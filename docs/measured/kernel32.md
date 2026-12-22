@@ -47,6 +47,7 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
   olepro32 は 0xCB で、oleaut32 が先なら 0、oleaut32 と ole32 が先なら変えない。その後に読み込む上の DLL の値は、七つと一緒に読み込まれる DLL から上の規則で
   決まる通り (guest/loaddx.golden、808、2026-12-22、3 回同じ)。
 - d2d1 はいつも 0 で、一緒に読み込まれるのは msvcrt だけ。dwrite はいつも 0x7A で、一緒に読み込まれるのは bcryptprimitives・msvcp_win・rpcrt4・ucrtbase (guest/loadd2d.golden、808、2026-12-22、3 回同じ)。
+- d3dcompiler_47 は、ucrtbase がまだ読み込まれていなければ 0、読み込まれていれば呼ぶ前の値のまま。一緒に読み込まれるのは cryptsp・msvcp_win・rpcrt4・ucrtbase (guest/loadd3dc.golden、CI の Windows Server 2025、2026-12-22、2 回同じ)。
 
 ## DeleteFileW (guest/namecase.golden、808 と CI の Windows、2026-12-21)
 
@@ -102,6 +103,16 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
 ## GetCommandLineW (guest/process.golden)
 
 - いつも同じ指し先で、GetCommandLineA とは別の所。各語は A 版の各バイトと同じ (ASCII のパス)。
+
+## GetFullPathNameA・GetFullPathNameW (guest/fullname.golden・fullpathw.golden、CI の Windows、2026-12-22)
+
+- 名前を開かずに文字だけで畳む。使えない字も、無いドライブもそのまま残る。小文字のドライブの字は大文字になる。
+- 頭は `\\サーバー\共有`、`\\?\`・`\\.\`、`X:\`、`\`、`X:`、現在のディレクトリの順に見分け、`..` は頭より上へ行かない。
+- 終わりの部分は点と空白を全て落とし (空になれば区切りで終わる)、途中の部分は、前が点でない終わりの点を一つだけ落とす。
+- DOS のデバイスの名前は、終わりの点・空白・コロンを除いて比べ、`\\.\` を付けただけの名前になる。ポートの番号は上付きの 1・2・3 でもよい。道筋の最後の部分がデバイスとみなされるのは `NUL` だけ。
+- A 版の失敗: NULL・空・空白だけの名前と、つないだ長さが 32766 を超える名前は ERROR_INVALID_NAME、259 を超えれば ERROR_FILENAME_EXCED_RANGE、32767 バイト以上は ERROR_INVALID_PARAMETER。
+- 収まらない入れ物には、A 版は何も書かず、W 版は空の名前と NULL の lpFilePart を書く。
+- CreateFile の名前も、終わりの部分の点と空白を落とす。途中の部分のコロンは ERROR_INVALID_NAME、NULL の名前は ERROR_PATH_NOT_FOUND (guest/d3dfiles.golden)。
 
 ## GetFullPathNameW (guest/fullpathw.golden、808)
 
@@ -510,6 +521,18 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
 - ゲストの DLL の読み込み (読み込み済みで数を増やすだけでも、無いファイルでも)、新しいスレッドの開始関数、スレッドの終わりは、錠が空くまで待つ。
   終わるスレッドの FLS の後始末の関数は、錠を待たずに先に呼ばれる (held.fls_cleaned が 0)。
 
+## 位置を渡す読み書き (guest/asyncio.golden、CI の Windows (windows-2025)、2026-12-22)
+
+- 転送量の書き先を 0、Internal を STATUS_PENDING にしてから確かめる。読み込みはハンドル (6)、向き (5)、受け取り先 (998、イベントは触らない)、
+  hEvent (6)、イベントを下ろす、位置 (87)、ファイルの合図を下ろす、錠の順。書き込みは受け取り先の代わりに、錠 (33) の後で中身を読む (1784)。
+  始まる前の失敗は Internal が STATUS_PENDING のまま残り、済んだことを知らせない。
+- FILE_FLAG_OVERLAPPED のファイルの読み込みは、中身が記憶にあっても、終わりでも、長さ 0 でも、錠とぶつかっても FALSE と 997 で、欄とイベントは戻る時に済んでいる。書き込みは TRUE で転送量も入る。
+- FILE_FLAG_OVERLAPPED でないファイルは結果で答える。終わりからの読み込みは FALSE と 38 (OVERLAPPED の無い読み込みは TRUE と 0 バイト)。位置は 1 バイトでも読み書きすれば範囲の終わりへ、錠に拒まれた読み込みは始まりへ動く。
+- 位置の -1 は書き込みならファイルの終わり、-2 は FILE_FLAG_OVERLAPPED でないファイルの今の位置。他の負は 87。
+- FILE_FLAG_OVERLAPPED のファイルの合図は開いた時に立っていて、始まる時に下り、hEvent が無く FILE_SKIP_SET_EVENT_ON_HANDLE も無ければ済んだ時に立つ。
+- SetFileCompletionNotificationModes で消した知らせは、0 を渡しても戻らない。
+- GetOverlappedResult は済んでいればハンドルを見ない。成功は最後のエラーを 0 にする。合図が立って Internal が STATUS_PENDING のままなら TRUE と 997。
+
 ## 体験版 47d8 の UCRT とセクション (secmany・modex・crtthread・valloctop.golden、808、2026-12-21)
 
 - クリティカルセクションで待つと SpinCount は DYNAMIC_SPIN の印があるときだけ一つ減る (固定の 4000 と 1 はそのまま)。NO_DEBUG_INFO の
@@ -591,6 +614,13 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - RTL_CRITICAL_SECTION_FLAG_NO_DEBUG_INFO (0x01000000) は DebugInfo を -1 のままにする。
 - 動的な回数の旗のあるセクションは、争って待つと回数が 100 を超えていれば 1 減り、100 以下なら変わらない。
 
+## 在るファイルを探す (guest/searchname.golden、CI の Windows、2026-12-22、体験版 9ecf)
+
+- 所を書いていない名前は、中にディレクトリを含んでも、渡した所を順に探す。所を渡さなければ、実行ファイルの所、現在の所、SYSTEM32、System、Windows、PATH。根か区切りで始まる名前と、始めの部分が `.` か `..` の名前は現在の所からだけ。
+- 拡張子は名前の最後の部分に点が無いときだけ足す。見つけた名前は、探した所と書いた名前の綴りのまま繋ぐ。
+- W 版は見つからないときと入れ物が足りないときに名前の部分の番地を NULL にし、A 版は出力に触らない。
+- NeedCurrentDirectoryForExePath は、名前に `\` があるか、環境変数 NoDefaultCurrentDirectoryInExePath が無ければ TRUE。
+
 ## 地域の名前の関数 (guest/localesex.golden・lcdump.golden)
 
 - EnumSystemLocalesEx(LOCALE_WINDOWS | LOCALE_SUPPLEMENTAL): 913 の地域を列挙の順に、中立なら 0x11、特定なら 0x21 の
@@ -619,6 +649,14 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - CreateProcessA で起こした子は、終わるまで写しに一つあり、親の番号は起こしたプロセス、スレッドは 1 つ、名前は実行ファイルの名前。子の写しにも自分と親が一つずつある (終了コード 0x3F)。
 - 終わった子は、ハンドルを閉じる前でも写しに無い。
 - CreateProcessA を呼んだ後の親のスレッドは 808 では 2 つ (最初の版の測定)。Windows が裏で作るスレッドなので、ゲストは親のスレッドの数を書かない。
+
+## 完了ポート (guest/iocp.golden、CI の Windows (windows-2025)、2026-12-22)
+
+- 知らせは古い順に、後から待ったスレッドへ渡る。ポートのハンドルを待つと、知らせが残る間だけ満たされ、知らせは減らない。
+- 同時に動く上限に届いている間は、知らせが残っていても渡さない。受けたスレッドが別のことを待つか終わると渡す。
+- hEvent の最下位のビットが立つ読み書きは、イベントを立てて知らせを積まない。FILE_SKIP_COMPLETION_PORT_ON_SUCCESS が省くのは TRUE で答えた転送だけで、997 で答えた読み込みは知らせる。
+- ファイルは一度しか結べず、結んだポートを閉じた後でも 87。ファイルを閉じても、済んだ知らせは残る。
+- 待つ間にポートを閉じると、GetQueuedCompletionStatus は FALSE と 735 で、値に 0、OVERLAPPED の番地に NULL を書き、転送量は触らない。
 
 ## 実在する DLL の一覧 (crates/sake/src/win/system_dlls.txt)
 
@@ -703,10 +741,3 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 
 - KERNELBASE へ移すだけの kernel32 の関数 (VirtualAlloc・VirtualProtect・GlobalAlloc・LoadLibraryA・MapViewOfFile・lstrlenA) の入口は `8B FF 55 8B EC 5D FF 25 <番地> CC CC CC CC`。CreateFileA・ReadFile などは `FF 25 <番地> CC ..` で、入口の 8 バイトに 0xCC がある。椎名里緒 (0b71) は入口の 8 バイトに 0xCC があると起動しない。sake の関数の入口は全て前の形。
 - 入口のページの VirtualQuery は MEM_COMMIT・PAGE_EXECUTE_READ・MEM_IMAGE、確保の時の権限は PAGE_EXECUTE_WRITECOPY。
-
-## 在るファイルを探す (guest/searchname.golden、CI の Windows、2026-12-22、体験版 9ecf)
-
-- 所を書いていない名前は、中にディレクトリを含んでも、渡した所を順に探す。所を渡さなければ、実行ファイルの所、現在の所、SYSTEM32、System、Windows、PATH。根か区切りで始まる名前と、始めの部分が `.` か `..` の名前は現在の所からだけ。
-- 拡張子は名前の最後の部分に点が無いときだけ足す。見つけた名前は、探した所と書いた名前の綴りのまま繋ぐ。
-- W 版は見つからないときと入れ物が足りないときに名前の部分の番地を NULL にし、A 版は出力に触らない。
-- NeedCurrentDirectoryForExePath は、名前に `\` があるか、環境変数 NoDefaultCurrentDirectoryInExePath が無ければ TRUE。

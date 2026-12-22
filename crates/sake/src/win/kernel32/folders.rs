@@ -608,7 +608,7 @@ fn temp_name(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str) -> Result<TempName,
         Some([]) => Err(unsupported(api, Kernel32Case::TempPathEmptyValue)),
         Some(value) => {
             let raw = decode(value, ctx.core().code_page).map_err(|error| name_error(api, error))?;
-            let full = full_units(&raw, &ctx.dll().current_dir).map_err(|case| unsupported(api, case))?.ok_or(unsupported(api, Kernel32Case::TempPathInvalidName))?.bytes;
+            let full = full_units(&raw, &ctx.dll().current_dir).ok_or(unsupported(api, Kernel32Case::TempPathInvalidName))?.bytes;
             Ok(TempName { raw, full })
         }
         None => {

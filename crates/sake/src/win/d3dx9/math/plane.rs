@@ -2,7 +2,7 @@
 
 use core::cmp::Ordering;
 
-use super::float::{Floats, Raised, Single, Wide};
+use crate::win::float::{Floats, Raised, Single, Wide};
 use super::vector::{over_length, reciprocal_length, refined};
 
 /// 0.5。

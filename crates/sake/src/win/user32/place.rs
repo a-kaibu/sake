@@ -173,7 +173,7 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
             return reframe::reframe_shown(ctx, Hwnd(hwnd), request);
         }
         if after == HWND_TOP && flags != SWP_FRAME {
-            ctx.dll_mut().fronted(Hwnd(hwnd), if flags == REFRAME_KEEP_OWNER { Lift::Alone } else { Lift::Group });
+            ctx.dll_mut().lifted(Hwnd(hwnd), if flags == REFRAME_KEEP_OWNER { Lift::Alone } else { Lift::Group });
         }
         return super::menu::set::reframe(ctx, API, hwnd, request);
     }

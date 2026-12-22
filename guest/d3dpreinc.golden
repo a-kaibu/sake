@@ -1,0 +1,510 @@
+ 0 0 0
+   |#line 8 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(7,1): error X1005: string continues past end of line\n\x 0;|
+ 1 < 0a.h 0> </a.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1 "a.h"\nin a \n\n\n#line 2 "C:\\\\n.hlsl"\nz \x 0;|
+   none
+ 2 < 1a.h 0> </a.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1 "a.h"\nin a \n\n\n#line 2 "C:\\\\d\\\\m"\nz \x 0;|
+   none
+ 3 < 0a.h 0> </a.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\na \n\n\n#line 1 "a.h"\nin a \n\n\n#line 3 "C:\\\\n.hlsl"\nz \x 0;|
+   none
+ 4 < 0nest.h 0> < 0a.h 1> </a.h> </nest.h> 0 0 files 2 2
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1 "nest.h"\nn1 \n\n\n#line 1 "a.h"\nin a \n\n\n#line 3 "nest.h"\nn2 "nest.h" 3 \n\n\n#line 2 "C:\\\\d\\\\m"\nz \x 0;|
+   none
+ 5 < 0empty.h 0> </empty.h> 80070057 0 files 1 1
+   kept
+   none
+ 6 < 0none.h 0> 80004005 0 files 1 0
+   kept
+   |C:\\d\\m(1,10-17): error X1507: failed to open source file: 'none.h'\n\x 0;|
+ 7 0 0
+   |\x 0;|
+   |C:\\n.hlsl(1,9): error X1500: syntax error : unexpected end of line\nC:\\n.hlsl(2,1): error X1500: syntax error : unexpected token 'z'\n\x 0;|
+ 8 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nz \x 0;|
+   |C:\\d\\m(1,10): error X1500: syntax error : unexpected token 'x'\n\x 0;|
+ 9 < 0a.h 0> </a.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1 "a.h"\nin a \n\n\x 0;|
+   |C:\\n.hlsl(1,10-1): error X1005: string continues past end of line\nC:\\n.hlsl(1,15): error X1500: syntax error : unexpected token 'z'\n\x 0;|
+ a < 1a.h 0> </a.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1 "a.h"\nin a \n\n\x 0;|
+   |C:\\d\\m(1,10-1): error X1005: string continues past end of line\nC:\\d\\m(1,15): error X1500: syntax error : unexpected token 'z'\n\x 0;|
+ b < 0a.h 0> </a.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1 "a.h"\nin a \n\n\n#line 2 "C:\\\\n.hlsl"\nz \x 0;|
+   |C:\\n.hlsl(1,16): error X1500: syntax error : unexpected token 'x'\n\x 0;|
+ c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nz \x 0;|
+   |C:\\d\\m(2,10): error X1500: syntax error : unexpected token 'H'\n\x 0;|
+ d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nz \x 0;|
+   |C:\\n.hlsl(2,10): error X1500: syntax error : unexpected token 'H'\n\x 0;|
+ e < 0once.h 0> </once.h> < 0once.h 0> </once.h> 0 0 files 2 2
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1 "once.h"\n\n\n#line 1\n\no \n\n\n#line 2 "C:\\\\d\\\\m"\n\n\n#line 1 "once.h"\n\n\n#line 1\n\no \n\n\n#line 3 "C:\\\\d\\\\m"\nz \x 0;|
+   |once.h(1,9-12): warning X3568: 'once' : unknown pragma ignored\nonce.h(1,9-12): warning X3568: 'once' : unknown pragma ignored\n\x 0;|
+ f < 0mac.h 0> </mac.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1 "mac.h"\n\n\n\n#line 2 "C:\\\\n.hlsl"\n< 1 > \n\nz \x 0;|
+   none
+ 10 < 0cond.h 0> </cond.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1 "cond.h"\n\nq \n\n\n#line 2 "C:\\\\d\\\\m"\nz \x 0;|
+   |cond.h(3,1): error X1502: unexpected end of file\n\x 0;|
+ 11 < 0tail.h 0> </tail.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1 "tail.h"\nt \n\n#line 2 "C:\\\\n.hlsl"\nz \x 0;|
+   none
+ 12 < 0line.h 0> </line.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 49 "other"\n\nl \n\n\n#line 2 "C:\\\\d\\\\m"\nz "C:\\\\d\\\\m" 2 \x 0;|
+   none
+ 13 < 0dir\\a.h 0> </dir\\a.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1 "dir\\\\a.h"\ntwo \n\n\n#line 2 "C:\\\\n.hlsl"\nz \x 0;|
+   none
+ 14 < 0dir\a.h 0> </dir\a.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1 "dir\\\\a.h"\none \n\n\n#line 2 "C:\\\\d\\\\m"\nz \x 0;|
+   none
+ 15 < 0dir/a.h 0> </dir/a.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1 "dir/a.h"\nthree \n\n\n#line 2 "C:\\\\n.hlsl"\nz \x 0;|
+   none
+ 16 < 0self.h 0> < 0self.h 1> < 0self.h 1> < 0self.h 1> < 0self.h 1> < 0self.h 1> </self.h> </self.h> </self.h> </self.h> </self.h> </self.h> 80004005 0 files 1f 1f
+   kept
+   |self.h(1,10-17): error X1506: too many nested #includes\n\x 0;|
+ 17 < 0err.h 0> </err.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1 "err.h"\nx \n\n\n\n#line 2 "C:\\\\n.hlsl"\nz \x 0;|
+   |err.h(2,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+ 18 < 0a.h 0> </a.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1 "a.h"\nin a \n\n\n#line 2 "C:\\\\d\\\\m"\nz \x 0;|
+   none
+ 19 0 0
+   |\x 0;|
+   |C:\\n.hlsl(1,9): error X1500: syntax error : unexpected end of line\nC:\\n.hlsl(2,1): error X1500: syntax error : unexpected token 'b'\n\x 0;|
+ 1a < 0a.h 0> </a.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1 "a.h"\nin a \n\n\x 0;|
+   none
+ 1b < 0a.h 0> </a.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1 "a.h"\nin a \n\n\x 0;|
+   none
+ 1c < 0a.h 0> </a.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1 "a.h"\nin a \n\n\n#line 4 "C:\\\\d\\\\m"\nz \x 0;|
+   none
+ 1d < 0a.h 0> </a.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\na \n\n\n\n#line 1 "a.h"\nin a \n\n\n#line 5 "C:\\\\n.hlsl"\nz \x 0;|
+   none
+ 1e < 0tail.h 0> </tail.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1 "tail.h"\nt \n\x 0;|
+   none
+ 1f < 0nl.h 0> </nl.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1 "nl.h"\n\n\n\n#line 2 "C:\\\\n.hlsl"\nz \x 0;|
+   none
+ 20 < 0blank.h 0> </blank.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1 "blank.h"\n\n\n\n\n#line 2 "C:\\\\d\\\\m"\nz \x 0;|
+   none
+ 21 < 0def.h 0> </def.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1 "def.h"\n\n\n\n#line 2 "C:\\\\n.hlsl"\n5 \nz \x 0;|
+   none
+ 22 < 0deferr.h 0> </deferr.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1 "deferr.h"\n\n\n\n#line 2 "C:\\\\d\\\\m"\nz \x 0;|
+   |deferr.h(1,8): error X1500: syntax error : unexpected end of line\n\x 0;|
+ 23 < 0a.h 0> </a.h> < 0a.h 0> </a.h> 0 0 files 2 2
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1 "a.h"\nin a \n\n\n#line 2 "C:\\\\n.hlsl"\n\n\n#line 1 "a.h"\nin a \n\n\n#line 3 "C:\\\\n.hlsl"\nz \x 0;|
+   none
+ 24 < 0a.h 0> </a.h> < 0tail.h 0> </tail.h> 0 0 files 2 2
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1 "a.h"\nin a \n\n\n#line 2 "C:\\\\d\\\\m"\n\n\n#line 1 "tail.h"\nt \n\n#line 3 "C:\\\\d\\\\m"\nz \x 0;|
+   none
+ 25 < 0openstr.h 0> </openstr.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1 "openstr.h"\n"abc\n \n\n#line 2 "C:\\\\n.hlsl"\nz \x 0;|
+   |openstr.h(1,1): error X1005: string continues past end of line\n\x 0;|
+ 26 < 0opencom.h 0> </opencom.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1 "opencom.h"\n\n\n#line 2 "C:\\\\d\\\\m"\nz \x 0;|
+   |opencom.h(1,1): error X1001: comment continues past end of file\n\x 0;|
+ 27 < 0backslash.h 0> </backslash.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1 "backslash.h"\na \\ \n\n#line 2 "C:\\\\n.hlsl"\nz \x 0;|
+   none
+ 28 < 0endif.h 0> </endif.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1 "endif.h"\n\n\n\n#line 2 "C:\\\\d\\\\m"\nz \x 0;|
+   |endif.h(1,2-6): error X1510: unexpected #endif\n\x 0;|
+ 29 < 0endif.h 0> </endif.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n#line 1 "endif.h"\n\n\n\n#line 3 "C:\\\\n.hlsl"\nz \n\x 0;|
+   |endif.h(1,2-6): error X1510: unexpected #endif\n\x 0;|
+ 2a < 0macopen.h 0> </macopen.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1 "macopen.h"\n\n\n#line 2 "C:\\\\d\\\\m"\n1 \nz \x 0;|
+   none
+ 2b < 0 0> 80004005 0 files 1 0
+   kept
+   |C:\\n.hlsl(1,10-11): error X1507: failed to open source file: ''\n\x 0;|
+ 2c < 1 0> 80004005 0 files 1 0
+   kept
+   |C:\\d\\m(1,10-11): error X1507: failed to open source file: ''\n\x 0;|
+ 2d < 1 a.h  0> 80004005 0 files 1 0
+   kept
+   |C:\\n.hlsl(1,10-16): error X1507: failed to open source file: ' a.h '\n\x 0;|
+ 2e < 0 a.h  0> 80004005 0 files 1 0
+   kept
+   |C:\\d\\m(1,10-16): error X1507: failed to open source file: ' a.h '\n\x 0;|
+ 2f < 1a.h 0> </a.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1 "a.h"\nin a \n\n\n#line 2 "C:\\\\n.hlsl"\nz \x 0;|
+   |C:\\n.hlsl(1,16): error X1500: syntax error : unexpected token 'x'\n\x 0;|
+ 30 < 0a.h 0> </a.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1 "a.h"\nin a \n\n\n#line 2 "C:\\\\d\\\\m"\nz \x 0;|
+   |C:\\d\\m(1,16-18): error X1500: syntax error : unexpected string constant\n\x 0;|
+ 31 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nz \x 0;|
+   |C:\\n.hlsl(1,10): error X1500: syntax error : unexpected integer '1l'\n\x 0;|
+ 32 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nz \x 0;|
+   |C:\\d\\m(1,10): error X1500: syntax error : unexpected token '('\n\x 0;|
+ 33 0 0
+   |#line 2 "C:\\\\n.hlsl"\n\ny \x 0;|
+   |C:\\n.hlsl(1,9): error X1500: syntax error : unexpected end of line\nC:\\n.hlsl(2,1): error X1500: syntax error : unexpected token 'z'\n\x 0;|
+ 34 0 0
+   |\x 0;|
+   |C:\\d\\m(1,9): error X1500: syntax error : unexpected end of file\n\x 0;|
+ 35 < 0none.h 0> 80004005 0 files 1 0
+   kept
+   |C:\\n.hlsl(1,10-17): error X1507: failed to open source file: 'none.h'\n\x 0;|
+ 36 < 1none.h 0> 80004005 0 files 1 0
+   kept
+   |C:\\d\\m(1,10-17): error X1507: failed to open source file: 'none.h'\n\x 0;|
+ 37 < 0none.h 0> 80004005 0 files 1 0
+   kept
+   |C:\\n.hlsl(3,15-22): error X1507: failed to open source file: 'none.h'\n\x 0;|
+ 38 < 0nestnone.h 0> < 0none.h 1> </nestnone.h> 80004005 0 files 2 1
+   kept
+   |nestnone.h(2,10-17): error X1507: failed to open source file: 'none.h'\n\x 0;|
+ 39 < 0a\ 0> 80004005 0 files 1 0
+   kept
+   |C:\\n.hlsl(1,10-13): error X1507: failed to open source file: 'a\\'\n\x 0;|
+ 3a < 0a\\b.h 0> 80004005 0 files 1 0
+   kept
+   |C:\\d\\m(1,10-17): error X1507: failed to open source file: 'a\\\\b.h'\n\x 0;|
+ 3b < 0ã.h 0> 80004005 0 files 1 0
+   kept
+   |C:\\n.hlsl(1,10-14): error X1507: failed to open source file: '\x e3;.h'\n\x 0;|
+ 3c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nz \x 0;|
+   |C:\\d\\m(2,10): error X1500: syntax error : unexpected token 'Q'\nC:\\d\\m(2,11): error X1500: syntax error : unexpected token '>'\n\x 0;|
+ 3d < 0a.h 0> </a.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1 "a.h"\nin a \n\n\n#line 2 "C:\\\\n.hlsl"\n2 "C:\\\\n.hlsl" \x 0;|
+   none
+ 3e < 0inif.h 0> </inif.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1 "inif.h"\n\nq \n\n\n\x 0;|
+   |inif.h(4,1): error X1502: unexpected end of file\n\x 0;|
+ 3f < 0msg.h 0> </msg.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1 "msg.h"\n\n\n\n#line 2 "C:\\\\n.hlsl"\nz \x 0;|
+   |m\n\x 0;|
+ 40 < 0warn.h 0> </warn.h> 0 0 files 1 1
+   |#pragma warning (disable:5)\n#line 1 "C:\\\\d\\\\m"\n\n\n#line 1 "warn.h"\n\n\n\n#line 2 "C:\\\\d\\\\m"\nz \x 0;|
+   none
+ 41 < 0once.h 0> </once.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1 "once.h"\n\n\n#line 1\n\no \n\n\x 0;|
+   |once.h(1,9-12): warning X3568: 'once' : unknown pragma ignored\n\x 0;|
+ 42 < 0crlf.h 0> </crlf.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1 "crlf.h"\na \nb \n\n\n#line 2 "C:\\\\d\\\\m"\nz \x 0;|
+   none
+ 43 < 0a.h 0> </a.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 4\nin a \nz \x 0;|
+   none
+ 44 < 0none.h 0> 80004005 0 files 1 0
+   kept
+   |C:\\d\\m(1,2-6): error X1504: invalid preprocessor command 'bogus'\nC:\\d\\m(2,10-17): error X1507: failed to open source file: 'none.h'\n\x 0;|
+ 45 < 0err2.h 0> </err2.h> 80004005 0 files 1 1
+   kept
+   |err2.h(1,2-6): error: e\n\x 0;|
+ 46 0 0
+   |#line 1 "C:\\\\d\\\\m"\nx # include "a.h" \nz \x 0;|
+   none
+ 47 0 0
+   |#line 3 "C:\\\\n.hlsl"\n\nz \x 0;|
+   none
+ 48 < 0a.h 0> </a.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1 "a.h"\nin a \n\n\n#line 2 "C:\\\\d\\\\m"\nz \x 0;|
+   none
+ 49 < 0a.h 0> </a.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1 "a.h"\nin a \n\n\n#line 3 "C:\\\\n.hlsl"\nz \x 0;|
+   none
+ 4a < 0nul.h 0> </nul.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1 "nul.h"\na \n\n#line 2 "C:\\\\d\\\\m"\nz \x 0;|
+   none
+ 4b < 0a.h 0> </a.h> 0 0 files 1 1
+   |#line 6 "f"\n\n\n\n#line 1 "a.h"\nin a \n\n\n#line 8 "f"\nz \x 0;|
+   none
+ 4c < 0none.h 0> 80004005 0 files 1 0
+   kept
+   |f(7,10-17): error X1507: failed to open source file: 'none.h'\n\x 0;|
+ 4d < 0line.h 0> </line.h> 80004005 0 files 1 1
+   kept
+   |C:\\n.hlsl(2,2-6): error: x\n\x 0;|
+ 4e < 0a.h 0> </a.h> 80004005 0 files 1 1
+   kept
+   |C:\\d\\m(2,2-6): error: x\n\x 0;|
+ 4f < 0a.h 0> </a.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 5\n1 in a q \nz \x 0;|
+   none
+ 50 < 0empty2.h 0> </empty2.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 4\n1 \nz \x 0;|
+   none
+ 51 < 0nl.h 0> </nl.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 4\n1 2 \n\nz \x 0;|
+   none
+ 52 < 0a.h 0> </a.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\nq \n#line 4\nin a 2 r \nz \x 0;|
+   none
+ 53 < 0macopen.h 0> </macopen.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n#line 1 "macopen.h"\n\n\n#line 5 "C:\\\\n.hlsl"\n1 \n\nz \x 0;|
+   none
+ 54 < 0macopen.h 0> </macopen.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n#line 1 "macopen.h"\n\n\n#line 3 "C:\\\\d\\\\m"\n1 \nq 2 \nz \x 0;|
+   none
+ 55 < 0mac.h 0> </mac.h> < 0macopen.h 0> </macopen.h> 0 0 files 2 2
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1 "mac.h"\n\n\n\n#line 2 "C:\\\\n.hlsl"\n\n\n#line 1 "macopen.h"\n\n\n#line 3 "C:\\\\n.hlsl"\n3 "C:\\\\n.hlsl" q \nz \x 0;|
+   |macopen.h(1,15): warning X1519: 'M' : macro redefinition\n\x 0;|
+ 56 < 0a.h 0> </a.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 4\n"C:\\\\d\\\\m" in a "C:\\\\d\\\\m" q \nz \x 0;|
+   none
+ 57 < 0a.h 0> </a.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n#line 1 "a.h"\n#pragma pack_matrix(row_major)\nin \n#line 1\na \n\n\n#line 3 "C:\\\\n.hlsl"\nb \x 0;|
+   none
+ 58 < 0dir\\a.h 0> </dir\\a.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1 "dir\\\\a.h"\ntwo \n\n\n#line 2 "C:\\\\d\\\\m"\n"C:\\\\d\\\\m" \x 0;|
+   none
+ 59 < 0dir\\file.h 0> </dir\\file.h> </dir\file.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1 "dir\\\\file.h"\n"dir\\\\file.h"\x 0;\x 0; \n\n\n#line 2 "C:\\\\n.hlsl"\nz \x 0;|
+   none
+ 5a < 0dir\file.h 0> </dir\\file.h> </dir\file.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1 "dir\\\\file.h"\n"dir\\\\file.h" \n\n\n#line 2 "C:\\\\d\\\\m"\nz \x 0;|
+   none
+ 5b 0 0
+   |\x 0;|
+   |C:\\n.hlsl(1,10): error X1500: syntax error : unexpected integer '1l'\n\x 0;|
+ 5c < 0a.h 0> </a.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1 "a.h"\nin a \n\n\x 0;|
+   |C:\\d\\m(1,16): error X1500: syntax error : unexpected token 'x'\n\x 0;|
+ 5d < 0fail2.h 0> 80004005 0 files 1 0
+   kept
+   |C:\\n.hlsl(1,10-18): error X1507: failed to open source file: 'fail2.h'\n\x 0;|
+ 5e < 0sfalse.h 0> </sfalse.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1 "sfalse.h"\nsf \n\n\n#line 2 "C:\\\\d\\\\m"\nz \x 0;|
+   none
+ 5f < 0null0.h 0> 80070057 0 files 1 0
+   kept
+   none
+ 60 < 0cond.h 0> </cond.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n#line 1 "cond.h"\n\nq \n\n\n#line 3 "C:\\\\d\\\\m"\n\nz \x 0;|
+   |cond.h(3,1): error X1502: unexpected end of file\n\x 0;|
+ 61 < 0else.h 0> </else.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1 "else.h"\n\n\n\n#line 2 "C:\\\\n.hlsl"\nz \x 0;|
+   |else.h(1,2-5): error X1509: unexpected #else\n\x 0;|
+ 62 < 0else.h 0> </else.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n#line 1 "else.h"\n\n\n\n#line 3 "C:\\\\d\\\\m"\nz \n\ny \x 0;|
+   |else.h(1,2-5): error X1509: unexpected #else\n\x 0;|
+ 63 < 0defn.h 0> </defn.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1 "defn.h"\n\n\n\n#line 2\n\n\n#line 2 "C:\\\\n.hlsl"\n5 6 \nz \x 0;|
+   none
+ 64 < 0nestnest.h 0> < 0nest.h 1> < 0a.h 1> </a.h> </nest.h> < 0tail.h 1> </tail.h> </nestnest.h> 0 0 files 4 4
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1 "nestnest.h"\n\n\n#line 1 "nest.h"\nn1 \n\n\n#line 1 "a.h"\nin a \n\n\n#line 3 "nest.h"\nn2 "nest.h" 3 \n\n\n#line 2 "nestnest.h"\n\n\n#line 1 "tail.h"\nt \n\n#line 2 "nestnest.h"\n\n\n#line 2 "C:\\\\d\\\\m"\nz \x 0;|
+   none
+ 65 < 0a.h 0> </a.h> < 0a.h 0> </a.h> 0 0 files 2 2
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1 "a.h"\nin a \n\n\n#line 2 "C:\\\\n.hlsl"\n\n\n#line 5\n\n\n#line 1 "a.h"\nin a \n\n\n#line 6 "C:\\\\n.hlsl"\nz \x 0;|
+   none
+ 66 < 0a.h 0> </a.h> 0 0 files 1 1
+   |#line 2 "C:\\\\d\\\\m"\n\n\n#line 1 "a.h"\nin a \n\n\n#line 3 "C:\\\\d\\\\m"\nz \x 0;|
+   |C:\\d\\m(2,4): error X1500: syntax error : unexpected token 'x'\n\x 0;|
+ 67 < 0a.h 0> </a.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1 "a.h"\nin a \n\n\n#line 2 "C:\\\\n.hlsl"\nz \x 0;|
+   none
+ 68 < 0a.h 0> </a.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1 "a.h"\nin a \n\n\n#line 2 "C:\\\\d\\\\m"\nz \ny \x 0;|
+   |C:\\d\\m(1,10-1): error X1005: string continues past end of line\n\x 0;|
+ 69 < 0a.h 0> </a.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1 "a.h"\nin a \n\n\x 0;|
+   |C:\\n.hlsl(1,10-1): error X1005: string continues past end of line\n\x 0;|
+ 6a < 0a.h 0> </a.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1 "a.h"\nin a \n\n\x 0;|
+   |C:\\d\\m(1,10-1): error X1006: string continues past end of file\n\x 0;|
+ 6b < 1a.h 0> </a.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1 "a.h"\nin a \n\n\x 0;|
+   |C:\\n.hlsl(1,10-1): error X1006: string continues past end of file\n\x 0;|
+ 6c < 1a.h 0> </a.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1 "a.h"\nin a \n\n\n#line 2 "C:\\\\d\\\\m"\nz \ny \x 0;|
+   |C:\\d\\m(1,10-1): error X1005: string continues past end of line\n\x 0;|
+ 6d < 1a"b.h 0> 80004005 0 files 1 0
+   kept
+   |C:\\n.hlsl(1,10-16): error X1507: failed to open source file: 'a"b.h'\n\x 0;|
+ 6e < 1a//b.h 0> 80004005 0 files 1 0
+   kept
+   |C:\\d\\m(1,10-17): error X1507: failed to open source file: 'a//b.h'\n\x 0;|
+ 6f < 1a/*b.h 0> 80004005 0 files 1 0
+   kept
+   |C:\\n.hlsl(1,10-17): error X1507: failed to open source file: 'a/*b.h'\n\x 0;|
+ 70 < 0a//b.h 0> 80004005 0 files 1 0
+   kept
+   |C:\\d\\m(1,10-17): error X1507: failed to open source file: 'a//b.h'\n\x 0;|
+ 71 < 0a.h 0> </a.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1 "a.h"\nin a \n\n\n#line 2 "C:\\\\n.hlsl"\nz \x 0;|
+   none
+ 72 < 0a.h 0> </a.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1 "a.h"\nin a \n\n\n#line 2 "C:\\\\d\\\\m"\nz \x 0;|
+   none
+ 73 < 1a.h 0> </a.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1 "a.h"\nin a \n\n\n#line 2 "C:\\\\n.hlsl"\nz \x 0;|
+   none
+ 74 < 0a.h 0> </a.h> 0 0 files 1 1
+   |#line 2 "C:\\\\d\\\\m"\n\n\n#line 1 "a.h"\nin a \n\n\n#line 3 "C:\\\\d\\\\m"\nz \x 0;|
+   none
+ 75 < 0a.h 0> </a.h> 0 0 files 1 1
+   |#line 2 "C:\\\\n.hlsl"\n\n\n#line 1 "a.h"\nin a \n\n\n#line 3 "C:\\\\n.hlsl"\nz \x 0;|
+   none
+ 76 0 0
+   |#line 3 "C:\\\\d\\\\m"\n\nz \x 0;|
+   none
+ 77 < 0open2.h 0> </open2.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\na \n\n\n#line 1 "open2.h"\na "bc\n d \n\n#line 3 "C:\\\\n.hlsl"\nz \x 0;|
+   |open2.h(1,3-1): error X1005: string continues past end of line\n\x 0;|
+ 78 < 0num2.h 0> </num2.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1 "num2.h"\na {9 14} \n\n\n#line 2 "C:\\\\d\\\\m"\nz \x 0;|
+   |num2.h(1,3-1): error X1004: decimal value truncated to 64 bits\n\x 0;|
+ 79 < 0num2.h 0> </num2.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n#line 1 "num2.h"\na {9 14} \n\n\n#line 3 "C:\\\\n.hlsl"\nz \x 0;|
+   |num2.h(1,3-1): error X1004: decimal value truncated to 64 bits\n\x 0;|
+ 7a < 0onep.h 0> </onep.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1 "onep.h"\n1 w \n\n\n#line 4 "C:\\\\d\\\\m"\nq \nz \x 0;|
+   none
+ 7b < 0onep.h 0> </onep.h> < 0onep.h 0> </onep.h> 0 0 files 2 2
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1 "onep.h"\n1 w \n\n\n#line 4 "C:\\\\n.hlsl"\n\n\n#line 1 "onep.h"\n1 ) w \n\n\n#line 5 "C:\\\\n.hlsl"\nz \x 0;|
+   none
+ 7c < 0a.h 0> </a.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\nin a \n#line 5\nq \nz \x 0;|
+   none
+ 7d < 0a.h 0> </a.h> < 0a.h 0> </a.h> 0 0 files 2 2
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1 "a.h"\nin a \n\n\n#line 0 "a.h"\n\nq \n\n\n#line 1 "a.h"\nin a \n\n\n#line 3 "a.h"\nz \x 0;|
+   none
+ 7e < 0a.h 0> </a.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n{ \n    \n    \n#line 1 "a.h"\n    in a \n    \n    \n#line 3 "C:\\\\d\\\\m"\n    b \n} \x 0;|
+   none
+ 7f < 0none.h 0> 80004005 0 files 1 0
+   kept
+   |C:\\n.hlsl(3,10-17): error X1507: failed to open source file: 'none.h'\nC:\\n.hlsl(2,1): error X1515: unexpected end of file in macro expansion\n\x 0;|
+ 80 < 0empty.h 0> </empty.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\nF \x 0;|
+   |C:\\d\\m(2,1): error X1516: not enough actual parameters for macro 'F'\n\x 0;|
+ 81 < 0inif.h 0> </inif.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1 "inif.h"\n\nq \n\n\n\x 0;|
+   |inif.h(4,1): error X1502: unexpected end of file\nC:\\n.hlsl(3,2-6): error X1510: unexpected #endif\n\x 0;|
+ 82 < 0inif.h 0> </inif.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1 "inif.h"\n\nq \n\n\n\x 0;|
+   |inif.h(4,1): error X1502: unexpected end of file\nC:\\d\\m(3,2-5): error X1509: unexpected #else\nC:\\d\\m(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ 83 < 0inif.h 0> </inif.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1 "inif.h"\n\nq \n\n\n\x 0;|
+   |inif.h(4,1): error X1502: unexpected end of file\nC:\\n.hlsl(7,2-6): error X1510: unexpected #endif\n\x 0;|
+ 84 < 0inif.h 0> </inif.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1 "inif.h"\n\nq \n\n\n\x 0;|
+   |inif.h(4,1): error X1502: unexpected end of file\nC:\\d\\m(3,8): error X1508: unexpected #elif\n\x 0;|
+ 85 < 0a.h 0> </a.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1 "a.h"\nin a \n\n\n#line 2 "C:\\\\n.hlsl"\nz \x 0;|
+   |C:\\n.hlsl(1,16): error X1500: syntax error : unexpected token 'x'\n\x 0;|
+ 86 < 0none.h 0> 80004005 0 files 1 0
+   kept
+   |C:\\d\\m(1,10-17): error X1507: failed to open source file: 'none.h'\n\x 0;|
+ 87 < 0a.h 0> </a.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1 "a.h"\nin a \n\n\x 0;|
+   |C:\\n.hlsl(1,16-1): error X1006: string continues past end of file\nC:\\n.hlsl(1,16-17): error X1500: syntax error : unexpected string constant\n\x 0;|
+ 88 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nz \x 0;|
+   |C:\\d\\m(1,10): error X1500: syntax error : unexpected integer '5l'\nC:\\d\\m(1,12): error X1500: syntax error : unexpected integer '6l'\n\x 0;|
+ 89 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\ny z \nw \x 0;|
+   |C:\\n.hlsl(1,10): error X1500: syntax error : unexpected token 'x'\n\x 0;|
+ 8a 0 0
+   |#line 2 "C:\\\\d\\\\m"\n\nw \x 0;|
+   |C:\\d\\m(1,9): error X1500: syntax error : unexpected end of line\nC:\\d\\m(2,1): error X1500: syntax error : unexpected token 'y'\n\x 0;|
+ 8b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\ny z \nw \x 0;|
+   |C:\\n.hlsl(1,10): error X1500: syntax error : unexpected integer '5l'\n\x 0;|
+ 8c 0 0
+   |#line 4 "C:\\\\d\\\\m"\n\nw \x 0;|
+   |C:\\d\\m(1,9): error X1500: syntax error : unexpected end of line\nC:\\d\\m(4,1): error X1500: syntax error : unexpected token 'y'\n\x 0;|
+ 8d 0 0
+   |#line 2 "C:\\\\n.hlsl"\n\nA \x 0;|
+   |C:\\n.hlsl(1,9): error X1500: syntax error : unexpected end of line\nC:\\n.hlsl(2,1): error X1500: syntax error : unexpected token '#'\n\x 0;|
+ 8e 0 0
+   |\x 0;|
+   |C:\\d\\m(1,10): error X1500: syntax error : unexpected integer '5l'\n\x 0;|
+ 8f < 0a.h 0> </a.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n#line 1 "a.h"\nin a \n\n\x 0;|
+   |C:\\n.hlsl(2,15): error X1502: unexpected end of file\nC:\\n.hlsl(2,15): error X1502: unexpected end of file\n\x 0;|
+ 90 < 0a.h 0> </a.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n#line 1 "a.h"\nin a \n\n\x 0;|
+   |C:\\d\\m(2,16): error X1500: syntax error : unexpected token 'x'\nC:\\d\\m(2,17): error X1502: unexpected end of file\nC:\\d\\m(2,17): error X1502: unexpected end of file\n\x 0;|
+ 91 < 0f 0> 80004005 0 files 1 0
+   kept
+   |f(7,10-12): error X1507: failed to open source file: 'f'\n\x 0;|
+ 92 < 0a.h 0> </a.h> 0 0 files 1 1
+   |#line 6 "a.h"\n\n\n\n#line 1 "a.h"\nin a \n\n\n#line 8 "a.h"\n\nq \x 0;|
+   none
+ 93 < 0a.h 0> </a.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n1 \n#line 4\nin a 2 \n3 \x 0;|
+   none
+ 94 < 0Lxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx xx 0> </L> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1 "L{x 100} xx"\nin \n\n\n\n#line 2 "C:\\\\d\\\\m"\nz \x 0;|
+   |L{x 100} x(2,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+ 95 < 0Lxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx xx x 0> </L> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1 "L{x 100} xx x"\nin \n\n\n\n#line 2 "C:\\\\n.hlsl"\nz \x 0;|
+   |L{x 100} x(2,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+ 96 < 0Lxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx xxxxxxxx xx x 0> </L> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1 "L{x 100} {x 20} xxxxxxxx xx x"\nin \n\n\n\n#line 2 "C:\\\\d\\\\m"\nz \x 0;|
+   |L{x 100} x(2,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+ 97 < 0inif.h 0> </inif.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1 "inif.h"\n\nq \n\n\n\x 0;|
+   |inif.h(4,1): error X1502: unexpected end of file\nC:\\n.hlsl(3,2-6): error X1510: unexpected #endif\nC:\\n.hlsl(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ 98 < 0inif.h 0> </inif.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1 "inif.h"\n\nq \n\n\n\x 0;|
+   |inif.h(4,1): error X1502: unexpected end of file\nC:\\d\\m(3,8): error X1508: unexpected #elif\nC:\\d\\m(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ 99 < 0inif.h 0> </inif.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1 "inif.h"\n\nq \n\n\n\x 0;|
+   |inif.h(4,1): error X1502: unexpected end of file\nC:\\n.hlsl(3,6): error X1500: syntax error : unexpected end of line\nC:\\n.hlsl(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ 9a < 0inif.h 0> </inif.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1 "inif.h"\n\nq \n\n\n\x 0;|
+   |inif.h(4,1): error X1502: unexpected end of file\nC:\\d\\m(3,9): error X1508: unexpected #elif\nC:\\d\\m(3,9): error X1500: syntax error : unexpected integer '1l'\nC:\\d\\m(5,2-5): error X1509: unexpected #else\n\x 0;|
+ 9b < 0inif.h 0> </inif.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1 "inif.h"\n\nq \n\n\n\x 0;|
+   |inif.h(4,1): error X1502: unexpected end of file\nC:\\n.hlsl(3,2-5): error X1509: unexpected #else\n\x 0;|
+ 9c < 0inif.h 0> </inif.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1 "inif.h"\n\nq \n\n\n\x 0;|
+   |inif.h(4,1): error X1502: unexpected end of file\nC:\\d\\m(3,9): error X1503: division by zero in preprocessor expression\nC:\\d\\m(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ 9d < 0inif.h 0> </inif.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1 "inif.h"\n\nq \n\n\n\x 0;|
+   |inif.h(4,1): error X1502: unexpected end of file\nC:\\n.hlsl(3,8): error X1508: unexpected #elif\nC:\\n.hlsl(3,8): error X1500: syntax error : unexpected token '('\nC:\\n.hlsl(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ 9e < 0inif.h 0> </inif.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1 "inif.h"\n\nq \n\n\n\x 0;|
+   |inif.h(4,1): error X1502: unexpected end of file\nC:\\d\\m(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ 9f < 0inif.h 0> </inif.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1 "inif.h"\n\nq \n\n\n\x 0;|
+   |inif.h(4,1): error X1502: unexpected end of file\nC:\\n.hlsl(4,2-6): error X1510: unexpected #endif\n\x 0;|
+ a0 < 0inif.h 0> </inif.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1 "inif.h"\n\nq \n\n\n\x 0;|
+   |inif.h(4,1): error X1502: unexpected end of file\n\x 0;|
+ a1 < 0inif.h 0> </inif.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1 "inif.h"\n\nq \n\n\n\x 0;|
+   |inif.h(4,1): error X1502: unexpected end of file\nC:\\n.hlsl(3,8): error X1508: unexpected #elif\nC:\\n.hlsl(4,2-6): error X1510: unexpected #endif\n\x 0;|
+ a2 < 0inif.h 0> </inif.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n#line 1 "inif.h"\n\nq \n\n\n\n#line 4 "C:\\\\d\\\\m"\n\ny \n\nz \x 0;|
+   |inif.h(4,1): error X1502: unexpected end of file\nC:\\d\\m(6,2-6): error X1510: unexpected #endif\n\x 0;|
+ a3 < 0inif.h 0> </inif.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n#line 1 "inif.h"\n\nq \n\n\n\n#line 6 "C:\\\\n.hlsl"\n\nz \x 0;|
+   |inif.h(4,1): error X1502: unexpected end of file\n\x 0;|
+ a4 < 0inif.h 0> </inif.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n#line 1 "inif.h"\n\nq \n\n\n\n#line 6 "C:\\\\d\\\\m"\n\nz \x 0;|
+   |inif.h(4,1): error X1502: unexpected end of file\n\x 0;|
+ a5 < 0none.h 0> 80004005 0 files 1 0
+   kept
+   |C:\\n.hlsl(4,10-17): error X1507: failed to open source file: 'none.h'\nC:\\n.hlsl(3,5): error X1515: unexpected end of file in macro expansion\nC:\\n.hlsl(3,5): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ a6 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n\x 0;|
+   |C:\\d\\m(4,9): error X1500: syntax error : unexpected end of file\nC:\\d\\m(4,9): error X1502: unexpected end of file\n\x 0;|
+ a7 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\x 0;|
+   |C:\\n.hlsl(4,10): error X1500: syntax error : unexpected token 'x'\nC:\\n.hlsl(4,11): error X1502: unexpected end of file\n\x 0;|
+ a8 < 0a.h 0> </a.h> 0 0 files 1 1
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n\n\n#line 1 "a.h"\nin a \n\n\x 0;|
+   |C:\\d\\m(4,15): error X1502: unexpected end of file\nC:\\d\\m(4,15): error X1502: unexpected end of file\n\x 0;|
+ a9 < 0a.h 0> </a.h> 0 0 files 1 1
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\n\n#line 1 "a.h"\nin a \n\n\x 0;|
+   |C:\\n.hlsl(4,16): error X1500: syntax error : unexpected token 'x'\nC:\\n.hlsl(4,17): error X1502: unexpected end of file\nC:\\n.hlsl(4,17): error X1502: unexpected end of file\n\x 0;|

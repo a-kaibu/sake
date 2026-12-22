@@ -17,6 +17,7 @@ sake-win64.workspace = true
 kome.workspace = true
 sake-crt.workspace = true
 sake-cpu.workspace = true
+sake-win16.workspace = true
 sha1.workspace = true
 sha2.workspace = true
 md-5.workspace = true

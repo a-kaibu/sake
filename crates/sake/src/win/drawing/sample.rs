@@ -113,18 +113,20 @@ pub(super) struct Plane {
 }
 
 impl Plane {
-    /// 三頂点の平面。
+    /// 画素の角を整数とする位置 `places` に値 `values` を持つ三頂点の平面。初めの頂点の値を元にする。
     ///
     /// # 契約
-    /// - 前: 三頂点は一直線に並ばない @caller
-    /// - 後: 冒頭の規則の順に単精度で求めた平面 @test(sake::guests d3d9coord::the_default_host_matches_windows)
-    #[flux_rs::spec(fn([[f32; _]; _], [f32; _]) -> Self)]
-    pub(super) fn new(places: [[f32; 2]; 3], values: [f32; 3]) -> Self {
-        let [[px, py], [qx, qy], [rx, ry]] = places.map(|place| place.map(|at| at + 0.5));
+    /// - 前: `twice` は三頂点の面積の 2 倍で、0 でない @caller
+    /// - 後: 冒頭の規則の順に単精度で求めた平面 @test(sake::guests d3d9coord::the_default_host_matches_windows) @test(sake::guests d3d9turn::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 位置と値はどの値でも (掛けて足すだけ)
+    #[flux_rs::spec(fn([[f32; _]; _], f32, [f32; _]) -> Self)]
+    pub(super) fn new(places: [[f32; 2]; 3], twice: f32, values: [f32; 3]) -> Self {
+        let [[px, py], [qx, qy], [rx, ry]] = places;
         let [p, q, r] = values;
         let (dx1, dy1, dx2, dy2) = (qx - px, qy - py, rx - px, ry - py);
         let (a, b) = (q - p, r - p);
-        let scale = 1.0 / (dx1 * dy2 - dx2 * dy1);
+        let scale = 1.0 / twice;
         let across = (a * dy2 - b * dy1) * scale;
         let down = (b * dx1 - a * dx2) * scale;
         Plane { constant: (p - px * across) - py * down, across, down }
@@ -178,6 +180,22 @@ impl Plane {
 fn floor(value: f32) -> i32 {
     // 負でない値の床は小数部を除くだけで、数学の関数の呼び出しが要らない。
     if value >= 0.0 { trunc_i32(value) } else { trunc_i32(value.floor()) }
+}
+
+/// 線形の標本の 1/128 を単位とする値 `value` の割合 (1 が全て)。
+///
+/// 128 × 255 で割る代わりに、自分の 1/255 を単精度で足して 2^15 で割る。割り算とは一部の値で最後の桁が違い、その違いが混ぜた後の
+/// 丸めに現れる (guest/d3d9alpha.golden)。
+///
+/// # 契約
+/// - 前: `value` は 128 × 255 まで @caller
+/// - 後: 端数の無い値 (128 の倍数) は [`shares`] と同じ @test(whole_texels_have_the_share_of_their_byte) @test(sake::guests d3d9alpha::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 大きい値も 1 を超える割合になるだけ
+#[flux_rs::spec(fn(u16) -> f32)]
+fn mixed_share(value: u16) -> f32 {
+    let value = f32::from(value);
+    (value + value * (1.0 / 255.0)) / 32_768.0
 }
 
 impl Texture<'_> {
@@ -280,7 +298,7 @@ impl Texture<'_> {
         // 重みの和は 1024 で、1/128 より小さい端数は残らない。残る値は 128 × 255 までなので 16 ビットに収まる。
         parts.map(|part| {
             let [low, high, ..] = part.saturating_div(8).to_le_bytes();
-            f32::from(u16::from_le_bytes([low, high])) / 32_640.0
+            mixed_share(u16::from_le_bytes([low, high]))
         })
     }
 
@@ -302,3 +320,19 @@ impl Texture<'_> {
 
 #[cfg(kani)]
 mod proofs;
+
+#[cfg(test)]
+mod tests {
+    use super::super::raster::shares;
+    use super::mixed_share;
+
+    /// 端数の無い値の割合は、バイトを 255 で割った割合と全て同じ。
+    #[test]
+    fn whole_texels_have_the_share_of_their_byte() {
+        for byte in 0..=u8::MAX {
+            assert_eq!([mixed_share(u16::from(byte) * 128); 4], shares([byte; 4]), "{byte}");
+        }
+        // 割り算とは最後の桁の違う値。
+        assert_eq!(mixed_share(16_766).to_bits(), (16_766.0f32 / 32_640.0).to_bits() + 1);
+    }
+}

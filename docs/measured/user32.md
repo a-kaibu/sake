@@ -59,6 +59,11 @@
 
 - 二度続けて呼んでも、どちらも最後のエラーを変えない (呼ぶ前の 1234 のまま)。3 回とも同じ (sha256 2B219D1D…、78 バイト)。
 
+## GetIconInfo (guest/iconinfo.golden、808、2026-12-22、体験版 9ecf)
+
+- 白黒のカーソルは AND の面の下に XOR の面を続けた高さ二倍の 1 ビットの hbmMask だけで、hbmColor は NULL。色のカーソルは 1 ビットの AND の面と、上の 8 ビットが 0 の 32 ビットの色の面。呼ぶたびに別のビットマップ。
+- 無いか壊したカーソルは何も書かず FALSE と ERROR_INVALID_CURSOR_HANDLE。成功は最後のエラーを変えない。
+
 ## GetQueueStatus と付け足しの値 (guest/rawinput.golden、808、2026-12-22、体験版 35b2)
 
 - GetQueueStatus の上の 16 ビットは今列にある種類、下は前に確かめた後で入った種類で、尋ねた種類の下の印は消える。
@@ -446,9 +451,19 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - 入れ物の先頭から大きさの分に書けない番地があれば、手続きを呼ばずに 0 (最後のエラーは変えない)。負の大きさは手続きを呼ばずに 0 で、最後のエラーは 0。
 - GetWindowTextLengthA は手続きの答えをそのまま返す。
 
+## 別のスレッドの子の順を変える SetWindowPos (guest/childback.golden、808、2026-12-22、体験版 9ecf)
+
+- 子を作ったスレッドの手続きが、そのスレッドの上でメッセージを受ける。呼んだ側はそれが終わるのを待ち、順は同じスレッドから呼んだときと同じになる。
+
 ## 別のプロセスのウィンドウへの SendMessageA・PostMessageA と InSendMessage (guest/childproc.golden、808、2026-12-21、3 回同じ)
 
 - 子のプロセスが親のウィンドウへ SendMessageA(WM_APP+1) で送ってから PostMessageA(WM_APP) で投函すると、親の PeekMessageA の繰り返しでは送ったものが先に手続きへ渡り (InSendMessage は TRUE)、手続きの戻り値 (0x55) が子の SendMessageA の答え。投函したものはその後で DispatchMessageA から手続きへ渡り、InSendMessage は FALSE。
+
+## 前面にいないプロセスの重なりの順 (guest/raiseback.golden、CI の Windows、2026-12-22、体験版 9ecf)
+
+- 前面にいるプロセスの SetWindowPos(HWND_TOP、0x33・0x233) と作成は、ウィンドウを本当の先頭へ動かす (0x33 は組ごと)。
+- 前面にいないプロセスでは、見えるウィンドウを越えない。作ったウィンドウと、最も前の見えるウィンドウより後ろにいたウィンドウは、そのすぐ上に入る。もう上にいるものは動かない。
+- 前面にいないプロセスの全てが隠れていれば、0x33 は並びを変えない。持ち主が自分のウィンドウの並びから離れているときだけ、持ち主がその終わりのすぐ下へ来る。
 
 ## 動かした隠れたウィンドウの ShowWindow(SW_SHOW) (guest/showmoved.golden、808、2026-12-21、体験版 e155)
 
@@ -539,6 +554,13 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - 漢字は 12、かなは文字ごとに違い、半角のカタカナは 1 バイトの文字の幅。932 の全ての文字 (外字の 0xF040 から 0xF9FC を除く) を測った。
 - `&` は次の文字の下線の印で幅が無い (`&A` は 8、`A&B` は `AB` と同じ 15、終わりの `&` と `&` だけの名前は 0)。`&&` は `&` を一つ描く (幅 10)。`A&&&B` は A・&・B の 25、`A& B` は空白だけを足した 18。
 - タブには幅が無い (`A` タブ `B` は 15)。
+
+## 最上位のウィンドウの全ての重なりの順と EnumThreadWindows (guest/enumthread.golden、808、2026-12-22、体験版 9ecf)
+
+- EnumThreadWindows は、そのスレッドの最上位のウィンドウ (隠れたもの、持ち主のあるものも) を重なりの順に渡し、既定の IME のウィンドウを終わりに渡す。始めの並びのうち途中で壊したものは飛ばす。0 を返せば止めて 0。
+- ウィンドウの無い呼んだスレッドは TRUE。無い番号、終わったスレッド、ウィンドウもメッセージの列も持たない他のスレッドは ERROR_INVALID_PARAMETER を立てて TRUE。
+- 見せるか活性にすると、自分を持ち主にするものをすぐ上に連れ、その下に同じ持ち主を辿る他のウィンドウと持ち主が続いて先頭へ行く。隠しても順は変わらない。SWP_NOZORDER・SW_SHOWNA のように順を変えない見せ方もある。
+- 既定の IME のウィンドウのクラス名は、どのスレッドのものでも `IME`。
 
 ## 枠のあるウィンドウの SW_SHOWNORMAL (guest/shownormal.golden、体験版 2037)
 
@@ -764,19 +786,3 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - 題名の欄のあるメニューの無いウィンドウへの WM_GETICON (ICON_SMALL2・ICON_SMALL・ICON_BIG) はウィンドウごとに一度だけ。枠の変化 (DrawMenuBar・SetMenu・SWP_FRAMECHANGED)、DefWindowProcA(WM_NCACTIVATE)、DefWindowProcA(WM_STYLECHANGED) のうち最初のものが送り、後のものは送らない (WM_NCACTIVATE の後の DrawMenuBar、DragAcceptFiles の後の WM_NCACTIVATE・DrawMenuBar は WM_GETICON を送らない)。
 - 最後のエラーを 0 にするのはプロセスで最初の一度だけで、どの呼び出しが尋ねたかによらない (最初のウィンドウの WM_STYLECHANGED が 0 にした後は、別のウィンドウの最初の DrawMenuBar も 1234 のまま)。
 - DefWindowProcA(WM_STYLECHANGED) は様式が変わらなければ何も送らない。拡張様式が変わった、まだ尋ねていない隠れたウィンドウで WM_GETICON を送る。
-
-## 最上位のウィンドウの全ての重なりの順と EnumThreadWindows (guest/enumthread.golden、808、2026-12-22、体験版 9ecf)
-
-- EnumThreadWindows は、そのスレッドの最上位のウィンドウ (隠れたもの、持ち主のあるものも) を重なりの順に渡し、既定の IME のウィンドウを終わりに渡す。始めの並びのうち途中で壊したものは飛ばす。0 を返せば止めて 0。
-- ウィンドウの無い呼んだスレッドは TRUE。無い番号、終わったスレッド、ウィンドウもメッセージの列も持たない他のスレッドは ERROR_INVALID_PARAMETER を立てて TRUE。
-- 見せるか活性にすると、自分を持ち主にするものをすぐ上に連れ、その下に同じ持ち主を辿る他のウィンドウと持ち主が続いて先頭へ行く。隠しても順は変わらない。SWP_NOZORDER・SW_SHOWNA のように順を変えない見せ方もある。
-- 既定の IME のウィンドウのクラス名は、どのスレッドのものでも `IME`。
-
-## GetIconInfo (guest/iconinfo.golden、808、2026-12-22、体験版 9ecf)
-
-- 白黒のカーソルは AND の面の下に XOR の面を続けた高さ二倍の 1 ビットの hbmMask だけで、hbmColor は NULL。色のカーソルは 1 ビットの AND の面と、上の 8 ビットが 0 の 32 ビットの色の面。呼ぶたびに別のビットマップ。
-- 無いか壊したカーソルは何も書かず FALSE と ERROR_INVALID_CURSOR_HANDLE。成功は最後のエラーを変えない。
-
-## 別のスレッドの子の順を変える SetWindowPos (guest/childback.golden、808、2026-12-22、体験版 9ecf)
-
-- 子を作ったスレッドの手続きが、そのスレッドの上でメッセージを受ける。呼んだ側はそれが終わるのを待ち、順は同じスレッドから呼んだときと同じになる。

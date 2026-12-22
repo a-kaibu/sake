@@ -1,6 +1,6 @@
 //! 規則 flux-ice の自己試験: Flux を止めた書き方を一つずつ足す。
 
-use super::{calls, carried, chains, copies, guards, joins, lending, loops, opaque};
+use super::{calls, carried, chains, copies, guards, joins, lending, loops, opaque, picks, slices};
 use crate::Repo;
 
 /// 自己試験: module を section に分ける閉包で、残りを進める。
@@ -32,6 +32,11 @@ fn take_while_tuple(repo: &mut Repo) {
 /// 自己試験: 字の画素の組を map で作り、filter で行の範囲に絞る。
 fn map_then_filter_tuple(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/gdi32/text/draw.rs", |text| format!("{text}\nfn broken(lit: &[(i64, i64)]) -> usize {{ lit.iter().map(|(x, y)| (*x, *y)){}, y)| *y > 0).count() }}\n", ").filter(|(_"));
+}
+
+/// 自己試験: 同じ位置に続く最後の色を take_while と last で探す。
+fn take_while_then_last(repo: &mut Repo) {
+    repo.edit("crates/sake/src/win/d2d1/ramp.rs", |text| format!("{text}\nfn broken(places: &[Real]) -> Option<&Real> {{ places.iter(){}place| place.is_zero()).last() }}\n", ".take_while(|"));
 }
 
 /// 自己試験: パスの前の字の頭を take_while と last で探す。
@@ -186,6 +191,9 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     chains::deep,
     chains::divided,
     chains::filtered_flat_map,
+    chains::fatal,
+    chains::picked,
+    chains::looked_up,
     chains::flattened,
     chains::joined,
     chains::remembered,
@@ -193,6 +201,9 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     chains::guarded,
     chains::numbered,
     chains::prefixed,
+    chains::zipped,
+    picks::lent,
+    picks::repeated,
     chains::selected,
     chains::twice,
     closure_tuple_filter,
@@ -240,6 +251,8 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     joins::borrowed,
     joins::built,
     lending::lent,
+    slices::stacked,
+    slices::suffixed,
     lifetime_in_sig,
     map_then_filter_tuple,
     named_length,
@@ -266,6 +279,7 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     table_pairs,
     take_while_double_ref,
     take_while_last,
+    take_while_then_last,
     take_while_tuple,
     variant_write,
     borrowed_opaque,

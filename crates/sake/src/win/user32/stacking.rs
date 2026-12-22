@@ -8,6 +8,7 @@
 //! - 見せる・活性にするときも組ごと先頭へ行く。作ったウィンドウは、それだけが先頭に入り、持ち主は動かない。
 //! - 組ごと先頭へ行くウィンドウは、自分を (直にでも間にはさんででも) 持ち主にするものをすぐ上に連れ、その下に、同じ持ち主を辿る他の
 //!   ウィンドウと持ち主が今の順のまま続く (guest/enumthread.golden の hidden.*・shown.*)。隠しても順は変わらない。
+//! - 前面にいないプロセスの SetWindowPos(HWND_TOP) と作成は、見えるウィンドウを越えない (guest/raiseback.golden。[`User::lifted`])。
 //! - WS_EX_TOPMOST のウィンドウは、いつもそうでないウィンドウの前にある。
 
 #[cfg(kani)]
@@ -116,6 +117,22 @@ impl Stack {
     }
 }
 
+/// 前面にいないプロセスが動かした後の重なりの順の段 (`above` は最も前の見えるウィンドウより前にいたもの。小さいものが前)。
+///
+/// # 契約
+/// - 後: 前にいたものは 0 で動かず、その下に動かしたもの・同じ組のもの・他の順 @kani(user_stack_held) @test(a_background_lift_stops_at_the_shown_window)
+///
+/// 篩型で絞らない: 整数を受け取らない
+#[flux_rs::spec(fn(bool, Kin) -> u8{v: v < 4})]
+const fn held_layer(above: bool, kin: Kin) -> u8 {
+    match (above, kin) {
+        (true, Kin::Moved | Kin::Relative | Kin::Stranger) => 0,
+        (false, Kin::Moved) => 1,
+        (false, Kin::Relative) => 2,
+        (false, Kin::Stranger) => 3,
+    }
+}
+
 impl User {
     /// ウィンドウ `hwnd` の持ち主を辿った先の、持ち主の無いウィンドウ。途中で `through` を通ったかも返す (`hwnd` 自身も数える)。
     ///
@@ -212,6 +229,48 @@ impl User {
         }
     }
 
+    /// SetWindowPos の HWND_TOP か作成 (`lift`) で、ウィンドウ `hwnd` を重なりの前へ動かす (まだ順に無ければ入れる)。
+    ///
+    /// 前面にいるプロセスなら先頭へ行く ([`User::fronted`])。前面にいなければ、見えるウィンドウを越えない:
+    /// - 作ったウィンドウは、最も前の見えるウィンドウのすぐ上に入る。見えるものが無ければ先頭。
+    /// - 最も前の見えるウィンドウより後ろにいるウィンドウは、組ごと (`lift` が [`Lift::Alone`] ならそれだけ) そのすぐ上へ行く。
+    ///   もう上にいるか、見えるものが無ければ動かない。
+    /// - 動かないときも、組ごとなら、持ち主を自分のウィンドウの並びの終わりのすぐ下へ寄せる。
+    ///
+    /// # 契約
+    /// - 後: 上の規則。最前面の様式なら前面にいるときと同じ。子なら何も変えない @test(sake::guests raiseback::the_default_host_matches_windows) @test(sake::guests enumthread::the_default_host_matches_windows) @test(a_background_lift_stops_at_the_shown_window)
+    /// - 変える: self.desktop
+    ///
+    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&mut User, Hwnd, Lift))]
+    pub(in crate::win::user32) fn lifted(&mut self, hwnd: Hwnd, lift: Lift) {
+        let Some(window) = self.windows.get(&hwnd).filter(|window| top_level(window)) else { return };
+        if window.ex_style & super::frame::WS_EX_TOPMOST != 0 || self.desktop.activation.foreground().is_some() {
+            return self.fronted(hwnd, lift);
+        }
+        let owner = super::family::owner(window.family);
+        let Stack(mut stack) = core::mem::take(&mut self.desktop.stack);
+        let place = stack.iter().position(|other| *other == hwnd);
+        let shown = stack.iter().position(|other| self.windows.get(other).is_some_and(|window| window.visible && window.ex_style & super::frame::WS_EX_TOPMOST == 0));
+        if place.is_none() || place.zip(shown).is_some_and(|(place, shown)| place > shown) {
+            if place.is_none() {
+                stack.push(hwnd);
+            }
+            let ahead = |other: Hwnd| self.windows.get(&other).is_some_and(|window| window.ex_style & super::frame::WS_EX_TOPMOST != 0);
+            let above: Vec<Hwnd> = stack.iter().copied().take(shown.unwrap_or_else(|| stack.iter().take_while(|other| ahead(**other)).count())).collect();
+            stack.sort_by_key(|other| held_layer(above.contains(other), self.kin(*other, hwnd, lift)));
+        } else if let (Lift::Group, Some(owner)) = (lift, owner) {
+            let last = stack.iter().rposition(|other| self.windows.get(other).is_some_and(|window| super::family::owner(window.family) == Some(owner)));
+            let at = stack.iter().position(|other| *other == owner);
+            if let (Some(last), Some(at)) = (last, at) && at > last.saturating_add(1) {
+                stack.remove(at);
+                stack.insert(last.saturating_add(1), owner);
+            }
+        }
+        self.desktop.stack = Stack(stack);
+        self.desktop.front = raised_front(self.standing(hwnd), lift == Lift::Alone).then_some(hwnd);
+    }
+
     /// 隠れたウィンドウ `hwnd` を、前面にしないで活性にする。見えないままだが、重なりの先頭へは組ごと行く。
     ///
     /// # 契約
@@ -229,7 +288,7 @@ impl User {
 /// 作ったウィンドウ `window` を表の `hwnd` に入れ、重なりの先頭へ動かす。
 ///
 /// # 契約
-/// - 後: 表に入り、[`Deed::Window`] をしたことになり、重なりの先頭は [`User::fronted`] の通り @test(sake::guests reframeshown::the_default_host_matches_windows) @test(sake::guests procmods::the_default_host_matches_windows)
+/// - 後: 表に入り、[`Deed::Window`] をしたことになり、重なりの順は [`User::lifted`] の通り @test(sake::guests reframeshown::the_default_host_matches_windows) @test(sake::guests procmods::the_default_host_matches_windows)
 /// - 変える: ctx
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表に入れるだけ)
@@ -237,5 +296,5 @@ impl User {
 pub(in crate::win::user32) fn enter(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, window: Window) {
     ctx.dll_mut().windows.insert(hwnd, window);
     ctx.parts().1.deeds.mark(Deed::Window);
-    ctx.dll_mut().fronted(hwnd, Lift::Created);
+    ctx.dll_mut().lifted(hwnd, Lift::Created);
 }

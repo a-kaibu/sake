@@ -439,6 +439,384 @@ verified = ["d2dmath.golden: vec3, error.vec3"]
 
 [[api]]
 module = "d2d1"
+name = "ID2D1Bitmap::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbitmap.golden: bitmap.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Bitmap::CopyFromBitmap"
+contract = "元の範囲 (NULL なら全て) を位置 (NULL なら左上) へ写し、どちらかの画素の外は写さずに S_OK。自分自身か、形式の違うビットマップからは E_INVALIDARG。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbitmap.golden: bitmap.whole, bitmap.point, bitmap.itself, mixed.bitmap", "d2dorder.golden: pending.bitmap"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Bitmap::CopyFromMemory"
+contract = "番地からの画素を範囲 (NULL なら全て) の左上から写し、ビットマップの外は読まずに S_OK。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dbitmap.golden: memory, memory.whole, memory.whole.short", "d2dorder.golden: pending.memory"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Bitmap::CopyFromRenderTarget"
+contract = "描画先の溜めた命令を画素にし、その範囲を写して S_OK。描画先が誤りを覚えていれば、画素にはしてその HRESULT。この一枚の切り抜きを積んでいれば、画素にせずに D2DERR_RENDER_TARGET_HAS_LAYER_OR_CLIPRECT。形式が違えば E_INVALIDARG。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dbitmap.golden: target.whole, target.drawing", "d2dorder.golden: pending.target, pending.fault, clipped.copy"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Bitmap::GetDpi"
+contract = "横と縦の一インチの点の数を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dbitmap.golden: bitmap"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Bitmap::GetFactory"
+contract = "作った工場の参照を一つ増やしてポインタを書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dbitmap.golden: bitmap.factory"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Bitmap::GetPixelFormat"
+contract = "形式と透けの扱いを書いて、書いた番地。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dbitmap.golden: bitmap"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Bitmap::GetPixelSize"
+contract = "画素の幅と高さを書いて、書いた番地。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dbitmap.golden: bitmap"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Bitmap::GetSize"
+contract = "1/96 インチの幅と高さを書いて、書いた番地。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dbitmap.golden: bitmap"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Bitmap::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dbitmap.golden: bitmap.unknown, bitmap.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Bitmap::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dbitmap.golden: bitmap.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dtarget.golden: compatible.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::BeginDraw"
+contract = "描いている間になる。もう描いている間なら D2DERR_WRONG_STATE を覚える。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbegin.golden: (描く方法の順序の全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::Clear"
+contract = "切り抜きの中を、変換を見ずに色で塗り替える。NULL の色は透けた黒で、透けを見ない描画先では透けを 1 とする。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::UnpaintedFormat"]
+verified = ["d2dpaint.golden: clear, clear.clip, clear.null"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::CreateBitmap"
+contract = "ビットマップを作り、元の画素があれば写して S_OK。点の数がどちらも 0 なら描画先の点の数。点の数の誤り、形式の誤り (WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT)、元の画素があるのに一行のバイト数が 0 か大き過ぎる誤り (E_INVALIDARG) の順に調べ、誤りなら NULL を書く。"
+unsupported = ["D2d1Case::HugeImage", "D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dbitmap.golden: bitmap, pitch, bitmap.inherit"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::CreateCompatibleRenderTarget"
+contract = "描画先と同じ装置の、新しいビットマップに描く描画先を作って S_OK。大きさも形式も頼まなければ描画先と同じで、長さだけなら描画先の点の数で切り上げた画素、画素だけなら描画先の点の数。色を持つ形式は掛けた色か透けを見ない色、覆いだけの形式は掛けた色か掛けない色で、他は WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT。知らない選び方は E_INVALIDARG。誤りなら NULL を書く。"
+unsupported = ["D2d1Case::HugeImage", "D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dtarget.golden: compatible, compatible.options"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::CreateGradientStopCollection"
+contract = "色の並びを順のまま持つ物を作って S_OK。色が無いか、知らない混ぜ方か外の塗り方なら E_INVALIDARG で、NULL を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dbrush.golden: stops.made, stops.mode"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::CreateLinearGradientBrush"
+contract = "二つの点と記述の値をそのまま持ち、色の並びの参照を一つ持つブラシを作って S_OK。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dbrush.golden: linear"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::CreateSolidColorBrush"
+contract = "色と記述の値をそのまま持つブラシを作って S_OK。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dbrush.golden: solid, solid.properties"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::DrawBitmap"
+contract = "ビットマップの範囲を長方形に伸ばして描く。知らない引き方は E_INVALIDARG、描く先のビットマップは D2DERR_BITMAP_BOUND_AS_TARGET を覚える。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::SkewedDrawing", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dpaint.golden: bitmap.linear, bitmap.nearest, bitmap.part, bitmap.source.linear", "d2dbitmap.golden: draw.itself, draw.mode"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::EndDraw"
+contract = "溜めた命令を画素にし、誤りが無ければウィンドウへ見せ、覚えた誤りと、そのときの印を NULL でない出力先に書いて返す。誤りが無ければ S_OK と印の 0、この一枚で積んだ切り抜きが残っていれば D2DERR_PUSH_POP_UNBALANCED で、切り抜きは次の一枚にも残る。その前に誤りを覚えていれば、残っている切り抜きを全て捨てる。"
+unsupported = ["D2d1Case::HugeImage", "D2d1Case::LostWindow", "D2d1Case::NotObject", "D2d1Case::SkewedDrawing", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dbegin.golden: (描く方法の順序の全ての行)", "d2dorder.golden: left.end, two.end, two.next"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::FillRectangle"
+contract = "変換した長方形をブラシの色で塗る。数が一つでも有限でなければ何も描かない。"
+unsupported = ["D2d1Case::GradientPosition", "D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::SkewedDrawing", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dpaint.golden: fill.smooth, fill.aliased, transform.smooth, transform.aliased, gradient"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::Flush"
+contract = "溜めた命令を画素にし、覚えた誤りと、そのときの印を NULL でない出力先に書いて返し、誤りを忘れる。誤りを覚えていれば、残っている切り抜きを全て捨てる。誤りが無ければ S_OK と印の 0。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dbegin.golden: (描く方法の順序の全ての行)", "d2dorder.golden: left.flush, two.flush"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::GetAntialiasMode"
+contract = "滑らかさ。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dtarget.golden: antialias.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::GetBitmap"
+contract = "描く先のビットマップの参照を一つ増やしてポインタを書き、S_OK。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dtarget.golden: compatible.bitmap, compatible.bitmap.same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::GetDpi"
+contract = "横と縦の一インチの点の数を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::GetFactory"
+contract = "作った工場の参照を一つ増やしてポインタを書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dtarget.golden: compatible.factory"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::GetMaximumBitmapSize"
+contract = "8388608。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::GetPixelFormat"
+contract = "形式と透けの扱いを書いて、書いた番地。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::GetPixelSize"
+contract = "画素の幅と高さを書いて、書いた番地。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::GetSize"
+contract = "1/96 インチの幅と高さを書いて、書いた番地。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::GetTags"
+contract = "NULL でない出力先に、二つの印をそれぞれ書く。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::GetTextAntialiasMode"
+contract = "文字の滑らかさ。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbegin.golden: restored.text"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::GetTextRenderingParams"
+contract = "文字の描き方を持たないので NULL を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::GetTransform"
+contract = "6 個の数を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::IsSupported"
+contract = "頼む種類と形式と透けが、どれも 0 か描画先のものなら 1、他は 0。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredSupport"]
+verified = ["d2dtarget.golden: supported.is"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::PopAxisAlignedClip"
+contract = "一番内側の切り抜きを外し、滑らかな縁の画素を積む前の画素と混ぜる。切り抜きが無ければ D2DERR_PUSH_POP_UNBALANCED を覚える。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dpaint.golden: clip.smooth, clip.error", "d2dorder.golden: two.fault, two.next"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::PushAxisAlignedClip"
+contract = "変換した長方形を囲む切り抜きを積む。知らない滑らかさは E_INVALIDARG を覚えて積まない。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dpaint.golden: clip.smooth, clip.aliased, clip.nested.smooth", "d2dorder.golden: left.second, left.third"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dtarget.golden: compatible.unknown, compatible.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dtarget.golden: compatible.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::RestoreDrawingState"
+contract = "描画の状態を描画先へ写す。知らない滑らかさと文字の滑らかさは、元のまま残す。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbegin.golden: restored.antialias, restored.text"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::SaveDrawingState"
+contract = "描画先の状態を描画の状態へ写す。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbegin.golden: saved.end"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::SetAntialiasMode"
+contract = "0 か 1 なら滑らかさを変え、他は変えない。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbegin.golden: unknown.antialias"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::SetDpi"
+contract = "どちらも 0 なら 96、どちらも正なら渡した一インチの点の数を持ち、他は変えない。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::SetTags"
+contract = "二つの 64 ビットの印を持つ。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::SetTextAntialiasMode"
+contract = "0 から 3 なら文字の滑らかさを変え、他は変えない。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbegin.golden: unknown.text"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::SetTransform"
+contract = "行列をそのまま持つ (NaN や無限大も)。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Device::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dtarget.golden: target.release, factory.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Device::GetFactory"
+contract = "作った工場の参照を一つ増やしてポインタを書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dtarget.golden: target.release, factory.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Device::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dtarget.golden: target.release, factory.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Device::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dtarget.golden: target.release, factory.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1DeviceContext::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dtarget.golden: compatible.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1DeviceContext::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dtarget.golden: compatible.unknown, compatible.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1DeviceContext::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dtarget.golden: compatible.release"]
+
+[[api]]
+module = "d2d1"
 name = "ID2D1DrawingStateBlock1::AddRef"
 contract = "参照を一つ増やし、増やした後の数。"
 unsupported = ["D2d1Case::NotObject"]
@@ -551,6 +929,13 @@ verified = ["d2dfact.golden: group, group.empty, group.foreign, group.member.ref
 
 [[api]]
 module = "d2d1"
+name = "ID2D1Factory2::CreateHwndRenderTarget"
+contract = "描画先を作って S_OK。ウィンドウが無い誤り (ERROR_INVALID_WINDOW_HANDLE)、記述の番号か一インチの点の数の誤り (E_INVALIDARG)、形式の誤り (WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT)、大き過ぎる誤り (D2DERR_EXCEEDS_MAX_BITMAP_SIZE) の順に調べ、どれも NULL を書く。"
+unsupported = ["D2d1Case::HugeImage", "D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dtarget.golden: hwnd"]
+
+[[api]]
+module = "d2d1"
 name = "ID2D1Factory2::CreatePathGeometry"
 contract = "まだ開いていない道を作って S_OK。"
 unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
@@ -611,6 +996,27 @@ name = "ID2D1Factory2::ReloadSystemMetrics"
 contract = "S_OK (画面の 1 インチの点の数は変わらない)。"
 unsupported = ["D2d1Case::NotObject"]
 verified = ["d2dfact.golden: reload"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GdiInteropRenderTarget::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dtarget.golden: compatible.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GdiInteropRenderTarget::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dtarget.golden: compatible.unknown, compatible.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GdiInteropRenderTarget::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dtarget.golden: compatible.release"]
 
 [[api]]
 module = "d2d1"
@@ -768,6 +1174,419 @@ verified = ["d2dfact.golden: sink.close, path.after.segments"]
 
 [[api]]
 module = "d2d1"
+name = "ID2D1GradientStopCollection::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbrush.golden: linear.stops.refs, stops.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GradientStopCollection::GetColorInterpolationGamma"
+contract = "混ぜ方。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbrush.golden: stops.gamma"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GradientStopCollection::GetExtendMode"
+contract = "範囲の外の塗り方。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbrush.golden: (ブラシと色の並びの値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GradientStopCollection::GetFactory"
+contract = "作った工場の参照を一つ増やしてポインタを書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dbrush.golden: stops.factory"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GradientStopCollection::GetGradientStopCount"
+contract = "色の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbrush.golden: stops.count"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GradientStopCollection::GetGradientStops"
+contract = "初めの count 色を順に書く。持つ色より後の欄は変えない。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dbrush.golden: stops.read, stops.short"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GradientStopCollection::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dbrush.golden: stops.unknown, stops.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GradientStopCollection::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dbrush.golden: linear.stops.refs, stops.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dtarget.golden: target.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::BeginDraw"
+contract = "描いている間になる。もう描いている間なら D2DERR_WRONG_STATE を覚える。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbegin.golden: (描く方法の順序の全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::CheckWindowState"
+contract = "D2D1_WINDOW_STATE_NONE (0)。"
+unsupported = ["D2d1Case::HiddenWindow", "D2d1Case::NotObject"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::Clear"
+contract = "切り抜きの中を、変換を見ずに色で塗り替える。NULL の色は透けた黒で、透けを見ない描画先では透けを 1 とする。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::UnpaintedFormat"]
+verified = ["d2dpaint.golden: clear, clear.clip, clear.null"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::CreateBitmap"
+contract = "ビットマップを作り、元の画素があれば写して S_OK。点の数がどちらも 0 なら描画先の点の数。点の数の誤り、形式の誤り (WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT)、元の画素があるのに一行のバイト数が 0 か大き過ぎる誤り (E_INVALIDARG) の順に調べ、誤りなら NULL を書く。"
+unsupported = ["D2d1Case::HugeImage", "D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dbitmap.golden: bitmap, pitch, bitmap.inherit"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::CreateCompatibleRenderTarget"
+contract = "描画先と同じ装置の、新しいビットマップに描く描画先を作って S_OK。大きさも形式も頼まなければ描画先と同じで、長さだけなら描画先の点の数で切り上げた画素、画素だけなら描画先の点の数。色を持つ形式は掛けた色か透けを見ない色、覆いだけの形式は掛けた色か掛けない色で、他は WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT。知らない選び方は E_INVALIDARG。誤りなら NULL を書く。"
+unsupported = ["D2d1Case::HugeImage", "D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dtarget.golden: compatible, compatible.options"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::CreateGradientStopCollection"
+contract = "色の並びを順のまま持つ物を作って S_OK。色が無いか、知らない混ぜ方か外の塗り方なら E_INVALIDARG で、NULL を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dbrush.golden: stops.made, stops.mode"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::CreateLinearGradientBrush"
+contract = "二つの点と記述の値をそのまま持ち、色の並びの参照を一つ持つブラシを作って S_OK。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dbrush.golden: linear"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::CreateSolidColorBrush"
+contract = "色と記述の値をそのまま持つブラシを作って S_OK。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dbrush.golden: solid, solid.properties"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::DrawBitmap"
+contract = "ビットマップの範囲を長方形に伸ばして描く。知らない引き方は E_INVALIDARG、描く先のビットマップは D2DERR_BITMAP_BOUND_AS_TARGET を覚える。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::SkewedDrawing", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dpaint.golden: bitmap.linear, bitmap.nearest, bitmap.part, bitmap.source.linear", "d2dbitmap.golden: draw.itself, draw.mode"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::EndDraw"
+contract = "溜めた命令を画素にし、誤りが無ければウィンドウへ見せ、覚えた誤りと、そのときの印を NULL でない出力先に書いて返す。誤りが無ければ S_OK と印の 0、この一枚で積んだ切り抜きが残っていれば D2DERR_PUSH_POP_UNBALANCED で、切り抜きは次の一枚にも残る。その前に誤りを覚えていれば、残っている切り抜きを全て捨てる。"
+unsupported = ["D2d1Case::HugeImage", "D2d1Case::LostWindow", "D2d1Case::NotObject", "D2d1Case::SkewedDrawing", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dbegin.golden: (描く方法の順序の全ての行)", "d2dorder.golden: left.end, two.end, two.next"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::FillRectangle"
+contract = "変換した長方形をブラシの色で塗る。数が一つでも有限でなければ何も描かない。"
+unsupported = ["D2d1Case::GradientPosition", "D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::SkewedDrawing", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dpaint.golden: fill.smooth, fill.aliased, transform.smooth, transform.aliased, gradient"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::Flush"
+contract = "溜めた命令を画素にし、覚えた誤りと、そのときの印を NULL でない出力先に書いて返し、誤りを忘れる。誤りを覚えていれば、残っている切り抜きを全て捨てる。誤りが無ければ S_OK と印の 0。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dbegin.golden: (描く方法の順序の全ての行)", "d2dorder.golden: left.flush, two.flush"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::GetAntialiasMode"
+contract = "滑らかさ。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dtarget.golden: antialias.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::GetDpi"
+contract = "横と縦の一インチの点の数を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::GetFactory"
+contract = "作った工場の参照を一つ増やしてポインタを書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dtarget.golden: target.factory"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::GetHwnd"
+contract = "ウィンドウの番号。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::GetMaximumBitmapSize"
+contract = "8388608。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::GetPixelFormat"
+contract = "形式と透けの扱いを書いて、書いた番地。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::GetPixelSize"
+contract = "画素の幅と高さを書いて、書いた番地。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::GetSize"
+contract = "1/96 インチの幅と高さを書いて、書いた番地。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::GetTags"
+contract = "NULL でない出力先に、二つの印をそれぞれ書く。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::GetTextAntialiasMode"
+contract = "文字の滑らかさ。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbegin.golden: restored.text"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::GetTextRenderingParams"
+contract = "文字の描き方を持たないので NULL を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::GetTransform"
+contract = "6 個の数を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::IsSupported"
+contract = "頼む種類と形式と透けが、どれも 0 か描画先のものなら 1、他は 0。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredSupport"]
+verified = ["d2dtarget.golden: supported.is"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::PopAxisAlignedClip"
+contract = "一番内側の切り抜きを外し、滑らかな縁の画素を積む前の画素と混ぜる。切り抜きが無ければ D2DERR_PUSH_POP_UNBALANCED を覚える。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dpaint.golden: clip.smooth, clip.error", "d2dorder.golden: two.fault, two.next"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::PushAxisAlignedClip"
+contract = "変換した長方形を囲む切り抜きを積む。知らない滑らかさは E_INVALIDARG を覚えて積まない。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dpaint.golden: clip.smooth, clip.aliased, clip.nested.smooth", "d2dorder.golden: left.second, left.third"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dtarget.golden: target.unknown, target.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dtarget.golden: target.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::Resize"
+contract = "画素の大きさを変えて S_OK。描いている間は D2DERR_WRONG_STATE。大き過ぎれば D2DERR_EXCEEDS_MAX_BITMAP_SIZE で、大きさは変わらず、次に大きさを変えられるまで EndDraw が D2DERR_RECREATE_TARGET を返す。"
+unsupported = ["D2d1Case::HugeImage", "D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dtarget.golden: resize.hr, resize.drawing, resize.end"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::RestoreDrawingState"
+contract = "描画の状態を描画先へ写す。知らない滑らかさと文字の滑らかさは、元のまま残す。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbegin.golden: restored.antialias, restored.text"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::SaveDrawingState"
+contract = "描画先の状態を描画の状態へ写す。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbegin.golden: saved.end"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::SetAntialiasMode"
+contract = "0 か 1 なら滑らかさを変え、他は変えない。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbegin.golden: unknown.antialias"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::SetDpi"
+contract = "どちらも 0 なら 96、どちらも正なら渡した一インチの点の数を持ち、他は変えない。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::SetTags"
+contract = "二つの 64 ビットの印を持つ。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::SetTextAntialiasMode"
+contract = "0 から 3 なら文字の滑らかさを変え、他は変えない。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbegin.golden: unknown.text"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::SetTransform"
+contract = "行列をそのまま持つ (NaN や無限大も)。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dtarget.golden: (描画先の値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1LinearGradientBrush::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbrush.golden: linear.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1LinearGradientBrush::GetEndPoint"
+contract = "終わりの点を書いて、書いた番地。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dbrush.golden: (ブラシと色の並びの値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1LinearGradientBrush::GetFactory"
+contract = "作った工場の参照を一つ増やしてポインタを書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dbrush.golden: linear.factory"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1LinearGradientBrush::GetGradientStopCollection"
+contract = "色の並びの参照を一つ増やしてポインタを書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dbrush.golden: linear.stops.same, linear.stops.refs"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1LinearGradientBrush::GetOpacity"
+contract = "濃さ (ST(0))。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbrush.golden: opacity"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1LinearGradientBrush::GetStartPoint"
+contract = "始めの点を書いて、書いた番地。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dbrush.golden: (ブラシと色の並びの値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1LinearGradientBrush::GetTransform"
+contract = "6 個の数を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dbrush.golden: (ブラシと色の並びの値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1LinearGradientBrush::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dbrush.golden: linear.unknown, linear.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1LinearGradientBrush::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dbrush.golden: linear.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1LinearGradientBrush::SetEndPoint"
+contract = "終わりの点をそのまま持つ。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbrush.golden: (ブラシと色の並びの値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1LinearGradientBrush::SetOpacity"
+contract = "濃さをそのまま持つ (負、NaN、無限大も)。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbrush.golden: opacity"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1LinearGradientBrush::SetStartPoint"
+contract = "始めの点をそのまま持つ。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbrush.golden: (ブラシと色の並びの値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1LinearGradientBrush::SetTransform"
+contract = "行列をそのまま持つ。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dbrush.golden: (ブラシと色の並びの値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
 name = "ID2D1Multithread::AddRef"
 contract = "参照を一つ増やし、増やした後の数。"
 unsupported = ["D2d1Case::NotObject"]
@@ -905,6 +1724,76 @@ name = "ID2D1RoundedRectangleGeometry::Release"
 contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
 unsupported = ["D2d1Case::NotObject"]
 verified = ["d2dfact.golden: rounded.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1SolidColorBrush::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbrush.golden: solid.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1SolidColorBrush::GetColor"
+contract = "赤、緑、青、透けを書いて、書いた番地。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dbrush.golden: (ブラシと色の並びの値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1SolidColorBrush::GetFactory"
+contract = "作った工場の参照を一つ増やしてポインタを書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dbrush.golden: solid.factory"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1SolidColorBrush::GetOpacity"
+contract = "濃さ (ST(0))。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbrush.golden: opacity"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1SolidColorBrush::GetTransform"
+contract = "6 個の数を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dbrush.golden: (ブラシと色の並びの値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1SolidColorBrush::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dbrush.golden: solid.unknown, solid.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1SolidColorBrush::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dbrush.golden: solid.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1SolidColorBrush::SetColor"
+contract = "色をそのまま持つ。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dbrush.golden: (ブラシと色の並びの値を読み書きする全ての行)"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1SolidColorBrush::SetOpacity"
+contract = "濃さをそのまま持つ (負、NaN、無限大も)。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dbrush.golden: opacity"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1SolidColorBrush::SetTransform"
+contract = "行列をそのまま持つ。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dbrush.golden: (ブラシと色の並びの値を読み書きする全ての行)"]
 
 [[api]]
 module = "d2d1"
@@ -1493,6 +2382,18 @@ verified = ["d3d11shader.golden: ps.as.pixel, vs.as.pixel"]
 
 [[api]]
 module = "d3d11"
+name = "ID3D11Device3::CreatePredicate"
+contract = "隠れの条件 (旗は 0 か D3D11_QUERY_MISC_PREDICATEHINT) と流しのあふれの条件 (旗は 0) なら参照 1 の条件で S_OK、出力先が NULL なら作らず S_FALSE。旗が違えば NULL を書いて、種類が違えば書かずに E_INVALIDARG。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotDevice",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: predicate.none, predicate.type"]
+
+[[api]]
+module = "d3d11"
 name = "ID3D11Device3::CreateQuery"
 contract = "受ける種類なら参照 1 の問い合わせで S_OK、他は E_INVALIDARG で NULL。出力先が NULL なら作らず S_FALSE。"
 unsupported = [
@@ -1713,6 +2614,122 @@ verified = ["d3d11use.golden: event, occlusion, timestamp, disjoint, statistics,
 
 [[api]]
 module = "d3d11"
+name = "ID3D11DeviceContext2::CSGetConstantBuffers"
+contract = "計算シェーダの口のバッファ (参照を一つずつ増やす) か NULL を書く。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::CSGetConstantBuffers1"
+contract = "計算シェーダの口のバッファ (参照を一つずつ増やす) か NULL と、見せる範囲を書く。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: cs, range.null, range.none, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::CSGetSamplers"
+contract = "計算シェーダの口の標本の状態 (参照を一つずつ増やす) か NULL を書く。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, cleared.samplers"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::CSGetShaderResources"
+contract = "計算シェーダの口の見え方 (参照を一つずつ増やす) か NULL を書く。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::CSSetConstantBuffers"
+contract = "計算シェーダの口がそのバッファの全体 (NULL なら空)。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::BufferBind",
+    "D3d11Case::HalfRange",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotResource",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::CSSetConstantBuffers1"
+contract = "計算シェーダの口がそのバッファと範囲 (NULL なら空)。見せられない範囲が一つでもあれば何も変えない。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::BufferBind",
+    "D3d11Case::HalfRange",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotResource",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: cs, range.null, range.none, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::CSSetSamplers"
+contract = "計算シェーダの口がその標本の状態 (NULL なら空)。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotState",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, cleared.samplers"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::CSSetShaderResources"
+contract = "計算シェーダの口がその見え方。描く先に結び付けた番を見る見え方は NULL になる。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotView",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a"]
+
+[[api]]
+module = "d3d11"
 name = "ID3D11DeviceContext2::ClearDepthStencilView"
 contract = "旗の選んだ深さとステンシルだけが渡した値。0 から 1 の外の深さは、旗がステンシルだけでも何も変えない。"
 unsupported = [
@@ -1775,16 +2792,104 @@ verified = ["d3d11use.golden: region.array, region.part, region.nothing, region.
 
 [[api]]
 module = "d3d11"
+name = "ID3D11DeviceContext2::DSGetConstantBuffers"
+contract = "領域シェーダの口のバッファ (参照を一つずつ増やす) か NULL を書く。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::DSGetConstantBuffers1"
+contract = "領域シェーダの口のバッファ (参照を一つずつ増やす) か NULL と、見せる範囲を書く。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: ds, range.null, range.none, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::DSGetSamplers"
+contract = "領域シェーダの口の標本の状態 (参照を一つずつ増やす) か NULL を書く。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, cleared.samplers"]
+
+[[api]]
+module = "d3d11"
 name = "ID3D11DeviceContext2::DSGetShaderResources"
 contract = "領域シェーダの口の見え方 (参照を一つ増やす) か NULL を並べて書く。"
 unsupported = [
     "D3d11Case::BadPointer",
     "D3d11Case::NotContext",
-    "D3d11Case::ResourceSlots",
+    "D3d11Case::OutsideSlots",
     "DxgiCase::BadPointer",
     "DxgiCase::NotObject",
 ]
 verified = ["d3d11state.golden: stage"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::DSSetConstantBuffers"
+contract = "領域シェーダの口がそのバッファの全体 (NULL なら空)。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::BufferBind",
+    "D3d11Case::HalfRange",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotResource",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::DSSetConstantBuffers1"
+contract = "領域シェーダの口がそのバッファと範囲 (NULL なら空)。見せられない範囲が一つでもあれば何も変えない。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::BufferBind",
+    "D3d11Case::HalfRange",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotResource",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: ds, range.null, range.none, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::DSSetSamplers"
+contract = "領域シェーダの口がその標本の状態 (NULL なら空)。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotState",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, cleared.samplers"]
 
 [[api]]
 module = "d3d11"
@@ -1808,7 +2913,7 @@ unsupported = [
     "D3d11Case::BadPointer",
     "D3d11Case::NotContext",
     "D3d11Case::NotView",
-    "D3d11Case::ResourceSlots",
+    "D3d11Case::OutsideSlots",
     "DxgiCase::ChainBufferBound",
     "DxgiCase::NotChain",
     "DxgiCase::NotObject",
@@ -1831,16 +2936,104 @@ verified = ["d3d11swap.golden: second.flushed"]
 
 [[api]]
 module = "d3d11"
+name = "ID3D11DeviceContext2::GSGetConstantBuffers"
+contract = "形シェーダの口のバッファ (参照を一つずつ増やす) か NULL を書く。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::GSGetConstantBuffers1"
+contract = "形シェーダの口のバッファ (参照を一つずつ増やす) か NULL と、見せる範囲を書く。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: gs, range.null, range.none, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::GSGetSamplers"
+contract = "形シェーダの口の標本の状態 (参照を一つずつ増やす) か NULL を書く。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, cleared.samplers"]
+
+[[api]]
+module = "d3d11"
 name = "ID3D11DeviceContext2::GSGetShaderResources"
 contract = "形のシェーダの口の見え方 (参照を一つ増やす) か NULL を並べて書く。"
 unsupported = [
     "D3d11Case::BadPointer",
     "D3d11Case::NotContext",
-    "D3d11Case::ResourceSlots",
+    "D3d11Case::OutsideSlots",
     "DxgiCase::BadPointer",
     "DxgiCase::NotObject",
 ]
 verified = ["d3d11use.golden: srv.set, srv.while_target, srv.after_target"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::GSSetConstantBuffers"
+contract = "形シェーダの口がそのバッファの全体 (NULL なら空)。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::BufferBind",
+    "D3d11Case::HalfRange",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotResource",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::GSSetConstantBuffers1"
+contract = "形シェーダの口がそのバッファと範囲 (NULL なら空)。見せられない範囲が一つでもあれば何も変えない。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::BufferBind",
+    "D3d11Case::HalfRange",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotResource",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: gs, range.null, range.none, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::GSSetSamplers"
+contract = "形シェーダの口がその標本の状態 (NULL なら空)。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotState",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, cleared.samplers"]
 
 [[api]]
 module = "d3d11"
@@ -1864,7 +3057,7 @@ unsupported = [
     "D3d11Case::BadPointer",
     "D3d11Case::NotContext",
     "D3d11Case::NotView",
-    "D3d11Case::ResourceSlots",
+    "D3d11Case::OutsideSlots",
     "DxgiCase::ChainBufferBound",
     "DxgiCase::NotChain",
     "DxgiCase::NotObject",
@@ -1901,6 +3094,13 @@ verified = ["d3d11device.golden: immediate"]
 
 [[api]]
 module = "d3d11"
+name = "ID3D11DeviceContext2::GetPredication"
+contract = "NULL でない出力先に、条件 (参照を一つ増やす) か NULL と、描かない時の値を書く。"
+unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+verified = ["d3d11slots.golden: predicate.none, predicate.set"]
+
+[[api]]
+module = "d3d11"
 name = "ID3D11DeviceContext2::GetPrivateData"
 contract = "無ければ DXGI_ERROR_NOT_FOUND で大きさ 0、data が NULL なら S_OK で大きさ、足りなければ DXGI_ERROR_MORE_DATA で大きさ、足りれば写して S_OK で大きさ。"
 unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
@@ -1915,16 +3115,104 @@ verified = ["d3d11device.golden: context.type"]
 
 [[api]]
 module = "d3d11"
+name = "ID3D11DeviceContext2::HSGetConstantBuffers"
+contract = "外殻シェーダの口のバッファ (参照を一つずつ増やす) か NULL を書く。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::HSGetConstantBuffers1"
+contract = "外殻シェーダの口のバッファ (参照を一つずつ増やす) か NULL と、見せる範囲を書く。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: hs, range.null, range.none, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::HSGetSamplers"
+contract = "外殻シェーダの口の標本の状態 (参照を一つずつ増やす) か NULL を書く。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, cleared.samplers"]
+
+[[api]]
+module = "d3d11"
 name = "ID3D11DeviceContext2::HSGetShaderResources"
 contract = "外殻シェーダの口の見え方 (参照を一つ増やす) か NULL を並べて書く。"
 unsupported = [
     "D3d11Case::BadPointer",
     "D3d11Case::NotContext",
-    "D3d11Case::ResourceSlots",
+    "D3d11Case::OutsideSlots",
     "DxgiCase::BadPointer",
     "DxgiCase::NotObject",
 ]
 verified = ["d3d11state.golden: stage"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::HSSetConstantBuffers"
+contract = "外殻シェーダの口がそのバッファの全体 (NULL なら空)。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::BufferBind",
+    "D3d11Case::HalfRange",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotResource",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::HSSetConstantBuffers1"
+contract = "外殻シェーダの口がそのバッファと範囲 (NULL なら空)。見せられない範囲が一つでもあれば何も変えない。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::BufferBind",
+    "D3d11Case::HalfRange",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotResource",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: hs, range.null, range.none, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::HSSetSamplers"
+contract = "外殻シェーダの口がその標本の状態 (NULL なら空)。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotState",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, cleared.samplers"]
 
 [[api]]
 module = "d3d11"
@@ -1948,7 +3236,7 @@ unsupported = [
     "D3d11Case::BadPointer",
     "D3d11Case::NotContext",
     "D3d11Case::NotView",
-    "D3d11Case::ResourceSlots",
+    "D3d11Case::OutsideSlots",
     "DxgiCase::ChainBufferBound",
     "DxgiCase::NotChain",
     "DxgiCase::NotObject",
@@ -1957,10 +3245,51 @@ verified = ["d3d11state.golden: stage"]
 
 [[api]]
 module = "d3d11"
+name = "ID3D11DeviceContext2::IAGetIndexBuffer"
+contract = "NULL でない出力先に、番号のバッファ (参照を一つ増やす) か NULL・形・ずれを書く。"
+unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+verified = ["d3d11slots.golden: index, stream.then.index, index.then.stream"]
+
+[[api]]
+module = "d3d11"
 name = "ID3D11DeviceContext2::IAGetInputLayout"
 contract = "結び付けた並びの主な面 (参照を一つ増やす) か NULL を書く。"
 unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11shader.golden: layout, layout.bound"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::IAGetPrimitiveTopology"
+contract = "頂点のつなぎ方を書く。"
+unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+verified = ["d3d11slots.golden: topology.none, topology, topology.huge"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::IAGetVertexBuffers"
+contract = "NULL でない出力先に、口のバッファ (参照を一つずつ増やす) か NULL・歩幅・ずれを書く。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: vertices.none, vertices.first, vertices.odd, vertices.single, stream.then.vertex, vertex.then.stream"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::IASetIndexBuffer"
+contract = "番号の口がそのバッファ (NULL と、流し出す先のバッファなら空) と、形とずれ。"
+unsupported = [
+    "D3d11Case::BufferBind",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotResource",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: index, stream.then.index, index.then.stream"]
 
 [[api]]
 module = "d3d11"
@@ -1974,6 +3303,29 @@ unsupported = [
     "DxgiCase::NotObject",
 ]
 verified = ["d3d11shader.golden: layout, layout.bound"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::IASetPrimitiveTopology"
+contract = "頂点のつなぎ方が渡した語 (どの値でも)。"
+unsupported = ["D3d11Case::NotContext", "DxgiCase::NotObject"]
+verified = ["d3d11slots.golden: topology.none, topology, topology.huge"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::IASetVertexBuffers"
+contract = "口がそのバッファ (NULL と、流し出す先のバッファなら空) と、歩幅とずれ。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::BufferBind",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotResource",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: vertices.none, vertices.first, vertices.odd, vertices.single, stream.then.vertex, vertex.then.stream"]
 
 [[api]]
 module = "d3d11"
@@ -2062,6 +3414,45 @@ verified = ["d3d11use.golden: targets.none, targets.set, targets.clear, targets.
 
 [[api]]
 module = "d3d11"
+name = "ID3D11DeviceContext2::PSGetConstantBuffers"
+contract = "画素シェーダの口のバッファ (参照を一つずつ増やす) か NULL を書く。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::PSGetConstantBuffers1"
+contract = "画素シェーダの口のバッファ (参照を一つずつ増やす) か NULL と、見せる範囲を書く。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: ps, range.null, range.none, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::PSGetSamplers"
+contract = "画素シェーダの口の標本の状態 (参照を一つずつ増やす) か NULL を書く。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, cleared.samplers"]
+
+[[api]]
+module = "d3d11"
 name = "ID3D11DeviceContext2::PSGetShader"
 contract = "結び付けた画素シェーダを書く。"
 unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
@@ -2074,11 +3465,60 @@ contract = "画素シェーダの口の見え方 (参照を一つ増やす) か 
 unsupported = [
     "D3d11Case::BadPointer",
     "D3d11Case::NotContext",
-    "D3d11Case::ResourceSlots",
+    "D3d11Case::OutsideSlots",
     "DxgiCase::BadPointer",
     "DxgiCase::NotObject",
 ]
 verified = ["d3d11use.golden: srv.set, srv.while_target, srv.after_target"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::PSSetConstantBuffers"
+contract = "画素シェーダの口がそのバッファの全体 (NULL なら空)。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::BufferBind",
+    "D3d11Case::HalfRange",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotResource",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::PSSetConstantBuffers1"
+contract = "画素シェーダの口がそのバッファと範囲 (NULL なら空)。見せられない範囲が一つでもあれば何も変えない。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::BufferBind",
+    "D3d11Case::HalfRange",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotResource",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: ps, range.null, range.none, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::PSSetSamplers"
+contract = "画素シェーダの口がその標本の状態 (NULL なら空)。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotState",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, cleared.samplers"]
 
 [[api]]
 module = "d3d11"
@@ -2102,7 +3542,7 @@ unsupported = [
     "D3d11Case::BadPointer",
     "D3d11Case::NotContext",
     "D3d11Case::NotView",
-    "D3d11Case::ResourceSlots",
+    "D3d11Case::OutsideSlots",
     "DxgiCase::ChainBufferBound",
     "DxgiCase::NotChain",
     "DxgiCase::NotObject",
@@ -2132,6 +3572,13 @@ verified = ["d3d11use.golden: scissors", "d3d11swap.golden: scissors"]
 
 [[api]]
 module = "d3d11"
+name = "ID3D11DeviceContext2::RSGetState"
+contract = "塗り方の状態 (参照を一つ増やす) か NULL を書く。"
+unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+verified = ["d3d11slots.golden: raster.none"]
+
+[[api]]
+module = "d3d11"
 name = "ID3D11DeviceContext2::RSGetViewports"
 contract = "出力先が NULL なら今の数、他は今の範囲を渡された数だけ (足りない所は 0) 書く。"
 unsupported = [
@@ -2153,6 +3600,19 @@ verified = ["d3d11use.golden: scissors", "d3d11swap.golden: scissors"]
 
 [[api]]
 module = "d3d11"
+name = "ID3D11DeviceContext2::RSSetState"
+contract = "塗り方がその状態 (NULL なら空)。"
+unsupported = [
+    "D3d11Case::NotContext",
+    "D3d11Case::NotState",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: raster.none"]
+
+[[api]]
+module = "d3d11"
 name = "ID3D11DeviceContext2::RSSetViewports"
 contract = "全ての範囲が正しければ渡した並びになり、一つでも誤れば何も変えない。"
 unsupported = [
@@ -2170,6 +3630,48 @@ name = "ID3D11DeviceContext2::Release"
 contract = "減らした後の数。0 なら、内の参照が無ければオブジェクトは無い。"
 unsupported = ["DxgiCase::ChainBufferBound", "DxgiCase::NotChain", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release, adapter.release", "d3d11make.golden: release", "d3d11swap.golden: chain.release, released"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::SOGetTargets"
+contract = "口のバッファ (参照を一つずつ増やす) か NULL を並べて書く。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: streams.none, streams.two, streams.one, streams.four, streams.twice, streams.zero, stream.last"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::SOSetTargets"
+contract = "四つの口がその順のバッファで、残りは空。同じバッファの頂点と番号の口は空になり、語も 0 に戻る。同じバッファを二つの口へ渡せば何も変えない。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::BufferBind",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotResource",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: streams.none, streams.two, streams.one, streams.four, streams.twice, streams.zero, stream.last"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::SetPredication"
+contract = "条件 (NULL なら空) と、描かない時の値が渡した語。"
+unsupported = [
+    "D3d11Case::NotContext",
+    "D3d11Case::NotQuery",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: predicate.none, predicate.set"]
 
 [[api]]
 module = "d3d11"
@@ -2201,6 +3703,45 @@ verified = ["d3d11use.golden: update, update.part, update.nothing, update.pitch0
 
 [[api]]
 module = "d3d11"
+name = "ID3D11DeviceContext2::VSGetConstantBuffers"
+contract = "頂点シェーダの口のバッファ (参照を一つずつ増やす) か NULL を書く。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::VSGetConstantBuffers1"
+contract = "頂点シェーダの口のバッファ (参照を一つずつ増やす) か NULL と、見せる範囲を書く。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: vs, range.null, range.none, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::VSGetSamplers"
+contract = "頂点シェーダの口の標本の状態 (参照を一つずつ増やす) か NULL を書く。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, cleared.samplers"]
+
+[[api]]
+module = "d3d11"
 name = "ID3D11DeviceContext2::VSGetShader"
 contract = "結び付けた頂点シェーダを書く。"
 unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
@@ -2213,11 +3754,60 @@ contract = "頂点シェーダの口の見え方 (参照を一つ増やす) か 
 unsupported = [
     "D3d11Case::BadPointer",
     "D3d11Case::NotContext",
-    "D3d11Case::ResourceSlots",
+    "D3d11Case::OutsideSlots",
     "DxgiCase::BadPointer",
     "DxgiCase::NotObject",
 ]
 verified = ["d3d11use.golden: srv.set, srv.while_target, srv.after_target"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::VSSetConstantBuffers"
+contract = "頂点シェーダの口がそのバッファの全体 (NULL なら空)。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::BufferBind",
+    "D3d11Case::HalfRange",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotResource",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::VSSetConstantBuffers1"
+contract = "頂点シェーダの口がそのバッファと範囲 (NULL なら空)。見せられない範囲が一つでもあれば何も変えない。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::BufferBind",
+    "D3d11Case::HalfRange",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotResource",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: vs, range.null, range.none, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::VSSetSamplers"
+contract = "頂点シェーダの口がその標本の状態 (NULL なら空)。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotState",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, cleared.samplers"]
 
 [[api]]
 module = "d3d11"
@@ -2241,7 +3831,7 @@ unsupported = [
     "D3d11Case::BadPointer",
     "D3d11Case::NotContext",
     "D3d11Case::NotView",
-    "D3d11Case::ResourceSlots",
+    "D3d11Case::OutsideSlots",
     "DxgiCase::ChainBufferBound",
     "DxgiCase::NotChain",
     "DxgiCase::NotObject",
@@ -5203,6 +6793,534 @@ unsupported = ["D3d9Case::DcOutlivesSurface", "D3d9Case::NotDirect3dObject"]
 verified = ["d3d9make.golden: release"]
 
 [[api]]
+module = "d3dcompiler"
+name = "D3DCreateBlob"
+contract = "中身を書いていない ID3DBlob を作って S_OK。出力先が NULL なら D3DERR_INVALIDCALL、取れない大きさは E_OUTOFMEMORY で出力先は元のまま。最後のエラーは、ヒープが断ったときだけ ERROR_NOT_ENOUGH_MEMORY にする。 @test(sake::guests d3dparts::the_default_host_matches_windows)"
+unsupported = []
+verified = ["d3dparts.golden: create"]
+
+[[api]]
+module = "d3dcompiler"
+name = "D3DDisassemble"
+contract = "出力先を NULL にしてから、知らない旗と NULL の入れ物は D3DERR_INVALIDCALL、0 の大きさは E_INVALIDARG、壊れた入れ物・検査和の違い・本体の無い入れ物は E_FAIL (この順に確かめる)。他は、見出し (作り手・注釈・要る機能・定数バッファ・割り当て・署名) と、版と命令の行の、NUL で終わる文の ID3DBlob と S_OK。旗は色・番号・位置・見出し無し・16 進の即値。最後のエラーは変えない。 @test(sake::guests d3dasmargs::the_default_host_matches_windows) @test(sake::guests d3dasm::the_default_host_matches_windows) @test(sake::guests d3dasmdcl::the_default_host_matches_windows) @test(sake::guests d3dasmflags::the_default_host_matches_windows) @test(sake::guests d3dasmhead::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::OldProgram",
+    "D3dcompilerCase::StrangeProgram",
+]
+verified = ["d3dasmargs.golden: faults, size", "d3dasm.golden: ==", "d3dasmdcl.golden: ==", "d3dasmflags.golden: ==", "d3dasmhead.golden: =="]
+
+[[api]]
+module = "d3dcompiler"
+name = "D3DGetBlobPart"
+contract = "入れ物の部品 (D3D_BLOB_PART の 17 個) の ID3DBlob を作る。並びとルート署名は新しい入れ物に入れ、他は区画の中身のまま。新しい版の印を先に選ぶ。知らない番号と立っている旗も D3DERR_INVALIDCALL。出力先が NULL・壊れた入れ物は D3DERR_INVALIDCALL、検査和の違いと区画が無いときは E_FAIL で、出力先は元のまま。 @test(sake::guests d3dparts::the_default_host_matches_windows) @test(sake::guests d3dbox::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::WrappedChunk",
+]
+verified = ["d3dparts.golden: one, mix, flag", "d3dbox.golden: get"]
+
+[[api]]
+module = "d3dcompiler"
+name = "D3DGetDebugInfo"
+contract = "SDBG の区画の中身の ID3DBlob を作る。出力先が NULL・壊れた入れ物は D3DERR_INVALIDCALL、検査和の違いと区画が無いときは E_FAIL で、出力先は元のまま。 @test(sake::guests d3dparts::the_default_host_matches_windows) @test(sake::guests d3dbox::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::WrappedChunk",
+]
+verified = ["d3dparts.golden: debug", "d3dbox.golden: debug"]
+
+[[api]]
+module = "d3dcompiler"
+name = "D3DGetInputAndOutputSignatureBlob"
+contract = "入力と出力の並びを、入力を先に入れた入れ物の ID3DBlob を作る。出力先が NULL・壊れた入れ物は D3DERR_INVALIDCALL、検査和の違いと区画が無いときは E_FAIL で、出力先は元のまま。 @test(sake::guests d3dparts::the_default_host_matches_windows) @test(sake::guests d3dbox::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::WrappedChunk",
+]
+verified = ["d3dparts.golden: in_out", "d3dbox.golden: in_out"]
+
+[[api]]
+module = "d3dcompiler"
+name = "D3DGetInputSignatureBlob"
+contract = "入力の並び (ISG1 か ISGN) の入れ物の ID3DBlob を作る。出力先が NULL・壊れた入れ物は D3DERR_INVALIDCALL、検査和の違いと区画が無いときは E_FAIL で、出力先は元のまま。 @test(sake::guests d3dparts::the_default_host_matches_windows) @test(sake::guests d3dbox::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::WrappedChunk",
+]
+verified = ["d3dparts.golden: in", "d3dbox.golden: in"]
+
+[[api]]
+module = "d3dcompiler"
+name = "D3DGetOutputSignatureBlob"
+contract = "出力の並び (OSG5・OSG1・OSGN の順) の入れ物の ID3DBlob を作る。出力先が NULL・壊れた入れ物は D3DERR_INVALIDCALL、検査和の違いと区画が無いときは E_FAIL で、出力先は元のまま。 @test(sake::guests d3dparts::the_default_host_matches_windows) @test(sake::guests d3dbox::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::WrappedChunk",
+]
+verified = ["d3dparts.golden: out", "d3dbox.golden: out"]
+
+[[api]]
+module = "d3dcompiler"
+name = "D3DPreprocess"
+contract = "ソースを前処理した文を、終わりの 0 も含めて ID3DBlob にして S_OK。NULL のソースか出力先は E_INVALIDARG で何も変えない。文は字句を 1 つの空白で並べ、行が進めば改行か `#line` の印を入れる。誤りと警告の文は、出力先があれば別の ID3DBlob にし、無ければ NULL を書く。`#include` は ID3DInclude の Open で開き、閉じる呼び出しは次に開く前か答えを渡す前に、閉じる順に行う。ハンドラが 1 なら、ソースの名前のディレクトリ、次に現在のディレクトリのファイルを開く。渡されたマクロは `#define` と同じ。自分自身に戻るマクロは展開せず、`#ifdef` と `defined` では無いとみなす。最後のエラーは 0。 @test(sake::guests d3dpretok::the_default_host_matches_windows) @test(sake::guests d3dpremac::the_default_host_matches_windows) @test(sake::guests d3dpreif::the_default_host_matches_windows) @test(sake::guests d3dpreself::the_default_host_matches_windows) @test(sake::guests d3dpreprag::the_default_host_matches_windows) @test(sake::guests d3dpreinc::the_default_host_matches_windows) @test(sake::guests d3dprelong::the_default_host_matches_windows) @test(sake::guests d3dpremix::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotBlob",
+    "D3dcompilerCase::EndlessMacro",
+    "D3dcompilerCase::DeepMacro",
+    "D3dcompilerCase::DeepDirective",
+    "D3dcompilerCase::RedefinedCall",
+    "D3dcompilerCase::TornString",
+    "D3dcompilerCase::UnreadableInclude",
+]
+verified = ["d3dpremix.golden: defined, row, value, name, key, nul, size, null, bom", "d3dpreinc.golden: kept"]
+
+[[api]]
+module = "d3dcompiler"
+name = "D3DReadFileToBlob"
+contract = "名前のファイルを読む者だけを許して開き、全体を ID3DBlob にして S_OK。開けなければ Win32 のエラーの HRESULT で、出力先は元のまま。最後のエラーは CreateFileW の決めたもの。 @test(sake::guests d3dfiles::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotBlob",
+]
+verified = ["d3dfiles.golden: null, empty, missing, zero, dir"]
+
+[[api]]
+module = "d3dcompiler"
+name = "D3DReflect"
+contract = "壊れた入れ物と NULL は D3DERR_INVALIDCALL、検査和の違いは E_FAIL、知らない IID と要る区画の無い入れ物は E_INVALIDARG、NULL の出力先は E_FAIL (この順に確かめる) で、出力先は元のまま。他は参照 1 の反映と S_OK。最後のエラーは変えない。 @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectbad::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::BrokenReflection",
+]
+verified = ["d3dreflect.golden: shader", "d3dreflectbad.golden: null, flipped, ps20, lib50"]
+
+[[api]]
+module = "d3dcompiler"
+name = "D3DSetBlobPart"
+contract = "同じ印の区画を全て除き、自分の情報 (PRIV) かデバッグの名前 (ILDN) を最後に置いた入れ物の ID3DBlob を作る。置けない番号・旗・NULL か 0 バイトの中身・NULL の出力先・壊れた入れ物は D3DERR_INVALIDCALL、検査和の違いは E_FAIL。 @test(sake::guests d3dstrip::the_default_host_matches_windows) @test(sake::guests d3dbox::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::WrappedChunk",
+]
+verified = ["d3dstrip.golden: set", "d3dbox.golden: set, content"]
+
+[[api]]
+module = "d3dcompiler"
+name = "D3DStripShader"
+contract = "旗の区画 (1 は RDEF・STAT、2 は SDBG・SPDB・RPLY、4 は SMID・SDTL・PERF・CRPT、8 は PRIV、16 は RTS0) を除いた入れ物の ID3DBlob を作る。他の旗は見ない。NULL の出力先と検査和の違いは E_FAIL、壊れた入れ物は D3DERR_INVALIDCALL。 @test(sake::guests d3dstrip::the_default_host_matches_windows) @test(sake::guests d3dbox::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::WrappedChunk",
+]
+verified = ["d3dstrip.golden: strip", "d3dbox.golden: strip"]
+
+[[api]]
+module = "d3dcompiler"
+name = "D3DWriteBlobToFile"
+contract = "ID3DBlob の中身をファイルに書いて S_OK。第 3 引数が 0 なら新しいファイルだけに、他は前のファイルを置き換える。開けなければ Win32 のエラーの HRESULT。最後のエラーは CreateFileW の決めたもの。 @test(sake::guests d3dfiles::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotBlob",
+]
+verified = ["d3dfiles.golden: new, again, ro, nodir"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflection::AddRef"
+contract = "参照を一つ増やし、増やした後の数。最後のエラーは変えない。 @test(sake::guests d3dreflect::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: refs"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflection::GetBitwiseInstructionCount"
+contract = "ビットの命令の数 (GetDesc の統計と同じ区画の語)。 @test(sake::guests d3dreflect::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: counts"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflection::GetConstantBufferByIndex"
+contract = "番号の定数バッファ。無ければ、無い定数バッファのオブジェクト。 @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: buffer", "d3dreflectkin.golden: null, none"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflection::GetConstantBufferByName"
+contract = "名前の定数バッファ。NULL か無い名前なら、無い定数バッファのオブジェクト。 @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: by", "d3dreflectkin.golden: null, none"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflection::GetConversionInstructionCount"
+contract = "型を変える命令の数 (GetDesc の統計と同じ区画の語)。 @test(sake::guests d3dreflect::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: counts"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflection::GetDesc"
+contract = "NULL の出力先は E_FAIL、他は D3D11_SHADER_DESC と S_OK。 @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: shader", "d3dreflectkin.golden: null, none"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflection::GetGSInputPrimitive"
+contract = "ジオメトリシェーダーの入力の形 (GetDesc の統計と同じ区画の語)。 @test(sake::guests d3dreflect::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: counts"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflection::GetInputParameterDesc"
+contract = "入力の [`describe_parameter`] の答え。 @test(sake::guests d3dreflect::the_default_host_matches_windows)を書く。無い要素と NULL の出力先は E_INVALIDARG で何も書かず、他は D3D11_SIGNATURE_PARAMETER_DESC と S_OK @test(sake::guests d3dreflect::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: input", "d3dreflect.golden: input"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflection::GetMinFeatureLevel"
+contract = "NULL の出力先と、知らない版は E_INVALIDARG で何も書かない。機能レベルのある版はそれと S_OK、無い古い版は -1 と S_FALSE。 @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectedge::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: counts", "d3dreflectedge.golden: token"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflection::GetMovInstructionCount"
+contract = "値を移す命令の数 (GetDesc の統計と同じ区画の語)。 @test(sake::guests d3dreflect::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: counts"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflection::GetMovcInstructionCount"
+contract = "選んで移す命令の数 (GetDesc の統計と同じ区画の語)。 @test(sake::guests d3dreflect::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: counts"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflection::GetNumInterfaceSlots"
+contract = "インターフェイスの数 (5.0 より前は 0)。 @test(sake::guests d3dreflect::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+    "D3dcompilerCase::SlotsWithoutResources",
+]
+verified = ["d3dreflect.golden: counts"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflection::GetOutputParameterDesc"
+contract = "出力の [`describe_parameter`] の答え。 @test(sake::guests d3dreflect::the_default_host_matches_windows)を書く。無い要素と NULL の出力先は E_INVALIDARG で何も書かず、他は D3D11_SIGNATURE_PARAMETER_DESC と S_OK @test(sake::guests d3dreflect::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: output", "d3dreflect.golden: output"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflection::GetPatchConstantParameterDesc"
+contract = "パッチの定数の [`describe_parameter`] の答え。 @test(sake::guests d3dreflect::the_default_host_matches_windows)を書く。無い要素と NULL の出力先は E_INVALIDARG で何も書かず、他は D3D11_SIGNATURE_PARAMETER_DESC と S_OK @test(sake::guests d3dreflect::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: patch", "d3dreflect.golden: patch"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflection::GetRequiresFlags"
+contract = "要る機能の 64 ビットの旗。 @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectedge::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: counts", "d3dreflectedge.golden: opcodes"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflection::GetResourceBindingDesc"
+contract = "番号の割り当ての [`describe_binding`] の答え。 @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)を書く。無い割り当てと NULL の出力先は E_INVALIDARG で何も書かず、他は S_OK @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: resource", "d3dreflectkin.golden: null, none", "d3dreflect.golden: resource", "d3dreflectkin.golden: null, none"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflection::GetResourceBindingDescByName"
+contract = "名前の割り当ての [`describe_binding`] の答え。NULL か無い名前なら E_INVALIDARG。 @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)を書く。無い割り当てと NULL の出力先は E_INVALIDARG で何も書かず、他は S_OK。NULL か無い名前なら E_INVALIDARG @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: by", "d3dreflectkin.golden: null, none", "d3dreflect.golden: by", "d3dreflectkin.golden: null, none"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflection::GetThreadGroupSize"
+contract = "三つの大きさの積。NULL でない出力先には、それぞれの大きさを書く (宣言の無いシェーダーでは全て 0)。 @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: counts", "d3dreflectkin.golden: null, none"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflection::GetVariableByName"
+contract = "全ての定数バッファを順に見た、名前の変数。NULL か無い名前なら、無い変数のオブジェクト。 @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflectkin.golden: null, none"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflection::IsSampleFrequencyShader"
+contract = "標本ごとに走るか (GetDesc の統計と同じ区画の語)。 @test(sake::guests d3dreflect::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: counts"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflection::QueryInterface"
+contract = "NULL の出力先は E_FAIL。IUnknown と 11 と 12 の反映の IID は参照を一つ増やし、同じポインタを書いて S_OK。他は NULL を書いて E_NOINTERFACE。最後のエラーは変えない。 @test(sake::guests d3dreflectbad::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflectbad.golden: query", "d3dreflectkin.golden: null, none"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflection::Release"
+contract = "参照を一つ減らした残り。0 なら入れ物の写しと、定数バッファ・変数・型のオブジェクトも消す。最後のエラーは変えない。 @test(sake::guests d3dreflect::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: refs"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflectionConstantBuffer::GetDesc"
+contract = "D3D11_SHADER_BUFFER_DESC と S_OK。無い定数バッファと NULL の出力先は E_FAIL。 @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: buffer", "d3dreflectkin.golden: null, none"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflectionConstantBuffer::GetVariableByIndex"
+contract = "番号の変数。無ければ、無い変数のオブジェクト。 @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: variable", "d3dreflectkin.golden: null, none"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflectionConstantBuffer::GetVariableByName"
+contract = "名前の変数。NULL か無い名前なら、無い変数のオブジェクト。 @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflectkin.golden: null, none"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflectionType::GetBaseClass"
+contract = "基のクラスの型。無ければ NULL、無い型なら自分。 @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflectkin.golden: null, none"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflectionType::GetDesc"
+contract = "D3D11_SHADER_TYPE_DESC (5.0 より前は名前が NULL) と S_OK。無い型と NULL の出力先は E_FAIL。 @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: type", "d3dreflectkin.golden: null, none"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflectionType::GetInterfaceByIndex"
+contract = "番号の実装するインターフェイスの型。無ければ、無い型のオブジェクト。 @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflectkin.golden: null, none"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflectionType::GetMemberTypeByIndex"
+contract = "番号の持つ変数の型。無ければ、無い型のオブジェクト。 @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: member", "d3dreflectkin.golden: null, none"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflectionType::GetMemberTypeByName"
+contract = "名前の持つ変数の型。NULL か無い名前なら、無い型のオブジェクト。 @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: member", "d3dreflectkin.golden: null, none"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflectionType::GetMemberTypeName"
+contract = "番号の持つ変数の名前の番地。無い番号なら NULL、無い型なら `$Invalid` の番地。 @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: member", "d3dreflectkin.golden: null, none"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflectionType::GetNumInterfaces"
+contract = "実装するインターフェイスの数。無い型なら 0。 @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflectkin.golden: null, none"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflectionType::GetSubType"
+contract = "インターフェイスの変数の元の型。無ければ NULL、無い型なら自分。 @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflectkin.golden: null, none"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflectionType::ImplementsInterface"
+contract = "自分か基のクラスがそのインターフェイスを実装するなら S_OK、違えば (自分自身のインターフェイスでも) S_FALSE、無い型の方法なら E_FAIL。 @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflectkin.golden: does"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflectionType::IsEqual"
+contract = "同じ記録の型なら S_OK、違えば S_FALSE、無い型の方法なら E_FAIL。 @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflectkin.golden: equal"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflectionType::IsOfType"
+contract = "同じ記録の型か、その派生のクラスなら S_OK、違えば S_FALSE、無い型の方法なら E_FAIL。 @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflectkin.golden: is"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflectionVariable::GetBuffer"
+contract = "変数の入る定数バッファ。無い変数なら、無い定数バッファのオブジェクト。 @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: variable", "d3dreflectkin.golden: null, none"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflectionVariable::GetDesc"
+contract = "D3D11_SHADER_VARIABLE_DESC と S_OK。無い変数と NULL の出力先は E_FAIL。 @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: variable", "d3dreflectkin.golden: null, none"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflectionVariable::GetInterfaceSlot"
+contract = "配列の番号のインターフェイスの番号。インターフェイスの変数でないか、配列の外なら -1。 @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflectkin.golden: null, none"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflectionVariable::GetType"
+contract = "変数の型。無い変数なら、無い型のオブジェクト。 @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: variable", "d3dreflectkin.golden: null, none"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3DBlob::AddRef"
+contract = "参照を一つ増やし、増やした後の数を返す。 @test(sake::guests d3dparts::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotBlob",
+]
+verified = ["d3dparts.golden: add_ref", "asmps10.golden: buffer"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3DBlob::GetBufferPointer"
+contract = "中身の先頭の番地 (8 バイトの境) を返す。 @test(sake::guests d3dparts::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotBlob",
+]
+verified = ["d3dparts.golden: create", "asmps10.golden: gray, tint"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3DBlob::GetBufferSize"
+contract = "作ったときの中身のバイト数を返す。 @test(sake::guests d3dparts::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotBlob",
+]
+verified = ["d3dparts.golden: create", "asmps10.golden: gray, tint"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3DBlob::QueryInterface"
+contract = "先に出力先へ NULL を書いてから IID を読む。IUnknown と ID3DBlob は参照を増やし同じポインタを書いて S_OK。他の IID は E_NOINTERFACE。 @test(sake::guests d3dparts::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotBlob",
+]
+verified = ["d3dparts.golden: query", "asmps10.golden: buffer, query.null_out, query.null_iid"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3DBlob::Release"
+contract = "参照を一つ減らした残りを返す。0 なら中身と区画を空ける。 @test(sake::guests d3dparts::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotBlob",
+]
+verified = ["d3dparts.golden: release", "asmps10.golden: buffer"]
+
+[[api]]
 module = "d3dx9"
 name = "D3DXAssembleShader"
 contract = "ps_1_0 (ps.1.0・ps_1_0) の文の def・tex・mov・add・sub・mul・dp3 を版 1.1 の語に組み立て、語と知らせの文 (終わりの 0 まで) の ID3DXBuffer を書いて S_OK。失敗は語の出力先に NULL を書き、文法の誤りと命令の誤りは D3DXERR_INVALIDDATA、文の終わりの誤りは E_FAIL。NULL の文は空の文と同じ、NULL の出力先には書かない。最後のエラーはプロセスで初めての呼び出しだけが 0 にする。 @test(sake::guests asmps10::the_default_host_matches_windows)"
@@ -5789,52 +7907,6 @@ unsupported = [
     "D3dx9Case::UnmaskedFloats",
 ]
 verified = ["dxmath.golden: D3DXVec4TransformArray"]
-
-[[api]]
-module = "d3dx9"
-name = "ID3DXBuffer::AddRef"
-contract = "参照を一つ増やし、増やした後の数を返す。 @test(sake::guests asmps10::the_default_host_matches_windows)"
-unsupported = [
-    "D3dx9Case::NotBuffer",
-]
-verified = ["asmps10.golden: buffer"]
-
-[[api]]
-module = "d3dx9"
-name = "ID3DXBuffer::GetBufferPointer"
-contract = "中身の先頭の番地を返す。 @test(sake::guests asmps10::the_default_host_matches_windows)"
-unsupported = [
-    "D3dx9Case::NotBuffer",
-]
-verified = ["asmps10.golden: gray, tint"]
-
-[[api]]
-module = "d3dx9"
-name = "ID3DXBuffer::GetBufferSize"
-contract = "中身のバイト数 (知らせの文は終わりの 0 を含む) を返す。 @test(sake::guests asmps10::the_default_host_matches_windows)"
-unsupported = [
-    "D3dx9Case::NotBuffer",
-]
-verified = ["asmps10.golden: gray, tint"]
-
-[[api]]
-module = "d3dx9"
-name = "ID3DXBuffer::QueryInterface"
-contract = "IUnknown と ID3DXBuffer は参照を増やし同じポインタを書いて S_OK。他の IID は NULL を書いて E_NOINTERFACE。 @test(sake::guests asmps10::the_default_host_matches_windows)"
-unsupported = [
-    "D3dx9Case::NotBuffer",
-    "D3dx9Case::NullInterfaceOut",
-]
-verified = ["asmps10.golden: buffer"]
-
-[[api]]
-module = "d3dx9"
-name = "ID3DXBuffer::Release"
-contract = "参照を一つ減らした残りを返す。0 なら中身と区画を空ける。 @test(sake::guests asmps10::the_default_host_matches_windows)"
-unsupported = [
-    "D3dx9Case::NotBuffer",
-]
-verified = ["asmps10.golden: buffer"]
 
 [[api]]
 module = "ddraw"
@@ -9397,7 +11469,6 @@ module = "dwrite"
 name = "IDWriteFactory3::GetSystemFontCollection"
 contract = "太さ・幅・傾きの分け方の集まりを書いて S_OK @test(sake::guests dwcollect::the_default_host_matches_windows)"
 unsupported = [
-    "DwriteCase::JapaneseFonts",
     "DwriteCase::NotObject",
 ]
 verified = ["dwcollect.golden: (集まりの使い回し)"]
@@ -9407,7 +11478,6 @@ module = "dwrite"
 name = "IDWriteFactory6::GetSystemFontCollection"
 contract = "頼まれた分け方 (model_of) の集まりを書いて S_OK @test(sake::guests dwcollect::the_default_host_matches_windows)"
 unsupported = [
-    "DwriteCase::JapaneseFonts",
     "DwriteCase::NotObject",
 ]
 verified = ["dwcollect.golden: (集まりの使い回し)"]
@@ -9417,7 +11487,6 @@ module = "dwrite"
 name = "IDWriteFactory7::GetSystemFontCollection"
 contract = "頼まれた分け方 (model_of) の集まりを書いて S_OK @test(sake::guests dwcollect::the_default_host_matches_windows)"
 unsupported = [
-    "DwriteCase::JapaneseFonts",
     "DwriteCase::NotObject",
 ]
 verified = ["dwcollect.golden: (集まりの使い回し)"]
@@ -9483,7 +11552,6 @@ module = "dwrite"
 name = "IDWriteFactory::GetSystemFontCollection"
 contract = "太さ・幅・傾きの分け方の集まりを書いて S_OK @test(sake::guests dwobj::the_default_host_matches_windows)"
 unsupported = [
-    "DwriteCase::JapaneseFonts",
     "DwriteCase::NotObject",
 ]
 verified = ["dwobj.golden: (オブジェクトの間の参照と照会)"]
@@ -9659,7 +11727,6 @@ module = "dwrite"
 name = "IDWriteFontCollection::FindFamilyName"
 contract = "どれかの地域の名前が、大文字と小文字を区別せずに同じ家族の番号と 1、無ければ 0xFFFFFFFF と 0 を書いて S_OK。最後のエラーは変えない @test(sake::guests dwfont::the_default_host_matches_windows) @test(sake::guests dwobj::the_default_host_matches_windows)"
 unsupported = [
-    "DwriteCase::JapaneseFonts",
     "DwriteCase::LongString",
     "DwriteCase::NotObject",
 ]
@@ -9670,7 +11737,6 @@ module = "dwrite"
 name = "IDWriteFontCollection::GetFontFamily"
 contract = "まず出力先を NULL にする。並びの中の番号なら新しい家族を書いて S_OK、外なら E_FAIL。最後のエラーは変えない @test(sake::guests dwfonts::the_default_host_matches_windows) @test(sake::guests dwobj::the_default_host_matches_windows)"
 unsupported = [
-    "DwriteCase::JapaneseFonts",
     "DwriteCase::NotObject",
 ]
 verified = ["dwfonts.golden: (全ての家族と書体)", "dwobj.golden: (オブジェクトの間の参照と照会)"]
@@ -9680,7 +11746,6 @@ module = "dwrite"
 name = "IDWriteFontCollection::GetFontFamilyCount"
 contract = "家族の数 @test(sake::guests dwfonts::the_default_host_matches_windows)"
 unsupported = [
-    "DwriteCase::JapaneseFonts",
     "DwriteCase::NotObject",
 ]
 verified = ["dwfonts.golden: (全ての家族と書体)"]
@@ -9690,7 +11755,6 @@ module = "dwrite"
 name = "IDWriteFontCollection::GetFontFromFontFace"
 contract = "実体と鍵の同じ書体を、新しい家族と共に作って書く。他の工場の実体も受ける。最後のエラーは変えない @test(sake::guests dwobj::the_default_host_matches_windows) @test(sake::guests dwsim::the_default_host_matches_windows)"
 unsupported = [
-    "DwriteCase::JapaneseFonts",
     "DwriteCase::NotObject",
     "DwriteCase::StrangeFace",
 ]
@@ -14428,6 +16492,13 @@ verified = ["netmisc.golden: cancel.file, cancel.null, cancel.invalid, cancel.ev
 
 [[api]]
 module = "kernel32"
+name = "CancelIoEx"
+contract = "進んでいる読み書きを取り消す。読み書きは呼んだスレッドが戻る前に済むので、ファイルなら取り消すものが無く FALSE と ERROR_NOT_FOUND。ファイルでないか無効なハンドルは FALSE と ERROR_INVALID_HANDLE。"
+unsupported = ["Kernel32Case::CancelConsole", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
+verified = ["asyncio.golden: cancel.none, cancel.done, cancel.bad, cancel.event"]
+
+[[api]]
+module = "kernel32"
 name = "CancelWaitableTimer"
 contract = "待機可能タイマを止めて TRUE (合図した状態はそのまま、止まったタイマも TRUE)。最後のエラーは変えない。タイマでないハンドル・NULL・閉じたハンドルは FALSE と ERROR_INVALID_HANDLE。"
 unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::RegistryKeyHandle"]
@@ -14436,7 +16507,7 @@ verified = ["waittimer.golden: cancel_armed, cancel_again, cancel_wait0, cancel_
 [[api]]
 module = "kernel32"
 name = "CloseHandle"
-contract = "ハンドルを閉じて TRUE。閉じたファイルは未完了の要求が終わってからホストでも閉じる。無効なハンドルは FALSE と ERROR_INVALID_HANDLE。現在のプロセスとスレッドの疑似ハンドルは何もせずに TRUE (最後のエラーは変えない)。写像のハンドルを閉じても見え方は残り、最後のハンドルで名前が消える。"
+contract = "ハンドルを閉じて TRUE。閉じたファイルは未完了の要求が終わってからホストでも閉じる。無効なハンドルは FALSE と ERROR_INVALID_HANDLE。現在のプロセスとスレッドの疑似ハンドルは何もせずに TRUE (最後のエラーは変えない)。写像のハンドルを閉じても見え方は残り、最後のハンドルで名前が消える。完了ポートを閉じると、待つスレッドは ERROR_ABANDONED_WAIT_0 で解ける。FILE_FLAG_OVERLAPPED のファイルを閉じても、済んだ読み書きの知らせは完了ポートに残る。"
 unsupported = ["Kernel32Case::CloseWaitedMutex", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::RegistryKeyHandle"]
 verified = ["headless.golden: close.thread, close.event, close.file, close.again, close.again.error", "mutex.golden: close", "semaphore.golden: close", "dsound.golden: clv-close", "sysmisc.golden: close.current_process, close.current_thread", "filemap2.golden: close.first:, close.again:"]
 
@@ -14538,7 +16609,7 @@ verified = ["fiber.golden: inside.parameter, inside.stack, size.0.0, size.1000.2
 [[api]]
 module = "kernel32"
 name = "CreateFileA"
-contract = "属性は READONLY・HIDDEN・SYSTEM・DIRECTORY・ARCHIVE・DEVICE・NORMAL・TEMPORARY・COMPRESSED・OFFLINE・NOT_CONTENT_INDEXED を受け、新しく作ったファイルは渡した READONLY・HIDDEN・SYSTEM・TEMPORARY・OFFLINE と ARCHIVE を持ち、CREATE_ALWAYS で置き換えたファイルは前の属性にそれを足し、TRUNCATE_EXISTING で切り詰めたファイルは ARCHIVE を足す。読み取り専用のファイルを書くか CREATE_ALWAYS・TRUNCATE_EXISTING で開く、隠しかシステムのファイルをその属性を渡さずに CREATE_ALWAYS で開くなら ERROR_ACCESS_DENIED。C:\\ を記憶域の根とする名前。名前は既定の ANSI コードページで読む: 932 は Shift_JIS (2 バイト目の 0x5C は区切りでない、変換できない組は U+30FB、終わりの先頭のバイトだけの文字は捨てる)、1252 は ASCII だけ。大文字と小文字 (全角の英字・ギリシャ文字・キリル文字・ローマ数字も) を区別しない。CREATE_NEW・CREATE_ALWAYS・OPEN_EXISTING・OPEN_ALWAYS・TRUNCATE_EXISTING。無いファイルは ERROR_FILE_NOT_FOUND、無いディレクトリは ERROR_PATH_NOT_FOUND、ディレクトリは ERROR_ACCESS_DENIED、CREATE_NEW で既にあれば ERROR_FILE_EXISTS、共有の条件が衝突すれば ERROR_SHARING_VIOLATION、他の開き方は ERROR_INVALID_PARAMETER。成功したら最後のエラーを 0 (CREATE_ALWAYS・OPEN_ALWAYS で既にあれば ERROR_ALREADY_EXISTS) にする。名前を読めなければアクセス違反の例外。記述子が NULL の SECURITY_ATTRIBUTES は nLength と bInheritHandle に関わらず NULL と同じ (継承の印を見る子のプロセスとハンドルの情報の関数は扱わない)。旗は読み方の手掛かり (FILE_FLAG_SEQUENTIAL_SCAN・FILE_FLAG_RANDOM_ACCESS、答えを変えない)。ファイルを裏にする写像が残るファイルの CREATE_ALWAYS と TRUNCATE_EXISTING は ERROR_USER_MAPPED_FILE で INVALID_HANDLE_VALUE。"
+contract = "FILE_FLAG_OVERLAPPED のファイルは今の位置を持たず、読み書きに OVERLAPPED が要り、ハンドルを待てる (開いた時は合図が立っている)。属性は READONLY・HIDDEN・SYSTEM・DIRECTORY・ARCHIVE・DEVICE・NORMAL・TEMPORARY・COMPRESSED・OFFLINE・NOT_CONTENT_INDEXED を受け、新しく作ったファイルは渡した READONLY・HIDDEN・SYSTEM・TEMPORARY・OFFLINE と ARCHIVE を持ち、CREATE_ALWAYS で置き換えたファイルは前の属性にそれを足し、TRUNCATE_EXISTING で切り詰めたファイルは ARCHIVE を足す。読み取り専用のファイルを書くか CREATE_ALWAYS・TRUNCATE_EXISTING で開く、隠しかシステムのファイルをその属性を渡さずに CREATE_ALWAYS で開くなら ERROR_ACCESS_DENIED。C:\\ を記憶域の根とする名前。名前は既定の ANSI コードページで読む: 932 は Shift_JIS (2 バイト目の 0x5C は区切りでない、変換できない組は U+30FB、終わりの先頭のバイトだけの文字は捨てる)、1252 は ASCII だけ。大文字と小文字 (全角の英字・ギリシャ文字・キリル文字・ローマ数字も) を区別しない。CREATE_NEW・CREATE_ALWAYS・OPEN_EXISTING・OPEN_ALWAYS・TRUNCATE_EXISTING。無いファイルは ERROR_FILE_NOT_FOUND、無いディレクトリは ERROR_PATH_NOT_FOUND、ディレクトリは ERROR_ACCESS_DENIED、CREATE_NEW で既にあれば ERROR_FILE_EXISTS、共有の条件が衝突すれば ERROR_SHARING_VIOLATION、他の開き方は ERROR_INVALID_PARAMETER。成功したら最後のエラーを 0 (CREATE_ALWAYS・OPEN_ALWAYS で既にあれば ERROR_ALREADY_EXISTS) にする。名前を読めなければアクセス違反の例外。記述子が NULL の SECURITY_ATTRIBUTES は nLength と bInheritHandle に関わらず NULL と同じ (継承の印を見る子のプロセスとハンドルの情報の関数は扱わない)。旗は読み方の手掛かり (FILE_FLAG_SEQUENTIAL_SCAN・FILE_FLAG_RANDOM_ACCESS、答えを変えない)。ファイルを裏にする写像が残るファイルの CREATE_ALWAYS と TRUNCATE_EXISTING は ERROR_USER_MAPPED_FILE で INVALID_HANDLE_VALUE。"
 unsupported = [
     "CoreCase::UnreadableSecurityAttributes",
     "CoreCase::SecurityDescriptorGiven",
@@ -14580,6 +16651,13 @@ name = "CreateFileW"
 contract = "CreateFileA と同じ (名前は UTF-16)。"
 unsupported = ["CoreCase::UnreadableSecurityAttributes", "CoreCase::SecurityDescriptorGiven", "CoreCase::InheritFlagNotZeroOrOne", "Kernel32Case::TemplateFile", "Kernel32Case::OtherFileAttributes", "Kernel32Case::OtherAccess", "Kernel32Case::OtherShareMode", "Kernel32Case::TruncateWithoutWrite", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UncOrDeviceNamespace", "Kernel32Case::DriveOtherThanC", "Kernel32Case::ColonInName", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::DosDeviceName"]
 verified = ["widefiles.golden: open.existing, open.full, open.missing, open.new_existing, open.always_new, open.always_again, open.missing_dir"]
+
+[[api]]
+module = "kernel32"
+name = "CreateIoCompletionPort"
+contract = "ファイルが INVALID_HANDLE_VALUE なら新しい完了ポート (ポートも渡せば ERROR_INVALID_PARAMETER)。他は FILE_FLAG_OVERLAPPED のファイルを、渡したポートか新しいポートに key と一緒に結んでポートのハンドルを返す。上限 0 は CPU の数。ファイルでないか無効なハンドルは ERROR_INVALID_HANDLE、FILE_FLAG_OVERLAPPED でないか、もう結んだ (そのポートを閉じた後でも) ファイルは ERROR_INVALID_PARAMETER、ポートでないものは ERROR_INVALID_HANDLE で NULL。成功は最後のエラーを変えない。"
+unsupported = ["Kernel32Case::OverlappedConsole", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
+verified = ["iocp.golden: create, create.existing, bind, bind.twice, bind.sync, bind.bad_file, bind.null_file, bind.event, bind.bad_port, bind.event_port, bind.other_port, bind.after_close"]
 
 [[api]]
 module = "kernel32"
@@ -15189,16 +17267,23 @@ verified = ["seek.golden: type.file, type.event, type.event.error, type.invalid,
 [[api]]
 module = "kernel32"
 name = "GetFullPathNameA"
-contract = "名前を CreateFileA と同じく現在のディレクトリ (始めは C:\\、SetCurrentDirectoryA で移る) から読んで `.` と `..` を畳んだ完全な名前を既定の ANSI コードページのバイトで書く。入れ物に収まれば終わりの 0 も書き、最後の部分の始まりを lpFilePart に書いて (名前が区切りで終われば NULL)、名前の長さを返す。収まらなければ何も書かずに終わりの 0 を含めた長さを返す。どちらも最後のエラーは変えない。空の名前は 0 と ERROR_INVALID_NAME。"
-unsupported = ["Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::NullBuffer", "Kernel32Case::CharNotIn1252", "Kernel32Case::CharOutsideBmp", "Kernel32Case::CharNotIn932", "Kernel32Case::UnmeasuredDeviceFullName"]
-verified = ["curdir.golden: sub.fullpath, sub.fullpath.same, sub.fullpath.part", "sjispath.ja-golden: full.soft_table, full.table, full.nou_dir, full.dotdot, full.short, full.trailing"]
+contract = "名前を開かずに文字だけで畳んだ完全な名前を既定の ANSI コードページのバイトで書く。頭は UNC の共有・装置・ドライブ・現在のドライブの根・現在のディレクトリ (始めは C:\\、SetCurrentDirectoryA で移る) で、`..` は頭より上へ行かない。終わりの部分の点と空白は落とし、途中の部分は終わりの点を一つだけ落とす。DOS のデバイスの名前は `\\\\.\\` を付けただけの名前になる。入れ物に収まれば終わりの 0 も書き、最後の部分の始まりを lpFilePart に書いて (名前が区切りで終われば NULL)、名前の長さを返す。収まらなければ何も書かずに終わりの 0 を含めた長さを返す。どちらも最後のエラーは変えない。NULL・空・空白だけの名前と、つないだ長さが 32766 を超える名前は 0 と ERROR_INVALID_NAME、259 を超えれば ERROR_FILENAME_EXCED_RANGE、32767 バイト以上の名前は ERROR_INVALID_PARAMETER。 @test(sake::guests fullname::the_default_host_matches_windows)"
+unsupported = [
+    "Kernel32Case::NullBuffer",
+    "Kernel32Case::CharNotIn1252",
+    "Kernel32Case::CharOutsideBmp",
+    "Kernel32Case::CharNotIn932",
+]
+verified = ["fullname.golden: absolute, folded, long, nul, com1, size", "curdir.golden: sub.fullpath, sub.fullpath.same, sub.fullpath.part", "sjispath.ja-golden: full.soft_table, full.table, full.nou_dir, full.dotdot, full.short, full.trailing"]
 
 [[api]]
 module = "kernel32"
 name = "GetFullPathNameW"
-contract = "名前を現在のディレクトリから読んで `.` と `..` を畳んだ完全な名前を UTF-16 で書く。入れ物に収まれば終わりの 0 も書き、最後の部分の始まりを lpFilePart に書いて (区切りで終われば NULL)、長さを返す。収まらなければ終わりの 0 を含めた長さを返す。装置の名前 (nul・con・com1 など) は \\\\.\\ を付けた名前。空の名前と NULL は 0 と ERROR_INVALID_NAME。"
-unsupported = ["Kernel32Case::NameOverMaxPath", "Kernel32Case::UnmeasuredDeviceFullName", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::UncOrDeviceNamespace", "Kernel32Case::UnreadableName"]
-verified = ["fullpathw.golden: null, null.error, empty, empty.error, empty.first"]
+contract = "GetFullPathNameA と同じに畳んだ名前を UTF-16 で書く。収まらなければ、入れ物があれば空の名前にし、lpFilePart は NULL にして、終わりの 0 を含めた単位の数を返す。NULL と空の名前は 0 と ERROR_INVALID_NAME。 @test(sake::guests fullpathw::the_default_host_matches_windows)"
+unsupported = [
+    "Kernel32Case::NameOverMaxPath",
+]
+verified = ["fullpathw.golden: null, empty", "fullpathw.golden: (full と sized の全ての行)"]
 
 [[api]]
 module = "kernel32"
@@ -15420,6 +17505,20 @@ verified = ["heap.golden: heap, heap.same"]
 
 [[api]]
 module = "kernel32"
+name = "GetQueuedCompletionStatus"
+contract = "最も古い知らせを取り、転送量・結んだ値・OVERLAPPED の番地を書いて、成功の知らせなら TRUE、失敗の読み書きの知らせならその最後のエラーで FALSE。知らせが無いか、受けて動いているスレッドの数がポートの上限に届いていれば待つ (受けたスレッドが別のことを待つか終わると空く)。OVERLAPPED の番地に NULL を書いて FALSE になるのは、時間切れ (WAIT_TIMEOUT)、ポートでないか無効なハンドル (ERROR_INVALID_HANDLE)、待つ間にポートが閉じたとき (ERROR_ABANDONED_WAIT_0。値にも 0 を書く)。"
+unsupported = []
+verified = ["iocp.golden: read.packet, write.packet, end.packet, empty.packet, closed.packet, skip.packet, limit.two, limit.one, limit.one.waits"]
+
+[[api]]
+module = "kernel32"
+name = "GetQueuedCompletionStatusEx"
+contract = "GetQueuedCompletionStatus と同じに待ち、残る知らせを古い順に長さまで取って並べ、数を書いて TRUE。失敗の読み書きの知らせも TRUE で、Internal に NTSTATUS が入る。時間切れとポートの終わりは数に 0 を書いて FALSE (WAIT_TIMEOUT・ERROR_ABANDONED_WAIT_0)。長さ 0 は ERROR_INVALID_PARAMETER、ポートでないか無効なハンドルは ERROR_INVALID_HANDLE で、数を書かない。"
+unsupported = []
+verified = ["iocp.golden: read.many, end.many, many.waited, many.closed"]
+
+[[api]]
+module = "kernel32"
 name = "GetStartupInfoA"
 contract = "親が標準のハンドルを渡して作ったプロセスの起動の情報を書く: cb は 68、lpReserved と lpReserved2 は NULL、cbReserved2 は 0、lpDesktop と lpTitle は文字列 (lpTitle は実行ファイルの名前を既定の ANSI コードページのバイトにしたもの)、dwFlags は STARTF_USESTDHANDLES、hStdOutput などは GetStdHandle と同じ。最後のエラーは変えない。"
 unsupported = []
@@ -15520,7 +17619,7 @@ verified = ["tmpname.golden: unique.ret, unique.name, unique.file, prefix3.ret, 
 module = "kernel32"
 name = "GetTempPathA"
 contract = "環境変数 TMP、無ければ TEMP、無ければ USERPROFILE の値の完全な名前 (区切りを \\ にし、名前の書いたドライブの文字を保つ)、どれも無ければ C:\\Windows に、区切りで終わらなければ \\ を足した名前を書く。存在しないディレクトリでもそのまま。入れ物の決まりは GetWindowsDirectoryA と同じ (足りなければ終わりの 0 を含む長さを返して何も書かない)。最後のエラーは変えない。"
-unsupported = ["Kernel32Case::TempPathEmptyValue", "Kernel32Case::TempPathInvalidName", "Kernel32Case::NullBufferNonzeroSize", "Kernel32Case::NameUnreadableIn932", "Kernel32Case::SurrogateIn932Table", "Kernel32Case::CharNotIn1252", "Kernel32Case::CharOutsideBmp", "Kernel32Case::CharNotIn932", "Kernel32Case::UnmeasuredDeviceFullName"]
+unsupported = ["Kernel32Case::TempPathEmptyValue", "Kernel32Case::TempPathInvalidName", "Kernel32Case::NullBufferNonzeroSize", "Kernel32Case::NameUnreadableIn932", "Kernel32Case::SurrogateIn932Table", "Kernel32Case::CharNotIn1252", "Kernel32Case::CharOutsideBmp", "Kernel32Case::CharNotIn932"]
 verified = ["temppath.golden: path.none, path.userprofile, path.temp, path.temp_slash, path.tmp, path.tmp_forward, size.0x00000000, size.0x00000008, size.0x00000009, size.0x0000000a"]
 
 [[api]]
@@ -16173,6 +18272,13 @@ verified = ["dbgstrv.golden: by, code, flags, params, error, units, same_text, b
 
 [[api]]
 module = "kernel32"
+name = "PostQueuedCompletionStatus"
+contract = "渡された三つの値のままの知らせをポートの列の終わりに積んで TRUE (最後のエラーは変えない)。後から待ったスレッドを先に起こす。ポートでないか無効なハンドルは FALSE と ERROR_INVALID_HANDLE。"
+unsupported = []
+verified = ["iocp.golden: post, post.bad, post.event, post.file"]
+
+[[api]]
+module = "kernel32"
 name = "Process32First"
 contract = "写しの最初の項目 (番号 0 の [System Process]) を PROCESSENTRY32 の dwSize の後へ書いて TRUE。名前の終わりの 0 の後と dwSize は変えず、最後のエラーも変えない。dwSize が 296 より小さければ ERROR_BAD_LENGTH、写しでないハンドルは ERROR_INVALID_HANDLE で、項目に触れずに FALSE。"
 unsupported = ["Kernel32Case::SnapshotSizeAndHandle"]
@@ -16216,16 +18322,16 @@ verified = ["seh.golden: raise.returned, raise:, raise.many:, raise.null:, neste
 [[api]]
 module = "kernel32"
 name = "ReadFile"
-contract = "*read を先に 0 にする。無効なハンドル (疑似ハンドルを含む) は ERROR_INVALID_HANDLE、読めないファイルは ERROR_ACCESS_DENIED、書けないバッファは ERROR_NOACCESS、同じファイルを開いた他のハンドルの錠とぶつかる範囲は ERROR_LOCK_VIOLATION (位置は動かない。バッファを先に確かめる)。長さ 0 は TRUE。ファイルの終わりでは TRUE と 0 バイト。それ以外は終わりまでの範囲で要求の全体を読む (記憶域の短い転送は続きを出してつなぐ)。"
+contract = "*read を (NULL でなければ) 先に 0 にする。無効なハンドル (疑似ハンドルを含む) は ERROR_INVALID_HANDLE、読めないファイルは ERROR_ACCESS_DENIED、書けないバッファは ERROR_NOACCESS、同じファイルを開いた他のハンドルの錠とぶつかる範囲は ERROR_LOCK_VIOLATION (位置は動かない。バッファを先に確かめる)。長さ 0 は TRUE。ファイルの終わりでは TRUE と 0 バイト。それ以外は終わりまでの範囲で要求の全体を読む (記憶域の短い転送は続きを出してつなぐ)。 OVERLAPPED を渡せば *count を 0、Internal を STATUS_PENDING にしてから、ハンドル・向き・受け取り先 (ERROR_NOACCESS)・hEvent (イベントでなければ ERROR_INVALID_HANDLE) の順に確かめ、イベントを下ろし、位置を確かめる (負なら ERROR_INVALID_PARAMETER。FILE_FLAG_OVERLAPPED でないファイルの -2 は今の位置)。済めば Internal と InternalHigh を書いてイベント (無ければファイルの合図) を立て、結んだ完了ポートに知らせる (hEvent の最下位のビットが立てば知らせない)。FILE_FLAG_OVERLAPPED のファイルでは、中身が記憶にあっても、結果がファイルの終わり (ERROR_HANDLE_EOF) や錠でも FALSE と ERROR_IO_PENDING で、位置は動かない。他のファイルでは結果で答え、終わりからの読み込みは FALSE と ERROR_HANDLE_EOF、位置は読んだ範囲の終わりになる。FILE_FLAG_OVERLAPPED のファイルに OVERLAPPED を渡さなければ ERROR_INVALID_PARAMETER。"
 unsupported = [
-    "Kernel32Case::OverlappedGiven",
-    "Kernel32Case::NoOverlappedNoCountOut",
+    "Kernel32Case::OverlappedConsole",
+    "Kernel32Case::OverlappedLost",
     "Kernel32Case::ConsoleInput",
     "Kernel32Case::ReadConsoleOutput",
     "Kernel32Case::ConcurrentSyncReadWrite",
     "Kernel32Case::SocketHandle",
 ]
-verified = ["headless.golden: read.ok, read.count, read.text, read.rest.ok, read.rest.count, read.rest.text, read.eof.ok, read.eof.count", "filelock.golden: read.a, read.b.locked, read.b.over, read.b.own, read.b.empty, read.a.over, nobuffer.locked.read, nobuffer.free.read, read.b.unlocked, zero.read.b, edge.read.b.before, edge.read.b.after, edge.read.b.last, end.read.b, end.read.b.past, whole.read.b, close.read.b", "filepseudo.golden: read, read.zero, read.null"]
+verified = ["headless.golden: read.ok, read.count, read.text, read.rest.ok, read.rest.count, read.rest.text, read.eof.ok, read.eof.count", "filelock.golden: read.a, read.b.locked, read.b.over, read.b.own, read.b.empty, read.a.over, nobuffer.locked.read, nobuffer.free.read, read.b.unlocked, zero.read.b, edge.read.b.before, edge.read.b.after, edge.read.b.last, end.read.b, end.read.b.past, whole.read.b, close.read.b", "filepseudo.golden: read, read.zero, read.null", "asyncio.golden: read, read.across, read.end, read.beyond, read.far, read.empty, read.negative, read.current, read.locked, no_overlapped, no_count, nothing.read", "iocp.golden: read, read.packet, end.packet, odd.packet"]
 
 [[api]]
 module = "kernel32"
@@ -16421,6 +18527,13 @@ verified = ["findex.golden: set.w, set.w.missing"]
 
 [[api]]
 module = "kernel32"
+name = "SetFileCompletionNotificationModes"
+contract = "済んだ読み書きの知らせを消して TRUE (最後のエラーは変えない)。1 はすぐに成功した (TRUE で答えた) 転送を完了ポートへ知らせず、2 はファイルの合図を立てない。一度消した知らせは戻らない。3 を越える旗と、FILE_FLAG_OVERLAPPED でないファイルの 0 でない旗は ERROR_INVALID_PARAMETER、ファイルでないか無効なハンドルは ERROR_INVALID_HANDLE で FALSE。"
+unsupported = ["Kernel32Case::OverlappedConsole", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
+verified = ["asyncio.golden: modes.zero, modes.bad, modes.event_only, modes.back, modes.port_only, modes.both, modes.read, modes.no_event, modes.bad_handle, modes.event"]
+
+[[api]]
+module = "kernel32"
 name = "SetFilePointer"
 contract = "ファイルの位置を始め・今の位置・終わりから動かし、新しい位置の下の 32 ビットを返す (成功は最後のエラーを変えない。ただし下の 32 ビットが INVALID_SET_FILE_POINTER と同じ値なら 0 にする)。上の半分の指し先があれば 64 ビットの距離として読み、新しい位置の上の半分を書く。無ければ距離は符号つきの 32 ビットで、新しい位置が 4 GiB 以上なら INVALID_SET_FILE_POINTER と ERROR_INVALID_PARAMETER。負の位置は ERROR_NEGATIVE_SEEK、知らない動かし方は ERROR_INVALID_PARAMETER で、失敗では位置を動かさない。終わりより先へも動かせる。ファイルでないハンドルは ERROR_INVALID_HANDLE。"
 unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
@@ -16608,7 +18721,7 @@ verified = ["waitmany.golden: any.none, any.timeout, any.second, any.both, any.m
 [[api]]
 module = "kernel32"
 name = "WaitForSingleObject"
-contract = "イベントとスレッドと mutex とセマフォを待つ (セマフォは数を 1 減らす)。満たされれば WAIT_OBJECT_0 (mutex は持ち主になり、持ち主は数を重ねて直ぐに戻る。持ったまま終わったスレッドの mutex は一度だけ WAIT_ABANDONED)、期限 (ミリ秒、INFINITE は無期限) を過ぎれば WAIT_TIMEOUT。無効なハンドルは WAIT_FAILED と ERROR_INVALID_HANDLE。資源の不足は WAIT_FAILED と ERROR_NO_SYSTEM_RESOURCES。写像のハンドルは WAIT_FAILED と ERROR_ACCESS_DENIED。"
+contract = "イベントとスレッドと mutex とセマフォを待つ (セマフォは数を 1 減らす)。満たされれば WAIT_OBJECT_0 (mutex は持ち主になり、持ち主は数を重ねて直ぐに戻る。持ったまま終わったスレッドの mutex は一度だけ WAIT_ABANDONED)、期限 (ミリ秒、INFINITE は無期限) を過ぎれば WAIT_TIMEOUT。無効なハンドルは WAIT_FAILED と ERROR_INVALID_HANDLE。資源の不足は WAIT_FAILED と ERROR_NO_SYSTEM_RESOURCES。写像のハンドルは WAIT_FAILED と ERROR_ACCESS_DENIED。FILE_FLAG_OVERLAPPED のファイルは hEvent の無い読み書きが済めば満たされ、完了ポートは知らせが残る間だけ満たされる (知らせは減らない)。"
 unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::WaitFileOrConsole", "Kernel32Case::MutexRecursionOverflow", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::WaitProcess", "Kernel32Case::WaitToken", "Kernel32Case::WaitSocket"]
 verified = ["headless.golden: wait.timeout, wait.event, wait.thread, wait.event.again", "mutex.golden: wait.free, wait.again, contend.try, contend.got, abandon.wait, abandon.wait.again, abandon.waited, count.total", "semaphore.golden: wait.first, wait.empty, wait.again, wait.last, wait.none, woken, joined, thread.wait", "filemap2.golden: wait.ret, wait.error"]
 
@@ -16640,11 +18753,11 @@ verified = ["cp932.golden: enc.00a1, enc.2170, api.wc.size, api.wc.whole, api.wc
 [[api]]
 module = "kernel32"
 name = "WriteFile"
-contract = "*written を先に 0 にする (書けなければアクセス違反の例外)。無効なハンドル (疑似ハンドルを含む)、イベント・スレッドのハンドルは FALSE と ERROR_INVALID_HANDLE。書けないファイルは ERROR_ACCESS_DENIED。同じファイルを開いた他のハンドルの錠とぶつかる範囲は ERROR_LOCK_VIOLATION (位置は動かない)、読めないバッファはファイルへなら ERROR_INVALID_USER_BUFFER、コンソールへなら ERROR_NOACCESS (錠を先に確かめる)。長さ 0 は TRUE。ファイルは現在の位置へ全体を書き、位置を進める。コンソールは標準出力・標準エラーへ書く。同じファイルを裏にする写像の見え方にも、書いた内容が見える。"
+contract = "*written を (NULL でなければ) 先に 0 にする (書けなければアクセス違反の例外)。無効なハンドル (疑似ハンドルを含む)、イベント・スレッドのハンドルは FALSE と ERROR_INVALID_HANDLE。書けないファイルは ERROR_ACCESS_DENIED。同じファイルを開いた他のハンドルの錠とぶつかる範囲は ERROR_LOCK_VIOLATION (位置は動かない)、読めないバッファはファイルへなら ERROR_INVALID_USER_BUFFER、コンソールへなら ERROR_NOACCESS (錠を先に確かめる)。長さ 0 は TRUE。ファイルは現在の位置へ全体を書き、位置を進める。コンソールは標準出力・標準エラーへ書く。同じファイルを裏にする写像の見え方にも、書いた内容が見える。 OVERLAPPED を渡せば *count を 0、Internal を STATUS_PENDING にしてから、ハンドル・向き・受け取り先 (ERROR_NOACCESS)・hEvent (イベントでなければ ERROR_INVALID_HANDLE) の順に確かめ、イベントを下ろし、位置を確かめる (-1 はファイルの終わり、FILE_FLAG_OVERLAPPED でないファイルの -2 は今の位置、他の負は ERROR_INVALID_PARAMETER)。錠とぶつかれば ERROR_LOCK_VIOLATION、読めない中身は ERROR_INVALID_USER_BUFFER で、済んだことを知らせない。済めば ReadFile と同じに知らせて TRUE (FILE_FLAG_OVERLAPPED のファイルでも。最後のエラーは変えず、位置は動かない)。FILE_SKIP_COMPLETION_PORT_ON_SUCCESS のファイルは完了ポートに知らせない。"
 unsupported = [
     "Kernel32Case::MappedFileWriteFailed",
-    "Kernel32Case::OverlappedGiven",
-    "Kernel32Case::NoOverlappedNoCountOut",
+    "Kernel32Case::OverlappedConsole",
+    "Kernel32Case::OverlappedLost",
     "Kernel32Case::ConsoleInput",
     "Kernel32Case::ConcurrentSyncReadWrite",
     "Kernel32Case::SocketHandle",
@@ -17617,7 +19730,7 @@ verified = ["ovlstatic.golden: proc", "dialog.golden: settext, gettext, gettext.
 module = "sake"
 name = "CrtUnsupported"
 contract = "sake の C のランタイム (guest/crt/) だけが呼ぶ。渡された関数と使い方の組が crates/sake/src/win/crt/mod.rs の CASES にあれば、その組で実行を止める (End::Unsupported)。無い組は sake の誤りとして止める。"
-unsupported = ["CrtCase::LeaveByNonOwner", "CrtCase::WildcardExpansion", "CrtCase::OpenModeCreateFlags", "CrtCase::ConsoleStdHandleSwap", "CrtCase::CommitStream", "CrtCase::CtrlZTextFile", "CrtCase::PrecisionOver512", "CrtCase::WideConversion", "CrtCase::LongjmpAcrossSeh", "CrtCase::JmpBufWithUnwind", "CrtCase::NonCLocale", "CrtCase::LockOutOfRange", "CrtCase::UnmeasuredRuntimeError", "CrtCase::RuntimeErrorBoxNotConsole", "CrtCase::TimeBefore1970", "CrtCase::TimeAfter2038", "CrtCase::MbCpOemOrLocale", "CrtCase::ExceptionSpecification", "CrtCase::TzVariable", "CrtCase::DaylightSavingZone", "CrtCase::TimeNearEpochOr2038End", "CrtCase::ArgAbove2Pow63", "CrtCase::NonRegularFile", "CrtCase::NullBufferOrLengthOverIntMax", "CrtCase::UnwaitableRegistration"]
+unsupported = ["CrtCase::UnmeasuredOverlappedStatus", "CrtCase::LeaveByNonOwner", "CrtCase::WildcardExpansion", "CrtCase::OpenModeCreateFlags", "CrtCase::ConsoleStdHandleSwap", "CrtCase::CommitStream", "CrtCase::CtrlZTextFile", "CrtCase::PrecisionOver512", "CrtCase::WideConversion", "CrtCase::LongjmpAcrossSeh", "CrtCase::JmpBufWithUnwind", "CrtCase::NonCLocale", "CrtCase::LockOutOfRange", "CrtCase::UnmeasuredRuntimeError", "CrtCase::RuntimeErrorBoxNotConsole", "CrtCase::TimeBefore1970", "CrtCase::TimeAfter2038", "CrtCase::MbCpOemOrLocale", "CrtCase::ExceptionSpecification", "CrtCase::TzVariable", "CrtCase::DaylightSavingZone", "CrtCase::TimeNearEpochOr2038End", "CrtCase::ArgAbove2Pow63", "CrtCase::NonRegularFile", "CrtCase::NullBufferOrLengthOverIntMax", "CrtCase::UnwaitableRegistration"]
 verified = ["crtstart.golden: (Windows 実機では OS の msvcrt.dll を使い、この関数は呼ばれない。組の一致は lint crt-ledger が確かめる)"]
 
 [[api]]
@@ -21471,6 +23584,48 @@ name = "WTSUnRegisterSessionNotification"
 contract = "ウィンドウの登録を一つ減らして TRUE (最後のエラーは変えない)。登録が無ければ FALSE と ERROR_FILE_NOT_FOUND、NULL か壊したウィンドウは FALSE と ERROR_INVALID_PARAMETER。"
 unsupported = ["Wtsapi32Case::OtherThreadsWindow"]
 verified = ["wtsnotif.golden: unregister.before, unregister, unregister.again, unregister.third, unregister.fourth, unregister.null, unregister.destroyed"]
+
+[[api]]
+module = "x3daudio1_7"
+name = "X3DAudioCalculate"
+contract = "距離はいつも書く。旗で頼まれた欄だけ: 行列 (距離の曲線・円錐・話者への振り分け)、左右の耳の遅れ、直接音と残響の減衰、残響の量、ドップラーの比と二つの速さ、音源の向きとの角。x87 で計算する 2010 年 2 月の再頒布の版。"
+unsupported = ["X3daudioCase::HugeAngle", "X3daudioCase::MaskedOff"]
+verified = ["x3dplace.golden: pan, wide, zerocenter, lfe, high, steep, inner, inner.angle, inner.half, near", "x3dscene.golden: far, far.lfe, curve, curve.many, cone.emitter, cone.listener, both, run, runs, multi, multi.lfe, multi.point, multi.turned, multi.inner, turn, turn.moved, flag, delay, raised"]
+
+[[api]]
+module = "x3daudio1_7"
+name = "X3DAudioInitialize"
+contract = "配置・話者の数・低音の欄・音の速さ・速さのビットから 1 を引いた値の 20 バイトを書く。配置も速さも確かめない。戻り値は無い。"
+unsupported = []
+verified = ["x3dplace.golden: init"]
+
+[[api]]
+module = "xaudio2_8"
+name = "X3DAudioCalculate"
+contract = "距離はいつも書く。旗で頼まれた欄だけ: 行列 (距離の曲線・円錐・話者への振り分け)、左右の耳の遅れ、直接音と残響の減衰、残響の量、ドップラーの比と二つの速さ、音源の向きとの角。SSE2 で計算する。"
+unsupported = ["X3daudioCase::HugeAngle", "X3daudioCase::MaskedOff"]
+verified = ["x3dplace.golden: eighth"]
+
+[[api]]
+module = "xaudio2_8"
+name = "X3DAudioInitialize"
+contract = "配置・話者の数・低音の欄・音の速さ・速さのビットから 1 を引いた値の 20 バイトを書く。配置も速さも確かめない。0 を返す。"
+unsupported = []
+verified = ["x3dplace.golden: eighth"]
+
+[[api]]
+module = "xaudio2_9"
+name = "X3DAudioCalculate"
+contract = "距離はいつも書く。旗で頼まれた欄だけ: 行列 (距離の曲線・円錐・話者への振り分け)、左右の耳の遅れ、直接音と残響の減衰、残響の量、ドップラーの比と二つの速さ、音源の向きとの角。SSE2 で計算する。"
+unsupported = ["X3daudioCase::HugeAngle", "X3daudioCase::MaskedOff"]
+verified = ["x3dplace.golden: pan, wide, zerocenter, lfe, high, steep, inner, inner.angle, inner.half, near", "x3dscene.golden: far, far.lfe, curve, curve.many, cone.emitter, cone.listener, both, run, runs, multi, multi.lfe, multi.point, multi.turned, multi.inner, turn, turn.moved, flag, delay, raised"]
+
+[[api]]
+module = "xaudio2_9"
+name = "X3DAudioInitialize"
+contract = "配置・話者の数・低音の欄・音の速さ・速さのビットから 1 を引いた値の 20 バイトを書く。配置も速さも確かめない。0 を返す。"
+unsupported = []
+verified = ["x3dplace.golden: init"]
 
 [[api]]
 module = "xinput1_3"

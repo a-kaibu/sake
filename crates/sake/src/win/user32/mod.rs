@@ -53,7 +53,7 @@ pub(crate) mod atoms;
 pub(crate) mod enumerate;
 pub(crate) mod wintext;
 pub(crate) mod syscolor;
-mod printf;
+pub(in crate::win) mod printf;
 pub mod retrieve;
 pub mod seq;
 mod timers;

@@ -163,6 +163,8 @@ pub enum Then {
     ImageListRead(Box<crate::win::comctl32::imagelist::Reading>),
     /// mmio の関数が、呼び手の手続きか kernel32 の関数を呼んだ続き ([`crate::win::winmm::mmio::run::returned`])。
     Mmio(Box<crate::win::winmm::mmio::run::Job>),
+    /// d3dcompiler_47 の関数が、呼び手の手続きか kernel32 の関数を呼んだ続き ([`crate::win::d3dcompiler::task::returned`])。
+    Shader(crate::win::d3dcompiler::task::Task),
     /// 平らなスクロールバーの手続きが WM_NCCALCSIZE を元の手続きへ渡した続き ([`crate::win::comctl32::flat::size_returned`])。
     FlatSize(crate::win::comctl32::flat::Sizing),
     /// 順に送るメッセージの列の続き ([`crate::win::user32::seq`])。
@@ -389,6 +391,9 @@ impl Windows {
             Reply::Return64(value) => self.resume64(env, thread, frame, value),
             Reply::ReturnSingle(bits) => self.resume_single(env, thread, frame, bits),
             Reply::Block(pending) => {
+                if pending.leaves_port() && !self.kernel32.ports.idle() {
+                    super::kernel32::ports::blocks(&mut self.kernel32, self.core.process, env, thread)?;
+                }
                 self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.pending = Some((pending, frame));
                 Ok(())
             }

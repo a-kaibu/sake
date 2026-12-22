@@ -126,7 +126,11 @@ fn a_child_row_maps_pixel_by_pixel() {
                         let (rx, ry) = (across + x, down + y);
                         pixel(if inside(rx, ry, root_size) { ry * root_size.0 + rx + 1 } else { 0 })
                     }).collect();
-                    assert_eq!(shared.lift(&surface), lifted);
+                    assert_eq!(shared.lift(&surface, 0..lifted.len()), lifted);
+                    // 行の途中から行の途中までの範囲も、全体の写しのその範囲。
+                    for range in [0..4, 4..lifted.len(), lifted.len() / 3..lifted.len() * 2 / 3, lifted.len()..lifted.len()] {
+                        assert_eq!(shared.lift(&surface, range.clone()), lifted.get(range).unwrap_or_default());
+                    }
                     let drawn: Vec<u8> = (0..size.0 * size.1).flat_map(|at| pixel(at + 1000)).collect();
                     let expected: Vec<u8> = (0..root_size.1).flat_map(|y| (0..root_size.0).map(move |x| (x, y))).flat_map(|(x, y)| {
                         let (cx, cy) = (x - across, y - down);
@@ -175,7 +179,8 @@ fn a_child_draws_on_the_surface_the_host_sees() {
     assert_eq!(user.draw(Hwnd(4), |pixels| { pixels.fill(9); Err::<(), u8>(7) }), Some(Err(7)));
     assert_eq!(user.take_drawn(Hwnd(2)), None);
     assert_eq!(user.draw(Hwnd(4), |pixels| { *pixels = vec![5; 8]; Ok::<(), u8>(()) }), Some(Ok(())));
-    assert_eq!(user.read(Hwnd(4), <[u8]>::to_vec), Some(vec![5, 5, 5, 5, 0, 0, 0, 0]));
+    assert_eq!(user.pixels_in(Hwnd(4), 0..8), Some(vec![5, 5, 5, 5, 0, 0, 0, 0]));
+    assert_eq!((user.pixels_in(Hwnd(4), 2..6), user.pixels_in(Hwnd(6), 0..1)), (Some(vec![5, 5, 0, 0]), None));
     let mut expected = vec![0; 24];
     expected[8..12].fill(5);
     assert_eq!(user.take_drawn(Hwnd(2)), Some(Shown::Pixels(expected)));
@@ -209,7 +214,7 @@ fn a_hung_drawing_is_painted_when_read() {
     assert_eq!(shown.clone().sized(24), shown);
     assert_eq!(shown.sized(28), Shown::Pixels([[1, 2, 3, 0].repeat(6), vec![0; 4]].concat()));
     assert_eq!(Shown::Pixels(vec![1; 8]).sized(4), Shown::Pixels(vec![1; 4]));
-    assert_eq!(user.read(Hwnd(2), <[u8]>::to_vec), Some([1, 2, 3, 0].repeat(6)));
+    assert_eq!(user.pixels_in(Hwnd(2), 0..24), Some([1, 2, 3, 0].repeat(6)));
     assert_eq!(user.take_drawn(Hwnd(2)), None);
     assert_eq!(user.hang(Hwnd(2), filled(3, 2, 0)), Some(()));
     assert_eq!(user.hang(Hwnd(4), filled(1, 1, 5)), Some(()));
@@ -230,4 +235,34 @@ fn a_moved_form_is_shown_again() {
     assert_eq!(user.take_drawn(Hwnd(2)), Some(Shown::Pixels(vec![7; 4])));
     user.redraw_same(Hwnd(2));
     assert_eq!(user.take_drawn(Hwnd(2)), Some(Shown::Pixels(vec![7; 4])));
+}
+
+/// 前面にいないプロセスの SetWindowPos(HWND_TOP) は、見えるウィンドウのすぐ上で止まり、見えるものが無ければ持ち主を寄せるだけ
+/// (guest/raiseback.golden の background と guest/enumthread.golden の hidden.raise)。
+#[test]
+fn a_background_lift_stops_at_the_shown_window() {
+    let mut user = User::new(crate::run::Screen::Xga);
+    let make = |user: &mut User, hwnd: u32, family: Family, visible: bool| {
+        user.windows.insert(Hwnd(hwnd), window(rect(0, 0, 10, 10), 0, family, Vec::new()));
+        if let Some(window) = user.windows.get_mut(&Hwnd(hwnd)) {
+            window.visible = visible;
+        }
+        user.lifted(Hwnd(hwnd), Lift::Created);
+    };
+    let order = |user: &User| user.desktop.stack.front_first().iter().map(|hwnd| hwnd.0).collect::<Vec<_>>();
+    make(&mut user, 2, Family::Top, false);
+    make(&mut user, 4, Family::Top, false);
+    make(&mut user, 6, Family::Owned { owner: Hwnd(2) }, false);
+    assert_eq!(order(&user), [6, 4, 2]);
+    user.lifted(Hwnd(2), Lift::Group);
+    assert_eq!(order(&user), [6, 4, 2]);
+    user.lifted(Hwnd(6), Lift::Group);
+    assert_eq!(order(&user), [6, 2, 4]);
+    make(&mut user, 8, Family::Top, true);
+    user.lifted(Hwnd(4), Lift::Group);
+    assert_eq!(order(&user), [4, 8, 6, 2]);
+    user.lifted(Hwnd(2), Lift::Group);
+    assert_eq!(order(&user), [4, 6, 2, 8]);
+    make(&mut user, 10, Family::Top, false);
+    assert_eq!(order(&user), [4, 6, 2, 10, 8]);
 }

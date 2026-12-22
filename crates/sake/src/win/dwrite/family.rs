@@ -5,7 +5,7 @@ use super::cases::DwriteCase;
 use super::collection::{E_FAIL, at, font_made};
 use super::fonts::{Look, texts};
 use super::held::{family_at, kind_at, referenced};
-use super::matching::{Shape, ranked};
+use super::matching::{Shape, first_match, ranked};
 use super::object::{Home, Kind};
 use super::text::measured;
 use super::Dwrite;
@@ -108,7 +108,7 @@ pub(super) fn get_family_names(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (u32,
 ///
 /// # 契約
 /// - 拒む: 家族でないポインタか、書体の無い家族なら `End`。書けない出力先なら access violation
-/// - 後: 頼まれた形に最も合う書体 ([`ranked`] の先頭) を書いて S_OK。最後のエラーは変えない @test(sake::guests dwfont::the_default_host_matches_windows) @test(sake::guests dwmatch::the_default_host_matches_windows) @test(sake::guests dwbold::the_default_host_matches_windows)
+/// - 後: 頼まれた形に最も合う書体 ([`first_match`]) を書いて S_OK。最後のエラーは変えない @test(sake::guests dwfont::the_default_host_matches_windows) @test(sake::guests dwmatch::the_default_host_matches_windows) @test(sake::guests dwbold::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書体を作った後で書く途中で止まる
 ///
@@ -120,7 +120,7 @@ pub(super) fn get_first_matching_font(ctx: &mut Ctx<'_, '_, Dwrite>, (this, weig
     if let Err(reply) = ctx.write_or_raise(out, &[0; 4])? {
         return Ok(reply);
     }
-    let look = *ranked(row.real, Shape { weight, stretch, style }).first().ok_or(unsupported(API, DwriteCase::EmptyFamily))?;
+    let look = first_match(row, Shape { weight, stretch, style }).ok_or(unsupported(API, DwriteCase::EmptyFamily))?;
     font_made(ctx, API, out, (home, look))
 }
 

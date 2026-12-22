@@ -7,15 +7,17 @@
 //! ```text
 //! block $done (読み出しなら result i32)
 //!   block $slow
-//!     (2・4 バイト) 頁の中の位置 > 頁の大きさ − 幅 なら br $slow   ;; 頁を跨ぐ
 //!     entry = TLB_BASE + ((addr >> 12) & (TLB_SLOTS − 1)) × 12
-//!     guest[entry + 0 (読む) / 4 (書く)] ≠ addr & ~(頁の大きさ − 1) なら br $slow
+//!     guest[entry + 0 (読む) / 4 (書く)] ≠ (addr + 幅 − 1) & ~(頁の大きさ − 1) なら br $slow
 //!     guest[REGION_BASE + addr + guest[entry + 8]] を読む・書く
 //!     br $done
 //!   end
 //!   遅い経路 (呼び手が書く。読み出しなら値を一つ積む)
 //! end
 //! ```
+//!
+//! 印と比べるのは最後のバイトの頁なので、頁を跨ぐアクセスも同じ一度の比較で外れる: 項目は最初のバイトの頁で選び、
+//! 項目には番号の下位がその項目の番号と同じ頁しか載らないので、次の頁の印がそこにあることは無い。
 //!
 //! 表の印 (読み出しの頁・書き込みの頁) は、載せていない側が [`sake_guestmem::tlb::TLB_NEVER`] で、頁の先頭の
 //! 番地とは決して一致しない。翻訳したコードの頁は書き込みの側を載せない (kome の `protect_code`)
@@ -158,17 +160,17 @@ pub(crate) const WRITE_TAG: u32 = 4;
 /// 項目の中の、位置の差の語の位置。
 const ADDEND: u32 = 8;
 
-/// 番地 `addr` の頁の表の項目を選び、印 (項目の中の位置 `tag`) が頁と合わなければ `br 0`、合えば領域の中の番地を積む。
+/// 番地 `addr` の頁の表の項目を選び、印 (項目の中の位置 `tag`) が `bytes` バイトのアクセスの最後のバイトの頁と合わなければ `br 0`、合えば領域の中の番地を積む。
 /// `entry` は項目の番地を置く作業用の局所変数。
 ///
 /// # 契約
-/// - 前: `addr` と `entry` は i32 の局所変数の番号で、`tag` は [`READ_TAG`] か [`WRITE_TAG`]。すぐ外のブロックは結果を持たない @caller
-/// - 後: 印が合わなければすぐ外のブロックを抜け、合えば `addr` の領域の中の番地を積む命令を足す @test(a_loop_over_data_takes_the_fast_path)
+/// - 前: `addr` と `entry` は i32 の局所変数の番号で、`tag` は [`READ_TAG`] か [`WRITE_TAG`]。すぐ外のブロックは結果を持たない @caller。`bytes` は 1 以上で頁の大きさ以下 @flux
+/// - 後: `bytes` バイトの全てが載っている頁の中になければすぐ外のブロックを抜け、あれば `addr` の領域の中の番地を積む命令を足す @test(a_loop_over_data_takes_the_fast_path) @test(byte_and_word_accesses_take_the_fast_path_except_across_pages) @test(an_access_compares_its_page_once)
 /// - 変える: code.bytes, code.depth
 ///
 /// 篩型で絞らない: 局所変数の番号の確かさは呼ぶ側の責任 (前の契約は caller)
-#[flux_rs::spec(fn(&mut Body, u32, u32, u32, Bases) -> ())]
-pub(crate) fn locate(code: &mut Body, tag: u32, addr: u32, entry: u32, bases: Bases) {
+#[flux_rs::spec(fn(&mut Body, u32, u32, u32{bytes: 1 <= bytes && bytes <= 4096}, u32, Bases) -> ())]
+pub(crate) fn locate(code: &mut Body, tag: u32, addr: u32, bytes: u32, entry: u32, bases: Bases) {
     base(code, bases, abi::TLB_BASE);
     code.push(Instruction::LocalGet(addr));
     code.push(Instruction::I32Const(sake_guestmem::PAGE_BITS.cast_signed()));
@@ -181,6 +183,10 @@ pub(crate) fn locate(code: &mut Body, tag: u32, addr: u32, entry: u32, bases: Ba
     code.push(Instruction::LocalTee(entry));
     code.push(Instruction::I32Load(guest(tag, 2)));
     code.push(Instruction::LocalGet(addr));
+    if bytes > 1 {
+        code.push(Instruction::I32Const(bytes.saturating_sub(1).cast_signed()));
+        code.push(Instruction::I32Add);
+    }
     code.push(Instruction::I32Const((!IN_PAGE).cast_signed()));
     code.push(Instruction::I32And);
     code.push(Instruction::I32Ne);
@@ -198,7 +204,7 @@ pub(crate) fn locate(code: &mut Body, tag: u32, addr: u32, entry: u32, bases: Ba
 ///
 /// # 契約
 /// - 前: `addr` と `entry` は i32 の局所変数の番号で、`Store` の値も i32 の局所変数 @caller
-/// - 後: 速い経路を書く: 頁の番号の下位で表の項目を選び、印が頁に合い頁をまたがなければ領域の中を直に読み書きして `$done` へ抜ける。合わなければ遅い経路の前 (`$done` の中、`$slow` の後) で止まる。呼び手は遅い経路を書いてから close を呼ぶ @test(a_loop_over_data_takes_the_fast_path) @test(byte_and_word_accesses_take_the_fast_path_except_across_pages)
+/// - 後: 速い経路を書く: 頁の番号の下位で表の項目を選び、印が最後のバイトの頁に合えば領域の中を直に読み書きして `$done` へ抜ける。合わなければ遅い経路の前 (`$done` の中、`$slow` の後) で止まる。呼び手は遅い経路を書いてから close を呼ぶ @test(a_loop_over_data_takes_the_fast_path) @test(byte_and_word_accesses_take_the_fast_path_except_across_pages)
 /// - 変える: code.bytes, code.depth
 ///
 /// 篩型で絞らない: 局所変数の番号の確かさは呼ぶ側の責任 (前の契約は caller)
@@ -209,16 +215,7 @@ pub(crate) fn open(code: &mut Body, access: Access, addr: u32, entry: u32, bases
         Access::Store(..) | Access::LoadWide(_) | Access::StoreWide(..) | Access::StoreTen { .. } => BlockType::Empty,
     }));
     code.push(Instruction::Block(BlockType::Empty));
-    let bytes = access.bytes();
-    if bytes != 1 {
-        code.push(Instruction::LocalGet(addr));
-        code.push(Instruction::I32Const(IN_PAGE.cast_signed()));
-        code.push(Instruction::I32And);
-        code.push(Instruction::I32Const(PAGE.saturating_sub(bytes).cast_signed()));
-        code.push(Instruction::I32GtU);
-        code.push(Instruction::BrIf(0));
-    }
-    locate(code, access.tag(), addr, entry, bases);
+    locate(code, access.tag(), addr, access.bytes(), entry, bases);
     match access {
         Access::Load(Width::W8) => code.push(Instruction::I32Load8U(guest(0, 0))),
         Access::Load(Width::W16) => code.push(Instruction::I32Load16U(guest(0, 0))),

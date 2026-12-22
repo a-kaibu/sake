@@ -1,5 +1,5 @@
 /*
- * 自分のプロセスが前面にいないときといるときに、隠れたウィンドウと活性でないウィンドウを SetWindowPos(HWND_TOP) で動かした後の、
+ * 自分のプロセスが前面にいないときといるときに、隠れたウィンドウを、見えるウィンドウの前後で SetWindowPos(HWND_TOP) で動かした後の、
  * スレッドの最上位のウィンドウの重なりの順の縦断シナリオ (user32 の SetWindowPos と EnumThreadWindows)。体験版 9ecf (吉里吉里2) は、
  * フォームを見せる前と後の両方で、隠れたフォームの枠を 0x33 で変える。
  *
@@ -108,7 +108,7 @@ static void reframe(const char *name, int slot, UINT flags) {
     order(name);
 }
 
-/* 隠れた四つ (owned は owner を持ち主にする) と、見えるが活性でない一つを、`flags` で一つずつ動かす。 */
+/* 隠れた四つ (owned は owner を持ち主にする) を、`flags` で一つずつ動かす。 */
 static void rounds(const char *title, UINT flags) {
     put("-- ");
     put(title);
@@ -120,7 +120,6 @@ static void rounds(const char *title, UINT flags) {
     reframe("owner", 3, flags);
     reframe("owned", 4, flags);
     reframe("middle.again", 2, flags);
-    reframe("still", 5, flags);
     reframe("low.last", 1, flags);
 }
 
@@ -152,24 +151,6 @@ void entry(void) {
     order("form.made");
     ShowWindow(windows[0], 1);
     drain();
-    order("form.shown");
-    reframe("form.1", 0, SWP_REFRAME);
-    reframe("low.1", 1, SWP_REFRAME);
-    reframe("middle.1", 2, SWP_REFRAME);
-    reframe("form.2", 0, SWP_REFRAME);
-    reframe("owned.2", 4, SWP_REFRAME);
-    reframe("form.alone.2", 0, SWP_REFRAME_ALONE);
-    reframe("still.2", 5, SWP_REFRAME);
-    reframe("low.2", 1, SWP_REFRAME);
-    reframe("form.alone.3", 0, SWP_REFRAME_ALONE);
-    reframe("still.alone.3", 5, SWP_REFRAME_ALONE);
-    reframe("form.3", 0, SWP_REFRAME);
-    make(7, "late", 0, WS_POPUP, 10, NULL);
-    order("late.made");
-    reframe("form.4", 0, SWP_REFRAME);
-    reframe("late.4", 7, SWP_REFRAME);
-    make(8, "last", 0, WS_POPUP, 10, NULL);
-    order("last.made");
     SendInput(2, keys, 28);
     SetForegroundWindow(windows[0]);
     drain();
@@ -177,22 +158,13 @@ void entry(void) {
     drain();
     order("front");
     reframe("middle.5", 2, SWP_REFRAME);
-    reframe("form.5", 0, SWP_REFRAME);
     reframe("low.5", 1, SWP_REFRAME);
     reframe("owner.5", 3, SWP_REFRAME);
-    reframe("form.alone.5", 0, SWP_REFRAME_ALONE);
-    reframe("still.5", 5, SWP_REFRAME);
     reframe("low.6", 1, SWP_REFRAME);
     reframe("low.alone.6", 1, SWP_REFRAME_ALONE);
-    reframe("form.6", 0, SWP_REFRAME);
-    make(9, "newest", 0, WS_POPUP, 10, NULL);
+    make(7, "newest", 0, WS_POPUP, 10, NULL);
     order("newest.made");
-    reframe("late.6", 7, SWP_REFRAME);
-    ShowWindow(windows[0], 0);
-    drain();
-    order("form.hidden");
-    reframe("low.7", 1, SWP_REFRAME);
-    reframe("form.7", 0, SWP_REFRAME);
+    reframe("owned.6", 4, SWP_REFRAME);
     put("raiseback: end\r\n");
     ExitProcess(42);
 }

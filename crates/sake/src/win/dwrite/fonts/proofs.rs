@@ -59,7 +59,7 @@ fn dwrite_match_simulations() {
     assert_eq!(shape.simulated(made.simulations), made.shape);
 }
 
-/// 任意の合い方の二つの書体は、互いに合うことも、自分より合うことも無く、形が違えば片方が合い、本物の太字は同じ幅と傾きの模倣の太字に勝つ。
+/// 任意の合い方の二つの書体は、互いに合うことも、自分より合うことも無く、形か模倣が違えば片方が合い、本物の太字は同じ幅と傾きの模倣の太字に勝つ。
 #[kani::proof]
 #[kani::unwind(4)]
 fn dwrite_match_order() {
@@ -70,7 +70,7 @@ fn dwrite_match_order() {
     assert!(!preferred(a, a));
     assert!(!(preferred(a, b) && preferred(b, a)));
     let (left, right) = (a.0, b.0);
-    if left.shape != right.shape {
+    if left != right {
         assert!(preferred(a, b) || preferred(b, a));
     }
     let alike = (left.shape.stretch, left.shape.style) == (right.shape.stretch, right.shape.style);
