@@ -15,7 +15,7 @@ typedef HRESULT(WINAPI *CREATEFN)(const GUID *device, void **object, void *outer
 #define COUNT_OF(list) (sizeof(list) / sizeof(list)[0])
 
 static const char *const LABELS[] = {"DirectSoundCreate", "DirectSoundCreate8"};
-#define KEEPS_LOADED NONE
+#define RELEASES(which) 1
 #define ENDING "soundmods: end\r\n"
 
 static const char *const NAMES[] = {

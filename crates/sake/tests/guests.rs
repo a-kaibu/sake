@@ -120,6 +120,41 @@ fn fontfam_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("fontfam"), Ok(()));
 }
 
+/// `guest/gdipfam.c` (GDI+ の書体の族と集まり) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn gdipfam_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("gdipfam"), Ok(()));
+}
+
+/// `guest/gdipfont.c` (GDI+ のフォントと LOGFONT) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn gdipfont_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("gdipfont"), Ok(()));
+}
+
+/// `guest/gdiplist.c` (GDI+ の機械の書体の一覧) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn gdiplist_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("gdiplist"), Ok(()));
+}
+
+/// 測った一覧の全てを出すと決めない機械では、GDI+ の機械の集まりが並べる族は、受け取ったフォントのファイルに面の有る族だけで、測った行のまま同じ順に並ぶこと。
+#[test]
+fn the_supplied_fonts_are_the_installed_families() {
+    let guest = sake_testkit::GUESTS.iter().find(|guest| guest.name == "gdiplist").unwrap();
+    let golden = include_str!("../../../guest/gdiplist.ja-golden");
+    let listed = |text: &str| text.lines().filter(|line| line.starts_with("family ")).map(str::to_owned).collect::<Vec<_>>();
+    let families = ["Meiryo", "Meiryo UI", "MS Gothic", "MS PGothic", "MS UI Gothic"].map(|name| name.bytes().fold(String::from("family "), |line, byte| format!("{line}00{byte:02x}")) + " ");
+    let shown = with_machine_fonts(|fonts| {
+        let mut host = sake_host_fake::FakeHost::new(sake_host_fake::Behavior::default());
+        host.run(sake::run::Program::exe(guest.exe).with_fonts(fonts), sake::run::Options { code_page: sake::run::CodePage::Japanese, ..sake::run::Options::default() });
+        Ok(listed(&String::from_utf8_lossy(host.stdout())))
+    });
+    let expected: Vec<String> = listed(golden).into_iter().filter(|line| families.iter().any(|family| line.starts_with(family))).collect();
+    assert_eq!(expected.len(), 5);
+    assert_eq!(shown, Ok(expected));
+}
+
 /// `guest/imestatus.c` (IME の状態) は日本語版 Windows 実機 (932、808 の PC) と同じ。
 #[test]
 fn imestatus_matches_japanese_windows() {

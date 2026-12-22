@@ -22,6 +22,12 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
 - 途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND (3)、在る名前は ERROR_ALREADY_EXISTS (183)。
 - 根 (`C:`・`C:\`) を作る答えは環境で分かれる: 利用者の実機 808 (日本語版、昇格無し) は ERROR_ALREADY_EXISTS (183)、CI の Windows (GitHub の runner) は ERROR_ACCESS_DENIED (5)。sake はゲームを動かす 808 に合わせ、golden には載せない。
 
+## CreateEventW (guest/eventw.golden、CI の Windows、2026-12-22、体験版 9e38)
+
+- 名前が UTF-16 なことの他は CreateEventA と同じ。A 版と W 版の同じ名前は同じイベントで、後から作るときの手動か自動と初めの状態は見ない。
+- 新しいイベントは最後のエラーを 0 にする。同じ名前があれば ERROR_ALREADY_EXISTS (183)、mutex の名前なら NULL と ERROR_INVALID_HANDLE (6)。空の名前は名前の無いイベントになる。
+- 手動と初めの状態の引数は 0 でなければ真 (2 でも)。
+
 ## CreateFileA の FILE_FLAG_WRITE_THROUGH (writethru.golden、808 実機、2026-12-22、体験版 4025)
 
 - 旗の無い開き方と、作成・書き込み・書き直し・切り詰めの答えも残る中身も同じ (FILE_ATTRIBUTE_NORMAL と共でも旗だけでも)。
@@ -362,6 +368,18 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
   開始関数に着いたときの EFLAGS には ZF と PF が立っている (繰り返しの中で止めたスレッドの 0xCD5 のビットが 0x45)。
 - API の中で待つスレッドと自分の CONTEXT は、EIP がシステムの中で、ESP が呼んだ所のすぐ下。
 - 終わったスレッドは FALSE と ERROR_GEN_FAILURE、NULL とイベントは ERROR_INVALID_HANDLE。
+
+## スレッドの置き場 (guest/pool.golden、CI の Windows (windows-2025)、2026-12-22)
+
+- QueueUserWorkItem・CreateTimerQueueTimer・RegisterWaitForSingleObject はどのフラグの値も受け、成功なら最後のエラーを変えない。関数は呼んだスレッドと別のスレッドで動く。
+- 関数が始まるときの最後のエラーは決まらない (新しいスレッドで 0xBB、使い回したスレッドで前の関数の残り)。
+- 仕事 20 個が全て止まっていても、残りの仕事のためにスレッドが増えて全てが同時に動く。
+- タイマーの関数の二つ目の引数は TRUE。間隔より関数が長ければ重なって動く。WT_EXECUTEINTIMERTHREAD の関数は重ならず、その間も他のタイマーは動く。
+- WT_EXECUTEONLYONCE のタイマーも、間隔があれば繰り返す。期限 INFINITE のタイマーは動かず、変えれば動く。
+- もう動いた一度きりのタイマーの ChangeTimerQueueTimer は TRUE だが動かない。繰り返しのタイマーを一度きりに変えて、まだ動いていなければ、また変えられる。
+- 消す関数は、動いている関数があれば FALSE と 997 (completion のイベントを渡しても、関数の中から自分を消しても)、INVALID_HANDLE_VALUE なら待って TRUE。イベントは動いている関数の終わりに合図される。
+- タイマーの NULL は 87、列と待ちの登録の NULL は 6、待つ対象の NULL は 87 (登録の出力先は NULL になる)。DeleteTimerQueueTimer は列の引数が違っても消せる。
+- 繰り返しの待ちは、関数が動いている間も次の合図を取り、重なって動く。WT_EXECUTEINWAITTHREAD の関数が止まっていても、他の登録は動く。外した後の合図は対象に残る。
 
 ## ソートキー (sortkey.golden、日本語版は 808 の出力)
 

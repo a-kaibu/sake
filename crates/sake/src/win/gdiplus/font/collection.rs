@@ -91,7 +91,7 @@ fn shared_family(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, which: fn([u
         return Ok(status.reply());
     }
     installed_collection(ctx, api)?;
-    let index = which(machine_of(ctx, api)?.shared);
+    let index = which(machine_of(ctx).shared);
     let family = machine_family(ctx, api, index)?;
     give_handle(ctx, family, out)
 }
@@ -129,8 +129,7 @@ fn clone_font_family(ctx: &mut Ctx<'_, '_, Gdiplus>, (family, out): (u32, Va)) -
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, u32, Va)) -> Result<Reply, End>)]
 fn create_font_family_from_name(ctx: &mut Ctx<'_, '_, Gdiplus>, (name, collection, out): (Va, u32, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCreateFontFamilyFromName";
-    let refused = objects::refused_output(ctx, out).or(if name.get() == 0 { Some(Status::InvalidParameter) } else { None });
-    if let Some(status) = refused {
+    if let Some(status) = objects::refused_pointers(ctx, &[out, name]) {
         return Ok(status.reply());
     }
     let read = abi::read_wide(ctx.process(), ctx.env(), name, MOST_NAME).or_fault()?;
@@ -266,7 +265,7 @@ fn get_font_collection_family_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (collection,
         Ok(collection) => collection,
         Err(status) => return Ok(status.reply()),
     };
-    let count = u32::try_from(family_count(ctx, API, &collection)?).map_err(|_| unsupported(API, GdiplusCase::ObjectsRunOut))?;
+    let count = u32::try_from(family_count(ctx, &collection)).map_err(|_| unsupported(API, GdiplusCase::ObjectsRunOut))?;
     give_handle(ctx, count, out)
 }
 

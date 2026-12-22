@@ -38,7 +38,7 @@ pub static APIS: [Api; 6] = [
     api!(Ole32, "CoInitialize", co_initialize),
     api!(Ole32, "CoInitializeEx", co_initialize_ex),
     api!(Ole32, "CoUninitialize", co_uninitialize),
-    api!(Ole32, "OleInitialize", ole_initialize, loads Unmeasured),
+    api!(Ole32, "OleInitialize", ole_initialize),
     api!(Ole32, "OleUninitialize", ole_uninitialize),
     api!(Ole32, "CoCreateGuid", co_create_guid, loads Guid),
 ];

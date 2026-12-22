@@ -35,7 +35,7 @@ pub static APIS: [Api; 6] = [
     api!(Comctl32, "ImageList_GetIconSize", image_list_get_icon_size),
     api!(Comctl32, "ImageList_GetImageCount", image_list_get_image_count),
     api!(Comctl32, "ImageList_GetImageInfo", image_list_get_image_info),
-    api!(Comctl32, "ImageList_Read", image_list_read, loads Unmeasured),
+    api!(Comctl32, "ImageList_Read", image_list_read, loads Metrics),
 ];
 
 /// 関数の名前。

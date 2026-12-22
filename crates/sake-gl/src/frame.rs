@@ -286,7 +286,7 @@ impl Frame {
     /// - 後: 続いた番号 @test(rows_go_in_and_out)
     ///
     /// 篩型で絞らない: どの行と列でも (外は空)
-    #[flux_rs::spec(fn(&Self, u32, u32, u32) -> _)]
+    #[flux_rs::spec(fn(&Self, u32, u32, u32) -> core::ops::Range<usize>)]
     fn row(&self, y: u32, left: u32, right: u32) -> core::ops::Range<usize> {
         let first = self.spot(left, y).filter(|_| left < right && right <= self.width);
         first.map_or(0..0, |first| first..first.saturating_add(index(right.saturating_sub(left))))

@@ -10,6 +10,7 @@ use crate::win::ctx::Ctx;
 use crate::win::api::unsupported;
 use crate::win::cases::GdiplusCase;
 use crate::win::error::WinError;
+use crate::win::gdi32::text::sysface::{Face, FontFile};
 use crate::win::gdi32::{Hgdi, Object, api};
 use crate::win::kernel32::folders::{Chars, Named, read_path_in};
 use crate::win::kernel32::heap;
@@ -132,4 +133,38 @@ pub(super) fn added_path(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, name
         Named::Raise(reply) => Ok(Err(reply)),
         Named::Fail(_) => Err(unsupported(api, GdiplusCase::UnopenableFontFile)),
     }
+}
+
+/// 英語の名前が `name` の族を、機械の書体の一覧に出すか。
+///
+/// # 契約
+/// - 後: 一覧に出す書体の決め方 ([`crate::run::FontList::shows`]) の答え @test(sake::guests gdiplist::the_default_host_matches_windows)
+/// - 変える: なし
+///
+/// 篩型で絞らない: 名前はどの単位の並びでも
+#[flux_rs::spec(fn(&Ctx<Gdiplus>, &[u16]) -> bool)]
+pub(super) fn shows_family(ctx: &Ctx<'_, '_, Gdiplus>, name: &[u16]) -> bool {
+    let gdi = &ctx.view().gdi32;
+    gdi.font_list.shows(gdi.system.iter().any(|file| file.faces.iter().any(|face| face.english == name)))
+}
+
+/// 英語の名前が `name` の、機械の書体のファイルと面。
+///
+/// # 契約
+/// - 拒む: 読み込んだファイルに無いか、二つ以上の面があれば `None`
+/// - 後: その名前のただ一つの面 @test(sake::guests gdipmeas::the_default_host_matches_windows)
+/// - 変える: なし
+///
+/// 篩型で絞らない: 名前はどの単位の並びでも
+#[flux_rs::spec(fn(&Ctx<Gdiplus>, &[u16]) -> Option<(&FontFile, &Face)>)]
+pub(super) fn system_face<'a>(ctx: &'a Ctx<'_, '_, Gdiplus>, name: &[u16]) -> Option<(&'a FontFile, &'a Face)> {
+    let mut only = None;
+    for file in &ctx.view().gdi32.system {
+        for face in &file.faces {
+            if face.english == name && only.replace((file, face)).is_some() {
+                return None;
+            }
+        }
+    }
+    only
 }

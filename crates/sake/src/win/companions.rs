@@ -162,7 +162,7 @@ pub(in crate::win) enum Deed {
     Device,
     /// ソケットを作った。
     Socket,
-    /// GetSystemMetrics を呼んだ。
+    /// GetSystemMetrics か、同じ DLL を読み込む ImageList_Read (guest/deedmods.golden) か SystemParametersInfoA (guest/spimods.golden) を呼んだ。
     Metrics,
     /// RegisterDeviceNotificationW を呼んだ。
     Notice,
@@ -170,7 +170,7 @@ pub(in crate::win) enum Deed {
     FolderPath,
     /// 特別なフォルダの ID の並びを作った。
     FolderList,
-    /// SHGetMalloc を呼んだ。
+    /// SHGetMalloc か、同じ DLL を読み込む DragAcceptFiles を呼んだ (guest/deedmods.golden)。
     ShellMalloc,
     /// CommandLineToArgvW を呼んだ。
     CommandLine,
@@ -266,7 +266,7 @@ impl Deed {
     /// 動作の後に読み込まれている DLL。
     ///
     /// # 契約
-    /// - 後: 808 で測った集まり @test(sake::guests procmods::the_default_host_matches_windows)
+    /// - 後: 808 で測った集まり @test(sake::guests procmods::the_default_host_matches_windows) @test(sake::guests deedmods::the_default_host_matches_windows) @test(sake::guests spimods::the_default_host_matches_windows)
     #[flux_rs::spec(fn(Self) -> &[&str])]
     const fn loads(self) -> &'static [&'static str] {
         match self {

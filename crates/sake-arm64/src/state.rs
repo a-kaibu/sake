@@ -77,6 +77,8 @@ pub struct Index(#[flux_rs::field(u8[n])] u8);
 impl Index {
     /// 関数の戻り先のレジスタ (LR)。
     pub const LR: Index = Index(30);
+    /// 関数と OS の答えのレジスタ (X0)。
+    pub const RESULT: Index = Index(0);
 
     /// 番号 `n` のレジスタ。31 以上は `None` (31 は命令ごとに SP か 0 を指す)。
     ///
@@ -376,6 +378,17 @@ impl Cpu {
         }
     }
 
+    /// X0 から X8 の値。OS を呼ぶとき、引数と番号はこの中にある。
+    ///
+    /// # 契約
+    /// - 後: 番号の順の九つの値 @test(registers_read_back_what_was_written)
+    #[flux_rs::spec(fn(&Self) -> [u64; _])]
+    #[must_use]
+    pub const fn first_nine(&self) -> [u64; 9] {
+        let [x0, x1, x2, x3, x4, x5, x6, x7, x8, ..] = self.x;
+        [x0, x1, x2, x3, x4, x5, x6, x7, x8]
+    }
+
     /// レジスタ `reg` へ、幅 `size` に切り詰めた `value` を書く (W なら上の 32 ビットは 0 になる)。
     ///
     /// # 契約
@@ -456,7 +469,8 @@ mod tests {
             cpu.set(Gpr::X(index), Size::X, u64::MAX - u64::from(n));
         }
         assert_eq!(Index::new(31), None);
-        assert_eq!(Index::LR, Index::new(30).unwrap());
+        assert_eq!((Index::LR, Index::RESULT), (Index::new(30).unwrap(), Index::new(0).unwrap()));
+        assert_eq!(cpu.first_nine(), [0, 1, 2, 3, 4, 5, 6, 7, 8].map(|n| cpu.get(Gpr::X(Index::new(n).unwrap()))));
         cpu.set(Gpr::Zero, Size::X, 5);
         cpu.set(Gpr::Sp, Size::X, 0x7000);
         for n in 0..=30u8 {

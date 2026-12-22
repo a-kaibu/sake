@@ -5,25 +5,25 @@
 
 use std::borrow::Cow;
 use std::ffi::{CStr, CString};
-use std::io::Write as _;
-use std::os::unix::process::ExitStatusExt as _;
-use std::process::{Command, Stdio};
-use std::os::unix::fs::MetadataExt as _;
+use std::process::Command;
 
 use proptest::prelude::*;
 use sake::run::{Executor, Reference};
 use sake_harness::Scratch;
 use sake_host_fake::{Behavior, FakeHost};
-use sake_linux::end::{End, Signal};
+use sake_linux::end::End;
 use sake_linux::input::Whole;
+use sake_linux::machine::I386;
+use sake_linux::signals::number;
 use sake_linux::run::{Options, run};
 use sake_linux::stack::{Contents, Identity};
 use sake_testkit::linux;
 use sake_wasm::{TargetProfile, dispatch::{Limits, Translator}};
 use sake_wasmi::Wasmi;
 
-/// 試験の道具の結果 (失敗は試験が見せる)。
-type Tried<T> = Result<T, Box<dyn std::error::Error>>;
+mod real;
+
+use self::real::{Ended, Finish, Tried, fixed};
 
 /// 両方で比べるもの。
 #[derive(Debug, PartialEq, Eq)]
@@ -33,31 +33,14 @@ struct Seen {
     err: Vec<u8>,
 }
 
-/// 終わり方。
-#[derive(Debug, PartialEq, Eq)]
-enum Finish {
-    Exited(i32),
-    Signaled(i32),
-    Other(String),
-}
-
 /// 命令の数の上限。終わらないゲストを、試験の時間切れより先に、上限で止まったと分かる形で落とす。
 const STEPS: u64 = 50_000_000;
 
 /// 環境。
 const ENVIRONMENT: [(&str, &str); 2] = [("LANG", "C"), ("LONG", "とても長い値 0123456789 0123456789 0123456789")];
 
-/// 機械ごとに違う上限を揃える。記述子の数は Linux の既定の 1024。スタックは Linux の既定で sake の値でもある 8 MiB (GitHub の機械は 16 MiB)。
-/// コアの上限 1 は、ファイルにもパイプの先の道具にもコアを渡さない、Linux が決めた値 (core(5))。
-const LIMITS: [&str; 3] = ["--stack=8388608:", "--core=1:", "--nofile=1024:"];
-
-/// `program` を、どの機械でも同じ条件 (上限・既定のシグナルの処理・無作為化なし・32 ビットの名乗り) で起動する命令。
-/// 無視するシグナルは親から引き継ぐので (後ろで動かしたシェルは SIGINT を無視する)、既定に戻す。
-fn fixed(program: &str) -> Command {
-    let mut command = Command::new("/usr/bin/prlimit");
-    command.args(LIMITS).args(["/usr/bin/env", "--default-signal", "/usr/bin/setarch", "i386", "-R", program]);
-    command
-}
+/// 32 ビットのプロセスとして動かす CPU の名前 (setarch)。
+const CPU: &str = "i386";
 
 /// 実行ファイルを置いた場所。
 struct Placed {
@@ -81,16 +64,7 @@ fn place(exe: &'static [u8]) -> Tried<Placed> {
 fn compile(name: &str) -> Tried<Placed> {
     let scratch = Scratch::new("linux")?;
     let path = scratch.path().join("guest");
-    let source = format!("{}/../../guest/linux/{name}.rs", env!("CARGO_MANIFEST_DIR"));
-    let built = Command::new("rustc")
-        .args(["--edition=2024", "-Copt-level=2", "-Clinker=rust-lld", "-Ctarget-feature=+crt-static", "-Crelocation-model=static", "--target=i686-unknown-linux-musl", "-o"])
-        .arg(&path)
-        .arg(source)
-        .output()?;
-    if !built.status.success() {
-        return Err(String::from_utf8_lossy(&built.stderr).into());
-    }
-    let exe = Cow::Owned(std::fs::read(&path)?);
+    let exe = Cow::Owned(real::compile("i686-unknown-linux-musl", name, &path)?);
     let path = path.to_str().ok_or("一時ディレクトリの名前が UTF-8 でない")?.to_owned();
     Ok(Placed { path, exe, _scratch: scratch })
 }
@@ -98,28 +72,8 @@ fn compile(name: &str) -> Tried<Placed> {
 impl Placed {
     /// この機械の Linux で動かした結果と、そのときの識別。
     fn native(&self, arguments: &[&str], input: &[u8]) -> Tried<(Seen, Identity)> {
-        let mut child = fixed(&self.path)
-            .args(arguments)
-            .env_clear()
-            .envs(ENVIRONMENT)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()?;
-        let own = std::fs::metadata("/proc/self")?;
-        let identity = Identity { user: own.uid(), group: own.gid(), process: child.id(), parent: std::process::id() };
-        let mut stdin = child.stdin.take().ok_or("標準入力が無い")?;
-        let output = std::thread::scope(|scope| {
-            // 読まずに終わるゲストもあるので、書けなくてもよい。
-            scope.spawn(move || drop(stdin.write_all(input)));
-            child.wait_with_output()
-        })?;
-        let end = match (output.status.code(), output.status.signal()) {
-            (Some(code), _) => Finish::Exited(code),
-            (None, Some(signal)) => Finish::Signaled(signal),
-            (None, None) => Finish::Other(output.status.to_string()),
-        };
-        Ok((Seen { end, out: String::from_utf8_lossy(&output.stdout).into_owned(), err: output.stderr }, identity))
+        let Ended { end, out, err, identity } = real::ended(CPU, &self.path, arguments, &ENVIRONMENT, input)?;
+        Ok((Seen { end, out: String::from_utf8_lossy(&out).into_owned(), err }, identity))
     }
 
     /// sake で動かした結果。
@@ -132,12 +86,12 @@ impl Placed {
         let environment: Vec<&CStr> = environment.iter().map(CString::as_c_str).collect();
         let contents = Contents { path: &path, arguments: &words, environment: &environment, identity };
         // この機械の、置ける最も低い番地。
-        let lowest = std::fs::read_to_string("/proc/sys/vm/mmap_min_addr")?.trim().parse()?;
+        let lowest = std::fs::read_to_string("/proc/sys/vm/mmap_min_addr")?.trim().parse().map(Some)?;
         let mut host = FakeHost::new(Behavior::default());
-        let outcome = run(&mut host, &mut Whole(input), &mut executor, &self.exe, contents, Options { lowest, step_limit: STEPS, ..Options::default() });
+        let outcome = run(&mut host, &mut Whole(input), I386::new(&mut executor), &self.exe, contents, Options { lowest, step_limit: STEPS, ..Options::default() });
         let end = match outcome.end {
             End::Exited(code) => Finish::Exited(i32::from(code)),
-            End::Signaled(signal) => Finish::Signaled(number(signal)),
+            End::Signaled(signal) => Finish::Signaled(i32::from(number(signal))),
             other @ (End::Unsupported(_) | End::BadImage(_) | End::ArgumentsTooLong | End::Aborted(_) | End::Host(_)) => Finish::Other(format!("{other:?}")),
         };
         Ok(Seen { end, out: String::from_utf8_lossy(host.stdout()).into_owned(), err: host.stderr().to_vec() })
@@ -158,19 +112,9 @@ fn jit() -> Tried<sake_runner::Jit> {
     Ok(sake_jit::Jit(Translator::new(wasmi, TargetProfile::OPTIMIZING, Limits::DEFAULT)))
 }
 
-/// Linux のシグナルの番号。
-const fn number(signal: Signal) -> i32 {
-    match signal {
-        Signal::IllegalInstruction => 4,
-        Signal::Trap => 5,
-        Signal::FloatingPoint => 8,
-        Signal::Segmentation => 11,
-    }
-}
-
 #[test]
 fn programs_run_under_the_same_limits_on_every_machine() {
-    let limits = fixed("/usr/bin/cat").arg("/proc/self/limits").output().unwrap();
+    let limits = fixed(CPU, "/usr/bin/cat").arg("/proc/self/limits").output().unwrap();
     let limits = String::from_utf8(limits.stdout).unwrap();
     let soft = |name: &str| limits.lines().find_map(|line| line.strip_prefix(name)?.split_whitespace().next());
     assert_eq!((soft("Max stack size"), soft("Max core file size"), soft("Max open files")), (Some("8388608"), Some("1"), Some("1024")));
@@ -416,7 +360,7 @@ fn an_ignored_signal_is_not_inherited() {
     let operation = [0u32, 2, 0, 1, 0, 0, 0, 0, 0, 8];
     let input = guest.path.clone() + ".input";
     std::fs::write(&input, operation.iter().flat_map(|word| word.to_le_bytes()).collect::<Vec<u8>>()).unwrap();
-    let fixed = fixed(&guest.path);
+    let fixed = fixed(CPU, &guest.path);
     let output = Command::new("/bin/sh").args(["-c", "trap '' INT; exec \"$@\"", "sh"]).arg(fixed.get_program()).args(fixed.get_args()).stdin(std::fs::File::open(input).unwrap()).output().unwrap();
     assert_eq!(String::from_utf8(output.stdout).unwrap(), "answer 00000000\n".to_owned() + &"word 00000000\n".repeat(5));
 }

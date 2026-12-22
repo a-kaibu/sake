@@ -8,6 +8,12 @@
 - SysReAllocStringLen は TRUE で最後のエラーは 0。元が NULL なら前の中身を長さの分だけ残し、自分の中を指す元も正しく写す。NULL の BSTR には新しく作る。大きすぎる長さなら FALSE で前の BSTR と最後のエラーを保つ。
 - SysFreeString は最後のエラーを 0 にし、NULL なら何もせず変えない。
 
+## OleLoadPicture の BMP (olebmp.golden)
+
+- 24 ビットと 32 ビットの BI_RGB を元のビットの数の、下から上の DIB にする。上から下の BMP は行を逆に並べ替える。biSizeImage は見ない
+- lSize は 0 か流れの大きさのどちらでも読め、fRunmode は答えを変えない。アプリが先にビットマップを消しても IPicture::Release は 0 を返し、
+  最後のエラーを変えない
+
 ## VARIANT と SysAllocString (variant.golden、808、2026-12-22、体験版 35b2)
 
 - SysAllocString(NULL) は NULL で最後のエラーを変えない。他は SysAllocStringLen と同じ形の BSTR で、最後のエラーは 0。

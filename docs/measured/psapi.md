@@ -46,3 +46,16 @@ SetWindowTextA、RegOpenKeyExA、CoTaskMemAlloc、timeGetTime、timeBeginPeriod�
 
 何を読み込むかを測っていない、DLL を読み込む関数 (DirectSoundCreate や DirectDrawCreate など。表の行の `loads Unmeasured`) を呼んだ後の
 一覧は、推測せずに止める。
+
+## 関数を一つ呼んだ後に読み込まれている DLL (guest/deedmods.golden、808、2026-12-22、3 回同じ、体験版 9ecf)
+
+呼ぶ関数の DLL だけを名前で読み込んでから呼んだ。
+
+- InitCommonControls と CreateStreamOnHGlobal は何も読み込まない。
+- ImageList_Read は GetSystemMetrics と同じく combase・rpcrt4・uxtheme を読み込む。
+- OleInitialize は CoInitialize と同じく bcryptprimitives・kernel.appcore・msvcrt・uxtheme を読み込む。
+- DragAcceptFiles は、ウィンドウを作った後の集まりに advapi32・sechost・windows.storage を足す (SHGetMalloc と同じ)。
+- SystemParametersInfoA は、sake の答えるどの操作でも GetSystemMetrics と同じ三つだけを読み込む。手元のドライブの道筋の
+  WNetGetUniversalNameA は何も読み込まない (guest/spimods.golden)。
+- CI の Windows Server 2025 は、DragAcceptFiles の後に wintypes も読み込んでいる (scripts/ci/windows-2025/deedmods.diff)。
+- psapi を取り込むゲストの数 (count) は、NAMES の他に exe・ntdll・kernel32・kernelbase・psapi の五つを含む。

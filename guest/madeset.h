@@ -1,13 +1,13 @@
 /*
- * COM の物を作った後に読み込まれている DLL を測るゲストの本体 (guest/commods.c・guest/soundmods.c)。
+ * COM の物を作った後に読み込まれている DLL を測るゲストの本体 (guest/commods.c・guest/soundmods.c)。guest/deedmods.c は、物を作らない
+ * 関数を呼んだ後を測るのに使う。
  *
- * 読み込む側は、作る物の名前 LABELS、尋ねる DLL の名前 NAMES (64 個まで)、作る関数 make、放した後の片付け finish、放した後を書かない物の番号
- * KEEPS_LOADED (無ければ NONE)、終わりの行 ENDING を決めてから読み込む。exe・ntdll・kernel32・kernelbase は NAMES に書かず、count にだけ
+ * 読み込む側は、作る物の名前 LABELS、尋ねる DLL の名前 NAMES (64 個まで)、作る関数 make、放した後の片付け finish、物の番号
+ * which を放した後も書くか RELEASES(which)、終わりの行 ENDING を決めてから読み込む。exe・ntdll・kernel32・kernelbase・psapi (このゲストが取り込む) は NAMES に書かず、count にだけ
  * 数える。段ごとに自分をもう一つ起こす。子は物を作り (released の行なら Release と finish もして)、NAMES の一つが読み込まれているかを
  * 終了コードにする。count は、読み込まれている DLL の全ての数 (実機でも走らせるたびに有ったり無かったりする apphelp は数えない)。
  * made は作る関数の答え。
  */
-#define NONE 0xFFFFFFFFu
 
 typedef struct {
     DWORD size;
@@ -105,7 +105,7 @@ void entry(void) {
         put(".");
         line("made", run((char)('A' + which), 'm', '@'));
         modules_of(which, 'c', ".created");
-        if (which != KEEPS_LOADED) {
+        if (RELEASES(which)) {
             modules_of(which, 'r', ".released");
         }
     }

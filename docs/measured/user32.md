@@ -553,6 +553,14 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - DestroyWindow は WM_DESTROY の手続きが最後のエラーを 1234 にしても、WM_NCDESTROY の前に 0 にする (壊すウィンドウ。子孫の WM_NCDESTROY は測っていない)。
 - CharPrevA は最後のエラーを変えず、プロセスで最初の GetSystemMetrics の準備を済ませない (後の AdjustWindowRectEx が最後のエラーを 0 にする)。
 
+## 様式から WS_VISIBLE を外して隠すウィンドウと、無いウィンドウへの ShowWindow (guest/restyle・showmissing.golden、CI の Windows、2026-12-22、体験版 9e38)
+
+- 見える、題名の欄のある重なるウィンドウの GWL_STYLE に WS_VISIBLE の無い様式を書くと、WM_STYLECHANGING と WM_STYLECHANGED だけを送って隠れる。活性もフォーカスも残り、最後のエラーは変わらない。
+- そのとき、前に得た DC の描ける範囲は見えていたときのまま残り、SetPixel も GetPixel も成功する。CS_CLASSDC のウィンドウへもう一度 GetDC を呼ぶか、SetWindowPos で置き直すと空になる。
+- 隠れたまま活性のウィンドウへの SetWindowPos (0x24) は、WM_WINDOWPOSCHANGING、WM_NCCALCSIZE、WM_WINDOWPOSCHANGED だけを送る。どちらも替わらなければ 0x182F と 0x182F、位置だけなら 0x182D と 0x082D、大きさだけなら 0x182E と 0x102E、両方なら 0x182C と 0x2C (WM_WINDOWPOSCHANGED の SWP_NOZORDER は実行ごとに変わるので golden には書かない)。最後のエラーは、替わったときだけ送り終えてから 0 になる。
+- その後の ShowWindow(SW_SHOWDEFAULT) は、活性化も WM_SIZE と WM_MOVE も送らない。WM_WINDOWPOSCHANGED の旗は初めて見せたときの 0x10001843 に 0x40000000 が足される。GetForegroundWindow は初めから終わりまで他のウィンドウを返す。
+- 無いウィンドウ (壊したもの・NULL・知らない値) への ShowWindow は、どの指定 (0・1・5・9・10・99) でも FALSE と ERROR_INVALID_WINDOW_HANDLE (1400)。
+
 ## 様式ごとのシステムメニュー (guest/sysmenusingle.golden、808、2026-12-22、体験版 b502)
 
 - 題名の欄のある親の無いウィンドウは、WS_SYSMENU があれば、WS_POPUP・WS_CLIPCHILDREN・太い枠・最小化と最大化のボタンによらず同じ 7 つの項目 (0xF120・0xF010・0xF000・0xF020・0xF030・区切り・0xF060)。無ければ NULL。どちらも最後のエラーは変えない。
