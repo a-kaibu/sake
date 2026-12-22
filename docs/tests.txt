@@ -76,6 +76,7 @@ sake win::gdi32::text::sysface::tests::the_pgothic_outline_units_are_read
 sake win::gdi32::text::sysface::tests::the_scan_control_comes_from_the_prep_program
 sake win::gdi32::text::sysface::tests::the_small_sizes_use_bitmaps_and_instructions
 sake win::gdi32::text::system::tests::faces_are_found_by_every_spelling_of_their_name
+sake win::gdi32::text::system::tests::the_full_width_letters_depend_on_the_code_page
 sake win::gdi32::text::system::tests::the_linked_middle_dot_is_refused
 sake win::gdi32::text::system::tests::the_pgothic_dialog_font_has_measured_base_units
 sake win::gdi32::text::ttf::tests::the_packed_coordinates_are_decoded
@@ -1082,10 +1083,12 @@ sake::guests globalmem::the_default_host_matches_windows
 sake::guests glyphadvance::the_default_host_matches_windows
 sake::guests glyphbold_matches_japanese_windows
 sake::guests glyphdense::the_default_host_matches_windows
+sake::guests glyphdense_matches_japanese_windows
 sake::guests glyphforms::the_default_host_matches_windows
 sake::guests glyphhash::the_default_host_matches_windows
 sake::guests glyphlarge::the_default_host_matches_windows
 sake::guests glyphsizes::the_default_host_matches_windows
+sake::guests glyphsizes_matches_japanese_windows
 sake::guests glyphwhole::the_default_host_matches_windows
 sake::guests glyphwidths::the_default_host_matches_windows
 sake::guests guard::any_working_host_matches_windows

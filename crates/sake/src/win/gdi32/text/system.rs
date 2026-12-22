@@ -10,6 +10,7 @@ use super::font::Font;
 use super::sysface::{CharRange, Face, FontFile, Panose};
 use crate::end::{End, Unsupported};
 use crate::run::{CodePage, MachineFont};
+use crate::win::kernel32::codepage::cp932::{Encoded, encode};
 use crate::win::kernel32::codepage::wide;
 use crate::win::kernel32::ctype::upper;
 
@@ -322,20 +323,30 @@ impl Sized<'_> {
         self.face.cmap.iter().find(|(cp, _)| *cp == code).map(|(_, glyph)| *glyph).ok_or(SystemError::MissingGlyph)
     }
 
-    /// em の単位の幅 `units` の画素の数。等幅の面の、平均の幅の 2 倍の幅 (全角) は、平均の幅の画素の数の 2 倍。太字の合成は 1 画素広い。
+    /// em の単位の幅 `units` の画素の数。等幅の面の、平均の幅の 2 倍の幅 (全角) は、`doubled` なら平均の幅の画素の数の 2 倍。太字の合成は 1 画素広い。
     ///
     /// # 契約
-    /// - 拒む: 32 ビットに収まらなければ `Unsized`
-    /// - 後: 等幅の面の全角は平均の幅の [`scaled`] の 2 倍、他は [`scaled`] の値に、太字なら 1 を足したもの @test(sake::guests textsys::the_default_host_matches_windows) @test(sake::guests glyphwidths::the_default_host_matches_windows)
+    /// - 拒む: 32 ビットに収まらなければ `Unsized`、`doubled` で幅が変わるのに `doubled` が無ければ `Unmeasured`
+    /// - 後: 等幅の面の全角で `doubled` が真なら平均の幅の [`scaled`] の 2 倍、他は [`scaled`] の値に、太字なら 1 を足したもの @test(sake::guests textsys::the_default_host_matches_windows) @test(sake::guests glyphwidths::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 幅はどの値でも (溢れは断る)
-    #[flux_rs::spec(fn(&Self, u32) -> Result<i32, SystemError>)]
-    fn widened(&self, units: u32) -> Result<i32, SystemError> {
+    #[flux_rs::spec(fn(&Self, u32, Option<bool>) -> Result<i32, SystemError>)]
+    fn widened(&self, units: u32, doubled: Option<bool>) -> Result<i32, SystemError> {
         let scaled = |units: u32| scaled(units, self.size.wide, self.face.upm);
         let average = u32::try_from(self.face.average_width).ok();
         let half = average.filter(|average| self.face.fixed_pitch && average.checked_mul(2) == Some(units));
-        let width = half.map_or_else(|| scaled(units), |average| scaled(average)?.checked_mul(2));
-        width.and_then(|width| width.checked_add(i32::from(self.bold))).ok_or(SystemError::Unsized)
+        let plain = scaled(units).ok_or(SystemError::Unsized)?;
+        let twice = match half {
+            Some(average) => scaled(average).and_then(|half| half.checked_mul(2)).ok_or(SystemError::Unsized)?,
+            None => plain,
+        };
+        let width = match doubled {
+            _ if twice == plain => plain,
+            Some(true) => twice,
+            Some(false) => plain,
+            None => return Err(SystemError::Unmeasured),
+        };
+        width.checked_add(i32::from(self.bold)).ok_or(SystemError::Unsized)
     }
 
     /// 行の基線から上と下の画素の数 (tmAscent と tmDescent)。
@@ -353,17 +364,53 @@ impl Sized<'_> {
         Ok((rows(above)?, rows(below)?))
     }
 
-    /// グリフ `glyph` の送り幅。
+    /// 文字 `code` のグリフ `glyph` の、既定の ANSI コードページ `code_page` での送り幅。
     ///
     /// # 契約
     /// - 拒む: hmtx が空なら `NoFace`、[`Sized::widened`] の拒むもの
-    /// - 後: hmtx の送り幅の [`Sized::widened`] @test(the_pgothic_advances_follow_hmtx)
+    /// - 後: hmtx の送り幅の、[`doubles`] による [`Sized::widened`] @test(the_pgothic_advances_follow_hmtx) @test(sake::guests glyphadvance::the_default_host_matches_windows) @test(sake::guests glyphdense_matches_japanese_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u16) -> Result<i32, SystemError>)]
-    pub(super) fn advance(&self, glyph: u16) -> Result<i32, SystemError> {
+    #[flux_rs::spec(fn(&Self, u16, u32, CodePage) -> Result<i32, SystemError>)]
+    pub(super) fn advance(&self, glyph: u16, code: u32, code_page: CodePage) -> Result<i32, SystemError> {
         let units = self.face.advances.get(usize::from(glyph)).or(self.face.advances.last()).ok_or(SystemError::NoFace)?;
-        self.widened(u32::from(*units))
+        self.widened(u32::from(*units), doubles(code, double_byte(code), code_page))
+    }
+}
+
+/// 文字 `code` が CP932 で 2 バイトの字か。CP932 に無い字は `None`。
+///
+/// # 契約
+/// - 拒む: CP932 に無い字なら `None`
+/// - 後: [`encode`] の似た字に置き換えない答えが 2 バイトか @test(the_full_width_letters_depend_on_the_code_page)
+///
+/// 篩型で絞らない: 符号位置はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(u32) -> Option<bool>)]
+fn double_byte(code: u32) -> Option<bool> {
+    match encode(u16::try_from(code).ok()?, false) {
+        Encoded::Two(..) => Some(true),
+        Encoded::One(_) => Some(false),
+        Encoded::Default => None,
+    }
+}
+
+/// 等幅の面の全角の字 `code` の送り幅を、半角の画素の数の 2 倍にするか。`double_byte` は CP932 で 2 バイトの字か ([`double_byte`])。
+///
+/// 偽なら em の単位の幅をそのまま画素にする。二つは半角の幅に端数の出る大きさでだけ違う。Windows 実機で CP932 の全ての字を測った:
+/// 既定の ANSI コードページが 932 なら 2 バイトの字の全て (808、guest/glyphdense.ja-golden)、1252 ならギリシャ文字・キリル文字・ローマ数字・
+/// 数学の記号・罫線と全角の空白の他 (CI の Windows、guest/glyphadvance.golden)。
+///
+/// # 契約
+/// - 拒む: CP932 に無い字 (測っていない) なら `None`
+/// - 後: 932 なら `double_byte`、1252 なら上の測った範囲の外 @kani(gdi_system_doubles) @test(the_full_width_letters_depend_on_the_code_page)
+///
+/// 篩型で絞らない: 符号位置はどの値でも (範囲で分けるだけ)
+#[flux_rs::spec(fn(u32, Option<bool>, CodePage) -> Option<bool>)]
+const fn doubles(code: u32, double_byte: Option<bool>, code_page: CodePage) -> Option<bool> {
+    match (double_byte, code_page) {
+        (None, _) => None,
+        (Some(double_byte), CodePage::Japanese) => Some(double_byte),
+        (Some(_), CodePage::Western) => Some(!matches!(code, 0..=0x0451 | 0x2160..=0x2312 | 0x2500..=0x254B | 0x3000)),
     }
 }
 
@@ -384,17 +431,17 @@ pub(super) fn code_of(ch: u32, code_page: CodePage) -> Option<u32> {
     }
 }
 
-/// 文字 `code` (Unicode の符号位置) の送り幅 (画素)。
+/// 文字 `code` (Unicode の符号位置) の、既定の ANSI コードページ `code_page` での送り幅 (画素)。
 ///
 /// # 契約
 /// - 拒む: [`sized`] の拒むもの、文字が面の対応に無ければ `MissingGlyph`、32 ビットに収まらなければ `Unsized`
 /// - 後: hmtx の送り幅を [`scaled`] で大きさにした値 (Windows 実機 guest/sysfont.golden の widths・letters)。太字の合成は 1 広い @test(sake::guests sysfont::the_default_host_matches_windows) @test(the_pgothic_advances_follow_hmtx)
 ///
 /// 篩型で絞らない: 符号位置はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&[FontFile], SystemFace, &Font, u32) -> Result<i32, SystemError>)]
-pub(super) fn advance(files: &[FontFile], face: SystemFace, logical: &Font, code: u32) -> Result<i32, SystemError> {
+#[flux_rs::spec(fn(&[FontFile], SystemFace, &Font, u32, CodePage) -> Result<i32, SystemError>)]
+pub(super) fn advance(files: &[FontFile], face: SystemFace, logical: &Font, code: u32, code_page: CodePage) -> Result<i32, SystemError> {
     let found = sized(files, face, logical)?;
-    found.advance(found.glyph(code)?)
+    found.advance(found.glyph(code)?, code, code_page)
 }
 
 /// 描く大きさの上限 (em の画素の数): 太字の合成と、そうでない面のまま。
@@ -424,7 +471,7 @@ pub(super) fn line(files: &[FontFile], face: SystemFace, logical: &Font, code_pa
         let glyph = found.glyph(code)?;
         let contours = found.file.contours(found.face, glyph).ok_or(SystemError::Undrawable)?;
         let image = cleartype::image(&contours, found.face, ppem, found.bold).ok_or(SystemError::Undrawable)?;
-        glyphs.push((found.advance(glyph)?, image));
+        glyphs.push((found.advance(glyph, code, code_page)?, image));
     }
     Ok(Line { ascent: metrics.ascent, height: metrics.height, glyphs })
 }
@@ -488,8 +535,8 @@ pub(super) fn metrics(files: &[FontFile], face: SystemFace, logical: &Font, code
     let ppem = i32::try_from(sized.size.tall).map_err(|_| SystemError::Unsized)?;
     let (ascent, descent) = sized.rows()?;
     let height = ascent.checked_add(descent).ok_or(SystemError::Unsized)?;
-    let average = sized.widened(units(i32::from(found.average_width))?)?;
-    let maximum = sized.widened(units(found.box_width)?)?;
+    let average = sized.widened(units(i32::from(found.average_width))?, None)?;
+    let maximum = sized.widened(units(found.box_width)?, None)?;
     Ok(Metrics {
         height,
         ascent,

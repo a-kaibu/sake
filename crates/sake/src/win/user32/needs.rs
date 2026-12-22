@@ -255,8 +255,9 @@ pub(super) fn dialog_font(ctx: &mut Ctx<'_, '_, User>, height: i32, weight: u32,
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hgdi) -> Result<(i32, i32), crate::win::gdi32::text::font::BaseUnitsError>)]
 pub(super) fn base_units(ctx: &mut Ctx<'_, '_, User>, font: Hgdi) -> Result<(i32, i32), crate::win::gdi32::text::font::BaseUnitsError> {
+    let code_page = ctx.core().code_page;
     let (win, _) = ctx.whole();
-    win.gdi32.base_units(font)
+    win.gdi32.base_units(font, code_page)
 }
 
 /// gdi32 のフォント `font` を消す (DeleteObject と同じく、消したフォントの印を残す)。

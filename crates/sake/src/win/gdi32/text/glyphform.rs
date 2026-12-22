@@ -332,7 +332,7 @@ fn drawn(gdi: &Gdi, face: system::SystemFace, logical: &super::font::Font, code_
         return Err(SystemError::Unmeasured);
     }
     let glyph = found.glyph(code)?;
-    let advance = found.advance(glyph)?;
+    let advance = found.advance(glyph, code, code_page)?;
     if !system::draws_own_glyph(found.face, code) {
         return Err(SystemError::Linked);
     }

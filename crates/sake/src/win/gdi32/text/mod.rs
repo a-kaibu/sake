@@ -18,6 +18,7 @@ mod cleartype;
 mod bytecode;
 pub(crate) mod glyphform;
 
+use crate::run::CodePage;
 use crate::win::cases::Gdi32Case;
 use crate::guest::Va;
 use crate::win::ctx::Ctx;
@@ -138,10 +139,10 @@ fn system_error(api: &'static str, error: system::SystemError) -> End {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 文字の番号はどの値でも (範囲で分けるだけ)
-#[flux_rs::spec(fn(&Gdi, &str, system::SystemFace, &font::Font, u32) -> Result<i32, End>)]
-fn system_advance(gdi: &Gdi, api: &'static str, face: system::SystemFace, logical: &font::Font, code: u32) -> Result<i32, End> {
+#[flux_rs::spec(fn(&Gdi, &str, system::SystemFace, &font::Font, u32, CodePage) -> Result<i32, End>)]
+fn system_advance(gdi: &Gdi, api: &'static str, face: system::SystemFace, logical: &font::Font, code: u32, code_page: CodePage) -> Result<i32, End> {
     match code {
-        0x20..=0x7E => system::advance(&gdi.system, face, logical, code).map_err(|error| system_error(api, error)),
+        0x20..=0x7E => system::advance(&gdi.system, face, logical, code, code_page).map_err(|error| system_error(api, error)),
         0x00..=0x1F | 0x7F => Err(unsupported(api, Gdi32Case::ControlCharacter)),
         _ => Err(unsupported(api, Gdi32Case::NonAsciiCharacter)),
     }
@@ -338,7 +339,7 @@ fn get_text_extent_point32_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, out): (
         let bytes = if len == 0 { Vec::new() } else { abi::read_vec(core.process, env, Va::new(text), len).or_unsupported(API, Gdi32Case::UnreadableString)? };
         let mut width = 0i32;
         for &byte in &bytes {
-            width = width.checked_add(system_advance(gdi, API, face, logical, u32::from(byte))?).ok_or(unsupported(API, Gdi32Case::TooWide))?;
+            width = width.checked_add(system_advance(gdi, API, face, logical, u32::from(byte), core.code_page)?).ok_or(unsupported(API, Gdi32Case::TooWide))?;
         }
         let height = if len == 0 { 0 } else { system::height(&gdi.system, face, logical).map_err(|error| system_error(API, error))? };
         abi::write_bytes(core.process, env, Va::new(out), &wire::size_bytes(width, height)).or_unsupported(API, Gdi32Case::UnwritableOut)?;
@@ -400,7 +401,7 @@ fn get_text_extent_point32_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, out): (
             0xD800..=0xDFFF => return Err(unsupported(API, Gdi32Case::UnmeasuredCharacter)),
             _ => {}
         }
-        let one = system::advance(&ctx.dll().system, face, logical, u32::from(unit)).map_err(|error| system_error(API, error))?;
+        let one = system::advance(&ctx.dll().system, face, logical, u32::from(unit), ctx.core().code_page).map_err(|error| system_error(API, error))?;
         width = width.checked_add(one).ok_or(unsupported(API, Gdi32Case::TooWide))?;
     }
     let height = system::height(&ctx.dll().system, face, logical).map_err(|error| system_error(API, error))?;
@@ -463,13 +464,14 @@ fn get_char_width32_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (u32, 
         }
         return written_true(ctx, API, out, &bytes);
     }
+    let code_page = ctx.core().code_page;
     if let Some((face, logical)) = sysfont_of(ctx.dll(), dc) {
         if last < first {
             return Err(unsupported(API, Gdi32Case::ReversedRange));
         }
         let mut bytes = Vec::new();
         for code in first..=last {
-            bytes.extend_from_slice(&system_advance(ctx.dll(), API, face, logical, code)?.to_le_bytes());
+            bytes.extend_from_slice(&system_advance(ctx.dll(), API, face, logical, code, code_page)?.to_le_bytes());
         }
         return written_true(ctx, API, out, &bytes);
     }

@@ -392,6 +392,12 @@ kani = "gdi_glyphmetrics_bytes"
 domain = "任意の 31 ビットの大きさ・32 ビットの原点・16 ビットの進み"
 
 [[check]]
+apis = ["gdi32!GetGlyphOutlineW", "gdi32!GetGlyphOutlineA", "gdi32!GetTextExtentPoint32W"]
+clauses = []
+kani = "gdi_system_doubles"
+domain = "任意の 32 ビットの符号位置と、CP932 で 2 バイトの字か。二つのコードページの各々"
+
+[[check]]
 apis = ["gdi32!GetGlyphOutlineW", "gdi32!GetGlyphOutlineA"]
 clauses = []
 kani = "gdi_bytecode_ops"

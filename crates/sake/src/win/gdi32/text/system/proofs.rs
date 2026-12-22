@@ -1,6 +1,6 @@
 //! システムのフォントの純な関数の証明。
 
-use super::{across, ppem};
+use super::{across, doubles, ppem};
 use crate::run::CodePage;
 
 /// 二つのコードページのどちらか。
@@ -121,4 +121,15 @@ fn gdi_system_across() {
     if width > 0 && average <= 0 {
         assert_eq!(across(width, y, average, 256), None);
     }
+}
+
+/// 任意の符号位置で、CP932 に無い字は断り、932 なら 2 バイトの字だけ、1252 なら 2 バイトの字かに関わらず測った四つの範囲の外だけが半角の 2 倍になること。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_system_doubles() {
+    let (code, double): (u32, bool) = kani::any();
+    assert_eq!(doubles(code, None, code_page(kani::any())), None);
+    assert_eq!(doubles(code, Some(double), CodePage::Japanese), Some(double));
+    let outside = code > 0x451 && !(code >= 0x2160 && code <= 0x2312) && !(code >= 0x2500 && code <= 0x254B) && code != 0x3000;
+    assert_eq!(doubles(code, Some(double), CodePage::Western), Some(outside));
 }

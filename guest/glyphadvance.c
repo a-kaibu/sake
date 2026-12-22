@@ -1,5 +1,5 @@
 /*
- * 等幅の MS Gothic の全角と半角の送り幅と字の形を、半角の幅に端数の出る高さ 17 で CP932 の全ての字について確かめるゲスト。
+ * 等幅の MS Gothic の平均と最大の幅と、全角と半角の送り幅と字の形を、半角の幅に端数の出る高さ 17 で CP932 の全ての字について確かめるゲスト。
  * 先のバイトごとに 1 行で、形と黒い箱だけ (送り幅を除く) の FNV-1a と、送り幅の続き (幅 x 続く字の数) を書く。
  *
  * 半角の中点 (U+FF65) は尋ねない: Windows は等幅の面のこの字だけを、msgothic.ttc でなくつないだ別のフォントから描く。
@@ -7,6 +7,8 @@
 #include "out.h"
 #define LEFT_OUT 0xFF65u
 #include "glyphs.h"
+
+IMPORT BOOL WINAPI GetTextMetricsA(HDC dc, void *metrics);
 
 typedef struct {
     int width;
@@ -45,8 +47,14 @@ static void sweep(HDC dc, int height) {
     HGDIOBJ font = CreateFontA(height, 0, 0, 0, 400, 0, 0, 0, 0x80, 0, 0, 0, 0, "MS Gothic");
     HGDIOBJ old = SelectObject(dc, font);
     DWORD lead;
+    LONG metrics[15];
+    GetTextMetricsA(dc, metrics);
     put("height=");
     put_hex((DWORD)height);
+    put(" average=");
+    put_hex((DWORD)metrics[5]);
+    put(" maximum=");
+    put_hex((DWORD)metrics[6]);
     put("\r\n");
     for (lead = 0; lead <= 0xFC; lead = next_lead(lead)) {
         RUN run = { 0, 0 };
