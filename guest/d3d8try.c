@@ -126,8 +126,11 @@ static void returns(void) {
     DWORD i, j, got[4];
     four(list);
     line("shader", call1(DEVICE8_SET_VERTEX_SHADER, FVF));
+    clear();
     line("outside.up", draw_up(4, 1, list, sizeof(CORNER)));
-    line("outside.indexed.up", draw_indexed_up(4, 0, 3, 1, order, INDEX16, list, sizeof(CORNER)));
+    picture("outside.up");
+    line("outside.indexed.up", draw_indexed_up(4, 3, 3, 1, order + 3, INDEX16, list, sizeof(CORNER)));
+    picture("outside.indexed.up");
     call0(DEVICE8_BEGIN_SCENE);
     for (i = 0; i < sizeof kinds / sizeof kinds[0]; i++) {
         for (j = 0; j < 4; j++) {
