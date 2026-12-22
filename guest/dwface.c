@@ -250,6 +250,18 @@ void entry(void) {
         SLOT(collection, 4, ATFN)(collection, index, &family);
         SLOT(family, 5, ATFN)(family, 0, &font);
         SLOT(font, 13, OUTFN)(font, &face);
+        if (which > 0) {
+            /* 二つ目からの書体の初めの読み込みが最後のエラーを 0 にするかは、日本語版 Windows 11 では動かすたびに変わる。測る前に済ませる。 */
+            const void *data = NULL;
+            void *context = NULL;
+            DWORD size = 0;
+            BOOL found = 0;
+            glyphs[0] = 1;
+            SLOT(face, 10, DESIGNFN)(face, glyphs, 1, &metrics[0][0], 0);
+            if (SLOT(face, 12, TABLEFN)(face, 0x64616568u, &data, &size, &context, &found) == 0 && found) {
+                SLOT(face, 13, RELEASETABLEFN)(face, context);
+            }
+        }
         face_row();
         glyph_rows();
         design_rows();

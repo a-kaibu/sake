@@ -108,6 +108,24 @@ static HRESULT WINAPI sink_close(void *self) {
 static const void *const METHODS[] = {(const void *)sink_query, (const void *)sink_add_ref, (const void *)sink_release, (const void *)sink_fill, (const void *)sink_flags, (const void *)sink_begin, (const void *)sink_lines, (const void *)sink_beziers, (const void *)sink_end, (const void *)sink_close};
 static const void *const *sink = METHODS;
 
+/* 何も書かない受け手。 */
+static void WINAPI quiet_one(void *self, DWORD value) {
+    (void)self;
+    (void)value;
+}
+static void WINAPI quiet_begin(void *self, Point start, DWORD begin) {
+    (void)self;
+    (void)start;
+    (void)begin;
+}
+static void WINAPI quiet_points(void *self, const Point *points, DWORD count) {
+    (void)self;
+    (void)points;
+    (void)count;
+}
+static const void *const QUIET_METHODS[] = {NULL, NULL, NULL, (const void *)quiet_one, (const void *)quiet_one, (const void *)quiet_begin, (const void *)quiet_points, (const void *)quiet_points, (const void *)quiet_one, NULL};
+static const void *const *quiet = QUIET_METHODS;
+
 static void outline(const char *name, DWORD em, const unsigned short *glyphs, const DWORD *advances, const Point *offsets, DWORD count, BOOL sideways, BOOL rtl, void *to) {
     HRESULT hr;
     calls = 0;
@@ -190,6 +208,11 @@ void entry(void) {
         SLOT(font, 13, OUTFN)(font, &face);
         add_field("face ", which);
         flush();
+        if (which > 0) {
+            /* 二つ目の書体の初めの読み込みが最後のエラーを 0 にするかは、日本語版 Windows 11 では動かすたびに変わる。測る前に済ませる。 */
+            unsigned short glyph = of(0x41);
+            SLOT(face, 14, OUTLINEFN)(face, F_ONE, &glyph, NULL, NULL, 1, 0, 0, (void *)&quiet);
+        }
         shapes();
         release(face);
         release(font);
