@@ -3367,6 +3367,18 @@ golden = true
 behaviors = false
 
 [[guest]]
+name = "d3d9alpha"
+about = "Direct3D 9 のアルファの段の MODULATE・ADD と、INVSRCALPHA・SRCALPHA の混ぜのゲスト (`guest/d3d9alpha.c`)。読み返した面の全ての画素の要約を取るので一度の実行が重く、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+behaviors = false
+
+[[guest]]
+name = "d3d9turn"
+about = "Direct3D 9 の傾いた三角形の並び・帯・扇の画素の値と、描く先の端での切り方のゲスト (`guest/d3d9turn.c`)。読み返した面の全ての画素の要約を取るので一度の実行が重く、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+behaviors = false
+
+[[guest]]
 name = "d3d9view"
 about = "Direct3D 9 の視野・視野の中の Clear・段の数 0 の描く先のテクスチャ・参照の無くなった描く先・テクスチャの段との StretchRect のゲスト (`guest/d3d9view.c`、体験版 e155)。"
 golden = true
