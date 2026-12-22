@@ -3535,3 +3535,63 @@ name = "oncemark"
 about = "プロセスで最初の GetSystemMetrics の準備を、GetMenuCheckMarkDimensions が済ませないかを確かめるゲスト (`guest/oncemark.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "wintree"
+about = "ウィンドウの木を辿る GetAncestor・IsChild・GetTopWindow・EnumChildWindows・EnumWindows のゲスト (`guest/wintree.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "winpoint"
+about = "点の下の子のウィンドウ (ChildWindowFromPoint・ChildWindowFromPointEx・RealChildWindowFromPoint) のゲスト (`guest/winpoint.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "realpoint"
+about = "点の下の子の関数が子の手続きへ送るメッセージのゲスト (`guest/realpoint.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wininfo"
+about = "GetWindowInfo・GetGUIThreadInfo・RealGetWindowClassA・W・GetWindowWord・SetWindowWord のゲスト (`guest/wininfo.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "infostyle"
+about = "様式ごとの GetWindowInfo の枠の幅と印のゲスト (`guest/infostyle.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "childstyle"
+about = "無効の子・透き通る子・親に知らせない子・子の子の作成と破棄のゲスト (`guest/childstyle.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "guiinfo"
+about = "見えるウィンドウの GetGUIThreadInfo・GetWindowInfo・GetLastActivePopupのゲスト (`guest/guiinfo.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "lastpopup"
+about = "持たれるウィンドウが無くなるか隠れた後の GetLastActivePopupのゲスト (`guest/lastpopup.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "hungwin"
+about = "応えないウィンドウの判定 (IsHungAppWindow)のゲスト (`guest/hungwin.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dlgpoint"
+about = "ダイアログの子の、点の下の子と本当のクラスの名前のゲスト (`guest/dlgpoint.c`)。"
+golden = true
+codepage = 1252

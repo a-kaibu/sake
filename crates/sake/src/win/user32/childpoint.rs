@@ -33,7 +33,7 @@ const SKIP_DISABLED: u32 = 2;
 /// CWP_SKIPTRANSPARENT。
 const SKIP_TRANSPARENT: u32 = 4;
 /// WS_EX_TRANSPARENT。
-const WS_EX_TRANSPARENT: u32 = 0x20;
+pub(super) const WS_EX_TRANSPARENT: u32 = 0x20;
 
 /// 旗 `flags` が、WS_VISIBLE の有無が `visible` で様式 `style`・拡張の様式 `ex_style` の子を飛ばすか。
 ///

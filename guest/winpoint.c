@@ -72,6 +72,10 @@ void entry(void) {
     put(" flags");
     SetLastError(MARK);
     told(ChildWindowFromPointEx(NULL, zero, 0));
-    put("\r\nwinpoint: end\r\n");
+    tree[GONE] = planted(0, WS_CHILD | WS_VISIBLE | 7u, 0, 0, 5, 5, tree[LONE]);
+    tree[SECOND] = planted(0, WS_CHILD | WS_VISIBLE, 0, 0, 5, 5, tree[LONE]);
+    put("\r\nboxed\r\n");
+    probe(LONE, 2, 2);
+    put("winpoint: end\r\n");
     ExitProcess(42);
 }

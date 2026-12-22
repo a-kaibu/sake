@@ -1,7 +1,7 @@
 /*
  * ダイアログの子の、点の下の子 (user32 の RealChildWindowFromPoint・ChildWindowFromPoint) と本当のクラスの名前 (RealGetWindowClassA・W)。
  * guest/dlgpoint.rc の POINTDLG は、枠 (BS_GROUPBOX) の中の押しボタンと文字、枠だけの所、重なる文字、無効のボタンと隠れたボタン、
- * Edit、ComboBox、進み具合の棒を持つ。WM_INITDIALOG の中で、全ての項目の中央・左上と、枠だけの所を問い、項目の番号で書く。
+ * Edit、ComboBox、進み具合の棒と、枠の中の枠を持つ。WM_INITDIALOG の中で、全ての項目の中央・左上と、枠だけの所を問い、項目の番号で書く。
  */
 #include "out.h"
 #include "user.h"
@@ -85,7 +85,7 @@ static LRESULT CALLBACK dialog_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM l
         return FALSE;
     }
     kind("dialog", hwnd);
-    for (id = 101; id <= 112; id++) {
+    for (id = 101; id <= 114; id++) {
         HWND item = GetDlgItem(hwnd, id);
         RECT rect;
         GetWindowRect(item, &rect);

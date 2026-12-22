@@ -1,85 +1,125 @@
 /*
- * 応えないウィンドウの判定 (user32 の IsHungAppWindow)。見えるウィンドウと隠れたウィンドウを持つ別のスレッドが、メッセージを取り出さずに
- * 待つ間の答えを、待った時間ごとに書く。送った・積んだメッセージの有無、取り出した後、自分のスレッドのウィンドウも。
+ * 応えないウィンドウの判定 (user32 の IsHungAppWindow)。隠れたウィンドウを一つずつ持つスレッドが、2.5 秒の所で一つずつ違うことをした後、
+ * メッセージを取り出さずに待つ。元のスレッドが 4 秒・6.5 秒・9 秒の所で、それぞれのウィンドウの答えを書く。
  */
 #include "wintree.h"
 
 IMPORT BOOL WINAPI IsHungAppWindow(HWND hwnd);
-IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int command);
+IMPORT BOOL WINAPI GetMessageA(MSG *msg, HWND hwnd, UINT first, UINT last);
+IMPORT BOOL WINAPI WaitMessage(void);
+IMPORT DWORD WINAPI MsgWaitForMultipleObjects(DWORD count, const HANDLE *handles, BOOL all, DWORD timeout, DWORD mask);
 IMPORT HANDLE WINAPI CreateThread(void *security, DWORD stack, DWORD(WINAPI *start)(void *), void *param, DWORD flags, DWORD *id);
 IMPORT HANDLE WINAPI CreateEventA(void *security, BOOL manual, BOOL initial, LPCSTR name);
 IMPORT BOOL WINAPI SetEvent(HANDLE event);
 IMPORT DWORD WINAPI WaitForSingleObject(HANDLE handle, DWORD timeout);
 IMPORT void WINAPI Sleep(DWORD milliseconds);
 
-static HWND other[2];
-static HANDLE ready;
-static HANDLE resume;
-static HANDLE pumped;
+enum { IDLE, LATE, PEEK_NONE, PEEK_KEEP, PEEK_TAKE, GET_ONE, SEND_OWN, WAIT_GET, WAIT_MESSAGE, WAIT_OBJECTS, WAIT_SHORT, CALLED, WORKERS };
+
+static const char *const did[WORKERS] = {"idle",     "late",     "peek_none",    "peek_keep",    "peek_take",  "get_one",
+                                         "send_own", "wait_get", "wait_message", "wait_objects", "wait_short", "called"};
+static HWND own[WORKERS];
+static HANDLE never;
 
 static DWORD WINAPI worker(void *param) {
+    int kind = (int)param;
     MSG msg;
-    (void)param;
-    other[0] = planted(0, WS_POPUP, 0, 0, 50, 50, NULL);
-    other[1] = planted(0, WS_POPUP, 60, 0, 50, 50, NULL);
-    ShowWindow(other[1], 4);
-    while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) {
-        DispatchMessageA(&msg);
+    if (kind == LATE) {
+        Sleep(2500);
     }
-    SetEvent(ready);
-    WaitForSingleObject(resume, 0xFFFFFFFFu);
-    while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) {
-        DispatchMessageA(&msg);
+    own[kind] = planted(0, WS_POPUP, 0, 0, 50, 50, NULL);
+    if (kind != LATE) {
+        Sleep(2500);
     }
-    SetEvent(pumped);
-    WaitForSingleObject(resume, 0xFFFFFFFFu);
+    switch (kind) {
+    case PEEK_NONE:
+        PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE);
+        break;
+    case PEEK_KEEP:
+        PostMessageA(own[kind], WM_APP, 0, 0);
+        PeekMessageA(&msg, NULL, 0, 0, 0);
+        break;
+    case PEEK_TAKE:
+        PostMessageA(own[kind], WM_APP, 0, 0);
+        PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE);
+        break;
+    case GET_ONE:
+        PostMessageA(own[kind], WM_APP, 0, 0);
+        GetMessageA(&msg, NULL, 0, 0);
+        break;
+    case SEND_OWN:
+        SendMessageA(own[kind], WM_APP, 0, 0);
+        break;
+    case WAIT_GET:
+        GetMessageA(&msg, NULL, 0, 0);
+        break;
+    case WAIT_MESSAGE:
+        WaitMessage();
+        break;
+    case WAIT_OBJECTS:
+        MsgWaitForMultipleObjects(1, &never, 0, 0xFFFFFFFFu, 0xFF);
+        break;
+    case WAIT_SHORT:
+        MsgWaitForMultipleObjects(1, &never, 0, 10, 0xFF);
+        break;
+    case CALLED:
+        PostMessageA(own[kind], WM_APP, 0, 0);
+        DefWindowProcA(own[kind], WM_APP, 0, 0);
+        break;
+    default:
+        break;
+    }
+    WaitForSingleObject(never, 0xFFFFFFFFu);
     return 0;
 }
 
 static void asked(const char *name) {
-    HWND from[3];
-    static const char *const of[3] = {" hidden=", " shown=", " own="};
     int i;
-    from[0] = other[0];
-    from[1] = other[1];
-    from[2] = tree[TOP];
     put(name);
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < WORKERS; i++) {
         BOOL got;
+        DWORD error;
         SetLastError(MARK);
-        got = IsHungAppWindow(from[i]);
-        put(of[i]);
+        got = IsHungAppWindow(own[i]);
+        error = GetLastError();
+        put(" ");
+        put(did[i]);
+        put("=");
         put_hex((DWORD)got);
-        put(" error=");
-        put_hex(GetLastError());
+        if (error != MARK) {
+            put(" error=");
+            put_hex(error);
+        }
     }
     put("\r\n");
 }
 
 void entry(void) {
+    MSG msg;
+    int i;
     plant();
     put("hungwin: start\r\n");
-    ready = CreateEventA(NULL, 0, 0, NULL);
-    resume = CreateEventA(NULL, 0, 0, NULL);
-    pumped = CreateEventA(NULL, 0, 0, NULL);
-    CreateThread(NULL, 0, worker, NULL, 0, NULL);
-    WaitForSingleObject(ready, 0xFFFFFFFFu);
-    asked("ready");
+    never = CreateEventA(NULL, 1, 0, NULL);
+    for (i = 0; i < WORKERS; i++) {
+        CreateThread(NULL, 0, worker, (void *)i, 0, NULL);
+    }
     Sleep(4000);
-    asked("four");
+    asked("4000");
     Sleep(2500);
-    asked("six");
-    PostMessageA(other[0], WM_APP, 0, 0);
-    PostMessageA(other[1], WM_APP, 0, 0);
-    PostMessageA(tree[TOP], WM_APP, 0, 0);
-    asked("posted");
-    Sleep(4000);
-    asked("posted.four");
+    asked("6500");
     Sleep(2500);
-    asked("posted.six");
-    SetEvent(resume);
-    WaitForSingleObject(pumped, 0xFFFFFFFFu);
-    asked("pumped");
-    put("hungwin: end\r\n");
+    asked("9000");
+    PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE);
+    SetLastError(MARK);
+    put(IsHungAppWindow(tree[TOP]) ? "own=hung" : "own=answers");
+    SetLastError(MARK);
+    put(IsHungAppWindow(tree[LEFT]) ? " child=hung" : " child=answers");
+    SetLastError(MARK);
+    put(IsHungAppWindow(tree[GONE]) ? " gone=hung error=" : " gone=answers error=");
+    put_hex(GetLastError());
+    SetLastError(MARK);
+    put(IsHungAppWindow(NULL) ? " null=hung error=" : " null=answers error=");
+    put_hex(GetLastError());
+    put("\r\nhungwin: end\r\n");
     ExitProcess(42);
 }

@@ -1,7 +1,6 @@
 guiinfo
-childstyle
-dlgpoint
-wintree
-wininfo
-infoold
+lastpopup
 hungwin
+dlgpoint
+winpoint
+wininfo

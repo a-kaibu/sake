@@ -1,7 +1,7 @@
 /*
  * 見えるウィンドウの GetGUIThreadInfo・GetWindowInfo・GetLastActivePopup (user32)。
  * 活性・フォーカス・捕まえたマウス・カーソル (caret) の移り変わりごとに、スレッドの欄 (ハンドルは名前) と、活性の印のある GetWindowInfo の欄、
- * 持ち主と持たれるウィンドウの GetLastActivePopup を書く。
+ * 持ち主と持たれるウィンドウの GetLastActivePopup を書く。木は guest/wintree.h の、top の子を left だけにしたもの。
  */
 #include "wintree.h"
 
@@ -42,6 +42,9 @@ static void state(const char *name) {
     put("\r\n");
     for (i = 0; i < 6; i++) {
         HWND hwnd = tree[asked[i]];
+        if (hwnd == NULL) {
+            continue;
+        }
         put("  ");
         put(names[asked[i]]);
         put(" last=");
@@ -59,15 +62,22 @@ static void state(const char *name) {
 }
 
 void entry(void) {
+    static const int extra[] = {INNER, SECOND, RIGHT, VEILED, GLASS};
+    int i;
     plant();
+    for (i = 0; i < 5; i++) {
+        DestroyWindow(tree[extra[i]]);
+        tree[extra[i]] = NULL;
+    }
+    tree[GONE] = NULL;
     put("guiinfo: start\r\n");
     state("hidden");
     ShowWindow(tree[TOP], 5);
     state("top_shown");
     SetFocus(tree[LEFT]);
     state("left_focus");
-    SetCapture(tree[INNER]);
-    state("inner_capture");
+    SetCapture(tree[TOP]);
+    state("top_capture");
     ReleaseCapture();
     CreateCaret(tree[LEFT], NULL, 3, 12);
     state("caret_made");
@@ -90,10 +100,12 @@ void entry(void) {
     ShowWindow(tree[NESTED], 0);
     state("nested_hidden");
     DestroyWindow(tree[NESTED]);
-    tree[NESTED] = tree[POPUP];
+    tree[NESTED] = NULL;
     state("nested_gone");
     ShowWindow(tree[LONE], 5);
     state("lone_shown");
+    ShowWindow(tree[FRAMED], 5);
+    state("framed_shown");
     put("guiinfo: end\r\n");
     ExitProcess(42);
 }
