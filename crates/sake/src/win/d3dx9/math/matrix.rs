@@ -184,13 +184,12 @@ fn minor([a0, a1]: [Single; 2], [b0, b1]: [Single; 2]) -> Single {
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
 #[flux_rs::spec(fn(Matrix) -> Single)]
 pub(super) fn determinant([[a, b, c, d], [e, f, g, h], [i, j, k, l], [m, n, o, p]]: Matrix) -> Single {
-    // 2 行と 3 行の小行列式。
-    let (ij, ik, il) = (minor([i, j], [m, n]), minor([i, k], [m, o]), minor([i, l], [m, p]));
-    // 1 列と 3 列の小行列式は、列を入れ替えた (符号の逆の) 形で求める。
-    let (jk, lj, kl) = (minor([j, k], [n, o]), minor([l, j], [p, n]), p * k - o * l);
+    // 2 行と 3 行の小行列式。3 列との組は、l を先に置く (符号の逆の) 形で求める。
+    let (ij, ik, jk) = (minor([i, j], [m, n]), minor([i, k], [m, o]), minor([j, k], [n, o]));
+    let (li, lj, kl) = (minor([l, i], [p, m]), minor([l, j], [p, n]), p * k - o * l);
     let first = (f * kl + lj * g) + h * jk;
-    let second = (h * ik - g * il) + e * kl;
-    let third = (h * ij - e * lj) - f * il;
+    let second = (h * ik + g * li) + e * kl;
+    let third = (h * ij - e * lj) + f * li;
     let fourth = (e * jk - f * ik) + g * ij;
     (first * a + third * c) - (b * second + d * fourth)
 }
