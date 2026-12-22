@@ -23,7 +23,7 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
             window.style |= WS_VISIBLE;
             if family::shown(user, hwnd) {
                 user.invalidate_family(hwnd).ok_or(state("見せる子が無い"))?;
-                user.windows.get_mut(&hwnd).ok_or(state("見せる子が無い"))?.unframed = true;
+                user.windows.get_mut(&hwnd).ok_or(state("見せる子が無い"))?.border = super::super::Border::Unpainted;
             }
         }
         Effect::HideChild(hwnd) => {
@@ -31,7 +31,7 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
                 window.visible = false;
                 window.update = Region::default();
                 window.erase = false;
-                window.unframed = false;
+                window.border.painted();
                 window.style &= !WS_VISIBLE;
             }
         }
@@ -42,7 +42,7 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
         }
         Effect::Framed(hwnd) => {
             if let Some(window) = user.windows.get_mut(&hwnd) {
-                window.unframed = false;
+                window.border.painted();
             }
         }
         Effect::Partner(partner) => user.desktop.partner = partner,

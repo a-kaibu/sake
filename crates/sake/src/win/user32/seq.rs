@@ -135,8 +135,8 @@ pub enum Param {
         update: bool,
     },
     /// 枠を変えた (SWP_FRAMECHANGED) 後の WM_WINDOWPOSCHANGED の WINDOWPOS: 送るときのウィンドウの位置と大きさと、
-    /// `flags` に、`client` (枠を変える前のクライアントの長方形) から位置も大きさも変わらなければ SWP_NOCLIENTSIZE と
-    /// SWP_NOCLIENTMOVE を足したもの。片方だけ変われば扱わない。手続きが中身を変えたら扱わない。
+    /// `flags` に、`client` (枠を変える前のクライアントの長方形) から大きさが変わらなければ SWP_NOCLIENTSIZE、左上が
+    /// 変わらなければ SWP_NOCLIENTMOVE を足したもの。手続きが中身を変えたら扱わない。
     Framed {
         /// ウィンドウ。
         hwnd: Hwnd,
@@ -185,6 +185,8 @@ pub enum Check {
         /// WM_ERASEBKGND の DC。
         dc: u32,
     },
+    /// ウィンドウのメニューの行の WM_UAHINITMENU の答え: 既定の処理の答えでなければ扱わない ([`super::menu::init::check_init`])。
+    MenuInit(Hwnd),
     /// この値でなければ扱わない (Windows 実機の既定の処理と違う答え)。
     Equals(u32),
     /// 別のスレッドから送られたメッセージ: 手続きの戻り値を送り手へ答える ([`super::sent`])。
@@ -346,6 +348,7 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
             }
         }
         Check::SamePlace { hwnd, cmd, before } => super::accel::same_place(ctx, hwnd, cmd, before)?,
+        Check::MenuInit(hwnd) => super::menu::init::check_init(ctx.dll(), hwnd, result)?,
         Check::Equals(expected) => {
             if result != expected {
                 return Err(unsupported(API, User32Case::NonDefaultAnswer));
@@ -432,6 +435,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                     | Check::Control { .. }
                     | Check::Fill { .. }
                     | Check::Equals(_)
+                    | Check::MenuInit(_)
                     | Check::SamePlace { .. } => None,
                 };
                 if let Some(sender) = sender {
@@ -500,7 +504,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
 /// - 失敗: 変えうる ctx — 送った記録を残した後で止まる
 fn send_across(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, receiver: ThreadId, send: Send) -> Result<Reply, End> {
     match send.check {
-        Check::Nothing | Check::Succeed | Check::Erase(_) | Check::FramePainted(_) | Check::ZeroUnsupported(_) | Check::Equals(_) | Check::Answer => {}
+        Check::Nothing | Check::Succeed | Check::Erase(_) | Check::FramePainted(_) | Check::ZeroUnsupported(_) | Check::Equals(_) | Check::Answer | Check::MenuInit(_) => {}
         Check::Track(_) | Check::CalcSize(_) | Check::SamePlace { .. } | Check::Reply(_) | Check::Notify | Check::Control { .. } | Check::Fill { .. } => {
             return Err(state("自分のウィンドウだけに送る段の宛先が別のスレッドのウィンドウ"));
         }
@@ -585,7 +589,7 @@ fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send) -> Result
             }
             Param::MenuInit(hwnd) => {
                 let menu = ctx.dll().window(hwnd.0).and_then(|window| window.menu.as_ref()).map(|menu| menu.handle).ok_or(state("メニューの無いウィンドウ"))?;
-                let flags = ctx.dll().menus.get(menu).ok_or(state("ウィンドウのメニューが無い"))?.bar.flags();
+                let flags = ctx.dll().menus.bar(menu).ok_or(state("ウィンドウのメニューが無い"))?.bar.flags();
                 let handle = send_dc(ctx, hwnd)?;
                 lent = Some(Lent::Dc(handle));
                 Arg::Block(super::menu::Measure::Init { menu, dc: handle, flags }.bytes().0)
@@ -607,13 +611,9 @@ fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send) -> Result
             }
             Param::Framed { hwnd, client, after, flags } => {
                 let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
-                let moved = (window.client.left, window.client.top) != (client.left, client.top);
-                let sized = window.client.size() != client.size();
-                let flags = match (moved, sized) {
-                    (false, false) => flags | SWP_NOCLIENTSIZE | SWP_NOCLIENTMOVE,
-                    (true, true) => flags,
-                    (true, false) | (false, true) => return Err(unsupported(API, User32Case::ClientMoveOrSizeOnly)),
-                };
+                let flags = flags
+                    | if window.client.size() == client.size() { SWP_NOCLIENTSIZE } else { 0 }
+                    | if (window.client.left, window.client.top) == (client.left, client.top) { SWP_NOCLIENTMOVE } else { 0 };
                 let value = WindowPos { hwnd, after, rect: position(window.window), flags };
                 fixed = Some((value.bytes(), Fixed::Pos));
                 Arg::Block(value.bytes())

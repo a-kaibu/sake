@@ -181,7 +181,10 @@ sake win::user32::input::under::tests::the_pointer_reaches_the_deepest_shown_chi
 sake win::user32::menu::font::tests::a_mark_does_not_separate_a_pair
 sake win::user32::menu::font::tests::a_name_with_an_unmeasured_char_is_refused
 sake win::user32::menu::font::tests::the_tables_are_sorted
+sake win::user32::menu::tests::a_destroyed_bar_keeps_its_row_until_released
 sake win::user32::menu::tests::a_menu_reaches_itself_and_its_submenus
+sake win::user32::menu::tests::a_submenu_never_holds_itself
+sake win::user32::menu::tests::destroying_a_system_menu_or_a_submenu_is_refused
 sake win::user32::menu::tests::only_a_measured_active_laid_out_bar_is_relaid
 sake win::user32::msgwait::tests::the_callers_answer_as_measured
 sake win::user32::peek::tests::only_a_peek_without_a_range_arms
@@ -527,6 +530,7 @@ sake-ssa::ssa smt::smt_operations_mean_what_eval_computes
 sake-ssa::ssa support::every_generated_sse_instruction_is_lifted
 sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it
 sake-ssa::ssa support::support_matches_what_the_lifter_does
+sake-ssa::ssa support::the_extent_ends_where_the_lifter_does
 sake-ssa::ssa x87::an_x87_store_writes_only_its_own_bytes
 sake-ssa::ssa x87::outcome_finds_a_wrong_x87_transformation
 sake-ssa::ssa x87::simplify_and_dedupe_are_equivalent_on_x87_blocks
@@ -567,6 +571,8 @@ sake-wasm::differential cache::another_memory_with_the_same_generations_is_trans
 sake-wasm::differential cache::retranslating_many_times_keeps_the_held_code_within_the_limit
 sake-wasm::differential cold::a_loop_head_is_one_cold_entry_until_it_is_translated
 sake-wasm::differential cold::another_memory_counts_cold_entries_from_zero
+sake-wasm::differential cold::cold_runs_enter_only_where_translated_blocks_start
+sake-wasm::differential cold::cold_runs_stop_before_an_unlifted_instruction
 sake-wasm::differential cold::every_run_matches_the_reference_from_cold_to_optimized
 sake-wasm::differential cold::fallbacks_count_each_reason_once
 sake-wasm::differential cold::rewriting_programs_match_from_cold_to_optimized
@@ -798,6 +804,8 @@ sake::guests calinfo::any_working_host_matches_windows
 sake::guests calinfo::the_default_host_matches_windows
 sake::guests capture::any_working_host_matches_windows
 sake::guests capture::the_default_host_matches_windows
+sake::guests caret::any_working_host_matches_windows
+sake::guests caret::the_default_host_matches_windows
 sake::guests casemap::any_working_host_matches_windows
 sake::guests casemap::the_default_host_matches_windows
 sake::guests cdstest::any_working_host_matches_windows
@@ -1197,6 +1205,10 @@ sake::guests formatlang::any_working_host_matches_windows
 sake::guests formatlang::the_default_host_matches_windows
 sake::guests formatmsg::any_working_host_matches_windows
 sake::guests formatmsg::the_default_host_matches_windows
+sake::guests formbar::any_working_host_matches_windows
+sake::guests formbar::the_default_host_matches_windows
+sake::guests formmenu::any_working_host_matches_windows
+sake::guests formmenu::the_default_host_matches_windows
 sake::guests formsys::any_working_host_matches_windows
 sake::guests formsys::the_default_host_matches_windows
 sake::guests frame::any_working_host_matches_windows
@@ -1785,6 +1797,8 @@ sake::guests uxthemev6::any_working_host_matches_windows
 sake::guests uxthemev6::the_default_host_matches_windows
 sake::guests valloctop::any_working_host_matches_windows
 sake::guests valloctop::the_default_host_matches_windows
+sake::guests vclform::any_working_host_matches_windows
+sake::guests vclform::the_default_host_matches_windows
 sake::guests verinfow::any_working_host_matches_windows
 sake::guests verinfow::the_default_host_matches_windows
 sake::guests verother::any_working_host_matches_windows
@@ -1877,7 +1891,7 @@ sake::input input::measured_characters
 sake::input input::recorded_input_replays_the_same
 sake::input input::synchronous_key_state_follows_the_presses
 sake::input input::the_input_scenario_matches_windows
-sake::insertmenu inserting_into_the_menu_bar_itself_stops
+sake::insertmenu inserting_into_the_menu_bar_itself_succeeds
 sake::ledger ledger::an_unplaced_backing_waits_for_its_reclaim
 sake::ledger ledger::an_unplaced_backing_waits_for_its_reclaim_after_fragmentation_and_a_full_region
 sake::ledger ledger::placing_zeroes_only_what_a_backing_touched_before
