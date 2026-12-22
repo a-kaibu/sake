@@ -1,0 +1,106 @@
+//! スレッドの IME の入り切り (user32 の WINNLSEnableIME)。
+//!
+//! 1252 の Windows (CI、guest/winnls.golden) は IME を持たず、いつも FALSE と ERROR_CALL_NOT_IMPLEMENTED で何も送らない。
+//!
+//! 日本語版 Windows (808、guest/winnls.ja-golden) の規則: スレッドの IME は初め入っている。WINNLSEnableIME は前の状態を返す。状態が
+//! 変わらなければ何も送らず、最後のエラーも変えない。変わるなら、フォーカスのあるウィンドウ (引数で指すか NULL) へ
+//! WM_IME_SETCONTEXT を 0・1 の順に送り、最後のエラーは 0 になる。ウィンドウの無いスレッドの NULL は何も送らず、最後のエラーも
+//! 変えない。切ったままでも、フォーカスの移りは入っているときと同じ WM_IME_SETCONTEXT を送る。
+
+#[cfg(kani)]
+mod proofs;
+
+use std::collections::BTreeSet;
+
+use kome::ThreadId;
+
+use crate::end::End;
+use crate::win::Reply;
+use crate::run::CodePage;
+use crate::win::api::{Api, FALSE, api, unsupported};
+use crate::win::cases::User32Case;
+use crate::win::ctx::Ctx;
+use crate::win::error::WinError;
+use crate::win::user32::seq::{self, Done, ISC_SHOWUIALL, Send, Step, WM_IME_SETCONTEXT};
+use crate::win::user32::{Hwnd, User};
+
+/// IME の入り切りの関数。
+pub static APIS: [Api; 1] = [
+    api!(User32, "WINNLSEnableIME", winnls_enable_ime),
+];
+
+/// スレッドごとの IME の入り切り。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Switches {
+    /// WINNLSEnableIME で IME を切ったスレッド。
+    off: BTreeSet<ThreadId>,
+}
+
+/// 状態の変わる WINNLSEnableIME がすること。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win::user32) enum Switch {
+    /// ウィンドウへ WM_IME_SETCONTEXT を 0・1 の順に送り、最後のエラーを 0 にする。
+    Announce(Hwnd),
+    /// 何も送らず、最後のエラーも変えない。
+    Untouched,
+}
+
+/// `hwnd` (0 は NULL) を渡して状態を変えるときにすること。`focus` はスレッドのフォーカスのあるウィンドウ、`windows` はスレッドに
+/// ウィンドウがあるか。
+///
+/// # 契約
+/// - 拒む: フォーカスのあるウィンドウと違う `hwnd` か、ウィンドウがあってフォーカスの無いスレッドの NULL なら、その場合 @kani(user_ime_switch)
+/// - 後: フォーカスのあるウィンドウへ送る。スレッドにウィンドウが無ければ送らない @kani(user_ime_switch)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
+#[flux_rs::spec(fn(u32, Option<Hwnd>, bool) -> Result<Switch, User32Case>)]
+pub(in crate::win::user32) const fn switch(hwnd: u32, focus: Option<Hwnd>, windows: bool) -> Result<Switch, User32Case> {
+    match focus {
+        Some(focus) if hwnd == 0 || hwnd == focus.0 => Ok(Switch::Announce(focus)),
+        None if hwnd == 0 && !windows => Ok(Switch::Untouched),
+        None if hwnd == 0 => Err(User32Case::ImeUnfocusedThread),
+        Some(_) | None => Err(User32Case::ImeUnfocusedWindow),
+    }
+}
+
+/// `WINNLSEnableIME(ウィンドウ, 入れるか)`。
+///
+/// # 契約
+/// - 拒む: 状態が変わるときに [`switch`] の拒む形なら `End`
+/// - 後: 1252 なら FALSE と ERROR_CALL_NOT_IMPLEMENTED。932 なら前の状態 (初めは TRUE)。このモジュールの頭の規則 @test(sake::guests winnls::the_default_host_matches_windows) @test(sake::guests winnls_matches_japanese_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 状態を変えた後で列を始める途中で止まる
+/// - 順序: 状態を変えてからメッセージを送る
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
+fn winnls_enable_ime(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (u32, u32)) -> Result<Reply, End> {
+    match ctx.core().code_page {
+        CodePage::Western => return ctx.fail(WinError::CALL_NOT_IMPLEMENTED, FALSE),
+        CodePage::Japanese => {}
+    }
+    let thread = ctx.at().thread;
+    let user = ctx.dll();
+    let was = !user.ime.off.contains(&thread);
+    let on = enable != 0;
+    if was == on {
+        return Ok(Reply::Return(u32::from(was)));
+    }
+    let focus = user.queues.get(&thread).and_then(|queue| queue.focus);
+    let windows = user.windows.values().any(|window| window.thread == thread);
+    let form = switch(hwnd, focus, windows).map_err(|case| unsupported("WINNLSEnableIME", case))?;
+    let off = &mut ctx.dll_mut().ime.off;
+    if on {
+        off.remove(&thread);
+    } else {
+        off.insert(thread);
+    }
+    let steps = match form {
+        Switch::Announce(target) => {
+            let context = |active| Step::Send(Send::values(target, WM_IME_SETCONTEXT, active, ISC_SHOWUIALL));
+            vec![Step::Succeed, context(0), context(1), Step::Succeed]
+        }
+        Switch::Untouched => return Ok(Reply::Return(u32::from(was))),
+    };
+    seq::run(ctx, thread, steps, Done::Value(u32::from(was)))
+}
