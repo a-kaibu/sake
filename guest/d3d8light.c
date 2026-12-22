@@ -5,7 +5,7 @@
 #define SCENE_DUMP
 #include "d3d8scene.h"
 
-#define PICTURES 360u
+#define PICTURES 480u
 
 static void *depth;
 
@@ -133,6 +133,9 @@ static DWORD wound(DWORD i) {
     stage(0, 17, 1);
     call2(DEVICE8_SET_TEXTURE, 0, (DWORD)textures[i % 8]);
     render(128, 1 + below(3));
+    if (rare(2)) {
+        render(8, 1 + below(2));
+    }
     return forms[below(COUNT(forms))];
 }
 
@@ -169,6 +172,7 @@ static void plain(void) {
         call2(DEVICE8_LIGHT_ENABLE, k, 0);
     }
     render(7, 0);
+    render(8, 3);
     render(22, 1);
     render(35, 0);
     render(47, 0);
@@ -187,7 +191,19 @@ static void plain(void) {
     matrices();
 }
 
+/* 頂点 `a` と `b` を入れ替える。 */
+static void swap(DWORD a, DWORD b, DWORD words) {
+    DWORD k;
+    for (k = 0; k < words; k++) {
+        DWORD held = list[a * words + k];
+        list[a * words + k] = list[b * words + k];
+        list[b * words + k] = held;
+    }
+}
+
 void entry(void) {
+    static const DWORD kinds[] = {4, 5, 6, 4, 5, 1, 2, 3};
+    static const DWORD counts[] = {2, 4, 4, 2, 4, 6, 3, 5};
     DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     start("d3d8light");
@@ -196,7 +212,7 @@ void entry(void) {
     for (i = 0; i < PICTURES; i++) {
         DWORD hr = aim(21, depth);
         DWORD fvf = 0;
-        DWORD words;
+        DWORD words, k, pick, kind, count;
         hr |= clear(3, 0, ONE, 0);
         plain();
         switch (i % 6) {
@@ -220,17 +236,53 @@ void entry(void) {
             break;
         }
         words = fill(fvf, rare(2));
+        for (k = below(4); k > 0; k--) {
+            swap(below(6), below(6), words);
+        }
+        pick = below(COUNT(kinds));
+        kind = kinds[pick];
+        count = counts[pick];
+        render(154, bits(real(3) + 4));
+        if (rare(4)) {
+            render(9, 1);
+        }
         call1(DEVICE8_SET_VERTEX_SHADER, fvf);
+        {
+            static const DWORD which[] = {151, 152, 47, 128, 140, 35, 48, 9, 29, 137, 141, 142, 143, 145, 146, 147, 148};
+            DWORD got[COUNT(which)];
+            for (k = 0; k < COUNT(which); k++) {
+                call2(DEVICE8_GET_RENDER_STATE, which[k], (DWORD)&got[k]);
+            }
+            d3d_words("info", fvf, got, COUNT(which));
+            for (k = 0; k < 6; k++) {
+                d3d_words("vert", k, list + k * words, words);
+            }
+            {
+                DWORD held[26];
+                call1(DEVICE8_GET_MATERIAL, (DWORD)held);
+                d3d_words("material", held[16], held, 17);
+                for (k = 0; k < 2; k++) {
+                    call2(DEVICE8_GET_LIGHT, k, (DWORD)held);
+                    d3d_words("lamp", k, held, 26);
+                }
+            }
+            for (k = 0; k < 6; k++) {
+                DWORD plane[16];
+                call2(DEVICE8_GET_CLIP_PLANE, k, (DWORD)plane);
+                d3d_words("plane", k, plane, 4);
+                call2(DEVICE8_GET_TRANSFORM, k < 2 ? 2 + k : 254 + k, (DWORD)plane);
+                d3d_words("matrix", k < 2 ? 2 + k : 254 + k, plane, 16);
+            }
+        }
         call0(DEVICE8_BEGIN_SCENE);
-        hr |= draw_up(4, 2, list, words);
+        hr |= draw_up(kind, count, list, words);
         if (i % 6 == 5) {
             /* 同じ場所に、ずらしを変えて重ねる。 */
-            DWORD k;
             render(47, below(17));
             for (k = 0; k < 6; k++) {
                 list[k * words + words - 1] = word();
             }
-            hr |= draw_up(4, 2, list, words);
+            hr |= draw_up(kind, count, list, words);
         }
         call0(DEVICE8_END_SCENE);
         picture("light", i, hr);
