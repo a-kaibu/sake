@@ -183,6 +183,17 @@ opt-level = 2
 opt-level = 2
 [profile.test.package.proc-macro2]
 opt-level = 2
+# 台帳と architecture.toml・Cargo.toml も壊し方ごとに読む。
+[profile.test.package.toml]
+opt-level = 2
+[profile.test.package.toml_parser]
+opt-level = 2
+[profile.test.package.winnow]
+opt-level = 2
+[profile.test.package.serde]
+opt-level = 2
+[profile.test.package.serde_core]
+opt-level = 2
 # 契約の解析 (kome の kome-contract に移した) も壊し方ごとに全ての関数を読み直す。
 [profile.test.package.kome-contract]
 opt-level = 2
