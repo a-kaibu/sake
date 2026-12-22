@@ -1,6 +1,7 @@
 //! 機械のフォント (msgothic.ttc) の面の読み出しを、別の読み手 (fontTools 4.69) で読んだ値と比べる。
 
 use super::{CharRange, FontFile, OutlineUnits, Panose, ScanControl};
+use crate::win::gdi32::text::bytecode::Ppem;
 use crate::win::gdi32::text::cleartype::Dropout;
 
 /// msgothic.ttc を読む (scripts/ci/fonts.sh が target/fonts に置く)。
@@ -119,6 +120,11 @@ fn the_scan_control_comes_from_the_prep_program() {
     for face in &gothic().faces {
         assert_eq!(face.scan_control, Some(ScanControl { filled: 64, stubs: 17 }));
         assert_eq!([17, 18, 64, 65].map(|ppem| face.dropout(ppem)), [None, Some(Dropout::WithoutStubs), Some(Dropout::WithoutStubs), Some(Dropout::Off)]);
+    }
+    // 命令を実行した大きさごとの補い方とも同じ。
+    let file = gothic();
+    for (face, ppem) in file.faces.iter().flat_map(|face| (18..=255).map(move |ppem| (face, ppem))) {
+        assert_eq!(file.hinted(face, 1, Ppem { wide: ppem, tall: ppem }).map(|glyph| glyph.dropout), face.dropout(ppem), "{ppem}");
     }
     let program = ScanControl { filled: 0x1234, stubs: 0x56 }.program();
     assert_eq!(ScanControl::read(&program), Some(ScanControl { filled: 0x1234, stubs: 0x56 }));

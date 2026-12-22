@@ -8,6 +8,7 @@ use super::system::{self, LineError, StrikeLine, SystemFace, SHIFTJIS_CHARSET};
 use super::strike::StrikeError;
 use super::{sysfont_of, system_error};
 use crate::end::End;
+use crate::run::CodePage;
 use crate::win::api::unsupported;
 use crate::win::cases::Gdi32Case;
 use crate::win::ctx::Ctx;
@@ -46,7 +47,7 @@ fn line_error(api: &'static str, error: LineError) -> End {
 #[flux_rs::spec(fn(&Gdi, u32) -> Option<(SystemFace, &Font)>)]
 pub(super) fn strike_font(gdi: &Gdi, dc: u32) -> Option<(SystemFace, &Font)> {
     let (face, logical) = sysfont_of(gdi, dc)?;
-    system::strike_line(&gdi.system, face, logical, &[]).ok()?;
+    system::strike_line(&gdi.system, face, logical, CodePage::Western, &[]).ok()?;
     Some((face, logical))
 }
 
@@ -67,7 +68,7 @@ pub(super) fn text_out(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, a
         return Err(unsupported(api, Gdi32Case::UnmeasuredSystemFont));
     }
     let units = units_of(api, logical, bytes)?;
-    let line = laid(ctx.dll(), api, face, logical, &units)?;
+    let line = laid(ctx.dll(), api, face, logical, ctx.core().code_page, &units)?;
     let attributes = dc_ref_of(ctx.dll(), api, dc)?.attributes;
     if attributes.extra != 0 || attributes.align != 0 {
         return Err(unsupported(api, Gdi32Case::StrikeTextState));
@@ -104,13 +105,13 @@ pub(super) fn units_of(api: &'static str, logical: &Font, bytes: &[u8]) -> Resul
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
-#[flux_rs::spec(fn(&Gdi, &str, SystemFace, &Font, &[u16]) -> Result<StrikeLine, End>)]
-fn laid(gdi: &Gdi, api: &'static str, face: SystemFace, logical: &Font, units: &[u16]) -> Result<StrikeLine, End> {
+#[flux_rs::spec(fn(&Gdi, &str, SystemFace, &Font, CodePage, &[u16]) -> Result<StrikeLine, End>)]
+fn laid(gdi: &Gdi, api: &'static str, face: SystemFace, logical: &Font, code_page: CodePage, units: &[u16]) -> Result<StrikeLine, End> {
     let mut codes = Vec::with_capacity(units.len());
     for &unit in units {
         codes.push(u32::from(unit));
     }
-    system::strike_line(&gdi.system, face, logical, &codes).map_err(|error| line_error(api, error))
+    system::strike_line(&gdi.system, face, logical, code_page, &codes).map_err(|error| line_error(api, error))
 }
 
 /// フォント `font` で UTF-16 の文字の並び `units` を並べた行 (コントロールの文字の置き場所を決めるため)。
@@ -121,11 +122,11 @@ fn laid(gdi: &Gdi, api: &'static str, face: SystemFace, logical: &Font, units: &
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
-#[flux_rs::spec(fn(&Gdi, &str, Hgdi, &[u16]) -> Result<StrikeLine, End>)]
-pub(crate) fn font_line(gdi: &Gdi, api: &'static str, font: Hgdi, units: &[u16]) -> Result<StrikeLine, End> {
+#[flux_rs::spec(fn(&Gdi, &str, Hgdi, CodePage, &[u16]) -> Result<StrikeLine, End>)]
+pub(crate) fn font_line(gdi: &Gdi, api: &'static str, font: Hgdi, code_page: CodePage, units: &[u16]) -> Result<StrikeLine, End> {
     match gdi.get(font) {
         Some(Object::Font(logical, Life::Live)) => match logical.bound {
-            super::font::Bound::System(face) => laid(gdi, api, face, logical, units),
+            super::font::Bound::System(face) => laid(gdi, api, face, logical, code_page, units),
             super::font::Bound::Nothing | super::font::Bound::Memory(_) => Err(unsupported(api, Gdi32Case::DrawNonMemoryFont)),
         },
         _ => Err(unsupported(api, Gdi32Case::DrawNonMemoryFont)),

@@ -361,7 +361,7 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
             if ctx.dll().window(hwnd.0).is_some() {
                 let area = window_bounds(ctx, hwnd)?;
                 let side = |length: i64| i32::try_from(length).map_err(|_| state("クライアントの長さが 32 ビットに収まらない"));
-                super::needs::erase_background(ctx, dc, result, side(area.right)?, side(area.bottom)?)?;
+                super::needs::erase_background(ctx, dc, crate::win::gdi32::ClassBrush::Handle(result), side(area.right)?, side(area.bottom)?)?;
             }
         }
         Check::Track(hwnd) => {
@@ -434,6 +434,9 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
         };
         let expanded = match step {
             Step::Send(send) => {
+                if let Some(receiver) = ctx.dll().window(send.hwnd.0).map(|window| window.thread).filter(|owner| *owner != thread) {
+                    return send_across(ctx, thread, receiver, send);
+                }
                 if send.message == input::WM_ACTIVATE && send.wparam == Param::Value(input::WA_INACTIVE)
                     && let Some(window) = ctx.dll_mut().windows.get_mut(&send.hwnd)
                 {
@@ -508,6 +511,26 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
             sequence.steps.push_front(step);
         }
     }
+}
+
+/// 別のスレッド `receiver` のウィンドウへ段 `send` を送り、答えまで `thread` を止める。答えは [`returned`] が確かめる。
+///
+/// # 契約
+/// - 拒む: 書き換えられた中身を読む段 (枠と大きさを決める段) と送り手へ答える段は、呼んだスレッドのウィンドウだけに送るので、内部の不変条件の違反。[`super::sent::send_step`] の拒むもの
+/// - 後: 送った記録を残し、答えを待って止まる @test(sake::guests otherwin::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 送った記録を残した後で止まる
+fn send_across(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, receiver: ThreadId, send: Send) -> Result<Reply, End> {
+    match send.check {
+        Check::Nothing | Check::Erase(_) | Check::ZeroUnsupported(_) | Check::Equals(_) | Check::Answer => {}
+        Check::Track(_) | Check::CalcSize(_) | Check::Control(_) | Check::Fill { .. } | Check::SamePlace { .. } | Check::Reply(_) | Check::Notify => {
+            return Err(state("自分のウィンドウだけに送る段の宛先が別のスレッドのウィンドウ"));
+        }
+    }
+    let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
+    // 引数の中身と DC は受け手が作って確かめる。
+    sequence.sent = Some(Sent { check: send.check, fixed: None, dc: None });
+    super::sent::send_step(ctx, API, receiver, send)
 }
 
 /// ウィンドウのクライアントの全体 (クライアントの座標)。

@@ -1,7 +1,8 @@
 /*
- * GetGlyphOutlineW の白黒の形 (GGO_BITMAP) を CP932 の全ての文字で確かめるゲスト (guest/glyphhash.h)。高さ -24・太さ 400。
+ * GetGlyphOutlineW の白黒の形 (GGO_BITMAP) を CP932 の全ての文字で確かめるゲスト (glyphrows.h)。高さ -24・太さ 400。
  */
-#include "glyphhash.h"
+#include "out.h"
+#include "glyphrows.h"
 
 void entry(void) {
     HDC dc;

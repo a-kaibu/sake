@@ -14,10 +14,10 @@ use crate::win::user32::menu::state::locate;
 
 /// メニューを作る・項目を足し替える関数。
 pub static APIS: [Api; 4] = [
-    api!(User32, "CreateMenu", create_menu),
-    api!(User32, "CreatePopupMenu", create_popup_menu),
-    api!(User32, "InsertMenuA", insert_menu_a),
-    api!(User32, "ModifyMenuA", modify_menu_a),
+    api!(User32, "CreateMenu", create_menu, crate::win::api::FirstUse::CALLED),
+    api!(User32, "CreatePopupMenu", create_popup_menu, crate::win::api::FirstUse::CALLED),
+    api!(User32, "InsertMenuA", insert_menu_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "ModifyMenuA", modify_menu_a, crate::win::api::FirstUse::CALLED),
 ];
 
 /// 位置で項目を探す旗 (MF_BYPOSITION)。
@@ -87,7 +87,7 @@ fn insert_menu_a(ctx: &mut Ctx<'_, '_, User>, (menu, item, flags, id, name): (u3
 }
 
 /// # 契約
-/// - 拒む: [`new_item`] と [`locate`] の拒むもの、ウィンドウのメニューの行の項目を替えること、データのある項目かサブメニューの項目を区切りに替えること、kome の失敗なら `End`
+/// - 拒む: [`new_item`] と [`locate`] の拒むもの、ウィンドウのメニューの行の項目を替えること、データのある項目かサブメニューの項目を区切りに替えること、番号のあるサブメニューの項目を替えること、kome の失敗なら `End`
 /// - 後: 番号か位置の項目を [`new_item`] の項目に取り替えて TRUE (印は引き継がない。サブメニューの項目は [`crate::win::user32::menu::Menus::replace_item`] のとおり 、最後のエラーは変えない)。項目が無ければ ERROR_MENU_ITEM_NOT_FOUND、メニューでなければ ERROR_INVALID_MENU_HANDLE で FALSE @test(sake::guests menuedit::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる。メニューは変えない
@@ -110,6 +110,9 @@ fn modify_menu_a(ctx: &mut Ctx<'_, '_, User>, (menu, item, flags, id, name): (u3
         && (before.data != 0 || matches!((before.target, entry.target), (Target::Popup(_), Target::Separator(_))))
     {
         return Err(unsupported(API, User32Case::ModifyDataOrPopupToSeparator));
+    }
+    if ctx.dll().menus.get(owner).and_then(|menu| menu.items.get(index)).is_some_and(|before| matches!(before.target, Target::Linked { .. })) {
+        return Err(unsupported(API, User32Case::ModifyLinkedItem));
     }
     ctx.dll_mut().menus.replace_item(owner, index, entry).ok_or(unsupported(API, User32Case::DestroyedMenu))?;
     Ok(Reply::Return(TRUE))
