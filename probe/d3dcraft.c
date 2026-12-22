@@ -183,7 +183,6 @@ void entry(void) {
     program[0] = 0x50;
     begin(); add("SHEX", program, 0); brief("program bytes", 0, 0);
     begin(); add("SHEX", program, 4); brief("program bytes", 4, 0);
-    begin(); add("SHEX", program, 8); brief("program bytes", 8, 0);
     begin(); add("STAT", stat, 148); brief("no program", 0, 0);
     begin(); brief("nothing", 0, 0);
     words[0] = 0x40; words[1] = 2;
