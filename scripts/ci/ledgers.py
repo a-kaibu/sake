@@ -70,12 +70,15 @@ class Lines:
 
 
 class Items:
-    """空行の次の、字下げの無い行から始まる Rust の項目 (証明の関数)。並べ替えない。"""
+    """空行の次の、字下げの無い行から始まる Rust の項目 (証明の関数)。初めの説明と use の段落は見出し (両方が違う use に変えたら、
+    二つとも残さずに行ごとに合流させる)。並べ替えない。"""
 
     ordered = False
 
     def read(self, text):
         head, *items = re.split(r"\n\n+(?=\S)", text.strip("\n"))
+        while items and re.match(r"(?:pub(?:\(\w+\))? )?use ", items[0]):
+            head += "\n\n" + items.pop(0)
         return head, [(self.key(item), item) for item in items]
 
     def key(self, item):
