@@ -82,6 +82,7 @@ mod absent_dll;
 mod block_limit;
 mod apc_free;
 mod last_input;
+mod printf_letters;
 mod masked_oracles;
 mod lent_objects;
 mod miss_links;

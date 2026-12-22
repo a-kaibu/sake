@@ -2147,6 +2147,13 @@ sake::guests popsized::the_default_host_matches_windows
 sake::guests postsys::the_default_host_matches_windows
 sake::guests printf::any_working_host_matches_windows
 sake::guests printf::the_default_host_matches_windows
+sake::guests printfend::any_working_host_matches_windows
+sake::guests printfend::the_default_host_matches_windows
+sake::guests printfint::any_working_host_matches_windows
+sake::guests printfint::the_default_host_matches_windows
+sake::guests printfset::any_working_host_matches_windows
+sake::guests printfset::the_default_host_matches_windows
+sake::guests printfset_matches_japanese_windows
 sake::guests process::any_working_host_matches_windows
 sake::guests process::the_default_host_matches_windows
 sake::guests procid::any_working_host_matches_windows

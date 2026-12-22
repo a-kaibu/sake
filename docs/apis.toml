@@ -15167,23 +15167,23 @@ verified = ["formmove.golden: (from.* の全ての行)"]
 [[api]]
 module = "user32"
 name = "wsprintfA"
-contract = "%d %i %u %x %X %s %c %% を幅・-・0・#・精度 (文字列)・l・h で書き、% の後の書式でない文字はその文字だけを書く。NULL の %s は何も書かない。書いた文字の数を返し、終わりの 0 を書く。最後のエラーは変えない。"
+contract = "% の後の - と #、0、幅、精度、大きさ (h l w t I I32 I64)、種類 (d i u x X p s S c C) で書き、% の後の書式でない文字はその文字だけを書く。途中で終わる書式と NULL の %s は何も書かない。出力は 1024 文字まで。書いた文字の数を返し、終わりの 0 を書く。最後のエラーは変えない。"
 unsupported = ["User32Case::PrintfUnmeasuredFormat"]
-verified = ["trialmisc.golden: printf.int, printf.width, printf.hex, printf.text, printf.null, printf.long, printf.unknown, printf.empty", "oncedesk.golden: wsprintf"]
+verified = ["trialmisc.golden: printf.int, printf.width, printf.hex, printf.text, printf.null, printf.long, printf.unknown, printf.empty", "oncedesk.golden: wsprintf", "printfint.golden: grid.d, grid.#x, grid.-#0X, size.high.%hd, text.%S, end.%05.3l, most.1025", "printfend.golden: edge.%s%d.0x000003fd, pointer.%p|%x, long.%I64d|%x, wrap.%4294967301d", "printfset.golden: unit.3042.%lc, text.wide.%.1ls, tail"]
 
 [[api]]
 module = "user32"
 name = "wsprintfW"
 contract = "wsprintfA と同じ書式を UTF-16 の書式と %s で書く。%c は一単位。書いた単位の数を返し、終わりの 0 を書く。最後のエラーは変えず、GetSystemMetrics の一度だけの準備もしない。"
 unsupported = ["User32Case::PrintfUnmeasuredFormat"]
-verified = ["wsprintfw.golden: trial.name, trial.number, trial.number3, trial.path, int, width, hex, text, wide, null, long, unknown, empty, metrics, metrics.error"]
+verified = ["wsprintfw.golden: trial.name, trial.number, trial.number3, trial.path, int, width, hex, text, wide, null, long, unknown, empty, metrics, metrics.error", "printfint.golden: grid.d, grid.#x, size.high.%hd, text.%S", "printfend.golden: pointer.%p|%x, long.%I64d|%x, long.%td", "printfset.golden: unit.3042.%hc, text.narrow.%hs"]
 
 [[api]]
 module = "user32"
 name = "wvsprintfA"
 contract = "wsprintfA と同じ書式を、引数の列の番地から読む。書いた文字の数を返し、終わりの 0 を書く。最後のエラーは変えない。"
 unsupported = ["User32Case::PrintfUnmeasuredFormat"]
-verified = ["wvsprintf.golden: numbers, widths, strings, mixed, plain, empty"]
+verified = ["wvsprintf.golden: numbers, widths, strings, mixed, plain, empty", "printfint.golden: grid.d, grid.#x, size.high.%hd, text.%S", "printfend.golden: pointer.%p|%x, long.%I64d|%x"]
 
 [[api]]
 module = "usp10"
