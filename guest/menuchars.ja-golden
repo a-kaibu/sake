@@ -1,0 +1,74 @@
+menuchars: start
+screen=0x00000001
+class=0x00000001
+seed item=0x00000016 height=0x00000013 text=0x00000008 text_height=0x0000000f
+text.AB item=0x0000001d height=0x00000013 text=0x0000000f text_height=0x0000000f
+text.AV item=0x0000001d height=0x00000013 text=0x0000000f text_height=0x0000000f
+text.amp.first item=0x00000016 height=0x00000013 text=0x00000008 text_height=0x0000000f
+text.amp.middle item=0x0000001d height=0x00000013 text=0x0000000f text_height=0x0000000f
+text.amp.two item=0x00000027 height=0x00000013 text=0x00000019 text_height=0x0000000f
+text.amp.three item=0x00000027 height=0x00000013 text=0x00000019 text_height=0x0000000f
+text.amp.last item=0x00000016 height=0x00000013 text=0x00000008 text_height=0x0000000f
+text.amp.only item=0x0000000e height=0x00000013 text=0x00000000 text_height=0x0000000f
+text.amp.only_two item=0x00000018 height=0x00000013 text=0x0000000a text_height=0x0000000f
+text.amp.space item=0x00000020 height=0x00000013 text=0x00000012 text_height=0x0000000f
+text.amp.each item=0x0000001d height=0x00000013 text=0x0000000f text_height=0x0000000f
+text.amp.kanji item=0x00000026 height=0x00000013 text=0x00000018 text_height=0x0000000f
+text.tab item=0x0000001d height=0x00000013 text=0x0000000f text_height=0x0000000f
+text.file item=0x0000003e height=0x00000013 text=0x00000030 text_height=0x0000000f
+text.system item=0x00000033 height=0x00000013 text=0x00000025 text_height=0x0000000f
+text.setting item=0x00000026 height=0x00000013 text=0x00000018 text_height=0x0000000f
+text.text item=0x00000031 height=0x00000013 text=0x00000023 text_height=0x0000000f
+text.font item=0x0000002f height=0x00000013 text=0x00000021 text_height=0x0000000f
+text.skip item=0x00000031 height=0x00000013 text=0x00000023 text_height=0x0000000f
+text.help item=0x0000002b height=0x00000013 text=0x0000001d text_height=0x0000000f
+text.option item=0x00000054 height=0x00000013 text=0x00000046 text_height=0x0000000f
+text.halfwidth item=0x00000026 height=0x00000013 text=0x00000018 text_height=0x0000000f
+text.dakuten item=0x00000026 height=0x00000013 text=0x00000018 text_height=0x0000000f
+single 20-21:03 22-22:05 23-23:07 24-24:06 25-25:0a 27-27:03 28-29:04 2a-2a:05 2b-2b:08 2c-2c:03 2d-2d:05 2e-2e:03 2f-2f:05 30-39:06 3a-3b:03 3c-3e:08 3f-3f:05 40-40:0b 41-41:08 42-43:07 44-44:08 45-46:06 47-47:08 48-48:09 49-49:03 4a-4a:04 4b-4b:07 4c-4c:06 4d-4d:0b 4e-4f:09 50-50:07 51-51:09 52-52:07 53-54:06 55-55:08 56-56:07 57-57:0b 58-5a:07 5b-5b:04 5c-5c:06 5d-5d:04 5e-5e:08 5f-5f:05 60-60:03 61-61:06 62-62:07 63-63:06 64-64:07 65-65:06 66-66:04 67-68:07 69-6a:03 6b-6b:06 6c-6c:03 6d-6d:0a 6e-71:07 72-72:04 73-73:05 74-74:04 75-75:07 76-76:06 77-77:09 78-79:06 7a-7a:05 7b-7b:04 7c-7c:03 7d-7d:04 7e-7e:08 7f-7f:04 80-80:00 a1-df:06
+row.81 40-40:0c 41-42:08 43-44:0c 45-45:06 46-49:0c 4a-4b:06 4c-4c:03 4d-4d:0c 4e-4e:05 4f-51:0c 52-52:07 53-53:08 54-54:07 55-55:08 56-5a:0c 5b-5b:08 5c-60:0c 61-61:09 62-62:0c 63-63:09 64-64:0c 65-66:03 67-68:05 69-6a:0c 6b-6c:06 6d-70:0c 71-7a:06 7b-7c:0c 7d-7e:08 80-80:08 81-8a:0c 8b-8b:05 8c-97:0c 98-98:05 99-ac:0c b8-bf:0c c8-ce:0c da-e8:0c f0-f0:0c f1-f1:0f f2-f4:0c f5-f6:05 f7-f7:06 fc-fc:0c
+row.82 4f-58:0c 60-79:0c 81-9a:0c 9f-9f:08 a0-a0:0a a1-a1:08 a2-a2:0a a3-a3:06 a4-a5:08 a6-a6:09 a7-a7:08 a8-aa:0a ab-ab:09 ac-ac:0a ad-ad:07 ae-ae:08 af-af:09 b0-b0:0a b1-b1:08 b2-b2:09 b3-b3:08 b4-b4:09 b5-b5:08 b6-b6:09 b7-ba:0a bb-c0:09 c1-c1:08 c2-c2:09 c3-c3:0a c4-c4:09 c5-c5:0a c6-c7:09 c8-c8:0a c9-c9:09 ca-ca:0a cb-cb:0b cc-db:0a dc-dc:09 dd-dd:0b de-df:0a e0-e0:09 e1-e1:08 e2-e2:0a e3-e3:08 e4-e4:0a e5-e5:07 e6-e7:09 e8-e8:08 e9-e9:09 ea-ea:0b eb-eb:09 ec-ec:08 ed-ef:0a f0-f0:09 f1-f1:0a
+row.83 40-40:07 41-41:09 42-42:07 43-43:09 44-44:07 45-45:09 46-46:07 47-47:09 48-48:08 49-4a:09 4b-4b:0a 4c-4c:09 4d-4d:0a 4e-50:09 51-51:0a 52-52:08 53-53:09 54-57:0a 58-59:09 5a-5b:0a 5c-61:09 62-62:08 63-66:09 67-68:08 69-6b:09 6c-6c:0a 6d-6d:08 6e-6e:09 6f-70:0a 71-72:08 73-73:09 74-74:08 75-76:09 77-7c:0a 7d-7d:09 7e-7e:07 80-80:09 81-81:08 82-82:09 83-83:08 84-84:0a 85-85:08 86-86:0a 87-87:07 88-8a:08 8b-8b:0a 8c-8d:09 8e-8e:07 8f-8f:09 90-91:0a 92-92:08 93-94:09 95-95:07 96-96:08 9f-9f:08 a0-a0:07 a1-a1:06 a2-a2:08 a3-a3:06 a4-a4:07 a5-a6:09 a7-a7:03 a8-a8:07 a9-a9:08 aa-aa:0b ab-ab:09 ac-ac:06 ad-ae:09 af-af:07 b0-b1:06 b2-b2:07 b3-b3:09 b4-b4:07 b5-b6:09 bf-c0:07 c1-c1:06 c2-c2:07 c3-c4:05 c5-c6:07 c7-c7:03 c8-c9:06 ca-ca:07 cb-cb:06 cc-cc:05 cd-cd:07 ce-ce:08 cf-d0:07 d1-d1:06 d2-d2:07 d3-d3:08 d4-d4:06 d5-d5:09 d6-d6:0a
+row.84 40-40:08 41-42:07 43-43:06 44-44:08 45-46:06 47-47:0a 48-48:06 49-4a:09 4b-4b:07 4c-4c:08 4d-4d:0b 4e-50:09 51-52:07 53-53:06 54-54:07 55-55:09 56-56:07 57-57:09 58-58:08 59-59:0b 5a-5a:0c 5b-5b:08 5c-5c:09 5d-5e:07 5f-5f:0c 60-60:07 70-70:06 71-71:07 72-72:06 73-73:05 74-74:07 75-76:06 77-77:09 78-78:05 79-7a:07 7b-7c:06 7d-7d:08 7e-7e:07 80-82:07 83-83:06 84-84:05 85-85:06 86-86:08 87-87:06 88-89:07 8a-8b:0a 8c-8c:07 8d-8d:09 8e-8f:06 90-90:0a 91-91:06 9f-be:0c
+row.87 40-5d:0c 5f-75:0c 7e-7e:0c 80-81:0c 82-82:0d 83-9c:0c
+row.88 9f-fc:0c
+row.89 40-7e:0c 80-fc:0c
+row.8a 40-7e:0c 80-fc:0c
+row.8b 40-7e:0c 80-fc:0c
+row.8c 40-7e:0c 80-fc:0c
+row.8d 40-7e:0c 80-fc:0c
+row.8e 40-7e:0c 80-fc:0c
+row.8f 40-7e:0c 80-fc:0c
+row.90 40-7e:0c 80-fc:0c
+row.91 40-7e:0c 80-fc:0c
+row.92 40-7e:0c 80-fc:0c
+row.93 40-7e:0c 80-fc:0c
+row.94 40-7e:0c 80-fc:0c
+row.95 40-7e:0c 80-fc:0c
+row.96 40-7e:0c 80-fc:0c
+row.97 40-7e:0c 80-fc:0c
+row.98 40-72:0c 9f-fc:0c
+row.99 40-7e:0c 80-fc:0c
+row.9a 40-7e:0c 80-fc:0c
+row.9b 40-7e:0c 80-fc:0c
+row.9c 40-7e:0c 80-fc:0c
+row.9d 40-7e:0c 80-fc:0c
+row.9e 40-7e:0c 80-fc:0c
+row.9f 40-7e:0c 80-fc:0c
+row.e0 40-7e:0c 80-fc:0c
+row.e1 40-7e:0c 80-fc:0c
+row.e2 40-7e:0c 80-fc:0c
+row.e3 40-7e:0c 80-fc:0c
+row.e4 40-7e:0c 80-fc:0c
+row.e5 40-7e:0c 80-fc:0c
+row.e6 40-7e:0c 80-fc:0c
+row.e7 40-7e:0c 80-fc:0c
+row.e8 40-7e:0c 80-fc:0c
+row.e9 40-7e:0c 80-fc:0c
+row.ea 40-7e:0c 80-a4:0c
+row.ed 40-7e:0c 80-fc:0c
+row.ee 40-7e:0c 80-ec:0c ef-fc:0c
+row.fa 40-58:0c 59-59:0d 5a-7e:0c 80-fc:0c
+row.fb 40-7e:0c 80-fc:0c
+row.fc 40-4b:0c
+menuchars: end

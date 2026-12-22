@@ -6,6 +6,7 @@
 
 use crate::win::cases::DdrawCase;
 use super::api::{DD_OK, E_INVALIDARG, device, device_mut, lend, new_object, read_in, read_word, retain, write_out};
+use super::query::{DescForm, NOW_RATE, enum_modes_as, mode_desc};
 use super::desc::{Layout, SurfaceDesc};
 use super::faces::Faces;
 use super::vtables::{IDIRECTDRAW, IDIRECTDRAW7, IDIRECTDRAWSURFACE1};
@@ -155,7 +156,7 @@ delegate!(get_display_mode4, super::query::get_display_mode, "IDirectDraw4::GetD
 delegate!(set_display_mode4, super::query::set_display_mode, "IDirectDraw4::SetDisplayMode", (this, a1, a2, a3, a4, a5));
 delegate!(create_palette_legacy, super::api::create_palette, "IDirectDraw::CreatePalette", (this, a1, a2, a3, a4));
 delegate!(enum_surfaces_legacy, super::query::enum_surfaces, "IDirectDraw::EnumSurfaces", (this, a1, a2, a3, a4));
-delegate!(enum_display_modes_legacy, super::query::enum_display_modes, "IDirectDraw::EnumDisplayModes", (this, a1, a2, a3, a4));
+delegate!(enum_display_modes4, super::query::enum_display_modes, "IDirectDraw4::EnumDisplayModes", (this, a1, a2, a3, a4));
 
 /// # 契約
 /// - 拒む: 古いインターフェイスでなければ `End`
@@ -182,28 +183,23 @@ pub(super) fn set_display_mode_legacy(ctx: &mut Ctx<'_, '_, Ddraw>, (this, width
 pub(super) fn get_display_mode_legacy(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw::GetDisplayMode";
     let device_addr = legacy_device(ctx, API, this)?;
-    // v7 の実装で v2 の記述をゲストではない場所に作るのは複雑なので、ここで直接組み立てる。
-    // 並びは v2 と同じで caps の手前まで — 0x48 に形式、縦横は同じ位置。
-    let (width, height, bpp) = device(ctx.dll(), API, device_addr)?.mode;
-    let len = usize::try_from(DESC1_LEN).map_err(|_| state("記述の大きさ"))?;
-    let mut bytes = Vec::new();
-    bytes.extend_from_slice(&DESC1_LEN.to_le_bytes());
-    bytes.extend_from_slice(&0x4100eu32.to_le_bytes());
-    bytes.extend_from_slice(&height.to_le_bytes());
-    bytes.extend_from_slice(&width.to_le_bytes());
-    // DDPIXELFORMAT (0x48 から): size 0x20、flags 0x40 (RGB)、bpp。
-    bytes.resize(0x48, 0);
-    bytes.extend_from_slice(&0x20u32.to_le_bytes());
-    bytes.extend_from_slice(&0x40u32.to_le_bytes());
-    bytes.resize(0x58, 0);
-    bytes.extend_from_slice(&bpp.to_le_bytes());
-    // RGB マスク — 32 ビットの実機の答え (ddcaps.golden と同じ並び)。
-    bytes.extend_from_slice(&0x00ff_0000u32.to_le_bytes());
-    bytes.extend_from_slice(&0x0000_ff00u32.to_le_bytes());
-    bytes.extend_from_slice(&0x0000_00ffu32.to_le_bytes());
-    bytes.resize(len, 0);
+    let mode = device(ctx.dll(), API, device_addr)?.mode;
+    let bytes = mode_desc(mode, NOW_RATE, DescForm::First)?;
     write_out(ctx, API, out, &bytes)?;
     Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 拒む: 古いインターフェイスでないか、[`enum_modes_as`] の拒む形なら `End`
+/// - 後: 版 7 と同じ列挙を DDSURFACEDESC (0x6c) で渡す @test(sake::guests ddrate::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn enum_display_modes_legacy(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, desc, context, target): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+    let device_addr = legacy_device(ctx, "IDirectDraw::EnumDisplayModes", this)?;
+    enum_modes_as(ctx, (device_addr, flags, desc, context, target), DescForm::First)
 }
 
 /// # 契約

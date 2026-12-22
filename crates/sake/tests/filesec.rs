@@ -7,7 +7,7 @@ mod filesec {
     use sake::end::{End, Unsupported};
     use sake::win::cases::{Case, CoreCase};
     use sake_host_fake::{Behavior, FakeHost};
-    use sake::run::{Options, run};
+    use sake::run::Options;
     use sake_testkit::synth::{Arg, Call, Dll, Name, program};
 
     /// セキュリティ記述子 (アクセスの制御) は sake が扱わないので、記述子を持つ属性の CreateFileA は開かずに
@@ -21,7 +21,7 @@ mod filesec {
             args: vec![Arg::Name(Name::Data), Arg::Value(0x8000_0000), Arg::Value(3), Arg::Data(0), Arg::Value(3), Arg::Value(0x80), Arg::Value(0)],
         };
         let mut host = FakeHost::new(Behavior::default());
-        let outcome = run(&mut host, &program(&[open], &attributes), Options::default());
+        let outcome = host.run(&program(&[open], &attributes), Options::default());
         assert_eq!(outcome.end, End::Unsupported(Unsupported::Api { api: "CreateFileA", case: Case::Core(CoreCase::SecurityDescriptorGiven) }));
     }
 }

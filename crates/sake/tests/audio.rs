@@ -16,7 +16,7 @@ mod audio {
     use proptest::prelude::*;
     use sake::end::End;
     use sake_host_fake::{Behavior, FakeHost};
-    use sake::run::{Options, run};
+    use sake::run::Options;
     use sake::svc::audio::Ring;
     use sake::win::winmm::device::{Clock, Device, FormatError, Pcm};
 
@@ -26,7 +26,7 @@ mod audio {
     #[test]
     fn the_audio_scenario_matches_windows() {
         let mut host = FakeHost::new(Behavior::default());
-        let outcome = run(&mut host, sake_testkit::AUDIO, Options::default());
+        let outcome = host.run(sake_testkit::AUDIO, Options::default());
         let stdout = String::from_utf8_lossy(host.stdout()).into_owned();
         assert_eq!(outcome.end, End::Exited { code: sake_testkit::AUDIO_EXIT, exception: None }, "{stdout}");
         assert_eq!(stdout, String::from_utf8_lossy(sake_testkit::AUDIO_GOLDEN));

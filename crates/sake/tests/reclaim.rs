@@ -10,7 +10,7 @@ use proptest::prelude::*;
 use sake::end::End;
 use sake::host::{Sound, SoundStream, StorageError};
 use sake_host_fake::{Behavior, CancelPolicy, FakeHost};
-use sake::run::{Options, Reference, run};
+use sake::run::{Options, Reference};
 use sake::run::{Slice, Wait};
 use sake::session::{Advanced, Flow, Session, Started};
 use sake::trace::{self, Event};
@@ -29,7 +29,7 @@ fn text(bytes: &[u8]) -> String {
 /// 最後まで動かしたときの命令の数 (試験ごとに一度だけ数え、性質の各例へ引数で渡す)。
 fn whole_steps() -> u64 {
     let mut host = host(Behavior::default(), HEADLESS_DATA);
-    let outcome = run(&mut host, HEADLESS, Options::default());
+    let outcome = host.run(HEADLESS, Options::default());
     assert_eq!(outcome.end, End::Exited { code: HEADLESS_EXIT, exception: None });
     outcome.steps
 }
@@ -45,12 +45,12 @@ fn behavior(latency: u64, ignore: bool) -> Behavior {
 #[test]
 fn a_host_failure_and_a_hang_return_every_host_file() {
     let mut failing = host(Behavior { fail: Some(StorageError::Failed), ..Behavior::default() }, HEADLESS_DATA);
-    let outcome = run(&mut failing, HEADLESS, Options::default());
+    let outcome = failing.run(HEADLESS, Options::default());
     assert_eq!(outcome.end, End::Host(StorageError::Failed));
     assert_eq!(failing.open_files(), 0, "ホストの失敗で終わった後に開いたまま");
     let mut hung = host(Behavior::default(), HEADLESS_DATA);
     let options = Options { limits: Limits::DEFAULT.with_threads(1), ..Options::default() };
-    let outcome = run(&mut hung, HEADLESS, options);
+    let outcome = hung.run(HEADLESS, options);
     assert_eq!(outcome.end, End::Hung);
     assert_eq!(hung.open_files(), 0, "実行できるスレッドが無くて終わった後に開いたまま");
 }
@@ -62,7 +62,7 @@ fn a_step_limit_anywhere_returns_every_host_file() {
     proptest!(ProptestConfig { cases: 32, ..ProptestConfig::default() }, |(at in 0u64..1000, latency in 0u64..5_000_000, ignore in any::<bool>())| {
         let limit = 1u64.max(whole.wrapping_mul(at).wrapping_div(1000));
         let mut host = host(behavior(latency, ignore), HEADLESS_DATA);
-        let outcome = run(&mut host, HEADLESS, Options { step_limit: limit, ..Options::default() });
+        let outcome = host.run(HEADLESS, Options { step_limit: limit, ..Options::default() });
         prop_assert!(matches!(outcome.end, End::StepLimit | End::Exited { .. }), "{:?}", outcome.end);
         prop_assert_eq!(host.open_files(), 0);
     });
@@ -113,11 +113,11 @@ fn open_streams(host: &FakeHost) -> Vec<SoundStream> {
 /// 音声のシナリオを命令の上限でどこで止めても、開いた音の流れは全て閉じる。
 #[test]
 fn a_step_limit_anywhere_closes_every_sound_stream() {
-    let whole = run(&mut FakeHost::new(Behavior::default()), sake_testkit::AUDIO, Options::default()).steps;
+    let whole = FakeHost::new(Behavior::default()).run(sake_testkit::AUDIO, Options::default()).steps;
     proptest!(ProptestConfig { cases: 16, ..ProptestConfig::default() }, |(at in 0u64..1000)| {
         let limit = 1u64.max(whole.wrapping_mul(at).wrapping_div(1000));
         let mut host = FakeHost::new(Behavior::default());
-        let outcome = run(&mut host, sake_testkit::AUDIO, Options { step_limit: limit, ..Options::default() });
+        let outcome = host.run(sake_testkit::AUDIO, Options { step_limit: limit, ..Options::default() });
         prop_assert!(matches!(outcome.end, End::StepLimit | End::Exited { .. }), "{:?}", outcome.end);
         prop_assert_eq!(open_streams(&host), Vec::new());
     });
@@ -128,7 +128,7 @@ fn a_step_limit_anywhere_closes_every_sound_stream() {
 fn stopped_after_the_first_read() -> FakeHost {
     let stopped = |limit: u64| {
         let mut host = host(slow(), HEADLESS_DATA);
-        let outcome = run(&mut host, HEADLESS, Options { step_limit: limit, ..Options::default() });
+        let outcome = host.run(HEADLESS, Options { step_limit: limit, ..Options::default() });
         assert_eq!(outcome.end, End::StepLimit, "上限 {limit} で読み出しを出す前に終わった");
         host
     };
@@ -156,9 +156,9 @@ fn a_reused_host_does_not_give_an_old_completion_to_a_new_run() {
     let mut reused = stopped_after_the_first_read();
     let before = reused.stdout().len();
     reused.add_file("data.txt", &changed);
-    let outcome = run(&mut reused, HEADLESS, Options::default());
+    let outcome = reused.run(HEADLESS, Options::default());
     let mut fresh = host(slow(), &changed);
-    let expected = run(&mut fresh, HEADLESS, Options::default());
+    let expected = fresh.run(HEADLESS, Options::default());
     assert_eq!(outcome.end, expected.end);
     assert_eq!(text(&reused.stdout()[before..]), text(fresh.stdout()), "前の実行の読み出しの結果を受け取った");
     assert_eq!(reused.open_files(), 0);
