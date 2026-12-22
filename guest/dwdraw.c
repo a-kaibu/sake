@@ -266,8 +266,8 @@ void entry(void) {
         draw(SAMPLES[i].name, layout, 0, 0);
         release(layout);
     }
-    snapped();
     ranged();
+    snapped();
     put("dwdraw: done\r\n");
     ExitProcess(42);
 }
