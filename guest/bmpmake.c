@@ -75,7 +75,7 @@ static void made(const char *name, HBITMAP bitmap) {
     line(" selected", old != NULL);
     if (old != NULL && (LONG)at[1] <= SIDE) {
         clear();
-        BitBlt(canvas, 0, 0, SIDE, 3, other, 0, 0, SRCCOPY);
+        ANSWER(" copied", BitBlt(canvas, 0, 0, SIDE, 3, other, 0, 0, SRCCOPY));
         show(" pixels", 3);
         SelectObject(other, old);
     }
@@ -147,6 +147,11 @@ static void indirect(void) {
     bitmap.bits_pixel = 1;
     bitmap.bits = (LPVOID)mono;
     MADE("indirect.mono", CreateBitmapIndirect(&bitmap));
+    SetTextColor(canvas, 0x00112233u);
+    SetBkColor(canvas, 0x00AABBCCu);
+    MADE("indirect.mono.colored", CreateBitmapIndirect(&bitmap));
+    SetTextColor(canvas, 0);
+    SetBkColor(canvas, 0x00FFFFFFu);
     bitmap.width_bytes = 4;
     MADE("indirect.mono.wide", CreateBitmapIndirect(&bitmap));
     bitmap.width_bytes = 0;
