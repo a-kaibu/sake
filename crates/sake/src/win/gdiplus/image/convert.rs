@@ -128,7 +128,7 @@ const fn from_six(value: u8) -> u8 {
 ///
 /// 篩型で絞らない: 掛けて割るだけ
 #[flux_rs::spec(fn(u8, u8) -> u8)]
-fn premultiplied(value: u8, alpha: u8) -> u8 {
+pub(super) fn premultiplied(value: u8, alpha: u8) -> u8 {
     low_byte(u32::from(value).wrapping_mul(u32::from(alpha)).wrapping_add(127) / 255)
 }
 

@@ -42,6 +42,8 @@ fn the_compiler_and_both_runtime_paths_emit_the_same_block() {
         cpu.set_reg(Reg::Eax, u32::MAX);
         cpu.set_reg(Reg::Ecx, 1);
         cpu.sse.set_mxcsr(0x1FA0).unwrap();
+        // 53 ビットの精度 (他の精度の間に作るブロックは 80 ビットの形)。
+        cpu.fpu.set_control(0x027F);
         for mut translator in [direct(), eager()] {
             for _ in 0..2 {
                 same_for(&mut translator, &ram, cpu, None, 2);

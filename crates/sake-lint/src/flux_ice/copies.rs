@@ -10,6 +10,8 @@
 //!   止まった (build/acm.rs、build/dxfont.rs)。for 文と break で書く。
 //! - 組の形の閉包の filter の後に、組の形の閉包の map か fold を同じ行で続ける: 同じく projections.rs で止まった
 //!   (字の点を並べる、gdi32/text/draw.rs。成分の入れ替え、d3d9/validator/rules.rs)。for 文と if で書く。
+//! - 整数の範囲を閉包の filter で絞り、閉包の fold で畳む (`(0u16..4).filter(|rc| ..).fold(0, |up, rc| ..)`): 同じく projections.rs で
+//!   止まった (丸めの方向のビット、sake-wasm の effect/x87/extended.rs)。for 文と if で書く。
 //! - 組の中で借りた切れ端を配列の型紙で分ける (`let Some((tail, [0xCC, 0xCC])) = bytes.split_first_chunk::<9>()`、
 //!   `(Some(words), Some([UNTOUCHED, UNTOUCHED])) =>`): flux-refineck の type_env.rs が「unexpected type with free vars」で
 //!   止まった (build/dxfont.rs、build/d3d9.rs)。名前で受けて `==` で比べる。
@@ -30,6 +32,9 @@ pub(super) fn check(path: &str, text: &str, report: &mut Report) {
         }
         if filtered_tuples(line) {
             report.add(path, number, "組の形の閉包の filter の後に組の形の閉包の map か fold を続けると Flux が ICE で止まる (impossible case reached。for 文と if で書く)");
+        }
+        if folded_range(line) {
+            report.add(path, number, "整数の範囲を閉包の filter で絞って fold で畳むと Flux が ICE で止まる (impossible case reached。for 文と if で書く)");
         }
         if nested_slice(line) {
             report.add(path, number, "組の中で借りた切れ端を配列の型紙で分けると Flux が ICE で止まる (unexpected type with free vars。名前で受けて == で比べる)");
@@ -54,6 +59,11 @@ fn skipped_then_taken(line: &str) -> bool {
 /// 組の形の閉包の filter の後に、組の形の閉包の map か fold を続ける行か。変数へ直に付く filter は `Option` のもので、止まらない。
 fn filtered_tuples(line: &str) -> bool {
     line.split_once(".filter(|(").is_some_and(|(from, rest)| from.ends_with(')') && (rest.contains(".map(|(") || rest.contains(".fold(")))
+}
+
+/// 整数の範囲を閉包の filter で絞り、同じ行で fold で畳む行か。
+fn folded_range(line: &str) -> bool {
+    line.split_once(").filter(|").is_some_and(|(from, rest)| from.rsplit_once('(').is_some_and(|(_, range)| range.contains("..")) && rest.contains(".fold("))
 }
 
 /// 組の中の借りた切れ端を配列の型紙で分ける行か。
@@ -156,6 +166,7 @@ fn clones_only(attrs: &[Attribute]) -> bool {
 const CLONED: &str = "\n#[derive(Clone, Debug)]\nenum Broken {\n    Text((i64, i64), Vec<u8>),\n}\n";
 const SKIPPED: &str = "\nfn broken(text: &str) -> Vec<&str> { text.lines().skip_while(|line| *line != \"a\").skip(1).collect() }\n";
 const FOLDED: &str = "\nfn broken(rows: &[(u32, u32)]) -> u32 { rows.iter().filter(|(a, _)| *a != 0).fold(0, |sum, (_, b)| sum | b) }\n";
+const RANGED: &str = "\nfn broken(set: u8) -> u8 { (0u8..8).filter(|mm| set & bit(*mm) != 0).fold(0, |sum, mm| sum | mm) }\n";
 const SLICED: &str = "\nfn broken(bytes: &[u8]) -> bool {\n    let Some((_, [0xCC, 0xCC])) = bytes.split_first_chunk::<9>() else { return false };\n    true\n}\n";
 const NUMBERED: &str = "\n#[flux_rs::spec(fn(u32) -> Option<[u32; 76]>)]\nfn broken(at: u32) -> Option<[u32; CAPS]> { None }\n";
 
@@ -179,6 +190,11 @@ pub(super) fn folded(repo: &mut crate::Repo) {
     repo.append("crates/sake/src/win/d3d9/validator/rules.rs", FOLDED);
 }
 
+/// 自己試験: MM の番号の範囲を filter と fold で畳む。
+pub(super) fn ranged(repo: &mut crate::Repo) {
+    repo.append("crates/sake-wasm/src/tier/mmx.rs", RANGED);
+}
+
 /// 自己試験: TEXTMETRICA の終わりを配列の型紙で分ける。
 pub(super) fn nested(repo: &mut crate::Repo) {
     repo.append("crates/sake/build/dxfont.rs", SLICED);
@@ -191,7 +207,7 @@ pub(super) fn numbered(repo: &mut crate::Repo) {
 
 #[cfg(test)]
 mod tests {
-    use super::{CLONED, FOLDED, NUMBERED, SKIPPED, SLICED, check};
+    use super::{CLONED, FOLDED, NUMBERED, RANGED, SKIPPED, SLICED, check};
     use crate::Report;
 
     #[test]
@@ -201,7 +217,7 @@ mod tests {
             check("sample.rs", text, &mut report);
             report.findings.len()
         };
-        for broken in [CLONED, FOLDED, NUMBERED, SKIPPED, SLICED] {
+        for broken in [CLONED, FOLDED, NUMBERED, RANGED, SKIPPED, SLICED] {
             assert_eq!(count(broken), 1, "{broken}");
         }
         assert_eq!(count(&CLONED.replace("Clone, ", "Clone, Copy, ")), 0);
@@ -209,6 +225,7 @@ mod tests {
         assert_eq!(count(&CLONED.replace("(i64, i64)", "Option<(i64, i64)>")), 0);
         assert_eq!(count(&SKIPPED.replace(".skip(1)", "")), 0);
         assert_eq!(count(&FOLDED.replace(".filter(|(a, _)| *a != 0)", "")), 0);
+        assert_eq!(count(&RANGED.replace(".fold(0, |sum, mm| sum | mm)", ".count()")), 0);
         assert_eq!(count("fn ok() { written.filter(|(_, flags)| *flags == 1).map(|(lazy, _)| lazy) }"), 0);
         assert_eq!(count("#[flux_rs::spec(fn([u32; 7], [u8; _]))]\nfn ok(a: [u32; 7], b: [u8; LEN]) {}"), 0);
         assert_eq!(count(&SLICED.replace("[0xCC, 0xCC]", "past")), 0);
