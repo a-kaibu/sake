@@ -1,0 +1,15 @@
+createend: start
+class=0x00000001
+first.plain made=0x00000001 error=0x000004d2 active=0x00000000
+alone.plain made=0x00000001 error=0x000004d2 active=0x00000000
+alone.child made=0x00000001 error=0x00000000 active=0x00000000
+alone.focus made=0x00000001 error=0x000004d2 active=0x00000001
+alone.focus.again made=0x00000001 error=0x000004d2 active=0x00000001
+popup.alone.plain made=0x00000001 error=0x000004d2 active=0x00000000
+beside.other made=0x00000001 error=0x000004d2 active=0x00000000
+beside.plain made=0x00000001 error=0x000004d2 active=0x00000000
+beside.child made=0x00000001 error=0x000004d2 active=0x00000000
+beside.focus made=0x00000001 error=0x000004d2 active=0x00000001
+active.other made=0x00000001 error=0x000004d2 active=0x00000001
+active.plain made=0x00000001 error=0x000004d2 active=0x00000000
+createend: exit

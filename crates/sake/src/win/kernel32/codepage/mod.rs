@@ -751,6 +751,18 @@ pub(crate) fn wide(bytes: &[u8], code_page: CodePage) -> Option<Vec<u16>> {
     }
 }
 
+/// SHIFTJIS_CHARSET のフォントで描くか測るバイト列を UTF-16 にする (文字が無い列は MultiByteToWideChar の置き換えの文字)。
+///
+/// # 契約
+/// - 拒む: なし (置き換える変換は全ての列に文字を返す)。変換が失敗したと答えれば `None`
+/// - 後: 932 の旗の無い MultiByteToWideChar と同じ文字 (文字の無い組は U+30FB) @test(sake::guests strikes::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
+#[flux_rs::spec(fn(&[u8]) -> Option<Vec<u16>>)]
+pub(crate) fn drawn_japanese(bytes: &[u8]) -> Option<Vec<u16>> {
+    cp932::decode(bytes, Invalid::Replace).ok()
+}
+
 /// UTF-16 の文字列を既定の ANSI コードページ `code_page` のバイトにする。
 ///
 /// # 契約

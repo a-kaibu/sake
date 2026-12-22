@@ -8,7 +8,6 @@
 
 pub(super) mod security;
 
-pub(super) use self::security::plain_security;
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};

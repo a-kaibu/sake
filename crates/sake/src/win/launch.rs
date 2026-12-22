@@ -83,10 +83,13 @@ impl Windows {
         self.core.image_size = image.size();
         self.core.image_exports = core::mem::take(&mut image.exports);
         // ユーザーモードだけで済む kernel32 の関数を持つ DLL は、どの import を結ぶより先に読む。
+        let needed = self.beside_exe_imports(&image.imports);
+        self.core.modules.reserve_exact(needed.len().saturating_add(1));
         self.load_library(env, userland::USERLAND, &mut Vec::new())?;
-        for module in &self.beside_exe_imports(&image.imports) {
+        for module in &needed {
             self.load_library(env, module, &mut Vec::new())?;
         }
+        self.number_placed(std::iter::once(userland::USERLAND).chain(needed.iter().map(String::as_str)))?;
         let placed = self.place_image(env, image)?;
         let base = placed.base;
         self.core.image_base = base.get();
