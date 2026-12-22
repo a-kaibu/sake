@@ -5526,8 +5526,155 @@ verified = ["dcstate.golden: unrealize.brush, unrealize.stock, unrealize.null, u
 
 [[api]]
 module = "gdiplus"
+name = "GdipCloneMatrix"
+contract = "同じ要素の新しい行列を作ってポインタを書き Ok。行列か出力先が NULL なら InvalidParameter で出力先に触れない。"
+unsupported = ["GdiplusCase::MatricesRunOut", "GdiplusCase::UnknownMatrix"]
+verified = ["gdipmat.golden: clone, clone.null, clone.null_out, untouched"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCreateMatrix"
+contract = "起動していなければ GdiplusNotInitialized (18)、出力先が NULL なら InvalidParameter (2)、他は恒等の行列を作ってポインタを書き Ok (0)。最後のエラーは変えない。"
+unsupported = ["GdiplusCase::MatricesRunOut"]
+verified = ["gdipmat.golden: create, create.null"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCreateMatrix2"
+contract = "六つの要素 (m11, m12, m21, m22, dx, dy) の行列を作ってポインタを書き Ok。要素のビットは NaN でも変えない。起動していなければ GdiplusNotInitialized、出力先が NULL なら InvalidParameter。"
+unsupported = ["GdiplusCase::MatricesRunOut"]
+verified = ["gdipmat.golden: create2, create2.null, m0 elements, m21 elements"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCreateMatrix3"
+contract = "REAL の長方形 (x, y, 幅, 高さ) の左上・右上・左下を三点へ移す行列を作る。行列式は ((x + 幅) (y + 高さ) - x y) - (y 幅 + x 高さ) で、大きさが 2^-23 より小さければ出力先へ NULL を書いて OutOfMemory (3)。起動していなければ GdiplusNotInitialized、どれかが NULL なら InvalidParameter で出力先に触れない。"
+unsupported = ["GdiplusCase::MatricesRunOut"]
+verified = ["gdipmat.golden: create3, create3.null_rect, create3.null_points, create3.null_out, rect"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCreateMatrix3I"
+contract = "GdipCreateMatrix3 と同じ。INT の長方形と三点を最も近い REAL に直してから計算する。"
+unsupported = ["GdiplusCase::MatricesRunOut"]
+verified = ["gdipmat.golden: create3i, create3i.null_rect, create3i.null_points, create3i.null_out, rect_i"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipDeleteMatrix"
+contract = "行列を消して Ok。NULL なら InvalidParameter。"
+unsupported = ["GdiplusCase::UnknownMatrix"]
+verified = ["gdipmat.golden: delete, delete.null"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetMatrixElements"
+contract = "m11, m12, m21, m22, dx, dy の順に六つの REAL を書いて Ok。行列か出力先が NULL なら InvalidParameter。"
+unsupported = ["GdiplusCase::UnknownMatrix"]
+verified = ["gdipmat.golden: get.null, get.null_out, m4 elements"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipInvertMatrix"
+contract = "恒等とされる行列はそのまま、他は余因子に行列式の逆数を掛けた逆にして Ok。NULL か、行列式が 0 か、逆の要素に有限でないものがあれば InvalidParameter で変えない。"
+unsupported = ["GdiplusCase::UnknownMatrix"]
+verified = ["gdipmat.golden: m4 invert, m7 invert, m12 invert, m13 invert, invert.null"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipIsMatrixEqual"
+contract = "同じポインタか、六つの要素が全て数として等しければ 1、他は 0 を書いて Ok。許容の幅は無く、0 と -0 は等しく、NaN は等しくない。どれかが NULL なら InvalidParameter。"
+unsupported = ["GdiplusCase::UnknownMatrix"]
+verified = ["gdipmat.golden: m0 equal, near, nan.self.answer, nan.clone.answer, nan.payload.answer, one.nan.answer, equal.null, equal.null_other, equal.null_out, answer.untouched"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipIsMatrixIdentity"
+contract = "点の変換で恒等とみなす行列 (せん断と、倍率の 1 との差が許容の幅より小さく、移動がちょうど 0) なら 1、他は 0 を書いて Ok。行列か出力先が NULL なら InvalidParameter。"
+unsupported = ["GdiplusCase::UnknownMatrix"]
+verified = ["gdipmat.golden: m0 identity, m16 identity, m19 identity, near, identity.null, identity.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipIsMatrixInvertible"
+contract = "GdipInvertMatrix が逆にできる行列なら 1、他は 0 を書いて Ok。行列か出力先が NULL なら InvalidParameter。"
+unsupported = ["GdiplusCase::UnknownMatrix"]
+verified = ["gdipmat.golden: m4 invertible, m7 invertible, m13 invertible, invertible.null, invertible.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipMultiplyMatrix"
+contract = "順が 0 (前) なら 掛ける行列 × 行列、1 (後) なら 行列 × 掛ける行列 にして Ok。積は単精度で (a b + c d) + e の順に丸める。どちらかが NULL なら InvalidParameter、同じ行列を掛けると順によらず ObjectBusy (4)、他の順は InvalidParameter で、どれも行列を変えない。"
+unsupported = ["GdiplusCase::UnknownMatrix"]
+verified = ["gdipmat.golden: m4 prepend, m4 append, multiply.null, multiply.null_by, multiply.order2, multiply.order_negative, multiply.self, multiply.self_order2, multiply.null_order2, squared"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipRotateMatrix"
+contract = "度の回転を前か後に掛けて Ok。弧度は単精度の π/180 との積、sin と cos は x87 の FSINCOS を倍精度を経て単精度に丸めた値で、弧度の大きさが 2^63 以上なら先に π × 2^62 で割った余り (FPREM1) にする。無限大と NaN の角は全ての係数が NaN。行列が NULL か順が 0 でも 1 でもなければ InvalidParameter で変えない。"
+unsupported = ["GdiplusCase::UnknownMatrix"]
+verified = ["gdipmat.golden: m4 rotate, angle, rotate.null, rotate.order2"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipScaleMatrix"
+contract = "拡大を前か後に掛けて Ok。行列が NULL か順が 0 でも 1 でもなければ InvalidParameter で変えない。"
+unsupported = ["GdiplusCase::UnknownMatrix"]
+verified = ["gdipmat.golden: m4 scale, scale.null, scale.order2, after_orders"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipSetMatrixElements"
+contract = "行列の六つの要素を替えて Ok。NULL の行列なら InvalidParameter。"
+unsupported = ["GdiplusCase::UnknownMatrix"]
+verified = ["gdipmat.golden: set, set.null, after_set"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipShearMatrix"
+contract = "せん断を前か後に掛けて Ok。行列が NULL か順が 0 でも 1 でもなければ InvalidParameter で変えない。"
+unsupported = ["GdiplusCase::UnknownMatrix"]
+verified = ["gdipmat.golden: m4 shear, shear.null, shear.order2"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipTransformMatrixPoints"
+contract = "REAL の点を変換して Ok。行列の種類 (係数の大きさの最大の 0x3a1c4000 倍より小さいせん断は 0、1 との差が 0x3a1c4000 より小さい倍率は 1 とみなす) ごとに、恒等は触れず、移動は足すだけ、拡大は二つの係数だけで計算する。行列か点が NULL か数が 0 以下なら InvalidParameter。"
+unsupported = ["GdiplusCase::UnknownMatrix"]
+verified = ["gdipmat.golden: m4 points, m16 points, m18 points, points.null, points.null_points, points.zero, points.negative, points.untouched"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipTransformMatrixPointsI"
+contract = "INT の点を REAL に直し、GdipTransformMatrixPoints と同じ式で変換し、単精度で 0.5 を足して負の無限大の方向へ丸めて書く。NaN と 32 ビットに入らない値は 0x80000000。数が負なら他の引数によらず OutOfMemory、点が NULL で数が正なら読むところでゲストのメモリ例外、行列が NULL か数が 0 なら InvalidParameter。"
+unsupported = ["GdiplusCase::ManyPoints", "GdiplusCase::UnknownMatrix"]
+verified = ["gdipmat.golden: m4 points_i, round, points_i.null, points_i.null_zero, points_i.null_negative, points_i.none_negative, points_i.zero, points_i.negative"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipTranslateMatrix"
+contract = "移動を前か後に掛けて Ok。後なら移動の要素に足すだけ。行列が NULL か順が 0 でも 1 でもなければ InvalidParameter で変えない。"
+unsupported = ["GdiplusCase::UnknownMatrix"]
+verified = ["gdipmat.golden: m4 translate, translate.null, translate.order2, translate.order_negative"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipVectorTransformMatrixPoints"
+contract = "REAL のベクトルを、移動を加えずに四つの係数で変換して Ok。恒等とされる行列なら触れない。行列か点が NULL か数が 0 以下なら InvalidParameter。"
+unsupported = ["GdiplusCase::UnknownMatrix"]
+verified = ["gdipmat.golden: m4 vectors, m16 vectors, vectors.null, vectors.null_points, vectors.zero, vectors.negative"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipVectorTransformMatrixPointsI"
+contract = "INT のベクトルを REAL に直して GdipVectorTransformMatrixPoints と同じ式で変換し、GdipTransformMatrixPointsI と同じく丸める。行列か点が NULL か数が 0 以下なら InvalidParameter。"
+unsupported = ["GdiplusCase::ManyPoints", "GdiplusCase::UnknownMatrix"]
+verified = ["gdipmat.golden: m4 vectors_i, vectors_i.null, vectors_i.null_points, vectors_i.zero, vectors_i.negative"]
+
+[[api]]
+module = "gdiplus"
 name = "GdiplusShutdown"
-contract = "起動の数を一つ減らす (0 の印でも)。最後のエラーは変えない。"
+contract = "起動の数を一つ減らし (0 の印でも)、0 になれば渡した物を全て消す。最後のエラーは変えない。"
 unsupported = ["GdiplusCase::NotRunning", "GdiplusCase::UnknownToken"]
 verified = ["gdipstart.golden: zero.running, third.stopped, second.stopped, first.stopped, restart.stopped, zero.stopped, no_codecs_first.stopped"]
 
