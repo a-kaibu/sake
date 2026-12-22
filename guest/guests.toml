@@ -3812,6 +3812,14 @@ about = "Direct3D 7 の HAL と RGB の装置で、同じ大きさのテクス�
 golden = true
 
 [[guest]]
+name = "exportsd2d"
+about = "d2d1.dll が export する名前を全て書くゲスト (`guest/exportsd2d.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
+
+[[guest]]
 name = "exportsdi"
 about = "dinput.dll・dinput8.dll が export する名前を全て書くゲスト (`guest/exportsdi.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
 golden = true

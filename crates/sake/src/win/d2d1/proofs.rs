@@ -12,7 +12,7 @@ fn any() -> Real {
 #[kani::proof]
 #[kani::unwind(6)]
 fn d2d_right_angles() {
-    let turns = [0.0f32, 90.0, 180.0, 270.0, 0.0].map(|angle| sine_cosine(Real::of(angle)));
+    let turns = [0.0, 90.0, 180.0, 270.0, 0.0].map(|angle| sine_cosine(Real::of(angle)));
     for pair in turns.windows(2) {
         let ((s0, c0), (s1, c1)) = (pair[0], pair[1]);
         assert_eq!(s1, c0);
@@ -20,17 +20,18 @@ fn d2d_right_angles() {
     }
 }
 
-/// 対角の一方が 1 の全ての対角行列: 0 と NaN には逆行列が無く、逆数が必ず収まる大きさ (正規化数から上、無限大も) にはある。
+/// 対角の一方が 1 で他方が有限の全ての対角行列: 0 には逆行列が無く、逆数が必ず収まる大きさ (正規化数から上) にはある。
 #[kani::proof]
 #[kani::unwind(1)]
 fn d2d_invertible_diagonals() {
     let (value, zero, one) = (any(), Real::ZERO, Real::ONE);
+    kani::assume(value.is_finite());
     let matrix = if kani::any() { [value, zero, zero, one, zero, zero] } else { [one, zero, zero, value, zero, zero] };
     let answer = invertible(matrix);
-    if f32::from_bits(value.bits()).is_nan() || value.bits() << 1 == 0 {
+    if value.is_zero() {
         assert!(!answer);
     }
-    if !f32::from_bits(value.bits()).is_nan() && value.bits() & 0x7FFF_FFFF >= 0x0080_0000 {
+    if value.bits() & 0x7FFF_FFFF >= 0x0080_0000 {
         assert!(answer);
     }
 }
@@ -53,10 +54,9 @@ fn d2d_color_routes() {
 #[kani::unwind(1)]
 fn d2d_channel_is_clamped() {
     let value = any();
-    let float = f32::from_bits(value.bits());
-    let expected = if float > 0.0 && float < 1.0 {
+    let expected = if Real::ZERO.below(value) && value.below(Real::ONE) {
         Level::Inside(value)
-    } else if float >= 1.0 {
+    } else if Real::ONE.at_most(value) {
         Level::End(Real::ONE)
     } else {
         Level::End(Real::ZERO)

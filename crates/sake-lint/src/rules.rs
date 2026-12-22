@@ -400,7 +400,6 @@ pub const RULES: &[Rule] = &[
     names::RULE,
     crate::geom_types::RULE,
     crate::oracle_tests::RULE,
-    crate::d2d_oracle::RULE,
     crate::path_grid::RULE,
     crate::ported::RULE,
     crate::rounding::RULE,

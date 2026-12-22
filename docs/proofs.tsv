@@ -81,7 +81,7 @@ crt_setmbcp_unsupported_matches_the_pair	64	CrtUnsupported の _setmbcp の記�
 cursor_image_parts	1	白黒と 16 色と 256 色、幅と高さがそれぞれ 0 から 255 の全ての DIB
 d2d_channel_is_clamped	1	全ての値
 d2d_color_routes	1	全ての番号の組
-d2d_invertible_diagonals	1	一方の対角が 1 の対角行列の全ての値
+d2d_invertible_diagonals	1	一方の対角が 1 の対角行列の、有限の全ての値
 d2d_right_angles	6	0・90・180・270 度と一回り
 d3d8_adapter_answers	90	任意の 32 ビットの装置の種類・形式・標本の数
 d3d8_back_counts	1	任意の数と任意の表への出し方

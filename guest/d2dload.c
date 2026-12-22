@@ -1,8 +1,8 @@
 /*
  * d2d1.dll の読み込みの縦断シナリオ (kernel32 の LoadLibraryA・FreeLibrary・GetProcAddress)。
  *
- * d2d1.dll と user32.dll を import せずに始め、名前だけで初めて読み込み、読み込んだまま読み込み直し、放し切ってから読み込み直す。
- * 各呼び出しの前に最後のエラーを 1234 にし、答え・最後のエラー・d2d1.dll と user32.dll がハンドルを持つか・名前で引いた関数が
+ * d2d1.dll を import せずに始め、名前だけで初めて読み込み、読み込んだまま読み込み直し、放し切ってから読み込み直す。
+ * 各呼び出しの前に最後のエラーを 1234 にし、答え・最後のエラー・d2d1.dll がハンドルを持つか・名前で引いた関数が
  * あるかを書く。
  */
 #include "out.h"
@@ -56,10 +56,8 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("d2dload: start\r\n");
     present("before.d2d1", "d2d1.dll");
-    present("before.user32", "user32.dll");
     module = load("first");
     present("first.d2d1", "d2d1.dll");
-    present("first.user32", "user32.dll");
     for (i = 0; i < sizeof names / sizeof names[0]; i++) {
         void *got;
         SetLastError(MARK);

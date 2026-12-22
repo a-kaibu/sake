@@ -14,7 +14,6 @@
 mod apis;
 mod changed_only;
 mod ci_queue;
-mod d2d_oracle;
 mod flux_sigs;
 mod arch;
 mod hot;

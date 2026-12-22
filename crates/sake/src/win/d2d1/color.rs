@@ -50,7 +50,7 @@ pub(super) enum Level {
 /// # 契約
 /// - 後: 0 より大きく 1 より小さい値はそのまま [`Level::Inside`]、1 以上は 1、他は 0 の [`Level::End`] @kani(d2d_channel_is_clamped)
 #[flux_rs::spec(fn(Real) -> Level)]
-pub(super) fn clamped(value: Real) -> Level {
+pub(super) const fn clamped(value: Real) -> Level {
     if !Real::ZERO.below(value) {
         Level::End(Real::ZERO)
     } else if value.below(Real::ONE) {
