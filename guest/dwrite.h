@@ -5,7 +5,7 @@
 #ifndef SAKE_GUEST_DWRITE_H
 #define SAKE_GUEST_DWRITE_H
 
-#include "seh.h"
+#include "sehseen.h"
 
 int _fltused = 0;
 
@@ -130,7 +130,7 @@ static inline int __cdecl on_raise(ExceptionRecord *record, Registration *frame,
         return CONTINUE_SEARCH;
     }
     raised = record->code;
-    RtlUnwind(frame, NULL, record, 0);
+    unwind_to(frame, record, 0);
     resume_at(frame);
 }
 
