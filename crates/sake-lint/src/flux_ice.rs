@@ -118,6 +118,7 @@
 //!   (`self.moved(Travel { x: to.x.wrapping_sub(self.at.x), .. }); self.at = to;`): flux-refineck の place_ty.rs が
 //!   「cannot unfold in `NoUnfold` mode」か「invalid field projection」で止まった (ホストのポインタの動き、
 //!   user32/input/pointer.rs)。欄を先に変数へ読む。
+//! - if の合流で止まる形は `joins` に書いた。
 //! - 借りた値の欄へ、`Some` の中身を型紙で選んだ真偽値を直に書く (`cur.stack_based = matches!(base, Some(Reg::Esp | Reg::Ebp));`):
 //!   止まらないが、前の分かれ道の全ての組を場合分けして解き、メモリを 10 GB 使う (ModRM の読み取り、sake-cpu の decode.rs。
 //!   CI の runner が途中で落ちた。PR #254)。名前のある関数の戻り値を書く。
@@ -133,6 +134,7 @@ mod carried;
 mod chains;
 mod copies;
 mod guards;
+mod joins;
 mod loops;
 mod lending;
 mod lines;
@@ -343,19 +345,26 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
     }
 }
 
-/// 一つのファイルの、Flux が止まる書き方。`fluxed` は、crate を cargo flux が検査するか。
-fn one_file(path: &str, text: &str, fluxed: bool, report: &mut Report) {
+/// 一つのファイルを部分の規則へ渡す。`fluxed` は、crate を cargo flux が検査するか。
+fn parsed(path: &str, text: &str, fluxed: bool, report: &mut Report) {
     guards::check(path, text, report);
     // cargo flux が見るのは印のある crate の、試験でない所だけ。
     if fluxed && !path.ends_with("/tests.rs") {
         copies::check(path, text, report);
+        chains::chosen_then_mapped(path, &text.lines().collect::<Vec<_>>(), report);
         for (at, _) in text.lines().enumerate().filter(|(_, line)| line.contains(") -> Result<impl ")) {
             report.add(path, at.saturating_add(1), "繰り返しを Result に入れて返すと Flux が ICE で止まる (impossible case reached。集めた Vec を返す)");
         }
     }
     lending::check(path, text, report);
+    joins::check(path, text, report);
     opaque::check(path, text, report);
     carried::check(path, text, report);
+}
+
+/// 一つのファイルの、Flux が止まる書き方。`fluxed` は、crate を cargo flux が検査するか。
+fn one_file(path: &str, text: &str, fluxed: bool, report: &mut Report) {
+    parsed(path, text, fluxed, report);
     let lines: Vec<&str> = text.lines().collect();
     calls::check(path, text, report);
     chains::check(path, &lines, report);
@@ -483,7 +492,7 @@ fn inclusive_range_get(line: &str) -> bool {
 pub(crate) const RULE: Rule = Rule {
     id: "flux-ice",
     kind: crate::Kind::Structure,
-    about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す、? で抜ける呼び出しへの match を入れ直す、組を並べる trait object の繰り返しを渡す、借りた中身を条件付きの腕で写す、同じ値の欄や複数の列挙子のガードを合流させる、欄の値を比べる型紙と条件付きの腕を並べる、列挙子を束ねる Some の腕と条件付きの None の腕を並べる、組の形の閉包の filter の後に組の参照の形の閉包の map や all を続ける、split で分けた文字列に閉包の filter を続ける、スライスの get に ..= の範囲を渡す、借りたスライスを配列の形で分ける、match の腕で組の配列の for 文に for 文を入れ子にする、他の crate から FXSAVE の像を読み込む結果を ? や .ok() で読む、注釈の中に impl Trait を書く、注釈の配列の長さに定数の名前を書く、match の腕の型紙で残りを名前に束ねる、篩型の注釈の参照に寿命を書く、関数の引数に閉包の trait object を取る、filter の次の行に filter_map を続ける、表の値に外を持ち込む閉包の filter を付けて返す、引数の閉包を参照で and_then に渡す、整数を並べる trait object の繰り返しを回す、同じ関数の名前を一つの呼び出しの二つの引数に渡す、組を直に持つ型へ Clone だけを導く、skip_while の後に take_while か skip を続ける、組の中で借りた切れ端を配列の型紙で分ける、注釈の配列の長さを数字で書く、self を可変で借りる方法の引数で self の欄を読んだ後で self の欄へ書く、スライスを chunk_by で分けて for で回す、欄の Some を次の行の条件と分けた後に同じ欄へ入れる) と、解く条件が膨らむ書き方 (外の変数を進めながら借りを返す閉包、Some の中身を型紙で選んだ真偽値を直に欄へ書く) を書かない",
+    about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す、? で抜ける呼び出しへの match を入れ直す、組を並べる trait object の繰り返しを渡す、借りた中身を条件付きの腕で写す、同じ値の欄や複数の列挙子のガードを合流させる、欄の値を比べる型紙と条件付きの腕を並べる、列挙子を束ねる Some の腕と条件付きの None の腕を並べる、組の形の閉包の filter の後に組の参照の形の閉包の map や all を続ける、split で分けた文字列に閉包の filter を続ける、スライスの get に ..= の範囲を渡す、借りたスライスを配列の形で分ける、match の腕で組の配列の for 文に for 文を入れ子にする、他の crate から FXSAVE の像を読み込む結果を ? や .ok() で読む、注釈の中に impl Trait を書く、注釈の配列の長さに定数の名前を書く、match の腕の型紙で残りを名前に束ねる、篩型の注釈の参照に寿命を書く、関数の引数に閉包の trait object を取る、filter の次の行に filter_map を続ける、表の値に外を持ち込む閉包の filter を付けて返す、引数の閉包を参照で and_then に渡す、整数を並べる trait object の繰り返しを回す、同じ関数の名前を一つの呼び出しの二つの引数に渡す、組を直に持つ型へ Clone だけを導く、skip_while の後に take_while か skip を続ける、組の中で借りた切れ端を配列の型紙で分ける、注釈の配列の長さを数字で書く、self を可変で借りる方法の引数で self の欄を読んだ後で self の欄へ書く、スライスを chunk_by で分けて for で回す、欄の Some を次の行の条件と分けた後に同じ欄へ入れる、借りた値の欄を if let で分けて中で貸し手を使う、if と else の値の組の列挙子の引数で ? を使う) と、解く条件が膨らむ書き方 (外の変数を進めながら借りを返す閉包、Some の中身を型紙で選んだ真偽値を直に欄へ書く) を書かない",
     check: flux_ice,
     breaks: self::breaks::BREAKS,
 };

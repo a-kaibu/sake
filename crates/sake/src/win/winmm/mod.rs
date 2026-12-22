@@ -13,12 +13,19 @@ pub mod errortext;
 mod mcitext;
 pub mod joystick;
 pub mod mci;
+mod mcicode;
+mod mcicommand;
 pub mod mcimovie;
+mod mcistring;
+pub(in crate::win) mod mciwave;
+mod mciwords;
 pub mod mixer;
 mod movie;
 pub mod mmio;
 mod needs;
 pub mod timer;
+mod volume;
+mod waveinfo;
 pub mod wasapi;
 
 #[cfg(kani)]
@@ -56,6 +63,8 @@ pub enum Notify {
 pub struct Wave {
     /// 仮想の装置。
     pub device: Device,
+    /// 開いたときの先 (番号 0 か WAVE_MAPPER)。
+    route: waveinfo::Route,
     /// 通知の仕方。
     pub notify: Notify,
     /// 通知のスレッド。
@@ -83,10 +92,14 @@ pub struct Winmm {
     pub mci: mci::Mci,
     /// 動画の装置 ([`mcimovie`])。
     pub movies: mcimovie::Movies,
+    /// WAVE の装置 ([`mciwave`])。
+    pub(in crate::win) decks: mciwave::WaveDecks,
     /// ミキサー ([`mixer`])。
     pub mixers: mixer::Mixers,
     /// メモリの上の RIFF のファイル ([`mmio`])。
     pub mmio: mmio::Mmio,
+    /// プロセスの音の大きさ ([`volume`])。
+    loudness: volume::Loudness,
     /// 音の終端と WASAPI ([`wasapi`])。
     pub audio: wasapi::Audio,
     /// 次の HWAVEOUT。
@@ -117,7 +130,15 @@ impl Winmm {
     /// - 後: 開いた装置もサービスも無く、次の HWAVEOUT が初めの値の状態 @test(the_audio_scenario_matches_windows)
     #[must_use]
     pub fn new(speakers: crate::run::Speakers) -> Winmm {
-        Winmm { speakers, waves: BTreeMap::new(), services: BTreeMap::new(), timers: timer::Timers::default(), mci: mci::Mci::default(), movies: mcimovie::Movies::default(), mixers: mixer::Mixers::default(), mmio: mmio::Mmio::default(), audio: wasapi::Audio::default(), next: 0, counted: false }
+        Winmm { speakers, waves: BTreeMap::new(), services: BTreeMap::new(), timers: timer::Timers::default(), mci: mci::Mci::default(), movies: mcimovie::Movies::default(), audio: wasapi::Audio::default(), counted: false, decks: mciwave::WaveDecks::default(), mixers: mixer::Mixers::default(), mmio: mmio::Mmio::default(), loudness: volume::Loudness::default(), next: 0 }
+    }
+
+    /// 開いている HWAVEOUT があるか。
+    ///
+    /// # 契約
+    /// - 後: 閉じていない装置が一つでもあれば真 @test(sake::guests waveinfo::the_default_host_matches_windows)
+    fn any_open(&self) -> bool {
+        self.waves.values().any(|wave| !wave.closed)
     }
 
     /// 装置の数を尋ねる。装置をまだ数えても開いてもいなかったかを答える。
@@ -158,15 +179,17 @@ impl DllState for Winmm {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Winmm`] の [`crate::win::api::Dll::tables`])。win/winmm/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 8] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 10] = [
     &api::APIS,
     &errortext::APIS,
     &joystick::APIS,
     &mci::APIS,
-    &mcimovie::APIS,
+    &mcicommand::APIS,
+    &mcistring::APIS,
     &mixer::APIS,
     &mmio::APIS,
     &timer::APIS,
+    &waveinfo::APIS,
 ];
 
 impl crate::win::ctx::SetsLastError for Winmm {}
