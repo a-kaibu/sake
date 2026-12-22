@@ -55,7 +55,7 @@ fi
 cargo_profile=(--config 'profile.test.package.sake-guestbuild.debug="line-tables-only"')
 
 if [[ "$part" != lint ]]; then
-    # 機械のフォント (リポジトリに入れない msgothic.ttc) を target/fonts に置く (システムのフォントの層が読む)。
+    # 機械のフォント (リポジトリに入れない msgothic.ttc と meiryo.ttc) を target/fonts に置く (システムのフォントの層が読む)。
     scripts/ci/fonts.sh
     # 本物の Linux と比べる試験 (crates/sake-linux/tests/native.rs) は、musl を結合したゲストを rustc で作る。
     if grep -q '^sake-linux::native ' "$listed"; then

@@ -521,6 +521,15 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 
 - GetUserDefaultUILanguage・GetSystemDefaultUILanguage・GetSystemDefaultLangID は三つとも 0x0411 を返し、最後のエラーを変えない。英語版の CI の値は guest/uilang.golden (CI の Windows で取る)。
 
+## 番地の値の待ち (guest/waitaddr.golden、CI の Windows (windows-2025)、2026-12-22)
+
+- WaitOnAddress・WakeByAddressSingle・WakeByAddressAll は kernelbase (api-ms-win-core-synch-l1-2-0) だけが書き出す。kernel32 からの GetProcAddress は NULL と 127。
+- 大きさは 1・2・4・8 だけで、他は番地に触れずに FALSE と 87。境界に合わない番地も待てる。値が違えば待たずに TRUE、時間切れは FALSE と 1460。TRUE は最後のエラーを変えない。
+- 起こされれば値が変わっていなくても TRUE。値が変わっただけでは起きない。起こす側は番地に触れず (NULL でもよい)、待つスレッドの無いときに起こした分は残らない。WakeByAddressSingle は先に待ったスレッドから起こす。
+- 起きるのは同じ番地を待つスレッドだけで、待つ大きさは関わらない (隣のバイトを待つスレッドは起きない)。
+- 8 バイトの値は LOCK CMPXCHG8B で読むので、書けない番地では書くアクセス違反 (4 バイトは読むだけのページで待てる)。
+- 読めない番地で抜けると、ntdll の待つスレッドの列に消えたスタックの記録が残り、同じ列 (番地 32 バイトごと) の後の呼び出しは終わらないことがある。sake は列に加える前に値を読むので残らない。
+
 ## 空の名前・根を消す・探す順 (guest/mmiowide.golden・mmioname.golden・bestfit.golden、CI の Windows、2026-12-22)
 
 - GetFullPathNameA の空の名前は 0 と ERROR_INVALID_NAME (0x7B)。DeleteFileA の根と `.` は ERROR_ACCESS_DENIED (5)。

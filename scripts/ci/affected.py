@@ -660,9 +660,12 @@ def matches(change, pattern):
 
 def flux_files(change):
     """Flux で中身を検査する変えたソース。None は全て。残りのソースの扱いは flux_flags。"""
-    if matches(change, TOOLCHAIN) or matches(change, r"^scripts/ci/flux\.sh$"):
+    if matches(change, TOOLCHAIN) or matches(change, r"^scripts/ci/flux(?:-tool)?\.sh$"):
         return None
     return sorted(path for path in change.files if re.match(r"crates/(?!sake-lint/)[^/]+/(?:(?:src|build)/.*|build)\.rs$", path) and not path.endswith("proofs.rs") and (change.root / path).is_file())
+
+# target の下の表を作るソース。
+GENERATOR = re.compile(r"^crates/[^/]+/build(?:/|\.rs$)")
 
 
 def flux_flags(change, files):
@@ -670,7 +673,11 @@ def flux_flags(change, files):
 
     -Finclude から外れた項目は、その crate の中では篩型を信じるが、他の crate から使うと「検査に含めなかった項目」の誤りになる。
     変えていないソースは全て -Finclude-trusted に置き、中身を検査せずに篩型だけを使えるようにする。両方に当たる項目は検査され
-    ないので、二つの集まりは重ねない。target は build.rs の作ったソース。
+    ないので、二つの集まりは重ねない。
+
+    target は build.rs の作った表。-Finclude-trusted に置いた static を Flux は検査するので (sake の表だけで 75 秒)、表を作る
+    build のソースを変えたときに -Finclude に置き、他ではどちらにも置かない (全ての表は毎朝の run が検査する)。表の項目を他の crate の
+    変えたソースが使えば、Flux は誤りにする (黙って通さない)。
     """
     chosen = {change.root / path for path in files}
     above = {folder for path in chosen for folder in path.parents}
@@ -684,8 +691,9 @@ def flux_flags(change, files):
                 yield f"{name}/**"
             elif entry.suffix == ".rs" and entry not in chosen:
                 yield name
-    trusted = [*rest(change.root / "crates"), "target/**"]
-    return [f"-Finclude=glob:{path}" for path in files] + [f"-Finclude-trusted=glob:{path}" for path in trusted]
+    trusted = [*rest(change.root / "crates")]
+    tables = ["target/**"] if any(GENERATOR.match(path) for path in files) else []
+    return [f"-Finclude=glob:{path}" for path in [*files, *tables]] + [f"-Finclude-trusted=glob:{path}" for path in trusted]
 
 
 def select_proofs(change, table, proofs):
@@ -722,13 +730,14 @@ def jobs(change, tests, proofs):
     (こた 2026-12-22「もっと！ドラスティックに」。二つが PR の run の長さと枠の大半を占めていた)。
     """
     if change is None:
-        return dict.fromkeys(("test", "windows", "trials", "cross", "oracle", "bench", "kani", "flux"), True)
+        return dict.fromkeys(("test", "windows", "trials", "cross", "stages", "oracle", "bench", "kani", "flux"), True)
     flux = flux_files(change)
     wanted = {
         "test": tests is None or bool(tests),
         "windows": native_guests(change) != (set(), set()),
-        "trials": matches(change, r"^(?:docs/(?:trials\.tsv|trial-installs\.tsv|kikizake\.rev)$|scripts/ci/(?:trial|kikizake|sokoban|test_(?:trial|kikizake|sokoban)))"),
+        "trials": matches(change, r"^(?:docs/(?:trials\.tsv|trial-installs\.tsv|trial-stages\.tsv|kikizake\.rev)$|docs/trial-scenes/|scripts/ci/(?:trial|kikizake|sokoban|test_(?:trial|kikizake|sokoban)))"),
         "cross": matches(change, r"^(?:docs/trials\.tsv|scripts/ci/trials\.sh)$"),
+        "stages": matches(change, r"^(?:docs/(?:trials\.tsv|trial-installs\.tsv|trial-stages\.tsv|trial-scenes/.*)$|scripts/ci/(?:trials\.sh|trial_(?:scenes|stages)\.py)$)"),
         "oracle": matches(change, r"^(?:crates/sake-(?:cpu|harness)/|checks/|scripts/ci/oracle\.sh|docs/oracle-tests\.toml|rust-toolchain\.toml)"),
         "bench": matches(change, r"^(?:node/bench|crates/sake-(?:bench|census)/|docs/(?:bench|memory-budget)\.json|scripts/ci/bench)"),
         "kani": proofs is None or bool(proofs) or matches(change, r"^guest/crt/"),
@@ -779,15 +788,28 @@ def write_tests(change, tests, folder):
 LISTING = re.compile(r"^\s*(?:[\w:]+,(?:\s*[\w:]+,)*|(?:pub(?:\([^)]*\))? )?use .*;)$")
 
 
+def rule_at(lines, at):
+    """`at` 行目 (0 から) を中に持つ規則 (`Rule { id: "名前", .. }`) の名前。規則の外なら None。"""
+    for line in reversed(lines[:at + 1]):
+        if found := re.search(r'\bid: "([^"]+)"', line):
+            return found[1]
+        if re.match(r"(?: {4})?[}\]][,;]?$", line):
+            return None
+    return None
+
+
 def lint_changed(change):
-    """リンターの自己試験が確かめ直す、変えたファイル。リンターのソースは、規則の中身か共通の道具を変えたものだけ。"""
-    def matters(path):
+    """リンターの自己試験が確かめ直す、変えたファイルと、変えた規則 (`rule:名前`)。リンターのソースは、規則の中身か共通の道具を変えたものだけ。"""
+    listed = []
+    for path in change.files:
         if not (path.startswith("crates/sake-lint/src/") and path.endswith(".rs")):
-            return True
+            listed.append(path)
+            continue
         texts = (change.old(path).splitlines(), change.new(path).splitlines())
-        rows = [line for a, b, c, d in change.hunks.get(path, []) for lines, at, count in ((texts[0], a, b), (texts[1], c, d)) if count for line in lines[at - 1:at - 1 + count]]
-        return any(not IDLE.match(line) and not LISTING.match(line) for line in rows)
-    return [path for path in change.files if matters(path)]
+        rows = [(lines, row) for a, b, c, d in change.hunks.get(path, []) for lines, at, count in ((texts[0], a, b), (texts[1], c, d)) for row in range(at - 1, at - 1 + count)]
+        rules = {rule_at(lines, row) for lines, row in rows if not IDLE.match(lines[row]) and not LISTING.match(lines[row])}
+        listed += [path if rule is None else f"rule:{rule}" for rule in sorted(rules, key=str)]
+    return listed
 
 
 def main(argv):
