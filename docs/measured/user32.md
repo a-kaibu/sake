@@ -419,7 +419,7 @@
 ## 枠のあるウィンドウの SW_SHOWNORMAL (guest/shownormal.golden、体験版 2037)
 
 - 隠れたメニューの行の無い枠のあるウィンドウへの SW_SHOWNORMAL は、SW_SHOW と同じ列を送って前面に出す。見えるウィンドウへの SW_SHOWNORMAL は WM_SHOWWINDOW を送らない。
-- 前面にできるのは、プロセスが最後の入力を受けたとき。マウスを送ったゲストの後にそのまま動かすと、WM_NCACTIVATE は 0 で前面にならず、壊すときの非活性化も来ない。ゲストは初めに Shift を送って入力を受ける (guest/input.h の take_last_input)。
+- CI の実機 (Windows Server 2025) は前面を取れない: 見せる前に Shift を送って最後の入力を受けても同じで、WM_NCACTIVATE は 0、GetForegroundWindow は自分のウィンドウでなく、壊すときの非活性化の四つのメッセージが来ない。他の行は同じ (scripts/ci/windows-2025/shownormal.diff)。
 
 ## 様式 0 の重なるウィンドウ・親の無い STATIC・CallWindowProcA・CharPrevA (guest/ovlzero・ovlstatic・oncecharprev.golden、808、2026-12-21)
 

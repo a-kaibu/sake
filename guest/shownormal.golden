@@ -1,5 +1,4 @@
 shownormal: start
-last_input=0x00000002
 class=0x00000001
 create.call
   proc msg=0x00000024 error=0x00000000 wparam=0x00000000
