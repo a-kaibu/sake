@@ -387,6 +387,12 @@ kani = "advapi_token_member"
 domain = "トークンの所属"
 
 [[check]]
+apis = ["advapi32!CryptAcquireContextW", "advapi32!CryptReleaseContext", "advapi32!CryptCreateHash", "advapi32!CryptHashData", "advapi32!CryptGetHashParam", "advapi32!CryptDestroyHash"]
+clauses = []
+kani = "advapi_crypt_param_answers"
+domain = "受け取り先の大きさの判定と、開いていないハンドルのうち 0 だけを無効な引数にすること。MD5 の値は試験の実測との照合"
+
+[[check]]
 apis = ["advapi32!GetTokenInformation", "advapi32!OpenProcessToken"]
 clauses = []
 kani = "advapi_token_answer"
@@ -566,6 +572,30 @@ apis = ["d3dx9!D3DXAssembleShader"]
 clauses = []
 kani = "d3dx_written_registers"
 domain = "任意の登録と印への三つの書き込み"
+
+[[check]]
+apis = ["d3dx9!D3DXColorAdjustContrast", "d3dx9!D3DXColorAdjustSaturation", "d3dx9!D3DXMatrixAffineTransformation2D", "d3dx9!D3DXMatrixDeterminant", "d3dx9!D3DXMatrixInverse", "d3dx9!D3DXMatrixLookAtLH", "d3dx9!D3DXMatrixLookAtRH", "d3dx9!D3DXMatrixMultiply", "d3dx9!D3DXMatrixMultiplyTranspose", "d3dx9!D3DXMatrixOrthoLH", "d3dx9!D3DXMatrixOrthoOffCenterLH", "d3dx9!D3DXMatrixOrthoOffCenterRH", "d3dx9!D3DXMatrixOrthoRH", "d3dx9!D3DXMatrixPerspectiveFovLH", "d3dx9!D3DXMatrixPerspectiveFovRH", "d3dx9!D3DXMatrixPerspectiveLH", "d3dx9!D3DXMatrixPerspectiveOffCenterLH", "d3dx9!D3DXMatrixPerspectiveOffCenterRH", "d3dx9!D3DXMatrixPerspectiveRH", "d3dx9!D3DXMatrixRotationAxis", "d3dx9!D3DXMatrixRotationQuaternion", "d3dx9!D3DXMatrixRotationX", "d3dx9!D3DXMatrixRotationY", "d3dx9!D3DXMatrixRotationYawPitchRoll", "d3dx9!D3DXMatrixRotationZ", "d3dx9!D3DXMatrixScaling", "d3dx9!D3DXMatrixTransformation2D", "d3dx9!D3DXMatrixTranslation", "d3dx9!D3DXMatrixTranspose", "d3dx9!D3DXPlaneFromPointNormal", "d3dx9!D3DXPlaneFromPoints", "d3dx9!D3DXPlaneIntersectLine", "d3dx9!D3DXPlaneNormalize", "d3dx9!D3DXPlaneTransform", "d3dx9!D3DXPlaneTransformArray", "d3dx9!D3DXQuaternionInverse", "d3dx9!D3DXQuaternionMultiply", "d3dx9!D3DXQuaternionNormalize", "d3dx9!D3DXQuaternionRotationAxis", "d3dx9!D3DXQuaternionRotationYawPitchRoll", "d3dx9!D3DXVec2Normalize", "d3dx9!D3DXVec2Transform", "d3dx9!D3DXVec2TransformArray", "d3dx9!D3DXVec2TransformCoord", "d3dx9!D3DXVec2TransformCoordArray", "d3dx9!D3DXVec2TransformNormal", "d3dx9!D3DXVec2TransformNormalArray", "d3dx9!D3DXVec3Normalize", "d3dx9!D3DXVec3Project", "d3dx9!D3DXVec3Transform", "d3dx9!D3DXVec3TransformArray", "d3dx9!D3DXVec3TransformCoord", "d3dx9!D3DXVec3TransformCoordArray", "d3dx9!D3DXVec3TransformNormal", "d3dx9!D3DXVec3TransformNormalArray", "d3dx9!D3DXVec3Unproject", "d3dx9!D3DXVec4Normalize", "d3dx9!D3DXVec4Transform", "d3dx9!D3DXVec4TransformArray"]
+clauses = []
+kani = "d3dx_raised_joins"
+domain = "任意の二つの旗の組"
+
+[[check]]
+apis = ["d3dx9!D3DXMatrixInverse", "d3dx9!D3DXMatrixMultiplyTranspose", "d3dx9!D3DXMatrixTranspose"]
+clauses = []
+kani = "d3dx_lanes"
+domain = "任意の 16 語の行列"
+
+[[check]]
+apis = ["d3dx9!D3DXPlaneTransformArray", "d3dx9!D3DXVec2TransformArray", "d3dx9!D3DXVec2TransformCoordArray", "d3dx9!D3DXVec2TransformNormalArray", "d3dx9!D3DXVec3TransformArray", "d3dx9!D3DXVec3TransformCoordArray", "d3dx9!D3DXVec3TransformNormalArray", "d3dx9!D3DXVec4TransformArray"]
+clauses = []
+kani = "d3dx_bulk_elements"
+domain = "任意の個数と番地"
+
+[[check]]
+apis = ["d3dx9!D3DXQuaternionInverse", "d3dx9!D3DXQuaternionMultiply", "d3dx9!D3DXQuaternionRotationYawPitchRoll"]
+clauses = []
+kani = "d3dx_signs"
+domain = "任意の単精度のビットと旗"
 
 [[check]]
 apis = ["d3dx9!ID3DXBuffer::GetBufferPointer", "d3dx9!ID3DXBuffer::GetBufferSize"]
@@ -1342,6 +1372,41 @@ test = "sake::guests gdippen::the_default_host_matches_windows"
 domain = "要求の大きさの全 u32"
 
 [[check]]
+apis = ["gdiplus!GdipBitmapGetPixel", "gdiplus!GdipBitmapSetPixel", "gdiplus!GdipBitmapLockBits", "gdiplus!GdipBitmapUnlockBits"]
+clauses = []
+kani = "gdiplus_pixels_stay_apart"
+test = "sake::guests gdipconv::the_default_host_matches_windows"
+domain = "16 個の並び・16 バイトの行・位置と値の全てのビット列"
+
+[[check]]
+apis = ["gdiplus!GdipBitmapGetPixel", "gdiplus!GdipBitmapSetPixel", "gdiplus!GdipBitmapLockBits", "gdiplus!GdipBitmapUnlockBits"]
+clauses = []
+kani = "gdiplus_premultiplied"
+test = "sake::guests gdipdeep::the_default_host_matches_windows"
+domain = "8 ビットの色と不透明度の全ての組"
+
+[[check]]
+apis = ["gdiplus!GdipBitmapGetPixel", "gdiplus!GdipBitmapSetPixel", "gdiplus!GdipBitmapLockBits", "gdiplus!GdipBitmapUnlockBits"]
+clauses = []
+kani = "gdiplus_wide_channels"
+test = "sake::guests gdipdeep::the_default_host_matches_windows"
+domain = "8 ビットと 16 ビットの全ての値"
+
+[[check]]
+apis = ["gdiplus!GdipBitmapLockBits", "gdiplus!GdipBitmapUnlockBits"]
+clauses = []
+kani = "gdiplus_same_format_keeps_pixels"
+test = "sake::guests gdipbuf::the_default_host_matches_windows"
+domain = "16 個の並びと画素の全ての値"
+
+[[check]]
+apis = ["gdiplus!GdipBitmapSetPixel", "gdiplus!GdipBitmapUnlockBits"]
+clauses = []
+kani = "gdiplus_nearest_color"
+test = "sake::guests gdipnear::the_default_host_matches_windows"
+domain = "三色のパレットと色の全てのビット列"
+
+[[check]]
 apis = ["gdiplus!GdipCloneBrush", "gdiplus!GdipSetSolidFillColor", "gdiplus!GdipGetBrushType", "gdiplus!GdipGetSolidFillColor", "gdiplus!GdipGetHatchStyle", "gdiplus!GdipGetHatchForegroundColor", "gdiplus!GdipGetHatchBackgroundColor"]
 clauses = []
 kani = "gdiplus_brush_answers"
@@ -1349,11 +1414,32 @@ test = "sake::guests gdipbrush::the_default_host_matches_windows"
 domain = "一色と網かけの筆の、全ての色と形の答えと写し"
 
 [[check]]
+apis = ["gdiplus!GdipCloneImage", "gdiplus!GdipDisposeImage", "gdiplus!GdipGetImageDimension", "gdiplus!GdipGetImageWidth", "gdiplus!GdipGetImageHeight", "gdiplus!GdipGetImageType", "gdiplus!GdipGetImagePaletteSize", "gdiplus!GdipGetImagePalette", "gdiplus!GdipSetImagePalette"]
+clauses = []
+kani = "gdiplus_matrix_handles_differ"
+test = "sake::guests gdipbmp::the_default_host_matches_windows"
+domain = "渡した数の全 u32 の組"
+
+[[check]]
 apis = ["gdiplus!GdipCreateAdjustableArrowCap", "gdiplus!GdipCloneCustomLineCap", "gdiplus!GdipDeleteCustomLineCap"]
 clauses = []
 kani = "gdiplus_matrix_handles_differ"
 test = "sake::guests gdipcap::the_default_host_matches_windows"
 domain = "渡した数の全ての組について、ポインタが 0 でない 8 の倍数で違うこと (消した物のポインタは二度と渡らない)"
+
+[[check]]
+apis = ["gdiplus!GdipCreateBitmapFromScan0", "gdiplus!GdipBitmapLockBits"]
+clauses = []
+kani = "gdiplus_pixel_places"
+test = "sake::guests gdiplock::the_default_host_matches_windows"
+domain = "16 個の並び・行の幅の全 u32・2^25 より小さい位置"
+
+[[check]]
+apis = ["gdiplus!GdipCreateBitmapFromScan0", "gdiplus!GdipGetImagePixelFormat", "gdiplus!GdipGetImageFlags"]
+clauses = []
+kani = "gdiplus_pixel_formats"
+test = "sake::guests gdipbmp::the_default_host_matches_windows"
+domain = "16 個の並びと、番号の全 u32"
 
 [[check]]
 apis = ["gdiplus!GdipCreateCustomLineCap", "gdiplus!GdipGetCustomLineCapBaseCap", "gdiplus!GdipSetCustomLineCapBaseCap", "gdiplus!GdipGetCustomLineCapStrokeCaps", "gdiplus!GdipSetCustomLineCapStrokeCaps"]
@@ -1452,6 +1538,20 @@ clauses = []
 kani = "gdiplus_matrix_handles_differ"
 test = "sake::guests gdipfmt::the_default_host_matches_windows"
 domain = "渡した数の全 u32 の組"
+
+[[check]]
+apis = ["gdiplus!GdipCreateTexture", "gdiplus!GdipCreateTexture2", "gdiplus!GdipCreateTexture2I", "gdiplus!GdipCreateTextureIA", "gdiplus!GdipCreateTextureIAI", "gdiplus!GdipGetTextureImage", "gdiplus!GdipGetTextureTransform", "gdiplus!GdipGetTextureWrapMode", "gdiplus!GdipMultiplyTextureTransform", "gdiplus!GdipResetTextureTransform", "gdiplus!GdipRotateTextureTransform", "gdiplus!GdipScaleTextureTransform", "gdiplus!GdipSetTextureTransform", "gdiplus!GdipSetTextureWrapMode", "gdiplus!GdipTranslateTextureTransform"]
+clauses = []
+kani = "gdiplus_matrix_handles_differ"
+test = "sake::guests gdiptex::the_default_host_matches_windows"
+domain = "渡した数の全 u32 の組"
+
+[[check]]
+apis = ["gdiplus!GdipCreateTexture", "gdiplus!GdipCreateTexture2", "gdiplus!GdipCreateTexture2I", "gdiplus!GdipCreateTextureIA", "gdiplus!GdipCreateTextureIAI", "gdiplus!GdipGetTextureWrapMode", "gdiplus!GdipSetTextureWrapMode"]
+clauses = []
+kani = "gdiplus_texture_parts"
+test = "sake::guests gdiptex::the_default_host_matches_windows"
+domain = "絵の大きさと長方形の全 u32"
 
 [[check]]
 apis = ["gdiplus!GdipMultiplyMatrix", "gdiplus!GdipTranslateMatrix", "gdiplus!GdipScaleMatrix", "gdiplus!GdipShearMatrix", "gdiplus!GdipRotateMatrix", "gdiplus!GdipInvertMatrix", "gdiplus!GdipTransformMatrixPoints", "gdiplus!GdipTransformMatrixPointsI", "gdiplus!GdipVectorTransformMatrixPoints", "gdiplus!GdipVectorTransformMatrixPointsI", "gdiplus!GdipIsMatrixInvertible", "gdiplus!GdipIsMatrixIdentity", "gdiplus!GdipIsMatrixEqual"]
@@ -1630,7 +1730,7 @@ kani = "file_time_order_is_unsigned_and_antisymmetric"
 domain = "任意の二つの u64 の FILETIME"
 
 [[check]]
-apis = ["kernel32!CompareStringA", "kernel32!LCMapStringA", "kernel32!lstrcmpA", "kernel32!lstrcmpiA"]
+apis = ["kernel32!CompareStringA", "kernel32!LCMapStringA", "kernel32!lstrcmpA", "kernel32!lstrcmpiA", "kernel32!lstrcmpW", "kernel32!lstrcmpiW"]
 clauses = []
 kani = "sort_key_shape_and_case"
 domain = "一文字の重み char_weight とキーに足すもの part の一バイトの全ての値 × 地域 × IGNORECASE。キーの組み立て (欄の並び) と長さ 2 以上の並べ方、ゲストの文字列の読み書きは guest/sortkey.c と guest/sortkeyja.c の縦断試験。"
@@ -1648,7 +1748,7 @@ kani = "trailing_weights_trim"
 domain = "キーの区別・大文字と小文字・かなの余りの重みの欄の、終わりの既定の重みを除く Trailing の三つまでの任意の列。"
 
 [[check]]
-apis = ["kernel32!CompareStringA", "kernel32!lstrcmpA", "kernel32!lstrcmpiA"]
+apis = ["kernel32!CompareStringA", "kernel32!lstrcmpA", "kernel32!lstrcmpiA", "kernel32!lstrcmpW", "kernel32!lstrcmpiW"]
 clauses = []
 kani = "sort_order_follows_primary_weights"
 domain = "主の重みだけの一文字がキーに足すものは主の重みだけで違い、大文字は小文字と同じ主の重み。キーの比べ方は guest/sortkey.c の縦断試験。"
@@ -2325,6 +2425,12 @@ kani = "codepage_utf8_decode_is_measured"
 domain = "UTF-8 の読み方"
 
 [[check]]
+apis = ["kernel32!OutputDebugStringW"]
+clauses = []
+kani = "seh_print_records"
+domain = "文字列の二つの例外の記録 (任意の番地と単位の数)。配る順と、続けると答えたときは guest/dbgstrv.c の縦断試験。"
+
+[[check]]
 apis = ["kernel32!Process32First", "kernel32!Process32Next"]
 clauses = []
 kani = "toolhelp_entry_checks"
@@ -2561,7 +2667,7 @@ kani = "kernel_sort_primary_order"
 domain = "長さ 2 までの主の重みの列"
 
 [[check]]
-apis = ["kernel32!lstrcpyW"]
+apis = ["kernel32!lstrcpyW", "kernel32!lstrlenW", "kernel32!OutputDebugStringW"]
 clauses = []
 kani = "lstrcpy_unit_ends"
 domain = "lstrcpyW の終わりの見分け (全ての 2 バイト)。読めない・書けない所での止まり方は guest/lstrw.c の縦断試験。"
@@ -3296,6 +3402,12 @@ kani = "user_visible_popup_measured"
 domain = "CreateWindowExA の WS_VISIBLE のポップアップ"
 
 [[check]]
+apis = ["user32!CreateWindowExW"]
+clauses = []
+kani = "user_ansi_class_gate"
+domain = "A と W の作成とクラスの文字種の 4 通りの組"
+
+[[check]]
 apis = ["user32!DefDlgProcA"]
 clauses = []
 kani = "user_dialog_color_messages"
@@ -3347,6 +3459,12 @@ apis = ["user32!DefWindowProcA"]
 clauses = []
 kani = "user_style_change_asks"
 domain = "WM_STYLECHANGED の既定の処理がメニューの行の知らせを送るか、アイコンを尋ねるか"
+
+[[check]]
+apis = ["user32!DefWindowProcW", "user32!SendMessageA", "user32!SetWindowTextA", "user32!SetWindowTextW"]
+clauses = []
+kani = "user_text_messages"
+domain = "別の文字種のウィンドウへ渡せない、文字を運ぶメッセージの全ての番号"
 
 [[check]]
 apis = ["user32!DestroyMenu"]
@@ -3505,6 +3623,12 @@ clauses = []
 kani = "user_system_class_atoms_differ"
 
 [[check]]
+apis = ["user32!GetClassNameW"]
+clauses = []
+kani = "user_class_name_clipped"
+domain = "入れ物の大きさで切ったクラスの名前"
+
+[[check]]
 apis = ["user32!GetClipboardData", "user32!SetClipboardData"]
 clauses = []
 kani = "clipboard_text_formats_round_trip"
@@ -3521,6 +3645,12 @@ apis = ["user32!GetClipboardFormatNameA"]
 clauses = []
 kani = "clipboard_names_fit_the_buffer"
 domain = "4 バイトまでの任意の名前と任意の大きさ"
+
+[[check]]
+apis = ["user32!GetDC", "user32!ReleaseDC"]
+clauses = []
+kani = "user_kept_dc_kind"
+domain = "使い続ける DC の種類。全てのクラスの様式とアトム"
 
 [[check]]
 apis = ["user32!GetDC", "user32!ReleaseDC"]
@@ -3562,6 +3692,12 @@ clauses = []
 kani = "user_message_filter"
 test = "sake::messages messages::exhaustive_message_ranges"
 domain = "スレッド宛ての投函。上下限各 6 値 × 番号 8 値の全 288 組を実機の PeekMessageA の選択結果と照合。Filter のみで、待機・取り出し順・ゲストメモリを除く"
+
+[[check]]
+apis = ["user32!GetMonitorInfoW", "user32!GetMonitorInfoA"]
+clauses = []
+kani = "user_monitor_info_form"
+domain = "二つの文字種と全ての cbSize"
 
 [[check]]
 apis = ["user32!GetParent", "user32!GetWindow", "user32!CreateWindowExA"]
@@ -3610,6 +3746,24 @@ kani = "user_family_long_words"
 apis = ["user32!GetWindowLongA", "user32!SetWindowLongA"]
 clauses = []
 kani = "user_control_extra_bytes"
+
+[[check]]
+apis = ["user32!GetWindowLongW", "user32!SetWindowLongW"]
+clauses = []
+kani = "user_control_extra_bytes"
+domain = "コントロールの追加のバイトの全ての位置"
+
+[[check]]
+apis = ["user32!GetWindowTextA", "user32!GetWindowTextW"]
+clauses = []
+kani = "user_title_count"
+domain = "全ての題名の長さと入れ物の大きさ"
+
+[[check]]
+apis = ["user32!GetWindowTextLengthA"]
+clauses = []
+kani = "user_text_messages"
+domain = "WM_GETTEXTLENGTH を含む、文字を運ぶメッセージの全ての番号"
 
 [[check]]
 apis = ["user32!InSendMessage"]
@@ -3663,6 +3817,12 @@ kani = "user_iconic_style"
 apis = ["user32!IsWindowEnabled", "user32!EnableWindow"]
 clauses = []
 kani = "user_window_disabled_style"
+
+[[check]]
+apis = ["user32!IsWindowUnicode", "user32!LoadIconW", "user32!LoadCursorW"]
+clauses = []
+kani = "user_encoding_words"
+domain = "二つの文字種の答えと、関数の名前の選び方"
 
 [[check]]
 apis = ["user32!IsWindowVisible"]
@@ -3918,6 +4078,12 @@ kani = "user_timer_reply"
 domain = "user32 のタイマ"
 
 [[check]]
+apis = ["user32!SetWindowLongA", "user32!SetWindowLongW"]
+clauses = []
+kani = "user_kept_style"
+domain = "GWL_STYLE で覚える様式。全ての様式と親の有無"
+
+[[check]]
 apis = ["user32!SetWindowLongA"]
 clauses = []
 kani = "user_ex_style_rewrite"
@@ -3966,6 +4132,12 @@ domain = "隠れたポップアップを旗 0 で動かす形と WM_WINDOWPOSCHA
 [[check]]
 apis = ["user32!SetWindowPos"]
 clauses = []
+kani = "user_hidden_place_case"
+domain = "隠れたウィンドウの位置と大きさの変更。全ての様式と、見えるか・メニュー・クライアントの大きさの組"
+
+[[check]]
+apis = ["user32!SetWindowPos"]
+clauses = []
 kani = "user_hide_case"
 domain = "SetWindowPos の SWP_HIDEWINDOW で隠すウィンドウ"
 
@@ -3985,7 +4157,7 @@ domain = "全ての数"
 apis = ["user32!ShowWindow"]
 clauses = []
 kani = "user_framed_call"
-domain = "枠つきのウィンドウの全ての見え方・形・表示の指定での、することと拒み"
+domain = "見え方・形・活性のウィンドウの全ての組と、任意の 32 ビットの表示の指定"
 
 [[check]]
 apis = ["user32!ShowWindow"]
@@ -4063,10 +4235,22 @@ clauses = []
 kani = "user_wait_message_answer"
 
 [[check]]
-apis = ["user32!wsprintfA", "user32!wvsprintfA"]
+apis = ["user32!WindowFromDC"]
+clauses = []
+kani = "user_drawn_window"
+domain = "全てのウィンドウの値と DC の種類"
+
+[[check]]
+apis = ["user32!wsprintfA", "user32!wsprintfW", "user32!wvsprintfA"]
 clauses = []
 kani = "printf_fill_and_refusal"
 domain = "wsprintfA の幅の詰め方と、整数の書式で測っていない組の決め方 (任意の書式と値)。書式の読み方、引数、数字の文字と Windows との照合は guest/trialmisc.c の縦断試験。"
+
+[[check]]
+apis = ["user32!wsprintfA", "user32!wsprintfW"]
+clauses = []
+kani = "printf_units"
+domain = "文字の単位の ASCII の値と、%c の引数の一単位 (任意の 16 ビットの単位と 32 ビットの引数、二つの文字種)。書式の読み方と Windows との照合は guest/wsprintfw.c と guest/trialmisc.c の縦断試験。"
 
 [[check]]
 apis = ["usp10!ScriptRecordDigitSubstitution"]

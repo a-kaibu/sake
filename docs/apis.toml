@@ -26,6 +26,48 @@ verified = ["sidcheck.golden: admins, users, power", "runas.golden: child type"]
 
 [[api]]
 module = "advapi32"
+name = "CryptAcquireContextW"
+contract = "名前の無い PROV_RSA_FULL の CRYPT_VERIFYCONTEXT の提供者のハンドルを書いて TRUE (最後のエラーは 0)。書けなければ access violation。"
+unsupported = ["Advapi32Case::OtherCryptProvider"]
+verified = ["cryptmd5.golden: acquire, acquire.again, acquire.third"]
+
+[[api]]
+module = "advapi32"
+name = "CryptCreateHash"
+contract = "CALG_MD5 の空のハッシュのハンドルを書いて TRUE。最後のエラーはプロセスの最初の成功だけが 0 にし、他は変えない。NULL の提供者は ERROR_INVALID_PARAMETER で FALSE (受け取り先は変えない)。"
+unsupported = ["Advapi32Case::CryptFlags", "Advapi32Case::ForeignCryptHandle", "Advapi32Case::OtherHashAlgorithm"]
+verified = ["cryptmd5.golden: create, create.empty, create.long, create.other, create.null, create.third"]
+
+[[api]]
+module = "advapi32"
+name = "CryptDestroyHash"
+contract = "ハッシュを閉じて TRUE (最後のエラーは変えない)。NULL は ERROR_INVALID_PARAMETER で FALSE。"
+unsupported = ["Advapi32Case::ForeignCryptHandle"]
+verified = ["cryptmd5.golden: destroy, destroy.empty, destroy.long, destroy.other, destroy.nohash, destroy.third"]
+
+[[api]]
+module = "advapi32"
+name = "CryptGetHashParam"
+contract = "HP_ALGID は CALG_MD5、HP_HASHSIZE は 16 (どちらも 4 バイト)、HP_HASHVAL は MD5 の 16 バイトを書き、*size を要る大きさにして TRUE (最後のエラーは変えない)。受け取り先が NULL なら大きさだけを書いて TRUE、足りなければ大きさだけを書いて ERROR_MORE_DATA で FALSE。値を書けたときだけ、もうデータを足せなくなる。NULL のハッシュは ERROR_INVALID_PARAMETER で FALSE。読み書きできなければ access violation。"
+unsupported = ["Advapi32Case::CryptFlags", "Advapi32Case::ForeignCryptHandle", "Advapi32Case::OtherHashParam"]
+verified = ["cryptmd5.golden: algid, hashsize, hashsize.3, hashval.null, hashval.15, hashval.abc, hashval.again, hashsize.after, hashval.kept, hashval.empty, hashval.long, hashval.other, param.nohash"]
+
+[[api]]
+module = "advapi32"
+name = "CryptHashData"
+contract = "データを足して TRUE (最後のエラーは変えない)。大きさ 0 は、番地が NULL でも値を取り出した後でも TRUE。値を取り出した後の 0 でない大きさは NTE_BAD_HASH_STATE で FALSE。NULL のハッシュは ERROR_INVALID_PARAMETER で FALSE。読めなければ access violation。"
+unsupported = ["Advapi32Case::CryptFlags", "Advapi32Case::ForeignCryptHandle"]
+verified = ["cryptmd5.golden: data.abc, data.zero, data.null, data.after, data.after.zero, data.long, data.other, data.long.tail, data.nohash"]
+
+[[api]]
+module = "advapi32"
+name = "CryptReleaseContext"
+contract = "提供者を閉じて TRUE (最後のエラーは変えない)。NULL は ERROR_INVALID_PARAMETER で FALSE。"
+unsupported = ["Advapi32Case::CryptFlags", "Advapi32Case::ForeignCryptHandle", "Advapi32Case::ReleaseWithOpenHash"]
+verified = ["cryptmd5.golden: release, release.null, release.third"]
+
+[[api]]
+module = "advapi32"
 name = "FreeSid"
 contract = "AllocateAndInitializeSid が作った SID のブロックを返して NULL を返す。最後のエラーは変えない。"
 unsupported = ["Advapi32Case::NotAllocatedSid"]
@@ -2459,6 +2501,580 @@ unsupported = [
     "D3dx9Case::UnreadableSource",
 ]
 verified = ["asmps10.golden: gray, tint, invert, mask.xyz, underscore, upper, comment, numbers, all_ops, mask.a, mask.rgba, bad.name, bad.register, bad.count, no_version, version_only, empty, two_constants, unread, end.tab, end.partial, end.partial_alpha, read.partial, read.masked, read.alpha, read.dp3, read.two, read.twice, read.texture, write.temp2, write.constant, write.texture, read.constant7, read.constant8, read.color2, tex.texture4, tex.late, tex.twice, tex.order, dp3.alpha, eight, nine, def.late, def.twice, def.short, no_comma, extra, mask.rb, swizzle.rgb, swizzle.b, version.late, no_version.late, number.many, number.small, number.dot, simple.with_nul, simple.short, simple.no_messages, simple.no_shader, simple.skip_validation, bad.no_messages, null"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXColorAdjustContrast"
+contract = "色の対比を変えた色を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXColorAdjustContrast"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXColorAdjustSaturation"
+contract = "色の彩度を変えた色を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXColorAdjustSaturation"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixAffineTransformation2D"
+contract = "倍率 (x と y に同じ)・回転の中心・角・平行移動を順に合わせた行列を書き、その番地。NULL の部分は無いものとする。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixAffineTransformation2D"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixDeterminant"
+contract = "行列式を x87 の ST(0) に積む。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixDeterminant"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixInverse"
+contract = "逆行列を答えの場所へ、行列式を (出力先が NULL でなければ) 書き、答えの番地。行列式が 0 か NaN なら何も書かず 0。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXMatrixInverse"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixLookAtLH"
+contract = "左手系の視点の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXMatrixLookAtLH"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixLookAtRH"
+contract = "右手系の視点の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXMatrixLookAtRH"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixMultiply"
+contract = "二つの行列の積を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixMultiply"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixMultiplyTranspose"
+contract = "二つの行列の積を転置した行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixMultiplyTranspose"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixOrthoLH"
+contract = "幅と高さで決める左手系の平行な射影の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixOrthoLH"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixOrthoOffCenterLH"
+contract = "四辺で決める左手系の平行な射影の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixOrthoOffCenterLH"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixOrthoOffCenterRH"
+contract = "四辺で決める右手系の平行な射影の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixOrthoOffCenterRH"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixOrthoRH"
+contract = "幅と高さで決める右手系の平行な射影の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixOrthoRH"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixPerspectiveFovLH"
+contract = "縦の視野の角と比で決める左手系の透視の射影の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixPerspectiveFovLH"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixPerspectiveFovRH"
+contract = "縦の視野の角と比で決める右手系の透視の射影の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixPerspectiveFovRH"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixPerspectiveLH"
+contract = "幅と高さで決める左手系の透視の射影の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixPerspectiveLH"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixPerspectiveOffCenterLH"
+contract = "四辺で決める左手系の透視の射影の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixPerspectiveOffCenterLH"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixPerspectiveOffCenterRH"
+contract = "四辺で決める右手系の透視の射影の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixPerspectiveOffCenterRH"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixPerspectiveRH"
+contract = "幅と高さで決める右手系の透視の射影の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixPerspectiveRH"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixRotationAxis"
+contract = "軸の回りの回転の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXMatrixRotationAxis"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixRotationQuaternion"
+contract = "四元数の回転の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixRotationQuaternion"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixRotationX"
+contract = "x 軸の回りの回転の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixRotationX"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixRotationY"
+contract = "y 軸の回りの回転の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixRotationY"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixRotationYawPitchRoll"
+contract = "偏揺れ・縦揺れ・横揺れの回転の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixRotationYawPitchRoll"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixRotationZ"
+contract = "z 軸の回りの回転の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixRotationZ"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixScaling"
+contract = "拡大の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixScaling"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixTransformation2D"
+contract = "拡大の中心・向き・倍率、回転の中心・角、平行移動を順に合わせた行列を書き、その番地。NULL の部分は無いものとする。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixTransformation2D"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixTranslation"
+contract = "平行移動の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixTranslation"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixTranspose"
+contract = "転置した行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixTranspose"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXPlaneFromPointNormal"
+contract = "点を通り法線の向きの平面を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXPlaneFromPointNormal"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXPlaneFromPoints"
+contract = "三点を通る平面を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXPlaneFromPoints"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXPlaneIntersectLine"
+contract = "平面と直線の交点を答えの場所へ書き、その番地。平行か NaN なら何も書かず 0。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXPlaneIntersectLine"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXPlaneNormalize"
+contract = "法線の長さを 1 にした平面を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXPlaneNormalize"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXPlaneTransform"
+contract = "行列で変換した平面を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXPlaneTransform"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXPlaneTransformArray"
+contract = "入力の幅ごとの平面を一つずつ変換して答えの幅ごとに書き、答えの番地。要素の間のバイトと最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXPlaneTransformArray"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXQuaternionInverse"
+contract = "四元数の逆を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXQuaternionInverse"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXQuaternionMultiply"
+contract = "二つの四元数の積を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXQuaternionMultiply"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXQuaternionNormalize"
+contract = "長さを 1 にした四元数を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXQuaternionNormalize"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXQuaternionRotationAxis"
+contract = "軸の回りの回転の四元数を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXQuaternionRotationAxis"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXQuaternionRotationYawPitchRoll"
+contract = "偏揺れ・縦揺れ・横揺れの回転の四元数を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXQuaternionRotationYawPitchRoll"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec2Normalize"
+contract = "長さを 1 にしたベクトルを答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXVec2Normalize"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec2Transform"
+contract = "行列で変換した点の四成分を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXVec2Transform"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec2TransformArray"
+contract = "入力の幅ごとの点を一つずつ変換して答えの幅ごとに書き、答えの番地。要素の間のバイトと最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXVec2TransformArray"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec2TransformCoord"
+contract = "行列で変換して w で割った点を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXVec2TransformCoord"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec2TransformCoordArray"
+contract = "入力の幅ごとの点 (w で割る)を一つずつ変換して答えの幅ごとに書き、答えの番地。要素の間のバイトと最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXVec2TransformCoordArray"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec2TransformNormal"
+contract = "行列で変換した向きを答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXVec2TransformNormal"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec2TransformNormalArray"
+contract = "入力の幅ごとの向きを一つずつ変換して答えの幅ごとに書き、答えの番地。要素の間のバイトと最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXVec2TransformNormalArray"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec3Normalize"
+contract = "長さを 1 にしたベクトルを答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXVec3Normalize"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec3Project"
+contract = "点を世界・視点・射影の行列で変換し、ビューポートの画面の座標にして書き、答えの番地。NULL の行列とビューポートは無いものとする。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXVec3Project"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec3Transform"
+contract = "行列で変換した点の四成分を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXVec3Transform"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec3TransformArray"
+contract = "入力の幅ごとの点を一つずつ変換して答えの幅ごとに書き、答えの番地。要素の間のバイトと最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXVec3TransformArray"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec3TransformCoord"
+contract = "行列で変換して w で割った点を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXVec3TransformCoord"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec3TransformCoordArray"
+contract = "入力の幅ごとの点 (w で割る)を一つずつ変換して答えの幅ごとに書き、答えの番地。要素の間のバイトと最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXVec3TransformCoordArray"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec3TransformNormal"
+contract = "行列で変換した向きを答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXVec3TransformNormal"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec3TransformNormalArray"
+contract = "入力の幅ごとの向きを一つずつ変換して答えの幅ごとに書き、答えの番地。要素の間のバイトと最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXVec3TransformNormalArray"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec3Unproject"
+contract = "画面の座標をビューポートと世界・視点・射影の行列で元の座標に戻して書き、答えの番地。NULL の行列とビューポートは無いものとする。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::SingularUnproject",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXVec3Unproject"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec4Normalize"
+contract = "長さを 1 にしたベクトルを答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXVec4Normalize"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec4Transform"
+contract = "行列で変換したベクトルを答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXVec4Transform"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec4TransformArray"
+contract = "入力の幅ごとのベクトルを一つずつ変換して答えの幅ごとに書き、答えの番地。要素の間のバイトと最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXVec4TransformArray"]
 
 [[api]]
 module = "d3dx9"
@@ -7299,6 +7915,34 @@ verified = ["gdippen.golden: alloc"]
 
 [[api]]
 module = "gdiplus"
+name = "GdipBitmapGetPixel"
+contract = "絵か出力先が NULL なら InvalidParameter、貸し出していれば WrongState (貸し出していない絵を返そうとした後は Win32Error)、画素が絵の外か、並びが灰色・四色・0 なら InvalidParameter。他は不透明度を掛けない色を書いて Ok で、パレットに無い番号は不透明な黒。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipbmp.golden: pixel, pixel.null, pixel.null_out, pixel.outside_null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipBitmapLockBits"
+contract = "絵か記述が NULL なら InvalidParameter。他は先に分け合う画素を分け (写せなければ GenericError)、貸し出していれば WrongState (貸し出していない絵を返そうとした後は Win32Error)、長方形が空か絵の外か、印が 0xffff を超えるか、並びが 0 か GDI+ に無いか、絵と違う四色なら InvalidParameter で、記述に触れない。絵と同じ並びをバイトの境から借り、印に 4 が無ければ画素の番地を渡す。他は確保したブロックか (印 4) 呼び元の置き場所を渡し、印 1 なら変換して埋める (灰色との変換は無く InvalidParameter)。ブロックの大きさが 2^31 以上なら ValueOverflow、確保できなければ OutOfMemory で、行の幅と番地に触れない。"
+unsupported = ["GdiplusCase::HugeImage", "GdiplusCase::UnknownObject"]
+verified = ["gdiplock.golden: lock, rect, lock.null, lock.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipBitmapSetPixel"
+contract = "絵が NULL なら InvalidParameter。他は先に分け合う画素を分け (写せなければ GenericError)、貸し出していれば WrongState (貸し出していない絵を返そうとした後は Win32Error)、画素が絵の外か、並びが灰色・四色・0 か、番号の並びでパレットの色が表せる番号より多ければ InvalidParameter、他は絵の並びに直して書いて Ok。"
+unsupported = ["GdiplusCase::HugeImage", "GdiplusCase::UnknownObject"]
+verified = ["gdipbmp.golden: pixel, pixel.set_null"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipBitmapUnlockBits"
+contract = "絵か記述が NULL なら InvalidParameter、貸し出していなければ Win32Error で、以後その画素の貸し出している間の答えも Win32Error になる。他は貸し出しを終えて Ok で、記述の印に 2 と、4 か GDI+ のブロックの印があれば、記述の幅・行の幅・並び・番地から、貸した高さの分を書き戻す (灰色と四色と 0 と、パレットの色が表せる番号より多い絵には変換が無く InvalidParameter)。"
+unsupported = ["GdiplusCase::ReturnOutside", "GdiplusCase::UnknownObject", "GdiplusCase::UnknownReturn"]
+verified = ["gdipbuf.golden: buffer, altered"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipCloneBrush"
 contract = "筆か出力先が NULL なら InvalidParameter で出力先に触れない。他は同じ新しい筆 のポインタを書いて Ok。"
 unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject"]
@@ -7310,6 +7954,13 @@ name = "GdipCloneCustomLineCap"
 contract = "端が NULL なら InvalidParameter。塗る矢じりの塗りの長さが 2^-23 より小さければ NULL を書いて NotImplemented、他は同じ新しい端 のポインタを書いて Ok。出力先は NULL でも確かめずに書く (access violation)。"
 unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject"]
 verified = ["gdipcap.golden: plain.clone, arrow.clone.changed, arrow.clone.refused, arrow.clones, clone.null"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCloneImage"
+contract = "絵か出力先が NULL なら InvalidParameter で出力先に触れない。他は、画素・パレット・貸し出しを分け合う絵のポインタを書いて Ok。GdipBitmapLockBits・GdipBitmapSetPixel (拒む呼び出しも) と、正しい GdipSetImagePalette で、呼ばれた絵が分かれる。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject"]
+verified = ["gdipshare.golden: clone, copy, part, share"]
 
 [[api]]
 module = "gdiplus"
@@ -7338,6 +7989,13 @@ name = "GdipCreateAdjustableArrowCap"
 contract = "起きていなければ GdiplusNotInitialized、出力先が NULL なら InvalidParameter、他は中の切れ込みが 0 の矢じり のポインタを書いて Ok。塗りの長さは確かめない。"
 unsupported = ["GdiplusCase::ObjectsRunOut"]
 verified = ["gdipcap.golden: arrow, arrow.state, arrow.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCreateBitmapFromScan0"
+contract = "起きていなければ GdiplusNotInitialized、出力先が NULL か、画素があって行の幅が 0 なら InvalidParameter で出力先に触れない。色の並びが GDI+ に無いか、画素があって幅か高さが 0 か行の幅が 4 の倍数でないか、画素が無くて幅か高さが 1 から 0x1ffffff でないか全体が 2^31 バイト以上か並びが 0 なら、NULL を書いて InvalidParameter。画素が無ければ行の幅を見ずに 0 で満ちた画素を確保し (足りなければ NULL と InvalidParameter で、最後のエラーは ERROR_NOT_ENOUGH_MEMORY)、画素があれば写さずに使い続ける。"
+unsupported = ["GdiplusCase::NegativeSize", "GdiplusCase::ObjectsRunOut"]
+verified = ["gdipbmp.golden: create, create.null_out"]
 
 [[api]]
 module = "gdiplus"
@@ -7509,6 +8167,41 @@ verified = ["gdipfmt.golden: make, made, make.null_out"]
 
 [[api]]
 module = "gdiplus"
+name = "GdipCreateTexture"
+contract = "起きていなければ GdiplusNotInitialized、絵か出力先が NULL なら InvalidParameter で出力先に触れない。塗り方が 4 より大きいか、絵の並びが灰色か四色か 0 か、写しを確保できなければ NULL を書いて OutOfMemory。他は、不透明度を掛けた 32 ビットの色に直した絵の写しを持つ筆のポインタを書いて Ok。元の絵は貸し出していてもよい。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject"]
+verified = ["gdiptex.golden: format, wrap, vast.given, null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCreateTexture2"
+contract = "起きていなければ GdiplusNotInitialized、絵か出力先が NULL なら InvalidParameter で出力先に触れない。塗り方が 4 より大きいか、REAL の値を、0.5 を単精度で足して負の無限大の方向へ丸めた長方形が空か絵の外に出るか、絵の並びが灰色か四色か 0 か、写しを確保できなければ NULL を書いて OutOfMemory。他は、不透明度を掛けた 32 ビットの色に直した絵の写しを持つ筆のポインタを書いて Ok。元の絵は貸し出していてもよい。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject"]
+verified = ["gdiptex.golden: part, wrap2, null_out2"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCreateTexture2I"
+contract = "起きていなければ GdiplusNotInitialized、絵か出力先が NULL なら InvalidParameter で出力先に触れない。塗り方が 4 より大きいか、長方形が空か絵の外に出るか、絵の並びが灰色か四色か 0 か、写しを確保できなければ NULL を書いて OutOfMemory。他は、不透明度を掛けた 32 ビットの色に直した絵の写しを持つ筆のポインタを書いて Ok。元の絵は貸し出していてもよい。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject"]
+verified = ["gdiptex.golden: part_i, wrap2i, format_part, null_out2i"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCreateTextureIA"
+contract = "起きていなければ GdiplusNotInitialized、絵か出力先が NULL なら InvalidParameter で出力先に触れない。REAL の値を、0.5 を単精度で足して負の無限大の方向へ丸めた長方形が空か絵の外に出るか、絵の並びが灰色か四色か 0 か、写しを確保できなければ NULL を書いて OutOfMemory。他は、不透明度を掛けた 32 ビットの色に直した絵の写しを持つ筆のポインタを書いて Ok。元の絵は貸し出していてもよい。塗り方は 0 (WrapModeTile)。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::TextureAttributes", "GdiplusCase::UnknownObject"]
+verified = ["gdiptex.golden: part_ia, null_out_ia"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCreateTextureIAI"
+contract = "起きていなければ GdiplusNotInitialized、絵か出力先が NULL なら InvalidParameter で出力先に触れない。長方形が空か絵の外に出るか、絵の並びが灰色か四色か 0 か、写しを確保できなければ NULL を書いて OutOfMemory。他は、不透明度を掛けた 32 ビットの色に直した絵の写しを持つ筆のポインタを書いて Ok。元の絵は貸し出していてもよい。塗り方は 0 (WrapModeTile)。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::TextureAttributes", "GdiplusCase::UnknownObject"]
+verified = ["gdiptex.golden: part_iai, format_ia, null_out_iai"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipDeleteBrush"
 contract = "筆が NULL なら InvalidParameter、他は筆を消して Ok。"
 unsupported = ["GdiplusCase::UnknownObject"]
@@ -7555,6 +8248,13 @@ name = "GdipDeleteStringFormat"
 contract = "並べ方が NULL なら InvalidParameter、共有の並べ方なら何もせずに Ok、他は消して Ok。"
 unsupported = ["GdiplusCase::UnknownObject"]
 verified = ["gdipfmt.golden: copy.delete, delete.null, generic.delete, typographic.delete"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipDisposeImage"
+contract = "絵が NULL なら InvalidParameter、他は消して Ok。分け合う絵が残っていれば画素は消えない。貸し出していてもよい。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipbmp.golden: dispose.null", "gdipshare.golden: turn.dispose_source"]
 
 [[api]]
 module = "gdiplus"
@@ -7660,6 +8360,62 @@ name = "GdipGetHatchStyle"
 contract = "筆か出力先が NULL なら InvalidParameter、他は網かけの形の番号 (一色の筆では 0)を書いて Ok。"
 unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
 verified = ["gdipbrush.golden: solid, hatch, style.null"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetImageDimension"
+contract = "どれかが NULL なら InvalidParameter で出力先に触れない。他は最も近い REAL に直した幅と高さを書いて Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipbmp.golden: dimension, dimension.null, dimension.null_width, dimension.null_height"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetImageFlags"
+contract = "絵か出力先が NULL なら InvalidParameter で出力先に触れない。他は、番号の並びか不透明度のある並びなら 2、他は 0 を書いて Ok。貸し出している間も、起きていなくても答える。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipbmp.golden: flags.null, flags.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetImageHeight"
+contract = "絵か出力先が NULL なら InvalidParameter で出力先に触れない。他は高さを書いて Ok。貸し出している間も、起きていなくても答える。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipbmp.golden: height.null, height.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetImagePalette"
+contract = "絵か出力先が NULL か、大きさ (符号の無い数) が GdipGetImagePaletteSize の答えより小さいか、色があって大きさが答えと違えば InvalidParameter で、出力先に触れない。他は印・数・色を書いて Ok で、色が無ければ数の 0 だけを書く。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipbmp.golden: palette, palette.short, palette.long, palette.null, palette.zero, palette.negative"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetImagePaletteSize"
+contract = "絵か出力先が NULL なら InvalidParameter で出力先に触れない。他は、8 と、色の数 (0 なら 1) の 4 倍との和を書いて Ok。貸し出している間も、起きていなくても答える。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipbmp.golden: size, size.null, size.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetImagePixelFormat"
+contract = "絵か出力先が NULL なら InvalidParameter で出力先に触れない。他は色の並びの番号を書いて Ok。貸し出している間も、起きていなくても答える。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipbmp.golden: format.null, format.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetImageType"
+contract = "絵か出力先が NULL なら InvalidParameter で出力先に触れない。他は 1 (ImageTypeBitmap) を書いて Ok。貸し出している間も、起きていなくても答える。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipbmp.golden: type.null, type.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetImageWidth"
+contract = "絵か出力先が NULL なら InvalidParameter で出力先に触れない。他は幅を書いて Ok。貸し出している間も、起きていなくても答える。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipbmp.golden: width.null, width.null_out"]
 
 [[api]]
 module = "gdiplus"
@@ -7957,6 +8713,27 @@ verified = ["gdipfmt.golden: made, set, trim.null_out, trim.nulls"]
 
 [[api]]
 module = "gdiplus"
+name = "GdipGetTextureImage"
+contract = "筆か出力先が NULL なら InvalidParameter で出力先に触れない。他は筆の絵の写しのポインタを書いて Ok。写しを変えても筆の絵は変わらない。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject"]
+verified = ["gdiptex.golden: apart, format, null.image, image.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetTextureTransform"
+contract = "筆か行列が NULL なら InvalidParameter、他は筆の行列を写して Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdiptex.golden: format, turn, null.get, get.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetTextureWrapMode"
+contract = "筆か出力先が NULL なら InvalidParameter、他は塗り方の番号を書いて Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdiptex.golden: set_wrap, wrap.null_out, null.get_wrap"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipInvertMatrix"
 contract = "恒等とされる行列はそのまま、他は余因子に行列式の逆数を掛けた逆にして Ok。NULL か、行列式が 0 か、逆の要素に有限でないものがあれば InvalidParameter で変えない。"
 unsupported = ["GdiplusCase::UnknownObject"]
@@ -8006,6 +8783,13 @@ verified = ["gdippgrad.golden: multiply, multiply.null, multiply.null_order, mul
 
 [[api]]
 module = "gdiplus"
+name = "GdipMultiplyTextureTransform"
+contract = "行列が NULL なら筆によらず何もせずに Ok。筆が NULL か、逆の無い行列なら InvalidParameter。他は行列を掛けて Ok で、順は 0 の他の全ての値で後。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdiptex.golden: turn, multiply.flat, multiply.null, multiply.null_order, null.multiply, null.multiply_null"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipResetLineTransform"
 contract = "筆が NULL なら InvalidParameter、他は行列を恒等にして Ok。"
 unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
@@ -8024,6 +8808,13 @@ name = "GdipResetPathGradientTransform"
 contract = "筆が NULL なら InvalidParameter、他は行列を恒等にして Ok。"
 unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
 verified = ["gdippgrad.golden: reset, reset.after, transform.reset"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipResetTextureTransform"
+contract = "筆が NULL なら InvalidParameter、他は行列を恒等にして Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdiptex.golden: reset, null.reset"]
 
 [[api]]
 module = "gdiplus"
@@ -8048,6 +8839,13 @@ verified = ["gdippgrad.golden: translate, transform.rotate"]
 
 [[api]]
 module = "gdiplus"
+name = "GdipRotateTextureTransform"
+contract = "筆が NULL か順が 0 でも 1 でもなければ InvalidParameter、他は回転を掛けて Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdiptex.golden: turn, null.rotate"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipScaleLineTransform"
 contract = "筆が NULL か順が 0 でも 1 でもなければ InvalidParameter、他は行列に倍率を掛けて Ok。"
 unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
@@ -8066,6 +8864,13 @@ name = "GdipScalePathGradientTransform"
 contract = "筆が NULL か順が 0 でも 1 でもなければ InvalidParameter、他は行列に倍率を掛けて Ok。"
 unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
 verified = ["gdippgrad.golden: translate, scale.zero, scale.zero.after, transform.scale"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipScaleTextureTransform"
+contract = "筆が NULL か順が 0 でも 1 でもなければ InvalidParameter、他は倍率を掛けて Ok。倍率は 0 でもよい。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdiptex.golden: turn, scale.zero, null.scale"]
 
 [[api]]
 module = "gdiplus"
@@ -8129,6 +8934,13 @@ name = "GdipSetCustomLineCapWidthScale"
 contract = "端が NULL なら InvalidParameter、他は幅の倍率をビットのまま替えて Ok。"
 unsupported = ["GdiplusCase::UnknownObject"]
 verified = ["gdipcap.golden: set.scale, arrow.scale, set.scale.null"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipSetImagePalette"
+contract = "絵かパレットが NULL か、色の数が 1 から 256 でなければ InvalidParameter。他は、絵の色の並びや印と照らさずに替えて Ok。貸し出していてもよい。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipbmp.golden: set, palette.set_null, palette.set_null_image"]
 
 [[api]]
 module = "gdiplus"
@@ -8349,6 +9161,20 @@ verified = ["gdipfmt.golden: set.trim, set, trim.set_null_wrong"]
 
 [[api]]
 module = "gdiplus"
+name = "GdipSetTextureTransform"
+contract = "筆か行列が NULL か、逆の無い行列なら InvalidParameter で何も変えない。他は行列を替えて Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdiptex.golden: turn, set.flat, set.null, null.set"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipSetTextureWrapMode"
+contract = "筆が NULL なら InvalidParameter、他は Ok。塗り方は、4 より大きければ変わらない。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdiptex.golden: set_wrap, null.wrap, null.wrap_wrong"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipShearMatrix"
 contract = "せん断を前か後に掛けて Ok。行列が NULL か順が 0 でも 1 でもなければ InvalidParameter で変えない。"
 unsupported = ["GdiplusCase::UnknownObject"]
@@ -8402,6 +9228,13 @@ name = "GdipTranslatePathGradientTransform"
 contract = "筆が NULL か順が 0 でも 1 でもなければ InvalidParameter、他は行列に移動を掛けて Ok。"
 unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
 verified = ["gdippgrad.golden: translate, transform.translate"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipTranslateTextureTransform"
+contract = "筆が NULL か順が 0 でも 1 でもなければ InvalidParameter、他は平行移動を掛けて Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdiptex.golden: turn, null.translate"]
 
 [[api]]
 module = "gdiplus"
@@ -10012,6 +10845,13 @@ verified = ["semname.golden: open, open_missing"]
 
 [[api]]
 module = "kernel32"
+name = "OutputDebugStringW"
+contract = "終わりの 0 まで文字列を読んで戻る (デバッガの付いていないプロセス)。NULL も戻る。読めないアドレスに着けばアクセス違反の例外。最後のエラーは変えない。ベクタ化された例外のハンドラは、0x4001000A (終わりの 0 を含む単位の数、渡した文字列、ANSI のバイトの数、ANSI の文字列。NULL は空の文字列) と 0x40010006 (ANSI のバイトの数、ANSI の文字列) を続けて見る。呼び出し元の連なりのハンドラは見ない。ハンドラが続けると答えれば、続ける時のハンドラを呼んで関数から戻る (一つ目に答えれば二つ目は起きない)。"
+unsupported = ["Kernel32Case::CharNotIn1252", "Kernel32Case::DebugStringMemory"]
+verified = ["dbgstrv.golden: by, code, flags, params, error, units, same_text, bytes, text, same_ansi, returned", "dbgstrw.golden: escaped, caught, error, code, params, info0, info1"]
+
+[[api]]
+module = "kernel32"
 name = "Process32First"
 contract = "写しの最初の項目 (番号 0 の [System Process]) を PROCESSENTRY32 の dwSize の後へ書いて TRUE。名前の終わりの 0 の後と dwSize は変えず、最後のエラーも変えない。dwSize が 296 より小さければ ERROR_BAD_LENGTH、写しでないハンドルは ERROR_INVALID_HANDLE で、項目に触れずに FALSE。"
 unsupported = ["Kernel32Case::SnapshotSizeAndHandle"]
@@ -10468,10 +11308,24 @@ verified = ["lstrcmpa.golden: first, second, lstrcmpA, compare-2, null-first, nu
 
 [[api]]
 module = "kernel32"
+name = "lstrcmpW"
+contract = "二つの UTF-16 の列を大文字と小文字を区別する並べ方のキーの順に比べ -1・0・1 を返す (同じ文字の lstrcmpA と同じ答え)。NULL は空の列より前 (両方 NULL は 0) で最後のエラーを ERROR_INVALID_PARAMETER にする。プロセスで最初の比べる呼び出しは最後のエラーを 0 にする。"
+unsupported = ["Kernel32Case::UnreadableString", "Kernel32Case::UnmeasuredSortBytes"]
+verified = ["cmpw.golden: lstrcmpW"]
+
+[[api]]
+module = "kernel32"
 name = "lstrcmpiA"
 contract = "二つの列を NORM_IGNORECASE の並べ方のキーの順に比べ -1・0・1 を返す。NULL は空の列より前 (両方 NULL は 0) で最後のエラーを ERROR_INVALID_PARAMETER にする。プロセスで最初の比べる呼び出し (CompareStringA を含む) は最後のエラーを 0 にする。932 の設定で ASCII でない文字を含む列は、808 で測った一文字ずつの主の重み (guest/sortkey932.txt) を並べた列の順で決まるときだけ答える。"
 unsupported = ["Kernel32Case::UnreadableString", "Kernel32Case::UnmeasuredSortBytes"]
 verified = ["trialmisc.golden: cmpi.same_case, cmpi.less, cmpi.greater, cmpi.letters, cmpi.empty, cmpi.prefix, cmpi.prefix_rev, cmpi.longer, cmpi.underscore, cmpi.hyphen, cmpi.hyphen_rev, cmpi.digit, cmpi.space, cmpi.bracket, cmpi.dot_ext, cmpi.null_left, cmpi.null_right, cmpi.null_both", "sortkeyja.ja-golden: cmp.Path, cmp.SavePath, cmp.Silent, cmp.Overwrite, cmp.Title, cmp.Text, cmp.License, cmp.Setup, cmp.Presetup, cmp.TempMode, cmp.Shortcut, cmp.Delete, cmp.ExtSign"]
+
+[[api]]
+module = "kernel32"
+name = "lstrcmpiW"
+contract = "二つの UTF-16 の列を NORM_IGNORECASE の並べ方のキーの順に比べ -1・0・1 を返す (同じ文字の lstrcmpiA と同じ答え)。NULL は空の列より前 (両方 NULL は 0) で最後のエラーを ERROR_INVALID_PARAMETER にする。プロセスで最初の比べる呼び出しは最後のエラーを 0 にする。"
+unsupported = ["Kernel32Case::UnreadableString", "Kernel32Case::UnmeasuredSortBytes"]
+verified = ["cmpw.golden: first, second, lstrcmpiW"]
 
 [[api]]
 module = "kernel32"
@@ -10500,6 +11354,13 @@ name = "lstrlenA"
 contract = "終わりの 0 を含めないバイトの数 (DBCS も一バイトずつ数える)。NULL や、終わりまでに読めないアドレスがあれば 0。最後のエラーは変えない。"
 unsupported = []
 verified = ["lstr.golden: len.ok, len.empty, len.null, len.bad, len.edge, len.dbcs"]
+
+[[api]]
+module = "kernel32"
+name = "lstrlenW"
+contract = "終わりの 0 を含めない UTF-16 の単位の数。NULL や、終わりまでに読めないアドレスがあれば 0。最後のエラーは変えない。"
+unsupported = []
+verified = ["cmpw.golden: length, length.empty, length.null, length.edge, length.last"]
 
 [[api]]
 module = "mpr"
@@ -11758,6 +12619,40 @@ verified = ["ovlzero.golden: proc, window, style, rects", "ovlstatic.golden: win
 
 [[api]]
 module = "user32"
+name = "CreateWindowExW"
+contract = "W で登録したクラスのウィンドウを CreateWindowExA と同じ順で作る (CREATESTRUCTW の名前は UTF-16 の渡したポインタ)。デスクトップを親にした重なるウィンドウは、CREATESTRUCT の親は渡したまま、持ち主も親も無いウィンドウになる。STATIC と RICHEDIT は扱わない。"
+unsupported = [
+    "User32Case::FirstSharedMetricsCall",
+    "User32Case::UnmeasuredClassIcon",
+    "User32Case::OtherThanHiddenPopup",
+    "User32Case::OtherOverlappedStyle",
+    "User32Case::ExtendedStyle",
+    "User32Case::WideParentOrOwner",
+    "User32Case::NotMenuMenuHandle",
+    "User32Case::MissingClassMenuWithWindows",
+    "User32Case::NonAsciiMenuName",
+    "User32Case::ModuleWithoutResources",
+    "User32Case::ExtendedMenuResource",
+    "User32Case::OtherWindowMenu",
+    "User32Case::DefaultSize",
+    "User32Case::DefaultOnlyOneCoordinate",
+    "User32Case::PopupDefaultPosition",
+    "User32Case::SystemClass",
+    "User32Case::CreateRefused",
+    "User32Case::GlobalClassLookup",
+    "User32Case::RichEditOutsideDialog",
+    "User32Case::UnmeasuredRichEditClass",
+    "User32Case::OtherTopStaticStyle",
+    "User32Case::TopStaticAmongWindows",
+    "User32Case::OtherEncodingClass",
+    "User32Case::NonAsciiClassName",
+    "User32Case::ClassNameOver256Words",
+    "User32Case::VisibleUnderOtherForeground",
+]
+verified = ["widewin.golden: (create.call から style まで)", "classdc.golden: window"]
+
+[[api]]
+module = "user32"
 name = "DefDlgProcA"
 contract = "DWLP_MSGRESULT を 0 にしてダイアログの手続き (DWLP_DLGPROC) を呼ぶ。答えが 0 なら既定の処理: WM_SETFONT・WM_INITDIALOG は 0、WM_GETFONT はテンプレートのフォント、DM_GETDEFID は既定の押しボタンの番号に DC_HASDEFID を上位に付けた値、WM_CHANGEUISTATE (UIS_INITIALIZE、0) は 0、WM_NCDESTROY はテンプレートのフォントを消してから DefWindowProcA、他は DefWindowProcA。答えが 0 でなければ WM_CTLCOLOR*・WM_COMPAREITEM・WM_VKEYTOITEM・WM_CHARTOITEM・WM_QUERYDRAGICON・WM_INITDIALOG は答えを、他は DWLP_MSGRESULT を返す。 DLGWINDOWEXTRA の欄を持つゲストのクラスのウィンドウでは手続きを呼ばず、WM_GETFONT・WM_GETDLGCODE・WM_PARENTNOTIFY・WM_ACTIVATE は 0、WM_ERASEBKGND は自分へ WM_CTLCOLORDLG を送って答えのブラシで塗り 1、WM_CTLCOLOR* (スクロールバーを除く) は DC に文字の色 COLOR_WINDOWTEXT と背景の色 (Edit と ListBox は COLOR_WINDOW、他は COLOR_3DFACE) を置いてその色のシステムのブラシを返し、最後のエラーを変えない。他の測ったメッセージは DefWindowProcA と同じ。"
 unsupported = ["User32Case::DefDlgNonDialog", "User32Case::GetDefIdWithoutDefault", "User32Case::UnmeasuredUiState", "User32Case::OwnClassDialogMessage", "User32Case::OwnClassDialogProc"]
@@ -11768,6 +12663,8 @@ module = "user32"
 name = "DefWindowProcA"
 contract = "WM_WINDOWPOSCHANGING は SWP_NOSIZE が無ければ重なるウィンドウに WM_GETMINMAXINFO を送り、答えの範囲に移す先の大きさを収めて 0。WM_COMMAND・WM_INITMENU・WM_INITMENUPOPUP・WM_UNINITMENUPOPUP は何もせず 0。WM_SETICON (ICON_BIG) は大きいアイコンを替えて前のアイコンを返し、前が無ければ 0 で最後のエラーを ERROR_INVALID_HANDLE にする。WM_GETICON は ICON_BIG に大きいアイコン、ICON_SMALL に 0。WM_NCCREATE は題名を覚えて TRUE。WM_SETTEXT は題名を覚え、見えて題名の枠 (WS_CAPTION) を持つウィンドウには WM_NCUAHDRAWCAPTION (1、0) を送って TRUE。WM_CLOSE は DestroyWindow と同じ順に送って 0。WM_NCACTIVATE は TRUE。WM_ACTIVATE は活性化ならフォーカスを移して (WM_IME_SETCONTEXT・WM_SETFOCUS) 0。WM_IME_SETCONTEXT は WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送って 0。WM_NCHITTEST はクライアントの中なら HTCLIENT、ウィンドウの外なら HTNOWHERE。WM_NCCALCSIZE は長方形 (wParam 1 なら NCCALCSIZE_PARAMS の最初の長方形) を様式の枠の幅 (AdjustWindowRectEx と同じ) だけ縮めて 0。座標は 32 ビットで回る。枠がなくても、右が左を下回れば左に、下が上を下回れば上に揃える。メニューつきのウィンドウは、手続きへ WM_UAHINITMENU (lParam は {メニュー, DC, 0x200}) と、最上段の項目ごとに位置の順の WM_UAHMEASUREMENUITEM (lParam は 23 語の UAHMEASUREMENUITEM。DC は同じ) を送り、項目を左から並べて (幅は文字の幅の和と続く組の字詰め + 14、右が行の右の端から 7 の内に収まらなければ次の行)、長方形をメニューの行 (行の数 × 19 + 1) も除いて縮める。WM_UAHINITMENU は 1。WM_UAHMEASUREMENUITEM は項目の幅と高さ 19 と文字の幅と高さ 15 を書いて 0。WM_DISPLAYCHANGE・WM_STYLECHANGING・WM_DWMNCRENDERINGCHANGED・WM_NCUAHDRAWCAPTION・WM_MOUSELEAVE・WM_CAPTURECHANGED は 0。WM_GETMINMAXINFO は渡された値を変えずに 0。WM_SETCURSOR はクラスのカーソルが無ければ FALSE。WM_RBUTTONUP は WM_CONTEXTMENU (画面の座標) を送って 0。WM_PAINT は BeginPaint と EndPaint と同じに、消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にして 0。MM_WOM_OPEN・MM_WOM_CLOSE・MM_WOM_DONE は 0。WM_ERASEBKGND はクラスのブラシがあればクライアントの全体をそのブラシ (システムの色の番号 + 1 ならその色) で塗って TRUE、無ければ 0。メニューの行のある見えるウィンドウの WM_NCACTIVATE と、活性のウィンドウの WM_NCPAINT (1) はメニューの行を描く (WM_UAHINITMENU を前の旗と今の旗で二度、WM_UAHDRAWMENU、最上段の項目ごとに 29 語の UAHDRAWMENUITEM の WM_UAHDRAWMENUITEM。旗は 0x200 に、並べた後は 0x800、活性でない色なら 0x10 を足し、項目の状態は ODS_NOACCEL に活性でなければ ODS_INACTIVE を足す)。WM_UAHDRAWMENU と WM_UAHDRAWMENUITEM は 0。WM_UAHMEASUREMENUITEM は最後のエラーを 0 にする。WM_GETICON の ICON_SMALL2 は大きいアイコンが無ければ 0。題名の欄のあるウィンドウの wParam 0 の WM_NCCALCSIZE は始めに最後のエラーを 0 にする。WM_WINDOWPOSCHANGED はクライアントの位置が変われば (SWP_NOCLIENTMOVE が無ければ) WM_MOVE、大きさが変われば (SWP_NOCLIENTSIZE が無ければ) WM_SIZE (SIZE_RESTORED) を送って 0。WM_CANCELMODE (マウスを捕まえていないとき)・WM_ENABLE・WM_NULL・WM_CREATE・WM_DESTROY・WM_MOVE・WM_SIZE・WM_NCDESTROY・0x0090・WM_TIMER・WM_SHOWWINDOW・WM_WINDOWPOSCHANGING・WM_ACTIVATEAPP・WM_SETFOCUS・WM_KILLFOCUS・WM_IME_NOTIFY・WM_NCPAINT・WM_CONTEXTMENU・WM_MOUSEWHEEL・キーとマウスのメッセージと WM_USER 以上は 0。無いウィンドウは 0。メニューの行の無い題名の欄のあるウィンドウの WM_NCACTIVATE は、見えるかどうかによらずウィンドウで最初の一度だけ WM_GETICON を ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送って TRUE (プロセスで最初の一度は最後のエラーを 0 に)、二度目からは何も送らずに TRUE。WM_STYLECHANGED は様式が変わらなければ 0。拡張様式が変わった題名の欄のあるメニューの無いウィンドウで、まだ WM_GETICON を送っていなければ (枠の変化・WM_NCACTIVATE・WM_STYLECHANGED で共通の一度)、ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送って 0 (プロセスで最初の一度は最後のエラーを 0 に)。ImmAssociateContext で入力文脈を外したウィンドウの WM_IME_SETCONTEXT は WM_IME_NOTIFY を送らずに 0。 WM_CTLCOLOR* は DC の文字と背景の色をシステムの色にしてシステムの色のブラシを返す。WM_MOUSEACTIVATE は親に送った答えか、親が無ければクライアントで MA_ACTIVATE。WM_CHANGEUISTATE (UIS_INITIALIZE、0) は 0。 WM_SYNCPAINT (4) は WM_NCPAINT (1) と WM_ERASEBKGND を送って 0。"
 unsupported = [
+    "User32Case::TitleNotAnsi",
+    "User32Case::OtherEncodingText",
     "User32Case::TruncateDoubleByteTitle",
     "User32Case::CancelModeWithCapture",
     "User32Case::WindowPosSizeOtherStyle",
@@ -11814,6 +12711,53 @@ unsupported = [
     "User32Case::OtherSyncPaint",
 ]
 verified = ["fullwin.golden: style, exstyle, display, widen, widebar", "dxclick.golden: msg", "movewin.golden: move, move.again, move.other", "dragaccept.golden: on, framed.drawmenubar, activated.ncactivate, styled.on, styled.ncactivate", "translateaccel.golden: defproc.command, defproc.initmenu, defproc.initmenupopup, defproc.uninitmenupopup", "menu.golden: (proc msg=0x00000093・0x00000094 と proc.nccalcsize の全ての行)", "menu.ja-golden: (proc msg=0x00000093・0x00000094 と proc.nccalcsize の全ての行)", "menuchars.ja-golden: (text・single・row の全ての行)", "menupairs.golden: (ascii・pair・text の全ての行)", "menupairs.ja-golden: (ascii・pair・long・wide・text の全ての行)", "swpmenu.golden: (手続きが DefWindowProcA へ渡す全ての行)", "window.golden: (手続きが DefWindowProcA へ渡す全ての行)", "input.golden: (proc.result の全ての行)", "frame.golden: (proc msg=0x00000083 の全ての行)", "sdlwindow.golden: settext", "delphiapp.golden: geticon.big.before, seticon.big, seticon.big.again, geticon.big, geticon.small", "ncactcap.golden: hidden_empty.off, hidden_empty.on, hidden_sized.off, hidden_sized.on, shown_empty.on, shown_empty.off", "otherwin.golden: show"]
+
+[[api]]
+module = "user32"
+name = "DefWindowProcW"
+contract = "DefWindowProcA と同じ処理を W で登録したクラスのウィンドウにする。WM_SETTEXT・WM_NCCREATE の題名は UTF-16 で読み、WM_GETTEXT は UTF-16 の単位で大きさ - 1 まで (大きさは符号の無い数。負でも全て) 写して 0 を書き、写した単位の数を返す。"
+unsupported = [
+    "User32Case::OtherEncodingText",
+    "User32Case::WindowPosSizeOtherStyle",
+    "User32Case::StyleChangedOtherIndex",
+    "User32Case::StyleChangedOtherWindow",
+    "User32Case::OtherSetIcon",
+    "User32Case::SmallIconFromSetBigIcon",
+    "User32Case::OtherGetIcon",
+    "User32Case::OtherLowMessage",
+    "User32Case::ResourceIdTitle",
+    "User32Case::DestroyDyingWindow",
+    "User32Case::ActivateInactiveWindow",
+    "Gdi32Case::ClassBrushNotBrush",
+    "User32Case::PartialNcPaintWithMenu",
+    "User32Case::NcPaintInactiveWithMenu",
+    "User32Case::DrawWithoutMenuBar",
+    "User32Case::DrawDestroyedMenuBar",
+    "User32Case::DrawUnlaidMenuBar",
+    "User32Case::DrawTopItemWithMark",
+    "User32Case::DrawGrayTopItem",
+    "User32Case::LayOutGrayTopItem",
+    "User32Case::DrawItemOutOfRange",
+    "User32Case::ClassCursorSetCursor",
+    "User32Case::NcHitTestOnFrame",
+    "User32Case::NcCalcSizeOtherWparam",
+    "User32Case::UnmeasuredStyleFrame",
+    "User32Case::UnmeasuredExtendedStyleFrame",
+    "User32Case::NcCalcSizeMenuWindow",
+    "User32Case::UnmeasuredCharWidth",
+    "User32Case::DestroyedMenu",
+    "User32Case::MenuWithoutItems",
+    "User32Case::ItemOverflowsRow",
+    "User32Case::TooManyItems",
+    "User32Case::DestroyedWhileMeasuring",
+    "User32Case::RemovedWhileMeasuring",
+    "User32Case::UahMeasureNotMenu",
+    "User32Case::UahMeasureOutOfRange",
+    "User32Case::NonDefaultAnswer",
+    "User32Case::UahMeasureChanged",
+    "User32Case::ControlTextTooLong",
+]
+verified = ["widewin.golden: (手続きが DefWindowProcW へ渡す全ての行)", "classdc.golden: window, destroy0, destroy1"]
 
 [[api]]
 module = "user32"
@@ -12102,6 +13046,16 @@ verified = ["dialog.golden: dlg.class", "dialog.golden: (init の child と inne
 
 [[api]]
 module = "user32"
+name = "GetClassNameW"
+contract = "W で登録したクラスの登録した綴りの名前を、大きさ - 1 単位までの長さで 0 で終わらせて書き、書いた長さを返す (最後のエラーは変えない)。無いウィンドウは 0 と ERROR_INVALID_WINDOW_HANDLE。"
+unsupported = [
+    "User32Case::WideClassName",
+    "User32Case::ZeroSizeBuffer",
+]
+verified = ["widewin.golden: class_name, class_name5"]
+
+[[api]]
+module = "user32"
 name = "GetClientRect"
 contract = "左上を 0,0 にしたクライアントの長方形を書いて TRUE。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。"
 unsupported = ["User32Case::UnwritablePlace"]
@@ -12159,9 +13113,9 @@ verified = ["input.golden: cursor.get, cursor.x, cursor.y"]
 [[api]]
 module = "user32"
 name = "GetDC"
-contract = "hWnd が NULL かデスクトップのウィンドウ (GetDesktopWindow) なら画面 (1024x768、32 ビット) の DC を返す (描くことは扱わない)。呼んだスレッドのウィンドウのクライアントへ描く DC を返す (原点 0、白のブラシ、描ける範囲はクライアントの全体。外の GetPixel は CLR_INVALID)。画素はウィンドウの面 (32 ビット) にあり、BeginPaint の DC と同じ面へ描く。CS_OWNDC のクラスのウィンドウは、いつもウィンドウの持つ一つの DC を返す (選んだものと原点は残る)。 同じプロセスの別のスレッドのウィンドウの DC も、持ち主に何も送らずに返す。"
+contract = "hWnd が NULL かデスクトップのウィンドウ (GetDesktopWindow) なら画面 (1024x768、32 ビット) の DC を返す (描くことは扱わない)。呼んだスレッドのウィンドウのクライアントへ描く DC を返す (原点 0、白のブラシ、描ける範囲はクライアントの全体。外の GetPixel は CLR_INVALID)。画素はウィンドウの面 (32 ビット) にあり、BeginPaint の DC と同じ面へ描く。CS_OWNDC のクラスのウィンドウは、いつもウィンドウの持つ一つの DC を返す (選んだものと原点は残る)。同じプロセスの別のスレッドのウィンドウの DC も、持ち主に何も送らずに返す。CS_CLASSDC のクラスのウィンドウは、クラスが分け合う一つの DC の描く先をそのウィンドウへ移して返す (選んだものは残り、ウィンドウを全て壊しても残る)。描ける範囲はそのときどきのクライアントの全体で、隠れているか大きさが 0 の間は空。"
 unsupported = ["User32Case::MissingWindow", "User32Case::OtherProcessWindow", "User32Case::OtherThreadsOwnDc"]
-verified = ["deskdc.golden: get, caps, get.again", "screen.golden: screen, release", "gui.golden: pixels.show, direct.pixel", "owndc.golden: own.dc, own.again.same, own.after_release.same, own.brush.kept, own.origin.x, own.origin.y, own.after_paint.same, plain.dc, plain.distinct", "otherwin.golden: getdc", "othershow.golden: getdc, pixel.inside"]
+verified = ["deskdc.golden: get, caps, get.again", "screen.golden: screen, release", "gui.golden: pixels.show, direct.pixel", "owndc.golden: own.dc, own.again.same, own.after_release.same, own.brush.kept, own.origin.x, own.origin.y, own.after_paint.same, plain.dc, plain.distinct", "otherwin.golden: getdc", "othershow.golden: getdc, pixel.inside", "widewin.golden: dc, clip_empty, clip_hidden, clip_shown", "classdc.golden: get0, get0_again, get1, get0_released, get1_released, get1_destroyed0, get_new"]
 
 [[api]]
 module = "user32"
@@ -12305,6 +13259,13 @@ verified = ["monitors.golden: info.40, info.72, info.0, info.39, info.44, info.7
 
 [[api]]
 module = "user32"
+name = "GetMonitorInfoW"
+contract = "GetMonitorInfoA と同じ答えで、cbSize は 40 (MONITORINFO) と 104 (MONITORINFOEXW) だけを受ける (72 も ERROR_INVALID_PARAMETER)。104 なら装置名 \"\\\\.\\DISPLAY1\" を UTF-16 で NUL まで書き、その後ろは書かない。"
+unsupported = ["User32Case::UnmeasuredWorkArea"]
+verified = ["monitorw.golden: info.40, info.104, info.72, info.0, info.44, info.105, info.null, info.null.0"]
+
+[[api]]
+module = "user32"
 name = "GetOpenClipboardWindow"
 contract = "開いた窓。開いていないか NULL で開いたか、開いた窓を壊したなら NULL。最後のエラーは変えない。"
 unsupported = []
@@ -12348,9 +13309,9 @@ verified = ["dcstate.golden: syscolor.00, syscolor.13, syscolor.30, syscolor.31,
 [[api]]
 module = "user32"
 name = "GetSystemMenu"
-contract = "題名の欄・システムメニュー・最小化のボタンのあるポップアップ (隠れたものも WS_VISIBLE で作った見えるものも) と WS_OVERLAPPEDWINDOW の重なるウィンドウのシステムメニュー (SC_RESTORE・SC_MOVE・SC_SIZE・SC_MINIMIZE・SC_MAXIMIZE・区切り・SC_CLOSE の 7 項目) を返し、何度呼んでも同じハンドル。GetMenuState は区切りが 0x803、SC_RESTORE・SC_MINIMIZE・SC_MAXIMIZE・SC_CLOSE が 0x20000000、他が 0。最後のエラーは変えない。ウィンドウを壊すとメニューも消える。 題名の欄とシステムメニュー (と最小化のボタン、最小化と最大化のボタン) の、大きさを変える枠の無い重なるウィンドウも同じ 7 項目。"
+contract = "GetMenuState は区切りが 0x803、SC_RESTORE・SC_MINIMIZE・SC_MAXIMIZE・SC_CLOSE が 0x20000000、他が 0。最後のエラーは変えない。ウィンドウを壊すとメニューも消える。題名の欄とシステムメニュー (と最小化のボタン、最小化と最大化のボタン) の、大きさを変える枠の無い重なるウィンドウも同じ 7 項目。題名の欄のある隠れた重なるウィンドウとポップアップ (題名の欄・システムメニュー・最小化のボタンのポップアップは WS_VISIBLE で作った見えるものも) で、WS_SYSMENU があれば (枠とボタンの様式によらず) システムメニュー (SC_RESTORE・SC_MOVE・SC_SIZE・SC_MINIMIZE・SC_MAXIMIZE・区切り・SC_CLOSE の 7 項目) を返し、何度呼んでも同じハンドル。WS_SYSMENU が無ければ NULL。"
 unsupported = ["User32Case::RevertSystemMenu", "User32Case::UnmeasuredMissingWindow", "User32Case::SystemMenuUnmeasuredStyle"]
-verified = ["delphiapp.golden: sysmenu.ok, sysmenu.again, sysmenu.items", "sysmenuthick.golden: system, system.again, menu count", "formsys.golden: form result, maximizable result, tool result", "sysmenuvis.golden: system.call, system, same, menu count"]
+verified = ["delphiapp.golden: sysmenu.ok, sysmenu.again, sysmenu.items", "sysmenuthick.golden: system, system.again, menu count", "formsys.golden: form result, maximizable result, tool result", "sysmenuvis.golden: system.call, system, same, menu count", "sysmenustyle.golden: style"]
 
 [[api]]
 module = "user32"
@@ -12369,9 +13330,20 @@ verified = ["dialog.golden: owner", "ownedpop.golden: popup parent, owner parent
 [[api]]
 module = "user32"
 name = "GetWindowLongA"
-contract = "GWL_WNDPROC (手続きを替えていない一行の Edit は EditProcA の入口)・GWL_HINSTANCE・GWL_HWNDPARENT (子は親、持ち主のあるウィンドウは持ち主、他は 0)・GWL_ID (最上位は 0、子は番号)・GWL_STYLE・GWL_EXSTYLE・GWL_USERDATA と、追加のバイトの 4 バイト。デスクトップは測った様式と拡張の様式。他の番号は ERROR_INVALID_INDEX、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。"
-unsupported = ["User32Case::ControlExtraBytes", "User32Case::UnmeasuredDesktopLong"]
+contract = "GWL_WNDPROC (手続きを替えていない一行の Edit は EditProcA の入口)・GWL_HINSTANCE・GWL_HWNDPARENT (子は親、持ち主のあるウィンドウは持ち主、他は 0)・GWL_ID (最上位は 0、子は番号)・GWL_STYLE・GWL_EXSTYLE・GWL_USERDATA と、追加のバイトの 4 バイト。デスクトップは測った様式と拡張の様式。他の番号は ERROR_INVALID_INDEX、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。W で登録したクラスのウィンドウの GWL_WNDPROC は扱わない。"
+unsupported = ["User32Case::ControlExtraBytes", "User32Case::UnmeasuredDesktopLong", "User32Case::OtherEncodingProc"]
 verified = ["window.golden: userdata, userdata.new", "editchild.golden: getproc"]
+
+[[api]]
+module = "user32"
+name = "GetWindowLongW"
+contract = "GetWindowLongA と同じ値を返す。A で登録したクラスのウィンドウの GWL_WNDPROC は扱わない。"
+unsupported = [
+    "User32Case::OtherEncodingProc",
+    "User32Case::ControlExtraBytes",
+    "User32Case::UnmeasuredDesktopLong",
+]
+verified = ["widewin.golden: style, userdata_now"]
 
 [[api]]
 module = "user32"
@@ -12383,16 +13355,27 @@ verified = ["frame.golden: sdl, placed, rect.gone", "oncedesk.golden: window_rec
 [[api]]
 module = "user32"
 name = "GetWindowTextA"
-contract = "大きさが 0 でなければ、ウィンドウを確かめる前に入れ物の先頭を 0 にする。無いウィンドウ (NULL も) は ERROR_INVALID_WINDOW_HANDLE で 0。大きさが 0 なら送らずに 0。他は (負でも) WM_GETTEXT (大きさ、入れ物) を送り、手続きの答えを返す (最後のエラーは変えない)。既定の処理は題名を大きさ - 1 バイトまで写して 0 を書き、写したバイトの数を返す (負の大きさは何も書かずに 0)。"
-unsupported = ["User32Case::OtherThreadsWindow", "User32Case::NullBuffer"]
+contract = "大きさが 0 でなければ、ウィンドウを確かめる前に入れ物の先頭を 0 にする。無いウィンドウ (NULL も) は ERROR_INVALID_WINDOW_HANDLE で 0。大きさが 0 なら送らずに 0。他は (負でも) WM_GETTEXT (大きさ、入れ物) を送り、手続きの答えを返す (最後のエラーは変えない)。既定の処理は題名を大きさ - 1 バイトまで写して 0 を書き、写したバイトの数を返す (負の大きさは何も書かずに 0)。 W で登録したクラスのウィンドウの題名は扱わない。"
+unsupported = ["User32Case::OtherEncodingText", "User32Case::OtherThreadsWindow", "User32Case::NullBuffer"]
 verified = ["wintext.golden: own, own.short, own.one, own.zero, own.negative, empty, custom, silent, silent.negative, silent.zero, gone, null, changed, changed.cut"]
 
 [[api]]
 module = "user32"
 name = "GetWindowTextLengthA"
 contract = "WM_GETTEXTLENGTH を送り、手続きの答えを返す (最後のエラーは変えない、既定の処理は題名のバイトの数)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。"
-unsupported = ["User32Case::OtherThreadsWindow"]
+unsupported = ["User32Case::OtherEncodingText", "User32Case::OtherThreadsWindow"]
 verified = ["wintext.golden: length.own, length.empty, length.custom, length.gone, length.changed"]
+
+[[api]]
+module = "user32"
+name = "GetWindowTextW"
+contract = "大きさが 0 でなければ先に入れ物の先頭の一単位を 0 にする。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。大きさが 0 なら送らずに 0。他は (負でも) WM_GETTEXT (大きさ、入れ物) を送り、手続きの答えを返す (最後のエラーは変えない)。"
+unsupported = [
+    "User32Case::OtherEncodingText",
+    "User32Case::OtherThreadsWindow",
+    "User32Case::NullBuffer",
+]
+verified = ["widewin.golden: text, text4, text_negative, text_zero"]
 
 [[api]]
 module = "user32"
@@ -12501,6 +13484,15 @@ verified = ["dialog.golden: enable.off, enable.off.again, enable.on"]
 
 [[api]]
 module = "user32"
+name = "IsWindowUnicode"
+contract = "W で登録したクラスのウィンドウなら 1、A なら 0 (最後のエラーは変えない)。"
+unsupported = [
+    "User32Case::MissingWindow",
+]
+verified = ["widewin.golden: style"]
+
+[[api]]
+module = "user32"
 name = "IsWindowVisible"
 contract = "自分と全ての先祖が見えるウィンドウは TRUE、他は FALSE。"
 unsupported = ["User32Case::MissingWindow"]
@@ -12550,10 +13542,51 @@ verified = ["curfile.golden: missing, missing.directory, color16, color16.again,
 
 [[api]]
 module = "user32"
+name = "LoadCursorW"
+contract = "LoadCursorA と同じハンドルと最後のエラーを返す (名前は UTF-16)。"
+unsupported = [
+    "User32Case::NameNotNumber",
+    "User32Case::UnmeasuredIndex",
+    "User32Case::NotImageHandle",
+    "User32Case::NonAsciiResourceName",
+    "User32Case::ResourceNameWithHash",
+    "User32Case::MultilingualResource",
+    "User32Case::CursorResourceTooLarge",
+    "User32Case::UnreadableCursorResource",
+    "User32Case::BrokenCursorSet",
+    "User32Case::CursorSetMultiImage",
+    "User32Case::CursorNot32x32Mono",
+    "User32Case::ShortCursorImage",
+    "User32Case::CursorSetWithoutImage",
+    "User32Case::CursorHandlesExhausted",
+    "User32Case::ModuleWithoutResources",
+    "User32Case::NameOver256Bytes",
+]
+verified = ["loadiconw.golden: exe_cursor.0x00000065, exe_cursor.WIDEICON, cursor.0x00000000, cursor.0x00000001, cursor.0x00007eff, cursor.0x00007f00, cursor.0x00007f01, cursor.0x00007f02, cursor.0x00007f03, cursor.0x00007f04, cursor.0x00007f05, cursor.0x00007f77, cursor.0x00007f80, cursor.0x00007f81, cursor.0x00007f82, cursor.0x00007f83, cursor.0x00007f84, cursor.0x00007f85, cursor.0x00007f86, cursor.0x00007f87, cursor.0x00007f88, cursor.0x00007f89, cursor.0x00007f8a, cursor.0x00007f8b, cursor.0x00007f8c, cursor.0x00007f9f, cursor.0x00007fa0, cursor.0x0000ffff"]
+
+[[api]]
+module = "user32"
 name = "LoadIconA"
 contract = "モジュールが NULL なら番号 32512 から 32518 (IDI_APPLICATION から IDI_SHIELD) は番号ごとに別の共有のハンドル (何度呼んでも同じ、カーソルとも重ならない) を返し、最後のエラーは変えない。番号 0・1・32511・32519・32640・0xFFFF は NULL と ERROR_RESOURCE_TYPE_NOT_FOUND。資源のディレクトリの無いモジュールは NULL と ERROR_RESOURCE_DATA_NOT_FOUND。アイコンの組 (RT_GROUP_ICON) の無いモジュールは NULL と ERROR_RESOURCE_TYPE_NOT_FOUND。アイコンの組のあるモジュールは組の名前 (大文字と小文字を区別しない) か番号で引き、在れば最後のエラーを 0 にして (モジュール, 名前) ごとの共有のハンドル (番号の名前は別のハンドル) を返し、無い名前と像 (RT_ICON) の番号は NULL と ERROR_RESOURCE_TYPE_NOT_FOUND。表は guest/icons.golden から build.rs が作る。"
 unsupported = ["User32Case::NameNotNumber", "User32Case::UnmeasuredIndex", "User32Case::ModuleWithoutResources", "User32Case::NotImageHandle", "User32Case::NonAsciiResourceName", "User32Case::ResourceNameWithHash", "User32Case::MultilingualResource", "User32Case::IconHandlesExhausted", "User32Case::NameOver256Bytes"]
 verified = ["icons.golden: icon.0x00000000, icon.0x00007f00, icon.0x00007f06, icon.0x00007f07, own.icon", "rescursor.golden: icon, icon.error", "resicon.golden: main, main.again, main.lower, number, missing, image.id"]
+
+[[api]]
+module = "user32"
+name = "LoadIconW"
+contract = "LoadIconA と同じハンドルと最後のエラーを返す (名前は UTF-16)。"
+unsupported = [
+    "User32Case::NameNotNumber",
+    "User32Case::UnmeasuredIndex",
+    "User32Case::ModuleWithoutResources",
+    "User32Case::NotImageHandle",
+    "User32Case::NonAsciiResourceName",
+    "User32Case::ResourceNameWithHash",
+    "User32Case::MultilingualResource",
+    "User32Case::IconHandlesExhausted",
+    "User32Case::NameOver256Bytes",
+]
+verified = ["loadiconw.golden: exe_icon.0x00000065, exe_icon.WIDEICON, exe_icon.wideicon, exe_icon.NOSUCHICON, exe_icon.0x00000066, icon.0x00000000, icon.0x00000001, icon.0x00007eff, icon.0x00007f00, icon.0x00007f01, icon.0x00007f02, icon.0x00007f03, icon.0x00007f04, icon.0x00007f05, icon.0x00007f06, icon.0x00007f07, icon.0x00007f80, icon.0x0000ffff"]
 
 [[api]]
 module = "user32"
@@ -12742,8 +13775,9 @@ verified = ["cursor.golden: pt.inside, pt.left_top, pt.right, pt.bottom, pt.left
 [[api]]
 module = "user32"
 name = "RegisterClassA"
-contract = "WNDCLASSA を読み (読めなければアクセス違反の例外)、0xC000 以上のアトムを返す。名前は大文字と小文字を区別せず、同じモジュールで同じ名前は 0 と ERROR_CLASS_ALREADY_EXISTS。様式は CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC・CS_SAVEBITS・CS_BYTEALIGNCLIENT・CS_BYTEALIGNWINDOW (バイトの境に揃える様式と CS_SAVEBITS はウィンドウの長方形を変えず、CS_SAVEBITS は作る間と壊す間のメッセージも変えない)。lpszMenuName (資源の番号か名前) はクラスのメニューとして覚える。 名前が空の文字列なら 0 と ERROR_INVALID_NAME。"
+contract = "WNDCLASSA を読み (読めなければアクセス違反の例外)、0xC000 以上のアトムを返す。名前は大文字と小文字を区別せず、同じモジュールで同じ名前は 0 と ERROR_CLASS_ALREADY_EXISTS。様式は CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC・CS_SAVEBITS・CS_BYTEALIGNCLIENT・CS_BYTEALIGNWINDOW (バイトの境に揃える様式と CS_SAVEBITS はウィンドウの長方形を変えず、CS_SAVEBITS は作る間と壊す間のメッセージも変えない)。lpszMenuName (資源の番号か名前) はクラスのメニューとして覚える。名前が空の文字列なら 0 と ERROR_INVALID_NAME。CS_CLASSDC も受ける。"
 unsupported = [
+    "User32Case::OwnAndClassDc",
     "User32Case::OtherClassStyle",
     "User32Case::ClassExtraBytes",
     "User32Case::WindowExtraOver1024",
@@ -12756,22 +13790,28 @@ verified = ["window.golden: class.atom, class.again, class.again.error", "classe
 [[api]]
 module = "user32"
 name = "RegisterClassExA"
-contract = "cbSize 48 の WNDCLASSEXA を RegisterClassA と同じく登録してアトムを返す (同じモジュールで同じ名前は 0 と ERROR_CLASS_ALREADY_EXISTS)。hIconSm はクラスに覚える。48 でない cbSize (44・0・52 を測った) は登録せず 0 と ERROR_INVALID_PARAMETER。 名前が空の文字列なら 0 と ERROR_INVALID_NAME。"
-unsupported = ["User32Case::OtherClassStyle", "User32Case::ClassExtraBytes", "User32Case::WindowExtraOver1024", "User32Case::ClassNameByAtom", "User32Case::NameOver256Bytes", "User32Case::NameOfRegisteredMessage"]
+contract = "cbSize 48 の WNDCLASSEXA を RegisterClassA と同じく登録してアトムを返す (同じモジュールで同じ名前は 0 と ERROR_CLASS_ALREADY_EXISTS)。hIconSm はクラスに覚える。48 でない cbSize (44・0・52 を測った) は登録せず 0 と ERROR_INVALID_PARAMETER。名前が空の文字列なら 0 と ERROR_INVALID_NAME。"
+unsupported = ["User32Case::OtherClassStyle", "User32Case::ClassExtraBytes", "User32Case::WindowExtraOver1024", "User32Case::ClassNameByAtom", "User32Case::NameOver256Bytes", "User32Case::NameOfRegisteredMessage", "User32Case::OwnAndClassDc"]
 verified = ["classexa.golden: reg.48, reg.48_no_small, reg.again, reg.44, reg.0, reg.52", "classmenu.golden: register", "ownedpop.golden: classex.empty result, classex.popup result"]
 
 [[api]]
 module = "user32"
 name = "RegisterClassExW"
-contract = "i386 の通常のゲストクラス。48 バイトの WNDCLASSEXW、所有者は実行ファイルで手続きも同じ像の中、様式・追加のバイト・メニュー・両アイコン・カーソル・背景は 0。UTF-16 の ASCII 名を大小区別なく同じ所有者の A と W で共有し、手続きは W として登録する。成功はアトムを返し最後のエラーは変えない。重複は 0 と ERROR_CLASS_ALREADY_EXISTS、同じ領域で cbSize だけ 44 にした場合は登録せず 0 と ERROR_INVALID_PARAMETER。読めない入力は sake のメモリ例外。W のウィンドウ作成には対応しない。"
+contract = "cbSize 48 の WNDCLASSEXW を RegisterClassA と同じ様式・追加のバイト・アイコン・カーソル・背景・メニューの名前の範囲で登録し、W のクラスとしてアトムを返す (最後のエラーは変えない)。名前は UTF-16 の ASCII で、大小を区別せずに同じモジュールの A のクラスと共有し、重複は 0 と ERROR_CLASS_ALREADY_EXISTS。hIconSm はクラスに覚える。cbSize 44 は登録せず 0 と ERROR_INVALID_PARAMETER。"
 unsupported = [
+    "User32Case::NonAsciiMenuName",
+    "User32Case::OwnAndClassDc",
+    "User32Case::ClassNameByAtom",
+    "User32Case::WindowExtraOver1024",
+    "User32Case::ClassExtraBytes",
+    "User32Case::OtherClassStyle",
     "User32Case::OtherWideClassForm",
     "User32Case::EmptyNameOrSystemClass",
     "User32Case::NonAsciiClassName",
     "User32Case::ClassNameOver256Words",
     "User32Case::NameOfRegisteredMessage",
 ]
-verified = ["classexw.golden: wide_register, folded_register, short_register, cross_w_register, cross_a_register"]
+verified = ["classdc.golden: class", "widewin.golden: class", "classexw.golden: wide_register, folded_register, short_register, cross_w_register, cross_a_register"]
 
 [[api]]
 module = "user32"
@@ -12804,9 +13844,9 @@ verified = ["capture.golden: release, release.again, after.move.first, after.mov
 [[api]]
 module = "user32"
 name = "ReleaseDC"
-contract = "CreateDCA の表示の装置の DC (hWnd が NULL) は、作ったままなら残して 1、DeleteDC の後なら 0 と ERROR_DC_NOT_FOUND。hWnd が NULL かデスクトップのウィンドウの画面の DC は消して 1 を返す。デスクトップのウィンドウへ返した後の DC を返すと最後のエラーを変えずに 0。GetDC の DC を消して 1 を返す (ウィンドウの持つ DC は消さずに 1)。前にホストへ見せてから面へ描いていれば、面をホストの Screen へ渡す。そのウィンドウへ最後に返した DC は最後のエラーを変えずに 0。"
+contract = "CreateDCA の表示の装置の DC (hWnd が NULL) は、作ったままなら残して 1、DeleteDC の後なら 0 と ERROR_DC_NOT_FOUND。hWnd が NULL かデスクトップのウィンドウの画面の DC は消して 1 を返す。デスクトップのウィンドウへ返した後の DC を返すと最後のエラーを変えずに 0。GetDC の DC を消して 1 を返す (ウィンドウの持つ DC は消さずに 1)。前にホストへ見せてから面へ描いていれば、面をホストの Screen へ渡す。 CS_CLASSDC のクラスの DC は、同じクラスのどのウィンドウからでも 1 を返して何も変えない。そのウィンドウへ最後に返した DC は最後のエラーを変えずに 0。"
 unsupported = ["User32Case::BeginPaintDc", "User32Case::OtherWindowDc", "User32Case::DcNotFromGetDc", "User32Case::ReleasedDisplayDc", "User32Case::DesktopDisplayDc"]
-verified = ["deskdc.golden: release, release.again, release.null", "createdc.golden: display.release, lower.release_after_delete", "screen.golden: release", "gui.golden: release, direct.release, apart.release", "owndc.golden: own.release, own.release.second, own.release.selected, plain.release.first, plain.release.second", "endstray.golden: release, release.error", "otherwin.golden: releasedc"]
+verified = ["deskdc.golden: release, release.again, release.null", "createdc.golden: display.release, lower.release_after_delete", "screen.golden: release", "gui.golden: release, direct.release, apart.release", "owndc.golden: own.release, own.release.second, own.release.selected, plain.release.first, plain.release.second", "endstray.golden: release, release.error", "otherwin.golden: releasedc", "classdc.golden: release0, released0, release1"]
 
 [[api]]
 module = "user32"
@@ -12867,23 +13907,8 @@ verified = ["input.golden: send.a, send.shift_a, send.shift_up, send.delete, sen
 [[api]]
 module = "user32"
 name = "SendMessageA"
-contract = "同じスレッドのウィンドウの手続きをその場で呼び (入れ子にできる)、その結果を返す。別のスレッド (別のプロセスのものも) のウィンドウへは、そのスレッドがメッセージを取り出すときに投函より先に手続きを呼び (手続きの中の InSendMessage は TRUE)、その戻り値を答える。無いウィンドウは 0 と ERROR_INVALID_WINDOW_HANDLE。 sake の手続きのコントロールは BM_GETCHECK・BM_SETCHECK・BM_GETSTATE・BM_SETSTATE・BM_SETSTYLE・CB_ADDSTRING・CB_GETCOUNT・CB_GETCURSEL・CB_GETLBTEXT・CB_GETLBTEXTLEN・CB_SETCURSEL を実機と同じく受ける。BM_SETCHECK は印を替えて (変わるときだけ) 描き直す。BM_CLICK と、ボタンへの WM_LBUTTONDOWN・WM_LBUTTONUP は、フォーカスを移し、捕まえ、押した形に描き、放した形に描いて親へ WM_COMMAND (BN_CLICKED) を送る。"
-unsupported = [
-    "User32Case::Broadcast",
-    "User32Case::ComboUnsortedText",
-    "User32Case::ComboInsertBeforeSelection",
-    "User32Case::SystemMessageToOtherProcess",
-    "User32Case::SendToSendingThread",
-    "User32Case::IndeterminateCheck",
-    "User32Case::HiddenButtonClick",
-    "User32Case::TopLevelControlPaint",
-    "User32Case::DisabledControlPaint",
-    "User32Case::ControlColorBrush",
-    "User32Case::ControlColorChanged",
-    "User32Case::ControlTextMarks",
-    "User32Case::ControlTextLargerThanControl",
-    "User32Case::UnmeasuredControlFace",
-]
+contract = "同じスレッドのウィンドウの手続きをその場で呼び (入れ子にできる)、その結果を返す。別のスレッド (別のプロセスのものも) のウィンドウへは、そのスレッドがメッセージを取り出すときに投函より先に手続きを呼び (手続きの中の InSendMessage は TRUE)、その戻り値を答える。無いウィンドウは 0 と ERROR_INVALID_WINDOW_HANDLE。sake の手続きのコントロールは BM_GETCHECK・BM_SETCHECK・BM_GETSTATE・BM_SETSTATE・BM_SETSTYLE・CB_ADDSTRING・CB_GETCOUNT・CB_GETCURSEL・CB_GETLBTEXT・CB_GETLBTEXTLEN・CB_SETCURSEL を実機と同じく受ける。BM_SETCHECK は印を替えて (変わるときだけ) 描き直す。BM_CLICK と、ボタンへの WM_LBUTTONDOWN・WM_LBUTTONUP は、フォーカスを移し、捕まえ、押した形に描き、放した形に描いて親へ WM_COMMAND (BN_CLICKED) を送る。"
+unsupported = ["User32Case::Broadcast", "User32Case::ComboUnsortedText", "User32Case::ComboInsertBeforeSelection", "User32Case::SystemMessageToOtherProcess", "User32Case::SendToSendingThread", "User32Case::IndeterminateCheck", "User32Case::HiddenButtonClick", "User32Case::TopLevelControlPaint", "User32Case::DisabledControlPaint", "User32Case::ControlColorBrush", "User32Case::ControlColorChanged", "User32Case::ControlTextMarks", "User32Case::ControlTextLargerThanControl", "User32Case::UnmeasuredControlFace", "User32Case::OtherEncodingText"]
 verified = ["window.golden: send.result, proc.inner.result, send.destroyed", "dxmenu.golden: combo, check, check.set, check.style, check.clear, check.state, button.style, default.style", "childproc.golden: proc.0x00000000", "ctlpaint.golden: check.set, check.get, check.on, check.off, check.same, click.check, click.get, click.push, down, up, down.check, up.check"]
 
 [[api]]
@@ -12946,7 +13971,7 @@ verified = ["input.golden: cursor.set, cursor.x, cursor.y"]
 module = "user32"
 name = "SetDlgItemTextA"
 contract = "番号の子へ WM_SETTEXT を送り、その答えを返す (子があれば最後のエラーを 0 にする)。無い子は FALSE と ERROR_CONTROL_ID_NOT_FOUND。"
-unsupported = ["User32Case::EditSetText", "User32Case::VisibleControlRepaint", "User32Case::ControlTextTooLong"]
+unsupported = ["User32Case::OtherEncodingText", "User32Case::EditSetText", "User32Case::VisibleControlRepaint", "User32Case::ControlTextTooLong"]
 verified = ["dialog.golden: settext, settext.error, settext.missing, settext.missing.error"]
 
 [[api]]
@@ -13015,21 +14040,32 @@ verified = ["window.golden: timer.set, timer.thread", "timerzero.golden: zero.se
 [[api]]
 module = "user32"
 name = "SetWindowLongA"
-contract = "GWL_WNDPROC (以後のメッセージはこの手続きへ)・GWL_USERDATA・追加のバイトを書き、前の値を返す (成功でも最後のエラーは変えない)。他の番号は ERROR_INVALID_INDEX、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。GWL_STYLE は今と同じ様式か、見える、題名の欄とメニューのあるウィンドウの WS_POPUP だけの変化: WM_STYLECHANGING と WM_STYLECHANGED (wParam GWL_STYLE、STYLESTRUCT は前と後の様式) を送り、前の様式を返す。GWL_EXSTYLE は今と同じ値か、今の拡張様式に WS_EX_TOPMOST を足す値だけ: WM_STYLECHANGING の後の値は足した値、WM_STYLECHANGED の後の値は今の値で、拡張様式は変わらず、前の値を返す。GWL_ID はゲストのクラスの子の番号を替えて前の番号を返す。"
+contract = "GWL_WNDPROC (以後のメッセージはこの手続きへ)・GWL_USERDATA・追加のバイトを書き、前の値を返す (成功でも最後のエラーは変えない)。他の番号は ERROR_INVALID_INDEX、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。GWL_STYLE は今と同じ様式か、見える、題名の欄とメニューのあるウィンドウの WS_POPUP だけの変化: WM_STYLECHANGING と WM_STYLECHANGED (wParam GWL_STYLE、STYLESTRUCT は前と後の様式) を送り、前の様式を返す。GWL_EXSTYLE は今と同じ値か、今の拡張様式に WS_EX_TOPMOST を足す値だけ: WM_STYLECHANGING の後の値は足した値、WM_STYLECHANGED の後の値は今の値で、拡張様式は変わらず、前の値を返す。GWL_ID はゲストのクラスの子の番号を替えて前の番号を返す。W で登録したクラスのウィンドウの GWL_WNDPROC は扱わない。親の無いウィンドウの様式には WS_CLIPSIBLINGS をいつも足して覚え、WM_STYLECHANGED と後の問いに足した値が出る。"
+unsupported = ["User32Case::RewriteStyleModuleParentId", "User32Case::ChangeStyle", "User32Case::RewriteExtendedStyle", "User32Case::StyleStructRewritten", "User32Case::ControlExtraBytes", "User32Case::OtherEncodingProc"]
+verified = ["fullwin.golden: style, exstyle, styled, plain, restored", "window.golden: userdata.old", "sdlwindow.golden: (setstyle: begin から setstyle=0x04ca0000 まで)", "sdlwindow.golden: setstyle, style.after", "ownedform.golden: exstyle result", "editchild.golden: setproc, userdata"]
+
+[[api]]
+module = "user32"
+name = "SetWindowLongW"
+contract = "SetWindowLongA と同じ値を書いて前の値を返す。A で登録したクラスのウィンドウの GWL_WNDPROC は扱わない。"
 unsupported = [
+    "User32Case::OtherEncodingProc",
     "User32Case::RewriteStyleModuleParentId",
     "User32Case::ChangeStyle",
     "User32Case::RewriteExtendedStyle",
     "User32Case::StyleStructRewritten",
     "User32Case::ControlExtraBytes",
 ]
-verified = ["fullwin.golden: style, exstyle, styled, plain, restored", "window.golden: userdata.old", "sdlwindow.golden: (setstyle: begin から setstyle=0x04ca0000 まで)", "sdlwindow.golden: setstyle, style.after", "ownedform.golden: exstyle result", "editchild.golden: setproc, userdata"]
+verified = ["widewin.golden: userdata, style_set, style"]
 
 [[api]]
 module = "user32"
 name = "SetWindowPos"
-contract = "隠れた枠つきのウィンドウへの HWND_NOTOPMOST と SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW は、WM_WINDOWPOSCHANGING (渡した値。既定の処理が WM_GETMINMAXINFO を送り、答えの範囲に大きさを収める)、WM_NCCALCSIZE (wParam 1、新しい長方形・今のウィンドウ・今のクライアントと WINDOWPOS (0x1942)。答えの最初の長方形がクライアント)、Z 順の WM_WINDOWPOSCHANGING (SWP_NOSIZE|SWP_NOMOVE)、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE (1)・フォーカス)、WM_NCPAINT、WM_ERASEBKGND (送る間だけの DC)、WM_WINDOWPOSCHANGED (0x10001142) の順に送って TRUE。WINDOWPOS の後ろの窓は他のアプリのウィンドウ。前面は SetForegroundWindow まで他のアプリのまま。隠れたウィンドウの枠を変える HWND_NOTOPMOST か HWND_TOP と 0x233 (SWP_NOOWNERZORDER つき)、HWND_TOP と 0x33 は SetMenu と同じ枠を変える列を、後ろの窓を他のアプリのウィンドウにして送り、WM_WINDOWPOSCHANGED と WM_NCCALCSIZE の WINDOWPOS の旗は渡した旗に SWP_NOREDRAW・SWP_NOCLIENTSIZE・SWP_NOCLIENTMOVE (0x233 は SWP_NOZORDER も) を足したもの。0x33 は初めに最後のエラーを 0 にする。題名の欄のあるウィンドウで最初の枠の変化なら最後に WM_GETICON を送る。見えて活性の、題名の欄がありメニューの無いポップアップでクライアントの大きさが 0 のものへの SWP_NOZORDER は、WM_WINDOWPOSCHANGING (渡した値、後ろの窓 NULL)、WM_NCCALCSIZE (wParam 1)、WM_NCPAINT (1)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (同じ値。既定の処理が WM_MOVE と WM_SIZE を送る) の順に送り、クライアントの全体を更新の領域に残して TRUE、最後のエラーは送り終えてから 0。置いた後に今と同じ長方形へもう一度置く SWP_NOZORDER は WM_WINDOWPOSCHANGING (同じ値) だけを送って TRUE、最後のエラーは変えない。 @test(sake::guests swpmove::the_default_host_matches_windows) 見えないダイアログの中のコントロールを SWP_NOSIZE | SWP_NOMOVE | SWP_NOOWNERZORDER で同じ親の子の次に置くと TRUE で何も送らない。 見えないゲストのクラスの子への HWND_TOP・HWND_BOTTOM と SWP_NOSIZE|SWP_NOMOVE|SWP_NOACTIVATE は、WM_WINDOWPOSCHANGING を送り、並びが変わるなら替えて WM_WINDOWPOSCHANGED (0x181B、親のクライアントの左上からの位置) を送って TRUE。最後のエラーは変えない。 隠れた枠つきのウィンドウの枠を変える 0x37 (SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_FRAMECHANGED | SWP_NOACTIVATE) は、HWND_TOPMOST・HWND_NOTOPMOST・HWND_BOTTOM・HWND_TOP のどれでも、後ろの窓を渡した値のまま同じ枠を変える列を送って TRUE。 @test(sake::guests swpnoz::the_default_host_matches_windows) 子の無いトップレベルの前面でない活性の見えるウィンドウを SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_HIDEWINDOW (0x97) で隠すと、WM_WINDOWPOSCHANGING (旗 0x97)・WM_WINDOWPOSCHANGED (今の位置、旗 0x20001897) を送って TRUE、活性とフォーカスと最後のエラーは変えない。隠れたウィンドウは WM_WINDOWPOSCHANGING だけで TRUE。 メニューの行と題名の欄のある隠れたポップアップへの HWND_NOTOPMOST と旗 0 は、最後のエラーを 0 にし、WM_WINDOWPOSCHANGING (渡した値) と、大きさが変われば WM_NCCALCSIZE (1) を送り、活性でなければ Z 順の WM_WINDOWPOSCHANGING と前面にしない活性化を送り、長方形が変われば WM_WINDOWPOSCHANGED (変わらないものの旗と SWP_NOREDRAW、活性のままなら SWP_NOZORDER) と WM_UAHINITMENU を送って TRUE。 @test(sake::guests swpmenu::the_default_host_matches_windows) 同じプロセスの別のスレッドの、題名の欄のあるメニューの無い隠れた重なるウィンドウを HWND_NOTOPMOST と 0x43 で見せると、WM_WINDOWPOSCHANGING・WM_SYNCPAINT (4。既定の処理が WM_NCPAINT と WM_ERASEBKGND を送る)・WM_WINDOWPOSCHANGED (0x10001843) を持ち主のスレッドへ一つずつ送り、全ての答えの後に TRUE。活性にも前面にもしない。見えて前面なら WM_WINDOWPOSCHANGING だけ。最後のエラーは変えない。"
+contract = "隠れた枠つきのウィンドウへの HWND_NOTOPMOST と SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW は、WM_WINDOWPOSCHANGING (渡した値。既定の処理が WM_GETMINMAXINFO を送り、答えの範囲に大きさを収める)、WM_NCCALCSIZE (wParam 1、新しい長方形・今のウィンドウ・今のクライアントと WINDOWPOS (0x1942)。答えの最初の長方形がクライアント)、Z 順の WM_WINDOWPOSCHANGING (SWP_NOSIZE|SWP_NOMOVE)、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE (1)・フォーカス)、WM_NCPAINT、WM_ERASEBKGND (送る間だけの DC)、WM_WINDOWPOSCHANGED (0x10001142) の順に送って TRUE。WINDOWPOS の後ろの窓は他のアプリのウィンドウ。前面は SetForegroundWindow まで他のアプリのまま。隠れたウィンドウの枠を変える HWND_NOTOPMOST か HWND_TOP と 0x233 (SWP_NOOWNERZORDER つき)、HWND_TOP と 0x33 は SetMenu と同じ枠を変える列を、後ろの窓を他のアプリのウィンドウにして送り、WM_WINDOWPOSCHANGED と WM_NCCALCSIZE の WINDOWPOS の旗は渡した旗に SWP_NOREDRAW・SWP_NOCLIENTSIZE・SWP_NOCLIENTMOVE (0x233 は SWP_NOZORDER も) を足したもの。0x33 は初めに最後のエラーを 0 にする。題名の欄のあるウィンドウで最初の枠の変化なら最後に WM_GETICON を送る。見えて活性の、題名の欄がありメニューの無いポップアップでクライアントの大きさが 0 のものへの SWP_NOZORDER は、WM_WINDOWPOSCHANGING (渡した値、後ろの窓 NULL)、WM_NCCALCSIZE (wParam 1)、WM_NCPAINT (1)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (同じ値。既定の処理が WM_MOVE と WM_SIZE を送る) の順に送り、クライアントの全体を更新の領域に残して TRUE、最後のエラーは送り終えてから 0。置いた後に今と同じ長方形へもう一度置く SWP_NOZORDER は WM_WINDOWPOSCHANGING (同じ値) だけを送って TRUE、最後のエラーは変えない。@test(sake::guests swpmove::the_default_host_matches_windows) 見えないダイアログの中のコントロールを SWP_NOSIZE | SWP_NOMOVE | SWP_NOOWNERZORDER で同じ親の子の次に置くと TRUE で何も送らない。見えないゲストのクラスの子への HWND_TOP・HWND_BOTTOM と SWP_NOSIZE|SWP_NOMOVE|SWP_NOACTIVATE は、WM_WINDOWPOSCHANGING を送り、並びが変わるなら替えて WM_WINDOWPOSCHANGED (0x181B、親のクライアントの左上からの位置) を送って TRUE。最後のエラーは変えない。隠れた枠つきのウィンドウの枠を変える 0x37 (SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_FRAMECHANGED | SWP_NOACTIVATE) は、HWND_TOPMOST・HWND_NOTOPMOST・HWND_BOTTOM・HWND_TOP のどれでも、後ろの窓を渡した値のまま同じ枠を変える列を送って TRUE。@test(sake::guests swpnoz::the_default_host_matches_windows) 子の無いトップレベルの前面でない活性の見えるウィンドウを SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_HIDEWINDOW (0x97) で隠すと、WM_WINDOWPOSCHANGING (旗 0x97)・WM_WINDOWPOSCHANGED (今の位置、旗 0x20001897) を送って TRUE、活性とフォーカスと最後のエラーは変えない。隠れたウィンドウは WM_WINDOWPOSCHANGING だけで TRUE。メニューの行と題名の欄のある隠れたポップアップへの HWND_NOTOPMOST と旗 0 は、最後のエラーを 0 にし、WM_WINDOWPOSCHANGING (渡した値) と、大きさが変われば WM_NCCALCSIZE (1) を送り、活性でなければ Z 順の WM_WINDOWPOSCHANGING と前面にしない活性化を送り、長方形が変われば WM_WINDOWPOSCHANGED (変わらないものの旗と SWP_NOREDRAW、活性のままなら SWP_NOZORDER) と WM_UAHINITMENU を送って TRUE。@test(sake::guests swpmenu::the_default_host_matches_windows) 同じプロセスの別のスレッドの、題名の欄のあるメニューの無い隠れた重なるウィンドウを HWND_NOTOPMOST と 0x43 で見せると、WM_WINDOWPOSCHANGING・WM_SYNCPAINT (4。既定の処理が WM_NCPAINT と WM_ERASEBKGND を送る)・WM_WINDOWPOSCHANGED (0x10001843) を持ち主のスレッドへ一つずつ送り、全ての答えの後に TRUE。活性にも前面にもしない。見えて前面なら WM_WINDOWPOSCHANGING だけ。最後のエラーは変えない。隠れた題名の欄のある (メニューの無い) 重なるウィンドウを初めて置く SWP_NOZORDER | SWP_FRAMECHANGED は、WM_WINDOWPOSCHANGING (渡した値)、WM_NCCALCSIZE (wParam 1)、最後のエラーを 0 にして Z 順の WM_WINDOWPOSCHANGING と前面にしない活性化、WM_WINDOWPOSCHANGED (SWP_NOREDRAW を足す) を送って TRUE。ウィンドウは隠れたまま活性になる。"
 unsupported = [
+    "User32Case::PosFrameSizedClient",
+    "User32Case::PosFrameOtherStyle",
+    "User32Case::PosFrameVisible",
     "User32Case::MissingWindow",
     "User32Case::VisibleWindow",
     "User32Case::FirstFrameChangeInProcess",
@@ -13055,14 +14091,24 @@ unsupported = [
     "User32Case::AcrossOtherForeground",
     "User32Case::SendToSendingThread",
 ]
-verified = ["sdlwindow.golden: (setpos: begin から setpos=0x00000001 まで)", "sdlwindow.golden: setpos, shown", "sysmenuthick.golden: setwindowpos.notopmost, setwindowpos.top, second.setwindowpos.notopmost, second.setwindowpos.top", "richedit.golden: order, order.next_is_ok", "swpmove.golden: (pos.call から rects まで)", "swpmove.golden: pos2, pos3", "ownedtool.golden: second.top result, second.bottom result", "childlate.golden: second.top result, second.top.again result, second.bottom result", "swphide.golden: hide.call, hide, state", "swpnoz.golden: frame.topmost, frame.notopmost, frame.bottom, frame.top", "swpmenu.golden: pos, same, move, size, back", "otherwin.golden: show, show.again, visible.after, foreground.after_show"]
+verified = ["sdlwindow.golden: (setpos: begin から setpos=0x00000001 まで)", "sdlwindow.golden: setpos, shown", "sysmenuthick.golden: setwindowpos.notopmost, setwindowpos.top, second.setwindowpos.notopmost, second.setwindowpos.top", "richedit.golden: order, order.next_is_ok", "swpmove.golden: (pos.call から rects まで)", "swpmove.golden: pos2, pos3", "ownedtool.golden: second.top result, second.bottom result", "childlate.golden: second.top result, second.top.again result, second.bottom result", "swphide.golden: hide.call, hide, state", "swpnoz.golden: frame.topmost, frame.notopmost, frame.bottom, frame.top", "swpmenu.golden: pos, same, move, size, back", "otherwin.golden: show, show.again, visible.after, foreground.after_show", "widewin.golden: (move.call から rects まで)"]
 
 [[api]]
 module = "user32"
 name = "SetWindowTextA"
-contract = "WM_SETTEXT (0、文字列) だけを送り、手続きの結果を返す (既定の処理は題名を替えて TRUE)。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。 別のスレッドのウィンドウなら持ち主のスレッドの手続きの答えまで待つ (最後のエラーは変えない)。"
-unsupported = ["User32Case::SendToSendingThread", "User32Case::SystemMessageToOtherProcess"]
+contract = "WM_SETTEXT (0、文字列) だけを送り、手続きの結果を返す (既定の処理は題名を替えて TRUE)。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。別のスレッドのウィンドウなら持ち主のスレッドの手続きの答えまで待つ (最後のエラーは変えない)。"
+unsupported = ["User32Case::SendToSendingThread", "User32Case::SystemMessageToOtherProcess", "User32Case::OtherEncodingText"]
 verified = ["sdlwindow.golden: settext", "editchild.golden: settext, text, text.kana, text.null", "otherwin.golden: title, title.visible"]
+
+[[api]]
+module = "user32"
+name = "SetWindowTextW"
+contract = "WM_SETTEXT (0、UTF-16 の文字列) を送り、手続きの結果を返す (既定の処理は題名を替えて TRUE、NULL は空の題名。最後のエラーは変えない)。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。"
+unsupported = [
+    "User32Case::OtherEncodingText",
+    "User32Case::OtherThreadsWindow",
+]
+verified = ["widewin.golden: settext, settext_null"]
 
 [[api]]
 module = "user32"
@@ -13074,7 +14120,7 @@ verified = ["showcursor.golden: hide, hide.again, show, show.again, show.more, h
 [[api]]
 module = "user32"
 name = "ShowWindow"
-contract = "メニューの行の無い、WM_SIZE と WM_MOVE をまだ送っていない枠つきの隠れたウィンドウへの SW_SHOWDEFAULT は、メニューの行のあるウィンドウの列から WM_UAHINITMENU を除いた列を送って 0。隠れたウィンドウへの SW_HIDE は何も送らず 0。隠れたポップアップへの SW_SHOW・SW_SHOWNORMAL は、WM_SHOWWINDOW、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW|SWP_NOSIZE|SWP_NOMOVE)、Z 順の WM_WINDOWPOSCHANGING、活性化 (WM_ACTIVATEAPP (前に活性だったスレッド)・WM_NCACTIVATE・WM_ACTIVATE・フォーカス)、WM_NCPAINT (1)、WM_ERASEBKGND (送る間だけの DC)、WM_WINDOWPOSCHANGED (0x10001843) の順に送り、0 を返す。別のスレッドのウィンドウが活性なら、そのスレッドへ非活性化を積む。大きさのある枠つきの隠れたポップアップと、WM_SIZE と WM_MOVE をまだ送っていないメニューの行の無い枠つきの隠れたウィンドウ (隠れている間に MoveWindow で動かしていても同じ) への SW_SHOW は、同じ列を前面の活性化で送り、後のウィンドウには WM_SIZE と WM_MOVE も続けて送る。見えるウィンドウへの SW_SHOW は何も送らず 0x18。メニューの行を持ち WM_SIZE と WM_MOVE を送っていない隠れた枠つきのウィンドウへの SW_SHOWDEFAULT (他のアプリが前面のとき) は、WM_DWMNCRENDERINGCHANGED (1) を積み、WM_SHOWWINDOW の後で最後のエラーを 0 にして、WM_WINDOWPOSCHANGING (0x43)・Z 順の WM_WINDOWPOSCHANGING・前面の後ろの活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0 で、メニューの行を活性でない色で描く)・WM_ACTIVATE・フォーカス)・WM_NCPAINT (1、メニューの行を描く)・WM_ERASEBKGND (クラスのブラシで消す)・WM_WINDOWPOSCHANGED (0x10001843)・WM_UAHINITMENU・WM_SIZE・WM_MOVE の順に送って 0。メニューの行の無い大きさ 0 の枠つきのポップアップ (WM_SIZE と WM_MOVE は作ったときに送ってある) への SW_SHOWDEFAULT は、WM_SHOWWINDOW、(最後のエラーを 0 に)、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW)、Z 順の WM_WINDOWPOSCHANGING、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE・フォーカス)、WM_WINDOWPOSCHANGED を送り (WM_NCPAINT・WM_ERASEBKGND は送らない)、WM_DWMNCRENDERINGCHANGED を投函して 0。見えない親の中のコントロールは WM_SHOWWINDOW だけを送って見えるかの印を替え、前の印 (0x18 か 0) を返す。見えない親の中のゲストのクラスの子への SW_SHOW は WM_SHOWWINDOW (1) だけを送って 0、もう WS_VISIBLE なら何も送らず 0x18。見える親の中のゲストのクラスの子への SW_SHOW は、WM_SHOWWINDOW (1)・WM_WINDOWPOSCHANGING (0x57)、親へ WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x1857) を送って 0、見える子への SW_HIDE は WM_SHOWWINDOW (0)・WM_WINDOWPOSCHANGING (0x97)、親へ WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x1897) を送って 0x18。隠れた持ち主の題名の欄のあるウィンドウへの SW_SHOWNORMAL は、活性にして前面で見せる。メニューの行の無い大きさ 0 の枠つきのポップアップへの SW_SHOW も同じ列で 0 (guest/createvis.golden の shown)。最小化していない見えるそのポップアップへの SW_RESTORE と SW_SHOW は何も送らず最後のエラーを変えず 0x18 (guest/showrestore.golden、guest/showagain.golden)。子のある重なるウィンドウへの SW_SHOW は、他のアプリが前面なら前面にせず、WM_SHOWWINDOW、(最後のエラーを 0 に) WM_WINDOWPOSCHANGING (0x43)、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x10001847)、WM_SIZE、WM_MOVE の順に送って 0 を返し、子は一緒に見える。 もう活性の、メニューの行のある隠れたポップアップへの SW_SHOW は、WM_SHOWWINDOW、(最後のエラーを 0 に)、WM_WINDOWPOSCHANGING (0x43)、WM_NCPAINT (1)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x10001847。前面なら 0x50001847)、WM_UAHINITMENU の順に送って 0。"
+contract = "メニューの行の無い、WM_SIZE と WM_MOVE をまだ送っていない枠つきの隠れたウィンドウへの SW_SHOWDEFAULT は、メニューの行のあるウィンドウの列から WM_UAHINITMENU を除いた列を送って 0。隠れたウィンドウへの SW_HIDE は何も送らず 0。隠れたポップアップへの SW_SHOW・SW_SHOWNORMAL は、WM_SHOWWINDOW、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW|SWP_NOSIZE|SWP_NOMOVE)、Z 順の WM_WINDOWPOSCHANGING、活性化 (WM_ACTIVATEAPP (前に活性だったスレッド)・WM_NCACTIVATE・WM_ACTIVATE・フォーカス)、WM_NCPAINT (1)、WM_ERASEBKGND (送る間だけの DC)、WM_WINDOWPOSCHANGED (0x10001843) の順に送り、0 を返す。別のスレッドのウィンドウが活性なら、そのスレッドへ非活性化を積む。大きさのある枠つきの隠れたポップアップと、WM_SIZE と WM_MOVE をまだ送っていないメニューの行の無い枠つきの隠れたウィンドウ (隠れている間に MoveWindow で動かしていても同じ) への SW_SHOW は、同じ列を前面の活性化で送り、後のウィンドウには WM_SIZE と WM_MOVE も続けて送る。見えるウィンドウへの SW_SHOW は何も送らず 0x18。メニューの行を持ち WM_SIZE と WM_MOVE を送っていない隠れた枠つきのウィンドウへの SW_SHOWDEFAULT (他のアプリが前面のとき) は、WM_DWMNCRENDERINGCHANGED (1) を積み、WM_SHOWWINDOW の後で最後のエラーを 0 にして、WM_WINDOWPOSCHANGING (0x43)・Z 順の WM_WINDOWPOSCHANGING・前面の後ろの活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0 で、メニューの行を活性でない色で描く)・WM_ACTIVATE・フォーカス)・WM_NCPAINT (1、メニューの行を描く)・WM_ERASEBKGND (クラスのブラシで消す)・WM_WINDOWPOSCHANGED (0x10001843)・WM_UAHINITMENU・WM_SIZE・WM_MOVE の順に送って 0。メニューの行の無い大きさ 0 の枠つきのポップアップ (WM_SIZE と WM_MOVE は作ったときに送ってある) への SW_SHOWDEFAULT は、WM_SHOWWINDOW、(最後のエラーを 0 に)、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW)、Z 順の WM_WINDOWPOSCHANGING、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE・フォーカス)、WM_WINDOWPOSCHANGED を送り (WM_NCPAINT・WM_ERASEBKGND は送らない)、WM_DWMNCRENDERINGCHANGED を投函して 0。見えない親の中のコントロールは WM_SHOWWINDOW だけを送って見えるかの印を替え、前の印 (0x18 か 0) を返す。見えない親の中のゲストのクラスの子への SW_SHOW は WM_SHOWWINDOW (1) だけを送って 0、もう WS_VISIBLE なら何も送らず 0x18。見える親の中のゲストのクラスの子への SW_SHOW は、WM_SHOWWINDOW (1)・WM_WINDOWPOSCHANGING (0x57)、親へ WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x1857) を送って 0、見える子への SW_HIDE は WM_SHOWWINDOW (0)・WM_WINDOWPOSCHANGING (0x97)、親へ WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x1897) を送って 0x18。隠れた持ち主の題名の欄のあるウィンドウへの SW_SHOWNORMAL は、活性にして前面で見せる。メニューの行の無い大きさ 0 の枠つきのポップアップへの SW_SHOW も同じ列で 0 (guest/createvis.golden の shown)。最小化していない見えるそのポップアップへの SW_RESTORE と SW_SHOW は何も送らず最後のエラーを変えず 0x18 (guest/showrestore.golden、guest/showagain.golden)。子のある重なるウィンドウへの SW_SHOW は、他のアプリが前面なら前面にせず、WM_SHOWWINDOW、(最後のエラーを 0 に) WM_WINDOWPOSCHANGING (0x43)、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x10001847)、WM_SIZE、WM_MOVE の順に送って 0 を返し、子は一緒に見える。もう活性の、メニューの行のある隠れたポップアップへの SW_SHOW は、WM_SHOWWINDOW、(最後のエラーを 0 に)、WM_WINDOWPOSCHANGING (0x43)、WM_NCPAINT (1)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x10001847。前面なら 0x50001847)、WM_UAHINITMENU の順に送って 0。もう活性の、メニューの行の無い隠れたウィンドウへの SW_SHOW は、その列から Z 順の WM_WINDOWPOSCHANGING と活性化を除いた列を送って 0。"
 unsupported = [
     "User32Case::ClippedChildren",
     "User32Case::MissingWindow",
@@ -13100,7 +14146,7 @@ unsupported = [
     "User32Case::RestoreHiddenFramed",
     "User32Case::RestoreOtherFramed",
 ]
-verified = ["input.golden: show, show.again", "sdlwindow.golden: hide", "showframed.golden: show, update, peek, rects", "showpopcap.golden: show", "showplain.golden: show, update, peek, rects", "richedit.golden: hide.edit, hide.rich, rich.visible", "bootdlg.golden: show, shown", "createvis.golden: show.call, show", "showrestore.golden: restore.call, restore, state, rects", "showagain.golden: restore.call, restore, show.call, show, state, rects", "childdlg.golden: show result, show.again result", "ownedform.golden: show result", "showmoved.golden: show, show.again", "swpmenu.golden: show", "editchild.golden: hide"]
+verified = ["input.golden: show, show.again", "sdlwindow.golden: hide", "showframed.golden: show, update, peek, rects", "showpopcap.golden: show", "showplain.golden: show, update, peek, rects", "richedit.golden: hide.edit, hide.rich, rich.visible", "bootdlg.golden: show, shown", "createvis.golden: show.call, show", "showrestore.golden: restore.call, restore, state, rects", "showagain.golden: restore.call, restore, show.call, show, state, rects", "childdlg.golden: show result, show.again result", "ownedform.golden: show result", "showmoved.golden: show, show.again", "swpmenu.golden: show", "editchild.golden: hide", "widewin.golden: (show.call から show まで)"]
 
 [[api]]
 module = "user32"
@@ -13183,7 +14229,7 @@ verified = ["gdirect.golden: union, union.apart, ur, ura"]
 module = "user32"
 name = "UnregisterClassA"
 contract = "名前 (大文字と小文字を区別しない) かアトムとモジュールでクラスを消して TRUE。無ければ ERROR_CLASS_DOES_NOT_EXIST、ウィンドウが残っていれば ERROR_CLASS_HAS_WINDOWS で FALSE。"
-unsupported = ["User32Case::WideClass", "User32Case::NameOver256Bytes"]
+unsupported = ["User32Case::ClassDcUnregister", "User32Case::WideClass", "User32Case::NameOver256Bytes"]
 verified = ["window.golden: unregister"]
 
 [[api]]
@@ -13209,10 +14255,26 @@ verified = ["waitmsg.golden: post.new, post.again, post.peeked, post.drained, ti
 
 [[api]]
 module = "user32"
+name = "WindowFromDC"
+contract = "ウィンドウの DC はその描く先のウィンドウ、GetDC(NULL) の画面の DC はデスクトップのウィンドウ、メモリの DC と NULL は 0 (最後のエラーは変えない)。"
+unsupported = [
+    "User32Case::NotWindowDc",
+]
+verified = ["widewin.golden: owner", "classdc.golden: get0, get1, first_after_get1, released0"]
+
+[[api]]
+module = "user32"
 name = "wsprintfA"
 contract = "%d %i %u %x %X %s %c %% を幅・-・0・#・精度 (文字列)・l・h で書き、% の後の書式でない文字はその文字だけを書く。NULL の %s は何も書かない。書いた文字の数を返し、終わりの 0 を書く。最後のエラーは変えない。"
 unsupported = ["User32Case::PrintfUnmeasuredFormat"]
 verified = ["trialmisc.golden: printf.int, printf.width, printf.hex, printf.text, printf.null, printf.long, printf.unknown, printf.empty", "oncedesk.golden: wsprintf"]
+
+[[api]]
+module = "user32"
+name = "wsprintfW"
+contract = "wsprintfA と同じ書式を UTF-16 の書式と %s で書く。%c は一単位。書いた単位の数を返し、終わりの 0 を書く。最後のエラーは変えず、GetSystemMetrics の一度だけの準備もしない。"
+unsupported = ["User32Case::PrintfUnmeasuredFormat"]
+verified = ["wsprintfw.golden: trial.name, trial.number, trial.number3, trial.path, int, width, hex, text, wide, null, long, unknown, empty, metrics, metrics.error"]
 
 [[api]]
 module = "user32"

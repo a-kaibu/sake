@@ -91,7 +91,7 @@ pub(in crate::win::user32) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u
     }
     let first = plan.class.atom().is_some_and(|atom| !ctx.dll().local.classes.contains_key(&atom));
     let shape = Shape {
-        class: plan.class, style: plan.style, ex_style: 0, window, client: inset(window, child_edge(plan.style, 0)), text,
+        class: plan.class, style: plan.style, ex_style: 0, window, client: inset(window, child_edge(plan.style, 0)), text: super::super::wintext::title(ctx, &text)?,
         family: Family::Child { parent: Hwnd(parent), id }, role: Role::Control(Control::new(plan.kind, 0)),
     };
     let child = insert(ctx, instance, shape)?;

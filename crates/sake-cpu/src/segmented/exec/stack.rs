@@ -182,7 +182,7 @@ impl<W: World> Run<'_, W> {
         Ok(())
     }
 
-    /// 下ろした値をフラグに入れる。実モードは IF・IOPL・NT も変え、利用者のコードは変えない。
+    /// 下ろした値をフラグに入れる。実モードは IF・IOPL も変え、利用者のコードは変えない (NT はどちらも変える)。
     ///
     /// # 契約
     /// - 後: 幅 `width` の `value` を、今の形で変えられるビットだけフラグに入れた
@@ -198,7 +198,7 @@ impl<W: World> Run<'_, W> {
         };
         let popped = flags.popped(value);
         self.regs.flags = match self.world.mode() {
-            Mode::Real => popped.with(Flags::IF, value).with(Flags::IOPL, value).with(Flags::NT, value),
+            Mode::Real => popped.with(Flags::IF, value).with(Flags::IOPL, value),
             Mode::User => popped,
         };
     }

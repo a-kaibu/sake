@@ -42,6 +42,10 @@ fn main() -> ExitCode {
         list(&names.iter().map(String::as_str).collect::<Vec<_>>());
         return ExitCode::SUCCESS;
     }
+    if first.as_encoded_bytes().starts_with(b"-") {
+        eprintln!("sake-guest: 知らない選択肢: {}", first.display());
+        return ExitCode::from(2);
+    }
     let dir = PathBuf::from(first);
     let synth = synth::program(
         &[

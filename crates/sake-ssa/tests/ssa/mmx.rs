@@ -38,6 +38,22 @@ fn mmx_blocks_match_the_reference() {
     assert_eq!(kinds.len(), 12, "持ち上げる形が全て現れない: {kinds:?}");
 }
 
+/// PUNPCKLBW・PUNPCKLWD・PUNPCKLDQ はメモリから 4 バイトだけを読む: メモリの終わりの 4 バイトを読んでも失敗しない。
+#[test]
+fn a_low_unpack_reads_four_bytes() {
+    for opcode in [0x60u8, 0x61, 0x62] {
+        let mut ram = sake_harness::Ram::new(false);
+        let last = CODE.wrapping_add(u32::try_from(ram.bytes.len()).unwrap()).wrapping_sub(4);
+        // punpckl mm0, [last]
+        ram.bytes[..3].copy_from_slice(&[0x0F, opcode, 0x05]);
+        ram.bytes[3..7].copy_from_slice(&last.to_le_bytes());
+        let block = lift(&mut ram, CODE, None, BlockLimit::new(1).unwrap());
+        let mut cpu = sake_cpu::Cpu::new(CODE);
+        assert_eq!(eval(&block, &cpu, &mut ram.clone()).unwrap().fault, None);
+        assert!(sake_cpu::exec::step(&mut cpu, &mut ram).is_ok());
+    }
+}
+
 /// MMX の命令の列のブロックで、簡約の前後は同値であり、重複ロードの削減の前後は同じ結果になる (x87 と同じ模型つきの問い)。
 #[test]
 fn simplify_and_dedupe_are_equivalent_on_mmx_blocks() {
