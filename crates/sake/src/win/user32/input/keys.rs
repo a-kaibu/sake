@@ -333,7 +333,7 @@ pub fn us_char(vk: Vk, keys: &Keys) -> Option<u8> {
             (true, true) if code == b'6' => Some(0x1E),
             (true, _) => None,
         },
-        0x60..=0x69 => (!ctrl).then_some(code.wrapping_sub(0x60).wrapping_add(b'0')),
+        0x60..=0x69 => (!ctrl && !shift).then_some(code.wrapping_sub(0x60).wrapping_add(b'0')),
         0x03 | 0x08 | 0x0D | 0x1B | 0x20 if ctrl && shift => None,
         0x08 => Some(if ctrl { 0x7F } else { 0x08 }),
         0x09 => (!ctrl).then_some(b'\t'),

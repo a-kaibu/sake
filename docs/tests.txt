@@ -178,6 +178,7 @@ sake win::user32::geometry_tests::exhaustive_rect_displacements
 sake win::user32::geometry_tests::exhaustive_rect_geometry
 sake win::user32::geometry_tests::exhaustive_rect_sets
 sake win::user32::input::under::tests::the_pointer_reaches_the_deepest_shown_child
+sake win::user32::layout::tests::every_typed_char_comes_back
 sake win::user32::menu::font::tests::a_mark_does_not_separate_a_pair
 sake win::user32::menu::font::tests::a_name_with_an_unmeasured_char_is_refused
 sake win::user32::menu::font::tests::the_tables_are_sorted
@@ -802,12 +803,19 @@ sake::guests casemap::any_working_host_matches_windows
 sake::guests casemap::the_default_host_matches_windows
 sake::guests cdstest::any_working_host_matches_windows
 sake::guests cdstest::the_default_host_matches_windows
+sake::guests charedge::any_working_host_matches_windows
+sake::guests charedge::the_default_host_matches_windows
 sake::guests charlower::any_working_host_matches_windows
 sake::guests charlower::the_default_host_matches_windows
 sake::guests charlower_matches_japanese_windows
+sake::guests charpages::any_working_host_matches_windows
+sake::guests charpages::the_default_host_matches_windows
+sake::guests charpages_matches_japanese_windows
 sake::guests charprev::any_working_host_matches_windows
 sake::guests charprev::the_default_host_matches_windows
 sake::guests charprev_matches_japanese_windows
+sake::guests chartype::the_default_host_matches_windows
+sake::guests chartype_matches_japanese_windows
 sake::guests charupper::any_working_host_matches_windows
 sake::guests charupper::the_default_host_matches_windows
 sake::guests charupper_matches_japanese_windows
@@ -1322,6 +1330,9 @@ sake::guests kbstate::any_working_host_matches_windows
 sake::guests kbstate::the_default_host_matches_windows
 sake::guests keyboard::any_working_host_matches_windows
 sake::guests keyboard::the_default_host_matches_windows
+sake::guests keynames::the_default_host_matches_windows
+sake::guests keypacket::any_working_host_matches_windows
+sake::guests keypacket::the_default_host_matches_windows
 sake::guests killmenu::any_working_host_matches_windows
 sake::guests killmenu::the_default_host_matches_windows
 sake::guests kmisc::any_working_host_matches_windows
@@ -1506,6 +1517,8 @@ sake::guests onceinfo::any_working_host_matches_windows
 sake::guests onceinfo::the_default_host_matches_windows
 sake::guests onceinput::any_working_host_matches_windows
 sake::guests onceinput::the_default_host_matches_windows
+sake::guests oncekeys::any_working_host_matches_windows
+sake::guests oncekeys::the_default_host_matches_windows
 sake::guests oncemenu::any_working_host_matches_windows
 sake::guests oncemenu::the_default_host_matches_windows
 sake::guests oncemenutext::any_working_host_matches_windows

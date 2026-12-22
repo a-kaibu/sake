@@ -278,7 +278,7 @@ static void sized(const char *name, LONG key, int size) {
     put(name);
     SetLastError(MARK);
     got = GetKeyNameTextA(key, text, size);
-    put(".a:");
+    put(".a ");
     for (i = 0; i < 8; i++) {
         put_unit((BYTE)text[i]);
         put(" ");
@@ -288,7 +288,7 @@ static void sized(const char *name, LONG key, int size) {
     put(name);
     SetLastError(MARK);
     got = GetKeyNameTextW(key, wide, size);
-    put(".w:");
+    put(".w ");
     for (i = 0; i < 8; i++) {
         put_unit(wide[i]);
         put(" ");

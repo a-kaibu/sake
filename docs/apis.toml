@@ -8379,7 +8379,7 @@ module = "user32"
 name = "CharNextExA"
 contract = "終わりの 0 ならその位置、先頭のバイトと 0 でない次のバイトなら二つ後ろ、他は一つ後ろ。先頭のバイトは WORD のコードページごとの表 (guest/charpages.golden。0 から 3 は設定のコードページ)。旗と上位の語は見ない。使えないコードページは先頭のバイトが無いものとし、最後のエラーを ERROR_INVALID_PARAMETER にする (終わりの 0 でも)。"
 unsupported = ["User32Case::UnmeasuredNull", "User32Case::UnreadableWritableMemory"]
-verified = ["charpages.golden: (0000 から ffff の全てのコードページと、lead.* の先頭のバイトの範囲)", "charpages.ja-golden: (0000 から ffff の全てのコードページと、lead.* の先頭のバイトの範囲)", "chartype.golden: acp.next40, acp.next81, acp.next00, p932.next40, p932.next00, p932.flags.next40, p1361.next40, p9999.next40", "chartype.ja-golden: acp.next40, acp.next81, acp.next00, p932.next40, p932.next00, p932.flags.next40, p1361.next40, p9999.next40", "charedge.golden: next.end, next.lead", "oncekeys.golden: before, error"]
+verified = ["charpages.golden: (0000 から ffff の全てのコードページと、lead.* の先頭のバイトの範囲)", "charpages.ja-golden: (0000 から ffff の全てのコードページと、lead.* の先頭のバイトの範囲)", "chartype.golden: acp.next40, acp.next81, acp.next00, p932.next40, p932.next00, p932.flags.next40, p1361.next40", "chartype.ja-golden: acp.next40, acp.next81, acp.next00, p932.next40, p932.next00, p932.flags.next40, p1361.next40", "charedge.golden: next.end, next.lead", "oncekeys.golden: before, error"]
 
 [[api]]
 module = "user32"
@@ -8400,7 +8400,7 @@ module = "user32"
 name = "CharPrevExA"
 contract = "今が初め以前なら今、他は初めから文字ごと (先頭のバイトは次のバイトが 0 でも 2 バイト) に進み、次の文字の頭が今以上になる文字の頭。先頭のバイトは WORD のコードページごとの表 (guest/charpages.golden。0 から 3 は設定のコードページ)。旗と上位の語は見ない。使えないコードページは先頭のバイトが無いものとし、今が初めから 2 バイト以上後ろなら最後のエラーを ERROR_INVALID_PARAMETER にする。"
 unsupported = ["User32Case::UnmeasuredNull", "User32Case::UnreadableWritableMemory"]
-verified = ["charpages.golden: (全てのコードページの lead.* の範囲で CharNextExA と同じ)", "chartype.golden: acp.prev, acp.chain, p932.prev, p932.chain, p1361.prev, p1361.chain, p9999.prev, p9999.chain", "chartype.ja-golden: acp.prev, acp.chain, p932.prev, p932.chain, p1361.prev, p1361.chain, p9999.prev, p9999.chain", "charedge.golden: prev.same, prev.before, prev.one, prev.end", "oncekeys.golden: before, error"]
+verified = ["charpages.golden: (全てのコードページの lead.* の範囲で CharNextExA と同じ)", "chartype.golden: acp.prev, acp.chain, p932.prev, p932.chain, p1361.prev, p1361.chain", "chartype.ja-golden: acp.prev, acp.chain, p932.prev, p932.chain, p1361.prev, p1361.chain", "charedge.golden: prev.same, prev.before, prev.one, prev.end", "oncekeys.golden: before, error"]
 
 [[api]]
 module = "user32"
@@ -9198,30 +9198,35 @@ verified = ["gdiframe.golden: invert, i0, i1, i2, invert.inv, ip, null.inv"]
 module = "user32"
 name = "IsCharAlphaA"
 contract = "下位のバイトを ANSI コードページの一バイトの文字に読み、CT_CTYPE1 の C1_ALPHA があって仮名でなければ TRUE、他は FALSE。932 で真になるのは ASCII だけ。上位のバイトは見ない。最後のエラーは変えない。"
+unsupported = []
 verified = ["chartype.golden: alpha.a, alpha.a.values, alpha.a.high", "chartype.ja-golden: alpha.a, alpha.a.values, alpha.a.high", "oncekeys.golden: before, error"]
 
 [[api]]
 module = "user32"
 name = "IsCharAlphaNumericA"
 contract = "下位のバイトを ANSI コードページの一バイトの文字に読み、IsCharAlphaA が真か C1_DIGIT があれば TRUE、他は FALSE。上位のバイトは見ない。最後のエラーは変えない。"
+unsupported = []
 verified = ["chartype.golden: alnum.a, alnum.a.values, alnum.a.high", "chartype.ja-golden: alnum.a, alnum.a.values, alnum.a.high", "oncekeys.golden: before, error"]
 
 [[api]]
 module = "user32"
 name = "IsCharAlphaW"
 contract = "下位の語の CT_CTYPE1 に C1_ALPHA があって仮名 (C3_KATAKANA・C3_HIRAGANA) でなければ TRUE、他は FALSE (全ての単位)。上位の語は見ない。最後のエラーは変えない。"
+unsupported = []
 verified = ["chartype.golden: alpha.w.others, alpha.w.values, alpha.w.high", "chartype.ja-golden: alpha.w.others, alpha.w.values, alpha.w.high", "oncekeys.golden: before, error"]
 
 [[api]]
 module = "user32"
 name = "IsCharLowerA"
 contract = "下位のバイトを ANSI コードページの一バイトの文字に読み、C1_LOWER があれば TRUE、他は FALSE。上位のバイトは見ない。最後のエラーは変えない。"
+unsupported = []
 verified = ["chartype.golden: lower.a, lower.a.values, lower.a.high", "chartype.ja-golden: lower.a, lower.a.values, lower.a.high", "oncekeys.golden: before, error"]
 
 [[api]]
 module = "user32"
 name = "IsCharUpperA"
 contract = "下位のバイトを ANSI コードページの一バイトの文字に読み、C1_UPPER があれば TRUE、他は FALSE。上位のバイトは見ない。最後のエラーは変えない。"
+unsupported = []
 verified = ["chartype.golden: upper.a, upper.a.values, upper.a.high", "chartype.ja-golden: upper.a, upper.a.values, upper.a.high", "oncekeys.golden: before, error"]
 
 [[api]]
@@ -9388,6 +9393,7 @@ verified = ["dialog.golden: map.ok, map.4x8, map.image"]
 module = "user32"
 name = "MapVirtualKeyA"
 contract = "米国の配列 (kbdus) で、仮想キーから走査コード (種類 0 は前置きの無い下位のバイト、4 は前置き E0・E1 つき)、走査コード (前置き E0・E1 つきも) から仮想キー (1 は左右を区別せず、3 は区別する)、仮想キーから Shift の無い文字 (2。英字は大文字、VK_CANCEL は 0x03)。対応が無ければ 0。0 から 4 でない種類と文字の無いキーの種類 2 は最後のエラーを ERROR_INVALID_PARAMETER にして 0。"
+unsupported = []
 verified = ["keynames.golden: map.0, map.1, map.2, map.3, map.4, map.5, map.6, map.others, map.failed, map.big, map.big_scan, map.big_char, map.big_ex, map.no_char, map.last_type", "oncekeys.golden: before, error"]
 
 [[api]]
@@ -9408,6 +9414,7 @@ verified = ["keynames.golden: map.0, map.1, map.2, map.3, map.4, map.5, map.6, m
 module = "user32"
 name = "MapVirtualKeyW"
 contract = "米国の配列 (kbdus) で、仮想キーから走査コード (種類 0 は前置きの無い下位のバイト、4 は前置き E0・E1 つき)、走査コード (前置き E0・E1 つきも) から仮想キー (1 は左右を区別せず、3 は区別する)、仮想キーから Shift の無い文字 (2。英字は大文字、VK_CANCEL は 0x03)。対応が無ければ 0。0 から 4 でない種類と文字の無いキーの種類 2 は最後のエラーを ERROR_INVALID_PARAMETER にして 0。"
+unsupported = []
 verified = ["keynames.golden: map.0, map.1, map.2, map.3, map.4, map.5, map.6, map.others, map.failed, map.big, map.big_scan, map.big_char, map.big_ex, map.no_char, map.last_type", "oncekeys.golden: before, error"]
 
 [[api]]
@@ -9941,6 +9948,7 @@ verified = ["gui.golden: update, update.again, apart.update", "bootdlg.golden: u
 module = "user32"
 name = "VkKeyScanA"
 contract = "char の字を打つ仮想キー (下位のバイト) と修飾 (1 Shift・2 Ctrl、次のバイト)。打てない字は -1。0x80 以上のバイトは打てない。最後のエラーは変えない。"
+unsupported = []
 verified = ["keynames.golden: scan.a, scan.a.others", "oncekeys.golden: before, error"]
 
 [[api]]
@@ -9961,6 +9969,7 @@ verified = ["keynames.golden: scan.w, scan.w.others", "oncekeys.golden: before, 
 module = "user32"
 name = "VkKeyScanW"
 contract = "WCHAR の字を打つ仮想キー (下位のバイト) と修飾 (1 Shift・2 Ctrl、次のバイト)。打てない字は -1。0xF000 は 0x0232。最後のエラーは変えない。"
+unsupported = []
 verified = ["keynames.golden: scan.w, scan.w.others", "oncekeys.golden: before, error"]
 
 [[api]]
