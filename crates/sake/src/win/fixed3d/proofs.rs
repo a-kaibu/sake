@@ -6,6 +6,7 @@ use super::clip::{fan, strip};
 use super::color::{bounded, byte, bytes, color, quantized, share};
 use super::draw::Shape;
 use super::pixel::Grain;
+use super::texgen::volume;
 use super::texture::Address;
 use super::triangle::turned;
 use super::vertex::{Layout, Values};
@@ -147,7 +148,7 @@ fn fixed3d_strips() {
 
 /// 回しても並びの向きは同じで、初めの頂点より小さい頂点は無く、同じ値なら回さない。
 #[kani::proof]
-#[kani::unwind(4)]
+#[kani::unwind(26)]
 fn fixed3d_turns() {
     let keys: [i16; 3] = kani::any();
     let [a, b, c] = [0usize, 1, 2];
@@ -155,6 +156,18 @@ fn fixed3d_turns() {
     assert!([[a, b, c], [b, c, a], [c, a, b]].contains(&made));
     assert!(keys.iter().all(|key| *key >= keys[made[0]]));
     assert!(keys[made[0]] != keys[0] || made == [a, b, c]);
+}
+
+/// 対角の行列の行列式は対角の積で、二つの列を入れ替えると符号が変わり、同じ列が二つなら 0。
+#[kani::proof]
+#[kani::unwind(5)]
+fn fixed3d_volumes() {
+    let word = || f64::from(kani::any::<i8>());
+    let (x, y) = (word(), word());
+    let [a, b, c, d] = [[x, 0.0, 0.0, 0.0], [0.0, y, 0.0, 0.0], [0.0, 0.0, 2.0, 0.0], [0.0, 0.0, 0.0, 1.0]];
+    assert_eq!(volume([a, b, c, d]), x * y * 2.0);
+    assert_eq!(volume([b, a, c, d]), -(x * y * 2.0));
+    assert_eq!(volume([a, a, c, d]), 0.0);
 }
 
 /// 8 ビットの値と割合の積は、値の 256 倍を超えず、割合が全部なら値の 256 倍に 1 足りないまで。

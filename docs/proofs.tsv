@@ -228,8 +228,10 @@ fixed3d_depths	1	任意の 32 ビットのビット列
 fixed3d_layouts	10	任意の 32 ビットの頂点の形
 fixed3d_products	1	任意の 8 ビットの値と割合
 fixed3d_shapes	4	任意の番号と 16 ビットまでの数
-fixed3d_strips	40	二つから五つの頂点の多角形。長い多角形は guest/d3d8scene.c の縦断試験
+fixed3d_strips	40	帯と扇の、二つから五つの頂点の多角形。長い多角形は guest/d3d8scene.c の縦断試験
+fixed3d_turns	26	16 ビットの整数の三つの値の全て
 fixed3d_values	35	16 ビットの整数の値と任意の段の番号
+fixed3d_volumes	5	対角の行列の、8 ビットの整数の二つの成分の全て。一般の行列は guest/d3d8rules.c の縦断試験
 float_comparisons_agree_with_ieee	4	全ての倍精度の値の組 (NaN も)
 float_narrowing_agrees_with_ieee	4	全ての倍精度の値から単精度へ、最も近い偶数への丸め
 float_products_agree_with_ieee	4	全ての単精度の値の組。NaN と、0 と無限大の組を除く。最も近い偶数への丸め

@@ -3,7 +3,7 @@
 //! 節: D3D9.DRAW.LINES・LINECLIP、D3D8.LINE.VALUES (値は、切って 1/256 画素へ置いた両端の間で、長い向きだけに補間する)、D3D8.LINE.NEAR (遠近の値は同次の
 //! 座標の逆数を掛けて補間し、画素で戻す)、D3D8.LINE.FOOT (足跡は長い向きの 2 画素の差だけ)。
 
-use super::clip::{Corner, DEPTHS, SIDES, along, between, shifted};
+use super::clip::{Corner, DEPTHS, SIDES, Side, along, between, shifted};
 use super::cover::{places, snap};
 use super::draw::Brush;
 use super::line::Line;
@@ -21,6 +21,25 @@ struct Segment {
     values: [Values; 2],
     /// 遠近の値の戻し方。
     near: Near,
+}
+
+/// 切り取りの空間の線 `ends` を辺 `side` で切った両端。
+///
+/// # 契約
+/// - 拒む: 両端が辺の外なら `None`
+/// - 後: 外の端は、辺の上の点を `made` に通した端になる @test(sake::guests d3d8scene::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 位置はどの値でも
+#[flux_rs::spec(fn([Corner<[f32; _]>; _], Side, F) -> Option<[Corner<[f32; _]>; _]>)]
+fn trimmed<F: Fn(Corner<[f32; 4]>) -> Corner<[f32; 4]>>([a, b]: [Corner<[f32; 4]>; 2], side: Side, made: F) -> Option<[Corner<[f32; 4]>; 2]> {
+    let (here, there) = (side.beyond(a.place), side.beyond(b.place));
+    let at = || made(between(&a, &b, here / (here - there)));
+    match (here < 0.0, there < 0.0) {
+        (true, true) => None,
+        (true, false) => Some([at(), b]),
+        (false, true) => Some([a, at()]),
+        (false, false) => Some([a, b]),
+    }
 }
 
 /// 線 `a` から `b` の、大きさ `size` の描く先の中の部分の、両端の割合。
@@ -61,18 +80,7 @@ fn inside([ax, ay]: [f32; 2], [bx, by]: [f32; 2], [width, height]: [f32; 2]) -> 
 #[flux_rs::spec(fn([Corner<[f32; _]>; _], &View) -> Option<([Corner<[f32; _]>; _], bool)>)]
 fn in_space(mut ends: [Corner<[f32; 4]>; 2], view: &View) -> Option<([Corner<[f32; 4]>; 2], bool)> {
     for side in DEPTHS {
-        let [a, b] = ends;
-        let (here, there) = (side.beyond(a.place), side.beyond(b.place));
-        let made = || {
-            let Corner { place, values } = between(&a, &b, here / (here - there));
-            Corner { place, values: values.rounded() }
-        };
-        ends = match (here < 0.0, there < 0.0) {
-            (true, true) => return None,
-            (true, false) => [made(), b],
-            (false, true) => [a, made()],
-            (false, false) => ends,
-        };
+        ends = trimmed(ends, side, |Corner { place, values }| Corner { place, values: values.rounded() })?;
     }
     let outside = SIDES.map(|side| ends.map(|end| side.beyond(end.place) < 0.0));
     if outside.contains(&[true; 2]) {
@@ -83,18 +91,9 @@ fn in_space(mut ends: [Corner<[f32; 4]>; 2], view: &View) -> Option<([Corner<[f3
     }
     ends = ends.map(|end| shifted(end, view));
     for (side, outside) in SIDES.into_iter().zip(outside) {
-        if outside == [false; 2] {
-            continue;
+        if outside != [false; 2] {
+            ends = trimmed(ends, side, |made| made)?;
         }
-        let [a, b] = ends;
-        let (here, there) = (side.beyond(a.place), side.beyond(b.place));
-        let made = || between(&a, &b, here / (here - there));
-        ends = match (here < 0.0, there < 0.0) {
-            (true, true) => return None,
-            (true, false) => [made(), b],
-            (false, true) => [a, made()],
-            (false, false) => ends,
-        };
     }
     Some((ends, true))
 }

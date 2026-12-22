@@ -175,6 +175,21 @@ pub(super) fn fits(places: &[[f32; 2]; 3], [width, height]: [f32; 2]) -> bool {
     places.iter().all(|[x, y]| (-0.5..=width).contains(x) && (-0.5..=height).contains(y))
 }
 
+/// 画面の多角形 `polygon` の、隔たり `inside` が 0 以上の側。
+///
+/// # 契約
+/// - 後: 切ってできた頂点には印が付く @test(sake::guests d3d8scene::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 位置はどの値でも
+#[flux_rs::spec(fn(&[Marked], F) -> Vec<Marked>)]
+fn behind<F: Fn([f32; 2]) -> f32>(polygon: &[Marked], inside: F) -> Vec<Marked> {
+    let measured: Vec<(Marked, f32)> = polygon.iter().map(|marked| (*marked, inside(marked.0.place))).collect();
+    cut(&measured, |(a, _), (b, _), t| {
+        let ([ax, ay], [bx, by]) = (a.place, b.place);
+        (Corner { place: [along(ax, bx, t), along(ay, by, t)], values: a.values.joined(&b.values, |a, b| along(a, b, t)) }, true)
+    })
+}
+
 /// 画面の三角形 `corners` を大きさ `size` の描く先で切った、1/256 画素へ置き直した三角形の並び。
 ///
 /// # 契約
@@ -184,23 +199,21 @@ pub(super) fn fits(places: &[[f32; 2]; 3], [width, height]: [f32; 2]) -> bool {
 #[flux_rs::spec(fn(&[Corner<[f32; _]>; _], [f32; _]) -> Vec<[Corner<[f32; _]>; _]>)]
 pub(super) fn on_screen(corners: &[Corner<[f32; 2]>; 3], [width, height]: [f32; 2]) -> Vec<[Corner<[f32; 2]>; 3]> {
     let (right, bottom) = (width - 0.5, height - 0.5);
-    let between = |(a, _): &Marked, (b, _): &Marked, t: f32| {
-        let ([ax, ay], [bx, by]) = (a.place, b.place);
-        (Corner { place: [along(ax, bx, t), along(ay, by, t)], values: a.values.joined(&b.values, |a, b| along(a, b, t)) }, true)
-    };
-    // 辺ごとの、外に頂点があるかと、切る端の内なら 0 以上になる隔たり。
-    let any = |is_out: fn([f32; 2], [f32; 2]) -> bool| corners.iter().any(|corner| is_out(corner.place, [width, height]));
+    let outside = corners.map(|Corner { place: [x, y], .. }| [x < 0.0, x > width, y < 0.0, y > height]);
+    let [left, over, top, under] = [0, 1, 2, 3].map(|side: usize| outside.iter().any(|sides| sides.get(side) == Some(&true)));
     let mut polygon: Vec<Marked> = corners.iter().map(|corner| (*corner, false)).collect();
-    let mut trim = |used: bool, inside: &dyn Fn([f32; 2]) -> f32| {
-        if used {
-            let measured: Vec<(Marked, f32)> = polygon.iter().map(|marked| (*marked, inside(marked.0.place))).collect();
-            polygon = cut(&measured, between);
-        }
-    };
-    trim(any(|[x, _], _| x < 0.0), &|[x, _]| x + 0.5);
-    trim(any(|[x, _], [width, _]| x > width), &|[x, _]| right - x);
-    trim(any(|[_, y], _| y < 0.0), &|[_, y]| y + 0.5);
-    trim(any(|[_, y], [_, height]| y > height), &|[_, y]| bottom - y);
+    if left {
+        polygon = behind(&polygon, |[x, _]| x + 0.5);
+    }
+    if over {
+        polygon = behind(&polygon, |[x, _]| right - x);
+    }
+    if top {
+        polygon = behind(&polygon, |[_, y]| y + 0.5);
+    }
+    if under {
+        polygon = behind(&polygon, |[_, y]| bottom - y);
+    }
     let polygon: Vec<Corner<[f32; 2]>> = polygon
         .into_iter()
         .map(|(Corner { place: [x, y], values }, made)| {

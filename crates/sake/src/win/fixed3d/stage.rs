@@ -313,10 +313,12 @@ impl<'a> Stage<'a> {
     /// 段を使うか。
     ///
     /// # 契約
-    /// - 後: 色の演算が DISABLE でなければ真 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    /// - 後: 色の演算が DISABLE でなければ真。テクスチャの無い段は、色の演算がテクスチャの引数を読むなら使わない (凹凸の演算は読まない) @test(sake::guests d3d8scene::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&Self) -> bool)]
     fn is_on(&self) -> bool {
-        self.color.operation != Operation::Disable && (self.texture.is_some() || !self.color.uses(Source::Texture))
+        let operation = self.color.operation;
+        let reads = self.color.uses(Source::Texture) && !matches!(operation, Operation::Bump { .. });
+        operation != Operation::Disable && (self.texture.is_some() || !reads)
     }
 
     /// 演算がテクスチャを読むか。
