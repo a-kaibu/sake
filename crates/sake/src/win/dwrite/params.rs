@@ -97,6 +97,7 @@ fn params(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<Par
 /// # 契約
 /// - 拒む: 描画の設定でないポインタなら `End`
 /// - 後: ガンマ (小数) @test(sake::guests dwparams::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -110,6 +111,7 @@ pub(super) fn get_gamma(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Resul
 /// # 契約
 /// - 拒む: 描画の設定でないポインタなら `End`
 /// - 後: 強めるコントラスト (小数) @test(sake::guests dwparams::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -123,6 +125,7 @@ pub(super) fn get_enhanced_contrast(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32
 /// # 契約
 /// - 拒む: 描画の設定でないポインタなら `End`
 /// - 後: ClearType の強さ (小数) @test(sake::guests dwparams::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -136,6 +139,7 @@ pub(super) fn get_clear_type_level(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,
 /// # 契約
 /// - 拒む: 描画の設定でないポインタなら `End`
 /// - 後: 画素の並び @test(sake::guests dwparams::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -149,6 +153,7 @@ pub(super) fn get_pixel_geometry(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,))
 /// # 契約
 /// - 拒む: 描画の設定でないポインタなら `End`
 /// - 後: 古い並びの描画の方法 ([`Params::old_mode`]) @test(sake::guests dwparams::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -162,6 +167,7 @@ pub(super) fn get_rendering_mode(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,))
 /// # 契約
 /// - 拒む: 描画の設定でないポインタなら `End`
 /// - 後: 灰色の滑らかさのコントラスト (小数) @test(sake::guests dwparams::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -175,6 +181,7 @@ pub(super) fn get_grayscale_enhanced_contrast(ctx: &mut Ctx<'_, '_, Dwrite>, (th
 /// # 契約
 /// - 拒む: 描画の設定でないポインタなら `End`
 /// - 後: 格子への合わせ方 @test(sake::guests dwparams::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -188,6 +195,7 @@ pub(super) fn get_grid_fit_mode(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) 
 /// # 契約
 /// - 拒む: 描画の設定でないポインタなら `End`
 /// - 後: 新しい並びの描画の方法 @test(sake::guests dwparams::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)

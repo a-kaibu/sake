@@ -154,6 +154,7 @@ pub(super) fn set_text_alignment(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: 行の中の揃え @test(sake::guests dwformat::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -181,6 +182,7 @@ pub(super) fn set_paragraph_alignment(ctx: &mut Ctx<'_, '_, Dwrite>, (this, valu
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: 段落の揃え @test(sake::guests dwformat::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -208,6 +210,7 @@ pub(super) fn set_word_wrapping(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (u
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: 折り返し @test(sake::guests dwformat::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -235,6 +238,7 @@ pub(super) fn set_reading_direction(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value)
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: 読む向き @test(sake::guests dwformat::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -262,6 +266,7 @@ pub(super) fn set_flow_direction(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: 行の進む向き @test(sake::guests dwformat::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -289,6 +294,7 @@ pub(super) fn set_vertical_glyph_orientation(ctx: &mut Ctx<'_, '_, Dwrite>, (thi
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: 縦書きの字の向き @test(sake::guests dwformat::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -316,6 +322,7 @@ pub(super) fn set_last_line_wrapping(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: 最後の行を折り返すか @test(sake::guests dwformat::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -343,6 +350,7 @@ pub(super) fn set_optical_alignment(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value)
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: 光学的な揃え @test(sake::guests dwformat::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -370,6 +378,7 @@ pub(super) fn set_automatic_font_axes(ctx: &mut Ctx<'_, '_, Dwrite>, (this, valu
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: 自動で決める軸 @test(sake::guests dwformat::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -402,6 +411,7 @@ pub(super) fn set_incremental_tab_stop(ctx: &mut Ctx<'_, '_, Dwrite>, (this, wid
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: タブの幅 (小数) @test(sake::guests dwformat::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -415,6 +425,7 @@ pub(super) fn get_incremental_tab_stop(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: 太さ @test(sake::guests dwformat::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -428,6 +439,7 @@ pub(super) fn get_font_weight(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) ->
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: 傾き @test(sake::guests dwformat::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -441,6 +453,7 @@ pub(super) fn get_font_style(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> 
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: 幅 @test(sake::guests dwformat::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -454,6 +467,7 @@ pub(super) fn get_font_stretch(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: 大きさ (小数) @test(sake::guests dwformat::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -467,6 +481,7 @@ pub(super) fn get_font_size(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> R
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: ファミリーの名前 (渡されたまま)の、終わりの 0 を含めない長さ @test(sake::guests dwformat::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -496,6 +511,7 @@ pub(super) fn get_font_family_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, si
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: 地域の名前 (英字は小文字)の、終わりの 0 を含めない長さ @test(sake::guests dwformat::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -523,7 +539,7 @@ pub(super) fn get_locale_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, size): 
 /// IDWriteTextFormat::SetTrimming。
 ///
 /// # 契約
-/// - 拒む: 形式でないポインタなら `End`。ゲストの省略記号なら `End`。切り方を読めなければ access violation
+/// - 拒む: 形式でないポインタなら `End`。ゲストの切った印なら `End`。切り方を読めなければ access violation
 /// - 後: 受ける切り方なら据えて S_OK。NULL の切り方と受けない切り方は E_INVALIDARG @test(sake::guests dwformat::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
@@ -555,7 +571,7 @@ pub(super) fn set_trimming(ctx: &mut Ctx<'_, '_, Dwrite>, (this, options, sign):
 ///
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`。書けなければ access violation
-/// - 後: 切り方の三つの語と、NULL の省略記号を書いて S_OK @test(sake::guests dwformat::the_default_host_matches_windows)
+/// - 後: 切り方の三つの語と、NULL の切った印を書いて S_OK @test(sake::guests dwformat::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -664,6 +680,7 @@ pub(super) fn get_line_spacing_2(ctx: &mut Ctx<'_, '_, Dwrite>, (this, options):
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`。NULL でない代わりのフォントなら `End`
 /// - 後: NULL (機械の代わりのフォント) を据えて S_OK @test(sake::guests dwformat::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -697,6 +714,7 @@ pub(super) fn get_font_fallback(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (u32
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`
 /// - 後: 据えた軸の値の数 (CreateTextFormat の形式は 0) @test(sake::guests dwformat::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)

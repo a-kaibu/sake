@@ -2,7 +2,7 @@
  * dwrite.dll を読み込んだプロセスに読み込まれている DLL の縦断シナリオ。体験版は GetModuleHandleA で他の DLL が読み込まれているかを
  * 問う。
  *
- * dwrite.dll を LoadLibraryA で読み込む前、読み込んだ後、工場を作って放した後に、KnownDLLs と描画の DLL の名前を
+ * dwrite.dll を LoadLibraryA で読み込む前、読み込んだ後、工場を作って放した後、FreeLibrary で放した後に、KnownDLLs と描画の DLL の名前を
  * GetModuleHandleA で問う。msvcrt は C のランタイムのゲストの DLL で後から読み込めないので問わない。
  *
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
@@ -13,6 +13,7 @@ typedef HRESULT(WINAPI *CREATEFN)(DWORD type, const GUID *iid, void **factory);
 
 IMPORT HANDLE WINAPI LoadLibraryA(const char *name);
 IMPORT HANDLE WINAPI GetModuleHandleA(const char *name);
+IMPORT BOOL WINAPI FreeLibrary(HANDLE module);
 IMPORT void *WINAPI GetProcAddress(HANDLE module, const char *name);
 
 static void known(const char *tag) {
@@ -50,6 +51,9 @@ void entry(void) {
     known("factory");
     line("release", release(factory));
     known("released");
+    line("free", (DWORD)FreeLibrary(module));
+    line("still", GetModuleHandleA("dwrite.dll") != NULL);
+    known("freed");
     put("dwmods: done\r\n");
     ExitProcess(42);
 }

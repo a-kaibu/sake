@@ -40,12 +40,13 @@ static void params_null(void) { result("params null", params_of(NULL)); }
 static void substitution_null(void) { result("substitution null", substitution_of(0, NULL)); }
 static void substitution_null_bad(void) { result("substitution null bad", substitution_of(9, NULL)); }
 
-void entry(void) {
+/* 種類 `type` の工場 (0 は共有、1 は独立)。 */
+static void scenario(DWORD type) {
     void *first = NULL;
     void *second = NULL;
-    out = GetStdHandle(STD_OUTPUT_HANDLE);
-    put("dwowner: start\r\n");
-    line("factory", (DWORD)DWriteCreateFactory(1, &IID_FACTORY, &factory));
+    void *unknown = NULL;
+    line("type", type);
+    line("factory", (DWORD)DWriteCreateFactory(type, &IID_FACTORY, &factory));
     owners("alone");
     line("format", (DWORD)format_of(400, &first));
     owners("format");
@@ -82,7 +83,41 @@ void entry(void) {
     owners("format null bad");
     line("format", (DWORD)format_of(400, &first));
     line("factory release", release(factory));
+    line("format unknown", (DWORD)SLOT(first, 0, QIFN)(first, &IID_UNKNOWN, &unknown));
     line("format release", release(first));
+    line("format unknown release", release(unknown));
+}
+
+/* 共有の工場を使う人が全て放した後の、もう一度作った共有の工場と、二つの独立の工場の形式。 */
+static void factories(void) {
+    void *first = NULL;
+    void *second = NULL;
+    void *other = NULL;
+    line("shared again", (DWORD)DWriteCreateFactory(0, &IID_FACTORY, &factory));
+    owners("shared again");
+    line("shared release", release(factory));
+    line("isolated", (DWORD)DWriteCreateFactory(1, &IID_FACTORY, &other));
+    line("isolated", (DWORD)DWriteCreateFactory(1, &IID_FACTORY, &factory));
+    line("format", (DWORD)format_of(400, &first));
+    owners("own format");
+    put("other");
+    line(" add", add_ref(other));
+    line("other release", release(other));
+    line("other format", (DWORD)SLOT(other, 15, CREATEFORMAT)(other, FAMILY, NULL, 400, 0, 5, 0x41800000u, LOCALE, &second));
+    owners("other format");
+    line("other release", release(other));
+    line("other format release", release(second));
+    line("format release", release(first));
+    owners("no format");
+    line("release", release(factory));
+}
+
+void entry(void) {
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    put("dwowner: start\r\n");
+    scenario(1);
+    scenario(0);
+    factories();
     put("dwowner: done\r\n");
     ExitProcess(42);
 }
