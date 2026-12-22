@@ -295,7 +295,7 @@ impl Context {
     ///
     /// # 契約
     /// - 拒む: この組の名前でなければ `None`
-    /// - 後: 名前の今の値。色は成分の倍率を往復させた値で、色の番号の形式では整数に広げない 1、番号は色の番号の形式でなければ 1 @test(the_first_values_are_the_measured_ones) @test(the_raster_position_is_read_back)
+    /// - 後: 名前の今の値。色は、色の番号の形式では整数に広げない 1、番号は色の番号の形式でなければ 1 @test(the_first_values_are_the_measured_ones) @test(the_raster_position_is_read_back)
     ///
     /// 篩型で絞らない: ゲストの渡すどの語でも (知らない語は拒む)
     #[flux_rs::spec(fn(&Self, u32, u32) -> Option<Vec<Value>>)]
@@ -304,7 +304,7 @@ impl Context {
         let [index, ..] = raster.color;
         Some(match (name, self.format.kind) {
             (0xb04, Kind::Index) => each([1.0; 4], Value::Float),
-            (0xb04, Kind::Rgb | Kind::Rgba) => each(raster.color.map(|value| value * 255.0 * (1.0 / 255.0)), Value::Color),
+            (0xb04, Kind::Rgb | Kind::Rgba) => each(raster.color, Value::Color),
             (0xb05, Kind::Index) => vec![Value::Float(index)],
             (0xb05, Kind::Rgb | Kind::Rgba) => vec![Value::Float(1.0)],
             (0xb06, _) => each(raster.coords, Value::Float),

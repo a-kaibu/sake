@@ -333,6 +333,17 @@ fn rectangles_have_a_way_through_never() {
 }
 
 #[test]
+fn hidden_pixels_move_the_line_forward() {
+    let ends = [(RED, [1.5, 0.0, 0.0]), (GREEN, [4.0, 1.5, 0.0])];
+    // 初めの画素 (1, -1) は面の下にある。次の画素は二つ目の色で、二つ目のビット。
+    let mut scene = Scene::new(1);
+    scene.draw(1, &ends);
+    assert_eq!(scene.frame.line(Plane::Front, 0)[..4], [0, 0, 0x0098_6600, 0]);
+    let mut scene = Scene::new(1).on(&[Cap::LineStipple]).with(&[Command::LineStipple(1, 1)]);
+    assert_eq!((scene.draw(1, &ends), scene.lit()), (vec!["........".to_owned(); 8], 0));
+}
+
+#[test]
 fn raster_positions_go_through_the_matrices() {
     let mut scene = Scene::new(1).with(&[Command::Color(GREEN)]);
     scene.context.move_raster([2.0, 3.0, 0.0, 1.0], 8);

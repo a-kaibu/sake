@@ -24,7 +24,9 @@ fn stuck(line: &str, after: &str) -> Option<&'static str> {
         return Some("Option の組の並びを let else の型紙で一度に分けると Flux が ICE で止まる (invalid downcast。組のまま返す関数にする)");
     }
     let field = code.split_once("match self.").and_then(|(_, rest)| rest.strip_suffix(" {")).is_some_and(|path| path.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.'));
-    if field && after.trim_start().starts_with("Some((") && after.contains(")) if ") {
+    // 組の値を見る条件だけ。組と関わらない一つの名前の条件は止まらない (sake-win64 の unwind/info.rs)。
+    let tests = after.split_once(")) if ").and_then(|(_, rest)| rest.split_once(" =>")).is_some_and(|(guard, _)| guard.contains(' '));
+    if field && after.trim_start().starts_with("Some((") && tests {
         return Some("欄の Option の組を条件付きの腕で分けると Flux が止まる (error jumping to join point。欄を構造体にし、filter で選んでから if let で分ける)");
     }
     if code.starts_with("impl Iterator for ") {
@@ -74,10 +76,15 @@ mod tests {
 
     #[test]
     fn only_the_stuck_shapes_are_found() {
-        assert!(stuck("    match self.held {", "        Some((a, b)) if a == 1 => b,").is_some());
-        assert!(stuck("    match self.held {", "        Some((a, b)) => b,").is_none());
-        assert!(stuck("    match self.held.map(double) {", "        Some((a, b)) if a == 1 => b,").is_none());
-        assert!(stuck("    match held {", "        Some((a, b)) if a == 1 => b,").is_none());
+        for (first, second, is_stuck) in [
+            ("match self.held {", "Some((a, b)) if a == 1 => b,", true),
+            ("match self.held {", "Some((a, b)) => b,", false),
+            ("match self.held {", "Some((a, b)) if set => b,", false),
+            ("match self.held.map(double) {", "Some((a, b)) if a == 1 => b,", false),
+            ("match held {", "Some((a, b)) if a == 1 => b,", false),
+        ] {
+            assert_eq!(stuck(first, second).is_some(), is_stuck, "{first} {second}");
+        }
         assert!(stuck("let [Some(a), Some(b)] = all else { return };", "").is_none());
         assert!(stuck("all.iter().flat_map(|a| a.iter().map(move |b| (a, b))).collect()", "").is_none());
     }

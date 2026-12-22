@@ -99,11 +99,11 @@ pub(super) struct Bits {
     pub kept: u8,
 }
 
-/// ゲストの `start` へ `bits` を、一バイトずつ先頭から書く。残すビットのあるバイトだけを、書く前に読む。
+/// ゲストの `start` へ `bits` を、一バイトずつ先頭から書く。初めのバイトと、残すビットのあるバイトだけを、書く前に読む。
 ///
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
-/// - 後: 全て書ければ `None`。触れられなければ、その前のバイトまでを書いて access violation の答え。残すビットの無いバイトは書く違反になる @test(sake::guests glfault::the_default_host_matches_windows)
+/// - 後: 全て書ければ `None`。触れられなければ、その前のバイトまでを書いて access violation の答え。初めの後の、残すビットの無いバイトは書く違反になる @test(sake::guests glfault::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -112,7 +112,7 @@ pub(super) struct Bits {
 pub(super) fn write_bits<I: IntoIterator<Item = Bits>>(ctx: &mut Ctx<'_, '_, Opengl32>, start: Va, bits: I) -> Result<Option<Reply>, End> {
     for (at, Bits { value, kept }) in (0..).zip(bits) {
         let to = Va::new(start.get().wrapping_add(at));
-        let held = if kept == 0 {
+        let held = if kept == 0 && at != 0 {
             0
         } else {
             match ctx.read_or_raise::<[u8; 1]>(to)? {

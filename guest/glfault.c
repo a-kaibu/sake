@@ -299,6 +299,7 @@ static const struct {
     {"pattern.split", set_pattern, 126, 0},
     {"stipple.null", get_pattern, 0, 0},
     {"stipple.split", get_pattern, 126, 0},
+    {"stipple.row", get_pattern, 124, 0},
     {"tex.image.null", texture_image, 0, 0},
     {"tex.image.low", texture_image, 0, 0x10},
     {"tex.image.split", texture_image, 22, 0},

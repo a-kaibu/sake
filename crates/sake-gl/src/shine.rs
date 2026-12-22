@@ -107,7 +107,7 @@ impl Light {
     ///
     /// # 契約
     /// - 後: 円錐の角度が 180 でなければ真 @test(cones_and_distances_weaken_the_light)
-    fn has_cone(&self) -> bool {
+    const fn has_cone(&self) -> bool {
         self.cutoff.to_bits() != 180f32.to_bits()
     }
 
@@ -157,6 +157,23 @@ impl Spot {
 }
 
 impl Lighting {
+    /// 入っている光。
+    ///
+    /// # 契約
+    /// - 後: 番号の順。切れている光の所は `None` @test(lights_add_up)
+    ///
+    /// 篩型で絞らない: 整数を受け取らない
+    #[flux_rs::spec(fn(&Self, Enables) -> [Option<&Light>; _])]
+    fn lit(&self, enables: Enables) -> [Option<&Light>; LIGHTS] {
+        let mut lit = [None; LIGHTS];
+        for (slot, (light, cap)) in lit.iter_mut().zip(self.lights.iter().zip(CAPS)) {
+            if enables.has(cap) {
+                *slot = Some(light);
+            }
+        }
+        lit
+    }
+
     /// 点 `spot` の、材質 `material` の色。成分の倍率は `scales`。
     ///
     /// # 契約
@@ -172,15 +189,15 @@ impl Lighting {
         let shininess = (red != 0.0 || green != 0.0 || blue != 0.0).then(|| material.shininess.get());
         let (add, by) = (|sum: f32, part: f32| sum + part, |light: f32, material: f32| light * material);
         let mut sum = zip(material.emission.scaled(scales), zip(self.scene.scaled(scales), material.ambient, by), add);
-        let lit = || self.lights.iter().zip(CAPS).filter(|(_, cap)| enables.has(*cap)).map(|(light, _)| light);
+        let lit = self.lit(enables);
         let ambient = |light: &Light| zip(light.ambient.scaled(scales), material.ambient, by);
-        let even = lit().all(|light| light.is_even(self.local_viewer));
+        let even = lit.iter().flatten().all(|light| light.is_even(self.local_viewer));
         if even {
-            for light in lit() {
+            for light in lit.iter().flatten() {
                 sum = zip(sum, ambient(light), add);
             }
         }
-        for light in lit() {
+        for light in lit.iter().flatten() {
             let Some(ray) = spot.reached(light, self.local_viewer, shininess) else { continue };
             let diffuse = zip(light.diffuse.scaled(scales), material.diffuse, by).map(|part| ray.diffuse * part);
             let specular = zip(light.specular.scaled(scales), material.specular, by).map(|part| ray.specular * part);
@@ -192,8 +209,8 @@ impl Lighting {
                 zip(sum, one, |sum, one| sum + one * ray.factor)
             };
         }
-        let ([red, green, blue, _], [_, _, _, alpha]) = (zip(sum, scales.get(), |part, scale| part.clamp(0.0, scale) * scale.recip()), material.diffuse);
-        [red, green, blue, alpha.clamp(0.0, 1.0)]
+        let ([red, green, blue, _], [_, _, _, alpha], [_, _, _, scale]) = (sum, material.diffuse, scales.get());
+        zip([red, green, blue, alpha * scale], scales.get(), |part, scale| part.clamp(0.0, scale) * scale.recip())
     }
 
     /// 点 `spot` の、材質 `material` の色の番号。
@@ -204,8 +221,8 @@ impl Lighting {
     #[must_use]
     pub fn shade_index(&self, enables: Enables, material: &Material, spot: &Spot) -> f32 {
         let (mut diffused, mut shone) = (0.0, 0.0);
-        for (light, cap) in self.lights.iter().zip(CAPS) {
-            if let Some(ray) = enables.has(cap).then(|| spot.reached(light, self.local_viewer, Some(material.shininess.get()))).flatten() {
+        for light in self.lit(enables).iter().flatten() {
+            if let Some(ray) = spot.reached(light, self.local_viewer, Some(material.shininess.get())) {
                 diffused += ray.factor * luma(light.diffuse) * ray.diffuse;
                 shone += ray.factor * luma(light.specular) * ray.specular;
             }

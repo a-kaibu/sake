@@ -203,6 +203,7 @@ dependencies = [
  "sake-isa",
  "sake-meter",
  "sake-mpeg1",
+ "sake-win64",
  "sha1",
  "sha2",
 ]
@@ -245,6 +246,10 @@ dependencies = [
 [[package]]
 name = "sake-guestbuild"
 version = "0.1.0"
+dependencies = [
+ "serde",
+ "toml",
+]
 
 [[package]]
 name = "sake-guestmem"
@@ -289,9 +294,7 @@ name = "sake-testkit"
 version = "0.1.0"
 dependencies = [
  "sake-guestbuild",
- "serde",
  "sha2",
- "toml",
 ]
 
 [[package]]
@@ -299,6 +302,24 @@ name = "sake-win16"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+]
+
+[[package]]
+name = "sake-win64"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-isa",
+ "sake-x64",
+]
+
+[[package]]
+name = "sake-x64"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-cpu",
+ "sake-isa",
 ]
 
 [[package]]

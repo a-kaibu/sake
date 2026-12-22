@@ -115,7 +115,7 @@ impl Painter<'_> {
     /// 色の決まった端 `ends` を結ぶ線を、画素ごとの検査を通して描く。奥行きに `lift` を足す。
     ///
     /// # 契約
-    /// - 後: 奥行きの同じ一色の細い線は切らずに、他は見える範囲で切って、[`Stroke`] の画素を描く @test(sake-gl shape::tests::lines_take_their_course) @test(sake-gl shape::tests::slanted_shapes_change_their_depth)
+    /// - 後: 奥行きの同じ一色の細い線は切らずに、他は見える範囲で切って、[`Stroke`] の画素を描く。横切る向きに隠れた画素も、色と破線を進める @test(sake-gl shape::tests::hidden_pixels_move_the_line_forward) @test(sake-gl shape::tests::lines_take_their_course) @test(sake-gl shape::tests::slanted_shapes_change_their_depth)
     /// - 変える: self
     ///
     /// 篩型で絞らない: どの線でも
@@ -147,18 +147,14 @@ impl Painter<'_> {
         let slanted = depth != end && self.has(Cap::DepthTest);
         let seen = self.visible;
         let (along, across) = if stroke.upright { ((seen.bottom, seen.top), (seen.left, seen.right)) } else { ((seen.left, seen.right), (seen.bottom, seen.top)) };
-        let mut begun = None;
+        let begun = stroke.run(0).at;
         for at in stroke.steps(i64::from(along.0)..i64::from(along.1)) {
             let run = stroke.run(at);
-            let pixels = held(run.first, run.end, across.0, across.1);
-            if pixels.is_empty() {
-                continue;
-            }
-            let begun = *begun.get_or_insert(run.at);
+            // 横切る向きに隠れた画素も、破線の数と色の歩みに入る。
             let (true, Ok(at)) = (self.is_dashed_on(), u32::try_from(run.at)) else { continue };
             let (color, rounding) = if mixed { (stroke.color([from.color, to.color], begun, run.at), Rounding::Floor) } else { (to.color, self.span()) };
             let distance = if slanted { Distance::Stored(stroke.depth(depths, begun, run.at, self.format.depth)) } else { Distance::Window(depth) };
-            for pixel in pixels {
+            for pixel in held(run.first, run.end, across.0, across.1) {
                 let (x, y) = if stroke.upright { (pixel, at) } else { (at, pixel) };
                 self.pen.put(&Fragment { x, y, color, distance, rounding });
             }
