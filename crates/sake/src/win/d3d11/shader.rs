@@ -221,7 +221,7 @@ impl Element {
 /// 篩型で絞らない: 並びはどれでも (比べるだけ)
 #[flux_rs::spec(fn(&Program, &[Element]) -> Result<(), Refused>)]
 fn matching(program: &Program, elements: &[Element]) -> Result<(), Refused> {
-    let filled = program.inputs.iter().filter(|input| input.system == 0).all(|input| elements.iter().any(|element| element.means(&input.name, input.index)));
+    let filled = program.inputs.iter().all(|input| input.system != 0 || elements.iter().any(|element| element.means(&input.name, input.index)));
     if program.stage != Stage::Vertex || !elements.iter().all(Element::sound) || !filled {
         return Err(BAD);
     }

@@ -4,6 +4,9 @@
 //!   (外した所を集める、d3d11/bind.rs)。for 文で集める。
 //! - `?` で抜ける式を範囲の端に書いた for 文 (`for at in 0..place(bytes, 28)? {`) の中で、外の `Option` を入れ直す
 //!   (`last = Some(found);`): infer.rs が止まった (シェーダの区画を探す、d3d11/dxbc.rs)。端を先に変数へ束ねれば止まらない。
+//! - 閉包の filter の後に、中で別の並びを `any` で探す閉包の all を続ける
+//!   (`inputs.iter().filter(|input| ..).all(|input| elements.iter().any(|element| ..))`): projections.rs が止まった
+//!   (シェーダの入力と頂点の並びの照合、d3d11/shader.rs)。filter の条件を all の中へ `||` で書く。
 
 use crate::{Repo, Report};
 
@@ -49,6 +52,14 @@ fn refills(line: &str) -> bool {
     statement.split_once(" = Some(").is_some_and(|(name, _)| !name.is_empty() && name.bytes().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_'))
 }
 
+/// 閉包の filter の後に、中で別の並びを `any` で探す閉包の all を続ける行か。
+///
+/// # 契約
+/// - 後: 一つの行に `.filter(|`・`).all(|`・`.any(|` がこの順にあれば真
+fn searches_after_filter(line: &str) -> bool {
+    line.split_once(".filter(|").and_then(|(_, rest)| rest.split_once(").all(|")).is_some_and(|(_, rest)| rest.contains(".any(|"))
+}
+
 /// `lines` に、この部品の扱う止まる形が無い。
 ///
 /// # 契約
@@ -59,6 +70,9 @@ pub(super) fn check(path: &str, lines: &[&str], report: &mut Report) {
         if bound_iter_filter_map(lines, at) {
             report.add(path, at.saturating_add(1), "`let 名前 = ...iter();` で束ねた繰り返しに、組の形の閉包の filter と map を続けると Flux が ICE で止まる (impossible case reached。for 文で集める)");
         }
+    }
+    for (at, _) in lines.iter().enumerate().filter(|(_, line)| searches_after_filter(line)) {
+        report.add(path, at.saturating_add(1), "閉包の filter の後に、中で別の並びを any で探す閉包の all を続けると Flux が ICE で止まる (impossible case reached。filter の条件を all の中へ || で書く)");
     }
     for at in refilled_in_fallible_range(lines) {
         report.add(path, at.saturating_add(1), "`?` を範囲の端に書いた for 文の中で外の Option を入れ直すと Flux が ICE で止まる (impossible case reached。端を先に変数へ束ねる)");
@@ -75,6 +89,11 @@ pub(super) fn bound_filter_then_map(repo: &mut Repo) {
 /// 自己試験: 範囲の端の `?` と、外の `Option` の入れ直しを一つの for 文に書く。
 pub(super) fn fallible_range(repo: &mut Repo) {
     repo.append("crates/sake/src/win/d3d11/dxbc.rs", "\nfn broken(bytes: &[u8]) -> Option<u32> {\n    let mut last = None;\n    for at in 0..place(bytes, 28)? {\n        let found = word(bytes, at)?;\n        if found == 3 {\n            last = Some(found);\n        }\n    }\n    last\n}\n");
+}
+
+/// 自己試験: filter の後の all の中で別の並びを any で探す。
+pub(super) fn searching_all(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/d3d11/shader.rs", &format!("\nfn broken(wanted: &[u32], given: &[u32]) -> bool {{\n    wanted.iter(){}want| **want != 0){}want| given.iter().any(|one| one == want))\n}}\n", ".filter(|", ".all(|"));
 }
 
 #[cfg(test)]

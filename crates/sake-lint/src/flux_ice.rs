@@ -594,6 +594,7 @@ pub(crate) const BREAKS: &[fn(&mut Repo)] = &[
     filter_then_map_tuple,
     loops::bound_filter_then_map,
     loops::fallible_range,
+    loops::searching_all,
     filter_values,
     flattened_copy,
     guarded,
