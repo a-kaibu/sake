@@ -1,0 +1,70 @@
+# Microsoft が配る Win32 の型情報 (win32metadata、MIT) から、関数の引数と構造体の、32 ビットと 64 ビットでの形の表
+# crates/sake-win64/src/types/win32.tsv を作る道具。型情報は build.sh が取る (このリポジトリには入れない)。
+[package]
+name = "win32-types"
+version = "0.1.0"
+edition = "2024"
+license = "PolyForm-Noncommercial-1.0.0"
+rust-version = "1.100"
+publish = false
+
+[workspace]
+
+[dependencies]
+windows-metadata = { version = "=0.102.0", default-features = false }
+
+[lints.clippy]
+# 作業場の外でも作業場と同じく pedantic と nursery を全て誤りにする。
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+nursery = { level = "deny", priority = -1 }
+# pedantic と nursery の中で、このリポジトリの約束と食い違うものだけを外す (理由を一つずつ書く)。
+# 浮動小数の式を融合積和 (mul_add) や近似の関数に書き換えると丸めが変わり、Windows 実機と同じビットにならない。
+suboptimal_flops = "allow"
+imprecise_flops = "allow"
+# 文書は日本語の契約 (kome-contract が読む `@test(..)` など)。英字の語を `` で囲むと契約の書式が壊れる。
+doc_markdown = "allow"
+# 失敗の文書は契約の「拒む」「失敗」の行に書き、sake-lint の contracts がそれを確かめる。
+missing_errors_doc = "allow"
+# 文字列への書き足しは write! だと Result を返し、let_underscore_must_use で捨てられない。push_str(&format!(..)) が失敗の無い書き方。
+format_push_string = "allow"
+# 概念ごとのファイルは親のモジュールの名前を `use super::*` で共有する (dll-layout の形)。
+wildcard_imports = "allow"
+# Option::map_or_else の閉包は Flux が篩型を運べない (docs/flux.md)。match で書く。
+option_if_let_else = "allow"
+# 失敗の値 (End や GuestError) は定数を組むだけで、閉包に包むと Flux が閉包の中を運べない (docs/flux.md の表)。ok_or(..) のまま書く。
+or_fun_call = "allow"
+# 中身の無いことは is_empty で確かめる。空の配列と比べると型を `[] as [T; 0]` で書くことになり as_conversions に当たる。
+assert_is_empty = "allow"
+# pub(crate) は「crate の中だけ」という意図を書く。非公開のモジュールの中でも pub に縮めない。
+redundant_pub_crate = "allow"
+# 列挙の腕や一覧は型の名前で書く (`Phase::Run`)。sake-lint と kome-contract は型の名前で腕・一覧・欄を照らし合わせる。
+use_self = "allow"
+# API のハンドラは api! の表の型 (引数は組、答えは Result<Reply, End>) に揃える。組を配列にして共通の関数へ渡すのも、失敗しないハンドラが Result を返すのもこの形のため。
+tuple_array_conversions = "allow"
+unnecessary_wraps = "allow"
+# 関数の長さは sake-lint の function-size が docs/exceptions.toml の理由つきの例外と合わせて決める。
+too_many_lines = "allow"
+# 関数の中の表や小さな関数は、使う文の隣に置く。
+items_after_statements = "allow"
+# 名前は仕様や測った式の記号に合わせる (x0・y0、ABC 幅の a・b・c、caps2 など Win32 の欄の名前)。
+similar_names = "allow"
+many_single_char_names = "allow"
+struct_field_names = "allow"
+# 浮動小数は Windows 実機とビットまで同じに計算する。幅をもたせた比較にすると答えが変わる。
+float_cmp = "allow"
+# 隣り合う矩形 (下端と上端) や組の比較のように、違う欄どうしを比べるのが正しい式で誤って当たる。
+suspicious_operation_groupings = "allow"
+# 当たる clone と collect は、&mut で渡す使い捨ての写しと、スレッドを全て起こしてから待つための collect (外すと借用が通らないか、並列でなくなる)。
+redundant_clone = "allow"
+needless_collect = "allow"
+# Win32 の状態の旗 (窓・面・音のバッファ) はそれぞれ独立に立ち下がりする。一つの状態機械の段ではないので列挙にまとめない。
+struct_excessive_bools = "allow"
+# if let の連鎖で値を上書きする書き方は、式にまとめると条件と既定値が一行に詰まって読めなくなる。
+useless_let_if_seq = "allow"
+# バイトを数えるためだけに bytecount の依存を足さない。
+naive_bytecount = "allow"
+# 型で手順を守らせる札 (winmm の Settled など) は値で受け取って使い切る。札を参照で渡せると、使った後も残ってしまう。
+needless_pass_by_value = "allow"
+# 試験は CPU の始めの状態を走らせるごとに写して渡す (走らせた後の状態と比べるため)。
+large_types_passed_by_value = "allow"

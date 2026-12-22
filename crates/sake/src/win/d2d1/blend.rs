@@ -1,0 +1,111 @@
+//! 画素の色のバイトの計算: 濃さを掛ける、重ねる、滑らかな切り抜きの縁を混ぜる。
+//!
+//! 式は Windows 実機のウィンドウの画素 (guest/d2dpaint.golden) の全てに合う。
+
+use super::image::Pixel;
+use crate::win::real::Real;
+
+#[cfg(kani)]
+mod proofs;
+
+/// 一バイトの最も大きい値。
+const FULL: Real = Real::of(255.0);
+/// 縁の混ぜ方が持つ段の数。
+const STEPS: Real = Real::of(256.0);
+
+/// 0 から 1 に収めた数。NaN は 0。
+///
+/// # 契約
+/// - 後: 0 から 1 の数 @kani(d2d_shares)
+///
+/// 篩型で絞らない: 数はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(Real) -> Real)]
+pub(super) const fn share(value: Real) -> Real {
+    value.larger(Real::ZERO).smaller(Real::ONE)
+}
+
+/// 0 から 1 の数 `value` のバイト。
+///
+/// # 契約
+/// - 後: 255 を掛けて最も近い整数 (同じ近さなら偶数) @test(sake::guests d2dpaint::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 数はどの値でも (範囲の外は端)
+#[flux_rs::spec(fn(Real) -> u8)]
+pub(super) fn byte(value: Real) -> u8 {
+    let [low, ..] = (value * FULL).nearest().clamp(0, 255).to_le_bytes();
+    low
+}
+
+/// 赤、緑、青、透けの色 `color` に濃さ `opacity` を掛けた画素。
+///
+/// # 契約
+/// - 後: どの値も 0 から 1 に収め、濃さを掛けた透けを三つの色に掛けた画素 @test(sake::guests d2dpaint::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 色はどの値でも (0 から 1 に収める)
+#[flux_rs::spec(fn([Real; 4], Real) -> [u8; 4])]
+pub(super) fn solid(color: [Real; 4], opacity: Real) -> Pixel {
+    let [red, green, blue, alpha] = color.map(share);
+    let alpha = alpha * share(opacity);
+    [byte(blue * alpha), byte(green * alpha), byte(red * alpha), byte(alpha)]
+}
+
+/// `value` の `level` / 255。
+///
+/// # 契約
+/// - 後: `value` と `level` の積を 255 で割って丸めた数。`level` が 255 なら `value`、0 なら 0 @kani(d2d_bytes_scale)
+///
+/// 篩型で絞らない: バイトはどの値でも
+#[flux_rs::spec(fn(u8, u8) -> u8)]
+pub(super) fn part(value: u8, level: u8) -> u8 {
+    let product = u16::from(value).wrapping_mul(u16::from(level)).saturating_add(127);
+    let [low, _] = product.wrapping_div(255).to_le_bytes();
+    low
+}
+
+/// 画素 `color` の全てのバイトの `level` / 255。
+///
+/// # 契約
+/// - 後: 四つのバイトの [`part`] @kani(d2d_bytes_scale)
+///
+/// 篩型で絞らない: バイトはどの値でも
+#[flux_rs::spec(fn([u8; 4], u8) -> [u8; 4])]
+pub(super) fn scaled(color: Pixel, level: u8) -> Pixel {
+    color.map(|value| part(value, level))
+}
+
+/// `below` の上に、透けを掛けた色 `color` を重ねた画素。
+///
+/// # 契約
+/// - 後: `color` に、`below` の (255 - 透け) / 255 を足した画素。透けが 255 なら `color` @kani(d2d_bytes_scale)
+///
+/// 篩型で絞らない: バイトはどの値でも
+#[flux_rs::spec(fn([u8; 4], [u8; 4]) -> [u8; 4])]
+pub(super) fn over(color: Pixel, below: Pixel) -> Pixel {
+    let [_, _, _, alpha] = color;
+    let rest = scaled(below, 255_u8.saturating_sub(alpha));
+    sum(color, rest)
+}
+
+/// 二つの画素の、バイトごとの和。
+///
+/// # 契約
+/// - 後: 255 を超える和は 255
+///
+/// 篩型で絞らない: バイトはどの値でも
+#[flux_rs::spec(fn([u8; 4], [u8; 4]) -> [u8; 4])]
+const fn sum([a, b, c, d]: Pixel, [e, f, g, h]: Pixel) -> Pixel {
+    [a.saturating_add(e), b.saturating_add(f), c.saturating_add(g), d.saturating_add(h)]
+}
+
+/// 切り抜きの外の割合が `outside` の縁で、切り抜く前の画素 `below` へ戻した画素 `drawn`。
+///
+/// # 契約
+/// - 後: 割合を 256 段に丸めて、描いた画素の残りと元の画素の割合を別々に丸めて足した画素。割合が 0 なら `drawn` @test(sake::guests d2dpaint::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: バイトはどの値でも
+#[flux_rs::spec(fn([u8; 4], [u8; 4], Real) -> [u8; 4])]
+pub(super) fn restored(drawn: Pixel, below: Pixel, outside: Real) -> Pixel {
+    let outside = Real::from_int((outside * STEPS + Real::HALF).floored()) / STEPS;
+    let kept = scaled(drawn, 255_u8.saturating_sub(byte(outside)));
+    sum(kept, below.map(|value| byte(Real::from_int(i32::from(value)) / FULL * outside)))
+}

@@ -60,7 +60,7 @@ pub(super) fn rotation(angle: Real, x: Real, y: Real) -> Matrix {
 /// # 契約
 /// - 後: 単精度の積。NaN どうしでは、m12 だけが後の項の NaN を残す (Windows の命令の順) @test(sake::guests d2dmath::the_default_host_matches_windows)
 #[flux_rs::spec(fn([Real; 6], [Real; 6]) -> [Real; 6])]
-fn product([a11, a12, a21, a22, ax, ay]: Matrix, [b11, b12, b21, b22, bx, by]: Matrix) -> Matrix {
+pub(super) fn product([a11, a12, a21, a22, ax, ay]: Matrix, [b11, b12, b21, b22, bx, by]: Matrix) -> Matrix {
     [
         a11 * b11 + b21 * a12,
         b22 * a12 + a11 * b12,

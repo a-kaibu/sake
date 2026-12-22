@@ -28,6 +28,7 @@ codepage-measured	意味
 com-vtables	意味	
 compat-titles	意味	
 contracts	方針	全ての関数に契約
+copy-rows	意味	
 cpu-approximation	番人	d3dx9 の計算の近似は型 Single の reciprocal・reciprocal_root だけが行う。答えの語を golden に書くかはゲストの C のソースの話で、Rust の型では表せない
 crt-extended	意味	
 crt-handlers	意味	
@@ -113,6 +114,7 @@ pixel-masks	番人	win/pixels.rs の Masks。規則は詰め方を他で書く�
 polyform-noncommercial	方針	ライセンス (こた 2026-12-05)
 ported-measured	意味	
 printf-letters	意味	
+private-oracles	意味	
 proofs-listed	意味	
 proofs-vtables	意味	
 query-scan	意味	
@@ -161,6 +163,7 @@ wasm-divisions-guarded	番人	割り算の命令は divide.rs の divide。規�
 wasm-simd	意味	
 weekly-checks	方針	週次の検査
 win16-ledger	意味	
+win32-types	意味	
 window-dc-live	意味	
 windows-fields	番人	Core の欄は pub(in crate::win) で 21 個。規則は Windows や Core に DLL の状態を足すことを止める
 workspace-features	意味	
