@@ -1,0 +1,6 @@
+show=0x00000000 order=E
+update=0x00000001 order=PC
+update=0x00000001 order=P
+update=0x00000001 order=P
+rest=0x00000001 order=P
+after=0x00000001 order=

@@ -295,6 +295,8 @@ pub enum Step {
     Repaint(Hwnd),
     /// ウィンドウが見えていて更新の領域があれば、WM_PAINT を送る。
     Paint(Hwnd),
+    /// WM_PAINT の手続きが戻ったウィンドウに消去が残っていれば、WM_ERASEBKGND を送る ([`super::paint::erase_step`])。
+    Painted(Hwnd),
     /// 状態を変える。
     Effect(Effect),
     /// そのスレッドの最後のエラーを ERROR_SUCCESS にする (Windows 実機で列の途中で 0 になるところ)。
@@ -473,8 +475,9 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
             Step::Refocus(hwnd) => refocus(ctx, thread, hwnd)?,
             Step::Repaint(hwnd) => super::control::paint::repaint_steps(ctx.dll(), hwnd)?,
             Step::Paint(hwnd) => {
-                if needs_paint(ctx.dll(), hwnd) { vec![Step::Send(Send::values(hwnd, super::retrieve::WM_PAINT, 0, 0))] } else { Vec::new() }
+                if needs_paint(ctx.dll(), hwnd) { vec![Step::Send(Send::values(hwnd, super::retrieve::WM_PAINT, 0, 0)), Step::Painted(hwnd)] } else { Vec::new() }
             }
+            Step::Painted(hwnd) => super::paint::erase_step(ctx.dll(), hwnd).into_iter().collect(),
             Step::Unfocus => unfocus(ctx, thread),
             Step::DropFocus => drop_focus(ctx, thread),
             Step::Effect(effect) => {

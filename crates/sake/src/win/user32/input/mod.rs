@@ -756,3 +756,6 @@ pub fn apply(user: &mut User, process: ProcessId, env: &mut Env<'_>, effect: Eff
 pub(super) fn own_thread_is(core: &crate::win::Core, thread: ThreadId, id: u32) -> bool {
     core.threads.get(&thread).is_some_and(|entry| entry.id == id)
 }
+
+#[cfg(kani)]
+mod proofs;

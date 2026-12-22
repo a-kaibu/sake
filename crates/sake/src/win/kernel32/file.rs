@@ -71,7 +71,7 @@ fn set_end_of_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result
         Object::File(key) => key,
         Object::ConsoleOutput(_) | Object::ConsoleInput => return Err(unsupported(API, Kernel32Case::ResizeConsole)),
         Object::Key(_) => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),
-        Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Section(..) => {
+        Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Section(..) | Object::Snapshot(_) => {
             return Err(unsupported(API, Kernel32Case::ResizeKernelObject));
         }
     };
@@ -159,7 +159,7 @@ fn transfer(
         Object::ConsoleOutput(_) => return Err(unsupported(api, Kernel32Case::ReadConsoleOutput)),
         Object::ConsoleInput => return Err(unsupported(api, Kernel32Case::ConsoleInput)),
         Object::Key(_) => return Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
-        Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Section(..) => return ctx.fail(WinError::INVALID_HANDLE, FALSE),
+        Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Section(..) | Object::Snapshot(_) => return ctx.fail(WinError::INVALID_HANDLE, FALSE),
     };
     let file_state = match file {
         Some(key) => {

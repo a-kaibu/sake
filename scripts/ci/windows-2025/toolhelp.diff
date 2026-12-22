@@ -1,0 +1,5 @@
+--- guest/toolhelp.golden
++++ windows-2025/toolhelp
+@@ -16 +16 @@
+-self.entry size=0x00000128 usage=0x00000000 heap=0x00000000 module=0x00000000 threads=0x00000001 priority=0x00000008 flags=0x00000000
++self.entry size=0x00000128 usage=0x00000000 heap=0x00000000 module=0x00000000 threads=0x00000001 priority=0x00000006 flags=0x00000000

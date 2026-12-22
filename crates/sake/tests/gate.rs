@@ -124,12 +124,12 @@ fn unwinding_with_a_read_only_record_keeps_the_runtime_whole() {
     assert!(!matches!(outcome.end, End::Broken(_)), "{:?}", outcome.end);
 }
 
-/// sake の境界の入口は内容の無い予約で塞いである: VirtualQuery は空きと答えず、測っていない範囲として止まる
-/// (Windows ではそこは別の用途なので、答えを作らない)。64 KiB より下も予約で塞ぐが、Windows に合わせて空きと答え、
+/// sake の境界の入口は読んで実行できるイメージのページで (guest/apistub.golden)、どのページからも範囲の終わりまで続く。スレッドの環境の
+/// あるシステムの範囲は、測っていない範囲として止まる (Windows ではそこは別の用途なので、答えを作らない)。64 KiB より下は予約で塞ぐが、Windows に合わせて空きと答え、
 /// 空きは上の最初の確保 (このプログラムでは 64 KiB の所) まで続く。読むのは MEMORY_BASIC_INFORMATION の欄を InterlockedExchange の
 /// 返す前の値で。
 #[test]
-fn the_unusable_ranges_are_reserved_without_content() {
+fn the_ranges_of_the_runtime_answer_virtual_query() {
     let query = |addr: u32, field: u32| {
         let calls = [
             call("VirtualQuery", &[Arg::Value(addr), Arg::Data(0), Arg::Value(28)]),
@@ -137,10 +137,13 @@ fn the_unusable_ranges_are_reserved_without_content() {
         ];
         execute(&program(&calls, &[0; 28])).end
     };
-    for addr in [0x7FF0_0000, 0x7FF0_F000] {
-        let want = End::Unsupported(Unsupported::Api { api: "VirtualQuery", case: Case::Kernel32(Kernel32Case::AddressInGateOrSystem) });
-        assert_eq!(query(addr, 16), want, "{addr:#x}");
+    for (addr, size) in [(0x7FF0_0000, 0x1_0000), (0x7FF0_0010, 0x1_0000), (0x7FF0_F000, 0x1000)] {
+        for (field, value) in [(0, addr & !0xFFF), (4, 0x7FF0_0000), (8, 0x80), (12, size), (16, 0x1000), (20, 0x20), (24, 0x100_0000)] {
+            assert_eq!(query(addr, field), End::Exited { code: value, exception: None }, "{addr:#x} 欄 {field}");
+        }
     }
+    let want = End::Unsupported(Unsupported::Api { api: "VirtualQuery", case: Case::Kernel32(Kernel32Case::AddressInSystem) });
+    assert_eq!(query(0x7FFA_0000, 16), want);
     for (field, value) in [(16, 0x1_0000), (12, 0x1_0000)] {
         assert_eq!(query(0, field), End::Exited { code: value, exception: None }, "欄 {field}");
     }

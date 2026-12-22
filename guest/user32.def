@@ -163,3 +163,4 @@ CallWindowProcA@20
 DefDlgProcA@16
 IsDialogMessageA@8
 GetActiveWindow@0
+wvsprintfA@12

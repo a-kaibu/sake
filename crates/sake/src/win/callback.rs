@@ -40,6 +40,15 @@ pub enum Then {
     Result,
     /// 手続きの結果に関わらず、この値を関数の結果にする。
     Value(u32),
+    /// UnhandledExceptionFilter の呼んだ未処理の例外の関数の答え ([`crate::win::kernel32::exception`])。
+    Unhandled,
+    /// DispatchMessageA と UpdateWindow が送った WM_PAINT の続き ([`crate::win::user32::paint`])。
+    Painted {
+        /// 描き直すウィンドウ。
+        hwnd: Hwnd,
+        /// 送った関数の答え。
+        answer: crate::win::user32::paint::PaintAnswer,
+    },
     /// 音の出力装置の通知のスレッドの続き (次の通知か待ち)。
     Wave,
     /// マルチメディアの時計のスレッドの続き (次の手続きか待ち)。
