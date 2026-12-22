@@ -1326,8 +1326,6 @@ sake::guests d3d7halcopy::any_working_host_matches_windows
 sake::guests d3d7halcopy::the_default_host_matches_windows
 sake::guests d3d7idx::any_working_host_matches_windows
 sake::guests d3d7idx::the_default_host_matches_windows
-sake::guests d3d7jump::any_working_host_matches_windows
-sake::guests d3d7jump::the_default_host_matches_windows
 sake::guests d3d7light::any_working_host_matches_windows
 sake::guests d3d7light::the_default_host_matches_windows
 sake::guests d3d7line::any_working_host_matches_windows
@@ -1336,8 +1334,6 @@ sake::guests d3d7load::any_working_host_matches_windows
 sake::guests d3d7load::the_default_host_matches_windows
 sake::guests d3d7misc::any_working_host_matches_windows
 sake::guests d3d7misc::the_default_host_matches_windows
-sake::guests d3d7prims::any_working_host_matches_windows
-sake::guests d3d7prims::the_default_host_matches_windows
 sake::guests d3d7pv::any_working_host_matches_windows
 sake::guests d3d7pv::the_default_host_matches_windows
 sake::guests d3d7pvs::any_working_host_matches_windows
