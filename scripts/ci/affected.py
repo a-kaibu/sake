@@ -655,9 +655,12 @@ def matches(change, pattern):
 
 def flux_files(change):
     """Flux で中身を検査する変えたソース。None は全て。残りのソースの扱いは flux_flags。"""
-    if matches(change, TOOLCHAIN) or matches(change, r"^scripts/ci/flux\.sh$"):
+    if matches(change, TOOLCHAIN) or matches(change, r"^scripts/ci/flux(?:-tool)?\.sh$"):
         return None
     return sorted(path for path in change.files if re.match(r"crates/(?!sake-lint/)[^/]+/(?:(?:src|build)/.*|build)\.rs$", path) and not path.endswith("proofs.rs") and (change.root / path).is_file())
+
+# target の下の表を作るソース。
+GENERATOR = re.compile(r"^crates/[^/]+/build(?:/|\.rs$)")
 
 
 def flux_flags(change, files):
@@ -665,7 +668,11 @@ def flux_flags(change, files):
 
     -Finclude から外れた項目は、その crate の中では篩型を信じるが、他の crate から使うと「検査に含めなかった項目」の誤りになる。
     変えていないソースは全て -Finclude-trusted に置き、中身を検査せずに篩型だけを使えるようにする。両方に当たる項目は検査され
-    ないので、二つの集まりは重ねない。target は build.rs の作ったソース。
+    ないので、二つの集まりは重ねない。
+
+    target は build.rs の作った表。-Finclude-trusted に置いた static を Flux は検査するので (sake の表だけで 75 秒)、表を作る
+    build のソースを変えたときに -Finclude に置き、他ではどちらにも置かない (全ての表は毎朝の run が検査する)。表の項目を他の crate の
+    変えたソースが使えば、Flux は誤りにする (黙って通さない)。
     """
     chosen = {change.root / path for path in files}
     above = {folder for path in chosen for folder in path.parents}
@@ -679,8 +686,9 @@ def flux_flags(change, files):
                 yield f"{name}/**"
             elif entry.suffix == ".rs" and entry not in chosen:
                 yield name
-    trusted = [*rest(change.root / "crates"), "target/**"]
-    return [f"-Finclude=glob:{path}" for path in files] + [f"-Finclude-trusted=glob:{path}" for path in trusted]
+    trusted = [*rest(change.root / "crates")]
+    tables = ["target/**"] if any(GENERATOR.match(path) for path in files) else []
+    return [f"-Finclude=glob:{path}" for path in [*files, *tables]] + [f"-Finclude-trusted=glob:{path}" for path in trusted]
 
 
 def select_proofs(change, table, proofs):
