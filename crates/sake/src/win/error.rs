@@ -127,6 +127,8 @@ impl WinError {
     pub const BUFFER_OVERFLOW: WinError = WinError(111);
     /// ERROR_ENVVAR_NOT_FOUND
     pub const ENVVAR_NOT_FOUND: WinError = WinError(203);
+    /// ERROR_FILENAME_EXCED_RANGE (畳む前の長さが MAX_PATH に収まらない名前、guest/fullname.golden。PathCanonicalize の収まらない道筋、guest/pathjoin.golden)
+    pub const FILENAME_EXCED_RANGE: WinError = WinError(206);
     /// NTE_BAD_HASH_STATE (値を取り出したハッシュにデータを足す)
     pub const BAD_HASH_STATE: WinError = WinError(0x8009_000C);
     /// NTE_BAD_FLAGS (提供者を取る・解放する知らない旗、guest/cryptw.golden)
@@ -137,8 +139,6 @@ impl WinError {
     pub const PROV_TYPE_NOT_DEF: WinError = WinError(0x8009_0017);
     /// NTE_KEYSET_NOT_DEF (機械に無い提供者の名前、guest/cryptw.golden)
     pub const KEYSET_NOT_DEF: WinError = WinError(0x8009_0019);
-    /// ERROR_FILENAME_EXCED_RANGE (PathCanonicalize の収まらない道筋、guest/pathjoin.golden)
-    pub const FILENAME_EXCED_RANGE: WinError = WinError(206);
     /// ERROR_MORE_DATA
     pub const MORE_DATA: WinError = WinError(234);
     /// ERROR_CANNOT_COPY (GetUserDefaultLocaleName の足りない入れ物、guest/lcdump.golden の user_name.short)
