@@ -1,7 +1,7 @@
 //! guest/crt/ の C のランタイムを、i686 の Windows の DLL としてビルドする。生成物は `OUT_DIR` に
 //! 置き、リポジトリには入れない。道具 (clang・lld-link・llvm-dlltool) が無ければビルドを失敗させる。
 
-use sake_guestbuild::{compile, import_library, link_dll, DllEntry};
+use sake_guestbuild::{compile, import_library, link_dll, DllEntry, Language};
 
 /// ビルドする DLL と望む基底 (空いていなければ再配置される)。guest/crt/<名前>.def が export を決める。
 /// kernelbase は互換層の口 (sake) だけを import する (kernel32 の関数を結びつける先なので、kernel32 を import できない)。
@@ -18,7 +18,7 @@ fn build() -> Result<(), String> {
     let sake = out.join("sake.lib");
     import_library(&guest.join("sake.def"), &sake)?;
     for (name, base, imports_kernel32, entry) in RUNTIMES {
-        let obj = compile(&crt, &out, name)?;
+        let obj = compile(&crt, &out, name, Language::C)?;
         let dll = out.join(format!("{name}.dll"));
         let implib = out.join(format!("{name}.lib"));
         let libs = if imports_kernel32 { vec![kernel32.clone(), sake.clone()] } else { vec![sake.clone()] };
