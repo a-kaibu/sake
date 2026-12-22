@@ -1,6 +1,6 @@
 use super::edit::{Ending, ending_of};
 use super::system::SystemMenu;
-use super::item::{Fields, Kind, Marks};
+use super::item::{Fields, Kind, Label, Marks};
 use super::marks::radio_items;
 use super::{Bar, Item, Menu, Menus, WindowMenu};
 use crate::win::cases::User32Case;
@@ -97,10 +97,10 @@ fn a_submenu_never_holds_itself() {
     let before = menus.get(low).cloned();
     for sub in [low, top] {
         assert_eq!(menus.insert_item(low, 0, popup(7, sub)), Err(User32Case::SubmenuInsideItself));
-        assert_eq!(menus.change_item(low, 0, Fields { sub: Some(Some(sub)), ..Fields::default() }), Err(User32Case::SubmenuInsideItself));
+        assert_eq!(menus.change_item(low, 0, Fields { sub: Some(sub), ..Fields::default() }), Err(User32Case::SubmenuInsideItself));
         assert_eq!(menus.get(low), before.as_ref());
     }
-    assert_eq!(menus.change_item(low, 0, Fields { sub: Some(Some(free)), ..Fields::default() }), Ok(()));
+    assert_eq!(menus.change_item(low, 0, Fields { sub: Some(free), ..Fields::default() }), Ok(()));
     assert_eq!(menus.insert_item(free, 0, popup(top, top)), Err(User32Case::SubmenuInsideItself));
     assert_eq!(menus.insert_item(free, 0, plain(2)), Ok(()));
 }
@@ -112,7 +112,7 @@ fn only_system_items_have_unknown_names() {
     for text in texts {
         for bitmap in [None, Some(0), Some(9)] {
             for kind in [0u32, 0x20, 0x100, 0x200, 0x800].into_iter().filter_map(Kind::of) {
-                let item = Item::new(Fields { text: text.clone(), bitmap, kind: Some(kind), marks: Some(Marks::default()), ..Fields::default() });
+                let item = Item::new(Fields { text: text.clone().map(Label::of), bitmap, kind: Some(kind), marks: Some(Marks::default()), ..Fields::default() });
                 assert!(!item.unnamed(), "{item:?}");
             }
         }

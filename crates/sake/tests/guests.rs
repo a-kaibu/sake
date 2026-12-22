@@ -76,6 +76,18 @@ fn accelmake_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("accelmake"), Ok(()));
 }
 
+/// 日本語の設定で読む MENUITEMINFO の欄と名前。
+#[test]
+fn menuquery_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("menuquery"), Ok(()));
+}
+
+/// 日本語の設定で付けて読む、A と W のメニューの項目の名前。
+#[test]
+fn menuwide_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("menuwide"), Ok(()));
+}
+
 /// `guest/widefont.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
 #[test]
 fn widefont_matches_japanese_windows() {

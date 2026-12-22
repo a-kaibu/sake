@@ -9,7 +9,7 @@
 //! - 種類の 0x0004 は右寄せ (MFT_RIGHTJUSTIFY) と読む (guest/menuflag.golden)。持ち主が描く項目のデータは名前の番地で、古い形では名前が付かない。
 //! - 名前の空の項目は名前の無い項目 (区切り) になる。
 
-use super::item::{Fields, KINDS, Kind, MFS_CHECKED, MFS_DISABLED, MFS_GRAYED, MFT_BITMAP, MFT_OWNERDRAW, MFT_RIGHTJUSTIFY, MFT_RIGHTORDER, State};
+use super::item::{Fields, KINDS, Kind, Label, MFS_CHECKED, MFS_DISABLED, MFS_GRAYED, MFT_BITMAP, MFT_OWNERDRAW, MFT_RIGHTJUSTIFY, MFT_RIGHTORDER, State};
 use super::{Item, Menu, Menus};
 use crate::end::End;
 use crate::guest::{PAGE, Va};
@@ -94,7 +94,7 @@ impl Header {
     #[flux_rs::spec(fn(Self, Option<u32>, Option<Vec<u16>>, u32) -> Fields)]
     fn fields(self, id: Option<u32>, text: Option<Vec<u16>>, at: u32) -> Fields {
         let data = self.kind.has(MFT_OWNERDRAW).then_some(at);
-        Fields { id, kind: Some(self.kind), state: Some(self.state), text: Some(text), data, ..Fields::default() }
+        Fields { id, kind: Some(self.kind), state: Some(self.state), text: Some(Label::of(text)), data, ..Fields::default() }
     }
 }
 
@@ -234,7 +234,7 @@ impl Reader<'_> {
     ///
     /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&mut Self))]
-    fn align(&mut self) {
+    const fn align(&mut self) {
         self.at = self.at.saturating_add(3) & !3;
     }
 
@@ -292,7 +292,7 @@ fn parse(reader: &mut Reader<'_>, menus: &mut Menus, form: Form, depth: usize) -
     loop {
         let (header, fields) = reader.item(form)?;
         let sub = if header.popup { Some(parse(reader, menus, form, depth.saturating_add(1))?) } else { None };
-        menu.items.push(Item::new(Fields { id: fields.id.or(sub), sub: Some(sub), ..fields }));
+        menu.items.push(Item::new(Fields { id: fields.id.or(sub), sub: Some(sub.unwrap_or(0)), ..fields }));
         if header.last {
             break;
         }

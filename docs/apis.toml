@@ -8435,14 +8435,14 @@ module = "user32"
 name = "AppendMenuA"
 contract = "メニューの最後に項目を足して TRUE (最後のエラーは変えない)。旗の MFT_* のビットが種類、MF_GRAYED・MF_DISABLED・MF_CHECKED・MF_HILITE が状態で、他の旗は見ない。名前の値は、MF_BITMAP ならビットマップ、MF_SEPARATOR なら読まず、MF_OWNERDRAW ならデータ、他は名前 (NULL か空なら灰色で選べない区切りになる)。MF_POPUP の番号の欄はサブメニューで、項目の番号もそのハンドル。0 は番号 0 のただの項目、メニューでない値は番号だけが付いて TRUE でも最後のエラーは ERROR_INVALID_MENU_HANDLE。メニューでないハンドルは FALSE と ERROR_INVALID_MENU_HANDLE。名前は ANSI。"
 unsupported = ["User32Case::SubmenuInsideItself", "User32Case::RightOrderItem", "User32Case::UnreadableOrLongName", "User32Case::NameInvalidCp932In932", "User32Case::DestroyedMenu"]
-verified = ["menusep.golden: append.text, append.sep, append.sep21, append.marks, append.popup, append.top, append.bad, appended.count, appended.at, appendtop.count", "menufields.golden: flags, types, states, popup, nulls, bitmaps", "menuodd.golden: mixed.all, mixed.bitmap.drawn, mixed.bitmap.separator, mixed.separator.drawn, flags.state"]
+verified = ["menusep.golden: append.text, append.sep, append.sep21, append.marks, append.popup, append.top, append.bad, appended.count, appended.at, appendtop.count", "menufields.golden: flags, types, states, popup, nulls, bitmaps", "menuodd.golden: mixed.all, mixed.bitmap.drawn, mixed.bitmap.separator, mixed.separator.drawn, flags.state", "menuwide.ja-golden: ansi.kana, ansi.latin"]
 
 [[api]]
 module = "user32"
 name = "AppendMenuW"
 contract = "メニューの最後に項目を足して TRUE (最後のエラーは変えない)。旗の MFT_* のビットが種類、MF_GRAYED・MF_DISABLED・MF_CHECKED・MF_HILITE が状態で、他の旗は見ない。名前の値は、MF_BITMAP ならビットマップ、MF_SEPARATOR なら読まず、MF_OWNERDRAW ならデータ、他は名前 (NULL か空なら灰色で選べない区切りになる)。MF_POPUP の番号の欄はサブメニューで、項目の番号もそのハンドル。0 は番号 0 のただの項目、メニューでない値は番号だけが付いて TRUE でも最後のエラーは ERROR_INVALID_MENU_HANDLE。メニューでないハンドルは FALSE と ERROR_INVALID_MENU_HANDLE。名前は UTF-16。"
 unsupported = ["User32Case::SubmenuInsideItself", "User32Case::RightOrderItem", "User32Case::UnreadableOrLongName", "User32Case::DestroyedMenu"]
-verified = ["menuwide.golden: append.plain, append.gray, append.checked, append.kana, append.latin, append.lone, append.long, append.null, append.empty, append.pair, append.popup, append.separator, append.gone, ansi.kana, ansi.latin", "oncemenuitems.golden: sum, before, error"]
+verified = ["menuwide.golden: append.plain, append.gray, append.checked, append.kana, append.latin, append.lone, append.long, append.null, append.empty, append.pair, append.popup, append.separator, append.gone, ansi.kana, ansi.latin", "oncemenuitems.golden: sum, before, error", "menuwide.ja-golden: append.kana, append.latin, append.lone, append.long, append.pair"]
 
 [[api]]
 module = "user32"
@@ -9238,14 +9238,14 @@ module = "user32"
 name = "GetMenuItemInfoA"
 contract = "番号か位置の項目の、頼まれた欄と hSubMenu (頼まれなければ 0) を書いて TRUE (最後のエラーは変えない)。MIIM_TYPE はビットマップのある項目なら dwTypeData をビットマップにし、名前を写さなかったとき (区切り・持ち主が描くもの・大きさが 1 以下・空の名前) は 0 にする。MIIM_STRING は入れ物があって大きさが 0 でなければ番地を残し、写した長さ (入れ物が無ければ名前の長さ) を cch に書く。使えない MENUITEMINFO とメニューでないハンドルは FALSE と ERROR_INVALID_PARAMETER、無い項目は FALSE と ERROR_MENU_ITEM_NOT_FOUND で、何も書かない。名前は ANSI。"
 unsupported = ["User32Case::UnreadableMenuItemInfo", "User32Case::SystemItemName", "User32Case::NameTooLong"]
-verified = ["menuquery.golden: command.a, command.none.a, fields.a, menu.gone.a, menu.null.a, position.minus.a, position.outside.a, text.null.a, type.null.a, wrong.size.a", "menuchange.golden: read.bitmap, read.bitmap.plain, read.bitmap.text, read.drawn.text, read.empty, read.separator.bitmap, read.separator.text, read.text.bitmap", "oncemenuitems.golden: sum, before, error"]
+verified = ["menuquery.golden: command.a, command.none.a, fields.a, menu.gone.a, menu.null.a, position.minus.a, position.outside.a, text.null.a, type.null.a, wrong.size.a", "menuchange.golden: read.bitmap, read.bitmap.plain, read.bitmap.text, read.drawn.text, read.empty, read.separator.bitmap, read.separator.text, read.text.bitmap", "oncemenuitems.golden: sum, before, error", "menuquery.ja-golden: command.a, fields.a, text.null.a, type.null.a, wrong.size.a"]
 
 [[api]]
 module = "user32"
 name = "GetMenuItemInfoW"
 contract = "番号か位置の項目の、頼まれた欄と hSubMenu (頼まれなければ 0) を書いて TRUE (最後のエラーは変えない)。MIIM_TYPE はビットマップのある項目なら dwTypeData をビットマップにし、名前を写さなかったとき (区切り・持ち主が描くもの・大きさが 1 以下・空の名前) は 0 にする。MIIM_STRING は入れ物があって大きさが 0 でなければ番地を残し、写した長さ (入れ物が無ければ名前の長さ) を cch に書く。使えない MENUITEMINFO とメニューでないハンドルは FALSE と ERROR_INVALID_PARAMETER、無い項目は FALSE と ERROR_MENU_ITEM_NOT_FOUND で、何も書かない。名前は UTF-16。"
 unsupported = ["User32Case::UnreadableMenuItemInfo", "User32Case::SystemItemName", "User32Case::NameTooLong"]
-verified = ["menuquery.golden: command.w, command.none.w, fields.w, menu.gone.w, menu.null.w, position.minus.w, position.outside.w, text.null.w, type.null.w, wrong.size.w", "oncemenuitems.golden: sum, before, error"]
+verified = ["menuquery.golden: command.w, command.none.w, fields.w, menu.gone.w, menu.null.w, position.minus.w, position.outside.w, text.null.w, type.null.w, wrong.size.w", "oncemenuitems.golden: sum, before, error", "menuquery.ja-golden: command.w, fields.w, text.null.w, type.null.w, wrong.size.w"]
 
 [[api]]
 module = "user32"
@@ -9266,7 +9266,7 @@ module = "user32"
 name = "GetMenuStringA"
 contract = "番号 (位置の順にサブメニューの中を先に探す) か位置の項目の名前を、大きさ - 1 単位までと 0 で書き、書いた単位の数を返す。大きさ 0 は何も書かずに名前の長さ (入れ物が NULL でも)。名前の無い項目は空の文字列と 0。最後のエラーは変えない。無い項目は 0 と ERROR_MENU_ITEM_NOT_FOUND、メニューでないハンドルは 0 と ERROR_INVALID_PARAMETER で、入れ物の初めに 0 を書く。MF_BYPOSITION の他の旗は見ない。名前は ANSI。大きさ -1 は名前の全てを写す。1252 ではかな・漢字は ?。"
 unsupported = ["User32Case::NegativeSize", "User32Case::NullBufferNonzeroSize", "User32Case::SystemItemName", "User32Case::NameTooLong"]
-verified = ["insertmenu.golden: string.null, string.full, string.short, string.one, string.zero, string.position, string.nested, string.missing, string.outside", "menuwide.golden: read.a.gone, read.a.less, read.a.negative, read.a.none, read.a.null, read.a.one, read.a.two, read.a.zero"]
+verified = ["insertmenu.golden: string.null, string.full, string.short, string.one, string.zero, string.position, string.nested, string.missing, string.outside", "menuwide.golden: read.a.gone, read.a.less, read.a.negative, read.a.none, read.a.null, read.a.one, read.a.two, read.a.zero", "menuwide.ja-golden: read.a.gone, read.a.less, read.a.negative, read.a.none, read.a.null, read.a.one, read.a.two, read.a.zero"]
 
 [[api]]
 module = "user32"

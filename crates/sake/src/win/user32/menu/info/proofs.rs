@@ -7,7 +7,7 @@ use crate::win::user32::menu::item::{Kind, Marks, State};
 /// 頼まれない欄は空と読む。dwTypeData は、ビットマップの種類なら絵、区切りか持ち主が描くものなら読まず、他は名前。任意の語。
 #[kani::proof]
 #[kani::unwind(1)]
-fn menu_info_masks() {
+fn user_insert_menu_item_shape() {
     let (mask, kind, state): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
     assert_eq!(usable(mask), mask <= 0x1FF && !(mask & 0x10 != 0 && mask & 0x1C0 != 0));
     let info = Info { mask, kind, state, id: 0, sub: 0, marks: Marks::default(), data: 0, text: 0, length: 0, bitmap: None };

@@ -14,7 +14,7 @@ use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::user32::User;
-use crate::win::user32::menu::item::{Kind, MFS_CHECKED, MFT_SEPARATOR, Marks, State};
+use crate::win::user32::menu::item::{Fields, Kind, MFS_CHECKED, MFT_SEPARATOR, Marks, State};
 use crate::win::user32::menu::state::{MF_BYPOSITION, find};
 use crate::win::user32::menu::{Menus, is_bar};
 
@@ -26,8 +26,8 @@ pub static APIS: [Api; 4] = [
     api!(User32, "SetMenuItemBitmaps", set_menu_item_bitmaps, FirstUse::CALLED),
 ];
 
-/// 印の絵の幅と高さ (96 dpi の Windows の SM_CXMENUCHECK と SM_CYMENUCHECK)。
-const MARK_SIDE: u32 = 15;
+/// 印の絵の幅 (下位) と高さ (上位)。96 dpi の Windows の SM_CXMENUCHECK と SM_CYMENUCHECK は、どちらも 15。
+const MARK_SIZE: u32 = 15 << 16 | 15;
 
 /// 範囲の項目 (区切りを除く) の、丸の印を付け直した後の種類と状態。`chosen` は選んだ項目か。
 ///
@@ -149,7 +149,8 @@ fn set_menu_item_bitmaps(ctx: &mut Ctx<'_, '_, User>, (menu, item, flags, unchec
     if is_bar(ctx, owner) {
         return Err(unsupported(API, User32Case::MarkMenuBarItem));
     }
-    ctx.dll_mut().menus.item_mut(owner, index).ok_or(unsupported(API, User32Case::DestroyedMenu))?.marks = Marks { checked, unchecked };
+    let marks = Fields { marks: Some(Marks { checked, unchecked }), ..Fields::default() };
+    ctx.dll_mut().menus.change_item(owner, index, marks).map_err(|case| unsupported(API, case))?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -167,13 +168,13 @@ fn is_menu(ctx: &mut Ctx<'_, '_, User>, (menu,): (u32,)) -> Result<Reply, End> {
 
 /// # 契約
 /// - 拒む: なし
-/// - 後: 下位に幅、上位に高さの 15 (最後のエラーは変えない) @test(sake::guests menuradio::the_default_host_matches_windows)
+/// - 後: 下位に幅、上位に高さの 15 (最後のエラーは変えない) @kani(user_menu_mark_size) @test(sake::guests menuradio::the_default_host_matches_windows)
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 引数は無い
 #[flux_rs::spec(fn(&mut Ctx<User>, ()) -> Result<Reply, End>)]
-fn get_menu_check_mark_dimensions(_ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
-    Ok(Reply::Return(MARK_SIDE << 16 | MARK_SIDE))
+const fn get_menu_check_mark_dimensions(_ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
+    Ok(Reply::Return(MARK_SIZE))
 }
 
 #[cfg(kani)]

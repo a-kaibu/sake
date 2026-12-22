@@ -182,6 +182,18 @@ enum Submenu {
     Kept,
 }
 
+/// 外す項目を位置で探すか (他は番号で探す)。
+///
+/// # 契約
+/// - 拒む: 上位の 16 ビットの旗があれば `None`
+/// - 後: MF_BYPOSITION があれば真 (他の旗は見ない) @kani(user_removed_menu_index) @test(sake::guests menuodd::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
+#[flux_rs::spec(fn(u32) -> Option<bool>)]
+const fn placed(flags: u32) -> Option<bool> {
+    if flags & HIGH_FLAGS != 0 { None } else { Some(flags & MF_BYPOSITION != 0) }
+}
+
 /// 番号か位置の項目を外す。
 ///
 /// # 契約
@@ -193,13 +205,13 @@ enum Submenu {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, (u32, u32, u32), Submenu) -> Result<Reply, End>)]
 fn take_out(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (menu, item, flags): (u32, u32, u32), submenu: Submenu) -> Result<Reply, End> {
-    if flags & HIGH_FLAGS != 0 {
+    let Some(by_position) = placed(flags) else {
         return ctx.fail(WinError::INVALID_FLAGS, FALSE);
-    }
+    };
     if ctx.dll().menus.get(menu).is_none() {
         return ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE);
     }
-    let Some((owner, index)) = find(&ctx.dll().menus, menu, item, flags & MF_BYPOSITION != 0) else {
+    let Some((owner, index)) = find(&ctx.dll().menus, menu, item, by_position) else {
         return Ok(Reply::Return(FALSE));
     };
     let menus = &mut ctx.dll_mut().menus;
@@ -349,3 +361,6 @@ fn get_class_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index): (u32, u32)) -> R
         ClassField::Style => Err(unsupported(API, User32Case::UnmeasuredClassStyle)),
     }
 }
+
+#[cfg(kani)]
+mod proofs;

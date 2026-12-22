@@ -100,11 +100,9 @@ fn get(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, (menu, item, 
             return Ok(reply);
         }
     }
-    match error {
-        Some(error) => ctx.fail(error, 0),
-        None => {
-            let answer = if size == 0 { copied.length } else { copied.written };
-            Ok(Reply::Return(u32::try_from(answer).map_err(|_| unsupported(api, User32Case::NameTooLong))?))
-        }
+    if let Some(error) = error {
+        return ctx.fail(error, 0);
     }
+    let answer = if size == 0 { copied.length } else { copied.written };
+    Ok(Reply::Return(u32::try_from(answer).map_err(|_| unsupported(api, User32Case::NameTooLong))?))
 }

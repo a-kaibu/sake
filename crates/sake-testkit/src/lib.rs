@@ -55,6 +55,8 @@ pub const JAPANESE_GOLDENS: &[(&str, JapaneseGolden)] = &[
     ("menu", JapaneseGolden(include_bytes!("../../../guest/menu.ja-golden"))),
     ("menuchars", JapaneseGolden(include_bytes!("../../../guest/menuchars.ja-golden"))),
     ("menupairs", JapaneseGolden(include_bytes!("../../../guest/menupairs.ja-golden"))),
+    ("menuquery", JapaneseGolden(include_bytes!("../../../guest/menuquery.ja-golden"))),
+    ("menuwide", JapaneseGolden(include_bytes!("../../../guest/menuwide.ja-golden"))),
     ("nls", JapaneseGolden(include_bytes!("../../../guest/nls.ja-golden"))),
     ("oemchar", JapaneseGolden(include_bytes!("../../../guest/oemchar.ja-golden"))),
     ("outlinetm", JapaneseGolden(include_bytes!("../../../guest/outlinetm.ja-golden"))),

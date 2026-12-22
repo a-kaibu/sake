@@ -1475,6 +1475,7 @@ sake::guests menupairs::the_default_host_matches_windows
 sake::guests menupairs_matches_japanese_windows
 sake::guests menuquery::any_working_host_matches_windows
 sake::guests menuquery::the_default_host_matches_windows
+sake::guests menuquery_matches_japanese_windows
 sake::guests menuradio::any_working_host_matches_windows
 sake::guests menuradio::the_default_host_matches_windows
 sake::guests menusep::any_working_host_matches_windows
@@ -1483,6 +1484,7 @@ sake::guests menustate::any_working_host_matches_windows
 sake::guests menustate::the_default_host_matches_windows
 sake::guests menuwide::any_working_host_matches_windows
 sake::guests menuwide::the_default_host_matches_windows
+sake::guests menuwide_matches_japanese_windows
 sake::guests metricfirst::any_working_host_matches_windows
 sake::guests metricfirst::the_default_host_matches_windows
 sake::guests metrics::any_working_host_matches_windows

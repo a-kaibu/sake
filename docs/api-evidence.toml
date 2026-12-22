@@ -2358,13 +2358,13 @@ domain = "96 DPI の対象様式 1024 × 拡張 4 × メニュー 2 × 矩形 4 
 [[check]]
 apis = ["user32!AppendMenuA", "user32!AppendMenuW", "user32!InsertMenuA", "user32!InsertMenuW", "user32!ModifyMenuA", "user32!ModifyMenuW", "user32!InsertMenuItemA", "user32!InsertMenuItemW", "user32!SetMenuItemInfoA", "user32!SetMenuItemInfoW", "user32!LoadMenuA", "user32!LoadMenuW", "user32!LoadMenuIndirectA", "user32!LoadMenuIndirectW"]
 clauses = []
-kani = "menu_items_settle"
+kani = "null_names_become_separators"
 domain = "受ける全ての種類と状態と、名前か絵の有無での、区切りへの整え方。メニューの表は除く"
 
 [[check]]
 apis = ["user32!AppendMenuA", "user32!AppendMenuW", "user32!InsertMenuA", "user32!InsertMenuW", "user32!ModifyMenuA", "user32!ModifyMenuW", "user32!InsertMenuItemA", "user32!InsertMenuItemW", "user32!SetMenuItemInfoA", "user32!SetMenuItemInfoW"]
 clauses = []
-kani = "menu_item_words"
+kani = "append_menu_kinds"
 domain = "全ての 32 ビットの種類・状態・旗の語の受け方と、状態のビットの替え方。名前とメニューの表は除く"
 
 [[check]]
@@ -2781,7 +2781,13 @@ clauses = []
 kani = "user_get_menu_field"
 
 [[check]]
-apis = ["user32!GetMenuState", "user32!CheckMenuItem", "user32!EnableMenuItem"]
+apis = ["user32!GetMenuCheckMarkDimensions"]
+clauses = []
+kani = "user_menu_mark_size"
+domain = "96 dpi の決まった答え"
+
+[[check]]
+apis = ["user32!GetMenuState", "user32!CheckMenuItem", "user32!EnableMenuItem", "user32!LoadMenuA", "user32!DeleteMenu"]
 clauses = []
 kani = "menu_item_state_bits"
 domain = "受ける全ての種類と状態、絵、サブメニューの項目の数での GetMenuState の答え。項目の探し方は除く"
@@ -2869,14 +2875,20 @@ domain = "矩形の四辺と変位の各軸が i32 の両端・-1・0・1 の全
 [[check]]
 apis = ["user32!InsertMenuItemA", "user32!InsertMenuItemW", "user32!SetMenuItemInfoA", "user32!SetMenuItemInfoW", "user32!AppendMenuA", "user32!AppendMenuW", "user32!InsertMenuA", "user32!InsertMenuW", "user32!ModifyMenuA", "user32!ModifyMenuW"]
 clauses = []
-kani = "replaced_submenus"
+kani = "modified_menu_targets"
 domain = "全ての前と後のサブメニューの組での、壊すサブメニュー"
 
 [[check]]
 apis = ["user32!InsertMenuItemA", "user32!InsertMenuItemW", "user32!SetMenuItemInfoA", "user32!SetMenuItemInfoW", "user32!GetMenuItemInfoA", "user32!GetMenuItemInfoW"]
 clauses = []
-kani = "menu_info_masks"
+kani = "user_insert_menu_item_shape"
 domain = "全ての 32 ビットの欄の旗・種類・状態の受け方と、dwTypeData の読み分け。ゲストの読み書きは除く"
+
+[[check]]
+apis = ["user32!InsertMenuItemA", "user32!InsertMenuItemW"]
+clauses = []
+kani = "user_full_menu_item_shape"
+domain = "全ての欄を渡した新しい項目。名前の中身とメニューの表は除く"
 
 [[check]]
 apis = ["user32!IsCharAlphaA", "user32!IsCharAlphaW", "user32!IsCharAlphaNumericA", "user32!IsCharUpperA", "user32!IsCharLowerA"]
@@ -2894,6 +2906,12 @@ domain = "任意のメッセージの番号のうちキーとマウスのボタ�
 apis = ["user32!IsIconic"]
 clauses = []
 kani = "user_iconic_style"
+
+[[check]]
+apis = ["user32!IsMenu"]
+clauses = []
+kani = "menu_handles_never_repeat"
+domain = "NULL を返さず、返したハンドルを使い回さないこと。表を引くところは除く"
 
 [[check]]
 apis = ["user32!IsWindowEnabled", "user32!EnableWindow"]
@@ -3048,6 +3066,12 @@ domain = "i386 の通常の W 登録、同一所有者の大小違いの W 重�
 # A の照会の所有者、短い宣言の後の W 照会の失敗も観測したが、いずれも実装の照会範囲・golden には含めない。
 
 [[check]]
+apis = ["user32!RemoveMenu", "user32!DeleteMenu"]
+clauses = []
+kani = "user_removed_menu_index"
+domain = "全ての旗での、拒むか位置で探すかの選び方。メニューの表は除く"
+
+[[check]]
 apis = ["user32!SendInput"]
 clauses = []
 kani = "user_absolute_pixel"
@@ -3092,6 +3116,24 @@ kani = "user_set_keyboard_state_bits"
 apis = ["user32!SetMenu"]
 clauses = []
 kani = "user_child_window_menu"
+
+[[check]]
+apis = ["user32!SetMenuItemInfoA", "user32!SetMenuItemInfoW", "user32!GetSubMenu", "user32!GetMenuItemID", "user32!ModifyMenuA", "user32!ModifyMenuW"]
+clauses = []
+kani = "linked_menu_targets"
+domain = "全ての項目とハンドルでの、つないだ・外したサブメニューと番号の答え。メニューの表は除く"
+
+[[check]]
+apis = ["user32!SetMenuItemInfoA", "user32!SetMenuItemInfoW", "user32!SetMenuItemBitmaps"]
+clauses = []
+kani = "menu_info_changes"
+domain = "全ての項目での、渡した欄と渡さない欄の値。項目の探し方と名前は除く"
+
+[[check]]
+apis = ["user32!SetMenuItemInfoA", "user32!SetMenuItemInfoW"]
+clauses = []
+kani = "menu_info_items"
+domain = "名前とビットマップの有無での種類と状態。名前の中身は除く"
 
 [[check]]
 apis = ["user32!SetTimer"]

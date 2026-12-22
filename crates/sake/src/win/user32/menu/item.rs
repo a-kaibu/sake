@@ -56,7 +56,7 @@ impl Kind {
     ///
     /// # 契約
     /// - 拒む: MFT_* の他のビットがあれば `None` (実機は ERROR_INVALID_PARAMETER)
-    /// - 後: そのままのビット @kani(menu_item_words) @test(sake::guests menufields::the_default_host_matches_windows)
+    /// - 後: そのままのビット @kani(append_menu_kinds) @test(sake::guests menufields::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどれでも (ビットを見るだけ)
     #[must_use]
@@ -68,7 +68,7 @@ impl Kind {
     /// fType の値。
     ///
     /// # 契約
-    /// - 後: [`Self::of`] へ渡したビット @kani(menu_item_words)
+    /// - 後: [`Self::of`] へ渡したビット @kani(append_menu_kinds)
     ///
     /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
@@ -80,7 +80,7 @@ impl Kind {
     /// `flags` のどれかを持つか。
     ///
     /// # 契約
-    /// - 後: 共通のビットがあれば真 @kani(menu_item_words)
+    /// - 後: 共通のビットがあれば真 @kani(append_menu_kinds)
     ///
     /// 篩型で絞らない: 印はどの値でも (ビットを見るだけ)
     #[must_use]
@@ -92,7 +92,7 @@ impl Kind {
     /// `flags` を加えた種類。
     ///
     /// # 契約
-    /// - 後: 丸の印を加えたもの @kani(menu_item_words)
+    /// - 後: 丸の印を加えたもの @kani(append_menu_kinds)
     #[must_use]
     pub const fn with_radio(self) -> Kind {
         Kind(self.0 | MFT_RADIOCHECK)
@@ -108,7 +108,7 @@ impl State {
     ///
     /// # 契約
     /// - 拒む: MFS_* の他のビットがあれば `None` (実機は ERROR_INVALID_PARAMETER)
-    /// - 後: そのままのビット @kani(menu_item_words) @test(sake::guests menufields::the_default_host_matches_windows)
+    /// - 後: そのままのビット @kani(append_menu_kinds) @test(sake::guests menufields::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどれでも (ビットを見るだけ)
     #[must_use]
@@ -120,7 +120,7 @@ impl State {
     /// AppendMenuA などの旗 `flags` の、項目の状態のビット。
     ///
     /// # 契約
-    /// - 後: MF_GRAYED・MF_DISABLED・MF_CHECKED・MF_HILITE だけ (MF_DEFAULT は見ない) @kani(menu_item_words) @test(sake::guests menufields::the_default_host_matches_windows)
+    /// - 後: MF_GRAYED・MF_DISABLED・MF_CHECKED・MF_HILITE だけ (MF_DEFAULT は見ない) @kani(append_menu_kinds) @test(sake::guests menufields::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
     #[must_use]
@@ -132,7 +132,7 @@ impl State {
     /// fState の値。
     ///
     /// # 契約
-    /// - 後: [`Self::of`] へ渡したビット @kani(menu_item_words)
+    /// - 後: [`Self::of`] へ渡したビット @kani(append_menu_kinds)
     ///
     /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
@@ -144,7 +144,7 @@ impl State {
     /// `flags` のどれかを持つか。
     ///
     /// # 契約
-    /// - 後: 共通のビットがあれば真 @kani(menu_item_words)
+    /// - 後: 共通のビットがあれば真 @kani(append_menu_kinds)
     ///
     /// 篩型で絞らない: 印はどの値でも (ビットを見るだけ)
     #[must_use]
@@ -156,7 +156,7 @@ impl State {
     /// ビット `mask` だけを `flags` のものに替えた状態。
     ///
     /// # 契約
-    /// - 後: `mask` の中の MFS_* のビットは `flags` のまま、他は前のまま @kani(menu_item_words)
+    /// - 後: `mask` の中の MFS_* のビットは `flags` のまま、他は前のまま @kani(append_menu_kinds)
     ///
     /// 篩型で絞らない: 印はどの値でも (ビットを見るだけ)
     #[must_use]
@@ -204,19 +204,39 @@ pub struct Item {
     pub measured: bool,
 }
 
+/// 項目に付ける名前。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Label {
+    /// 名前を外す (NULL)。
+    Null,
+    /// UTF-16 の名前。
+    Units(Vec<u16>),
+}
+
+impl Label {
+    /// 名前 (無ければ外す)。
+    ///
+    /// # 契約
+    /// - 後: `None` は `Null`、他は `Units` @test(only_system_items_have_unknown_names)
+    #[must_use]
+    pub fn of(text: Option<Vec<u16>>) -> Label {
+        text.map_or(Label::Null, Label::Units)
+    }
+}
+
 /// 書き換える欄 (`None` は前のまま)。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Fields {
     /// 番号。
     pub id: Option<u32>,
-    /// サブメニュー (`Some(None)` は外す)。
-    pub sub: Option<Option<u32>>,
+    /// サブメニュー (hSubMenu と同じく、0 は外す)。
+    pub sub: Option<u32>,
     /// 種類。
     pub kind: Option<Kind>,
     /// 状態。
     pub state: Option<State>,
-    /// 名前 (`Some(None)` は NULL)。
-    pub text: Option<Option<Vec<u16>>>,
+    /// 名前。
+    pub text: Option<Label>,
     /// ビットマップ。
     pub bitmap: Option<u32>,
     /// 印の絵。
@@ -230,7 +250,7 @@ impl Item {
     ///
     /// # 契約
     /// - 拒む: 壊すサブメニューが無ければ `None` (欄は替わる)
-    /// - 後: 渡した欄だけが替わり、[`settled`] の種類と状態になる。計っていないことになる。別のサブメニューに替えたか外したら、前のサブメニュー @test(sake::guests menufields::the_default_host_matches_windows) @test(sake::guests menuchange::the_default_host_matches_windows)
+    /// - 後: 渡した欄だけが替わり、[`settled`] の種類と状態になる。計っていないことになる。別のサブメニューに替えたか外したら、前のサブメニュー @kani(linked_menu_targets) @kani(menu_info_changes) @kani(menu_info_items) @kani(user_full_menu_item_shape) @test(sake::guests menufields::the_default_host_matches_windows) @test(sake::guests menuchange::the_default_host_matches_windows)
     /// - 変える: self
     ///
     /// 篩型で絞らない: 欄はどの値でも (写すだけ)
@@ -238,9 +258,13 @@ impl Item {
     pub fn apply(&mut self, fields: Fields) -> Option<u32> {
         let before = self.sub;
         self.id = fields.id.unwrap_or(self.id);
-        self.sub = fields.sub.unwrap_or(self.sub);
-        if let Some(text) = fields.text {
-            self.text = text;
+        if let Some(sub) = fields.sub {
+            self.sub = (sub != 0).then_some(sub);
+        }
+        match fields.text {
+            Some(Label::Units(text)) => self.text = Some(text),
+            Some(Label::Null) => self.text = None,
+            None => {}
         }
         self.bitmap = fields.bitmap.unwrap_or(self.bitmap);
         self.marks = fields.marks.unwrap_or(self.marks);
@@ -263,6 +287,18 @@ impl Item {
         let mut item = Item::default();
         item.apply(fields);
         item
+    }
+
+    /// GetMenuItemID の答え。
+    ///
+    /// # 契約
+    /// - 後: サブメニューの項目は 0xFFFFFFFF、他は番号 @kani(linked_menu_targets) @test(sake::guests menuinfo::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 整数を受け取らない
+    #[must_use]
+    #[flux_rs::spec(fn(&Self) -> u32)]
+    pub const fn number(&self) -> u32 {
+        if self.sub.is_some() { u32::MAX } else { self.id }
     }
 
     /// 名前。無ければ空。
@@ -306,7 +342,7 @@ impl Item {
 /// 種類 `kind` と状態 `state` を、名前かビットマップがあるか `shown` に合わせて整える。
 ///
 /// # 契約
-/// - 後: 何も見せず、区切りでも持ち主が描くものでもなければ、種類は区切りだけ。区切りの状態には MFS_GRAYED と MFS_DISABLED が付き、他は前のまま @kani(menu_items_settle) @test(sake::guests menufields::the_default_host_matches_windows)
+/// - 後: 何も見せず、区切りでも持ち主が描くものでもなければ、種類は区切りだけ。区切りの状態には MFS_GRAYED と MFS_DISABLED が付き、他は前のまま @kani(null_names_become_separators) @test(sake::guests menufields::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 種類と状態はどの値でも (ビットを見るだけ)
 #[must_use]
@@ -321,7 +357,7 @@ pub const fn settled(kind: Kind, state: State, shown: bool) -> (Kind, State) {
 ///
 /// # 契約
 /// - 拒む: 前のサブメニューが無いか、後と同じなら `None`
-/// - 後: 他は前のサブメニュー @kani(replaced_submenus) @test(sake::guests menuchange::the_default_host_matches_windows)
+/// - 後: 他は前のサブメニュー @kani(modified_menu_targets) @test(sake::guests menuchange::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
 #[must_use]

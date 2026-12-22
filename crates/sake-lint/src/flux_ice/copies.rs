@@ -118,10 +118,7 @@ impl<'ast> Visit<'ast> for Copies<'_> {
 fn tuple_argument(input: &FnArg) -> Option<&Ident> {
     let FnArg::Typed(typed) = input else { return None };
     let Pat::Ident(name) = &*typed.pat else { return None };
-    let ty = match &*typed.ty {
-        Type::Reference(reference) => &*reference.elem,
-        ty => ty,
-    };
+    let ty = if let Type::Reference(reference) = &*typed.ty { &*reference.elem } else { &*typed.ty };
     matches!(ty, Type::Tuple(tuple) if !tuple.elems.is_empty()).then_some(&name.ident)
 }
 

@@ -28,7 +28,7 @@ impl Text {
     ///
     /// # 契約
     /// - 後: スレッドの既定のコードページの `Ansi` @test(sake::guests menuwide::the_default_host_matches_windows)
-    pub fn narrow(ctx: &Ctx<'_, '_, User>) -> Text {
+    pub const fn narrow(ctx: &Ctx<'_, '_, User>) -> Text {
         Text::Ansi(ctx.core().code_page)
     }
 
@@ -97,7 +97,10 @@ impl Text {
     pub fn copy(self, units: &[u16], capacity: Option<usize>) -> Copied {
         let mut bytes = self.encoded(units);
         let width = self.width();
-        let length = bytes.len() / width;
+        let length = match self {
+            Text::Wide => units.len(),
+            Text::Ansi(_) => bytes.len(),
+        };
         let Some(written) = fitting(length, capacity) else { return Copied { length, written: 0, bytes: Vec::new() } };
         bytes.truncate(written.saturating_mul(width));
         bytes.resize(bytes.len().saturating_add(width), 0);

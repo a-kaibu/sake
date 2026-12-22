@@ -1,13 +1,13 @@
 //! メニューの項目の種類・状態の語、整え方 (`settled`)、GetMenuState の答え (`state_word`)、壊すサブメニュー (`dropped`) の性質。Windows
 //! 実機との照合は guest/menufields.c・menuchange.c・menusep.c の縦断試験。
 
-use super::{Item, Kind, State, dropped, settled, state_word};
+use super::{Fields, Item, Kind, Label, Marks, State, dropped, settled, state_word};
 
 /// fType と fState の語は、MFT_* と MFS_* のビットだけを受けて、そのまま返す。AppendMenuA などの旗の状態は MF_DEFAULT を除く四つのビットだけ。
 /// ビットを替えると、替えるビットは渡したもの、他は前のまま。任意の語。
 #[kani::proof]
 #[kani::unwind(1)]
-fn menu_item_words() {
+fn append_menu_kinds() {
     let (word, mask, flags): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
     let kind = Kind::of(word);
     assert_eq!(kind.map(Kind::bits), if word & !0x6B64 == 0 { Some(word) } else { None });
@@ -31,7 +31,7 @@ fn menu_item_words() {
 /// 状態。
 #[kani::proof]
 #[kani::unwind(1)]
-fn menu_items_settle() {
+fn null_names_become_separators() {
     let (Some(kind), Some(state)) = (Kind::of(kani::any()), State::of(kani::any())) else { return };
     let shown: bool = kani::any();
     let after = settled(kind, state, shown);
@@ -61,10 +61,79 @@ fn menu_item_state_bits() {
 /// 壊すのは、替えたか外した前のサブメニューだけ。残るサブメニューは壊さない。任意のハンドル。
 #[kani::proof]
 #[kani::unwind(1)]
-fn replaced_submenus() {
+fn modified_menu_targets() {
     let (before, after): (Option<u32>, Option<u32>) = (kani::any(), kani::any());
     match dropped(before, after) {
         Some(sub) => assert!(before == Some(sub) && after != Some(sub)),
         None => assert!(before.is_none() || before == after),
     }
+}
+
+/// 任意の項目 (名前は無いか空の並び)。
+fn any_item() -> Option<Item> {
+    let (kind, state) = (Kind::of(kani::any())?, State::of(kani::any())?);
+    let text = kani::any::<bool>().then(Vec::new);
+    let marks = Marks { checked: kani::any(), unchecked: kani::any() };
+    Some(Item { id: kani::any(), sub: kani::any(), kind, state, text, bitmap: kani::any(), marks, data: kani::any(), picture: kani::any(), measured: kani::any() })
+}
+
+/// サブメニューだけを書き換えると、番号は残り、0 なら外れ、他はつながる。返すのは [`dropped`] のもの。GetMenuItemID の答えは、つないだ項目なら
+/// 0xFFFFFFFF、外した項目なら残った番号。任意の項目とハンドル。
+#[kani::proof]
+#[kani::unwind(1)]
+fn linked_menu_targets() {
+    let Some(mut item) = any_item() else { return };
+    let (id, before, sub): (u32, Option<u32>, u32) = (item.id, item.sub, kani::any());
+    let gone = item.apply(Fields { sub: Some(sub), ..Fields::default() });
+    let linked = if sub == 0 { None } else { Some(sub) };
+    assert_eq!((item.id, item.sub), (id, linked));
+    assert_eq!(gone, dropped(before, linked));
+    assert_eq!(item.number(), if sub == 0 { id } else { u32::MAX });
+}
+
+/// 名前とビットマップの他の欄だけを書き換えると、渡した欄はその値、渡さない欄は前のまま。種類と状態は、その後で [`settled`] に整える。任意の項目と欄。
+#[kani::proof]
+#[kani::unwind(1)]
+fn menu_info_changes() {
+    let Some(mut item) = any_item() else { return };
+    let before = (item.id, item.kind, item.state, item.marks, item.data, item.bitmap, item.text.is_some(), item.picture);
+    let marks = kani::any::<bool>().then(|| Marks { checked: kani::any(), unchecked: kani::any() });
+    let fields = Fields { id: kani::any(), kind: Kind::of(kani::any()), state: State::of(kani::any()), marks, data: kani::any(), ..Fields::default() };
+    let (id, kind, state, data) = (fields.id, fields.kind, fields.state, fields.data);
+    assert!(item.apply(fields).is_none());
+    assert_eq!((item.id, item.marks, item.data), (id.unwrap_or(before.0), marks.unwrap_or(before.3), data.unwrap_or(before.4)));
+    assert_eq!((item.bitmap, item.text.is_some(), item.picture, item.measured), (before.5, before.6, before.7, false));
+    let shown = before.6 || before.5 != 0;
+    assert!((item.kind, item.state) == settled(kind.unwrap_or(before.1), state.unwrap_or(before.2), shown));
+}
+
+/// 名前かビットマップを書き換えた項目は、どちらかがあれば種類のまま、どちらも無ければ区切りになる (持ち主が描くものを除く)。番号・データ・印の絵・サブメニューは前のまま。
+/// 任意の項目。
+#[kani::proof]
+#[kani::unwind(1)]
+fn menu_info_items() {
+    let Some(mut item) = any_item() else { return };
+    let before = (item.id, item.sub, item.kind, item.state, item.marks, item.data, item.bitmap, item.text.is_some());
+    let (named, bitmap): (Option<bool>, Option<u32>) = (kani::any(), kani::any());
+    let text = named.map(|named| if named { Label::Units(Vec::new()) } else { Label::Null });
+    assert!(item.apply(Fields { text, bitmap, ..Fields::default() }).is_none());
+    let shown = named.unwrap_or(before.7) || bitmap.unwrap_or(before.6) != 0;
+    assert_eq!((item.text.is_some(), item.bitmap), (named.unwrap_or(before.7), bitmap.unwrap_or(before.6)));
+    assert!((item.kind, item.state) == settled(before.2, before.3, shown));
+    assert_eq!((item.id, item.sub, item.marks, item.data), (before.0, before.1, before.4, before.5));
+}
+
+/// 全ての欄を渡した新しい項目は、渡した番号・サブメニュー・印の絵・データを持ち、種類と状態は [`settled`] のもの。Windows の絵は付かず、計っていない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_full_menu_item_shape() {
+    let (Some(kind), Some(state)) = (Kind::of(kani::any()), State::of(kani::any())) else { return };
+    let (id, sub, bitmap, data): (u32, u32, u32, u32) = (kani::any(), kani::any(), kani::any(), kani::any());
+    let marks = Marks { checked: kani::any(), unchecked: kani::any() };
+    let named: bool = kani::any();
+    let text = Some(if named { Label::Units(Vec::new()) } else { Label::Null });
+    let item = Item::new(Fields { id: Some(id), sub: Some(sub), kind: Some(kind), state: Some(state), text, bitmap: Some(bitmap), marks: Some(marks), data: Some(data) });
+    assert_eq!((item.id, item.sub.unwrap_or(0), item.bitmap, item.data), (id, sub, bitmap, data));
+    assert!(item.marks == marks && item.text.is_some() == named && !item.picture && !item.measured);
+    assert!((item.kind, item.state) == settled(kind, state, named || bitmap != 0));
 }

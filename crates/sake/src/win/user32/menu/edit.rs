@@ -163,7 +163,7 @@ fn flagged(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, (flags, i
     let sub = (popup && ctx.dll().menus.get(id).is_some()).then_some(id);
     let typed = typed_fields(ctx, api, text, kind, name)?;
     let data = kind.has(MFT_OWNERDRAW).then_some(name);
-    let fields = Fields { id: Some(id), sub: popup.then_some(sub), state: Some(State::flagged(flags)), data, ..typed };
+    let fields = Fields { id: Some(id), sub: popup.then_some(sub.unwrap_or(0)), state: Some(State::flagged(flags)), data, ..typed };
     Ok(Flagged { fields, missing: popup && id != 0 && sub.is_none() })
 }
 

@@ -343,7 +343,7 @@ impl Menus {
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&mut Self, u32, usize, Fields) -> Result<(), User32Case>)]
     pub fn change_item(&mut self, handle: u32, index: usize, fields: Fields) -> Result<(), User32Case> {
-        self.holds_itself(handle, fields.sub.flatten())?;
+        self.holds_itself(handle, fields.sub)?;
         let dropped = self.item_mut(handle, index).ok_or(User32Case::DestroyedMenu)?.apply(fields);
         if let Some(sub) = dropped {
             self.destroy(sub);
@@ -506,7 +506,7 @@ fn get_menu_item_id(ctx: &mut Ctx<'_, '_, User>, (menu, position): (u32, u32)) -
         return ctx.fail(WinError::INVALID_MENU_HANDLE, u32::MAX);
     }
     match menus.item(menu, crate::guest::host_len(position)) {
-        Some(item) => Ok(Reply::Return(if item.sub.is_some() { u32::MAX } else { item.id })),
+        Some(item) => Ok(Reply::Return(item.number())),
         None => ctx.fail(WinError::INVALID_PARAMETER, u32::MAX),
     }
 }

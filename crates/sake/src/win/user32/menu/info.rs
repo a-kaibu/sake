@@ -18,7 +18,7 @@ use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::user32::User;
-use crate::win::user32::menu::item::{Fields, Item, Kind, MFT_BITMAP, MFT_OWNERDRAW, MFT_RIGHTORDER, MFT_SEPARATOR, Marks, State};
+use crate::win::user32::menu::item::{Fields, Item, Kind, Label, MFT_BITMAP, MFT_OWNERDRAW, MFT_RIGHTORDER, MFT_SEPARATOR, Marks, State};
 use crate::win::user32::menu::is_bar;
 use crate::win::user32::menu::state::find;
 use crate::win::user32::text::{Copied, Text};
@@ -90,7 +90,7 @@ struct Info {
 /// 欄の旗 `mask` が使える組か。
 ///
 /// # 契約
-/// - 後: 知らない旗が無く、MIIM_TYPE と MIIM_STRING・MIIM_BITMAP・MIIM_FTYPE の組でなければ真 @kani(menu_info_masks) @test(sake::guests menuquery::the_default_host_matches_windows)
+/// - 後: 知らない旗が無く、MIIM_TYPE と MIIM_STRING・MIIM_BITMAP・MIIM_FTYPE の組でなければ真 @kani(user_insert_menu_item_shape) @test(sake::guests menuquery::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
 #[flux_rs::spec(fn(u32) -> bool)]
@@ -145,7 +145,7 @@ pub(super) enum Typed {
 /// MIIM_TYPE と、AppendMenuA などの旗の、種類 `kind` の値の読み方。
 ///
 /// # 契約
-/// - 後: MFT_BITMAP ならビットマップ、区切りと持ち主が描くものは読まず、他は名前 @kani(menu_info_masks) @test(sake::guests menuchange::the_default_host_matches_windows) @test(sake::guests menuodd::the_default_host_matches_windows)
+/// - 後: MFT_BITMAP ならビットマップ、区切りと持ち主が描くものは読まず、他は名前 @kani(user_insert_menu_item_shape) @test(sake::guests menuchange::the_default_host_matches_windows) @test(sake::guests menuodd::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 種類はどの値でも (ビットを見るだけ)
 #[flux_rs::spec(fn(Kind) -> Typed)]
@@ -172,7 +172,7 @@ pub(super) const fn typed(kind: Kind) -> Typed {
 pub(super) fn typed_fields(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, kind: Kind, value: u32) -> Result<Fields, End> {
     let kinds = Fields { kind: Some(ordered(api, kind)?), ..Fields::default() };
     Ok(match typed(kind) {
-        Typed::Bitmap => Fields { text: Some(None), bitmap: Some(value), ..kinds },
+        Typed::Bitmap => Fields { text: Some(Label::Null), bitmap: Some(value), ..kinds },
         Typed::Name => Fields { text: Some(name(ctx, api, text, value)?), bitmap: Some(0), ..kinds },
         Typed::Nothing => kinds,
     })
@@ -194,21 +194,21 @@ fn ordered(api: &'static str, kind: Kind) -> Result<Kind, End> {
 ///
 /// # 契約
 /// - 拒む: [`Text::read`] の拒むものなら `End`
-/// - 後: NULL は `None`、他は読んだ名前 @test(sake::guests menufields::the_default_host_matches_windows)
+/// - 後: NULL は `Null`、他は読んだ名前 @test(sake::guests menufields::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, Text, u32) -> Result<Option<Vec<u16>>, End>)]
-fn name(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, at: u32) -> Result<Option<Vec<u16>>, End> {
-    if at == 0 { Ok(None) } else { text.read(ctx, api, at).map(Some) }
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Text, u32) -> Result<Label, End>)]
+fn name(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, at: u32) -> Result<Label, End> {
+    if at == 0 { Ok(Label::Null) } else { text.read(ctx, api, at).map(Label::Units) }
 }
 
 /// 書き換えに使う、頼まれた種類と状態 (頼まれなければ空)。
 ///
 /// # 契約
 /// - 拒む: 頼まれた欄に知らないビットがあれば `None` (実機は、メニューと項目を探す前に ERROR_INVALID_PARAMETER)
-/// - 後: 頼まれた欄のままの種類と状態 @kani(menu_info_masks) @test(sake::guests menuchange::the_default_host_matches_windows)
+/// - 後: 頼まれた欄のままの種類と状態 @kani(user_insert_menu_item_shape) @test(sake::guests menuchange::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 欄はどの値でも (ビットを見るだけ)
 #[flux_rs::spec(fn(Info) -> Option<(Kind, State)>)]
@@ -232,8 +232,7 @@ const fn words(info: Info) -> Option<(Kind, State)> {
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Text, Info, (Kind, State)) -> Result<Option<Fields>, End>)]
 fn fields(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, info: Info, (kind, state): (Kind, State)) -> Result<Option<Fields>, End> {
     let asked = |flag: u32| info.mask & flag != 0;
-    let sub = (info.sub != 0).then_some(info.sub);
-    if asked(MIIM_SUBMENU) && sub.is_some_and(|sub| ctx.dll().menus.get(sub).is_none()) {
+    if asked(MIIM_SUBMENU) && info.sub != 0 && ctx.dll().menus.get(info.sub).is_none() {
         return Ok(None);
     }
     let mut fields = if asked(MIIM_TYPE) { typed_fields(ctx, api, text, kind, info.text)? } else { Fields::default() };
@@ -248,7 +247,7 @@ fn fields(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, info: Info
     }
     fields.state = asked(MIIM_STATE).then_some(state);
     fields.id = asked(MIIM_ID).then_some(info.id);
-    fields.sub = asked(MIIM_SUBMENU).then_some(sub);
+    fields.sub = asked(MIIM_SUBMENU).then_some(info.sub);
     fields.marks = asked(MIIM_CHECKMARKS).then_some(info.marks);
     fields.data = asked(MIIM_DATA).then_some(info.data);
     Ok(Some(fields))
