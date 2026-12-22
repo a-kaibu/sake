@@ -22,6 +22,23 @@ pub enum Mm {
     Mem(MemRef),
 }
 
+impl Mm {
+    /// メモリの相手を番地 `addr` そのもの ([`MemRef::absolute`]) にした相手 (MM レジスタはそのまま)。
+    ///
+    /// # 契約
+    /// - 後: メモリの相手なら番地が `addr` の相手、MM レジスタならそのまま @test(mmx_blocks_match_the_reference)
+    ///
+    /// 篩型で絞らない: 番地は 32 ビットの全ての値をとる
+    #[must_use]
+    #[flux_rs::spec(fn(Mm, u32) -> Mm)]
+    const fn at_address(self, addr: u32) -> Mm {
+        match self {
+            Mm::Reg(reg) => Mm::Reg(reg),
+            Mm::Mem(_) => Mm::Mem(MemRef::absolute(addr)),
+        }
+    }
+}
+
 /// シフトの量。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MmCount {
@@ -210,6 +227,41 @@ impl Mmx {
         }
     }
 
+    /// メモリの相手と、32 ビットのレジスタから読む相手 (MOVD mm, r32・PINSRW) を番地 `addr` のメモリにした命令。Guest SSA は
+    /// 読む値と書く番地を値として持ち、ブロックの実行 (sake-ssa の eval) はこの命令を参照実行器で行う。
+    ///
+    /// # 契約
+    /// - 後: メモリの相手と 32 ビットのレジスタから読む相手だけを番地 `addr` のメモリにした同じ命令 (どちらも無ければそのまま) @test(mmx_blocks_match_the_reference)
+    ///
+    /// 篩型で絞らない: 番地は 32 ビットの全ての値をとる
+    #[must_use]
+    #[flux_rs::spec(fn(Mmx, u32) -> Mmx)]
+    pub const fn at_address(self, addr: u32) -> Mmx {
+        let mem = MemRef::absolute(addr);
+        match self {
+            Mmx::MoveToMm { mm, src: _ } => Mmx::MoveToMm { mm, src: Place::Mem(mem) },
+            Mmx::InsertWord { dst, src: _, index } => Mmx::InsertWord { dst, src: Place::Mem(mem), index },
+            Mmx::MoveFromMm { dst: Place::Mem(_), mm } => Mmx::MoveFromMm { dst: Place::Mem(mem), mm },
+            Mmx::Move { way, mm, other } => Mmx::Move { way, mm, other: other.at_address(addr) },
+            Mmx::Int { op, lane, dst, src } => Mmx::Int { op, lane, dst, src: src.at_address(addr) },
+            Mmx::Bits { op, dst, src } => Mmx::Bits { op, dst, src: src.at_address(addr) },
+            Mmx::Mix { op, dst, src } => Mmx::Mix { op, dst, src: src.at_address(addr) },
+            Mmx::Shift { op, lane, dst, count: MmCount::Mm(src) } => Mmx::Shift { op, lane, dst, count: MmCount::Mm(src.at_address(addr)) },
+            Mmx::Shuffle { order, dst, src } => Mmx::Shuffle { order, dst, src: src.at_address(addr) },
+            Mmx::MaskedStore { src, mask, at: _ } => Mmx::MaskedStore { src, mask, at: mem },
+            Mmx::FromInts { size, dst, src } => Mmx::FromInts { size, dst, src: src.at_address(addr) },
+            Mmx::ToInts { size, truncate, dst, src: Xmm::Mem(_) } => Mmx::ToInts { size, truncate, dst, src: Xmm::Mem(mem) },
+            Mmx::MoveFromMm { dst: Place::Reg(_), .. }
+            | Mmx::Shift { count: MmCount::Imm(_), .. }
+            | Mmx::MoveMask { .. }
+            | Mmx::ExtractWord { .. }
+            | Mmx::ToXmm { .. }
+            | Mmx::FromXmm { .. }
+            | Mmx::ToInts { src: Xmm::Reg(_), .. }
+            | Mmx::Empty => self,
+        }
+    }
+
     /// 待っている隠していない x87 の例外を #MF として調べる命令か (EMMS と、MMX の状態に移る命令)。
     ///
     /// # 契約
@@ -217,98 +269,5 @@ impl Mmx {
     #[must_use]
     pub const fn waits(self) -> bool {
         matches!(self, Mmx::Empty) || self.enters()
-    }
-
-    /// メモリの相手の番地の式と、向き (読むか書くか) と、バイト数。
-    ///
-    /// # 契約
-    /// - 拒む: メモリの相手が無ければ `None`
-    /// - 後: MOVD は 4 バイト、PINSRW は 2 バイト、倍精度の CVT(T)PD2PI は 16 バイト、他は 8 バイト。MOVD r/m32, mm・MOVQ mm/m64, mm・MOVNTQ・MASKMOVQ は書き、他は読む @test(mmx_blocks_match_the_reference)
-    ///
-    /// 篩型で絞らない: バイト数は形ごとの定数
-    #[must_use]
-    #[flux_rs::spec(fn(Mmx) -> Option<(MemRef, Way, u32)>)]
-    pub const fn memory(self) -> Option<(MemRef, Way, u32)> {
-        match self {
-            Mmx::MoveToMm { src: Place::Mem(mem), .. } => Some((mem, Way::Load, 4)),
-            Mmx::MoveFromMm { dst: Place::Mem(mem), .. } => Some((mem, Way::Store, 4)),
-            Mmx::Move { way, other: Mm::Mem(mem), .. } => Some((mem, way, 8)),
-            Mmx::InsertWord { src: Place::Mem(mem), .. } => Some((mem, Way::Load, 2)),
-            Mmx::Int { src: Mm::Mem(mem), .. }
-            | Mmx::Bits { src: Mm::Mem(mem), .. }
-            | Mmx::Mix { src: Mm::Mem(mem), .. }
-            | Mmx::Shift { count: MmCount::Mm(Mm::Mem(mem)), .. }
-            | Mmx::Shuffle { src: Mm::Mem(mem), .. }
-            | Mmx::FromInts { src: Mm::Mem(mem), .. }
-            | Mmx::ToInts { size: Size::Single, src: Xmm::Mem(mem), .. } => Some((mem, Way::Load, 8)),
-            Mmx::ToInts { size: Size::Double, src: Xmm::Mem(mem), .. } => Some((mem, Way::Load, 16)),
-            Mmx::MaskedStore { at, .. } => Some((at, Way::Store, 8)),
-            Mmx::MoveToMm { src: Place::Reg(_), .. }
-            | Mmx::MoveFromMm { dst: Place::Reg(_), .. }
-            | Mmx::Move { other: Mm::Reg(_), .. }
-            | Mmx::InsertWord { src: Place::Reg(_), .. }
-            | Mmx::Int { src: Mm::Reg(_), .. }
-            | Mmx::Bits { src: Mm::Reg(_), .. }
-            | Mmx::Mix { src: Mm::Reg(_), .. }
-            | Mmx::Shift { count: MmCount::Imm(_) | MmCount::Mm(Mm::Reg(_)), .. }
-            | Mmx::Shuffle { src: Mm::Reg(_), .. }
-            | Mmx::FromInts { src: Mm::Reg(_), .. }
-            | Mmx::ToInts { src: Xmm::Reg(_), .. }
-            | Mmx::MoveMask { .. }
-            | Mmx::ExtractWord { .. }
-            | Mmx::ToXmm { .. }
-            | Mmx::FromXmm { .. }
-            | Mmx::Empty => None,
-        }
-    }
-
-    /// メモリの相手を番地 `addr` そのもの ([`MemRef::absolute`]) にした命令。Guest SSA は番地を値として持ち、ブロックの
-    /// 実行 (sake-ssa の eval) はこの命令を参照実行器で行う。
-    ///
-    /// # 契約
-    /// - 後: メモリの相手の番地だけを `addr` にした同じ命令 (メモリの相手が無ければそのまま) @test(mmx_blocks_match_the_reference)
-    ///
-    /// 篩型で絞らない: 番地は 32 ビットの全ての値をとる
-    #[must_use]
-    #[flux_rs::spec(fn(Mmx, u32) -> Mmx)]
-    pub const fn at_address(self, addr: u32) -> Mmx {
-        let at = MemRef::absolute(addr);
-        match self {
-            Mmx::MoveToMm { mm, src } => Mmx::MoveToMm { mm, src: src.at_address(addr) },
-            Mmx::MoveFromMm { dst, mm } => Mmx::MoveFromMm { dst: dst.at_address(addr), mm },
-            Mmx::Move { way, mm, other } => Mmx::Move { way, mm, other: other.at_address(addr) },
-            Mmx::Int { op, lane, dst, src } => Mmx::Int { op, lane, dst, src: src.at_address(addr) },
-            Mmx::Bits { op, dst, src } => Mmx::Bits { op, dst, src: src.at_address(addr) },
-            Mmx::Mix { op, dst, src } => Mmx::Mix { op, dst, src: src.at_address(addr) },
-            Mmx::Shift { op, lane, dst, count: MmCount::Mm(src) } => Mmx::Shift { op, lane, dst, count: MmCount::Mm(src.at_address(addr)) },
-            Mmx::Shuffle { order, dst, src } => Mmx::Shuffle { order, dst, src: src.at_address(addr) },
-            Mmx::InsertWord { dst, src, index } => Mmx::InsertWord { dst, src: src.at_address(addr), index },
-            Mmx::MaskedStore { src, mask, at: _ } => Mmx::MaskedStore { src, mask, at },
-            Mmx::FromInts { size, dst, src } => Mmx::FromInts { size, dst, src: src.at_address(addr) },
-            Mmx::ToInts { size, truncate, dst, src: Xmm::Mem(_) } => Mmx::ToInts { size, truncate, dst, src: Xmm::Mem(at) },
-            Mmx::Shift { count: MmCount::Imm(_), .. }
-            | Mmx::ToInts { src: Xmm::Reg(_), .. }
-            | Mmx::MoveMask { .. }
-            | Mmx::ExtractWord { .. }
-            | Mmx::ToXmm { .. }
-            | Mmx::FromXmm { .. }
-            | Mmx::Empty => self,
-        }
-    }
-}
-
-impl Mm {
-    /// メモリの相手を番地 `addr` そのものにした相手 (レジスタはそのまま)。
-    ///
-    /// # 契約
-    /// - 後: メモリなら番地が `addr` のメモリ、MM レジスタならそのまま @test(mmx_blocks_match_the_reference)
-    ///
-    /// 篩型で絞らない: 番地は 32 ビットの全ての値をとる
-    #[flux_rs::spec(fn(Mm, u32) -> Mm)]
-    const fn at_address(self, addr: u32) -> Mm {
-        match self {
-            Mm::Reg(reg) => Mm::Reg(reg),
-            Mm::Mem(_) => Mm::Mem(MemRef::absolute(addr)),
-        }
     }
 }

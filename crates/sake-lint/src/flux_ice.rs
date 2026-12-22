@@ -87,6 +87,7 @@
 //!   止まらないが、解く条件が膨らむ (module を section に分ける、sake-wasm の batch.rs。この関数一つで crate の検査の
 //!   半分)。読む位置を持つ型 (`Reader`) のメソッドにする。
 
+mod chains;
 mod guards;
 
 use crate::{Repo, Report, Rule};
@@ -235,30 +236,6 @@ fn nested_tuple_loop(lines: &[&str], at: usize) -> bool {
     false
 }
 
-/// 閉包の filter の後に閉包の flat_map を続ける行の位置: 同じ行に続けるか、`let 名前 = ..filter(|` で束ねた名前に
-/// `名前.flat_map(` を続ける。
-///
-/// # 契約
-/// - 後: 該当する行の位置 (0 から) の並び
-fn filtered_flat_maps(lines: &[&str]) -> Vec<usize> {
-    let mut names: Vec<&str> = Vec::new();
-    let mut found = Vec::new();
-    for (at, line) in lines.iter().enumerate() {
-        let body = line.trim_start();
-        if let Some((name, rest)) = body.strip_prefix("let ").and_then(|rest| rest.split_once(" = "))
-            && rest.contains(".filter(|")
-            && name.bytes().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
-        {
-            names.push(name);
-        }
-        let chained = line.split_once(".filter(|").is_some_and(|(_, rest)| rest.contains(".flat_map(|"));
-        if chained || names.iter().any(|name| line.contains(&format!("{name}.flat_map(|"))) {
-            found.push(at);
-        }
-    }
-    found
-}
-
 /// `first` で始まる行のすぐ次の行が `second` で始まる位置。閉包の filter の次の閉包の filter_map と、組の形の
 /// 閉包の filter の次の組の形の閉包の map (BTreeMap の iter を選んで写す形。Windows の DLL の読み込みの
 /// unmeasured_loads で projections.rs の impossible case reached) を探す。
@@ -312,9 +289,7 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
         }
         guards::check(path, text, report);
         let lines: Vec<&str> = text.lines().collect();
-        for at in filtered_flat_maps(&lines) {
-            report.add(path, at.saturating_add(1), "閉包の filter の後に閉包の flat_map を続けると Flux が ICE で止まる (for 文と if で書く)");
-        }
+        chains::check(path, &lines, report);
         for at in written_through_variant(&lines) {
             report.add(path, at.saturating_add(1), "列挙の腕を可変で借りて中身へ書くと Flux が ICE で止まる (cannot unfold in NoUnfold mode。値で取り出して腕ごと入れ直す)");
         }
@@ -475,13 +450,6 @@ fn filter_then_map_lines(repo: &mut Repo) {
     });
 }
 
-/// 自己試験: 局所変数に置く値を、filter で束ねた繰り返しの flat_map で集める。
-fn filtered_flat_map(repo: &mut Repo) {
-    repo.edit("crates/sake-wasm/src/tier.rs", |text| {
-        format!("{text}\nfn broken(block: &Block) -> usize {{\n    let forcing = block.effects.iter(){}effect| !effect.touches_xmm());\n    forcing{}effect| effect.operands()).count()\n}}\n", ".filter(|", ".flat_map(|")
-    });
-}
-
 /// 自己試験: 終わっていないプロセスの番号を、filter と map の続きで一行に集める。
 fn filter_values(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/kernel32/process.rs", |text| {
@@ -599,6 +567,13 @@ fn collected_default(repo: &mut Repo) {
 pub(crate) const BREAKS: &[fn(&mut Repo)] = &[
     advancing,
     borrowed_loop,
+    chains::coloured,
+    chains::deep,
+    chains::filtered_flat_map,
+    chains::flattened,
+    chains::joined,
+    chains::numbered,
+    chains::selected,
     closure_tuple_filter,
     collected_default,
     dyn_fn_argument,
@@ -611,7 +586,6 @@ pub(crate) const BREAKS: &[fn(&mut Repo)] = &[
     filter_then_map_lines,
     filter_then_map_tuple,
     filter_values,
-    filtered_flat_map,
     flattened_copy,
     guarded,
     guarded_fail,

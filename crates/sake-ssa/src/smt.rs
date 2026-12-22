@@ -224,8 +224,7 @@ pub fn equivalence(a: &Block, b: &Block) -> Result<String, Shape> {
         (Effect::Float(a), Effect::Float(b)) => outcome::float_code(a) == outcome::float_code(b),
         (Effect::X87Wait, Effect::X87Wait) => true,
         (Effect::X87(a), Effect::X87(b)) => (a.op, a.at, a.len) == (b.op, b.at, b.len),
-        (Effect::Mmx(a), Effect::Mmx(b)) => (a.op, a.at, a.len) == (b.op, b.at, b.len),
-        (Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) | Effect::X87Wait | Effect::X87(_) | Effect::Mmx(_), _) => false,
+        (Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) | Effect::X87Wait | Effect::X87(_), _) => false,
     };
     if a.effects.len() != b.effects.len() || !a.effects.iter().zip(&b.effects).all(|(x, y)| same_kind(x, y)) {
         return Err(Shape::Effects);

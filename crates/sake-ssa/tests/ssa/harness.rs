@@ -74,8 +74,7 @@ pub(super) fn x87_case(seed: u64, count: usize) -> Case {
     Case { ram, cpu }
 }
 
-/// 種 `seed` から、持ち上げる MMX の命令を最大 `count` 個並べた場合: MM レジスタとメモリに欄の幅の端の値を置く
-/// ([`sake_harness::mmx_entry`])。
+/// 種 `seed` から、MMX の命令だけを `count` 個並べた場合 ([`sake_harness::mmx_run`]・[`sake_harness::mmx_entry`])。
 pub(super) fn mmx_case(seed: u64, count: usize) -> Case {
     let mut rng = Rng::new(seed);
     let mut ram = halting();

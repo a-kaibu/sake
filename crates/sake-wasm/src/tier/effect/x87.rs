@@ -7,7 +7,7 @@ use sake_cpu::Width;
 use sake_cpu::f80::Integer;
 use sake_cpu::fpu::{C0, C1 as C1_BIT, C2, C3, LazyC1};
 use sake_cpu::inst::x87::{Arith, Constant, Operand, Real, StatusTo, X87};
-use sake_ssa::ir::{Span, Step, Value, X87Step};
+use sake_ssa::ir::{Lifted, Span, Step, Value, X87Step};
 use wasm_encoder::Instruction;
 
 use super::super::x87::{C1, Needs, Second, Track};
@@ -38,7 +38,7 @@ enum Mode {
 
 /// メモリへ書く値。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Bytes {
+pub(super) enum Bytes {
     /// i32 の局所変数の下位 2・4 バイト。
     Word(Width, u32),
     /// i64 の局所変数の 8 バイト。
@@ -175,7 +175,7 @@ impl Tier<'_> {
         self.exit_if(before, step, Code::Interpret);
     }
 
-    /// x87 の命令 `x` (作用 `k`)。
+    /// x87 の命令 `lifted` (作用 `k`、計算 `x`)。
     ///
     /// # 契約
     /// - 前: 読む値 (x.src) と書く番地は計算してある @caller
@@ -183,16 +183,16 @@ impl Tier<'_> {
     /// - 変える: self
     ///
     /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
-    #[flux_rs::spec(fn(&mut Self, u32, X87Step, Option<Step>, u32, Step) -> ())]
-    pub(in crate::tier) fn x87(&mut self, k: u32, x: X87Step, before: Option<Step>, step: u32, after: Step) {
+    #[flux_rs::spec(fn(&mut Self, u32, Lifted, X87Step, Option<Step>, u32, Step) -> ())]
+    pub(in crate::tier) fn x87(&mut self, k: u32, lifted: Lifted, x: X87Step, before: Option<Step>, step: u32, after: Step) {
         if self.x87.track.dead {
             return;
         }
         self.x87_enter(before, step);
-        let op = x.op.get();
+        let op = lifted.get();
         let old = self.x87.track;
         let mut next = old;
-        let moves = x.op.moves();
+        let moves = lifted.moves();
         if !next.apply(moves, false, &mut Needs::default()) {
             self.exit(before, step, Code::Interpret);
             self.x87.track.dead = true;
@@ -229,7 +229,7 @@ impl Tier<'_> {
                     Operand::St(i) => put(&mut next, i, value),
                     Operand::Real(..) | Operand::Int(..) | Operand::Bcd(_) => {
                         let bytes = self.x87_stored(dst, truncate, value, &mut next, before, step);
-                        self.x87_store(x.addr, bytes, before, step, after, next);
+                        self.unit_store(x.addr, bytes, before, step, after, |tier| tier.x87.track = next);
                         return;
                     }
                 }
@@ -296,20 +296,12 @@ impl Tier<'_> {
                 }
                 match to {
                     StatusTo::Ax => self.yielded(k),
-                    StatusTo::Mem(_) => {
-                        let word = self.x87.locals.tmp[1];
-                        self.op(Instruction::LocalSet(word));
-                        self.x87_store(x.addr, Bytes::Word(Width::W16, word), before, step, after, next);
-                        return;
-                    }
+                    StatusTo::Mem(_) => return self.x87_store_word(x.addr, before, step, after, next),
                 }
             }
             X87::StoreControl(_) => {
-                let word = self.x87.locals.tmp[1];
                 self.op(Instruction::LocalGet(self.x87.locals.cw));
-                self.op(Instruction::LocalSet(word));
-                self.x87_store(x.addr, Bytes::Word(Width::W16, word), before, step, after, next);
-                return;
+                return self.x87_store_word(x.addr, before, step, after, next);
             }
             X87::LoadControl(_) => self.x87_load_control(x.src, before, step),
             // 何もしない命令と、持ち上げない命令 (Lifted が包まない)。
@@ -335,15 +327,30 @@ impl Tier<'_> {
         self.x87.track = next;
     }
 
-    /// メモリへ書く値 `bytes` を番地 `addr` へ書く。翻訳の途中の状態は、失敗の抜け道の後に命令の後 `next` にする。
+    /// 積んである i32 の下位 2 バイト (状態語か制御語) を番地 `addr` へ書く。
     ///
     /// # 契約
-    /// - 後: 速い経路の表で引いて書き、外れたら受け渡しの領域から import で書く命令を足す。失敗したら `before` で Fault、命令を書き換えたら `after` (x87 は next) で Next で抜ける。翻訳の途中の状態を next にする
+    /// - 後: unit_store と同じ (書いた後の翻訳の途中の状態は `next`)
     /// - 変える: self
     ///
     /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
-    #[flux_rs::spec(fn(&mut Self, Value, Bytes, Option<Step>, u32, Step, Track) -> ())]
-    fn x87_store(&mut self, addr: Value, bytes: Bytes, before: Option<Step>, step: u32, after: Step, next: Track) {
+    #[flux_rs::spec(fn(&mut Self, Value, Option<Step>, u32, Step, Track) -> ())]
+    fn x87_store_word(&mut self, addr: Value, before: Option<Step>, step: u32, after: Step, next: Track) {
+        let word = self.x87.locals.tmp[1];
+        self.op(Instruction::LocalSet(word));
+        self.unit_store(addr, Bytes::Word(Width::W16, word), before, step, after, |tier| tier.x87.track = next);
+    }
+
+    /// メモリへ書く値 `bytes` を番地 `addr` へ書く。x87 か MMX の翻訳の途中の状態は、失敗の抜け道の後に
+    /// `done` が命令の後にする。
+    ///
+    /// # 契約
+    /// - 後: 速い経路の表で引いて書き、外れたら受け渡しの領域から import で書く命令を足す。失敗したら `before` で Fault、命令を書き換えたら `after` で Next で抜ける。翻訳の途中の状態は done で命令の後にする
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
+    #[flux_rs::spec(fn<F>(&mut Self, Value, Bytes, Option<Step>, u32, Step, F) -> ())]
+    pub(super) fn unit_store<F: Fn(&mut Self)>(&mut self, addr: Value, bytes: Bytes, before: Option<Step>, step: u32, after: Step, done: F) {
         let (access, len) = match bytes {
             Bytes::Word(width, value) => (crate::fast::Access::Store(width, value), width.bytes()),
             Bytes::Quad(value) => (crate::fast::Access::StoreWide(Span::Eight, crate::fast::Wide::Halves([value, value])), 8),
@@ -364,9 +371,9 @@ impl Tier<'_> {
                 self.op(Instruction::I64Store(crate::fast::at_scratch(0)));
             }
         }
-        self.transfer_with(addr, len, before, step, after, (|_: &mut Self| {}, |tier: &mut Self| tier.x87.track = next));
+        self.transfer_with(addr, len, before, step, after, &done);
         crate::fast::close(&mut self.code);
-        self.x87.track = next;
+        done(self);
     }
 
     /// FST・FIST のメモリの相手 `dst` へ書く値を作る (ST(0) は `value`)。C1 を `next` に入れる。

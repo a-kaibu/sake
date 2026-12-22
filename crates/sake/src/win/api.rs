@@ -14,6 +14,7 @@ use super::abi::{self, Guest};
 use super::{Env, Reply, Windows};
 use crate::end::{End, Unsupported};
 use crate::win::cases::Case;
+use crate::win::error::WinError;
 use crate::guest::Va;
 
 /// 引数の数の上限 (CreateFontA の 14)。[`api!`] は表の行ごとに、引数の数がこれを超えないことをコンパイルで確かめる。
@@ -80,13 +81,15 @@ pub enum Dll {
     Imm32,
     /// シェルの軽い道具 (自動補完)。
     Shlwapi,
+    /// 端末のセッション。
+    Wtsapi32,
     /// 視覚のテーマ。
     Uxtheme,
 }
 
 impl Dll {
     /// 全ての DLL。
-    pub const ALL: [Dll; 21] = [Dll::Advapi32, Dll::Comctl32, Dll::D3dx9, Dll::Ddraw, Dll::Dinput8, Dll::Dsound, Dll::Gdi32, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Msvfw32, Dll::Ole32, Dll::Oleaut32, Dll::Sake, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Uxtheme, Dll::Version, Dll::Winmm, Dll::Ws2_32];
+    pub const ALL: [Dll; 22] = [Dll::Advapi32, Dll::Comctl32, Dll::D3dx9, Dll::Ddraw, Dll::Dinput8, Dll::Dsound, Dll::Gdi32, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Msvfw32, Dll::Ole32, Dll::Oleaut32, Dll::Sake, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Uxtheme, Dll::Version, Dll::Winmm, Dll::Ws2_32, Dll::Wtsapi32];
 
     /// モジュールの名前 (小文字、拡張子なし)。
     ///
@@ -115,6 +118,7 @@ impl Dll {
             Dll::Ws2_32 => "ws2_32",
             Dll::Imm32 => "imm32",
             Dll::Shlwapi => "shlwapi",
+            Dll::Wtsapi32 => "wtsapi32",
             Dll::Uxtheme => "uxtheme",
         }
     }
@@ -150,6 +154,21 @@ impl Dll {
             Dll::Imm32 => &super::imm32::TABLES,
             Dll::Shlwapi => &super::shlwapi::TABLES,
             Dll::Uxtheme => &super::uxtheme::TABLES,
+            Dll::Wtsapi32 => &super::wtsapi32::TABLES,
+        }
+    }
+
+    /// 読み込んでいないこの DLL を名前で読み込んだ後の最後のエラー。Windows の wtsapi32 は初期化の途中で
+    /// ERROR_FILE_NOT_FOUND を残し (guest/wtsnotif.golden の load.error)、他は 0 (guest/dynamic.golden)。
+    ///
+    /// # 契約
+    /// - 後: wtsapi32 は ERROR_FILE_NOT_FOUND、他は ERROR_SUCCESS @test(sake::guests wtsnotif::the_default_host_matches_windows) @test(sake::guests dynamic::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn error_after_load(self) -> WinError {
+        match self {
+            Dll::Wtsapi32 => WinError::FILE_NOT_FOUND,
+            Dll::Advapi32 | Dll::Comctl32 | Dll::D3dx9 | Dll::Ddraw | Dll::Dinput8 | Dll::Dsound | Dll::Gdi32 | Dll::Imm32 | Dll::Kernel32 | Dll::Mpr | Dll::Msvfw32 | Dll::Ole32
+            | Dll::Oleaut32 | Dll::Sake | Dll::Shell32 | Dll::Shlwapi | Dll::User32 | Dll::Uxtheme | Dll::Version | Dll::Winmm | Dll::Ws2_32 => WinError::SUCCESS,
         }
     }
 
@@ -285,6 +304,7 @@ pub fn find(module: Dll, name: &str) -> Option<&'static Api> {
 pub static ORDINALS: &[(Dll, u16, &str)] = &[
     (Dll::Comctl32, 17, "InitCommonControls"),
     (Dll::Dsound, 1, "DirectSoundCreate"),
+    (Dll::Dsound, 2, "DirectSoundEnumerateA"),
     (Dll::Dsound, 11, "DirectSoundCreate8"),
     (Dll::Oleaut32, 418, "OleLoadPicture"),
     (Dll::Ws2_32, 111, "WSAGetLastError"),

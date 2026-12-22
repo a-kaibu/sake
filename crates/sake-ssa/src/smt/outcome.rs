@@ -16,9 +16,6 @@
 //!   番地と入力 (前の状態、読んだ値の二つの欄、メモリの相手の実効アドレス、EFLAGS) の未解釈の関数 (`xok`・`xst`・`xval`・`xw`・`xl0`・`xl1`)、待つ
 //!   確かめの成否は前の状態の未解釈の関数 `xwait`。同じ命令と入力なら同じ結果になることだけを置く。書く命令は、書くなら
 //!   書く番地の書き込みの成否も要る。
-//! - MMX の命令は x87 と同じ状態 `x87` を使う。成否 (待っている例外)・後の状態・返す値・書く値の二つの欄は、命令の番地と
-//!   入力 (前の状態、読んだメモリの二つの欄、読む汎用レジスタの値) の未解釈の関数 (`mok`・`mst`・`mval`・`ml0`・`ml1`)。メモリの相手は
-//!   配列から読み、配列へ書き、その番地の読み書きの成否も要る。
 
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -29,9 +26,8 @@ use sake_cpu::{Reg, Width};
 use super::{CHECK, Shape, expr, input_name};
 use sake_cpu::alu::DivideError;
 use sake_cpu::inst::Trap;
-use sake_cpu::inst::sse::Way;
 
-use crate::ir::{Arith, Block, Effect, Float, Input, MmxStep, Node, Value};
+use crate::ir::{Arith, Block, Effect, Float, Input, Node, Value};
 
 /// 浮動小数点の作用の種類の番号 (違う種類は違う番号、8 ビット)。
 ///
@@ -77,17 +73,6 @@ fn xmm_index(xmm: u8, lane: u8) -> String {
     alloc::format!("#b{:05b}", (u32::from(xmm & 7) << 2) | u32::from(lane & 3))
 }
 
-/// アクセスの向きの、成否の述語の名前の字。
-///
-/// # 契約
-/// - 後: 読むなら `r`、書くなら `w`
-const fn way_letter(way: Way) -> char {
-    match way {
-        Way::Load => 'r',
-        Way::Store => 'w',
-    }
-}
-
 /// 作用 `effect` が成功する条件の式 (アクセスは種類と幅の述語 `okr8` から `okw32`、例外は条件が 0)。
 ///
 /// # 契約
@@ -111,12 +96,6 @@ fn succeeds(p: char, k: usize, effect: Effect) -> String {
                 None => alloc::format!("{p}xok{k}"),
             };
         }
-        Effect::Mmx(step) => {
-            return match step.memory() {
-                Some((way, bytes)) => alloc::format!("(and {p}mok{k} (ok{}{} {p}{}))", way_letter(way), bytes.saturating_mul(8), step.addr.0),
-                None => alloc::format!("{p}mok{k}"),
-            };
-        }
     };
     alloc::format!("(ok{kind}{bits} {p}{})", addr.0)
 }
@@ -124,7 +103,7 @@ fn succeeds(p: char, k: usize, effect: Effect) -> String {
 /// 失敗した作用の種類の番号。
 ///
 /// # 契約
-/// - 後: 作用 `effect` の種類と幅の番号 (読み出し 0・書き込み 4 に、幅 8・16・32 で 1・2・3 を足す。広い読み出しは 32、広い書き込みは 64 にバイト数を足す。例外は 8 に例外の種類と値の組を 16 ビット左へずらして足す。浮動小数点の作用は 16 に種類の番号を 16 ビット左へずらして足す。x87 の待つ確かめは 128、x87 の命令の計算は 256、MMX の命令は 512。欄と XMM の欄の作用は失敗しないので 0)
+/// - 後: 作用 `effect` の種類と幅の番号 (読み出し 0・書き込み 4 に、幅 8・16・32 で 1・2・3 を足す。広い読み出しは 32、広い書き込みは 64 にバイト数を足す。例外は 8 に例外の種類と値の組を 16 ビット左へずらして足す。浮動小数点の作用は 16 に種類の番号を 16 ビット左へずらして足す。x87 の待つ確かめは 128、x87 の命令の計算は 256。欄と XMM の欄の作用は失敗しないので 0)
 ///
 /// 篩型で絞らない: 種類の番号は形ごとの定数の組み立てで、範囲は文書の約束
 #[flux_rs::spec(fn(Effect) -> u32)]
@@ -143,7 +122,6 @@ fn access_code(effect: Effect) -> u32 {
         Effect::Float(float) => 16 | (float_code(float) << 16),
         Effect::X87Wait => 128,
         Effect::X87(_) => 256,
-        Effect::Mmx(_) => 512,
         Effect::LoadLane { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } => 0,
     }
 }
@@ -160,10 +138,6 @@ const fn fault_addr(effect: Effect) -> Option<Value> {
             Some(_) => Some(step.addr),
             None => None,
         },
-        Effect::Mmx(step) => match step.memory() {
-            Some(_) => Some(step.addr),
-            None => None,
-        },
         Effect::LoadLane { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) | Effect::X87Wait => None,
     }
 }
@@ -171,10 +145,6 @@ const fn fault_addr(effect: Effect) -> Option<Value> {
 /// x87 の命令の計算の未解釈の関数 (名前と値の種類): 成否、後の状態、返す値、書くか、書く値の 32 ビットの欄 (下位から二つ)。入力は (命令の
 /// 番地、前の状態、読んだ値の二つの欄、メモリの相手の実効アドレス、EFLAGS)。
 const X87_FUNCTIONS: [(&str, &str); 6] = [("xok", "Bool"), ("xst", "(_ BitVec 32)"), ("xval", "(_ BitVec 32)"), ("xw", "Bool"), ("xl0", "(_ BitVec 32)"), ("xl1", "(_ BitVec 32)")];
-
-/// MMX の命令の未解釈の関数 (名前と値の種類): 待っている例外が無いか、後の状態、返す値、書く値の 32 ビットの欄 (下位から二つ)。入力は
-/// (命令の番地、前の状態、読んだメモリの二つの欄、読む汎用レジスタの値)。
-const MMX_FUNCTIONS: [(&str, &str); 5] = [("mok", "Bool"), ("mst", "(_ BitVec 32)"), ("mval", "(_ BitVec 32)"), ("ml0", "(_ BitVec 32)"), ("ml1", "(_ BitVec 32)")];
 
 /// 例外の番号 (違う例外は違う番号)。
 ///
@@ -294,11 +264,7 @@ fn define(out: &mut String, p: char, block: &Block) -> Result<(), Shape> {
                 writeln!(out, "(define-fun {p}l{k} () (_ BitVec 32) {p}xval{k})").map_err(fmt)?;
             }
         }
-        if let Effect::Mmx(step) = *effect {
-            mmx_definitions(out, p, k, (&m, &f), step).map_err(fmt)?;
-        }
         let x87 = match *effect {
-            Effect::Mmx(_) => alloc::format!("{p}mst{k}"),
             Effect::X87(_) => alloc::format!("{p}xst{k}"),
             Effect::Load { .. } | Effect::Store { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) | Effect::X87Wait => f.clone(),
         };
@@ -364,7 +330,6 @@ fn define(out: &mut String, p: char, block: &Block) -> Result<(), Shape> {
                 }
                 None => (m, x, mx),
             },
-            Effect::Mmx(step) => (mmx_memory(p, k, m, step), x, mx),
         };
         writeln!(out, "(define-fun {p}m{next} () (Array (_ BitVec 32) (_ BitVec 8)) {memory})\n(define-fun {p}x{next} () (Array (_ BitVec 5) (_ BitVec 32)) {xmm})\n(define-fun {p}mx{next} () (_ BitVec 32) {control})\n(define-fun {p}f{next} () (_ BitVec 32) {x87})").map_err(fmt)?;
     }
@@ -384,51 +349,6 @@ fn define(out: &mut String, p: char, block: &Block) -> Result<(), Shape> {
     }
     writeln!(out, "(define-fun {p}fault () (_ BitVec 32) {addr})\n(define-fun {p}access () (_ BitVec 32) {code})").map_err(fmt)?;
     Ok(())
-}
-
-/// 作用 `k` の MMX の命令 `step` の未解釈の関数の値を、名前の頭 `p` で `out` の末尾へ書く (`m`・`f` は作用の前のメモリと x87 の状態の
-/// 名前)。
-///
-/// # 契約
-/// - 拒む: `out` へ書けなければ、その誤り
-/// - 後: 成否・後の x87 の状態・結果の値・書く値の欄の定義を、命令の番地・x87 の状態・読むメモリの相手・汎用レジスタの値の関数として `out` の末尾へ書く @test(outcome_finds_a_wrong_mmx_transformation)
-/// - 変える: out
-/// - 失敗: 変えうる out — 途中まで書いた問い。outcome は失敗のとき問いを捨てる
-///
-/// 篩型で絞らない: 番号はどの値でも (SMT の文を書くだけ)
-#[flux_rs::spec(fn(&mut String, char, usize, (&str, &str), MmxStep) -> core::fmt::Result)]
-fn mmx_definitions(out: &mut String, p: char, k: usize, (m, f): (&str, &str), step: MmxStep) -> core::fmt::Result {
-    let addr = alloc::format!("{p}{}", step.addr.0);
-    let zero = || String::from("#x00000000");
-    // 読むメモリの相手の二つの欄 (2・4 バイトなら二つ目は 0)。
-    let (low, high) = match step.memory() {
-        Some((Way::Load, 2)) => (read(m, &addr, Width::W16), zero()),
-        Some((Way::Load, 8)) => (read(m, &addr, Width::W32), read(m, &alloc::format!("(bvadd {addr} #x00000004)"), Width::W32)),
-        Some((Way::Load, _)) => (read(m, &addr, Width::W32), zero()),
-        Some((Way::Store, _)) | None => (zero(), zero()),
-    };
-    let args = alloc::format!("#x{:08x} {f} {low} {high} {p}{}", step.at, step.value.0);
-    for (name, sort) in MMX_FUNCTIONS {
-        writeln!(out, "(define-fun {p}{name}{k} () {sort} ({name} {args}))")?;
-    }
-    if step.yields() {
-        writeln!(out, "(define-fun {p}l{k} () (_ BitVec 32) {p}mval{k})")?;
-    }
-    Ok(())
-}
-
-/// 作用 `k` の MMX の命令 `step` の後のメモリの配列の式 (`m` は前の配列)。
-///
-/// # 契約
-/// - 後: 書く命令なら、書く番地に [`mmx_definitions`] の書く値の欄 (4 バイトなら下位だけ) を置いた配列、書かない命令なら `m` @test(outcome_finds_a_wrong_mmx_transformation)
-///
-/// 篩型で絞らない: 番号はどの値でも (SMT の式を書くだけ)
-#[flux_rs::spec(fn(char, usize, String, MmxStep) -> String)]
-fn mmx_memory(p: char, k: usize, m: String, step: MmxStep) -> String {
-    let Some((Way::Store, bytes)) = step.memory() else { return m };
-    let addr = alloc::format!("{p}{}", step.addr.0);
-    let low = write(&m, &addr, &alloc::format!("{p}ml0{k}"), Width::W32);
-    if bytes == 8 { write(&low, &alloc::format!("(bvadd {addr} #x00000004)"), &alloc::format!("{p}ml1{k}"), Width::W32) } else { low }
 }
 
 /// 作用 `k` の SSE の浮動小数点の作用 `float` の未解釈の関数の値を、名前の頭 `p` で `out` の末尾へ書く (`x`・`mx` は作用の前の XMM と
@@ -511,9 +431,6 @@ pub fn outcome(a: &Block, b: &Block) -> Result<String, Shape> {
     out.push_str("(declare-const x87 (_ BitVec 32))\n(declare-fun xwait ((_ BitVec 32)) Bool)\n");
     for (name, sort) in X87_FUNCTIONS {
         out.push_str(&alloc::format!("(declare-fun {name} ((_ BitVec 32) (_ BitVec 32) (_ BitVec 32) (_ BitVec 32) (_ BitVec 32) (_ BitVec 32)) {sort})\n"));
-    }
-    for (name, sort) in MMX_FUNCTIONS {
-        out.push_str(&alloc::format!("(declare-fun {name} ((_ BitVec 32) (_ BitVec 32) (_ BitVec 32) (_ BitVec 32) (_ BitVec 32)) {sort})\n"));
     }
     define(&mut out, 'a', a)?;
     define(&mut out, 'b', b)?;

@@ -73,28 +73,13 @@ impl Tier<'_> {
         base.saturating_add(index)
     }
 
-    /// ブロックの入口で、浮動小数点と MMX の前提を確かめ、書く前に読むレジスタを局所変数へ読む。
-    ///
-    /// # 契約
-    /// - 後: `scalar` なら MXCSR、`reals` なら x87、MMX の命令があれば MMX の入口の命令を足す
-    /// - 変える: self
-    pub(in crate::tier) fn float_entry(&mut self, scalar: bool, reals: bool) {
-        if scalar {
-            self.load_fast_mxcsr();
-        }
-        if reals {
-            self.x87_entry();
-        }
-        self.mmx_entry();
-    }
-
     /// ブロックの入口で、状態の記憶の MXCSR が既定 ([`FAST_MXCSR`]) かを局所変数 `fast_mxcsr` へ置く。
     ///
     /// # 契約
     /// - 前: 浮動小数点の作用があるブロック (fast_mxcsr を宣言する) @caller
     /// - 後: MXCSR & FAST_MASK == FAST_MXCSR なら 1、でなければ 0 を fast_mxcsr へ置く命令を足す
     /// - 変える: self
-    fn load_fast_mxcsr(&mut self) {
+    pub(in crate::tier) fn load_fast_mxcsr(&mut self) {
         self.konst(0);
         self.op(Instruction::I32Load(at(abi::MXCSR, 2)));
         self.konst(FAST_MASK);

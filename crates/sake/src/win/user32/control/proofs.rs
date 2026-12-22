@@ -1,8 +1,5 @@
 //! システムのコントロールの規則の証明: クラスのアトム、ダイアログの符号、作り方の様式、位置の収め方、刻んだ線の大きさ。
 
-use super::super::dialog::template::ItemClass;
-use super::{Kind, SystemClass, clamp, created_size, plan};
-
 /// システムのクラスのアトムは互いに違い、ゲストのクラスの番号 (0xC000 から) と重ならない。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -87,3 +84,32 @@ fn user_control_etched_size() {
     assert_eq!(created_size(&Kind::EtchedStatic { vertical: true }, cx, cy), (2, cy.saturating_sub(2)));
     assert_eq!(created_size(&Kind::TextStatic, cx, cy), (cx, cy));
 }
+
+/// 子を作ると済む一度だけの準備: 棒は両方、RICHEDIT は SM_CXSIZE、Edit は WS_VSCROLL のときだけ SM_CXSIZE、他は無し。任意の様式。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_control_prepares() {
+    let style: u32 = kani::any();
+    let scrolled = if style & 0x0020_0000 != 0 { Prepares::Size } else { Prepares::Nothing };
+    assert_eq!(Kind::Progress { low: 0, high: 100, pos: 0 }.prepares(style), Prepares::SizeAndDialog);
+    assert_eq!(Kind::Edit { multiline: kani::any(), in_combo: kani::any() }.prepares(style), scrolled);
+    assert_eq!(Kind::PushButton { default: kani::any() }.prepares(style), Prepares::Nothing);
+    assert_eq!(Kind::TextStatic.prepares(style), Prepares::Nothing);
+    assert_eq!(Kind::FrameStatic.prepares(style), Prepares::Nothing);
+}
+
+/// マウスの引数の点は、下位と上位の 16 ビットを符号つきの x と y として、大きさの中かを決める。任意の引数と大きさ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_button_point() {
+    let (x, y): (i16, i16) = (kani::any(), kani::any());
+    let size: (u32, u32) = (kani::any(), kani::any());
+    let lparam = u32::from(y.cast_unsigned()) << 16 | u32::from(x.cast_unsigned());
+    let (x, y) = (i64::from(x), i64::from(y));
+    let inside = (0..i64::from(size.0)).contains(&x) && (0..i64::from(size.1)).contains(&y);
+    assert_eq!(super::button::point_inside(lparam, size), inside);
+}
+
+use super::super::dialog::template::ItemClass;
+use super::super::frame::dialog::Prepares;
+use super::{Kind, SystemClass, clamp, created_size, plan};

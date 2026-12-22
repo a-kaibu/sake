@@ -138,13 +138,33 @@ pub fn x87_program(rng: &mut Rng, count: usize) -> Vec<u8> {
     bytes
 }
 
-/// 無作為な MMX の命令一つ: 接頭辞の無い MMX の番号と CVTPI2PS・CVTPS2PI の命令 (6 回に 1 回は EMMS、メモリの相手は
-/// `[EBX + disp8]`)。
-fn mmx_instruction(rng: &mut Rng) -> Vec<u8> {
-    if rng.below(6) == 0 {
-        return vec![0x0F, 0x77];
+/// x87 と MMX の命令を混ぜた列 (MM レジスタが x87 のレジスタに重なることと、TOP・空きの印の移りを、最適化の段の x87 の
+/// 値の持ち方と行き来させる)。半分は [`x87_program`] の命令一つ、残りは [`mmx_run`] の命令一つか EMMS。
+pub fn mmx_program(rng: &mut Rng, count: usize) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    while bytes.len() < count.saturating_mul(4) && count > 0 {
+        if rng.chance() {
+            bytes.extend(x87_program(rng, 1));
+        } else if rng.below(6) == 0 {
+            bytes.extend([0x0F, 0x77]);
+        } else {
+            bytes.extend(mmx_run(rng, 1));
+        }
     }
-    loop {
+    bytes
+}
+
+/// MMX の命令だけが `count` 個続く列: 接頭辞の無い MMX の番号と CVTPI2PS・CVTPS2PI の命令、ときどき EMMS (メモリの相手は
+/// `[EBX + disp8]`)。
+pub fn mmx_run(rng: &mut Rng, count: usize) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    let mut made = 0usize;
+    while made < count {
+        if rng.below(32) == 0 {
+            bytes.extend([0x0F, 0x77]);
+            made = made.saturating_add(1);
+            continue;
+        }
         let opcode = match rng.below(4) {
             0 => rng.pick(&[0x2Au8, 0x2C, 0x2D, 0x6E, 0x6F, 0x7E, 0x7F, 0x70, 0x71, 0x72, 0x73, 0xC4, 0xC5, 0xD7, 0xE7]).unwrap_or(0x6F),
             1 => 0x60 | (rng.byte() & 0x0F),
@@ -159,76 +179,16 @@ fn mmx_instruction(rng: &mut Rng) -> Vec<u8> {
         } else {
             one.push(0xC0 | (reg << 3) | (rng.byte() & 7));
         }
-        one.push(if rng.chance() { rng.byte() } else { rng.byte() & 0x1F });
+        one.push(rng.byte());
         if let Ok(inst) = sake_cpu::decode::decode(&one, 0)
             && matches!(inst.op, sake_cpu::inst::Op::Mmx(_))
         {
             one.truncate(usize::from(inst.len));
-            return one;
-        }
-    }
-}
-
-/// x87 と MMX の命令を混ぜた列 (MM レジスタが x87 のレジスタに重なることと、TOP・空きの印の移りを、最適化の段の x87 と MMX の
-/// 値の持ち方と行き来させる)。半分は [`x87_program`] の命令一つ、残りは MMX の命令一つ。
-pub fn mmx_program(rng: &mut Rng, count: usize) -> Vec<u8> {
-    let mut bytes = Vec::new();
-    while bytes.len() < count.saturating_mul(4) && count > 0 {
-        let one = if rng.chance() { x87_program(rng, 1) } else { mmx_instruction(rng) };
-        bytes.extend(one);
-    }
-    bytes
-}
-
-/// 持ち上げる MMX の命令だけを `count` 個並べた列 (ときどき EFLAGS を変える CMP EAX, ECX を挟む)。
-pub fn mmx_run(rng: &mut Rng, count: usize) -> Vec<u8> {
-    let mut bytes = Vec::new();
-    let mut placed = 0usize;
-    while placed < count {
-        if rng.below(12) == 0 {
-            bytes.extend([0x39, 0xC8]);
-            continue;
-        }
-        let one = mmx_instruction(rng);
-        // XMM に触れる変換 (0x2A・0x2C・0x2D) と MASKMOVQ (0xF7) は持ち上げない。
-        if one.get(1).is_some_and(|opcode| !matches!(opcode, 0x2A | 0x2C | 0x2D | 0xF7)) {
             bytes.extend(one);
-            placed = placed.saturating_add(1);
+            made = made.saturating_add(1);
         }
     }
     bytes
-}
-
-/// MM の試験の 64 ビットの値: 欄の幅の端の値 (0・1・最大・最小) の並び、小さなシフトの量、無作為なビット。
-fn packed_bits(rng: &mut Rng) -> u64 {
-    match rng.below(4) {
-        0 => rng.next(),
-        1 => rng.next() & 0x3F,
-        _ => {
-            let mut value = 0u64;
-            for _ in 0..4 {
-                let lane = rng.pick(&[0u16, 1, 0x7F, 0x80, 0xFF, 0x7FFF, 0x8000, 0x8001, 0xFFFF, 0x0100]).unwrap_or(0);
-                value = (value << 16) | u64::from(if rng.below(3) == 0 { rng.half() } else { lane });
-            }
-            value
-        }
-    }
-}
-
-/// MMX の試験の入口の状態: [`x87_entry`] の状態のうち、`[EBX - 128, EBX + 128)` に [`packed_bits`] の値を置き、4 回に 3 回は
-/// 全てのレジスタを MMX の命令の後の形 (仮数が [`packed_bits`] の値、符号と指数が全て 1) にする。残りは x87 の値のまま
-/// (倍精度のビットで受け渡す値を MMX の命令が読む)。
-pub fn mmx_entry(rng: &mut Rng, ram: &mut Ram, code: &[u8]) -> Cpu {
-    let mut cpu = x87_entry(rng, ram, code);
-    fill_near_ebx(rng, ram, &cpu, packed_bits);
-    if rng.below(4) != 0 {
-        let mut parts = cpu.fpu.parts();
-        for reg in &mut parts.regs {
-            *reg = F80 { significand: packed_bits(rng), sign_exponent: 0xFFFF };
-        }
-        cpu.fpu.set_parts(parts);
-    }
-    cpu
 }
 
 /// x87 のレジスタに置く値: 多くは 64 ビットの浮動小数点数で正確に表せる値 ([`float_bits`] の 0・無限大・NaN・非正規化数を
@@ -288,5 +248,22 @@ pub fn x87_entry(rng: &mut Rng, ram: &mut Ram, code: &[u8]) -> Cpu {
     let mut fpu = Fpu::INIT;
     fpu.set_parts(Parts { regs, empty, top, status, control, last_ip: rng.word() });
     cpu.fpu = fpu;
+    cpu
+}
+
+/// MMX の試験の入口の状態: [`x87_entry`] の状態を、4 回に 3 回は MM レジスタが飽和・符号・シフトの量の境の値を持つ MMX の状態
+/// (そのうち 4 回に 1 回は EMMS の後) にする。
+pub fn mmx_entry(rng: &mut Rng, ram: &mut Ram, code: &[u8]) -> Cpu {
+    let mut cpu = x87_entry(rng, ram, code);
+    if rng.below(4) == 0 {
+        return cpu;
+    }
+    for reg in 0..8 {
+        let edges = [rng.next(), rng.next(), 0, u64::MAX, 0x8000_7FFF_0001_FFFF, 0x80FF_7F01_0080_00FF, u64::from(rng.byte() & 0x3F), u64::from(rng.byte())];
+        cpu.fpu.enter_mmx().set(reg, rng.pick(&edges).unwrap_or(0));
+    }
+    if rng.below(4) == 0 {
+        cpu.fpu.leave_mmx();
+    }
     cpu
 }

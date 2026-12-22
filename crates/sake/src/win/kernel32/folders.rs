@@ -8,7 +8,6 @@
 
 pub(super) mod security;
 
-pub(super) use self::security::plain_security;
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
@@ -21,7 +20,8 @@ use crate::guest::Va;
 use crate::host::{Change, Create, HostPath, OpenHow, StorageError};
 use crate::text::{Wide, Wtf8};
 use crate::win::ctx::{Capacity, Ctx};
-use crate::win::kernel32::Kernel32;
+use crate::svc::watches::Kinds;
+use crate::win::kernel32::{Kernel32, notify};
 use crate::svc::attributes::{self, Attributes, Marks};
 
 /// ディレクトリとファイルを作る・消す関数と、名前を調べる関数。
@@ -310,8 +310,15 @@ fn change(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: 
     }
     match ctx.env().host.change(&path, change) {
         Ok(()) => {
-            if matches!(change, Change::RemoveFile | Change::RemoveDirectory) {
-                ctx.parts().1.files.unmark(&path.folded());
+            let folded = path.folded();
+            let (_, core, env) = ctx.parts();
+            match change {
+                Change::CreateDirectory => notify::created(core, env, &folded, Kinds::DIR_NAME, Kinds::NONE)?,
+                Change::CreateTree => return Err(state("システムのディレクトリの列を作る変更を API が求めた")),
+                Change::RemoveFile | Change::RemoveDirectory => {
+                    core.files.unmark(&folded);
+                    notify::removed(core, env, &folded, if matches!(change, Change::RemoveFile) { Kind::File } else { Kind::Directory })?;
+                }
             }
             Ok(Reply::Return(TRUE))
         }
@@ -332,7 +339,7 @@ fn change(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: 
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
 fn create_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, security): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "CreateDirectoryA";
-    plain_security(ctx, API, security)?;
+    security::plain_security(ctx, API, security)?;
     change(ctx, API, name, Chars::Ansi, Change::CreateDirectory)
 }
 
@@ -346,7 +353,7 @@ fn create_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, security): (u32, u
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
 fn create_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, security): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "CreateDirectoryW";
-    plain_security(ctx, API, security)?;
+    security::plain_security(ctx, API, security)?;
     change(ctx, API, name, Chars::Wide, Change::CreateDirectory)
 }
 

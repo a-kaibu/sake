@@ -37,9 +37,9 @@ mod effect;
 mod entry;
 mod lazy;
 mod layout;
-mod mmx;
 mod round;
 mod store;
+mod mmx;
 mod x87;
 mod xmm;
 
@@ -628,7 +628,8 @@ pub(crate) fn module_with_exits(head: &Head, block: &Block, compact_exits: bool)
         Some(Node::Input(_) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Wide(..)) | None => true,
     };
     // x87 は、周の終わりのスタックの形が入口と同じときだけ周を繰り返す。
-    let x87_plan = x87::plan(block, loops);
+    let mmx_plan = mmx::Plan::new(block);
+    let x87_plan = x87::plan(block, loops, mmx_plan.any);
     let loops = x87_plan.loopable;
     // 読み書きが二つ以上か、読み書きのある周を繰り返しうるなら、表の先頭と領域の先頭を入口で一度だけ読む
     // (繰り返さない一つの読み書きなら読む回数は同じ)。
@@ -641,7 +642,7 @@ pub(crate) fn module_with_exits(head: &Head, block: &Block, compact_exits: bool)
     let mut order: Vec<usize> = (0..block.nodes.len()).filter(|at| main.get(*at).copied().unwrap_or(false)).collect();
     order.sort_by_key(|at| times.get(*at).copied().unwrap_or(u32::MAX));
     let code = Body::with_capacity(block.nodes.len().saturating_mul(16));
-    let Layout { has_floats, i32_locals, floats, fast_mxcsr, xmm: plan, x87: x87_locals, x87_wides, x87_reals, mmx: mmx_plan, vectors } = Layout::new(block, values, &x87_plan);
+    let Layout { has_floats, i32_locals, floats, fast_mxcsr, xmm: plan, x87: x87_locals, mmx: mmx_plan, vectors, x87_wides, x87_reals } = Layout::new(block, values, &x87_plan, mmx_plan);
     let mut tier =
         Tier { block, compact_exits, code, done: alloc_flags(block.nodes.len()), order, next: 0, need: Vec::new(), inline, status, chain: head.chain(), entry, kept: [false; 8], flags: head.flags(), loop_full, loops, loop_flags: flags_write(block, &last), loop_a, loop_b, bases, floats, fast_mxcsr, xmm: plan, xmm_dirty: 0, xmm_known: [None; xmm::HALVES], xmm_i32_origin: 0, mxcsr_checked: false, vec_valid: 0, vec_known: [None; 8], vec_stale: 0, x87: x87::State::new(x87_plan, x87_locals), mmx: mmx::State::new(mmx_plan) };
     // 周を繰り返さないブロックでは、記憶のレジスタはどの抜け道でも入口の値なので、入口の値のままの欄は書かない。
@@ -671,7 +672,11 @@ pub(crate) fn module_with_exits(head: &Head, block: &Block, compact_exits: bool)
     tier.load_halves();
     tier.materialize_entry(need);
     crate::fast::load_bases(&mut tier.code, bases);
-    tier.float_entry(has_floats, x87_plan.any);
+    if has_floats {
+        tier.load_fast_mxcsr();
+    }
+    tier.x87_entry();
+    tier.mmx_entry();
     // 周を繰り返すなら、どの抜け道でも前の周が書いた半分を書き戻す。
     if loops {
         tier.xmm_dirty = tier.xmm.written;

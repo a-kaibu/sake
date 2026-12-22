@@ -403,7 +403,6 @@ pub fn ssa_census(block: &Block) -> SsaCensus {
                 let [low, high] = step.src;
                 format!("effect {k}: x87 {:?} src v{} v{} at v{} flags v{}\n", step.op, low.0, high.0, step.addr.0, step.flags.0)
             }
-            Effect::Mmx(step) => format!("effect {k}: mmx {:?} at v{} value v{}\n", step.op, step.addr.0, step.value.0),
         };
         census.listing.push_str(&text);
     }

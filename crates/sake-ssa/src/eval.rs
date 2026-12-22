@@ -13,14 +13,12 @@ use alloc::vec::Vec;
 
 use sake_cpu::exec::{Bus, MemFault, fetch_decode};
 use sake_cpu::inst::Trap;
-use sake_cpu::inst::sse::Way;
 use sake_cpu::fpu::Fpu;
 use sake_cpu::sse::Sse;
 use sake_cpu::{Cpu, Flags, Reg, Width};
 
-use crate::ir::{Block, Effect, Float, Input, Node, State, Value};
+use crate::ir::{Block, Effect, Float, Input, Node, State, Unit, Value};
 
-mod mmx;
 mod x87;
 
 /// 命令が完了しなかった理由。
@@ -187,12 +185,10 @@ fn quad(low: u32, high: u32) -> u64 {
 struct X87State {
     /// 完了した命令の後の状態。
     now: Fpu,
-    /// この命令の x87 か MMX の作用が作った状態。
+    /// この命令の x87 の作用が作った状態。
     pending: Option<Fpu>,
-    /// この命令の x87 か MMX の作用がメモリへ書いた番地とバイト数。
+    /// この命令の x87 の作用がメモリへ書いた番地とバイト数。
     stored: Option<(u32, usize)>,
-    /// 止まった MMX の命令が残した状態 (メモリへ書けなければ TOP が 0)。
-    faulted: Option<Fpu>,
 }
 
 /// 作用を行う。読み出しなら読んだ値。
@@ -200,8 +196,8 @@ struct X87State {
 /// # 契約
 /// - 拒む: 番地か値の番号がブロックの外なら `Broken` (eval_watched が先に確かめた約束の後なので、内部の不変条件の違反)
 /// - 後: 作用 `effect` を `bus` と SSE の状態 `sse`・x87 の状態 `x87` で行った結果 (読み出し・XMM の欄・整数への変換・値を返す x87 の命令なら値、他の成功は 0、Bus の失敗か起きた例外)
-/// - 変える: bus, sse, wide, x87.pending, x87.stored, x87.faulted
-/// - 失敗: 変えうる sse, wide, x87.faulted — 広い読み出しの途中で失敗すると読めたバイトが残る。止まった MMX の命令が残した状態は faulted に入る。#XM では MXCSR の例外のフラグが立つ (参照実行器と同じ)。他は何も変えない
+/// - 変える: bus, sse, wide, x87
+/// - 失敗: 変えうる sse, wide, x87.now — 広い読み出しの途中で失敗すると読めたバイトが残る。#XM では MXCSR の例外のフラグが立つ (参照実行器と同じ)。メモリへ書けなかった MMX の命令は TOP を 0 にする。他は何も変えない
 ///
 /// 篩型で絞らない: 作用はどの値でも (約束を外で確かめた後で、読み書きは Bus が拒む)
 #[flux_rs::spec(fn<B>(&Machine, &mut B, &mut Sse, &mut X87State, &mut [u8; 16], Effect) -> Result<Result<u32, Fault>, Refused>)]
@@ -275,6 +271,10 @@ fn perform<B: Bus>(machine: &Machine<'_>, bus: &mut B, sse: &mut Sse, x87: &mut 
                     if !data.is_empty()
                         && let Err(fault) = bus.store(addr, data)
                     {
+                        // 書けなかった MMX の命令は TOP だけを 0 にする (参照実行器の StoreFault::Top)。
+                        if matches!(step.op, Unit::Mmx(_)) {
+                            x87.now.clear_top();
+                        }
                         return Ok(Err(Fault::Memory(fault)));
                     }
                     x87.stored = (!data.is_empty()).then_some((addr, data.len()));
@@ -282,23 +282,6 @@ fn perform<B: Bus>(machine: &Machine<'_>, bus: &mut B, sse: &mut Sse, x87: &mut 
                     Ok(computed.value)
                 }
                 Err(trap) => Err(Fault::Trap(trap)),
-            }
-        }
-        Effect::Mmx(step) => {
-            let addr = machine.value(step.addr)?;
-            match mmx::run(bus, step, &machine.entry, x87.now, addr, machine.value(step.value)?).map_err(|()| BROKEN)? {
-                Ok((fpu, value)) => {
-                    x87.stored = match step.memory() {
-                        Some((Way::Store, bytes)) => Some((addr, usize::try_from(bytes).map_err(|_| BROKEN)?)),
-                        Some((Way::Load, _)) | None => None,
-                    };
-                    x87.pending = Some(fpu);
-                    Ok(value)
-                }
-                Err((fault, fpu)) => {
-                    x87.faulted = Some(fpu);
-                    Err(fault)
-                }
             }
         }
     })
@@ -354,7 +337,7 @@ pub fn eval_watched<B: Bus>(block: &Block, cpu: &Cpu, bus: &mut B, rewritten: im
     };
     let mut now = *cpu;
     let mut sse = cpu.sse;
-    let mut x87 = X87State { now: cpu.fpu, pending: None, stored: None, faulted: None };
+    let mut x87 = X87State { now: cpu.fpu, pending: None, stored: None };
     let mut wide = [0u8; 16];
     for (done, step) in block.steps.iter().enumerate() {
         let mut changed = false;
@@ -366,7 +349,7 @@ pub fn eval_watched<B: Bus>(block: &Block, cpu: &Cpu, bus: &mut B, rewritten: im
                 Ok(value) => *machine.loaded.get_mut(at).ok_or(BROKEN)? = value,
                 Err(Fault::Memory(fault)) => {
                     let fault = fetch_decode(bus, now.eip).map_or(fault, |inst| fault.reported_for(inst.op));
-                    return Ok(Ran { steps: done, cpu: Cpu { fpu: x87.faulted.unwrap_or(x87.now), ..now }, fault: Some(Fault::Memory(fault)), rewritten: false });
+                    return Ok(Ran { steps: done, cpu: Cpu { fpu: x87.now, ..now }, fault: Some(Fault::Memory(fault)), rewritten: false });
                 }
                 // #XM は MXCSR の例外のフラグを残す (命令の中で書く作用は止まりうる作用より後なので、XMM は命令の前のまま)。
                 Err(Fault::Trap(trap @ Trap::SimdError(_))) => return Ok(Ran { steps: done, cpu: Cpu { sse, ..now }, fault: Some(Fault::Trap(trap)), rewritten: false }),
@@ -375,7 +358,7 @@ pub fn eval_watched<B: Bus>(block: &Block, cpu: &Cpu, bus: &mut B, rewritten: im
             let written = match effect {
                 Effect::Store { width, addr, value: _ } => Some((addr, bytes(width))),
                 Effect::StoreWide { addr, chunk } => Some((addr, usize::try_from(chunk.span().bytes()).map_err(|_| BROKEN)?)),
-                Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) | Effect::X87Wait | Effect::X87(_) | Effect::Mmx(_) => None,
+                Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) | Effect::X87Wait | Effect::X87(_) => None,
             };
             if let Some((addr, len)) = written {
                 changed = changed || overlaps(block, machine.value(addr)?, len) || rewritten(bus);

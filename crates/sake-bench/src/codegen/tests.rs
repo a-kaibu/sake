@@ -115,13 +115,13 @@ fn counted_only(program: fn(&mut sake_harness::Rng, usize) -> Vec<u8>, wanted: f
 /// 最適化の段が x87 の命令の列に作る命令は、どれも種類の分かる命令 (無作為な x87 の命令の列で、種類の分からない命令が無い)。
 #[test]
 fn x87_blocks_use_only_counted_operators() {
-    let x87 = counted_only(sake_harness::x87_program, |effect| matches!(effect, sake_ssa::ir::Effect::X87(_)));
+    let x87 = counted_only(sake_harness::x87_program, |effect| matches!(effect, sake_ssa::ir::Effect::X87(step) if matches!(step.op, sake_ssa::ir::Unit::X87(_))));
     assert!(x87 > 2000, "x87 の命令が {x87} 個しか無い");
 }
 
 /// 最適化の段が MMX の命令の列に作る命令は、どれも種類の分かる命令 (無作為な MMX の命令の列で、種類の分からない命令が無い)。
 #[test]
 fn mmx_blocks_use_only_counted_operators() {
-    let mmx = counted_only(sake_harness::mmx_run, |effect| matches!(effect, sake_ssa::ir::Effect::Mmx(_)));
+    let mmx = counted_only(sake_harness::mmx_run, |effect| matches!(effect, sake_ssa::ir::Effect::X87(step) if matches!(step.op, sake_ssa::ir::Unit::Mmx(_))));
     assert!(mmx > 2000, "MMX の命令が {mmx} 個しか無い");
 }

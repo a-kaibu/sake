@@ -1,122 +1,100 @@
-//! 最適化の段の MMX の命令 ([`Effect::Mmx`](sake_ssa::ir::Effect::Mmx)): MM は v128 の局所変数の下位 64 ビット
-//! ([`crate::tier::mmx`])。
-//!
-//! 欄ごとの計算は同じ幅の Wasm の SIMD の命令がそのまま下位の欄を正しく計算する。欄の位置を移す計算 (並べる・詰める・
-//! 広げて掛ける) は、二つのオペランドの下位 64 ビットだけを読む形を選ぶ。
+//! 最適化の段の MMX の命令 ([`Unit::Mmx`](sake_ssa::ir::Unit::Mmx)): MM レジスタの v128 の局所変数 ([`crate::tier::mmx`]) の
+//! 下の 64 ビットで計算する。上の 64 ビットは決まらないので、上の欄が結果の下に混ざる命令は使わない。
 
 use sake_cpu::Width;
 use sake_cpu::inst::Place;
 use sake_cpu::inst::mmx::{Mm, MmCount, Mmx};
 use sake_cpu::inst::sse::{Bits, Int, Lane, Mix, Shift, Way};
-use sake_ssa::ir::{MmxStep, Step, Value};
+use sake_ssa::ir::{LiftedMmx, Step, X87Step};
 use wasm_encoder::Instruction;
 
-use super::super::mmx::{Fixed, fixed};
-use super::super::{Tier, local};
-use crate::abi::{self, Code, Import};
+use super::super::Tier;
+use super::x87::Bytes;
+use crate::abi::{self, Code};
 use crate::emit::at;
-use crate::fast::{Access, Low};
 
-/// 二つの v128 の下位 64 ビットを交互に並べるバイトの番号 (欄の幅 `bytes`。0 から 15 が一つ目、16 から 31 が二つ目)。
+/// 二つの v128 (一つ目、二つ目の順に積んである) から一つの v128 を作る命令の列。無ければ、その幅の命令は x86 に無い。
+type Pair = Option<&'static [Instruction<'static>]>;
+
+/// 16 ビットの欄の積の上位を下の 64 ビットへ集める並べ替え (4 つの 32 ビットの積の上の 16 ビット)。
+const HIGH_WORDS: Instruction<'static> = Instruction::I8x16Shuffle([2, 3, 6, 7, 10, 11, 14, 15, 2, 3, 6, 7, 10, 11, 14, 15]);
+/// 二つの v128 の下の 64 ビットを並べる (飽和して詰める命令の前)。
+const JOIN: Instruction<'static> = Instruction::I8x16Shuffle([0, 1, 2, 3, 4, 5, 6, 7, 16, 17, 18, 19, 20, 21, 22, 23]);
+
+/// 欄ごとの整数の演算 `op` (欄の幅 `lane`) の命令の列。
 ///
 /// # 契約
-/// - 後: 欄 2i が一つ目の欄 i、欄 2i + 1 が二つ目の欄 i になる並び (幅 1・2・4 は PUNPCKL、幅 8 は二つの下位 64 ビットを続けた並び) @test(mmx_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
-///
-/// 篩型で絞らない: 番号は 32 未満 (幅が 8 以下のとき)
-#[flux_rs::spec(fn(u8) -> [u8; 16])]
-fn interleaved(bytes: u8) -> [u8; 16] {
-    let mut order = [0u8; 16];
-    for (at, slot) in (0u8..).zip(&mut order) {
-        let (lane, within) = (at.checked_div(bytes).unwrap_or(0), at.checked_rem(bytes).unwrap_or(0));
-        *slot = (lane >> 1).saturating_mul(bytes).saturating_add(within).saturating_add(if lane & 1 == 0 { 0 } else { 16 });
-    }
-    order
-}
-
-/// 上位 64 ビットを下位へ移すバイトの番号。
-const UPPER: [u8; 16] = [8, 9, 10, 11, 12, 13, 14, 15, 8, 9, 10, 11, 12, 13, 14, 15];
-/// 四つの 32 ビットの欄の上位 16 ビットを下位 64 ビットへ集めるバイトの番号。
-const HIGH_WORDS: [u8; 16] = [2, 3, 6, 7, 10, 11, 14, 15, 2, 3, 6, 7, 10, 11, 14, 15];
-
-/// 欄の幅のバイト数。
-///
-/// # 契約
-/// - 後: 1・2・4・8
-#[flux_rs::spec(fn(Lane) -> u8{v: v == 1 || v == 2 || v == 4 || v == 8})]
-const fn width(lane: Lane) -> u8 {
-    match lane {
-        Lane::B => 1,
-        Lane::W => 2,
-        Lane::D => 4,
-        Lane::Q => 8,
-    }
-}
-
-/// 即値 `order` で 16 ビットの欄を選ぶ PSHUFW のバイトの番号 (上位 64 ビットはそのまま)。
-///
-/// # 契約
-/// - 後: 欄 i (0 から 3) が欄 (order >> 2i) & 3 @test(mmx_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
-///
-/// 篩型で絞らない: 即値はどの値でも (2 ビットずつ読む)
-#[flux_rs::spec(fn(u8) -> [u8; 16])]
-fn picked(order: u8) -> [u8; 16] {
-    let mut bytes = [0u8, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
-    for (at, slot) in (0u32..8).zip(&mut bytes) {
-        let from = (order >> ((at >> 1) << 1)) & 3;
-        *slot = (from << 1) | u8::from(at & 1 != 0);
-    }
-    bytes
-}
-
-/// 欄ごとの整数の演算が Wasm の一つの命令なら、その命令 (一つ目、二つ目の順に積む)。
-///
-/// # 契約
-/// - 拒む: PMULHW・PMULHUW (上位の半分を集める) と、持ち上げない演算と幅の組なら `None`
-/// - 後: 幅 `lane` の欄ごとに演算 `op` をする命令 @test(mmx_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
-const fn single(op: Int, lane: Lane) -> Option<Instruction<'static>> {
+/// - 拒む: x86 の MMX に無い幅の組なら `None`
+/// - 後: 下の 64 ビットの各欄が参照実行器の lanes::int と同じ値になる命令の列 @test(every_mmx_instruction_is_computed_in_the_optimizing_tier)
+const fn int(op: Int, lane: Lane) -> Pair {
+    use Instruction as I;
     Some(match (op, lane) {
-        (Int::Add, Lane::B) => Instruction::I8x16Add,
-        (Int::Add, Lane::W) => Instruction::I16x8Add,
-        (Int::Add, Lane::D) => Instruction::I32x4Add,
-        (Int::Add, Lane::Q) => Instruction::I64x2Add,
-        (Int::Sub, Lane::B) => Instruction::I8x16Sub,
-        (Int::Sub, Lane::W) => Instruction::I16x8Sub,
-        (Int::Sub, Lane::D) => Instruction::I32x4Sub,
-        (Int::Sub, Lane::Q) => Instruction::I64x2Sub,
-        (Int::AddSigned, Lane::B) => Instruction::I8x16AddSatS,
-        (Int::AddSigned, Lane::W) => Instruction::I16x8AddSatS,
-        (Int::AddUnsigned, Lane::B) => Instruction::I8x16AddSatU,
-        (Int::AddUnsigned, Lane::W) => Instruction::I16x8AddSatU,
-        (Int::SubSigned, Lane::B) => Instruction::I8x16SubSatS,
-        (Int::SubSigned, Lane::W) => Instruction::I16x8SubSatS,
-        (Int::SubUnsigned, Lane::B) => Instruction::I8x16SubSatU,
-        (Int::SubUnsigned, Lane::W) => Instruction::I16x8SubSatU,
-        (Int::Equal, Lane::B) => Instruction::I8x16Eq,
-        (Int::Equal, Lane::W) => Instruction::I16x8Eq,
-        (Int::Equal, Lane::D) => Instruction::I32x4Eq,
-        (Int::Greater, Lane::B) => Instruction::I8x16GtS,
-        (Int::Greater, Lane::W) => Instruction::I16x8GtS,
-        (Int::Greater, Lane::D) => Instruction::I32x4GtS,
-        (Int::MulLow, Lane::W) => Instruction::I16x8Mul,
-        (Int::Average, Lane::B) => Instruction::I8x16AvgrU,
-        (Int::Average, Lane::W) => Instruction::I16x8AvgrU,
-        (Int::MinUnsigned, Lane::B) => Instruction::I8x16MinU,
-        (Int::MaxUnsigned, Lane::B) => Instruction::I8x16MaxU,
-        (Int::MinSigned, Lane::W) => Instruction::I16x8MinS,
-        (Int::MaxSigned, Lane::W) => Instruction::I16x8MaxS,
-        (Int::MulHigh | Int::MulHighUnsigned, _)
-        | (Int::AddSigned | Int::AddUnsigned | Int::SubSigned | Int::SubUnsigned | Int::Average, Lane::D | Lane::Q)
+        (Int::Add, Lane::B) => &[I::I8x16Add],
+        (Int::Add, Lane::W) => &[I::I16x8Add],
+        (Int::Add, Lane::D) => &[I::I32x4Add],
+        (Int::Add, Lane::Q) => &[I::I64x2Add],
+        (Int::Sub, Lane::B) => &[I::I8x16Sub],
+        (Int::Sub, Lane::W) => &[I::I16x8Sub],
+        (Int::Sub, Lane::D) => &[I::I32x4Sub],
+        (Int::Sub, Lane::Q) => &[I::I64x2Sub],
+        (Int::AddSigned, Lane::B) => &[I::I8x16AddSatS],
+        (Int::AddSigned, Lane::W) => &[I::I16x8AddSatS],
+        (Int::AddUnsigned, Lane::B) => &[I::I8x16AddSatU],
+        (Int::AddUnsigned, Lane::W) => &[I::I16x8AddSatU],
+        (Int::SubSigned, Lane::B) => &[I::I8x16SubSatS],
+        (Int::SubSigned, Lane::W) => &[I::I16x8SubSatS],
+        (Int::SubUnsigned, Lane::B) => &[I::I8x16SubSatU],
+        (Int::SubUnsigned, Lane::W) => &[I::I16x8SubSatU],
+        (Int::Equal, Lane::B) => &[I::I8x16Eq],
+        (Int::Equal, Lane::W) => &[I::I16x8Eq],
+        (Int::Equal, Lane::D) => &[I::I32x4Eq],
+        (Int::Greater, Lane::B) => &[I::I8x16GtS],
+        (Int::Greater, Lane::W) => &[I::I16x8GtS],
+        (Int::Greater, Lane::D) => &[I::I32x4GtS],
+        (Int::MulLow, Lane::W) => &[I::I16x8Mul],
+        (Int::MulHigh, Lane::W) => &[I::I32x4ExtMulLowI16x8S, I::V128Const(0), HIGH_WORDS],
+        (Int::MulHighUnsigned, Lane::W) => &[I::I32x4ExtMulLowI16x8U, I::V128Const(0), HIGH_WORDS],
+        (Int::Average, Lane::B) => &[I::I8x16AvgrU],
+        (Int::Average, Lane::W) => &[I::I16x8AvgrU],
+        (Int::MinUnsigned, Lane::B) => &[I::I8x16MinU],
+        (Int::MaxUnsigned, Lane::B) => &[I::I8x16MaxU],
+        (Int::MinSigned, Lane::W) => &[I::I16x8MinS],
+        (Int::MaxSigned, Lane::W) => &[I::I16x8MaxS],
+        (Int::AddSigned | Int::AddUnsigned | Int::SubSigned | Int::SubUnsigned | Int::Average, Lane::D | Lane::Q)
         | (Int::Equal | Int::Greater, Lane::Q)
-        | (Int::MulLow | Int::MinSigned | Int::MaxSigned, Lane::B | Lane::D | Lane::Q)
+        | (Int::MulLow | Int::MulHigh | Int::MulHighUnsigned | Int::MinSigned | Int::MaxSigned, Lane::B | Lane::D | Lane::Q)
         | (Int::MinUnsigned | Int::MaxUnsigned, Lane::W | Lane::D | Lane::Q) => return None,
     })
 }
 
-/// 欄ごとのシフトの Wasm の命令 (ずらす値、量の i32 の順に積む。量は欄の幅で割った余りになる)。
+/// 並べ替える・混ぜる・詰める演算 `op` の命令の列。
 ///
 /// # 契約
-/// - 後: 向き `op`・幅 `lane` の欄ごとのシフト
-const fn shifted(op: Shift, lane: Lane) -> Instruction<'static> {
+/// - 拒む: x86 の MMX に無い幅の組なら `None`
+/// - 後: 下の 64 ビットが参照実行器の lanes::mix (64 ビットの幅) と同じ値になる命令の列 @test(every_mmx_instruction_is_computed_in_the_optimizing_tier)
+const fn mix(op: Mix) -> Pair {
+    use Instruction as I;
+    Some(match op {
+        Mix::UnpackLow(Lane::B) => &[I::I8x16Shuffle([0, 16, 1, 17, 2, 18, 3, 19, 0, 16, 1, 17, 2, 18, 3, 19])],
+        Mix::UnpackLow(Lane::W) => &[I::I8x16Shuffle([0, 1, 16, 17, 2, 3, 18, 19, 0, 1, 16, 17, 2, 3, 18, 19])],
+        Mix::UnpackLow(Lane::D) => &[I::I8x16Shuffle([0, 1, 2, 3, 16, 17, 18, 19, 0, 1, 2, 3, 16, 17, 18, 19])],
+        Mix::UnpackHigh(Lane::B) => &[I::I8x16Shuffle([4, 20, 5, 21, 6, 22, 7, 23, 4, 20, 5, 21, 6, 22, 7, 23])],
+        Mix::UnpackHigh(Lane::W) => &[I::I8x16Shuffle([4, 5, 20, 21, 6, 7, 22, 23, 4, 5, 20, 21, 6, 7, 22, 23])],
+        Mix::UnpackHigh(Lane::D) => &[I::I8x16Shuffle([4, 5, 6, 7, 20, 21, 22, 23, 4, 5, 6, 7, 20, 21, 22, 23])],
+        Mix::PackSigned(Lane::W) => &[JOIN, I::V128Const(0), I::I8x16NarrowI16x8S],
+        Mix::PackSigned(Lane::D) => &[JOIN, I::V128Const(0), I::I16x8NarrowI32x4S],
+        Mix::PackUnsigned => &[JOIN, I::V128Const(0), I::I8x16NarrowI16x8U],
+        Mix::MulWide => &[I::I64x2ExtMulLowI32x4U],
+        Mix::MulAdd => &[I::I32x4DotI16x8S],
+        Mix::UnpackLow(Lane::Q) | Mix::UnpackHigh(Lane::Q) | Mix::PackSigned(Lane::B | Lane::Q) | Mix::SumAbsDiff => return None,
+    })
+}
+
+/// 欄ごとのシフト `op` (欄の幅 `lane`、量は i32) の命令。
+///
+/// # 契約
+/// - 後: 量が欄の幅より小さければ、各欄が参照実行器の lanes::shift と同じ値になる命令 @test(every_mmx_instruction_is_computed_in_the_optimizing_tier)
+const fn shift(op: Shift, lane: Lane) -> Instruction<'static> {
     match (op, lane) {
         (Shift::Left, Lane::B) => Instruction::I8x16Shl,
         (Shift::Left, Lane::W) => Instruction::I16x8Shl,
@@ -133,358 +111,238 @@ const fn shifted(op: Shift, lane: Lane) -> Instruction<'static> {
     }
 }
 
-/// 命令の作用の番号と、前後の状態。
-#[derive(Clone, Copy)]
-struct Site {
-    k: u32,
-    before: Option<Step>,
-    step: u32,
-    after: Step,
+/// PSHUFW の即値 `order` の並べ替え (一つの v128 を二つの引数にして使う)。
+///
+/// # 契約
+/// - 後: 下の 64 ビットの 16 ビットの欄 i が、元の欄 (order >> 2i) & 3 になるバイトの並び @test(every_mmx_instruction_is_computed_in_the_optimizing_tier)
+///
+/// 篩型で絞らない: 即値は 8 ビットの全ての値を受け付け、並びは下位 2 ビットずつで決まる
+#[flux_rs::spec(fn(u8) -> [u8; 16])]
+fn words(order: u8) -> [u8; 16] {
+    let mut bytes = [0u8; 16];
+    for (at, pair) in (0u32..).zip(bytes.as_chunks_mut::<2>().0) {
+        let from = order.checked_shr(at.wrapping_rem(4).wrapping_mul(2)).unwrap_or(0) & 3;
+        *pair = [from << 1, from << 1 | 1];
+    }
+    bytes
 }
 
 impl Tier<'_> {
-    /// MMX の命令 `x` (作用 `k`)。
+    /// MM レジスタ `reg` の値を積む。
     ///
     /// # 契約
-    /// - 前: 番地と読む汎用レジスタの値は計算してある @caller
-    /// - 後: 入口の確かめが成り立てば v128 で計算して MM の局所変数・汎用レジスタの値・メモリへ書き、翻訳の途中の状態を命令の後にする。メモリを読めないか書けなければ `before` で Fault で抜け (書けなければ TOP を 0 にする)、確かめが成り立たなければ `before` で Interpret で抜ける @test(mmx_blocks_run_the_same_as_the_reference_in_the_optimizing_tier) @test(mmx_loops_stay_in_the_optimizing_tier)
-    /// - 変える: self
+    /// - 後: 局所変数を積む命令を足す
+    /// - 変える: self.code
     ///
-    /// 篩型で絞らない: 局所変数・歩みの番号はどの値でも (Wasm の命令を書くだけ)
-    #[flux_rs::spec(fn(&mut Self, u32, MmxStep, Option<Step>, u32, Step) -> ())]
-    pub(in crate::tier) fn mmx(&mut self, k: u32, x: MmxStep, before: Option<Step>, step: u32, after: Step) {
-        self.mmx_enter(before, step);
-        let op = x.op.get();
-        let place = Site { k, before, step, after };
-        match (op, x.memory()) {
-            (Mmx::MoveFromMm { mm, .. } | Mmx::Move { way: Way::Store, mm, .. }, Some((Way::Store, bytes))) => {
-                let low = if bytes == 4 { Low::Four } else { Low::Eight };
-                self.mm_write(op, mm, low, x.addr, place);
-            }
-            _ => self.mm_compute(op, x, place),
-        }
-        self.mmx_done(op);
+    /// 篩型で絞らない: 番号はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, sake_cpu::RegBits) -> ())]
+    fn mm(&mut self, reg: sake_cpu::RegBits) {
+        self.op(Instruction::LocalGet(self.mmx.register(reg)));
     }
 
-    /// MM`mm` の下位の `low` をメモリの `addr` へ書く。
+    /// 相手 `src` の値を積む: MM レジスタか、作用 `k` の読んだ 64 ビット。
     ///
     /// # 契約
-    /// - 前: 番地は計算してある @caller
-    /// - 後: 速い経路で、外れたら import で書く命令を足す。書けなければ TOP を 0 にして Fault で、実行中のブロックの命令を書き換えたら命令の後の状態で Next で抜ける
+    /// - 前: メモリの相手なら、読んだ欄 (x.src) は計算してあるか、受け渡しの領域にある ([`crate::tier::xmm::Plan::vector`]) @caller
+    /// - 後: v128 (下の 64 ビットが相手の値) を積む命令を足す
     /// - 変える: self
     ///
-    /// 篩型で絞らない: 局所変数の番号はどの値でも (Wasm の命令を書くだけ)
-    #[flux_rs::spec(fn(&mut Self, Mmx, u8, Low, Value, Site) -> ())]
-    fn mm_write(&mut self, op: Mmx, mm: u8, low: Low, addr: Value, place: Site) {
-        let value = self.mm_local(mm);
-        crate::fast::open(&mut self.code, Access::StoreLow(low, value), local(self.block, addr), self.entry, self.bases);
-        self.konst(0);
-        self.op(Instruction::LocalGet(value));
-        self.op(low.writing(at(abi::SCRATCH, 2)));
-        self.transfer_with(addr, low.bytes(), place.before, place.step, place.after, (Self::mmx_clear_top, |tier: &mut Self| tier.mmx_done(op)));
-        crate::fast::close(&mut self.code);
-    }
-
-    /// メモリの `addr` の `access` を読んで積む。
-    ///
-    /// # 契約
-    /// - 前: 番地は計算してある @caller
-    /// - 後: 速い経路で、外れたら import で読んで値を積む命令を足す。読めなければ `before` で Fault で抜ける
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 作用の番号はどの値でも (Wasm の命令を書くだけ)
-    #[flux_rs::spec(fn(&mut Self, Access, Value, Instruction, Site) -> ())]
-    fn mm_read(&mut self, access: Access, addr: Value, scratch: Instruction<'static>, place: Site) {
-        crate::fast::open(&mut self.code, access, local(self.block, addr), self.entry, self.bases);
-        self.op(Instruction::LocalGet(local(self.block, addr)));
-        self.konst(access.bytes());
-        self.op(Instruction::Call(Import::Load.index()));
-        self.exit_if(place.before, place.step, Code::Fault);
-        self.konst(0);
-        self.op(scratch);
-        crate::fast::close(&mut self.code);
-    }
-
-    /// 二つ目のオペランドの v128 の局所変数 (メモリなら読んで作業用の局所変数へ置く)。
-    ///
-    /// # 契約
-    /// - 前: 番地は計算してある @caller
-    /// - 後: MM の局所変数か、8 バイトを読んだ作業用の局所変数
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 局所変数の番号はどの値でも (Wasm の命令を書くだけ)
-    #[flux_rs::spec(fn(&mut Self, Mm, Value, Site) -> u32)]
-    fn mm_source(&mut self, src: Mm, addr: Value, place: Site) -> u32 {
+    /// 篩型で絞らない: 番号はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, X87Step, Mm) -> ())]
+    fn mmx_source(&mut self, k: u32, x: X87Step, src: Mm) {
+        let direct = usize::try_from(k).ok().and_then(|k| self.xmm.vector.get(k)).copied().flatten().is_some();
         match src {
-            Mm::Reg(reg) => self.mm_local(reg),
+            Mm::Reg(reg) => self.mm(reg),
+            Mm::Mem(_) if direct => {
+                self.konst(0);
+                self.op(Instruction::V128Load64Zero(at(abi::SCRATCH, 3)));
+            }
             Mm::Mem(_) => {
-                self.mm_read(Access::LoadLow(Low::Eight), addr, Low::Eight.reading(at(abi::SCRATCH, 3)), place);
-                let work = self.mm_work();
-                self.op(Instruction::LocalSet(work));
-                work
+                let [low, high] = x.src;
+                self.value(low);
+                self.op(Instruction::I32x4Splat);
+                self.value(high);
+                self.op(Instruction::I32x4ReplaceLane(1));
             }
         }
     }
 
-    /// 積んだ v128 を MM`dst` にする。
+    /// MMX の命令 `op` (作用 `k`、計算 `x`)。
     ///
     /// # 契約
-    /// - 前: スタックの上に v128 がある @caller
-    /// - 後: MM`dst` の局所変数へ置く命令を足す
-    /// - 変える: self.code
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (Wasm の命令を書くだけ)
-    #[flux_rs::spec(fn(&mut Self, u8) -> ())]
-    fn mm_set(&mut self, dst: u8) {
-        let target = self.mm_local(dst);
-        self.op(Instruction::LocalSet(target));
-    }
-
-    /// 二つの v128 の局所変数を積む。
-    ///
-    /// # 契約
-    /// - 後: a、b の順に積む命令を足す
-    /// - 変える: self.code
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (Wasm の命令を書くだけ)
-    #[flux_rs::spec(fn(&mut Self, u32, u32) -> ())]
-    fn mm_both(&mut self, a: u32, b: u32) {
-        self.op(Instruction::LocalGet(a));
-        self.op(Instruction::LocalGet(b));
-    }
-
-    /// 積んだ v128 を作業用の局所変数に置き、その 2 つを積む。
-    ///
-    /// # 契約
-    /// - 前: スタックの上に v128 がある @caller
-    /// - 後: 同じ v128 を二つ積む命令を足す
-    /// - 変える: self.code
-    fn mm_twice(&mut self) {
-        let work = self.mm_work();
-        self.op(Instruction::LocalTee(work));
-        self.op(Instruction::LocalGet(work));
-    }
-
-    /// メモリへ書かない命令。
-    ///
-    /// # 契約
-    /// - 前: 番地と読む汎用レジスタの値は計算してある @caller
-    /// - 後: MM の局所変数か、作用の値を命令の結果にする命令を足す
+    /// - 前: 読む値 (x.src) と書く番地は計算してある @caller
+    /// - 後: 入口の確かめが成り立てば v128 で計算して翻訳の途中の状態を命令の後にし (メモリへ書く命令は書き、レジスタへ書く命令は値を作用の値にする)、成り立たないか Wasm の命令の無い形なら `before` で Interpret で抜ける @test(mmx_blocks_run_the_same_as_the_reference_in_the_optimizing_tier) @test(every_mmx_instruction_is_computed_in_the_optimizing_tier)
     /// - 変える: self
-    fn mm_compute(&mut self, op: Mmx, x: MmxStep, place: Site) {
-        if let Some(fixed) = fixed(op) {
-            self.op(Instruction::V128Const(match fixed {
-                Fixed::Zeros => 0,
-                Fixed::Ones => -1,
-            }));
-            if let Mmx::Int { dst, .. } | Mmx::Bits { dst, .. } = op {
-                self.mm_set(dst);
+    ///
+    /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, LiftedMmx, X87Step, Option<Step>, u32, Step) -> ())]
+    pub(in crate::tier) fn mmx(&mut self, k: u32, op: LiftedMmx, x: X87Step, before: Option<Step>, step: u32, after: Step) {
+        self.mmx_enter(before, step);
+        match op.get() {
+            Mmx::MoveToMm { .. } => {
+                self.value(x.src[0]);
+                self.op(Instruction::I64ExtendI32U);
+                self.op(Instruction::I64x2Splat);
             }
-            return;
-        }
-        match op {
-            Mmx::MoveToMm { mm, src } => {
-                match src {
-                    Place::Reg(_) => {
-                        self.value(x.value);
-                        self.op(Instruction::I64ExtendI32U);
-                        self.op(Instruction::I64x2Splat);
-                    }
-                    Place::Mem(_) => self.mm_read(Access::LoadLow(Low::Four), x.addr, Low::Four.reading(at(abi::SCRATCH, 2)), place),
-                }
-                self.mm_set(mm);
-            }
-            Mmx::MoveFromMm { mm, dst: _ } => {
-                self.op(Instruction::LocalGet(self.mm_local(mm)));
+            Mmx::MoveFromMm { dst, mm } => {
+                self.mm(mm);
                 self.op(Instruction::I32x4ExtractLane(0));
-                self.yielded(place.k);
-            }
-            Mmx::Move { way: Way::Load, mm, other: Mm::Mem(_) } => {
-                self.mm_read(Access::LoadLow(Low::Eight), x.addr, Low::Eight.reading(at(abi::SCRATCH, 3)), place);
-                self.mm_set(mm);
-            }
-            Mmx::Move { way: Way::Load, mm: to, other: Mm::Reg(from) } | Mmx::Move { way: Way::Store, mm: from, other: Mm::Reg(to) } => {
-                self.op(Instruction::LocalGet(self.mm_local(from)));
-                self.mm_set(to);
-            }
-            Mmx::Int { op, lane, dst, src } => {
-                let b = self.mm_source(src, x.addr, place);
-                self.mm_both(self.mm_local(dst), b);
-                if let Some(instruction) = single(op, lane) {
-                    self.op(instruction);
-                } else {
-                    // 16 ビットの積の上位 16 ビット: 四つの 32 ビットの積の上位の半分を集める。
-                    self.op(if op == Int::MulHigh { Instruction::I32x4ExtMulLowI16x8S } else { Instruction::I32x4ExtMulLowI16x8U });
-                    self.mm_twice();
-                    self.op(Instruction::I8x16Shuffle(HIGH_WORDS));
+                match dst {
+                    Place::Reg(_) => self.yielded(k),
+                    Place::Mem(_) => {
+                        self.op(Instruction::LocalSet(self.status));
+                        return self.unit_store(x.addr, Bytes::Word(Width::W32, self.status), before, step, after, |tier| tier.mmx.done(op));
+                    }
                 }
-                self.mm_set(dst);
+            }
+            Mmx::Move { way: Way::Store, mm, other: Mm::Mem(_) } => {
+                let wide = self.mmx.plan.wide;
+                self.mm(mm);
+                self.op(Instruction::I64x2ExtractLane(0));
+                self.op(Instruction::LocalSet(wide));
+                return self.unit_store(x.addr, Bytes::Quad(wide), before, step, after, |tier| tier.mmx.done(op));
+            }
+            Mmx::Move { way: Way::Store, mm, other: Mm::Reg(_) } => self.mm(mm),
+            Mmx::Move { way: Way::Load, mm: _, other } => self.mmx_source(k, x, other),
+            Mmx::Bits { op: Bits::AndNot, dst, src } => {
+                // Wasm の andnot は「一つ目 & !二つ目」。
+                self.mmx_source(k, x, src);
+                self.mm(dst);
+                self.op(Instruction::V128AndNot);
             }
             Mmx::Bits { op, dst, src } => {
-                let b = self.mm_source(src, x.addr, place);
-                let a = self.mm_local(dst);
-                // PANDN は !a & b で、Wasm の andnot は 一つ目 & !二つ目。
-                if op == Bits::AndNot {
-                    self.mm_both(b, a);
-                } else {
-                    self.mm_both(a, b);
-                }
+                self.mm(dst);
+                self.mmx_source(k, x, src);
                 self.op(match op {
-                    Bits::And => Instruction::V128And,
-                    Bits::AndNot => Instruction::V128AndNot,
+                    Bits::And | Bits::AndNot => Instruction::V128And,
                     Bits::Or => Instruction::V128Or,
                     Bits::Xor => Instruction::V128Xor,
                 });
-                self.mm_set(dst);
             }
+            Mmx::Int { op, lane, dst, src } => {
+                let Some(sequence) = int(op, lane) else { return self.exit(before, step, Code::Interpret) };
+                self.mmx_pair(k, x, dst, src, sequence);
+            }
+            Mmx::Mix { op: Mix::SumAbsDiff, dst, src } => self.mmx_differences(k, x, dst, src),
             Mmx::Mix { op, dst, src } => {
-                let b = self.mm_source(src, x.addr, place);
-                self.mm_mix(op, self.mm_local(dst), b);
-                self.mm_set(dst);
+                let Some(sequence) = mix(op) else { return self.exit(before, step, Code::Interpret) };
+                self.mmx_pair(k, x, dst, src, sequence);
             }
-            Mmx::Shift { op, lane, dst, count: MmCount::Imm(count) } => {
-                self.mm_shift_by(op, lane, self.mm_local(dst), count);
-                self.mm_set(dst);
+            Mmx::Shift { op, lane, dst, count } => self.mmx_shift(k, x, (op, lane), dst, count),
+            Mmx::Shuffle { order, dst: _, src } => {
+                self.mmx_source(k, x, src);
+                self.op(Instruction::V128Const(0));
+                self.op(Instruction::I8x16Shuffle(words(order)));
             }
-            Mmx::Shift { op, lane, dst, count: MmCount::Mm(src) } => {
-                let count = self.mm_source(src, x.addr, place);
-                self.mm_shift(op, lane, self.mm_local(dst), count);
-                self.mm_set(dst);
-            }
-            Mmx::Shuffle { order, dst, src } => {
-                let b = self.mm_source(src, x.addr, place);
-                self.mm_both(b, b);
-                self.op(Instruction::I8x16Shuffle(picked(order)));
-                self.mm_set(dst);
-            }
-            Mmx::MoveMask { src, dst: _ } => {
-                self.op(Instruction::LocalGet(self.mm_local(src)));
+            Mmx::MoveMask { dst: _, src } => {
+                self.mm(src);
                 self.op(Instruction::I8x16Bitmask);
                 self.konst(0xFF);
                 self.op(Instruction::I32And);
-                self.yielded(place.k);
+                self.yielded(k);
             }
-            Mmx::ExtractWord { src, index, dst: _ } => {
-                self.op(Instruction::LocalGet(self.mm_local(src)));
+            Mmx::ExtractWord { dst: _, src, index } => {
+                self.mm(src);
                 self.op(Instruction::I16x8ExtractLaneU(index & 3));
-                self.yielded(place.k);
+                self.yielded(k);
             }
-            Mmx::InsertWord { dst, src, index } => {
-                self.op(Instruction::LocalGet(self.mm_local(dst)));
-                match src {
-                    Place::Reg(_) => self.value(x.value),
-                    Place::Mem(_) => self.mm_read(Access::Load(Width::W16), x.addr, Instruction::I32Load16U(at(abi::SCRATCH, 1)), place),
-                }
+            Mmx::InsertWord { dst, src: _, index } => {
+                self.mm(dst);
+                self.value(x.src[0]);
                 self.op(Instruction::I16x8ReplaceLane(index & 3));
-                self.mm_set(dst);
             }
-            // EMMS は空きの印と TOP だけ (抜け道が書く)。
-            Mmx::Empty => {}
-            // メモリへ書く形は mm_write が書き、XMM に触れる命令と MASKMOVQ は持ち上げない (LiftedMmx が包まない)。
-            Mmx::Move { way: Way::Store, other: Mm::Mem(_), .. } | Mmx::MaskedStore { .. } | Mmx::ToXmm { .. } | Mmx::FromXmm { .. } | Mmx::FromInts { .. } | Mmx::ToInts { .. } => {
-                self.exit(place.before, place.step, Code::Interpret);
+            // EMMS は印だけを変える。残りは持ち上げない命令 (LiftedMmx が包まない)。
+            Mmx::Empty | Mmx::MaskedStore { .. } | Mmx::ToXmm { .. } | Mmx::FromXmm { .. } | Mmx::FromInts { .. } | Mmx::ToInts { .. } => {}
+        }
+        if let Some(reg) = op.writes() {
+            self.op(Instruction::LocalSet(self.mmx.register(reg)));
+        }
+        self.mmx.done(op);
+    }
+
+    /// `dst` と `src` を積み、命令の列 `sequence` で一つにする。
+    ///
+    /// # 契約
+    /// - 後: 二つの相手をこの順に積んで sequence を続ける命令を足す
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, X87Step, sake_cpu::RegBits, Mm, &[Instruction]) -> ())]
+    fn mmx_pair(&mut self, k: u32, x: X87Step, dst: sake_cpu::RegBits, src: Mm, sequence: &[Instruction<'static>]) {
+        self.mm(dst);
+        self.mmx_source(k, x, src);
+        for instruction in sequence {
+            self.op(instruction.clone());
+        }
+    }
+
+    /// PSADBW: 下の 8 バイトの差の絶対値の和を積む (大きい方から小さい方を引き、二つずつ足して広げる)。
+    ///
+    /// # 契約
+    /// - 後: 下の 64 ビットが参照実行器の PSADBW と同じ値の v128 を積む命令を足す @test(every_mmx_instruction_is_computed_in_the_optimizing_tier)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, X87Step, sake_cpu::RegBits, Mm) -> ())]
+    fn mmx_differences(&mut self, k: u32, x: X87Step, dst: sake_cpu::RegBits, src: Mm) {
+        self.mmx_pair(k, x, dst, src, &[Instruction::I8x16MaxU]);
+        self.mmx_pair(k, x, dst, src, &[Instruction::I8x16MinU, Instruction::I8x16Sub, Instruction::I16x8ExtAddPairwiseI8x16U, Instruction::I32x4ExtAddPairwiseI16x8U]);
+        // 下の 64 ビットの二つの 32 ビットの和 (一方の欄は 1 を掛け、もう一方と足す: 積は 2^32 を越えない)。
+        self.op(Instruction::I64Const(0x0000_0001_0000_0001));
+        self.op(Instruction::I64x2Splat);
+        self.op(Instruction::I64x2Mul);
+        self.konst(32);
+        self.op(Instruction::I64x2ShrU);
+    }
+
+    /// 欄ごとのシフト: 即値の量はここで決め、MM レジスタかメモリの量は 64 ビットで欄の幅と比べる。
+    ///
+    /// # 契約
+    /// - 後: 各欄が参照実行器の lanes::shift と同じ値 (欄の幅以上の量は、論理なら 0、算術なら符号で埋める) の v128 を積む命令を足す @test(every_mmx_instruction_is_computed_in_the_optimizing_tier)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, X87Step, (Shift, Lane), sake_cpu::RegBits, MmCount) -> ())]
+    fn mmx_shift(&mut self, k: u32, x: X87Step, (op, lane): (Shift, Lane), dst: sake_cpu::RegBits, count: MmCount) {
+        let most = lane.bits().saturating_sub(1);
+        let wide = self.mmx.plan.wide;
+        match (count, op) {
+            (MmCount::Imm(count), Shift::Left | Shift::Right) if u32::from(count) > most => self.op(Instruction::V128Const(0)),
+            (MmCount::Imm(count), Shift::Left | Shift::Right | Shift::Arithmetic) => {
+                self.mm(dst);
+                self.konst(u32::from(count).min(most));
+                self.op(shift(op, lane));
+            }
+            (MmCount::Mm(src), _) => {
+                self.mmx_source(k, x, src);
+                self.op(Instruction::I64x2ExtractLane(0));
+                self.op(Instruction::LocalSet(wide));
+                self.mm(dst);
+                self.op(Instruction::LocalGet(wide));
+                self.op(Instruction::I64Const(i64::from(most)));
+                self.select_within(most);
+                self.op(Instruction::I32WrapI64);
+                self.op(shift(op, lane));
+                if op != Shift::Arithmetic {
+                    self.op(Instruction::V128Const(0));
+                    self.select_within(most);
+                }
             }
         }
     }
 
-    /// 欄を並べ替える・混ぜる・詰める演算の結果を積む。
+    /// 積んである二つの値から、シフトの量 (作業用の i64) が `most` 以下なら一つ目、越えれば二つ目を選ぶ。
     ///
     /// # 契約
-    /// - 後: 局所変数 `a`・`b` の下位 64 ビットの MMX の演算 `op` の結果を下位 64 ビットに持つ v128 を積む命令を足す
+    /// - 後: 量を `most` と符号なしで比べて選ぶ命令を足す
     /// - 変える: self.code
     ///
-    /// 篩型で絞らない: 局所変数の番号はどの値でも (Wasm の命令を書くだけ)
-    #[flux_rs::spec(fn(&mut Self, Mix, u32, u32) -> ())]
-    fn mm_mix(&mut self, op: Mix, a: u32, b: u32) {
-        self.mm_both(a, b);
-        match op {
-            Mix::UnpackLow(lane) => self.op(Instruction::I8x16Shuffle(interleaved(width(lane)))),
-            // 上半分の欄は、下位 64 ビットどうしを交互に並べた 128 ビットの上位 64 ビット。
-            Mix::UnpackHigh(lane) => {
-                self.op(Instruction::I8x16Shuffle(interleaved(width(lane))));
-                self.mm_twice();
-                self.op(Instruction::I8x16Shuffle(UPPER));
-            }
-            // 二つの下位 64 ビットを続けてから詰める (結果の下位 64 ビットが一つ目、二つ目の順)。
-            Mix::PackSigned(lane) => {
-                self.op(Instruction::I8x16Shuffle(interleaved(8)));
-                self.mm_twice();
-                self.op(if matches!(lane, Lane::D) { Instruction::I16x8NarrowI32x4S } else { Instruction::I8x16NarrowI16x8S });
-            }
-            Mix::PackUnsigned => {
-                self.op(Instruction::I8x16Shuffle(interleaved(8)));
-                self.mm_twice();
-                self.op(Instruction::I8x16NarrowI16x8U);
-            }
-            Mix::MulWide => self.op(Instruction::I64x2ExtMulLowI32x4U),
-            Mix::MulAdd => self.op(Instruction::I32x4DotI16x8S),
-            // |a - b| = max - min を二つずつ足し合わせ、下位の二つの 32 ビットの和を 64 ビットに 0 で広げる。
-            Mix::SumAbsDiff => {
-                self.op(Instruction::I8x16MaxU);
-                self.mm_both(a, b);
-                self.op(Instruction::I8x16MinU);
-                self.op(Instruction::I8x16Sub);
-                self.op(Instruction::I16x8ExtAddPairwiseI8x16U);
-                self.op(Instruction::I32x4ExtAddPairwiseI16x8U);
-                self.mm_twice();
-                self.konst(32);
-                self.op(Instruction::I64x2ShrU);
-                self.op(Instruction::I32x4Add);
-                self.op(Instruction::V128Const(0xFFFF_FFFF));
-                self.op(Instruction::V128And);
-            }
-        }
-    }
-
-    /// 局所変数 `a` の欄を即値 `count` だけずらした結果を積む (欄の幅以上は、論理なら 0、算術なら符号で埋める)。
-    ///
-    /// # 契約
-    /// - 後: ずらした v128 を積む命令を足す
-    /// - 変える: self.code
-    ///
-    /// 篩型で絞らない: 量はどの値でも (欄の幅と比べる)
-    #[flux_rs::spec(fn(&mut Self, Shift, Lane, u32, u8) -> ())]
-    fn mm_shift_by(&mut self, op: Shift, lane: Lane, a: u32, count: u8) {
-        let (count, bits) = (u32::from(count), lane.bits());
-        if count >= bits && op != Shift::Arithmetic {
-            self.op(Instruction::V128Const(0));
-            return;
-        }
-        self.op(Instruction::LocalGet(a));
-        self.konst(count.min(bits.saturating_sub(1)));
-        self.op(shifted(op, lane));
-    }
-
-    /// 局所変数 `a` の欄を、局所変数 `count` の下位 64 ビットの値だけずらした結果を積む (欄の幅以上は、論理なら 0、算術なら符号で
-    /// 埋める)。
-    ///
-    /// # 契約
-    /// - 後: ずらした v128 を積む命令を足す
-    /// - 変える: self.code
-    ///
-    /// 篩型で絞らない: 局所変数の番号はどの値でも (Wasm の命令を書くだけ)
-    #[flux_rs::spec(fn(&mut Self, Shift, Lane, u32, u32) -> ())]
-    fn mm_shift(&mut self, op: Shift, lane: Lane, a: u32, count: u32) {
-        let within = [Instruction::LocalGet(count), Instruction::I64x2ExtractLane(0), Instruction::I64Const(i64::from(lane.bits())), Instruction::I64LtU];
-        let amount = [Instruction::LocalGet(count), Instruction::I32x4ExtractLane(0)];
-        self.op(Instruction::LocalGet(a));
-        for instruction in amount {
-            self.op(instruction);
-        }
-        if op == Shift::Arithmetic {
-            self.konst(lane.bits().saturating_sub(1));
-            for instruction in within {
-                self.op(instruction);
-            }
-            self.op(Instruction::Select);
-            self.op(shifted(op, lane));
-        } else {
-            self.op(shifted(op, lane));
-            self.op(Instruction::V128Const(0));
-            for instruction in within {
-                self.op(instruction);
-            }
-            self.op(Instruction::Select);
-        }
+    /// 篩型で絞らない: 量の上限はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32) -> ())]
+    fn select_within(&mut self, most: u32) {
+        self.op(Instruction::LocalGet(self.mmx.plan.wide));
+        self.op(Instruction::I64Const(i64::from(most)));
+        self.op(Instruction::I64LeU);
+        self.op(Instruction::Select);
     }
 }

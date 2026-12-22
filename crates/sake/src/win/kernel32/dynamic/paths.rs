@@ -82,6 +82,56 @@ pub(in crate::win) const CLASS_DLLS: [ClassDll; 1] = [ClassDll {
 }];
 
 impl Kernel32 {
+    /// import に書かれたものとして持つ表の DLL の名前。
+    ///
+    /// # 契約
+    /// - 後: 放さない表の DLL の名前 (名前の順)
+    #[flux_rs::spec(fn(&Self) -> Vec<String>)]
+    pub(in crate::win) fn imported_tables(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        for (stem, module) in &self.table_modules {
+            if module.imported {
+                out.push(stem.clone());
+            }
+        }
+        out
+    }
+
+    /// 実行中の読み込みで新しく import に書かれたものとなった (`before` に無い) 表の DLL を、放せる数に変える ([`KEPT`] の DLL は放さない)。
+    ///
+    /// # 契約
+    /// - 後: 数に変えた表の DLL の名前 (それぞれ読み込んだ数が一つ増える) @test(sake::guests loadplug::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    #[flux_rs::spec(fn(&mut Self, &[String]) -> Vec<String>)]
+    pub(in crate::win) fn release_imports(&mut self, before: &[String]) -> Vec<String> {
+        let mut out = Vec::new();
+        for (stem, module) in &mut self.table_modules {
+            let kept = KEPT.iter().any(|(kept, companion, _)| kept == stem || companion == stem);
+            if module.imported && !kept && !before.contains(stem) {
+                module.imported = false;
+                module.loads = module.loads.saturating_add(1);
+                out.push(stem.clone());
+            }
+        }
+        out
+    }
+
+    /// [`Kernel32::release_imports`] で数に変えた表の DLL を一つずつ放す。
+    ///
+    /// # 契約
+    /// - 後: `stems` の表の DLL の読み込んだ数が一つ減る
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    #[flux_rs::spec(fn(&mut Self, &[String]))]
+    pub(in crate::win) fn drop_tables(&mut self, stems: &[String]) {
+        for stem in stems {
+            if let Some(module) = self.table_modules.get_mut(stem) {
+                module.loads = module.loads.saturating_sub(1);
+            }
+        }
+    }
+
     /// 読み込んだ表の DLL のうち、sake の DLL と、他にどの DLL が一緒に読み込まれるかを測った組 ([`RESIDENT`] と [`KEPT`]) を除いたもの。
     ///
     /// # 契約

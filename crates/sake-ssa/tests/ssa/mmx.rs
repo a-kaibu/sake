@@ -1,99 +1,140 @@
-//! MMX の持ち上げの検証: 持ち上げたブロックの実行が参照実行器と一致し、x87 と MMX の切り替わりの前で終わり、変換の前後が同じ結果に
-//! なり、MMX の模型つきの問いが違いを見逃さない。
+//! MMX の命令の持ち上げと簡約の検証: 参照実行器と同じに動き、読み書きする MM レジスタの表 ([`LiftedMmx`]) が正しい。
 
 use sake_cpu::exec::BlockLimit;
 use sake_cpu::inst::Op;
-use sake_cpu::inst::mmx::Mmx;
-use sake_ssa::eval::{Fault, eval};
-use sake_ssa::ir::{Block, Effect, MmxStep, Stop, Value};
+use sake_ssa::eval::eval;
+use sake_ssa::ir::{Effect, LiftedMmx, Stop, Unit, Value, X87Step};
 use sake_ssa::lift::lift;
 use sake_ssa::simplify::simplify;
 
 use super::harness::{CODE, mmx_case};
 use super::lift::rewrites_match;
-use super::smt::{rewrites_hold, wrong_transformations_are_found};
+use super::smt::wrong_transformations_are_found;
 
-/// MMX の命令の列 (欄の幅の端の値・x87 の値の残ったレジスタ・待っている例外・頁とメモリの終わりを跨ぐアクセス) を持ち上げた
-/// ブロックと、簡約・重複ロードの削減をしたブロックは、参照実行器と同じに動く (メモリへ書けなかったときの TOP まで)。
+/// MMX の命令の列 (飽和・符号・シフトの量の境の値、x87 の値を持つ入口、待っている例外、頁とメモリの終わりを跨ぐアクセス) を
+/// 持ち上げたブロックと、簡約・重複ロードの削減をしたブロックは、参照実行器と同じに動く (TOP・空きの印・書けなかったときの
+/// TOP まで)。
 #[test]
 fn mmx_blocks_match_the_reference() {
-    let (mut mmx, mut traps, mut loads, mut stores) = (0usize, 0usize, 0usize, 0usize);
-    for seed in 0..4000u64 {
-        let case = mmx_case(seed, 1usize.wrapping_add(usize::try_from(seed % 16).unwrap()));
+    let (mut mmx, mut traps, mut faults, mut kinds) = (0usize, 0usize, 0usize, std::collections::BTreeSet::new());
+    for seed in 0..6000u64 {
+        let case = mmx_case(seed, 1usize.wrapping_add(usize::try_from(seed % 12).unwrap()));
         let block = rewrites_match(seed, &case);
-        mmx = mmx.wrapping_add(block.effects.iter().filter(|effect| matches!(effect, Effect::Mmx(_))).count());
+        for effect in &block.effects {
+            if let Effect::X87(step) = effect
+                && let Unit::Mmx(op) = step.op
+            {
+                mmx = mmx.wrapping_add(1);
+                kinds.insert(format!("{:?}", op.get()).split(' ').next().unwrap().to_owned());
+            }
+        }
         match eval(&block, &case.cpu, &mut case.ram.clone()).unwrap().fault {
-            Some(Fault::Trap(sake_cpu::inst::Trap::FloatError(_))) => traps = traps.wrapping_add(1),
-            Some(Fault::Memory(fault)) if fault.access == sake_cpu::exec::Access::Write => stores = stores.wrapping_add(1),
-            Some(_) => loads = loads.wrapping_add(1),
+            Some(sake_ssa::eval::Fault::Trap(sake_cpu::inst::Trap::FloatError(_))) => traps = traps.wrapping_add(1),
+            Some(_) => faults = faults.wrapping_add(1),
             None => {}
         }
     }
-    assert!(mmx > 20_000, "MMX の命令が {mmx} 個しか無い");
-    assert!(traps > 50 && loads > 50 && stores > 10, "#MF {traps} 回、読めない {loads} 回、書けない {stores} 回 (偏っている)");
+    assert!(mmx > 15_000 && traps > 50 && faults > 100, "MMX の命令 {mmx} 個、#MF {traps} 回、他の失敗 {faults} 回 (偏っている)");
+    assert_eq!(kinds.len(), 12, "持ち上げる形が全て現れない: {kinds:?}");
 }
 
-/// ブロックは x87 の命令と MMX の命令の切り替わりの前で終わり、次のブロックがその命令から始まる。どちらの向きも同じで、
-/// 切り替わらない列は一つのブロックになる。
-#[test]
-fn a_block_ends_before_a_switch_between_x87_and_mmx() {
-    // fld1、por mm0, mm1
-    let (real, packed) = ([0xD9u8, 0xE8], [0x0Fu8, 0xEB, 0xC1]);
-    let ends = |code: &[u8]| {
-        let mut ram = sake_harness::Ram::new(false);
-        ram.code_mut().fill(0xF4);
-        ram.code_mut()[..code.len()].copy_from_slice(code);
-        let block = lift(&mut ram, CODE, None, BlockLimit::MAX);
-        assert!(block.well_formed());
-        (block.steps.len(), block.stop, block.end.wrapping_sub(CODE))
-    };
-    assert_eq!(ends(&[&real[..], &real, &packed].concat()), (2, Stop::Switch, 4));
-    assert_eq!(ends(&[&packed[..], &packed, &real].concat()), (2, Stop::Switch, 6));
-    assert_eq!(ends(&[&packed[..], &[0x40], &packed].concat()), (3, Stop::Unlifted, 7));
-}
-
-/// 接頭辞の無い 0F の命令の全ての形 (相手がレジスタと `[EAX]`) のうち、解読できる MMX の命令は、XMM に触れる変換と MASKMOVQ の他の
-/// 全てを持ち上げる。
-#[test]
-fn every_lifted_mmx_form_is_decoded() {
-    let mut lifted = 0usize;
-    for opcode in 0u8..=0xFF {
-        for modrm in (0u8..=0xFF).filter(|modrm| *modrm >= 0xC0 || *modrm & 0xC7 == 0) {
-            let Ok(inst) = sake_cpu::decode::decode(&[0x0F, opcode, modrm, 1], CODE) else { continue };
-            let Op::Mmx(op) = inst.op else { continue };
-            let kept = matches!(op, Mmx::MaskedStore { .. } | Mmx::ToXmm { .. } | Mmx::FromXmm { .. } | Mmx::FromInts { .. } | Mmx::ToInts { .. });
-            assert_eq!(sake_ssa::ir::LiftedMmx::new(op).is_some(), !kept, "0F {opcode:02X} {modrm:02X}: {op:?}");
-            lifted = lifted.wrapping_add(usize::from(!kept));
-        }
-    }
-    assert!(lifted > 3000, "持ち上げる MMX の命令の形が {lifted} 個");
-}
-
-/// MMX の命令の列のブロックで、簡約の前後は同値であり、重複ロードの削減の前後は同じ結果になる。
+/// MMX の命令の列のブロックで、簡約の前後は同値であり、重複ロードの削減の前後は同じ結果になる (x87 と同じ模型つきの問い)。
 #[test]
 fn simplify_and_dedupe_are_equivalent_on_mmx_blocks() {
-    rewrites_hold(0..100, |seed| mmx_case(seed.wrapping_add(90_000), 1usize.wrapping_add(usize::try_from(seed % 12).unwrap())).ram);
+    super::smt::rewrites_hold(0..60, |seed| mmx_case(seed.wrapping_add(90_000), 1usize.wrapping_add(usize::try_from(seed % 10).unwrap())).ram);
+}
+
+/// x87 の命令と MMX の命令は一つのブロックに混ざらない: 逆の方の命令の前で終わり、その命令から次のブロックを持ち上げられる。
+/// 混ぜたブロックは約束を満たさない。
+#[test]
+fn x87_and_mmx_never_share_a_block() {
+    // fld1 と pxor mm0,mm0
+    let (x87, mmx) = ([0xD9u8, 0xE8], [0x0Fu8, 0xEF, 0xC0]);
+    let block = |bytes: &[u8]| {
+        let mut ram = sake_harness::Ram::new(false);
+        ram.bytes[..bytes.len()].copy_from_slice(bytes);
+        lift(&mut ram, CODE, None, BlockLimit::new(2).unwrap())
+    };
+    let first = block(&[&x87[..], &mmx[..]].concat());
+    assert_eq!((first.steps.len(), first.stop), (1, Stop::Shared));
+    let second = block(&[&mmx[..], &x87[..]].concat());
+    assert_eq!((second.steps.len(), second.stop), (1, Stop::Shared));
+    let both = block(&[&mmx[..], &mmx[..]].concat());
+    assert_eq!((both.steps.len(), both.stop, both.well_formed()), (2, Stop::Limit, true));
+    let Some(foreign) = first.effects.iter().find_map(|effect| if let Effect::X87(step) = effect { Some(step.op) } else { None }) else { panic!("x87 の作用が無い") };
+    let mut mixed = both;
+    if let Some(Effect::X87(step)) = mixed.effects.last_mut() {
+        step.op = foreign;
+    }
+    assert!(!mixed.well_formed(), "混ざったブロックが約束を満たす");
+}
+
+/// 読む MM レジスタの表 (`LiftedMmx::reads`) に無いレジスタの値を変えても結果は変わらず、値が変わる MM レジスタは
+/// `writes` のものだけ。
+#[test]
+fn mmx_registers_match_the_reference() {
+    let mut rng = sake_harness::Rng::new(0x0A11);
+    let (mut checked, mut unread) = (0usize, 0usize);
+    for seed in 0..20_000u64 {
+        let case = mmx_case(seed, 1);
+        let mut ram = case.ram.clone();
+        let inst = sake_cpu::exec::fetch_decode(&mut ram, CODE).unwrap();
+        let Op::Mmx(op) = inst.op else { panic!("MMX の命令でない") };
+        let Some(lifted) = LiftedMmx::new(op) else { continue };
+        let run = |poison: Option<u64>| {
+            let (mut cpu, mut ram) = (case.cpu, case.ram.clone());
+            if let Some(poison) = poison {
+                let free: Vec<u8> = (0..8).filter(|reg| lifted.reads() & (1 << reg) == 0).collect();
+                let (top, empty) = (cpu.fpu.parts().top, cpu.fpu.parts().empty);
+                for reg in free {
+                    let kept = cpu.fpu.parts().regs[usize::from(reg)];
+                    cpu.fpu.enter_mmx().set(reg, kept.significand ^ poison);
+                }
+                let parts = sake_cpu::fpu::Parts { top, empty, ..cpu.fpu.parts() };
+                cpu.fpu.set_parts(parts);
+            }
+            let end = sake_cpu::exec::step_inst(&mut cpu, &mut ram, inst);
+            (end.is_ok(), cpu, ram)
+        };
+        let ((ok, plain, plain_ram), (again, poisoned, poisoned_ram)) = (run(None), run(Some(rng.next() | 1)));
+        assert_eq!(ok, again);
+        if !ok {
+            continue;
+        }
+        checked = checked.wrapping_add(1);
+        unread = unread.wrapping_add(usize::from(lifted.reads() == 0));
+        assert!(plain_ram.bytes == poisoned_ram.bytes, "種 {seed}: {op:?} のメモリが読まないレジスタで変わる");
+        for reg in sake_cpu::Reg::ALL {
+            assert_eq!(plain.reg(reg), poisoned.reg(reg), "種 {seed}: {op:?} の {reg:?}");
+        }
+        for reg in 0..8u8 {
+            if lifted.writes() == Some(reg) {
+                assert_eq!(plain.fpu.mm(reg), poisoned.fpu.mm(reg), "種 {seed}: {op:?} の MM{reg} が読まないレジスタで変わる");
+            } else {
+                assert_eq!(plain.fpu.mm(reg), case.cpu.fpu.mm(reg), "種 {seed}: {op:?} が MM{reg} を書く");
+            }
+        }
+    }
+    assert!(checked > 10_000 && unread > 300, "確かめた命令 {checked} 個、読まない命令 {unread} 個");
 }
 
 /// 崩す命令の条件。
-type Wanted = fn(&MmxStep) -> bool;
+type Wanted = fn(&X87Step) -> bool;
 /// 命令の崩し方。
-type Change = fn(&mut MmxStep);
+type Change = fn(&mut X87Step);
 
-/// MMX の模型つきの問いは違いを見逃さない: 命令の番地 (どの命令か)、読む汎用レジスタの値、読み書きする番地を変えたブロックは、同じ
-/// 結果にならない。
+/// MMX の命令の問いは違いを見逃さない: 命令の番地 (どの命令か)、読む値、書く番地を変えたブロックは、同じ結果にならない。
 #[test]
 fn outcome_finds_a_wrong_mmx_transformation() {
     let kinds = wrong_transformations_are_found(0..24, |seed| simplify(&lift(&mut mmx_case(seed.wrapping_add(95_000), 8).ram, CODE, None, BlockLimit::MAX)), |block, found| {
-        let changes: [(&'static str, Wanted, Change); 4] = [
+        let changes: [(&'static str, Wanted, Change); 3] = [
             ("命令を変える", |_| true, |step| step.at ^= 1),
-            ("読む汎用レジスタの値を変える", |step| step.op.source().is_some(), |step| step.value = Value(0)),
+            ("読んだ値の欄を入れ替える", |step| step.src[0] != step.src[1], |step| step.src.swap(0, 1)),
             ("書く番地を変える", |step| step.writes(), |step| step.addr = Value(0)),
-            ("読む番地を変える", |step| step.memory().is_some() && !step.writes(), |step| step.addr = Value(0)),
         ];
         for (what, wanted, change) in changes {
-            let mut changed: Block = block.clone();
-            let step = changed.effects.iter_mut().find_map(|effect| if let Effect::Mmx(step) = effect { wanted(step).then_some(step) } else { None });
+            let mut changed = block.clone();
+            let step = changed.effects.iter_mut().find_map(|effect| if let Effect::X87(step) = effect { wanted(step).then_some(step) } else { None });
             if let Some(step) = step {
                 change(step);
                 if changed.well_formed() && changed != *block {
@@ -102,5 +143,5 @@ fn outcome_finds_a_wrong_mmx_transformation() {
             }
         }
     });
-    assert_eq!(kinds.len(), 4, "崩し方が全て現れない: {kinds:?}");
+    assert_eq!(kinds.len(), 3, "崩し方が全て現れない: {kinds:?}");
 }

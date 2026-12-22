@@ -40,7 +40,7 @@ fn lifted_blocks_and_their_rewrites_match_the_reference() {
             Stop::Undecodable => 2,
             Stop::Limit => 3,
             Stop::Gate => 4,
-            Stop::Switch => 5,
+            Stop::Shared => 5,
         };
         stops[slot] = stops[slot].wrapping_add(1);
         let mut eip = CODE;
@@ -137,10 +137,11 @@ fn x87_blocks_match_the_reference() {
         // EFLAGS を読むのは FCMOVcc だけ (ほかの命令に入口の EFLAGS を渡すと、最適化の段が遅延したフラグを毎回作る)。
         for effect in &block.effects {
             if let sake_ssa::ir::Effect::X87(step) = *effect
-                && !matches!(step.op.get(), sake_cpu::inst::x87::X87::MoveIf { .. })
+                && let sake_ssa::ir::Unit::X87(op) = step.op
+                && !matches!(op.get(), sake_cpu::inst::x87::X87::MoveIf { .. })
             {
                 let node = block.nodes.get(usize::try_from(step.flags.0).unwrap()).copied();
-                assert_eq!(node, Some(Node::Const(0)), "種 {seed}: {:?} が EFLAGS を受け取る", step.op.get());
+                assert_eq!(node, Some(Node::Const(0)), "種 {seed}: {:?} が EFLAGS を受け取る", op.get());
             }
         }
         let ran = eval(&block, &case.cpu, &mut case.ram.clone()).unwrap();

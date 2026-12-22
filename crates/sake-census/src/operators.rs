@@ -75,6 +75,7 @@ const fn integer_simd(op: &Operator<'_>) -> bool {
             | Operator::I16x8GtS
             | Operator::I32x4GtS
             | Operator::I16x8Mul
+            | Operator::I64x2Mul
             | Operator::I8x16AvgrU
             | Operator::I16x8AvgrU
             | Operator::I8x16MinU

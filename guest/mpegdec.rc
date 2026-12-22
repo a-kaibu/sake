@@ -1,0 +1,6 @@
+// guest/mpegdec.c の MPEG-1 のストリーム (guest/mpegdec/ の .mpg)。どれも合成した絵と音。
+// 1 は動きと音のある 160x120 の映像、2 は係数を一つずつ持つブロックを並べた 160x112、3 は色を並べた 320x240。
+LANGUAGE 0, 0
+1 RCDATA "mpegdec/clip.mpg"
+2 RCDATA "mpegdec/coefficients.mpg"
+3 RCDATA "mpegdec/colours.mpg"
