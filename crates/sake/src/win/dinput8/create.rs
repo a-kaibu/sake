@@ -1,6 +1,7 @@
 //! DirectInput8Create と DirectInputCreateA の引数の規則。
 
 use super::object::Edition;
+use crate::win::error::WinError;
 
 /// dinput8.dll の作れる版 (DIRECTINPUT_VERSION)。
 const VERSION: u32 = 0x0800;
@@ -59,7 +60,7 @@ const KNOWN_FLAGS: u32 = 0x0007_0101;
 ///
 /// # 契約
 /// - 拒む: ゲームコントローラーのつながったものの他は `Unmeasured`
-/// - 後: 知らない旗があれば `Invalid`。ゲームコントローラーのつながったものは `Nothing` @test(sake::guests dinput8::the_default_host_matches_windows) @kani(dinput_enumeration)
+/// - 後: 知らない旗があれば `Invalid`。ゲームコントローラー (dinput.dll の DIDEVTYPE_JOYSTICK も同じ 4) のつながったものは `Nothing` @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinputwheel::the_default_host_matches_windows) @kani(dinput_enumeration)
 ///
 /// 篩型で絞らない: 種類と旗はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(u32, u32) -> Enumeration)]
@@ -72,5 +73,19 @@ pub(super) const fn enumeration(kind: u32, flags: u32) -> Enumeration {
         Enumeration::Nothing
     } else {
         Enumeration::Unmeasured
+    }
+}
+
+/// つながったゲームコントローラーの無い EnumDevices の後の最後のエラー。
+///
+/// # 契約
+/// - 後: dinput.dll は 0、dinput8.dll は ERROR_INSUFFICIENT_BUFFER @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinputwheel::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 世代を見るだけ
+#[flux_rs::spec(fn(Edition) -> WinError)]
+pub(super) const fn error_after_enumeration(edition: Edition) -> WinError {
+    match edition {
+        Edition::Classic => WinError::SUCCESS,
+        Edition::Eight => WinError::INSUFFICIENT_BUFFER,
     }
 }

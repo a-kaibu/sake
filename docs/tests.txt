@@ -1037,6 +1037,8 @@ sake::guests dinputfirst::any_working_host_matches_windows
 sake::guests dinputfirst::the_default_host_matches_windows
 sake::guests dinputscan::any_working_host_matches_windows
 sake::guests dinputscan::the_default_host_matches_windows
+sake::guests dinputwheel::any_working_host_matches_windows
+sake::guests dinputwheel::the_default_host_matches_windows
 sake::guests dlgcombo::any_working_host_matches_windows
 sake::guests dlgcombo::the_default_host_matches_windows
 sake::guests dlgfirst::any_working_host_matches_windows
