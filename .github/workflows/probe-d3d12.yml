@@ -1,0 +1,21 @@
+name: probe-d3d12
+on:
+  push:
+    branches: [claude/project-thread-bzump1]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/probe/d3d12.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: probe
+          path: target/probe/*.txt
