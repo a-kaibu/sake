@@ -405,6 +405,7 @@ sake-mpeg1 block::tests::the_bases_are_the_measured_ones
 sake-mpeg1 codes::tests::every_code_reads_back_and_nothing_else_does
 sake-mpeg1 frame::tests::colors_carry_between_the_packed_fields
 sake-mpeg1 frame::tests::sizes_round_up_to_macroblocks
+sake-mpeg1 frame::tests::the_tables_give_the_same_pixels
 sake-mpeg1 motion::tests::vectors_wrap_into_their_reach
 sake-mpeg1 system::tests::packets_split_by_their_stream
 sake-node::node node::a_profiled_v8_run_matches_the_plain_run_and_writes_a_profile
@@ -507,6 +508,7 @@ sake-ssa::ssa smt::simplify_is_equivalent_on_guest_code
 sake-ssa::ssa smt::simplify_is_equivalent_on_random_blocks
 sake-ssa::ssa smt::smt_finds_a_wrong_transformation
 sake-ssa::ssa smt::smt_operations_mean_what_eval_computes
+sake-ssa::ssa support::every_generated_sse_instruction_is_lifted
 sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it
 sake-ssa::ssa support::support_matches_what_the_lifter_does
 sake-ssa::ssa x87::an_x87_store_writes_only_its_own_bytes
@@ -667,6 +669,8 @@ sake::classexw measured_registration_rows_match_windows
 sake::classexw short_does_not_register_and_unmeasured_inputs_stop
 sake::classexw unsupported_crossings_stop_by_name_and_atom
 sake::classexw wide_query_checks_descriptor_bounds_and_class_scope
+sake::clockspin every_thread_reads_the_clock_of_its_own_slice
+sake::clockspin translated_clock_loops_stay_in_the_guest
 sake::codeset codeset::a_change_the_table_was_not_told_about_is_dropped_before_the_next_access
 sake::codeset codeset::a_table_left_behind_by_another_process_never_writes_to_code_after_a_full_discard
 sake::codeset codeset::code_is_protected_from_inside_the_run_that_translates_it
@@ -727,6 +731,7 @@ sake::gdi gdi::intersection_is_the_common_points
 sake::gdi gdi::layouts_refuse_what_they_cannot_hold
 sake::gdi gdi::regions_hold_exactly_their_points
 sake::gdi gdi::rop3_matches_the_named_operations
+sake::gdi gdi::rows_are_their_pixels
 sake::gdi gdi::the_gdi_scenario_matches_windows
 sake::gdi gdi::the_nearest_color_is_nearest
 sake::gdi gdi::zero_text_requires_memory_dc_and_measured_stock_font
