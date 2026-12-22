@@ -218,15 +218,23 @@ process.stdout.write(`${seen.size}
     const ENTRY: u32 = sake_testkit::synth::BASE + 0x1000;
     const REWRITTEN: u32 = ENTRY + 0x1000;
 
-    /// 入口から `at` にある長さ `len` の分岐命令の、`to` への相対の飛び先。
-    fn jump(at: u32, len: u32, to: u32) -> [u8; 4] {
-        to.wrapping_sub(ENTRY.wrapping_add(at).wrapping_add(len)).to_le_bytes()
-    }
-
-    /// 自分を書き換えるプログラム `code` を V8 と参照実行器で動かし、どちらも終了コード `exit` で終わることを確かめて、V8 の実行を返す。
-    fn rewritten(name: &str, code: &[u8], exit: i32) -> Ran {
+    /// 入口に `first`、次の頁の [`REWRITTEN`] に `second` を置き、`first` の後で `second` へ移り、`second` の後は ZF が 0 の間 `first` の
+    /// 7 バイト目へ戻り、最後に EDX を終了コードにするプログラムを、V8 と参照実行器で動かす。どちらも終了コード `exit` で終わることを
+    /// 確かめて、V8 の実行を返す。
+    fn rewritten(name: &str, [first, second]: [&[u8]; 2], exit: i32) -> Ran {
+        let jump = |code: &mut Vec<u8>, opcode: &[u8], to: u32| {
+            code.extend(opcode);
+            let next = ENTRY.wrapping_add(u32::try_from(code.len()).unwrap()).wrapping_add(4);
+            code.extend(to.wrapping_sub(next).to_le_bytes());
+        };
+        let mut code = first.to_vec();
+        jump(&mut code, &[0xE9], REWRITTEN);
+        code.resize(usize::try_from(REWRITTEN - ENTRY).unwrap(), 0xCC);
+        code.extend(second);
+        jump(&mut code, &[0x0F, 0x85], ENTRY + 7);
+        code.extend([0x89, 0xD0]);
         let dir = guests(name);
-        std::fs::write(dir.join("rewrite.exe"), sake_testkit::synth::self_modifying(code)).unwrap();
+        std::fs::write(dir.join("rewrite.exe"), sake_testkit::synth::self_modifying(&code)).unwrap();
         let translated = run(&dir, "rewrite.exe", false);
         let reference = run(&dir, "rewrite.exe", true);
         assert_eq!((translated.code, reference.code), (Some(exit), Some(exit)));
@@ -249,15 +257,8 @@ process.stdout.write(`${seen.size}
     /// ```
     #[test]
     fn a_store_into_a_linked_block_on_another_page_runs_its_new_instruction() {
-        let mut code = vec![0xB9, 20, 0, 0, 0, 0x31, 0xD2, 0x88, 0x0D];
-        code.extend((REWRITTEN + 2).to_le_bytes());
-        code.push(0xE9);
-        code.extend(jump(13, 5, REWRITTEN));
-        code.resize(0x1000, 0xCC);
-        code.extend([0x83, 0xC2, 0x00, 0x49, 0x0F, 0x85]);
-        code.extend(jump(0x1004, 6, ENTRY + 7));
-        code.extend([0x89, 0xD0]);
-        let translated = rewritten("rewrite", &code, 210);
+        let [a, b, c, d] = (REWRITTEN + 2).to_le_bytes();
+        let translated = rewritten("rewrite", [&[0xB9, 20, 0, 0, 0, 0x31, 0xD2, 0x88, 0x0D, a, b, c, d], &[0x83, 0xC2, 0, 0x49]], 210);
         assert!(number(&translated.metrics, "translated") > 0, "輪が翻訳されていない");
     }
 
@@ -281,15 +282,9 @@ process.stdout.write(`${seen.size}
     /// ```
     #[test]
     fn a_linked_block_that_rewrites_itself_runs_its_new_instruction() {
-        let mut code = vec![0xB9, 200, 0, 0, 0, 0x31, 0xD2, 0x8D, 0x5C, 0x24, 0xC0, 0xBE];
-        code.extend((REWRITTEN + 4).to_le_bytes());
-        code.extend([0x83, 0xF9, 5, 0x0F, 0x44, 0xDE, 0xE9]);
-        code.extend(jump(22, 5, REWRITTEN));
-        code.resize(0x1000, 0xCC);
-        code.extend([0x88, 0x0B, 0x83, 0xC2, 1, 0x49, 0x0F, 0x85]);
-        code.extend(jump(0x1006, 6, ENTRY + 7));
-        code.extend([0x89, 0xD0]);
-        let translated = rewritten("rewrite-self", &code, 220);
+        let [a, b, c, d] = (REWRITTEN + 4).to_le_bytes();
+        let first = [0xB9, 200, 0, 0, 0, 0x31, 0xD2, 0x8D, 0x5C, 0x24, 0xC0, 0xBE, a, b, c, d, 0x83, 0xF9, 5, 0x0F, 0x44, 0xDE];
+        let translated = rewritten("rewrite-self", [&first, &[0x88, 0x0B, 0x83, 0xC2, 1, 0x49]], 220);
         assert!(number(&translated.metrics, "block_calls") < 100, "A と C がつながっていない: {}", translated.metrics);
     }
 
