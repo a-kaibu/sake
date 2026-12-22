@@ -9,14 +9,12 @@ pub fn generate(golden: &str) -> Result<String, String> {
     let mut entries: Vec<(u16, u8)> = Vec::new();
     for line in golden.lines() {
         let Some((first, bytes)) = line.split_once('=') else { continue };
-        let mut unit = hex(first)?;
-        for byte in bytes.split_whitespace() {
+        for (unit, byte) in (hex(first)?..).zip(bytes.split_whitespace()) {
             let entry = (u16::try_from(unit).map_err(|error| format!("{line}: {error}"))?, u8::try_from(hex(byte)?).map_err(|error| format!("{line}: {error}"))?);
             if entries.last().is_some_and(|(before, _)| *before >= entry.0) {
                 return Err(format!("単位が昇順でない: {line}"));
             }
             entries.push(entry);
-            unit += 1;
         }
     }
     if entries.is_empty() {

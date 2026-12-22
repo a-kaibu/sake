@@ -643,10 +643,8 @@ fn mmio_string_to_fourcc_a(ctx: &mut Ctx<'_, '_, Winmm>, (text, flags): (u32, u3
     }
     let upper = flags != 0;
     first_use(ctx)?;
-    let text = match {
-        let at = ctx.at();
-        crate::win::kernel32::folders::read_name(ctx.process(), ctx.env(), at, API, text)?
-    } {
+    let at = ctx.at();
+    let text = match crate::win::kernel32::folders::read_name(ctx.process(), ctx.env(), at, API, text)? {
         Ok(text) => text,
         Err(raised) => return Ok(raised),
     };
