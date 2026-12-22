@@ -54,10 +54,7 @@ if [ -n "${CHECK_BASE:-}" ]; then
     chosen="$(python3 -B scripts/ci/affected.py flux "$CHECK_BASE")"
 fi
 if [ "$chosen" != ALL ]; then
-    for path in $chosen; do
-        FLUXFLAGS="${FLUXFLAGS:-} -Finclude=glob:$path"
-    done
-    export FLUXFLAGS
+    export FLUXFLAGS="${FLUXFLAGS:-} $chosen"
 fi
 RUSTFLAGS="-L $lib" cargo flux "${packages[@]}"
 echo "ok        cargo flux ${crates[*]} ($chosen)"

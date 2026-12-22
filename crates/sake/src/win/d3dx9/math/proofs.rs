@@ -88,28 +88,92 @@ fn guest_ranges_overlap() {
     assert_eq!(overlapped, within(later, a, a_len) && within(later, b, b_len));
 }
 
-/// 離れていると答えた並びは、始まりと幅が同じ場合を除いて、どの答えの要素もどの入力の要素とも、後の答えの要素とも重ならない。
-/// 番地が 32 ビットの終わりを越えない並びについて確かめる。
-fn elements_stay_apart<const I: usize, const O: usize>() {
-    let (out, input): (u32, u32) = (kani::any(), kani::any());
-    let (out_step, in_step): (u16, u16) = (kani::any(), kani::any());
-    let count: u8 = kani::any();
-    let (index, other): (u8, u8) = (kani::any(), kani::any());
-    kani::assume(count < 16 && index < count && other < count);
-    let (out_step, in_step) = (u32::from(out_step), u32::from(in_step));
-    let element = |start: u32, step: u32, index: u8| start.checked_add(step * u32::from(index));
-    let (Some(to), Some(from), Some(later)) = (element(out, out_step, index), element(input, in_step, other), element(out, out_step, other)) else {
-        return;
-    };
-    if laid_apart::<I, O>((Va::new(out), out_step, Va::new(input), in_step), u32::from(count)) {
-        assert!(index == other || !overlaps(to, O * 4, later, O * 4));
-        assert!((out == input && out_step == in_step) || !overlaps(to, O * 4, from, I * 4));
+/// 二語の入力と四語の答えの、任意の並び。
+struct Layout {
+    out: u32,
+    out_step: u16,
+    input: u32,
+    in_step: u16,
+    count: u8,
+}
+
+impl Layout {
+    fn any() -> Self {
+        let count = kani::any();
+        kani::assume(count < 16);
+        Layout { out: kani::any(), out_step: kani::any(), input: kani::any(), in_step: kani::any(), count }
+    }
+
+    fn accepted(&self) -> bool {
+        laid_apart::<2, 4>((Va::new(self.out), u32::from(self.out_step), Va::new(self.input), u32::from(self.in_step)), u32::from(self.count))
+    }
+
+    /// 並びの終わりの番地。
+    fn end(&self, start: u32, step: u16, len: u64) -> u64 {
+        u64::from(start) + u64::from(step) * u64::from(self.count.saturating_sub(1)) + len
+    }
+
+    /// 二つの並びの全体が離れているか。
+    fn separate(&self) -> bool {
+        self.end(self.out, self.out_step, 16) <= u64::from(self.input) || self.end(self.input, self.in_step, 8) <= u64::from(self.out)
     }
 }
 
-/// 二成分の入力と四成分の答えの並び ([`elements_stay_apart`])。
+/// 受け入れた並びの、番号の違う答えの要素が重ならない。
 #[kani::proof]
 #[kani::unwind(1)]
-fn d3dx_laid_apart() {
-    elements_stay_apart::<2, 4>();
+fn d3dx_outputs_apart() {
+    let layout = Layout::any();
+    // 番号の差だけが離れ方を決める: 前の要素はどの番地でも、後の要素は幅の `gap` 倍だけ先。
+    let (to, gap): (u32, u8) = (kani::any(), kani::any());
+    kani::assume(0 < gap && gap < layout.count);
+    let Some(later) = to.checked_add(u32::from(layout.out_step) * u32::from(gap)) else { return };
+    if layout.accepted() {
+        assert!(!overlaps(to, 16, later, 16));
+    }
+}
+
+/// 要素の番地は、並びの初めの要素から最後の要素までの間に在る。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d3dx_elements_within() {
+    let (step, index, count): (u16, u8, u8) = (kani::any(), kani::any(), kani::any());
+    kani::assume(index < count && count < 16);
+    assert!(u32::from(step) * u32::from(index) <= u32::from(step) * u32::from(count - 1));
+}
+
+/// 全体が離れた並びは、答えの要素どうしが離れていれば受け入れる。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d3dx_separate_layouts() {
+    let layout = Layout::any();
+    kani::assume(layout.count != 0 && layout.separate());
+    assert!(layout.accepted() == (layout.count == 1 || layout.out_step >= 16));
+}
+
+/// 全体が離れた並びの、初めの要素から最後の要素までの間のどこに在る要素も重ならない ([`d3dx_elements_within`])。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d3dx_separate_elements() {
+    let layout = Layout::any();
+    kani::assume(layout.count != 0 && layout.separate());
+    let (to, from): (u32, u32) = (kani::any(), kani::any());
+    kani::assume(layout.out <= to && u64::from(to) + 16 <= layout.end(layout.out, layout.out_step, 16));
+    kani::assume(layout.input <= from && u64::from(from) + 8 <= layout.end(layout.input, layout.in_step, 8));
+    assert!(!overlaps(to, 16, from, 8));
+}
+
+/// 全体が離れていない並びを受け入れるのは、幅が同じときだけで、始まりが同じでなければ、入力の要素は答えの要素の隙間に在る。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d3dx_nested_layouts() {
+    let layout = Layout::any();
+    kani::assume(layout.count != 0 && !layout.separate() && layout.accepted());
+    assert!(layout.out_step == layout.in_step);
+    kani::assume(layout.out != layout.input);
+    // 番号の差だけが離れ方を決める: 入力の要素は、答えの要素から (始まりの差 + 幅 × 番号の差) だけ先。
+    let gap: i8 = kani::any();
+    kani::assume(gap.unsigned_abs() < layout.count);
+    let ahead = i64::from(layout.input) - i64::from(layout.out) + i64::from(layout.out_step) * i64::from(gap);
+    assert!(ahead >= 16 || ahead <= -8);
 }

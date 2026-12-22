@@ -173,6 +173,12 @@ class Others(Case):
         self.assertEqual(affected.flux_files(self.change({MENU: "x", "crates/sake/tests/menu.rs": "y", "crates/sake/src/proofs.rs": "z"})), [MENU])
         self.assertIsNone(affected.flux_files(self.change({"scripts/ci/flux.sh": "x"})))
 
+    def test_flux_trusts_exactly_the_sources_it_does_not_check(self):
+        change = self.change({MENU: "x"})
+        flags = affected.flux_flags(change, affected.flux_files(change))
+        self.assertEqual(flags, [f"-Finclude=glob:{MENU}", "-Finclude-trusted=glob:crates/sake/src/lib.rs", "-Finclude-trusted=glob:crates/sake/tests/**",
+                                 "-Finclude-trusted=glob:crates/sake-bench/**", "-Finclude-trusted=glob:crates/sake-cpu/**", "-Finclude-trusted=glob:target/**"])
+
     def test_every_job_has_an_answer(self):
         names = set(affected.jobs(None, None, None))
         for files, wanted in (({"README.md": "x"}, set()), ({MENU: "x"}, {"test", "trials", "kani", "flux"}),
