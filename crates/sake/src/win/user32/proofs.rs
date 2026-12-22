@@ -400,6 +400,8 @@ fn user_get_menu_field() {
     let child = super::family::Family::Child { parent: super::Hwnd(kani::any()), id };
     assert_eq!(super::family::menu_field(child, menu), id);
     assert_eq!(super::family::menu_field(super::family::Family::Top, menu), menu.unwrap_or(0));
+    let owned = super::family::Family::Owned { owner: super::Hwnd(kani::any()) };
+    assert_eq!(super::family::menu_field(owned, menu), menu.unwrap_or(0));
 }
 
 /// WM_STYLECHANGED の既定の処理は、様式が変わらなければ尋ねず、変われば測った形 (拡張様式、題名の欄があってメニューの

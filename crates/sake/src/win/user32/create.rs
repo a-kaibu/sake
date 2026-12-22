@@ -155,7 +155,7 @@ fn owner_of(user: &User, thread: ThreadId, parent: u32) -> Result<Hwnd, User32Ca
 /// 親の無いウィンドウを家族の位置 `family` (持ち主の無いものか、あるもの) に作る。
 ///
 /// # 契約
-/// - 拒む: W で登録したクラス、CS_SAVEBITS のクラス、[`super::frame::placement`] の拒む様式・位置・大きさ、[`entry_error`] の拒むもの、ゲストのクラスに無い今在る RichEdit のクラスの名前、メニューでないハンドル・他のウィンドウのメニュー、[`super::menu::resource::load_class_menu`] の拒むクラスのメニュー、他のウィンドウのあるスレッドのモジュールに無いクラスのメニュー、システムのウィンドウクラス、256 バイトを超える名前なら `End`。ウィンドウの番号が尽きれば `Limit`。読めなければ access violation
+/// - 拒む: W で登録したクラス、[`super::frame::placement`] の拒む様式・位置・大きさ、[`entry_error`] の拒むもの、ゲストのクラスに無い今在る RichEdit のクラスの名前、メニューでないハンドル・他のウィンドウのメニュー、[`super::menu::resource::load_class_menu`] の拒むクラスのメニュー、他のウィンドウのあるスレッドのモジュールに無いクラスのメニュー、システムのウィンドウクラス、256 バイトを超える名前なら `End`。ウィンドウの番号が尽きれば `Limit`。読めなければ access violation
 /// - 後: クラスが無ければ ERROR_CANNOT_FIND_WND_CLASS で 0。他はクラスのウィンドウの数を足し、(メニューを渡さずクラスにメニューの名前があれば、モジュールに在るそのメニューを新しく作って持たせ、無ければメニューを持たせず、) 作成の途中のウィンドウを登録して、[`entry_error`] の最後のエラーを書き、重なるウィンドウには WM_GETMINMAXINFO、ポップアップには WM_NCCREATE を送る @test(sake::guests createerr::the_default_host_matches_windows) @test(sake::guests classmenu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — クラスのメニューを作った後か、クラスのウィンドウの数を足した後で、ウィンドウの番号が尽きるか、最後のエラーを書くか、手続きが無いと分かって止まる
@@ -178,7 +178,7 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], family: super::Famil
     }
     let atom = match creation_class(ctx, class_name, instance)? {
         Ok(CreationClass::Guest(atom)) => atom,
-        Ok(CreationClass::System(key)) if key == b"STATIC" && family == super::Family::Top && menu == 0 => {
+        Ok(CreationClass::System(key)) if key == b"STATIC" && super::family::owner(family).is_none() && menu == 0 => {
             return super::control::create_top_static(ctx, placement, style, ex_style, title, instance);
         }
         Ok(CreationClass::System(_)) => return Err(unsupported(API, User32Case::SystemClass)),
@@ -186,9 +186,6 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], family: super::Famil
         Err(reply) => return Ok(reply),
     };
     let class = ctx.dll().classes.get(&atom).ok_or(state("引いたクラスが無い"))?;
-    if class.style & super::class::CS_SAVEBITS != 0 {
-        return Err(unsupported(API, User32Case::TopLevelSaveBits));
-    }
     let (icon, used) = (class.icon, class.windows.ever());
     let class_menu = if menu == 0 { class.menu_name.clone().map(|key| (class.instance, key)) } else { None };
     let entry_error = entry_error(ctx, API, icon, used)?;

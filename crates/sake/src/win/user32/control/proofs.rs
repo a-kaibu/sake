@@ -1,6 +1,7 @@
 //! システムのコントロールの規則の証明: クラスのアトム、ダイアログの符号、作り方の様式、位置の収め方、刻んだ線の大きさ。
 
 use super::super::dialog::template::ItemClass;
+use super::super::frame::dialog::Prepares;
 use super::{Kind, SystemClass, clamp, created_size, plan};
 
 /// システムのクラスのアトムは互いに違い、ゲストのクラスの番号 (0xC000 から) と重ならない。
@@ -88,15 +89,15 @@ fn user_control_etched_size() {
     assert_eq!(created_size(&Kind::TextStatic, cx, cy), (cx, cy));
 }
 
-/// 項目を作ると済む一度だけの準備: 棒は両方、Edit とコンボボックスは WS_VSCROLL のときだけ SM_CXSIZE、他は無し。任意の様式。
+/// 子を作ると済む一度だけの準備: 棒は両方、RICHEDIT は SM_CXSIZE、Edit は WS_VSCROLL のときだけ SM_CXSIZE、他は無し。任意の様式。
 #[kani::proof]
 #[kani::unwind(1)]
-fn user_control_preparations() {
+fn user_control_prepares() {
     let style: u32 = kani::any();
-    let scrolls = style & 0x0020_0000 != 0;
-    assert_eq!(Kind::Progress { low: 0, high: 100, pos: 0 }.preparations(style), (true, true));
-    assert_eq!(Kind::Edit { multiline: kani::any(), in_combo: kani::any() }.preparations(style), (scrolls, false));
-    assert_eq!(Kind::PushButton { default: kani::any() }.preparations(style), (false, false));
-    assert_eq!(Kind::TextStatic.preparations(style), (false, false));
-    assert_eq!(Kind::FrameStatic.preparations(style), (false, false));
+    let scrolled = if style & 0x0020_0000 != 0 { Prepares::Size } else { Prepares::Nothing };
+    assert_eq!(Kind::Progress { low: 0, high: 100, pos: 0 }.prepares(style), Prepares::SizeAndDialog);
+    assert_eq!(Kind::Edit { multiline: kani::any(), in_combo: kani::any() }.prepares(style), scrolled);
+    assert_eq!(Kind::PushButton { default: kani::any() }.prepares(style), Prepares::Nothing);
+    assert_eq!(Kind::TextStatic.prepares(style), Prepares::Nothing);
+    assert_eq!(Kind::FrameStatic.prepares(style), Prepares::Nothing);
 }

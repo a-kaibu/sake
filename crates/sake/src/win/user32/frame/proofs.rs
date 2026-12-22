@@ -1,6 +1,7 @@
-//! LoadStringW 後の観測を GetSystemMetrics に限る遷移。
+//! LoadStringW 後の観測を GetSystemMetrics に限る遷移と、ダイアログとその子の一度だけの準備。
 
 use super::{History, MetricsOnce, Once, Role, SM_CXSIZE, CAPTION_INDEX, metric_preparation};
+use super::dialog::Prepares;
 
 fn history(number: u8) -> History {
     match number % 5 {
@@ -15,8 +16,8 @@ fn history(number: u8) -> History {
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_metric_wide_history_scope() {
-    let initial = MetricsOnce { called: history(kani::any()), sized: history(kani::any()), cued: kani::any() };
-    let after = MetricsOnce { called: initial.called.after_wide(), sized: initial.sized.after_wide(), cued: initial.cued };
+    let initial = MetricsOnce { called: history(kani::any()), sized: history(kani::any()), dialog: kani::any() };
+    let after = MetricsOnce { called: initial.called.after_wide(), sized: initial.sized.after_wide(), dialog: initial.dialog };
     assert_eq!(after.called.after_wide(), after.called);
     assert_eq!(after.sized.after_wide(), after.sized);
     assert_eq!(after.called() == Once::Done, initial.called() == Once::Done);
@@ -43,4 +44,33 @@ fn user_metric_wide_history_scope() {
         kani::assume(other != SM_CXSIZE);
         assert!(metric_preparation(after, other, Role::Trigger).is_err());
     }
+}
+
+/// 子の準備は済ませるものだけを済みにし、他の準備を変えない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_metrics_control_created() {
+    let initial = MetricsOnce { called: history(kani::any()), sized: history(kani::any()), dialog: kani::any() };
+    let (prepares, sized, dialog) = match kani::any::<u8>() % 3 {
+        0 => (Prepares::Nothing, false, false),
+        1 => (Prepares::Size, true, false),
+        _ => (Prepares::SizeAndDialog, true, true),
+    };
+    let mut after = initial;
+    after.control_created(prepares);
+    assert_eq!(after.called, initial.called);
+    assert_eq!(after.sized, if sized { History::Done } else { initial.sized });
+    assert_eq!(after.dialog, initial.dialog || dialog);
+}
+
+/// 最初のダイアログの準備は一度だけで、GetSystemMetrics の準備を変えない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_metrics_first_dialog() {
+    let initial = MetricsOnce { called: history(kani::any()), sized: history(kani::any()), dialog: kani::any() };
+    let rich: bool = kani::any();
+    let mut after = initial;
+    assert_eq!(after.first_dialog(rich), !initial.dialog && !rich);
+    assert_eq!(after, MetricsOnce { dialog: true, ..initial });
+    assert!(!after.first_dialog(kani::any()));
 }

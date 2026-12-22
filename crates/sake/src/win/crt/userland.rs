@@ -14,5 +14,5 @@ pub static APIS: [Api; 5] = [
     api!(Sake, "SectionWake", section_wake),
     api!(Sake, "TlsExpand", tls_expand),
     api!(Sake, "PeekMessageHost", peek_message, crate::win::api::FirstUse::CALLED),
-    api!(Sake, "ControlProc", control_proc, crate::win::api::FirstUse::SIZED),
+    api!(Sake, "ControlProc", control_proc, crate::win::api::FirstUse::BOTH),
 ];

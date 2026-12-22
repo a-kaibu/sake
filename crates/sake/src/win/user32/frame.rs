@@ -180,8 +180,8 @@ pub struct MetricsOnce {
     called: History,
     /// プロセスで最初の [`ONCE_TRIGGERS`] の番号。
     sized: History,
-    /// 最初に WM_INITDIALOG の戻ったダイアログか comctl32 のコントロールの準備を済ませたか ([`MetricsOnce::cue`])。
-    cued: bool,
+    /// プロセスで最初のダイアログの、最後のエラーを 0 にする準備が済んだか。
+    dialog: bool,
 }
 
 /// GetSystemMetrics の一般の準備を先に済ませる実測の番号 (guest/metrics.c)。
@@ -284,18 +284,6 @@ impl MetricsOnce {
             Once::Done => Ok(false),
             Once::Unknown => Err(unsupported(api, User32Case::FirstSharedMetricsCall)),
         }
-    }
-
-    /// ダイアログの WM_INITDIALOG の後の、プロセスで一度だけの準備を済ませる。
-    ///
-    /// Windows 実機 (guest/childdlgerr.golden): 最初のダイアログだけが、WM_INITDIALOG の後の WM_CHANGEUISTATE の前に最後のエラーを
-    /// 0 にする。前に comctl32 の進み具合の棒を作っていれば変えない (guest/oncedialog.golden)。
-    ///
-    /// # 契約
-    /// - 後: まだなら済ませて真 (呼び手が最後のエラーを 0 にする)、済んでいれば偽 @test(sake::guests childdlgerr::the_default_host_matches_windows) @test(sake::guests oncedialog::the_default_host_matches_windows)
-    /// - 変える: self
-    pub const fn cue(&mut self) -> bool {
-        !core::mem::replace(&mut self.cued, true)
     }
 
     /// 準備を済ませる (`sized` なら最初の SM_CXSIZE の準備も)。
@@ -881,6 +869,7 @@ pub fn track(rect: Rect, info: &[u8]) -> Option<Rect> {
     Some(Rect { left: rect.left, top: rect.top, right: rect.left.saturating_add(fit(width, min_x, max_x)), bottom: rect.top.saturating_add(fit(height, min_y, max_y)) })
 }
 
+pub mod dialog;
 mod styles;
 pub use styles::overlapped_style;
 

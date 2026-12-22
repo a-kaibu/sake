@@ -1,0 +1,13 @@
+dlgcombo: start
+font.added=0x00000001
+first:
+  screen=0x000004d2
+  size=0x000004d2
+  uistate.entered=0x00000000
+  after=0x00000000
+second:
+  screen=0x000004d2
+  size=0x000004d2
+  uistate.entered=0x000004d2
+  after=0x00000000
+dlgcombo: end
