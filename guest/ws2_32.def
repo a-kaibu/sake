@@ -1,5 +1,5 @@
 LIBRARY ws2_32.dll
 EXPORTS
-WSAStartup@8
 WSACleanup@0
 WSAGetLastError@0
+WSAStartup@8
