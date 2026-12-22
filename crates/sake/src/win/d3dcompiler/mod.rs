@@ -10,9 +10,12 @@ pub(in crate::win) mod blob;
 mod body;
 pub mod cases;
 mod container;
+mod files;
 mod needs;
 mod part;
 mod pieces;
+mod preprocess;
+mod preprocessing;
 mod program;
 #[cfg(kani)]
 mod proofs;
@@ -20,6 +23,7 @@ mod reflect;
 mod reflection;
 mod resources;
 mod signature;
+pub(in crate::win) mod task;
 pub mod vtables;
 
 use crate::win::ctx::DllState;
@@ -48,8 +52,10 @@ impl DllState for D3dcompiler {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::D3dcompiler`] の [`crate::win::api::Dll::tables`])。win/d3dcompiler/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 2] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 4] = [
     &api::APIS,
+    &files::APIS,
+    &preprocessing::APIS,
     &reflect::APIS,
 ];
 

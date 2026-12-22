@@ -31,7 +31,7 @@ const NOTHING: Token = Token {
 };
 
 /// 前処理の入力。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Input {
     /// ソース。[`sealed`] で作る。
     pub(super) source: Rc<[u8]>,
@@ -61,7 +61,7 @@ pub(super) enum Verdict {
 }
 
 /// 前処理の答えと、残したもの。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Outcome {
     /// 答え。
     pub(super) verdict: Verdict,

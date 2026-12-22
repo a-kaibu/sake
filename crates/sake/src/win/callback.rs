@@ -134,6 +134,8 @@ pub enum Then {
     ImageListRead(Box<crate::win::comctl32::imagelist::Reading>),
     /// mmio の関数が、呼び手の手続きか kernel32 の関数を呼んだ続き ([`crate::win::winmm::mmio::run::returned`])。
     Mmio(Box<crate::win::winmm::mmio::run::Job>),
+    /// d3dcompiler_47 の関数が、呼び手の手続きか kernel32 の関数を呼んだ続き ([`crate::win::d3dcompiler::task::returned`])。
+    Shader(Box<crate::win::d3dcompiler::task::Task>),
     /// 順に送るメッセージの列の続き ([`crate::win::user32::seq`])。
     Sequence,
     /// メッセージの取り出しの続き (WM_NCHITTEST・WM_SETCURSOR の戻り)。

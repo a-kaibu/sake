@@ -1,10 +1,11 @@
 //! d3dcompiler_47 が他の DLL とプロセス全体に頼むこと。d3dcompiler_47 の処理の関数が自分の状態 ([`super::D3dcompiler`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ (規則 ctx-needs)。
 
-use crate::end::End;
+use crate::end::{End, Unsupported};
+use crate::win::api;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::heap;
-use crate::win::state;
+use crate::win::{GateTarget, state};
 
 use super::D3dcompiler;
 
@@ -39,4 +40,35 @@ pub(super) fn heap_free(ctx: &mut Ctx<'_, '_, D3dcompiler>, start: u32) -> Resul
     let at = ctx.at();
     let (win, env) = ctx.whole();
     if heap::free_bytes(&mut Ctx::new(win, env, at), start) { Ok(()) } else { Err(state("ID3DBlob の中身のブロック")) }
+}
+
+/// kernel32 の関数 `name` の、ゲストから呼べる入口の番地。
+///
+/// # 契約
+/// - 拒む: 入口が尽きたら `Unsupported`、kernel32 に無い名前なら `End`
+/// - 後: 同じ関数なら同じ番地 @test(sake::guests d3dfiles::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 新しい入口を足した後で範囲を超えると分かる
+///
+/// 篩型で絞らない: 名前はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, &str) -> Result<u32, End>)]
+pub(super) fn kernel(ctx: &mut Ctx<'_, '_, D3dcompiler>, name: &'static str) -> Result<u32, End> {
+    let target = GateTarget::Api(api::find(api::Dll::Kernel32, name).ok_or(state("kernel32 の関数が無い"))?);
+    ctx.whole().0.gate_address(target).ok_or(End::Unsupported(Unsupported::TooManyImports))
+}
+
+/// 呼び出したスレッドの最後のエラー。
+///
+/// # 契約
+/// - 拒む: スレッドの状態が無いか、スレッド環境を読めなければ `End`
+/// - 後: 呼び出したスレッドの最後のエラー @test(sake::guests d3dfiles::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
+///
+/// 篩型で絞らない: 引数が無い
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>) -> Result<u32, End>)]
+pub(super) fn last_error(ctx: &mut Ctx<'_, '_, D3dcompiler>) -> Result<u32, End> {
+    let thread = ctx.thread();
+    let (win, env) = ctx.whole();
+    win.last_error(env, thread)
 }
