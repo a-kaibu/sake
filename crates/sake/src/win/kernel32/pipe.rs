@@ -48,7 +48,7 @@ impl PipeKey {
     /// 篩型で絞らない: 識別はどの値でも (1 を足すだけ)
     #[flux_rs::spec(fn(Self) -> u64)]
     pub(super) fn number(self) -> u64 {
-        u64::from(self.0) + 1
+        u64::from(self.0).saturating_add(1)
     }
 }
 

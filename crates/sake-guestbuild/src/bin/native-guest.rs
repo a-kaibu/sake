@@ -7,7 +7,7 @@
 //!
 //! sake-testkit の `sake-guest` は全てのゲストを作ってから自分に埋め込むので、一つを確かめるだけで 30〜50 秒かかった。
 
-use std::fs::{self, File};
+use std::fs::{self, File, OpenOptions};
 use std::io::Write as _;
 use std::path::Path;
 use std::process::{Command, ExitCode, ExitStatus, Stdio};
@@ -74,9 +74,14 @@ fn list(dir: &Path, chosen: &[&str], before: Before) -> Result<String, String> {
     Ok(table)
 }
 
-/// `command` を、標準入力に `stdin` を書き終えて閉じたパイプ (無ければ NUL) を渡して動かす。
+/// 中身の無い装置。
+const NUL: &str = if cfg!(windows) { "NUL" } else { "/dev/null" };
+
+/// `command` を、標準入力に `stdin` を書き終えて閉じたパイプ (無ければ読み書きできる NUL) を渡して動かす。
+///
+/// `Stdio::null()` の標準入力は読むだけなので、書く記録 (guest/nuldevice.golden の null.write) を取った、シェルの渡す NUL と違う。
 fn fed(command: &mut Command, stdin: Option<&str>) -> std::io::Result<ExitStatus> {
-    let Some(text) = stdin else { return command.stdin(Stdio::null()).status() };
+    let Some(text) = stdin else { return command.stdin(OpenOptions::new().read(true).write(true).open(NUL)?).status() };
     let mut child = command.stdin(Stdio::piped()).spawn()?;
     if let Some(mut pipe) = child.stdin.take() {
         pipe.write_all(text.as_bytes())?;
