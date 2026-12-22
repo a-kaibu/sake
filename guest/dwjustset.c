@@ -9,13 +9,13 @@
  */
 #include "dwrender.h"
 
-#define END 0x40000u
+#define END 0x20100u
 #define ROOM 256
 
 typedef struct {
     DWORD words[4];
 } Signs;
-static Signs groups[64];
+static Signs groups[255];
 static unsigned char group_of[END];
 static DWORD group_count;
 static WCHAR line_text[32];
@@ -35,10 +35,16 @@ static HRESULT WINAPI kept_run(void *self, void *context, DWORD x, DWORD y, DWOR
     (void)effect;
     for (i = 0; i < about->length; i++) {
         DWORD at = about->position + i;
-        DWORD last = i + 1 < about->length ? about->clusters[i + 1] : run->count;
+        DWORD last = run->count, next;
         float sum = 0;
         if (at >= ROOM || (i > 0 && about->clusters[i] == about->clusters[i - 1])) {
             continue;
+        }
+        for (next = i + 1; next < about->length; next++) {
+            if (about->clusters[next] != about->clusters[i]) {
+                last = about->clusters[next];
+                break;
+            }
         }
         for (k = about->clusters[i]; k < last; k++) {
             sum += *(const float *)&run->advances[k];
@@ -48,6 +54,12 @@ static HRESULT WINAPI kept_run(void *self, void *context, DWORD x, DWORD y, DWOR
         starts[at] = 1;
     }
     return 0;
+}
+static HRESULT WINAPI kept_query(void *self, const GUID *iid, void **got) {
+    (void)self;
+    (void)iid;
+    *got = NULL;
+    return (HRESULT)0x80004002u;
 }
 static DWORD WINAPI kept_ref(void *self) {
     (void)self;
@@ -74,7 +86,7 @@ static HRESULT WINAPI kept_pixels(void *self, void *context, DWORD *pixels) {
     *pixels = F_ONE;
     return 0;
 }
-static const void *const KEPT[] = {(const void *)on_query, (const void *)kept_ref, (const void *)kept_ref, (const void *)kept_snapping, (const void *)kept_transform, (const void *)kept_pixels, (const void *)kept_run, (const void *)on_underline, (const void *)on_strike, (const void *)on_inline};
+static const void *const KEPT[] = {(const void *)kept_query, (const void *)kept_ref, (const void *)kept_ref, (const void *)kept_snapping, (const void *)kept_transform, (const void *)kept_pixels, (const void *)kept_run, (const void *)on_underline, (const void *)on_strike, (const void *)on_inline};
 static const void *const *keeper = KEPT;
 
 static float real(DWORD bits) { return *(float *)&bits; }
@@ -111,7 +123,7 @@ static void measured(DWORD character, DWORD wrapping, float slack, Signs *signs)
     static DWORD found[64][2];
     DWORD count = 0, i;
     void *layout = NULL;
-    float whole;
+    float whole, natural;
     signs->words[0] = signs->words[1] = signs->words[2] = signs->words[3] = MARK;
     SLOT(factory, 18, LAYOUTFN)(factory, line_text, text_length, format, 0x49742400u, 0x42c80000u, &layout);
     SLOT(layout, 62, ITEMSFN)(layout, found, COUNT(found), &count);
@@ -132,6 +144,8 @@ static void measured(DWORD character, DWORD wrapping, float slack, Signs *signs)
             whole += real(found[i][0]);
         }
     }
+    SLOT(layout, 58, DRAWFN)(layout, NULL, (void *)&keeper, 0, 0);
+    natural = real(offsets[1]);
     SLOT(layout, 28, SETFN)(layout, bits(whole + slack));
     SLOT(layout, 3, SETFN)(layout, 3);
     SLOT(layout, 5, SETFN)(layout, wrapping);
@@ -143,7 +157,7 @@ static void measured(DWORD character, DWORD wrapping, float slack, Signs *signs)
         signs->words[0] = 0x30000u;
     } else {
         signs->words[0] = rounded(real(advances[0]) - real(found[0][0]));
-        signs->words[1] = rounded(real(offsets[1]));
+        signs->words[1] = rounded(real(offsets[1]) - natural);
         signs->words[2] = rounded(real(advances[1]) - real(found[1][0]));
         signs->words[3] = rounded(real(offsets[line_end - 1]));
     }
@@ -183,7 +197,7 @@ static void swept(const char *name, DWORD wrapping, float slack) {
         measured(k, wrapping, slack, &signs);
         for (i = 0; i < group_count && !alike(&groups[i], &signs); i++) {
         }
-        if (i == group_count) {
+        if (i == group_count && i < COUNT(groups) - 1) {
             groups[group_count++] = signs;
         }
         group_of[k] = (unsigned char)i;
