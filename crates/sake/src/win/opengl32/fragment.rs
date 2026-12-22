@@ -2,7 +2,7 @@
 
 use sake_gl::command::Command;
 use sake_gl::component::Component;
-use sake_gl::pixel::store_integer;
+use sake_gl::pixel::Amount;
 
 use crate::win::api::{Api, api};
 
@@ -30,8 +30,8 @@ pub static APIS: [Api; 34] = [
     api!(Opengl32, "glLineStipple", Do(|(factor, pattern): (i32, u16)| Command::LineStipple(factor, pattern))),
     api!(Opengl32, "glLineWidth", Do(|(width,): (f32,)| Command::LineWidth(width))),
     api!(Opengl32, "glLogicOp", Do(|(operation,): (u32,)| Command::LogicOp(operation))),
-    api!(Opengl32, "glPixelStoref", Do(|(name, value): (u32, f32)| Command::PixelStore(name, store_integer(value)))),
-    api!(Opengl32, "glPixelStorei", Do(|(name, value): (u32, i32)| Command::PixelStore(name, value))),
+    api!(Opengl32, "glPixelStoref", Do(|(name, value): (u32, f32)| Command::PixelStore(name, Amount::single(value)))),
+    api!(Opengl32, "glPixelStorei", Do(|(name, value): (u32, i32)| Command::PixelStore(name, Amount::integer(value)))),
     api!(Opengl32, "glPixelTransferf", Do(|(name, value): (u32, f32)| Command::PixelTransfer(name, value))),
     api!(Opengl32, "glPixelTransferi", Do(|(name, value): (u32, i32)| Command::PixelTransfer(name, value.number()))),
     api!(Opengl32, "glPixelZoom", Do(|(x, y): (f32, f32)| Command::PixelZoom([x, y]))),

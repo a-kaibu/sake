@@ -13,7 +13,7 @@ use crate::win::error::WinError;
 use crate::win::opengl32::INVALID_PIXEL_FORMAT;
 use crate::win::opengl32::formats::{Aim, Answer};
 
-use super::{Gdi, Hgdi, needs};
+use super::{DcState, Gdi, Hgdi, Surface, needs};
 
 /// 画素の形式の関数。
 pub static APIS: [Api; 5] = [
@@ -23,6 +23,17 @@ pub static APIS: [Api; 5] = [
     api!(Gdi32, "SetPixelFormat", set_pixel_format),
     api!(Gdi32, "SwapBuffers", swap_buffers),
 ];
+
+impl DcState {
+    /// 描く先。
+    ///
+    /// # 契約
+    /// - 後: DC を作ったときの描く先で、メモリ DC なら今選んでいるビットマップ @test(sake::guests pixopen::the_default_host_matches_windows)
+    #[must_use]
+    pub(in crate::win) const fn surface(&self) -> Surface {
+        self.surface
+    }
+}
 
 /// # 契約
 /// - 拒む: 消した DC なら `End`。読めない求めは access violation

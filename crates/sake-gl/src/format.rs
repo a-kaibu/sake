@@ -213,7 +213,7 @@ impl Format {
     ///
     /// # 契約
     /// - 拒む: 形式の持たない面 (右、補助、一枚の形式の裏) だけの語は [`GlError::InvalidOperation`] @test(sides_follow_the_buffers)
-    /// - 後: 渡された面
+    /// - 後: 渡された面 @test(sides_follow_the_buffers)
     pub const fn drawn(self, side: Side) -> Result<Side, GlError> {
         match side {
             Side::None | Side::Front | Side::FrontLeft | Side::Left | Side::FrontAndBack => Ok(side),
@@ -229,7 +229,7 @@ impl Format {
     ///
     /// # 契約
     /// - 拒む: 一つの面でない語は [`GlError::InvalidEnum`]、形式の持たない面は [`GlError::InvalidOperation`] @test(sides_follow_the_buffers)
-    /// - 後: 渡された面
+    /// - 後: 渡された面 @test(sides_follow_the_buffers)
     pub const fn read(self, side: Side) -> Result<Side, GlError> {
         match side {
             Side::None | Side::FrontAndBack => Err(GlError::InvalidEnum),
@@ -356,7 +356,10 @@ impl Format {
     ///
     /// # 契約
     /// - 後: nSize 40、nVersion 1、形式の値の並び。補助の面・重ねの面・マスクは 0 @test(the_table_is_the_measured_one)
+    ///
+    /// 篩型で絞らない: どの値でも (受け取って写すだけ)
     #[must_use]
+    #[flux_rs::spec(fn(Self) -> [u8; _])]
     pub const fn descriptor(self) -> [u8; DESCRIPTOR_LEN] {
         let [f0, f1, f2, f3] = self.flags().to_le_bytes();
         let [(red, red_at), (green, green_at), (blue, blue_at)] = self.channels();
@@ -407,6 +410,7 @@ impl Wanted {
     /// # 契約
     /// - 後: 並びの位置の欄 @test(the_measured_choices_follow)
     #[must_use]
+    #[flux_rs::spec(fn(&[u8; _]) -> Wanted)]
     pub const fn read(bytes: &[u8; DESCRIPTOR_LEN]) -> Wanted {
         let [_, _, _, _, f0, f1, f2, f3, pixel_type, color, _, _, _, _, _, _, alpha, _, accum, _, _, _, _, depth, ..] = *bytes;
         Wanted { flags: u32::from_le_bytes([f0, f1, f2, f3]), pixel_type, color, alpha, accum, depth }

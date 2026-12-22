@@ -163,7 +163,10 @@ impl Material {
     ///
     /// # 契約
     /// - 後: 覚えている色 @test(tracked_colors_ignore_material_calls)
+    ///
+    /// 篩型で絞らない: どの値でも (受け取って写すだけ)
     #[must_use]
+    #[flux_rs::spec(fn(&Self, MaterialColor) -> [f32; 4])]
     pub const fn color(&self, which: MaterialColor) -> [f32; 4] {
         match which {
             MaterialColor::Ambient => self.ambient,
@@ -248,18 +251,22 @@ impl Light {
     /// - 変える: self
     /// - 失敗: 何も変えない @test(light_scalars_have_ranges)
     pub fn set(&mut self, which: LightScalar, value: f32) -> Result<(), GlError> {
-        let [constant, linear, quadratic] = &mut self.attenuation;
-        let (slot, most, special) = match which {
-            LightScalar::SpotExponent => (&mut self.exponent, 128.0, None),
-            LightScalar::SpotCutoff => (&mut self.cutoff, 90.0, Some(180.0)),
-            LightScalar::ConstantAttenuation => (constant, f32::INFINITY, None),
-            LightScalar::LinearAttenuation => (linear, f32::INFINITY, None),
-            LightScalar::QuadraticAttenuation => (quadratic, f32::INFINITY, None),
+        let (most, special) = match which {
+            LightScalar::SpotExponent => (128.0, None),
+            LightScalar::SpotCutoff => (90.0, Some(180.0)),
+            LightScalar::ConstantAttenuation | LightScalar::LinearAttenuation | LightScalar::QuadraticAttenuation => (f32::INFINITY, None),
         };
         if value < 0.0 || (value > most && special != Some(value)) {
             return Err(GlError::InvalidValue);
         }
-        *slot = value;
+        let [constant, linear, quadratic] = self.attenuation;
+        match which {
+            LightScalar::SpotExponent => self.exponent = value,
+            LightScalar::SpotCutoff => self.cutoff = value,
+            LightScalar::ConstantAttenuation => self.attenuation = [value, linear, quadratic],
+            LightScalar::LinearAttenuation => self.attenuation = [constant, value, quadratic],
+            LightScalar::QuadraticAttenuation => self.attenuation = [constant, linear, value],
+        }
         Ok(())
     }
 
@@ -357,11 +364,12 @@ impl Lighting {
     #[flux_rs::spec(fn(&mut Self, [f32; 4], Scales))]
     pub fn track(&mut self, color: [f32; 4], scales: Scales) {
         let (face, tracked) = self.tracking;
-        for material in faces(&mut self.materials, face) {
-            for which in MaterialColor::ALL.into_iter().filter(|which| tracked.covers(*which)) {
+        self.materials = by_side(self.materials, |side, mut material| {
+            for which in MaterialColor::ALL.into_iter().filter(|which| face.covers(side) && tracked.covers(*which)) {
                 material.paint(which, color, scales);
             }
-        }
+            material
+        });
     }
 
     /// 材質を変える (glMaterial)。`tracking` は GL_COLOR_MATERIAL が入っているか。
@@ -371,35 +379,33 @@ impl Lighting {
     /// - 変える: self
     pub fn set_material(&mut self, face: Face, value: MaterialValue, tracking: bool, scales: Scales) {
         let (tracked_face, tracked) = self.tracking;
-        let [front, back] = &mut self.materials;
-        for (side, material) in [(Face::Front, front), (Face::Back, back)] {
-            if face != Face::FrontAndBack && face != side {
-                continue;
-            }
-            let held = tracking && (tracked_face == Face::FrontAndBack || tracked_face == side);
-            match value {
-                MaterialValue::Color(colors, color) => {
-                    for which in MaterialColor::ALL.into_iter().filter(|which| colors.covers(*which) && !(held && tracked.covers(*which))) {
-                        material.paint(which, color, scales);
+        self.materials = by_side(self.materials, |side, mut material| {
+            if face.covers(side) {
+                let held = tracking && tracked_face.covers(side);
+                match value {
+                    MaterialValue::Color(colors, color) => {
+                        for which in MaterialColor::ALL.into_iter().filter(|which| colors.covers(*which) && !(held && tracked.covers(*which))) {
+                            material.paint(which, color, scales);
+                        }
                     }
+                    MaterialValue::Shininess(shininess) => material.shininess = shininess,
+                    MaterialValue::Indexes(indexes) => material.indexes = indexes,
                 }
-                MaterialValue::Shininess(shininess) => material.shininess = shininess,
-                MaterialValue::Indexes(indexes) => material.indexes = indexes,
             }
-        }
+            material
+        });
     }
 }
 
-/// `face` の材質。
+/// 表と裏の材質を `change` で一つずつ変えた組。
 ///
 /// # 契約
-/// - 後: 表・裏・両方のうち `face` の材質 @test(tracked_colors_ignore_material_calls)
-fn faces(materials: &mut [Material; 2], face: Face) -> &mut [Material] {
-    match face {
-        Face::Front => materials.get_mut(..1).unwrap_or_default(),
-        Face::Back => materials.get_mut(1..).unwrap_or_default(),
-        Face::FrontAndBack => materials,
-    }
+/// - 後: 表は `change` に表の面を、裏は裏の面を渡した答え @test(tracked_colors_ignore_material_calls)
+///
+/// 篩型で絞らない: どの材質でも (渡して答えを並べるだけ)
+#[flux_rs::spec(fn<F>([Material; 2], F) -> [Material; 2])]
+fn by_side<F: Fn(Face, Material) -> Material>([front, back]: [Material; 2], change: F) -> [Material; 2] {
+    [change(Face::Front, front), change(Face::Back, back)]
 }
 
 #[cfg(test)]

@@ -23,9 +23,9 @@ fn emission_is_kept_in_the_channels_scale() {
 #[test]
 fn lights_start_as_the_specification_says() {
     let lighting = Lighting::new(format(1));
-    let [first, others @ ..] = lighting.lights;
+    let first = lighting.lights[0];
     assert_eq!((first.ambient, first.diffuse, first.specular), ([0.0, 0.0, 0.0, 1.0], [1.0; 4], [1.0; 4]));
-    assert!(others.iter().all(|light| light.diffuse == [0.0, 0.0, 0.0, 1.0] && light.specular == light.diffuse));
+    assert!(lighting.lights[1..].iter().all(|light| light.diffuse == [0.0, 0.0, 0.0, 1.0] && light.specular == light.diffuse));
     // 初めの場面の環境光は、赤が 8 ビットなら 0x3e4ccccf、違えば 0x3e4ccccd に読める (defaults-*)。
     let ambient = |number| Lighting::new(format(number)).scene.map(f32::to_bits);
     assert_eq!(ambient(1), [0x3e4c_cccf, 0x3e4c_cccf, 0x3e4c_cccf, 0x3f80_0000]);

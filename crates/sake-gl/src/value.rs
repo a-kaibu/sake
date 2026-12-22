@@ -1,5 +1,7 @@
 //! glGet の値と、求めた型への変え方 (kikizake の opengl の defaults-*・set-values-*、Windows 実機)。
 
+use crate::number::{narrow, nearest, truncated};
+
 /// 状態の一つの値。
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Value {
@@ -15,31 +17,6 @@ pub enum Value {
 
 /// 色の成分を整数にする倍率 (2^31 より 1152 小さい)。
 const COLOR_SCALE: f32 = 2_147_482_496.0;
-
-/// 浮動小数点数を x86 の変換命令 (CVTTSS2SI) と同じ整数にする。
-///
-/// # 契約
-/// - 後: 0 へ寄せた整数。範囲の外と NaN は 0x80000000 @test(integers_follow_the_measured_rules)
-#[must_use]
-#[expect(clippy::as_conversions, clippy::cast_possible_truncation, reason = "範囲を確かめた後の、0 へ寄せる変換は as だけが持つ")]
-#[flux_rs::spec(fn(f32) -> i32)]
-///
-/// 篩型で絞らない: どの整数もありうる
-pub const fn truncated(value: f32) -> i32 {
-    if value >= -2_147_483_648.0 && value < 2_147_483_648.0 { value as i32 } else { i32::MIN }
-}
-
-/// 浮動小数点数を最も近い整数にする。
-///
-/// # 契約
-/// - 後: 四捨五入 (半分は 0 から遠い方) した整数。範囲の外と NaN は 0x80000000 @test(integers_follow_the_measured_rules)
-///
-/// 篩型で絞らない: どの整数もありうる
-#[must_use]
-#[flux_rs::spec(fn(f32) -> i32)]
-pub fn nearest(value: f32) -> i32 {
-    truncated(value.round())
-}
 
 impl Value {
     /// glGetIntegerv の値。
@@ -79,7 +56,7 @@ impl Value {
     #[must_use]
     pub fn float(self) -> f32 {
         match self {
-            Value::Int(_) | Value::Bool(_) => crate::matrix::narrow(self.double()),
+            Value::Int(_) | Value::Bool(_) => narrow(self.double()),
             Value::Float(value) | Value::Color(value) => value,
         }
     }
@@ -100,14 +77,13 @@ impl Value {
 
 #[cfg(test)]
 mod tests {
-    use super::{Value, truncated};
+    use super::Value;
 
     #[test]
     fn integers_follow_the_measured_rules() {
         let ints = [Value::Int(-5), Value::Float(2.5), Value::Float(-2.5), Value::Float(1e20), Value::Bool(true)].map(Value::integer);
         assert_eq!(ints, [-5, 3, -3, i32::MIN, 1]);
         assert_eq!([1.0, 0.0, -1.0, 2.0].map(|v| Value::Color(v).integer()), [2_147_482_496, 0, -2_147_482_496, i32::MIN]);
-        assert_eq!([1.9, -1.9, f32::NAN, 3e9].map(truncated), [1, -1, i32::MIN, i32::MIN]);
     }
 
     #[test]

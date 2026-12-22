@@ -58,9 +58,8 @@ where
 ///
 /// # 契約
 /// - 後: 今の文脈があれば真 @test(sake::guests glstate::the_default_host_matches_windows)
-pub(super) fn current(ctx: &mut Ctx<'_, '_, Opengl32>) -> bool {
-    let thread = ctx.thread();
-    ctx.dll_mut().current_state(thread).is_some()
+pub(super) fn current(ctx: &Ctx<'_, '_, Opengl32>) -> bool {
+    ctx.dll().is_current(ctx.thread())
 }
 
 /// 今の文脈で呼び出し `command` を行う。文脈が無ければ何もしない。

@@ -69,6 +69,9 @@ pub static APIS: [Api; 54] = [
 ///
 /// # 契約
 /// - 後: 成分に倍率を掛け、アルファが 1 の色 @test(sake::guests glset::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: どの値でも (受け取って写すだけ)
+#[flux_rs::spec(fn<T>([T; 3]) -> Command)]
 fn color3<T: Component>(color: [T; 3]) -> Command {
     let [red, green, blue] = color.map(Component::color);
     Command::Color([red, green, blue, 1.0])
@@ -78,6 +81,9 @@ fn color3<T: Component>(color: [T; 3]) -> Command {
 ///
 /// # 契約
 /// - 後: 成分に倍率を掛けた色 @test(sake::guests glset::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: どの値でも (受け取って写すだけ)
+#[flux_rs::spec(fn<T>([T; 4]) -> Command)]
 fn color4<T: Component>(color: [T; 4]) -> Command {
     Command::Color(color.map(Component::color))
 }
@@ -86,6 +92,9 @@ fn color4<T: Component>(color: [T; 4]) -> Command {
 ///
 /// # 契約
 /// - 後: 成分に倍率を掛けた法線 @test(sake::guests glset::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: どの値でも (受け取って写すだけ)
+#[flux_rs::spec(fn<T>([T; 3]) -> Command)]
 fn normal<T: Component>(normal: [T; 3]) -> Command {
     Command::Normal(normal.map(Component::normal))
 }
@@ -94,6 +103,9 @@ fn normal<T: Component>(normal: [T; 3]) -> Command {
 ///
 /// # 契約
 /// - 後: 同じ値の番号 @test(sake::guests glset::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: どの値でも (受け取って写すだけ)
+#[flux_rs::spec(fn<T>([T; 1]) -> Command)]
 fn index<T: Component>([value]: [T; 1]) -> Command {
     Command::Index(value.number())
 }

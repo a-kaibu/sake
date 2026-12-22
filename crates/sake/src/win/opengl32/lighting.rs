@@ -48,7 +48,7 @@ enum Number {
 /// - 拒む: 読めない番地は access violation
 /// - 後: 形の個数だけを読む。整数の色は倍率を掛ける。文脈が無ければ何も読まない @test(sake::guests glstate::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 読む途中で止まる
 fn vector(ctx: &mut Ctx<'_, '_, Opengl32>, shape: Shape, number: Number, at: Va, command: impl FnOnce(Given) -> Command) -> Result<Reply, End> {
     if !current(ctx) {
         return Ok(Reply::Return(0));
@@ -75,7 +75,7 @@ fn vector(ctx: &mut Ctx<'_, '_, Opengl32>, shape: Shape, number: Number, at: Va,
 /// - 拒む: 読めない番地は access violation
 /// - 後: 名前の要る数だけを読み、glFog の値を変える。文脈が無ければ何も読まない @test(sake::guests glstate::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, Va)) -> Result<Reply, End>)]
@@ -87,7 +87,7 @@ fn fog_single(ctx: &mut Ctx<'_, '_, Opengl32>, (name, at): (u32, Va)) -> Result<
 /// - 拒む: 読めない番地は access violation
 /// - 後: 名前の要る数だけを読み、glFog の値を変える。文脈が無ければ何も読まない @test(sake::guests glstate::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, Va)) -> Result<Reply, End>)]
@@ -99,7 +99,7 @@ fn fog_integer(ctx: &mut Ctx<'_, '_, Opengl32>, (name, at): (u32, Va)) -> Result
 /// - 拒む: 読めない番地は access violation
 /// - 後: 名前の要る数だけを読み、glLightModel の値を変える。文脈が無ければ何も読まない @test(sake::guests glstate::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, Va)) -> Result<Reply, End>)]
@@ -111,7 +111,7 @@ fn scene_single(ctx: &mut Ctx<'_, '_, Opengl32>, (name, at): (u32, Va)) -> Resul
 /// - 拒む: 読めない番地は access violation
 /// - 後: 名前の要る数だけを読み、glLightModel の値を変える。文脈が無ければ何も読まない @test(sake::guests glstate::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, Va)) -> Result<Reply, End>)]
@@ -123,7 +123,7 @@ fn scene_integer(ctx: &mut Ctx<'_, '_, Opengl32>, (name, at): (u32, Va)) -> Resu
 /// - 拒む: 読めない番地は access violation
 /// - 後: 名前の要る数だけを読み、glLight の値を変える。文脈が無ければ何も読まない @test(sake::guests glstate::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, u32, Va)) -> Result<Reply, End>)]
@@ -135,7 +135,7 @@ fn light_single(ctx: &mut Ctx<'_, '_, Opengl32>, (light, name, at): (u32, u32, V
 /// - 拒む: 読めない番地は access violation
 /// - 後: 名前の要る数だけを読み、glLight の値を変える。文脈が無ければ何も読まない @test(sake::guests glstate::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, u32, Va)) -> Result<Reply, End>)]
@@ -147,7 +147,7 @@ fn light_integer(ctx: &mut Ctx<'_, '_, Opengl32>, (light, name, at): (u32, u32, 
 /// - 拒む: 読めない番地は access violation
 /// - 後: 名前の要る数だけを読み、glMaterial の値を変える。文脈が無ければ何も読まない @test(sake::guests glstate::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, u32, Va)) -> Result<Reply, End>)]
@@ -159,7 +159,7 @@ fn material_single(ctx: &mut Ctx<'_, '_, Opengl32>, (face, name, at): (u32, u32,
 /// - 拒む: 読めない番地は access violation
 /// - 後: 名前の要る数だけを読み、glMaterial の値を変える。文脈が無ければ何も読まない @test(sake::guests glstate::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, u32, Va)) -> Result<Reply, End>)]

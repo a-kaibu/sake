@@ -72,6 +72,7 @@ impl Context {
     /// 覚えている誤りを取り出す (glGetError)。
     ///
     /// # 契約
+    /// - 拒む: 覚えている誤りが無ければ `None` @test(only_the_first_error_is_kept)
     /// - 後: 覚えている誤り。その後は無い @test(only_the_first_error_is_kept)
     /// - 変える: self
     pub const fn take_error(&mut self) -> Option<GlError> {

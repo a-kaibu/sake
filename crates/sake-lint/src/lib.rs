@@ -71,6 +71,7 @@ mod codepage;
 mod guest_text;
 mod names;
 mod gdi_rows;
+mod gl_rows;
 mod gdiplus;
 mod geom_types;
 mod oracle_tests;

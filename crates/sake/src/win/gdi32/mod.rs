@@ -336,15 +336,6 @@ impl DcState {
         DcState { surface: self.surface, brush: self.brush, viewport: self.viewport, window: self.window, clip: None, system: None, palette: self.palette, pen: self.pen, attributes: self.attributes, font: self.font }
     }
 
-    /// 描く先。
-    ///
-    /// # 契約
-    /// - 後: DC を作ったときの描く先で、メモリ DC なら今選んでいるビットマップ @test(sake::guests pixopen::the_default_host_matches_windows)
-    #[must_use]
-    pub const fn surface(&self) -> Surface {
-        self.surface
-    }
-
     /// メモリ DC が選んでいるビットマップ。ウィンドウの DC なら `None`。
     ///
     /// # 契約

@@ -209,6 +209,17 @@ gl_enum! {
     }
 }
 
+impl Face {
+    /// 一つの面 `side` を含むか。
+    ///
+    /// # 契約
+    /// - 後: 同じ面か、両方なら真 @test(tracked_colors_ignore_material_calls)
+    #[must_use]
+    pub const fn covers(self, side: Face) -> bool {
+        matches!((self, side), (Face::FrontAndBack, _) | (Face::Front, Face::Front) | (Face::Back, Face::Back))
+    }
+}
+
 gl_enum! {
     /// 表の頂点の回り (glFrontFace)。
     Winding {

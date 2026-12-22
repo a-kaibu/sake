@@ -16,9 +16,9 @@ use super::{Opengl32, needs};
 pub static APIS: [Api; 6] = [
     api!(Opengl32, "wglCreateLayerContext", wgl_create_layer_context),
     api!(Opengl32, "wglDescribeLayerPlane", wgl_describe_layer_plane),
-    api!(Opengl32, "wglGetLayerPaletteEntries", wgl_get_layer_palette_entries),
+    api!(Opengl32, "wglGetLayerPaletteEntries", wgl_layer_palette_entries),
     api!(Opengl32, "wglRealizeLayerPalette", wgl_realize_layer_palette),
-    api!(Opengl32, "wglSetLayerPaletteEntries", wgl_set_layer_palette_entries),
+    api!(Opengl32, "wglSetLayerPaletteEntries", wgl_layer_palette_entries),
     api!(Opengl32, "wglSwapLayerBuffers", wgl_swap_layer_buffers),
 ];
 
@@ -83,7 +83,7 @@ fn no_palette(ctx: &mut Ctx<'_, '_, Opengl32>, dc: u32, plane: i32) -> Result<Re
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, i32, u32, u32, u32)) -> Result<Reply, End>)]
-fn wgl_get_layer_palette_entries(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, plane, _start, _count, _out): (u32, i32, u32, u32, u32)) -> Result<Reply, End> {
+fn wgl_layer_palette_entries(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, plane, _start, _count, _colors): (u32, i32, u32, u32, u32)) -> Result<Reply, End> {
     no_palette(ctx, dc, plane)
 }
 
@@ -96,18 +96,6 @@ fn wgl_get_layer_palette_entries(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, plane, _s
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, i32, u32)) -> Result<Reply, End>)]
 fn wgl_realize_layer_palette(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, plane, _realize): (u32, i32, u32)) -> Result<Reply, End> {
-    no_palette(ctx, dc, plane)
-}
-
-/// # 契約
-/// - 拒む: 最後のエラーを書けなければ `End`
-/// - 後: [`no_palette`] の答え @test(sake::guests wglctx::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, i32, u32, u32, u32)) -> Result<Reply, End>)]
-fn wgl_set_layer_palette_entries(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, plane, _start, _count, _colors): (u32, i32, u32, u32, u32)) -> Result<Reply, End> {
     no_palette(ctx, dc, plane)
 }
 

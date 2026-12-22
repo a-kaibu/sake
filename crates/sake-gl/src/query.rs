@@ -9,8 +9,9 @@ use crate::enable::Cap;
 use crate::error::GlError;
 use crate::format::{Buffers, Format, Kind, STENCIL_BITS};
 use crate::light::{LIGHTS, LightScalar, MaterialColor, Scales};
-use crate::matrix::{Matrix, narrow};
+use crate::matrix::Matrix;
 use crate::names::{Face, HintTarget, gl_enum};
+use crate::number::narrow;
 use crate::pixel::Store;
 use crate::state::{Area, MAX_VIEWPORT};
 use crate::value::Value;
@@ -18,18 +19,25 @@ use crate::value::Value;
 /// 頂点の配列の名前 (GL_VERTEX_ARRAY から GL_EDGE_FLAG_ARRAY)。glIsEnabled は知っているが glEnable は知らない。
 const CLIENT_ARRAYS: RangeInclusive<u32> = 0x8074..=0x8079;
 
-/// 数 `value` の整数の値。
+/// 数 `value` (積み場の深さと限り) の整数の値。
 ///
 /// # 契約
-/// - 後: 同じ数。`i32` を超えたら最も大きい整数 @test(the_first_values_are_the_measured_ones)
-fn count(value: usize) -> Value {
-    Value::Int(i32::try_from(value).unwrap_or(i32::MAX))
+/// - 後: 下の 32 ビット @test(the_first_values_are_the_measured_ones)
+///
+/// 篩型で絞らない: どの値でも (受け取って写すだけ)
+#[flux_rs::spec(fn(usize) -> Value)]
+const fn count(value: usize) -> Value {
+    let [a, b, c, d, ..] = value.to_le_bytes();
+    Value::Int(i32::from_le_bytes([a, b, c, d]))
 }
 
 /// 語 `value` の整数の値 (glGetIntegerv は符号付きで返す)。
 ///
 /// # 契約
 /// - 後: 同じ 32 ビット @test(the_first_values_are_the_measured_ones)
+///
+/// 篩型で絞らない: どの値でも (受け取って写すだけ)
+#[flux_rs::spec(fn(u32) -> Value)]
 const fn word(value: u32) -> Value {
     Value::Int(value.cast_signed())
 }
@@ -38,6 +46,9 @@ const fn word(value: u32) -> Value {
 ///
 /// # 契約
 /// - 後: 同じ数 @test(the_first_values_are_the_measured_ones)
+///
+/// 篩型で絞らない: どの値でも (受け取って写すだけ)
+#[flux_rs::spec(fn(u8) -> Value)]
 fn bits(value: u8) -> Value {
     Value::Int(i32::from(value))
 }
@@ -55,13 +66,16 @@ fn area(area: Area) -> Vec<Value> {
 /// # 契約
 /// - 後: 列ごとに上から @test(changed_values_are_read_back)
 fn matrix(matrix: &Matrix) -> Vec<Value> {
-    matrix.0.iter().flatten().copied().map(Value::Float).collect()
+    matrix.0.iter().flat_map(|column| column.map(Value::Float)).collect()
 }
 
 /// 並びの全てを `kind` の値にする。
 ///
 /// # 契約
 /// - 後: 同じ順の値 @test(changed_values_are_read_back)
+///
+/// 篩型で絞らない: どの値でも (受け取って写すだけ)
+#[flux_rs::spec(fn([f32; N], fn(f32) -> Value) -> Vec<Value>)]
 fn each<const N: usize>(values: [f32; N], kind: fn(f32) -> Value) -> Vec<Value> {
     values.into_iter().map(kind).collect()
 }
@@ -375,6 +389,9 @@ impl Context {
     /// # 契約
     /// - 拒む: glBegin と glEnd の間は [`GlError::InvalidOperation`]、機能でない語は [`GlError::InvalidEnum`] @test(reading_fails_as_measured)
     /// - 後: 入っていれば真 @test(changed_values_are_read_back)
+    ///
+    /// 篩型で絞らない: どの値でも (受け取って写すだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> Result<bool, GlError>)]
     pub fn enabled(&self, cap: u32) -> Result<bool, GlError> {
         if self.drawing.is_some() {
             return Err(GlError::InvalidOperation);
@@ -463,6 +480,10 @@ impl Context {
     /// - 拒む: 知らない名前は [`GlError::InvalidEnum`] @test(reading_fails_as_measured)
     /// - 後: 名前の文字列。glBegin と glEnd の間でも答え、[`GlError::InvalidOperation`] を覚える @test(reading_fails_as_measured)
     /// - 変える: self
+    /// - 失敗: 変えうる self — glBegin と glEnd の間なら誤りを覚えたまま @test(reading_fails_as_measured)
+    ///
+    /// 篩型で絞らない: どの値でも (受け取って写すだけ)
+    #[flux_rs::spec(fn(&mut Self, u32) -> Result<Text, GlError>)]
     pub fn text(&mut self, name: u32) -> Result<Text, GlError> {
         if self.drawing.is_some() {
             self.record(GlError::InvalidOperation);
@@ -473,6 +494,7 @@ impl Context {
     /// 最初の誤りを取り出す (glGetError)。
     ///
     /// # 契約
+    /// - 拒む: 覚えている誤りが無ければ `None` @test(only_the_first_error_is_kept)
     /// - 後: 覚えていた最初の誤りで、覚えは消える。glBegin と glEnd の間は [`GlError::InvalidOperation`] を覚えて答え、覚えは消えない @test(reading_fails_as_measured)
     /// - 変える: self
     pub fn ask_error(&mut self) -> Option<GlError> {
@@ -521,7 +543,7 @@ mod tests {
     use crate::context::Context;
     use crate::error::GlError;
     use crate::format::Number;
-    use crate::pixel::StoreValue;
+    use crate::pixel::{Amount, StoreValue};
     use crate::value::Value;
 
     fn context(format: u32) -> Context {
@@ -547,8 +569,8 @@ mod tests {
     fn changed_values_are_read_back() {
         let mut now = context(1);
         let start = now.clone();
-        now.unpack.set(StoreValue::RowLength, 7).unwrap();
-        now.pack.set(StoreValue::Alignment, 1).unwrap();
+        now.unpack.set(StoreValue::RowLength, Amount::integer(7)).unwrap();
+        now.pack.set(StoreValue::Alignment, Amount::integer(1)).unwrap();
         for command in [
             Command::Scissor([-1, 2, 3, 4]), Command::Hint(0xc54, 0x1102), Command::PolygonOffset([2.0, 3.0]), Command::PixelTransfer(0xd1c, 0.5), Command::PixelZoom([1.0, -1.0]), Command::BlendFunc(0x302, 0x303),
             Command::Enable(0xbe2, true), Command::Fog(0xb66, Given::Many([0.5; 4])), Command::MatrixMode(0x1701), Command::PushMatrix, Command::PushAttrib(1), Command::ColorMask([0, 5, 1, 0]),

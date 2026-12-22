@@ -102,7 +102,8 @@ impl Opengl32 {
     /// 形式の並びを初めて使うときの、成功の答えの最後のエラー (並びを作る途中のエラーが残る)。
     ///
     /// # 契約
-    /// - 後: opengl32 を読み込んでから初めてなら ERROR_INVALID_PARAMETER、二度目からは `None` @test(sake::guests pixopen::the_default_host_matches_windows)
+    /// - 拒む: 二度目からは `None`
+    /// - 後: opengl32 を読み込んでから初めてなら ERROR_INVALID_PARAMETER @test(sake::guests pixopen::the_default_host_matches_windows)
     /// - 変える: self
     const fn first_use(&mut self) -> Option<WinError> {
         if core::mem::replace(&mut self.listed, true) { None } else { Some(WinError::INVALID_PARAMETER) }

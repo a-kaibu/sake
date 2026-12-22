@@ -2,7 +2,8 @@
 
 use sake_gl::command::Command;
 use sake_gl::component::Component;
-use sake_gl::matrix::{Matrix, Planes, narrow};
+use sake_gl::matrix::{Matrix, Planes};
+use sake_gl::number::narrow;
 
 use crate::end::End;
 use crate::guest::Va;
@@ -46,6 +47,9 @@ pub static APIS: [Api; 25] = [
 ///
 /// # 契約
 /// - 後: 四つずつが列の行列 (倍精度は丸める) @test(sake::guests glset::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: どの値でも (受け取って写すだけ)
+#[flux_rs::spec(fn<T>([T; 16]) -> Matrix)]
 fn matrix<T: Component>(parts: [T; 16]) -> Matrix {
     let [a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p] = parts.map(Component::number);
     Matrix([[a, b, c, d], [e, f, g, h], [i, j, k, l], [m, n, o, p]])
@@ -55,6 +59,9 @@ fn matrix<T: Component>(parts: [T; 16]) -> Matrix {
 ///
 /// # 契約
 /// - 後: 引数の順の左、右、下、上、手前、奥 @test(sake::guests glset::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: どの値でも (受け取って写すだけ)
+#[flux_rs::spec(fn([f64; 6]) -> Planes)]
 const fn sides([left, right, bottom, top, near, far]: [f64; 6]) -> Planes {
     Planes { left, right, bottom, top, near, far }
 }
@@ -63,6 +70,9 @@ const fn sides([left, right, bottom, top, near, far]: [f64; 6]) -> Planes {
 ///
 /// # 契約
 /// - 後: 度と軸の回転を掛ける @test(sake::guests glset::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: どの値でも (受け取って写すだけ)
+#[flux_rs::spec(fn([f32; 4]) -> Command)]
 fn rotation([degrees, x, y, z]: [f32; 4]) -> Command {
     Command::MultMatrix(Matrix::rotation(degrees, x, y, z))
 }
@@ -71,6 +81,9 @@ fn rotation([degrees, x, y, z]: [f32; 4]) -> Command {
 ///
 /// # 契約
 /// - 後: 平行移動を掛ける @test(sake::guests glset::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: どの値でも (受け取って写すだけ)
+#[flux_rs::spec(fn([f32; 3]) -> Command)]
 const fn translation([x, y, z]: [f32; 3]) -> Command {
     Command::MultMatrix(Matrix::translation(x, y, z))
 }
@@ -79,7 +92,7 @@ const fn translation([x, y, z]: [f32; 3]) -> Command {
 /// - 拒む: 読めない式は access violation
 /// - 後: 今の文脈の切り取る面を、番地の四つの数の式にする。文脈が無ければ何も読まない @test(sake::guests glset::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, Va)) -> Result<Reply, End>)]

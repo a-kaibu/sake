@@ -53,6 +53,9 @@ fn ask<T>(ctx: &mut Ctx<'_, '_, Opengl32>, ask: impl FnOnce(&mut Context) -> Res
 /// - 後: 値の順に並べて書いた @test(sake::guests glstate::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: どの値でも (受け取って写すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, Va, Option<Vec<Value>>, fn(Value) -> [u8; N]) -> Result<Reply, End>)]
 fn store<const N: usize>(ctx: &mut Ctx<'_, '_, Opengl32>, at: Va, values: Option<Vec<Value>>, bytes: fn(Value) -> [u8; N]) -> Result<Reply, End> {
     let Some(values) = values else { return Ok(Reply::Return(0)) };
     let bytes = values.into_iter().flat_map(bytes).collect::<Vec<_>>();
@@ -181,7 +184,7 @@ fn get_clip_plane(ctx: &mut Ctx<'_, '_, Opengl32>, (plane, at): (u32, Va)) -> Re
 
 /// # 契約
 /// - 拒む: なし
-/// - 後: 最初の誤りの語で、誤りは消える。glBegin と glEnd の間は 0 で、その呼び出しが誤りになる @test(sake::guests glstate::the_default_host_matches_windows)
+/// - 後: 最初の誤りの語で、誤りは消える。文脈が無いか glBegin と glEnd の間は GL_INVALID_OPERATION @test(sake::guests glstate::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -189,7 +192,10 @@ fn get_clip_plane(ctx: &mut Ctx<'_, '_, Opengl32>, (plane, at): (u32, Va)) -> Re
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, ()) -> Result<Reply, End>)]
 fn get_error(ctx: &mut Ctx<'_, '_, Opengl32>, (): ()) -> Result<Reply, End> {
     let thread = ctx.thread();
-    let error = ctx.dll_mut().current_state(thread).map_or(Some(GlError::InvalidOperation), Context::ask_error);
+    let error = match ctx.dll_mut().current_state(thread) {
+        Some(state) => state.ask_error(),
+        None => Some(GlError::InvalidOperation),
+    };
     Ok(Reply::Return(error.map_or(0, GlError::code)))
 }
 

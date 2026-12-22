@@ -3,6 +3,7 @@
 
 use crate::error::GlError;
 use crate::names::gl_enum;
+use crate::number::{nearest, truncated};
 
 /// 行の並びの境 (GL_PACK_ALIGNMENT・GL_UNPACK_ALIGNMENT)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -70,6 +71,41 @@ gl_enum! {
     }
 }
 
+/// glPixelStore に渡された値。真偽の値と大きさの値で、小数の読み方が違う。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Amount {
+    /// 大きさとして読んだ値。
+    pub size: i32,
+    /// 真偽として読んだ値。
+    pub truth: bool,
+}
+
+impl Amount {
+    /// 整数の値 (glPixelStorei)。
+    ///
+    /// # 契約
+    /// - 後: 大きさは同じ数、真偽は 0 でなければ真 @test(stores_are_checked)
+    ///
+    /// 篩型で絞らない: ゲストの渡すどの値でも
+    #[must_use]
+    #[flux_rs::spec(fn(i32) -> Amount)]
+    pub const fn integer(value: i32) -> Amount {
+        Amount { size: value, truth: value != 0 }
+    }
+
+    /// 単精度の値 (glPixelStoref)。
+    ///
+    /// # 契約
+    /// - 後: 大きさは四捨五入した整数、真偽は 0 へ寄せた整数が 0 でなければ真 @test(stores_are_checked)
+    ///
+    /// 篩型で絞らない: ゲストの渡すどの値でも
+    #[must_use]
+    #[flux_rs::spec(fn(f32) -> Amount)]
+    pub fn single(value: f32) -> Amount {
+        Amount { size: nearest(value), truth: truncated(value) != 0 }
+    }
+}
+
 /// ゲストのメモリの画像の並び。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Store {
@@ -95,37 +131,21 @@ impl Store {
     ///
     /// # 契約
     /// - 拒む: 負の数と、1・2・4・8 でない境は [`GlError::InvalidValue`] @test(stores_are_checked)
-    /// - 後: その値だけが変わる。真偽は 0 でなければ真 @test(stores_are_checked)
+    /// - 後: その値だけが変わる。真偽は [`Amount::truth`]、大きさは [`Amount::size`] @test(stores_are_checked)
     /// - 変える: self
     /// - 失敗: 何も変えない @test(stores_are_checked)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの値でも
-    #[flux_rs::spec(fn(&mut Self, StoreValue, i32) -> Result<(), GlError>)]
-    pub fn set(&mut self, which: StoreValue, value: i32) -> Result<(), GlError> {
-        let count = || u32::try_from(value).map_err(|_| GlError::InvalidValue);
+    pub fn set(&mut self, which: StoreValue, value: Amount) -> Result<(), GlError> {
+        let count = || u32::try_from(value.size).map_err(|_| GlError::InvalidValue);
         match which {
-            StoreValue::SwapBytes => self.swap = value != 0,
-            StoreValue::LsbFirst => self.lsb_first = value != 0,
+            StoreValue::SwapBytes => self.swap = value.truth,
+            StoreValue::LsbFirst => self.lsb_first = value.truth,
             StoreValue::RowLength => self.row_length = count()?,
             StoreValue::SkipRows => self.skip_rows = count()?,
             StoreValue::SkipPixels => self.skip_pixels = count()?,
-            StoreValue::Alignment => self.alignment = Alignment::new(value)?,
+            StoreValue::Alignment => self.alignment = Alignment::new(value.size)?,
         }
         Ok(())
     }
-}
-
-/// glPixelStoref の値を整数にする (0.5 を足して切り下げる)。
-///
-/// # 契約
-/// - 後: 半分を大きい方へ寄せた整数。範囲の外は端 @test(stores_are_checked)
-///
-/// 篩型で絞らない: ゲストの渡すどの値でも
-#[must_use]
-#[flux_rs::spec(fn(f32) -> i32)]
-#[expect(clippy::as_conversions, clippy::cast_possible_truncation, reason = "範囲の外を端にする変換は as だけが持つ")]
-pub fn store_integer(value: f32) -> i32 {
-    (f64::from(value) + 0.5).floor() as i32
 }
 
 /// 成分の倍率と足す値。
@@ -199,7 +219,7 @@ impl Transfer {
     /// 初めの変え方。
     pub const START: Transfer = Transfer { map_color: false, map_stencil: false, index_shift: 0, index_offset: 0, color: [ScaleBias::NONE; 4], depth: ScaleBias::NONE, zoom: [1.0; 2] };
 
-    /// 値を変える。番号のずれと足す数は 0 へ寄せた整数。
+    /// 値を変える。番号のずれと足す数は [`nearest`] の整数。
     ///
     /// # 契約
     /// - 後: その値だけが変わる @test(transfers_change_one_value)
@@ -209,8 +229,8 @@ impl Transfer {
         match which {
             TransferValue::MapColor => self.map_color = value != 0.0,
             TransferValue::MapStencil => self.map_stencil = value != 0.0,
-            TransferValue::IndexShift => self.index_shift = crate::value::truncated(value),
-            TransferValue::IndexOffset => self.index_offset = crate::value::truncated(value),
+            TransferValue::IndexShift => self.index_shift = nearest(value),
+            TransferValue::IndexOffset => self.index_offset = nearest(value),
             TransferValue::RedScale => red.scale = value,
             TransferValue::RedBias => red.bias = value,
             TransferValue::GreenScale => green.scale = value,
@@ -227,23 +247,24 @@ impl Transfer {
 
 #[cfg(test)]
 mod tests {
-    use super::{Alignment, Store, StoreValue, Transfer, TransferValue, store_integer};
+    use super::{Alignment, Store, StoreValue, Transfer, TransferValue, Amount};
     use crate::error::GlError;
 
     #[test]
     fn stores_are_checked() {
         let mut store = Store::START;
         for which in [StoreValue::RowLength, StoreValue::SkipRows, StoreValue::SkipPixels, StoreValue::Alignment] {
-            assert_eq!(store.set(which, -1), Err(GlError::InvalidValue));
+            assert_eq!(store.set(which, Amount::integer(-1)), Err(GlError::InvalidValue));
         }
-        assert_eq!((store.set(StoreValue::Alignment, 3), store), (Err(GlError::InvalidValue), Store::START));
+        assert_eq!((store.set(StoreValue::Alignment, Amount::integer(3)), store), (Err(GlError::InvalidValue), Store::START));
         for (which, value) in [(StoreValue::SwapBytes, -1), (StoreValue::LsbFirst, 5), (StoreValue::RowLength, 7), (StoreValue::SkipRows, 8), (StoreValue::SkipPixels, 9), (StoreValue::Alignment, 1)] {
-            store.set(which, value).unwrap();
+            store.set(which, Amount::integer(value)).unwrap();
         }
         assert_eq!(store, Store { swap: true, lsb_first: true, row_length: 7, skip_rows: 8, skip_pixels: 9, alignment: Alignment::One });
         assert_eq!([1, 2, 4, 8].map(|bytes| Alignment::new(bytes).unwrap().bytes()), [1, 2, 4, 8]);
         // 2.5 は 3、-0.5 と 0.25 は 0 (other-calls-3)。
-        assert_eq!([2.5, -0.5, 0.25, 1e20].map(store_integer), [3, 0, 0, i32::MAX]);
+        assert_eq!([2.5, -0.5, 0.25, 1e20].map(|value| Amount::single(value).size), [3, -1, 0, i32::MIN]);
+        assert_eq!([2.5, -0.5, 0.25, 1.0].map(|value| Amount::single(value).truth), [true, false, false, true]);
     }
 
     #[test]
@@ -253,7 +274,7 @@ mod tests {
             transfer.set(*which, 3.5);
             transfer
         }).collect::<Vec<_>>();
-        assert_eq!((states[2].index_shift, states[3].index_offset), (3, 3));
+        assert_eq!((states[2].index_shift, states[3].index_offset), (4, 4));
         states.push(Transfer::START);
         // どの値も、違う一つの欄だけを変える。
         assert!(states.iter().enumerate().all(|(at, state)| states[..at].iter().all(|other| other != state)));

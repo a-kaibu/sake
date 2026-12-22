@@ -8,9 +8,10 @@ use crate::error::GlError;
 use crate::fog::FogScalar;
 use crate::format::STENCIL_BITS;
 use crate::light::{LightScalar, MaterialValue, Scales, Shininess, Tracked};
-use crate::matrix::{Matrix, Planes, narrow};
+use crate::matrix::{Matrix, Planes};
 use crate::names::{Compare, DestFactor, Face, HintMode, HintTarget, LogicOp, MatrixMode, PolygonMode, Primitive, Shade, Side, SourceFactor, StencilOp, Winding, gl_enum};
-use crate::pixel::{StoreValue, TransferValue};
+use crate::number::narrow;
+use crate::pixel::{Amount, StoreValue, TransferValue};
 use crate::state::{Area, Current};
 
 /// 数の渡し方。値が四つの名前 (色・位置・向き) は、番地で渡す呼び出しだけが受け付ける。
@@ -39,6 +40,9 @@ impl Given {
     /// # 契約
     /// - 拒む: 一つの数で渡されたら [`GlError::InvalidEnum`]
     /// - 後: 並びの四つの数 @test(vector_names_need_a_vector)
+    ///
+    /// 篩型で絞らない: どの値でも (受け取って写すだけ)
+    #[flux_rs::spec(fn(Self) -> Result<[f32; 4], GlError>)]
     const fn many(self) -> Result<[f32; 4], GlError> {
         match self {
             Given::Many(values) => Ok(values),
@@ -261,7 +265,7 @@ pub enum Command {
     /// glFog (名前、値)。
     Fog(u32, Given),
     /// glPixelStore (名前、整数にした値)。
-    PixelStore(u32, i32),
+    PixelStore(u32, Amount),
     /// glPixelTransfer (名前、値)。
     PixelTransfer(u32, f32),
     /// glClipPlane (面、式の四つの係数)。
@@ -282,10 +286,10 @@ impl Command {
     /// glBegin と glEnd の間で呼べるか。
     ///
     /// # 契約
-    /// - 後: 今の値と材質を変えるものと glEnd だけが真 @test(only_vertex_values_change_between_begin_and_end)
+    /// - 後: 今の値と材質を変えるもの、glEnd、glFlush、glFinish だけが真 @test(only_vertex_values_change_between_begin_and_end)
     #[must_use]
     pub const fn inside(&self) -> bool {
-        matches!(self, Command::End | Command::Color(_) | Command::Normal(_) | Command::Index(_) | Command::Edge(_) | Command::Material(..))
+        matches!(self, Command::End | Command::Flush | Command::Color(_) | Command::Normal(_) | Command::Index(_) | Command::Edge(_) | Command::Material(..))
     }
 }
 
@@ -306,10 +310,37 @@ const fn unit(value: f32) -> f32 {
     value.clamp(0.0, 1.0)
 }
 
+/// `first` から続く `count` 個の語の中の、`word` の位置。
+///
+/// # 契約
+/// - 拒む: 続きの外の語は `None`
+/// - 後: `word - first` @test(unknown_words_change_nothing)
+///
+/// 篩型で絞らない: ゲストの渡すどの語でも (続きの外は拒む)
+#[flux_rs::spec(fn(u32, u32, usize) -> Option<usize>)]
+fn nth(word: u32, first: u32, count: usize) -> Option<usize> {
+    usize::try_from(word.checked_sub(first)?).ok().filter(|index| *index < count)
+}
+
+/// 一つのバイトの範囲にした値。
+///
+/// # 契約
+/// - 後: 負なら 0、255 を超えれば 255 @test(values_are_held_to_their_ranges)
+///
+/// 篩型で絞らない: ゲストの渡すどの値でも
+#[flux_rs::spec(fn(i32) -> u8)]
+fn held(value: i32) -> u8 {
+    let [low, _, _, _] = value.clamp(0, 255).to_le_bytes();
+    low
+}
+
 /// ステンシルの値のうち、面が持つビット。
 ///
 /// # 契約
 /// - 後: 下の [`STENCIL_BITS`] ビット @test(values_are_held_to_their_ranges)
+///
+/// 篩型で絞らない: どの値でも (受け取って写すだけ)
+#[flux_rs::spec(fn(u32) -> u8)]
 const fn stencil(value: u32) -> u8 {
     const { assert!(STENCIL_BITS == 8, "ステンシルの一つの値は 1 バイト") };
     let [low, _, _, _] = value.to_le_bytes();
@@ -362,12 +393,7 @@ impl Context {
                     self.track_color();
                 }
             }
-            Command::Hint(target, mode) => {
-                let (target, mode) = (known(HintTarget::new(target))?, known(HintMode::new(mode))?);
-                for (slot, _) in groups.hints.iter_mut().zip(HintTarget::ALL).filter(|(_, other)| **other == target) {
-                    *slot = mode;
-                }
-            }
+            Command::Hint(target, mode) => self.set_hint(target, mode)?,
             Command::MatrixMode(mode) => groups.matrix = known(MatrixMode::new(mode))?,
             Command::LoadMatrix(matrix) => self.step(|_| matrix),
             Command::MultMatrix(matrix) => self.step(|top| top.times(&matrix)),
@@ -402,7 +428,7 @@ impl Context {
             }
             Command::LineWidth(width) => groups.line.width = thick(width)?,
             Command::LineStipple(factor, pattern) => {
-                groups.line.factor = u8::try_from(factor.clamp(1, 255)).unwrap_or(u8::MAX);
+                groups.line.factor = held(factor.max(1));
                 groups.line.pattern = pattern;
             }
             Command::PointSize(size) => groups.point_size = thick(size)?,
@@ -421,7 +447,7 @@ impl Context {
             Command::DepthMask(write) => groups.depth.write = write,
             Command::StencilFunc(compare, reference, mask) => {
                 groups.stencil.compare = known(Compare::new(compare))?;
-                groups.stencil.reference = u8::try_from(reference.clamp(0, 255)).unwrap_or(u8::MAX);
+                groups.stencil.reference = held(reference);
                 groups.stencil.mask = stencil(mask);
             }
             Command::StencilOp([fail, depth_fail, pass]) => groups.stencil.operations = [known(StencilOp::new(fail))?, known(StencilOp::new(depth_fail))?, known(StencilOp::new(pass))?],
@@ -447,26 +473,71 @@ impl Context {
             }
             Command::Fog(FOG_COLOR, value) => groups.fog.set_color(value.many()?),
             Command::Fog(name, value) => groups.fog.set(known(FogScalar::new(name))?, value.first())?,
-            Command::PixelStore(name, value) => {
-                let which = |base: u32| StoreValue::new(name.checked_sub(base)?.checked_add(StoreValue::SwapBytes.word())?);
-                match (which(StoreValue::SwapBytes.word()), which(PACK_SWAP_BYTES)) {
-                    (Some(which), _) => self.unpack.set(which, value)?,
-                    (None, Some(which)) => self.pack.set(which, value)?,
-                    (None, None) => return Err(GlError::InvalidEnum),
-                }
-            }
+            Command::PixelStore(name, value) => self.set_store(name, value)?,
             Command::PixelTransfer(name, value) => groups.transfer.set(known(TransferValue::new(name))?, value),
-            Command::ClipPlane(plane, equation) => {
-                let slot = plane.checked_sub(Cap::ClipPlane0.word()).and_then(|index| groups.planes.get_mut(usize::try_from(index).ok()?));
-                let slot = known(slot)?;
-                let equation = equation.map(narrow);
-                *slot = self.matrices.modelview.top.inverse().map_or(equation, |inverse| inverse.transposed().apply(equation));
-            }
+            Command::ClipPlane(plane, equation) => self.set_plane(plane, equation)?,
             Command::DrawBuffer(side) => groups.color.draw = self.format.drawn(known(Side::new(side))?)?,
             Command::ReadBuffer(side) => groups.read = self.format.read(known(Side::new(side))?)?,
             Command::PixelZoom(zoom) => groups.transfer.zoom = zoom,
             Command::PushAttrib(mask) => self.push_attributes(Mask(mask))?,
             Command::PopAttrib => self.pop_attributes()?,
+        }
+        Ok(())
+    }
+
+    /// 望みを変える (glHint)。
+    ///
+    /// # 契約
+    /// - 拒む: 知らない語は [`GlError::InvalidEnum`]
+    /// - 後: `target` の望みだけが変わる @test(sake::guests glset::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 何も変えない @test(unknown_words_change_nothing)
+    ///
+    /// 篩型で絞らない: ゲストの渡すどの語でも (知らない語は拒む)
+    #[flux_rs::spec(fn(&mut Self, u32, u32) -> Result<(), GlError>)]
+    fn set_hint(&mut self, target: u32, mode: u32) -> Result<(), GlError> {
+        let (target, mode) = (known(HintTarget::new(target))?, known(HintMode::new(mode))?);
+        for (slot, _) in self.groups.hints.iter_mut().zip(HintTarget::ALL).filter(|(_, other)| **other == target) {
+            *slot = mode;
+        }
+        Ok(())
+    }
+
+    /// 画像の並びを変える (glPixelStore)。
+    ///
+    /// # 契約
+    /// - 拒む: 知らない名前は [`GlError::InvalidEnum`]、[`crate::pixel::Store::set`] の拒む値は [`GlError::InvalidValue`]
+    /// - 後: 渡す画像か受け取る画像の、その値だけが変わる @test(sake::guests glset::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 何も変えない @test(sake::guests glset::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: ゲストの渡すどの値でも (知らない名前は拒む)
+    #[flux_rs::spec(fn(&mut Self, u32, Amount) -> Result<(), GlError>)]
+    fn set_store(&mut self, name: u32, value: Amount) -> Result<(), GlError> {
+        let which = |base: u32| StoreValue::new(name.checked_sub(base)?.checked_add(StoreValue::SwapBytes.word())?);
+        match (which(StoreValue::SwapBytes.word()), which(PACK_SWAP_BYTES)) {
+            (Some(which), _) => self.unpack.set(which, value),
+            (None, Some(which)) => self.pack.set(which, value),
+            (None, None) => Err(GlError::InvalidEnum),
+        }
+    }
+
+    /// 切り取る面を、今の行列で目の座標の式にして覚える (glClipPlane)。
+    ///
+    /// # 契約
+    /// - 拒む: 面でない語は [`GlError::InvalidEnum`]
+    /// - 後: その面の式だけが変わる @test(sake::guests glcalc::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 何も変えない @test(sake::guests glset::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: ゲストの渡すどの値でも (知らない面は拒む)
+    #[flux_rs::spec(fn(&mut Self, u32, [f64; 4]) -> Result<(), GlError>)]
+    fn set_plane(&mut self, plane: u32, equation: [f64; 4]) -> Result<(), GlError> {
+        let index = known(nth(plane, Cap::ClipPlane0.word(), self.groups.planes.len()))?;
+        let equation = equation.map(narrow);
+        let seen = self.matrices.modelview.top.inverse().map_or(equation, |inverse| inverse.transposed().apply(equation));
+        if let Some(slot) = self.groups.planes.get_mut(index) {
+            *slot = seen;
         }
         Ok(())
     }
@@ -478,22 +549,29 @@ impl Context {
     /// - 後: その光のその値だけが変わる。位置と向きは今の行列で目の座標にする @test(vector_names_need_a_vector)
     /// - 変える: self
     /// - 失敗: 何も変えない @test(unknown_words_change_nothing)
+    ///
+    /// 篩型で絞らない: どの値でも (受け取って写すだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, u32, Given) -> Result<(), GlError>)]
     fn set_light(&mut self, light: u32, name: u32, value: Given) -> Result<(), GlError> {
         let modelview = self.matrices.modelview.top;
         let scales = Scales::new(self.format);
-        let slot = light.checked_sub(LIGHT0).and_then(|index| self.groups.lighting.lights.get_mut(usize::try_from(index).ok()?));
-        let light = known(slot)?;
-        let Some(vector) = LightVector::new(name) else {
-            return light.set(known(LightScalar::new(name))?, value.first());
-        };
-        let values = value.many()?;
-        let [x, y, z, _] = values;
-        match vector {
-            LightVector::Ambient => light.ambient = scales.round_trip(values),
-            LightVector::Diffuse => light.diffuse = scales.round_trip(values),
-            LightVector::Specular => light.specular = scales.round_trip(values),
-            LightVector::Position => light.place(values, &modelview),
-            LightVector::SpotDirection => light.aim([x, y, z], &modelview),
+        let index = known(nth(light, LIGHT0, self.groups.lighting.lights.len()))?;
+        let mut next = *known(self.groups.lighting.lights.get(index))?;
+        if let Some(vector) = LightVector::new(name) {
+            let values = value.many()?;
+            let [x, y, z, _] = values;
+            match vector {
+                LightVector::Ambient => next.ambient = scales.round_trip(values),
+                LightVector::Diffuse => next.diffuse = scales.round_trip(values),
+                LightVector::Specular => next.specular = scales.round_trip(values),
+                LightVector::Position => next.place(values, &modelview),
+                LightVector::SpotDirection => next.aim([x, y, z], &modelview),
+            }
+        } else {
+            next.set(known(LightScalar::new(name))?, value.first())?;
+        }
+        if let Some(slot) = self.groups.lighting.lights.get_mut(index) {
+            *slot = next;
         }
         Ok(())
     }
@@ -505,6 +583,9 @@ impl Context {
     /// - 後: その面のその値だけが変わる。今の色が追う色は変えない @test(vector_names_need_a_vector)
     /// - 変える: self
     /// - 失敗: 何も変えない @test(unknown_words_change_nothing)
+    ///
+    /// 篩型で絞らない: どの値でも (受け取って写すだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, u32, Given) -> Result<(), GlError>)]
     fn set_material(&mut self, face: u32, name: u32, value: Given) -> Result<(), GlError> {
         // 値を面の語より先に確かめる (知らない面でも、範囲の外の鋭さは GL_INVALID_VALUE)。
         let value = match name {
@@ -634,10 +715,10 @@ mod tests {
         let mut now = context();
         now.apply(&Command::Begin(9)).unwrap();
         assert_eq!(now.drawing, Some(Primitive::Polygon));
-        for command in [Command::Begin(0), Command::Flush, Command::PushMatrix, Command::PushAttrib(0), Command::Light(0x4000, 0x1205, Given::One(1.0))] {
+        for command in [Command::Begin(0), Command::PushMatrix, Command::PushAttrib(0), Command::Light(0x4000, 0x1205, Given::One(1.0))] {
             assert_eq!(now.apply(&command), Err(GlError::InvalidOperation));
         }
-        for command in [Command::Color([0.5; 4]), Command::Normal([0.0; 3]), Command::Index(4.0), Command::Edge(0), Command::Material(0x404, 0x1601, Given::One(3.0)), Command::End] {
+        for command in [Command::Flush, Command::Color([0.5; 4]), Command::Normal([0.0; 3]), Command::Index(4.0), Command::Edge(0), Command::Material(0x404, 0x1601, Given::One(3.0)), Command::End] {
             now.apply(&command).unwrap();
         }
         assert_eq!((now.drawing, now.groups.current.index, now.groups.current.edge), (None, 4.0, 0));

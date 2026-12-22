@@ -90,6 +90,14 @@ impl Opengl32 {
         self.current.remove(&thread);
     }
 
+    /// スレッド `thread` に今の文脈があるか。
+    ///
+    /// # 契約
+    /// - 後: あれば真 @test(sake::guests glstate::the_default_host_matches_windows)
+    pub(super) fn is_current(&self, thread: ThreadId) -> bool {
+        self.current.contains_key(&thread)
+    }
+
     /// 描く先 `aim` の文脈を作る。
     ///
     /// # 契約
@@ -246,17 +254,23 @@ fn wgl_delete_context(ctx: &mut Ctx<'_, '_, Opengl32>, (context,): (u32,)) -> Re
 }
 
 /// # 契約
+/// - 拒む: なし
 /// - 後: スレッドの今の文脈、無ければ NULL。最後のエラーは変えない @test(sake::guests wglctx::the_default_host_matches_windows)
 /// - 変える: なし
-#[expect(clippy::unnecessary_wraps, reason = "表の関数は全て Result を返す")]
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, ()) -> Result<Reply, End>)]
 fn wgl_get_current_context(ctx: &mut Ctx<'_, '_, Opengl32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(ctx.dll().current.get(&ctx.thread()).map_or(0, |current| current.context.0)))
 }
 
 /// # 契約
+/// - 拒む: なし
 /// - 後: スレッドの今の文脈を今のものにしたときの DC、無ければ NULL。最後のエラーは変えない @test(sake::guests wglctx::the_default_host_matches_windows)
 /// - 変える: なし
-#[expect(clippy::unnecessary_wraps, reason = "表の関数は全て Result を返す")]
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, ()) -> Result<Reply, End>)]
 fn wgl_get_current_dc(ctx: &mut Ctx<'_, '_, Opengl32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(ctx.dll().current.get(&ctx.thread()).map_or(0, |current| current.dc.0)))
 }

@@ -15,6 +15,7 @@ pub mod format;
 pub mod light;
 pub mod matrix;
 pub mod names;
+pub mod number;
 pub mod pixel;
 pub mod query;
 pub mod state;

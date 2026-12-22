@@ -211,6 +211,14 @@ gl_enum! {
 }
 
 impl Cap {
+    /// `mask` の組で戻る機能か。
+    ///
+    /// # 契約
+    /// - 後: [`Group::Enable`] か [`Cap::group`] を含むか。GL_POLYGON_STIPPLE は [`Group::PolygonStipple`] でも戻る @test(pops_restore_the_caps_of_the_mask)
+    const fn restored(self, mask: Mask) -> bool {
+        mask.has(Group::Enable) || mask.has(self.group()) || (matches!(self, Cap::PolygonStipple) && mask.has(Group::PolygonStipple))
+    }
+
     /// この機能を持つ組 ([`Group::Enable`] の他に)。
     ///
     /// # 契約
@@ -288,7 +296,7 @@ impl Enables {
     /// - 変える: self
     pub fn restore(&mut self, saved: Enables, mask: Mask) {
         for cap in Cap::ALL {
-            if mask.has(Group::Enable) || mask.has(cap.group()) {
+            if cap.restored(mask) {
                 self.set(*cap, saved.has(*cap));
             }
         }
@@ -331,5 +339,11 @@ mod tests {
         assert!(now.has(Cap::Fog) && now.has(Cap::Dither) && !now.has(Cap::Blend));
         now.restore(saved, Mask(0x2000));
         assert_eq!(now, saved);
+        for (mask, on) in [(0x8, true), (0x10, true), (0x4, false)] {
+            saved.set(Cap::PolygonStipple, true);
+            now.set(Cap::PolygonStipple, false);
+            now.restore(saved, Mask(mask));
+            assert_eq!(now.has(Cap::PolygonStipple), on);
+        }
     }
 }

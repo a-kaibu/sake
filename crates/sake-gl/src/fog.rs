@@ -2,7 +2,7 @@
 
 use crate::error::GlError;
 use crate::names::gl_enum;
-use crate::value::truncated;
+use crate::number::truncated;
 
 gl_enum! {
     /// 霧の濃さの式 (GL_FOG_MODE)。

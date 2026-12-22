@@ -3,7 +3,10 @@
 #[cfg(test)]
 mod tests;
 
+use core::cmp::Ordering;
+
 use crate::error::GlError;
+use crate::number::narrow;
 
 /// 列優先の 4x4 の行列 (列ごとの 4 つの値)。
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -11,16 +14,6 @@ pub struct Matrix(pub [[f32; 4]; 4]);
 
 /// 度をラジアンにする係数。
 const RADIANS: f32 = core::f32::consts::PI / 180.0;
-
-/// 倍精度の値を最も近い単精度の値にする。
-///
-/// # 契約
-/// - 後: 最も近い f32 (範囲の外は無限大) @test(projections_are_rounded_once)
-#[must_use]
-#[expect(clippy::as_conversions, clippy::cast_possible_truncation, reason = "f64 から f32 への最近接の丸めは as だけが持つ")]
-pub const fn narrow(value: f64) -> f32 {
-    value as f32
-}
 
 impl Matrix {
     /// 単位行列。
@@ -30,7 +23,10 @@ impl Matrix {
     ///
     /// # 契約
     /// - 後: 各行の四つの積を先頭から順に単精度で足した和 @test(products_keep_the_sign_of_zero)
+    ///
+    /// 篩型で絞らない: どの値でも (受け取って写すだけ)
     #[must_use]
+    #[flux_rs::spec(fn(&Self, [f32; 4]) -> [f32; 4])]
     pub const fn apply(&self, v: [f32; 4]) -> [f32; 4] {
         let Matrix([[a0, a1, a2, a3], [b0, b1, b2, b3], [c0, c1, c2, c3], [d0, d1, d2, d3]]) = *self;
         let [x, y, z, w] = v;
@@ -125,10 +121,13 @@ impl Matrix {
             let ([xa, xb, xc], [ya, yb, yc], [za, zb, zc]) = (first, second, third);
             return Some(Matrix([row(xa, ya, za), row(xb, yb, zb), row(xc, yc, zc), [0.0, 0.0, 0.0, 1.0]]).transposed());
         }
-        let first = [minor([f, g, h], [j, k, l], [n, o, p]), -minor([e, g, h], [i, k, l], [m, o, p]), minor([e, f, h], [i, j, l], [m, n, p]), -minor([e, f, g], [i, j, k], [m, n, o])];
-        let second = [-minor([b, c, d], [j, k, l], [n, o, p]), minor([a, c, d], [i, k, l], [m, o, p]), -minor([a, b, d], [i, j, l], [m, n, p]), minor([a, b, c], [i, j, k], [m, n, o])];
-        let third = [minor([b, c, d], [f, g, h], [n, o, p]), -minor([a, c, d], [e, g, h], [m, o, p]), minor([a, b, d], [e, f, h], [m, n, p]), -minor([a, b, c], [e, f, g], [m, n, o])];
-        let fourth = [-minor([b, c, d], [f, g, h], [j, k, l]), minor([a, c, d], [e, g, h], [i, k, l]), -minor([a, b, d], [e, f, h], [i, j, l]), minor([a, b, c], [e, f, g], [i, j, k])];
+        let Matrix([p0, p1, p2, p3]) = self.transposed();
+        // 三つの行の、列を一つずつ除いた小行列式。符号は一つおきに変わり、始めの符号は `sign`。
+        let cofactors = |sign: f32, x: [f32; 4], y: [f32; 4], z: [f32; 4]| {
+            let ([xa, xb, xc, xd], [ya, yb, yc, yd], [za, zb, zc, zd]) = (x, y, z);
+            [sign * minor([xb, xc, xd], [yb, yc, yd], [zb, zc, zd]), -sign * minor([xa, xc, xd], [ya, yc, yd], [za, zc, zd]), sign * minor([xa, xb, xd], [ya, yb, yd], [za, zb, zd]), -sign * minor([xa, xb, xc], [ya, yb, yc], [za, zb, zc])]
+        };
+        let (first, second, third, fourth) = (cofactors(1.0, p1, p2, p3), cofactors(-1.0, p0, p2, p3), cofactors(1.0, p0, p1, p3), cofactors(-1.0, p0, p1, p2));
         let [x, y, z, w] = first;
         let determinant = a * x + b * y + c * z + d * w;
         if determinant == 0.0 {
@@ -241,9 +240,8 @@ impl Planes {
     ///
     /// # 契約
     /// - 後: 左右・上下・手前と奥のどれかが等しい @test(projections_are_rounded_once)
-    #[expect(clippy::float_cmp, reason = "Windows は等しい面だけを拒む")]
-    const fn flat(&self) -> bool {
-        self.left == self.right || self.bottom == self.top || self.near == self.far
+    fn flat(&self) -> bool {
+        [self.left, self.bottom, self.near].into_iter().zip([self.right, self.top, self.far]).any(|(low, high)| low.partial_cmp(&high).is_some_and(Ordering::is_eq))
     }
 }
 

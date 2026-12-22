@@ -50,6 +50,9 @@ pub(in crate::win) fn aim_of(win: &Windows, dc: Hgdi) -> Aim {
 ///
 /// # 契約
 /// - 後: ゲストから見える画面の大きさ @test(sake::guests pixopen::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: どの値でも (受け取って写すだけ)
+#[flux_rs::spec(fn(&Windows) -> (u32, u32))]
 fn screen_size(win: &Windows) -> (u32, u32) {
     let (width, height) = win.user32.desktop.screen.size();
     (width.unsigned_abs(), height.unsigned_abs())

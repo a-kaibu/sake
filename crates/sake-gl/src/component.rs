@@ -1,6 +1,6 @@
 //! 色と法線の成分の型ごとの倍率 (glColor3b や glNormal3s、kikizake の opengl の gap-forms-*・array-more-color-*、Windows 実機)。
 
-use crate::matrix::narrow;
+use crate::number::narrow;
 
 /// 単精度の 1/65535。
 const SHORT_SCALE: f32 = 1.0 / 65535.0;

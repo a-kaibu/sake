@@ -1,5 +1,6 @@
-use super::{Matrix, Planes, Stack, narrow};
+use super::{Matrix, Planes, Stack};
 use crate::error::GlError;
+use crate::number::narrow;
 
 /// kikizake の opengl の matrix-* (Windows 実機): 名前、掛けた順の操作、glGetFloatv の 16 の語、glGetError。
 const MEASURED: &str = include_str!("measured.tsv");
