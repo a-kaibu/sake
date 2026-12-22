@@ -236,6 +236,10 @@
 - NORM_IGNORECASE でも幅の重み 03 は残る (かな・漢字・全角の記号のキーは変わらない)
 - 漢字は ASCII の文字より後に並ぶ (選 = CA B7)。体験版の行と命令の名前の lstrcmpiA は 1、逆は -1、CompareStringA は 3
 
+## ドライブの並び (guest/drivestr.golden、体験版 e155)
+
+- GetLogicalDriveStringsA は、それぞれ 0 で終わる根のうち、並びの終わりの 0 まで入るものだけを並べて終わりの 0 を書く (一つも入らなければ何も書かない)。全て書けば終わりの 0 を除いた長さ、他は含めた長さを返し、最後のエラーは変えない (guest/drivestr.golden)。
+
 ## ファイルの時刻の比べ方・地方時の変換・ディスクの空き・属性 (guest/fileattr.golden、CI の Windows (windows-2025)、2026-12-21)
 
 - CompareFileTime は 64 ビットの符号なしで比べて -1・0・1。LocalFileTimeToFileTime は地方時にずれを足して TRUE (同じ入れ物でもよい)。

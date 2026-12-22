@@ -36,6 +36,10 @@ critical_section_ex_rules	1	sync::ex_request: 任意の回る回数と旗
 crt_read_unsupported_matches_the_exact_pair	64	CrtUnsupported の _read の二つの記録済みの理由と、関数名か理由の任意の一バイトだけを変えた照合。ゲストの文字列の読み込みと C の判定を除く。
 crt_setmbcp_unsupported_matches_the_pair	64	CrtUnsupported の _setmbcp の記録済みの理由と、理由の任意の一バイトだけを変えた照合。C の判定とゲストの文字列の読み込みを除く
 cursor_image_parts	1	白黒と 16 色、幅と高さがそれぞれ 0 から 255 の全ての DIB
+d3dx_blob_answers	1	任意の番地と長さ
+d3dx_reads_of_a_source	1	全ての印と選び方
+d3dx_register_words	1	全ての登録と印
+d3dx_written_registers	4	任意の登録と印への三つの書き込み
 ddraw_clipper_refusals	1	clipper_refusal: 全ての 32 ビットの旗・出力先・集約。クリッパの作成とゲストへの書き込みを除く
 ddraw_distances_cover_every_coordinate	1	distance: 全ての 32 ビットの座標の組。画素の読み書きを除く
 ddraw_empty_rects_hold_no_pixel	1	Rect::is_empty: 全ての 32 ビットの矩形と点
@@ -44,15 +48,26 @@ ddraw_lending_adds_one_reference	1	lent: 全ての 32 ビットの参照の数�
 decode_prefixes_never_panic	17	長さ 0 から 15 の全てのバイト列の接頭辞の読み取り (続きは tests/decode.rs)
 default_locale_names	7	利用者の既定の地域の名前は 932 で ja-JP、1252 で en-US (どちらも 0 を足して 6 単位)
 default_locale_of_code_page	1	locale_of の両方のコードページの設定。
+dinput_cooperative_level	1	任意の 32 ビットのハンドルと旗
+dinput_device_guids	17	GUID の全ての 16 バイト
+dinput_device_steps	5	装置の任意の四つの操作と任意の前面・版・数・大きさ
+dinput_enumeration	1	任意の 32 ビットの種類と旗
+dinput_keyboard_format	1	頭の六つの語・番号・オブジェクトの三つの語の全ての値
+dinput_version	1	任意の 32 ビットの版
+dinput_wanted_faces	17	GUID の全ての 16 バイトと二つの種類
 directory_name_answer	1	directory_answer の全 u32 の名前の長さと大きさ。終端まで入るときだけ書き、返す値は長さか終端込みの要る大きさ。
 directory_security_fields	1	descriptor_field・plain_descriptor: 全ての u32 の番地と 4 バイト
 division_brackets_the_quotient	1	床と天井への除算 (win/division.rs)。0 でない全ての i8 の除数と全ての i8 の値 (最小値 ÷ -1 を除く)。i32・i64・i128 は同じマクロの本体 (試験 floor_and_ceil_bracket_the_quotient が確かめる)
 drive_names	5	3 バイトまでの全ての名前
 drive_root_forms	5	drive_root の長さ 0..4 の全バイト列。空・根・他のドライブ・C: の下・未測定の分け方。
+drive_strings_answers	1	任意の 32 ビットの大きさ
 dsound_algorithm_verdicts	1	verdict: 二つの版、DSBCAPS_CTRL3D の有無、算法の四種類の全ての組
 dsound_buffer8	1	版 2 通り・一次か否か 2 通り
 dsound_desc_shape	1	DSBUFFERDESC の大きさ: u32 全域
 dsound_device_query	1	版 2 通り・照会 4 通り
+dsound_lock_flags	1	Lock の旗: u32 全域・再生中か否か
+dsound_lock_outs	5	Lock の出力先の NULL の 16 通りの組
+dsound_lock_split	1	Lock のバッファの長さ・位置・要求の長さ: u32 全域
 dsound_notification_distance	1	任意の u32 正の長さとバッファ内の開始位置・通知位置・移動先について次の通知までの正の距離と明示的な移動時の通過を検査。開始時の通知、停止の通知、時刻、イベント操作は除く
 dsound_play_looping	1	play_looping: 一次か否か、予約の語と旗の全ての 32 ビットの値
 dsound_playback_cursor	1	再生中のバイト位置。非ループは任意の u32 長と u64 累計、ループは長さ 1..32 と 0..31 周の全バイト、長さ 0。時刻・周波数・書き込み位置・ホスト出力は除く
@@ -174,6 +189,7 @@ ole32_malloc_gate	1	全ての番地と IMalloc の有無、全ての文脈
 ole32_task_free	1	全ての番地と解放できたか
 ole_clsid_braced	12	任意の 38 単位の波括弧の文字列での、書く長さ・全体の正しさ・最後のバイト。38 でない長さと ProgID を除く
 ole_clsid_hex_digit	1	任意の 16 ビットの単位
+ole_reference_added	1	参照の数の全ての u32
 ole_release_count	1	IStream::Release・IPicture::Release の参照の数の減らし方。任意の u32 の参照の数。表の検索、区画の解放、ビットマップと HGLOBAL の後始末を除く。
 ole_release_rule	1	coinit::ole_release: OLE と COM の回数の全ての u32 の組
 packed_header_rules	1	52 バイトの全ての見出し
@@ -270,6 +286,7 @@ user32_shown	2	user32 visible create shown
 user32_shutdown_reason	2	終了を止める理由の有無と操作の全組
 user_accept_files_style	1	u32 の全ての様式と指定
 user_across_reveal	1	任意の後ろの窓・旗・様式・メニューの有無・見え方・他のアプリが前面か
+user_activation_changes	4	前面と活性の変え方の任意の三つの並びと任意のハンドル
 user_animation_shape	1	SPI_GETANIMATION の uiParam と cbSize の答えの形
 user_ansi_class_ex_words	1	全ての 12 語
 user_ansi_class_gate	1	クラスの文字種の 2 通り。A の照会・作成・解除の共通の拒否。名前とアトムからの到達と順序は試験で別に確認。
@@ -302,7 +319,6 @@ user_family_points_moved	3	任意の i32 の点と原点の差。x と y が差�
 user_family_shown_step	1	無いウィンドウ、隠れた・見える親の無いウィンドウ (持ち主のある・無い) と任意の親の子。一段の答え (見えない・見える・親を見る)。親を辿る繰り返しを除く
 user_family_sibling_step	4	三つの子の並びの全ての位置。次と前が隣で、端の先が無いこと。ウィンドウの作成と破棄を除く
 user_foreground_bring	1	bring_case: 見え方・フォーカス・前面でない印・活性のウィンドウの全ての組と任意のハンドル
-user_foreground_window	1	foreground_of: フォーカス・前面でない印・途中のウィンドウ・活性のウィンドウの全ての組と任意のハンドル
 user_frame_request	1	u32 の全ての後ろの窓と旗
 user_framed_call	1	見え方・形の全ての組と全ての表示の指定
 user_framed_show	1	三つの真偽の全ての組
@@ -335,6 +351,8 @@ user_rect_byte_order	6	任意の i32 の四辺を RECT の 16 バイトへ変換
 user_rect_displacements	1	任意の i32 の四辺と変位で OffsetRect と InflateRect の各軸の変位を 32 ビットで検査。ゲストの読み書きを除く
 user_rect_geometry	1	任意の i32 の RECT と点。幅と高さの u32 値、半開区間への包含。ゲストの読み書きとメッセージ処理を除く
 user_replies_nest	5	三回までの積む・降ろすの並び、u8 の送り手
+user_scan_events	257	任意の二つのキーの出来事・任意の境・任意の番号
+user_scan_numbers	1	走査コードの全ての値
 user_screen_window	1	u32 の全てのハンドル
 user_shown_move_case	1	様式 u32 全域・真偽 4 つ
 user_style_change_asks	1	u32 の全ての番号と様式、全てのウィンドウの形

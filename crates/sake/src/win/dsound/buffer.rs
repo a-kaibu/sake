@@ -7,10 +7,12 @@
 //! - 再生は状態のビット 1、ループは 4。止めても位置は戻らない (pos-after-stop-zero=0)
 
 use crate::win::cases::DsoundCase;
-use super::api::{DS_OK, DSERR_INVALIDCALL, DSERR_PRIOLEVELNEEDED, E_INVALIDARG, E_NOINTERFACE, IID_IDIRECTSOUNDBUFFER, IID_IDIRECTSOUNDBUFFER8, IID_IDIRECTSOUNDNOTIFY, IID_IUNKNOWN, dobject, dobject_mut, dnew_object, dread, dretain, dwrite};
-use super::{Kind, Play, Version, playback};
+use crate::win::ole32::com::IID_IUNKNOWN;
+use super::api::{DS_OK, DSERR_INVALIDCALL, DSERR_PRIOLEVELNEEDED, E_INVALIDARG, E_NOINTERFACE, IID_IDIRECTSOUNDBUFFER, IID_IDIRECTSOUNDBUFFER8, IID_IDIRECTSOUNDNOTIFY, dobject, dobject_mut, dnew_object, dread, dretain, dwrite};
+use super::{Kind, Play, Version, lock, playback};
 use crate::end::End;
 use crate::win::ctx::Ctx;
+use crate::win::error::WinError;
 use super::Dsound;
 use crate::win::api::unsupported;
 use crate::win::{Env, Reply, state};
@@ -427,47 +429,76 @@ fn coop_level(ctx: &Ctx<'_, '_, Dsound>, api: &'static str, device: u32) -> Resu
     }
 }
 
-/// Lock — 実機: 範囲を確かめ、折り返すと二つに分ける (dsound.golden の lockw-b1=640・b2=1360)。
-/// 範囲の外・あふれ・大きさ 0 は E_INVALIDARG。一次バッファは範囲を見ずに [`primary_access`] の答えで、四つの出力は 0。
+/// 装置 `device` の一次バッファの Lock。`targets` は四つの出力先。
 ///
 /// # 契約
-/// - 拒む: バッファでない DirectSound のオブジェクト、書けない出力先、[`primary_access`] の拒む協調レベルの一次バッファなら `End`
-/// - 後: 一次バッファは四つの出力を 0 にして DSERR_PRIOLEVELNEEDED @test(sake::guests dsprimary::the_default_host_matches_windows)。二次バッファは範囲を確かめ、折り返すときは二つの部分の番地と長さを書いて DS_OK。範囲の外・あふれ・0 は E_INVALIDARG @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
+/// - 拒む: NULL の出力先と 0 でない旗 (一次バッファでは測っていない)、[`primary_access`] の拒む協調レベル、書けない出力先なら `End`
+/// - 後: 四つの出力を 0 にして [`primary_access`] の答え @test(sake::guests dsprimary::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 出力を書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを書くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, u32, [u32; 4], u32) -> Result<Reply, End>)]
+fn lock_primary(ctx: &mut Ctx<'_, '_, Dsound>, device: u32, targets: [u32; 4], flags: u32) -> Result<Reply, End> {
+    if flags != 0 || targets.contains(&0) {
+        return Err(unsupported(API, DsoundCase::LockPrimaryBuffer));
+    }
+    let answer = primary_access(coop_level(ctx, API, device)?).ok_or(unsupported(API, DsoundCase::LockPrimaryBuffer))?.lock;
+    for out in targets {
+        dwrite(ctx, API, out, &[0; 4])?;
+    }
+    Ok(Reply::Return(answer))
+}
+
+/// Lock — 実機: 出力先と旗と範囲を確かめ、折り返すと二つに分ける (guest/dslock.golden、dsound.golden の lockw-b1=640・b2=1360)。
+///
+/// # 契約
+/// - 拒む: バッファでない DirectSound のオブジェクト、書けない出力先、測っていない旗 ([`lock::flags`])、[`primary_access`] の拒む協調レベルの一次バッファ、一次バッファへの NULL の出力先か旗なら `End`
+/// - 後: 一次バッファは範囲を見ずに四つの出力を 0 にして [`primary_access`] の答え @test(sake::guests dsprimary::the_default_host_matches_windows)。二次バッファは [`lock::outs`] の出力先に 0 を書き、出力先の組・旗・範囲の誤りは E_INVALIDARG (DSBLOCK_FROMWRITECURSOR は最後のエラーを ERROR_SXS_KEY_NOT_FOUND にする)。他は、折り返すときは二つの部分の番地と長さを書いて DS_OK。二つめの出力先が NULL なら一つめの部分だけを書く @test(sake::dsound dsound::the_dsound_scenario_matches_windows) @test(sake::guests dslock::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 再生した分を渡した後に書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn lock(ctx: &mut Ctx<'_, '_, Dsound>, (this, offset, bytes, p1, b1, p2, b2, _flags): (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    if let Some(device) = buffer(ctx, API, this)?.primary {
-        let answer = primary_access(coop_level(ctx, API, device)?).ok_or(unsupported(API, DsoundCase::LockPrimaryBuffer))?.lock;
-        for out in [p1, b1, p2, b2] {
-            dwrite(ctx, API, out, &0u32.to_le_bytes())?;
-        }
-        return Ok(Reply::Return(answer));
+pub(super) fn lock_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, offset, bytes, p1, b1, p2, b2, flags): (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+    let now = ctx.now();
+    let locked = buffer(ctx, API, this)?;
+    let (size, primary, memory, playing) = (locked.bytes, locked.primary, locked.memory, locked.is_playing(now));
+    let targets = [p1, b1, p2, b2];
+    if let Some(device) = primary {
+        return lock_primary(ctx, device, targets, flags);
     }
-    let buffer = buffer(ctx, API, this)?;
-    // 実機: offset が長さ以上・要求が長さを超える・長さ 0 は E_INVALIDARG。終端を跨ぐ要求は折り返す。
-    if bytes == 0 || bytes > buffer.bytes || offset >= buffer.bytes {
+    let outs = lock::outs(targets.map(|out| out != 0));
+    for (out, zeroed) in targets.into_iter().zip(outs.zeroed) {
+        if zeroed {
+            dwrite(ctx, API, out, &[0; 4])?;
+        }
+    }
+    if !outs.complete {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let (base, _len) = buffer.memory.ok_or(state("二次バッファのデータが無い"))?;
-    let first_len = bytes.min(buffer.bytes.saturating_sub(offset));
-    let second_len = bytes.saturating_sub(first_len);
-    let first = base.wrapping_add(offset);
-    let second = if second_len == 0 { 0 } else { base };
+    match lock::flags(flags, playing) {
+        lock::Flags::Range => {}
+        lock::Flags::FromCursor => return ctx.fail(WinError::SXS_KEY_NOT_FOUND, E_INVALIDARG),
+        lock::Flags::Invalid => return Ok(Reply::Return(E_INVALIDARG)),
+        lock::Flags::Unmeasured => return Err(unsupported(API, DsoundCase::OtherLockFlags)),
+    }
+    let Some((first_len, second_len)) = lock::split(size, offset, bytes) else { return Ok(Reply::Return(E_INVALIDARG)) };
+    let (base, _len) = memory.ok_or(state("二次バッファのデータが無い"))?;
     // 複製元・複製先のどちらで書き換えても、既に消費した音は変えない。
     let pending: Vec<_> = ctx.dll().objects.iter().filter_map(|(&addr, object)| {
         let Kind::Buffer(other) = &object.kind else { return None };
-        (other.memory == buffer.memory && other.output.is_some()).then_some(addr)
+        (other.memory == memory && other.output.is_some()).then_some(addr)
     }).collect();
     for addr in pending {
         playback::advance(ctx, addr)?;
     }
-    dwrite(ctx, API, p1, &first.to_le_bytes())?;
-    dwrite(ctx, API, b1, &first_len.to_le_bytes())?;
-    dwrite(ctx, API, p2, &second.to_le_bytes())?;
-    dwrite(ctx, API, b2, &second_len.to_le_bytes())?;
+    let second = if second_len == 0 { 0 } else { base };
+    for (out, value) in targets.into_iter().zip([base.wrapping_add(offset), first_len, second, second_len]) {
+        if out != 0 {
+            dwrite(ctx, API, out, &value.to_le_bytes())?;
+        }
+    }
     Ok(Reply::Return(DS_OK))
 }
 

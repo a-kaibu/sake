@@ -82,9 +82,9 @@ pub(super) fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, owner: ThreadId, hwnd:
     const API: &str = "SetWindowPos";
     same_process(ctx, API, owner)?;
     let desktop = &ctx.dll().desktop;
-    let alone = desktop.other_app_front();
+    let alone = desktop.activation.other_app_front();
     let window = ctx.dll().window(hwnd.0).ok_or(state("動かすウィンドウが無い"))?;
-    let presence = match (window.visible, desktop.active == Some(hwnd) && !desktop.behind) {
+    let presence = match (window.visible, desktop.activation.active() == Some(hwnd) && !desktop.activation.behind()) {
         (false, _) => Presence::Hidden,
         (true, false) => Presence::Inactive,
         (true, true) => Presence::Active,
@@ -144,11 +144,11 @@ pub(super) fn set_foreground(ctx: &mut Ctx<'_, '_, User>, owner: ThreadId, hwnd:
         return Err(unsupported(API, User32Case::HiddenWindow));
     }
     let desktop = &ctx.dll().desktop;
-    if !desktop.other_app_front() || desktop.zorder.first() != Some(&hwnd) {
+    if !desktop.activation.other_app_front() || desktop.zorder.first() != Some(&hwnd) {
         return Err(unsupported(API, User32Case::AcrossOtherForeground));
     }
     let steps = input::activation_steps(ctx.dll(), hwnd, OTHER_APP_THREAD, Raise::Kept)?;
-    ctx.dll_mut().desktop.coming = Some(hwnd);
+    ctx.dll_mut().desktop.activation.announce(hwnd);
     let (user, _, env) = ctx.parts();
     input::deliver(user, env, hwnd, steps)?;
     Ok(Reply::Return(TRUE))

@@ -85,6 +85,7 @@ GetLocalTime@4
 GetLocaleInfoA@16
 GetLocaleInfoEx@16
 GetLocaleInfoW@16
+GetLogicalDriveStringsA@8
 GetModuleFileNameA@12
 GetModuleFileNameW@12
 GetModuleHandleA@4
