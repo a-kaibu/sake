@@ -97,7 +97,7 @@ static HRESULT WINAPI cancel_cb(FMT *fmt, void *ctx) {
     return 0; /* 止める */
 }
 
-int WINAPI entry(void) {
+void entry(void) {
     HMODULE m;
     HRESULT(WINAPI * createex)(GUID *, void **, const GUID *, void *);
     DD *dd7;
@@ -148,5 +148,5 @@ int WINAPI entry(void) {
     hr = dev->vtbl->enum_texture_formats(dev, NULL, NULL);
     line("enum-null", (DWORD)hr);
     ExitProcess(42);
-    return 0;
+    ExitProcess(0);
 }

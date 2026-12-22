@@ -109,9 +109,9 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         id: "guest-stdout", kind: crate::Kind::Structure,
-        about: "縦断シナリオのゲストの入口は、書く前に標準出力のハンドルを取る",
-        check: crate::guest::stdout_first,
-        breaks: &[crate::guest::missing_stdout],
+        about: "縦断シナリオのゲストの入口は戻れない型で、書く前に標準出力のハンドルを取る",
+        check: crate::guest::entries,
+        breaks: &[crate::guest::missing_stdout, crate::guest::missing_stdout_naked, crate::guest::returning_entry],
     },
     Rule {
         id: "guest-seh", kind: crate::Kind::Structure,
