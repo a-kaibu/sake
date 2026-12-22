@@ -187,15 +187,13 @@ impl Deck {
 
 #[cfg(test)]
 mod tests {
-    use super::{Advance, Clip, Code, Deck, Goal, Instant, Media, Pcm, Reach, ThreadId, Travel, Unit};
+    use super::{Advance, Clip, Code, Deck, Goal, Instant, Media, Pcm, Reach, Travel, Unit};
 
     /// 8000 バイト毎秒の 2000 フレームの装置。
     fn deck() -> Deck {
         let pcm = Pcm::new(1, 1, 8000, 8000, 1, 8).unwrap();
         let clip = Clip { pcm, rate: 8000, data: vec![7; 2000], len: 2000 };
-        let mut kernel = kome::Kernel::new(crate::host::Runs::default().next(), kome::Limits::DEFAULT).unwrap().0;
-        let process = kernel.create_process(kome::AddrWidth::Bits32, kome::PageSize::new(4096).unwrap()).unwrap().0;
-        let owner: ThreadId = kernel.create_thread(process, kome::Start::Ready).unwrap().0;
+        let [owner] = crate::win::threads::some_threads();
         Deck::new(owner, "se".to_owned(), Some(Media { full: "C:\\se.wav".to_owned(), clip }))
     }
 
