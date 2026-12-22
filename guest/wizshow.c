@@ -113,10 +113,17 @@ void entry(void) {
     drain();
     watched_by_others = 0;
     state("drained");
+    place("top.again", form, NULL, 3u);
+    place("top.quiet", form, NULL, 0x13u);
     put_family("form", form);
     put_family("page", page);
     activate("active.app.again", app);
     activate("active.form", form);
+    place("top.app", app, NULL, 3u);
+    place("top.last", form, NULL, 3u);
+    watched_by_others = 1;
+    drain();
+    watched_by_others = 0;
     call_begin("destroy.form");
     call_end("destroy.form", (DWORD)DestroyWindow(form));
     state("destroyed");
