@@ -449,7 +449,7 @@ fn lockable(op: &Op) -> bool {
     match op {
         Op::Alu { op, dst, .. } => memory(dst) && *op != Alu::Cmp,
         Op::Unary { dst, .. } | Op::Xadd { dst, .. } | Op::Cmpxchg { dst, .. } => memory(dst),
-        Op::CmpxchgPair { .. } => true,
+        Op::Cmpxchg8b { .. } => true,
         Op::Xchg { a, .. } => memory(a),
         Op::Bit { op, base, .. } => memory(base) && *op != BitOp::Test,
         Op::Test { .. }

@@ -1,7 +1,7 @@
 //! 0x0F で始まる 2 バイトの命令の番号の続き。
 
 use crate::alu::Cond;
-use crate::inst::{BitIndex, BitOp, Count, Op, Rep, Trap};
+use crate::inst::{BitIndex, BitOp, Count, Op, Place, Rep, Trap};
 use crate::state::{Reg, RegRef, Width};
 
 use super::{Cursor, DecodeError, Prefixes, modrm, near_target};
@@ -102,10 +102,12 @@ pub(super) fn two_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, eip: u32) -> R
             let (reg, rm) = modrm(cur, prefixes)?;
             Op::Xadd { width, dst: rm.place(width), src: RegRef::from_bits(width, reg) }
         }
+        // 0F C7 /1 は 64 ビットの場所だけを取る (0x66 は意味を変えない)。他の番号は別の命令 (RDRAND・RDSEED・VMX など)。
         0xC7 => {
             let (reg, rm) = modrm(cur, prefixes)?;
-            match reg {
-                1 => Op::CmpxchgPair { mem: rm.memory()? },
+            match (reg, rm.place(wide)) {
+                (1, Place::Mem(mem)) => Op::Cmpxchg8b { mem },
+                (1, Place::Reg(_)) => return Err(DecodeError::Invalid),
                 _ => return Err(DecodeError::Unsupported),
             }
         }

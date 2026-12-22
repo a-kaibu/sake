@@ -4,31 +4,9 @@ use crate::alu;
 use crate::inst::{AddrSize, BitIndex, BitOp, MemRef, Place, Rep, Seg, StrOp};
 use crate::state::{Flags, Reg, RegRef, Width};
 
-use super::{Bus, Ctx, Done, Exit, Store, address_of, segment_base};
+use super::{Bus, Ctx, Done, Exit, Store, segment_base};
 
 impl<B: Bus> Ctx<'_, B> {
-    /// CMPXCHG8B。ZF だけを変える。
-    ///
-    /// # 契約
-    /// - 拒む: メモリを読めなければ `Fault`
-    /// - 後: `mem` の 8 バイトが EDX:EAX と等しければ ZF を立てて ECX:EBX を書き、違えば ZF を落として EDX:EAX へ読み、同じ値を書き戻す @test(sake-cpu::exec pair::exchanging_eight_bytes_compares_both_halves)
-    /// - 変える: self.next, self.undefined, self.bus
-    /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい (写しは読む前に変えない)
-    pub(super) fn exchange_pair(&mut self, mem: MemRef) -> Result<Done, Exit> {
-        let pair = |high: Reg, low: Reg| u64::from(self.old.reg(high)) << 32 | u64::from(self.old.reg(low));
-        let (expected, replacement) = (pair(Reg::Edx, Reg::Eax), pair(Reg::Ecx, Reg::Ebx));
-        let addr = address_of(self.old, mem);
-        let bytes = self.load_array::<8>(addr)?;
-        let equal = u64::from_le_bytes(bytes) == expected;
-        self.flags(alu::Update::new(Flags::ZF, if equal { Flags::ZF } else { 0 }, 0));
-        if equal {
-            return Ok(Done::store(Some(Store::bytes(addr, &replacement.to_le_bytes()))));
-        }
-        let [a, b, c, d, e, f, g, h] = bytes;
-        self.next.set_reg(Reg::Eax, u32::from_le_bytes([a, b, c, d]));
-        self.next.set_reg(Reg::Edx, u32::from_le_bytes([e, f, g, h]));
-        Ok(Done::store(Some(Store::bytes(addr, &bytes))))
-    }
 
     /// # 契約
     /// - 拒む: メモリを読めなければ `Fault`

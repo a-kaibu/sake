@@ -232,13 +232,13 @@ class Tests(Case):
     def test_the_arguments_name_each_selected_test(self):
         out = self.root / "chosen"
         affected.write_tests(self.change({MENU: SOURCE + "/// ```\n"}), {DRAWS, PICKS}, out)
-        read = {name: (out / name).read_text(encoding="utf-8").splitlines() for name in ("tests.txt", "targets", "filters", "documented")}
-        self.assertEqual(read, {"tests.txt": [DRAWS, PICKS], "targets": ["--lib", "--test=menu"], "documented": ["--package=sake"], "filters": [
+        read = {name: (out / name).read_text(encoding="utf-8").splitlines() for name in ("tests.txt", "packages", "filters", "documented")}
+        self.assertEqual(read, {"tests.txt": [DRAWS, PICKS], "packages": ["--lib", "--package=sake", "--package=sake-mpeg1", "--test=menu"], "documented": ["--package=sake"], "filters": [
             "--filterset=binary_id(=sake) and (test(=win::menu::tests::draws))", "--filterset=binary_id(=sake::menu) and (test(=menu::picks))"]})
         affected.write_tests(affected.Change("HEAD", self.root), {"sake-cli::bin/sake linux::input::tests::waits"}, out)
-        self.assertEqual((out / "targets").read_text(encoding="utf-8"), "--bin=sake\n")
+        self.assertEqual((out / "packages").read_text(encoding="utf-8"), "--bin=sake\n--package=sake-cli\n--package=sake-mpeg1\n")
         affected.write_tests(affected.Change("HEAD", self.root), None, out)
-        self.assertEqual((out / "targets").read_text(encoding="utf-8") + (out / "filters").read_text(encoding="utf-8"), "")
+        self.assertEqual((out / "packages").read_text(encoding="utf-8") + (out / "filters").read_text(encoding="utf-8"), "--exclude=sake-lint\n--workspace\n")
         self.assertEqual((out / "tests.txt").read_text(encoding="utf-8"), "".join(sorted(TESTS.splitlines(True))))
 
 
@@ -281,19 +281,28 @@ class Others(Case):
         self.assertEqual(affected.flux_files(self.change({MENU: "x", "crates/sake/tests/menu.rs": "y", "crates/sake/src/proofs.rs": "z"})), [MENU])
         self.assertEqual(affected.flux_files(self.change({"crates/sake/build/fold.rs": "x", "crates/sake/build.rs": "y"})), ["crates/sake/build.rs", "crates/sake/build/fold.rs"])
         self.assertEqual(affected.flux_files(self.change({"README.md": "x"})), [])
-        self.assertIsNone(affected.flux_files(self.change({"scripts/ci/flux.sh": "x"})))
+        for script in ("scripts/ci/flux.sh", "scripts/ci/flux-tool.sh"):
+            self.assertIsNone(affected.flux_files(self.change({script: "x"})))
 
     def test_flux_trusts_exactly_the_sources_it_does_not_check(self):
         change = self.change({MENU: "x"})
         flags = affected.flux_flags(change, affected.flux_files(change))
         self.assertEqual(flags, [f"-Finclude=glob:{MENU}", "-Finclude-trusted=glob:crates/sake/src/lib.rs", "-Finclude-trusted=glob:crates/sake/tests/**",
-                                 "-Finclude-trusted=glob:crates/sake-bench/**", "-Finclude-trusted=glob:crates/sake-cpu/**", "-Finclude-trusted=glob:crates/sake-guestmem/**", "-Finclude-trusted=glob:target/**"])
+                                 "-Finclude-trusted=glob:crates/sake-bench/**", "-Finclude-trusted=glob:crates/sake-cpu/**", "-Finclude-trusted=glob:crates/sake-guestmem/**"])
+
+    def test_flux_checks_the_generated_tables_only_when_their_generator_changed(self):
+        for source, checked in ((MENU, False), ("crates/sake/build.rs", True), ("crates/sake/build/fold.rs", True), ("crates/sake/src/build.rs", False)):
+            with self.subTest(source):
+                change = self.change({source: "x"})
+                flags = affected.flux_flags(change, affected.flux_files(change))
+                self.assertEqual("-Finclude=glob:target/**" in flags, checked)
+                self.assertNotIn("-Finclude-trusted=glob:target/**", flags)
 
     def test_every_job_has_an_answer(self):
         names = set(affected.jobs(None, None, None))
         for files, wanted in (({"README.md": "x"}, set()), ({MENU: "x"}, {"test", "kani", "flux"}),
                               ({"crates/sake-cpu/src/lib.rs": "x"}, {"oracle", "kani", "flux"}),
-                              ({"docs/trial-bench/a.tsv": "x", "docs/api-evidence.toml": "y"}, set()), ({"scripts/ci/trial_bench.py": "x"}, {"trials"}), ({"docs/trials.tsv": "x"}, {"trials", "cross"}), ({"docs/bench.json": "x"}, {"bench"}),
+                              ({"docs/trial-bench/a.tsv": "x", "docs/api-evidence.toml": "y"}, set()), ({"scripts/ci/trial_bench.py": "x"}, {"trials"}), ({"docs/trials.tsv": "x"}, {"trials", "cross", "stages"}), ({"docs/trial-scenes/a/plan.txt": "x"}, {"trials", "stages"}), ({"docs/trial-stages.tsv": "x"}, {"trials", "stages"}), ({"docs/bench.json": "x"}, {"bench"}),
                               ({"crates/sake-linux/tests/arm64.rs": "x"}, {"arm64"}), ({"guest/linux/cat.c": "x"}, {"arm64"}),
                               ({"guest/alpha.c": "x"}, {"test", "windows"})):
             with self.subTest(files):
@@ -312,11 +321,26 @@ class Others(Case):
                 change = self.change(files)
                 self.assertEqual({name for name, on in affected.jobs(change, set(), set()).items() if on}, wanted)
 
+    def test_a_table_of_a_large_test_file_is_sampled(self):
+        many = [f"sake::menu case{at:03}" for at in range(100)]
+        source = "".join(f"#[test]\nfn case{at:03}() {{\n    one({at});\n}}\n\n" for at in range(100))
+        self.commit({"crates/sake/tests/menu.rs": "const TABLE: u32 = 1;\n\n" + source, "docs/tests.txt": "".join(f"{row}\n" for row in many)})
+        table = {row: {DRAW} for row in many}
+        change = self.change({"crates/sake/tests/menu.rs": "const TABLE: u32 = 2;\n\n" + source.replace("one(7)", "one(8)")})
+        chosen = affected.select_tests(change, table)
+        self.assertIn(many[7], chosen)
+        self.assertEqual(len(chosen), affected.SAMPLE)
+
     def test_the_linter_checks_again_only_what_a_rule_reads(self):
         rules = "crates/sake-lint/src/rules.rs"
         self.commit({rules: "pub static RULES: [Rule; 1] = [\n    a::RULE,\n];\n"})
         self.assertEqual(affected.lint_changed(self.change({rules: "pub static RULES: [Rule; 1] = [\n    a::RULE,\n    b::RULE, c::ONE, c::TWO,\n];\n", "docs/a.md": "x"})), ["docs/a.md"])
-        self.assertEqual(affected.lint_changed(self.change({rules: "pub static RULES: [Rule; 1] = [\n    a::RULE,\n    Rule { id: 1 },\n];\n"})), [rules])
+        self.assertEqual(affected.lint_changed(self.change({rules: "pub static RULES: [Rule; 1] = [\n    a::RULE,\n    helper(),\n];\n"})), [rules])
+        # 一つのファイルに並べた規則は、変えた規則だけ。
+        table = "pub static RULES: [Rule; 2] = [\n    Rule {\n        id: \"a\", kind: X,\n        check: a,\n    },\n    Rule {\n        id: \"b\",\n        check: b,\n    },\n];\n\nfn shared() {\n    1;\n}\n"
+        self.commit({rules: table})
+        self.assertEqual(affected.lint_changed(self.change({rules: (edited := table.replace("check: b", "check: c"))})), ["rule:b"])
+        self.assertEqual(affected.lint_changed(self.change({rules: edited.replace("    1;", "    2;")})), [rules])
 
 
 class Names(unittest.TestCase):

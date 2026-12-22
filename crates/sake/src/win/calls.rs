@@ -370,6 +370,7 @@ impl Windows {
                 Whole::Section => super::kernel32::mapping::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Library => super::kernel32::dynamic::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::FontFile => super::gdi32::text::fontfile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
+                Whole::AddedFont => super::gdiplus::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::CursorFile => super::user32::curfile::settled(&mut ctx::Ctx::new(self, env, at), file, outcome, data)?,
                 Whole::Movie => winmm::mcimovie::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Song => super::quartz::music::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
@@ -469,6 +470,10 @@ impl Windows {
                 }
                 Whole::FontFile => {
                     self.gdi32.font_reads.remove(&io);
+                    true
+                }
+                Whole::AddedFont => {
+                    self.gdiplus.font_reads.remove(&io);
                     true
                 }
                 Whole::Section => {
@@ -607,6 +612,7 @@ impl Windows {
             self.kernel32.section_reads.remove(io);
         }
         self.core.transfers.clear();
+        self.gdiplus.font_reads.clear();
         self.kernel32.profile_reads.clear();
         self.kernel32.launches.clear();
         self.kernel32.sections.clear();

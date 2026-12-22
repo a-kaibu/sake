@@ -595,6 +595,7 @@ dependencies = [
  "sake-cpu",
  "sake-guestmem",
  "sake-host-fake",
+ "sake-isa",
  "sake-meter",
  "sake-testkit",
  "sake-wasm",
@@ -648,9 +649,13 @@ dependencies = [
  "sake-files",
  "sake-guestmem",
  "sake-host-fake",
+ "sake-jit",
  "sake-macho",
  "sake-process",
+ "sake-ssa",
  "sake-testkit",
+ "sake-wasm",
+ "sake-wasmi",
  "sake-x64",
 ]
 
@@ -796,6 +801,7 @@ dependencies = [
  "sake-cpu",
  "sake-guestmem",
  "sake-isa",
+ "sake-ssa",
  "sake-wasm",
  "wasmi",
 ]

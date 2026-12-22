@@ -247,6 +247,7 @@ const fn needs_segments(op: &Op) -> bool {
         | Op::Bswap { .. }
         | Op::Xadd { .. }
         | Op::Cmpxchg { .. }
+        | Op::Cmpxchg8b { .. }
         | Op::Setcc { .. }
         | Op::Cmov { .. }
         | Op::Lahf
@@ -259,7 +260,6 @@ const fn needs_segments(op: &Op) -> bool {
         | Op::X87(_)
         | Op::Sse(_)
         | Op::Mmx(_)
-        | Op::CmpxchgPair { .. }
         | Op::Cpuid
         | Op::Rdtsc => false,
     }

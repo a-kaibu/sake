@@ -150,6 +150,48 @@ impl<X: Executor, R: Meter> Executor for Metered<X, R> {
     }
 }
 
+/// 64 ビットの番地で動く CPU `C` の命令を実行するもの: 参照実行器か、翻訳したコードを動かす統括 (sake-jit の `WideJit`)。
+/// CPU の種類は型の引数で受け取る。どちらも同じ契約で止まる。
+pub trait WideExecutor<C> {
+    /// 実行器が作るゲストのメモリの内容の領域 (翻訳したブロックが直に読み書きできる記憶の中)。
+    type Region: Region;
+    /// 止まった理由。
+    type Exit;
+
+    /// 新しい実行を始める ([`Executor::begin`] と同じ)。
+    ///
+    /// # 契約
+    /// - 後: 前の実行のために持っているもの (翻訳したコード) を捨て、新しい実行のゲストのメモリの内容を置く領域 @test(translated_programs_end_as_the_reference)
+    /// - 変える: self
+    fn start(&mut self) -> Self::Region;
+
+    /// 領域 `region` の先頭の、翻訳したブロックの記憶の中の番地 ([`Executor::blocks`] と同じ)。
+    ///
+    /// # 契約
+    /// - 拒む: ブロックを持たない実行器 (参照実行器) なら `None`
+    /// - 後: ブロックを動かす実行器なら、領域の先頭の、ブロックの記憶の中の番地 @test(translated_programs_end_as_the_reference)
+    ///
+    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (領域の先頭を返すだけ)
+    #[flux_rs::spec(fn(&Self::Region) -> Option<u32>)]
+    fn base(region: &Self::Region) -> Option<u32>;
+
+    /// `cpu` を `memory` の上で、止まるか `budget` 個の命令を実行するまで進める。
+    ///
+    /// # Errors
+    ///
+    /// 実行器そのものの障害 (生成したコードや Wasm の実行器の誤り)。
+    ///
+    /// # 契約
+    /// - 拒む: 実行器そのものの障害なら、その理由
+    /// - 後: 止まった理由と、完了した命令の数。どの実行器でも同じ @test(translated_programs_end_as_the_reference)
+    /// - 変える: cpu, memory, self
+    /// - 失敗: 変えうる cpu, memory, self — 実行器の障害は命令の途中で起こりうる。実行は止める
+    ///
+    /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut C, &mut Memory, u64) -> Result<(Self::Exit, u64), &str>)]
+    fn advance(&mut self, cpu: &mut C, memory: &mut Memory<'_>, budget: u64) -> Result<(Self::Exit, u64), &'static str>;
+}
+
 /// 参照実行器 ([`exec::run`])。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Reference;
