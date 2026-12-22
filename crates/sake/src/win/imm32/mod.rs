@@ -18,10 +18,10 @@ pub struct Imm32 {
     pub(in crate::win) defaults: BTreeMap<ThreadId, u32>,
     /// ImmAssociateContext で付け替えたウィンドウの入力文脈 (0 は外した)。無いウィンドウはスレッドの既定。
     pub(in crate::win) associations: BTreeMap<Hwnd, u32>,
-    /// IME の状態を替えた入力文脈。無ければ [`status::Status::FIRST`]。
-    pub(in crate::win) statuses: BTreeMap<u32, status::Status>,
     /// 次に作る既定の入力文脈の番号から [`context::FIRST_CONTEXT`] を引いた数。
     pub(in crate::win) made: u32,
+    /// 入力文脈ごとの、書いた状態。無ければ [`status::Status::initial`]。
+    pub(in crate::win) statuses: BTreeMap<u32, status::Status>,
 }
 
 impl Imm32 {

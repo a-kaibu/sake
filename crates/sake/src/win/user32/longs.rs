@@ -82,7 +82,7 @@ fn get_window_long_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32)) -> Result<Re
 
 /// # 契約
 /// - 拒む: ウィンドウと文字種の違う関数の GWL_WNDPROC (手続きの変換を測っていない)、最後のエラーを書けないか、コントロールの追加のバイトなら `End`。デスクトップの GWL_STYLE・GWL_EXSTYLE の他の番号 (Windows で測っていない) は `Unsupported`
-/// - 後: 手続き・モジュール・様式・拡張の様式・利用者の値、子の親と番号 (親の無いウィンドウは 0)、0 以上の位置は追加のバイトの語。デスクトップは [`desktop::desktop_long`]、既定の IME のウィンドウは [`super::imewnd::long`] @test(sake::guests immwnd::the_default_host_matches_windows) @test(sake::guests desktopwin::the_default_host_matches_windows) @test(sake::guests dialog::the_default_host_matches_windows)。無いウィンドウか範囲の外なら最後のエラーを付けて 0
+/// - 後: 手続き・モジュール・様式・拡張の様式・利用者の値、子の親、子の番号か付けたメニュー (無ければ 0、guest/formmenu.golden)、0 以上の位置は追加のバイトの語。デスクトップは [`desktop::desktop_long`]、既定の IME のウィンドウは [`super::imewnd::long`] @test(sake::guests immwnd::the_default_host_matches_windows) @test(sake::guests desktopwin::the_default_host_matches_windows) @test(sake::guests dialog::the_default_host_matches_windows)。無いウィンドウか範囲の外なら最後のエラーを付けて 0
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -104,7 +104,7 @@ fn get_window_long(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Enc
         GWL_WNDPROC => return Ok(Reply::Return(super::control::edit::shown_proc(ctx, Hwnd(hwnd))?)),
         GWL_HINSTANCE => window.instance,
         GWL_HWNDPARENT => super::family::parent_word(window.family),
-        GWL_ID => super::family::id_word(window.family),
+        GWL_ID => super::family::menu_field(window.family, window.menu.as_ref().map(|menu| menu.handle)),
         GWL_STYLE => window.style,
         GWL_EXSTYLE => window.ex_style,
         GWL_USERDATA => window.user_data,

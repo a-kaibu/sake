@@ -83,12 +83,12 @@ fn user_timer_is_new_after_the_check() {
     assert!(newer(Seen::Partly(at), due) == if due > at { Some(true) } else { None });
 }
 
-/// MsgWaitForMultipleObjects の測った待つ種類は QS_ALLINPUT・QS_KEY・QS_POSTMESSAGE・0xFF・QS_SENDMESSAGE・0x48 の六つだけ。任意の種類。
+/// MsgWaitForMultipleObjects の測った待つ種類は QS_ALLINPUT・QS_KEY・QS_POSTMESSAGE・0xFF・0x4BF・QS_SENDMESSAGE・0x48 の七つだけ。任意の種類。
 #[kani::proof]
-#[kani::unwind(7)]
+#[kani::unwind(8)]
 fn user_msgwait_masks() {
     let mask: u32 = kani::any();
-    assert!(crate::win::user32::msgwait::measured_mask(mask) == matches!(mask, 0x04FF | 0x0001 | 0x0008 | 0x00FF | 0x0040 | 0x0048));
+    assert!(crate::win::user32::msgwait::measured_mask(mask) == matches!(mask, 0x04FF | 0x0001 | 0x0008 | 0x00FF | 0x04BF | 0x0040 | 0x0048));
 }
 
 /// 新しい入力の答えは、WaitMessage がいつも TRUE、MsgWaitForMultipleObjects が対象の数。任意の数。
