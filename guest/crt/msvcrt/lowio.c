@@ -475,3 +475,17 @@ int _setmode(int fd, int mode) {
     }
     return old;
 }
+
+/* 番号が文字の装置 (コンソールなど) なら 0 でない。開いていない番号は 0 で、errno は変えない。 */
+int _isatty(int fd) {
+    return fd_is_device(fd) ? FDEV : 0;
+}
+
+/* 番号の OS のハンドル。開いていない番号は -1 と EBADF。 */
+int _get_osfhandle(int fd) {
+    if (!fd_valid(fd) || fds[fd].handle == INVALID_HANDLE_VALUE) {
+        bad_fd();
+        return -1;
+    }
+    return (int)fds[fd].handle;
+}

@@ -129,6 +129,9 @@ static void write_message(int number) {
     const char *text;
     DWORD written = 0;
     switch (number) {
+    case 25:
+        text = "R6025\r\n- pure virtual function call\r\n";
+        break;
     case 31:
         text = "R6031\r\n- Attempt to initialize the CRT more than once.\nThis indicates a bug in your application.\r\n";
         break;

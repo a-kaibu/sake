@@ -28,6 +28,7 @@ extern CRITICAL_SECTION heap_lock;
 void *allocate(size_t n);
 void *malloc(size_t n);
 void free(void *p);
+void *realloc(void *p, size_t n);
 
 /* メモリと文字列 (string.c)。 */
 void *memcpy(void *to, const void *from, size_t n);
@@ -60,6 +61,30 @@ char *strchr(const char *s, int c);
 /* 合図の関数 (signal.c)。 */
 typedef void(__cdecl *Handler)(int);
 
+/* 構造化例外 (except.c)。 */
+typedef struct ExceptionRecord {
+    DWORD code;
+    DWORD flags;
+    struct ExceptionRecord *record;
+    void *address;
+    DWORD params;
+    DWORD info[15];
+} ExceptionRecord;
+typedef struct {
+    ExceptionRecord *record;
+    void *context;
+} ExceptionPointers;
+#define EXCEPTION_UNWINDING 2u
+#define EXCEPTION_EXIT_UNWIND 4u
+#define EXCEPTION_UNWIND (EXCEPTION_UNWINDING | EXCEPTION_EXIT_UNWIND)
+/* 登録のハンドラの答え (EXCEPTION_DISPOSITION)。 */
+#define CONTINUE_EXECUTION 0
+#define CONTINUE_SEARCH 1
+/* 未処理の例外の関数と __except の式の答え (EXCEPTION_CONTINUE_EXECUTION)。 */
+#define CONTINUE_EXECUTION_FILTER (-1)
+__attribute__((noreturn)) void abort(void);
+void _amsg_exit(int number);
+
 /* スレッドごとのデータ (thread.c)。 */
 typedef struct {
     int error;
@@ -76,6 +101,12 @@ typedef struct {
     int calendar[9];
     /* strtok の続きの位置。 */
     char *token;
+    /* _XcptFilter が関数を呼ぶ間の EXCEPTION_POINTERS (無ければ NULL)。 */
+    void *pointers;
+    /* 動いている catch の本体 (内側から) と、`throw;` が投げ直す例外の記録と CONTEXT (cxx.c)。 */
+    struct Catching *catching;
+    ExceptionRecord *exception;
+    void *exception_context;
 } ThreadData;
 ThreadData *thread_data(void);
 void set_errno(int value);

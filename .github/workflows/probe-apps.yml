@@ -1,0 +1,28 @@
+name: probe-apps
+on:
+  push:
+    branches: [claude/project-thread-4ujnqr]
+    paths: [scripts/probe/**]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: |
+          names=$(cat scripts/probe/names)
+          SAKE_LLVM_BIN='C:\Program Files\LLVM\bin' bash scripts/probe/build.sh out $names
+          cd out
+          for n in $names; do
+            code=0; timeout 60 "./$n.exe" > "$n.txt" 2> "$n.err" < /dev/null || code=$?
+            echo "@@BEGIN $n exit=$code"
+            gzip -9 -c "$n.txt" | base64 -w 200
+            echo "@@ERR $n"
+            gzip -9 -c "$n.err" | base64 -w 200
+            echo "@@END $n"
+          done
