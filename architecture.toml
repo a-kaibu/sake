@@ -41,6 +41,16 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-image]
+about = "絵の画素: 形式・形式の間の変換・パレット・切り抜きと向きの変換。Windows の WIC と同じ画素を出す純粋な計算"
+dependencies = ["flux-rs"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-mpeg1]
 about = "MPEG-1 の復号: 多重化、映像、音の層 II。Windows の復号器と同じ画素と標本を出す純粋な計算"
 dependencies = ["flux-rs"]
@@ -65,7 +75,7 @@ process_globals = []
 # (構造レビュー 86fb192 P1-6)。sake が翻訳器を引くと Node の Wasm にも翻訳器の型が入る。
 [component.sake]
 about = "Windows Personality、ローダ、実行統括、ホストの境界"
-dependencies = ["flux-rs", "kome", "libm", "sake-cpu", "sake-crt", "sake-guestmem", "sake-meter", "sake-mpeg1", "sha2"]
+dependencies = ["flux-rs", "kome", "libm", "sake-cpu", "sake-crt", "sake-guestmem", "sake-image", "sake-meter", "sake-mpeg1", "sha2"]
 unsafe = false
 host_io = ["build.rs"]
 io_paths = []

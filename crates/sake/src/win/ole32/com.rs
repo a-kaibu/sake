@@ -55,7 +55,7 @@ pub struct Interface {
 }
 
 /// 実装しているインターフェイス。[`crate::win::GateTarget::Method`] はここの番号を持つ。
-pub static INTERFACES: [&Interface; 46] = [
+pub static INTERFACES: [&Interface; 56] = [
     &crate::win::dsound::vtables::IDIRECTSOUND,
     &crate::win::dsound::vtables::IDIRECTSOUND_UNKNOWN,
     &crate::win::dsound::vtables::IDIRECTSOUNDBUFFER,
@@ -102,6 +102,16 @@ pub static INTERFACES: [&Interface; 46] = [
     &crate::win::quartz::graph::IMEDIACONTROL,
     &crate::win::quartz::graph::FILTERGRAPH_UNKNOWN,
     &crate::win::d3dx9::vtables::ID3DXBUFFER,
+    &crate::win::windowscodecs::factory::IWICIMAGINGFACTORY,
+    &crate::win::windowscodecs::factory::IWICIMAGINGFACTORY2,
+    &crate::win::windowscodecs::factory::WIC_UNKNOWN,
+    &crate::win::windowscodecs::palette::IWICPALETTE,
+    &crate::win::windowscodecs::bitmap::IWICBITMAP,
+    &crate::win::windowscodecs::bitmap::IWICBITMAPLOCK,
+    &crate::win::windowscodecs::converter::IWICFORMATCONVERTER,
+    &crate::win::windowscodecs::transform::IWICBITMAPCLIPPER,
+    &crate::win::windowscodecs::transform::IWICBITMAPFLIPROTATOR,
+    &crate::win::windowscodecs::transform::IWICBITMAPSCALER,
 ];
 
 /// インターフェイスの番号。

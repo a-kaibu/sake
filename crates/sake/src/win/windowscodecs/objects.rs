@@ -1,0 +1,556 @@
+//! WIC の物の種類と状態、IUnknown の三つの方法、持ち合う参照。
+//!
+//! 全て Windows 実機 (guest/wicfactory.golden・guest/wicwrap.golden) で測った。
+//! - 工場は IWICImagingFactory・IWICComponentFactory・IUnknown が一つのポインタで、IWICImagingFactory2 だけが別。他の物は IUnknown が
+//!   別のポインタで、IWICBitmapSource を継ぐ物は自分のインターフェイスと IWICBitmapSource が一つのポインタ。参照の数はどのポインタから
+//!   も同じ一つを数える。
+//! - QueryInterface・AddRef・Release は最後のエラーを変えない。
+
+use sake_image::{Format, Palette, Size};
+
+use super::bitmap::{self, Bitmap, Lock};
+use super::cases::WindowscodecsCase;
+use super::converter::{self, Converter};
+use super::factory;
+use super::palette;
+use super::rules::Refusal;
+use super::transform::{self, Clipper, Turner};
+use super::Windowscodecs;
+use crate::end::End;
+use crate::guest::Va;
+use crate::win::Reply;
+use crate::win::abi::{self, Guest as _};
+use crate::win::api::unsupported;
+use crate::win::ctx::Ctx;
+use crate::win::ole32::com::{IID_IUNKNOWN, Interface, S_OK, guid};
+use crate::win::ole32::shared::Dropped;
+
+/// IID の Data4 (WIC の多くのインターフェイスに共通)。
+const TAIL: [u8; 8] = [0xBA, 0x0A, 0xFD, 0x2B, 0x66, 0x45, 0xFB, 0x94];
+/// IID_IWICImagingFactory。
+const IID_FACTORY: [u8; 16] = guid(0xEC5E_C8A9, 0xC395, 0x4314, [0x9C, 0x77, 0x54, 0xD7, 0xA9, 0x35, 0xFF, 0x70]);
+/// IID_IWICImagingFactory2。
+const IID_FACTORY2: [u8; 16] = guid(0x7B81_6B45, 0x1996, 0x4476, [0xB1, 0x32, 0xDE, 0x9E, 0x24, 0x7C, 0x8A, 0xF0]);
+/// IID_IWICComponentFactory。
+const IID_COMPONENTS: [u8; 16] = guid(0x412D_0C3A, 0x9650, 0x44FA, [0xAF, 0x5B, 0xDD, 0x2A, 0x06, 0xC8, 0xE8, 0xFB]);
+/// IID_IWICPalette。
+const IID_PALETTE: [u8; 16] = guid(0x0000_0040, 0xA8F2, 0x4877, TAIL);
+/// IID_IWICBitmapSource。
+const IID_SOURCE: [u8; 16] = guid(0x0000_0120, 0xA8F2, 0x4877, TAIL);
+/// IID_IWICBitmap。
+const IID_BITMAP: [u8; 16] = guid(0x0000_0121, 0xA8F2, 0x4877, TAIL);
+/// IID_IWICBitmapLock。
+const IID_LOCK: [u8; 16] = guid(0x0000_0123, 0xA8F2, 0x4877, TAIL);
+/// IID_IWICFormatConverter。
+const IID_CONVERTER: [u8; 16] = guid(0x0000_0301, 0xA8F2, 0x4877, TAIL);
+/// IID_IWICBitmapScaler。
+const IID_SCALER: [u8; 16] = guid(0x0000_0302, 0xA8F2, 0x4877, TAIL);
+/// IID_IWICBitmapClipper。
+const IID_CLIPPER: [u8; 16] = guid(0xE4FB_CF03, 0x223D, 0x4E81, [0x93, 0x33, 0xD6, 0x35, 0x55, 0x6D, 0xD1, 0xB5]);
+/// IID_IWICBitmapFlipRotator。
+const IID_TURNER: [u8; 16] = guid(0x5009_834F, 0x2D6A, 0x41CE, [0x9E, 0x1B, 0x17, 0xC5, 0xAF, 0xF7, 0xA7, 0x82]);
+
+/// WIC の物のポインタの種類。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(in crate::win) enum Face {
+    /// IWICImagingFactory。
+    Factory,
+    /// IWICImagingFactory2。
+    Factory2,
+    /// 工場でない物の IUnknown。
+    Unknown,
+    /// IWICPalette。
+    Palette,
+    /// IWICBitmap。
+    Bitmap,
+    /// IWICBitmapLock。
+    Lock,
+    /// IWICFormatConverter。
+    Converter,
+    /// IWICBitmapClipper。
+    Clipper,
+    /// IWICBitmapFlipRotator。
+    Turner,
+    /// IWICBitmapScaler。
+    Scaler,
+}
+
+/// WIC の物の種類と状態。
+#[derive(Debug)]
+pub(in crate::win) enum Object {
+    /// 工場。
+    Factory,
+    /// パレット。
+    Palette(Palette),
+    /// ビットマップ。
+    Bitmap(Bitmap),
+    /// ビットマップの据え付け。
+    Lock(Lock),
+    /// 画素の形式の変換器。
+    Converter(Converter),
+    /// 切り抜き。
+    Clipper(Option<Clipper>),
+    /// 向きの変換。
+    Turner(Option<Turner>),
+    /// 大きさの変換 (Initialize の前)。
+    Scaler,
+}
+
+impl Object {
+    /// 物を作ったときに渡すポインタの種類。
+    ///
+    /// # 契約
+    /// - 後: 物の種類ごとの面 @kani(wic_faces_answer_themselves)
+    ///
+    /// 篩型で絞らない: 列挙の値だけ
+    #[flux_rs::spec(fn(&Self) -> Face)]
+    pub(super) const fn face(&self) -> Face {
+        match self {
+            Object::Factory => Face::Factory,
+            Object::Palette(_) => Face::Palette,
+            Object::Bitmap(_) => Face::Bitmap,
+            Object::Lock(_) => Face::Lock,
+            Object::Converter(_) => Face::Converter,
+            Object::Clipper(_) => Face::Clipper,
+            Object::Turner(_) => Face::Turner,
+            Object::Scaler => Face::Scaler,
+        }
+    }
+
+    /// 物が持つ、ほかの WIC の物への参照 (数だけ並ぶ)。
+    ///
+    /// # 契約
+    /// - 後: 物を消すときに減らすポインタ @test(sake::guests wicedge::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 物はどれでも (写すだけ)
+    #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
+    fn holds(&self) -> Vec<u32> {
+        match self {
+            Object::Factory | Object::Palette(_) | Object::Scaler | Object::Clipper(None) | Object::Turner(None) => Vec::new(),
+            Object::Bitmap(bitmap) => bitmap.holds(),
+            Object::Lock(lock) => vec![lock.bitmap()],
+            Object::Converter(converter) => converter.holds(),
+            Object::Clipper(Some(clipper)) => vec![clipper.source],
+            Object::Turner(Some(turner)) => turner.holds(),
+        }
+    }
+}
+
+/// 処理を途中で終える訳。
+#[derive(Debug)]
+pub(super) enum Halt {
+    /// ゲストへの答え (失敗の HRESULT か、access violation)。
+    Answer(Reply),
+    /// 実行を止める。
+    End(End),
+}
+
+impl From<End> for Halt {
+    fn from(end: End) -> Halt {
+        Halt::End(end)
+    }
+}
+
+impl From<Refusal> for Halt {
+    fn from(refusal: Refusal) -> Halt {
+        Halt::Answer(Reply::Return(refusal.code()))
+    }
+}
+
+/// 処理の結果を答えにする。
+///
+/// # 契約
+/// - 拒む: 実行を止める訳はその `End`
+/// - 後: 終わりまで進めば S_OK、途中の答えはその答え @test(sake::guests wicbitmap::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 結果はどれでも (写すだけ)
+#[flux_rs::spec(fn(Result<(), Halt>) -> Result<Reply, End>)]
+pub(super) fn settled(result: Result<(), Halt>) -> Result<Reply, End> {
+    match result {
+        Ok(()) => Ok(Reply::Return(S_OK)),
+        Err(Halt::Answer(reply)) => Ok(reply),
+        Err(Halt::End(end)) => Err(end),
+    }
+}
+
+/// 出力先か入力のポインタが NULL でないこと。
+///
+/// # 契約
+/// - 拒む: NULL は E_INVALIDARG @test(sake::guests wicbitmap::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番地はどの値でも (拒む)
+#[flux_rs::spec(fn(Va) -> Result<(), Halt>)]
+pub(super) fn given(addr: Va) -> Result<(), Halt> {
+    if addr.get() == 0 { Err(Refusal::InvalidArgument.into()) } else { Ok(()) }
+}
+
+/// ゲストから値を読む。
+///
+/// # 契約
+/// - 拒む: 読めなければ access violation の答え、kome の失敗は `End`
+/// - 後: `addr` の値 @test(sake::guests wicbitmap::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
+pub(super) fn read<T: crate::win::abi::Layout>(ctx: &mut Ctx<'_, '_, Windowscodecs>, addr: Va) -> Result<T, Halt> {
+    ctx.read_or_raise::<T>(addr)?.map_err(Halt::Answer)
+}
+
+/// ゲストから `len` バイトを読む。
+///
+/// # 契約
+/// - 拒む: 読めなければ access violation の答え、kome の失敗は `End`
+/// - 後: `addr` からのバイト列 @test(sake::guests wicbitmap::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: 番地と長さはどの値でも (読めなければ拒む)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, Va, usize) -> Result<Vec<u8>, Halt>)]
+pub(super) fn read_many(ctx: &mut Ctx<'_, '_, Windowscodecs>, addr: Va, len: usize) -> Result<Vec<u8>, Halt> {
+    let (process, at) = (ctx.process(), ctx.at());
+    abi::read_vec(process, ctx.env(), addr, len).or_raise(at)?.map_err(Halt::Answer)
+}
+
+/// ゲストへ書く。
+///
+/// # 契約
+/// - 拒む: 書けなければ access violation の答え、kome の失敗は `End`
+/// - 後: `addr` へ `bytes` を書いた @test(sake::guests wicbitmap::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地とバイト列はどの値でも (書くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, Va, &[u8]) -> Result<(), Halt>)]
+pub(super) fn write(ctx: &mut Ctx<'_, '_, Windowscodecs>, addr: Va, bytes: &[u8]) -> Result<(), Halt> {
+    ctx.write_or_raise(addr, bytes)?.map_err(Halt::Answer)
+}
+
+/// `this` の物。
+///
+/// # 契約
+/// - 拒む: WIC の物のポインタでなければ `NotWicObject` で止まる
+/// - 後: 物の種類と状態を貸す @test(sake::guests wicbitmap::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番地はどの値でも (拒む)
+#[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, u32) -> Result<&Object, End>)]
+pub(super) fn object<'c>(ctx: &'c Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<&'c Object, End> {
+    ctx.dll().objects.kind_ref(this).ok_or(unsupported(api, WindowscodecsCase::NotWicObject))
+}
+
+/// `this` の物を、書き換えられる形で借りる。
+///
+/// # 契約
+/// - 拒む: WIC の物のポインタでなければ `NotWicObject` で止まる
+/// - 後: 物の種類と状態を貸す @test(sake::guests wicbitmap::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (拒む)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32) -> Result<&mut Object, End>)]
+pub(super) fn object_mut<'c>(ctx: &'c mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<&'c mut Object, End> {
+    ctx.dll_mut().objects.kind_mut(this).ok_or(unsupported(api, WindowscodecsCase::NotWicObject))
+}
+
+/// 引数の IWICPalette の中身。
+///
+/// # 契約
+/// - 拒む: NULL は E_INVALIDARG、パレットでなければ `NotWicObject` で止まる
+/// - 後: パレットの写し @test(sake::guests wicpalette::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番地はどの値でも (拒む)
+#[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, u32) -> Result<Palette, Halt>)]
+pub(super) fn palette_at(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, addr: u32) -> Result<Palette, Halt> {
+    given(Va::new(addr))?;
+    match object(ctx, api, addr)? {
+        Object::Palette(palette) => Ok(palette.clone()),
+        Object::Factory | Object::Bitmap(_) | Object::Lock(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler => Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
+    }
+}
+
+/// 引数の IWICPalette の中身を `palette` にする。
+///
+/// # 契約
+/// - 拒む: パレットでなければ `NotWicObject` で止まる
+/// - 後: パレットの中身は `palette` @test(sake::guests wicpalette::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (拒む)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Palette) -> Result<(), Halt>)]
+pub(super) fn set_palette_at(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, addr: u32, palette: Palette) -> Result<(), Halt> {
+    match object_mut(ctx, api, addr)? {
+        Object::Palette(held) => {
+            *held = palette;
+            Ok(())
+        }
+        Object::Factory | Object::Bitmap(_) | Object::Lock(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler => Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
+    }
+}
+
+/// 面の仮想関数の表。
+///
+/// # 契約
+/// - 後: 面ごとの表 @test(sake::guests wicfactory::the_default_host_matches_windows)
+const fn interface(face: Face) -> &'static Interface {
+    match face {
+        Face::Factory => &factory::IWICIMAGINGFACTORY,
+        Face::Factory2 => &factory::IWICIMAGINGFACTORY2,
+        Face::Unknown => &factory::WIC_UNKNOWN,
+        Face::Palette => &palette::IWICPALETTE,
+        Face::Bitmap => &bitmap::IWICBITMAP,
+        Face::Lock => &bitmap::IWICBITMAPLOCK,
+        Face::Converter => &converter::IWICFORMATCONVERTER,
+        Face::Clipper => &transform::IWICBITMAPCLIPPER,
+        Face::Turner => &transform::IWICBITMAPFLIPROTATOR,
+        Face::Scaler => &transform::IWICBITMAPSCALER,
+    }
+}
+
+/// 作ったときの面が `main` の物が、IID `iid` に答える面。
+///
+/// # 契約
+/// - 拒む: 測っていない IID は `UnmeasuredInterface`
+/// - 後: 答える面。答えないと測った IID は `None` @kani(wic_faces_answer_themselves) @test(sake::guests wicfactory::the_default_host_matches_windows) @test(sake::guests wicwrap::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: IID はどのバイト列でも (比べるだけ)
+#[flux_rs::spec(fn(Face, [u8; 16]) -> Result<Option<Face>, WindowscodecsCase>)]
+const fn wanted(main: Face, iid: [u8; 16]) -> Result<Option<Face>, WindowscodecsCase> {
+    let asked = match iid {
+        IID_IUNKNOWN => return Ok(Some(if matches!(main, Face::Factory) { Face::Factory } else { Face::Unknown })),
+        IID_COMPONENTS | IID_FACTORY => Face::Factory,
+        IID_FACTORY2 => return Ok(if matches!(main, Face::Factory) { Some(Face::Factory2) } else { None }),
+        IID_SOURCE => {
+            return Ok(match main {
+                Face::Bitmap | Face::Converter | Face::Clipper | Face::Turner | Face::Scaler => Some(main),
+                Face::Factory | Face::Factory2 | Face::Unknown | Face::Palette | Face::Lock => None,
+            });
+        }
+        IID_PALETTE => Face::Palette,
+        IID_BITMAP => Face::Bitmap,
+        IID_LOCK => Face::Lock,
+        IID_CONVERTER => Face::Converter,
+        IID_SCALER => Face::Scaler,
+        IID_CLIPPER => Face::Clipper,
+        IID_TURNER => Face::Turner,
+        _ => return Err(WindowscodecsCase::UnmeasuredInterface),
+    };
+    Ok(if same(main, asked) { Some(main) } else { None })
+}
+
+/// 同じ面か。
+///
+/// # 契約
+/// - 後: 同じ列挙子なら真 @kani(wic_faces_answer_themselves)
+///
+/// 篩型で絞らない: 列挙の値だけ
+#[flux_rs::spec(fn(Face, Face) -> bool)]
+const fn same(a: Face, b: Face) -> bool {
+    match (a, b) {
+        (Face::Factory, Face::Factory)
+        | (Face::Factory2, Face::Factory2)
+        | (Face::Unknown, Face::Unknown)
+        | (Face::Palette, Face::Palette)
+        | (Face::Bitmap, Face::Bitmap)
+        | (Face::Lock, Face::Lock)
+        | (Face::Converter, Face::Converter)
+        | (Face::Clipper, Face::Clipper)
+        | (Face::Turner, Face::Turner)
+        | (Face::Scaler, Face::Scaler) => true,
+        (
+            Face::Factory
+            | Face::Factory2
+            | Face::Unknown
+            | Face::Palette
+            | Face::Bitmap
+            | Face::Lock
+            | Face::Converter
+            | Face::Clipper
+            | Face::Turner
+            | Face::Scaler,
+            _,
+        ) => false,
+    }
+}
+
+/// 新しい物を参照 1 で作る。
+///
+/// # 契約
+/// - 拒む: COM の区画を作れなければ `End`
+/// - 後: 物を作ったときの面のポインタ @test(sake::guests wicfactory::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 区画を作る途中で止まる
+///
+/// 篩型で絞らない: 物はどれでも (表に載せるだけ)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, Object) -> Result<u32, End>)]
+pub(super) fn made(ctx: &mut Ctx<'_, '_, Windowscodecs>, object: Object) -> Result<u32, End> {
+    let face = object.face();
+    let addr = ctx.com_object(interface(face))?;
+    ctx.dll_mut().objects.insert(face, addr, object);
+    Ok(addr)
+}
+
+/// `this` の物の `iid` の面のポインタ (無ければ作る)。参照の数は変えない。
+///
+/// # 契約
+/// - 拒む: 測っていない IID と、WIC の物でないポインタなら `End`
+/// - 後: 面ごとに決まった一つのポインタ。答えない IID は `None` @test(sake::guests wicfactory::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 区画を作る途中で止まる
+///
+/// 篩型で絞らない: IID はどのバイト列でも (比べるだけ)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, [u8; 16]) -> Result<Option<u32>, End>)]
+pub(super) fn face_of(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, iid: [u8; 16]) -> Result<Option<u32>, End> {
+    let main = object(ctx, api, this)?.face();
+    let Some(face) = wanted(main, iid).map_err(|case| unsupported(api, case))? else { return Ok(None) };
+    if let Some(addr) = ctx.dll().objects.face(this, face) {
+        return Ok(Some(addr));
+    }
+    let addr = ctx.com_object(interface(face))?;
+    ctx.dll_mut().objects.add_face(this, face, addr)?;
+    Ok(Some(addr))
+}
+
+/// 参照を一つ増やす。
+///
+/// # 契約
+/// - 拒む: WIC の物のポインタでなければ `NotWicObject` で止まる。数があふれれば `Limit`
+/// - 後: 増やした後の数 @test(sake::guests wicfactory::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (拒む)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32) -> Result<u32, End>)]
+pub(super) fn retain(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, addr: u32) -> Result<u32, End> {
+    ctx.dll_mut().objects.add_ref(addr, unsupported(api, WindowscodecsCase::NotWicObject))
+}
+
+/// 参照を一つ減らし、最後なら物を消して、持っていた参照も順に減らす。
+///
+/// # 契約
+/// - 拒む: WIC の物のポインタでなければ `NotWicObject` で止まる
+/// - 後: 減らした後の数。0 になった物のブロックと区画は空き、据え付けは書き戻して外す @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 物を忘れた後で区画を空ける途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (拒む)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32) -> Result<u32, End>)]
+pub(super) fn drop_reference(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, addr: u32) -> Result<u32, End> {
+    let mut left = None;
+    let mut dropping = vec![addr];
+    // 物は作った順にだけ互いを指すので、たどる先は必ず尽きる。
+    while let Some(next) = dropping.pop() {
+        let (dropped, object) = ctx.dll_mut().objects.release_kind(next).ok_or(unsupported(api, WindowscodecsCase::NotWicObject))?;
+        let count = match dropped {
+            Dropped::Left(count) => count,
+            Dropped::Last(faces) => {
+                for face in faces {
+                    ctx.free_com_object(face)?;
+                }
+                0
+            }
+        };
+        left = left.or(Some(count));
+        if let Some(object) = object {
+            dropping.extend(object.holds());
+            match object {
+                Object::Bitmap(bitmap) => bitmap::discard(ctx, &bitmap)?,
+                Object::Lock(lock) => bitmap::unlock(ctx, api, &lock)?,
+                Object::Factory | Object::Palette(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler => {}
+            }
+        }
+    }
+    Ok(left.unwrap_or(0))
+}
+
+/// 作った物のポインタを、確かめた出力先へ書く。
+///
+/// # 契約
+/// - 拒む: 書けなければ access violation の答え
+/// - 後: 出力先に新しい物のポインタ @test(sake::guests wicfactory::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (書くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, Object, Va) -> Result<(), Halt>)]
+pub(super) fn hand_out(ctx: &mut Ctx<'_, '_, Windowscodecs>, object: Object, out: Va) -> Result<(), Halt> {
+    let addr = made(ctx, object)?;
+    write(ctx, out, &addr.to_le_bytes())
+}
+
+/// IUnknown::QueryInterface。
+///
+/// # 契約
+/// - 拒む: WIC の物でないポインタと、測っていない IID なら `End`。読めないか書けなければ access violation
+/// - 後: 出力先の NULL は E_INVALIDARG。答える IID なら面ごとに決まった一つのポインタを書き、参照を一つ増やして S_OK。答えない IID は NULL を書いて E_NOINTERFACE @test(sake::guests wicfactory::the_default_host_matches_windows) @test(sake::guests wicwrap::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 面の区画を作った後で書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, iid, out): (u32, Va, Va)) -> Result<Reply, End> {
+    settled(queried(ctx, this, iid, out))
+}
+
+/// [`query_interface`] の中身。
+///
+/// # 契約
+/// - 拒む: [`query_interface`] の拒むもの
+/// - 後: 出力先にポインタを書いた @test(sake::guests wicfactory::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 面の区画を作った後で書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32, Va, Va) -> Result<(), Halt>)]
+fn queried(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, iid: Va, out: Va) -> Result<(), Halt> {
+    const API: &str = "IWICUnknown::QueryInterface";
+    given(out)?;
+    let iid = read::<[u8; 16]>(ctx, iid)?;
+    let addr = face_of(ctx, API, this, iid)?;
+    write(ctx, out, &addr.unwrap_or(0).to_le_bytes())?;
+    if addr.is_none() {
+        return Err(Refusal::NoInterface.into());
+    }
+    retain(ctx, API, this)?;
+    Ok(())
+}
+
+/// IUnknown::AddRef。
+///
+/// # 契約
+/// - 拒む: WIC の物でないポインタなら `End`。数があふれれば `Limit`
+/// - 後: 参照を一つ増やし、増やした後の数 @test(sake::guests wicfactory::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32,)) -> Result<Reply, End>)]
+pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this,): (u32,)) -> Result<Reply, End> {
+    retain(ctx, "IWICUnknown::AddRef", this).map(Reply::Return)
+}
+
+/// IUnknown::Release。
+///
+/// # 契約
+/// - 拒む: WIC の物でないポインタなら `End`
+/// - 後: 参照を一つ減らし、減らした後の数。0 なら物を消す @test(sake::guests wicfactory::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 物を忘れた後で区画を空ける途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32,)) -> Result<Reply, End>)]
+pub(super) fn release(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this,): (u32,)) -> Result<Reply, End> {
+    drop_reference(ctx, "IWICUnknown::Release", this).map(Reply::Return)
+}
+
+/// 絵の源の、画素を読まずに分かること。
+#[derive(Clone, Debug)]
+pub(super) struct Facts {
+    /// 大きさ。
+    pub size: Size,
+    /// 画素の形式。
+    pub format: Format,
+    /// 横と縦の解像度 (double の小さい桁の語から)。
+    pub resolution: [u32; 4],
+}
+
+#[cfg(kani)]
+mod proofs;

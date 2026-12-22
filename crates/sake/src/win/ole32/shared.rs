@@ -52,22 +52,6 @@ impl<F, K> Default for SharedObjects<F, K> {
 }
 
 impl<F: Copy + Ord, K: Copy> SharedObjects<F, K> {
-    /// 新しいオブジェクトを、`face` のポインタ `addr` で覚える。
-    ///
-    /// # 契約
-    /// - 前: `addr` は作ったばかりの区画 @caller
-    /// - 後: `addr` は参照 1 の `kind` のオブジェクト @test(faces_share_one_reference_count)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表に載せるだけ)
-    #[flux_rs::spec(fn(&mut Self, F, u32, K))]
-    pub(in crate::win) fn insert(&mut self, face: F, addr: u32, kind: K) {
-        let id = BodyId(self.next);
-        self.next = self.next.wrapping_add(1);
-        self.bodies.insert(id, Body { refs: 1, faces: BTreeMap::from([(face, addr)]), kind });
-        self.owners.insert(addr, id);
-    }
-
     /// ポインタ `addr` のオブジェクト。
     ///
     /// # 契約
@@ -91,6 +75,37 @@ impl<F: Copy + Ord, K: Copy> SharedObjects<F, K> {
     #[must_use]
     pub(in crate::win) fn kinds(&self) -> Vec<K> {
         self.bodies.values().map(|body| body.kind).collect()
+    }
+}
+
+impl<F: Copy + Ord, K> SharedObjects<F, K> {
+    /// 新しいオブジェクトを、`face` のポインタ `addr` で覚える。
+    ///
+    /// # 契約
+    /// - 前: `addr` は作ったばかりの区画 @caller
+    /// - 後: `addr` は参照 1 の `kind` のオブジェクト @test(faces_share_one_reference_count)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (表に載せるだけ)
+    #[flux_rs::spec(fn(&mut Self, F, u32, K))]
+    pub(in crate::win) fn insert(&mut self, face: F, addr: u32, kind: K) {
+        let id = BodyId(self.next);
+        self.next = self.next.wrapping_add(1);
+        self.bodies.insert(id, Body { refs: 1, faces: BTreeMap::from([(face, addr)]), kind });
+        self.owners.insert(addr, id);
+    }
+
+    /// ポインタ `addr` のオブジェクトの種類と状態を借りる。
+    ///
+    /// # 契約
+    /// - 拒む: オブジェクトのポインタでなければ `None`
+    /// - 後: そのオブジェクトの種類と状態を貸す @test(faces_share_one_reference_count)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> Option<&K>)]
+    #[must_use]
+    pub(in crate::win) fn kind_ref(&self, addr: u32) -> Option<&K> {
+        self.owners.get(&addr).and_then(|id| self.bodies.get(id)).map(|body| &body.kind)
     }
 
     /// ポインタ `addr` のオブジェクトの、既に作った `face` のポインタ。
@@ -151,20 +166,33 @@ impl<F: Copy + Ord, K: Copy> SharedObjects<F, K> {
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Option<Dropped>)]
     pub(in crate::win) fn release(&mut self, addr: u32) -> Option<Dropped> {
+        self.release_kind(addr).map(|(dropped, _)| dropped)
+    }
+
+    /// [`SharedObjects::release`] と同じに減らし、最後だったなら忘れたオブジェクトの種類と状態も渡す。
+    ///
+    /// # 契約
+    /// - 拒む: オブジェクトのポインタでないか参照が 0 なら `None`
+    /// - 後: [`SharedObjects::release`] の答えと、最後だったなら種類と状態 @test(faces_share_one_reference_count)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32) -> Option<(Dropped, Option<K>)>)]
+    pub(in crate::win) fn release_kind(&mut self, addr: u32) -> Option<(Dropped, Option<K>)> {
         let id = *self.owners.get(&addr)?;
         let body = self.bodies.get_mut(&id)?;
         match released(body.refs)? {
             Released::Left(left) => {
                 body.refs = left.get();
-                Some(Dropped::Left(left.get()))
+                Some((Dropped::Left(left.get()), None))
             }
             Released::Last => {
                 let faces: Vec<u32> = body.faces.values().copied().collect();
-                self.bodies.remove(&id);
+                let kind = self.bodies.remove(&id).map(|body| body.kind);
                 for face in &faces {
                     self.owners.remove(face);
                 }
-                Some(Dropped::Last(faces))
+                Some((Dropped::Last(faces), kind))
             }
         }
     }
@@ -203,10 +231,14 @@ mod tests {
             *kind = 'c';
         }
         assert_eq!((objects.kind(0x100), objects.kind_mut(0x300)), (Some('c'), None));
+        assert_eq!((objects.kind_ref(0x110), objects.kind_ref(0x300)), (Some(&'c'), None));
         assert_eq!(objects.release(0x100), Some(Dropped::Left(1)));
         assert_eq!(objects.release(0x110), Some(Dropped::Last(vec![0x100, 0x110])));
         assert_eq!((objects.kind(0x100), objects.kind(0x110), objects.kind(0x200)), (None, None, Some('b')));
         assert_eq!(objects.release(0x100), None);
+        assert!(objects.add_ref(0x200, state("無い")).is_ok());
+        assert_eq!(objects.release_kind(0x200), Some((Dropped::Left(1), None)));
+        assert_eq!(objects.release_kind(0x200), Some((Dropped::Last(vec![0x200]), Some('b'))));
         assert!(objects.add_ref(0x100, state("無い")).is_err());
         assert!(objects.add_face(0x100, 2, 0x120).is_err());
     }

@@ -1,0 +1,57 @@
+//! WIC (Windows Imaging Component): windowscodecs.dll の工場 ([`factory`])・パレット ([`palette`])・ビットマップと据え付け
+//! ([`bitmap`])・画素の形式の変換 ([`converter`])・切り抜きと向きの変換 ([`transform`])。作るのは ole32 の `CoCreateInstance` で、
+//! 画素の計算は sake-image が持つ。返す値は Windows 実機の出力 (guest/wic*.golden) で確かめる。
+//!
+//! 絵の源 (IWICBitmapSource) は互いを指し、画素は CopyPixels のときに源をたどって読む ([`source`])。
+
+pub mod bitmap;
+pub mod cases;
+pub mod converter;
+pub mod factory;
+mod format;
+pub mod palette;
+mod needs;
+pub(in crate::win) mod objects;
+mod rules;
+mod source;
+pub mod transform;
+
+use crate::win::ctx::DllState;
+use crate::win::ole32::shared::SharedObjects;
+use crate::win::{Core, Windows};
+
+/// windowscodecs.dll の状態。
+#[derive(Debug, Default)]
+pub struct Windowscodecs {
+    /// 作った物。
+    objects: SharedObjects<objects::Face, objects::Object>,
+    /// 部品の表のどこまでを読んだか。初めて読む呼び出しは最後のエラーを 0 にする。
+    listed: Listed,
+}
+
+/// 読んだ部品の表。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+enum Listed {
+    /// まだ読んでいない。
+    #[default]
+    Nothing,
+    /// CanConvert が、知っている形式の間の変換器を探した。
+    Converters,
+    /// 知らない形式を探して、全てを読んだ。
+    Everything,
+}
+
+impl DllState for Windowscodecs {
+    fn split(win: &mut Windows) -> (&mut Self, &mut Core) {
+        (&mut win.windowscodecs, &mut win.core)
+    }
+
+    fn of(win: &Windows) -> &Self {
+        &win.windowscodecs
+    }
+}
+
+/// この DLL の関数の表 ([`crate::win::api::Dll::Windowscodecs`] の [`crate::win::api::Dll::tables`])。win/windowscodecs/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 0] = [];
+
+impl crate::win::ctx::SetsLastError for Windowscodecs {}

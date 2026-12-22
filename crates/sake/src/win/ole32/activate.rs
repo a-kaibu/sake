@@ -51,6 +51,8 @@ pub(in crate::win) enum Class {
     DirectSound8,
     /// CLSID_FilterGraph {E436EBB3-524F-11CE-9F53-0020AF0BA770}。
     FilterGraph,
+    /// CLSID_WICImagingFactory1 {CACAF262-9370-4615-A13B-9F5539DA4C0A} と CLSID_WICImagingFactory2 {317D06E8-5F24-433D-BDF7-79CE68D8ABC2}。
+    ImagingFactory,
 }
 
 /// CLSID_DirectSound の 16 バイト (Data1・Data2・Data3 は小さい桁から)。
@@ -59,6 +61,10 @@ const CLSID_DIRECT_SOUND: [u8; 16] = [0x46, 0xD9, 0xD4, 0x47, 0xE8, 0x62, 0xCF, 
 const CLSID_DIRECT_SOUND8: [u8; 16] = [0x3F, 0xCC, 0x01, 0x39, 0xB5, 0x84, 0xA4, 0x4F, 0xBA, 0x35, 0xAA, 0x81, 0x72, 0xB8, 0xA0, 0x9B];
 /// CLSID_FilterGraph の 16 バイト。
 const CLSID_FILTER_GRAPH: [u8; 16] = [0xB3, 0xEB, 0x36, 0xE4, 0x4F, 0x52, 0xCE, 0x11, 0x9F, 0x53, 0x00, 0x20, 0xAF, 0x0B, 0xA7, 0x70];
+/// CLSID_WICImagingFactory1 の 16 バイト。
+const CLSID_IMAGING_FACTORY1: [u8; 16] = [0x62, 0xF2, 0xCA, 0xCA, 0x70, 0x93, 0x15, 0x46, 0xA1, 0x3B, 0x9F, 0x55, 0x39, 0xDA, 0x4C, 0x0A];
+/// CLSID_WICImagingFactory2 の 16 バイト。
+const CLSID_IMAGING_FACTORY2: [u8; 16] = [0xE8, 0x06, 0x7D, 0x31, 0x24, 0x5F, 0x3D, 0x43, 0xBD, 0xF7, 0x79, 0xCE, 0x68, 0xD8, 0xAB, 0xC2];
 
 impl Class {
     /// CLSID のクラス。
@@ -74,6 +80,7 @@ impl Class {
             CLSID_DIRECT_SOUND => Some(Class::DirectSound),
             CLSID_DIRECT_SOUND8 => Some(Class::DirectSound8),
             CLSID_FILTER_GRAPH => Some(Class::FilterGraph),
+            CLSID_IMAGING_FACTORY1 | CLSID_IMAGING_FACTORY2 => Some(Class::ImagingFactory),
             _ => None,
         }
     }
@@ -81,24 +88,36 @@ impl Class {
     /// 作り手を呼んだ後の最後のエラー。
     ///
     /// # 契約
-    /// - 後: DirectSound は、クラスを探す途中の名残の ERROR_SXS_KEY_NOT_FOUND。フィルタグラフは 0 @test(sake::guests comdsound::the_default_host_matches_windows) @test(sake::guests comgraph::the_default_host_matches_windows) @kani(ole32_class_rules)
+    /// - 後: DirectSound は、クラスを探す途中の名残の ERROR_SXS_KEY_NOT_FOUND。WIC の工場も同じ。フィルタグラフは 0 @test(sake::guests comdsound::the_default_host_matches_windows) @test(sake::guests comgraph::the_default_host_matches_windows) @kani(ole32_class_rules)
     const fn error_after(self) -> WinError {
         match self {
-            Class::DirectSound | Class::DirectSound8 => WinError::SXS_KEY_NOT_FOUND,
+            Class::DirectSound | Class::DirectSound8 | Class::ImagingFactory => WinError::SXS_KEY_NOT_FOUND,
             Class::FilterGraph => WinError::SUCCESS,
         }
     }
 
-    /// 進程内のサーバの集約を断るクラスか。
+    /// 外側のオブジェクトを渡したとき (集約) の扱い。
     ///
     /// # 契約
-    /// - 後: DirectSound は真。フィルタグラフは集約の答えを測っていないので偽 @test(sake::guests comdsound::the_default_host_matches_windows) @kani(ole32_class_rules)
-    const fn refuses_aggregation(self) -> bool {
+    /// - 後: DirectSound は断り、WIC の工場は外側を見ずに普通の物を作る。フィルタグラフは測っていない @test(sake::guests comdsound::the_default_host_matches_windows) @test(sake::guests wicfactory::the_default_host_matches_windows) @kani(ole32_class_rules)
+    const fn aggregation(self) -> Aggregation {
         match self {
-            Class::DirectSound | Class::DirectSound8 => true,
-            Class::FilterGraph => false,
+            Class::DirectSound | Class::DirectSound8 => Aggregation::Refused,
+            Class::FilterGraph => Aggregation::Unmeasured,
+            Class::ImagingFactory => Aggregation::Ignored,
         }
     }
+}
+
+/// クラスの集約の扱い。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Aggregation {
+    /// CLASS_E_NOAGGREGATION で断る。
+    Refused,
+    /// 外側を見ずに、集約しない物を作る。
+    Ignored,
+    /// 測っていない。
+    Unmeasured,
 }
 
 /// CLSCTX の、測った値。
@@ -219,23 +238,23 @@ fn co_create_instance(ctx: &mut Ctx<'_, '_, Ole32>, (clsid, outer, context, iid,
         Some(Refusal::NullOut) => return Ok(Reply::Return(Refusal::NullOut.answer())),
         Some(Refusal::NotInitialized) => (Refusal::NotInitialized.answer(), 0, first.then_some(WinError::SUCCESS)),
         Some(Refusal::NotRegistered(error)) => (REGDB_E_CLASSNOTREG, 0, Some(error)),
-        Some(Refusal::NoAggregation) => {
+        aggregated @ (None | Some(Refusal::NoAggregation)) => {
             let class = Class::of(&read_guid(ctx, API, clsid)?).ok_or(unsupported(API, Ole32Case::UnknownClass))?;
-            if !class.refuses_aggregation() {
-                return Err(unsupported(API, Ole32Case::UnmeasuredActivation));
+            match (aggregated.map(|_| ()), class.aggregation()) {
+                (Some(()), Aggregation::Refused) => (CLASS_E_NOAGGREGATION, 0, Some(WinError::SXS_KEY_NOT_FOUND)),
+                (Some(()), Aggregation::Unmeasured) => return Err(unsupported(API, Ole32Case::UnmeasuredActivation)),
+                (None, _) | (Some(()), Aggregation::Ignored) => {
+                    let wanted = read_guid(ctx, API, iid)?;
+                    let made = match class {
+                        Class::DirectSound => super::needs::make_sound_device(ctx, false, wanted)?,
+                        Class::DirectSound8 => super::needs::make_sound_device(ctx, true, wanted)?,
+                        Class::FilterGraph => super::needs::make_filter_graph(ctx, API, wanted)?,
+                        Class::ImagingFactory => super::needs::make_imaging_factory(ctx, API, wanted)?,
+                    };
+                    ctx.dll_mut().co_init.loaded_server();
+                    (made.map_or(E_NOINTERFACE, |_| S_OK), made.unwrap_or(0), Some(class.error_after()))
+                }
             }
-            (CLASS_E_NOAGGREGATION, 0, Some(WinError::SXS_KEY_NOT_FOUND))
-        }
-        None => {
-            let class = Class::of(&read_guid(ctx, API, clsid)?).ok_or(unsupported(API, Ole32Case::UnknownClass))?;
-            let wanted = read_guid(ctx, API, iid)?;
-            let made = match class {
-                Class::DirectSound => super::needs::make_sound_device(ctx, false, wanted)?,
-                Class::DirectSound8 => super::needs::make_sound_device(ctx, true, wanted)?,
-                Class::FilterGraph => super::needs::make_filter_graph(ctx, API, wanted)?,
-            };
-            ctx.dll_mut().co_init.loaded_server();
-            (made.map_or(E_NOINTERFACE, |_| S_OK), made.unwrap_or(0), Some(class.error_after()))
         }
     };
     com_out(ctx.process(), ctx.env(), API, out, &object.to_le_bytes())?;

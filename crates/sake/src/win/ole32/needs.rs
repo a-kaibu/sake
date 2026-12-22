@@ -6,6 +6,7 @@ use crate::win::ctx::Ctx;
 use crate::win::dsound::{Version, api as dsound};
 use crate::win::kernel32::{global, heap};
 use crate::win::quartz::graph;
+use crate::win::windowscodecs::factory;
 
 use super::Ole32;
 
@@ -136,4 +137,20 @@ pub(super) fn make_filter_graph(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str,
     let at = ctx.at();
     let (win, env) = ctx.whole();
     graph::activate(&mut Ctx::new(win, env, at), api, iid)
+}
+
+/// WIC の工場を作り、`iid` のポインタを引く (CoCreateInstance の作り手)。
+///
+/// # 契約
+/// - 拒む: 工場が答えない IID なら `None` (物は残らない)。測っていない IID と、作れない COM の区画なら `End`
+/// - 後: 参照 1 の新しい工場の `iid` のポインタ @test(sake::guests wicfactory::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 区画を作る途中で止まる
+///
+/// 篩型で絞らない: IID はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, [u8; 16]) -> Result<Option<u32>, End>)]
+pub(super) fn make_imaging_factory(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, iid: [u8; 16]) -> Result<Option<u32>, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    factory::activate(&mut Ctx::new(win, env, at), api, iid)
 }

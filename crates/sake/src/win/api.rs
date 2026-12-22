@@ -67,6 +67,8 @@ pub enum Dll {
     Ole32,
     /// OLE の画像。
     Oleaut32,
+    /// 画像の読み書きと変換 (WIC)。
+    Windowscodecs,
     /// DirectShow のフィルタグラフ。
     Quartz,
     /// sake の C のランタイム (sake-crt) が呼ぶ sake 自身の口。
@@ -99,7 +101,7 @@ pub enum Dll {
 
 impl Dll {
     /// 全ての DLL。
-    pub const ALL: [Dll; 27] = [Dll::Advapi32, Dll::Comctl32, Dll::D3d9, Dll::D3dx9, Dll::Ddraw, Dll::Dinput, Dll::Dinput8, Dll::Dsound, Dll::Gdi32, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Msacm32, Dll::Msvfw32, Dll::Ole32, Dll::Oleaut32, Dll::Quartz, Dll::Sake, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Usp10, Dll::Uxtheme, Dll::Version, Dll::Winmm, Dll::Ws2_32, Dll::Wtsapi32];
+    pub const ALL: [Dll; 28] = [Dll::Advapi32, Dll::Comctl32, Dll::D3d9, Dll::D3dx9, Dll::Ddraw, Dll::Dinput, Dll::Dinput8, Dll::Dsound, Dll::Gdi32, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Msacm32, Dll::Msvfw32, Dll::Ole32, Dll::Oleaut32, Dll::Quartz, Dll::Sake, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Usp10, Dll::Uxtheme, Dll::Version, Dll::Windowscodecs, Dll::Winmm, Dll::Ws2_32, Dll::Wtsapi32];
 
     /// モジュールの名前 (小文字、拡張子なし)。
     ///
@@ -126,6 +128,7 @@ impl Dll {
             Dll::Shell32 => "shell32",
             Dll::User32 => "user32",
             Dll::Version => "version",
+            Dll::Windowscodecs => "windowscodecs",
             Dll::Winmm => "winmm",
             Dll::Ws2_32 => "ws2_32",
             Dll::Imm32 => "imm32",
@@ -166,6 +169,7 @@ impl Dll {
             Dll::Shell32 => &super::shell32::TABLES,
             Dll::User32 => &super::user32::TABLES,
             Dll::Version => &super::version::TABLES,
+            Dll::Windowscodecs => &super::windowscodecs::TABLES,
             Dll::Winmm => &super::winmm::TABLES,
             Dll::Ws2_32 => &super::ws2_32::TABLES,
             Dll::Imm32 => &super::imm32::TABLES,
@@ -191,7 +195,7 @@ impl Dll {
             Dll::Usp10 => None,
             Dll::Wtsapi32 => Some(WinError::FILE_NOT_FOUND),
             Dll::Advapi32 | Dll::Comctl32 | Dll::D3d9 | Dll::D3dx9 | Dll::Ddraw | Dll::Dinput | Dll::Dinput8 | Dll::Dsound | Dll::Gdi32 | Dll::Imm32 | Dll::Kernel32 | Dll::Mpr | Dll::Msacm32 | Dll::Msvfw32 | Dll::Ole32
-            | Dll::Oleaut32 | Dll::Quartz | Dll::Sake | Dll::Shell32 | Dll::Shlwapi | Dll::User32 | Dll::Uxtheme | Dll::Version | Dll::Winmm | Dll::Ws2_32 => Some(WinError::SUCCESS),
+            | Dll::Oleaut32 | Dll::Quartz | Dll::Sake | Dll::Shell32 | Dll::Shlwapi | Dll::User32 | Dll::Uxtheme | Dll::Version | Dll::Windowscodecs | Dll::Winmm | Dll::Ws2_32 => Some(WinError::SUCCESS),
         }
     }
 

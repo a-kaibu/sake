@@ -1,0 +1,18 @@
+//! 絵の画素: 画素の形式、形式の間の変換、パレット、切り抜きと向きの変換。
+//!
+//! 画素の値は Windows の WIC (windowscodecs) と同じにする (docs/measured/windowscodecs.md)。OS もゲストも知らない純粋な計算で、
+//! 絵は「行をバイト単位に詰めた画素の並び」として受け取り、返す。
+
+#[cfg(flux)]
+extern crate flux_core;
+
+mod convert;
+mod format;
+mod linear;
+mod palette;
+mod place;
+
+pub use self::convert::{Conversion, Refused};
+pub use self::format::{Depth, Format};
+pub use self::palette::{Palette, Predefined};
+pub use self::place::{Rect, Size, Turn, copy_row, last_mask, paste_row};

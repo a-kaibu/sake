@@ -52,6 +52,7 @@ mod security;
 mod threads;
 pub mod user32;
 mod userland;
+pub mod windowscodecs;
 pub mod winmm;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -381,6 +382,8 @@ pub struct Windows {
     dinput8: dinput8::Dinput8,
     /// DirectShow のフィルタグラフ。
     quartz: quartz::Quartz,
+    /// windowscodecs.dll。
+    windowscodecs: windowscodecs::Windowscodecs,
     dsound: dsound::Dsound,
     /// kernel32 の状態。
     kernel32: kernel32::Kernel32,
@@ -621,6 +624,7 @@ impl Windows {
             d3dx9: d3dx9::D3dx9::default(),
             dinput8: dinput8::Dinput8::default(),
             quartz: quartz::Quartz::default(),
+            windowscodecs: windowscodecs::Windowscodecs::default(),
             dsound: dsound::Dsound::default(),
             kernel32: kernel32::Kernel32::new(),
             ole32: ole32::Ole32::default(),
