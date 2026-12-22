@@ -247,6 +247,7 @@ sake-arm64 exec::tests::a_clear_and_a_system_call_drop_the_reservation
 sake-arm64 exec::tests::a_misaligned_pc_stops_before_reading
 sake-arm64 exec::tests::an_exclusive_store_needs_its_own_reservation
 sake-arm64 exec::tests::runs_stop_at_their_limits
+sake-arm64 exec::tests::tags_reach_neither_memory_nor_the_pc
 sake-arm64 exec::tests::unpredictable_overlaps_are_undefined
 sake-arm64 fp::tests::arithmetic_matches_the_host
 sake-arm64 fp::tests::comparisons_match_the_host

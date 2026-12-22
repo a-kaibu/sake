@@ -2,7 +2,7 @@
 
 use core::iter::{FilterMap, Repeat, Zip, repeat};
 
-use sake_arm64::Cpu;
+use sake_arm64::{Cpu, untagged};
 use sake_arm64::exec::{Exit, completed, fetch_decode, step_inst};
 use sake_arm64::inst::{Inst, MemSize};
 use sake_cpu::exec::BlockLimit;
@@ -129,7 +129,8 @@ impl Arch for Arm64 {
         let steps = word(bytes, abi::STEPS)?;
         let flags = abi::flags::<<Arm64 as Isa>::LazyOp>(bytes, Arm64::slot(Input::Nzcv))?;
         let mut next = with_words(cpu, |input| if input == Input::Nzcv { Some(u64::from(flags)) } else { word(bytes, abi::slot(Arm64::slot(input))) })?;
-        next.pc = word(bytes, abi::NEXT)?;
+        // 生成したコードは飛ぶ先の札を除かない: 札のある先は、つないだブロックに無いので、必ずここへ戻る。
+        next.pc = untagged(word(bytes, abi::NEXT)?);
         *cpu = next;
         Some(steps)
     }

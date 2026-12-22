@@ -11,7 +11,7 @@
 use crate::decode::decode;
 use crate::fp::{Control, Status};
 use crate::inst::{Inst, System, SystemRegister, WritableRegister};
-use crate::state::{Cpu, Gpr, Nzcv, Size};
+use crate::state::{Cpu, Gpr, Nzcv, Size, untagged};
 use sake_isa::{Addr64, Bus, Gate, MemFault};
 
 pub(crate) mod data;
@@ -223,17 +223,53 @@ fn system<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B, inst: System) -> Result<Op
         System::ZeroBlock(rt) => {
             // 塊は頁をまたがない。失敗した番地は、塊の先頭ではなく命令が渡した番地である (FAR_EL1)。
             let at = cpu.get(rt);
-            bus.store(Addr64::new(line(at)), &[0; 64])
-                .map_err(|fault| Exit::Fault(MemFault { addr: Addr64::new(at), ..fault }))?;
+            store_data(bus, Addr64::new(line(at)), &[0; 64])
+                .map_err(|fault| Exit::Fault(MemFault { addr: seen(Addr64::new(at)), ..fault }))?;
         }
         System::DataCache { op: _, rt } => touch(bus, cpu.get(rt))?,
         System::InvalidateCode(rt) => {
             let at = cpu.get(rt);
             touch(bus, at)?;
-            return Ok(Some(Addr64::new(line(at))));
+            return Ok(Some(seen(Addr64::new(line(at)))));
         }
     }
     Ok(None)
+}
+
+/// メモリの経路へ渡す番地。
+///
+/// # 契約
+/// - 後: 札を除いた番地 ([`untagged`]) @test(tags_reach_neither_memory_nor_the_pc)
+const fn seen(at: Addr64) -> Addr64 {
+    Addr64::new(untagged(at.get()))
+}
+
+/// 札を除いた番地 `at` から `out` へ読む。命令がデータを読むのは全てここを通る (sake-lint の owners)。
+///
+/// # 契約
+/// - 拒む: 読めなければ `Fault`
+/// - 後: `out` はメモリの値 @test(tags_reach_neither_memory_nor_the_pc)
+/// - 変える: bus, out
+/// - 失敗: 変えうる bus, out — Bus の実装は失敗の理由を控えてよい (ゲストのメモリは変えない)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
+#[flux_rs::spec(fn(&mut B, Addr64, &mut [u8]) -> Result<(), MemFault<Addr64>>)]
+fn load_data<B: Bus<Addr64>>(bus: &mut B, at: Addr64, out: &mut [u8]) -> Result<(), MemFault<Addr64>> {
+    bus.load(seen(at), out)
+}
+
+/// 札を除いた番地 `at` へ `data` を書く。命令がデータを書くのは全てここを通る (sake-lint の owners)。
+///
+/// # 契約
+/// - 拒む: 書けなければ `Fault`
+/// - 後: メモリは `data` の値 @test(tags_reach_neither_memory_nor_the_pc)
+/// - 変える: bus
+/// - 失敗: 変えうる bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリは変えない)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
+#[flux_rs::spec(fn(&mut B, Addr64, &[u8]) -> Result<(), MemFault<Addr64>>)]
+fn store_data<B: Bus<Addr64>>(bus: &mut B, at: Addr64, data: &[u8]) -> Result<(), MemFault<Addr64>> {
+    bus.store(seen(at), data)
 }
 
 /// 番地 `at` を含む行の先頭。
@@ -258,7 +294,7 @@ const fn line(at: u64) -> u64 {
 /// 篩型で絞らない: 番地は全てのビットの並びで、添字・長さには使わない
 #[flux_rs::spec(fn(&mut B, u64) -> Result<(), Exit>)]
 fn touch<B: Bus<Addr64>>(bus: &mut B, at: u64) -> Result<(), Exit> {
-    bus.load(Addr64::new(at), &mut [0]).map_err(Exit::Fault)
+    load_data(bus, Addr64::new(at), &mut [0]).map_err(Exit::Fault)
 }
 
 /// `budget` 個の命令まで実行する。`gate` の範囲へ入ったら、その命令を実行せずに止まる。
