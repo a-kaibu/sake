@@ -399,6 +399,21 @@ impl Image {
     pub fn group(&self, element: Element) -> u64 {
         self.format.parts().iter().map(|_| width(element)).fold(0, u64::saturating_add)
     }
+
+    /// 一度に読み書きするバイト数: `whole` なら一画素、他は一つの成分。
+    ///
+    /// # 契約
+    /// - 後: 1 から 16。一画素が一ビットの画像は 1 @test(rows_follow_the_store)
+    ///
+    /// 篩型で絞らない: 画像の並びが決める
+    #[must_use]
+    #[flux_rs::spec(fn(&Self, bool) -> u32)]
+    pub fn unit(&self, whole: bool) -> u32 {
+        match self.packing {
+            Packing::Bits => 1,
+            Packing::Elements(element) => word(if whole { self.group(element) } else { width(element) }),
+        }
+    }
 }
 
 /// 要素 `element` のバイト数。
@@ -422,9 +437,10 @@ const fn width(element: Element) -> u64 {
 /// - 後: 要素ごとの、下のバイトから並べた語。`swap` ならバイトの順を逆に読む @test(words_are_swapped)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (要素に満たない余りは捨てる)
-#[flux_rs::spec(fn(&[u8], Element, bool) -> _)]
-pub fn words(bytes: &[u8], element: Element, swap: bool) -> impl Iterator<Item = Word> + '_ {
-    bytes.chunks_exact(element.bytes()).map(move |chunk| {
+#[must_use]
+#[flux_rs::spec(fn(&[u8], Element, bool) -> Vec<[u8; 4]>)]
+pub fn words(bytes: &[u8], element: Element, swap: bool) -> Vec<Word> {
+    let ordered = bytes.chunks_exact(element.bytes()).map(|chunk| {
         let mut word = [0; 4];
         if swap {
             word.iter_mut().zip(chunk.iter().rev()).for_each(|(to, from)| *to = *from);
@@ -432,7 +448,8 @@ pub fn words(bytes: &[u8], element: Element, swap: bool) -> impl Iterator<Item =
             word.iter_mut().zip(chunk).for_each(|(to, from)| *to = *from);
         }
         word
-    })
+    });
+    ordered.collect()
 }
 
 /// 要素 `word` を `to` へ書く。
@@ -516,17 +533,19 @@ mod tests {
         assert_eq!((piece.at, piece.len, piece.bit), (2 * 12 + 3 * 3, 6, 0));
         // 要素が境より大きければ、行は境に揃わない。
         let wide = Image { packing: Packing::Elements(Element::Short), ..image };
+        assert_eq!([wide.unit(false), wide.unit(true)], [2, 6]);
         assert_eq!(wide.piece(&Store { alignment: Alignment::One, ..Store::START }, 1, 0, 1).at, 18);
         let bits = Image { width: 10, packing: Packing::Bits, format: PixelFormat::StencilIndex, height: 2 };
         let piece = bits.piece(&store, 0, 7, 3);
+        assert_eq!(bits.unit(true), 1);
         assert_eq!((piece.at, piece.len, piece.bit), (4 + 1, 1, 1));
     }
 
     #[test]
     fn words_are_swapped() {
         let bytes = [1, 2, 3, 4, 5];
-        assert_eq!(words(&bytes, Element::Short, false).collect::<Vec<_>>(), [[1, 2, 0, 0], [3, 4, 0, 0]]);
-        assert_eq!(words(&bytes, Element::Int, true).collect::<Vec<_>>(), [[4, 3, 2, 1]]);
+        assert_eq!(words(&bytes, Element::Short, false), [[1, 2, 0, 0], [3, 4, 0, 0]]);
+        assert_eq!(words(&bytes, Element::Int, true), [[4, 3, 2, 1]]);
         let mut out = [0; 2];
         put_word(&mut out, [1, 2, 3, 4], true);
         assert_eq!(out, [2, 1]);

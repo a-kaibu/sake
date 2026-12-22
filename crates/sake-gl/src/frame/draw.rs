@@ -131,47 +131,49 @@ pub(crate) const fn stencil_byte(value: f64) -> u8 {
     low
 }
 
-/// 画像 `image` の一行の一部のバイト `bytes` の画素。`bit` は一画素が一ビットの画像の、初めの画素の位置、`count` は画素の数、
-/// `kind` は面の色の種類。
-///
-/// # 契約
-/// - 後: 左からの `count` 個の描くもの (バイトが足りなければ、ある分だけ) @test(elements_become_paints)
-///
-/// 篩型で絞らない: 切れ端の長さは [`Image::piece`] が決める
-#[must_use]
-#[flux_rs::spec(fn(&Image, &Store, &Change, Kind, &[u8], u8, u32) -> Vec<Paint>)]
-pub fn paints(image: &Image, store: &Store, change: &Change<'_>, kind: Kind, bytes: &[u8], bit: u8, count: u32) -> Vec<Paint> {
-    let of_index = |value: f64| Paint::Color(if kind == Kind::Index { [narrow(change.index(value)), 0.0, 0.0, 0.0] } else { change.color_of_index(value) });
-    match (image.packing, image.format) {
-        (Packing::Bits, format) => {
-            let bits = (0..count).zip(usize::from(bit)..).map_while(|(_, at)| Some(f64::from(u8::from(bytes.get(at / 8)? & store.bit(at) != 0))));
-            bits.map(|value| if format == PixelFormat::StencilIndex { Paint::Stencil(stencil_byte(change.stencil(value))) } else { of_index(value) }).collect()
-        }
-        (Packing::Elements(element), PixelFormat::ColorIndex) => words(bytes, element, store.swap).map(|word| of_index(element.number(word))).collect(),
-        (Packing::Elements(element), PixelFormat::StencilIndex) => {
-            words(bytes, element, store.swap).map(|word| Paint::Stencil(stencil_byte(change.stencil(f64::from(narrow(element.number(word))))))).collect()
-        }
-        (Packing::Elements(element), PixelFormat::DepthComponent) => words(bytes, element, store.swap).map(|word| Paint::Depth(element.depth(word, change.transfer.depth))).collect(),
-        (Packing::Elements(element), format) => {
-            let parts = format.parts();
-            let mut elements = words(bytes, element, store.swap).map(|word| element.component(word));
-            let mut made = Vec::new();
-            while let Some(first) = elements.next() {
-                let mut color = [0.0, 0.0, 0.0, 1.0];
-                for (part, value) in parts.iter().zip(core::iter::once(first).chain(elements.by_ref())) {
-                    let [red, green, blue, alpha] = &mut color;
-                    match part {
-                        Part::Red => *red = value,
-                        Part::Green => *green = value,
-                        Part::Blue => *blue = value,
-                        Part::Alpha => *alpha = value,
-                        Part::Luminance => [*red, *green, *blue] = [value; 3],
-                        Part::Depth | Part::Stencil | Part::Index => {}
-                    }
-                }
-                made.push(Paint::Color((if kind == Kind::Index { color } else { change.color(color) }).map(narrow)));
+impl Change<'_> {
+    /// 画像 `image` の一行の一部のバイト `bytes` の画素。`bit` は一画素が一ビットの画像の、初めの画素の位置、`count` は画素の数、
+    /// `kind` は面の色の種類。
+    ///
+    /// # 契約
+    /// - 後: 左からの `count` 個の描くもの (バイトが足りなければ、ある分だけ) @test(elements_become_paints)
+    ///
+    /// 篩型で絞らない: 切れ端の長さは [`Image::piece`] が決める
+    #[must_use]
+    #[flux_rs::spec(fn(&Self, &Image, &Store, Kind, &[u8], u8, u32) -> Vec<Paint>)]
+    pub fn paints(&self, image: &Image, store: &Store, kind: Kind, bytes: &[u8], bit: u8, count: u32) -> Vec<Paint> {
+        let of_index = |value: f64| Paint::Color(if kind == Kind::Index { [narrow(self.index(value)), 0.0, 0.0, 0.0] } else { self.color_of_index(value) });
+        match (image.packing, image.format) {
+            (Packing::Bits, format) => {
+                let bits = (0..count).zip(usize::from(bit)..).map_while(|(_, at)| Some(f64::from(u8::from(bytes.get(at / 8)? & store.bit(at) != 0))));
+                bits.map(|value| if format == PixelFormat::StencilIndex { Paint::Stencil(stencil_byte(self.stencil(value))) } else { of_index(value) }).collect()
             }
-            made
+            (Packing::Elements(element), PixelFormat::ColorIndex) => words(bytes, element, store.swap).into_iter().map(|word| of_index(element.number(word))).collect(),
+            (Packing::Elements(element), PixelFormat::StencilIndex) => {
+                words(bytes, element, store.swap).into_iter().map(|word| Paint::Stencil(stencil_byte(self.stencil(f64::from(narrow(element.number(word))))))).collect()
+            }
+            (Packing::Elements(element), PixelFormat::DepthComponent) => words(bytes, element, store.swap).into_iter().map(|word| Paint::Depth(element.depth(word, self.transfer.depth))).collect(),
+            (Packing::Elements(element), format) => {
+                let parts = format.parts();
+                let mut elements = words(bytes, element, store.swap).into_iter().map(|word| element.component(word));
+                let mut made = Vec::new();
+                while let Some(first) = elements.next() {
+                    let mut color = [0.0, 0.0, 0.0, 1.0];
+                    for (part, value) in parts.iter().zip(core::iter::once(first).chain(elements.by_ref())) {
+                        let [red, green, blue, alpha] = &mut color;
+                        match part {
+                            Part::Red => *red = value,
+                            Part::Green => *green = value,
+                            Part::Blue => *blue = value,
+                            Part::Alpha => *alpha = value,
+                            Part::Luminance => [*red, *green, *blue] = [value; 3],
+                            Part::Depth | Part::Stencil | Part::Index => {}
+                        }
+                    }
+                    made.push(Paint::Color((if kind == Kind::Index { color } else { self.color(color) }).map(narrow)));
+                }
+                made
+            }
         }
     }
 }
@@ -263,7 +265,7 @@ impl<'a> Brush<'a> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Axis, Brush, Paint, Stamp, paints};
+    use super::{Axis, Brush, Paint, Stamp};
     use crate::enable::Cap;
     use crate::format::{Kind, Number};
     use crate::frame::{Bounds, Frame, Plane};
@@ -308,7 +310,7 @@ mod tests {
     fn elements_become_paints() {
         let (transfer, maps, store) = (Transfer { index_offset: 2, ..Transfer::START }, Maps::default(), Store::START);
         let change = Change { transfer: &transfer, maps: &maps };
-        let made = |format, packing, kind, bytes: &[u8]| paints(&Image { width: 2, height: 1, format, packing }, &store, &change, kind, bytes, 0, 2);
+        let made = |format, packing, kind, bytes: &[u8]| change.paints(&Image { width: 2, height: 1, format, packing }, &store, kind, bytes, 0, 2);
         let byte = Packing::Elements(Element::UnsignedByte);
         assert_eq!(made(PixelFormat::LuminanceAlpha, byte, Kind::Rgb, &[255, 0, 0, 255]), [Paint::Color([1.0, 1.0, 1.0, 0.0]), Paint::Color([0.0, 0.0, 0.0, 1.0])]);
         assert_eq!(made(PixelFormat::Bgra, byte, Kind::Rgb, &[255, 0, 0, 0]), [Paint::Color([0.0, 0.0, 1.0, 0.0])]);

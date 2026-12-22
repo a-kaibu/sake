@@ -10,10 +10,23 @@
  * - copied: その画像を、横に 2 倍、縦に 1.5 倍して同じ所へ写す。
  * - bitmap: 一画素が一ビットの画像を一つ右に描く (色は初めのラスタの色の白、番号は 1)。
  * - read: 模様に戻した面の画素を読む (このとき面のバイトは変わらない)。
+ * - dithered: ディザを掛けて消す。
+ * - green: GL_GREEN_BITS。
  * - clipped: DC の切り取る領域を付けて消す。
+ *
+ * 終わりに、色の番号の形式の 32 ビットの面で、パレットの色に近い画素を読み、論理パレットを選び直して描く (palette.*)。
  */
 #include "glbits.h"
 
+typedef struct {
+    WORD version;
+    WORD count;
+    DWORD entries[4];
+} LOGPALETTE4;
+
+IMPORT HGDIOBJ WINAPI CreatePalette(const LOGPALETTE4 *palette);
+IMPORT HGDIOBJ WINAPI SelectPalette(HDC dc, HGDIOBJ palette, BOOL background);
+IMPORT UINT WINAPI RealizePalette(HDC dc);
 IMPORT HRGN WINAPI CreateRectRgn(int left, int top, int right, int bottom);
 
 #define WIDTH 7
@@ -94,6 +107,15 @@ static void run(const char *name, int bits, BOOL is_565, int height, int index) 
     glReadPixels(0, 0, WIDTH, HEIGHT, indexed ? GL_COLOR_INDEX : GL_RGBA, GL_UNSIGNED_BYTE, seen);
     dump("read", seen, indexed ? WIDTH : WIDTH * 4, HEIGHT);
 
+    glEnable(GL_DITHER);
+    glClearColor(0.3f, 0.55f, 0.8f, 0.0f);
+    glClearIndex(2.5f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glFinish();
+    dump("dithered", pixels, pitch, HEIGHT);
+    glGetIntegerv(0xD53u, &i);
+    line("green", (DWORD)i);
+
     region = CreateRectRgn(0, 0, 3, 2);
     line("region", (DWORD)SelectClipRgn(dc, region));
     glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
@@ -104,6 +126,57 @@ static void run(const char *name, int bits, BOOL is_565, int height, int index) 
     line("error", glGetError());
     wglMakeCurrent(NULL, NULL);
     wglDeleteContext(context);
+}
+
+/* 番号 0 から 6 を描き、面のバイトと、読み直した番号を書き出す。 */
+static void indexes(const char *name, const DWORD *pixels) {
+    static const BYTE values[8] = {0, 1, 2, 3, 4, 5, 6, 255};
+    BYTE read[8];
+    put(name);
+    glClearIndex(3.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glDrawPixels(8, 1, GL_COLOR_INDEX, GL_UNSIGNED_BYTE, values);
+    glFinish();
+    dump(".drawn", (const BYTE *)pixels, 32, 2);
+    glReadPixels(0, 0, 8, 1, GL_COLOR_INDEX, GL_UNSIGNED_BYTE, read);
+    dump("read", read, 8, 1);
+    line("error", glGetError());
+}
+
+static void palettes(void) {
+    static const DWORD near[8] = {0x00A6CAF0u, 0x12A6CAF0u, 0x00A6CAF1u, 0x00FF00FFu, 0x00FF00FEu, 0x00C0DCC0u, 0x00FFFFFFu, 0x00800000u};
+    static const LOGPALETTE4 logical = {0x300, 4, {0x00332211u, 0x00665544u, 0x00998877u, 0x00CCBBAAu}};
+    static const LOGPALETTE4 other = {0x300, 4, {0x00030201u, 0x00060504u, 0x00090807u, 0x000C0B0Au}};
+    PIXELFORMATDESCRIPTOR format;
+    HBITMAP bitmap;
+    BYTE *pixels;
+    BYTE read[8];
+    HDC dc = gl_surface(32, FALSE, 8, 2, &bitmap, &pixels);
+    HGLRC context;
+    int i;
+    DescribePixelFormat(dc, 9, sizeof format, &format);
+    SetPixelFormat(dc, 9, &format);
+    context = wglCreateContext(dc);
+    line("palette.made", (DWORD)wglMakeCurrent(dc, context));
+    glPixelStorei(0xD05, 1);
+    for (i = 0; i < 8; i++) {
+        ((volatile DWORD *)pixels)[i] = near[i];
+    }
+    glReadPixels(0, 0, 8, 1, GL_COLOR_INDEX, GL_UNSIGNED_BYTE, read);
+    dump("palette.near", read, 8, 1);
+    indexes("palette.default", (const DWORD *)pixels);
+    line("palette.selected", SelectPalette(dc, CreatePalette(&logical), FALSE) != NULL);
+    indexes("palette.unrealized", (const DWORD *)pixels);
+    RealizePalette(dc);
+    indexes("palette.realized", (const DWORD *)pixels);
+    line("palette.again", (DWORD)wglMakeCurrent(dc, context));
+    indexes("palette.made_again", (const DWORD *)pixels);
+    SelectPalette(dc, CreatePalette(&other), FALSE);
+    RealizePalette(dc);
+    wglMakeCurrent(NULL, NULL);
+    line("palette.new", (DWORD)wglMakeCurrent(dc, wglCreateContext(dc)));
+    indexes("palette.new", (const DWORD *)pixels);
+    wglMakeCurrent(NULL, NULL);
 }
 
 static void surface(const char *name, int bits, BOOL is_565, int height, int first, int step) {
@@ -123,5 +196,6 @@ void entry(void) {
     surface("dib565", 16, TRUE, HEIGHT, 19, 2);
     surface("dib8", 8, FALSE, HEIGHT, 25, 2);
     surface("dib4", 4, FALSE, HEIGHT, 31, 2);
+    palettes();
     ExitProcess(42);
 }

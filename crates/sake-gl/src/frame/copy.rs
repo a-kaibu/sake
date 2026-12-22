@@ -3,7 +3,8 @@
 use crate::frame::draw::{Brush, Paint, Stamp, stencil_byte};
 use crate::error::GlError;
 use crate::format::Depth;
-use crate::frame::{Channels, Frame, depth_value, indexed, largest, read_plane};
+use crate::frame::cells::largest;
+use crate::frame::{Frame, depth_value, indexed, read_plane};
 use crate::image::Element;
 use crate::maps::Maps;
 use crate::names::gl_enum;
@@ -124,7 +125,7 @@ impl Copy {
     #[flux_rs::spec(fn(&Self, &Frame, &Groups, &Maps, u32, Overlap) -> Vec<Paint>)]
     fn taken(&self, frame: &Frame, groups: &Groups, maps: &Maps, row: u32, columns: Overlap) -> Vec<Paint> {
         let change = Change { transfer: &groups.transfer, maps };
-        let channels = Channels::new(frame.format());
+        let channels = frame.channels();
         let pixels = frame.pixels(read_plane(groups.read));
         let unit = |value: u8, most: u8| f64::from(value) / f64::from(most);
         frame.row(row, columns.window, columns.window.saturating_add(columns.count)).map(|place| match self.source {
@@ -136,10 +137,10 @@ impl Copy {
                 Paint::Depth(Element::Float.depth(value.to_le_bytes(), groups.transfer.depth))
             }
             Source::Color => {
-                let raw = pixels.get(place).copied().unwrap_or(0);
                 if indexed(frame.format()) {
-                    return Paint::Color([narrow(change.index(f64::from(raw))), 0.0, 0.0, 0.0]);
+                    return Paint::Color([narrow(change.index(f64::from(frame.index_at(read_plane(groups.read), place)))), 0.0, 0.0, 0.0]);
                 }
+                let raw = pixels.get(place).copied().unwrap_or(0);
                 let ([red, green, blue], [red_bits, green_bits, blue_bits]) = (channels.unpack(raw), channels.bits());
                 let alpha = frame.alpha_at(place).map_or(1.0, |alpha| unit(alpha, u8::MAX));
                 Paint::Color(change.color([unit(red, largest(red_bits)), unit(green, largest(green_bits)), unit(blue, largest(blue_bits)), alpha]).map(narrow))

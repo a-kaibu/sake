@@ -4,7 +4,8 @@
 use core::ops::Range;
 
 use crate::format::Depth;
-use crate::frame::{Channels, Frame, depth_value, indexed, largest, read_plane};
+use crate::frame::cells::largest;
+use crate::frame::{Frame, depth_value, indexed, read_plane};
 use crate::image::{Element, Image, Packing, Part, put_word};
 use crate::names::Side;
 use crate::number::{index_word, narrow, word};
@@ -111,12 +112,11 @@ impl Reader<'_> {
     /// 篩型で絞らない: 番号は面の中のものだけを渡す
     #[flux_rs::spec(fn(&Self, usize) -> [f32; 4])]
     fn color(&self, place: usize) -> [f32; 4] {
-        let raw = self.raw(place);
         if indexed(self.frame.format()) {
-            return self.change.color_of_index(f64::from(raw));
+            return self.change.color_of_index(f64::from(self.number(place)));
         }
-        let channels = Channels::new(self.frame.format());
-        let ([red, green, blue], [red_bits, green_bits, blue_bits]) = (channels.unpack(raw), channels.bits());
+        let channels = self.frame.channels();
+        let ([red, green, blue], [red_bits, green_bits, blue_bits]) = (channels.unpack(self.raw(place)), channels.bits());
         let unit = |value: u8, most: u8| f64::from(f32::from(value) * (1.0 / f32::from(most)));
         let alpha = self.frame.alpha_at(place).map_or(1.0, |alpha| unit(alpha, u8::MAX));
         let color = self.change.color([unit(red, largest(red_bits)), unit(green, largest(green_bits)), unit(blue, largest(blue_bits)), alpha]).map(narrow);
@@ -134,6 +134,17 @@ impl Reader<'_> {
         self.frame.pixels(read_plane(self.side)).get(place).copied().unwrap_or(0)
     }
 
+    /// 読む色の面の、画素 `place` の番号。
+    ///
+    /// # 契約
+    /// - 後: 画素の値の番号 @test(rows_become_elements)
+    ///
+    /// 篩型で絞らない: 番号は面の中のものだけを渡す
+    #[flux_rs::spec(fn(&Self, usize) -> u32)]
+    fn number(&self, place: usize) -> u32 {
+        self.frame.index_at(read_plane(self.side), place)
+    }
+
     /// 画素 `place` の色の番号かステンシルの値の、変えた語。
     ///
     /// # 契約
@@ -142,7 +153,7 @@ impl Reader<'_> {
     /// 篩型で絞らない: 番号は面の中のものだけを渡す
     #[flux_rs::spec(fn(&Self, usize, Part) -> u32)]
     fn index(&self, place: usize, part: Part) -> u32 {
-        index_word(if part == Part::Stencil { self.change.stencil(f64::from(self.frame.stencil_at(place))) } else { self.change.index(f64::from(self.raw(place))) })
+        index_word(if part == Part::Stencil { self.change.stencil(f64::from(self.frame.stencil_at(place))) } else { self.change.index(f64::from(self.number(place))) })
     }
 
     /// 画素 `place` の奥行きの要素。

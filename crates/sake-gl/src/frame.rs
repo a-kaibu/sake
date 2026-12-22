@@ -4,93 +4,18 @@
 
 pub mod accum;
 pub mod blend;
+pub mod cells;
 pub mod clear;
 pub mod copy;
 pub mod draw;
 pub mod pen;
 pub mod read;
 
-use crate::format::{Buffers, Color, Depth, Format, Kind, STENCIL_BITS};
+use crate::format::{Buffers, Depth, Format, Kind, STENCIL_BITS};
+use crate::frame::cells::{Cells, Channels};
 use crate::names::{Side, StencilOp};
 use crate::number::{index, narrow, wide, word};
 use crate::state::{Area, StencilBuffer};
-
-/// 画素の値の中の、色の成分の置き方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Channels {
-    /// 赤・緑・青の (ビット数, 位置)。
-    rgb: [(u8, u8); 3],
-    /// 4 ビットの面か (黒でない色は 16 色の表の明るい半分)。
-    bright: bool,
-}
-
-/// `bits` ビットの最も大きい値。
-///
-/// # 契約
-/// - 後: 2 の `bits` 乗より 1 小さい値。8 を超えるビットは 8 と同じ @test(colors_are_packed_as_in_the_dib)
-///
-/// 篩型で絞らない: ビット数は形式の表が決める
-#[must_use]
-#[flux_rs::spec(fn(u8) -> u8)]
-pub const fn largest(bits: u8) -> u8 {
-    match bits {
-        0 => 0,
-        1..8 => u8::MAX >> 8u8.saturating_sub(bits),
-        8.. => u8::MAX,
-    }
-}
-
-impl Channels {
-    /// 形式 `format` の置き方。
-    ///
-    /// # 契約
-    /// - 後: 形式の表の赤・緑・青 @test(colors_are_packed_as_in_the_dib)
-    #[must_use]
-    pub const fn new(format: Format) -> Channels {
-        Channels { rgb: format.channels(), bright: matches!(format.color, Color::Bits4) }
-    }
-
-    /// 成分のビット数。
-    ///
-    /// # 契約
-    /// - 後: 赤・緑・青の順 @test(colors_are_packed_as_in_the_dib)
-    ///
-    /// 篩型で絞らない: ビット数は形式の表が決める
-    #[must_use]
-    #[flux_rs::spec(fn(Self) -> [u8; 3])]
-    pub const fn bits(self) -> [u8; 3] {
-        let [(red, _), (green, _), (blue, _)] = self.rgb;
-        [red, green, blue]
-    }
-
-    /// 成分 `rgb` の画素の値。
-    ///
-    /// # 契約
-    /// - 後: 成分を位置へ置いた値。4 ビットの面の黒でない色は 8 を足す @test(colors_are_packed_as_in_the_dib)
-    ///
-    /// 篩型で絞らない: 成分は形式のビット数に収まる値だけを渡す
-    #[must_use]
-    #[flux_rs::spec(fn(Self, [u8; 3]) -> u32)]
-    pub fn pack(self, rgb: [u8; 3]) -> u32 {
-        let value = self.rgb.iter().zip(rgb).fold(0, |value, ((_, place), channel)| value | u32::from(channel) << (place & 31));
-        if self.bright && value != 0 { value | 8 } else { value }
-    }
-
-    /// 画素の値 `raw` の成分。
-    ///
-    /// # 契約
-    /// - 後: 赤・緑・青の順の、形式のビット数の値 @test(colors_are_packed_as_in_the_dib)
-    ///
-    /// 篩型で絞らない: どの画素の値でも
-    #[must_use]
-    #[flux_rs::spec(fn(Self, u32) -> [u8; 3])]
-    pub fn unpack(self, raw: u32) -> [u8; 3] {
-        self.rgb.map(|(bits, place)| {
-            let [low, ..] = (raw >> (place & 31)).to_le_bytes();
-            low & largest(bits)
-        })
-    }
-}
 
 /// 消す・描く・蓄える画素の範囲 (面の中だけ)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -161,6 +86,8 @@ pub enum Plane {
 pub struct Frame {
     /// 形式。
     format: Format,
+    /// 画素の値の置き方。
+    cells: Cells,
     /// 幅。
     width: u32,
     /// 高さ。
@@ -194,6 +121,7 @@ impl Frame {
         let (accum, _) = format.accum();
         Frame {
             format,
+            cells: Cells::new(format, false, &[]),
             width,
             height,
             front: vec![0; size],
@@ -202,6 +130,69 @@ impl Frame {
             depth: vec![0; size],
             stencil: vec![0; size],
             accum: vec![[0; 4]; only(accum > 0)],
+        }
+    }
+
+    /// 描く先の画素の置き方を `cells` にする。
+    ///
+    /// # 契約
+    /// - 後: この後に読み書きする画素の値が `cells` の置き方になる。持っている値は変えない @test(rows_go_in_and_out)
+    /// - 変える: self
+    pub fn dress(&mut self, cells: Cells) {
+        self.cells = cells;
+    }
+
+    /// 大きさを変える。
+    ///
+    /// # 契約
+    /// - 後: 左上の揃う所の値は残り、増えた所は 0 @test(resizing_keeps_the_top_left)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 大きさは描く先のもの
+    #[flux_rs::spec(fn(&mut Self, u32, u32))]
+    pub fn resize(&mut self, width: u32, height: u32) {
+        let (from, to) = (self.size(), (width, height));
+        moved(&mut self.front, from, to);
+        moved(&mut self.back, from, to);
+        moved(&mut self.alpha, from, to);
+        moved(&mut self.depth, from, to);
+        moved(&mut self.stencil, from, to);
+        moved(&mut self.accum, from, to);
+        (self.width, self.height) = to;
+    }
+
+    /// 色の成分の置き方。
+    ///
+    /// # 契約
+    /// - 後: 描く先の画素のもの @test(rows_go_in_and_out)
+    #[must_use]
+    pub const fn channels(&self) -> Channels {
+        self.cells.channels()
+    }
+
+    /// 色の面 `plane` の画素 `at` の、色の番号。
+    ///
+    /// # 契約
+    /// - 後: 画素の値の番号。面の外は 0 @test(rows_go_in_and_out)
+    ///
+    /// 篩型で絞らない: 番号は [`Frame::spot`] の返したもの
+    #[flux_rs::spec(fn(&Self, Plane, usize) -> u32)]
+    fn index_at(&self, plane: Plane, at: usize) -> u32 {
+        self.pixels(plane).get(at).map_or(0, |raw| self.cells.decode(*raw))
+    }
+
+    /// 色の面 `plane` の画素 `at` の、色の番号のビット `mask` だけを `value` にする。
+    ///
+    /// # 契約
+    /// - 後: `mask` のビットだけを替えた番号の画素の値になる @test(rows_go_in_and_out)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 番号は [`Frame::spot`] の返したもの
+    #[flux_rs::spec(fn(&mut Self, Plane, usize, u32, u32))]
+    fn write_index_at(&mut self, plane: Plane, at: usize, value: u32, mask: u32) {
+        let raw = self.cells.encode(self.index_at(plane, at) & !mask | value & mask);
+        if let Some(held) = self.pixels_mut(plane).get_mut(at) {
+            *held = raw;
         }
     }
 
@@ -390,6 +381,32 @@ impl Frame {
     }
 }
 
+/// 大きさ `from` (幅と高さ) の面の値 `values` を、大きさ `to` に置き直す。面が無ければ (空なら) 何もしない。
+///
+/// # 契約
+/// - 後: 左上の揃う所の値は残り、増えた所は初めの値 @test(resizing_keeps_the_top_left)
+/// - 変える: values
+///
+/// 篩型で絞らない: 大きさは描く先のもの
+#[flux_rs::spec(fn<T>(&mut Vec<T>, (u32, u32), (u32, u32)))]
+fn moved<T: Copy + Default>(values: &mut Vec<T>, (width, height): (u32, u32), (wide, high): (u32, u32)) {
+    if values.is_empty() {
+        return;
+    }
+    let mut made = Vec::new();
+    for y in 0..high {
+        // 上の行から数えて同じ行。
+        let held = (y.saturating_add(height)).checked_sub(high).map_or(&[][..], |y| {
+            let first = index(y).saturating_mul(index(width));
+            values.get(first..first.saturating_add(index(width))).unwrap_or(&[])
+        });
+        for x in 0..index(wide) {
+            made.push(held.get(x).copied().unwrap_or_default());
+        }
+    }
+    *values = made;
+}
+
 /// glDrawBuffer の選ぶ色の面。
 ///
 /// # 契約
@@ -483,25 +500,14 @@ mod proofs;
 
 #[cfg(test)]
 mod tests {
-    use super::{Bounds, Channels, Frame, Plane, cleared_depth, depth_value, fixed_depth, indexed, largest, planes, read_plane};
+    use super::cells::Cells;
+    use super::{Bounds, Frame, Plane, cleared_depth, depth_value, fixed_depth, indexed, planes, read_plane};
     use crate::format::{Depth, Format, Number};
     use crate::names::{Side, StencilOp};
     use crate::state::{Area, Groups};
 
     fn format(number: u32) -> Format {
         Number::new(number).unwrap().format()
-    }
-
-    #[test]
-    fn colors_are_packed_as_in_the_dib() {
-        let pack = |number, rgb| Channels::new(format(number)).pack(rgb);
-        assert_eq!([pack(1, [1, 2, 3]), pack(19, [31, 1, 2]), pack(25, [7, 1, 3]), pack(31, [1, 0, 1]), pack(31, [0; 3])], [0x0001_0203, 0x7c22, 0xcf, 13, 0]);
-        for number in [1, 13, 19, 25, 31] {
-            let channels = Channels::new(format(number));
-            let most = channels.bits().map(largest);
-            assert_eq!(channels.unpack(channels.pack(most)), most);
-        }
-        assert_eq!([0, 1, 5, 8].map(largest), [0, 1, 31, 255]);
     }
 
     #[test]
@@ -521,6 +527,23 @@ mod tests {
         assert_eq!((frame.format(), frame.size(), frame.alpha_at(0)), (format(7), (3, 2), Some(0)));
         let single = Frame::new(format(1), 3, 2);
         assert_eq!((single.pixels(Plane::Back).len(), single.alpha_at(0)), (0, None));
+        let mut colored = Frame::new(format(9), 1, 1);
+        colored.dress(Cells::new(format(9), false, &[[0; 3], [1, 2, 3], [4, 5, 6], [7, 8, 9]]));
+        colored.write_index_at(Plane::Front, 0, 1, 1);
+        colored.write_index_at(Plane::Front, 0, 0xff, 2);
+        assert_eq!((colored.pixels(Plane::Front), colored.index_at(Plane::Front, 0), colored.channels().bits()), (&[0x0007_0809][..], 3, [8; 3]));
+    }
+
+    #[test]
+    fn resizing_keeps_the_top_left() {
+        let mut frame = Frame::new(format(1), 2, 2);
+        for (at, value) in (0..4).zip(1..) {
+            frame.write_stencil(at, value, 0xff);
+        }
+        frame.resize(3, 3);
+        assert_eq!((frame.size(), frame.stencil.clone()), ((3, 3), vec![0, 0, 0, 1, 2, 0, 3, 4, 0]));
+        frame.resize(1, 1);
+        assert_eq!((frame.stencil, frame.depth.len(), frame.back.len()), (vec![3], 1, 0));
     }
 
     #[test]

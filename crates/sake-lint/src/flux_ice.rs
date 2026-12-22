@@ -118,6 +118,7 @@
 
 mod breaks;
 mod chains;
+mod closures;
 mod copies;
 mod guards;
 mod lending;
@@ -337,6 +338,7 @@ fn one_file(path: &str, text: &str, fluxed: bool, report: &mut Report) {
         }
     }
     lending::check(path, text, report);
+    closures::check(path, text, report);
     let lines: Vec<&str> = text.lines().collect();
     chains::check(path, &lines, report);
     for (at, _) in lines.iter().enumerate().filter(|(_, line)| paired_tables(line)) {

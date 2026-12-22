@@ -1,0 +1,157 @@
+//! 閉包の中の型紙と、繰り返しを返す関数の、Flux が止まる形 (OpenGL の PR #234 で見つけたもの)。
+//!
+//! - 閉包の中の match の腕で、値を持つ列挙の中の列挙まで分ける (`Factor::Times(Of::Alpha) if ..`、
+//!   `Factor::Times(which @ (Of::Source | Of::Held))`): flux-refineck の place_ty.rs が「index out of bounds: the len is 0」で
+//!   止まった (混ぜる係数、sake-gl の frame/blend.rs)。外を分けてから、中をもう一つの match か if で分ける。関数の本体に直に
+//!   書いたもの (sake-ssa の lift/sse.rs) は止まらない。
+//! - 引数を借りる繰り返しを返す関数の篩型の答えを `_` にする (`#[flux_rs::spec(fn(&[u8]) -> _)]` と
+//!   `-> impl Iterator<Item = Word> + '_`): flux-fhir-analysis の struct_compat.rs が「index out of bounds: the len is 2」で
+//!   止まった (画像の一行の要素、sake-gl の image.rs)。集めた並びを返す。
+
+use proc_macro2::Span;
+use syn::spanned::Spanned;
+use syn::visit::Visit;
+use syn::{Arm, Attribute, ExprClosure, ImplItemFn, ItemFn, Lifetime, Pat, ReturnType, Signature, Type};
+
+use crate::Report;
+
+const NESTED: &str = "閉包の中の match の腕で、列挙の中の列挙まで分けると Flux が ICE で止まる (place_ty.rs の index out of bounds。外を分けてから中を分ける)";
+const LEFT_OPEN: &str = "引数を借りる繰り返しを返す関数の篩型の答えを _ にすると Flux が ICE で止まる (struct_compat.rs の index out of bounds。集めた並びを返す)";
+
+pub(super) fn check(path: &str, text: &str, report: &mut Report) {
+    if !text.contains("flux_rs") {
+        return;
+    }
+    let Ok(file) = report.parsed(text) else { return };
+    let mut found = Shapes::default();
+    found.visit_file(&file);
+    for (span, why) in found.lines {
+        report.add(path, span.start().line, why);
+    }
+}
+
+#[derive(Default)]
+struct Shapes {
+    closures: usize,
+    lines: Vec<(Span, &'static str)>,
+}
+
+/// 列挙の値の名前 (`Of::Alpha`) を見る型紙か。
+fn names_variant(pat: &Pat) -> bool {
+    match pat {
+        Pat::Path(path) => path.path.segments.len() >= 2,
+        Pat::Ident(ident) => ident.subpat.as_ref().is_some_and(|(_, inner)| names_variant(inner)),
+        Pat::Or(or) => or.cases.iter().any(names_variant),
+        Pat::Paren(paren) => names_variant(&paren.pat),
+        Pat::TupleStruct(tuple) => tuple.path.segments.len() >= 2,
+        _ => false,
+    }
+}
+
+/// 値を持つ列挙の、中の列挙まで分ける型紙か。
+fn nested(pat: &Pat) -> bool {
+    match pat {
+        Pat::TupleStruct(tuple) => tuple.path.segments.len() >= 2 && tuple.elems.iter().any(names_variant),
+        Pat::Or(or) => or.cases.iter().any(nested),
+        Pat::Paren(paren) => nested(&paren.pat),
+        _ => false,
+    }
+}
+
+/// 型の中に寿命の名前があるか。
+#[derive(Default)]
+struct Borrows(bool);
+
+impl<'ast> Visit<'ast> for Borrows {
+    fn visit_lifetime(&mut self, _: &'ast Lifetime) {
+        self.0 = true;
+    }
+}
+
+impl Shapes {
+    fn function(&mut self, attrs: &[Attribute], sig: &Signature) {
+        let ReturnType::Type(_, output) = &sig.output else { return };
+        let mut borrows = Borrows::default();
+        borrows.visit_type(output);
+        if !matches!(**output, Type::ImplTrait(_)) || !borrows.0 {
+            return;
+        }
+        for attr in attrs {
+            let open = matches!(&attr.meta, syn::Meta::List(list) if list.path.segments.first().is_some_and(|first| first.ident == "flux_rs") && list.tokens.to_string().trim_end().ends_with("-> _"));
+            if open {
+                self.lines.push((attr.span(), LEFT_OPEN));
+            }
+        }
+    }
+}
+
+impl<'ast> Visit<'ast> for Shapes {
+    fn visit_expr_closure(&mut self, node: &'ast ExprClosure) {
+        self.closures = self.closures.saturating_add(1);
+        syn::visit::visit_expr_closure(self, node);
+        self.closures = self.closures.saturating_sub(1);
+    }
+
+    fn visit_arm(&mut self, node: &'ast Arm) {
+        if self.closures > 0 && nested(&node.pat) {
+            self.lines.push((node.pat.span(), NESTED));
+        }
+        syn::visit::visit_arm(self, node);
+    }
+
+    fn visit_item_fn(&mut self, node: &'ast ItemFn) {
+        self.function(&node.attrs, &node.sig);
+        syn::visit::visit_item_fn(self, node);
+    }
+
+    fn visit_impl_item_fn(&mut self, node: &'ast ImplItemFn) {
+        self.function(&node.attrs, &node.sig);
+        syn::visit::visit_impl_item_fn(self, node);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::check;
+    use crate::Report;
+
+    const TIMES: &str = "
+#[flux_rs::spec(fn(Factor) -> f32)]
+fn broken(factor: Factor) -> f32 {
+    let term = |factor: Factor| match factor {
+        Factor::Zero => 0.0,
+        Factor::Times(which @ (Of::Source | Of::Held)) => of(which),
+        Factor::Times(which) => 1.0 - of(which),
+    };
+    term(factor)
+}
+";
+    const WORDS: &str = "
+#[flux_rs::spec(fn(&[u8]) -> _)]
+fn broken(bytes: &[u8]) -> impl Iterator<Item = u8> + '_ {
+    bytes.iter().copied()
+}
+";
+
+    fn count(text: &str) -> usize {
+        let mut report = Report::new("flux-ice");
+        check("sample.rs", text, &mut report);
+        report.findings.len()
+    }
+
+    #[test]
+    fn nested_variants_are_found_only_inside_closures() {
+        assert_eq!(count(TIMES), 1);
+        assert_eq!(count(&TIMES.replace("which @ (Of::Source | Of::Held)", "Of::Source")), 1);
+        assert_eq!(count(&TIMES.replace("which @ (Of::Source | Of::Held)", "which")), 0);
+        assert_eq!(count(&TIMES.replace("let term = |factor: Factor| match", "let term = match")), 0);
+    }
+
+    #[test]
+    fn open_answers_are_found_only_for_borrowing_iterators() {
+        assert_eq!(count(WORDS), 1);
+        assert_eq!(count(&WORDS.replace(" + '_", "")), 0);
+        assert_eq!(count(&WORDS.replace("-> _)", "-> Vec<u8>)")), 0);
+        assert_eq!(count(&WORDS.replace("impl Iterator<Item = u8> + '_", "Bytes<'_>")), 0);
+    }
+}

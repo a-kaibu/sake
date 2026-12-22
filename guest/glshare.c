@@ -4,6 +4,7 @@
  * - share.*: 一つ目の文脈が書いた奥行き・ステンシル・蓄積を、同じ DC の二つ目の文脈で読む。
  * - swap_bitmap.*: 文脈を付けたまま DC の選ぶビットマップを替える。どちらの面に書くか、付け直した後、大きさの違う面。
  * - sizes.*: 画素ごとに違う奥行きとステンシルを置き、面の大きさを替えて読む。
+ * - raster.*: 面の高さを替えたときの、ラスタの位置と視野。
  * - maps.*: glPushAttrib は画素の表を積むか。
  * - window.*: 裏の面を消して SwapBuffers。前の面は GetPixel でも読む。入れ替えた後の裏の面、前の面への描画、重ねの面の番号、
  *   一部だけを消した絵の置き方、見えていないウィンドウ。
@@ -104,19 +105,30 @@ static void swap_bitmap(void) {
     wglMakeCurrent(NULL, NULL);
 }
 
-/* 奥行きの 4 バイトの値と、ステンシルの 1 バイトの値を、面の下の行から書き出す。 */
+/* 面の左上の `width` 列 2 行の、奥行きの 4 バイトの値とステンシルを、下の行から書き出す。面の大きくなった所は、決まった値を
+ * 持たない。 */
 static void planes(int width, int height) {
-    static DWORD depth[8 * 4];
-    static BYTE stencil[8 * 4];
+    DWORD depth[8 * 2];
+    BYTE stencil[8 * 2];
     glPixelStorei(0xD05, 1);
-    glReadPixels(0, 0, width, height, GL_DEPTH_COMPONENT, GL_FLOAT, depth);
-    glReadPixels(0, 0, width, height, GL_STENCIL_INDEX, GL_UNSIGNED_BYTE, stencil);
-    dump("sizes.depth", (const BYTE *)depth, width * 4, height);
-    dump("sizes.stencil", stencil, width, height);
+    glReadPixels(0, height - 2, width, 2, GL_DEPTH_COMPONENT, GL_FLOAT, depth);
+    glReadPixels(0, height - 2, width, 2, GL_STENCIL_INDEX, GL_UNSIGNED_BYTE, stencil);
+    dump("sizes.depth", (const BYTE *)depth, width * 4, 2);
+    dump("sizes.stencil", stencil, width, 2);
+}
+
+/* 大きさ `width` と `height` の新しい面を DC に選ぶ。 */
+static BYTE *grown(HDC dc, int width, int height) {
+    HBITMAP bitmap;
+    BYTE *pixels;
+    HDC other = gl_surface(32, FALSE, width, height, &bitmap, &pixels);
+    SelectObject(other, CreateBitmap(1, 1, 1, 1, NULL));
+    line("select", SelectObject(dc, bitmap) != NULL);
+    return pixels;
 }
 
 static void sizes(void) {
-    static const int size[][2] = {{4, 2}, {4, 3}, {6, 3}, {3, 2}, {4, 2}, {5, 4}};
+    static const int size[][2] = {{4, 2}, {4, 3}, {6, 3}, {3, 2}, {5, 4}};
     HBITMAP bitmap;
     BYTE *pixels;
     HDC dc = gl_surface(32, FALSE, 4, 2, &bitmap, &pixels);
@@ -128,21 +140,20 @@ static void sizes(void) {
     line("sizes.made", (DWORD)wglMakeCurrent(dc, context));
     glEnable(0xB71);
     glDepthFunc(0x207);
-    for (i = 0; i < 6; i++) {
+    for (i = 0; i < 5; i++) {
         int width = size[i][0];
         int height = size[i][1];
+        int known = i > 0 && size[i - 1][0] < width ? size[i - 1][0] : width;
         float depth[8 * 4];
         BYTE stencil[8 * 4];
         line("sizes.width", (DWORD)width);
         line("sizes.height", (DWORD)height);
         if (i > 0) {
-            HDC other = gl_surface(32, FALSE, width, height, &bitmap, &pixels);
-            SelectObject(other, CreateBitmap(1, 1, 1, 1, NULL));
-            line("sizes.select", SelectObject(dc, bitmap) != NULL);
+            grown(dc, width, height);
             if (i & 1) {
                 line("sizes.again", (DWORD)wglMakeCurrent(dc, context));
             }
-            planes(width, height);
+            planes(known, height);
         }
         for (j = 0; j < width * height; j++) {
             ((volatile float *)depth)[j] = (float)(i * 32 + j + 1) * (1.0f / 256.0f);
@@ -151,9 +162,57 @@ static void sizes(void) {
         glPixelStorei(0xCF5, 1);
         glDrawPixels(width, height, GL_DEPTH_COMPONENT, GL_FLOAT, depth);
         glDrawPixels(width, height, GL_STENCIL_INDEX, GL_UNSIGNED_BYTE, stencil);
-        planes(width, height);
+        planes(known, height);
     }
     line("sizes.error", glGetError());
+    wglMakeCurrent(NULL, NULL);
+}
+
+/* 今のラスタの位置と、視野と、はさみの範囲。 */
+static void where(const char *name) {
+    float moved[4];
+    int area[4];
+    put(name);
+    glGetFloatv(0xB07, moved);
+    dump(".raster", (const BYTE *)moved, 16, 1);
+    glGetIntegerv(0xBA2, area);
+    dump("viewport", (const BYTE *)area, 16, 1);
+    glGetIntegerv(0xC10, area);
+    dump("scissor", (const BYTE *)area, 16, 1);
+}
+
+/* 面の高さを替えたときの、ラスタの位置に描いた一画素の所。`again` なら文脈を付け直す。 */
+static void raster(BOOL moved, BOOL again) {
+    static const int size[][2] = {{3, 4}, {3, 6}, {4, 6}, {4, 3}, {3, 3}, {3, 5}};
+    static const DWORD white = 0xFFFFFFFFu;
+    HBITMAP bitmap;
+    BYTE *pixels;
+    HDC dc = gl_surface(32, FALSE, 3, 4, &bitmap, &pixels);
+    HGLRC context;
+    int i;
+    pick(dc, PFD_DRAW_TO_BITMAP, 32, PFD_TYPE_RGBA, 0);
+    context = wglCreateContext(dc);
+    line("raster.moved", (DWORD)moved);
+    line("raster.again", (DWORD)again);
+    line("raster.made", (DWORD)wglMakeCurrent(dc, context));
+    if (moved) {
+        glBitmap(0, 0, 0.0f, 0.0f, 1.0f, 1.0f, NULL);
+    }
+    for (i = 0; i < 6; i++) {
+        if (i > 0) {
+            pixels = grown(dc, size[i][0], size[i][1]);
+            if (again) {
+                wglMakeCurrent(dc, context);
+            }
+        }
+        where("raster.before");
+        glClear(GL_COLOR_BUFFER_BIT);
+        glDrawPixels(1, 1, GL_RGBA, GL_UNSIGNED_BYTE, &white);
+        glFinish();
+        dump("raster.pixels", pixels, size[i][0] * 4, size[i][1]);
+        where("raster.after");
+    }
+    line("raster.error", glGetError());
     wglMakeCurrent(NULL, NULL);
 }
 
@@ -254,6 +313,10 @@ void entry(void) {
     share();
     swap_bitmap();
     sizes();
+    raster(FALSE, FALSE);
+    raster(FALSE, TRUE);
+    raster(TRUE, FALSE);
+    raster(TRUE, TRUE);
     maps();
     window("window", TRUE);
     window("hidden", FALSE);

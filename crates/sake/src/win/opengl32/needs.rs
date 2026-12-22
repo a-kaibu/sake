@@ -3,12 +3,16 @@
 
 use core::ops::Range;
 
+use sake_gl::format::Format;
+use sake_gl::frame::cells::Cells;
+use sake_gl::frame::indexed;
 use sake_gl::query::Text;
 
 use crate::end::End;
 use crate::guest::{PageLen, Va};
 use crate::win::abi::{Guest, write_bytes};
 use crate::win::ctx::Ctx;
+use crate::win::gdi32::surface::Depth;
 use crate::win::gdi32::{Hgdi, Surface, draw};
 use crate::win::kernel32::vm::Origin;
 use crate::win::{Windows, state};
@@ -46,6 +50,22 @@ pub(in crate::win) fn aim_of(win: &Windows, dc: Hgdi) -> Aim {
             Aim::Live { target: Target::Memory(dc), depth, size: win.gdi32.bitmap(bitmap).map_or((1, 1), crate::win::gdi32::Bitmap::size) }
         }
     }
+}
+
+/// 形式 `format` の面の画素を、DC `dc` の描く先に置くときの値 (gdi32)。
+///
+/// # 契約
+/// - 後: 5-6-5 の DIB はその成分、番号の形式は DC の選ぶ論理パレットの色 @test(sake::guests gldib::the_default_host_matches_windows)
+pub(super) fn cells(ctx: &Ctx<'_, '_, Opengl32>, dc: Hgdi, format: Format) -> Cells {
+    let gdi = &ctx.view().gdi32;
+    let held = gdi.dc_ref(dc);
+    let six = held.and_then(|held| gdi.dib_of(held)).is_some_and(|dib| dib.layout.depth() == Depth::Rgb565);
+    let entries = held.filter(|_| indexed(format)).and_then(|held| gdi.palette(held.palette)).unwrap_or(&[]);
+    let colors: Vec<_> = entries.iter().map(|entry| {
+        let [red, green, blue, _] = entry.to_le_bytes();
+        [red, green, blue]
+    }).collect();
+    Cells::new(format, six, &colors)
 }
 
 /// DC `dc` の描く先の、面の行 `rows` の画素の値 (gdi32)。

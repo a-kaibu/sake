@@ -4,6 +4,9 @@
 //!   (`edges.iter().enumerate().filter(|(_, (root, _))| *root).map(|(index, _)| index)`): flux-infer の projections.rs が
 //!   「impossible case reached」で止まった (根の DLL を選ぶ、kernel32/dynamic/leave.rs)。`Option` の filter と map、
 //!   キーだけの繰り返し (`keys()`) は止まらない。for 文と if で集める。
+//! - 二つの並びを組にして、組の形の閉包の filter と組の組の閉包の for_each を続ける
+//!   (`new.iter_mut().zip(old).zip(written).filter(|(_, written)| !written).for_each(|((new, old), _)| *new = old)`): 同じく
+//!   projections.rs が止まった (書いてよい成分だけを書く、sake-gl の frame/pen.rs)。for 文と if で書く。
 //! - `Option` の並びを平らにして写す (`edges.get(at).into_iter().flatten().copied()`): 同じく projections.rs が止まった
 //!   (import を幅優先で辿る、modules.rs)。`if let` と for 文で積む。
 //! - 二重の繰り返しの中で、`?` で抜けるメソッドの答えを変数へ入れ直す (`last = self.number_after(needed, last)?;`):
@@ -38,6 +41,9 @@ fn chained(line: &str) -> Option<&'static str> {
     let filtered = [".iter().filter(|(", ".enumerate().filter(|("].iter().find_map(|mark| line.split_once(mark));
     if filtered.is_some_and(|(_, rest)| rest.contains(".map(|(")) {
         return Some("組の形の閉包の filter の後に組の形の閉包の map を続けると Flux が ICE で止まる (impossible case reached。for 文と if で集める)");
+    }
+    if line.split_once(".filter(|(").is_some_and(|(_, rest)| rest.contains(".for_each(|((")) {
+        return Some("組の形の閉包の filter の後に組の組の閉包の for_each を続けると Flux が ICE で止まる (impossible case reached。for 文と if で書く)");
     }
     if line.contains(".into_iter().flatten().copied()") {
         return Some("Option の並びを平らにして写すと Flux が ICE で止まる (impossible case reached。if let と for 文で積む)");
@@ -248,6 +254,8 @@ impl Broken {
 }
 ";
 
+const MASKED: &str = "    new.iter_mut().zip(old).zip(written).filter(|(_, written)| !written).for_each(|((new, old), _)| *new = old);";
+
 const JOINED: &str = "
 fn broken(lock: &mut Lock, made: ObjectId) -> ObjectId {
     let wake = if let Some(wake) = lock.wake {
@@ -372,7 +380,7 @@ pub(super) fn guarded(repo: &mut Repo) {
 
 #[cfg(test)]
 mod tests {
-    use super::{COLOURED, DEEP, DIVIDED, FLATTENED, GUARDED, JOINED, NUMBERED, PREFIXED, REMEMBERED, RUNS, SELECTED, check};
+    use super::{MASKED, COLOURED, DEEP, DIVIDED, FLATTENED, GUARDED, JOINED, NUMBERED, PREFIXED, REMEMBERED, RUNS, SELECTED, check};
     use crate::Report;
 
     fn count(text: &str) -> usize {
@@ -383,7 +391,7 @@ mod tests {
 
     #[test]
     fn each_shape_is_found_once() {
-        for text in [SELECTED, FLATTENED, DIVIDED, PREFIXED, COLOURED, NUMBERED, JOINED, DEEP, REMEMBERED, RUNS, GUARDED] {
+        for text in [MASKED, SELECTED, FLATTENED, DIVIDED, PREFIXED, COLOURED, NUMBERED, JOINED, DEEP, REMEMBERED, RUNS, GUARDED] {
             assert_eq!(count(text), 1, "{text}");
         }
     }
@@ -392,6 +400,7 @@ mod tests {
     fn shapes_flux_accepts_are_left_alone() {
         assert_eq!(count("face.cmap.get(at).filter(|(have, _)| *have == code).map(|(_, glyph)| *glyph)"), 0);
         assert_eq!(count(&COLOURED.replace("-> Rgb>", "-> u64>")), 0);
+        assert_eq!(count("new.iter_mut().zip(old).for_each(|(new, old)| *new = old);"), 0);
         // 文字列を分ける形、終わりの 0 だけを続ける形。
         assert_eq!(count("rest.split_inclusive('\\n')"), 0);
         assert_eq!(count("text.encode_utf16().chain(core::iter::once(0)).collect()"), 0);

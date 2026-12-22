@@ -134,10 +134,12 @@ static const struct {
 } CASES[] = {
     {"read.null", read_color, 0, 0},
     {"read.edge", read_color, 24, 0},
+    {"read.split", read_color, 22, 0},
     {"read.bits", read_bits, 6, 0},
     {"read.nothing", read_nothing, 0, 0},
     {"draw.null", draw_color, 0, 0},
     {"draw.edge", draw_color, 24, 0},
+    {"draw.split", draw_color, 22, 0},
     {"bitmap.null", draw_bits, 0, 0},
     {"bitmap.edge", draw_bits, 6, 0},
     {"bitmap.low", draw_bits, 0, 0x10},

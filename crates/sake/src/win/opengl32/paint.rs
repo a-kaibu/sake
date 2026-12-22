@@ -81,10 +81,12 @@ pub(super) fn on_surface<R>(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, 
     if let Aim::Live { size, .. } = needs::aim(ctx, dc.0) {
         ctx.dll_mut().fit(target, number, size);
     }
+    let cells = needs::cells(ctx, dc, number.format());
     let Some((context, frame)) = ctx.dll_mut().stage(thread) else { return Ok(None) };
     let (read, written) = rows(context, frame, touch);
     let held = if read.is_empty() { Vec::new() } else { needs::target_rows(ctx, api, dc, read.clone())? };
     let Some((context, frame)) = ctx.dll_mut().stage(thread) else { return Ok(None) };
+    frame.dress(cells);
     // 描く先に無い行 (見えていないウィンドウ) は 0 と読める。
     for (y, row) in read.zip(held.into_iter().map(Some).chain(core::iter::repeat(None))) {
         let line = frame.line_mut(Plane::Front, y);

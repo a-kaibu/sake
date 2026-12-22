@@ -4,7 +4,8 @@ use crate::error::GlError;
 use crate::format::Color;
 use crate::frame::blend::byte;
 use crate::frame::pen::writable;
-use crate::frame::{Channels, Frame, largest, planes, read_plane};
+use crate::frame::cells::largest;
+use crate::frame::{Frame, planes, read_plane};
 use crate::names::gl_enum;
 use crate::number::truncated;
 use crate::state::Groups;
@@ -128,7 +129,7 @@ impl Frame {
     /// 篩型で絞らない: 番号は [`Frame::row`] の返したもの
     #[flux_rs::spec(fn(&mut Self, &Groups, usize, [u8; 4], Operation, f32))]
     fn gather(&mut self, groups: &Groups, at: usize, bits: [u8; 4], operation: Operation, value: f32) {
-        let channels = Channels::new(self.format);
+        let channels = self.channels();
         let Some([red, green, blue]) = self.pixels(read_plane(groups.read)).get(at).map(|raw| channels.unpack(*raw)) else { return };
         let [red_most, green_most, blue_most] = channels.bits().map(largest);
         let colors = [(Some(red), red_most), (Some(green), green_most), (Some(blue), blue_most), (self.alpha_at(at), u8::MAX)];
@@ -157,7 +158,7 @@ impl Frame {
     /// 篩型で絞らない: 番号は [`Frame::row`] の返したもの
     #[flux_rs::spec(fn(&mut Self, &Groups, usize, [u8; 4], f32))]
     fn give_back(&mut self, groups: &Groups, at: usize, bits: [u8; 4], value: f32) {
-        let channels = Channels::new(self.format);
+        let channels = self.channels();
         let half = if matches!(self.format.color, Color::Bits32 | Color::Bits24) { 0.0 } else { 0.5 };
         let Some([red, green, blue, alpha]) = self.accum.get(at).copied() else { return };
         let ([red_bits, green_bits, blue_bits, alpha_bits], [red_most, green_most, blue_most]) = (bits, channels.bits().map(largest));
@@ -167,7 +168,11 @@ impl Frame {
         for plane in planes(self.format, groups.color.draw) {
             if let Some(raw) = self.pixels_mut(*plane).get_mut(at) {
                 let mut kept = channels.unpack(*raw);
-                kept.iter_mut().zip(new).zip([red_mask, green_mask, blue_mask]).filter(|(_, mask)| *mask != 0).for_each(|((held, new), _)| *held = new);
+                for ((held, new), mask) in kept.iter_mut().zip(new).zip([red_mask, green_mask, blue_mask]) {
+                    if mask != 0 {
+                        *held = new;
+                    }
+                }
                 *raw = channels.pack(kept);
             }
         }

@@ -4,7 +4,8 @@
 use crate::enable::Cap;
 use crate::format::{Color, Depth};
 use crate::frame::blend::{Pair, blended, blended_small, byte, dither, logic, passes, rounded};
-use crate::frame::{Bounds, Channels, Frame, Plane, fixed_depth, indexed, largest, planes};
+use crate::frame::cells::{Channels, largest};
+use crate::frame::{Bounds, Frame, Plane, fixed_depth, indexed, planes};
 use crate::number::index_word;
 use crate::state::Groups;
 
@@ -69,7 +70,8 @@ impl<'a> Pen<'a> {
     #[must_use]
     pub fn new(frame: &'a mut Frame, groups: &'a Groups) -> Pen<'a> {
         let (bounds, format) = (writable(frame, groups), frame.format());
-        Pen { frame, groups, bounds, channels: Channels::new(format), planes: planes(format, groups.color.draw) }
+        let channels = frame.channels();
+        Pen { frame, groups, bounds, channels, planes: planes(format, groups.color.draw) }
     }
 
     /// 書いてよい範囲。
@@ -198,10 +200,8 @@ impl<'a> Pen<'a> {
         let index = if fragment.rounding == Rounding::Span && self.groups.enables.has(Cap::Dither) { index + dither(fragment.x, fragment.y) } else { index };
         let (value, whole) = (index_word(f64::from(index)), self.frame.format.index_mask());
         for plane in self.planes {
-            let Some(held) = self.frame.pixels_mut(*plane).get_mut(at) else { continue };
-            let value = if self.groups.enables.has(Cap::IndexLogicOp) { logic(self.groups.color.logic, value, *held) } else { value };
-            let mask = self.groups.color.index_mask & whole;
-            *held = *held & !mask | value & mask;
+            let value = if self.groups.enables.has(Cap::IndexLogicOp) { logic(self.groups.color.logic, value, self.frame.index_at(*plane, at)) } else { value };
+            self.frame.write_index_at(*plane, at, value, self.groups.color.index_mask & whole);
         }
     }
 
@@ -238,7 +238,11 @@ impl<'a> Pen<'a> {
                     *new = low & largest(bits);
                 });
             }
-            new.iter_mut().zip(old).zip(written).filter(|(_, written)| !written).for_each(|((new, old), _)| *new = old);
+            for ((new, old), written) in new.iter_mut().zip(old).zip(written) {
+                if !written {
+                    *new = old;
+                }
+            }
             let [red, green, blue, alpha] = new;
             *held = self.channels.pack([red, green, blue]);
             if let Some(held) = self.frame.alpha.get_mut(at) {

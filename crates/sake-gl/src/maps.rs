@@ -70,6 +70,17 @@ pub trait Entry: Component {
     #[flux_rs::spec(fn(Self) -> i32)]
     fn to_index(self) -> i32;
 
+    /// 成分の表の値。
+    ///
+    /// # 契約
+    /// - 後: 整数は倍率を掛けた値 (32 ビットの最も大きい値は 1 を少し超える)、小数は 0 から 1 に止めた値 @test(entries_come_back_as_measured)
+    ///
+    /// 篩型で絞らない: ゲストの渡すどの値でも
+    #[flux_rs::spec(fn(Self) -> f32)]
+    fn to_level(self) -> f32 {
+        self.color()
+    }
+
     /// 番号 `value` を読み出した値。
     ///
     /// # 契約
@@ -111,6 +122,13 @@ impl Entry for f32 {
     #[flux_rs::spec(fn(Self) -> i32)]
     fn to_index(self) -> i32 {
         nearest(self)
+    }
+
+    ///
+    /// 篩型で絞らない: どの値でも (端で止める)
+    #[flux_rs::spec(fn(Self) -> f32)]
+    fn to_level(self) -> f32 {
+        self.clamp(0.0, 1.0)
     }
 
     ///
@@ -308,7 +326,7 @@ impl Maps {
             MapName::BlueToBlue => blue,
             MapName::AlphaToAlpha => alpha,
         };
-        *levels = if values.is_empty() { vec![0.0] } else { values.iter().map(|value| value.color().clamp(0.0, 1.0)).collect() };
+        *levels = if values.is_empty() { vec![0.0] } else { values.iter().map(|value| value.to_level()).collect() };
     }
 
     /// 表 `name` の値 (glGetPixelMap)。
@@ -424,6 +442,8 @@ mod tests {
         }
         assert_eq!((2.5f32.to_index(), f32::of_index(-3), f32::of_level(0.25)), (3, -3.0, 0.25));
         assert_eq!((u32::MAX.to_index(), u32::of_index(-1), u32::of_level(1.0)), (-1, u32::MAX, 0xffff_f700));
+        assert_eq!([0, 0x8000_0000, u32::MAX, 0x1234_5678].map(|word| u32::of_level(word.to_level())), [0, 0x7fff_ff80, 0xffff_ff00, 0x1234_5680]);
+        assert_eq!([1.5f32, -2.0].map(f32::to_level), [1.0, 0.0]);
     }
 
     #[test]

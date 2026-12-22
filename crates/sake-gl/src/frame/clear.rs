@@ -6,7 +6,8 @@ use crate::format::{Color, Format};
 use crate::frame::accum::Channel;
 use crate::frame::blend::{byte, dither};
 use crate::frame::pen::writable;
-use crate::frame::{Channels, Frame, cleared_depth, indexed, largest, planes};
+use crate::frame::cells::{Channels, largest};
+use crate::frame::{Frame, cleared_depth, indexed, planes};
 use crate::number::index_word;
 use crate::state::Groups;
 
@@ -88,18 +89,17 @@ impl Frame {
     #[flux_rs::spec(fn(&mut Self, &Groups, u32, u32, &core::ops::Range<usize>))]
     fn clear_color(&mut self, groups: &Groups, y: u32, left: u32, row: &core::ops::Range<usize>) {
         let (format, state) = (self.format, &groups.color);
-        let clearing = Clearing::new(groups, format);
+        let clearing = Clearing::new(groups, format, self.channels());
         for plane in planes(format, state.draw) {
-            let Some(pixels) = self.pixels_mut(*plane).get_mut(row.clone()) else { continue };
             if indexed(format) {
-                let mask = state.index_mask & format.index_mask();
-                let value = index_word(f64::from(state.clear_index)) & mask;
-                for held in pixels {
-                    *held = *held & !mask | value;
+                let (value, mask) = (index_word(f64::from(state.clear_index)), state.index_mask & format.index_mask());
+                for at in row.clone() {
+                    self.write_index_at(*plane, at, value, mask);
                 }
                 continue;
             }
-            let channels = Channels::new(format);
+            let channels = self.channels();
+            let Some(pixels) = self.pixels_mut(*plane).get_mut(row.clone()) else { continue };
             let [red, green, blue, _] = state.mask.map(|mask| if mask != 0 { u8::MAX } else { 0 });
             for (held, x) in pixels.iter_mut().zip(left..) {
                 let ([old_red, old_green, old_blue], [new_red, new_green, new_blue]) = (channels.unpack(*held), clearing.colors(x, y));
@@ -129,12 +129,12 @@ struct Clearing {
 }
 
 impl Clearing {
-    /// 形式 `format` の面を状態 `groups` で消す変え方。
+    /// 形式 `format`、成分の置き方 `channels` の面を、状態 `groups` で消す変え方。
     ///
     /// # 契約
     /// - 後: 8 ビットより少ない成分の面だけがディザを受ける @test(dithered_clears_vary_by_pixel)
-    fn new(groups: &Groups, format: Format) -> Clearing {
-        let bits = Channels::new(format).bits();
+    fn new(groups: &Groups, format: Format, channels: Channels) -> Clearing {
+        let bits = channels.bits();
         let dithered = groups.enables.has(Cap::Dither) && bits.iter().any(|bits| *bits < 8);
         Clearing { color: groups.color.clear, bits, dithered, half: if format.color == Color::Bits24 { 0.0 } else { 0.5 } }
     }

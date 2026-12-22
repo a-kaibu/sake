@@ -1,7 +1,7 @@
 //! 混ぜ方・ビットの演算・ディザ (glBlendFunc・glLogicOp・GL_DITHER、kikizake の opengl の blend-*・logicop-*・dither-*、
 //! Windows 実機)。
 
-use crate::frame::largest;
+use crate::frame::cells::largest;
 use crate::names::{Compare, DestFactor, LogicOp, SourceFactor};
 use crate::number::{octet, unsigned, wide, word};
 
@@ -120,12 +120,14 @@ pub fn blended((source, dest): (SourceFactor, DestFactor), pair: Pair) -> [u8; 4
         };
         match factor {
             Factor::Zero => 0.0,
-            Factor::Rest(Of::HeldAlpha) if pair.held_alpha.is_none() => 0.0,
-            Factor::Times(Of::HeldAlpha) if pair.held_alpha.is_none() => value,
             Factor::One => value,
             // 色の係数は先に掛けてから割り、アルファの係数は先に割る。
-            Factor::Times(which @ (Of::Source | Of::Held)) => value * f32::from(of(which)) * UNIT,
-            Factor::Times(which @ (Of::SourceAlpha | Of::HeldAlpha)) => value * (f32::from(of(which)) * UNIT),
+            Factor::Times(which) => match which {
+                Of::Source | Of::Held => value * f32::from(of(which)) * UNIT,
+                Of::HeldAlpha if pair.held_alpha.is_none() => value,
+                Of::SourceAlpha | Of::HeldAlpha => value * (f32::from(of(which)) * UNIT),
+            },
+            Factor::Rest(which) if which == Of::HeldAlpha && pair.held_alpha.is_none() => 0.0,
             Factor::Rest(which) => value * (1.0 - f32::from(of(which)) * UNIT),
             Factor::Saturate if is_alpha => value,
             Factor::Saturate => value * (f32::from(alpha) * UNIT).min(1.0 - f32::from(held_alpha) * UNIT),

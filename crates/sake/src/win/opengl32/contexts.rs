@@ -171,15 +171,19 @@ impl Opengl32 {
     /// 描く先 `target` の面を、形式 `number` の大きさ (幅と高さ) にする。
     ///
     /// # 契約
-    /// - 後: 同じ形式と大きさの面があればそのまま、無ければ全ての値が 0 の新しい面 @test(sake::guests gldib::the_default_host_matches_windows)
+    /// - 後: 同じ形式と大きさの面があればそのまま、大きさだけが違えば左上を揃えて残し、形式が違うか無ければ全ての値が 0 の新しい面 @test(sake::guests glshare::the_default_host_matches_windows)
     /// - 変える: self
     ///
     /// 篩型で絞らない: 大きさは描く先のもの
     #[flux_rs::spec(fn(&mut Self, Target, Number, (u32, u32)))]
     pub(super) fn fit(&mut self, target: Target, number: Number, (width, height): (u32, u32)) {
         let format = number.format();
-        if self.surfaces.get(&target).is_none_or(|frame| frame.format() != format || frame.size() != (width, height)) {
-            self.surfaces.insert(target, Box::new(Frame::new(format, width, height)));
+        match self.surfaces.get_mut(&target).filter(|frame| frame.format() == format) {
+            Some(frame) if frame.size() != (width, height) => frame.resize(width, height),
+            Some(_) => {}
+            None => {
+                self.surfaces.insert(target, Box::new(Frame::new(format, width, height)));
+            }
         }
     }
 
