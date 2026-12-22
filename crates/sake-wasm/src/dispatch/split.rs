@@ -31,8 +31,8 @@ impl<E, M> Translator<E, M> {
             return Ok(());
         }
         let single = TargetProfile { block_limit: BlockLimit::ONE, ..self.profile };
-        let limit = self.profile.block_limit;
-        let Some(block) = baseline(bus, eip, gate, single, &self.heads.get_or_insert_with(|| Heads::new(limit)).baseline, meter) else { return Ok(()) };
+        let profile = self.profile;
+        let Some(block) = baseline(bus, eip, gate, single, &self.heads.get_or_insert_with(|| Heads::new(profile)).baseline, meter) else { return Ok(()) };
         self.shelf.discard(eip);
         self.shelf.stats.translated = self.shelf.stats.translated.saturating_add(1);
         self.load_one(bus, Content { block, tier: Tier::Settled }, gate, meter)?;
@@ -80,8 +80,8 @@ impl<E, M> Translator<E, M> {
     /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
     #[flux_rs::spec(fn<B, R>(&mut Self, &mut B, u32, Option<Gate>, Shape, &mut R) -> Result<(Block, Shape), CompileError>)]
     pub(super) fn build<B: Backing, R: Meter + ?Sized>(&mut self, bus: &mut B, eip: u32, gate: Option<Gate>, shape: Shape, meter: &mut R) -> Result<(Block, Shape), CompileError> {
-        let limit = self.profile.block_limit;
-        let (block, shape) = lift(bus, eip, gate, self.heads.get_or_insert_with(|| Heads::new(limit)), shape, &mut self.shelf.stats, meter)?;
+        let profile = self.profile;
+        let (block, shape) = lift(bus, eip, gate, self.heads.get_or_insert_with(|| Heads::new(profile)), shape, &mut self.shelf.stats, meter)?;
         if shape == Shape::Extended && block.sync.x87 {
             self.remember(eip, shape);
         }

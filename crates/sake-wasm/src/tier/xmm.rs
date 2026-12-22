@@ -340,14 +340,12 @@ fn in_pair<T: Copy>(list: &[Option<T>], k: usize) -> bool {
     list.get(k).copied().flatten().is_some() || k.checked_add(1).and_then(|next| list.get(next)).copied().flatten().is_some()
 }
 
-/// ブロック `block` の XMM の局所変数を `first` から割り当てる。
+/// ブロック `block` の XMM の局所変数を、半分と v128 のそれぞれで 0 から割り当てる ([`Plan::place`] が置く)。
 ///
 /// # 契約
-/// - 後: 読むか書く半分ごとに first から順に局所変数を割り当て、直に読む計算、値を作らない読み出し、組にする書き込みを決める。XMM も MM レジスタも触らないブロックでは何も割り当てず、作用ごとの並びは空 (確保しない)
-///
-/// 篩型で絞らない: 番号はどの値でも (割り当てを決めるだけ)
-#[flux_rs::spec(fn(&Block, u32) -> Plan)]
-pub(crate) fn plan(block: &Block, first: u32) -> Plan {
+/// - 後: 読むか書く半分ごとに 0 から順に局所変数を割り当て、直に読む計算、値を作らない読み出し、組にする書き込みを決める。XMM も MM レジスタも触らないブロックでは何も割り当てず、作用ごとの並びは空 (確保しない)
+#[flux_rs::spec(fn(&Block) -> Plan)]
+pub(crate) fn plan(block: &Block) -> Plan {
     let effects = &block.effects;
     // XMM も MM レジスタも触らないブロック (ほとんど全て) は何も割り当てず、作用ごとの並びも作らない (確保しない)。
     if !effects.iter().any(|effect| effect.touches_xmm() || super::mmx::step_of(*effect).is_some()) {
@@ -363,7 +361,7 @@ pub(crate) fn plan(block: &Block, first: u32) -> Plan {
     let mut count = 0u32;
     for (half, slot) in locals.iter_mut().enumerate() {
         if touched & bit(half) != 0 {
-            *slot = Some(first.saturating_add(count));
+            *slot = Some(count);
             count = count.saturating_add(1);
         }
     }
@@ -398,14 +396,13 @@ pub(crate) fn plan(block: &Block, first: u32) -> Plan {
     }
     let mut vectors = [None; 8];
     let mut vector_count = 0u32;
-    let vector_first = first.saturating_add(count);
     for (xmm, slot) in vectors.iter_mut().enumerate() {
         if packed & 1u8.checked_shl(u32::try_from(xmm).unwrap_or(8)).unwrap_or(0) != 0 {
-            *slot = Some(vector_first.saturating_add(vector_count));
+            *slot = Some(vector_count);
             vector_count = vector_count.saturating_add(1);
         }
     }
-    let work = (packed != 0).then(|| vector_first.saturating_add(vector_count));
+    let work = (packed != 0).then_some(vector_count);
     if work.is_some() {
         vector_count = vector_count.saturating_add(VECTOR_WORK);
     }

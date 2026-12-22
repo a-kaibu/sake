@@ -434,6 +434,12 @@ fn one_file(path: &str, text: &str, fluxed: bool, report: &mut Report) {
         if line.trim_start().starts_with("#[flux_rs::sig(") && line.contains("&'") {
             report.add(path, at.saturating_add(1), "篩型の注釈の参照に寿命 (&'static など) を書くと Flux の構文の誤り (E0999) で止まる (寿命を書かずに &T と書く)");
         }
+        if line.contains("flux_rs::spec(fn(&") && line.trim_end().ends_with("-> _)]") {
+            report.add(path, at.saturating_add(1), "借りた引数を取り、戻り値の型を `_` に任せる注釈で Flux が ICE で止まる (隠した型が借りた寿命を持つ。写せる値は値で渡す)");
+        }
+        if line.split_once(".extend(").is_some_and(|(_, rest)| rest.contains(".filter(|")) && !path.ends_with("/tests.rs") {
+            report.add(path, at.saturating_add(1), "Vec::extend に閉包の filter の繰り返しを渡すと Flux が ICE で止まる (for 文で push する)");
+        }
         if reassigned_match(line) {
             report.add(path, at.saturating_add(1), "`?` で抜ける呼び出しへの match を変数へ入れ直すと Flux が ICE で止まる (たどる繰り返しと作る繰り返しに分けるか、別の変数で受ける)");
         }
@@ -462,7 +468,7 @@ fn inclusive_range_get(line: &str) -> bool {
 pub(crate) const RULE: Rule = Rule {
     id: "flux-ice",
     kind: crate::Kind::Structure,
-    about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す、? で抜ける呼び出しへの match を入れ直す、組を並べる trait object の繰り返しを渡す、借りた中身を条件付きの腕で写す、同じ値の欄や複数の列挙子のガードを合流させる、欄の値を比べる型紙と条件付きの腕を並べる、列挙子を束ねる Some の腕と条件付きの None の腕を並べる、組の形の閉包の filter の後に組の参照の形の閉包の map や all を続ける、split で分けた文字列に閉包の filter を続ける、スライスの get に ..= の範囲を渡す、借りたスライスを配列の形で分ける、match の腕で組の配列の for 文に for 文を入れ子にする、他の crate から FXSAVE の像を読み込む結果を ? や .ok() で読む、注釈の中に impl Trait を書く、注釈の配列の長さに定数の名前を書く、match の腕の型紙で残りを名前に束ねる、篩型の注釈の参照に寿命を書く、関数の引数に閉包の trait object を取る、filter の次の行に filter_map を続ける、表の値に外を持ち込む閉包の filter を付けて返す、引数の閉包を参照で and_then に渡す、整数を並べる trait object の繰り返しを回す、組を直に持つ型へ Clone だけを導く、skip_while の後に take_while か skip を続ける、組の中で借りた切れ端を配列の型紙で分ける、注釈の配列の長さを数字で書く、self を可変で借りる方法の引数で self の欄を読んだ後で self の欄へ書く、スライスを chunk_by で分けて for で回す、欄の Some を次の行の条件と分けた後に同じ欄へ入れる) と、解く条件が膨らむ書き方 (外の変数を進めながら借りを返す閉包、Some の中身を型紙で選んだ真偽値を直に欄へ書く) を書かない",
+    about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す、? で抜ける呼び出しへの match を入れ直す、組を並べる trait object の繰り返しを渡す、借りた中身を条件付きの腕で写す、同じ値の欄や複数の列挙子のガードを合流させる、欄の値を比べる型紙と条件付きの腕を並べる、列挙子を束ねる Some の腕と条件付きの None の腕を並べる、組の形の閉包の filter の後に組の参照の形の閉包の map や all を続ける、split で分けた文字列に閉包の filter を続ける、スライスの get に ..= の範囲を渡す、借りたスライスを配列の形で分ける、match の腕で組の配列の for 文に for 文を入れ子にする、他の crate から FXSAVE の像を読み込む結果を ? や .ok() で読む、注釈の中に impl Trait を書く、注釈の配列の長さに定数の名前を書く、match の腕の型紙で残りを名前に束ねる、篩型の注釈の参照に寿命を書く、関数の引数に閉包の trait object を取る、filter の次の行に filter_map を続ける、表の値に外を持ち込む閉包の filter を付けて返す、引数の閉包を参照で and_then に渡す、整数を並べる trait object の繰り返しを回す、組を直に持つ型へ Clone だけを導く、skip_while の後に take_while か skip を続ける、組の中で借りた切れ端を配列の型紙で分ける、注釈の配列の長さを数字で書く、self を可変で借りる方法の引数で self の欄を読んだ後で self の欄へ書く、スライスを chunk_by で分けて for で回す、欄の Some を次の行の条件と分けた後に同じ欄へ入れる、借りた引数を取る関数の戻り値の型を注釈で `_` に任せる、extend に閉包の filter を渡す) と、解く条件が膨らむ書き方 (外の変数を進めながら借りを返す閉包、Some の中身を型紙で選んだ真偽値を直に欄へ書く) を書かない",
     check: flux_ice,
     breaks: self::breaks::BREAKS,
 };

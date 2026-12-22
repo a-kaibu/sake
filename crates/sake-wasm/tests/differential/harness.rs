@@ -230,7 +230,12 @@ pub(super) fn jit(limits: Limits) -> Jit {
 
 /// 一度走ったら最適化の段へ上げる統括。
 pub(super) fn eager() -> Jit {
-    Translator::new(Wasmi::new().unwrap(), TargetProfile { block_limit: sake_cpu::exec::BlockLimit::MAX, tiering: sake_wasm::Tiering::After(1), translate_after: 0, batch_after: 0 }, Limits::DEFAULT)
+    tiered(1, 0)
+}
+
+/// 入口へ `cold` 回入るまで参照実行器で走らせ、`runs` 回走ったブロックを最適化の段へ上げる統括。
+pub(super) fn tiered(runs: u32, cold: u32) -> Jit {
+    Translator::new(Wasmi::new().unwrap(), TargetProfile { tiering: sake_wasm::Tiering::After(runs), translate_after: cold, batch_after: cold, ..TargetProfile::BASELINE }, Limits::DEFAULT)
 }
 
 /// 初めから最適化の段で翻訳する統括 (製品の形 [`TargetProfile::OPTIMIZING`] から、冷たい入口を数えない)。
