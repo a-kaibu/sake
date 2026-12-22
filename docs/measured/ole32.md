@@ -1,14 +1,5 @@
 # ole32 の実機の測定
 
-## OLE の初期化 (oleinit.golden、808)
-
-- OleInitialize(NULL) は COM の初期化の回数を CoInitialize(NULL) と同じく足す: 初めては S_OK と最後のエラー 0、二度目は S_FALSE で
-  最後のエラーを変えない。OLE の初期化の後の CoInitialize(NULL) も S_FALSE で変えない
-- OleUninitialize は COM の回数も減らす: 最後の一回 (回数 1 → 0) は最後のエラーを ERROR_MOD_NOT_FOUND (0x7E)、他の回と、
-  初期化していないスレッドの呼び出しは最後のエラーを変えない
-- FindWindowExA(HWND_MESSAGE, ..) は他のプロセスのメッセージだけの窓 (OleMainThreadWndClass・CLIPBRDWNDCLASS) も見つけるので、
-  OLE の窓の有る無しはゲストの出力に使えない (初期化の前から found)
-
 ## CoCreateInstance (comdsound.golden、808、体験版 7766)
 
 - COM を初期化していないスレッドは、登録の無いクラスでも CO_E_NOTINITIALIZED。プロセスで最初の呼び出しは最後のエラーを 0 にし、
@@ -29,3 +20,12 @@
 - CLSID_FilterGraph (e436ebb3) は IGraphBuilder・IFilterGraph・IMediaControl・IUnknown を答え、IDirectSound は E_NOINTERFACE。IGraphBuilder と IFilterGraph は同じポインタ、他は別のポインタで、参照の数は一つ。
 - 成功の後の最後のエラーは、quartz.dll を初めて載せる呼び出しだけ、DLL を探した跡の 0x36B7 が残ることがある (実行のたびに違う)。他は 0。E_NOINTERFACE の後も 0。
 - 最後の Release は最後のエラーを 0 にする。照会と他の Release は変えない。
+
+## OLE の初期化 (oleinit.golden、808)
+
+- OleInitialize(NULL) は COM の初期化の回数を CoInitialize(NULL) と同じく足す: 初めては S_OK と最後のエラー 0、二度目は S_FALSE で
+  最後のエラーを変えない。OLE の初期化の後の CoInitialize(NULL) も S_FALSE で変えない
+- OleUninitialize は COM の回数も減らす: 最後の一回 (回数 1 → 0) は最後のエラーを ERROR_MOD_NOT_FOUND (0x7E)、他の回と、
+  初期化していないスレッドの呼び出しは最後のエラーを変えない
+- FindWindowExA(HWND_MESSAGE, ..) は他のプロセスのメッセージだけの窓 (OleMainThreadWndClass・CLIPBRDWNDCLASS) も見つけるので、
+  OLE の窓の有る無しはゲストの出力に使えない (初期化の前から found)

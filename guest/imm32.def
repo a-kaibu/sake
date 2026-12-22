@@ -1,5 +1,5 @@
 LIBRARY imm32.dll
 EXPORTS
+ImmAssociateContext@8
 ImmGetContext@4
 ImmReleaseContext@8
-ImmAssociateContext@8
