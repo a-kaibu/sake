@@ -10,6 +10,7 @@ IMPORT DWORD WINAPI D3DCompile2(const void *source, DWORD size, const char *name
 IMPORT DWORD WINAPI D3DCompileFromFile(const WCHAR *name, const void *defines, const void *include, const char *start, const char *target, DWORD flags, DWORD effect, void **code, void **errors);
 
 /* 測定のファイルを置くディレクトリ。 */
+IMPORT DWORD WINAPI D3DStripShader(const void *data, DWORD size, DWORD flags, void **blob);
 #define PLACE "C:\\sake-d3dcompargs"
 /* 画素の入口の関数。 */
 #define PIXEL "float4 main(float4 c : COLOR) : SV_Target { return c; }\n"
@@ -373,44 +374,69 @@ static void more(const char *what, DWORD flags, const void *data, DWORD bytes, c
     result = D3DCompile2(source, length(source), "n", NULL, NULL, start, target, set, effect, flags, data, bytes, &code, &errors);
     told(result, code, errors);
 }
+
+#define U5 "RWTexture2D<float4> t : register(u3); float4 main(float4 c : SV_Position) : SV_Target { t[uint2(c.xy)] = c; return c; }\n"
+#define V5 "RWTexture2D<float4> v; RWTexture2D<float4> t; float4 main(float4 c : SV_Position) : SV_Target { v[uint2(c.xy)] = c.x; t[uint2(c.xy)] = c; return c; }\n"
+#define C5 "RWTexture2D<float4> t : register(u2); [numthreads(1,1,1)] void main(uint3 c : SV_DispatchThreadID) { t[c.xy] = 1; }\n"
+#define B5 "cbuffer A { float4 a; }; cbuffer B : register(b5) { float4 b; }; Texture2D t; SamplerState s; float4 main(float4 c : SV_Position) : SV_Target { return a + b + t.Sample(s, c.xy); }\n"
+#define B4 "cbuffer B { float4 b; }; Texture2D q; Texture2D t; SamplerState z; SamplerState s; float4 main(float4 c : SV_Position) : SV_Target { return b * q.Sample(z, c.xy) + t.Sample(s, c.xy); }\n"
+static void *made(const char *source, const char *target) {
+    void *a = NULL, *e = NULL;
+    say(target); hex(D3DCompile(source, length(source), "n", NULL, NULL, "main", target, 0, 0, &a, &e)); say("\r\n");
+    return a;
+}
+static const void *at; static DWORD span; static const char *from; static DWORD many; static const void *how;
+static void try_more(void) {
+    void *code = KEPT, *errors = KEPT;
+    DWORD result = D3DCompile2(from, many, "n", NULL, how, "main", "ps_4_0", 0, 0, 1, at, span, &code, &errors);
+    told(result, code, errors);
+}
 void entry(void) {
-    static const char ZERO[64];
-    void *a, *b, *e;
+    static const char *const SOURCES[] = {U5, V5, C5, B5, B4, PIXEL};
+    static const char *const TARGETS[] = {"ps_5_0", "ps_5_0", "cs_5_0", "ps_5_0", "ps_4_0", "ps_5_0"};
+    static const DWORD EMPTY[8];
     static DWORD copy[1024];
-    DWORD i, n, m; const DWORD *w;
+    void *all[6];
+    void *strip;
+    DWORD i, j, k, n; const DWORD *w;
+    Registration frame;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     CreateDirectoryA(PLACE, NULL);
     SetCurrentDirectoryA(PLACE);
     SetLastError(0x1234);
-    more("zero", 1, ZERO, 4, "x", "main", "ps_4_0", 0, 0);
-    more("zero none", 1, ZERO, 4, PIXEL, "none", "ps_4_0", 0, 0);
-    more("zero nostart", 1, ZERO, 4, PIXEL, NULL, "ps_4_0", 0, 0);
-    more("zero target", 1, ZERO, 4, PIXEL, "main", "zz", 0, 0);
-    more("zero lib", 1, ZERO, 4, PIXEL, "main", "lib_4_0", 0, 0);
-    more("zero flags", 1, ZERO, 4, PIXEL, "main", "ps_4_0", 0x40, 0);
-    more("zero effect", 1, ZERO, 4, PIXEL, "main", "ps_4_0", 0, 0x30);
-    more("zero warn", 1, ZERO, 4, "float4 main(float4 c : COLOR) : SV_Target { float2 a = c; return a.xyxy; }", "main", "ps_4_0", 0, 0);
-    more("zero sem", 1, ZERO, 4, "float4 main(float4 c : COLOR) : SV_Position { return c; }", "main", "ps_4_0", 0, 0);
-    more("zero nosize", 1, ZERO, 0, PIXEL, "main", "ps_4_0", 0, 0);
-    more("zero 64", 2, ZERO, 64, PIXEL, "main", "ps_4_0", 0, 0);
-    D3DCompile(PIXEL, sizeof PIXEL - 1, "n", NULL, NULL, "main", "ps_4_0", 0, 0, &a, &e);
-    D3DCompile(UTEX, sizeof UTEX - 1, "n", NULL, NULL, "main", "ps_4_0", 0, 0, &b, &e);
-    w = (const DWORD *)CALL0(a, 3); n = CALL0(a, 4); m = CALL0(b, 4);
-    for (i = 0; i < n / 4; i++) copy[i] = w[i];
-    for (i = 0; i < 8; i++) {
-        more("own", i, w, n, PIXEL, "main", "ps_4_0", 0, 0);
-        more("own vs", i, w, n, "float4 main(float4 c : COLOR) : SV_Position { return c; }", "main", "vs_4_0", 0, 0);
-        more("own ps5", i, w, n, PIXEL, "main", "ps_5_0", 0, 0);
-        more("own tex", i, w, n, TEX, "main", "ps_4_0", 0, 0);
-        more("tex own", i, (const void *)CALL0(b, 3), m, PIXEL, "main", "ps_4_0", 0, 0);
-        more("tex tex", i, (const void *)CALL0(b, 3), m, TEX, "main", "ps_4_0", 0, 0);
-        more("tex same", i, (const void *)CALL0(b, 3), m, UTEX, "main", "ps_4_0", 0, 0);
+    for (i = 0; i < 6; i++) all[i] = made(SOURCES[i], TARGETS[i]);
+    for (i = 0; i < 6; i++) for (j = 0; j < 6; j++) {
+        say("base"); hex(j); say("\r\n");
+        more("b", 0, NULL, 0, SOURCES[j], "main", TARGETS[j], 0, 0);
+        for (k = 1; k < 8; k++) {
+            say("pair"); hex(i); hex(j);
+            more("p", k, (const void *)CALL0(all[i], 3), CALL0(all[i], 4), SOURCES[j], "main", TARGETS[j], 0, 0);
+        }
     }
-    more("wrong", 1, w, n, "x", "main", "ps_4_0", 0, 0);
-    for (i = 0; i <= n; i += 4) more("cut", 1, w, i, PIXEL, "main", "ps_4_0", 0, 0);
-    more("over", 1, w, n + 4, PIXEL, "main", "ps_4_0", 0, 0);
-    for (i = 0; i < 16; i++) { copy[i] ^= 1; say("bend"); hex(i); more("", 1, copy, n, PIXEL, "main", "ps_4_0", 0, 0); copy[i] ^= 1; }
-    copy[n / 4 - 1] ^= 1; more("bend last", 1, copy, n, PIXEL, "main", "ps_4_0", 0, 0);
+    for (i = 0; i < 2; i++) {
+        strip = NULL;
+        say("strip"); hex(D3DStripShader((const void *)CALL0(all[i], 3), CALL0(all[i], 4), 1, &strip)); say("\r\n");
+        for (k = 1; k < 8; k++) { say("stripped"); hex(i); more("", k, (const void *)CALL0(strip, 3), CALL0(strip, 4), V5, "main", "ps_5_0", 0, 0);
+          more("", k, (const void *)CALL0(strip, 3), CALL0(strip, 4), PIXEL, "main", "ps_4_0", 0, 0); }
+        w = (const DWORD *)CALL0(strip, 3);
+        say("words");
+        for (n = 0; n < CALL0(strip, 4) / 4; n++) hex(w[n]);
+        say("\r\n");
+    }
+    from = "#include \"def.h\"\n" PIXEL; many = length(from); how = &handler; at = EMPTY; span = 4;
+    say("include broken"); if (attempt(&frame, on_fault, try_more) != 0) say("\r\n");
+    from = NULL; many = 0;
+    say("null source"); if (attempt(&frame, on_fault, try_more) != 0) say("\r\n");
+    from = (const char *)4; many = 8;
+    say("bad source"); if (attempt(&frame, on_fault, try_more) != 0) say("\r\n");
+    from = PIXEL; many = length(PIXEL); how = (const void *)4;
+    say("bad handler"); if (attempt(&frame, on_fault, try_more) != 0) say("\r\n");
+    how = NULL; at = (const void *)4; span = 0x40;
+    say("bad data"); if (attempt(&frame, on_fault, try_more) != 0) say("\r\n");
+    from = "#include \"def.h\"\n" PIXEL; many = length(from); how = &handler; at = (const void *)CALL0(all[5], 3); span = CALL0(all[5], 4);
+    say("include good"); if (attempt(&frame, on_fault, try_more) != 0) say("\r\n");
+
+    (void)copy;
     flush();
     ExitProcess(42);
 }
