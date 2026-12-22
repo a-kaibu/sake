@@ -410,7 +410,7 @@ pub struct Windows {
     /// wtsapi32 の状態 (セッションの通知の登録)。
     wtsapi32: wtsapi32::Wtsapi32,
     /// XInput の三つの版の状態 (知らせを止めているか)。
-    xinput: xinput1_4::Xinput,
+    xinput1_4: xinput1_4::Xinput,
     /// uxtheme の状態 (プロセスで IsAppThemed を呼んだか)。
     uxtheme: uxtheme::Uxtheme,
     /// shlwapi の状態 (持たない)。
@@ -639,7 +639,7 @@ impl Windows {
             msacm32: msacm32::Msacm32::default(),
             usp10: usp10::Usp10::default(),
             wtsapi32: wtsapi32::Wtsapi32::default(),
-            xinput: xinput1_4::Xinput::default(),
+            xinput1_4: xinput1_4::Xinput::default(),
             uxtheme: uxtheme::Uxtheme::default(),
             shlwapi: shlwapi::Shlwapi::default(),
             shell32: shell32::Shell32,

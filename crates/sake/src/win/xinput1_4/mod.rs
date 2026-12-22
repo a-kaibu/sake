@@ -20,11 +20,11 @@ pub struct Xinput {
 
 impl DllState for Xinput {
     fn split(win: &mut Windows) -> (&mut Self, &mut Core) {
-        (&mut win.xinput, &mut win.core)
+        (&mut win.xinput1_4, &mut win.core)
     }
 
     fn of(win: &Windows) -> &Self {
-        &win.xinput
+        &win.xinput1_4
     }
 }
 

@@ -23,7 +23,6 @@ use crate::win::kernel32::folders::{Chars, read_name as read_file_name};
 use crate::win::kernel32::path::{PathError, resolve};
 use crate::host::{Create, OpenHow, StorageError};
 use crate::win::error::WinError;
-use crate::win::exports::Exported;
 use crate::win::kernel32::library::{compared, module_stem, read_wide_name, served};
 use crate::win::{Env, GateTarget, Reply, Windows, state};
 use crate::end::End;
@@ -679,39 +678,6 @@ fn table_symbol(stem: &str, name: &str) -> Lookup<&'static Api> {
     lookup(exported, spec)
 }
 
-/// 表の DLL `stem` の記号。名前のある序数は、同じ入口のその名前にする (名前と序数で同じアドレスになる)。
-///
-/// # 契約
-/// - 後: Windows の export で名前のある序数ならその名前、他はそのまま @test(sake::guests xinput::the_default_host_matches_windows)
-fn named_ordinal(stem: &str, symbol: Symbol) -> Symbol {
-    match symbol {
-        Symbol::Ordinal(ordinal) => match crate::win::exports::by_ordinal(stem, ordinal) {
-            Some(Exported::Named(name)) => Symbol::Name(name.to_owned()),
-            Some(Exported::Nameless | Exported::Absent) | None => Symbol::Ordinal(ordinal),
-        },
-        Symbol::Name(_) => symbol,
-    }
-}
-
-/// 表の DLL `stem` の、名前の無い序数 `ordinal` を引く ([`named_ordinal`] の後)。
-///
-/// # 契約
-/// - 後: 互換層の関数があれば `Api`、Windows に入口があるだけなら `Missing`、入口が無ければ `Absent`、序数を測っていない DLL は `Unmeasured` @test(sake::guests xinput::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 序数はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&str, u16) -> Lookup<&Api>)]
-fn nameless_symbol(stem: &str, ordinal: u16) -> Lookup<&'static Api> {
-    let spec = crate::win::api::Dll::named(stem).and_then(|dll| crate::win::api::find_symbol(dll, &Symbol::Ordinal(ordinal)));
-    if let Some(spec) = spec {
-        return Lookup::Api(spec);
-    }
-    match crate::win::exports::by_ordinal(stem, ordinal) {
-        Some(Exported::Named(_) | Exported::Nameless) => Lookup::Missing,
-        Some(Exported::Absent) => Lookup::Absent,
-        None => Lookup::Unmeasured,
-    }
-}
-
 /// Windows が export するか (`exported`、測っていなければ None) と互換層の関数 (`spec`) からの結果。
 ///
 /// # 契約
@@ -794,6 +760,7 @@ const fn thread_calls_answer(module: HandleKind) -> ThreadCalls {
 
 mod leave;
 mod lock;
+mod ordinal;
 mod plug;
 pub(in crate::win) use self::plug::{Loader, resumed, returned, settled};
 mod paths;
@@ -804,6 +771,7 @@ use self::paths::Release;
 use self::fullname::load_full_name;
 mod absent;
 mod routes;
+use self::ordinal::{named_ordinal, nameless_symbol};
 use self::routes::{After, route_of, search_system32};
 mod fullname;
 

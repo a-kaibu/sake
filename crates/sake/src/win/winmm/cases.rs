@@ -67,7 +67,6 @@ cases! {
         UnreadableControlDetailsValue = "読めない MIXERCONTROLDETAILS の値",
         UnreadableLineControls = "読めない MIXERLINECONTROLSA",
         UnreadableMciStruct = "読めない MCI の命令の構造体",
-        UnreadableMemoryFile = "読めないメモリのファイルの入れ物",
         UnreadableMixerLine = "読めない MIXERLINEA",
         UnreadableMmTime = "読めない MMTIME",
         UnreadableMmioData = "読めない書く元",

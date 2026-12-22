@@ -208,6 +208,8 @@ pub(super) enum Entry {
 /// - 後: 同じ入口なら同じ番地 @test(sake::guests mmioproc::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 新しい入口を足した後で範囲を超えると分かる
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, Entry) -> Result<u32, End>)]
 pub(super) fn entry(ctx: &mut Ctx<'_, '_, Winmm>, entry: Entry) -> Result<u32, End> {
     let target = match entry {

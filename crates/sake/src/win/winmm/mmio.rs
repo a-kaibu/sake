@@ -1,14 +1,19 @@
 //! winmm の RIFF のファイル (mmio の関数)。
 //!
-//! 関数の進み方は [`file`] が持ち、[`run`] がゲストのメモリ・呼び手の手続き・kernel32 のファイルとつなぐ。ここは引数を読んで
+//! 関数の進み方は [`machine`] が持ち、[`run`] がゲストのメモリ・呼び手の手続き・kernel32 のファイルとつなぐ。ここは引数を読んで
 //! 進め始める入口と、開いたファイルの表。規則は Windows 実機 guest/mmiomem.golden・guest/mmiofirst.golden・guest/mmiowrite.golden・
 //! guest/mmiofile.golden・guest/mmioproc.golden・guest/mmiostep.golden・guest/mmiofail.golden・guest/mmioname.golden・
 //! guest/mmiowide.golden。
 
 mod chunk;
 mod file;
+mod machine;
+mod opening;
 mod procs;
+mod riff;
 pub(in crate::win) mod run;
+mod stream;
+mod want;
 #[cfg(kani)]
 mod proofs;
 
@@ -24,9 +29,12 @@ use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 
 use self::chunk::{Chunk, Find};
-use self::file::{ALLOCATED, ASKING, DONE, Device, FAILED, FLAGS_AT, File, INFO_WORDS, Operation};
+use self::file::{ALLOCATED, File, INFO_WORDS};
+use self::opening::ASKING;
 use self::procs::{DISK, MEMORY, Procedures, Request, extension};
+use self::riff::FLAGS_AT;
 use self::run::{Asked, Job, advance};
+use self::want::{DONE, Device, FAILED, Operation};
 use super::Winmm;
 use super::api::{read_words, write_word};
 use super::needs::{self, Entry};
@@ -200,8 +208,7 @@ fn begin(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, handle: u32, absent: u
 /// # 契約
 /// - 拒む: 読めなければ `api` の `Unsupported`。kome の失敗なら `End`
 /// - 後: `addr` の MMCKINFO @test(sake::guests mmiomem::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りる
+/// - 変える: なし
 ///
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, u32) -> Result<Chunk, End>)]
@@ -214,8 +221,7 @@ fn read_chunk(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, addr: u32) -> Res
 /// # 契約
 /// - 拒む: 読めなければ `api` の `Unsupported`。kome の失敗なら `End`
 /// - 後: `addr` の MMIOINFO @test(sake::guests mmiowrite::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りる
+/// - 変える: なし
 ///
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, u32) -> Result<File, End>)]

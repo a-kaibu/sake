@@ -59,7 +59,7 @@ wide.nar=0x00000001 error=0x000004d2 ret=0x00000000 tail=0x00003c01 bare
   message=0x00000003 second=0x00000000 code=0x20444957 name=a?
 wide.wid=0x00000001 error=0x000004d2 ret=0x00000000 tail=0x00003c01 bare
   message=0x00000004 second=0x00000000 code=0x20444957
-  message=0x00000003 second=0x00000000 code=0x2052414e name=aAaé
+  message=0x00000003 second=0x00000000 code=0x2052414e name=aAa\xe9
 wide.near=0x00000001 error=0x000004d2 ret=0x00000000 tail=0x004ec2c7 bare
   message=0x00000004 second=0x00000000 code=0x2052414e
 remove.narrow.wide=0x00000001

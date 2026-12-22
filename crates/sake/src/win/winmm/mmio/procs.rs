@@ -57,6 +57,9 @@ impl Procedures {
     /// # 契約
     /// - 後: 同じ符号の前の手続きの上に重なる @test(sake::guests mmioname::the_default_host_matches_windows)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (置くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, u32))]
     pub(super) fn install(&mut self, code: u32, procedure: u32) {
         self.installed.push((code, procedure));
     }

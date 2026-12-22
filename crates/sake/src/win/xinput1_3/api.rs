@@ -10,42 +10,28 @@ use crate::win::xinput1_4::pads::{self, Reports, Strokes, Version};
 
 /// 実装している xinput1_3 の関数。
 pub static APIS: [Api; 8] = [
-    api!(Xinput1_3, "XInputGetState", get_state),
-    api!(Xinput1_3, "XInputSetState", set_state),
+    api!(Xinput1_3, "XInputGetState", about_pad),
+    api!(Xinput1_3, "XInputSetState", about_pad),
     api!(Xinput1_3, "XInputGetCapabilities", get_capabilities),
     api!(Xinput1_3, "XInputEnable", enable),
     api!(Xinput1_3, "XInputGetBatteryInformation", get_battery_information),
     api!(Xinput1_3, "XInputGetKeystroke", get_keystroke),
-    api!(Xinput1_3, "XInputGetStateEx", get_state_ex),
+    api!(Xinput1_3, "XInputGetStateEx", about_pad),
     api!(Xinput1_3, "XInputGetDSoundAudioDeviceGuids", get_dsound_audio_device_guids),
 ];
 
-/// XInputGetState — コントローラ `user` の状態を尋ねる。
+/// XInputGetState・XInputSetState、序数 100 (案内のボタンも含む状態。Windows の export に名前は無い) — コントローラ `user` の状態を尋ねるか振動させる。`given` は状態か振動の強さの番地。
 ///
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
-/// - 後: [`pads::ask`] の答え @test(sake::guests xinput::the_default_host_matches_windows)
+/// - 後: [`pads::ask`] の答え。`given` の中身は読みも書きもしない @test(sake::guests xinput::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Xinput>, (u32, Va)) -> Result<Reply, End>)]
-fn get_state(ctx: &mut Ctx<'_, '_, Xinput>, (user, state): (u32, Va)) -> Result<Reply, End> {
-    pads::ask(ctx, Version::V1_3, user, state.get() != 0)
-}
-
-/// XInputSetState — コントローラ `user` を振動させる。
-///
-/// # 契約
-/// - 拒む: 最後のエラーを書けなければ `End`
-/// - 後: [`pads::ask`] の答え (振動の強さは読まない) @test(sake::guests xinput::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Xinput>, (u32, Va)) -> Result<Reply, End>)]
-fn set_state(ctx: &mut Ctx<'_, '_, Xinput>, (user, vibration): (u32, Va)) -> Result<Reply, End> {
-    pads::ask(ctx, Version::V1_3, user, vibration.get() != 0)
+fn about_pad(ctx: &mut Ctx<'_, '_, Xinput>, (user, given): (u32, Va)) -> Result<Reply, End> {
+    pads::ask(ctx, Version::V1_3, user, given.get() != 0)
 }
 
 /// XInputGetCapabilities — コントローラ `user` の持つものを尋ねる。
@@ -103,20 +89,6 @@ fn get_battery_information(ctx: &mut Ctx<'_, '_, Xinput>, (user, _device, out): 
 #[flux_rs::spec(fn(&mut Ctx<Xinput>, (u32, u32, Va)) -> Result<Reply, End>)]
 fn get_keystroke(ctx: &mut Ctx<'_, '_, Xinput>, (user, _reserved, out): (u32, u32, Va)) -> Result<Reply, End> {
     pads::keystroke(ctx, Version::V1_3, Strokes::Numbered, user, out)
-}
-
-/// 序数 100 — 案内のボタンも含む状態を尋ねる (Windows の export に名前は無い)。
-///
-/// # 契約
-/// - 拒む: 最後のエラーを書けなければ `End`
-/// - 後: [`pads::ask`] の答え @test(sake::guests xinput::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Xinput>, (u32, Va)) -> Result<Reply, End>)]
-fn get_state_ex(ctx: &mut Ctx<'_, '_, Xinput>, (user, state): (u32, Va)) -> Result<Reply, End> {
-    pads::ask(ctx, Version::V1_3, user, state.get() != 0)
 }
 
 /// XInputGetDSoundAudioDeviceGuids — コントローラ `user` のヘッドセットの DirectSound の装置を尋ねる。

@@ -3066,6 +3066,11 @@ clauses = []
 kani = "winmm_chunk_end"
 
 [[check]]
+apis = ["winmm!mmioCreateChunk", "winmm!mmioAscend"]
+clauses = []
+kani = "winmm_mmio_spans"
+
+[[check]]
 apis = ["winmm!mmioDescend"]
 clauses = []
 kani = "winmm_beyond_parent"
@@ -3081,14 +3086,34 @@ clauses = []
 kani = "winmm_find_accepts"
 
 [[check]]
-apis = ["winmm!mmioOpenA", "winmm!mmioClose"]
+apis = ["winmm!mmioFlush", "winmm!mmioClose", "winmm!mmioSetBuffer", "winmm!mmioAdvance"]
+clauses = []
+kani = "winmm_mmio_write_back"
+
+[[check]]
+apis = ["winmm!mmioGetInfo", "winmm!mmioOpenA", "winmm!mmioOpenW"]
+clauses = []
+kani = "winmm_mmio_info_words"
+
+[[check]]
+apis = ["winmm!mmioInstallIOProcA", "winmm!mmioInstallIOProcW"]
+clauses = []
+kani = "winmm_mmio_requests"
+
+[[check]]
+apis = ["winmm!mmioOpenA", "winmm!mmioOpenW", "winmm!mmioClose"]
 clauses = []
 kani = "winmm_mmio_handles"
 
 [[check]]
-apis = ["winmm!mmioOpenA"]
+apis = ["winmm!mmioOpenA", "winmm!mmioOpenW"]
 clauses = []
-kani = "winmm_mmio_memory_info"
+kani = "winmm_mmio_opening"
+
+[[check]]
+apis = ["winmm!mmioRead", "winmm!mmioWrite"]
+clauses = []
+kani = "winmm_mmio_copies_stay_inside"
 
 [[check]]
 apis = ["winmm!mmioRead"]
@@ -3096,9 +3121,34 @@ clauses = []
 kani = "winmm_mmio_readable"
 
 [[check]]
-apis = ["winmm!mmioStringToFOURCCA"]
+apis = ["winmm!mmioSeek", "winmm!mmioSetBuffer", "winmm!mmioFlush"]
+clauses = []
+kani = "winmm_mmio_seek_inside"
+
+[[check]]
+apis = ["winmm!mmioSendMessage", "winmm!mmioDescend", "winmm!mmioAdvance"]
+clauses = []
+kani = "winmm_mmio_replay"
+
+[[check]]
+apis = ["winmm!mmioSendMessage", "winmm!mmioRead", "winmm!mmioWrite"]
+clauses = []
+kani = "winmm_mmio_disk_moves"
+
+[[check]]
+apis = ["winmm!mmioSetInfo", "winmm!mmioAdvance"]
+clauses = []
+kani = "winmm_mmio_given_fields"
+
+[[check]]
+apis = ["winmm!mmioStringToFOURCCA", "winmm!mmioStringToFOURCCW"]
 clauses = []
 kani = "winmm_fourcc_padding"
+
+[[check]]
+apis = ["winmm!mmioWrite"]
+clauses = []
+kani = "winmm_mmio_memory_write"
 
 [[check]]
 apis = ["ws2_32!WSAStartup", "ws2_32!WSACleanup", "ws2_32!WSAGetLastError"]
@@ -3111,3 +3161,13 @@ apis = ["wtsapi32!WTSRegisterSessionNotification", "wtsapi32!WTSUnRegisterSessio
 clauses = []
 kani = "wts_registrations"
 domain = "任意の 32 ビットの種類と、登録の任意の 32 ビットの数と全ての範囲の組"
+
+[[check]]
+apis = ["xinput1_3!XInputGetKeystroke", "xinput1_4!XInputGetKeystroke"]
+clauses = []
+kani = "xinput_absent_strokes"
+
+[[check]]
+apis = ["xinput1_3!XInputGetState", "xinput1_3!XInputSetState", "xinput1_3!XInputGetCapabilities", "xinput1_3!XInputEnable", "xinput1_3!XInputGetBatteryInformation", "xinput1_3!XInputGetStateEx", "xinput1_3!XInputGetDSoundAudioDeviceGuids", "xinput1_4!XInputGetState", "xinput1_4!XInputSetState", "xinput1_4!XInputGetCapabilities", "xinput1_4!XInputEnable", "xinput1_4!XInputGetBatteryInformation", "xinput1_4!XInputGetStateEx", "xinput1_4!XInputGetAudioDeviceIds", "xinput9_1_0!XInputGetState", "xinput9_1_0!XInputSetState", "xinput9_1_0!XInputGetCapabilities", "xinput9_1_0!XInputGetDSoundAudioDeviceGuids"]
+clauses = []
+kani = "xinput_absent_answers"

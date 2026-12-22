@@ -13,7 +13,10 @@ use super::super::Winmm;
 use super::super::api::{read_words, write_word};
 use super::super::needs::{self, Entry};
 use super::Opened;
-use super::file::{ASKING, Answer, DONE, Device, Disk, File, First, INFO_WORDS, Machine, Operation, Source, Stop, Want};
+use super::file::{File, INFO_WORDS};
+use super::machine::Machine;
+use super::opening::{ASKING, PARSE};
+use super::want::{Answer, DONE, Device, Disk, First, Operation, Source, Stop, Want};
 
 /// 名前の入れ物の大きさ (MAX_PATH)。
 const NAME_ROOM: u32 = 260;
@@ -106,8 +109,8 @@ pub(super) fn advance(ctx: &mut Ctx<'_, '_, Winmm>, mut job: Job) -> Result<Repl
 /// # 契約
 /// - 拒む: 待っていない続きなら `End`。待つ間に手続きが同じ HMMIO を使っていれば `MmioChangedByProcedure`。[`advance`] の拒むもの
 /// - 後: 手続きの値と返った MMIOINFO、または kernel32 の値と読み書きした数を答えとして覚え、[`advance`] で進める @test(sake::guests mmioproc::the_default_host_matches_windows) @test(sake::guests mmiofile::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中まで進んで止まる
+/// - 変える: ctx, job
+/// - 失敗: 変えうる ctx, job — 途中まで進んで止まる
 ///
 /// 篩型で絞らない: 値はどの値でも (覚えるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, Job, u32, &[Vec<u8>]) -> Result<Reply, End>)]
@@ -324,7 +327,6 @@ fn finish(ctx: &mut Ctx<'_, '_, Winmm>, job: &Job, file: File, value: u32) -> Re
 /// 篩型で絞らない: 値はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &Job, Asked, File, u32) -> Result<Reply, End>)]
 fn opened(ctx: &mut Ctx<'_, '_, Winmm>, job: &Job, asked: Asked, file: File, value: u32) -> Result<Reply, End> {
-    const PARSE: u32 = 0x100;
     const ASKED: u32 = 1;
     let api = job.api;
     if asked.info != 0 && !write_word(ctx.process(), ctx.env(), asked.info.wrapping_add(ERROR_RET_AT), value)? {

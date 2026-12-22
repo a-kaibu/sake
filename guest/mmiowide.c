@@ -22,6 +22,22 @@ static void end(void) {
     put("\r\n");
 }
 
+/* ANSI の名前を書く。ASCII でないバイトは \x と十六進の 2 桁にする (出力は UTF-8 の文字列なので)。 */
+static void put_name(const BYTE *name) {
+    static const char digits[] = "0123456789abcdef";
+    for (; *name != 0; name++) {
+        char text[5] = {'\\', 'x', 0, 0, 0};
+        if (*name < 0x80) {
+            text[0] = (char)*name;
+            text[1] = 0;
+        } else {
+            text[2] = digits[*name >> 4];
+            text[3] = digits[*name & 15];
+        }
+        put(text);
+    }
+}
+
 static LONG CALLBACK procedure(MMIOINFO *info, UINT message, LONG first, LONG second) {
     const BYTE *name = (const BYTE *)first;
     put_value("  message", message);
@@ -31,7 +47,7 @@ static LONG CALLBACK procedure(MMIOINFO *info, UINT message, LONG first, LONG se
         /* UTF-16 なら二つ目のバイトが 0 (名前の一つ目の文字はどれも ASCII)。 */
         put(name[1] == 0 ? " name=wide" : " name=");
         if (name[1] != 0) {
-            put((const char *)name);
+            put_name(name);
         }
     }
     end();
