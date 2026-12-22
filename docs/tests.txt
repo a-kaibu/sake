@@ -1480,6 +1480,9 @@ sake::guests menuradio::any_working_host_matches_windows
 sake::guests menuradio::the_default_host_matches_windows
 sake::guests menusep::any_working_host_matches_windows
 sake::guests menusep::the_default_host_matches_windows
+sake::guests menusplit::any_working_host_matches_windows
+sake::guests menusplit::the_default_host_matches_windows
+sake::guests menusplit_matches_japanese_windows
 sake::guests menustate::any_working_host_matches_windows
 sake::guests menustate::the_default_host_matches_windows
 sake::guests menuwide::any_working_host_matches_windows

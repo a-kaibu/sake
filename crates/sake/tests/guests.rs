@@ -82,6 +82,12 @@ fn menuquery_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("menuquery"), Ok(()));
 }
 
+/// 日本語の設定で 2 バイトの文字の途中までの入れ物へ読む名前。
+#[test]
+fn menusplit_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("menusplit"), Ok(()));
+}
+
 /// 日本語の設定で付けて読む、A と W のメニューの項目の名前。
 #[test]
 fn menuwide_matches_japanese_windows() {

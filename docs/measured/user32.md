@@ -288,6 +288,7 @@
 - 雛形: 版は 0 と 1 だけ。種類の 0x4 は 0x4000 (右寄せ) になる。持ち主が描く項目のデータは名前の番地で、古い形では名前が付かない。
   拡張の形の境は雛形の初めから数え、雛形の番地が 4 の倍数でなくても読める。
 - 日本語版 (808、932) でも同じ形で、名前だけがコードページで変わる: CP932 に無い é は e、€ は ?、サロゲートは単位ごとに ?。入れ物に入り切らない 2 バイトの文字は丸ごと書かない (guest/menuquery.ja-golden・menuwide.ja-golden)。
+- 拡張の形の、持ち主が描く項目の名前は、Windows Server 2025 では GetMenuItemInfo で読め、808 (10.0.26300) では空になる。sake は golden の Windows Server 2025 に合わせる。
 - GetMenuCheckMarkDimensions は 96 dpi で 0x000F000F。
 - どの関数も、プロセスで最初の GetSystemMetrics の準備をしない (guest/oncemenuitems・oncemark.golden)。
 

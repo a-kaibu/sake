@@ -90,7 +90,7 @@ impl Text {
     /// 文字列 `units` の長さ (単位の数) と、`capacity` 個の入れ物 (`None` なら限りなし) へ書くもの。
     ///
     /// # 契約
-    /// - 後: `length` は文字列の単位の数。`written` は [`fitting`] の数で、`bytes` はその単位と終わりの 0。入れ物が 0 個なら何も書かない @test(sake::guests menuwide::the_default_host_matches_windows) @test(sake::guests menuquery::the_default_host_matches_windows)
+    /// - 後: `length` は文字列の単位の数。`written` は [`fitting`] の数 (932 で 2 バイトの文字の途中になるなら [`whole`] の数) で、`bytes` はその単位と終わりの 0。入れ物が 0 個なら何も書かない @test(sake::guests menuwide::the_default_host_matches_windows) @test(sake::guests menuquery::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
     #[flux_rs::spec(fn(Self, &[u16], Option<usize>) -> Copied)]
@@ -101,7 +101,11 @@ impl Text {
             Text::Wide => units.len(),
             Text::Ansi(_) => bytes.len(),
         };
-        let Some(written) = fitting(length, capacity) else { return Copied { length, written: 0, bytes: Vec::new() } };
+        let Some(room) = fitting(length, capacity) else { return Copied { length, written: 0, bytes: Vec::new() } };
+        let written = match self {
+            Text::Ansi(CodePage::Japanese) if room < length => whole(&bytes, room),
+            Text::Wide | Text::Ansi(_) => room,
+        };
         bytes.truncate(written.saturating_mul(width));
         bytes.resize(bytes.len().saturating_add(width), 0);
         Copied { length, written, bytes }
@@ -122,6 +126,23 @@ const fn fitting(length: usize, capacity: Option<usize>) -> Option<usize> {
         Some(0) => None,
         Some(room) => Some(if length < room { length } else { room.saturating_sub(1) }),
     }
+}
+
+/// CP932 の文字列 `bytes` の初めの `room` バイトに、丸ごと入る文字のバイトの数。
+///
+/// # 契約
+/// - 後: `room` か、`room` が 2 バイトの文字の途中なら一つ少ない数 @kani(user_text_whole_characters) @test(sake::guests menusplit_matches_japanese_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (在るバイトだけを見る)
+#[flux_rs::spec(fn(&[u8], usize) -> usize)]
+fn whole(bytes: &[u8], room: usize) -> usize {
+    let mut at = 0_usize;
+    while at < room {
+        let step = if bytes.get(at).is_some_and(|&byte| cp932::is_lead(byte)) { 2 } else { 1 };
+        let Some(next) = at.checked_add(step).filter(|&next| next <= room) else { break };
+        at = next;
+    }
+    at
 }
 
 /// 入れ物へ書く文字列。

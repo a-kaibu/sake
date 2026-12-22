@@ -3385,6 +3385,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "menusplit"
+about = "2 バイトの文字の途中までの入れ物へメニューの項目の名前を読む GetMenuStringA・GetMenuItemInfoA を確かめるゲスト (`guest/menusplit.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "oncemenuitems"
 about = "プロセスで最初の GetSystemMetrics の準備を、メニューの項目の関数が済ませないかを確かめるゲスト (`guest/oncemenuitems.c`)。"
 golden = true

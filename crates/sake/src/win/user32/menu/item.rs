@@ -218,7 +218,10 @@ impl Label {
     ///
     /// # 契約
     /// - 後: `None` は `Null`、他は `Units` @test(only_system_items_have_unknown_names)
+    ///
+    /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
+    #[flux_rs::spec(fn(Option<Vec<u16>>) -> Label)]
     pub fn of(text: Option<Vec<u16>>) -> Label {
         text.map_or(Label::Null, Label::Units)
     }

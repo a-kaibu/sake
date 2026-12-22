@@ -2793,6 +2793,12 @@ kani = "menu_item_state_bits"
 domain = "受ける全ての種類と状態、絵、サブメニューの項目の数での GetMenuState の答え。項目の探し方は除く"
 
 [[check]]
+apis = ["user32!GetMenuStringA", "user32!GetMenuItemInfoA"]
+clauses = []
+kani = "user_text_whole_characters"
+domain = "任意の 5 バイトの CP932 の文字列を文字の境で切る所。変換とゲストへの書き込みを除く"
+
+[[check]]
 apis = ["user32!GetMenuStringA", "user32!GetMenuStringW", "user32!GetMenuItemInfoA", "user32!GetMenuItemInfoW"]
 clauses = []
 kani = "user_text_copies"

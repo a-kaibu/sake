@@ -530,6 +530,7 @@ user_system_class_atoms_differ	1	六つのシステムのクラス全ての組�
 user_system_command_kind	1	任意の u32 の wParam
 user_system_menu_items	5	u32 の全ての番号
 user_text_copies	1	fitting: 全ての usize の長さと入れ物の大きさ
+user_text_whole_characters	7	whole: 任意の 5 バイトと 5 までの大きさ
 user_timer_is_new_after_the_check	1	任意の時刻二つ
 user_timer_reply	1	user32 のタイマ
 user_tool_window	1	任意の様式と拡張の様式
