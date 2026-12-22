@@ -20,20 +20,20 @@ pub(super) fn threads_are_watched(ctx: &mut Ctx<'_, '_, Gdiplus>) -> Result<bool
     Ok(!win.notices(env, TlsReason::ThreadAttach)?.is_empty())
 }
 
-/// プロセスのヒープから `size` バイトのブロックを取る (GdipAlloc)。
+/// プロセスのヒープから `size` バイトのブロックを取る (GdipAlloc と絵の画素)。
 ///
 /// # 契約
 /// - 拒む: 取れなければ `None` (ヒープは前のまま)
-/// - 後: 8 バイトの境の、頼まれた大きさのブロックの先頭 @test(sake::guests gdippen::the_default_host_matches_windows)
+/// - 後: 8 バイトの境の、頼まれた大きさのブロックの先頭。`zeroed` なら中身は全て 0 @test(sake::guests gdippen::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 領域を足す途中で止まる
 ///
 /// 篩型で絞らない: 大きさはゲストの値でどの値でも
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, u32) -> Result<Option<u32>, End>)]
-pub(super) fn heap_alloc(ctx: &mut Ctx<'_, '_, Gdiplus>, size: u32) -> Result<Option<u32>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, u32, bool) -> Result<Option<u32>, End>)]
+pub(super) fn heap_alloc(ctx: &mut Ctx<'_, '_, Gdiplus>, size: u32, zeroed: bool) -> Result<Option<u32>, End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
-    heap::alloc_bytes(&mut Ctx::new(win, env, at), size, false)
+    heap::alloc_bytes(&mut Ctx::new(win, env, at), size, zeroed)
 }
 
 /// [`heap_alloc`] で取ったブロック `start` を返す。
