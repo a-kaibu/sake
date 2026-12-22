@@ -260,7 +260,7 @@ const fn widened(desc: [u32; 8]) -> Target {
 /// - 後: 並びの外は 0
 ///
 /// 篩型で絞らない: 番号はどの値でも (外は 0)
-#[flux_rs::spec(fn<const N>(&[u32], usize) -> [u32; _])]
+#[flux_rs::spec(fn(&[u32], usize) -> [u32; N])]
 fn slot<const N: usize>(words: &[u32], at: usize) -> [u32; N] {
     let start = at.saturating_mul(N).saturating_add(2);
     core::array::from_fn(|word| words.get(start.saturating_add(word)).copied().unwrap_or(0))
@@ -272,7 +272,7 @@ fn slot<const N: usize>(words: &[u32], at: usize) -> [u32; N] {
 /// - 後: 語の最後だけが下の 8 ビット
 ///
 /// 篩型で絞らない: 語はどの値でも (写すだけ)
-#[flux_rs::spec(fn<const N>([u32; _]) -> [u32; _])]
+#[flux_rs::spec(fn([u32; N]) -> [u32; N])]
 fn padded<const N: usize>(mut desc: [u32; N]) -> [u32; N] {
     if let Some(mask) = desc.last_mut() {
         *mask &= 0xFF;

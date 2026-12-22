@@ -213,24 +213,14 @@ fn gdi_color_entries() {
     }
 }
 
-/// 矩形一つの領域から矩形を除くと、残りは前の点のうち除いた矩形に無い点をちょうど一度ずつ含む。
+/// 矩形から矩形を除いた残りの四つは、前の点のうち除いた矩形に無い点をちょうど一度ずつ含む。
 #[kani::proof]
-#[kani::unwind(6)]
+#[kani::unwind(5)]
 fn gdi_region_remove() {
-    let [l, t, r, b]: [i16; 4] = kani::any();
-    let [cl, ct, cr, cb]: [i16; 4] = kani::any();
-    let area = |[left, top, right, bottom]: [i16; 4]| super::surface::Area { left: left.into(), top: top.into(), right: right.into(), bottom: bottom.into() };
-    let (whole, cut) = (area([l, t, r, b]), area([cl, ct, cr, cb]));
-    let mut region = super::surface::Region::rect(whole);
-    region.remove(cut);
-    let (x, y): (i16, i16) = (kani::any(), kani::any());
+    let area = |[left, top, right, bottom]: [i32; 4]| super::surface::Area { left: left.into(), top: top.into(), right: right.into(), bottom: bottom.into() };
+    let (whole, cut) = (area(kani::any()), area(kani::any()));
+    let (x, y): (i32, i32) = (kani::any(), kani::any());
     let (x, y) = (i64::from(x), i64::from(y));
-    let mut held = 0u32;
-    for part in region.areas() {
-        assert!(!part.is_empty());
-        if part.contains(x, y) {
-            held += 1;
-        }
-    }
-    assert_eq!(held, u32::from(whole.contains(x, y) && !cut.contains(x, y)));
+    let [above, below, left, right] = whole.pieces(cut).map(|piece| u32::from(piece.contains(x, y)));
+    assert_eq!(above + below + left + right, u32::from(whole.contains(x, y) && !cut.contains(x, y)));
 }

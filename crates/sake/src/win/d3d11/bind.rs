@@ -113,8 +113,13 @@ impl Dxgi {
     /// - 後: 重なる見え方の口の並び @test(sake::guests d3d11use::the_default_host_matches_windows)
     /// - 失敗: 何も変えない
     fn overlapping<F: Fn(Slot) -> bool>(&self, context: Id, view: &View, pick: F) -> Result<Vec<Slot>, End> {
-        let bound = self.pipeline(context)?.bound.iter();
-        Ok(bound.filter(|(slot, id)| pick(**slot) && self.view_of(**id).is_some_and(|other| other.overlaps(view))).map(|(slot, _)| *slot).collect())
+        let mut found = Vec::new();
+        for (slot, id) in &self.pipeline(context)?.bound {
+            if pick(*slot) && self.view_of(*id).is_some_and(|other| other.overlaps(view)) {
+                found.push(*slot);
+            }
+        }
+        Ok(found)
     }
 }
 
@@ -128,8 +133,12 @@ impl Dxgi {
 pub(in crate::win) fn unbind(ctx: &mut Ctx<'_, '_, Dxgi>, resource: Id) -> Result<(), End> {
     let dxgi = ctx.dll();
     let context = dxgi.kept(dxgi.device_of(resource)?)?;
-    let bound = dxgi.pipeline(context)?.bound.iter();
-    let slots: Vec<Slot> = bound.filter(|(_, id)| dxgi.view_of(**id).is_some_and(|view| view.resource == resource)).map(|(slot, _)| *slot).collect();
+    let mut slots = Vec::new();
+    for (slot, id) in &dxgi.pipeline(context)?.bound {
+        if dxgi.view_of(*id).is_some_and(|view| view.resource == resource) {
+            slots.push(*slot);
+        }
+    }
     slots.into_iter().try_for_each(|slot| attach(ctx, context, slot, None))
 }
 

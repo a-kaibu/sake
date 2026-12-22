@@ -172,7 +172,7 @@ gdi_outline_fits	1	任意の全体の大きさと出力先の大きさ。書く�
 gdi_outline_language	1	二つの既定のコードページ。932 は 0x411、1252 は 0x409
 gdi_outline_scaled	1	任意の符号付き 16 ビットの値・8 ビットの大きさと em の単位 0・256・1000・1024・2048。最も近い画素 (半分は上) で、0 の em は断ること。面の表の探索を除く
 gdi_rect_membership	6	GDI.RGN.RECT: 任意の i32 の対角二点と判定点。正規化後の半開区間と空判定。ハンドル操作を除く
-gdi_region_remove	6	端点が全 i16 の矩形二つと点
+gdi_region_remove	5	端点が全 i32 の矩形二つと点
 gdi_restore_index	1	RestoreDC の添字計算。任意の usize 深さと i32 引数。オブジェクト寿命と状態の書き換えを除く
 gdi_rop2_bit	1	GDI.ROP2.TRUTH / ZERO: rop2 のモード 0..16、任意の 32 ビット P,D と各出力ビット。描画処理を除く
 gdi_rop3_bit	10	GDI.ROP3.TRUTH: rop3 の全 256 番号、任意の 32 ビット P,S,D と各出力ビット。転送処理を除く

@@ -92,6 +92,7 @@
 
 mod calls;
 mod guards;
+mod loops;
 
 use crate::{Repo, Report, Rule};
 
@@ -316,6 +317,7 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
         guards::check(path, text, report);
         let lines: Vec<&str> = text.lines().collect();
         calls::check(path, text, report);
+        loops::check(path, &lines, report);
         for at in filtered_flat_maps(&lines) {
             report.add(path, at.saturating_add(1), "閉包の filter の後に閉包の flat_map を続けると Flux が ICE で止まる (for 文と if で書く)");
         }
@@ -615,6 +617,8 @@ pub(crate) const BREAKS: &[fn(&mut Repo)] = &[
     filter_then_map,
     filter_then_map_lines,
     filter_then_map_tuple,
+    loops::bound_filter_then_map,
+    loops::fallible_range,
     filter_values,
     filtered_flat_map,
     flattened_copy,

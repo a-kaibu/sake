@@ -416,7 +416,7 @@ pub(super) fn failed(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, out: u32, r
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (読むだけ)
-#[flux_rs::spec(fn<const N>(&mut Ctx<Dxgi>, &str, u32) -> Result<Option<[u32; _]>, End>)]
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, u32) -> Result<Option<[u32; N]>, End>)]
 pub(super) fn words<const N: usize>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, desc: u32) -> Result<Option<[u32; N]>, End> {
     if desc == 0 {
         return Ok(None);

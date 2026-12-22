@@ -24,6 +24,18 @@ const START: [u32; 4] = [0x6745_2301, 0xEFCD_AB89, 0x98BA_DCFE, 0x1032_5476];
 /// 区画のバイト数。
 const BLOCK: usize = 64;
 
+/// 入れ物の印。
+const CONTAINER: u32 = u32::from_le_bytes(*b"DXBC");
+
+/// 命令の区画の印。
+const PROGRAM: u32 = u32::from_le_bytes(*b"SHDR");
+
+/// 版 5 の命令の区画の印。
+const PROGRAM_5: u32 = u32::from_le_bytes(*b"SHEX");
+
+/// 入力の並びの区画の印。
+const INPUTS: u32 = u32::from_le_bytes(*b"ISGN");
+
 /// シェーダの段。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
@@ -204,34 +216,87 @@ fn inputs(chunk: &[u8]) -> Option<Vec<Input>> {
     Some(found)
 }
 
+/// 入れ物の `at` 番目の区画の、印と中身。
+///
+/// # 契約
+/// - 拒む: 区画が入れ物の外なら `None`
+/// - 後: 位置の表の `at` 番目の指す区画 @test(sake::guests d3d11shader::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (外は拒む)
+#[flux_rs::spec(fn(&[u8], usize) -> Option<(u32, &[u8])>)]
+fn chunk(bytes: &[u8], at: usize) -> Option<(u32, &[u8])> {
+    let start = place(bytes, at.checked_mul(4)?.checked_add(32)?)?;
+    let head = start.checked_add(8)?;
+    let body = bytes.get(head..head.checked_add(place(bytes, start.checked_add(4)?)?)?)?;
+    Some((word(bytes, start)?, body))
+}
+
+/// 入れ物の全ての区画の、印と中身。
+///
+/// # 契約
+/// - 拒む: 入れ物の外を指す区画が一つでもあれば `None`
+/// - 後: 位置の表の順の区画 @test(sake::guests d3d11shader::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&[u8]) -> Option<Vec<(u32, &[u8])>>)]
+fn chunks(bytes: &[u8]) -> Option<Vec<(u32, &[u8])>> {
+    let mut found = Vec::new();
+    for at in 0..place(bytes, 28)? {
+        found.push(chunk(bytes, at)?);
+    }
+    Some(found)
+}
+
+/// 印が `wanted` のどちらかの、最後の区画の中身。
+///
+/// # 契約
+/// - 拒む: その印の区画が無ければ `None`
+/// - 後: 並びの順で最後の区画 @test(sake::guests d3d11shader::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 印はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(&[(u32, &[u8])], (u32, u32)) -> Option<&[u8]>)]
+fn section<'a>(chunks: &[(u32, &'a [u8])], wanted: (u32, u32)) -> Option<&'a [u8]> {
+    for &(tag, found) in chunks.iter().rev() {
+        if tag == wanted.0 || tag == wanted.1 {
+            return Some(found);
+        }
+    }
+    None
+}
+
+/// 入れ物 `bytes` の印・大きさ・検査和が正しいか。
+///
+/// # 契約
+/// - 拒む: 先頭の語が足りなければ `None`
+/// - 後: 三つとも正しければ真 @test(sake::guests d3d11shader::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&[u8]) -> Option<bool>)]
+fn sealed(bytes: &[u8]) -> Option<bool> {
+    let known: [u32; 4] = [word(bytes, 4)?, word(bytes, 8)?, word(bytes, 12)?, word(bytes, 16)?];
+    let sum = checksum(bytes.get(20..)?)?;
+    Some(word(bytes, 0)? == CONTAINER && place(bytes, 24)? == bytes.len() && sum == known)
+}
+
 /// 入れ物 `bytes` を確かめて読む。
 ///
 /// # 契約
 /// - 拒む: 印・検査和・大きさが違うか、命令の区画が無ければ `None`
-/// - 後: 段と版と入力の並び @test(sake::guests d3d11shader::the_default_host_matches_windows)
+/// - 後: 段と版と入力の並び (同じ印の区画が並べば最後のもの) @test(sake::guests d3d11shader::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&[u8]) -> Option<Program>)]
 pub(super) fn parse(bytes: &[u8]) -> Option<Program> {
-    let body = bytes.get(20..)?;
-    let known: [u32; 4] = [word(bytes, 4)?, word(bytes, 8)?, word(bytes, 12)?, word(bytes, 16)?];
-    if bytes.get(..4)? != b"DXBC" || place(bytes, 24)? != bytes.len() || checksum(body)? != known {
+    if !sealed(bytes)? {
         return None;
     }
-    let mut version = None;
-    let mut signature = Vec::new();
-    for at in 0..place(bytes, 28)? {
-        let start = place(bytes, at.checked_mul(4)?.checked_add(32)?)?;
-        let head = start.checked_add(8)?;
-        let chunk = bytes.get(head..head.checked_add(place(bytes, start.checked_add(4)?)?)?)?;
-        match bytes.get(start..start.checked_add(4)?)? {
-            b"SHDR" | b"SHEX" => version = Some(word(chunk, 0)?),
-            b"ISGN" => signature = inputs(chunk)?,
-            _ => {}
-        }
-    }
-    let version = version?;
-    Some(Program { stage: stage(version >> 16)?, model: ((version >> 4) & 0xF, version & 0xF), inputs: signature })
+    let chunks = chunks(bytes)?;
+    let version = word(section(&chunks, (PROGRAM, PROGRAM_5))?, 0)?;
+    let inputs = match section(&chunks, (INPUTS, INPUTS)) {
+        Some(found) => inputs(found)?,
+        None => Vec::new(),
+    };
+    Some(Program { stage: stage(version >> 16)?, model: ((version >> 4) & 0xF, version & 0xF), inputs })
 }
 
 #[cfg(test)]

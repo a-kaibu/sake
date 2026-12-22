@@ -59,7 +59,7 @@ pub(super) const fn scissor([left, top, right, bottom]: [u32; 4]) -> bool {
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (読むだけ)
-#[flux_rs::spec(fn<const N>(&mut Ctx<Dxgi>, &str, u32, u32) -> Result<Vec<[u32; _]>, End>)]
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, u32, u32) -> Result<Vec<[u32; N]>, End>)]
 fn list<const N: usize>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, count: u32, at: u32) -> Result<Vec<[u32; N]>, End> {
     if count > MOST {
         return Err(unsupported(api, D3d11Case::ViewportCount));
@@ -83,7 +83,7 @@ fn list<const N: usize>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, count: u
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (書くだけ)
-#[flux_rs::spec(fn<const N>(&mut Ctx<Dxgi>, &str, &[[u32; _]], (u32, u32)) -> Result<Reply, End>)]
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, &[[u32; N]], (u32, u32)) -> Result<Reply, End>)]
 fn report<const N: usize>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, known: &[[u32; N]], (many, out): (u32, u32)) -> Result<Reply, End> {
     let count = u32::try_from(known.len()).map_err(|_| state("描く範囲の数"))?;
     if out == 0 {
