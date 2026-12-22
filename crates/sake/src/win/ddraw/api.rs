@@ -100,7 +100,7 @@ pub(super) use super::desc::{DESC_LEN, FORMAT_LEN, FX_LEN};
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(u32, u16, u16, [u8; 8]) -> [u8; 16])]
-pub(super) const fn guid(data1: u32, data2: u16, data3: u16, data4: [u8; 8]) -> [u8; 16] {
+pub(in crate::win) const fn guid(data1: u32, data2: u16, data3: u16, data4: [u8; 8]) -> [u8; 16] {
     let [a0, a1, a2, a3] = data1.to_le_bytes();
     let [b0, b1] = data2.to_le_bytes();
     let [c0, c1] = data3.to_le_bytes();

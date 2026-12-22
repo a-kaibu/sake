@@ -13,6 +13,8 @@ mod crt;
 pub(crate) mod ctx;
 pub mod ddraw;
 pub mod dsound;
+pub mod d3d11;
+pub mod dxgi;
 mod env;
 pub mod error;
 pub use self::env::Env;
@@ -366,6 +368,8 @@ pub struct Windows {
     /// DirectDraw のオブジェクト。
     ddraw: ddraw::Ddraw,
     dsound: dsound::Dsound,
+    /// dxgi と d3d11 の状態 (オブジェクトの表)。
+    dxgi: dxgi::Dxgi,
     /// kernel32 の状態。
     kernel32: kernel32::Kernel32,
     /// ole32 の状態。
@@ -593,6 +597,7 @@ impl Windows {
             winmm: winmm::Winmm::new(speakers),
             ddraw: ddraw::Ddraw::default(),
             dsound: dsound::Dsound::default(),
+            dxgi: dxgi::Dxgi::default(),
             kernel32: kernel32::Kernel32::new(),
             ole32: ole32::Ole32::default(),
             oleaut32: oleaut32::Oleaut32::default(),

@@ -14,6 +14,8 @@ pub use super::user32::cases::User32Case;
 pub use super::gdi32::cases::Gdi32Case;
 pub use super::ddraw::cases::DdrawCase;
 pub use super::dsound::cases::DsoundCase;
+pub use super::d3d11::cases::D3d11Case;
+pub use super::dxgi::cases::DxgiCase;
 pub use super::winmm::cases::WinmmCase;
 pub use super::advapi32::cases::Advapi32Case;
 pub use super::ole32::cases::Ole32Case;
@@ -102,6 +104,10 @@ pub enum Case {
     Ddraw(DdrawCase),
     /// dsound の使い方。
     Dsound(DsoundCase),
+    /// d3d11 の使い方。
+    D3d11(D3d11Case),
+    /// dxgi の使い方。
+    Dxgi(DxgiCase),
     /// winmm の使い方。
     Winmm(WinmmCase),
     /// advapi32 の使い方。

@@ -2633,3 +2633,33 @@ golden = true
 name = "screendev"
 about = "装置名を渡す画面の設定と登録の設定 (EnumDisplaySettingsA) のゲスト (`guest/screendev.c`、体験版 35b2 の Unity)。"
 golden = true
+
+[[guest]]
+name = "dxgifirst"
+about = "DXGI の工場・アダプタ・出力の縦断シナリオのゲスト (`guest/dxgifirst.c`、体験版 35b2 の Unity)。"
+golden = true
+
+[[guest]]
+name = "d3d11device"
+about = "Direct3D 11 の装置を作って能力を調べる縦断シナリオのゲスト (`guest/d3d11device.c`、体験版 35b2 の Unity)。"
+golden = true
+
+[[guest]]
+name = "d3d11make"
+about = "Direct3D 11 の資源・見え方・状態を作るゲスト (`guest/d3d11make.c`、体験版 35b2 の Unity)。"
+golden = true
+
+[[guest]]
+name = "d3d11use"
+about = "Direct3D 11 の文脈で資源を写し、塗り、結び付けるゲスト (`guest/d3d11use.c`、体験版 35b2 の Unity)。"
+golden = true
+
+[[guest]]
+name = "d3d11shader"
+about = "Direct3D 11 のシェーダと頂点の並びを作るゲスト (`guest/d3d11shader.c`、体験版 35b2 の Unity)。"
+golden = true
+
+[[guest]]
+name = "d3d11swap"
+about = "ウィンドウの画面へ出す鎖のゲスト (`guest/d3d11swap.c`、体験版 35b2 の Unity)。"
+golden = true

@@ -38,7 +38,7 @@ mod relocate;
 mod marks;
 mod volume;
 pub(super) mod memory;
-pub(super) mod memstatus;
+pub(in crate::win) mod memstatus;
 pub(super) mod message;
 pub mod muldiv;
 pub mod inifile;

@@ -74,7 +74,7 @@ const fn default_of(flags: u32) -> Option<Default> {
 ///
 /// # 契約
 /// - 後: (0, 0) から画面の大きさまで @test(the_monitors_scenario_translated_matches_windows)
-pub(super) const fn screen() -> Rect {
+pub(in crate::win) const fn screen() -> Rect {
     Rect { left: 0, top: 0, right: SCREEN.x, bottom: SCREEN.y }
 }
 
