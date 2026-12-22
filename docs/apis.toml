@@ -11853,6 +11853,27 @@ verified = ["krkrboot.golden: compare.same, compare.terminated, compare.ignoreca
 
 [[api]]
 module = "kernel32"
+name = "ConvertFiberToThread"
+contract = "今のファイバーの記録を放してスレッドに戻し、スレッド環境の 0x10 を 0 にして TRUE。スタックと FLS の値はスレッドに残る。ファイバーでなければ ERROR_ALREADY_THREAD で FALSE。"
+unsupported = []
+verified = ["fiber.golden: thread.to_thread, convert.back, convert.back.fiber_data, convert.back.again"]
+
+[[api]]
+module = "kernel32"
+name = "ConvertThreadToFiber"
+contract = "フラグ 0 の ConvertThreadToFiberEx と同じ。"
+unsupported = []
+verified = ["fiber.golden: thread.fiber_data, convert, convert.current, convert.data, convert.again, convert.again.data, convert.float"]
+
+[[api]]
+module = "kernel32"
+name = "ConvertThreadToFiberEx"
+contract = "今のスレッドをファイバーにして記録の番地 (先頭が引数) を返し、スレッド環境の 0x10 にも置く。最後のエラーは変えない。FIBER_FLAG_FLOAT_SWITCH の他のフラグは ERROR_INVALID_PARAMETER、もうファイバーなら ERROR_ALREADY_FIBER で 0。"
+unsupported = []
+verified = ["fiber.golden: thread.convert.flags2, thread.convert.flags80000000, float.home.home, float.both.home"]
+
+[[api]]
+module = "kernel32"
 name = "CopyFileA"
 contract = "ファイルの中身を写して TRUE を返し、最後のエラーは 0。先が在れば、bFailIfExists なら ERROR_FILE_EXISTS で FALSE、でなければ中身を置き換える (先を開いたハンドルはそのまま新しい中身を読む)。同じファイル (大文字と小文字だけ違う名前も) へは bFailIfExists なら ERROR_FILE_EXISTS、でなければ ERROR_SHARING_VIOLATION。元が無ければ ERROR_FILE_NOT_FOUND、途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND、元か先がディレクトリなら ERROR_ACCESS_DENIED、元を読みを許さずに開いているか、先を読みか書きを許さずに開いていれば ERROR_SHARING_VIOLATION で FALSE (先は作らない)。元か在った先が FILE_ATTRIBUTE_TEMPORARY なら先もそれを持つ。写した先は元の属性と ARCHIVE と在った先の属性を持ち、bFailIfExists でなく在った先が読み取り専用・隠し・システムなら ERROR_ACCESS_DENIED で写さない。ファイルを裏にする写像が残るファイルへは写さず ERROR_USER_MAPPED_FILE で FALSE。写す範囲に錠があれば ERROR_LOCK_VIOLATION で FALSE とし、写し先は残らない (在ったものも消える)。"
 unsupported = [
@@ -11889,6 +11910,20 @@ name = "CreateEventA"
 contract = "イベント。同じ名前があればそのイベントの新しいハンドルで最後のエラーは ERROR_ALREADY_EXISTS (手動か自動と初めの状態は見ない)。無ければ手動か自動の、初めの状態のイベントを作って最後のエラーを 0 にする。手動リセットは通知が残り、自動リセットは待機が一つ満たされると戻る。資源の不足は NULL と ERROR_NO_SYSTEM_RESOURCES。"
 unsupported = ["Kernel32Case::SecurityAttributesGiven", "Kernel32Case::UnreadableName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::NameWithBackslash"]
 verified = ["headless.golden: event.ok, wait.event, wait.event.again", "dsound.golden: clv-againerr, clv-againwait, clv-reopenerr"]
+
+[[api]]
+module = "kernel32"
+name = "CreateFiber"
+contract = "確定する大きさだけを頼む CreateFiberEx と同じ (フラグは 0)。"
+unsupported = []
+verified = ["fiber.golden: create, create.data, create.current, plain.180000"]
+
+[[api]]
+module = "kernel32"
+name = "CreateFiberEx"
+contract = "スタックと記録を取り、最初の切り替えで関数から始まるファイバーを作って記録の番地を返す。スタックの大きさの決め方は CreateThread と同じで、0 は実行ファイルのヘッダの値。知らないフラグは ERROR_INVALID_PARAMETER、大きすぎる予約は ERROR_INVALID_ADDRESS か ERROR_INVALID_PARAMETER で 0。関数が受け取る引数は作ったときの値 (記録の先頭を書き換えても変わらない)。"
+unsupported = []
+verified = ["fiber.golden: inside.parameter, inside.stack, size.0.0, size.1000.20000, size.0.12345, size.30000.20000, size.0.200000, size.180000.0, size.0.7fff0000, size.0.ffffffff, flags.2, flags.10000"]
 
 [[api]]
 module = "kernel32"
@@ -11998,6 +12033,13 @@ name = "DeleteCriticalSection"
 contract = "待つスレッドの無いセクションを削除し、スレッドが待ったときに置いた記録があれば記録をつなぐ列から外して置き場へ返し、構造の欄を全て 0 にする。呼んだスレッドが持っていても、他のスレッドが持っていても削除できる。値を返さない。"
 unsupported = ["Kernel32Case::UninitializedCriticalSection", "Kernel32Case::DeleteWaitedCriticalSection"]
 verified = ["critsec.golden: deleted.debug_info, deleted.lock_count, deleted.recursion_count, deleted.owning_thread, deleted.lock_semaphore, deleted.spin_count", "csreinit.golden: (deleted.elsewhere の全ての行)"]
+
+[[api]]
+module = "kernel32"
+name = "DeleteFiber"
+contract = "今のファイバーなら、スレッドを終了コード 1 で終える。他は、ファイバーの FLS の後始末を呼んだスレッドの上で呼んでから、スタックと記録を放す。最後のエラーは変えない。"
+unsupported = ["Kernel32Case::FiberElsewhere", "Kernel32Case::FiberUnknown"]
+verified = ["fiber.golden: delete, delete.home_fls, end.deletes_itself, end.deletes_home"]
 
 [[api]]
 module = "kernel32"
@@ -12192,9 +12234,9 @@ verified = ["fls.golden: alloc.first, alloc.second, alloc.reused, capacity.count
 [[api]]
 module = "kernel32"
 name = "FlsFree"
-contract = "使っていない番号・範囲の外は ERROR_INVALID_PARAMETER で FALSE。使っていれば放し、全てのスレッドのその番号の値を消し、後始末の関数があれば 0 でない値ごとに呼んだスレッドの上で呼んでから TRUE。"
+contract = "使っていない番号・範囲の外は ERROR_INVALID_PARAMETER で FALSE。使っていれば放し、全てのスレッドのその番号の値を消し、後始末の関数があれば 0 でない値ごとに、欄 (スレッドかファイバーが最初に値を置いたときにできる) を作った順に、呼んだスレッドの上で呼んでから TRUE。"
 unsupported = ["Kernel32Case::FlsIndexZero"]
-verified = ["fls.golden: free.first, free.first.cleanup, free.again, free.zero_value, free.no_callback, free.outside, free.out_of_indexes, thread.free.cleanup"]
+verified = ["fls.golden: free.first, free.first.cleanup, free.again, free.zero_value, free.no_callback, free.outside, free.out_of_indexes, thread.free.cleanup", "fiber.golden: fls.free, order.free"]
 
 [[api]]
 module = "kernel32"
@@ -13067,6 +13109,13 @@ verified = ["cpufeature.golden: pf.0x00000000, pf.0x00000002, pf.0x00000009, pf.
 
 [[api]]
 module = "kernel32"
+name = "IsThreadAFiber"
+contract = "今のスレッドがファイバーなら TRUE、他は FALSE。最後のエラーは変えない。"
+unsupported = []
+verified = ["fiber.golden: thread.is_fiber, convert.is_fiber, convert.back.is_fiber, inside.is_fiber"]
+
+[[api]]
+module = "kernel32"
 name = "IsValidCodePage"
 contract = "測ったコードページの番号の答え: 既定の名前 (0..3)・1200・1201・51932・65535・12345 は FALSE、37・437・850・874・932・936・949・950・1250..1258・1361・10000・20127・20932・28591・50220・54936・65000・65001 は TRUE。最後のエラーは変えない。"
 unsupported = ["Kernel32Case::UnmeasuredCodePage"]
@@ -13611,6 +13660,13 @@ name = "Sleep"
 contract = "0 は直ぐに戻る。INFINITE は戻らない。他は今からその時間の後まで呼んだスレッドを止める。"
 unsupported = []
 verified = ["semaphore.golden: woken.before, release.thread"]
+
+[[api]]
+module = "kernel32"
+name = "SwitchToFiber"
+contract = "今のファイバーを眠らせ、渡したファイバーを続ける。レジスタ・スタックの範囲・例外の登録・FLS の値はファイバーごと、最後のエラーと TLS はスレッドのもの。x87 と SSE の制御の値は FIBER_FLAG_FLOAT_SWITCH で作ったファイバーだけが持ち、続けるときに戻す。今のファイバー自身なら何もしない。ファイバーの関数が戻ればスレッドは終了コード 0 で終わる。別のスレッドで続けてもよい。ファイバーでないスレッドは、スレッド環境の 0x10 の値 + 0xB8 への書き込みのアクセス違反。"
+unsupported = ["Kernel32Case::FiberElsewhere", "Kernel32Case::FiberUnknown"]
+verified = ["fiber.golden: inside.error, inside.data, inside.tls, inside.fls, inside.raise.code, home.error, home.fls, home.head_same, home.current, home.stack.back, inside.again.error, inside.again.fls, self, float.none.start, float.none.home, float.fiber.start, float.fiber.home, end.returns, travel.moved, travel.fls, travel.tls, thread.switch, never.switch", "fiberproc.golden: nested.other, nested.home, crossed.home, crossed.other"]
 
 [[api]]
 module = "kernel32"
