@@ -193,6 +193,11 @@
 - 手動・自動のイベントを非通知にして TRUE。既に非通知でも TRUE。最後のエラーは変えない (SetEvent も同じ)。
 - 閉じたハンドルと mutex のハンドルは FALSE と ERROR_INVALID_HANDLE。
 
+## ファイルでない番号への ReadFile・WriteFile・SetEndOfFile (guest/filepseudo.golden、CI の Windows、2026-12-22、体験版 2037)
+
+- 疑似ハンドル (現在のプロセスの 0xFFFFFFFF・現在のスレッドの 0xFFFFFFFE) と NULL は、どれも FALSE で ERROR_INVALID_HANDLE。
+- ReadFile と WriteFile は、大きさが 0 でもバッファが NULL でも同じ答えで、数えた大きさへ 0 を書き、バッファには触れない。
+
 ## SetEndOfFile (guest/setend.golden、808、2026-12-20)
 
 - 長さを今の位置にする: 縮める (10 バイトを位置 4 で 4 に)、同じ長さ、伸ばす (位置 0x20 で 0x20 に、増えたバイトは 0) のどれも TRUE で、位置は動かさず、最後のエラーは変えない。

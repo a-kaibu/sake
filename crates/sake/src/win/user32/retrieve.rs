@@ -221,7 +221,11 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
         let wake = super::msg::queue(ctx.dll_mut(), thread)?.wake;
         let deadline = ctx.dll().next_due(thread, fresh.filter).map_or(Deadline::Never, Deadline::At);
         match or_limit(ctx.env().kernel.wait(thread, &[wake], WaitMode::Any, deadline, Interruptible::No))? {
-            Ok(WaitStart::Blocked) => return Ok(Reply::Block(Pending::Message { out: fresh.out, filter: fresh.filter })),
+            Ok(WaitStart::Blocked) => {
+                // 待つと、MsgWaitForMultipleObjects の残した列の合図は取られる (guest/msgwaitall.golden の stale.get)。
+                super::msg::queue(ctx.dll_mut(), thread)?.lit = false;
+                return Ok(Reply::Block(Pending::Message { out: fresh.out, filter: fresh.filter }));
+            }
             Ok(WaitStart::Done(_)) => {}
             Err(resource) => return Err(End::Limit(resource)),
         }

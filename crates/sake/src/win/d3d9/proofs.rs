@@ -173,10 +173,10 @@ fn d3d9_primitive_corners() {
     }
 }
 
-/// 一番下の旗だけが答えを決める。
+/// 場面の中だけ断る。
 #[kani::proof]
 #[kani::unwind(1)]
 fn d3d9_dialog_answers() {
-    let flags: u32 = kani::any();
-    assert_eq!(dialog_answer(flags), if flags % 2 == 1 { 0 } else { 0x8876_086C });
+    let scene: bool = kani::any();
+    assert_eq!(dialog_answer(scene), if scene { 0x8876_086C } else { 0 });
 }

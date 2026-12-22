@@ -11,6 +11,7 @@
  * - two.*: 二つの対象の片方だけと、両方。
  * - sent.*: 別のスレッドが SendMessageA している間 (対象はシグナル)。
  * - any.*: 0x4BF で「どれか」を待つ。
+ * - stale.*: 対象の揃わないまま期限の切れた「全て」の待ちの後の、次の待ち・WaitMessage・GetMessageA。
  * 各行は答えと、前に 1234 にした最後のエラー。時間は書かない。
  *
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
@@ -21,11 +22,13 @@
 IMPORT DWORD WINAPI MsgWaitForMultipleObjects(DWORD count, const HANDLE *handles, BOOL all, DWORD millis, DWORD mask);
 IMPORT BOOL WINAPI ResetEvent(HANDLE event);
 IMPORT void WINAPI Sleep(DWORD ms);
+IMPORT BOOL WINAPI WaitMessage(void);
 
 #define MARK 1234u
 #define WM_APP 0x8000u
 #define QS_ALLINPUT 0x04FFu
 #define QS_PAL 0x04BFu
+#define QS_KEY 0x0001u
 
 #define STEP_SIGNAL 1u
 #define STEP_POST 2u
@@ -97,6 +100,64 @@ static void finish(HANDLE thread) {
     CloseHandle(thread);
     ResetEvent(manual);
     drain();
+}
+
+/* 投函があって対象の揃わない「全て」の待ちの期限を切らせてから、列を空にする。 */
+static void stale(void) {
+    HANDLE pair[2];
+    pair[0] = manual;
+    pair[1] = automatic;
+    PostMessageA(win, WM_APP, 0, 0);
+    wait("stale", 2, pair, TRUE, 0, QS_PAL);
+    drain();
+}
+
+/* 残った合図と次の待ち。 */
+static void stales(void) {
+    HANDLE thread;
+    MSG m;
+    stale();
+    wait("stale.any", 1, &manual, FALSE, 0, QS_PAL);
+    wait("stale.any.again", 1, &manual, FALSE, 0, QS_PAL);
+
+    stale();
+    SetEvent(manual);
+    wait("stale.object", 1, &manual, FALSE, 0, QS_PAL);
+    ResetEvent(manual);
+    wait("stale.object.after", 1, &manual, FALSE, 0, QS_PAL);
+    wait("stale.object.again", 1, &manual, FALSE, 0, QS_PAL);
+
+    stale();
+    PostMessageA(win, WM_APP, 0, 0);
+    wait("stale.post", 1, &manual, FALSE, 0, QS_PAL);
+    drain();
+    wait("stale.post.after", 1, &manual, FALSE, 0, QS_PAL);
+    wait("stale.post.again", 1, &manual, FALSE, 0, QS_PAL);
+
+    stale();
+    wait("stale.key", 1, &manual, FALSE, 0, QS_KEY);
+    wait("stale.key.again", 1, &manual, FALSE, 0, QS_KEY);
+
+    stale();
+    thread = start(STEP_POST);
+    SetLastError(MARK);
+    row("stale.message", (DWORD)WaitMessage());
+    row("stale.message.peek", (DWORD)PeekMessageA(&m, NULL, 0, 0, PM_REMOVE));
+    finish(thread);
+    wait("stale.message.after", 1, &manual, FALSE, 0, QS_PAL);
+
+    stale();
+    thread = start(STEP_POST);
+    SetLastError(MARK);
+    row("stale.get", (DWORD)GetMessageA(&m, NULL, 0, 0));
+    finish(thread);
+    wait("stale.get.after", 1, &manual, FALSE, 0, QS_PAL);
+
+    stale();
+    PostMessageA(win, WM_APP, 0, 0);
+    row("stale.ready", (DWORD)GetMessageA(&m, NULL, 0, 0));
+    wait("stale.ready.after", 1, &manual, FALSE, 0, QS_PAL);
+    wait("stale.ready.again", 1, &manual, FALSE, 0, QS_PAL);
 }
 
 void entry(void) {
@@ -204,6 +265,7 @@ void entry(void) {
     wait("any.timer", 1, &manual, FALSE, 5000, QS_PAL);
     KillTimer(win, 10);
     drain();
+    stales();
     put("msgwaitall: end\r\n");
     ExitProcess(42);
 }

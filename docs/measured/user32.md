@@ -74,11 +74,22 @@
 - 「新しい入力」は、最後に選び方の無い (hwnd が NULL で番号の範囲が無い) PeekMessageA をした後に入ったもの。取り除かない PeekMessageA でも消える (post.peeked)。MsgWaitForMultipleObjects 自身は消さない (post.again)。QS_KEY だけを待つと投函は数えない (post.keyonly)。
 - 新しい入力は、シグナルの対象より先に WAIT_OBJECT_0 + nCount になる (event.both)。入力が無ければシグナルの対象の位置 (event.only)。
 - fWaitAll が TRUE なら、全ての対象がシグナルで、かつ新しい入力があるときだけ WAIT_OBJECT_0 (all.both)。片方だけなら期限切れ (all.signal・all.message)。
-- 別のスレッドから送られて手続きへまだ渡していないメッセージは、待つ種類に関わらず (QS_POSTMESSAGE だけでも) WAIT_OBJECT_0 + nCount で、PeekMessageA が手続きへ渡すまで続く (sent.first・sent.again・sent.postonly・sent.peek)。
+- 別のスレッドから送られて手続きへまだ渡していないメッセージは、待つ種類が QS_SENDMESSAGE を含めば WAIT_OBJECT_0 + nCount で、PeekMessageA が手続きへ渡すまで続く (sent.first・sent.again・sent.peek)。QS_POSTMESSAGE だけの sent.postonly も同じ答えなのは、前の all.message の残した合図のため (下の節)。
 - Inno Setup の起動役の待つ種類 0xFF (QS_ALLINPUT から QS_ALLPOSTMESSAGE と QS_RAWINPUT を除く) でも、投函・覗いた後・タイマは QS_ALLINPUT と同じ (ff.*)。KillTimer はまだ取り出していない WM_TIMER も消す (ff.timer の後の drain に WM_TIMER が無い)。
 - タイマの期限が来ると WAIT_OBJECT_0 + nCount (timer.fire)。NULL のハンドルは ERROR_INVALID_HANDLE で WAIT_FAILED。他は最後のエラーを変えない。
-- 測っていないもの (sake は断る): 他の待つ種類、選び方のある PeekMessageA・GetMessageA の後に残る入力、描き直しの要るウィンドウのある QS_PAINT、待ちの要る fWaitAll、mutex。
+- 測っていないもの (sake は断る): 他の待つ種類、選び方のある PeekMessageA・GetMessageA の後に残る入力、描き直しの要るウィンドウのある QS_PAINT、mutex。
 - 1 回目の版 (送り手のスレッドの準備を待たずに 5 秒待つ) は、スレッドを作った直後に新しい入力の無いまま 1 で解けた。golden は、送り手が準備の合図を立ててから 200 ミリ秒置いて待つ。
+
+## 全てを待つ MsgWaitForMultipleObjects (guest/msgwaitall.golden、CI の Windows、2026-12-22、体験版 2037)
+
+- 全ての対象がシグナルで新しい入力もあるときに解ける。どちらが先に揃っても、対象の後の投函・投函の後の対象・タイマの期限でも解ける (block.*)。対象が無ければ入力だけを待つ (now.none.*)。
+- 期限が切れれば自動のイベントを取らない (two.one.kept)。解ければ取る (taken.left・two.both.left)。
+- 新しい入力があって対象の揃わないまま期限が切れると、列の合図が立ったまま残る。PeekMessageA で列を空にしても消えず、後の fWaitAll の待ちを、入力の無いまま対象だけで一度解く (late.signal)。一つを待つ待ちも一度だけ WAIT_OBJECT_0 + nCount で解き (stale.any)、シグナルの対象が先に選ばれれば合図は残る (stale.object)。新しい入力でその場で答える待ちは合図を使わない (stale.post・stale.ready)。
+- 0x4BF (QS_ALLINPUT から QS_SENDMESSAGE を除いたもの) は、別のスレッドの SendMessageA を数えない (sent.all・sent.any)。
+
+## 枠のあるウィンドウの SW_SHOWNORMAL (guest/shownormal.golden、体験版 2037)
+
+- 隠れたメニューの行の無い枠のあるウィンドウへの SW_SHOWNORMAL は、SW_SHOW と同じ列を送って前面に出す。見えるウィンドウへの SW_SHOWNORMAL は WM_SHOWWINDOW を送らない。
 
 ## RichEdit 1.0 (riched32) のコントロール (guest/richedit.golden、808、2026-12-20)
 

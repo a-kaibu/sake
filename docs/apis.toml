@@ -454,7 +454,7 @@ verified = ["d3d9draw.golden: cover.half, cover.whole, cover.near, cover.fine, c
 [[api]]
 module = "d3d9"
 name = "IDirect3DDevice9::DrawPrimitiveUP"
-contract = "ゲストのメモリの頂点を、画面の座標と一つか二つの色と座標一組 (FVF 0x144 と 0x1C4) として DrawPrimitive と同じ規則で描いて D3D_OK。並びは三角形・帯・扇。アルファの試験 (GREATEREQUAL) が効いていれば、8 ビットにした元のアルファが参照の値より小さい画素は描かない。鏡面の状態が効いていれば、テクスチャに頂点の色を掛けた後で二つ目の色を足し、255 で止めてから混ぜる。描いた後の頂点の流れの 0 番は無い。個数 0 は何も描かない。"
+contract = "ゲストのメモリの頂点を、画面の座標と一つか二つの色と座標一組 (FVF 0x144 と 0x1C4) として DrawPrimitive と同じ規則で描いて D3D_OK。並びは三角形・帯・扇。アルファの試験 (GREATEREQUAL) が効いていれば、8 ビットへ丸める前の元のアルファが、参照の値を 255 で割った値より小さい画素は描かない。鏡面の状態が効いていれば、テクスチャに頂点の色を掛けた後で二つ目の色を足し、255 で止めてから混ぜる。描いた後の頂点の流れの 0 番は無い。個数 0 は何も描かない。"
 unsupported = ["D3d9Case::DrawPrimitiveKind", "D3d9Case::DrawState", "D3d9Case::DrawTexture", "D3d9Case::DrawVertex", "D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface", "D3d9Case::NotTexture", "D3d9Case::UnreadableArgs"]
 verified = ["d3d9frame.golden: draw.trial, draw.gray, draw.specular, draw.specular.off, draw.add, stream, stream.null, stream.offset, stream.stride, up.zero, up.outside", "d3d9pal.golden: draw.whole, draw.part, draw.past, draw.larger, draw.opaque, draw.half, draw.half.faded, draw.least, draw.untested"]
 
@@ -615,7 +615,7 @@ verified = ["d3d9init.golden: dev.refs, dev.release, float.released"]
 [[api]]
 module = "d3d9"
 name = "IDirect3DDevice9::SetDialogBoxMode"
-contract = "裏の面を Lock できる旗で作った装置なら D3D_OK、他は D3DERR_INVALIDCALL。窓の装置の画面には GDI のダイアログがいつも出るので、画素は変わらない。"
+contract = "場面の外なら D3D_OK、場面の中なら D3DERR_INVALIDCALL。裏の面の形式・表への出し方・Lock できる旗には依らない。窓の装置の画面には GDI のダイアログがいつも出るので、画素は変わらない。"
 unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject"]
 verified = ["d3d9pal.golden: dialog.on, dialog.off, dialog.on.again, dialog.any, dialog.scene"]
 
@@ -9876,9 +9876,9 @@ verified = ["movewin.golden: move, move.again, move.other, rects", "fullwin.gold
 [[api]]
 module = "user32"
 name = "MsgWaitForMultipleObjects"
-contract = "別のスレッドから送られて手続きへまだ渡していないメッセージがあれば、待つ種類に関わらず WAIT_OBJECT_0 + nCount。最後の選び方の無い PeekMessageA の後に入った待つ種類の入力 (投函・入力・期限の来たタイマ) があれば、シグナルの対象より先に WAIT_OBJECT_0 + nCount (MsgWaitForMultipleObjects 自身は印を消さない)。fWaitAll が FALSE なら次にシグナルの対象の最も前の位置。TRUE なら全ての対象がシグナルで新しい入力もあるときだけ WAIT_OBJECT_0 (どちらが先に揃っても良く、対象が無ければ入力だけを待つ)。期限が来れば WAIT_TIMEOUT。無いハンドルは ERROR_INVALID_HANDLE で WAIT_FAILED。他は最後のエラーを変えない。"
+contract = "待つ種類が QS_SENDMESSAGE を含み、別のスレッドから送られて手続きへまだ渡していないメッセージがあれば WAIT_OBJECT_0 + nCount。最後の選び方の無い PeekMessageA の後に入った待つ種類の入力 (投函・入力・期限の来たタイマ) があれば、シグナルの対象より先に WAIT_OBJECT_0 + nCount (MsgWaitForMultipleObjects 自身は印を消さない)。fWaitAll が FALSE なら次にシグナルの対象の最も前の位置。TRUE なら全ての対象がシグナルで新しい入力もあるときだけ WAIT_OBJECT_0 (どちらが先に揃っても良く、対象が無ければ入力だけを待つ)。新しい入力があって対象の揃わないまま期限が切れると列の合図が残り、入力を取り出しても消えず、後の待ちを一度だけ入力があるときと同じに解く。期限が来れば WAIT_TIMEOUT。無いハンドルは ERROR_INVALID_HANDLE で WAIT_FAILED。他は最後のエラーを変えない。"
 unsupported = ["User32Case::UnmeasuredWakeMask", "User32Case::TooManyWaitObjects", "User32Case::UnreadableWaitHandles", "User32Case::MsgWaitMutex", "User32Case::MsgWaitSection", "User32Case::DuplicateWaitObject", "User32Case::PaintWake", "User32Case::UnmeasuredWakeAfterFilteredRetrieve"]
-verified = ["msgwait.golden: empty.0, empty.10, post.new, post.again, post.keyonly, post.peeked, post.drained, event.both, event.message, event.none, event.only, all.signal, all.both, all.message, sent.first, sent.again, sent.postonly, sent.peek, sent.exit, timer.fire, ff.empty, ff.post, ff.peeked, ff.timer, null.one", "msgwaitall.golden: now.none.quiet, now.none.post, now.none.again, block.signal, block.signal.again, block.post, block.signal.post, block.post.signal, block.timer, thread.exit, thread.over, late.input, late.signal, late.signal.kept, taken.wait, taken.left, two.one, two.one.kept, two.both, two.both.left, sent.all, sent.any, any.quiet, any.post, any.peeked, any.signal, any.timer"]
+verified = ["msgwait.golden: empty.0, empty.10, post.new, post.again, post.keyonly, post.peeked, post.drained, event.both, event.message, event.none, event.only, all.signal, all.both, all.message, sent.first, sent.again, sent.postonly, sent.peek, sent.exit, timer.fire, ff.empty, ff.post, ff.peeked, ff.timer, null.one", "msgwaitall.golden: now.none.quiet, now.none.post, now.none.again, block.signal, block.signal.again, block.post, block.signal.post, block.post.signal, block.timer, thread.exit, thread.over, late.input, late.signal, late.signal.kept, taken.wait, taken.left, two.one, two.one.kept, two.both, two.both.left, sent.all, sent.any, any.quiet, any.post, any.peeked, any.signal, any.timer, stale, stale.any, stale.any.again, stale.object, stale.object.after, stale.object.again, stale.post, stale.post.after, stale.post.again, stale.key, stale.key.again, stale.message, stale.message.peek, stale.message.after, stale.get, stale.get.after, stale.ready, stale.ready.after, stale.ready.again"]
 
 [[api]]
 module = "user32"

@@ -17,6 +17,8 @@ pub struct Queue {
     quit: Option<u32>,
     /// 最後に確かめた後で入った入力の種類 (MsgWaitForMultipleObjects が見る)。
     pub changes: Changes,
+    /// MsgWaitForMultipleObjects の「全て」の待ちが、対象の揃わないまま残した列の合図 ([`super::msgwait`])。
+    pub lit: bool,
     /// 列に何か入ったことを、待っている GetMessageA へ知らせる資源。
     pub wake: ObjectId,
     /// 入力のメッセージ (届いた順)。
@@ -51,6 +53,7 @@ impl Queue {
             posted: VecDeque::new(),
             quit: None,
             changes: Changes::new(),
+            lit: false,
             wake,
             input: VecDeque::new(),
             incoming: VecDeque::new(),

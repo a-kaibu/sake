@@ -2,14 +2,17 @@
 //! 列を空にしては `MsgWaitForMultipleObjects(1, &process, FALSE, INFINITE, QS_ALLINPUT)` で子の終わりか新しい入力を待つ。
 //!
 //! Windows 実機 (guest/msgwait.golden) で測った規則:
-//! - 別のスレッドから送られて手続きへまだ渡していないメッセージがあれば、待つ種類に関わらず WAIT_OBJECT_0 + nCount
-//!   (sent.first・sent.again・sent.postonly)。
+//! - 待つ種類が QS_SENDMESSAGE を含み、別のスレッドから送られて手続きへまだ渡していないメッセージがあれば WAIT_OBJECT_0 + nCount
+//!   (sent.first・sent.again)。含まなければ数えない (guest/msgwaitall.golden の sent.*)。
 //! - 最後に確かめた後で入った入力 ([`super::changes`]) が待つ種類と重なれば、シグナルの対象があっても先に
 //!   WAIT_OBJECT_0 + nCount (event.both)。
 //! - fWaitAll が FALSE なら、次にシグナルの対象の最も前のもの (event.only)。TRUE なら、全ての対象がシグナルで、かつ
 //!   新しい入力があるときだけ WAIT_OBJECT_0 (all.both。片方だけなら all.signal・all.message は期限切れ)。どちらが先に
 //!   揃っても良く (guest/msgwaitall.golden の block.*)、対象が無ければ入力だけを待つ (now.none.*)。期限が切れれば、
-//!   シグナルの自動のイベントも取らない (late.signal.kept・two.one.kept)。
+//!   シグナルの自動のイベントも取らない (two.one.kept)。
+//! - 「全て」の待ちは列の合図も一つの対象として待つ。新しい入力があって対象の揃わないまま期限が切れると、合図は立ったまま残り、
+//!   列を空にしても消えない。残った合図は次の待ちを、新しい入力の無いまま一度だけ解く (late.signal・stale.* と、guest/msgwait.golden の
+//!   sent.postonly)。「どれか」の待ちはシグナルの対象を先に見て、合図は取られるまで残る。
 //! - 期限が来れば WAIT_TIMEOUT。NULL のハンドルは ERROR_INVALID_HANDLE で WAIT_FAILED。他は最後のエラーを変えない。
 //!
 //! `WaitMessage` は、対象も期限も無く QS_ALLINPUT を待つのと同じ時に解け、いつも TRUE を返す。最後のエラーは変えない
@@ -17,7 +20,7 @@
 
 use kome::{Deadline, Instant, Interruptible, ObjectId, ThreadId, WaitMode, WaitOutcome, WaitStart};
 
-use super::changes::{QS_ALLINPUT, QS_KEY, QS_PAINT, QS_POSTMESSAGE, QS_TIMER, Seen, newer};
+use super::changes::{QS_ALLINPUT, QS_KEY, QS_PAINT, QS_POSTMESSAGE, QS_SENDMESSAGE, QS_TIMER, Seen, newer};
 use super::User;
 use crate::end::{End, or_limit};
 use crate::guest::Va;
@@ -197,7 +200,7 @@ pub(crate) fn woken(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, outcome: Wait
     match outcome {
         WaitOutcome::Signaled { index } if index < watched => Ok(Reply::Return(WAIT_OBJECT_0.saturating_add(index))),
         WaitOutcome::Signaled { .. } | WaitOutcome::TimedOut => evaluate(ctx, thread, wait),
-        WaitOutcome::AllSignaled if wait.all => Ok(Reply::Return(WAIT_OBJECT_0)),
+        WaitOutcome::AllSignaled if wait.all => taken(ctx, thread),
         WaitOutcome::AllSignaled => Err(state("列の「どれか」の待ちが「すべて」で解けた")),
         WaitOutcome::Interrupted => Err(state("中断を受け付けない待機が中断された")),
     }
@@ -207,7 +210,7 @@ pub(crate) fn woken(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, outcome: Wait
 ///
 /// # 契約
 /// - 拒む: 測っていない入力の残りか、待ちを始められなければ `End`
-/// - 後: 送られたメッセージか新しい入力があれば [`Caller::input`] (全てを待つなら [`all_objects`] の答え)。次に、全てを待たなければシグナルの対象の位置。期限が来ていれば WAIT_TIMEOUT。他は対象 (全てを待つなら無し) と列の合図と次のタイマの期限で待つ @test(sake::guests msgwait::the_default_host_matches_windows) @test(sake::guests msgwaitall::the_default_host_matches_windows)
+/// - 後: 送られたメッセージか新しい入力があれば [`Caller::input`] (全てを待つなら、残った合図でも [`all_objects`] の答え)。次に、全てを待たなければシグナルの対象の位置、残った合図があれば取って [`Caller::input`]。期限が来ていれば WAIT_TIMEOUT。他は対象 (全てを待つなら無し) と列の合図と次のタイマの期限で待つ @test(sake::guests msgwait::the_default_host_matches_windows) @test(sake::guests msgwaitall::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を作った後や待ちを始めた後で止まる
 ///
@@ -223,23 +226,33 @@ fn evaluate(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, wait: MsgWait) -> Res
         let (user, _, env) = ctx.parts();
         super::input::late::idle(user, env, thread)?;
         let fresh = fresh_input(ctx.dll(), thread, (wait.caller, wait.mask), now)?;
-        if wait.all && fresh {
+        let queue = super::msg::queue(ctx.dll_mut(), thread)?;
+        if wait.all && (fresh || queue.lit) {
+            queue.lit = true;
             return all_objects(ctx, thread, wait);
         }
         if fresh {
             return Ok(Reply::Return(input));
         }
-        let wake = super::msg::queue(ctx.dll_mut(), thread)?.wake;
+        let (wake, lit) = (queue.wake, queue.lit);
         let mut targets = if wait.all { Vec::new() } else { wait.objects.clone() };
         targets.push(wake);
         let timer = if wait.mask & QS_TIMER == 0 { None } else { next_timer(ctx.dll(), thread, now) };
         let until = match (wait.deadline, timer) {
+            _ if lit => Deadline::At(now),
             (Deadline::At(due), Some(timer)) => Deadline::At(due.min(timer)),
             (Deadline::Never, Some(timer)) => Deadline::At(timer),
             (deadline, None) => deadline,
         };
         match or_limit(ctx.env().kernel.wait(thread, &targets, WaitMode::Any, until, Interruptible::No))? {
             Ok(WaitStart::Done(WaitOutcome::Signaled { index })) if index < watched => return Ok(Reply::Return(WAIT_OBJECT_0.saturating_add(index))),
+            // 残った合図が解く。WaitMessage は解けても、新しい入力が無ければ待ち続ける。
+            Ok(WaitStart::Done(WaitOutcome::Signaled { .. } | WaitOutcome::TimedOut)) if lit => {
+                super::msg::queue(ctx.dll_mut(), thread)?.lit = false;
+                if wait.caller == Caller::MsgWait {
+                    return Ok(Reply::Return(input));
+                }
+            }
             Ok(WaitStart::Done(WaitOutcome::Signaled { .. })) => {}
             Ok(WaitStart::Done(WaitOutcome::TimedOut)) => {
                 if let Deadline::At(due) = wait.deadline
@@ -260,11 +273,22 @@ fn evaluate(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, wait: MsgWait) -> Res
     Err(state("列の待ちが新しい入力の無いまま解け続けた"))
 }
 
-/// 新しい入力があるときに、全ての対象がシグナルになるのを待つ。新しい入力の印を消すのは待っているスレッド自身の取り出しだけなので、
-/// 対象を待つ間に入力が古くなることはない。
+/// 「全て」の待ちが揃った。
 ///
 /// # 契約
-/// - 前: `wait` は全ての対象を待ち、`thread` の列に新しい入力がある @caller
+/// - 拒む: 列が無ければ `End`
+/// - 後: 列の合図は取られて残らず、WAIT_OBJECT_0 @test(sake::guests msgwaitall::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+fn taken(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
+    super::msg::queue(ctx.dll_mut(), thread)?.lit = false;
+    Ok(Reply::Return(WAIT_OBJECT_0))
+}
+
+/// 列の合図が立っているときに、全ての対象がシグナルになるのを待つ。
+///
+/// # 契約
+/// - 前: `wait` は全ての対象を待ち、`thread` の列の合図は立っている @caller
 /// - 拒む: 待ちを始められなければ `End`
 /// - 後: 対象が無いか全てシグナルなら WAIT_OBJECT_0、期限が来ていれば何も取らずに WAIT_TIMEOUT、他は全ての対象を待つ @test(sake::guests msgwaitall::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -274,10 +298,10 @@ fn evaluate(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, wait: MsgWait) -> Res
 #[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, MsgWait) -> Result<Reply, End>)]
 fn all_objects(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, wait: MsgWait) -> Result<Reply, End> {
     if wait.objects.is_empty() {
-        return Ok(Reply::Return(WAIT_OBJECT_0));
+        return taken(ctx, thread);
     }
     match or_limit(ctx.env().kernel.wait(thread, &wait.objects, WaitMode::All, wait.deadline, Interruptible::No))? {
-        Ok(WaitStart::Done(WaitOutcome::AllSignaled)) => Ok(Reply::Return(WAIT_OBJECT_0)),
+        Ok(WaitStart::Done(WaitOutcome::AllSignaled)) => taken(ctx, thread),
         Ok(WaitStart::Done(WaitOutcome::TimedOut)) => Ok(Reply::Return(WAIT_TIMEOUT)),
         Ok(WaitStart::Done(WaitOutcome::Signaled { .. } | WaitOutcome::Interrupted)) => Err(state("「すべて」の待ちが他の答えで解けた")),
         Ok(WaitStart::Blocked) => {
@@ -292,13 +316,13 @@ fn all_objects(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, wait: MsgWait) -> 
 ///
 /// # 契約
 /// - 拒む: 列が無い、待つ種類に描き直しがあって描き直しの要るウィンドウがある、または確かめ方を測っていない取り出しの前から残る入力があれば `End`
-/// - 後: 送られたメッセージ (待つ種類に関わらない)、`mask` と重なる印、最後に確かめた後に期限の来たタイマ (QS_TIMER) のどれかがあれば真 @test(sake::guests msgwait::the_default_host_matches_windows)
+/// - 後: 送られたメッセージ (QS_SENDMESSAGE)、`mask` と重なる印、最後に確かめた後に期限の来たタイマ (QS_TIMER) のどれかがあれば真 @test(sake::guests msgwait::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 種類と時刻はどの値でも (確かめるだけ)
 #[flux_rs::spec(fn(&User, ThreadId, (Caller, u32), Instant) -> Result<bool, End>)]
 fn fresh_input(user: &User, thread: ThreadId, (caller, mask): (Caller, u32), now: Instant) -> Result<bool, End> {
     let queue = user.queues.get(&thread).ok_or(state("メッセージの列が無い"))?;
-    if !queue.incoming.is_empty() || queue.changes.pending(mask) != 0 {
+    if (mask & QS_SENDMESSAGE != 0 && !queue.incoming.is_empty()) || queue.changes.pending(mask) != 0 {
         return Ok(true);
     }
     if mask & QS_PAINT != 0 {
