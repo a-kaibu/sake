@@ -7,13 +7,14 @@
 
 use std::collections::{BTreeMap, VecDeque};
 
-use kome::{Interruptible, ObjectId, SignalMode, SignalOp, SignalSpec, ThreadId, WaitMode, WaitOutcome, WaitStart};
+use kome::{Interruptible, ObjectId, ProcessId, SignalMode, SignalOp, SignalSpec, ThreadId, WaitMode, WaitOutcome, WaitStart};
 use sake_cpu::exec::Access;
 
 use crate::end::{End, or_limit};
 use crate::guest::Va;
 use crate::win::api::{FALSE, TRUE};
 use crate::win::ctx::Ctx;
+use crate::win::env::Env;
 use crate::win::env::abi::{self, Guest};
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::wait::deadline_after;
@@ -110,6 +111,20 @@ impl Parking {
             self.queues.remove(&address);
         }
         left
+    }
+
+    /// 列の他で待つスレッド `thread` の起こす合図を送る ([`signal_of`] で作った合図で待っている)。
+    ///
+    /// # 契約
+    /// - 拒む: 合図を作っていないスレッドか、合図を送れなければ `End`
+    /// - 後: 合図の数を 1 にする @test(sake::guests overlap::the_default_host_matches_windows)
+    /// - 変える: env
+    /// - 失敗: 何も変えない
+    #[flux_rs::spec(fn(&Parking, &mut Env, ProcessId, ThreadId) -> Result<(), End>)]
+    pub(super) fn wake(&self, env: &mut Env<'_>, process: ProcessId, thread: ThreadId) -> Result<(), End> {
+        let signal = self.signals.get(&thread).copied().ok_or(state("並んだスレッドの起こす合図が無い"))?;
+        env.kernel.signal(process, signal, SignalOp::Set(1))?;
+        Ok(())
     }
 
     /// 終わったスレッドを全ての列から外し、その起こす合図を渡す。
@@ -328,8 +343,8 @@ pub(in crate::win) fn park_wake(ctx: &mut Ctx<'_, '_, Kernel32>, (address, how, 
     }
     let process = ctx.process();
     for parked in taken {
-        let signal = ctx.dll().parking.signals.get(&parked.thread).copied().ok_or(state("並んだスレッドの起こす合図が無い"))?;
-        ctx.env().kernel.signal(process, signal, SignalOp::Set(1))?;
+        let (dll, _, env) = ctx.parts();
+        dll.parking.wake(env, process, parked.thread)?;
     }
     Ok(Reply::Return(0))
 }

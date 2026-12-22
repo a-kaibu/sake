@@ -131,6 +131,7 @@ region-one-exit	意味
 replay-complete	意味	
 required-lints	方針	コンパイラと clippy の禁止を緩めない
 rewrites-proved	意味	
+root-messages	意味	
 rounding-division	番人	win/division.rs の floor_div・ceil_div。規則は場所ごとの除算を止める
 run-lifetime	意味	
 session-outputs	体裁	接続の試験の比べ方
