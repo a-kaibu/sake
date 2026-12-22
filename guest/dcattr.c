@@ -73,6 +73,24 @@ static void colors(const char *kind, HDC dc, HDC dead) {
     ANSWER(" pen.dead.get", GetDCPenColor(dead));
 }
 
+/* 上の 8 ビットの全ての値のうち、DC のブラシの色として黒でない画素を描くものを書く。 */
+static void kinds(HDC dc, const DWORD *bits, DWORD low) {
+    DWORD kind;
+    put("draw.kinds:");
+    for (kind = 0; kind < 256; kind++) {
+        SetDCBrushColor(dc, kind << 24 | low);
+        PatBlt(dc, 0, 0, 1, 1, PATCOPY);
+        GdiFlush();
+        if (bits[0] != 0) {
+            put(" ");
+            put_hex(kind);
+            put("=");
+            put_hex(bits[0]);
+        }
+    }
+    put("\r\n");
+}
+
 static void drawn(void) {
     static BITMAPINFO256 info;
     static const DWORD odd[] = {0x01000003u, 0x01000030u, 0x02112233u, 0x03112233u, 0xFFFFFFFFu, 0x10FF0003u};
@@ -215,24 +233,6 @@ static void surfaces(HDC screen) {
     DeleteObject(bitmap);
     managed("managed.default.last", dc);
     DeleteDC(dc);
-}
-
-/* 上の 8 ビットの全ての値のうち、DC のブラシの色として黒でない画素を描くものを書く。 */
-static void kinds(HDC dc, const DWORD *bits, DWORD low) {
-    DWORD kind;
-    put("draw.kinds:");
-    for (kind = 0; kind < 256; kind++) {
-        SetDCBrushColor(dc, kind << 24 | low);
-        PatBlt(dc, 0, 0, 1, 1, PATCOPY);
-        GdiFlush();
-        if (bits[0] != 0) {
-            put(" ");
-            put_hex(kind);
-            put("=");
-            put_hex(bits[0]);
-        }
-    }
-    put("\r\n");
 }
 
 static void layout(const char *kind, HDC dc) {
