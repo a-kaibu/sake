@@ -160,7 +160,7 @@ d2d_stroke_styles	8	記述の 7 語と並びの有無と個数の全ての値
 d2d_supported_targets	1	番号の全ての値
 d2d_upright_matrices	1	要素の全ての値
 d2d_values_are_kept	49	図形の数と行列の語の全ての値
-d2d_walks	1	全ての歩きの、初めから 256 画素
+d2d_walks	1	全ての歩きの、初めから 16 画素
 d2d_weighted_bytes	1	全てのバイトと重み
 d2d_window_targets	12	番号の全ての値
 d3d11_boxes	13	箱の六つの辺の全ての値。画素の写しは除く
