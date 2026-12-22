@@ -96,6 +96,7 @@ trait のメソッドの篩型を絞ったら、全ての実装にも同じか�
 | `if x == Enum::V { a } else { b }` を呼び出しの引数の中に直接書く (UnsolvedEvar) | 比べた結果を先に `let down = x == Enum::V;` に入れる |
 | 外の変数を進めながら借りを返す閉包 (`let mut f = |..| -> Option<&..>`。止まらないが解く条件が膨らむ) | 読む位置を持つ型のメソッド (lint flux-ice) |
 | 二重の繰り返しの中で、`?` で抜けるメソッドの答えを変数へ入れ直す (`last = self.number_after(needed, last)?;`) | 次の対象を探す関数と、一重の繰り返しに分ける (`number_needs`・`number_next`、lint flux-ice) |
+| 借りた先を分ける `match` の腕の中で、同じ借りた先へ入れる (`match *slot { Some((seen, value)) if seen == *raw => value, Some(_) \| None => { .. *slot = Some(..); value } }`; `error jumping to join point`) | 写した値を `if` で分け、入れるのは分けた後にする (gdi32/draw/pixel.rs、lint flux-ice) |
 | 欄の `Some` を分けた後、無いときに同じ欄へ入れる (`let wake = if let Some(wake) = lock.wake { .. } else { .. lock.wake = .. }`) | 欄を変数へ写してから分け、作って覚える関数にする (`loader_wake`、lint flux-ice) |
 | `Option` の並びを平らにして写す (`edges.get(at).into_iter().flatten().copied()`) | `if let` と `for` で積む (lint flux-ice) |
 | 座標から構造体を返す総称の閉包 (`plot<F: Fn(i32, i32) -> Rgb>`) | 色の並び (`&[Vec<Rgb>]`) を渡す (lint flux-ice) |
