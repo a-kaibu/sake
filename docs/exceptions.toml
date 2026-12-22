@@ -159,3 +159,30 @@ covered_by = [
     "sake::guests dlgspy::the_default_host_matches_windows",
     "sake::guests fullwin::the_default_host_matches_windows",
 ]
+
+[[exception]]
+rule = "function-size"
+location = "crates/sake-x64/src/exec/execute.rs#execute"
+reason = "Op の全ての種類に対する網羅的な match。種類ごとの腕は数行で、分けると一つの命令の作用が複数の場所に散る"
+covered_by = [
+    "checks/x86-oracle/tests/oracle/x64.rs#random_instructions_match_the_cpu",
+    "crates/sake-x64/tests/exec.rs#a_refused_instruction_changes_nothing",
+]
+
+[[exception]]
+rule = "function-size"
+location = "crates/sake-x64/src/decode/one_byte.rs#one_byte"
+reason = "1 バイトの命令の番号 256 通りに対する網羅的な match (命令の表)"
+covered_by = [
+    "crates/sake-x64/tests/iced.rs#every_two_byte_start_agrees_with_iced",
+    "checks/x86-oracle/tests/oracle/x64.rs#random_instructions_match_the_cpu",
+]
+
+[[exception]]
+rule = "function-size"
+location = "crates/sake-x64/src/decode/two_byte.rs#two_byte"
+reason = "0F の後の命令の番号 256 通りに対する網羅的な match (命令の表)"
+covered_by = [
+    "crates/sake-x64/tests/iced.rs#every_two_byte_opcode_and_modrm_agrees_with_iced",
+    "checks/x86-oracle/tests/oracle/x64.rs#random_instructions_match_the_cpu",
+]

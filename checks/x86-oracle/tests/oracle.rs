@@ -10,6 +10,8 @@ use sake_cpu::inst::Trap;
 use sake_cpu::{Cpu, Flags, Reg};
 use x86_oracle::{Native, PAGE, State};
 
+#[path = "oracle/x64.rs"]
+mod x64;
 #[path = "oracle/x87.rs"]
 mod x87;
 #[path = "oracle/sse.rs"]
