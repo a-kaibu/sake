@@ -9,15 +9,11 @@ use sake_cpu::ieee::Size;
 use crate::ir::V128;
 use crate::ir::vector::{Change, FloatBin, Order, Packed, VectorBin, VectorUn, lane_of};
 
-use super::{Extent, Floats};
-
-/// 倍精度の積の誤差が、下に溢れずに表せる積の絶対値の下の端 (2^-960)。
-const LEAST_PRODUCT: u64 = (1023 - 960) << 52;
-/// 倍精度の仮数を半分ずつに分ける係数 (2^27 + 1)。
-const SPLIT: u64 = 0x41A0_0000_0200_0000;
+use super::Extent;
+use super::lossless::Lossless;
 
 /// 積和の部品。
-pub(crate) trait Fused: Floats {
+pub(crate) trait Fused: Lossless {
     /// 倍精度の欄ごとの和・差・積。
     ///
     /// # 契約
@@ -27,66 +23,13 @@ pub(crate) trait Fused: Floats {
         self.float(op, Size::Double, a, b)
     }
 
-    /// 倍精度の和と、その誤差。
-    ///
-    /// # 契約
-    /// - 後: 丸めた和と、丸める前の和との正確な差 (途中で上に溢れれば NaN)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 値の番号はどれでも
-    #[flux_rs::spec(fn(&mut Self, V128, V128) -> [V128; 2])]
-    fn sum(&mut self, a: V128, b: V128) -> [V128; 2] {
-        let s = self.d(FloatBin::Add, a, b);
-        let from_b = self.d(FloatBin::Sub, s, a);
-        let from_a = self.d(FloatBin::Sub, s, from_b);
-        let (lost_a, lost_b) = (self.d(FloatBin::Sub, a, from_a), self.d(FloatBin::Sub, b, from_b));
-        [s, self.d(FloatBin::Add, lost_a, lost_b)]
-    }
-
-    /// 倍精度の値を、積が正確になる二つの半分に分ける。
-    ///
-    /// # 契約
-    /// - 後: 和が `a` の二つの値 (途中で上に溢れれば NaN)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 値の番号はどれでも
-    #[flux_rs::spec(fn(&mut Self, V128) -> [V128; 2])]
-    fn halves(&mut self, a: V128) -> [V128; 2] {
-        let split = self.every(Size::Double, SPLIT);
-        let scaled = self.d(FloatBin::Mul, split, a);
-        let rest = self.d(FloatBin::Sub, scaled, a);
-        let high = self.d(FloatBin::Sub, scaled, rest);
-        [high, self.d(FloatBin::Sub, a, high)]
-    }
-
-    /// 倍精度の積と、その誤差。
-    ///
-    /// # 契約
-    /// - 前: 積は 0 か、絶対値が [`LEAST_PRODUCT`] 以上 @caller
-    /// - 後: 丸めた積と、丸める前の積との正確な差 (途中で上に溢れれば NaN)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 値の番号はどれでも
-    #[flux_rs::spec(fn(&mut Self, V128, V128) -> [V128; 2])]
-    fn exact_product(&mut self, a: V128, b: V128) -> [V128; 2] {
-        let product = self.d(FloatBin::Mul, a, b);
-        let ([a_high, a_low], [b_high, b_low]) = (self.halves(a), self.halves(b));
-        let first = self.d(FloatBin::Mul, a_high, b_high);
-        let mut error = self.d(FloatBin::Sub, first, product);
-        for (x, y) in [(a_high, b_low), (a_low, b_high), (a_low, b_low)] {
-            let part = self.d(FloatBin::Mul, x, y);
-            error = self.d(FloatBin::Add, error, part);
-        }
-        [product, error]
-    }
-
     /// 奇数へ丸めた倍精度の和: 割り切れなければ、挟む二つの値のうち仮数の最下位のビットが 1 の方。
     ///
     /// # 契約
     /// - 後: 奇数へ丸めた `a + b`
     /// - 変える: self
     fn odd_sum(&mut self, a: V128, b: V128) -> V128 {
-        let [s, error] = self.sum(a, b);
+        let [s, error] = self.sum(Size::Double, a, b);
         let lane = lane_of(Size::Double);
         let (zero, one) = (self.every(Size::Double, 0), self.every(Size::Double, 1));
         // 誤差があって偶数なら、誤差の向きの隣の値が奇数: 誤差の符号が和と同じなら大きさを 1 増やし、違えば 1 減らす。
@@ -111,14 +54,10 @@ pub(crate) trait Fused: Floats {
     #[flux_rs::spec(fn(&mut Self, Extent, V128, [V128; 2]) -> V128)]
     fn fused_double(&mut self, extent: Extent, c: V128, [a, b]: [V128; 2]) -> V128 {
         let size = Size::Double;
-        let [high, low] = self.exact_product(a, b);
-        let large = self.finite_above(size, high, LEAST_PRODUCT);
-        let (a, b) = (self.zeros(size, a), self.zeros(size, b));
-        let nothing = self.lanewise(VectorBin::Or, a, b);
-        let ok = self.lanewise(VectorBin::Or, large, nothing);
-        self.require(size, extent, ok);
-        let [middle, rest] = self.sum(c, low);
-        let [top, over] = self.sum(high, middle);
+        let [high, low] = self.exact_product(size, a, b);
+        self.require_split(size, extent, high, [a, b]);
+        let [middle, rest] = self.sum(Size::Double, c, low);
+        let [top, over] = self.sum(Size::Double, high, middle);
         let tail = self.odd_sum(rest, over);
         let value = self.d(FloatBin::Add, top, tail);
         // 正確に 0 になる和の符号は、積と `c` の符号で決まる。
@@ -183,4 +122,4 @@ pub(crate) trait Fused: Floats {
     }
 }
 
-impl<T: Floats> Fused for T {}
+impl<T: Lossless> Fused for T {}

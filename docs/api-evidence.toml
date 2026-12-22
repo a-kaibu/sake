@@ -1190,6 +1190,12 @@ kani = "d3d9_plain_elements"
 domain = "受ける頂点の要素"
 
 [[check]]
+apis = ["d3d9!IDirect3DDevice9::DrawPrimitive", "d3d9!IDirect3DDevice9::DrawPrimitiveUP"]
+clauses = []
+kani = "d3d9_primitive_corners"
+domain = "任意の種類の、2 の 30 乗より小さい番号の三角形の頂点の番号。画素は guest/d3d9draw.c・d3d9pal.c の縦断試験"
+
+[[check]]
 apis = ["d3d9!IDirect3DDevice9::DrawPrimitive"]
 clauses = []
 kani = "d3d9_address_stays_inside"
@@ -1224,6 +1230,12 @@ apis = ["d3d9!IDirect3DDevice9::GetRasterStatus"]
 clauses = []
 kani = "d3d9_raster_wraps"
 domain = "毎秒 64 枚の走査線の位置。無い鎖と書き込みは guest/d3d9state.c の縦断試験"
+
+[[check]]
+apis = ["d3d9!IDirect3DDevice9::SetDialogBoxMode"]
+clauses = []
+kani = "d3d9_dialog_answers"
+domain = "場面の中と外。装置を引く所は guest/d3d9pal.c の縦断試験"
 
 [[check]]
 apis = ["d3d9!IDirect3DShaderValidator9::Instruction"]
@@ -2652,17 +2664,29 @@ kani = "imm_association_changes"
 domain = "ImmAssociateContext の付け替え"
 
 [[check]]
+apis = ["imm32!ImmGetConversionStatus", "imm32!ImmGetOpenStatus", "imm32!ImmSetCompositionFontA", "imm32!ImmSetConversionStatus", "imm32!ImmSetOpenStatus"]
+clauses = []
+kani = "imm_held_status"
+domain = "入力文脈の番号・既定の入力文脈・書いた状態の全ての組で読む状態と拒む形。ゲストのメモリの読み書きは除く"
+
+[[check]]
+apis = ["imm32!ImmGetConversionStatus", "imm32!ImmGetOpenStatus", "imm32!ImmSetCompositionFontA", "imm32!ImmSetConversionStatus", "imm32!ImmSetOpenStatus"]
+clauses = []
+kani = "imm_status_notices"
+domain = "任意の二つの状態の間の WM_IME_NOTIFY の番号と順"
+
+[[check]]
+apis = ["imm32!ImmGetDefaultIMEWnd"]
+clauses = []
+kani = "imm_answers_default_window"
+domain = "引数のウィンドウの全ての形での、答えるか・失敗か・拒むか。番号の割り当ては除く"
+
+[[check]]
 apis = ["imm32!ImmGetDefaultIMEWnd"]
 clauses = []
 kani = "user_ime_window"
 test = "sake::guests immwnd::the_default_host_matches_windows"
-domain = "スレッドの立場と、既定の IME のウィンドウへのメッセージの全ての値"
-
-[[check]]
-apis = ["imm32!ImmSetOpenStatus", "imm32!ImmSetConversionStatus", "imm32!ImmGetOpenStatus", "imm32!ImmGetConversionStatus", "imm32!ImmSetCompositionFontA"]
-clauses = []
-kani = "imm_status_notices"
-domain = "開閉・変換の状態・文の状態の前と後の全ての組"
+domain = "既定の IME のウィンドウへのメッセージの全ての値"
 
 [[check]]
 apis = ["kernel32!AddVectoredExceptionHandler", "kernel32!AddVectoredContinueHandler"]
@@ -5092,8 +5116,20 @@ domain = "InsertMenuItemA の MENUITEMINFOA の形"
 [[check]]
 apis = ["user32!IsDialogMessageA"]
 clauses = []
+kani = "user_dialog_keys"
+domain = "任意の仮想キーと任意の DLGC の符号の、キーの扱い"
+
+[[check]]
+apis = ["user32!IsDialogMessageA"]
+clauses = []
 kani = "user_dialog_message_input"
 domain = "任意のメッセージの番号のうちキーとマウスのボタン"
+
+[[check]]
+apis = ["user32!IsDialogMessageA"]
+clauses = []
+kani = "user_dialog_walks"
+domain = "四つまでの子の、見えて使えるか・WS_TABSTOP・WS_GROUP の全ての組と、全ての位置と向きの、Tab と矢印の移す先"
 
 [[check]]
 apis = ["user32!IsIconic"]
@@ -5318,6 +5354,12 @@ domain = "全ての 32 ビットの座標と画面の長さ"
 [[check]]
 apis = ["user32!SendInput"]
 clauses = []
+kani = "user_control_mouse"
+domain = "任意の様式と、押しボタン・チェックボックス・文字と枠の Static の、マウスを受けるか通すか"
+
+[[check]]
+apis = ["user32!SendInput"]
+clauses = []
 kani = "user_mouse_aim"
 domain = "捕まえたウィンドウと点の下のウィンドウの有無と任意のハンドル、ボタン、子の上か否かの全ての組"
 
@@ -5332,6 +5374,12 @@ apis = ["user32!SendMessageA"]
 clauses = []
 kani = "user_button_point"
 domain = "WM_LBUTTONUP の任意の引数とボタンの大きさ"
+
+[[check]]
+apis = ["user32!SendMessageA"]
+clauses = []
+kani = "user_button_state"
+domain = "BM_GETSTATE の答え: 印・押した形・フォーカスの有無と、捕まえ方の全ての組"
 
 [[check]]
 apis = ["user32!SendMessageA"]
@@ -5600,7 +5648,7 @@ kani = "user_uncover_local"
 apis = ["user32!WINNLSEnableIME"]
 clauses = []
 kani = "user_ime_switch"
-domain = "送り先のウィンドウと拒む形"
+domain = "引数の形・フォーカス・ウィンドウの有無の全ての組の、送り先のウィンドウと拒む形"
 
 [[check]]
 apis = ["user32!WaitMessage"]
