@@ -45,15 +45,15 @@ fn times(a: u8, b: u8) -> u16 {
 /// - 変える: pixels
 ///
 /// 篩型で絞らない: 値はどれも 8 ビット (短い並びの所で止まる)
-#[flux_rs::spec(fn(&Dye, Blend, bool, &[[u8; _]], &mut [[u8; _]]))]
-pub(super) fn row(dye: &Dye, blend: Blend, alpha: bool, texels: &[Channels<u8>], pixels: &mut [Channels<u8>]) {
-    if dye.tint != [u8::MAX; 4] {
+#[flux_rs::spec(fn(Dye, Blend, bool, &[[u8; _]], &mut [[u8; _]]))]
+pub(super) fn row(dye: Dye, blend: Blend, alpha: bool, texels: &[Channels<u8>], pixels: &mut [Channels<u8>]) {
+    if !matches!(dye.tint, [u8::MAX, u8::MAX, u8::MAX, 0 | u8::MAX]) {
         for (texels, pixels) in texels.chunks(RUN).zip(pixels.chunks_mut(RUN)) {
             if alpha {
                 let mut colors = [[0; 4]; RUN];
                 dyed(dye, Blend::Replace, texels, &mut colors);
-                let plain = Dye { tint: [u8::MAX; 4], glow: [0; 4], alpha: None };
-                row(&plain, blend, alpha, colors.get(..texels.len()).unwrap_or_default(), pixels);
+                let plain = Dye { tint: [u8::MAX; 4], glow: [0; 4] };
+                row(plain, blend, alpha, colors.get(..texels.len()).unwrap_or_default(), pixels);
             } else {
                 dyed(dye, blend, texels, pixels);
                 clear(texels.len(), pixels);
@@ -66,8 +66,10 @@ pub(super) fn row(dye: &Dye, blend: Blend, alpha: bool, texels: &[Channels<u8>],
         (Blend::Sum, _) => mixed(dye, texels, pixels, |source, _, under| source.saturating_add(under)),
         (Blend::Over, false) => mixed(dye, texels, pixels, |source, alpha, under| nearest(times(source, alpha).wrapping_add(times(under, !alpha)))),
         (Blend::Glow, false) => mixed(dye, texels, pixels, |source, alpha, under| nearest(times(source, alpha)).saturating_add(under)),
+        (Blend::Veil, false) => mixed(dye, texels, pixels, |source, alpha, under| nearest(times(source, !alpha).wrapping_add(times(under, alpha)))),
         (Blend::Over, true) => mixed(dye, texels, pixels, |source, alpha, under| layer(source, under, alpha, true)),
         (Blend::Glow, true) => mixed(dye, texels, pixels, |source, alpha, under| layer(source, under, alpha, false)),
+        (Blend::Veil, true) => mixed(dye, texels, pixels, |source, alpha, under| layer(under, source, alpha, true)),
     }
     if !alpha {
         clear(texels.len(), pixels);
@@ -81,8 +83,8 @@ pub(super) fn row(dye: &Dye, blend: Blend, alpha: bool, texels: &[Channels<u8>],
 /// - 変える: pixels
 ///
 /// 篩型で絞らない: 値はどれも 8 ビット (短い並びの所で止まる)
-#[flux_rs::spec(fn(&Dye, Blend, bool, &[bool; _], &[[u8; _]], &mut [[u8; _]]))]
-pub(super) fn tested(dye: &Dye, blend: Blend, alpha: bool, drawn: &[bool; 256], texels: &[Channels<u8>], pixels: &mut [Channels<u8>]) {
+#[flux_rs::spec(fn(Dye, Blend, bool, &[bool; _], &[[u8; _]], &mut [[u8; _]]))]
+pub(super) fn tested(dye: Dye, blend: Blend, alpha: bool, drawn: &[bool; 256], texels: &[Channels<u8>], pixels: &mut [Channels<u8>]) {
     for (texels, pixels) in texels.chunks(RUN).zip(pixels.chunks_mut(RUN)) {
         let mut unders = [[0; 4]; RUN];
         for (under, pixel) in unders.iter_mut().zip(pixels.iter()) {
@@ -119,13 +121,14 @@ fn clear(len: usize, pixels: &mut [Channels<u8>]) {
 /// - 変える: pixels
 ///
 /// 篩型で絞らない: 値はどれも 8 ビット (短い並びの所で止まる)
-#[flux_rs::spec(fn(&Dye, Blend, &[[u8; _]], &mut [[u8; _]]))]
-fn dyed(dye: &Dye, blend: Blend, texels: &[Channels<u8>], pixels: &mut [Channels<u8>]) {
+#[flux_rs::spec(fn(Dye, Blend, &[[u8; _]], &mut [[u8; _]]))]
+fn dyed(dye: Dye, blend: Blend, texels: &[Channels<u8>], pixels: &mut [Channels<u8>]) {
     match blend {
         Blend::Replace => blent(dye, texels, pixels, |value, alpha, below| blend_share(Blend::Replace, value, alpha, below)),
         Blend::Sum => blent(dye, texels, pixels, |value, alpha, below| blend_share(Blend::Sum, value, alpha, below)),
         Blend::Over => blent(dye, texels, pixels, |value, alpha, below| blend_share(Blend::Over, value, alpha, below)),
         Blend::Glow => blent(dye, texels, pixels, |value, alpha, below| blend_share(Blend::Glow, value, alpha, below)),
+        Blend::Veil => blent(dye, texels, pixels, |value, alpha, below| blend_share(Blend::Veil, value, alpha, below)),
     }
 }
 
@@ -136,12 +139,9 @@ fn dyed(dye: &Dye, blend: Blend, texels: &[Channels<u8>], pixels: &mut [Channels
 /// - 変える: pixels
 ///
 /// 篩型で絞らない: 値はどれも 8 ビット (短い並びの所で止まる)
-#[flux_rs::spec(fn<F>(&Dye, &[[u8; _]], &mut [[u8; _]], F))]
-fn blent<F: Fn(f32, f32, f32) -> f32>(dye: &Dye, texels: &[Channels<u8>], pixels: &mut [Channels<u8>], each: F) {
-    let ([tint_blue, tint_green, tint_red, tint_alpha], [glow_blue, glow_green, glow_red, _]) = (shares(dye.tint), shares(dye.glow));
-    // アルファも同じ式にする: 替えるなら 0 を掛けてその値を足し、替えないなら掛ける色のアルファを掛けて 0 を足す。
-    let (kept, own) = dye.alpha.map_or((tint_alpha, 0.0), |alpha| (0.0, super::share(alpha)));
-    let (tints, glows) = ([[tint_blue, tint_green, tint_red, kept]; RUN], [[glow_blue, glow_green, glow_red, own]; RUN]);
+#[flux_rs::spec(fn<F>(Dye, &[[u8; _]], &mut [[u8; _]], F))]
+fn blent<F: Fn(f32, f32, f32) -> f32>(dye: Dye, texels: &[Channels<u8>], pixels: &mut [Channels<u8>], each: F) {
+    let (tints, glows) = ([shares(dye.tint); RUN], [shares(dye.glow); RUN]);
     for (texels, pixels) in texels.chunks(RUN).zip(pixels.chunks_mut(RUN)) {
         let (mut sources, mut alphas, mut unders) = ([[0.0f32; 4]; RUN], [[0.0f32; 4]; RUN], [[0.0f32; 4]; RUN]);
         for (((source, under), texel), pixel) in sources.iter_mut().zip(&mut unders).zip(texels).zip(pixels.iter()) {
@@ -168,18 +168,20 @@ fn blent<F: Fn(f32, f32, f32) -> f32>(dye: &Dye, texels: &[Channels<u8>], pixels
 /// テクセルの並び `texels` に `dye` を足した四つの値ずつと、そのアルファ、先の値に `each` を当てる。
 ///
 /// # 契約
+/// - 前: `dye` の掛ける値は、色が 255、アルファが 0 か 255 @caller
 /// - 後: 両方の並びの続く所まで、先の値は `each(元の値, 元のアルファ, 先の値)` (元の四つ目の値はアルファ) @test(whole_texels_match_the_single_precision_colors)
 /// - 変える: pixels
 ///
 /// 篩型で絞らない: 値はどれも 8 ビット (短い並びの所で止まる)
-#[flux_rs::spec(fn<F>(&Dye, &[[u8; _]], &mut [[u8; _]], F))]
-fn mixed<F: Fn(u8, u8, u8) -> u8>(dye: &Dye, texels: &[Channels<u8>], pixels: &mut [Channels<u8>], each: F) {
-    let [glow_blue, glow_green, glow_red, _] = dye.glow;
+#[flux_rs::spec(fn<F>(Dye, &[[u8; _]], &mut [[u8; _]], F))]
+fn mixed<F: Fn(u8, u8, u8) -> u8>(dye: Dye, texels: &[Channels<u8>], pixels: &mut [Channels<u8>], each: F) {
+    let ([.., kept], [glow_blue, glow_green, glow_red, glow]) = (dye.tint, dye.glow);
     for (texels, pixels) in texels.chunks(RUN).zip(pixels.chunks_mut(RUN)) {
         let (mut sources, mut alphas) = ([[0; 4]; RUN], [[0; 4]; RUN]);
         for ((source, alphas), texel) in sources.iter_mut().zip(&mut alphas).zip(texels) {
             let [blue, green, red, own] = *texel;
-            let alpha = dye.alpha.unwrap_or(own);
+            // 掛ける値は 0 か 255 なので、積は論理積。
+            let alpha = (own & kept).saturating_add(glow);
             *source = [blue.saturating_add(glow_blue), green.saturating_add(glow_green), red.saturating_add(glow_red), alpha];
             *alphas = [alpha; 4];
         }
@@ -223,9 +225,9 @@ pub(super) fn layered(source: Channels<u8>, blend: Blend, under: Channels<u8>) -
     let [_, _, _, alpha] = source;
     // 透けない色と透明な色の混ぜは、混ぜる前の値のまま ([`layer`])。絵のほとんどの画素。
     match (blend, alpha) {
-        (Blend::Over, u8::MAX) => return source,
-        (Blend::Over | Blend::Glow, 0) => return under,
-        (Blend::Over | Blend::Glow | Blend::Replace | Blend::Sum, _) => {}
+        (Blend::Over, u8::MAX) | (Blend::Veil, 0) => return source,
+        (Blend::Over | Blend::Glow, 0) | (Blend::Veil, u8::MAX) => return under,
+        (Blend::Over | Blend::Glow | Blend::Veil | Blend::Replace | Blend::Sum, _) => {}
     }
     let mut made = source;
     for (made, under) in made.iter_mut().zip(under) {
@@ -234,6 +236,7 @@ pub(super) fn layered(source: Channels<u8>, blend: Blend, under: Channels<u8>) -
             Blend::Sum => made.saturating_add(under),
             Blend::Over => layer(*made, under, alpha, true),
             Blend::Glow => layer(*made, under, alpha, false),
+            Blend::Veil => layer(under, *made, alpha, true),
         };
     }
     made

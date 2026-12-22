@@ -133,7 +133,7 @@ const fn rights(access: u32) -> Option<(bool, bool)> {
 /// 前からあるファイルの印 `marks` を、書くか (`write`)、開き方 `how` と属性 `flags` で開くと、属性のために拒まれるか。
 ///
 /// # 契約
-/// - 後: READONLY のファイルを書くか CREATE_ALWAYS・TRUNCATE_EXISTING で開くか、HIDDEN か SYSTEM のファイルをその属性を渡さずに CREATE_ALWAYS で開くなら真 (guest/fileattr.golden の attr.readonly.*・over.*) @test(sake::guests fileattr::the_default_host_matches_windows) @kani(create_file_refuses_marked_files)
+/// - 後: CREATE_NEW なら偽 (在ることを先に答える @test(sake::guests d3dfiles::the_default_host_matches_windows))。READONLY のファイルを書くか CREATE_ALWAYS・TRUNCATE_EXISTING で開くか、HIDDEN か SYSTEM のファイルをその属性を渡さずに CREATE_ALWAYS で開くなら真 (guest/fileattr.golden の attr.readonly.*・over.*) @test(sake::guests fileattr::the_default_host_matches_windows) @kani(create_file_refuses_marked_files)
 ///
 /// 篩型で絞らない: 開き方と旗はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(Option<Marks>, bool, u32, u32) -> bool)]
@@ -142,7 +142,7 @@ const fn refused(marks: Option<Marks>, write: bool, how: u32, flags: u32) -> boo
         return false;
     };
     let replaces = how == CREATE_ALWAYS || how == TRUNCATE_EXISTING;
-    (marks.any(attributes::READONLY) && (write || replaces)) || (how == CREATE_ALWAYS && marks.any((attributes::HIDDEN | attributes::SYSTEM) & !flags))
+    (how != CREATE_NEW && marks.any(attributes::READONLY) && (write || replaces)) || (how == CREATE_ALWAYS && marks.any((attributes::HIDDEN | attributes::SYSTEM) & !flags))
 }
 
 /// 開いたファイルの新しい印。前に無かったファイルは渡した属性 `flags` で作った印、CREATE_ALWAYS で置き換えたファイルは
@@ -186,6 +186,9 @@ fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars,
     }
     if !plain_attributes(flags) {
         return Err(unsupported(api, Kernel32Case::OtherFileAttributes));
+    }
+    if name == 0 {
+        return ctx.fail(WinError::PATH_NOT_FOUND, INVALID_HANDLE_VALUE);
     }
     // 無いデバイスは、権利 0 でも開き方を確かめる前に ERROR_FILE_NOT_FOUND (guest/devopen.golden・guest/devshare.golden)。
     // 測ったのは A 版の読み書き・読むだけ・権利 0 を、共有の読み書きか読み込みだけと OPEN_EXISTING で開くとき。

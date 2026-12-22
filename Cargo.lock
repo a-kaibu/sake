@@ -465,6 +465,7 @@ dependencies = [
  "sake-unit-macros",
  "sake-wasm",
  "sake-wasmi",
+ "sake-win16",
  "sake-win64",
  "sha1",
  "sha2",
@@ -560,6 +561,8 @@ name = "sake-guestbuild"
 version = "0.1.0"
 dependencies = [
  "sake-harness",
+ "serde",
+ "toml",
 ]
 
 [[package]]
@@ -807,9 +810,7 @@ name = "sake-testkit"
 version = "0.1.0"
 dependencies = [
  "sake-guestbuild",
- "serde",
  "sha2",
- "toml",
 ]
 
 [[package]]

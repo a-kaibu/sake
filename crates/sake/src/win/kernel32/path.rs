@@ -291,6 +291,10 @@ fn resolve_units(text: &[u16], current: &HostPath) -> Result<HostPath, PathError
         return Err(PathError::Unsupported(Kernel32Case::NameOverMaxPath));
     }
     let mut parts: Vec<Wtf8> = if rest.first().copied().is_some_and(separator) { Vec::new() } else { current.parts().to_vec() };
+    // 終わりの部分の点と空白は、名前に入らない (guest/fullname.golden・guest/d3dfiles.golden)。
+    let last = rest.iter().rposition(|unit| separator(*unit)).map_or(0, |at| at.saturating_add(1));
+    let kept = rest.iter().rposition(|unit| !matches!(*unit, DOT | SPACE)).map_or(0, |at| at.saturating_add(1));
+    let rest = if kept > last { rest.get(..kept).unwrap_or(rest) } else { rest };
     for part in rest.split(|unit| separator(*unit)) {
         match part {
             [] | [DOT] => {}
@@ -301,9 +305,6 @@ fn resolve_units(text: &[u16], current: &HostPath) -> Result<HostPath, PathError
                 if part.len() > MAX_PART_UNITS || part.iter().any(|unit| forbidden(*unit)) {
                     return Err(PathError::Guest(WinError::INVALID_NAME));
                 }
-                if part.contains(&COLON) {
-                    return Err(PathError::Unsupported(Kernel32Case::ColonInName));
-                }
                 if matches!(part.last(), Some(&(DOT | SPACE))) {
                     return Err(PathError::Unsupported(Kernel32Case::NameEndsWithDotOrSpace));
                 }
@@ -312,6 +313,16 @@ fn resolve_units(text: &[u16], current: &HostPath) -> Result<HostPath, PathError
                 }
                 parts.push(Wtf8::from_units(part));
             }
+        }
+    }
+    // コロンは最後の部分でだけストリームの区切りで、途中の部分では使えない文字 (guest/d3dfiles.golden)。
+    if let Some((last, folders)) = parts.split_last() {
+        let coloned = |part: &Wtf8| part.to_units().contains(&COLON);
+        if folders.iter().any(coloned) || coloned(last) && text.last().copied().is_some_and(separator) {
+            return Err(PathError::Guest(WinError::INVALID_NAME));
+        }
+        if coloned(last) {
+            return Err(PathError::Unsupported(Kernel32Case::ColonInName));
         }
     }
     Ok(HostPath::new(parts))

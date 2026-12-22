@@ -7,7 +7,7 @@ use std::ops::Range;
 
 use super::vertex::PointSize;
 use crate::win::division::{ceil_div, floor_div};
-use crate::win::geom::Point;
+use crate::win::geom::{Point, edge};
 use crate::win::single::trunc_i32;
 
 /// 1 画素の分け方。
@@ -44,18 +44,6 @@ pub(super) struct Cover {
     corners: [[i64; 2]; 3],
 }
 
-/// 点 (`x`, `y`) の、辺 `a` から `b` での値 (右側が正)。
-///
-/// # 契約
-/// - 後: 辺と点の外積 @test(neighbours_share_every_pixel)
-///
-/// 篩型で絞らない: 位置は描く先の中へ切ってある
-#[flux_rs::spec(fn([i64; _], [i64; _], [i64; _]) -> i64)]
-const fn side([ax, ay]: [i64; 2], [bx, by]: [i64; 2], [x, y]: [i64; 2]) -> i64 {
-    let across = bx.saturating_sub(ax).saturating_mul(y.saturating_sub(ay));
-    across.saturating_sub(by.saturating_sub(ay).saturating_mul(x.saturating_sub(ax)))
-}
-
 impl Cover {
     /// 頂点 `corners` の三角形。
     ///
@@ -67,7 +55,7 @@ impl Cover {
     #[flux_rs::spec(fn([Point<i32>; _]) -> Option<Self>)]
     pub(super) fn new(corners: [Point<i32>; 3]) -> Option<Self> {
         let [a, b, c] = corners.map(|corner| [i64::from(corner.x), i64::from(corner.y)]);
-        match side(a, b, c) {
+        match edge(a, b, c) {
             0 => None,
             1.. => Some(Cover { corners: [a, b, c] }),
             _ => Some(Cover { corners: [a, c, b] }),
@@ -103,7 +91,7 @@ impl Cover {
             let owned = ty < fy || (ty == fy && tx > fx);
             // 右へ 1 画素で値は step だけ変わる。値が least 以上の画素を覆う。
             let least = i64::from(!owned);
-            let need = least.saturating_sub(side(from, to, [0, y]));
+            let need = least.saturating_sub(edge(from, to, [0, y]));
             let step = fy.saturating_sub(ty).saturating_mul(GRID);
             if step > 0 {
                 start = start.max(ceil_div(need, step));

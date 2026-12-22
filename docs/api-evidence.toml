@@ -11,28 +11,115 @@ domain = "種類と度合いの全ての値"
 
 [[check]]
 apis = [
-    "d2d1!D2D1CreateFactory", "d2d1!ID2D1DrawingStateBlock1::AddRef", "d2d1!ID2D1DrawingStateBlock1::GetFactory", "d2d1!ID2D1DrawingStateBlock1::QueryInterface",
-    "d2d1!ID2D1DrawingStateBlock1::Release", "d2d1!ID2D1EllipseGeometry::AddRef", "d2d1!ID2D1EllipseGeometry::GetFactory", "d2d1!ID2D1EllipseGeometry::QueryInterface",
-    "d2d1!ID2D1EllipseGeometry::Release", "d2d1!ID2D1Factory2::AddRef", "d2d1!ID2D1Factory2::QueryInterface", "d2d1!ID2D1Factory2::Release",
-    "d2d1!ID2D1GeometryGroup::AddRef", "d2d1!ID2D1GeometryGroup::GetFactory", "d2d1!ID2D1GeometryGroup::QueryInterface", "d2d1!ID2D1GeometryGroup::Release",
-    "d2d1!ID2D1GeometrySink::AddRef", "d2d1!ID2D1GeometrySink::QueryInterface", "d2d1!ID2D1GeometrySink::Release", "d2d1!ID2D1Multithread::AddRef",
-    "d2d1!ID2D1Multithread::QueryInterface", "d2d1!ID2D1Multithread::Release", "d2d1!ID2D1PathGeometry1::AddRef", "d2d1!ID2D1PathGeometry1::GetFactory",
-    "d2d1!ID2D1PathGeometry1::QueryInterface", "d2d1!ID2D1PathGeometry1::Release", "d2d1!ID2D1RectangleGeometry::AddRef", "d2d1!ID2D1RectangleGeometry::GetFactory",
-    "d2d1!ID2D1RectangleGeometry::QueryInterface", "d2d1!ID2D1RectangleGeometry::Release", "d2d1!ID2D1RoundedRectangleGeometry::AddRef", "d2d1!ID2D1RoundedRectangleGeometry::GetFactory",
-    "d2d1!ID2D1RoundedRectangleGeometry::QueryInterface", "d2d1!ID2D1RoundedRectangleGeometry::Release", "d2d1!ID2D1StrokeStyle1::AddRef", "d2d1!ID2D1StrokeStyle1::GetFactory",
-    "d2d1!ID2D1StrokeStyle1::QueryInterface", "d2d1!ID2D1StrokeStyle1::Release", "d2d1!ID2D1TransformedGeometry::AddRef", "d2d1!ID2D1TransformedGeometry::GetFactory",
-    "d2d1!ID2D1TransformedGeometry::QueryInterface", "d2d1!ID2D1TransformedGeometry::Release",
+    "d2d1!D2D1CreateFactory", "d2d1!ID2D1Bitmap::AddRef", "d2d1!ID2D1Bitmap::GetFactory", "d2d1!ID2D1Bitmap::QueryInterface",
+    "d2d1!ID2D1Bitmap::Release", "d2d1!ID2D1BitmapRenderTarget::AddRef", "d2d1!ID2D1BitmapRenderTarget::GetFactory", "d2d1!ID2D1BitmapRenderTarget::QueryInterface",
+    "d2d1!ID2D1BitmapRenderTarget::Release", "d2d1!ID2D1Device::AddRef", "d2d1!ID2D1Device::GetFactory", "d2d1!ID2D1Device::QueryInterface",
+    "d2d1!ID2D1Device::Release", "d2d1!ID2D1DeviceContext::AddRef", "d2d1!ID2D1DeviceContext::QueryInterface", "d2d1!ID2D1DeviceContext::Release",
+    "d2d1!ID2D1DrawingStateBlock1::AddRef", "d2d1!ID2D1DrawingStateBlock1::GetFactory", "d2d1!ID2D1DrawingStateBlock1::QueryInterface", "d2d1!ID2D1DrawingStateBlock1::Release",
+    "d2d1!ID2D1EllipseGeometry::AddRef", "d2d1!ID2D1EllipseGeometry::GetFactory", "d2d1!ID2D1EllipseGeometry::QueryInterface", "d2d1!ID2D1EllipseGeometry::Release",
+    "d2d1!ID2D1Factory2::AddRef", "d2d1!ID2D1Factory2::QueryInterface", "d2d1!ID2D1Factory2::Release", "d2d1!ID2D1GdiInteropRenderTarget::AddRef",
+    "d2d1!ID2D1GdiInteropRenderTarget::QueryInterface", "d2d1!ID2D1GdiInteropRenderTarget::Release", "d2d1!ID2D1GeometryGroup::AddRef", "d2d1!ID2D1GeometryGroup::GetFactory",
+    "d2d1!ID2D1GeometryGroup::QueryInterface", "d2d1!ID2D1GeometryGroup::Release", "d2d1!ID2D1GeometrySink::AddRef", "d2d1!ID2D1GeometrySink::QueryInterface",
+    "d2d1!ID2D1GeometrySink::Release", "d2d1!ID2D1GradientStopCollection::AddRef", "d2d1!ID2D1GradientStopCollection::GetFactory", "d2d1!ID2D1GradientStopCollection::QueryInterface",
+    "d2d1!ID2D1GradientStopCollection::Release", "d2d1!ID2D1HwndRenderTarget::AddRef", "d2d1!ID2D1HwndRenderTarget::GetFactory", "d2d1!ID2D1HwndRenderTarget::QueryInterface",
+    "d2d1!ID2D1HwndRenderTarget::Release", "d2d1!ID2D1LinearGradientBrush::AddRef", "d2d1!ID2D1LinearGradientBrush::GetFactory", "d2d1!ID2D1LinearGradientBrush::QueryInterface",
+    "d2d1!ID2D1LinearGradientBrush::Release", "d2d1!ID2D1Multithread::AddRef", "d2d1!ID2D1Multithread::QueryInterface", "d2d1!ID2D1Multithread::Release",
+    "d2d1!ID2D1PathGeometry1::AddRef", "d2d1!ID2D1PathGeometry1::GetFactory", "d2d1!ID2D1PathGeometry1::QueryInterface", "d2d1!ID2D1PathGeometry1::Release",
+    "d2d1!ID2D1RectangleGeometry::AddRef", "d2d1!ID2D1RectangleGeometry::GetFactory", "d2d1!ID2D1RectangleGeometry::QueryInterface", "d2d1!ID2D1RectangleGeometry::Release",
+    "d2d1!ID2D1RoundedRectangleGeometry::AddRef", "d2d1!ID2D1RoundedRectangleGeometry::GetFactory", "d2d1!ID2D1RoundedRectangleGeometry::QueryInterface", "d2d1!ID2D1RoundedRectangleGeometry::Release",
+    "d2d1!ID2D1SolidColorBrush::AddRef", "d2d1!ID2D1SolidColorBrush::GetFactory", "d2d1!ID2D1SolidColorBrush::QueryInterface", "d2d1!ID2D1SolidColorBrush::Release",
+    "d2d1!ID2D1StrokeStyle1::AddRef", "d2d1!ID2D1StrokeStyle1::GetFactory", "d2d1!ID2D1StrokeStyle1::QueryInterface", "d2d1!ID2D1StrokeStyle1::Release",
+    "d2d1!ID2D1TransformedGeometry::AddRef", "d2d1!ID2D1TransformedGeometry::GetFactory", "d2d1!ID2D1TransformedGeometry::QueryInterface", "d2d1!ID2D1TransformedGeometry::Release",
 ]
 clauses = []
 kani = "d2d_interfaces"
-domain = "測った 25 個の IID と 10 種類の物の全ての組"
+domain = "測った IID と 17 種類の物の全ての組"
 
 [[check]]
 apis = [
+    "d2d1!ID2D1Bitmap::CopyFromBitmap", "d2d1!ID2D1Bitmap::CopyFromMemory", "d2d1!ID2D1Bitmap::CopyFromRenderTarget",
+]
+clauses = []
+kani = "d2d_areas_meet"
+domain = "範囲の全ての値"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1Bitmap::GetDpi", "d2d1!ID2D1Bitmap::GetSize", "d2d1!ID2D1BitmapRenderTarget::CreateBitmap", "d2d1!ID2D1BitmapRenderTarget::GetDpi",
+    "d2d1!ID2D1BitmapRenderTarget::GetSize", "d2d1!ID2D1BitmapRenderTarget::SetDpi", "d2d1!ID2D1Factory2::CreateHwndRenderTarget", "d2d1!ID2D1HwndRenderTarget::CreateBitmap",
+    "d2d1!ID2D1HwndRenderTarget::GetDpi", "d2d1!ID2D1HwndRenderTarget::GetSize", "d2d1!ID2D1HwndRenderTarget::SetDpi",
+]
+clauses = []
+kani = "d2d_dots"
+domain = "数の全ての組"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1Bitmap::GetPixelFormat", "d2d1!ID2D1BitmapRenderTarget::CreateBitmap", "d2d1!ID2D1BitmapRenderTarget::GetPixelFormat", "d2d1!ID2D1HwndRenderTarget::CreateBitmap",
+    "d2d1!ID2D1HwndRenderTarget::GetPixelFormat",
+]
+clauses = []
+kani = "d2d_bitmap_formats"
+domain = "番号と大きさの全ての値"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1Bitmap::GetPixelSize", "d2d1!ID2D1BitmapRenderTarget::CreateCompatibleRenderTarget", "d2d1!ID2D1BitmapRenderTarget::GetMaximumBitmapSize", "d2d1!ID2D1BitmapRenderTarget::GetPixelSize",
+    "d2d1!ID2D1HwndRenderTarget::CreateCompatibleRenderTarget", "d2d1!ID2D1HwndRenderTarget::GetMaximumBitmapSize", "d2d1!ID2D1HwndRenderTarget::GetPixelSize", "d2d1!ID2D1HwndRenderTarget::Resize",
+]
+clauses = []
+kani = "d2d_child_extents"
+domain = "長さと画素の数の全ての値"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::BeginDraw", "d2d1!ID2D1BitmapRenderTarget::Clear", "d2d1!ID2D1BitmapRenderTarget::DrawBitmap", "d2d1!ID2D1BitmapRenderTarget::EndDraw",
+    "d2d1!ID2D1BitmapRenderTarget::FillRectangle", "d2d1!ID2D1BitmapRenderTarget::Flush", "d2d1!ID2D1BitmapRenderTarget::PopAxisAlignedClip", "d2d1!ID2D1BitmapRenderTarget::PushAxisAlignedClip",
+    "d2d1!ID2D1HwndRenderTarget::BeginDraw", "d2d1!ID2D1HwndRenderTarget::Clear", "d2d1!ID2D1HwndRenderTarget::DrawBitmap", "d2d1!ID2D1HwndRenderTarget::EndDraw",
+    "d2d1!ID2D1HwndRenderTarget::FillRectangle", "d2d1!ID2D1HwndRenderTarget::Flush", "d2d1!ID2D1HwndRenderTarget::PopAxisAlignedClip", "d2d1!ID2D1HwndRenderTarget::PushAxisAlignedClip",
+]
+clauses = []
+kani = "d2d_first_error_ends_the_frame"
+domain = "全ての四つの呼び出しの並びと全ての印"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::CreateCompatibleRenderTarget", "d2d1!ID2D1BitmapRenderTarget::CreateLinearGradientBrush", "d2d1!ID2D1BitmapRenderTarget::GetBitmap", "d2d1!ID2D1Factory2::CreateGeometryGroup",
+    "d2d1!ID2D1Factory2::CreateTransformedGeometry", "d2d1!ID2D1HwndRenderTarget::CreateCompatibleRenderTarget", "d2d1!ID2D1HwndRenderTarget::CreateLinearGradientBrush", "d2d1!ID2D1LinearGradientBrush::GetGradientStopCollection",
+    "d2d1!ID2D1PathGeometry1::Open", "d2d1!ID2D1TransformedGeometry::GetSourceGeometry",
+]
+clauses = []
+kani = "d2d_objects_hold_their_parts"
+domain = "工場・図形・道・装置・色の並びのポインタの全ての値"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::CreateCompatibleRenderTarget", "d2d1!ID2D1HwndRenderTarget::CreateCompatibleRenderTarget",
+]
+clauses = []
+kani = "d2d_child_formats"
+domain = "番号の全ての値"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::CreateGradientStopCollection", "d2d1!ID2D1GradientStopCollection::GetColorInterpolationGamma", "d2d1!ID2D1GradientStopCollection::GetExtendMode", "d2d1!ID2D1GradientStopCollection::GetGradientStopCount",
+    "d2d1!ID2D1GradientStopCollection::GetGradientStops", "d2d1!ID2D1HwndRenderTarget::CreateGradientStopCollection",
+]
+clauses = []
+kani = "d2d_stop_collections"
+domain = "個数と番号の全ての値"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::CreateSolidColorBrush", "d2d1!ID2D1BitmapRenderTarget::GetTextRenderingParams", "d2d1!ID2D1BitmapRenderTarget::GetTransform", "d2d1!ID2D1BitmapRenderTarget::SetTransform",
     "d2d1!ID2D1DrawingStateBlock1::GetDescription", "d2d1!ID2D1DrawingStateBlock1::GetTextRenderingParams", "d2d1!ID2D1DrawingStateBlock1::SetDescription", "d2d1!ID2D1EllipseGeometry::GetEllipse",
     "d2d1!ID2D1Factory2::CreateDrawingStateBlock", "d2d1!ID2D1Factory2::CreateEllipseGeometry", "d2d1!ID2D1Factory2::CreateRectangleGeometry", "d2d1!ID2D1Factory2::CreateRoundedRectangleGeometry",
-    "d2d1!ID2D1Factory2::CreateTransformedGeometry", "d2d1!ID2D1Factory2::GetDesktopDpi", "d2d1!ID2D1Factory2::ReloadSystemMetrics", "d2d1!ID2D1RectangleGeometry::GetRect",
-    "d2d1!ID2D1RoundedRectangleGeometry::GetRoundedRect", "d2d1!ID2D1TransformedGeometry::GetTransform",
+    "d2d1!ID2D1Factory2::CreateTransformedGeometry", "d2d1!ID2D1Factory2::GetDesktopDpi", "d2d1!ID2D1Factory2::ReloadSystemMetrics", "d2d1!ID2D1HwndRenderTarget::CreateSolidColorBrush",
+    "d2d1!ID2D1HwndRenderTarget::GetTextRenderingParams", "d2d1!ID2D1HwndRenderTarget::GetTransform", "d2d1!ID2D1HwndRenderTarget::SetTransform", "d2d1!ID2D1LinearGradientBrush::GetEndPoint",
+    "d2d1!ID2D1LinearGradientBrush::GetOpacity", "d2d1!ID2D1LinearGradientBrush::GetStartPoint", "d2d1!ID2D1LinearGradientBrush::GetTransform", "d2d1!ID2D1LinearGradientBrush::SetEndPoint",
+    "d2d1!ID2D1LinearGradientBrush::SetOpacity", "d2d1!ID2D1LinearGradientBrush::SetStartPoint", "d2d1!ID2D1LinearGradientBrush::SetTransform", "d2d1!ID2D1RectangleGeometry::GetRect",
+    "d2d1!ID2D1RoundedRectangleGeometry::GetRoundedRect", "d2d1!ID2D1SolidColorBrush::GetColor", "d2d1!ID2D1SolidColorBrush::GetOpacity", "d2d1!ID2D1SolidColorBrush::GetTransform",
+    "d2d1!ID2D1SolidColorBrush::SetColor", "d2d1!ID2D1SolidColorBrush::SetOpacity", "d2d1!ID2D1SolidColorBrush::SetTransform", "d2d1!ID2D1TransformedGeometry::GetTransform",
 ]
 clauses = []
 kani = "d2d_values_are_kept"
@@ -40,11 +127,62 @@ domain = "図形の数と行列の語の全ての値"
 
 [[check]]
 apis = [
-    "d2d1!ID2D1Factory2::CreateGeometryGroup", "d2d1!ID2D1Factory2::CreateTransformedGeometry", "d2d1!ID2D1PathGeometry1::Open", "d2d1!ID2D1TransformedGeometry::GetSourceGeometry",
+    "d2d1!ID2D1BitmapRenderTarget::DrawBitmap", "d2d1!ID2D1BitmapRenderTarget::FillRectangle", "d2d1!ID2D1HwndRenderTarget::DrawBitmap", "d2d1!ID2D1HwndRenderTarget::FillRectangle",
 ]
 clauses = []
-kani = "d2d_objects_hold_their_parts"
-domain = "工場・図形・道のポインタの全ての値"
+kani = "d2d_cover_levels"
+domain = "画素の近くの全ての縁と画素"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::DrawBitmap", "d2d1!ID2D1HwndRenderTarget::DrawBitmap",
+]
+clauses = []
+kani = "d2d_walks"
+domain = "全ての歩きの、初めから 256 画素"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::DrawBitmap", "d2d1!ID2D1HwndRenderTarget::DrawBitmap",
+]
+clauses = []
+kani = "d2d_weighted_bytes"
+domain = "全てのバイトと重み"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::FillRectangle", "d2d1!ID2D1HwndRenderTarget::FillRectangle",
+]
+clauses = []
+kani = "d2d_ramp_places"
+domain = "全ての番号と、作られる全ての表の長さ"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::GetAntialiasMode", "d2d1!ID2D1BitmapRenderTarget::GetTextAntialiasMode", "d2d1!ID2D1BitmapRenderTarget::RestoreDrawingState", "d2d1!ID2D1BitmapRenderTarget::SetAntialiasMode",
+    "d2d1!ID2D1BitmapRenderTarget::SetTextAntialiasMode", "d2d1!ID2D1HwndRenderTarget::GetAntialiasMode", "d2d1!ID2D1HwndRenderTarget::GetTextAntialiasMode", "d2d1!ID2D1HwndRenderTarget::RestoreDrawingState",
+    "d2d1!ID2D1HwndRenderTarget::SetAntialiasMode", "d2d1!ID2D1HwndRenderTarget::SetTextAntialiasMode",
+]
+clauses = []
+kani = "d2d_states_keep_known_modes"
+domain = "記述の 12 語の全ての組"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::GetTags", "d2d1!ID2D1BitmapRenderTarget::SaveDrawingState", "d2d1!ID2D1BitmapRenderTarget::SetTags", "d2d1!ID2D1HwndRenderTarget::GetTags",
+    "d2d1!ID2D1HwndRenderTarget::SaveDrawingState", "d2d1!ID2D1HwndRenderTarget::SetTags",
+]
+clauses = []
+kani = "d2d_states_round_trip"
+domain = "記述の 12 語の全ての値"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::IsSupported", "d2d1!ID2D1HwndRenderTarget::IsSupported",
+]
+clauses = []
+kani = "d2d_supported_targets"
+domain = "番号の全ての値"
 
 [[check]]
 apis = [
@@ -53,6 +191,14 @@ apis = [
 clauses = []
 kani = "d2d_group_sources"
 domain = "塗り方と番号の全ての値、二つの図形の並び"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1Factory2::CreateHwndRenderTarget", "d2d1!ID2D1HwndRenderTarget::CheckWindowState", "d2d1!ID2D1HwndRenderTarget::GetHwnd",
+]
+clauses = []
+kani = "d2d_window_targets"
+domain = "番号の全ての値"
 
 [[check]]
 apis = [
@@ -593,7 +739,23 @@ domain = "Lock できる矩形と、StretchRect の元と先の矩形"
 
 [[check]]
 apis = [
-    "dwrite!DWriteCreateFactory", "dwrite!IDWriteFactory1::CreateCustomRenderingParams", "dwrite!IDWriteFactory2::CreateCustomRenderingParams", "dwrite!IDWriteFactory3::CreateCustomRenderingParams", "dwrite!IDWriteFactory::CreateCustomRenderingParams", "dwrite!IDWriteFactory::CreateMonitorRenderingParams", "dwrite!IDWriteFactory::CreateNumberSubstitution", "dwrite!IDWriteFactory::CreateRenderingParams", "dwrite!IDWriteFactory::CreateTextFormat",
+    "dwrite!DWriteCreateFactory",
+    "dwrite!IDWriteFactory1::CreateCustomRenderingParams",
+    "dwrite!IDWriteFactory2::CreateCustomRenderingParams",
+    "dwrite!IDWriteFactory3::CreateCustomRenderingParams",
+    "dwrite!IDWriteFactory3::GetSystemFontCollection",
+    "dwrite!IDWriteFactory6::GetSystemFontCollection",
+    "dwrite!IDWriteFactory7::GetSystemFontCollection",
+    "dwrite!IDWriteFactory::CreateCustomRenderingParams",
+    "dwrite!IDWriteFactory::CreateMonitorRenderingParams",
+    "dwrite!IDWriteFactory::CreateNumberSubstitution",
+    "dwrite!IDWriteFactory::CreateRenderingParams",
+    "dwrite!IDWriteFactory::CreateTextFormat",
+    "dwrite!IDWriteFactory::GetSystemFontCollection",
+    "dwrite!IDWriteFontFace::GetDesignGlyphMetrics",
+    "dwrite!IDWriteFontFace::GetGlyphRunOutline",
+    "dwrite!IDWriteFontFace::TryGetFontTable",
+    "dwrite!IDWriteFontFile::Analyze",
 ]
 clauses = []
 kani = "dwrite_first_works"
@@ -625,10 +787,38 @@ domain = "小数の引数の範囲と単精度の比較の一致。ゲストの�
 
 [[check]]
 apis = [
+    "dwrite!IDWriteFactory3::GetSystemFontCollection",
+    "dwrite!IDWriteFactory6::GetSystemFontCollection",
+    "dwrite!IDWriteFactory7::GetSystemFontCollection",
+    "dwrite!IDWriteFactory::GetSystemFontCollection",
+    "dwrite!IDWriteFontCollection2::GetFontFamilyModel",
+]
+clauses = []
+kani = "dwrite_family_models"
+domain = "家族の分け方の番号。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
     "dwrite!IDWriteFactory::AddRef",
+    "dwrite!IDWriteFont::AddRef",
+    "dwrite!IDWriteFont::CreateFontFace",
+    "dwrite!IDWriteFont::GetFontFamily",
+    "dwrite!IDWriteFontCollection::AddRef",
+    "dwrite!IDWriteFontFace::AddRef",
+    "dwrite!IDWriteFontFace::GetFiles",
+    "dwrite!IDWriteFontFaceReference::AddRef",
+    "dwrite!IDWriteFontFamily::AddRef",
+    "dwrite!IDWriteFontFamily::GetFontCollection",
+    "dwrite!IDWriteFontFile::AddRef",
+    "dwrite!IDWriteFontFile::GetLoader",
+    "dwrite!IDWriteFontList::AddRef",
+    "dwrite!IDWriteFontList::GetFontCollection",
+    "dwrite!IDWriteLocalFontFileLoader::AddRef",
+    "dwrite!IDWriteLocalizedStrings::AddRef",
     "dwrite!IDWriteNumberSubstitution::AddRef",
     "dwrite!IDWriteRenderingParams::AddRef",
     "dwrite!IDWriteTextFormat::AddRef",
+    "dwrite!IDWriteTextFormat::GetFontCollection",
 ]
 clauses = []
 kani = "ole_reference_added"
@@ -693,6 +883,15 @@ domain = "既定のタブの幅の計算。ゲストの読み書きは guest/dw*
 [[check]]
 apis = [
     "dwrite!IDWriteFactory::Release",
+    "dwrite!IDWriteFont::Release",
+    "dwrite!IDWriteFontCollection::Release",
+    "dwrite!IDWriteFontFace::Release",
+    "dwrite!IDWriteFontFaceReference::Release",
+    "dwrite!IDWriteFontFamily::Release",
+    "dwrite!IDWriteFontFile::Release",
+    "dwrite!IDWriteFontList::Release",
+    "dwrite!IDWriteLocalFontFileLoader::Release",
+    "dwrite!IDWriteLocalizedStrings::Release",
     "dwrite!IDWriteNumberSubstitution::Release",
     "dwrite!IDWriteRenderingParams::Release",
     "dwrite!IDWriteTextFormat::Release",
@@ -700,6 +899,265 @@ apis = [
 clauses = []
 kani = "ole_release_count"
 domain = "参照の数の全ての u32"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFont::CreateFontFace",
+    "dwrite!IDWriteFontCollection::GetFontFromFontFace",
+]
+clauses = []
+kani = "dwrite_face_keys"
+domain = "実体の鍵と書体の対応。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFont::GetFaceNames",
+    "dwrite!IDWriteFontFamily::GetFamilyNames",
+]
+clauses = []
+kani = "dwrite_table_texts"
+domain = "表の文字列の写し。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFont::GetInformationalStrings",
+]
+clauses = []
+kani = "dwrite_information_ids"
+domain = "情報の番号と名前表の番号の対応。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFont::GetMetrics",
+    "dwrite!IDWriteFontFace::GetGdiCompatibleMetrics",
+    "dwrite!IDWriteFontFace::GetMetrics",
+]
+clauses = []
+kani = "dwrite_design_words"
+domain = "寸法の語の並び。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFont::GetSimulations",
+    "dwrite!IDWriteFont::GetStretch",
+    "dwrite!IDWriteFont::GetStyle",
+    "dwrite!IDWriteFont::GetWeight",
+    "dwrite!IDWriteFont::IsSymbolFont",
+    "dwrite!IDWriteFontFace::GetGlyphCount",
+    "dwrite!IDWriteFontFace::GetIndex",
+    "dwrite!IDWriteFontFace::GetSimulations",
+    "dwrite!IDWriteFontFace::GetType",
+    "dwrite!IDWriteFontFace::IsSymbolFont",
+]
+clauses = []
+kani = "dwrite_look_answers"
+domain = "書体の答える番号。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFont::HasCharacter",
+    "dwrite!IDWriteFontFace::GetDesignGlyphMetrics",
+    "dwrite!IDWriteFontFace::GetGlyphIndices",
+    "dwrite!IDWriteFontFace::GetGlyphRunOutline",
+]
+clauses = []
+kani = "dwrite_known_glyphs"
+domain = "実体に無い番号の置き換えと、文字の有無。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFont::QueryInterface",
+    "dwrite!IDWriteFontCollection::QueryInterface",
+    "dwrite!IDWriteFontFile::QueryInterface",
+    "dwrite!IDWriteLocalFontFileLoader::QueryInterface",
+    "dwrite!IDWriteLocalizedStrings::QueryInterface",
+]
+clauses = []
+kani = "dwrite_single_ids"
+domain = "IID と面の対応。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontCollection::FindFamilyName",
+    "dwrite!IDWriteLocalizedStrings::FindLocaleName",
+]
+clauses = []
+kani = "dwrite_names_alike"
+domain = "名前の比べ方。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontCollection::GetFontFamily",
+    "dwrite!IDWriteFontFamily::GetFont",
+    "dwrite!IDWriteFontList::GetFont",
+    "dwrite!IDWriteLocalizedStrings::GetLocaleName",
+    "dwrite!IDWriteLocalizedStrings::GetLocaleNameLength",
+    "dwrite!IDWriteLocalizedStrings::GetString",
+    "dwrite!IDWriteLocalizedStrings::GetStringLength",
+]
+clauses = []
+kani = "dwrite_row_index"
+domain = "並びの番号の範囲。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontCollection::GetFontFamilyCount",
+    "dwrite!IDWriteFontFamily::GetFontCount",
+    "dwrite!IDWriteFontList::GetFontCount",
+    "dwrite!IDWriteLocalFontFileLoader::GetFilePathLengthFromKey",
+    "dwrite!IDWriteLocalizedStrings::GetCount",
+    "dwrite!IDWriteLocalizedStrings::GetLocaleNameLength",
+    "dwrite!IDWriteLocalizedStrings::GetStringLength",
+    "dwrite!IDWriteTextFormat::GetFontFamilyNameLength",
+    "dwrite!IDWriteTextFormat::GetLocaleNameLength",
+]
+clauses = []
+kani = "dwrite_name_lengths"
+domain = "長さの 32 ビットへの変換。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFace::GetDesignGlyphMetrics",
+]
+clauses = []
+kani = "dwrite_design_metrics"
+domain = "設計の寸法の並び。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFace::GetGdiCompatibleMetrics",
+    "dwrite!IDWriteFontFace::GetRecommendedRenderingMode",
+]
+clauses = []
+kani = "dwrite_rounding"
+domain = "画素への丸め。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFace::GetRecommendedRenderingMode",
+]
+clauses = []
+kani = "dwrite_natural_modes"
+domain = "自然な測り方の、画素ごとの描画の方法。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFace::GetRecommendedRenderingMode",
+]
+clauses = []
+kani = "dwrite_recommended_modes"
+domain = "勧める描画の方法。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFace::QueryInterface",
+    "dwrite!IDWriteFontFaceReference::QueryInterface",
+]
+clauses = []
+kani = "dwrite_face_ids"
+domain = "IID と面の対応。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFace::ReleaseFontTable",
+    "dwrite!IDWriteFontFace::TryGetFontTable",
+]
+clauses = []
+kani = "dwrite_lent_tables"
+domain = "渡した表の探し方。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFamily::GetFirstMatchingFont",
+    "dwrite!IDWriteFontFamily::GetMatchingFonts",
+]
+clauses = []
+kani = "dwrite_match_arrows"
+domain = "矢の計算。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFamily::GetFirstMatchingFont",
+    "dwrite!IDWriteFontFamily::GetMatchingFonts",
+]
+clauses = []
+kani = "dwrite_match_order"
+domain = "合う順の規則。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFamily::GetFirstMatchingFont",
+    "dwrite!IDWriteFontFamily::GetMatchingFonts",
+]
+clauses = []
+kani = "dwrite_match_simulations"
+domain = "足す模倣。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFamily::GetFirstMatchingFont",
+    "dwrite!IDWriteFontFamily::GetMatchingFonts",
+]
+clauses = []
+kani = "dwrite_match_sort"
+domain = "並べ替えが書体を失わないこと。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFamily::GetFirstMatchingFont",
+    "dwrite!IDWriteFontFamily::GetMatchingFonts",
+]
+clauses = []
+kani = "dwrite_match_split"
+domain = "分ける手順が書体を失わないこと。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFamily::QueryInterface",
+    "dwrite!IDWriteFontList::QueryInterface",
+]
+clauses = []
+kani = "dwrite_family_ids"
+domain = "IID と面の対応。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFile::Analyze",
+]
+clauses = []
+kani = "dwrite_file_kinds"
+domain = "ファイルと実体の種類の対応。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFile::GetReferenceKey",
+    "dwrite!IDWriteLocalFontFileLoader::GetFilePathFromKey",
+    "dwrite!IDWriteLocalFontFileLoader::GetFilePathLengthFromKey",
+    "dwrite!IDWriteLocalFontFileLoader::GetLastWriteTimeFromKey",
+]
+clauses = []
+kani = "dwrite_file_keys"
+domain = "鍵の書き方と読み方。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFile::GetReferenceKey",
+]
+clauses = []
+kani = "dwrite_written_keys"
+domain = "鍵の書き方。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteLocalFontFileLoader::GetFilePathFromKey",
+    "dwrite!IDWriteLocalizedStrings::GetLocaleName",
+    "dwrite!IDWriteLocalizedStrings::GetString",
+    "dwrite!IDWriteTextFormat::GetFontFamilyName",
+    "dwrite!IDWriteTextFormat::GetLocaleName",
+]
+clauses = []
+kani = "dwrite_name_copy"
+domain = "写す単位の数と失敗。ゲストの読み書きは guest/dw*.c の縦断試験"
 
 [[check]]
 apis = [
@@ -771,23 +1229,6 @@ apis = [
 clauses = []
 kani = "dwrite_format_ids"
 domain = "IID と面の対応。決まった値だけを答える方法と、ゲストの読み書きは guest/dw*.c の縦断試験"
-
-[[check]]
-apis = [
-    "dwrite!IDWriteTextFormat::GetFontFamilyName", "dwrite!IDWriteTextFormat::GetLocaleName",
-]
-clauses = []
-kani = "dwrite_name_copy"
-domain = "写す単位の数と失敗。ゲストの読み書きは guest/dw*.c の縦断試験"
-
-[[check]]
-apis = [
-    "dwrite!IDWriteTextFormat::GetFontFamilyNameLength",
-    "dwrite!IDWriteTextFormat::GetLocaleNameLength",
-]
-clauses = []
-kani = "dwrite_name_lengths"
-domain = "長さの 32 ビットへの変換。ゲストの読み書きは guest/dw*.c の縦断試験"
 
 [[check]]
 apis = [
@@ -1247,6 +1688,12 @@ kani = "d3d9_layered_values"
 domain = "任意の 8 ビットの元の色と先の色の、アルファ 0 と 255 の A8R8G8B8 の面の混ぜ。間のアルファは raster.rs の試験、元の色の求め方は guest/d3d9shade.c の縦断試験"
 
 [[check]]
+apis = ["d3d9!IDirect3DDevice9::DrawPrimitiveUP"]
+clauses = []
+kani = "d3d9_plane_bases"
+domain = "有限の位置の任意の三つから選ぶ、画素の値の平面の元。比べる位置の決め方は raster/mesh の性質試験と guest/d3d9turn.c の縦断試験"
+
+[[check]]
 apis = ["d3d9!IDirect3DDevice9::GetAvailableTextureMem"]
 clauses = []
 kani = "d3d9_texture_memory"
@@ -1269,6 +1716,168 @@ apis = ["d3d9!IDirect3DShaderValidator9::Instruction"]
 clauses = []
 kani = "d3d9_address_component"
 domain = "相対の番地の語"
+
+[[check]]
+apis = ["d3dcompiler!D3DCreateBlob"]
+clauses = []
+kani = "d3dcompiler_blob_refusals"
+domain = "任意の大きさと出力先"
+
+[[check]]
+apis = ["d3dcompiler!D3DDisassemble"]
+clauses = []
+kani = "d3dcompiler_looks"
+domain = "任意の旗"
+
+[[check]]
+apis = ["d3dcompiler!D3DDisassemble"]
+clauses = []
+kani = "d3dcompiler_nibbles"
+domain = "任意の語"
+
+[[check]]
+apis = ["d3dcompiler!D3DDisassemble"]
+clauses = []
+kani = "d3dcompiler_words"
+domain = "3 語の任意の並びと任意の長さ"
+
+[[check]]
+apis = ["d3dcompiler!D3DGetBlobPart", "d3dcompiler!D3DGetDebugInfo", "d3dcompiler!D3DGetInputAndOutputSignatureBlob", "d3dcompiler!D3DGetInputSignatureBlob", "d3dcompiler!D3DGetOutputSignatureBlob", "d3dcompiler!D3DSetBlobPart", "d3dcompiler!D3DStripShader", "d3dcompiler!D3DDisassemble"]
+clauses = []
+kani = "d3dcompiler_heads"
+domain = "任意の頭の 8 語と大きさ"
+
+[[check]]
+apis = ["d3dcompiler!D3DGetBlobPart", "d3dcompiler!D3DGetDebugInfo", "d3dcompiler!D3DGetInputAndOutputSignatureBlob", "d3dcompiler!D3DGetInputSignatureBlob", "d3dcompiler!D3DGetOutputSignatureBlob", "d3dcompiler!D3DSetBlobPart", "d3dcompiler!D3DStripShader"]
+clauses = []
+kani = "d3dcompiler_chunk_ends"
+domain = "任意の位置と大きさ"
+
+[[check]]
+apis = ["d3dcompiler!D3DGetBlobPart", "d3dcompiler!D3DGetDebugInfo", "d3dcompiler!D3DGetInputAndOutputSignatureBlob", "d3dcompiler!D3DGetInputSignatureBlob", "d3dcompiler!D3DGetOutputSignatureBlob", "d3dcompiler!D3DSetBlobPart"]
+clauses = []
+kani = "d3dcompiler_part_numbers"
+domain = "任意の番号"
+
+[[check]]
+apis = ["d3dcompiler!D3DPreprocess"]
+clauses = []
+kani = "d3dcompiler_preprocess_scan"
+domain = "4 バイトまでの任意の中身"
+
+[[check]]
+apis = ["d3dcompiler!D3DPreprocess"]
+clauses = []
+kani = "d3dcompiler_preprocess_sealed"
+domain = "任意の 4 バイト"
+
+[[check]]
+apis = ["d3dcompiler!D3DPreprocess"]
+clauses = []
+kani = "d3dcompiler_preprocess_values"
+domain = "3 桁の任意の数字と、任意の二つの 32 ビットの値と 6 個の演算子"
+
+[[check]]
+apis = ["d3dcompiler!D3DReadFileToBlob", "d3dcompiler!D3DWriteBlobToFile"]
+clauses = []
+kani = "d3dcompiler_error_results"
+domain = "任意の Win32 のエラー"
+
+[[check]]
+apis = ["d3dcompiler!D3DReflect", "d3dcompiler!ID3D11ShaderReflection::GetBitwiseInstructionCount", "d3dcompiler!ID3D11ShaderReflection::GetConversionInstructionCount", "d3dcompiler!ID3D11ShaderReflection::GetDesc", "d3dcompiler!ID3D11ShaderReflection::GetGSInputPrimitive", "d3dcompiler!ID3D11ShaderReflection::GetMovInstructionCount", "d3dcompiler!ID3D11ShaderReflection::GetMovcInstructionCount", "d3dcompiler!ID3D11ShaderReflection::IsSampleFrequencyShader"]
+clauses = []
+kani = "d3dcompiler_statistics_order"
+domain = "統計の区画の任意の 37 語"
+
+[[check]]
+apis = ["d3dcompiler!D3DReflect", "d3dcompiler!ID3D11ShaderReflection::GetInputParameterDesc", "d3dcompiler!ID3D11ShaderReflection::GetOutputParameterDesc", "d3dcompiler!ID3D11ShaderReflection::GetPatchConstantParameterDesc"]
+clauses = []
+kani = "d3dcompiler_signature_sizes"
+domain = "任意の数と大きさ"
+
+[[check]]
+apis = ["d3dcompiler!D3DReflect", "d3dcompiler!ID3D11ShaderReflection::GetThreadGroupSize"]
+clauses = []
+kani = "d3dcompiler_programs"
+domain = "20 バイトまでの全ての本体"
+
+[[check]]
+apis = ["d3dcompiler!D3DReflect", "d3dcompiler!ID3D11ShaderReflection::QueryInterface"]
+clauses = []
+kani = "d3dcompiler_reflection_interfaces"
+domain = "任意の IID"
+
+[[check]]
+apis = ["d3dcompiler!D3DStripShader"]
+clauses = []
+kani = "d3dcompiler_strip_flags"
+domain = "任意の旗と印"
+
+[[check]]
+apis = ["d3dcompiler!ID3D11ShaderReflection::GetConstantBufferByIndex", "d3dcompiler!ID3D11ShaderReflection::GetNumInterfaceSlots", "d3dcompiler!ID3D11ShaderReflectionConstantBuffer::GetVariableByIndex", "d3dcompiler!ID3D11ShaderReflectionType::GetBaseClass", "d3dcompiler!ID3D11ShaderReflectionType::GetInterfaceByIndex", "d3dcompiler!ID3D11ShaderReflectionType::GetMemberTypeByIndex", "d3dcompiler!ID3D11ShaderReflectionType::GetNumInterfaces", "d3dcompiler!ID3D11ShaderReflectionType::GetSubType", "d3dcompiler!ID3D11ShaderReflectionVariable::GetBuffer", "d3dcompiler!ID3D11ShaderReflectionVariable::GetType"]
+clauses = []
+kani = "d3dcompiler_body_entries"
+domain = "表の任意の先頭と u16 の全ての番号"
+
+[[check]]
+apis = ["d3dcompiler!ID3D11ShaderReflection::GetConstantBufferByName", "d3dcompiler!ID3D11ShaderReflection::GetResourceBindingDescByName", "d3dcompiler!ID3D11ShaderReflection::GetVariableByName", "d3dcompiler!ID3D11ShaderReflectionConstantBuffer::GetVariableByName", "d3dcompiler!ID3D11ShaderReflectionType::GetMemberTypeByName"]
+clauses = []
+kani = "d3dcompiler_reflection_names"
+domain = "任意の 2 バイトの名前三つ"
+
+[[check]]
+apis = ["d3dcompiler!ID3D11ShaderReflection::GetInputParameterDesc", "d3dcompiler!ID3D11ShaderReflection::GetOutputParameterDesc", "d3dcompiler!ID3D11ShaderReflection::GetPatchConstantParameterDesc", "d3dcompiler!ID3D11ShaderReflectionConstantBuffer::GetDesc", "d3dcompiler!ID3D11ShaderReflectionType::GetDesc", "d3dcompiler!ID3D11ShaderReflectionType::GetMemberTypeName", "d3dcompiler!ID3D11ShaderReflectionVariable::GetDesc"]
+clauses = []
+kani = "d3dcompiler_body_words"
+domain = "12 バイトの任意の中身と、任意の位置"
+
+[[check]]
+apis = ["d3dcompiler!ID3D11ShaderReflection::GetInputParameterDesc", "d3dcompiler!ID3D11ShaderReflection::GetOutputParameterDesc", "d3dcompiler!ID3D11ShaderReflection::GetPatchConstantParameterDesc"]
+clauses = []
+kani = "d3dcompiler_pixel_names"
+domain = "SV_Target の全ての大文字と小文字の組"
+
+[[check]]
+apis = ["d3dcompiler!ID3D11ShaderReflection::GetMinFeatureLevel"]
+clauses = []
+kani = "d3dcompiler_levels"
+domain = "任意の版の語・9 の代の語・機能の旗"
+
+[[check]]
+apis = ["d3dcompiler!ID3D11ShaderReflection::GetRequiresFlags"]
+clauses = []
+kani = "d3dcompiler_global_flags"
+domain = "任意の宣言の語"
+
+[[check]]
+apis = ["d3dcompiler!ID3D11ShaderReflection::GetResourceBindingDesc", "d3dcompiler!ID3D11ShaderReflection::GetResourceBindingDescByName"]
+clauses = []
+kani = "d3dcompiler_bindings"
+domain = "割り当ての記録の任意の 8 語"
+
+[[check]]
+apis = ["d3dcompiler!ID3D11ShaderReflectionType::GetBaseClass", "d3dcompiler!ID3D11ShaderReflectionType::ImplementsInterface", "d3dcompiler!ID3D11ShaderReflectionType::IsEqual", "d3dcompiler!ID3D11ShaderReflectionType::IsOfType"]
+clauses = []
+kani = "d3dcompiler_type_relations"
+domain = "三つの型の任意の記録の位置"
+
+[[check]]
+apis = ["d3dcompiler!ID3D11ShaderReflectionVariable::GetInterfaceSlot"]
+clauses = []
+kani = "d3dcompiler_interface_slots"
+domain = "任意の始まり・大きさ・番号"
+
+[[check]]
+apis = ["d3dcompiler!ID3DBlob::GetBufferPointer", "d3dcompiler!ID3DBlob::GetBufferSize"]
+clauses = []
+kani = "d3dcompiler_blob_contents"
+domain = "任意の番地の一つの ID3DBlob と、引く番地"
+
+[[check]]
+apis = ["d3dcompiler!ID3DBlob::QueryInterface"]
+clauses = []
+kani = "d3dcompiler_blob_interfaces"
+domain = "任意の IID"
 
 [[check]]
 apis = ["d3dx9!D3DXAssembleShader"]
@@ -1311,12 +1920,6 @@ apis = ["d3dx9!D3DXQuaternionInverse", "d3dx9!D3DXQuaternionMultiply", "d3dx9!D3
 clauses = []
 kani = "d3dx_signs"
 domain = "任意の単精度のビットと旗"
-
-[[check]]
-apis = ["d3dx9!ID3DXBuffer::GetBufferPointer", "d3dx9!ID3DXBuffer::GetBufferSize"]
-clauses = []
-kani = "d3dx_blob_answers"
-domain = "任意の番地と長さ"
 
 [[check]]
 apis = ["ddraw!DirectDrawCreateClipper"]
@@ -1535,7 +2138,7 @@ kani = "dinput_version"
 domain = "二つの世代と任意の 32 ビットの版"
 
 [[check]]
-apis = ["dinput8!IDirectInput8::AddRef", "dinput8!IDirectInputDevice8::AddRef", "dinput!IDirectInput::AddRef", "dinput!IDirectInputDevice::AddRef", "d3dx9!ID3DXBuffer::AddRef", "d3dx9!ID3DXBuffer::QueryInterface"]
+apis = ["dinput8!IDirectInput8::AddRef", "dinput8!IDirectInputDevice8::AddRef", "dinput!IDirectInput::AddRef", "dinput!IDirectInputDevice::AddRef", "d3dcompiler!ID3DBlob::AddRef", "d3dcompiler!ID3DBlob::QueryInterface", "d3dcompiler!ID3D11ShaderReflection::AddRef"]
 clauses = []
 kani = "ole_reference_added"
 domain = "参照の数の全ての u32"
@@ -1553,7 +2156,7 @@ kani = "dinput_wanted_faces"
 domain = "GUID の全ての 16 バイトと四つの種類"
 
 [[check]]
-apis = ["dinput8!IDirectInput8::Release", "dinput8!IDirectInputDevice8::Release", "dinput!IDirectInput::Release", "dinput!IDirectInputDevice::Release", "d3dx9!ID3DXBuffer::Release"]
+apis = ["dinput8!IDirectInput8::Release", "dinput8!IDirectInputDevice8::Release", "dinput!IDirectInput::Release", "dinput!IDirectInputDevice::Release", "d3dcompiler!ID3DBlob::Release", "d3dcompiler!ID3D11ShaderReflection::Release"]
 clauses = []
 kani = "ole_release_count"
 domain = "参照の数の全ての u32"
@@ -3266,6 +3869,12 @@ apis = ["kernel32!GetFileType"]
 clauses = []
 kani = "file_types"
 domain = "任意の番号のスレッド・プロセスと、コンソール・デスクトップ・ウィンドウステーション・無いハンドル。"
+
+[[check]]
+apis = ["kernel32!GetFullPathNameA", "kernel32!GetFullPathNameW"]
+clauses = []
+kani = "full_path_parts"
+domain = "任意の単位と、4 単位までの任意の部分"
 
 [[check]]
 apis = ["kernel32!GetFullPathNameA", "kernel32!GetFullPathNameW"]
@@ -6098,7 +6707,7 @@ domain = "任意の形式と二つの手"
 apis = ["user32!SetClipboardData", "user32!GetClipboardData"]
 clauses = []
 kani = "clipboard_text_is_terminated"
-domain = "5 バイトまでの任意の中身と形式"
+domain = "任意の 4 バイトと形式"
 
 [[check]]
 apis = ["user32!SetClipboardViewer", "user32!GetClipboardViewer", "user32!ChangeClipboardChain"]

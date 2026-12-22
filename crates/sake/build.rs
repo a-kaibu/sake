@@ -32,6 +32,9 @@
 //! usp10 の文字の種類の表 (`OUT_DIR/scripts_table.rs`) と、寸法を全て測ったフォントの表 (`OUT_DIR/measured_fonts_table.rs`) も
 //! guest/dxfont.golden と guest/dxfont.ja-golden から作る (build/dxfont.rs)。
 //!
+//! DirectWrite のシステムの書体の集まりの表 (`OUT_DIR/dwfonts_table.rs`) は guest/dwfonts・dwfresh・dwtypo・dwtypofresh の
+//! .golden と .ja-golden から作る (build/dwfonts.rs)。
+//!
 //! ハッシュの形: パスの順 (バイト列の順) に、ワークスペースからの相対パス、0、内容の長さ
 //! (u64 の little endian)、内容。
 
@@ -57,6 +60,8 @@ mod ctype;
 mod d3d8;
 #[path = "build/d3d9.rs"]
 mod d3d9;
+#[path = "build/dwfonts.rs"]
+mod dwfonts;
 #[path = "build/dxfont.rs"]
 mod dxfont;
 #[path = "build/families.rs"]
@@ -99,6 +104,22 @@ fn emit(out: &Path, golden: &Path, name: &str, generate: fn(&str) -> Result<Stri
     let table = generate(&fs::read_to_string(golden)?).map_err(|error| format!("{}: {error}", golden.display()))?;
     fs::write(out.join(name), literal::readable(&table))?;
     Ok(())
+}
+
+/// DirectWrite の書体の集まりの表を、機械ごとの、二つの方式の、更新を確かめる前と後の出力から書き、それらの golden のパスを返す。
+fn dwfonts_table(guest: &Path, out: &Path) -> Result<Vec<PathBuf>, Box<dyn Error>> {
+    let mut texts = dwfonts::MACHINES.map(|_| [const { String::new() }; 4]);
+    let mut goldens = Vec::new();
+    for (machine, texts) in dwfonts::MACHINES.iter().zip(&mut texts) {
+        for (name, text) in ["dwfonts", "dwfresh", "dwtypo", "dwtypofresh"].iter().zip(texts) {
+            let golden = guest.join(format!("{name}.{}", machine.extension));
+            println!("cargo:rerun-if-changed={}", golden.display());
+            *text = fs::read_to_string(&golden)?;
+            goldens.push(golden);
+        }
+    }
+    fs::write(out.join("dwfonts_table.rs"), literal::readable(&dwfonts::generate(&texts)?))?;
+    Ok(goldens)
 }
 
 /// export の名前の表を guest/exports*.golden の全てから、序数の表を guest/ordinals.golden から書き、それらの golden のパスを返す。
@@ -226,6 +247,16 @@ fn spi_table(guest: &Path, out: &Path, parameters: &Path) -> Result<(), Box<dyn 
     Ok(())
 }
 
+/// GetSystemMetrics の値の表。読んだ値の記録を返す。
+fn metrics_table(guest: &Path, out: &Path) -> Result<[PathBuf; 2], Box<dyn Error>> {
+    let metrics = guest.join("metrics.golden");
+    let first = guest.join("metricfirst.golden");
+    let every = guest.join("oncemetricall.golden");
+    let table = indexed::metrics(&fs::read_to_string(&metrics)?, &fs::read_to_string(&first)?, &fs::read_to_string(&every)?).map_err(|error| format!("{}: {error}", metrics.display()))?;
+    fs::write(out.join("metrics_table.rs"), literal::readable(&table))?;
+    Ok([metrics, first])
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
     let manifest = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR")?);
     let root = manifest.parent().and_then(Path::parent).ok_or("ワークスペースの根が無い")?;
@@ -238,11 +269,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let pages = cp932::pages(&measured).map_err(|error| format!("{}: {error}", golden.display()))?;
     fs::write(out.join("pages_table.rs"), literal::readable(&pages))?;
     let guest = root.join("guest");
-    let metrics = guest.join("metrics.golden");
-    let first = guest.join("metricfirst.golden");
-    let every = guest.join("oncemetricall.golden");
-    let table = indexed::metrics(&fs::read_to_string(&metrics)?, &fs::read_to_string(&first)?, &fs::read_to_string(&every)?).map_err(|error| format!("{}: {error}", metrics.display()))?;
-    fs::write(out.join("metrics_table.rs"), literal::readable(&table))?;
+    let [metrics, first] = metrics_table(&guest, &out)?;
     let devcaps = guest.join("devcaps.golden");
     let dibcaps = guest.join("dibcaps.golden");
     let table = indexed::device_caps(&fs::read_to_string(&devcaps)?, &fs::read_to_string(&dibcaps)?).map_err(|error| format!("{}: {error}", devcaps.display()))?;
@@ -278,6 +305,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let gdiplist = guest.join("gdiplist.golden");
     emit(&out, &gdiplist, "families_table.rs", |golden| families::generate(golden, &families::WESTERN))?;
     let menu_files = menu_tables(&guest, &out, &measured)?;
+    let dwfonts = dwfonts_table(&guest, &out)?;
     let localesex = guest.join("localesex.golden");
     emit(&out, &localesex, "locale_names_table.rs", localenames::generate)?;
     let localealt = guest.join("localealt.golden");
@@ -298,6 +326,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut files = vec![d3d8state, d3d9state, dxutwin, dxsound, root.join("Cargo.toml"), root.join("Cargo.lock"), golden, metrics, first, devcaps, dibcaps, palette, stock, icons, ctype, casemap, oemchar, sortkey_golden, sortkey_932, localesex, localealt, localedef, mixer_golden, dcstate, fontenum, fontenum_932, fontfam, widefont, meiryow, gdiplist, parameters, guest.join("kernel32.def"), guest.join("sake.def"), sortkey_japanese, guest.join("bestfit.golden")];
     files.extend(menu_files);
     files.extend(exports_goldens);
+    files.extend(dwfonts);
     files.extend(dxfont);
     files.extend(wic_table(&guest, &out)?);
     files.extend(fold_tables(&guest, &out)?);

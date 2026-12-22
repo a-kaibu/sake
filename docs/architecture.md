@@ -27,7 +27,7 @@ sake は、32 ビットの Windows の実行ファイルを、kome (komodaru/kom
 | `sake-win16` | 16 ビットの Windows の実行ファイル (NE) の読み取り (セグメント・再配置・入口・名前・資源) と、局所ヒープ、16 ビットと 32 ビットのハンドル・構造体・メッセージの対応。OS・ホスト・kome を知らない純粋な計算 | `flux-rs` |
 | `sake-win64` | x64 の Windows の例外が使う、スタックの巻き戻し (.pdata・.xdata) の計算。OS・ホスト・kome を知らない | `flux-rs`、`sake-isa`、`sake-x64` |
 | `sake-ssa` | Guest SSA: 基本ブロックの値・メモリの作用・statepoint、持ち上げ、実行、簡約、翻訳の検証の問い | `flux-rs`、`sake-arm64`、`sake-cpu`、`sake-isa`、`sake-x64` |
-| `sake` | Windows Personality、ローダ、実行統括、ホストの境界 | `flux-rs`、`kome`、`libm`、`md-5`、`sake-cpu`、`sake-crt`、`sake-guestmem`、`sake-image`、`sake-isa`、`sake-meter`、`sake-mpeg1`、`sake-win64`、`sha1`、`sha2`、`linkme` (feature が選ぶときだけ)、`proptest` (feature が選ぶときだけ)、`sake-testkit` (feature が選ぶときだけ)、`sake-unit-macros` (feature が選ぶときだけ) |
+| `sake` | Windows Personality、ローダ、実行統括、ホストの境界 | `flux-rs`、`kome`、`libm`、`md-5`、`sake-cpu`、`sake-crt`、`sake-guestmem`、`sake-image`、`sake-isa`、`sake-meter`、`sake-mpeg1`、`sake-win16`、`sake-win64`、`sha1`、`sha2`、`linkme` (feature が選ぶときだけ)、`proptest` (feature が選ぶときだけ)、`sake-testkit` (feature が選ぶときだけ)、`sake-unit-macros` (feature が選ぶときだけ) |
 | `sake-unit` | sake の単体試験を、一度だけ作った sake のライブラリから走らせる試験の実行ファイル (変えた所だけの試験) | `sake` |
 | `sake-unit-macros` | sake の単体試験を、試験の実行ファイルでなくライブラリの中に集める `#[test]`。sake の feature `unit` だけが使う | (なし) |
 | `sake-host-fake` | 制御できるホスト: 時刻は仮想で、完了の遅れ・部分結果・失敗・取消の扱い・重複通知を指定できる。試験と数のゲートが渡す | `flux-rs`、`kome`、`sake` |
@@ -37,9 +37,9 @@ sake は、32 ビットの Windows の実行ファイルを、kome (komodaru/kom
 | `sake-jit` | 翻訳の統括 (sake-wasm) を sake の実行器にする継ぎ目。sake は翻訳器を知らず、前段がこれを注入する | `flux-rs`、`sake`、`sake-cpu`、`sake-guestmem`、`sake-isa`、`sake-meter`、`sake-wasm` |
 | `sake-runner` | 試験の実行の入口: 偽のホストの上で、参照実行器か wasmi で動かす翻訳した実行器がゲストを終わるまで動かす。型の引数を持たず、sake の全体を一度だけ作る | `sake`、`sake-host-fake`、`sake-jit`、`sake-wasmi` |
 | `sake-harness` | 試験の共通の道具 (乱数、試験のメモリ、無作為な入口の状態、並べて走っても重ならない一時ディレクトリ)。製品のコードは依存しない | `sake-arm64`、`sake-cpu`、`sake-guestmem`、`sake-isa`、`sake-x64` |
-| `sake-guestbuild` | ゲストの C を clang・lld-link・llvm-dlltool で i686 の実行ファイルと DLL にする (build.rs から使う) | (なし) |
+| `sake-guestbuild` | ゲストの C を clang・lld-link・llvm-dlltool で i686 の実行ファイルと DLL にする (build.rs から使う)。CI の Windows のジョブは、確かめるゲストだけを native-guest で作って動かす | `serde`、`toml` |
 | `sake-crt` | C のランタイムの DLL (guest/crt/ の C をビルドしたもの)。ゲストのメモリに置いて動かす | `sake-guestbuild` |
-| `sake-testkit` | ゲストのビルドと試験用の実行ファイル (と CI の Windows がゲストの 32 ビットの終了コードを読む道具) | `sake-guestbuild`、`serde`、`sha2`、`toml` |
+| `sake-testkit` | ゲストのビルドと試験用の実行ファイル | `sake-guestbuild`、`sha2` |
 | `sake-rawread-ci` | Windows CI が使う rawread の実ホストの照合。製品の依存や引数を増やさない | `sake`、`sake-host-native`、`sake-testkit` |
 | `sake-lint` | 設計上の規則の検査 | `kome-contract`、`proc-macro2`、`quote`、`serde`、`syn`、`toml` |
 | `sake-census` | 生成した命令を数える: 最適化の段の Wasm を種類ごとに (全てと筋で)、Guest SSA を本筋・フラグ・出口の仕事に分けて。生成命令数のゲートとプロファイラーが使う | `sake-ssa`、`sake-wasm`、`wasmparser` |

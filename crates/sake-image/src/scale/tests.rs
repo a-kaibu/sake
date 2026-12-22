@@ -146,8 +146,11 @@ fn formats_match_the_measured_ones() {
     for mode in MODES {
         let own = mode == Interpolation::HighQualityCubic;
         for format in Format::ALL {
+            if floats(mode, format) {
+                assert_eq!(made(mode, format), Err(ScaleRefused::FloatAnswer), "{mode:?} {format:?}");
+                continue;
+            }
             let expected = match format {
-                _ if floats(mode, format) => Err(ScaleRefused::FloatAnswer),
                 Format::Gray16 | Format::Rgb48 | Format::Rgba64 | Format::Alpha8 | Format::Rgb32 | Format::Rgba32 | Format::Prgba32 if own => Ok(format),
                 Format::BlackWhite | Format::Gray2 | Format::Gray4 | Format::Gray8 => Ok(Format::Gray8),
                 Format::Bgr24 | Format::Rgb24 | Format::Bgr32 | Format::Pbgra32 => Ok(format),
