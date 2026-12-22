@@ -3,7 +3,7 @@
  * 後の全ての項目の状態と種類 (GetMenuState と GetMenuItemInfoA の fType・fState)。
  *
  * - radio: 位置と番号の範囲、範囲の外の印、初めと終わりの逆、区切りとサブメニューを含む範囲、サブメニューの中の番号、無い番号、灰色の項目、もう一度。
- *   初めの番号や終わりの番号の無い範囲。
+ *   初めの番号や終わりの番号の無い範囲、同じ番号の二つの項目 (twin)。
  * - bitmaps: 印のビットマップ (NULL の組だけ、番号と位置、無い項目、メニューでない値)。
  */
 #include "out.h"
@@ -81,6 +81,7 @@ static void bitmaps(const char *name, HMENU to, UINT item, UINT flags) {
 
 void entry(void) {
     HMENU gone;
+    HMENU twin;
     LONG size;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     menu = CreatePopupMenu();
@@ -115,6 +116,14 @@ void entry(void) {
     radio("radio.deep.first", menu, 20, 0xFFFFFFFFu, 21, 0);
     radio("radio.order", menu, 14, 20, 14, 0);
     radio("radio.order.deep", menu, 14, 20, 20, 0);
+    twin = CreatePopupMenu();
+    AppendMenuA(twin, 8, 40, "a");
+    AppendMenuA(twin, 8, 41, "b");
+    AppendMenuA(twin, 8, 40, "c");
+    AppendMenuA(twin, 8, 41, "d");
+    SetLastError(MARK);
+    answer("radio.twin", (DWORD)CheckMenuRadioItem(twin, 40, 41, 40, 0));
+    states("  twin", twin, 4);
     CheckMenuItem(menu, 5, BY_POSITION);
     states("unchecked", menu, 6);
     CheckMenuItem(menu, 5, BY_POSITION | 8);

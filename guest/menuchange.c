@@ -4,10 +4,11 @@
  * - kind: 初めの項目 (名前・区切り・サブメニュー・ビットマップ・持ち主が描く) の五つから、ModifyMenuA と SetMenuItemInfoA で他の種類へ。
  * - bitmap: InsertMenuItemA と SetMenuItemInfoA のビットマップの欄 (MIIM_BITMAP) と、ビットマップの種類の MIIM_TYPE。
  * - read: 名前とビットマップの組ごとの、GetMenuStringA と MIIM_TYPE の GetMenuItemInfoA。
- * - wrong: メニューでないサブメニュー、知らない旗。
+ * - wrong: メニューでないサブメニュー、知らない旗、使えない MENUITEMINFO とメニューでない値・無い項目の組。
  */
 #include "menuitem.h"
 
+IMPORT BOOL WINAPI DestroyMenu(HMENU menu);
 IMPORT int WINAPI GetMenuStringA(HMENU menu, UINT item, char *text, int size, UINT flags);
 
 /* 初めの項目 kind (0 名前・1 区切り・2 サブメニュー・3 ビットマップ・4 持ち主が描く) だけのメニューにする。 */
@@ -107,6 +108,26 @@ static void set(int kind, UINT mask, UINT type, DWORD text, HANDLE bitmap) {
     item_line(0);
 }
 
+/* 今の info で、メニューでない値へ差し込み・書き換え、在るメニューの範囲の外の位置を書き換えた答え。 */
+static void refused(const char *name) {
+    HMENU gone = CreatePopupMenu();
+    DestroyMenu(gone);
+    put(name);
+    put("\r\n");
+    SetLastError(MARK);
+    answer("  insert.gone", (DWORD)InsertMenuItemA(gone, 0, 1, info));
+    SetLastError(MARK);
+    answer("  set.gone", (DWORD)SetMenuItemInfoA(gone, 0, 1, info));
+    SetLastError(MARK);
+    answer("  set.outside", (DWORD)SetMenuItemInfoA(menu, 9, 1, info));
+    SetLastError(MARK);
+    answer("  set.missing", (DWORD)SetMenuItemInfoA(menu, 999, 0, info));
+    SetLastError(MARK);
+    answer("  modify.gone", (DWORD)ModifyMenuA(gone, 0, BY_POSITION | 0x10, 0x4321, "x"));
+    SetLastError(MARK);
+    answer("  modify.outside", (DWORD)ModifyMenuA(menu, 9, BY_POSITION, 1, "x"));
+}
+
 void entry(void) {
     int i;
     prepare();
@@ -163,6 +184,11 @@ void entry(void) {
     answer("popup.value", (DWORD)AppendMenuA(menu, 0x10, 0x4321, "x"));
     item_line(0);
     clear();
+    AppendMenuA(menu, 0x10, (UINT_PTR)subs[0], "old");
+    SetLastError(MARK);
+    answer("modify.value", (DWORD)ModifyMenuA(menu, 0, BY_POSITION | 0x10, 0x4321, "x"));
+    item_line(0);
+    clear();
     SetLastError(MARK);
     answer("flags.high", (DWORD)AppendMenuA(menu, 0x00018000u, 5, "x"));
     item_line(0);
@@ -177,6 +203,18 @@ void entry(void) {
     SetLastError(MARK);
     answer("insert.value", (DWORD)InsertMenuItemA(menu, 0, 1, info));
     item_line(0);
+    info[5] = 0;
+    info[1] = 0x112;
+    refused("wrong.mask");
+    info[1] = 0x40;
+    info[0] = 40;
+    refused("wrong.size");
+    info[0] = 48;
+    info[1] = 0x100;
+    info[2] = 1;
+    refused("wrong.type");
+    info[2] = 0;
+    refused("right");
     put("menuchange: exit\r\n");
     ExitProcess(42);
 }
