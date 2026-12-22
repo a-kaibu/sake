@@ -1,0 +1,24 @@
+# 実測だけの一時の仕事 (PR にする前に消す)。
+name: probe
+on:
+  push:
+    branches: [claude/project-thread-lrei5p]
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - shell: pwsh
+        run: scripts/ci/audio-device.ps1
+      - run: |
+          export PATH="/c/Program Files/LLVM/bin:$PATH"
+          bash scripts/ci/probe.sh . out $(cat scripts/ci/probe.txt)
+          cd out
+          for g in $(cat ../scripts/ci/probe.txt); do
+            code=0; timeout 60 ./$g.exe > $g.txt || code=$?
+            echo "@@BEGIN $g exit=$code"; gzip -9 -c $g.txt | base64 -w 1000; echo "@@END $g $(sha256sum < $g.txt)"
+          done
