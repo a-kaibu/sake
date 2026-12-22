@@ -69,6 +69,15 @@
 
 - 序数 1 は DirectSoundCreate、2 は DirectSoundEnumerateA、11 は DirectSoundCreate8。
 
+## 装置の GUID (guest/dsguid.golden、808 実機、2026-12-22、体験版 4025)
+
+- DirectSoundCreate・DirectSoundCreate8・IDirectSound::Initialize は同じ GUID を受ける: NULL、16 バイトとも 0、DSDEVID_DefaultPlayback、
+  DSDEVID_DefaultVoicePlayback、列挙した装置の GUID。どれも GetCaps の旗は 0xF1F。体験版 4025 は 0 の GUID で作る。
+- 録音の既定の GUID (DSDEVID_DefaultCapture・DSDEVID_DefaultVoiceCapture) と知らない GUID は DSERR_NODRIVER (0x88780078)、最後のエラー 0 で、
+  出力先に触れない。
+- 出力先 NULL (E_INVALIDARG)、集約 (CLASS_E_NOAGGREGATION)、GUID の順に確かめ、前の二つは最後のエラーを変えない。
+- 使える装置の Initialize は GUID を見ずに DSERR_ALREADYINITIALIZED。DSERR_NODRIVER になった装置は、正しい GUID でやり直せる。
+
 ## 装置の GUID・一次バッファの旗 (guest/dsdesc.golden、体験版 4907)
 
 - 序数 1 は DirectSoundCreate、序数 2 は DirectSoundEnumerateA。

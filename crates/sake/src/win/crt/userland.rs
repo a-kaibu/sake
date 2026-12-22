@@ -8,11 +8,13 @@ use crate::win::kernel32::sync::{section_wait, section_wake};
 use crate::win::user32::control::control_proc;
 use crate::win::user32::msg::peek_message;
 
-/// kernelbase.dll だけが呼ぶ関数と、システムのコントロール (Static・Button など) のウィンドウの手続きの入口 (ControlProc)。
-pub static APIS: [Api; 5] = [
+/// kernelbase.dll だけが呼ぶ関数と、システムのコントロール (Static・Button など) のウィンドウの手続きの入口 (ControlProc と、一行の
+/// Edit の手続きを GetWindowLongA で読んだときの EditProcA)。
+pub static APIS: [Api; 6] = [
     api!(Sake, "SectionWait", section_wait),
     api!(Sake, "SectionWake", section_wake),
     api!(Sake, "TlsExpand", tls_expand),
     api!(Sake, "PeekMessageHost", peek_message, crate::win::api::FirstUse::CALLED),
     api!(Sake, "ControlProc", control_proc, crate::win::api::FirstUse::BOTH),
+    api!(Sake, "EditProcA", control_proc, crate::win::api::FirstUse::UNMEASURED),
 ];
