@@ -177,7 +177,7 @@ pub const RULES: &[Rule] = &[
             node::serial_counts,
             node::remeasured_gate_check,
             node::every_ab_slowed,
-            node::unsaved_built,
+            node::unsaved_built, node::skipped_built, node::built_differently,
         ],
     },
     Rule {
@@ -408,6 +408,7 @@ pub const RULES: &[Rule] = &[
     crate::apc_free::RULE,
     crate::lent_objects::RULE,
     crate::last_input::RULE,
+    crate::masked_oracles::RULE,
     crate::top_family::RULE,
     crate::miss_links::RULE,
     crate::kept_links::RULE,
@@ -482,26 +483,3 @@ pub const RULES: &[Rule] = &[
         ],
     },
 ];
-
-/// マニフェストの `[section]` の中の項目の名前と、`[section.NAME]` の表の名前。
-pub(crate) fn entries(manifest: &str, section: &str) -> Vec<(usize, String)> {
-    let header = format!("[{section}]");
-    let table = format!("[{section}.");
-    let mut inside = false;
-    let mut out = Vec::new();
-    for (at, line) in manifest.lines().enumerate() {
-        let line = line.trim();
-        if line.starts_with('[') {
-            inside = line == header;
-            if let Some(name) = line.strip_prefix(table.as_str()).and_then(|rest| rest.strip_suffix(']')) {
-                out.push((at.saturating_add(1), name.trim().trim_matches('"').to_owned()));
-            }
-            continue;
-        }
-        if inside && !line.is_empty() && !line.starts_with('#') {
-            let name = line.split(['=', '.']).next().unwrap_or("").trim().to_owned();
-            out.push((at.saturating_add(1), name));
-        }
-    }
-    out
-}

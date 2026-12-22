@@ -24,6 +24,9 @@ const STAGES: &str = "crates/sake-wasm/src/dispatch/stages.rs";
 /// 環境。
 const ENV: &str = "crates/sake/src/win/env/mod.rs";
 
+/// 既定の IME のウィンドウ。
+const IME: &str = "crates/sake/src/win/user32/imewnd.rs";
+
 /// 持ち主の表。
 const OWNERS: &[Owner] = &[
     // 書き込みの内容は要求の時点の写しで、短い転送の続きとホストへの写しはバッファを共有する (レビュー ada52fb7 §2)。
@@ -40,6 +43,13 @@ const OWNERS: &[Owner] = &[
         homes: &["crates/sake/src/mem/privatize.rs"],
         names: &["privatize_observed(", "prepare_privatize(", "kernel.privatize(", "kome::privatize("],
         why: "書き込み時の複製を写す kome の操作を直に呼んでいる (Backings::privatize を通し、速い経路の表と命令の見張りへ知らせる)",
+    },
+    // SetWindowPos の活性化は、前面を他のアプリに残す (guest/sdlwindow・widewin・bgiwin・bgigrow の golden)。
+    Owner {
+        scopes: &["crates/sake/src/win/user32/place.rs", "crates/sake/src/win/user32/place/"],
+        homes: &[],
+        names: &["Effect::Activate(", "Place::Front"],
+        why: "SetWindowPos で前面を取っている (Windows の SetWindowPos は活性にするだけで、前面は他のアプリのまま。input::activated_steps に Place::Behind を渡す)",
     },
     // 区切りの型は実行統括の側 (run/slice.rs) にあり、session が run を使う一方向 (構造レビュー 86fb192 の段階 3)。
     Owner {
@@ -61,6 +71,14 @@ const OWNERS: &[Owner] = &[
         homes: &[],
         names: &["fetch_decode(", "step("],
         why: "命令を読み直している (decode_at で一度だけ解読し、その結果を step_decoded へ渡す)",
+    },
+    // 表に無いハンドルには、既定の IME のウィンドウのようにゲストが作っていない生きたウィンドウもある。答えを作る所を一つにして、
+    // それを無いウィンドウと取り違える前に止める (user32/imewnd.rs の absent)。
+    Owner {
+        scopes: &["crates/sake/src/win/"],
+        homes: &["crates/sake/src/win/error.rs", IME],
+        names: &["WinError::INVALID_WINDOW_HANDLE", "code::<1400>"],
+        why: "無いウィンドウの答え (ERROR_INVALID_WINDOW_HANDLE) を直に作っている: user32/imewnd.rs の missing か absent を通し、既定の IME のウィンドウを無いウィンドウと取り違えない",
     },
     // 今の制御語の精度と覚えた入口から x87 の値の形を選ぶのは Translator::build だけ。直に持ち上げると、64 ビットの精度のプログラムの
     // ブロックが倍精度の形になり、計算のたびに参照実行器へ抜ける (吉里吉里2 の体験版で 3,200 万命令に 400 万回)。
@@ -138,7 +156,7 @@ fn owners(repo: &Repo, report: &mut Report) {
 pub(crate) const RULE: Rule = Rule {
     id: "owners",
     kind: crate::Kind::Structure,
-    about: "可視性で囲えない名前 (書き込みの内容の写し・書き込み時の複製・実行統括から session・段の中の解読のし直し・最適化の段の持ち上げ・丸めた結果の例外・実行時の中のホストの実装・932 の先頭のバイトの範囲・CPU に依らない語彙) は、表で決めた持ち主のファイルだけが書く",
+    about: "可視性で囲えない名前 (書き込みの内容の写し・書き込み時の複製・実行統括から session・段の中の解読のし直し・無いウィンドウの答え・SetWindowPos の前面・最適化の段の持ち上げ・丸めた結果の例外・実行時の中のホストの実装・932 の先頭のバイトの範囲・CPU に依らない語彙) は、表で決めた持ち主のファイルだけが書く",
     check: owners,
     breaks: &[
         // 続きを作るときに残りを新しいバッファへ写す。
@@ -158,6 +176,10 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.edit("crates/sake-wasm/src/dispatch.rs", |text| text.replacen("|| self.build(bus, eip, gate, remembered, meter)", "|| lift(bus, eip, gate, self.heads.get_or_insert_with(|| Heads::new(limit)), shape, &mut self.stats, meter)", 1)),
         |repo| repo.edit("crates/sake-wasm/src/float.rs", |text| text.replacen("rounded.raised_under(control)", "rounded.raised", 1)),
         |repo| repo.edit("crates/sake/src/host/fake.rs", |_| "pub struct FakeHost;\nimpl Clock for FakeHost {\n}\n".to_owned()),
+        |repo| repo.edit("crates/sake/src/win/user32/msg.rs", |text| text.replacen("return super::imewnd::missing(ctx, hwnd, FALSE)", "return ctx.fail(crate::win::error::WinError::INVALID_WINDOW_HANDLE, FALSE)", 1)),
+        // SetWindowPos の列で前面を取る。
+        |repo| repo.edit("crates/sake/src/win/user32/place/offscreen.rs", |text| text.replacen("input::Place::Behind", "input::Place::Front", 1)),
+        |repo| repo.append("crates/sake/src/win/user32/place.rs", "const fn front(handle: Hwnd) -> Step { Step::Effect(Effect::Activate(handle)) }"),
         |repo| repo.append("crates/sake/src/run.rs", "impl<'a> crate::host::Storage for Disk<'a> {\n}"),
         |repo| repo.append("crates/sake/src/session.rs", "    impl super::host::Input for Keys {}"),
         |repo| repo.append("crates/sake/src/win/gdi32/text/encoding.rs", "const fn lead(byte: u8) -> bool { matches!(byte, 0x81..=0x9F | 0xE0..=0xFC) }"),

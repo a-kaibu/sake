@@ -5,6 +5,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::TlsReason;
 use crate::win::ctx::Ctx;
+use crate::win::error::WinError;
 use crate::win::gdi32::{Hgdi, Object, api};
 use crate::win::kernel32::heap;
 
@@ -78,6 +79,18 @@ pub(super) fn is_dc(ctx: &Ctx<'_, '_, Gdiplus>, dc: u32) -> Option<bool> {
 #[flux_rs::spec(fn(&Ctx<Gdiplus>, u32) -> bool)]
 pub(super) fn has_window(ctx: &Ctx<'_, '_, Gdiplus>, window: u32) -> bool {
     ctx.view().user32.window(window).is_some()
+}
+
+/// 無いウィンドウ `window` の最後のエラー (user32 の [`crate::win::user32::imewnd::absent`])。
+///
+/// # 契約
+/// - 拒む: 既定の IME のウィンドウなら `Unsupported`
+/// - 後: ERROR_INVALID_WINDOW_HANDLE @test(sake::guests gdipgfx::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (渡すだけ)
+#[flux_rs::spec(fn(&Ctx<Gdiplus>, u32) -> Result<WinError, End>)]
+pub(super) fn absent_window(ctx: &Ctx<'_, '_, Gdiplus>, window: u32) -> Result<WinError, End> {
+    crate::win::user32::imewnd::absent(&ctx.view().user32, window)
 }
 
 /// 32 ビットの DIB のビットマップを gdi32 に作る。

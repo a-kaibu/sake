@@ -47,8 +47,10 @@ struct Guest {
     /// golden を crates/sake/tests/<name>.rs が自分で比べる (DLL・データ・引数が要る)。
     #[serde(default)]
     own: bool,
+    /// own の golden を比べる試験のファイルの名前 (既定は `name`)。いくつかのゲストの出力を合わせて一つの表にするときに使う。
+    tests: Option<String>,
     /// golden は Windows 実機で測った表で、sake は同じ出力を作らない (CI の Windows のジョブは実機だけで動かし、
-    /// crates/sake/tests/<name>.rs が表として使う)。own のゲストだけが持てる。
+    /// own の試験が表として使う)。own のゲストだけが持てる。
     #[serde(default)]
     measured_only: bool,
     /// 偽のホストの様々な振る舞いでも比べる (既定)。false は一度の実行が重いゲスト。
@@ -95,8 +97,12 @@ fn read_list(guest: &Path) -> Result<Vec<Guest>, String> {
         if entry.measured_only && !entry.own {
             return Err(format!("{}: {} は measured_only なのに own でない (表として使う試験が要る)", path.display(), entry.name));
         }
-        if entry.own && !guest.parent().is_some_and(|root| root.join(format!("crates/sake/tests/{}.rs", entry.name)).is_file()) {
-            return Err(format!("{}: {} は own なのに crates/sake/tests/{}.rs が無い", path.display(), entry.name, entry.name));
+        if entry.tests.is_some() && !entry.own {
+            return Err(format!("{}: {} は tests があるのに own でない", path.display(), entry.name));
+        }
+        let tests = entry.tests.as_ref().unwrap_or(&entry.name);
+        if entry.own && !guest.parent().is_some_and(|root| root.join(format!("crates/sake/tests/{tests}.rs")).is_file()) {
+            return Err(format!("{}: {} は own なのに crates/sake/tests/{tests}.rs が無い", path.display(), entry.name));
         }
         if entry.stderr && !entry.golden {
             return Err(format!("{}: {} は stderr があるのに golden が無い", path.display(), entry.name));
