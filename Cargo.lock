@@ -470,6 +470,7 @@ dependencies = [
  "sake-bench",
  "sake-harness",
  "sake-host-native",
+ "sake-linux",
  "sake-meter",
  "sake-prof",
  "sake-testkit",
@@ -484,6 +485,8 @@ dependencies = [
  "iced-x86",
  "libm",
  "proptest",
+ "sake-harness",
+ "sake-isa",
 ]
 
 [[package]]
@@ -540,6 +543,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-isa"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+]
+
+[[package]]
 name = "sake-jit"
 version = "0.1.0"
 dependencies = [
@@ -565,6 +575,35 @@ dependencies = [
  "serde",
  "syn 2.0.119",
  "toml",
+]
+
+[[package]]
+name = "sake-linux"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "proptest",
+ "sake",
+ "sake-cpu",
+ "sake-guestmem",
+ "sake-harness",
+ "sake-host-fake",
+ "sake-jit",
+ "sake-runner",
+ "sake-testkit",
+ "sake-wasm",
+ "sake-wasmi",
+]
+
+[[package]]
+name = "sake-macho"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "object",
+ "proptest",
+ "sake-guestmem",
 ]
 
 [[package]]
@@ -689,6 +728,18 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+]
+
+[[package]]
+name = "sake-x64"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "iced-x86",
+ "proptest",
+ "sake-cpu",
+ "sake-harness",
+ "sake-isa",
 ]
 
 [[package]]

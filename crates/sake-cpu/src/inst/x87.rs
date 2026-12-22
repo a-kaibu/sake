@@ -35,7 +35,7 @@ pub enum Operand {
     Bcd(MemRef),
 }
 
-/// FNSTENV・FLDENV・FNSAVE・FRSTOR の環境の形 (保護モード)。
+/// FNSTENV・FLDENV・FNSAVE・FRSTOR の環境の形 (Intel SDM 1 巻の図 8-9 から 8-12)。
 #[flux_rs::reflect]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Layout {
@@ -43,6 +43,24 @@ pub enum Layout {
     Bits32,
     /// 16 ビットの形 (0x66 つき。環境 14 バイト、FNSAVE は 94 バイト)。
     Bits16,
+    /// 実モードの 32 ビットの形 (28 バイト・108 バイト)。命令とデータの番地は線形番地で、語に分けて持つ。
+    Real32,
+    /// 実モードの 16 ビットの形 (14 バイト・94 バイト)。命令とデータの番地は線形番地の下位 20 ビットで、FOP もある。
+    Real16,
+}
+
+impl Layout {
+    /// 実モードの同じ幅の形。
+    ///
+    /// # 契約
+    /// - 後: 同じ幅の、実モードの形 @test(real_mode_environments_hold_linear_addresses)
+    #[must_use]
+    pub const fn real(self) -> Layout {
+        match self {
+            Layout::Bits32 | Layout::Real32 => Layout::Real32,
+            Layout::Bits16 | Layout::Real16 => Layout::Real16,
+        }
+    }
 }
 
 /// 四則。`SubR`・`DivR` は相手から引く・相手を割る。
@@ -68,7 +86,7 @@ impl Arith {
     ///
     /// # 契約
     /// - 拒む: 番号 `bits & 7` が 2・3 (比べる) なら `None`
-    /// - 後: 番号 `bits & 7` の演算 (0 足し算、1 掛け算、4 引き算、5 逆の引き算、6 割り算、7 逆の割り算) @test(any_bytes_agree_with_iced)
+    /// - 後: 番号 `bits & 7` の演算 (0 足し算、1 掛け算、4 引き算、5 逆の引き算、6 割り算、7 逆の割り算) @test(sake-cpu::iced any_bytes_agree_with_iced)
     ///
     /// 篩型で絞らない: 命令の生の番号なので、どのバイトも受け取って下位 3 ビットを読む
     #[must_use]
@@ -433,6 +451,49 @@ impl X87 {
             | X87::DecrementTop
             | X87::MoveIf { .. }
             | X87::Nop => false,
+        }
+    }
+
+    /// 環境の形を実モードのものにする。
+    ///
+    /// # 契約
+    /// - 後: 環境を出し入れする命令なら形を [`Layout::real`] にしたもの、他は同じ命令 @test(real_mode_environments_hold_linear_addresses)
+    #[must_use]
+    pub const fn in_real_mode(self) -> X87 {
+        match self {
+            X87::StoreEnv(mem, layout) => X87::StoreEnv(mem, layout.real()),
+            X87::LoadEnv(mem, layout) => X87::LoadEnv(mem, layout.real()),
+            X87::Save(mem, layout) => X87::Save(mem, layout.real()),
+            X87::Restore(mem, layout) => X87::Restore(mem, layout.real()),
+            X87::Load(_)
+            | X87::Store { .. }
+            | X87::Arith { .. }
+            | X87::Compare { .. }
+            | X87::Constant(_)
+            | X87::StorePopQuiet(_)
+            | X87::ArithTo { .. }
+            | X87::CompareFlags { .. }
+            | X87::Test
+            | X87::Examine
+            | X87::Unary(_)
+            | X87::Trig(_)
+            | X87::Math(_)
+            | X87::Scale
+            | X87::Extract
+            | X87::Remainder { .. }
+            | X87::Exchange(_)
+            | X87::Free { .. }
+            | X87::IncrementTop
+            | X87::DecrementTop
+            | X87::MoveIf { .. }
+            | X87::StoreStatus(_)
+            | X87::StoreControl(_)
+            | X87::LoadControl(_)
+            | X87::Init
+            | X87::ClearExceptions
+            | X87::Wait
+            | X87::Nop
+            | X87::Legacy => self,
         }
     }
 }

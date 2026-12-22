@@ -9,7 +9,8 @@
 //!   では空で、検査は空なら全てを走らせる。
 //! - 途中結果を引き継ぐジョブは、戻した後に `build_cache.py fresh` で時刻を直し、全てを走らせる run だけが一から作って残す。
 //! - Windows のジョブの Python は、どの段でも UTF-8 で書く (既定の 1252 では、選んだ数を日本語で出す行で落ちる)。
-//! - 毎朝の run (nightly.yml) は ci.yml を全件で走らせ、試験と証明の表を作り直し、どれが落ちても Issue にする。
+//! - 毎朝の run (nightly.yml) は ci.yml を全件で走らせ、試験と証明の表を作り直し、どれが落ちても Issue にする。変異試験は
+//!   その後に、枠の半分より少ない数ずつ走らせる (同時に全てを出すと、PR の検査と表が何十分も待つ)。
 //! - 選び方の自己試験 (test_affected.py・test_build_cache.py) を CI が走らせる。
 //! - Windows でだけ作られる製品のコードは sake-host-native にだけ置く: sake の実ホストを Windows で動かすのは、この crate
 //!   (affected.py の `HOST`) を変えたときと毎朝だけ。
@@ -38,14 +39,18 @@ const ANSWER: &str = "          python3 -B scripts/ci/affected.py jobs \"$CHECK_
 const SELF_TESTS: &str = "        run: python3 -B scripts/ci/test_affected.py && python3 -B scripts/ci/test_build_cache.py\n";
 /// 毎朝 5:43 JST (日曜は週次)。
 const MORNING: &str = "    - cron: \"43 20 * * 0-5\"\n";
+/// 変異試験は表と全件の検査の後 (どれが落ちても走る)。
+const AFTER_MAPS: &str = "    needs: [plan, checks, maps]\n    if: \"!cancelled() && needs.plan.result == 'success' && needs.plan.outputs.count != '0'\"\n";
 /// 毎朝の run の繋がり: (行, 切れると起きること)。
-const NIGHTLY_LINES: [(&str, &str); 6] = [
+const NIGHTLY_LINES: [(&str, &str); 8] = [
     (MORNING, "毎朝 5:43 JST に走らない"),
     ("    uses: ./.github/workflows/ci.yml\n", "ci.yml の全てのジョブを走らせない"),
     ("        run: python3 -B scripts/ci/test_map.py run \"$PART\" target/reached", "試験ごとに通った関数を記録しない"),
     ("          python3 -B scripts/ci/test_map.py join target/maps/tests.json.gz reached\n", "試験の表を作らない"),
     ("        run: python3 -B scripts/ci/kani.py map target/maps/proofs.json.gz\n", "証明の表を作らない"),
-    ("    needs: [checks, map, maps, plan, mutants_diff]\n    if: \"!cancelled()\"\n", "落ちたジョブを Issue にしない"),
+    (AFTER_MAPS, "変異試験を表と全件の検査より先に出す (枠を塞ぎ、表が待つ)"),
+    ("      fail-fast: false\n      max-parallel: 8\n      matrix:\n        shard: ${{ fromJSON(needs.plan.outputs.shards) }}\n", "変異試験の全ての shard を同時に出す (20 個の枠を塞ぎ、PR の検査が待つ)"),
+    ("    needs: [checks, map, maps, plan, mutants_diff, records]\n    if: \"!cancelled()\"\n", "落ちたジョブを Issue にしない"),
 ];
 /// PR と push の他の run の起点は空。
 const EVERYTHING: &str = "    *) base=\"\" ;;\n";
@@ -164,6 +169,8 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.edit(CHECK_BASE, |text| text.replace(EVERYTHING, "    *) base=\"HEAD^\" ;;\n")),
         |repo| repo.edit(NIGHTLY, |text| text.replace(MORNING, "    - cron: \"0 18 * * 1-6\"\n")),
         |repo| repo.edit(NIGHTLY, |text| text.replace("    uses: ./.github/workflows/ci.yml\n", "    uses: ./.github/workflows/weekly.yml\n")),
+        |repo| repo.edit(NIGHTLY, |text| text.replace("      max-parallel: 8\n", "")),
+        |repo| repo.edit(NIGHTLY, |text| text.replace("    needs: [plan, checks, maps]\n", "    needs: plan\n")),
         |repo| repo.edit(NIGHTLY, |text| text.replace("kani.py map ", "kani.py ")),
         |repo| repo.edit(NIGHTLY, |text| text.replace("    needs: [checks, map, maps,", "    needs: [map, maps,")),
         |repo| repo.append("crates/sake/src/lib.rs", "#[cfg(windows)]\nfn only_there() {}"),

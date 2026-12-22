@@ -11,23 +11,6 @@ use serde::Deserialize;
 use crate::doc;
 use crate::{Repo, Report};
 
-/// 製品のコード (互換層・カーネルとの接続・実行器・ホスト)。
-const PRODUCT: [(&str, &str); 14] = [
-    ("crates/sake/src/", ".rs"),
-    ("crates/sake-cli/src/", ".rs"),
-    ("crates/sake-host-fake/src/", ".rs"),
-    ("crates/sake-host-native/src/", ".rs"),
-    ("crates/sake-cpu/src/", ".rs"),
-    ("crates/sake-guestmem/src/", ".rs"),
-    ("crates/sake-mpeg1/src/", ".rs"),
-    ("crates/sake-jit/src/", ".rs"),
-    ("crates/sake-wasm/src/", ".rs"),
-    ("crates/sake-ssa/src/", ".rs"),
-    ("crates/sake-wasmi/src/", ".rs"),
-    ("crates/sake-node/src/", ".rs"),
-    ("crates/sake-win16/src/", ".rs"),
-    ("node/", ".mjs"),
-];
 /// 互換設定を読む所。
 pub(crate) const COMPAT_RS: &str = "crates/sake/src/compat.rs";
 /// 互換設定の置き場。
@@ -94,7 +77,8 @@ pub(crate) fn compat_titles(repo: &Repo, report: &mut Report) {
     if !repo.text(COMPAT_RS).contains("pub fn apply(") {
         report.add(COMPAT_RS, 1, "互換設定を当てる所 (Profile::apply) が無い");
     }
-    for (prefix, suffix) in PRODUCT {
+    // 製品の crate (契約の範囲と同じ一覧) と Node のホスト。
+    for (prefix, suffix) in crate::contract::SCOPE.iter().map(|prefix| (*prefix, ".rs")).chain([("node/", ".mjs")]) {
         for (path, text) in repo.under(prefix, suffix) {
             for (at, line) in text.lines().enumerate() {
                 let line_no = at.saturating_add(1);

@@ -4,7 +4,6 @@
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::heap;
-use crate::win::state;
 
 use super::{Blob, D3dx9};
 
@@ -39,5 +38,5 @@ pub(super) fn heap_alloc(ctx: &mut Ctx<'_, '_, D3dx9>, len: usize) -> Result<Opt
 pub(super) fn heap_free(ctx: &mut Ctx<'_, '_, D3dx9>, start: u32) -> Result<(), End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
-    if heap::free_bytes(&mut Ctx::new(win, env, at), start) { Ok(()) } else { Err(state("ID3DXBuffer の中身のブロック")) }
+    heap::return_bytes(&mut Ctx::new(win, env, at), start, "ID3DXBuffer の中身のブロック")
 }
