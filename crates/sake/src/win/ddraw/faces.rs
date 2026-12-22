@@ -389,13 +389,9 @@ impl<V: Copy + PartialEq> Known<V> {
     /// 篩型で絞らない: 番地はどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(&mut Self, V, u32) -> Result<(), End>)]
     pub(super) fn add(&mut self, version: V, at: u32) -> Result<(), End> {
-        for place in &mut self.0 {
-            if place.is_none() {
-                *place = Some((version, at));
-                return Ok(());
-            }
-        }
-        Err(state("一つの本体の版が多すぎる"))
+        let place = self.0.iter_mut().find(|place| place.is_none()).ok_or(state("一つの本体の版が多すぎる"))?;
+        *place = Some((version, at));
+        Ok(())
     }
 
     /// 作った番地の全て。

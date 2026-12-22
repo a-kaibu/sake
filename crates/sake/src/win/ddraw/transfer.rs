@@ -645,8 +645,8 @@ struct Shown {
 /// - 後: 重なるクライアントの部分
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ウィンドウの位置を調べるだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, u32, Rect) -> Result<Option<Shown>, End>)]
-fn shown(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, to: Rect) -> Result<Option<Shown>, End> {
+#[flux_rs::spec(fn(&Ctx<Ddraw>, u32, Rect) -> Result<Option<Shown>, End>)]
+fn shown(ctx: &Ctx<'_, '_, Ddraw>, this: u32, to: Rect) -> Result<Option<Shown>, End> {
     const API: &str = "IDirectDrawSurface7::Blt";
     let clipper = surface(ctx.dll(), API, this)?.clipper.ok_or(unsupported(API, DdrawCase::PrimaryWithoutClipper))?;
     let Kind::Clipper(Clipper { hwnd, owner: _, list: _ }) = kind(ctx.dll(), API, clipper)? else { return Err(state("主面のクリッパが無い")) };
