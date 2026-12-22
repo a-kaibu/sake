@@ -126,6 +126,10 @@ impl Shape {
     /// - 拒む: 答えないインターフェイスは `None`
     /// - 後: 実機の答える面。どの形も IUnknown に答え、DXGI のオブジェクトの IUnknown は主な面、Direct3D 11 のオブジェクトの IUnknown は別の面 @test(sake::guests d3d11device::the_default_host_matches_windows) @test(sake::guests dxgifirst::the_default_host_matches_windows) @kani(dxgi_every_object_is_an_unknown)
     pub(in crate::win) const fn answer(self, iid: Iid) -> Option<Face> {
+        let dxgi = matches!(self, Shape::Factory | Shape::Factory1 | Shape::Adapter | Shape::Output | Shape::SwapChain);
+        if matches!(iid, Iid::Unknown) && !dxgi {
+            return Some(Face::Unknown);
+        }
         match (self, iid) {
             (Shape::Factory | Shape::Factory1, Iid::Unknown | Iid::DxgiObject | Iid::DxgiFactory | Iid::DxgiFactory2)
             | (Shape::Factory1, Iid::DxgiFactory1)
@@ -136,12 +140,15 @@ impl Shape {
                 Iid::Unknown | Iid::DxgiObject | Iid::DxgiDeviceSubObject | Iid::DxgiSwapChain | Iid::DxgiSwapChain1 | Iid::DxgiSwapChain2 | Iid::DxgiSwapChain3,
             )
             | (Shape::Device, Iid::Device | Iid::Device1 | Iid::Device2 | Iid::Device3)
-            | (Shape::Context, Iid::DeviceContext | Iid::DeviceContext1 | Iid::DeviceContext2 | Iid::DeviceChild) => Some(Face::Main),
-            (Shape::Factory | Shape::Factory1 | Shape::Adapter | Shape::Output | Shape::SwapChain, _) => None,
-            (_, Iid::Unknown) => Some(Face::Unknown),
+            | (Shape::Context, Iid::DeviceContext | Iid::DeviceContext1 | Iid::DeviceContext2 | Iid::DeviceChild)
+            | (Shape::Query { .. }, Iid::Asynchronous | Iid::Query)
+            | (Shape::Query { predicate: true }, Iid::Predicate)
+            | (Shape::Shader(Stage::Vertex), Iid::VertexShader)
+            | (Shape::Shader(Stage::Pixel), Iid::PixelShader)
+            | (Shape::Layout, Iid::InputLayout) => Some(Face::Main),
             (Shape::Device, Iid::DxgiObject | Iid::DxgiDevice | Iid::DxgiDevice1 | Iid::DxgiDevice2 | Iid::DxgiDevice3) => Some(Face::DxgiDevice),
             (Shape::Context, Iid::Annotation) => Some(Face::Annotation),
-            (Shape::Device | Shape::Context, _) => None,
+            (Shape::Factory | Shape::Factory1 | Shape::Adapter | Shape::Output | Shape::SwapChain | Shape::Device | Shape::Context, _) => None,
             (_, Iid::DeviceChild) => Some(Face::Main),
             (Shape::Buffer | Shape::Plane | Shape::Planes | Shape::Volume, _) => self.resource_answer(iid),
             (Shape::View(role), _) => match (role, iid) {
@@ -160,11 +167,6 @@ impl Shape {
                 | (Class::Sampler, Iid::SamplerState) => Some(Face::Main),
                 _ => None,
             },
-            (Shape::Query { .. }, Iid::Asynchronous | Iid::Query)
-            | (Shape::Query { predicate: true }, Iid::Predicate)
-            | (Shape::Shader(Stage::Vertex), Iid::VertexShader)
-            | (Shape::Shader(Stage::Pixel), Iid::PixelShader)
-            | (Shape::Layout, Iid::InputLayout) => Some(Face::Main),
             (Shape::Query { .. } | Shape::Shader(_) | Shape::Layout, _) => None,
         }
     }

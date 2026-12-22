@@ -196,7 +196,7 @@ impl Element {
     ///
     /// # 契約
     /// - 後: 口が違うか、頂点ごとか実体ごとかと進み方が同じなら真 @test(sake::guests d3d11shader::the_default_host_matches_windows)
-    fn agrees(&self, other: &Element) -> bool {
+    const fn agrees(&self, other: &Element) -> bool {
         self.slot != other.slot || self.class == other.class && self.rate == other.rate
     }
 
@@ -309,10 +309,10 @@ fn set(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (this, shad
         None
     } else {
         let id = ctx.dll().id(api, shader)?;
-        match ctx.dll().object(id)?.kind {
-            Kind::Child(Child::Shader(of)) if of == stage => Some(id),
-            _ => return Err(unsupported(api, D3d11Case::NotShader)),
+        if !matches!(ctx.dll().object(id)?.kind, Kind::Child(Child::Shader(of)) if of == stage) {
+            return Err(unsupported(api, D3d11Case::NotShader));
         }
+        Some(id)
     };
     attach(ctx, context, Slot::Shader(stage), new)?;
     Ok(Reply::Return(0))

@@ -146,7 +146,7 @@ fn buffer(desc: [u32; 6]) -> Result<Resource, Refused> {
 ///
 /// 篩型で絞らない: 寸法と数はどの値でも (全ての語で定まる)
 #[flux_rs::spec(fn([u32; _], u32) -> Option<u32>)]
-pub(super) fn mips(size: [u32; 3], asked: u32) -> Option<u32> {
+pub(super) const fn mips(size: [u32; 3], asked: u32) -> Option<u32> {
     let [width, height, depth] = size;
     let whole = 32u32.saturating_sub((width | height | depth).leading_zeros());
     match asked {

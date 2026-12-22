@@ -12,6 +12,11 @@ use crate::win::dxgi::Dxgi;
 use crate::win::dxgi::object::Id;
 use crate::win::state;
 
+/// 塗る面を選ぶ旗: 深さとステンシル (D3D11_CLEAR_DEPTH・D3D11_CLEAR_STENCIL)。
+const DEPTH: u32 = 1;
+/// [`DEPTH`] の次の旗。
+const STENCIL: u32 = 2;
+
 /// 見え方 `view` の見る面ごとの、中身の中の先頭と、行の歩幅・行の数・一行の画素の数。
 ///
 /// # 契約
@@ -105,7 +110,7 @@ pub(super) fn clear_depth_stencil_view(ctx: &mut Ctx<'_, '_, Dxgi>, (this, view,
         return Err(unsupported(API, D3d11Case::ReadOnlyDepth));
     }
     let (resource, format, planes) = (found.resource, found.format, planes(ctx.dll(), found)?);
-    if !depth_range(value) || flags & 3 == 0 {
+    if !depth_range(value) || flags & (DEPTH | STENCIL) == 0 {
         return Ok(Reply::Return(0));
     }
     let (pixel, mask) = depth(format, flags, value, stencil).ok_or(unsupported(API, D3d11Case::ClearFormat))?;

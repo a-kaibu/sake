@@ -102,9 +102,9 @@ fn mix(state: [u32; 4], block: &[u32; 16]) -> [u32; 4] {
         let (round, step) = (at / 16, at % 16);
         let (bits, from) = match round {
             0 => ((b & c) | (!b & d), step),
-            1 => ((d & b) | (!d & c), (step * 5 + 1) % 16),
-            2 => (b ^ c ^ d, (step * 3 + 5) % 16),
-            _ => (c ^ (b | !d), (step * 7) % 16),
+            1 => ((d & b) | (!d & c), step.wrapping_mul(5).wrapping_add(1) % 16),
+            2 => (b ^ c ^ d, step.wrapping_mul(3).wrapping_add(5) % 16),
+            _ => (c ^ (b | !d), step.wrapping_mul(7) % 16),
         };
         let word = block.get(from).copied().unwrap_or(0);
         let turn = TURNS.get(round).and_then(|turns| turns.get(at % 4)).copied().unwrap_or(0);
@@ -123,10 +123,15 @@ fn mix(state: [u32; 4], block: &[u32; 16]) -> [u32; 4] {
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&[u8]) -> [u32; _])]
 fn block(bytes: &[u8]) -> [u32; 16] {
-    core::array::from_fn(|at| {
-        let four: [u8; 4] = core::array::from_fn(|byte| bytes.get(at * 4 + byte).copied().unwrap_or(0));
-        u32::from_le_bytes(four)
-    })
+    let mut words = [0u32; 16];
+    for (word, four) in words.iter_mut().zip(bytes.chunks(4)) {
+        let mut filled = [0u8; 4];
+        for (into, byte) in filled.iter_mut().zip(four) {
+            *into = *byte;
+        }
+        *word = u32::from_le_bytes(filled);
+    }
+    words
 }
 
 /// 入れ物の検査和 (先頭 20 バイトの後ろの `body` について)。
@@ -138,12 +143,12 @@ fn block(bytes: &[u8]) -> [u32; 16] {
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&[u8]) -> Option<[u32; _]>)]
 fn checksum(body: &[u8]) -> Option<[u32; 4]> {
-    let mut blocks = body.chunks_exact(BLOCK);
+    let (blocks, left) = body.as_chunks::<BLOCK>();
     let mut state = START;
-    for whole in &mut blocks {
+    for whole in blocks {
         state = mix(state, &block(whole));
     }
-    let mut rest = blocks.remainder().to_vec();
+    let mut rest = left.to_vec();
     rest.push(0x80);
     let bits = u32::try_from(body.len()).ok()?.wrapping_mul(8);
     let mut last = [0u32; 16];

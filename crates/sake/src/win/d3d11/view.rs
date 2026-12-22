@@ -284,10 +284,10 @@ impl Dxgi {
     /// - 後: 見え方
     /// - 失敗: 何も変えない
     pub(super) fn view_of(&self, id: Id) -> Option<&View> {
-        match &self.object(id).ok()?.kind {
-            Kind::Child(Child::View(view)) => Some(view),
-            _ => None,
-        }
+        let Kind::Child(Child::View(view)) = &self.object(id).ok()?.kind else {
+            return None;
+        };
+        Some(view)
     }
 
     /// 面 `this` の、種類 `role` の見え方の番号。

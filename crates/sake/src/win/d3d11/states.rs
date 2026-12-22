@@ -204,10 +204,10 @@ impl Dxgi {
     /// - 後: 状態
     /// - 失敗: 何も変えない
     pub(super) fn state_of(&self, id: Id, class: Class) -> Option<&State> {
-        match &self.object(id).ok()?.kind {
-            Kind::Child(Child::State(state)) if state.class == class => Some(state),
-            _ => None,
-        }
+        let Kind::Child(Child::State(state)) = &self.object(id).ok()?.kind else {
+            return None;
+        };
+        (state.class == class).then_some(state)
     }
 }
 

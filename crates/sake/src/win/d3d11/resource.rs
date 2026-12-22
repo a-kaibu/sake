@@ -162,10 +162,10 @@ impl Dxgi {
     /// - 後: 資源の状態
     /// - 失敗: 何も変えない
     pub(in crate::win) fn resource_of(&self, id: Id) -> Result<&Resource, End> {
-        match &self.object(id)?.kind {
-            Kind::Child(Child::Resource(resource)) => Ok(resource),
-            _ => Err(state("資源でないオブジェクト")),
-        }
+        let Kind::Child(Child::Resource(resource)) = &self.object(id)?.kind else {
+            return Err(state("資源でないオブジェクト"));
+        };
+        Ok(resource)
     }
 
     /// [`Dxgi::resource_of`] の書き換えられる形。
@@ -176,10 +176,10 @@ impl Dxgi {
     /// - 変える: self
     /// - 失敗: 何も変えない
     pub(in crate::win) fn resource_mut(&mut self, id: Id) -> Result<&mut Resource, End> {
-        match &mut self.object_mut(id)?.kind {
-            Kind::Child(Child::Resource(resource)) => Ok(resource),
-            _ => Err(state("資源でないオブジェクト")),
-        }
+        let Kind::Child(Child::Resource(resource)) = &mut self.object_mut(id)?.kind else {
+            return Err(state("資源でないオブジェクト"));
+        };
+        Ok(resource)
     }
 
     /// 面 `this` の資源の番号と状態。

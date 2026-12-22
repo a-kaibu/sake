@@ -86,10 +86,10 @@ impl Dxgi {
     /// - 後: 文脈の状態
     /// - 失敗: 何も変えない
     pub(super) fn pipeline(&self, id: Id) -> Result<&Pipeline, End> {
-        match &self.object(id)?.kind {
-            Kind::Child(Child::Context(pipeline)) => Ok(pipeline),
-            _ => Err(state("文脈でないオブジェクト")),
-        }
+        let Kind::Child(Child::Context(pipeline)) = &self.object(id)?.kind else {
+            return Err(state("文脈でないオブジェクト"));
+        };
+        Ok(pipeline)
     }
 
     /// [`Dxgi::pipeline`] の書き換えられる形。
@@ -100,10 +100,10 @@ impl Dxgi {
     /// - 変える: self
     /// - 失敗: 何も変えない
     pub(super) fn pipeline_mut(&mut self, id: Id) -> Result<&mut Pipeline, End> {
-        match &mut self.object_mut(id)?.kind {
-            Kind::Child(Child::Context(pipeline)) => Ok(pipeline),
-            _ => Err(state("文脈でないオブジェクト")),
-        }
+        let Kind::Child(Child::Context(pipeline)) = &mut self.object_mut(id)?.kind else {
+            return Err(state("文脈でないオブジェクト"));
+        };
+        Ok(pipeline)
     }
 
     /// 見え方 `view` と重なる番を見る、`pick` の選んだ口。
