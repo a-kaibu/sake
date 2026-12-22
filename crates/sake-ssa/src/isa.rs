@@ -3,15 +3,14 @@
 //! 値の番号の約束・簡約・重複した読み出しの削減・翻訳の検証の問いは、CPU の種類によらない ([`crate::ir::Block`] の引数
 //! `M`)。CPU ごとに違うもの (作用の種類、XMM の数、フラグの作り方) は、その CPU の型が持つ。32 ビットの x86 は [`X86`]。
 
-use alloc::format;
 use alloc::string::String;
 use core::array::IntoIter;
 use core::fmt::{Debug, LowerHex};
 use core::hash::Hash;
-use core::iter::{Chain, Flatten, Map};
+use core::iter::Flatten;
 use core::ops::{BitAnd, BitOr, BitXor, Not};
 
-use crate::ir::{EffectId, Input, Value};
+use crate::ir::{EffectId, Kind, Lanes, Value};
 
 mod x86;
 pub use self::x86::X86;
@@ -360,6 +359,23 @@ pub trait Action: Copy + Debug + Eq {
     /// # 契約
     /// - 後: 値 (`Node::Load(作用の番号)`) を返すか @test(simplify_is_equivalent_on_random_blocks)
     fn yields(self) -> bool;
+    /// 返す値の種類。実装が決めなければ一語。
+    ///
+    /// # 契約
+    /// - 後: [`Action::yields`] の値が一語か 128 ビットか @test(blocks_that_confuse_words_and_vectors_are_refused)
+    fn kind(self) -> Kind {
+        Kind::Word
+    }
+    /// 使う値 ([`Action::operands`] の順) の `at` 番目の種類。実装が決めなければ一語。
+    ///
+    /// # 契約
+    /// - 後: `at` 番目に使う値が一語か 128 ビットか @test(blocks_that_confuse_words_and_vectors_are_refused)
+    ///
+    /// 篩型で絞らない: 位置はどの値でも (外の位置の種類は誰も使わない)
+    #[flux_rs::spec(fn(Self, usize) -> Kind)]
+    fn operand(self, _at: usize) -> Kind {
+        Kind::Word
+    }
     /// メモリの内容を変えうるか。
     ///
     /// # 契約
@@ -444,6 +460,17 @@ pub trait Statepoint: Copy + Debug + Eq {
     /// - 後: 値を `map` で ([`Statepoint::values`] と同じ順に) 置き換えた状態 @test(simplify_is_equivalent_on_random_blocks)
     #[must_use]
     fn map(self, map: impl FnMut(Value) -> Value) -> Self;
+    /// [`Statepoint::values`] の `at` 番目の種類。実装が決めなければ一語。
+    ///
+    /// # 契約
+    /// - 後: `at` 番目の値が一語か 128 ビットか @test(blocks_that_confuse_words_and_vectors_are_refused)
+    ///
+    /// 篩型で絞らない: 位置はどの値でも (外の位置の種類は誰も使わない)
+    #[flux_rs::spec(fn(usize) -> Kind)]
+    #[must_use]
+    fn operand(_at: usize) -> Kind {
+        Kind::Word
+    }
 }
 
 /// ブロックの入口の状態の名前。
@@ -462,35 +489,12 @@ pub trait Entry: Copy + Debug + Eq + Hash {
     /// # 契約
     /// - 後: 検証の問いの中の変数の名前 (違う状態は違う名前) @test(simplify_is_equivalent_on_random_blocks)
     fn name(self) -> String;
-}
-
-/// 汎用レジスタの種類。名前 (`Debug` の表示) はレジスタごとに違う。
-pub trait Register: Copy + Debug + Eq + Hash {
-    /// 全てのレジスタの列。
-    type All: Iterator<Item = Self>;
-    /// 全てのレジスタ (一度ずつ)。
+    /// 値の種類。実装が決めなければ一語。
     ///
     /// # 契約
-    /// - 後: 全てのレジスタ (一度ずつ) @test(simplify_is_equivalent_on_random_blocks) @test(simplify_is_equivalent_on_x64_blocks)
-    fn all() -> Self::All;
-}
-
-impl<R: Register> Entry for Input<R> {
-    const FLAGS: Input<R> = Input::Flags;
-    type All = Chain<Map<R::All, fn(R) -> Input<R>>, IntoIter<Input<R>, 3>>;
-
-    fn all() -> Self::All {
-        let named: fn(R) -> Input<R> = Input::Reg;
-        R::all().map(named).chain([Input::Flags, Input::FsBase, Input::GsBase])
-    }
-
-    fn name(self) -> String {
-        match self {
-            Input::Reg(reg) => format!("{reg:?}").to_ascii_lowercase(),
-            Input::Flags => String::from("flags"),
-            Input::FsBase => String::from("fs"),
-            Input::GsBase => String::from("gs"),
-        }
+    /// - 後: 入口の値が一語か 128 ビットか @test(blocks_that_confuse_words_and_vectors_are_refused)
+    fn kind(self) -> Kind {
+        Kind::Word
     }
 }
 
@@ -546,4 +550,6 @@ pub trait Isa: Copy + Debug + Eq {
     type Effect: Action;
     /// 遅延したフラグの演算。
     type LazyOp: LazyFlags;
+    /// 128 ビットの値の演算。
+    type Lanes: Lanes;
 }

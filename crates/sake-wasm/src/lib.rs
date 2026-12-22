@@ -44,6 +44,7 @@ mod emit;
 mod fast;
 pub mod float;
 mod flags;
+mod lanes;
 mod ops;
 mod plan;
 pub mod head;
