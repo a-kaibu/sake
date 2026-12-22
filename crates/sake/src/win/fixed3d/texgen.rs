@@ -96,12 +96,9 @@ impl Stray {
     #[flux_rs::spec(fn(I, u32) -> Self)]
     pub(super) fn of<I: Iterator<Item = Coordinates>>(stages: I, count: u32) -> Self {
         for (index, coordinates) in stages.enumerate() {
-            match (coordinates.origin, coordinates.transform) {
-                (Origin::Set, None) => {}
-                (Origin::Set, Some(_)) if coordinates.set >= count => {}
-                (Origin::Set, Some(_)) => return Stray::First,
-                (Origin::Normal | Origin::Position | Origin::Reflection, _) if index == 0 => return Stray::First,
-                (Origin::Normal | Origin::Position | Origin::Reflection, _) => return Stray::Made(coordinates),
+            let is_set = coordinates.origin == Origin::Set;
+            if !is_set || (coordinates.transform.is_some() && coordinates.set < count) {
+                return if is_set || index == 0 { Stray::First } else { Stray::Made(coordinates) };
             }
         }
         Stray::Zero

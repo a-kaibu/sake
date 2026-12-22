@@ -1,8 +1,11 @@
 //! ウィンドウのアイコン (WM_SETICON・WM_GETICON の既定の処理) と、クラスの小さいアイコン。
 //!
 //! Windows 実機で測った規則:
-//! - 大きいアイコン (guest/delphiapp.golden・menuicon.golden): WM_SETICON は前のアイコンを返し、前が無ければ 0 で最後のエラーを
-//!   ERROR_INVALID_HANDLE にする。何も替えていなければ、クラスのアイコンがあっても ICON_SMALL2 の WM_GETICON は 0。
+//! - 大きいアイコン (guest/delphiapp.golden・menuicon.golden・iconvis.golden): WM_SETICON は前のアイコン (無ければ 0) を返し、替わるときだけ
+//!   最後のエラーを ERROR_INVALID_HANDLE にして、題名の欄が見えていれば WM_NCUAHDRAWCAPTION を送る。何も替えていなければ、クラスの
+//!   アイコンがあっても ICON_SMALL2 の WM_GETICON は 0。
+//! - 大きいアイコンだけを替えたウィンドウの ICON_SMALL2 (guest/qlieform.golden): 大きいアイコンから作った、ウィンドウごとの小さいアイコンの
+//!   ハンドル。大きいアイコンを替えた後は、次に枠を描くときに題名の欄のアイコンを尋ね直す。
 //! - 小さいアイコン (guest/bgiwin.golden): WM_SETICON は前のアイコン (無ければ 0) を返し、最後のエラーを変えない。WM_GETICON は
 //!   ICON_SMALL でも ICON_SMALL2 でも、替えた小さいアイコンを返す。
 //! - クラスの小さいアイコン (guest/ownerr.golden): 渡していなければ、題名の欄のある最初のウィンドウがクラスのアイコンから作る。
@@ -15,11 +18,21 @@ use crate::win::error::WinError;
 use crate::win::{Reply, state};
 
 use super::cursor::Hcursor;
-use super::defproc::{ICON_BIG, ICON_SMALL, ICON_SMALL2, WM_GETICON};
+use super::defproc::{ICON_BIG, ICON_CAPTION, ICON_SMALL, ICON_SMALL2, WM_GETICON, WM_NCUAHDRAWCAPTION};
+use super::seq::{self, Done, Send, Step};
 use super::{Hwnd, User};
 
 #[cfg(kani)]
 mod proofs;
+
+/// WM_GETICON の答えのアイコン ([`WindowIcons::answer`])。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Answer {
+    /// 替えたアイコンのハンドル (替えていなければ 0)。
+    Set(u32),
+    /// 大きいアイコンから作った、ウィンドウごとの小さいアイコン ([`super::cursor::Cursors::derived_icon`])。
+    Derived,
+}
 
 /// WM_SETICON で替えたウィンドウのアイコン (替えていなければ 0)。中身を読むのは [`WindowIcons::answer`] だけ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,17 +50,17 @@ impl WindowIcons {
     /// `kind` の WM_GETICON の答え。
     ///
     /// # 契約
-    /// - 拒む: 大きいアイコンを替えた後の ICON_SMALL2、小さいアイコンだけを替えた後の ICON_BIG (どちらも Windows で測っていない)、他の種類なら、その場合 @kani(user_icon_answers)
-    /// - 後: ICON_BIG は大きいアイコン、ICON_SMALL と ICON_SMALL2 は小さいアイコン (替えていなければ 0) @kani(user_icon_answers) @test(sake::guests bgiwin::the_default_host_matches_windows) @test(sake::guests menuicon::the_default_host_matches_windows)
+    /// - 拒む: 小さいアイコンだけを替えた後の ICON_BIG (Windows で測っていない)、他の種類なら、その場合 @kani(user_icon_answers)
+    /// - 後: ICON_BIG は大きいアイコン、ICON_SMALL と ICON_SMALL2 は小さいアイコン (替えていなければ 0)。大きいアイコンだけを替えたウィンドウの ICON_SMALL2 は大きいアイコンから作ったもの @test(sake::guests qlieform::the_default_host_matches_windows) @kani(user_icon_answers) @test(sake::guests bgiwin::the_default_host_matches_windows) @test(sake::guests menuicon::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 種類はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(Self, u32) -> Result<u32, User32Case>)]
-    pub(super) const fn answer(self, kind: u32) -> Result<u32, User32Case> {
+    #[flux_rs::spec(fn(Self, u32) -> Result<Answer, User32Case>)]
+    pub(super) const fn answer(self, kind: u32) -> Result<Answer, User32Case> {
         match kind {
             ICON_BIG if self.big == 0 && self.small != 0 => Err(User32Case::BigIconFromSetSmallIcon),
-            ICON_BIG => Ok(self.big),
-            ICON_SMALL2 if self.big != 0 => Err(User32Case::SmallIconFromSetBigIcon),
-            ICON_SMALL | ICON_SMALL2 => Ok(self.small),
+            ICON_BIG => Ok(Answer::Set(self.big)),
+            ICON_SMALL2 if self.big != 0 && self.small == 0 => Ok(Answer::Derived),
+            ICON_SMALL | ICON_SMALL2 => Ok(Answer::Set(self.small)),
             _ => Err(User32Case::OtherGetIcon),
         }
     }
@@ -166,23 +179,35 @@ const IDI_APPLICATION: u32 = 32512;
 ///
 /// # 契約
 /// - 前: `message` は WM_SETICON か WM_GETICON @caller
-/// - 拒む: [`WindowIcons::answer`]・[`WindowIcons::replaced`] の拒む形なら `End`。WM_SETICON のウィンドウが無ければ内部の不変条件の違反
-/// - 後: WM_GETICON は [`WindowIcons::answer`]。WM_SETICON は替えて前のアイコンを返し、前の大きいアイコンが無ければ最後のエラーを ERROR_INVALID_HANDLE にする (小さいアイコンでは変えない) @test(the_delphiapp_scenario_translated_matches_windows) @test(sake::guests menuicon::the_default_host_matches_windows) @test(sake::guests bgiwin::the_default_host_matches_windows)
+/// - 拒む: [`WindowIcons::answer`]・[`WindowIcons::replaced`] の拒む形なら `End`。ハンドルが尽きれば `Limit(Objects)`。WM_SETICON のウィンドウが無ければ内部の不変条件の違反
+/// - 後: WM_GETICON は [`WindowIcons::answer`]。WM_SETICON は替えて前のアイコンを返す。小さいアイコンと、同じ大きいアイコンでは最後のエラーを変えない。大きいアイコンが替われば最後のエラーを ERROR_INVALID_HANDLE にし、題名の欄が見えていれば WM_NCUAHDRAWCAPTION を送り、次に枠を描くときに題名の欄のアイコンを尋ね直す @test(sake::guests iconvis::the_default_host_matches_windows) @test(the_delphiapp_scenario_translated_matches_windows) @test(sake::guests menuicon::the_default_host_matches_windows) @test(sake::guests bgiwin::the_default_host_matches_windows) @test(sake::guests qlieform::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — アイコンを替えた後、最後のエラーを書く途中で止まる
+/// - 失敗: 変えうる ctx — アイコンを替えた後、最後のエラーを書くか列を始める途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (表を引いて比べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, u32, [u32; 2]) -> Result<Reply, End>)]
 pub(super) fn icon_message(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, message: u32, [kind, icon]: [u32; 2]) -> Result<Reply, End> {
     if message == WM_GETICON {
         let icons = ctx.dll().window(handle.0).map_or(WindowIcons::NONE, |window| window.icons);
-        return icons.answer(kind).map(Reply::Return).map_err(|case| unsupported(api, case));
+        return match icons.answer(kind).map_err(|case| unsupported(api, case))? {
+            Answer::Set(icon) => Ok(Reply::Return(icon)),
+            Answer::Derived => Ok(Reply::Return(ctx.dll_mut().cursors.derived_icon(handle).ok_or(End::Limit(kome::Resource::Objects))?.0)),
+        };
     }
     let window = ctx.dll_mut().windows.get_mut(&handle).ok_or(state("ウィンドウが無い"))?;
     let (icons, old) = window.icons.replaced(kind, icon, window.visible).map_err(|case| unsupported(api, case))?;
+    let changed = icons != window.icons;
     window.icons = icons;
-    if kind == ICON_BIG && old == 0 {
-        return ctx.fail(WinError::INVALID_HANDLE, 0);
+    if kind != ICON_BIG || !changed {
+        return Ok(Reply::Return(old));
     }
-    Ok(Reply::Return(old))
+    window.caption_icons_asked = false;
+    let captioned = super::caption::shown(window);
+    ctx.dll_mut().cursors.forget_derived_icon(handle);
+    if !captioned {
+        return ctx.fail(WinError::INVALID_HANDLE, old);
+    }
+    let steps = vec![Step::Error(WinError::INVALID_HANDLE), Step::Send(Send::values(handle, WM_NCUAHDRAWCAPTION, ICON_CAPTION, 0))];
+    let thread = ctx.thread();
+    seq::run(ctx, thread, steps, Done::Value(old))
 }

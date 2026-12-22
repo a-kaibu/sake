@@ -6,6 +6,8 @@
 //! 「写したページ」はマッピングの実体が写像の実体と違うページである。規則は guest/filemap.golden・
 //! guest/filemap2.golden で測った。
 
+use std::collections::BTreeMap;
+
 use kome::{BackingOffset, MapSource, Prot};
 
 use super::{Allocation, Origin, Pages, RECORDING, USER_FIRST, USER_LAST};
@@ -122,6 +124,24 @@ pub(in crate::win) const fn view_free(release: bool, at_base: bool, reserve: boo
     }
 }
 
+/// 確保の記録 `allocations` のうち、写像 `section` の見え方の先頭・長さ・見え方。
+///
+/// # 契約
+/// - 後: `section` の見え方を全て、先頭の順に @test(sake::guests filemap2::the_default_host_matches_windows) @test(sake::guests sharemap::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&BTreeMap<u32, Allocation>, SectionKey) -> Vec<(u32, u32, View)>)]
+fn views_of(allocations: &BTreeMap<u32, Allocation>, section: SectionKey) -> Vec<(u32, u32, View)> {
+    let mut found = Vec::new();
+    for (&at, allocation) in allocations {
+        match allocation.mapped_view() {
+            Some(view) if view.section == section => found.push((at, allocation.len, view)),
+            Some(_) | None => {}
+        }
+    }
+    found
+}
+
 /// 扱わない場合の名前を `api` の止まり方にする。
 ///
 /// # 契約
@@ -140,10 +160,8 @@ impl Windows {
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&Self, u32) -> Option<(u32, Allocation, View)>)]
     pub(in crate::win) fn view_at(&self, addr: u32) -> Option<(u32, Allocation, View)> {
-        match self.allocation_of(addr)? {
-            (base, allocation @ Allocation { origin: Origin::View(view), .. }) => Some((base, allocation, view)),
-            (_, Allocation { origin: Origin::Virtual | Origin::Image | Origin::Stack | Origin::Heap | Origin::CreatedHeap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::ScriptTables | Origin::SoundBuffer, .. }) => None,
-        }
+        let (base, allocation) = self.allocation_of(addr)?;
+        allocation.mapped_view().map(|view| (base, allocation, view))
     }
 
     /// 見え方 `view` (写像・位置・権限) を `len` バイト (ページの倍数)、`base` (0 なら利用者の範囲の
@@ -230,8 +248,8 @@ impl Windows {
         let (base, allocation, view) = self.view_at(addr).ok_or(state("外す見え方が無い"))?;
         self.kernel32.allocations.remove(&base);
         self.unmap(env, Va::new(base), allocation.len)?;
-        if let Some((backing, holder)) = self.kernel32.mappings.view_removed(view.section)? {
-            mapping::release(env, backing, holder)?;
+        if let Some(unused) = self.kernel32.mappings.view_removed(view.section)? {
+            mapping::release(env, unused)?;
         }
         Ok(Ok(()))
     }
@@ -292,11 +310,11 @@ impl Windows {
     }
 
     /// 見え方の中の `VirtualAlloc(MEM_COMMIT)`。SEC_RESERVE の写像のページを確定し、確定したページはこの見え方で
-    /// 求めた権限に、同じプロセスの他の見え方ではその見え方の権限にする。
+    /// 求めた権限に、他の見え方 (他のプロセスのものも) ではその見え方の権限にする。
     ///
     /// # 契約
-    /// - 拒む: SEC_RESERVE でない写像、大きさ 0、測っていない組 ([`commit_protect`])、他のプロセスにも見え方のある写像、書くまで共有の見え方の写したページ、置く途中の kome の失敗なら `End`
-    /// - 後: 見え方の外にかかる範囲は ERROR_INVALID_ADDRESS (guest/filemap2.golden の reserve.commit_past)、[`commit_protect`] が拒めば ERROR_INVALID_PARAMETER (reserve.commit_copy_view)。他はまだ確定していないページを写像で確定して同じプロセスの全ての見え方へ置き、範囲をこの見え方で求めた権限にして、範囲の先頭を返す (guest/filemap.golden の reserve.commit・reserve.other.*、guest/filemap2.golden の reserve.commit_*) @test(sake::guests filemap::the_default_host_matches_windows) @test(sake::guests filemap2::the_default_host_matches_windows)
+    /// - 拒む: SEC_RESERVE でない写像、大きさ 0、測っていない組 ([`commit_protect`])、書くまで共有の見え方の写したページ、置く途中の kome の失敗なら `End`
+    /// - 後: 見え方の外にかかる範囲は ERROR_INVALID_ADDRESS (guest/filemap2.golden の reserve.commit_past)、[`commit_protect`] が拒めば ERROR_INVALID_PARAMETER (reserve.commit_copy_view)。他はまだ確定していないページを写像で確定して全てのプロセスの全ての見え方へ置き、範囲をこの見え方で求めた権限にして、範囲の先頭を返す (guest/filemap.golden の reserve.commit・reserve.other.*、guest/filemap2.golden の reserve.commit_*、guest/sharemap.golden の reserve.by_child・child.reserve.by_parent) @test(sake::guests filemap::the_default_host_matches_windows) @test(sake::guests filemap2::the_default_host_matches_windows) @test(sake::guests sharemap::the_default_host_matches_windows)
     /// - 変える: env, self.kernel32
     /// - 失敗: 変えうる env, self.kernel32 — 確定の途中で止まる
     ///
@@ -315,17 +333,13 @@ impl Windows {
             Reprotect::Unmeasured => return Err(unsupported(API, Kernel32Case::UnmeasuredViewCommit)),
         };
         let backing = shown.backing;
-        let views: Vec<(u32, u32, View)> = self
-            .kernel32
-            .allocations
-            .iter()
-            .filter_map(|(&at, allocation)| match allocation.origin {
-                Origin::View(other) if other.section == view.section => Some((at, allocation.len, other)),
-                Origin::View(_) | Origin::Virtual | Origin::Image | Origin::Stack | Origin::Heap | Origin::CreatedHeap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::ScriptTables | Origin::SoundBuffer => None,
-            })
-            .collect();
-        if u32::try_from(views.len()).ok() != Some(shown.views) {
-            return Err(unsupported(API, Kernel32Case::ViewsInOtherProcesses));
+        let mut views = vec![(self.core.process, views_of(&self.kernel32.allocations, view.section))];
+        for (&process, parked) in &self.procs.parked {
+            views.push((process, views_of(&parked.kernel32.allocations, view.section)));
+        }
+        let placed = views.iter().fold(0usize, |sum, (_, shown)| sum.saturating_add(shown.len()));
+        if u32::try_from(placed).ok() != Some(shown.views) {
+            return Err(state("写像の見え方の数"));
         }
         let mut page = pages.first;
         while page < pages.end {
@@ -336,13 +350,15 @@ impl Windows {
                     return Err(unsupported(API, Kernel32Case::UnmeasuredViewCommit));
                 }
             } else {
-                for &(at, other_len, other) in &views {
-                    let Some(within) = place.checked_sub(other.offset).filter(|within| *within < other_len) else { continue };
-                    let range = Va::new(at.wrapping_add(within)).range(u64::from(PAGE)).ok_or(state("ページの範囲"))?;
-                    env.unmap(&RECORDING, self.core.process, range)?;
-                    let source = MapSource::Backing { backing, offset: BackingOffset::new(u64::from(place)) };
-                    // 外した直後の同じ範囲なので、マッピングの数は増えない。
-                    or_limit(env.map(&RECORDING, self.core.process, range, source, other.kind.prot()))?.map_err(End::Limit)?;
+                for (process, shown) in &views {
+                    for &(at, other_len, other) in shown {
+                        let Some(within) = place.checked_sub(other.offset).filter(|within| *within < other_len) else { continue };
+                        let range = Va::new(at.wrapping_add(within)).range(u64::from(PAGE)).ok_or(state("ページの範囲"))?;
+                        env.unmap(&RECORDING, *process, range)?;
+                        let source = MapSource::Backing { backing, offset: BackingOffset::new(u64::from(place)) };
+                        // 外した直後の同じ範囲なので、マッピングの数は増えない。
+                        or_limit(env.map(&RECORDING, *process, range, source, other.kind.prot()))?.map_err(End::Limit)?;
+                    }
                 }
                 self.kernel32.mappings.get_mut(view.section).ok_or(state("見え方の写像が無い"))?.committed.insert(place);
             }

@@ -9,7 +9,7 @@ use crate::win::gdiplus::Gdiplus;
 use crate::win::gdiplus::graphics::Graphics;
 use crate::win::gdiplus::graphics::page::Page;
 use crate::win::gdiplus::objects::{self, whole};
-use crate::win::gdiplus::real::Real;
+use crate::win::real::Real;
 use crate::win::gdiplus::status::Status;
 
 /// 領域の関数。

@@ -516,7 +516,7 @@ mod memory {
                     let filled = memory.missed(addr, write);
                     if let Filled::Only(slot) = filled {
                         let at = usize::try_from(slot).unwrap().checked_mul(12).unwrap();
-                        prop_assert!(memory.fast().unwrap().table.copy_entry(slot, copy[at..].first_chunk_mut().unwrap()));
+                        prop_assert!(memory.fast().unwrap().table.copy_entry(slot, &mut copy[at..at.strict_add(12)]));
                         prop_assert_eq!(copy, whole(&memory));
                     }
                     prop_assert!(!again || matches!(filled, Filled::Only(_)), "二度目の載せが {:?}", filled);

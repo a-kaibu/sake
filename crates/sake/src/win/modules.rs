@@ -6,6 +6,7 @@
 //! 終え、その順 (初期化の順) に DLL_PROCESS_ATTACH を知らせる。DLL_THREAD_ATTACH はファイルを置いた順
 //! (import を幅優先で辿った順) に知らせる。終わるときは初期化の逆の順に知らせる。実行ファイルの TLS の関数は、初めも終わりも DLL の後 (Windows 実機の順)。
 
+use std::borrow::Cow;
 
 use super::*;
 use crate::pe::{Export, Exports};
@@ -22,6 +23,13 @@ const KNOWN_DLLS: [&str; 34] = [
 /// Windows 実機 (808、Windows 11 26300) で 32 ビットのプロセスが名前だけで探す C:\Windows\SysWOW64 と C:\Windows に
 /// ある DLL のファイルの名前 (小文字、一行に一つ、バイト順、2364 個)。docs/measured/kernel32.md の「実在する DLL の一覧」。
 const SYSTEM_DLLS: &str = include_str!("system_dlls.txt");
+
+/// 同じ所にある、拡張子が .dll でない読み込めるファイル ([`LISTED_EXTENSIONS`] の .dll の他) の名前 (小文字、一行に一つ、
+/// バイト順、53 個)。docs/measured/kernel32.md の「実在する DLL の一覧」。
+const SYSTEM_MODULES: &str = include_str!("system_modules.txt");
+
+/// 一覧 ([`SYSTEM_DLLS`] と [`SYSTEM_MODULES`]) を測った拡張子。他の拡張子の名前は、無いことを一覧から言えない。
+const LISTED_EXTENSIONS: [&str; 8] = ["dll", "ax", "acm", "cpl", "drv", "ocx", "tsp", "ime"];
 
 /// 名前の DLL が Windows 実機のシステムのディレクトリに無いことの証。[`Windows::absent_dll`] だけが作り、
 /// LoadLibrary の ERROR_MOD_NOT_FOUND はこれを受け取る関数だけが返す (実在する DLL を「無い」と答えない)。
@@ -145,7 +153,7 @@ pub(super) fn runtime(name: &str) -> Option<&'static [u8]> {
 pub(super) fn libraries(beside: &[crate::run::Library<'_>]) -> Libraries {
     let mut libraries: Libraries = beside
         .iter()
-        .map(|library| (file_name(library.name), Library { path: ["C:\\", library.name].concat(), bytes: Contents::Beside(std::rc::Rc::clone(&library.bytes)) }))
+        .map(|library| (file_name(library.name).into_owned(), Library { path: ["C:\\", library.name].concat(), bytes: Contents::Beside(std::rc::Rc::clone(&library.bytes)) }))
         .collect();
     for (name, bytes) in sake_crt::RUNTIMES {
         let path = if name == "kernelbase.dll" { KERNELBASE_PATH.to_owned() } else { [SYSTEM_DIR, name].concat() };
@@ -154,13 +162,25 @@ pub(super) fn libraries(beside: &[crate::run::Library<'_>]) -> Libraries {
     libraries
 }
 
+/// 拡張子の無いモジュールの名前に足す拡張子。
+const DLL_SUFFIX: &str = ".dll";
+
 /// import に書かれたモジュールの名前を、探すときの名前 (小文字、拡張子が無ければ `.dll`) にする。
 ///
 /// # 契約
-/// - 後: 小文字にし、拡張子が無ければ `.dll` を足した名前
-pub(super) fn file_name(module: &str) -> String {
-    let lower = module.to_ascii_lowercase();
-    if lower.contains('.') { lower } else { format!("{lower}.dll") }
+/// - 後: 小文字にし、拡張子が無ければ `.dll` を足した名前。もうその形なら `module` を借りる (文字列を確保しない) @test(a_search_name_is_borrowed_when_already_in_shape)
+pub(super) fn file_name(module: &str) -> Cow<'_, str> {
+    let dotted = module.contains('.');
+    if dotted && !module.bytes().any(|byte| byte.is_ascii_uppercase()) {
+        return Cow::Borrowed(module);
+    }
+    let mut name = String::with_capacity(module.len().saturating_add(DLL_SUFFIX.len()));
+    name.push_str(module);
+    name.make_ascii_lowercase();
+    if !dotted {
+        name.push_str(DLL_SUFFIX);
+    }
+    name.into()
 }
 
 /// アドレス `at` を含む最初のイメージの基底・RVA・記録。範囲は [基底, 基底 + 大きさ)。
@@ -191,18 +211,19 @@ impl Windows {
     /// 名前 (小文字、拡張子つき) の DLL が Windows 実機のシステムのディレクトリに無いなら、その証。
     ///
     /// # 契約
-    /// - 拒む: [`SYSTEM_DLLS`] の行にある名前 (Windows では読める DLL) は `None`
-    /// - 後: 行に無い名前だけ証を返す @test(system_dlls_are_the_measured_sorted_names)
+    /// - 拒む: [`SYSTEM_DLLS`] か [`SYSTEM_MODULES`] の行にある名前 (Windows では読める DLL) と、一覧を測っていない拡張子の名前は `None`
+    /// - 後: 拡張子が無いか [`LISTED_EXTENSIONS`] で、どちらの行にも無い名前だけ証を返す @test(system_dlls_are_the_measured_sorted_names) @test(system_modules_cover_the_measured_extensions)
     pub(in crate::win) fn absent_dll(name: &str) -> Option<AbsentDll> {
-        (!SYSTEM_DLLS.lines().any(|line| line == name)).then_some(AbsentDll(()))
+        let listed = name.rsplit_once('.').is_none_or(|(_, extension)| LISTED_EXTENSIONS.contains(&extension));
+        (listed && !SYSTEM_DLLS.lines().chain(SYSTEM_MODULES.lines()).any(|line| line == name)).then_some(AbsentDll(()))
     }
 
     /// # 契約
     /// - 後: ゲストの DLL (C のランタイムか、KnownDLLs でない名前) で、中身があるか既に読み込んだか
     pub(super) fn beside_exe(&self, module: &str) -> bool {
         let name = file_name(module);
-        let guest = runtime(&name).is_some() || !KNOWN_DLLS.contains(&name.as_str());
-        guest && (self.core.libraries.contains_key(&name) || self.core.modules.iter().any(|loaded| loaded.name == name))
+        let guest = runtime(&name).is_some() || !KNOWN_DLLS.contains(&name.as_ref());
+        guest && (self.core.libraries.contains_key(name.as_ref()) || self.core.modules.iter().any(|loaded| loaded.name == name))
     }
 
     /// import `imports` のうち、実行ファイルと同じ所の DLL の名前 (重ならず、現れた順)。
@@ -215,8 +236,8 @@ impl Windows {
     pub(super) fn beside_exe_imports(&self, imports: &[crate::pe::Import]) -> Vec<String> {
         let mut needed: Vec<String> = Vec::new();
         for import in imports {
-            if self.beside_exe(&import.module) && !needed.contains(&import.module) {
-                needed.push(import.module.clone());
+            if self.beside_exe(&import.module) && !needed.iter().any(|known| **known == *import.module) {
+                needed.push(import.module.as_ref().to_owned());
             }
         }
         needed
@@ -235,16 +256,12 @@ impl Windows {
         if self.core.modules.iter().any(|loaded| loaded.name == name) {
             return Ok(());
         }
+        let name = name.into_owned();
         if chain.contains(&name) {
             return Err(End::Unsupported(Unsupported::ImportCycle(name)));
         }
         let library = self.core.libraries.get(&name).ok_or(state("読み込む DLL の中身が無い"))?;
-        let static_names = if matches!(library.bytes, Contents::Runtime(_)) {
-            sake_crt::STATIC_EXPORT_NAMES.iter().find_map(|&(module, names)| (module == name).then_some(names)).unwrap_or(&[])
-        } else {
-            &[]
-        };
-        let mut image = match crate::pe::parse_dll_with_export_names(library.bytes.bytes(), static_names) {
+        let mut image = match crate::pe::parse_dll(library.bytes.bytes()) {
             Ok(image) => image,
             Err(crate::pe::PeError::Unsupported(feature)) => return Err(End::Unsupported(Unsupported::Image(feature))),
             Err(error @ (crate::pe::PeError::Truncated(_) | crate::pe::PeError::Malformed(_))) => return Err(End::BadImage(error)),
@@ -419,13 +436,12 @@ impl Windows {
     /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (結ぶだけ)
     #[flux_rs::spec(fn(&mut Self, &str, &Symbol) -> Result<u32, End>)]
     pub(super) fn export(&mut self, module: &str, symbol: &Symbol) -> Result<u32, End> {
-        let name = file_name(module);
         let missing = || {
             let symbol = match symbol {
                 Symbol::Name(text) => text.clone(),
                 Symbol::Ordinal(ordinal) => format!("#{ordinal}"),
             };
-            End::Unsupported(Unsupported::MissingExport { module: name.clone(), symbol })
+            End::Unsupported(Unsupported::MissingExport { module: file_name(module).into_owned(), symbol })
         };
         self.find_export(module, symbol)?.ok_or_else(missing)
     }
@@ -501,7 +517,7 @@ impl Windows {
         if let Some(addr) = self.guest_entry(module, &symbol)? {
             return Ok(addr);
         }
-        let import = Import { module: module.to_owned(), symbol, slot: 0 };
+        let import = Import { module: module.into(), symbol, slot: 0 };
         self.host_gate(&import).ok_or(End::Unsupported(Unsupported::TooManyImports))
     }
 
@@ -599,7 +615,7 @@ impl crate::win::Core {
 
 #[cfg(test)]
 mod tests {
-    use super::{containing_image, SYSTEM_DLLS};
+    use super::{containing_image, LISTED_EXTENSIONS, SYSTEM_DLLS, SYSTEM_MODULES};
 
     /// 808 で測った一覧 (PowerShell が名前を改行でつないだ ASCII の SHA-256 と数) をそのまま持ち、バイト順で一つずつ並ぶ。
     #[test]
@@ -619,6 +635,35 @@ mod tests {
         assert!(names.iter().all(|name| name.as_bytes().ends_with(b".dll") && !name.bytes().any(|byte| byte.is_ascii_uppercase())));
         for (name, absent) in [("riched32.dll", false), ("riched20.dll", false), ("msftedit.dll", false), ("kernel32.dll", false), ("sake_no_such_library.dll", true), ("riched32", true)] {
             assert_eq!(crate::win::Windows::absent_dll(name).is_some(), absent, "{name}");
+        }
+    }
+
+    /// .dll でないシステムのファイルの一覧も測ったまま。ksproxy.ax を「無い」と答えず、一覧の無い拡張子も「無い」と答えない。
+    #[test]
+    fn system_modules_cover_the_measured_extensions() {
+        let names: Vec<&str> = SYSTEM_MODULES.lines().collect();
+        assert_eq!(names.len(), 53);
+        assert!(names.windows(2).all(|pair| pair[0] < pair[1]), "バイト順で重ならない");
+        for name in &names {
+            let extension = name.rsplit_once('.').map(|(_, extension)| extension);
+            assert!(extension.is_some_and(|extension| extension != "dll" && LISTED_EXTENSIONS.contains(&extension)), "{name}");
+            assert!(crate::win::Windows::absent_dll(name).is_none(), "{name}");
+        }
+        for extension in LISTED_EXTENSIONS {
+            assert!(crate::win::Windows::absent_dll(&format!("sake_no_such_library.{extension}")).is_some(), "{extension}");
+        }
+        for extension in ["exe", "xyz"] {
+            assert!(crate::win::Windows::absent_dll(&format!("sake_no_such_library.{extension}")).is_none(), "{extension}");
+        }
+    }
+
+    /// 探す名前は小文字で拡張子つき。もうその形の名前は写さない。
+    #[test]
+    fn a_search_name_is_borrowed_when_already_in_shape() {
+        for (written, name) in [("KERNEL32.dll", "kernel32.dll"), ("User32", "user32.dll"), ("gdi32", "gdi32.dll"), ("Winspool.DRV", "winspool.drv"), ("sake.dll", "sake.dll")] {
+            let found = super::file_name(written);
+            assert_eq!(found, name);
+            assert_eq!(matches!(found, super::Cow::Borrowed(_)), written == name, "{written}");
         }
     }
 
