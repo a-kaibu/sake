@@ -7,7 +7,7 @@
 mod tests;
 
 use super::inflate::{End, Flow, inflate};
-use super::{Fault, Picture, Rows, Unread};
+use super::{Fault, Picture, Reads, Rows, Unread};
 use crate::{Depth, Format, Palette, Size};
 
 /// 名乗り。
@@ -67,6 +67,10 @@ struct Chunks<'a> {
     pixels: Vec<u8>,
     /// 流れを渡す切れ目 (それまでのバイト数)。
     seams: Vec<usize>,
+    /// 初めの画素の塊の、ファイルの中の始まり。
+    start: usize,
+    /// 初めの画素の塊の終わり (次の塊の長さと名前も)。途中で終わる塊なら `None`。
+    end: Option<usize>,
 }
 
 impl<'a> Chunks<'a> {
@@ -84,10 +88,12 @@ impl<'a> Chunks<'a> {
         let mut rest = data.get(SIGNATURE.len()..).unwrap_or(&[]);
         while let Some((&[l0, l1, l2, l3, n0, n1, n2, n3], after)) = rest.split_first_chunk::<8>() {
             let name = [n0, n1, n2, n3];
+            let start = data.len().saturating_sub(rest.len());
             let length = usize::try_from(u32::from_be_bytes([l0, l1, l2, l3])).map_err(|_| Fault::Header)?;
             // 塊の後の 4 バイトの検査の数まであって、塊が全て揃う。
             let Some(body) = after.get(..length).filter(|_| after.len().saturating_sub(length) >= 4) else {
                 if &name == b"IDAT" && found.pixels.is_empty() {
+                    found.start = start;
                     found.portions(after.get(..length).unwrap_or(after));
                 }
                 break;
@@ -98,6 +104,10 @@ impl<'a> Chunks<'a> {
                 b"tRNS" if !started => found.clear = Some(body),
                 b"pHYs" if !started => found.density = body.try_into().ok().or(found.density),
                 b"IDAT" => {
+                    if !started {
+                        found.start = start;
+                        found.end = Some(start.saturating_add(length).saturating_add(NAMED.wrapping_mul(2).wrapping_add(4)));
+                    }
                     started = true;
                     found.portions(body);
                 }
@@ -107,6 +117,18 @@ impl<'a> Chunks<'a> {
             rest = after.get(length.saturating_add(4)..).unwrap_or(&[]);
         }
         if found.header.is_none() || found.pixels.is_empty() { Err(Fault::Header) } else { Ok(found) }
+    }
+
+    /// 画素を写すときに読む所。
+    ///
+    /// # 契約
+    /// - 後: 画素の塊が一つで、次の塊の名前までを一度に読めれば、その終わり。ほかは終わりを答えない @test(files_tell_where_they_are_read)
+    ///
+    /// 篩型で絞らない: 塊はどれでも
+    #[flux_rs::spec(fn(&Self) -> Reads)]
+    fn reads(&self) -> Reads {
+        let end = self.end.filter(|end| self.seams.len() == 1 && end.saturating_sub(self.start) <= PORTION);
+        Reads::Ahead { end: end.and_then(|end| u64::try_from(end).ok()) }
     }
 
     /// 画素の塊の中身を足す。
@@ -130,11 +152,11 @@ impl<'a> Chunks<'a> {
 ///
 /// # 契約
 /// - 拒む: 塊は [`Chunks::read`]、色の種類・深さ・並べ方・パレットの違いは `Header`、辺が 0 なら `Empty`、[`LARGEST`] を超えれば `Pixels` @test(pictures_match_the_measured_files)
-/// - 後: 画素が壊れていても、残った行のある絵 @test(pictures_match_the_measured_files)
+/// - 後: 画素が壊れていても、残った行のある絵と、初めの画素の塊の名前の後の位置 @test(pictures_match_the_measured_files) @test(files_tell_where_they_are_read)
 ///
 /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
-#[flux_rs::spec(fn(&[u8]) -> Result<Picture, Unread>)]
-pub(super) fn read(data: &[u8]) -> Result<Picture, Unread> {
+#[flux_rs::spec(fn(&[u8]) -> Result<(Picture, u64), Unread>)]
+pub(super) fn read(data: &[u8]) -> Result<(Picture, u64), Unread> {
     let found = Chunks::read(data)?;
     let Some([w0, w1, w2, w3, h0, h1, h2, h3, depth, kind, _, _, laced]) = found.header else { return Err(Fault::Header.into()) };
     let size = Size { width: u32::from_be_bytes([w0, w1, w2, w3]), height: u32::from_be_bytes([h0, h1, h2, h3]) };
@@ -167,7 +189,8 @@ pub(super) fn read(data: &[u8]) -> Result<Picture, Unread> {
     for (y, row) in raw.held {
         rows.put(y, layout.row(&row));
     }
-    Ok(Picture { size, format: layout.format, resolution: resolution(found.density), palette, pixels: Ok(rows) })
+    let rest = u64::try_from(found.start.saturating_add(NAMED)).map_err(|_| Fault::Header)?;
+    Ok((Picture { size, format: layout.format, resolution: resolution(found.density), palette, pixels: Ok(rows), reads: found.reads() }, rest))
 }
 
 /// 解像度の塊の、1 インチの画素の数。

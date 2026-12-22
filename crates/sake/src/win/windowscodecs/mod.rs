@@ -1,16 +1,18 @@
 //! WIC (Windows Imaging Component): windowscodecs.dll。
 //!
 //! 工場 ([`factory`])・パレット ([`palette`])・ビットマップと据え付け ([`bitmap`])・画素の形式の変換 ([`converter`])・切り抜きと
-//! 向きの変換 ([`transform`])。作るのは ole32 の `CoCreateInstance` で、画素の計算は sake-image が持つ。返す値は Windows 実機の出力
+//! 向きの変換 ([`transform`])・絵のファイルのデコーダー ([`decoder`])。作るのは ole32 の `CoCreateInstance` で、画素の計算は sake-image が持つ。返す値は Windows 実機の出力
 //! (guest/wic*.golden) で確かめる。絵の源 (IWICBitmapSource) は互いを指し、画素は CopyPixels のときに源をたどって読む ([`source`])。
 
 pub mod bitmap;
 pub mod cases;
 pub mod converter;
+pub mod decoder;
 pub mod factory;
 pub(in crate::win) mod file;
 mod flow;
 mod format;
+pub mod frame;
 pub mod palette;
 mod needs;
 pub(in crate::win) mod objects;
@@ -42,6 +44,12 @@ pub struct Windowscodecs {
     held: BTreeMap<u32, flow::Held>,
     /// 読んでいるファイル (要求から)。
     pub(in crate::win) reads: BTreeMap<IoId, file::Reading>,
+    /// これまでに探したデコーダー。
+    sought: decoder::Sought,
+    /// 次のデコーダーの、読み終えた所を表す番号。
+    next_reader: u32,
+    /// PNG の画素を広げる置き場の数。
+    rooms: decoder::Rooms,
     /// 部品の表のどこまでを読んだか。初めて読む呼び出しは最後のエラーを 0 にする。
     listed: Listed,
 }

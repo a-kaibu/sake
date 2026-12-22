@@ -6,7 +6,7 @@
 #[cfg(test)]
 mod tests;
 
-use super::{Fault, Picture, Rows, Unread, dword, word};
+use super::{Fault, Picture, Reads, Rows, Unread, dword, word};
 use crate::{Depth, Format, Palette, Size};
 
 /// ファイルの見出しの長さ。
@@ -96,24 +96,26 @@ impl Header {
 ///
 /// # 契約
 /// - 拒む: 見出しの途中で終われば `Short`、大きさは [`Header::size`]、画素が足りなければ `Pixels`、測っていない作りは `Unmeasured` @test(broken_bitmaps_answer_as_windows)
-/// - 後: 上の行から並ぶ絵 @test(bitmaps_match_the_measured_rules)
+/// - 後: 上の行から並ぶ絵と、見出しとパレットの終わり (画素がすぐ後に続かなければ `None`) @test(bitmaps_match_the_measured_rules) @test(files_tell_where_they_are_read)
 ///
 /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
-#[flux_rs::spec(fn(&[u8]) -> Result<Picture, Unread>)]
-pub(super) fn read(data: &[u8]) -> Result<Picture, Unread> {
+#[flux_rs::spec(fn(&[u8]) -> Result<(Picture, Option<u64>), Unread>)]
+pub(super) fn read(data: &[u8]) -> Result<(Picture, Option<u64>), Unread> {
     let header = Header::read(data)?;
     let size = Header::size(header.width, header.height, header.bits)?;
     let fields = if header.compression == 3 { Some(fields(data, header.len)?) } else { None };
-    let palette = palette(data, header)?;
+    let (palette, after) = palette(data, header)?;
+    let first = u64::try_from(header.pixels).map_err(|_| Fault::Short)?;
+    let rest = (after == header.pixels).then_some(first);
     let [across, down] = header.density;
-    let resolution = [inches(across), inches(down)];
+    let resolution = [super::png::single(inches(across)), super::png::single(inches(down))];
     let pixels = data.get(header.pixels..).unwrap_or(&[]);
     let blank = |format: Format| usize::try_from(format.row_bytes(size.width)).map(|row| vec![0; row]).map_err(|_| Fault::Pixels);
-    let picture = |format, palette, rows| Picture { size, format, resolution, palette, pixels: Ok(rows) };
+    let picture = |format, palette, rows, reads| (Picture { size, format, resolution, palette, pixels: Ok(rows), reads }, rest);
     match (header.compression, header.bits) {
         (0 | 3, _) => {}
-        (1, 8) if header.height > 0 => return Ok(picture(Format::Bgr32, None, Runs::new(pixels, size, &palette).rows(blank(Format::Bgr32)?, false))),
-        (2, 4) if header.height > 0 => return Ok(picture(Format::Bgr32, None, Runs::new(pixels, size, &palette).rows(blank(Format::Bgr32)?, true))),
+        (1, 8) if header.height > 0 => return Ok(picture(Format::Bgr32, None, Runs::new(pixels, size, &palette).rows(blank(Format::Bgr32)?, false), Reads::Once)),
+        (2, 4) if header.height > 0 => return Ok(picture(Format::Bgr32, None, Runs::new(pixels, size, &palette).rows(blank(Format::Bgr32)?, true), Reads::Once)),
         _ => return Err(Unread::Unmeasured),
     }
     let (format, fields) = format(header.bits, fields).ok_or(Unread::Unmeasured)?;
@@ -131,7 +133,14 @@ pub(super) fn read(data: &[u8]) -> Result<Picture, Unread> {
             None => line.get(..row).unwrap_or(line).to_vec(),
         });
     }
-    Ok(picture(format, if header.bits <= 8 { Palette::custom(palette) } else { None }, rows))
+    let reads = Reads::Lines {
+        first,
+        height: size.height,
+        upward: header.height > 0,
+        stride: u64::try_from(stride).map_err(|_| Fault::Pixels)?,
+        row: format_of_bits(header.bits).row_bytes(size.width),
+    };
+    Ok(picture(format, if header.bits <= 8 { Palette::custom(palette) } else { None }, rows, reads))
 }
 
 /// 1 メートルの画素の数を、1 インチの数にする。
@@ -162,26 +171,26 @@ fn fields(data: &[u8], header: usize) -> Result<Fields, Unread> {
 ///
 /// # 契約
 /// - 拒む: パレットの途中で終われば `Unmeasured`
-/// - 後: 8 ビット以下の絵の色。使う数が 0 か多すぎればビット数の全ての色、8 ビットを超える絵は空 @test(bitmaps_match_the_measured_rules)
+/// - 後: 8 ビット以下の絵の色。使う数が 0 か多すぎればビット数の全ての色、8 ビットを超える絵は空。それと、パレットの終わりの位置 @test(bitmaps_match_the_measured_rules)
 ///
 /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
-#[flux_rs::spec(fn(&[u8], Header) -> Result<Vec<u32>, Unread>)]
-fn palette(data: &[u8], header: Header) -> Result<Vec<u32>, Unread> {
+#[flux_rs::spec(fn(&[u8], Header) -> Result<(Vec<u32>, usize), Unread>)]
+fn palette(data: &[u8], header: Header) -> Result<(Vec<u32>, usize), Unread> {
     let mut colors = Vec::new();
-    if header.bits > 8 {
-        return Ok(colors);
-    }
     let every = 1_u32.wrapping_shl(u32::from(header.bits));
     let count = if header.used == 0 || header.used > every { every } else { header.used };
     let entry = if header.len == 12 { 3_usize } else { 4 };
     let after = if header.len == 40 && header.compression == 3 { 12 } else { 0 };
     let mut at = FILE_HEADER.saturating_add(header.len).saturating_add(after);
+    if header.bits > 8 {
+        return Ok((colors, at));
+    }
     for _ in 0..count {
         let [blue, green, red] = data.get(at..).and_then(|rest| rest.first_chunk::<3>()).copied().ok_or(Unread::Unmeasured)?;
         colors.push(u32::from_le_bytes([blue, green, red, 255]));
         at = at.saturating_add(entry);
     }
-    Ok(colors)
+    Ok((colors, at))
 }
 
 /// 1 画素のビット数が同じ形式 (行の幅を数えるため)。

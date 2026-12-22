@@ -11,6 +11,8 @@ use super::{Listed, Windowscodecs};
 use super::bitmap::{self, Bitmap, Pixels};
 use super::cases::WindowscodecsCase;
 use super::converter::Converter;
+use super::decoder;
+use super::file::{self, Purpose};
 use super::flow::{self, Flow};
 use super::format::{format_of, is_registered};
 use super::objects::{Halt, Object, add_ref, face_of, given, hand_out, made, object, query_interface, read, read_many, release, retain, settled, write};
@@ -33,8 +35,8 @@ macro_rules! factory_slots {
             Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", query_interface)),
             Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
             Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
-            Slot::Missing("IWICImagingFactory::CreateDecoderFromFilename"),
-            Slot::Missing("IWICImagingFactory::CreateDecoderFromStream"),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateDecoderFromFilename", create_decoder_from_filename)),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateDecoderFromStream", create_decoder_from_stream)),
             Slot::Missing("IWICImagingFactory::CreateDecoderFromFileHandle"),
             Slot::Missing("IWICImagingFactory::CreateComponentInfo"),
             Slot::Missing("IWICImagingFactory::CreateDecoder"),
@@ -399,4 +401,37 @@ fn create_bitmap_from_source_rect(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, u
         let copy = bitmap::copied(ctx, API, under, Rect { x, y, size: Size { width, height } })?;
         hand_out(ctx, Object::Bitmap(copy), out)
     }))
+}
+
+/// IWICImagingFactory::CreateDecoderFromStream。
+///
+/// # 契約
+/// - 拒む: 工場でない物と、WIC と ole32 の物でない流れ、読み方を測っていないファイルなら `End`。出力先に書けなければ access violation
+/// - 後: 流れか出力先の NULL は E_INVALIDARG。流れの今の位置から始まるファイルを読めれば、流れの参照を一つ持つデコーダーを書いて S_OK。読めなければ [`decoder::faulted`] の答えで、出力先と位置は変えない。作り手の好みと読む時期はどの値でも同じ @test(sake::guests wicdecoder::the_default_host_matches_windows) @test(sake::guests wicheld::the_default_host_matches_windows) @kani(wic_faults_are_failures)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 流れを読んだ後で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32, Va, u32, Va)) -> Result<Reply, End>)]
+fn create_decoder_from_stream(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, stream, _, _, out): (u32, u32, Va, u32, Va)) -> Result<Reply, End> {
+    const API: &str = "IWICImagingFactory::CreateDecoderFromStream";
+    settled(factory(ctx, API, this).and_then(|()| decoder::from_stream(ctx, API, stream, out)))
+}
+
+/// IWICImagingFactory::CreateDecoderFromFilename。
+///
+/// # 契約
+/// - 拒む: 工場でない物と、読むためでないアクセス、読み方を測っていないファイルなら `End`。名前を読めなければ access violation
+/// - 後: 名前か出力先の NULL は E_INVALIDARG、開けないファイルは [`file::opened`] の答え。他は CreateDecoderFromStream と同じに読み、ファイルはデコーダーを離すまで開いたまま (ほかの読み手だけを許す) @test(sake::guests wicdecoder::the_default_host_matches_windows) @kani(wic_faults_are_failures)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va, Va, u32, u32, Va)) -> Result<Reply, End>)]
+fn create_decoder_from_filename(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, name, _, access, _, out): (u32, Va, Va, u32, u32, Va)) -> Result<Reply, End> {
+    const API: &str = "IWICImagingFactory::CreateDecoderFromFilename";
+    match factory(ctx, API, this).and(given(name)).and(given(out)) {
+        Ok(()) => file::opened(ctx, API, name, access, Purpose::Decoder(out)),
+        refused => settled(refused),
+    }
 }

@@ -5,7 +5,7 @@
 #[cfg(test)]
 mod tests;
 
-use super::{Fault, Picture, Rows, Unread, word};
+use super::{Fault, Picture, Reads, Rows, Unread, word};
 use crate::{Depth, Format, Palette, Size};
 
 /// 絵を置く順の、始まりの行と間隔。
@@ -97,11 +97,11 @@ impl<'a> Reader<'a> {
 ///
 /// # 契約
 /// - 拒む: 見出し・色の表・絵の見出しの途中で終われば `Short`、絵の見出しの直後で終われば `Argument`、初めの絵の辺が 0 か大きすぎれば `Overflow`、知らない塊は `Unmeasured` @test(broken_animations_answer_as_windows)
-/// - 後: 絵ごとの索引の絵。パレットは絵の表か全体の表 (どちらも無ければ黒と白) で、透明な番目は透明度 0 @test(animations_match_the_measured_rules)
+/// - 後: 絵ごとの索引の絵。パレットは絵の表か全体の表 (どちらも無ければ黒と白) で、透明な番目は透明度 0。それと、全体の表に初めの絵の透明な番目を入れたパレット @test(animations_match_the_measured_rules) @test(files_tell_their_own_palette)
 ///
 /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
-#[flux_rs::spec(fn(&[u8]) -> Result<Vec<Picture>, Unread>)]
-pub(super) fn read(data: &[u8]) -> Result<Vec<Picture>, Unread> {
+#[flux_rs::spec(fn(&[u8]) -> Result<(Vec<Picture>, Option<Palette>), Unread>)]
+pub(super) fn read(data: &[u8]) -> Result<(Vec<Picture>, Option<Palette>), Unread> {
     let mut reader = Reader { data, at: 0 };
     let head = reader.take(13).ok_or(Fault::Short)?;
     let (flags, back) = (head.get(10).copied().unwrap_or(0), head.get(11).copied().unwrap_or(0));
@@ -110,18 +110,37 @@ pub(super) fn read(data: &[u8]) -> Result<Vec<Picture>, Unread> {
     let global = global.unwrap_or_else(|| vec![0xff00_0000, 0xffff_ffff]);
     let mut pictures = Vec::new();
     let mut clear = None;
+    let mut whole = None;
     while let Some(kind) = reader.byte() {
         match kind {
             0x21 => clear = extension(&mut reader, clear)?,
             0x2c => {
+                if pictures.is_empty() {
+                    whole = shown(global.clone(), clear);
+                }
                 let picture = picture(&mut reader, &global, ground, clear.take(), pictures.is_empty())?;
                 pictures.push(picture);
             }
-            0x3b => return Ok(pictures),
+            0x3b => break,
             _ => return Err(Unread::Unmeasured),
         }
     }
-    if pictures.is_empty() { Err(Fault::Short.into()) } else { Ok(pictures) }
+    if pictures.is_empty() { Err(Fault::Short.into()) } else { Ok((pictures, whole)) }
+}
+
+/// 透明な番目 `clear` の色の透明度を 0 にしたパレット。
+///
+/// # 契約
+/// - 拒む: 色が 1 から 256 でなければ `None`
+/// - 後: `clear` の色だけ透明度が 0。番目が色の外なら色のまま @test(animations_match_the_measured_rules) @test(files_tell_their_own_palette)
+///
+/// 篩型で絞らない: 番目はどの値でも
+#[flux_rs::spec(fn(Vec<u32>, Option<u8>) -> Option<Palette>)]
+fn shown(mut colors: Vec<u32>, clear: Option<u8>) -> Option<Palette> {
+    if let Some(color) = clear.and_then(|index| colors.get_mut(usize::from(index))) {
+        *color &= 0x00ff_ffff;
+    }
+    Palette::custom(colors)
 }
 
 /// 拡張の塊を読み飛ばす。絵の扱いの塊なら透明な番目を拾う。
@@ -163,18 +182,15 @@ fn picture(reader: &mut Reader<'_>, global: &[u32], ground: u8, clear: Option<u8
     if first && (size.width == 0 || size.width > 0x1fff_fc00_u32.checked_div(size.height).unwrap_or(0)) {
         return Err(Fault::Overflow.into());
     }
-    let mut colors = reader.table(flags)?.unwrap_or_else(|| global.to_vec());
+    let colors = reader.table(flags)?.unwrap_or_else(|| global.to_vec());
     let least = reader.byte().ok_or(Fault::Argument)?;
     let data = reader.data.get(reader.at..).unwrap_or(&[]);
     reader.skip();
-    if let Some(color) = clear.and_then(|index| colors.get_mut(usize::from(index))) {
-        *color &= 0x00ff_ffff;
-    }
     let pixels = rows(data, least, size, flags & 0x40 != 0, ground);
     if pixels.is_err() && clear.is_some() {
         return Err(Unread::Unmeasured);
     }
-    Ok(Picture { size, format: Format::Index(Depth::Eight), resolution: [96.0; 2], palette: Palette::custom(colors), pixels })
+    Ok(Picture { size, format: Format::Index(Depth::Eight), resolution: [96.0; 2], palette: shown(colors, clear), pixels, reads: Reads::Blocks })
 }
 
 /// 絵の画素の行。

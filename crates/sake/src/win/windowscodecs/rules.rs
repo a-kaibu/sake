@@ -30,6 +30,20 @@ pub(super) enum Refusal {
     InsufficientBuffer,
     /// WINCODEC_ERR_VALUEOUTOFRANGE。
     ValueOutOfRange,
+    /// WINCODEC_ERR_UNKNOWNIMAGEFORMAT。
+    UnknownImage,
+    /// WINCODEC_ERR_BADHEADER。
+    BadHeader,
+    /// WINCODEC_ERR_STREAMREAD。
+    StreamRead,
+    /// WINCODEC_ERR_BADIMAGE。
+    BadImage,
+    /// WINCODEC_ERR_FRAMEMISSING。
+    FrameMissing,
+    /// WINCODEC_ERR_UNSUPPORTEDOPERATION。
+    UnsupportedOperation,
+    /// WINCODEC_ERR_CODECNOTHUMBNAIL。
+    NoThumbnail,
     /// E_NOTIMPL。
     NotImplemented,
     /// ERROR_ACCESS_DENIED の HRESULT。
@@ -77,6 +91,13 @@ impl Refusal {
             Refusal::ComponentNotFound => 0x8898_2F50,
             Refusal::InsufficientBuffer => 0x8898_2F8C,
             Refusal::ValueOutOfRange => 0x8898_2F05,
+            Refusal::UnknownImage => 0x8898_2F07,
+            Refusal::BadHeader => 0x8898_2F61,
+            Refusal::StreamRead => 0x8898_2F72,
+            Refusal::BadImage => 0x8898_2F60,
+            Refusal::FrameMissing => 0x8898_2F62,
+            Refusal::UnsupportedOperation => 0x8898_2F81,
+            Refusal::NoThumbnail => 0x8898_2F44,
             Refusal::NotImplemented => 0x8000_4001,
             Refusal::AccessDenied => of_windows(5),
             Refusal::InvalidHandle => of_windows(6),

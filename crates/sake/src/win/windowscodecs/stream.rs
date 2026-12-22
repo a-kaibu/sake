@@ -16,6 +16,7 @@ use crate::end::End;
 use crate::guest::{Va, len32};
 use crate::win::api::{Api, Dll, api, unsupported};
 use crate::win::ctx::Ctx;
+use crate::win::ole32::flow::Spot;
 use crate::win::ole32::com::{Interface, S_OK, Slot};
 use crate::win::{Reply, state};
 
@@ -329,7 +330,7 @@ fn from_stream(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under): (u32, u32)) 
 fn from_memory(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, start, size): (u32, Va, u32)) -> Result<Reply, End> {
     const API: &str = "IWICStream::InitializeFromMemory";
     let number = flow::stream_number(ctx, API, this)?;
-    settled(given(start).and_then(|()| flow::unset(ctx, number)).and_then(|()| Ok(flow::set_flow(ctx.dll_mut(), number, Flow::Memory { start: start.get(), size, at: 0 })?)))
+    settled(given(start).and_then(|()| flow::unset(ctx, number)).and_then(|()| Ok(flow::set_flow(ctx.dll_mut(), number, Flow::Memory { start: start.get(), size, at: Spot::At(0) })?)))
 }
 
 /// IWICStream::InitializeFromIStreamRegion。
@@ -348,7 +349,7 @@ fn from_region(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, start, start_
     if under == 0 {
         return Ok(Reply::Return(Refusal::InvalidHandle.code()));
     }
-    let region = Flow::Region { under, start: joined(start, start_high), size: joined(size, size_high), at: 0 };
+    let region = Flow::Region { under, start: joined(start, start_high), size: joined(size, size_high), at: Spot::At(0) };
     settled(flow::unset(ctx, number).and_then(|()| Ok(laid_over(ctx, API, number, under, region)?)))
 }
 

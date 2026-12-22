@@ -21,7 +21,7 @@ use self::samples::Plane;
 use self::source::Source;
 use self::standard::{LEVELS, WAVES};
 use self::state::State;
-use super::{Fault, Picture, Rows, Unread};
+use super::{Fault, Picture, Reads, Rows, Unread};
 use crate::{Format, Size};
 
 /// 名乗り。
@@ -223,7 +223,7 @@ pub(super) fn read(data: &[u8]) -> Result<Picture, Unread> {
     };
     let resolution = resolution(parser.density);
     let pixels = parser.pixels(frame, scan);
-    Ok(Picture { size, format, resolution, palette: None, pixels })
+    Ok(Picture { size, format, resolution, palette: None, pixels, reads: Reads::Blocks })
 }
 
 /// JFIF の見出しの、1 インチの画素の数。

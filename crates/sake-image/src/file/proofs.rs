@@ -1,6 +1,6 @@
 //! 絵のファイルの読み方の Kani の証明。
 
-use super::Fault;
+use super::{Fault, Reads};
 use super::bmp::{Header, field};
 use super::inflate::{Bits, Stop};
 use super::png::{nearest, place};
@@ -110,4 +110,23 @@ fn placed_pixels_leave_the_rest() {
     kani::assume(spot < 128);
     let expected = if spot / bits == x { bit(&from, at * bits + spot % bits) } else { bit(&before, spot) };
     assert!(bit(&to, spot) == expected);
+}
+
+/// 32 行までの全ての間隔と始まりで: 行は絵の画素の中にあり、違う行は重ならず、絵の外の行は無い。
+#[kani::proof]
+#[kani::unwind(1)]
+fn picture_lines_are_apart() {
+    let (first, stride, row): (u32, u32, u32) = kani::any();
+    let (height, upward): (u32, bool) = kani::any();
+    let (a, b): (u32, u32) = kani::any();
+    kani::assume(height <= 32 && row <= stride && a < b);
+    let reads = Reads::Lines { first: first.into(), height, upward, stride: stride.into(), row: row.into() };
+    assert_eq!(reads.line(b).is_some(), b < height);
+    if let (Some((start, end)), Some((next, past))) = (reads.line(a), reads.line(b)) {
+        assert!(end - start == u64::from(row) && past - next == u64::from(row));
+        assert!(start >= u64::from(first) && next >= u64::from(first));
+        assert!(if upward { past <= start } else { end <= next });
+        assert!(end.max(past) <= u64::from(first) + u64::from(stride) * u64::from(height));
+    }
+    assert_eq!(Reads::Once.line(a), None);
 }

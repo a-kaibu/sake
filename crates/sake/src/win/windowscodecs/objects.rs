@@ -6,12 +6,14 @@
 //!   も同じ一つを数える。
 //! - QueryInterface・AddRef・Release は最後のエラーを変えない。
 
-use sake_image::{Format, Palette, Size};
+use sake_image::{Container, Format, Palette, Size};
 
 use super::bitmap::{self, Bitmap, Lock};
 use super::cases::WindowscodecsCase;
 use super::converter::{self, Converter};
+use super::decoder::{self, Decoding, IID_FRAME};
 use super::factory;
+use super::frame;
 use super::flow::{self, Tap};
 use super::palette;
 use super::rules::{Kind, Refusal};
@@ -37,6 +39,8 @@ const IID_FACTORY: [u8; 16] = guid(0xEC5E_C8A9, 0xC395, 0x4314, [0x9C, 0x77, 0x5
 const IID_FACTORY2: [u8; 16] = guid(0x7B81_6B45, 0x1996, 0x4476, [0xB1, 0x32, 0xDE, 0x9E, 0x24, 0x7C, 0x8A, 0xF0]);
 /// IID_IWICComponentFactory。
 const IID_COMPONENTS: [u8; 16] = guid(0x412D_0C3A, 0x9650, 0x44FA, [0xAF, 0x5B, 0xDD, 0x2A, 0x06, 0xC8, 0xE8, 0xFB]);
+/// IID_IWICBitmapDecoder。
+const IID_DECODER: [u8; 16] = guid(0x9EDD_E9E7, 0x8DEE, 0x47EA, [0x99, 0xDF, 0xE6, 0xFA, 0xF2, 0xED, 0x44, 0xBF]);
 /// IID_IWICPalette。
 const IID_PALETTE: [u8; 16] = guid(0x0000_0040, 0xA8F2, 0x4877, TAIL);
 /// IID_IWICBitmapSource。
@@ -82,6 +86,12 @@ pub(in crate::win) enum Face {
     Scaler,
     /// IWICStream (ISequentialStream・IStream も同じポインタ)。
     Stream,
+    /// IWICBitmapDecoder。
+    Decoder,
+    /// デコーダーの、番目の絵の IWICBitmapFrameDecode (IWICBitmapSource も同じポインタ)。
+    Frame(u32),
+    /// デコーダーの、番目の絵の IUnknown。
+    FrameUnknown(u32),
 }
 
 /// WIC の物の種類と状態。
@@ -105,6 +115,8 @@ pub(in crate::win) enum Object {
     Scaler(State),
     /// 流れ (番号)。
     Stream(u32),
+    /// 絵のファイルのデコーダーと、その絵。
+    Decoder(Box<Decoding>),
 }
 
 impl Object {
@@ -126,20 +138,28 @@ impl Object {
             Object::Turner(_) => Face::Turner,
             Object::Scaler(_) => Face::Scaler,
             Object::Stream(_) => Face::Stream,
+            Object::Decoder(_) => Face::Decoder,
         }
     }
 
     /// 絵の源としての種類。
     ///
     /// # 契約
-    /// - 後: ビットマップと切り抜きの他は `Filter` (絵の源でない物は源にならない) @test(sake::guests wicscaler::the_default_host_matches_windows)
+    /// - 後: ビットマップ、切り抜きと JPEG でない絵の他は `Filter` (絵の源でない物は源にならない) @test(sake::guests wicscaler::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 列挙の値だけ
     #[flux_rs::spec(fn(&Self) -> Kind)]
-    pub(super) const fn kind(&self) -> Kind {
+    pub(super) fn kind(&self) -> Kind {
         match self {
             Object::Bitmap(_) => Kind::Bitmap,
             Object::Clipper(_) => Kind::Clipper,
+            Object::Decoder(decoding) => {
+                if decoding.file.container == Container::Jpeg {
+                    Kind::Filter
+                } else {
+                    Kind::Clipper
+                }
+            }
             Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Converter(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) => Kind::Filter,
         }
     }
@@ -153,7 +173,7 @@ impl Object {
     #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
     fn holds(&self) -> Vec<u32> {
         match self {
-            Object::Factory | Object::Palette(_) | Object::Stream(_) | Object::Scaler(State::New | State::Refused(_)) | Object::Clipper(None) => Vec::new(),
+            Object::Factory | Object::Palette(_) | Object::Stream(_) | Object::Decoder(_) | Object::Scaler(State::New | State::Refused(_)) | Object::Clipper(None) => Vec::new(),
             Object::Bitmap(bitmap) => bitmap.holds(),
             Object::Lock(lock) => vec![lock.bitmap()],
             Object::Converter(converter) => converter.holds(),
@@ -325,6 +345,9 @@ const fn interface(face: Face) -> &'static Interface {
         Face::Turner => &transform::IWICBITMAPFLIPROTATOR,
         Face::Scaler => &scaler::IWICBITMAPSCALER,
         Face::Stream => &stream::IWICSTREAM,
+        Face::Decoder => &decoder::IWICBITMAPDECODER,
+        Face::Frame(_) => &frame::IWICBITMAPFRAMEDECODE,
+        Face::FrameUnknown(_) => &factory::WIC_UNKNOWN,
     }
 }
 
@@ -336,15 +359,21 @@ const fn interface(face: Face) -> &'static Interface {
 ///
 /// 篩型で絞らない: IID はどのバイト列でも (比べるだけ)
 #[flux_rs::spec(fn(Face, [u8; 16]) -> Result<Option<Face>, WindowscodecsCase>)]
-const fn wanted(main: Face, iid: [u8; 16]) -> Result<Option<Face>, WindowscodecsCase> {
+fn wanted(main: Face, iid: [u8; 16]) -> Result<Option<Face>, WindowscodecsCase> {
     let asked = match iid {
-        IID_IUNKNOWN => return Ok(Some(if matches!(main, Face::Factory) { Face::Factory } else { Face::Unknown })),
+        IID_IUNKNOWN => {
+            return Ok(Some(match main {
+                Face::Factory => Face::Factory,
+                Face::Frame(number) => Face::FrameUnknown(number),
+                _ => Face::Unknown,
+            }));
+        }
         IID_COMPONENTS | IID_FACTORY => Face::Factory,
         IID_FACTORY2 => return Ok(if matches!(main, Face::Factory) { Some(Face::Factory2) } else { None }),
         IID_SOURCE => {
             return Ok(match main {
-                Face::Bitmap | Face::Converter | Face::Clipper | Face::Turner | Face::Scaler => Some(main),
-                Face::Factory | Face::Factory2 | Face::Unknown | Face::Palette | Face::Lock | Face::Stream => None,
+                Face::Bitmap | Face::Converter | Face::Clipper | Face::Turner | Face::Scaler | Face::Frame(_) => Some(main),
+                Face::Factory | Face::Factory2 | Face::Unknown | Face::Palette | Face::Lock | Face::Stream | Face::Decoder | Face::FrameUnknown(_) => None,
             });
         }
         IID_PALETTE => Face::Palette,
@@ -354,47 +383,12 @@ const fn wanted(main: Face, iid: [u8; 16]) -> Result<Option<Face>, Windowscodecs
         IID_SCALER => Face::Scaler,
         IID_CLIPPER => Face::Clipper,
         IID_TURNER => Face::Turner,
+        IID_DECODER => Face::Decoder,
+        IID_FRAME => return Ok(if matches!(main, Face::Frame(_)) { Some(main) } else { None }),
         IID_WICSTREAM | IID_ISTREAM | IID_ISEQUENTIAL_STREAM => Face::Stream,
         _ => return Err(WindowscodecsCase::UnmeasuredInterface),
     };
-    Ok(if same(main, asked) { Some(main) } else { None })
-}
-
-/// 同じ面か。
-///
-/// # 契約
-/// - 後: 同じ列挙子なら真 @kani(wic_faces_answer_themselves)
-///
-/// 篩型で絞らない: 列挙の値だけ
-#[flux_rs::spec(fn(Face, Face) -> bool)]
-const fn same(a: Face, b: Face) -> bool {
-    match (a, b) {
-        (Face::Factory, Face::Factory)
-        | (Face::Factory2, Face::Factory2)
-        | (Face::Unknown, Face::Unknown)
-        | (Face::Palette, Face::Palette)
-        | (Face::Bitmap, Face::Bitmap)
-        | (Face::Lock, Face::Lock)
-        | (Face::Converter, Face::Converter)
-        | (Face::Clipper, Face::Clipper)
-        | (Face::Turner, Face::Turner)
-        | (Face::Scaler, Face::Scaler)
-        | (Face::Stream, Face::Stream) => true,
-        (
-            Face::Factory
-            | Face::Factory2
-            | Face::Unknown
-            | Face::Palette
-            | Face::Bitmap
-            | Face::Lock
-            | Face::Converter
-            | Face::Clipper
-            | Face::Turner
-            | Face::Scaler
-            | Face::Stream,
-            _,
-        ) => false,
-    }
+    Ok(if main == asked { Some(main) } else { None })
 }
 
 /// 新しい物を参照 1 で作る。
@@ -425,14 +419,38 @@ pub(super) fn made(ctx: &mut Ctx<'_, '_, Windowscodecs>, object: Object) -> Resu
 /// 篩型で絞らない: IID はどのバイト列でも (比べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, [u8; 16]) -> Result<Option<u32>, End>)]
 pub(super) fn face_of(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, iid: [u8; 16]) -> Result<Option<u32>, End> {
-    let main = object(ctx, api, this)?.face();
+    let object = object(ctx, api, this)?;
+    // 絵のポインタに尋ねれば、絵の面が答える。
+    let main = match ctx.dll().objects.face_at(this) {
+        Some(Face::Frame(number) | Face::FrameUnknown(number)) => Face::Frame(number),
+        _ => object.face(),
+    };
+    if let Object::Decoder(decoding) = object
+        && decoding.denies(main != Face::Decoder, iid).map_err(|case| unsupported(api, case))?
+    {
+        return Ok(None);
+    }
     let Some(face) = wanted(main, iid).map_err(|case| unsupported(api, case))? else { return Ok(None) };
+    shown(ctx, this, face).map(Some)
+}
+
+/// `this` の物の面 `face` のポインタ (無ければ作る)。参照の数は変えない。
+///
+/// # 契約
+/// - 拒む: COM の区画を作れなければ `End`
+/// - 後: 面ごとに決まった一つのポインタ @test(sake::guests wicdecoder::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 区画を作る途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (拒む)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32, Face) -> Result<u32, End>)]
+pub(super) fn shown(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, face: Face) -> Result<u32, End> {
     if let Some(addr) = ctx.dll().objects.face(this, face) {
-        return Ok(Some(addr));
+        return Ok(addr);
     }
     let addr = ctx.com_object(interface(face))?;
     ctx.dll_mut().objects.add_face(this, face, addr)?;
-    Ok(Some(addr))
+    Ok(addr)
 }
 
 /// 参照を一つ増やす。
@@ -481,6 +499,7 @@ pub(super) fn drop_reference(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static
                 Object::Bitmap(bitmap) => bitmap::discard(ctx, &bitmap)?,
                 Object::Lock(lock) => bitmap::unlock(ctx, api, &lock)?,
                 Object::Stream(number) => dropping.extend(flow::loosen(ctx, api, Tap::Inner(number))?),
+                Object::Decoder(decoding) => dropping.extend(decoder::discard(ctx, api, &decoding)?),
                 Object::Factory | Object::Palette(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) => {}
             }
         }

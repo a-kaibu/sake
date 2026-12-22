@@ -13,6 +13,7 @@ use kome::{IoId, IoOutcome};
 
 use super::Windowscodecs;
 use super::cases::WindowscodecsCase;
+use super::decoder;
 use super::flow::{self, Flow, Held};
 use super::needs;
 use super::rules::of_windows;
@@ -24,6 +25,7 @@ use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::kernel32::file::{Started, Unstarted};
 use crate::win::ole32::com::S_OK;
+use crate::win::ole32::flow::Spot;
 use crate::win::{Answered, Pending, Reply, Whole, state};
 
 /// GENERIC_READ。
@@ -34,6 +36,8 @@ const GENERIC_READ: u32 = 0x8000_0000;
 pub(super) enum Purpose {
     /// 番号の流れをファイルの流れにする。
     Stream(u32),
+    /// デコーダーを作り、番地へ書く。
+    Decoder(Va),
 }
 
 /// 読んでいるファイル。
@@ -81,7 +85,7 @@ pub(super) fn opened(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, na
 ///
 /// # 契約
 /// - 拒む: 問い合わせかファイルが表に無い、または失敗か取消の終端なら `End`
-/// - 後: 流れはファイルの上の流れになって S_OK。最後のエラーは 0 @test(sake::guests wicstream::the_default_host_matches_windows)
+/// - 後: 流れならファイルの上の流れになって S_OK、デコーダーなら [`decoder::from_file`] の答え。最後のエラーは 0 @test(sake::guests wicstream::the_default_host_matches_windows) @test(sake::guests wicdecoder::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 問い合わせを忘れた後で止まる
 ///
@@ -95,9 +99,13 @@ pub(in crate::win) fn read_through(ctx: &mut Ctx<'_, '_, Windowscodecs>, io: IoI
             if flow::flow(ctx.dll(), number)? != Flow::New {
                 return Err(unsupported(api, WindowscodecsCase::StreamSetTwice));
             }
-            flow::set_flow(ctx.dll_mut(), number, Flow::File(0))?;
+            flow::set_flow(ctx.dll_mut(), number, Flow::File(Spot::At(0)))?;
             ctx.dll_mut().held.insert(number, Held { key: file, bytes });
             Ok(Answered { value: S_OK, error: WinError::SUCCESS })
+        }
+        Purpose::Decoder(out) => {
+            let number = decoder::file_flow(ctx.dll_mut(), Held { key: file, bytes })?;
+            Ok(Answered { value: decoder::from_file(ctx, api, number, out)?, error: WinError::SUCCESS })
         }
     }
 }

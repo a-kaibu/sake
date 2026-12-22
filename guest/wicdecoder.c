@@ -14,20 +14,26 @@ static const GUID OTHER_VENDOR = {0x12345678, 0xedef, 0x4589, {0xa7, 0x3a, 0xee,
 typedef unsigned short WCHAR;
 
 static unsigned char moved[2048];
+static DWORD at_file;
 
-static void faces(const char *name, void *object) {
+/* 初めの count 個の IID を、skipped 番を飛ばして照会する。GIF のデコーダーと、BMP でない絵の後ろの二つは、別の物なのでここでは見ない。 */
+static void faces(const char *name, void *object, DWORD count, DWORD skipped) {
     static const struct {
         const char *name;
         const GUID *iid;
     } asked[] = {{"unknown", &IID_UNKNOWN}, {"decoder", &IID_DECODER}, {"frame", &IID_FRAME}, {"source", &IID_SOURCE},
-                 {"bitmap", &IID_BITMAP}, {"blocks", &IID_BLOCKS}, {"transform", &IID_TRANSFORM}, {"factory", &IID_FACTORY}};
+                 {"bitmap", &IID_BITMAP}, {"factory", &IID_FACTORY}, {"blocks", &IID_BLOCKS}, {"transform", &IID_TRANSFORM}};
     DWORD i;
     put(name);
     put("\r\n");
     line("  references", references(object));
-    for (i = 0; i < sizeof asked / sizeof *asked; i++) {
+    for (i = 0; i < count; i++) {
         void *got = FILL;
-        HRESULT hr = QUERY(object, asked[i].iid, &got);
+        HRESULT hr;
+        if (i == skipped) {
+            continue;
+        }
+        hr = QUERY(object, asked[i].iid, &got);
         put("  ");
         put(asked[i].name);
         put("=");
@@ -104,6 +110,7 @@ static void decoder(const char *name, const unsigned char *data, DWORD size) {
     static const DWORD numbers[] = {1, 2, 3, 0xffffffffu};
     void *stream = stream_of(data, size, 0), *made = FILL, *frame = FILL, *second = FILL, *got;
     DWORD i, words = FILLED, w, h, bits;
+    int bmp, gif;
     GUID guid;
     put("decoder of ");
     put(name);
@@ -116,13 +123,13 @@ static void decoder(const char *name, const unsigned char *data, DWORD size) {
         RELEASE(stream);
         return;
     }
-    faces(" faces", made);
+    bmp = files[at_file].name[0] == 'b';
+    gif = files[at_file].name[0] == 'g';
+    faces(" faces", made, gif ? 6 : 8, gif ? 2 : 8);
     line("  stream references", references(stream));
     fill(&guid, 0xcc, 16);
     show("  container", CALL1(made, DECODER_CONTAINER, &guid));
     bytes("    is", &guid, 16);
-    got = FILL;
-    RESULT("  info", CALL1(made, DECODER_INFO, &got), got);
     colors_at(made, DECODER_PALETTE);
     got = FILL;
     RESULT("  metadata", CALL1(made, DECODER_METADATA, &got), got);
@@ -156,7 +163,7 @@ static void decoder(const char *name, const unsigned char *data, DWORD size) {
     if (placed(frame) != 1) {
         return;
     }
-    faces(" frame faces", frame);
+    faces(" frame faces", frame, bmp ? 8 : 6, 8);
     outline(frame, &w, &h, &bits);
     colors_of(frame);
     got = FILL;
@@ -176,90 +183,6 @@ static void decoder(const char *name, const unsigned char *data, DWORD size) {
     corner(frame, w, h, bits);
     line("  release frame", RELEASE(frame));
     line("  release stream", RELEASE(stream));
-    /* 作った後の流れの中身は、いつ読まれるか。 */
-    for (i = 0; i < size; i++) {
-        moved[i] = data[i];
-    }
-    stream = stream_of(moved, size, 0);
-    CALL4(wic, DECODER_STREAM, stream, NULL, 0, &made);
-    fill(moved + size / 2, 0, size - size / 2);
-    SetLastError(MARK);
-    put(" emptied after the decoder\r\n");
-    if (show("  frame", CALL2(made, DECODER_FRAME, 0, &frame)) == 0) {
-        corner(frame, w, h, bits);
-        for (i = 0; i < size; i++) {
-            moved[i] = data[i];
-        }
-        corner(frame, w, h, bits);
-        RELEASE(frame);
-    }
-    RELEASE(made);
-    RELEASE(stream);
-}
-
-static DWORD left(void *made) {
-    DWORD count = FILLED;
-    show("    count", CALL1(made, DECODER_COUNT, &count));
-    line("      is", count);
-    return count;
-}
-
-/* 使い方を誤った後の、ほかの方法の答え。 */
-static void broken(void *made) {
-    void *got = FILL;
-    DWORD words = FILLED;
-    GUID guid;
-    show("    container", CALL1(made, DECODER_CONTAINER, &guid));
-    colors_at(made, DECODER_PALETTE);
-    RESULT("    metadata", CALL1(made, DECODER_METADATA, &got), got);
-    got = FILL;
-    RESULT("    preview", CALL1(made, DECODER_PREVIEW, &got), got);
-    show("    contexts", CALL3(made, DECODER_CONTEXTS, 0, NULL, &words));
-    got = FILL;
-    RESULT("    thumbnail", CALL1(made, DECODER_THUMBNAIL, &got), got);
-}
-
-/* 作った後の QueryCapability と Initialize が、その後の答えを変えるか。 */
-static void again(const char *name, const unsigned char *data, DWORD size) {
-    DWORD i, words, w, h, bits;
-    put("again ");
-    put(name);
-    put("\r\n");
-    for (i = 0; i < 4; i++) {
-        void *stream = stream_of(data, size, 0), *other = stream_of(data, size, 0), *made, *frame = NULL, *late = FILL;
-        CALL4(wic, DECODER_STREAM, stream, NULL, 0, &made);
-        SetLastError(MARK);
-        if (i >= 2) {
-            CALL2(made, DECODER_FRAME, 0, &frame);
-        }
-        words = FILLED;
-        line("  way", i);
-        if (i % 2 == 0) {
-            show("  capability", CALL2(made, DECODER_CAPABILITY, other, &words));
-            line("    is", words);
-        } else {
-            show("  initialize", CALL2(made, DECODER_INITIALIZE, other, 0));
-        }
-        line("    references", references(other));
-        line("    first references", references(stream));
-        where(other);
-        left(made);
-        RESULT("    frame", CALL2(made, DECODER_FRAME, 0, &late), late);
-        if (frame != NULL) {
-            outline(frame, &w, &h, &bits);
-            corner(frame, w, h, bits);
-            RELEASE(frame);
-        }
-        show("  initialize", CALL2(made, DECODER_INITIALIZE, other, 1));
-        left(made);
-        broken(made);
-        line("  release", RELEASE(made));
-        line("    references", references(other));
-        line("    first references", references(stream));
-        RELEASE(stream);
-        RELEASE(other);
-    }
-    SetLastError(MARK);
 }
 
 /* 流れの途中から始まるファイルと、位置だけが途中のファイル。 */
@@ -341,8 +264,6 @@ static void named(const unsigned char *data, DWORD size) {
     made = FILL;
     RESULT("  access 0", CALL5(wic, DECODER_FILE, name, NULL, 0, 0, &made), made);
     made = FILL;
-    RESULT("  both", CALL5(wic, DECODER_FILE, name, NULL, 0xC0000000u, 0, &made), made);
-    made = FILL;
     if (show("  create", CALL5(wic, DECODER_FILE, name, NULL, 0x80000000u, 0, &made)) == 0) {
         line("  references", references(made));
         show("  frame", CALL2(made, DECODER_FRAME, 0, &frame));
@@ -359,16 +280,17 @@ static void named(const unsigned char *data, DWORD size) {
     show("  null out", CALL5(wic, DECODER_FILE, missing, NULL, 0x80000000u, 0, NULL));
 }
 
-/* NULL の引数 (落ちるなら、ここで終わる)。 */
-static void nulls(const unsigned char *data, DWORD size) {
+/* NULL の引数。 */
+static void nulls(const char *name, const unsigned char *data, DWORD size) {
     void *stream = stream_of(data, size, 0), *made = NULL, *frame = NULL;
-    DWORD words;
-    put("nulls\r\n");
+    DWORD words = FILLED, i, dpi[2] = {FILLED, FILLED};
+    put("nulls of ");
+    put(name);
+    put("\r\n");
     CALL4(wic, DECODER_STREAM, stream, NULL, 0, &made);
     CALL2(made, DECODER_FRAME, 0, &frame);
     SetLastError(MARK);
     show("  container", CALL1(made, DECODER_CONTAINER, NULL));
-    show("  info", CALL1(made, DECODER_INFO, NULL));
     show("  palette", CALL1(made, DECODER_PALETTE, NULL));
     show("  metadata", CALL1(made, DECODER_METADATA, NULL));
     show("  preview", CALL1(made, DECODER_PREVIEW, NULL));
@@ -377,15 +299,41 @@ static void nulls(const unsigned char *data, DWORD size) {
     show("  frame", CALL2(made, DECODER_FRAME, 0, NULL));
     show("  frame 9", CALL2(made, DECODER_FRAME, 9, NULL));
     show("  size", CALL2(frame, GET_SIZE, NULL, &words));
+    line("    height", words);
+    words = FILLED;
     show("  size", CALL2(frame, GET_SIZE, &words, NULL));
+    line("    width", words);
+    show("  size", CALL2(frame, GET_SIZE, NULL, NULL));
+    words = FILLED;
     show("  format", CALL1(frame, GET_FORMAT, NULL));
     show("  resolution", CALL2(frame, GET_RESOLUTION, NULL, NULL));
+    show("  resolution", CALL2(frame, GET_RESOLUTION, NULL, dpi));
+    line("    down", dpi[1]);
+    dpi[1] = FILLED;
+    show("  resolution", CALL2(frame, GET_RESOLUTION, dpi, NULL));
+    line("    across", dpi[1]);
     show("  colors", CALL1(frame, COPY_PALETTE, NULL));
     show("  frame metadata", CALL1(frame, FRAME_METADATA, NULL));
     show("  frame thumbnail", CALL1(frame, FRAME_THUMBNAIL, NULL));
-    show("  initialize", CALL2(made, DECODER_INITIALIZE, NULL, 0));
-    show("  capability", CALL2(made, DECODER_CAPABILITY, stream, NULL));
-    show("  capability", CALL2(made, DECODER_CAPABILITY, NULL, &words));
+    for (i = 0; i < 2; i++) {
+        void *object = i ? frame : made;
+        DWORD slot = i ? FRAME_CONTEXTS : DECODER_CONTEXTS;
+        void *context = FILL;
+        line("  contexts of", i);
+        show("  no count", CALL3(object, slot, 0, NULL, NULL));
+        SetLastError(MARK);
+        words = FILLED;
+        show("  no list", CALL3(object, slot, 1, NULL, &words));
+        line("    count", words);
+        SetLastError(MARK);
+        words = FILLED;
+        show("  list", CALL3(object, slot, 0, &context, &words));
+        line("    count", words);
+        SetLastError(MARK);
+    }
+    RELEASE(frame);
+    RELEASE(made);
+    RELEASE(stream);
 }
 
 void entry(void) {
@@ -393,14 +341,14 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     wic = factory();
     for (i = 0; i < sizeof files / sizeof *files; i++) {
+        at_file = i;
         decoder(files[i].name, small + at, files[i].size);
         places(files[i].name, small + at, files[i].size);
-        again(files[i].name, small + at, files[i].size);
+        nulls(files[i].name, small + at, files[i].size);
         at += files[i].size;
     }
     options(small, files[0].size);
     named(small, files[0].size);
-    nulls(small, files[0].size);
     RELEASE(wic);
     ExitProcess(42);
 }

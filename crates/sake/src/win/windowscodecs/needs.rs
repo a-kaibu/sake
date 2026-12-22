@@ -11,7 +11,7 @@ use crate::win::ctx::Ctx;
 use crate::win::kernel32::file::{self, Started, Unstarted, Writers};
 use crate::win::kernel32::folders::{Chars, Named, read_path_in};
 use crate::win::kernel32::heap;
-use crate::win::ole32::flow;
+use crate::win::ole32::flow::{self, Spot};
 use crate::win::state;
 
 use super::Windowscodecs;
@@ -59,16 +59,44 @@ pub(super) fn is_outer(ctx: &Ctx<'_, '_, Windowscodecs>, stream: u32) -> bool {
     flow::is_stream(&ctx.view().ole32, stream)
 }
 
-/// ole32 の流れ `stream` の位置と大きさ。
+/// ole32 の流れ `stream` の大きさ。
 ///
 /// # 契約
 /// - 拒む: ole32 の流れでなければ `End`
-/// - 後: 位置と大きさ @test(sake::guests wicstream::the_default_host_matches_windows)
+/// - 後: 大きさ @test(sake::guests wicstream::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地や数はどの値でも (渡すだけ)
-#[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, u32) -> Result<(u32, u32), End>)]
-pub(super) fn outer_place(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, stream: u32) -> Result<(u32, u32), End> {
-    flow::place(&ctx.view().ole32, api, stream)
+#[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, u32) -> Result<u32, End>)]
+pub(super) fn outer_length(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, stream: u32) -> Result<u32, End> {
+    flow::length(&ctx.view().ole32, api, stream)
+}
+
+/// ole32 の流れ `stream` の位置。
+///
+/// # 契約
+/// - 拒む: ole32 の流れでなければ `End`
+/// - 後: 位置。絵の読み手だけが知る所なら、その読み手 @test(sake::guests wicframe::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番地や数はどの値でも (渡すだけ)
+#[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, u32) -> Result<Spot<u32>, End>)]
+pub(super) fn outer_spot(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, stream: u32) -> Result<Spot<u32>, End> {
+    flow::spot(&ctx.view().ole32, api, stream)
+}
+
+/// ole32 の流れ `stream` の位置を、番号 `reader` の読み手だけが知る所にする。
+///
+/// # 契約
+/// - 拒む: ole32 の流れでなければ `End`
+/// - 後: 位置は `reader` の読み終えた所 @test(sake::guests wicframe::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ole32 の文脈を借りるだけで、位置は変えずに止まる
+///
+/// 篩型で絞らない: 番地や数はどの値でも (渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, u32) -> Result<(), End>)]
+pub(super) fn cast_off_outer(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, stream: u32, reader: u32) -> Result<(), End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    flow::cast_off(&mut Ctx::new(win, env, at), api, stream, reader)
 }
 
 /// ole32 の流れ `stream` の参照を一つ増やす。

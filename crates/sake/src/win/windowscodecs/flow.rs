@@ -21,6 +21,7 @@ use crate::svc::files::FileKey;
 use crate::win::api::unsupported;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
+use crate::win::ole32::flow::Spot;
 use crate::win::state;
 
 #[cfg(kani)]
@@ -38,7 +39,7 @@ pub(super) enum Flow {
         /// バイト数。
         size: u32,
         /// 位置 (大きさ以下)。
-        at: u32,
+        at: Spot<u32>,
     },
     /// 番地のほかの IStream (参照を一つ持つ)。
     Over(u32),
@@ -51,10 +52,10 @@ pub(super) enum Flow {
         /// バイト数。
         size: u64,
         /// 位置。
-        at: u64,
+        at: Spot<u64>,
     },
     /// ファイル (中身は [`Held`])。値は位置。
-    File(u64),
+    File(Spot<u64>),
 }
 
 /// 開いているファイルと、開いたときに読んだ中身。書き手を許さないので、開いている間は変わらない。
@@ -361,7 +362,7 @@ pub(super) fn contents(dll: &Windowscodecs, number: u32) -> Result<Rc<[u8]>, End
 pub(super) fn extent(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap) -> Result<(u64, bool), Halt> {
     let number = match tap {
         Tap::Inner(number) => number,
-        Tap::Outer(addr) => return Ok((u64::from(needs::outer_place(ctx, api, addr)?.1), false)),
+        Tap::Outer(addr) => return Ok((u64::from(needs::outer_length(ctx, api, addr)?), false)),
     };
     match flow(ctx.dll(), number)? {
         Flow::New => Err(Refusal::NotInitialized.into()),
@@ -373,6 +374,30 @@ pub(super) fn extent(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: T
         }
         Flow::File(_) => Ok((u64::try_from(contents(ctx.dll(), number)?.len()).map_err(|_| Refusal::ValueOverflow)?, true)),
     }
+}
+
+/// 決まっている位置。
+///
+/// # 契約
+/// - 拒む: 絵の読み手だけが知る位置は `AdriftStream` で止まる
+/// - 後: 先頭からのバイト数 @test(sake::guests wicstream::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 位置はどの値でも (拒む)
+#[flux_rs::spec(fn(Spot<T>, &str) -> Result<T, End>)]
+fn placed<T: Copy>(spot: Spot<T>, api: &'static str) -> Result<T, End> {
+    spot.known().ok_or(unsupported(api, WindowscodecsCase::AdriftStream))
+}
+
+/// 起点が今の位置のときだけ使う位置。
+///
+/// # 契約
+/// - 拒む: 起点が今の位置で、絵の読み手だけが知る位置なら `AdriftStream` で止まる
+/// - 後: 起点が今の位置なら位置、ほかは 0 @test(sake::guests wicstream::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 位置はどの値でも (拒む)
+#[flux_rs::spec(fn(Spot<T>, Origin, &str) -> Result<T, End>)]
+fn here<T: Copy + Default>(spot: Spot<T>, origin: Origin, api: &'static str) -> Result<T, End> {
+    if matches!(origin, Origin::Here) { placed(spot, api) } else { Ok(T::default()) }
 }
 
 /// 流れ `tap` の位置を動かす (IStream::Seek)。
@@ -402,21 +427,21 @@ pub(super) fn go(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: T
             return go(ctx, api, under, origin, by);
         }
         Flow::Memory { start, size, at } => {
-            let at = in_memory(origin, by, at, size)?;
-            (Flow::Memory { start, size, at }, u64::from(at))
+            let at = in_memory(origin, by, here(at, origin, api)?, size)?;
+            (Flow::Memory { start, size, at: Spot::At(at) }, u64::from(at))
         }
         Flow::Region { under, start, size, at } => {
             let whole = extent(ctx, api, self::tap(ctx, api, under)?)?.0;
-            let at = Part { at, size, present: present(start, size, whole).unwrap_or(0) }.sought(origin, by)?;
-            (Flow::Region { under, start, size, at }, at)
+            let at = Part { at: here(at, origin, api)?, size, present: present(start, size, whole).unwrap_or(0) }.sought(origin, by)?;
+            (Flow::Region { under, start, size, at: Spot::At(at) }, at)
         }
         Flow::File(at) => {
             let size = extent(ctx, api, tap)?.0;
-            let Some(at) = moved(origin.base(at, size), by) else {
+            let Some(at) = moved(origin.base(here(at, origin, api)?, size), by) else {
                 ctx.set_last_error(WinError::code::<131>())?;
                 return Err(Refusal::NegativeSeek.into());
             };
-            (Flow::File(at), at)
+            (Flow::File(Spot::At(at)), at)
         }
     };
     set_flow(ctx.dll_mut(), number, flow)?;
@@ -475,13 +500,14 @@ pub(super) fn pull(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap:
             pull(ctx, api, under, count)
         }
         Flow::Memory { start, size, at } => {
+            let at = placed(at, api)?;
             let len = within(count, u64::from(size.saturating_sub(at)));
             let bytes = read_many(ctx, Va::new(start.wrapping_add(at)), host_len(len))?;
-            set_flow(ctx.dll_mut(), number, Flow::Memory { start, size, at: at.saturating_add(len) })?;
+            set_flow(ctx.dll_mut(), number, Flow::Memory { start, size, at: Spot::At(at.saturating_add(len)) })?;
             Ok(bytes)
         }
         Flow::Region { under, start, size, at } => {
-            let source = self::tap(ctx, api, under)?;
+            let (source, at) = (self::tap(ctx, api, under)?, placed(at, api)?);
             let left = present(start, size, extent(ctx, api, source)?.0).unwrap_or(0).saturating_sub(at);
             let len = within(count, left);
             if len == 0 {
@@ -490,15 +516,15 @@ pub(super) fn pull(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap:
             let before = borrowed(ctx, api, source, start.saturating_add(at))?;
             let bytes = pull(ctx, api, source, len)?;
             placed_at(ctx, api, source, before)?;
-            set_flow(ctx.dll_mut(), number, Flow::Region { under, start, size, at: at.saturating_add(u64::from(len)) })?;
+            set_flow(ctx.dll_mut(), number, Flow::Region { under, start, size, at: Spot::At(at.saturating_add(u64::from(len))) })?;
             Ok(bytes)
         }
         Flow::File(at) => {
-            let bytes = contents(ctx.dll(), number)?;
+            let (bytes, at) = (contents(ctx.dll(), number)?, placed(at, api)?);
             let from = usize::try_from(at).ok().and_then(|from| bytes.get(from..)).unwrap_or(&[]);
             let read = from.get(..host_len(count)).unwrap_or(from).to_vec();
             let len = len32(read.len()).ok_or(state("流れから読んだ長さ"))?;
-            set_flow(ctx.dll_mut(), number, Flow::File(at.saturating_add(u64::from(len))))?;
+            set_flow(ctx.dll_mut(), number, Flow::File(Spot::At(at.saturating_add(u64::from(len)))))?;
             ctx.set_last_error(WinError::SUCCESS)?;
             Ok(read)
         }
@@ -531,15 +557,17 @@ pub(super) fn push(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap:
             push(ctx, api, under, from, count)
         }
         Flow::Memory { start, size, at } => {
+            let at = placed(at, api)?;
             if count > size.saturating_sub(at) {
                 return Err(Refusal::MediumFull.into());
             }
             let bytes = read_many(ctx, from, host_len(count))?;
             write(ctx, Va::new(start.wrapping_add(at)), &bytes)?;
-            set_flow(ctx.dll_mut(), number, Flow::Memory { start, size, at: at.saturating_add(count) })?;
+            set_flow(ctx.dll_mut(), number, Flow::Memory { start, size, at: Spot::At(at.saturating_add(count)) })?;
             Ok(count)
         }
         Flow::Region { under, start, size, at } => {
+            let at = placed(at, api)?;
             let len = within(count, size.saturating_sub(at));
             if len == 0 {
                 return Ok(0);
@@ -548,7 +576,7 @@ pub(super) fn push(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap:
             let before = borrowed(ctx, api, source, start.saturating_add(at))?;
             let done = push(ctx, api, source, from, len)?;
             placed_at(ctx, api, source, before)?;
-            set_flow(ctx.dll_mut(), number, Flow::Region { under, start, size, at: at.saturating_add(u64::from(done)) })?;
+            set_flow(ctx.dll_mut(), number, Flow::Region { under, start, size, at: Spot::At(at.saturating_add(u64::from(done))) })?;
             Ok(done)
         }
         Flow::File(_) => {
@@ -568,7 +596,7 @@ pub(super) fn push(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap:
 #[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, Tap) -> Result<Option<u64>, End>)]
 pub(super) fn outer_position(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap) -> Result<Option<u64>, End> {
     match tap {
-        Tap::Outer(addr) => Ok(Some(u64::from(needs::outer_place(ctx, api, addr)?.0))),
+        Tap::Outer(addr) => Ok(Some(u64::from(placed(needs::outer_spot(ctx, api, addr)?, api)?))),
         Tap::Inner(number) => match flow(ctx.dll(), number)? {
             Flow::Over(under) => outer_position(ctx, api, self::tap(ctx, api, under)?),
             Flow::New | Flow::Memory { .. } | Flow::Region { .. } | Flow::File(_) => Ok(None),
@@ -601,4 +629,76 @@ pub(super) fn unset(ctx: &Ctx<'_, '_, Windowscodecs>, number: u32) -> Result<(),
 #[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, u32) -> Result<u32, End>)]
 pub(super) fn stream_number(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<u32, End> {
     if let Object::Stream(number) = object(ctx, api, this)? { Ok(*number) } else { Err(unsupported(api, WindowscodecsCase::NotWicObject)) }
+}
+
+/// 流れ `tap` の位置を読む。
+///
+/// # 契約
+/// - 拒む: 初期化の前は `NotInitialized`
+/// - 後: 位置。絵の読み手だけが知る所なら、その読み手 @test(sake::guests wicframe::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 流れはどれでも (たどるだけ)
+#[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, Tap) -> Result<Spot<u64>, Halt>)]
+pub(super) fn spot(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap) -> Result<Spot<u64>, Halt> {
+    let near = match tap {
+        Tap::Outer(addr) => needs::outer_spot(ctx, api, addr)?,
+        Tap::Inner(number) => match flow(ctx.dll(), number)? {
+            Flow::New => return Err(Refusal::NotInitialized.into()),
+            Flow::Over(under) => return spot(ctx, api, self::tap(ctx, api, under)?),
+            Flow::Memory { at, .. } => at,
+            Flow::Region { at, .. } | Flow::File(at) => return Ok(at),
+        },
+    };
+    Ok(match near {
+        Spot::At(at) => Spot::At(u64::from(at)),
+        Spot::Adrift(reader) => Spot::Adrift(reader),
+    })
+}
+
+/// 流れ `tap` の位置を、番号 `reader` の読み手だけが知る所にする。
+///
+/// # 契約
+/// - 拒む: 初期化の前は `NotInitialized`
+/// - 後: 位置は `reader` の読み終えた所 @test(sake::guests wicframe::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 流れを書く途中で止まる
+///
+/// 篩型で絞らない: 流れはどれでも (たどるだけ)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, Tap, u32) -> Result<(), Halt>)]
+pub(super) fn cast_off(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap, reader: u32) -> Result<(), Halt> {
+    let number = match tap {
+        Tap::Inner(number) => number,
+        Tap::Outer(addr) => return Ok(needs::cast_off_outer(ctx, api, addr, reader)?),
+    };
+    let flow = match flow(ctx.dll(), number)? {
+        Flow::New => return Err(Refusal::NotInitialized.into()),
+        Flow::Over(under) => {
+            let under = self::tap(ctx, api, under)?;
+            return cast_off(ctx, api, under, reader);
+        }
+        Flow::Memory { start, size, .. } => Flow::Memory { start, size, at: Spot::Adrift(reader) },
+        Flow::Region { under, start, size, .. } => Flow::Region { under, start, size, at: Spot::Adrift(reader) },
+        Flow::File(_) => Flow::File(Spot::Adrift(reader)),
+    };
+    Ok(set_flow(ctx.dll_mut(), number, flow)?)
+}
+
+/// 流れ `tap` を読むと、最後のエラーが変わりうるか。
+///
+/// # 契約
+/// - 拒む: 流れが表に無ければ `End`
+/// - 後: 底がゲストのメモリなら偽、ファイルと ole32 の流れなら真 @test(sake::guests wicframe::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 流れはどれでも (たどるだけ)
+#[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, Tap) -> Result<bool, End>)]
+pub(super) fn resets_error(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap) -> Result<bool, End> {
+    let number = match tap {
+        Tap::Outer(_) => return Ok(true),
+        Tap::Inner(number) => number,
+    };
+    match flow(ctx.dll(), number)? {
+        Flow::New | Flow::Memory { .. } => Ok(false),
+        Flow::File(_) => Ok(true),
+        Flow::Over(under) | Flow::Region { under, .. } => resets_error(ctx, api, self::tap(ctx, api, under)?),
+    }
 }

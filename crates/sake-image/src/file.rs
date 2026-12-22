@@ -9,12 +9,15 @@ mod jpeg;
 #[cfg(kani)]
 mod proofs;
 mod png;
+mod reach;
 #[cfg(test)]
 mod tests;
 
 use std::collections::BTreeMap;
 
 use crate::{Format, Palette, Size};
+
+pub use self::reach::{Extras, Reads};
 
 /// 絵のファイルの入れ物。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -136,6 +139,8 @@ pub struct Picture {
     pub palette: Option<Palette>,
     /// 画素。読めなければ、画素を写すときの答え。
     pub pixels: Result<Rows, Fault>,
+    /// 画素を写すときに、ファイルのどこを読むか。
+    pub reads: Reads,
 }
 
 /// 読んだ絵のファイル。
@@ -145,6 +150,12 @@ pub struct File {
     pub container: Container,
     /// 絵。
     pub pictures: Vec<Picture>,
+    /// ファイル全体のパレット (GIF だけ)。
+    pub palette: Option<Palette>,
+    /// 見出しを読み終えたときの、ファイルの初めからの位置。決まらない作りなら `None`。
+    pub rest: Option<u64>,
+    /// 画素の他に持つ物。
+    pub extras: Extras,
 }
 
 impl File {
@@ -158,13 +169,20 @@ impl File {
     #[flux_rs::spec(fn(&[u8]) -> Result<Self, Unread>)]
     pub fn read(data: &[u8]) -> Result<File, Unread> {
         if data.starts_with(b"BM") {
-            Ok(File { container: Container::Bmp, pictures: vec![bmp::read(data)?] })
+            let (picture, rest) = bmp::read(data)?;
+            Ok(File { container: Container::Bmp, pictures: vec![picture], palette: None, rest, extras: Extras::default() })
         } else if data.starts_with(png::SIGNATURE) {
-            Ok(File { container: Container::Png, pictures: vec![png::read(data)?] })
+            let (picture, rest) = png::read(data)?;
+            Ok(File { container: Container::Png, pictures: vec![picture], palette: None, rest: Some(rest), extras: Extras::of_png(data) })
         } else if data.starts_with(b"GIF87a") || data.starts_with(b"GIF89a") {
-            Ok(File { container: Container::Gif, pictures: gif::read(data)? })
+            let (pictures, palette) = gif::read(data)?;
+            let rest = reach::first_block(data.len(), pictures.len() == 1);
+            Ok(File { container: Container::Gif, pictures, palette, rest, extras: Extras::default() })
         } else if data.starts_with(jpeg::SIGNATURE) {
-            Ok(File { container: Container::Jpeg, pictures: vec![jpeg::read(data)?] })
+            let pictures = vec![jpeg::read(data)?];
+            let (extras, scan) = Extras::of_jpeg(data);
+            let rest = reach::first_block(data.len(), scan <= reach::BLOCK);
+            Ok(File { container: Container::Jpeg, pictures, palette: None, rest, extras })
         } else if other_container(data) {
             Err(Unread::Unmeasured)
         } else {

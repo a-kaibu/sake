@@ -3,6 +3,7 @@
 cases! {
     /// ole32 の、扱わない使い方。
     Ole32Case, Ole32 {
+        AdriftStream = "絵の読み手が読み終えた所からの、今の位置を使う方法 (どこまで読むかを測っていない)",
         InitCountExhausted = "尽きた初期化の回数",
         LongClassText = "256 単位より長いクラスの文字列",
         NotHeapBlock = "プロセスのヒープのブロックでない番地",

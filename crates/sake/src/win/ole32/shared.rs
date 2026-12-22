@@ -120,6 +120,19 @@ impl<F: Copy + Ord, K> SharedObjects<F, K> {
         self.bodies.get(self.owners.get(&addr)?)?.faces.get(&face).copied()
     }
 
+    /// ポインタ `addr` の種類。
+    ///
+    /// # 契約
+    /// - 拒む: オブジェクトのポインタでなければ `None`
+    /// - 後: `addr` を作ったときの種類 @test(faces_share_one_reference_count)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> Option<F>)]
+    pub(in crate::win) fn face_at(&self, addr: u32) -> Option<F> {
+        let body = self.bodies.get(self.owners.get(&addr)?)?;
+        body.faces.iter().find(|(_, made)| **made == addr).map(|(face, _)| *face)
+    }
+
     /// ポインタ `addr` のオブジェクトに、`face` の新しいポインタ `made` を足す。
     ///
     /// # 契約
@@ -226,6 +239,7 @@ mod tests {
         assert_eq!(objects.face(0x100, 1), None);
         assert!(objects.add_face(0x100, 1, 0x110).is_ok());
         assert_eq!((objects.face(0x110, 0), objects.face(0x110, 1)), (Some(0x100), Some(0x110)));
+        assert_eq!((objects.face_at(0x100), objects.face_at(0x110), objects.face_at(0x300)), (Some(0), Some(1), None));
         assert!(matches!(objects.add_ref(0x110, state("無い")), Ok(2)));
         if let Some(kind) = objects.kind_mut(0x110) {
             *kind = 'c';
