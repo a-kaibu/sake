@@ -1,5 +1,6 @@
 //! 種類と手続きを確かめたコントロールとダイアログの証。証を取る関数だけが作れるので、証へ送るメッセージを受ける手続きが決まる。
 
+use super::super::seq::Send;
 use super::super::{Hwnd, Role, User};
 use super::CONTROL_PROC;
 use crate::end::End;
@@ -54,6 +55,20 @@ impl OwnDialog {
     #[must_use]
     pub const fn hwnd(self) -> Hwnd {
         self.0
+    }
+}
+
+impl Send {
+    /// 手続きを差し替えていてもよいコントロールへ、値の引数で、結果を使わない。
+    ///
+    /// # 契約
+    /// - 後: 値の引数で、結果を確かめない送る段 (受けるのは今の手続き) @test(sake::guests editchild::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (写すだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(AnyControl, u32, u32, u32) -> Send)]
+    pub const fn any_control(control: AnyControl, message: u32, wparam: u32, lparam: u32) -> Send {
+        Send::values(control.hwnd(), message, wparam, lparam)
     }
 }
 

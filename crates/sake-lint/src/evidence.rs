@@ -143,8 +143,8 @@ pub(crate) fn golden_on_windows(repo: &Repo, report: &mut Report) {
         }
     }
     for name in TRANSLATED_RS.iter().flat_map(|path| western_scenarios(repo.text(path))) {
-        if !guests.iter().any(|(_, guest)| guest.name == name && guest.codepage == Some(1252)) {
-            report.add(GUESTS_TOML, 1, format!("{name} は cargo test で 1252 の設定で動かすが、sake (実ホスト) を codepage = 1252 で動かさない"));
+        if !guests.iter().any(|(_, guest)| guest.name == name && guest.codepage.is_none_or(|page| page == 1252)) {
+            report.add(GUESTS_TOML, 1, format!("{name} は cargo test で 1252 の設定で動かすが、sake (実ホスト) を他のコードページで動かす"));
         }
     }
     // Windows 実機 (CI) は、前の実行のプロセスが最後の入力を受けていると SetForegroundWindow を拒む (0)。

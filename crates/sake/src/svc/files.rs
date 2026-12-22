@@ -53,8 +53,6 @@ pub struct OpenFile {
     in_flight: u32,
     /// このハンドルで書いたか (ゲストが閉じたとき ARCHIVE を足す。guest/fileattr.golden の open.write)。
     wrote: bool,
-    /// このハンドルで掛けた範囲の錠 (掛けた順)。
-    locks: Vec<Span>,
     /// 書いてファイルを伸ばしたか (閉じたときに大きさの変化を伝える。guest/chgkinds.golden の close.written)。
     grew: bool,
 }
@@ -130,6 +128,8 @@ pub struct Files {
     lengths: BTreeMap<FoldedPath, u64>,
     /// ゲストが作るか変えた名前の属性 (sake の記憶域は属性を持たないので、実行の間だけ道筋ごとに覚える)。
     marks: BTreeMap<FoldedPath, Marks>,
+    /// 範囲の錠と、掛けたハンドル (掛けた順)。ゲストが閉じたハンドルの錠は無い。掛けるゲストは稀なので、開いたファイルごとの欄にしない。
+    locks: Vec<(FileKey, Span)>,
 }
 
 impl Files {
@@ -253,7 +253,7 @@ impl Files {
         let key = FileKey(self.next);
         self.next = self.next.wrapping_add(1);
         self.lengths.insert(path.clone(), len);
-        self.open.insert(key, OpenFile { token, path, read, write, share, position: 0, held: true, in_flight: 0, wrote: false, grew: false, locks: Vec::new() });
+        self.open.insert(key, OpenFile { token, path, read, write, share, position: 0, held: true, in_flight: 0, wrote: false, grew: false });
         key
     }
 
@@ -264,7 +264,7 @@ impl Files {
     #[must_use]
     pub fn barred(&self, key: FileKey, span: Span) -> bool {
         self.get(key).is_some_and(|asker| {
-            self.open.iter().any(|(other, file)| *other != key && file.held && file.path == asker.path && file.locks.iter().any(|lock| lock.collides(span)))
+            self.locks.iter().any(|(owner, lock)| *owner != key && lock.collides(span) && self.get(*owner).is_some_and(|file| file.path == asker.path))
         })
     }
 
@@ -274,34 +274,30 @@ impl Files {
     /// - 後: ゲストが閉じていない同じ道筋のどれかの錠と `span` がぶつかるか @test(open_files_follow_the_model)
     #[must_use]
     pub fn locked(&self, path: &FoldedPath, span: Span) -> bool {
-        self.open.values().any(|file| file.held && file.path == *path && file.locks.iter().any(|lock| lock.collides(span)))
+        self.locks.iter().any(|(owner, lock)| lock.collides(span) && self.get(*owner).is_some_and(|file| file.path == *path))
     }
 
     /// `key` のハンドルで範囲 `span` に錠を掛ける (錠は `key` を閉じるまで残る)。
     ///
     /// # 契約
     /// - 後: 同じファイルのどの錠 (`key` 自身のものも) ともぶつからなければ掛けて真、ぶつかるか閉じた鍵なら何もせずに偽 @test(open_files_follow_the_model)
-    /// - 変える: self.open
+    /// - 変える: self.locks
     pub fn lock(&mut self, key: FileKey, span: Span) -> bool {
-        let Some(path) = self.get(key).map(|file| file.path.clone()) else { return false };
-        if self.locked(&path, span) {
-            return false;
+        let free = self.get(key).is_some_and(|file| !self.locked(&file.path, span));
+        if free {
+            self.locks.push((key, span));
         }
-        if let Some(file) = self.open.get_mut(&key) {
-            file.locks.push(span);
-        }
-        true
+        free
     }
 
     /// `key` のハンドルで掛けた、ちょうど範囲 `span` の錠を一つ外す。
     ///
     /// # 契約
     /// - 後: 同じ範囲の錠があれば一つ外して真、無いか閉じた鍵なら偽 @test(open_files_follow_the_model)
-    /// - 変える: self.open
+    /// - 変える: self.locks
     pub fn unlock(&mut self, key: FileKey, span: Span) -> bool {
-        let Some(file) = self.open.get_mut(&key).filter(|file| file.held) else { return false };
-        let Some(at) = file.locks.iter().position(|lock| *lock == span) else { return false };
-        file.locks.remove(at);
+        let Some(at) = self.locks.iter().position(|lock| *lock == (key, span)) else { return false };
+        self.locks.remove(at);
         true
     }
 
@@ -416,11 +412,12 @@ impl Files {
     ///
     /// # 契約
     /// - 拒む: 無い鍵か、このハンドルで書いていなければ `None` (伝える変化が無い)
-    /// - 後: ゲストが閉じた印を付け、このハンドルで書いていれば道筋の印に ARCHIVE を足して変わったものを返し、未完了の要求が無ければ表から外してホストで閉じる。同じ道筋が他に無ければその長さを忘れる @test(open_files_follow_the_model) @test(sake::guests fileattr::the_default_host_matches_windows)
-    /// - 変える: self.lengths, self.open, self.marks, storage
+    /// - 後: ゲストが閉じた印を付け、このハンドルで書いていれば道筋の印に ARCHIVE を足して変わったものを返し、掛けた錠を外し、未完了の要求が無ければ表から外してホストで閉じる。同じ道筋が他に無ければその長さを忘れる @test(open_files_follow_the_model) @test(sake::guests fileattr::the_default_host_matches_windows)
+    /// - 変える: self.lengths, self.locks, self.open, self.marks, storage
     #[must_use]
     pub fn close<N: Namespace + ?Sized>(&mut self, key: FileKey, storage: &mut N) -> Option<Written> {
         let mut written = None;
+        self.locks.retain(|(owner, _)| *owner != key);
         if let Some(file) = self.open.get_mut(&key) {
             file.held = false;
             written = file.wrote.then(|| Written { path: file.path.clone(), sized: file.grew, archived: false });

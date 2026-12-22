@@ -10,7 +10,7 @@
 # - golden: guest/<name>.golden (Windows 実機の標準出力) があり、CI の Windows 実機と sake で比べる。
 # - exit: Windows 実機の終了コード (既定 42)。golden か exit のあるゲストは定数 <名前>_EXIT も作る。
 # - stderr: guest/<name>.stderr (Windows 実機の標準エラー) も比べる。
-# - codepage: sake (実ホスト) を動かす ANSI コードページ (CI の Windows は 1252。既定は sake の既定 932)。
+# - codepage: sake (実ホスト) を動かす ANSI コードページ (既定は CI の Windows の 1252。cargo test が golden と比べる実行と同じ)。
 # - file: 実機と sake で動かすときの実行ファイルの名前 (既定 <name>.exe)。
 # - safeseh: false なら /SAFESEH:NO で link する (SEH のハンドラを積むゲスト。sake-lint の guest-seh)。
 # - gui: true なら GUI のサブシステムで link する (コンソールの窓を作らない。起こし直した子のコンソールの窓が前面を取ると、

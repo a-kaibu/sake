@@ -552,14 +552,14 @@ fn enable_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (u32, u32)) -> Res
         (true, false) | (false, true) => return Ok(Reply::Return(u32::from(was_disabled))),
         (true, true) => {
             set_disabled(ctx, handle, false)?;
-            vec![Step::Send(Send::values(control.hwnd(), WM_ENABLE, TRUE, 0))]
+            vec![Step::Send(Send::any_control(control, WM_ENABLE, TRUE, 0))]
         }
         (false, false) => {
             if ctx.dll().queues.get(&at.thread).and_then(|queue| queue.focus) == Some(handle) {
                 return Err(unsupported(API, User32Case::DisableFocusedControl));
             }
             set_disabled(ctx, handle, true)?;
-            vec![Step::Send(Send::values(control.hwnd(), WM_CANCELMODE, 0, 0)), Step::Send(Send::values(control.hwnd(), WM_ENABLE, FALSE, 0))]
+            vec![Step::Send(Send::any_control(control, WM_CANCELMODE, 0, 0)), Step::Send(Send::any_control(control, WM_ENABLE, FALSE, 0))]
         }
     };
     super::seq::run(ctx, at.thread, steps, Done::Value(u32::from(was_disabled)))
