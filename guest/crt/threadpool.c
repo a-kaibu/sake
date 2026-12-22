@@ -36,7 +36,7 @@ typedef void(WINAPI *WORK_CALLBACK)(Instance *instance, LPVOID context, Object *
 typedef void(WINAPI *WAIT_CALLBACK)(Instance *instance, LPVOID context, Object *object, DWORD result);
 typedef void(WINAPI *CANCEL_CALLBACK)(LPVOID context, LPVOID cleanup);
 
-/* TP_CALLBACK_ENVIRON。priority から後は、版 3 だけが持つ。 */
+/* TP_CALLBACK_ENVIRON。priority から後は、版 1 だけが持たない (guest/tpwork.golden の work.v1・work.v2.priority3)。 */
 typedef struct {
     DWORD version;
     Lane *pool;
@@ -59,6 +59,12 @@ IMPORT BOOL WINAPI GetModuleHandleExW(DWORD flags, LPVOID address, HANDLE *libra
 /* 待ちに置けないハンドルの状態 (0 なら置ける)。 */
 IMPORT DWORD WINAPI WaitRefusal(HANDLE object);
 void WINAPI LeaveCriticalSection(CRITICAL_SECTION *section);
+
+/* 済んだ待ちの、関数へ渡す一回分の答え。 */
+typedef struct Answer {
+    struct Answer *next;
+    DWORD result;
+} Answer;
 
 typedef enum { SIMPLE, WORK, TIMER, WAIT } Kind;
 
@@ -90,9 +96,10 @@ struct Object {
     Alarm alarm;
     DWORD period;
     BOOL set;
-    /* 待ち: 対象と、最後の答え。 */
+    /* 待ち: 対象、関数へまだ渡していない答え (済んだ順)、次に済んだときに使う答えの置き場。 */
     Watch watch;
-    DWORD result;
+    Answer *answers;
+    Answer *spare;
 };
 
 struct Group {
@@ -162,6 +169,24 @@ static void unlink_member(Object *object) {
     *at = object->sibling;
 }
 
+/* 答えの置き場を、次の待ちのために残すか放す。 */
+static void drop_answer(Object *wait, Answer *answer) {
+    if (wait->spare) {
+        give_memory(answer);
+    } else {
+        wait->spare = answer;
+    }
+}
+
+/* 先に済んだ待ちの答えを取り出す。 */
+static DWORD take_answer(Object *wait) {
+    Answer *answer = wait->answers;
+    DWORD result = answer->result;
+    wait->answers = answer->next;
+    drop_answer(wait, answer);
+    return result;
+}
+
 /* 静かな物を放す。錠を持って呼び、持って戻る。終わりの関数は、放すスレッドが錠の外で呼ぶ。 */
 static void release(Object *object, BOOL cancelled, LPVOID cleanup) {
     if (object->group) {
@@ -181,6 +206,9 @@ static void release(Object *object, BOOL cancelled, LPVOID cleanup) {
     }
     lock_pool();
     leave_lane(object->lane);
+    if (object->spare) {
+        give_memory(object->spare);
+    }
     give_memory(object);
 }
 
@@ -212,8 +240,8 @@ static void submit(Object *object) {
 
 static void run_object(Job *job) {
     Object *object = (Object *)job->owner;
-    Instance instance = {.object = object, .lane = object->lane};
-    DWORD result = object->result;
+    Instance instance = {.object = object, .lane = object->lane, .lengthy = object->lengthy};
+    DWORD result = object->kind == WAIT ? take_answer(object) : 0;
     object->running++;
     if (--object->pending) {
         line_up(object);
@@ -245,6 +273,9 @@ static void cancel_pending(Object *object) {
         object->pending = 0;
         withdraw(object->lane, &object->job);
     }
+    while (object->answers) {
+        take_answer(object);
+    }
 }
 
 /* 期限も対象も待たないようにする。 */
@@ -263,7 +294,7 @@ static BOOL acceptable(const ENVIRON *environ) {
         refuse();
         return FALSE;
     }
-    if (environ->version == 3u && environ->priority >= PRIORITIES) {
+    if (environ->version != 1u && environ->priority >= PRIORITIES) {
         SetLastError(ERROR_INVALID_PARAMETER);
         return FALSE;
     }
@@ -307,7 +338,7 @@ static Object *new_object(Kind kind, const void *function, LPVOID context, const
         object->lengthy = environ->flags & ENVIRON_LONG;
         object->finalize = environ->finalize;
         object->cancel = environ->cancel;
-        object->job.priority = environ->version == 3u ? environ->priority : ORDINARY;
+        object->job.priority = environ->version == 1u ? ORDINARY : environ->priority;
         if (environ->library) {
             GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, environ->library, &object->library);
         }
@@ -493,10 +524,18 @@ void WINAPI CloseThreadpoolTimer(Object *timer) {
 
 static void answer_object(void *owner, BOOL timed_out, MILLIS at) {
     Object *wait = (Object *)owner;
+    Answer *answer = wait->spare;
+    Answer **last = &wait->answers;
     (void)at;
     wait->watch.leaving = TRUE;
     wait->set = FALSE;
-    wait->result = timed_out ? WAIT_TIMEOUT : WAIT_OBJECT_0;
+    while (*last) {
+        last = &(*last)->next;
+    }
+    answer->next = 0;
+    answer->result = timed_out ? WAIT_TIMEOUT : WAIT_OBJECT_0;
+    *last = answer;
+    wait->spare = 0;
     submit(wait);
 }
 
@@ -532,8 +571,11 @@ BOOL WINAPI SetThreadpoolWaitEx(Object *wait, HANDLE object, const LONGLONG *due
     wait->set = object != 0;
     if (object) {
         wait->watch.object = object;
-        if (!join(&wait->watch, due ? now() + patience : NEVER)) {
-            CrtUnsupported("SetThreadpoolWait", "対象を待つスレッドを始められない");
+        if (!wait->spare) {
+            wait->spare = (Answer *)take_memory(sizeof(Answer));
+        }
+        if (!wait->spare || !join(&wait->watch, due ? now() + patience : NEVER)) {
+            CrtUnsupported("SetThreadpoolWait", "対象を待つ記憶かスレッドが取れない");
         }
     }
     unlock_pool();

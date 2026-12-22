@@ -86,6 +86,8 @@ static void creating(void) {
     once("work.v4.priority3", &given);
     given.version = 2u;
     once("work.v2.priority3", &given);
+    given.version = 0;
+    once("work.v0.priority3", &given);
     given = environ();
     given.priority = 0;
     once("work.high", &given);
@@ -291,19 +293,6 @@ static void together(const char *name) {
     CloseThreadpoolWork(work);
 }
 
-/* 上限が 0 の置き場に頼むと、動かない。上限を 1 に戻すと動く。 */
-static void nothing(const char *name) {
-    Environ given = in_pool();
-    HANDLE work = CreateThreadpoolWork(notes, NULL, &given);
-    count = 0;
-    goal = 1;
-    SubmitThreadpoolWork(work);
-    waited(name, done, QUIET);
-    SetThreadpoolThreadMaximum(pool, 1);
-    waited(name, done, SOON);
-    line(name, (DWORD)count);
-}
-
 /* 下限と上限が食い違うとき。 */
 static void bounding(void) {
     pool = CreateThreadpool(NULL);
@@ -320,7 +309,14 @@ static void bounding(void) {
     SetLastError(MARK);
     SetThreadpoolThreadMaximum(pool, 0);
     line("bound.most0.error", GetLastError());
-    nothing("bound.most0");
+    together("bound.most0.after_most2");
+    SetThreadpoolThreadMaximum(pool, 1);
+    SetThreadpoolThreadMaximum(pool, 0);
+    together("bound.most0.after_most1");
+    CloseThreadpool(pool);
+    pool = CreateThreadpool(NULL);
+    SetThreadpoolThreadMaximum(pool, 0);
+    together("bound.most0.fresh");
     CloseThreadpool(pool);
 }
 

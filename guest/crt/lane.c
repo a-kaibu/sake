@@ -320,7 +320,7 @@ static void compact(Watcher *watcher) {
 }
 
 /* 時刻の過ぎた対象を、待たずに見る。合図を取ったか。 */
-static BOOL signalled(const Watch *watch) {
+static BOOL takes_signal(const Watch *watch) {
     return (WaitForMultipleObjects(1u, &watch->object, FALSE, 0) & ~WAIT_ABANDONED_0) == 0;
 }
 
@@ -357,7 +357,7 @@ static DWORD WINAPI waits(LPVOID parameter) {
         }
         for (i = 0; i < count; i++) {
             if (!asked[i]->leaving && asked[i]->due <= at) {
-                asked[i]->answer(asked[i]->owner, !signalled(asked[i]), at);
+                asked[i]->answer(asked[i]->owner, !takes_signal(asked[i]), at);
             }
         }
     }
