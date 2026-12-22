@@ -40,7 +40,7 @@ use crate::win::kernel32::Kernel32;
 use crate::win::Answered;
 use crate::win::kernel32::codepage::{ansi, wide};
 use crate::win::kernel32::path::{PathError, resolve};
-use crate::win::kernel32::file::{Started, Unstarted, read_whole, whole_bytes};
+use crate::win::kernel32::file::{Started, Unstarted, Writers, read_whole, whole_bytes};
 use crate::win::{Pending, Reply, Whole, state};
 use sake_cpu::exec::Access;
 
@@ -580,7 +580,7 @@ fn respond(ctx: &mut Ctx<'_, '_, Kernel32>, query: &Query, data: Option<&[u8]>) 
 fn start(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, ask: Ask, out: Va) -> Result<Reply, End> {
     let path = file_path(ctx, api, name)?;
     let query = Query { api, ask, out, code_page: ctx.core().code_page };
-    let data: &[u8] = match read_whole(ctx, &path)? {
+    let data: &[u8] = match read_whole(ctx, &path, Writers::Allowed)? {
         Ok(Started::Reading(io, file)) => {
             ctx.dll_mut().profile_reads.insert(io, query);
             return Ok(Reply::Block(Pending::Whole { io, file, reader: Whole::Profile, answer: None }));
@@ -622,8 +622,7 @@ pub(in crate::win) fn settled(ctx: &mut Ctx<'_, '_, Kernel32>, io: kome::IoId, f
     let transferred = expected;
     let answered = respond(ctx, &query, Some(whole))?;
     let (_, core, env) = ctx.parts();
-    core.files.end(file, transferred, None, env.host);
-    core.files.close(file, env.host);
+    core.files.finish_reading(file, transferred, env.host);
     Ok(answered)
 }
 

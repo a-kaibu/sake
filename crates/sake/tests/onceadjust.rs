@@ -7,7 +7,7 @@ mod onceadjust {
     use sake::end::{End, Unsupported};
     use sake::win::cases::{Case, User32Case};
     use sake_host_fake::{Behavior, FakeHost};
-    use sake::run::{Options, run};
+    use sake::run::Options;
     use sake_testkit::synth::{Arg, Call, Dll, program};
 
     /// user32 の関数 `first` を呼んでから AdjustWindowRect を呼ぶ実行の終わり。
@@ -17,7 +17,7 @@ mod onceadjust {
             Call { dll: Dll::User32, function: "AdjustWindowRect", args: vec![Arg::Data(16), Arg::Value(0), Arg::Value(0)] },
         ];
         let mut host = FakeHost::new(Behavior::default());
-        run(&mut host, &program(&calls, &[0; 32]), Options::default()).end
+        host.run(&program(&calls, &[0; 32]), Options::default()).end
     }
 
     /// 前置きとして測った user32 の関数 (GetKeyboardType) の後なら最初の準備を済ませて TRUE (終了コード) を返し、測っていない関数

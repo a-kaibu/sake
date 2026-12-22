@@ -25,6 +25,7 @@ pub use super::mpr::cases::MprCase;
 pub use super::msvfw32::cases::Msvfw32Case;
 pub use super::ws2_32::cases::Ws2_32Case;
 pub use super::imm32::cases::Imm32Case;
+pub use super::wtsapi32::cases::Wtsapi32Case;
 pub use super::uxtheme::cases::UxthemeCase;
 pub use super::shlwapi::cases::ShlwapiCase;
 pub use super::combase::cases::CombaseCase;
@@ -133,6 +134,8 @@ pub enum Case {
     Ws2_32(Ws2_32Case),
     /// imm32 の使い方。
     Imm32(Imm32Case),
+    /// wtsapi32 の使い方。
+    Wtsapi32(Wtsapi32Case),
     /// d3dx9 の使い方。
     D3dx9(D3dx9Case),
     /// dinput8 の使い方。

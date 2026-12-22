@@ -64,7 +64,8 @@ pub(super) fn close(ctx: &mut Ctx<'_, '_, Kernel32>, handle: Handle, object: Obj
         Object::Key(..) | Object::Desktop | Object::Station => return Err(state("確かめた後で消したハンドルがキーかデスクトップになった")),
         Object::File(key) => {
             let (_, core, env) = ctx.parts();
-            core.files.close(key, env.host);
+            let written = core.files.close(key, env.host);
+            crate::win::kernel32::notify::written(core, env, written)?;
         }
         Object::Event(object) => {
             // 最後のハンドルでも、合図はハンドルごとに保持した分を放すだけでよい。
@@ -81,6 +82,7 @@ pub(super) fn close(ctx: &mut Ctx<'_, '_, Kernel32>, handle: Handle, object: Obj
         }
         Object::Mutex(key) => crate::win::kernel32::mutex::close(ctx, key)?,
         Object::Section(key, _) => crate::win::kernel32::mapping::close(ctx, key)?,
+        Object::Change(watch) => crate::win::kernel32::notify::release(ctx, watch)?,
         Object::Snapshot(key) => ctx.dll_mut().snapshots.close(key),
         Object::Timer(timer) => crate::win::kernel32::waitable::release(ctx, timer)?,
         // 子のプロセスとスレッドの終了の知らせは、ハンドルごとに保持した。
