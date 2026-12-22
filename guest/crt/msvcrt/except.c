@@ -97,9 +97,44 @@ __asm__(".text\n"
         "movl 8(%esp), %ebp\n\t"
         "jmpl *%eax\n");
 
+/* 段を抜ける間の登録。__finally の本体の例外を外で受けるときの巻き戻しは、残りの段もここで抜ける。 */
+typedef struct {
+    Registration link;
+    TryFrame *frame;
+    int stop;
+} Leaving;
+
+static void set_registrations(void *head) {
+    __asm__ volatile("movl %0, %%fs:0" : : "r"(head));
+}
+
+static void *registrations(void) {
+    void *head;
+    __asm__ volatile("movl %%fs:0, %0" : "=r"(head));
+    return head;
+}
+
+static void leave_levels(TryFrame *frame, int stop);
+
+int __cdecl leaving_handler(ExceptionRecord *record, Leaving *leaving, void *context, void *dispatcher) {
+    (void)context;
+    (void)dispatcher;
+    if ((record->flags & EXCEPTION_UNWIND) != 0) {
+        leave_levels(leaving->frame, leaving->stop);
+    }
+    return CONTINUE_SEARCH;
+}
+__asm__(".safeseh _leaving_handler\n");
+
 /* 段 stop (含まない) まで外へ、__finally の本体を呼びながら抜ける。本体の中の例外が同じ段へ戻らないように、段は呼ぶ前に
  * 外へ移す。 */
 static void leave_levels(TryFrame *frame, int stop) {
+    Leaving leaving;
+    leaving.link.next = (Registration *)registrations();
+    leaving.link.handler = (void *)leaving_handler;
+    leaving.frame = frame;
+    leaving.stop = stop;
+    set_registrations(&leaving.link);
     while (frame->level != NO_LEVEL && frame->level != stop) {
         const Scope *scope = &frame->scopes[frame->level];
         frame->level = scope->outer;
@@ -107,7 +142,11 @@ static void leave_levels(TryFrame *frame, int stop) {
             call_in_frame(scope->body, &frame->ebp);
         }
     }
+    set_registrations(leaving.link.next);
 }
+
+/* C++ の例外の記録が持つ、投げた物を片付ける (cxx.c)。 */
+static void destroy_thrown(const ExceptionRecord *record);
 
 int __cdecl _except_handler3(ExceptionRecord *record, TryFrame *frame, void *context, void *dispatcher) {
     ExceptionPointers pointers;
@@ -131,7 +170,9 @@ int __cdecl _except_handler3(ExceptionRecord *record, TryFrame *frame, void *con
             return CONTINUE_EXECUTION;
         }
         if (answer > 0) {
-            unwind_frames(frame, record);
+            /* 投げた物は __except が片付け、外側の関数は例外の記録の無い巻き戻しで抜ける。 */
+            destroy_thrown(record);
+            unwind_frames(frame, NULL);
             leave_levels(frame, level);
             frame->level = scope->outer;
             enter_body(scope->body, &frame->ebp);

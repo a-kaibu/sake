@@ -157,9 +157,12 @@ static int escaped(DWORD code) {
     return 0;
 }
 
-/* 投げた物を片付ける。 */
-static void destroy_object(const ExceptionRecord *record) {
-    const ThrowInfo *info = thrown_info(record);
+static void destroy_thrown(const ExceptionRecord *record) {
+    const ThrowInfo *info;
+    if (!is_cxx(record)) {
+        return;
+    }
+    info = thrown_info(record);
     if (info == NULL || info->destroy == NULL) {
         return;
     }
@@ -260,16 +263,6 @@ static void **body_esp(CxxFrame *frame) {
     return (void **)frame - 1;
 }
 
-static void set_registrations(void *head) {
-    __asm__ volatile("movl %0, %%fs:0" : : "r"(head));
-}
-
-static void *registrations(void) {
-    void *head;
-    __asm__ volatile("movl %%fs:0, %0" : "=r"(head));
-    return head;
-}
-
 /* catch の本体の間の印を外す。 */
 static void close_catch(struct Catching *catching) {
     ThreadData *data = thread_data();
@@ -296,7 +289,7 @@ static void leave_catch(struct Catching *catching, const ExceptionRecord *leavin
             return;
         }
     }
-    destroy_object(catching->record);
+    destroy_thrown(catching->record);
 }
 
 static int handle_exception(ExceptionRecord *record, CxxFrame *frame, void *context, const FunctionInfo *info,

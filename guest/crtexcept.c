@@ -228,23 +228,65 @@ static void registered(void) {
     free(begin);
 }
 
-static int control_word(void) {
-    unsigned short control;
-    __asm__ volatile("fnstcw %0" : "=m"(control));
-    return control;
+static void put_controls(unsigned short control, unsigned int sse) {
+    __asm__ volatile("fldcw %0\n\tldmxcsr %1" : : "m"(control), "m"(sse));
 }
 
+static void say_controls(void) {
+    unsigned short control;
+    unsigned int sse;
+    __asm__ volatile("fnstcw %0\n\tstmxcsr %1" : "=m"(control), "=m"(sse));
+    say("control.x87", control);
+    say("control.sse", (int)sse);
+}
+
+/* 今の制御語の組ごとに、読むだけ・一つの欄・全ての欄を変える。答えと、x87 と SSE の制御語を書く。 */
 static void controls(void) {
+    static const struct {
+        unsigned short control;
+        unsigned int sse;
+    } starts[] = {
+        {0x027F, 0x1F80}, {0x037F, 0x1F80}, {0x007F, 0x7F80}, {0x067F, 0x3F80}, {0x0A7F, 0x5F80}, {0x0E7F, 0x7F80},
+        {0x017F, 0x9FC0}, {0x127F, 0x1FC0}, {0x0240, 0x0000}, {0x0241, 0x0100}, {0x0242, 0x0080}, {0x027F, 0x9FBF},
+        {0xF2C0, 0xFFFF},
+    };
     static const unsigned int changes[][2] = {
-        {0, 0},          {0x00020000u, 0x00030000u}, {0x00000300u, 0x00000300u}, {0, 0x0008001Fu},
-        {0x00080000u, 0x00080000u}, {0x00000100u, 0x00000300u}, {0x00000200u, 0x00000300u}, {0x00040000u, 0x00040000u},
-        {0, 0x00030000u}, {0x00030000u, 0x00030000u}, {0xFFFFFFFFu, 0xFFFFFFFFu}, {0x0009001Fu, 0xFFFFFFFFu},
+        {0, 0},
+        {0, 0x0008001Fu},
+        {0x0008001Fu, 0x0008001Fu},
+        {0x00080000u, 0x00080000u},
+        {0x00000015u, 0x0000001Fu},
+        {0, 0x00000300u},
+        {0x00000100u, 0x00000300u},
+        {0x00000200u, 0x00000300u},
+        {0x00000300u, 0x00000300u},
+        {0x00000100u, 0x00000100u},
+        {0, 0x00030000u},
+        {0x00010000u, 0x00030000u},
+        {0x00020000u, 0x00030000u},
+        {0x00030000u, 0x00030000u},
+        {0x00010000u, 0x00010000u},
+        {0x00040000u, 0x00040000u},
+        {0, 0x03000000u},
+        {0x01000000u, 0x03000000u},
+        {0x02000000u, 0x03000000u},
+        {0x03000000u, 0x03000000u},
+        {0xFFFFFFFFu, 0xFFFFFFFFu},
+        {0, 0xFFFFFFFFu},
+        {0x0009001Fu, 0xFFFFFFFFu},
     };
     int i;
-    for (i = 0; i < (int)(sizeof changes / sizeof changes[0]); i++) {
-        say("control.set", (int)_controlfp(changes[i][0], changes[i][1]));
-        say("control.word", control_word());
+    int n;
+    for (i = 0; i < (int)(sizeof starts / sizeof starts[0]); i++) {
+        for (n = 0; n < (int)(sizeof changes / sizeof changes[0]); n++) {
+            unsigned int answer;
+            put_controls(starts[i].control, starts[i].sse);
+            answer = _controlfp(changes[n][0], changes[n][1]);
+            say("control.answer", (int)answer);
+            say_controls();
+        }
     }
+    put_controls(0x027F, 0x1F80);
 }
 
 static void numbers(void) {
