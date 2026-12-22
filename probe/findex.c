@@ -57,8 +57,7 @@ static void touched(void) {
         }
         inside = now;
     }
-    put("
-");
+    put("\r\n");
 }
 
 static void show(const char *name, HANDLE find) {
