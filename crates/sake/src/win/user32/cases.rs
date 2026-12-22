@@ -457,6 +457,7 @@ cases! {
         UnmeasuredControlFace = "測っていない大きさか状態のコントロールの描画",
         UnmeasuredControlMessage = "測っていないコントロールのメッセージ",
         UnmeasuredControlStyle = "測っていないコントロールの様式",
+        UnterminatedOtherText = "別のスレッドの手続きが終わりの 0 を書かずに 0 でない長さを答えた WM_GETTEXT",
         UnmeasuredCursorFileName = "ゲストへ誤りを返すファイルのカーソルの名前",
         UnmeasuredDisplaySize = "一覧にあるが、替えた後の画面を測っていない大きさ",
         UnmeasuredDesktopLong = "デスクトップの GWL_STYLE・GWL_EXSTYLE の他の GetWindowLongA",

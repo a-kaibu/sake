@@ -28,7 +28,7 @@ use crate::win::gdiplus::paint::area::{Area, Reach, reach};
 use crate::win::gdiplus::paint::ink::{Ink, shared_color};
 use crate::win::gdiplus::paint::mix::{Deep, Mixer, deep};
 use crate::win::gdiplus::paint::sixteen::scatter_row;
-use crate::win::gdiplus::real::Real;
+use crate::win::real::Real;
 use crate::win::gdiplus::status::Status;
 
 /// 塗りの関数。

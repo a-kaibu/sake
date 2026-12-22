@@ -81,6 +81,26 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-process]
+about = "Unix の Personality の共通の土台: 使われている範囲の表と、kome の上の一つのプロセス (アドレス空間と実行の一回分)。システムコールの番号と CPU の種類を知らない"
+dependencies = ["flux-rs", "kome", "sake", "sake-guestmem", "sake-isa"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-mac]
+about = "Mac Personality: 静的な x86-64 の Mach-O を kome の上で動かす。システムコールの番号・errno・シグナルの決め方はここだけが持つ"
+dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-files", "sake-guestmem", "sake-macho", "sake-process", "sake-x64"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-macho]
 about = "Mac の実行ファイル (Mach-O、x86-64) の読み込み: バイト列から、始めるときのメモリ・入口・スタックを決める純粋な計算"
 dependencies = ["flux-rs", "sake-guestmem"]
@@ -113,7 +133,7 @@ process_globals = []
 
 [component.sake-ssa]
 about = "Guest SSA: 基本ブロックの値・メモリの作用・statepoint、持ち上げ、実行、簡約、翻訳の検証の問い"
-dependencies = ["flux-rs", "sake-cpu", "sake-isa", "sake-x64"]
+dependencies = ["flux-rs", "sake-arm64", "sake-cpu", "sake-isa", "sake-x64"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -125,7 +145,7 @@ process_globals = []
 # (構造レビュー 86fb192 P1-6)。sake が翻訳器を引くと Node の Wasm にも翻訳器の型が入る。
 [component.sake]
 about = "Windows Personality、ローダ、実行統括、ホストの境界"
-dependencies = ["flux-rs", "kome", "libm", "md-5", "sake-cpu", "sake-crt", "sake-guestmem", "sake-meter", "sake-mpeg1", "sha2"]
+dependencies = ["flux-rs", "kome", "libm", "md-5", "sake-cpu", "sake-crt", "sake-guestmem", "sake-isa", "sake-meter", "sake-mpeg1", "sha2"]
 unsafe = false
 host_io = ["build.rs"]
 io_paths = []
@@ -155,9 +175,9 @@ process_globals = []
 
 [component.sake-cli]
 about = "sake のコマンド: 実行ファイルを OS のホストで実行し、記録・再生・縮小する。計測 (prof) と数のゲート (bench) も同じ実行ファイルが持ち、大域のアロケータは確保を数える"
-dependencies = ["flux-rs", "sake", "sake-bench", "sake-host-native", "sake-linux", "sake-prof"]
+dependencies = ["flux-rs", "sake", "sake-bench", "sake-files", "sake-guestmem", "sake-host-native", "sake-linux", "sake-mac", "sake-prof"]
 unsafe = false
-host_io = ["build.rs", "src/linux.rs", "src/main.rs", "tests/prof.rs"]
+host_io = ["build.rs", "src/linux.rs", "src/mac.rs", "src/main.rs", "tests/prof.rs"]
 io_paths = []
 real_time = []
 thread_locals = []
@@ -166,7 +186,7 @@ executable = true
 
 [component.sake-linux]
 about = "Linux Personality: 静的リンクの i386 の ELF を kome の上で動かす。システムコールの番号と意味はここだけが持つ"
-dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-guestmem"]
+dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-guestmem", "sake-process"]
 unsafe = false
 host_io = ["tests/native.rs"]
 io_paths = []
@@ -196,7 +216,7 @@ process_globals = []
 
 [component.sake-harness]
 about = "試験の共通の道具 (乱数、試験のメモリ、無作為な入口の状態、並べて走っても重ならない一時ディレクトリ)。製品のコードは依存しない"
-dependencies = ["sake-cpu", "sake-guestmem", "sake-isa", "sake-x64"]
+dependencies = ["sake-arm64", "sake-cpu", "sake-guestmem", "sake-isa", "sake-x64"]
 unsafe = false
 host_io = ["src/scratch.rs"]
 io_paths = []
@@ -299,7 +319,7 @@ process_globals = []
 
 [component.sake-wasm]
 about = "コンパイラ: 命令の意味定義から基本ブロックの Wasm を作る (baseline と、Guest SSA からの最適化の段)。Wasm を動かすのはホスト"
-dependencies = ["flux-rs", "sake-cpu", "sake-guestmem", "sake-isa", "sake-meter", "sake-ssa", "sake-x64", "wasm-encoder"]
+dependencies = ["flux-rs", "sake-arm64", "sake-cpu", "sake-guestmem", "sake-isa", "sake-meter", "sake-ssa", "sake-x64", "wasm-encoder"]
 unsafe = false
 host_io = ["build.rs"]
 io_paths = []

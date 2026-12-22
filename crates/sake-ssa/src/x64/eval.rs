@@ -1,25 +1,14 @@
-//! 64 ビットの x86 のブロックの実行: 参照実行器 (sake-x64 の `exec::step`) を、完了する命令の数だけ動かしたのと同じ状態で止まる。
+//! 64 ビットの x86 のブロックの実行の、CPU ごとに違う所 ([`crate::eval::wide`])。
 
 use sake_cpu::Flags;
 use sake_isa::{Addr64, Bus};
-use sake_x64::{Cpu, Reg, Width, canonical};
+use sake_x64::{Cpu, Reg, XmmReg, canonical};
 
-use crate::eval::{BROKEN, Machine, Refused};
+use crate::eval::wide::{Done, Guest, Values};
+use crate::eval::{BROKEN, Refused};
+use crate::ir::vector::Datum;
 
-use super::{Block, Effect, Input, State, X64};
-
-/// 実行の結果。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Ran {
-    /// 完了した命令の数。
-    pub steps: usize,
-    /// 止まったときの状態。
-    pub cpu: Cpu,
-    /// 次の命令が完了しなかったので、その前で止まった。理由は、参照実行器でその命令を実行すると分かる。
-    pub left: bool,
-    /// 最後に完了した命令がブロックの命令のバイトを書き換えたので、そこで止まった。
-    pub rewritten: bool,
-}
+use super::{Effect, Input, State, X64};
 
 /// 番地 `addr` から `len` バイトの両端が正準なら、その番地。
 ///
@@ -34,118 +23,102 @@ fn reach(addr: u64, len: u8) -> Option<Addr64> {
     (canonical(addr) && canonical(last)).then_some(Addr64::new(addr))
 }
 
-/// 作用を行う。読み出しなら読んだ値、できなければ `None`。
-///
-/// # 契約
-/// - 拒む: 値の番号がブロックの外なら `Broken`
-/// - 後: 読み出しなら 0 で広げた値、他の成功は 0、命令が完了しないなら `None`
-/// - 変える: bus
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 値は全てのビットの並び
-#[flux_rs::spec(fn<B>(&Machine<X64>, &mut B, Effect) -> Result<Option<u64>, Refused>)]
-fn perform<B: Bus<Addr64>>(machine: &Machine<'_, X64>, bus: &mut B, effect: Effect) -> Result<Option<u64>, Refused> {
-    let mut bytes = [0u8; 8];
-    match effect {
-        Effect::Load { width, addr } => {
-            let out = bytes.get_mut(..usize::from(width.bytes())).ok_or(BROKEN)?;
-            let Some(addr) = reach(machine.value(addr)?, width.bytes()) else { return Ok(None) };
-            match bus.load(addr, out) {
-                Ok(()) => Ok(Some(u64::from_le_bytes(bytes))),
-                Err(_) => Ok(None),
-            }
-        }
-        Effect::Store { width, addr, value } => {
-            bytes = machine.value(value)?.to_le_bytes();
-            let data = bytes.get(..usize::from(width.bytes())).ok_or(BROKEN)?;
-            let Some(addr) = reach(machine.value(addr)?, width.bytes()) else { return Ok(None) };
-            match bus.store(addr, data) {
-                Ok(()) => Ok(Some(0)),
-                Err(_) => Ok(None),
-            }
-        }
-        Effect::Leave { when } => Ok((machine.value(when)? == 0).then_some(0)),
-    }
-}
+impl Guest for X64 {
+    type Cpu = Cpu;
 
-/// 命令の後の状態。
-///
-/// # 契約
-/// - 拒む: 値の番号がブロックの外なら `Broken`
-/// - 後: 入口の状態 `entry` のレジスタ・RFLAGS・RIP を `state` の値にした状態
-fn cpu_after(machine: &Machine<'_, X64>, entry: &Cpu, state: State) -> Result<Cpu, Refused> {
-    let mut cpu = *entry;
-    for (reg, value) in Reg::ALL.into_iter().zip(state.regs) {
-        cpu.set_reg(reg, machine.value(value)?);
+    ///
+    /// 篩型で絞らない: 番地はどの値でも
+    #[flux_rs::spec(fn(&Cpu, u64) -> Result<(), Refused>)]
+    fn admit(cpu: &Cpu, start: u64) -> Result<(), Refused> {
+        if cpu.rip != start {
+            return Err(Refused::Elsewhere);
+        }
+        if cpu.flags.any(Flags::TF) { Err(Refused::SingleStep) } else { Ok(()) }
     }
-    cpu.flags = Flags::from_bits(u32::try_from(machine.value(state.flags)?).map_err(|_| BROKEN)?);
-    cpu.rip = machine.value(state.rip)?;
-    Ok(cpu)
-}
 
-/// `addr` から幅 `width` の書き込みがブロックの命令の範囲に重なるか。
-///
-/// # 契約
-/// - 後: 書き込みの番地のどれかがブロックの命令の範囲の中か
-///
-/// 篩型で絞らない: 番地はどの値でも
-#[flux_rs::spec(fn(&Block, u64, Width) -> bool)]
-fn overlaps(block: &Block, addr: u64, width: Width) -> bool {
-    let len = block.end.wrapping_sub(block.start);
-    (0..u64::from(width.bytes())).any(|at| addr.wrapping_add(at).wrapping_sub(block.start) < len)
-}
+    ///
+    /// 篩型で絞らない: 状態の値はどの値でも
+    #[flux_rs::spec(fn(&Cpu, Input) -> Datum<u64>)]
+    fn input(cpu: &Cpu, input: Input) -> Datum<u64> {
+        Datum::Word(match input {
+            Input::Reg(reg) => cpu.reg(reg),
+            Input::Flags => u64::from(cpu.flags.bits()),
+            Input::FsBase => cpu.fs_base,
+            Input::GsBase => cpu.gs_base,
+            Input::Mxcsr => u64::from(cpu.mxcsr.get()),
+            Input::Xmm(xmm) => return Datum::Vector(cpu.xmm(xmm)),
+        })
+    }
 
-/// `cpu` からブロックを実行する。メモリは `bus` を通して読み書きし、書き込みのたびに `rewritten(bus)` を問う。
-///
-/// # Errors
-///
-/// 約束の成り立たないブロック、RIP が違う、TF が立っているなら [`Refused`] (何も変えない)。
-///
-/// # 契約
-/// - 拒む: 約束の成り立たないブロックは `Malformed`、RIP がブロックの先頭でなければ `Elsewhere`、TF が立っていれば `SingleStep`。確かめた約束の後で番号が外れれば `Broken`、命令の遅延したフラグが statepoint の RFLAGS と違えば `Lazy`
-/// - 後: 参照実行器を、完了する命令の数だけ動かしたのと同じ状態。完了しない命令の前で止まれば left、ブロックの命令の範囲への書き込みか `rewritten` が真ならその命令の後で止まり rewritten を立てる @test(x64_blocks_and_their_rewrites_match_the_reference)
-/// - 変える: bus
-/// - 失敗: 変えうる bus — Malformed・Elsewhere・SingleStep は何も変えない。Lazy と Broken は、その命令までの書き込みを済ませている @test(x64_blocks_and_their_rewrites_match_the_reference)
-pub fn eval_watched<B: Bus<Addr64>>(block: &Block, cpu: &Cpu, bus: &mut B, rewritten: impl Fn(&B) -> bool) -> Result<Ran, Refused> {
-    let mut machine = Machine::new(block)?;
-    if cpu.rip != block.start {
-        return Err(Refused::Elsewhere);
-    }
-    if cpu.flags.any(Flags::TF) {
-        return Err(Refused::SingleStep);
-    }
-    let input = |input: Input| match input {
-        Input::Reg(reg) => cpu.reg(reg),
-        Input::Flags => u64::from(cpu.flags.bits()),
-        Input::FsBase => cpu.fs_base,
-        Input::GsBase => cpu.gs_base,
-    };
-    let mut now = *cpu;
-    for (done, step) in block.steps.iter().enumerate() {
-        let mut changed = false;
-        for k in step.range() {
-            machine.compute(k, input)?;
-            let at = usize::try_from(k).map_err(|_| BROKEN)?;
-            let effect = block.effect(at).ok_or(BROKEN)?;
-            let Some(value) = perform(&machine, bus, effect)? else {
-                return Ok(Ran { steps: done, cpu: now, left: true, rewritten: false });
-            };
-            machine.loaded(k, value)?;
-            if let Effect::Store { width, addr, value: _ } = effect {
-                changed = overlaps(block, machine.value(addr)?, width) || rewritten(bus);
+    ///
+    /// 篩型で絞らない: 値はどの値でも
+    #[flux_rs::spec(fn<B, V>(&mut B, Effect, &V) -> Result<Done, Refused>)]
+    fn perform<B: Bus<Addr64>, V: Values>(bus: &mut B, effect: Effect, values: &V) -> Result<Done, Refused> {
+        let mut bytes = [0u8; 8];
+        Ok(match effect {
+            Effect::Load { width, addr } => {
+                let out = bytes.get_mut(..usize::from(width.bytes())).ok_or(BROKEN)?;
+                let Some(addr) = reach(values.word(addr)?, width.bytes()) else { return Ok(Done::Left) };
+                match bus.load(addr, out) {
+                    Ok(()) => Done::Word(u64::from_le_bytes(bytes)),
+                    Err(_) => Done::Left,
+                }
             }
-        }
-        machine.compute(step.range().end, input)?;
-        now = cpu_after(&machine, cpu, step.after())?;
-        if let Some(lazy) = step.lazy() {
-            let prior = u32::try_from(machine.value(lazy.prior)?).map_err(|_| BROKEN)?;
-            if lazy.op.apply(machine.value(lazy.a)?, machine.value(lazy.b)?, prior) != now.flags.bits() {
-                return Err(Refused::Lazy);
+            Effect::Store { width, addr, value: stored } => {
+                bytes = values.word(stored)?.to_le_bytes();
+                let data = bytes.get(..usize::from(width.bytes())).ok_or(BROKEN)?;
+                let Some(addr) = reach(values.word(addr)?, width.bytes()) else { return Ok(Done::Left) };
+                match bus.store(addr, data) {
+                    Ok(()) => Done::Wrote(addr.get(), u64::from(width.bytes())),
+                    Err(_) => Done::Left,
+                }
             }
-        }
-        if changed {
-            return Ok(Ran { steps: done.saturating_add(1), cpu: now, left: false, rewritten: true });
-        }
+            Effect::LoadVector { addr } => {
+                let mut bytes = [0u8; 16];
+                let Some(addr) = reach(values.word(addr)?, 16) else { return Ok(Done::Left) };
+                match bus.load(addr, &mut bytes) {
+                    Ok(()) => Done::Vector(u128::from_le_bytes(bytes)),
+                    Err(_) => Done::Left,
+                }
+            }
+            Effect::StoreVector { addr, value } => {
+                let bytes = values.vector(value)?.to_le_bytes();
+                let Some(addr) = reach(values.word(addr)?, 16) else { return Ok(Done::Left) };
+                match bus.store(addr, &bytes) {
+                    Ok(()) => Done::Wrote(addr.get(), 16),
+                    Err(_) => Done::Left,
+                }
+            }
+            Effect::Leave { when } => {
+                if values.word(when)? == 0 {
+                    Done::Word(0)
+                } else {
+                    Done::Left
+                }
+            }
+        })
     }
-    Ok(Ran { steps: block.steps.len(), cpu: now, left: false, rewritten: false })
+
+    ///
+    /// 篩型で絞らない: 値はどの値でも
+    #[flux_rs::spec(fn<V>(&Cpu, State, &V) -> Result<Cpu, Refused>)]
+    fn after<V: Values>(entry: &Cpu, state: State, values: &V) -> Result<Cpu, Refused> {
+        let mut cpu = *entry;
+        for (reg, new) in Reg::ALL.into_iter().zip(state.regs) {
+            cpu.set_reg(reg, values.word(new)?);
+        }
+        for (xmm, new) in XmmReg::ALL.into_iter().zip(state.xmm) {
+            cpu.set_xmm(xmm, values.vector(new)?);
+        }
+        cpu.flags = Flags::from_bits(u32::try_from(values.word(state.flags)?).map_err(|_| BROKEN)?);
+        cpu.rip = values.word(state.rip)?;
+        Ok(cpu)
+    }
+
+    ///
+    /// 篩型で絞らない: ビットの並びはどの値でも
+    #[flux_rs::spec(fn(&Cpu) -> u64)]
+    fn flags(cpu: &Cpu) -> u64 {
+        u64::from(cpu.flags.bits())
+    }
 }
