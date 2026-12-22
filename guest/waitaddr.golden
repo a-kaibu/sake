@@ -45,22 +45,6 @@ wake.one.null returned=0x00000000 error=0x00001234
 wake.all.null returned=0x00000000 error=0x00001234
 wake.one.unmapped returned=0x00000000 error=0x00001234
 wake.not_kept returned=0x00000000 error=0x000005b4
-fault.size=0x00000001
-fault.address escaped=0x00000001 code=0xc0000005 params=0x00000002 kind=0x00000000 address=0x00000000
-fault.compare escaped=0x00000001 code=0xc0000005 params=0x00000002 kind=0x00000000 address=0x00000000
-fault.both escaped=0x00000001 code=0xc0000005 params=0x00000002 kind=0x00000000 address=0x00000010
-fault.size=0x00000002
-fault.address escaped=0x00000001 code=0xc0000005 params=0x00000002 kind=0x00000000 address=0x00000000
-fault.compare escaped=0x00000001 code=0xc0000005 params=0x00000002 kind=0x00000000 address=0x00000000
-fault.both escaped=0x00000001 code=0xc0000005 params=0x00000002 kind=0x00000000 address=0x00000010
-fault.size=0x00000004
-fault.address escaped=0x00000001 code=0xc0000005 params=0x00000002 kind=0x00000000 address=0x00000000
-fault.compare escaped=0x00000001 code=0xc0000005 params=0x00000002 kind=0x00000000 address=0x00000000
-fault.both escaped=0x00000001 code=0xc0000005 params=0x00000002 kind=0x00000000 address=0x00000010
-fault.size=0x00000008
-fault.address escaped=0x00000001 code=0xc0000005 params=0x00000002 kind=0x00000000 address=0x00000000
-fault.compare escaped=0x00000001 code=0xc0000005 params=0x00000002 kind=0x00000000 address=0x00000000
-fault.both escaped=0x00000001 code=0xc0000005 params=0x00000002 kind=0x00000000 address=0x00000010
 changed.asleep=0x00000102
 changed.woken waited=0x00000000 code=0x00000001 error=0x00001234
 same.woken waited=0x00000000 code=0x00000001 error=0x00001234
@@ -83,4 +67,6 @@ near.c waited=0x00000000 code=0x00000001 error=0x00001234
 late.a waited=0x00000000 code=0x00000000 error=0x000005b4
 late.b waited=0x00000000 code=0x00000001 error=0x00001234
 late.order=ab
+fault.address escaped=0x00000001 code=0xc0000005 params=0x00000002 kind=0x00000000 address=0x00000000
+fault.compare escaped=0x00000001 code=0xc0000005 params=0x00000002 kind=0x00000000 address=0x00000000
 waitaddr: end

@@ -149,30 +149,24 @@ static void raised(const char *name, void (*body)(void)) {
     put("\r\n");
 }
 
-static DWORD fault_size;
-
 static void null_address(void) {
-    wait_on(NULL, compare, fault_size, 0);
+    wait_on(NULL, compare, 8, 0);
 }
 
 static void null_compare(void) {
-    wait_on(watched, NULL, fault_size, 0);
+    wait_on(watched, NULL, 4, 0);
 }
 
-static void null_both(void) {
-    wait_on((void *)16, (void *)32, fault_size, 0);
-}
-
+/*
+ * Windows は待つスレッドの列に加わってから値を読むので、読めずに抜けると、消えたスタックの記録が番地の列に残る。
+ * 同じ列 (番地 32 バイトごと) を後で使う呼び出しは終わらないことがあるので、列の違う番地で一度ずつ、最後に呼ぶ。
+ */
 static void faults(void) {
-    for (fault_size = 1; fault_size <= 8; fault_size *= 2) {
-        line("fault.size", fault_size);
-        raised("fault.address", null_address);
-        raised("fault.compare", null_compare);
-        raised("fault.both", null_both);
-    }
+    raised("fault.address", null_address);
+    raised("fault.compare", null_compare);
 }
 
-/* 待つスレッド。`waits` は引数の名前から引く。 */
+/* 待つスレッド。*/
 typedef struct {
     char name;
     unsigned char *address;
@@ -328,8 +322,8 @@ void entry(void) {
     one_size("eight", 8);
     refused();
     wake_nobody();
-    faults();
     threads();
+    faults();
     put("waitaddr: end\r\n");
     ExitProcess(42);
 }
