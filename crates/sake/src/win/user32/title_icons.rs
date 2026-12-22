@@ -51,7 +51,7 @@ impl TitleIcons {
     /// 小さいアイコンを作る元 (作らないなら 0)。
     ///
     /// # 契約
-    /// - 後: 小さいアイコンが無ければ大きいアイコン、あれば 0 @kani(user_title_icons)
+    /// - 後: 小さいアイコンが無ければ大きいアイコン、あれば 0 @kani(user_icon_replaced)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (選ぶだけ)
     #[flux_rs::spec(fn(Self) -> u32)]
@@ -63,7 +63,7 @@ impl TitleIcons {
     ///
     /// # 契約
     /// - 拒む: ICON_SMALL・ICON_BIG・ICON_SMALL2 の他の種類なら `None`
-    /// - 後: 種類のアイコン。ICON_SMALL2 は小さいアイコンか、無ければ作ったもの @kani(user_title_icons) @test(sake::guests bigicon::the_default_host_matches_windows)
+    /// - 後: 種類のアイコン。ICON_SMALL2 は小さいアイコンか、無ければ作ったもの @kani(user_icon_answers) @kani(user_icon_replaced) @test(sake::guests bigicon::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 種類はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(Self, u32) -> Option<u32>)]
@@ -79,7 +79,7 @@ impl TitleIcons {
     /// `slot` を `icon` に替える。
     ///
     /// # 契約
-    /// - 後: 前のアイコンと、替えた後のものと、小さいアイコンを作り直すか。作り直すのは作る元があって、大きいアイコンが別のものになったか、小さいアイコンを NULL にした (前から無くても) とき。作り直さなければ、元がある間は前に作ったものを持ち続け、無ければ持たない @kani(user_title_icons)
+    /// - 後: 前のアイコンと、替えた後のものと、小さいアイコンを作り直すか。作り直すのは作る元があって、大きいアイコンが別のものになったか、小さいアイコンを NULL にした (前から無くても) とき。作り直さなければ、元がある間は前に作ったものを持ち続け、無ければ持たない @kani(user_icon_replaced)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (選ぶだけ)
     #[flux_rs::spec(fn(Self, Slot, u32) -> (u32, Self, bool))]
@@ -98,7 +98,7 @@ impl TitleIcons {
     /// 元から作ったアイコンを持たせる。
     ///
     /// # 契約
-    /// - 後: 作ったアイコンが `made`、他は同じ @kani(user_title_icons)
+    /// - 後: 作ったアイコンが `made`、他は同じ @kani(user_icon_replaced)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
     #[flux_rs::spec(fn(Self, u32) -> Self)]

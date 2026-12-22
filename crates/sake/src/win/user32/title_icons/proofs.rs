@@ -4,7 +4,7 @@
 /// 無ければ大きいアイコンから作ったもの (大きいものも無ければ 0)。同じ大きいアイコンに替えても作り直さない。
 #[kani::proof]
 #[kani::unwind(3)]
-fn user_title_icons() {
+fn user_icon_replaced() {
     use crate::win::user32::title_icons::{Slot, TitleIcons};
     let mut icons = TitleIcons::default();
     let mut slots = [0, 0];
@@ -30,8 +30,22 @@ fn user_title_icons() {
             assert!(small == before.answer(2) && small != Some(0));
         }
     }
-    let kind: u32 = kani::any();
-    assert_eq!(icons.answer(kind).is_some(), kind <= 2);
+}
+
+/// WM_GETICON の答え: ICON_SMALL・ICON_BIG・ICON_SMALL2 だけに答え、大きいアイコンだけを替えたウィンドウの ICON_SMALL2 は作ったアイコン。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_icon_answers() {
+    use crate::win::user32::title_icons::{Slot, TitleIcons};
+    let (big, small, made, kind): (u32, u32, u32, u32) = kani::any();
+    let icons = TitleIcons::default().replaced(Slot::Big, big).1.replaced(Slot::Small, small).1.with_made(made);
+    let expected = match kind {
+        0 => Some(small),
+        1 => Some(big),
+        2 => Some(if small == 0 { made } else { small }),
+        _ => None,
+    };
+    assert_eq!(icons.answer(kind), expected);
 }
 
 /// 見えるウィンドウで通るのは、小さいアイコンの無いウィンドウの大きいアイコンを NULL でないものへ替えるときだけ。

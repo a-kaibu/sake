@@ -66,6 +66,9 @@ impl Windows {
             return Ok(Some(self.core.image_base));
         }
         let stem = module_stem(&wanted).to_owned();
+        if !self.beside_exe(&wanted) && self.kernel32.present(&stem) {
+            return self.table_handle(env, &stem);
+        }
         if !self.beside_exe(&wanted) && (served(&stem) || self.kernel32.table_modules.contains_key(&stem)) {
             // 読み込んだ後に全て放した表の DLL は、読み込んでいない。
             if self.kernel32.table_modules.contains_key(&stem) {

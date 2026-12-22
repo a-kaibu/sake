@@ -59,6 +59,7 @@ pub use self::timers::{TIMER_MAXIMUM, TIMER_MINIMUM, Timer};
 mod queue;
 mod changes;
 pub(crate) mod msgwait;
+pub(crate) mod waited;
 pub(crate) mod filter;
 pub(crate) mod ghosting;
 mod shown;
@@ -98,6 +99,7 @@ mod richedit;
 pub(in crate::win) mod page;
 mod title_icons;
 mod uncover;
+mod refresh;
 pub use self::class::class_key;
 pub use self::message::{Filter, Message, Target, TickCount};
 pub use crate::win::encoding::Encoding;
@@ -342,6 +344,8 @@ pub struct User {
     pages: page::Pages,
     /// PeekMessageA の「列が空」の印を立てたスレッド ([`peek`])。
     quiet: peek::Quiet,
+    /// 済ませた画面の書き換え ([`refresh`])。
+    refresh: refresh::Refresh,
     next_atom: u16,
     next_hwnd: u32,
     next_thread_timer: u32,

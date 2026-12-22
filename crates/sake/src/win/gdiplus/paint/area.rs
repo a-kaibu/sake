@@ -9,7 +9,7 @@ use sake_cpu::alu::low32;
 
 use crate::win::division::{ceil_div, floor_div};
 use crate::win::gdiplus::graphics::page::first_pixel;
-use crate::win::gdiplus::real::Real;
+use crate::win::real::Real;
 
 /// 受け取る大きさの最大 (2^30)。
 const MOST: Real = Real::from_bits(0x4e80_0000);

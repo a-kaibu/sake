@@ -564,6 +564,13 @@ about = "ウィンドウの持つ DCのゲスト (`guest/owndc.c`)。"
 golden = true
 
 [[guest]]
+name = "keptdc"
+about = "返さずに持ち続けた DC への描画が画面に出るかを実機で測るゲスト (`guest/keptdc.c`)。"
+golden = true
+own = true
+measured_only = true
+
+[[guest]]
 name = "keyboard"
 about = "キーボードの配列のゲスト (`guest/keyboard.c`)。"
 golden = true
@@ -939,6 +946,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "heapcompact"
+about = "HeapCompact (空いた範囲の長さ・旗・ブロックの中身・最後のエラー) を確かめるゲスト (`guest/heapcompact.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "heapcreate"
 about = "作ったヒープ (HeapCreate・HeapDestroy) を確かめるゲスト (`guest/heapcreate.c`)。"
 golden = true
@@ -1130,6 +1143,18 @@ codepage = 1252
 [[guest]]
 name = "suspended"
 about = "止めて作るスレッドのゲスト (`guest/suspended.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "threadflags"
+about = "CreateThread の作成のフラグとスタックの大きさのゲスト (`guest/threadflags.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "threadstack"
+about = "CreateThread のスタックの大きさと実行ファイルのヘッダの大きさのゲスト (`guest/threadstack.c`)。"
 golden = true
 codepage = 1252
 
@@ -2402,6 +2427,70 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "formmenu"
+about = "メニューの項目の全ての欄 (種類・状態・番号・サブメニュー) を InsertMenuItemA で足し、RemoveMenu・DestroyMenu で外して壊すゲスト (`guest/formmenu.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "formbar"
+about = "隠れたフォームのメニューの行の項目を足し引きし、付けたままのメニューを壊して作り直すゲスト (`guest/formbar.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "vclform"
+about = "WM_NCCREATE の中で SetMenu と GetSystemMenu を呼び、空のメニューを差し替える VCL のフォームのゲスト (`guest/vclform.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "caret"
+about = "文字の挿入点を作り、動かし、壊すゲスト (`guest/caret.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "editchild"
+about = '''隠れたウィンドウの上の入力欄 (CreateWindowExA の "edit" の子) の手続き・文字・使えるか・見えるか・破棄のメッセージを書くゲスト (`guest/editchild.c`、体験版 4025)。'''
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "ddstack"
+about = "EnumDisplayModes の呼び返しの入口の下に残るスタックの語が、書いていない dmSize として成り立つかを書くゲスト (`guest/ddstack.c`、体験版 4025)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "writethru"
+about = "CreateFileA の FILE_FLAG_WRITE_THROUGH で作り、書き、読み直すゲスト (`guest/writethru.c`、体験版 4025)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "filelock"
+about = "ファイルの範囲の錠 (LockFile・UnlockFile) と、錠と読み書き・CopyFileA・SetEndOfFile の関係、FlushFileBuffers のゲスト (`guest/filelock.c`、体験版 4025)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dsguid"
+about = "DirectSoundCreate・DirectSoundCreate8・IDirectSound::Initialize に渡す装置の GUID の行列のゲスト (`guest/dsguid.c`、体験版 4025)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "imestatus"
+about = "IME の開閉・変換の状態・変換中の文字のフォントの答えと WM_IME_NOTIFY を書くゲスト (`guest/imestatus.c`、体験版 4025)。日本語版 Windows 実機 (808) の出力は guest/imestatus.ja-golden (CI の Windows は IME の無い 1252)。"
+exit = 42
+
+[[guest]]
 name = "sortkey932"
 about = "932 の ASCII でない文字の並べ方の主の重みを書くゲスト (`guest/sortkey932.c`)。 日本語の Windows 実機 (808) の出力 guest/sortkey932.txt が sake の表になる (CI の Windows は 1252 の英語なので golden を持たない)。"
 
@@ -2474,6 +2563,12 @@ golden = true
 name = "otherwin"
 about = "別のスレッドのウィンドウへの SetWindowPos・SetForegroundWindow・SetWindowTextA・GetDC を確かめるゲスト (`guest/otherwin.c`、体験版 a3fd)。"
 golden = true
+
+[[guest]]
+name = "othertext"
+about = "別のスレッドのウィンドウの題名を GetWindowTextA・GetWindowTextLengthA で読むゲスト (`guest/othertext.c`、体験版 a3fd)。"
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "notify"
@@ -3321,31 +3416,6 @@ about = "comctl32 の画像の並び (ImageList_Read・ImageList_GetIconSize・I
 golden = true
 
 [[guest]]
-name = "childwin"
-about = "自分の重なるウィンドウの隠れた子の作成・断られた作成・破棄のゲスト (`guest/childwin.c`、体験版 7766)。"
-golden = true
-
-[[guest]]
-name = "childdlg"
-about = "隠れたダイアログの中のゲストのクラスの子を見せて壊すゲスト (`guest/childdlg.c`、体験版 2061)。"
-golden = true
-
-[[guest]]
-name = "formsys"
-about = "大きさを変える枠の無いフォームのシステムメニューの項目のゲスト (`guest/formsys.c`、体験版 b502・9ecf)。"
-golden = true
-
-[[guest]]
-name = "childlate"
-about = "見えるウィンドウの中の隠れた子の作成・並べ替え・破棄のゲスト (`guest/childlate.c`、体験版 9ecf)。"
-golden = true
-
-[[guest]]
-name = "childshow"
-about = "見えるウィンドウの中の子を見せる・隠す・見せたまま作る・見えるまま壊すゲスト (`guest/childshow.c`、体験版 7766)。"
-golden = true
-
-[[guest]]
 name = "findfilew"
 about = "UTF-16 の名前のファイルの検索 (FindFirstFileW・FindNextFileW) を確かめるゲスト (`guest/findfilew.c`、体験版 9ecf)。"
 golden = true
@@ -3418,6 +3488,11 @@ about = "GetGlyphOutlineW の形を体験版の大きさと高さ 12 の CP932 �
 golden = true
 codepage = 1252
 behaviors = "none"
+
+[[guest]]
+name = "glyphchar"
+about = "GetGlyphOutlineA の文字の引数の読み方 (先のバイトでない上のバイト・上の 16 ビット・CP932 に無い並び・面に無い字) を日本語版 Windows (932) と比べるゲスト (`guest/glyphchar.c`、体験版 7766)。"
+exit = 42
 
 [[guest]]
 name = "glyphdense"
@@ -3527,6 +3602,31 @@ codepage = 1252
 [[guest]]
 name = "childseen"
 about = "見えるウィンドウの中の見える子の作成・表示・大きさ・破棄のゲスト (`guest/childseen.c`、体験版 2061)。"
+golden = true
+
+[[guest]]
+name = "childwin"
+about = "自分の重なるウィンドウの隠れた子の作成・断られた作成・破棄のゲスト (`guest/childwin.c`、体験版 7766)。"
+golden = true
+
+[[guest]]
+name = "childdlg"
+about = "隠れたダイアログの中のゲストのクラスの子を見せて壊すゲスト (`guest/childdlg.c`、体験版 2061)。"
+golden = true
+
+[[guest]]
+name = "formsys"
+about = "大きさを変える枠の無いフォームのシステムメニューの項目のゲスト (`guest/formsys.c`、体験版 b502・9ecf)。"
+golden = true
+
+[[guest]]
+name = "childlate"
+about = "見えるウィンドウの中の隠れた子の作成・並べ替え・破棄のゲスト (`guest/childlate.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
+name = "childshow"
+about = "見えるウィンドウの中の子を見せる・隠す・見せたまま作る・見えるまま壊すゲスト (`guest/childshow.c`、体験版 7766)。"
 golden = true
 
 [[guest]]
@@ -3759,6 +3859,11 @@ about = "DirectSoundCreate の一次バッファの、協調レベルごとの S
 golden = true
 
 [[guest]]
+name = "dsodd"
+about = "長さがフレームの倍数でない二次バッファの GetCaps・Lock・位置・再生を確かめるゲスト (`guest/dsodd.c`、体験版 a3fd)。"
+golden = true
+
+[[guest]]
 name = "oncemenutext"
 about = "メニューを作って変える関数がプロセスで最初の GetSystemMetrics の準備を済ませないことを確かめるゲスト (`guest/oncemenutext.c`、体験版 a3fd)。"
 golden = true
@@ -3766,6 +3871,12 @@ golden = true
 [[guest]]
 name = "comgraph"
 about = "CoCreateInstance で作る DirectShow のフィルタグラフ (IID・文脈・参照の数・ポインタの同じか・最後のエラー) のゲスト (`guest/comgraph.c`、体験版 0b71)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "graphmidi"
+about = "DirectShow のフィルタグラフで MIDI のファイルを鳴らすゲスト (`guest/graphmidi.c`)。照会・RenderFile・再生・一時停止・停止・終わりの待ち・音量と、待つ間のメッセージ。"
 golden = true
 codepage = 1252
 
@@ -3946,6 +4057,15 @@ golden = true
 name = "d3d7halcopy"
 about = "Direct3D 7 の HAL と RGB の装置で、同じ大きさのテクスチャを四角で描画先へ写すゲスト (`guest/d3d7halcopy.c`、体験版 9ecf)。"
 golden = true
+
+[[guest]]
+name = "exportsd2d"
+about = "d2d1.dll が export する名前を全て書くゲスト (`guest/exportsd2d.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
+tests = "exports"
 
 [[guest]]
 name = "exportsdi"
@@ -4263,65 +4383,109 @@ golden = true
 behaviors = "paced"
 
 [[guest]]
-name = "formmenu"
-about = "メニューの項目の全ての欄 (種類・状態・番号・サブメニュー) を InsertMenuItemA で足し、RemoveMenu・DestroyMenu で外して壊すゲスト (`guest/formmenu.c`、体験版 9ecf)。"
+name = "d2dload"
+about = "d2d1.dll を名前だけで読み込み、放し、読み込み直したときの最後のエラーと、名前で引く関数のゲスト (`guest/d2dload.c`)。"
+golden = true
+
+[[guest]]
+name = "d2dmath"
+about = "d2d1.dll の行列・三角関数・ベクトルの長さ・色空間の関数の結果のビットのゲスト (`guest/d2dmath.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "d2dnull"
+about = "d2d1.dll の行列・三角関数・色空間の関数へ NULL の番地を渡すゲスト (`guest/d2dnull.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "localealt"
+about = "並べ方だけが違う地域の名前の列挙 (EnumSystemLocalesEx の LOCALE_ALTERNATE_SORTS) を確かめるゲスト (`guest/localealt.c`)。"
 golden = true
 codepage = 1252
 
 [[guest]]
-name = "formbar"
-about = "隠れたフォームのメニューの行の項目を足し引きし、付けたままのメニューを壊して作り直すゲスト (`guest/formbar.c`、体験版 9ecf)。"
+name = "dwfactory"
+about = "DirectWrite の工場の作り方・照会・参照の数・IIDのゲスト (`guest/dwfactory.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwowner"
+about = "DirectWrite の形式・描画の設定・数字の置き換えと工場の参照のゲスト (`guest/dwowner.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwmods"
+about = "dwrite.dll と一緒に読み込まれる DLL とそのパスのゲスト (`guest/dwmods.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwfirst"
+about = "DirectWrite のプロセスで初めての投げる失敗・作る呼び出しが最後のエラーを 0 にする順のゲスト (`guest/dwfirst.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwfirstloc"
+about = "DirectWrite の地域の名前の誤りが最初のときの最後のエラーのゲスト (`guest/dwfirstloc.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwfirstmon"
+about = "DirectWrite の画面の描画の設定が最初のときの最後のエラーのゲスト (`guest/dwfirstmon.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwformat"
+about = "DirectWrite のテキストの形式の作る・据える・読む答えの行列のゲスト (`guest/dwformat.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwlocale"
+about = "DirectWrite の数字の置き換えと形式の地域の名前の答えの行列のゲスト (`guest/dwlocale.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwparams"
+about = "DirectWrite の描画の設定と数字の置き換えの答えの行列のゲスト (`guest/dwparams.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "loaddw"
+about = "loaddx43 を dwrite.dll から先に行うゲスト (`guest/loaddw.c`)。"
 golden = true
 codepage = 1252
 
 [[guest]]
-name = "vclform"
-about = "WM_NCCREATE の中で SetMenu と GetSystemMenu を呼び、空のメニューを差し替える VCL のフォームのゲスト (`guest/vclform.c`、体験版 9ecf)。"
+name = "loaddwu"
+about = "loaddw を user32 と gdi32 を import して行うゲスト (`guest/loaddwu.c`)。"
 golden = true
 codepage = 1252
 
 [[guest]]
-name = "caret"
-about = "文字の挿入点を作り、動かし、壊すゲスト (`guest/caret.c`、体験版 9ecf)。"
+name = "exportsdw"
+about = "dwrite.dll が export する名前を全て書くゲスト (`guest/exportsdw.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
 golden = true
+own = true
+measured_only = true
 codepage = 1252
-
-[[guest]]
-name = "editchild"
-about = '''隠れたウィンドウの上の入力欄 (CreateWindowExA の "edit" の子) の手続き・文字・使えるか・見えるか・破棄のメッセージを書くゲスト (`guest/editchild.c`、体験版 4025)。'''
-golden = true
-exit = 42
-codepage = 1252
-
-[[guest]]
-name = "ddstack"
-about = "EnumDisplayModes の呼び返しの入口の下に残るスタックの語が、書いていない dmSize として成り立つかを書くゲスト (`guest/ddstack.c`、体験版 4025)。"
-golden = true
-exit = 42
-codepage = 1252
-
-[[guest]]
-name = "writethru"
-about = "CreateFileA の FILE_FLAG_WRITE_THROUGH で作り、書き、読み直すゲスト (`guest/writethru.c`、体験版 4025)。"
-golden = true
-exit = 42
-codepage = 1252
-
-[[guest]]
-name = "filelock"
-about = "ファイルの範囲の錠 (LockFile・UnlockFile) と、錠と読み書き・CopyFileA・SetEndOfFile の関係、FlushFileBuffers のゲスト (`guest/filelock.c`、体験版 4025)。"
-golden = true
-exit = 42
-codepage = 1252
-
-[[guest]]
-name = "dsguid"
-about = "DirectSoundCreate・DirectSoundCreate8・IDirectSound::Initialize に渡す装置の GUID の行列のゲスト (`guest/dsguid.c`、体験版 4025)。"
-golden = true
-exit = 42
-codepage = 1252
-
-[[guest]]
-name = "imestatus"
-about = "IME の開閉・変換の状態・変換中の文字のフォントの答えと WM_IME_NOTIFY を書くゲスト (`guest/imestatus.c`、体験版 4025)。日本語版 Windows 実機 (808) の出力は guest/imestatus.ja-golden (CI の Windows は IME の無い 1252)。"
-exit = 42
