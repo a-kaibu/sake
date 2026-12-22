@@ -191,6 +191,18 @@ fn kani_once(repo: &Repo, ci: &str, report: &mut Report) {
     if driver.matches("\"cargo\", \"kani\"").count() != 1 || !driver.contains(KANI_CALL) || driver.contains("\"--harness\"") {
         report.add(KANI_PY, 1, "cargo kani を crate ごとに一度だけ、証明を選ばずに呼んでいない (証明ごとに呼ぶと、そのたびに crate 全体をコンパイルし直す)");
     }
+    for (path, text) in repo.under("crates/", ".rs").filter(|(path, _)| path.ends_with("/proofs.rs") || path.contains("/proofs/")) {
+        for (at, line) in text.lines().enumerate() {
+            if line.contains("map(|_|") && line.contains(".collect()") {
+                report.add(path, at.saturating_add(1), "証明の任意の値を Vec に集めている (長さが定数として伝わらず、繰り返しが展開の上限まで広がる。配列に選んで切れ端を渡す)");
+            }
+        }
+    }
+}
+
+/// 自己試験: 証明の任意の値を Vec に集める。
+fn kani_collected(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/shlwapi/path/proofs.rs", "fn any_text(len: usize) -> Vec<u16> { (0..len).map(|_| kani::any()).collect() }");
 }
 
 /// 自己試験: rust-cache より前に kikizake を target/ の下へ置く。
@@ -302,7 +314,7 @@ fn kani_picked(repo: &mut Repo) {
 pub(crate) const RULE: Rule = Rule {
     id: "ci-queue",
     kind: crate::Kind::Structure,
-    about: "CI の待ち行列を詰まらせない: PR の新しい push と閉じた PR は実行中の run を取り消し (組は PR の番号で分け、main の push は実行中を止めず、待っている古い run だけを置き換える)、closed の run と取り消された run ではジョブを始めず、下書きの PR では早い検査だけを走らせて下書きを外したときに全てを走らせ、配布の実行ファイルがある道具はソースから作らず、PR ごとの変異試験は一つのジョブ (30 件まで) で残りは夜間が変異の数から決めた shard で当て、変異試験の増分ビルドは rust-cache に上書きされない形で渡し、Windows のジョブはツールチェーン・cargo のキャッシュ・一時ファイルを D: に置き、Kani の証明は crate ごとに一度のコンパイルで全て解き、rust-cache は target/ の下を使う前に戻し、PR がこぞって足す台帳は名前の順に並べる",
+    about: "CI の待ち行列を詰まらせない: PR の新しい push と閉じた PR は実行中の run を取り消し (組は PR の番号で分け、main の push は実行中を止めず、待っている古い run だけを置き換える)、closed の run と取り消された run ではジョブを始めず、下書きの PR では早い検査だけを走らせて下書きを外したときに全てを走らせ、配布の実行ファイルがある道具はソースから作らず、PR ごとの変異試験は一つのジョブ (30 件まで) で残りは夜間が変異の数から決めた shard で当て、変異試験の増分ビルドは rust-cache に上書きされない形で渡し、Windows のジョブはツールチェーン・cargo のキャッシュ・一時ファイルを D: に置き、Kani の証明は crate ごとに一度のコンパイルで全て解き (任意の値は Vec に集めず配列に選ぶ)、rust-cache は target/ の下を使う前に戻し、PR がこぞって足す台帳は名前の順に並べる",
     check: ci_queue,
-    breaks: &[ledgers_unordered, checkout_before_cache, no_closed, no_ready, heavy_on_draft, light_skipped, tool_from_source, no_cancel, ref_group, main_per_commit, open_job, always_job, fixed_shards, sharded_pr, env_incremental, script_incremental, temp_on_c, kani_per_proof, kani_unrun, kani_unchecked, kani_picked],
+    breaks: &[ledgers_unordered, checkout_before_cache, no_closed, no_ready, heavy_on_draft, light_skipped, tool_from_source, no_cancel, ref_group, main_per_commit, open_job, always_job, fixed_shards, sharded_pr, env_incremental, script_incremental, temp_on_c, kani_per_proof, kani_unrun, kani_unchecked, kani_picked, kani_collected],
 };

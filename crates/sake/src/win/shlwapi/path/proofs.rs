@@ -51,15 +51,18 @@ fn never_panics(op: Op) {
         kani::assume(wide || raw <= 0xFF);
         raw
     };
-    // 長さは決まった値ごとに確かめる (記号の長さでは、繰り返しを長さで止められず展開の上限まで広がる)。
+    // 単位は配列に一度だけ選び、長さごとにその先頭を見る (どの長さの性質も先頭の単位だけで決まるので、範囲は長さごとに
+    // 選ぶのと同じ)。長さは決まった値ごとに確かめる。`Vec` に集めた列や記号の長さでは、長さが定数として伝わらず、
+    // 繰り返しが展開の上限まで広がる。
+    let units: [u16; 3] = [unit(), unit(), unit()];
+    let ext_units: [u16; 2] = [unit(), unit()];
     for len in 0..=3usize {
         // 拡張子を読むのは PathAddExtension と PathRenameExtension だけ (他の働きは空の拡張子で同じ)。
         let longest_ext = if matches!(op, Op::AddExtension | Op::RenameExtension) { 2 } else { 0 };
         for ext_len in 0..=longest_ext {
-            let text: Vec<u16> = (0..len).map(|_| unit()).collect();
-            let ext: Vec<u16> = (0..ext_len).map(|_| unit()).collect();
-            let mut buffer = Buffer::new(&text);
-            let answer = apply(form, op, &text, &ext, &mut buffer);
+            let (text, ext) = (&units[..len], &ext_units[..ext_len]);
+            let mut buffer = Buffer::new(text);
+            let answer = apply(form, op, text, ext, &mut buffer);
             if let Answer::Place(Some(place)) = answer {
                 // PathAddBackslash は足した `\` の後ろの終わりの 0 を指す (長さ + 1 まで)。
                 assert!(place <= text.len() + usize::from(op == Op::AddBackslash));
@@ -75,168 +78,168 @@ fn never_panics(op: Op) {
 
 /// [`never_panics`] を PathRemoveFileSpec の規則に。
 #[kani::proof]
-#[kani::unwind(10)]
+#[kani::unwind(5)]
 fn path_remove_file_spec_never_panics() {
     never_panics(Op::RemoveFileSpec);
 }
 
 /// [`never_panics`] を PathFindFileName の規則に。
 #[kani::proof]
-#[kani::unwind(10)]
+#[kani::unwind(5)]
 fn path_find_file_name_never_panics() {
     never_panics(Op::FindFileName);
 }
 
 /// [`never_panics`] を PathFindExtension の規則に。
 #[kani::proof]
-#[kani::unwind(10)]
+#[kani::unwind(5)]
 fn path_find_extension_never_panics() {
     never_panics(Op::FindExtension);
 }
 
 /// [`never_panics`] を PathRemoveBackslash の規則に。
 #[kani::proof]
-#[kani::unwind(10)]
+#[kani::unwind(5)]
 fn path_remove_backslash_never_panics() {
     never_panics(Op::RemoveBackslash);
 }
 
 /// [`never_panics`] を PathAddBackslash の規則に。
 #[kani::proof]
-#[kani::unwind(10)]
+#[kani::unwind(5)]
 fn path_add_backslash_never_panics() {
     never_panics(Op::AddBackslash);
 }
 
 /// [`never_panics`] を PathStripPath の規則に。
 #[kani::proof]
-#[kani::unwind(10)]
+#[kani::unwind(5)]
 fn path_strip_path_never_panics() {
     never_panics(Op::StripPath);
 }
 
 /// [`never_panics`] を PathIsRelative の規則に。
 #[kani::proof]
-#[kani::unwind(10)]
+#[kani::unwind(5)]
 fn path_is_relative_never_panics() {
     never_panics(Op::IsRelative);
 }
 
 /// [`never_panics`] を PathIsUnc の規則に。
 #[kani::proof]
-#[kani::unwind(10)]
+#[kani::unwind(5)]
 fn path_is_unc_never_panics() {
     never_panics(Op::IsUnc);
 }
 
 /// [`never_panics`] を PathIsRoot の規則に。
 #[kani::proof]
-#[kani::unwind(10)]
+#[kani::unwind(5)]
 fn path_is_root_never_panics() {
     never_panics(Op::IsRoot);
 }
 
 /// [`never_panics`] を PathStripToRoot の規則に。
 #[kani::proof]
-#[kani::unwind(10)]
+#[kani::unwind(5)]
 fn path_strip_to_root_never_panics() {
     never_panics(Op::StripToRoot);
 }
 
 /// [`never_panics`] を PathSkipRoot の規則に。
 #[kani::proof]
-#[kani::unwind(10)]
+#[kani::unwind(5)]
 fn path_skip_root_never_panics() {
     never_panics(Op::SkipRoot);
 }
 
 /// [`never_panics`] を PathFindNextComponent の規則に。
 #[kani::proof]
-#[kani::unwind(10)]
+#[kani::unwind(5)]
 fn path_find_next_component_never_panics() {
     never_panics(Op::FindNextComponent);
 }
 
 /// [`never_panics`] を PathGetDriveNumber の規則に。
 #[kani::proof]
-#[kani::unwind(10)]
+#[kani::unwind(5)]
 fn path_get_drive_number_never_panics() {
     never_panics(Op::GetDriveNumber);
 }
 
 /// [`never_panics`] を PathRemoveExtension の規則に。
 #[kani::proof]
-#[kani::unwind(10)]
+#[kani::unwind(5)]
 fn path_remove_extension_never_panics() {
     never_panics(Op::RemoveExtension);
 }
 
 /// [`never_panics`] を PathUnquoteSpaces の規則に。
 #[kani::proof]
-#[kani::unwind(10)]
+#[kani::unwind(5)]
 fn path_unquote_spaces_never_panics() {
     never_panics(Op::UnquoteSpaces);
 }
 
 /// [`never_panics`] を PathRemoveBlanks の規則に。
 #[kani::proof]
-#[kani::unwind(10)]
+#[kani::unwind(5)]
 fn path_remove_blanks_never_panics() {
     never_panics(Op::RemoveBlanks);
 }
 
 /// [`never_panics`] を PathIsFileSpec の規則に。
 #[kani::proof]
-#[kani::unwind(10)]
+#[kani::unwind(5)]
 fn path_is_file_spec_never_panics() {
     never_panics(Op::IsFileSpec);
 }
 
 /// [`never_panics`] を PathRemoveArgs の規則に。
 #[kani::proof]
-#[kani::unwind(10)]
+#[kani::unwind(5)]
 fn path_remove_args_never_panics() {
     never_panics(Op::RemoveArgs);
 }
 
 /// [`never_panics`] を PathGetArgs の規則に。
 #[kani::proof]
-#[kani::unwind(10)]
+#[kani::unwind(5)]
 fn path_get_args_never_panics() {
     never_panics(Op::GetArgs);
 }
 
 /// [`never_panics`] を PathIsUncServer の規則に。
 #[kani::proof]
-#[kani::unwind(10)]
+#[kani::unwind(5)]
 fn path_is_unc_server_never_panics() {
     never_panics(Op::IsUncServer);
 }
 
 /// [`never_panics`] を PathIsUncServerShare の規則に。
 #[kani::proof]
-#[kani::unwind(10)]
+#[kani::unwind(5)]
 fn path_is_unc_server_share_never_panics() {
     never_panics(Op::IsUncServerShare);
 }
 
 /// [`never_panics`] を PathQuoteSpaces の規則に。
 #[kani::proof]
-#[kani::unwind(10)]
+#[kani::unwind(6)]
 fn path_quote_spaces_never_panics() {
     never_panics(Op::QuoteSpaces);
 }
 
 /// [`never_panics`] を PathAddExtension の規則に。
 #[kani::proof]
-#[kani::unwind(10)]
+#[kani::unwind(5)]
 fn path_add_extension_never_panics() {
     never_panics(Op::AddExtension);
 }
 
 /// [`never_panics`] を PathRenameExtension の規則に。
 #[kani::proof]
-#[kani::unwind(10)]
+#[kani::unwind(5)]
 fn path_rename_extension_never_panics() {
     never_panics(Op::RenameExtension);
 }
