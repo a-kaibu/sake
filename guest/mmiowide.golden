@@ -1,0 +1,98 @@
+mmiowide: start
+install.narrow=0x00000001
+install.wide=0x00000001
+find.narrow.wide=0x00000001
+find.wide.narrow=0x00000001
+narrow:
+  message=0x00000003 second=0x00000000 code=0x2052414e name=ab
+narrow=0x00000001 error=0x000004d2 ret=0x00000000
+  message=0x00000004 second=0x00000000 code=0x2052414e
+  message=0x00000003 second=0x00000000 code=0x2052414e name=ab
+wide=0x00000001 error=0x000004d2 ret=0x00000000 tail=0x00000c21 bare
+  message=0x00000004 second=0x00000000 code=0x2052414e
+  message=0x00000003 second=0x00000000 code=0x2052414e name=ab
+wide.exist=0x00000001 error=0x000004d2 ret=0x00000000 tail=0x00000c21 bare
+  message=0x00000003 second=0x00000000 code=0x2052414e name=ab
+wide.parse=0x00000001 error=0x000004d2 ret=0x00000000 tail=0x00000c21 bare
+wide:
+  message=0x00000003 second=0x00000000 code=0x20444957 name=ab
+narrow=0x00000001 error=0x000004d2 ret=0x00000000
+  message=0x00000004 second=0x00000000 code=0x20444957
+  message=0x00000003 second=0x00000000 code=0x20444957 name=ab
+wide=0x00000001 error=0x000004d2 ret=0x00000000 tail=0x00000c21 bare
+  message=0x00000004 second=0x00000000 code=0x20444957
+  message=0x00000003 second=0x00000000 code=0x20444957 name=ab
+wide.exist=0x00000001 error=0x000004d2 ret=0x00000000 tail=0x00000c21 bare
+  message=0x00000003 second=0x00000000 code=0x20444957 name=ab
+wide.parse=0x00000001 error=0x000004d2 ret=0x00000000 tail=0x00000c21 bare
+given:
+  message=0x00000003 second=0x00000000 code=0x00000000 name=ab
+narrow=0x00000001 error=0x000004d2 ret=0x00000000
+  message=0x00000004 second=0x00000000 code=0x00000000
+  message=0x00000003 second=0x00000000 code=0x00000000 name=ab
+wide=0x00000001 error=0x000004d2 ret=0x00000000 tail=0x00000c21 bare
+  message=0x00000004 second=0x00000000 code=0x00000000
+code:
+  message=0x00000003 second=0x00000000 code=0x20444957 name=ab
+narrow.code=0x00000001 error=0x000004d2 ret=0x00000000
+  message=0x00000004 second=0x00000000 code=0x20444957
+  message=0x00000003 second=0x00000000 code=0x2052414e name=ab
+wide.code=0x00000001 error=0x000004d2 ret=0x00000000 tail=0x00000c21 bare
+  message=0x00000004 second=0x00000000 code=0x2052414e
+extension:
+  message=0x00000003 second=0x00000000 code=0x20444957 name=a.wid+b
+narrow.wid=0x00000001 error=0x000036b7 ret=0x00000000
+  message=0x00000004 second=0x00000000 code=0x20444957
+  message=0x00000003 second=0x00000000 code=0x20444957 name=a.wid+b
+wide.wid=0x00000001 error=0x000004d2 ret=0x00000000 tail=0x6079851c bare
+  message=0x00000004 second=0x00000000 code=0x20444957
+  message=0x00000003 second=0x00000000 code=0x2052414e name=a.nar+b
+narrow.nar=0x00000001 error=0x000004d2 ret=0x00000000
+  message=0x00000004 second=0x00000000 code=0x2052414e
+  message=0x00000003 second=0x00000000 code=0x2052414e name=a.nar+b
+wide.nar=0x00000001 error=0x000004d2 ret=0x00000000 tail=0x5ff74329 bare
+  message=0x00000004 second=0x00000000 code=0x2052414e
+unmapped:
+  message=0x00000003 second=0x00000000 code=0x2052414e name=a?
+wide.nar=0x00000001 error=0x000004d2 ret=0x00000000 tail=0x00003c01 bare
+  message=0x00000004 second=0x00000000 code=0x2052414e
+  message=0x00000003 second=0x00000000 code=0x20444957 name=a?
+wide.wid=0x00000001 error=0x000004d2 ret=0x00000000 tail=0x00003c01 bare
+  message=0x00000004 second=0x00000000 code=0x20444957
+  message=0x00000003 second=0x00000000 code=0x2052414e name=aAa\xe9
+wide.near=0x00000001 error=0x000004d2 ret=0x00000000 tail=0x004ec2c7 bare
+  message=0x00000004 second=0x00000000 code=0x2052414e
+remove.narrow.wide=0x00000001
+remove.wide.narrow=0x00000001
+find.dos=0x00000001
+find.mem=0x00000001
+files:
+read=0x00000001 error=0x00000000 ret=0x00000000 tail=0xd433c442 bare
+unknown=0x00000001 error=0x00000000 ret=0x00000000 code=0x454e4f4e dos
+unknown.none=0x00000000 error=0x00000002 ret=0x00000101
+none=0x00000000 error=0x00000002 ret=0x00000101 tail=0x7bbf0a27 bare
+empty=0x00000000 error=0x00000057 ret=0x00000101 tail=0x00000000 bare
+folder=0x00000000 error=0x00000005 ret=0x00000101 tail=0x0000002e bare
+missing.inside=0x00000000 error=0x00000003 ret=0x00000101 tail=0x1c43260c bare
+exist=0x00000001 error=0x000004d2 ret=0x00000000 tail=0xd433c442 bare
+exist.none=0x00000000 error=0x00000002 ret=0x00000101 tail=0x7bbf0a27 bare
+exist.inside=0x00000000 error=0x00000003 ret=0x00000101 tail=0x1c43260c bare
+exist.folder=0x00000001 error=0x000004d2 ret=0x00000000 tail=0x0000002e bare
+exist.empty=0x00000000 error=0x00000003 ret=0x00000101 tail=0x00000000 bare
+parse=0x00000001 error=0x000004d2 ret=0x00000000 tail=0xd433c442 full
+parse.none=0x00000001 error=0x000004d2 ret=0x00000000 tail=0x7bbf0a27 full
+parse.empty=0x00000000 error=0x0000007b ret=0x00000101 tail=0x00000000 bare
+create=0x00000001 error=0x000000b7 ret=0x00000000 tail=0xd433c442 bare
+delete=0x00000001 error=0x000004d2 ret=0x00000000 tail=0xd433c442 bare
+delete.none=0x00000000 error=0x00000002 ret=0x00000101 tail=0xd433c442 bare
+delete.inside=0x00000000 error=0x00000003 ret=0x00000101 tail=0x1c43260c bare
+delete.folder=0x00000000 error=0x00000005 ret=0x00000101 tail=0x0000002e bare
+delete.empty=0x00000000 error=0x00000003 ret=0x00000101 tail=0x00000000 bare
+narrow.exist.inside=0x00000000 error=0x00000003 ret=0x00000101
+narrow.exist.folder=0x00000001 error=0x000004d2 ret=0x00000000
+narrow.exist.empty=0x00000000 error=0x00000003 ret=0x00000101
+narrow.parse.empty=0x00000000 error=0x0000007b ret=0x00000101
+narrow.delete.inside=0x00000000 error=0x00000003 ret=0x00000101
+narrow.delete.folder=0x00000000 error=0x00000005 ret=0x00000101
+narrow.delete.empty=0x00000000 error=0x00000003 ret=0x00000101
+mmiowide: end
