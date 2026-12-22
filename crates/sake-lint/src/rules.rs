@@ -260,6 +260,7 @@ pub const RULES: &[Rule] = &[
     crate::trial_installs::RULE,
     crate::nodeguests::RULE,
     crate::test_build::RULE,
+    crate::linux_abi::RULE,
     crate::lazy_flags::RULE,
     crate::session::TESTS_RULE,
     crate::fast::OBSERVED_RULE,
