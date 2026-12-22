@@ -283,6 +283,7 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     plant();
     put("inputscan: start\r\n");
+    take_last_input();
     win = CreateWindowExA(0, "SakeTreeClass", "", WS_POPUP, 0, 0, 300, 300, NULL, NULL, GetModuleHandleA(NULL), NULL);
     ShowWindow(win, 5);
     SetForegroundWindow(win);

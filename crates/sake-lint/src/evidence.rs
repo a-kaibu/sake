@@ -31,6 +31,8 @@ pub(crate) const GOLDEN_RULE: Rule = Rule {
         |repo| repo.edit(GUEST_BIN, |text| text.replace("dir.join(format!(\"{}.exe\", guest.name))", "dir.join(format!(\"{}.dat\", guest.name))")),
         |repo| repo.edit("guest/track.c", |text| text.replace("    line(\"last_input\", take_last_input());\n", "")),
         |repo| repo.edit("guest/threadinfo.c", |text| text.replace("    put_hex(take_last_input());\n", "")),
+        |repo| repo.edit("guest/inputstate.c", |text| text.replace("    take_last_input();\n", "")),
+        |repo| repo.edit("guest/inputextra.c", |text| text.replace("    SetForegroundWindow(win);\n", "")),
         |repo| repo.edit("guest/threadinfo.c", |text| text.replace("    put_hex((DWORD)SetForegroundWindow(tree[LONE]));\n", "")),
     ],
 };
@@ -197,6 +199,9 @@ pub(crate) fn golden_on_windows(repo: &Repo, report: &mut Report) {
                 report.add(&path, at.saturating_add(1), "CI の順で前のゲストが入力を送るのに、前面を確かめる前に入力を送って前面を取っていない (take_last_input と SetForegroundWindow)。Windows 実機は前面を渡さない");
             }
         }
+        if earlier_input && !(sent && text.contains("SetForegroundWindow(")) && let Some((at, _)) = text.lines().enumerate().find(|(_, line)| line.contains(FOREGROUND_GUARD)) {
+            report.add(&path, at.saturating_add(1), "前面でなければ入力を送らずに終わるのに、先に入力を送って前面を取っていない (take_last_input と SetForegroundWindow)。Windows 実機は、前のゲストが最後の入力を受けていると前面を渡さない");
+        }
         earlier_input |= text.contains("SendInput(") || text.contains("take_last_input()");
     }
     if !repo.text(GUEST_BIN).contains(GUEST_BIN_WRITES) {
@@ -216,6 +221,8 @@ const TIMER_CALLS: [&str; 3] = [
 const SEPARATE: [&str; 3] = ["\nwait \"$release\" || released=$?\n", "local root=\"target/sake-guest-$worker\"\n", "\"$(exe_of \"$name\" \"$root\")\" --fonts"];
 /// 前面のスレッドの、入力の持ち主を問う呼び出し。
 const FOREGROUND_THREAD: &str = "GetGUIThreadInfo(0,";
+/// 自分のウィンドウが前面でなければ入力を送らない確かめ。
+const FOREGROUND_GUARD: &str = "if (GetForegroundWindow() != ";
 /// sake-guest が全てのゲストを書き出す所。
 const GUEST_BIN_WRITES: &str = "sake_testkit::GUESTS.iter().try_for_each(|guest| std::fs::write(dir.join(format!(\"{}.exe\", guest.name)), guest.exe))";
 
