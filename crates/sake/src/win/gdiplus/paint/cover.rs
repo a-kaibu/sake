@@ -1,0 +1,95 @@
+//! 塗る画素と、画素ごとの塗る標本の数。
+
+use std::ops::Range;
+
+use crate::guest::{host_len, len64};
+use crate::win::gdiplus::paint::area::Area;
+use crate::win::gdiplus::paint::shape::Shape;
+use sake_cpu::alu::low32;
+
+/// 一つの行の、続く画素の塗り。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(super) struct Strip {
+    /// 始めの画素。
+    pub(super) first: u32,
+    /// 画素ごとの、塗る標本の数。
+    pub(super) counts: Vec<u32>,
+}
+
+impl Strip {
+    /// 塗る画素。
+    ///
+    /// # 契約
+    /// - 後: 始めの画素から、数の並びと同じ長さ
+    ///
+    /// 篩型で絞らない: 位置はどの値でも (32 ビットで回る)
+    #[flux_rs::spec(fn(&Self) -> Range<u32>)]
+    pub(super) fn columns(&self) -> Range<u32> {
+        self.first..self.first.wrapping_add(low32(len64(self.counts.len())))
+    }
+}
+
+/// 一つの塗りの、塗る画素の決め方。
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum Cover {
+    /// 長方形。
+    Area(Area),
+    /// 辺で囲んだ形。
+    Shape(Shape),
+    /// 一画素の太さの線。絵の行ごとの、塗る画素。
+    Trace(Vec<Range<u32>>),
+}
+
+impl Cover {
+    /// 一画素の標本の数。
+    ///
+    /// # 契約
+    /// - 後: 横と縦の数の積。線の画素は一つ
+    ///
+    /// 篩型で絞らない: 数は 1、32、64 だけ
+    #[flux_rs::spec(fn(&Self) -> u32)]
+    pub(super) const fn full(&self) -> u32 {
+        match self {
+            Cover::Area(area) => area.full(),
+            Cover::Shape(shape) => shape.full(),
+            Cover::Trace(_) => 1,
+        }
+    }
+
+    /// 高さ `height` の絵の、塗る画素のありうる行。
+    ///
+    /// # 契約
+    /// - 後: 塗る画素のある行を全て含む、`height` より小さい行 @test(sake::guests gdipfill::the_default_host_matches_windows) @test(sake::guests gdipdraw::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 高さはどの値でも
+    #[flux_rs::spec(fn(&Self, u32) -> Range<u32>)]
+    pub(super) fn lines(&self, height: u32) -> Range<u32> {
+        match self {
+            Cover::Area(area) => area.down.pixels(height),
+            Cover::Shape(shape) => shape.lines(height),
+            Cover::Trace(_) => 0..height,
+        }
+    }
+
+    /// 幅 `width` の絵の行 `y` の塗り。
+    ///
+    /// # 契約
+    /// - 後: 塗る標本のある画素を全て含む並び。塗る標本の無い行では空 @test(sake::guests gdipfill::the_default_host_matches_windows) @test(sake::guests gdipdraw::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 位置はどの値でも
+    #[flux_rs::spec(fn(&Self, u32, u32) -> Strip)]
+    pub(super) fn strip(&self, y: u32, width: u32) -> Strip {
+        match self {
+            Cover::Area(area) => {
+                let down = area.down.count(y);
+                let columns = if down == 0 { 0..0 } else { area.across.pixels(width) };
+                Strip { first: columns.start, counts: columns.map(|x| area.across.count(x).wrapping_mul(down)).collect() }
+            }
+            Cover::Shape(shape) => shape.strip(y, width),
+            Cover::Trace(rows) => {
+                let columns = rows.get(host_len(y)).cloned().unwrap_or(0..0);
+                Strip { first: columns.start, counts: columns.map(|_| 1).collect() }
+            }
+        }
+    }
+}
