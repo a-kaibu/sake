@@ -18,10 +18,18 @@ pub mod dinput;
 pub mod dinput8;
 pub mod quartz;
 pub mod dsound;
+pub mod d3d11;
+pub mod dxgi;
+mod hid;
+mod winhttp;
+mod companions;
+mod psapi;
 pub mod dwrite;
 pub mod encoding;
 mod env;
 pub mod error;
+use self::gates::GateTarget;
+pub use self::launch::Executable;
 pub use self::env::Env;
 use self::env::abi;
 use self::fault::{access_violation, violation};
@@ -31,6 +39,7 @@ mod division;
 mod exports;
 mod fault;
 mod gates;
+pub mod drawing;
 pub mod pixels;
 mod fixed3d;
 mod gdiplus;
@@ -44,6 +53,7 @@ mod d3d9;
 mod msacm32;
 mod usp10;
 mod wtsapi32;
+mod avrt;
 mod xinput1_3;
 mod xinput1_4;
 mod xinput9_1_0;
@@ -51,12 +61,14 @@ mod uxtheme;
 mod shlwapi;
 pub mod shell32;
 pub mod version;
-pub mod comctl32;
+pub mod combase;
+pub mod shcore;
 pub mod crypt32;
 pub mod dnsapi;
 pub mod imagehlp;
 pub mod msdmo;
 pub mod rpcrt4;
+mod comctl32;
 pub mod oleaut32;
 pub mod ole32;
 pub mod advapi32;
@@ -76,9 +88,12 @@ mod single;
 mod stack;
 mod teb;
 mod threads;
+mod tls;
+pub use self::tls::{MAX_TLS_CALLBACKS, TlsReason};
 pub mod user32;
 mod userland;
 pub mod winmm;
+pub(crate) mod win16;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -90,9 +105,9 @@ use sake_cpu::exec::MemFault;
 use sake_cpu::{Cpu, Reg};
 
 use crate::end::{Broken, Detail, End, Exception, Touch, Unsupported, Violation, or_limit};
-use crate::guest::{PAGE, Va, align_up};
+use crate::guest::{GRANULE, PAGE, Va, align_up};
 use crate::host::{StorageError, Stream, Transfer};
-use crate::pe::{Image, Import, Symbol};
+use crate::pe::{Import, Symbol};
 use crate::svc::files::Files;
 use self::error::{
     STATUS_ACCESS_VIOLATION, WAIT_OBJECT_0, WAIT_TIMEOUT, WinError,
@@ -118,38 +133,6 @@ const SHARED_FIRST: u32 = 0x7FFE_0000;
 const SHARED_LAST: u32 = 0x7FFE_0FFF;
 /// 例外ハンドラの列の終わり。
 const NO_HANDLER: u32 = 0xFFFF_FFFF;
-/// TLS の関数の表の長さの上限 (0 で終わらなければ止める)。
-pub const MAX_TLS_CALLBACKS: u32 = 256;
-/// TLS の関数に渡す理由 (DLL_PROCESS_DETACH・DLL_PROCESS_ATTACH・DLL_THREAD_ATTACH・DLL_THREAD_DETACH)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TlsReason {
-    /// DLL_PROCESS_DETACH (0)。
-    ProcessDetach,
-    /// DLL_PROCESS_ATTACH (1)。
-    ProcessAttach,
-    /// DLL_THREAD_ATTACH (2)。
-    ThreadAttach,
-    /// DLL_THREAD_DETACH (3)。
-    ThreadDetach,
-}
-
-impl TlsReason {
-    /// 関数に渡す値。
-    ///
-    /// # 契約
-    /// - 後: TLS の関数と DllMain に渡す理由の値 (DLL_PROCESS_DETACH 0 から DLL_THREAD_DETACH 3)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (欄を返すだけ)
-    #[flux_rs::spec(fn(Self) -> u32)]
-    const fn value(self) -> u32 {
-        match self {
-            TlsReason::ProcessDetach => 0,
-            TlsReason::ProcessAttach => 1,
-            TlsReason::ThreadAttach => 2,
-            TlsReason::ThreadDetach => 3,
-        }
-    }
-}
 /// ゲストに見せるプロセス ID。
 const PROCESS_ID: u32 = 0x1000;
 /// 最初のプロセスを起こしたプロセスのプロセス ID ([`PROCESS_ID`] より前に作られた)。
@@ -169,35 +152,6 @@ pub enum Outgoing {
         /// 内容。
         data: Vec<u8>,
     },
-}
-
-/// 境界の一つの入口が表すもの。
-#[derive(Clone, Debug, PartialEq, Eq)]
-enum GateTarget {
-    /// スレッドの開始関数からの復帰。
-    ThreadReturn,
-    /// 手続きの呼び出し ([`callback`]) からの復帰。
-    CallbackReturn,
-    /// 音の出力装置の通知のスレッドの入口 ([`winmm::api::service`])。
-    WaveService,
-    /// マルチメディアの時計のスレッドの入口 ([`winmm::timer::service`])。
-    TimerService,
-    /// DLL の初期化の関数と TLS の関数を呼んでから開始関数へ移る、スレッドの入口。
-    Attach,
-    /// 実装している関数 (その DLL の表 [`api::Dll::tables`] の行)。
-    Api(&'static api::Api),
-    /// 実装している COM の方法 ([`ole32::com::INTERFACES`] の番号と仮想関数の表の位置)。
-    Method(usize, usize),
-    /// 実装していない関数。
-    Missing { module: String, symbol: String },
-    /// 例外ハンドラか未処理の例外の関数からの復帰 ([`seh`])。
-    ExceptionReturn,
-    /// 例外のハンドラを呼ぶ間に積む入れ子の登録のハンドラ。
-    NestedException,
-    /// 巻き戻しのハンドラを呼ぶ間に積む入れ子の登録のハンドラ。
-    NestedUnwind,
-    /// スレッドの連なりの底の登録のハンドラ。
-    BottomHandler,
 }
 
 /// 関数から戻るときに使う、呼び出しの枠。
@@ -276,6 +230,8 @@ pub struct Windows {
     /// DirectShow のフィルタグラフ。
     quartz: quartz::Quartz,
     dsound: dsound::Dsound,
+    /// dxgi と d3d11 の状態 (オブジェクトの表)。
+    dxgi: dxgi::Dxgi,
     /// DirectWrite のオブジェクト。
     dwrite: dwrite::Dwrite,
     /// kernel32 の状態。
@@ -286,6 +242,16 @@ pub struct Windows {
     oleaut32: oleaut32::Oleaut32,
     /// advapi32 の状態。
     advapi32: advapi32::Advapi32,
+    /// hid の状態 (無い)。
+    hid: hid::Hid,
+    /// psapi の状態 (無い)。
+    psapi: psapi::Psapi,
+    /// winhttp の状態 (無い)。
+    winhttp: winhttp::Winhttp,
+    /// combase の状態 (無い)。
+    combase: combase::Combase,
+    /// shcore の状態 (無い)。
+    shcore: shcore::Shcore,
     /// kernel.appcore の状態 (無い)。
     appcore: appcore::Appcore,
     /// gdiplus の状態 (起動の印)。
@@ -306,6 +272,8 @@ pub struct Windows {
     msacm32: msacm32::Msacm32,
     /// usp10 の状態 (文字の種類の表と SCRIPT_CACHE)。
     usp10: usp10::Usp10,
+    /// avrt の状態 (仕事の組)。
+    avrt: avrt::Avrt,
     /// wtsapi32 の状態 (セッションの通知の登録)。
     wtsapi32: wtsapi32::Wtsapi32,
     /// XInput の三つの版の状態 (知らせを止めているか)。
@@ -314,7 +282,7 @@ pub struct Windows {
     uxtheme: uxtheme::Uxtheme,
     /// shlwapi の状態 (持たない)。
     shlwapi: shlwapi::Shlwapi,
-    /// shell32 の状態 (無い)。
+    /// shell32 の状態 (尋ねたフォルダー)。
     shell32: shell32::Shell32,
     /// version の状態 (無い)。
     version: version::Version,
@@ -332,6 +300,8 @@ pub struct Windows {
     rpcrt4: rpcrt4::Rpcrt4,
     /// sake の C のランタイムの口の状態 (無い)。
     crt: crt::Crt,
+    /// 16 ビットのプログラムの状態。
+    win16: win16::Win16,
     /// 複数のプロセス: 最初のプロセス、休んでいるプロセスの状態、回収した子の終了コード ([`procs`])。
     procs: procs::Procs,
 }
@@ -349,6 +319,8 @@ pub struct Core {
     pub(in crate::win) files: Files,
     /// ディレクトリの変化の通知。
     pub(in crate::win) watches: crate::svc::watches::Watches,
+    /// 動いている周期の待機可能タイマ (全てのプロセスの)。
+    pub(in crate::win) cycles: kernel32::cycles::Cycles,
     /// イメージの書き込める節のうち、置くときに再配置か import の束ねで書き換えたページの先頭。
     pub(in crate::win) patched_pages: BTreeSet<u32>,
     pub(in crate::win) threads: BTreeMap<ThreadId, ThreadState>,
@@ -386,6 +358,8 @@ pub struct Core {
     pub(in crate::win) message_filter: user32::filter::MessageFilter,
     /// 起こされ方で決まる権利 (管理者に上げたか)。
     pub(in crate::win) start: Rights,
+    /// した、DLL を読み込む動作。
+    pub(in crate::win) deeds: companions::Deeds,
 }
 
 /// プロセスが起こされ方で持つ権利。
@@ -438,14 +412,14 @@ impl Windows {
     /// - 変える: env
     /// - 失敗: 変えうる env — プロセスを作った後で止まる (後片付けは実行統括がプロセスごと行う) @test(a_host_failure_and_a_hang_return_every_host_file)
     /// - 順序: 範囲を塞いでからイメージを置き、DLL と import を結んでから最初のスレッドを作る @test(sake::guests image::the_default_host_matches_windows) @test(sake::dll dll::the_default_host_matches_windows)
-    pub fn start(env: &mut Env<'_>, image: Image, program: crate::run::Program<'_>, options: crate::run::Options) -> Result<Windows, End> {
+    pub fn start(env: &mut Env<'_>, image: Executable, program: crate::run::Program<'_>, options: crate::run::Options) -> Result<Windows, End> {
         let libraries = modules::libraries(program.libraries);
         let page = PageSize::new(u64::from(PAGE)).ok_or(state("ページの大きさ"))?;
         let (process, _) = env.kernel.create_process(AddrWidth::Bits32, page)?;
         kernel32::vm::block_unusable(env, process)?;
 
         let mut win = Windows {
-            core: Core::fresh(process, [PROCESS_ID, PARENT_ID], image.stack, options.code_page, libraries, Rights::default()),
+            core: Core::fresh(process, [PROCESS_ID, PARENT_ID], image.stack(), options.code_page, libraries, Rights::default()),
             user32: user32::User::new(options.screen),
             gdi32: gdi32::Gdi::default(),
             winmm: winmm::Winmm::new(options.speakers),
@@ -455,11 +429,17 @@ impl Windows {
             dinput8: dinput8::Dinput8::default(),
             quartz: quartz::Quartz::default(),
             dsound: dsound::Dsound::default(),
+            dxgi: dxgi::Dxgi::default(),
             dwrite: dwrite::Dwrite::default(),
             kernel32: kernel32::Kernel32::new(),
             ole32: ole32::Ole32::default(),
             oleaut32: oleaut32::Oleaut32::default(),
             advapi32: advapi32::Advapi32::default(),
+            hid: hid::Hid,
+            psapi: psapi::Psapi,
+            winhttp: winhttp::Winhttp,
+            combase: combase::Combase,
+            shcore: shcore::Shcore,
             gdiplus: gdiplus::Gdiplus::default(),
             mpr: mpr::Mpr,
             appcore: appcore::Appcore,
@@ -471,10 +451,11 @@ impl Windows {
             msacm32: msacm32::Msacm32::default(),
             usp10: usp10::Usp10::default(),
             wtsapi32: wtsapi32::Wtsapi32::default(),
+            avrt: avrt::Avrt::default(),
             xinput1_4: xinput1_4::Xinput::default(),
             uxtheme: uxtheme::Uxtheme::default(),
             shlwapi: shlwapi::Shlwapi::default(),
-            shell32: shell32::Shell32,
+            shell32: shell32::Shell32::default(),
             version: version::Version::default(),
             comctl32: comctl32::Comctl32::default(),
             crypt32: crypt32::Crypt32,
@@ -483,13 +464,14 @@ impl Windows {
             msdmo: msdmo::Msdmo,
             rpcrt4: rpcrt4::Rpcrt4::default(),
             crt: crt::Crt,
+            win16: win16::Win16::default(),
             procs: procs::Procs::new(process, PROCESS_ID.wrapping_add(PROCESS_ID_STRIDE), options.speakers),
         };
         win.gdi32.system = gdi32::text::system::load(program.fonts)?;
         win.gdi32.font_list = program.font_list;
         kernel32::folders::system_directories(env)?;
         let command: Vec<u16> = program.command_line().encode_utf16().collect();
-        win.load_process(env, image, format!("C:\\{}", program.name.get()), &command)?;
+        win.load(env, image, format!("C:\\{}", program.name.get()), &command)?;
         Ok(win)
     }
 
@@ -566,26 +548,5 @@ impl Windows {
     pub fn set_cpu(&mut self, thread: ThreadId, cpu: Cpu) -> Result<(), End> {
         self.core.threads.get_mut(&thread).ok_or(state("実行したスレッドの状態が無い"))?.cpu = cpu;
         Ok(())
-    }
-
-    /// import を、読み込んだ DLL の export か境界の入口へ結びつけ、そのアドレスを返す。
-    ///
-    /// # 契約
-    /// - 拒む: 隣の DLL に無い export、境界の入口が尽きれば `End`
-    /// - 後: 隣の DLL の import はその export のアドレス。他は互換層の表を覚え、境界の入口のアドレス
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 表を覚えた後で入口が尽きる
-    ///
-    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (結ぶだけ)
-    #[flux_rs::spec(fn(&mut Self, &Import) -> Result<u32, End>)]
-    fn bind(&mut self, import: &Import) -> Result<u32, End> {
-        if let Some(addr) = self.guest_entry(&import.module, &import.symbol)? {
-            return Ok(addr);
-        }
-        if self.beside_exe(&import.module) {
-            return self.export(&import.module, &import.symbol);
-        }
-        self.imported_table(&import.module);
-        self.host_gate(import).ok_or(End::Unsupported(Unsupported::TooManyImports))
     }
 }

@@ -31,7 +31,7 @@ struct Case {
 }
 
 /// C のランタイムの扱わない使い方。
-static CASES: [Case; 25] = [
+static CASES: [Case; 27] = [
     Case {
         api: "LeaveCriticalSection",
         case: CrtCase::LeaveByNonOwner,
@@ -39,6 +39,14 @@ static CASES: [Case; 25] = [
     Case {
         api: "__getmainargs",
         case: CrtCase::WildcardExpansion,
+    },
+    Case {
+        api: "__CxxFrameHandler",
+        case: CrtCase::ExceptionSpecification,
+    },
+    Case {
+        api: "RegisterWaitForSingleObject",
+        case: CrtCase::UnwaitableRegistration,
     },
     Case {
         api: "_amsg_exit",

@@ -7,6 +7,7 @@
 
 use crate::end::End;
 use crate::guest::{Va, host_len};
+use crate::pe::u32_at;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
@@ -43,19 +44,6 @@ enum Header {
     Found(usize),
 }
 
-/// 像 `image` の `at` からの 4 バイト。
-///
-/// # 契約
-/// - 拒む: 像の外なら `None`
-/// - 後: リトルエンディアンの語 @kani(checksum_headers_stay_inside)
-///
-/// 篩型で絞らない: 位置はどの値でも (像の外は None)
-#[flux_rs::spec(fn(&[u8], usize) -> Option<u32>)]
-fn word(image: &[u8], at: usize) -> Option<u32> {
-    let bytes = image.get(at..at.checked_add(4)?)?;
-    Some(u32::from_le_bytes(bytes.try_into().ok()?))
-}
-
 /// 像 `image` の見出し。
 ///
 /// # 契約
@@ -67,8 +55,8 @@ fn header(image: &[u8]) -> Header {
     if image.len() < DOS_SIZE || !image.starts_with(b"MZ") {
         return Header::Missing;
     }
-    let Some(at) = word(image, NEW_HEADER).and_then(|at| usize::try_from(at).ok()) else { return Header::Missing };
-    if word(image, at) != Some(0x4550) {
+    let Some(at) = u32_at(image, NEW_HEADER).and_then(|at| usize::try_from(at).ok()) else { return Header::Missing };
+    if u32_at(image, at) != Some(0x4550) {
         return Header::Missing;
     }
     let Some(magic) = at.checked_add(MAGIC).filter(|magic| *magic < image.len()) else { return Header::Missing };
@@ -152,8 +140,8 @@ fn check_sum_mapped_file(ctx: &mut Ctx<'_, '_, Imagehlp>, (base, length, field, 
         Header::Unknown => (0, 0, 0),
         Header::Found(place) => {
             let computed = image_sum(&image, place).map_err(|case| unsupported(API, case))?;
-            let stored = word(&image, place.saturating_add(FIELD)).ok_or(unsupported(API, ImagehlpCase::HeaderCutShort))?;
-            let offset = word(&image, NEW_HEADER).ok_or(unsupported(API, ImagehlpCase::HeaderCutShort))?;
+            let stored = u32_at(&image, place.saturating_add(FIELD)).ok_or(unsupported(API, ImagehlpCase::HeaderCutShort))?;
+            let offset = u32_at(&image, NEW_HEADER).ok_or(unsupported(API, ImagehlpCase::HeaderCutShort))?;
             (stored, computed.wrapping_add(length), base.wrapping_add(offset))
         }
     };

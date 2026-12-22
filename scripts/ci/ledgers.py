@@ -117,17 +117,19 @@ def rule_key(row):
 # 道筋の形 -> 読み方。guests.toml の並びは意味を持つ (Windows の実機で動かす順) ので、並べ替えず、足した所に入れる。
 LEDGERS = {
     "docs/apis.toml": Blocks("[[api]]", api_key),
+    "docs/win16-apis.toml": Blocks("[[api]]", api_key),
     "docs/api-evidence.toml": Blocks("[[check]]", lambda block: block),
     "docs/measured/*.md": Blocks("## ", lambda block: block.split("\n", 1)[0]),
     "docs/proofs.tsv": Lines(lambda line: line.split("\t")[0]),
     "docs/tests.txt": Lines(lambda line: line.strip()),
+    "docs/tests-arm64.txt": Lines(lambda line: line.strip()),
     "crates/**/proofs.rs": Items(),
     "crates/sake-lint/src/rules.rs": Table("pub const RULES: &[Rule] = &[\n", rule_key),
     "guest/guests.toml": Blocks("[[guest]]", value("name"), ordered=False),
 }
 # Windows の DLL の取り込みライブラリの元。書き出す DLL を作る .def (並びが書き出しの番号になる) は入れない。
-IMPORTS = ("advapi32", "comctl32", "comdlg32", "crypt32", "ddraw", "dnsapi", "dsound", "gdi32", "imagehlp", "imm32", "kernel32", "mpr",
-           "msdmo", "ole32", "rpcrt4", "shell32", "shlwapi", "user32", "version", "winmm", "ws2_32")
+IMPORTS = ("advapi32", "comctl32", "comdlg32", "crypt32", "d3d11", "ddraw", "dnsapi", "dsound", "dxgi", "gdi32", "hid", "imagehlp", "imm32", "kernel32",
+           "mpr", "msdmo", "ole32", "psapi", "rpcrt4", "shell32", "shlwapi", "user32", "version", "winhttp", "winmm", "ws2_32")
 LEDGERS.update({f"guest/{dll}.def": Lines(lambda line: re.split(r"[@\s]", line.strip())[0], skip=2) for dll in IMPORTS})
 
 

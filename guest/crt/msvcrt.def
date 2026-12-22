@@ -236,3 +236,15 @@ _vscwprintf
 swprintf
 _swprintf
 vswprintf
+_except_handler3
+_XcptFilter
+_CxxThrowException
+__CxxFrameHandler
+??1type_info@@UAE@XZ
+?terminate@@YAXXZ
+_purecall
+__dllonexit
+__p___initenv
+_controlfp
+_isatty
+_get_osfhandle

@@ -1,7 +1,7 @@
 //! 64 ビットの CPU のブロックの試験の共通の部分: 持ち上げたブロックとその変換を実行し、参照実行器と止まり方・状態・メモリまで比べる。
 
 use sake_cpu::exec::BlockLimit;
-use sake_harness::Flat;
+use sake_harness::{Flat, Rng};
 use sake_harness::wide::{CODE, Case, Guest as Reference, reference};
 use sake_ssa::dedupe::dedupe_loads;
 use sake_ssa::eval::wide::{Guest, Ran, eval_watched};
@@ -100,4 +100,12 @@ pub(super) fn edges() -> [Vec<u128>; 2] {
     let doubles = doubles.map(|bits: u64| u128::from(bits) << 64 | u128::from(bits)).into();
     let singles = singles.map(|bits| (0..4).fold(0, |value, _| value << 32 | u128::from(bits))).into();
     [doubles, singles]
+}
+
+/// 仮数の幅の前後までの整数か、それに小さい 2 の冪の分数を足した値の、十進の文字列。
+pub(super) fn number(rng: &mut Rng) -> String {
+    let unused = [62, 60, 52, 41, 40, 39, 32, 12, 11, 10, 1][usize::try_from(rng.below(11)).unwrap()];
+    let sign = if rng.chance() { "-" } else { "" };
+    let fraction = ["", "", ".5", ".0625"][usize::try_from(rng.below(4)).unwrap()];
+    format!("{sign}{}{fraction}", rng.next() >> unused)
 }

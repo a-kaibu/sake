@@ -48,10 +48,11 @@ pub(super) fn release_dib_bits(ctx: &mut Ctx<'_, '_, Gdi>, base: Va) -> Result<(
 ///
 /// 見えないウィンドウ、クライアントの大きさが 0 のウィンドウ、壊した後も残るクラスの DC の指すウィンドウは、描けるところの無い
 /// [`Layout::EMPTY`] (Windows 実機 guest/classdc.golden: 隠れたウィンドウの DC の GetClipBox は NULLREGION と空の矩形)。
+/// 様式の書き換えで隠した直後だけは、前に得た DC でまだ描ける (guest/restyle.golden)。
 ///
 /// # 契約
 /// - 拒む: 残るクラスの DC の他に、壊したウィンドウを指す DC なら `End` (内部の不変条件の違反)
-/// - 後: 見えるウィンドウのクライアントの面の並び。上の場合は空の並び @test(sake::gui gui::the_gui_scenario_matches_windows) @test(sake::guests classdc::the_default_host_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows)
+/// - 後: 見えるウィンドウと、様式の書き換えで隠して DC の範囲を作り直していないウィンドウの、クライアントの面の並び。上の場合は空の並び @test(sake::gui gui::the_gui_scenario_matches_windows) @test(sake::guests classdc::the_default_host_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(super) fn window_layout(ctx: &Ctx<'_, '_, Gdi>, hwnd: Hwnd) -> Result<Layout, End> {
@@ -59,7 +60,7 @@ pub(super) fn window_layout(ctx: &Ctx<'_, '_, Gdi>, hwnd: Hwnd) -> Result<Layout
     let Some(window) = user.window(hwnd.0) else {
         return if user.dcs.aims_at(hwnd) { Ok(Layout::EMPTY) } else { Err(state("DC のウィンドウが無い")) };
     };
-    Ok(if crate::win::user32::family::shown(user, hwnd) { window.layout().unwrap_or(Layout::EMPTY) } else { Layout::EMPTY })
+    Ok(if user.style_hidden.drawable(hwnd) || crate::win::user32::family::shown(user, hwnd) { window.layout().unwrap_or(Layout::EMPTY) } else { Layout::EMPTY })
 }
 
 /// ウィンドウ `hwnd` の面の `range` のバイト。まだ描いていない面は 0。子のウィンドウの面は一番上の親の面の一部。
@@ -67,14 +68,15 @@ pub(super) fn window_layout(ctx: &Ctx<'_, '_, Gdi>, hwnd: Hwnd) -> Result<Layout
 /// # 契約
 /// - 拒む: ウィンドウが無ければ `End` (内部の不変条件の違反)
 /// - 後: 面の範囲のバイトの写し (面の外は 0)。子はいちばん上の親の面の中の写し @test(sake::gui gui::the_gui_scenario_matches_windows) @test(sake::guests ctlpaint::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 溜めた描く命令を塗るために書き換えられる形で借りる。見える画素は変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&Ctx<Gdi>, Hwnd, Range<usize>) -> Result<Vec<u8>, End>)]
-pub(super) fn read_window(ctx: &Ctx<'_, '_, Gdi>, hwnd: Hwnd, range: Range<usize>) -> Result<Vec<u8>, End> {
-    let pixels = ctx.view().user32.pixels(hwnd).ok_or(state("DC のウィンドウが無い"))?;
-    Ok(pixels.get(range.clone()).map_or_else(|| vec![0; range.len()], <[u8]>::to_vec))
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, Hwnd, Range<usize>) -> Result<Vec<u8>, End>)]
+pub(super) fn read_window(ctx: &mut Ctx<'_, '_, Gdi>, hwnd: Hwnd, range: Range<usize>) -> Result<Vec<u8>, End> {
+    let (win, _) = ctx.whole();
+    let copy = |pixels: &[u8]| pixels.get(range.clone()).map_or_else(|| vec![0; range.len()], <[u8]>::to_vec);
+    win.user32.read(hwnd, copy).ok_or(state("DC のウィンドウが無い"))
 }
 
 /// ウィンドウ `hwnd` の面をクライアントの大きさにして、`draw` で書き、書けたら描いた印を付ける。

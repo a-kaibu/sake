@@ -6,6 +6,7 @@ cases! {
         ArgAbove2Pow63 = "絶対値が 2^63 以上の引数",
         ConsoleStdHandleSwap = "コンソールのアプリケーションの標準の番号の差し替え",
         DaylightSavingZone = "夏時間の規則のある時間帯",
+        ExceptionSpecification = "例外の指定 (throw(型)) を持つ関数",
         JmpBufWithUnwind = "後始末の関数を持つ jmp_buf (C++ の巻き戻し)",
         KindOutsideTable = "文字の種類の表の外の値",
         LeaveByNonOwner = "持っていないスレッドが抜ける",
@@ -22,6 +23,7 @@ cases! {
         TimeNearEpochOr2038End = "1970 年の 3 日目まで と 2038 年の最後の 3 日の時刻",
         TzVariable = "環境変数 TZ の時間帯",
         UnmeasuredRuntimeError = "測っていない実行時のエラーの番号",
+        UnwaitableRegistration = "待てない対象か、登録の間に閉じた対象",
         WildcardExpansion = "ワイルドカードを含む引数の展開 (dowildcard)",
     }
 }

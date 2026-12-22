@@ -105,6 +105,22 @@ pub(super) fn delete_bitmap(ctx: &mut Ctx<'_, '_, Comctl32>, bitmap: Hgdi) -> Re
     crate::win::gdi32::api::delete_object(&mut Ctx::new(win, env, at), (bitmap.0,)).map(|_| ())
 }
 
+/// マウスの離れを追跡する (user32 の [`crate::win::user32::input::track::track_mouse_event`])。
+///
+/// # 契約
+/// - 拒む: user32 の TrackMouseEvent の拒むもの
+/// - 後: user32 の TrackMouseEvent の答え @test(sake::guests trackcc::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 追跡を替えた後で WM_MOUSELEAVE を積む途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, u32) -> Result<Reply, End>)]
+pub(super) fn track_mouse(ctx: &mut Ctx<'_, '_, Comctl32>, event: u32) -> Result<Reply, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    crate::win::user32::input::track::track_mouse_event(&mut Ctx::new(win, env, at), (event,))
+}
+
 /// user32 のウィンドウ `hwnd` の手続きを、平らなスクロールバーの手続き (sake.dll の FlatProc) に差し替える。
 ///
 /// # 契約

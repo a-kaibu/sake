@@ -1,5 +1,7 @@
 """scripts/ci/build_cache.py の自己試験。どのファイルとディレクトリの時刻も、今の中身を初めて見た run の時刻になることを確かめる。"""
 
+import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -56,10 +58,14 @@ class Times(unittest.TestCase):
         root = Path(build_cache.__file__).parents[2]
         wrapper = build_cache.settings(root, posix=True)["RUSTC_WRAPPER"]
         self.assertNotIn("RUSTC_WRAPPER", build_cache.settings(root, posix=False))
-        for crate, wanted in (("sake", "-Zthreads=4 sake"), ("sake_cpu", " "), ("serde", " ")):
-            with self.subTest(crate):
+        # 配る設定で作るジョブには、作るものを変える設定を渡さない。
+        self.assertEqual(build_cache.settings(root, shipped=True, posix=True), {"RUSTC_WRAPPER": wrapper})
+        unit = ("--cfg", 'feature="unit"')
+        for crate, given, wanted in (("sake", (), "-Zthreads=4 sake"), ("sake", unit, "--cfg feature=\"unit\" -Zthreads=4 --cfg test --cap-lints allow sake"),
+                                     ("sake_cpu", (), " "), ("serde", unit, "--cfg feature=\"unit\" ")):
+            with self.subTest(crate, given=given):
                 # rustc の代わりに、渡された旗と RUSTC_BOOTSTRAP を書く。
-                made = subprocess.run([wrapper, "bash", "-c", 'echo "${@:3} ${RUSTC_BOOTSTRAP:-}"', "rustc", "--crate-name", crate], check=True, capture_output=True, text=True)
+                made = subprocess.run([wrapper, "bash", "-c", 'echo "${@:3} ${RUSTC_BOOTSTRAP:-}"', "rustc", "--crate-name", crate, *given], check=True, capture_output=True, text=True)
                 self.assertEqual(made.stdout, f"{wanted}\n")
 
     def test_unchanged_sources_keep_every_time(self):
@@ -81,6 +87,40 @@ class Trimmed(unittest.TestCase):
             self.assertEqual(build_cache.trim(root), 10)
             left = {path.relative_to(build).as_posix() for path in build.rglob("*") if path.is_file()}
             self.assertEqual(files - left, {"1/out/abort-1", "2/out/sake-2.exe"})
+
+    def test_only_the_newest_copy_of_each_compilation_is_kept(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            debug = root / "target/debug"
+            library = {"features": "[]", "profile": 1, "rustc": 1, "deps": [], "local": []}
+
+            def compiled(at, unit, record, about, session=None):
+                made = [(debug / "build" / unit / "fingerprint" / f"{record}.json", json.dumps(about)), (debug / "build" / unit / "out/made", "12345")]
+                if session is not None:
+                    made.append((debug / "incremental" / session / "s-1/dep-graph.bin", "1234567"))
+                for path, text in made:
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text(text, encoding="utf-8")
+                    os.utime(path, (at, at))
+                if session is not None:
+                    os.utime(debug / "incremental" / session, (at, at))
+
+            compiled(100, "sake-cpu/old", "lib-sake_cpu", library | {"deps": [1], "rustc": 2}, "sake_cpu-old")
+            compiled(200, "sake-cpu/new", "lib-sake_cpu", library | {"deps": [2]}, "sake_cpu-new")
+            # feature か設定の違うもの、試験として作ったもの、build.rs を走らせた結果は、どれも別のもの。
+            compiled(90, "sake-cpu/unit", "lib-sake_cpu", library | {"features": "[\"unit\"]"}, "sake_cpu-unit")
+            compiled(80, "sake-cpu/fast", "lib-sake_cpu", library | {"profile": 2}, "sake_cpu-fast")
+            compiled(70, "sake-cpu/tests", "test-lib-sake_cpu", library, "sake_cpu-tests")
+            compiled(60, "sake-cpu/run", "run-build-script-build-script-build", library)
+            # 他の crate の同じ名前の binary。
+            compiled(50, "sake-cli/link", "test-integration-test-link", library, "link-cli")
+            compiled(40, "sake-crt/link", "test-integration-test-link", library, "link-crt")
+            before = build_cache.size(debug)
+            freed = build_cache.trim(root)
+            self.assertEqual(before - freed, build_cache.size(debug))
+            self.assertEqual({path.name for path in debug.glob("build/*/*")}, {"new", "unit", "fast", "tests", "run", "link"})
+            self.assertEqual(sorted(path.name for path in debug.glob("incremental/*")),
+                             ["link-cli", "link-crt", "sake_cpu-fast", "sake_cpu-new", "sake_cpu-tests", "sake_cpu-unit"])
 
 
 if __name__ == "__main__":

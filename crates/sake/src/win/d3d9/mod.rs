@@ -9,6 +9,7 @@ mod bits;
 mod buffer;
 pub mod cases;
 mod clear;
+mod code;
 mod declaration;
 mod device;
 mod draw;
@@ -20,16 +21,14 @@ mod perf;
 mod present;
 #[cfg(kani)]
 mod proofs;
-mod raster;
 mod rendertarget;
-mod sample;
 mod shader;
 mod state;
 mod stretch;
 mod surface;
 mod texture;
 mod update;
-mod validator;
+pub(in crate::win) mod validator;
 pub mod vtables;
 
 use std::collections::BTreeMap;

@@ -1,5 +1,5 @@
 //! ディレクトリを作る・消す関数とファイルを消す関数 (kernel32 の `CreateDirectoryA`・`RemoveDirectoryA`・
-//! `DeleteFileA`) と、名前を調べる関数 (`GetFileAttributesA`・`GetFullPathNameA`)、現在のディレクトリ
+//! `DeleteFileA`) と、現在のディレクトリ
 //! (`GetCurrentDirectoryA`・`SetCurrentDirectoryA`)。
 //!
 //! 名前は `CreateFileA` と同じく [`crate::win::kernel32::path::resolve`] で記憶域の道筋にし、変更は記憶域
@@ -12,7 +12,7 @@ use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::kernel32::path::{Ending, MAX_PATH_CHARS, PathError, current_name, ending_of, full_name, resolve, resolve_ending, resolve_wide};
+use crate::win::kernel32::path::{BACKSLASH, Ending, MAX_PATH_CHARS, PathError, current_name, current_units, decode, encode_units, ending_of, resolve, resolve_ending, resolve_wide};
 use crate::win::{Env, Reply, access_violation, state};
 use crate::end::End;
 use kome::ProcessId;
@@ -20,22 +20,25 @@ use crate::guest::Va;
 use crate::host::{Change, Create, HostPath, OpenHow, StorageError};
 use crate::text::{Wide, Wtf8};
 use crate::win::ctx::{Capacity, Ctx};
+use crate::svc::stamps::Entry;
 use crate::svc::watches::Kinds;
+use crate::win::kernel32::fullpath::{full_units, name_error};
+use crate::win::kernel32::look::Kind;
 use crate::win::kernel32::{Kernel32, notify};
+use crate::win::kernel32::stat::file_time;
 use crate::win::kernel32::mapping::follow_move;
 use crate::svc::attributes::{self, Attributes, Marks};
 
-/// ディレクトリとファイルを作る・消す関数と、名前を調べる関数。
-pub static APIS: [Api; 17] = [
+pub(super) mod wide;
+
+/// ディレクトリとファイルを作る・消す関数。
+pub static APIS: [Api; 14] = [
     api!(Kernel32, "CreateDirectoryA", create_directory_a),
     api!(Kernel32, "CreateDirectoryW", create_directory_w),
     api!(Kernel32, "RemoveDirectoryA", remove_directory_a),
     api!(Kernel32, "RemoveDirectoryW", remove_directory_w),
     api!(Kernel32, "DeleteFileA", delete_file_a),
     api!(Kernel32, "DeleteFileW", delete_file_w),
-    api!(Kernel32, "GetFileAttributesA", get_file_attributes_a),
-    api!(Kernel32, "GetFileAttributesW", get_file_attributes_w),
-    api!(Kernel32, "GetFullPathNameA", get_full_path_name_a),
     api!(Kernel32, "GetCurrentDirectoryA", get_current_directory_a),
     api!(Kernel32, "SetCurrentDirectoryA", set_current_directory_a),
     api!(Kernel32, "SetCurrentDirectoryW", set_current_directory_w),
@@ -70,13 +73,27 @@ const SYSTEM_DIRS: [&[&str]; 3] = [&[WINDOWS, TEMP], &[WINDOWS, SYSTEM], &[WINDO
 /// - 失敗: 変えうる env — 途中まで作って止まる
 pub(in crate::win) fn system_directories(env: &mut Env<'_>) -> Result<(), End> {
     for parts in SYSTEM_DIRS {
-        let path = HostPath::new(parts.iter().map(|part| Wtf8::from(*part)).collect());
-        match env.host.change(&path, Change::CreateTree) {
-            Ok(()) | Err(StorageError::AlreadyExists) => {}
-            Err(error @ (StorageError::NotFound | StorageError::PathNotFound | StorageError::AccessDenied | StorageError::IsDirectory | StorageError::NotEmpty | StorageError::NotDirectory | StorageError::Failed)) => return Err(End::Host(error)),
-        }
+        present(env, parts)?;
     }
     Ok(())
+}
+
+/// C: の `parts` のディレクトリを、上のディレクトリも一緒に、無ければ記憶域に作る。
+///
+/// # 契約
+/// - 拒む: 既にある以外の記憶域の失敗なら `End`
+/// - 後: 記憶域にその名前のものがある (同じ名前のファイルがあればそのまま) @test(sake::guests windir::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 上のディレクトリだけを作って止まる
+///
+/// 篩型で絞らない: 部分の数はいくつでも (記憶域に渡すだけ)
+#[flux_rs::spec(fn(&mut Env, &[&str]) -> Result<(), End>)]
+pub(in crate::win) fn present(env: &mut Env<'_>, parts: &[&str]) -> Result<(), End> {
+    let path = HostPath::new(parts.iter().map(|part| Wtf8::from(*part)).collect());
+    match env.host.change(&path, Change::CreateTree) {
+        Ok(()) | Err(StorageError::AlreadyExists) => Ok(()),
+        Err(error @ (StorageError::NotFound | StorageError::PathNotFound | StorageError::AccessDenied | StorageError::IsDirectory | StorageError::NotEmpty | StorageError::NotDirectory | StorageError::Failed)) => Err(End::Host(error)),
+    }
 }
 
 /// ディレクトリの属性。
@@ -120,7 +137,7 @@ pub(in crate::win) const fn directory_bits(marks: Option<Marks>) -> u32 {
     }
 }
 /// 根 (C:\) の属性: 隠し・システム・ディレクトリ (guest/widefiles.golden の attr.root・attr.root_a)。
-const ROOT_ATTRIBUTES: u32 = FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM | FILE_ATTRIBUTE_DIRECTORY;
+pub(super) const ROOT_ATTRIBUTES: u32 = FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM | FILE_ATTRIBUTE_DIRECTORY;
 /// FILE_ATTRIBUTE_HIDDEN。
 const FILE_ATTRIBUTE_HIDDEN: u32 = attributes::HIDDEN;
 /// FILE_ATTRIBUTE_SYSTEM。
@@ -181,10 +198,50 @@ pub(crate) fn read_path_in(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, n
     Ok(read_path_ending(ctx, api, name, chars)?.0)
 }
 
+/// 読んで解釈した名前。
+pub(super) enum Spelled {
+    /// `resolve` の答え (道筋と名前の終わり方か、道筋を作れなかった理由)。
+    Name(Result<(HostPath, Ending), PathError>),
+    /// 読めなかったときの、呼び出し元のスレッドの access violation。
+    Raise(Reply),
+}
+
+/// A 版か W 版のファイルの関数 `api` の名前の引数 `name` を読んで解釈する。
+///
+/// # 契約
+/// - 拒む: NULL の名前、MAX_PATH を超える名前なら `api` の `Unsupported`。kome の失敗は `End`
+/// - 後: `resolve` の答えと、名前 (文字にしたもの) の終わり方。読めなければ `Raise` @test(sake::guests widefiles::the_default_host_matches_windows) @test(sake::guests fileattr::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読む途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars) -> Result<Spelled, End>)]
+pub(super) fn spelled(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars) -> Result<Spelled, End> {
+    let at = ctx.at();
+    Ok(match chars {
+        Chars::Ansi => match read_name(ctx.process(), ctx.env(), at, api, name)? {
+            Ok(text) => Spelled::Name(resolve_ending(&text, ctx.core().code_page, &ctx.dll().current_dir)),
+            Err(reply) => Spelled::Raise(reply),
+        },
+        Chars::Wide => match read_name_units(ctx, api, name)? {
+            Ok(text) => Spelled::Name(resolve_wide(&text, &ctx.dll().current_dir).map(|path| (path, ending_of(text.units())))),
+            Err(reply) => Spelled::Raise(reply),
+        },
+    })
+}
+
+/// 解釈した名前 `path` の終わり方 (根には名前の部分が無いので、区切りで終わっても名前の終わり)。
+///
+/// # 契約
+/// - 後: 部分があれば `ending`、根なら `Name` @test(sake::guests fileattr::the_default_host_matches_windows)
+pub(super) fn part_ending(path: &HostPath, ending: Ending) -> Ending {
+    if path.parts().is_empty() { Ending::Name } else { ending }
+}
+
 /// A 版か W 版のファイルの関数 `api` の名前の引数 `name` を読み、記憶域の道筋と名前の終わり方にする。
 ///
 /// # 契約
-/// - 拒む: NULL の名前、MAX_PATH を超える名前、`resolve` の扱わない道筋なら `api` の `Unsupported`。kome の失敗は `End`
+/// - 拒む: [`spelled`] の拒むもの、`resolve` の扱わない道筋なら `api` の `Unsupported`。kome の失敗は `End`
 /// - 後: 道筋と、名前 (文字にしたもの) が名前の部分の後の区切りで終わるか。`resolve` の拒む名前はそのエラーの `Fail`、読めなければ呼び出し元のスレッドの access violation の `Raise` @test(sake::guests widefiles::the_default_host_matches_windows) @test(sake::guests fileattr::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる
@@ -192,39 +249,15 @@ pub(crate) fn read_path_in(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, n
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars) -> Result<(Named, Ending), End>)]
 pub(crate) fn read_path_ending(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars) -> Result<(Named, Ending), End> {
-    let at = ctx.at();
-    let resolved = match chars {
-        Chars::Ansi => {
-            let text = match read_name(ctx.process(), ctx.env(), at, api, name)? {
-                Ok(text) => text,
-                Err(reply) => return Ok((Named::Raise(reply), Ending::Name)),
-            };
-            resolve_ending(&text, ctx.core().code_page, &ctx.dll().current_dir)
-        }
-        Chars::Wide => {
-            let text = match read_name_units(ctx, api, name)? {
-                Ok(text) => text,
-                Err(reply) => return Ok((Named::Raise(reply), Ending::Name)),
-            };
-            resolve_wide(&text, &ctx.dll().current_dir).map(|path| (path, ending_of(text.units())))
-        }
-    };
-    match resolved {
-        Ok((path, ending)) => {
-            let ending = if path_has_parts(&path) { ending } else { Ending::Name };
+    match spelled(ctx, api, name, chars)? {
+        Spelled::Name(Ok((path, ending))) => {
+            let ending = part_ending(&path, ending);
             Ok((Named::Path(path), ending))
         }
-        Err(PathError::Guest(error)) => Ok((Named::Fail(error), Ending::Name)),
-        Err(PathError::Unsupported(case)) => Err(unsupported(api, case)),
+        Spelled::Name(Err(PathError::Guest(error))) => Ok((Named::Fail(error), Ending::Name)),
+        Spelled::Name(Err(PathError::Unsupported(case))) => Err(unsupported(api, case)),
+        Spelled::Raise(reply) => Ok((Named::Raise(reply), Ending::Name)),
     }
-}
-
-/// 道筋が根でないか。
-///
-/// # 契約
-/// - 後: 部分が一つ以上あるか @test(sake::guests fileattr::the_default_host_matches_windows)
-fn path_has_parts(path: &HostPath) -> bool {
-    !path.parts().is_empty()
 }
 
 /// ANSI 版のファイルの関数 `api` の名前の引数 `name` のバイト (終わりの 0 を含めない)。
@@ -315,13 +348,22 @@ fn change(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: 
     match ctx.env().host.change(&path, change) {
         Ok(()) => {
             let folded = path.folded();
+            let now = file_time(ctx);
             let (_, core, env) = ctx.parts();
             match change {
-                Change::CreateDirectory => notify::created(core, env, &folded, Kinds::DIR_NAME, Kinds::NONE)?,
+                Change::CreateDirectory => {
+                    core.files.stamps().born(folded.clone(), Entry::Directory, now);
+                    notify::created(core, env, &folded, Kinds::DIR_NAME, Kinds::NONE)?;
+                }
                 Change::CreateTree => return Err(state("システムのディレクトリの列を作る変更を API が求めた")),
-                Change::RemoveFile | Change::RemoveDirectory => {
-                    core.files.unmark(&folded);
-                    notify::removed(core, env, &folded, if matches!(change, Change::RemoveFile) { Kind::File } else { Kind::Directory })?;
+                Change::RemoveFile => {
+                    core.files.removed(&folded, Entry::File, now);
+                    notify::removed(core, env, &folded, Kind::File)?;
+                    follow_move(ctx, &folded, None);
+                }
+                Change::RemoveDirectory => {
+                    core.files.removed(&folded, Entry::Directory, now);
+                    notify::removed(core, env, &folded, Kind::Directory)?;
                     follow_move(ctx, &folded, None);
                 }
             }
@@ -412,133 +454,6 @@ fn delete_file_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Rep
 
 /// 記憶域で開いて、ファイルかディレクトリかを調べる (開いたものはすぐ閉じる)。
 ///
-/// # 契約
-/// - 拒む: `read_path` の拒むもの、根そのもの、無い・途中が無い以外の記憶域の失敗なら `End`
-/// - 後: ディレクトリは FILE_ATTRIBUTE_DIRECTORY、ファイルは FILE_ATTRIBUTE_ARCHIVE で、最後のエラーは変えない。無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND で INVALID_FILE_ATTRIBUTES。名前の誤りはそのエラーで INVALID_FILE_ATTRIBUTES (日本語版 Windows 実機、guest/sjispath.ja-golden の attr.*) @test(the_japanese_host_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn get_file_attributes_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
-    file_attributes(ctx, "GetFileAttributesA", name, Chars::Ansi)
-}
-
-/// # 契約
-/// - 拒む: `read_path_in` の拒むもの、根そのもの、無い・途中が無い以外の記憶域の失敗なら `End`
-/// - 後: GetFileAttributesA と同じ (名前は UTF-16) @test(sake::guests widefiles::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn get_file_attributes_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
-    file_attributes(ctx, "GetFileAttributesW", name, Chars::Wide)
-}
-
-/// A 版か W 版の GetFileAttributes。
-///
-/// # 契約
-/// - 拒む: `read_path_in` の拒むもの、無い・途中が無い以外の記憶域の失敗なら `End`
-/// - 後: 根は隠し・システム・ディレクトリ、ディレクトリは FILE_ATTRIBUTE_DIRECTORY、ファイルは [`file_attribute_bits`] で、最後のエラーは変えない。無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND で INVALID_FILE_ATTRIBUTES。名前の誤りはそのエラー @test(the_japanese_host_matches_japanese_windows) @test(sake::guests widefiles::the_default_host_matches_windows) @test(sake::guests tmpattr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars) -> Result<Reply, End>)]
-fn file_attributes(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars) -> Result<Reply, End> {
-    let (path, ending) = match read_path_ending(ctx, api, name, chars)? {
-        (Named::Path(path), ending) => (path, ending),
-        (Named::Fail(error), _) => return ctx.fail(error, INVALID_FILE_ATTRIBUTES),
-        (Named::Raise(reply), _) => return Ok(reply),
-    };
-    if path.parts().is_empty() {
-        return Ok(Reply::Return(ROOT_ATTRIBUTES));
-    }
-    match kind_of(ctx, &path, ending)? {
-        Ok(Kind::File) => Ok(Reply::Return(file_bits(ctx.core().files.marks(&path.folded())))),
-        Ok(Kind::Directory) => Ok(Reply::Return(directory_bits(ctx.core().files.marks(&path.folded())))),
-        Err(error) => ctx.fail(error, INVALID_FILE_ATTRIBUTES),
-    }
-}
-
-/// 名前の種類。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) enum Kind {
-    /// ファイル。
-    File,
-    /// ディレクトリ。
-    Directory,
-}
-
-/// 記憶域で開いて、道筋 `path` がファイルかディレクトリかを調べる (開いたものはすぐ閉じる)。
-///
-/// # 契約
-/// - 拒む: 無い・途中が無い以外の記憶域の失敗なら `End`
-/// - 後: ファイルかディレクトリ。ファイルの名前が区切りで終われば (`ending`) ERROR_DIRECTORY、無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND (guest/fileattr.golden の name.trailing_slash・attr.missing*) @test(sake::guests fileattr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 記憶域の失敗
-pub(in crate::win) fn kind_of(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath, ending: Ending) -> Result<Result<Kind, WinError>, End> {
-    match ctx.env().host.open(path, OpenHow { read: true, write: false, create: Create::Never, truncate: false }) {
-        Ok(opened) => {
-            ctx.env().host.close(opened.file);
-            Ok(match ending {
-                Ending::Name => Ok(Kind::File),
-                Ending::Separator => Err(WinError::DIRECTORY),
-            })
-        }
-        Err(StorageError::IsDirectory) => Ok(Ok(Kind::Directory)),
-        Err(StorageError::NotFound) => Ok(Err(WinError::FILE_NOT_FOUND)),
-        Err(StorageError::PathNotFound) => Ok(Err(WinError::PATH_NOT_FOUND)),
-        Err(error @ (StorageError::AccessDenied | StorageError::AlreadyExists | StorageError::NotEmpty | StorageError::NotDirectory | StorageError::Failed)) => Err(End::Host(error)),
-    }
-}
-
-/// # 契約
-/// - 拒む: NULL の入れ物、`full_name` の拒む名前、名前の誤りなら `Unsupported`
-/// - 後: 入れ物に収まれば完全な名前と終わりの 0 を書き、名前の部分の位置を `file_part` に書いて (区切りで終われば NULL)、名前の長さを返す。収まらなければ何も書かずに終わりの 0 を含めた長さを返す。どちらも最後のエラーは変えない (日本語版 Windows 実機、guest/sjispath.ja-golden の full.*)。空の名前は 0 で ERROR_INVALID_NAME @test(sake::guests mmiowide::the_default_host_matches_windows) @test(the_japanese_host_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_full_path_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, size, buffer, file_part): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    let at = ctx.at();
-    const API: &str = "GetFullPathNameA";
-    if buffer == 0 {
-        return Err(unsupported(API, Kernel32Case::NullBuffer));
-    }
-    let text = match read_name(ctx.process(), ctx.env(), at, API, name)? {
-        Ok(text) => text,
-        Err(reply) => return Ok(reply),
-    };
-    if text.is_empty() {
-        return ctx.fail(WinError::INVALID_NAME, 0);
-    }
-    let full = match full_name(&text, ctx.core().code_page, &ctx.dll().current_dir) {
-        Ok(full) => full,
-        Err(PathError::Guest(_)) => return Err(unsupported(API, Kernel32Case::InvalidName)),
-        Err(PathError::Unsupported(case)) => return Err(unsupported(API, case)),
-    };
-    let length = u32::try_from(full.bytes.len()).map_err(|_| state("完全な名前の長さ"))?;
-    if length >= size {
-        return Ok(Reply::Return(length.saturating_add(1)));
-    }
-    if let Err(reply) = abi::write_c_string(ctx.process(), ctx.env(), Va::new(buffer), &full.bytes).or_raise(at)? {
-        return Ok(reply);
-    }
-    if file_part != 0 {
-        let part = match full.part {
-            Some(offset) => buffer.checked_add(u32::try_from(offset).map_err(|_| state("名前の部分の位置"))?).ok_or_else(|| state("名前の部分の番地"))?,
-            None => 0,
-        };
-        if let Err(reply) = ctx.write_or_raise(Va::new(file_part), &part.to_le_bytes())? {
-            return Ok(reply);
-        }
-    }
-    Ok(Reply::Return(length))
-}
-
 /// 名前を書く入れ物 (関数ごとに引数の順が違う: GetCurrentDirectoryA は大きさが先、GetWindowsDirectoryA は
 /// 入れ物が先。名前のある欄で取り違えを防ぐ)。
 struct Out {
@@ -551,21 +466,34 @@ struct Out {
 /// ディレクトリの名前 `name` を `buffer` (大きさ `size`) へ書く (GetCurrentDirectoryA・GetWindowsDirectoryA)。
 ///
 /// # 契約
-/// - 拒む: NULL の入れ物と 0 でない大きさなら `api` の `Unsupported`
-/// - 後: 入れ物に名前と終わりの 0 が収まれば書いて名前の長さを返す。収まらなければ (NULL と大きさ 0 も) 何も書かずに終わりの 0 を含めた長さを返す。どちらも最後のエラーは変えない (guest/curdir.golden の get.*、guest/windir.golden) @test(sake::guests curdir::the_default_host_matches_windows) @test(sake::guests windir::the_default_host_matches_windows)
+/// - 拒む: [`write_name`] の拒むもの
+/// - 後: [`write_name`] で名前と終わりの 0 を書く (guest/curdir.golden の get.*、guest/windir.golden) @test(sake::guests curdir::the_default_host_matches_windows) @test(sake::guests windir::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Out, &[u8]) -> Result<Reply, End>)]
-fn write_directory(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, Out { buffer, size }: Out, name: &[u8]) -> Result<Reply, End> {
-    let at = ctx.at();
+fn write_directory(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, out: Out, name: &[u8]) -> Result<Reply, End> {
+    write_name(ctx, api, out, name.len(), &[name, &[0]].concat())
+}
+
+/// 長さ `length` 文字の名前を `buffer` (大きさ `size` 文字) へ書く。`text` は名前と終わりの 0 のバイト。
+///
+/// # 契約
+/// - 拒む: NULL の入れ物と 0 でない大きさなら `api` の `Unsupported`。書けなければ例外
+/// - 後: 名前と終わりの 0 が収まれば書いて名前の長さを返す。収まらなければ (NULL と大きさ 0 も) 何も書かずに終わりの 0 を含めた長さを返す。どちらも最後のエラーは変えない @test(sake::guests curdir::the_default_host_matches_windows) @test(sake::guests wideenv::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Out, usize, &[u8]) -> Result<Reply, End>)]
+fn write_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, Out { buffer, size }: Out, length: usize, text: &[u8]) -> Result<Reply, End> {
     if buffer == 0 && size != 0 {
         return Err(unsupported(api, Kernel32Case::NullBufferNonzeroSize));
     }
-    let length = u32::try_from(name.len()).map_err(|_| state("ディレクトリの名前の長さ"))?;
+    let length = u32::try_from(length).map_err(|_| state("ディレクトリの名前の長さ"))?;
     let (writes, returned) = directory_answer(length, size);
-    if writes && let Err(reply) = abi::write_c_string(ctx.process(), ctx.env(), Va::new(buffer), name).or_raise(at)? {
+    if writes && let Err(reply) = ctx.write_or_raise(Va::new(buffer), text)? {
         return Ok(reply);
     }
     Ok(Reply::Return(returned))
@@ -618,11 +546,41 @@ fn get_windows_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, size): (u32
 /// GetTempPathA が順に読む環境変数 (Windows 実機 guest/temppath.golden: TMP、無ければ TEMP、無ければ USERPROFILE)。
 const TEMP_VARIABLES: [&[u8]; 3] = [b"TMP", b"TEMP", b"USERPROFILE"];
 
+/// 一時のディレクトリの名前の元 (GetTempPathA・GetTempPathW)。
+pub(super) struct TempName {
+    /// 環境変数の値の単位。変数が無ければ [`TempName::full`] と同じ。
+    raw: Vec<u16>,
+    /// 値の完全な名前 (区切りを `\\` にし、名前の書いたドライブの文字を保つ。終わりの区切りは足さない)。
+    full: Vec<u16>,
+}
+
+/// 一時のディレクトリの名前の元を探す。
+///
+/// # 契約
+/// - 拒む: 空の値、[`full_units`] の拒む値なら `api` の `Unsupported`
+/// - 後: TMP・TEMP・USERPROFILE の順に最初にある変数の値とその完全な名前、どれも無ければ Windows のディレクトリの名前。存在しないディレクトリでもそのまま (guest/temppath.golden) @test(sake::guests temppath::the_default_host_matches_windows) @test(sake::guests temppathw::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+fn temp_name(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str) -> Result<TempName, End> {
+    let environment = &ctx.dll().environment;
+    match TEMP_VARIABLES.into_iter().find_map(|name| environment.value(name)) {
+        Some([]) => Err(unsupported(api, Kernel32Case::TempPathEmptyValue)),
+        Some(value) => {
+            let raw = decode(value, ctx.core().code_page).map_err(|error| name_error(api, error))?;
+            let full = full_units(&raw, &ctx.dll().current_dir).map_err(|case| unsupported(api, case))?.ok_or(unsupported(api, Kernel32Case::TempPathInvalidName))?.bytes;
+            Ok(TempName { raw, full })
+        }
+        None => {
+            let full = current_units(&HostPath::new(vec![Wtf8::from(WINDOWS)]));
+            Ok(TempName { raw: full.clone(), full })
+        }
+    }
+}
+
 /// 一時のディレクトリの名前。
 ///
 /// # 契約
-/// - 拒む: 空の値、完全な名前にできない値 (根そのものを含む) なら `Unsupported`。`write_directory` の拒むもの
-/// - 後: TMP・TEMP・USERPROFILE の順に最初にある変数の値の完全な名前 (区切りを `\\` にし、名前の書いたドライブの文字を保つ)、どれも無ければ Windows のディレクトリの名前に、区切りで終わらなければ `\\` を足して `write_directory` で書く。存在しないディレクトリでもそのまま。最後のエラーは変えない (guest/temppath.golden) @test(sake::guests temppath::the_default_host_matches_windows)
+/// - 拒む: [`temp_name`]・[`encode_units`]・`write_directory` の拒むもの
+/// - 後: [`temp_name`] の完全な名前に、区切りで終わらなければ `\\` を足した ANSI のバイトを `write_directory` で書く。最後のエラーは変えない (guest/temppath.golden) @test(sake::guests temppath::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -630,23 +588,11 @@ const TEMP_VARIABLES: [&[u8]; 3] = [b"TMP", b"TEMP", b"USERPROFILE"];
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
 fn get_temp_path_a(ctx: &mut Ctx<'_, '_, Kernel32>, (size, buffer): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetTempPathA";
-    let code_page = ctx.core().code_page;
-    let found = TEMP_VARIABLES.into_iter().find_map(|name| ctx.dll().environment.value(name)).map(<[u8]>::to_vec);
-    let mut name = match found {
-        Some(value) if value.is_empty() => return Err(unsupported(API, Kernel32Case::TempPathEmptyValue)),
-        Some(value) => match full_name(&value, code_page, &ctx.dll().current_dir) {
-            Ok(full) => full.bytes,
-            Err(PathError::Unsupported(case)) => return Err(unsupported(API, case)),
-            Err(PathError::Guest(_)) => return Err(unsupported(API, Kernel32Case::TempPathInvalidName)),
-        },
-        None => current_name(&HostPath::new(vec![Wtf8::from(WINDOWS)]), code_page).map_err(|error| match error {
-            PathError::Unsupported(case) => unsupported(API, case),
-            PathError::Guest(_) => state("Windows のディレクトリの名前の誤り"),
-        })?,
-    };
-    if name.last() != Some(&b'\\') {
-        name.push(b'\\');
+    let mut units = temp_name(ctx, API)?.full;
+    if units.last() != Some(&BACKSLASH) {
+        units.push(BACKSLASH);
     }
+    let name = encode_units(&units, ctx.core().code_page).map_err(|error| name_error(API, error))?;
     write_directory(ctx, API, Out { buffer, size }, &name)
 }
 

@@ -5,7 +5,7 @@
 #define EXPORTS_NAME "exportsetc"
 static const char *const dlls[] = {
     "rpcrt4.dll", "ncrypt.dll", "dnsapi.dll", "dhcpcsvc.dll", "imagehlp.dll", "dbghelp.dll", "cabinet.dll", "dxva2.dll",
-    "shcore.dll", "powrprof.dll", "secur32.dll", "sensapi.dll", "msimg32.dll", "avrt.dll", "dwmapi.dll", "pdh.dll", "setupapi.dll",
-    "shfolder.dll", "wintrust.dll", "netapi32.dll", "psapi.dll", "hid.dll", "hhctrl.ocx", "bcryptprimitives.dll",
+    "powrprof.dll", "secur32.dll", "sensapi.dll", "msimg32.dll", "dwmapi.dll", "pdh.dll", "setupapi.dll",
+    "shfolder.dll", "wintrust.dll", "hhctrl.ocx", "bcryptprimitives.dll",
 };
 #include "exports.c"

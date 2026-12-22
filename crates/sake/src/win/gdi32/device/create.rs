@@ -101,7 +101,7 @@ fn create_di_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, (dc, header, init, bits, info, u
     let (head, top_down) = upright(head).ok_or(unsupported(API, Gdi32Case::PackedSize))?;
     let layout = match packed::header_of(&head) {
         Header::Layout(layout) => layout,
-        Header::TopDown => return Err(unsupported(API, Gdi32Case::PackedSize)),
+        Header::TopDown(_) => return Err(unsupported(API, Gdi32Case::PackedSize)),
         Header::Unmeasured(case) => return Err(unsupported(API, case)),
     };
     let mut bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(info), host_len(layout.bits_at)).or_unsupported(API, Gdi32Case::UnreadableBitmapInfo)?;

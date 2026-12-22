@@ -6,6 +6,8 @@
   ことを確かめる。画面の文は読まない。
 - `kani.py BASE` は、BASE からの変更を通る証明だけを解く (affected.py)。どの証明がどの関数を通るかの表 (KANI_MAP) は、毎朝の
   run が `kani.py map OUT` で、証明ごとに作った検査の対象から作る。C の証明は guest/crt を変えたときだけ解く。
+- `kani.py build` は、証明を解かずに crate ごとに一つの証明をコンパイルする。main の run がその途中結果を残し、PR は依存と変えていない
+  crate を作り直さない (手元で 35 秒が 12 秒になる)。
 - 証明の検証条件と範囲は docs/proofs.tsv。範囲の書かれていない証明があれば、走らせる前に落とす。
 """
 
@@ -150,9 +152,14 @@ def command(package):
     return ["cargo", "kani", "-p", package, "-Z", "stubbing", "-Z", "unstable-options", "--no-assertion-reach-checks"]
 
 
+def only(names):
+    """証明 `names` だけを選ぶ旗。"""
+    return ["--exact", *(part for name in names for part in ("--harness", name))]
+
+
 def run_rust(package, names, every):
     # 一部の証明だけなら、その名前を一度の呼び出しに並べる (証明ごとに呼ぶと、そのたびに crate 全体をコンパイルし直す)。
-    picked = [] if every else ["--exact", *(part for name in names for part in ("--harness", name))]
+    picked = [] if every else only(names)
     with tempfile.TemporaryDirectory() as scratch:
         receipt = Path(scratch) / "receipt.json"
         done = subprocess.run(
@@ -169,6 +176,17 @@ def run_rust(package, names, every):
         return times
 
 
+def build(proofs):
+    """crate ごとに一つの証明だけをコンパイルする (依存と crate の途中結果を残すため)。"""
+    for package, names in sorted(proofs.items()):
+        subprocess.run([*command(package), *only(names[:1]), "--only-codegen"], cwd=ROOT, check=True)
+
+
+def failures(output):
+    """cbmc の出力のうち、成功した検査の行を除いた終わり (検査は千を超えるので、終わりだけを取ると失敗した検査が落ちる)。"""
+    return "\n".join(line for line in output.splitlines() if line and not line.endswith(": SUCCESS"))[-6000:]
+
+
 def run_c(cbmc, name, path, bound):
     """C の証明を、展開しきったことも確かめて動かす (32 ビットの x86)。"""
     started = time.monotonic()
@@ -177,7 +195,7 @@ def run_c(cbmc, name, path, bound):
          "--bounds-check", "--pointer-check", "--signed-overflow-check", "--pointer-overflow-check", "--div-by-zero-check"],
         cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False)
     require(done.returncode == 0 and "VERIFICATION SUCCESSFUL" in done.stdout.splitlines(),
-            f"C の証明 {name} が失敗した (終了 {done.returncode}、上限 {LIMIT} 秒)\n{done.stdout[-6000:]}")
+            f"C の証明 {name} が失敗した (終了 {done.returncode}、上限 {LIMIT} 秒)\n{failures(done.stdout)}")
     return time.monotonic() - started
 
 
@@ -207,13 +225,18 @@ def main(base):
 
 
 if __name__ == "__main__":
+    # 途中結果を引き継ぐビルドの設定 (build_cache.py) のうち、Kani のコンパイラーが使わないもの。
+    for name in ("CARGO_INCREMENTAL", "RUSTC_WRAPPER"):
+        os.environ.pop(name, None)
     try:
         match sys.argv[1:]:
             case ["map", out]:
                 write_table(out)
+            case ["build"]:
+                build(rust_proofs(ROOT))
             case [] | [_]:
                 main("".join(sys.argv[1:]))
             case _:
-                sys.exit("使い方: kani.py [BASE] | map OUT")
+                sys.exit("使い方: kani.py [BASE] | build | map OUT")
     except (OSError, ValueError, KeyError) as error:
         sys.exit(f"FAILED    {error}")

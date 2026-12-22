@@ -14,6 +14,12 @@
   変えずに NULL、それより短くて入らない長さは ERROR_NOT_ENOUGH_MEMORY
 - SysReAllocString の元が NULL なら、前の BSTR を放して NULL を置き TRUE
 
+## OleLoadPicture の BMP (olebmp.golden)
+
+- 24 ビットと 32 ビットの BI_RGB を元のビットの数の、下から上の DIB にする。上から下の BMP は行を逆に並べ替える。biSizeImage は見ない
+- lSize は 0 か流れの大きさのどちらでも読め、fRunmode は答えを変えない。アプリが先にビットマップを消しても IPicture::Release は 0 を返し、
+  最後のエラーを変えない
+
 ## SAFEARRAY (samake.golden・sause.golden、windows-2025)
 
 - 記述は CoTaskMemAlloc の一つのブロック。先頭の 16 バイトに IID (FADF_HAVEIID) か、その最後の語に型 (FADF_HAVEVARTYPE) を置き、
@@ -54,6 +60,14 @@
   予約の語が残る)。NULL の BSTR は長さ 0 の BSTR、NULL の配列は NULL
 - VariantCopyInd は、参照なら行き先を空にしてから先の種類を確かめる。書くのは種類と値の幅だけ (DECIMAL は 16 バイト)。配列の旗が在れば
   他のビットを見ずに写す。VARIANT の参照は一度だけ辿り、その先も VARIANT の参照なら E_INVALIDARG
+
+## VARIANT と SysAllocString (variant.golden、808、2026-12-22、体験版 35b2)
+
+- SysAllocString(NULL) は NULL で最後のエラーを変えない。他は SysAllocStringLen と同じ形の BSTR で、最後のエラーは 0。
+- VariantInit は 16 バイトを全て 0 にする。VariantClear は型だけを 0 にし、他の欄は残す。どちらも最後のエラーを変えないが、文字列を解放した VariantClear は 0 にする。
+- VariantClear は型 15・24・77 を DISP_E_BADVARTYPE (0x80020008) で断り、何も変えない。NULL の VT_BSTR・VT_DISPATCH・VT_UNKNOWN は S_OK。
+- VT_BSTR への VariantChangeType: 整数は型の幅だけを読んだ 10 進 (VT_UI4 の 0xFFFFFFFF は 4294967295)、VARIANT_BOOL の真は `-1`、偽は `0`、VT_EMPTY と
+  NULL の文字列は空。成功は最後のエラーを 0 にする。VT_NULL は DISP_E_TYPEMISMATCH (0x80020005) で、型も値も最後のエラーも変えない。
 
 ## VariantChangeType (varnumber・vartext・vardec・vardate・varday・varjapan・varflag の golden、windows-2025)
 

@@ -52,6 +52,8 @@ pub enum Then {
         /// 送った者。
         sender: crate::win::user32::paint::PaintSender,
     },
+    /// IDWriteFontFace::GetGlyphRunOutline の受け手の方法の続き ([`crate::win::dwrite::outline`])。
+    Sink(Box<crate::win::dwrite::outline::Sink>),
     /// 音の出力装置の通知のスレッドの続き (次の通知か待ち)。
     Wave,
     /// マルチメディアの時計のスレッドの続き (次の手続きか待ち)。
@@ -62,6 +64,13 @@ pub enum Then {
         hwnd: Hwnd,
         /// 戻ってきたメッセージ。
         step: CreateStep,
+    },
+    /// WindowFromPoint の送った WM_NCHITTEST の答え ([`crate::win::user32::frompoint`])。
+    FromPoint {
+        /// 尋ねたウィンドウ。
+        hwnd: Hwnd,
+        /// 画面の点。
+        pt: crate::win::user32::Point,
     },
     /// クリップボードの関数の続き ([`crate::win::user32::clipboard`])。
     Clipboard(Box<crate::win::user32::clipboard::ClipStep>),
@@ -77,9 +86,11 @@ pub enum Then {
         target: u32,
         /// 呼び返しに渡すデータ。
         instance: u32,
-        /// 次に呼ぶ駆動部の番号。
-        next: usize,
+        /// 残りの駆動部の HACMDRIVERID と fdwSupport。
+        rest: Vec<(u32, u32)>,
     },
+    /// アプリが足した音の圧縮の駆動部へ知らせた続き ([`crate::win::msacm32::own::run::returned`])。
+    Acm(Box<crate::win::msacm32::own::run::Job>),
     /// DirectSoundEnumerateA の続き。
     DsoundEnum {
         /// 呼び返しのアドレス。
@@ -141,6 +152,15 @@ pub enum Then {
         /// 残りの呼び出しの引数 (文字列は終わりの 0 を含むバイトの中身)。
         rest: Vec<Vec<Arg>>,
     },
+    /// シェーダーの検査の、同じ命令の次の報告 ([`crate::win::d3d9`])。
+    Reports {
+        /// 報告の関数のアドレス。
+        target: u32,
+        /// 残りの報告の引数。
+        rest: Vec<Vec<Arg>>,
+        /// 報告し終えたときの関数の結果。
+        value: u32,
+    },
     /// EnumFontFamiliesExA の次の書体 ([`crate::win::gdi32::text::fontlist`])。
     Fonts,
     /// ImageList_Read が IStream::Read を呼んだ続き ([`crate::win::comctl32::imagelist::read_returned`])。
@@ -188,13 +208,6 @@ pub enum Then {
         wparam: u32,
         /// 引数。
         lparam: u32,
-    },
-    /// WindowFromPoint の WM_NCHITTEST の答え ([`crate::win::user32::frompoint::answered`])。
-    FromPoint {
-        /// 尋ねたウィンドウ。
-        hwnd: Hwnd,
-        /// 画面の点。
-        pt: crate::win::user32::Point,
     },
     /// DestroyWindow の続き。
     Destroy {
