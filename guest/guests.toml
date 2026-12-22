@@ -4598,6 +4598,11 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "pool"
+about = "スレッドの置き場の縦断シナリオのゲスト (`guest/pool.c`): QueueUserWorkItem、タイマーの列、待ちの登録 (RegisterWaitForSingleObject) の、動くスレッド・引数・消し方・最後のエラー。"
+golden = true
+
+[[guest]]
 name = "crtexcept"
 about = "C のランタイムの __try と起動の部品 (_except_handler3・_XcptFilter・__dllonexit・__p___initenv・_controlfp・_isatty・_get_osfhandle) の縦断シナリオのゲスト (`guest/crtexcept.c`)。"
 golden = true

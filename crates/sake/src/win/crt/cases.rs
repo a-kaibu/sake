@@ -26,6 +26,7 @@ cases! {
         TzVariable = "環境変数 TZ の時間帯",
         UnmeasuredRuntimeError = "測っていない実行時のエラーの番号",
         WideConversion = "広い文字の変換 (C・S・lc・ls・w)",
+        UnwaitableRegistration = "待てない対象か、登録の間に閉じた対象",
         WildcardExpansion = "ワイルドカードを含む引数の展開 (dowildcard)",
     }
 }

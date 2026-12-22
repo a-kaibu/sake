@@ -9373,22 +9373,22 @@ verified = ["gdipfont.golden: null.family, null.out, 41400000, 7fc00000", "gdipf
 module = "gdiplus"
 name = "GdipCreateFontFamilyFromName"
 contract = "始める前なら GdiplusNotInitialized、名前か出力先が NULL なら InvalidParameter。集まり (NULL なら機械の書体) から、どれかの言語の名前が大文字と小文字を区別せずに一致する族を選び、借りを一つ増やしてポインタを書いて Ok。無ければ NULL を書いて FontFamilyNotFound。機械の書体を初めて使えば最後のエラーは 0。"
-unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject", "GdiplusCase::UnlistedFont", "GdiplusCase::UnmeasuredMachine"]
-verified = ["gdipfam.golden: early.name, null.name, absent, empty.find, by", "gdiplist.golden: alias, found"]
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject", "GdiplusCase::UnlistedFont"]
+verified = ["gdipfam.golden: early.name, null.name, absent, empty.find, by", "gdiplist.golden: alias, found", "gdiplist.ja-golden: alias"]
 
 [[api]]
 module = "gdiplus"
 name = "GdipCreateFontFromLogfontA"
 contract = "DC か LOGFONT か出力先が NULL なら InvalidParameter。DC でなければ ERROR_INVALID_HANDLE で出力先に NULL を書いて NotTrueTypeFont。既定のコードページのバイトの名前・太さ・文字の集合から GDI の選ぶ TrueType の書体を選び、無ければ NULL を書いて NotTrueTypeFont。大きさは高さの大きさ (0 は 16、2 より小さければ 2)、単位は World、形は太さ - 400 が 150 を超えれば太字に斜体・下線・打ち消し線の印を足したもので、新しいフォントのポインタを書いて Ok。"
-unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject", "GdiplusCase::UnmeasuredFaceName", "GdiplusCase::UnmeasuredLogFont", "GdiplusCase::UnmeasuredLogFontDc", "GdiplusCase::UnmeasuredMachine"]
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject", "GdiplusCase::UnmeasuredFaceName", "GdiplusCase::UnmeasuredLogFont", "GdiplusCase::UnmeasuredLogFontDc"]
 verified = ["gdipfont.golden: log", "gdiplist.golden: face"]
 
 [[api]]
 module = "gdiplus"
 name = "GdipCreateFontFromLogfontW"
 contract = "DC か LOGFONT か出力先が NULL なら InvalidParameter。DC でなければ ERROR_INVALID_HANDLE で出力先に NULL を書いて NotTrueTypeFont。UTF-16の名前・太さ・文字の集合から GDI の選ぶ TrueType の書体を選び、無ければ NULL を書いて NotTrueTypeFont。大きさは高さの大きさ (0 は 16、2 より小さければ 2)、単位は World、形は太さ - 400 が 150 を超えれば太字に斜体・下線・打ち消し線の印を足したもので、新しいフォントのポインタを書いて Ok。"
-unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject", "GdiplusCase::UnmeasuredLogFont", "GdiplusCase::UnmeasuredLogFontDc", "GdiplusCase::UnmeasuredMachine"]
-verified = ["gdipfont.golden: log", "gdiplist.golden: face"]
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject", "GdiplusCase::UnmeasuredLogFont", "GdiplusCase::UnmeasuredLogFontDc"]
+verified = ["gdipfont.golden: log", "gdiplist.golden: face", "gdiplist.ja-golden: face"]
 
 [[api]]
 module = "gdiplus"
@@ -9843,21 +9843,21 @@ module = "gdiplus"
 name = "GdipGetFamilyName"
 contract = "族が NULL なら InvalidParameter、出力先が NULL なら Ok。言語の下の 16 ビットの名前、無ければ英語の名前、それも無ければ名前表で初めの名前を、31 語までと終わりの 0 で書いて Ok。"
 unsupported = ["GdiplusCase::UnknownObject", "GdiplusCase::UnmeasuredNameLanguage"]
-verified = ["gdipfam.golden: null.familyname, name, name.null", "gdiplist.golden: named"]
+verified = ["gdipfam.golden: null.familyname, name, name.null", "gdiplist.golden: named", "gdiplist.ja-golden: named"]
 
 [[api]]
 module = "gdiplus"
 name = "GdipGetFontCollectionFamilyCount"
 contract = "集まりか出力先が NULL なら InvalidParameter。族の数を書いて Ok。"
-unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject", "GdiplusCase::UnmeasuredMachine"]
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject"]
 verified = ["gdipfam.golden: null.count, count.null", "gdiplist.golden: count"]
 
 [[api]]
 module = "gdiplus"
 name = "GdipGetFontCollectionFamilyList"
 contract = "集まりか並びか数の出力先が NULL なら InvalidParameter。英語の名前を大文字にした順の族のポインタを、求めた数まで (0 以下なら 0 個) 並びに書き、書いた数を書いて Ok。借りは増えない。"
-unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject", "GdiplusCase::UnmeasuredMachine"]
-verified = ["gdipfam.golden: null.list, list, list.nofound, list.nolist", "gdiplist.golden: found, family"]
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject"]
+verified = ["gdipfam.golden: null.list, list, list.nofound, list.nolist", "gdiplist.golden: found, family", "gdiplist.ja-golden: family"]
 
 [[api]]
 module = "gdiplus"
@@ -9898,21 +9898,21 @@ verified = ["gdipfont.golden: null.unit, out.unit"]
 module = "gdiplus"
 name = "GdipGetGenericFontFamilyMonospace"
 contract = "出力先が NULL なら InvalidParameter。機械の共通の族 Courier New のポインタを書いて Ok。いつも同じポインタで、機械の書体を初めて使えば最後のエラーは 0。"
-unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnmeasuredMachine"]
+unsupported = ["GdiplusCase::ObjectsRunOut"]
 verified = ["gdiplist.golden: mono"]
 
 [[api]]
 module = "gdiplus"
 name = "GdipGetGenericFontFamilySansSerif"
 contract = "出力先が NULL なら InvalidParameter。機械の共通の族 Microsoft Sans Serif のポインタを書いて Ok。いつも同じポインタで、機械の書体を初めて使えば最後のエラーは 0。"
-unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnmeasuredMachine"]
+unsupported = ["GdiplusCase::ObjectsRunOut"]
 verified = ["gdiplist.golden: sans"]
 
 [[api]]
 module = "gdiplus"
 name = "GdipGetGenericFontFamilySerif"
 contract = "出力先が NULL なら InvalidParameter。機械の共通の族 Times New Roman のポインタを書いて Ok。いつも同じポインタで、機械の書体を初めて使えば最後のエラーは 0。"
-unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnmeasuredMachine"]
+unsupported = ["GdiplusCase::ObjectsRunOut"]
 verified = ["gdiplist.golden: serif"]
 
 [[api]]
@@ -13783,7 +13783,7 @@ verified = ["ovlstatic.golden: proc", "dialog.golden: settext, gettext, gettext.
 module = "sake"
 name = "CrtUnsupported"
 contract = "sake の C のランタイム (guest/crt/) だけが呼ぶ。渡された関数と使い方の組が crates/sake/src/win/crt/mod.rs の CASES にあれば、その組で実行を止める (End::Unsupported)。無い組は sake の誤りとして止める。"
-unsupported = ["CrtCase::LeaveByNonOwner", "CrtCase::WildcardExpansion", "CrtCase::OpenModeCreateFlags", "CrtCase::ConsoleStdHandleSwap", "CrtCase::CommitStream", "CrtCase::CtrlZTextFile", "CrtCase::PrecisionOver512", "CrtCase::WideConversion", "CrtCase::LongjmpAcrossSeh", "CrtCase::JmpBufWithUnwind", "CrtCase::NonCLocale", "CrtCase::LockOutOfRange", "CrtCase::UnmeasuredRuntimeError", "CrtCase::RuntimeErrorBoxNotConsole", "CrtCase::TimeBefore1970", "CrtCase::TimeAfter2038", "CrtCase::MbCpOemOrLocale", "CrtCase::ExceptionSpecification", "CrtCase::TzVariable", "CrtCase::DaylightSavingZone", "CrtCase::TimeNearEpochOr2038End", "CrtCase::ArgAbove2Pow63", "CrtCase::NonRegularFile", "CrtCase::NullBufferOrLengthOverIntMax"]
+unsupported = ["CrtCase::LeaveByNonOwner", "CrtCase::WildcardExpansion", "CrtCase::OpenModeCreateFlags", "CrtCase::ConsoleStdHandleSwap", "CrtCase::CommitStream", "CrtCase::CtrlZTextFile", "CrtCase::PrecisionOver512", "CrtCase::WideConversion", "CrtCase::LongjmpAcrossSeh", "CrtCase::JmpBufWithUnwind", "CrtCase::NonCLocale", "CrtCase::LockOutOfRange", "CrtCase::UnmeasuredRuntimeError", "CrtCase::RuntimeErrorBoxNotConsole", "CrtCase::TimeBefore1970", "CrtCase::TimeAfter2038", "CrtCase::MbCpOemOrLocale", "CrtCase::ExceptionSpecification", "CrtCase::TzVariable", "CrtCase::DaylightSavingZone", "CrtCase::TimeNearEpochOr2038End", "CrtCase::ArgAbove2Pow63", "CrtCase::NonRegularFile", "CrtCase::NullBufferOrLengthOverIntMax", "CrtCase::UnwaitableRegistration"]
 verified = ["crtstart.golden: (Windows 実機では OS の msvcrt.dll を使い、この関数は呼ばれない。組の一致は lint crt-ledger が確かめる)"]
 
 [[api]]
