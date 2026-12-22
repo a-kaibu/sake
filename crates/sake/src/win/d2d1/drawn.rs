@@ -32,7 +32,7 @@ impl Canvas {
         let tiles = tiles(rect, width);
         match tiles.as_slice() {
             [tile] if self.smooth && upright(self.matrix) => self.place(*tile).map(Vec::from_iter),
-            [_, _, ..] if !self.smooth && !upright(self.matrix) => Ok(self.tiled(&tiles)),
+            [_, _, ..] if !self.smooth && !upright(self.matrix) && self.near(&tiles) => Ok(self.tiled(&tiles)),
             _ => self.shape(&Figure::of(paved(tiles, winding))).map(Vec::from_iter),
         }
     }

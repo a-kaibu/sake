@@ -1,8 +1,8 @@
 //! 画素を塗る順と、切り抜きの積み方。色の出し方は [`Source`] が持つ。
 
 use super::blend::{laid, over, restored, scaled, softened};
-use super::cover::{Cover, Edges, bounds, raised, upright};
-use super::figure::{Contour, Figure, Kind, Outline};
+use super::cover::{Cover, Edges, bounds, moved, raised, upright};
+use super::figure::{Contour, Figure, GUARD, Kind, Outline};
 use super::flat::Mark;
 use super::image::{Area, Image, Pixel};
 use super::matrix::Matrix;
@@ -135,6 +135,19 @@ impl Canvas {
     /// - 後: 画素を覆う割合の表。塗る画素が無ければ `None` @test(sake::guests d2dstroke::the_default_host_matches_windows)
     pub(super) fn traced(&self, contours: Vec<Contour>, winding: bool) -> Result<Option<Placed>, D2d1Case> {
         Ok(self.masked(&Figure::traced(contours, self.smooth, self.pixels)?, winding, self.sampling()))
+    }
+
+    /// 長方形の並び `tiles` の角が、行列で移した後で [`GUARD`] の中にあるか。
+    ///
+    /// # 契約
+    /// - 後: 外の角が無ければ `true` @test(sake::guests d2dedge::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 数はどの値でも (計算するだけ)
+    #[flux_rs::spec(fn(&Self, &[[Real; 4]]) -> bool)]
+    pub(super) fn near(&self, tiles: &[Edges]) -> bool {
+        tiles.iter().all(|[left, top, right, bottom]| {
+            [[left, top], [right, top], [right, bottom], [left, bottom]].iter().flat_map(|corner| moved(self.matrix, corner.map(|at| *at))).all(|at| at.abs().at_most(GUARD))
+        })
     }
 
     /// 斜めの長方形の並び `tiles` を滑らかにせずに塗る、三角形ごとの置き方。

@@ -351,7 +351,7 @@ impl Outline {
 }
 
 /// 直線だけの輪郭の点を置ける、画素の座標の大きさの限り。これより遠い線は、この縁で切る。
-const GUARD: Real = Real::of(524_287.0);
+pub(super) const GUARD: Real = Real::of(524_287.0);
 /// 曲線の点を置ける、画素の座標の大きさの限り。
 const REACH: Real = Real::of(8_388_608.0);
 /// 画素の座標を 1/16 画素にする数。
@@ -447,11 +447,10 @@ impl Figure {
     #[flux_rs::spec(fn(Vec<Contour>, bool, [u32; 2]) -> Result<Vec<Vec<[i32; 2]>>, D2d1Case>)]
     pub(super) fn traced(contours: Vec<Contour>, smooth: bool, seen: [u32; 2]) -> Result<Vec<Vec<Mark>>, D2d1Case> {
         let outline = Outline { contours, ..Outline::empty() };
-        let points = outline.points();
-        if !finite(&points) || beyond(&points, REACH) {
-            return Err(D2d1Case::WideDrawing);
-        }
-        bent(&outline, (&[], IDENTITY), smooth, seen).ok_or(D2d1Case::WideDrawing)
+        let stages = (&[][..], IDENTITY);
+        let far = beyond(&outline.points(), REACH);
+        let made = if far && !outline.curved() { straight(&outline, stages, smooth)? } else { bent(&outline, stages, smooth, seen) };
+        made.ok_or(D2d1Case::WideDrawing)
     }
 
     /// 行列 `matrix` の後の、塗る先の格子に置いた多角形。`smooth` なら滑らかに塗り、`seen` は塗る先の画素の幅と高さ。
