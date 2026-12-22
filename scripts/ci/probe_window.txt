@@ -1,3 +1,7 @@
 guiinfo
 childstyle
 dlgpoint
+wintree
+wininfo
+infoold
+hungwin

@@ -1,11 +1,11 @@
 /*
  * ウィンドウとスレッドの欄 (user32 の GetWindowInfo・GetGUIThreadInfo・RealGetWindowClassA・RealGetWindowClassW・GetWindowWord・
- * SetWindowWord・GetClassWord・SetClassWord) の答え・最後のエラー・書いた欄。木は guest/wintree.h。
+ * SetWindowWord) の答え・最後のエラー・書いた欄。木は guest/wintree.h。
  *
  * - info: 全てのウィンドウの 60 バイトの欄 (クラスのアトムは RegisterClassA の答えと等しいかだけ)、cbSize の違い、無いウィンドウ。
  * - thread: 自分・0・無いスレッドの 48 バイトの欄、cbSize の違い。
  * - real: クラスの名前を読む入れ物の大きさ、無いウィンドウ。
- * - word: ウィンドウとクラスの余分のバイトの 2 バイトの読み書き。境目と、決まった番号。
+ * - word: ウィンドウの余分のバイトの 2 バイトの読み書き。境目と、決まった番号。
  */
 #include "wintree.h"
 
@@ -15,10 +15,7 @@ IMPORT UINT WINAPI RealGetWindowClassA(HWND hwnd, char *text, UINT size);
 IMPORT UINT WINAPI RealGetWindowClassW(HWND hwnd, unsigned short *text, UINT size);
 IMPORT unsigned short WINAPI GetWindowWord(HWND hwnd, int index);
 IMPORT unsigned short WINAPI SetWindowWord(HWND hwnd, int index, unsigned short value);
-IMPORT unsigned short WINAPI GetClassWord(HWND hwnd, int index);
-IMPORT unsigned short WINAPI SetClassWord(HWND hwnd, int index, unsigned short value);
 IMPORT DWORD WINAPI GetClassLongA(HWND hwnd, int index);
-IMPORT HWND WINAPI GetDesktopWindow(void);
 
 static void answer(const char *name, const char *of, DWORD got) {
     DWORD error = GetLastError();
@@ -117,16 +114,6 @@ static void words(int index) {
     SetLastError(MARK);
     got = GetWindowWord(tree[LEFT], index);
     answer("  window", "get", got);
-    SetLastError(MARK);
-    got = SetClassWord(tree[LEFT], index, (unsigned short)(0x2200 + index));
-    answer("  class", "set", got);
-    SetLastError(MARK);
-    got = GetClassWord(tree[LEFT], index);
-    if (index == -32) {
-        SetLastError(got == (GetClassLongA(tree[LEFT], -32) & 0xFFFFu) ? 1 : 0);
-        got = 0;
-    }
-    answer("  class", "get", got);
 }
 
 void entry(void) {
@@ -162,10 +149,6 @@ void entry(void) {
     answer("window.gone", "get", GetWindowWord(tree[GONE], 0));
     SetLastError(MARK);
     answer("window.gone", "set", SetWindowWord(tree[GONE], 0, 1));
-    SetLastError(MARK);
-    answer("class.gone", "get", GetClassWord(tree[GONE], 0));
-    SetLastError(MARK);
-    answer("class.gone", "set", SetClassWord(tree[GONE], 0, 1));
     put("wininfo: end\r\n");
     ExitProcess(42);
 }

@@ -53,7 +53,7 @@ static void plant(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     wc.style = 0;
     wc.proc = tree_proc;
-    wc.class_extra = 8;
+    wc.class_extra = 0;
     wc.window_extra = 8;
     wc.instance = GetModuleHandleA(NULL);
     wc.icon = NULL;

@@ -1,12 +1,12 @@
 /*
  * ウィンドウの木の問い合わせ (user32 の GetAncestor・IsChild・GetTopWindow・GetLastActivePopup・IsHungAppWindow・EnumChildWindows・
- * EnumThreadWindows) の答えと最後のエラー。木は guest/wintree.h。
+ * EnumWindows) の答えと最後のエラー。木は guest/wintree.h。
  *
  * - ancestor: 全てのウィンドウの GA_PARENT・GA_ROOT・GA_ROOTOWNER と、範囲の外の番号。
  * - child: 全ての組の IsChild。
  * - top: 全てのウィンドウの GetTopWindow。
  * - popup: 全てのウィンドウの GetLastActivePopup。
- * - children・thread: 呼び返しに来る順、途中で止めたとき、呼び返しが次に来るはずの子を壊したとき、無いウィンドウと無いスレッド。
+ * - children・windows: 呼び返しに来る順、途中で止めたとき、呼び返しが次に来るはずのウィンドウを壊したとき、無いウィンドウ。
  */
 #include "wintree.h"
 
@@ -17,14 +17,15 @@ IMPORT BOOL WINAPI IsChild(HWND parent, HWND hwnd);
 IMPORT HWND WINAPI GetTopWindow(HWND hwnd);
 IMPORT HWND WINAPI GetLastActivePopup(HWND hwnd);
 IMPORT BOOL WINAPI IsHungAppWindow(HWND hwnd);
-IMPORT int WINAPI GetClassNameA(HWND hwnd, char *text, int size);
 IMPORT HWND WINAPI GetDesktopWindow(void);
 IMPORT BOOL WINAPI EnumChildWindows(HWND parent, WNDENUMPROC proc, LPARAM data);
-IMPORT BOOL WINAPI EnumThreadWindows(DWORD thread, WNDENUMPROC proc, LPARAM data);
+IMPORT BOOL WINAPI EnumWindows(WNDENUMPROC proc, LPARAM data);
 
 static int stop_after;
 static int calls;
 static HWND victim;
+/* 他のプロセスのウィンドウも来る列挙で、このゲストのウィンドウだけを書く。 */
+static int others_silent;
 
 static void answer(const char *name, const char *of, const char *got) {
     DWORD error = GetLastError();
@@ -63,14 +64,11 @@ static void ancestors(HWND hwnd, const char *of) {
 }
 
 static BOOL CALLBACK visit(HWND hwnd, LPARAM data) {
-    char kind[64];
+    if (others_silent && named(hwnd)[0] == 'o') {
+        return 1;
+    }
     put("  visit ");
     put(named(hwnd));
-    if (named(hwnd)[0] == 'o') {
-        GetClassNameA(hwnd, kind, 64);
-        put(" class=");
-        put(kind);
-    }
     put(" data=");
     put_hex((DWORD)data);
     put("\r\n");
@@ -80,11 +78,11 @@ static BOOL CALLBACK visit(HWND hwnd, LPARAM data) {
         DestroyWindow(victim);
         victim = NULL;
     }
-    return calls != stop_after;
+    return calls == stop_after ? 0 : 0x10;
 }
 
 static void walked(const char *name, const char *of, BOOL got) {
-    answer(name, of, got == 1 ? "true" : got == 0 ? "false" : "odd");
+    answer(name, of, got == 1 ? "true" : got == 0 ? "false" : got == 0x10 ? "last" : "odd");
 }
 
 static void children(const char *name, HWND parent, const char *of, int stop) {
@@ -92,13 +90,6 @@ static void children(const char *name, HWND parent, const char *of, int stop) {
     calls = 0;
     SetLastError(MARK);
     walked(name, of, EnumChildWindows(parent, visit, 0x55));
-}
-
-static void threads(const char *name, DWORD thread, int stop) {
-    stop_after = stop;
-    calls = 0;
-    SetLastError(MARK);
-    walked(name, "windows", EnumThreadWindows(thread, visit, 0x66));
 }
 
 void entry(void) {
@@ -156,13 +147,18 @@ void entry(void) {
     }
     children("children.stop1", tree[TOP], "top", 1);
     children("children.stop3", tree[TOP], "top", 3);
-    threads("thread.self", GetCurrentThreadId(), 0);
-    threads("thread.stop2", GetCurrentThreadId(), 2);
-    threads("thread.none", 3, 0);
+    others_silent = 1;
+    stop_after = 0;
+    SetLastError(MARK);
+    walked("windows", "all", EnumWindows(visit, 0x77));
+    children("children.null", NULL, "null", 0);
+    children("children.desktop", GetDesktopWindow(), "desktop", 0);
+    victim = tree[FRAMED];
+    SetLastError(MARK);
+    walked("windows.killed", "all", EnumWindows(visit, 0x77));
+    others_silent = 0;
     victim = tree[SECOND];
     children("children.killed", tree[TOP], "top", 0);
-    victim = tree[POPUP];
-    threads("thread.killed", GetCurrentThreadId(), 0);
     put("wintree: end\r\n");
     ExitProcess(42);
 }

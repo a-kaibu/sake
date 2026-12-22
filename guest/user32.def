@@ -61,11 +61,6 @@ EndPaint@8
 EnumChildWindows@12
 EnumDisplayMonitors@16
 EnumDisplaySettingsA@12
-EnumPropsA@8
-EnumPropsExA@12
-EnumPropsExW@12
-EnumPropsW@8
-EnumThreadWindows@12
 EnumWindows@8
 EqualRect@8
 FillRect@12
@@ -82,7 +77,6 @@ GetClassInfoExA@12
 GetClassInfoExW@12
 GetClassLongA@8
 GetClassNameA@12
-GetClassWord@8
 GetClientRect@8
 GetCursor@0
 GetCursorPos@4
@@ -118,7 +112,6 @@ GetMessageA@16
 GetMonitorInfoA@8
 GetParent@4
 GetPropA@8
-GetPropW@8
 GetSubMenu@8
 GetSysColor@4
 GetSystemMenu@8
@@ -204,7 +197,6 @@ ReleaseCapture@0
 ReleaseDC@8
 RemoveMenu@12
 RemovePropA@8
-RemovePropW@8
 ScreenToClient@8
 SendDlgItemMessageA@20
 SendInput@12
@@ -213,7 +205,6 @@ SendNotifyMessageA@16
 SetCapture@4
 SetCaretPos@8
 SetClassLongA@12
-SetClassWord@12
 SetCursor@4
 SetCursorPos@8
 SetDlgItemTextA@12
@@ -225,7 +216,6 @@ SetMenuItemBitmaps@20
 SetMenuItemInfoA@16
 SetMenuItemInfoW@16
 SetPropA@12
-SetPropW@12
 SetRect@20
 SetRectEmpty@4
 SetTimer@16
