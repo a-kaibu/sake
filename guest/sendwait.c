@@ -9,13 +9,14 @@
  * - post.*: 投函した直後 (new)、もう一度 (again)、取り除かずに覗いた後 (peeked)、取り出した後 (drained)。
  * - event.*: シグナルのイベントと投函 (both)、投函だけ (message)、イベントだけ (only)。二つの対象の後のもの (second)。
  * - timer.*: タイマの期限の後 (due)。
- * - paint.*: 描き直しの要る見えるウィンドウ (need)。
  * - quit.*: PostQuitMessage の後 (new) と取り出した後 (after)。
  * - later.*: 待つ間に別のスレッドが投函するとき (post) と送るとき (sent)。sent の後は、もう一度 (again)、取り除かずに覗く (peek)、
  *   送ったスレッドの終わりまで (exit)。
  *
  * 続けて、待ち終わりの手順 (unblock.*): GetQueueStatus の上の 16 ビット、ウィンドウ -1 の選び方の PeekMessageA、PostThreadMessageA と、その後の
- * 待ちと取り出し。none.* は無いスレッドへの PostThreadMessageA。
+ * 待ちと取り出し。any.*・two.* はスレッドへ積んだメッセージの選び方ごとの取り出し。none.* は無いスレッドへの PostThreadMessageA。
+ *
+ * 最後に、描き直しの要る見えるウィンドウだけがあるときの待ち (paint.*)。
  *
  * 各行は答えと、前に 1234 にした最後のエラー。
  */
@@ -115,7 +116,6 @@ static HWND make(void) {
 static void waits(DWORD kinds) {
     HANDLE pair[2], thread;
     DWORD id;
-    HWND shown;
     MSG m;
     mask = kinds;
     line("mask", mask);
@@ -150,14 +150,6 @@ static void waits(DWORD kinds) {
     Sleep(100);
     wait("timer.due", 0, NULL, 0);
     KillTimer(win, 9);
-    drain();
-
-    shown = make();
-    ShowWindow(shown, SW_SHOWNORMAL);
-    drain();
-    InvalidateRect(shown, NULL, TRUE);
-    wait("paint.need", 0, NULL, 10);
-    DestroyWindow(shown);
     drain();
 
     PostQuitMessage(3);
@@ -211,6 +203,14 @@ static void unblock(void) {
     peek("old.app", (HWND)-1, WM_APP, PM_NOREMOVE);
     peek("old.found", (HWND)-1, wake, PM_REMOVE);
     peek("old.again", (HWND)-1, wake, PM_REMOVE);
+    PostThreadMessageA(GetCurrentThreadId(), wake, 7, 8);
+    peek("any.look", (HWND)-1, wake, PM_NOREMOVE);
+    peek("any.look.again", (HWND)-1, wake, PM_NOREMOVE);
+    peek("any.found", NULL, wake, PM_REMOVE);
+    PostThreadMessageA(GetCurrentThreadId(), wake, 9, 10);
+    PostThreadMessageA(GetCurrentThreadId(), wake, 11, 12);
+    peek("two.first", (HWND)-1, wake, PM_REMOVE);
+    peek("two.second", (HWND)-1, wake, PM_REMOVE);
     status("old.status");
     drain();
     status("drained.status");
@@ -220,6 +220,29 @@ static void unblock(void) {
     SetLastError(MARK);
     got = PostThreadMessageA(1, wake, 0, 0);
     row("none.odd", (DWORD)got);
+}
+
+/* 見せた後しばらくは、シェルがアイコンなどを尋ねるメッセージを送る。それが済んでから、描き直しだけがある列を待つ。 */
+static void paints(void) {
+    HWND shown = make();
+    MSG m;
+    int i;
+    ShowWindow(shown, SW_SHOWNORMAL);
+    for (i = 0; i < 100; i++) {
+        drain();
+        Sleep(20);
+    }
+    for (i = 0; i < 2; i++) {
+        mask = i == 0 ? QS_SENDMESSAGE : QS_SENDMESSAGE | QS_POSTMESSAGE;
+        line("mask", mask);
+        InvalidateRect(shown, NULL, TRUE);
+        PeekMessageA(&m, NULL, 0, 0, PM_NOREMOVE);
+        line("paint.message", m.message);
+        InvalidateRect(shown, NULL, TRUE);
+        wait("paint.need", 0, NULL, 10);
+        drain();
+    }
+    DestroyWindow(shown);
 }
 
 void entry(void) {
@@ -234,6 +257,7 @@ void entry(void) {
     waits(QS_SENDMESSAGE);
     waits(QS_SENDMESSAGE | QS_POSTMESSAGE);
     unblock();
+    paints();
     DestroyWindow(win);
     put("sendwait: done\r\n");
     ExitProcess(42);
