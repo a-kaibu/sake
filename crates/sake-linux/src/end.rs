@@ -29,6 +29,13 @@ pub enum Unsupported {
         /// 命令の先頭から読めたバイト列。
         bytes: Vec<u8>,
     },
+    /// 番地の全てを同じに読み書きできないセグメントを、セグメントレジスタへ読み込んだ。
+    Segment {
+        /// 命令のアドレス。
+        eip: u32,
+        /// セレクタ。
+        selector: u16,
+    },
     /// 実装していないシステムコール。値は番号。
     Call(u32),
     /// 実装しているシステムコールの、扱わない使い方。
@@ -55,6 +62,8 @@ pub enum Case {
     PipeMapping,
     /// 伸びるマッピングの端までの権限の変更 (`PROT_GROWSDOWN`・`PROT_GROWSUP`)。
     GrowingProtection,
+    /// 使っているセグメントを、番地の全てを同じに読み書きできないものへ替える (`set_thread_area`)。
+    PartialSegment,
 }
 
 /// 実行の終わり方。

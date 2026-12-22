@@ -50,6 +50,8 @@ pub enum Unlifted {
     Cpuid,
     /// RDTSC (時計は実行の統括が持つ)。
     Rdtsc,
+    /// セグメントレジスタの MOV (セレクタは参照実行器の状態、記述子の表は実行の統括が持つ)。
+    Segment,
 }
 }
 
@@ -118,5 +120,6 @@ pub const fn support(op: Op) -> Support {
         }
         Op::Cpuid => Support::Stops(Unlifted::Cpuid),
         Op::Rdtsc => Support::Stops(Unlifted::Rdtsc),
+        Op::StoreSegment { .. } | Op::LoadSegment { .. } => Support::Stops(Unlifted::Segment),
     }
 }

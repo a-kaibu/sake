@@ -18,3 +18,5 @@ pub const TRANSFER: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-tran
 pub const MEMORY: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-memory.elf"));
 /// [`MEMORY`] と同じで、スタックの印が無い。
 pub const MEMORY_UNMARKED: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-memory-unmarked.elf"));
+/// 標準入力の操作の並びの通りに、記述子を書き、セグメントレジスタを読み書きする。
+pub const SEGMENT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-segment.elf"));

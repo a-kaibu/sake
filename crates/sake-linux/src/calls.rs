@@ -6,10 +6,11 @@ use sake::host::{Clock, Console, Control, Stream};
 use sake_cpu::{Cpu, Reg};
 use sake_guestmem::region::Region;
 
-use crate::end::{End, Unsupported, state};
+use crate::end::{Case, End, Unsupported, state};
 use crate::errno::Errno;
 use crate::input::Input;
 use crate::mman::{Direction, Failure, ProcessMemory};
+use crate::segments::{RECORD, Reloaded, Segments, UserDesc};
 use crate::stack::Identity;
 
 /// 割り込みの番号 (`int 0x80`)。
@@ -62,6 +63,10 @@ pub enum Call {
     User,
     /// getgid32・getegid32。
     Group,
+    /// set_thread_area。
+    SetThreadArea,
+    /// get_thread_area。
+    GetThreadArea,
 }
 
 impl Call {
@@ -92,6 +97,8 @@ impl Call {
             192 => Call::Map,
             199 | 201 => Call::User,
             200 | 202 => Call::Group,
+            243 => Call::SetThreadArea,
+            244 => Call::GetThreadArea,
             _ => return None,
         })
     }
@@ -174,6 +181,8 @@ pub struct Service<'a, R, H, I> {
     pub input: &'a mut I,
     /// 使う人。
     pub identity: Identity,
+    /// スレッドの記述子。
+    pub segments: &'a mut Segments,
 }
 
 impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
@@ -182,8 +191,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
     /// # 契約
     /// - 拒む: 実装していない番号と扱わない使い方は `Unsupported`、ホストか kome の失敗なら `End`
     /// - 後: 終わるシステムコールなら終了コード、他は EAX に答えを書いて続ける @test(sort_orders_like_linux)
-    /// - 変える: cpu, self.host, self.input, self.memory
-    /// - 失敗: 変えうる cpu, self.host, self.input, self.memory — 処理の途中で止まる @test(unknown_calls_stop_with_their_number)
+    /// - 変える: cpu, self.host, self.input, self.memory, self.segments
+    /// - 失敗: 変えうる cpu, self.host, self.input, self.memory, self.segments — 処理の途中で止まる @test(unknown_calls_stop_with_their_number)
     pub fn call(&mut self, cpu: &mut Cpu) -> Result<Outcome, End> {
         let number = cpu.reg(Reg::Eax);
         let [first, second, third, fourth, fifth] = [Reg::Ebx, Reg::Ecx, Reg::Edx, Reg::Esi, Reg::Edi].map(|reg| cpu.reg(reg));
@@ -214,6 +223,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
             Call::Group16 => Ok(narrow(self.identity.group)),
             Call::User => Ok(self.identity.user),
             Call::Group => Ok(self.identity.group),
+            Call::SetThreadArea => self.set_thread_area(cpu, first),
+            Call::GetThreadArea => self.get_thread_area(first),
         };
         let result = match result {
             Ok(value) => Ok(value),
@@ -344,6 +355,51 @@ impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
         u32::try_from(data.len()).map_err(|_| state("上限を超えた転送").into())
     }
 
+    /// set_thread_area(2)。
+    ///
+    /// # 契約
+    /// - 拒む: 読めない番地か、選んだ番号を書けない番地なら EFAULT。記述子が正しくないか番号が範囲の外なら EINVAL、空きが無ければ ESRCH。読み直したセグメントが番地の全てを同じに読み書きできなければ扱わない使い方
+    /// - 後: `at` の user_desc の記述子を書く。番号が -1 なら空きを選んで `at` へ書く @test(thread_areas_match_linux)
+    /// - 変える: cpu, self.memory, self.segments
+    /// - 失敗: 変えうる cpu, self.memory, self.segments — スタックを伸ばすか番号を書いた後で断り、記述子を書いた後で止まる
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&mut Self, &mut Cpu, u32) -> Result<u32, Failure>)]
+    fn set_thread_area(&mut self, cpu: &mut Cpu, at: u32) -> Result<u32, Failure> {
+        let mut bytes = [0; RECORD];
+        if self.memory.copy_in(at, &mut bytes)? < RECORD {
+            return Err(Errno::BadAddress.into());
+        }
+        let desc = UserDesc::read(&bytes);
+        let entry = self.segments.choose(desc)?;
+        if entry != desc.entry && self.memory.copy_out(at, &entry.to_le_bytes())? < 4 {
+            return Err(Errno::BadAddress.into());
+        }
+        match self.segments.write(cpu, entry, desc)? {
+            Reloaded::Whole => Ok(0),
+            Reloaded::Partial => Err(Failure::Unsupported(Case::PartialSegment)),
+        }
+    }
+
+    /// get_thread_area(2)。
+    ///
+    /// # 契約
+    /// - 拒む: 番号を読めないか答えを書けない番地なら EFAULT、番号が範囲の外なら EINVAL
+    /// - 後: `at` の番号の記述子を `at` へ書く @test(thread_areas_match_linux)
+    /// - 変える: self.memory
+    /// - 失敗: 変えうる self.memory — 前の部分を書いた後で断る
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&mut Self, u32) -> Result<u32, Failure>)]
+    fn get_thread_area(&mut self, at: u32) -> Result<u32, Failure> {
+        let mut entry = [0; 4];
+        if self.memory.copy_in(at, &mut entry)? < entry.len() {
+            return Err(Errno::BadAddress.into());
+        }
+        let desc = self.segments.read(u32::from_le_bytes(entry))?;
+        if self.memory.copy_out(at, &desc.bytes())? < RECORD { Err(Errno::BadAddress.into()) } else { Ok(0) }
+    }
+
     /// uname(2)。`setarch i386` と同じく、機械の名前は i686。
     ///
     /// # 契約
@@ -381,7 +437,7 @@ mod tests {
     #[test]
     fn errors_come_back_as_negative_numbers() {
         // 本物の Linux の番号 (asm-generic/errno-base.h・errno.h)。
-        let numbers = [(Errno::NotPermitted, 1), (Errno::BadDescriptor, 9), (Errno::NoMemory, 12), (Errno::Access, 13), (Errno::BadAddress, 14), (Errno::Exists, 17), (Errno::NoDevice, 19), (Errno::Invalid, 22), (Errno::NoCall, 38)];
+        let numbers = [(Errno::NotPermitted, 1), (Errno::NoProcess, 3), (Errno::BadDescriptor, 9), (Errno::NoMemory, 12), (Errno::Access, 13), (Errno::BadAddress, 14), (Errno::Exists, 17), (Errno::NoDevice, 19), (Errno::Invalid, 22), (Errno::NoCall, 38)];
         for (error, number) in numbers {
             assert_eq!(answer(Err(error)), 0u32.wrapping_sub(number));
         }

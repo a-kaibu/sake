@@ -10,12 +10,14 @@ use sake::run::Executor;
 use sake_cpu::{Cpu, Reg};
 use sake_cpu::exec::{Exit, cpuid};
 use sake_cpu::inst::Trap;
+use sake_cpu::segment::Selectors;
 
 use crate::calls::{self, Service};
 use crate::elf::{self, ElfError};
 use crate::end::{End, Signal, Unsupported, state};
 use crate::input::Input;
 use crate::mman::{LOWEST, ProcessMemory, TASK_END};
+use crate::segments::{Refused, Segments};
 use crate::space::Space;
 use crate::stack::{self, Contents};
 
@@ -59,6 +61,7 @@ struct Process<R> {
     memory: ProcessMemory<R>,
     thread: ThreadId,
     cpu: Cpu,
+    segments: Segments,
     steps: u64,
 }
 
@@ -110,7 +113,8 @@ fn load<H: Control, R: sake_guestmem::region::Region>(host: &mut H, region: R, e
     let (thread, _) = memory.space.kernel.create_thread(owner, Start::Ready)?;
     let mut cpu = Cpu::new(entry.get());
     cpu.set_reg(Reg::Esp, stack.pointer.get());
-    Ok(Process { memory, thread, cpu, steps: 0 })
+    cpu.selectors = Selectors::LINUX;
+    Ok(Process { memory, thread, cpu, segments: Segments::default(), steps: 0 })
 }
 
 /// CPU のアクセスの種類の、kome での種類。
@@ -160,14 +164,18 @@ impl<R: sake_guestmem::region::Region> Process<R> {
         let end = match exit {
             Exit::Budget => return Ok(None),
             Exit::Trap(Trap::Interrupt(calls::VECTOR)) => {
-                let mut service = Service { memory: &mut self.memory, host, input, identity: contents.identity };
+                let mut service = Service { memory: &mut self.memory, host, input, identity: contents.identity, segments: &mut self.segments };
                 match service.call(&mut self.cpu)? {
-                    calls::Outcome::Continue => return self.resume(),
+                    calls::Outcome::Continue => {
+                        self.cpu.selectors = self.cpu.selectors.returned();
+                        return self.resume();
+                    }
                     calls::Outcome::Exit(code) => End::Exited(code),
                 }
             }
             Exit::Fault(at) => {
                 if self.memory.touch(at.addr, access(at.access))? {
+                    self.cpu.selectors = self.cpu.selectors.returned();
                     return self.resume();
                 }
                 End::Signaled(Signal::Segmentation)
@@ -179,6 +187,14 @@ impl<R: sake_guestmem::region::Region> Process<R> {
                 self.cpu.eip = self.cpu.eip.wrapping_add(TIME_STAMP_LEN);
                 return self.resume();
             }
+            Exit::LoadSegment(load) => match self.segments.resolve(load.register(), load.selector()) {
+                Ok(base) => match self.cpu.load_segment(load, base) {
+                    None => return self.resume(),
+                    Some(trap) => End::Signaled(signal(trap)),
+                },
+                Err(Refused::Protection) => End::Signaled(Signal::Segmentation),
+                Err(Refused::Partial) => return Err(End::Unsupported(Unsupported::Segment { eip: self.cpu.eip, selector: load.selector() })),
+            },
             Exit::Trap(trap) => End::Signaled(signal(trap)),
             Exit::Unsupported(unsupported) => {
                 let bytes = unsupported.bytes.get(..usize::from(unsupported.len)).unwrap_or(&unsupported.bytes).to_vec();
@@ -210,7 +226,7 @@ impl<R: sake_guestmem::region::Region> Process<R> {
             Exit::Budget if ran.steps >= permit.budget().get() => Stop::BudgetExhausted,
             Exit::Budget => Stop::Yielded,
             Exit::Fault(_) => Stop::Fault(fault.ok_or(state("メモリの失敗の理由が無い"))?),
-            Exit::Gate(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp => Stop::Trap,
+            Exit::Gate(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_) => Stop::Trap,
         };
         let fate = self.memory.space.kernel.relinquish(permit, stop, Budget::new(ran.steps)).map_err(|refused| End::from(refused.error()))?;
         match (fate, ran.exit) {

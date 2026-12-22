@@ -11,6 +11,7 @@
 //! | [`stack`] | 最初のスタックの内容 | auxv の番号 |
 //! | [`mman`] | mmap・munmap・mprotect・brk とスタックの伸び | 旗と置き場所 |
 //! | [`calls`] | システムコールの番号・引数・戻し方 | 番号 |
+//! | [`segments`] | set_thread_area の記述子とセレクタ | 記述子の番号と旗 |
 //! | [`errno`] | エラー番号 | errno |
 //!
 //! 数値を持たないモジュールは、他の OS の Personality と分け合えるように保つ (sake-lint の `linux-abi-contained`)。
@@ -30,5 +31,6 @@ pub mod errno;
 pub mod input;
 pub mod mman;
 pub mod run;
+pub mod segments;
 pub mod space;
 pub mod stack;

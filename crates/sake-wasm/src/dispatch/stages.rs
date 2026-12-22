@@ -2,6 +2,7 @@
 //! 翻訳、参照実行器での実行。どれも計測器の枠 ([`Phase`]) の中で行う。
 
 use sake_cpu::Cpu;
+use sake_cpu::segment::Empty;
 use sake_cpu::exec::{BlockLimit, Bus, Decoded, Gate, Ran, completed, decode_at, step_decoded};
 use sake_meter::{Frame, Meter, Phase};
 use sake_ssa::lift::{Extent, Reach};
@@ -10,7 +11,7 @@ use super::{Backing, Coverage, Fallback, Stats};
 use crate::compiler::{Compiler, Error};
 use crate::emit::TargetProfile;
 use crate::head::{Head, Imports};
-use crate::translate::{Block, translate};
+use crate::translate::{Block, touches_empty, translate};
 
 /// ブロックの module の頭: baseline のブロック (全ての演算の import) と最適化の段のブロック (メモリの
 /// 読み書きの import だけ)。
@@ -30,15 +31,15 @@ impl Heads {
 /// `eip` から baseline の段で翻訳する (計測器の枠 [`Phase::Translate`] の中で)。
 ///
 /// # 契約
-/// - 拒む: 翻訳できなければ `None`
-/// - 後: translate と同じく `eip` から段の選び方 `profile` で切り出して訳したブロック。翻訳できなければ `None`。その間は計測器の翻訳の枠に入る
+/// - 拒む: 翻訳できないか、空のセグメント `empty` に触れうる命令があれば `None` (参照実行器が #GP を起こす)
+/// - 後: translate と同じく `eip` から段の選び方 `profile` で切り出して訳したブロック。その間は計測器の翻訳の枠に入る
 /// - 変える: bus, meter
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
-#[flux_rs::spec(fn<B, R>(&mut B, u32, Option<Gate>, TargetProfile, &Head, &mut R) -> Option<Block>)]
-pub(super) fn baseline<B: Backing, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: Option<Gate>, profile: TargetProfile, head: &Head, meter: &mut R) -> Option<Block> {
+#[flux_rs::spec(fn<B, R>(&mut B, u32, Option<Gate>, Empty, TargetProfile, &Head, &mut R) -> Option<Block>)]
+pub(super) fn baseline<B: Backing, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: Option<Gate>, empty: Empty, profile: TargetProfile, head: &Head, meter: &mut R) -> Option<Block> {
     let open = meter.enter(Frame::Phase(Phase::Translate));
-    let block = translate(bus, eip, gate, profile, head);
+    let block = if touches_empty(bus, eip, gate, empty, profile.block_limit) { None } else { translate(bus, eip, gate, profile, head) };
     meter.leave(open);
     block
 }
@@ -46,14 +47,17 @@ pub(super) fn baseline<B: Backing, R: Meter + ?Sized>(bus: &mut B, eip: u32, gat
 /// `eip` から持ち上げ、簡約と重複ロードの削減をして、最適化の段で訳す。
 ///
 /// # 契約
-/// - 拒む: 持ち上げる命令が無ければ Empty、module を作れなければ Unemitted
+/// - 拒む: 持ち上げる命令が無ければ Empty、module を作れないか、空のセグメント `empty` に触れうる命令があれば Unemitted
 /// - 後: `eip` から持ち上げて最適化の段で訳したブロック。段ごとに計測器の枠に入る。重複ロードを除いたら `stats.deduped` を一つ足す
 /// - 変える: bus, meter, stats.deduped
 /// - 失敗: 変えうる bus, meter, stats.deduped — 実行した段までの読み出しと計測は残る
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
-#[flux_rs::spec(fn<B, R>(&mut B, u32, Option<Gate>, &Compiler, &mut Stats, &mut R) -> Result<Block, Error>)]
-pub(super) fn lift<B: Backing, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: Option<Gate>, compiler: &Compiler, stats: &mut Stats, meter: &mut R) -> Result<Block, Error> {
+#[flux_rs::spec(fn<B, R>(&mut B, u32, Option<Gate>, Empty, &Compiler, &mut Stats, &mut R) -> Result<Block, Error>)]
+pub(super) fn lift<B: Backing, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: Option<Gate>, empty: Empty, compiler: &Compiler, stats: &mut Stats, meter: &mut R) -> Result<Block, Error> {
+    if touches_empty(bus, eip, gate, empty, compiler.limit) {
+        return Err(Error::Unemitted);
+    }
     let prepared = crate::tier::prepare_with(bus, eip, gate, compiler.passes, compiler.limit, meter);
     if prepared.deduped {
         stats.deduped = stats.deduped.saturating_add(1);

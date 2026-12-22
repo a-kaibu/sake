@@ -31,16 +31,16 @@ impl<B: Bus> Ctx<'_, B> {
         self.flags(alu::bit_test(value & mask != 0));
         Ok(match op {
             BitOp::Test => Done::NOTHING,
-            BitOp::Set => Done::store(self.write(width, base, value | mask)),
-            BitOp::Reset => Done::store(self.write(width, base, value & !mask)),
-            BitOp::Complement => Done::store(self.write(width, base, value ^ mask)),
+            BitOp::Set => Done::store(self.write(width, base, value | mask)?),
+            BitOp::Reset => Done::store(self.write(width, base, value & !mask)?),
+            BitOp::Complement => Done::store(self.write(width, base, value ^ mask)?),
         })
     }
 
     /// 文字列命令の一回ぶん。繰り返しが残っていれば EIP を命令の先頭へ戻す。
     ///
     /// # 契約
-    /// - 拒む: メモリを読めなければ `Fault`
+    /// - 拒む: 読む側のセグメントが空なら #GP、メモリを読めなければ `Fault`
     /// - 後: 文字列命令の一回ぶん: 値を移す・比べる・積み、ESI・EDI (16 ビットの番地なら SI・DI) を DF の向きへ進め、繰り返しなら ECX (CX) を減らし、続けるなら EIP を命令の先頭へ戻す。REP で ECX (CX) が 0 なら何もしない
     /// - 変える: self.next, self.undefined, self.bus
     /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい (写しは全ての読み出しの後に変える)
@@ -52,9 +52,10 @@ impl<B: Bus> Ctx<'_, B> {
         }
         let step = if self.old.flags.any(Flags::DF) { width.bytes().wrapping_neg() } else { width.bytes() };
         let (esi, edi) = (self.old.part(si), self.old.part(di));
-        let source = segment_base(self.old, seg).wrapping_add(esi);
         let acc = RegRef::accumulator(width);
         let (uses_esi, uses_edi) = op.pointers();
+        // 接頭辞のセグメントは読む側 (ESI) だけに効く。
+        let source = if uses_esi { segment_base(self.old, seg)?.wrapping_add(esi) } else { 0 };
         let store = match op {
             StrOp::Movs => Some(Store::value(edi, width, self.load(width, source)?)),
             StrOp::Stos => Some(Store::value(edi, width, self.old.part(acc))),

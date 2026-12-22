@@ -347,6 +347,10 @@ sake-cpu::ieee ieee_arithmetic_matches_the_reference_cases
 sake-cpu::ieee mxcsr_bits_decide_rounding_flush_and_daz
 sake-cpu::ieee square_roots_of_squares_are_exact
 sake-cpu::ieee tininess_is_decided_after_rounding_next_to_the_smallest_normal
+sake-cpu::segment contract::a_segment_load_stops_before_the_instruction_and_is_finished_outside
+sake-cpu::segment contract::an_access_through_an_empty_segment_is_a_protection_fault
+sake-cpu::segment contract::returning_from_the_kernel_clears_empty_selectors
+sake-cpu::segment contract::segment_registers_follow_their_encoding
 sake-cpu::update an_update_keeps_its_bits_inside_the_mask
 sake-guestbuild::kept an_object_is_made_again_only_when_a_file_it_takes_in_changes
 sake-harness::scratch a_missing_parent_is_an_error
@@ -425,14 +429,17 @@ sake-linux stack::tests::too_long_arguments_are_refused
 sake-linux::native a_guest_that_maps_zeros_over_itself_ends_like_linux
 sake-linux::native cat_copies_like_linux
 sake-linux::native echo_writes_like_linux
+sake-linux::native empty_selectors_are_cleared_like_an_intel_cpu
 sake-linux::native faults_end_with_the_same_signal_as_linux
 sake-linux::native faults_of_unmarked_programs_end_with_the_same_signal_as_linux
 sake-linux::native memory_calls_match_linux
 sake-linux::native programs_run_under_the_same_limits_on_every_machine
 sake-linux::native sort_orders_like_linux
 sake-linux::native the_first_stack_is_the_one_linux_makes
+sake-linux::native thread_areas_match_linux
 sake-linux::native transfers_fail_and_stop_where_linux_does
 sake-linux::run a_failing_input_stops_the_run
+sake-linux::run empty_selectors_come_back_from_a_system_call_as_zero
 sake-linux::run only_touched_pages_take_room
 sake-linux::run reading_consumes_the_input_in_order
 sake-linux::run the_step_limit_stops_an_endless_program
@@ -651,6 +658,7 @@ sake-wasm::differential keep::a_host_write_to_a_linked_block_between_runs_runs_t
 sake-wasm::differential keep::a_memory_without_a_stamp_relinks_every_run
 sake-wasm::differential keep::a_new_gate_stops_blocks_linked_before_it
 sake-wasm::differential keep::a_remapped_linked_block_between_runs_runs_the_new_code
+sake-wasm::differential keep::an_access_through_an_empty_segment_faults_in_every_tier
 sake-wasm::differential keep::links_survive_between_runs_until_what_they_rely_on_changes
 sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference
 sake-wasm::differential kinds::random_programs_run_the_same_as_the_reference

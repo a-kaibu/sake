@@ -9,8 +9,13 @@ why = "翻訳したブロックの演算の import の答え: baseline のブロ
 
 [[path]]
 file = "crates/sake-wasm/src/dispatch.rs"
-functions = ["run_metered", "current", "cold", "count", "link"]
+functions = ["run_metered", "current", "cold", "link"]
 why = "翻訳の統括の実行の繰り返し: ブロックの呼び出しごとに走る"
+
+[[path]]
+file = "crates/sake-wasm/src/dispatch/split.rs"
+functions = ["count"]
+why = "走った回数の数え: 最適化の段へ上がる前のブロックの呼び出しごとに走る"
 
 [[path]]
 file = "crates/sake-wasm/src/dispatch/stages.rs"

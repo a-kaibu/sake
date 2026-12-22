@@ -27,6 +27,7 @@ pub mod f80;
 pub mod fpu;
 pub mod ieee;
 pub mod inst;
+pub mod segment;
 #[cfg(kani)]
 mod proofs;
 pub mod sse;

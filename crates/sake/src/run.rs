@@ -616,7 +616,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             Exit::Budget if ran.steps >= permit.budget().get() => Stop::BudgetExhausted,
             Exit::Budget => Stop::Yielded,
             Exit::Fault(_) => Stop::Fault(fault.ok_or(End::Broken(Broken::State("メモリの失敗の理由が無い")))?),
-            Exit::Gate(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp => Stop::Trap,
+            Exit::Gate(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_) => Stop::Trap,
         };
         // 実行インスタンスは一つだけなので、拒否はランタイムの障害である。実行を止めるので、
         // 拒否された実行権は取り戻さない。
@@ -635,12 +635,12 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         let frame = match ran.exit {
             Exit::Gate(addr) if X::METERED => win.gate_frame(addr),
             Exit::Gate(_) => Frame::Gate(sake_meter::Gate::Unknown),
-            Exit::Budget | Exit::Fault(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp => Frame::Phase(Phase::Exception),
+            Exit::Budget | Exit::Fault(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_) => Frame::Phase(Phase::Exception),
         };
         let open = self.enter(frame);
         let captured = match ran.exit {
             Exit::Gate(addr) if X::METERED => self.call_begin(win, &cpu, addr),
-            Exit::Gate(_) | Exit::Budget | Exit::Fault(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp => None,
+            Exit::Gate(_) | Exit::Budget | Exit::Fault(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_) => None,
         };
         let mut env = self.env();
         let serviced = match ran.exit {
@@ -648,6 +648,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             Exit::Gate(addr) => win.gate(&mut env, thread, addr),
             Exit::Fault(memory_fault) => win.raise_fault(&mut env, thread, cpu.eip, memory_fault, fault),
             Exit::TimeStamp => win.time_stamp(&mut env, thread),
+            Exit::LoadSegment(load) => Err(End::Unsupported(Unsupported::Segment { eip: cpu.eip, selector: load.selector() })),
             Exit::Trap(trap) => exception(cpu.eip, trap, cpu.sse.mxcsr()).and_then(|exception| win.raise(&mut env, thread, exception)),
             Exit::Unsupported(unsupported) => {
                 let bytes = unsupported.bytes.get(..usize::from(unsupported.len)).unwrap_or(&unsupported.bytes).to_vec();

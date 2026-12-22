@@ -5,6 +5,8 @@
 pub enum Errno {
     /// EPERM: 許されていない。
     NotPermitted,
+    /// ESRCH: 空きが無い (set_thread_area の番号)。
+    NoProcess,
     /// EBADF: 開いていない記述子か、その向きに使えない記述子。
     BadDescriptor,
     /// ENOMEM: メモリか番地の範囲が無い。
@@ -33,6 +35,7 @@ impl Errno {
     pub const fn number(self) -> u32 {
         match self {
             Errno::NotPermitted => 1,
+            Errno::NoProcess => 3,
             Errno::BadDescriptor => 9,
             Errno::NoMemory => 12,
             Errno::Access => 13,

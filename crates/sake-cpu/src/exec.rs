@@ -11,6 +11,7 @@
 use crate::alu::Update;
 use crate::decode::{DecodeError, MAX_LEN, decode};
 use crate::inst::{Count, MemRef, Place, Seg, Target, Trap, Value};
+use crate::segment::SegmentLoad;
 use crate::state::{Cpu, Flags, Reg, Regs, Width};
 
 mod execute;
@@ -134,6 +135,9 @@ pub enum Exit {
     /// RDTSC (2 バイト) に当たった。時計は実行器の外にあるので、状態は命令の前のままで、実行の統括が EDX:EAX を書いて
     /// EIP を 2 進める。
     TimeStamp,
+    /// セグメントレジスタへの MOV に当たった。セレクタは読めているが、記述子の表は実行器の外にあるので、状態は命令の
+    /// 前のままで、実行の統括が記述子を調べて [`Cpu::load_segment`] で命令を終える。
+    LoadSegment(SegmentLoad),
 }
 
 /// 実行器から外 (API の呼び出し、スレッドの終わり) へ出る境界のアドレス範囲。
@@ -353,6 +357,8 @@ impl Done {
 /// 一つの命令の実行の文脈。`old` は命令の前の状態、`next` は命令の後の状態になる写し。
 struct Ctx<'a, B> {
     old: &'a Cpu,
+    /// 命令のバイト数。
+    len: u8,
     next: Regs,
     /// x87 の命令が書く x87 の状態 (x87 の命令のときだけ写す)。写しは `step` の中にあり、文脈は指すだけにする
     /// (値で持つと、どの命令でも文脈を作って分ける度に写しの大きさの分を動かす)。
@@ -377,28 +383,43 @@ fn offset_of(cpu: &Regs, mem: MemRef) -> u32 {
 }
 
 /// # 契約
-/// - 後: セグメント `seg` の基底 (平らなら 0、FS・GS はその基底)
+/// - 拒む: セレクタが空のセグメントなら #GP
+/// - 後: セグメント `seg` の基底 (平らなら 0、FS・GS はその基底) @test(an_access_through_an_empty_segment_is_a_protection_fault)
 ///
 /// 篩型で絞らない: 基底は全てのビットの並びで、添字・長さには使わない
-#[flux_rs::spec(fn(&Regs, Seg) -> u32)]
-const fn segment_base(cpu: &Regs, seg: Seg) -> u32 {
-    match seg {
-        Seg::Flat => 0,
-        Seg::Fs => cpu.fs_base,
-        Seg::Gs => cpu.gs_base,
+#[flux_rs::spec(fn(&Cpu, Seg) -> Result<u32, Exit>)]
+const fn segment_base(cpu: &Cpu, seg: Seg) -> Result<u32, Exit> {
+    if cpu.selectors.empty().hit(seg) {
+        return Err(Exit::Trap(Trap::Protection));
     }
+    Ok(match seg {
+        Seg::Flat => 0,
+        Seg::Fs => cpu.regs.fs_base,
+        Seg::Gs => cpu.regs.gs_base,
+    })
 }
 
 /// # 契約
-/// - 後: セグメントの基底 + 実効アドレス (2^32 で回る)
+/// - 拒む: セレクタが空のセグメントなら #GP
+/// - 後: 命令の前の状態 `old` のセグメントの基底 + レジスタ `regs` での実効アドレス (2^32 で回る)
 ///
 /// 篩型で絞らない: 番地は全てのビットの並びで、添字・長さには使わない
-#[flux_rs::spec(fn(&Regs, MemRef) -> u32)]
-fn address_of(cpu: &Regs, mem: MemRef) -> u32 {
-    segment_base(cpu, mem.seg).wrapping_add(offset_of(cpu, mem))
+#[flux_rs::spec(fn(&Cpu, &Regs, MemRef) -> Result<u32, Exit>)]
+fn address_of(old: &Cpu, regs: &Regs, mem: MemRef) -> Result<u32, Exit> {
+    Ok(segment_base(old, mem.seg)?.wrapping_add(offset_of(regs, mem)))
 }
 
 impl<B: Bus> Ctx<'_, B> {
+    /// # 契約
+    /// - 拒む: セレクタが空のセグメントなら #GP
+    /// - 後: 命令の前の状態での `mem` の番地
+    ///
+    /// 篩型で絞らない: 番地は全てのビットの並びで、添字・長さには使わない
+    #[flux_rs::spec(fn(&Self, MemRef) -> Result<u32, Exit>)]
+    fn address(&self, mem: MemRef) -> Result<u32, Exit> {
+        address_of(self.old, &self.old.regs, mem)
+    }
+
     /// # 契約
     /// - 拒む: 読めなければ `Fault`
     /// - 後: `addr` からの幅 `width` の値 (小さい順)
@@ -434,6 +455,21 @@ impl<B: Bus> Ctx<'_, B> {
         Ok(bytes)
     }
 
+    /// `mem` の指す `N` バイトを読む。
+    ///
+    /// # 契約
+    /// - 拒む: セレクタが空のセグメントなら #GP、読めなければ `Fault`
+    /// - 後: 命令の前の状態での `mem` の番地からの `N` バイト
+    /// - 変える: self.bus
+    /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリと CPU の状態は変えない)
+    ///
+    /// 篩型で絞らない: バイト数は型の引数 N が決め、番地は全ての値
+    #[flux_rs::spec(fn(&mut Self, MemRef) -> Result<[u8; N], Exit>)]
+    fn load_from<const N: usize>(&mut self, mem: MemRef) -> Result<[u8; N], Exit> {
+        let addr = self.address(mem)?;
+        self.load_array(addr)
+    }
+
     /// # 契約
     /// - 拒む: メモリを読めなければ `Fault`
     /// - 後: 命令の前の状態での、場所 `place` の幅 `width` の値
@@ -445,7 +481,10 @@ impl<B: Bus> Ctx<'_, B> {
     fn read(&mut self, width: Width, place: Place) -> Result<u32, Exit> {
         match place {
             Place::Reg(reg) => Ok(self.old.part(reg)),
-            Place::Mem(mem) => self.load(width, address_of(self.old, mem)),
+            Place::Mem(mem) => {
+                let addr = self.address(mem)?;
+                self.load(width, addr)
+            }
         }
     }
 
@@ -467,20 +506,21 @@ impl<B: Bus> Ctx<'_, B> {
     /// 場所へ書く。レジスタなら `next` を変え、メモリなら書き込みを返す。
     ///
     /// # 契約
-    /// - 拒む: レジスタへ書いたときは `None` (書き込みは無い)
-    /// - 後: メモリなら、命令の前の状態で求めた番地へ幅 `width` の `value` を書く書き込み
+    /// - 拒む: セレクタが空のセグメントなら #GP
+    /// - 後: メモリなら、命令の前の状態で求めた番地へ幅 `width` の `value` を書く書き込み。レジスタへ書いたなら `None`
     /// - 変える: self.next
+    /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 値はビットの並びで、添字・長さには使わない
-    #[flux_rs::spec(fn(&mut Self, Width, Place, u32) -> Option<Store>)]
-    fn write(&mut self, width: Width, place: Place, value: u32) -> Option<Store> {
-        match place {
+    #[flux_rs::spec(fn(&mut Self, Width, Place, u32) -> Result<Option<Store>, Exit>)]
+    fn write(&mut self, width: Width, place: Place, value: u32) -> Result<Option<Store>, Exit> {
+        Ok(match place {
             Place::Reg(reg) => {
                 self.next.set_part(reg, value);
                 None
             }
-            Place::Mem(mem) => Some(Store::value(address_of(self.old, mem), width, value)),
-        }
+            Place::Mem(mem) => Some(Store::value(self.address(mem)?, width, value)),
+        })
     }
 
     /// # 契約
@@ -716,7 +756,7 @@ pub fn step_inst<B: Bus>(cpu: &mut Cpu, bus: &mut B, inst: crate::inst::Inst) ->
     let mut next = cpu.regs;
     next.eip = eip.wrapping_add(u32::from(inst.len));
     let (mut fpu, mut sse) = (None, None);
-    let mut ctx = Ctx { old: cpu, next, fpu: &mut fpu, sse: &mut sse, bus, undefined: 0 };
+    let mut ctx = Ctx { old: cpu, len: inst.len, next, fpu: &mut fpu, sse: &mut sse, bus, undefined: 0 };
     let done = ctx.execute(inst.op);
     let (next, undefined) = (ctx.next, ctx.undefined);
     let done = match done {
@@ -734,7 +774,7 @@ pub fn step_inst<B: Bus>(cpu: &mut Cpu, bus: &mut B, inst: crate::inst::Inst) ->
             return Err(Exit::Trap(Trap::SimdError(unmasked)));
         }
         Err(Exit::Fault(fault)) => return Err(Exit::Fault(fault.reported_for(inst.op))),
-        Err(exit @ (Exit::Budget | Exit::Gate(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp)) => return Err(exit),
+        Err(exit @ (Exit::Budget | Exit::Gate(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_))) => return Err(exit),
     };
     if let Some(store) = done.store
         && let Err(exit) = store.write(bus)
@@ -790,7 +830,8 @@ pub const fn completed(exit: Exit) -> u64 {
         | Exit::Gate(_)
         | Exit::Fault(_)
         | Exit::Unsupported(_)
-        | Exit::TimeStamp => 0,
+        | Exit::TimeStamp
+        | Exit::LoadSegment(_) => 0,
     }
 }
 

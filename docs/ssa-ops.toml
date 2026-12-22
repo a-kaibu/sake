@@ -96,3 +96,10 @@ ops = "RDTSC (0F 31)"
 why = "時計は実行の統括が持つ (参照実行器は命令の前の状態のまま止まり、実行の統括が kome の時刻を EDX:EAX に書く)。クロックを測る起動の時に数回だけ実行され、熱い所に来ない"
 lift_in = "持ち上げない"
 verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference"]
+
+[[unlifted]]
+kind = "Segment"
+ops = "MOV r/m, Sreg (8C)、MOV Sreg, r/m16 (8E)"
+why = "セレクタは参照実行器の状態にだけあり、記述子の表は実行の統括が持つ。スレッドの記憶域を指す起動の時に一度だけ実行され、熱い所に来ない"
+lift_in = "持ち上げない"
+verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference"]

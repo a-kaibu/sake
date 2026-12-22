@@ -683,6 +683,8 @@ impl Exec<'_> {
             | Op::Into
             | Op::Cpuid
             | Op::Rdtsc
+            | Op::StoreSegment { .. }
+            | Op::LoadSegment { .. }
             | Op::Call { .. }
             | Op::Jmp { .. }
             | Op::Jcc { .. }

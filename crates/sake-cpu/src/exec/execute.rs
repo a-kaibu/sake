@@ -2,6 +2,7 @@
 
 use crate::alu::{self, Update};
 use crate::inst::{Alu, FlagOp, LoopKind, MulDiv, Op, Place, Trap, Unary};
+use crate::segment::SegmentLoad;
 use crate::state::{Flags, Reg, RegRef, Width};
 
 use super::{Bus, Ctx, Done, Exit, Store, address_of, offset_of, segment_base};
@@ -32,7 +33,7 @@ impl<B: Bus> Ctx<'_, B> {
                 match op {
                     Alu::Cmp => Done::NOTHING,
                     Alu::Add | Alu::Or | Alu::Adc | Alu::Sbb | Alu::And | Alu::Sub | Alu::Xor => {
-                        Done::store(self.write(width, dst, result))
+                        Done::store(self.write(width, dst, result)?)
                     }
                 }
             }
@@ -45,7 +46,7 @@ impl<B: Bus> Ctx<'_, B> {
             }
             Op::Mov { width, dst, src } => {
                 let value = self.value(width, src)?;
-                Done::store(self.write(width, dst, value))
+                Done::store(self.write(width, dst, value)?)
             }
             Op::MovExtend { signed, width: _, from, dst, src } => {
                 let value = self.read(from, src)?;
@@ -60,7 +61,7 @@ impl<B: Bus> Ctx<'_, B> {
                 let value = self.read(width, a)?;
                 let other = self.old.part(b);
                 self.next.set_part(b, value);
-                Done::store(self.write(width, a, other))
+                Done::store(self.write(width, a, other)?)
             }
             Op::Unary { op, width, dst } => {
                 let a = self.read(width, dst)?;
@@ -71,7 +72,7 @@ impl<B: Bus> Ctx<'_, B> {
                     Unary::Not => (!a & width.mask(), Update::NONE),
                 };
                 self.flags(update);
-                Done::store(self.write(width, dst, result))
+                Done::store(self.write(width, dst, result)?)
             }
             Op::MulDiv { op, width, src } => {
                 let value = self.read(width, src)?;
@@ -100,13 +101,13 @@ impl<B: Bus> Ctx<'_, B> {
                 let a = self.read(width, dst)?;
                 let (result, update) = alu::shift(op, width, a, self.count(count), self.old.flags);
                 self.flags(update);
-                Done::store(self.write(width, dst, result))
+                Done::store(self.write(width, dst, result)?)
             }
             Op::DoubleShift { left, width, dst, src, count } => {
                 let a = self.read(width, dst)?;
                 let (result, update) = alu::double_shift(left, width, a, self.old.part(src), self.count(count));
                 self.flags(update);
-                Done::store(self.write(width, dst, result))
+                Done::store(self.write(width, dst, result)?)
             }
             Op::Bit { op, width, base, index } => self.bit(op, width, base, index)?,
             Op::BitScan { reverse, width, dst, src } => {
@@ -127,7 +128,7 @@ impl<B: Bus> Ctx<'_, B> {
                 let (sum, update) = alu::add(width, a, self.old.part(src), false);
                 self.flags(update);
                 self.next.set_part(src, a);
-                Done::store(self.write(width, dst, sum))
+                Done::store(self.write(width, dst, sum)?)
             }
             Op::Cmpxchg { width, dst, src } => {
                 let acc = RegRef::accumulator(width);
@@ -136,15 +137,15 @@ impl<B: Bus> Ctx<'_, B> {
                 let (_, update) = alu::sub(width, expected, found, false);
                 self.flags(update);
                 if expected == found {
-                    Done::store(self.write(width, dst, self.old.part(src)))
+                    Done::store(self.write(width, dst, self.old.part(src))?)
                 } else {
                     self.next.set_part(acc, found);
-                    Done::store(self.write(width, dst, found))
+                    Done::store(self.write(width, dst, found)?)
                 }
             }
             Op::Setcc { cond, dst } => {
                 let value = u32::from(cond.holds(self.old.flags));
-                Done::store(self.write(Width::W8, dst, value))
+                Done::store(self.write(Width::W8, dst, value)?)
             }
             Op::Cmov { cond, width, dst, src } => {
                 let value = self.read(width, src)?;
@@ -166,7 +167,7 @@ impl<B: Bus> Ctx<'_, B> {
                     }
                     // メモリの宛先のアドレスは、ESP を進めた後の値で計算する。
                     Place::Mem(mem) => {
-                        Done::store(Some(Store::value(address_of(&self.next, mem), Width::W32, value)))
+                        Done::store(Some(Store::value(address_of(self.old, &self.next, mem)?, Width::W32, value)))
                     }
                 }
             }
@@ -235,7 +236,7 @@ impl<B: Bus> Ctx<'_, B> {
             Op::Xlat { seg, addr } => {
                 let al = RegRef::accumulator(Width::W8);
                 let offset = self.old.reg(Reg::Ebx).wrapping_add(self.old.part(al)) & addr.mask();
-                let address = segment_base(self.old, seg).wrapping_add(offset);
+                let address = segment_base(self.old, seg)?.wrapping_add(offset);
                 let value = self.load(Width::W8, address)?;
                 self.next.set_part(al, value);
                 Done::NOTHING
@@ -300,6 +301,18 @@ impl<B: Bus> Ctx<'_, B> {
                 Done::NOTHING
             }
             Op::Rdtsc => return Err(Exit::TimeStamp),
+            Op::StoreSegment { width, dst, src } => {
+                let value = u32::from(self.old.selectors.get(src));
+                let width = match dst {
+                    Place::Reg(_) => width,
+                    Place::Mem(_) => Width::W16,
+                };
+                Done::store(self.write(width, dst, value)?)
+            }
+            Op::LoadSegment { dst, src } => {
+                let [low, high, ..] = self.read(Width::W16, src)?.to_le_bytes();
+                return Err(Exit::LoadSegment(SegmentLoad { dst, selector: u16::from_le_bytes([low, high]), len: self.len }));
+            }
             Op::Trap(trap) => match trap {
                 Trap::DivideError(_) | Trap::InvalidOpcode | Trap::Privileged | Trap::TooLong | Trap::FloatError(_) | Trap::SimdError(_) | Trap::Protection => return Err(Exit::Trap(trap)),
                 Trap::Breakpoint | Trap::Overflow | Trap::Interrupt(_) | Trap::SingleStep => {

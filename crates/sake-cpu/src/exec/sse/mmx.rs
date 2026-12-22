@@ -14,7 +14,7 @@ use super::arith::first;
 use crate::f80::low;
 use super::lanes::{Span, bits, int, lane, lanewise, mix, move_mask, narrow_to, shift, shuffle, with_lane};
 use super::moves::masked;
-use crate::exec::{Bus, Ctx, Done, Exit, Store, StoreFault, address_of};
+use crate::exec::{Bus, Ctx, Done, Exit, Store, StoreFault};
 
 /// MMX の命令のメモリへの書き込み `store` (書けなかったときに x87 の状態に残る変化 `fault`)。
 ///
@@ -107,7 +107,7 @@ impl<B: Bus> Ctx<'_, B> {
             }
             Mmx::MoveFromMm { dst, mm } => {
                 let value = crate::alu::low32(self.old.fpu.mm(mm));
-                Ok(stored(self.write(Width::W32, dst, value), StoreFault::Top))
+                Ok(stored(self.write(Width::W32, dst, value)?, StoreFault::Top))
             }
             Mmx::Move { way: Way::Load, mm, other } => {
                 let value = self.mm(other)?;
@@ -159,7 +159,7 @@ impl<B: Bus> Ctx<'_, B> {
                 Ok(self.write_mm(dst, low(result)))
             }
             Mmx::MaskedStore { src, mask, at } => {
-                let done = masked(&self.old.fpu.mm(src).to_le_bytes(), &self.old.fpu.mm(mask).to_le_bytes(), address_of(self.old, at));
+                let done = masked(&self.old.fpu.mm(src).to_le_bytes(), &self.old.fpu.mm(mask).to_le_bytes(), self.address(at)?);
                 Ok(Done { fault: Some(StoreFault::Enter), ..done })
             }
             Mmx::ToXmm { xmm, mm } => {

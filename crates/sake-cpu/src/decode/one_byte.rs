@@ -3,6 +3,7 @@
 use crate::alu::{Cond, Shift};
 use crate::inst::x87::X87;
 use crate::inst::{AddrSize, Alu, Count, FlagOp, LoopKind, MemRef, MulDiv, Op, Place, StrOp, Target, Trap, Unary, Value};
+use crate::segment::Sreg;
 use crate::state::{Reg, RegRef, Width};
 
 use super::{Cursor, DecodeError, Prefixes, Rm, modrm, relative};
@@ -104,6 +105,19 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ei
             let width = prefixes.width(opcode);
             let (reg, rm) = modrm(cur, prefixes)?;
             Op::Mov { width, dst: Place::Reg(RegRef::from_bits(width, reg)), src: Value::Place(rm.place(width)) }
+        }
+        0x8C => {
+            let (reg, rm) = modrm(cur, prefixes)?;
+            let src = Sreg::from_bits(reg).ok_or(DecodeError::Invalid)?;
+            Op::StoreSegment { width: wide, dst: rm.place(wide), src }
+        }
+        0x8E => {
+            let (reg, rm) = modrm(cur, prefixes)?;
+            // CS は MOV で書けない (#UD)。
+            match Sreg::from_bits(reg) {
+                None | Some(Sreg::Cs) => return Err(DecodeError::Invalid),
+                Some(dst @ (Sreg::Es | Sreg::Ss | Sreg::Ds | Sreg::Fs | Sreg::Gs)) => Op::LoadSegment { dst, src: rm.place(Width::W16) },
+            }
         }
         0x8D => {
             let (reg, rm) = modrm(cur, prefixes)?;
@@ -282,9 +296,9 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ei
         }
         0x9B => Op::X87(X87::Wait),
         0xD8..=0xDF => super::x87::x87(cur, prefixes, opcode)?,
-        // セグメントレジスタ、BCD、BOUND、ARPL、セグメントをまたぐ分岐、ENTER、IRET、INT1。
-        0x06 | 0x07 | 0x0E | 0x16 | 0x17 | 0x1E | 0x1F | 0x27 | 0x2F | 0x37 | 0x3F | 0x62 | 0x63 | 0x8C | 0x8E
-        | 0x9A | 0xC4 | 0xC5 | 0xC8 | 0xCA | 0xCB | 0xCF | 0xD4 | 0xD5 | 0xD6 | 0xEA | 0xF1 => {
+        // セグメントレジスタの PUSH・POP・LES・LDS、BCD、BOUND、ARPL、セグメントをまたぐ分岐、ENTER、IRET、INT1。
+        0x06 | 0x07 | 0x0E | 0x16 | 0x17 | 0x1E | 0x1F | 0x27 | 0x2F | 0x37 | 0x3F | 0x62 | 0x63 | 0x9A
+         | 0xC4 | 0xC5 | 0xC8 | 0xCA | 0xCB | 0xCF | 0xD4 | 0xD5 | 0xD6 | 0xEA | 0xF1 => {
             return Err(DecodeError::Unsupported);
         }
         // 接頭辞と 2 バイト命令の先頭は、ここへ来る前に読み終えている。

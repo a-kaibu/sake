@@ -177,7 +177,7 @@ const RUNTIMES: [&str; 1] = ["msvcrt"];
 const DLLS: [&str; 24] = ["kernel32", "user32", "gdi32", "winmm", "ddraw", "advapi32", "ole32", "oleaut32", "comctl32", "comdlg32", "version", "shell32", "mpr", "msvfw32", "dsound", "ws2_32", "imm32", "shlwapi", "gdiplus", "d3d9", "msacm32", "dinput", "dinput8", "d3dx9_35"];
 
 /// Linux のゲスト (guest/linux/<名前>.c) と、作る実行ファイルの名前と印。
-const LINUX_GUESTS: [(&str, &str, StackMark); 9] = [
+const LINUX_GUESTS: [(&str, &str, StackMark); 10] = [
     ("echo", "echo", StackMark::Data),
     ("cat", "cat", StackMark::Data),
     ("sort", "sort", StackMark::Data),
@@ -187,6 +187,7 @@ const LINUX_GUESTS: [(&str, &str, StackMark); 9] = [
     ("transfer", "transfer", StackMark::Data),
     ("memory", "memory", StackMark::Data),
     ("memory", "memory-unmarked", StackMark::Absent),
+    ("segment", "segment", StackMark::Data),
 ];
 
 fn build() -> Result<(), String> {

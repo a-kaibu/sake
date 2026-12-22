@@ -9,7 +9,8 @@ enum {
     SYS_exit = 1, SYS_read = 3, SYS_write = 4, SYS_getpid = 20, SYS_getuid = 24, SYS_brk = 45, SYS_getgid = 47,
     SYS_geteuid = 49, SYS_getegid = 50, SYS_getppid = 64, SYS_munmap = 91, SYS_uname = 122, SYS_mprotect = 125,
     SYS_readv = 145, SYS_writev = 146, SYS_mmap2 = 192, SYS_getuid32 = 199, SYS_getgid32 = 200, SYS_geteuid32 = 201,
-    SYS_getegid32 = 202, SYS_gettid = 224, SYS_exit_group = 252,
+    SYS_getegid32 = 202, SYS_gettid = 224,
+    SYS_set_thread_area = 243, SYS_get_thread_area = 244, SYS_exit_group = 252,
 };
 
 static inline int call3(u32 n, u32 a, u32 b, u32 c) {

@@ -58,6 +58,16 @@ fn a_failing_input_stops_the_run() {
 }
 
 #[test]
+fn empty_selectors_come_back_from_a_system_call_as_zero() {
+    // FS と GS に、特権の付いた空のセレクタを書いてからシステムコールを呼ぶ (guest/linux/segment.c)。
+    let operations = [[2u32, 1, 0, 0, 0, 0], [3, 2, 0, 0, 0, 0], [1, 12, 0, 0, 0, 0]];
+    let input: Vec<u8> = operations.iter().flatten().flat_map(|word| word.to_le_bytes()).collect();
+    let (outcome, out) = start(linux::SEGMENT, &mut Whole(&input), Options::default());
+    let out = String::from_utf8(out).unwrap();
+    assert_eq!((outcome.end, out.ends_with("es-cs 002b0023\nss-ds 002b002b\nfs-gs 00000000\n")), (End::Exited(0), true), "{out}");
+}
+
+#[test]
 fn the_step_limit_stops_an_endless_program() {
     // jmp $
     let (outcome, _) = start(&image(&[0xEB, 0xFE]), &mut Whole(&[]), Options { step_limit: 1234, ..Options::default() });

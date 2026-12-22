@@ -28,7 +28,7 @@ impl<E, M> Translator<E, M> {
         let mut bytes: usize = batch.iter().map(|(block, _)| block.wasm.len()).sum();
         while batch.len() < BATCH_MOST {
             let Some(next) = self.warm.pop_first() else { break };
-            let Ok(block) = lift(bus, next, gate, &heads.optimized, &mut self.stats, meter) else { continue };
+            let Ok(block) = lift(bus, next, gate, self.empty, &heads.optimized, &mut self.stats, meter) else { continue };
             let Some(total) = bytes.checked_add(block.wasm.len()).filter(|total| *total <= self.limits.bytes) else { continue };
             bytes = total;
             self.cold.remove(&next);
