@@ -44,6 +44,7 @@ pub use super::d3d8::cases::D3d8Case;
 pub use super::d3d9::cases::D3d9Case;
 pub use super::msacm32::cases::Msacm32Case;
 pub use super::usp10::cases::Usp10Case;
+pub use super::d3dcompiler::cases::D3dcompilerCase;
 pub use super::d3dx9::cases::D3dx9Case;
 pub use super::x3daudio1_7::cases::X3daudioCase;
 pub use super::d2d1::cases::D2d1Case;
@@ -170,6 +171,8 @@ pub enum Case {
     Imm32(Imm32Case),
     /// wtsapi32 の使い方。
     Wtsapi32(Wtsapi32Case),
+    /// d3dcompiler_47 の使い方。
+    D3dcompiler(D3dcompilerCase),
     /// avrt の使い方。
     Avrt(AvrtCase),
     /// d3dx9 の使い方。
