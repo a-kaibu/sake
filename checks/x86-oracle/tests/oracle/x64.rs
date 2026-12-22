@@ -11,7 +11,7 @@ use sake_harness::decoder::LEGACY_PREFIXES;
 use sake_isa::{Access, Addr64, Bus, Cause, MemFault};
 use sake_x64::decode::{DecodeError, decode};
 use sake_x64::exec::{Exit, step};
-use sake_x64::inst::{AddrSize, Base, Inst, MemRef, Op, Place, Rep, Seg, Target, Trap, Value};
+use sake_x64::inst::{AddrSize, Base, Inst, MemRef, Op, Place, Rep, Seg, StrOp, Target, Trap, Value};
 use sake_x64::{Cpu, Reg, Width};
 use x86_oracle::PAGE;
 use x86_oracle::traced::{CODE, DATA, FROZEN, MAPS, State, Stop, Traced};
@@ -258,6 +258,12 @@ fn differs_by_cpu(op: Op, bytes: &[u8], intel: bool) -> bool {
     match op {
         // F3 つきは、BMI1・LZCNT のある CPU では TZCNT・LZCNT になる (sake-x64 は名乗らない)。
         Op::BitScan { .. } => rep,
+        // F3 と REX.B のついた 90 は、Intel では PAUSE、AMD では R8 との交換。
+        Op::Nop | Op::Xchg { .. } => rep && !intel,
+        // 0x66 のついた MOVSXD が読むのは、Intel では 2 バイト、AMD では 4 バイト。
+        Op::MovExtend { signed: true, from: Width::W16, width: Width::W16, .. } => !intel,
+        // AMD の CPU は、途中で止まった REP の比べる命令のフラグを最後の一回のものにし、REPE CMPSB では RSI の側を先に読む。
+        Op::Str { op: StrOp::Cmps | StrOp::Scas, rep: Rep::Rep | Rep::Repne, .. } => !intel,
         // 近い分岐の 0x66 と、正準でない分岐先の例外の場所は、AMD の CPU では違う。
         Op::Call { .. } | Op::Jmp { .. } | Op::Jcc { .. } | Op::Loop { .. } | Op::Ret { .. } => !intel,
         Op::Cpuid | Op::Rdtsc | Op::Syscall | Op::Trap(Trap::Interrupt(_)) => true,
@@ -358,5 +364,5 @@ fn random_instructions_match_the_cpu() {
         found.extend(more);
     }
     let shown: Vec<String> = found.iter().take(30).map(|(kind, message)| format!("{kind}\n  {message}")).collect();
-    assert!(found.is_empty(), "{} 通りの食い違い:\n{}", found.len(), shown.join("\n"));
+    assert!(found.is_empty(), "{} 通りの食い違い (Intel の CPU: {}):\n{}", found.len(), intel(), shown.join("\n"));
 }
