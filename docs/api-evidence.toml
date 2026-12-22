@@ -1737,6 +1737,11 @@ clauses = []
 kani = "kernelbase_last_error"
 
 [[check]]
+apis = ["kernelbase!GetTickCount", "kernelbase!timeGetTime"]
+clauses = []
+kani = "kernelbase_clock"
+
+[[check]]
 apis = ["kernelbase!IsDebuggerPresent"]
 clauses = []
 kani = "kernelbase_debugger_present"

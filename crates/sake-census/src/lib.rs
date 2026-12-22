@@ -397,6 +397,7 @@ pub fn ssa_census(block: &Block) -> SsaCensus {
             }
             Effect::XmmLoad { xmm, lane } => format!("effect {k}: xmm{xmm}.{lane}\n"),
             Effect::XmmStore { xmm, lane, value } => format!("effect {k}: xmm{xmm}.{lane} = v{}\n", value.0),
+            Effect::Mxcsr => format!("effect {k}: mxcsr\n"),
             Effect::Float(float) => format!("effect {k}: {float:?}\n"),
             Effect::X87Wait => format!("effect {k}: x87 wait\n"),
             Effect::X87(step) => {

@@ -1,0 +1,6 @@
+time.error=0x000004d2
+tick.error=0x000004d2
+thread=0x00000001
+wait=0x00000000
+fresh.backward=0x00000000
+backward=0x00000000

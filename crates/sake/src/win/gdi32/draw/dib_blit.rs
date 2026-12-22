@@ -1,6 +1,7 @@
 //! メモリの DIB からの転送: StretchDIBits・SetDIBitsToDevice。
 
 use super::blit::{ScaledBlit, paint_scaled};
+use super::pixel::Conversion;
 use super::*;
 use crate::win::cases::Gdi32Case;
 use crate::win::ctx::Ctx;
@@ -123,8 +124,8 @@ pub(in crate::win::gdi32) fn set_di_bits_to_device(ctx: &mut Ctx<'_, '_, Gdi>, (
         return Ok(Reply::Return(scan.answer));
     }
     let span = source.layout.span(0, 0, source.layout.width()).ok_or(state("転送元の行"))?;
-    let from = source.layout.depth();
-    let (to, colors) = (target.pixels.layout().depth(), target.pixels.palette());
+    let mut conversion = Conversion::of_memory(API, (source.layout.depth(), &source.palette), (target.pixels.layout().depth(), target.pixels.palette()));
+    let (mut raws, mut values) = (Vec::new(), Vec::new());
     let (dx, dy) = target.dc.device(x.cast_signed(), y.cast_signed());
     let flipped = source.layout.top_down();
     if flipped && (start != 0 || lines != source.layout.height()) {
@@ -141,15 +142,15 @@ pub(in crate::win::gdi32) fn set_di_bits_to_device(ctx: &mut Ctx<'_, '_, Gdi>, (
         let w = i64::from(width);
         let area = Area { left: dx, top: row_y, right: dx.checked_add(w).ok_or(state("矩形"))?, bottom: row_y.checked_add(1).ok_or(state("矩形"))? };
         for part in target.clip.intersect(area).areas() {
-            paint(ctx, &target.pixels, *part, |px, _, _| {
-                let col = i64::from(px).checked_sub(dx).and_then(|c| c.checked_add(xoff)).ok_or(state("画素の位置"))?;
-                let raw = u32::try_from(col).ok().and_then(|col| span.get(&bytes, col, 0)).ok_or(unsupported(API, Gdi32Case::BltOutsideSourceBitmap))?;
-                if from == to && !from.packed() && from != Depth::Indexed8 {
-                    return Ok(raw);
-                }
-                let color = from_raw(raw, from, &source.palette).unwrap_or(BLACK);
-                to_raw(color, to, colors).ok_or(unsupported(API, Gdi32Case::DibEmptyColorTable))
-            })?;
+            // 転送先の列 px の画素は、転送元の列 px - dx + xs。
+            let column = |px: i64| px.checked_sub(dx).and_then(|c| c.checked_add(xoff)).ok_or(state("画素の位置"));
+            let (first, end) = (column(part.left)?, column(part.right)?);
+            let columns = u32::try_from(first).ok().zip(u32::try_from(end).ok());
+            columns.and_then(|(first, end)| span.read_row(&bytes, 0, first..end, &mut raws)).ok_or(unsupported(API, Gdi32Case::BltOutsideSourceBitmap))?;
+            values.clear();
+            conversion.row(&raws, &mut values)?;
+            let mut next = values.iter();
+            paint(ctx, &target.pixels, *part, |_, _, _| next.next().copied().ok_or(state("転送元の画素の数")))?;
         }
         scanline = scanline.checked_add(1).ok_or(state("走査線"))?;
     }
@@ -243,8 +244,6 @@ fn read_source(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, info: u32, usage: 
     Ok(SourceDib { layout, palette })
 }
 
-/// 色表の外の番号の画素の色 (guest/dibdevice.golden の index8.used10)。
-const BLACK: Rgb = Rgb { red: 0, green: 0, blue: 0 };
 /// BITMAPINFOHEADER のバイト数。
 const INFO_HEADER: usize = 40;
 /// 8 ビットの DIB の色表の色の数。
