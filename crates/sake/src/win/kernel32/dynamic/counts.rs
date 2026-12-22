@@ -45,7 +45,7 @@ pub(super) fn release_table(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, 
         return Err(unsupported(api, Kernel32Case::ClassDllRelease));
     }
     if together::brought(&ctx.dll().table_modules, &stem).is_some() && load_state(&ctx.dll().table_modules, &stem).0 {
-        return Err(unsupported(api, Kernel32Case::ClassDllRelease));
+        return Err(unsupported(api, Kernel32Case::CompanionRelease));
     }
     let module = ctx.dll_mut().table_modules.get_mut(&stem).ok_or(state("表の DLL の状態が無い"))?;
     let Some(loads) = after_release(module.loads, module.imported) else {
