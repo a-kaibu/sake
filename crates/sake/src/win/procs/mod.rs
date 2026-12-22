@@ -6,8 +6,8 @@
 //!
 //! システム全体のもの (ウィンドウとメッセージ、GDI、入力文脈、レジストリ、名前つきのカーネルオブジェクトの
 //! 名前空間と mutex) は入れ替えない。kernel32 の欄のうち名前空間 (`objects`)・mutex (`mutexes`)・写像 (`mappings`、名前は
-//! 名前空間にある) はシステム全体なので、入れ替えた後で戻す ([`Windows::exchange`])。休んでいるプロセスの `Kernel32` の
-//! その三つの欄は使わない (空のまま)。
+//! 名前空間にある)・読み込みの途中の写像 (`section_reads`、同じファイルを他のプロセスが書くか移せば効く) はシステム全体なので、入れ替えた後で戻す ([`Windows::exchange`])。休んでいるプロセスの `Kernel32` の
+//! その四つの欄は使わない (空のまま)。
 
 use std::collections::BTreeMap;
 
@@ -125,6 +125,7 @@ impl Windows {
         core::mem::swap(&mut self.kernel32.objects, &mut parked.kernel32.objects);
         core::mem::swap(&mut self.kernel32.mutexes, &mut parked.kernel32.mutexes);
         core::mem::swap(&mut self.kernel32.mappings, &mut parked.kernel32.mappings);
+        core::mem::swap(&mut self.kernel32.section_reads, &mut parked.kernel32.section_reads);
         core::mem::swap(&mut self.winmm, &mut parked.winmm);
         core::mem::swap(&mut self.ddraw, &mut parked.ddraw);
         core::mem::swap(&mut self.dsound, &mut parked.dsound);

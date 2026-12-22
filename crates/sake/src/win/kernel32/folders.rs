@@ -22,6 +22,7 @@ use crate::text::{Wide, Wtf8};
 use crate::win::ctx::{Capacity, Ctx};
 use crate::svc::watches::Kinds;
 use crate::win::kernel32::{Kernel32, notify};
+use crate::win::kernel32::mapping::follow_move;
 use crate::svc::attributes::{self, Attributes, Marks};
 
 /// ディレクトリとファイルを作る・消す関数と、名前を調べる関数。
@@ -321,6 +322,7 @@ fn change(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: 
                 Change::RemoveFile | Change::RemoveDirectory => {
                     core.files.unmark(&folded);
                     notify::removed(core, env, &folded, if matches!(change, Change::RemoveFile) { Kind::File } else { Kind::Directory })?;
+                    follow_move(ctx, &folded, None);
                 }
             }
             Ok(Reply::Return(TRUE))
