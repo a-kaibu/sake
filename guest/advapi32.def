@@ -17,3 +17,4 @@ CryptCreateHash@20
 CryptHashData@16
 CryptGetHashParam@20
 CryptDestroyHash@4
+GetUserNameA@8

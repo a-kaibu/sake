@@ -18,6 +18,7 @@ mod needs;
 pub mod frame;
 pub mod input;
 mod layout;
+mod longs;
 pub mod msg;
 pub(crate) mod peek;
 pub mod rects;
@@ -752,8 +753,7 @@ impl User {
             }
         }
         self.desktop.forget(hwnd);
-        // クラスの分け合う DC はウィンドウを壊しても残る (Windows 実機 guest/classdc.golden)。
-        self.dcs.retain(|_, dc| dc.hwnd != hwnd || matches!(dc.kind, paint::DcKind::Class(_)));
+        self.dcs.forget(hwnd);
         if let Some(menu) = &window.menu {
             self.menus.destroy(menu.handle);
         }
@@ -806,7 +806,7 @@ impl crate::win::ctx::DllState for User {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::User32`] の [`crate::win::api::Dll::tables`])。win/user32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 33] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 34] = [
     &accel::APIS,
     &api::APIS,
     &atoms::APIS,
@@ -831,6 +831,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 33] = [
     &menu::set::APIS,
     &menu::state::APIS,
     &menu::system::APIS,
+    &longs::APIS,
     &monitors::APIS,
     &place::APIS,
     &printf::APIS,

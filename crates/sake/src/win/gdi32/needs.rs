@@ -57,7 +57,7 @@ pub(super) fn release_dib_bits(ctx: &mut Ctx<'_, '_, Gdi>, base: Va) -> Result<(
 pub(super) fn window_layout(ctx: &Ctx<'_, '_, Gdi>, hwnd: Hwnd) -> Result<Layout, End> {
     let user = &ctx.view().user32;
     let Some(window) = user.window(hwnd.0) else {
-        return if user.dcs.values().any(|dc| dc.hwnd == hwnd) { Ok(Layout::EMPTY) } else { Err(state("DC のウィンドウが無い")) };
+        return if user.dcs.aims_at(hwnd) { Ok(Layout::EMPTY) } else { Err(state("DC のウィンドウが無い")) };
     };
     Ok(if crate::win::user32::family::shown(user, hwnd) { window.layout().unwrap_or(Layout::EMPTY) } else { Layout::EMPTY })
 }

@@ -1,4 +1,4 @@
-//! user32 の wsprintfA・wsprintfW (呼び出し元が引数を捨てる cdecl の、数の決まらない引数)。
+//! user32 の wsprintfA・wsprintfW (呼び出し元が引数を捨てる cdecl の、数の決まらない引数) と wvsprintfA (引数の列の番地を受け取る)。
 //!
 //! Windows 実機 (A 版は guest/trialmisc.golden の printf.*、W 版は guest/wsprintfw.golden) で測った書式。二つは文字の単位 (バイトと UTF-16) だけが違う:
 //! - `%d`・`%i` は符号つき、`%u` は符号なしの 10 進、`%x`・`%X` は小文字・大文字の 16 進。`l` と `h` の大きさは 32 ビットの
@@ -25,9 +25,10 @@ use kome::ProcessId;
 use sake_cpu::Reg;
 
 /// 書式で文字を書く関数。
-pub static APIS: [Api; 2] = [
+pub static APIS: [Api; 3] = [
     api!(User32, "wsprintfA", wsprintf_a, crate::win::api::FirstUse::CALLED),
     api!(User32, "wsprintfW", wsprintf_w, crate::win::api::FirstUse::CALLED),
+    api!(User32, "wvsprintfA", wvsprintf_a),
 ];
 
 /// 書式と文字列を読む長さの上限 (出力の上限と同じ 1024 文字)。
@@ -376,21 +377,50 @@ fn render(format: &[u16], stack: &mut Stack<'_, '_>) -> Result<Result<Vec<u16>, 
 /// `wsprintf(出力, 書式, ...)` の A 版と W 版。引数はスタックの戻り先の後ろから読む (呼び出し元が捨てる)。
 ///
 /// # 契約
-/// - 拒む: [`render`] の拒む書式。出力・書式・引数・文字列のどれかが読めないか書けなければアクセス違反の例外
-/// - 後: 書いた文字と終わりの 0 を出力へ書き、文字の数を返す。最後のエラーは変えない @test(sake::guests trialmisc::the_default_host_matches_windows) @test(sake::guests wsprintfw::the_default_host_matches_windows)
+/// - 拒む: [`write`] の拒むもの
+/// - 後: [`write`] と同じ @test(sake::guests trialmisc::the_default_host_matches_windows) @test(sake::guests wsprintfw::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn wsprintf(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding) -> Result<Reply, End> {
     let at = ctx.at();
     let process = ctx.process();
     let esp = ctx.core().threads.get(&ctx.thread()).ok_or(state("スレッドの状態が無い"))?.cpu.reg(Reg::Esp);
-    let [buffer, format_at] = match abi::read_value::<[u32; 2]>(process, ctx.env(), Va::new(esp).wrapping_add(4)).or_raise(at)? {
+    let [buffer, format] = match abi::read_value::<[u32; 2]>(process, ctx.env(), Va::new(esp).wrapping_add(4)).or_raise(at)? {
         Ok(words) => words,
         Err(reply) => return Ok(reply),
     };
-    let api = encoding.pick("wsprintfA", "wsprintfW");
-    let mut stack = Stack { api, encoding, process, env: ctx.env(), slot: Va::new(esp).wrapping_add(12), at };
-    let format = match stack.text(Va::new(format_at))? {
+    write(ctx, (encoding.pick("wsprintfA", "wsprintfW"), encoding), (Va::new(buffer), Va::new(format), Va::new(esp).wrapping_add(12)))
+}
+
+/// `wvsprintfA(出力, 書式, 引数の列)`。引数は `arguments` から順に並ぶ 32 ビットの語。
+///
+/// # 契約
+/// - 拒む: [`write`] の拒むもの
+/// - 後: [`write`] と同じ @test(sake::guests wvsprintf::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Va, Va)) -> Result<Reply, End>)]
+fn wvsprintf_a(ctx: &mut Ctx<'_, '_, User>, (buffer, format, arguments): (Va, Va, Va)) -> Result<Reply, End> {
+    write(ctx, ("wvsprintfA", Encoding::Ansi), (buffer, format, arguments))
+}
+
+/// 文字種 `encoding` の関数 `api` の書式の書き出し: `format` を `arguments` から並ぶ引数で `buffer` へ書く。
+///
+/// # 契約
+/// - 拒む: [`render`] の拒む書式。出力・書式・引数・文字列のどれかが読めないか書けなければアクセス違反の例外
+/// - 後: 書いた文字と終わりの 0 を出力へ書き、文字の数を返す。最後のエラーは変えない @test(sake::guests trialmisc::the_default_host_matches_windows) @test(sake::guests wsprintfw::the_default_host_matches_windows) @test(sake::guests wvsprintf::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<User>, (&str, Encoding), (Va, Va, Va)) -> Result<Reply, End>)]
+fn write(ctx: &mut Ctx<'_, '_, User>, (api, encoding): (&'static str, Encoding), (buffer, format, arguments): (Va, Va, Va)) -> Result<Reply, End> {
+    let at = ctx.at();
+    let process = ctx.process();
+    let mut stack = Stack { api, encoding, process, env: ctx.env(), slot: arguments, at };
+    let format = match stack.text(format)? {
         Ok(format) => format,
         Err(reply) => return Ok(reply),
     };
@@ -405,7 +435,7 @@ fn wsprintf(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding) -> Result<Reply, En
         Encoding::Wide => units.iter().flat_map(|unit| unit.to_le_bytes()).collect(),
     };
     bytes.extend_from_slice(encoding.terminator());
-    match abi::write_bytes(process, ctx.env(), Va::new(buffer), &bytes).or_raise(at)? {
+    match abi::write_bytes(process, ctx.env(), buffer, &bytes).or_raise(at)? {
         Ok(()) => Ok(Reply::Return(count)),
         Err(reply) => Ok(reply),
     }
