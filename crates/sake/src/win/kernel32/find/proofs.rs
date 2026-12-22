@@ -24,3 +24,23 @@ fn find_ex_levels() {
         Err(_) => assert!(search > 1 || filter != 0 || (flags != 0 && flags != 2)),
     }
 }
+
+/// 渡した検索のハンドルは次に渡す番号より小さく、次に渡す番号と INVALID_HANDLE_VALUE は渡したことのない値。
+#[kani::proof]
+#[kani::unwind(1)]
+fn find_handles_given() {
+    use super::{FIRST_HANDLE, HANDLE_STEP, INVALID_HANDLE_VALUE, given};
+    let count: u32 = kani::any();
+    let handle: u32 = kani::any();
+    // 表は、足してあふれない番号だけを次に渡す番号にする。
+    let Some(next) = count.checked_mul(HANDLE_STEP).and_then(|offset| FIRST_HANDLE.checked_add(offset)) else { return };
+    if given(handle, next) {
+        assert!(handle >= FIRST_HANDLE && handle < next);
+        assert_eq!((handle - FIRST_HANDLE) % HANDLE_STEP, 0);
+    }
+    assert!(!given(next, next));
+    assert!(!given(INVALID_HANDLE_VALUE, next));
+    if count > 0 {
+        assert!(given(next - HANDLE_STEP, next));
+    }
+}

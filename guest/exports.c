@@ -14,7 +14,7 @@ static const char *const dlls[] = {
     "kernel32.dll", "kernelbase.dll", "user32.dll", "gdi32.dll", "advapi32.dll", "ole32.dll", "oleaut32.dll",
     "shell32.dll", "winmm.dll", "dsound.dll", "ddraw.dll", "version.dll", "mpr.dll", "comctl32.dll", "imm32.dll",
     "kernel.appcore.dll", "combase.dll", "ntdll.dll", "shlwapi.dll", "shcore.dll", "d3d11.dll",
-    "dxgi.dll", "netapi32.dll",
+    "dxgi.dll", "netapi32.dll", "wtsapi32.dll",
 };
 #endif
 

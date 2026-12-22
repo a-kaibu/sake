@@ -43,6 +43,9 @@
 //!   `forcing.flat_map(|e| e.operands()).chain(..)`、または一つの行で `.filter(|..| ..).flat_map(|..| ..)`):
 //!   flux-infer の projections.rs が「impossible case reached」で止まった (最適化の段の局所変数に置く値、tier.rs)。
 //!   for 文と if で書く。
+//! - 参照の型紙の閉包の flat_map の中で、もう一つの表を参照の型紙の閉包で写して組にする
+//!   (`MODES.iter().flat_map(|&mode| rates.iter().map(move |&rate| (mode, rate))).nth(n)`): flux-infer の projections.rs が
+//!   「ambiguous substitution」で止まった (画面のモードとレートの組、ddraw/query.rs)。番号を割った商と余りで二つの表を引く。
 //! - BTreeMap の values に閉包の filter と閉包の map を一行で続ける (`parked.values().filter(|parked| ..).map(|parked| ..)`): 同じく
 //!   projections.rs で止まった (終わっていないプロセスの一覧、win/kernel32/process.rs)。for 文と if で書く。
 //! - 閉包の filter の行のすぐ次の行に閉包の filter_map を続ける (`.filter(|loaded| ..)` と次の行の
@@ -72,14 +75,22 @@
 //!   projections.rs が「impossible case reached」で止まった (書体の名前の ASCII、gdi32/text/mod.rs)。for 文と break で書く。
 //! - `Some(列挙::列挙子(..))`・`Some(型 { .. })`・`Some((..))` で中身を分ける腕と条件付きの `None if ..` の腕を一つの match に並べる
 //!   (`match handles.get(h) { Some(Object::Section(key, rights)) => .., None if h == 0 => .., .. }`): flux-refineck の
-//!   place_ty.rs が「index out of bounds: the len is 0」で止まった (MapViewOfFile、kernel32/mapping.rs。ReleaseDC と EndPaint、user32/paint.rs)。
+//!   place_ty.rs が「index out of bounds: the len is 0」で止まった (MapViewOfFile、kernel32/mapping.rs。ReleaseDC と EndPaint、user32/paint.rs。
+//!   メニューの字詰めの行、build/menu.rs)。
 //!   `None` の腕の `| None` を分けても止まった。条件を match の前に判定する。
+//! - 何にも合う条件付きの腕と条件付きの Some の腕を一つの match に並べる (`match length { _ if !existed => .., Some(n) if how == X => .., .. }`):
+//!   flux-refineck の type_env.rs が内部の誤りで止まった (CreateFileA、kernel32/open.rs)。条件を match の前の if で判定する。
+//! - self の欄を写す if let に && で条件を続け、中で self のメソッドを呼ぶ (`if let Some(c) = self.coming && c.0 == h.0 { self.replace(..); }`):
+//!   合流で E0999 で止まった (user32/input/activation.rs)。欄を先に写し、真偽値を作ってから分ける。
 //! - 逆にした繰り返しを写して集める (`w.children.iter().rev().copied().collect()` と `pending.extend(w.children.iter().rev().copied())`):
 //!   flux-infer の projections.rs が止まった (子孫をたどる、user32/family.rs)。添字を減らす while 文で積む。
 //! - Option を並べた繰り返しを flatten して写す (`self.slots.iter().flatten().copied()`): flux-infer の projections.rs が
 //!   止まった (開いているハンドル、win/handles.rs)。for 文で Vec に積む。
 //! - self のメソッドに self の欄の欄を渡して `?` で抜ける (`self.switch_to(self.procs.root)?;`): flux-refineck の
 //!   place_ty.rs が止まった (プロセスを捨てる、win/procs/mod.rs)。先に `let root = self.procs.root;` で写す。
+//! - 整数の範囲を、引数を写した閉包の filter で絞って返す (`fn members(set: Set) -> impl Iterator<Item = u8> { (0u8..8).filter(move |mm| ..) }`):
+//!   flux-infer の projections.rs が「impossible case reached」で止まった (MM の集まりの番号、sake-wasm の tier/mmx.rs)。
+//!   呼ぶ側で for 文と if で書く。
 //! - 外の変数を進めながら借りを `Option` で返す閉包 (`let mut section = |id: u8| -> Option<&'a [u8]> { .. rest = ..; }`):
 //!   止まらないが、解く条件が膨らむ (module を section に分ける、sake-wasm の batch.rs。この関数一つで crate の検査の
 //!   半分)。読む位置を持つ型 (`Reader`) のメソッドにする。
@@ -90,6 +101,7 @@
 //!   が「assertion `left == right` failed」で止まった (不可分の増減、kernel32/interlocked.rs)。違う関数や閉包なら通る。
 //!   書き換え方を列挙で渡す。
 
+mod breaks;
 mod calls;
 mod chains;
 mod guards;
@@ -159,7 +171,8 @@ fn advancing_closure(line: &str) -> bool {
 }
 
 /// 止まる書き方の印と、その理由。
-const PATTERNS: [(&str, &str); 5] = [
+const PATTERNS: [(&str, &str); 6] = [
+    ("8).filter(move |", "整数の範囲を move の閉包の filter で絞った繰り返しを返すと Flux が ICE で止まる (impossible case reached。呼ぶ側で for 文と if で書く)"),
     (".take_while(|&i| i < ", "位置を比べる閉包の take_while の後に last を続けると Flux が ICE で止まる (impossible case reached、shlwapi の PathRemoveFileSpec。for 文と break で書く)"),
     (".take_while(|(", "組の形の引数の閉包を take_while に渡すと Flux が ICE で止まる (for 文と break で書く)"),
     (".take_while(|&&", "参照の参照の型紙の閉包を take_while に渡すと Flux が ICE で止まる (impossible case reached。for 文と break で書く)"),
@@ -240,6 +253,14 @@ fn nested_tuple_loop(lines: &[&str], at: usize) -> bool {
     false
 }
 
+/// 二つの表の組を、参照の型紙の閉包の flat_map と map で作る行か。
+///
+/// # 契約
+/// - 後: 「.flat_map(|&」の後に「.iter().map(move |&」がある行か
+fn paired_tables(line: &str) -> bool {
+    line.split_once(".flat_map(|&").is_some_and(|(_, rest)| rest.contains(".iter().map(move |&"))
+}
+
 /// `first` で始まる行のすぐ次の行が `second` で始まる位置。閉包の filter の次の閉包の filter_map と、組の形の
 /// 閉包の filter の次の組の形の閉包の map (BTreeMap の iter を選んで写す形。Windows の DLL の読み込みの
 /// unmeasured_loads で projections.rs の impossible case reached) を探す。
@@ -296,6 +317,9 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
         calls::check(path, text, report);
         chains::check(path, &lines, report);
         loops::check(path, &lines, report);
+        for (at, _) in lines.iter().enumerate().filter(|(_, line)| paired_tables(line)) {
+            report.add(path, at.saturating_add(1), "flat_map の中で別の表を参照の型紙の閉包で写すと Flux が ICE で止まる (ambiguous substitution。番号の商と余りで二つの表を引く)");
+        }
         for at in written_through_variant(&lines) {
             report.add(path, at.saturating_add(1), "列挙の腕を可変で借りて中身へ書くと Flux が ICE で止まる (cannot unfold in NoUnfold mode。値で取り出して腕ごと入れ直す)");
         }
@@ -392,82 +416,6 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
     }
 }
 
-/// 自己試験: module を section に分ける閉包で、残りを進める。
-fn advancing(repo: &mut Repo) {
-    repo.edit("crates/sake-wasm/src/batch.rs", |text| {
-        text.replacen("        let types = sections.section(TYPES)?;", "        let mut rest = module;\n        let mut section = |id: u8| -> Option<&'a [u8]> {\n            let (_, after) = rest.split_at_checked(usize::from(id))?;\n            rest = after;\n            Some(after)\n        };\n        let types = section(TYPES)?;", 1)
-    });
-}
-
-/// 自己試験: 借りたオブジェクトの match の条件付きの腕から win.fail で抜ける。
-fn guarded_fail(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/gdi32/api.rs", |text| {
-        text.replacen("        Some(Object::Font(_, Life::Live)) =>", "        Some(Object::Palette(_)) if win.gdi32.is_stock(object) => return win.fail(env, at.thread, WinError::INVALID_FUNCTION, 0),\n        Some(Object::Font(_, Life::Live)) =>", 1)
-    });
-}
-
-/// 自己試験: build script の閉包の中で、組の形の閉包の filter で選ぶ。
-fn closure_tuple_filter(repo: &mut Repo) {
-    repo.edit("crates/sake/build/fontlist.rs", |text| {
-        format!("{text}\nfn broken(rows: &[(String, u32)]) -> usize {{\n    let count = |label: &str| rows{}name, _)| name == label).count();\n    count(\"x\")\n}}\n", ".iter().filter(|(")
-    });
-}
-
-/// 自己試験: VirtualQuery の並びの長さを take_while で数える。
-fn take_while_tuple(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/kernel32/vm.rs", |text| format!("{text}\nfn broken(runs: &[(u32, bool)]) -> usize {{ runs.iter(){}_, kept)| *kept).count() }}\n", ".take_while(|("));
-}
-
-/// 自己試験: パスの前の字の頭を take_while と last で探す。
-fn take_while_last(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/shlwapi/path/rules.rs", |text| format!("{text}\nfn broken(heads: Vec<usize>, t: usize) -> Option<usize> {{ heads.into_iter(){}t).last() }}\n", ".take_while(|&i| i < "));
-}
-
-/// 自己試験: 途中のキーを作る繰り返しで、match の値を入れ直す。
-fn reassigned(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/advapi32/registry.rs", |text| {
-        format!("{text}\nfn broken(registry: &mut Registry, at: KeyId) -> Result<KeyId, End> {{\n    let mut at = at;\n    at = match child(registry, \"x\", at, \"y\")? {{\n        Some(id) => id,\n        None => registry.add(at, \"y\", Known::All),\n    }};\n    Ok(at)\n}}\n")
-    });
-}
-
-/// 自己試験: 入口の EFLAGS の要るビットを、組を並べる trait object を取る閉包で求める。
-fn dyn_tuples(repo: &mut Repo) {
-    repo.edit("crates/sake-wasm/src/tier.rs", |text| format!("{text}\nfn broken(roots: &mut {}Value, u32)>) -> usize {{ roots.count() }}\n", "dyn Iterator<Item = ("));
-}
-
-/// 自己試験: 測った表の行を、条件付きの腕で写す。
-fn guarded(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/user32/frame.rs", |text| {
-        format!("{text}\nfn broken(index: i32) -> Option<Metric> {{\n    match MEASURED_METRICS.first() {{\n        Some(metric) if metric.first <= index => Some(*metric),\n        Some(metric) if metric.last >= index => *metric,\n        _ => None,\n    }}\n}}\n")
-    });
-}
-
-/// 自己試験: 測った誤りの一つを filter と map の続きで選ぶ。
-fn filter_then_map(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/kernel32/ctype.rs", |text| {
-        format!("{text}\nfn broken(errors: &[(bool, WinError)]) -> Option<WinError> {{ errors.iter(){}holds, _)| *holds){}_, error)| error).next() }}\n", ".filter(|(", ".map(|&(")
-    });
-}
-
-/// 自己試験: 表の組を filter と map の行に分けて選んで写す。
-fn filter_then_map_lines(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/kernel32/ctype.rs", |text| {
-        format!("{text}\nfn broken(rows: &[(u32, bool)]) -> Vec<u32> {{\n    rows.iter()\n        {}_, kept)| *kept)\n        {}row, _)| *row)\n        .collect()\n}}\n", ".filter(|(", ".map(|(")
-    });
-}
-
-/// 自己試験: 終わっていないプロセスの番号を、filter と map の続きで一行に集める。
-fn filter_values(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/kernel32/process.rs", |text| {
-        format!("{text}\nfn broken(exits: &std::collections::BTreeMap<u32, Option<u32>>) -> Vec<u32> {{ exits.values(){}exit| exit.is_some()){}exit| exit.unwrap_or(0)).collect() }}\n", ".filter(|", ".map(|")
-    });
-}
-
-/// 自己試験: 偽の記憶域のファイルの道筋を split と filter で分ける。
-fn split_filter(repo: &mut Repo) {
-    repo.edit("crates/sake-host-fake/src/lib.rs", |text| text.replace("self.spell(&spelled_path(path));", "self.spell(&HostPath::new(path.split('/').filter(|part| !part.is_empty()).map(str::to_owned).collect()));"));
-}
-
 /// 行に、スライスの `get` の引数の中に `..=` の範囲を持つ呼び出しがあるか (`get(..=n)` も `get(a..=b)` も)。
 fn inclusive_range_get(line: &str) -> bool {
     line.match_indices(".get(").any(|(at, call)| {
@@ -484,180 +432,6 @@ fn inclusive_range_get(line: &str) -> bool {
         }
         argument.contains("..=")
     })
-}
-
-/// 自己試験: 翻訳器の XMM の欄の読み出しの並びを `a..=k` の範囲で切る。
-fn inclusive_get_between(repo: &mut Repo) {
-    repo.edit("crates/sake-wasm/src/tier/xmm.rs", |text| text.replacen(".checked_add(1)?..k.checked_add(1)?)?", ".checked_add(1)?..=k)?", 1));
-}
-
-/// 自己試験: 偽の記憶域の一覧で子の道筋を ..= の範囲で切る。
-fn inclusive_get(repo: &mut Repo) {
-    repo.edit("crates/sake-host-fake/src/namespace.rs", |text| text.replacen(".get(..depth.saturating_add(1))", ".get(..=depth)", 1));
-}
-
-/// 自己試験: 閉包で分けたスライスの繰り返しを peekable にする。
-fn split_peekable(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/kernel32/inifile.rs", |text| format!("{text}\nfn broken(text: &[u16]) -> bool {{ text{}unit| *unit == 10).peekable().peek().is_some() }}\n", ".split(|"));
-}
-
-/// 自己試験: 作業の領域の 4 語を配列の形で分ける。
-fn sliced(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/user32/spi.rs", |text| format!("{text}\nfn broken(words: &[u32]) -> Option<u32> {{\n    let [left, _, _, _] = *words else {{\n        return None;\n    }};\n    Some(left)\n}}\n"));
-}
-
-/// 自己試験: CONTEXT の拡張の部分を読み込む結果を `.ok()?` で読む。
-fn restore_read(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/kernel32/seh/context.rs", |text| format!("{text}\nfn broken(cpu: &mut Cpu, image: &[u8; FX_BYTES]) -> Option<()> {{\n    cpu.{}image).ok()?;\n    Some(())\n}}\n", "fx_restore("));
-}
-
-/// 自己試験: 符号付きで詰める演算を、組の配列の for 文の中の for 文で書く。
-fn nested_tuples(repo: &mut Repo) {
-    repo.edit("crates/sake-cpu/src/exec/sse/lanes.rs", |text| {
-        format!("{text}\nfn broken(op: Mix, a: u128, b: u128, per: u32) -> u128 {{\n    let mut value = 0u128;\n    match op {{\n        Mix::PackUnsigned => {{\n            for (offset, source) in [(0, a), (per, b)] {{\n                for index in 0..per {{\n                    value = with_lane(value, Lane::B, offset + index, lane(source, Lane::B, index));\n                }}\n            }}\n        }}\n        _ => {{}}\n    }}\n    value\n}}\n")
-    });
-}
-
-/// 自己試験: DLL の入口の通知を、filter と次の行の filter_map で集める。
-fn filter_lines(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/modules.rs", |text| {
-        format!("{text}\nfn broken(rows: &[Option<u32>]) -> Vec<u32> {{\n    rows.iter()\n        {}row| row.is_some())\n        {}row| *row)\n        .collect()\n}}\n", ".filter(|", ".filter_map(|")
-    });
-}
-
-/// 自己試験: UTF-16 の名前を整数の trait object の繰り返しで受ける。
-fn dyn_integers(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/kernel32/process.rs", |text| {
-        format!("{text}\nfn broken(units: &mut {}u16>) -> usize {{ units.count() }}\n", "dyn Iterator<Item = ")
-    });
-}
-
-/// 自己試験: 空の SLIST_HEADER の注釈の配列の長さに定数の名前を書く。
-fn named_length(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/kernel32/interlocked.rs", |text| text.replacen("#[flux_rs::sig(fn() -> [u8; _])]", "#[flux_rs::sig(fn() -> [u8; SLIST_HEADER])]", 1));
-}
-
-/// 自己試験: 欄ごとの演算の注釈に impl Trait を書く。
-fn impl_in_spec(repo: &mut Repo) {
-    repo.edit("crates/sake-cpu/src/exec/sse/lanes.rs", |text| {
-        text.replacen("#[flux_rs::spec(fn(Lane, u128, u128, F) -> u128)]", "#[flux_rs::spec(fn(Lane, u128, u128, impl Fn(u64, u64) -> u64) -> u128)]", 1)
-    });
-}
-
-/// 自己試験の壊し方。
-/// 自己試験: ダイアログのテンプレートの語を、Option の中の配列の型紙で読む。
-fn optional_array(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/user32/dialog/template.rs", |text| format!("{text}\nfn broken(bytes: &[u8]) -> Option<u16> {{\n    {}low, high]) = bytes.get(0..2) else {{ return None }};\n    Some(u16::from_le_bytes([low, high]))\n}}\n", "let Some(&["));
-}
-
-/// 自己試験: 書体の名前の ASCII を、参照の参照の型紙の take_while で読む。
-fn take_while_double_ref(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/gdi32/text/mod.rs", |text| format!("{text}\nfn broken(units: &[u16]) -> usize {{ units.iter(){}unit| unit != 0).count() }}\n", ".take_while(|&&"));
-}
-
-/// 自己試験: 開いているハンドルの指すものを、flatten して写して返す。
-fn flattened_copy(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/handles.rs", |text| format!("{text}\nfn broken(slots: &[Option<u32>]) -> Vec<u32> {{ slots.iter(){}.collect() }}\n", ".flatten().copied()"));
-}
-
-/// 自己試験: プロセスを入れ替える self のメソッドに、self の欄の欄を渡して ? で抜ける。
-fn self_field_call(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/procs/mod.rs", |text| text.replacen("            self.switch_to(root)?;", "            self.switch_to(self.procs.root)?;", 1));
-}
-
-/// 自己試験: 子孫をたどる山に、逆にした子の並びを写して積む。
-fn collected_default(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/user32/family.rs", |text| format!("{text}\nfn broken(pending: &mut Vec<Hwnd>, children: &[Hwnd]) {{ pending.extend(children.iter(){}) }}\n", ".rev().copied()"));
-}
-
-pub(crate) const BREAKS: &[fn(&mut Repo)] = &[
-    advancing,
-    borrowed_loop,
-    calls::function_twice,
-    chains::coloured,
-    chains::deep,
-    chains::filtered_flat_map,
-    chains::flattened,
-    chains::joined,
-    chains::numbered,
-    chains::selected,
-    closure_tuple_filter,
-    collected_default,
-    dyn_fn_argument,
-    dyn_integers,
-    dyn_tuples,
-    filter_lines,
-    filter_then_all,
-    filter_then_all_tuple,
-    filter_then_map,
-    filter_then_map_lines,
-    filter_then_map_tuple,
-    loops::bound_filter_then_map,
-    loops::fallible_range,
-    loops::searching_all,
-    filter_values,
-    flattened_copy,
-    guarded,
-    guarded_fail,
-    guards::borrowed_option_pointer,
-    guards::braced_variants,
-    guards::field,
-    guards::guarded_none,
-    guards::guarded_none_fields,
-    guards::guarded_none_tuple,
-    guards::variants,
-    impl_in_spec,
-    inclusive_get,
-    inclusive_get_between,
-    lifetime_in_sig,
-    named_length,
-    nested_tuples,
-    optional_array,
-    reassigned,
-    rest_arm,
-    rest_binding,
-    rest_middle,
-    rest_while_let,
-    restore_read,
-    self_field_call,
-    sliced,
-    split_filter,
-    split_peekable,
-    take_while_double_ref,
-    take_while_last,
-    take_while_tuple,
-    variant_write,
-];
-
-/// 自己試験: 他の見えるウィンドウのスレッドを、組の形の閉包の filter と map で一行に集める。
-fn filter_then_map_tuple(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/user32/destroy.rs", |text| {
-        format!("{text}\nfn broken(windows: &[(u32, u32)]) -> Vec<u32> {{ windows.iter(){}other, _)| *other != 0){}_, thread)| *thread).collect() }}\n", ".filter(|(", ".map(|(")
-    });
-}
-
-/// 自己試験: 速い経路の表で引いた頁の部分を、filter と all の続きで写す (PR #104 の flux の失敗)。
-fn filter_then_all_tuple(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/kernel32/dynamic/paths.rs", |text| {
-        format!("{text}\nfn broken(modules: &[(String, u32)]) -> bool {{ modules.iter(){}_, loads)| *loads != 0){}stem, _)| stem.is_empty()) }}\n", ".filter(|(", ".all(|(")
-    });
-}
-
-/// 自己試験: 互換層のメモリアクセスの断片を、組の形の filter と組の参照の形の all で確かめる。
-fn filter_then_all(repo: &mut Repo) {
-    repo.edit("crates/sake/src/mem/through.rs", |text| {
-        format!("{text}\nfn broken(pieces: &[(u64, usize, usize)]) -> bool {{ pieces.iter(){}_, _, bytes)| *bytes != 0){}position, _, _)| position != 0) }}\n", ".filter(|(", ".all(|&(")
-    });
-}
-
-/// 自己試験: 篩型の注釈の参照に寿命を書く (PR #95 の flux の失敗)。
-fn lifetime_in_sig(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/ddraw/api.rs", |text| text.replace(&["#[flux_rs::sig(fn(&Ddraw, ", "&str, u32)"].concat(), &["#[flux_rs::sig(fn(&Ddraw, &", "'static str, u32)"].concat()));
-}
-
-/// 自己試験: SSE の未解釈の関数の値の名前を、閉包の trait object の引数で受け取る。
-fn dyn_fn_argument(repo: &mut Repo) {
-    repo.edit("crates/sake-ssa/src/smt/outcome.rs", |text| format!("{text}\nfn broken(value: Value, v: {}Value) -> String) -> String {{ v(value) }}\n", "&dyn Fn("));
 }
 
 /// 行が、既に他の検査が拾う形 (`let [..., rest @ ..] = `・腕の `[..., rest @ ..] =>`) の他で、スライスの型紙の中で
@@ -684,53 +458,11 @@ fn rest_binding_elsewhere(line: &str) -> bool {
     false
 }
 
-/// 自己試験: 空白を除く繰り返しを、while let のスライスの型紙で残りを束ねて書く (PR #119 の flux の失敗、inifile.rs)。
-fn rest_while_let(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/kernel32/path.rs", |text| format!("{text}\nfn broken(mut rest: &[u8]) -> usize {{\n    while let [_, {}] = rest {{\n        rest = tail;\n    }}\n    rest.len()\n}}\n", "tail @ .."));
-}
-
-/// 自己試験: 末尾を外すのに、スライスの型紙の途中で残りを束ねる (PR #119 の flux の失敗、inifile.rs)。
-fn rest_middle(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/kernel32/path.rs", |text| format!("{text}\nfn broken(line: &[u8]) -> &[u8] {{\n    let [{}, 13] = line else {{ return line }};\n    head\n}}\n", "head @ .."));
-}
-
-/// 自己試験: MCI の文字列の命令の語を、残りを束ねるスライスの形で分ける。
-fn rest_binding(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/winmm/mci.rs", |text| format!("{text}\nfn broken(words: &[&str]) -> usize {{\n    let [_, {}] = words else {{ return 0 }};\n    rest.len()\n}}\n", "rest @ .."));
-}
-
-/// 自己試験: 消えたデバイスの名前を、match の腕の型紙で残りを束ねて比べる (PR #119 の flux の失敗)。
-fn rest_arm(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/kernel32/path.rs", |text| format!("{text}\nfn broken(name: &[u8]) -> bool {{\n    match name {{\n        [b'a', {}] => rest.is_empty(),\n        _ => false,\n    }}\n}}\n", "rest @ .."));
-}
-
-/// 自己試験: プロファイラの標本の間隔を、loop の中で欄を可変で借りて書き換える (PR #108 の flux の失敗)。
-fn borrowed_loop(repo: &mut Repo) {
-    repo.edit("crates/sake/src/run/metered.rs", |text| {
-        text.replacen(
-            "if let Some(mut last) = self.observed.last_sample.take() {\n                last.since = last.since.saturating_add(ran.steps);\n                self.observed.last_sample = Some(last);\n",
-            &["if let Some(last) = ", "&mut self.observed.last_sample {\n                last.since = last.since.saturating_add(ran.steps);\n"].concat(),
-            1,
-        )
-    });
-}
-
-/// 自己試験: 仮想の時計を、列挙の腕を可変で借りて進める (PR #108 の flux の失敗)。
-fn variant_write(repo: &mut Repo) {
-    repo.edit("crates/sake-host-native/src/lib.rs", |text| {
-        text.replacen(
-            "if let Time::Virtual(now) = self.time {\n            self.time = Time::Virtual(now.max(at));\n",
-            &["if let Time::Virtual(now) = ", "&mut self.time {\n            *now = (*now).max(at);\n"].concat(),
-            1,
-        )
-    });
-}
-
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "flux-ice",
     kind: crate::Kind::Structure,
     about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す、? で抜ける呼び出しへの match を入れ直す、組を並べる trait object の繰り返しを渡す、借りた中身を条件付きの腕で写す、同じ値の欄や複数の列挙子のガードを合流させる、列挙子を束ねる Some の腕と条件付きの None の腕を並べる、組の形の閉包の filter の後に組の参照の形の閉包の map や all を続ける、split で分けた文字列に閉包の filter を続ける、スライスの get に ..= の範囲を渡す、借りたスライスを配列の形で分ける、match の腕で組の配列の for 文に for 文を入れ子にする、他の crate から FXSAVE の像を読み込む結果を ? や .ok() で読む、注釈の中に impl Trait を書く、注釈の配列の長さに定数の名前を書く、match の腕の型紙で残りを名前に束ねる、篩型の注釈の参照に寿命を書く、関数の引数に閉包の trait object を取る、filter の次の行に filter_map を続ける、整数を並べる trait object の繰り返しを回す、同じ関数の名前を一つの呼び出しの二つの引数に渡す) と、解く条件が膨らむ書き方 (外の変数を進めながら借りを返す閉包) を書かない",
     check: flux_ice,
-    breaks: BREAKS,
+    breaks: self::breaks::BREAKS,
 };

@@ -20,7 +20,8 @@ use crate::svc::attributes::{self, Attributes, Marks};
 use crate::svc::files::Share;
 use crate::svc::stamps::Entry;
 use crate::win::ctx::Ctx;
-use crate::win::kernel32::Kernel32;
+use crate::svc::watches::Kinds;
+use crate::win::kernel32::{Kernel32, notify};
 
 /// ファイルを開く関数。
 pub static APIS: [Api; 2] = [
@@ -217,6 +218,7 @@ fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars,
     }
     // TRUNCATE_EXISTING は、もう空のファイルの時刻を動かさない (guest/filetimes.golden の truncate_existing)。
     let stamped = how != TRUNCATE_EXISTING || length_of(ctx, &path) != Ok(0);
+    let length = if truncate { notify::length_before(ctx, &path)? } else { None };
     let opened = match ctx.env().host.open(&path, OpenHow { read, write, create, truncate }) {
         Ok(opened) => opened,
         Err(error) => {
@@ -232,6 +234,19 @@ fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars,
     };
     if let Some(marks) = marks_after(before, opened.existed, how, flags) {
         ctx.parts().1.files.mark(folded.clone(), Marks::File(marks));
+        let (_, core, env) = ctx.parts();
+        if !opened.existed {
+            notify::created(core, env, &folded, Kinds::FILE_NAME, Kinds::NONE)?;
+        } else if let Some(length) = length {
+            let kinds = if how == CREATE_ALWAYS {
+                notify::emptied(length)
+            } else {
+                // 空のファイルの切り詰めは何も変えない (guest/chgkinds.golden の open.truncate.empty・open.truncate)。
+                let archived = marks != Marks::file_or(before, Attributes::FRESH_FILE);
+                Kinds::SIZE.with(Kinds::LAST_WRITE).when(length > 0).with(Kinds::ATTRIBUTES.when(archived))
+            };
+            notify::changed(core, env, &folded, kinds)?;
+        }
     }
     if stamped && (!opened.existed || truncate) {
         // 作ったか切り詰めたファイルの時刻は今 (CREATE_ALWAYS は前の作った時刻を残す、guest/filetimes.golden)。
@@ -246,7 +261,7 @@ fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars,
     let key = ctx.parts().1.files.insert(opened.file, folded, read, write, share, opened.len);
     let Some(handle) = ctx.parts().1.handles.insert(Object::File(key)) else {
         let (_, core, env) = ctx.parts();
-        core.files.close(key, env.host);
+        core.files.finish_reading(key, 0, env.host);
         return Err(End::Limit(Resource::HostMemory));
     };
     ctx.parts().1.handles.set_inherited(handle, inherit);

@@ -109,6 +109,11 @@ about = "DirectDraw 7 の列挙と残量の照会のゲスト (`guest/ddenum.c`)
 golden = true
 
 [[guest]]
+name = "ddrate"
+about = "DirectDraw 7 の表示モードの列挙の旗のゲスト (`guest/ddrate.c`)。"
+golden = true
+
+[[guest]]
 name = "ddquery"
 about = "DirectDraw 7 の残りの照会のゲスト (`guest/ddquery.c`)。"
 golden = true
@@ -558,6 +563,12 @@ codepage = 1252
 [[guest]]
 name = "screen"
 about = "画面の調べのゲスト (`guest/screen.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "cdstest"
+about = "ChangeDisplaySettingsA の試しのゲスト (`guest/cdstest.c`)。"
 golden = true
 codepage = 1252
 
@@ -2294,6 +2305,35 @@ about = "書体の列挙 EnumFontsA を同じ引数の EnumFontFamiliesA と日�
 exit = 42
 
 [[guest]]
+name = "swpmenu"
+about = "メニューの行のある隠れたポップアップを SetWindowPos (HWND_NOTOPMOST、旗 0) で動かして活性にし、SW_SHOW・SetFocus で見せるゲスト (`guest/swpmenu.c`、体験版 4025)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "menuchars"
+about = "メニューの行の文字の幅を 932 の全ての文字と下線の印 & で問うゲスト (`guest/menuchars.c`、体験版 4025・2199)。日本語版 Windows 実機 (808) の出力 guest/menuchars.ja-golden が sake の表になる。"
+exit = 42
+
+[[guest]]
+name = "menupairs"
+about = "メニューの行の文字の組の幅が一文字ずつの和と違うところ (字詰め) を、機械の ANSI コードページの文字で探すゲスト (`guest/menupairs.c`、体験版 4025・2199)。golden と日本語版 Windows 実機 (808) の guest/menupairs.ja-golden が sake の表になる。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "menukanji"
+about = "932 の漢字と他の文字の組の幅にメニューの行の字詰めが無いことを確かめるゲスト (`guest/menukanji.c`、体験版 4025・2199)。日本語版 Windows 実機 (808) の出力 guest/menukanji.txt を sake の表を作る crates/sake/build/menu.rs が読む (CI の Windows は 1252 なので golden を持たない)。"
+exit = 42
+
+[[guest]]
+name = "winnls"
+about = "WINNLSEnableIME の答えとメッセージを問うゲスト (`guest/winnls.c`、体験版 4025)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "sortkey932"
 about = "932 の ASCII でない文字の並べ方の主の重みを書くゲスト (`guest/sortkey932.c`)。 日本語の Windows 実機 (808) の出力 guest/sortkey932.txt が sake の表になる (CI の Windows は 1252 の英語なので golden を持たない)。"
 
@@ -2356,6 +2396,16 @@ name = "token"
 about = "OpenProcessToken と GetTokenInformation の昇格の種類のゲスト (`guest/token.c`、体験版 c02c の Inno Setup の子)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "othershow"
+about = "別のスレッドのウィンドウを見せる SetWindowPos の WINDOWPOS と WM_SYNCPAINT の中身と、システムの色のクラスのブラシを確かめるゲスト (`guest/othershow.c`、体験版 a3fd)。"
+golden = true
+
+[[guest]]
+name = "otherwin"
+about = "別のスレッドのウィンドウへの SetWindowPos・SetForegroundWindow・SetWindowTextA・GetDC を確かめるゲスト (`guest/otherwin.c`、体験版 a3fd)。"
+golden = true
 
 [[guest]]
 name = "tokenlevel"
@@ -2747,15 +2797,62 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "glyphbold"
+about = "太さと幅を指定した機械のフォント (MS ゴシック) の GetTextMetricsA と GetGlyphOutlineA を日本語版 Windows (932) と比べるゲスト (`guest/glyphbold.c`、体験版 e155)。"
+exit = 42
+
+[[guest]]
+name = "glyphadvance"
+about = "等幅の MS Gothic の送り幅と形を、半角の幅に端数の出る高さ 17 で CP932 の全ての字について確かめるゲスト (`guest/glyphadvance.c`)。何千もの字を走査変換するので、振る舞いの性質試験は作らない。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
 name = "glyphhash"
-about = "GetGlyphOutlineW の GGO_GRAY8_BITMAP の形を CP932 の全ての文字で確かめるゲスト (`guest/glyphhash.c`)。約 1 万の字を走査変換するので、振る舞いの性質試験は作らない。"
+about = "GetGlyphOutlineW の形を CP932 の全ての文字で確かめるゲスト (guest/glyphhash.c)。約 1 万の字を走査変換するので、振る舞いの性質試験は作らない。"
 golden = true
 codepage = 1252
 behaviors = false
 
 [[guest]]
 name = "glyphsizes"
-about = "GetGlyphOutlineW の灰色の形を、太さ 700・粗い濃さ・他の高さで確かめるゲスト (`guest/glyphsizes.c`)。約 5 千の字を走査変換するので、振る舞いの性質試験は作らない。"
+about = "GetGlyphOutlineW の形を MS Gothic の高さごとに確かめるゲスト (`guest/glyphsizes.c`)。何千もの字を走査変換するので、振る舞いの性質試験は作らない。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "glyphlarge"
+about = "GetGlyphOutlineW の形を MS Gothic の大きい高さごとに確かめるゲスト (`guest/glyphlarge.c`)。何千もの字を走査変換するので、振る舞いの性質試験は作らない。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "glyphwidths"
+about = "GetGlyphOutlineW の形を MS Gothic の高さと幅の組ごとに確かめるゲスト (`guest/glyphwidths.c`)。何千もの字を走査変換するので、振る舞いの性質試験は作らない。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "glyphwhole"
+about = "GetGlyphOutlineW の形を体験版の大きさと高さ 12 の CP932 の全ての字で確かめるゲスト (`guest/glyphwhole.c`)。何千もの字を走査変換するので、振る舞いの性質試験は作らない。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "glyphdense"
+about = "GetGlyphOutlineW の形を高さ 17 と太字の高さ 18 の CP932 の全ての字で確かめるゲスト (`guest/glyphdense.c`)。何千もの字を走査変換するので、振る舞いの性質試験は作らない。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "glyphforms"
+about = "GetGlyphOutlineW の灰色の形を形式と太さと高さごとに確かめるゲスト (`guest/glyphforms.c`)。約 5 千の字を走査変換するので、振る舞いの性質試験は作らない。"
 golden = true
 codepage = 1252
 behaviors = false
@@ -2953,6 +3050,51 @@ about = "機械のフォントの埋め込みビットマップの字を、10 �
 golden = true
 behaviors = false
 codepage = 1252
+
+[[guest]]
+name = "curfile"
+about = "ファイルのカーソル (LoadCursorFromFileA) の、16 色と白黒の .cur・無いファイル・壊れたファイル・開いているファイルごとの答えを確かめるゲスト (`guest/curfile.c`、体験版 a3fd)。"
+golden = true
+
+[[guest]]
+name = "chgnotif"
+about = "ディレクトリの変化の通知 (FindFirstChangeNotificationA・FindNextChangeNotification・FindCloseChangeNotification) と FindClose(INVALID_HANDLE_VALUE)を確かめるゲスト (`guest/chgnotif.c`、体験版 a3fd)。"
+golden = true
+
+[[guest]]
+name = "chgkinds"
+about = "ファイルの操作ごとに合図される変化の通知の種類 (FindFirstChangeNotificationA のフィルタ)を確かめるゲスト (`guest/chgkinds.c`、体験版 a3fd)。"
+golden = true
+
+[[guest]]
+name = "chgchild"
+about = "別のプロセスの起こしたディレクトリの変化の通知を確かめるゲスト (`guest/chgchild.c`): 子がファイルを作ると親の通知が、親が作ると子の通知が合図され、子が通知を閉じずに終わった後も親の通知は続く。"
+golden = true
+
+[[guest]]
+name = "wtsnotif"
+about = "セッションの通知の登録 (wtsapi32 の WTSRegisterSessionNotification・WTSUnRegisterSessionNotification)を確かめるゲスト (`guest/wtsnotif.c`、体験版 a3fd)。"
+golden = true
+
+[[guest]]
+name = "dibdevice"
+about = "24 ビットと 8 ビットの画素を 32 ビットの DIB へ写す SetDIBitsToDevice と、大きさ 0 の CreateDIBSectionを確かめるゲスト (`guest/dibdevice.c`、体験版 a3fd)。"
+golden = true
+
+[[guest]]
+name = "menuinfo"
+about = "メニューの項目の名前・状態・サブメニューを書き換える SetMenuItemInfoA (MIIM_TYPE・MIIM_STATE・MIIM_SUBMENU)を確かめるゲスト (`guest/menuinfo.c`、体験版 a3fd)。"
+golden = true
+
+[[guest]]
+name = "dsprimary"
+about = "DirectSoundCreate の一次バッファの、協調レベルごとの SetFormat・Lock・Restore・Play を確かめるゲスト (`guest/dsprimary.c`、体験版 a3fd)。"
+golden = true
+
+[[guest]]
+name = "oncemenutext"
+about = "メニューを作って変える関数がプロセスで最初の GetSystemMetrics の準備を済ませないことを確かめるゲスト (`guest/oncemenutext.c`、体験版 a3fd)。"
+golden = true
 
 [[guest]]
 name = "wideenv"
@@ -3168,4 +3310,9 @@ golden = true
 [[guest]]
 name = "oncefolderq"
 about = "プロセスで初めの特別なフォルダーの問い合わせ (子の無い版の情報の名前の問い合わせの後) の最後のエラーのゲスト (`guest/oncefolderq.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "loadpairs"
+about = "DLL の二つの組を順に名前で読み込んだ後の最後のエラーのゲスト (`guest/loadpairs.c`、体験版 35b2)。"
 golden = true

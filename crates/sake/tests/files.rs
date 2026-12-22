@@ -1,5 +1,5 @@
 //! 開いているファイルの表 (`svc::files::Files`) を、鍵から開いたファイルへの写像と道筋ごとの長さの模型と
-//! 比べる。開く・位置を変える・要求を始める・終える・閉じる・全て閉じるの任意の並びで、共有の衝突、
+//! 比べる。開く・位置を変える・要求を始める・終える・長さを変える・閉じる・全て閉じるの任意の並びで、伝える変化、共有の衝突、
 //! 位置、長さ、ホストでファイルを閉じる時と順が模型と同じである。
 
 #[cfg(test)]
@@ -8,8 +8,8 @@ mod files {
 
     use kome::{Instant, IoId};
     use proptest::prelude::*;
-    use sake::host::{Change, FileToken, Finished, HostPath, Listed, OpenHow, Opened, Ready, Relocation, Namespace, Transfers, StorageError, Ticket, Transfer};
-    use sake::svc::files::{FileKey, Files, Share};
+    use sake::host::{Change, FileToken, Finished, FoldedPath, HostPath, Listed, OpenHow, Opened, Ready, Relocation, Namespace, Transfers, StorageError, Ticket, Transfer};
+    use sake::svc::files::{FileKey, Files, Share, Written};
     use sake::svc::stamps::Entry;
 
     /// 閉じたファイルを順に覚えるだけの記憶域。
@@ -57,6 +57,10 @@ mod files {
         position: u64,
         handles: u32,
         in_flight: u32,
+        /// 前に伝えた後で、このハンドルが 1 バイト以上書いたか。
+        wrote: bool,
+        /// 前に伝えた後で、このハンドルの書き込みがファイルを伸ばしたか。
+        grew: bool,
     }
 
     #[derive(Clone, Debug)]
@@ -65,6 +69,7 @@ mod files {
         Seek(usize, u64),
         Begin(usize),
         End { at: usize, advance: u64, wrote: Option<u64> },
+        FinishReading(usize, u64),
         Close(usize),
         Duplicate(usize),
         CloseAll,
@@ -170,6 +175,7 @@ mod files {
             2 => (0usize..8, 0u64..128).prop_map(|(at, position)| Op::Seek(at, position)),
             3 => (0usize..8).prop_map(Op::Begin),
             3 => (0usize..8, 0u64..32, proptest::option::of(clock())).prop_map(|(at, advance, wrote)| Op::End { at, advance, wrote }),
+            1 => (0usize..8, 0u64..32).prop_map(|(at, read)| Op::FinishReading(at, read)),
             3 => (0usize..8).prop_map(Op::Close),
             2 => (0usize..8).prop_map(Op::Duplicate),
             1 => Just(Op::CloseAll),
@@ -193,11 +199,11 @@ mod files {
     /// ディレクトリの道筋。
     const DIRS: [&[&str]; 2] = [&["d"], &["e"]];
 
-    fn named(parts: &[&str]) -> HostPath {
-        HostPath::new(parts.iter().map(|part| sake::text::Wtf8::from(*part)).collect())
+    fn named(parts: &[&str]) -> FoldedPath {
+        HostPath::new(parts.iter().map(|part| sake::text::Wtf8::from(*part)).collect()).folded()
     }
 
-    fn path(index: usize) -> HostPath {
+    fn path(index: usize) -> FoldedPath {
         named(PATHS.get(index).unwrap())
     }
 
@@ -303,6 +309,27 @@ mod files {
         Ok(())
     }
 
+    /// 移す先を開いたものが無く、同じ名前でもなければ、記憶域でファイル (`Ok`) かディレクトリ (`Err`) を移したことを表と模型へ伝える。
+    fn moved(files: &mut Files, (model, lengths, stamped): (&mut BTreeMap<FileKey, Model>, &mut BTreeMap<usize, u64>, &mut Stamped), pair: Result<(usize, usize), (usize, usize)>, over: bool, now: u64) {
+        let (from, to) = match pair {
+            Ok((from, to)) => (*PATHS.get(from).unwrap(), *PATHS.get(to).unwrap()),
+            Err((from, to)) => (*DIRS.get(from).unwrap(), *DIRS.get(to).unwrap()),
+        };
+        let target = PATHS.iter().position(|other| *other == to);
+        if target.is_some_and(|target| model.values().any(|file| file.path == target)) || from == to {
+            return;
+        }
+        files.renamed(&named(from), &named(to), over, now);
+        if let Some(target) = target {
+            lengths.remove(&target);
+        }
+        for file in model.values_mut() {
+            file.path = rebased(file.path, from, to);
+        }
+        *lengths = core::mem::take(lengths).into_iter().map(|(at, len)| (rebased(at, from, to), len)).collect();
+        stamped.moved(from, to, over, now);
+    }
+
     proptest! {
         #[test]
         fn open_files_follow_the_model(ops in prop::collection::vec(op(), 0..64)) {
@@ -327,7 +354,7 @@ mod files {
                         token = token.wrapping_add(1);
                         let key = files.insert(FileToken(token), path(at), read, write, share, len);
                         prop_assert!(!model.contains_key(&key), "鍵は開いている間一意");
-                        model.insert(key, Model { token: FileToken(token), path: at, read, write, share, position: 0, handles: 1, in_flight: 0 });
+                        model.insert(key, Model { token: FileToken(token), path: at, read, write, share, position: 0, handles: 1, in_flight: 0, wrote: false, grew: false });
                         lengths.insert(at, len);
                         keys.push(key);
                     }
@@ -349,17 +376,29 @@ mod files {
                         if let Some(file) = model.get_mut(&key) {
                             file.in_flight = file.in_flight.saturating_sub(1);
                             file.position = file.position.saturating_add(advance);
-                            if let Some(now) = wrote {
-                                if let Some(len) = lengths.get_mut(&file.path) {
-                                    *len = (*len).max(file.position);
-                                }
+                            if let Some(now) = wrote.filter(|_| advance > 0) {
+                                file.wrote = true;
+                                let len = lengths.get_mut(&file.path).unwrap();
+                                file.grew |= file.position > *len;
+                                *len = (*len).max(file.position);
                                 stamped.wrote(PATHS.get(file.path).unwrap(), now);
                             }
                             sweep(&mut model, &mut lengths, &mut closes, key);
                         }
                     },
+                    Op::FinishReading(at, read) => if let Some(&key) = keys.get(at) && model.get(&key).is_some_and(|file| !file.wrote) {
+                        files.finish_reading(key, read, &mut storage);
+                        if let Some(file) = model.get_mut(&key) {
+                            file.in_flight = file.in_flight.saturating_sub(1);
+                            file.position = file.position.saturating_add(read);
+                            file.handles = 0;
+                        }
+                        sweep(&mut model, &mut lengths, &mut closes, key);
+                    },
                     Op::Close(at) => if let Some(&key) = keys.get(at) {
-                        files.close(key, &mut storage);
+                        // 書いたハンドルを閉じると、書いたことを一度だけ伝える。
+                        let expected = model.get(&key).filter(|file| file.handles <= 1 && file.wrote).map(|file| Written { path: path(file.path), sized: file.grew, archived: false });
+                        prop_assert_eq!(files.close(key, &mut storage), expected);
                         if let Some(file) = model.get_mut(&key) {
                             file.handles = file.handles.saturating_sub(1);
                         }
@@ -377,31 +416,19 @@ mod files {
                     }
                     Op::Moved { pair, over, now } => {
                         let now = tick(now);
-                        let (from, to) = match pair {
-                            Ok((from, to)) => (*PATHS.get(from).unwrap(), *PATHS.get(to).unwrap()),
-                            Err((from, to)) => (*DIRS.get(from).unwrap(), *DIRS.get(to).unwrap()),
-                        };
-                        let target = PATHS.iter().position(|other| *other == to);
-                        if target.is_some_and(|target| model.values().any(|file| file.path == target)) || from == to {
-                            continue;
-                        }
-                        files.renamed(&named(from), &named(to), over, now);
-                        if let Some(target) = target {
-                            lengths.remove(&target);
-                        }
-                        for file in model.values_mut() {
-                            file.path = rebased(file.path, from, to);
-                        }
-                        lengths = core::mem::take(&mut lengths).into_iter().map(|(at, len)| (rebased(at, from, to), len)).collect();
-                        stamped.moved(from, to, over, now);
+                        moved(&mut files, (&mut model, &mut lengths, &mut stamped), pair, over, now);
                     }
                     Op::Resize(at, len, now) => if let Some(&key) = keys.get(at) {
                         let now = tick(now);
-                        files.resize(key, len, now);
-                        if let Some(file) = model.get(&key) {
-                            lengths.insert(file.path, len);
+                        // 長さを変えるとすぐ伝わり、前に書いた分もここで伝わる。
+                        let expected = model.get_mut(&key).map(|file| {
+                            let before = lengths.insert(file.path, len).unwrap();
+                            let sized = file.grew || before != len;
+                            (file.wrote, file.grew) = (false, false);
                             stamped.wrote(PATHS.get(file.path).unwrap(), now);
-                        }
+                            Written { path: path(file.path), sized, archived: false }
+                        });
+                        prop_assert_eq!(files.resize(key, len, now), expected);
                     },
                     Op::Stamp(at, op) => stamp_step(&mut files, &mut stamped, &mut tick, at, op)?,
                     Op::Replaced(at, len) => {

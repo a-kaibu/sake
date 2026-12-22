@@ -462,7 +462,7 @@ pub struct Placement {
 /// CreateWindowExA の様式 `style`・`ex_style` と位置・大きさ `[x, y, cx, cy]` から決めるもの。
 ///
 /// # 契約
-/// - 拒む: 隠れたポップアップ ([`popup_frame`] の受ける様式) と [`visible_popup_measured`] の見えるポップアップと、題名の欄のある隠れた重なるウィンドウ以外の様式、重なるウィンドウの [`FRAME_NEUTRAL_EX`] と [`tool_window`] 以外の拡張の様式、四つの全てでないポップアップの CW_USEDEFAULT、重なるウィンドウの位置の片方だけか大きさの CW_USEDEFAULT は `End`
+/// - 拒む: 隠れたポップアップ ([`popup_frame`] の受ける様式) と [`visible_popup_measured`] の見えるポップアップと、題名の欄のある隠れた重なるウィンドウ以外の様式、重なるウィンドウの [`FRAME_NEUTRAL_EX`] と WS_EX_WINDOWEDGE と [`tool_window`] 以外の拡張の様式、四つの全てでないポップアップの CW_USEDEFAULT、重なるウィンドウの位置の片方だけか大きさの CW_USEDEFAULT は `End`
 /// - 後: ポップアップは WS_CLIPSIBLINGS を足し、拡張の様式と WM_GETMINMAXINFO を送るかは [`popup_frame`]。長方形はそのままで、四つとも CW_USEDEFAULT なら左上 (0, 0) と大きさ 0 @test(sake::guests popdefault::the_default_host_matches_windows)。WS_VISIBLE は様式から除いて `visible` にする @test(sake::guests createvis::the_default_host_matches_windows)。重なるウィンドウは WS_CLIPSIBLINGS と WS_EX_WINDOWEDGE を足し (渡した拡張の様式は残す。guest/exbits.golden)、CW_USEDEFAULT の位置を決まった位置にして WM_GETMINMAXINFO を送る @test(the_frame_scenario_translated_matches_windows)
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
 ///
@@ -471,8 +471,8 @@ pub struct Placement {
 pub fn placement(style: u32, ex_style: u32, [x, y, cx, cy]: [u32; 4]) -> Result<Placement, End> {
     const API: &str = "CreateWindowExA";
     let overlapped = style & WS_POPUP == 0;
-    // 重なるウィンドウの枠に関わらない拡張の様式だけを測った (guest/exbits.golden)。
-    if (ex_style & !FRAME_NEUTRAL_EX != 0 && !tool_window(style, ex_style)) || (ex_style != 0 && !overlapped) {
+    // 重なるウィンドウの枠に関わらない拡張の様式だけを測った (guest/exbits.golden)。WS_EX_WINDOWEDGE は渡さなくても足される (guest/otherwin.golden)。
+    if (ex_style & !(FRAME_NEUTRAL_EX | WS_EX_WINDOWEDGE) != 0 && !tool_window(style, ex_style)) || (ex_style != 0 && !overlapped) {
         return Err(unsupported(API, User32Case::ExtendedStyle));
     }
     let (style, ex_style, (left, top), (cx, cy)) = if overlapped {

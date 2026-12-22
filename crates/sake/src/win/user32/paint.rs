@@ -37,6 +37,14 @@ pub enum DcKind {
 /// CS_OWNDC。
 pub const CS_OWNDC: u32 = 0x0020;
 
+/// ウィンドウ `hwnd` が自分の DC を持つ (CS_OWNDC のクラスの) か。
+///
+/// # 契約
+/// - 後: ウィンドウがあり、そのクラスに CS_OWNDC があれば真 @test(sake::guests owndc::the_default_host_matches_windows)
+fn owns_dc(user: &User, hwnd: Hwnd) -> bool {
+    user.windows.get(&hwnd).and_then(|window| user.local.classes.get(&window.atom)).is_some_and(|class| class.style & CS_OWNDC != 0)
+}
+
 /// ウィンドウ `hwnd` が CS_OWNDC のクラスなら、その DC を、描ける範囲を `system` にして返す (初めてなら
 /// 作る)。CS_OWNDC でなければ `None`。
 ///
@@ -46,9 +54,7 @@ pub const CS_OWNDC: u32 = 0x0020;
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC を作った後で、その状態が無いと分かる
 fn own_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, system: Region) -> Result<Option<Hgdi>, End> {
-    let window = ctx.dll().windows.get(&hwnd).ok_or(state("ウィンドウが無い"))?;
-    let style = ctx.dll().local.classes.get(&window.atom).map_or(0, |class| class.style);
-    if style & CS_OWNDC == 0 {
+    if !owns_dc(ctx.dll(), hwnd) {
         return Ok(None);
     }
     let handle = if let Some(handle) = ctx.dll().dcs.owned(hwnd) { handle } else {
@@ -199,8 +205,8 @@ pub(super) const fn screen_window(hwnd: u32) -> bool {
 }
 
 /// # 契約
-/// - 拒む: 無いウィンドウ、別のスレッドのウィンドウなら `End`。DC を作れなければ `Limit(Objects)`
-/// - 後: hWnd が NULL かデスクトップのウィンドウなら画面の DC を作って返す (Windows 実機 guest/deskdc.golden)。他はクライアントの全体へ描くウィンドウの DC を作って覚え、返す。CS_OWNDC のクラスならウィンドウの持つ DC を返す @test(sake::guests screen::the_default_host_matches_windows) @test(sake::guests owndc::the_default_host_matches_windows)
+/// - 拒む: 無いウィンドウ、別のプロセスのウィンドウ、別のスレッドの CS_OWNDC のウィンドウなら `End`。DC を作れなければ `Limit(Objects)`
+/// - 後: hWnd が NULL かデスクトップのウィンドウなら画面の DC を作って返す (Windows 実機 guest/deskdc.golden)。他は (別のスレッドのウィンドウでも、持ち主に何も送らずに) クライアントの全体へ描くウィンドウの DC を作って覚え、返す。CS_OWNDC のクラスならウィンドウの持つ DC を返す @test(sake::guests screen::the_default_host_matches_windows) @test(sake::guests owndc::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ウィンドウの持つ DC を作った後で、その状態が無いと分かる
 ///
@@ -213,8 +219,12 @@ pub(super) fn get_dc(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Rep
         return Ok(Reply::Return(super::needs::screen_dc(ctx)?.0));
     }
     let window = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?;
-    if window.thread != at.thread {
-        return Err(unsupported(API, User32Case::OtherThreadsWindow));
+    let owner = window.thread;
+    if owner != at.thread {
+        super::across::same_process(ctx, API, owner)?;
+        if owns_dc(ctx.dll(), Hwnd(hwnd)) {
+            return Err(unsupported(API, User32Case::OtherThreadsOwnDc));
+        }
     }
     let bounds = super::seq::window_bounds(ctx, Hwnd(hwnd))?;
     if let Some(own) = own_dc(ctx, Hwnd(hwnd), Region::rect(bounds))? {

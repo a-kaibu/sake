@@ -8,7 +8,6 @@
 
 pub(super) mod security;
 
-use self::security::plain_security;
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
@@ -21,9 +20,11 @@ use crate::guest::Va;
 use crate::host::{Change, Create, HostPath, OpenHow, StorageError};
 use crate::text::{Wide, Wtf8};
 use crate::win::ctx::{Capacity, Ctx};
-use crate::win::kernel32::Kernel32;
-use crate::win::kernel32::fullpath::{full_units, name_error};
 use crate::svc::stamps::Entry;
+use crate::svc::watches::Kinds;
+use crate::win::kernel32::fullpath::{full_units, name_error};
+use crate::win::kernel32::look::Kind;
+use crate::win::kernel32::{Kernel32, notify};
 use crate::svc::attributes::{self, Attributes, Marks};
 
 pub(super) mod wide;
@@ -341,13 +342,22 @@ fn change(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: 
     }
     match ctx.env().host.change(&path, change) {
         Ok(()) => {
+            let folded = path.folded();
             let now = ctx.env().host.wall().utc;
-            let files = &mut ctx.parts().1.files;
+            let (_, core, env) = ctx.parts();
             match change {
-                Change::RemoveFile => files.removed(&path.folded(), Entry::File, now),
-                Change::RemoveDirectory => files.removed(&path.folded(), Entry::Directory, now),
-                Change::CreateDirectory | Change::CreateTree => {
-                    files.stamps().born(path.folded(), Entry::Directory, now);
+                Change::CreateDirectory => {
+                    core.files.stamps().born(folded.clone(), Entry::Directory, now);
+                    notify::created(core, env, &folded, Kinds::DIR_NAME, Kinds::NONE)?;
+                }
+                Change::CreateTree => return Err(state("システムのディレクトリの列を作る変更を API が求めた")),
+                Change::RemoveFile => {
+                    core.files.removed(&folded, Entry::File, now);
+                    notify::removed(core, env, &folded, Kind::File)?;
+                }
+                Change::RemoveDirectory => {
+                    core.files.removed(&folded, Entry::Directory, now);
+                    notify::removed(core, env, &folded, Kind::Directory)?;
                 }
             }
             Ok(Reply::Return(TRUE))
@@ -369,7 +379,7 @@ fn change(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: 
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
 fn create_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, security): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "CreateDirectoryA";
-    plain_security(ctx, API, security)?;
+    security::plain_security(ctx, API, security)?;
     change(ctx, API, name, Chars::Ansi, Change::CreateDirectory)
 }
 
@@ -383,7 +393,7 @@ fn create_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, security): (u32, u
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
 fn create_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, security): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "CreateDirectoryW";
-    plain_security(ctx, API, security)?;
+    security::plain_security(ctx, API, security)?;
     change(ctx, API, name, Chars::Wide, Change::CreateDirectory)
 }
 

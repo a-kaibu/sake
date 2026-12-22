@@ -1,0 +1,132 @@
+//! 表の DLL を名前で読み込んだ直後の、読み込んだスレッドの最後のエラー。
+//!
+//! 一緒に読み込まれる DLL の初期化が残す値なので、先に読み込まれている DLL で変わる。808 で、27 個の DLL の全ての二つの組を、新しい
+//! プロセスで順に読み込んで測った (guest/loadpairs.golden)。
+
+use crate::end::End;
+use crate::win::api::{Dll, unsupported};
+use crate::win::cases::Kernel32Case;
+use crate::win::companions::Deed;
+use crate::win::{WinError, Windows};
+
+/// 読み込んだ後の最後のエラーの決まり方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(kani, derive(kani::Arbitrary))]
+enum Left {
+    /// 変えない。
+    Kept,
+    /// いつも同じ値。
+    Always(WinError),
+    /// 一つめの DLL が先に読み込まれていなければ一つめの値、いれば二つめの答え (`None` は変えない)。
+    Without(Witness, WinError, Option<WinError>),
+    /// shell32 の三通り: advapi32 が先に無ければ ERROR_MOD_NOT_FOUND、有って user32 が無ければ user32 の初期化の値、どちらも有れば変えない。
+    Shell,
+    /// 測っていない。
+    Unmeasured,
+}
+
+/// 答えを分ける、先に読み込まれている DLL。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(kani, derive(kani::Arbitrary))]
+enum Witness {
+    /// レジストリ。
+    Advapi32,
+    /// COM の土台。
+    Combase,
+    /// 画面のアダプタ。
+    Dxgi,
+    /// OLE の自動化。
+    Oleaut32,
+    /// C の実行時の土台 (初期化が最後のエラーを 0 にする)。
+    Ucrtbase,
+    /// ウィンドウ。
+    User32,
+    /// 音。
+    Winmm,
+}
+
+impl Witness {
+    /// ".dll" を外した小文字の名前。
+    ///
+    /// # 契約
+    /// - 後: 名前 @test(sake::guests loadpairs::the_default_host_matches_windows)
+    const fn stem(self) -> &'static str {
+        match self {
+            Witness::Advapi32 => "advapi32",
+            Witness::Combase => "combase",
+            Witness::Dxgi => "dxgi",
+            Witness::Oleaut32 => "oleaut32",
+            Witness::Ucrtbase => "ucrtbase",
+            Witness::User32 => "user32",
+            Witness::Winmm => "winmm",
+        }
+    }
+}
+
+/// `dll` を読み込んだ後の最後のエラーの決まり方。
+///
+/// # 契約
+/// - 後: 808 で測った決まり方。kernel32 はどのプロセスにもあるので変えない @test(sake::guests loadpairs::the_default_host_matches_windows)
+const fn rule(dll: Dll) -> Left {
+    match dll {
+        Dll::Advapi32 | Dll::Hid | Dll::Kernel32 | Dll::Psapi | Dll::Version => Left::Kept,
+        Dll::Combase => Left::Always(WinError::FILE_NOT_FOUND),
+        Dll::Comctl32 => Left::Always(WinError::MOD_NOT_FOUND),
+        Dll::D3d11 | Dll::Dinput8 | Dll::Dsound | Dll::Dxgi | Dll::Mpr | Dll::Uxtheme | Dll::Winmm => Left::Always(WinError::SUCCESS),
+        Dll::Ddraw => Left::Without(Witness::Dxgi, WinError::SUCCESS, None),
+        Dll::Gdi32 | Dll::Imm32 | Dll::User32 => Left::Always(WinError::SXS_KEY_NOT_FOUND),
+        Dll::Msvfw32 => Left::Without(Witness::Winmm, WinError::SUCCESS, Some(WinError::MOD_NOT_FOUND)),
+        Dll::Ole32 => Left::Without(Witness::Oleaut32, WinError::MOD_NOT_FOUND, Some(WinError::SUCCESS)),
+        Dll::Oleaut32 => Left::Always(WinError::ENVVAR_NOT_FOUND),
+        Dll::Shcore | Dll::Shlwapi | Dll::Winhttp | Dll::Ws2_32 => Left::Without(Witness::Ucrtbase, WinError::SUCCESS, None),
+        Dll::Shell32 => Left::Shell,
+        Dll::Wtsapi32 => Left::Without(Witness::Combase, WinError::FILE_NOT_FOUND, None),
+        // d3dx9_35 は Windows に付かない DLL で、808 に無い。sake の表は互換層だけの関数。
+        Dll::D3dx9 | Dll::Sake => Left::Unmeasured,
+    }
+}
+
+/// 決まり方 `left` の答え。`loaded` は、その DLL が先に読み込まれていたか (分からなければ `None`)。
+///
+/// # 契約
+/// - 拒む: 測っていない決まり方と、答えを分ける DLL が読み込まれているか分からないときは ModuleSetUnmeasured
+/// - 後: 書く値。変えないなら `None` @kani(load_errors_left) @test(sake::guests loadpairs::the_default_host_matches_windows)
+fn answer(left: Left, loaded: impl Fn(Witness) -> Option<bool>) -> Result<Option<WinError>, Kernel32Case> {
+    let known = |witness| loaded(witness).ok_or(Kernel32Case::ModuleSetUnmeasured);
+    match left {
+        Left::Kept => Ok(None),
+        Left::Always(error) => Ok(Some(error)),
+        Left::Without(witness, absent, present) => Ok(if known(witness)? { present } else { Some(absent) }),
+        Left::Shell => Ok(match (known(Witness::Advapi32)?, known(Witness::User32)?) {
+            (false, _) => Some(WinError::MOD_NOT_FOUND),
+            (true, false) => Some(WinError::SXS_KEY_NOT_FOUND),
+            (true, true) => None,
+        }),
+        Left::Unmeasured => Err(Kernel32Case::ModuleSetUnmeasured),
+    }
+}
+
+impl Windows {
+    /// まだ読み込まれていない表の DLL `stem` を名前で読み込むと、最後のエラーに書かれる値 (読み込んだと数える前に尋ねる)。
+    ///
+    /// # 契約
+    /// - 拒む: 値を測っていない DLL と、値を分ける DLL が読み込まれているか分からないプロセスは `api` の `Unsupported`
+    /// - 後: 書く値、変えないなら `None`。もう読み込まれている DLL は変えない @test(sake::guests loadpairs::the_default_host_matches_windows)。表の無いクラスだけの DLL は 0 @test(sake::guests richedit::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&Self, &str, &str) -> Result<Option<WinError>, End>)]
+    pub(in crate::win) fn left_by_load(&self, api: &'static str, stem: &str) -> Result<Option<WinError>, End> {
+        let present = |stem: &str| self.companion(stem) || self.kernel32.loaded_stems().contains(&stem);
+        if present(stem) {
+            return Ok(None);
+        }
+        let Some(dll) = Dll::named(stem) else { return Ok(Some(WinError::SUCCESS)) };
+        let loaded = |witness: Witness| match present(witness.stem()) {
+            true => Some(true),
+            false if self.core.deeds.done(Deed::Unmeasured) => None,
+            false => Some(false),
+        };
+        answer(rule(dll), loaded).map_err(|case| unsupported(api, case))
+    }
+}
+
+#[cfg(kani)]
+mod proofs;

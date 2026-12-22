@@ -41,10 +41,13 @@ FileTimeToDosDateTime@12
 FileTimeToLocalFileTime@8
 FileTimeToSystemTime@8
 FindClose@4
+FindCloseChangeNotification@4
+FindFirstChangeNotificationA@12
 FindFirstFileA@8
 FindFirstFileExA@24
 FindFirstFileExW@24
 FindFirstFileW@8
+FindNextChangeNotification@4
 FindNextFileA@8
 FindNextFileW@8
 FindResourceA@12

@@ -22,6 +22,17 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
 - 途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND (3)、在る名前は ERROR_ALREADY_EXISTS (183)。
 - 根 (`C:`・`C:\`) を作る答えは環境で分かれる: 利用者の実機 808 (日本語版、昇格無し) は ERROR_ALREADY_EXISTS (183)、CI の Windows (GitHub の runner) は ERROR_ACCESS_DENIED (5)。sake はゲームを動かす 808 に合わせ、golden には載せない。
 
+## DLL を名前で読み込んだ直後の最後のエラー (guest/loadpairs.golden、808、2026-12-22、3 回同じ、体験版 35b2)
+
+一緒に読み込まれる DLL の初期化が残す値で、先に読み込まれている DLL で変わる。もう読み込まれている DLL は変えない。
+
+- 変えない: advapi32・hid・psapi・version。0: d3d11・dinput8・dsound・dxgi・mpr・uxtheme・winmm。
+- combase は 2、comctl32 は 0x7E、gdi32・imm32・user32 は 0x36B7、oleaut32 は 0xCB。
+- shcore・shlwapi・winhttp・ws2_32 は 0 で、ucrtbase が先に読み込まれていれば変えない。ddraw は 0 で、dxgi が先なら変えない。
+  wtsapi32 は 2 で、combase が先なら変えない。
+- ole32 は 0x7E で、oleaut32 が先なら 0。msvfw32 は 0 で、winmm が先なら 0x7E。
+- shell32 は 0x7E で、advapi32 が先なら 0x36B7、advapi32 と user32 が先なら変えない。
+
 ## DeleteFileW (guest/namecase.golden、808 と CI の Windows、2026-12-21)
 
 - ANSI にできない名前 (ω・ẞ・補助面など) のファイルも消して TRUE、最後のエラーは変えない。消したものをもう一度消すと FALSE と ERROR_FILE_NOT_FOUND (2)。
@@ -34,6 +45,17 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
 - GetLocaleInfoA の英語の名前の A 版はその地域の ANSI コードページのバイトで、既定の ANSI コードページによらない
   (932 でも `C\xf4te d\x92Ivoire`)。地域にコードページが無い (LOCALE_IDEFAULTANSICODEPAGE が 0) Māori は既定の ANSI
   コードページで最も近い文字になる (1252 は `Maori`、932 は `M?ori`)。
+
+## FindFirstChangeNotificationA と、ファイルの操作の起こす変化 (chgnotif.golden・chgkinds.golden、2026-12-21、日本語版 Windows 808)
+
+- 無い名前は ERROR_FILE_NOT_FOUND、ファイルは ERROR_DIRECTORY、フィルタが空か知らないビットは ERROR_INVALID_PARAMETER で INVALID_HANDLE_VALUE。成功は最後のエラーを変えない。FindCloseChangeNotification(INVALID_HANDLE_VALUE) は TRUE。FindClose(INVALID_HANDLE_VALUE) は FALSE と ERROR_INVALID_HANDLE。
+- 合図は待っても消えず、FindNextChangeNotification が消す。前の合図の後に変化があれば、消さずに TRUE。待っている要求が複数あれば、変化は一つずつ終える。
+- 書き込みは閉じるまで伝わらない (閉じると書いた時刻、伸びていれば大きさ)。0 バイトの書き込みと、書かずに閉じたときは何も起きない。SetEndOfFile は同じ長さでもすぐ書いた時刻の変化になる。
+- CREATE_ALWAYS は属性と書いた時刻 (中身があれば大きさも)、TRUNCATE_EXISTING は中身があるときだけ大きさと書いた時刻。
+- CopyFileA は、作る (名前と親の書いた時刻) か空にする変化、中身を書く変化、書いた時刻を合わせる変化の順。MoveFileA は同じディレクトリなら名前の変化が一つ (ARCHIVE が新しく付けば属性も)、違うディレクトリなら元と先に一つずつ。
+- 名前が増えたディレクトリ自身は、上のディレクトリから見て書いた時刻が変わる。減ったときは伝わらない。
+- 見張るディレクトリの名前を変えても見張り続ける。消すと、どのフィルタの通知も合図され、FindNextChangeNotification は ERROR_ACCESS_DENIED で FALSE。
+- 触れた時刻 (0x20) と作った時刻 (0x40) の変化は、同じ操作でも実行ごとに変わったので正解データに入れない。sake はこの二つとセキュリティのフィルタを受けない。
 
 ## FindFirstFileExA・W と SetFileAttributesW と SleepEx (guest/findex.golden・sleepex.golden、808、2026-12-22、3 回同じ、体験版 35b2 の mono.dll)
 

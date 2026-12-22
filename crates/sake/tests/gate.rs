@@ -6,7 +6,7 @@
 use proptest::prelude::*;
 use sake::end::End;
 use sake_host_fake::{Behavior, FakeHost};
-use sake::run::{Options, Outcome, run};
+use sake::run::{Options, Outcome};
 use sake_testkit::synth::{Arg, Call, Dll, Name, from_bytes, program};
 use sake::win::api::module;
 use sake_testkit::HEADLESS_DATA;
@@ -17,7 +17,7 @@ mod signatures;
 fn execute(exe: &[u8]) -> Outcome {
     let mut host = FakeHost::new(Behavior::default());
     host.add_file("data.txt", HEADLESS_DATA);
-    run(&mut host, exe, Options { step_limit: 200_000, ..Options::default() })
+    host.run(exe, Options { step_limit: 200_000, ..Options::default() })
 }
 
 fn call(function: &'static str, args: &[Arg]) -> Call {

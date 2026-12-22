@@ -83,6 +83,17 @@ pub(super) fn companion(ctx: &Ctx<'_, '_, Kernel32>, stem: &str) -> bool {
     ctx.view().companion(stem)
 }
 
+/// 表の DLL `stem` を名前で読み込むと最後のエラーに書かれる値 (読み込んだと数える前に尋ねる)。
+///
+/// # 契約
+/// - 拒む: [`crate::win::Windows::left_by_load`] の拒むもの
+/// - 後: 書く値、変えないなら `None` @test(sake::guests loadpairs::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn left_by_load(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, stem: &str) -> Result<Option<WinError>, End> {
+    ctx.view().left_by_load(api, stem)
+}
+
 /// ハンドル `base` の表の DLL の名前。
 ///
 /// # 契約

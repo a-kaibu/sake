@@ -180,7 +180,7 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], family: super::Famil
     }
     if menu != 0 {
         if ctx.dll().menus.get(menu).is_none() {
-            return Err(unsupported(API, User32Case::NotMenuMenuHandle));
+            return Err(unsupported(API, User32Case::NotMenuHandle));
         }
         if ctx.dll().windows.values().any(|window| window.menu.as_ref().is_some_and(|placed| placed.handle == menu)) {
             return Err(unsupported(API, User32Case::OtherWindowMenu));

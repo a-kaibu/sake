@@ -9,7 +9,8 @@ use super::richedit::get_class_info_ex_a;
 use super::create::create_window_ex_a;
 use super::defproc::def_window_proc_a;
 use super::input::send::send_input;
-use super::input::api::{get_async_key_state, get_cursor_pos, get_active_window, get_focus, get_foreground_window, get_key_state, set_cursor_pos, set_foreground_window, show_window, translate_message};
+use super::input::foreground::{get_foreground_window, set_foreground_window};
+use super::input::api::{get_async_key_state, get_cursor_pos, get_active_window, get_focus, get_key_state, set_cursor_pos, show_window, translate_message};
 use super::input::focus::set_focus;
 use super::paint::{begin_paint, end_paint, get_dc, invalidate_rect, release_dc, update_window};
 use super::msg::{call_window_proc_a, dispatch_message_a, get_message_a, kill_timer, post_message_a, post_quit_message, send_message_a, send_notify_message_a, set_timer, set_window_text_a};
@@ -308,7 +309,7 @@ pub(crate) fn then(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, then:
         Then::D3dEnum { target, context, next } => crate::win::ddraw::d3d::returned(thread, target, context, next, result),
         Then::D3dEnumFormats { target, context, next } => crate::win::ddraw::d3d::returned_formats(thread, target, context, next, result),
         Then::DDrawEnumSurfaces { target, context, rest } => crate::win::ddraw::query::enum_surfaces_returned(win, target, context, rest, result),
-        Then::DDrawEnumModes { target, context, next } => crate::win::ddraw::query::enum_modes_returned(target, context, next, result),
+        Then::DDrawEnumModes { target, context, next, listing } => crate::win::ddraw::query::enum_modes_returned(target, context, next, listing, result),
         Then::Texts { target, rest } => Ok(crate::win::kernel32::text_calls::returned(target, rest, result)),
         Then::Fonts => crate::win::gdi32::text::fontlist::returned(&mut win.gdi32, win.core.code_page, thread, result),
         Then::ImageListRead(reading) => crate::win::comctl32::imagelist::read_returned(&mut Ctx::new(win, env, at), *reading, result, contents),

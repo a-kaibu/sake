@@ -28,7 +28,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::host::HostPath;
 use crate::svc::files::FileKey;
-use crate::win::kernel32::file::{Started, Unstarted, read_whole};
+use crate::win::kernel32::file::{Started, Unstarted, Writers, read_whole};
 use crate::text::Wtf8;
 
 /// 何も書かずに失敗すると Windows で測った入れ物の大きさ (GetFileVersionInfoA、guest/krkrpaths.golden の small)。
@@ -82,7 +82,7 @@ fn target(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, name: u32, chars: C
         Named::Raise(reply) => return Ok(Target::Raise(reply)),
     };
     if path.folded() != HostPath::new(vec![Wtf8::from(super::needs::exe_file_name(ctx))]).folded() {
-        return match read_whole(ctx, &path)? {
+        return match read_whole(ctx, &path, Writers::Allowed)? {
             Ok(Started::Missing) => Ok(Target::Fail(WinError::FILE_NOT_FOUND)),
             Ok(Started::Reading(io, file)) => Ok(Target::Reading(io, file)),
             Ok(Started::Empty) => Ok(Target::Fail(super::otherfile::EMPTY)),

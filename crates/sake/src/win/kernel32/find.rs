@@ -28,8 +28,8 @@
 /// - 後: `dir` の部分に `entry` を足して畳んだ道筋 @test(sake::guests tmpattr::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (足して畳むだけ)
-#[flux_rs::spec(fn(&HostPath, &Wtf8) -> HostPath)]
-fn entry_path(dir: &HostPath, entry: &Wtf8) -> HostPath {
+#[flux_rs::spec(fn(&HostPath, &Wtf8) -> FoldedPath)]
+fn entry_path(dir: &HostPath, entry: &Wtf8) -> FoldedPath {
     let mut parts = dir.parts().to_vec();
     parts.push(entry.clone());
     HostPath::new(parts).folded()
@@ -39,7 +39,7 @@ fn entry_path(dir: &HostPath, entry: &Wtf8) -> HostPath {
 ///
 /// # 契約
 /// - 後: `.` なら `dir`、`..` なら `dir` の親 (根なら根)、他は [`entry_path`] (どれも大文字と小文字の違いを除いた形) @test(sake::guests fileattr::the_default_host_matches_windows)
-fn marked_path(dir: &HostPath, entry: &Wtf8) -> HostPath {
+fn marked_path(dir: &HostPath, entry: &Wtf8) -> FoldedPath {
     let mut parts = dir.parts().to_vec();
     if *entry == Wtf8::from(".") {
         return HostPath::new(parts).folded();
@@ -66,7 +66,7 @@ use crate::text::Wtf8;
 use crate::win::Reply;
 use crate::end::End;
 use crate::guest::Va;
-use crate::host::{HostPath, ListedKind, StorageError};
+use crate::host::{FoldedPath, HostPath, ListedKind, StorageError};
 use crate::svc::stamps::Stamp;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
@@ -131,8 +131,19 @@ impl Finds {
     /// 篩型で絞らない: 手はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, u32) -> bool)]
     fn closed(&self, handle: u32) -> bool {
-        (FIRST_HANDLE..self.next).contains(&handle) && handle.wrapping_sub(FIRST_HANDLE).is_multiple_of(HANDLE_STEP) && !self.open.contains_key(&handle)
+        given(handle, self.next) && !self.open.contains_key(&handle)
     }
+}
+
+/// `handle` が、次に渡す番号が `next` の表の、前に渡した検索のハンドルか。
+///
+/// # 契約
+/// - 後: 最初の番号から `next` の前までの、間隔に合う番号だけ真。INVALID_HANDLE_VALUE は渡さないので偽 @kani(find_handles_given) @test(sake::guests findfile::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(u32, u32) -> bool)]
+const fn given(handle: u32, next: u32) -> bool {
+    FIRST_HANDLE <= handle && handle < next && handle.wrapping_sub(FIRST_HANDLE).is_multiple_of(HANDLE_STEP)
 }
 
 /// 0 で終わる名前 (cFileName に書くバイト) と、空の別名 (cAlternateFileName に書くバイト)。
@@ -418,13 +429,16 @@ fn find_next_file_w(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, data): (u32, u32))
 
 /// # 契約
 /// - 拒む: 渡したことのない値は `Unsupported`
-/// - 後: 開いている検索なら閉じて TRUE (最後のエラーは変えない)。閉じたハンドルは FALSE と ERROR_NOACCESS @test(sake::guests findfile::the_default_host_matches_windows)
+/// - 後: 開いている検索なら閉じて TRUE (最後のエラーは変えない)。閉じたハンドルは FALSE と ERROR_NOACCESS、INVALID_HANDLE_VALUE は FALSE と ERROR_INVALID_HANDLE @test(sake::guests findfile::the_default_host_matches_windows) @test(sake::guests chgnotif::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn find_close(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
+    if handle == INVALID_HANDLE_VALUE {
+        return ctx.fail(WinError::INVALID_HANDLE, FALSE);
+    }
     if ctx.dll_mut().finds.open.remove(&handle).is_some() {
         return Ok(Reply::Return(TRUE));
     }

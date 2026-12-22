@@ -1,11 +1,12 @@
 //! メニューのハンドル (`minted`) と、ModifyMenuA が取り替えた後の行き先 (`replaced`) の性質。Windows 実機との照合は guest/menuedit.c の縦断試験。
 
-use super::{Target, minted, replaced};
+use super::{Target, linked, minted, replaced};
 
 fn any_target() -> Target {
-    match kani::any::<u8>() % 3 {
+    match kani::any::<u8>() % 4 {
         0 => Target::Command(kani::any()),
         1 => Target::Separator(kani::any()),
+        2 => Target::Linked { id: kani::any(), sub: kani::any(), separator: kani::any() },
         _ => Target::Popup(kani::any()),
     }
 }
@@ -17,15 +18,32 @@ fn any_target() -> Target {
 fn modified_menu_targets() {
     let (before, after) = (any_target(), any_target());
     let (target, dropped) = replaced(before, after);
-    match (before, after) {
-        (Target::Popup(_), Target::Command(_) | Target::Separator(_)) => assert_eq!(target, before),
-        (Target::Popup(_) | Target::Command(_) | Target::Separator(_), _) => assert_eq!(target, after),
-    }
+    assert_eq!(target, if before.submenu().is_some() && after.submenu().is_none() { before } else { after });
     if let Some(sub) = dropped {
-        assert_eq!(before, Target::Popup(sub));
-        assert!(target != before);
-    } else if let Target::Popup(_) = before {
-        assert_eq!(target, before);
+        assert_eq!(before.submenu(), Some(sub));
+        assert!(target.submenu() != before.submenu());
+    } else if before.submenu().is_some() {
+        assert_eq!(target.submenu(), before.submenu());
+    }
+}
+
+/// サブメニューをつないだ項目のサブメニューは渡したもので、外れた前のサブメニューだけを壊す。つないで外せば元の項目に戻る。
+#[kani::proof]
+#[kani::unwind(1)]
+fn linked_menu_targets() {
+    let before = any_target();
+    let sub: Option<u32> = kani::any();
+    let Some((target, dropped)) = linked(before, sub) else {
+        assert!(matches!(before, Target::Popup(_)));
+        return;
+    };
+    assert_eq!(target.submenu(), sub);
+    assert_eq!(dropped, before.submenu().filter(|&old| sub != Some(old)));
+    let plain = linked(target, None).map(|(plain, _)| plain);
+    match before {
+        Target::Command(_) | Target::Separator(_) => assert_eq!(plain, Some(before)),
+        Target::Linked { id, separator, .. } => assert_eq!(plain, Some(if separator { Target::Separator(id) } else { Target::Command(id) })),
+        Target::Popup(_) => assert!(false),
     }
 }
 

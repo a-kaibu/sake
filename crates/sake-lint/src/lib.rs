@@ -46,6 +46,7 @@ mod teb_offsets;
 mod listed;
 mod outputs;
 mod leftovers;
+mod disk_changes;
 mod child_uses;
 mod owned;
 mod owners;
@@ -72,6 +73,7 @@ mod block_limit;
 mod apc_free;
 mod lent_objects;
 mod miss_links;
+mod mmx_tier;
 mod kept_links;
 mod link_sets;
 mod then_snapshots;
@@ -91,6 +93,7 @@ mod ctx_needs;
 mod parked_swapped;
 mod windows_fields;
 mod crt;
+mod test_build;
 mod testfloat;
 mod license;
 mod lints;
@@ -437,30 +440,4 @@ pub fn run(repo: &Repo) -> Vec<Finding> {
     });
     found.sort_by_key(|(at, _)| *at);
     found.into_iter().flat_map(|(_, findings)| findings).collect()
-}
-
-/// 項目ごとに別のスレッドで `f` を呼び、どれかが panic すればその panic を続ける (規則と壊し方の自己試験を
-/// CI の時間に収めるため)。
-#[cfg(test)]
-pub(crate) fn each_in_parallel<T: Sync>(items: &[T], f: impl Fn(usize, &T) + Sync) {
-    std::thread::scope(|scope| {
-        let f = &f;
-        let runs: Vec<_> = items.iter().enumerate().map(|(at, item)| scope.spawn(move || f(at, item))).collect();
-        for run in runs {
-            if let Err(panic) = run.join() {
-                std::panic::resume_unwind(panic);
-            }
-        }
-    });
-}
-
-/// 項目を CPU の数の組に分け、組ごとに別のスレッドで `f` を順に呼ぶ (同じ組の呼び出しは、組の前の状態を
-/// 引き継げる)。どれかが panic すればその panic を続ける。
-#[cfg(test)]
-pub(crate) fn each_in_groups<T: Sync>(items: &[T], f: impl Fn(&[(usize, &T)]) + Sync) {
-    // 各組が構文木を保持する。nextest が複数の自己試験を同時に動かすため、組は最大 4 つ。
-    let threads = std::thread::available_parallelism().map_or(4, std::num::NonZeroUsize::get).min(4).min(items.len());
-    let groups: Vec<Vec<(usize, &T)>> =
-        (0..threads).map(|group| items.iter().enumerate().skip(group).step_by(threads).collect()).collect();
-    each_in_parallel(&groups, |_, group| f(group));
 }

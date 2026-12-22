@@ -26,12 +26,8 @@ const APC_QUEUERS: [&str; 6] = [
 fn apc_free(repo: &Repo, report: &mut Report) {
     for (path, text) in repo.under("crates/sake/src/win/", ".rs") {
         for (at, line) in text.lines().enumerate() {
-            let code = line.trim_start();
-            if !code.starts_with("api!(") {
-                continue;
-            }
-            for name in APC_QUEUERS {
-                if code.contains(&format!("\"{name}\"")) {
+            for (_, name) in crate::apis::api_rows(crate::code(line)) {
+                if APC_QUEUERS.contains(&name) {
                     report.add(path, at.saturating_add(1), format!("APC を積む {name} を表に足している (WaitForSingleObjectEx・SleepEx の警告可能な待ちが APC を配らない。win/kernel32/wait.rs の alerts と一緒に作る)"));
                 }
             }

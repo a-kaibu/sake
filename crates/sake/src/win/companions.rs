@@ -17,8 +17,16 @@ const FIRST: [&str; 3] = ["ntdll", "kernel32", "kernelbase"];
 
 /// 表の DLL と、それを読み込むと一緒に読み込まれる DLL (どちらも ".dll" を外した小文字。名前の順。どのプロセスにもある ntdll・kernel32・
 /// kernelbase は書かない)。
-static CLOSURES: [(&str, &[&str]); 50] = [
+static CLOSURES: [(&str, &[&str]); 61] = [
     ("advapi32", &["msvcrt", "rpcrt4", "sechost"]),
+    ("amstream", &[
+        "advapi32", "combase", "crypt32", "dciman32", "ddraw", "dxcore", "dxgi", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt",
+        "ole32", "oleaut32", "powrprof", "rpcrt4", "sechost", "ucrtbase", "umpdc", "user32", "win32u",
+    ]),
+    ("avifil32", &[
+        "advapi32", "combase", "comctl32", "gdi32", "gdi32full", "imm32", "msacm32", "msvcp_win", "msvcrt", "msvfw32", "ole32", "rpcrt4",
+        "sechost", "shell32", "ucrtbase", "user32", "win32u", "winmm",
+    ]),
     ("combase", &["rpcrt4", "ucrtbase"]),
     ("comctl32", &["advapi32", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt", "rpcrt4", "sechost", "ucrtbase", "user32", "win32u"]),
     ("comdlg32", &[
@@ -26,11 +34,14 @@ static CLOSURES: [(&str, &[&str]); 50] = [
         "shlwapi", "ucrtbase", "user32", "win32u",
     ]),
     ("crypt32", &["ucrtbase"]),
+    ("cryptbase", &[]),
+    ("cryptsp", &[]),
     ("d3d11", &["dxgi", "gdi32", "gdi32full", "imm32", "msvcp_win", "powrprof", "rpcrt4", "ucrtbase", "umpdc", "user32", "win32u"]),
     ("d3d9", &[
         "combase", "crypt32", "dwmapi", "dxcore", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt", "rpcrt4", "sechost", "ucrtbase",
         "user32", "version", "win32u",
     ]),
+    ("d3dcompiler_47", &["cryptsp", "msvcp_win", "rpcrt4", "ucrtbase"]),
     ("dbghelp", &["combase", "msvcp_win", "oleaut32", "rpcrt4", "ucrtbase"]),
     ("ddraw", &[
         "crypt32", "dciman32", "dxcore", "dxgi", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt", "powrprof", "rpcrt4", "ucrtbase",
@@ -49,9 +60,15 @@ static CLOSURES: [(&str, &[&str]); 50] = [
     ("hid", &["msvcrt"]),
     ("imm32", &["gdi32", "gdi32full", "msvcp_win", "ucrtbase", "user32", "win32u"]),
     ("iphlpapi", &["ucrtbase"]),
+    ("mfplat", &["bcryptprimitives", "combase", "msvcp_win", "rpcrt4", "rtworkq", "shcore", "ucrtbase"]),
     ("mpr", &[]),
+    ("msacm32", &["ucrtbase"]),
     ("msimg32", &["gdi32", "gdi32full", "imm32", "msvcp_win", "ucrtbase", "user32", "win32u"]),
     ("msvcrt", &[]),
+    ("msvfw32", &[
+        "advapi32", "comctl32", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt", "rpcrt4", "sechost", "shell32", "ucrtbase",
+        "user32", "win32u", "winmm",
+    ]),
     ("mswsock", &["rpcrt4", "ucrtbase", "ws2_32"]),
     ("netapi32", &["msvcrt"]),
     ("ole32", &["combase", "gdi32", "gdi32full", "imm32", "msvcp_win", "rpcrt4", "ucrtbase", "user32", "win32u"]),
@@ -65,6 +82,10 @@ static CLOSURES: [(&str, &[&str]); 50] = [
         "ucrtbase", "user32", "win32u",
     ]),
     ("psapi", &[]),
+    ("quartz", &[
+        "advapi32", "bcrypt", "combase", "gdi32", "gdi32full", "imm32", "mfperfhelper", "msvcp_win", "msvcrt", "ole32", "oleaut32",
+        "rpcrt4", "sechost", "shcore", "shlwapi", "ucrtbase", "user32", "win32u", "winmm", "ws2_32",
+    ]),
     ("riched20", &[
         "advapi32", "gdi32", "gdi32full", "imm32", "msls31", "msvcp_win", "msvcrt", "rpcrt4", "sechost", "ucrtbase", "user32", "usp10",
         "win32u",
@@ -73,6 +94,7 @@ static CLOSURES: [(&str, &[&str]); 50] = [
         "advapi32", "gdi32", "gdi32full", "imm32", "msls31", "msvcp_win", "msvcrt", "riched20", "rpcrt4", "sechost", "ucrtbase", "user32",
         "usp10", "win32u",
     ]),
+    ("rsaenh", &[]),
     ("setupapi", &["msvcrt"]),
     ("shcore", &["ucrtbase"]),
     ("shell32", &["gdi32", "gdi32full", "imm32", "msvcp_win", "ucrtbase", "user32", "win32u"]),
@@ -85,6 +107,7 @@ static CLOSURES: [(&str, &[&str]); 50] = [
     ("usp10", &[]),
     ("uxtheme", &["combase", "gdi32", "gdi32full", "imm32", "msvcp_win", "rpcrt4", "ucrtbase", "user32", "win32u"]),
     ("version", &["msvcrt"]),
+    ("wbemcomn", &["msvcrt"]),
     ("winhttp", &["sechost", "ucrtbase"]),
     ("wininet", &["ucrtbase"]),
     ("winmm", &["ucrtbase"]),
@@ -384,6 +407,8 @@ impl Windows {
         Ok(bases)
     }
 }
+
+mod left;
 
 #[cfg(kani)]
 mod proofs;
