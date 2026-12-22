@@ -199,6 +199,7 @@ dependencies = [
  "sake-cpu",
  "sake-crt",
  "sake-guestmem",
+ "sake-isa",
  "sake-meter",
  "sake-mpeg1",
  "sha2",
