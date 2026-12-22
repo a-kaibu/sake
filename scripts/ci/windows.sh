@@ -58,12 +58,24 @@ run_native_timed() {
     done
 }
 
+# 一覧で gui より後のゲストの記録は、IME の状態の窓を出さない設定で測った。前のゲストの全てを動かさなくても同じ状態になるように、
+# その初めの一つの前に切る (scripts/ci/ime_status.py)。
+after_gui=" $(sed -n '1,/^name = "gui"$/!s/^name = "\(.*\)"$/\1/p' guest/guests.toml | tr '\n' ' ')"
+ime=shown
+settle_ime() {
+    if [ "$ime" = shown ] && [[ "$after_gui" == *" $1 "* ]]; then
+        python -B scripts/ci/ime_status.py
+        ime=hidden
+    fi
+}
+
 # listed を順に実機で動かし、$1 (空白区切り。ALL は全て) のうち記録と違ったゲストを differed に入れる。$1 に無いものは、確かめる
 # ゲストの前の状態を作るために動かすだけで、比べない (入力を受けたプロセスが既にある二度目の input は、記録と違って当然)。
 compare_native() {
     local name
     differed=()
     for name in "${listed[@]}"; do
+        settle_ime "$name"
         if [ "$1" != ALL ] && [[ " $1 " != *" $name "* ]]; then
             run_native "$name"
             continue
@@ -77,7 +89,7 @@ compare_native() {
     done
 }
 
-# 選んだゲストは、まず初めの入力だけを前に動かして確かめる。記録と違ったゲストのうち、記録を測ったときには他の窓のゲストも
+# 選んだゲストは、まず初めに入力を送る二つだけを前に動かして確かめる。記録と違ったゲストのうち、記録を測ったときには他の窓のゲストも
 # 前に動いていたものは、それを全て動かした後で確かめ直す (前のゲストの残した状態が出力に出る)。前に動くゲストが同じなら、
 # 確かめ直さずに失敗にする。
 if [ "$native" = ALL ]; then

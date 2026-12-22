@@ -5,11 +5,11 @@
 //! 警告可能でない待ちと同じ答えになる (Windows 実機: guest/waittimer.golden の ex_*)。
 
 use crate::win::cases::Kernel32Case;
-use kome::{Deadline, Instant, Interruptible, ObjectId, WaitMode, WaitStart};
+use kome::{Deadline, Instant, Interruptible, ObjectId, WaitMode, WaitOutcome, WaitStart};
 
 use crate::win::winmm::timer::Periods;
 
-use crate::win::error::{INFINITE, WAIT_FAILED, WAIT_TIMEOUT, WinError};
+use crate::win::error::{INFINITE, WAIT_FAILED, WAIT_OBJECT_0, WAIT_TIMEOUT, WinError};
 use crate::win::handles::{Handle, Object};
 use crate::win::api::{Api, api, pseudo, unsupported};
 use crate::win::{Core, Pending, Reply, state};
@@ -109,7 +109,7 @@ fn wait_one(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, mil
         Waitable::Failed(handle) => return ctx.fail(unwaitable(handle), WAIT_FAILED),
     };
     match or_limit(ctx.env().kernel.wait(thread, &[object], WaitMode::Any, deadline, interruptible))? {
-        Ok(WaitStart::Done(outcome)) => Ok(Reply::Return(crate::win::wait_value(outcome)?)),
+        Ok(WaitStart::Done(outcome)) => Ok(Reply::Return(wait_value(outcome)?)),
         Ok(WaitStart::Blocked) => Ok(Reply::Block(Pending::Wait)),
         Err(_) => ctx.fail(WinError::NO_SYSTEM_RESOURCES, WAIT_FAILED),
     }
@@ -195,3 +195,20 @@ pub(in crate::win) const fn unwaitable(handle: Unwaitable) -> WinError {
 
 #[cfg(kani)]
 mod proofs;
+
+/// 待機の結果を、`WaitForSingleObject` の返す値にする。
+///
+/// # 契約
+/// - 拒む: 中断を受け付けない待機が中断されたか、位置が 32 ビットを超えれば内部の不変条件の違反
+/// - 後: WAIT_OBJECT_0 に位置を足した値、全て揃えば WAIT_OBJECT_0、時間切れなら WAIT_TIMEOUT
+///
+/// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+#[flux_rs::spec(fn(WaitOutcome) -> Result<u32, End>)]
+pub(in crate::win) fn wait_value(outcome: WaitOutcome) -> Result<u32, End> {
+    match outcome {
+        WaitOutcome::Signaled { index } => WAIT_OBJECT_0.checked_add(index).ok_or(state("待機の対象の位置")),
+        WaitOutcome::AllSignaled => Ok(WAIT_OBJECT_0),
+        WaitOutcome::TimedOut => Ok(WAIT_TIMEOUT),
+        WaitOutcome::Interrupted => Err(state("中断を受け付けない待機が中断された")),
+    }
+}

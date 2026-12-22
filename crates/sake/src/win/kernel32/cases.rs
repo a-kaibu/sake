@@ -291,7 +291,6 @@ cases! {
         UnmeasuredLocaleInfoType = "GetLocaleInfoEx で測っていない種類",
         UnmeasuredLocaleName = "LCMapStringEx・GetLocaleInfoEx で測っていない地域の名前",
         UnmeasuredLocaleValidity = "IsValidLocale で測っていない地域か旗",
-        UnmeasuredDeviceFullName = "GetFullPathName で測っていない形のデバイスの名前 (道筋の中の CON など、点か空白の付いた NUL)",
         UnmeasuredDuplicateOptions = "DUPLICATE_CLOSE_SOURCE と DUPLICATE_SAME_ACCESS の他の DuplicateHandle の旗",
         UnmeasuredRights = "測っていない権利",
         UnmeasuredSortBytes = "0x00・測っていない 2 バイトの文字・0x80 以上の 1 バイトの文字の並べ方 (Windows で重みを測っていない)",

@@ -164,6 +164,126 @@ fn imestatus_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("imestatus"), Ok(()));
 }
 
+/// `guest/dwcollect.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwcollect_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwcollect"), Ok(()));
+}
+
+/// `guest/dwedge.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwedge_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwedge"), Ok(()));
+}
+
+/// `guest/dwface.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwface_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwface"), Ok(()));
+}
+
+/// `guest/dwfirstface.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwfirstface_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwfirstface"), Ok(()));
+}
+
+/// `guest/dwfirstfile.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwfirstfile_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwfirstfile"), Ok(()));
+}
+
+/// `guest/dwfirstoutline.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwfirstoutline_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwfirstoutline"), Ok(()));
+}
+
+/// `guest/dwfirstpick.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwfirstpick_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwfirstpick"), Ok(()));
+}
+
+/// `guest/dwfirsttable.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwfirsttable_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwfirsttable"), Ok(()));
+}
+
+/// `guest/dwfont.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwfont_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwfont"), Ok(()));
+}
+
+/// `guest/dwfonts.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwfonts_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwfonts"), Ok(()));
+}
+
+/// `guest/dwfresh.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwfresh_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwfresh"), Ok(()));
+}
+
+/// `guest/dwhold.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwhold_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwhold"), Ok(()));
+}
+
+/// `guest/dwkey.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwkey_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwkey"), Ok(()));
+}
+
+/// `guest/dwmatch.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwmatch_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwmatch"), Ok(()));
+}
+
+/// `guest/dwobj.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwobj_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwobj"), Ok(()));
+}
+
+/// `guest/dwoutline.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwoutline_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwoutline"), Ok(()));
+}
+
+/// `guest/dwpick.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwpick_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwpick"), Ok(()));
+}
+
+/// `guest/dwtypo.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwtypo_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwtypo"), Ok(()));
+}
+
+/// `guest/dwtypofresh.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwtypofresh_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwtypofresh"), Ok(()));
+}
+
+/// `guest/dwtypomatch.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwtypomatch_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwtypomatch"), Ok(()));
+}
+
 /// `guest/menu.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
 #[test]
 fn menu_matches_japanese_windows() {

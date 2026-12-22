@@ -132,6 +132,8 @@ impl Windows {
                 let reply = winmm::timer::service(self, env, thread)?;
                 return self.reply(env, thread, frame, reply);
             }
+            GateTarget::Segmented => return self.resume16(env, thread, cpu.reg(Reg::Eax)),
+            GateTarget::Procedure(procedure) => return self.procedure16(env, thread, procedure),
             GateTarget::Missing { module, symbol } => {
                 return Err(End::Unsupported(Unsupported::Import { module, symbol }));
             }
@@ -241,7 +243,7 @@ impl Windows {
         let at = api::At { thread, eip: frame.ret };
         let entered = api::At { thread, eip: self.cpu(thread).map_or(0, |cpu| cpu.eip) };
         match pending {
-            Pending::Wait => self.resume(env, thread, frame, wait_value(outcome)?),
+            Pending::Wait => self.resume(env, thread, frame, super::kernel32::wait::wait_value(outcome)?),
             Pending::Sleep => self.resume(env, thread, frame, 0),
             Pending::Mutex { key } => {
                 let value = super::kernel32::mutex::woken(&mut ctx::Ctx::new(self, env, at), thread, key, outcome)?;

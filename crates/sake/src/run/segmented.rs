@@ -1,0 +1,52 @@
+//! 16 ビットの形で走るスレッドの実行 (sake-cpu の segmented の参照実行器)。
+
+use kome::{Budget, RunPermit, Stop, ThreadFate};
+use sake_cpu::segmented::SegCpu;
+use sake_cpu::segmented::exec::{self, FarGate, Stop as Stopped};
+
+use super::{Executor, Runtime};
+use crate::end::{Broken, End};
+use crate::host::Host;
+use crate::mem::Memory;
+use crate::win::Windows;
+use crate::win::win16::World16;
+
+impl<H: Host, X: Executor> Runtime<H, X> {
+    /// [`Runtime::slice`] と同じく、実行権を借りて 16 ビットの命令を実行し、止まった理由を処理する。
+    ///
+    /// # 契約
+    /// - 拒む: メモリの経路か kome の障害なら `End`
+    /// - 後: 16 ビットの命令を予算まで実行し、入口か例外で止まったら [`Windows::stopped16`] に渡す。実行した命令の数を返す @test(sake::win16 a_task_starts_with_its_registers)
+    /// - 変える: self, win
+    /// - 失敗: 変えうる self, win — 実行した後で止まる
+    ///
+    /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut Windows, RunPermit, SegCpu, FarGate) -> Result<u64, End>)]
+    pub(super) fn slice16(&mut self, win: &mut Windows, permit: RunPermit, mut cpu: SegCpu, gate: FarGate) -> Result<u64, End> {
+        let thread = permit.thread();
+        let budget = permit.budget().get().min(self.options.step_limit.saturating_sub(self.steps));
+        let memory = Memory::new(&self.kernel, win.process(), &mut self.backings, &mut self.region).in_run(&permit);
+        let mut world = World16 { memory, win };
+        let ran = exec::run(&mut cpu, &mut world, Some(gate), budget);
+        if let Some(broken) = world.memory.broken() {
+            return Err(End::Broken(Broken::Memory(broken)));
+        }
+        let fault = world.memory.fault();
+        self.steps = self.steps.saturating_add(ran.steps);
+        self.host.ran(ran.steps);
+        win.set_segmented(thread, cpu)?;
+        let stop = match ran.stop {
+            Stopped::Budget if ran.steps >= permit.budget().get() => Stop::BudgetExhausted,
+            Stopped::Budget => Stop::Yielded,
+            Stopped::Memory(_) => Stop::Fault(fault.ok_or(End::Broken(Broken::State("メモリの失敗の理由が無い")))?),
+            Stopped::Gate(_) | Stopped::Exception(_) | Stopped::Interrupt(_) | Stopped::SingleStep | Stopped::Halt | Stopped::Unsupported(_) | Stopped::TimeStamp => Stop::Trap,
+        };
+        let fate = self.kernel.relinquish(permit, stop, Budget::new(ran.steps)).map_err(|refused| End::Broken(Broken::Kernel(refused.error())))?;
+        self.advance_when_due()?;
+        match fate {
+            ThreadFate::Ready | ThreadFate::Exited(_) => {}
+            ThreadFate::Servicing => win.stopped16(&mut self.env(), thread, ran.stop)?,
+        }
+        Ok(ran.steps)
+    }
+}

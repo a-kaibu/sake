@@ -37,7 +37,7 @@ out="target/guest"
 # 入力が後のゲストの前面の判定に効く)。
 declare -A files=() exits=() options=() on_sake=() given=()
 # 選んだゲスト $1 と、前に動かすゲストだけを作り、動かす順の一覧を listed に入れて、その設定を覚える。窓のゲストの前には、$2 が --list なら
-# 一覧でその前にある窓のゲストの全てを、--near なら初めて入力を送るゲストだけを入れ、--only なら何も入れない。
+# 一覧でその前にある窓のゲストの全てを、--near なら初めて入力を送る二つのゲストだけを入れ、--only なら何も入れない。
 list_guests() {
     local names name file exit codepage _stderr sake arguments
     local table="target/native-guests.tsv"
