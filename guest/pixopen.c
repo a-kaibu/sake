@@ -158,8 +158,9 @@ void entry(void) {
     get("after_set", window);
 
     stage = "open";
+    SetLastError(MARK);
     library = LoadLibraryA("opengl32.dll");
-    line("library", library != NULL);
+    answer("load", "library", library != NULL);
     all("null", NULL);
     set("null", NULL, 1);
     all("screen", screen);
@@ -215,7 +216,8 @@ void entry(void) {
     rules(window);
 
     stage = "closed";
-    line("free", (DWORD)FreeLibrary(library));
+    SetLastError(MARK);
+    answer("load", "free", (DWORD)FreeLibrary(library));
     line("gone", GetModuleHandleA("opengl32.dll") == NULL);
     get("double", window);
     get("single", other);
