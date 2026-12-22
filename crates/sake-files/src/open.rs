@@ -169,12 +169,13 @@ impl<S: Store> Files<S> {
             }
         };
         let follow = how.link == LastLink::Follow;
-        let found = self.find(path, match (self.rules.manner, how.create) {
+        let end = match (self.rules.manner, how.create) {
             (_, Create::No) | (Manner::Xnu, Create::Missing(_)) => if follow { End::Follow } else { End::Keep },
             (Manner::Linux, Create::Missing(_)) if follow => End::Create,
             (Manner::Linux, Create::Missing(_) | Create::New(_)) => End::New,
             (Manner::Xnu, Create::New(_)) => End::Keep,
-        })?;
+        };
+        let found = self.find(path, end)?;
         let (id, written) = match (found.node, how.create) {
             (Some(_), Create::New(_)) => return Err(Refusal::Exists.into()),
             (Some(id), Create::No | Create::Missing(_)) => {
