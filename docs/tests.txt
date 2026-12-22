@@ -1921,6 +1921,8 @@ sake::guests waitmsg::any_working_host_matches_windows
 sake::guests waitmsg::the_default_host_matches_windows
 sake::guests waittimer::any_working_host_matches_windows
 sake::guests waittimer::the_default_host_matches_windows
+sake::guests waveinfo::any_working_host_matches_windows
+sake::guests waveinfo::the_default_host_matches_windows
 sake::guests wavetext::any_working_host_matches_windows
 sake::guests wavetext::the_default_host_matches_windows
 sake::guests widefiles::any_working_host_matches_windows
@@ -2261,6 +2263,7 @@ sake::user_values user_values::tick_counts_never_run_ahead_and_step_with_the_clo
 sake::vmfail vmfail::a_fragmented_layout_refuses_and_the_guest_continues
 sake::vmfail vmfail::a_refused_allocation_reaches_the_guest
 sake::vmfail vmfail::the_default_host_matches_windows
+sake::volume volume::the_volume_reaches_the_host_once_per_change
 sake::watches watches::watches_follow_the_measured_requests
 sake::watches watches::watches_of_an_ended_process_are_forgotten
 sake::window window::any_speed_gives_the_windows_output

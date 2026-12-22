@@ -10804,9 +10804,9 @@ verified = ["mixer.golden: open.bad, open, open.again, keep.open", "dxsound.gold
 [[api]]
 module = "winmm"
 name = "mixerSetControlDetails"
-contract = "音量のコントロールの値を、Bounds の範囲なら覚えて MMSYSERR_NOERROR (最後のエラーは変えない。開き直しても残る)。範囲の外は覚えずに MMSYSERR_NOERROR と最後のエラー ERROR_TOO_MANY_POSTS。"
+contract = "音量のコントロールの値が Bounds の範囲なら、プロセスの音の大きさを左右ともその値にして MMSYSERR_NOERROR (最後のエラーは変えない。開き直しても残り、waveOutGetVolume からも見える)。範囲の外は変えずに MMSYSERR_NOERROR と最後のエラー ERROR_TOO_MANY_POSTS。"
 unsupported = ["WinmmCase::UnopenedMixer", "WinmmCase::ListTextOrObjectFlags", "WinmmCase::UnreadableControlDetails", "WinmmCase::UnmeasuredControlDetailsForm", "WinmmCase::SetMissingOrNonVolume", "WinmmCase::UnreadableControlDetailsValue", "WinmmCase::MixerNotice"]
-verified = ["mixer.golden: set, set.big, set.back, keep.set, keep.back"]
+verified = ["mixer.golden: set, set.big, set.back, keep.set, keep.back", "waveinfo.golden: mixer.uneven"]
 
 [[api]]
 module = "winmm"
@@ -10985,10 +10985,38 @@ verified = ["audio.golden: close, close.queued, close.again"]
 
 [[api]]
 module = "winmm"
+name = "waveOutGetDevCapsA"
+contract = "装置の説明 (仮想の装置は \"Speakers (Scream (WDM))\"、WAVE_MAPPER は \"Microsoft Sound Mapper\"、開いている HWAVEOUT は開いたときの先) を書いて MMSYSERR_NOERROR。大きさ 0 は何もせず MMSYSERR_NOERROR、NULL は MMSYSERR_INVALPARAM、無い装置は MMSYSERR_BADDEVICEID (どれも最後のエラーを変えない)。大きさまでをそのまま写す。成功の最後のエラーは、開いている装置があれば 0x36B7、無ければ 0。szPname の 0 の後ろと wReserved1 は 0。"
+unsupported = ["WinmmCase::LongWaveCaps", "WinmmCase::UnwritableWaveCaps"]
+verified = ["waveinfo.golden: caps, caps.mapper, caps.past, caps.short, caps.few, caps.one, caps.zero, caps.null, caps.handle, caps.handle.mapper, caps.device.open, caps.closed"]
+
+[[api]]
+module = "winmm"
+name = "waveOutGetDevCapsW"
+contract = "装置の説明 (仮想の装置は \"Speakers (Scream (WDM))\"、WAVE_MAPPER は \"Microsoft Sound Mapper\"、開いている HWAVEOUT は開いたときの先) を書いて MMSYSERR_NOERROR。大きさ 0 は何もせず MMSYSERR_NOERROR、NULL は MMSYSERR_INVALPARAM、無い装置は MMSYSERR_BADDEVICEID で最後のエラーを 0 にする。84 より小さい大きさは写さずに MMSYSERR_INVALPARAM で、仮想の装置のときだけ位置 0x50 の語に 0x2E の旗を足す。成功とこの失敗の最後のエラーは、開いている装置があれば 0x36B7、無ければ 0。"
+unsupported = ["WinmmCase::LongWaveCaps", "WinmmCase::UnwritableWaveCaps"]
+verified = ["waveinfo.golden: wide.caps, wide.caps.mapper, wide.caps.past, wide.caps.short, wide.caps.few, wide.caps.zero, wide.caps.null, wide.caps.mapper.short, wide.caps.handle"]
+
+[[api]]
+module = "winmm"
 name = "waveOutGetErrorTextA"
 contract = "MMSYSERR_* と WAVERR_* の番号の文 (英語の版の Windows と同じ) を、大きさ - 1 バイトまで切り詰めて 0 で終えて書き、MMSYSERR_NOERROR を返す。大きさ 0 は (NULL のバッファでも) 何も書かず MMSYSERR_NOERROR、NULL のバッファは MMSYSERR_INVALPARAM、文の無い番号 (MMSYSERR_* の 21 から、WAVERR_* の 36 から) は 0 だけを書いて MMSYSERR_BADERRNUM。書けなければアクセス違反の例外。"
 unsupported = []
 verified = ["wavetext.golden: error, short, one, zero, null, null.zero"]
+
+[[api]]
+module = "winmm"
+name = "waveOutGetErrorTextW"
+contract = "waveOutGetErrorTextA と同じ文を UTF-16 で、大きさ - 1 文字まで切り詰めて 0 で終えて書く。大きさ 0・NULL・文の無い番号の答えも A 版と同じ。"
+unsupported = []
+verified = ["waveinfo.golden: text, text.null"]
+
+[[api]]
+module = "winmm"
+name = "waveOutGetID"
+contract = "開いている HWAVEOUT なら、開いたときの番号 (0 か 0xFFFFFFFF) を書いて MMSYSERR_NOERROR。NULL の出力先は MMSYSERR_INVALPARAM、装置の番号や閉じたハンドルは MMSYSERR_INVALHANDLE。最後のエラーは変えない。"
+unsupported = ["WinmmCase::UnwritableWaveAnswer"]
+verified = ["waveinfo.golden: id.device, id.mapper, id.past, id.handle, id.handle.mapper, id.noout, id.closed"]
 
 [[api]]
 module = "winmm"
@@ -11011,8 +11039,22 @@ verified = ["audio.golden: position.bytes, position.samples, position.ms, positi
 
 [[api]]
 module = "winmm"
+name = "waveOutGetVolume"
+contract = "プロセスに一つの音の大きさ (下の 16 ビットが左、上が右。初めは 0xFFFFFFFF) を書いて MMSYSERR_NOERROR。どの装置や HWAVEOUT でも同じ値。NULL は MMSYSERR_INVALPARAM、無い装置は MMSYSERR_BADDEVICEID。成功は最後のエラーを 0 にするが、開いている装置がある間は初めの一度だけ。"
+unsupported = ["WinmmCase::UnwritableWaveAnswer"]
+verified = ["waveinfo.golden: volume.first, volume.mapper, volume.past, volume.null, handle.volume, volume.closed, volume.reopened"]
+
+[[api]]
+module = "winmm"
+name = "waveOutMessage"
+contract = "駆動の側のメッセージ。3 は 0x60000、4 と 5 は MMSYSERR_NODRIVER、0x10 は HWAVEOUT なら音量を一つ目の引数の先へ書いて MMSYSERR_NOERROR (番号なら MMSYSERR_NODRIVER)、0x80D は番号 0 なら 0x80 を書いて MMSYSERR_NOERROR (HWAVEOUT なら MMSYSERR_NOTSUPPORTED)、0・0x15・0x17・0x815・0x4000・0xFFFF は MMSYSERR_NOTSUPPORTED。無い装置は MMSYSERR_BADDEVICEID。"
+unsupported = ["WinmmCase::UnmeasuredWaveMessage", "WinmmCase::UnwritableWaveAnswer"]
+verified = ["waveinfo.golden: message.device, message.handle, message.mapper, message.past, message.other, message.reopened, message.closed"]
+
+[[api]]
+module = "winmm"
 name = "waveOutOpen"
-contract = "調べる順は、出力先の NULL (MMSYSERR_INVALPARAM)、装置の番号 (WAVE_MAPPER と 0 の他と、装置が無ければ全てが MMSYSERR_BADDEVICEID)、形式 (PCM の 8・16 ビット、1・2 チャンネル、nBlockAlign と nAvgBytesPerSec が合わなければ WAVERR_BADFORMAT)。WAVE_FORMAT_QUERY は形式を確かめるだけ。開くと通知のスレッドを作り、WOM_OPEN を通知する (CALLBACK_FUNCTION は呼んだスレッドで手続きを呼ぶ)。"
+contract = "調べる順は、出力先の NULL (MMSYSERR_INVALPARAM)、装置の番号 (WAVE_MAPPER と 0 の他と、装置が無ければ全てが MMSYSERR_BADDEVICEID)、形式 (PCM の 8・16 ビット、1・2 チャンネル、nBlockAlign と nAvgBytesPerSec が合わなければ WAVERR_BADFORMAT)。WAVE_FORMAT_QUERY は形式を確かめるだけ。開くと通知のスレッドを作り、最後のエラーを 0 にして WOM_OPEN を通知する (CALLBACK_FUNCTION は呼んだスレッドで手続きを呼ぶ)。"
 unsupported = [
     "WinmmCase::WaveOpenFlags",
     "WinmmCase::UnreadableWaveFormat",
@@ -11023,7 +11065,7 @@ unsupported = [
     "WinmmCase::UnknownNotification",
     "WinmmCase::UnwritableWaveOutOut",
 ]
-verified = ["gui.golden: sound.open"]
+verified = ["gui.golden: sound.open", "waveinfo.golden: open, open.mapper, reopen"]
 
 [[api]]
 module = "winmm"
@@ -11056,6 +11098,13 @@ name = "waveOutRestart"
 contract = "一時停止を解く。列が空なら送られるまで止まったまま。"
 unsupported = []
 verified = ["audio.golden: restart, done.last"]
+
+[[api]]
+module = "winmm"
+name = "waveOutSetVolume"
+contract = "プロセスに一つの音の大きさを変え、変わればホストへ渡して MMSYSERR_NOERROR (閉じても残る)。ミキサーの音量のコントロールも同じもの。無い装置は MMSYSERR_BADDEVICEID。最後のエラーは waveOutGetVolume と同じ。"
+unsupported = ["WinmmCase::MixerNotice"]
+verified = ["waveinfo.golden: change, change.mapper, change.past, handle.change, device.change, mapper.change, change.closed, mixer.change"]
 
 [[api]]
 module = "winmm"

@@ -66,19 +66,27 @@ pub enum SoundKey {
         /// 流れ。
         stream: SoundStream,
     },
+    /// 音の大きさを変えた。
+    Volume {
+        /// 左の大きさ。
+        left: u16,
+        /// 右の大きさ。
+        right: u16,
+    },
 }
 
 impl SoundKey {
     /// `sound` の記録の形。
     ///
     /// # 契約
-    /// - 後: 開く・閉じるはそのまま、鳴らした音は流れ・時刻と PCM のバイト数と SHA-256 @test(a_changed_frame_or_sound_is_found)
+    /// - 後: 開く・閉じる・大きさはそのまま、鳴らした音は流れ・時刻と PCM のバイト数と SHA-256 @test(a_changed_frame_or_sound_is_found)
     #[must_use]
     pub fn of(sound: &Sound) -> SoundKey {
         match sound {
             Sound::Open { stream, format } => SoundKey::Open { stream: *stream, format: *format },
             Sound::Play { stream, at, bytes } => SoundKey::Play { stream: *stream, at: *at, len: len(bytes), pcm: digest(bytes) },
             Sound::Close { stream } => SoundKey::Close { stream: *stream },
+            Sound::Volume { left, right } => SoundKey::Volume { left: *left, right: *right },
         }
     }
 }

@@ -3660,6 +3660,36 @@ clauses = []
 kani = "winmm_mmio_write_copies"
 
 [[check]]
+apis = ["winmm!waveOutGetDevCapsA", "winmm!waveOutGetDevCapsW"]
+clauses = []
+kani = "wave_caps_sizes"
+domain = "説明の構造体の大きさと入れ物の扱い"
+
+[[check]]
+apis = ["winmm!waveOutGetErrorTextA", "winmm!waveOutGetErrorTextW"]
+clauses = []
+kani = "wave_text_keeps"
+domain = "写す文の長さ"
+
+[[check]]
+apis = ["winmm!waveOutGetID", "winmm!waveOutOpen"]
+clauses = []
+kani = "wave_routes"
+domain = "装置の番号と音を出す先"
+
+[[check]]
+apis = ["winmm!waveOutGetVolume", "winmm!waveOutSetVolume", "winmm!mixerSetControlDetails", "winmm!mixerGetControlDetailsA"]
+clauses = []
+kani = "wave_volume_words"
+domain = "音の大きさの語とミキサーの値"
+
+[[check]]
+apis = ["winmm!waveOutMessage"]
+clauses = []
+kani = "wave_messages"
+domain = "メッセージごとの答え"
+
+[[check]]
 apis = ["ws2_32!WSAStartup", "ws2_32!WSACleanup", "ws2_32!WSAGetLastError"]
 clauses = []
 kani = "ws2_startup_versions"

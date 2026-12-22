@@ -19,6 +19,8 @@ mod movie;
 pub mod mmio;
 mod needs;
 pub mod timer;
+mod volume;
+mod waveinfo;
 
 #[cfg(kani)]
 mod proofs;
@@ -55,6 +57,8 @@ pub enum Notify {
 pub struct Wave {
     /// 仮想の装置。
     pub device: Device,
+    /// 開いたときの先 (番号 0 か WAVE_MAPPER)。
+    route: waveinfo::Route,
     /// 通知の仕方。
     pub notify: Notify,
     /// 通知のスレッド。
@@ -86,6 +90,8 @@ pub struct Winmm {
     pub mixers: mixer::Mixers,
     /// メモリの上の RIFF のファイル ([`mmio`])。
     pub mmio: mmio::Mmio,
+    /// プロセスの音の大きさ ([`volume`])。
+    loudness: volume::Loudness,
     /// 次の HWAVEOUT。
     next: u32,
 }
@@ -100,7 +106,15 @@ impl Winmm {
     /// - 後: 開いた装置もサービスも無く、次の HWAVEOUT が初めの値の状態 @test(the_audio_scenario_matches_windows)
     #[must_use]
     pub fn new(speakers: crate::run::Speakers) -> Winmm {
-        Winmm { speakers, waves: BTreeMap::new(), services: BTreeMap::new(), timers: timer::Timers::default(), mci: mci::Mci::default(), movies: mcimovie::Movies::default(), mixers: mixer::Mixers::default(), mmio: mmio::Mmio::default(), next: 0 }
+        Winmm { speakers, waves: BTreeMap::new(), services: BTreeMap::new(), timers: timer::Timers::default(), mci: mci::Mci::default(), movies: mcimovie::Movies::default(), mixers: mixer::Mixers::default(), mmio: mmio::Mmio::default(), loudness: volume::Loudness::default(), next: 0 }
+    }
+
+    /// 開いている HWAVEOUT があるか。
+    ///
+    /// # 契約
+    /// - 後: 閉じていない装置が一つでもあれば真 @test(sake::guests waveinfo::the_default_host_matches_windows)
+    fn any_open(&self) -> bool {
+        self.waves.values().any(|wave| !wave.closed)
     }
 
     /// 新しい HWAVEOUT の値。
@@ -131,7 +145,7 @@ impl DllState for Winmm {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Winmm`] の [`crate::win::api::Dll::tables`])。win/winmm/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 8] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 9] = [
     &api::APIS,
     &errortext::APIS,
     &joystick::APIS,
@@ -140,6 +154,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 8] = [
     &mixer::APIS,
     &mmio::APIS,
     &timer::APIS,
+    &waveinfo::APIS,
 ];
 
 impl crate::win::ctx::SetsLastError for Winmm {}

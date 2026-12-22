@@ -9,6 +9,15 @@
 - 文の無い番号は空の文字列を書いて FALSE。最後のエラーは、資源の同じ 16 個の組に文が一つでもあれば変わらず、無ければ 0x716。
 - 大きさが足りなければ終わりの 0 を含めて収まるだけ写して TRUE。大きさ 1 は空の文字列で FALSE。大きさ 0 は終わりの 0 を付けずに文を全て写して TRUE。出力 NULL は FALSE。
 
+## waveOut の説明・音量・番号・メッセージ (guest/waveinfo.golden、CI の Windows、2026-12-22、masu からの移植)
+
+- 装置の引数には番号 0、WAVE_MAPPER、開いている HWAVEOUT を渡せる。閉じた HWAVEOUT は無い装置 (MMSYSERR_BADDEVICEID、waveOutGetID だけは MMSYSERR_INVALHANDLE)。
+- 音の大きさはプロセスに一つで、waveOutSetVolume・ミキサーのどの線の音量のコントロール・DirectSound の音に共通 (音のセッションの大きさ)。語はそのまま覚え、装置を閉じても残る。ミキサーの値は左右の大きい方で、変えると左右とも同じ値になる。セッションの全体の大きさは左右の大きい方、チャンネルごとの大きさはその比。
+- 音量の関数の成功は最後のエラーを 0 にする。装置を開いている間は初めの一度だけで、全て閉じるとまた 0 にする。
+- waveOutGetDevCaps の成功の最後のエラーは、開いている装置があれば 0x36B7、無ければ 0。W 版の無い装置は 0、A 版の無い装置と、大きさ 0・NULL は変えない。
+- waveOutGetDevCapsW は 84 より小さい大きさを断り、仮想の装置のときだけ位置 0x50 の語に 0x2E の旗を足す。A 版は大きさまでを写す。構造体より大きい大きさでは後ろのバイトも変わる。
+- waveOutOpen の成功は最後のエラーを 0 にする。
+
 ## ファイル・手続き・メモリの mmio (guest/mmiowrite・mmiofile・mmioproc・mmiostep・mmiofail・mmioname・mmiowide の golden、CI の Windows、2026-12-22、masu からの移植)
 
 - HMMIO の状態は MMIOINFO そのもの。mmioGetInfo は wErrorRet と予約の欄を 0 にして書き、mmioSetInfo は dwFlags・pchNext・pchEndRead・
