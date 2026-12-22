@@ -277,7 +277,7 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: 
 /// - 後: 入力の宛先と違う、同じスレッドの見えるウィンドウで、その矩形が入力の点を含むものがあれば真
 fn thread_window_below(ctx: &Ctx<'_, '_, User>, thread: ThreadId, entry: &Queued) -> bool {
     let pt = entry.message.pt;
-    ctx.dll().windows.iter().any(|(hwnd, window)| hwnd.0 != entry.message.hwnd && window.thread == thread && window.family == super::Family::Top && window.visible && window.window.contains(pt.x, pt.y))
+    ctx.dll().windows.iter().any(|(hwnd, window)| hwnd.0 != entry.message.hwnd && window.thread == thread && super::family::listed(window.family) && window.visible && window.window.contains(pt.x, pt.y))
 }
 
 /// 押したボタンが二度押しなら、二度押しのメッセージ。

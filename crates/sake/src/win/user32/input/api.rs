@@ -141,7 +141,7 @@ pub(in crate::win::user32) fn show_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, co
     if !window.visible && command == SW_HIDE {
         return Ok(Reply::Return(FALSE));
     }
-    if window.family != crate::win::user32::Family::Top {
+    if !crate::win::user32::family::listed(window.family) {
         return Err(unsupported(API, User32Case::PlacedChild));
     }
     if window.window != window.client {

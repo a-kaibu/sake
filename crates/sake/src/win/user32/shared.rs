@@ -206,7 +206,7 @@ impl User {
         let mut at = hwnd;
         loop {
             match self.windows.get(&at)?.family {
-                Family::Top => return Some(at),
+                Family::Top | Family::Owned { .. } => return Some(at),
                 Family::Child { parent, .. } => at = parent,
             }
         }
@@ -250,7 +250,7 @@ impl User {
             area = area.intersect(Area::at(origin.0, origin.1, i64::from(width), i64::from(height)));
             above = match entry.family {
                 Family::Child { parent, .. } => Some(parent),
-                Family::Top => None,
+                Family::Top | Family::Owned { .. } => None,
             };
         }
         Some(area)

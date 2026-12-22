@@ -163,6 +163,8 @@ pub struct MetricsOnce {
     called: History,
     /// プロセスで最初の [`ONCE_TRIGGERS`] の番号。
     sized: History,
+    /// プロセスで最初のダイアログの、最後のエラーを 0 にする準備が済んだか。
+    dialog: bool,
 }
 
 /// GetSystemMetrics の一般の準備を先に済ませる実測の番号 (guest/metrics.c)。
@@ -854,6 +856,7 @@ pub fn track(rect: Rect, info: &[u8]) -> Option<Rect> {
     Some(Rect { left: rect.left, top: rect.top, right: rect.left.saturating_add(fit(width, min_x, max_x)), bottom: rect.top.saturating_add(fit(height, min_y, max_y)) })
 }
 
+pub mod dialog;
 mod styles;
 pub use styles::overlapped_style;
 

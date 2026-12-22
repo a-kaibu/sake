@@ -38,6 +38,9 @@ pub(super) fn begin_destroy(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, done: u32) -
         Life::Alive => {}
         Life::Creating | Life::Destroying => return Err(unsupported(API, User32Case::DestroyDyingWindow)),
     }
+    if super::family::owns(ctx.dll(), Hwnd(hwnd)) {
+        return Err(unsupported(API, User32Case::DestroyOwner));
+    }
     // 見えないダイアログの中の、知らせない子のコントロール (Windows 実機 guest/richedit.golden の destroy.edit)。
     if let Some(control) = super::control::own_control(ctx, Hwnd(hwnd))?
         && super::control::remove::removable(ctx.dll(), control)
@@ -175,7 +178,7 @@ fn hide_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<super::seq:
         send(super::input::WM_WINDOWPOSCHANGED, pos(size, SWP_HIDDEN)),
     ];
     if ctx.dll().desktop.active == Some(hwnd) {
-        let others = ctx.dll().windows.iter().any(|(other, entry)| *other != hwnd && entry.family == super::Family::Top && entry.visible);
+        let others = ctx.dll().windows.iter().any(|(other, entry)| *other != hwnd && super::family::listed(entry.family) && entry.visible);
         if others {
             return Err(unsupported(API, User32Case::DestroyActiveWithOthers));
         }
