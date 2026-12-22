@@ -180,15 +180,15 @@ fn fontlist_tables(guest: &Path, out: &Path) -> Result<[PathBuf; 5], Box<dyn Err
     Ok([fontenum, fontenum_932, fontfam, widefont, meiryow])
 }
 
-/// Direct3D `version` のアダプターと装置の答えの表を、guest の `caps` と `init` の golden から `generate` で作って書き、二つの golden のパスを返す。
-fn direct3d_tables(guest: &Path, out: &Path, version: &str, generate: fn(&str, &str) -> Result<String, String>) -> Result<[PathBuf; 2], Box<dyn Error>> {
+/// Direct3D `version` のアダプターと装置の答えの表を、guest の `caps` と `init` の golden から `generate` で作って `OUT_DIR/<name>` に書き、二つの golden のパスを返す。
+fn direct3d_tables(guest: &Path, out: &Path, version: &str, name: &str, generate: fn(&str, &str) -> Result<String, String>) -> Result<[PathBuf; 2], Box<dyn Error>> {
     let caps = guest.join(format!("{version}caps.golden"));
     let init = guest.join(format!("{version}init.golden"));
     for golden in [&caps, &init] {
         println!("cargo:rerun-if-changed={}", golden.display());
     }
     let table = generate(&fs::read_to_string(&caps)?, &fs::read_to_string(&init)?).map_err(|error| format!("{}: {error}", caps.display()))?;
-    fs::write(out.join(format!("{version}_table.rs")), literal::readable(&table))?;
+    fs::write(out.join(name), literal::readable(&table))?;
     Ok([caps, init])
 }
 
@@ -289,8 +289,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     files.extend(exports_goldens);
     files.extend(dxfont);
     files.extend(fold_tables(&guest, &out)?);
-    files.extend(direct3d_tables(&guest, &out, "d3d8", d3d8::generate)?);
-    files.extend(direct3d_tables(&guest, &out, "d3d9", d3d9::generate)?);
+    files.extend(direct3d_tables(&guest, &out, "d3d8", "d3d8_table.rs", d3d8::generate)?);
+    files.extend(direct3d_tables(&guest, &out, "d3d9", "d3d9_table.rs", d3d9::generate)?);
     files.extend(spi::FIRST_ACTIONS.map(|(_, name)| guest.join(format!("{name}.golden"))));
     files.extend(gdiplus_tables(&guest, &out)?);
     walk(&guest.join("crt"), &mut files)?;
