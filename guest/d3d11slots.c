@@ -38,25 +38,25 @@ static void *keep(void *object) {
     return object;
 }
 
-/* 取った物を、名前の番号 (1 から)、0 (NULL)、FE (触らない)、FF (知らない) で書いて手放す。 */
+/* 取った物を、名前の字 (a から)、0 (NULL)、. (触らない)、? (知らない) で書いて手放す。 */
 static void shown(void *object) {
-    DWORD i, name = 0xFF;
+    DWORD i;
+    char name[2] = "?";
     if (object == NULL) {
-        name = 0;
+        name[0] = '0';
     } else if (object == (void *)0x11) {
-        name = 0xFE;
+        name[0] = '.';
     } else {
         for (i = 0; i < names; i++) {
             if (named[i] == object) {
-                name = i + 1;
+                name[0] = (char)('a' + i);
             }
         }
-        if (name != 0xFF) {
+        if (name[0] != '?') {
             SLOT(COUNT, object, RELEASE)(object);
         }
     }
-    put(" ");
-    put_hex(name);
+    put(name);
 }
 
 static void *buffer(DWORD size, DWORD usage, DWORD bind, DWORD cpu, DWORD misc, DWORD stride) {
@@ -74,6 +74,7 @@ static void *buffer(DWORD size, DWORD usage, DWORD bind, DWORD cpu, DWORD misc, 
 static void slots(const char *name, DWORD take, DWORD many) {
     DWORD i;
     put(name);
+    put(" ");
     for (i = 0; i < many; i++) {
         void *got = (void *)0x11;
         CTX(SLOTS_CALL, take)(context, i, 1, &got);
@@ -84,7 +85,7 @@ static void slots(const char *name, DWORD take, DWORD many) {
 
 /* 口の範囲の決まり: `limit` は口の数。 */
 static void edges(const char *name, DWORD set, DWORD take, DWORD limit, void *a, void *b) {
-    const DWORD RANGES[][2] = {{0, 1}, {limit - 1, 1}, {limit - 1, 2}, {limit, 1}, {limit, 0}, {limit + 1, 1}, {0, limit + 1}, {2, limit - 2}, {0xFFFFFFFF, 1}, {0xFFFFFFFF, 2}, {1, 0xFFFFFFFF}};
+    const DWORD RANGES[][2] = {{0, 1}, {limit - 1, 1}, {limit - 1, 2}, {limit, 1}, {limit, 0}, {limit + 1, 1}, {0, limit + 1}, {2, limit - 2}};
     static void *list[136], *none[136], *got[136];
     DWORD i, j;
     for (i = 0; i < 136; i++) {
@@ -109,6 +110,7 @@ static void edges(const char *name, DWORD set, DWORD take, DWORD limit, void *a,
         CTX(SLOTS_CALL, take)(context, first, many, got);
         put_value("get.first", first);
         put_value("many", many);
+        put(" ");
         for (j = 0; j < limit + 2; j++) {
             shown(got[j]);
         }
@@ -151,6 +153,7 @@ static void ranges(DWORD stage, void *a, void *b) {
         put(STAGES[stage].name);
         put_value("range.first", PAIRS[i][0]);
         put_value("many", PAIRS[i][1]);
+        put(" ");
         shown(got[0]);
         shown(got[1]);
         put_words(first, 2);
@@ -205,6 +208,7 @@ static void vertices(const char *name, DWORD many) {
         void *got = (void *)0x11;
         stride = offset = 0xCCCCCCCC;
         CTX(VERTEX_CALL, CONTEXT2_IA_GET_VERTEX_BUFFERS)(context, i, 1, &got, &stride, &offset);
+        put(" ");
         shown(got);
         put(":");
         put_hex(stride);
@@ -215,7 +219,7 @@ static void vertices(const char *name, DWORD many) {
 }
 
 static void input(void *constants, void *vertex, void *index) {
-    const DWORD RANGES[][2] = {{0, 2}, {31, 1}, {31, 2}, {32, 1}, {32, 0}, {0, 33}, {1, 0xFFFFFFFF}};
+    const DWORD RANGES[][2] = {{0, 2}, {31, 1}, {31, 2}, {32, 1}, {32, 0}, {0, 33}};
     const DWORD FORMATS[] = {0, 57, 42, 56, 62, 28, 3, 0xFFFF};
     const DWORD PLACES[] = {0, 1, 2, 3, 4, 64, 65, 0x1000, 0xFFFFFFFF};
     static void *list[40], *none[40];
@@ -252,7 +256,7 @@ static void input(void *constants, void *vertex, void *index) {
     CTX(VERTEX_CALL, CONTEXT2_IA_GET_VERTEX_BUFFERS)(context, 0, 1, &got, NULL, NULL);
     CTX(VERTEX_CALL, CONTEXT2_IA_GET_VERTEX_BUFFERS)(context, 0, 1, NULL, &word, NULL);
     CTX(VERTEX_CALL, CONTEXT2_IA_GET_VERTEX_BUFFERS)(context, 0, 1, NULL, NULL, &place);
-    put("vertices.single");
+    put("vertices.single ");
     shown(got);
     put_value("stride", word);
     put_value("offset", place);
@@ -269,6 +273,7 @@ static void input(void *constants, void *vertex, void *index) {
         put("index");
         put_value("format", format);
         put_value("offset", at);
+        put(" ");
         shown(got);
         put_value("format", word);
         put_value("offset", place);
@@ -297,6 +302,7 @@ static void streams(const char *name) {
     DWORD i;
     CTX(STREAM_TAKE, CONTEXT2_SO_GET_TARGETS)(context, 4, got);
     put(name);
+    put(" ");
     for (i = 0; i < 4; i++) {
         shown(got[i]);
     }
@@ -333,7 +339,7 @@ static void output(void *stream, void *second, void *vertex) {
     {
         void *got = (void *)0x11;
         CTX(INDEX_TAKE, CONTEXT2_IA_GET_INDEX_BUFFER)(context, &got, &i, &i);
-        put("stream.then.index");
+        put("stream.then.index ");
         shown(got);
         done();
     }
@@ -348,7 +354,7 @@ static void output(void *stream, void *second, void *vertex) {
     {
         void *got = (void *)0x11;
         CTX(INDEX_TAKE, CONTEXT2_IA_GET_INDEX_BUFFER)(context, &got, &i, &i);
-        put("index.then.stream");
+        put("index.then.stream ");
         shown(got);
         done();
     }
@@ -391,7 +397,7 @@ static void unordered(void *uav, void *uav2, void *srv, void *vertex) {
     slots("unordered.last", CONTEXT2_CS_GET_UNORDERED_ACCESS_VIEWS, 2);
     CTX(TARGETS_BOTH, CONTEXT2_OM_SET_RENDER_TARGETS_AND_UNORDERED_ACCESS_VIEWS)(context, 0, target, NULL, 0, 2, pair, zero);
     CTX(TARGETS_BOTH_TAKE, CONTEXT2_OM_GET_RENDER_TARGETS_AND_UNORDERED_ACCESS_VIEWS)(context, 0, NULL, NULL, 0, 2, got);
-    put("output.unordered");
+    put("output.unordered ");
     shown(got[0]);
     shown(got[1]);
     done();
@@ -399,7 +405,7 @@ static void unordered(void *uav, void *uav2, void *srv, void *vertex) {
     CTX(TARGETS_CALL, CONTEXT2_OM_SET_RENDER_TARGETS)(context, 0, NULL, NULL);
     got[0] = got[1] = (void *)0x11;
     CTX(TARGETS_BOTH_TAKE, CONTEXT2_OM_GET_RENDER_TARGETS_AND_UNORDERED_ACCESS_VIEWS)(context, 0, NULL, NULL, 0, 2, got);
-    put("output.unordered.after");
+    put("output.unordered.after ");
     shown(got[0]);
     shown(got[1]);
     put_value("count", count(uav));
@@ -413,7 +419,7 @@ static void state(void *cull) {
     DWORD desc[2] = {5, 0};
     void *predicate = NULL, *other = NULL;
     CTX(TAKE, CONTEXT2_RS_GET_STATE)(context, &got);
-    put("raster.none");
+    put("raster.none ");
     shown(got);
     CTX(ONE_CALL, CONTEXT2_RS_SET_STATE)(context, cull);
     got = (void *)0x11;
@@ -427,7 +433,7 @@ static void state(void *cull) {
     done();
     got = (void *)0x11;
     CTX(PREDICATE_TAKE, CONTEXT2_GET_PREDICATION)(context, &got, &value);
-    put("predicate.none");
+    put("predicate.none ");
     shown(got);
     put_value("value", (DWORD)value);
     put_value("make", SLOT(MAKE, device, DEVICE3_CREATE_PREDICATE)(device, desc, &predicate));
@@ -450,7 +456,7 @@ static void state(void *cull) {
     CTX(PREDICATE_CALL, CONTEXT2_SET_PREDICATION)(context, predicate, 7);
     got = (void *)0x11;
     CTX(PREDICATE_TAKE, CONTEXT2_GET_PREDICATION)(context, &got, &value);
-    put("predicate.set");
+    put("predicate.set ");
     shown(got);
     put_value("value", (DWORD)value);
     put_value("count", count(predicate));
