@@ -355,7 +355,7 @@ fn translate(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, table, msg):
         return Ok(Reply::Return(0));
     }
     let Some(window) = ctx.dll().window(hwnd) else {
-        return ctx.fail(WinError::INVALID_WINDOW_HANDLE, 0);
+        return super::imewnd::missing(ctx, hwnd, 0);
     };
     let Some(rows) = ctx.dll().accels.rows(table) else {
         return ctx.fail(WinError::INVALID_ACCEL_HANDLE, 0);

@@ -1,5 +1,5 @@
 /*
- * 列の状態の印 (user32 の GetQueueStatus・GetInputState) と、別のスレッドとのやり取り (ReplyMessage・PostThreadMessageA)。
+ * 列の状態の印 (user32 の GetQueueStatus・GetInputState) と、別のスレッドとのやり取り (ReplyMessage・PostThreadMessageA・PostThreadMessageW)。
  *
  * - bit: 印を一つずつ問う GetQueueStatus の答えと最後のエラー。
  * - part: 一つの種類だけを問うたとき、他の種類の新しい印が残るか。
@@ -7,7 +7,7 @@
  * - paint: 描き直しの要る見えるウィンドウ。
  * - quit: WM_QUIT を取り出した後の印がいつ降りるか。
  * - sent: 別のスレッドから送られたメッセージと、手続きの中の ReplyMessage。
- * - thread: 列の無いスレッドと在るスレッドへの PostThreadMessageA。
+ * - thread: 列の無いスレッドと在るスレッドへの PostThreadMessageA と PostThreadMessageW (threadw)。
  */
 #include "wintree.h"
 #include "paint.h"
@@ -25,6 +25,7 @@ IMPORT BOOL WINAPI ReplyMessage(LRESULT result);
 IMPORT BOOL WINAPI InSendMessage(void);
 IMPORT DWORD WINAPI InSendMessageEx(LPVOID reserved);
 IMPORT BOOL WINAPI PostThreadMessageA(DWORD thread, UINT msg, WPARAM wparam, LPARAM lparam);
+IMPORT BOOL WINAPI PostThreadMessageW(DWORD thread, UINT msg, WPARAM wparam, LPARAM lparam);
 IMPORT DWORD WINAPI MsgWaitForMultipleObjects(DWORD count, const HANDLE *handles, BOOL all, DWORD millis, DWORD mask);
 IMPORT BOOL WINAPI ValidateRect(HWND hwnd, const RECT *rect);
 IMPORT void WINAPI Sleep(DWORD ms);
@@ -129,6 +130,49 @@ static void taken(const char *name, UINT first, UINT last) {
     answer("  extra", (DWORD)GetMessageExtraInfo());
 }
 
+typedef BOOL WINAPI POST(DWORD thread, UINT msg, WPARAM wparam, LPARAM lparam);
+
+/* 列の無い・ある・終わったスレッド、無いスレッド、呼んだスレッドへ `post` で投函する。`letter` は WM_CHAR の wParam。 */
+static void posted(const char *name, POST *post, WPARAM letter) {
+    HANDLE thread;
+    DWORD id;
+    DWORD code;
+    MSG m;
+    thread = CreateThread(NULL, 0, listener, NULL, 0, &id);
+    WaitForSingleObject(ready, 0xFFFFFFFFu);
+    SetLastError(MARK);
+    put(name);
+    answer(".without", (DWORD)post(id, 0x405, 7, 8));
+    SetEvent(go);
+    WaitForSingleObject(ready, 0xFFFFFFFFu);
+    SetLastError(MARK);
+    put(name);
+    answer(".with", (DWORD)post(id, 0x405, 7, 8));
+    SetEvent(go);
+    WaitForSingleObject(thread, 0xFFFFFFFFu);
+    GetExitCodeThread(thread, &code);
+    SetLastError(MARK);
+    put(name);
+    answer(".got", code);
+    put(name);
+    answer(".ended", (DWORD)post(id, 0x405, 7, 8));
+    put(name);
+    answer(".none_high", (DWORD)post(3, 0x20405, 7, 8));
+    put(name);
+    answer(".pointer", (DWORD)post(GetCurrentThreadId(), 0x0C, 0, 0));
+    put(name);
+    answer(".listbox", (DWORD)post(GetCurrentThreadId(), 0x189, 0, 0));
+    put(name);
+    answer(".char", (DWORD)post(GetCurrentThreadId(), 0x102, letter, 0));
+    PeekMessageA(&m, NULL, 0, 0, PM_REMOVE);
+    put(name);
+    put(".char ");
+    put_hex(m.message);
+    put(" ");
+    put_hex(m.wparam);
+    put("\r\n");
+}
+
 void entry(void) {
     HANDLE thread;
     DWORD id;
@@ -226,30 +270,8 @@ void entry(void) {
     answer("sent.result", code);
     state("sent.after");
 
-    thread = CreateThread(NULL, 0, listener, NULL, 0, &id);
-    WaitForSingleObject(ready, 0xFFFFFFFFu);
-    SetLastError(MARK);
-    answer("thread.without", (DWORD)PostThreadMessageA(id, 0x405, 7, 8));
-    SetEvent(go);
-    WaitForSingleObject(ready, 0xFFFFFFFFu);
-    SetLastError(MARK);
-    answer("thread.with", (DWORD)PostThreadMessageA(id, 0x405, 7, 8));
-    SetEvent(go);
-    WaitForSingleObject(thread, 0xFFFFFFFFu);
-    GetExitCodeThread(thread, &code);
-    SetLastError(MARK);
-    answer("thread.got", code);
-    answer("thread.ended", (DWORD)PostThreadMessageA(id, 0x405, 7, 8));
-    answer("thread.none_high", (DWORD)PostThreadMessageA(3, 0x20405, 7, 8));
-    answer("thread.pointer", (DWORD)PostThreadMessageA(GetCurrentThreadId(), 0x0C, 0, 0));
-    answer("thread.listbox", (DWORD)PostThreadMessageA(GetCurrentThreadId(), 0x189, 0, 0));
-    answer("thread.char", (DWORD)PostThreadMessageA(GetCurrentThreadId(), 0x102, 0x12345678, 0));
-    PeekMessageA(&m, NULL, 0, 0, PM_REMOVE);
-    put("thread.char ");
-    put_hex(m.message);
-    put(" ");
-    put_hex(m.wparam);
-    put("\r\n");
+    posted("thread", PostThreadMessageA, 0x12345678);
+    posted("threadw", PostThreadMessageW, 0x41);
 
     win = CreateWindowExA(0, "SakeTreeClass", "", WS_POPUP, 0, 0, 200, 200, NULL, NULL, GetModuleHandleA(NULL), NULL);
     ShowWindow(win, 5);

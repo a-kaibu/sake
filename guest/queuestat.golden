@@ -203,6 +203,15 @@ thread.pointer=0x00000000 error=0x00000487
 thread.listbox=0x00000001 error=0x00000578
 thread.char=0x00000001 error=0x000004d2
 thread.char 0x00000102 0x00000078
+threadw.without=0x00000000 error=0x000005a4
+threadw.with=0x00000001 error=0x000004d2
+threadw.got=0x00000405 error=0x000004d2
+threadw.ended=0x00000000 error=0x000005a4
+threadw.none_high=0x00000000 error=0x00000057
+threadw.pointer=0x00000000 error=0x00000487
+threadw.listbox=0x00000001 error=0x00000578
+threadw.char=0x00000001 error=0x000004d2
+threadw.char 0x00000102 0x00000041
 paint.new
   wait=0x00000000 error=0x000004d2
   status=0x00200020 error=0x000004d2

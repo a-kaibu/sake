@@ -271,21 +271,34 @@ pub(super) fn post_message(ctx: &mut Ctx<'_, '_, User>, (encoding, api): (Encodi
 /// `PostThreadMessageA(idThread, Msg, wParam, lParam)`。
 ///
 /// # 契約
+/// - 拒む: [`post_thread_message`] の拒むもの
+/// - 後: [`post_thread_message`] の A 版 @test(sake::guests queuestat::the_default_host_matches_windows) @test(sake::guests msgstate::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 投函した後で起こせずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn post_thread_message_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+    post_thread_message(ctx, (Encoding::Ansi, "PostThreadMessageA"), args)
+}
+
+/// PostThreadMessageA と PostThreadMessageW の共通 (文字種 `encoding` と関数の名前 `api` はどちらか)。
+///
+/// # 契約
 /// - 拒む: 投函を測っていない番号、kome の失敗なら `End`
 /// - 後: 番号の範囲を外れれば ERROR_INVALID_PARAMETER。捨てる番号は、スレッドが無くても ERROR_INVALID_WINDOW_HANDLE で TRUE。このプロセスの番号 `id` のスレッドが無いか、メッセージの列をまだ持たなければ ERROR_INVALID_THREAD_ID で FALSE。他は PostMessageA の NULL 宛てと同じ規則で、そのスレッドへ hwnd が NULL のメッセージを投函する @test(sake::guests queuestat::the_default_host_matches_windows) @test(sake::guests msgstate::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 投函した後で起こせずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn post_thread_message_a(ctx: &mut Ctx<'_, '_, User>, (id, message, wparam, lparam): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "PostThreadMessageA";
+#[flux_rs::spec(fn(&mut Ctx<User>, (Encoding, &str), (u32, u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn post_thread_message(ctx: &mut Ctx<'_, '_, User>, (encoding, api): (Encoding, &'static str), (id, message, wparam, lparam): (u32, u32, u32, u32)) -> Result<Reply, End> {
     if message > LAST_MESSAGE {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    let rule = posting((Encoding::Ansi, ctx.core().code_page), PostTo::Thread, message, wparam, lparam).map_err(|case| unsupported(API, case))?;
+    let rule = posting((encoding, ctx.core().code_page), PostTo::Thread, message, wparam, lparam).map_err(|case| unsupported(api, case))?;
     if rule == Posting::Dropped {
-        return ctx.fail(WinError::INVALID_WINDOW_HANDLE, TRUE);
+        return super::imewnd::missing(ctx, 0, TRUE);
     }
     let Some(thread) = super::threadinfo::thread_with_queue(ctx, id) else {
         return ctx.fail(WinError::INVALID_THREAD_ID, FALSE);

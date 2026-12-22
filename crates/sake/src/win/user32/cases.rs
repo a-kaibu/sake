@@ -330,8 +330,6 @@ cases! {
         PostedPointer = "ポインタを渡すシステムのメッセージの、NULL でない lParam での投函",
         PostedWideText = "日本語の設定での、ASCII の一文字でない文字のメッセージの投函",
         PostedWideWord = "W 版での、ASCII の一文字でない文字のメッセージの投函",
-        PostedThreadRefused = "PostThreadMessageW での、積めないメッセージの投函",
-        PostToThreadWithoutQueue = "呼んだスレッドの他の、メッセージの列をまだ持たないスレッドへの投函",
         PrintfUnmeasuredFormat = "wsprintfA・wsprintfW の測っていない書式",
         ProgressWithoutComctl32 = "comctl32 を読み込んでいない msctls_progress32",
         PropertyAtomZero = "MAKEINTATOM(0) のプロパティ",

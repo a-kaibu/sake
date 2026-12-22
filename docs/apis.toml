@@ -14292,9 +14292,9 @@ verified = ["msgstate.golden: thread.self, thread.taken, thread.none, thread.zer
 [[api]]
 module = "user32"
 name = "PostThreadMessageW"
-contract = "無いスレッドの番号は ERROR_INVALID_THREAD_ID で FALSE。他はスレッドの列へウィンドウの無いメッセージを積んで TRUE、最後のエラーは変えない。"
-unsupported = ["User32Case::PostedHandleMessage", "User32Case::PostedPointer", "User32Case::PostedWideWord", "User32Case::PostedThreadRefused", "User32Case::PostToThreadWithoutQueue"]
-verified = ["msgwide.golden: post.thread, post.no_thread"]
+contract = "このプロセスのスレッドの列へ、hwnd が NULL のメッセージを投函して TRUE。スレッドが無いか、まだ列を持たなければ ERROR_INVALID_THREAD_ID で FALSE。番号の範囲の外は ERROR_INVALID_PARAMETER、番地を持つメッセージは ERROR_MESSAGE_SYNC_ONLY で FALSE。捨てる番号は ERROR_INVALID_WINDOW_HANDLE で TRUE。"
+unsupported = ["User32Case::PostedHandleMessage", "User32Case::PostedPointer", "User32Case::PostedWideWord"]
+verified = ["msgwide.golden: post.thread, post.no_thread", "queuestat.golden: threadw.without, threadw.with, threadw.got, threadw.ended, threadw.none_high, threadw.pointer, threadw.listbox, threadw.char"]
 
 [[api]]
 module = "user32"

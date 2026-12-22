@@ -160,7 +160,7 @@ fn apply(window: &mut Window, areas: &[Area], shift: (i64, i64), room: Area, cha
 /// 呼んだスレッドのウィンドウ `hwnd` か、無いウィンドウの答え。
 ///
 /// # 契約
-/// - 拒む: 別のスレッドのウィンドウか、最後のエラーを書けなければ `End`
+/// - 拒む: 別のスレッドのウィンドウ、既定の IME のウィンドウか、最後のエラーを書けなければ `End`
 /// - 後: ウィンドウがあればそのハンドル、無いか NULL なら ERROR_INVALID_WINDOW_HANDLE で 0 の答え @test(sake::guests validate::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
@@ -169,7 +169,7 @@ fn apply(window: &mut Window, areas: &[Area], shift: (i64, i64), room: Area, cha
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<Result<Hwnd, Reply>, End>)]
 fn target(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<Result<Hwnd, Reply>, End> {
     if ctx.dll().window(hwnd).is_none() {
-        return Ok(Err(ctx.fail(WinError::INVALID_WINDOW_HANDLE, FALSE)?));
+        return Ok(Err(super::imewnd::missing(ctx, hwnd, FALSE)?));
     }
     own(ctx, api, hwnd)?;
     Ok(Ok(Hwnd(hwnd)))

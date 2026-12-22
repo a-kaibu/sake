@@ -29,7 +29,7 @@ use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
 use kome::ThreadId;
 
-use super::{Encoding, Hwnd, Life, class_key};
+use super::{Encoding, Hwnd, Life, Window, class_key};
 use crate::run::CodePage;
 use crate::end::End;
 use crate::guest::Va;
@@ -93,6 +93,28 @@ pub(super) fn begin(ctx: &mut Ctx<'_, '_, User>, (proc_addr, data): (u32, u32), 
     next(ctx, thread, Enumeration { proc_addr, data, rest }, empty)
 }
 
+/// ウィンドウ `window` が最上位のウィンドウの並び (列挙と FindWindow) に現れるか。
+///
+/// # 契約
+/// - 拒む: コンボボックスか、並びに現れる作成か破棄の途中のウィンドウ (`dying`) なら `api` の `Unsupported`
+/// - 後: 最上位のウィンドウなら真 @test(sake::guests findwin::the_default_host_matches_windows) @test(sake::guests wintree::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 整数を受け取らず返さない
+#[flux_rs::spec(fn(&Window, &str, User32Case) -> Result<bool, End>)]
+fn listed_top(window: &Window, api: &'static str, dying: User32Case) -> Result<bool, End> {
+    // コンボボックスの開く一覧 (クラス ComboLBox) は Windows では親の無いウィンドウで、列挙に現れる。
+    if let super::Role::Control(super::control::Control { kind: super::control::Kind::ComboBox { .. }, .. }) = window.role {
+        return Err(unsupported(api, User32Case::ComboListWindow));
+    }
+    if !super::family::listed(window.family) {
+        return Ok(false);
+    }
+    if window.life != Life::Alive {
+        return Err(unsupported(api, dying));
+    }
+    Ok(true)
+}
+
 /// 最上位のウィンドウの列挙が渡すもの。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Reach {
@@ -116,18 +138,11 @@ pub(super) fn every(ctx: &mut Ctx<'_, '_, User>, api: &'static str, asked: (u32,
     // ハンドルは作った順に大きくなるので、小さい順に並べて後ろから取ると新しい順。
     let mut rest = Vec::with_capacity(ctx.dll().windows.len());
     for (hwnd, window) in &ctx.dll().windows {
-        // コンボボックスの開く一覧 (クラス ComboLBox) は Windows では親の無いウィンドウで、列挙に現れる。
-        if let super::Role::Control(super::control::Control { kind: super::control::Kind::ComboBox { .. }, .. }) = window.role {
-            return Err(unsupported(api, User32Case::ComboListWindow));
-        }
-        if !super::family::listed(window.family) {
+        if !listed_top(window, api, User32Case::EnumWithDyingWindow)? {
             continue;
         }
         if window.visible {
             return Err(unsupported(api, User32Case::EnumWithVisible));
-        }
-        if window.life != Life::Alive {
-            return Err(unsupported(api, User32Case::EnumWithDyingWindow));
         }
         rest.push(*hwnd);
     }
@@ -395,14 +410,8 @@ fn find_window(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (class_name, win
     let mut found = None;
     // ハンドルは作った順に大きくなるので、後ろから見ると新しい順。
     for (hwnd, window) in user.windows.iter().rev() {
-        if let super::Role::Control(super::control::Control { kind: super::control::Kind::ComboBox { .. }, .. }) = window.role {
-            return Err(unsupported(find, User32Case::ComboListWindow));
-        }
-        if !super::family::listed(window.family) {
+        if !listed_top(window, find, User32Case::FindWithDyingWindow)? {
             continue;
-        }
-        if window.life != Life::Alive {
-            return Err(unsupported(find, User32Case::FindWithDyingWindow));
         }
         let class_matches = class.matches(user, window);
         let title_matches = match &title {
