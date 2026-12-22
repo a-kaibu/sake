@@ -23,7 +23,7 @@ use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::user32::Hwnd;
-use crate::win::user32::frame::{WS_CAPTION, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_SYSMENU, WS_THICKFRAME, WS_VISIBLE, is_captioned_popup};
+use crate::win::user32::frame::{WS_CAPTION, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_THICKFRAME, WS_VISIBLE, is_captioned_popup};
 use crate::win::user32::menu::{Bar, Item, Menu, Target};
 use crate::end::End;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
@@ -43,6 +43,8 @@ const OVERLAPPED_WINDOW: u32 = WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINI
 
 /// 大きさを変える枠の無い、題名の欄とシステムメニューの重なるウィンドウ (Delphi のフォーム) と、最小化のボタン、最小化と最大化のボタンのあるもの。
 const FORM_WINDOW: u32 = WS_CAPTION | WS_SYSMENU | WS_CLIPSIBLINGS;
+/// 最小化のボタンも無い題名の欄とシステムメニューのポップアップ (Delphi のダイアログの形のフォーム)。
+const DIALOG_FORM: u32 = FORM_WINDOW | WS_POPUP;
 const FORM_WINDOW_MINIMIZE: u32 = FORM_WINDOW | WS_MINIMIZEBOX;
 const FORM_WINDOW_BOXES: u32 = FORM_WINDOW_MINIMIZE | WS_MAXIMIZEBOX;
 
@@ -50,16 +52,16 @@ const FORM_WINDOW_BOXES: u32 = FORM_WINDOW_MINIMIZE | WS_MAXIMIZEBOX;
 ///
 /// 題名の欄のあるポップアップ (隠れたもの guest/delphiapp.golden、WS_VISIBLE で作った見えるもの guest/sysmenuvis.golden) と、WS_OVERLAPPEDWINDOW の
 /// 重なるウィンドウ (guest/sysmenuthick.golden)、題名の欄とシステムメニューの、大きさを変える枠の無い重なるウィンドウ (最小化のボタンか、
-/// 最小化と最大化のボタンはあってもなくても。guest/formsys.golden)。WS_CLIPCHILDREN はあってもなくてもよい。どれも項目は同じ 7 つ。
+/// 最小化と最大化のボタンはあってもなくても。guest/formsys.golden)、題名の欄とシステムメニューだけのポップアップ (guest/wizpop.golden)。WS_CLIPCHILDREN はあってもなくてもよい。どれも項目は同じ 7 つ。
 ///
 /// # 契約
-/// - 後: WS_VISIBLE を除いて [`is_captioned_popup`] か、WS_CLIPCHILDREN の他が WS_OVERLAPPEDWINDOW | WS_CLIPSIBLINGS か、WS_CAPTION | WS_SYSMENU | WS_CLIPSIBLINGS と WS_MINIMIZEBOX (と WS_MAXIMIZEBOX) なら真 @test(sake::guests sysmenuthick::the_default_host_matches_windows) @test(sake::guests sysmenuvis::the_default_host_matches_windows) @test(sake::guests formsys::the_default_host_matches_windows) @kani(user_measured_system_menu_style)
+/// - 後: WS_VISIBLE を除いて [`is_captioned_popup`] か、WS_CLIPCHILDREN の他が WS_OVERLAPPEDWINDOW | WS_CLIPSIBLINGS か、WS_CAPTION | WS_SYSMENU | WS_CLIPSIBLINGS と WS_MINIMIZEBOX (と WS_MAXIMIZEBOX) か、WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_CLIPSIBLINGS なら真 @test(sake::guests wizpop::the_default_host_matches_windows) @test(sake::guests sysmenuthick::the_default_host_matches_windows) @test(sake::guests sysmenuvis::the_default_host_matches_windows) @test(sake::guests formsys::the_default_host_matches_windows) @kani(user_measured_system_menu_style)
 ///
 /// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
 #[flux_rs::spec(fn(u32) -> bool)]
 #[must_use]
 pub const fn has_measured_system_menu(style: u32) -> bool {
-    is_captioned_popup(style & !WS_VISIBLE) || matches!(style & !WS_CLIPCHILDREN, OVERLAPPED_WINDOW | FORM_WINDOW | FORM_WINDOW_MINIMIZE | FORM_WINDOW_BOXES)
+    is_captioned_popup(style & !WS_VISIBLE) || matches!(style & !WS_CLIPCHILDREN, OVERLAPPED_WINDOW | FORM_WINDOW | FORM_WINDOW_MINIMIZE | FORM_WINDOW_BOXES | DIALOG_FORM)
 }
 
 /// 実機のシステムメニューの項目の ID (SC_RESTORE・SC_MOVE・SC_SIZE・SC_MINIMIZE・SC_MAXIMIZE・区切り・SC_CLOSE)。

@@ -1,6 +1,6 @@
 //! スクロールバーの範囲の規則の Kani の検証。
 
-use super::{Range, Ranges, Scroll, Side, Trail};
+use super::{Memory, Range, Ranges, Scroll, Side, Trail};
 use crate::win::cases::User32Case;
 use crate::win::error::WinError;
 
@@ -19,13 +19,17 @@ fn any_range() -> Range {
 
 /// 任意の覚え。
 fn any_scroll() -> Scroll {
-    let ranges = kani::any::<bool>().then(|| Ranges { horizontal: any_range(), vertical: any_range() });
+    let memory = match kani::any::<u8>() {
+        0 => Memory::Absent,
+        1 => Memory::Erased,
+        _ => Memory::Held(Ranges { horizontal: any_range(), vertical: any_range() }),
+    };
     let trail = match kani::any::<u8>() {
         0 => Trail::Clears,
         1 => Trail::Keeps,
         _ => Trail::Disabled,
     };
-    Scroll { ranges, trail }
+    Scroll { memory, trail }
 }
 
 /// バーの引数は 0 が横 (WS_HSCROLL 0x100000)、1 が縦 (WS_VSCROLL 0x200000)、他は拒む。
@@ -78,15 +82,17 @@ fn user_scroll_settles() {
         Side::Horizontal => Side::Vertical,
         Side::Vertical => Side::Horizontal,
     };
-    let rest = scroll.ranges.map_or(Range::DEFAULT, |ranges| ranges.get(other));
+    let rest = scroll.memory.shown().map_or(Range::DEFAULT, |ranges| ranges.get(other));
     if range.movable() || rest.movable() {
-        assert!(settled.scroll.ranges.is_some_and(|ranges| ranges.get(side) == range && ranges.get(other) == rest));
+        assert!(matches!(settled.scroll.memory, Memory::Held(ranges) if ranges.get(side) == range && ranges.get(other) == rest));
         let cleared = scroll.trail == Trail::Clears || (changed && !seen);
         assert!(settled.error == cleared.then_some(WinError::SUCCESS));
     } else {
-        assert!(settled.scroll.ranges == changed.then_some(Ranges::DEFAULT));
+        assert!(settled.scroll.memory == if changed { Memory::Erased } else { Memory::Absent });
         assert!(settled.error == Some(WinError::NO_SCROLLBARS));
     }
+    let once = if range.movable() { 3 } else { 1 };
+    assert!(settled.draws == if scroll.trail == Trail::Clears && (range.movable() || rest.movable()) { 2 * once } else { once });
     assert!((settled.scroll.trail == Trail::Keeps) == (changed || seen) && settled.scroll.trail != Trail::Disabled);
 }
 
@@ -98,30 +104,37 @@ fn user_scroll_disabled() {
     let side = any_side();
     let range = any_range();
     let style: u32 = kani::any();
-    let measured = scroll.ranges.is_some() && scroll.trail == Trail::Keeps && style & 0x0030_0000 == 0 && !range.movable();
+    let measured = scroll.memory == Memory::Erased && scroll.trail == Trail::Keeps && style & 0x0030_0000 == 0 && !range.movable();
     match scroll.disable(side, range, style) {
         Ok(after) => {
             assert!(measured && after.trail == Trail::Disabled);
-            assert!(after.ranges == scroll.ranges.map(|ranges| ranges.with(side, range)));
+            assert!(after.memory.shown() == scroll.memory.shown().map(|ranges| ranges.with(side, range)));
         }
         Err(case) => assert!(!measured && case == User32Case::ScrollDisable),
     }
 }
 
-/// 位置だけの置き換えは、覚えが無ければ拒み、有れば範囲とページともう一方のバーと跡を変えず、位置を範囲に収める。
+/// 位置だけの置き換えは、覚えが無ければ何もせず、捨てた後は拒み、有れば範囲とページともう一方のバーと跡を変えず、位置を範囲に収める。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_scroll_moves() {
     let scroll = any_scroll();
     let side = any_side();
     let pos: i32 = kani::any();
-    let Some(before) = scroll.ranges else {
-        assert!(scroll.moved(side, pos).is_none());
-        return;
+    let before = match scroll.memory {
+        Memory::Held(before) => before,
+        Memory::Absent => {
+            assert!(scroll.moved(side, pos) == Ok(None));
+            return;
+        }
+        Memory::Erased => {
+            assert!(scroll.moved(side, pos) == Err(User32Case::ScrollPositionAfterErase));
+            return;
+        }
     };
-    let Some((after, got)) = scroll.moved(side, pos) else { panic!("収めた範囲の位置は置ける") };
+    let Ok(Some((after, got))) = scroll.moved(side, pos) else { panic!("収めた範囲の位置は置ける") };
     let old = before.get(side);
     assert!(got >= old.min && got <= old.max);
     assert!(after.trail == scroll.trail);
-    assert!(after.ranges == Some(before.with(side, Range { min: old.min, max: old.max, page: old.page, pos: got })));
+    assert!(after.memory == Memory::Held(before.with(side, Range { min: old.min, max: old.max, page: old.page, pos: got })));
 }

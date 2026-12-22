@@ -2833,6 +2833,24 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "wizpop"
+about = "Delphi のダイアログの形のフォーム (WS_EX_DLGMODALFRAME と持ち主) を隠したまま作り、大きさとシステムメニューを変えて壊すゲスト (`guest/wizpop.c`、体験版 c02c の Inno Setup の子)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "wizscroll"
+about = "ダイアログの形の枠 (WS_EX_DLGMODALFRAME) のスクロールバーの範囲を置くたびに届く WM_GETICON と GetScrollPos を、普通の枠と比べるゲスト (`guest/wizscroll.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "shdir"
+about = "フォルダーのアイコンの場所と特別なフォルダーの道筋と、番地に書けるか (`guest/shdir.c`、体験版 c02c の Inno Setup の子)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "scrollbars"
 about = "縦横のスクロールバーの覚えの一生のゲスト (`guest/scrollbars.c`、体験版 c02c の Inno Setup の子): 隠れた重なるウィンドウに 69 通りの順で SetScrollInfo・GetScrollInfo・SetWindowPos を呼び、答え・最後のエラー・様式・届くメッセージを確かめる。"
 golden = true

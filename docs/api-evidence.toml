@@ -1162,6 +1162,12 @@ kani = "interlocked_compared"
 domain = "任意の三つの 32 ビットの語"
 
 [[check]]
+apis = ["kernel32!IsBadWritePtr"]
+clauses = []
+kani = "bad_pointer_span"
+domain = "IsBadWritePtr の範囲を触る前に決まる答え"
+
+[[check]]
 apis = ["kernel32!IsProcessorFeaturePresent"]
 clauses = []
 kani = "processor_feature_rules"
@@ -1640,6 +1646,18 @@ kani = "user_accept_files_style"
 domain = "DragAcceptFiles の拡張様式"
 
 [[check]]
+apis = ["shell32!SHGetFileInfoA"]
+clauses = []
+kani = "shell_file_info_request"
+domain = "SHGetFileInfoA の受ける形とアイコンの番号"
+
+[[check]]
+apis = ["shell32!SHGetFolderPathW"]
+clauses = []
+kani = "shell_folder_answers"
+domain = "SHGetFolderPathW の番号の表"
+
+[[check]]
 apis = ["shell32!SHGetPathFromIDListA", "shell32!SHGetSpecialFolderLocation"]
 clauses = []
 kani = "shell_item_kinds"
@@ -1912,6 +1930,12 @@ kani = "user_child_insets"
 apis = ["user32!CreateWindowExA"]
 clauses = []
 kani = "user_child_rect"
+
+[[check]]
+apis = ["user32!CreateWindowExA"]
+clauses = []
+kani = "user_modal_window"
+domain = "ダイアログの枠のウィンドウの見分け"
 
 [[check]]
 apis = ["user32!CreateWindowExA"]
@@ -2427,7 +2451,7 @@ clauses = []
 kani = "user_child_window_menu"
 
 [[check]]
-apis = ["user32!SetScrollInfo", "user32!GetScrollInfo"]
+apis = ["user32!SetScrollInfo", "user32!GetScrollInfo", "user32!GetScrollPos"]
 clauses = []
 kani = "user_scroll_side"
 domain = "全ての bar"

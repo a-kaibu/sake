@@ -1503,6 +1503,8 @@ sake::guests setmenu::any_working_host_matches_windows
 sake::guests setmenu::the_default_host_matches_windows
 sake::guests setmenuerr::any_working_host_matches_windows
 sake::guests setmenuerr::the_default_host_matches_windows
+sake::guests shdir::any_working_host_matches_windows
+sake::guests shdir::the_default_host_matches_windows
 sake::guests shfolder::any_working_host_matches_windows
 sake::guests shfolder::the_default_host_matches_windows
 sake::guests shmalloc::any_working_host_matches_windows
@@ -1660,6 +1662,10 @@ sake::guests wintext::the_default_host_matches_windows
 sake::guests wizfont_matches_japanese_windows
 sake::guests wizform::any_working_host_matches_windows
 sake::guests wizform::the_default_host_matches_windows
+sake::guests wizpop::any_working_host_matches_windows
+sake::guests wizpop::the_default_host_matches_windows
+sake::guests wizscroll::any_working_host_matches_windows
+sake::guests wizscroll::the_default_host_matches_windows
 sake::guests wiztext_matches_japanese_windows
 sake::guests wndthread::any_working_host_matches_windows
 sake::guests wndthread::the_default_host_matches_windows

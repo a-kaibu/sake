@@ -72,3 +72,19 @@ pub(super) fn launch(ctx: &mut Ctx<'_, '_, Shell32>, file: &[u8], command: Optio
     let (win, env) = ctx.whole();
     crate::win::kernel32::child::shell_launch(&mut Ctx::new(win, env, at), file, command, info, elevated)
 }
+
+/// kernel32 に、ANSI の名前 `name` のものが在るかを見させる (SHGetFileInfoA)。
+///
+/// # 契約
+/// - 拒む: [`crate::win::kernel32::folders::path_error`] の拒むもの
+/// - 後: 在れば `None`、無ければそのエラー @test(sake::guests shdir::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 記憶域の失敗
+///
+/// 篩型で絞らない: 番地はどの値でも (kernel32 に渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, u32) -> Result<Option<crate::win::error::WinError>, End>)]
+pub(super) fn path_error(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, name: u32) -> Result<Option<crate::win::error::WinError>, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    crate::win::kernel32::folders::path_error(&mut Ctx::new(win, env, at), api, name)
+}

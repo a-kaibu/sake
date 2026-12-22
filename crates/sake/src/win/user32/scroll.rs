@@ -1,11 +1,11 @@
-//! ウィンドウの縦横のスクロールバーの範囲: SetScrollInfo・GetScrollInfo。
+//! ウィンドウの縦横のスクロールバーの範囲: SetScrollInfo・GetScrollInfo・GetScrollPos。
 //!
 //! Windows 実機 (guest/scrollbars.golden の 69 通りの台本と guest/wizform.golden、隠れた題名の欄のあるウィンドウ) で測った規則:
 //! - ウィンドウの覚えは、縦横の二つの範囲の組が有るか無いか。範囲を置くと有るになり、もう一方は 0..100・ページ 0・位置 0 で始まる。
 //!   ページは範囲の長さまで、位置は最後のページの頭までに収める。答えは収めた位置。
 //! - ページが範囲に足りない (`page <= max - min`) バーを様式 (WS_HSCROLL・WS_VSCROLL) に現し、足りるバーを消す。様式が変われば枠を
 //!   変える SetWindowPos と同じ列を送る ([`super::menu::set`])。
-//! - 置いた後にどちらの範囲もページに足りれば、覚えを捨てて ERROR_NO_SCROLLBARS。その呼び出しが枠も変えたなら、既定の範囲の組に戻る。
+//! - 置いた後にどちらの範囲もページに足りれば、覚えを捨てて ERROR_NO_SCROLLBARS。その呼び出しが枠も変えたなら、GetScrollInfo だけは既定の範囲の組を答える ([`Memory::Erased`])。
 //! - 他の最後のエラーは [`Trail`]: バーの見えないまま枠を変えなかった呼び出しの次の呼び出しと、最後のバーを消した呼び出しは 0 に
 //!   し、他は変えない。
 //! - 位置だけ (SIF_POS) は、覚えが無ければ 0 と ERROR_NO_SCROLLBARS、有れば位置を収めて置き、最後のエラーは変えない。
@@ -27,13 +27,16 @@ use super::frame::{WS_CAPTION, WS_HSCROLL, WS_VSCROLL};
 use super::seq::{self, Done, Step};
 
 /// スクロールバーの範囲の関数。
-pub static APIS: [Api; 2] = [
+pub static APIS: [Api; 3] = [
     api!(User32, "SetScrollInfo", set_scroll_info),
     api!(User32, "GetScrollInfo", get_scroll_info),
+    api!(User32, "GetScrollPos", get_scroll_pos),
 ];
 
 /// SCROLLINFO の大きさ。
 const SIZE: u32 = 28;
+/// SB_CTL。
+const SB_CTL: u32 = 2;
 /// SIF_POS。
 const SIF_POS: u32 = 0x04;
 /// SIF_ALL (SIF_RANGE | SIF_PAGE | SIF_POS | SIF_TRACKPOS)。
@@ -181,10 +184,41 @@ pub(super) enum Trail {
     Disabled,
 }
 
+/// 範囲の組の覚え。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum Memory {
+    /// 無い。
+    #[default]
+    Absent,
+    /// 最後のバーを消して捨てた。GetScrollPos は無いと答え、GetScrollInfo だけが既定の組を答える (guest/wizscroll.golden の h.fit3 と
+    /// guest/scrollbars.golden の VHvhq)。
+    Erased,
+    /// 有る。
+    Held(Ranges),
+}
+
+impl Memory {
+    /// 次に範囲を置くときと GetScrollInfo の見る組。
+    ///
+    /// # 契約
+    /// - 拒む: 無ければ `None`
+    /// - 後: 有ればその組、捨てた後なら既定の組 @kani(user_scroll_settles)
+    ///
+    /// 篩型で絞らない: 組はどれでも (選ぶだけ)
+    #[flux_rs::spec(fn(Self) -> Option<Ranges>)]
+    const fn shown(self) -> Option<Ranges> {
+        match self {
+            Memory::Absent => None,
+            Memory::Erased => Some(Ranges::DEFAULT),
+            Memory::Held(ranges) => Some(ranges),
+        }
+    }
+}
+
 /// ウィンドウのスクロールバーの覚え。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Scroll {
-    ranges: Option<Ranges>,
+    memory: Memory,
     trail: Trail,
 }
 
@@ -197,6 +231,8 @@ pub(super) struct Settled {
     style: u32,
     /// 最後のエラー (`None` は変えない)。
     error: Option<WinError>,
+    /// 枠を変えた後に題名の欄を描き直す数 (描き直すたびにアイコンを尋ねるウィンドウ [`super::frame::modal_window`] が見せる)。
+    draws: usize,
 }
 
 impl Scroll {
@@ -204,7 +240,7 @@ impl Scroll {
     ///
     /// # 契約
     /// - 拒む: SIF_DISABLENOSCROLL で置いた後なら、その場合
-    /// - 後: `range` を動かせれば `side` の様式のビットを立て、動かせなければ落とす。どちらのバーも動かせなくなれば ERROR_NO_SCROLLBARS で、様式が変わったなら既定の組、変わらなければ覚え無し。他は、前の跡が [`Trail::Clears`] か、最後のバーを消したなら最後のエラーは 0、そうでなければ変えない。跡は、様式が変わったかバーが見えれば [`Trail::Keeps`]、他は [`Trail::Clears`] @kani(user_scroll_settles) @test(sake::guests scrollbars::the_default_host_matches_windows)
+    /// - 後: `range` を動かせれば `side` の様式のビットを立て、動かせなければ落とす。どちらのバーも動かせなくなれば ERROR_NO_SCROLLBARS で、様式が変わったなら覚えを捨てた後 ([`Memory::Erased`])、変わらなければ覚え無し。他は、前の跡が [`Trail::Clears`] か、最後のバーを消したなら最後のエラーは 0、そうでなければ変えない。跡は、様式が変わったかバーが見えれば [`Trail::Keeps`]、他は [`Trail::Clears`]。題名の欄は、`range` を動かせれば 3 度、動かせなければ 1 度描き直し、前の跡が [`Trail::Clears`] で覚えが残ればその倍 (guest/wizscroll.golden) @kani(user_scroll_settles) @test(sake::guests scrollbars::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 様式はどのビットでも (二つのビットを替えるだけ)
     #[flux_rs::spec(fn(Self, Side, Range, u32) -> Result<Settled, User32Case>)]
@@ -215,7 +251,7 @@ impl Scroll {
             Trail::Keeps => false,
             Trail::Disabled => return Err(User32Case::ScrollAfterDisable),
         };
-        let before = match self.ranges {
+        let before = match self.memory.shown() {
             Some(ranges) => ranges,
             None => Ranges::DEFAULT,
         };
@@ -231,26 +267,32 @@ impl Scroll {
         } else {
             None
         };
-        let ranges = match (kept, changed) {
-            (true, _) => Some(ranges),
-            (false, true) => Some(Ranges::DEFAULT),
-            (false, false) => None,
+        let memory = match (kept, changed) {
+            (true, _) => Memory::Held(ranges),
+            (false, true) => Memory::Erased,
+            (false, false) => Memory::Absent,
+        };
+        let draws = match (range.movable(), clears && kept) {
+            (true, true) => 6,
+            (true, false) => 3,
+            (false, true) => 2,
+            (false, false) => 1,
         };
         let trail = if changed || seen { Trail::Keeps } else { Trail::Clears };
-        Ok(Settled { scroll: Scroll { ranges, trail }, style: after, error })
+        Ok(Settled { scroll: Scroll { memory, trail }, style: after, error, draws })
     }
 
     /// `side` に、収めた範囲 `range` を SIF_ALL | SIF_DISABLENOSCROLL で置いた後の覚え。`style` は今の様式。
     ///
     /// # 契約
-    /// - 拒む: 測った形 (覚えが有り、跡が [`Trail::Keeps`] で、どちらのバーも見えず、`range` を動かせない) でなければ、その場合
-    /// - 後: `side` の範囲だけを替え、跡は [`Trail::Disabled`] @kani(user_scroll_disabled) @test(sake::guests wizform::the_default_host_matches_windows)
+    /// - 拒む: 測った形 (覚えを捨てた後で、跡が [`Trail::Keeps`] で、どちらのバーも見えず、`range` を動かせない) でなければ、その場合
+    /// - 後: 既定の組の `side` の範囲だけを替えた組を覚え、跡は [`Trail::Disabled`] @kani(user_scroll_disabled) @test(sake::guests wizform::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
     #[flux_rs::spec(fn(Self, Side, Range, u32) -> Result<Scroll, User32Case>)]
     const fn disable(self, side: Side, range: Range, style: u32) -> Result<Scroll, User32Case> {
-        match (self.ranges, self.trail) {
-            (Some(ranges), Trail::Keeps) if style & (WS_HSCROLL | WS_VSCROLL) == 0 && !range.movable() => Ok(Scroll { ranges: Some(ranges.with(side, range)), trail: Trail::Disabled }),
+        match (self.memory, self.trail) {
+            (Memory::Erased, Trail::Keeps) if style & (WS_HSCROLL | WS_VSCROLL) == 0 && !range.movable() => Ok(Scroll { memory: Memory::Held(Ranges::DEFAULT.with(side, range)), trail: Trail::Disabled }),
             _ => Err(User32Case::ScrollDisable),
         }
     }
@@ -258,22 +300,26 @@ impl Scroll {
     /// `side` の位置だけを `pos` にした覚えと、収めた位置。
     ///
     /// # 契約
-    /// - 拒む: 覚えが無ければ `None`
-    /// - 後: `side` の位置を収めて置いた覚え (跡は変えない) と、その位置 @kani(user_scroll_moves) @test(sake::guests scrollbars::the_default_host_matches_windows)
+    /// - 拒む: 覚えを捨てた後 ([`Memory::Erased`]。Windows で測っていない) なら、その場合
+    /// - 後: 覚えが無ければ `None`。有れば `side` の位置を収めて置いた覚え (跡は変えない) と、その位置 @kani(user_scroll_moves) @test(sake::guests scrollbars::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも (範囲に収める)
-    #[flux_rs::spec(fn(Self, Side, i32) -> Option<(Scroll, i32)>)]
-    const fn moved(self, side: Side, pos: i32) -> Option<(Scroll, i32)> {
-        let Some(ranges) = self.ranges else { return None };
+    #[flux_rs::spec(fn(Self, Side, i32) -> Result<Option<(Scroll, i32)>, User32Case>)]
+    const fn moved(self, side: Side, pos: i32) -> Result<Option<(Scroll, i32)>, User32Case> {
+        let ranges = match self.memory {
+            Memory::Absent => return Ok(None),
+            Memory::Erased => return Err(User32Case::ScrollPositionAfterErase),
+            Memory::Held(ranges) => ranges,
+        };
         let old = ranges.get(side);
-        let Some(range) = (Range { min: old.min, max: old.max, page: old.page, pos }).fitted() else { return None };
-        Some((Scroll { ranges: Some(ranges.with(side, range)), trail: self.trail }, range.pos))
+        let Some(range) = (Range { min: old.min, max: old.max, page: old.page, pos }).fitted() else { return Ok(None) };
+        Ok(Some((Scroll { memory: Memory::Held(ranges.with(side, range)), trail: self.trail }, range.pos)))
     }
 }
 
 /// # 契約
-/// - 拒む: SB_HORZ・SB_VERT 以外のバー、大きさが 28 でない SCROLLINFO、SIF_ALL (と SIF_DISABLENOSCROLL) と SIF_POS 以外の mask、描き直しを求めない呼び出し、別のスレッドの・見える・メニューのある・題名の欄の無い・枠を測っていないウィンドウ、最大が最小より小さいか長さが 31 ビットに収まらない範囲、測っていない SIF_DISABLENOSCROLL なら `End`
-/// - 後: 無いウィンドウは 0 と ERROR_INVALID_WINDOW_HANDLE。SCROLLINFO に触れられなければ access violation。他は範囲か位置を覚え ([`Scroll::settle`]・[`Scroll::disable`]・[`Scroll::moved`])、様式が変われば枠を変える列を送り、まだならアイコンを尋ね、収めた位置を返す @test(sake::guests scrollbars::the_default_host_matches_windows) @test(sake::guests wizform::the_default_host_matches_windows)
+/// - 拒む: SB_HORZ・SB_VERT 以外のバー、大きさが 28 でない SCROLLINFO、SIF_ALL (と SIF_DISABLENOSCROLL) と SIF_POS 以外の mask、ダイアログの枠のウィンドウ ([`super::frame::modal_window`]) の SIF_ALL 以外の mask、描き直しを求めない呼び出し、別のスレッドの・見える・メニューのある・題名の欄の無い・枠を測っていないウィンドウ、最大が最小より小さいか長さが 31 ビットに収まらない範囲、測っていない SIF_DISABLENOSCROLL なら `End`
+/// - 後: 無いウィンドウは 0 と ERROR_INVALID_WINDOW_HANDLE。SCROLLINFO に触れられなければ access violation。他は範囲か位置を覚え ([`Scroll::settle`]・[`Scroll::disable`]・[`Scroll::moved`])、様式が変われば枠を変える列を送り、まだならアイコンを尋ね (ダイアログの枠のウィンドウは描き直す数だけ)、収めた位置を返す @test(sake::guests scrollbars::the_default_host_matches_windows) @test(sake::guests wizform::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 範囲と様式を覚えた後で列を始める途中で止まる
 ///
@@ -292,14 +338,15 @@ fn set_scroll_info(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, info, redraw): (u32,
         Ok(words) => words,
         Err(reply) => return Ok(reply),
     };
-    if size != SIZE || redraw == 0 {
+    let window = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?;
+    // ダイアログの枠のウィンドウは SIF_ALL だけを測った (guest/wizscroll.golden)。
+    if size != SIZE || redraw == 0 || mask != SIF_ALL && super::frame::modal_window(window.style & !(WS_HSCROLL | WS_VSCROLL), window.ex_style) {
         return Err(unsupported(API, User32Case::ScrollOtherCall));
     }
     let handle = Hwnd(hwnd);
-    let window = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?;
     let (scroll, style) = (remembered(window), window.style);
     if mask == SIF_POS {
-        let Some((moved, pos)) = scroll.moved(side, pos.cast_signed()) else { return ctx.fail(WinError::NO_SCROLLBARS, 0) };
+        let Some((moved, pos)) = scroll.moved(side, pos.cast_signed()).map_err(|case| unsupported(API, case))? else { return ctx.fail(WinError::NO_SCROLLBARS, 0) };
         remember(ctx, handle, moved, style)?;
         return Ok(Reply::Return(pos.cast_unsigned()));
     }
@@ -307,16 +354,20 @@ fn set_scroll_info(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, info, redraw): (u32,
     let range = given.fitted().ok_or(unsupported(API, User32Case::ScrollReversedRange))?;
     let settled = match mask {
         SIF_ALL => scroll.settle(side, range, style),
-        SIF_ALL_DISABLE => scroll.disable(side, range, style).map(|scroll| Settled { scroll, style, error: None }),
+        SIF_ALL_DISABLE => scroll.disable(side, range, style).map(|scroll| Settled { scroll, style, error: None, draws: 1 }),
         _ => return Err(unsupported(API, User32Case::ScrollOtherCall)),
     }
     .map_err(|case| unsupported(API, case))?;
     remember(ctx, handle, settled.scroll, settled.style)?;
-    let mut steps = if settled.style == style { Vec::new() } else { super::menu::set::frame_steps(ctx, handle, super::menu::set::MENU_REFRAME)? };
+    let mut steps = if settled.style == style { Vec::new() } else {
+        let mut steps = super::menu::set::frame_steps(ctx, handle, super::menu::set::MENU_REFRAME)?;
+        steps.push(Step::AskIcons(handle));
+        steps
+    };
     if let Some(error) = settled.error {
         steps.push(Step::Error(error));
     }
-    steps.push(Step::AskIcons(handle));
+    steps.extend(core::iter::repeat_n(Step::AskIcons(handle), settled.draws));
     seq::run(ctx, at.thread, steps, Done::Value(range.pos.cast_unsigned()))
 }
 
@@ -367,11 +418,31 @@ fn get_scroll_info(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, info): (u32, u32, u3
     if words != [SIZE, SIF_ALL] {
         return Err(unsupported(API, User32Case::ScrollOtherCall));
     }
-    let Some(ranges) = scroll.ranges else { return ctx.fail(WinError::NO_SCROLLBARS, FALSE) };
+    let Some(ranges) = scroll.memory.shown() else { return ctx.fail(WinError::NO_SCROLLBARS, FALSE) };
     let Range { min, max, page, pos } = ranges.get(side);
     let bytes = crate::guest::le_bytes(&[SIZE, SIF_ALL, min.cast_unsigned(), max.cast_unsigned(), page, pos.cast_unsigned(), pos.cast_unsigned()]);
     Ok(match ctx.write_or_raise(Va::new(info), &bytes)? {
         Ok(()) => Reply::Return(TRUE),
         Err(reply) => reply,
     })
+}
+
+/// # 契約
+/// - 拒む: SB_CTL (Windows で測っていない) なら `End`
+/// - 後: 無いウィンドウは 0 と ERROR_INVALID_WINDOW_HANDLE、無いバーは 0 と ERROR_INVALID_PARAMETER (guest/wizscroll.golden)、覚えが無いか捨てた後なら 0 と ERROR_NO_SCROLLBARS。有れば位置を返し、最後のエラーは変えない @test(sake::guests wizpop::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
+fn get_scroll_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar): (u32, u32)) -> Result<Reply, End> {
+    if bar == SB_CTL {
+        return Err(unsupported("GetScrollPos", User32Case::ScrollOtherBar));
+    }
+    let Some(window) = ctx.dll().window(hwnd) else { return ctx.fail(WinError::INVALID_WINDOW_HANDLE, 0) };
+    let Some(side) = Side::of(bar) else { return ctx.fail(WinError::INVALID_PARAMETER, 0) };
+    match remembered(window).memory {
+        Memory::Held(ranges) => Ok(Reply::Return(ranges.get(side).pos.cast_unsigned())),
+        Memory::Erased | Memory::Absent => ctx.fail(WinError::NO_SCROLLBARS, 0),
+    }
 }

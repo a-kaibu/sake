@@ -368,7 +368,7 @@ pub fn insets(api: &'static str, style: u32, ex_style: u32, menu: bool) -> Resul
     if style & !KNOWN_STYLES != 0 {
         return Err(unsupported(api, User32Case::UnmeasuredStyleFrame));
     }
-    if ex_style & !(WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE | FRAME_NEUTRAL_EX) != 0 && !tool_window(style, ex_style) {
+    if ex_style & !(WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE | FRAME_NEUTRAL_EX) != 0 && !tool_window(style, ex_style) && !modal_window(style, ex_style) {
         return Err(unsupported(api, User32Case::UnmeasuredExtendedStyleFrame));
     }
     let edges = style & WS_CAPTION;
@@ -747,7 +747,7 @@ pub struct Placement {
 /// CreateWindowExA の様式 `style`・`ex_style` と位置・大きさ `[x, y, cx, cy]` から決めるもの。
 ///
 /// # 契約
-/// - 拒む: 隠れたポップアップ ([`popup_frame`] の受ける様式) と [`visible_popup_measured`] の見えるポップアップと、題名の欄のある隠れた重なるウィンドウ以外の様式、重なるウィンドウの [`FRAME_NEUTRAL_EX`] と [`tool_window`] 以外の拡張の様式、四つの全てでないポップアップの CW_USEDEFAULT、重なるウィンドウの位置の片方だけか大きさの CW_USEDEFAULT は `End`
+/// - 拒む: 隠れたポップアップ ([`popup_frame`] の受ける様式) と [`visible_popup_measured`] の見えるポップアップと、題名の欄のある隠れた重なるウィンドウ以外の様式、重なるウィンドウの [`FRAME_NEUTRAL_EX`]・[`tool_window`]・[`modal_window`] 以外の拡張の様式、四つの全てでないポップアップの CW_USEDEFAULT、重なるウィンドウの位置の片方だけか大きさの CW_USEDEFAULT は `End`
 /// - 後: ポップアップは WS_CLIPSIBLINGS を足し、拡張の様式と WM_GETMINMAXINFO を送るかは [`popup_frame`]。長方形はそのままで、四つとも CW_USEDEFAULT なら左上 (0, 0) と大きさ 0 @test(sake::guests popdefault::the_default_host_matches_windows)。WS_VISIBLE は様式から除いて `visible` にする @test(sake::guests createvis::the_default_host_matches_windows)。重なるウィンドウは WS_CLIPSIBLINGS と WS_EX_WINDOWEDGE を足し (渡した拡張の様式は残す。guest/exbits.golden)、CW_USEDEFAULT の位置を決まった位置にして WM_GETMINMAXINFO を送る @test(the_frame_scenario_translated_matches_windows)
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
 ///
@@ -757,7 +757,7 @@ pub fn placement(style: u32, ex_style: u32, [x, y, cx, cy]: [u32; 4]) -> Result<
     const API: &str = "CreateWindowExA";
     let overlapped = style & WS_POPUP == 0;
     // 重なるウィンドウの枠に関わらない拡張の様式だけを測った (guest/exbits.golden)。
-    if (ex_style & !FRAME_NEUTRAL_EX != 0 && !tool_window(style, ex_style)) || (ex_style != 0 && !overlapped) {
+    if overlapped && ex_style & !FRAME_NEUTRAL_EX != 0 && !tool_window(style, ex_style) && !modal_window(style, ex_style) {
         return Err(unsupported(API, User32Case::ExtendedStyle));
     }
     let (style, ex_style, (left, top), (cx, cy)) = if overlapped {
@@ -781,7 +781,7 @@ pub fn placement(style: u32, ex_style: u32, [x, y, cx, cy]: [u32; 4]) -> Result<
         // TApplication、guest/createvis.golden: 作る列の後に ShowWindow(SW_SHOW) と同じ列を送る)。
         let visible = style & WS_VISIBLE != 0;
         let style = style & !WS_VISIBLE;
-        let Some((ex_style, min_max)) = popup_frame(style) else { return Err(unsupported(API, User32Case::OtherThanHiddenPopup)) };
+        let (ex_style, min_max) = popup_frame(style, ex_style).map_err(|case| unsupported(API, case))?;
         let (origin, size) = popup_default([x, y, cx, cy]).ok_or(unsupported(API, User32Case::PopupDefaultPosition))?;
         if visible && !visible_popup_measured(style, size) {
             return Err(unsupported(API, User32Case::UnmeasuredVisiblePopup));
@@ -791,26 +791,6 @@ pub fn placement(style: u32, ex_style: u32, [x, y, cx, cy]: [u32; 4]) -> Result<
     };
     let rect = Rect { left, top, right: left.saturating_add(cx.cast_signed()), bottom: top.saturating_add(cy.cast_signed()) };
     Ok(Placement { style, ex_style, rect, overlapped, min_max: true, visible: false })
-}
-
-/// ポップアップの様式 `style` の拡張の様式と、WM_GETMINMAXINFO を送るか。
-///
-/// # 契約
-/// - 拒む: WS_POPUP・WS_CLIPCHILDREN・WS_CLIPSIBLINGS の他が、枠の無いもの、題名の欄・システムメニュー・最小化のボタン、それに最大化のボタンか大きさを変える枠 (か両方) を足したもの以外 (Windows で測っていない) なら `None`
-/// - 後: 枠の無いものは (0, 偽)。題名の欄のあるものは WS_EX_WINDOWEDGE と、大きさを変える枠があるときだけ真 (guest/popsized.golden の maximizable・captioned・thick・plain) @test(sake::guests popsized::the_default_host_matches_windows) @kani(user_popup_frame)
-///
-/// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
-#[flux_rs::spec(fn(u32) -> Option<(u32, bool)>)]
-#[must_use]
-pub const fn popup_frame(style: u32) -> Option<(u32, bool)> {
-    let body = style & !(WS_POPUP | WS_CLIPCHILDREN | WS_CLIPSIBLINGS);
-    if body == 0 {
-        return Some((0, false));
-    }
-    if body & !(WS_MAXIMIZEBOX | WS_THICKFRAME) == CAPTIONED_POPUP_BODY {
-        return Some((WS_EX_WINDOWEDGE, body & WS_THICKFRAME != 0));
-    }
-    None
 }
 
 /// ポップアップの位置と大きさ `[x, y, cx, cy]` の、CW_USEDEFAULT を除いた左上と大きさ。
@@ -867,7 +847,7 @@ pub fn track(rect: Rect, info: &[u8]) -> Option<Rect> {
 pub mod dialog;
 pub(super) mod bars;
 mod tool;
-pub use self::tool::tool_window;
+pub use self::tool::{modal_window, popup_frame, tool_window};
 mod styles;
 pub use self::styles::{overlapped_style, visible_popup_measured};
 

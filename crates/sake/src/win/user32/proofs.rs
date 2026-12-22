@@ -415,7 +415,7 @@ fn user_changing_sizes() {
     assert_eq!(crate::win::user32::defproc::changing_sizes(flags, style), expected);
 }
 
-/// MoveWindow の測った形: 隠れた、題名の欄があり WS_POPUP も WS_CHILD も無い、描き直しを求める形だけを通す。任意の様式。
+/// MoveWindow の測った形: 隠れた、題名の欄があり WS_CHILD の無い (WS_POPUP があれば大きさを変える枠も無い)、描き直しを求める形だけを通す。任意の様式。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_move_window_case() {
@@ -424,7 +424,7 @@ fn user_move_window_case() {
     let style: u32 = kani::any();
     let repaint: bool = kani::any();
     let result = crate::win::user32::place::move_window_case(visible, style, repaint);
-    let measured = !visible && style & 0x00C0_0000 == 0x00C0_0000 && style & 0xC000_0000 == 0 && repaint;
+    let measured = !visible && style & 0x00C0_0000 == 0x00C0_0000 && style & 0x4000_0000 == 0 && style & 0x8004_0000 != 0x8004_0000 && repaint;
     assert_eq!(result.is_ok(), measured);
     if visible {
         assert_eq!(result, Err(User32Case::MoveVisibleWindow));

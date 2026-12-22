@@ -14,6 +14,7 @@ attributes_keep_only_settable_bits	1	任意の 32 ビットの属性の値と前
 attributes_show_normal_only_alone	1	任意の 32 ビットの属性の値
 autocomplete_refusals	1	autocomplete::unattached: 任意の旗、Edit か、COM の全ての組。確かめる順
 averages_round_half_up	1	全ての四つの画素
+bad_pointer_span	1	全ての番地と大きさ
 bit_scan_finds_a_set_bit	1	全ての幅、全ての値、両方の向き
 calendar_request_rules	4	全ての u32 の呼び戻し・地域・暦・種類と二つのコードページ
 calendar_text_ascii	3	1252 の ASCII 一文字の文字列
@@ -280,6 +281,8 @@ shell_execute_command	8	2 バイトの名前と引数の全て
 shell_execute_file	9	8 バイトまでの全ての名前
 shell_execute_shape	2	15 欄の全ての値
 shell_execute_verb	7	NULL と 5 バイトまでの全ての動詞
+shell_file_info_request	1	全ての属性と旗と、名前が空か
+shell_folder_answers	1	全ての番号と旗
 shell_item_kinds	5	sake の ITEMIDLIST の項目の種類と足し方
 shifts_never_panic_and_stay_in_width	1	全ての種類、全ての幅、全ての値、全ての回数、全てのフラグ
 shifts_write_carry_and_overflow_when_the_count_is_not_zero	1	全ての種類、全ての幅、全ての値、全ての回数、全てのフラグ
@@ -383,6 +386,7 @@ user_message_filter_outcome	1	メッセージと指定の全ての値と三つ�
 user_metric_wide_history_scope	1	二つの準備それぞれの全5状態。LoadStringW の観測の合成、不明の保持、共有APIへの投影と GetSystemMetrics の番号別の範囲。Windows 自体の振る舞いは縦断試験。
 user_metrics_control_created	1	子の準備の全3種と、二つの準備の全5状態・ダイアログの準備の両方。済ませる準備だけが済みになること。どの子が済ませるかは縦断試験
 user_metrics_first_dialog	1	二つの準備の全5状態と、ダイアログの準備・riched32 の読み込みのそれぞれ両方。どちらも済んでいない最初の一度だけ真で、GetSystemMetrics の準備を変えないこと。Windows 自体の振る舞いは縦断試験
+user_modal_window	1	任意の様式と拡張の様式
 user_monitor_overlap	1	任意の i32 の点・矩形と仮想の単一画面 1024×768。画面内の点、交差領域、空の矩形を左上の点として検索する規則。旗・窓の検索・呼び返し・ゲストメモリを除く
 user_mouse_aim	1	任意の二つのハンドルの有無と値、ボタン、子の上か否か
 user_move_window_case	1	u32 の全ての様式と真偽
@@ -394,7 +398,7 @@ user_overlapped_style	1	u32 の全ての様式
 user_paint_erase_left	1	WM_PAINT の手続きの後の見え方・消去・更新の領域の全ての組
 user_pointed_cursor	1	任意のクラスのカーソル・当たった場所
 user_popup_default_placement	5	全ての位置と大きさの 4 語
-user_popup_frame	1	u32 の全ての様式
+user_popup_frame	1	全ての様式と拡張の様式
 user_posting	1	任意の番号・wParam・lParam・宛先と二つの設定
 user_progress_clamp_in_range	1	任意の i32 の位置と下端・上端。収めた値が範囲の中 (逆さなら下端)。メッセージの処理を除く
 user_rect_byte_order	6	任意の i32 の四辺を RECT の 16 バイトへ変換する順序と逆変換を 128 ビットの値と照合。呼出し側の構造体の配置やゲストメモリを除く

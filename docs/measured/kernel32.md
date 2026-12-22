@@ -107,6 +107,10 @@
 - 旗の上の 3 ビット (0xE0000000) のどれか、または NO_DEBUG_INFO と FORCE_DEBUG_INFO (0x10000000) の両方は FALSE と
   ERROR_INVALID_PARAMETER。下の 24 ビットの旗は無視する。FORCE_DEBUG_INFO は DebugInfo に ntdll の中を指す番地を置く (sake は Unsupported)。
 
+## IsBadWritePtr (guest/shdir.golden、808、2026-12-22、体験版 c02c)
+
+- 大きさ 0 は NULL でもコードのページでも FALSE。NULL、番地の終わりを越える範囲、コードのページ、確定していないページを含む範囲は TRUE。中身も最後のエラーも変えない。
+
 ## IsProcessorFeaturePresent (cpufeature.golden)
 
 - 21 (VIRT_FIRMWARE_ENABLED) は実行機で 0 と 1 に分かれ、CPUID の VMX のビットとも揃わない。sake は 808 と同じ 0

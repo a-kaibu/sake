@@ -193,6 +193,15 @@
   いれば、初めてのダイアログでもしない。
 - SM_CXSIZE の準備を済ませるのは、棒か、WS_VSCROLL のある Edit・ComboBox を作るときだけ (どのダイアログでもではない)。
 
+## ダイアログの枠 (WS_EX_DLGMODALFRAME) の隠れたウィンドウ (guest/wizpop.golden・wizscroll.golden、808、2026-12-22、体験版 c02c)
+
+- 枠の幅は題名の欄のあるウィンドウと同じ。拡張の様式には WS_EX_WINDOWEDGE が足される (0x001 も 0x101 も 0x101)。題名の欄だけ・題名の欄とシステムメニューだけのポップアップも同じ枠で、WM_GETMINMAXINFO は来ない (重なるウィンドウには来る)。
+- 題名の欄のアイコン (WM_GETICON の 2・0・1) を、普通の枠はウィンドウごとに一度だけ尋ねるが、ダイアログの枠は枠を描き直すたびに尋ねる。0 でない答えを受けた後 (アイコンを置いたウィンドウ) は、普通の枠と同じく尋ねない。
+- SetScrollInfo (SIF_ALL) の描き直しの数: 様式が変われば枠の変化の後に 1 度 (最後のエラーを書く前)、その後に、範囲を動かせれば 3 度、動かせなければ 1 度。前の跡が最後のエラーを 0 にする側で、覚えが残るなら後の数は倍 (6 度・2 度)。
+- GetScrollPos: 範囲を置いた後は位置で、最後のエラーは変えない。範囲が無ければ 0 と 0x5A7。枠を変えて最後のバーを消した直後は、GetScrollInfo は既定の範囲 (0..100) を答えるのに GetScrollPos は 0 と 0x5A7。壊したウィンドウと NULL は 0x578、番号 7 のバーは 0x57。
+- 位置だけの SetWindowPos (0x14): WM_NCCALCSIZE は来ず、WM_WINDOWPOSCHANGED の旗は 0x081D、その既定の処理が WM_MOVE だけを送り、アイコンを尋ねる。大きさだけは 0x101E と WM_SIZE。同じ長方形は WM_WINDOWPOSCHANGING だけ。
+- 隠れたウィンドウの InvalidateRect は TRUE で、最後のエラーもメッセージも更新の領域も変えない。
+
 ## デスクトップのウィンドウの DC (guest/deskdc.golden、808、2026-12-20)
 
 - GetDC(GetDesktopWindow()) は画面の DC (GetDeviceCaps の PLANES 1、TECHNOLOGY DT_RASDISPLAY) を返す。ReleaseDC(デスクトップ, DC) は 1、同じ DC をもう一度返すと 0。ReleaseDC(NULL, デスクトップの DC) も 1。どれも最後のエラーを変えない。BITSPIXEL は画面の色の深さ (808 は 32)。

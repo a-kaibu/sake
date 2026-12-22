@@ -443,8 +443,8 @@ pub(super) fn end_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, paint): (u32, u32)) 
 }
 
 /// # 契約
-/// - 拒む: 呼んだスレッドのでない、隠れた親の無い、または見える子のあるウィンドウなら `End`
-/// - 後: ウィンドウが NULL なら何もせずに TRUE (Windows 実機 guest/invalall.golden: 呼んだプロセスのウィンドウには何も届かず、更新の領域も変わらない)。動画を映すウィンドウは何も変えず TRUE @test(sake::guests mcivideo::the_default_host_matches_windows)。見えない子は何もせず TRUE @test(sake::guests ownedtool::the_default_host_matches_windows)。他は矩形 (0 ならクライアントの全体) をクライアントに切り詰めて更新の領域に足し、`erase` で空でなければ消去を求める。矩形を読めなければ access violation @test(sake::guests invalall::the_default_host_matches_windows)
+/// - 拒む: 呼んだスレッドのでないか、見える子のあるウィンドウなら `End`
+/// - 後: ウィンドウが NULL なら何もせずに TRUE (Windows 実機 guest/invalall.golden: 呼んだプロセスのウィンドウには何も届かず、更新の領域も変わらない)。動画を映すウィンドウは何も変えず TRUE @test(sake::guests mcivideo::the_default_host_matches_windows)。見えないウィンドウは何もせず TRUE @test(sake::guests ownedtool::the_default_host_matches_windows)。他は矩形 (0 ならクライアントの全体) をクライアントに切り詰めて更新の領域に足し、`erase` で空でなければ消去を求める。矩形を読めなければ access violation @test(sake::guests invalall::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 矩形を読むために借りた後で止まる。ゲストの状態は変えない
 ///
@@ -473,10 +473,9 @@ pub(super) fn invalidate_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect, erase): 
     let children_shown = super::family::descendants(ctx.dll(), Hwnd(hwnd)).into_iter().any(|child| super::family::shown(ctx.dll(), child));
     let shown = super::family::shown(ctx.dll(), Hwnd(hwnd));
     let window = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)).ok_or(state("ウィンドウが無い"))?;
-    let child = !super::family::listed(window.family);
     if !shown {
-        // 見えない子は更新の領域を持たない (Windows 実機 guest/ownedtool.golden の invalidate: TRUE を返し、WM_PAINT は来ない)。
-        return if child { Ok(Reply::Return(TRUE)) } else { Err(unsupported(API, User32Case::HiddenWindow)) };
+        // 見えないウィンドウは更新の領域を持たない (Windows 実機 guest/ownedtool.golden の invalidate: TRUE を返し、WM_PAINT は来ない)。
+        return Ok(Reply::Return(TRUE));
     }
     if children_shown {
         return Err(unsupported(API, User32Case::InvalidateParentOfChildren));

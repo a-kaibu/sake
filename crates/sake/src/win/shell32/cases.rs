@@ -4,20 +4,25 @@ cases! {
     /// shell32 の、扱わない使い方。
     Shell32Case, Shell32 {
         CreateFlag = "作る指定",
-        ForeignItemList = "sake が作っていない ITEMIDLIST",
         DragNoWindow = "ウィンドウでないハンドルへの DragAcceptFiles (Windows で測っていない)",
+        FolderToken = "SHGetFolderPathW に渡したアクセス トークン (Windows で測っていない)",
+        ForeignItemList = "sake が作っていない ITEMIDLIST",
         HeapExhausted = "ITEMIDLIST のブロックを取れないヒープ",
         MissingWithoutVerb = "動詞 NULL で無いファイルを起こす ShellExecuteExA (Windows で測っていない)",
         UnmeasuredExecute = "測った形 (cbSize 60、fMask 0x800540、hwnd・ディレクトリ・クラス・ITEMIDLIST なし、nShow 1) でない SHELLEXECUTEINFOA",
         UnmeasuredFile = "ドライブから書いた .exe でない名前か、引数の無い ShellExecuteExA (Windows で測っていない)",
-        UnmeasuredVerb = "NULL でも runas でもない ShellExecuteExA の動詞 (Windows で測っていない)",
-        UnmeasuredFolder = "測った CSIDL_PERSONAL・CSIDL_APPDATA でないフォルダー",
+        UnmeasuredFileInfo = "測った形 (ディレクトリの属性と SHGFI_ICONLOCATION) でない SHGetFileInfoA",
+        UnmeasuredFolder = "測っていないフォルダー",
+        UnmeasuredFolderFlags = "測っていない旗の SHGetFolderPathW",
         UnmeasuredLocationFolder = "測った CSIDL_PERSONAL・CSIDL_APPDATA・CSIDL_LOCAL_APPDATA と測った知らない番号 0x7F でないフォルダー",
+        UnmeasuredVerb = "NULL でも runas でもない ShellExecuteExA の動詞 (Windows で測っていない)",
         UnreadableExecuteInfo = "読めない SHELLEXECUTEINFOA",
         UnreadableExecuteText = "読めないか 32767 バイトを超える ShellExecuteExA の文字列",
+        UnreadableFileInfoName = "読めないか 260 バイト以上の SHGetFileInfoA の名前",
         UnreadableItemList = "読めない ITEMIDLIST",
         UnwritableBuffer = "書けない入れ物",
         UnwritableExecuteInfo = "書けない SHELLEXECUTEINFOA",
+        UnwritableFileInfo = "書けない SHFILEINFOA",
         UnwritableOut = "書けない出力先",
     }
 }

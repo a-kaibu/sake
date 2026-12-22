@@ -6,6 +6,12 @@
 - 様式が変わらなくても WM_STYLECHANGING と WM_STYLECHANGED を送る。wParam は GWL_EXSTYLE (0xffffffec)、STYLESTRUCT は前と後の拡張様式。
 - 最後のエラーは変えない。ただし WM_STYLECHANGED の既定の処理が題名の欄のアイコンを尋ねるとき (docs/measured/user32.md)、プロセスで最初の一度は 0 になる。
 
+## SHGetFileInfoA・SHGetFolderPathW (guest/shdir.golden、808、2026-12-22、体験版 c02c)
+
+- SHGetFileInfoA (ディレクトリの属性、SHGFI_ICONLOCATION | SHGFI_USEFILEATTRIBUTES): 1、最後のエラー 0。アイコンのハンドル 0、番号 -3、属性 0、szDisplayName は C:\Windows\system32\imageres.dll と終わりの 0 だけ、szTypeName は先頭の 0 だけを書く。名前が空なら番号は -1033。大きさ 0 も SHGFI_SMALLICON・SHGFI_OPENICON も答えを変えない。
+- SHGFI_USEFILEATTRIBUTES が無く、名前のものが無ければ 0 と ERROR_FILE_NOT_FOUND で、SHFILEINFOA に触れない。
+- SHGetFolderPathW: 最後のエラーは Windows とプログラムのフォルダーと CSIDL_COMMON_APPDATA が 0、他の公開・利用者のフォルダーが 0x3F0 (ERROR_NO_TOKEN)。CSIDL_FLAG_CREATE の付いた CSIDL_APPDATA は 0xB7。旗 1 は 0、旗 2 は S_OK と 0x3F0。CSIDL_DRIVES は E_FAIL と 0、0x3F は E_INVALIDARG で最後のエラーは変わらない (どちらも入れ物に触れない)。
+
 ## SHGetSpecialFolderLocation の CSIDL_PROGRAM_FILES (guest/shfolder.golden、808、2026-12-21)
 
 - S_OK で項目 3 個の ITEMIDLIST を返し、最後のエラーは 0。SHGetPathFromIDListA は成功し、道はユーザーのフォルダの下でない。

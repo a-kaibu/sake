@@ -450,6 +450,25 @@ fn file_attributes(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32
     }
 }
 
+/// ANSI の名前 `name` のものが無いときのエラー (GetFileAttributesA と同じ見方)。
+///
+/// # 契約
+/// - 拒む: `read_path_ending` の拒むものと読めない名前、無い・途中が無い以外の記憶域の失敗なら `End`
+/// - 後: 在れば `None`。無いか名前が誤っていればそのエラー @test(sake::guests shdir::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 記憶域の失敗
+///
+/// 篩型で絞らない: 番地はどの値でも (読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<Option<WinError>, End>)]
+pub(in crate::win) fn path_error(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32) -> Result<Option<WinError>, End> {
+    match read_path_ending(ctx, api, name, Chars::Ansi)? {
+        (Named::Path(path), _) if path.parts().is_empty() => Ok(None),
+        (Named::Path(path), ending) => Ok(kind_of(ctx, &path, ending)?.err()),
+        (Named::Fail(error), _) => Ok(Some(error)),
+        (Named::Raise(_), _) => Err(crate::win::state("読めた名前が読めない")),
+    }
+}
+
 /// 名前の種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::win) enum Kind {

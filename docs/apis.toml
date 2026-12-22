@@ -6039,6 +6039,13 @@ verified = ["krkrboot.golden: increment, increment.wrap, increment.odd"]
 
 [[api]]
 module = "kernel32"
+name = "IsBadWritePtr"
+contract = "大きさ 0 は番地が何でも FALSE。NULL、番地の終わりを越える範囲、書けない (読むだけの・予約しただけの・空きの) ページを含む範囲は TRUE、全て書ければ FALSE。中身も最後のエラーも変えない。"
+unsupported = []
+verified = ["shdir.golden: write.good, write.null, write.null_zero, write.code, write.code_zero, write.wraps, write.committed, write.past, write.reserved, write.kept"]
+
+[[api]]
+module = "kernel32"
 name = "IsDBCSLeadByte"
 contract = "IsDBCSLeadByteEx(CP_ACP, byte) と同じ (1252 の設定では 256 のバイトの全てで FALSE)。最後のエラーは変えない。"
 unsupported = []
@@ -7132,6 +7139,20 @@ verified = ["dragaccept.golden: on, on.again, off, off.again, framed.on, activat
 
 [[api]]
 module = "shell32"
+name = "SHGetFileInfoA"
+contract = "ディレクトリの属性の SHGFI_ICONLOCATION | SHGFI_USEFILEATTRIBUTES (と SHGFI_SMALLICON か SHGFI_OPENICON) は、SHFILEINFOA にハンドル 0・番号 (-3、空の名前は -1033)・属性 0・C:\\Windows\\system32\\imageres.dll・空の種類の名前を書いて 1、最後のエラーは 0。大きさは見ず、名前の後ろのバイトには触れない。SHGFI_USEFILEATTRIBUTES の無い、無い名前は何も書かずに 0 と ERROR_FILE_NOT_FOUND。"
+unsupported = ["Shell32Case::UnmeasuredFileInfo", "Shell32Case::UnreadableFileInfoName", "Shell32Case::UnwritableFileInfo"]
+verified = ["shdir.golden: icon.trial, icon.again, icon.other, icon.empty, icon.open, icon.small, icon.size_zero, icon.missing"]
+
+[[api]]
+module = "shell32"
+name = "SHGetFolderPathW"
+contract = "フォルダーの道筋を UTF-16 で書いて S_OK (利用者の名前は機械ごとなので sake)。最後のエラーは、Windows とプログラムのフォルダーと CSIDL_COMMON_APPDATA が 0、他が ERROR_NO_TOKEN、CSIDL_FLAG_CREATE の付いた CSIDL_APPDATA が ERROR_ALREADY_EXISTS (無ければ作る)。CSIDL_WINDOWS は旗 1 が 0、2 が ERROR_NO_TOKEN。CSIDL_DRIVES は E_FAIL (最後のエラー 0)、知らない番号 0x3F は E_INVALIDARG (最後のエラーは変えない) で、入れ物に触れない。"
+unsupported = ["Shell32Case::UnmeasuredFolder", "Shell32Case::UnmeasuredFolderFlags", "Shell32Case::FolderToken", "Shell32Case::UnwritableBuffer"]
+verified = ["shdir.golden: folder.windows, folder.system, folder.system_x86, folder.program_files, folder.program_files_x86, folder.common_files, folder.common_files_x86, folder.fonts, folder.common_appdata, folder.common_documents, folder.common_programs, folder.common_start_menu, folder.common_startup, folder.common_desktop, folder.common_templates, folder.personal, folder.appdata, folder.local_appdata, folder.desktop, folder.programs, folder.start_menu, folder.profile, folder.create_appdata, folder.windows_default, folder.windows_flags, folder.virtual, folder.unknown"]
+
+[[api]]
+module = "shell32"
 name = "SHGetMalloc"
 contract = "S_OK を返し、ole32 の CoGetMalloc(1) と同じ一つの IMalloc を書く (何度呼んでも同じ)。最後のエラーは変えない。"
 unsupported = ["Ole32Case::NullOrUnwritableOut"]
@@ -7724,7 +7745,7 @@ unsupported = [
     "User32Case::UnmeasuredVisiblePopup",
     "User32Case::VisibleUnderOtherForeground",
 ]
-verified = ["window.golden: (create: begin から create: end まで)", "frame.golden: (create.sdl: begin から create.sdl: end まで、create.placed: begin から create.placed: end まで)", "createerr.golden: (create の全ての行)", "ownedwin.golden: (create.call の後の全ての行)", "ovlzero.golden: proc, window, style, rects", "ovlstatic.golden: window, style, rects, text, peeked", "popsized.golden: maximizable.made, maximizable.style, captioned.made, captioned.style, thick.msg, thick.made, thick.style, plain.made", "frame.golden: create.sdl.ok, create.placed.ok", "delphiapp.golden: create.ok, app", "popdefault.golden: captioned.msg, captioned.window, captioned.client, captioned.style, plain.window, plain.style", "classmenu.golden: overlapped.made, overlapped.client, popup.made, popup.client", "classnomenu.golden: ascii.made, sjis.made, number.made", "popmenu.golden: plain.msg, plain.made, plain.client, captioned.msg, captioned.made", "richedit.golden: create, rich.style, rich.class, rich", "bootdlg.golden: made.win, made.text, made.check, made.ok", "ctlpaint.golden: make", "createend.golden: first.plain, alone.child, beside.child", "createkids.golden: outside, inside, inside.again", "createvis.golden: create.call, window, state, rects, peek", "fgchain.golden: c window", "childwin.golden: first result, second result, third result", "childlate.golden: first result, second result", "iconclass.golden: window"]
+verified = ["wizpop.golden: created, ask.style, ask.ex_style, ask.window", "window.golden: (create: begin から create: end まで)", "frame.golden: (create.sdl: begin から create.sdl: end まで、create.placed: begin から create.placed: end まで)", "createerr.golden: (create の全ての行)", "ownedwin.golden: (create.call の後の全ての行)", "ovlzero.golden: proc, window, style, rects", "ovlstatic.golden: window, style, rects, text, peeked", "popsized.golden: maximizable.made, maximizable.style, captioned.made, captioned.style, thick.msg, thick.made, thick.style, plain.made", "frame.golden: create.sdl.ok, create.placed.ok", "delphiapp.golden: create.ok, app", "popdefault.golden: captioned.msg, captioned.window, captioned.client, captioned.style, plain.window, plain.style", "classmenu.golden: overlapped.made, overlapped.client, popup.made, popup.client", "classnomenu.golden: ascii.made, sjis.made, number.made", "popmenu.golden: plain.msg, plain.made, plain.client, captioned.msg, captioned.made", "richedit.golden: create, rich.style, rich.class, rich", "bootdlg.golden: made.win, made.text, made.check, made.ok", "ctlpaint.golden: make", "createend.golden: first.plain, alone.child, beside.child", "createkids.golden: outside, inside, inside.again", "createvis.golden: create.call, window, state, rects, peek", "fgchain.golden: c window", "childwin.golden: first result, second result, third result", "childlate.golden: first result, second result", "iconclass.golden: window"]
 
 [[api]]
 module = "user32"
@@ -7752,7 +7773,6 @@ unsupported = [
     "User32Case::ResourceIdTitle",
     "User32Case::NameOver256Bytes",
     "User32Case::DestroyDyingWindow",
-    "User32Case::ClientMoveOnly",
     "User32Case::ActivateInactiveWindow",
     "Gdi32Case::ClassBrushSystemColor",
     "Gdi32Case::ClassBrushNotBrush",
@@ -8201,6 +8221,13 @@ verified = ["scrollbars.golden: (q の全ての行)", "wizform.golden: asked, in
 
 [[api]]
 module = "user32"
+name = "GetScrollPos"
+contract = "SetScrollInfo で置いた範囲の、収めた位置を返す (最後のエラーは変えない)。範囲を置いていないか、最後のスクロールバーを消した後なら 0 と ERROR_NO_SCROLLBARS、無いウィンドウは 0 と ERROR_INVALID_WINDOW_HANDLE、無いバーは 0 と ERROR_INVALID_PARAMETER。"
+unsupported = ["User32Case::ScrollOtherBar"]
+verified = ["wizscroll.golden: scroll_pos"]
+
+[[api]]
+module = "user32"
 name = "GetSubMenu"
 contract = "その位置の項目がサブメニューならそのハンドル。サブメニューでない項目と範囲の外 (負も) は NULL (最後のエラーは変えない)。メニューでないハンドルは NULL と ERROR_INVALID_MENU_HANDLE。"
 unsupported = []
@@ -8218,7 +8245,7 @@ module = "user32"
 name = "GetSystemMenu"
 contract = "題名の欄・システムメニュー・最小化のボタンのあるポップアップ (隠れたものも WS_VISIBLE で作った見えるものも) と WS_OVERLAPPEDWINDOW の重なるウィンドウのシステムメニュー (SC_RESTORE・SC_MOVE・SC_SIZE・SC_MINIMIZE・SC_MAXIMIZE・区切り・SC_CLOSE の 7 項目) を返し、何度呼んでも同じハンドル。GetMenuState は区切りが 0x803、SC_RESTORE・SC_MINIMIZE・SC_MAXIMIZE・SC_CLOSE が 0x20000000、他が 0。最後のエラーは変えない。ウィンドウを壊すとメニューも消える。 題名の欄とシステムメニュー (と最小化のボタン、最小化と最大化のボタン) の、大きさを変える枠の無い重なるウィンドウも同じ 7 項目。"
 unsupported = ["User32Case::RevertSystemMenu", "User32Case::UnmeasuredMissingWindow", "User32Case::SystemMenuUnmeasuredStyle"]
-verified = ["delphiapp.golden: sysmenu.ok, sysmenu.again, sysmenu.items", "sysmenuthick.golden: system, system.again, menu count", "formsys.golden: form result, maximizable result, tool result", "sysmenuvis.golden: system.call, system, same, menu count"]
+verified = ["wizpop.golden: system_menu, items, item", "delphiapp.golden: sysmenu.ok, sysmenu.again, sysmenu.items", "sysmenuthick.golden: system, system.again, menu count", "formsys.golden: form result, maximizable result, tool result", "sysmenuvis.golden: system.call, system, same, menu count"]
 
 [[api]]
 module = "user32"
@@ -8314,9 +8341,9 @@ verified = ["gdirect.golden: intersect, intersect.touch, intersect.apart, xr, xt
 [[api]]
 module = "user32"
 name = "InvalidateRect"
-contract = "hWnd が NULL なら何も起こさずに TRUE (呼んだプロセスのウィンドウには何も届かず、更新の領域も変わらない)。他は矩形 (NULL ならクライアントの全体) をクライアントと重ねて更新の領域へ足し、TRUE を返す。bErase なら次の BeginPaint が WM_ERASEBKGND を送る。更新の領域があれば、取り出す他のメッセージが無いときに WM_PAINT を作る。見えない子と、動画を映す別のスレッドの子は何もせず TRUE。"
-unsupported = ["User32Case::MissingWindow", "User32Case::OtherThreadsWindow", "User32Case::HiddenWindow", "User32Case::InvalidateParentOfChildren"]
-verified = ["gui.golden: click.invalidate, green.invalidate, update.invalidate, apart.first, apart.second", "invalall.golden: result, window, late", "ownedtool.golden: invalidate result"]
+contract = "hWnd が NULL なら何も起こさずに TRUE (呼んだプロセスのウィンドウには何も届かず、更新の領域も変わらない)。他は矩形 (NULL ならクライアントの全体) をクライアントと重ねて更新の領域へ足し、TRUE を返す。bErase なら次の BeginPaint が WM_ERASEBKGND を送る。更新の領域があれば、取り出す他のメッセージが無いときに WM_PAINT を作る。見えないウィンドウと、動画を映す別のスレッドの子は何もせず TRUE。"
+unsupported = ["User32Case::MissingWindow", "User32Case::OtherThreadsWindow","User32Case::InvalidateParentOfChildren"]
+verified = ["wizpop.golden: invalidate", "gui.golden: click.invalidate, green.invalidate, update.invalidate, apart.first, apart.second", "invalall.golden: result, window, late", "ownedtool.golden: invalidate result"]
 
 [[api]]
 module = "user32"
@@ -8525,7 +8552,7 @@ module = "user32"
 name = "MoveWindow"
 contract = "隠れた、題名の欄があり親の無い重なるウィンドウを描き直しを求めて動かす。WM_WINDOWPOSCHANGING (渡した位置と大きさ、SWP_NOZORDER|SWP_NOACTIVATE、後ろの窓 NULL。既定の処理が WM_GETMINMAXINFO を送る) を送り、長方形が今と同じならそれで TRUE。違えば WM_NCCALCSIZE (wParam 1、WINDOWPOS の旗 0x181C)、WM_WINDOWPOSCHANGED (旗 0x1C、大きさだけが変われば SWP_NOMOVE と SWP_NOCLIENTMOVE も。既定の処理が WM_MOVE と WM_SIZE を送る) を送り、まだならウィンドウの題名の欄のアイコンを尋ねて (プロセスで最初なら最後のエラーを 0 にして WM_GETICON を三つ) TRUE。他の段は最後のエラーを変えない。"
 unsupported = [
-    "User32Case::ClientMoveOrSizeOnly",
+    "User32Case::MoveOverflow",
     "User32Case::MissingWindow",
     "User32Case::OtherThreadsWindow",
     "User32Case::MoveVisibleWindow",
@@ -8800,8 +8827,8 @@ verified = ["gdirect.golden: setempty, se"]
 module = "user32"
 name = "SetScrollInfo"
 contract = "隠れた題名の欄のあるメニューの無いウィンドウの、横か縦の範囲を SCROLLINFO (大きさ 28) で覚え、収めた位置を返す。SIF_ALL はページを範囲の長さまで、位置を最後のページの頭までに収め、ページが最大と最小の差以下なら様式に WS_HSCROLL・WS_VSCROLL を足し、他は除く。様式が変われば SetMenu と同じ枠を変える列を送る。どちらのバーも動かせなくなれば ERROR_NO_SCROLLBARS で、枠が変わらなければ覚えを捨て、変われば 0..100 に戻す。他の最後のエラーは、バーの見えないまま枠を変えなかった呼び出しの次 (最初も) と、最後のバーを消したときに 0、他は変えない。SIF_POS は位置だけを収めて置き、覚えが無ければ 0 と ERROR_NO_SCROLLBARS。まだならウィンドウの題名の欄のアイコンを尋ねる。無いウィンドウは 0 と ERROR_INVALID_WINDOW_HANDLE。"
-unsupported = ["User32Case::ScrollOtherBar", "User32Case::ScrollOtherWindow", "User32Case::ScrollOtherCall", "User32Case::ScrollReversedRange", "User32Case::ScrollAfterDisable", "User32Case::ScrollDisable", "User32Case::MissingWindow", "User32Case::OtherThreadsWindow", "User32Case::VisibleWindow"]
-verified = ["scrollbars.golden: (h・v・H・V・p の全ての行)", "wizform.golden: range, bad"]
+unsupported = ["User32Case::ScrollPositionAfterErase", "User32Case::ScrollOtherBar", "User32Case::ScrollOtherWindow", "User32Case::ScrollOtherCall", "User32Case::ScrollReversedRange", "User32Case::ScrollAfterDisable", "User32Case::ScrollDisable", "User32Case::MissingWindow", "User32Case::OtherThreadsWindow", "User32Case::VisibleWindow"]
+verified = ["wizscroll.golden: range", "scrollbars.golden: (h・v・H・V・p の全ての行)", "wizform.golden: range, bad"]
 
 [[api]]
 module = "user32"
@@ -8827,6 +8854,7 @@ module = "user32"
 name = "SetWindowPos"
 contract = "隠れた枠つきのウィンドウへの HWND_NOTOPMOST と SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW は、WM_WINDOWPOSCHANGING (渡した値。既定の処理が WM_GETMINMAXINFO を送り、答えの範囲に大きさを収める)、WM_NCCALCSIZE (wParam 1、新しい長方形・今のウィンドウ・今のクライアントと WINDOWPOS (0x1942)。答えの最初の長方形がクライアント)、Z 順の WM_WINDOWPOSCHANGING (SWP_NOSIZE|SWP_NOMOVE)、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE (1)・フォーカス)、WM_NCPAINT、WM_ERASEBKGND (送る間だけの DC)、WM_WINDOWPOSCHANGED (0x10001142) の順に送って TRUE。WINDOWPOS の後ろの窓は他のアプリのウィンドウ。前面は SetForegroundWindow まで他のアプリのまま。隠れたウィンドウの枠を変える HWND_NOTOPMOST か HWND_TOP と 0x233 (SWP_NOOWNERZORDER つき)、HWND_TOP と 0x33 は SetMenu と同じ枠を変える列を、後ろの窓を他のアプリのウィンドウにして送り、WM_WINDOWPOSCHANGED と WM_NCCALCSIZE の WINDOWPOS の旗は渡した旗に SWP_NOREDRAW・SWP_NOCLIENTSIZE・SWP_NOCLIENTMOVE (0x233 は SWP_NOZORDER も) を足したもの。0x33 は初めに最後のエラーを 0 にする。題名の欄のあるウィンドウで最初の枠の変化なら最後に WM_GETICON を送る。見えて活性の、題名の欄がありメニューの無いポップアップでクライアントの大きさが 0 のものへの SWP_NOZORDER は、WM_WINDOWPOSCHANGING (渡した値、後ろの窓 NULL)、WM_NCCALCSIZE (wParam 1)、WM_NCPAINT (1)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (同じ値。既定の処理が WM_MOVE と WM_SIZE を送る) の順に送り、クライアントの全体を更新の領域に残して TRUE、最後のエラーは送り終えてから 0。置いた後に今と同じ長方形へもう一度置く SWP_NOZORDER は WM_WINDOWPOSCHANGING (同じ値) だけを送って TRUE、最後のエラーは変えない。 @test(sake::guests swpmove::the_default_host_matches_windows) 見えないダイアログの中のコントロールを SWP_NOSIZE | SWP_NOMOVE | SWP_NOOWNERZORDER で同じ親の子の次に置くと TRUE で何も送らない。 見えないゲストのクラスの子への HWND_TOP・HWND_BOTTOM と SWP_NOSIZE|SWP_NOMOVE|SWP_NOACTIVATE は、WM_WINDOWPOSCHANGING を送り、並びが変わるなら替えて WM_WINDOWPOSCHANGED (0x181B、親のクライアントの左上からの位置) を送って TRUE。最後のエラーは変えない。 隠れた枠つきのウィンドウの枠を変える 0x37 (SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_FRAMECHANGED | SWP_NOACTIVATE) は、HWND_TOPMOST・HWND_NOTOPMOST・HWND_BOTTOM・HWND_TOP のどれでも、後ろの窓を渡した値のまま同じ枠を変える列を送って TRUE。 @test(sake::guests swpnoz::the_default_host_matches_windows) 子の無いトップレベルの前面でない活性の見えるウィンドウを SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_HIDEWINDOW (0x97) で隠すと、WM_WINDOWPOSCHANGING (旗 0x97)・WM_WINDOWPOSCHANGED (今の位置、旗 0x20001897) を送って TRUE、活性とフォーカスと最後のエラーは変えない。隠れたウィンドウは WM_WINDOWPOSCHANGING だけで TRUE。 隠れた題名の欄のあるウィンドウへの HWND_TOP と SWP_NOZORDER | SWP_NOACTIVATE (0x14) は MoveWindow と同じ列を送って TRUE。"
 unsupported = [
+    "User32Case::MoveOverflow",
     "User32Case::MoveOtherStyle",
     "User32Case::MoveVisibleWindow",
     "User32Case::ClientMoveOrSizeOnly",
@@ -8848,7 +8876,7 @@ unsupported = [
     "User32Case::ChildInShownParent",
     "User32Case::HideUnmeasured",
 ]
-verified = ["sdlwindow.golden: (setpos: begin から setpos=0x00000001 まで)", "swpmove.golden: (pos.call から rects まで)", "scrollbars.golden: (m と n の全ての行)", "sdlwindow.golden: setpos, shown", "sysmenuthick.golden: setwindowpos.notopmost, setwindowpos.top, second.setwindowpos.notopmost, second.setwindowpos.top", "richedit.golden: order, order.next_is_ok", "swpmove.golden: pos2, pos3", "ownedtool.golden: second.top result, second.bottom result", "childlate.golden: second.top result, second.top.again result, second.bottom result", "swphide.golden: hide.call, hide, state", "swpnoz.golden: frame.topmost, frame.notopmost, frame.bottom, frame.top", "wizform.golden: move"]
+verified = ["wizpop.golden: move", "sdlwindow.golden: (setpos: begin から setpos=0x00000001 まで)", "swpmove.golden: (pos.call から rects まで)", "scrollbars.golden: (m と n の全ての行)", "sdlwindow.golden: setpos, shown", "sysmenuthick.golden: setwindowpos.notopmost, setwindowpos.top, second.setwindowpos.notopmost, second.setwindowpos.top", "richedit.golden: order, order.next_is_ok", "swpmove.golden: pos2, pos3", "ownedtool.golden: second.top result, second.bottom result", "childlate.golden: second.top result, second.top.again result, second.bottom result", "swphide.golden: hide.call, hide, state", "swpnoz.golden: frame.topmost, frame.notopmost, frame.bottom, frame.top", "wizform.golden: move"]
 
 [[api]]
 module = "user32"

@@ -392,7 +392,7 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
             }
         }
         Check::Icon { hwnd, kind } => {
-            if let Some(step) = super::caption::answered(hwnd, kind, result) {
+            if let Some(step) = super::caption::answered(ctx.dll_mut(), hwnd, kind, result) {
                 let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
                 sequence.steps.push_front(step);
             }

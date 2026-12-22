@@ -20,7 +20,7 @@ fn user_hide_case() {
     }
 }
 
-/// 隠れたウィンドウを動かす旗: 任意の長方形で、同じなら無し、大きさだけが変われば 0x1002、両方なら 0、位置だけは拒む。
+/// 隠れたウィンドウを動かす旗: 任意の長方形で、同じなら無し、大きさだけが変われば 0x1002、両方なら 0、位置だけなら 0x0801。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_moved_flags() {
@@ -32,9 +32,9 @@ fn user_moved_flags() {
     let got = super::moved_flags(rect(now.0, now.1, old.0, old.1), rect(then.0, then.1, new.0, new.1));
     let expected = match (now == then, old == new) {
         (true, true) => None,
-        (true, false) => Some(Ok(0x1002)),
-        (false, false) => Some(Ok(0)),
-        (false, true) => Some(Err(User32Case::ClientMoveOrSizeOnly)),
+        (true, false) => Some(0x1002),
+        (false, false) => Some(0),
+        (false, true) => Some(0x0801),
     };
     assert!(got == expected);
 }

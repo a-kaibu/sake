@@ -197,7 +197,7 @@ impl Icons {
 ///
 /// # 契約
 /// - 拒む: なし
-/// - 後: 前の WM_SETICON から既に尋ねたウィンドウと無いウィンドウは段が無い。他は尋ねた印を付け、プロセスで最初なら最後のエラーを 0 にし、WM_GETICON を ICON_SMALL2・ICON_SMALL・ICON_BIG の順に 0 でない答えまで送る ([`answered`]) @test(sake::guests dragaccept::the_default_host_matches_windows) @test(sake::guests ncactcap::the_default_host_matches_windows) @test(sake::guests seticon::the_default_host_matches_windows)
+/// - 後: 前の WM_SETICON から既に尋ねたウィンドウと無いウィンドウは段が無い。他は (枠を描き直すたびに尋ねるダイアログの枠のウィンドウ [`super::frame::modal_window`] を除いて) 尋ねた印を付け、プロセスで最初なら最後のエラーを 0 にし、WM_GETICON を ICON_SMALL2・ICON_SMALL・ICON_BIG の順に 0 でない答えまで送る ([`answered`]) @test(sake::guests dragaccept::the_default_host_matches_windows) @test(sake::guests ncactcap::the_default_host_matches_windows) @test(sake::guests seticon::the_default_host_matches_windows)
 /// - 変える: user
 /// - 失敗: 何も変えない
 ///
@@ -205,7 +205,7 @@ impl Icons {
 #[flux_rs::spec(fn(&mut User, Hwnd) -> Vec<Step>)]
 pub(super) fn ask_icons(user: &mut User, handle: Hwnd) -> Vec<Step> {
     let Some(window) = user.windows.get_mut(&handle).filter(|window| !window.icons.asked) else { return Vec::new() };
-    window.icons.asked = true;
+    window.icons.asked = !super::frame::modal_window(window.style, window.ex_style);
     vec![Step::LoadCaption, ask(handle, Kind::SmallOrMade)]
 }
 
@@ -225,12 +225,16 @@ const fn ask(hwnd: Hwnd, kind: Kind) -> Step {
 ///
 /// # 契約
 /// - 拒む: 0 でない答えか、最後の種類なら `None`
-/// - 後: 次の種類を尋ねる段 @test(sake::guests seticon::the_default_host_matches_windows)
+/// - 後: 次の種類を尋ねる段。0 でない答えなら、次の WM_SETICON まで尋ねない印を付ける @test(sake::guests seticon::the_default_host_matches_windows) @test(sake::guests wizscroll::the_default_host_matches_windows)
+/// - 変える: user
 ///
 /// 篩型で絞らない: 答えはどの値でも (0 と比べるだけ)
-#[flux_rs::spec(fn(Hwnd, Kind, u32) -> Option<Step>)]
-pub(super) fn answered(hwnd: Hwnd, kind: Kind, answer: u32) -> Option<Step> {
+#[flux_rs::spec(fn(&mut User, Hwnd, Kind, u32) -> Option<Step>)]
+pub(super) fn answered(user: &mut User, hwnd: Hwnd, kind: Kind, answer: u32) -> Option<Step> {
     if answer != 0 {
+        if let Some(window) = user.windows.get_mut(&hwnd) {
+            window.icons.asked = true;
+        }
         return None;
     }
     kind.next().map(|kind| ask(hwnd, kind))

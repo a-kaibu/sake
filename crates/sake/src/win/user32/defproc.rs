@@ -288,7 +288,7 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
                 (true, true) => return Ok(Reply::Return(0)),
                 (true, false) => vec![Step::Send(size)],
                 (false, false) => vec![Step::Send(origin), Step::Send(size)],
-                (false, true) => return Err(unsupported(API, User32Case::ClientMoveOnly)),
+                (false, true) => vec![Step::Send(origin)],
             };
             seq::run(ctx, at.thread, steps, Done::Value(0))
         }
