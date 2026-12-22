@@ -24,17 +24,14 @@ static void end(void) {
 
 static LONG CALLBACK procedure(MMIOINFO *info, UINT message, LONG first, LONG second) {
     const BYTE *name = (const BYTE *)first;
-    int i;
     put_value("  message", message);
     put_value(" second", (DWORD)second);
     put_value(" code", info->io_proc_code);
     if (message == 3 && name != NULL) {
-        put(" name=");
-        for (i = 0; i < 12; i++) {
-            put_value("", name[i]);
-            if (name[i] == 0 && (i % 2 == 1 || name[i + 1] != 0) && (i == 0 || name[i - 1] == 0)) {
-                break;
-            }
+        /* UTF-16 なら二つ目のバイトが 0 (名前の一つ目の文字はどれも ASCII)。 */
+        put(name[1] == 0 ? " name=wide" : " name=");
+        if (name[1] != 0) {
+            put((const char *)name);
         }
     }
     end();

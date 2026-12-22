@@ -73,6 +73,12 @@ static void nulls(HANDLE module) {
             result("null.audio.all", numbers[i], audio(numbers[i], NULL, NULL, NULL, NULL));
             fill();
             result("null.audio.count", numbers[i], audio(numbers[i], room, NULL, room + 32, &count));
+            fill();
+            result("null.audio.second", numbers[i], audio(numbers[i], room, &count, room + 32, NULL));
+            fill();
+            result("null.audio.render", numbers[i], audio(numbers[i], NULL, &count, room + 32, &count));
+            fill();
+            result("null.audio.capture", numbers[i], audio(numbers[i], room, &count, NULL, &count));
         }
     }
 }

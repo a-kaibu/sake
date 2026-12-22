@@ -23,6 +23,7 @@ use crate::win::kernel32::folders::{Chars, read_name as read_file_name};
 use crate::win::kernel32::path::{PathError, resolve};
 use crate::host::{Create, OpenHow, StorageError};
 use crate::win::error::WinError;
+use crate::win::exports::Exported;
 use crate::win::kernel32::library::{compared, module_stem, read_wide_name, served};
 use crate::win::{Env, GateTarget, Reply, Windows, state};
 use crate::end::End;
@@ -579,8 +580,8 @@ fn class_dll_release_unmeasured(modules: &TableModules, stem: &str) -> bool {
 /// 関数のアドレスを返す。
 ///
 /// # 契約
-/// - 拒む: 表の DLL の序数は `Unsupported`
-/// - 後: 実行ファイル (NULL のハンドルを含む) とゲストの DLL は export の表の関数 (無ければ NULL と、名前なら ERROR_PROC_NOT_FOUND、序数なら ERROR_INVALID_ORDINAL)、読み込んだ表の DLL は表の関数か呼ばれたら止まる入口、どちらでもないハンドルは NULL と ERROR_MOD_NOT_FOUND @test(sake::guests dynamic::the_default_host_matches_windows)。回送の DLL ([`FORWARDING`]) の最初に引き当てた名前は、回送先の要る DLL を読み込んでいなければ最後のエラーを ERROR_SXS_KEY_NOT_FOUND にする @test(sake::guests loadusp::the_default_host_matches_windows)
+/// - 拒む: 序数を測っていない表の DLL の、互換層に無い序数は `Unsupported`
+/// - 後: 実行ファイル (NULL のハンドルを含む) とゲストの DLL は export の表の関数 (無ければ NULL と、名前なら ERROR_PROC_NOT_FOUND、序数なら ERROR_INVALID_ORDINAL)、読み込んだ表の DLL は表の関数か呼ばれたら止まる入口 (Windows の export に無い名前と序数は実行ファイルと同じく NULL)、どちらでもないハンドルは NULL と ERROR_MOD_NOT_FOUND @test(sake::guests dynamic::the_default_host_matches_windows)。回送の DLL ([`FORWARDING`]) の最初に引き当てた名前は、回送先の要る DLL を読み込んでいなければ最後のエラーを ERROR_SXS_KEY_NOT_FOUND にする @test(sake::guests loadusp::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -626,21 +627,16 @@ fn get_proc_address(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, name): (u32, u32))
     if let Some(addr) = needs::guest_entry(ctx, &stem, &symbol)? {
         return Ok(Reply::Return(addr));
     }
-    let text = match symbol {
-        Symbol::Name(text) => text,
-        ordinal @ Symbol::Ordinal(_) => match crate::win::api::Dll::named(&stem).and_then(|dll| crate::win::api::find_symbol(dll, &ordinal)) {
-            Some(spec) => {
-                let addr = needs::gate_address(ctx, GateTarget::Api(spec)).ok_or(End::Unsupported(crate::end::Unsupported::TooManyImports))?;
-                return Ok(Reply::Return(addr));
-            }
-            None => return Err(unsupported(API, Kernel32Case::OrdinalNotInBuiltinTable)),
-        },
+    let symbol = named_ordinal(&stem, symbol);
+    let (found, text, unmeasured) = match &symbol {
+        Symbol::Name(text) => (table_symbol(&stem, text), text.clone(), unsupported(API, Kernel32Case::ExportsUnmeasured)),
+        Symbol::Ordinal(ordinal) => (nameless_symbol(&stem, *ordinal), format!("#{ordinal}"), unsupported(API, Kernel32Case::OrdinalNotInBuiltinTable)),
     };
-    let target = match table_symbol(&stem, &text) {
+    let target = match found {
         Lookup::Api(spec) => GateTarget::Api(spec),
         Lookup::Missing => GateTarget::Missing { module: format!("{stem}.dll"), symbol: text },
-        Lookup::Absent => return ctx.fail(PROC_NOT_FOUND, 0),
-        Lookup::Unmeasured => return Err(unsupported(API, Kernel32Case::ExportsUnmeasured)),
+        Lookup::Absent => return ctx.fail(not_found(&symbol), 0),
+        Lookup::Unmeasured => return Err(unmeasured),
     };
     let first = ctx.dll_mut().table_modules.get_mut(&stem).is_some_and(|module| !core::mem::replace(&mut module.resolved, true));
     if first && FORWARDING.iter().any(|&(dll, needed)| dll == stem && !loaded_table(ctx, needed)) {
@@ -657,7 +653,7 @@ enum Lookup<S> {
     Api(S),
     /// Windows の DLL が export するが、互換層が持たない関数 (呼ばれたら止まる入口)。
     Missing,
-    /// Windows の DLL が export しない名前 (NULL と ERROR_PROC_NOT_FOUND)。
+    /// Windows の DLL が export しない名前か序数 (NULL と [`not_found`])。
     Absent,
     /// export の名前を Windows で測っていない DLL。
     Unmeasured,
@@ -681,6 +677,39 @@ fn table_symbol(stem: &str, name: &str) -> Lookup<&'static Api> {
         _ => crate::win::exports::exported(stem, name),
     };
     lookup(exported, spec)
+}
+
+/// 表の DLL `stem` の記号。名前のある序数は、同じ入口のその名前にする (名前と序数で同じアドレスになる)。
+///
+/// # 契約
+/// - 後: Windows の export で名前のある序数ならその名前、他はそのまま @test(sake::guests xinput::the_default_host_matches_windows)
+fn named_ordinal(stem: &str, symbol: Symbol) -> Symbol {
+    match symbol {
+        Symbol::Ordinal(ordinal) => match crate::win::exports::by_ordinal(stem, ordinal) {
+            Some(Exported::Named(name)) => Symbol::Name(name.to_owned()),
+            Some(Exported::Nameless | Exported::Absent) | None => Symbol::Ordinal(ordinal),
+        },
+        Symbol::Name(_) => symbol,
+    }
+}
+
+/// 表の DLL `stem` の、名前の無い序数 `ordinal` を引く ([`named_ordinal`] の後)。
+///
+/// # 契約
+/// - 後: 互換層の関数があれば `Api`、Windows に入口があるだけなら `Missing`、入口が無ければ `Absent`、序数を測っていない DLL は `Unmeasured` @test(sake::guests xinput::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 序数はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&str, u16) -> Lookup<&Api>)]
+fn nameless_symbol(stem: &str, ordinal: u16) -> Lookup<&'static Api> {
+    let spec = crate::win::api::Dll::named(stem).and_then(|dll| crate::win::api::find_symbol(dll, &Symbol::Ordinal(ordinal)));
+    if let Some(spec) = spec {
+        return Lookup::Api(spec);
+    }
+    match crate::win::exports::by_ordinal(stem, ordinal) {
+        Some(Exported::Named(_) | Exported::Nameless) => Lookup::Missing,
+        Some(Exported::Absent) => Lookup::Absent,
+        None => Lookup::Unmeasured,
+    }
 }
 
 /// Windows が export するか (`exported`、測っていなければ None) と互換層の関数 (`spec`) からの結果。

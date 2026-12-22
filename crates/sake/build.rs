@@ -81,9 +81,9 @@ fn emit(out: &Path, golden: &Path, name: &str, generate: fn(&str) -> Result<Stri
     Ok(())
 }
 
-/// export の名前の表を guest/exports*.golden の全てから書き、それらの golden のパスを返す。
+/// export の名前の表を guest/exports*.golden の全てから、序数の表を guest/ordinals.golden から書き、それらの golden のパスを返す。
 fn exports_table(guest: &Path, out: &Path) -> Result<Vec<PathBuf>, Box<dyn Error>> {
-    let goldens = exports::goldens(guest)?;
+    let mut goldens = exports::goldens(guest)?;
     let mut text = String::new();
     for golden in &goldens {
         println!("cargo:rerun-if-changed={}", golden.display());
@@ -91,6 +91,10 @@ fn exports_table(guest: &Path, out: &Path) -> Result<Vec<PathBuf>, Box<dyn Error
     }
     let table = exports::generate(&text).map_err(|error| format!("{}/exports*.golden: {error}", guest.display()))?;
     fs::write(out.join("exports_table.rs"), literal::readable(&table))?;
+    let ordinals = guest.join("ordinals.golden");
+    let table = exports::generate_ordinals(&fs::read_to_string(&ordinals)?).map_err(|error| format!("{}: {error}", ordinals.display()))?;
+    fs::write(out.join("ordinals_table.rs"), literal::readable(&table))?;
+    goldens.push(ordinals);
     Ok(goldens)
 }
 
