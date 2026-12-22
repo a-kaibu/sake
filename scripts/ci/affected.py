@@ -634,6 +634,10 @@ HOST = r"^(?:crates/sake-(?:host-native|rawread-ci)/|scripts/ci/(?:sake-windows\
 MACHINE = r"^scripts/ci/(?:audio-device|system-fonts|redist|timer_resolution|windows_profile|fonts)"
 
 
+# 実機で一つに 7〜18 秒かかるゲスト (他は一秒もかからない)。変えたときと毎朝だけ動かし、標本には選ばない。
+SLOW = frozenset({"dlgspy", "filetimes", "loaddx", "loadpairs", "strfold5"})
+
+
 def spread(names, limit=NATIVE_SAMPLE):
     """並びから等間隔に `limit` 件まで。"""
     count = min(limit, len(names))
@@ -647,7 +651,7 @@ def native_guests(change):
     own, through = changed_guests(change)
     golden = [row["name"] for row in tomllib.loads(change.new(GUESTS))["guest"] if row.get("golden")]
     shared = golden if any(GUEST_TOOLS.match(path) for path in change.files) or matches(change, MACHINE) or matches(change, NATIVE) else [name for name in golden if name in through]
-    native = {name for name in golden if name in own} | spread(shared)
+    native = {name for name in golden if name in own} | spread([name for name in shared if name not in SLOW])
     # 実ホストのゲストの結果は試験のジョブの偽ホストとも比べるので、実ホストを変えたときは標本でよい。
     return native, native | spread(golden) if matches(change, HOST) else set()
 

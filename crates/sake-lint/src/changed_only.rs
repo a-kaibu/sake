@@ -74,6 +74,11 @@ const RARE: [&str; 2] = [
 const SAVED: &str = "if: \"!cancelled() && github.ref == 'refs/heads/main'\"\n        uses: actions/cache/save@";
 /// 残す前に、試験の実行ファイルを消す。
 const TRIMMED: &str = " -B scripts/ci/build_cache.py trim\n";
+/// 実機で一つに 7〜18 秒かかるゲストは、標本に選ばない。
+const QUICK: &str = "spread([name for name in shared if name not in SLOW])";
+/// 途中結果の古い写しを消すとき、残すライブラリが使うものと、外の crate のものは残す (消すと、それに依存する全てを run ごとに作り直す)。
+const NEWEST: &str = "            if key not in newest or key[0] not in ours:\n";
+const USED: &str = "                if (used := named.get(wanted)) and used not in live:\n";
 /// 選んだ試験のある crate だけを作る。
 const PICKED: [(&str, &str); 4] = [
     (AFFECTED, "        target = f\"--bin={name.removeprefix('bin/')}\" if name.startswith(\"bin/\") else f\"--test={name}\" if name else \"--lib\"\n"),
@@ -162,6 +167,16 @@ const WINDOWS_HOME: &str = "crates/sake-host-native/";
 /// Windows のジョブの全ての段の Python の文字コード。
 const UTF8: &str = "      PYTHONUTF8: \"1\"\n";
 
+/// 台本に要る行: (台本, 行, 無いと起きること)。
+const LINES: [(&str, &str, &str); 6] = [
+    (BUILD_CACHE, SEEN, "変わらないファイルの時刻を、その中身を初めて見た時刻に戻さない (作り直していない試験を新しいと見誤る)"),
+    (BUILD_CACHE, NEWEST, "今も使う途中結果を古い写しとして消す (proc-macro2 などを消し、それに依存する全てを run ごとに 10 秒かけて作り直していた)"),
+    (BUILD_CACHE, USED, "今も使う途中結果を古い写しとして消す (proc-macro2 などを消し、それに依存する全てを run ごとに 10 秒かけて作り直していた)"),
+    (AFFECTED, QUICK, "Windows の実機の標本に、一つで 7〜18 秒かかるゲストを選ぶ (変えたときと毎朝だけ動かす)"),
+    (BUILD_CACHE, NO_LTO, "途中結果を引き継ぐビルドが crate の中の LTO をする (変えていない所の機械語まで作り直し、sake の作り直しが二倍かかる)"),
+    (AFFECTED, TRUSTED, "Flux が変えていないソースの篩型を信じない (他の crate の項目を使う変更が誤りになる)"),
+];
+
 /// ジョブの本文 (`  名前:` から次のジョブまで)。
 fn job<'a>(text: &'a str, name: &str) -> &'a str {
     let Some((_, rest)) = text.split_once(&format!("\n  {name}:\n")) else { return "" };
@@ -222,14 +237,13 @@ pub fn changed_only(repo: &Repo, report: &mut Report) {
             report.add(CI, 1, format!("ジョブ {name} の途中結果の引き継ぎが、起点・戻す・時刻を直す (fresh)・試験の実行ファイルを消す (trim)・main の run だけが残す の順でない"));
         }
     }
-    if !repo.text(BUILD_CACHE).contains(SEEN) {
-        report.add(BUILD_CACHE, 1, "変わらないファイルの時刻を、その中身を初めて見た時刻に戻さない (作り直していない試験を新しいと見誤る)");
-    }
-    if !repo.text(BUILD_CACHE).contains(NO_LTO) {
-        report.add(BUILD_CACHE, 1, "途中結果を引き継ぐビルドが crate の中の LTO をする (変えていない所の機械語まで作り直し、sake の作り直しが二倍かかる)");
-    }
     if !repo.text(BUILD_CACHE).contains(PARALLEL) || !repo.text(PARALLEL_SH).contains(THREADS) {
         report.add(PARALLEL_SH, 1, "crate sake の型の検査を一つのスレッドで進める (sake の作り直しが三割長くなる)");
+    }
+    for (path, line, why) in LINES {
+        if !repo.text(path).contains(line) {
+            report.add(path, 1, why);
+        }
     }
     for (path, line) in PICKED {
         if !repo.text(path).contains(line) {
@@ -243,9 +257,6 @@ pub fn changed_only(repo: &Repo, report: &mut Report) {
     }
     if ["windows", "sake-windows"].iter().any(|name| !job(ci, name).split_once("    steps:\n").is_some_and(|(settings, _)| settings.contains(UTF8))) {
         report.add(CI, 1, "Windows のジョブの全ての段の Python を UTF-8 にしない (PYTHONUTF8、既定の 1252 は日本語の行で落ちる)");
-    }
-    if !repo.text(AFFECTED).contains(TRUSTED) {
-        report.add(AFFECTED, 1, "Flux が変えていないソースの篩型を信じない (他の crate の項目を使う変更が誤りになる)");
     }
     if [TABLES, TRUSTED_SOURCES].iter().any(|line| !repo.text(AFFECTED).contains(line)) {
         report.add(AFFECTED, 1, "build.rs の作る表を、作るソースを変えていない PR でも Flux で検査する (毎朝の run が全てを検査する)");
@@ -359,6 +370,8 @@ pub(crate) const RULE: Rule = Rule {
         |repo| in_job(repo, "test", SAVED, "if: \"!cancelled()\"\n        uses: actions/cache/save@"),
         |repo| in_job(repo, "lint", SAVED, "if: \"!cancelled() && env.CHECK_BASE == ''\"\n        uses: actions/cache/save@"),
         |repo| repo.edit(BUILD_CACHE, |text| text.replace("else before[path][0] for", "else 0 for")),
+        |repo| repo.edit(BUILD_CACHE, |text| text.replace(" or key[0] not in ours", "")),
+        |repo| repo.edit(AFFECTED, |text| text.replace(" if name not in SLOW", "")),
         |repo| repo.edit(BUILD_CACHE, |text| text.replace(PARALLEL, "{} if shipped else SETTINGS")),
         |repo| repo.edit(PARALLEL_SH, |text| text.replace(" -Zthreads=4", "")),
         |repo| repo.edit(BUILD_CACHE, |text| text.replace(NO_LTO, "\"CARGO_PROFILE_TEST_LTO\": \"thin\"")),
