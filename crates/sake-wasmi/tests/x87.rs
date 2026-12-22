@@ -23,7 +23,7 @@ fn x87_state_crosses_the_wasmi_call() {
     start.fpu.set_control(0x027F);
     start.fpu.push(sake_cpu::f80::F80::from_f64_bits(1.5f64.to_bits()).value);
     start.fpu.set_status_bits(0x20, 0x20);
-    let profile = sake_wasm::TargetProfile { block_limit: sake_cpu::exec::BlockLimit::MAX, tiering: sake_wasm::Tiering::After(1), translate_after: 0, batch_after: 0 };
+    let profile = sake_wasm::TargetProfile { block_limit: sake_cpu::exec::BlockLimit::MAX, tiering: sake_wasm::Tiering::After(1), translate_after: 0, batch_after: 0, regions: sake_wasm::region::Regions::Joined };
     let mut translator = sake_wasm::dispatch::Translator::new(sake_wasmi::Wasmi::new().unwrap(), profile, sake_wasm::dispatch::Limits::DEFAULT);
     let (mut cpu, mut expected) = (start, memory.clone());
     let want = sake_cpu::exec::run(&mut cpu, &mut expected, None, 200);

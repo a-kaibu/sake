@@ -788,6 +788,10 @@ sake-ssa::ssa smt::simplify_and_dedupe_are_equivalent_on_sse_blocks
 sake-ssa::ssa smt::simplify_is_equivalent_on_guest_code
 sake-ssa::ssa smt::simplify_is_equivalent_on_random_blocks
 sake-ssa::ssa smt::smt_finds_a_wrong_transformation
+sake-ssa::ssa string::a_run_of_string_instructions_stops_before_a_repeated_one
+sake-ssa::ssa string::lifted_string_instructions_match_the_reference
+sake-ssa::ssa string::string_instructions_touch_memory_only_as_often_as_the_cpu
+sake-ssa::ssa support::an_outline_agrees_with_the_lifted_block
 sake-ssa::ssa support::every_generated_sse_instruction_is_lifted
 sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it
 sake-ssa::ssa support::support_matches_what_the_lifter_does
@@ -935,6 +939,12 @@ sake-wasm::differential packed::packed_chains_keep_the_vectors_and_the_halves_in
 sake-wasm::differential packed::packed_lanes_match_the_reference
 sake-wasm::differential packed::packed_sse_runs_the_same_as_the_reference_in_the_optimizing_tier
 sake-wasm::differential packed::whole_xmm_moves_are_not_split_into_lanes
+sake-wasm::differential region::a_loop_of_many_blocks_is_one_region
+sake-wasm::differential region::a_region_holds_only_blocks_the_tier_can_join
+sake-wasm::differential region::a_region_stops_at_every_budget
+sake-wasm::differential region::a_region_that_rewrites_its_later_block_runs_the_new_code
+sake-wasm::differential region::coverage_keeps_blocks_apart
+sake-wasm::differential region::joined_programs_match_the_reference
 sake-wasm::differential rewrite::a_block_that_rewrites_its_own_next_instruction_runs_the_new_instruction
 sake-wasm::differential rewrite::a_full_cache_is_emptied_and_a_block_larger_than_the_cache_is_interpreted
 sake-wasm::differential rewrite::a_host_write_between_runs_retranslates_the_block
