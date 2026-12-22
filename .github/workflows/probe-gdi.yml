@@ -10,6 +10,24 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 25
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - shell: pwsh
+        run: scripts/ci/system-fonts.ps1
+      - name: textctl
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > textctl.exe
+          H4sIAAAAAAAC/+1XfWxTVRS/Hc8xoK6NrslCRnzDFzIJWe57LdHoMGUtjCUjvNp1zygK3fq21/Jol7c3WWIjJWVJn00TTYjxD0OMGv+Q/wxOZ/zgy1VUwGyRET/iJBoqSMQ/HIPgnue+D1o2AUOMiXEnue+ee86595zzO+e+vm5+Ygg5EEIUupH86PY0BKP2vvdr0cElJxrfc3ScaOyU4gN0v5LqU6I76Z5oMplS6W6RVgaTdDxJB7eE6Z2pmNjMIMRvQKjDQaFzq3c/ap83haocyxy1CFUjcxByW8OOivBVZbU9I76cxCLkHzYM3dYB7vJRNv1II9Ryq+TA1cswfQp2DejvU2cjQr5b6JtVcUiFeYSyAqqeDz643N6sxKJqFKFwlSkwbJbOC9HfbJohygkPfNNUDjUropzqMXMyikvOrZ1n14oW6H9FkbDQlf2lIfG77tna6EevI+xHCaR7ZFhoxfzaDMz5FTF4soe0FkYLMs4CNUx2sse1P/If+BHtR0IISD/orwEeOOkFeKOYEgokuqefHBZkavgIe1E/DRylyYw7UggydXyiSjpMjNYSz/oEKOrYQ5sy6cUOVPA7BqcjhQ6mPsQLFQb1ZGcD2XmsYueoDIs8hHg1QUdKL0KE2WM1o2kQalel12CZeK70rCXdY0rRFYSkqRmESt2Wot9U6DpRwKPUbikOmAo3XFeJ3NkSNhW6ylCCCZN+GhY1ukclkAFO/uzMEtfwZ7O6nlitezpBaoJdp3Uybu1kXmaaII/q3qJ/Fg+NkpeMdn7ifPasS5vIHBVyk5lTOHt1qWtk0jXyjav161x99vA1f/bKtcEzY0GmFhUpxigDAYu6ywSLHdd+KGxlqPw6UrHHQnzYQmcSqreIDycc0pEyZJPSOLxVdM92sJUoIlEZHIFHg+5Jk5J9onseN/qA7DYcVVtVYY+HoC41Ib7LPCu/NmYgAM6rwTgwyxdIvcHfh2V/p3uLgeupliZK2SmXdiRzRMiNZU7i7AykOuYaGXe1fpm7F1IN3CbVi6QzqBBx5ObnR6HtmI2YMSyW3r1JDDN3FENeZZoq4tAFKw7S0lYcxoWBXk1Dc0Tm9Gl+K7NG+/6By22jg0ZPlVbBsQb84S4T+yHYXKjbPfo26Es1Rp/VPb3tyaeOlvvHWQmJwy7KtHbOdN0l8KHrF+bBLgHq8HFFCNk040SuvfvIAdNQLorhhRtaQ/sO4mx5hwTVC54svAqdTJWN2VHSokXSogSzotGiZ3LLAbNWG7OlqAilKRfOijKBAK86wAuCsG61dkH/auMjKuN0DSd1XbcjugE3D8nLBuKLBfqHaB8g/CpgnoEy2TwpmVYh1yrk+yvk++fYX6qQX6o40+bl1C4kRwdURO+Kx1QJSfE+CfUr8Weiqog2h2m+LaVK8R7ClrlIu72IKtFumOhoNzxERUkp69DD6H4a3W19F9nfku45v3F0Y5lvWWl+oz1UIWsHmdz417+POZC/BONNGCMwxiy7cZhLMKZhVMP+5TDWrLzzPQhtGIqrvJLqEQcGYNUmqh0A1QaSJjLXYTW2KZqMySJZh+foBSWuihvjhjKgiIBoILWzP6rGu2UxGEDXpRtTSXU9rIKiLKrilu6E2KNa5wekqLK+NSCQ2gwIZZkh8HKC4VUGe3vXDlFJirKXa47JMuqLxS1ugf5LBJclDdMy7Mb1mMar8Hq8GW/DIt6Ln8cH8Ef4GP4cT+Fp7GKb2DY2zMbZM+xZ9jf2MktxS7h6juYCXDsX5fq449wp7ifuAhfyCt5er+xNe3Pefd5XvOPeb70/e3/1On33+Fb49vj2+97wveUz/9cY/62wE3wzGOMWvAl34u14oSz/Fv0Jiv2XuwAQAAA=
+          B64
+          set +e
+          timeout 1200 ./textctl.exe > textctl.txt
+          echo "exit-textctl=$?"
+          echo "BEGIN-textctl"
+          gzip -9c textctl.txt | base64 -w 4000
+          echo "END-textctl"
       - name: brushorg
         if: always()
         shell: bash
