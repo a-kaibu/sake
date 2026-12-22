@@ -16,6 +16,30 @@ static void add_pair(DWORD family, DWORD font) {
     add_number(font);
 }
 
+/* 利用者のフォントの道筋の、利用者の名前の部分を * にする。 */
+static void hide_user(void) {
+    static const WCHAR USERS[] = {'C', ':', '\\', 'U', 'S', 'E', 'R', 'S', '\\', 0};
+    DWORD i = 0, k = 0;
+    while (USERS[i] != 0) {
+        WCHAR c = text[i];
+        if (c >= 'a' && c <= 'z') {
+            c = (WCHAR)(c - 'a' + 'A');
+        }
+        if (c != USERS[i]) {
+            return;
+        }
+        i++;
+    }
+    while (text[i + k] != 0 && text[i + k] != '\\') {
+        k++;
+    }
+    text[i] = '*';
+    do {
+        i++;
+        text[i] = text[i + k - 1];
+    } while (text[i] != 0);
+}
+
 static void put_file(DWORD n, DWORD m, void *font) {
     void *face = NULL;
     void *file = NULL;
@@ -47,6 +71,7 @@ static void put_file(DWORD n, DWORD m, void *font) {
         release(loader);
         release(file);
     }
+    hide_user();
     add(" path=");
     add_wide(text);
     release(face);

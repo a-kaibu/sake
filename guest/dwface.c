@@ -5,7 +5,6 @@
  * - glyph.*: 文字の番号から字の番号 (無い文字は 0)、NULL と 0 の数の答え。
  * - design.*: GetDesignGlyphMetrics の 7 語 (横と縦)、字の数を超える番号。
  * - gdi.*: GetGdiCompatibleMetrics の寸法。
- * - gdiglyph.*: GetGdiCompatibleGlyphMetrics の 7 語。
  * - table.*: TryGetFontTable の大きさと初めの 8 バイト。
  * - files.*: GetFiles の数の約束。
  *

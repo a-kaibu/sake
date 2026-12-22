@@ -226,7 +226,10 @@ static void files(void) {
         add_field("key.", i);
         add(" ");
         for (k = i; k < size && k < i + 32; k++) {
-            add_hex(((const unsigned char *)key)[k], 2);
+            /* 初めの 8 バイトはファイルの書き込みの時刻で、機械で違う。 */
+            if (k >= 8) {
+                add_hex(((const unsigned char *)key)[k], 2);
+            }
         }
         flush();
     }
