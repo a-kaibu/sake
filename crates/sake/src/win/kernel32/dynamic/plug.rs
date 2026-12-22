@@ -29,7 +29,7 @@ use crate::win::error::WinError;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::file::{Started, Unstarted, Writers, read_whole, whole_bytes};
 use crate::win::kernel32::folders::{Chars, Named, read_path_in};
-use crate::win::kernel32::library::{module_stem, served, with_extension};
+use crate::win::kernel32::library::{Counting, module_stem, served, with_extension};
 use crate::win::kernel32::needs;
 use crate::win::kernel32::path::{PathError, resolve};
 use crate::win::modules::{Plug, runtime};
@@ -210,6 +210,69 @@ pub(super) fn load_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name
     }
     let search = if altered { Search::Altered(dir) } else { Search::Standard };
     begin(ctx, api, wanted, search, Some(path))
+}
+
+/// GetModuleHandleExW が見つけた後の、ゲストの DLL の (読み込んだ数, 放しても外れないか)。
+///
+/// # 契約
+/// - 拒む: 数があふれれば `None`
+/// - 後: [`Counting::Added`] は外れない DLL の他の数を一つ増やし、[`Counting::Pinned`] は外れない印を付け、[`Counting::Unchanged`] は何も変えない @kani(plug_counts)
+///
+/// 篩型で絞らない: 数はどの値でも (あふれは断る)
+#[flux_rs::spec(fn(u32, bool, Counting) -> Option<(u32, bool)>)]
+pub(super) const fn counted(loads: u32, pinned: bool, counting: Counting) -> Option<(u32, bool)> {
+    match (counting, pinned) {
+        (Counting::Unchanged, _) | (Counting::Added, true) => Some((loads, pinned)),
+        (Counting::Pinned, _) => Some((loads, true)),
+        (Counting::Added, false) => match loads.checked_add(1) {
+            Some(loads) => Some((loads, false)),
+            None => None,
+        },
+    }
+}
+
+/// 見つけたゲストの DLL `base` を GetModuleHandleExW が数える。
+///
+/// # 契約
+/// - 拒む: 読み込んでいなければ内部の不変条件の違反、数があふれれば `Unsupported`
+/// - 後: [`counted`] の数と印。数えないなら錠を待たない。錠を待つならスレッドを止める答え
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 錠に入った後で数があふれて止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (探すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Counting) -> Result<Option<Reply>, End>)]
+pub(super) fn count(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, base: u32, counting: Counting) -> Result<Option<Reply>, End> {
+    if counting == Counting::Unchanged {
+        return Ok(None);
+    }
+    if let Some(reply) = needs::loader_enter(ctx)? {
+        return Ok(Some(reply));
+    }
+    let module = ctx.parts().1.modules.iter_mut().find(|loaded| loaded.base == base).ok_or(state("読み込んだ DLL が無い"))?;
+    (module.loads, module.pinned) = counted(module.loads, module.pinned, counting).ok_or(unsupported(api, Kernel32Case::LoadCountOverflow))?;
+    needs::loader_leave(ctx)?;
+    Ok(None)
+}
+
+/// 終わるスレッドが放すゲストの DLL `base` の数を一つ減らす (FreeLibraryAndExitThread)。
+///
+/// # 契約
+/// - 拒む: 外れる DLL が出る手放し (終わりの知らせと、スレッドの終わりの知らせの順を測っていない) は `Unsupported`、読み込んでいなければ内部の不変条件の違反
+/// - 後: 外れない DLL と、依存だけで読み込んだ DLL は何も変えず、他は数を一つ減らす。錠を待つならスレッドを止める答え
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 数を減らした後で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (探すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<Option<Reply>, End>)]
+pub(super) fn release(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, base: u32) -> Result<Option<Reply>, End> {
+    if let Some(reply) = needs::loader_enter(ctx)? {
+        return Ok(Some(reply));
+    }
+    if dropped(ctx, api, base)?.is_some() {
+        return Err(unsupported(api, Kernel32Case::GuestDllUnloadedByExit));
+    }
+    needs::loader_leave(ctx)?;
+    Ok(None)
 }
 
 /// 読み込んだゲストの DLL `wanted` の数を一つ増やし、その基底を返す。
@@ -554,10 +617,32 @@ pub(in crate::win) fn returned(ctx: &mut Ctx<'_, '_, Kernel32>, result: u32) -> 
     }
 }
 
+/// 基底 `base` の読み込んだゲストの DLL の数を一つ減らし、着かなくなって外れる DLL を返す。
+///
+/// # 契約
+/// - 拒む: 読み込んでいなければ内部の不変条件の違反、[`leaving`] の拒むもの
+/// - 後: 外れない DLL と数が 0 の DLL は変えない。外れる DLL が無ければ `None` @test(sake::guests loadplug::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 数を減らした後で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (探すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<Option<Leaving>, End>)]
+fn dropped(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, base: u32) -> Result<Option<Leaving>, End> {
+    let modules = &mut ctx.parts().1.modules;
+    let first = modules.iter().position(|loaded| loaded.base == base).ok_or(state("読み込んだ DLL が無い"))?;
+    let module = modules.get_mut(first).ok_or(state("読み込んだ DLL が無い"))?;
+    if module.pinned || module.loads == 0 {
+        return Ok(None);
+    }
+    module.loads = module.loads.saturating_sub(1);
+    let dying = leaving(modules, api, first)?;
+    Ok((!dying.names().is_empty()).then_some(dying))
+}
+
 /// 基底 `base` の読み込んだゲストの DLL を一つ放す。
 ///
 /// # 契約
-/// - 拒む: [`leaving`]・[`detach`] の拒むもの
+/// - 拒む: [`dropped`]・[`detach`] の拒むもの
 /// - 後: 起動のときに読み込んだ DLL は何もせず TRUE。他は数を一つ減らし、着かなくなった DLL を [`leaving`] の順に外して TRUE @test(sake::guests loadplug::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 数を減らした後で止まる
@@ -570,19 +655,10 @@ pub(super) fn free(ctx: &mut Ctx<'_, '_, Kernel32>, base: u32) -> Result<Reply, 
     if let Some(reply) = needs::loader_enter(ctx)? {
         return Ok(reply);
     }
-    let modules = &mut ctx.parts().1.modules;
-    let module = modules.iter_mut().find(|loaded| loaded.base == base).ok_or(state("読み込んだ DLL が無い"))?;
-    if module.pinned || module.loads == 0 {
+    let Some(dying) = dropped(ctx, API, base)? else {
         needs::loader_leave(ctx)?;
         return Ok(Reply::Return(TRUE));
-    }
-    module.loads = module.loads.saturating_sub(1);
-    let first = modules.iter().position(|loaded| loaded.base == base).ok_or(state("読み込んだ DLL が無い"))?;
-    let dying = leaving(modules, API, first)?;
-    if dying.names().is_empty() {
-        needs::loader_leave(ctx)?;
-        return Ok(Reply::Return(TRUE));
-    }
+    };
     let phase = Phase::Detach { dying, next: 0, done: Done { value: TRUE, error: None } };
     ctx.dll_mut().loader.works.entry(thread).or_default().push(Work { api: API, phase });
     detach(ctx)
