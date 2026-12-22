@@ -1,4 +1,3 @@
-
 ## キーの名前の区切り (RegOpenKeyExA、guest/regslash.golden、808)
 
 - 先頭が `\` の名前 (`\` だけ・`\\` も) は HKEY_CURRENT_USER でも HKEY_LOCAL_MACHINE でも ERROR_BAD_PATHNAME (161) で、
