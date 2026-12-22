@@ -52,7 +52,7 @@ fn matches_japanese_windows(name: &str) -> Result<(), String> {
 /// 日本語版 Windows 実機の出力のあるゲストは、どれも下の試験のどれかで比べる (このファイルに呼び出しがあるかを見る。名前の並びを別に持たない)。
 #[test]
 fn every_japanese_golden_has_a_test() {
-    for (name, _) in &sake_testkit::JAPANESE_GOLDENS {
+    for (name, _) in sake_testkit::JAPANESE_GOLDENS {
         let compared = format!("matches_japanese_windows(\"{name}\")");
         assert!(include_str!("guests.rs").contains(&compared), "{name} の ja-golden を比べる試験が無い");
     }
