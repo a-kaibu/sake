@@ -34,6 +34,19 @@ const C1_DIGIT: u16 = 0x4;
 /// CT_CTYPE1 の C1_ALPHA。
 const C1_ALPHA: u16 = 0x100;
 
+/// CT_CTYPE1 の印 `kind` と CT_CTYPE3 の印 `script` の字に、印 `wanted` のどれかがあるか。
+///
+/// # 契約
+/// - 後: どれかがあれば真。仮名の C1_ALPHA は無いものとする @kani(user_char_kinds)
+///
+/// 篩型で絞らない: 印はどの値でも (ビットを比べるだけ)
+#[flux_rs::spec(fn(u16, u16, u16) -> bool)]
+pub(super) const fn counts(kind: u16, script: u16, wanted: u16) -> bool {
+    let kana = script & (C3_KATAKANA | C3_HIRAGANA) != 0;
+    let kind = if kana { kind & !C1_ALPHA } else { kind };
+    kind & wanted != 0
+}
+
 /// 単位 `unit` に、CT_CTYPE1 の印 `wanted` のどれかがあるか (仮名は英字と数えない)。
 ///
 /// # 契約
@@ -42,9 +55,7 @@ const C1_ALPHA: u16 = 0x100;
 /// 篩型で絞らない: 字はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(u16, u16) -> bool)]
 fn is_kind(unit: u16, wanted: u16) -> bool {
-    let kana = ctype3(unit) & (C3_KATAKANA | C3_HIRAGANA) != 0;
-    let kind = if kana { ctype1(unit) & !C1_ALPHA } else { ctype1(unit) };
-    kind & wanted != 0
+    counts(ctype1(unit), ctype3(unit), wanted)
 }
 
 /// 真偽の答え。

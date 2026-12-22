@@ -50,12 +50,23 @@ const US_NAMES: [u32; 4] = [0, 1, 0x0409, HKL_US];
 /// 字 `unit` を打つキーの答え。
 ///
 /// # 契約
-/// - 後: 打てる字なら仮想キーと修飾、打てない字なら -1 @test(sake::guests keynames::the_default_host_matches_windows)
+/// - 後: 打てる字なら仮想キーと修飾、打てない字なら -1 @kani(user_typed_chars_come_back) @test(sake::guests keynames::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 字はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(u16) -> u32)]
-fn scan_of(unit: u16) -> u32 {
+pub(super) fn scan_of(unit: u16) -> u32 {
     typed_by(unit).map_or(NOT_TYPED, u32::from)
+}
+
+/// 一バイトの字 `byte` を打つキーの答え。
+///
+/// # 契約
+/// - 後: ASCII なら [`scan_of`]、他は -1 @kani(user_typed_chars_come_back) @test(sake::guests keynames::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 字はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(u8) -> u32)]
+pub(super) fn scan_of_byte(byte: u8) -> u32 {
+    if byte.is_ascii() { scan_of(u16::from(byte)) } else { NOT_TYPED }
 }
 
 /// VkKeyScanA と VkKeyScanExA。
@@ -70,7 +81,7 @@ fn scan_of(unit: u16) -> u32 {
 fn scan_a(api: &'static str, (text, hkl): (u32, u32)) -> Result<Reply, End> {
     us_layout(api, hkl)?;
     let [byte, ..] = text.to_le_bytes();
-    Ok(Reply::Return(if byte.is_ascii() { scan_of(u16::from(byte)) } else { NOT_TYPED }))
+    Ok(Reply::Return(scan_of_byte(byte)))
 }
 
 /// VkKeyScanW と VkKeyScanExW。
@@ -223,15 +234,54 @@ fn get_key_name_text_w(ctx: &mut Ctx<'_, '_, User>, (key, text, room): (u32, u32
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn get_keyboard_layout_list(ctx: &mut Ctx<'_, '_, User>, (count, list): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetKeyboardLayoutList";
-    if list != 0 {
-        match count {
-            0 => return ctx.fail(WinError::KEYBOARD_ROOM, 0),
-            MINUS_ONE => return ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0),
-            _ if count.cast_signed() < 0 => return Err(unsupported(API, User32Case::NegativeLayoutCount)),
-            _ => put(ctx, API, list, &HKL_US.to_le_bytes())?,
-        }
+    match listing(count, list != 0) {
+        Listing::Counted => {}
+        Listing::Written => put(ctx, API, list, &HKL_US.to_le_bytes())?,
+        Listing::Refused(error) => return ctx.fail(error, 0),
+        Listing::Unmeasured => return Err(unsupported(API, User32Case::NegativeLayoutCount)),
     }
     Ok(Reply::Return(1))
+}
+
+/// GetKeyboardLayoutList がすること。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Listing {
+    /// 数だけを返す。
+    Counted,
+    /// 配列を一つ書いて数を返す。
+    Written,
+    /// 何も書かずに失敗する。
+    Refused(WinError),
+    /// 測っていない負の数。
+    Unmeasured,
+}
+
+/// 入れ物の数 `count` と、入れ物があるか `room` での GetKeyboardLayoutList のすること。
+///
+/// # 契約
+/// - 後: 入れ物が無ければ数だけ、数が正なら一つ書く、0 と -1 は失敗、他の負の数は測っていない @kani(user_layout_listing) @test(sake::guests keynames::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 数はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(u32, bool) -> Listing)]
+pub(super) const fn listing(count: u32, room: bool) -> Listing {
+    match count {
+        _ if !room => Listing::Counted,
+        0 => Listing::Refused(WinError::KEYBOARD_ROOM),
+        MINUS_ONE => Listing::Refused(WinError::NOT_ENOUGH_MEMORY),
+        _ if count.cast_signed() < 0 => Listing::Unmeasured,
+        _ => Listing::Written,
+    }
+}
+
+/// 切り替えの相手 `hkl` への ActivateKeyboardLayout の答え。
+///
+/// # 契約
+/// - 後: 米国の配列・その言語の番号・HKL_PREV・HKL_NEXT なら前の配列 (米国の配列)、入れていない配列なら 0 @kani(user_layout_switch) @test(sake::guests keynames::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(u32) -> u32)]
+pub(super) fn switched(hkl: u32) -> u32 {
+    if US_NAMES.contains(&hkl) { HKL_US } else { 0 }
 }
 
 /// # 契約
@@ -246,5 +296,5 @@ fn activate_keyboard_layout(_: &mut Ctx<'_, '_, User>, (hkl, flags): (u32, u32))
     if !ACTIVATE_FLAGS.contains(&flags) {
         return Err(unsupported("ActivateKeyboardLayout", User32Case::OtherLayoutFlags));
     }
-    Ok(Reply::Return(if US_NAMES.contains(&hkl) { HKL_US } else { 0 }))
+    Ok(Reply::Return(switched(hkl)))
 }

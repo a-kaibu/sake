@@ -4,7 +4,7 @@
 //! 932 の ja-golden):
 //! - 進む: 終わりの 0 ならその位置。先頭のバイトと 0 でない次のバイトなら 2 つ後ろ、他は 1 つ後ろ。
 //! - 戻る: 今が初め以前なら今。今の 2 つ前から初めへ向かって先頭のバイトの続く数が奇数なら 2 つ前、偶数なら 1 つ前。初めから
-//!   文字ごとに進み、次の文字の頭が今以上になる文字の頭と同じ (証明は `user_char_prev_width`)。先頭のバイトは次のバイトが
+//!   文字ごとに進み、次の文字の頭が今以上になる文字の頭と同じ (証明は `user_char_prev_offset`)。先頭のバイトは次のバイトが
 //!   終わりの 0 でも 2 バイトの文字の頭。
 //! - 先頭のバイトの範囲はコードページごとの表 (guest/charpages.golden から build.rs が作る)。CP_ACP・CP_OEMCP・CP_MACCP・
 //!   CP_THREAD_ACP は設定のコードページ。使えないコードページは先頭のバイトが無いものとして動き、最後のエラーを
@@ -74,7 +74,7 @@ pub(super) fn page_leads(page: u16, ansi: CodePage) -> Option<Leads> {
 /// `byte` が範囲 `leads` の先頭のバイトか。
 ///
 /// # 契約
-/// - 後: どれかの範囲に入れば真 @kani(user_char_prev_width)
+/// - 後: どれかの範囲に入れば真 @kani(user_char_prev_offset)
 ///
 /// 篩型で絞らない: バイトはどの値でも (範囲と比べるだけ)
 #[flux_rs::spec(fn(&[(u8, u8)], u8) -> bool)]
@@ -87,10 +87,25 @@ pub(super) fn is_lead(leads: &[(u8, u8)], byte: u8) -> bool {
     false
 }
 
+/// CharNextA が進むバイト数。
+///
+/// # 契約
+/// - 後: 終わりの 0 なら 0、先頭のバイト (`lead`) と 0 でない次のバイトなら 2、他は 1 @kani(user_japanese_byte_maps) @test(sake::guests charlower_matches_japanese_windows)
+///
+/// 篩型で絞らない: バイトはどの値でも (比べるだけ)
+#[flux_rs::spec(fn(u8, bool, u8) -> u32)]
+pub(super) const fn next_width(first: u8, lead: bool, second: u8) -> u32 {
+    match (first, lead, second) {
+        (0, _, _) => 0,
+        (_, true, 1..) => 2,
+        (_, true, 0) | (_, false, _) => 1,
+    }
+}
+
 /// 今の 2 つ前から初めへ向かって先頭のバイトが `leads` 個続くときの、前の文字のバイトの数。
 ///
 /// # 契約
-/// - 後: 奇数なら 2、偶数なら 1 @kani(user_char_prev_width) @test(sake::guests charprev_matches_japanese_windows)
+/// - 後: 奇数なら 2、偶数なら 1 @kani(user_char_prev_offset) @test(sake::guests charprev_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (偶奇を見るだけ)
 #[flux_rs::spec(fn(u32) -> u32)]
@@ -167,15 +182,10 @@ fn next_byte_char(api: &'static str, ctx: &mut Ctx<'_, '_, User>, page: u32, tex
     }
     let leads = page_leads(word(page), ctx.core().code_page);
     let first = byte_at(ctx, api, text)?;
+    let lead = is_lead(leads.unwrap_or(&[]), first);
     // 次のバイトは先頭のバイトのときだけ読む (終わりの 0 の後ろは読まない)。
-    let width = if first == 0 {
-        0
-    } else if is_lead(leads.unwrap_or(&[]), first) && byte_at(ctx, api, text.wrapping_add(1))? != 0 {
-        2
-    } else {
-        1
-    };
-    let next = text.wrapping_add(width);
+    let second = if lead { byte_at(ctx, api, text.wrapping_add(1))? } else { 0 };
+    let next = text.wrapping_add(next_width(first, lead, second));
     if leads.is_none() { ctx.fail(WinError::INVALID_PARAMETER, next) } else { Ok(Reply::Return(next)) }
 }
 

@@ -279,3 +279,47 @@ fn user_set_keyboard_state_bits() {
     assert_eq!(kept[usize::from(seen)], expected);
     assert_eq!(keys::set_byte(byte), byte & 0x81);
 }
+
+/// VkKeyScan: 任意の字で、答えのキーを答えの修飾 (Shift・Ctrl) で押せばその字に戻る (0xF000 と打てない字の他)。A の 0x80
+/// 以上のバイトは打てず、他は W と同じ。
+#[kani::proof]
+#[kani::unwind(14)]
+fn user_typed_chars_come_back() {
+    use super::keynames::{scan_of, scan_of_byte};
+    let unit: u16 = kani::any();
+    let answer = scan_of(unit);
+    if answer != u32::MAX && unit != 0xF000 {
+        let [vk, state, high, top] = answer.to_le_bytes();
+        assert_eq!([high, top], [0, 0]);
+        let mut bytes = [0u8; 256];
+        bytes[0x10] = (state & 1) << 7;
+        bytes[0x11] = (state & 2) << 6;
+        assert_eq!(keys::us_char(Vk(vk), &keys::Keys::from_bytes(bytes)).map(u16::from), Some(unit));
+    }
+    let [byte, high] = unit.to_le_bytes();
+    if high == 0 {
+        assert_eq!(scan_of_byte(byte), if byte < 0x80 { answer } else { u32::MAX });
+    }
+}
+
+/// GetKeyboardLayoutList: 任意の数で、入れ物が無ければ数だけを返し、あれば正の数のときだけ書く。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_layout_listing() {
+    use super::keynames::{Listing, listing};
+    let count: i32 = kani::any();
+    let room: bool = kani::any();
+    let got = listing(count.cast_unsigned(), room);
+    assert_eq!(got == Listing::Counted, !room);
+    assert_eq!(got == Listing::Written, room && count > 0);
+    assert_eq!(got == Listing::Unmeasured, room && count < -1);
+}
+
+/// ActivateKeyboardLayout: 任意の相手で、米国の配列・0x0409・HKL_PREV (0)・HKL_NEXT (1) だけが米国の配列を返し、他は 0。
+#[kani::proof]
+#[kani::unwind(6)]
+fn user_layout_switch() {
+    let hkl: u32 = kani::any();
+    let known = hkl < 2 || hkl == 0x0409 || hkl == 0x0409_0409;
+    assert_eq!(super::keynames::switched(hkl), if known { 0x0409_0409 } else { 0 });
+}

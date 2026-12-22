@@ -2202,6 +2202,12 @@ kani = "autocomplete_refusals"
 domain = "SHAutoComplete の旗・Edit・COM の確かめと答え"
 
 [[check]]
+apis = ["user32!ActivateKeyboardLayout"]
+clauses = []
+kani = "user_layout_switch"
+domain = "全ての HKL の答え。印の検査を除く"
+
+[[check]]
 apis = ["user32!AdjustWindowRect", "user32!AdjustWindowRectEx"]
 clauses = []
 kani = "user_window_edges"
@@ -2239,9 +2245,9 @@ kani = "user_message_filter_outcome"
 domain = "ChangeWindowMessageFilter の答え outcome のメッセージと指定の全 u32 と三つの状態。DisableProcessWindowsGhosting はどの状態も読まず書かない (const fn で ctx に触れない) ことはコードの形で、Windows との照合は guest/noghost.c の縦断試験。濾過の表の読み書き (binary search) は guest/msgfilter.c の縦断試験。"
 
 [[check]]
-apis = ["user32!CharPrevA", "user32!CharPrevExA", "user32!CharNextA", "user32!CharNextExA"]
+apis = ["user32!CharPrevA", "user32!CharPrevExA"]
 clauses = []
-kani = "user_char_prev_width"
+kani = "user_char_prev_offset"
 domain = "任意の二つの先頭のバイトの範囲と長さ 1 から 5 のバイトで、戻る文字の頭が初めから進んだ文字の頭と同じこと。進む幅は同じ範囲の判定 is_lead を使う。コードページの表の引き方とゲストの読み取りを除く"
 
 [[check]]
@@ -2563,6 +2569,12 @@ kani = "user_key_name_index"
 domain = "任意の lParam の、名前の表の符号"
 
 [[check]]
+apis = ["user32!GetKeyboardLayoutList"]
+clauses = []
+kani = "user_layout_listing"
+domain = "全ての数と入れ物の有無で、返す・書く・失敗するの選び方。ゲストへの書き込みを除く"
+
+[[check]]
 apis = ["user32!GetMenu"]
 clauses = []
 kani = "user_get_menu_field"
@@ -2658,6 +2670,12 @@ apis = ["user32!InsertMenuItemA"]
 clauses = []
 kani = "user_insert_menu_item_shape"
 domain = "InsertMenuItemA の MENUITEMINFOA の形"
+
+[[check]]
+apis = ["user32!IsCharAlphaA", "user32!IsCharAlphaW", "user32!IsCharAlphaNumericA", "user32!IsCharUpperA", "user32!IsCharLowerA"]
+clauses = []
+kani = "user_char_kinds"
+domain = "全ての文字の種類の印での答え。種類の表とコードページの表の引き方を除く"
 
 [[check]]
 apis = ["user32!IsDialogMessageA"]
@@ -2784,11 +2802,11 @@ kani = "user_timer_is_new_after_the_check"
 domain = "MsgWaitForMultipleObjects の新しい入力"
 
 [[check]]
-apis = ["user32!OemToCharA", "user32!CharToOemA", "user32!OemToCharBuffA", "user32!CharToOemBuffA", "user32!CharLowerA", "user32!CharLowerBuffA", "user32!CharUpperA", "user32!CharUpperBuffA"]
+apis = ["user32!OemToCharA", "user32!CharToOemA", "user32!OemToCharBuffA", "user32!CharToOemBuffA", "user32!CharLowerA", "user32!CharLowerBuffA", "user32!CharUpperA", "user32!CharUpperBuffA", "user32!CharNextA", "user32!CharNextExA"]
 clauses = []
 kani = "user_japanese_byte_maps"
 test = "sake win::user32::bytemap::tests::japanese_oem_and_ansi_bytes_stay"
-domain = "日本語の設定の全てのバイト。OEM と ANSI の写し、CharLowerA・CharUpperA の一つの文字。文字列の写しとゲストの読み書きを除く"
+domain = "日本語の設定の全ての先頭のバイトと、次のバイト 0・0x40・同じバイト。OEM と ANSI の写し、CharLowerA・CharUpperA の一つの文字、CharNextA と日本語のコードページの CharNextExA の進み。文字列の写しとゲストの読み書きを除く"
 
 [[check]]
 apis = ["user32!PostMessageA"]
@@ -3025,6 +3043,12 @@ domain = "任意の 32 ビットの部屋と大きさの、押しボタンとチ
 apis = ["user32!UpdateWindow"]
 clauses = []
 kani = "user_uncover_local"
+
+[[check]]
+apis = ["user32!VkKeyScanA", "user32!VkKeyScanW", "user32!VkKeyScanExA", "user32!VkKeyScanExW"]
+clauses = []
+kani = "user_typed_chars_come_back"
+domain = "全ての字で、答えのキーと修飾が米国の配列でその字を打つこと、A の 0x80 以上のバイト。HKL の検査を除く"
 
 [[check]]
 apis = ["user32!WINNLSEnableIME"]

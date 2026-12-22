@@ -190,7 +190,7 @@ fn user_insert_menu_item_shape() {
 /// 偶奇で決めた頭は、初めから文字ごとに進んで次の頭が今以上になる文字の頭と同じ。
 #[kani::proof]
 #[kani::unwind(7)]
-fn user_char_prev_width() {
+fn user_char_prev_offset() {
     use crate::win::user32::charstep::{is_lead, prev_width};
     let leads: [(u8, u8); 2] = kani::any();
     let bytes: [u8; 5] = kani::any();
@@ -209,6 +209,24 @@ fn user_char_prev_width() {
         run += 1;
     }
     assert_eq!(head, len - prev_width(run as u32) as usize);
+}
+
+/// IsChar* の種類: 任意の CT_CTYPE1・CT_CTYPE3 の印と求める印で、仮名でない字は求める印のどれかがあれば真、仮名の字は
+/// C1_ALPHA の他の求める印のどれかがあれば真。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_char_kinds() {
+    use super::chartype::counts;
+    let [kind, script, wanted]: [u16; 3] = kani::any();
+    let kana = script & 0x30 != 0;
+    let bit: u16 = kani::any();
+    kani::assume(bit < 16);
+    let one = 1u16 << bit;
+    let single = counts(kind, script, one);
+    assert_eq!(single, kind & one != 0 && !(kana && one == 0x100));
+    assert!(!(single && wanted & one != 0) || counts(kind, script, wanted));
+    assert!(wanted != 0 || !counts(kind, script, wanted));
+    assert!(!counts(kind, script, wanted) || kind & wanted != 0);
 }
 
 /// CharPrevW の戻る単位の数: 任意の印の並びで、戻った先は初めより前にならず、初めまで全て印でなければ印でない字の上で、
@@ -294,7 +312,7 @@ fn user_japanese_byte_maps() {
         2 => Mapping::Letter(Letter::Lower),
         _ => Mapping::Letter(Letter::Upper),
     };
-    super::bytemap::japanese_byte_maps_hold(mapping, kani::any());
+    super::bytemap::japanese_byte_maps_hold(mapping, kani::any(), kani::any());
 }
 
 /// LoadStringA の 932 の ANSI: 任意の UTF-16 の単位が一バイトか二バイトになり (変換できなければ既定の文字)、ASCII は
