@@ -55,6 +55,7 @@ pub(in crate::win) mod slots;
 pub(in crate::win) mod fls;
 pub mod sync;
 pub(super) mod thread;
+pub(in crate::win) mod toolhelp;
 pub(super) mod threading;
 pub(super) mod version;
 pub mod vm;
@@ -94,6 +95,8 @@ pub struct Kernel32 {
     pub(in crate::win) many_waits: BTreeMap<kome::ThreadId, waitmany::ManyWait>,
     /// 写像 (CreateFileMappingA)。
     pub(in crate::win) mappings: mapping::Mappings,
+    /// プロセスの一覧の写し (CreateToolhelp32Snapshot)。
+    pub(in crate::win) snapshots: toolhelp::Snapshots,
     /// 互換層が関数の表で作る DLL の、読み込みの状態。
     pub(in crate::win) table_modules: dynamic::TableModules,
     /// `TlsAlloc` の番号。
@@ -144,6 +147,7 @@ impl Kernel32 {
             mutexes: mutex::Mutexes::default(),
             many_waits: BTreeMap::new(),
             mappings: mapping::Mappings::default(),
+            snapshots: toolhelp::Snapshots::default(),
             table_modules: dynamic::resident_modules(),
             slots: slots::Slots::default(),
             fls: fls::Fls::default(),
@@ -172,7 +176,7 @@ impl crate::win::ctx::DllState for Kernel32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Kernel32`] の [`crate::win::api::Dll::tables`])。win/kernel32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 56] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 57] = [
     &tempname::APIS,
     &affinity::APIS,
     &atoms::APIS,
@@ -224,6 +228,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 56] = [
     &fls::APIS,
     &sync::APIS,
     &thread::APIS,
+    &toolhelp::APIS,
     &threading::APIS,
     &version::APIS,
     &wait::APIS,

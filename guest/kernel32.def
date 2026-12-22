@@ -225,6 +225,10 @@ CopyFileA@12
 SetFilePointerEx@20
 WaitForMultipleObjects@16
 GetThreadPriority@4
+CreateToolhelp32Snapshot@8
+Process32First@8
+Process32Next@8
+UnhandledExceptionFilter@4
 CompareFileTime@8
 LocalFileTimeToFileTime@8
 GetDiskFreeSpaceA@20

@@ -11,3 +11,4 @@ RegDeleteKeyA@8
 RegDeleteValueA@8
 RegOpenKeyA@12
 RegEnumValueA@32
+GetUserNameA@8

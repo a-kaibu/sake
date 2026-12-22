@@ -84,6 +84,7 @@ trait のメソッドの篩型を絞ったら、全ての実装にも同じか�
 | 同じ値の別の欄を `Some` の条件で読み、腕の本体でその値のメソッドを呼ぶ (`match b.playing { Some(p) if b.active => b.advance(p), .. }`) | 条件を先に判定し、`let Some(p) = b.playing else { .. };` で取り出す。通知走査は読み取りだけの関数に分けた (lint flux-ice) |
 | 同じ列挙型の複数の種類を同じ条件の有無で二度ずつ分ける (`Brush::Solid(c) if mono` と `Brush::Solid(c)` など) | 種類を一度ずつ分け、各腕の中で `if mono` を判定する。ブラシの配列をバイト列に変えても型の合流で止まった (lint flux-ice) |
 | 欄の名前で分ける列挙子を条件付きの腕で分け、後の条件なしの腕で欄の型の違う他の列挙子と `\|` でまとめる (`Effect::XmmLoad { xmm, lane } if lane == want => ..` の後の `Effect::XmmLoad { .. } \| Effect::LoadLane { .. } => ..`、`(Kind::Key { .. } \| Kind::Mouse { .. }, true) if .. =>` の後の同じ組; incompatible base types) | 列挙子を一度だけ分け、腕の中で `if` を判定する (lint flux-ice) |
+| `Some` の中身を型紙で分ける腕と、条件付きの `None` の腕を一つの `match` に並べる (`Some(WindowDc { kind: DcKind::Own, .. }) => ..`・`Some((true, kind)) => ..` と `None if released => ..`; place_ty.rs の index out of bounds) | `let Some(window) = .. else { .. };` で `None` を先に片付け、条件はその中の `if` で判定する (lint flux-ice) |
 | 写せる値の待ちを `&mut` で型紙に分けて、枝を進めた後で書く | 写して書き換えた全体を置き直す |
 | `self.f(.., self.g, ..)` (受け手を借りたまま引数で同じ値の欄を読む) | 先に `let stack = win.default_stack;` |
 | 同じ関数の中で、`self` の欄を腕の条件 (`Lazy(lazy) if !self.loop_full`) で読み、後で `self.op(.. local(self.block, v) ..)` | 欄を先に写し (`let block = self.block;`)、積む局所変数を集めてから `self.op` を呼ぶ |

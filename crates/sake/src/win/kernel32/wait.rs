@@ -135,7 +135,7 @@ pub(in crate::win) fn waitable(core: &Core, handle: u32) -> Result<Waitable, End
         Some(Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_)) => Waitable::Refused(Kernel32Case::WaitFileOrConsole),
         Some(Object::Key(_)) => Waitable::Refused(Kernel32Case::RegistryKeyHandle),
         Some(Object::Process(_)) => Waitable::Refused(Kernel32Case::WaitProcess),
-        Some(Object::Section(..)) => Waitable::Failed(Unwaitable::Section),
+        Some(Object::Section(..) | Object::Snapshot(_)) => Waitable::Failed(Unwaitable::Section),
         None => Waitable::Failed(Unwaitable::Missing),
     })
 }

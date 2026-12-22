@@ -3,7 +3,7 @@
 cases! {
     /// dsound の、扱わない使い方。
     DsoundCase, Dsound {
-        BufferDescNot0x14 = "0x14 でも 0x24 でもない DSBUFFERDESC の大きさ",
+        BufferDescSize = "0x14 でも 0x24 でもない DSBUFFERDESC の大きさ",
         CapsTooSmall = "DSCAPS より小さい大きさ",
         DuplicateNonBuffer = "バッファでないオブジェクトの複写",
         DuplicateVersion8 = "IDirectSound8 の装置のバッファの複製",
@@ -20,6 +20,7 @@ cases! {
         OtherDeviceGuid = "規定でない装置の GUID",
         OtherPlayFlags = "DSBPLAY_LOOPING 以外のフラグ",
         PrimaryBuffer8Query = "IDirectSound8 の一次バッファへの IDirectSoundBuffer8 の照会",
+        PrimaryBufferFlags = "DSBCAPS_CTRLVOLUME・DSBCAPS_STICKYFOCUS・DSBCAPS_GLOBALFOCUS のどれか一つの他を足した一次バッファの旗",
         SoundBufferTooLarge = "大きすぎる音のバッファ",
         TooManyNotifications = "大きすぎる通知の列",
         UnmeasuredAlgorithm = "Windows で測っていない 3D の算法の GUID",

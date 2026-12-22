@@ -40,16 +40,30 @@ fn dsound_notification_distance() {
     assert_eq!(u64::from(step) <= forward, from < note && note <= to);
 }
 
-/// DSBUFFERDESC の大きさは 0x14 が短い形、0x24 が算法つきの形、他は止める。
+/// DSBUFFERDESC の大きさは 0x14 が短い形、0x24 が算法つきの形、7 の装置の 0x20 と 0x28 は断り、他は止める。
 #[kani::proof]
 #[kani::unwind(1)]
 fn dsound_desc_shape() {
+    use super::Version;
     use super::version::{DescShape, desc_shape};
     let size: u32 = kani::any();
-    let shape = desc_shape(size);
-    assert_eq!(shape == Some(DescShape::Short), size == 0x14);
-    assert_eq!(shape == Some(DescShape::WithAlgorithm), size == 0x24);
-    assert_eq!(shape.is_none(), size != 0x14 && size != 0x24);
+    let eight: bool = kani::any();
+    let version = if eight { Version::Eight } else { Version::Seven };
+    let shape = desc_shape(version, size);
+    assert_eq!(shape == DescShape::Short, size == 0x14);
+    assert_eq!(shape == DescShape::WithAlgorithm, size == 0x24);
+    assert_eq!(shape == DescShape::Refused, !eight && (size == 0x20 || size == 0x28));
+}
+
+/// 一次バッファは旗の無いものと、音量か前面の外でも鳴る印の一つを足したものを作り、全体で鳴る印を断る。
+#[kani::proof]
+#[kani::unwind(1)]
+fn dsound_primary_flags() {
+    use super::version::{PrimaryFlags, primary_flags};
+    let flags: u32 = kani::any();
+    let answer = primary_flags(flags);
+    assert_eq!(answer == PrimaryFlags::Made, flags == 1 || flags == 0x81 || flags == 0x4001);
+    assert_eq!(answer == PrimaryFlags::Refused, flags == 0x8001);
 }
 
 /// 既定の算法はいつも受け、他の算法は 8 の装置では DSBCAPS_CTRL3D が無ければ必ず拒み、受けるのは 7 の装置だけ。

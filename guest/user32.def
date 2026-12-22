@@ -164,3 +164,4 @@ CreateMenu@0
 CreatePopupMenu@0
 InsertMenuA@20
 ModifyMenuA@20
+wvsprintfA@12
