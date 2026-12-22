@@ -44,9 +44,9 @@ sound_gap.count	0
 sound_gap.max	0
 sound_gap.p50	0
 sound_gap.p95	0
-stat.fallback.cold	12433
+stat.fallback.cold	12435
 stat.fallback.inside	0
-stat.fallback.short	4837
+stat.fallback.short	4836
 stat.fallback.unplaced	0
 stat.jit.calls	23332
 stat.jit.compiled	599880909

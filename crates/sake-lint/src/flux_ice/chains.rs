@@ -15,6 +15,9 @@
 //!   「error jumping to join point」、`if let Some(wake) = self.kernel32.loader.lock.wake { return .. }` の後の
 //!   `self.kernel32.loader.lock.wake = ..` は「assignment might be unsafe」で止まった (ローダの錠の合図、
 //!   kernel32/dynamic/lock.rs)。欄を変数へ写してから分ける。
+//! - 借りた先を分ける match の腕の中で、同じ借りた先へ入れる (`match *slot { Some((seen, value)) if seen == *raw => value,
+//!   Some(_) | None => { .. *slot = Some((*raw, value)); value } }`): 同じく「error jumping to join point」で止まった (画素の行の
+//!   覚えた色、gdi32/draw/pixel.rs)。写した値を if で分け、入れるのは分けた後にする。
 
 use crate::{Repo, Report};
 
@@ -110,6 +113,26 @@ fn matched_then_assigned(lines: &[&str]) -> Vec<usize> {
     found
 }
 
+/// 借りた先を分ける match の腕の中で、同じ借りた先へ入れる match の行の番号。
+///
+/// # 契約
+/// - 後: 「match *名前 {」を含む行のうち、それより深い字下げの続く行に「*名前 = 」で始まるものがある行の番号 (0 始まり)
+fn matched_then_written(lines: &[&str]) -> Vec<usize> {
+    let mut found = Vec::new();
+    for (at, line) in lines.iter().enumerate() {
+        let Some(name) = line.split_once("match *").and_then(|(_, rest)| rest.trim_end().strip_suffix(" {")) else { continue };
+        if !variable(name) {
+            continue;
+        }
+        let write = format!("*{name} = ");
+        let arms = lines.iter().skip(at.saturating_add(1)).take_while(|next| next.trim().is_empty() || indent(next) > indent(line));
+        if arms.map(|arm| arm.trim_start()).any(|arm| arm.starts_with(&write)) {
+            found.push(at);
+        }
+    }
+    found
+}
+
 /// 閉包の filter の後に閉包の flat_map を続ける行の位置: 同じ行に続けるか、`let 名前 = ..filter(|` で束ねた名前に
 /// `名前.flat_map(` を続ける。
 ///
@@ -153,6 +176,9 @@ pub(super) fn check(path: &str, lines: &[&str], report: &mut Report) {
     }
     for at in matched_then_assigned(lines) {
         report.add(path, at.saturating_add(1), "欄の Some を分けた後に同じ欄へ入れると Flux が止まる (error jumping to join point か assignment might be unsafe。欄を変数へ写してから分ける)");
+    }
+    for at in matched_then_written(lines) {
+        report.add(path, at.saturating_add(1), "借りた先を分ける match の腕の中で同じ借りた先へ入れると Flux が止まる (error jumping to join point。写した値を if で分け、入れるのは分けた後にする)");
     }
 }
 
@@ -212,6 +238,18 @@ impl Broken {
 }
 ";
 
+const REMEMBERED: &str = "
+fn broken(slot: &mut Option<(u32, u32)>, raw: u32) -> u32 {
+    match *slot {
+        Some((seen, value)) if seen == raw => value,
+        Some(_) | None => {
+            *slot = Some((raw, raw));
+            raw
+        }
+    }
+}
+";
+
 /// 自己試験: 根の DLL を、組の形の filter と map で選ぶ。
 pub(super) fn selected(repo: &mut Repo) {
     repo.append("crates/sake/src/win/kernel32/dynamic/leave.rs", SELECTED);
@@ -249,9 +287,14 @@ pub(super) fn deep(repo: &mut Repo) {
     repo.append("crates/sake/src/win/kernel32/dynamic/lock.rs", DEEP);
 }
 
+/// 自己試験: 覚えた画素の色を、分けた match の腕の中で入れ直す (PR #225 の flux の失敗)。
+pub(super) fn remembered(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/gdi32/draw/pixel.rs", REMEMBERED);
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{COLOURED, DEEP, FLATTENED, JOINED, NUMBERED, SELECTED, check};
+    use super::{COLOURED, DEEP, FLATTENED, JOINED, NUMBERED, REMEMBERED, SELECTED, check};
     use crate::Report;
 
     fn count(text: &str) -> usize {
@@ -262,7 +305,7 @@ mod tests {
 
     #[test]
     fn each_shape_is_found_once() {
-        for text in [SELECTED, FLATTENED, COLOURED, NUMBERED, JOINED, DEEP] {
+        for text in [SELECTED, FLATTENED, COLOURED, NUMBERED, JOINED, DEEP, REMEMBERED] {
             assert_eq!(count(text), 1, "{text}");
         }
     }
@@ -279,5 +322,8 @@ mod tests {
         assert_eq!(count(&DEEP.replace("lock.wake = Some", "lock.other = Some")), 0);
         assert_eq!(count(&DEEP.replace("kernel32.loader.lock.", "shadow.")), 0);
         assert_eq!(count(&JOINED.replace("        lock.wake = Some(made);\n", "")), 0);
+        // 分けた後に入れる形、別の借りた先へ入れる形。
+        assert_eq!(count(&REMEMBERED.replace("            *slot = Some((raw, raw));\n", "").replace("    }\n}\n", "    };\n    *slot = None;\n}\n")), 0);
+        assert_eq!(count(&REMEMBERED.replace("*slot = Some", "*other = Some")), 0);
     }
 }

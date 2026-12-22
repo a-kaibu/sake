@@ -11,7 +11,7 @@ growth.backings	12
 growth.compiled	31283487
 growth.guest_bytes	2007040
 growth.handles	0
-growth.interpreted	70803
+growth.interpreted	70812
 growth.invalidated	3
 growth.ios	0
 growth.objects	7
@@ -31,7 +31,7 @@ peak.backings	18
 peak.compiled	31283487
 peak.guest_bytes	13422592
 peak.handles	4
-peak.interpreted	70803
+peak.interpreted	70812
 peak.invalidated	3
 peak.ios	0
 peak.objects	10
@@ -44,7 +44,7 @@ sound_gap.count	0
 sound_gap.max	0
 sound_gap.p50	0
 sound_gap.p95	0
-stat.fallback.cold	10305
+stat.fallback.cold	10308
 stat.fallback.inside	1057
 stat.fallback.short	239
 stat.fallback.unplaced	0
@@ -52,12 +52,12 @@ stat.jit.calls	7372
 stat.jit.compiled	31283487
 stat.jit.deduped	4
 stat.jit.flushes	0
-stat.jit.interpreted	70803
+stat.jit.interpreted	70812
 stat.jit.invalidated	3
 stat.jit.links	810
 stat.jit.optimized	933
 stat.jit.optimized_steps	29522730
 stat.jit.translated	952
 stat.run.peak_guest_bytes	13422592
-stat.run.steps	31354290
-steps.total	31354290
+stat.run.steps	31354299
+steps.total	31354299

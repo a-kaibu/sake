@@ -26,26 +26,6 @@ pub(in crate::win::gdi32) fn pat_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, widt
     Ok(Reply::Return(TRUE))
 }
 
-/// 転送元の画素を、転送先の形式の生の値にする。同じ形式 (8 ビットは同じ色表) なら生の値の
-/// まま、違えば色を通して変える (8 ビットの転送先は最も近い色の番号)。
-///
-/// # 契約
-/// - 拒む: 色表の外の番号の画素か、色表が空の転送先なら `End`
-/// - 後: 同じ形式 (8 ビットは同じ色表) なら生の値のまま、違えば色を通して転送先の形式の値 (8 ビットは最も近い色の番号)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&str, u32, &Pixels, &Pixels) -> Result<u32, End>)]
-pub(super) fn convert(api: &'static str, raw: u32, from: &Pixels, to: &Pixels) -> Result<u32, End> {
-    let (source, dest) = (from.layout().depth(), to.layout().depth());
-    let same_table = source != Depth::Indexed8 || from.palette() == to.palette();
-    if source == dest && same_table {
-        return Ok(raw);
-    }
-    let color = from_raw(raw, source, from.palette()).ok_or(unsupported(api, Gdi32Case::PixelOutsideColorTable))?;
-    to_raw(color, dest, to.palette()).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable))
-}
-
 /// ブリット系の転送の入り口で作るもの: 転送先と転送元の面、矩形、ずらし、パターン。
 pub(super) struct BlitInput {
     pub(super) target: Target,
@@ -83,7 +63,7 @@ pub(super) fn blit_input(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, args: [u32; 
 }
 
 /// # 契約
-/// - 拒む: DC でない、負の大きさ、転送元を使う ROP で NULL か DC でない転送元、転送元のビットマップの外を含む転送、`convert`・`pattern` の拒むもの、帯を読み書きできなければ `End`
+/// - 拒む: DC でない、負の大きさ、転送元を使う ROP で NULL か DC でない転送元、転送元のビットマップの外を含む転送、`source_pixels`・`pattern` の拒むもの、帯を読み書きできなければ `End`
 /// - 後: 転送元を使わない ROP なら `fill` と同じ。使うなら、clip と重なる矩形ごとに転送元の画素を転送先の形式にして全て読み、ROP (パターン、転送元、転送先) の値で書いて TRUE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 転送元を読むために借りるか、前の矩形を書いた後で止まる
@@ -174,7 +154,7 @@ pub(super) fn blit(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Targe
 /// - 幅か高さが 0 か負でも TRUE、DC が NULL なら FALSE、色のマスクなら FALSE。マスクが NULL でも TRUE。
 ///
 /// # 契約
-/// - 拒む: DC でない、転送元を使う ROP で DC でない転送元、白黒でないマスクの DIB、転送元のビットマップの外を含む転送、`convert`・`pattern` の拒むもの、帯を読み書きできなければ `End`
+/// - 拒む: DC でない、転送元を使う ROP で DC でない転送元、白黒でないマスクの DIB、転送元のビットマップの外を含む転送、`source_pixels`・`pattern` の拒むもの、帯を読み書きできなければ `End`
 /// - 後: 測った規則で写して TRUE。幅か高さが 0 か負なら何もせず TRUE。DC が NULL、色のマスクなら FALSE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 転送元を読むために借りるか、前の矩形を書いた後で止まる
@@ -444,7 +424,7 @@ pub(in crate::win::gdi32) fn gradient_fill(ctx: &mut Ctx<'_, '_, Gdi>, (dc, vert
 /// - DC が NULL なら FALSE。幅か高さが 0 か負でも TRUE。
 ///
 /// # 契約
-/// - 拒む: DC でない、転送元を使う ROP で DC でない転送元、転送元のビットマップの外を含む転送、4 より大きい伸縮の形、`convert`・`pattern` の拒むもの、帯を読み書きできなければ `End`
+/// - 拒む: DC でない、転送元を使う ROP で DC でない転送元、転送元のビットマップの外を含む転送、4 より大きい伸縮の形、`source_pixels`・`pattern` の拒むもの、帯を読み書きできなければ `End`
 /// - 後: 測った規則で写して TRUE。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 転送元を読むために借りるか、前の矩形を書いた後で止まる

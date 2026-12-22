@@ -5820,13 +5820,6 @@ verified = ["waitmany.golden: priority.first, priority.after, priority.idle.afte
 
 [[api]]
 module = "kernel32"
-name = "GetTickCount"
-contract = "時計の割り込み (15.625 ミリ秒) の数 × 15.625 の切り捨て (32 ビットで回る)。15 か 16 ずつ進み、timeBeginPeriod(1) の後も同じ。格子は timeGetTime の時計より 1 ミリ秒進め、timeGetTime より 16 以上小さくならない (Windows 実機の二つの時計の位相は起動ごとに違う)。最後のエラーを変えない。"
-unsupported = []
-verified = ["affinity.golden: tick.error, tick.moves", "tickcount.golden: error, plain, plain.rel, period1, period1.rel"]
-
-[[api]]
-module = "kernel32"
 name = "GetTickCount64"
 contract = "GetTickCount と同じ単調時計の格子を使い、起動からの経過ミリ秒を 64 ビット (x86 の EDX:EAX) で返す。32 ビットを超えても回らず、最後のエラーを変えない。Windows 実機とゲストで、前後の 64 ビット値の間に 32 ビット値があること、時間が進むこと、最後のエラーの保持を照合する。32 ビットの境界は別の仮想時計の試験で確かめる。"
 unsupported = []
@@ -9321,13 +9314,6 @@ name = "timeGetDevCaps"
 contract = "大きさが TIMECAPS (8) 以上なら最初の 8 バイトに wPeriodMin 1 と wPeriodMax 1000000 を書いて TIMERR_NOERROR。小さいか NULL の入れ物は何も書かずに TIMERR_NOCANDO。最後のエラーは変えない。"
 unsupported = ["WinmmCase::UnwritableBuffer"]
 verified = ["timecaps.golden: caps.8, caps.16, caps.4, caps.0, caps.null"]
-
-[[api]]
-module = "winmm"
-name = "timeGetTime"
-contract = "実行を始めてからのミリ秒 (32 ビットで回る)。戻らない。"
-unsupported = []
-verified = ["mmtimer.golden: clock.forward, oneshot.elapsed"]
 
 [[api]]
 module = "winmm"

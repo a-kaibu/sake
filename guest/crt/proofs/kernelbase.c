@@ -138,6 +138,20 @@ void kernelbase_thread_ids(void) {
     __CPROVER_assert(thread_env[TEB_LAST_ERROR / 4u] == error, "最後のエラーを変えない");
 }
 
+/* cbmc::proof */
+void kernelbase_clock(void) {
+    DWORD tick = nondet_dword();
+    DWORD millis = nondet_dword();
+    DWORD error = nondet_dword();
+    thread_env[TEB_TICK_COUNT / 4u] = tick;
+    thread_env[TEB_TIME_MILLIS / 4u] = millis;
+    thread_env[TEB_LAST_ERROR / 4u] = error;
+    __CPROVER_assert(GetTickCount() == tick, "GetTickCount は TEB+0xB4");
+    __CPROVER_assert(timeGetTime() == millis, "timeGetTime は TEB+0xB8");
+    __CPROVER_assert(thread_env[TEB_LAST_ERROR / 4u] == error, "最後のエラーを変えない");
+    __CPROVER_assert(thread_env[TEB_TICK_COUNT / 4u] == tick && thread_env[TEB_TIME_MILLIS / 4u] == millis, "時計の値を変えない");
+}
+
 /* プロセス環境 (PEB) の初めの 16 バイト。 */
 static unsigned char process_env[16];
 
