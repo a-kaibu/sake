@@ -124,12 +124,12 @@ fn user_dialog_message_input() {
     let message: u32 = kani::any();
     let key = (0x0100..=0x0109).contains(&message);
     let button = (0x0201..=0x020E).contains(&message) || (0x00A1..=0x00AD).contains(&message);
-    let measured = [0x0101, 0x0202, 0x0203];
+    let measured = matches!(message, 0x0101 | 0x0202 | 0x0203);
     let expected = match message {
         0x0201 => Route::Click,
         0x0100 => Route::Key,
         0x0102 => Route::Char,
-        _ if (key || button) && !measured.contains(&message) => Route::Unmeasured,
+        _ if (key || button) && !measured => Route::Unmeasured,
         _ => Route::Dispatch,
     };
     assert_eq!(super::message::route(message), expected);

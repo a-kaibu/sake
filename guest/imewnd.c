@@ -25,6 +25,8 @@ IMPORT BOOL WINAPI WINNLSEnableIME(HWND hwnd, BOOL enable);
 #define MARK 1234u
 #define CLASS_NAME "SakeImeWnd"
 #define WM_IME_SETCONTEXT 0x0281u
+#define WM_IME_NOTIFY 0x0282u
+#define IMN_OPENSTATUSWINDOW 2u
 #define WM_IME_CONTROL 0x0283u
 #define WM_IME_REQUEST 0x0288u
 #define IMC_CLOSESTATUSWINDOW 0x21u
@@ -34,6 +36,9 @@ IMPORT BOOL WINAPI WINNLSEnableIME(HWND hwnd, BOOL enable);
 static int logging;
 static BOOL creating;
 static HWND first;
+/* IMC_CLOSESTATUSWINDOW で状態の窓を閉じたか。開いている間の IMN_OPENSTATUSWINDOW と IMN_CLOSESTATUSWINDOW は、Windows の版と
+   利用者の IME で来るかどうかが違うので書かない。 */
+static BOOL closed;
 /* 先に作るウィンドウ・試すウィンドウ・フォーカスを置くウィンドウ (作っている途中のものは「other」と書く)。 */
 static HWND before, tried, focused;
 
@@ -71,12 +76,39 @@ static HWND default_window(const char *name, HWND hwnd) {
 }
 
 static void control(const char *name, HWND ime, WPARAM what) {
+    if (ime != NULL) {
+        closed = what == IMC_CLOSESTATUSWINDOW;
+    }
     SetLastError(MARK);
     value(name, (DWORD)SendMessageA(ime, WM_IME_CONTROL, what, 0));
 }
 
+static void set_open(const char *name, HANDLE context, BOOL open) {
+    SetLastError(MARK);
+    value(name, (DWORD)ImmSetOpenStatus(context, open));
+}
+
+static void convert(const char *name, HANDLE context, DWORD conversion, DWORD sentence) {
+    SetLastError(MARK);
+    value(name, (DWORD)ImmSetConversionStatus(context, conversion, sentence));
+}
+
+/* 開いているか、変換と文の方式 (書かれなければ 1234)。 */
+static void status(const char *name, HANDLE context) {
+    DWORD conversion = MARK, sentence = MARK;
+    put(name);
+    put(":\r\n");
+    SetLastError(MARK);
+    value("  open", (DWORD)ImmGetOpenStatus(context));
+    SetLastError(MARK);
+    value("  convert", (DWORD)ImmGetConversionStatus(context, &conversion, &sentence));
+    value("  conversion", conversion);
+    value("  sentence", sentence);
+}
+
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
-    if (logging == 1 || (logging == 2 && msg >= WM_IME_SETCONTEXT && msg <= WM_IME_REQUEST)) {
+    BOOL varies = !closed && msg == WM_IME_NOTIFY && wparam <= IMN_OPENSTATUSWINDOW;
+    if (!varies && (logging == 1 || (logging == 2 && msg >= WM_IME_SETCONTEXT && msg <= WM_IME_REQUEST))) {
         DWORD error = GetLastError();
         put("  msg=");
         put_hex(msg);
@@ -111,7 +143,6 @@ void entry(void) {
     HINSTANCE instance = GetModuleHandleA(NULL);
     HWND ime;
     HANDLE context;
-    DWORD conversion, sentence;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("imewnd: start\r\n");
     wc.style = 0;
@@ -133,13 +164,7 @@ void entry(void) {
     first = ImmGetDefaultIMEWnd(before);
     handle("before.default", first);
     context = ImmGetContext(before);
-    SetLastError(MARK);
-    value("initial.open", (DWORD)ImmGetOpenStatus(context));
-    conversion = sentence = MARK;
-    SetLastError(MARK);
-    value("initial.convert", (DWORD)ImmGetConversionStatus(context, &conversion, &sentence));
-    value("initial.conversion", conversion);
-    value("initial.sentence", sentence);
+    status("initial", context);
     ImmReleaseContext(before, context);
     logging = 1;
     enable("before.disable", before, FALSE);
@@ -160,23 +185,22 @@ void entry(void) {
     SetLastError(MARK);
     context = ImmGetContext(tried);
     value("context.null", context == NULL);
-    SetLastError(MARK);
-    value("open", (DWORD)ImmSetOpenStatus(context, TRUE));
-    SetLastError(MARK);
-    value("convert", (DWORD)ImmSetConversionStatus(context, 0x19, 8));
-    SetLastError(MARK);
-    value("close", (DWORD)ImmSetOpenStatus(context, FALSE));
-    SetLastError(MARK);
-    value("close.again", (DWORD)ImmSetOpenStatus(context, FALSE));
-    SetLastError(MARK);
-    value("open.null", (DWORD)ImmSetOpenStatus(NULL, TRUE));
+    set_open("open", context, TRUE);
+    convert("convert", context, 0x09, 0);
+    status("status", context);
+    set_open("close", context, FALSE);
+    set_open("close.again", context, FALSE);
+    convert("convert.again", context, 0x19, 8);
+    set_open("open.null", NULL, TRUE);
+    convert("convert.null", NULL, 0x19, 8);
+    status("status.null", NULL);
     ImmReleaseContext(tried, context);
     logging = 0;
     focused = CreateWindowExA(0, CLASS_NAME, "ime", 0x80000000u, 0, 0, 320, 240, NULL, NULL, instance, NULL);
     logging = 1;
     default_window("focused.default", focused);
-    control("show.close", ime, IMC_CLOSESTATUSWINDOW);
     control("show.open", ime, IMC_OPENSTATUSWINDOW);
+    control("show.close", ime, IMC_CLOSESTATUSWINDOW);
     control("null.open", NULL, IMC_OPENSTATUSWINDOW);
     logging = 2;
     ShowWindow(focused, 5);
@@ -193,16 +217,14 @@ void entry(void) {
     SetLastError(MARK);
     context = ImmGetContext(focused);
     value("focus.context.null", context == NULL);
-    SetLastError(MARK);
-    value("focus.on", (DWORD)ImmSetOpenStatus(context, TRUE));
-    SetLastError(MARK);
-    value("focus.on.again", (DWORD)ImmSetOpenStatus(context, TRUE));
-    SetLastError(MARK);
-    value("focus.convert", (DWORD)ImmSetConversionStatus(context, 0x19, 8));
-    SetLastError(MARK);
-    value("focus.off", (DWORD)ImmSetOpenStatus(context, FALSE));
-    SetLastError(MARK);
-    value("focus.convert.off", (DWORD)ImmSetConversionStatus(context, 0, 0));
+    set_open("focus.on", context, TRUE);
+    set_open("focus.on.again", context, TRUE);
+    convert("focus.convert", context, 0x19, 8);
+    convert("focus.mode", context, 0x09, 8);
+    convert("focus.sentence", context, 0x09, 0);
+    set_open("focus.off", context, FALSE);
+    convert("focus.both", context, 0x19, 8);
+    status("focus.status", context);
     ImmReleaseContext(focused, context);
     enable("destroy.enable", tried, TRUE);
     logging = 0;
