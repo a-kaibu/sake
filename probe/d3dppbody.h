@@ -18,6 +18,7 @@ static DWORD WINAPI open(void *self, DWORD type, const char *name, const void *p
 #ifdef SHOWN
     if (name[0] == 'f' && name[4] == '2') { *data = NULL; *bytes = 0; return 0x80070005; }
     if (name[0] == 's' && name[1] == 'f') { *data = "sf\n"; *bytes = 3; return 1; }
+    if (name[0] == 'L') { *data = "in\n#bogus\n"; *bytes = 10; return 0; }
     if (name[0] == 'n' && name[4] == '0') { *data = NULL; *bytes = 0; return 0; }
 #endif
     if (opens++ < 6) { say(" <"); hex(type); say(name); hex(parent != NULL); say(">"); }
