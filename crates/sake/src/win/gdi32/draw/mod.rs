@@ -15,7 +15,7 @@ mod pixel;
 mod polygon;
 mod rect;
 mod region;
-mod scale_copy;
+mod rows;
 mod shape;
 
 #[cfg(kani)]

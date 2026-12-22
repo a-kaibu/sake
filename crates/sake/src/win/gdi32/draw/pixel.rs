@@ -125,19 +125,30 @@ impl Placing {
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Pixels, Area, (&Pixels, Mix, Placing)) -> Result<Vec<u32>, End>)]
 pub(super) fn source_pixels(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, source: &Pixels, from: Area, (dest, mix, placing): (&Pixels, Mix, Placing)) -> Result<Vec<u32>, End> {
     let band = band_of(source, from)?;
-    let bytes = read_target_band(ctx, source, band)?;
     let coord = |value: i64| u32::try_from(value).map_err(|_| state("面の外の画素"));
     let (left, right) = (coord(from.left)?, coord(from.right)?);
     let mut conversion = Conversion::new(api, source, dest, placing);
-    let mut pixels = Vec::new();
     let mut row = Vec::new();
+    let count = crate::guest::host_len(right.saturating_sub(left)).saturating_mul(crate::guest::host_len(coord(from.bottom)?.saturating_sub(coord(from.top)?)));
+    let mut pixels = Vec::with_capacity(count);
+    if let Pixels::Device { bitmap, layout, .. } = source {
+        // 装置のビットマップは画素の色の並びなので、帯のバイトにせずに直に読む。
+        let Some(Bitmap::Device(device)) = ctx.dll().bitmap(*bitmap) else { return Err(state("装置のビットマップが無い")) };
+        let width = crate::guest::host_len(layout.width());
+        for y in coord(from.top)?..coord(from.bottom)? {
+            let start = crate::guest::host_len(y).saturating_mul(width);
+            let cells = start.saturating_add(crate::guest::host_len(left))..start.saturating_add(crate::guest::host_len(right));
+            row.clear();
+            let colors = device.pixels.get(cells).ok_or(state("装置のビットマップの外の帯"))?;
+            row.extend((start.saturating_add(crate::guest::host_len(left))..).zip(colors).map(|(at, color)| u32::from_le_bytes([color.blue, color.green, color.red, device.spare_of(at)])));
+            conversion.mixed(mix, &row, &mut pixels)?;
+        }
+        return Ok(pixels);
+    }
+    let bytes = read_target_band(ctx, source, band)?;
     for y in coord(from.top)?..coord(from.bottom)? {
         band.read_row(&bytes, y, left..right, &mut row).ok_or(state("帯の外の画素"))?;
-        if mix == Mix::Same {
-            conversion.row(&row, &mut pixels)?;
-        } else {
-            pixels.extend(row.iter().map(|raw| mix.apply(*raw)));
-        }
+        conversion.mixed(mix, &row, &mut pixels)?;
     }
     Ok(pixels)
 }
@@ -226,6 +237,24 @@ impl<'a> Conversion<'a> {
             *slot = Some((*raw, value));
             out.push(value);
         }
+        Ok(())
+    }
+
+    /// 生の値の並び `raws` を、混ぜ方 `mix` で転送先の形式の値にして `out` の後ろに足す。
+    ///
+    /// # 契約
+    /// - 拒む: 同じ種類の面の間で [`Conversion::row`] が拒めば `End`
+    /// - 後: 同じ種類の面の間なら [`Conversion::row`] の値、白黒と色の間なら [`Mix::apply`] の値を順に足す @test(sake::guests monoblt::the_default_host_matches_windows)
+    /// - 変える: self.seen, out
+    /// - 失敗: 変えうる self.seen, out — 変えられた画素まで足す
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self, Mix, &[u32], &mut Vec<u32>) -> Result<(), End>)]
+    fn mixed(&mut self, mix: Mix, raws: &[u32], out: &mut Vec<u32>) -> Result<(), End> {
+        if mix == Mix::Same {
+            return self.row(raws, out);
+        }
+        out.extend(raws.iter().map(|raw| mix.apply(*raw)));
         Ok(())
     }
 }

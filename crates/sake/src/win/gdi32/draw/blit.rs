@@ -3,6 +3,7 @@ use crate::win::division::floor_div;
 
 use crate::win::cases::Gdi32Case;
 use super::pixel::{Mix, Placing, mix_of};
+use super::rows::{Rows, replace};
 use super::*;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -147,6 +148,11 @@ pub(super) fn blit(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Targe
     let within = area.intersect(source.layout().bounds().shift(dx.wrapping_neg(), dy.wrapping_neg()));
     let parts = read_blit_parts(ctx, api, target, within, (source, mix, (dx, dy)))?;
     for (part, pixels) in parts {
+        if code == SRCCOPY {
+            let width = usize::try_from(part.right.saturating_sub(part.left)).map_err(|_| state("転送元の画素の数"))?;
+            replace(ctx, &target.pixels, part, &Rows::packed(&pixels, width))?;
+            continue;
+        }
         let mut next = pixels.into_iter();
         let pat = pat.laid(part, Reading::of_rop3(code))?;
         paint(ctx, &target.pixels, part, |x, y, old| Ok(rop3(code, pat.at(x, y), next.next().ok_or(state("転送元の画素の数"))?, old)))?;
@@ -619,7 +625,8 @@ pub(super) fn paint_scaled(ctx: &mut Ctx<'_, '_, Gdi>, job: &ScaledBlit<'_>) -> 
     let ScaledBlit { target, area, pat, code, .. } = *job;
     for part in target.clip.intersect(area).areas() {
         let part = *part;
-        if scale_copy::copy_window(ctx, job, part) {
+        if code == SRCCOPY && let Some(rows) = Rows::scaled(job, part) {
+            replace(ctx, &target.pixels, part, &rows)?;
             continue;
         }
         let pat = pat.laid(part, Reading::of_rop3(code))?;

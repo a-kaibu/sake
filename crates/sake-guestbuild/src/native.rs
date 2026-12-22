@@ -18,15 +18,16 @@ pub fn uses_the_desktop(exe: &[u8]) -> bool {
     exe.windows(USER32.len()).any(|bytes| bytes.eq_ignore_ascii_case(USER32))
 }
 
-/// 一覧で初めて入力を送るゲスト。Windows は、最後の入力を受けたプロセスでなければ前面を取らせない。
-pub const FIRST_INPUT: &str = "input";
+/// 一覧で初めて入力を送るゲストと、その次に送るゲスト。Windows は、最後の入力を受けたプロセスでなければ前面を取らせない。押したキーは
+/// 切り替わりの状態 (GetKeyState の下位のビット) を session に残し、二つがどちらも動いた後の状態が `keyboard` の記録に出る。
+pub const FIRST_INPUTS: [&str; 2] = ["input", "gui"];
 
 /// 選んだ窓か入力を扱うゲストの前に、何を動かすか。
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Before {
     /// 何も動かさない (sake の実ホストは、前の実行の窓と入力を知らない)。
     Nothing,
-    /// 初めて入力を送るゲスト ([`FIRST_INPUT`]) だけ。ほとんどのゲストはこれで記録と同じ状態になる。
+    /// 初めて入力を送るゲスト ([`FIRST_INPUTS`]) だけ。ほとんどのゲストはこれで記録と同じ状態になる。
     Input,
     /// 一覧で前にある窓か入力を扱うゲストの全て。記録を測ったときと同じ状態になる。
     All,
@@ -38,7 +39,7 @@ pub fn needed<'a>(names: &[&'a str], chosen: &[&str], before: Before) -> Vec<&'a
     let last = names.iter().rposition(|name| chosen.contains(name));
     let earlier = |at: usize, name: &str| match before {
         Before::Nothing => false,
-        Before::Input => name == FIRST_INPUT,
+        Before::Input => FIRST_INPUTS.contains(&name),
         Before::All => last.is_some_and(|last| at < last),
     };
     let mut found = Vec::new();
@@ -57,7 +58,7 @@ pub fn native_run<'a>(guests: &[Candidate<'a>], chosen: &[&str], before: Before)
     let last = guests.iter().rposition(|guest| guest.desktop && chosen.contains(&guest.name)).unwrap_or(0);
     let prepares = |guest: &Candidate<'_>| match before {
         Before::Nothing => false,
-        Before::Input => guest.name == FIRST_INPUT,
+        Before::Input => FIRST_INPUTS.contains(&guest.name),
         Before::All => true,
     };
     let mut run = Vec::new();
@@ -73,8 +74,9 @@ pub fn native_run<'a>(guests: &[Candidate<'a>], chosen: &[&str], before: Before)
 mod tests {
     use super::{Before, Candidate, native_run, needed, uses_the_desktop};
 
-    const LIST: [Candidate<'_>; 5] = [
+    const LIST: [Candidate<'_>; 6] = [
         Candidate { name: "input", desktop: true },
+        Candidate { name: "gui", desktop: true },
         Candidate { name: "files", desktop: false },
         Candidate { name: "loaded", desktop: true },
         Candidate { name: "shown", desktop: true },
@@ -91,15 +93,15 @@ mod tests {
 
     #[test]
     fn a_window_guest_runs_after_every_earlier_window_guest() {
-        assert_eq!(names(&["shown"], Before::All), ["input", "loaded", "shown"]);
-        assert_eq!(names(&["shown", "files"], Before::All), ["input", "files", "loaded", "shown"]);
+        assert_eq!(names(&["shown"], Before::All), ["input", "gui", "loaded", "shown"]);
+        assert_eq!(names(&["shown", "files"], Before::All), ["input", "gui", "files", "loaded", "shown"]);
         assert_eq!(names(&["input"], Before::All), ["input"]);
     }
 
     #[test]
-    fn a_window_guest_first_runs_after_the_first_input_alone() {
-        assert_eq!(names(&["shown"], Before::Input), ["input", "shown"]);
-        assert_eq!(names(&["loaded", "after"], Before::Input), ["input", "loaded", "after"]);
+    fn a_window_guest_first_runs_after_the_first_inputs_alone() {
+        assert_eq!(names(&["shown"], Before::Input), ["input", "gui", "shown"]);
+        assert_eq!(names(&["loaded", "after"], Before::Input), ["input", "gui", "loaded", "after"]);
         assert_eq!(names(&["input"], Before::Input), ["input"]);
     }
 

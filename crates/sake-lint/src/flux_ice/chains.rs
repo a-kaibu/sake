@@ -33,7 +33,7 @@
 //!   覚えた色、gdi32/draw/pixel.rs)。写した値を if で分け、入れるのは分けた後にする。
 //! - スライスを閉包で続く並びに分けて回す (`for run in colors.chunk_by(|a, b| ..)`): projections.rs が「impossible case reached」で止まった
 //!   (16 ビットの色の散らし方、gdiplus/paint/sixteen.rs、PR #275)。先頭と続く数から、残りのスライスを進める。
-//!   鍵を比べてから map で写す形 (gdi32/draw/scale_copy.rs) は止まらない。
+//!   鍵を比べてから map で写す形 (gdi32/draw/rows.rs) は止まらない。
 //! - 欄の `Some` を、次の行の条件と一緒に分けた後に同じ欄へ入れる (`if let Some((key, answer)) = self.last` と `&& key == ..` の後の
 //!   `self.last = ..`): 「error jumping to join point」で止まった (前の画素の答え、gdiplus/paint/mix.rs、PR #275)。欄を変数へ写す。
 //! - スライスを閉包で区切りごとに分ける (`place.split_inclusive(|&unit| is_slash(unit))`): projections.rs が
