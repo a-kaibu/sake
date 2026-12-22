@@ -16,7 +16,7 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.append("crates/sake-ssa/src/simplify.rs", "/// 二度の簡約。\npub fn twice(block: &Block) -> Block { simplify(&simplify(block)) }"),
         |repo| repo.edit(SMT_TESTS, |text| text.replace("fn simplify_is_equivalent_", "fn simplify_runs_")),
         |repo| repo.edit(SMT_TESTS, |text| text.replace("assert_eq!(answer, \"unsat\"", "assert_ne!(answer, \"unknown\"")),
-        |repo| repo.edit(crate::CI, |text| text.replace("scripts/ci/nextest.sh && scripts/ci/z3.sh", "scripts/ci/nextest.sh")),
+        |repo| repo.edit(crate::rules::CI, |text| text.replace("scripts/ci/nextest.sh && scripts/ci/z3.sh", "scripts/ci/nextest.sh")),
         |repo| repo.edit(crate::weekly::WEEKLY, |text| text.replace("          scripts/ci/z3.sh\n", "")),
     ],
 };
