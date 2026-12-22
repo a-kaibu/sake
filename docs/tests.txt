@@ -601,12 +601,14 @@ sake-linux::run uses_without_an_answer_stop_with_their_name
 sake-mac::macos macos::a_failed_start_changes_nothing_for_the_next
 sake-mac::macos macos::a_stack_too_long_is_refused
 sake-mac::macos macos::a_transfer_takes_only_what_is_there
+sake-mac::macos macos::a_translated_loop_reads_and_writes_the_stack_as_the_reference
 sake-mac::macos macos::answers_reach_the_right_registers_and_outlets
 sake-mac::macos macos::every_call_answers_as_macos_did
 sake-mac::macos macos::every_file_ends_as_on_macos
 sake-mac::macos macos::the_registers_come_from_the_file
 sake-mac::macos macos::the_stack_reads_back_as_given
 sake-mac::macos macos::the_time_stamp_is_the_time_of_the_host
+sake-mac::macos macos::translated_programs_end_as_the_reference
 sake-mac::macos macos::traps_end_with_the_signal_xnu_chooses
 sake-mac::macos macos::unknown_calls_stop_with_their_number
 sake-macho::macos macos::every_file_starts_as_on_macos
@@ -990,6 +992,7 @@ sake-wasm::differential x87::x87_range_edges_stay_in_the_optimizing_tier
 sake-wasm::differential x87::x87_truncating_stores_set_precision_like_the_reference
 sake-wasmi::chained_store a_chained_store_into_another_linked_block_runs_the_new_code
 sake-wasmi::rebuild a_rebuild_holds_the_old_and_the_new_guest_memory_and_nothing_more
+sake-wasmi::region the_next_region_starts_with_zeros
 sake-wasmi::x87 x87_state_crosses_the_wasmi_call
 sake-win16 api::tests::numbers_and_names_find_each_other
 sake-win16 api::tests::the_table_is_sorted_and_whole
