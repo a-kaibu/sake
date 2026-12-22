@@ -7,7 +7,8 @@
 use crate::win::cases::DdrawCase;
 use super::api::{DD_OK, E_INVALIDARG, device, lend, read_in, read_word, retain, write_out};
 use super::life::{Version, alone, maker, older_face};
-use super::query::{DescForm, NOW_RATE, enum_modes_as, mode_desc};
+use super::modes::enum_modes_as;
+use super::query::{DescForm, NOW_RATE, mode_desc};
 use super::desc::{Layout, SurfaceDesc};
 use super::faces::Faces;
 use super::vtables::{IDIRECTDRAW7, IDIRECTDRAWSURFACE1};
@@ -136,7 +137,7 @@ delegate!(wait_for_vertical_blank_legacy, super::surface::wait_for_vertical_blan
 delegate!(get_display_mode4, super::query::get_display_mode, "IDirectDraw4::GetDisplayMode", (this, a1));
 delegate!(set_display_mode4, super::query::set_display_mode, "IDirectDraw4::SetDisplayMode", (this, a1, a2, a3, a4, a5));
 delegate!(enum_surfaces_legacy, super::query::enum_surfaces, "IDirectDraw::EnumSurfaces", (this, a1, a2, a3, a4));
-delegate!(enum_display_modes4, super::query::enum_display_modes, "IDirectDraw4::EnumDisplayModes", (this, a1, a2, a3, a4));
+delegate!(enum_display_modes4, super::modes::enum_modes_second, "IDirectDraw4::EnumDisplayModes", (this, a1, a2, a3, a4));
 
 /// # 契約
 /// - 拒む: 古いインターフェイスでなければ `End`

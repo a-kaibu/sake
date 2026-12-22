@@ -20,22 +20,11 @@ git worktree remove --force "$before" 2>/dev/null || rm -rf "$before"
 git worktree prune
 git worktree add --detach "$before" "$base"
 
-# 変更前の sake_node.wasm と sake は、main のコミットごとに .github/workflows/prepare.yml が残したもの (CI のキャッシュ
-# sake-bench-built-<sha>) があれば使い、無ければ作業木で作る (作ると 3 分ほどかかる)。
-built="${SAKE_BENCH_BUILT:-$HOME/.cache/sake-bench-built}"
-before_wasm="$before/target/wasm32-unknown-unknown/release/sake_node.wasm"
-before_sake="$before/target/release/sake"
-if [ -f "$built/$base/sake_node.wasm" ] && [ -x "$built/$base/sake" ]; then
-    echo "変更前 ($base) の成果物をキャッシュから使う"
-    mkdir -p "$(dirname "$before_wasm")" "$(dirname "$before_sake")"
-    cp "$built/$base/sake_node.wasm" "$before_wasm"
-    cp "$built/$base/sake" "$before_sake"
-else
-    echo "変更前 ($base) の成果物がキャッシュに無いので作る"
-    (cd "$before" && CARGO_TARGET_DIR="$PWD/target" cargo build -p sake-cli --release --locked)
-    (cd "$before" && CARGO_TARGET_DIR="$PWD/target" cargo build -p sake-node --target wasm32-unknown-unknown --release --locked)
-fi
-scripts/ci/bench-built.sh
+# 変更前と変更後を同じ作り方で作る (作り方が違うと、前後の比較が設定の差を測る)。
+for tree in "$before" .; do
+    (cd "$tree" && CARGO_TARGET_DIR="$PWD/target" cargo build -p sake-node --target wasm32-unknown-unknown --release --locked)
+    (cd "$tree" && CARGO_TARGET_DIR="$PWD/target" cargo build -p sake-cli --release --locked)
+done
 
 node node/bench.mjs "$wasm" "$guests" --against "$before"
 
