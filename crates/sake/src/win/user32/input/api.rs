@@ -84,7 +84,7 @@ const MOUSE_FLAGS: [(u32, Option<(Button, bool)>); 7] = [
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&Ctx<User>, &str, u32) -> Result<&crate::win::user32::Window, End>)]
-pub(super) fn own_window<'w>(ctx: &'w Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<&'w crate::win::user32::Window, End> {
+pub(in crate::win::user32) fn own_window<'w>(ctx: &'w Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<&'w crate::win::user32::Window, End> {
     let at = ctx.at();
     let window = ctx.dll().window(hwnd).ok_or_else(|| unsupported(api, User32Case::MissingWindow))?;
     if window.thread != at.thread {

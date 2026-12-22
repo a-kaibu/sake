@@ -23,6 +23,8 @@ pub(super) fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
     match focused {
         Some(current) if current == hwnd => Ok(Vec::new()),
         Some(current) if ctx.dll().root(current) == ctx.dll().root(hwnd) => switch_focus(ctx, thread, current, hwnd),
+        // 同じ組のウィンドウの間で活性が移った後 (guest/wizshow.golden の active.form)。
+        Some(current) if ctx.dll().desktop.activation.active() == Some(hwnd) => switch_focus(ctx, thread, current, hwnd),
         Some(_) => Err(unsupported(API, User32Case::FocusFromOtherWindow)),
         None => {
             crate::win::user32::msg::queue(ctx.dll_mut(), thread)?.focus = Some(hwnd);

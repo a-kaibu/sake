@@ -151,6 +151,9 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
     if flags == SWP_NOZORDER {
         return move_shown(ctx, Hwnd(hwnd), [x, y, cx, cy].map(u32::cast_signed));
     }
+    if after == HWND_TOP && flags == SWP_NOSIZE | SWP_NOMOVE {
+        return super::group::bring_to_top(ctx, Hwnd(hwnd));
+    }
     if after == HWND_TOPMOST && flags == SWP_ORDER_ONLY {
         return make_topmost(ctx, Hwnd(hwnd));
     }

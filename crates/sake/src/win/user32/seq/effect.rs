@@ -104,6 +104,8 @@ pub enum Effect {
         /// 止めるか。
         disabled: bool,
     },
+    /// 見せる ([`Effect::Show`])。見えるゲストのクラスの子があってもよい (子孫の枠と背景は [`crate::win::user32::group::paint_steps`] の段が描く)。
+    ShowFamily(Hwnd),
     /// Z 順の先頭へ置く。
     Raise(Hwnd),
     /// 描いたウィンドウの面をホストへ見せる ([`crate::win::user32::paint::present`])。

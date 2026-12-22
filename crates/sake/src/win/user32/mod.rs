@@ -73,6 +73,7 @@ mod destroy;
 pub(in crate::win) mod screen;
 pub mod child;
 mod form;
+mod group;
 mod canvas;
 mod shared;
 mod usage;

@@ -51,6 +51,7 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
         }
         Effect::Reorder { hwnd, slot } => child::arrange::place(user, hwnd, slot)?,
         Effect::Show(hwnd) => show::reveal(user, hwnd)?,
+        Effect::ShowFamily(hwnd) => show::reveal_family(user, hwnd)?,
         Effect::Hide(hwnd) => {
             let window = user.windows.get_mut(&hwnd).ok_or(state("隠すウィンドウが無い"))?;
             window.visible = false;

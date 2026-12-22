@@ -5,6 +5,7 @@ use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
 use super::class::{get_class_info_ex_w, register_class_a, register_class_ex_a, register_class_ex_w, require_ansi};
+use super::group::set_active_window;
 use super::richedit::get_class_info_ex_a;
 use super::create::create_window_ex_a;
 use super::defproc::def_window_proc_a;
@@ -26,7 +27,7 @@ use kome::{ProcessId, ThreadId};
 use crate::win::user32::desktop;
 
 /// 実装している user32 の関数。
-pub static APIS: [Api; 45] = [
+pub static APIS: [Api; 46] = [
     api!(User32, "RegisterClassA", register_class_a, crate::win::api::FirstUse::BOTH),
     api!(User32, "RegisterClassExA", register_class_ex_a, crate::win::api::FirstUse::CALLED),
     api!(User32, "UnregisterClassA", unregister_class_a),
@@ -53,6 +54,7 @@ pub static APIS: [Api; 45] = [
     api!(User32, "ShowWindow", show_window),
     api!(User32, "SetForegroundWindow", set_foreground_window),
     api!(User32, "GetForegroundWindow", get_foreground_window),
+    api!(User32, "SetActiveWindow", set_active_window),
     api!(User32, "SetFocus", set_focus),
     api!(User32, "GetFocus", get_focus),
     api!(User32, "GetActiveWindow", get_active_window),

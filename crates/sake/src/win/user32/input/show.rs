@@ -63,11 +63,11 @@ pub(super) fn show_active(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<R
     seq::run(ctx, at.thread, steps, Done::Value(0))
 }
 
-/// 最上位のウィンドウ `hwnd` を見えるものにする (メッセージは送らない)。
+/// 見えるゲストのクラスの子の無い、最上位のウィンドウ `hwnd` を見えるものにする ([`reveal_family`])。
 ///
 /// # 契約
-/// - 拒む: WS_VISIBLE のゲストのクラスの子か、スクロールバーがあれば `End`。ウィンドウが無ければ内部の不変条件の違反
-/// - 後: WS_VISIBLE を立て、見える子孫と共に全体を更新の領域にして消去を求め、Z 順の先頭へ置く @test(sake::guests bootdlg::the_default_host_matches_windows)
+/// - 拒む: WS_VISIBLE のゲストのクラスの子があるか、[`reveal_family`] の拒むものなら `End`
+/// - 後: [`reveal_family`] と同じ @test(sake::guests bootdlg::the_default_host_matches_windows)
 /// - 変える: user
 /// - 失敗: 変えうる user — WS_VISIBLE を立てた後で、更新の領域を作る先祖が無いと分かって止まる
 ///
@@ -77,6 +77,20 @@ pub(super) fn reveal(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
     if super::super::family::has_shown_guest_child(user, hwnd) {
         return Err(unsupported("ShowWindow", User32Case::ShowWithShownChild));
     }
+    reveal_family(user, hwnd)
+}
+
+/// 最上位のウィンドウ `hwnd` を見えるものにする (メッセージは送らない)。
+///
+/// # 契約
+/// - 拒む: スクロールバーがあれば `End`。ウィンドウが無ければ内部の不変条件の違反
+/// - 後: WS_VISIBLE を立て、見える子孫と共に全体を更新の領域にして消去を求め、Z 順の先頭へ置く @test(sake::guests wizshow::the_default_host_matches_windows)
+/// - 変える: user
+/// - 失敗: 変えうる user — WS_VISIBLE を立てた後で、更新の領域を作る先祖が無いと分かって止まる
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut User, Hwnd) -> Result<(), End>)]
+pub(super) fn reveal_family(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
     let window = user.windows.get_mut(&hwnd).ok_or(state("見せるウィンドウが無い"))?;
     if window.style & (super::super::frame::WS_HSCROLL | super::super::frame::WS_VSCROLL) != 0 {
         return Err(unsupported("ShowWindow", User32Case::ShowWithScrollBar));
