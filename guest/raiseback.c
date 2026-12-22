@@ -19,7 +19,8 @@ IMPORT BOOL WINAPI SetCursorPos(int x, int y);
 IMPORT int WINAPI GetSystemMetrics(int index);
 IMPORT HWND WINAPI GetForegroundWindow(void);
 IMPORT BOOL WINAPI SetForegroundWindow(HWND hwnd);
-IMPORT void WINAPI keybd_event(BYTE key, BYTE scan, DWORD flags, DWORD extra);
+IMPORT UINT WINAPI SendInput(UINT count, const DWORD *inputs, int size);
+IMPORT void WINAPI Sleep(DWORD milliseconds);
 
 #define WS_POPUP 0x80000000u
 #define WS_APPLICATION 0x84CA0000u
@@ -132,6 +133,9 @@ static void furnish(void) {
     SetWindowPos(windows[5], NULL, 0, 0, 0, 0, SWP_SHOW_QUIET);
 }
 
+/* F24 を押して放すキーボードの INPUT の二つの並び (type、キー、旗、時刻、付け足し、余り)。 */
+static const DWORD keys[14] = {1, 0x87, 0, 0, 0, 0, 0, 1, 0x87, 2, 0, 0, 0, 0};
+
 void entry(void) {
     WNDCLASSA wc = {0, window_proc, 0, 0, NULL, NULL, NULL, NULL, NULL, "SakeRaise"};
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -166,8 +170,7 @@ void entry(void) {
     reframe("late.4", 7, SWP_REFRAME);
     make(8, "last", 0, WS_POPUP, 10, NULL);
     order("last.made");
-    keybd_event(0x87, 0, 0, 0);
-    keybd_event(0x87, 0, 2, 0);
+    SendInput(2, keys, 28);
     SetForegroundWindow(windows[0]);
     drain();
     Sleep(300);
