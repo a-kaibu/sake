@@ -575,6 +575,66 @@ static void orders(void) {
     one("order", 11, 2);
 }
 
+/* 表の検査・範囲の旗・登録の順と、正規化しない座標の検査の順。 */
+static void more_orders(void) {
+    DWORD i;
+    for (i = 0; i < 4; i++) {
+        /* 0: 重なりの後に悪い旗、1: 悪い旗の後に重なり、2: 次の表の旗、3: 次の表の種類 */
+        reset();
+        range(0, 2, 0, 0, i == 1 ? 6 : 0, MANY);
+        range(0, 2, 1, 0, 0, MANY);
+        range(i == 3 ? 9 : 0, 1, 9, 0, i == 0 || i == 2 ? 6 : 0, MANY);
+        table(0, i < 2 ? 3 : 2, 0);
+        if (i >= 2) {
+            table(2, 1, 0);
+        }
+        one("order.table", i, 2);
+    }
+    for (i = 0; i < 6; i++) {
+        /* 0: 混ぜて 0 個、1: 混ぜて種類が悪い、2: 0 個でずれが付けられない、3: 付けられなくて登録も溢れる、
+         * 4: 登録もずれも溢れる、5: 種類が悪くて 0 個 */
+        reset();
+        range(0, i == 2 || i == 3 ? MANY : 1, 0, 0, 0, MANY);
+        range(i == 0 ? 3 : (i == 1 || i == 5 ? 9 : 1), i == 0 || i == 2 || i == 5 ? 0 : (i == 1 ? 1 : 2), i >= 3 ? MANY : 0, 0, 0, i == 4 ? MANY - 1 : MANY);
+        if (i == 1) {
+            ranges[0].type = 3;
+        }
+        table(0, 2, 0);
+        one("order.range", i, 2);
+    }
+    for (i = 0; i < 64; i++) {
+        /* 誤りのビット: 1 フィルター、2 LOD、4 U、8 V、16 枠の色、32 登録の重なり */
+        reset();
+        if (i & 32) {
+            sampler(0, 0, 0, 0);
+        }
+        sampler(i & 1 ? 1 : 0, 0, 0, 0);
+        samplers[sampler_count - 1].flags = 3;
+        samplers[sampler_count - 1].old.u = i & 4 ? 1 : 3;
+        samplers[sampler_count - 1].old.v = i & 8 ? 1 : 3;
+        samplers[sampler_count - 1].old.max_lod = i & 2 ? LOD_MOST : 0;
+        samplers[sampler_count - 1].old.border = i & 16 ? 1 : 3;
+        one("order.unnormalized", i, 3);
+    }
+    /* 局所の署名: 段と種類・記述子の旗の順 */
+    for (i = 0; i < 4; i++) {
+        reset();
+        flags = 0x80;
+        add(i == 0 ? 9 : (i == 1 ? 2 : 0), 0, 0, i == 1 ? 6 : 0, i == 3 ? 8 : 5);
+        one("order.local", i, 3);
+    }
+    /* 負の 0 と、とても小さい LOD */
+    for (i = 0; i < 6; i++) {
+        reset();
+        sampler(0, 0, 0, 0);
+        samplers[0].flags = 2;
+        samplers[0].old.u = samplers[0].old.v = 3;
+        samplers[0].old.max_lod = 0;
+        ((DWORD *)samplers)[i % 3 == 0 ? 4 : 7 + i % 3] = i < 3 ? 0x80000000u : 1;
+        one("unnormalized.zero", i, 3);
+    }
+}
+
 static void versions(void) {
     static const DWORD tried[] = {0, 1, 2, 3, 4, MANY};
     ROOT root = {0, NULL, 0, NULL, 1};
@@ -673,5 +733,6 @@ void entry(void) {
     static_samplers();
     overlaps();
     orders();
+    more_orders();
     ExitProcess(42);
 }
