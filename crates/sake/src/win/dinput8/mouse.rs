@@ -103,9 +103,13 @@ pub(super) fn single(data_size: u32, guid: Option<[u8; 16]>, words: [u32; 3]) ->
         _ if offset.checked_add(4).is_none_or(|end| end > data_size) => return Single::Invalid,
         _ => return Single::Unmeasured,
     };
+    if kind == ANY_AXIS {
+        return axis.map_or(Single::Unmeasured, |axis| Single::Set(Layout::Axis(axis, place)));
+    }
+    if !optional {
+        return Single::Invalid;
+    }
     match (axis, place) {
-        (Some(axis), place) if kind == ANY_AXIS => Single::Set(Layout::Axis(axis, place)),
-        _ if !optional => Single::Invalid,
         (None, Place::Whole) => Single::Set(Layout::Nothing),
         (Some(_) | None, _) => Single::Unmeasured,
     }
