@@ -264,7 +264,7 @@ pub enum Effect {
     },
     /// 移す先の長方形 ([`super::User::placing`]) を忘れる (長方形の変わらない MoveWindow の WM_WINDOWPOSCHANGING の後)。
     Unplace(Hwnd),
-    /// 大きさを変えずに、移す先の長方形 ([`super::User::placing`]) へ動かす (位置だけの変わる MoveWindow)。
+    /// 大きさを変えずに、移す先の長方形 ([`super::User::placing`]) へ、子孫も一緒に動かす (位置だけの変わる MoveWindow・SetWindowPos)。
     Slide(Hwnd),
     /// Z 順の先頭へ置く。
     Raise(Hwnd),
@@ -286,8 +286,6 @@ pub enum Effect {
         /// 替え方。
         change: super::control::button::Change,
     },
-    /// 移す先の長方形 ([`super::User::placing`]) へ、子孫も一緒に移す。
-    Move(Hwnd),
     /// WS_DISABLED を替える (WM_CANCELMODE と WM_ENABLE の間)。
     Disabled {
         /// ウィンドウ。

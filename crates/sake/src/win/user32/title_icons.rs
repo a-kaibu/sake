@@ -133,7 +133,7 @@ fn made_error(user: &User, icon: u32) -> Option<WinError> {
 /// 篩型で絞らない: 番地や語はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(&User, Hwnd, u32) -> Result<Reply, End>)]
 pub(super) fn get(user: &User, handle: Hwnd, kind: u32) -> Result<Reply, End> {
-    let icons = user.window(handle.0).map(|window| window.title_icons).unwrap_or_default();
+    let icons = user.window(handle.0).map_or_else(Default::default, |window| window.title_icons);
     icons.answer(kind).map(Reply::Return).ok_or(unsupported(API, User32Case::OtherGetIcon))
 }
 

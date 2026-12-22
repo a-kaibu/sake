@@ -760,7 +760,6 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
             mouse_move(user, env)?;
         }
         Effect::Button { hwnd, change } => super::control::button::change(user, hwnd, change)?,
-        Effect::Move(hwnd) => super::moving::slide(user, hwnd)?,
         Effect::Disabled { hwnd, disabled } => {
             if let Some(window) = user.windows.get_mut(&hwnd) {
                 window.style = super::family::disabled_style(window.style, disabled);

@@ -145,7 +145,7 @@ impl Rules {
         match weight {
             Weight::Special([value, SPECIAL_KIND]) if self.string_sort => Weight::Primary([SYMBOL, value]),
             Weight::Special(_) if self.string_sort => Weight::Unmeasured,
-            kept => kept,
+            Weight::Unmeasured | Weight::Primary(_) | Weight::Upper(_) | Weight::Special(_) | Weight::Wide(_) | Weight::Kana(_) => weight,
         }
     }
 }

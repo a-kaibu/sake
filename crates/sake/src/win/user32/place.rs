@@ -256,7 +256,7 @@ fn move_dialog(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32; 4], flags:
         send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd: handle, after, rect, flags })),
         send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd: handle, after: OTHER_APP_WINDOW, rect: [0; 4], flags: SWP_ZORDER })),
         Step::Effect(Effect::ActivateBehind(handle)),
-        Step::Effect(Effect::Move(handle)),
+        Step::Effect(Effect::Slide(handle)),
     ];
     steps.extend(ordered);
     steps.extend([
@@ -584,8 +584,6 @@ pub(super) const fn ex_style_written(old: u32, value: u32) -> Option<u32> {
     if (old ^ (value | edge)) & !super::caption::WS_EX_ACCEPTFILES == 0 { Some(value | edge) } else { None }
 }
 
-/// SetWindowLongA の GWL_STYLE・GWL_EXSTYLE (`index`): 今と同じ様式か、[`ex_style_written`] の受ける拡張の様式を書く (Windows 実機: 同じでも WM_STYLECHANGING と
-
 /// 重なるウィンドウへの様式 `value` の書き込みの後の様式。重なるウィンドウは WS_CLIPSIBLINGS を外せない (guest/dxutwin.golden の
 /// restyle: 0x00CA0000 を書くと 0x04CA0000 のまま)。
 ///
@@ -597,7 +595,6 @@ pub(super) const fn ex_style_written(old: u32, value: u32) -> Option<u32> {
 pub(super) const fn kept_style(value: u32, child: bool) -> u32 {
     if child { value } else { value | WS_CLIPSIBLINGS }
 }
-
 
 /// SetWindowLongA の GWL_STYLE・GWL_EXSTYLE (`index`): [`kept_style`] が今と同じ様式か、[`ex_style_written`] の受ける拡張の様式を書く (Windows 実機: 同じでも WM_STYLECHANGING と
 /// WM_STYLECHANGED を送る)。題名の欄のあるウィンドウは、まだ題名の欄のアイコンを尋ねていなければ、WM_STYLECHANGED の
