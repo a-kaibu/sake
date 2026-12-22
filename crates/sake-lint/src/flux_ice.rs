@@ -84,6 +84,9 @@
 //!   止まった (開いているハンドル、win/handles.rs)。for 文で Vec に積む。
 //! - self のメソッドに self の欄の欄を渡して `?` で抜ける (`self.switch_to(self.procs.root)?;`): flux-refineck の
 //!   place_ty.rs が止まった (プロセスを捨てる、win/procs/mod.rs)。先に `let root = self.procs.root;` で写す。
+//! - 整数の範囲を、引数を写した閉包の filter で絞って返す (`fn members(set: Set) -> impl Iterator<Item = u8> { (0u8..8).filter(move |mm| ..) }`):
+//!   flux-infer の projections.rs が「impossible case reached」で止まった (MM の集まりの番号、sake-wasm の tier/mmx.rs)。
+//!   呼ぶ側で for 文と if で書く。
 //! - 外の変数を進めながら借りを `Option` で返す閉包 (`let mut section = |id: u8| -> Option<&'a [u8]> { .. rest = ..; }`):
 //!   止まらないが、解く条件が膨らむ (module を section に分ける、sake-wasm の batch.rs。この関数一つで crate の検査の
 //!   半分)。読む位置を持つ型 (`Reader`) のメソッドにする。
@@ -158,7 +161,8 @@ fn advancing_closure(line: &str) -> bool {
 }
 
 /// 止まる書き方の印と、その理由。
-const PATTERNS: [(&str, &str); 5] = [
+const PATTERNS: [(&str, &str); 6] = [
+    ("8).filter(move |", "整数の範囲を move の閉包の filter で絞った繰り返しを返すと Flux が ICE で止まる (impossible case reached。呼ぶ側で for 文と if で書く)"),
     (".take_while(|&i| i < ", "位置を比べる閉包の take_while の後に last を続けると Flux が ICE で止まる (impossible case reached、shlwapi の PathRemoveFileSpec。for 文と break で書く)"),
     (".take_while(|(", "組の形の引数の閉包を take_while に渡すと Flux が ICE で止まる (for 文と break で書く)"),
     (".take_while(|&&", "参照の参照の型紙の閉包を take_while に渡すと Flux が ICE で止まる (impossible case reached。for 文と break で書く)"),
@@ -607,6 +611,7 @@ pub(crate) const BREAKS: &[fn(&mut Repo)] = &[
     named_length,
     nested_tuples,
     optional_array,
+    ranged_filter,
     reassigned,
     rest_arm,
     rest_binding,
@@ -622,6 +627,11 @@ pub(crate) const BREAKS: &[fn(&mut Repo)] = &[
     take_while_tuple,
     variant_write,
 ];
+
+/// 自己試験: MM の集まりの番号を、範囲の filter の繰り返しで返す。
+fn ranged_filter(repo: &mut Repo) {
+    repo.edit("crates/sake-wasm/src/tier/mmx.rs", |text| format!("{text}\nfn broken(set: u8) -> impl Iterator<Item = u8> {{ (0u8..8){}mm| set & bit(*mm) != 0) }}\n", ".filter(move |"));
+}
 
 /// 自己試験: 他の見えるウィンドウのスレッドを、組の形の閉包の filter と map で一行に集める。
 fn filter_then_map_tuple(repo: &mut Repo) {
