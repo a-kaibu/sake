@@ -25,6 +25,8 @@
 //!   「impossible case reached」で止まった (PR #237 の flux の失敗、shlwapi/url/rules.rs)。位置を進める while で切り出す。
 //! - 文字列の単位の後に、スライスの写しを続けて集める (`scheme.encode_utf16().chain(url.iter().skip(skip).copied())`): 同じ所が
 //!   「cannot infer substitution」で止まった (同じ PR、shlwapi/url.rs)。集めた列に extend_from_slice で足す。
+//! - 繰り返しの中で、まだ無いときだけ組か構造体を入れる (`if found.is_none() && tag == TAG { found = Some((base, size)); }`): infer.rs が
+//!   「impossible case reached」で止まった (塊の初めの部分を選ぶ、d3d12/root/rts0.rs)。見つけたものを Vec に積み、後で初めのものを取る。
 
 use crate::{Repo, Report};
 
@@ -130,6 +132,23 @@ fn matched_then_assigned(lines: &[&str]) -> Vec<usize> {
     found
 }
 
+/// まだ無いときだけ同じ変数へ組か構造体を入れる行の番号。
+///
+/// # 契約
+/// - 後: 「if 名前.is_none()」の行のうち、次の行が「名前 = Some((」か「名前 = Some(大文字」で始まるものの番号 (0 始まり)
+fn kept_first(lines: &[&str]) -> Vec<usize> {
+    let mut found = Vec::new();
+    for (at, line) in lines.iter().enumerate() {
+        let Some((name, _)) = line.split_once("if ").and_then(|(_, rest)| rest.split_once(".is_none()")) else { continue };
+        let next = lines.get(at.saturating_add(1)).map_or("", |next| next.trim_start());
+        let first = next.strip_prefix(name).and_then(|rest| rest.strip_prefix(" = Some(")).and_then(|rest| rest.bytes().next());
+        if variable(name) && first.is_some_and(|byte| byte == b'(' || byte.is_ascii_uppercase()) {
+            found.push(at);
+        }
+    }
+    found
+}
+
 /// 借りた先を分ける match の腕の中で、同じ借りた先へ入れる match の行の番号。
 ///
 /// # 契約
@@ -193,6 +212,9 @@ pub(super) fn check(path: &str, lines: &[&str], report: &mut Report) {
     }
     for at in matched_then_assigned(lines) {
         report.add(path, at.saturating_add(1), "欄の Some を分けた後に同じ欄へ入れると Flux が止まる (error jumping to join point か assignment might be unsafe。欄を変数へ写してから分ける)");
+    }
+    for at in kept_first(lines) {
+        report.add(path, at.saturating_add(1), "まだ無いときだけ組か構造体を同じ変数へ入れると Flux が ICE で止まる (impossible case reached。Vec に積み、後で初めのものを取る)");
     }
     for at in matched_then_written(lines) {
         report.add(path, at.saturating_add(1), "借りた先を分ける match の腕の中で同じ借りた先へ入れると Flux が止まる (error jumping to join point。写した値を if で分け、入れるのは分けた後にする)");
@@ -279,6 +301,18 @@ impl Broken {
 }
 ";
 
+const KEPT: &str = "
+fn broken(rows: &[(u32, u32)], tag: u32) -> Option<(u32, u32)> {
+    let mut found = None;
+    for (name, size) in rows {
+        if found.is_none() && *name == tag {
+            found = Some((*name, *size));
+        }
+    }
+    found
+}
+";
+
 const REMEMBERED: &str = "
 fn broken(slot: &mut Option<(u32, u32)>, raw: u32) -> u32 {
     match *slot {
@@ -353,9 +387,14 @@ pub(super) fn remembered(repo: &mut Repo) {
     repo.append("crates/sake/src/win/gdi32/draw/pixel.rs", REMEMBERED);
 }
 
+/// 自己試験: 初めの部分を、まだ無いときだけ覚える (PR #280 の flux の失敗)。
+pub(super) fn kept(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/d3d12/root/rts0.rs", KEPT);
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{COLOURED, DEEP, DIVIDED, FLATTENED, JOINED, LOOKED_UP, NUMBERED, PICKED, PREFIXED, REMEMBERED, SELECTED, check};
+    use super::{COLOURED, DEEP, DIVIDED, FLATTENED, JOINED, KEPT, LOOKED_UP, NUMBERED, PICKED, PREFIXED, REMEMBERED, SELECTED, check};
     use crate::Report;
 
     fn count(text: &str) -> usize {
@@ -366,7 +405,7 @@ mod tests {
 
     #[test]
     fn each_shape_is_found_once() {
-        for text in [SELECTED, PICKED, LOOKED_UP, FLATTENED, DIVIDED, PREFIXED, COLOURED, NUMBERED, JOINED, DEEP, REMEMBERED] {
+        for text in [SELECTED, PICKED, LOOKED_UP, FLATTENED, DIVIDED, PREFIXED, COLOURED, NUMBERED, JOINED, DEEP, KEPT, REMEMBERED] {
             assert_eq!(count(text), 1, "{text}");
         }
     }
@@ -377,6 +416,8 @@ mod tests {
         assert_eq!(count(&COLOURED.replace("-> Rgb>", "-> u64>")), 0);
         assert_eq!(count(&PICKED.replace(").copied().collect", ").count")), 0);
         assert_eq!(count("rows.iter().filter_map(|row| row.get(0).copied()).collect()"), 0);
+        // 無いときに整数を入れる形。
+        assert_eq!(count(&KEPT.replace("Some((*name, *size))", "Some(*size)")), 0);
         // 文字列を分ける形、終わりの 0 だけを続ける形。
         assert_eq!(count("rest.split_inclusive('\\n')"), 0);
         assert_eq!(count("text.encode_utf16().chain(core::iter::once(0)).collect()"), 0);

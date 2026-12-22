@@ -349,11 +349,11 @@ fn described(ctx: &Ctx<'_, '_, D3d12>, api: &'static str, this: u32) -> Result<D
 /// 記述 `described` の版 `version` の番地。
 ///
 /// # 契約
-/// - 後: その版の D3D12_VERSIONED_ROOT_SIGNATURE_DESC の番地 @test(sake::guests d3d12back::the_default_host_matches_windows)
+/// - 後: その版の D3D12_VERSIONED_ROOT_SIGNATURE_DESC の番地 @test(sake::guests d3d12back::the_default_host_matches_windows) @kani(d3d12_places_follow_the_version)
 ///
 /// 篩型で絞らない: 番地はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&Described, Version) -> u32)]
-const fn place(described: &Described, version: Version) -> u32 {
+pub(super) const fn place(described: &Described, version: Version) -> u32 {
     let [first, second, third] = described.at;
     match version {
         Version::V10 => first,

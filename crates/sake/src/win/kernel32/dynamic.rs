@@ -511,12 +511,13 @@ fn load(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Ch
     if !served(&stem) && !loaded_companion(&ctx.dll().table_modules, &stem) {
         return absent::unserved_or_missing(ctx, api, &wanted);
     }
-    let user32 = !load_state(&ctx.dll().table_modules, "user32").0;
+    // 表の無いクラスだけの DLL は最後のエラーを 0 にする (guest/richedit.golden)。
+    let unlisted = if EXPORT_DLLS.contains(&stem.as_str()) { AfterLoad::D3DX9 } else { AfterLoad::Set(WinError::SUCCESS) };
+    let after = Dll::named(&stem).map_or(unlisted, Dll::error_after_load);
+    let companion = after.companion().is_some_and(|dll| !load_state(&ctx.dll().table_modules, dll.name()).0);
     let fresh = count_load(ctx.dll_mut(), api, &stem, Some(named_path(&text)))?;
     let handle = needs::table_handle(ctx, &stem)?.ok_or(state("読み込んだ表の DLL のハンドルが無い"))?;
-    // 表の無いクラスだけの DLL は最後のエラーを 0 にする (guest/richedit.golden)。
-    let unlisted = if EXPORT_DLLS.contains(&stem.as_str()) { AfterLoad::WithUser32 } else { AfterLoad::Set(WinError::SUCCESS) };
-    if fresh && let Some(error) = Dll::named(&stem).map_or(unlisted, Dll::error_after_load).error(user32) {
+    if fresh && let Some(error) = after.error(companion) {
         ctx.set_last_error(error)?;
     }
     Ok(Reply::Return(handle))

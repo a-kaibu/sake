@@ -25,8 +25,8 @@ const TABLE: u32 = 0;
 const CONSTANTS: u32 = 1;
 /// 読むときに落とす根の旗。
 const DROPPED_FLAG: u32 = 0x8000_0000;
-/// 確かめない計算値。
-const UNCHECKED: [[u8; 16]; 3] = [[0; 16], [1; 16], [2; 16]];
+/// 全てのバイトがこれ以下の同じ値の計算値は確かめない。
+const UNCHECKED: u8 = 2;
 
 /// 検査を通った記述 `root` を版 `version` の RTS0 にする。
 ///
@@ -279,30 +279,41 @@ fn ranges_of(window: &Window<'_>, version: Version, at: u32) -> Result<Vec<Range
     Ok(ranges)
 }
 
+/// 入れ物 `whole` の頭を確かめる。
+///
+/// # 契約
+/// - 拒む: 名前・版 (1.0)・大きさの欄・計算値が違うなら `None`
+/// - 後: 部分の数。全てのバイトが同じ 0・1・2 の計算値は確かめない @test(sake::guests d3d12back::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 塊はどの値でも (拒むのが仕事)
+#[flux_rs::spec(fn(&Window) -> Option<u32>)]
+fn headed(whole: &Window<'_>) -> Option<u32> {
+    let [magic, _, _, _, _, one, size, count] = whole.words(0).ok()?;
+    if magic.to_le_bytes() != *b"DXBC" || one != 1 || size != whole.size {
+        return None;
+    }
+    let (first, rest) = whole.container.get(4..20)?.split_first()?;
+    let unchecked = *first <= UNCHECKED && rest.iter().all(|byte| byte == first);
+    if unchecked || intact(whole.container) { Some(count) } else { None }
+}
+
 /// 入れ物 `container` の初めの RTS0 の部分。
 ///
 /// # 契約
-/// - 拒む: 名前・版 (1.0)・大きさの欄・計算値が違う、部分が番地の並びのすぐ後から隙間なく並ばない、入れ物の終わりを 1 バイトより多く越える、RTS0 が無いなら `None`
-/// - 後: 部分の番地と大きさ。同じ 0・1・2 のバイトだけの計算値は確かめない @test(sake::guests d3d12back::the_default_host_matches_windows)
+/// - 拒む: [`headed`] が拒む、部分が番地の並びのすぐ後から隙間なく並ばない、入れ物の終わりを 1 バイトより多く越える、RTS0 が無いなら `None`
+/// - 後: 部分の番地と大きさ @test(sake::guests d3d12back::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 塊はどの値でも (拒むのが仕事)
 #[flux_rs::spec(fn(&[u8], u32) -> Option<Window>)]
 fn part(container: &[u8], data: u32) -> Option<Window<'_>> {
     let total = u32::try_from(container.len()).ok()?;
     let whole = Window { container, base: 0, place: data, size: total };
-    let [magic, _, _, _, _, one, size, count]: [u32; 8] = whole.words(0).ok()?;
-    if magic.to_le_bytes() != *b"DXBC" || one != 1 || size != total {
-        return None;
-    }
-    let sum = container.get(4..20)?;
-    if !UNCHECKED.iter().any(|filled| sum == filled) && !intact(container) {
-        return None;
-    }
+    let count = headed(&whole)?;
     let mut end = count.checked_mul(4)?.checked_add(32)?;
     if end > total {
         return None;
     }
-    let mut found = None;
+    let mut found = Vec::new();
     for at in whole.rows(32, count, 4)? {
         if whole.word(at).ok()? != end {
             return None;
@@ -316,9 +327,10 @@ fn part(container: &[u8], data: u32) -> Option<Window<'_>> {
         if end > total.saturating_add(1) {
             return None;
         }
-        if found.is_none() && tag.to_le_bytes() == TAG {
-            found = Some(Window { container, base, place: data.wrapping_add(base), size });
+        if tag.to_le_bytes() == TAG {
+            found.push((base, size));
         }
     }
-    found
+    let (base, size) = *found.first()?;
+    Some(Window { container, base, place: data.wrapping_add(base), size })
 }

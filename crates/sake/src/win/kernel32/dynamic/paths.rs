@@ -175,13 +175,14 @@ impl Kernel32 {
     }
 
     /// 読み込んでいない名前の DLL `stem` が Windows でも無いと言えるか: 測っていない読み込んだ表の DLL が無いか、読み込んだ
-    /// クラスだけの DLL ([`CLASS_DLLS`]) の使った組が、読み込んだ DLL を全て含み `stem` が読み込まれていなかった組なら真
+    /// クラスだけの DLL ([`CLASS_DLLS`]) の使った組が、読み込んだ DLL を全て含み `stem` が読み込まれていなかった組なら真。`stem` を一緒に読み込まないと測った DLL ([`leaves_out`]) は、測っていない DLL に数えない
     /// (guest/loadexw.golden の start.*・end.*、guest/richedit.golden と guest/richctl.golden の known)。
     ///
     /// # 契約
     /// - 後: 上のとおり @test(sake::guests loadexw::the_default_host_matches_windows) @test(sake::guests richedit::the_default_host_matches_windows) @test(sake::guests richctl::the_default_host_matches_windows)
     pub(in crate::win) fn unloaded_is_absent(&self, stem: &str) -> bool {
-        let unmeasured = self.unmeasured_loads();
+        let mut unmeasured = self.unmeasured_loads();
+        unmeasured.retain(|loaded| !leaves_out(loaded, stem));
         unmeasured.is_empty() || CLASS_DLLS.iter().any(|class| {
             self.class_set(class).is_some_and(|set| {
                 set.absent.contains(&stem)
@@ -261,6 +262,22 @@ const _: () = {
 pub(in crate::win) fn matching_set(class: &ClassDll, unmeasured: &[&str]) -> Option<SetIndex> {
     let index = class.sets.iter().position(|set| set.imports.len() == unmeasured.len() && unmeasured.iter().all(|loaded| set.imports.contains(loaded)))?;
     u8::try_from(index).ok().map(SetIndex)
+}
+
+/// 読み込んだ後に無いと測った DLL: 表の DLL と、それを名前だけで読み込んだ後に無かった DLL (guest/loadd3d12.golden の user32・gdi32)。
+const LEFT_OUT: [(&str, &[&str]); 1] = [("d3d12", &["user32", "gdi32"])];
+
+/// 表の DLL `loaded` を読み込んでも `stem` は一緒に読み込まれないと測ったか。
+///
+/// # 契約
+/// - 後: [`LEFT_OUT`] の組なら真 @test(sake::guests loadd3d12::the_default_host_matches_windows)
+fn leaves_out(loaded: &str, stem: &str) -> bool {
+    for (loader, absent) in LEFT_OUT {
+        if loader == loaded {
+            return absent.contains(&stem);
+        }
+    }
+    false
 }
 
 /// DLL の名前 `stem` が、一緒に読み込まれる DLL を測った組 ([`RESIDENT`] と [`KEPT`]) のものか。

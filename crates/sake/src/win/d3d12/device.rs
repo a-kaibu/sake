@@ -108,6 +108,23 @@ pub(super) fn create_device(ctx: &mut Ctx<'_, '_, D3d12>, (adapter, level, iid, 
     Ok(reply)
 }
 
+/// クラス `class` が作るオブジェクトの種類。
+///
+/// # 契約
+/// - 拒む: 知らないクラスなら `None`
+/// - 後: 五つのクラスの一つの種類 @test(sake::guests d3d12dev::the_default_host_matches_windows) @kani(d3d12_classes_make_their_kinds)
+///
+/// 篩型で絞らない: クラスはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&[u8; 16]) -> Option<Kind>)]
+pub(super) fn class_kind(class: &[u8; 16]) -> Option<Kind> {
+    for (id, kind) in &CLASSES {
+        if id == class {
+            return Some(*kind);
+        }
+    }
+    None
+}
+
 /// D3D12GetInterface — `class` のオブジェクトを作る。
 ///
 /// # 契約
@@ -123,11 +140,27 @@ pub(super) fn get_interface(ctx: &mut Ctx<'_, '_, D3d12>, (class, iid, out): (Va
         Ok(class) => class,
         Err(reply) => return Ok(reply),
     };
-    let Some((_, kind)) = CLASSES.iter().find(|(id, _)| *id == class) else { return Ok(Reply::Return(E_NOINTERFACE)) };
+    let Some(kind) = class_kind(&class) else { return Ok(Reply::Return(E_NOINTERFACE)) };
     match wanted(ctx, iid, out)? {
-        Ok(wanted) => fresh(ctx, *kind, None, &wanted, out),
+        Ok(wanted) => fresh(ctx, kind, None, &wanted, out),
         Err(reply) => Ok(reply),
     }
+}
+
+/// D3D12GetDebugInterface が `wanted` のために作るオブジェクトの種類。
+///
+/// # 契約
+/// - 後: 検査の層・道具・外れたときの記録の設定の順で、`wanted` を答える始めの種類。どれも答えなければ検査の層 @test(sake::guests d3d12dev::the_default_host_matches_windows) @kani(d3d12_debug_kinds_answer)
+///
+/// 篩型で絞らない: IID はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&[u8; 16]) -> Kind)]
+pub(super) fn debug_kind(wanted: &[u8; 16]) -> Kind {
+    for kind in [Kind::Debug, Kind::Tools, Kind::Removed] {
+        if kind.answering(wanted).is_some() {
+            return kind;
+        }
+    }
+    Kind::Debug
 }
 
 /// D3D12GetDebugInterface — 検査の層・道具・外れたときの記録の設定のどれかを作る。
@@ -145,8 +178,18 @@ pub(super) fn get_debug_interface(ctx: &mut Ctx<'_, '_, D3d12>, (iid, out): (Va,
         Ok(wanted) => wanted,
         Err(reply) => return Ok(reply),
     };
-    let kind = [Kind::Tools, Kind::Removed].into_iter().find(|kind| kind.answering(&wanted).is_some() && Kind::Debug.answering(&wanted).is_none());
-    fresh(ctx, kind.unwrap_or(Kind::Debug), None, &wanted, out)
+    fresh(ctx, debug_kind(&wanted), None, &wanted, out)
+}
+
+/// 実験の機能 `feature` を WARP で入れられるか。
+///
+/// # 契約
+/// - 後: D3D12TiledResourceTier4 だけ真 @test(sake::guests d3d12dev::the_default_host_matches_windows) @kani(d3d12_one_feature_is_enableable)
+///
+/// 篩型で絞らない: IID はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(&[u8; 16]) -> bool)]
+pub(super) fn enableable(feature: &[u8; 16]) -> bool {
+    *feature == TILED_RESOURCE_TIER_4
 }
 
 /// D3D12EnableExperimentalFeatures — 実験の機能を入れる。
@@ -173,7 +216,7 @@ pub(super) fn enable_experimental_features(ctx: &mut Ctx<'_, '_, D3d12>, (count,
     let mut at = iids;
     for _ in 0..count {
         match ctx.read_or_raise::<[u8; 16]>(Va::new(at))? {
-            Ok(TILED_RESOURCE_TIER_4) => at = at.wrapping_add(16),
+            Ok(feature) if enableable(&feature) => at = at.wrapping_add(16),
             Ok(_) => return Ok(Reply::Return(E_NOINTERFACE)),
             Err(reply) => return Ok(reply),
         }
@@ -252,8 +295,5 @@ pub(super) fn get_device_removed_reason(ctx: &mut Ctx<'_, '_, D3d12>, (this,): (
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<D3d12>, &str, u32) -> Result<(), End>)]
 fn on_device(ctx: &Ctx<'_, '_, D3d12>, api: &'static str, this: u32) -> Result<(), End> {
-    match owner(ctx, api, this)?.1.kind {
-        Kind::Device => Ok(()),
-        Kind::Debug | Kind::Tools | Kind::Removed | Kind::Sdk | Kind::Factory | Kind::Reader | Kind::VersionedReader => Err(unsupported(api, D3d12Case::NotDirect3dObject)),
-    }
+    if owner(ctx, api, this)?.1.kind.is_device() { Ok(()) } else { Err(unsupported(api, D3d12Case::NotDirect3dObject)) }
 }
