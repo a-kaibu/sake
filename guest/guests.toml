@@ -5316,6 +5316,21 @@ about = "スレッドの置き場の縦断シナリオのゲスト (`guest/pool.
 golden = true
 
 [[guest]]
+name = "tpwork"
+about = "新しい形のスレッドの置き場の仕事と自分の置き場の縦断シナリオのゲスト (`guest/tpwork.c`): 環境の版、重なり、待つ・取り消す・閉じる、スレッドの数、優先の順。"
+golden = true
+
+[[guest]]
+name = "tpgroup"
+about = "新しい形のスレッドの置き場の、まとめて片付ける組・一度きりの仕事・動いている関数の中から使う関数の縦断シナリオのゲスト (`guest/tpgroup.c`)。"
+golden = true
+
+[[guest]]
+name = "tptimer"
+about = "新しい形のスレッドの置き場のタイマーと待ちの縦断シナリオのゲスト (`guest/tptimer.c`): 期限の書き方、間隔、置き直し、取り消し、閉じること、組での片付け。"
+golden = true
+
+[[guest]]
 name = "acmleft"
 about = "音の形式の勧め (`acmFormatSuggest`) が、駆動部・元の形式・求めの組ごとに答えるものと、断るまでに書く欄を測るゲスト (`guest/acmleft.c`)。"
 golden = true
