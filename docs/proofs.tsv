@@ -121,8 +121,17 @@ d3d9_versions	1	任意の 32 ビットの番号
 d3d9_viewport_areas	1	area・whole: 任意の 32 ビットの視野と面の大きさと画素
 d3d9_whole_rounding	1	nearest: 任意の 32 ビットの分子
 d3dx_blob_answers	1	任意の番地と長さ
+d3dx_bulk_elements	1	任意の個数と番地
+d3dx_elements_within	1	任意の 16 ビットの幅と、15 個までの並びの番号
+d3dx_lanes	17	任意の 16 語の行列
+d3dx_nested_layouts	1	任意の番地と 16 ビットの幅、15 個までの、全体の離れていない二語の入力と四語の答えの並び
+d3dx_outputs_apart	1	任意の番地と 16 ビットの幅、15 個までの四語の答えの並び (32 ビットの終わりを越えないもの)
+d3dx_raised_joins	3	任意の二つの旗の組
 d3dx_reads_of_a_source	1	全ての印と選び方
 d3dx_register_words	1	全ての登録と印
+d3dx_separate_elements	1	任意の番地と 16 ビットの幅、15 個までの、全体の離れた二語の入力と四語の答えの並び
+d3dx_separate_layouts	1	任意の番地と 16 ビットの幅、15 個までの、全体の離れた二語の入力と四語の答えの並び
+d3dx_signs	1	任意の単精度のビットと旗
 d3dx_written_registers	4	任意の登録と印への三つの書き込み
 ddraw_callback_depth	1	記述の二つの形
 ddraw_clipper_refusals	1	clipper_refusal: 全ての 32 ビットの旗・出力先・集約。クリッパの作成とゲストへの書き込みを除く
@@ -298,13 +307,22 @@ gdiplus_matrix_elements	7	行列の六つの要素の全てのビット列 (Matr
 gdiplus_matrix_handles_differ	1	行列・道・筆・線の端のポインタの、渡した数の全ての組 (next_handle)。番号が尽きるときを除く
 gdiplus_matrix_order	1	GpMatrixOrder の全 u32 (Order::of)。
 gdiplus_nan_operands	1	単精度の四則の NaN の答え (settle) の、オペランドと答えの全てのビット列。NaN でない答えの値は除く (IEEE で決まる)
+gdiplus_nearest_color	5	三色のパレットと色の全てのビット列 (Palette::nearest)。
 gdiplus_path_figures	6	四点の全てのビット列の多角形 (Path::add_polygon) の点の数と種類。五点からを除く
 gdiplus_path_gradient_colors	6	四つの点の筆に渡す一つから四つの全ての色 (PathGradient::surround_with・told_colors)。
 gdiplus_path_gradient_wraps	1	塗り方の番号の全 u32 (PathGradient::rewrap。他の欄は変わらない)。
 gdiplus_path_types	6	4 点までの点の種類の全ての並び (admits)。5 点からの並びを除く (gdippath.golden の 7 点までの並びが照らす)
 gdiplus_pen_units	1	色・太さ・単位の全てのビット列 (Pen::of)。
+gdiplus_pixel_formats	17	16 個の並びと、番号の全 u32 (PixelFormat)。
+gdiplus_pixel_places	1	16 個の並び・行の幅の全 u32・2^25 より小さい位置 (Plane::place・span・packed_size)。
+gdiplus_pixels_stay_apart	9	16 個の並び・16 バイトの行・位置と値の全てのビット列 (pixel・set_pixel)。
+gdiplus_premultiplied	1	8 ビットの色と不透明度の全ての組 (premultiplied・unmultiplied)。
+gdiplus_same_format_keeps_pixels	1	16 個の並びと画素の全ての値を、読む向きと書く向きに (turned)。
+gdiplus_texture_parts	1	絵の幅・高さと長方形の四つの値の全 u32 (inside)。
 gdiplus_tokens_differ	1	GdiplusStartup が渡す印の番号の、渡した数の全ての組 (next_token)。番号が尽きるときを除く
+gdiplus_wide_channels	9	8 ビットと 16 ビットの全ての値 (widened・narrowed)。
 given_spin_bits	1	given_spin の全 u32。下位 24 ビットと 0 のときの既定値。
+guest_ranges_overlap	1	任意の番地と 32 ビットの長さの二つの範囲
 heap_block_rules	1	Capacity::of の全 u32 の要求と accepted_flags の全 u32 の旗。8 の倍数への切り上げと 32 ビットを超える要求、受け付ける旗。
 heap_set_information_steps	1	information_step の全 u32 の種類・置き場・長さと compatibility_answer の全 u32 の値。
 high_products_are_floors	1	全ての 16 ビットの二つの値

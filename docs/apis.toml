@@ -2511,6 +2511,580 @@ verified = ["asmps10.golden: gray, tint, invert, mask.xyz, underscore, upper, co
 
 [[api]]
 module = "d3dx9"
+name = "D3DXColorAdjustContrast"
+contract = "色の対比を変えた色を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXColorAdjustContrast"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXColorAdjustSaturation"
+contract = "色の彩度を変えた色を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXColorAdjustSaturation"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixAffineTransformation2D"
+contract = "倍率 (x と y に同じ)・回転の中心・角・平行移動を順に合わせた行列を書き、その番地。NULL の部分は無いものとする。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixAffineTransformation2D"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixDeterminant"
+contract = "行列式を x87 の ST(0) に積む。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixDeterminant"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixInverse"
+contract = "逆行列を答えの場所へ、行列式を (出力先が NULL でなければ) 書き、答えの番地。行列式が 0 か NaN なら何も書かず 0。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXMatrixInverse"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixLookAtLH"
+contract = "左手系の視点の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXMatrixLookAtLH"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixLookAtRH"
+contract = "右手系の視点の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXMatrixLookAtRH"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixMultiply"
+contract = "二つの行列の積を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixMultiply"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixMultiplyTranspose"
+contract = "二つの行列の積を転置した行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixMultiplyTranspose"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixOrthoLH"
+contract = "幅と高さで決める左手系の平行な射影の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixOrthoLH"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixOrthoOffCenterLH"
+contract = "四辺で決める左手系の平行な射影の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixOrthoOffCenterLH"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixOrthoOffCenterRH"
+contract = "四辺で決める右手系の平行な射影の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixOrthoOffCenterRH"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixOrthoRH"
+contract = "幅と高さで決める右手系の平行な射影の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixOrthoRH"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixPerspectiveFovLH"
+contract = "縦の視野の角と比で決める左手系の透視の射影の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixPerspectiveFovLH"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixPerspectiveFovRH"
+contract = "縦の視野の角と比で決める右手系の透視の射影の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixPerspectiveFovRH"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixPerspectiveLH"
+contract = "幅と高さで決める左手系の透視の射影の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixPerspectiveLH"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixPerspectiveOffCenterLH"
+contract = "四辺で決める左手系の透視の射影の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixPerspectiveOffCenterLH"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixPerspectiveOffCenterRH"
+contract = "四辺で決める右手系の透視の射影の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixPerspectiveOffCenterRH"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixPerspectiveRH"
+contract = "幅と高さで決める右手系の透視の射影の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixPerspectiveRH"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixRotationAxis"
+contract = "軸の回りの回転の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXMatrixRotationAxis"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixRotationQuaternion"
+contract = "四元数の回転の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixRotationQuaternion"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixRotationX"
+contract = "x 軸の回りの回転の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixRotationX"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixRotationY"
+contract = "y 軸の回りの回転の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixRotationY"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixRotationYawPitchRoll"
+contract = "偏揺れ・縦揺れ・横揺れの回転の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixRotationYawPitchRoll"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixRotationZ"
+contract = "z 軸の回りの回転の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixRotationZ"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixScaling"
+contract = "拡大の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixScaling"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixTransformation2D"
+contract = "拡大の中心・向き・倍率、回転の中心・角、平行移動を順に合わせた行列を書き、その番地。NULL の部分は無いものとする。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixTransformation2D"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixTranslation"
+contract = "平行移動の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixTranslation"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixTranspose"
+contract = "転置した行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixTranspose"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXPlaneFromPointNormal"
+contract = "点を通り法線の向きの平面を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXPlaneFromPointNormal"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXPlaneFromPoints"
+contract = "三点を通る平面を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXPlaneFromPoints"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXPlaneIntersectLine"
+contract = "平面と直線の交点を答えの場所へ書き、その番地。平行か NaN なら何も書かず 0。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXPlaneIntersectLine"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXPlaneNormalize"
+contract = "法線の長さを 1 にした平面を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXPlaneNormalize"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXPlaneTransform"
+contract = "行列で変換した平面を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXPlaneTransform"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXPlaneTransformArray"
+contract = "入力の幅ごとの平面を一つずつ変換して答えの幅ごとに書き、答えの番地。要素の間のバイトと最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXPlaneTransformArray"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXQuaternionInverse"
+contract = "四元数の逆を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXQuaternionInverse"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXQuaternionMultiply"
+contract = "二つの四元数の積を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXQuaternionMultiply"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXQuaternionNormalize"
+contract = "長さを 1 にした四元数を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXQuaternionNormalize"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXQuaternionRotationAxis"
+contract = "軸の回りの回転の四元数を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXQuaternionRotationAxis"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXQuaternionRotationYawPitchRoll"
+contract = "偏揺れ・縦揺れ・横揺れの回転の四元数を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXQuaternionRotationYawPitchRoll"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec2Normalize"
+contract = "長さを 1 にしたベクトルを答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXVec2Normalize"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec2Transform"
+contract = "行列で変換した点の四成分を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXVec2Transform"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec2TransformArray"
+contract = "入力の幅ごとの点を一つずつ変換して答えの幅ごとに書き、答えの番地。要素の間のバイトと最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXVec2TransformArray"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec2TransformCoord"
+contract = "行列で変換して w で割った点を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXVec2TransformCoord"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec2TransformCoordArray"
+contract = "入力の幅ごとの点 (w で割る)を一つずつ変換して答えの幅ごとに書き、答えの番地。要素の間のバイトと最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXVec2TransformCoordArray"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec2TransformNormal"
+contract = "行列で変換した向きを答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXVec2TransformNormal"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec2TransformNormalArray"
+contract = "入力の幅ごとの向きを一つずつ変換して答えの幅ごとに書き、答えの番地。要素の間のバイトと最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXVec2TransformNormalArray"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec3Normalize"
+contract = "長さを 1 にしたベクトルを答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXVec3Normalize"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec3Project"
+contract = "点を世界・視点・射影の行列で変換し、ビューポートの画面の座標にして書き、答えの番地。NULL の行列とビューポートは無いものとする。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXVec3Project"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec3Transform"
+contract = "行列で変換した点の四成分を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXVec3Transform"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec3TransformArray"
+contract = "入力の幅ごとの点を一つずつ変換して答えの幅ごとに書き、答えの番地。要素の間のバイトと最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXVec3TransformArray"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec3TransformCoord"
+contract = "行列で変換して w で割った点を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXVec3TransformCoord"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec3TransformCoordArray"
+contract = "入力の幅ごとの点 (w で割る)を一つずつ変換して答えの幅ごとに書き、答えの番地。要素の間のバイトと最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXVec3TransformCoordArray"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec3TransformNormal"
+contract = "行列で変換した向きを答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXVec3TransformNormal"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec3TransformNormalArray"
+contract = "入力の幅ごとの向きを一つずつ変換して答えの幅ごとに書き、答えの番地。要素の間のバイトと最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXVec3TransformNormalArray"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec3Unproject"
+contract = "画面の座標をビューポートと世界・視点・射影の行列で元の座標に戻して書き、答えの番地。NULL の行列とビューポートは無いものとする。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::SingularUnproject",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXVec3Unproject"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec4Normalize"
+contract = "長さを 1 にしたベクトルを答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXVec4Normalize"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec4Transform"
+contract = "行列で変換したベクトルを答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXVec4Transform"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec4TransformArray"
+contract = "入力の幅ごとのベクトルを一つずつ変換して答えの幅ごとに書き、答えの番地。要素の間のバイトと最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::OverlappedOut",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXVec4TransformArray"]
+
+[[api]]
+module = "d3dx9"
 name = "ID3DXBuffer::AddRef"
 contract = "参照を一つ増やし、増やした後の数を返す。 @test(sake::guests asmps10::the_default_host_matches_windows)"
 unsupported = [
@@ -7348,6 +7922,34 @@ verified = ["gdippen.golden: alloc"]
 
 [[api]]
 module = "gdiplus"
+name = "GdipBitmapGetPixel"
+contract = "絵か出力先が NULL なら InvalidParameter、貸し出していれば WrongState (貸し出していない絵を返そうとした後は Win32Error)、画素が絵の外か、並びが灰色・四色・0 なら InvalidParameter。他は不透明度を掛けない色を書いて Ok で、パレットに無い番号は不透明な黒。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipbmp.golden: pixel, pixel.null, pixel.null_out, pixel.outside_null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipBitmapLockBits"
+contract = "絵か記述が NULL なら InvalidParameter。他は先に分け合う画素を分け (写せなければ GenericError)、貸し出していれば WrongState (貸し出していない絵を返そうとした後は Win32Error)、長方形が空か絵の外か、印が 0xffff を超えるか、並びが 0 か GDI+ に無いか、絵と違う四色なら InvalidParameter で、記述に触れない。絵と同じ並びをバイトの境から借り、印に 4 が無ければ画素の番地を渡す。他は確保したブロックか (印 4) 呼び元の置き場所を渡し、印 1 なら変換して埋める (灰色との変換は無く InvalidParameter)。ブロックの大きさが 2^31 以上なら ValueOverflow、確保できなければ OutOfMemory で、行の幅と番地に触れない。"
+unsupported = ["GdiplusCase::HugeImage", "GdiplusCase::UnknownObject"]
+verified = ["gdiplock.golden: lock, rect, lock.null, lock.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipBitmapSetPixel"
+contract = "絵が NULL なら InvalidParameter。他は先に分け合う画素を分け (写せなければ GenericError)、貸し出していれば WrongState (貸し出していない絵を返そうとした後は Win32Error)、画素が絵の外か、並びが灰色・四色・0 か、番号の並びでパレットの色が表せる番号より多ければ InvalidParameter、他は絵の並びに直して書いて Ok。"
+unsupported = ["GdiplusCase::HugeImage", "GdiplusCase::UnknownObject"]
+verified = ["gdipbmp.golden: pixel, pixel.set_null"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipBitmapUnlockBits"
+contract = "絵か記述が NULL なら InvalidParameter、貸し出していなければ Win32Error で、以後その画素の貸し出している間の答えも Win32Error になる。他は貸し出しを終えて Ok で、記述の印に 2 と、4 か GDI+ のブロックの印があれば、記述の幅・行の幅・並び・番地から、貸した高さの分を書き戻す (灰色と四色と 0 と、パレットの色が表せる番号より多い絵には変換が無く InvalidParameter)。"
+unsupported = ["GdiplusCase::ReturnOutside", "GdiplusCase::UnknownObject", "GdiplusCase::UnknownReturn"]
+verified = ["gdipbuf.golden: buffer, altered"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipCloneBrush"
 contract = "筆か出力先が NULL なら InvalidParameter で出力先に触れない。他は同じ新しい筆 のポインタを書いて Ok。"
 unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject"]
@@ -7359,6 +7961,13 @@ name = "GdipCloneCustomLineCap"
 contract = "端が NULL なら InvalidParameter。塗る矢じりの塗りの長さが 2^-23 より小さければ NULL を書いて NotImplemented、他は同じ新しい端 のポインタを書いて Ok。出力先は NULL でも確かめずに書く (access violation)。"
 unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject"]
 verified = ["gdipcap.golden: plain.clone, arrow.clone.changed, arrow.clone.refused, arrow.clones, clone.null"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCloneImage"
+contract = "絵か出力先が NULL なら InvalidParameter で出力先に触れない。他は、画素・パレット・貸し出しを分け合う絵のポインタを書いて Ok。GdipBitmapLockBits・GdipBitmapSetPixel (拒む呼び出しも) と、正しい GdipSetImagePalette で、呼ばれた絵が分かれる。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject"]
+verified = ["gdipshare.golden: clone, copy, part, share"]
 
 [[api]]
 module = "gdiplus"
@@ -7387,6 +7996,13 @@ name = "GdipCreateAdjustableArrowCap"
 contract = "起きていなければ GdiplusNotInitialized、出力先が NULL なら InvalidParameter、他は中の切れ込みが 0 の矢じり のポインタを書いて Ok。塗りの長さは確かめない。"
 unsupported = ["GdiplusCase::ObjectsRunOut"]
 verified = ["gdipcap.golden: arrow, arrow.state, arrow.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCreateBitmapFromScan0"
+contract = "起きていなければ GdiplusNotInitialized、出力先が NULL か、画素があって行の幅が 0 なら InvalidParameter で出力先に触れない。色の並びが GDI+ に無いか、画素があって幅か高さが 0 か行の幅が 4 の倍数でないか、画素が無くて幅か高さが 1 から 0x1ffffff でないか全体が 2^31 バイト以上か並びが 0 なら、NULL を書いて InvalidParameter。画素が無ければ行の幅を見ずに 0 で満ちた画素を確保し (足りなければ NULL と InvalidParameter で、最後のエラーは ERROR_NOT_ENOUGH_MEMORY)、画素があれば写さずに使い続ける。"
+unsupported = ["GdiplusCase::NegativeSize", "GdiplusCase::ObjectsRunOut"]
+verified = ["gdipbmp.golden: create, create.null_out"]
 
 [[api]]
 module = "gdiplus"
@@ -7558,6 +8174,41 @@ verified = ["gdipfmt.golden: make, made, make.null_out"]
 
 [[api]]
 module = "gdiplus"
+name = "GdipCreateTexture"
+contract = "起きていなければ GdiplusNotInitialized、絵か出力先が NULL なら InvalidParameter で出力先に触れない。塗り方が 4 より大きいか、絵の並びが灰色か四色か 0 か、写しを確保できなければ NULL を書いて OutOfMemory。他は、不透明度を掛けた 32 ビットの色に直した絵の写しを持つ筆のポインタを書いて Ok。元の絵は貸し出していてもよい。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject"]
+verified = ["gdiptex.golden: format, wrap, vast.given, null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCreateTexture2"
+contract = "起きていなければ GdiplusNotInitialized、絵か出力先が NULL なら InvalidParameter で出力先に触れない。塗り方が 4 より大きいか、REAL の値を、0.5 を単精度で足して負の無限大の方向へ丸めた長方形が空か絵の外に出るか、絵の並びが灰色か四色か 0 か、写しを確保できなければ NULL を書いて OutOfMemory。他は、不透明度を掛けた 32 ビットの色に直した絵の写しを持つ筆のポインタを書いて Ok。元の絵は貸し出していてもよい。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject"]
+verified = ["gdiptex.golden: part, wrap2, null_out2"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCreateTexture2I"
+contract = "起きていなければ GdiplusNotInitialized、絵か出力先が NULL なら InvalidParameter で出力先に触れない。塗り方が 4 より大きいか、長方形が空か絵の外に出るか、絵の並びが灰色か四色か 0 か、写しを確保できなければ NULL を書いて OutOfMemory。他は、不透明度を掛けた 32 ビットの色に直した絵の写しを持つ筆のポインタを書いて Ok。元の絵は貸し出していてもよい。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject"]
+verified = ["gdiptex.golden: part_i, wrap2i, format_part, null_out2i"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCreateTextureIA"
+contract = "起きていなければ GdiplusNotInitialized、絵か出力先が NULL なら InvalidParameter で出力先に触れない。REAL の値を、0.5 を単精度で足して負の無限大の方向へ丸めた長方形が空か絵の外に出るか、絵の並びが灰色か四色か 0 か、写しを確保できなければ NULL を書いて OutOfMemory。他は、不透明度を掛けた 32 ビットの色に直した絵の写しを持つ筆のポインタを書いて Ok。元の絵は貸し出していてもよい。塗り方は 0 (WrapModeTile)。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::TextureAttributes", "GdiplusCase::UnknownObject"]
+verified = ["gdiptex.golden: part_ia, null_out_ia"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCreateTextureIAI"
+contract = "起きていなければ GdiplusNotInitialized、絵か出力先が NULL なら InvalidParameter で出力先に触れない。長方形が空か絵の外に出るか、絵の並びが灰色か四色か 0 か、写しを確保できなければ NULL を書いて OutOfMemory。他は、不透明度を掛けた 32 ビットの色に直した絵の写しを持つ筆のポインタを書いて Ok。元の絵は貸し出していてもよい。塗り方は 0 (WrapModeTile)。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::TextureAttributes", "GdiplusCase::UnknownObject"]
+verified = ["gdiptex.golden: part_iai, format_ia, null_out_iai"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipDeleteBrush"
 contract = "筆が NULL なら InvalidParameter、他は筆を消して Ok。"
 unsupported = ["GdiplusCase::UnknownObject"]
@@ -7604,6 +8255,13 @@ name = "GdipDeleteStringFormat"
 contract = "並べ方が NULL なら InvalidParameter、共有の並べ方なら何もせずに Ok、他は消して Ok。"
 unsupported = ["GdiplusCase::UnknownObject"]
 verified = ["gdipfmt.golden: copy.delete, delete.null, generic.delete, typographic.delete"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipDisposeImage"
+contract = "絵が NULL なら InvalidParameter、他は消して Ok。分け合う絵が残っていれば画素は消えない。貸し出していてもよい。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipbmp.golden: dispose.null", "gdipshare.golden: turn.dispose_source"]
 
 [[api]]
 module = "gdiplus"
@@ -7709,6 +8367,62 @@ name = "GdipGetHatchStyle"
 contract = "筆か出力先が NULL なら InvalidParameter、他は網かけの形の番号 (一色の筆では 0)を書いて Ok。"
 unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
 verified = ["gdipbrush.golden: solid, hatch, style.null"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetImageDimension"
+contract = "どれかが NULL なら InvalidParameter で出力先に触れない。他は最も近い REAL に直した幅と高さを書いて Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipbmp.golden: dimension, dimension.null, dimension.null_width, dimension.null_height"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetImageFlags"
+contract = "絵か出力先が NULL なら InvalidParameter で出力先に触れない。他は、番号の並びか不透明度のある並びなら 2、他は 0 を書いて Ok。貸し出している間も、起きていなくても答える。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipbmp.golden: flags.null, flags.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetImageHeight"
+contract = "絵か出力先が NULL なら InvalidParameter で出力先に触れない。他は高さを書いて Ok。貸し出している間も、起きていなくても答える。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipbmp.golden: height.null, height.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetImagePalette"
+contract = "絵か出力先が NULL か、大きさ (符号の無い数) が GdipGetImagePaletteSize の答えより小さいか、色があって大きさが答えと違えば InvalidParameter で、出力先に触れない。他は印・数・色を書いて Ok で、色が無ければ数の 0 だけを書く。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipbmp.golden: palette, palette.short, palette.long, palette.null, palette.zero, palette.negative"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetImagePaletteSize"
+contract = "絵か出力先が NULL なら InvalidParameter で出力先に触れない。他は、8 と、色の数 (0 なら 1) の 4 倍との和を書いて Ok。貸し出している間も、起きていなくても答える。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipbmp.golden: size, size.null, size.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetImagePixelFormat"
+contract = "絵か出力先が NULL なら InvalidParameter で出力先に触れない。他は色の並びの番号を書いて Ok。貸し出している間も、起きていなくても答える。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipbmp.golden: format.null, format.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetImageType"
+contract = "絵か出力先が NULL なら InvalidParameter で出力先に触れない。他は 1 (ImageTypeBitmap) を書いて Ok。貸し出している間も、起きていなくても答える。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipbmp.golden: type.null, type.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetImageWidth"
+contract = "絵か出力先が NULL なら InvalidParameter で出力先に触れない。他は幅を書いて Ok。貸し出している間も、起きていなくても答える。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipbmp.golden: width.null, width.null_out"]
 
 [[api]]
 module = "gdiplus"
@@ -8006,6 +8720,27 @@ verified = ["gdipfmt.golden: made, set, trim.null_out, trim.nulls"]
 
 [[api]]
 module = "gdiplus"
+name = "GdipGetTextureImage"
+contract = "筆か出力先が NULL なら InvalidParameter で出力先に触れない。他は筆の絵の写しのポインタを書いて Ok。写しを変えても筆の絵は変わらない。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject"]
+verified = ["gdiptex.golden: apart, format, null.image, image.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetTextureTransform"
+contract = "筆か行列が NULL なら InvalidParameter、他は筆の行列を写して Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdiptex.golden: format, turn, null.get, get.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetTextureWrapMode"
+contract = "筆か出力先が NULL なら InvalidParameter、他は塗り方の番号を書いて Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdiptex.golden: set_wrap, wrap.null_out, null.get_wrap"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipInvertMatrix"
 contract = "恒等とされる行列はそのまま、他は余因子に行列式の逆数を掛けた逆にして Ok。NULL か、行列式が 0 か、逆の要素に有限でないものがあれば InvalidParameter で変えない。"
 unsupported = ["GdiplusCase::UnknownObject"]
@@ -8055,6 +8790,13 @@ verified = ["gdippgrad.golden: multiply, multiply.null, multiply.null_order, mul
 
 [[api]]
 module = "gdiplus"
+name = "GdipMultiplyTextureTransform"
+contract = "行列が NULL なら筆によらず何もせずに Ok。筆が NULL か、逆の無い行列なら InvalidParameter。他は行列を掛けて Ok で、順は 0 の他の全ての値で後。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdiptex.golden: turn, multiply.flat, multiply.null, multiply.null_order, null.multiply, null.multiply_null"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipResetLineTransform"
 contract = "筆が NULL なら InvalidParameter、他は行列を恒等にして Ok。"
 unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
@@ -8073,6 +8815,13 @@ name = "GdipResetPathGradientTransform"
 contract = "筆が NULL なら InvalidParameter、他は行列を恒等にして Ok。"
 unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
 verified = ["gdippgrad.golden: reset, reset.after, transform.reset"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipResetTextureTransform"
+contract = "筆が NULL なら InvalidParameter、他は行列を恒等にして Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdiptex.golden: reset, null.reset"]
 
 [[api]]
 module = "gdiplus"
@@ -8097,6 +8846,13 @@ verified = ["gdippgrad.golden: translate, transform.rotate"]
 
 [[api]]
 module = "gdiplus"
+name = "GdipRotateTextureTransform"
+contract = "筆が NULL か順が 0 でも 1 でもなければ InvalidParameter、他は回転を掛けて Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdiptex.golden: turn, null.rotate"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipScaleLineTransform"
 contract = "筆が NULL か順が 0 でも 1 でもなければ InvalidParameter、他は行列に倍率を掛けて Ok。"
 unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
@@ -8115,6 +8871,13 @@ name = "GdipScalePathGradientTransform"
 contract = "筆が NULL か順が 0 でも 1 でもなければ InvalidParameter、他は行列に倍率を掛けて Ok。"
 unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
 verified = ["gdippgrad.golden: translate, scale.zero, scale.zero.after, transform.scale"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipScaleTextureTransform"
+contract = "筆が NULL か順が 0 でも 1 でもなければ InvalidParameter、他は倍率を掛けて Ok。倍率は 0 でもよい。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdiptex.golden: turn, scale.zero, null.scale"]
 
 [[api]]
 module = "gdiplus"
@@ -8178,6 +8941,13 @@ name = "GdipSetCustomLineCapWidthScale"
 contract = "端が NULL なら InvalidParameter、他は幅の倍率をビットのまま替えて Ok。"
 unsupported = ["GdiplusCase::UnknownObject"]
 verified = ["gdipcap.golden: set.scale, arrow.scale, set.scale.null"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipSetImagePalette"
+contract = "絵かパレットが NULL か、色の数が 1 から 256 でなければ InvalidParameter。他は、絵の色の並びや印と照らさずに替えて Ok。貸し出していてもよい。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipbmp.golden: set, palette.set_null, palette.set_null_image"]
 
 [[api]]
 module = "gdiplus"
@@ -8398,6 +9168,20 @@ verified = ["gdipfmt.golden: set.trim, set, trim.set_null_wrong"]
 
 [[api]]
 module = "gdiplus"
+name = "GdipSetTextureTransform"
+contract = "筆か行列が NULL か、逆の無い行列なら InvalidParameter で何も変えない。他は行列を替えて Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdiptex.golden: turn, set.flat, set.null, null.set"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipSetTextureWrapMode"
+contract = "筆が NULL なら InvalidParameter、他は Ok。塗り方は、4 より大きければ変わらない。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdiptex.golden: set_wrap, null.wrap, null.wrap_wrong"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipShearMatrix"
 contract = "せん断を前か後に掛けて Ok。行列が NULL か順が 0 でも 1 でもなければ InvalidParameter で変えない。"
 unsupported = ["GdiplusCase::UnknownObject"]
@@ -8451,6 +9235,13 @@ name = "GdipTranslatePathGradientTransform"
 contract = "筆が NULL か順が 0 でも 1 でもなければ InvalidParameter、他は行列に移動を掛けて Ok。"
 unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
 verified = ["gdippgrad.golden: translate, transform.translate"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipTranslateTextureTransform"
+contract = "筆が NULL か順が 0 でも 1 でもなければ InvalidParameter、他は平行移動を掛けて Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdiptex.golden: turn, null.translate"]
 
 [[api]]
 module = "gdiplus"

@@ -393,6 +393,7 @@ pub const RULES: &[Rule] = &[
     apis::RULE,
     typed::RULE,
     codepage::RULE,
+    crate::cpu_approximation::RULE,
     crate::guest_text::RULE,
     names::RULE,
     crate::geom_types::RULE,
