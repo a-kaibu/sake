@@ -142,7 +142,7 @@ pub fn returned_formats(thread: ThreadId, target: u32, context: u32, next: usize
 #[flux_rs::spec(fn(&Ddraw, &str, u32) -> Result<(), End>)]
 fn require_d3d7(ddraw: &Ddraw, api: &'static str, this: u32) -> Result<(), End> {
     let object = ddraw.objects.get(&this).ok_or(unsupported(api, DdrawCase::NotDirectDrawObject))?;
-    if !matches!(object.kind, Kind::D3d7 { .. }) {
+    if !matches!(object.kind, Kind::Direct3d { .. }) {
         return Err(unsupported(api, DdrawCase::NotDirect3d7));
     }
     Ok(())

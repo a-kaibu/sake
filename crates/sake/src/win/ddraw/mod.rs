@@ -11,6 +11,7 @@ mod ask;
 mod create;
 mod make;
 pub(crate) mod faces;
+mod gamma;
 mod needs;
 pub mod d3d;
 pub mod blit;
@@ -31,7 +32,7 @@ use std::collections::BTreeMap;
 use self::blit::{Format, Plane, Rect};
 use self::create::Plan;
 use self::desc::{Caps2, PixelFormat};
-use self::faces::{DrawVersion, Faces, Maker, SurfaceVersion};
+use self::faces::{Direct3dVersion, DrawVersion, Faces, Known, Maker, SurfaceVersion, TextureVersion};
 
 use super::user32::Hwnd;
 
@@ -71,10 +72,22 @@ pub(crate) enum Kind {
     Palette(Palette),
     /// IDirectDrawClipper。
     Clipper(Clipper),
-    /// IDirect3D7。参照は自ら数えず、`owner` の参照として数える (guest/ddhold.golden)。DirectDraw の本体がある間は消えない。
-    D3d7 {
+    /// IDirect3D の版ごとのインターフェイス。参照は自ら数えず、`owner` の参照として数える (guest/ddhold.golden)。DirectDraw の本体がある間は消えない。
+    Direct3d {
         /// 初めに問い合わせた DirectDraw のインターフェイス。
         owner: u32,
+        /// 版。
+        version: Direct3dVersion,
+    },
+    /// IDirect3DTexture と IDirect3DTexture2。参照は自ら数えず、面を作った版のインターフェイスの参照として数える (guest/ddfaces.golden)。
+    Texture {
+        /// 面の本体。
+        core: u32,
+    },
+    /// IDirectDrawGammaControl。面のもう一つのインターフェイスで、参照を自ら数える (guest/ddgamma.golden)。
+    Gamma {
+        /// 面の本体。
+        core: u32,
     },
     /// IDirect3DDevice7。Direct3D の描画の装置。
     Device7(Box<Device7>),
@@ -219,8 +232,8 @@ pub(crate) struct Device {
     pub(crate) exclusive: bool,
     /// 主面。
     pub(crate) primary: Option<u32>,
-    /// IDirect3D7 のオブジェクト。
-    pub(crate) d3d: Option<u32>,
+    /// IDirect3D の版ごとのインターフェイス。
+    pub(crate) d3d: Known<Direct3dVersion>,
     /// インターフェイス。
     pub(crate) faces: Faces<DrawVersion>,
     /// 作った関数。
@@ -240,7 +253,7 @@ impl Device {
     /// 篩型で絞らない: 列挙子を置くだけ
     #[flux_rs::spec(fn(DrawVersion, Maker) -> Device)]
     pub(crate) const fn new(version: DrawVersion, maker: Maker) -> Self {
-        Self { level: None, exclusive: false, primary: None, d3d: None, faces: Faces::new(version), maker, screen_dc: None, mode: (2560, 1440, 32) }
+        Self { level: None, exclusive: false, primary: None, d3d: Known::new(), faces: Faces::new(version), maker, screen_dc: None, mode: (2560, 1440, 32) }
     }
 }
 
@@ -341,6 +354,10 @@ pub(crate) struct Surface {
     pub(crate) owns_backing: bool,
     /// インターフェイス。
     pub(crate) faces: Faces<SurfaceVersion>,
+    /// 版ごとの Direct3D のテクスチャのインターフェイス。
+    pub(crate) textures: Known<TextureVersion>,
+    /// IDirectDrawGammaControl。
+    pub(crate) gamma: Option<u32>,
 }
 
 impl Surface {
@@ -366,6 +383,8 @@ impl Surface {
             d3d7: None,
             zbuf: None,
             owns_backing: true,
+            textures: Known::new(),
+            gamma: None,
         }
     }
 

@@ -4,7 +4,7 @@ use super::api::{DD_OK, DDERR_NOCOOPERATIVELEVELSET, DDERR_PRIMARYSURFACEALREADY
 use super::blit::{Cell, Format, Plane};
 use super::create::{Body, DDSCAPS2_CUBEMAP, DDSCAPS2_FACES, DDSCAPS2_MIPMAPSUBLEVEL, Group, Pixels, Plan, faces_below, first_face, plan};
 use super::desc::{Caps2, DESC_LEN, Layout, SurfaceDesc};
-use super::faces::{Maker, SurfaceVersion};
+use super::faces::{Direct3dVersion, Maker, SurfaceVersion};
 use super::refs::{d3d_face, draw_version, new_object, owned_by, retain};
 use super::surface::screen;
 use super::{Backing, Chain, DDSCAPS_BACKBUFFER, DDSCAPS_FRONTBUFFER, DDSCAPS_TEXTURE, Kind, Owner, Surface};
@@ -137,7 +137,7 @@ fn backing(ctx: &mut Ctx<'_, '_, Ddraw>, plane: Plane) -> Result<Backing, End> {
 fn root(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, surface: Surface) -> Result<u32, End> {
     let mut surface = surface;
     if device(ctx.dll(), API, this)?.maker == Maker::Ex && surface.is(DDSCAPS_TEXTURE) {
-        let face = d3d_face(ctx, API, this)?;
+        let face = d3d_face(ctx, API, this, Direct3dVersion::Seventh)?;
         retain(ctx, API, face)?;
         surface.d3d7 = Some(face);
     }

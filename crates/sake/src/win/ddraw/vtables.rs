@@ -3,6 +3,7 @@
 //! 並びは DirectX 7 SDK の ddraw.h の宣言の順で、guest/ddraw.h と同じ (sake-lint の com-vtables が
 //! 確かめる)。実装していない方法は、呼ばれたら実装していない import として止まる。
 
+use super::gamma::{get_gamma_ramp, set_gamma_ramp};
 use super::ask::{query_interface, query_interface_child, query_interface_surface};
 use super::refs::{add_ref, release};
 use super::make::create_surface;
@@ -520,5 +521,102 @@ pub static IDIRECTDRAWCLIPPER: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDrawClipper::IsClipListChanged", is_clip_list_changed)),
         Slot::Api(api!(Ddraw, "IDirectDrawClipper::SetClipList", set_clip_list)),
         Slot::Api(api!(Ddraw, "IDirectDrawClipper::SetHWnd", set_hwnd)),
+    ],
+};
+
+/// IDirect3D。DirectDrawCreate の DirectDraw から得る、Direct3D 1〜3 の入口。
+pub static IDIRECT3D: Interface = Interface {
+    module: crate::win::api::Dll::Ddraw,
+    name: "IDirect3D",
+    slots: &[
+        Slot::Api(api!(Ddraw, "IDirect3D::QueryInterface", query_interface)),
+        Slot::Api(api!(Ddraw, "IDirect3D::AddRef", add_ref)),
+        Slot::Api(api!(Ddraw, "IDirect3D::Release", release)),
+        Slot::Missing("IDirect3D::Initialize"),
+        Slot::Missing("IDirect3D::EnumDevices"),
+        Slot::Missing("IDirect3D::CreateLight"),
+        Slot::Missing("IDirect3D::CreateMaterial"),
+        Slot::Missing("IDirect3D::CreateViewport"),
+        Slot::Missing("IDirect3D::FindDevice"),
+    ],
+};
+
+/// IDirect3D2。Direct3D 5 の入口。
+pub static IDIRECT3D2: Interface = Interface {
+    module: crate::win::api::Dll::Ddraw,
+    name: "IDirect3D2",
+    slots: &[
+        Slot::Api(api!(Ddraw, "IDirect3D2::QueryInterface", query_interface)),
+        Slot::Api(api!(Ddraw, "IDirect3D2::AddRef", add_ref)),
+        Slot::Api(api!(Ddraw, "IDirect3D2::Release", release)),
+        Slot::Missing("IDirect3D2::EnumDevices"),
+        Slot::Missing("IDirect3D2::CreateLight"),
+        Slot::Missing("IDirect3D2::CreateMaterial"),
+        Slot::Missing("IDirect3D2::CreateViewport"),
+        Slot::Missing("IDirect3D2::FindDevice"),
+        Slot::Missing("IDirect3D2::CreateDevice"),
+    ],
+};
+
+/// IDirect3D3。Direct3D 6 の入口。
+pub static IDIRECT3D3: Interface = Interface {
+    module: crate::win::api::Dll::Ddraw,
+    name: "IDirect3D3",
+    slots: &[
+        Slot::Api(api!(Ddraw, "IDirect3D3::QueryInterface", query_interface)),
+        Slot::Api(api!(Ddraw, "IDirect3D3::AddRef", add_ref)),
+        Slot::Api(api!(Ddraw, "IDirect3D3::Release", release)),
+        Slot::Missing("IDirect3D3::EnumDevices"),
+        Slot::Missing("IDirect3D3::CreateLight"),
+        Slot::Missing("IDirect3D3::CreateMaterial"),
+        Slot::Missing("IDirect3D3::CreateViewport"),
+        Slot::Missing("IDirect3D3::FindDevice"),
+        Slot::Missing("IDirect3D3::CreateDevice"),
+        Slot::Missing("IDirect3D3::CreateVertexBuffer"),
+        Slot::Missing("IDirect3D3::EnumZBufferFormats"),
+        Slot::Missing("IDirect3D3::EvictManagedTextures"),
+    ],
+};
+
+/// IDirect3DTexture。面から得る、Direct3D 1〜3 のテクスチャ。
+pub static IDIRECT3DTEXTURE: Interface = Interface {
+    module: crate::win::api::Dll::Ddraw,
+    name: "IDirect3DTexture",
+    slots: &[
+        Slot::Api(api!(Ddraw, "IDirect3DTexture::QueryInterface", query_interface_surface)),
+        Slot::Api(api!(Ddraw, "IDirect3DTexture::AddRef", add_ref)),
+        Slot::Api(api!(Ddraw, "IDirect3DTexture::Release", release)),
+        Slot::Missing("IDirect3DTexture::Initialize"),
+        Slot::Missing("IDirect3DTexture::GetHandle"),
+        Slot::Missing("IDirect3DTexture::PaletteChanged"),
+        Slot::Missing("IDirect3DTexture::Load"),
+        Slot::Missing("IDirect3DTexture::Unload"),
+    ],
+};
+
+/// IDirect3DTexture2。Direct3D 5 と 6 のテクスチャ。
+pub static IDIRECT3DTEXTURE2: Interface = Interface {
+    module: crate::win::api::Dll::Ddraw,
+    name: "IDirect3DTexture2",
+    slots: &[
+        Slot::Api(api!(Ddraw, "IDirect3DTexture2::QueryInterface", query_interface_surface)),
+        Slot::Api(api!(Ddraw, "IDirect3DTexture2::AddRef", add_ref)),
+        Slot::Api(api!(Ddraw, "IDirect3DTexture2::Release", release)),
+        Slot::Missing("IDirect3DTexture2::GetHandle"),
+        Slot::Missing("IDirect3DTexture2::PaletteChanged"),
+        Slot::Missing("IDirect3DTexture2::Load"),
+    ],
+};
+
+/// IDirectDrawGammaControl。面から得る、画面の明るさの表。
+pub static IDIRECTDRAWGAMMACONTROL: Interface = Interface {
+    module: crate::win::api::Dll::Ddraw,
+    name: "IDirectDrawGammaControl",
+    slots: &[
+        Slot::Api(api!(Ddraw, "IDirectDrawGammaControl::QueryInterface", query_interface_surface)),
+        Slot::Api(api!(Ddraw, "IDirectDrawGammaControl::AddRef", add_ref)),
+        Slot::Api(api!(Ddraw, "IDirectDrawGammaControl::Release", release)),
+        Slot::Api(api!(Ddraw, "IDirectDrawGammaControl::GetGammaRamp", get_gamma_ramp)),
+        Slot::Api(api!(Ddraw, "IDirectDrawGammaControl::SetGammaRamp", set_gamma_ramp)),
     ],
 };

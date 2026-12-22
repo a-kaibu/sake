@@ -5,6 +5,7 @@ cases! {
     DdrawCase, Ddraw {
         Aggregation = "集約 (pUnkOuter)",
         BlockFormatTransfer = "画素ごとに番地の無い形式 (4 ビット以下・YUV・DXT) の転送",
+        ChangedGamma = "画面の明るさを変える表 (IDirectDrawGammaControl::SetGammaRamp)",
         ClearOtherTargetFormat = "対応しない形式の描画先の消去",
         ClipperDestroyedWindowToPrimary = "壊したウィンドウのクリッパの主面への転送",
         ClipperWithoutWindowToPrimary = "ウィンドウを決めていないクリッパの主面への転送",
@@ -12,7 +13,6 @@ cases! {
         DrawnDepthFormat = "16 ビット以外の深度の面への描画",
         DrawnTextureFormat = "アルファだけ・明るさ・傾き・YUV・DXT などのテクスチャの描画",
         DrawVertexBufferOtherFvf = "D3DFVF_TLVERTEX でも XYZ 系でもない頂点バッファの描画",
-        EarlyDirect3d = "IDirect3D・IDirect3D2・IDirect3D3 とそのテクスチャ",
         EnumFlagsOrFilter = "旗か絞り込みの記述のある列挙",
         ExclusiveEvaluate = "排他での評価",
         ExclusiveNullWindow = "排他レベルの NULL の hWnd",
@@ -22,7 +22,6 @@ cases! {
         NonzeroFlag = "0 でないフラグ",
         NotDirect3d7 = "IDirect3D7 のオブジェクトでないポインタ",
         FlipChainWithMipmaps = "ミップマップの付いた Flip の連鎖 (Windows では作った面の Release が落ちる)",
-        GammaControl = "IDirectDrawGammaControl",
         HardwareDevice = "HAL・T&L HAL の装置で Windows の答えを測っていない操作",
         NotDirect3dDevice7 = "IDirect3DDevice7 のオブジェクトでないポインタ",
         NotDirectDrawObject = "DirectDraw のオブジェクトでないポインタ",

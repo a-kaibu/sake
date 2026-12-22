@@ -7,7 +7,7 @@
 
 use crate::win::cases::DdrawCase;
 use super::api::{DD_OK, DDERR_NOTFOUND, E_INVALIDARG, device, device_mut, laid_out, read_word, surface, write_out};
-use super::faces::{Faces, SurfaceVersion};
+use super::faces::{DrawVersion, Faces, SurfaceVersion};
 use super::refs::{children, core_of, draw_version, lend, new_object, retain, surface_face};
 use super::surface::describe;
 use super::{DDSCAPS_PRIMARYSURFACE, Kind, Owner, Surface};
@@ -783,8 +783,8 @@ pub(super) fn surface_from_dc(ctx: &mut Ctx<'_, '_, Ddraw>, (hdc, out, device_dc
 
 /// # 契約
 /// - 拒む: DirectDraw 本体でなければ `End`
-/// - 後: 実機は大きさを検査せず、参照機の識別 (nvldumd.dll・NVIDIA GeForce RTX 2080 Ti) を
-///   大きさに収まる欄まで書いて DD_OK。NULL なら E_INVALIDARG @test(sake::guests ddquery::the_default_host_matches_windows)
+/// - 後: 参照機の識別 (nvldumd.dll・NVIDIA GeForce RTX 2080 Ti) を、呼んだ版の構造の大きさだけ書いて DD_OK。
+///   NULL なら E_INVALIDARG @test(sake::guests ddquery::the_default_host_matches_windows) @test(sake::guests ddlisted::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -796,8 +796,11 @@ pub(super) fn get_device_identifier(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out, _f
     if out == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    // 実機: 大きさの欄は検査しない (0x20 から 0x7e0 まで全部通る — ddquery.golden)。
-    let size = read_word(ctx, API, out)?;
+    // 大きさの欄の無い構造。IDirectDraw7 だけが、最後に dwWHQLLevel を持つ (ddlisted.golden)。
+    let size = match draw_version(ctx.dll(), API, this)? {
+        DrawVersion::First | DrawVersion::Second | DrawVersion::Fourth => 0x428,
+        DrawVersion::Seventh => 0x42c,
+    };
     let mut bytes = vec![0u8; crate::guest::host_len(size)];
     fill_caps(&mut bytes, size, DEVICE_IDENTIFIER);
     write_out(ctx, API, out, &bytes)?;

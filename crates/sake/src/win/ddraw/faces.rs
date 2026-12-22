@@ -5,7 +5,7 @@
 //! ほかの版は本体を指す [`super::Kind::DrawFace`]・[`super::Kind::SurfaceFace`] にする。
 
 use super::query::DescForm;
-use super::vtables::{IDIRECTDRAW, IDIRECTDRAW2, IDIRECTDRAW4, IDIRECTDRAW7, IDIRECTDRAWSURFACE1, IDIRECTDRAWSURFACE2, IDIRECTDRAWSURFACE3, IDIRECTDRAWSURFACE4, IDIRECTDRAWSURFACE7};
+use super::vtables::{IDIRECT3D, IDIRECT3D2, IDIRECT3D3, IDIRECT3D7, IDIRECT3DTEXTURE, IDIRECT3DTEXTURE2, IDIRECTDRAW, IDIRECTDRAW2, IDIRECTDRAW4, IDIRECTDRAW7, IDIRECTDRAWSURFACE1, IDIRECTDRAWSURFACE2, IDIRECTDRAWSURFACE3, IDIRECTDRAWSURFACE4, IDIRECTDRAWSURFACE7};
 use crate::win::ole32::com::{IID_IUNKNOWN, Interface, guid};
 
 /// 面のインターフェイスの版。
@@ -231,11 +231,158 @@ impl Maker {
     }
 }
 
+/// IDirect3D の版。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Direct3dVersion {
+    /// IDirect3D。
+    First,
+    /// IDirect3D2。
+    Second,
+    /// IDirect3D3。
+    Third,
+    /// IDirect3D7。
+    Seventh,
+}
+
+impl Direct3dVersion {
+    /// `maker` で作った DirectDraw が、IID `iid` で渡す版。
+    ///
+    /// # 契約
+    /// - 後: DirectDrawCreate の DirectDraw なら 1・2・3、DirectDrawCreateEx の DirectDraw なら 7 だけ。ほかは `None` @test(sake::guests ddhold::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: IID はどの値でも (比べるだけ)
+    #[flux_rs::spec(fn(&[u8; 16], Maker) -> Option<Direct3dVersion>)]
+    pub(super) fn of_iid(iid: &[u8; 16], maker: Maker) -> Option<Self> {
+        const FIRST: [u8; 16] = guid(0x3BBA_0080, 0x2421, 0x11CF, [0xA3, 0x1A, 0x00, 0xAA, 0x00, 0xB9, 0x33, 0x56]);
+        const SECOND: [u8; 16] = guid(0x6AAE_1EC1, 0x662A, 0x11D0, [0x88, 0x9D, 0x00, 0xAA, 0x00, 0xBB, 0xB7, 0x6A]);
+        const THIRD: [u8; 16] = guid(0xBB22_3240, 0xE72B, 0x11D0, [0xA9, 0xB4, 0x00, 0xAA, 0x00, 0xC0, 0x99, 0x3E]);
+        const SEVENTH: [u8; 16] = guid(0xF504_9E77, 0x4861, 0x11D2, [0xA4, 0x07, 0x00, 0xA0, 0xC9, 0x06, 0x29, 0xA8]);
+        match (maker, *iid) {
+            (Maker::Old, FIRST) => Some(Self::First),
+            (Maker::Old, SECOND) => Some(Self::Second),
+            (Maker::Old, THIRD) => Some(Self::Third),
+            (Maker::Ex, SEVENTH) => Some(Self::Seventh),
+            (Maker::Old | Maker::Ex, _) => None,
+        }
+    }
+
+    /// 仮想関数の表。
+    ///
+    /// # 契約
+    /// - 後: 版のインターフェイス
+    ///
+    /// 篩型で絞らない: 列挙子を見るだけ
+    #[flux_rs::spec(fn(Self) -> &Interface)]
+    pub(super) const fn interface(self) -> &'static Interface {
+        match self {
+            Self::First => &IDIRECT3D,
+            Self::Second => &IDIRECT3D2,
+            Self::Third => &IDIRECT3D3,
+            Self::Seventh => &IDIRECT3D7,
+        }
+    }
+}
+
+/// 面から得る Direct3D のテクスチャの版。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum TextureVersion {
+    /// IDirect3DTexture。
+    First,
+    /// IDirect3DTexture2。
+    Second,
+}
+
+impl TextureVersion {
+    /// `maker` で作った DirectDraw の面が、IID `iid` で渡す版。
+    ///
+    /// # 契約
+    /// - 後: DirectDrawCreate の DirectDraw の面なら 1 と 2。ほかは `None` @test(sake::guests ddfaces::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: IID はどの値でも (比べるだけ)
+    #[flux_rs::spec(fn(&[u8; 16], Maker) -> Option<TextureVersion>)]
+    pub(super) fn of_iid(iid: &[u8; 16], maker: Maker) -> Option<Self> {
+        const FIRST: [u8; 16] = guid(0x2CDC_D9E0, 0x25A0, 0x11CF, [0xA3, 0x1A, 0x00, 0xAA, 0x00, 0xB9, 0x33, 0x56]);
+        const SECOND: [u8; 16] = guid(0x9328_1502, 0x8CF8, 0x11D0, [0x89, 0xAB, 0x00, 0xA0, 0xC9, 0x05, 0x41, 0x29]);
+        match (maker, *iid) {
+            (Maker::Old, FIRST) => Some(Self::First),
+            (Maker::Old, SECOND) => Some(Self::Second),
+            (Maker::Old | Maker::Ex, _) => None,
+        }
+    }
+
+    /// 仮想関数の表。
+    ///
+    /// # 契約
+    /// - 後: 版のインターフェイス
+    ///
+    /// 篩型で絞らない: 列挙子を見るだけ
+    #[flux_rs::spec(fn(Self) -> &Interface)]
+    pub(super) const fn interface(self) -> &'static Interface {
+        match self {
+            Self::First => &IDIRECT3DTEXTURE,
+            Self::Second => &IDIRECT3DTEXTURE2,
+        }
+    }
+}
+
+/// 版ごとに一度だけ作ったインターフェイスの番地。
+#[derive(Clone, Debug)]
+pub(crate) struct Known<V>(Vec<(V, u32)>);
+
+impl<V: Copy + PartialEq> Known<V> {
+    /// 一つも作っていない。
+    ///
+    /// # 契約
+    /// - 後: 空
+    ///
+    /// 篩型で絞らない: 値を置くだけ
+    #[flux_rs::spec(fn() -> Known<V>)]
+    pub(super) const fn new() -> Self {
+        Self(Vec::new())
+    }
+
+    /// `version` の番地。
+    ///
+    /// # 契約
+    /// - 拒む: 作っていなければ `None`
+    /// - 後: 作った番地 @test(sake::guests ddfaces::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 版はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, V) -> Option<u32>)]
+    pub(super) fn find(&self, version: V) -> Option<u32> {
+        self.0.iter().find(|(known, _)| *known == version).map(|(_, at)| *at)
+    }
+
+    /// `version` の番地 `at` を覚える。
+    ///
+    /// # 契約
+    /// - 前: `version` はまだ作っていない
+    /// - 後: [`Known::find`] が `at` を返す @test(sake::guests ddfaces::the_default_host_matches_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (覚えるだけ)
+    #[flux_rs::spec(fn(&mut Self, V, u32))]
+    pub(super) fn add(&mut self, version: V, at: u32) {
+        self.0.push((version, at));
+    }
+
+    /// 作った番地の全て。
+    ///
+    /// # 契約
+    /// - 後: 作った順の番地
+    ///
+    /// 篩型で絞らない: 値を写すだけ
+    #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
+    pub(super) fn all(&self) -> Vec<u32> {
+        self.0.iter().map(|(_, at)| *at).collect()
+    }
+}
+
 /// 一つの本体の、版ごとのインターフェイスの番地。作った版は本体の番地そのもの。
 #[derive(Clone, Debug)]
 pub(crate) struct Faces<V> {
     made: V,
-    others: Vec<(V, u32)>,
+    others: Known<V>,
 }
 
 impl<V: Copy + PartialEq> Faces<V> {
@@ -247,7 +394,7 @@ impl<V: Copy + PartialEq> Faces<V> {
     /// 篩型で絞らない: 版はどの値でも (置くだけ)
     #[flux_rs::spec(fn(V) -> Faces<V>)]
     pub(super) const fn new(made: V) -> Self {
-        Self { made, others: Vec::new() }
+        Self { made, others: Known::new() }
     }
 
     /// 作った版。
@@ -271,7 +418,7 @@ impl<V: Copy + PartialEq> Faces<V> {
         if version == self.made {
             return Some(core);
         }
-        self.others.iter().find(|(known, _)| *known == version).map(|(_, at)| *at)
+        self.others.find(version)
     }
 
     /// 作った版でないインターフェイスの番地を覚える。
@@ -284,7 +431,7 @@ impl<V: Copy + PartialEq> Faces<V> {
     /// 篩型で絞らない: 番地はどの値でも (置くだけ)
     #[flux_rs::spec(fn(&mut Self, V, u32))]
     pub(super) fn add(&mut self, version: V, at: u32) {
-        self.others.push((version, at));
+        self.others.add(version, at);
     }
 
     /// 作った版でないインターフェイスの番地の並び。
@@ -293,6 +440,6 @@ impl<V: Copy + PartialEq> Faces<V> {
     /// - 後: [`Faces::add`] した番地
     #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
     pub(super) fn others(&self) -> Vec<u32> {
-        self.others.iter().map(|(_, at)| *at).collect()
+        self.others.all()
     }
 }

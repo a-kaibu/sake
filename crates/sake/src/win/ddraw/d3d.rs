@@ -114,7 +114,7 @@ pub(super) fn any_device7_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this:
 #[flux_rs::spec(fn(&Ctx<Ddraw>, &str, u32) -> Result<u32, End>)]
 pub(super) fn d3d7_owner(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<u32, End> {
     match ctx.dll().objects.get(&this).map(|object| &object.kind) {
-        Some(Kind::D3d7 { owner }) => Ok(*owner),
+        Some(Kind::Direct3d { owner, version: super::faces::Direct3dVersion::Seventh }) => Ok(*owner),
         Some(_) => Err(unsupported(api, DdrawCase::NotDirect3d7)),
         None => Err(unsupported(api, DdrawCase::NotDirectDrawObject)),
     }
