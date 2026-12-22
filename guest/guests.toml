@@ -3872,6 +3872,12 @@ golden = true
 safeseh = false
 
 [[guest]]
+name = "sharemap"
+about = "名前の付いた写像を二つのプロセスで使うゲスト (`guest/sharemap.c`): 読み書き・書くまで共有・SEC_RESERVE の確定が互いに見えることと、持ったまま終わったプロセスの後の写像。"
+golden = true
+safeseh = false
+
+[[guest]]
 name = "ownedpop"
 about = "持ち主のあるトップレベルのウィンドウの作成・持ち主の答え・消す順・IsIconic と、空のクラス名の RegisterClassExA のゲスト (`guest/ownedpop.c`、体験版 113f)。"
 golden = true
