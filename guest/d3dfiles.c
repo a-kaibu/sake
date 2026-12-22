@@ -62,6 +62,9 @@ static void write(const char *what, void *blob, const WIDE *name, DWORD overwrit
 }
 
 void entry(void) {
+    static const char *const COLONS[] = {
+        "d3dsub\\C:\\x", "C:\\C:\\x", "nodir\\C:\\x", "C:\\nodir\\C:\\x\\y", "d3dsub\\a:b\\x", "d3dsub\\:\\x", "d3dsub\\a:\\x", "d3dsub\\C:\\*", "d3dsub\\C:\\",
+    };
     void *blob = NULL, *none = NULL;
     char *at;
     DWORD i, k;
@@ -134,6 +137,18 @@ void entry(void) {
     hex((DWORD)CreateFileW(NULL, 0x40000000, 0, NULL, 1, 0x80, NULL));
     hex(GetLastError());
     say("\r\n");
+    /* 途中の部分にコロンのある名前。 */
+    for (i = 0; i < SOME(COLONS); i++) {
+        for (k = 0; k < 2; k++) {
+            HANDLE file;
+            SetLastError(0x1234);
+            file = CreateFileA(COLONS[i], k == 0 ? 0x80000000 : 0x40000000, 1, NULL, k == 0 ? 3 : 2, 0x80, NULL);
+            say(COLONS[i]);
+            hex(file == INVALID_HANDLE_VALUE);
+            hex(GetLastError());
+            say("\r\n");
+        }
+    }
     say("blobs");
     hex(CALL0(blob, 2));
     hex(CALL0(none, 2));
