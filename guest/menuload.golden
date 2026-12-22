@@ -108,4 +108,9 @@ indirect.w.new=0x00000001 error=0x000004d2
 indirect.unknown=0x00000000 error=0x000004d2
 indirect.skipped=0x00000001 error=0x000004d2
   id=0x00000037 state=0x00000000 type=0x00000000 fstate=0x00000000 wid=0x00000037 len=0x00000001 text=0x0000007a
+find.old.popup=0xffffffff
+find.new.popup=0x00000210
+find.new.deep=0x00000113
+find.new.wide=0x00001000
+find.new.low=0xffffffff
 menuload: exit

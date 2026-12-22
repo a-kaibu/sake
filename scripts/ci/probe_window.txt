@@ -1,4 +1,4 @@
-menufields
 menuchange
 menuradio
-menuwide
+oncemenu
+oncemark
