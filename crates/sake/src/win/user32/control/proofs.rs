@@ -131,7 +131,7 @@ fn user_look_nested() {
 /// 真ん中に置いた箱の、両側の余りの差は 1 以下。
 #[kani::proof]
 #[kani::unwind(1)]
-fn user_look_middle() {
+fn user_control_face() {
     let (room, size): (i32, i32) = (kani::any(), kani::any());
     let (room, size) = (i64::from(room), i64::from(size));
     let before = super::look::middle(room, size);

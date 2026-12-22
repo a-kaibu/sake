@@ -210,7 +210,7 @@ fn write_disabled(ops: &mut Vec<Op>, label: &Label, at: (i64, i64)) {
 /// 大きさ `size` の箱を、幅か高さ `room` の真ん中に置いた端 (割り算は切り捨て)。
 ///
 /// # 契約
-/// - 後: (`room` - `size`) / 2 (0 へ向けて切り捨て) @kani(user_look_middle)
+/// - 後: (`room` - `size`) / 2 (0 へ向けて切り捨て) @kani(user_control_face)
 ///
 /// 篩型で絞らない: 長さはどの値でも (飽和する)
 #[flux_rs::spec(fn(i64, i64) -> i64)]

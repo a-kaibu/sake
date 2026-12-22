@@ -1,0 +1,9 @@
+lcmapshort: start
+single.short len=0x00000001 got=0x00000000 error=0x000004d2
+single.short len=0x00000002 got=0x00000000 error=0x0000007a
+single.types len=0x00000001 got=0x00000001 error=0x000004d2
+western.room len=0x00000001 got=0x00000000 error=0x000004d2
+western.room len=0x00000081 got=0x00000000 error=0x00000000
+western.exact len=0x00000001 got=0x00000000 error=0x000004d2
+western.exact len=0x00000081 got=0x00000000 error=0x00000000
+lcmapshort: end

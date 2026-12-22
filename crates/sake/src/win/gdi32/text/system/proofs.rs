@@ -120,7 +120,7 @@ fn gdi_system_wide_chars() {
 /// 任意の面とグリフの性質と大きさで、等幅の面の奇数の大きさの全角だけが半角の 2 倍、可変の幅の面は比例し始める大きさより小さいときだけ像か命令の幅であること。
 #[kani::proof]
 #[kani::unwind(1)]
-fn gdi_system_step() {
+fn gdi_system_hinted() {
     let ppem: u32 = kani::any();
     let full: bool = kani::any();
     let want = if full && ppem % 2 != 0 { Step::Halves } else { Step::Scaled };

@@ -236,7 +236,7 @@ pub(in crate::win::gdi32) fn polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, co
     let frame = pen_frame(ctx, API, &target.pixels, &target.dc)?;
     let brush = selected_brush(ctx, &target.dc)?;
     let winding = target.dc.attributes.polyfill == 2;
-    let pat = pattern(API, brush, &target.pixels, &target.dc.attributes)?;
+    let pat = pattern(API, brush, &target.pixels, &target.dc.attributes)?.ok_or(unsupported(API, Gdi32Case::RopWithHollowBrush))?;
     let hollow = matches!(brush, Brush::Hollow);
     scan_fill(ctx, &target, std::slice::from_ref(&verts), winding, &pat, hollow)?;
     if let Some(color) = frame {
@@ -290,7 +290,7 @@ pub(in crate::win::gdi32) fn poly_polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, point
     let frame = pen_frame(ctx, API, &target.pixels, &target.dc)?;
     let brush = selected_brush(ctx, &target.dc)?;
     let winding = target.dc.attributes.polyfill == 2;
-    let pat = pattern(API, brush, &target.pixels, &target.dc.attributes)?;
+    let pat = pattern(API, brush, &target.pixels, &target.dc.attributes)?.ok_or(unsupported(API, Gdi32Case::RopWithHollowBrush))?;
     let hollow = matches!(brush, Brush::Hollow);
     scan_fill(ctx, &target, &loops, winding, &pat, hollow)?;
     if let Some(color) = frame {

@@ -65,7 +65,7 @@
 - 64 ビットの Windows の 32 ビットのプロセス (LARGEADDRESSAWARE の無い実行ファイル) から: wProcessorArchitecture 9 (AMD64)、予約 0、頁 0x1000、下限 0x10000、上限 0xFFFEFFFF、dwProcessorType 8664、確保の単位 0x10000。プロセッサーのマスク・数・系列・リビジョンは GetSystemInfo と同じ。最後のエラーは変えない。
 - 3 回とも同じ (sha256 DF6D34B6…、441 バイト)。
 
-## GetStringTypeA・LCMapStringA の写し・InterlockedCompareExchange・FindFirstFileW (guest/ctypea.golden・guest/lcmapsize.golden・guest/cmpxchg.golden・guest/findfilew.golden、CI の Windows と 808、2026-12-21、体験版 9ecf)
+## GetStringTypeA・LCMapStringA の写し・InterlockedCompareExchange・FindFirstFileW (guest/ctypea.golden・guest/lcmapsize.golden・guest/lcmapshort.golden・guest/lcmappair.golden・guest/cmpxchg.golden・guest/findfilew.golden、CI の Windows と 808、2026-12-21、体験版 9ecf)
 
 - GetStringTypeA と LCMapStringA は、地域 (0x411 は 932、0x409 は 1252、0 は既定) の ANSI コードページで UTF-16 にしてから W の表を引く。932 で変換できない組は U+30FB になる。無い地域 0x7777 は ERROR_INVALID_PARAMETER。種類 0・3 と旗 0・両方の旗は ERROR_INVALID_FLAGS。
 - LCMapStringA (LCMAP_LOWERCASE・LCMAP_UPPERCASE) は成功すると、UTF-16 で 128 文字までの列は最後のエラーを変えず、長い列は 0 にする。足りない入れ物は入る文字まで書いて (二バイトの文字は分けない) ERROR_INSUFFICIENT_BUFFER。1252 の ƒ の大文字 U+0191 は 0x83 に戻る。
@@ -283,6 +283,13 @@
   FreeLibrary は待たない。
 - ゲストの DLL の読み込み (読み込み済みで数を増やすだけでも、無いファイルでも)、新しいスレッドの開始関数、スレッドの終わりは、錠が空くまで待つ。
   終わるスレッドの FLS の後始末の関数は、錠を待たずに先に呼ばれる (held.fls_cleaned が 0)。
+
+## 例外のハンドラが呼ばれたときのレジスタとスタック (guest/sehframe.golden、808 と CI の Windows、2026-12-21、体験版 9ecf)
+
+- ESP から戻り先と四つの引数 (記録・登録・CONTEXT・配送の登録) が並ぶ。EBP は入れ子の登録の 12 バイト上の枠を指し、[EBP] に保った EBP、[EBP+4] に戻り先、
+  [EBP+8] から同じ四つの引数、[EBP+0x18] にハンドラがある。枠を作らずに EBP から引数を読むハンドラ (Borland のランタイム) が動く。
+- EBP - ESP は 0x20。ECX はハンドラ、EDX は入れ子の登録のハンドラ、EAX・EBX・ESI・EDI は 0、方向のフラグは消えている。
+- 保った EBP は、配送なら CONTEXT より下、巻き戻しなら CONTEXT より上の番地。
 
 ## 写像 (CreateFileMappingA・MapViewOfFile)
 

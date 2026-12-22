@@ -540,7 +540,7 @@ pub(super) enum Step {
 /// (11 画素で 12)。可変の幅の面は LTSH の yPels から上で大きさに比例し、下では像か字の命令が決める。
 ///
 /// # 契約
-/// - 後: 等幅の面の奇数の大きさの全角は `Halves`、可変の幅の面の `linear` より小さい大きさは `Designed`、他は `Scaled` @kani(gdi_system_step) @test(sake::guests kanawidth_matches_japanese_windows)
+/// - 後: 等幅の面の奇数の大きさの全角は `Halves`、可変の幅の面の `linear` より小さい大きさは `Designed`、他は `Scaled` @kani(gdi_system_hinted) @test(sake::guests kanawidth_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
 #[flux_rs::spec(fn(Pitch, u32) -> Step)]
