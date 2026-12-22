@@ -1,10 +1,12 @@
 //! スレッドの既定の IME のウィンドウ (imm32 の `ImmGetDefaultIMEWnd` が返す、クラス `IME` のウィンドウ)。
 //!
-//! 全て Windows 実機 (guest/immwnd.golden) で測った:
+//! 全て Windows 実機 (guest/immwnd.golden と guest/imewnd.golden) で測った:
 //! - ウィンドウを作ったスレッドは既定の IME のウィンドウを一つ持つ。クラスは `IME`、様式は 0x8C000000 (WS_POPUP・WS_DISABLED・
 //!   WS_CLIPSIBLINGS)、作ったスレッドは持ち主のスレッド。
 //! - このウィンドウへの WM_IME_CONTROL の IMC_CLOSESTATUSWINDOW と IMC_OPENSTATUSWINDOW は 0 を返して最後のエラーを 0 にし、
-//!   ゲストのウィンドウには何も送らない。
+//!   ゲストのウィンドウには何も送らない。閉じている間は、フォーカスの移りで WM_IME_NOTIFY (IMN_OPENSTATUSWINDOW と
+//!   IMN_CLOSESTATUSWINDOW) を送らない (guest/imewnd.golden・imewnd.ja-golden)。
+//! - スレッドの最後のウィンドウを壊すと、既定の IME のウィンドウも状態の窓の開け閉めも無くなる (guest/imewnd.golden の none.again)。
 //!
 //! ゲストの作ったウィンドウの表 ([`User::windows`]) には入れない: Z 順・列挙・活性化・「スレッドの最初のウィンドウ」のどれにも
 //! 数えない。表に無いハンドルの答え (ERROR_INVALID_WINDOW_HANDLE) は [`absent`] だけが作り、このウィンドウを無いウィンドウと
@@ -13,7 +15,7 @@
 #[cfg(kani)]
 mod proofs;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use kome::ThreadId;
 
@@ -24,7 +26,7 @@ use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 
-use super::{Hwnd, Life, User};
+use super::{Hwnd, User};
 
 /// クラスの名前。
 pub(super) const CLASS: &[u8] = b"IME";
@@ -39,10 +41,12 @@ const IMC_OPENSTATUSWINDOW: u32 = 0x0022;
 /// 測っていない使い方の終わりに書く API。
 const API: &str = "ImmGetDefaultIMEWnd";
 
-/// スレッドごとの既定の IME のウィンドウ (初めて尋ねたときにハンドルを取る)。
-#[derive(Debug, Default)]
+/// スレッドごとの既定の IME のウィンドウ (初めて尋ねたときにハンドルを取り、スレッドのウィンドウが無くなれば消える)。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ImeWindows {
     of: BTreeMap<ThreadId, Hwnd>,
+    /// IMC_CLOSESTATUSWINDOW で状態の窓を閉じたスレッド。
+    closed: BTreeSet<ThreadId>,
 }
 
 impl ImeWindows {
@@ -58,92 +62,80 @@ impl ImeWindows {
         self.of.iter().find(|(_, own)| own.0 == hwnd).map(|(&thread, _)| thread)
     }
 
-    /// 終わったスレッドのものを忘れる。
+    /// スレッド `thread` の状態の窓が閉じているか。
     ///
     /// # 契約
-    /// - 後: `thread` は既定の IME のウィンドウを持たない @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.of
-    pub(super) fn forget(&mut self, thread: ThreadId) {
+    /// - 後: IMC_CLOSESTATUSWINDOW の後で開けていなければ真 @test(sake::guests imewnd::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: スレッドはどれでも (表を引くだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(&Self, ThreadId) -> bool)]
+    pub(super) fn status_closed(&self, thread: ThreadId) -> bool {
+        self.closed.contains(&thread)
+    }
+
+    /// スレッド `thread` の最後のウィンドウが無くなった。
+    ///
+    /// # 契約
+    /// - 後: 既定の IME のウィンドウと、その状態の窓の開け閉めを忘れる @test(sake::guests imewnd::the_default_host_matches_windows)
+    /// - 変える: self.of, self.closed
+    ///
+    /// 篩型で絞らない: スレッドはどれでも (表から除くだけ)
+    #[flux_rs::spec(fn(&mut Self, ThreadId))]
+    pub(super) fn windowless(&mut self, thread: ThreadId) {
         self.of.remove(&thread);
+        self.closed.remove(&thread);
     }
 }
 
-/// 既定の IME のウィンドウを尋ねるスレッドの立場。
+/// WM_IME_CONTROL の、状態の窓への操作。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Standing {
-    /// プロセスがまだウィンドウを一つも作っていない (NULL)。
-    Before,
-    /// 生きているウィンドウを持つ (既定の IME のウィンドウがある)。
-    Alive,
-    /// 他: 全て壊した後、他のスレッドだけがウィンドウを持つ、作成か破棄の途中だけ (Windows で測っていない)。
-    Unmeasured,
+pub(super) enum StatusWindow {
+    /// IMC_CLOSESTATUSWINDOW。
+    Close,
+    /// IMC_OPENSTATUSWINDOW。
+    Open,
 }
 
-/// プロセスがウィンドウのハンドルを渡したことがあるか (`given`) と、スレッドが生きているウィンドウを持つか (`alive`) から立場。
+/// 既定の IME のウィンドウへ送ったメッセージのする操作。
 ///
 /// # 契約
-/// - 後: 生きているウィンドウを持てば `Alive`、一つも渡していなければ `Before`、他は `Unmeasured` @kani(user_ime_window)
-#[flux_rs::spec(fn(bool, bool) -> Standing)]
-pub(super) const fn standing(given: bool, alive: bool) -> Standing {
-    match (given, alive) {
-        (_, true) => Standing::Alive,
-        (false, false) => Standing::Before,
-        (true, false) => Standing::Unmeasured,
-    }
-}
-
-/// 既定の IME のウィンドウへ送ったメッセージの答え。
-///
-/// # 契約
-/// - 拒む: WM_IME_CONTROL の IMC_CLOSESTATUSWINDOW と IMC_OPENSTATUSWINDOW の他は `None` (Windows で測っていない)
-/// - 後: 0 @kani(user_ime_window) @test(sake::guests immwnd::the_default_host_matches_windows)
+/// - 拒む: lParam が 0 の WM_IME_CONTROL の IMC_CLOSESTATUSWINDOW と IMC_OPENSTATUSWINDOW の他は `None` (Windows で測っていない) @kani(user_ime_window)
+/// - 後: 番号の指す操作 @kani(user_ime_window) @test(sake::guests immwnd::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号と引数はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32, u32) -> Option<u32>)]
-pub(super) const fn control_answer(message: u32, command: u32, lparam: u32) -> Option<u32> {
+#[flux_rs::spec(fn(u32, u32, u32) -> Option<StatusWindow>)]
+pub(super) const fn control(message: u32, command: u32, lparam: u32) -> Option<StatusWindow> {
     match (message, command, lparam) {
-        (WM_IME_CONTROL, IMC_CLOSESTATUSWINDOW | IMC_OPENSTATUSWINDOW, 0) => Some(0),
+        (WM_IME_CONTROL, IMC_CLOSESTATUSWINDOW, 0) => Some(StatusWindow::Close),
+        (WM_IME_CONTROL, IMC_OPENSTATUSWINDOW, 0) => Some(StatusWindow::Open),
         _ => None,
     }
-}
-
-/// スレッド `thread` の立場。
-///
-/// # 契約
-/// - 後: [`standing`] の立場 @test(sake::guests immwnd::the_default_host_matches_windows)
-fn standing_of(user: &User, thread: ThreadId) -> Standing {
-    let alive = user.windows.values().any(|window| window.thread == thread && window.life == Life::Alive);
-    standing(user.next_hwnd != 0, alive)
 }
 
 /// スレッド `thread` の既定の IME のウィンドウ。まだ無ければハンドルを取る。
 ///
 /// # 契約
-/// - 拒む: 立場が `Unmeasured` なら `Unsupported`、ハンドルが尽きれば `Limit`
-/// - 後: ウィンドウを一つも作っていなければ 0、生きているウィンドウを持つスレッドは (いつも同じ) ハンドル @test(sake::guests immwnd::the_default_host_matches_windows)
+/// - 拒む: ハンドルが尽きれば `Limit`
+/// - 後: スレッドにウィンドウがあれば、いつも同じハンドル。無ければ `None` @test(sake::guests immwnd::the_default_host_matches_windows) @test(sake::guests imewnd::the_default_host_matches_windows)
 /// - 変える: user
 /// - 失敗: 変えうる user — ハンドルが尽きたときは何も書かない
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くか取るだけ)
-#[flux_rs::spec(fn(&mut User, ThreadId) -> Result<u32, End>)]
-pub(in crate::win) fn default_window(user: &mut User, thread: ThreadId) -> Result<u32, End> {
-    match standing_of(user, thread) {
-        Standing::Before => return Ok(0),
-        Standing::Unmeasured => return Err(unsupported(API, User32Case::ImeWindowWithoutWindows)),
-        Standing::Alive => {}
+pub(in crate::win) fn default_window(user: &mut User, thread: ThreadId) -> Result<Option<Hwnd>, End> {
+    if let Some(&own) = user.ime_windows.of.get(&thread) {
+        return Ok(Some(own));
     }
-    if let Some(own) = user.ime_windows.of.get(&thread) {
-        return Ok(own.0);
+    if !user.windows.values().any(|window| window.thread == thread) {
+        return Ok(None);
     }
     let own = user.take_hwnd().ok_or(End::Limit(kome::Resource::HostMemory))?;
     user.ime_windows.of.insert(thread, own);
-    Ok(own.0)
+    Ok(Some(own))
 }
 
 /// `hwnd` が、測った使い方のできる既定の IME のウィンドウか。
 ///
 /// # 契約
-/// - 拒む: 他のスレッドのもの、持ち主のスレッドのウィンドウを全て壊した後のものなら `Unsupported`
+/// - 拒む: 他のスレッドのものなら `Unsupported`
 /// - 後: 呼んだスレッドの既定の IME のウィンドウなら真、既定の IME のウィンドウでなければ偽 @test(sake::guests immwnd::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 ///
@@ -151,7 +143,7 @@ pub(in crate::win) fn default_window(user: &mut User, thread: ThreadId) -> Resul
 #[flux_rs::spec(fn(&Ctx<User>, u32) -> Result<bool, End>)]
 pub(super) fn is_own(ctx: &Ctx<'_, '_, User>, hwnd: u32) -> Result<bool, End> {
     let Some(owner) = ctx.dll().ime_windows.owner(hwnd) else { return Ok(false) };
-    if owner != ctx.thread() || standing_of(ctx.dll(), owner) != Standing::Alive {
+    if owner != ctx.thread() {
         return Err(unsupported(API, User32Case::ImeWindowOtherUse));
     }
     Ok(true)
@@ -170,19 +162,25 @@ pub(super) fn long(index: u32) -> Result<Reply, End> {
     if index == super::longs::GWL_STYLE { Ok(Reply::Return(STYLE)) } else { Err(unsupported(API, User32Case::ImeWindowOtherUse)) }
 }
 
-/// SendMessageW が既定の IME のウィンドウへ送ったときの答え。
+/// SendMessageA と SendMessageW が、呼んだスレッドの既定の IME のウィンドウへ送ったときの答え。
 ///
 /// # 契約
-/// - 拒む: [`control_answer`] の拒むメッセージなら `Unsupported`、最後のエラーを書けなければ `End`
-/// - 後: 最後のエラーを 0 にして [`control_answer`] の答え @test(sake::guests immwnd::the_default_host_matches_windows)
+/// - 拒む: [`control`] の拒むメッセージなら `Unsupported`、最後のエラーを書けなければ `End`
+/// - 後: 状態の窓の開け閉めを覚え、最後のエラーを 0 にして 0 @test(sake::guests immwnd::the_default_host_matches_windows) @test(sake::guests imewnd::the_default_host_matches_windows) @test(sake::guests imewnd_matches_japanese_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: 番号と引数はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn sent(ctx: &mut Ctx<'_, '_, User>, (message, wparam, lparam): (u32, u32, u32)) -> Result<Reply, End> {
-    let answer = control_answer(message, wparam, lparam).ok_or(unsupported(API, User32Case::ImeWindowOtherUse))?;
-    ctx.fail(WinError::SUCCESS, answer)
+    let act = control(message, wparam, lparam).ok_or(unsupported(API, User32Case::ImeWindowOtherUse))?;
+    let thread = ctx.thread();
+    let closed = &mut ctx.dll_mut().ime_windows.closed;
+    match act {
+        StatusWindow::Close => closed.insert(thread),
+        StatusWindow::Open => closed.remove(&thread),
+    };
+    ctx.fail(WinError::SUCCESS, 0)
 }
 
 /// ゲストの作ったウィンドウの表に無いハンドル `hwnd` の最後のエラー。ERROR_INVALID_WINDOW_HANDLE を作るのはここだけ。
@@ -208,7 +206,30 @@ pub(in crate::win) fn absent(user: &User, hwnd: u32) -> Result<WinError, End> {
 ///
 /// 篩型で絞らない: ハンドルと答えはどの値でも (表を引いて返すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, u32) -> Result<Reply, End>)]
-pub(super) fn missing(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, value: u32) -> Result<Reply, End> {
+pub(in crate::win) fn missing(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, value: u32) -> Result<Reply, End> {
     let error = absent(ctx.dll(), hwnd)?;
     ctx.fail(error, value)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{User, WinError, absent, default_window};
+    use crate::win::user32::shared::tests::{rect, window};
+    use crate::win::user32::{Family, Hwnd};
+
+    /// 表に無いハンドルのうち、既定の IME のウィンドウだけは、無いウィンドウの答えにせず止める。最後のウィンドウが無くなれば無い。
+    #[test]
+    fn a_default_window_is_not_missing_while_its_thread_has_windows() {
+        let missing = |user: &User, hwnd: u32| absent(user, hwnd).ok() == Some(WinError::INVALID_WINDOW_HANDLE);
+        let mut user = User::new(crate::run::Screen::Xga);
+        let own = window(rect(0, 0, 10, 10), 0, Family::Top, Vec::new());
+        let thread = own.thread;
+        assert_eq!(default_window(&mut user, thread).ok(), Some(None));
+        user.windows.insert(Hwnd(2), own);
+        let ime = default_window(&mut user, thread).ok().flatten().map_or(0, |hwnd| hwnd.0);
+        assert!(ime != 0 && !missing(&user, ime) && missing(&user, 4));
+        user.forget(Hwnd(2));
+        assert!(missing(&user, ime));
+        assert_eq!(default_window(&mut user, thread).ok(), Some(None));
+    }
 }

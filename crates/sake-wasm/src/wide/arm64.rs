@@ -7,6 +7,7 @@ use sake_arm64::exec::{Exit, completed, fetch_decode, step_inst};
 use sake_arm64::inst::{Inst, MemSize};
 use sake_cpu::exec::BlockLimit;
 use sake_isa::{Addr64, Bus, Gate};
+use sake_ssa::Rounding;
 use sake_ssa::arm64::lift::{lift, reach};
 use sake_ssa::arm64::{self, Arm64, Block, Effect, Input, State, VECTORS, with_values};
 use sake_ssa::ir::Value;
@@ -129,7 +130,16 @@ impl Arch for Arm64 {
         }
     }
 
-    fn lift<B: Bus<Addr64>>(bus: &mut B, start: Addr64, gate: Option<Gate<Addr64>>, limit: BlockLimit) -> Block {
+    /// Arm64 の持ち上げは、いつも印が立っている形にする。
+    fn rounding(_: &Cpu) -> Rounding {
+        Rounding::Rounded
+    }
+
+    fn rounds(_: &Block) -> bool {
+        false
+    }
+
+    fn lift<B: Bus<Addr64>>(bus: &mut B, start: Addr64, gate: Option<Gate<Addr64>>, limit: BlockLimit, _: Rounding) -> Block {
         lift(bus, start.get(), gate, limit)
     }
 

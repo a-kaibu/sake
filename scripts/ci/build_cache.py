@@ -25,6 +25,14 @@ FOLDER = "-"
 # 作り直しが 39 秒から 18 秒になり、試験の実行は一割ほど遅くなる)。
 SETTINGS = {"CARGO_INCREMENTAL": "1", "CARGO_PROFILE_DEV_DEBUG": "0", "CARGO_PROFILE_TEST_DEBUG": "0", "CARGO_PROFILE_TEST_LTO": "off"}
 
+# rustc を包む台本 (bash なので Linux の機械だけ)。
+PARALLEL = "scripts/ci/rustc-parallel.sh"
+
+
+def settings(root, posix=os.name == "posix"):
+    """ビルドに渡す環境変数。"""
+    return SETTINGS | ({"RUSTC_WRAPPER": str(root / PARALLEL)} if posix else {})
+
 
 def tracked(root):
     """リポジトリのファイル -> 中身のハッシュ。"""
@@ -78,7 +86,7 @@ def main(argv):
             changed = fresh(root)
             print("引き継ぐ途中結果が無いので、全てを作る" if changed is None else f"途中結果から変わったファイル {len(changed)} 個")
             with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as out:
-                out.writelines(f"{name}={value}\n" for name, value in SETTINGS.items())
+                out.writelines(f"{name}={value}\n" for name, value in settings(root).items())
         case ["trim"]:
             print(f"残さない試験の実行ファイル {trim(root) // 1_000_000} MB")
         case _:

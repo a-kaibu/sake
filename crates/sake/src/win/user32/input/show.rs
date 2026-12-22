@@ -78,8 +78,7 @@ pub(super) fn show_active(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<R
     let desktop = &ctx.dll().desktop;
     let shown = shown_flags(desktop.zorder.contains(&handle), desktop.activation.behind(), restyled).map_err(|case| unsupported("ShowWindow", case))?;
     let mut steps = vec![
-        send(WM_SHOWWINDOW, Param::Value(1), Param::Value(0), Check::Nothing),
-        Step::Succeed,
+        send(WM_SHOWWINDOW, Param::Value(1), Param::Value(0), Check::Succeed),
         send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd: handle, after: OTHER_APP_WINDOW, rect: [0; 4], flags: SWP_SHOW }), Check::Nothing),
         Step::Effect(Effect::Show(handle)),
         send(WM_NCPAINT, Param::Value(1), Param::Value(0), Check::Nothing),
