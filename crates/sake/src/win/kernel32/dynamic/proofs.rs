@@ -35,12 +35,13 @@ fn load_ex_routes() {
 /// それがまだのときだけその値。任意の値。
 #[kani::proof]
 #[kani::unwind(1)]
-fn load_error_with_companion() {
+fn load_error_with_user32() {
     use crate::win::api::{AfterLoad, Dll};
     let loaded: bool = kani::any();
     let value = WinError::any(kani::any());
     assert!(AfterLoad::Kept.error(loaded).is_none());
     assert_eq!(AfterLoad::Set(value).error(loaded), Some(value));
+    assert_eq!(AfterLoad::D3DX9.error(loaded), if loaded { None } else { Some(WinError::SXS_KEY_NOT_FOUND) });
     assert_eq!(AfterLoad::Unless(Dll::D3d12, value).error(loaded), if loaded { None } else { Some(value) });
     assert_eq!(AfterLoad::Unless(Dll::D3d12, value).companion(), Some(Dll::D3d12));
     assert!(AfterLoad::Kept.companion().is_none() && AfterLoad::Set(value).companion().is_none());

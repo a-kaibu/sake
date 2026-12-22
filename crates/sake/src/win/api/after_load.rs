@@ -22,7 +22,7 @@ impl AfterLoad {
     ///
     /// # 契約
     /// - 拒む: 他の DLL によらなければ `None`
-    /// - 後: [`AfterLoad::Unless`] の DLL @kani(load_error_with_companion)
+    /// - 後: [`AfterLoad::Unless`] の DLL @kani(load_error_with_user32)
     #[must_use]
     #[flux_rs::spec(fn(Self) -> Option<Dll>)]
     pub(in crate::win) const fn companion(self) -> Option<Dll> {
@@ -36,7 +36,7 @@ impl AfterLoad {
     ///
     /// # 契約
     /// - 拒む: 変えないなら `None`
-    /// - 後: 決まった値か、DLL がまだの `Unless` ならその値 @kani(load_error_with_companion) @test(sake::guests loaddx43::the_default_host_matches_windows) @test(sake::guests loadd3d12::the_default_host_matches_windows) @test(sake::guests loaddx43u::the_default_host_matches_windows)
+    /// - 後: 決まった値か、DLL がまだの `Unless` ならその値 @kani(load_error_with_user32) @test(sake::guests loaddx43::the_default_host_matches_windows) @test(sake::guests loadd3d12::the_default_host_matches_windows) @test(sake::guests loaddx43u::the_default_host_matches_windows)
     #[must_use]
     #[flux_rs::spec(fn(Self, bool) -> Option<WinError>)]
     pub(in crate::win) const fn error(self, loaded: bool) -> Option<WinError> {

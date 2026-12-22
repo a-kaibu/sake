@@ -2715,7 +2715,7 @@ domain = "ローダの錠に入れるか (全 u32 の深さ)。ファイルを�
 [[check]]
 apis = ["kernel32!LoadLibraryA", "kernel32!LoadLibraryW", "kernel32!LoadLibraryExA"]
 clauses = []
-kani = "load_error_with_companion"
+kani = "load_error_with_user32"
 test = "sake::guests loaddx43::the_default_host_matches_windows"
 domain = "名前だけで初めて読み込んだ後の最後のエラー (user32 を一緒に読み込む d3dx9 は user32 の有無で分かれる)"
 
