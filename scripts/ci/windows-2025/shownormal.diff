@@ -1,0 +1,20 @@
+--- guest/shownormal.golden
++++ windows-2025/shownormal
+@@ -26 +26 @@
+-  proc msg=0x00000086 error=0x00000000 wparam=0x00000001 lparam=0x00000000
++  proc msg=0x00000086 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+@@ -51 +51 @@
+-shown.visible=0x00000001 focus=0x00000001 foreground=0x00000001
++shown.visible=0x00000001 focus=0x00000001 foreground=0x00000000
+@@ -57 +57 @@
+-end.visible=0x00000001 focus=0x00000001 foreground=0x00000001
++end.visible=0x00000001 focus=0x00000001 foreground=0x00000000
+@@ -65,8 +64,0 @@
+-  proc msg=0x00000086 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+-  ret msg=0x00000086 result=0x00000001
+-  proc msg=0x00000006 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+-  ret msg=0x00000006 result=0x00000000
+-  proc msg=0x0000001c error=0x00000000 wparam=0x00000000
+-  ret msg=0x0000001c result=0x00000000
+-  proc msg=0x00000008 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+-  ret msg=0x00000008 result=0x00000000

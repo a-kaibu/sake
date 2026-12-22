@@ -38,6 +38,9 @@ impl<'ast> Visit<'ast> for Guards<'_> {
         if parted_then_guarded_none(node) {
             self.report.add(self.path, line, "Some(列挙::列挙子(..))・Some(型 { .. })・Some((..)) で中身を分ける腕と、条件付きの None の腕を一つの match に並べると Flux が止まる (place_ty.rs の index out of bounds。None の条件を match の前に判定する)");
         }
+        if held_then_guarded_none(node) {
+            self.report.add(self.path, line, "組の同じ所を Some(列挙::列挙子) で分ける腕と、条件付きの None の腕を一つの match に並べると Flux が止まる (place_ty.rs の index out of bounds。条件を真偽値にして組に加える)");
+        }
         if guarded_beside_whole(node) {
             self.report.add(self.path, line, "欄の Option の match で、中身の欄を条件にした Some の腕と、残りをまとめた条件なしの腕 (`Some(_) | None`) を並べると Flux が合流で止まる (E0999。Option::filter で条件を先に当て、Some と None だけに分ける)");
         }
@@ -124,6 +127,28 @@ fn parted_then_guarded_none(node: &ExprMatch) -> bool {
     });
     let guarded_none = node.arms.iter().any(|arm| arm.guard.is_some() && matches!(&arm.pat, Pat::Ident(ident) if ident.ident == "None" && ident.subpat.is_none()));
     parts && guarded_none
+}
+
+// match (message, hold) { (WM_LBUTTONUP, Some(Hold::Mouse)) => .., (WM_KEYDOWN, None) if wparam == VK_SPACE => .., .. }
+// (ボタンの入力の列、user32/control/button.rs。PR #222 で手元の Flux が止まった)
+fn held_then_guarded_none(node: &ExprMatch) -> bool {
+    let places = |arm: &Arm, wanted: fn(&Pat) -> bool| -> Vec<usize> {
+        let Pat::Tuple(tuple) = &arm.pat else { return Vec::new() };
+        tuple.elems.iter().enumerate().filter(|(_, elem)| wanted(elem)).map(|(place, _)| place).collect()
+    };
+    let held: Vec<usize> = node.arms.iter().flat_map(|arm| places(arm, some_variant)).collect();
+    node.arms.iter().filter(|arm| arm.guard.is_some()).any(|arm| places(arm, none).iter().any(|place| held.contains(place)))
+}
+
+/// `Some(列挙::列挙子)`。
+fn some_variant(pat: &Pat) -> bool {
+    let Pat::TupleStruct(pat) = pat else { return false };
+    pat.path.is_ident("Some") && matches!(pat.elems.first(), Some(Pat::Path(inner)) if inner.path.segments.len() == 2)
+}
+
+/// `None`。
+fn none(pat: &Pat) -> bool {
+    matches!(pat, Pat::Ident(ident) if ident.ident == "None" && ident.subpat.is_none())
 }
 
 fn name(expr: &Expr) -> Option<&Ident> {
@@ -362,6 +387,20 @@ pub(super) fn chained_field(repo: &mut crate::Repo) {
 
 pub(super) fn guarded_none_fields(repo: &mut crate::Repo) {
     repo.append("crates/sake/src/win/user32/paint.rs", GUARDED_NONE_FIELDS);
+}
+
+const GUARDED_NONE_HELD: &str = "
+fn sample(message: u32, hold: Option<Hold>, space: bool) -> bool {
+    match (message, hold) {
+        (1, Some(Hold::Mouse)) => true,
+        (2, None) if space => true,
+        _ => false,
+    }
+}
+";
+
+pub(super) fn guarded_none_held(repo: &mut crate::Repo) {
+    repo.append("crates/sake/src/win/user32/control/button.rs", GUARDED_NONE_HELD);
 }
 
 pub(super) fn guarded_none_tuple(repo: &mut crate::Repo) {
