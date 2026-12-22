@@ -9,6 +9,7 @@ use crate::end::End;
 use crate::win::api::{Api, api};
 use crate::win::error::WinError;
 use crate::win::Reply;
+use crate::win::gdi32::surface::Rgb;
 
 include!(concat!(env!("OUT_DIR"), "/syscolor_table.rs"));
 
@@ -42,6 +43,66 @@ fn get_sys_color(ctx: &mut Ctx<'_, '_, User>, (index,): (u32,)) -> Result<Reply,
         Some(&color) => Ok(Reply::Return(color)),
         None => ctx.fail(WinError::INVALID_PARAMETER, 0),
     }
+}
+
+/// user32 が描くのに使うシステムの色。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Color {
+    /// COLOR_WINDOW。
+    Window,
+    /// COLOR_WINDOWFRAME。
+    WindowFrame,
+    /// COLOR_WINDOWTEXT。
+    WindowText,
+    /// COLOR_3DFACE。
+    Face3d,
+    /// COLOR_3DSHADOW。
+    Shadow3d,
+    /// COLOR_GRAYTEXT。
+    GrayText,
+    /// COLOR_BTNTEXT。
+    ButtonText,
+    /// COLOR_3DHILIGHT。
+    Hilight3d,
+    /// COLOR_3DDKSHADOW。
+    DarkShadow3d,
+    /// COLOR_3DLIGHT。
+    Light3d,
+}
+
+impl Color {
+    /// GetSysColor の番号。
+    ///
+    /// # 契約
+    /// - 後: winuser.h の COLOR_* の番号 (表の中) @kani(user_colors_are_in_the_table)
+    ///
+    /// 篩型で絞らない: 表の定数を返すだけ (証明 user_colors_are_in_the_table が範囲を確かめる)
+    #[must_use]
+    #[flux_rs::spec(fn(Self) -> u8)]
+    pub const fn index(self) -> u8 {
+        match self {
+            Self::Window => 5,
+            Self::WindowFrame => 6,
+            Self::WindowText => 8,
+            Self::Face3d => 15,
+            Self::Shadow3d => 16,
+            Self::GrayText => 17,
+            Self::ButtonText => 18,
+            Self::Hilight3d => 20,
+            Self::DarkShadow3d => 21,
+            Self::Light3d => 22,
+        }
+    }
+}
+
+/// システムの色 `color` の値 (GetSysColor と同じ)。
+///
+/// # 契約
+/// - 後: 表のその番号の色 @test(sake::guests dxmenu::the_default_host_matches_windows) @kani(user_colors_are_in_the_table)
+#[must_use]
+pub fn rgb(color: Color) -> Rgb {
+    let [red, green, blue, _] = SYSTEM_COLORS.get(usize::from(color.index())).copied().unwrap_or(0).to_le_bytes();
+    Rgb { red, green, blue }
 }
 
 /// クラスの 0 でないブラシ `background` の表すもの。

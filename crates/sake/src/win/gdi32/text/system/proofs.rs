@@ -1,6 +1,6 @@
 //! システムのフォントの純な関数の証明。
 
-use super::{across, doubles, ppem};
+use super::{Choice, across, doubles, ppem};
 use crate::run::CodePage;
 
 /// 二つのコードページのどちらか。
@@ -64,15 +64,38 @@ fn gdi_system_pitch_and_family() {
     }
 }
 
-/// 任意の文字の範囲で、最初が 0 で最後が 0xFF 以上のときだけ 0・0xFF・(932 は 0xA5、1252 は 1)・2 を答えること。
+/// 任意のコードページ。
+fn any_code_page() -> CodePage {
+    code_page(kani::any())
+}
+
+/// ダイアログの文字集合が、932 なら 0x80、1252 なら 0 であること。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_dialog_charset() {
+    let page = any_code_page();
+    assert_eq!(super::dialog_charset(page), if matches!(page, CodePage::Japanese) { 0x80 } else { 0 });
+}
+
+/// 任意の文字集合で、0 と 0x80 はそのまま、932 の 1 だけが 0x80 になり、他は断ること。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_system_charset() {
+    let asked: u8 = kani::any();
+    let page = any_code_page();
+    let want = if asked == 0 || asked == 0x80 { Some(asked) } else if asked == 1 && matches!(page, CodePage::Japanese) { Some(0x80) } else { None };
+    assert_eq!(super::charset(asked, page), want);
+}
+
+/// 任意の文字の範囲とコードページで、最初が 0 で最後が 0xFF 以上のときだけ 0・0xFF・既定の文字 (932 は 0xA5、1252 は 1)・2 を答えること。
 #[kani::proof]
 #[kani::unwind(5)]
 fn gdi_system_chars() {
     let range = super::CharRange { first: kani::any(), last: kani::any() };
-    let japanese: bool = kani::any();
-    let got = super::chars(range, code_page(japanese));
+    let page = any_code_page();
+    let got = super::chars(range, page);
     if range.first == 0 && range.last >= 0xFF {
-        assert_eq!(got, Some([0, 0xFF, if japanese { 0xA5 } else { 1 }, 2]));
+        assert_eq!(got, Some([0, 0xFF, if matches!(page, CodePage::Japanese) { 0xA5 } else { 1 }, 2]));
     } else {
         assert_eq!(got, None);
     }
@@ -94,13 +117,12 @@ fn gdi_system_wide_chars() {
     }
 }
 
-/// 任意の文字と面で、可変の幅の面の半角のカナのときだけ真になること。
+/// 任意の大きさで、比例し始める大きさより小さいときだけ像か命令の幅であること。
 #[kani::proof]
 #[kani::unwind(1)]
 fn gdi_system_hinted() {
-    let (code, fixed) = (kani::any(), kani::any());
-    let kana = (0xFF61..=0xFF9F).contains(&code);
-    assert_eq!(super::hinted(code, fixed), kana && !fixed);
+    let (ppem, linear): (u32, u8) = kani::any();
+    assert_eq!(super::hinted(ppem, linear), u32::from(linear) > ppem);
 }
 
 /// 任意の太さで、550 までは面のまま、600 からは太字を合成し、間は断ること。
@@ -141,4 +163,20 @@ fn gdi_system_doubles() {
     assert_eq!(doubles(code, Some(double), CodePage::Japanese), Some(double));
     let outside = code > 0x451 && !(code >= 0x2160 && code <= 0x2312) && !(code >= 0x2500 && code <= 0x254B) && code != 0x3000;
     assert_eq!(doubles(code, Some(double), CodePage::Western), Some(outside));
+}
+
+/// 任意の訳とコードページと幅で、932 の名前そのものの可変の面だけが 0x32、等幅は断り、他は 0 であること。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_dialog_pitch() {
+    let choice = match kani::any::<u8>() % 3 {
+        0 => Choice::Named,
+        1 => Choice::Substituted,
+        _ => Choice::Mapped,
+    };
+    let page = any_code_page();
+    let fixed: bool = kani::any();
+    let named = choice == Choice::Named && matches!(page, CodePage::Japanese);
+    let want = if !named { Some(0) } else if fixed { None } else { Some(0x32) };
+    assert_eq!(super::dialog_pitch(choice, page, fixed), want);
 }

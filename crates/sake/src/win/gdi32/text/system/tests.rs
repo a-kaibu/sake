@@ -1,6 +1,6 @@
 //! システムのフォント (msgothic.ttc) の面の選び方と寸法。
 
-use super::{FontFile, SystemFace, find, load};
+use super::{Choice, FontFile, SystemFace, draws_strike, find, load};
 use crate::run::{CodePage, MachineFont};
 use crate::win::gdi32::Gdi;
 
@@ -19,16 +19,22 @@ fn gdi() -> Gdi {
 #[test]
 fn faces_are_found_by_every_spelling_of_their_name() {
     let gdi = gdi();
-    let pgothic = Some(SystemFace { file: 0, face: 2 });
-    assert_eq!(find(&gdi.system, b"MS PGothic", CodePage::Western), pgothic);
-    assert_eq!(find(&gdi.system, b"ms pgothic\0junk", CodePage::Western), pgothic);
+    let pgothic = Some(SystemFace { file: 0, face: 2, code_page: CodePage::Western, choice: Choice::Named });
+    assert_eq!(find(&gdi.system, b"MS PGothic", 0, CodePage::Western), pgothic);
+    assert_eq!(find(&gdi.system, b"ms pgothic\0junk", 0, CodePage::Western), pgothic);
     // ＭＳ Ｐゴシック の CP932 のバイト。
     let japanese = [0x82, 0x6c, 0x82, 0x72, 0x20, 0x82, 0x6f, 0x83, 0x53, 0x83, 0x56, 0x83, 0x62, 0x83, 0x4e];
-    assert_eq!(find(&gdi.system, &japanese, CodePage::Japanese), pgothic);
-    assert_eq!(find(&gdi.system, b"MS UI Gothic", CodePage::Western), Some(SystemFace { file: 0, face: 1 }));
-    assert_eq!(find(&gdi.system, b"MS Gothic", CodePage::Western), Some(SystemFace { file: 0, face: 0 }));
-    assert_eq!(find(&gdi.system, b"", CodePage::Western), None);
-    assert_eq!(find(&gdi.system, b"MS PGothi", CodePage::Western), None);
+    assert_eq!(find(&gdi.system, &japanese, 0, CodePage::Japanese), Some(SystemFace { file: 0, face: 2, code_page: CodePage::Japanese, choice: Choice::Named }));
+    assert_eq!(find(&gdi.system, b"MS UI Gothic", 0, CodePage::Western), Some(SystemFace { file: 0, face: 1, code_page: CodePage::Western, choice: Choice::Named }));
+    assert_eq!(find(&gdi.system, b"MS Gothic", 0, CodePage::Western), Some(SystemFace { file: 0, face: 0, code_page: CodePage::Western, choice: Choice::Named }));
+    assert_eq!(find(&gdi.system, b"", 0, CodePage::Western), None);
+    assert_eq!(find(&gdi.system, b"MS PGothi", 0, CodePage::Western), None);
+    let chosen = |face, choice| Some(SystemFace { file: 0, face, code_page: CodePage::Japanese, choice });
+    assert_eq!(find(&gdi.system, b"ms shell dlg", 0, CodePage::Japanese), chosen(1, Choice::Substituted));
+    assert_eq!(find(&gdi.system, b"MS Shell Dlg 2", 0x80, CodePage::Japanese), chosen(1, Choice::Substituted));
+    assert_eq!(find(&gdi.system, b"SakeMissing", 1, CodePage::Japanese), chosen(2, Choice::Mapped));
+    assert_eq!(find(&gdi.system, b"SakeMissing", 0, CodePage::Japanese), None);
+    assert_eq!(find(&gdi.system, b"MS Shell Dlg", 0x80, CodePage::Western), None);
 }
 
 #[test]
@@ -36,15 +42,15 @@ fn the_pgothic_dialog_font_has_measured_base_units() {
     let mut gdi = gdi();
     let font = gdi.dialog_font(-12, 400, b"MS PGothic", CodePage::Western).unwrap();
     // 52 の英字の送り幅 (hmtx を 12 画素にした値) の和 338 と em の画素の数 12 (Windows 実機 guest/sysfont.golden の pn12.letters)。
-    assert_eq!(gdi.base_units(font, CodePage::Western), Ok((7, 12)));
+    assert_eq!(gdi.base_units(font), Ok((7, 12)));
     let missing = gdi.dialog_font(-12, 400, b"No Such Face", CodePage::Western).unwrap();
-    assert_eq!(gdi.base_units(missing, CodePage::Western), Err(crate::win::gdi32::text::font::BaseUnitsError::Unbound));
+    assert_eq!(gdi.base_units(missing), Err(crate::win::gdi32::text::font::BaseUnitsError::Unbound));
 }
 
 #[test]
 fn the_linked_middle_dot_is_refused() {
     let gdi = gdi();
-    let own = |face, code| super::draws_own_glyph(super::face_of(&gdi.system, SystemFace { file: 0, face }).unwrap(), code);
+    let own = |face: usize, code| super::draws_own_glyph(&gdi.system[0].faces[face], code);
     // 等幅の MS Gothic (面 0) の半角の中点だけ。隣の字と、幅の変わる MS PGothic (面 2) は自分のグリフを描く。
     assert!(!own(0, 0xFF65));
     assert!(own(0, 0xFF64) && own(0, 0xFF66) && own(0, 0x30FB));
@@ -79,5 +85,15 @@ fn the_binary_search_finds_what_a_scan_finds() {
             let scanned = face.cmap.iter().find(|(have, _)| *have == code).map(|(_, glyph)| *glyph);
             assert_eq!(super::glyph_of(face, code), scanned, "{code:#x}");
         }
+    }
+}
+
+/// なめらかにする品質 (4) だけが gasp に従い、測っていない品質 (7 から) は描かない (guest/textstrike.golden の quality)。
+#[test]
+fn the_antialiased_quality_follows_the_gasp_table() {
+    for gray in [None, Some(false), Some(true)] {
+        let drawn: Vec<u8> = (0..=u8::MAX).filter(|&quality| draws_strike(quality, gray)).collect();
+        let expected: &[u8] = if gray == Some(false) { &[0, 1, 2, 3, 4, 5, 6] } else { &[0, 1, 2, 3, 5, 6] };
+        assert_eq!(drawn, expected, "{gray:?}");
     }
 }

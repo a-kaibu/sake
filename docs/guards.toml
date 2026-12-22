@@ -95,7 +95,7 @@ tests = [
     "sake-host-native::native_host native_host::an_empty_root_is_the_current_directory",
 ]
 functions = [
-    "crates/sake-host-native/src/lib.rs storage_root",
+    "crates/sake-host-native/src/program.rs storage_root",
 ]
 
 [[guard]]
