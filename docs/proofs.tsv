@@ -123,7 +123,7 @@ d3d9_texture_memory	1	texture_memory_left: 任意の 64 ビットの使った量
 d3d9_transform_states	1	任意の 32 ビットの番号
 d3d9_versions	1	任意の 32 ビットの番号
 d3d9_viewport_areas	1	area・whole: 任意の 32 ビットの視野と面の大きさと画素
-d3d9_whole_rounding	1	nearest: 任意の 32 ビットの分子
+d3d9_whole_rounding	1	nearest: 255 × 255 までの全ての分子
 d3dx_blob_answers	1	任意の番地と長さ
 d3dx_bulk_elements	1	任意の個数と番地
 d3dx_elements_within	1	任意の 16 ビットの幅と、15 個までの並びの番号
