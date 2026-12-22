@@ -188,5 +188,6 @@ UnregisterClassA@8
 UpdateWindow@4
 WINNLSEnableIME@8
 WaitMessage@0
+WindowFromPoint@8
 wsprintfA
 wvsprintfA@12

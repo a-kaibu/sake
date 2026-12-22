@@ -52,10 +52,21 @@ static void place(const char *name, HWND hwnd, HWND after, UINT flags) {
     call_end(name, (DWORD)done);
 }
 
+/* log_proc の書かない WM_IME_NOTIFY も書く手続き (フォーカスの移りで、どのウィンドウの IME の状態の窓が開き閉じするか)。 */
+static LRESULT CALLBACK wizard_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    if (logging && msg == 0x0282u) {
+        indent();
+        put_window("notify", hwnd);
+        put_value(" wparam", wparam);
+        put("\r\n");
+    }
+    return naming_proc(hwnd, msg, wparam, lparam);
+}
+
 static void add(const char *name, HBRUSH brush) {
     WNDCLASSA wc;
     wc.style = 0;
-    wc.proc = naming_proc;
+    wc.proc = wizard_proc;
     wc.class_extra = 0;
     wc.window_extra = 0;
     wc.instance = module;
