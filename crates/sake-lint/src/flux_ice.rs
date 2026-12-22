@@ -79,7 +79,8 @@
 //!   (`match handles.get(h) { Some(Object::Section(key, rights)) => .., None if h == 0 => .., .. }`): flux-refineck の
 //!   place_ty.rs が「index out of bounds: the len is 0」で止まった (MapViewOfFile、kernel32/mapping.rs。ReleaseDC と EndPaint、user32/paint.rs。
 //!   メニューの字詰めの行、build/menu.rs)。
-//!   `None` の腕の `| None` を分けても止まった。条件を match の前に判定する。
+//!   `None` の腕の `| None` を分けても止まった。組の中の `Some(定数)` (`(Some(ERROR), _)` と `(None, None) if cut`、write の行き先、
+//!   sake-mac/src/calls.rs) でも止まった。条件を match の前に判定する。
 //! - 何にも合う条件付きの腕と条件付きの Some の腕を一つの match に並べる (`match length { _ if !existed => .., Some(n) if how == X => .., .. }`):
 //!   flux-refineck の type_env.rs が内部の誤りで止まった (CreateFileA、kernel32/open.rs)。組の中の Some の腕
 //!   (`(Some(axis), place) if ..`、dinput8/mouse.rs) でも止まった。条件を match の前の if で判定する。

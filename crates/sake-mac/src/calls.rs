@@ -491,10 +491,10 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
             Some(offset) => self.files.read_at(fd, &mut out, offset)?,
         };
         out.truncate(got);
-        match (self.give(at, &out), offset) {
-            (Err(Stop::Unmeasured(Case::Address)), Some(_)) => Err(Stop::Errno(BAD_ADDRESS)),
-            (answer, _) => answer,
+        if offset.is_none() {
+            return self.give(at, &out);
         }
+        if self.memory.copy_out(at, &out)? < got { Err(Stop::Errno(BAD_ADDRESS)) } else { Ok((sake::guest::len64(got), 0)) }
     }
 
     /// 書く (`write`・`pwrite`)。
@@ -518,10 +518,13 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
         // (書けない記述子は、番地より先に断る)
         let data = if writes { self.take(at, size)? } else { Vec::new() };
         let cut = writes && data.len() < size;
+        if outside.is_some() && !writes {
+            return Err(Refusal::BadDescriptor.into());
+        }
+        if cut && offset.is_none() {
+            return Err(if outside.is_some() { Stop::Errno(BAD_ADDRESS) } else { Stop::Unmeasured(Case::Address) });
+        }
         match (outside, offset) {
-            (Some(_), _) if !writes => return Err(Refusal::BadDescriptor.into()),
-            (Some(_), _) if cut => return Err(Stop::Errno(BAD_ADDRESS)),
-            (None, None) if cut => return Err(Stop::Unmeasured(Case::Address)),
             (Some(ERROR), _) => self.host.write(Stream::Err, &data).map_err(End::Host)?,
             (Some(_), _) => self.host.write(Stream::Out, &data).map_err(End::Host)?,
             (None, None) => self.files.write(fd, &data)?,
