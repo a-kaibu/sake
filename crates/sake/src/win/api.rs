@@ -47,6 +47,10 @@ pub enum Dll {
     Appcore,
     /// コモンコントロール。
     Comctl32,
+    /// RPC の UUID と文字列。
+    Rpcrt4,
+    /// 証明書と暗号の文字列。
+    Crypt32,
     /// DirectDraw と Direct3D 7。
     Ddraw,
     /// D3DX 9 の 35 版。
@@ -111,7 +115,7 @@ pub enum Dll {
 
 impl Dll {
     /// 全ての DLL。
-    pub const ALL: [Dll; 33] = [Dll::Advapi32, Dll::Appcore, Dll::Comctl32, Dll::D3d8, Dll::D3d9, Dll::D3dx9, Dll::Ddraw, Dll::Dinput, Dll::Dinput8, Dll::Dsound, Dll::Gdi32, Dll::Gdiplus, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Msacm32, Dll::Msvfw32, Dll::Ole32, Dll::Oleaut32, Dll::Quartz, Dll::Sake, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Usp10, Dll::Uxtheme, Dll::Version, Dll::Winmm, Dll::Ws2_32, Dll::Wtsapi32, Dll::Xinput1_3, Dll::Xinput1_4, Dll::Xinput9_1_0];
+    pub const ALL: [Dll; 35] = [Dll::Advapi32, Dll::Appcore, Dll::Comctl32, Dll::Crypt32, Dll::D3d8, Dll::D3d9, Dll::D3dx9, Dll::Ddraw, Dll::Dinput, Dll::Dinput8, Dll::Dsound, Dll::Gdi32, Dll::Gdiplus, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Msacm32, Dll::Msvfw32, Dll::Ole32, Dll::Oleaut32, Dll::Quartz, Dll::Rpcrt4, Dll::Sake, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Usp10, Dll::Uxtheme, Dll::Version, Dll::Winmm, Dll::Ws2_32, Dll::Wtsapi32, Dll::Xinput1_3, Dll::Xinput1_4, Dll::Xinput9_1_0];
 
     /// モジュールの名前 (小文字、拡張子なし)。
     ///
@@ -123,6 +127,8 @@ impl Dll {
             Dll::Advapi32 => "advapi32",
             Dll::Appcore => "kernel.appcore",
             Dll::Comctl32 => "comctl32",
+            Dll::Crypt32 => "crypt32",
+            Dll::Rpcrt4 => "rpcrt4",
             Dll::D3dx9 => "d3dx9_35",
             Dll::Ddraw => "ddraw",
             Dll::Dinput => "dinput",
@@ -169,6 +175,8 @@ impl Dll {
             Dll::Advapi32 => &super::advapi32::TABLES,
             Dll::Appcore => &super::appcore::TABLES,
             Dll::Comctl32 => &super::comctl32::TABLES,
+            Dll::Crypt32 => &super::crypt32::TABLES,
+            Dll::Rpcrt4 => &super::rpcrt4::TABLES,
             Dll::D3dx9 => &super::d3dx9::TABLES,
             Dll::Ddraw => &super::ddraw::TABLES,
             Dll::Dinput => &super::dinput::TABLES,
@@ -213,12 +221,23 @@ impl Dll {
     #[must_use]
     pub const fn error_after_load(self) -> Option<WinError> {
         match self {
-            Dll::Usp10 | Dll::Xinput9_1_0 => None,
+            Dll::Rpcrt4 | Dll::Usp10 | Dll::Xinput9_1_0 => None,
             Dll::Wtsapi32 => Some(WinError::FILE_NOT_FOUND),
             Dll::Xinput1_4 => Some(WinError::SXS_KEY_NOT_FOUND),
-            Dll::Advapi32 | Dll::Appcore | Dll::Comctl32 | Dll::D3d8 | Dll::D3d9 | Dll::D3dx9 | Dll::Ddraw | Dll::Dinput | Dll::Dinput8 | Dll::Dsound | Dll::Gdi32 | Dll::Gdiplus | Dll::Imm32 | Dll::Kernel32 | Dll::Mpr | Dll::Msacm32 | Dll::Msvfw32 | Dll::Ole32
+            Dll::Advapi32 | Dll::Appcore | Dll::Comctl32 | Dll::Crypt32 | Dll::D3d8 | Dll::D3d9 | Dll::D3dx9 | Dll::Ddraw | Dll::Dinput | Dll::Dinput8 | Dll::Dsound | Dll::Gdi32 | Dll::Gdiplus | Dll::Imm32 | Dll::Kernel32 | Dll::Mpr | Dll::Msacm32 | Dll::Msvfw32 | Dll::Ole32
             | Dll::Oleaut32 | Dll::Quartz | Dll::Sake | Dll::Shell32 | Dll::Shlwapi | Dll::User32 | Dll::Uxtheme | Dll::Version | Dll::Winmm | Dll::Ws2_32 | Dll::Xinput1_3 => Some(WinError::SUCCESS),
         }
+    }
+
+    /// 最後の読み込みを放したこの DLL が、終わりの処理で残す最後のエラー (変わらなければ `None`)。Windows の crypt32 は
+    /// ERROR_INVALID_HANDLE を残し (guest/cryptload.golden の free.last)、他は変えない (guest/dynamic.golden)。
+    ///
+    /// # 契約
+    /// - 拒む: 最後のエラーを変えない DLL は `None`
+    /// - 後: crypt32 は ERROR_INVALID_HANDLE @test(sake::guests cryptload::the_default_host_matches_windows) @test(sake::guests dynamic::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn error_after_unload(self) -> Option<WinError> {
+        if matches!(self, Dll::Crypt32) { Some(WinError::INVALID_HANDLE) } else { None }
     }
 
     /// import の名前 (大文字と小文字を区別しない、`.dll` は有っても無くても良い) の DLL。

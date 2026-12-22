@@ -7,7 +7,7 @@ use crate::Report;
 
 pub(super) fn check(path: &str, text: &str, report: &mut Report) {
     // 条件付きの腕も、self の欄を写して比べる if もない大半のファイルでは構文木をたどらない。
-    if !text.contains(" = self.") && !text.split([')', '}']).skip(1).any(|tail| tail.trim_start().starts_with("if ")) && !text.lines().any(|line| line.contains(" if ") && line.contains(" => ")) {
+    if !text.contains(" = self.") && !text.contains("[(") && !text.split([')', '}']).skip(1).any(|tail| tail.trim_start().starts_with("if ")) && !text.lines().any(|line| line.contains(" if ") && line.contains(" => ")) {
         return;
     }
     if let Ok(file) = report.parsed(text) {
@@ -38,6 +38,12 @@ impl<'ast> Visit<'ast> for Guards<'_> {
         if parted_then_guarded_none(node) {
             self.report.add(self.path, line, "Some(列挙::列挙子(..))・Some(型 { .. })・Some((..)) で中身を分ける腕と、条件付きの None の腕を一つの match に並べると Flux が止まる (place_ty.rs の index out of bounds。None の条件を match の前に判定する)");
         }
+        if guarded_literal_some(node) {
+            self.report.add(self.path, line, "組の中の Some を値と比べる型紙を、他の型紙と `|` でまとめて条件を付けると Flux が止まる (place_ty.rs の index out of bounds。条件を match の前に判定する)");
+        }
+        if parted_in_slice(node) {
+            self.report.add(self.path, line, "切れ端の型紙の要素の組の中で列挙子の中身を分けると Flux が ICE で止まる (fold_unfold.rs の invalid downcast。切れ端を作る前の値で分ける)");
+        }
         if guarded_beside_whole(node) {
             self.report.add(self.path, line, "欄の Option の match で、中身の欄を条件にした Some の腕と、残りをまとめた条件なしの腕 (`Some(_) | None`) を並べると Flux が合流で止まる (E0999。Option::filter で条件を先に当て、Some と None だけに分ける)");
         }
@@ -63,6 +69,38 @@ fn guarded_wild(node: &ExprMatch) -> bool {
     let guarded = |arm: &&Arm| arm.guard.is_some();
     node.arms.iter().filter(guarded).any(|arm| matches!(arm.pat, Pat::Wild(_)))
         && node.arms.iter().filter(guarded).any(|arm| parts_some(&arm.pat))
+}
+
+// match (mark, requested) { (Some(b'-' | b'_'), _) | (None, Alphabet::Url) if !strict => .., .. }
+// (Base64 の字の選び方、crypt32/decode.rs)
+fn guarded_literal_some(node: &ExprMatch) -> bool {
+    node.arms.iter().filter(|arm| arm.guard.is_some()).any(|arm| {
+        let Pat::Or(or) = &arm.pat else { return false };
+        or.cases.iter().any(|case| {
+            let Pat::Tuple(tuple) = case else { return false };
+            tuple.elems.iter().any(|elem| matches!(elem, Pat::TupleStruct(some) if some.path.is_ident("Some") && some.elems.iter().any(literal)))
+        })
+    })
+}
+
+/// 値と比べる型紙か (`|` でまとめたものも)。
+fn literal(pat: &Pat) -> bool {
+    if let Pat::Or(or) = pat {
+        return or.cases.iter().any(literal);
+    }
+    matches!(pat, Pat::Lit(_))
+}
+
+// match attempts(flags) { [(_, Attempt::Base64(requested))] => .., tries => tries }
+// (Base64 の字の選び方、crypt32/decode.rs)
+fn parted_in_slice(node: &ExprMatch) -> bool {
+    node.arms.iter().any(|arm| {
+        let Pat::Slice(slice) = &arm.pat else { return false };
+        slice.elems.iter().any(|elem| {
+            let Pat::Tuple(tuple) = elem else { return false };
+            tuple.elems.iter().any(|part| matches!(part, Pat::TupleStruct(part) if part.path.segments.len() == 2 && !part.elems.is_empty()))
+        })
+    })
 }
 
 // 欄を写した Option を、その中身の欄の真偽で分ける: match job.asked { Some(asked) if !asked.wide => .., Some(_) | None => .. }
@@ -332,6 +370,33 @@ impl Sample {
 }
 ";
 
+const GUARDED_LITERAL: &str = "
+fn sample(mark: Option<u8>, requested: Alphabet, strict: bool) -> u32 {
+    match (mark, requested) {
+        (Some(b'-' | b'_'), _) | (None, Alphabet::Url) if !strict => 1,
+        (_, Alphabet::Url) => 2,
+        (_, Alphabet::Standard) => 3,
+    }
+}
+";
+
+pub(super) fn guarded_literal(repo: &mut crate::Repo) {
+    repo.append("crates/sake/src/win/crypt32/decode.rs", GUARDED_LITERAL);
+}
+
+const SLICED_VARIANT: &str = "
+fn sample(flags: u32) -> u32 {
+    match attempts(flags, None) {
+        [(_, Attempt::Base64(requested))] => chosen(*requested),
+        _ => 0,
+    }
+}
+";
+
+pub(super) fn sliced_variant(repo: &mut crate::Repo) {
+    repo.append("crates/sake/src/win/crypt32/decode.rs", SLICED_VARIANT);
+}
+
 /// 自己試験: 手続きに渡す名前を、条件付きの Some の腕と残りをまとめた腕で分ける (PR #244 の flux の失敗)。
 pub(super) fn guarded_beside_whole_arm(repo: &mut crate::Repo) {
     repo.edit("crates/sake/src/win/winmm/mmio/run.rs", |text| format!("{text}\nfn broken(job: &Job) -> u32 {{\n    match job.asked {{\n        Some(asked) {} !asked.wide => asked.name,\n        Some(_) | None => 0,\n    }}\n}}\n", "if"));
@@ -390,7 +455,7 @@ pub(super) fn braced_variants(repo: &mut crate::Repo) {
 
 #[cfg(test)]
 mod tests {
-    use super::{BRACED, CHAINED_FIELD, FIELD, GUARDED_NONE, GUARDED_NONE_FIELDS, GUARDED_NONE_TUPLE, GUARDED_WILD, LITERALS, VARIANTS, check};
+    use super::{BRACED, CHAINED_FIELD, FIELD, GUARDED_LITERAL, GUARDED_NONE, GUARDED_NONE_FIELDS, GUARDED_NONE_TUPLE, GUARDED_WILD, LITERALS, SLICED_VARIANT, VARIANTS, check};
     use crate::Report;
 
     #[test]
@@ -409,6 +474,11 @@ mod tests {
         assert_eq!(count(GUARDED_NONE_TUPLE), 1);
         assert_eq!(count(&GUARDED_NONE_TUPLE.replace("Some((true, DcKind::Own))", "Some(given)")), 0);
         assert_eq!(count(VARIANTS), 1);
+        assert_eq!(count(GUARDED_LITERAL), 1);
+        assert_eq!(count(&GUARDED_LITERAL.replace(" if !strict", "")), 0);
+        assert_eq!(count(&GUARDED_LITERAL.replace("b'-' | b'_'", "mark")), 0);
+        assert_eq!(count(SLICED_VARIANT), 1);
+        assert_eq!(count(&SLICED_VARIANT.replace("Attempt::Base64(requested)", "requested")), 0);
         assert_eq!(count(&FIELD.replace("b.active", "other.active")), 0);
         assert_eq!(count(&FIELD.replace("b.advance", "other.advance")), 0);
         assert_eq!(count(&VARIANTS.replace("Dib(..) if mono", "Dib(..) if flag")), 0);

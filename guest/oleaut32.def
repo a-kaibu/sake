@@ -1,3 +1,25 @@
 LIBRARY oleaut32.dll
 EXPORTS
 OleLoadPicture@20 @418 NONAME
+SafeArrayAccessData@8
+SafeArrayAllocData@4
+SafeArrayAllocDescriptor@8
+SafeArrayAllocDescriptorEx@12
+SafeArrayCreate@12
+SafeArrayCreateEx@16
+SafeArrayCreateVector@12
+SafeArrayDestroy@4
+SafeArrayDestroyData@4
+SafeArrayDestroyDescriptor@4
+SafeArrayGetDim@4
+SafeArrayGetElement@12
+SafeArrayGetElemsize@4
+SafeArrayGetLBound@12
+SafeArrayGetUBound@12
+SafeArrayGetVartype@8
+SafeArrayLock@4
+SafeArrayPtrOfIndex@12
+SafeArrayPutElement@12
+SafeArrayRedim@8
+SafeArrayUnaccessData@4
+SafeArrayUnlock@4

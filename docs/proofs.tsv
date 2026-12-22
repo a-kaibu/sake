@@ -70,6 +70,12 @@ create_file_replaces_attributes	1	前にあったかと全ての開き方
 critical_section_ex_rules	1	sync::ex_request: 任意の回る回数と旗
 crt_read_unsupported_matches_the_exact_pair	64	CrtUnsupported の _read の二つの記録済みの理由と、関数名か理由の任意の一バイトだけを変えた照合。ゲストの文字列の読み込みと C の判定を除く。
 crt_setmbcp_unsupported_matches_the_pair	64	CrtUnsupported の _setmbcp の記録済みの理由と、理由の任意の一バイトだけを変えた照合。C の判定とゲストの文字列の読み込みを除く
+crypt_base64_groups	6	任意の 1 から 3 バイトの一組。長い列は試験と cryptenc.golden
+crypt_base64_units	1	任意の 32 ビットの値と全てのバイト
+crypt_decode_attempts	6	任意の旗の語
+crypt_encode_styles	1	任意の旗の語
+crypt_hex_digits	3	全てのバイト
+crypt_short_pieces	6	任意の 4 バイトを二つの部分に分けた文字列と、足りない全ての大きさ
 cursor_image_parts	1	白黒と 16 色と 256 色、幅と高さがそれぞれ 0 から 255 の全ての DIB
 d3d8_adapter_answers	90	任意の 32 ビットの装置の種類・形式・標本の数
 d3d8_back_counts	1	任意の数と任意の表への出し方
@@ -384,6 +390,8 @@ ole_clsid_hex_digit	1	任意の 16 ビットの単位
 ole_guid_equality	17	任意の二つの 16 バイトの GUID
 ole_guid_text_capacity	1	大きさの全ての 32 ビットの値
 ole_guid_text_reads_back	41	任意の 16 バイトの GUID
+ole_guid_version	9	任意の 64 ビットの通し番号
+ole_plain_text_reads_back	41	任意の 16 バイト
 ole_reference_added	1	参照の数の全ての u32
 ole_release_count	1	IStream::Release・IPicture::Release の参照の数の減らし方。任意の u32 の参照の数。表の検索、区画の解放、ビットマップと HGLOBAL の後始末を除く。
 ole_release_rule	1	coinit::ole_release: OLE と COM の回数の全ての u32 の組
@@ -445,6 +453,16 @@ replaced_file_kinds	1	任意の 64 ビットの長さ
 resource_spans_stay_in_the_file	1	全てのファイルの長さ・区画の番号・数・幅
 resource_wide_ascii_units	1	全ての UTF-16 の語
 rich_class_info_words	7	richedit::class_info_words: 任意の手続き・追加のバイト・名前。11 の欄
+rpc_nil_uuid	17	任意の 16 バイト
+rpc_sequential_uuid	1	任意の時刻と 16 バイト
+rpc_ticks_only_grow	1	任意の取り置きと二つの時刻 (64 ビットの端の近くを除く)
+safearray_bounds_read_back	1	任意の範囲
+safearray_places	3	要素 4 バイトの二つの次元 (それぞれ 15 個まで) と任意の下限と添字。他の形は sause.golden の格子
+safearray_redim_plans	1	任意の大きさと、データの在り方の全ての組
+safearray_sizes	4	16 バイトまでの要素と任意の三つの次元
+safearray_steps_stay_inside	1	任意の範囲と添字
+safearray_types	1	全ての 16 ビットの型
+safearray_upper_bound	1	任意の範囲
 section_init_and_delete	33	InitializeCriticalSection・DeleteCriticalSection の初期化した構造の 24 バイトと、前の合図を手放してよいか、記録の置き場のアドレス (sync.rs の section_image・unwaited・record_at)。2^30 未満の全ての待つ数と下 2 ビット、全ての待ったまま終わった数、全ての置き場と番号。kome の合図の作成・手放しとゲストのメモリへの書き込みを除く
 section_specs_follow_the_measured_table	6	CreateFileMappingA の保護の指定の全ての 32 ビットの値
 section_wait_and_wake	33	SectionWait・SectionWake の数と結果、待つときの SpinCount と記録を付けるかと記録の 32 バイト (sync.rs の waiters・woken が使う handed・contended・record_image)。2^30 未満の全ての待つ数と下 2 ビット、全ての待機の結果、全ての SpinCount、全てのセクションとつなぎ。kome の合図の操作と待つスレッドの登録を除く

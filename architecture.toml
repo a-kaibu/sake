@@ -85,7 +85,7 @@ process_globals = []
 # (構造レビュー 86fb192 P1-6)。sake が翻訳器を引くと Node の Wasm にも翻訳器の型が入る。
 [component.sake]
 about = "Windows Personality、ローダ、実行統括、ホストの境界"
-dependencies = ["flux-rs", "kome", "libm", "sake-cpu", "sake-crt", "sake-guestmem", "sake-meter", "sake-mpeg1", "sha2"]
+dependencies = ["flux-rs", "kome", "libm", "sake-cpu", "sake-crt", "sake-guestmem", "sake-meter", "sake-mpeg1", "sha1", "sha2"]
 unsafe = false
 host_io = ["build.rs"]
 io_paths = []

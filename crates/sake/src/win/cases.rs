@@ -32,6 +32,8 @@ pub use super::wtsapi32::cases::Wtsapi32Case;
 pub use super::uxtheme::cases::UxthemeCase;
 pub use super::shlwapi::cases::ShlwapiCase;
 pub use super::comctl32::cases::Comctl32Case;
+pub use super::crypt32::cases::Crypt32Case;
+pub use super::rpcrt4::cases::Rpcrt4Case;
 pub use super::d3d8::cases::D3d8Case;
 pub use super::d3d9::cases::D3d9Case;
 pub use super::msacm32::cases::Msacm32Case;
@@ -138,6 +140,10 @@ pub enum Case {
     Msvfw32(Msvfw32Case),
     /// comctl32 の使い方。
     Comctl32(Comctl32Case),
+    /// crypt32 の使い方。
+    Crypt32(Crypt32Case),
+    /// rpcrt4 の使い方。
+    Rpcrt4(Rpcrt4Case),
     /// ws2_32 の使い方。
     Ws2_32(Ws2_32Case),
     /// imm32 の使い方。

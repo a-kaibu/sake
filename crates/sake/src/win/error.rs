@@ -78,6 +78,8 @@ impl WinError {
     pub const NOT_ENOUGH_MEMORY: WinError = WinError(8);
     /// ERROR_NO_MORE_FILES (FindNextFileA の終わり)
     pub const NO_MORE_FILES: WinError = WinError(18);
+    /// ERROR_INVALID_DATA
+    pub const INVALID_DATA: WinError = WinError(13);
     /// ERROR_BAD_LENGTH
     pub const BAD_LENGTH: WinError = WinError(24);
     /// ERROR_SHARING_VIOLATION
@@ -167,7 +169,7 @@ impl WinError {
         }
     }
     /// ERROR_INVALID_USER_BUFFER (ファイルへ書く中身を読めない、guest/filelock.golden の nobuffer.free)
-    const INVALID_USER_BUFFER: WinError = WinError(1784);
+    pub const INVALID_USER_BUFFER: WinError = WinError(1784);
 
     /// ファイルへ書く中身を読めなかった WriteFile の最後のエラー: 見張りのページなら
     /// [`WinError::GUARD_PAGE_VIOLATION`]、他は [`WinError::INVALID_USER_BUFFER`] (ファイルシステムが中身を写す途中で気付くので、

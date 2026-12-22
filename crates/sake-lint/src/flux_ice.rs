@@ -28,7 +28,7 @@
 //! - 文字列を split で分けた繰り返しに閉包の filter を続ける
 //!   (`path.split('/').filter(|part| !part.is_empty()).map(str::to_owned).collect()`): 同じく projections.rs が
 //!   「impossible case reached」で止まった (偽の記憶域の道筋、sake-host-fake)。for 文で集める。
-//! - スライスの `get` に `..=` の範囲を渡す (`parts.get(..=depth)`): Flux が「associated refinement `in_bounds` is
+//! - スライスの `get`・`get_mut` に `..=` の範囲を渡す (`parts.get(..=depth)`): Flux が「associated refinement `in_bounds` is
 //!   missing from implementation」で止まった (偽の記憶域の一覧、sake-host-fake)。`..depth.saturating_add(1)` で渡す。
 //! - 他の crate から FXSAVE の像を読み込む (`cpu.fx_restore(&image)`) 結果を `?`・`.ok()`・`.is_err()` で読む:
 //!   flux-middle の rty/expr.rs が「index out of bounds: the len is 0」で止まった (NtContinue の CONTEXT の
@@ -107,6 +107,8 @@
 //!   (`self.moved(Travel { x: to.x.wrapping_sub(self.at.x), .. }); self.at = to;`): flux-refineck の place_ty.rs が
 //!   「cannot unfold in `NoUnfold` mode」か「invalid field projection」で止まった (ホストのポインタの動き、
 //!   user32/input/pointer.rs)。欄を先に変数へ読む。
+//! - 組にまとめた `if let` の中で、切れ端の要素を名前で受ける (`if let (Some(slot), Some([_, unit])) = (..)`): flux-refineck の
+//!   type_env.rs が「unexpected type with free vars」で止まった (UUID の文字列、ole32/guidtext.rs)。`get(i)` で一つ取り出す。
 //! - 借りた値の欄へ、`Some` の中身を型紙で選んだ真偽値を直に書く (`cur.stack_based = matches!(base, Some(Reg::Esp | Reg::Ebp));`):
 //!   止まらないが、前の分かれ道の全ての組を場合分けして解き、メモリを 10 GB 使う (ModRM の読み取り、sake-cpu の decode.rs。
 //!   CI の runner が途中で落ちた。PR #254)。名前のある関数の戻り値を書く。
@@ -116,6 +118,7 @@ mod chains;
 mod copies;
 mod guards;
 mod lending;
+mod slices;
 mod lines;
 
 use self::lines::{matched_into_field, rest_binding_elsewhere, self_field_argument};
@@ -323,6 +326,7 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
             copies::check(path, text, report);
         }
         lending::check(path, text, report);
+        slices::check(path, text, report);
         let lines: Vec<&str> = text.lines().collect();
         chains::check(path, &lines, report);
         for (at, _) in lines.iter().enumerate().filter(|(_, line)| paired_tables(line)) {
@@ -388,7 +392,7 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
                 report.add(path, at.saturating_add(1), "スライスの型紙の途中か while let・if let・let-else で残りを名前に束ねる (`[head @ .., last]`・`while let [first, tail @ ..]`) と Flux が止まる (unsupported statement。first・last・get(i..j) で読む)");
             }
             if inclusive_range_get(line) {
-                report.add(path, at.saturating_add(1), "スライスの get に ..= の範囲を渡すと Flux が止まる (associated refinement `in_bounds` が無い。..n.saturating_add(1) か ..n.checked_add(1)? で渡す)");
+                report.add(path, at.saturating_add(1), "スライスの get・get_mut に ..= の範囲を渡すと Flux が止まる (associated refinement `in_bounds` が無い。..n.saturating_add(1) か ..n.checked_add(1)? で渡す)");
             }
             if line.contains(".split(") && line.contains(").filter(|") {
                 report.add(path, at.saturating_add(1), "文字列を split で分けた繰り返しに閉包の filter を続けると Flux が ICE で止まる (for 文で集める。道筋は sake-host-fake の slashed)");
@@ -427,9 +431,9 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
     }
 }
 
-/// 行に、スライスの `get` の引数の中に `..=` の範囲を持つ呼び出しがあるか (`get(..=n)` も `get(a..=b)` も)。
+/// 行に、スライスの `get`・`get_mut` の引数の中に `..=` の範囲を持つ呼び出しがあるか (`get(..=n)` も `get(a..=b)` も)。
 fn inclusive_range_get(line: &str) -> bool {
-    line.match_indices(".get(").any(|(at, call)| {
+    line.match_indices(".get(").chain(line.match_indices(".get_mut(")).any(|(at, call)| {
         let mut depth = 0usize;
         let mut argument = String::new();
         for c in line.get(at.saturating_add(call.len())..).unwrap_or("").chars() {

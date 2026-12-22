@@ -4,6 +4,7 @@ cases! {
     /// oleaut32 の、扱わない使い方。
     Oleaut32Case, Oleaut32 {
         AcPositionOver63 = "63 を超える AC の位置",
+        ArrayNotAllocated = "割り当て器のブロックでない SAFEARRAY を放す",
         ArithmeticTable = "算術符号の表 (DAC)",
         ChromaNot1x1 = "色差の倍率が 1x1 でない JPEG",
         ChromaWidthAtMost2 = "色差の縮めた幅が 2 以下の JPEG (libjpeg-turbo は滑らかに拡大しない)",
@@ -38,9 +39,11 @@ cases! {
         OtherHuffmanTableClass = "DC・AC 以外の Huffman の表",
         OtherPictureIid = "IID_IPicture でない IID",
         OtherSofKind = "SOF0 以外の SOF (拡張・プログレッシブ・可逆・算術)",
+        OwningElements = "BSTR・VARIANT・オブジェクト・レコードの入った SAFEARRAY の要素",
         PictureTooLarge = "大きすぎる絵",
         QuantPrecisionOther = "精度が 8・16 ビット以外の量子化の表",
         QuantTableIndexAbove3 = "4 以上の量子化の表の番号",
+        RecordArray = "IRecordInfo を渡した SAFEARRAY",
         RenderPartOrFlipped = "絵と違う大きさ・絵の一部・左右か上下を返す描画",
         RestartOutOfSequence = "並びの合わない restart の印",
         RunMode = "fRunmode が TRUE",

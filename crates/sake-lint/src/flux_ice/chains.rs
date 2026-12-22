@@ -6,6 +6,8 @@
 //!   キーだけの繰り返し (`keys()`) は止まらない。for 文と if で集める。
 //! - `Option` の並びを平らにして写す (`edges.get(at).into_iter().flatten().copied()`): 同じく projections.rs が止まった
 //!   (import を幅優先で辿る、modules.rs)。`if let` と for 文で積む。
+//! - 借りた繰り返しの初めの幾つかを filter して続ける (`units.by_ref().take(lacking).filter(|unit| ..).count()`): 同じく projections.rs
+//!   が止まった (Base64 の詰め物を数える、crypt32/base64.rs)。残りの数を持つ for 文で数える。
 //! - 二重の繰り返しの中で、`?` で抜けるメソッドの答えを変数へ入れ直す (`last = self.number_after(needed, last)?;`):
 //!   flux-infer の infer.rs が「impossible case reached」で止まった (DLL に番号をつける、modules.rs)。一重の繰り返しなら
 //!   止まらない (seh/unwind.rs)。次の対象を探す関数と、つける一重の繰り返しに分ける。
@@ -32,6 +34,9 @@ fn chained(line: &str) -> Option<&'static str> {
     }
     if line.contains(".into_iter().flatten().copied()") {
         return Some("Option の並びを平らにして写すと Flux が ICE で止まる (impossible case reached。if let と for 文で積む)");
+    }
+    if line.split_once(".by_ref().take(").is_some_and(|(_, rest)| rest.contains(".filter(|")) {
+        return Some("借りた繰り返しの take の後に閉包の filter を続けると Flux が ICE で止まる (impossible case reached。残りの数を持つ for 文で数える)");
     }
     let returned = line.split_once(": Fn(i32, i32) -> ").and_then(|(_, rest)| rest.bytes().next());
     if returned.is_some_and(|byte| byte.is_ascii_uppercase()) {
@@ -250,6 +255,14 @@ fn broken(slot: &mut Option<(u32, u32)>, raw: u32) -> u32 {
 }
 ";
 
+/// 詰め物を数える形 (crypt32/base64.rs で止まった形)。
+const COUNTED: &str = "
+fn broken(rest: &[u8], lacking: usize) -> bool {
+    let mut units = rest.iter();
+    units.by_ref().take(lacking).filter(|unit| **unit == PADDING).count() == lacking
+}
+";
+
 /// 自己試験: 根の DLL を、組の形の filter と map で選ぶ。
 pub(super) fn selected(repo: &mut Repo) {
     repo.append("crates/sake/src/win/kernel32/dynamic/leave.rs", SELECTED);
@@ -265,6 +278,11 @@ pub(super) fn filtered_flat_map(repo: &mut Repo) {
 /// 自己試験: 辿る DLL を、平らにして写して積む。
 pub(super) fn flattened(repo: &mut Repo) {
     repo.append("crates/sake/src/win/modules.rs", FLATTENED);
+}
+
+/// 自己試験: 借りた繰り返しの初めの幾つかを、filter で選んで数える。
+pub(super) fn counted(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/crypt32/base64.rs", COUNTED);
 }
 
 /// 自己試験: 点の色を総称の閉包で受け取る。
@@ -294,7 +312,7 @@ pub(super) fn remembered(repo: &mut Repo) {
 
 #[cfg(test)]
 mod tests {
-    use super::{COLOURED, DEEP, FLATTENED, JOINED, NUMBERED, REMEMBERED, SELECTED, check};
+    use super::{COLOURED, COUNTED, DEEP, FLATTENED, JOINED, NUMBERED, REMEMBERED, SELECTED, check};
     use crate::Report;
 
     fn count(text: &str) -> usize {
@@ -305,7 +323,7 @@ mod tests {
 
     #[test]
     fn each_shape_is_found_once() {
-        for text in [SELECTED, FLATTENED, COLOURED, NUMBERED, JOINED, DEEP, REMEMBERED] {
+        for text in [SELECTED, FLATTENED, COLOURED, COUNTED, NUMBERED, JOINED, DEEP, REMEMBERED] {
             assert_eq!(count(text), 1, "{text}");
         }
     }

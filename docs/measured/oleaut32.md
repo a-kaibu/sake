@@ -1,0 +1,19 @@
+# oleaut32 の実機の測定
+
+## SAFEARRAY (samake.golden・sause.golden、windows-2025)
+
+- 記述は CoTaskMemAlloc の一つのブロック。先頭の 16 バイトに IID (FADF_HAVEIID) か、その最後の語に型 (FADF_HAVEVARTYPE) を置き、
+  返す番地は 16 バイト後ろ。範囲は次元の逆の順。データは別のブロックで、SafeArrayCreateVector だけは記述のすぐ後ろ
+  (FADF_CREATEVECTOR)
+- 要素になる型: 1 バイト 10・11、2 バイト 2・B・12、4 バイト 3・4・A・13・16・17・25・26、8 バイト 5・6・7・14・15、16 バイト E、
+  BSTR (8)・IDispatch (9)・IUnknown (D) の 4 バイト、VARIANT (C) の 16 バイト。他は (VT_ARRAY や VT_BYREF の付いたものも、
+  IRecordInfo の無い 24 も) NULL で、最後のエラーは変えない
+- 大きさは要素の大きさから置いてある順に掛け、途中で 32 ビットを超えたら、後ろに 0 個の次元が在っても断る
+- 最後のエラー: 確保か解放をした成功は 0。SafeArrayCreate のデータが取れない失敗も 0 (記述を放すため)。SafeArrayCreateVector と
+  SafeArrayAllocData の取れない失敗は 8。引数で断る失敗は変えない
+- SafeArrayGetUBound は、数が 0x7FFFFFFF を超えると何も書かず、和だけが超えると -1 を書く。どちらも DISP_E_OVERFLOW
+- 錠の数が 0xFFFF のとき、SafeArrayPutElement は錠の数を変えず、SafeArrayGetElement は一つ減らす。どちらも E_UNEXPECTED
+- SafeArrayRedim は、大きさを確かめる前に最後のエラーを 0 にする。断られた配列は元のまま。記述と同じブロックのデータは、
+  増えなければ動かない
+- SafeArrayDestroyData は、FADF_STATIC ならデータを 0 で埋めて残し、FADF_AUTO・FADF_EMBEDDED なら触れない
+- FADF_RECORD の立った配列は、放すときに記述の前の IRecordInfo を呼ぶ (無ければ落ちる)

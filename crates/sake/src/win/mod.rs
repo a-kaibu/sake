@@ -46,6 +46,8 @@ mod shlwapi;
 pub mod shell32;
 pub mod version;
 pub mod comctl32;
+pub mod crypt32;
+pub mod rpcrt4;
 pub mod oleaut32;
 pub mod ole32;
 pub mod advapi32;
@@ -61,6 +63,7 @@ mod procs;
 mod records;
 mod security;
 mod single;
+mod teb;
 mod threads;
 pub mod user32;
 mod userland;
@@ -84,6 +87,7 @@ use self::error::{
     STATUS_ACCESS_VIOLATION, STATUS_GUARD_PAGE_VIOLATION, WAIT_OBJECT_0, WAIT_TIMEOUT, WinError,
 };
 use self::handles::Handles;
+use self::teb::*;
 
 /// 利用者の領域の最初のアドレス (それより下は、無効なポインタを捕まえるために空けておく)。
 pub const USER_FIRST: u32 = 0x0001_0000;
@@ -105,17 +109,6 @@ const SHARED_LAST: u32 = 0x7FFE_0FFF;
 const DEFAULT_STACK: u32 = 0x10_0000;
 /// 例外ハンドラの列の終わり。
 const NO_HANDLER: u32 = 0xFFFF_FFFF;
-/// スレッド環境の中の位置。
-const TEB_EXCEPTION_LIST: u32 = 0x00;
-const TEB_STACK_BASE: u32 = 0x04;
-const TEB_STACK_LIMIT: u32 = 0x08;
-const TEB_SELF: u32 = 0x18;
-const TEB_PROCESS_ID: u32 = 0x20;
-const TEB_THREAD_ID: u32 = 0x24;
-const TEB_PEB: u32 = 0x30;
-const TEB_LAST_ERROR: u32 = 0x34;
-/// スレッド環境の、TLS の内容への指し先の表 (ThreadLocalStoragePointer) の場所。
-const TEB_TLS_POINTER: u32 = 0x2C;
 /// TLS の関数の表の長さの上限 (0 で終わらなければ止める)。
 pub const MAX_TLS_CALLBACKS: u32 = 256;
 /// TLS の関数に渡す理由 (DLL_PROCESS_DETACH・DLL_PROCESS_ATTACH・DLL_THREAD_ATTACH・DLL_THREAD_DETACH)。
@@ -310,6 +303,10 @@ pub struct Windows {
     version: version::Version,
     /// comctl32 の状態。
     comctl32: comctl32::Comctl32,
+    /// crypt32 の状態。
+    crypt32: crypt32::Crypt32,
+    /// rpcrt4 の状態。
+    rpcrt4: rpcrt4::Rpcrt4,
     /// sake の C のランタイムの口の状態 (無い)。
     crt: crt::Crt,
     /// 複数のプロセス: 最初のプロセス、休んでいるプロセスの状態、回収した子の終了コード ([`procs`])。
@@ -524,6 +521,8 @@ impl Windows {
             shell32: shell32::Shell32,
             version: version::Version::default(),
             comctl32: comctl32::Comctl32::default(),
+            crypt32: crypt32::Crypt32,
+            rpcrt4: rpcrt4::Rpcrt4::default(),
             crt: crt::Crt,
             procs: procs::Procs::new(process, PROCESS_ID.wrapping_add(PROCESS_ID_STRIDE), options.speakers),
         };

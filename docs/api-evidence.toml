@@ -460,6 +460,42 @@ kani = "comctl_init_decision"
 domain = "InitCommonControlsEx の決め方 decide の全 u32 入力。InitCommonControls は decide を呼ばず登録を変えないことはコードの形で、Windows との照合は guest/commctl.c の縦断試験。窓のクラスの登録自体を除く。"
 
 [[check]]
+apis = ["crypt32!CryptBinaryToStringA", "crypt32!CryptBinaryToStringW", "crypt32!CryptStringToBinaryA", "crypt32!CryptStringToBinaryW"]
+clauses = []
+kani = "crypt_base64_groups"
+domain = "任意の 1 から 3 バイトの一組が、書いて読むと元に戻ること。長い列は guest/crypt*.c の縦断試験。"
+
+[[check]]
+apis = ["crypt32!CryptBinaryToStringA", "crypt32!CryptBinaryToStringW", "crypt32!CryptStringToBinaryA", "crypt32!CryptStringToBinaryW"]
+clauses = []
+kani = "crypt_base64_units"
+domain = "二つの字の表の、全ての 6 ビットの値と全ての字。"
+
+[[check]]
+apis = ["crypt32!CryptBinaryToStringA", "crypt32!CryptBinaryToStringW", "crypt32!CryptStringToBinaryA", "crypt32!CryptStringToBinaryW"]
+clauses = []
+kani = "crypt_hex_digits"
+domain = "全てのバイトの二桁と、全ての字の桁の値。"
+
+[[check]]
+apis = ["crypt32!CryptBinaryToStringA", "crypt32!CryptBinaryToStringW"]
+clauses = []
+kani = "crypt_encode_styles"
+domain = "全ての旗の語の、断り方と行の終わり。"
+
+[[check]]
+apis = ["crypt32!CryptBinaryToStringA"]
+clauses = []
+kani = "crypt_short_pieces"
+domain = "二つの部分に分けた 4 字までの文字列と、足りない全ての大きさで、書く字が入れ物を超えないこと。"
+
+[[check]]
+apis = ["crypt32!CryptStringToBinaryA", "crypt32!CryptStringToBinaryW"]
+clauses = []
+kani = "crypt_decode_attempts"
+domain = "全ての旗の語の、試みの在る書式と BINARY の位置。"
+
+[[check]]
 apis = ["d3d9!Direct3DCreate9"]
 clauses = []
 kani = "d3d9_versions"
@@ -2854,6 +2890,54 @@ kani = "ole_guid_text_capacity"
 domain = "入れ物の大きさの全ての 32 ビットの値。"
 
 [[check]]
+apis = ["oleaut32!SafeArrayAllocData", "oleaut32!SafeArrayCreate", "oleaut32!SafeArrayCreateEx", "oleaut32!SafeArrayCreateVector", "oleaut32!SafeArrayRedim"]
+clauses = []
+kani = "safearray_sizes"
+domain = "大きさは全ての数の積で、断るのは 32 ビットを超えるときだけ。"
+
+[[check]]
+apis = ["oleaut32!SafeArrayAllocDescriptor", "oleaut32!SafeArrayCreate", "oleaut32!SafeArrayCreateEx", "oleaut32!SafeArrayCreateVector", "oleaut32!SafeArrayGetDim", "oleaut32!SafeArrayGetElemsize", "oleaut32!SafeArrayGetLBound", "oleaut32!SafeArrayRedim", "oleaut32!SafeArrayLock", "oleaut32!SafeArrayUnlock", "oleaut32!SafeArrayUnaccessData", "oleaut32!SafeArrayAccessData"]
+clauses = []
+kani = "safearray_bounds_read_back"
+domain = "ゲストに置く範囲の並びが、書いて読むと元に戻ること。"
+
+[[check]]
+apis = ["oleaut32!SafeArrayAllocDescriptorEx", "oleaut32!SafeArrayCreate", "oleaut32!SafeArrayCreateEx", "oleaut32!SafeArrayCreateVector", "oleaut32!SafeArrayGetVartype"]
+clauses = []
+kani = "safearray_types"
+domain = "全ての型の、要素の大きさと旗と、記述から引いた型が元の型に戻ること。"
+
+[[check]]
+apis = ["oleaut32!SafeArrayDestroy", "oleaut32!SafeArrayDestroyData", "oleaut32!SafeArrayDestroyDescriptor"]
+clauses = []
+kani = "safearray_bounds_read_back"
+domain = "放すデータの大きさを決める範囲の並びが、書いて読むと元に戻ること。放し方は guest/sause.c の縦断試験。"
+
+[[check]]
+apis = ["oleaut32!SafeArrayGetElement", "oleaut32!SafeArrayPtrOfIndex", "oleaut32!SafeArrayPutElement"]
+clauses = []
+kani = "safearray_places"
+domain = "二つの次元の要素が配列の中に収まり、重ならないこと。"
+
+[[check]]
+apis = ["oleaut32!SafeArrayGetElement", "oleaut32!SafeArrayPtrOfIndex", "oleaut32!SafeArrayPutElement"]
+clauses = []
+kani = "safearray_steps_stay_inside"
+domain = "任意の範囲の、添字の位置と断り方。"
+
+[[check]]
+apis = ["oleaut32!SafeArrayGetUBound"]
+clauses = []
+kani = "safearray_upper_bound"
+domain = "任意の範囲の上限と、断り方。"
+
+[[check]]
+apis = ["oleaut32!SafeArrayRedim"]
+clauses = []
+kani = "safearray_redim_plans"
+domain = "任意の大きさの、範囲だけを書くか移すか断るか。"
+
+[[check]]
 apis = ["quartz!IFilterGraph::AddRef"]
 clauses = []
 kani = "ole_reference_added"
@@ -2864,6 +2948,48 @@ apis = ["quartz!IFilterGraph::Release"]
 clauses = []
 kani = "ole_release_count"
 domain = "参照の数の全ての u32"
+
+[[check]]
+apis = ["rpcrt4!RpcStringFreeA", "rpcrt4!RpcStringFreeW", "rpcrt4!UuidToStringA", "rpcrt4!UuidToStringW"]
+clauses = []
+kani = "heap_block_rules"
+domain = "文字列を置くプロセスのヒープのブロックの、全ての大きさの切り上げ。"
+
+[[check]]
+apis = ["rpcrt4!UuidCreate"]
+clauses = []
+kani = "ole_guid_version"
+domain = "任意の通し番号の UUID が版 4 と RFC 4122 の変種であること。"
+
+[[check]]
+apis = ["rpcrt4!UuidCreateNil", "rpcrt4!UuidIsNil"]
+clauses = []
+kani = "rpc_nil_uuid"
+domain = "任意の 16 バイトの UUID が、書いた 0 の UUID と同じなのは全てのバイトが 0 のときだけであること。"
+
+[[check]]
+apis = ["rpcrt4!UuidCreateSequential"]
+clauses = []
+kani = "rpc_sequential_uuid"
+domain = "任意の時刻と任意の番地の元。"
+
+[[check]]
+apis = ["rpcrt4!UuidCreateSequential"]
+clauses = []
+kani = "rpc_ticks_only_grow"
+domain = "任意の取り置きと、戻ることもある任意の二つの時刻で、渡す時刻が必ず増えること。"
+
+[[check]]
+apis = ["rpcrt4!UuidEqual"]
+clauses = []
+kani = "ole_guid_equality"
+domain = "任意の二つの UUID の答え。"
+
+[[check]]
+apis = ["rpcrt4!UuidFromStringA", "rpcrt4!UuidFromStringW", "rpcrt4!UuidToStringA", "rpcrt4!UuidToStringW"]
+clauses = []
+kani = "ole_plain_text_reads_back"
+domain = "任意の 16 バイトの UUID が、書いて読むと元に戻ること。一字足りない文字列は読めないこと。"
 
 [[check]]
 apis = ["sake!ControlProc", "sake!EditProcA"]

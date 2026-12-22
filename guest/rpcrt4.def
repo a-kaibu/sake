@@ -1,0 +1,13 @@
+LIBRARY rpcrt4.dll
+EXPORTS
+RpcStringFreeA@4
+RpcStringFreeW@4
+UuidCreate@4
+UuidCreateNil@4
+UuidCreateSequential@4
+UuidEqual@12
+UuidFromStringA@8
+UuidFromStringW@8
+UuidIsNil@8
+UuidToStringA@8
+UuidToStringW@8

@@ -3529,3 +3529,119 @@ golden = true
 own = true
 measured_only = true
 codepage = 1252
+
+[[guest]]
+name = "cryptdec"
+about = "crypt32: CryptStringToBinaryA・W に、手で選んだ文字列と書いた文字列を全ての書式で読ませるゲスト (`guest/cryptdec.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "cryptenc"
+about = "crypt32: CryptBinaryToStringA・W の全ての書式と旗と長さのゲスト (`guest/cryptenc.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "cryptgrid"
+about = "crypt32: CryptStringToBinaryA に 7 つの部品を 4 つまで並べた全ての文字列を読ませるゲスト (`guest/cryptgrid.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crypthead"
+about = "crypt32: CryptStringToBinaryA の見出しの書式の格子のゲスト (`guest/crypthead.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "cryptline"
+about = "crypt32: CryptStringToBinaryA の、詰め物と、十六進の行と番地と字の列の格子のゲスト (`guest/cryptline.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "cryptload"
+about = "crypt32: crypt32.dll を名前だけで読み込んだときのエラーのゲスト (`guest/cryptload.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "cryptstep"
+about = "crypt32: CryptBinaryToStringA の、足りない入れ物の全ての大きさのゲスト (`guest/cryptstep.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crypttail"
+about = "crypt32: CryptStringToBinaryA の、行の終わりと見出しの前の近くの格子と、読める字の全てのゲスト (`guest/crypttail.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "samake"
+about = "oleaut32 の SAFEARRAY を作る関数のゲスト (`guest/samake.c`、書き方は guest/safearray.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "sause"
+about = "oleaut32 の SAFEARRAY を使う・作り直す・放す関数のゲスト (`guest/sause.c`、書き方は guest/safearray.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uuid"
+about = "rpcrt4: UUID と文字列の全ての関数のゲスト (`guest/uuid.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uuidfirst"
+about = "rpcrt4: 最初の UuidFromStringA が起こす初期化のゲスト (`guest/uuidfirst.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uuidload"
+about = "rpcrt4: rpcrt4.dll の LoadLibrary・GetProcAddress・FreeLibrary のゲスト (`guest/uuidload.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uuidnew"
+about = "rpcrt4: 最初に UuidCreate を呼ぶゲスト (`guest/uuidnew.c`、書き方は guest/uuidstart.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uuidwide"
+about = "rpcrt4: 最初に UuidToStringW を呼ぶゲスト (`guest/uuidwide.c`、書き方は guest/uuidstart.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uuidnull"
+about = "rpcrt4: 最初に NULL の UuidFromStringA を呼ぶゲスト (`guest/uuidnull.c`、書き方は guest/uuidstart.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uuidbad"
+about = "rpcrt4: 最初に読めない文字列の UuidFromStringA を呼ぶゲスト (`guest/uuidbad.c`、書き方は guest/uuidstart.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uuidunits"
+about = "rpcrt4: 最初に UuidFromStringW を呼ぶゲスト (`guest/uuidunits.c`、書き方は guest/uuidstart.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "exportsetc"
+about = "COM・暗号・名前の解決・画面の設定などの小さい DLL (rpcrt4・ncrypt・dnsapi など 26 個) が export する名前を全て書くゲスト (`guest/exportsetc.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
