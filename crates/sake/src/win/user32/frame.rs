@@ -59,29 +59,11 @@ pub const WS_EX_WINDOWEDGE: u32 = 0x0000_0100;
 /// WS_EX_CLIENTEDGE。
 const WS_EX_CLIENTEDGE: u32 = 0x0000_0200;
 /// 枠の大きさを変えない拡張の様式: WS_EX_ACCEPTFILES・WS_EX_CONTROLPARENT・WS_EX_APPWINDOW (Windows 実機 guest/exbits.golden:
-/// AdjustWindowRectEx の長方形も、作った重なるウィンドウの長方形も拡張の様式 0 と同じで、GetWindowLongA はそのまま返す)。
-const FRAME_NEUTRAL_EX: u32 = 0x0000_0010 | 0x0001_0000 | 0x0004_0000;
-/// WS_EX_TOOLWINDOW。
-const WS_EX_TOOLWINDOW: u32 = 0x0000_0080;
-/// 最小化・最大化のボタンも大きさを変える枠も無い、題名の欄のある重なる道具のウィンドウ (guest/ownedtool.golden の form) の様式。
-const TOOL_STYLES: u32 = WS_CAPTION | WS_SYSMENU | WS_CLIPSIBLINGS | WS_CLIPCHILDREN;
-
-/// 測った道具のウィンドウか。
-///
-/// 様式 `style` が題名の欄・システムメニュー (と WS_CLIPSIBLINGS・WS_CLIPCHILDREN) だけで、拡張の様式
-/// `ex_style` が WS_EX_TOOLWINDOW (と作ると足される WS_EX_WINDOWEDGE) だけ。枠は題名の欄のある重なるウィンドウと同じで、
-/// WM_NCACTIVATE の既定の処理はアイコンを尋ねない (guest/ownedtool.golden)。
-///
-/// # 契約
-/// - 後: 上の答え @test(sake::guests ownedtool::the_default_host_matches_windows) @kani(user_tool_window)
-///
-/// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
-#[must_use]
-#[flux_rs::spec(fn(u32, u32) -> bool)]
-pub const fn tool_window(style: u32, ex_style: u32) -> bool {
-    ex_style & !WS_EX_WINDOWEDGE == WS_EX_TOOLWINDOW && style & !(TOOL_STYLES | WS_VISIBLE) == 0 && style & WS_CAPTION == WS_CAPTION && style & WS_SYSMENU != 0
-}
-
+/// AdjustWindowRectEx の長方形も、作った重なるウィンドウの長方形も拡張の様式 0 と同じで、GetWindowLongA はそのまま返す) と
+/// WS_EX_TOPMOST (guest/bootdlg.golden の made.win)。
+const FRAME_NEUTRAL_EX: u32 = WS_EX_TOPMOST | 0x0000_0010 | 0x0001_0000 | 0x0004_0000;
+/// WS_EX_TOPMOST。
+pub(super) const WS_EX_TOPMOST: u32 = 0x0000_0008;
 /// GetSystemMetrics の番号の続き (`first` から `last`、両端を含む) の値と最後のエラー (`None` は変えない)。
 #[derive(Clone, Copy, Debug)]
 struct Metric {
@@ -598,5 +580,7 @@ pub fn track(rect: Rect, info: &[u8]) -> Option<Rect> {
 }
 
 mod once;
+mod tool;
+pub use self::tool::tool_window;
 mod styles;
 pub use self::styles::{overlapped_style, visible_popup_measured};

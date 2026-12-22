@@ -24,6 +24,7 @@ CreateCursor@28
 CreateMenu@0
 CreatePopupMenu@0
 CreateWindowExA@48
+DefDlgProcA@16
 DefWindowProcA@16
 DeleteMenu@12
 DestroyCursor@4
@@ -46,6 +47,7 @@ FillRect@12
 FindWindowA@8
 FindWindowExA@16
 FrameRect@12
+GetActiveWindow@0
 GetAsyncKeyState@4
 GetCapture@0
 GetClassInfoA@12
@@ -101,6 +103,7 @@ InsertMenuItemA@16
 IntersectRect@12
 InvalidateRect@12
 InvertRect@8
+IsDialogMessageA@8
 IsIconic@4
 IsRectEmpty@4
 IsWindow@4

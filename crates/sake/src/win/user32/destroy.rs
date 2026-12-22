@@ -45,6 +45,15 @@ pub(super) fn begin_destroy(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, done: u32) -
         super::control::remove::remove(ctx, control)?;
         return Ok(Reply::Return(done));
     }
+    if let Some((parent, id)) = super::control::remove::notifying(ctx.dll(), Hwnd(hwnd)) {
+        if super::control::own_control(ctx, Hwnd(hwnd))?.is_none_or(|control| super::control::hide::quiet_child(ctx.dll(), control).is_none()) {
+            return Err(unsupported(API, User32Case::DestroyBusyChild));
+        }
+        if let Some(window) = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)) {
+            window.life = Life::Destroying;
+        }
+        return send(ctx, parent, super::child::WM_PARENTNOTIFY, Arg::Value(super::child::notify(WM_DESTROY, id)), Arg::Value(hwnd), Then::Destroy { hwnd: Hwnd(hwnd), step: DestroyStep::ParentNotify, done });
+    }
     if let Some(window) = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)) {
         window.life = Life::Destroying;
     }
@@ -83,7 +92,7 @@ pub(super) fn destroy_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: 
             super::needs::release_props(ctx, &window.props);
             nc_destroy_next(ctx, hwnd, done)
         }
-        DestroyStep::NcDestroy => {
+        DestroyStep::NcDestroy | DestroyStep::ParentNotify => {
             let window = ctx.dll_mut().forget(hwnd).ok_or(state("破棄の途中のウィンドウが無い"))?;
             super::needs::release_props(ctx, &window.props);
             match (window.life, super::family::owner(window.family)) {

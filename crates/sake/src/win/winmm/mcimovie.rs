@@ -458,7 +458,7 @@ pub(in crate::win) fn settled(ctx: &mut Ctx<'_, '_, Winmm>, io: IoId, file: File
     let start = Movie::open(bytes).map_err(|_| unsupported(API, WinmmCase::BrokenMovie))?;
     write_device(ctx, read.answer)?;
     let (winmm, core, env) = ctx.parts();
-    core.files.end(file, expected, false, env.host);
+    core.files.end(file, expected, None, env.host);
     core.files.close(file, env.host);
     let motion = Motion::Stopped { at: Duration::from_nanos(0) };
     winmm.movies.player = Some(Player { path: read.path, movie: start.clone(), start, motion, notify: None, stage: None, sounding: false });

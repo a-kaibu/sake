@@ -56,7 +56,8 @@ pub fn compile(dir: &Path, out: &Path, name: &str) -> Result<PathBuf, String> {
     Ok(obj)
 }
 
-/// `dir/<名前>.rc` があれば、資源のファイル `out/<名前>.res` にする (無ければ `None`)。.rc は UTF-8 で書く。
+/// `dir/<名前>.rc` があれば、資源のファイル `out/<名前>.res` にする (無ければ `None`)。.rc は UTF-8 で書き、
+/// `out` にビルドしたもの (DLL など) も名前だけで資源に取り込める。
 ///
 /// # Errors
 ///
@@ -67,7 +68,7 @@ pub fn resources(dir: &Path, out: &Path, name: &str) -> Result<Option<PathBuf>, 
         return Ok(None);
     }
     let res = out.join(format!("{name}.res"));
-    run(Command::new(tool("llvm-rc")).args(["/nologo", "/C", "65001", "/FO"]).arg(&res).arg(&rc))?;
+    run(Command::new(tool("llvm-rc")).args(["/nologo", "/C", "65001", "/I"]).arg(out).arg("/FO").arg(&res).arg(&rc))?;
     Ok(Some(res))
 }
 

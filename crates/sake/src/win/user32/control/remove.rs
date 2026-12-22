@@ -9,8 +9,25 @@ use crate::end::End;
 use crate::win::state;
 use crate::win::user32::User;
 use crate::win::ctx::Ctx;
-use super::super::Life;
+use super::super::family::Family;
+use super::super::{Hwnd, Life, Role};
 use super::OwnControl;
+
+/// 壊すと親へ WM_PARENTNOTIFY を送るコントロールの、親と番号 (ゲストのクラスのウィンドウの、WS_EX_NOPARENTNOTIFY の無い子。ゲストのクラスの子は [`super::super::child::leave`] が知らせる)。
+///
+/// # 契約
+/// - 拒む: トップレベルのウィンドウ、コントロールでない子、WS_EX_NOPARENTNOTIFY の子、ゲストのクラスでない親の子は `None`
+/// - 後: 親と番号 @test(sake::guests bootdlg::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (写すだけ)
+#[must_use]
+#[flux_rs::spec(fn(&User, Hwnd) -> Option<(Hwnd, u32)>)]
+pub(in crate::win::user32) fn notifying(user: &User, hwnd: Hwnd) -> Option<(Hwnd, u32)> {
+    let window = user.window(hwnd.0)?;
+    let Family::Child { parent, id } = window.family else { return None };
+    let guest = user.window(parent.0).is_some_and(|owner| owner.role == Role::Guest);
+    (guest && matches!(window.role, Role::Control(_)) && window.ex_style & WS_EX_NOPARENTNOTIFY == 0).then_some((parent, id))
+}
 
 /// WS_EX_NOPARENTNOTIFY。
 const WS_EX_NOPARENTNOTIFY: u32 = 0x0000_0004;
