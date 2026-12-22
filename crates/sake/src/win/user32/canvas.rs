@@ -155,7 +155,8 @@ impl User {
         let shared = self.shared(hwnd);
         let root = self.root(hwnd)?;
         let window = self.windows.get_mut(&root)?;
-        shared.unwrap_or_else(|| Shared::whole(root, window.client.size())).rows(&mut window.canvas.0, draw);
+        let shared = shared.unwrap_or_else(|| Shared::whole(root, window.client.size()));
+        window.canvas.lend(|canvas| shared.rows(canvas, draw));
         window.drawn = Drawn(true);
         Some(())
     }

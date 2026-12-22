@@ -13,7 +13,6 @@ sake win::api::tests::every_api_is_found_where_the_tables_put_it
 sake win::api::tests::every_dll_is_named_back
 sake win::api::tests::every_ordinal_names_an_api
 sake win::api::tests::names_are_unique_within_a_module
-sake win::drawing::raster::columns::tests::runs_are_the_columns_that_step_by_one
 sake win::d3d9::shader::tests::only_sound_shaders_are_taken
 sake win::d3d9::validator::rules::tests::every_broken_rule_is_not_valid
 sake win::d3d9::validator::rules::tests::the_address_word_names_one_component
@@ -33,6 +32,7 @@ sake win::ddraw::desc::tests::every_field_of_the_surface_desc_is_at_its_document
 sake win::ddraw::desc::tests::every_named_field_of_the_blt_fx_is_at_its_documented_offset
 sake win::dinput8::object::tests::only_a_mouse_remembers_its_travel
 sake win::division::tests::floor_and_ceil_bracket_the_quotient
+sake win::drawing::raster::columns::tests::runs_are_the_columns_that_step_by_one
 sake win::drawing::raster::tests::layered_values_stay_next_to_the_exact_ones
 sake win::drawing::raster::tests::neighbours_share_every_pixel_exactly_once
 sake win::drawing::raster::tests::whole_texels_match_the_single_precision_colors

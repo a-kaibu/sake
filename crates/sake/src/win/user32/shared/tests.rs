@@ -166,9 +166,9 @@ fn a_child_draws_on_the_surface_the_host_sees() {
     assert_eq!(user.cover(Hwnd(4), |row, left, pixels| { calls.push((row, left, pixels.len())); pixels.fill(6); }), Some(()));
     let mut expected = vec![0; 24];
     expected[8..12].fill(6);
-    assert_eq!((user.take_drawn(Hwnd(2)), calls), (Some(expected), vec![(0, 0, 4)]));
+    assert_eq!((user.take_drawn(Hwnd(2)), calls), (Some(Shown::Pixels(expected)), vec![(0, 0, 4)]));
     assert_eq!(user.cover(Hwnd(2), |_, _, pixels| pixels.fill(1)), Some(()));
-    assert_eq!(user.take_drawn(Hwnd(2)), Some(vec![1; 24]));
+    assert_eq!(user.take_drawn(Hwnd(2)), Some(Shown::Pixels(vec![1; 24])));
     assert_eq!(user.cover(Hwnd(6), |_, _, _| {}), None);
 }
 
