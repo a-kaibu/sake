@@ -1,10 +1,10 @@
-//! 作る関数 (CreateDirectoryA・CreateThread など) のセキュリティ属性 (SECURITY_ATTRIBUTES) の確かめ。
+//! ディレクトリを作る関数の SECURITY_ATTRIBUTES (guest/secdir.c)。
 
-use crate::end::End;
-use crate::guest::Va;
+use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use crate::win::api::unsupported;
-use crate::win::cases::Kernel32Case;
+use crate::end::End;
+use crate::guest::Va;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 
@@ -19,7 +19,7 @@ use crate::win::kernel32::Kernel32;
 ///
 /// 篩型で絞らない: ゲストの番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<(), End>)]
-pub(super) fn plain_security(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, security: u32) -> Result<(), End> {
+pub(in crate::win::kernel32) fn plain_security(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, security: u32) -> Result<(), End> {
     let Some(field) = descriptor_field(security) else { return Ok(()) };
     let mut descriptor = [0; 4];
     abi::read_into(ctx.process(), ctx.env(), Va::new(field), &mut descriptor).or_unsupported(api, Kernel32Case::UnreadableSecurityAttributes)?;
@@ -37,7 +37,7 @@ pub(super) fn plain_security(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str,
 ///
 /// 篩型で絞らない: 番地はどの値でも (足すだけ)
 #[flux_rs::sig(fn(u32) -> Option<u32>)]
-const fn descriptor_field(security: u32) -> Option<u32> {
+pub(super) const fn descriptor_field(security: u32) -> Option<u32> {
     match security {
         0 => None,
         given => Some(given.wrapping_add(4)),
@@ -51,9 +51,6 @@ const fn descriptor_field(security: u32) -> Option<u32> {
 ///
 /// 篩型で絞らない: バイトはどの値でも (比べるだけ)
 #[flux_rs::sig(fn([u8; 4]) -> bool)]
-const fn plain_descriptor(descriptor: [u8; 4]) -> bool {
+pub(super) const fn plain_descriptor(descriptor: [u8; 4]) -> bool {
     u32::from_le_bytes(descriptor) == 0
 }
-
-#[cfg(kani)]
-mod proofs;

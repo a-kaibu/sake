@@ -171,7 +171,7 @@ pub(crate) const RULE: Rule = Rule {
     check: api_ledger,
     breaks: &[
         |repo| repo.append(API_RS, "\napi!(User32, \"PtInRect\", pt_in_rect),\n"),
-        |repo| repo.append(API_RS, "\nstatic ONE: [Api; 1] = [api!(User32, \"PtOutRect\", pt_in_rect)];\n"),
+        |repo| repo.append(API_RS, "\npub static ONE: [Api; 1] = [api!(User32, \"UnlistedCall\", unlisted_call)];\n"),
         |repo| repo.edit(APIS_TOML, |text| {
             let last = text.rsplit_once("[[api]]").map_or("", |(_, entry)| entry);
             format!("{text}\n[[api]]{last}")

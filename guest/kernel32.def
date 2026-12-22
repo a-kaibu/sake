@@ -40,8 +40,10 @@ FindClose@4
 FindCloseChangeNotification@4
 FindFirstChangeNotificationA@12
 FindFirstFileA@8
+FindFirstFileW@8
 FindNextChangeNotification@4
 FindNextFileA@8
+FindNextFileW@8
 FindResourceA@12
 FindResourceW@12
 FlsAlloc@4
@@ -100,6 +102,7 @@ GetProcessHeap@0
 GetStartupInfoA@4
 GetStartupInfoW@4
 GetStdHandle@4
+GetStringTypeA@20
 GetStringTypeW@16
 GetSystemDefaultLCID@0
 GetSystemDefaultLangID@0
@@ -147,6 +150,7 @@ InitializeCriticalSection@4
 InitializeCriticalSectionAndSpinCount@8
 InitializeCriticalSectionEx@12
 InitializeSListHead@4
+InterlockedCompareExchange@12
 InterlockedDecrement@4
 InterlockedExchange@8
 InterlockedIncrement@4

@@ -70,6 +70,22 @@ fn a_thin_stroke_keeps_a_sample() {
     assert_eq!(lit(&thick, Dropout::WithoutStubs), lit(&thick, Dropout::Off));
 }
 
+/// 同じ列で縦に隣り合う二つの細い横の線は、上の線だけが標本を持つ (上から順に見て、足した標本も灯りに数える)。
+#[test]
+fn the_upper_of_two_thin_strokes_is_kept() {
+    let stroke = |y: i64| corners(&[(0, y), (0, y + 10), (640, y + 10), (640, y)]);
+    let kept = |strokes: &[Vec<Point>]| {
+        let mut scan = Scan::default();
+        for stroke in strokes {
+            scan.contour(stroke).unwrap();
+        }
+        lit(&scan, Dropout::WithoutStubs)
+    };
+    let row = |row: i64| (1..9).map(|column| (row, column)).collect::<Vec<_>>();
+    assert_eq!(kept(&[stroke(40)]), row(0));
+    assert_eq!(kept(&[stroke(40), stroke(104)]), row(1));
+}
+
 /// `p` から `q` への辺に対する点 `at` の側 (正は左、0 は辺の上)。
 fn side(p: At, q: At, at: At) -> i64 {
     ((q.0 - p.0) * (at.1 - p.1) - (q.1 - p.1) * (at.0 - p.0)).0
