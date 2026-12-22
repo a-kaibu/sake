@@ -1,4 +1,9 @@
-use super::{Size, color};
+use super::{Size, chroma, clamped, light};
+
+/// Y・Cb・Cr から B・G・R・0。
+fn color(y: u8, blue: u8, red: u8) -> [u8; 4] {
+    clamped(light(y).wrapping_add(chroma(blue, red)))
+}
 
 #[test]
 fn sizes_round_up_to_macroblocks() {

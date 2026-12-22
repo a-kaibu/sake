@@ -359,9 +359,15 @@ impl Frame {
     pub fn bgrx(&self) -> Vec<[u8; 4]> {
         let width = usize::from(self.size.width);
         let mut out = Vec::with_capacity(width.saturating_mul(usize::from(self.size.height)));
+        // 行ごとに、まず三つの成分の和 (色差の分は横の 2 画素で一度だけ計算する) を並べ、次に画素へ切り詰める。
+        let mut sums: Vec<[i32; 2]> = Vec::with_capacity(width.div_ceil(2));
         self.for_rows(|y, blue, red| {
-            let chroma = blue.iter().zip(red).flat_map(|(blue, red)| [(*blue, *red); 2]);
-            out.extend(y.iter().zip(chroma).take(width).map(|(y, (blue, red))| color(*y, blue, red)));
+            sums.clear();
+            sums.extend(y.as_chunks::<2>().0.iter().zip(blue.iter().zip(red)).take(width.div_ceil(2)).map(|(pair, (blue, red))| {
+                let chroma = chroma(*blue, *red);
+                pair.map(|y| light(y).wrapping_add(chroma))
+            }));
+            out.extend(sums.as_flattened().iter().take(width).map(|sum| clamped(*sum)));
         });
         out
     }
@@ -375,28 +381,63 @@ pub(crate) enum Part {
     Red,
 }
 
-/// Y・Cb・Cr から B・G・R・0。
+/// 三つの成分 (R・G・B) を 10 ビットずつ、下から一つの語に詰める。
+///
+/// # 契約
+/// - 後: 成分ごとの下位 10 ビットを 0・10・20 ビットから置いた値
+///
+/// 篩型で絞らない: 位置と画素はどの値でも (下位 10 ビットだけを使う)
+#[flux_rs::spec(fn(i32, i32, i32) -> i32)]
+const fn pack(red: i32, green: i32, blue: i32) -> i32 {
+    (red & 0x3ff) | (green & 0x3ff) << 10 | (blue & 0x3ff) << 20
+}
+
+/// 成分 `value` から `zero` を引いて `scale` / 256 を掛けた値 (負の無限大へ切り捨て)。
+///
+/// # 契約
+/// - 後: (value - zero) × scale ÷ 256 の床
+///
+/// 篩型で絞らない: 位置と画素はどの値でも (係数は呼ぶ側の定数で、積はあふれない)
+#[flux_rs::spec(fn(u8, i32, i32) -> i32)]
+fn scaled(value: u8, zero: i32, scale: i32) -> i32 {
+    i32::from(value).wrapping_sub(zero).wrapping_mul(scale) >> 8
+}
+
+/// 輝度 `y` の分: 16〜235 を 0〜255 に伸ばした値を三つの成分に詰めた語。
+///
+/// # 契約
+/// - 後: (y - 16) × 298 ÷ 256 の床を三つの成分に詰めた語 @test(colors_carry_between_the_packed_fields)
+///
+/// 篩型で絞らない: 位置と画素はどの値でも (下位 10 ビットだけを使う)
+#[flux_rs::spec(fn(u8) -> i32)]
+fn light(y: u8) -> i32 {
+    let light = scaled(y, 16, 298);
+    pack(light, light, light)
+}
+
+/// 色差 `blue`・`red` の分: BT.601 の係数を掛けて三つの成分に詰めた二つの語の和。
+///
+/// # 契約
+/// - 後: Cb の分と Cr の分を詰めた語の和 (下の成分の桁上がりは上の成分に入る) @test(colors_carry_between_the_packed_fields)
+///
+/// 篩型で絞らない: 位置と画素はどの値でも (下位 10 ビットだけを使う)
+#[flux_rs::spec(fn(u8, u8) -> i32)]
+fn chroma(blue: u8, red: u8) -> i32 {
+    pack(0, scaled(blue, 128, -100), scaled(blue, 128, 516)).wrapping_add(pack(scaled(red, 128, 409), scaled(red, 128, -209), 0))
+}
+
+/// 輝度の分と色差の分の和 `sum` から B・G・R・0。
 ///
 /// Windows の復号器は三つの成分を 10 ビットずつ一つの語に詰めて足すので、下の成分の桁上がりが上の成分に 1 入る。
 ///
 /// # 契約
-/// - 後: 16〜235 の輝度を 0〜255 に伸ばす BT.601 の変換を、256 分の一の整数で切り捨てた値 @test(colors_carry_between_the_packed_fields)
+/// - 後: 成分ごとに、10 ビットの符号つきの値を 0〜255 に切り詰めた値 @test(colors_carry_between_the_packed_fields)
 ///
 /// 篩型で絞らない: 位置と画素はどの値でも (面の外なら拒み、画素は 0〜255 に切り詰める)
-#[flux_rs::spec(fn(u8, u8, u8) -> [u8; _])]
-fn color(y: u8, blue: u8, red: u8) -> [u8; 4] {
-    let part = |value: u8, zero: i32, scale: i32| i32::from(value).wrapping_sub(zero).wrapping_mul(scale) >> 8;
-    let pack = |r: i32, g: i32, b: i32| (r & 0x3ff) | (g & 0x3ff) << 10 | (b & 0x3ff) << 20;
-    let light = part(y, 16, 298);
-    let sum = pack(light, light, light)
-        .wrapping_add(pack(0, part(blue, 128, -100), part(blue, 128, 516)))
-        .wrapping_add(pack(part(red, 128, 409), part(red, 128, -209), 0));
-    // 10 ビットの符号つきの値を 0〜255 に切り詰める。
-    let field = |left: u32| {
-        let [low, ..] = (sum.wrapping_shl(left) >> 22).clamp(0, 255).to_le_bytes();
-        low
-    };
-    [field(2), field(12), field(22), 0]
+#[flux_rs::spec(fn(i32) -> [u8; _])]
+fn clamped(sum: i32) -> [u8; 4] {
+    let field = |left: u32| (sum.wrapping_shl(left) >> 22).clamp(0, 255);
+    (field(2) | field(12) << 8 | field(22) << 16).to_le_bytes()
 }
 
 #[cfg(kani)]
