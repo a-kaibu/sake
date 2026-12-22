@@ -62,6 +62,7 @@ d3dx_blob_answers	1	任意の番地と長さ
 d3dx_reads_of_a_source	1	全ての印と選び方
 d3dx_register_words	1	全ての登録と印
 d3dx_written_registers	4	任意の登録と印への三つの書き込み
+ddraw_callback_depth	1	記述の二つの形
 ddraw_clipper_refusals	1	clipper_refusal: 全ての 32 ビットの旗・出力先・集約。クリッパの作成とゲストへの書き込みを除く
 ddraw_distances_cover_every_coordinate	1	distance: 全ての 32 ビットの座標の組。画素の読み書きを除く
 ddraw_empty_rects_hold_no_pixel	1	Rect::is_empty: 全ての 32 ビットの矩形と点

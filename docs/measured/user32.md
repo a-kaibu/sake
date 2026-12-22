@@ -33,7 +33,8 @@
 - dmSize が 0x26 までなら成功、0x27 から 0x7B までは縦横の試しが失敗、0x7C から 0xF000 までは同じ答え。0xFFC0 からは
   呼び出しの中でヒープを壊して落ちる (808 と CI の両方)。dmDriverExtra は 0xF000 まで答えを変えない。
 - 体験版 4025 は DEVMODEA をスタックに置いて dmSize を書かずに呼ぶ。DirectDraw の EnumDisplayModes の呼び返しで同じ位置のスタックに残る語は、
-  808 では 0 か 0x20 (dmFields に届かない dmSize) で、どのモードの試しも成功になる。
+  808 では 0 か 0x20 (dmFields に届かない dmSize) で、どのモードの試しも成功になる。呼び返しは EnumDisplayModes の入口より
+  0x288 バイト低い所で呼ばれるので (docs/measured/ddraw.md)、読むのは起動のウィンドウの手続きの残りより下の語になる。
 
 ## ChangeWindowMessageFilter (guest/msgfilter.golden、808、2026-12-21、体験版 c02c)
 

@@ -114,6 +114,11 @@ about = "DirectDraw 7 の表示モードの列挙の旗のゲスト (`guest/ddra
 golden = true
 
 [[guest]]
+name = "ddresidue"
+about = "DirectDraw の列挙の呼び返しのスタックの深さのゲスト (`guest/ddresidue.c`)。"
+golden = true
+
+[[guest]]
 name = "ddquery"
 about = "DirectDraw 7 の残りの照会のゲスト (`guest/ddquery.c`)。"
 golden = true

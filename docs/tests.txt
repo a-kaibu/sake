@@ -1003,6 +1003,8 @@ sake::guests ddrate::any_working_host_matches_windows
 sake::guests ddrate::the_default_host_matches_windows
 sake::guests ddraw::any_working_host_matches_windows
 sake::guests ddraw::the_default_host_matches_windows
+sake::guests ddresidue::any_working_host_matches_windows
+sake::guests ddresidue::the_default_host_matches_windows
 sake::guests ddrest::any_working_host_matches_windows
 sake::guests ddrest::the_default_host_matches_windows
 sake::guests ddstretch::any_working_host_matches_windows
