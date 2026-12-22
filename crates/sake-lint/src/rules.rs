@@ -52,17 +52,7 @@ pub const RULES: &[Rule] = &[
             |repo| repo.edit(arch::ARCHITECTURE, |text| text.replacen("unsafe = false", "unsafe = \"maybe\"", 1)),
         ],
     },
-    Rule {
-        id: "kome-pinned", kind: crate::Kind::Structure,
-        about: "kome はワークスペースの一か所で、revision を固定して指定する",
-        check: replay::kome_pinned,
-        breaks: &[
-            |repo| repo.edit(ROOT_MANIFEST, |text| replay::replace_rev(text, "branch = \"main\"")),
-            |repo| repo.edit(ROOT_MANIFEST, |text| replay::replace_rev(text, "rev = \"d74ea60\"")),
-            |repo| repo.edit(SAKE_MANIFEST, |text| text.replace("kome.workspace = true", "kome = { path = \"../../../kome/crates/kome\" }")),
-            |repo| repo.edit(ROOT_MANIFEST, |text| text.replacen("kome-contract = { git = \"https://github.com/komodaru/kome\", rev = \"", "kome-contract = { git = \"https://github.com/komodaru/kome\", rev = \"0", 1)),
-        ],
-    },
+    replay::PINNED_RULE,
     crate::clippy_conf::RULE,
     crate::outside_locks::RULE,
     Rule {
