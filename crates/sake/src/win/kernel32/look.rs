@@ -79,9 +79,8 @@ pub(in crate::win) fn look(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, n
             (path, ending)
         }
         Spelled::Name(Err(PathError::Guest(error))) => return Ok(Looked::Fail(error)),
-        // この機械には C: しか無い (GetDriveTypeA も他のドライブを無いと答える)。
-        Spelled::Name(Err(PathError::Unsupported(Kernel32Case::DriveOtherThanC))) => return Ok(Looked::Fail(WinError::PATH_NOT_FOUND)),
-        Spelled::Name(Err(PathError::Unsupported(Kernel32Case::NameOverMaxPath))) => return Ok(Looked::Fail(WinError::PATH_NOT_FOUND)),
+        // この機械には C: しか無い (GetDriveTypeA も他のドライブを無いと答える)。長すぎる名前も途中が無いのと同じに答える。
+        Spelled::Name(Err(PathError::Unsupported(Kernel32Case::DriveOtherThanC | Kernel32Case::NameOverMaxPath))) => return Ok(Looked::Fail(WinError::PATH_NOT_FOUND)),
         Spelled::Name(Err(PathError::Unsupported(case))) => return Err(unsupported(api, case)),
         Spelled::Raise(reply) => return Ok(Looked::Raise(reply)),
     };
