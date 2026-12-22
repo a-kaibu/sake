@@ -263,8 +263,6 @@ enum {
 
 typedef DWORD(WINAPI *CALL7)(void *self, DWORD a, DWORD b, DWORD c, DWORD d, DWORD e, DWORD f, DWORD g);
 
-#include "d3d8guard.h"
-
 IMPORT void *WINAPI Direct3DCreate8(UINT version);
 
 /* インターフェイスの番号 (IID) の四語。 */

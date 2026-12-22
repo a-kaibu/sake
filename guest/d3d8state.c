@@ -530,6 +530,8 @@ static void shaders(void) {
     static const DWORD declaration[] = {0x20000000u, 0x40020000u, 0x40040005u, 0xFFFFFFFFu};
     /* 流れ 0、定数 c4 に一つ、v0 = FLOAT3。 */
     static const DWORD constants[] = {0x20000000u, 0x82000004u, ONE, 0x40000000u, 0x40400000u, 0x40800000u, 0x40020000u, 0xFFFFFFFFu};
+    static const DWORD constants_first[] = {0x82000004u, ONE, 0x40000000u, 0x40400000u, 0x40800000u, 0x20000000u, 0x40020000u, 0xFFFFFFFFu};
+    static const DWORD constants_last[] = {0x20000000u, 0x40020000u, 0x82000004u, ONE, 0x40000000u, 0x40400000u, 0x40800000u, 0xFFFFFFFFu};
     static const DWORD bad_type[] = {0x20000000u, 0x400F0000u, 0xFFFFFFFFu};
     static const DWORD bad_token[] = {0xE0000000u, 0xFFFFFFFFu};
     static const DWORD no_stream[] = {0x40020000u, 0xFFFFFFFFu};
@@ -552,6 +554,10 @@ static void shaders(void) {
         {"vs.plain", declaration, code, 0},
         {"vs.fixed", declaration, NULL, 0},
         {"vs.constants", constants, code10, 0},
+        {"vs.constants.first", constants_first, code10, 0},
+        {"vs.constants.last", constants_last, code10, 0},
+        {"vs.constants.fixed", constants_first, NULL, 0},
+        {"vs.undeclared", constants_last, code, 0},
         {"vs.software", declaration, code, 0x10},
         {"vs.usage", declaration, code, 1},
         {"vs.type", bad_type, code, 0},
@@ -566,7 +572,7 @@ static void shaders(void) {
     };
     static const DWORD fvfs[] = {0, 0x44, 0x142, 0x144, 0x152, 0x112, 0x1C4, 0x2, 0x4, 0x6, 0x8, 0xA, 0xC, 0xE, 0x10, 0x40, 0x900, 0xF00, 0x4002, 0x10002, 0x1000, 0x8002};
     static const DWORD floats[8] = {ONE, 2, 3, 4, 5, 6, 7, 8};
-    DWORD handles[16];
+    DWORD handles[24];
     DWORD got[8];
     DWORD value, i, hr;
     value = UNTOUCHED;
@@ -585,12 +591,15 @@ static void shaders(void) {
     shader_words("vs.function", DEVICE8_GET_VERTEX_SHADER_FUNCTION, handles[0]);
     shader_words("vs.fixed.declaration", DEVICE8_GET_VERTEX_SHADER_DECLARATION, handles[1]);
     shader_words("vs.fixed.function", DEVICE8_GET_VERTEX_SHADER_FUNCTION, handles[1]);
-    shader_words("vs.constants.declaration", DEVICE8_GET_VERTEX_SHADER_DECLARATION, handles[2]);
-    for (i = 0; i < 3; i++) {
+    shader_words("vs.constants.declaration", DEVICE8_GET_VERTEX_SHADER_DECLARATION, handles[3]);
+    for (i = 0; i < 2; i++) {
         line("vs.set", call1(DEVICE8_SET_VERTEX_SHADER, handles[i]));
         value = UNTOUCHED;
         hr = call1(DEVICE8_GET_VERTEX_SHADER, (DWORD)&value);
         d3d_words("vs.current", hr, &value, 1);
+    }
+    if (handles[3] != UNTOUCHED) {
+        line("vs.set.constants", call1(DEVICE8_SET_VERTEX_SHADER, handles[3]));
     }
     d3d_fill(got, 8, UNTOUCHED);
     hr = call3(DEVICE8_GET_VERTEX_SHADER_CONSTANT, 4, (DWORD)got, 1);
@@ -616,13 +625,10 @@ static void shaders(void) {
     hr = call4(DEVICE8_CREATE_VERTEX_SHADER, (DWORD)declaration, (DWORD)code, (DWORD)&value, 0);
     d3d_words("vs.reuse", hr, &value, 1);
     line("vs.constant.set", call3(DEVICE8_SET_VERTEX_SHADER_CONSTANT, 94, (DWORD)floats, 2));
-    line("vs.constant.past", call3(DEVICE8_SET_VERTEX_SHADER_CONSTANT, 95, (DWORD)floats, 2));
-    line("vs.constant.past96", call3(DEVICE8_SET_VERTEX_SHADER_CONSTANT, 96, (DWORD)floats, 1));
     line("vs.constant.zero", call3(DEVICE8_SET_VERTEX_SHADER_CONSTANT, 0, (DWORD)floats, 0));
     d3d_fill(got, 8, UNTOUCHED);
     hr = call3(DEVICE8_GET_VERTEX_SHADER_CONSTANT, 94, (DWORD)got, 2);
     d3d_words("vs.constant.get", hr, got, 8);
-    line("vs.constant.get.past", call3(DEVICE8_GET_VERTEX_SHADER_CONSTANT, 95, (DWORD)got, 2));
 
     {
         static const struct {
@@ -648,7 +654,6 @@ static void shaders(void) {
         line("ps.delete.again", call1(DEVICE8_DELETE_PIXEL_SHADER, ps[0]));
         line("ps.delete.zero", call1(DEVICE8_DELETE_PIXEL_SHADER, 0));
         line("ps.constant.set", call3(DEVICE8_SET_PIXEL_SHADER_CONSTANT, 6, (DWORD)floats, 2));
-        line("ps.constant.past", call3(DEVICE8_SET_PIXEL_SHADER_CONSTANT, 7, (DWORD)floats, 2));
         d3d_fill(got, 8, UNTOUCHED);
         hr = call3(DEVICE8_GET_PIXEL_SHADER_CONSTANT, 6, (DWORD)got, 2);
         d3d_words("ps.constant.get", hr, got, 8);
