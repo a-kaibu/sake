@@ -1756,6 +1756,7 @@ sake::guests globalmem::the_default_host_matches_windows
 sake::guests glyphadvance::the_default_host_matches_windows
 sake::guests glyphbits::the_default_host_matches_windows
 sake::guests glyphbold_matches_japanese_windows
+sake::guests glyphchar_matches_japanese_windows
 sake::guests glyphdense::the_default_host_matches_windows
 sake::guests glyphdense_matches_japanese_windows
 sake::guests glyphforms::the_default_host_matches_windows
@@ -2345,6 +2346,10 @@ sake::guests thickframe::any_working_host_matches_windows
 sake::guests thickframe::the_default_host_matches_windows
 sake::guests threadexit::any_working_host_matches_windows
 sake::guests threadexit::the_default_host_matches_windows
+sake::guests threadflags::any_working_host_matches_windows
+sake::guests threadflags::the_default_host_matches_windows
+sake::guests threadstack::any_working_host_matches_windows
+sake::guests threadstack::the_default_host_matches_windows
 sake::guests tickcount64_native::any_working_host_matches_windows
 sake::guests tickcount64_native::the_default_host_matches_windows
 sake::guests tickcount::any_working_host_matches_windows

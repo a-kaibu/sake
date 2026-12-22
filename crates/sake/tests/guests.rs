@@ -154,6 +154,12 @@ fn glyphbold_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("glyphbold"), Ok(()));
 }
 
+/// `guest/glyphchar.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn glyphchar_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("glyphchar"), Ok(()));
+}
+
 /// `guest/glyphdense.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
 #[test]
 fn glyphdense_matches_japanese_windows() {
