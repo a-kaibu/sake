@@ -389,6 +389,7 @@ pub const RULES: &[Rule] = &[
     crate::oracle_tests::RULE,
     crate::path_grid::RULE,
     crate::image_formats::RULE,
+    crate::guest_casts::RULE,
     crate::rounding::RULE,
     crate::absent_dll::RULE,
     crate::block_limit::RULE,

@@ -48,6 +48,7 @@ gdi-rows	番人	面の帯 Band の read_row・write_row。規則は描画が画�
 geom-types	番人	win/geom.rs の長方形の型。規則は他の長方形の型を作ることを止める
 golden-on-windows	意味	
 guards-tested	方針	Pin を試験へ移した約束
+guest-casts	意味	
 guest-seh	意味	
 guest-shared-answers	意味	
 guest-stack-depth	意味	

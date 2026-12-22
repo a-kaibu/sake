@@ -34,8 +34,13 @@ typedef HRESULT(WINAPI *M7)(void *, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DW
 
 /* IUnknown */
 #define QUERY(o, iid, got) CALL2(o, 0, iid, got)
-#define ADDREF(o) ((DWORD)CALL0(o, 1))
-#define RELEASE(o) ((DWORD)CALL0(o, 2))
+/* 参照の数を返す。捨てる呼び出しもあるので、キャストの式になるマクロにしない。 */
+__attribute__((unused)) static DWORD ADDREF(void *object) {
+    return (DWORD)CALL0(object, 1);
+}
+__attribute__((unused)) static DWORD RELEASE(void *object) {
+    return (DWORD)CALL0(object, 2);
+}
 /* IWICImagingFactory */
 #define NEW_COMPONENT_INFO 6
 #define NEW_PALETTE 9
