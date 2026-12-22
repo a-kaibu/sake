@@ -1,7 +1,7 @@
-//! guest/ のゲストを、i686 の Windows の実行ファイルとしてビルドし、ゲストの一覧 (guest/guests.toml) から
+//! guest/ のゲストを i686 の Windows の、guest/linux/ のゲストを i386 の Linux の実行ファイルとしてビルドし、ゲストの一覧 (guest/guests.toml) から
 //! 定数と一覧 `GUESTS` の Rust (`OUT_DIR/guests.rs`) を作る。
 //!
-//! 使う道具は clang、lld-link、llvm-dlltool で、`SAKE_LLVM_BIN` を指定すればそのディレクトリの
+//! 使う道具は clang、lld-link、ld.lld、llvm-dlltool で、`SAKE_LLVM_BIN` を指定すればそのディレクトリの
 //! ものを使う。道具が無ければビルドを失敗させる (試験を黙って省かない)。生成物は `OUT_DIR` に置き、
 //! リポジトリには入れない。
 
@@ -12,7 +12,7 @@ mod literal;
 use std::fmt::Write as _;
 use std::path::Path;
 
-use sake_guestbuild::{compile, import_library, link_dll, link_exe, DllEntry};
+use sake_guestbuild::{compile, import_library, link_dll, link_exe, linux_exe, DllEntry, StackMark};
 
 /// ゲストの一覧の置き場 (guest/ からの名前)。
 const LIST: &str = "guests.toml";
@@ -180,7 +180,20 @@ const DLL_BASE: &str = "/base:0x10000000";
 /// import ライブラリを作る C のランタイムの DLL (guest/crt/<名前>.def)。
 const RUNTIMES: [&str; 1] = ["msvcrt"];
 /// import ライブラリを作る DLL。
-const DLLS: [&str; 24] = ["kernel32", "user32", "gdi32", "winmm", "ddraw", "advapi32", "ole32", "oleaut32", "comctl32", "comdlg32", "version", "shell32", "mpr", "msvfw32", "dsound", "ws2_32", "imm32", "shlwapi", "gdiplus", "d3d9", "msacm32", "dinput", "dinput8", "d3dx9_35"];
+const DLLS: [&str; 25] = ["kernel32", "user32", "gdi32", "winmm", "ddraw", "advapi32", "ole32", "oleaut32", "comctl32", "comdlg32", "version", "shell32", "mpr", "msvfw32", "dsound", "ws2_32", "imm32", "shlwapi", "gdiplus", "d3d8", "d3d9", "msacm32", "dinput", "dinput8", "d3dx9_35"];
+
+/// Linux のゲスト (guest/linux/<名前>.c) と、作る実行ファイルの名前と印。
+const LINUX_GUESTS: [(&str, &str, StackMark); 9] = [
+    ("echo", "echo", StackMark::Data),
+    ("cat", "cat", StackMark::Data),
+    ("sort", "sort", StackMark::Data),
+    ("stack", "stack", StackMark::Data),
+    ("fault", "fault", StackMark::Data),
+    ("fault", "fault-unmarked", StackMark::Absent),
+    ("transfer", "transfer", StackMark::Data),
+    ("memory", "memory", StackMark::Data),
+    ("memory", "memory-unmarked", StackMark::Absent),
+];
 
 fn build() -> Result<(), String> {
     let (out, guest) = sake_guestbuild::dirs(&[""])?;
@@ -218,6 +231,7 @@ fn build() -> Result<(), String> {
         extra.extend(entry.exports.iter().map(String::as_str));
         link_exe(&objects, &libs, &exe, &extra)
     })?;
+    sake_guestbuild::each(&LINUX_GUESTS, |(source, name, mark)| linux_exe(&guest.join("linux"), source, *mark, &out.join(format!("linux-{name}.elf"))))?;
     let code = generate(&list, &guest).map_err(|error| format!("guests.rs: {error}"))?;
     let path = out.join("guests.rs");
     std::fs::write(&path, literal::readable(&code)).map_err(|error| format!("{}: {error}", path.display()))?;

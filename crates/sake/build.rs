@@ -47,6 +47,8 @@ mod bestfit;
 mod cp932;
 #[path = "build/ctype.rs"]
 mod ctype;
+#[path = "build/d3d8.rs"]
+mod d3d8;
 #[path = "build/d3d9.rs"]
 mod d3d9;
 #[path = "build/dxfont.rs"]
@@ -154,20 +156,16 @@ fn fontlist_tables(guest: &Path, out: &Path) -> Result<[PathBuf; 4], Box<dyn Err
     Ok([fontenum, fontenum_932, fontfam, widefont])
 }
 
-/// Direct3D 9 のアダプターと装置の答えの表を guest/d3d9caps.golden と guest/d3d9init.golden から、装置の最初の状態の表を
-/// guest/d3d9state.golden から書き、三つの golden のパスを返す。
-fn d3d9_tables(guest: &Path, out: &Path) -> Result<[PathBuf; 3], Box<dyn Error>> {
-    let caps = guest.join("d3d9caps.golden");
-    let init = guest.join("d3d9init.golden");
-    let state = guest.join("d3d9state.golden");
-    for golden in [&caps, &init, &state] {
+/// Direct3D `version` のアダプターと装置の答えの表を、guest の `caps` と `init` の golden から `generate` で作って書き、二つの golden のパスを返す。
+fn direct3d_tables(guest: &Path, out: &Path, version: &str, generate: fn(&str, &str) -> Result<String, String>) -> Result<[PathBuf; 2], Box<dyn Error>> {
+    let caps = guest.join(format!("{version}caps.golden"));
+    let init = guest.join(format!("{version}init.golden"));
+    for golden in [&caps, &init] {
         println!("cargo:rerun-if-changed={}", golden.display());
     }
-    let table = d3d9::generate(&fs::read_to_string(&caps)?, &fs::read_to_string(&init)?).map_err(|error| format!("{}: {error}", caps.display()))?;
-    fs::write(out.join("d3d9_table.rs"), literal::readable(&table))?;
-    let states = d3d9::states(&fs::read_to_string(&state)?).map_err(|error| format!("{}: {error}", state.display()))?;
-    fs::write(out.join("d3d9_state.rs"), literal::readable(&states))?;
-    Ok([caps, init, state])
+    let table = generate(&fs::read_to_string(&caps)?, &fs::read_to_string(&init)?).map_err(|error| format!("{}: {error}", caps.display()))?;
+    fs::write(out.join(format!("{version}_table.rs")), literal::readable(&table))?;
+    Ok([caps, init])
 }
 
 /// 文字の種類の表とフォントごとの測った値を guest/dxfont.golden (1252) と guest/dxfont.ja-golden (932) から書き、二つの golden のパスを返す。
@@ -249,14 +247,19 @@ fn main() -> Result<(), Box<dyn Error>> {
     let dxsound = guest.join("dxsound.golden");
     emit(&out, &dxsound, "acm_table.rs", acm::generate)?;
     let dxfont = dxfont_tables(&guest, &out)?;
+    let d3d8state = guest.join("d3d8state.golden");
+    emit(&out, &d3d8state, "d3d8_state.rs", d3d8::generate_state)?;
+    let d3d9state = guest.join("d3d9state.golden");
+    emit(&out, &d3d9state, "d3d9_state.rs", d3d9::states)?;
     let dxutwin = guest.join("dxutwin.golden");
     emit(&out, &dxutwin, "access_keys_table.rs", spi::access_keys)?;
-    let mut files = vec![dxutwin, dxsound, root.join("Cargo.toml"), root.join("Cargo.lock"), golden, metrics, first, devcaps, dibcaps, palette, stock, icons, ctype, casemap, oemchar, sortkey_golden, sortkey_932, localesex, localedef, mixer_golden, dcstate, fontenum, fontenum_932, fontfam, widefont, parameters, guest.join("kernel32.def"), guest.join("sake.def"), sortkey_japanese, guest.join("bestfit.golden")];
+    let mut files = vec![d3d8state, d3d9state, dxutwin, dxsound, root.join("Cargo.toml"), root.join("Cargo.lock"), golden, metrics, first, devcaps, dibcaps, palette, stock, icons, ctype, casemap, oemchar, sortkey_golden, sortkey_932, localesex, localedef, mixer_golden, dcstate, fontenum, fontenum_932, fontfam, widefont, parameters, guest.join("kernel32.def"), guest.join("sake.def"), sortkey_japanese, guest.join("bestfit.golden")];
     files.extend(menu_files);
     files.extend(exports_goldens);
     files.extend(dxfont);
     files.extend(fold_tables(&guest, &out)?);
-    files.extend(d3d9_tables(&guest, &out)?);
+    files.extend(direct3d_tables(&guest, &out, "d3d8", d3d8::generate)?);
+    files.extend(direct3d_tables(&guest, &out, "d3d9", d3d9::generate)?);
     files.extend(spi::FIRST_ACTIONS.map(|(_, name)| guest.join(format!("{name}.golden"))));
     walk(&guest.join("crt"), &mut files)?;
     for entry in fs::read_dir(&crates)? {
