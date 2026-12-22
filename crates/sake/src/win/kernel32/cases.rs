@@ -76,6 +76,7 @@ cases! {
         ForeignSectionFields = "互換層が置いた形でない DebugInfo のクリティカルセクションで待つ",
         FreeForeignAllocation = "VirtualAlloc で取っていない確保の解放",
         GuestDllUnloadedByExit = "実行中に読み込んだゲストの DLL を FreeLibraryAndExitThread が外す (知らせの順を測っていない)",
+        HeapWithoutFreeSpace = "空きの全く無いヒープの HeapCompact (実機は見出しの分で 0 にならない)",
         HeapFailureException = "HEAP_GENERATE_EXCEPTIONS のヒープの確保の失敗 (例外の記録を Windows で測っていない)",
         HeapOptimizeWithInformation = "値の置き場のある HeapOptimizeResources",
         ImportCycle = "互いに import し合う DLL の終わりの知らせの順",

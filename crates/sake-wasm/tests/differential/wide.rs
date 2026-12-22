@@ -33,7 +33,7 @@ fn x64_modules_run_the_same_as_the_reference() {
 }
 
 /// 命令の列 `code` と、カウンタ RCX が `rounds` の場合。
-fn program(code: &[u8], rounds: u64) -> Case<Cpu> {
+pub(super) fn program(code: &[u8], rounds: u64) -> Case<Cpu> {
     let mut case = case::<X64>(0);
     case.ram.bytes[..0x100].fill(0xF4);
     case.ram.bytes[..code.len()].copy_from_slice(code);
@@ -69,15 +69,31 @@ fn an_x64_loop_runs_many_rounds_in_one_call() {
 #[test]
 fn x64_accesses_take_the_fast_path() {
     let (engine, head) = (Engine::default(), Head::new());
-    // mov rax,[rsi]; mov [rsi+8],rax; hlt
-    let code = [0x48, 0x8B, 0x06, 0x48, 0x89, 0x46, 0x08];
-    for (rsi, table, calls) in [(DATA, Table::Full, 0), (DATA, Table::Empty, 2), (DATA + 0xFF8, Table::Full, 0), (DATA + 0xFFC, Table::Full, 1), (DATA + 0xFF4, Table::Full, 1), (CODE + 0x100, Table::Full, 1)] {
-        let mut case = program(&code, 0);
-        case.cpu.set_reg(Reg::Rsi, rsi);
-        let block = simplify(&lifted::<X64>(&case));
-        let mut loaded = Loaded::new(&engine, &head, &block, &case, table);
-        assert_eq!(compare("速い経路", &mut loaded, &block, &case, 2), (Code::Next, 2));
-        assert_eq!(loaded.store.data().calls, calls, "{rsi:#x} {table:?}");
+    let end = DATA + 0x1000;
+    // [rsi] を読んで、続く所へ書く。
+    for (code, bytes) in [
+        // mov rax,[rsi]; mov [rsi+8],rax
+        (&[0x48, 0x8B, 0x06, 0x48, 0x89, 0x46, 0x08][..], 8u64),
+        // movdqu xmm0,[rsi]; movdqu [rsi+0x10],xmm0
+        (&[0xF3, 0x0F, 0x6F, 0x06, 0xF3, 0x0F, 0x7F, 0x46, 0x10], 16),
+    ] {
+        let both = end.strict_sub(bytes.strict_mul(2));
+        for (rsi, table, calls) in [
+            (DATA, Table::Full, 0),
+            (DATA, Table::Empty, 2),
+            (both, Table::Full, 0),
+            (both.strict_add(1), Table::Full, 1),
+            (end.strict_sub(bytes), Table::Full, 0),
+            (end.strict_sub(1), Table::Full, 1),
+            (CODE + 0x100, Table::Full, 1),
+        ] {
+            let mut case = program(code, 0);
+            case.cpu.set_reg(Reg::Rsi, rsi);
+            let block = simplify(&lifted::<X64>(&case));
+            let mut loaded = Loaded::new(&engine, &head, &block, &case, table);
+            assert_eq!(compare("速い経路", &mut loaded, &block, &case, 2), (Code::Next, 2));
+            assert_eq!(loaded.store.data().calls, calls, "{bytes} {rsi:#x} {table:?}");
+        }
     }
 }
 

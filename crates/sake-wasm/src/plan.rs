@@ -95,7 +95,7 @@ pub(crate) fn inlined<M: Isa, I: Iterator<Item = Value>>(block: &Block<M>, main:
             !*placed
                 && match node {
                     Node::Const(_) => true,
-                    Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..) => *uses == 1,
+                    Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..) | Node::Packed(_) => *uses == 1,
                     Node::Input(_) | Node::Load(_) => false,
                 }
         })
@@ -125,7 +125,7 @@ pub(crate) fn repeats<M: Isa>(block: &Block<M>, next: Value) -> bool {
     match block.node(next) {
         Some(Node::Const(k)) => k == start,
         Some(Node::Select(_, a, b)) => !(other(a) && other(b)),
-        Some(Node::Input(_) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Wide(..)) | None => true,
+        Some(Node::Input(_) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Wide(..) | Node::Packed(_)) | None => true,
     }
 }
 
