@@ -180,6 +180,8 @@ void entry(void) {
     answer("window.gone", "get", GetWindowWord(tree[GONE], 0));
     SetLastError(MARK);
     answer("window.gone", "set", SetWindowWord(tree[GONE], 0, 1));
+    SetLastError(MARK);
+    answer("class.gone", "atom", GetClassLongA(tree[GONE], -32));
     put("wininfo: end\r\n");
     ExitProcess(42);
 }

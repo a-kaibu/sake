@@ -1,7 +1,7 @@
 /*
  * 見えるウィンドウの GetGUIThreadInfo・GetWindowInfo・GetLastActivePopup (user32)。
  * 活性・フォーカス・捕まえたマウス・カーソル (caret) の移り変わりごとに、スレッドの欄 (ハンドルは名前) と、活性の印のある GetWindowInfo の欄、
- * 持ち主と持たれるウィンドウの GetLastActivePopup を書く。木は guest/wintree.h の、top の子を left だけにしたもの。
+ * 持ち主と持たれるウィンドウの GetLastActivePopup を書く。木は guest/wintree.h の、top の子を無くしたもので、top を見せた後で left を作り直す。
  */
 #include "wintree.h"
 
@@ -62,10 +62,10 @@ static void state(const char *name) {
 }
 
 void entry(void) {
-    static const int extra[] = {INNER, SECOND, RIGHT, VEILED, GLASS};
+    static const int extra[] = {LEFT, INNER, SECOND, RIGHT, VEILED, GLASS};
     int i;
     plant();
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < 6; i++) {
         DestroyWindow(tree[extra[i]]);
         tree[extra[i]] = NULL;
     }
@@ -74,6 +74,8 @@ void entry(void) {
     state("hidden");
     ShowWindow(tree[TOP], 5);
     state("top_shown");
+    tree[LEFT] = planted(0, WS_CHILD | WS_VISIBLE, 10, 10, 60, 60, tree[TOP]);
+    state("left_made");
     SetFocus(tree[LEFT]);
     state("left_focus");
     SetCapture(tree[TOP]);

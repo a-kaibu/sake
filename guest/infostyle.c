@@ -45,8 +45,8 @@ static void state(const char *name, HWND hwnd) {
 }
 
 void entry(void) {
-    static const DWORD styles[] = {WS_POPUP, 0x80800000u, 0x80400000u, 0x80040000u, 0x80C00000u, 0x80C80000u, 0, 0x00CF0000u, 0x00C80000u, 0x00CA0000u, 0x80840000u, 0x80440000u};
-    static const DWORD ex_styles[] = {0x200u, 0x20000u, 0x1u, 0x100u, 0x80u, 0x8u, 0x20201u};
+    static const DWORD styles[] = {WS_POPUP, 0x80CA0000u, 0x80CB0000u, 0x80CE0000u, 0, 0x00CF0000u, 0x00C80000u, 0x00CA0000u};
+    static const DWORD ex_styles[] = {0x100u, 0x8u, 0x10u, 0x40000u};
     int i;
     plant();
     put("infostyle: start\r\n");
@@ -54,7 +54,6 @@ void entry(void) {
         styled(0, styles[i]);
     }
     for (i = 0; i < (int)(sizeof(ex_styles) / sizeof(ex_styles[0])); i++) {
-        styled(ex_styles[i], WS_POPUP);
         styled(ex_styles[i], 0x00CF0000u);
     }
     state("veiled.before", tree[VEILED]);

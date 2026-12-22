@@ -50,6 +50,7 @@ pub(super) fn create_struct(args: &[u32; 12]) -> Vec<u8> {
 pub(super) fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "CreateWindowExA";
+    super::msg::ensure_queue_in(ctx, at.thread)?;
     let [_, class_name, _, style, _, _, _, _, parent, _, instance, _] = args;
     if parent != 0 {
         // ゲストのクラスに無い名前: ダイアログの子に作る RichEdit (riched32 を読み込んだ後) と、子に作る STATIC・BUTTON。

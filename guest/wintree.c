@@ -65,7 +65,7 @@ static void ancestors(HWND hwnd, const char *of) {
 
 static BOOL CALLBACK visit(HWND hwnd, LPARAM data) {
     if (others_silent && named(hwnd)[0] == 'o') {
-        return 1;
+        return TRUE;
     }
     put("  visit ");
     put(named(hwnd));
@@ -78,7 +78,7 @@ static BOOL CALLBACK visit(HWND hwnd, LPARAM data) {
         DestroyWindow(victim);
         victim = NULL;
     }
-    return calls == stop_after ? 0 : 0x10;
+    return calls == stop_after ? 0 : others_silent ? TRUE : 0x10;
 }
 
 static void walked(const char *name, const char *of, BOOL got) {

@@ -355,17 +355,20 @@ fn set_class_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index, value): (u32, u32
 }
 
 /// # 契約
-/// - 拒む: GCL_HICON・GCL_STYLE・GCW_ATOM の他の番号、測っていない印のある様式、無いウィンドウは `Unsupported`
-/// - 後: クラスのアイコンか様式かアトム。最後のエラーは変えない @test(sake::guests infostyle::the_default_host_matches_windows) @test(the_delphiapp_scenario_translated_matches_windows) @test(sake::guests classstyle::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
+/// - 拒む: GCL_HICON・GCL_STYLE・GCW_ATOM の他の番号、測っていない印のある様式は `Unsupported`
+/// - 後: クラスのアイコンか様式かアトム。最後のエラーは変えない。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::guests infostyle::the_default_host_matches_windows) @test(the_delphiapp_scenario_translated_matches_windows) @test(sake::guests classstyle::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn get_class_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetClassLongA";
     let field = class_field(index).ok_or(unsupported(API, User32Case::OtherClassIndex))?;
-    let atom = class_of(ctx, API, hwnd)?;
+    let atom = match super::super::api::window_or_fail(ctx, hwnd, 0)? {
+        Ok(window) => window.atom,
+        Err(reply) => return Ok(reply),
+    };
     let class = ctx.dll().local.classes.get(&atom).ok_or(unsupported(API, User32Case::WindowWithoutClass))?;
     match field {
         ClassField::Icon => Ok(Reply::Return(class.icon)),

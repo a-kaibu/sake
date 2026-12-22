@@ -4,3 +4,5 @@ wininfo
 lastpopup
 dlgpoint
 guiinfo
+infostyle
+wintree
