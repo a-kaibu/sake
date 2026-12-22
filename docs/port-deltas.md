@@ -21,9 +21,9 @@
 - **疑似ハンドル全般**: membad では wait/semaphore/mutex/event/close で graceful (ERROR_INVALID_HANDLE)。
   上流の pseudo() 拒否は unreconciled — wait.rs 等では除去済みだが api.rs の pseudo 自体は残る。
   全呼び出し側の棚卸しが要る
-- **version.dll の縮め方**: membad fvsz 系列 — 写る木の長さは (size-4)/2 & !3、92 未満は INSUFFICIENT_BUFFER、
+- **version.dll の縮め方**: **深井戸と確定** (2026-02 の掃引): wLength の式 (min(len, (size-4)/2 を 4 倍へ)) と 92/96 の境界は確定したが、写る内容は節ごとの構造コピーで port の実装 (tree[0..shown]+印) も実機と合わない — 印は縮めた入れ物に書かれない。生データは upstream docs/measured/version.md。version.dll はユーザモードなので逆アセンブリが容易
   92-95 は INVALID_DATA、96+ は成功。上流は A 64 バイト以外 unsupported。port の実装 (fileversion.rs) が測定済みで完全
-- **version.dll の入れ物 AV**: fv.badbuf/vqv.badread — 読めない入れ物は +4 から触って access violation。
+- **version.dll の入れ物 AV**: fv.badbuf/vqv.badread — 読めない入れ物は +4 から触って access violation。 (上流には or_raise の機構がある — 測定プローブに SEH のハーネスが要る)
   上流は unsupported
 - **GetWindowRect の書けない出力先**: 上流は access violation と契約に書くが、membad の winrect.null/ro は
   ERROR_INVALID_WINDOW_HANDLE で FALSE (違反なし) — port の測定を優先した。upstream の desktopwin.golden と矛盾しないか要検証
