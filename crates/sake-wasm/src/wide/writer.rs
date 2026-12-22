@@ -427,6 +427,25 @@ impl<M: Target> Writer<'_, M> {
         Some(())
     }
 
+    /// import へ渡す番地。
+    ///
+    /// # 契約
+    /// - 前: `addr` は番地の i64 の局所変数 @caller
+    /// - 後: `addr` の値を積む命令。札を使わない CPU では、上の 8 ビットをビット 55 と同じにした値 (利用者の番地なら札を除いたもの。ビット 55 が 1 の番地は、どちらでも利用者の番地でない) @test(tagged_arm64_addresses_stay_in_the_block)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 局所変数の番号の確かさは呼ぶ側の責任
+    #[flux_rs::spec(fn(&mut Self, u32) -> ())]
+    fn bus_address(&mut self, addr: u32) {
+        self.op(Instruction::LocalGet(addr));
+        if M::TAGS {
+            for shift in [Instruction::I64Shl, Instruction::I64ShrS] {
+                self.op(Instruction::I64Const(8));
+                self.op(shift);
+            }
+        }
+    }
+
     /// 作用 `k` の読み出し。命令の前の状態は `before` (無ければ周の入口)、その命令は `index` 番目。
     ///
     /// # 契約
@@ -440,7 +459,7 @@ impl<M: Target> Writer<'_, M> {
         let addr = self.local(addr);
         let access = fast::Access::Load(read);
         fast::open(&mut self.code, access, addr);
-        self.op(Instruction::LocalGet(addr));
+        self.bus_address(addr);
         self.op(Instruction::I32Const(access.bytes().cast_signed()));
         self.op(Instruction::Call(LOAD));
         self.leave_if(before, index);
@@ -489,7 +508,7 @@ impl<M: Target> Writer<'_, M> {
             }
             fast::Access::Load(_) => {}
         }
-        self.op(Instruction::LocalGet(addr));
+        self.bus_address(addr);
         self.op(Instruction::I32Const(access.bytes().cast_signed()));
         self.op(Instruction::Call(STORE));
         self.op(Instruction::LocalTee(STATUS));

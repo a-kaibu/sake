@@ -30,6 +30,7 @@ impl Target for Arm64 {
     type Outs = FilterMap<Zip<<Input as Entry>::All, Repeat<State>>, fn((Input, State)) -> Option<(Input, Value)>>;
     const WORDS: u32 = V;
     const SLOTS: u32 = V + 2 * 32;
+    const TAGS: bool = true;
 
     ///
     /// 篩型で絞らない: 欄の番号の表の値
