@@ -18,13 +18,17 @@
 //! - 毎朝の run (nightly.yml) は ci.yml を全件で走らせ、試験と証明の表を作り直し、どれが落ちても Issue にする。変異試験は
 //!   その後に、枠の半分より少ない数ずつ走らせる (同時に全てを出すと、PR の検査と表が何十分も待つ)。
 //! - Flux は、変えていないソースの篩型を信じて (`-Finclude-trusted`) 使う。外すだけでは、変えたソースが他の crate の項目を使うと
-//!   誤りになる。
+//!   誤りになる。build.rs が作る表の static は信じるとしても検査するので (75 秒)、表を作るソースを変えたときと毎朝だけ集まりに入れる。
+//! - Flux の道具は、main の run のジョブ flux-tool が、キャッシュに無いときだけ作って残す。main の push は flux を走らせないので、flux が
+//!   残す形では、消された後の全ての PR が毎朝の run までソースから作っていた (約 3 分半)。
 //! - 性能のゲートと体験版は、その基準・台本・測る仕掛けを変えた PR と毎朝だけ走らせる (こた 2026-12-22「もっと！ドラスティックに」。
 //!   どちらも 6〜9 分かかり、製品を変えた全ての PR で走らせていた)。
+//! - Windows の sake の実ホストは、main の run が動かさないときも作って途中結果に残す (手元の Linux で、一から 94 秒が変えた所だけの 8 秒になる)。
 //! - 選び方の自己試験 (test_affected.py・test_build_cache.py) を CI が走らせる。
 //! - Windows でだけ作られる製品のコードは sake-host-native にだけ置く: sake の実ホストを Windows で動かすのは、この crate
 //!   (affected.py の `HOST`) を変えたときと毎朝だけ。
 
+use crate::scope::FLUX_SH;
 use crate::{Repo, Report, Rule};
 
 const CI: &str = ".github/workflows/ci.yml";
@@ -45,7 +49,7 @@ const SELECTING: [(&str, &str, &str, &str); 5] = [
 const KEPT: [&str; 4] = ["lint", "clippy", "test", "windows"];
 /// 性能のゲートと体験版を走らせる変更 (製品のソースは入らない)。
 const RARE: [&str; 2] = [
-    "        \"trials\": matches(change, r\"^(?:docs/(?:trials\\.tsv|trial-installs\\.tsv|kikizake\\.rev)$|scripts/ci/(?:trial|kikizake|sokoban|test_(?:trial|kikizake|sokoban)))\"),\n",
+    "        \"trials\": matches(change, r\"^(?:docs/(?:trials\\.tsv|trial-installs\\.tsv|trial-stages\\.tsv|kikizake\\.rev)$|docs/trial-scenes/|scripts/ci/(?:trial|kikizake|sokoban|test_(?:trial|kikizake|sokoban)))\"),\n",
     "        \"bench\": matches(change, r\"^(?:node/bench|crates/sake-(?:bench|census)/|docs/(?:bench|memory-budget)\\.json|scripts/ci/bench)\"),\n",
 ];
 /// 途中結果を残す段は main の run だけ (PR が残すと、他の PR から見えないものが置き場を埋める)。
@@ -66,6 +70,17 @@ const SEEN: &str = "    seen = {path: now if path in moved else before[path][0] 
 const ANSWER: &str = "          python3 -B scripts/ci/affected.py jobs \"$CHECK_BASE\" > jobs.txt\n";
 /// Flux が、変えていないソースの篩型を信じる旗。
 const TRUSTED: &str = "[f\"-Finclude-trusted=glob:{path}\" for path in trusted]";
+/// build.rs の作る表は、作るソースを変えたときだけ検査する。
+const TABLES: &str = "    tables = [\"target/**\"] if any(GENERATOR.match(path) for path in files) else []\n";
+const TRUSTED_SOURCES: &str = "    trusted = [*rest(change.root / \"crates\")]\n";
+/// Flux の道具のキャッシュの鍵。
+const TOOL_KEY: &str = "          key: ${{ steps.tool.outputs.key }}\n";
+/// `cargo flux` は、戻したキャッシュの中の実行ファイルを使う。
+const TOOL_PATH: &str = "scripts/ci/flux-tool.sh\nsysroot=\"${FLUX_HOME:-$HOME/.flux}/sysroot\"\n";
+const TOOL_BIN: &str = "\nexport PATH=\"$sysroot/bin:$PATH\"\n";
+/// Windows の sake の実ホストは main の run がいつも作り、PR はその途中結果から変えた所だけを作り直す。
+const HOSTED: &str = "    if [ -z \"$hosted\" ] && [ \"${GITHUB_REF:-}\" != refs/heads/main ]; then return 0; fi\n    export CARGO_PROFILE_RELEASE_LTO=off\n";
+const WINDOWS_SH: &str = "scripts/ci/windows.sh";
 /// 選び方の自己試験の段。
 const SELF_TESTS: &str = "        run: python3 -B scripts/ci/test_affected.py && python3 -B scripts/ci/test_build_cache.py\n";
 /// 毎朝 5:43 JST (日曜は週次)。
@@ -167,6 +182,23 @@ pub fn changed_only(repo: &Repo, report: &mut Report) {
     if !repo.text(AFFECTED).contains(TRUSTED) {
         report.add(AFFECTED, 1, "Flux が変えていないソースの篩型を信じない (他の crate の項目を使う変更が誤りになる)");
     }
+    if [TABLES, TRUSTED_SOURCES].iter().any(|line| !repo.text(AFFECTED).contains(line)) {
+        report.add(AFFECTED, 1, "build.rs の作る表を、作るソースを変えていない PR でも Flux で検査する (毎朝の run が全てを検査する)");
+    }
+    let make = "      - if: steps.kept.outputs.cache-hit != 'true'\n        run: scripts/ci/flux-tool.sh\n";
+    let keep = "      - if: steps.kept.outputs.cache-hit != 'true'\n        uses: actions/cache/save@";
+    if !in_order(job(ci, "flux-tool"), &["github.ref == 'refs/heads/main'\n", "uses: actions/cache/restore@", TOOL_KEY, "          lookup-only: true\n", make, keep, TOOL_KEY]) {
+        report.add(CI, 1, "main の run の flux-tool が、キャッシュに無い Flux を作って残していない (PR の flux が毎回ソースから作る)");
+    }
+    if !in_order(job(ci, "flux"), &["uses: actions/cache/restore@", TOOL_KEY, "run: scripts/ci/flux.sh\n"]) {
+        report.add(CI, 1, "flux が、flux-tool の残した Flux を戻していない (毎回ソースから作る)");
+    }
+    if !in_order(repo.text(FLUX_SH), &[TOOL_PATH, TOOL_BIN, "\nRUSTFLAGS=\"-L $lib\" cargo flux "]) {
+        report.add(FLUX_SH, 1, "cargo flux を、flux-tool の残した ~/.flux の中から見つけない (~/.cargo/bin の写しはキャッシュに無く、PR の flux が全て落ちる)");
+    }
+    if !repo.text(WINDOWS_SH).contains(HOSTED) {
+        report.add(WINDOWS_SH, 1, "main の run が sake の実ホストの途中結果を残さないか、crate の中の LTO をする (実ホストを変えた PR が 3〜6 分かけて一から作る)");
+    }
     if RARE.iter().any(|line| !repo.text(AFFECTED).contains(line)) {
         report.add(AFFECTED, 1, "性能のゲートと体験版を、その基準・台本・測る仕掛けを変えたときだけに限っていない (製品の変更の影響は毎朝の run が確かめる)");
     }
@@ -213,9 +245,16 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.edit(CI, |text| text.replace("      flux: ${{ steps.jobs.outputs.flux }}\n", "")),
         |repo| repo.edit(AFFECTED, |text| text.replace("        \"kani\": ", "        \"proofs\": ")),
         |repo| repo.edit(AFFECTED, |text| text.replace(&format!(" + {TRUSTED}"), "")),
+        |repo| repo.edit(AFFECTED, |text| text.replace(TRUSTED_SOURCES, "    trusted = [*rest(change.root / \"crates\"), \"target/**\"]\n")),
+        |repo| repo.edit(AFFECTED, |text| text.replace(TABLES, "    tables = [\"target/**\"]\n")),
+        |repo| in_job(repo, "flux-tool", "uses: actions/cache/save@", "uses: actions/cache/restore@"),
+        |repo| repo.edit(FLUX_SH, |text| text.replace(TOOL_BIN, "\n")),
+        |repo| in_job(repo, "flux", TOOL_KEY, "          key: flux-tool\n"),
         |repo| in_job(repo, "test", "run: scripts/ci/check-base.sh", "run: true"),
         |repo| in_job(repo, "flux", "          fetch-depth: 0\n", ""),
-        |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("affected.py windows", "affected.py jobs")),
+        |repo| repo.edit(WINDOWS_SH, |text| text.replace("affected.py windows", "affected.py jobs")),
+        |repo| repo.edit(WINDOWS_SH, |text| text.replace(" && [ \"${GITHUB_REF:-}\" != refs/heads/main ]", "")),
+        |repo| repo.edit(WINDOWS_SH, |text| text.replace("    export CARGO_PROFILE_RELEASE_LTO=off\n", "")),
         |repo| repo.edit("scripts/ci/kani.py", |text| text.replace("affected.select_proofs(", "all_proofs(")),
         |repo| in_job(repo, "lint", " -B scripts/ci/build_cache.py fresh", " --version"),
         |repo| in_job(repo, "test", TRIMMED, " --version\n"),
