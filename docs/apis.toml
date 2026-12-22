@@ -292,6 +292,20 @@ verified = ["machinfo.golden: memory.bad, memory"]
 
 [[api]]
 module = "kernel32"
+name = "InterlockedCompareExchange"
+contract = "32 ビットの前の値が比べる値と同じなら新しい値を書き、違えば書き換えず、どちらも前の値を返す。4 の倍数でない番地も同じ。書けなければ、比べて違うときも書くアクセス違反の例外。最後のエラーは変えない。"
+unsupported = []
+verified = ["intercmp.golden: compare.equal, compare.different, compare.negative, compare.odd"]
+
+[[api]]
+module = "kernel32"
+name = "InterlockedExchangeAdd"
+contract = "32 ビットの値に足し (回る)、前の値を返す。4 の倍数でない番地も同じ。書けなければ書くアクセス違反の例外 (読めない番地でも)。最後のエラーは変えない。"
+unsupported = []
+verified = ["intercmp.golden: add, add.negative, add.wrap, add.around, add.odd"]
+
+[[api]]
+module = "kernel32"
 name = "InterlockedFlushSList"
 contract = "リストを空にして前の先頭の項目 (空なら NULL) を返す。最後のエラーは変えない。読み書きできなければアクセス違反の例外。"
 unsupported = []
@@ -1333,9 +1347,9 @@ verified = ["monitors.golden: enum.plain, enum.stop, enum.clip.inside, enum.clip
 [[api]]
 module = "user32"
 name = "EnumDisplaySettingsA"
-contract = "今の設定は 1024x768・32 ビット・64 Hz、番号の順の設定は 13 の大きさ (640x480 から 1920x1080) を 32・16・8 ビットの順に並べた 39 個。今の設定は DEVMODEA の dmSize (124)・dmDriverExtra (0)・dmFields (0x207C00A0) と、dmPosition から dmDisplayFixedOutput まで (0)、dmBitsPerPel から dmDisplayFrequency までを書いて TRUE。番号の順の設定は dmFields 0x7C0080 で同じ欄を書いて TRUE。番号 39 からは何も書かずに FALSE (最後のエラーは変えない)。書けなければ access violation。"
-unsupported = ["User32Case::DeviceName"]
-verified = ["screen.golden: current, mode, mode.end"]
+contract = "装置名は NULL か、大文字と小文字を区別しない \\\\.\\DISPLAY1 (答えは同じ)。他の名前は何も書かずに FALSE。登録の設定 (ENUM_REGISTRY_SETTINGS) は今の設定と同じ。今の設定は 1024x768・32 ビット・64 Hz、番号の順の設定は 13 の大きさ (640x480 から 1920x1080) を 32・16・8 ビットの順に並べた 39 個。今の設定は DEVMODEA の dmSize (124)・dmDriverExtra (0)・dmFields (0x207C00A0) と、dmPosition から dmDisplayFixedOutput まで (0)、dmBitsPerPel から dmDisplayFrequency までを書いて TRUE。番号の順の設定は dmFields 0x7C0080 で同じ欄を書いて TRUE。番号 39 からは何も書かずに FALSE (最後のエラーは変えない)。書けなければ access violation。"
+unsupported = ["User32Case::UnreadableName"]
+verified = ["screen.golden: current, mode, mode.end", "screendev.golden: (全ての行)"]
 
 [[api]]
 module = "gdi32"
@@ -2486,8 +2500,8 @@ verified = ["delphiapp.golden: sysmenu.ok, sysmenu.again, sysmenu.items", "sysme
 module = "user32"
 name = "GetSystemMetrics"
 contract = "Windows 実機の CI の画面 (96 DPI、1024x768) で測った値 (guest/metrics.golden から build.rs が作る表): -0x100 から 0x2710 の番号ごとの値と最後のエラー。0x00-0x60・0x1000・0x1800・0x2000-0x2006 は最後のエラーを変えず (SM_MEDIACENTER 0x57 は ERROR_FILE_NOT_FOUND)、-0x100 から -1・0x61-0x17FF (0x1000 の他)・0x1801-0x1FFF・0x2007-0x2710 は 0 と ERROR_INVALID_PARAMETER。プロセスで最初の呼び出しと、プロセスで最初の SM_CXSIZE (と一度だけの準備を共にする番号) は最後のエラーを 0 にする (スレッドごとではない)。正の容量で戻る LoadStringW の後は、GetSystemMetrics に限って、最初の SM_CYCAPTION と最初の SM_CXSIZE の準備に実測を適用する。未測定の履歴や他の共有 API へは広げない。"
-unsupported = ["User32Case::IndexOutsideMeasured", "User32Case::VaryingIndex", "User32Case::FirstCallUnmeasuredIndex", "User32Case::FirstCallAfterUnmeasured", "User32Case::SharedSetupOrUnmeasured", "User32Case::SharedSetupIndexAfterUnmeasured", "User32Case::LastErrorSetupIndex"]
-verified = ["frame.golden: metric.cxscreen, metric.cyscreen, metric.cxscreen.again, metric.cxvscroll, metric.cyborder, metric.cxborder, metric.cycaption, metric.cxfixedframe, metric.cyfixedframe, metric.cxicon, metric.cyicon, metric.cxcursor, metric.cycursor, metric.cymenu, metric.cxmin, metric.cymin, metric.cxframe, metric.cyframe, metric.cxmintrack, metric.cymintrack, metric.cxedge, metric.cyedge, metric.cxmaxtrack, metric.cymaxtrack, metric.cxmaximized, metric.cymaximized, metric.cxpaddedborder, metric.outside, metric.negative", "metrics.golden: metric.0x0000004a, metric.0x0000002a, metric.0x0000001e, metric.0x00000057, metric.0x00001001", "metricfirst.golden: first.error, size.error"]
+unsupported = ["User32Case::IndexOutsideMeasured", "User32Case::VaryingIndex", "User32Case::FirstCallUnmeasuredIndex", "User32Case::FirstCallAfterUnmeasured", "User32Case::SharedSetupOrUnmeasured", "User32Case::SharedSetupIndexAfterUnmeasured"]
+verified = ["frame.golden: metric.cxscreen, metric.cyscreen, metric.cxscreen.again, metric.cxvscroll, metric.cyborder, metric.cxborder, metric.cycaption, metric.cxfixedframe, metric.cyfixedframe, metric.cxicon, metric.cyicon, metric.cxcursor, metric.cycursor, metric.cymenu, metric.cxmin, metric.cymin, metric.cxframe, metric.cyframe, metric.cxmintrack, metric.cymintrack, metric.cxedge, metric.cyedge, metric.cxmaxtrack, metric.cymaxtrack, metric.cxmaximized, metric.cymaximized, metric.cxpaddedborder, metric.outside, metric.negative", "metrics.golden: metric.0x0000004a, metric.0x0000002a, metric.0x0000001e, metric.0x00000057, metric.0x00001001", "metricfirst.golden: first.error, size.error", "oncemetricall.golden: (全ての行)"]
 
 [[api]]
 module = "kernel32"

@@ -2,7 +2,8 @@
  * GetSystemMetrics の、プロセスで最初の呼び出しの番号ごとの縦断シナリオ (体験版 35b2 は SM_XVIRTUALSCREEN から呼ぶ)。
  *
  * 番号ごとに自分をもう一つ起こす。子は user32 の他の関数を呼ばずに、最後のエラーを 1234 にしてその番号を二度、続けて
- * SM_CXSIZE を呼び、それぞれの後の最後のエラーを終了コードに詰める (0 なら 0、1234 のままなら 1、他は 2)。
+ * SM_MIDEASTENABLED と SM_CXSIZE を呼び、それぞれの後の最後のエラーを終了コードに詰める (0 なら 0、1234 のままなら 1、他は 2)。
+ * 値が実行ごとに変わる 0x5D は呼ばない。
  */
 #include "out.h"
 
@@ -26,7 +27,7 @@ IMPORT BOOL WINAPI CreateProcessA(const char *image, char *command, void *proces
 IMPORT BOOL WINAPI GetExitCodeProcess(HANDLE process, DWORD *code);
 
 #define MARK 1234u
-#define MARKER 0x100u
+#define MARKER 0x1000u
 
 static DWORD after(int index) {
     DWORD error;
@@ -39,8 +40,9 @@ static DWORD after(int index) {
 static void child(int index) {
     DWORD first = after(index);
     DWORD again = after(index);
+    DWORD clean = after(0x4A);
     DWORD size = after(0x1E);
-    ExitProcess(MARKER | first << 4 | again << 2 | size);
+    ExitProcess(MARKER | first << 6 | again << 4 | clean << 2 | size);
 }
 
 static DWORD run(int index) {
@@ -87,13 +89,18 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("oncemetricall: start\r\n");
     for (index = -1; index <= 0x61; index++) {
+        if (index == 0x5D) {
+            continue;
+        }
         put("first ");
         put_hex((DWORD)index);
         line("", run(index));
     }
-    put("first ");
-    put_hex(0x1000);
-    line("", run(0x1000));
+    for (index = 0x1000; index <= 0x2005; index += index == 0x1000 ? 0x1000 : 1) {
+        put("first ");
+        put_hex((DWORD)index);
+        line("", run(index));
+    }
     put("oncemetricall: end\r\n");
     ExitProcess(42);
 }

@@ -167,8 +167,6 @@ const SM_CXSCREEN: i32 = 0;
 /// 題名と幅の要求番号。生成表の SM_CYCAPTION は番号ではなく実測した高さ。
 const CAPTION_INDEX: i32 = 4;
 const SM_CXSIZE: i32 = 0x1E;
-/// マウスがあるか (プロセスで最初の呼び出しの準備を済ませる、guest/oncemouse.golden)。
-const SM_MOUSEPRESENT: i32 = 19;
 
 /// 番号が、一度だけの準備 ([`ONCE_TRIGGERS`]) を共にするか。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -278,13 +276,16 @@ impl MetricsOnce {
 
     /// 最初の SM_CXSCREEN は一般の準備だけを済ませる。W の後の SM_CYCAPTION は幅の観測を残す。
     /// # 契約
-    /// - 前: 通る GetSystemMetrics の番号と幅の準備を消費するか
-    /// - 後: 一般と消費する幅の準備を済ませる。後続の W の観測範囲を広げない
+    /// - 前: 通る GetSystemMetrics の番号と、一般と幅の準備を消費するか
+    /// - 後: 準備を残す最初の呼び出し ([`FirstCall::Leaves`]) なら何も変えない。他は一般と消費する幅の準備を済ませる。後続の W の観測範囲を広げない
     /// - 変える: self
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&mut Self, i32, bool))]
-    fn finish_metric(&mut self, index: i32, sized: bool) {
+    #[flux_rs::spec(fn(&mut Self, i32, bool, bool))]
+    fn finish_metric(&mut self, index: i32, called: bool, sized: bool) {
+        if !called && !sized && self.called.awaiting() {
+            return;
+        }
         let seed = self.called == History::Pending && index == SM_CXSCREEN;
         let caption_after_wide = self.sized == History::WidePending && index == CAPTION_INDEX;
         if !sized && !seed && !caption_after_wide {
@@ -422,7 +423,7 @@ pub fn min_max(insets: Insets) -> Vec<u8> {
 }
 
 /// # 契約
-/// - 拒む: 測った範囲の外の番号、最後のエラーを 0 以外へ変える番号の一度だけの準備、プロセスで最初の呼び出しが測っていない番号か測っていない user32 の関数の後、一度だけの準備がまだなのに準備を共にするか測っていない番号は `End`
+/// - 拒む: 測った範囲の外の番号、プロセスで最初の呼び出しが測っていない番号か測っていない user32 の関数の後、一度だけの準備がまだなのに準備を共にするか測っていない番号は `End`
 /// - 後: 測った値を返す。最後のエラーはプロセスで最初の呼び出しとプロセスで最初の SM_CXSIZE (と準備を共にする番号) なら 0、他は番号の測った通り (多くは変えない、0x61-0x17FF・0x1801-0x1FFF・0x2007-0x2710・-0x100 から -1 は ERROR_INVALID_PARAMETER、SM_MEDIACENTER は ERROR_FILE_NOT_FOUND) @test(the_metrics_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 準備を済ませた後で最後のエラーを書く途中で止まる
@@ -443,13 +444,41 @@ fn get_system_metrics(ctx: &mut Ctx<'_, '_, User>, (index,): (u32,)) -> Result<R
     let (called, sized) = metric_preparation(ctx.dll().local.metrics, index, role(index))?;
     let error = match (called || sized, metric.error) {
         (true, None | Some(WinError::SUCCESS)) => Some(WinError::SUCCESS),
-        (true, Some(_)) => return Err(unsupported(API, User32Case::LastErrorSetupIndex)),
-        (false, error) => error,
+        (_, error) => error,
     };
-    ctx.dll_mut().local.metrics.finish_metric(index, sized);
+    ctx.dll_mut().local.metrics.finish_metric(index, called, sized);
     match error {
         Some(error) => ctx.fail(error, value),
         None => Ok(Reply::Return(value)),
+    }
+}
+
+/// プロセスで最初の呼び出しの番号が、一般の準備を済ませるか。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum FirstCall {
+    /// 済ませる (最後のエラーは 0。番号が自分のエラーを持てばそのエラー)。
+    Prepares,
+    /// 済ませずに残す (番号の答えだけを返す)。
+    Leaves,
+    /// 測っていない番号。
+    Unmeasured,
+}
+
+/// 番号 `index` のプロセスで最初の呼び出し (guest/oncemetricall.golden)。
+///
+/// # 契約
+/// - 後: [`FIRST_PREPARES`] にあれば `Prepares`、[`FIRST_LEAVES`] (0x5A と SM_SHUTTINGDOWN) にあれば `Leaves`、他は `Unmeasured` @test(sake::guests oncemetricall::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(i32) -> FirstCall)]
+fn first_call(index: i32) -> FirstCall {
+    let within = |spans: &[(i32, i32)]| spans.iter().any(|&(first, last)| first <= index && index <= last);
+    if within(&FIRST_PREPARES) {
+        FirstCall::Prepares
+    } else if within(&FIRST_LEAVES) {
+        FirstCall::Leaves
+    } else {
+        FirstCall::Unmeasured
     }
 }
 
@@ -465,10 +494,13 @@ fn get_system_metrics(ctx: &mut Ctx<'_, '_, User>, (index,): (u32,)) -> Result<R
 fn metric_preparation(once: MetricsOnce, index: i32, role: Role) -> Result<(bool, bool), End> {
     const API: &str = "GetSystemMetrics";
     let called = match once.called {
-        // 0・SM_CXSIZE・SM_MIDEASTENABLED は従来の実測、SM_MOUSEPRESENT は guest/oncemouse.golden。題名は空の前置きか W だけで測った。
-        History::Pending | History::SharedPending if matches!(index, SM_CXSCREEN | SM_CXSIZE | SM_MOUSEPRESENT | 0x4A) => true,
-        History::Pending | History::WidePending if index == CAPTION_INDEX => true,
-        History::Pending | History::SharedPending => return Err(unsupported(API, User32Case::FirstCallUnmeasuredIndex)),
+        // W 経由では題名だけを測った。
+        History::WidePending if index == CAPTION_INDEX => true,
+        History::Pending | History::SharedPending => match first_call(index) {
+            FirstCall::Prepares => true,
+            FirstCall::Leaves => false,
+            FirstCall::Unmeasured => return Err(unsupported(API, User32Case::FirstCallUnmeasuredIndex)),
+        },
         History::WidePending | History::Unknown => return Err(unsupported(API, User32Case::FirstCallAfterUnmeasured)),
         History::Done => false,
     };

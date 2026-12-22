@@ -129,7 +129,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     let guest = root.join("guest");
     let metrics = guest.join("metrics.golden");
     let first = guest.join("metricfirst.golden");
-    let table = indexed::metrics(&fs::read_to_string(&metrics)?, &fs::read_to_string(&first)?).map_err(|error| format!("{}: {error}", metrics.display()))?;
+    let every = guest.join("oncemetricall.golden");
+    let table = indexed::metrics(&fs::read_to_string(&metrics)?, &fs::read_to_string(&first)?, &fs::read_to_string(&every)?).map_err(|error| format!("{}: {error}", metrics.display()))?;
     fs::write(out.join("metrics_table.rs"), literal::readable(&table))?;
     let devcaps = guest.join("devcaps.golden");
     let dibcaps = guest.join("dibcaps.golden");

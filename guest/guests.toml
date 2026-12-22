@@ -2501,3 +2501,8 @@ golden = true
 name = "oncemetricall"
 about = "プロセスで最初の GetSystemMetrics の番号ごとの最後のエラーのゲスト (`guest/oncemetricall.c`、体験版 35b2)。"
 golden = true
+
+[[guest]]
+name = "screendev"
+about = "装置名を渡す画面の設定と登録の設定 (EnumDisplaySettingsA) のゲスト (`guest/screendev.c`、体験版 35b2 の Unity)。"
+golden = true

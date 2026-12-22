@@ -2,12 +2,13 @@
 //!
 //! 今の設定は 1024x768 の 32 ビット、64 Hz。番号の順の設定は 13 の大きさを 32・16・8 ビットの順に
 //! 並べた 39 個 (guest/screen.golden の Windows 実機)。SDL 1.2 の DIB_VideoInit は今の設定と、番号の順の
-//! 全ての設定を読む。
+//! 全ての設定を読む。装置名は画面の装置の名前だけが通り、登録の設定は今の設定と同じ (guest/screendev.golden)。
 
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
+use super::adapters::{ADAPTER_NAME, NAME_LIMIT};
 use super::input::SCREEN;
 use crate::end::End;
 use crate::guest::Va;
@@ -21,6 +22,8 @@ pub static APIS: [Api; 1] = [
 
 /// ENUM_CURRENT_SETTINGS。
 const ENUM_CURRENT_SETTINGS: u32 = 0xFFFF_FFFF;
+/// ENUM_REGISTRY_SETTINGS (今の設定と同じ)。
+const ENUM_REGISTRY_SETTINGS: u32 = 0xFFFF_FFFE;
 /// Windows が書く dmSize (DEVMODEA の dmICMMethod より前の大きさ)。
 const DEVMODE_SIZE: u32 = 124;
 /// DEVMODEA の dmSize・dmPosition・dmBitsPerPel の位置。
@@ -71,8 +74,8 @@ fn mode(index: u32) -> Option<(u32, (u32, u32))> {
 }
 
 /// # 契約
-/// - 拒む: NULL 以外の装置名なら `End`
-/// - 後: 今の設定 (ENUM_CURRENT_SETTINGS) なら DEVMODEA の dmSize (124)・dmDriverExtra (0)・dmFields と、dmPosition (0, 0)・dmDisplayOrientation (0)・dmDisplayFixedOutput (0)、dmBitsPerPel から dmDisplayFrequency まで (32 ビット、1024x768、64 Hz) を書いて TRUE。39 個の番号の順の設定は dmSize・dmDriverExtra・dmFields と、dmPosition から dmDisplayFixedOutput まで (0)、dmBitsPerPel から dmDisplayFrequency までを書いて TRUE。その後の番号は何も書かずに FALSE (最後のエラーは変えない)。書けなければ access violation
+/// - 拒む: 読めない装置名なら `End`
+/// - 後: 画面の装置 (NULL か、大文字と小文字を区別しない `\\.\DISPLAY1`) でない装置名は何も書かずに FALSE。今の設定 (ENUM_CURRENT_SETTINGS) と登録の設定 (ENUM_REGISTRY_SETTINGS) なら DEVMODEA の dmSize (124)・dmDriverExtra (0)・dmFields と、dmPosition (0, 0)・dmDisplayOrientation (0)・dmDisplayFixedOutput (0)、dmBitsPerPel から dmDisplayFrequency まで (32 ビット、1024x768、64 Hz) を書いて TRUE。39 個の番号の順の設定は dmSize・dmDriverExtra・dmFields と、dmPosition から dmDisplayFixedOutput まで (0)、dmBitsPerPel から dmDisplayFrequency までを書いて TRUE。その後の番号は何も書かずに FALSE (最後のエラーは変えない)。書けなければ access violation
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -82,9 +85,12 @@ fn enum_display_settings_a(ctx: &mut Ctx<'_, '_, User>, (device, index, devmode)
     let at = ctx.at();
     const API: &str = "EnumDisplaySettingsA";
     if device != 0 {
-        return Err(unsupported(API, User32Case::DeviceName));
+        let name = abi::read_c_string(ctx.process(), ctx.env(), Va::new(device), NAME_LIMIT).or_unsupported(API, User32Case::UnreadableName)?;
+        if !name.is_some_and(|name| name.eq_ignore_ascii_case(ADAPTER_NAME)) {
+            return Ok(Reply::Return(FALSE));
+        }
     }
-    let (fields, bits, (width, height)) = if index == ENUM_CURRENT_SETTINGS {
+    let (fields, bits, (width, height)) = if matches!(index, ENUM_CURRENT_SETTINGS | ENUM_REGISTRY_SETTINGS) {
         (CURRENT_FIELDS, BITS, (SCREEN.x.cast_unsigned(), SCREEN.y.cast_unsigned()))
     } else {
         match mode(index) {

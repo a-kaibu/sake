@@ -353,3 +353,4 @@ memory_status_clamps	1	GlobalMemoryStatus の量の切り詰め (clamped)。全 
 logical_processor_entries	20	GetLogicalProcessorInformation の全ての項目 (entry・laid)。コアのマスクが重ならずに全ての CPU を覆う
 suspend_limit	1	SuspendThread の停止の数の上限 (below_limit)。全 u32 の数
 context_part_ranges	1	GetThreadContext の旗ごとの欄の範囲 (part)。全 u32 の旗の組
+interlocked_values	1	不可分の操作の書く値 (increased・decreased・compared)。全 u32 の前の値・新しい値・比べる値

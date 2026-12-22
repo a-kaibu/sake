@@ -2117,3 +2117,9 @@ apis = ["kernel32!GetThreadContext"]
 clauses = []
 kani = "context_part_ranges"
 domain = "旗ごとの書く範囲。レジスタの値は guest/suspend.c の縦断試験"
+
+[[check]]
+apis = ["kernel32!InterlockedIncrement", "kernel32!InterlockedDecrement", "kernel32!InterlockedExchange", "kernel32!InterlockedExchangeAdd", "kernel32!InterlockedCompareExchange"]
+clauses = []
+kani = "interlocked_values"
+domain = "書く値。ゲストのメモリの読み書きと例外は guest/intercmp.c・guest/krkrboot.c の縦断試験"

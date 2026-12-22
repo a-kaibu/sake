@@ -28,9 +28,9 @@ const SIZE: u32 = 424;
 /// cb の後の欄の大きさ。
 const BODY: usize = 420;
 /// 画面の出る装置の名前。
-const ADAPTER_NAME: &[u8] = br"\\.\DISPLAY1";
+pub(super) const ADAPTER_NAME: &[u8] = br"\\.\DISPLAY1";
 /// 装置の名前の引数を読む上限 (これより長い名前の装置は無い)。
-const NAME_LIMIT: usize = 32;
+pub(super) const NAME_LIMIT: usize = 32;
 
 /// DISPLAY_DEVICEA の中身 (どの文字列も欄に終わりの 0 を含めて収まる)。
 struct Device {
