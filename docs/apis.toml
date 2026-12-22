@@ -10461,6 +10461,7 @@ name = "IWICBitmap::Lock"
 contract = "出力先の NULL と読み書きの旗の無い語は E_INVALIDARG、矩形は CopyPixels と同じ規則、書く据え付けか書こうとする据え付けがあれば WINCODEC_ERR_ALREADYLOCKED。他は据え付けの物を書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicwrap::the_default_host_matches_windows) @kani(wic_locks_exclude_writers)"
 unsupported = [
     "WindowscodecsCase::NotWicObject",
+    "WindowscodecsCase::ChangedSource",
 ]
 verified = ["wicbitmap.golden: bw.byte, bw.bit, bw.end, first, then"]
 
@@ -10470,6 +10471,7 @@ name = "IWICBitmap::SetPalette"
 contract = "NULL は E_INVALIDARG。他はパレットの写しを持って S_OK (据え付けの間でもよい) @test(sake::guests wicpalette::the_default_host_matches_windows) @test(sake::guests wicwrap::the_default_host_matches_windows)"
 unsupported = [
     "WindowscodecsCase::NotWicObject",
+    "WindowscodecsCase::ChangedSource",
 ]
 verified = ["wicwrap.golden: set, count"]
 
@@ -10479,6 +10481,7 @@ name = "IWICBitmap::SetResolution"
 contract = "どの値でも横と縦の解像度にして S_OK (据え付けの間でもよい) @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicwrap::the_default_host_matches_windows)"
 unsupported = [
     "WindowscodecsCase::NotWicObject",
+    "WindowscodecsCase::ChangedSource",
 ]
 verified = ["wicbitmap.golden: resolution.set, resolution.negative"]
 
@@ -10495,7 +10498,7 @@ verified = ["wicconvert.golden: clip, clip.null.source, clip.null.rect, clip.out
 [[api]]
 module = "windowscodecs"
 name = "IWICBitmapFlipRotator::Initialize"
-contract = "初期化した後は WINCODEC_ERR_WRONGSTATE、源の NULL は E_INVALIDARG。他は源の参照を持って S_OK @test(sake::guests wicconvert::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows)"
+contract = "初期化した後は WINCODEC_ERR_WRONGSTATE、源の NULL は E_INVALIDARG、初期化していない源はその源の答え (切り抜きの他は、その源の参照を一つ持つ。もう一度初期化でき、そのとき古い参照は減らさない)。他は源の参照を持って S_OK @test(sake::guests wicconvert::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows) @test(sake::guests wicscaler::the_default_host_matches_windows)"
 unsupported = [
     "WindowscodecsCase::NotWicObject",
     "WindowscodecsCase::ForeignSource",
@@ -10540,30 +10543,45 @@ verified = ["wicbitmap.golden: stride, value"]
 
 [[api]]
 module = "windowscodecs"
+name = "IWICBitmapScaler::Initialize"
+contract = "源の NULL は E_INVALIDARG、初期化していない源はその源の答え (大きさの変換なら WINCODEC_ERR_COMPONENTNOTFOUND)、0 の大きさは E_INVALIDARG、初期化した後は WINCODEC_ERR_WRONGSTATE、大きすぎれば桁あふれ、パレットの無い索引の源は WINCODEC_ERR_PALETTEUNAVAILABLE、知らない補間は E_INVALIDARG の順に断る。他は源の参照を持って S_OK @test(sake::guests wicscaler::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+    "WindowscodecsCase::ForeignSource",
+    "WindowscodecsCase::CmykConversion",
+    "WindowscodecsCase::FloatScaler",
+    "WindowscodecsCase::HugeScaler",
+]
+verified = ["wicscaler.golden: init, again, third, null, zero, mode, large, held"]
+
+[[api]]
+module = "windowscodecs"
 name = "IWICBitmapSource::CopyPalette"
 contract = "パレットの NULL は E_INVALIDARG、源がパレットを持たなければ PALETTEUNAVAILABLE、初期化していない物は palette の答え。他はパレットの中身を源のパレットにして S_OK @test(sake::guests wicpalette::the_default_host_matches_windows) @test(sake::guests wicwrap::the_default_host_matches_windows)"
 unsupported = [
     "WindowscodecsCase::NotWicObject",
+    "WindowscodecsCase::ChangedSource",
 ]
 verified = ["wicwrap.golden: palette, count"]
 
 [[api]]
 module = "windowscodecs"
 name = "IWICBitmapSource::CopyPixels"
-contract = "引数の拒みは asked の順。他は矩形の画素を `stride` おきに書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows) @test(sake::guests wicconvert::the_default_host_matches_windows)"
+contract = "引数の拒みは asked の順。他は矩形の画素を `stride` おきに書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows) @test(sake::guests wicconvert::the_default_host_matches_windows) @test(sake::guests wicscaler::the_default_host_matches_windows)"
 unsupported = [
     "WindowscodecsCase::NotWicObject",
+    "WindowscodecsCase::ChangedSource",
 ]
-verified = ["wicedge.golden: across, down, short"]
+verified = ["wicedge.golden: across, down, short", "wicscaler.golden: pixels"]
 
 [[api]]
 module = "windowscodecs"
 name = "IWICBitmapSource::GetPixelFormat"
-contract = "出力先の NULL は E_INVALIDARG、初期化していない物は facts の答え (大きさの変換だけは GUID_WICPixelFormatDontCare で S_OK)。他は形式の GUID を書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicfactory::the_default_host_matches_windows)"
+contract = "出力先の NULL は E_INVALIDARG、初期化していない物は facts の答え (大きさの変換だけは GUID_WICPixelFormatDontCare か、補間を断ったときの形式で S_OK)。他は形式の GUID を書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicfactory::the_default_host_matches_windows) @test(sake::guests wicscaler::the_default_host_matches_windows)"
 unsupported = [
     "WindowscodecsCase::NotWicObject",
 ]
-verified = ["wicbitmap.golden: format, is, format.get.null"]
+verified = ["wicbitmap.golden: format, is, format.get.null", "wicscaler.golden: is"]
 
 [[api]]
 module = "windowscodecs"
@@ -10596,7 +10614,7 @@ verified = ["wicconvert.golden: can.other, can.to.other, can.null.out"]
 [[api]]
 module = "windowscodecs"
 name = "IWICFormatConverter::Initialize"
-contract = "初期化した後は WINCODEC_ERR_WRONGSTATE、源の NULL と 0〜100 でないしきい値は E_INVALIDARG で、変換器は前のまま。その後の拒み (知らない形式・範囲の外のディザかパレットの種類・要るパレットが無い) は変換器を使えなくする。他は源の参照を持って S_OK @test(sake::guests wicconvert::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows)"
+contract = "初期化した後は WINCODEC_ERR_WRONGSTATE、源の NULL と 0〜100 でないしきい値は E_INVALIDARG で、変換器は前のまま。初期化していない源はその源の答えで、その源の参照を一つ持つが、もう一度初期化できる (前に断った源の参照は減らさない)。その後の拒み (知らない形式・範囲の外のディザかパレットの種類・要るパレットが無い) は変換器を使えなくする。他は源の参照を持って S_OK @test(sake::guests wicconvert::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows) @test(sake::guests wicscaler::the_default_host_matches_windows)"
 unsupported = [
     "WindowscodecsCase::NotWicObject",
     "WindowscodecsCase::ForeignSource",
@@ -10653,6 +10671,7 @@ contract = "源か出力先の NULL と 3 以上の `option` は E_INVALIDARG。
 unsupported = [
     "WindowscodecsCase::NotWicObject",
     "WindowscodecsCase::ForeignSource",
+    "WindowscodecsCase::ChangedSource",
 ]
 verified = ["wicwrap.golden: made, again"]
 
@@ -10663,6 +10682,7 @@ contract = "源か出力先の NULL は E_INVALIDARG、範囲の拒みは cut。
 unsupported = [
     "WindowscodecsCase::NotWicObject",
     "WindowscodecsCase::ForeignSource",
+    "WindowscodecsCase::ChangedSource",
 ]
 verified = ["wicedge.golden: converted.rect, converted.beyond"]
 

@@ -11,8 +11,6 @@ mod format;
 mod linear;
 mod palette;
 mod place;
-#[cfg(test)]
-mod samples;
 mod scale;
 
 pub use self::convert::{Conversion, Refused};

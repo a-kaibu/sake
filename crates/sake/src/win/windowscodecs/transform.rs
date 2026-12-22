@@ -70,6 +70,49 @@ pub(in crate::win) struct Turner {
     pub(super) turn: Turn,
 }
 
+/// 向きの変換の状態。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win) enum Turning {
+    /// 初期化の前。
+    New,
+    /// 初期化していない源を断った後 (その源の参照を一つ持つ)。
+    Refused(u32),
+    /// 初期化した。
+    Ready(Turner),
+}
+
+impl Turning {
+    /// 初期化した中身。
+    ///
+    /// # 契約
+    /// - 拒む: 初期化していなければ `NotInitialized`
+    /// - 後: 初期化した中身を貸す @test(sake::guests wicconvert::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 物はどれでも (拒む)
+    #[flux_rs::spec(fn(&Self) -> Result<&Turner, Refusal>)]
+    pub(super) const fn ready(&self) -> Result<&Turner, Refusal> {
+        match self {
+            Turning::New | Turning::Refused(_) => Err(Refusal::NotInitialized),
+            Turning::Ready(turner) => Ok(turner),
+        }
+    }
+
+    /// 持っている参照。
+    ///
+    /// # 契約
+    /// - 後: 断った源への参照は一つ、初期化した後は [`Kind::turner_holds`] の数の、源への参照 @test(sake::guests wicscaler::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 物はどれでも (写すだけ)
+    #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
+    pub(super) fn holds(&self) -> Vec<u32> {
+        match self {
+            Turning::New => Vec::new(),
+            Turning::Refused(source) => vec![*source],
+            Turning::Ready(turner) => turner.holds(),
+        }
+    }
+}
+
 impl Turner {
     /// 持っている参照。
     ///
@@ -78,7 +121,7 @@ impl Turner {
     ///
     /// 篩型で絞らない: 物はどれでも (写すだけ)
     #[flux_rs::spec(fn(Self) -> Vec<u32>)]
-    pub(super) fn holds(self) -> Vec<u32> {
+    fn holds(self) -> Vec<u32> {
         vec![self.source; self.kind.turner_holds(self.turn.swaps())]
     }
 }
@@ -129,7 +172,7 @@ fn clipped(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, rect: Va
 ///
 /// # 契約
 /// - 拒む: 向きの変換でない物と、WIC の物でない源なら `End`
-/// - 後: 初期化した後は WINCODEC_ERR_WRONGSTATE、源の NULL は E_INVALIDARG、初期化していない源はその源の答え (形式も答えない源なら、切り抜きの他は参照を一つ残す)。他は源の参照を持って S_OK @test(sake::guests wicconvert::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows)
+/// - 後: 初期化した後は WINCODEC_ERR_WRONGSTATE、源の NULL は E_INVALIDARG、初期化していない源はその源の答え (切り抜きの他は、その源の参照を一つ持つ。もう一度初期化でき、そのとき古い参照は減らさない)。他は源の参照を持って S_OK @test(sake::guests wicconvert::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows) @test(sake::guests wicscaler::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 引数を読むために借り、参照の数があふれれば止まる。断った初期化は何も残さない
 ///
@@ -152,19 +195,22 @@ fn flip_initialize(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, options):
 fn turned(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, options: u32) -> Result<(), Halt> {
     const API: &str = "IWICBitmapFlipRotator::Initialize";
     match object(ctx, API, this)? {
-        Object::Turner(None) => {}
-        Object::Turner(Some(_)) => return Err(Refusal::WrongState.into()),
+        Object::Turner(Turning::New | Turning::Refused(_)) => {}
+        Object::Turner(Turning::Ready(_)) => return Err(Refusal::WrongState.into()),
         Object::Factory | Object::Palette(_) | Object::Bitmap(_) | Object::Lock(_) | Object::Converter(_) | Object::Clipper(_) | Object::Scaler(_) => {
             return Err(unsupported(API, WindowscodecsCase::NotWicObject).into());
         }
     }
     given(Va::new(under))?;
     if let Err(refused) = source::looked_up(ctx, API, under) {
-        // 形式を答えない源は、切り抜きの他は、足した参照を一つ残す。
-        let source = object(ctx, API, under)?;
-        let answers = matches!(source, Object::Scaler(state) if state.format().is_some());
-        if matches!((&refused, source.kind()), (Halt::Answer(_), Kind::Filter)) && !answers {
-            retain(ctx, API, under)?;
+        if matches!(refused, Halt::Answer(_)) {
+            let next = if object(ctx, API, under)?.kind() == Kind::Clipper {
+                Turning::New
+            } else {
+                retain(ctx, API, under)?;
+                Turning::Refused(under)
+            };
+            *object_mut(ctx, API, this)? = Object::Turner(next);
         }
         return Err(refused);
     }
@@ -172,6 +218,6 @@ fn turned(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, options: 
     for held in turner.holds() {
         retain(ctx, API, held)?;
     }
-    *object_mut(ctx, API, this)? = Object::Turner(Some(turner));
+    *object_mut(ctx, API, this)? = Object::Turner(Turning::Ready(turner));
     Ok(())
 }

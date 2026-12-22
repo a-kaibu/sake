@@ -160,6 +160,7 @@ fn wic_turned_words() {
 
 /// 全ての源の種類で: 形式を変える物は変えない物より参照を減らさず、数は一つから四つ。
 #[kani::proof]
+#[kani::unwind(4)]
 fn wic_references_are_counted() {
     let kind = match kani::any::<u8>() % 3 {
         0 => Kind::Bitmap,
@@ -175,6 +176,7 @@ fn wic_references_are_counted() {
 
 /// 全ての幅と、知っている全てのビット数で: 受けた絵の行の幅と高さの積は 32 ビットに収まり、断るのは収まらないときだけ。
 #[kani::proof]
+#[kani::unwind(1)]
 fn wic_scaled_sizes() {
     let bits = [1u8, 2, 4, 8, 16, 24, 32, 48, 64][usize::from(kani::any::<u8>() % 9)];
     let width: u32 = kani::any();

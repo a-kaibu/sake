@@ -44,6 +44,8 @@ pub static IWICFORMATCONVERTER: Interface = Interface {
 pub(in crate::win) enum Converter {
     /// 初期化の前。
     New,
+    /// 初期化していない源を断った後 (その源の参照を一つ持つ)。もう一度初期化でき、そのとき古い参照は減らさない。
+    Refused(u32),
     /// 源を決めた後で初期化を断った (源の参照を二つ持つ)。
     Broken(u32),
     /// 初期化した。
@@ -87,7 +89,7 @@ impl Converter {
     #[flux_rs::spec(fn(&Self) -> Result<&Ready, Refusal>)]
     pub(super) const fn ready(&self) -> Result<&Ready, Refusal> {
         match self {
-            Converter::New | Converter::Broken(_) => Err(Refusal::WrongState),
+            Converter::New | Converter::Refused(_) | Converter::Broken(_) => Err(Refusal::WrongState),
             Converter::Ready(ready) => Ok(ready),
         }
     }
@@ -95,13 +97,14 @@ impl Converter {
     /// 持っている参照。
     ///
     /// # 契約
-    /// - 後: 源への参照を、断った後は二つ、他は [`Kind::converter_holds`] の数と、渡されたパレットへの参照 @test(sake::guests wicedge::the_default_host_matches_windows) @test(sake::guests wicwrap::the_default_host_matches_windows)
+    /// - 後: 源への参照を、初期化していない源を断った後は一つ、使えなくなった後は二つ、他は [`Kind::converter_holds`] の数と、渡されたパレットへの参照 @test(sake::guests wicedge::the_default_host_matches_windows) @test(sake::guests wicwrap::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 物はどれでも (写すだけ)
     #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
     pub(super) fn holds(&self) -> Vec<u32> {
         match self {
             Converter::New => Vec::new(),
+            Converter::Refused(source) => vec![*source],
             Converter::Broken(source) => vec![*source; 2],
             Converter::Ready(ready) => {
                 let converts = ready.conversion.from() != ready.conversion.to();
@@ -132,7 +135,7 @@ struct Asked {
 ///
 /// # 契約
 /// - 拒む: 変換器でない物、WIC の物でない源とパレットなら `End`。扱わない変換は `CmykConversion`・`DitheredConversion`・`AlphaThreshold`・`OptimalPalette` で止まる
-/// - 後: 初期化した後は WINCODEC_ERR_WRONGSTATE、源の NULL と 0〜100 でないしきい値は E_INVALIDARG で、変換器は前のまま。初期化していない源はその源の答えで、変換器は前のままだが、源に参照を一つ残す。その後の拒み (知らない形式・範囲の外のディザかパレットの種類・要るパレットが無い) は変換器を使えなくする。他は源の参照を持って S_OK @test(sake::guests wicconvert::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows)
+/// - 後: 初期化した後は WINCODEC_ERR_WRONGSTATE、源の NULL と 0〜100 でないしきい値は E_INVALIDARG で、変換器は前のまま。初期化していない源はその源の答えで、その源の参照を一つ持つが、もう一度初期化できる (前に断った源の参照は減らさない)。その後の拒み (知らない形式・範囲の外のディザかパレットの種類・要るパレットが無い) は変換器を使えなくする。他は源の参照を持って S_OK @test(sake::guests wicconvert::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows) @test(sake::guests wicscaler::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 源の参照を増やした後で止まる
 ///
@@ -156,7 +159,7 @@ fn initialize(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, format, dither
 fn initialized(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, format: Va, asked: Asked) -> Result<(), Halt> {
     const API: &str = "IWICFormatConverter::Initialize";
     match object(ctx, API, this)? {
-        Object::Converter(Converter::New) => {}
+        Object::Converter(Converter::New | Converter::Refused(_)) => {}
         Object::Converter(Converter::Broken(_) | Converter::Ready(_)) => return Err(Refusal::WrongState.into()),
         Object::Factory | Object::Palette(_) | Object::Bitmap(_) | Object::Lock(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) => {
             return Err(unsupported(API, WindowscodecsCase::NotWicObject).into());
@@ -167,9 +170,9 @@ fn initialized(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, form
         return Err(Refusal::InvalidArgument.into());
     }
     if let Err(refused) = source::outside(ctx, API, under) {
-        // 初期化していない源は、足した参照を一つ残して断る。
         if matches!(refused, Halt::Answer(_)) {
             retain(ctx, API, under)?;
+            *object_mut(ctx, API, this)? = Object::Converter(Converter::Refused(under));
         }
         return Err(refused);
     }
@@ -247,7 +250,7 @@ fn conversion(api: &'static str, from: Format, read: Option<&Palette>, to: Forma
 /// 変換を作れない訳を、止まる訳か失敗の答えにする。
 ///
 /// # 契約
-/// - 拒む: CMYK は `CmykConversion` で止まる。源のパレットは WINCODEC_ERR_PALETTEUNAVAILABLE、先のパレットは E_INVALIDARG
+/// - 後: CMYK は `CmykConversion` で止まる `Halt`。源のパレットは WINCODEC_ERR_PALETTEUNAVAILABLE、先のパレットは E_INVALIDARG @kani(wic_scaler_refusals_stop) @test(sake::guests wicconvert::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 列挙の値だけ
 #[flux_rs::spec(fn(&str, Refused) -> Halt)]

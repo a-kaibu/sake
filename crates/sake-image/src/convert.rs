@@ -6,7 +6,7 @@
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use crate::linear::{Curve, color_word, gray_word};
 use crate::palette::{BLACK, Nearest, Palette, Pixel};

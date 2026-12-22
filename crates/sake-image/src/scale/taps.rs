@@ -49,7 +49,8 @@ impl Side {
     /// 篩型で絞らない: 番目はどの値でも (端で止める)
     #[flux_rs::spec(fn(Self, i64) -> u32)]
     fn edge(self, at: i64) -> u32 {
-        u32::try_from(at.max(0)).unwrap_or(u32::MAX).min(self.from.saturating_sub(1))
+        let [a, b, c, d, ..] = at.clamp(0, i64::from(self.from.saturating_sub(1))).to_le_bytes();
+        u32::from_le_bytes([a, b, c, d])
     }
 
     /// 出力の画素 `at` の中心の、源での位置 (下 16 ビットが端数)。
@@ -304,9 +305,9 @@ pub(super) fn high_quality(side: Side) -> Vec<Vec<Tap<f32>>> {
         let mut sum = 0.0;
         for step in 0..reach {
             let weight = kernel((real(u64::from(step)) + base) - center, part);
-            let slot = i64::from(side.edge(first.wrapping_add(i64::from(step)))).wrapping_sub(start).max(0);
-            let last = slots.saturating_sub(1);
-            let slot = u32::try_from(slot).unwrap_or(last).min(last);
+            let slot = i64::from(side.edge(first.wrapping_add(i64::from(step)))).wrapping_sub(start);
+            let [a, b, c, d, ..] = slot.clamp(0, i64::from(slots.saturating_sub(1))).to_le_bytes();
+            let slot = u32::from_le_bytes([a, b, c, d]);
             if let Some(tap) = taps.get_mut(crate::place::index(slot)) {
                 tap.weight += weight;
             }

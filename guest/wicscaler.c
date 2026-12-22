@@ -264,6 +264,47 @@ void entry(void) {
         SetLastError(MARK);
     }
 
+    /* 断った変換器と向きの変換が源に足す参照の数。行は源の種類 (最後は補間を断った大きさの変換) と、断らせた物 (変換器、三つの向き)。
+     * 列は、断った後、次の源も断った後の前の源と次の源、うまく初期化した後の両方、放した後の両方。 */
+    for (i = 0; i < 5 * 4; i++) {
+        static const DWORD slots[] = {NEW_CONVERTER, NEW_CLIPPER, NEW_FLIP, NEW_SCALER, NEW_SCALER};
+        put("turned ");
+        put_hex(i);
+        put("\r\n");
+        for (k = 0; k < 5; k++) {
+            static const DWORD turns[] = {0, 0, 1, 8};
+            void *first = made(slots[i / 4]), *next = made(slots[k]);
+            if (i / 4 == 4) {
+                CALL4(first, INITIALIZE, source, 1, 1, 5);
+            }
+            if (k == 4) {
+                CALL4(next, INITIALIZE, source, 1, 1, 5);
+            }
+            scaler = made(i % 4 == 0 ? NEW_CONVERTER : NEW_FLIP);
+            put(" ");
+            for (j = 0; j < 3; j++) {
+                void *given = j == 0 ? first : j == 1 ? next : source;
+                if (i % 4 == 0) {
+                    CALL7(scaler, INITIALIZE, given, &formats[F_BGRA].guid, 0, NULL, 0, 0, 0);
+                } else {
+                    CALL2(scaler, INITIALIZE, given, turns[i % 4]);
+                }
+                put_hex(references(first));
+                put(" ");
+                put_hex(references(next));
+                put(" ");
+            }
+            RELEASE(scaler);
+            put_hex(references(first));
+            put(" ");
+            put_hex(references(next));
+            put("\r\n");
+            RELEASE(first);
+            RELEASE(next);
+        }
+        SetLastError(MARK);
+    }
+
     /* 補間かパレットを断った後の形式 */
     for (i = 0; i < 9; i++) {
         static const int from[] = {F_BGRA, 2, F_GRAY8, F_GRAY16, F_BGR565, 12, F_RGBA64, F_IDX4, F_IDX4};
@@ -455,6 +496,12 @@ void entry(void) {
         CALL4(scaler, INITIALIZE, source, 7, 3, i);
         poke(source, 0xfff0e0d0u);
         copy("  first", scaler, &rect, 28, 64);
+        /* 三次の二つの補間は前に読んだ行を使い回すので、作り直す。 */
+        if (i == 2 || i == 4) {
+            RELEASE(scaler);
+            scaler = made(NEW_SCALER);
+            CALL4(scaler, INITIALIZE, source, 7, 3, i);
+        }
         poke(source, 0xff405060u);
         copy("  second", scaler, &rect, 28, 64);
         rect.x = 1;

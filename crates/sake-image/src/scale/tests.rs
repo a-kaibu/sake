@@ -3,7 +3,7 @@
 use super::taps::{Side, cubic, high_quality, linear};
 use super::{Interpolation, Scaler, ScaleRefused};
 use crate::convert::Refused;
-use crate::samples::{noise, palette};
+use crate::convert::tests::{noise, palette};
 use crate::{Depth, Format, Rect, Size, copy_row};
 
 const MODES: [Interpolation; 5] = [Interpolation::Nearest, Interpolation::Linear, Interpolation::Cubic, Interpolation::Fant, Interpolation::HighQualityCubic];

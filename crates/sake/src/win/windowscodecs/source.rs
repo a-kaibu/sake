@@ -5,6 +5,8 @@
 //! - CopyPixels の拒み方は物ごとに違う ([`copied`])。拒んだときは何も書かない。
 //! - 8 ビット未満の形式で行の終わりがバイトの途中なら、写しはバイトごとで、変換は終わりのバイトの残りのビットを変えない。
 
+use std::rc::Rc;
+
 use sake_image::{Format, Palette, Rect, Size};
 
 use super::{Listed, Windowscodecs};
@@ -12,9 +14,9 @@ use super::bitmap::{self, Pixels};
 use super::cases::WindowscodecsCase;
 use super::converter::Converter;
 use super::format::{DONT_CARE, guid_of};
-use super::objects::{Facts, Halt, Object, given, object, read, set_palette_at, settled, write};
+use super::objects::{Facts, Halt, Object, given, object, object_mut, read, set_palette_at, settled, write};
 use super::rules::{self, Refusal, Words};
-use super::scaler::State;
+use super::scaler::{Before, State};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
@@ -48,7 +50,7 @@ pub(super) fn facts(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u
             Ok(Facts { size: clipper.rect.size, ..facts(ctx, api, clipper.source)? })
         }
         Object::Turner(turner) => {
-            let turner = turner.as_ref().ok_or(Refusal::NotInitialized)?;
+            let turner = turner.ready()?;
             let under = facts(ctx, api, turner.source)?;
             let [x0, x1, y0, y1] = under.resolution;
             let resolution = if turner.turn.swaps() { [y0, y1, x0, x1] } else { under.resolution };
@@ -124,7 +126,7 @@ pub(super) fn palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, t
             };
         }
         Object::Clipper(clipper) => clipper.as_ref().ok_or(Refusal::NotInitialized)?.source,
-        Object::Turner(turner) => turner.as_ref().ok_or(Refusal::NotInitialized)?.source,
+        Object::Turner(turner) => turner.ready()?.source,
         Object::Scaler(_) => return Err(Refusal::PaletteUnavailable.into()),
         Object::Factory | Object::Palette(_) | Object::Lock(_) => return Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
     };
@@ -156,7 +158,7 @@ pub(super) fn row_len(format: Format, width: u32) -> Result<usize, Refusal> {
 ///
 /// # 契約
 /// - 前: `rect` は源の大きさに収まる空でない矩形 @caller
-/// - 拒む: 書く据え付けの間のビットマップは ALREADYLOCKED
+/// - 拒む: 書く据え付けの間のビットマップは ALREADYLOCKED。三次の大きさの変換が前に読んだ源の画素が変わっていれば `ChangedSource` で止まる
 /// - 後: 源をたどって読んだ、詰めた行の画素 @test(sake::guests wicedge::the_default_host_matches_windows) @test(sake::guests wicconvert::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 遅れて写す途中で止まる
@@ -197,7 +199,7 @@ pub(super) fn rows(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this
             rows(ctx, api, source, part)
         }
         Object::Turner(turner) => {
-            let turner = turner.as_ref().ok_or(Refusal::NotInitialized)?;
+            let turner = turner.ready()?;
             let (source, turn) = (turner.source, turner.turn);
             let under = facts(ctx, api, source)?;
             let part = turn.source(under.size, rect).ok_or(Refusal::InvalidArgument)?;
@@ -209,10 +211,21 @@ pub(super) fn rows(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this
         }
         Object::Scaler(scaling) => {
             let scaling = scaling.ready()?;
-            let (source, scaler) = (scaling.source, scaling.scaler.clone());
+            let (source, scaler, before) = (scaling.source, Rc::clone(&scaling.scaler), scaling.before.clone());
             let part = scaler.part(rect).ok_or(Refusal::InvalidArgument)?;
-            let read = rows(ctx, api, source, part.reads())?;
-            Ok(Rows { bytes: part.pixels(&read.bytes), whole: false })
+            let read = rows(ctx, api, source, part.reads())?.bytes;
+            if let Before::Read(at, bytes) = before
+                && rows(ctx, api, source, at)?.bytes != *bytes
+            {
+                return Err(unsupported(api, WindowscodecsCase::ChangedSource).into());
+            }
+            let pixels = part.pixels(&read);
+            if let Object::Scaler(State::Ready(scaling)) = object_mut(ctx, api, this)?
+                && !matches!(scaling.before, Before::Unused)
+            {
+                scaling.before = Before::Read(part.reads(), Rc::from(read));
+            }
+            Ok(Rows { bytes: pixels, whole: false })
         }
         Object::Factory | Object::Palette(_) | Object::Lock(_) => Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
     }
@@ -269,7 +282,7 @@ fn placed(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, words:
             Ok(rules::clipped(words, clipper.rect.size)?)
         }
         Object::Turner(turner) => {
-            let turner = turner.as_ref().ok_or(Refusal::NotInitialized)?;
+            let turner = turner.ready()?;
             rules::extent(words)?;
             let under = facts(ctx, api, turner.source)?.size;
             placed(ctx, api, turner.source, rules::turned(words, turner.turn, under))?;
@@ -322,7 +335,7 @@ fn asked(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, words: 
         }
         // 幅と高さの符号、大きさ、源の矩形、行の幅 (縦横を入れ替えるなら見ない) の順。
         Object::Turner(turner) => {
-            let turn = turner.as_ref().ok_or(Refusal::NotInitialized)?.turn;
+            let turn = turner.ready()?.turn;
             let extent = rules::extent(words)?;
             let row = format.row_bytes(extent.width);
             rules::long_enough(row, stride, extent.height, size)?;
@@ -412,7 +425,7 @@ pub(super) fn get_size(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, width, heigh
 ///
 /// # 契約
 /// - 拒む: 絵の源でない物なら `End`。書けなければ access violation
-/// - 後: 出力先の NULL は E_INVALIDARG、初期化していない物は [`facts`] の答え (大きさの変換だけは GUID_WICPixelFormatDontCare か、補間を断ったときの形式で S_OK)。他は形式の GUID を書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicfactory::the_default_host_matches_windows)
+/// - 後: 出力先の NULL は E_INVALIDARG、初期化していない物は [`facts`] の答え (大きさの変換だけは GUID_WICPixelFormatDontCare か、補間を断ったときの形式で S_OK)。他は形式の GUID を書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicfactory::the_default_host_matches_windows) @test(sake::guests wicscaler::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -476,7 +489,7 @@ pub(super) fn copy_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u
 ///
 /// # 契約
 /// - 拒む: 絵の源でない物なら `End`。矩形を読めないか置き場に書けなければ access violation
-/// - 後: 引数の拒みは [`asked`] の順。他は矩形の画素を `stride` おきに書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows) @test(sake::guests wicconvert::the_default_host_matches_windows)
+/// - 後: 引数の拒みは [`asked`] の順。他は矩形の画素を `stride` おきに書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows) @test(sake::guests wicconvert::the_default_host_matches_windows) @test(sake::guests wicscaler::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 行を書く途中で止まる
 ///

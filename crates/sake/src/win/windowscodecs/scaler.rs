@@ -3,9 +3,12 @@
 //! 全て Windows 実機 (guest/wicscaler.golden) で測った。
 //! - 一度だけ初期化でき、断った初期化は何も残さない。知らない補間を断ったときだけは、答えるはずだった形式を GetPixelFormat が答える。
 //! - 索引の源のパレットは初期化のときに写し、源の画素と解像度は後から読む。パレットは答えない。
+//! - 三次の二つの補間は、前の CopyPixels の行の計算を使い回す ([`Before`])。
 //! - CopyPixels の拒み方は切り抜きと同じ。
 
-use sake_image::{Format, Interpolation, ScaleRefused, Scaler, Size};
+use std::rc::Rc;
+
+use sake_image::{Format, Interpolation, Rect, ScaleRefused, Scaler, Size};
 
 use super::cases::WindowscodecsCase;
 use super::converter::source_palette;
@@ -67,17 +70,32 @@ impl State {
     /// GetPixelFormat の答える形式。
     ///
     /// # 契約
-    /// - 後: 決まった形式。初期化の前なら `None` @test(sake::guests wicscaler::the_default_host_matches_windows)
+    /// - 拒む: 初期化の前なら `None`
+    /// - 後: 決まった形式 @test(sake::guests wicscaler::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 物はどれでも (写すだけ)
     #[flux_rs::spec(fn(&Self) -> Option<Format>)]
-    pub(super) const fn format(&self) -> Option<Format> {
+    pub(super) fn format(&self) -> Option<Format> {
         match self {
             State::New => None,
             State::Refused(format) => Some(*format),
             State::Ready(scaling) => Some(scaling.scaler.format()),
         }
     }
+}
+
+/// 前の CopyPixels が読んだ源の画素。
+///
+/// 三次の二つの補間は、Windows では前の CopyPixels の行の計算を使い回し、その間に変わった源の画素と混ぜる。混ぜ方は測っていないので、
+/// 変わっていないことをここで確かめる。
+#[derive(Clone, Debug)]
+pub(super) enum Before {
+    /// 使い回さない補間。
+    Unused,
+    /// まだ読んでいない。
+    Nothing,
+    /// 読んだ矩形と画素。
+    Read(Rect, Rc<[u8]>),
 }
 
 /// 初期化した大きさの変換。
@@ -90,7 +108,9 @@ pub(in crate::win) struct Scaling {
     /// 答える形式が源の形式と違うか。
     converts: bool,
     /// 計算。
-    pub(super) scaler: Box<Scaler>,
+    pub(super) scaler: Rc<Scaler>,
+    /// 前に読んだ源の画素。
+    pub(super) before: Before,
 }
 
 impl Scaling {
@@ -156,7 +176,11 @@ fn initialized(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, targ
         return Err(refused.into());
     }
     let kind = object(ctx, API, under)?.kind();
-    let scaling = Scaling { source: under, kind, converts: scaler.format() != facts.format, scaler: Box::new(scaler) };
+    let before = match known {
+        Interpolation::Nearest | Interpolation::Linear | Interpolation::Fant => Before::Unused,
+        Interpolation::Cubic | Interpolation::HighQualityCubic => Before::Nothing,
+    };
+    let scaling = Scaling { source: under, kind, converts: scaler.format() != facts.format, scaler: Rc::new(scaler), before };
     for held in scaling.holds() {
         retain(ctx, API, held)?;
     }
@@ -167,7 +191,7 @@ fn initialized(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, targ
 /// 計算を作れない訳を、止まる訳にする。
 ///
 /// # 契約
-/// - 拒む: CMYK は `CmykConversion`、単精度の答えは `FloatScaler`、大きすぎる辺は `HugeScaler`。パレットの拒みは [`initialized`] が先に断る
+/// - 後: CMYK は `CmykConversion`、単精度の答えは `FloatScaler`、大きすぎる辺は `HugeScaler` で止まる `Halt` @kani(wic_scaler_refusals_stop)
 ///
 /// 篩型で絞らない: 列挙の値だけ
 #[flux_rs::spec(fn(&str, ScaleRefused) -> Halt)]

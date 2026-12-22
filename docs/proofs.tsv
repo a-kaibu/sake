@@ -228,6 +228,7 @@ gdiplus_nan_operands	1	単精度の四則の NaN の答え (settle) の、オペ
 gdiplus_tokens_differ	1	GdiplusStartup が渡す印の番号の、渡した数の全ての組 (next_token)。番号が尽きるときを除く
 given_spin_bits	1	given_spin の全 u32。下位 24 ビットと 0 のときの既定値。
 gray_steps_fit_their_depth	1	任意の 8 ビットの灰色と 1・2・4 ビットの深さ
+halves_multiply_and_divide	1	任意の 16 ビットの値と透明度
 heap_block_rules	1	Capacity::of の全 u32 の要求と accepted_flags の全 u32 の旗。8 の倍数への切り上げと 32 ビットを超える要求、受け付ける旗。
 heap_set_information_steps	1	information_step の全 u32 の種類・置き場・長さと compatibility_answer の全 u32 の値。
 high_products_are_floors	1	全ての 16 ビットの二つの値
@@ -386,8 +387,10 @@ slist_empty_header	1	InitializeSListHead の空の頭は次の項目・深さ・
 sort_key_shape_and_case	3	char_weight と part の一バイトの全ての値と両方の地域。測った文字は 0x01-0x7F、NORM_IGNORECASE で大文字は小文字と同じものをキーに足し、区別と大文字と小文字の重みは測った値
 sort_order_follows_primary_weights	3	主の重みだけの一文字は part で主の重みだけが違い、大文字は小文字と同じ主の重み (両方の地域)
 startup_record_layout	18	startup_record の任意の名前の番地とハンドル。17 語の各欄の値。
+sums_are_held_to_bytes	1	任意の 32 ビットの和
 system32_file_names	24	paths::system32_shaped: C:\Windows\system32\ と任意の 2 バイトの名前、区切りと大文字小文字、前の部分の一文字の書き換え
 system_time_fields	13	time_fields の全 u64 の 8 欄と 7 欄。範囲の確かめ。決まった 4 つの日時の FILETIME。
+taps_stay_inside_the_picture	9	任意の 32 ビットの辺の長さと 64 ビットの位置。高品質の三次と面積の平均の重さは kikizake の Windows の記録との試験
 temp_name_shape	8	u16 の全ての番号と区切りの有無
 thread_calls_decision	1	thread_calls_answer のハンドルの種類の 5 つの印の全 32 通り。
 thread_priorities_round_trip	1	Priority: 七つの優先度と全ての 32 ビットの語
@@ -577,11 +580,15 @@ wic_buffers_hold_the_rows	5	任意の行の幅・一行のバイト数・大き�
 wic_cache_options	5	任意の 32 ビットの option
 wic_faces_answer_themselves	17	作れる物の種類と WIC の IID の全ての組。参照の数は guest/wicfactory.c と guest/wicwrap.c の縦断試験
 wic_formats_round_trip	33	23 の形式の全て
+wic_interpolation_modes	1	任意の 32 ビットの補間
 wic_locks_exclude_writers	5	据え付けの全ての状態と任意の 32 ビットの旗
 wic_palette_types_round_trip	5	任意の 32 ビットの種類
 wic_ranges_are_cut	5	任意の 32 ビットの始まり・長さ・源の長さ
 wic_rectangles_are_checked	5	任意の 32 ビットの矩形と絵の大きさ
+wic_references_are_counted	4	源の種類と変換の有無の全ての組。数そのものは guest/wicscaler.c の縦断試験
 wic_refusals_are_failures	12	失敗の答えの全ての組。どの拒みでどの答えになるかは guest/wic*.c の縦断試験
+wic_scaled_sizes	1	任意の 32 ビットの幅・16 行までと一番大きい高さと、23 の形式の全てのビット数
+wic_scaler_refusals_stop	1	単精度の答え・大きすぎる辺・CMYK
 wic_turned_words	5	任意の絵の大きさと向きと、絵に収まる任意の矩形
 wide_append_layout	4	append_wide の 0..2 バイトの前の列と 0..2 単位の UTF-16。位置・LE の並び・終端。
 winmm_beyond_parent	6	全ての 32 ビットの中身の始まりと任意の親の塊

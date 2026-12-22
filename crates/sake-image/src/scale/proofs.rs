@@ -2,7 +2,7 @@
 
 use super::{byte, divided, held, high_half};
 
-/// 掛けるのは上の半分、割るのは切り捨てて 65535 で止める。透明度を掛けて割っても、元の値を超えない。
+/// 掛けるのは上の半分、割るのは切り捨てて 65535 で止める。透明度が 0 なら 0、65535 なら値のまま。
 #[kani::proof]
 #[kani::unwind(1)]
 fn halves_multiply_and_divide() {

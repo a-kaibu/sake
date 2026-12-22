@@ -1860,6 +1860,8 @@ sake::guests wicfactory::any_working_host_matches_windows
 sake::guests wicfactory::the_default_host_matches_windows
 sake::guests wicpalette::any_working_host_matches_windows
 sake::guests wicpalette::the_default_host_matches_windows
+sake::guests wicscaler::any_working_host_matches_windows
+sake::guests wicscaler::the_default_host_matches_windows
 sake::guests wicwrap::any_working_host_matches_windows
 sake::guests wicwrap::the_default_host_matches_windows
 sake::guests widefiles::any_working_host_matches_windows

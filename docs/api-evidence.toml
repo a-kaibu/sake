@@ -3316,6 +3316,30 @@ kani = "turned_rectangles_show_the_same_pixels"
 domain = "任意の向き・絵の大きさ・矩形・画素"
 
 [[check]]
+apis = ["windowscodecs!IWICBitmapScaler::Initialize", "windowscodecs!IWICFormatConverter::Initialize", "windowscodecs!IWICBitmapFlipRotator::Initialize"]
+clauses = []
+kani = "wic_references_are_counted"
+domain = "源の種類と変換の有無の全ての組。数そのものは guest/wicscaler.c の縦断試験"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapScaler::Initialize"]
+clauses = []
+kani = "wic_interpolation_modes"
+domain = "任意の 32 ビットの補間"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapScaler::Initialize"]
+clauses = []
+kani = "wic_scaled_sizes"
+domain = "任意の 32 ビットの幅・16 行までと一番大きい高さと、23 の形式の全てのビット数"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapScaler::Initialize"]
+clauses = []
+kani = "wic_scaler_refusals_stop"
+domain = "単精度の答え・大きすぎる辺・CMYK"
+
+[[check]]
 apis = ["windowscodecs!IWICBitmapSource::CopyPixels", "windowscodecs!IWICBitmap::Lock", "windowscodecs!IWICBitmapClipper::Initialize"]
 clauses = []
 kani = "wic_rectangles_are_checked"
@@ -3372,8 +3396,26 @@ domain = "任意の 8 ビットの灰色と 1・2・4 ビットの深さ"
 [[check]]
 apis = ["windowscodecs!IWICBitmapSource::CopyPixels"]
 clauses = []
+kani = "halves_multiply_and_divide"
+domain = "任意の 16 ビットの値と透明度"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapSource::CopyPixels"]
+clauses = []
 kani = "narrowing_rounds_to_even"
 domain = "0 と、単精度の正規化数の範囲の任意の倍精度"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapSource::CopyPixels"]
+clauses = []
+kani = "sums_are_held_to_bytes"
+domain = "任意の 32 ビットの和"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapSource::CopyPixels"]
+clauses = []
+kani = "taps_stay_inside_the_picture"
+domain = "任意の 32 ビットの辺の長さと 64 ビットの位置。高品質の三次と面積の平均の重さは kikizake の Windows の記録との試験"
 
 [[check]]
 apis = ["windowscodecs!IWICBitmapSource::CopyPixels"]

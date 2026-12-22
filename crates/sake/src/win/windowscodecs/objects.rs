@@ -15,7 +15,7 @@ use super::factory;
 use super::palette;
 use super::rules::{Kind, Refusal};
 use super::scaler::{self, State};
-use super::transform::{self, Clipper, Turner};
+use super::transform::{self, Clipper, Turning};
 use super::Windowscodecs;
 use crate::end::End;
 use crate::guest::Va;
@@ -92,7 +92,7 @@ pub(in crate::win) enum Object {
     /// 切り抜き。
     Clipper(Option<Clipper>),
     /// 向きの変換。
-    Turner(Option<Turner>),
+    Turner(Turning),
     /// 大きさの変換。
     Scaler(State),
 }
@@ -142,12 +142,12 @@ impl Object {
     #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
     fn holds(&self) -> Vec<u32> {
         match self {
-            Object::Factory | Object::Palette(_) | Object::Scaler(State::New | State::Refused(_)) | Object::Clipper(None) | Object::Turner(None) => Vec::new(),
+            Object::Factory | Object::Palette(_) | Object::Scaler(State::New | State::Refused(_)) | Object::Clipper(None) => Vec::new(),
             Object::Bitmap(bitmap) => bitmap.holds(),
             Object::Lock(lock) => vec![lock.bitmap()],
             Object::Converter(converter) => converter.holds(),
             Object::Clipper(Some(clipper)) => vec![clipper.source],
-            Object::Turner(Some(turner)) => turner.holds(),
+            Object::Turner(turning) => turning.holds(),
             Object::Scaler(State::Ready(scaling)) => scaling.holds(),
         }
     }

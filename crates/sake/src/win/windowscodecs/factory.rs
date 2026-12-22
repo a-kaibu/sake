@@ -15,6 +15,7 @@ use super::format::{format_of, is_registered};
 use super::objects::{Halt, Object, add_ref, face_of, given, hand_out, made, object, query_interface, read, read_many, release, retain, settled, write};
 use super::rules::{self, Locks, Refusal};
 use super::scaler::State;
+use super::transform::Turning;
 use super::source;
 use crate::end::End;
 use crate::win::error::WinError;
@@ -249,7 +250,7 @@ fn create_bitmap_clipper(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
 fn create_bitmap_flip_rotator(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    fresh(ctx, "IWICImagingFactory::CreateBitmapFlipRotator", this, out, Object::Turner(None))
+    fresh(ctx, "IWICImagingFactory::CreateBitmapFlipRotator", this, out, Object::Turner(Turning::New))
 }
 
 /// IWICImagingFactory::CreateBitmap。
