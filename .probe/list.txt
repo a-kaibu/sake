@@ -1,0 +1,2 @@
+exportsvfw kernel32
+drawdib kernel32 gdi32 msvfw32
