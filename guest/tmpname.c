@@ -5,9 +5,11 @@
  * - <名前>.ret: 返した番号 (番号を渡したとき) か、返した番号が時刻の下位 16 ビットの範囲か (番号 0 のとき)、最後のエラー。
  * - <名前>.name: 書いた名前の、ディレクトリの後の部分 (番号 0 のときは、返した番号の 16 進の大文字と .TMP の形か)。
  * - <名前>.file: ファイルができたか (GetFileAttributesA) と、消せたか。
+ * - fresh2.next: 番号 0 で続けて頼んだ二つの番号が隣り合うか。番号は機械の全てのプロセスで数えるので、間に他のプロセスが頼むと隣り合わない。
  *
  * 各行の前に最後のエラーを 1234 にする。同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
+#include "again.h"
 #include "out.h"
 
 IMPORT unsigned int WINAPI GetTempFileNameA(LPCSTR path, LPCSTR prefix, unsigned int unique, char *name);
@@ -120,9 +122,18 @@ static unsigned int fresh(const char *label, LPCSTR path, LPCSTR prefix, int kee
     return ret;
 }
 
+/* 番号 0 で続けて頼んだ二つの番号が隣り合うか。作ったファイルは消す。 */
+static int adjacent(void) {
+    char earlier[300];
+    char later[300];
+    unsigned int first = GetTempFileNameA(DIR, "", 0, earlier);
+    unsigned int second = GetTempFileNameA(DIR, "", 0, later);
+    DeleteFileA(earlier);
+    DeleteFileA(later);
+    return first != 0 && second == ((first + 1u) & 0xFFFFu);
+}
+
 void entry(void) {
-    unsigned int first;
-    unsigned int second;
     char kept[300];
     int i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -132,14 +143,14 @@ void entry(void) {
     given("prefix3", DIR "\\", "abcd", 0x12345u);
     given("prefix_upper", DIR, "Ab", 0xBEEFu);
     given("missing_dir", "sake_tmpname_missing", "", 7u);
-    first = fresh("fresh", DIR, "", 1);
+    fresh("fresh", DIR, "", 1);
     for (i = 0; i < 300 && name[i] != 0; i++) {
         kept[i] = name[i];
     }
     kept[i] = 0;
-    second = fresh("fresh2", DIR, "", 0);
+    fresh("fresh2", DIR, "", 0);
     put("fresh2.next=");
-    put_hex(second == ((first + 1u) & 0xFFFFu));
+    put_hex(again(adjacent));
     put("\r\n");
     for (i = 0; i < 300 && kept[i] != 0; i++) {
         name[i] = kept[i];
