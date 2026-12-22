@@ -131,7 +131,7 @@ pub(super) const fn around_case(children: bool, asked: bool, covers: bool) -> Re
 /// # 契約
 /// - 拒む: 上の二つの拒む形なら、その場合 (他の見えるウィンドウは、大きさがあって前の長方形に重なるもの)
 /// - 後: 測った形なら `Ok(())` @test(sake::guests formmove::the_default_host_matches_windows)
-fn reshape_case(user: &User, handle: Hwnd, window: &Window) -> Result<(), User32Case> {
+pub(super) fn reshape_case(user: &User, handle: Hwnd, window: &Window) -> Result<(), User32Case> {
     let foreground = user.desktop.activation.focused() && user.desktop.activation.active() == Some(handle) && !user.desktop.activation.behind();
     style_case(foreground, window.style, window.menu.is_some())?;
     let covers = user.windows.iter().any(|(other, entry)| {
@@ -257,7 +257,7 @@ pub(super) fn resize(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, rect: Rect, client
     window.window = rect;
     window.client = client;
     window.size_pending = false;
-    window.update = exposed.update;
+    window.update.replace(exposed.update);
     ctx.dll_mut().exposed.insert(hwnd, exposed.frame);
     show_again(ctx, hwnd);
     Ok(())

@@ -200,13 +200,13 @@ impl User {
     pub(super) fn invalidate_family(&mut self, hwnd: Hwnd) -> Option<()> {
         let window = self.windows.get_mut(&hwnd)?;
         let (width, height) = window.client.size();
-        window.update = Region::rect(Area::at(0, 0, i64::from(width), i64::from(height)));
+        window.update.replace(Region::rect(Area::at(0, 0, i64::from(width), i64::from(height))));
         window.erase = true;
         for child in super::family::descendants(self, hwnd) {
             if let Some(area) = self.child_area(child).filter(|area| !area.is_empty())
                 && let Some(entry) = self.windows.get_mut(&child)
             {
-                entry.update = Region::rect(area);
+                entry.update.replace(Region::rect(area));
                 entry.erase = true;
             }
         }
@@ -216,13 +216,14 @@ impl User {
     /// Z 順の先頭へ置く。WS_EX_TOPMOST の無いウィンドウは WS_EX_TOPMOST のものの後ろ。
     ///
     /// # 契約
-    /// - 後: 同じ組 (WS_EX_TOPMOST か否か) の先頭にあり、他の並びは保つ @test(topmost_windows_stay_in_front)
+    /// - 後: 同じ組 (WS_EX_TOPMOST か否か) の先頭にあり、他の並びは保つ。重なりの先頭 ([`User::fronted`]) も組ごと動かす @test(topmost_windows_stay_in_front)
     /// - 変える: self.desktop
     pub(super) fn raise(&mut self, hwnd: Hwnd) {
         let topmost = |target: Hwnd| self.windows.get(&target).is_some_and(|window| window.ex_style & super::frame::WS_EX_TOPMOST != 0);
         let front = if topmost(hwnd) { 0 } else { self.desktop.zorder.iter().filter(|other| **other != hwnd && topmost(**other)).count() };
         self.desktop.zorder.retain(|entry| *entry != hwnd);
         self.desktop.zorder.insert(front.min(self.desktop.zorder.len()), hwnd);
+        self.fronted(hwnd, false);
     }
 
     /// ウィンドウ `hwnd` のいちばん上の親 (親の無いウィンドウは自分)。

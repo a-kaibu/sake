@@ -1,5 +1,5 @@
-dialog
-dialog400
-fullwin
-fullwin400
-menu
+formmove
+formmove400
+infostyle
+infostyle400
+wininfo

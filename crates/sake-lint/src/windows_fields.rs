@@ -20,9 +20,9 @@ const WIN: &str = "crates/sake/src/win/";
 /// 切り替わる核に置く。`start` (管理者に上げたか) は advapi32 のトークンが使う値だが、プロセスを起こすとき (kernel32 の CreateProcessA・shell32 の
 /// ShellExecuteExA) に決まってプロセスとともに切り替わるので核に置く。`clock_shown` は、GetTickCount (kernel32) と timeGetTime (winmm) の値を
 /// 最後に置いたスレッドで、スレッドの表とともに切り替わる。
-const CORE: [&str; 28] = [
+const CORE: [&str; 29] = [
     "process", "pid", "parent_pid", "gates", "handles", "files", "patched_pages", "threads", "records", "transfers", "peb", "stack", "exit",
-    "exception", "image_base", "image_size", "image_exports", "image_resources", "image_handlers", "code_page", "tls", "libraries",
+    "exception", "image_base", "image_size", "subsystem_version", "image_exports", "image_resources", "image_handlers", "code_page", "tls", "libraries",
     "modules", "periods", "clock_shown", "watches", "message_filter", "start",
 ];
 

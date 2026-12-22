@@ -1,0 +1,14 @@
+threadinfo: start
+caret.gray got=0x00000001 error=0x000004d2 flags=0x00000000 null null null null null lone 0x00000000 0x00000000 0x00000004 0x00000006
+caret.bitmap got=0x00000001 error=0x000004d2 flags=0x00000000 null null null null null lone 0x00000000 0x00000000 0x00000005 0x00000007
+caret.deleted got=0x00000001 error=0x000004d2 flags=0x00000000 null null null null null lone 0x00000000 0x00000000 0x00000005 0x00000007
+caret.negative got=0x00000001 error=0x000004d2 flags=0x00000000 null null null null null lone 0x00000000 0x00000000 0xfffffffd 0xfffffffc
+caret.thin got=0x00000001 error=0x000004d2 flags=0x00000000 null null null null null lone 0x00000000 0x00000000 0x00000001 0x00000009
+other.plain got=0x00000000 error=0x00000057 flags=0x00000000 null null null null null null 0x00000000 0x00000000 0x00000000 0x00000000
+other.window got=0x00000001 error=0x000004d2 flags=0x00000000 null null null null null gone 0x00000003 0x00000004 0x00000005 0x00000009
+other.gone got=0x00000000 error=0x00000057 flags=0x00000000 null null null null null null 0x00000000 0x00000000 0x00000000 0x00000000
+last_input=0x00000002
+foreground=0x00000001
+self.shown got=0x00000001 error=0x000004d2 flags=0x00000000 lone lone null null null lone 0x00000000 0x00000000 0x00000001 0x00000009
+zero got=0x00000001 error=0x000004d2 flags=0x00000000 lone lone null null null lone 0x00000000 0x00000000 0x00000001 0x00000009
+threadinfo: end

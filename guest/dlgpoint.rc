@@ -1,0 +1,22 @@
+// guest/dlgpoint.c の資源: 枠の中のボタンと文字、重なる文字、無効のボタン、隠れたボタン、Edit、ComboBox、進み具合の棒、枠の中の枠。書体は guest/sakedlg.h の試験の書体。
+LANGUAGE 0, 0
+POINTDLG DIALOG 27, 47, 347, 224
+STYLE 0x90ca08c0
+CAPTION "Sake point probe"
+FONT 8, "SakeDlg Probe"
+BEGIN
+    CONTROL "group", 101, "Button", 0x50000007, 10, 10, 100, 80
+    CONTROL "in group", 102, "Button", 0x50010000, 20, 30, 60, 14
+    CONTROL "text in group", 103, "Static", 0x50020000, 20, 60, 60, 10
+    CONTROL "under", 104, "Static", 0x50020000, 130, 10, 60, 20
+    CONTROL "covered", 105, "Button", 0x50010000, 130, 10, 60, 20
+    CONTROL "disabled", 106, "Button", 0x58010000, 130, 40, 60, 14
+    CONTROL "hidden", 107, "Button", 0x40010000, 130, 60, 60, 14
+    CONTROL "", 108, "ComboBox", 0x50210042, 210, 10, 60, 40
+    CONTROL "edit", 109, "Edit", 0x50810080, 210, 60, 60, 12
+    CONTROL "", 110, "msctls_progress32", 0x50000000, 210, 80, 60, 10
+    CONTROL "notify", 111, "Static", 0x50020100, 210, 100, 60, 10
+    CONTROL "", 112, "Static", 0x50000012, 10, 120, 100, 40
+    CONTROL "outer", 113, "Button", 0x50000007, 120, 120, 100, 60
+    CONTROL "nested", 114, "Button", 0x50000007, 130, 130, 60, 40
+END

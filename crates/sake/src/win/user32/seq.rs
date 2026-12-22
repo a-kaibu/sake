@@ -204,16 +204,6 @@ pub enum Check {
     Reply(kome::ThreadId),
     /// 別のスレッドから SendNotifyMessageA で送られたメッセージ: 手続きの間だけ送られた最中にし、答えは返さない ([`super::sent`])。
     Notify,
-    /// TranslateAcceleratorA のメニューの知らせ (WM_INITMENU・WM_INITMENUPOPUP) の後: ウィンドウのメニューと番号の場所が
-    /// 送る前と違えば扱わない ([`super::accel::same_place`]。知らせの中でメニューを変えた後の振る舞いは測っていない)。
-    SamePlace {
-        /// ウィンドウ。
-        hwnd: Hwnd,
-        /// WM_COMMAND の番号。
-        cmd: u16,
-        /// 送る前のメニューと番号の場所。
-        before: (u32, super::accel::Place),
-    },
 }
 
 /// 送るメッセージ一つ。
@@ -339,7 +329,7 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
         }
         Check::Track(hwnd) => {
             let rect = ctx.dll().placing.get(&hwnd).copied().ok_or(state("移す先の長方形が無い"))?;
-            let tracked = first.and_then(|info| super::frame::track(rect, info)).ok_or(state("WM_GETMINMAXINFO の MINMAXINFO"))?;
+            let tracked = first.and_then(|info| super::frame::tracked(rect, info)).ok_or(state("WM_GETMINMAXINFO の MINMAXINFO"))?;
             ctx.dll_mut().placing.insert(hwnd, tracked);
         }
         Check::CalcSize(hwnd) => {
@@ -364,7 +354,6 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
                 sequence.skip(super::defproc::WM_GETICON);
             }
         }
-        Check::SamePlace { hwnd, cmd, before } => super::accel::same_place(ctx, hwnd, cmd, before)?,
         Check::MenuInit(hwnd) => super::menu::init::check_init(ctx.dll(), hwnd, result)?,
         Check::Equals(expected) => {
             if result != expected {
@@ -372,16 +361,15 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
             }
         }
         Check::Reply(sender) => {
-            if !super::msg::queue(ctx.dll_mut(), thread)?.replying.end(Sender::Waiting(sender)) {
-                return Err(state("返った手続きの送り手が一番内側の送り手でない"));
+            let replied = super::msg::queue(ctx.dll_mut(), thread)?.replying.end(Sender::Waiting(sender)).ok_or(state("返った手続きの送り手が一番内側の送り手でない"))?;
+            // ReplyMessage で先に答えた送り手は、もう待っていない。
+            if !replied {
+                let (user, _, env) = ctx.parts();
+                super::sent::answer(user, env, sender, result)?;
             }
-            let (user, _, env) = ctx.parts();
-            super::sent::answer(user, env, sender, result)?;
         }
         Check::Notify => {
-            if !super::msg::queue(ctx.dll_mut(), thread)?.replying.end(Sender::Notify) {
-                return Err(state("返った手続きの知らせが一番内側の送り手でない"));
-            }
+            super::msg::queue(ctx.dll_mut(), thread)?.replying.end(Sender::Notify).ok_or(state("返った手続きの知らせが一番内側の送り手でない"))?;
         }
         Check::Erase(hwnd) => {
             if let Some(window) = ctx.dll_mut().windows.get_mut(&hwnd) {
@@ -459,9 +447,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                 }
                 // 宛先が既に無い。答えを待つ送り手は 0 を受け取る。
                 if let Some(sender) = sender {
-                    if !super::msg::queue(ctx.dll_mut(), thread)?.replying.end(sender) {
-                        return Err(state("宛先の無い手続きの送り手が一番内側の送り手でない"));
-                    }
+                    super::msg::queue(ctx.dll_mut(), thread)?.replying.end(sender).ok_or(state("宛先の無い手続きの送り手が一番内側の送り手でない"))?;
                     if let Sender::Waiting(waiting) = sender {
                         let (user, _, env) = ctx.parts();
                         super::sent::answer(user, env, waiting, 0)?;
@@ -484,9 +470,15 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                 if needs_paint(ctx.dll(), hwnd) { vec![Step::Send(Send::values(hwnd, super::retrieve::WM_PAINT, 0, 0)), Step::Painted(hwnd)] } else { Vec::new() }
             }
             Step::Painted(hwnd) => super::paint::erase_step(ctx.dll(), hwnd).into_iter().collect(),
+            Step::Accelerate(route, stage) => super::accel::stage_steps(ctx.dll(), route, stage)?,
             Step::Unfocus => unfocus(ctx, thread),
             Step::DropFocus => drop_focus(ctx, thread),
             Step::CarryShown(hwnd) => super::reshape::carry_shown(ctx, hwnd)?,
+            Step::Relocate(hwnd) => super::place::moving::relocated(ctx.dll_mut(), hwnd)?,
+            Step::SameClient { hwnd, client } => {
+                super::place::reframe::same_client(ctx.dll(), hwnd, client)?;
+                Vec::new()
+            }
             Step::AskIcons(hwnd) => super::caption::ask_icons(ctx.dll_mut(), hwnd),
             Step::LoadIcons => super::caption::load_icons(ctx.dll_mut()),
             Step::Effect(effect) => {
@@ -520,7 +512,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
 fn send_across(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, receiver: ThreadId, send: Send) -> Result<Reply, End> {
     match send.check {
         Check::Nothing | Check::Erase(_) | Check::FramePainted(_) | Check::ZeroUnsupported(_) | Check::Equals(_) | Check::MenuInit(_) => {}
-        Check::Track(_) | Check::CalcSize(_) | Check::Resize(_) | Check::SamePlace { .. } | Check::Reply(_) | Check::Notify | Check::IconFound | Check::Control { .. } | Check::Fill { .. } => {
+        Check::Track(_) | Check::CalcSize(_) | Check::Resize(_) | Check::Reply(_) | Check::Notify | Check::IconFound | Check::Control { .. } | Check::Fill { .. } => {
             return Err(state("自分のウィンドウだけに送る段の宛先が別のスレッドのウィンドウ"));
         }
     }

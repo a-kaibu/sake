@@ -304,6 +304,22 @@ pub(super) fn resource_key(ctx: &mut Ctx<'_, '_, User>, api: &'static str, [modu
     Ok(name_key(ctx, Encoding::Ansi, api, name)?.map(|key| (module, key)))
 }
 
+/// [`resource_key`] の、UTF-16 の名前のもの ("#" と十進の数は番号)。
+///
+/// # 契約
+/// - 拒む: [`wide_key_of`] の拒むものなら `End`
+/// - 後: (モジュール、名前) か、名前を読めなかったときの access violation の答え @test(sake::guests accelmake::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読む途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, [u32; 2]) -> Result<Result<(u32, Key), Reply>, End>)]
+pub(super) fn wide_resource_key(ctx: &mut Ctx<'_, '_, User>, api: &'static str, [module, name]: [u32; 2]) -> Result<Result<(u32, Key), Reply>, End> {
+    let module = if module == 0 { ctx.core().image_base } else { module };
+    let at = ctx.at();
+    Ok(wide_key_of(ctx.process(), ctx.env(), at, api, name, Hash::Number)?.map(|key| (module, key)))
+}
+
 /// 表の資源 (アクセラレータの表・メニュー) の読む最も大きいバイト数。
 const TABLE_LIMIT: u32 = 0x1_0000;
 
@@ -311,13 +327,13 @@ const TABLE_LIMIT: u32 = 0x1_0000;
 ///
 /// # 契約
 /// - 拒む: [`single`] の拒むもの、[`TABLE_LIMIT`] を超えるか読めない内容なら `End`
-/// - 後: 在れば内容のバイト、無ければ `None` @test(sake::guests accel::the_default_host_matches_windows)
+/// - 後: 在れば内容の番地とバイト、無ければ `None` @test(sake::guests accel::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 読む途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&Core, &mut Env, &str, u32, u16, &Key) -> Result<Option<Vec<u8>>, End>)]
-pub(super) fn table_bytes(core: &Core, env: &mut Env<'_>, api: &'static str, module: u32, kind: u16, name: &Key) -> Result<Option<Vec<u8>>, End> {
+#[flux_rs::spec(fn(&Core, &mut Env, &str, u32, u16, &Key) -> Result<Option<(u32, Vec<u8>)>, End>)]
+pub(super) fn table_bytes(core: &Core, env: &mut Env<'_>, api: &'static str, module: u32, kind: u16, name: &Key) -> Result<Option<(u32, Vec<u8>)>, End> {
     let Some(data) = single(core, api, module, kind, name)? else {
         return Ok(None);
     };
@@ -325,10 +341,11 @@ pub(super) fn table_bytes(core: &Core, env: &mut Env<'_>, api: &'static str, mod
         return Err(unsupported(api, User32Case::TableResourceTooLarge));
     }
     let mut bytes = vec![0u8; crate::guest::host_len(data.size)];
-    if abi::read_into(core.process, env, Va::new(module.wrapping_add(data.rva)), &mut bytes).or_fault()?.is_err() {
+    let at = module.wrapping_add(data.rva);
+    if abi::read_into(core.process, env, Va::new(at), &mut bytes).or_fault()?.is_err() {
         return Err(unsupported(api, User32Case::UnreadableTableResource));
     }
-    Ok(Some(bytes))
+    Ok(Some((at, bytes)))
 }
 
 /// モジュールの資源の内容のバイト。

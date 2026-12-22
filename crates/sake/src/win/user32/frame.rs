@@ -398,7 +398,7 @@ pub fn insets(api: &'static str, era: FrameEra, style: u32, ex_style: u32, menu:
 /// # 契約
 /// - 拒む: [`FrameEra::of`] の拒む版は `api` の `End`
 /// - 後: 実行ファイルの求める Windows の版での決まり方 @test(sake::guests framever400::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
+/// - 失敗: 何も変えない @kani(user_frame_era_versions)
 pub fn era(api: &'static str, core: &crate::win::Core) -> Result<FrameEra, End> {
     FrameEra::of(core.subsystem_version).map_err(|case| unsupported(api, case))
 }
@@ -819,7 +819,7 @@ pub mod dialog;
 mod era;
 pub use self::era::FrameEra;
 mod screen;
-pub use self::screen::min_max;
+pub use self::screen::{min_max, tracked};
 pub(super) use self::screen::on_screen;
 mod tool;
 pub use self::tool::tool_window;

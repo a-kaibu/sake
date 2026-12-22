@@ -75,14 +75,14 @@ static void query(const char *name) {
     TRACKMOUSEEVENT event;
     event.size = sizeof(event);
     event.flags = TME_QUERY;
-    event.hwnd = (HWND)0x1234;
+    event.hwnd = (HWND)0xFFF0u;
     event.hover = 0x5678;
     SetLastError(MARK);
     put_value(name, (DWORD)TrackMouseEvent(&event));
     put_value(" error", GetLastError());
     put_value(" size", event.size);
     put_value(" flags", event.flags);
-    put(event.hwnd == window ? " hwnd=self" : event.hwnd == NULL ? " hwnd=0" : event.hwnd == (HWND)0x1234 ? " hwnd=kept" : " hwnd=other");
+    put(event.hwnd == window ? " hwnd=self" : event.hwnd == NULL ? " hwnd=0" : event.hwnd == (HWND)0xFFF0u ? " hwnd=kept" : " hwnd=other");
     put_value(" hover", event.hover);
     put("\r\n");
 }

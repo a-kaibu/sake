@@ -1,0 +1,8 @@
+// guest/oncemenuitems.c の資源: LoadMenuW が読む番号 1 のメニュー。
+#pragma code_page(65001)
+
+LANGUAGE 0, 0
+1 MENU
+BEGIN
+    MENUITEM "Plain", 10
+END

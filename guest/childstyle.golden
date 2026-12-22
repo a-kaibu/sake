@@ -1,0 +1,377 @@
+childstyle: start
+proc=parent msg=0x00000081 error=0x00000000 wparam=0x00000000 pos=0x00000064,0x00000064,0x000000c8,0x00000078 style=0x80000000 ex_style=0x00000000 parent=0 menu=0x00000000 param=0x00000000
+ret=parent msg=0x00000081 result=0x00000001
+proc=parent msg=0x00000083 error=0x00000000 wparam=0x00000000 rect=0x00000064,0x00000064,0x0000012c,0x000000dc
+ret=parent msg=0x00000083 result=0x00000000 after=0x00000064,0x00000064,0x0000012c,0x000000dc
+proc=parent msg=0x00000001 error=0x00000000 wparam=0x00000000 pos=0x00000064,0x00000064,0x000000c8,0x00000078 style=0x80000000 ex_style=0x00000000 parent=0 menu=0x00000000 param=0x00000000
+ret=parent msg=0x00000001 result=0x00000000
+proc=parent msg=0x00000005 error=0x00000000 wparam=0x00000000 lparam=0x007800c8
+ret=parent msg=0x00000005 result=0x00000000
+proc=parent msg=0x00000003 error=0x00000000 wparam=0x00000000 lparam=0x00640064
+ret=parent msg=0x00000003 result=0x00000000
+disabled.call
+  proc=disabled msg=0x00000081 error=0x000004d2 wparam=0x00000000 pos=0x0000000a,0x00000014,0x0000001e,0x00000028 style=0x58000000 ex_style=0x00000000 parent=parent menu=0x00000007 param=0x00000000
+  ret=disabled msg=0x00000081 result=0x00000001
+  proc=disabled msg=0x00000083 error=0x000004d2 wparam=0x00000000 rect=0x0000006e,0x00000078,0x0000008c,0x000000a0
+  ret=disabled msg=0x00000083 result=0x00000000 after=0x0000006e,0x00000078,0x0000008c,0x000000a0
+  proc=disabled msg=0x00000001 error=0x000004d2 wparam=0x00000000 pos=0x0000000a,0x00000014,0x0000001e,0x00000028 style=0x58000000 ex_style=0x00000000 parent=parent menu=0x00000007 param=0x00000000
+  ret=disabled msg=0x00000001 result=0x00000000
+  proc=disabled msg=0x00000005 error=0x000004d2 wparam=0x00000000 lparam=0x0028001e
+  ret=disabled msg=0x00000005 result=0x00000000
+  proc=disabled msg=0x00000003 error=0x000004d2 wparam=0x00000000 lparam=0x0014000a
+  ret=disabled msg=0x00000003 result=0x00000000
+  proc=parent msg=0x00000210 error=0x000004d2 wparam=0x00070001 window=disabled
+  ret=parent msg=0x00000210 result=0x00000000
+  proc=disabled msg=0x00000018 error=0x000004d2 wparam=0x00000001 lparam=0x00000000
+  ret=disabled msg=0x00000018 result=0x00000000
+disabled result=0x00000001 error=0x000004d2
+  style=0x58000000 ex=0x00000000
+enable.call
+  proc=disabled msg=0x0000000a error=0x000004d2 wparam=0x00000001 lparam=0x00000000
+  ret=disabled msg=0x0000000a result=0x00000000
+enable result=0x00000001 error=0x000004d2
+disable.call
+  proc=disabled msg=0x0000001f error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=disabled msg=0x0000001f result=0x00000000
+  proc=disabled msg=0x0000000a error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=disabled msg=0x0000000a result=0x00000000
+disable result=0x00000000 error=0x000004d2
+destroy.call
+  proc=disabled msg=0x00000090 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=disabled msg=0x00000090 result=0x00000000
+  proc=parent msg=0x00000210 error=0x000004d2 wparam=0x00070002 window=disabled
+  ret=parent msg=0x00000210 result=0x00000000
+  proc=disabled msg=0x00000018 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=disabled msg=0x00000018 result=0x00000000
+  proc=disabled msg=0x00000002 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=disabled msg=0x00000002 result=0x00000000
+  proc=disabled msg=0x00000082 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=disabled msg=0x00000082 result=0x00000000
+destroy result=0x00000001 error=0x000004d2
+disabled_hidden.call
+  proc=disabled_hidden msg=0x00000081 error=0x000004d2 wparam=0x00000000 pos=0x0000000a,0x00000014,0x0000001e,0x00000028 style=0x48000000 ex_style=0x00000000 parent=parent menu=0x00000007 param=0x00000000
+  ret=disabled_hidden msg=0x00000081 result=0x00000001
+  proc=disabled_hidden msg=0x00000083 error=0x000004d2 wparam=0x00000000 rect=0x0000006e,0x00000078,0x0000008c,0x000000a0
+  ret=disabled_hidden msg=0x00000083 result=0x00000000 after=0x0000006e,0x00000078,0x0000008c,0x000000a0
+  proc=disabled_hidden msg=0x00000001 error=0x000004d2 wparam=0x00000000 pos=0x0000000a,0x00000014,0x0000001e,0x00000028 style=0x48000000 ex_style=0x00000000 parent=parent menu=0x00000007 param=0x00000000
+  ret=disabled_hidden msg=0x00000001 result=0x00000000
+  proc=disabled_hidden msg=0x00000005 error=0x000004d2 wparam=0x00000000 lparam=0x0028001e
+  ret=disabled_hidden msg=0x00000005 result=0x00000000
+  proc=disabled_hidden msg=0x00000003 error=0x000004d2 wparam=0x00000000 lparam=0x0014000a
+  ret=disabled_hidden msg=0x00000003 result=0x00000000
+  proc=parent msg=0x00000210 error=0x000004d2 wparam=0x00070001 window=disabled_hidden
+  ret=parent msg=0x00000210 result=0x00000000
+disabled_hidden result=0x00000001 error=0x000004d2
+  style=0x48000000 ex=0x00000000
+enable.call
+  proc=disabled_hidden msg=0x0000000a error=0x000004d2 wparam=0x00000001 lparam=0x00000000
+  ret=disabled_hidden msg=0x0000000a result=0x00000000
+enable result=0x00000001 error=0x000004d2
+disable.call
+  proc=disabled_hidden msg=0x0000001f error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=disabled_hidden msg=0x0000001f result=0x00000000
+  proc=disabled_hidden msg=0x0000000a error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=disabled_hidden msg=0x0000000a result=0x00000000
+disable result=0x00000000 error=0x000004d2
+destroy.call
+  proc=disabled_hidden msg=0x00000090 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=disabled_hidden msg=0x00000090 result=0x00000000
+  proc=parent msg=0x00000210 error=0x000004d2 wparam=0x00070002 window=disabled_hidden
+  ret=parent msg=0x00000210 result=0x00000000
+  proc=disabled_hidden msg=0x00000002 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=disabled_hidden msg=0x00000002 result=0x00000000
+  proc=disabled_hidden msg=0x00000082 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=disabled_hidden msg=0x00000082 result=0x00000000
+destroy result=0x00000001 error=0x000004d2
+clear.call
+  proc=clear msg=0x00000081 error=0x000004d2 wparam=0x00000000 pos=0x0000000a,0x00000014,0x0000001e,0x00000028 style=0x50000000 ex_style=0x00000020 parent=parent menu=0x00000007 param=0x00000000
+  ret=clear msg=0x00000081 result=0x00000001
+  proc=clear msg=0x00000083 error=0x000004d2 wparam=0x00000000 rect=0x0000006e,0x00000078,0x0000008c,0x000000a0
+  ret=clear msg=0x00000083 result=0x00000000 after=0x0000006e,0x00000078,0x0000008c,0x000000a0
+  proc=clear msg=0x00000001 error=0x000004d2 wparam=0x00000000 pos=0x0000000a,0x00000014,0x0000001e,0x00000028 style=0x50000000 ex_style=0x00000020 parent=parent menu=0x00000007 param=0x00000000
+  ret=clear msg=0x00000001 result=0x00000000
+  proc=clear msg=0x00000005 error=0x000004d2 wparam=0x00000000 lparam=0x0028001e
+  ret=clear msg=0x00000005 result=0x00000000
+  proc=clear msg=0x00000003 error=0x000004d2 wparam=0x00000000 lparam=0x0014000a
+  ret=clear msg=0x00000003 result=0x00000000
+  proc=parent msg=0x00000210 error=0x000004d2 wparam=0x00070001 window=clear
+  ret=parent msg=0x00000210 result=0x00000000
+  proc=clear msg=0x00000018 error=0x000004d2 wparam=0x00000001 lparam=0x00000000
+  ret=clear msg=0x00000018 result=0x00000000
+clear result=0x00000001 error=0x000004d2
+  style=0x50000000 ex=0x00000020
+enable.call
+enable result=0x00000000 error=0x000004d2
+disable.call
+  proc=clear msg=0x0000001f error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=clear msg=0x0000001f result=0x00000000
+  proc=clear msg=0x0000000a error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=clear msg=0x0000000a result=0x00000000
+disable result=0x00000000 error=0x000004d2
+destroy.call
+  proc=clear msg=0x00000090 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=clear msg=0x00000090 result=0x00000000
+  proc=parent msg=0x00000210 error=0x000004d2 wparam=0x00070002 window=clear
+  ret=parent msg=0x00000210 result=0x00000000
+  proc=clear msg=0x00000018 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=clear msg=0x00000018 result=0x00000000
+  proc=clear msg=0x00000002 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=clear msg=0x00000002 result=0x00000000
+  proc=clear msg=0x00000082 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=clear msg=0x00000082 result=0x00000000
+destroy result=0x00000001 error=0x000004d2
+clear_disabled.call
+  proc=clear_disabled msg=0x00000081 error=0x000004d2 wparam=0x00000000 pos=0x0000000a,0x00000014,0x0000001e,0x00000028 style=0x48000000 ex_style=0x00000020 parent=parent menu=0x00000007 param=0x00000000
+  ret=clear_disabled msg=0x00000081 result=0x00000001
+  proc=clear_disabled msg=0x00000083 error=0x000004d2 wparam=0x00000000 rect=0x0000006e,0x00000078,0x0000008c,0x000000a0
+  ret=clear_disabled msg=0x00000083 result=0x00000000 after=0x0000006e,0x00000078,0x0000008c,0x000000a0
+  proc=clear_disabled msg=0x00000001 error=0x000004d2 wparam=0x00000000 pos=0x0000000a,0x00000014,0x0000001e,0x00000028 style=0x48000000 ex_style=0x00000020 parent=parent menu=0x00000007 param=0x00000000
+  ret=clear_disabled msg=0x00000001 result=0x00000000
+  proc=clear_disabled msg=0x00000005 error=0x000004d2 wparam=0x00000000 lparam=0x0028001e
+  ret=clear_disabled msg=0x00000005 result=0x00000000
+  proc=clear_disabled msg=0x00000003 error=0x000004d2 wparam=0x00000000 lparam=0x0014000a
+  ret=clear_disabled msg=0x00000003 result=0x00000000
+  proc=parent msg=0x00000210 error=0x000004d2 wparam=0x00070001 window=clear_disabled
+  ret=parent msg=0x00000210 result=0x00000000
+clear_disabled result=0x00000001 error=0x000004d2
+  style=0x48000000 ex=0x00000020
+enable.call
+  proc=clear_disabled msg=0x0000000a error=0x000004d2 wparam=0x00000001 lparam=0x00000000
+  ret=clear_disabled msg=0x0000000a result=0x00000000
+enable result=0x00000001 error=0x000004d2
+disable.call
+  proc=clear_disabled msg=0x0000001f error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=clear_disabled msg=0x0000001f result=0x00000000
+  proc=clear_disabled msg=0x0000000a error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=clear_disabled msg=0x0000000a result=0x00000000
+disable result=0x00000000 error=0x000004d2
+destroy.call
+  proc=clear_disabled msg=0x00000090 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=clear_disabled msg=0x00000090 result=0x00000000
+  proc=parent msg=0x00000210 error=0x000004d2 wparam=0x00070002 window=clear_disabled
+  ret=parent msg=0x00000210 result=0x00000000
+  proc=clear_disabled msg=0x00000002 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=clear_disabled msg=0x00000002 result=0x00000000
+  proc=clear_disabled msg=0x00000082 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=clear_disabled msg=0x00000082 result=0x00000000
+destroy result=0x00000001 error=0x000004d2
+quiet.call
+  proc=quiet msg=0x00000081 error=0x000004d2 wparam=0x00000000 pos=0x0000000a,0x00000014,0x0000001e,0x00000028 style=0x50000000 ex_style=0x00000004 parent=parent menu=0x00000007 param=0x00000000
+  ret=quiet msg=0x00000081 result=0x00000001
+  proc=quiet msg=0x00000083 error=0x000004d2 wparam=0x00000000 rect=0x0000006e,0x00000078,0x0000008c,0x000000a0
+  ret=quiet msg=0x00000083 result=0x00000000 after=0x0000006e,0x00000078,0x0000008c,0x000000a0
+  proc=quiet msg=0x00000001 error=0x000004d2 wparam=0x00000000 pos=0x0000000a,0x00000014,0x0000001e,0x00000028 style=0x50000000 ex_style=0x00000004 parent=parent menu=0x00000007 param=0x00000000
+  ret=quiet msg=0x00000001 result=0x00000000
+  proc=quiet msg=0x00000005 error=0x000004d2 wparam=0x00000000 lparam=0x0028001e
+  ret=quiet msg=0x00000005 result=0x00000000
+  proc=quiet msg=0x00000003 error=0x000004d2 wparam=0x00000000 lparam=0x0014000a
+  ret=quiet msg=0x00000003 result=0x00000000
+  proc=quiet msg=0x00000018 error=0x000004d2 wparam=0x00000001 lparam=0x00000000
+  ret=quiet msg=0x00000018 result=0x00000000
+quiet result=0x00000001 error=0x000004d2
+  style=0x50000000 ex=0x00000004
+enable.call
+enable result=0x00000000 error=0x000004d2
+disable.call
+  proc=quiet msg=0x0000001f error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=quiet msg=0x0000001f result=0x00000000
+  proc=quiet msg=0x0000000a error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=quiet msg=0x0000000a result=0x00000000
+disable result=0x00000000 error=0x000004d2
+destroy.call
+  proc=quiet msg=0x00000090 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=quiet msg=0x00000090 result=0x00000000
+  proc=quiet msg=0x00000018 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=quiet msg=0x00000018 result=0x00000000
+  proc=quiet msg=0x00000002 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=quiet msg=0x00000002 result=0x00000000
+  proc=quiet msg=0x00000082 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=quiet msg=0x00000082 result=0x00000000
+destroy result=0x00000001 error=0x000004d2
+branch.call
+  proc=branch msg=0x00000081 error=0x000004d2 wparam=0x00000000 pos=0x00000001,0x00000002,0x0000001e,0x00000028 style=0x50000000 ex_style=0x00000000 parent=parent menu=0x00000106 param=0x00000000
+  ret=branch msg=0x00000081 result=0x00000001
+  proc=branch msg=0x00000083 error=0x000004d2 wparam=0x00000000 rect=0x00000065,0x00000066,0x00000083,0x0000008e
+  ret=branch msg=0x00000083 result=0x00000000 after=0x00000065,0x00000066,0x00000083,0x0000008e
+  proc=branch msg=0x00000001 error=0x000004d2 wparam=0x00000000 pos=0x00000001,0x00000002,0x0000001e,0x00000028 style=0x50000000 ex_style=0x00000000 parent=parent menu=0x00000106 param=0x00000000
+  ret=branch msg=0x00000001 result=0x00000000
+  proc=branch msg=0x00000005 error=0x000004d2 wparam=0x00000000 lparam=0x0028001e
+  ret=branch msg=0x00000005 result=0x00000000
+  proc=branch msg=0x00000003 error=0x000004d2 wparam=0x00000000 lparam=0x00020001
+  ret=branch msg=0x00000003 result=0x00000000
+  proc=parent msg=0x00000210 error=0x000004d2 wparam=0x01060001 window=branch
+  ret=parent msg=0x00000210 result=0x00000000
+  proc=branch msg=0x00000018 error=0x000004d2 wparam=0x00000001 lparam=0x00000000
+  ret=branch msg=0x00000018 result=0x00000000
+branch result=0x00000001 error=0x000004d2
+leaf.call
+  proc=leaf msg=0x00000081 error=0x000004d2 wparam=0x00000000 pos=0x00000001,0x00000002,0x0000001e,0x00000028 style=0x50000000 ex_style=0x00000000 parent=branch menu=0x00000107 param=0x00000000
+  ret=leaf msg=0x00000081 result=0x00000001
+  proc=leaf msg=0x00000083 error=0x000004d2 wparam=0x00000000 rect=0x00000066,0x00000068,0x00000084,0x00000090
+  ret=leaf msg=0x00000083 result=0x00000000 after=0x00000066,0x00000068,0x00000084,0x00000090
+  proc=leaf msg=0x00000001 error=0x000004d2 wparam=0x00000000 pos=0x00000001,0x00000002,0x0000001e,0x00000028 style=0x50000000 ex_style=0x00000000 parent=branch menu=0x00000107 param=0x00000000
+  ret=leaf msg=0x00000001 result=0x00000000
+  proc=leaf msg=0x00000005 error=0x000004d2 wparam=0x00000000 lparam=0x0028001e
+  ret=leaf msg=0x00000005 result=0x00000000
+  proc=leaf msg=0x00000003 error=0x000004d2 wparam=0x00000000 lparam=0x00020001
+  ret=leaf msg=0x00000003 result=0x00000000
+  proc=branch msg=0x00000210 error=0x000004d2 wparam=0x01070001 window=leaf
+  ret=branch msg=0x00000210 result=0x00000000
+  proc=leaf msg=0x00000018 error=0x000004d2 wparam=0x00000001 lparam=0x00000000
+  ret=leaf msg=0x00000018 result=0x00000000
+leaf result=0x00000001 error=0x000004d2
+twig.call
+  proc=twig msg=0x00000081 error=0x000004d2 wparam=0x00000000 pos=0x00000001,0x00000002,0x0000001e,0x00000028 style=0x40000000 ex_style=0x00000000 parent=leaf menu=0x00000108 param=0x00000000
+  ret=twig msg=0x00000081 result=0x00000001
+  proc=twig msg=0x00000083 error=0x000004d2 wparam=0x00000000 rect=0x00000067,0x0000006a,0x00000085,0x00000092
+  ret=twig msg=0x00000083 result=0x00000000 after=0x00000067,0x0000006a,0x00000085,0x00000092
+  proc=twig msg=0x00000001 error=0x000004d2 wparam=0x00000000 pos=0x00000001,0x00000002,0x0000001e,0x00000028 style=0x40000000 ex_style=0x00000000 parent=leaf menu=0x00000108 param=0x00000000
+  ret=twig msg=0x00000001 result=0x00000000
+  proc=twig msg=0x00000005 error=0x000004d2 wparam=0x00000000 lparam=0x0028001e
+  ret=twig msg=0x00000005 result=0x00000000
+  proc=twig msg=0x00000003 error=0x000004d2 wparam=0x00000000 lparam=0x00020001
+  ret=twig msg=0x00000003 result=0x00000000
+  proc=leaf msg=0x00000210 error=0x000004d2 wparam=0x01080001 window=twig
+  ret=leaf msg=0x00000210 result=0x00000000
+twig result=0x00000001 error=0x000004d2
+destroy.twig.call
+  proc=twig msg=0x00000090 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=twig msg=0x00000090 result=0x00000000
+  proc=leaf msg=0x00000210 error=0x000004d2 wparam=0x01080002 window=twig
+  ret=leaf msg=0x00000210 result=0x00000000
+  proc=twig msg=0x00000002 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=twig msg=0x00000002 result=0x00000000
+  proc=twig msg=0x00000082 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=twig msg=0x00000082 result=0x00000000
+destroy.twig result=0x00000001 error=0x000004d2
+destroy.leaf.call
+  proc=leaf msg=0x00000090 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=leaf msg=0x00000090 result=0x00000000
+  proc=branch msg=0x00000210 error=0x000004d2 wparam=0x01070002 window=leaf
+  ret=branch msg=0x00000210 result=0x00000000
+  proc=leaf msg=0x00000018 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=leaf msg=0x00000018 result=0x00000000
+  proc=leaf msg=0x00000002 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=leaf msg=0x00000002 result=0x00000000
+  proc=leaf msg=0x00000082 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=leaf msg=0x00000082 result=0x00000000
+destroy.leaf result=0x00000001 error=0x000004d2
+leaf2.call
+  proc=leaf2 msg=0x00000081 error=0x000004d2 wparam=0x00000000 pos=0x00000001,0x00000002,0x0000001e,0x00000028 style=0x50000000 ex_style=0x00000000 parent=branch menu=0x00000109 param=0x00000000
+  ret=leaf2 msg=0x00000081 result=0x00000001
+  proc=leaf2 msg=0x00000083 error=0x000004d2 wparam=0x00000000 rect=0x00000066,0x00000068,0x00000084,0x00000090
+  ret=leaf2 msg=0x00000083 result=0x00000000 after=0x00000066,0x00000068,0x00000084,0x00000090
+  proc=leaf2 msg=0x00000001 error=0x000004d2 wparam=0x00000000 pos=0x00000001,0x00000002,0x0000001e,0x00000028 style=0x50000000 ex_style=0x00000000 parent=branch menu=0x00000109 param=0x00000000
+  ret=leaf2 msg=0x00000001 result=0x00000000
+  proc=leaf2 msg=0x00000005 error=0x000004d2 wparam=0x00000000 lparam=0x0028001e
+  ret=leaf2 msg=0x00000005 result=0x00000000
+  proc=leaf2 msg=0x00000003 error=0x000004d2 wparam=0x00000000 lparam=0x00020001
+  ret=leaf2 msg=0x00000003 result=0x00000000
+  proc=branch msg=0x00000210 error=0x000004d2 wparam=0x01090001 window=leaf2
+  ret=branch msg=0x00000210 result=0x00000000
+  proc=leaf2 msg=0x00000018 error=0x000004d2 wparam=0x00000001 lparam=0x00000000
+  ret=leaf2 msg=0x00000018 result=0x00000000
+leaf2 result=0x00000001 error=0x000004d2
+twig2.call
+  proc=twig2 msg=0x00000081 error=0x000004d2 wparam=0x00000000 pos=0x00000001,0x00000002,0x0000001e,0x00000028 style=0x50000000 ex_style=0x00000000 parent=leaf2 menu=0x0000010a param=0x00000000
+  ret=twig2 msg=0x00000081 result=0x00000001
+  proc=twig2 msg=0x00000083 error=0x000004d2 wparam=0x00000000 rect=0x00000067,0x0000006a,0x00000085,0x00000092
+  ret=twig2 msg=0x00000083 result=0x00000000 after=0x00000067,0x0000006a,0x00000085,0x00000092
+  proc=twig2 msg=0x00000001 error=0x000004d2 wparam=0x00000000 pos=0x00000001,0x00000002,0x0000001e,0x00000028 style=0x50000000 ex_style=0x00000000 parent=leaf2 menu=0x0000010a param=0x00000000
+  ret=twig2 msg=0x00000001 result=0x00000000
+  proc=twig2 msg=0x00000005 error=0x000004d2 wparam=0x00000000 lparam=0x0028001e
+  ret=twig2 msg=0x00000005 result=0x00000000
+  proc=twig2 msg=0x00000003 error=0x000004d2 wparam=0x00000000 lparam=0x00020001
+  ret=twig2 msg=0x00000003 result=0x00000000
+  proc=leaf2 msg=0x00000210 error=0x000004d2 wparam=0x010a0001 window=twig2
+  ret=leaf2 msg=0x00000210 result=0x00000000
+  proc=twig2 msg=0x00000018 error=0x000004d2 wparam=0x00000001 lparam=0x00000000
+  ret=twig2 msg=0x00000018 result=0x00000000
+twig2 result=0x00000001 error=0x000004d2
+leaf3.call
+  proc=leaf3 msg=0x00000081 error=0x000004d2 wparam=0x00000000 pos=0x00000001,0x00000002,0x0000001e,0x00000028 style=0x40000000 ex_style=0x00000000 parent=branch menu=0x0000010b param=0x00000000
+  ret=leaf3 msg=0x00000081 result=0x00000001
+  proc=leaf3 msg=0x00000083 error=0x000004d2 wparam=0x00000000 rect=0x00000066,0x00000068,0x00000084,0x00000090
+  ret=leaf3 msg=0x00000083 result=0x00000000 after=0x00000066,0x00000068,0x00000084,0x00000090
+  proc=leaf3 msg=0x00000001 error=0x000004d2 wparam=0x00000000 pos=0x00000001,0x00000002,0x0000001e,0x00000028 style=0x40000000 ex_style=0x00000000 parent=branch menu=0x0000010b param=0x00000000
+  ret=leaf3 msg=0x00000001 result=0x00000000
+  proc=leaf3 msg=0x00000005 error=0x000004d2 wparam=0x00000000 lparam=0x0028001e
+  ret=leaf3 msg=0x00000005 result=0x00000000
+  proc=leaf3 msg=0x00000003 error=0x000004d2 wparam=0x00000000 lparam=0x00020001
+  ret=leaf3 msg=0x00000003 result=0x00000000
+  proc=branch msg=0x00000210 error=0x000004d2 wparam=0x010b0001 window=leaf3
+  ret=branch msg=0x00000210 result=0x00000000
+leaf3 result=0x00000001 error=0x000004d2
+destroy.branch.call
+  proc=branch msg=0x00000090 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=branch msg=0x00000090 result=0x00000000
+  proc=parent msg=0x00000210 error=0x000004d2 wparam=0x01060002 window=branch
+  ret=parent msg=0x00000210 result=0x00000000
+  proc=branch msg=0x00000018 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=branch msg=0x00000018 result=0x00000000
+  proc=branch msg=0x00000002 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=branch msg=0x00000002 result=0x00000000
+  proc=leaf2 msg=0x00000002 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=leaf2 msg=0x00000002 result=0x00000000
+  proc=twig2 msg=0x00000002 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=twig2 msg=0x00000002 result=0x00000000
+  proc=leaf3 msg=0x00000002 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=leaf3 msg=0x00000002 result=0x00000000
+  proc=twig2 msg=0x00000082 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=twig2 msg=0x00000082 result=0x00000000
+  proc=leaf2 msg=0x00000082 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=leaf2 msg=0x00000082 result=0x00000000
+  proc=leaf3 msg=0x00000082 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=leaf3 msg=0x00000082 result=0x00000000
+  proc=branch msg=0x00000082 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=branch msg=0x00000082 result=0x00000000
+destroy.branch result=0x00000001 error=0x000004d2
+branch2.call
+  proc=branch2 msg=0x00000081 error=0x000004d2 wparam=0x00000000 pos=0x00000001,0x00000002,0x0000001e,0x00000028 style=0x50000000 ex_style=0x00000000 parent=parent menu=0x0000010c param=0x00000000
+  ret=branch2 msg=0x00000081 result=0x00000001
+  proc=branch2 msg=0x00000083 error=0x000004d2 wparam=0x00000000 rect=0x00000065,0x00000066,0x00000083,0x0000008e
+  ret=branch2 msg=0x00000083 result=0x00000000 after=0x00000065,0x00000066,0x00000083,0x0000008e
+  proc=branch2 msg=0x00000001 error=0x000004d2 wparam=0x00000000 pos=0x00000001,0x00000002,0x0000001e,0x00000028 style=0x50000000 ex_style=0x00000000 parent=parent menu=0x0000010c param=0x00000000
+  ret=branch2 msg=0x00000001 result=0x00000000
+  proc=branch2 msg=0x00000005 error=0x000004d2 wparam=0x00000000 lparam=0x0028001e
+  ret=branch2 msg=0x00000005 result=0x00000000
+  proc=branch2 msg=0x00000003 error=0x000004d2 wparam=0x00000000 lparam=0x00020001
+  ret=branch2 msg=0x00000003 result=0x00000000
+  proc=parent msg=0x00000210 error=0x000004d2 wparam=0x010c0001 window=branch2
+  ret=parent msg=0x00000210 result=0x00000000
+  proc=branch2 msg=0x00000018 error=0x000004d2 wparam=0x00000001 lparam=0x00000000
+  ret=branch2 msg=0x00000018 result=0x00000000
+branch2 result=0x00000001 error=0x000004d2
+leaf4.call
+  proc=leaf4 msg=0x00000081 error=0x000004d2 wparam=0x00000000 pos=0x00000001,0x00000002,0x0000001e,0x00000028 style=0x50000000 ex_style=0x00000000 parent=branch2 menu=0x0000010d param=0x00000000
+  ret=leaf4 msg=0x00000081 result=0x00000001
+  proc=leaf4 msg=0x00000083 error=0x000004d2 wparam=0x00000000 rect=0x00000066,0x00000068,0x00000084,0x00000090
+  ret=leaf4 msg=0x00000083 result=0x00000000 after=0x00000066,0x00000068,0x00000084,0x00000090
+  proc=leaf4 msg=0x00000001 error=0x000004d2 wparam=0x00000000 pos=0x00000001,0x00000002,0x0000001e,0x00000028 style=0x50000000 ex_style=0x00000000 parent=branch2 menu=0x0000010d param=0x00000000
+  ret=leaf4 msg=0x00000001 result=0x00000000
+  proc=leaf4 msg=0x00000005 error=0x000004d2 wparam=0x00000000 lparam=0x0028001e
+  ret=leaf4 msg=0x00000005 result=0x00000000
+  proc=leaf4 msg=0x00000003 error=0x000004d2 wparam=0x00000000 lparam=0x00020001
+  ret=leaf4 msg=0x00000003 result=0x00000000
+  proc=branch2 msg=0x00000210 error=0x000004d2 wparam=0x010d0001 window=leaf4
+  ret=branch2 msg=0x00000210 result=0x00000000
+  proc=leaf4 msg=0x00000018 error=0x000004d2 wparam=0x00000001 lparam=0x00000000
+  ret=leaf4 msg=0x00000018 result=0x00000000
+leaf4 result=0x00000001 error=0x000004d2
+destroy.parent.call
+  proc=parent msg=0x00000090 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+  ret=parent msg=0x00000090 result=0x00000000
+  proc=parent msg=0x00000002 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+  ret=parent msg=0x00000002 result=0x00000000
+  proc=branch2 msg=0x00000002 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+  ret=branch2 msg=0x00000002 result=0x00000000
+  proc=leaf4 msg=0x00000002 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+  ret=leaf4 msg=0x00000002 result=0x00000000
+  proc=leaf4 msg=0x00000082 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+  ret=leaf4 msg=0x00000082 result=0x00000000
+  proc=branch2 msg=0x00000082 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+  ret=branch2 msg=0x00000082 result=0x00000000
+  proc=parent msg=0x00000082 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+  ret=parent msg=0x00000082 result=0x00000000
+destroy.parent result=0x00000001 error=0x00000000
+childstyle: end

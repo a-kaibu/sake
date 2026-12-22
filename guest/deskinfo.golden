@@ -1,0 +1,20 @@
+deskinfo: start
+info=0x00000001 error=0x000004d2
+ zero zero width height zero zero width height 0x96000000 0xe0000800 0x00000000 0x00000000 0x00000000 0x05008001
+class=0x00000006 error=0x000004d2
+#32769
+popup=desktop error=0x000004d2
+word.get=0x00000000 error=0x000004d2
+word.set=0x00000000 error=0x00000005
+word.wild=0x00000000 error=0x000004d2
+hung=0x00000000 error=0x000004d2
+parent=0x00000000 error=0x000004d2
+root=0x00000000 error=0x000004d2
+owner=0x00000000 error=0x000004d2
+child.top=0x00000000 error=0x000004d2
+child.left=0x00000000 error=0x000004d2
+child.self=0x00000000 error=0x000004d2
+child.above=0x00000000 error=0x000004d2
+point=0x00000000 error=0x000004d2
+real=0x00000000 error=0x000004d2
+deskinfo: end

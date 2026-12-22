@@ -17,14 +17,18 @@
 //!   GetClassInfoA から見える。どちらも最後のエラーは変えない (guest/classstyle.golden)。
 //!
 //! 測っていない使い方 (他の様式のウィンドウのシステムメニュー、GetSystemMenu(TRUE)、区切りの ID、MF_BYCOMMAND の無いメニュー、
-//! GCL_HICON と GCL_STYLE の他の番号、[`MEASURED_STYLES`] の他の印のある様式、NULL のアイコン、無いウィンドウやメニュー) は `Unsupported`。
+//! GCL_HICON・GCL_STYLE・GCW_ATOM の他の番号、[`MEASURED_STYLES`] の他の印のある様式、NULL のアイコン、SetClassLongA の無いウィンドウ、無いメニュー) は `Unsupported`。
+
+use std::num::NonZeroU32;
 
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::user32::Hwnd;
 use crate::win::user32::frame::{WS_CAPTION, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_THICKFRAME, WS_VISIBLE, is_captioned_popup};
-use crate::win::user32::menu::{Bar, Item, Menu, Target};
+use crate::win::user32::menu::state::{HIGH_FLAGS, MF_BYPOSITION, find};
+use crate::win::user32::menu::item::{Fields, Item, Kind};
+use crate::win::user32::menu::{Menu, Menus};
 use crate::end::End;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
@@ -68,37 +72,36 @@ pub const fn system_menu(style: u32) -> Option<SystemMenu> {
 }
 
 /// 実機のシステムメニューの項目の ID (SC_RESTORE・SC_MOVE・SC_SIZE・SC_MINIMIZE・SC_MAXIMIZE・区切り・SC_CLOSE)。
-pub(in crate::win::user32) const SYSTEM_ITEMS: [u16; 7] = [0xF120, 0xF010, 0xF000, 0xF020, 0xF030, 0, 0xF060];
+pub(in crate::win::user32) const SYSTEM_ITEMS: [u32; 7] = [0xF120, 0xF010, 0xF000, 0xF020, 0xF030, 0, 0xF060];
 /// Windows の絵 (HBMMENU_POPUP_*) のついたシステムメニューの項目 (SC_RESTORE・SC_MINIMIZE・SC_MAXIMIZE・SC_CLOSE)。
-const PICTURED: [u16; 4] = [0xF120, 0xF020, 0xF030, 0xF060];
+const PICTURED: [u32; 4] = [0xF120, 0xF020, 0xF030, 0xF060];
 /// GCL_HICON。
 const GCL_HICON: u32 = (-14i32).cast_unsigned();
 /// GCL_STYLE。
 const GCL_STYLE: u32 = (-26i32).cast_unsigned();
+/// GCW_ATOM。
+const GCW_ATOM: u32 = (-32i32).cast_unsigned();
 /// 読み書きを測ったクラスの様式の印 (CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS)。
 const MEASURED_STYLES: u32 = 0x1 | 0x2 | 0x8;
-/// MF_BYCOMMAND。
-const MF_BYCOMMAND: u32 = 0;
-/// MF_BYPOSITION。
-const MF_BYPOSITION: u32 = 0x0400;
-
 /// 番号 `id` のシステムメニューの項目 (0 は区切り)。
 ///
 /// # 契約
 /// - 後: 0 は灰色で選べない区切り (GetMenuState 0x803)。SC_RESTORE・SC_MINIMIZE・SC_MAXIMIZE・SC_CLOSE は Windows の絵のついた項目 (0x20000000)、他は印の無い項目 (guest/sysmenuthick.golden) @test(sake::guests sysmenuthick::the_default_host_matches_windows) @kani(user_system_menu_items)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u16) -> Item)]
-pub(in crate::win::user32) fn system_item(id: u16) -> Item {
-    let target = if id == 0 { Target::Separator(0) } else { Target::Command(id) };
-    Item { checked: false, grayed: id == 0, disabled: id == 0, target, text: Vec::new(), picture: PICTURED.contains(&id), data: 0, radio: false, measured: false }
+#[flux_rs::spec(fn(u32) -> Item)]
+pub(in crate::win::user32) fn system_item(id: u32) -> Item {
+    if id == 0 {
+        return Item::new(Fields { kind: Some(Kind::SEPARATOR), ..Fields::default() });
+    }
+    Item { id, picture: PICTURED.contains(&id), ..Item::default() }
 }
 
 /// # 契約
 /// - 拒む: GetSystemMenu(TRUE)、NULL でない無いウィンドウ、測った様式でないウィンドウは `Unsupported`。ハンドルが尽きれば `Limit`
 /// - 後: ウィンドウのシステムメニュー (最初の呼び出しで実機の 7 つの項目で作り、後は同じハンドル)。WS_SYSMENU の無いウィンドウは NULL で、最後のエラーは変えない。NULL は ERROR_INVALID_WINDOW_HANDLE で NULL @test(the_delphiapp_scenario_translated_matches_windows) @test(sake::guests sysmenusingle::the_default_host_matches_windows) @test(sake::guests bgiwin::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中か、ハンドルが尽きた途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
@@ -120,84 +123,171 @@ fn get_system_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, revert): (u32, u32)) -> R
     if let Some(menu) = window.system_menu {
         return Ok(Reply::Return(menu.get()));
     }
-    let items = SYSTEM_ITEMS.iter().map(|&id| system_item(id)).collect();
-    let menu = ctx.dll_mut().menus.insert(Menu { items, bar: Bar::default() }).ok_or(End::Limit(kome::Resource::HostMemory))?;
+    let made = insert_system_menu(&mut ctx.dll_mut().menus).ok_or(End::Limit(kome::Resource::HostMemory))?;
     if let Some(window) = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)) {
-        window.system_menu = Some(menu);
+        window.system_menu = Some(made.menu);
     }
-    Ok(Reply::Return(menu.get()))
+    Ok(Reply::Return(made.menu.get()))
 }
 
+/// システムメニューと、それを位置 0 のポップアップに持つメニュー (アクセラレータの WM_INITMENU が伝える)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MadeSystemMenu {
+    /// 7 つの項目のメニュー (GetSystemMenu の答え)。
+    pub menu: NonZeroU32,
+    /// `menu` だけを項目に持つメニュー。
+    pub bar: NonZeroU32,
+}
+
+impl Menus {
+    /// GetSystemMenu で作った `menu` を持つメニュー。
+    ///
+    /// # 契約
+    /// - 拒む: GetSystemMenu で作ったメニューでなければ `None`
+    /// - 後: それを位置 0 に持つメニュー @test(sake::guests accelkeys::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, NonZeroU32) -> Option<NonZeroU32>)]
+    fn system_bar_of(&self, menu: NonZeroU32) -> Option<NonZeroU32> {
+        self.systems.iter().find(|made| made.menu == menu).map(|made| made.bar)
+    }
+
+    /// ウィンドウを壊すときに、GetSystemMenu で作った `menu` を、それを持つメニューと共に壊す。
+    ///
+    /// # 契約
+    /// - 後: GetSystemMenu で作った `menu` とそれを持つメニューが無い。作ったものでなければ何も変えない @test(a_window_takes_its_system_menu_with_it)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&mut Self, NonZeroU32))]
+    pub(in crate::win::user32) fn destroy_system(&mut self, menu: NonZeroU32) {
+        if let Some(bar) = self.system_bar_of(menu) {
+            self.systems.retain(|made| made.menu != menu);
+            self.destroy(bar.get());
+        }
+    }
+}
+
+/// 実機の 7 つの項目のシステムメニューを作る。
+///
 /// # 契約
-/// - 拒む: MF_BYCOMMAND と MF_BYPOSITION の他の旗、MF_BYCOMMAND の 16 ビットを超える ID・無いメニューは `Unsupported`
-/// - 後: 何も送らない。MF_BYCOMMAND は ID の最初の項目 (区切りも。guest/menusep.golden の delete.id0) を消して TRUE、無ければ FALSE。MF_BYPOSITION は範囲の内の位置の項目を消して (ポップアップならサブメニューも入れ子まで壊して) TRUE、範囲の外 (負も) なら FALSE。どちらも最後のエラーは変えない。MF_BYPOSITION のメニューでないハンドルは ERROR_INVALID_MENU_HANDLE で FALSE。最上段の項目を消したら、そのメニューの行を持つウィンドウの並べた長方形を忘れる @test(the_delphiapp_scenario_translated_matches_windows) @test(sake::guests killmenu::the_default_host_matches_windows) @test(sake::guests menusep::the_default_host_matches_windows)
+/// - 拒む: ハンドルが尽きれば `None`
+/// - 後: 新しいシステムメニューと、それを持つメニュー @test(sake::guests accelkeys::the_default_host_matches_windows)
+/// - 変える: menus
+/// - 失敗: 変えうる menus — 項目のメニューを作った後で止まる
+///
+/// 篩型で絞らない: 整数を受け取らない
+#[flux_rs::spec(fn(&mut Menus) -> Option<MadeSystemMenu>)]
+pub(super) fn insert_system_menu(menus: &mut Menus) -> Option<MadeSystemMenu> {
+    let items = SYSTEM_ITEMS.iter().map(|&id| system_item(id)).collect();
+    let menu = menus.insert(Menu { items, ..Menu::default() })?;
+    let popup = Item { id: menu.get(), sub: Some(menu.get()), ..Item::default() };
+    let bar = menus.insert(Menu { items: vec![popup], ..Menu::default() })?;
+    let made = MadeSystemMenu { menu, bar };
+    menus.systems.push(made);
+    Some(made)
+}
+
+/// ウィンドウ `hwnd` のシステムメニューを持つメニュー。GetSystemMenu をまだ呼んでいないウィンドウは、どれも同じ初めのシステムメニューを使う
+/// (Windows 実機 guest/accelkeys.golden の fresh: 二つ目のウィンドウも同じハンドルで、後の GetSystemMenu は別のメニューを作る)。
+///
+/// # 契約
+/// - 拒む: 無いウィンドウ、GetSystemMenu をまだ呼んでいない、測った様式でないウィンドウは `Unsupported`。ハンドルが尽きれば `Limit`
+/// - 後: GetSystemMenu で作ったものがあればそれ、無ければ初めのシステムメニュー (最初に要るときに作る) @test(sake::guests accelkeys::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — MF_BYPOSITION のメニューでないハンドルの最後のエラーを書く途中で止まる。メニューは変えない
+/// - 失敗: 変えうる ctx — ハンドルが尽きた途中で止まる
 ///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn delete_menu(ctx: &mut Ctx<'_, '_, User>, (menu, item, flags): (u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "DeleteMenu";
-    let deleted = match flags {
-        MF_BYCOMMAND => {
-            let id = u16::try_from(item).map_err(|_| unsupported(API, User32Case::IdOver16Bits))?;
-            if ctx.dll().menus.get(menu).is_none() {
-                return Err(unsupported(API, User32Case::UnmeasuredMissingMenu));
-            }
-            ctx.dll_mut().menus.delete_command(menu, id).unwrap_or(false)
-        }
-        MF_BYPOSITION => {
-            if ctx.dll().menus.get(menu).is_none() {
-                return ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE);
-            }
-            let index = usize::try_from(item).unwrap_or(usize::MAX);
-            let deleted = ctx.dll_mut().menus.delete_position(menu, index).unwrap_or(false);
-            if deleted {
-                forget_layout(ctx, menu);
-            }
-            deleted
-        }
-        _ => return Err(unsupported(API, User32Case::OtherMenuFlags)),
-    };
-    Ok(Reply::Return(if deleted { TRUE } else { FALSE }))
-}
-
-/// RemoveMenu の旗 `flags` と位置 `item` が、`count` 個の項目のうち外すもの。
-///
-/// # 契約
-/// - 拒む: MF_BYPOSITION の他の旗 (番号で探す形は測っていない) @kani(user_removed_menu_index)
-/// - 後: 範囲の内の位置ならその番号、外 (-1 も) なら `None` @kani(user_removed_menu_index) @test(sake::guests formmenu::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 旗と位置はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32, usize) -> Result<Option<usize>, User32Case>)]
-pub(super) fn removed_index(flags: u32, item: u32, count: usize) -> Result<Option<usize>, User32Case> {
-    if flags != MF_BYPOSITION {
-        return Err(User32Case::OtherMenuFlags);
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd) -> Result<u32, End>)]
+pub(in crate::win::user32) fn system_bar(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd) -> Result<u32, End> {
+    let window = ctx.dll().windows.get(&hwnd).ok_or(unsupported(api, User32Case::UnmeasuredMissingWindow))?;
+    if let Some(bar) = window.system_menu.and_then(|menu| ctx.dll().menus.system_bar_of(menu)) {
+        return Ok(bar.get());
     }
-    let index = crate::guest::host_len(item);
-    Ok(if index < count { Some(index) } else { None })
+    if system_menu(window.style) != Some(SystemMenu::Standard) {
+        return Err(unsupported(api, User32Case::SystemMenuUnmeasuredStyle));
+    }
+    if let Some(made) = ctx.dll().menus.first_system {
+        return Ok(made.bar.get());
+    }
+    let menus = &mut ctx.dll_mut().menus;
+    let made = insert_system_menu(menus).ok_or(End::Limit(kome::Resource::HostMemory))?;
+    menus.first_system = Some(made);
+    Ok(made.bar.get())
 }
 
+/// 項目を外す関数のサブメニューの扱い。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Submenu {
+    /// 入れ子まで壊す (DeleteMenu)。
+    Destroyed,
+    /// 生かしておく (RemoveMenu)。
+    Kept,
+}
+
+/// 外す項目を位置で探すか (他は番号で探す)。
+///
 /// # 契約
-/// - 拒む: MF_BYPOSITION の他の旗、kome の失敗なら `End`
-/// - 後: 位置の項目を外して TRUE (サブメニューは壊さず、最後のエラーは変えない)。最上段の項目を外したら、そのメニューの行を持つウィンドウの並べた長方形を忘れる (何も送らず、行の高さも次に並べるまで同じ) @test(sake::guests formbar::the_default_host_matches_windows)。範囲の外の位置 (-1 も) は何も変えずに FALSE (最後のエラーは変えない)。メニューでなければ ERROR_INVALID_MENU_HANDLE で FALSE @test(sake::guests formmenu::the_default_host_matches_windows)
+/// - 拒む: 上位の 16 ビットの旗があれば `None`
+/// - 後: MF_BYPOSITION があれば真 (他の旗は見ない) @kani(user_removed_menu_index) @test(sake::guests menuodd::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
+#[flux_rs::spec(fn(u32) -> Option<bool>)]
+const fn placed(flags: u32) -> Option<bool> {
+    if flags & HIGH_FLAGS != 0 { None } else { Some(flags & MF_BYPOSITION != 0) }
+}
+
+/// 番号か位置の項目を外す。
+///
+/// # 契約
+/// - 拒む: kome の失敗なら `End`
+/// - 後: 上位の 16 ビットの旗があれば、メニューを確かめる前に ERROR_INVALID_FLAGS で FALSE。他は (MF_BYPOSITION の他の旗は見ない) 番号 (サブメニューの中も探す) か位置の項目を外して TRUE (最後のエラーは変えず、何も送らない)。サブメニューは `submenu` のとおり。最上段の項目を外したら、そのメニューの行を持つウィンドウの並べた長方形を忘れる (行の高さは次に並べるまで同じ)。無い番号と範囲の外 (負も) の位置は FALSE (最後のエラーは変えない)、メニューでないハンドルは ERROR_INVALID_MENU_HANDLE で FALSE @test(sake::guests menuodd::the_default_host_matches_windows) @test(sake::guests killmenu::the_default_host_matches_windows) @test(sake::guests formbar::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる。メニューは変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn remove_menu(ctx: &mut Ctx<'_, '_, User>, (menu, item, flags): (u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "RemoveMenu";
-    let count = ctx.dll().menus.get(menu).map_or(0, |menu| menu.items.len());
-    let index = removed_index(flags, item, count).map_err(|case| unsupported(API, case))?;
-    match ctx.dll_mut().menus.remove_position(menu, index.unwrap_or(usize::MAX)) {
-        None => ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE),
-        Some(super::Removed::Missing) => Ok(Reply::Return(FALSE)),
-        Some(super::Removed::Item(_)) => {
-            forget_layout(ctx, menu);
-            Ok(Reply::Return(TRUE))
-        }
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, (u32, u32, u32), Submenu) -> Result<Reply, End>)]
+fn take_out(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (menu, item, flags): (u32, u32, u32), submenu: Submenu) -> Result<Reply, End> {
+    let Some(by_position) = placed(flags) else {
+        return ctx.fail(WinError::INVALID_FLAGS, FALSE);
+    };
+    if ctx.dll().menus.get(menu).is_none() {
+        return ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE);
     }
+    let Some((owner, index)) = find(&ctx.dll().menus, menu, item, by_position) else {
+        return Ok(Reply::Return(FALSE));
+    };
+    let menus = &mut ctx.dll_mut().menus;
+    let sub = menus.remove_item(owner, index).ok_or(unsupported(api, User32Case::DestroyedMenu))?.sub;
+    if let (Some(sub), Submenu::Destroyed) = (sub, submenu) {
+        menus.destroy(sub);
+    }
+    forget_layout(ctx, owner);
+    Ok(Reply::Return(TRUE))
+}
+
+/// # 契約
+/// - 拒む: [`take_out`] の拒むもの
+/// - 後: サブメニューも (入れ子まで) 壊す [`take_out`] @test(the_delphiapp_scenario_translated_matches_windows) @test(sake::guests killmenu::the_default_host_matches_windows) @test(sake::guests menusep::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`take_out`] の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
+fn delete_menu(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -> Result<Reply, End> {
+    take_out(ctx, "DeleteMenu", args, Submenu::Destroyed)
+}
+
+/// # 契約
+/// - 拒む: [`take_out`] の拒むもの
+/// - 後: サブメニューを壊さない [`take_out`] @test(sake::guests formmenu::the_default_host_matches_windows) @test(sake::guests menuodd::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`take_out`] の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
+fn remove_menu(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -> Result<Reply, End> {
+    take_out(ctx, "RemoveMenu", args, Submenu::Kept)
 }
 
 /// メニュー `menu` をメニューの行に持つウィンドウの、並べた最上段の項目の長方形を忘れる (次の GetMenuItemRect が WM_UAHINITMENU を送って並べ直す。Windows 実機 guest/killmenu.golden)。
@@ -235,13 +325,15 @@ pub(in crate::win::user32) enum ClassField {
     Icon,
     /// 様式。
     Style,
+    /// アトム (GCW_ATOM)。
+    Atom,
 }
 
 /// 番号 `index` の指すクラスの欄。
 ///
 /// # 契約
-/// - 拒む: GCL_HICON と GCL_STYLE の他の番号 (Windows で測っていない) は `None`
-/// - 後: GCL_HICON は `Icon`、GCL_STYLE は `Style` @kani(user_class_fields)
+/// - 拒む: GCL_HICON・GCL_STYLE・GCW_ATOM の他の番号 (Windows で測っていない) は `None`
+/// - 後: GCL_HICON は `Icon`、GCL_STYLE は `Style`、GCW_ATOM は `Atom` @kani(user_class_fields)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(u32) -> Option<ClassField>)]
@@ -249,6 +341,7 @@ pub(in crate::win::user32) const fn class_field(index: u32) -> Option<ClassField
     match index {
         GCL_HICON => Some(ClassField::Icon),
         GCL_STYLE => Some(ClassField::Style),
+        GCW_ATOM => Some(ClassField::Atom),
         _ => None,
     }
 }
@@ -292,25 +385,33 @@ fn set_class_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index, value): (u32, u32
             }
             Ok(Reply::Return(core::mem::replace(&mut class.style, value)))
         }
+        ClassField::Atom => Err(unsupported(API, User32Case::OtherClassIndex)),
     }
 }
 
 /// # 契約
-/// - 拒む: GCL_HICON と GCL_STYLE の他の番号、測っていない印のある様式、無いウィンドウは `Unsupported`
-/// - 後: クラスのアイコンか様式。最後のエラーは変えない @test(the_delphiapp_scenario_translated_matches_windows) @test(sake::guests classstyle::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
+/// - 拒む: GCL_HICON・GCL_STYLE・GCW_ATOM の他の番号、測っていない印のある様式は `Unsupported`
+/// - 後: クラスのアイコンか様式かアトム。最後のエラーは変えない。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::guests infostyle::the_default_host_matches_windows) @test(the_delphiapp_scenario_translated_matches_windows) @test(sake::guests classstyle::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn get_class_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetClassLongA";
     let field = class_field(index).ok_or(unsupported(API, User32Case::OtherClassIndex))?;
-    let atom = class_of(ctx, API, hwnd)?;
+    let atom = match super::super::api::window_or_fail(ctx, hwnd, 0)? {
+        Ok(window) => window.atom,
+        Err(reply) => return Ok(reply),
+    };
     let class = ctx.dll().local.classes.get(&atom).ok_or(unsupported(API, User32Case::WindowWithoutClass))?;
     match field {
         ClassField::Icon => Ok(Reply::Return(class.icon)),
         ClassField::Style if measured_style(class.style) => Ok(Reply::Return(class.style)),
         ClassField::Style => Err(unsupported(API, User32Case::UnmeasuredClassStyle)),
+        ClassField::Atom => Ok(Reply::Return(u32::from(atom))),
     }
 }
+
+#[cfg(kani)]
+mod proofs;

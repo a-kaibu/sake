@@ -59,7 +59,7 @@ fn exposed(update: &Region, before: (u32, u32), now: (u32, u32)) -> Region {
 pub(in crate::win::user32) fn grown(window: &mut Window, before: (u32, u32)) {
     let now = window.client.size();
     window.canvas.reflow(before, now);
-    window.update = exposed(&window.update, before, now);
+    window.update.replace(exposed(&window.update, before, now));
     window.erase = true;
 }
 

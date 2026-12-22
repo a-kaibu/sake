@@ -3,39 +3,140 @@
 //! 変更の番号は kome の `SoftTlb::edits` (項目を変えた回数) をそのまま使う。実行器が表の写しを持つとき
 //! (wasmi の `env.guest`)、番号が同じなら写し直さない。
 
-use kome::{Access, BackingPage, CodePages, GuestAddr, Kernel, LinearLayout, MapChange, MapGen, NotFast, ProcessId, SoftTlb, SpaceObserver, Synced, TlbEntry, Translator};
+use kome::{Access, BackingPage, CodePages, GuestAddr, Kernel, LinearLayout, MapChange, MapGen, NotFast, ProcessId, SoftTlb, SpaceObserver, Synced, TlbEntry, TlbWord, Translator};
 use sake_guestmem::backing::Filled;
 
+use super::tlbs::Tlbs;
+
 /// 一つのプロセスの速い経路の表。
-pub(super) struct Table {
-    tlb: SoftTlb<u32>,
+pub(super) struct Table<W: TlbWord> {
+    tlb: SoftTlb<W>,
 }
 
-/// 項目 `entry` の読み・書き・足す値の 3 語を小さい端で `out` へ並べる。
+/// 番地の幅ごとの、表の項目の語 (32 ビットの番地なら `u32`、64 ビットなら `u64`)。
+pub(super) trait Word: TlbWord + 'static {
+    /// この幅の番地の、表が引く範囲の最後。
+    const LAST: u64;
+    /// 項目 `entry` の読み・書き・足す値の 3 語を小さい端で `out` へ並べる。
+    ///
+    /// # 契約
+    /// - 後: `out` がちょうど 3 語の長さなら、`entry` の 3 語の小さい端の並びにして真。違えば何も書かずに偽 @test(sake::memory memory::a_table_copied_entry_by_entry_equals_the_whole_copy)
+    /// - 変える: out
+    ///
+    /// 篩型で絞らない: 語はどの値でも (写すだけ)
+    #[flux_rs::spec(fn(&TlbEntry<Self>, &mut [u8]) -> bool)]
+    fn write(entry: &TlbEntry<Self>, out: &mut [u8]) -> bool;
+    /// `process` の、この幅の表。
+    ///
+    /// # 契約
+    /// - 拒む: 作っていなければ `None`
+    /// - 後: `process` の、この幅の表
+    fn table(tlbs: &Tlbs, process: ProcessId) -> Option<&Table<Self>>;
+    /// [`Word::table`] を書き換えられる形で貸す。
+    ///
+    /// # 契約
+    /// - 拒む: 作っていなければ `None`
+    /// - 後: `process` の、この幅の表 (自らは変えない)
+    /// - 変える: tlbs
+    fn table_mut(tlbs: &mut Tlbs, process: ProcessId) -> Option<&mut Table<Self>>;
+    /// `process` の、この幅の表を足す。
+    ///
+    /// # 契約
+    /// - 後: `process` の表は `table`
+    /// - 変える: tlbs
+    fn insert(tlbs: &mut Tlbs, process: ProcessId, table: Table<Self>);
+}
+
+/// 項目の語 `words` を小さい端で並べる。
 ///
 /// # 契約
-/// - 後: `out` は `entry` の 3 語の小さい端の並び
+/// - 後: `out` がちょうどその長さなら並べて真、違えば何も書かずに偽
 /// - 変える: out
 ///
 /// 篩型で絞らない: 語はどの値でも (写すだけ)
-#[flux_rs::spec(fn(&TlbEntry<u32>, &mut [u8; 12]))]
-const fn write_entry(entry: &TlbEntry<u32>, out: &mut [u8; 12]) {
-    let (read, more) = out.split_at_mut(4);
-    let (write, addend) = more.split_at_mut(4);
-    read.copy_from_slice(&entry.read().to_le_bytes());
-    write.copy_from_slice(&entry.write().to_le_bytes());
-    addend.copy_from_slice(&entry.addend().to_le_bytes());
+#[flux_rs::spec(fn(&[[u8; N]; 3], &mut [u8]) -> bool)]
+fn write_words<const N: usize>(words: &[[u8; N]; 3], out: &mut [u8]) -> bool {
+    let bytes = words.as_flattened();
+    if out.len() != bytes.len() {
+        return false;
+    }
+    out.copy_from_slice(bytes);
+    true
 }
 
-impl Table {
+impl Word for u32 {
+    const LAST: u64 = 0xFFFF_FFFF;
+
+    ///
+    /// 篩型で絞らない: 語はどの値でも (写すだけ)
+    #[flux_rs::spec(fn(&TlbEntry<u32>, &mut [u8]) -> bool)]
+    fn write(entry: &TlbEntry<u32>, out: &mut [u8]) -> bool {
+        write_words(&[entry.read().to_le_bytes(), entry.write().to_le_bytes(), entry.addend().to_le_bytes()], out)
+    }
+
+    ///
+    /// 篩型で絞らない: 整数を扱わない (表を引くだけ)
+    #[flux_rs::spec(fn(&Tlbs, ProcessId) -> Option<&Table<u32>>)]
+    fn table(tlbs: &Tlbs, process: ProcessId) -> Option<&Table<u32>> {
+        tlbs.narrow.get(&process)
+    }
+
+    ///
+    /// 篩型で絞らない: 整数を扱わない (表を引くだけ)
+    #[flux_rs::spec(fn(&mut Tlbs, ProcessId) -> Option<&mut Table<u32>>)]
+    fn table_mut(tlbs: &mut Tlbs, process: ProcessId) -> Option<&mut Table<u32>> {
+        tlbs.narrow.get_mut(&process)
+    }
+
+    ///
+    /// 篩型で絞らない: 整数を扱わない (表を引くだけ)
+    #[flux_rs::spec(fn(&mut Tlbs, ProcessId, Table<u32>))]
+    fn insert(tlbs: &mut Tlbs, process: ProcessId, table: Table<u32>) {
+        tlbs.narrow.insert(process, table);
+    }
+}
+
+impl Word for u64 {
+    const LAST: u64 = u64::MAX;
+
+    ///
+    /// 篩型で絞らない: 語はどの値でも (写すだけ)
+    #[flux_rs::spec(fn(&TlbEntry<u64>, &mut [u8]) -> bool)]
+    fn write(entry: &TlbEntry<u64>, out: &mut [u8]) -> bool {
+        write_words(&[entry.read().to_le_bytes(), entry.write().to_le_bytes(), entry.addend().to_le_bytes()], out)
+    }
+
+    ///
+    /// 篩型で絞らない: 整数を扱わない (表を引くだけ)
+    #[flux_rs::spec(fn(&Tlbs, ProcessId) -> Option<&Table<u64>>)]
+    fn table(tlbs: &Tlbs, process: ProcessId) -> Option<&Table<u64>> {
+        tlbs.wide.get(&process)
+    }
+
+    ///
+    /// 篩型で絞らない: 整数を扱わない (表を引くだけ)
+    #[flux_rs::spec(fn(&mut Tlbs, ProcessId) -> Option<&mut Table<u64>>)]
+    fn table_mut(tlbs: &mut Tlbs, process: ProcessId) -> Option<&mut Table<u64>> {
+        tlbs.wide.get_mut(&process)
+    }
+
+    ///
+    /// 篩型で絞らない: 整数を扱わない (表を引くだけ)
+    #[flux_rs::spec(fn(&mut Tlbs, ProcessId, Table<u64>))]
+    fn insert(tlbs: &mut Tlbs, process: ProcessId, table: Table<u64>) {
+        tlbs.wide.insert(process, table);
+    }
+}
+
+impl<W: Word> Table<W> {
     /// 表 `tlb` を持つ。
     ///
     /// # 契約
     /// - 後: `tlb` を持つ表 @test(sake::translated translated::the_headless_scenario_translated_matches_windows)
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(SoftTlb<u32>) -> Table)]
-    pub(super) const fn new(tlb: SoftTlb<u32>) -> Table {
+    #[flux_rs::spec(fn(SoftTlb<W>) -> Table<W>)]
+    pub(super) const fn new(tlb: SoftTlb<W>) -> Table<W> {
         Table { tlb }
     }
 
@@ -105,7 +206,7 @@ impl Table {
     }
 }
 
-impl SpaceObserver for Table {
+impl<W: Word> SpaceObserver for Table<W> {
     fn changed(&mut self, process: ProcessId, generation: MapGen, change: MapChange) {
         self.tlb.changed(process, generation, change);
     }
@@ -115,7 +216,7 @@ impl SpaceObserver for Table {
     }
 }
 
-impl sake_guestmem::backing::FastTable for Table {
+impl<W: Word> sake_guestmem::backing::FastTable for Table<W> {
     /// # 契約
     /// - 後: 表の項目の数 ([`sake_guestmem::tlb::TLB_SLOTS`] を超えるなら 0。速い経路はその数より多い項目を読まない)
     #[flux_rs::sig(fn(&Self) -> u32{v: v <= 4096})]
@@ -134,34 +235,26 @@ impl sake_guestmem::backing::FastTable for Table {
     }
 
     /// # 契約
-    /// - 後: 各項目の読み・書き・足す値の 3 語を小さい端で `out` へ並べ、`out` がちょうどその長さなら真
-    /// - 変える: なし
+    /// - 後: 各項目の読み・書き・足す値の 3 語を小さい端で `out` へ並べ、`out` がちょうどその長さなら真。違えば何も書かずに偽
+    /// - 変える: out
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&Self, &mut [u8]) -> bool)]
     fn copy_to(&self, out: &mut [u8]) -> bool {
         let entries = self.tlb.entries();
-        let (chunks, rest) = out.as_chunks_mut::<12>();
-        if chunks.len() != entries.len() || !rest.is_empty() {
-            return false;
-        }
-        for (chunk, entry) in chunks.iter_mut().zip(entries) {
-            write_entry(entry, chunk);
-        }
-        true
+        let size = size_of::<TlbEntry<W>>();
+        out.len() == entries.len().saturating_mul(size) && out.chunks_exact_mut(size).zip(entries).all(|(out, entry)| W::write(entry, out))
     }
 
     /// # 契約
-    /// - 後: 番号 `slot` の項目があれば、copy_to がその項目に書く 12 バイトを `out` へ書いて真。項目が無いか `out` の長さが違えば偽
+    /// - 後: 番号 `slot` の項目があれば、copy_to がその項目に書くバイトを `out` へ書いて真。項目が無いか `out` の長さが違えば偽
     /// - 変える: out
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&Self, u32, &mut [u8]) -> bool)]
     fn copy_entry(&self, slot: u32, out: &mut [u8]) -> bool {
         let Some(entry) = usize::try_from(slot).ok().and_then(|slot| self.tlb.entries().get(slot)) else { return false };
-        let Ok(out) = out.try_into() else { return false };
-        write_entry(entry, out);
-        true
+        W::write(entry, out)
     }
 
     /// # 契約

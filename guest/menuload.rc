@@ -1,0 +1,48 @@
+// guest/menuload.c の資源: 古い形 (MENU) と拡張の形 (MENUEX) のメニュー。段を分ける印・持ち主が描く印・丸の印・初めの印・右寄せ・入れ子を持つ。
+#pragma code_page(65001)
+
+LANGUAGE 0, 0
+OLDMENU MENU
+BEGIN
+    MENUITEM "Plain", 10
+    MENUITEM "Gray", 11, GRAYED
+    MENUITEM "Off", 12, INACTIVE
+    MENUITEM "Checked", 13, CHECKED
+    MENUITEM "Bar", 14, MENUBARBREAK
+    MENUITEM "Break", 15, MENUBREAK
+    MENUITEM "Help", 16, HELP
+    MENUITEM SEPARATOR
+    POPUP L"Sub \x00e9", CHECKED
+    BEGIN
+        MENUITEM L"In \x3042", 20
+        POPUP "Deep", GRAYED
+        BEGIN
+            MENUITEM "Deepest", 30
+        END
+    END
+END
+
+7 MENU
+BEGIN
+    MENUITEM "Seven", 70
+END
+
+NEWMENU MENUEX
+BEGIN
+    MENUITEM "Plain", 100, 0, 0
+    MENUITEM "Radio", 101, 0x200, 0x8
+    MENUITEM "Gray", 102, 0, 0x3
+    MENUITEM "Default", 0x12345, 0, 0x1000
+    MENUITEM "Break", 104, 0x40, 0
+    MENUITEM "", 105, 0x800, 0
+    POPUP L"Sub \x00e9", 106, 0, 0, 77
+    BEGIN
+        MENUITEM L"In \x3042", 200, 0, 0
+        POPUP "Deep", 201, 0, 0x3, 0
+        BEGIN
+            MENUITEM "Deepest", 300, 0, 0
+        END
+    END
+    MENUITEM "Right", 107, 0x4000, 0
+    MENUITEM "Drawn", 108, 0x100, 0
+END

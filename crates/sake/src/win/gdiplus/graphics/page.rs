@@ -11,7 +11,7 @@ const LEAST_SCALE: Real = Real::from_bits(0x3089_705f);
 /// 受け取る倍率の最大 (1e9)。
 const MOST_SCALE: Real = Real::from_bits(0x4e6e_6b28);
 /// 装置の一インチの画素の数。
-const DOTS: Real = Real::from_bits(0x42c0_0000);
+pub(in crate::win::gdiplus) const DOTS: Real = Real::from_bits(0x42c0_0000);
 /// 一インチのポイントの数 (72)。
 const POINTS: Real = Real::from_bits(0x4290_0000);
 /// 一インチの Document の単位の数 (300)。
@@ -74,6 +74,21 @@ impl Unit {
             Unit::Millimeter => 6,
         }
     }
+
+    /// 一インチの、この単位の数。
+    ///
+    /// # 契約
+    /// - 拒む: Display と Pixel は、長さが描く先の画素で決まるので `None`
+    /// - 後: ポイントは 72、インチは 1、Document は 300、ミリメートルは 25.4 @test(sake::guests gdipgfx::the_default_host_matches_windows)
+    pub(in crate::win::gdiplus) const fn per_inch(self) -> Option<Real> {
+        match self {
+            Unit::Display | Unit::Pixel => None,
+            Unit::Point => Some(POINTS),
+            Unit::Inch => Some(Real::ONE),
+            Unit::Document => Some(DOCUMENTS),
+            Unit::Millimeter => Some(MILLIMETERS),
+        }
+    }
 }
 
 /// 長さの単位と倍率。
@@ -102,14 +117,10 @@ impl Page {
     /// # 契約
     /// - 後: Display は 1、Pixel は倍率、他は倍率に [`DOTS`] を掛けてから一インチの数で割る @test(sake::guests gdipgfx::the_default_host_matches_windows)
     pub(in crate::win::gdiplus) fn dots(self) -> Real {
-        let inch = self.scale * DOTS;
-        match self.unit {
-            Unit::Display => Real::ONE,
-            Unit::Pixel => self.scale,
-            Unit::Point => inch / POINTS,
-            Unit::Inch => inch,
-            Unit::Document => inch / DOCUMENTS,
-            Unit::Millimeter => inch / MILLIMETERS,
+        match self.unit.per_inch() {
+            Some(per_inch) => self.scale * DOTS / per_inch,
+            None if self.unit == Unit::Display => Real::ONE,
+            None => self.scale,
         }
     }
 

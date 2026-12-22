@@ -36,7 +36,7 @@ fn direct(line: &str) -> Option<&'static str> {
     let (_, rest) = line.split_once("sake::run::")?;
     let names = rest.strip_prefix('{').map_or(rest, |list| list.split('}').next().unwrap_or(list));
     names.split(',').find_map(|name| {
-        let word = name.trim().split(|c: char| !c.is_alphanumeric() && c != '_').next();
+        let word = name.trim().split(|c: char| !c.is_ascii_alphanumeric() && c != '_').next();
         RUNNERS.into_iter().find(|runner| word == Some(*runner))
     })
 }

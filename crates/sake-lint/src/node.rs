@@ -66,7 +66,7 @@ fn called(text: &str) -> Vec<(String, usize)> {
     let mut names = Vec::new();
     for (at, line) in text.lines().enumerate() {
         for piece in line.split("exports.").skip(1) {
-            let name: String = piece.chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
+            let name: String = piece.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
             if name.starts_with("sake_") {
                 names.push((name, at.saturating_add(1)));
             }
@@ -191,9 +191,10 @@ pub(crate) const BENCH: &str = "docs/bench.json";
 pub(crate) const BENCH_MJS: &str = "node/bench.mjs";
 /// 記憶の予算。
 pub(crate) const BUDGET: &str = "docs/memory-budget.json";
-/// 予算が上限を持つ内訳と、それを含む内訳 (合計に足さない)。どれも node/bench.mjs が測る。
+/// 予算が上限を持つ内訳と、それを含む内訳 (合計に足さない)。どれも node/bench.mjs が測る。runtime は線形メモリに取った大きさで、
+/// 触っていない頁を含むので、物理メモリだけを数える process の中とは限らない。
 const PARTS: [(&str, &str); 6] =
-    [("process", ""), ("v8_heap", "process"), ("runtime", "process"), ("engine", "process"), ("guest", "runtime"), ("jit", "runtime")];
+    [("process", ""), ("v8_heap", "process"), ("runtime", ""), ("engine", "process"), ("guest", "runtime"), ("jit", "runtime")];
 
 /// CI が性能のゲートを走らせ、記憶の予算が全ての内訳に上限を持ち、基準が測った値を持つ。
 pub fn bench_gate(repo: &Repo, report: &mut Report) {
@@ -209,6 +210,9 @@ pub fn bench_gate(repo: &Repo, report: &mut Report) {
             Some(line) if line.contains("\"max_bytes\": 0,") => report.add(BUDGET, 1, format!("記憶の予算の {part} の上限が 0")),
             Some(line) if !within.is_empty() && !line.contains(&format!("\"within\": \"{within}\"")) => {
                 report.add(BUDGET, 1, format!("記憶の予算の {part} は {within} の中にあるのに within が無い (合計で二度数える)"));
+            }
+            Some(line) if within.is_empty() && line.contains("\"within\"") => {
+                report.add(BUDGET, 1, format!("記憶の予算の {part} はどの内訳の中とも限らないのに within がある (runtime は触っていない頁を含む)"));
             }
             Some(_) => {}
         }
@@ -425,6 +429,7 @@ pub(crate) const BENCH_RULE: Rule = Rule {
     breaks: &[
         no_bench_job,
         no_jit_budget,
+        |repo| repo.edit(BUDGET, |text| text.replace("\"runtime\": { \"max_bytes\": 1073741824,", "\"runtime\": { \"max_bytes\": 1073741824, \"within\": \"process\",")),
         |repo| repo.edit(BUDGET, |text| text.replace(&["\"guest\": { \"max_bytes\": 536870912, \"wit", "hin\": \"runtime\""].concat(), "\"guest\": { \"max_bytes\": 536870912")),
         last_run_memory,
         no_ab,

@@ -1,6 +1,6 @@
 //! 裏の面の並びと、窓へ出すこと: Present・GetBackBuffer・追加のスワップチェーン。
 
-use super::image::{Image, POOL_DEFAULT, Place, Shape, Spot, USAGE_DEPTHSTENCIL, USAGE_RENDERTARGET, get_words, load, put_words};
+use super::image::{Image, POOL_DEFAULT, Shape, Spot, USAGE_DEPTHSTENCIL, USAGE_RENDERTARGET, get_words, load, put_words};
 use super::object::{Kind, new_object, pin};
 use super::resource::give;
 use super::settle::{Frame, PRESENT, Purpose, Verdict, settle};
@@ -67,7 +67,7 @@ pub(super) fn build(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, device: u32,
 /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, Shape, u32) -> Result<u32, End>)]
 pub(super) fn build_depth(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, device: u32, shape: Shape, format: u32) -> Result<u32, End> {
-    implicit(ctx, api, device, Image::new(Shape { format, usage: USAGE_DEPTHSTENCIL, ..shape }, Place::Depth))
+    implicit(ctx, api, device, Image::buried(Shape { format, usage: USAGE_DEPTHSTENCIL, ..shape })?)
 }
 
 /// 装置 `device` と共にある面を作る。

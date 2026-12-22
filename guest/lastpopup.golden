@@ -1,0 +1,11 @@
+lastpopup: start
+hidden active=null top=top popup=popup nested=nested lone=lone
+nested.active active=nested top=nested popup=popup nested=nested lone=lone
+nested.gone active=null top=popup popup=popup lone=lone
+popup.active active=popup top=popup popup=popup lone=lone
+popup.gone active=null top=top lone=lone
+popup.again active=popup top=popup popup=popup lone=lone
+top.gone active=null lone=lone
+lost=null error=0x00000578
+null=null error=0x00000578
+lastpopup: end

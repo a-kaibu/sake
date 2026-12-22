@@ -1,6 +1,7 @@
 //! 子のウィンドウの純粋な規則の証明。
 
-use super::{Edge, insets, notify, placed, reorder_edge};
+use super::{Edge, insets, notify, placed, reorder_edge, told};
+use crate::win::user32::{Family, Hwnd};
 use crate::win::cases::User32Case;
 use crate::win::user32::frame::Insets;
 
@@ -9,7 +10,7 @@ use crate::win::user32::frame::Insets;
 #[kani::unwind(1)]
 fn user_child_insets() {
     let (style, ex_style): (u32, u32) = (kani::any(), kani::any());
-    let measured = style & 0xE9FE_0000 == 0x4000_0000 && ex_style & 0xFFFE_FDFF == 0;
+    let measured = style & 0xE1FE_0000 == 0x4000_0000 && ex_style & 0xFFFE_FDDB == 0;
     match insets(style, ex_style) {
         Ok(Insets { border, top }) => {
             assert!(measured);
@@ -66,4 +67,14 @@ fn user_child_reorder_edge() {
         Some(Edge::Bottom) => assert!(after == 1 && flags == 0x13),
         None => assert!(flags != 0x13 || after > 1),
     }
+}
+
+/// 作成と破棄の知らせは子の親だけに届き、親の無いウィンドウと WS_EX_NOPARENTNOTIFY の子は知らせない。任意の番号と拡張の様式。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_child_tells() {
+    let (parent, id, ex_style): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
+    assert_eq!(told(Family::Child { parent: Hwnd(parent), id }, ex_style), if ex_style & 4 == 0 { Some(Hwnd(parent)) } else { None });
+    assert_eq!(told(Family::Owned { owner: Hwnd(parent) }, ex_style), None);
+    assert_eq!(told(Family::Top, ex_style), None);
 }

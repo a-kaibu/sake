@@ -11,6 +11,7 @@ pub mod activation;
 pub(in crate::win::user32) mod api;
 mod apply;
 pub(crate) mod keyboard;
+pub(crate) mod keynames;
 pub mod keys;
 /// カーソルの位置と囲い。
 pub(in crate::win::user32) mod cursor;
@@ -124,6 +125,8 @@ pub struct Queued {
     pub message: Message,
     /// 種類。
     pub kind: Kind,
+    /// SendInput の dwExtraInfo (装置からの入力は 0。GetMessageExtraInfo が答える)。
+    pub extra: u32,
 }
 
 /// 二度押しの判定のための、最後に押したボタン。
@@ -148,6 +151,8 @@ pub struct Desktop {
     pub home: Screen,
     /// カーソルの位置 (画面の座標)。
     pub cursor: Point,
+    /// 今入れている SendInput の入力の dwExtraInfo (装置からの入力の間は 0)。
+    pub injected: u32,
     /// 非同期のキーの状態。
     pub keys: Keys,
     /// 走査コードごとのキーの最後の出来事 (DirectInput が読む)。
@@ -156,10 +161,15 @@ pub struct Desktop {
     pub pointer: pointer::Pointer,
     /// 前面と活性のウィンドウ。
     pub activation: Activation,
+    /// 持ち主ごとの、最後に活性だった持たれるウィンドウ (GetLastActivePopup が読む)。
+    pub popups: crate::win::user32::threadinfo::Popups,
     /// 他のアプリへ移る前に活性だったウィンドウ。
     pub last_active: Option<Hwnd>,
     /// 見えるウィンドウの Z 順 (前から)。
     pub zorder: Vec<Hwnd>,
+    /// 最前面でないウィンドウの重なりの先頭のウィンドウ (隠れたものも含む。先頭が既定の IME のウィンドウか、分からなければ無い。
+    /// [`super::stacking`])。
+    pub front: Option<Hwnd>,
     /// TrackMouseEvent (TME_LEAVE) で、ポインタが出たら WM_MOUSELEAVE を積むウィンドウ。
     pub tracking: Option<Hwnd>,
     /// SetCapture でマウスを受けるウィンドウ。
@@ -208,12 +218,15 @@ impl Desktop {
             screen,
             home: screen,
             cursor: centre(screen),
+            injected: 0,
             keys: Keys::default(),
             scans: scans::Scans::default(),
             pointer: pointer::Pointer::new(centre(screen)),
             activation: Activation::default(),
+            popups: crate::win::user32::threadinfo::Popups::default(),
             last_active: None,
             zorder: Vec::new(),
+            front: None,
             tracking: None,
             capture: None,
             leaving: None,
@@ -238,10 +251,13 @@ impl Desktop {
     /// ウィンドウを忘れる。
     ///
     /// # 契約
-    /// - 後: Z 順から外し、前面へ来る途中か活性か最後に活性だった印か離れの追跡か届けていない離れかマウスの捕まえがそのウィンドウなら消す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.activation, self.last_active, self.zorder, self.tracking, self.leaving, self.capture
+    /// - 後: Z 順と重なりの先頭から外し、前面へ来る途中か活性か最後に活性だった印か離れの追跡か届けていない離れかマウスの捕まえがそのウィンドウなら消す @test(the_gui_scenario_matches_windows)
+    /// - 変える: self.activation, self.last_active, self.zorder, self.front, self.tracking, self.leaving, self.capture
     pub fn forget(&mut self, hwnd: Hwnd) {
         self.zorder.retain(|entry| *entry != hwnd);
+        if self.front == Some(hwnd) {
+            self.front = None;
+        }
         if self.tracking == Some(hwnd) {
             self.tracking = None;
         }
@@ -367,7 +383,7 @@ fn queue_input(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd, (message, wparam,
     let pt = user.desktop.cursor;
     let time = TickCount::at(env.kernel.now());
     let serial = user.desktop.take_serial();
-    let entry = Queued { serial, message: Message { hwnd: hwnd.0, message, wparam, lparam, time, pt }, kind };
+    let entry = Queued { serial, message: Message { hwnd: hwnd.0, message, wparam, lparam, time, pt }, kind, extra: if kind == Kind::Leave { 0 } else { user.desktop.injected } };
     super::msg::ensure_queue(user, env, thread)?;
     let queue = super::msg::queue(user, thread)?;
     queue.push_input(entry);
@@ -637,7 +653,7 @@ fn host_focus(user: &mut User, env: &mut Env<'_>, focused: bool) -> Result<(), E
         let Some(hwnd) = user.desktop.last_active.take().filter(|hwnd| user.window(hwnd.0).is_some_and(|window| window.visible)) else {
             return Ok(());
         };
-        user.desktop.activation.activate(hwnd);
+        user.activate(hwnd, false);
         let steps = activation_steps(user, hwnd, OTHER_APP_THREAD, Raise::Moved)?;
         deliver(user, env, hwnd, steps)
     } else {
@@ -660,7 +676,7 @@ pub fn deliver(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd, steps: Vec<Step>)
     let thread = user.window(hwnd.0).ok_or(state("送り先のウィンドウが無い"))?.thread;
     super::msg::ensure_queue(user, env, thread)?;
     let queue = super::msg::queue(user, thread)?;
-    queue.incoming.extend(steps);
+    queue.receive(steps);
     let wake = queue.wake;
     super::msg::signal_from(env, thread, wake)
 }

@@ -31,9 +31,16 @@ pub const LOCALES_JA_GOLDEN: JapaneseGolden = JapaneseGolden(include_bytes!("../
 /// 日本語版 Windows 実機で測った、golden のあるゲスト (guest/guests.toml の名前) の標準出力。CI の golden と同じ実行ファイルを
 /// 932 で動かして比べる。
 pub const JAPANESE_GOLDENS: &[(&str, JapaneseGolden)] = &[
+    ("accelansi", JapaneseGolden(include_bytes!("../../../guest/accelansi.ja-golden"))),
+    ("accelkeys", JapaneseGolden(include_bytes!("../../../guest/accelkeys.ja-golden"))),
+    ("accelmake", JapaneseGolden(include_bytes!("../../../guest/accelmake.ja-golden"))),
+    ("bigfont", JapaneseGolden(include_bytes!("../../../guest/bigfont.ja-golden"))),
     ("charlower", JapaneseGolden(include_bytes!("../../../guest/charlower.ja-golden"))),
+    ("charpages", JapaneseGolden(include_bytes!("../../../guest/charpages.ja-golden"))),
     ("charprev", JapaneseGolden(include_bytes!("../../../guest/charprev.ja-golden"))),
+    ("chartype", JapaneseGolden(include_bytes!("../../../guest/chartype.ja-golden"))),
     ("charupper", JapaneseGolden(include_bytes!("../../../guest/charupper.ja-golden"))),
+    ("cursorinfo", JapaneseGolden(include_bytes!("../../../guest/cursorinfo.ja-golden"))),
     ("ddenuma", JapaneseGolden(include_bytes!("../../../guest/ddenuma.ja-golden"))),
     ("dxfont", JapaneseGolden(include_bytes!("../../../guest/dxfont.ja-golden"))),
     ("enumfonts", JapaneseGolden(include_bytes!("../../../guest/enumfonts.ja-golden"))),
@@ -53,14 +60,19 @@ pub const JAPANESE_GOLDENS: &[(&str, JapaneseGolden)] = &[
     ("kanawidth", JapaneseGolden(include_bytes!("../../../guest/kanawidth.ja-golden"))),
     ("loadstr", JapaneseGolden(include_bytes!("../../../guest/loadstr.ja-golden"))),
     ("mbcs", JapaneseGolden(include_bytes!("../../../guest/mbcs.ja-golden"))),
+    ("meiryow", JapaneseGolden(include_bytes!("../../../guest/meiryow.ja-golden"))),
     ("menu", JapaneseGolden(include_bytes!("../../../guest/menu.ja-golden"))),
     ("menuchars", JapaneseGolden(include_bytes!("../../../guest/menuchars.ja-golden"))),
     ("menupairs", JapaneseGolden(include_bytes!("../../../guest/menupairs.ja-golden"))),
+    ("menuquery", JapaneseGolden(include_bytes!("../../../guest/menuquery.ja-golden"))),
+    ("menusplit", JapaneseGolden(include_bytes!("../../../guest/menusplit.ja-golden"))),
+    ("menuwide", JapaneseGolden(include_bytes!("../../../guest/menuwide.ja-golden"))),
     ("nls", JapaneseGolden(include_bytes!("../../../guest/nls.ja-golden"))),
     ("oemchar", JapaneseGolden(include_bytes!("../../../guest/oemchar.ja-golden"))),
     ("outlinetm", JapaneseGolden(include_bytes!("../../../guest/outlinetm.ja-golden"))),
     ("pathgrid", JapaneseGolden(include_bytes!("../../../guest/pathgrid.ja-golden"))),
     ("printfset", JapaneseGolden(include_bytes!("../../../guest/printfset.ja-golden"))),
+    ("shelldlg", JapaneseGolden(include_bytes!("../../../guest/shelldlg.ja-golden"))),
     ("shlmisc", JapaneseGolden(include_bytes!("../../../guest/shlmisc.ja-golden"))),
     ("sortkeyja", JapaneseGolden(include_bytes!("../../../guest/sortkeyja.ja-golden"))),
     ("strfirsta", JapaneseGolden(include_bytes!("../../../guest/strfirsta.ja-golden"))),
@@ -155,6 +167,27 @@ pub fn native_run<'a>(guests: &'a [Guest], chosen: &[&str], before: Before) -> V
 }
 
 include!(concat!(env!("OUT_DIR"), "/guests.rs"));
+
+/// 一つの DLL の export の名前の golden (guest/exports.c の書き方) の、DLL の行と名前の数。
+///
+/// # Errors
+/// UTF-8 でないか、DLL の行がちょうど一つでなければ、その理由。
+pub fn listed_names(golden: &[u8]) -> Result<(&str, usize), String> {
+    let text = std::str::from_utf8(golden).map_err(|error| format!("golden が UTF-8 でない: {error}"))?;
+    let mut dlls = Vec::new();
+    let mut names = 0usize;
+    for line in text.split("\r\n") {
+        if line.starts_with(' ') {
+            names = names.saturating_add(1);
+        } else if line.contains(".dll ") {
+            dlls.push(line);
+        }
+    }
+    match *dlls.as_slice() {
+        [dll] => Ok((dll, names)),
+        _ => Err(format!("DLL の行が一つでない: {dlls:?}")),
+    }
+}
 
 #[cfg(test)]
 mod tests {

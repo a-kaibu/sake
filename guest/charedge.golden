@@ -1,0 +1,28 @@
+western
+ next.end=0x00000003 error=0x000004d2
+ next.lead=0x00000002 error=0x000004d2
+ prev.same=0x00000001 error=0x000004d2
+ prev.before=0x00000000 error=0x000004d2
+ prev.one=0x00000000 error=0x000004d2
+ prev.end=0x00000002 error=0x000004d2
+japanese
+ next.end=0x00000003 error=0x000004d2
+ next.lead=0x00000003 error=0x000004d2
+ prev.same=0x00000001 error=0x000004d2
+ prev.before=0x00000000 error=0x000004d2
+ prev.one=0x00000000 error=0x000004d2
+ prev.end=0x00000001 error=0x000004d2
+japanese.high
+ next.end=0x00000003 error=0x000004d2
+ next.lead=0x00000003 error=0x000004d2
+ prev.same=0x00000001 error=0x000004d2
+ prev.before=0x00000000 error=0x000004d2
+ prev.one=0x00000000 error=0x000004d2
+ prev.end=0x00000001 error=0x000004d2
+missing
+ next.end=0x00000003 error=0x00000057
+ next.lead=0x00000002 error=0x00000057
+ prev.same=0x00000001 error=0x000004d2
+ prev.before=0x00000000 error=0x000004d2
+ prev.one=0x00000000 error=0x000004d2
+ prev.end=0x00000002 error=0x00000057

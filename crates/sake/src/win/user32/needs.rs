@@ -10,7 +10,7 @@ use crate::win::kernel32::folders::{Chars, Named};
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Hgdi;
 use crate::win::gdi32::colorref::ColorRef;
-use crate::win::gdi32::surface::Region;
+use crate::win::gdi32::surface::{Area, Region};
 use crate::win::abi::{self, Guest};
 use crate::win::kernel32::global;
 
@@ -66,6 +66,18 @@ pub(super) fn discard_region(ctx: &mut Ctx<'_, '_, User>, region: Hgdi) {
     }
 }
 
+/// 領域のオブジェクト `handle` の中身を `region` にする。
+///
+/// # 契約
+/// - 後: `handle` が領域ならその中身が `region`。他のオブジェクトは変えない @test(sake::guests validate::the_default_host_matches_windows)
+/// - 変える: ctx
+pub(super) fn set_region(ctx: &mut Ctx<'_, '_, User>, handle: Hgdi, region: Region) {
+    let (win, _) = ctx.whole();
+    if let Some(crate::win::gdi32::Object::Region(slot)) = win.gdi32.get_mut(handle) {
+        *slot = region;
+    }
+}
+
 /// `handle` が gdi32 の領域のオブジェクトか。
 ///
 /// # 契約
@@ -75,6 +87,19 @@ pub(super) fn discard_region(ctx: &mut Ctx<'_, '_, User>, region: Hgdi) {
 #[flux_rs::spec(fn(&Ctx<User>, u32) -> bool)]
 pub(super) fn is_region(ctx: &Ctx<'_, '_, User>, handle: u32) -> bool {
     ctx.view().gdi32.region(Hgdi(handle)).is_some()
+}
+
+/// 領域のオブジェクト `handle` の矩形。
+///
+/// # 契約
+/// - 拒む: 領域でなければ `None`
+/// - 後: 領域の互いに重ならない矩形 @test(sake::guests validate::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&Ctx<User>, u32) -> Option<Vec<Area>>)]
+pub(super) fn region_areas(ctx: &Ctx<'_, '_, User>, handle: u32) -> Option<Vec<Area>> {
+    let region = ctx.view().gdi32.region(Hgdi(handle))?;
+    Some(region.areas().to_vec())
 }
 
 /// 画面の DC を gdi32 に作る。

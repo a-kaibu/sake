@@ -332,6 +332,7 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
         WM_NCCREATE => create_title(ctx, encoding, handle, lparam),
         WM_SETTEXT => set_text(ctx, encoding, handle, lparam),
         WM_CLOSE => begin_destroy(ctx, hwnd, 0),
+        super::syscommand::WM_SYSCOMMAND => super::syscommand::system_command(ctx, handle, wparam),
         WM_WINDOWPOSCHANGED => window_pos_changed(ctx, handle, lparam, client_rect),
         // 大きさの変わりうる (SWP_NOSIZE の無い) 重なるウィンドウには WM_GETMINMAXINFO を送り、答えの範囲に移す先の
         // 長方形を収める (Windows 実機 guest/movewin.golden: WM_WINDOWPOSCHANGING の中で送る)。

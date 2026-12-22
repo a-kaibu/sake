@@ -1,0 +1,335 @@
+class=0x00000001
+init.gray.in
+  got msg=0x00000116 w=bar l=0x00000000
+  did=0x00000000
+  got msg=0x00000117 w=s1 l=0x00000001
+  got msg=0x00000125 w=s1 l=0x00000000
+  ret=0x00000001
+init.gray.top
+  got msg=0x00000116 w=bar l=0x00000000
+  did=0x00000000
+  ret=0x00000001
+popup.gray.in
+  got msg=0x00000116 w=bar l=0x00000000
+  got msg=0x00000117 w=s1 l=0x00000001
+  did=0x00000000
+  got msg=0x00000125 w=s1 l=0x00000000
+  ret=0x00000001
+command.gray.in
+  got msg=0x00000116 w=bar l=0x00000000
+  got msg=0x00000117 w=s1 l=0x00000001
+  got msg=0x00000111 w=0x00010014 l=0x00000000
+  did=0x00000000
+  got msg=0x00000125 w=s1 l=0x00000000
+  ret=0x00000001
+init.enable.in
+  got msg=0x00000116 w=bar l=0x00000000
+  did=0x00000001
+  got msg=0x00000117 w=s1 l=0x00000001
+  got msg=0x00000111 w=0x00010014 l=0x00000000
+  got msg=0x00000125 w=s1 l=0x00000000
+  ret=0x00000001
+init.enable.top
+  got msg=0x00000116 w=bar l=0x00000000
+  did=0x00000001
+  got msg=0x00000111 w=0x0001000a l=0x00000000
+  ret=0x00000001
+popup.enable.in
+  got msg=0x00000116 w=bar l=0x00000000
+  got msg=0x00000117 w=s1 l=0x00000001
+  did=0x00000001
+  got msg=0x00000111 w=0x00010014 l=0x00000000
+  got msg=0x00000125 w=s1 l=0x00000000
+  ret=0x00000001
+command.enable.in
+  got msg=0x00000116 w=bar l=0x00000000
+  got msg=0x00000117 w=s1 l=0x00000001
+  got msg=0x00000125 w=s1 l=0x00000000
+  ret=0x00000001
+init.shut.in
+  got msg=0x00000116 w=bar l=0x00000000
+  did=0x00000000
+  got msg=0x00000117 w=s1 l=0x00000001
+  got msg=0x00000125 w=s1 l=0x00000000
+  ret=0x00000001
+init.shut.top
+  got msg=0x00000116 w=bar l=0x00000000
+  did=0x00000000
+  got msg=0x00000111 w=0x0001000a l=0x00000000
+  ret=0x00000001
+popup.shut.in
+  got msg=0x00000116 w=bar l=0x00000000
+  got msg=0x00000117 w=s1 l=0x00000001
+  did=0x00000000
+  got msg=0x00000125 w=s1 l=0x00000000
+  ret=0x00000001
+command.shut.in
+  got msg=0x00000116 w=bar l=0x00000000
+  got msg=0x00000117 w=s1 l=0x00000001
+  got msg=0x00000111 w=0x00010014 l=0x00000000
+  did=0x00000000
+  got msg=0x00000125 w=s1 l=0x00000000
+  ret=0x00000001
+init.delete.in
+  got msg=0x00000116 w=bar l=0x00000000
+  did=0x00000001
+  got msg=0x00000117 w=s1 l=0x00000001
+  got msg=0x00000111 w=0x00010014 l=0x00000000
+  ret=0x00000001
+init.delete.top
+  got msg=0x00000116 w=bar l=0x00000000
+  did=0x00000001
+  got msg=0x00000117 w=s0 l=0x00000000
+  got msg=0x00000111 w=0x0001000a l=0x00000000
+  ret=0x00000001
+popup.delete.in
+  got msg=0x00000116 w=bar l=0x00000000
+  got msg=0x00000117 w=s1 l=0x00000001
+  did=0x00000001
+  got msg=0x00000111 w=0x00010014 l=0x00000000
+  ret=0x00000001
+command.delete.in
+  got msg=0x00000116 w=bar l=0x00000000
+  got msg=0x00000117 w=s1 l=0x00000001
+  got msg=0x00000111 w=0x00010014 l=0x00000000
+  did=0x00000001
+  got msg=0x00000125 w=s1 l=0x00000000
+  ret=0x00000001
+init.replace.in
+  got msg=0x00000116 w=bar l=0x00000000
+  during msg=0x00000046
+  during msg=0x00000083
+  during msg=0x00000093
+  during msg=0x00000094
+  during msg=0x00000094
+  during msg=0x00000094
+  during msg=0x00000047
+  during msg=0x00000093
+  during msg=0x0000007f
+  during msg=0x0000007f
+  during msg=0x0000007f
+  did=0x00000001
+  got msg=0x00000117 w=s1 l=0x00000001
+  got msg=0x00000111 w=0x00010014 l=0x00000000
+  got msg=0x00000125 w=s1 l=0x00000000
+  ret=0x00000001
+init.replace.top
+  got msg=0x00000116 w=bar l=0x00000000
+  during msg=0x00000046
+  during msg=0x00000083
+  during msg=0x00000093
+  during msg=0x00000094
+  during msg=0x00000094
+  during msg=0x00000094
+  during msg=0x00000047
+  during msg=0x00000093
+  during msg=0x0000007f
+  during msg=0x0000007f
+  during msg=0x0000007f
+  did=0x00000001
+  got msg=0x00000111 w=0x0001000a l=0x00000000
+  ret=0x00000001
+popup.replace.in
+  got msg=0x00000116 w=bar l=0x00000000
+  got msg=0x00000117 w=s1 l=0x00000001
+  during msg=0x00000046
+  during msg=0x00000083
+  during msg=0x00000093
+  during msg=0x00000094
+  during msg=0x00000094
+  during msg=0x00000094
+  during msg=0x00000047
+  during msg=0x00000093
+  during msg=0x0000007f
+  during msg=0x0000007f
+  during msg=0x0000007f
+  did=0x00000001
+  got msg=0x00000111 w=0x00010014 l=0x00000000
+  got msg=0x00000125 w=s1 l=0x00000000
+  ret=0x00000001
+command.replace.in
+  got msg=0x00000116 w=bar l=0x00000000
+  got msg=0x00000117 w=s1 l=0x00000001
+  got msg=0x00000111 w=0x00010014 l=0x00000000
+  during msg=0x00000046
+  during msg=0x00000083
+  during msg=0x00000093
+  during msg=0x00000094
+  during msg=0x00000094
+  during msg=0x00000094
+  during msg=0x00000047
+  during msg=0x00000093
+  during msg=0x0000007f
+  during msg=0x0000007f
+  during msg=0x0000007f
+  did=0x00000001
+  got msg=0x00000125 w=s1 l=0x00000000
+  ret=0x00000001
+init.strip.in
+  got msg=0x00000116 w=bar l=0x00000000
+  during msg=0x00000046
+  during msg=0x00000083
+  during msg=0x00000047
+  during msg=0x00000003
+  during msg=0x00000005
+  during msg=0x0000007f
+  during msg=0x0000007f
+  during msg=0x0000007f
+  did=0x00000001
+  got msg=0x00000117 w=s1 l=0x00000001
+  got msg=0x00000111 w=0x00010014 l=0x00000000
+  got msg=0x00000125 w=s1 l=0x00000000
+  ret=0x00000001
+init.strip.top
+  got msg=0x00000116 w=bar l=0x00000000
+  during msg=0x00000046
+  during msg=0x00000083
+  during msg=0x00000047
+  during msg=0x00000003
+  during msg=0x00000005
+  during msg=0x0000007f
+  during msg=0x0000007f
+  during msg=0x0000007f
+  did=0x00000001
+  got msg=0x00000111 w=0x0001000a l=0x00000000
+  ret=0x00000001
+popup.strip.in
+  got msg=0x00000116 w=bar l=0x00000000
+  got msg=0x00000117 w=s1 l=0x00000001
+  during msg=0x00000046
+  during msg=0x00000083
+  during msg=0x00000047
+  during msg=0x00000003
+  during msg=0x00000005
+  during msg=0x0000007f
+  during msg=0x0000007f
+  during msg=0x0000007f
+  did=0x00000001
+  got msg=0x00000111 w=0x00010014 l=0x00000000
+  got msg=0x00000125 w=s1 l=0x00000000
+  ret=0x00000001
+command.strip.in
+  got msg=0x00000116 w=bar l=0x00000000
+  got msg=0x00000117 w=s1 l=0x00000001
+  got msg=0x00000111 w=0x00010014 l=0x00000000
+  during msg=0x00000046
+  during msg=0x00000083
+  during msg=0x00000047
+  during msg=0x00000003
+  during msg=0x00000005
+  during msg=0x0000007f
+  during msg=0x0000007f
+  during msg=0x0000007f
+  did=0x00000001
+  got msg=0x00000125 w=s1 l=0x00000000
+  ret=0x00000001
+init.insert.in
+  got msg=0x00000116 w=bar l=0x00000000
+  did=0x00000001
+  got msg=0x00000111 w=0x00010014 l=0x00000000
+  ret=0x00000001
+init.insert.top
+  got msg=0x00000116 w=bar l=0x00000000
+  did=0x00000001
+  got msg=0x00000111 w=0x0001000a l=0x00000000
+  ret=0x00000001
+popup.insert.in
+  got msg=0x00000116 w=bar l=0x00000000
+  got msg=0x00000117 w=s1 l=0x00000001
+  did=0x00000001
+  got msg=0x00000111 w=0x00010014 l=0x00000000
+  got msg=0x00000125 w=s2 l=0x00000000
+  ret=0x00000001
+command.insert.in
+  got msg=0x00000116 w=bar l=0x00000000
+  got msg=0x00000117 w=s1 l=0x00000001
+  got msg=0x00000111 w=0x00010014 l=0x00000000
+  did=0x00000001
+  got msg=0x00000125 w=s2 l=0x00000000
+  ret=0x00000001
+init.disable.in
+  got msg=0x00000116 w=bar l=0x00000000
+  during msg=0x0000001f
+  during msg=0x0000000a
+  did=0x00000000
+  got msg=0x00000117 w=s1 l=0x00000001
+  got msg=0x00000125 w=s1 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+init.disable.top
+  got msg=0x00000116 w=bar l=0x00000000
+  during msg=0x0000001f
+  during msg=0x0000000a
+  did=0x00000000
+  ret=0x00000001 error=0x000004d2
+popup.disable.in
+  got msg=0x00000116 w=bar l=0x00000000
+  got msg=0x00000117 w=s1 l=0x00000001
+  during msg=0x0000001f
+  during msg=0x0000000a
+  did=0x00000000
+  got msg=0x00000125 w=s1 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+command.disable.in
+  got msg=0x00000116 w=bar l=0x00000000
+  got msg=0x00000117 w=s1 l=0x00000001
+  got msg=0x00000111 w=0x00010014 l=0x00000000
+  during msg=0x0000001f
+  during msg=0x0000000a
+  did=0x00000000
+  got msg=0x00000125 w=s1 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+init.capture.in
+  got msg=0x00000116 w=bar l=0x00000000
+  did=0x00000001
+  got msg=0x00000117 w=s1 l=0x00000001
+  got msg=0x00000125 w=s1 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+init.capture.top
+  got msg=0x00000116 w=bar l=0x00000000
+  did=0x00000001
+  ret=0x00000001 error=0x000004d2
+popup.capture.in
+  got msg=0x00000116 w=bar l=0x00000000
+  got msg=0x00000117 w=s1 l=0x00000001
+  did=0x00000001
+  got msg=0x00000125 w=s1 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+command.capture.in
+  got msg=0x00000116 w=bar l=0x00000000
+  got msg=0x00000117 w=s1 l=0x00000001
+  got msg=0x00000111 w=0x00010014 l=0x00000000
+  did=0x00000001
+  got msg=0x00000125 w=s1 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+init.destroy.in
+  got msg=0x00000116 w=bar l=0x00000000
+  during msg=0x00000090
+  during msg=0x00000002
+  during msg=0x00000082
+  did=0x00000001
+  ret=0x00000001
+init.destroy.top
+  got msg=0x00000116 w=bar l=0x00000000
+  during msg=0x00000090
+  during msg=0x00000002
+  during msg=0x00000082
+  did=0x00000001
+  ret=0x00000001
+popup.destroy.in
+  got msg=0x00000116 w=bar l=0x00000000
+  got msg=0x00000117 w=s1 l=0x00000001
+  during msg=0x00000090
+  during msg=0x00000002
+  during msg=0x00000082
+  did=0x00000001
+  ret=0x00000001
+command.destroy.in
+  got msg=0x00000116 w=bar l=0x00000000
+  got msg=0x00000117 w=s1 l=0x00000001
+  got msg=0x00000111 w=0x00010014 l=0x00000000
+  during msg=0x00000090
+  during msg=0x00000002
+  during msg=0x00000082
+  did=0x00000001
+  ret=0x00000001
+accelinit: exit

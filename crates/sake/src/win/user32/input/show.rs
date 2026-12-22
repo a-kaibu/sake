@@ -9,7 +9,6 @@ use crate::end::End;
 use crate::win::api::unsupported;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
-use crate::win::gdi32::surface::Region;
 use crate::win::user32::api::{WM_MOVE, WM_SIZE};
 use crate::win::user32::defproc::SIZE_RESTORED;
 use crate::win::user32::menu::WM_UAHINITMENU;
@@ -126,7 +125,7 @@ pub(super) fn reveal(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
 pub(super) fn conceal(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
     let window = user.windows.get_mut(&hwnd).ok_or(state("隠すウィンドウが無い"))?;
     window.visible = false;
-    window.update = Region::default();
+    window.update.take();
     window.erase = false;
     window.style &= !super::super::api::WS_VISIBLE;
     user.desktop.zorder.retain(|entry| *entry != hwnd);

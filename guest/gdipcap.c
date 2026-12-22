@@ -12,13 +12,13 @@ IMPORT DWORD WINAPI GdipDeletePath(GPOBJ path);
 IMPORT DWORD WINAPI GdipCreateCustomLineCap(GPOBJ fill, GPOBJ stroke, int base, REAL inset, GPOBJ *made);
 IMPORT DWORD WINAPI GdipDeleteCustomLineCap(GPOBJ cap);
 IMPORT DWORD WINAPI GdipCloneCustomLineCap(GPOBJ cap, GPOBJ *made);
-IMPORT DWORD WINAPI GdipGetCustomLineCapType(GPOBJ cap, int *type);
+IMPORT DWORD WINAPI GdipGetCustomLineCapType(GPOBJ cap, DWORD *type);
 IMPORT DWORD WINAPI GdipSetCustomLineCapStrokeCaps(GPOBJ cap, int start, int end);
 IMPORT DWORD WINAPI GdipGetCustomLineCapStrokeCaps(GPOBJ cap, int *start, int *end);
-IMPORT DWORD WINAPI GdipSetCustomLineCapStrokeJoin(GPOBJ cap, int join);
-IMPORT DWORD WINAPI GdipGetCustomLineCapStrokeJoin(GPOBJ cap, int *join);
-IMPORT DWORD WINAPI GdipSetCustomLineCapBaseCap(GPOBJ cap, int base);
-IMPORT DWORD WINAPI GdipGetCustomLineCapBaseCap(GPOBJ cap, int *base);
+IMPORT DWORD WINAPI GdipSetCustomLineCapStrokeJoin(GPOBJ cap, DWORD join);
+IMPORT DWORD WINAPI GdipGetCustomLineCapStrokeJoin(GPOBJ cap, DWORD *join);
+IMPORT DWORD WINAPI GdipSetCustomLineCapBaseCap(GPOBJ cap, DWORD base);
+IMPORT DWORD WINAPI GdipGetCustomLineCapBaseCap(GPOBJ cap, DWORD *base);
 IMPORT DWORD WINAPI GdipSetCustomLineCapBaseInset(GPOBJ cap, REAL inset);
 IMPORT DWORD WINAPI GdipGetCustomLineCapBaseInset(GPOBJ cap, REAL *inset);
 IMPORT DWORD WINAPI GdipSetCustomLineCapWidthScale(GPOBJ cap, REAL scale);
@@ -30,8 +30,8 @@ IMPORT DWORD WINAPI GdipSetAdjustableArrowCapWidth(GPOBJ cap, REAL width);
 IMPORT DWORD WINAPI GdipGetAdjustableArrowCapWidth(GPOBJ cap, REAL *width);
 IMPORT DWORD WINAPI GdipSetAdjustableArrowCapMiddleInset(GPOBJ cap, REAL inset);
 IMPORT DWORD WINAPI GdipGetAdjustableArrowCapMiddleInset(GPOBJ cap, REAL *inset);
-IMPORT DWORD WINAPI GdipSetAdjustableArrowCapFillState(GPOBJ cap, BOOL filled);
-IMPORT DWORD WINAPI GdipGetAdjustableArrowCapFillState(GPOBJ cap, BOOL *filled);
+IMPORT DWORD WINAPI GdipSetAdjustableArrowCapFillState(GPOBJ cap, DWORD filled);
+IMPORT DWORD WINAPI GdipGetAdjustableArrowCapFillState(GPOBJ cap, DWORD *filled);
 
 typedef DWORD(WINAPI *GET)(GPOBJ cap, DWORD *value);
 typedef DWORD(WINAPI *SET)(GPOBJ cap, DWORD value);
@@ -47,11 +47,11 @@ static void got(const char *name, GET get, GPOBJ cap) {
 
 static void say_cap(GPOBJ cap, BOOL arrow) {
     int caps[2] = {0x5555, 0x5555};
-    got("type", (GET)GdipGetCustomLineCapType, cap);
-    got("base", (GET)GdipGetCustomLineCapBaseCap, cap);
+    got("type", GdipGetCustomLineCapType, cap);
+    got("base", GdipGetCustomLineCapBaseCap, cap);
     got("inset", GdipGetCustomLineCapBaseInset, cap);
     got("scale", GdipGetCustomLineCapWidthScale, cap);
-    got("join", (GET)GdipGetCustomLineCapStrokeJoin, cap);
+    got("join", GdipGetCustomLineCapStrokeJoin, cap);
     say(" caps:");
     say_status(GdipGetCustomLineCapStrokeCaps(cap, &caps[0], &caps[1]));
     say_words((const DWORD *)caps, 2);
@@ -59,7 +59,7 @@ static void say_cap(GPOBJ cap, BOOL arrow) {
         got("height", GdipGetAdjustableArrowCapHeight, cap);
         got("width", GdipGetAdjustableArrowCapWidth, cap);
         got("middle", GdipGetAdjustableArrowCapMiddleInset, cap);
-        got("filled", (GET)GdipGetAdjustableArrowCapFillState, cap);
+        got("filled", GdipGetAdjustableArrowCapFillState, cap);
     }
 }
 
@@ -224,8 +224,8 @@ static void bases(void) {
     made_of("empty.stroke", NULL, empty, 2, ONE);
     GdipCreateCustomLineCap(NULL, stroke, 2, ONE, &cap);
     for (i = 0; i < 14; i++) {
-        set("set.base", (SET)GdipSetCustomLineCapBaseCap, cap, (DWORD)BASES[i], FALSE);
-        set("set.join", (SET)GdipSetCustomLineCapStrokeJoin, cap, (DWORD)BASES[i], FALSE);
+        set("set.base", GdipSetCustomLineCapBaseCap, cap, (DWORD)BASES[i], FALSE);
+        set("set.join", GdipSetCustomLineCapStrokeJoin, cap, (DWORD)BASES[i], FALSE);
         for (j = 0; j < 14; j += 3) {
             say("set.caps ");
             say_hex((DWORD)BASES[i]);
@@ -282,22 +282,22 @@ static void arrows(void) {
             set("arrow.middle", GdipSetAdjustableArrowCapMiddleInset, cap, SIZES[j], TRUE);
         }
         for (j = 0; j < 4; j++) {
-            set("arrow.filled", (SET)GdipSetAdjustableArrowCapFillState, cap, STATES[j], TRUE);
+            set("arrow.filled", GdipSetAdjustableArrowCapFillState, cap, STATES[j], TRUE);
         }
         /* 共通の値を変えてから、矢じりの値を変える。 */
-        set("arrow.base", (SET)GdipSetCustomLineCapBaseCap, cap, 1, TRUE);
+        set("arrow.base", GdipSetCustomLineCapBaseCap, cap, 1, TRUE);
         set("arrow.inset", GdipSetCustomLineCapBaseInset, cap, 0x40e00000, TRUE);
         set("arrow.scale", GdipSetCustomLineCapWidthScale, cap, 0x40e00000, TRUE);
-        set("arrow.join", (SET)GdipSetCustomLineCapStrokeJoin, cap, 2, TRUE);
+        set("arrow.join", GdipSetCustomLineCapStrokeJoin, cap, 2, TRUE);
         refused("arrow.caps", GdipSetCustomLineCapStrokeCaps(cap, 1, 2));
         shown("arrow.caps", cap, TRUE);
-        set("arrow.after.filled", (SET)GdipSetAdjustableArrowCapFillState, cap, STATES[i], TRUE);
-        set("arrow.after.base", (SET)GdipSetCustomLineCapBaseCap, cap, 1, TRUE);
+        set("arrow.after.filled", GdipSetAdjustableArrowCapFillState, cap, STATES[i], TRUE);
+        set("arrow.after.base", GdipSetCustomLineCapBaseCap, cap, 1, TRUE);
         set("arrow.after.inset", GdipSetCustomLineCapBaseInset, cap, 0x40e00000, TRUE);
         set("arrow.after.middle", GdipSetAdjustableArrowCapMiddleInset, cap, ONE, TRUE);
-        set("arrow.after.base", (SET)GdipSetCustomLineCapBaseCap, cap, 1, TRUE);
+        set("arrow.after.base", GdipSetCustomLineCapBaseCap, cap, 1, TRUE);
         set("arrow.after.height", GdipSetAdjustableArrowCapHeight, cap, ONE, TRUE);
-        set("arrow.after.base", (SET)GdipSetCustomLineCapBaseCap, cap, 1, TRUE);
+        set("arrow.after.base", GdipSetCustomLineCapBaseCap, cap, 1, TRUE);
         set("arrow.after.width", GdipSetAdjustableArrowCapWidth, cap, 0x40400000, TRUE);
         refused("arrow.delete", GdipDeleteCustomLineCap(cap));
     }
@@ -308,7 +308,7 @@ static void same_values(void) {
     static const REAL NOW[5] = {0x40400000, 0, 0x80000000, 0x7fc00000, 0x7f800000};
     static const REAL NEXT[7] = {0x40400000, 0x40400001, 0, 0x80000000, 0x7fc00000, 0x7fc00001, 0x7f800000};
     static const DWORD STATES[4] = {0, 1, 2, 0xffffffff};
-    static const SET SETS[4] = {GdipSetAdjustableArrowCapHeight, GdipSetAdjustableArrowCapWidth, GdipSetAdjustableArrowCapMiddleInset, (SET)GdipSetAdjustableArrowCapFillState};
+    static const SET SETS[4] = {GdipSetAdjustableArrowCapHeight, GdipSetAdjustableArrowCapWidth, GdipSetAdjustableArrowCapMiddleInset, GdipSetAdjustableArrowCapFillState};
     DWORD which;
     DWORD now;
     DWORD next;
@@ -414,16 +414,16 @@ static void refusals(GPOBJ cap) {
     refused("clone.null", GdipCloneCustomLineCap(NULL, &made));
     refused("made.unset", made == (GPOBJ)UNSET);
     refused("delete.null", GdipDeleteCustomLineCap(NULL));
-    refused("type.null", GdipGetCustomLineCapType(NULL, (int *)&value));
-    refused("base.null", GdipGetCustomLineCapBaseCap(NULL, (int *)&value));
+    refused("type.null", GdipGetCustomLineCapType(NULL, &value));
+    refused("base.null", GdipGetCustomLineCapBaseCap(NULL, &value));
     refused("inset.null", GdipGetCustomLineCapBaseInset(NULL, &value));
     refused("scale.null", GdipGetCustomLineCapWidthScale(NULL, &value));
-    refused("join.null", GdipGetCustomLineCapStrokeJoin(NULL, (int *)&value));
+    refused("join.null", GdipGetCustomLineCapStrokeJoin(NULL, &value));
     refused("caps.null", GdipGetCustomLineCapStrokeCaps(NULL, (int *)&value, (int *)&value));
     refused("height.null", GdipGetAdjustableArrowCapHeight(NULL, &value));
     refused("width.null", GdipGetAdjustableArrowCapWidth(NULL, &value));
     refused("middle.null", GdipGetAdjustableArrowCapMiddleInset(NULL, &value));
-    refused("filled.null", GdipGetAdjustableArrowCapFillState(NULL, (BOOL *)&value));
+    refused("filled.null", GdipGetAdjustableArrowCapFillState(NULL, &value));
     refused("value.unset", value == UNSET);
     refused("set.base.null", GdipSetCustomLineCapBaseCap(NULL, 0));
     refused("set.inset.null", GdipSetCustomLineCapBaseInset(NULL, 0));

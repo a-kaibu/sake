@@ -1,0 +1,64 @@
+class=0x00000001
+window=0x00000001
+table=0x00000001
+table=0x00000001
+table=0x00000001
+0x00000000: a.char 0x00000000 a.syschar 0x00000000 w.char 0x00000000 w.syschar 0x00000000
+0x00000041: a.char 0x00000041 a.syschar 0x00000041 w.char 0x00000041 w.syschar 0x00000041
+0x0000007f: a.char 0x0000007f a.syschar 0x0000007f w.char 0x0000007f w.syschar 0x0000007f
+0x00000080: a.char 0x000020ac a.syschar 0x000020ac w.char 0x00000080 w.syschar 0x00000080
+0x00000081: a.char 0x00000081 a.syschar 0x00000081 w.char 0x00000081 w.syschar 0x00000081
+0x00000082: a.char 0x0000201a a.syschar 0x0000201a w.char 0x00000082 w.syschar 0x00000082
+0x00000092: a.char 0x00002019 a.syschar 0x00002019 w.char 0x00000092 w.syschar 0x00000092
+0x000000a0: a.char 0x000000a0 a.syschar 0x000000a0 w.char 0x000000a0 w.syschar 0x000000a0
+0x000000a1: a.char 0x000000a1 a.syschar 0x000000a1 w.char 0x000000a1 w.syschar 0x000000a1
+0x000000b1: a.char 0x000000b1 a.syschar 0x000000b1 w.char 0x000000b1 w.syschar 0x000000b1
+0x000000df: a.char 0x000000df a.syschar 0x000000df w.char 0x000000df w.syschar 0x000000df
+0x000000e0: a.char 0x000000e0 a.syschar 0x000000e0 w.char 0x000000e0 w.syschar 0x000000e0
+0x000000e9: a.char 0x000000e9 a.syschar 0x000000e9 w.char 0x000000e9 w.syschar 0x000000e9
+0x000000fc: a.char 0x000000fc a.syschar 0x000000fc w.char 0x000000fc w.syschar 0x000000fc
+0x000000fd: a.char 0x000000fd a.syschar 0x000000fd w.char 0x000000fd w.syschar 0x000000fd
+0x000000ff: a.char 0x000000ff a.syschar 0x000000ff w.char 0x000000ff w.syschar 0x000000ff
+0x00000141: a.char none a.syschar none w.char 0x00000141 w.syschar 0x00000141
+0x00004100: a.char none a.syschar none w.char 0x00004100 w.syschar 0x00004100
+0x00004142: a.char none a.syschar none w.char 0x00004142 w.syschar 0x00004142
+0x00008200: a.char none a.syschar none w.char 0x00008200 w.syschar 0x00008200
+0x00000082: a.char 0x0000201a a.syschar 0x0000201a w.char 0x00000082 w.syschar 0x00000082
+0x0000a082: a.char none a.syschar none w.char 0x0000a082 w.syschar 0x0000a082
+0x000082a0: a.char none a.syschar none w.char 0x000082a0 w.syschar 0x000082a0
+0x00004082: a.char none a.syschar none w.char 0x00004082 w.syschar 0x00004082
+0x00008240: a.char none a.syschar none w.char 0x00008240 w.syschar 0x00008240
+0x0000b141: a.char none a.syschar none w.char 0x0000b141 w.syschar 0x0000b141
+0x000041b1: a.char none a.syschar none w.char 0x000041b1 w.syschar 0x000041b1
+0x0000b1b2: a.char none a.syschar none w.char 0x0000b1b2 w.syschar 0x0000b1b2
+0x0000ff82: a.char none a.syschar none w.char 0x0000ff82 w.syschar 0x0000ff82
+0x000082ff: a.char none a.syschar none w.char 0x000082ff w.syschar 0x000082ff
+0x00002082: a.char none a.syschar none w.char 0x00002082 w.syschar 0x00002082
+0x00008220: a.char none a.syschar none w.char 0x00008220 w.syschar 0x00008220
+0x00008081: a.char none a.syschar none w.char 0x00008081 w.syschar 0x00008081
+0x00008180: a.char none a.syschar none w.char 0x00008180 w.syschar 0x00008180
+0x00004f89: a.char none a.syschar none w.char 0x00004f89 w.syschar 0x00004f89
+0x0000894f: a.char none a.syschar none w.char 0x0000894f w.syschar 0x0000894f
+0x0000fcfc: a.char none a.syschar none w.char 0x0000fcfc w.syschar 0x0000fcfc
+0x0000fdfd: a.char none a.syschar none w.char 0x0000fdfd w.syschar 0x0000fdfd
+0x000080a0: a.char none a.syschar none w.char 0x000080a0 w.syschar 0x000080a0
+0x0000a080: a.char none a.syschar none w.char 0x0000a080 w.syschar 0x0000a080
+0x00010041: a.char 0x00000041 a.syschar 0x00000041 w.char none w.syschar none
+0x00010082: a.char 0x0000201a a.syschar 0x0000201a w.char none w.syschar none
+0x000100b1: a.char 0x000000b1 a.syschar 0x000000b1 w.char none w.syschar none
+0x0001a082: a.char none a.syschar none w.char none w.syschar none
+0x000182a0: a.char none a.syschar none w.char none w.syschar none
+0x0001b141: a.char none a.syschar none w.char none w.syschar none
+0x1234a082: a.char none a.syschar none w.char none w.syschar none
+0x123482a0: a.char none a.syschar none w.char none w.syschar none
+0x12340041: a.char 0x00000041 a.syschar 0x00000041 w.char none w.syschar none
+0xffff0041: a.char 0x00000041 a.syschar 0x00000041 w.char none w.syschar none
+0x80000082: a.char 0x0000201a a.syschar 0x0000201a w.char none w.syschar none
+0x00820000: a.char 0x00000000 a.syschar 0x00000000 w.char none w.syschar none
+0x82a00000: a.char 0x00000000 a.syschar 0x00000000 w.char none w.syschar none
+0x00003042: a.char none a.syschar none w.char 0x00003042 w.syschar 0x00003042
+0x000020ac: a.char none a.syschar none w.char 0x000020ac w.syschar 0x000020ac
+0x0000ffff: a.char none a.syschar none w.char 0x0000ffff w.syschar 0x0000ffff
+0x0001ffff: a.char none a.syschar none w.char none w.syschar none
+0xffffffff: a.char none a.syschar none w.char none w.syschar none
+accelansi: exit

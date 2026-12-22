@@ -40,7 +40,7 @@ pub(super) fn rest_binding_elsewhere(line: &str) -> bool {
     let mut at = 0;
     while let Some(found) = line.get(at..).and_then(|rest| rest.find(" @ ..")) {
         let end = at.saturating_add(found);
-        let start = line.get(..end).map_or(0, |head| head.rfind(|c: char| !(c.is_alphanumeric() || c == '_')).map_or(0, |i| i.saturating_add(1)));
+        let start = line.get(..end).map_or(0, |head| head.rfind(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).map_or(0, |i| i.saturating_add(1)));
         let before = line.get(..start).map(str::trim_end).and_then(|head| head.as_bytes().last().copied());
         if start < end && matches!(before, Some(b'[' | b',')) && bytes.get(start).is_some_and(|b| !b.is_ascii_digit()) {
             return true;

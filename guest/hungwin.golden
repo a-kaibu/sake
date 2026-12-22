@@ -1,0 +1,6 @@
+hungwin: start
+4000 idle=0x00000000 late=0x00000000 peek_none=0x00000000 peek_keep=0x00000000 peek_take=0x00000000 get_one=0x00000000 send_own=0x00000000 wait_get=0x00000000 wait_message=0x00000000 wait_objects=0x00000000 wait_short=0x00000000 called=0x00000000
+6500 idle=0x00000001 late=0x00000000 peek_none=0x00000000 peek_keep=0x00000000 peek_take=0x00000000 get_one=0x00000000 send_own=0x00000001 wait_get=0x00000000 wait_message=0x00000000 wait_objects=0x00000000 wait_short=0x00000000 called=0x00000001
+9000 idle=0x00000001 late=0x00000001 peek_none=0x00000001 peek_keep=0x00000001 peek_take=0x00000001 get_one=0x00000001 send_own=0x00000001 wait_get=0x00000000 wait_message=0x00000000 wait_objects=0x00000000 wait_short=0x00000001 called=0x00000001
+own=answers child=answers gone=answers error=0x00000578 null=answers error=0x00000578
+hungwin: end

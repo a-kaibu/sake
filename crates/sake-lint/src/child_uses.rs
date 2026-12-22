@@ -10,7 +10,7 @@ use crate::{Repo, Report, Rule};
 /// 字下げの無い `mod name;`・`mod name {` の行が宣言する module の名前 (`pub`・`pub(crate)` などの可視性も読む)。
 pub(crate) fn declared_module(line: &str) -> Option<&str> {
     let name = after_visibility(line)?.strip_prefix("mod ")?.trim_start();
-    let end = name.find(|c: char| !(c.is_alphanumeric() || c == '_'))?;
+    let end = name.find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))?;
     let after = name.get(end..)?.trim_start();
     (end > 0 && (after.starts_with(';') || after.starts_with('{'))).then(|| name.get(..end)).flatten()
 }

@@ -35,6 +35,12 @@ pub static APIS: [Api; 4] = [
 
 /// CT_CTYPE3 の C3_NONSPACING (非スペーシング文字)。
 pub(in crate::win) const C3_NONSPACING: u16 = 0x1;
+/// CT_CTYPE3 の C3_KATAKANA (片仮名)。
+pub(in crate::win) const C3_KATAKANA: u16 = 0x10;
+/// CT_CTYPE3 の C3_HIRAGANA (平仮名)。
+pub(in crate::win) const C3_HIRAGANA: u16 = 0x20;
+/// CT_CTYPE3 の C3_HIGHSURROGATE (上位のサロゲート)。
+pub(in crate::win) const C3_HIGHSURROGATE: u16 = 0x800;
 /// CT_CTYPE3 の C3_ALPHA。
 pub(in crate::win) const C3_ALPHA: u16 = 0x8000;
 /// 実機で ERROR_INVALID_FLAGS と測った GetStringTypeW の種類。
@@ -102,6 +108,17 @@ enum Case {
 fn look(table: &[(u16, u16, u16)], unit: u16) -> u16 {
     let index = table.partition_point(|&(_, end, _)| end < unit);
     table.get(index).map_or(0, |&(_, _, value)| value)
+}
+
+/// 単位 `unit` の CT_CTYPE1 の値。
+///
+/// # 契約
+/// - 後: 実機で測った CT_CTYPE1 の値 @test(sake::guests ctype::the_default_host_matches_windows) @test(sake::guests chartype::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 字はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(u16) -> u16)]
+pub(in crate::win) fn ctype1(unit: u16) -> u16 {
+    look(&CTYPE1, unit)
 }
 
 /// 単位 `unit` の CT_CTYPE3 の値。

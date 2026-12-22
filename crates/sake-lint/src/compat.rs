@@ -23,7 +23,7 @@ const HASHING: [&str; 2] = [COMPAT_RS, "crates/sake/src/trace/"];
 /// 既定の拡張子) は名前でない。
 fn names_executable(literal: &str) -> bool {
     let lower = literal.to_ascii_lowercase();
-    lower.match_indices(".exe").any(|(at, _)| lower[..at].chars().next_back().is_some_and(|c| c.is_alphanumeric() || matches!(c, '_' | '-' | '$')))
+    lower.match_indices(".exe").any(|(at, _)| lower[..at].chars().next_back().is_some_and(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '$')))
 }
 
 fn literals(line: &str) -> Vec<&str> {

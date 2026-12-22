@@ -25,7 +25,7 @@ pub(in crate::win) fn peeked(ctx: &mut Ctx<'_, '_, User>, api: &'static str) -> 
     let (thread, now) = (ctx.thread(), ctx.now());
     let user = ctx.dll();
     let Some(queue) = user.queues.get(&thread) else { return Ok(()) };
-    if !queue.incoming.is_empty() {
+    if !queue.incoming().is_empty() {
         return Err(unsupported(api, QuartzCase::SentWhileWaiting));
     }
     let due = user.timers.iter().any(|timer| timer.thread == thread && timer.due <= now);

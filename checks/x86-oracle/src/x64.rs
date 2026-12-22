@@ -579,7 +579,7 @@ fn compare(mut traced: impl Machine, peer: Peer, seed: u64, cases: u64) -> (u64,
         let same_memory = (0..MAPS.len()).all(|index| traced.page(index) == model.0[index]);
         let same_stop = peer.accepts(inst.ok().map(|inst| inst.op), &bytes, got, want);
         if !(same_stop && same_regs && same_simd && same_x87 && same_flags && same_memory) {
-            let name = inst.map_or_else(|error| format!("{error:?}"), |inst| format!("{:?}", inst.op).chars().take_while(|c| c.is_alphanumeric()).collect());
+            let name = inst.map_or_else(|error| format!("{error:?}"), |inst| format!("{:?}", inst.op).chars().take_while(char::is_ascii_alphanumeric).collect());
             let kind = format!("{name} 理由 {same_stop} レジスタ {same_regs} SSE {same_simd} x87 {same_x87} フラグ {same_flags} メモリ {same_memory}");
             found.entry(kind).or_insert_with(|| {
                 format!("{bytes:02x?}\n  {inst:x?}\n  前 {before:x?}\n  sake {want:x?} {ours:x?}\n  CPU  {got:x?} {native:x?}\n  フラグの差 {:#x}", (flags ^ ours.flags.bits()) & compared_flags)

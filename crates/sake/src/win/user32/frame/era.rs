@@ -50,6 +50,7 @@ impl FrameEra {
     ///
     /// 篩型で絞らない: 幅はどの値でも (足すだけ)
     #[flux_rs::spec(fn() -> i32)]
+    #[must_use]
     pub const fn sizing() -> i32 {
         SM_CXFRAME.saturating_add(SM_CXPADDEDBORDER)
     }
@@ -61,6 +62,7 @@ impl FrameEra {
     ///
     /// 篩型で絞らない: 幅はどの値でも (選ぶだけ)
     #[flux_rs::spec(fn(FrameEra) -> i32)]
+    #[must_use]
     pub const fn captioned(self) -> i32 {
         match self {
             Self::Thin => Self::dialog(),
@@ -75,6 +77,7 @@ impl FrameEra {
     ///
     /// 篩型で絞らない: 幅はどの値でも (写すだけ)
     #[flux_rs::spec(fn() -> i32)]
+    #[must_use]
     pub const fn dialog() -> i32 {
         SM_CXFIXEDFRAME
     }
@@ -86,6 +89,7 @@ impl FrameEra {
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (足すだけ)
     #[flux_rs::spec(fn(FrameEra, i32, i32) -> i32)]
+    #[must_use]
     pub const fn metric(self, index: i32, value: i32) -> i32 {
         match (self, index) {
             (Self::Thin, CXFRAME_INDEX | CYFRAME_INDEX) => value.saturating_add(SM_CXPADDEDBORDER),
@@ -101,6 +105,7 @@ impl FrameEra {
     ///
     /// 篩型で絞らない: 語はどの値でも (足すだけ)
     #[flux_rs::spec(fn(FrameEra, [u32; 2]) -> [u32; 2])]
+    #[must_use]
     pub const fn nonclient(self, [border, padded]: [u32; 2]) -> [u32; 2] {
         match self {
             Self::Thin => [border.saturating_add(padded), 0],

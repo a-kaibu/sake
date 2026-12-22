@@ -58,7 +58,9 @@ IMPORT BOOL WINAPI IsWindowVisible(HWND hwnd);
 #define GWL_EXSTYLE (-20)
 #define GW_OWNER 4u
 #define GW_CHILD 5u
+#ifndef WATCHED
 #define WATCHED 6
+#endif
 
 static int depth;
 static int logging;

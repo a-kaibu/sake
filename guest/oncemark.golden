@@ -1,0 +1,4 @@
+size=0x000f000f
+before=0x000004d2
+adjustex=0x00000001
+error=0x00000000

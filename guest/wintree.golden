@@ -1,0 +1,187 @@
+wintree: start
+ancestor.zero top=null error=0x00000057
+ancestor.parent top=desktop error=0x000004d2
+ancestor.root top=top error=0x000004d2
+ancestor.rootowner top=top error=0x000004d2
+ancestor.four top=null error=0x00000057
+ancestor.zero left=null error=0x00000057
+ancestor.parent left=top error=0x000004d2
+ancestor.root left=top error=0x000004d2
+ancestor.rootowner left=top error=0x000004d2
+ancestor.four left=null error=0x00000057
+ancestor.zero inner=null error=0x00000057
+ancestor.parent inner=left error=0x000004d2
+ancestor.root inner=top error=0x000004d2
+ancestor.rootowner inner=top error=0x000004d2
+ancestor.four inner=null error=0x00000057
+ancestor.zero second=null error=0x00000057
+ancestor.parent second=left error=0x000004d2
+ancestor.root second=top error=0x000004d2
+ancestor.rootowner second=top error=0x000004d2
+ancestor.four second=null error=0x00000057
+ancestor.zero right=null error=0x00000057
+ancestor.parent right=top error=0x000004d2
+ancestor.root right=top error=0x000004d2
+ancestor.rootowner right=top error=0x000004d2
+ancestor.four right=null error=0x00000057
+ancestor.zero veiled=null error=0x00000057
+ancestor.parent veiled=top error=0x000004d2
+ancestor.root veiled=top error=0x000004d2
+ancestor.rootowner veiled=top error=0x000004d2
+ancestor.four veiled=null error=0x00000057
+ancestor.zero glass=null error=0x00000057
+ancestor.parent glass=top error=0x000004d2
+ancestor.root glass=top error=0x000004d2
+ancestor.rootowner glass=top error=0x000004d2
+ancestor.four glass=null error=0x00000057
+ancestor.zero popup=null error=0x00000057
+ancestor.parent popup=desktop error=0x000004d2
+ancestor.root popup=popup error=0x000004d2
+ancestor.rootowner popup=top error=0x000004d2
+ancestor.four popup=null error=0x00000057
+ancestor.zero framed=null error=0x00000057
+ancestor.parent framed=desktop error=0x000004d2
+ancestor.root framed=framed error=0x000004d2
+ancestor.rootowner framed=framed error=0x000004d2
+ancestor.four framed=null error=0x00000057
+ancestor.zero nested=null error=0x00000057
+ancestor.parent nested=desktop error=0x000004d2
+ancestor.root nested=nested error=0x000004d2
+ancestor.rootowner nested=top error=0x000004d2
+ancestor.four nested=null error=0x00000057
+ancestor.zero lone=null error=0x00000057
+ancestor.parent lone=desktop error=0x000004d2
+ancestor.root lone=lone error=0x000004d2
+ancestor.rootowner lone=lone error=0x000004d2
+ancestor.four lone=null error=0x00000057
+ancestor.zero gone=null error=0x00000578
+ancestor.parent gone=null error=0x00000578
+ancestor.root gone=null error=0x00000578
+ancestor.rootowner gone=null error=0x00000578
+ancestor.four gone=null error=0x00000578
+ancestor.zero null=null error=0x00000578
+ancestor.parent null=null error=0x00000578
+ancestor.root null=null error=0x00000578
+ancestor.rootowner null=null error=0x00000578
+ancestor.four null=null error=0x00000578
+ancestor.zero desktop=null error=0x00000057
+ancestor.parent desktop=null error=0x000004d2
+ancestor.root desktop=null error=0x000004d2
+ancestor.rootowner desktop=null error=0x000004d2
+ancestor.four desktop=null error=0x00000057
+child top=0x00000000:0x000004d2 0x00000001:0x000004d2 0x00000001:0x000004d2 0x00000001:0x000004d2 0x00000001:0x000004d2 0x00000001:0x000004d2 0x00000001:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x00000578
+child left=0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000001:0x000004d2 0x00000001:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x00000578
+child inner=0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x00000578
+child second=0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x00000578
+child right=0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x00000578
+child veiled=0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x00000578
+child glass=0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x00000578
+child popup=0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x00000578
+child framed=0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x00000578
+child nested=0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x00000578
+child lone=0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x000004d2 0x00000000:0x00000578
+child gone=0x00000000:0x00000578 0x00000000:0x00000578 0x00000000:0x00000578 0x00000000:0x00000578 0x00000000:0x00000578 0x00000000:0x00000578 0x00000000:0x00000578 0x00000000:0x00000578 0x00000000:0x00000578 0x00000000:0x00000578 0x00000000:0x00000578 0x00000000:0x00000578
+child.null top=false error=0x00000578
+child.of null=false error=0x00000578
+child.desktop top=false error=0x000004d2
+child.desktop left=false error=0x000004d2
+top top=left error=0x000004d2
+popup top=top error=0x000004d2
+hung top=false error=0x000004d2
+top left=inner error=0x000004d2
+popup left=left error=0x000004d2
+hung left=false error=0x000004d2
+top inner=null error=0x000004d2
+popup inner=inner error=0x000004d2
+hung inner=false error=0x000004d2
+top second=null error=0x000004d2
+popup second=second error=0x000004d2
+hung second=false error=0x000004d2
+top right=null error=0x000004d2
+popup right=right error=0x000004d2
+hung right=false error=0x000004d2
+top veiled=null error=0x000004d2
+popup veiled=veiled error=0x000004d2
+hung veiled=false error=0x000004d2
+top glass=null error=0x000004d2
+popup glass=glass error=0x000004d2
+hung glass=false error=0x000004d2
+top popup=null error=0x000004d2
+popup popup=popup error=0x000004d2
+hung popup=false error=0x000004d2
+top framed=null error=0x000004d2
+popup framed=framed error=0x000004d2
+hung framed=false error=0x000004d2
+top nested=null error=0x000004d2
+popup nested=nested error=0x000004d2
+hung nested=false error=0x000004d2
+top lone=null error=0x000004d2
+popup lone=lone error=0x000004d2
+hung lone=false error=0x000004d2
+top gone=null error=0x00000578
+popup gone=null error=0x00000578
+hung gone=false error=0x00000578
+popup null=null error=0x00000578
+hung null=false error=0x00000578
+  visit left data=0x00000055
+  visit inner data=0x00000055
+  visit second data=0x00000055
+  visit right data=0x00000055
+  visit veiled data=0x00000055
+  visit glass data=0x00000055
+children top=last error=0x00000077
+  visit inner data=0x00000055
+  visit second data=0x00000055
+children left=last error=0x00000077
+children inner=false error=0x000004d2
+children second=false error=0x000004d2
+children right=false error=0x000004d2
+children veiled=false error=0x000004d2
+children glass=false error=0x000004d2
+children popup=false error=0x000004d2
+children framed=false error=0x000004d2
+children nested=false error=0x000004d2
+children lone=false error=0x000004d2
+children gone=false error=0x00000578
+  visit left data=0x00000055
+children.stop1 top=false error=0x00000077
+  visit left data=0x00000055
+  visit inner data=0x00000055
+  visit second data=0x00000055
+children.stop3 top=false error=0x00000077
+  visit lone data=0x00000077
+  visit nested data=0x00000077
+  visit framed data=0x00000077
+  visit popup data=0x00000077
+  visit top data=0x00000077
+windows all=true error=0x00000077
+  visit lone data=0x00000055
+  visit nested data=0x00000055
+  visit framed data=0x00000055
+  visit popup data=0x00000055
+  visit top data=0x00000055
+children.null null=true error=0x00000077
+  visit lone data=0x00000055
+  visit nested data=0x00000055
+  visit framed data=0x00000055
+  visit popup data=0x00000055
+  visit top data=0x00000055
+  visit left data=0x00000055
+  visit inner data=0x00000055
+  visit second data=0x00000055
+  visit right data=0x00000055
+  visit veiled data=0x00000055
+  visit glass data=0x00000055
+children.desktop desktop=true error=0x00000077
+  visit lone data=0x00000077
+  visit nested data=0x00000077
+  visit popup data=0x00000077
+  visit top data=0x00000077
+windows.killed all=true error=0x00000077
+  visit left data=0x00000055
+  visit inner data=0x00000055
+  visit right data=0x00000055
+  visit veiled data=0x00000055
+  visit glass data=0x00000055
+children.killed top=last error=0x00000077
+wintree: end
