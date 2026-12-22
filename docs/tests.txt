@@ -1307,6 +1307,12 @@ sake::guests cursor8::the_default_host_matches_windows
 sake::guests cursor::any_working_host_matches_windows
 sake::guests cursor::the_default_host_matches_windows
 sake::guests cursorinfo_matches_japanese_windows
+sake::guests d2derriid::any_working_host_matches_windows
+sake::guests d2derriid::the_default_host_matches_windows
+sake::guests d2derrlevel::any_working_host_matches_windows
+sake::guests d2derrlevel::the_default_host_matches_windows
+sake::guests d2dfact::any_working_host_matches_windows
+sake::guests d2dfact::the_default_host_matches_windows
 sake::guests d2dload::any_working_host_matches_windows
 sake::guests d2dload::the_default_host_matches_windows
 sake::guests d2dmath::the_default_host_matches_windows
@@ -1608,6 +1614,8 @@ sake::guests endstray::any_working_host_matches_windows
 sake::guests endstray::the_default_host_matches_windows
 sake::guests entryret::any_working_host_matches_windows
 sake::guests entryret::the_default_host_matches_windows
+sake::guests enumdev::any_working_host_matches_windows
+sake::guests enumdev::the_default_host_matches_windows
 sake::guests enumfonts_matches_japanese_windows
 sake::guests environ::any_working_host_matches_windows
 sake::guests environ::the_default_host_matches_windows
@@ -1753,10 +1761,14 @@ sake::guests gdipdraw::any_working_host_matches_windows
 sake::guests gdipdraw::the_default_host_matches_windows
 sake::guests gdipedge::any_working_host_matches_windows
 sake::guests gdipedge::the_default_host_matches_windows
+sake::guests gdipfam::any_working_host_matches_windows
+sake::guests gdipfam::the_default_host_matches_windows
 sake::guests gdipfill::any_working_host_matches_windows
 sake::guests gdipfill::the_default_host_matches_windows
 sake::guests gdipfmt::any_working_host_matches_windows
 sake::guests gdipfmt::the_default_host_matches_windows
+sake::guests gdipfont::any_working_host_matches_windows
+sake::guests gdipfont::the_default_host_matches_windows
 sake::guests gdipgfx::any_working_host_matches_windows
 sake::guests gdipgfx::the_default_host_matches_windows
 sake::guests gdipgrad::any_working_host_matches_windows
@@ -1767,6 +1779,8 @@ sake::guests gdiplg::any_working_host_matches_windows
 sake::guests gdiplg::the_default_host_matches_windows
 sake::guests gdipline::any_working_host_matches_windows
 sake::guests gdipline::the_default_host_matches_windows
+sake::guests gdiplist::any_working_host_matches_windows
+sake::guests gdiplist::the_default_host_matches_windows
 sake::guests gdiplock::any_working_host_matches_windows
 sake::guests gdiplock::the_default_host_matches_windows
 sake::guests gdipmat::any_working_host_matches_windows
@@ -2051,6 +2065,8 @@ sake::guests monitorw::any_working_host_matches_windows
 sake::guests monitorw::the_default_host_matches_windows
 sake::guests movecopy::any_working_host_matches_windows
 sake::guests movecopy::the_default_host_matches_windows
+sake::guests movequiet::any_working_host_matches_windows
+sake::guests movequiet::the_default_host_matches_windows
 sake::guests movewin::any_working_host_matches_windows
 sake::guests movewin::the_default_host_matches_windows
 sake::guests msgfilter::any_working_host_matches_windows
@@ -2209,6 +2225,8 @@ sake::guests quitqueue::any_working_host_matches_windows
 sake::guests quitqueue::the_default_host_matches_windows
 sake::guests rdtsc::any_working_host_matches_windows
 sake::guests rdtsc::the_default_host_matches_windows
+sake::guests reframeshown::any_working_host_matches_windows
+sake::guests reframeshown::the_default_host_matches_windows
 sake::guests registry::any_working_host_matches_windows
 sake::guests registry::the_default_host_matches_windows
 sake::guests regopen::any_working_host_matches_windows

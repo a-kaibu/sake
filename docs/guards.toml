@@ -781,7 +781,7 @@ tests = [
     "sake::classexw wide_query_checks_descriptor_bounds_and_class_scope",
 ]
 functions = [
-    "crates/sake/src/mem.rs Memory::protect_code",
+    "crates/sake/src/mem/backing.rs Memory::protect_code",
     "crates/sake/src/run/metered.rs Runtime::run_once",
 ]
 
@@ -1299,7 +1299,7 @@ tests = [
     "sake::codeset codeset::a_table_left_behind_by_another_process_never_writes_to_code_after_a_full_discard",
 ]
 functions = [
-    "crates/sake/src/mem.rs Memory::release_code",
+    "crates/sake/src/mem/backing.rs Memory::release_code",
 ]
 
 [[guard]]
