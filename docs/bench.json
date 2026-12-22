@@ -1,6 +1,7 @@
 {
   "repeat": 9,
   "ab": {
+    "warm": 12,
     "pairs": 9,
     "runs": 3,
     "max_ratio": 1.15

@@ -12,6 +12,11 @@
 //   - 壁時計ではなく、このプロセスの CPU 時間 (process.cpuUsage) を測る (待たされた時間を数えない)。
 //   - `--single-threaded` の子プロセスで測る (V8 の背景のコンパイル・GC の CPU 時間と、それが終わる時機の
 //     揺れを、測る実行の中へ決まった順で入れる)。
+//   - 各側の sake_node.wasm の module は比べ終わるまで持ち続ける (`Side`)。Sake を毎回作り直すと、GC が module を片付けた
+//     側だけ V8 が次の実行の中で訳し直し、変えていない側と比べて 2 倍の CPU 時間が何十組も続いた (GC の時機は
+//     割り当てたバイト数で決まるので、測り直しても同じ側が遅いまま)。
+//   - 組を測る前に各側を `ab.warm` 回ずつ動かす。初めの 20 回ほどは V8 が sake_node.wasm の関数を最適化し直す時間が、
+//     関数ごとに違う回に入り、同じ速さでも比が 1.4 まで揺れる。
 //   - 組ごとに各側を `ab.runs` 回ずつ交互に動かし、各側の最小を取る (割り込まれた回を捨てる)。
 //   - 中央値が上限を超えたら組を測り直し、二度とも超えたときだけ落ちる (本当の退行は二度とも超える)。
 //   CPU 時間は実行の全体 (翻訳したブロックの Module・Instance・初回呼び出しを含む) を数える。翻訳した Wasm の
@@ -27,7 +32,10 @@
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
+import v8 from "node:v8";
+import vm from "node:vm";
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
@@ -58,6 +66,44 @@ async function verdict(firstRatios, again, maxRatio) {
   return { medians, slower: medians.every((value) => value > maxRatio) };
 }
 
+// 前後の比較の片側。動かす口は `run` だけで、`open` が compile した module をこの値が持つ間、V8 は同じバイト列を読み込む
+// どの Sake にも同じ機械語を使う。`execute(SakeClass, wasmPath)` が一回を動かす。
+class Side {
+  #module;
+  #SakeClass;
+  #wasmPath;
+  #execute;
+
+  constructor(module, SakeClass, wasmPath, execute) {
+    this.#module = module;
+    this.#SakeClass = SakeClass;
+    this.#wasmPath = wasmPath;
+    this.#execute = execute;
+  }
+
+  static async open(SakeClass, wasmPath, execute) {
+    return new Side(await WebAssembly.compile(fs.readFileSync(wasmPath)), SakeClass, wasmPath, execute);
+  }
+
+  async run() {
+    if (!(this.#module instanceof WebAssembly.Module)) throw new Error(`${this.#wasmPath} の module を持っていない`);
+    return this.#execute(this.#SakeClass, this.#wasmPath);
+  }
+}
+
+// 前後の比較: 各側を `warm` 回ずつ動かしてから、`pairs` 組の CPU 時間の比 (後 / 前) を測る。順は回ごとに入れ替える。
+async function compare(sides, { warm, pairs, runs }) {
+  const order = (at) => (at % 2 === 0 ? ["after", "before"] : ["before", "after"]);
+  for (let run = 0; run < warm; run++) for (const side of order(run)) await sides[side].run();
+  const ratios = [];
+  for (let pair = 0; pair < pairs; pair++) {
+    const got = { after: [], before: [] };
+    for (let run = 0; run < runs; run++) for (const side of order(pair + run)) got[side].push((await sides[side].run()).cpuMicros);
+    ratios.push(pairRatio(got.after, got.before));
+  }
+  return ratios;
+}
+
 if (process.argv[2] === "--test-ab") {
   // 割り込まれた回 (大きい値) は最小で捨てる。
   assert.equal(pairRatio([100, 300, 100], [100, 100, 400]), 1);
@@ -75,6 +121,35 @@ if (process.argv[2] === "--test-ab") {
   // 回の半分より多くが割り込まれても、最小は割り込まれない回の時間のまま。
   assert.equal(least([48, 47, 20, 49, 50]), 20);
   assert.deepEqual(interleaved(["a", "b"], 3), ["a", "b", "a", "b", "a", "b"]);
+  // 側が生きている間は、実行と実行の間に GC が走っても module が残る (側を捨てれば片付くことも確かめ、試験が GC を起こせて
+  // いることを示す)。温める回は比に入らない (遅い初めの 2 回を比べない)。
+  const empty = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "sake-ab-")), "empty.wasm");
+  fs.writeFileSync(empty, Uint8Array.of(0, 0x61, 0x73, 0x6d, 1, 0, 0, 0));
+  v8.setFlagsFromString("--expose-gc");
+  const collect = vm.runInNewContext("gc");
+  const compile = WebAssembly.compile;
+  const modules = [];
+  WebAssembly.compile = async (bytes) => {
+    const module = await compile(bytes);
+    modules.push(new WeakRef(module));
+    return module;
+  };
+  // WeakRef の指す値は、作ったか読んだ job の間は片付かないので、次の job まで待ってから集める。
+  const alive = async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    collect();
+    return modules.map((module) => module.deref() !== undefined);
+  };
+  const calls = { after: 0, before: 0 };
+  const fake = (name) => async () => ({ cpuMicros: ++calls[name] <= 2 ? 1000 : { after: 150, before: 100 }[name] });
+  let sides = { after: await Side.open(undefined, empty, fake("after")), before: await Side.open(undefined, empty, fake("before")) };
+  assert.deepEqual(await alive(), [true, true]);
+  assert.deepEqual(await compare(sides, { warm: 2, pairs: 2, runs: 1 }), [1.5, 1.5]);
+  assert.deepEqual(calls, { after: 4, before: 4 });
+  sides = undefined;
+  assert.deepEqual(await alive(), [false, false]);
+  WebAssembly.compile = compile;
+  fs.rmSync(path.dirname(empty), { recursive: true });
   process.exit(0);
 }
 
@@ -158,19 +233,13 @@ if (process.argv[2] === "--ab") {
   const { Sake: Before } = await import(pathToFileURL(path.join(against, "node/sake.mjs")).href);
   const beforeWasm = path.join(against, "target/wasm32-unknown-unknown/release/sake_node.wasm");
   const scenario = bench.scenarios[name];
-  const ratios = [];
-  for (let pair = 0; pair < Number(pairs); pair++) {
-    const got = { after: [], before: [] };
-    for (let run = 0; run < bench.ab.runs; run++) {
-      // 順は回ごとに入れ替える。
-      for (const side of (pair + run) % 2 === 0 ? ["after", "before"] : ["before", "after"]) {
-        const result = side === "after" ? await once(Sake, abWasm, scenario, slowdown) : await once(Before, beforeWasm, scenario, 1);
-        if (!result.report.end.startsWith("Exited")) throw new Error(`${name} (${side}): ${result.report.end}`);
-        got[side].push(result.cpuMicros);
-      }
-    }
-    ratios.push(pairRatio(got.after, got.before));
-  }
+  const execute = (factor) => async (SakeClass, wasmPath) => {
+    const result = await once(SakeClass, wasmPath, scenario, factor);
+    if (!result.report.end.startsWith("Exited")) throw new Error(`${name} (${wasmPath}): ${result.report.end}`);
+    return result;
+  };
+  const sides = { after: await Side.open(Sake, abWasm, execute(slowdown)), before: await Side.open(Before, beforeWasm, execute(1)) };
+  const ratios = await compare(sides, { warm: bench.ab.warm, pairs: Number(pairs), runs: bench.ab.runs });
   process.stdout.write(`${JSON.stringify(ratios)}\n`);
   process.exit(0);
 }
