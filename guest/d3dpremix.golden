@@ -769,19 +769,16 @@ row 31 0 0
 row 32 80004005 0
    kept
    |C:\\d3dpre\\n(1,10-15): error X1507: failed to open source file: 's*.h'\n\x 0;|
-row 33 80070057 0
-   kept
-   none
-row 34 80004005 0
+row 33 80004005 0
    kept
    |C:\\d3dpre\\in\\n(1,10-15): error X1507: failed to open source file: 'in.h'\n\x 0;|
-row 35 80004005 0
+row 34 80004005 0
    kept
    |C:\\d3dpre\\nodir\\n(1,10-15): error X1507: failed to open source file: 'in.h'\n\x 0;|
-row 36 80004005 0
+row 35 80004005 0
    kept
    |D:\\zz\\dir\\n(1,10-15): error X1507: failed to open source file: 'in.h'\n\x 0;|
-row 37 80004005 0
+row 36 80004005 0
    kept
    |C:\\d3dpre\\n(2,5): error X1518: invalid or unsupported integer constant expression\n\x 0;|
 whole 0 0

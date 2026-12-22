@@ -79,7 +79,7 @@ static const struct {
     {"#include \"s*.h\"\nz", "n", NULL, STANDARD, 3},
     {"#include \"in.h\"\nz", "C:in\\n", NULL, STANDARD, 3},
     {"#include \"in.h\"\nz", "nodir\\n", NULL, STANDARD, 3},
-    {"#include \"in.h\"\nz", "D:\\zz\\dir\\n", NULL, STANDARD, 3},
+    {"#include \"in.h\"\nz", "C:\\zz\\dir\\n", NULL, STANDARD, 3},
     {"A B z\n#if A\nq\n#endif", "n", BLANK, NULL, 3},
 };
 
