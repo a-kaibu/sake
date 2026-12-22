@@ -34,6 +34,12 @@
 - 成功すると大きさへ終わりの 0 を含む長さを書き、最後のエラーを変えない。ちょうどの大きさで成功する。
 - 足りなければ (NULL の入れ物の大きさ 0 も) FALSE と ERROR_INSUFFICIENT_BUFFER で、入れ物には触れず、大きさへは要る長さの倍 (UTF-16 のバイト数) を書く。
 
+## 暗号のサービスの MD5 (guest/cryptmd5.golden、808、2026-12-21、体験版 9e38)
+
+- CryptAcquireContextW(NULL, NULL, PROV_RSA_FULL, CRYPT_VERIFYCONTEXT) は成功すると最後のエラーを 0 にする。CryptCreateHash はプロセスの最初の成功だけが 0 にし、他の関数は成功すると変えない。
+- CryptGetHashParam は要る大きさを必ず `*size` に書く (足りずに ERROR_MORE_DATA で失敗しても)。受け取り先が NULL か足りないときは値を取り出したことにならず、続けてデータを足せる。値を取り出すと CryptHashData は NTE_BAD_HASH_STATE で失敗するが、大きさ 0 は成功する。値は何度でも同じ。
+- NULL のハンドルは、どの関数も ERROR_INVALID_PARAMETER。
+
 ## 管理者に上げたプロセスのトークン (guest/runas.golden、808、2026-12-21)
 
 - ShellExecuteExA の動詞 runas で起こし、UAC の確認で「はい」を押した子: TokenElevationType は 2 (Full)、TokenElevation は 1、CheckTokenMembership(NULL, 組み込みの Administrators) は 1。sake は runas の子をこのトークンにする (確認は「はい」とする)。
