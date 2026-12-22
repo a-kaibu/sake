@@ -1,4 +1,4 @@
-//! DirectWrite のシステムの書体の集まりの表 (win/dwrite/fonts.rs) を、Windows 実機の出力 (guest/dwfonts.c・dwfresh.c・dwtypo.c・
+//! DirectWrite のシステムの書体の集まりの表 (win/dwrite/fonts.rs) を、機械ごとの Windows 実機の出力 (guest/dwfonts.c・dwfresh.c・dwtypo.c・
 //! dwtypofresh.c の出力) から作る。
 //!
 //! 出力の行 (書き方は guest/dwfonts.c):
@@ -10,11 +10,36 @@
 //! 家族と書体の番号が 0 から隙間なく続くこと、face の模倣が書体の模倣と同じこと、模倣した書体の元が同じ家族に
 //! 一つだけあり、寸法・記号の印・字の数が元と同じこと、家族の書体が並べ替えの手順を測った数を超えないことも確かめ、合わなければビルドを失敗させる。
 
-use crate::emit::{Lines, table};
+use crate::emit::{Lines, each};
 use crate::localenames::unescape;
 
-/// 配布物 (Windows Terminal) の中の書体のファイルの置き場所。出力は版で変わらない名前だけを書くので、測った機械 (CI の windows-2025) の道筋を補う。
-const PACKAGE: &str = "C:\\PROGRAM FILES\\WINDOWSAPPS\\MICROSOFT.WINDOWSTERMINAL_1.23.20211.0_X64__8WEKYB3D8BBWE\\";
+/// 測った機械。
+pub struct Machine {
+    /// 表の名前。
+    pub name: &'static str,
+    /// 表の説明。
+    pub about: &'static str,
+    /// 出力のファイルの拡張子。
+    pub extension: &'static str,
+    /// 配布物 (Windows Terminal) の中の書体のファイルの置き場所。出力は版で変わらない名前だけを書くので、測った機械の道筋を補う。
+    package: &'static str,
+}
+
+/// 測った機械の並び。
+pub const MACHINES: [Machine; 2] = [
+    Machine {
+        name: "WESTERN",
+        about: "CI の windows-2025 (1252) の書体の集まり。",
+        extension: "golden",
+        package: "C:\\PROGRAM FILES\\WINDOWSAPPS\\MICROSOFT.WINDOWSTERMINAL_1.23.20211.0_X64__8WEKYB3D8BBWE\\",
+    },
+    Machine {
+        name: "JAPANESE",
+        about: "日本語版 Windows 11 実機 (932、808 の PC) の書体の集まり。",
+        extension: "ja-golden",
+        package: "C:\\PROGRAM FILES\\WINDOWSAPPS\\MICROSOFT.WINDOWSTERMINAL_1.25.3521.0_X64__8WEKYB3D8BBWE\\",
+    },
+];
 
 /// 一つの書体。
 #[derive(PartialEq, Eq)]
@@ -67,9 +92,9 @@ fn place(items: &mut Vec<String>, item: String) -> usize {
     })
 }
 
-/// 書体のファイルの名前 `path` の道筋の字句。
-fn located(path: &str) -> String {
-    if path.contains('\\') { format!("{path:?}") } else { format!("{:?}", format!("{PACKAGE}{path}")) }
+/// 配布物を `package` に置く機械の、書体のファイルの名前 `path` の道筋の字句。
+fn located(package: &str, path: &str) -> String {
+    if path.contains('\\') { format!("{path:?}") } else { format!("{:?}", format!("{package}{path}")) }
 }
 
 /// 行 `key 残り` の番号の部分 `F.N` と残り。
@@ -77,8 +102,8 @@ fn numbered<'a>(line: &'a str, prefix: &str) -> Option<(&'a str, &'a str)> {
     line.strip_prefix(prefix)?.split_once(' ')
 }
 
-/// 出力 `golden` の家族の並び。名前の並びと道筋は `names` と `paths` に一度だけ置く。
-fn families(golden: &str, names: &mut Vec<String>, paths: &mut Vec<String>) -> Result<Vec<Family>, String> {
+/// 配布物を `package` に置く機械の、出力 `golden` の家族の並び。名前の並びと道筋は `names` と `paths` に一度だけ置く。
+fn families(package: &str, golden: &str, names: &mut Vec<String>, paths: &mut Vec<String>) -> Result<Vec<Family>, String> {
     let mut families: Vec<Family> = Vec::new();
     let mut font: Option<(Vec<u32>, Vec<u32>, Option<usize>)> = None;
     for line in golden.lines().map(|line| line.trim_end_matches('\r')) {
@@ -109,7 +134,7 @@ fn families(golden: &str, names: &mut Vec<String>, paths: &mut Vec<String>) -> R
                     return Err(format!("書体と実体が合わない: {line}"));
                 }
                 let family = families.last_mut().ok_or("家族が無い")?;
-                family.fonts.push(Font { numbers: values, metrics, names: text, kind: *kind, index: *index, glyphs: *glyphs, path: place(paths, located(&unescape(path)?)) });
+                family.fonts.push(Font { numbers: values, metrics, names: text, kind: *kind, index: *index, glyphs: *glyphs, path: place(paths, located(package, &unescape(path)?)) });
             }
             _ => return Err(format!("行の順が違う: {line}")),
         }
@@ -227,27 +252,29 @@ fn faces_in(read: &[Vec<Family>], path: usize) -> u32 {
     faces
 }
 
-/// 表の名前と説明と、更新を確かめた後の集まりか ([`generate`] の受ける出力の順)。
-const TABLES: [(&str, &str, bool); 4] = [
-    ("FAMILIES", "太さ・幅・傾きの方式の、初めの家族の並び。", false),
-    ("RENEWED", "太さ・幅・傾きの方式の、更新を確かめた後の家族の並び。", true),
-    ("TYPOGRAPHIC", "活字の家族の方式の、初めの家族の並び。", false),
-    ("TYPOGRAPHIC_RENEWED", "活字の家族の方式の、更新を確かめた後の家族の並び。", true),
-];
+/// 機械の表の欄と、更新を確かめた後の集まりか ([`generate`] の受ける出力の順)。
+const FIELDS: [(&str, bool); 4] = [("shapes", false), ("shapes_renewed", true), ("typographic", false), ("typographic_renewed", true)];
 
-/// 四つの出力 (`TABLES` の順) の表の Rust のソース。同じ書体は一つの行にまとめる。
-///
-/// # Errors
-/// 出力の行が上の書き方と違うか、確かめる事実と合わない。
-pub fn generate(goldens: &[String; 4]) -> Result<String, String> {
-    let (mut names, mut paths) = (Vec::new(), Vec::new());
-    let (mut fonts, mut instances): (Vec<String>, Vec<Origin>) = (Vec::new(), Vec::new());
-    let mut tables = String::new();
+/// 全ての機械の、一度だけ置く行。
+#[derive(Default)]
+struct Shared {
+    /// 名前の並び。
+    names: Vec<String>,
+    /// 道筋。
+    paths: Vec<String>,
+    /// 書体の行。
+    fonts: Vec<String>,
+}
+
+/// 機械 `machine` の四つの出力 (`FIELDS` の順) の表の Rust のソース。
+fn collections(machine: &Machine, goldens: &[String; 4], shared: &mut Shared) -> Result<String, String> {
     let mut read = Vec::new();
     for golden in goldens {
-        read.push(families(golden, &mut names, &mut paths)?);
+        read.push(families(machine.package, golden, &mut shared.names, &mut shared.paths)?);
     }
-    for (families, (name, about, renewed)) in read.iter().zip(TABLES) {
+    let mut instances: Vec<Origin> = Vec::new();
+    let mut out = format!("/// {}\npub(super) static {}: Collections = Collections {{", machine.about, machine.name);
+    for (families, (field, renewed)) in read.iter().zip(FIELDS) {
         let mut rows = Vec::new();
         for (family, origins) in families.iter().zip(origins(families)?) {
             let mut listed = Vec::new();
@@ -259,19 +286,33 @@ pub fn generate(goldens: &[String; 4]) -> Result<String, String> {
                 }
                 let faces = faces_in(&read, font.path);
                 let row = format!(
-                    "FontRow {{ instance: {instance}, shape: Shape {{ weight: {weight}, stretch: {stretch}, style: {style} }}, simulations: {simulations}, symbol: {symbol}, metrics: {:?}, names: NAMES[{}], kind: {}, index: {}, faces: {faces}, glyphs: {}, path: PATHS[{}] }}",
+                    "FontRow {{ instance: {instance}, shape: Shape {{ weight: {weight}, stretch: {stretch}, style: {style} }}, simulations: {simulations}, symbol: {symbol}, metrics: {:?}, names: NAMES_{}, kind: {}, index: {}, faces: {faces}, glyphs: {}, path: PATH_{} }}",
                     font.metrics, font.names, font.kind, font.index, font.glyphs, font.path
                 );
-                listed.push(format!("&FONTS[{}]", place(&mut fonts, row)));
+                listed.push(format!("&FONT_{}", place(&mut shared.fonts, row)));
             }
-            let real = stored(family, &paths, renewed)?.into_iter().map(|number| listed.get(number).cloned().ok_or("書体が無い")).collect::<Result<Vec<_>, _>>()?;
-            rows.push(format!("\n    FamilyRow {{ names: NAMES[{}], fonts: &[{}], real: &[{}] }}", family.names, listed.join(", "), real.join(", ")));
+            let real = stored(family, &shared.paths, renewed)?.into_iter().map(|number| listed.get(number).cloned().ok_or("書体が無い")).collect::<Result<Vec<_>, _>>()?;
+            rows.push(format!("\n    FamilyRow {{ names: NAMES_{}, fonts: &[{}], real: &[{}] }}", family.names, listed.join(", "), real.join(", ")));
         }
-        tables.push_str(&table(about, &format!("pub(super) static {name}"), "FamilyRow", &rows));
+        out.put(format_args!("\n{field}: &[{}],", rows.join(", ")));
     }
-    let mut out = table("家族と書体の名前の並び。", "const NAMES", "Strings", &names);
-    out.push_str(&table("書体のファイルの道筋。", "const PATHS", "&str", &paths));
-    out.push_str(&table("全ての並びの書体。", "pub(super) static FONTS", "FontRow", &fonts));
-    out.push_str(&tables);
+    out.push_str("\n};\n");
+    Ok(out)
+}
+
+/// 機械ごとの四つの出力 (`MACHINES` の順の、`FIELDS` の順) の表の Rust のソース。同じ書体は一つの行にまとめる。
+///
+/// # Errors
+/// 出力の行が上の書き方と違うか、確かめる事実と合わない。
+pub fn generate(goldens: &[[String; 4]; 2]) -> Result<String, String> {
+    let mut shared = Shared::default();
+    let mut machines = String::new();
+    for (machine, goldens) in MACHINES.iter().zip(goldens) {
+        machines.push_str(&collections(machine, goldens, &mut shared).map_err(|error| format!("{}: {error}", machine.name))?);
+    }
+    let mut out = each("家族か書体の名前の並び。", "const NAMES", "Strings", &shared.names);
+    out.push_str(&each("書体のファイルの道筋。", "const PATH", "&str", &shared.paths));
+    out.push_str(&each("書体。", "static FONT", "FontRow", &shared.fonts));
+    out.push_str(&machines);
     Ok(out)
 }

@@ -15,7 +15,6 @@
 //!   遅い経路 (呼び手が書いて閉じる)
 //! ```
 
-use sake_guestmem::PAGE;
 use sake_guestmem::tlb::{TLB_SLOTS, WIDE_ENTRY_BYTES};
 use wasm_encoder::{BlockType, Instruction, MemArg, ValType};
 
@@ -99,7 +98,7 @@ pub(super) const fn store(size: Size, memarg: MemArg) -> Instruction<'static> {
 ///
 /// # 契約
 /// - 前: `addr` と `Store` の値は i64 の局所変数で、TLB と REGION の局所変数は読んである @caller
-/// - 後: 印が頁に合い頁をまたがなければ、領域の中を直に読み書きして `$done` へ抜ける命令を足す @test(x64_accesses_take_the_fast_path)
+/// - 後: 印が最後のバイトの頁に合えば、領域の中を直に読み書きして `$done` へ抜ける命令を足す @test(x64_accesses_take_the_fast_path)
 /// - 変える: code.bytes, code.depth
 ///
 /// 篩型で絞らない: 局所変数の番号の確かさは呼ぶ側の責任
@@ -112,15 +111,6 @@ pub(super) fn open(code: &mut Body, access: Access, addr: u32) {
     };
     code.push(Instruction::Block(done));
     code.push(Instruction::Block(BlockType::Empty));
-    if access.bytes() > 1 {
-        code.push(Instruction::LocalGet(addr));
-        code.push(Instruction::I32WrapI64);
-        code.push(Instruction::I32Const(IN_PAGE.cast_signed()));
-        code.push(Instruction::I32And);
-        code.push(Instruction::I32Const(PAGE.saturating_sub(access.bytes()).cast_signed()));
-        code.push(Instruction::I32GtU);
-        code.push(Instruction::BrIf(0));
-    }
     code.push(Instruction::LocalGet(TLB));
     code.push(Instruction::LocalGet(addr));
     code.push(Instruction::I64Const(i64::from(sake_guestmem::PAGE_BITS)));
@@ -133,7 +123,12 @@ pub(super) fn open(code: &mut Body, access: Access, addr: u32) {
     code.push(Instruction::I32Add);
     code.push(Instruction::LocalTee(PLACE));
     code.push(Instruction::I64Load(guest(tag, 3)));
+    // 最後のバイトの頁と比べる (頁を跨ぐアクセスも外れる: crate::fast)。
     code.push(Instruction::LocalGet(addr));
+    if access.bytes() > 1 {
+        code.push(Instruction::I64Const(i64::from(access.bytes().saturating_sub(1))));
+        code.push(Instruction::I64Add);
+    }
     code.push(Instruction::I64Const((!u64::from(IN_PAGE)).cast_signed()));
     code.push(Instruction::I64And);
     code.push(Instruction::I64Ne);
