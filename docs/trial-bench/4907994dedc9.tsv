@@ -2,11 +2,11 @@
 blocks.count	14274
 calls.captured	0
 end	StepLimit
-frame_gap.count	16
+frame_gap.count	17
 frame_gap.max	1040159760
 frame_gap.p50	0
 frame_gap.p95	1040159760
-frames	17
+frames	18
 growth.backings	97
 growth.compiled	598204539
 growth.guest_bytes	16228352
@@ -48,7 +48,7 @@ stat.fallback.cold	133579
 stat.fallback.inside	1122875
 stat.fallback.short	4528
 stat.fallback.unplaced	0
-stat.jit.calls	3032083
+stat.jit.calls	3032085
 stat.jit.compiled	598204539
 stat.jit.deduped	197
 stat.jit.flushes	0
