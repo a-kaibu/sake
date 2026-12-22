@@ -8051,9 +8051,9 @@ verified = ["gdirect.golden: offset, or"]
 [[api]]
 module = "user32"
 name = "PostMessageA"
-contract = "ウィンドウの持ち主のスレッドの列 (hwnd が NULL なら呼んだスレッドの列) の後ろへ積み、待っている GetMessageA を起こして TRUE。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。"
-unsupported = ["User32Case::Broadcast", "User32Case::OtherSystemRangeMessage"]
-verified = ["window.golden: post, proc.post.inside, post.destroyed, post.down, post.up, post.key"]
+contract = "ウィンドウの持ち主のスレッドの列 (hwnd が NULL なら呼んだスレッドの列) の後ろへ積み、待っている GetMessageA を起こして TRUE。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。WM_USER より下は番号ごとに、そのまま積む、文字のメッセージなら wParam の下位だけを積む、ポインタを渡すメッセージなら FALSE と ERROR_MESSAGE_SYNC_ONLY のどれか。0x20000 以上の番号は FALSE と ERROR_INVALID_PARAMETER。"
+unsupported = ["User32Case::Broadcast", "User32Case::PostedHandleMessage", "User32Case::PostedPointer", "User32Case::PostedWideText"]
+verified = ["window.golden: post, proc.post.inside, post.destroyed, post.down, post.up, post.key", "postsys.golden: win.0x00000111-0x00000118, win.0x00000102-0x00000103, win.0x0000000c-0x0000000e, thread.0x00000148-0x00000148, order, gone.command, gone.huge"]
 
 [[api]]
 module = "user32"
