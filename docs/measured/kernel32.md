@@ -293,6 +293,13 @@
 
 - GetLogicalDriveStringsA は、それぞれ 0 で終わる根のうち、並びの終わりの 0 まで入るものだけを並べて終わりの 0 を書く (一つも入らなければ何も書かない)。全て書けば終わりの 0 を除いた長さ、他は含めた長さを返し、最後のエラーは変えない (guest/drivestr.golden)。
 
+## ヒープの詰め直し HeapCompact (guest/heapcompact.golden、808、2026-12-22)
+
+- 答えは一番長い空いた範囲か確定していない残りのバイト数で、0 にならない。最後のエラーは変えない。旗 (1・2・4・8・0x10・0x40000・
+  0x80000000) は答えを変えない。ブロックは動かない。
+- 値そのものはヒープの見出しと区画の並びで決まり、実行のたびに変わる。大きさを決めたヒープ (初め 0x1000、最大 0x10000) の作ったばかりの
+  答えは 0xF000。
+
 ## ファイルの時刻の比べ方・地方時の変換・ディスクの空き・属性 (guest/fileattr.golden、CI の Windows (windows-2025)、2026-12-21)
 
 - CompareFileTime は 64 ビットの符号なしで比べて -1・0・1。LocalFileTimeToFileTime は地方時にずれを足して TRUE (同じ入れ物でもよい)。
@@ -371,6 +378,13 @@
 - FreeLibraryAndExitThread は NULL でもスレッドを code で終える。読み込んだ数は一つ減る。
 - MEM_TOP_DOWN: 最も高い空き (前の上からの確保のすぐ下) に置く。MEM_COMMIT だけでも予約して確定する。放した後の同じ大きさの確保は同じ
   番地。番地を渡せば効かない。MEM_TOP_DOWN だけは 87。
+
+## 作成のフラグとスタックの大きさ CreateThread (guest/threadflags.golden・guest/threadstack.golden、808、2026-12-22、体験版 7766)
+
+- 作成のフラグは 32 ビットのどれを立ててもスレッドができ、最後のエラーを変えない。止まって始まるのは 4 を含むときだけ (体験版 7766 は _beginthreadex に 1 を渡す)。
+- スタックの予約と確定: STACK_SIZE_PARAM_IS_A_RESERVATION (0x10000) があれば引数は予約で、確定は実行ファイルのヘッダの SizeOfStackCommit。無ければ引数は確定で、予約はヘッダの SizeOfStackReserve。0 はどちらもヘッダの値。
+- 確定が予約に届けば (等しいときも)、予約は確定を 1 MiB の倍数へ切り上げたもの。届かなければ予約を 64 KiB の倍数へ切り上げたもの。だから 0x10000 を付けて小さい大きさを頼むと、ヘッダの予約が 0x180000 でも 1 MiB になる。
+- 切り上げた大きさが 0x7FFE0000 までは、場所が無ければ ERROR_NOT_ENOUGH_MEMORY、0x7FFF0000 は ERROR_INVALID_ADDRESS (0x1E7)、それより大きければ ERROR_INVALID_PARAMETER。
 
 ## 例外のハンドラが呼ばれたときのレジスタとスタック (guest/sehframe.golden、808 と CI の Windows、2026-12-21、体験版 9ecf)
 

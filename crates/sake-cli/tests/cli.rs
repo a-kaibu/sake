@@ -135,3 +135,31 @@ fn the_command_applies_profiles_only_to_their_target() {
     assert!(String::from_utf8_lossy(&other.stderr).contains("対象 (sha256) と違う"));
     assert_eq!(both.status.code(), Some(2));
 }
+
+/// Mac のコマンドに引数が渡り、出力と終わり方がこのコマンドのものになる。
+#[test]
+fn a_mac_command_runs_with_its_arguments() {
+    let dir = sake_harness::Scratch::new("mac").unwrap();
+    let place = |name: &str, code: &[u8]| {
+        let path = dir.join(name);
+        std::fs::write(&path, sake_testkit::mac::program(code, &[]).unwrap()).unwrap();
+        path.into_os_string()
+    };
+    // write(1, argv[1], 3); write(2, argv[1], 1); exit(argc)
+    let hello = place("hello", &[
+        0x48, 0x8B, 0x74, 0x24, 0x10, 0xBF, 1, 0, 0, 0, 0xBA, 3, 0, 0, 0, 0xB8, 4, 0, 0, 2, 0x0F, 5, // 標準出力
+        0xBF, 2, 0, 0, 0, 0xBA, 1, 0, 0, 0, 0xB8, 4, 0, 0, 2, 0x0F, 5, // 標準エラー出力
+        0x8B, 0x3C, 0x24, 0xB8, 1, 0, 0, 2, 0x0F, 5,
+    ]);
+    let output = exits(&["mac".as_ref(), &hello, "abc".as_ref(), "--steps".as_ref()], 3).unwrap();
+    assert_eq!((output.stdout.as_slice(), output.stderr.as_slice()), (b"abc".as_slice(), b"a".as_slice()));
+    // ud2 は SIGILL (4)
+    exits(&["mac".as_ref(), &place("trap", &[0x0F, 0x0B])], 132).unwrap();
+    // jmp .
+    let turn = place("turn", &[0xEB, 0xFE]);
+    let output = exits(&["mac".as_ref(), "--steps".as_ref(), "50".as_ref(), &turn], 125).unwrap();
+    assert_eq!(String::from_utf8_lossy(&output.stderr), "sake: Aborted(StepLimit) (50 命令)\n");
+    exits(&["mac".as_ref(), "--steps".as_ref(), "many".as_ref(), &turn], 2).unwrap();
+    exits(&["mac".as_ref()], 2).unwrap();
+    exits(&["mac".as_ref(), dir.join("nothing").as_os_str()], 2).unwrap();
+}
