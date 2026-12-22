@@ -1,7 +1,7 @@
 /* 長い名前と長い文の境目と、defined という名前のマクロ。 */
 #include "d3dppbody.h"
 static char words[600000];
-static DWORD put(DWORD at, const char *what) { while (*what != 0) words[at++] = *what++; return at; }
+static DWORD put_in(DWORD at, const char *what) { while (*what != 0) words[at++] = *what++; return at; }
 static const char *const FORMS[] = {"#X", "#undef A X", "#undef X X", "#pragma X", "#include \"X\"", "#define A(X,X)", "#define X(x) x\nX()", "#define X 1\n#define X 2", "#error X", "#line 7 \"X\"\nb", "#line 7 \"X\"\n#bogus", "#pragma message(\"X\")", "X", "#define S(x) #x\nS(X)", "#if X X\n#endif", "#pragma ruledisable \"X\"\nb"};
 static char longname[600000];
 static void go(const char *form, DWORD size, const char *name, void **code, void **errors, DWORD *result) {
@@ -10,7 +10,7 @@ static void go(const char *form, DWORD size, const char *name, void **code, void
     words[at] = 0; *code = *errors = NULL; opens = 6;
     *result = D3DPreprocess(words, at, name, NULL, &handler, code, errors);
 }
-static DWORD length(void *blob) { return blob == NULL ? 0 : CALL0(blob, 4); }
+static DWORD span_of(void *blob) { return blob == NULL ? 0 : CALL0(blob, 4); }
 /* 答えの種類: 結果と、誤りの文が決まった文だけか。 */
 static DWORD kind(DWORD result, void *errors) {
     const char *t; DWORD k = result * 4;
@@ -19,7 +19,7 @@ static DWORD kind(DWORD result, void *errors) {
 }
 static void part(const char *what, void *blob) {
     const char *t; DWORD size, i; char c[2] = {0, 0};
-    say(what); size = length(blob); hex(size); if (blob == NULL) return;
+    say(what); size = span_of(blob); hex(size); if (blob == NULL) return;
     t = (const char *)CALL0(blob, 3); say(" |");
     for (i = 0; i < size; i++) { if (i == 60 && size > 110) { say("..."); i = size - 40; } if (t[i] == '\n') say("\\n"); else if (t[i] == 0) say("\\0"); else { c[0] = t[i]; say(c); } }
     say("|");
