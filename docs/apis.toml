@@ -3116,7 +3116,7 @@ contract = "形式を据えていなければ DIERR_INVALIDPARAM、既に取得�
 unsupported = [
     "Dinput8Case::NotDevice",
 ]
-verified = ["dinput5.golden: mouse.fresh.acquire, hidden.mouse.acquire, hidden.keyboard.acquire, front.mouse.acquire, front.mouse.acquire.again, front.mouse.reacquire, held.acquire, front.keyboard.acquire, alone.keyboard.acquire, second.mouse.acquire, second.keyboard.acquire, again.mouse.acquire, other.acquire, back.acquire, back.alone.acquire"]
+verified = ["dinput5.golden: mouse.fresh.acquire, hidden.mouse.acquire, hidden.keyboard.acquire, front.mouse.acquire, front.mouse.acquire.again, front.mouse.reacquire, held.acquire, front.keyboard.acquire, alone.keyboard.acquire, second.mouse.acquire, second.keyboard.acquire, again.mouse.acquire, other.acquire, back.acquire, back.alone.acquire, early.mouse.acquire"]
 
 [[api]]
 module = "dinput"

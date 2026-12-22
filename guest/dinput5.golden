@@ -104,7 +104,7 @@ mouse.format.null=0x80004003 error=0x000004d2
 mouse.format=0x00000000 error=0x000004d2
 keyboard.format=0x00000000 error=0x000004d2
 early.mouse.coop=0x00000000 error=0x000004d2
-early.mouse.acquire=0x00000000 error=0x00000000
+early.mouse.acquire=0x00000000 error=0x00000006
 early.mouse.unacquire=0x00000000 error=0x00000006
 mouse.coop=0x00000000 error=0x000004d2
 keyboard.coop=0x00000000 error=0x000004d2

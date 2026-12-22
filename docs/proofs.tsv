@@ -51,7 +51,7 @@ dinput_device_guids	17	GUID の全ての 16 バイト
 dinput_device_steps	5	装置の任意の四つの操作と任意の前面・版・数・大きさ
 dinput_enumeration	1	任意の 32 ビットの種類と旗
 dinput_keyboard_format	1	頭の六つの語・番号・オブジェクトの三つの語の全ての値
-dinput_last_errors	1	二つの世代・他の装置の有無・最後のエラーを消す印の組と、任意の 32 ビットの答え
+dinput_last_errors	1	二つの DLL・取得の前の様子・前面に結び付くかの全ての組と、任意の 32 ビットの答え
 dinput_mouse_format	17	頭の六つの語・番号・GUID (無いものも)・オブジェクトの三つの語の全ての値
 dinput_mouse_state	4	三つの軸の動きと三つのボタンのバイトの全ての値
 dinput_version	1	二つの世代と任意の 32 ビットの版

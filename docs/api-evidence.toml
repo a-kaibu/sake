@@ -126,7 +126,7 @@ kani = "ddraw_fast_key"
 apis = ["dinput!IDirectInputDevice::Acquire", "dinput!IDirectInputDevice::Unacquire", "dinput8!IDirectInputDevice8::Acquire", "dinput8!IDirectInputDevice8::Unacquire"]
 clauses = []
 kani = "dinput_last_errors"
-domain = "二つの世代・他の装置の有無・最後のエラーを消す印の組と、任意の 32 ビットの答え"
+domain = "二つの DLL・取得の前の様子・前面に結び付くかの全ての組と、任意の 32 ビットの答え"
 
 [[check]]
 apis = ["dinput!IDirectInputDevice::GetDeviceState", "user32!SendInput"]

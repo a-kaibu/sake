@@ -73,10 +73,9 @@ fn dinput_device_steps() {
             }
             2 => {
                 let keys: u64 = kani::any();
-                let first: bool = kani::any();
                 let bound = matches!(level, Level::Foreground(_));
                 let behind = matches!(level, Level::Foreground(hwnd) if front.hwnd != Some(hwnd) || front.losses.is_none());
-                let (result, clears_error) = if !format {
+                let (result, foreground) = if !format {
                     (0x8007_0057, false)
                 } else if alive {
                     (1, false)
@@ -85,9 +84,9 @@ fn dinput_device_steps() {
                     (0x8007_0005, false)
                 } else {
                     held = Some((keys, if bound { front.losses } else { None }));
-                    (0, bound || first)
+                    (0, bound)
                 };
-                assert_eq!(device.acquire(front, keys, first), Acquired { result, clears_error });
+                assert_eq!(device.acquire(front, keys), Acquired { result, foreground });
             }
             3 => {
                 assert_eq!(device.unacquire(front), u32::from(!alive));
@@ -262,26 +261,25 @@ fn dinput_mouse_state() {
     assert_eq!(u128::from_le_bytes(state(moved, buttons)), expected);
 }
 
-/// 二つの世代・他の装置・答えの全ての組: ERROR_INVALID_HANDLE にするのは dinput.dll だけで、解放と他の装置のある取得。
+/// 二つの DLL・取得の前の様子・答えの全ての組: ERROR_INVALID_HANDLE にするのは dinput.dll だけで、解放と、他の装置があるか
+/// 前面に結び付かない取得。
 #[kani::proof]
 #[kani::unwind(1)]
 fn dinput_last_errors() {
+    use super::device::{Before, error_after_acquire, error_after_unacquire};
     use crate::win::error::WinError;
-    use super::device::{Company, error_after_acquire, error_after_unacquire};
-    let classic: bool = kani::any();
-    let others: bool = kani::any();
-    let clears: bool = kani::any();
+    let (classic, before_any, foreground): (bool, bool, bool) = kani::any();
     let result: u32 = kani::any();
-    let edition = if classic { Edition::Classic } else { Edition::Eight };
-    let company = if others { Company::Others } else { Company::Alone };
-    let acquired = error_after_acquire(edition, company, clears);
-    let expected = match (classic, clears) {
-        (true, _) if others => Some(WinError::INVALID_HANDLE),
-        (_, true) => Some(WinError::SUCCESS),
-        (true, false) => Some(WinError::INVALID_HANDLE),
-        (false, false) => None,
+    let before = if classic { Before::Classic { others: before_any } } else { Before::Eight { first: before_any } };
+    let expected = if classic {
+        Some(if foreground && !before_any { WinError::SUCCESS } else { WinError::INVALID_HANDLE })
+    } else if foreground || before_any {
+        Some(WinError::SUCCESS)
+    } else {
+        None
     };
-    assert_eq!(acquired, expected);
+    assert_eq!(error_after_acquire(before, foreground), expected);
+    let edition = if classic { Edition::Classic } else { Edition::Eight };
     let released = error_after_unacquire(edition, result);
     assert_eq!(released, if classic && result == 0 { Some(WinError::INVALID_HANDLE) } else { None });
 }

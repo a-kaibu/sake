@@ -14,7 +14,7 @@ use crate::win::user32::Hwnd;
 
 use super::Dinput8;
 use super::create::{Enumeration, enumeration, version_failure};
-use super::device::{Company, DI_OK, DIERR_ACQUIRED, DIERR_INVALIDPARAM, Device, Front, LevelAnswer, Standing, error_after_acquire, error_after_unacquire, level};
+use super::device::{Before, DI_OK, DIERR_ACQUIRED, DIERR_INVALIDPARAM, Device, Front, LevelAnswer, Standing, error_after_acquire, error_after_unacquire, level};
 use super::ids::{DeviceGuid, KEY, device_of, wanted_face};
 use super::keyboard::{FORMAT_SIZE, Header, OBJECT_SIZE, header, is_key};
 use super::object::{Edition, Face, Gear, Kind};
@@ -347,20 +347,21 @@ fn edition(ctx: &Ctx<'_, '_, Dinput8>, api: &'static str, this: u32) -> Result<E
     ctx.dll().objects.kind(this).map(Kind::edition).ok_or(unsupported(api, Dinput8Case::NotDevice))
 }
 
-/// 取得している dinput.dll の装置があるか。
+/// `edition` の装置を取得する前の、最後のエラーに効く様子。
 ///
 /// # 契約
-/// - 後: どれかの dinput.dll の装置を取得していて失っていなければ `Others` @test(sake::guests dinput5::the_default_host_matches_windows)
+/// - 後: dinput.dll は、どれかの dinput.dll の装置を取得していて失っていないか。dinput8.dll は、dinput8.dll の装置をまだ取得したことが無いか @test(sake::guests dinput5::the_default_host_matches_windows) @test(sake::guests dinput8::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
-fn company(ctx: &Ctx<'_, '_, Dinput8>) -> Company {
-    for kind in ctx.dll().objects.kinds() {
-        if let Kind::Device(Edition::Classic, _, device) = kind
-            && matches!(device.standing(needs::front(ctx, device.window())), Standing::Acquired { .. })
-        {
-            return Company::Others;
-        }
+fn before(ctx: &Ctx<'_, '_, Dinput8>, edition: Edition) -> Before {
+    match edition {
+        Edition::Eight => Before::Eight { first: !ctx.dll().acquired },
+        Edition::Classic => Before::Classic {
+            others: ctx.dll().objects.kinds().into_iter().any(|kind| {
+                matches!(kind, Kind::Device(Edition::Classic, _, device)
+                    if matches!(device.standing(needs::front(ctx, device.window())), Standing::Acquired { .. }))
+            }),
+        },
     }
-    Company::Alone
 }
 
 /// 装置の協調レベルに結び付いた前面の様子。
@@ -494,13 +495,15 @@ pub(crate) fn set_cooperative_level(ctx: &mut Ctx<'_, '_, Dinput8>, (this, hwnd,
 pub(crate) fn acquire(ctx: &mut Ctx<'_, '_, Dinput8>, (this,): (u32,)) -> Result<Reply, End> {
     const API: &str = "IDirectInputDevice8::Acquire";
     let events = needs::events(ctx, gear(ctx, API, this)?);
-    let (front, travel, first) = (front(ctx, API, this)?, needs::travel(ctx), !ctx.dll().acquired);
-    let (edition, company) = (edition(ctx, API, this)?, company(ctx));
-    let answer = device(ctx, API, this)?.acquire(front, events, first);
+    let (front, travel) = (front(ctx, API, this)?, needs::travel(ctx));
+    let before = before(ctx, edition(ctx, API, this)?);
+    let answer = device(ctx, API, this)?.acquire(front, events);
     if answer.result == DI_OK {
-        ctx.dll_mut().acquired = true;
+        if matches!(before, Before::Eight { .. }) {
+            ctx.dll_mut().acquired = true;
+        }
         ctx.dll_mut().objects.read_to(this, travel);
-        if let Some(error) = error_after_acquire(edition, company, answer.clears_error) {
+        if let Some(error) = error_after_acquire(before, answer.foreground) {
             ctx.set_last_error(error)?;
         }
     }
