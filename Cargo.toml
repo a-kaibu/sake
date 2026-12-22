@@ -61,7 +61,9 @@ md-5 = { version = "0.10", default-features = false }
 # baseline コンパイラの Wasm の符号化と、試験での検証・実行。
 wasm-encoder = { version = "0.263", default-features = false }
 wasmparser = { version = "0.263", default-features = false, features = ["std", "validate", "features", "simd"] }
-wasmi = { version = "2.0", features = ["simd"] }
+# 命令の回し方は輪 (portable-dispatch) に決める。既定は、最適化すると命令ごとの関数が次の関数へ末尾で飛ぶ形になり、LLVM が飛びに
+# 直せなかった所 (LTO を切った CI のビルドなど) で命令ごとにスタックが伸びて、あふれる。
+wasmi = { version = "2.0", features = ["simd", "portable-dispatch"] }
 proptest = { version = "1.5", default-features = false, features = ["std"] }
 # sake-cpu の解読器と独立した x86 の解読器 (試験だけ): 受け付ける命令と長さを突き合わせる。
 iced-x86 = { version = "1", default-features = false, features = ["std", "decoder", "instr_info"] }
@@ -190,8 +192,21 @@ opt-level = 2
 opt-level = 2
 [profile.test.package.sake-wasmi]
 opt-level = 2
+# 翻訳したブロックを動かす実行器 (第三者の crate)。命令ごとに三つの crate をまたいで呼び合い、中の自己検査 (debug_assert!) も
+# 命令ごとに走る。最適化し、自己検査を外し、一つの単位で作る (LTO を切っても単位をまたぐ所を埋め込める) と、翻訳した試験が
+# 3 倍から 4 倍速い。sake の検査は外さない。
 [profile.test.package.wasmi]
 opt-level = 2
+debug-assertions = false
+codegen-units = 1
+[profile.test.package.wasmi_core]
+opt-level = 2
+debug-assertions = false
+codegen-units = 1
+[profile.test.package.wasmi_ir]
+opt-level = 2
+debug-assertions = false
+codegen-units = 1
 [profile.test.package.wasmparser]
 opt-level = 2
 [profile.test.package.wasm-encoder]

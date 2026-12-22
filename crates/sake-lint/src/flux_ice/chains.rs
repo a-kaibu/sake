@@ -161,7 +161,7 @@ fn starts_function(line: &str) -> bool {
 }
 
 /// 小文字の変数の名前か。
-fn variable(name: &str) -> bool {
+pub(super) fn variable(name: &str) -> bool {
     !name.is_empty() && name.bytes().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
 }
 

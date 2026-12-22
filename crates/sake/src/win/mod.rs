@@ -55,6 +55,7 @@ mod imm32;
 mod d3d;
 mod d3d8;
 mod d3d9;
+mod d3d12;
 mod msacm32;
 mod usp10;
 mod wtsapi32;
@@ -237,6 +238,8 @@ pub struct Windows {
     d2d1: d2d1::D2d1,
     /// D3DX 9 の状態。
     d3dx9: d3dx9::D3dx9,
+    /// Direct3D 12 の装置と根の署名の読み手。
+    d3d12: d3d12::D3d12,
     /// DirectInput のオブジェクト。
     dinput8: dinput8::Dinput8,
     /// opengl32 の状態 (描画の文脈と、スレッドごとの今の文脈)。
@@ -423,6 +426,7 @@ impl Windows {
             d3dcompiler: d3dcompiler::D3dcompiler::default(),
             d2d1: d2d1::D2d1::default(),
             d3dx9: d3dx9::D3dx9::default(),
+            d3d12: d3d12::D3d12::default(),
             dinput8: dinput8::Dinput8::default(),
             opengl32: opengl32::Opengl32::default(),
             quartz: quartz::Quartz::default(),

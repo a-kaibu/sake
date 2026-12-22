@@ -140,6 +140,7 @@ mod copies;
 mod guards;
 mod joins;
 mod loops;
+mod kept;
 mod lending;
 mod picks;
 mod slices;
@@ -380,6 +381,7 @@ fn one_file(path: &str, text: &str, fluxed: bool, report: &mut Report) {
     let lines: Vec<&str> = text.lines().collect();
     calls::check(path, text, report);
     chains::check(path, &lines, report);
+    kept::check(path, &lines, report);
     picked::check(path, &lines, report);
     loops::check(path, &lines, report);
     for (at, _) in lines.iter().enumerate().filter(|(_, line)| paired_tables(line)) {

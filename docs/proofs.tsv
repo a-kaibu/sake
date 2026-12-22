@@ -1,3 +1,4 @@
+a_position_is_a_page_and_a_place_in_it	9	全ての 64 ビットの位置
 a_right_needs_both_masks_and_reading	1	頼む権限と上限の全ての 32 ビットの値
 a_sought_place_is_never_negative	1	今の位置・大きさ・動かす量の全ての 64 ビットの値、五つの数え始め (大きさと隙間は 0 以上)。答えが整数の足し算と同じで、断るのは負か桁あふれか探す所に無いときだけ
 absent_device_names	16	9 バイトまでの全てのバイト列の名前
@@ -184,6 +185,23 @@ d3d11_usage_pairs	1	使い方・結び先・CPU の触り方の全ての 32 ビ�
 d3d11_view_dimensions	7	四つの種類・六つの次元と、全ての 32 ビットの番号
 d3d11_view_ranges	1	全ての 32 ビットの数・先頭・個数
 d3d11_viewports	7	範囲の六つの単精度の値の全て
+d3d12_classes_make_their_kinds	17	任意の二つのクラス
+d3d12_debug_kinds_answer	17	任意の IID
+d3d12_descriptor_flags_take_one_data_flag	1	全ての 32 ビットの旗
+d3d12_descriptors_round_trip	1	全ての 32 ビットの番号
+d3d12_filters_are_the_thirty_six	1	全ての 32 ビットのフィルター
+d3d12_increments_are_the_four	1	全ての 32 ビットの種類
+d3d12_interfaces_answer_with_a_face	17	8 種類と任意の IID
+d3d12_levels_are_the_six	7	全ての 32 ビットの水準
+d3d12_one_feature_is_enableable	17	任意の IID
+d3d12_only_the_device_has_device_methods	17	8 種類
+d3d12_overlap_is_symmetric	1	任意の空間・段・両端の二つの登録の範囲 (族は二つ)
+d3d12_places_follow_the_version	1	任意の三つの番地・塊の版・頼む版
+d3d12_range_flags_follow_the_kind	1	全ての 32 ビットの種類と旗
+d3d12_ranges_stay_in_the_registers	1	全ての 32 ビットの数・初めの登録・位置と、2 の 32 乗までの全ての続きの位置
+d3d12_root_flags_follow_the_masks	1	全ての 32 ビットの旗
+d3d12_sampler_words_round_trip	53	全ての 13 語と旗
+d3d12_versions_round_trip	1	全ての 32 ビットの番号
 d3d8_adapter_answers	90	任意の 32 ビットの装置の種類・形式・標本の数
 d3d8_back_counts	1	任意の数と任意の表への出し方
 d3d8_behaviors	1	任意の 32 ビットの旗

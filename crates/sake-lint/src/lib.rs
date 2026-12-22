@@ -93,6 +93,7 @@ mod oracle_tests;
 mod one_blob;
 mod path_grid;
 mod ported;
+mod root_messages;
 mod rounding;
 mod absent_dll;
 mod block_limit;
