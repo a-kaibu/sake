@@ -709,7 +709,14 @@ fn get_text_face_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, size, out): (u32, u32, u32))
 fn get_glyph_outline_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, ch, format, gm, size, buf, matrix): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetGlyphOutlineA";
     let Some((font, logical)) = memfont_of(ctx.dll(), dc) else {
-        let code = system::code_of(ch, ctx.core().code_page).ok_or(unsupported(API, Gdi32Case::UnmeasuredCharacter))?;
+        let code_page = ctx.core().code_page;
+        let charset = match sysfont_of(ctx.dll(), dc) {
+            Some((face, logical)) => system::charset(logical.charset(), face.code_page).ok_or(unsupported(API, Gdi32Case::UnmeasuredSystemFont))?,
+            None => system::dialog_charset(code_page),
+        };
+        let Some(code) = system::Spelled::of(ch, charset).code(charset) else {
+            return ctx.fail(WinError::INVALID_PARAMETER, 0);
+        };
         return glyphform::answered(ctx, API, code, glyphform::Asked { dc, format, metrics: gm, size, buffer: buf, matrix });
     };
     if format != 1 {

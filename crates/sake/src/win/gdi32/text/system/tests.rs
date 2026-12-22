@@ -55,11 +55,13 @@ fn the_pgothic_dialog_font_has_measured_base_units() {
 #[test]
 fn the_linked_middle_dot_is_refused() {
     let gdi = gdi();
-    let own = |face: usize, code| super::draws_own_glyph(&gdi.system[0].faces[face], code);
-    // 等幅の MS Gothic (面 0) の半角の中点だけ。隣の字と、幅の変わる MS PGothic (面 2) は自分のグリフを描く。
-    assert!(!own(0, 0xFF65));
-    assert!(own(0, 0xFF64) && own(0, 0xFF66) && own(0, 0x30FB));
-    assert!(own(2, 0xFF65));
+    let own = |face: usize, code, code_page| super::draws_own_glyph(&gdi.system[0].faces[face], code, code_page);
+    // 等幅の MS Gothic (面 0) はどちらでも、幅の変わる MS PGothic (面 2) は 932 でだけ別のフォントの字になる。隣の字と全角の中点は自分のグリフ。
+    assert!(!own(0, 0xFF65, CodePage::Japanese) && !own(0, 0xFF65, CodePage::Western));
+    assert!(!own(2, 0xFF65, CodePage::Japanese) && own(2, 0xFF65, CodePage::Western));
+    for code in [0xFF64, 0xFF66, 0x30FB] {
+        assert!(own(0, code, CodePage::Japanese) && own(2, code, CodePage::Japanese) && own(0, code, CodePage::Western));
+    }
 }
 
 #[test]

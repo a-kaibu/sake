@@ -5,6 +5,7 @@
 
 pub mod exports;
 pub mod linux;
+pub mod mac;
 pub mod synth;
 mod fonts;
 
@@ -47,6 +48,7 @@ pub const JAPANESE_GOLDENS: &[(&str, JapaneseGolden)] = &[
     ("fontsubst", JapaneseGolden(include_bytes!("../../../guest/fontsubst.ja-golden"))),
     ("fontw", JapaneseGolden(include_bytes!("../../../guest/fontw.ja-golden"))),
     ("glyphbold", JapaneseGolden(include_bytes!("../../../guest/glyphbold.ja-golden"))),
+    ("glyphchar", JapaneseGolden(include_bytes!("../../../guest/glyphchar.ja-golden"))),
     ("glyphdense", JapaneseGolden(include_bytes!("../../../guest/glyphdense.ja-golden"))),
     ("glyphsizes", JapaneseGolden(include_bytes!("../../../guest/glyphsizes.ja-golden"))),
     ("imestatus", JapaneseGolden(include_bytes!("../../../guest/imestatus.ja-golden"))),
@@ -61,6 +63,7 @@ pub const JAPANESE_GOLDENS: &[(&str, JapaneseGolden)] = &[
     ("oemchar", JapaneseGolden(include_bytes!("../../../guest/oemchar.ja-golden"))),
     ("outlinetm", JapaneseGolden(include_bytes!("../../../guest/outlinetm.ja-golden"))),
     ("pathgrid", JapaneseGolden(include_bytes!("../../../guest/pathgrid.ja-golden"))),
+    ("printfset", JapaneseGolden(include_bytes!("../../../guest/printfset.ja-golden"))),
     ("shlmisc", JapaneseGolden(include_bytes!("../../../guest/shlmisc.ja-golden"))),
     ("sortkeyja", JapaneseGolden(include_bytes!("../../../guest/sortkeyja.ja-golden"))),
     ("strfirsta", JapaneseGolden(include_bytes!("../../../guest/strfirsta.ja-golden"))),

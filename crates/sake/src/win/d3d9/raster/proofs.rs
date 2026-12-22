@@ -1,17 +1,13 @@
 //! 画素の丸めの Kani の証明。
 
-/// 端数の無い画素の丸めは、32 ビットのどの分子でも最も近い整数で、255 で止まる。分母が奇数なので、ちょうど半分は無い。
+/// 端数の無い画素の丸めは、二つの 8 ビットの積の和になりうるどの分子でも最も近い整数。分母が奇数なので、ちょうど半分は無い。
 #[kani::proof]
 #[kani::unwind(1)]
 fn d3d9_whole_rounding() {
-    let part: u32 = kani::any();
-    let made = u64::from(super::whole::nearest(part));
-    let (part, whole) = (u64::from(part), 255 * 255);
-    if made < 255 {
-        assert!(2 * part.abs_diff(made * whole) < whole);
-    } else {
-        assert!(2 * part + whole > 2 * 255 * whole);
-    }
+    let part: u16 = kani::any();
+    kani::assume(part <= 255 * 255);
+    let made = u32::from(super::whole::nearest(part));
+    assert!(2 * u32::from(part).abs_diff(made * 255) < 255);
 }
 
 /// アルファのある面の混ぜは、どの二つの値でも、透けない色なら元の色、透明な色なら先の色のまま。

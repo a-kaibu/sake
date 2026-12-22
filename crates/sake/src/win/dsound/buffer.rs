@@ -152,7 +152,7 @@ pub(super) fn get_caps(ctx: &mut Ctx<'_, '_, Dsound>, (this, caps): (u32, u32)) 
     let mut bytes = [0u8; 20];
     bytes[0..4].copy_from_slice(&20u32.to_le_bytes());
     bytes[4..8].copy_from_slice(&caps_flags(buffer.flags).to_le_bytes());
-    bytes[8..12].copy_from_slice(&buffer.bytes.to_le_bytes());
+    bytes[8..12].copy_from_slice(&buffer.bytes.get().to_le_bytes());
     dwrite(ctx, API, caps, &bytes)?;
     Ok(Reply::Return(DS_OK))
 }
@@ -171,10 +171,10 @@ pub(super) fn get_caps(ctx: &mut Ctx<'_, '_, Dsound>, (this, caps): (u32, u32)) 
 pub(super) fn get_current_position(ctx: &mut Ctx<'_, '_, Dsound>, (this, play, write): (u32, u32, u32)) -> Result<Reply, End> {
     let now = ctx.now();
     let buffer = buffer(ctx, API, this)?;
-    let pos = buffer.position(now);
+    let pos = buffer.seen_position(now);
     let spare = u32::try_from(buffer.bytes_per_second() / 100).unwrap_or(u32::MAX);
     let write_pos = if buffer.is_playing(now) {
-        pos.saturating_add(spare).checked_rem(buffer.bytes.max(1)).unwrap_or(0)
+        pos.saturating_add(spare).checked_rem(buffer.bytes.get().max(1)).unwrap_or(0)
     } else {
         pos
     };
@@ -491,7 +491,7 @@ fn lock_primary(ctx: &mut Ctx<'_, '_, Dsound>, device: u32, targets: [u32; 4], f
 pub(super) fn lock_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, offset, bytes, p1, b1, p2, b2, flags): (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     let now = ctx.now();
     let locked = buffer(ctx, API, this)?;
-    let (size, primary, memory, playing) = (locked.bytes, locked.primary, locked.memory, locked.is_playing(now));
+    let (size, primary, memory, playing) = (locked.bytes.get(), locked.primary, locked.memory, locked.is_playing(now));
     let targets = [p1, b1, p2, b2];
     if let Some(device) = primary {
         return lock_primary(ctx, device, targets, flags);
@@ -604,8 +604,8 @@ pub(super) fn play(ctx: &mut Ctx<'_, '_, Dsound>, (this, reserved, _priority, fl
         if looping == buffer.is_looping() {
             return Ok(Reply::Return(DS_OK));
         }
-        buffer.pos = buffer.position(now);
-    } else if buffer.playing.is_some() || buffer.pos == buffer.bytes {
+        buffer.pos = buffer.seen_position(now);
+    } else if buffer.playing.is_some() {
         buffer.pos = 0;
     }
     buffer.notify_cursor = buffer.pos;
@@ -643,7 +643,7 @@ pub(super) fn stop(ctx: &mut Ctx<'_, '_, Dsound>, (this,): (u32,)) -> Result<Rep
         was_playing = buffer.is_playing(now);
         playback::close(buffer, env, target);
         if buffer.playing.is_some() {
-            buffer.pos = buffer.position(now);
+            buffer.pos = buffer.seen_position(now);
             buffer.playing = None;
         }
     }
@@ -658,7 +658,7 @@ pub(super) fn stop(ctx: &mut Ctx<'_, '_, Dsound>, (this,): (u32,)) -> Result<Rep
 ///
 /// # 契約
 /// - 拒む: バッファでない DirectSound のオブジェクトなら `End`
-/// - 後: 範囲の内なら位置を据えて DS_OK、外は E_INVALIDARG @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
+/// - 後: 範囲の内なら位置を含むフレームの頭に据えて DS_OK、長さ以上は E_INVALIDARG @test(sake::dsound dsound::the_dsound_scenario_matches_windows) @test(sake::guests dsodd::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 位置を変えた後で通知のスレッドの合図に失敗することがある
 ///
@@ -667,12 +667,11 @@ pub(super) fn stop(ctx: &mut Ctx<'_, '_, Dsound>, (this,): (u32,)) -> Result<Rep
 pub(super) fn set_current_position(ctx: &mut Ctx<'_, '_, Dsound>, (this, pos): (u32, u32)) -> Result<Reply, End> {
     let now = ctx.now();
     let target = super::api::resolve_buffer(ctx, API, this)?;
-    {
-        let buffer = buffer_mut(ctx, API, this)?;
-        if pos > buffer.bytes {
-            return Ok(Reply::Return(E_INVALIDARG));
-        }
+    let asked = buffer(ctx, API, this)?;
+    if pos >= asked.bytes.get() {
+        return Ok(Reply::Return(E_INVALIDARG));
     }
+    let pos = super::frame::start(pos, asked.align);
     sync_playback(ctx, target)?;
     let before = buffer(ctx, API, target)?.position(now);
     {
