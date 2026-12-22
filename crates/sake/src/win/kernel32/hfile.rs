@@ -64,6 +64,28 @@ const fn open_mode(mode: u32) -> (u32, u32) {
     (access, share)
 }
 
+/// `_lcreat` の属性 `attributes` の、CreateFileA に渡す値。
+///
+/// # 契約
+/// - 拒む: 測っていない属性があれば `None`
+/// - 後: MS-DOS のラベルのビットだけを落とした値 @kani(hfile_created_attributes) @test(sake::guests lfile::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 属性はどの値でも (ビットを見るだけ)
+#[flux_rs::spec(fn(u32) -> Option<u32>)]
+const fn created_attributes(attributes: u32) -> Option<u32> {
+    if attributes & !CREATE_ATTRIBUTES == 0 { Some(attributes & !VOLUME_LABEL) } else { None }
+}
+
+/// CloseHandle の答え `closed` の、`_lclose` の答え。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: FALSE は HFILE_ERROR、他は 0 @kani(hfile_closed) @test(sake::guests lfile::the_default_host_matches_windows)
+#[flux_rs::spec(fn(u32) -> u32{v: v == 0 || v == 0xFFFF_FFFF})]
+const fn closed(closed: u32) -> u32 {
+    if closed == FALSE { HFILE_ERROR } else { 0 }
+}
+
 /// 在るファイルを開く。
 ///
 /// # 契約
@@ -91,10 +113,8 @@ fn lopen(ctx: &mut Ctx<'_, '_, Kernel32>, (name, mode): (u32, u32)) -> Result<Re
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
 fn lcreat(ctx: &mut Ctx<'_, '_, Kernel32>, (name, attributes): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "_lcreat";
-    if attributes & !CREATE_ATTRIBUTES != 0 {
-        return Err(unsupported(API, Kernel32Case::OtherFileAttributes));
-    }
-    create_file(ctx, API, Chars::Ansi, [name, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, CREATE_ALWAYS, attributes & !VOLUME_LABEL, 0])
+    let attributes = created_attributes(attributes).ok_or(unsupported(API, Kernel32Case::OtherFileAttributes))?;
+    create_file(ctx, API, Chars::Ansi, [name, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, CREATE_ALWAYS, attributes, 0])
 }
 
 /// 開いたファイルを閉じる。
@@ -109,8 +129,7 @@ fn lcreat(ctx: &mut Ctx<'_, '_, Kernel32>, (name, attributes): (u32, u32)) -> Re
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn lclose(ctx: &mut Ctx<'_, '_, Kernel32>, args: (u32,)) -> Result<Reply, End> {
     Ok(match close_handle(ctx, args)? {
-        Reply::Return(FALSE) => Reply::Return(HFILE_ERROR),
-        Reply::Return(_) => Reply::Return(0),
+        Reply::Return(value) => Reply::Return(closed(value)),
         reply => reply,
     })
 }

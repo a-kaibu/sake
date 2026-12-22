@@ -93,7 +93,8 @@ directory_name_answer	1	directory_answer の全 u32 の名前の長さと大き�
 directory_security_fields	1	descriptor_field・plain_descriptor: 全ての u32 の番地と 4 バイト
 division_brackets_the_quotient	1	床と天井への除算 (win/division.rs)。0 でない全ての i8 の除数と全ての i8 の値 (最小値 ÷ -1 を除く)。i32・i64・i128 は同じマクロの本体 (試験 floor_and_ceil_bracket_the_quotient が確かめる)
 drive_masks	4	任意の英大文字のドライブ
-drive_spellings	9	7 単位までの全ての UTF-16 の名前
+drive_names	9	7 単位までの全ての UTF-16 の名前
+drive_root_forms	1	名前の指すもの 9 通りと終わり方と、空きの問い合わせの 2 つの形
 drive_strings_answers	1	任意の 32 ビットの大きさ
 dsound_algorithm_verdicts	1	verdict: 二つの版、DSBCAPS_CTRL3D の有無、算法の四種類の全ての組
 dsound_buffer8	1	版 2 通り・一次か否か 2 通り
@@ -207,6 +208,8 @@ gdiplus_tokens_differ	1	GdiplusStartup が渡す印の番号の、渡した数�
 given_spin_bits	1	given_spin の全 u32。下位 24 ビットと 0 のときの既定値。
 heap_block_rules	1	Capacity::of の全 u32 の要求と accepted_flags の全 u32 の旗。8 の倍数への切り上げと 32 ビットを超える要求、受け付ける旗。
 heap_set_information_steps	1	information_step の全 u32 の種類・置き場・長さと compatibility_answer の全 u32 の値。
+hfile_closed	1	任意の 32 ビットの CloseHandle の答え
+hfile_created_attributes	1	任意の 32 ビットの属性
 hfile_open_modes	1	任意の 32 ビットの開き方
 high_products_are_floors	1	全ての 16 ビットの二つの値
 host_resize_has_no_continuation	1	u64 の全てのファイル・長さ・済んだ量
@@ -530,7 +533,6 @@ view_reprotects_follow_the_measured_table	8	見え方のページの VirtualProt
 view_spans_follow_the_measured_table	2	写像の大きさ・位置・大きさの全ての 32 ビットの値
 volume_information_rooms	1	入れ物の有無と任意の 32 ビットの大きさと長さ
 volume_information_writes	1	ラベルとファイルシステムの入れ物の 3 通りずつと、A 版と W 版
-volume_names_answer	1	名前の指すもの 9 通りと終わり方と、空きの問い合わせの 2 つの形
 volume_values_are_consistent	1	任意の 32 ビットのクラスタの数
 wait_alertable_without_apcs	1	全ての BOOL
 wait_counts_one_to_sixty_four	1	countable: 全ての 32 ビットの数

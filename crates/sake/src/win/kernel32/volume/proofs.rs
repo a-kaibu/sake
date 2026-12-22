@@ -48,7 +48,7 @@ fn any_place() -> Place {
 /// 答えない。固定のドライブと答えるのは区切りで終わる名前だけ。
 #[kani::proof]
 #[kani::unwind(1)]
-fn volume_names_answer() {
+fn drive_root_forms() {
     let place = any_place();
     let present = matches!(place.target, Target::Root | Target::File | Target::Directory);
     let (kind, note) = drive_type(place);
@@ -80,7 +80,7 @@ fn for_form(place: Place, form: Form) {
 /// 終わり方は最後の単位と同じ。
 #[kani::proof]
 #[kani::unwind(9)]
-fn drive_spellings() {
+fn drive_names() {
     let units: [u16; 7] = kani::any();
     let len: usize = kani::any();
     kani::assume(len <= 7);

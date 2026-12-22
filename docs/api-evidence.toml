@@ -1010,13 +1010,13 @@ kani = "sort_order_follows_primary_weights"
 domain = "主の重みだけの一文字がキーに足すものは主の重みだけで違い、大文字は小文字と同じ主の重み。キーの比べ方は guest/sortkey.c の縦断試験。"
 
 [[check]]
-apis = ["kernel32!CopyFileA", "kernel32!MoveFileExA"]
+apis = ["kernel32!CopyFileA", "kernel32!CopyFileW", "kernel32!MoveFileExA", "kernel32!MoveFileExW"]
 clauses = []
 kani = "copied_marks"
 domain = "任意の 32 ビットの元と先の属性の値と立つ所"
 
 [[check]]
-apis = ["kernel32!CopyFileA"]
+apis = ["kernel32!CopyFileA", "kernel32!CopyFileW"]
 clauses = []
 kani = "copy_errors"
 domain = "写すときの全ての記憶域の失敗"
@@ -1255,13 +1255,13 @@ domain = "GetCommandLineW の UTF-16 のコマンド行を作る append_wide の
 [[check]]
 apis = ["kernel32!GetDiskFreeSpaceA", "kernel32!GetDiskFreeSpaceExA", "kernel32!GetDiskFreeSpaceExW", "kernel32!GetDiskFreeSpaceW", "kernel32!GetDriveTypeA", "kernel32!GetDriveTypeW", "kernel32!GetVolumeInformationA", "kernel32!GetVolumeInformationW"]
 clauses = []
-kani = "drive_spellings"
+kani = "drive_names"
 domain = "7 単位までの全ての UTF-16 の名前"
 
 [[check]]
 apis = ["kernel32!GetDiskFreeSpaceA", "kernel32!GetDiskFreeSpaceExA", "kernel32!GetDiskFreeSpaceExW", "kernel32!GetDiskFreeSpaceW", "kernel32!GetDriveTypeA", "kernel32!GetDriveTypeW", "kernel32!GetVolumeInformationA", "kernel32!GetVolumeInformationW"]
 clauses = []
-kani = "volume_names_answer"
+kani = "drive_root_forms"
 domain = "名前の指すもの 9 通りと終わり方"
 
 [[check]]
@@ -1431,7 +1431,7 @@ kani = "default_locale_of_code_page"
 domain = "GetSystemDefaultLCID と GetUserDefaultLangID の既定の地域 (両方のコードページの設定)。Windows との照合は guest/lcdump.c の縦断試験。"
 
 [[check]]
-apis = ["kernel32!GetSystemDirectoryA", "kernel32!GetSystemWow64DirectoryA", "kernel32!GetTempPathA"]
+apis = ["kernel32!GetSystemDirectoryA", "kernel32!GetSystemDirectoryW", "kernel32!GetSystemWindowsDirectoryA", "kernel32!GetSystemWindowsDirectoryW", "kernel32!GetSystemWow64DirectoryA", "kernel32!GetSystemWow64DirectoryW", "kernel32!GetTempPathA", "kernel32!GetWindowsDirectoryW"]
 clauses = []
 kani = "directory_name_answer"
 domain = "GetSystemDirectoryA などの書くか・返す値の決め方 directory_answer の全 u32 入力。ゲストのメモリへの書き込みと名前そのものは guest/windir.c の縦断試験。"
@@ -1657,13 +1657,13 @@ test = "sake win::kernel32::mapping::tests::view_spans_match_the_golden"
 domain = "写像の大きさ・位置・大きさの全ての 32 ビットの値。位置の上の語を除く"
 
 [[check]]
-apis = ["kernel32!MoveFileA", "kernel32!MoveFileExA"]
+apis = ["kernel32!MoveFileA", "kernel32!MoveFileExA", "kernel32!MoveFileExW", "kernel32!MoveFileW"]
 clauses = []
 kani = "move_errors"
 domain = "移すときの全ての記憶域の失敗"
 
 [[check]]
-apis = ["kernel32!MoveFileExA"]
+apis = ["kernel32!MoveFileExA", "kernel32!MoveFileExW"]
 clauses = []
 kani = "move_flags_replace"
 domain = "MoveFileExA の旗の全ての 32 ビットの値。名前と記憶域を除く"
@@ -1750,7 +1750,7 @@ kani = "set_attributes_by_kind"
 domain = "任意の 32 ビットの属性の値とファイル・ディレクトリ"
 
 [[check]]
-apis = ["kernel32!SetFilePointerEx", "kernel32!SetFilePointer"]
+apis = ["kernel32!SetFilePointer", "kernel32!SetFilePointerEx", "kernel32!_llseek"]
 clauses = []
 kani = "seek_moves_within_signed_positions"
 domain = "動かした後の位置"
@@ -1879,6 +1879,18 @@ apis = ["kernel32!WideCharToMultiByte"]
 clauses = []
 kani = "codepage_utf8_encode_is_measured"
 domain = "UTF-8 の書き方"
+
+[[check]]
+apis = ["kernel32!_lclose"]
+clauses = []
+kani = "hfile_closed"
+domain = "任意の 32 ビットの CloseHandle の答え"
+
+[[check]]
+apis = ["kernel32!_lcreat"]
+clauses = []
+kani = "hfile_created_attributes"
+domain = "任意の 32 ビットの属性"
 
 [[check]]
 apis = ["kernel32!_lopen"]

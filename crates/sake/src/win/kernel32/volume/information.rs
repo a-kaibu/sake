@@ -84,7 +84,7 @@ pub(super) const fn writes(chars: Chars, label: Room, system: Room) -> Written {
 ///
 /// # 契約
 /// - 拒む: なし
-/// - 後: 根の形か区切りで終わる名前で C: の根を指せば `None`。空の名前・C: でないドライブ・途中の無い名前は ERROR_PATH_NOT_FOUND、区切りで終わらない名前と使えない名前は ERROR_INVALID_NAME、根でないディレクトリは ERROR_DIR_NOT_ROOT、ファイルは ERROR_DIRECTORY、無い名前は ERROR_FILE_NOT_FOUND @kani(volume_names_answer) @test(sake::guests volinfo::the_default_host_matches_windows)
+/// - 後: 根の形か区切りで終わる名前で C: の根を指せば `None`。空の名前・C: でないドライブ・途中の無い名前は ERROR_PATH_NOT_FOUND、区切りで終わらない名前と使えない名前は ERROR_INVALID_NAME、根でないディレクトリは ERROR_DIR_NOT_ROOT、ファイルは ERROR_DIRECTORY、無い名前は ERROR_FILE_NOT_FOUND @kani(drive_root_forms) @test(sake::guests volinfo::the_default_host_matches_windows)
 #[flux_rs::spec(fn(Place) -> Option<WinError>)]
 pub(super) const fn refusal(place: Place) -> Option<WinError> {
     match (place.closed, place.target) {

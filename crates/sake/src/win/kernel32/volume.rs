@@ -76,7 +76,7 @@ enum Form {
 ///
 /// # 契約
 /// - 拒む: なし
-/// - 後: ドライブの根と在るディレクトリ (区切りで終わらなくてもよい) は `None`。空の名前・C: でないドライブ・途中の無い名前は ERROR_PATH_NOT_FOUND、`\\?\C:` は ERROR_INVALID_FUNCTION、使えない名前は ERROR_INVALID_NAME、ファイルは ERROR_DIRECTORY、無いディレクトリは `form` が `Clusters` なら ERROR_FILE_NOT_FOUND で `Bytes` なら ERROR_PATH_NOT_FOUND @kani(volume_names_answer) @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests volinfo::the_default_host_matches_windows)
+/// - 後: ドライブの根と在るディレクトリ (区切りで終わらなくてもよい) は `None`。空の名前・C: でないドライブ・途中の無い名前は ERROR_PATH_NOT_FOUND、`\\?\C:` は ERROR_INVALID_FUNCTION、使えない名前は ERROR_INVALID_NAME、ファイルは ERROR_DIRECTORY、無いディレクトリは `form` が `Clusters` なら ERROR_FILE_NOT_FOUND で `Bytes` なら ERROR_PATH_NOT_FOUND @kani(drive_root_forms) @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests volinfo::the_default_host_matches_windows)
 #[flux_rs::spec(fn(Place, Form) -> Option<WinError>)]
 const fn free_refusal(place: Place, form: Form) -> Option<WinError> {
     match (place.target, form) {
@@ -94,7 +94,7 @@ const fn free_refusal(place: Place, form: Form) -> Option<WinError> {
 ///
 /// # 契約
 /// - 拒む: なし
-/// - 後: 空の名前と `\\?\C:` は偽、他は真 @kani(volume_names_answer) @test(sake::guests volinfo::the_default_host_matches_windows)
+/// - 後: 空の名前と `\\?\C:` は偽、他は真 @kani(drive_root_forms) @test(sake::guests volinfo::the_default_host_matches_windows)
 #[flux_rs::spec(fn(Place) -> bool)]
 const fn clears_bytes(place: Place) -> bool {
     match place.target {
