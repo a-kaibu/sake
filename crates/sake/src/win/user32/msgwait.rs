@@ -36,7 +36,8 @@ pub static APIS: [Api; 2] = [
 /// 名前 (拒むとき)。
 const API: &str = "MsgWaitForMultipleObjects";
 
-/// 測った待つ種類 (guest/msgwait.golden。0xFF は Inno Setup の起動役の待つ種類で ff.*)。
+/// 測った待つ種類 (guest/msgwait.golden。0xFF は Inno Setup の起動役の待つ種類で ff.*。QS_SENDMESSAGE の二つは DirectShow の部品の待つ種類で
+/// guest/sendwait.golden)。
 const MEASURED_MASKS: [u32; 6] = [QS_ALLINPUT, QS_KEY, QS_POSTMESSAGE, QS_INNO, QS_SENDMESSAGE, QS_SENDMESSAGE | QS_POSTMESSAGE];
 
 /// Inno Setup の起動役の待つ種類 (QS_ALLINPUT から QS_ALLPOSTMESSAGE と QS_RAWINPUT を除いたもの)。
@@ -102,7 +103,7 @@ pub struct MsgWait {
 /// 待つ種類 `mask` が測ったものか。
 ///
 /// # 契約
-/// - 後: QS_ALLINPUT・QS_KEY・QS_POSTMESSAGE・0xFF なら真 @kani(user_msgwait_masks)
+/// - 後: QS_ALLINPUT・QS_KEY・QS_POSTMESSAGE・0xFF・QS_SENDMESSAGE・QS_SENDMESSAGE と QS_POSTMESSAGE なら真 @kani(user_msgwait_masks)
 ///
 /// 篩型で絞らない: 種類はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(u32) -> bool)]

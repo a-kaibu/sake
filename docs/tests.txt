@@ -185,6 +185,15 @@ sake win::quartz::playback::tests::a_playback_follows_the_measured_steps
 sake win::quartz::score::tests::broken_files_are_refused
 sake win::quartz::score::tests::lengths_follow_the_measured_rules
 sake win::quartz::score::tests::tempo_changes_add_up
+sake win::quartz::stream::tests::a_lone_end_code_does_not_end_the_pictures
+sake win::quartz::stream::tests::a_stream_in_pieces_gives_every_picture_and_sample
+sake win::quartz::stream::tests::bit_rates_are_the_measured_ones
+sake win::quartz::stream::tests::facts_are_ready_when_both_headers_are
+sake win::quartz::stream::tests::reading_goes_on_while_any_side_is_hungry
+sake win::quartz::stream::tests::the_length_is_the_measured_one
+sake win::quartz::stream::tests::the_sound_waits_for_its_time
+sake win::quartz::stream::tests::times_are_the_measured_ones
+sake win::quartz::stream::tests::what_windows_was_not_asked_is_refused
 sake win::real::tests::double_arithmetic_matches_the_host
 sake win::real::tests::huge_angles_come_into_range
 sake win::real::tests::real_arithmetic_matches_the_cpu
@@ -1535,6 +1544,7 @@ sake::guests drawtext::any_working_host_matches_windows
 sake::guests drawtext::the_default_host_matches_windows
 sake::guests drivestr::any_working_host_matches_windows
 sake::guests drivestr::the_default_host_matches_windows
+sake::guests dsalloc_matches_japanese_windows
 sake::guests dsdesc7::any_working_host_matches_windows
 sake::guests dsdesc7::the_default_host_matches_windows
 sake::guests dsdesc::any_working_host_matches_windows
@@ -1545,6 +1555,7 @@ sake::guests dsguid::any_working_host_matches_windows
 sake::guests dsguid::the_default_host_matches_windows
 sake::guests dslock::any_working_host_matches_windows
 sake::guests dslock::the_default_host_matches_windows
+sake::guests dsmovie_matches_japanese_windows
 sake::guests dsodd::any_working_host_matches_windows
 sake::guests dsodd::the_default_host_matches_windows
 sake::guests dsound8::any_working_host_matches_windows
@@ -1555,8 +1566,10 @@ sake::guests dsoundord::any_working_host_matches_windows
 sake::guests dsoundord::the_default_host_matches_windows
 sake::guests dsoundseven::any_working_host_matches_windows
 sake::guests dsoundseven::the_default_host_matches_windows
+sake::guests dspins_matches_japanese_windows
 sake::guests dsprimary::any_working_host_matches_windows
 sake::guests dsprimary::the_default_host_matches_windows
+sake::guests dstimes_matches_japanese_windows
 sake::guests dwfactory::any_working_host_matches_windows
 sake::guests dwfactory::the_default_host_matches_windows
 sake::guests dwfirst::any_working_host_matches_windows
@@ -2276,6 +2289,8 @@ sake::guests semaphore::any_working_host_matches_windows
 sake::guests semaphore::the_default_host_matches_windows
 sake::guests semname::any_working_host_matches_windows
 sake::guests semname::the_default_host_matches_windows
+sake::guests sendwait::any_working_host_matches_windows
+sake::guests sendwait::the_default_host_matches_windows
 sake::guests setcurdef::any_working_host_matches_windows
 sake::guests setcurdef::the_default_host_matches_windows
 sake::guests setend::any_working_host_matches_windows
@@ -2417,6 +2432,8 @@ sake::guests sysmenuvis::any_working_host_matches_windows
 sake::guests sysmenuvis::the_default_host_matches_windows
 sake::guests sysmisc::any_working_host_matches_windows
 sake::guests sysmisc::the_default_host_matches_windows
+sake::guests takeerr::any_working_host_matches_windows
+sake::guests takeerr::the_default_host_matches_windows
 sake::guests tangent::any_working_host_matches_windows
 sake::guests tangent::the_default_host_matches_windows
 sake::guests temppath::any_working_host_matches_windows
@@ -2612,6 +2629,10 @@ sake::moduleowner measured_owner_results_match_windows
 sake::mpegdec a_stream_decodes_to_the_measured_pictures
 sake::mpegdec broken_streams_are_refused_without_panicking
 sake::mpegdec frames_decode_to_the_measured_samples
+sake::mpegdec pictures_carry_the_times_of_their_packets
+sake::mpegdec pieces_decode_to_the_same_pictures
+sake::mpegdec pieces_decode_to_the_same_samples
+sake::mpegdec the_sound_ends_after_its_last_frame
 sake::muldiv muldiv::rounds_half_away_from_zero_without_int_min
 sake::nls nls::the_default_code_page_is_japanese
 sake::nls nls::the_japanese_messages_match_japanese_windows

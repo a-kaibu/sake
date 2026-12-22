@@ -4442,3 +4442,33 @@ name = "waitaddr"
 about = "番地の値を待つ関数 (WaitOnAddress・WakeByAddressSingle・WakeByAddressAll) の縦断シナリオのゲスト (`guest/waitaddr.c`)。"
 golden = true
 safeseh = false
+
+[[guest]]
+name = "dsalloc"
+about = "DirectShow のメモリの割り当て役 (CLSID_MemoryAllocator) の決まり・標本の時刻と印・待ちと、RenderFile のいろいろな名前の答えのゲスト (`guest/dsalloc.c`、体験版 47d8)。日本語版 Windows 実機 (932) と比べる。"
+exit = 42
+
+[[guest]]
+name = "dsmovie"
+about = "自作の読み手と描き手をフィルタグラフへ足して MPEG-1 の動画を流すゲスト (`guest/dsmovie.c`、体験版 47d8)。つなぐ順・型・標本・知らせ・止めた後を日本語版 Windows 実機 (932) と比べる。"
+exit = 42
+
+[[guest]]
+name = "dspins"
+about = "動画の分け手と復号器のつなぎ口の、つなぐ前と後の答えのゲスト (`guest/dspins.c`、体験版 47d8)。日本語版 Windows 実機 (932) と比べる。"
+exit = 42
+
+[[guest]]
+name = "dstimes"
+about = "形の違う MPEG-1 の動画の長さ・絵の時刻・読む順のゲスト (`guest/dstimes.c`、体験版 47d8)。日本語版 Windows 実機 (932) と比べる。"
+exit = 42
+
+[[guest]]
+name = "sendwait"
+about = "MsgWaitForMultipleObjects の QS_SENDMESSAGE の待ち・GetQueueStatus・PostThreadMessageA のゲスト (`guest/sendwait.c`)。DirectShow の部品 (体験版 47d8) が別のスレッドを待つ間に、送られたメッセージだけを渡す手順。"
+golden = true
+
+[[guest]]
+name = "takeerr"
+about = "投函したメッセージを取り出したときの最後のエラーのゲスト (`guest/takeerr.c`、体験版 47d8)。登録したメッセージを取り除いたときだけ 0 になる。"
+golden = true

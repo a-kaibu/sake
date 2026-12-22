@@ -907,3 +907,9 @@ module = "kernelbase"
 name = "WakeByAddressAll"
 contract = "同じ番地で待つ全てのスレッドを、待つ大きさに関わらず起こす。隣の番地で待つスレッドは起こさない。番地に触れない。最後のエラーは変えない。"
 verified = ["waitaddr.golden: wake.all.nobody, wake.all.null, all.a, all.b, all.c, near.none, near.byte1.order, near.byte4.order"]
+
+[[function]]
+module = "quartz"
+name = "CreateObject"
+contract = "sake の ole32 の CoCreateInstance だけが呼ぶ。フィルタグラフ (CLSID_FilterGraph) かメモリの割り当て役 (CLSID_MemoryAllocator) を作り、頼まれた IID のポインタを書く。答えない IID は E_NOINTERFACE で、出力先は NULL。Windows の quartz.dll には無い関数。"
+verified = ["dsalloc.ja-golden: (全ての行)", "dsmovie.ja-golden: (全ての行)", "dspins.ja-golden: (全ての行)", "dstimes.ja-golden: (全ての行)", "comgraph.golden: (全ての行)"]

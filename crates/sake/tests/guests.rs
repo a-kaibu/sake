@@ -100,6 +100,30 @@ fn dxfont_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("dxfont"), Ok(()));
 }
 
+/// `guest/dsalloc.c` (DirectShow のメモリの割り当て役と、RenderFile の名前) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dsalloc_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dsalloc"), Ok(()));
+}
+
+/// `guest/dsmovie.c` (自作の描き手で MPEG-1 の動画を流すフィルタグラフ) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dsmovie_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dsmovie"), Ok(()));
+}
+
+/// `guest/dspins.c` (動画の分け手と復号器のつなぎ口) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dspins_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dspins"), Ok(()));
+}
+
+/// `guest/dstimes.c` (動画の長さと絵の時刻) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dstimes_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dstimes"), Ok(()));
+}
+
 /// `guest/fontfam.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
 #[test]
 fn fontfam_matches_japanese_windows() {

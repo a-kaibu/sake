@@ -19,7 +19,7 @@ fn examined(data: &[u8]) -> Result<(Stream, Facts), Unplayable> {
         stream.end()?;
     }
     let tail = stream.facts()?.map_or(0, |facts| facts.tail);
-    let from = data.len().saturating_sub(usize::try_from(tail).unwrap_or(0));
+    let from = data.len().saturating_sub(usize::try_from(tail).map_err(|_| Unplayable::Shape)?);
     for part in data.get(from..).unwrap_or_default().chunks(PART) {
         stream.tail(part)?;
     }

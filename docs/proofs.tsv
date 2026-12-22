@@ -803,7 +803,7 @@ user_monitor_overlap	1	任意の i32 の点・矩形と仮想の単一画面 102
 user_mouse_aim	1	任意の二つのハンドルの有無と値、ボタン
 user_move_flags	1	全ての真偽
 user_move_window_case	1	u32 の全ての様式
-user_msgwait_masks	5	任意の待つ種類
+user_msgwait_masks	7	任意の待つ種類
 user_nc_destroy_target	1	任意の番号
 user_next_atom	1	0 と 0xC000 以上の任意の 16 ビットの覚えた値
 user_offscreen_shape	1	任意の 32 ビットの後ろの窓と旗
@@ -822,6 +822,7 @@ user_popup_default_placement	5	全ての位置と大きさの 4 語
 user_popup_frame	1	u32 の全ての様式と拡張の様式
 user_posting	1	任意の番号・wParam・lParam・宛先と二つの設定・二つの文字種
 user_progress_clamp_in_range	1	任意の i32 の位置と下端・上端。収めた値が範囲の中 (逆さなら下端)。メッセージの処理を除く
+user_queue_status_flags	1	全ての旗
 user_quiet_show_case	1	u32 の全ての様式と真偽の組
 user_raise_case	1	活性か・持ち主が見えるか・他の見えるウィンドウの全ての組
 user_raised_front	1	全ての重なりの立場と SWP_NOOWNERZORDER の有無

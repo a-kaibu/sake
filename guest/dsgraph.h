@@ -126,7 +126,7 @@ static void x(CHANNEL to, DWORD v) {
 static void f(CHANNEL to, const char *name, DWORD v) { t(to, " "); t(to, name); t(to, "="); x(to, v); }
 static void f64(CHANNEL to, const char *name, TIME v) { f(to, name, (DWORD)((unsigned long long)v >> 32)); t(to, ":"); x(to, (DWORD)v); }
 static void end(CHANNEL to) { t(to, "\r\n"); }
-static void say(const char *name) { t(MAIN, name); end(MAIN); }
+static inline void say(const char *name) { t(MAIN, name); end(MAIN); }
 static void res(const char *name, HRESULT hr) { t(MAIN, name); f(MAIN, "hr", (DWORD)hr); end(MAIN); }
 
 /* 記録 `from` を見出しをつけて書き、空にする。 */
@@ -144,7 +144,7 @@ static void flush_all(void) {
     for (i = 0; i < CHANNELS; i++) { flush((CHANNEL)i); }
 }
 
-static BOOL same(const GUID *a, const GUID *b) {
+static inline BOOL same(const GUID *a, const GUID *b) {
     const DWORD *p = (const DWORD *)a, *q = (const DWORD *)b;
     return p[0] == q[0] && p[1] == q[1] && p[2] == q[2] && p[3] == q[3];
 }
@@ -152,10 +152,10 @@ static void g(CHANNEL to, const GUID *id) {
     const DWORD *p = (const DWORD *)id;
     x(to, p[0]); t(to, "."); x(to, p[1]); t(to, "."); x(to, p[2]); t(to, "."); x(to, p[3]);
 }
-static void wide(CHANNEL to, const WCH *s) {
+static inline void wide(CHANNEL to, const WCH *s) {
     for (; *s != 0; s++) { char c[2] = {(char)*s, 0}; t(to, c); }
 }
-static void media(CHANNEL to, const MEDIA *m) {
+static inline void media(CHANNEL to, const MEDIA *m) {
     DWORD i;
     t(to, " type="); g(to, &m->major); t(to, "/"); g(to, &m->sub);
     f(to, "fixed", (DWORD)m->fixed); f(to, "temporal", (DWORD)m->temporal); f(to, "size", m->size);
@@ -163,7 +163,7 @@ static void media(CHANNEL to, const MEDIA *m) {
     /* 140 バイトまでと、色の表を持つ形は全て。 */
     for (i = 0; i + 4 <= m->length && (i < 140 || m->length > 0x400); i += 4) { x(to, *(DWORD *)(m->data + i)); t(to, ","); }
 }
-static MEDIA *copy(const MEDIA *m) {
+static inline MEDIA *copy(const MEDIA *m) {
     MEDIA *n = CoTaskMemAlloc(sizeof *n);
     *n = *m;
     if (m->length != 0) { n->data = CoTaskMemAlloc(m->length); memcpy(n->data, m->data, m->length); }

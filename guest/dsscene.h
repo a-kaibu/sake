@@ -38,19 +38,19 @@ static void pump(void) {
     Sleep(5);
 }
 /* 終わりの知らせまで (長くても 20 秒) 待つ。 */
-static void until_finished(void) {
+static inline void until_finished(void) {
     DWORD from = GetTickCount();
     while (!finished && GetTickCount() - from < 20000) { pump(); }
     if (!finished) { say("never finished"); }
 }
 /* 状態の切り替えが済むまで待つ。 */
-static void settle(void) {
+static inline void settle(void) {
     DWORD state = 0x55555555, from = GetTickCount();
     HRESULT hr;
     do { hr = CALL3(control, 10, 1000, &state); pump(); } while (hr == VFW_S_INTERMEDIATE && GetTickCount() - from < 20000);
     t(MAIN, "GetState"); f(MAIN, "hr", (DWORD)hr); f(MAIN, "state", state); end(MAIN);
 }
-static void make_window(void) {
+static inline void make_window(void) {
     WNDCLASSA wc = {0, graph_proc, 0, 0, NULL, NULL, NULL, NULL, NULL, "SakeGraph"};
     RegisterClassA(&wc);
     window = CreateWindowExA(0, "SakeGraph", NULL, 0x80000000u, 0, 0, 10, 10, NULL, NULL, NULL, NULL);
@@ -69,7 +69,7 @@ static void close_graph(void) {
     f(MAIN, "audio", (DWORD)RELEASE(audio)); f(MAIN, "seeking", (DWORD)RELEASE(seeking)); f(MAIN, "event", (DWORD)RELEASE(event)); f(MAIN, "control", (DWORD)RELEASE(control)); end(MAIN);
     res("graph released", RELEASE(graph));
 }
-static void positions(const char *name) {
+static inline void positions(const char *name) {
     TIME now = -1, stop = -1;
     HRESULT hr = CALL3(seeking, 15, &now, &stop);
     t(MAIN, name); f(MAIN, "hr", (DWORD)hr); f64(MAIN, "now", now); f64(MAIN, "stop", stop); end(MAIN);
