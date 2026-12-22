@@ -1,0 +1,28 @@
+name: probe-apps
+on:
+  push:
+    branches: [claude/project-thread-4ujnqr]
+    paths: [scripts/probe/**]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: |
+          names=$(cat scripts/probe/names)
+          SAKE_LLVM_BIN='C:\Program Files\LLVM\bin' bash scripts/probe/build.sh out $names
+          cd out
+          for n in $names; do
+            code=$(python -c 'import subprocess,sys; n=sys.argv[1]; open("in.txt","wb").write(b"first\r\nsecond"); i=dict(stdin=open("in.txt","rb")) if n=="stdinfile" else dict(input=b"first\r\nsecond") if n=="stdinpipe" else dict(stdin=subprocess.DEVNULL); print(hex(subprocess.run(n+".exe one \"two words\" three",**i,stdout=open(n+".txt","wb"),stderr=open(n+".err","wb"),timeout=60).returncode & 0xffffffff))' "$n") || code=lost
+            echo "@@BEGIN $n exit=$code"
+            gzip -9 -c "$n.txt" | base64 -w 200
+            echo "@@ERR $n"
+            gzip -9 -c "$n.err" | base64 -w 200
+            echo "@@END $n"
+          done
