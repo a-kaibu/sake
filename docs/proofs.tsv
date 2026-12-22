@@ -748,6 +748,11 @@ oleaut_variant_clearing	1	全ての型と値の語。文字列の解放とゲス
 oleaut_variant_number	1	全ての型と値の二つの語。数字への直しを除く
 only_minus_one_continues	1	任意の 32 ビットの答え
 os_kinds	1	identity の os_answer: 任意の種類と、一度だけの準備をしたかの全ての組
+overlapped_answers	1	読むか書くか、FILE_FLAG_OVERLAPPED のファイルか、知らせを省くかと、六つの結果の全ての組
+overlapped_notification_modes	1	全ての 32 ビットの旗と、前に消した知らせの全ての組
+overlapped_offsets	1	全ての 64 ビットの位置・今の位置・長さと、読むか書くか、FILE_FLAG_OVERLAPPED のファイルか
+overlapped_result	12	GetOverlappedResult と GetOverlappedResultEx (CBMC)。OVERLAPPED の全ての欄・ハンドル・時間と、待ちの全ての答えと待つ間に変わる欄。並行に動く他のスレッドを除く
+overlapped_statuses	1	六つの結果の NTSTATUS と最後のエラー
 packed_header_rules	1	52 バイトの全ての見出し
 packed_rle_rules	5	6 バイトの全ての符号と二つの符号の幅 (3×2 の画像)
 page_boundaries_are_the_nearest	1	全ての 64 ビットの番地
@@ -798,6 +803,7 @@ pool_queue_work	3	QueueUserWorkItem (CBMC)。任意のフラグ・引数・最�
 pool_timer_life	3	既定の列のタイマー一つを作る・変える・消す (CBMC)。任意の期限・間隔・フラグ・completion、関数が動いているかの全ての場合。並行に動く他のスレッドを除く
 pool_timer_order	5	pool.c のタイマーの列 (CBMC)。任意の期限の三つを並べて任意の一つを外した後の順
 pool_wait_life	3	待ちの登録一つを作って外す (CBMC)。任意の対象・時間・フラグ・completion、関数が動いているかの全ての場合。並行に動く他のスレッドを除く
+port_releases	1	全ての知らせ・待つスレッド・動いているスレッドの数と、作る時の全ての上限。列の操作は試験で確かめる
 prefixes_64_never_panic	17	15 バイトの全ての列 (接頭辞と番号の読み取り)
 printf_fill_and_refusal	1	任意の 32 ビットの幅と精度、1 桁から 20 桁、符号の有無と、拒む組。書式の読み方と書いた文字は試験。
 printf_units	1	任意の 16 ビットの単位と 32 ビットの引数、全ての大きさ、二つの文字種。書式の読み方とゲストの読み書きは試験。
@@ -1203,5 +1209,10 @@ ws2_option_answers	5	ソケットの設定の答え (option_of・got)。全 u32 
 ws2_socket_choices	1	socket の引数の決め方 (choose)。全 u32 の家族・種類・手順
 ws2_startup_versions	1	u16 の全ての版
 wts_registrations	1	任意の 32 ビットの種類、登録の任意の 32 ビットの数と全ての範囲の組
+x3d_cell	1	64 までの行と列の行列の二つの欄と、全ての番地。欄が違えば番地も違う
+x3d_low_channel	5	全ての 32 ビットの配置
+x3d_rows	1	知っている全ての配置と、中央を使わないかと、二つの話者の番号。行は番号の順に増え、低音と使わない中央の行に当たらない
+x3d_speakers	1	全ての 32 ビットの配置と、中央を使わないか。方位の数は低音と使わない中央を除いた話者の数
+x3d_spread_rows	33	全ての 32 ビットの配置と、中央を使わないか。均す行の数が、一行ずつ数えた数と同じ
 xinput_absent_answers	1	全ての 32 ビットの番号と BOOL、他の引数の正しさの両方
 xinput_absent_strokes	1	全ての 32 ビットの番号と BOOL、版と入れ物の有無の全ての組
