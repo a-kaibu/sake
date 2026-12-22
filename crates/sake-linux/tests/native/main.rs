@@ -28,6 +28,9 @@ use sake_wasmi::Wasmi;
 
 #[cfg(test)]
 mod files;
+/// 列挙の照合。
+#[cfg(test)]
+mod lists;
 #[path = "../real/mod.rs"]
 mod real;
 /// 乱数の場面。

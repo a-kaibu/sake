@@ -31,6 +31,10 @@ enum Shown {
     Extended { changes: bool },
     /// 今のディレクトリの名前。
     Current,
+    /// getdents64 (広い形) か getdents の、名前の並び。
+    Listing { wide: bool },
+    /// readdir の、名前一つ。
+    One,
 }
 
 /// 行 `line` のシステムコールの答えの形。
@@ -41,6 +45,9 @@ fn shown(line: &str) -> Shown {
         "106" | "107" | "108" => Shown::Narrow,
         "383" => Shown::Extended { changes: words.nth(3).is_some_and(|mask| mask.parse::<u32>().unwrap() & 0xC0 == 0xC0) },
         "183" => Shown::Current,
+        "220" => Shown::Listing { wide: true },
+        "141" => Shown::Listing { wide: false },
+        "89" => Shown::One,
         _ => Shown::Whole,
     }
 }
@@ -50,6 +57,14 @@ fn shown(line: &str) -> Shown {
 struct Numbers(BTreeMap<(bool, Vec<u8>), u8>);
 
 impl Numbers {
+    /// 列挙の中の、木のファイルの番号。
+    fn listed(&mut self, field: &mut [u8]) {
+        let mut number = field.to_vec();
+        number.resize(8, 0);
+        self.rename(false, &mut number);
+        field.copy_from_slice(&number[..field.len()]);
+    }
+
     /// パイプの番号は、木のファイルの番号と別に数える (置き場所が違うので、同じ番号でも別のもの)。
     fn rename(&mut self, pipe: bool, field: &mut [u8]) {
         let next = u8::try_from(self.0.len() % 251).unwrap();
@@ -89,7 +104,7 @@ fn settled(shown: Shown, line: &str, base: &str, numbers: &mut Numbers, ticks: &
     }
     let len = match shown {
         Shown::Whole => return line.to_owned(),
-        Shown::Current => bytes.len(),
+        Shown::Current | Shown::Listing { .. } | Shown::One => bytes.len(),
         Shown::Wide => 192,
         Shown::Narrow => 128,
         Shown::Extended { .. } => 512,
@@ -106,6 +121,19 @@ fn settled(shown: Shown, line: &str, base: &str, numbers: &mut Numbers, ticks: &
             let name = name.strip_prefix(base).unwrap_or(&name).trim_start_matches('/').to_owned();
             return if result.starts_with('-') { result.to_owned() } else { name };
         }
+        Shown::Listing { wide } => {
+            // (答えは、並びの長さの和。その後ろは書かれていない)
+            let mut rest = &mut bytes[..result.parse().unwrap()];
+            while !rest.is_empty() {
+                let (number, len) = if wide { (8, &rest[16..18]) } else { (4, &rest[8..10]) };
+                let len = u16::from_le_bytes(len.try_into().unwrap());
+                let (record, after) = rest.split_at_mut(len.into());
+                numbers.listed(&mut record[..number]);
+                rest = after;
+            }
+        }
+        Shown::One if result == "1" => numbers.listed(&mut bytes[..4]),
+        Shown::One => {}
         Shown::Wide => {
             let pipe = bytes[17] & 0xF0 == 0x10;
             numbers.rename(pipe, &mut bytes[88..96]);
@@ -146,14 +174,14 @@ fn settled(shown: Shown, line: &str, base: &str, numbers: &mut Numbers, ticks: &
 }
 
 /// この機械と sake で照合する道具。
-struct Bench {
+pub(super) struct Bench {
     guest: Placed,
     /// 使う人とグループ。
     owner: (u32, u32),
 }
 
 impl Bench {
-    fn new() -> Tried<Bench> {
+    pub(super) fn new() -> Tried<Bench> {
         let own = std::fs::metadata("/proc/self")?;
         let owner = if own.uid() == 0 { (NOBODY, NOBODY) } else { (own.uid(), own.gid()) };
         Ok(Bench { guest: place(linux::CALLS)?, owner })
@@ -176,7 +204,7 @@ impl Bench {
     }
 
     /// `lines` の答えが、この機械の Linux と sake で同じ。
-    fn agree(&self, lines: &str) -> Result<(), TestCaseError> {
+    pub(super) fn agree(&self, lines: &str) -> Result<(), TestCaseError> {
         let (linux, identity) = self.native(lines).map_err(|error| TestCaseError::fail(error.to_string()))?;
         prop_assert_eq!(&linux.end, &Finish::Exited(0));
         let mut sake = self.guest.bounded(jit().unwrap(), identity, &[], lines.as_bytes(), 4_000_000_000).unwrap();
@@ -353,7 +381,7 @@ fn survey() -> String {
 
 /// `operation` の、`longest` 個より短い列の場面を `count` 個並べたものを `cases` 通り作り、`framed` の行にして、答えがこの機械の Linux と
 /// 同じことを確かめる。違いは場面ごとに短く見せるので、縮めない。
-fn scenes_agree(operation: impl Strategy<Value = String>, (longest, count): (usize, usize), cases: u32, framed: impl Fn(&[String]) -> String) {
+pub(super) fn scenes_agree(operation: impl Strategy<Value = String>, (longest, count): (usize, usize), cases: u32, framed: impl Fn(&[String]) -> String) {
     let bench = Bench::new().unwrap();
     let scenes = prop::collection::vec(prop::collection::vec(operation, 1..longest), count);
     proptest!(ProptestConfig { max_shrink_iters: 0, ..ProptestConfig::with_cases(cases) }, |(scenes in scenes)| {
