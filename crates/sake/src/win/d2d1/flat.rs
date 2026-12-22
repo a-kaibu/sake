@@ -5,9 +5,6 @@
 
 use super::fine::Fine;
 
-#[cfg(kani)]
-mod proofs;
-
 /// 28.4 の点 (横、縦)。
 pub(super) type Mark = [i32; 2];
 
@@ -22,8 +19,8 @@ impl Walk {
     /// - 後: 同じ曲線を倍の数の点で歩く差分 @test(sake::guests d2dgeom::the_default_host_matches_windows)
     fn halved(self) -> Walk {
         let Walk([at, step, bend, turn]) = self;
-        let bend = (bend + turn) >> 3;
-        Walk([at, (step - bend) >> 1, bend, turn >> 2])
+        let bend = (bend + turn).lowered(3);
+        Walk([at, (step - bend).lowered(1), bend, turn.lowered(2)])
     }
 
     /// 歩幅を倍にした差分。
@@ -32,8 +29,8 @@ impl Walk {
     /// - 後: 同じ曲線を半分の数の点で歩く差分 @test(sake::guests d2dgeom::the_default_host_matches_windows)
     fn doubled(self) -> Walk {
         let Walk([at, step, bend, turn]) = self;
-        let turn = turn << 2;
-        Walk([at, step + step + bend, (bend << 3) - turn, turn])
+        let turn = turn.lifted(2);
+        Walk([at, step + step + bend, bend.lifted(3) - turn, turn])
     }
 
     /// 一歩進んだ差分。
@@ -60,7 +57,7 @@ impl Walk {
     /// - 後: 倍にした差分の大きさ @test(sake::guests d2dgeom::the_default_host_matches_windows)
     fn doubled_error(self) -> Fine {
         let Walk([_, _, bend, turn]) = self;
-        (turn << 2).size().max(((bend << 3) - (turn << 2)).size())
+        turn.lifted(2).size().max((bend.lifted(3) - turn.lifted(2)).size())
     }
 }
 
@@ -126,8 +123,8 @@ impl Trace {
     /// 篩型で絞らない: 数はどの値でも (32 ビットの端で止まる)
     #[flux_rs::spec(fn(&Self, u32) -> [Fine; 2])]
     fn place(&self, fraction: u32) -> [Fine; 2] {
-        let half = Fine::of(1) << fraction.saturating_sub(1);
-        self.walks.map(|Walk([at, ..])| (at + half) >> fraction)
+        let half = Fine::of(1).lifted(fraction.saturating_sub(1));
+        self.walks.map(|Walk([at, ..])| (at + half).lowered(fraction))
     }
 }
 
@@ -135,6 +132,9 @@ impl Trace {
 ///
 /// # 契約
 /// - 後: 6 (q - 2 r + s) と 6 (p - 2 q + r) @test(sake::guests d2dgeom::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 数はどの値でも (計算するだけ)
+#[flux_rs::spec(fn([Fine; 4]) -> [Fine; 2])]
 fn bends([p, q, r, s]: [Fine; 4]) -> [Fine; 2] {
     [(q - r - r + s).times(6), (p - q - q + r).times(6)]
 }
@@ -146,6 +146,9 @@ type Frame = [Fine; 4];
 ///
 /// # 契約
 /// - 後: 向きごとの最も小さい数から 16 を引いた数と、最も大きい数に 16 を足した数 @test(sake::guests d2dgeom::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 数はどの値でも (計算するだけ)
+#[flux_rs::spec(fn([[Fine; 4]; 2]) -> Frame)]
 fn frame([xs, ys]: [[Fine; 4]; 2]) -> Frame {
     let least = |[a, b, c, d]: [Fine; 4]| a.min(b).min(c).min(d) - Fine::of(16);
     let most = |[a, b, c, d]: [Fine; 4]| a.max(b).max(c).max(d) + Fine::of(16);
@@ -156,6 +159,9 @@ fn frame([xs, ys]: [[Fine; 4]; 2]) -> Frame {
 ///
 /// # 契約
 /// - 後: 縁だけが触れるのは重ならない @test(sake::guests d2dgeom::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 数はどの値でも (計算するだけ)
+#[flux_rs::spec(fn(Frame, Frame) -> bool)]
 fn meets([left, top, right, bottom]: Frame, [first, above, last, below]: Frame) -> bool {
     left < last && top < below && right > first && bottom > above
 }
@@ -165,37 +171,40 @@ fn meets([left, top, right, bottom]: Frame, [first, above, last, below]: Frame) 
 /// # 契約
 /// - 拒む: 囲む範囲が 2^14 より大きいか、差分が 32 ビットに入らなければ `None`
 /// - 後: 始めの点の次から終わりの点まで @test(sake::guests d2dgeom::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 数はどの値でも (計算するだけ)
+#[flux_rs::spec(fn([[Fine; 4]; 2], Frame) -> Option<Vec<[i32; 2]>>)]
 fn short(curve: [[Fine; 4]; 2], seen: Frame) -> Option<Vec<Mark>> {
     const INITIAL: u32 = 10;
     const EXTRA: u32 = 3;
     let bound = frame(curve);
     let [left, top, right, bottom] = bound;
-    if (right - left).max(bottom - top) >= (Fine::of(1) << 14) + Fine::of(16) {
+    if (right - left).max(bottom - top) >= Fine::of(1).lifted(14) + Fine::of(16) {
         return None;
     }
     let [xs, ys] = curve;
     let local = [(xs, left), (ys, top)].map(|(line, least)| line.map(|at| at - least));
-    if local.iter().any(|line| bends(*line).iter().any(|bend| bend.size() >= Fine::of(24) << 6)) {
+    if local.iter().any(|line| bends(*line).iter().any(|bend| bend.size() >= Fine::of(24).lifted(6))) {
         return None;
     }
     let mut walks = local.map(|line| {
         let ([bend, turn], [from, _, _, to]) = (bends(line), line);
-        Walk([from << INITIAL, (to - from) << INITIAL, bend << INITIAL, turn << INITIAL])
+        Walk([from, to - from, bend, turn].map(|value| value.lifted(INITIAL)))
     });
     let (mut left_over, mut shift) = (1_u64, 0_u32);
     if meets(bound, seen) {
-        while walks.iter().any(|walk| walk.error() > (Fine::of(24) << INITIAL) << shift) {
+        while walks.iter().any(|walk| walk.error() > Fine::of(24).lifted(INITIAL).lifted(shift)) {
             shift = shift.saturating_add(2);
             walks = walks.map(|Walk([at, step, bend, turn])| {
-                let bend = (bend + turn) >> 1;
-                Walk([at, (step - (bend >> shift)) >> 1, bend, turn])
+                let bend = (bend + turn).lowered(1);
+                Walk([at, (step - bend.lowered(shift)).lowered(1), bend, turn])
             });
             left_over = left_over.saturating_mul(2);
         }
     }
-    let settled = |value: Fine| if shift < EXTRA { value << EXTRA.saturating_sub(shift) } else { value >> shift.saturating_sub(EXTRA) };
-    let walks = walks.map(|Walk([at, step, bend, turn])| Walk([at << EXTRA, step << EXTRA, settled(bend), settled(turn)]));
-    let rule = Rule { fraction: INITIAL.saturating_add(EXTRA), most: (Fine::of(24) << INITIAL) << EXTRA };
+    let settled = |value: Fine| if shift < EXTRA { value.lifted(EXTRA.saturating_sub(shift)) } else { value.lowered(shift.saturating_sub(EXTRA)) };
+    let walks = walks.map(|Walk([at, step, bend, turn])| Walk([at.lifted(EXTRA), step.lifted(EXTRA), settled(bend), settled(turn)]));
+    let rule = Rule { fraction: INITIAL.saturating_add(EXTRA), most: Fine::of(24).lifted(INITIAL).lifted(EXTRA) };
     let mut trace = Trace { walks, left: left_over }.stepped();
     let mut points = Vec::new();
     loop {
@@ -212,9 +221,12 @@ fn short(curve: [[Fine; 4]; 2], seen: Frame) -> Option<Vec<Mark>> {
 ///
 /// # 契約
 /// - 後: 四つの点の曲線を一歩で歩く差分 @test(sake::guests d2dgeom::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 数はどの値でも (計算するだけ)
+#[flux_rs::spec(fn([Fine; 4]) -> Walk)]
 fn long_walk(line: [Fine; 4]) -> Walk {
     let ([bend, turn], [from, _, _, to]) = (bends(line), line);
-    Walk([from << FRACTION, (to - from) << FRACTION, bend << FRACTION, turn << FRACTION])
+    Walk([from, to - from, bend, turn].map(|value| value.lifted(FRACTION)))
 }
 
 /// 大きい曲線の位置の小数の桁の数。
@@ -225,12 +237,15 @@ impl Walk {
     ///
     /// # 契約
     /// - 後: 差分の一歩を整数に丸めた四つの点 @test(sake::guests d2dgeom::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 数はどの値でも (計算するだけ)
+    #[flux_rs::spec(fn(Self) -> [Fine; 4])]
     fn controls(self) -> [Fine; 4] {
         let Walk([at, step, bend, turn]) = self;
         let first = step.times(6) - bend;
         let second = (first + first - turn).split(18);
         let first = (first - turn - turn).split(18);
-        [at, at + first, at + second, at + step].map(|value| (value + (Fine::of(1) << 27)) >> FRACTION)
+        [at, at + first, at + second, at + step].map(|value| (value + Fine::of(1).lifted(27)).lowered(FRACTION))
     }
 }
 
@@ -238,8 +253,11 @@ impl Walk {
 ///
 /// # 契約
 /// - 後: 始めの点の次から終わりの点まで。見えない所は粗いまま @test(sake::guests d2dgeom::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 数はどの値でも (計算するだけ)
+#[flux_rs::spec(fn([[Fine; 4]; 2], Frame) -> Vec<[i32; 2]>)]
 fn long(curve: [[Fine; 4]; 2], seen: Frame) -> Vec<Mark> {
-    let (coarse, close) = (Fine::of(6 << 11) << 32, Fine::of(3) << 31);
+    let (coarse, close) = (Fine::of(6 << 11).lifted(32), Fine::of(3).lifted(31));
     let mut whole = Trace { walks: curve.map(long_walk), left: 1 }.refined(coarse, false);
     let mut points = Vec::new();
     while whole.left != 0 {

@@ -193,6 +193,7 @@ sake win::quartz::score::tests::lengths_follow_the_measured_rules
 sake win::quartz::score::tests::tempo_changes_add_up
 sake win::real::tests::double_arithmetic_matches_the_host
 sake win::real::tests::huge_angles_come_into_range
+sake win::real::tests::products_and_sums_are_rounded_once
 sake win::real::tests::real_arithmetic_matches_the_cpu
 sake win::records::tests::the_records_follow_a_model_of_threads_and_handles
 sake win::shlwapi::find::tests::marks_follow_the_measured_previous_letters
@@ -1365,12 +1366,18 @@ sake::guests d2dbitmap::any_working_host_matches_windows
 sake::guests d2dbitmap::the_default_host_matches_windows
 sake::guests d2dbrush::any_working_host_matches_windows
 sake::guests d2dbrush::the_default_host_matches_windows
+sake::guests d2ddash::any_working_host_matches_windows
+sake::guests d2ddash::the_default_host_matches_windows
+sake::guests d2dedge::any_working_host_matches_windows
+sake::guests d2dedge::the_default_host_matches_windows
 sake::guests d2derriid::any_working_host_matches_windows
 sake::guests d2derriid::the_default_host_matches_windows
 sake::guests d2derrlevel::any_working_host_matches_windows
 sake::guests d2derrlevel::the_default_host_matches_windows
 sake::guests d2dfact::any_working_host_matches_windows
 sake::guests d2dfact::the_default_host_matches_windows
+sake::guests d2dgeom::any_working_host_matches_windows
+sake::guests d2dgeom::the_default_host_matches_windows
 sake::guests d2dload::any_working_host_matches_windows
 sake::guests d2dload::the_default_host_matches_windows
 sake::guests d2dmath::the_default_host_matches_windows
@@ -1380,6 +1387,10 @@ sake::guests d2dorder::any_working_host_matches_windows
 sake::guests d2dorder::the_default_host_matches_windows
 sake::guests d2dpaint::any_working_host_matches_windows
 sake::guests d2dpaint::the_default_host_matches_windows
+sake::guests d2dshape::any_working_host_matches_windows
+sake::guests d2dshape::the_default_host_matches_windows
+sake::guests d2dstroke::any_working_host_matches_windows
+sake::guests d2dstroke::the_default_host_matches_windows
 sake::guests d2dtarget::any_working_host_matches_windows
 sake::guests d2dtarget::the_default_host_matches_windows
 sake::guests d3d7atest::any_working_host_matches_windows

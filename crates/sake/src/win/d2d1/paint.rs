@@ -153,7 +153,11 @@ impl Canvas {
     /// 格子に置いた多角形 `polygons` の置き方。`winding` は塗り方、`sampling` は点の取り方。
     ///
     /// # 契約
-    /// - 後: 画素を覆う割合の表。塗る画素が無ければ `None` @test(sake::guests d2dshape::the_default_host_matches_windows)
+    /// - 拒む: 塗る画素が無ければ `None`
+    /// - 後: 画素を覆う割合の表 @test(sake::guests d2dshape::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 数はどの値でも (計算するだけ)
+    #[flux_rs::spec(fn(&Self, &[Vec<[i32; 2]>], bool, Sampling) -> Option<Placed>)]
     fn masked(&self, polygons: &[Vec<Mark>], winding: bool, sampling: Sampling) -> Option<Placed> {
         let area = super::scan::reach(polygons, sampling)?.intersect(self.area);
         let [width, height] = area.sides();

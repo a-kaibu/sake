@@ -222,7 +222,7 @@ pub(super) fn begin_figure(ctx: &mut Ctx<'_, '_, D2d1>, (this, x, y, begin): (u3
 /// - 拒む: 口のポインタでなければ `End`
 /// - 後: `count` 本の線を足す @test(sake::guests d2dfact::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 点の並びを読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, u32)) -> Result<Reply, End>)]
@@ -236,7 +236,7 @@ pub(super) fn add_lines(ctx: &mut Ctx<'_, '_, D2d1>, (this, points, count): (u32
 /// - 拒む: 口のポインタでなければ `End`
 /// - 後: `count` 本の曲線を足す @test(sake::guests d2dfact::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 点の並びを読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, u32)) -> Result<Reply, End>)]
@@ -278,7 +278,7 @@ pub(super) fn add_line(ctx: &mut Ctx<'_, '_, D2d1>, (this, x, y): (u32, Real, Re
 /// - 拒む: 口のポインタでなければ `End`
 /// - 後: 曲線を一本足す @test(sake::guests d2dfact::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 点の並びを読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
@@ -292,7 +292,7 @@ pub(super) fn add_bezier(ctx: &mut Ctx<'_, '_, D2d1>, (this, curve): (u32, Va)) 
 /// - 拒む: 口のポインタでなければ `End`
 /// - 後: 二次の曲線を一本足す @test(sake::guests d2dfact::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 点の並びを読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
@@ -306,7 +306,7 @@ pub(super) fn add_quadratic_bezier(ctx: &mut Ctx<'_, '_, D2d1>, (this, curve): (
 /// - 拒む: 口のポインタでなければ `End`
 /// - 後: `count` 本の二次の曲線を足す @test(sake::guests d2dfact::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 点の並びを読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, u32)) -> Result<Reply, End>)]

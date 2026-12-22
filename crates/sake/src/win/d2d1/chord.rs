@@ -316,6 +316,9 @@ fn chords(contour: &Contour, course: Course, matrix: Matrix) -> Vec<Chord> {
 ///
 /// # 契約
 /// - 後: 終わりに届かなければ 0 回り @test(sake::guests d2dstroke::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 数はどの値でも (計算するだけ)
+#[flux_rs::spec(fn(Double, Double, Double, Double) -> [Double; 2])]
 pub(super) fn advanced(phase: Double, distance: Double, period: Double, end: Double) -> [Double; 2] {
     let left = end - phase;
     if distance.below(left) {

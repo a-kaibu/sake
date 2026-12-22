@@ -141,6 +141,7 @@ static void edges(void) {
 }
 
 void entry(void) {
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     shape_start("d2dshape");
     ellipses();
     turned();

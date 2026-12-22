@@ -66,6 +66,9 @@ pub(super) fn short(from: Way, to: Way) -> bool {
 ///
 /// # 契約
 /// - 後: どの点も始めの点から離れていなければ `true` @test(sake::guests d2dstroke::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 数はどの値でも (計算するだけ)
+#[flux_rs::spec(fn(Way, [Way; 3]) -> bool)]
 pub(super) fn tiny(from: Way, points: [Way; 3]) -> bool {
     points.into_iter().all(|point| {
         let way = point - from;
@@ -77,6 +80,9 @@ pub(super) fn tiny(from: Way, points: [Way; 3]) -> bool {
 ///
 /// # 契約
 /// - 後: 端の点から離れた、一番近い引く点への向き @test(sake::guests d2dstroke::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 数はどの値でも (計算するだけ)
+#[flux_rs::spec(fn(Way, [Way; 3]) -> [Way; 2])]
 pub(super) fn tangents(from: Way, [first, second, to]: [Way; 3]) -> [Way; 2] {
     let pick = |ways: [Way; 3], least: Double| {
         let [_, _, last] = ways;
@@ -89,6 +95,9 @@ pub(super) fn tangents(from: Way, [first, second, to]: [Way; 3]) -> [Way; 2] {
 ///
 /// # 契約
 /// - 後: 離れ方が四分の一画素に入る点と、終わりの点 @test(sake::guests d2dstroke::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 数はどの値でも (計算するだけ)
+#[flux_rs::spec(fn(Way, [Way; 3], Way) -> Vec<(Way, Way, bool)>)]
 pub(super) fn stations(from: Way, [first, second, to]: [Way; 3], end: Way) -> Vec<(Way, Way, bool)> {
     let way = |[x, y]: [Double; 2]| Way { x, y };
     let curve = [from, first, second, to].map(|Way { x, y }| [x, y]);

@@ -22,13 +22,7 @@ pub(super) const TINY: Double = Double::exact(1e-6);
 const VANISHED: Double = Double::exact(0.001 * 0.001);
 
 /// 塗る先の画素の座標の、点か向き。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Way {
-    /// 横。
-    pub(super) x: Double,
-    /// 縦。
-    pub(super) y: Double,
-}
+pub(super) type Way = crate::win::geom::Point<Double>;
 
 impl Add for Way {
     type Output = Way;
@@ -187,6 +181,9 @@ impl Cap {
     ///
     /// # 契約
     /// - 後: 最後の点が `to` の線 @test(sake::guests d2dstroke::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 数はどの値でも (計算するだけ)
+    #[flux_rs::spec(fn(Self, Way, [Way; 2], Way) -> Vec<Stretch>)]
     pub(super) fn lines(self, centre: Way, [from, to]: [Way; 2], outward: Way) -> Vec<Stretch> {
         let tip = centre + outward;
         match self {
@@ -228,6 +225,9 @@ pub(super) struct Pen {
 ///
 /// # 契約
 /// - 後: 横どうしの積と縦どうしの積の和 @test(sake::guests d2dstroke::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 数はどの値でも (計算するだけ)
+#[flux_rs::spec(fn(Way, [Double; 4]) -> Way)]
 fn through(Way { x, y }: Way, [xx, xy, yx, yy]: [Double; 4]) -> Way {
     Way { x: x * xx + y * yx, y: y * yy + x * xy }
 }

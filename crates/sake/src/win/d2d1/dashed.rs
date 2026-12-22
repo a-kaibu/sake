@@ -66,7 +66,7 @@ impl Dashes {
 ///
 /// 篩型で絞らない: 数はどの値でも (比べるだけ)
 #[flux_rs::spec(fn([Real; 4]) -> Course)]
-fn folded([left, top, right, bottom]: [Real; 4]) -> Course {
+const fn folded([left, top, right, bottom]: [Real; 4]) -> Course {
     match (left.equals(right), top.equals(bottom)) {
         (true, true) => Course::Point,
         (false, false) => Course::Rectangle,
@@ -104,6 +104,9 @@ pub(super) fn coursed(outline: &Outline, stages: &[Matrix]) -> (Outline, Course)
 ///
 /// # 契約
 /// - 後: 四つの角を回って閉じた輪郭 @test(sake::guests d2dstroke::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 数はどの値でも (計算するだけ)
+#[flux_rs::spec(fn(&Pen, [Way; 4], [Way; 4], (Join, bool)) -> Contour)]
 fn sided(pen: &Pen, points: [Way; 4], ways: [Way; 4], (join, sides): (Join, bool)) -> Contour {
     let ([p, q, r, s], [first, second, third, fourth]) = (points, ways);
     let mut rails = Rails::new(pen, p, pen.aim(first));
@@ -178,7 +181,7 @@ impl Tracer<'_> {
     ///
     /// # 契約
     /// - 後: 閉じた輪郭の長さが 0 で、始めの点を越える点なら `true`
-    fn seam(&self, span: &Span, end: &Edge) -> bool {
+    const fn seam(&self, span: &Span, end: &Edge) -> bool {
         self.closed && end.to.equals(Double::ZERO) && span.joins
     }
 
@@ -194,8 +197,12 @@ impl Tracer<'_> {
     ///
     /// # 契約
     /// - 後: 線 `edge` の上の点と、端の形の向き @test(sake::guests d2dstroke::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 数はどの値でも (計算するだけ)
+    #[flux_rs::spec(fn(&Edge, &Span, Option<[Double; 2]>) -> (Way, Way))]
     fn begin(edge: &Edge, span: &Span, dot: Option<[Double; 2]>) -> (Way, Way) {
-        let ([cut, _], zero) = (span.cuts, Double::ZERO);
+        let [cut, _] = span.cuts;
+        let zero = Double::ZERO;
         if let (Some([from, _]), Some(curve)) = (dot, edge.curve) {
             return (edge.point_after(from), edge.heading_after(curve, from));
         }
@@ -213,10 +220,14 @@ impl Tracer<'_> {
     ///
     /// # 契約
     /// - 後: 終わりの位置より前で終わる線では、線の終わりの点 @test(sake::guests d2dstroke::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 数はどの値でも (計算するだけ)
+    #[flux_rs::spec(fn(&Edge, &Span, Option<[Double; 2]>) -> (Way, Way))]
     fn finish(edge: &Edge, span: &Span, dot: Option<[Double; 2]>) -> (Way, Way) {
         let [_, cut] = span.cuts;
-        match (dot, edge.curve) {
-            (Some([_, to]), Some(curve)) => (edge.point_after(to), edge.heading_after(curve, to)),
+        let to = dot.map(|[_, to]| to);
+        match (to, edge.curve) {
+            (Some(to), Some(curve)) => (edge.point_after(to), edge.heading_after(curve, to)),
             _ => (edge.point(span.to, cut), edge.heading(span.to, cut)),
         }
     }
@@ -226,6 +237,9 @@ impl Tracer<'_> {
     /// # 契約
     /// - 拒む: 線が一つも無ければ `None`
     /// - 後: 点を囲む輪郭 @test(sake::guests d2dstroke::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 数はどの値でも (計算するだけ)
+    #[flux_rs::spec(fn(&Self, &Span, [Cap; 2]) -> Option<Contour>)]
     fn trace(&self, span: &Span, [begin, finish]: [Cap; 2]) -> Option<Contour> {
         let (pen, end) = (self.pen, self.edges.last()?);
         let Reach { first, last, dot } = self.reach(span, end);
@@ -284,7 +298,7 @@ pub(super) fn dashed((outline, course): (&Outline, Course), matrix: Matrix, widt
     let still = period.equals(Double::ZERO);
     let phase = if still && matches!(course, Course::Line | Course::Point) { Double::ZERO } else { phase(period, Double::of(dashes.offset) * Double::of(width.abs()))? };
     if course == Course::Point {
-        return Ok(if inked(&lengths, phase) { outline.contours.iter().map(|contour| dotted(&pen, Way::straight(matrix, contour.start), (join, still))).collect() } else { Vec::new() });
+        return Ok(if starts_inked(&lengths, phase) { outline.contours.iter().map(|contour| dotted(&pen, Way::straight(matrix, contour.start), (join, still))).collect() } else { Vec::new() });
     }
     if course == Course::Line && still {
         return Ok(outline.contours.iter().filter_map(|contour| lined(&pen, contour, matrix, join)).collect());
@@ -302,7 +316,10 @@ pub(super) fn dashed((outline, course): (&Outline, Course), matrix: Matrix, widt
 ///
 /// # 契約
 /// - 後: 始めの位置か、点の始めより後で終わりまでなら `true` @test(sake::guests d2dstroke::the_default_host_matches_windows)
-fn inked(lengths: &[Double], phase: Double) -> bool {
+///
+/// 篩型で絞らない: 数はどの値でも (計算するだけ)
+#[flux_rs::spec(fn(&[Double], Double) -> bool)]
+fn starts_inked(lengths: &[Double], phase: Double) -> bool {
     let mut start = Double::ZERO;
     phase.equals(Double::ZERO) || lengths.iter().enumerate().any(|(index, length)| {
         let from = start;

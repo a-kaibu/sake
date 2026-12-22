@@ -10,6 +10,9 @@ use sake_cpu::ieee::{self, Mode, Size};
 
 use super::{FAR_TURNS, Real, single};
 
+#[cfg(kani)]
+mod proofs;
+
 /// 倍精度の数のビット列。`==` はビットの一致。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::win) struct Double(u64);

@@ -5,6 +5,7 @@
 
 use super::flat::Mark;
 use super::image::Area;
+use crate::guest::host_len;
 use crate::win::division::ceil_div;
 
 #[cfg(kani)]
@@ -26,6 +27,9 @@ impl Sampling {
     ///
     /// # 契約
     /// - 後: 滑らかなら 8、他は 1 @kani(d2d_edges_cover_rows)
+    ///
+    /// 篩型で絞らない: 数はどの値でも (計算するだけ)
+    #[flux_rs::spec(fn(Self) -> i64)]
     const fn samples(self) -> i64 {
         match self {
             Sampling::Smooth => 8,
@@ -37,6 +41,9 @@ impl Sampling {
     ///
     /// # 契約
     /// - 後: 1/16 画素なら 4、1/256 画素なら 8 @kani(d2d_edges_cover_rows)
+    ///
+    /// 篩型で絞らない: 数はどの値でも (計算するだけ)
+    #[flux_rs::spec(fn(Self) -> u32)]
     const fn fineness(self) -> u32 {
         match self {
             Sampling::Smooth | Sampling::Whole => 4,
@@ -48,6 +55,9 @@ impl Sampling {
     ///
     /// # 契約
     /// - 後: 2 の [`Sampling::fineness`] 乗 @kani(d2d_edges_cover_rows)
+    ///
+    /// 篩型で絞らない: 数はどの値でも (計算するだけ)
+    #[flux_rs::spec(fn(Self) -> i64)]
     const fn grid(self) -> i64 {
         1 << self.fineness()
     }
@@ -124,6 +134,18 @@ pub(super) fn level(count: u32) -> u8 {
     level
 }
 
+/// 数 `value` の下の 32 ビット。
+///
+/// # 契約
+/// - 後: 0 から 2^32 - 1 までなら同じ値 @kani(d2d_rows_count_samples)
+///
+/// 篩型で絞らない: 数はどの値でも (上の桁を捨てる)
+#[flux_rs::spec(fn(i64) -> u32)]
+const fn low(value: i64) -> u32 {
+    let [a, b, c, d, ..] = value.to_le_bytes();
+    u32::from_le_bytes([a, b, c, d])
+}
+
 /// 一行の点の、画素ごとの覆った数の足し方。
 #[derive(Clone, Copy, Debug)]
 struct Row {
@@ -147,7 +169,7 @@ impl Row {
     /// 篩型で絞らない: 点はどの値でも (行の中に寄せる)
     #[flux_rs::spec(fn(&Self, (i64, i64), &mut [u32]))]
     fn add(&self, (from, to): (i64, i64), counts: &mut [u32]) {
-        let place = |at: i64| usize::try_from(at.saturating_sub(self.first).clamp(0, self.length)).unwrap_or_default();
+        let place = |at: i64| host_len(low(at.saturating_sub(self.first).clamp(0, self.length)));
         let (from, to, samples) = (place(from), place(to), place(self.first.saturating_add(self.samples)).max(1));
         let start = from.checked_div(samples).unwrap_or_default();
         let mut at = start.saturating_mul(samples);
@@ -156,8 +178,7 @@ impl Row {
                 break;
             }
             let next = at.saturating_add(samples);
-            let inside = u32::try_from(next.min(to).saturating_sub(at.max(from))).unwrap_or_default();
-            *count = count.saturating_add(inside.saturating_mul(self.weight));
+            *count = (at.max(from)..next.min(to)).fold(*count, |count, _| count.saturating_add(self.weight));
             at = next;
         }
     }
@@ -184,7 +205,7 @@ impl Mask {
     /// 多角形 `polygons` (終わりの点は始めの点へつながる) を、画素の範囲 `area` の中で塗る表。
     ///
     /// # 契約
-    /// - 後: 縁の間の点を、`winding` なら巻き数が 0 でない所、そうでなければ奇数の所だけ数えた割合 @kani(d2d_masks_fill_squares) @test(sake::guests d2dgeom::the_default_host_matches_windows)
+    /// - 後: 縁の間の点を、`winding` なら巻き数が 0 でない所、そうでなければ奇数の所だけ数えた割合 @kani(d2d_masks_count_turns) @test(sake::guests d2dgeom::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 点と範囲はどの値でも
     #[flux_rs::spec(fn(&[Vec<[i32; 2]>], bool, Sampling, Area) -> Mask)]
@@ -202,7 +223,7 @@ impl Mask {
         let (mut active, mut crossings): (Vec<Edge>, Vec<(i64, i32)>) = (Vec::new(), Vec::new());
         let mut levels = Vec::new();
         for y in area.top..area.bottom {
-            let mut counts = vec![0_u32; crate::guest::host_len(width)];
+            let mut counts = vec![0_u32; host_len(width)];
             for at in place(y)..place(y).saturating_add(samples) {
                 while let Some(edge) = waiting.next_if(|edge| edge.first <= at) {
                     active.push(edge);
@@ -245,7 +266,7 @@ impl Mask {
         if across >= width {
             return 0;
         }
-        let at = crate::guest::host_len(down).saturating_mul(crate::guest::host_len(width)).saturating_add(crate::guest::host_len(across));
+        let at = host_len(down).saturating_mul(host_len(width)).saturating_add(host_len(across));
         self.levels.get(at).copied().unwrap_or_default()
     }
 }

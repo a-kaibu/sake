@@ -5,16 +5,21 @@ use super::figure::{Contour, Outline, Piece, Point, fitting, ordered, rounded};
 use super::rail::Join;
 use crate::win::real::{Double, Real};
 
+#[cfg(kani)]
+mod proofs;
 
 /// 2 の平方根。長方形の角の尖りの長さ。
-const DIAGONAL: Double = Double::exact(core::f64::consts::SQRT_2);
+const DIAGONAL: Double = Double::from_bits(0x3FF6_A09E_667F_3BCD);
 
 /// 点 `start` から点 `rest` を順に通って、閉じた輪郭。
 ///
 /// # 契約
 /// - 後: 直線だけの閉じた輪郭 @test(sake::guests d2dstroke::the_default_host_matches_windows)
-fn ribbon<const N: usize>(start: Point, rest: [Point; N]) -> Contour {
-    Contour { start, pieces: rest.map(Piece::Line).to_vec(), closed: true, filled: true }
+///
+/// 篩型で絞らない: 数はどの値でも (計算するだけ)
+#[flux_rs::spec(fn([Real; 2], &[[Real; 2]]) -> Contour)]
+fn ribbon(start: Point, rest: &[Point]) -> Contour {
+    Contour { start, pieces: rest.iter().copied().map(Piece::Line).collect(), closed: true, filled: true }
 }
 
 /// 長方形の輪郭。
@@ -25,7 +30,7 @@ fn ribbon<const N: usize>(start: Point, rest: [Point; N]) -> Contour {
 /// 篩型で絞らない: 数はどの値でも (写すだけ)
 #[flux_rs::spec(fn([Real; 4]) -> Contour)]
 fn plate([left, top, right, bottom]: Edges) -> Contour {
-    ribbon([left, top], [[right, top], [right, bottom], [left, bottom]])
+    ribbon([left, top], &[[right, top], [right, bottom], [left, bottom]])
 }
 
 /// 尖った角の、太さ `width` の線で長方形 `rect` の縁を引く長方形の並び。
@@ -75,7 +80,7 @@ pub(super) fn banded(rect: Edges, width: Real, join: Join) -> Vec<Contour> {
         let [west, north, east, south] = outer;
         ribbon(
             [west, top - cut],
-            [[left - cut, north], [right + cut, north], [east, top - cut], [east, bottom + cut], [right + cut, south], [left - cut, south], [west, bottom + cut]],
+            &[[left - cut, north], [right + cut, north], [east, top - cut], [east, bottom + cut], [right + cut, south], [left - cut, south], [west, bottom + cut]],
         )
     };
     let edge = match join {
@@ -93,7 +98,7 @@ pub(super) fn banded(rect: Edges, width: Real, join: Join) -> Vec<Contour> {
 ///
 /// # 契約
 /// - 後: 尖らせる角で、限りが 2 の平方根以上なら `true` @test(sake::guests d2dstroke::the_default_host_matches_windows)
-pub(super) fn squared(join: Join) -> bool {
+pub(super) const fn squared(join: Join) -> bool {
     match join {
         Join::Miter(limit) | Join::MiterOrBevel(limit) => DIAGONAL.at_most(limit),
         Join::Bevel | Join::Round => false,

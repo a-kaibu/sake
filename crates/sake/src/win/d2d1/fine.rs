@@ -1,6 +1,9 @@
 //! 曲線を線に分ける計算の、小数点の位置を固定した 128 ビットの整数。二の補数で回る四則だけを持つ。
 
-use core::ops::{Add, Neg, Shl, Shr, Sub};
+use core::ops::{Add, Neg, Sub};
+
+#[cfg(kani)]
+mod proofs;
 
 /// 固定小数点の整数。小数点の位置は使う側が決める。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -27,7 +30,8 @@ impl Fine {
     /// 篩型で絞らない: 数はどの値でも
     #[flux_rs::spec(fn(Self) -> i32)]
     pub(super) fn narrow(self) -> i32 {
-        i32::try_from(self.0).unwrap_or_else(|_| if self.0 < 0 { i32::MIN } else { i32::MAX })
+        let [a, b, c, d, ..] = self.0.clamp(i128::from(i32::MIN), i128::from(i32::MAX)).to_le_bytes();
+        i32::from_le_bytes([a, b, c, d])
     }
 
     /// 大きさ。
@@ -47,6 +51,28 @@ impl Fine {
     #[flux_rs::spec(fn(Self, i32) -> Fine)]
     pub(super) fn times(self, times: i32) -> Fine {
         Fine(self.0.wrapping_mul(i128::from(times)))
+    }
+
+    /// 2 の `by` 乗倍。
+    ///
+    /// # 契約
+    /// - 後: 左へずらした数 @kani(d2d_fine_narrows)
+    ///
+    /// 篩型で絞らない: 数はどの値でも (128 ビットで回る)
+    #[flux_rs::spec(fn(Self, u32) -> Fine)]
+    pub(super) const fn lifted(self, by: u32) -> Fine {
+        Fine(self.0.wrapping_shl(by))
+    }
+
+    /// 2 の `by` 乗で割って切り下げた数。
+    ///
+    /// # 契約
+    /// - 後: 符号を保って右へずらした数 @kani(d2d_fine_narrows)
+    ///
+    /// 篩型で絞らない: 数はどの値でも (符号を保つ)
+    #[flux_rs::spec(fn(Self, u32) -> Fine)]
+    pub(super) const fn lowered(self, by: u32) -> Fine {
+        Fine(self.0.wrapping_shr(by))
     }
 
     /// `parts` で割って 0 へ切り捨てた商。
@@ -79,19 +105,5 @@ impl Neg for Fine {
     type Output = Fine;
     fn neg(self) -> Fine {
         Fine(self.0.wrapping_neg())
-    }
-}
-
-impl Shl<u32> for Fine {
-    type Output = Fine;
-    fn shl(self, by: u32) -> Fine {
-        Fine(self.0.wrapping_shl(by))
-    }
-}
-
-impl Shr<u32> for Fine {
-    type Output = Fine;
-    fn shr(self, by: u32) -> Fine {
-        Fine(self.0.wrapping_shr(by))
     }
 }

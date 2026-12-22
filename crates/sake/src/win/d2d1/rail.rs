@@ -45,8 +45,11 @@ impl Rail {
     /// # 契約
     /// - 後: 直線が点の数だけ増える
     /// - 変える: self
-    fn line<const N: usize>(&mut self, points: [Way; N]) {
-        self.lines.extend(points.map(Stretch::Line));
+    ///
+    /// 篩型で絞らない: 数はどの値でも (計算するだけ)
+    #[flux_rs::spec(fn(&mut Self, &[Way]))]
+    fn line(&mut self, points: &[Way]) {
+        self.lines.extend(points.iter().copied().map(Stretch::Line));
     }
 
     /// 終わりの点から始めの点まで、逆にたどる線。
@@ -106,6 +109,9 @@ impl Rails {
     ///
     /// # 契約
     /// - 後: 作ったときの点
+    ///
+    /// 篩型で絞らない: 数はどの値でも (計算するだけ)
+    #[flux_rs::spec(fn(&Self) -> [Way; 2])]
     pub(super) const fn starts(&self) -> [Way; 2] {
         [self.right.start, self.left.start]
     }
@@ -114,6 +120,9 @@ impl Rails {
     ///
     /// # 契約
     /// - 後: 縁の最後の点
+    ///
+    /// 篩型で絞らない: 数はどの値でも (計算するだけ)
+    #[flux_rs::spec(fn(&Self) -> [Way; 2])]
     pub(super) fn ends(&self) -> [Way; 2] {
         [self.left.end(), self.right.end()]
     }
@@ -122,6 +131,9 @@ impl Rails {
     ///
     /// # 契約
     /// - 後: 右の縁の始めから、始めの端、左の縁、終わりの端、右の縁を逆にたどる輪郭 @test(sake::guests d2dstroke::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 数はどの値でも (計算するだけ)
+    #[flux_rs::spec(fn(&Self, &[Stretch], &[Stretch]) -> Contour)]
     pub(super) fn contour(&self, start: &[Stretch], finish: &[Stretch]) -> Contour {
         let mut pieces: Vec<Piece> = start.iter().chain(&self.left.lines).chain(finish).map(Stretch::piece).collect();
         pieces.extend(self.right.reversed());
@@ -135,8 +147,8 @@ impl Rails {
     /// - 変える: self
     pub(super) fn extend(&mut self, pen: &Pen, to: Way, aim: Way) {
         let beside = pen.beside(aim);
-        self.left.line([to - beside]);
-        self.right.line([to + beside]);
+        self.left.line(&[to - beside]);
+        self.right.line(&[to + beside]);
         (self.aim, self.at) = (aim, to);
     }
 
@@ -150,13 +162,13 @@ impl Rails {
         match join {
             Join::Miter(limit) => {
                 let ahead = pen.ahead(self.aim).times(limit.larger(Double::ONE));
-                self.left.line([left + ahead, right + ahead, right]);
-                self.right.line([right + ahead, left + ahead, left]);
+                self.left.line(&[left + ahead, right + ahead, right]);
+                self.right.line(&[right + ahead, left + ahead, left]);
                 true
             }
             Join::Bevel | Join::MiterOrBevel(_) => {
-                self.left.line([right]);
-                self.right.line([left]);
+                self.left.line(&[right]);
+                self.right.line(&[left]);
                 true
             }
             Join::Round => false,
@@ -168,6 +180,9 @@ impl Rails {
     /// # 契約
     /// - 後: 外側の縁は角の形、内側の縁は線の上の点を通って、次の線の始めの点に着く。ほとんど真っ直ぐなら何も変えない @test(sake::guests d2dstroke::the_default_host_matches_windows)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 数はどの値でも (計算するだけ)
+    #[flux_rs::spec(fn(&mut Self, &Pen, [Way; 2], Join))]
     pub(super) fn corner(&mut self, pen: &Pen, [from, to]: [Way; 2], join: Join) {
         let (aim, centre) = (pen.aim(to), self.at);
         let beside = pen.beside(aim);
@@ -192,7 +207,7 @@ impl Rails {
             let corner = Corner { ways: [from, to], turn, aim, outer: [outer.end(), next] };
             outer.lines.extend(corner.sharp(pen, held, join).into_iter().map(Stretch::Line));
         }
-        inner.line([centre, opposite]);
+        inner.line(&[centre, opposite]);
         self.aim = aim;
     }
 
@@ -201,6 +216,9 @@ impl Rails {
     /// # 契約
     /// - 後: 次の点の前の向き。向きの変わり方がペンに対して急か、縁が後ろへ戻るなら、分けた線の向きで丸めた角を足す @test(sake::guests d2dstroke::the_default_host_matches_windows)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 数はどの値でも (計算するだけ)
+    #[flux_rs::spec(fn(&mut Self, &Pen, (Way, Way, bool), [Way; 2]) -> Way)]
     pub(super) fn curve(&mut self, pen: &Pen, (to, tangent, last): (Way, Way, bool), [before, incoming]: [Way; 2]) -> Way {
         let aim = if STILL.at_most(tangent.along(tangent)) { pen.aim(tangent) } else { self.aim };
         if pen.refine.at_most(aim.along(self.aim)) {
@@ -230,23 +248,26 @@ impl Rails {
     /// # 契約
     /// - 後: 外側の縁は弧、内側の縁は線の上の点を通る線、左の縁には内側のペンの扇形も足す @test(sake::guests d2dstroke::the_default_host_matches_windows)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 数はどの値でも (計算するだけ)
+    #[flux_rs::spec(fn(&mut Self, &Pen, Way, Way, [Way; 2]))]
     fn pivot(&mut self, pen: &Pen, aim: Way, centre: Way, [from, to]: [Way; 2]) {
         let (beside, held, [left, right]) = (pen.beside(aim), self.aim, self.ends());
         let (next_left, next_right) = (centre - beside, centre + beside);
         let aims = [held, aim];
         let pie = if Double::ZERO.below(from.across(to)) {
             self.left.lines.extend(Turn { ends: [left, next_left], aims }.arc(pen, centre, false));
-            self.right.line([centre, next_right]);
+            self.right.line(&[centre, next_right]);
             Turn { ends: [right, next_right], aims: [-held, -aim] }
         } else {
             self.right.lines.extend(Turn { ends: [right, next_right], aims }.arc(pen, centre, true));
-            self.left.line([centre, next_left]);
+            self.left.line(&[centre, next_left]);
             Turn { ends: [next_left, left], aims: [aim, held] }
         };
         let ([first, last], kept) = (pie.ends, self.left.end());
-        self.left.line([first]);
+        self.left.line(&[first]);
         self.left.lines.extend(pie.arc(pen, centre, false));
-        self.left.line([last, centre, first, kept]);
+        self.left.line(&[last, centre, first, kept]);
         (self.aim, self.at) = (aim, centre);
     }
 }
@@ -302,6 +323,9 @@ impl Corner {
 ///
 /// # 契約
 /// - 後: 二つの端をつないだ輪郭 @test(sake::guests d2dstroke::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 数はどの値でも (計算するだけ)
+#[flux_rs::spec(fn(&Pen, Way, Way, [Cap; 2]) -> Contour)]
 pub(super) fn spot(pen: &Pen, at: Way, tangent: Way, [start, finish]: [Cap; 2]) -> Contour {
     let rails = Rails::new(pen, at, pen.aim(tangent));
     let (ahead, [right, left]) = (pen.ahead(rails.aim), rails.starts());

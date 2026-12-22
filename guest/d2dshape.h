@@ -94,7 +94,6 @@ static inline void *transformed_from(void *source, const float *matrix) {
 }
 
 static inline void shape_start(const char *name) {
-    out = GetStdHandle(STD_OUTPUT_HANDLE);
     paint_start(name);
     opaque = solid(target, 1.0f, 0.25f, 0.0f, 1.0f);
     half = solid(target, 0.9f, 0.3f, 0.1f, 0.4f);

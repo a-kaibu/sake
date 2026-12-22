@@ -9,6 +9,9 @@ use super::form::count;
 use super::matrix::Matrix;
 use crate::win::real::{Double, Real};
 
+#[cfg(kani)]
+mod proofs;
+
 /// 1/256 画素の格子の、画素の真ん中。
 const MIDDLE: i32 = 128;
 
@@ -38,7 +41,7 @@ impl Vertex {
     ///
     /// # 契約
     /// - 後: 左、右、上、下のどれかの距離
-    fn rest(&self, side: Side) -> Real {
+    const fn rest(&self, side: Side) -> Real {
         let [left, right, top, bottom] = self.rests;
         match side {
             Side::Left => left,

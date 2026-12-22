@@ -226,6 +226,7 @@ static void far(void) {
 }
 
 void entry(void) {
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     shape_start("d2dedge");
     blends();
     pictures();

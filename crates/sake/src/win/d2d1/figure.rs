@@ -93,7 +93,10 @@ impl Piece {
     ///
     /// # 契約
     /// - 後: 引く点と終わりの点を順に @kani(d2d_pieces_change_every_point)
-    pub(super) fn points(&self) -> &[Point] {
+    ///
+    /// 篩型で絞らない: 数はどの値でも (計算するだけ)
+    #[flux_rs::spec(fn(&Self) -> &[[Real; 2]])]
+    pub(super) const fn points(&self) -> &[Point] {
         match self {
             Piece::Line(to) => core::slice::from_ref(to),
             Piece::Curve(points) => points,
@@ -107,7 +110,7 @@ const INNER: Double = Double::from_bits(0x3FDC_A75D_DD59_6BBC);
 /// 長方形 `rect` に入るように、半径 `radii` を縮めた半径。
 ///
 /// # 契約
-/// - 後: 辺の半分より大きい半径は辺の半分 @kani(d2d_ordered_rectangles)
+/// - 後: 辺の半分より大きい半径は辺の半分 @kani(d2d_radii_fit_sides)
 ///
 /// 篩型で絞らない: 数はどの値でも (比べるだけ)
 #[flux_rs::spec(fn([Real; 4], [Real; 2]) -> [Real; 2])]
@@ -146,7 +149,7 @@ pub(super) fn rounded([left, top, right, bottom]: Edges, [across, down]: Point) 
 ///
 /// 篩型で絞らない: 数はどの値でも (比べるだけ)
 #[flux_rs::spec(fn([Real; 4]) -> [Real; 4])]
-pub(super) fn ordered([left, top, right, bottom]: Edges) -> Edges {
+pub(super) const fn ordered([left, top, right, bottom]: Edges) -> Edges {
     [left.smaller(right), top.smaller(bottom), left.larger(right), top.larger(bottom)]
 }
 
@@ -232,7 +235,7 @@ impl Outline {
     pub(super) fn turn(&mut self, [x, y, across, down, angle, sweep, size]: [u32; 7]) {
         let [x, y, across, down, angle] = [x, y, across, down, angle].map(Real::from_bits);
         let arc = Arc { end: [x, y], radii: [across, down], angle, clockwise: sweep != 0, large: size != 0 };
-        for piece in self.at().map(|at| arc.pieces(at)).unwrap_or_default() {
+        for piece in self.at().map_or_else(Vec::new, |at| arc.pieces(at)) {
             self.add(piece);
         }
     }
@@ -327,10 +330,15 @@ impl Outline {
     ///
     /// # 契約
     /// - 後: 塗らない輪郭の点は無い @test(sake::guests d2dgeom::the_default_host_matches_windows)
-    fn points(&self) -> impl Iterator<Item = Point> + '_ {
-        self.contours.iter().filter(|contour| contour.filled).flat_map(|contour| {
-            core::iter::once(contour.start).chain(contour.pieces.iter().flat_map(|piece| piece.points().iter().copied()))
-        })
+    fn points(&self) -> Vec<Point> {
+        let mut points = Vec::new();
+        for contour in self.contours.iter().filter(|contour| contour.filled) {
+            points.push(contour.start);
+            for piece in &contour.pieces {
+                points.extend(piece.points());
+            }
+        }
+        points
     }
 
     /// 曲線を持つか。
@@ -439,7 +447,8 @@ impl Figure {
     #[flux_rs::spec(fn(Vec<Contour>, bool, [u32; 2]) -> Result<Vec<Vec<[i32; 2]>>, D2d1Case>)]
     pub(super) fn traced(contours: Vec<Contour>, smooth: bool, seen: [u32; 2]) -> Result<Vec<Vec<Mark>>, D2d1Case> {
         let outline = Outline { contours, ..Outline::empty() };
-        if outline.points().any(|point| !finite(&[point]) || beyond(&[point], REACH)) {
+        let points = outline.points();
+        if !finite(&points) || beyond(&points, REACH) {
             return Err(D2d1Case::WideDrawing);
         }
         bent(&outline, (&[], IDENTITY), smooth, seen).ok_or(D2d1Case::WideDrawing)
@@ -479,6 +488,9 @@ pub(super) const fn same([x, y]: Point, [across, down]: Point) -> bool {
 ///
 /// # 契約
 /// - 後: 無限大も NaN も無ければ `true` @kani(d2d_ordered_rectangles)
+///
+/// 篩型で絞らない: 数はどの値でも (計算するだけ)
+#[flux_rs::spec(fn(&[[Real; 2]]) -> bool)]
 fn finite(points: &[Point]) -> bool {
     points.iter().flatten().all(|at| at.is_finite())
 }
@@ -487,6 +499,9 @@ fn finite(points: &[Point]) -> bool {
 ///
 /// # 契約
 /// - 後: 横か縦の大きさが `most` より大きい点があれば `true` @kani(d2d_ordered_rectangles)
+///
+/// 篩型で絞らない: 数はどの値でも (計算するだけ)
+#[flux_rs::spec(fn(&[[Real; 2]], Real) -> bool)]
 fn beyond(points: &[Point], most: Real) -> bool {
     points.iter().flatten().any(|at| most.below(at.abs()))
 }
@@ -543,7 +558,7 @@ fn bent(outline: &Outline, (stages, last): (&[Matrix], Matrix), smooth: bool, se
     for matrix in stages.iter().chain(core::iter::once(&last)) {
         placed = placed.through(*matrix);
     }
-    let points: Vec<Point> = placed.points().collect();
+    let points = placed.points();
     if !finite(&points) {
         return None;
     }
@@ -557,13 +572,13 @@ fn bent(outline: &Outline, (stages, last): (&[Matrix], Matrix), smooth: bool, se
     }
     if wide {
         placed.contours = held(placed.contours, REACH);
-        if beyond(&placed.points().collect::<Vec<Point>>(), REACH + REACH) {
+        if beyond(&placed.points(), REACH + REACH) {
             return None;
         }
     }
     let grid = if smooth && !wide { Grid::Smooth } else { cut };
     let edge = if smooth { 8 } else { 0 };
-    let [right, bottom] = seen.map(|side| i32::try_from(side).unwrap_or(i32::MAX).saturating_mul(16).saturating_add(edge));
+    let [right, bottom] = seen.map(|side| side.min(i32::MAX.cast_unsigned()).cast_signed().saturating_mul(16).saturating_add(edge));
     let polygons = placed.contours.iter().filter(|contour| contour.filled).map(|contour| {
         let mut at = grid.mark(contour.start);
         let mut points = vec![at];

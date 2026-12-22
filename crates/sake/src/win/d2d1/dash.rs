@@ -46,6 +46,9 @@ impl Dot {
     ///
     /// # 契約
     /// - 後: 前の回りの終わりと、次の回りの始めを、曲線の位置から測った二つの長さ @test(sake::guests d2dstroke::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 数はどの値でも (計算するだけ)
+    #[flux_rs::spec(fn(&Self, &Edge) -> [Double; 2])]
     pub(super) fn distances(&self, edge: &Edge) -> [Double; 2] {
         let [phase, turns] = edge.held;
         let turns = self.turn - turns;
@@ -94,6 +97,9 @@ impl Cursor {
     /// # 契約
     /// - 後: 角と同じ位置なら角。輪郭の終わりより先なら無限に遠い位置 @test(sake::guests d2dstroke::the_default_host_matches_windows)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 数はどの値でも (計算するだけ)
+    #[flux_rs::spec(fn(&mut Self, &[Edge], (Double, Double), Cycle) -> (Double, Option<Double>))]
     fn cut(&mut self, edges: &[Edge], (prefix, turn): (Double, Double), cycle: Cycle) -> (Double, Option<Double>) {
         while let Some(edge) = edges.get(self.edge) {
             if !edge.advances() {
@@ -164,7 +170,7 @@ struct Mark {
     prefix: Double,
 }
 
-impl<'a> Ruler<'a> {
+impl Ruler<'_> {
     /// 輪郭の長さ。
     ///
     /// # 契約
@@ -176,7 +182,8 @@ impl<'a> Ruler<'a> {
     /// 位置 `at` のすぐ近くの、輪郭の途中の角の位置。
     ///
     /// # 契約
-    /// - 後: 長さの差が [`NEAR`] より小さい角。無ければ `None` @test(sake::guests d2dstroke::the_default_host_matches_windows)
+    /// - 拒む: 近くに角が無ければ `None`
+    /// - 後: 長さの差が [`NEAR`] より小さい角 @test(sake::guests d2dstroke::the_default_host_matches_windows)
     fn corner(&self, at: Double) -> Option<Double> {
         let margin = self.edges.iter().map(|edge| NEAR / edge.stride).fold(NEAR, Double::larger);
         let first = self.edges.partition_point(|edge| edge.to.at_most(at - margin));
@@ -190,7 +197,8 @@ impl<'a> Ruler<'a> {
     /// 直線の途中の位置 `at` の、線の始めの点からの長さを、点と間の長さで測り直す。
     ///
     /// # 契約
-    /// - 後: 倍率の掛かる直線の途中なら長さ。他は `None` @test(sake::guests d2dstroke::the_default_host_matches_windows)
+    /// - 拒む: 倍率の掛かる直線の途中でなければ `None`
+    /// - 後: 回った数と位置から測った長さ @test(sake::guests d2dstroke::the_default_host_matches_windows)
     fn local(&self, at: Double, mark: Mark) -> Option<Double> {
         let Cycle { phase, period, scale } = self.cycle;
         let one = Double::ONE;
@@ -258,7 +266,11 @@ impl<'a> Ruler<'a> {
     /// 輪郭の終わりの点で終わる、点か間の並びの `index` 番目。
     ///
     /// # 契約
-    /// - 後: 点なら輪郭の終わりまでの点。開いた輪郭の間なら、終わりの点だけの長さの無い点 @test(sake::guests d2dstroke::the_default_host_matches_windows)
+    /// - 拒む: 閉じた輪郭か、長さの無い線で終わる輪郭か、もう終わりまで点のある輪郭の間なら `None`
+    /// - 後: 点なら輪郭の終わりまでの点。間なら、終わりの点だけの長さの無い点 @test(sake::guests d2dstroke::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 数はどの値でも (計算するだけ)
+    #[flux_rs::spec(fn(&Self, &Progress, usize) -> Option<Span>)]
     fn last(&self, progress: &Progress, index: usize) -> Option<Span> {
         let (zero, length, from) = (Double::ZERO, self.length(), progress.from);
         let tail = self.edges.last().is_some_and(|edge| !edge.advances());
@@ -274,6 +286,9 @@ impl<'a> Ruler<'a> {
     /// # 契約
     /// - 拒む: 点と間が [`MOST`] 個で終わりに届かなければ `LongDashes`
     /// - 後: 輪郭の始めから順の点 @test(sake::guests d2dstroke::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 数はどの値でも (計算するだけ)
+    #[flux_rs::spec(fn(&Self, &[Double]) -> Result<Vec<Span>, D2d1Case>)]
     pub(super) fn spans(&self, lengths: &[Double]) -> Result<Vec<Span>, D2d1Case> {
         let (zero, length) = (Double::ZERO, self.length());
         let Cycle { phase, scale, .. } = self.cycle;

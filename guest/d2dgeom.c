@@ -214,6 +214,7 @@ static void faults(void) {
 }
 
 void entry(void) {
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     shape_start("d2dgeom");
     straight();
     curved();

@@ -3,20 +3,18 @@
 use super::D2d1;
 use super::cover::upright;
 use super::dashed::{Dashes, coursed, dashed};
-use super::draw::{drawable_shape, drawn_rect, ink, paint, ready};
+use super::draw::{drawable_shape, drawn_rect, inked, paint, ready};
 use super::factory::WRONG_FACTORY;
 use super::figure::{Contour, Figure, Kind, Outline, ordered};
 use super::frame::{banded, hoop, paved, squared, tiles};
 use super::object::{Body, made, stranger};
 use super::paint::{Canvas, Placed};
-use super::queue::Step;
 use super::stroke::Stroke;
 use super::target::{change, target};
 use super::widen::{Look, widened};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
-use crate::win::api::unsupported;
 use crate::win::cases::D2d1Case;
 use crate::win::ctx::Ctx;
 use crate::win::real::Real;
@@ -123,13 +121,7 @@ where
     F: FnOnce(&Canvas, Option<&Stroke>) -> Result<Vec<Placed>, D2d1Case>,
 {
     let Ok(style) = styled(ctx, api, (this, style))? else { return Ok(Reply::Return(0)) };
-    paint(ctx, api, this, |dll, canvas| {
-        let placed = plan(&canvas, style.as_ref()).map_err(|case| unsupported(api, case))?;
-        placed.into_iter().map(|placed| {
-            let source = ink(dll, api, brush, (&canvas, &placed))?;
-            Ok(Step::Fill(placed, Box::new(source)))
-        }).collect::<Result<Vec<Step>, End>>()
-    })
+    paint(ctx, api, this, |dll, canvas| inked(dll, api, brush, (&canvas, plan(&canvas, style.as_ref()))))
 }
 
 /// ID2D1RenderTarget::DrawRectangle。
@@ -144,15 +136,12 @@ where
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, u32, Real, u32)) -> Result<Reply, End>)]
 pub(super) fn draw_rectangle(ctx: &mut Ctx<'_, '_, D2d1>, (this, rect, brush, width, style): (u32, Va, u32, Real, u32)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::DrawRectangle";
-    let rect = match drawn_rect(ctx, API, (this, rect), Some(brush))? {
-        Ok(Some(rect)) => rect,
-        Ok(None) => return Ok(Reply::Return(0)),
-        Err(raised) => return Ok(raised),
-    };
-    draw(ctx, API, (this, brush, style), |canvas, style| match style {
-        Some(_) => canvas.lined(&Figure::of(Outline::rectangle(rect)), width, style),
-        None if rect.iter().chain(&canvas.matrix).chain(&[width]).all(|value| value.is_finite()) => canvas.framed(rect, width, true),
-        None => Ok(Vec::new()),
+    drawn_rect(ctx, API, (this, rect), Some(brush), |ctx, rect| {
+        draw(ctx, API, (this, brush, style), |canvas, style| match style {
+            Some(_) => canvas.lined(&Figure::of(Outline::rectangle(rect)), width, style),
+            None if rect.iter().chain(&canvas.matrix).chain(&[width]).all(|value| value.is_finite()) => canvas.framed(rect, width, true),
+            None => Ok(Vec::new()),
+        })
     })
 }
 
@@ -168,12 +157,9 @@ pub(super) fn draw_rectangle(ctx: &mut Ctx<'_, '_, D2d1>, (this, rect, brush, wi
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, u32, Real, u32)) -> Result<Reply, End>)]
 pub(super) fn draw_ellipse(ctx: &mut Ctx<'_, '_, D2d1>, (this, ellipse, brush, width, style): (u32, Va, u32, Real, u32)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::DrawEllipse";
-    let ellipse = match drawn_rect(ctx, API, (this, ellipse), Some(brush))? {
-        Ok(Some(ellipse)) => ellipse,
-        Ok(None) => return Ok(Reply::Return(0)),
-        Err(raised) => return Ok(raised),
-    };
-    draw(ctx, API, (this, brush, style), |canvas, style| canvas.lined(&Figure::of(Outline::ellipse(ellipse)), width, style))
+    drawn_rect(ctx, API, (this, ellipse), Some(brush), |ctx, ellipse| {
+        draw(ctx, API, (this, brush, style), |canvas, style| canvas.lined(&Figure::of(Outline::ellipse(ellipse)), width, style))
+    })
 }
 
 /// ID2D1RenderTarget::DrawGeometry。
