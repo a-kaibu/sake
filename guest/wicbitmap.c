@@ -35,7 +35,8 @@ static void memory(const char *name, DWORD w, DWORD h, int format, DWORD stride,
     SetLastError(MARK);
 }
 
-static void lock(const char *name, void *bits, int x, int y, int w, int h, DWORD flags, DWORD base) {
+static void lock(const char *name, void *bits, int x, int y, int w, int h, DWORD flags, DWORD base,
+                 DWORD format_bits) {
     WICRECT rect = {x, y, w, h};
     void *held = FILL;
     if (show(name, CALL3(bits, LOCK, &rect, flags, &held)) == 0) {
@@ -49,7 +50,12 @@ static void lock(const char *name, void *bits, int x, int y, int w, int h, DWORD
         line("  value", stride);
         show("  data", CALL2(held, LOCK_DATA, &size, &data));
         line("  bytes", size);
-        line("  offset", data - base);
+        /* バイトの境目に無い矩形は別の区画なので、場所は決まらない。 */
+        if (x % 8 == 0 || format_bits >= 8) {
+            line("  offset", data - base);
+        } else {
+            line("  apart", data - base >= stride * 3);
+        }
         line("  release", RELEASE(held));
         SetLastError(MARK);
     } else {
@@ -156,26 +162,26 @@ void entry(void) {
 
     a = bitmap(5, 3, F_BGRA);
     base = base_of(a);
-    lock("lock.whole", a, 0, 0, 5, 3, 1, base);
-    lock("lock.part", a, 1, 1, 2, 2, 1, base);
-    lock("lock.last", a, 4, 2, 1, 1, 1, base);
-    lock("lock.write", a, 1, 1, 2, 2, 2, base);
-    lock("lock.both", a, 1, 1, 2, 2, 3, base);
-    lock("lock.none", a, 0, 0, 5, 3, 0, base);
-    lock("lock.flag4", a, 0, 0, 5, 3, 4, base);
-    lock("lock.flag5", a, 0, 0, 5, 3, 5, base);
-    lock("lock.outside", a, 3, 0, 3, 3, 1, base);
-    lock("lock.negative", a, -1, 0, 3, 3, 1, base);
-    lock("lock.empty", a, 1, 1, 0, 1, 1, base);
-    lock("lock.zero", a, 0, 0, 0, 0, 1, base);
-    lock("lock.negative.w", a, 1, 1, -1, 1, 1, base);
+    lock("lock.whole", a, 0, 0, 5, 3, 1, base, 32);
+    lock("lock.part", a, 1, 1, 2, 2, 1, base, 32);
+    lock("lock.last", a, 4, 2, 1, 1, 1, base, 32);
+    lock("lock.write", a, 1, 1, 2, 2, 2, base, 32);
+    lock("lock.both", a, 1, 1, 2, 2, 3, base, 32);
+    lock("lock.none", a, 0, 0, 5, 3, 0, base, 32);
+    lock("lock.flag4", a, 0, 0, 5, 3, 4, base, 32);
+    lock("lock.flag5", a, 0, 0, 5, 3, 5, base, 32);
+    lock("lock.outside", a, 3, 0, 3, 3, 1, base, 32);
+    lock("lock.negative", a, -1, 0, 3, 3, 1, base, 32);
+    lock("lock.empty", a, 1, 1, 0, 1, 1, base, 32);
+    lock("lock.zero", a, 0, 0, 0, 0, 1, base, 32);
+    lock("lock.negative.w", a, 1, 1, -1, 1, 1, base, 32);
     show("lock.null", CALL3(a, LOCK, NULL, 1, NULL));
     RELEASE(a);
     a = bitmap(20, 3, F_BW);
     base = base_of(a);
-    lock("bw.byte", a, 8, 1, 4, 1, 1, base);
-    lock("bw.bit", a, 3, 1, 4, 1, 1, base);
-    lock("bw.end", a, 16, 1, 4, 2, 1, base);
+    lock("bw.byte", a, 8, 1, 4, 1, 1, base, 1);
+    lock("bw.bit", a, 3, 1, 4, 1, 1, base, 1);
+    lock("bw.end", a, 16, 1, 4, 2, 1, base, 1);
     RELEASE(a);
 
     a = bitmap(2, 2, F_BGRA);

@@ -241,6 +241,46 @@ static inline void describe(const char *name, void *source) {
     line("  y.high", dpi[3]);
 }
 
+/* 照会の表の IID。 */
+__attribute__((unused)) static const struct {
+    const char *name;
+    const GUID *iid;
+} wic_faces[] = {
+    {"unknown", &IID_UNKNOWN},     {"factory", &IID_FACTORY},   {"factory2", &IID_FACTORY2},
+    {"components", &IID_COMPONENTS}, {"source", &IID_SOURCE},   {"bitmap", &IID_BITMAP},
+    {"converter", &IID_CONVERTER}, {"scaler", &IID_SCALER},     {"clipper", &IID_CLIPPER},
+    {"flip", &IID_FLIP},           {"palette", &IID_PALETTE},   {"lock", &IID_LOCK},
+};
+
+/* object への照会の表: 答え、置かれたもの、object と同じポインタか、増えた参照の数。 */
+static inline void ask(const char *name, void *object) {
+    DWORD i;
+    put(name);
+    put("\r\n");
+    line("  references", references(object));
+    for (i = 0; i < sizeof wic_faces / sizeof *wic_faces; i++) {
+        void *got = FILL;
+        HRESULT hr = QUERY(object, wic_faces[i].iid, &got);
+        put("  ");
+        put(wic_faces[i].name);
+        put("=");
+        put_hex((DWORD)hr);
+        put(" out=");
+        put_hex(placed(got));
+        put(" same=");
+        put_hex(got == object);
+        if (hr == 0) {
+            put(" references=");
+            put_hex(references(object));
+            RELEASE(got);
+        }
+        put(" error=");
+        put_hex(GetLastError());
+        put("\r\n");
+        SetLastError(MARK);
+    }
+}
+
 /* WIC の工場 (COM を初期化してから作る)。 */
 static inline void *factory(void) {
     void *made = NULL;
