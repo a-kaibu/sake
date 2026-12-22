@@ -1,0 +1,12 @@
+cursor8: start
+loaded=0x00000001
+loaded.error=0x00000000
+again.same=0x00000001
+again.error=0x00000000
+arrow.differs=0x00000001
+set.error=0x000004d2
+current=0x00000001
+destroy=0x00000001
+destroy.error=0x000004d2
+after_destroy.same=0x00000001
+cursor8: exit
