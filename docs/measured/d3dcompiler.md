@@ -27,16 +27,6 @@
 - D3DStripShader の旗: 1 は RDEF・STAT、2 は SDBG・SPDB・RPLY、4 は SMID・SDTL・PERF・CRPT、8 は PRIV、16 は RTS0。他の旗は見ない。NULL の出力先だけは E_FAIL。旗が 0 でも新しい入れ物を作る。
 - D3DSetBlobPart が置けるのは 10 (PRIV) と 12 (ILDN) だけ。同じ印の区画を全て除いて最後に置く。残す区画に同じ印が並ぶと、どれも最初のものの中身になる (数と順は変わらない。D3DStripShader はそれぞれの中身を残す)。置けない番号・旗・NULL か 0 バイトの中身は、検査和より先に D3DERR_INVALIDCALL。
 
-## 名前での読み込み (guest/d3dload.golden)
-
-- 名前だけで初めて読み込むと最後のエラーは 0 になる。GetProcAddress は最後のエラーを変えない。
-
-## 部品 (guest/d3dparts.golden)
-
-- 番号と区画: 0 入力 (ISG1 > ISGN)、1 出力 (OSG5 > OSG1 > OSGN)、2 入力と出力、3 パッチ (PSG1 > PCSG)、4 三つ全て、5 SDBG、6 Aon9、7 XNAP、8 XNAS、9 SPDB、10 PRIV、11 RTS0、12 ILDN、0x8000 SMID、0x8001 SDTL、0x8002 PERF、0x8003 CRPT。英大文字と数字の 4 文字の印を全て入れた入れ物で、他に部品になる印が無いことを確かめた。
-- 0 から 4 と 11 は新しい入れ物、他は区画の中身のまま。版の新しい印は並びの前後によらず選ばれ、同じ印は最初のもの。2 と 4 は一つでも欠ければ E_FAIL。
-- 引数の確かめ: 出力先の NULL と旗は入れ物より先、知らない番号は検査和より後 (どれも D3DERR_INVALIDCALL)。失敗すると出力先は元のまま。最後のエラーは変えない。
-
 ## 反映 (guest/d3dreflect.golden、guest/d3dreflectbad.golden、guest/d3dreflectkin.golden、guest/d3dreflectedge.golden)
 
 - D3DReflect が作れるのは ID3D11ShaderReflection と ID3D12ShaderReflection の二つの IID だけ (IUnknown と 10・10.1 の IID は E_INVALIDARG)。どちらも同じ仮想関数の表で、違いは割り当ての構造体の後ろに空間と番号が付くことだけ。できた反映の QueryInterface は IUnknown と両方の IID に答える。
@@ -50,3 +40,13 @@
 - 無い番号や名前は NULL でなく、プロセスに一つずつの「無いもの」のオブジェクトを返す。その GetDesc は E_FAIL、GetMemberTypeName は `$Invalid`。割り当てと署名の要素は E_INVALIDARG。
 - 型の IsEqual は、RDEF の中の記録の位置が同じかだけを見る。別のシェーダーの型でも、位置が同じなら S_OK。
 - RDEF の無いシェーダーの GetNumInterfaceSlots は、書いていないメモリを返す (実行ごとに違う)。
+
+## 名前での読み込み (guest/d3dload.golden)
+
+- 名前だけで初めて読み込むと最後のエラーは 0 になる。GetProcAddress は最後のエラーを変えない。
+
+## 部品 (guest/d3dparts.golden)
+
+- 番号と区画: 0 入力 (ISG1 > ISGN)、1 出力 (OSG5 > OSG1 > OSGN)、2 入力と出力、3 パッチ (PSG1 > PCSG)、4 三つ全て、5 SDBG、6 Aon9、7 XNAP、8 XNAS、9 SPDB、10 PRIV、11 RTS0、12 ILDN、0x8000 SMID、0x8001 SDTL、0x8002 PERF、0x8003 CRPT。英大文字と数字の 4 文字の印を全て入れた入れ物で、他に部品になる印が無いことを確かめた。
+- 0 から 4 と 11 は新しい入れ物、他は区画の中身のまま。版の新しい印は並びの前後によらず選ばれ、同じ印は最初のもの。2 と 4 は一つでも欠ければ E_FAIL。
+- 引数の確かめ: 出力先の NULL と旗は入れ物より先、知らない番号は検査和より後 (どれも D3DERR_INVALIDCALL)。失敗すると出力先は元のまま。最後のエラーは変えない。

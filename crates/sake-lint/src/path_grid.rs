@@ -21,26 +21,13 @@ const GOLDENS: [&str; 3] = ["guest/pathgrid.golden", "guest/pathgridw.golden", "
 /// put_unit が ASCII の `L` をそのまま書かない印。
 const ASCII_L: &str = "unit != '%' && unit != 'L')";
 
-/// 表の関数の名前 (`api!(Shlwapi, "名前"` の名前) と行。
-fn table_names(text: &str) -> Vec<(usize, &str)> {
-    let mut names = Vec::new();
-    for (at, line) in text.lines().enumerate() {
-        if let Some(rest) = line.trim_start().strip_prefix("api!(Shlwapi, \"")
-            && let Some((name, _)) = rest.split_once('"')
-        {
-            names.push((at.saturating_add(1), name));
-        }
-    }
-    names
-}
-
 /// 表の全ての関数を格子が呼び、shlwapi.def が書き出し、golden が揃う。
 fn path_grid(repo: &Repo, report: &mut Report) {
     if !repo.has(TABLE) {
         report.add(TABLE, 1, "パスの関数の表が無い");
         return;
     }
-    let names = table_names(repo.text(TABLE));
+    let names = crate::apis::table_names(repo.text(TABLE), "Shlwapi");
     if names.is_empty() {
         report.add(TABLE, 1, "パスの関数の表に関数が無い");
     }
