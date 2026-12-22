@@ -19,7 +19,7 @@ typedef struct {
     DWORD first;
 } Group;
 static void *fallback;
-#define LOCALE_COUNT 9u
+#define LOCALE_COUNT 8u
 static unsigned short all_of[LOCALE_COUNT][END], *groups_of;
 static Group all_groups[LOCALE_COUNT][1024], *groups;
 static DWORD group_count, scales, wrong;
@@ -285,11 +285,10 @@ void entry(void) {
     static const WCHAR NEUTRAL[] = {'j', 'a', 0};
     static const WCHAR FRENCH[] = {'f', 'r', '-', 'F', 'R', 0};
     static const WCHAR EMPTY[] = {0};
-    static const WCHAR WRONG[] = {'!', '!', 0};
     static const WCHAR SIMPLIFIED[] = {'z', 'h', '-', 'C', 'N', 0};
     static const WCHAR TRADITIONAL[] = {'z', 'h', '-', 'T', 'W', 0};
     static const WCHAR KOREAN[] = {'k', 'o', '-', 'K', 'R', 0};
-    static const WCHAR *const LOCALES[LOCALE_COUNT] = {ENGLISH, JAPANESE, NEUTRAL, FRENCH, EMPTY, WRONG, SIMPLIFIED, TRADITIONAL, KOREAN};
+    static const WCHAR *const LOCALES[LOCALE_COUNT] = {ENGLISH, JAPANESE, NEUTRAL, FRENCH, EMPTY, SIMPLIFIED, TRADITIONAL, KOREAN};
     DWORD i, k;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     begin_fonts("dwfallmap");

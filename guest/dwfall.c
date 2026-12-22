@@ -106,6 +106,15 @@ static void null_locale(void) {
     source_locale = NULL;
     mapped(S_THAI, COUNT(S_THAI), 1, 2, collection, GOTHIC, 400);
 }
+static void wrong_locale(void) {
+    static const WCHAR WRONG[] = {'!', '!', 0};
+    DWORD i;
+    source_locale = WRONG;
+    for (i = 0; i < 64; i++) {
+        mapped(S_THAI, COUNT(S_THAI), 1, 2, collection, GOTHIC, 400);
+        mapped(S_CONTROL, COUNT(S_CONTROL), 0, 1, NULL, NULL, 400);
+    }
+}
 static void maps(void) {
     static const WCHAR *const FAMILIES[] = {GOTHIC, ABSENT, EMPTY, NULL};
     DWORD i;
@@ -130,6 +139,7 @@ static void maps(void) {
     mapped(S_PLAIN, COUNT(S_PLAIN), 0, 6, collection, GOTHIC, 1000);
     guarded("null source", null_source);
     guarded("null locale", null_locale);
+    guarded("wrong locale", wrong_locale);
 }
 /* 太さ・幅・傾きを変えて、もとの家族と代わりの家族のどの書体になるか。0x2758 は太さ 400 の Segoe UI に無い。 */
 static void shapes(void) {
