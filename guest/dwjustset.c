@@ -9,8 +9,12 @@
  */
 #include "dwrender.h"
 
-#define END 0x20100u
+#define PLANES 0x40000u
+#define END (PLANES + 0x200u)
 #define ROOM 256
+
+/* 並びの `k` 番目の文字。面 0 から 3 の後に、面 14 の初めの 0x200 が続く。 */
+static DWORD point_of(DWORD k) { return k < PLANES ? k : k - PLANES + 0xE0000u; }
 
 typedef struct {
     DWORD words[4];
@@ -172,10 +176,10 @@ static void ranges(DWORD group) {
             first = k;
         } else if (!now && first != END) {
             add(on_line == 0 ? " " : ",");
-            add_hex(first, 5);
+            add_hex(point_of(first), 5);
             if (first != k - 1) {
                 add("-");
-                add_hex(k - 1, 5);
+                add_hex(point_of(k - 1), 5);
             }
             first = END;
             if (++on_line == 16) {
@@ -193,7 +197,7 @@ static void swept(const char *name, DWORD wrapping, float slack) {
     group_count = 0;
     for (k = 0; k < END; k++) {
         Signs signs;
-        write_text(k);
+        write_text(point_of(k));
         measured(k, wrapping, slack, &signs);
         for (i = 0; i < group_count && !alike(&groups[i], &signs); i++) {
         }
