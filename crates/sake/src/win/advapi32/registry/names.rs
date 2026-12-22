@@ -1,7 +1,7 @@
 //! レジストリのキーの名前を `\\` で区切ってたどる (RegOpenKeyA・RegOpenKeyExA・RegCreateKeyExA・RegDeleteKeyA)。
 //! 開くときの区切りの読み方は Windows 実機 (808、guest/regslash.golden) で測った。
 
-use super::{KeyId, Known, Registry, folded};
+use super::hive::{KeyId, Known, Registry, folded};
 use crate::end::End;
 use crate::win::api::unsupported;
 use crate::win::cases::Advapi32Case;

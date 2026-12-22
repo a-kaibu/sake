@@ -2,7 +2,8 @@
 //! `RegDeleteValueA`)。規則は [`super`] の頭にある。
 
 use super::answers::value_listing;
-use super::{ACCESS_DENIED, Data, FILE_NOT_FOUND, INVALID_HANDLE, MORE_DATA, Opened, SUCCESS, Value, known_key, len32, put, put_bytes, read_arg, read_name};
+use super::hive::{Data, Value};
+use super::{ACCESS_DENIED, FILE_NOT_FOUND, INVALID_HANDLE, MORE_DATA, Opened, SUCCESS, known_key, len32, put, put_bytes, read_arg, read_name};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
@@ -268,8 +269,8 @@ fn reg_set_value_ex_w(ctx: &mut Ctx<'_, '_, Advapi32>, args: (u32, u32, u32, u32
 /// # 契約
 /// - 拒む: reserved、[`known_key`] の拒むキー、KEY_QUERY_VALUE の無いハンドル、値のあるキー (値の並びを Windows で測っていない) なら `End`
 /// - 後: 値の無いキーは ERROR_NO_MORE_ITEMS で何も書かない (guest/regopen.golden の d3d.values_end)。キーでないハンドルは ERROR_INVALID_HANDLE @test(sake::guests regopen::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 初めて引いた予め決まったキーの木を作った後で止まる (ゲストから見える状態は変えない)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]

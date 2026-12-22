@@ -41,6 +41,32 @@ pub struct Handed {
     station: Option<Handle>,
 }
 
+impl Handed {
+    /// `named` の渡したハンドル。
+    ///
+    /// # 契約
+    /// - 拒む: まだ渡していなければ `None`
+    /// - 後: 覚えているハンドル @test(sake::guests deskname::the_default_host_matches_windows)
+    const fn given(&self, named: Named) -> Option<Handle> {
+        match named {
+            Named::Desktop => self.desktop,
+            Named::Station => self.station,
+        }
+    }
+
+    /// `named` のハンドルとして `handle` を覚える。
+    ///
+    /// # 契約
+    /// - 後: `named` の渡したハンドルは `handle` になる @test(sake::guests deskname::the_default_host_matches_windows)
+    /// - 変える: self
+    const fn keep(&mut self, named: Named, handle: Handle) {
+        match named {
+            Named::Desktop => self.desktop = Some(handle),
+            Named::Station => self.station = Some(handle),
+        }
+    }
+}
+
 /// 名前のある user32 のもの。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Named {
@@ -86,21 +112,24 @@ const fn sized(len: u32, chars: Chars, length: u32) -> Result<u32, u32> {
     if length < needed { Err(wide) } else { Ok(needed) }
 }
 
-/// 覚えている `kept` のハンドルか、無ければ作った `object` のハンドル。
+/// `named` の覚えているハンドルか、無ければ作ったハンドル。
 ///
 /// # 契約
 /// - 拒む: ハンドルの表が尽きたら `End`
 /// - 後: 二度目からは同じハンドル @test(sake::guests deskname::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ハンドルの表が尽きて止まる
-fn handed(ctx: &mut Ctx<'_, '_, User>, kept: fn(&mut Handed) -> &mut Option<Handle>, object: Object) -> Result<Reply, End> {
+fn handed(ctx: &mut Ctx<'_, '_, User>, named: Named) -> Result<Reply, End> {
     let (user, core, _) = ctx.parts();
-    let kept = kept(&mut user.station);
-    let handle = match *kept {
-        Some(handle) => handle,
-        None => core.handles.insert(object).ok_or(End::Limit(kome::Resource::Objects))?,
+    if let Some(handle) = user.station.given(named) {
+        return Ok(Reply::Return(handle.0));
+    }
+    let object = match named {
+        Named::Desktop => Object::Desktop,
+        Named::Station => Object::Station,
     };
-    *kept = Some(handle);
+    let handle = core.handles.insert(object).ok_or(End::Limit(kome::Resource::Objects))?;
+    user.station.keep(named, handle);
     Ok(Reply::Return(handle.0))
 }
 
@@ -110,7 +139,7 @@ fn handed(ctx: &mut Ctx<'_, '_, User>, kept: fn(&mut Handed) -> &mut Option<Hand
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ハンドルの表が尽きて止まる
 fn get_process_window_station(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
-    handed(ctx, |handed| &mut handed.station, Object::Station)
+    handed(ctx, Named::Station)
 }
 
 /// # 契約
@@ -128,7 +157,7 @@ fn get_thread_desktop(ctx: &mut Ctx<'_, '_, User>, (thread,): (u32,)) -> Result<
     if !ctx.core().threads.values().any(|entry| entry.id == thread) {
         return Err(unsupported("GetThreadDesktop", User32Case::DesktopOfOtherThread));
     }
-    handed(ctx, |handed| &mut handed.desktop, Object::Desktop)
+    handed(ctx, Named::Desktop)
 }
 
 /// GetUserObjectInformation の引数。

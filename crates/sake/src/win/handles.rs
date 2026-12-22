@@ -32,7 +32,7 @@ pub enum Object {
     /// セマフォ (数が残りの数の kome の合図)。
     Semaphore(ObjectId),
     /// レジストリのキー。
-    Key(super::advapi32::registry::KeyId, super::advapi32::registry::KeyRights),
+    Key(super::advapi32::registry::hive::KeyId, super::advapi32::registry::KeyRights),
     /// 自分のプロセス (`OpenProcess` で開いた。中身は求めた権利)。
     Process(u32),
     /// 待機可能タイマ。

@@ -178,8 +178,12 @@ impl Stamps {
     /// 篩型で絞らない: 時刻はどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(&mut Self, &HostPath, u64))]
     pub fn wrote(&mut self, path: &HostPath, now: u64) {
-        let stamp = self.of(path, now);
-        self.known.insert(path.clone(), Stamp { written: now, ..stamp });
+        match self.known.get_mut(path) {
+            Some(stamp) => stamp.written = now,
+            None => {
+                self.enroll(path.clone(), now, now);
+            }
+        }
     }
 
     /// `from` のファイルを時刻 `now` に `to` へ写した (CopyFile)。`over` は `to` が前から在ったか。

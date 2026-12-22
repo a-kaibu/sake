@@ -5,7 +5,7 @@
 //! CI の Windows 実機 (guest/registry.golden) で測った:
 //!
 //! - HKEY_CURRENT_USER と HKEY_LOCAL_MACHINE (32 ビットのプロセスから見たもの) の Software の下には、
-//!   Windows や入れたソフトの会社のキーがある ([`USER_VENDORS`]・[`MACHINE_VENDORS`]、CI の実機で
+//!   Windows や入れたソフトの会社のキーがある ([`hive`]、CI の実機で
 //!   見えたものの和)。その中身は測っていないので、開くことはできても、その下を開く・値を読み書きする・
 //!   並べると扱わない (`Unsupported`)。並びは実機でも動かすたびに変わる (Mozilla が増えた) ので、
 //!   Software の下を並べることも扱わない。
@@ -19,6 +19,7 @@
 //! 関数の値はエラーの番号 (0 が成功) で、最後のエラーは変えない。
 
 mod answers;
+pub(in crate::win) mod hive;
 mod names;
 #[cfg(kani)]
 mod proofs;
@@ -26,11 +27,11 @@ mod rights;
 pub(super) mod values;
 
 use answers::empty_name_handle;
+use hive::{KeyId, Known, Node, Registry, Root, Value, folded};
 use names::{BACKSLASH, Spelling, child, parts, walk};
 pub use rights::KeyRights;
 use crate::win::cases::Advapi32Case;
 use crate::win::abi::{self, Guest};
-use std::collections::BTreeMap;
 
 use crate::win::api::{Api, api, unsupported};
 use crate::win::handles::{Handle, Object};
@@ -80,169 +81,6 @@ const MORE_DATA: u32 = 234;
 const NO_MORE_ITEMS: u32 = 259;
 /// ERROR_BAD_PATHNAME: 先頭が `\` の名前を RegOpenKeyExA で開く (guest/regslash.golden)。
 const BAD_PATHNAME: u32 = 161;
-
-/// CI の Windows 実機の HKEY_CURRENT_USER\Software の下のキー (動かすたびに見えたものの和)。
-const USER_VENDORS: [&str; 9] = ["appdatalow", "ChangeTracker", "Classes", "Google", "Microsoft", "Mozilla", "Policies", "RegisteredApplications", "Wow6432Node"];
-/// CI の Windows 実機の HKEY_LOCAL_MACHINE\Software (32 ビットのプロセスから見たもの) の下のキー。
-const MACHINE_VENDORS: [&str; 14] = ["Classes", "Clients", "dotnet", "Google", "Intel", "LLVM", "Microsoft", "NuGet", "ODBC", "Policies", "Python", "RegisteredApplications", "SNIA", "Xamarin"];
-
-/// CI の Windows 実機の HKEY_LOCAL_MACHINE\Software\Microsoft\Direct3D (32 ビットのプロセスから見たもの) の子のキー。
-const DIRECT3D_KEYS: [&str; 3] = ["Drivers", "DX6TextureEnumInclusionList", "MostRecentApplication"];
-
-/// キーの番号 (ハンドルから引く。消したキーの番号は二度と使わない)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct KeyId(u64);
-
-/// HKEY_CURRENT_USER のキーの番号。
-const USER_ROOT: KeyId = KeyId(1);
-/// HKEY_LOCAL_MACHINE のキーの番号。
-const MACHINE_ROOT: KeyId = KeyId(2);
-
-/// キーについて sake が知っていること。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Known {
-    /// 全て (ゲストが作ったキー)。
-    All,
-    /// 子のキーの名前だけ: 並べた子 (中身は知らない) の他は無い。値と並びは知らない (Software)。
-    Names,
-    /// 並べた子があることだけ。他の子・値・並びは知らない (根と会社のキー)。
-    Partial,
-}
-
-/// 値の中身。
-#[derive(Clone, Debug, PartialEq, Eq)]
-enum Data {
-    /// REG_SZ (UTF-16 の単位、A 版で書いた長さのまま)。
-    Text(Vec<u16>),
-    /// REG_DWORD・REG_BINARY (種類とバイト)。
-    Bytes(u32, Vec<u8>),
-}
-
-/// 値。
-#[derive(Clone, Debug)]
-struct Value {
-    /// 名前 (UTF-16 の単位。空は既定の値)。
-    name: Vec<u16>,
-    data: Data,
-}
-
-/// キー。
-#[derive(Clone, Debug)]
-struct Node {
-    /// 名前 (UTF-16 の単位)。
-    name: Vec<u16>,
-    /// 親のキー (根は `None`)。
-    parent: Option<KeyId>,
-    known: Known,
-    /// 子のキー (大文字にした名前から引く。並びもこの順)。
-    children: BTreeMap<Vec<u16>, KeyId>,
-    values: Vec<Value>,
-}
-
-/// 大文字と小文字を区別しない名前の比べ方 (大文字にした名前)。
-///
-/// # 契約
-/// - 後: 各単位を測った大文字の表 ([`crate::host::fold_unit`]) で写した名前 @test(sake::guests regw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
-#[flux_rs::spec(fn(&[u16]) -> Vec<u16>)]
-fn folded(name: &[u16]) -> Vec<u16> {
-    name.iter().map(|unit| crate::host::fold_unit(*unit)).collect()
-}
-
-/// ASCII の決まった名前の UTF-16 の単位。
-///
-/// # 契約
-/// - 後: `name` の UTF-16 の単位
-///
-/// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(&str) -> Vec<u16>)]
-fn units(name: &str) -> Vec<u16> {
-    name.encode_utf16().collect()
-}
-
-/// プロセスのレジストリ (キーの番号から引くキーの集まり)。
-#[derive(Debug)]
-pub(in crate::win) struct Registry {
-    nodes: BTreeMap<KeyId, Node>,
-    next: u64,
-}
-
-impl Default for Registry {
-    fn default() -> Registry {
-        let mut registry = Registry { nodes: BTreeMap::new(), next: MACHINE_ROOT.0 };
-        for (root, name, vendors) in [(USER_ROOT, "HKEY_CURRENT_USER", &USER_VENDORS[..]), (MACHINE_ROOT, "HKEY_LOCAL_MACHINE", &MACHINE_VENDORS[..])] {
-            registry.nodes.insert(root, Node { name: units(name), parent: None, known: Known::Partial, children: BTreeMap::new(), values: Vec::new() });
-            let software = registry.add(root, &units("Software"), Known::Names);
-            for vendor in vendors {
-                let id = registry.add(software, &units(vendor), Known::Partial);
-                if root == MACHINE_ROOT && *vendor == "Microsoft" {
-                    // HKEY_LOCAL_MACHINE\Software\Microsoft\Direct3D は値が無く、子のキーは三つ (guest/regopen.golden の d3d.*)。
-                    let direct3d = registry.add(id, &units("Direct3D"), Known::All);
-                    for child in DIRECT3D_KEYS {
-                        registry.add(direct3d, &units(child), Known::Partial);
-                    }
-                }
-            }
-        }
-        registry
-    }
-}
-
-impl Registry {
-    /// 番号のキー。
-    ///
-    /// # 契約
-    /// - 拒む: 無い (消した) 番号なら `None`
-    /// - 後: 番号のキー
-    fn node(&self, id: KeyId) -> Option<&Node> {
-        self.nodes.get(&id)
-    }
-
-    /// 番号のキー (書き換えられる形)。
-    ///
-    /// # 契約
-    /// - 拒む: 無い (消した) 番号なら `None`
-    /// - 後: 番号のキーを書き換えられる形で返す (自らは変えない)
-    /// - 変える: self.nodes
-    /// - 失敗: 何も変えない
-    fn node_mut(&mut self, id: KeyId) -> Option<&mut Node> {
-        self.nodes.get_mut(&id)
-    }
-
-    /// 子のキーを足す (親が無ければ根のように親の無いキーになる)。
-    ///
-    /// # 契約
-    /// - 前: `parent` に `name` の子は無い @caller
-    /// - 後: 新しい番号の、何も持たない子のキーの番号
-    /// - 変える: self.nodes, self.next
-    ///
-    /// 篩型で絞らない: 名前はどの長さでも (写すだけ)
-    #[flux_rs::spec(fn(&mut Self, KeyId, &[u16], Known) -> KeyId)]
-    fn add(&mut self, parent: KeyId, name: &[u16], known: Known) -> KeyId {
-        self.next = self.next.saturating_add(1);
-        let id = KeyId(self.next);
-        self.nodes.insert(id, Node { name: name.to_owned(), parent: Some(parent), known, children: BTreeMap::new(), values: Vec::new() });
-        if let Some(node) = self.nodes.get_mut(&parent) {
-            node.children.insert(folded(name), id);
-        }
-        id
-    }
-
-    /// 子の無いキーを消す。
-    ///
-    /// # 契約
-    /// - 前: `id` は子の無い、根でないキー @caller
-    /// - 後: キーと親からの繋がりを消す
-    /// - 変える: self.nodes
-    fn remove(&mut self, id: KeyId) {
-        let Some(node) = self.nodes.remove(&id) else { return };
-        let Some(parent) = node.parent else { return };
-        if let Some(parent) = self.nodes.get_mut(&parent) {
-            parent.children.remove(&folded(&node.name));
-        }
-    }
-}
 
 /// ゲストの 0 で終わる A 版か W 版の名前 (NULL は空)。
 ///
@@ -328,13 +166,15 @@ struct Opened {
 /// # 契約
 /// - 拒む: HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー、消したキーのハンドルなら `End`
 /// - 後: キーの番号と権利 (予め決まったキーは全ての権利)。開いていないハンドルとキーでないハンドルは `None`
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 初めて引いた予め決まったキーの木を作った後で止まる (ゲストから見える状態は変えない)
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&Ctx<Advapi32>, &str, u32) -> Result<Option<Opened>, End>)]
-fn resolve(ctx: &Ctx<'_, '_, Advapi32>, api: &'static str, handle: u32) -> Result<Option<Opened>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, u32) -> Result<Option<Opened>, End>)]
+fn resolve(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, handle: u32) -> Result<Option<Opened>, End> {
     match handle {
-        HKEY_CURRENT_USER => return Ok(Some(Opened { id: USER_ROOT, rights: KeyRights::ALL })),
-        HKEY_LOCAL_MACHINE => return Ok(Some(Opened { id: MACHINE_ROOT, rights: KeyRights::ALL })),
+        HKEY_CURRENT_USER => return Ok(Some(Opened { id: ctx.dll_mut().registry.root(Root::User), rights: KeyRights::ALL })),
+        HKEY_LOCAL_MACHINE => return Ok(Some(Opened { id: ctx.dll_mut().registry.root(Root::Machine), rights: KeyRights::ALL })),
         _ if handle >= PREDEFINED_FIRST => return Err(unsupported(api, Advapi32Case::OtherPredefinedKey)),
         _ => {}
     }
@@ -350,10 +190,12 @@ fn resolve(ctx: &Ctx<'_, '_, Advapi32>, api: &'static str, handle: u32) -> Resul
 /// # 契約
 /// - 拒む: [`resolve`] の拒むハンドル、中身を全て知らない (Windows の持つ) キーなら `End`
 /// - 後: キーの番号と権利。キーでないハンドルは `None`
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 初めて引いた予め決まったキーの木を作った後で止まる (ゲストから見える状態は変えない)
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&Ctx<Advapi32>, &str, u32) -> Result<Option<Opened>, End>)]
-fn known_key(ctx: &Ctx<'_, '_, Advapi32>, api: &'static str, key: u32) -> Result<Option<Opened>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, u32) -> Result<Option<Opened>, End>)]
+fn known_key(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, key: u32) -> Result<Option<Opened>, End> {
     let Some(opened) = resolve(ctx, api, key)? else { return Ok(None) };
     match ctx.dll().registry.node(opened.id).ok_or(state("レジストリのキー"))?.known {
         Known::All => Ok(Some(opened)),
@@ -678,8 +520,8 @@ fn len32(len: usize) -> Result<u32, End> {
 /// # 契約
 /// - 拒む: [`resolve`] の拒むハンドルなら `End`
 /// - 後: キーなら 0 (sake のレジストリはプロセスの中だけにある)、キーでないハンドルは ERROR_INVALID_HANDLE @test(sake::guests registry::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 初めて引いた予め決まったキーの木を作った後で止まる (ゲストから見える状態は変えない)
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32,)) -> Result<Reply, End>)]

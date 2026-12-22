@@ -1,13 +1,13 @@
-//! Flux が match の合流で止まった四つの形。判定は一つの match の中で完結する。
+//! Flux が match の合流で止まった四つの形 (判定は一つの match の中で完結する) と、可変の借りを返す関数ポインターの引数。
 
 use syn::visit::Visit;
-use syn::{Arm, Expr, ExprMatch, Ident, Pat, Path};
+use syn::{Arm, Expr, ExprMatch, FnArg, Ident, Pat, Path, ReturnType, Signature, Type};
 
 use crate::Report;
 
 pub(super) fn check(path: &str, text: &str, report: &mut Report) {
-    // 条件付きの組の腕がない大半のファイルでは構文木をたどらない。
-    if !text.split([')', '}']).skip(1).any(|tail| tail.trim_start().starts_with("if ")) && !text.contains("None if ") {
+    // 条件付きの組の腕も、Option を可変で借りて返す型もない大半のファイルでは構文木をたどらない。
+    if !text.split([')', '}']).skip(1).any(|tail| tail.trim_start().starts_with("if ")) && !text.contains("None if ") && !text.contains("-> &mut Option<") {
         return;
     }
     if let Ok(file) = report.parsed(text) {
@@ -21,6 +21,17 @@ struct Guards<'a> {
 }
 
 impl<'ast> Visit<'ast> for Guards<'_> {
+    fn visit_signature(&mut self, node: &'ast Signature) {
+        for input in &node.inputs {
+            if let FnArg::Typed(input) = input
+                && borrowed_option(&input.ty)
+            {
+                self.report.add(self.path, node.fn_token.span.start().line, "Option を可変で借りて返す関数ポインターを引数に取ると、分けても書いても Flux が止まる (どの欄かを列挙で渡し、読むのと書くのをメソッドにする)");
+            }
+        }
+        syn::visit::visit_signature(self, node);
+    }
+
     fn visit_expr_match(&mut self, node: &'ast ExprMatch) {
         let line = node.match_token.span.start().line;
         if sibling_guard(node) {
@@ -37,6 +48,16 @@ impl<'ast> Visit<'ast> for Guards<'_> {
         }
         syn::visit::visit_expr_match(self, node);
     }
+}
+
+// fn handed(ctx, kept: fn(&mut Handed) -> &mut Option<Handle>, ..) { let kept = kept(&mut user.station); .. *kept = Some(handle); }
+// (GetThreadDesktop と GetProcessWindowStation の覚えたハンドル、user32/station.rs。PR #193 の flux の失敗)
+fn borrowed_option(ty: &Type) -> bool {
+    let Type::BareFn(pointer) = ty else { return false };
+    let ReturnType::Type(_, given) = &pointer.output else { return false };
+    let Type::Reference(given) = &**given else { return false };
+    let Type::Path(inner) = &*given.elem else { return false };
+    given.mutability.is_some() && inner.path.segments.last().is_some_and(|segment| segment.ident == "Option")
 }
 
 // match handles.get(h) { Some(Object::Section(key, rights)) => .., None if h == 0 => .., .. }
@@ -218,6 +239,21 @@ fn sample(given: Option<(bool, DcKind)>, released: bool) -> u32 {
 }
 ";
 
+const BORROWED_OPTION: &str = "
+fn sample(handed: &mut Handed, kept: fn(&mut Handed) -> &mut Option<Handle>, made: Handle) -> Handle {
+    let kept = kept(handed);
+    if let Some(handle) = *kept {
+        return handle;
+    }
+    *kept = Some(made);
+    made
+}
+";
+
+pub(super) fn borrowed_option_pointer(repo: &mut crate::Repo) {
+    repo.append("crates/sake/src/win/user32/station.rs", BORROWED_OPTION);
+}
+
 pub(super) fn guarded_none_fields(repo: &mut crate::Repo) {
     repo.append("crates/sake/src/win/user32/paint.rs", GUARDED_NONE_FIELDS);
 }
@@ -244,7 +280,7 @@ pub(super) fn braced_variants(repo: &mut crate::Repo) {
 
 #[cfg(test)]
 mod tests {
-    use super::{BRACED, FIELD, GUARDED_NONE, GUARDED_NONE_FIELDS, GUARDED_NONE_TUPLE, VARIANTS, check};
+    use super::{BORROWED_OPTION, BRACED, FIELD, GUARDED_NONE, GUARDED_NONE_FIELDS, GUARDED_NONE_TUPLE, VARIANTS, check};
     use crate::Report;
 
     #[test]
@@ -262,6 +298,9 @@ mod tests {
         assert_eq!(count(&GUARDED_NONE_FIELDS.replace("None if released => 0,", "")), 0);
         assert_eq!(count(GUARDED_NONE_TUPLE), 1);
         assert_eq!(count(&GUARDED_NONE_TUPLE.replace("Some((true, DcKind::Own))", "Some(given)")), 0);
+        assert_eq!(count(BORROWED_OPTION), 1);
+        assert_eq!(count(&BORROWED_OPTION.replace("&mut Option<Handle>", "&Option<Handle>")), 0);
+        assert_eq!(count("fn ok(handed: &mut Handed) -> &mut Option<Handle> { &mut handed.desktop }"), 0);
         assert_eq!(count(VARIANTS), 1);
         assert_eq!(count(&FIELD.replace("b.active", "other.active")), 0);
         assert_eq!(count(&FIELD.replace("b.advance", "other.advance")), 0);

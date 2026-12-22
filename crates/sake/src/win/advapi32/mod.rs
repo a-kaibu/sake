@@ -8,7 +8,7 @@ mod username;
 #[derive(Debug, Default)]
 pub struct Advapi32 {
     /// レジストリ。
-    pub(in crate::win) registry: registry::Registry,
+    pub(in crate::win) registry: registry::hive::Registry,
     /// 利用者。
     account: username::Account,
 }
