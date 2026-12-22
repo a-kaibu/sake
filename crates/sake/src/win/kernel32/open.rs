@@ -216,15 +216,17 @@ fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars,
     if let Some(marks) = marks_after(before, opened.existed, how, flags) {
         ctx.parts().1.files.mark(folded.clone(), Marks::File(marks));
         let (_, core, env) = ctx.parts();
-        match length {
-            _ if !opened.existed => notify::created(core, env, &folded, Kinds::FILE_NAME, Kinds::NONE)?,
-            Some(length) if how == CREATE_ALWAYS => notify::changed(core, env, &folded, notify::emptied(length))?,
-            // 空のファイルの切り詰めは何も変えない (guest/chgkinds.golden の open.truncate.empty・open.truncate)。
-            Some(length) => {
+        if !opened.existed {
+            notify::created(core, env, &folded, Kinds::FILE_NAME, Kinds::NONE)?;
+        } else if let Some(length) = length {
+            let kinds = if how == CREATE_ALWAYS {
+                notify::emptied(length)
+            } else {
+                // 空のファイルの切り詰めは何も変えない (guest/chgkinds.golden の open.truncate.empty・open.truncate)。
                 let archived = marks != Marks::file_or(before, Attributes::FRESH_FILE);
-                notify::changed(core, env, &folded, Kinds::SIZE.with(Kinds::LAST_WRITE).when(length > 0).with(Kinds::ATTRIBUTES.when(archived)))?;
-            }
-            None => {}
+                Kinds::SIZE.with(Kinds::LAST_WRITE).when(length > 0).with(Kinds::ATTRIBUTES.when(archived))
+            };
+            notify::changed(core, env, &folded, kinds)?;
         }
     }
     let key = ctx.parts().1.files.insert(opened.file, folded, read, write, share, opened.len);
