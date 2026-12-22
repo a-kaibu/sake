@@ -560,7 +560,8 @@ mod proofs;
 
 #[cfg(test)]
 mod tests {
-    use super::{Blend, Channels, Corner, Dye, Triangle, blended, shares, whole};
+    use super::pieces::Spot;
+    use super::{Blend, Channels, Dye, Piece, blended, shares, whole};
 
     /// 端数の無いテクセルの整数の計算は、単精度の計算と同じ値。
     #[test]
@@ -609,8 +610,8 @@ mod tests {
     }
 
     /// 位置 (`x`, `y`) (1/256 画素) の頂点。
-    fn corner((x, y): (i64, i64)) -> Corner {
-        Corner { x, y, place: [0.0; 2], color: [0; 4], glow: [0; 4], uv: [0.0; 2] }
+    fn spot((x, y): (i64, i64)) -> Spot {
+        Spot { at: [x, y], place: [0.0; 2], color: [0.0; 4], uv: [0.0; 2] }
     }
 
     /// 四角形を二通りの対角線で分けた三角形の組は、どちらも同じ画素を一度ずつ覆う。
@@ -621,13 +622,13 @@ mod tests {
         for (index, left) in places.iter().enumerate() {
             for right in places.iter().skip(index + 1) {
                 for lean in [-200i64, 0, 131, 256] {
-                    let quad = [(*left, 64), (*right + lean, 64 - lean), (*right, 1100), (*left - lean, 900)].map(corner);
+                    let quad = [(*left, 64), (*right + lean, 64 - lean), (*right, 1100), (*left - lean, 900)].map(spot);
                     let [a, b, c, d] = quad;
-                    let count = |pair: [[Corner; 3]; 2], x: i64, y: i64| {
-                        pair.iter().filter_map(|corners| Triangle::new(*corners, true)).filter(|triangle| triangle.rows(6).contains(&y) && triangle.span(y, 6).contains(&x)).count()
+                    let count = |pair: [[Spot; 3]; 2], x: i64, y: i64| {
+                        pair.iter().filter_map(|[a, b, c]| Piece::new(*a, *b, *c)).filter(|triangle| triangle.rows(6).contains(&y) && triangle.span(y, 6).contains(&x)).count()
                     };
                     // 行の覆う画素は、三角形の列の中にある。
-                    for triangle in [[a, b, c], [a, c, d], [a, b, d], [b, c, d]].into_iter().filter_map(|corners| Triangle::new(corners, true)) {
+                    for triangle in [[a, b, c], [a, c, d], [a, b, d], [b, c, d]].into_iter().filter_map(|[a, b, c]| Piece::new(a, b, c)) {
                         let columns = triangle.columns(6);
                         assert!((0..6).all(|y| triangle.span(y, 6).all(|x| columns.contains(&x))), "{triangle:?}");
                     }

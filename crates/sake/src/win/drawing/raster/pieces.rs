@@ -43,7 +43,7 @@ impl Piece {
     ///
     /// 篩型で絞らない: 位置は [`Corner`] が 2^24 より小さくしている
     #[flux_rs::spec(fn(Spot, Spot, Spot) -> Option<Self>)]
-    fn new(base: Spot, here: Spot, next: Spot) -> Option<Self> {
+    pub(super) fn new(base: Spot, here: Spot, next: Spot) -> Option<Self> {
         match edge(base.at, here.at, next.at).cmp(&0) {
             std::cmp::Ordering::Greater => Some(Piece { spots: [base, here, next] }),
             std::cmp::Ordering::Less => Some(Piece { spots: [base, next, here] }),
@@ -249,3 +249,6 @@ pub(super) fn pieces(corners: &[Corner; 3], size: [u16; 2]) -> Vec<Piece> {
     }).collect();
     Piece::fan(&spots)
 }
+
+#[cfg(test)]
+mod tests;

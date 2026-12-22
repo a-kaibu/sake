@@ -320,3 +320,19 @@ impl Texture<'_> {
 
 #[cfg(kani)]
 mod proofs;
+
+#[cfg(test)]
+mod tests {
+    use super::super::raster::shares;
+    use super::mixed_share;
+
+    /// 端数の無い値の割合は、バイトを 255 で割った割合と全て同じ。
+    #[test]
+    fn whole_texels_have_the_share_of_their_byte() {
+        for byte in 0..=u8::MAX {
+            assert_eq!([mixed_share(u16::from(byte) * 128); 4], shares([byte; 4]), "{byte}");
+        }
+        // 割り算とは最後の桁の違う値。
+        assert_eq!(mixed_share(16_766).to_bits(), (16_766.0f32 / 32_640.0).to_bits() + 1);
+    }
+}
