@@ -107,6 +107,7 @@ node-contract	意味
 node-guests	意味	
 once-position	意味	
 one-blob	番人	共有の ID3DBlob (win/d3dcompiler/blob.rs)。規則は他の DLL が同じ IID のオブジェクトを自分で持つことを止める
+one-parse	方針	リンターの規則は、同じソースの構文木を使い回す (2026-12-22)
 oracle-tests	意味	
 os-free-files	番人	旗・失敗・命令は型 (Access・Status・Refusal) でだけ渡す。規則は OS の番号や名前がその型の代わりに入ることを止める
 outside-locks	意味	
@@ -131,11 +132,13 @@ region-one-exit	意味
 replay-complete	意味	
 required-lints	方針	コンパイラと clippy の禁止を緩めない
 rewrites-proved	意味	
+root-messages	意味	
 rounding-division	番人	win/division.rs の floor_div・ceil_div。規則は場所ごとの除算を止める
 run-lifetime	意味	
 session-outputs	体裁	接続の試験の比べ方
 session-surface	番人	sake::session の公開の型。規則は内部の型を見せることを止める
 shared-api-names	意味	
+ship-wasm	意味	
 silent-fallbacks	方針	型やアーキテクチャで誤りを書けなくする (こた 2026-12-19)。変換の失敗を別の値で黙って読み替える所を増やさず、減らす一方
 simd-exact	意味	
 simd-in-tier	意味	
