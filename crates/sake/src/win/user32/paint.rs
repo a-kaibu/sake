@@ -149,24 +149,22 @@ impl Dcs {
 pub fn present(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd) {
     let now = env.kernel.now();
     let Some(hwnd) = user.root(hwnd) else { return };
-    let Some(window) = user.windows.get_mut(&hwnd) else { return };
-    if !window.drawn {
-        return;
-    }
-    window.drawn = false;
-    if let Some(frame) = frame(window, hwnd, now) {
+    let Some(pixels) = user.take_drawn(hwnd) else { return };
+    if let Some(frame) = user.window(hwnd.0).and_then(|window| frame(window, hwnd, pixels, now)) {
         env.outputs.push(Output::Frame(frame));
     }
 }
 
-/// ウィンドウの面の画面。大きさが無ければ `None`。
+/// 面の画素 `pixels` のウィンドウの画面。大きさが無ければ `None`。
 ///
 /// # 契約
 /// - 拒む: 面の大きさが無ければ `None`
 /// - 後: クライアントの位置と大きさ、時刻 `now`、大きさに合わせた画素のウィンドウの画面
-fn frame(window: &Window, hwnd: Hwnd, now: kome::Instant) -> Option<Frame> {
+///
+/// 篩型で絞らない: 画素はどの長さでも (クライアントの大きさに合わせる)
+#[flux_rs::spec(fn(&Window, Hwnd, Vec<u8>, kome::Instant) -> Option<Frame>)]
+fn frame(window: &Window, hwnd: Hwnd, mut pixels: Vec<u8>, now: kome::Instant) -> Option<Frame> {
     let layout = window.layout()?;
-    let mut pixels = window.surface.clone();
     pixels.resize(crate::guest::host_len(layout.bytes()), 0);
     Some(Frame { window: hwnd.0, left: window.client.left, top: window.client.top, width: layout.width(), height: layout.height(), at: now, pixels })
 }
