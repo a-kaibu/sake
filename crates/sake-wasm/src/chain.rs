@@ -36,8 +36,9 @@
 //! 表 `env.links` (表 0) と表 `env.blocks` (表 1、ホストが欄を足すたびに伸ばす)。export: `chain`・`flags`・`call`・`warm`。
 //! 表を import するのはこの module だけ (lint link-table-owner)。
 //!
-//! 64 ビットの番地のブロック ([`crate::wide`]) のつなぎの module ([`wide_module`]) は `chain(remaining: i64, pc: i64) -> code`
-//! だけを export する。欄と印の引き方は同じ形で、番地の幅と式の定数だけが違う ([`Key`])。
+//! 64 ビットの番地のブロック ([`crate::wide`]) のつなぎの module ([`wide_module`]) は `chain(remaining: i64, pc: i64) -> code`・
+//! `call`・`warm` を export する。欄と印の引き方は同じ形で、番地の幅と式の定数だけが違う ([`Key`])。`call` が写すのは、その CPU の
+//! 状態の記憶の長さ。64 ビットのブロックは TF を見ないので、`warm` は実行量 0 で呼び、ブロックは入口で何もせずに Short で返る。
 
 use wasm_encoder::{
     BlockType, CodeSection, EntityType, ExportKind, ExportSection, Function, FunctionSection, ImportSection, Instruction,
@@ -61,7 +62,7 @@ pub const FLAGS_PARAMS: [ValType; 4] = [ValType::I32; 4];
 /// `flags` の結果の型。
 pub const FLAGS_RESULTS: [ValType; 1] = [ValType::I32];
 /// `flags` の型の番号 (この module の中)。
-const FLAGS_TYPE: u32 = 2;
+const FLAGS_TYPE: u32 = 4;
 
 /// 呼び口の export の名前。
 pub const CALL_EXPORT: &str = "call";
@@ -72,7 +73,7 @@ pub const CALL_RESULTS: [ValType; 1] = [ValType::I32];
 /// `call` が、欄が表の外か空のときに返す番号。
 pub const MISSING: i32 = -1;
 /// `call` の型の番号 (この module の中)。
-const CALL_TYPE: u32 = 3;
+const CALL_TYPE: u32 = 2;
 /// `call` の引数: ブロックの番号 (i32)。
 const CALL_MODULE: u32 = 0;
 /// `call` の引数: ホストの記憶の中の状態の記憶の位置 (i32)。
@@ -88,7 +89,7 @@ pub const WARM_PARAMS: [ValType; 1] = [ValType::I32];
 /// `warm` の結果の型。
 pub const WARM_RESULTS: [ValType; 1] = [ValType::I32];
 /// `warm` の型の番号 (この module の中)。
-const WARM_TYPE: u32 = 4;
+const WARM_TYPE: u32 = 3;
 /// `warm` の引数: ブロックの番号 (i32)。
 const WARM_MODULE: u32 = 0;
 /// 状態の記憶 (記憶の番号)。
@@ -187,27 +188,37 @@ fn store_state_word(body: &mut Function, offset: u32, value: u32) {
 /// 初回呼び出し `warm` の本体。
 ///
 /// # 契約
-/// - 後: 欄 `module` が表の外か空なら MISSING を返し、そうでなければ状態の記憶の EFLAGS を TF だけ、LAZY_OP を 0 にして欄の関数を `run(1)` として呼び、Interpret で返れば 1、他なら 0 を返す本体 @test(the_first_call_runs_the_block_with_only_the_trap_flag) @test(the_first_call_answers_zero_when_the_block_runs_instructions) @test(the_first_call_answers_missing_for_an_empty_or_outside_slot)
-fn warm_body() -> Function {
+/// - 後: 欄 `module` が表の外か空なら MISSING を返し、そうでなければ状態の記憶の LAZY_OP を 0 にして、欄の関数を何も実行せずに返る形 (32 ビットなら EFLAGS を TF だけにして `run(1)`、64 ビットなら `run(0)`) で呼び、その形の番号 (Interpret か Short) で返れば 1、他なら 0 を返す本体 @test(the_first_call_runs_the_block_with_only_the_trap_flag) @test(the_first_call_answers_zero_when_the_block_runs_instructions) @test(the_first_call_answers_missing_for_an_empty_or_outside_slot) @test(the_wide_module_calls_with_the_state_of_its_cpu)
+fn warm_body(key: Key) -> Function {
     let mut body = Function::new([]);
     refuse_missing(&mut body, WARM_MODULE);
-    store_state_word(&mut body, abi::LAZY_OP, 0);
-    store_state_word(&mut body, abi::FLAGS, sake_cpu::Flags::TF);
-    body.instruction(&Instruction::I64Const(1));
+    let (lazy, budget, code) = match key {
+        Key::Narrow => (abi::LAZY_OP, 1, Code::Interpret),
+        Key::Wide => (crate::wide::abi::LAZY_OP, 0, Code::Short),
+    };
+    store_state_word(&mut body, lazy, 0);
+    match key {
+        Key::Narrow => store_state_word(&mut body, abi::FLAGS, sake_cpu::Flags::TF),
+        Key::Wide => {}
+    }
+    body.instruction(&Instruction::I64Const(budget));
     body.instruction(&Instruction::LocalGet(WARM_MODULE));
     body.instruction(&Instruction::CallIndirect { type_index: RUN_TYPE, table_index: BLOCKS });
-    body.instruction(&Instruction::I32Const(Code::Interpret.number()));
+    body.instruction(&Instruction::I32Const(code.number()));
     body.instruction(&Instruction::I32Eq);
     body.instruction(&Instruction::End);
     body
 }
 
-/// 状態の記憶の [`abi::STATE_BYTES`] バイトを写す命令 (`to_block` ならホストの記憶から状態の記憶へ、でなければ逆)。
+/// 状態の記憶の `bytes` バイトを写す命令 (`to_block` ならホストの記憶から状態の記憶へ、でなければ逆)。
 ///
 /// # 契約
-/// - 後: ホストの記憶の `state` と状態の記憶の 0 の間で STATE_LEN バイトを写す命令を書く
+/// - 後: ホストの記憶の `state` と状態の記憶の 0 の間で `bytes` バイトを写す命令を書く
 /// - 変える: body
-fn copy_state(body: &mut Function, to_block: bool) {
+///
+/// 篩型で絞らない: 長さはどの値でも (命令に書くだけ)
+#[flux_rs::spec(fn(&mut Function, u32, bool) -> ())]
+fn copy_state(body: &mut Function, bytes: u32, to_block: bool) {
     if to_block {
         body.instruction(&Instruction::I32Const(0));
         body.instruction(&Instruction::LocalGet(CALL_STATE));
@@ -215,7 +226,7 @@ fn copy_state(body: &mut Function, to_block: bool) {
         body.instruction(&Instruction::LocalGet(CALL_STATE));
         body.instruction(&Instruction::I32Const(0));
     }
-    body.instruction(&Instruction::I32Const(abi::STATE_BYTES.cast_signed()));
+    body.instruction(&Instruction::I32Const(bytes.cast_signed()));
     let (dst_mem, src_mem) = if to_block { (STATE_MEMORY, GUEST_MEMORY) } else { (GUEST_MEMORY, STATE_MEMORY) };
     body.instruction(&Instruction::MemoryCopy { src_mem, dst_mem });
 }
@@ -223,16 +234,19 @@ fn copy_state(body: &mut Function, to_block: bool) {
 /// 呼び口 `call` の本体。
 ///
 /// # 契約
-/// - 後: 欄 `module` が表の外か空なら MISSING を返し、そうでなければ状態の記憶をホストの記憶の `state` から写し、欄の関数を `run(budget)` として呼び、状態の記憶を写し戻して返る理由の番号を返す本体 @test(the_caller_copies_the_state_around_the_block_it_calls) @test(the_caller_answers_missing_for_an_empty_or_outside_slot)
-fn call_body() -> Function {
+/// - 後: 欄 `module` が表の外か空なら MISSING を返し、そうでなければ状態の記憶をホストの記憶の `state` から写し、欄の関数を `run(budget)` として呼び、状態の記憶を写し戻して返る理由の番号を返す本体。写すのは `bytes` バイト @test(the_caller_copies_the_state_around_the_block_it_calls) @test(the_caller_answers_missing_for_an_empty_or_outside_slot) @test(the_wide_module_calls_with_the_state_of_its_cpu)
+///
+/// 篩型で絞らない: 長さはどの値でも (命令に書くだけ)
+#[flux_rs::spec(fn(u32) -> Function)]
+fn call_body(bytes: u32) -> Function {
     let mut body = Function::new([(1, ValType::I32)]);
     refuse_missing(&mut body, CALL_MODULE);
-    copy_state(&mut body, true);
+    copy_state(&mut body, bytes, true);
     body.instruction(&Instruction::LocalGet(CALL_BUDGET));
     body.instruction(&Instruction::LocalGet(CALL_MODULE));
     body.instruction(&Instruction::CallIndirect { type_index: RUN_TYPE, table_index: BLOCKS });
     body.instruction(&Instruction::LocalSet(CALL_CODE));
-    copy_state(&mut body, false);
+    copy_state(&mut body, bytes, false);
     body.instruction(&Instruction::LocalGet(CALL_CODE));
     body.instruction(&Instruction::End);
     body
@@ -241,7 +255,7 @@ fn call_body() -> Function {
 /// 64 ビットの番地のブロックが import する `chain` の型 (残りの実行量, 次の番地) -> 返る理由 ([`RESULTS`])。
 pub const WIDE_PARAMS: [ValType; 2] = [ValType::I64; 2];
 
-/// 番地の幅ごとに違う、欄と印の引き方。
+/// 番地の幅ごとに違う、欄と印の引き方と、初回呼び出しの仕方。
 #[derive(Clone, Copy)]
 enum Key {
     /// 32 ビット ([`abi::link_slot`]、印は 4 バイトずつ)。
@@ -342,30 +356,17 @@ fn chain_body(key: Key) -> Function {
     body
 }
 
-/// 64 ビットの番地のブロックのつなぎの module。
+/// 64 ビットの CPU `I` のブロックのつなぎの module。
 ///
 /// # 契約
-/// - 後: つなぎの表 `env.links` を import し、`chain(残りの実行量, 次の番地)` を export する module @test(x64_runs_match_the_reference_at_every_budget)
+/// - 拒む: 状態の記憶の長さが 32 ビットに収まらなければ `None`
+/// - 後: つなぎの表 `env.links` とブロックの表 `env.blocks` を import し、`chain(残りの実行量, 次の番地)` と、`I` の状態の記憶を写す `call` と、実行量 0 で呼ぶ `warm` を export する module @test(x64_runs_match_the_reference_at_every_budget) @test(the_wide_module_calls_with_the_state_of_its_cpu)
 #[must_use]
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない (module のバイト列を作るだけ)
-#[flux_rs::spec(fn() -> Vec<u8>)]
-pub fn wide_module() -> Vec<u8> {
-    let mut types = TypeSection::new();
-    types.ty().function(WIDE_PARAMS, RESULTS);
-    types.ty().function([ValType::I64], [ValType::I32]);
-    let mut imports = ImportSection::new();
-    crate::emit::import_memories(&mut imports);
-    imports.import("env", "links", EntityType::Table(table_type()));
-    let mut functions = FunctionSection::new();
-    functions.function(CHAIN_TYPE);
-    let mut exports = ExportSection::new();
-    exports.export(EXPORT, ExportKind::Func, 0);
-    let mut code = CodeSection::new();
-    code.function(&chain_body(Key::Wide));
-    let mut module = Module::new();
-    module.section(&types).section(&imports).section(&functions).section(&exports).section(&code);
-    module.finish()
+#[flux_rs::spec(fn<I>() -> Option<Vec<u8>>)]
+pub fn wide_module<I: crate::wide::dispatch::Arch>() -> Option<Vec<u8>> {
+    Some(assemble(Key::Wide, u32::try_from(I::BLANK.as_ref().len()).ok()?))
 }
 
 /// つなぎの module。
@@ -377,31 +378,50 @@ pub fn wide_module() -> Vec<u8> {
 /// 篩型で絞らない: 整数を受け取らず返さない (module のバイト列を作るだけ)
 #[flux_rs::spec(fn() -> Vec<u8>)]
 pub fn module() -> Vec<u8> {
+    assemble(Key::Narrow, abi::STATE_BYTES)
+}
+
+/// `call` が状態の記憶の `state_bytes` バイトを写す、つなぎの module。
+///
+/// # 契約
+/// - 後: 番地の幅が `key` の、`chain`・`call`・`warm` (32 ビットなら `flags` も) を export する module
+///
+/// 篩型で絞らない: 長さはどの値でも (命令に書くだけ)
+#[flux_rs::spec(fn(Key, u32) -> Vec<u8>)]
+fn assemble(key: Key, state_bytes: u32) -> Vec<u8> {
     let mut types = TypeSection::new();
-    types.ty().function(PARAMS, RESULTS);
+    match key {
+        Key::Narrow => types.ty().function(PARAMS, RESULTS),
+        Key::Wide => types.ty().function(WIDE_PARAMS, RESULTS),
+    }
     types.ty().function([ValType::I64], [ValType::I32]);
-    types.ty().function(FLAGS_PARAMS, FLAGS_RESULTS);
     types.ty().function(CALL_PARAMS, CALL_RESULTS);
     types.ty().function(WARM_PARAMS, WARM_RESULTS);
+    types.ty().function(FLAGS_PARAMS, FLAGS_RESULTS);
     let mut imports = ImportSection::new();
     crate::emit::import_memories(&mut imports);
     imports.import("env", "links", EntityType::Table(table_type()));
     imports.import("env", "blocks", EntityType::Table(blocks_table_type()));
     let mut functions = FunctionSection::new();
     functions.function(CHAIN_TYPE);
-    functions.function(FLAGS_TYPE);
     functions.function(CALL_TYPE);
     functions.function(WARM_TYPE);
     let mut exports = ExportSection::new();
     exports.export(EXPORT, ExportKind::Func, 0);
-    exports.export(FLAGS_EXPORT, ExportKind::Func, 1);
-    exports.export(CALL_EXPORT, ExportKind::Func, 2);
-    exports.export(WARM_EXPORT, ExportKind::Func, 3);
+    exports.export(CALL_EXPORT, ExportKind::Func, 1);
+    exports.export(WARM_EXPORT, ExportKind::Func, 2);
     let mut code = CodeSection::new();
-    code.function(&chain_body(Key::Narrow));
-    code.raw(FLAGS_BODY);
-    code.function(&call_body());
-    code.function(&warm_body());
+    code.function(&chain_body(key));
+    code.function(&call_body(state_bytes));
+    code.function(&warm_body(key));
+    match key {
+        Key::Narrow => {
+            functions.function(FLAGS_TYPE);
+            exports.export(FLAGS_EXPORT, ExportKind::Func, 3);
+            code.raw(FLAGS_BODY);
+        }
+        Key::Wide => {}
+    }
     let mut module = Module::new();
     module.section(&types).section(&imports).section(&functions).section(&exports).section(&code);
     module.finish()

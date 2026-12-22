@@ -572,6 +572,8 @@ impl Exec<'_> {
             | Op::Cmpxchg8b { .. }
             | Op::Cpuid
             | Op::Rdtsc
+            | Op::StoreSegment { .. }
+            | Op::LoadSegment { .. }
             | Op::Call { .. }
             | Op::Jmp { .. }
             | Op::Jcc { .. }

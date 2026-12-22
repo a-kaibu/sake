@@ -233,6 +233,8 @@ pub enum Reply {
     Call(callback::Callback),
     /// 例外を配るか巻き戻す (RaiseException・RtlUnwind)。
     Seh(kernel32::seh::Request),
+    /// この記録のファイバーへ切り替える (SwitchToFiber)。
+    Fiber(u32),
 }
 
 /// 一つの Windows プロセス。
@@ -477,6 +479,7 @@ impl Windows {
             procs: procs::Procs::new(process, PROCESS_ID.wrapping_add(PROCESS_ID_STRIDE), options.speakers),
         };
         win.gdi32.system = gdi32::text::system::load(program.fonts)?;
+        win.gdi32.font_list = program.font_list;
         kernel32::folders::system_directories(env)?;
         let command: Vec<u16> = program.command_line().encode_utf16().collect();
         win.load_process(env, image, format!("C:\\{}", program.name.get()), &command)?;

@@ -12,8 +12,8 @@ use crate::win::user32::cursor::Hcursor;
 use crate::win::Reply;
 
 /// # 契約
-/// - 拒む: [`super::place_cursor`] の拒むもの
-/// - 後: カーソルを動かし、下にウィンドウがあれば (位置が変わらなくても) WM_MOUSEMOVE を積んで TRUE を返す @test(sake::guests rawmsg::the_default_host_matches_windows)
+/// - 拒む: [`super::late::place`] の拒むもの
+/// - 後: カーソルを動かし、下にウィンドウがあれば (位置が変わらなくても) 後で WM_MOUSEMOVE を積むことにして ([`super::late`])、TRUE を返す @test(sake::guests rawmsg::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — カーソルを動かす途中で止まる
 ///
@@ -22,7 +22,7 @@ use crate::win::Reply;
 pub(in crate::win::user32) fn set_cursor_pos(ctx: &mut Ctx<'_, '_, User>, (x, y): (u32, u32)) -> Result<Reply, End> {
     let (x, y) = (x.cast_signed(), y.cast_signed());
     let (user, _, env) = ctx.parts();
-    super::place_cursor(user, env, x, y)?;
+    super::late::place(user, env, x, y)?;
     Ok(Reply::Return(TRUE))
 }
 

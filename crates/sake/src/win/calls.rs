@@ -208,7 +208,7 @@ impl Windows {
         match loaded {
             Ok(()) => self.resume(env, thread, frame, eax),
             Err(sake_cpu::exec::Exit::Trap(trap)) => self.raise(env, thread, crate::run::exception(eip, trap, mxcsr)?),
-            Err(sake_cpu::exec::Exit::Budget | sake_cpu::exec::Exit::Gate(_) | sake_cpu::exec::Exit::Fault(_) | sake_cpu::exec::Exit::Unsupported(_) | sake_cpu::exec::Exit::TimeStamp) => Err(state("戻り値を積めない")),
+            Err(sake_cpu::exec::Exit::Budget | sake_cpu::exec::Exit::Gate(_) | sake_cpu::exec::Exit::Fault(_) | sake_cpu::exec::Exit::Unsupported(_) | sake_cpu::exec::Exit::TimeStamp | sake_cpu::exec::Exit::LoadSegment(_)) => Err(state("戻り値を積めない")),
         }
     }
 
@@ -521,6 +521,7 @@ impl Windows {
         let alive = env.kernel.process_phase(self.core.process) == Ok(ProcessPhase::Alive);
         super::kernel32::mutex::thread_exited(&mut self.kernel32, self.core.process, env, entry.id, alive)?;
         self.kernel32.fls.forget(thread);
+        self.kernel32.fibers.thread_exited(thread);
         if super::user32::clipboard::thread_quits(&mut self.user32, thread) && alive {
             return Err(crate::win::api::unsupported("CloseClipboard", super::cases::ClipboardCase::ThreadEnded));
         }

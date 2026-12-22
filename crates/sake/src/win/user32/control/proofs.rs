@@ -32,6 +32,37 @@ fn user_control_dialog_codes() {
     assert_eq!(Kind::RichEdit { limit: 0x7FFF }.dialog_code(), None);
 }
 
+/// BM_GETSTATE の印は互いに重ならず、各々が自分の状態だけで決まる。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_button_state() {
+    use super::super::seq::Hold;
+    let (checked, pressed, focus): (bool, bool, bool) = kani::any();
+    let hold = match kani::any::<u8>() % 3 {
+        0 => None,
+        1 => Some(Hold::Mouse),
+        _ => Some(Hold::Key),
+    };
+    let word = super::button::state_word(checked, pressed, focus, hold);
+    assert_eq!((word & 0x01 != 0, word & 0x04 != 0, word & 0x08 != 0), (checked, pressed, focus));
+    assert_eq!((word & 0x20 != 0, word & 0x40 != 0), (hold.is_some(), hold == Some(Hold::Mouse)));
+    assert_eq!(word & !0x6D, 0);
+}
+
+/// マウスの受け方: 止めたコントロールは断り、使えるボタンは様式によらず受け、文字の Static は SS_NOTIFY が無いときだけ通す。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_control_mouse() {
+    let style: u32 = kani::any();
+    let disabled = style & 0x0800_0000 != 0;
+    let takes = if disabled { super::Mouse::Unmeasured } else { super::Mouse::Takes };
+    assert_eq!(Kind::PushButton { default: kani::any() }.mouse(style), takes);
+    assert_eq!(Kind::CheckBox { automatic: kani::any(), checked: kani::any() }.mouse(style), takes);
+    let text = Kind::TextStatic.mouse(style);
+    assert_eq!(text, if disabled || style & 0x0100 != 0 { super::Mouse::Unmeasured } else { super::Mouse::Through });
+    assert_eq!(Kind::FrameStatic.mouse(style), super::Mouse::Unmeasured);
+}
+
 /// 作り方は WS_CHILD の無い項目を断り、WS_CHILD と WS_VISIBLE と WS_DISABLED を残し、WS_BORDER を残さない。
 #[kani::proof]
 #[kani::unwind(2)]
@@ -138,21 +169,6 @@ fn user_control_face() {
     let after = room - size - before;
     assert!((after - before).abs() <= 1);
     assert!(room < size || before >= 0);
-}
-
-/// BM_GETSTATE の印は互いに重ならず、三つの状態を読み戻せる。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_button_state_bits() {
-    use super::button::Shown;
-    let checked = if kani::any() { Some(kani::any()) } else { None };
-    let (pressed, focused): (bool, bool) = (kani::any(), kani::any());
-    let bits = Shown { checked, pressed, focused }.bits();
-    assert_eq!(bits & 1 != 0, checked == Some(true));
-    assert_eq!(bits & 0x64 == 0x64, pressed);
-    assert_eq!(bits & 0x64 == 0, !pressed);
-    assert_eq!(bits & 8 != 0, focused);
-    assert_eq!(bits & !0x6D, 0);
 }
 
 /// user32 が描くのに使う色の番号は、GetSysColor の表の中にあり、[`rgb`](crate::win::user32::syscolor::rgb) は表のその色。

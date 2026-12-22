@@ -3,6 +3,7 @@
 //! 参照実行器 ([`crate::exec`]) とコンパイラは、どちらもこの表現から出発する。
 
 use crate::alu::{Cond, Shift};
+use crate::segmented::SegReg;
 use crate::state::{Reg, RegRef, Width};
 use sake_isa::MemFault;
 
@@ -392,7 +393,9 @@ impl Op {
             | Op::Sse(_)
             | Op::Mmx(_)
             | Op::Cpuid
-            | Op::Rdtsc => return false,
+            | Op::Rdtsc
+            | Op::StoreSegment { .. }
+            | Op::LoadSegment { .. } => return false,
         };
         matches!(place, Place::Mem(_))
     }
@@ -424,7 +427,7 @@ pub enum Trap {
     /// EIP は命令の先頭で、XMM と書き込みは命令の前のまま (MXCSR のフラグだけ立つ)。
     SimdError(crate::f80::Exceptions),
     /// 利用者のコードに許された命令が、揃っていない番地 (揃った番地を求める SSE の命令) か MXCSR の予約のビット
-    /// (LDMXCSR・FXRSTOR) で #GP を起こした。EIP は命令の先頭で、状態は命令の前のまま。
+    /// (LDMXCSR・FXRSTOR)、空のセグメントを通したメモリの読み書きで #GP を起こした。EIP は命令の先頭で、状態は命令の前のまま。
     Protection,
 }
 
@@ -733,6 +736,23 @@ pub enum Op {
     /// RDTSC: 時刻の刻みの数を EDX:EAX へ書く。時計は実行器の外にあるので、参照実行器は命令の前の状態のまま
     /// [`crate::exec::Exit::TimeStamp`] で止まり、実行の統括が書いて次の命令へ進める。
     Rdtsc,
+    /// MOV r/m, SegReg: セレクタ `src` を書く。宛先がレジスタなら幅 `width` へ 0 で広げ、メモリなら 16 ビットだけ書く。
+    StoreSegment {
+        /// 書くレジスタの幅 (メモリなら常に 16 ビット)。
+        width: Width,
+        /// 書く場所。
+        dst: Place,
+        /// 読むセグメントレジスタ。
+        src: SegReg,
+    },
+    /// MOV SegReg, r/m16: 16 ビットのセレクタを読む。記述子の表は OS が持つので、参照実行器は命令の前の状態のまま
+    /// [`crate::exec::Exit::LoadSegment`] で止まり、実行の統括が [`crate::Cpu::load_segment`] で終える。
+    LoadSegment {
+        /// 書くセグメントレジスタ (CS は書けない)。
+        dst: SegReg,
+        /// 読む場所。
+        src: Place,
+    },
 }
 
 /// 命令の読み書きが、他の CPU から一つの不可分な操作に見えるか。
@@ -757,6 +777,8 @@ pub struct Inst {
     pub op: Op,
     /// 不可分か (逐次の実行では意味は変わらない。並べて動かすときに要る)。
     pub atomicity: Atomicity,
+    /// セグメントを替える接頭辞 (無ければ平ら)。メモリに触れない命令に付いていても残す。
+    pub seg: Seg,
 }
 
 impl Inst {
@@ -764,7 +786,7 @@ impl Inst {
     ///
     /// # 契約
     /// - 拒む: `len` が 1 から [`crate::decode::MAX_LEN`] でなければ `None`
-    /// - 後: 長さ `len`、命令 `op`、不可分さ `atomicity` の命令 @test(sake-cpu::decode an_instruction_is_built_only_with_a_decodable_length)
+    /// - 後: 長さ `len`、命令 `op`、不可分さ `atomicity`、セグメントを替える接頭辞の無い命令 @test(sake-cpu::decode an_instruction_is_built_only_with_a_decodable_length)
     ///
     /// 篩型で絞らない: 長さはどの値でも (1 から 15 でなければ拒む)
     #[must_use]
@@ -773,6 +795,6 @@ impl Inst {
         if len == 0 || len > crate::decode::MAX_LEN {
             return None;
         }
-        Some(Inst { len, op, atomicity })
+        Some(Inst { len, op, atomicity, seg: Seg::Flat })
     }
 }

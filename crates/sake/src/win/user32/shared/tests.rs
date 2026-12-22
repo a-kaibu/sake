@@ -59,33 +59,33 @@ fn topmost_windows_stay_in_front() {
     assert_eq!([raise(2), raise(4)], [vec![8, 4, 2, 6], vec![4, 8, 2, 6]]);
 }
 
-/// 見えるゲストのクラスの子とボタンの上の点はその子、子の外と、隠れた子と文字の Static (マウスを通す) の上は親。捕まえていれば捕まえたウィンドウ。
+/// 受け方を測っていない見えるコントロール (枠の Static) の上の点は、捕まえていなければ宛先を決めない (親へ届いたことにしない)。文字の Static は
+/// 親へ通し、押しボタンは自分が受ける。子の外と、隠れた子の上は親。見えるゲストのクラスの子の上はその子。
 #[test]
 fn a_point_over_a_shown_child_finds_its_window() {
     let mut user = User::new(crate::run::Screen::Xga);
     user.windows.insert(Hwnd(2), Window { visible: true, ..window(rect(0, 0, 100, 50), 0, Family::Top, vec![Hwnd(4)]) });
     user.windows.insert(Hwnd(4), Window { visible: true, ..window(rect(10, 10, 20, 20), 0, Family::Child { parent: Hwnd(2), id: 1 }, Vec::new()) });
     user.raise(Hwnd(2));
-    assert_eq!(mouse_target(&user, Point { x: 10, y: 15 }, false), Some((Hwnd(4), false)));
-    if let Some(child) = user.windows.get_mut(&Hwnd(4)) {
-        child.role = Role::Control(Control::new(Kind::PushButton { default: false }, 0));
-    }
-    let target = |user: &User, x: i32| mouse_target(user, Point { x, y: 15 }, false);
-    assert_eq!([target(&user, 9), target(&user, 10), target(&user, 30), target(&user, 100)], [Some((Hwnd(2), false)), Some((Hwnd(4), false)), Some((Hwnd(2), false)), None]);
-    if let Some(child) = user.windows.get_mut(&Hwnd(4)) {
-        child.role = Role::Control(Control::new(Kind::TextStatic, 0));
-    }
-    assert_eq!(target(&user, 10), Some((Hwnd(2), false)));
-    if let Some(child) = user.windows.get_mut(&Hwnd(4)) {
-        child.role = Role::Guest;
-    }
+    assert_eq!(mouse_target(&user, Point { x: 10, y: 15 }, false).ok(), Some(Some((Hwnd(4), false))));
+    let target = |user: &User, x: i32| mouse_target(user, Point { x, y: 15 }, false).ok();
+    let mut become_control = |kind: Kind| {
+        if let Some(child) = user.windows.get_mut(&Hwnd(4)) {
+            child.role = Role::Control(Control::new(kind, 0));
+        }
+        target(&user, 10)
+    };
+    assert_eq!(become_control(Kind::TextStatic), Some(Some((Hwnd(2), false))));
+    assert_eq!(become_control(Kind::PushButton { default: false }), Some(Some((Hwnd(4), false))));
+    assert_eq!(become_control(Kind::FrameStatic), None);
+    assert_eq!([target(&user, 9), target(&user, 10), target(&user, 30), target(&user, 100)], [Some(Some((Hwnd(2), false))), None, Some(Some((Hwnd(2), false))), Some(None)]);
     user.desktop.capture = Some(Hwnd(2));
-    assert_eq!(target(&user, 10), Some((Hwnd(2), true)));
+    assert_eq!(target(&user, 10), Some(Some((Hwnd(2), true))));
     user.desktop.capture = None;
     if let Some(child) = user.windows.get_mut(&Hwnd(4)) {
         child.visible = false;
     }
-    assert_eq!(target(&user, 10), Some((Hwnd(2), false)));
+    assert_eq!(target(&user, 10), Some(Some((Hwnd(2), false))));
 }
 
 /// 点ごとの定義で作った親の面と子の写しが、行の切れでまとめて写したものと、はみ出しと負の位置も含めて一致する。

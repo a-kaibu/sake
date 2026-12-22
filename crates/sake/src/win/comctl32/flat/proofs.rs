@@ -1,12 +1,23 @@
-//! 何もしない平らなスクロールバーの関数の答え。manifest の読み方は試験 manifests_name_the_common_controls と guest/flatsb.c の縦断試験。
+//! 平らなスクロールバーの答えの、任意の番号についての性質。
 
-use super::Idle;
-
-/// 版 6 でだけ答え、InitializeFlatSB は TRUE、FlatSB_SetScrollProp は 0。全ての組。
+/// FlatSB_SetScrollProp: 版 6 はどの番号でも 0。版 5.82 は測った四つの番号だけに答え、手続きを差し替えたウィンドウだけが TRUE。
 #[kani::proof]
 #[kani::unwind(1)]
 fn comctl_flat_idle() {
-    let version6: bool = kani::any();
-    assert_eq!(Idle::Initialize.answer(version6), if version6 { Some(1) } else { None });
-    assert_eq!(Idle::SetProp.answer(version6), if version6 { Some(0) } else { None });
+    let (version6, index, initialized): (bool, u32, bool) = kani::any();
+    let measured = index == 0x40 || index == 0x80 || index == 0x100 || index == 0x200;
+    assert_eq!(super::prop_answer(version6, index, initialized), if version6 { Some(0) } else { measured.then_some(u32::from(initialized)) });
+}
+
+/// 元の手続きへの渡し方: 任意のメッセージで、断るのは wParam が 1 でない WM_NCCALCSIZE だけ、二度渡すのは性質か範囲を置いた後の
+/// WM_NCCALCSIZE だけ、記録を捨てるのは WM_NCDESTROY だけ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn comctl_flat_forwards() {
+    use super::{Forward, forward};
+    let (message, wparam, adjusted): (u32, u32, bool) = kani::any();
+    let answer = forward(message, wparam, adjusted);
+    assert_eq!(answer.is_none(), message == 0x83 && wparam != 1);
+    assert_eq!(answer == Some(Forward::Twice), message == 0x83 && wparam == 1 && adjusted);
+    assert_eq!(answer == Some(Forward::Last), message == 0x82);
 }
