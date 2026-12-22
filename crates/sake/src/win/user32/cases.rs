@@ -36,6 +36,7 @@ cases! {
         ClassCursorSetCursor = "HTSIZE・HTHSCROLL・HTOBJECT か、HTCLOSE と HTERROR の間の場所の WM_SETCURSOR",
         ClassExtraBytes = "クラスの追加のバイト",
         ClassIconReplaced = "SetClassLongA で替えたアイコンのクラス (実機は別のハンドルを書く)",
+        ClippedChildren = "WS_CLIPCHILDREN のウィンドウを、WS_VISIBLE の子があるまま見せる",
         ClassMenuNameInfo = "メニューの名前のあるクラスの WNDCLASSA の問い",
         ClassNameByAtom = "アトムで指定したクラスの名前",
         ClassNameOver256Words = "終端込みで 256 語を超えるクラスの名前",
@@ -119,7 +120,11 @@ cases! {
         EmptyAppendedName = "AppendMenuA の空の名前",
         EmptyNameItemWithMark = "印 (MF_GRAYED・MF_CHECKED) のある名前の空のメニューの項目",
         EmptyNameOrSystemClass = "空の名前またはシステムのクラス",
+<<<<<<< HEAD
         EnableSubclassedControl = "手続きを替えたコントロールの EnableWindow",
+=======
+        EnableNonControl = "コントロールでないウィンドウの EnableWindow",
+>>>>>>> origin/main
         EndNonDialog = "ダイアログでないウィンドウの EndDialog",
         EnumWithDc = "DC を渡した列挙",
         EnumWithDyingWindow = "作成か破棄の途中のウィンドウのある列挙",

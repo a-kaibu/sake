@@ -82,6 +82,12 @@ impl WinError {
     pub const BAD_LENGTH: WinError = WinError(24);
     /// ERROR_SHARING_VIOLATION
     pub const SHARING_VIOLATION: WinError = WinError(32);
+    /// ERROR_LOCK_VIOLATION (他が錠を掛けた範囲、guest/filelock.golden)
+    pub const LOCK_VIOLATION: WinError = WinError(33);
+    /// ERROR_NOT_LOCKED (掛けていない範囲の錠を外す、guest/filelock.golden)
+    pub const NOT_LOCKED: WinError = WinError(158);
+    /// ERROR_INVALID_LOCK_RANGE (64 ビットをあふれる範囲、guest/filelock.golden)
+    pub const INVALID_LOCK_RANGE: WinError = WinError(307);
     /// ERROR_FILE_EXISTS
     pub const FILE_EXISTS: WinError = WinError(80);
     /// ERROR_INVALID_PARAMETER
@@ -163,6 +169,22 @@ impl WinError {
         match fault.cause {
             sake_cpu::exec::Cause::Guard => WinError::GUARD_PAGE_VIOLATION,
             sake_cpu::exec::Cause::NotPresent | sake_cpu::exec::Cause::Protection => WinError::NOACCESS,
+        }
+    }
+    /// ERROR_INVALID_USER_BUFFER (ファイルへ書く中身を読めない、guest/filelock.golden の nobuffer.free)
+    const INVALID_USER_BUFFER: WinError = WinError(1784);
+
+    /// ファイルへ書く中身を読めなかった WriteFile の最後のエラー: 見張りのページなら
+    /// [`WinError::GUARD_PAGE_VIOLATION`]、他は [`WinError::INVALID_USER_BUFFER`] (ファイルシステムが中身を写す途中で気付くので、
+    /// カーネルが受け取り先を確かめる [`WinError::of_buffer`] と違う)。
+    ///
+    /// # 契約
+    /// - 後: 見張りに触れたなら GUARD_PAGE_VIOLATION、他は INVALID_USER_BUFFER @test(sake::guests filelock::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn of_written(fault: sake_cpu::exec::MemFault) -> WinError {
+        match fault.cause {
+            sake_cpu::exec::Cause::Guard => WinError::GUARD_PAGE_VIOLATION,
+            sake_cpu::exec::Cause::NotPresent | sake_cpu::exec::Cause::Protection => WinError::INVALID_USER_BUFFER,
         }
     }
     /// ERROR_NOT_A_REPARSE_POINT
