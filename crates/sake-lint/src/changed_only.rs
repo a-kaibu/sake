@@ -7,7 +7,10 @@
 //!   する (出力を `| tee` に通すと、失敗しても空の答えで成功し、後のジョブが黙って飛ぶ)。
 //! - 変更の起点 (`CHECK_BASE`) を読む検査のジョブは、その前に scripts/ci/check-base.sh で起点を決める。PR と push の他の run
 //!   では空で、検査は空なら全てを走らせる。
-//! - 途中結果を引き継ぐジョブは、戻した後に `build_cache.py fresh` で時刻を直し、全てを走らせる run だけが一から作って残す。
+//! - 途中結果を引き継ぐジョブは、戻した後に `build_cache.py fresh` で時刻を直し、main の run が毎回残す。毎朝の run だけが残すと、
+//!   夕方の PR は一日分の変更を作り直した (2026-12-22、変わったファイル 700〜940 個で試験のビルドに 3 分)。全てを走らせる run は一から作る。
+//! - 選んだものだけを作る main の run の途中結果も残すので、build_cache.py はファイルごとに中身を初めて見た時刻を持ち運ぶ
+//!   (一律に昔の時刻へ戻すと、作らなかった古い試験を新しいと見誤る)。
 //! - Windows のジョブの Python は、どの段でも UTF-8 で書く (既定の 1252 では、選んだ数を日本語で出す行で落ちる)。
 //! - 毎朝の run (nightly.yml) は ci.yml を全件で走らせ、試験と証明の表を作り直し、どれが落ちても Issue にする。変異試験は
 //!   その後に、枠の半分より少ない数ずつ走らせる (同時に全てを出すと、PR の検査と表が何十分も待つ)。
@@ -35,6 +38,11 @@ const SELECTING: [(&str, &str, &str, &str); 5] = [
 ];
 /// 途中結果を引き継ぐジョブ。
 const KEPT: [&str; 3] = ["lint", "test", "windows"];
+/// 途中結果を残す段は main の run だけ (PR が残すと、他の PR から見えないものが置き場を埋める)。
+const SAVED: &str = "if: \"!cancelled() && github.ref == 'refs/heads/main'\"\n        uses: actions/cache/save@";
+const BUILD_CACHE: &str = "scripts/ci/build_cache.py";
+/// ファイルごとに持ち運ぶ時刻。
+const SEEN: &str = "    seen = {path: now if path in moved else before[path][0] for path in ";
 /// scope の答えを出す段。失敗をそのまま段の失敗にする。
 const ANSWER: &str = "          python3 -B scripts/ci/affected.py jobs \"$CHECK_BASE\" > jobs.txt\n";
 /// Flux が、変えていないソースの篩型を信じる旗。
@@ -114,10 +122,13 @@ pub fn changed_only(repo: &Repo, report: &mut Report) {
         let restore = "        if: env.CHECK_BASE != ''\n        uses: actions/cache/restore@";
         let key = format!("          restore-keys: built-{name}-\n");
         let save = format!("          key: built-{name}-${{{{ github.run_id }}}}\n");
-        let steps = ["run: scripts/ci/check-base.sh\n", restore, &key, " -B scripts/ci/build_cache.py fresh\n", "if: \"!cancelled() && env.CHECK_BASE == ''\"\n", " -B scripts/ci/build_cache.py keep\n", "if: \"!cancelled() && env.CHECK_BASE == ''\"\n        uses: actions/cache/save@", &save];
+        let steps = ["run: scripts/ci/check-base.sh\n", restore, &key, " -B scripts/ci/build_cache.py fresh\n", SAVED, &save];
         if !in_order(job(ci, name), &steps) {
-            report.add(CI, 1, format!("ジョブ {name} の途中結果の引き継ぎが、起点・戻す・時刻を直す (fresh)・残す (keep、全てを走らせる run だけ) の順でない"));
+            report.add(CI, 1, format!("ジョブ {name} の途中結果の引き継ぎが、起点・戻す・時刻を直す (fresh)・main の run だけが残す の順でない"));
         }
+    }
+    if !repo.text(BUILD_CACHE).contains(SEEN) {
+        report.add(BUILD_CACHE, 1, "変わらないファイルの時刻を、その中身を初めて見た時刻に戻さない (作り直していない試験を新しいと見誤る)");
     }
     if !job(ci, "windows").split_once("    steps:\n").is_some_and(|(settings, _)| settings.contains(UTF8)) {
         report.add(CI, 1, "Windows のジョブの全ての段の Python を UTF-8 にしない (PYTHONUTF8、既定の 1252 は日本語の行で落ちる)");
@@ -157,7 +168,7 @@ fn in_job(repo: &mut Repo, name: &str, from: &str, to: &str) {
 pub(crate) const RULE: Rule = Rule {
     id: "changed-only",
     kind: crate::Kind::Structure,
-    about: "PR と main の push は変えた所に関わる検査だけを走らせ (scripts/ci/affected.py)、main の全ての検査は毎朝走らせる: ジョブは scope の答えで走って scope の失敗は run の失敗になり、選ぶ検査は変更の起点を決めてから走り、途中結果は時刻を直してから使って全てを走らせる run だけが残し、毎朝の run は全件を走らせて選ぶための表を作り直し、落ちれば Issue にする。選び方の自己試験を CI が走らせ、Windows のジョブの Python は UTF-8 で書き、Windows でだけ作られる製品のコードは sake-host-native にだけ置く",
+    about: "PR と main の push は変えた所に関わる検査だけを走らせ (scripts/ci/affected.py)、main の全ての検査は毎朝走らせる: ジョブは scope の答えで走って scope の失敗は run の失敗になり、選ぶ検査は変更の起点を決めてから走り、途中結果は中身を初めて見た時刻に直してから使って main の run だけが残し、毎朝の run は全件を走らせて選ぶための表を作り直し、落ちれば Issue にする。選び方の自己試験を CI が走らせ、Windows のジョブの Python は UTF-8 で書き、Windows でだけ作られる製品のコードは sake-host-native にだけ置く",
     check: changed_only,
     breaks: &[
         |repo| repo.edit(CI, |text| text.replace(ANSWER, "          python3 -B scripts/ci/affected.py jobs \"$CHECK_BASE\" | tee jobs.txt\n")),
@@ -171,7 +182,9 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.edit("scripts/ci/kani.py", |text| text.replace("affected.select_proofs(", "all_proofs(")),
         |repo| in_job(repo, "lint", " -B scripts/ci/build_cache.py fresh", " --version"),
         |repo| in_job(repo, "windows", "        if: env.CHECK_BASE != ''\n", ""),
-        |repo| in_job(repo, "test", "\"!cancelled() && env.CHECK_BASE == ''\"", "\"!cancelled()\""),
+        |repo| in_job(repo, "test", "\"!cancelled() && github.ref == 'refs/heads/main'\"", "\"!cancelled()\""),
+        |repo| in_job(repo, "lint", "\"!cancelled() && github.ref == 'refs/heads/main'\"", "\"!cancelled() && env.CHECK_BASE == ''\""),
+        |repo| repo.edit(BUILD_CACHE, |text| text.replace("else before[path][0] for", "else 0 for")),
         |repo| in_job(repo, "windows", UTF8, ""),
         |repo| repo.edit(CI, |text| text.replace(SELF_TESTS, "        run: true\n")),
         |repo| repo.edit(CHECK_BASE, |text| text.replace(EVERYTHING, "    *) base=\"HEAD^\" ;;\n")),

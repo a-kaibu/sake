@@ -10,7 +10,8 @@
 # 2. 全ての体験版で、参照実行器で cross 欄の命令数までの記録を作り、baseline と最適化の段で再生してホストとの
 #    やり取り・画面と音の要約・終わり方・命令の数が全て同じことを確かめる (trace::cross_replay)。
 #
-#    TRIALS_CROSS=false なら飛ばす (CI は命令の実行に関わるソースを変えたときと毎朝だけ比べる)。
+#    TRIALS_CROSS=false なら飛ばす (CI は命令の実行に関わるソースを変えたときと毎朝だけ比べる)。TRIALS_CROSS_SHARE=4 なら
+#    cross 欄の 4 分の 1 までの頭を比べる (PR と main の push。毎朝の run は全て)。
 #
 # TRIAL_BENCH_UPDATE=1 なら基準を書き直す。TRIALS_ONLY=<sha> なら一つだけ。
 set -euo pipefail
@@ -92,8 +93,8 @@ bench_one() {
 export -f bench_one
 root="$(pwd)"
 export sake games out root runs
-awk -F'\t' '!/^#/ && NF { print $1 "\t" $2 "\t" $3 "\t" $9 "\t" $6 }' docs/trials.tsv \
-  | { if [ -n "${TRIALS_ONLY:-}" ]; then grep "^$TRIALS_ONLY"; else cat; fi; } \
+rows="$(python3 -B scripts/ci/trial_bench.py steps docs/trials.tsv docs/trial-bench "${TRIALS_ONLY:-}" 1)"
+printf '%s\n' "$rows" \
   | xargs -d '\n' -n 1 -P "$(nproc)" bash -c 'IFS=$'"'"'\t'"'"' read -r sha codepage steps screen exe <<< "$1"; bench_one "$sha" "$codepage" "$steps" "$screen" "$exe"' _
 
 fail=0
@@ -127,7 +128,7 @@ cross_one() {
   rm -rf "$runs/$sha.record" "$runs/$sha.baseline" "$runs/$sha.optimizing"
 }
 export -f cross_one
-rows="$(python3 -B scripts/ci/trial_bench.py cross docs/trials.tsv "${TRIALS_ONLY:-}")"
+rows="$(python3 -B scripts/ci/trial_bench.py cross docs/trials.tsv docs/trial-bench "${TRIALS_ONLY:-}" "${TRIALS_CROSS_SHARE:-1}")"
 rm -f "$out"/*.cross
 printf '%s\n' "$rows" \
   | xargs -d '\n' -n 1 -P "$(nproc)" bash -c 'IFS=$'"'"'\t'"'"' read -r sha codepage cross screen exe <<< "$1"; cross_one "$sha" "$codepage" "$cross" "$screen" "$exe"' _ || true

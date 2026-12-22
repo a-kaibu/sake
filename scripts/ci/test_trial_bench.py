@@ -94,9 +94,20 @@ class TrialBenchTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             trial_bench.read_trials(self.trials)
 
+    def test_the_longest_trial_starts_first(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for sha, calls in (("a", 9), ("b", 10)):
+                with open(os.path.join(folder, f"{sha}.tsv"), "w", encoding="utf-8") as file:
+                    file.write(f"# 数\t値\nstat.jit.calls\t{calls}\n")
+            trials = [{"sha": sha} for sha in ("new", "a", "b")]
+            self.assertEqual([trial["sha"] for trial in trial_bench.longest_first(trials, folder)], ["b", "a", "new"])
+
     def test_every_row_needs_a_cross_prefix_within_its_steps(self):
-        self.assertEqual(trial_bench.cross_rows(trial_bench.read_trials(self.trials), ""), ["abc\t932\t50\t1280x720\tgame.exe"])
-        self.assertEqual(trial_bench.cross_rows(trial_bench.read_trials(self.trials), "other"), [])
+        trials = trial_bench.read_trials(self.trials)
+        self.assertEqual(trial_bench.rows(trials, "cross", ""), ["abc\t932\t50\t1280x720\tgame.exe"])
+        self.assertEqual(trial_bench.rows(trials, "steps", "abc"), ["abc\t932\t100\t1280x720\tgame.exe"])
+        self.assertEqual(trial_bench.rows(trials, "cross", "other"), [])
+        self.assertEqual([trial_bench.rows(trials, "cross", "", share)[0].split("\t")[2] for share in (4, 1000)], ["12", "1"])
         for cross in ["no", "yes", "0", "101", ""]:
             with open(self.trials, "w", encoding="utf-8") as file:
                 file.write(TRIALS.replace("\t50\t", f"\t{cross}\t"))
