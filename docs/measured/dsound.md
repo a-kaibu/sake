@@ -71,6 +71,11 @@
 - Lock は 0 から 3 のどのレベルでも、大きさが範囲の外でも 0 でも DSERR_PRIOLEVELNEEDED で、四つの出力は 0。
 - Play はループしないと E_INVALIDARG、ループすれば DS_OK で GetStatus は 5。Restore と Stop は DS_OK。
 
+## 作った後に読み込まれている DLL (guest/soundmods.golden、808、2026-12-22、体験版 a3fd)
+
+- DirectSoundCreate と DirectSoundCreate8 は、dsound と一緒に読み込まれる DLL の他に audioses・clbcatq・devobj・mmdevapi・resourcepolicyclient
+  などを載せ、Release の後も残る。dxgi は載せない。
+
 ## 序数 (guest/dsoundord.golden、808、2026-12-21、体験版 113f)
 
 - 序数 1 は DirectSoundCreate、2 は DirectSoundEnumerateA、11 は DirectSoundCreate8。

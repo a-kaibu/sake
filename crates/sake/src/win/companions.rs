@@ -206,18 +206,20 @@ pub(in crate::win) enum Deed {
     SoundClass,
     /// COM のクラスでフィルタグラフを作った (最後の CoUninitialize の後に別のスレッドが降ろす)。
     GraphClass,
+    /// DirectSoundCreate か DirectSoundCreate8 を呼んだ。
+    SoundDevice,
     /// 何を読み込むかを測っていない、DLL を読み込む関数を呼んだ。
     Unmeasured,
 }
 
 impl Deed {
     /// 全ての動作。
-    const ALL: [Deed; 30] = [
+    const ALL: [Deed; 31] = [
         Deed::Window, Deed::Show, Deed::SingleApartment, Deed::MultiApartment, Deed::Factory, Deed::Device, Deed::Socket,
         Deed::Metrics, Deed::Notice, Deed::FolderPath, Deed::FolderList, Deed::ShellMalloc, Deed::CommandLine,
         Deed::UserName, Deed::Guid, Deed::Proxy, Deed::WaveDevices, Deed::Joystick, Deed::ClassSearch, Deed::WmiLocator, Deed::WmiConnection, Deed::Antimalware,
         Deed::SoundEnumerator, Deed::SoundClient, Deed::SoundMix, Deed::SoundPrepare, Deed::CryptProvider, Deed::SoundClass, Deed::GraphClass,
-        Deed::Unmeasured,
+        Deed::SoundDevice, Deed::Unmeasured,
     ];
 
     /// 動作の印のビット。
@@ -257,6 +259,7 @@ impl Deed {
             Deed::CryptProvider => 0x800_0000,
             Deed::SoundClass => 0x1000_0000,
             Deed::GraphClass => 0x2000_0000,
+            Deed::SoundDevice => 0x4000_0000,
         }
     }
 
@@ -314,6 +317,11 @@ impl Deed {
             Deed::GraphClass => &[
                 "advapi32", "bcrypt", "combase", "gdi32", "gdi32full", "imm32", "mfperfhelper", "msctf", "msvcp_win", "msvcrt", "ole32",
                 "oleaut32", "quartz", "rpcrt4", "sechost", "shcore", "shlwapi", "ucrtbase", "user32", "win32u", "winmm", "ws2_32",
+            ],
+            Deed::SoundDevice => &[
+                "advapi32", "audioses", "bcryptprimitives", "cfgmgr32", "clbcatq", "combase", "devobj", "dsound", "gdi32", "gdi32full",
+                "imm32", "kernel.appcore", "mmdevapi", "msdmo", "msvcp_win", "msvcrt", "oleaut32", "powrprof", "resampledmo",
+                "resourcepolicyclient", "rpcrt4", "sechost", "shcore", "ucrtbase", "umpdc", "user32", "win32u", "winmmbase",
             ],
             Deed::Unmeasured => &[],
         }

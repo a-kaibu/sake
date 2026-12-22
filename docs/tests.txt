@@ -2445,6 +2445,8 @@ sake::guests sockopen::the_default_host_matches_windows
 sake::guests sortkey::any_working_host_matches_windows
 sake::guests sortkey::the_default_host_matches_windows
 sake::guests sortkeyja_matches_japanese_windows
+sake::guests soundmods::any_working_host_matches_windows
+sake::guests soundmods::the_default_host_matches_windows
 sake::guests spi::any_working_host_matches_windows
 sake::guests spi::the_default_host_matches_windows
 sake::guests spianim::any_working_host_matches_windows
