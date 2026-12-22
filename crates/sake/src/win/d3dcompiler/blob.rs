@@ -24,9 +24,9 @@ const IID_ID3DBLOB: [u8; 16] = guid(0x8BA5_FB08, 0x5195, 0x40E2, [0xAC, 0x58, 0x
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Blob {
     /// ブロックの先頭。
-    data: u32,
+    pub(super) data: u32,
     /// バイト数。
-    size: u32,
+    pub(super) size: u32,
 }
 
 /// `size` バイトの中身の、参照 1 の ID3DBlob を作り、番地と中身の先頭を返す。
@@ -69,7 +69,7 @@ pub(in crate::win) fn put(ctx: &mut Ctx<'_, '_, D3dcompiler>, out: Va, bytes: &[
 ///
 /// # 契約
 /// - 拒む: ID3DBlob でないポインタなら `End`
-/// - 後: 中身の番地と大きさ @test(sake::guests d3dparts::the_default_host_matches_windows)
+/// - 後: 中身の番地と大きさ @test(sake::guests d3dparts::the_default_host_matches_windows) @kani(d3dcompiler_blob_contents)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)

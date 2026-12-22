@@ -59,7 +59,9 @@ d3d9_shader_versions	1	任意の 32 ビットの語
 d3d9_single_control	1	任意の 16 ビットの制御語
 d3d9_transform_states	1	任意の 32 ビットの番号
 d3d9_versions	1	任意の 32 ビットの番号
+d3dcompiler_blob_contents	2	任意の番地の一つの ID3DBlob と、引く番地
 d3dcompiler_blob_interfaces	17	任意の IID
+d3dcompiler_blob_refusals	1	任意の大きさと出力先
 d3dcompiler_chunk_ends	1	任意の位置と大きさ
 d3dcompiler_heads	5	任意の頭の 8 語と大きさ
 d3dcompiler_part_numbers	5	任意の番号

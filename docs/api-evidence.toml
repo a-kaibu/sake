@@ -255,6 +255,12 @@ kani = "d3d9_address_component"
 domain = "相対の番地の語"
 
 [[check]]
+apis = ["d3dcompiler!D3DCreateBlob"]
+clauses = []
+kani = "d3dcompiler_blob_refusals"
+domain = "任意の大きさと出力先"
+
+[[check]]
 apis = ["d3dcompiler!D3DGetBlobPart", "d3dcompiler!D3DGetDebugInfo", "d3dcompiler!D3DGetInputAndOutputSignatureBlob", "d3dcompiler!D3DGetInputSignatureBlob", "d3dcompiler!D3DGetOutputSignatureBlob", "d3dcompiler!D3DSetBlobPart", "d3dcompiler!D3DStripShader"]
 clauses = []
 kani = "d3dcompiler_chunk_ends"
@@ -277,6 +283,12 @@ apis = ["d3dcompiler!D3DStripShader"]
 clauses = []
 kani = "d3dcompiler_strip_flags"
 domain = "任意の旗と印"
+
+[[check]]
+apis = ["d3dcompiler!ID3DBlob::GetBufferPointer", "d3dcompiler!ID3DBlob::GetBufferSize"]
+clauses = []
+kani = "d3dcompiler_blob_contents"
+domain = "任意の番地の一つの ID3DBlob と、引く番地"
 
 [[check]]
 apis = ["d3dcompiler!ID3DBlob::QueryInterface"]

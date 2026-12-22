@@ -115,6 +115,24 @@ fn take_part(ctx: &mut Ctx<'_, '_, D3dcompiler>, api: &'static str, (data, size,
     }
 }
 
+/// D3DCreateBlob が、ヒープに頼む前に断る答え。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: NULL の出力先は D3DERR_INVALIDCALL、オブジェクトの頭を足して 32 ビットをあふれる大きさは E_OUTOFMEMORY、他は `None` @test(sake::guests d3dparts::the_default_host_matches_windows) @kani(d3dcompiler_blob_refusals)
+///
+/// 篩型で絞らない: 大きさも出力先もどの値でも
+#[flux_rs::spec(fn(u32, Va) -> Option<u32>)]
+pub(super) const fn blob_refused(size: u32, out: Va) -> Option<u32> {
+    if out.get() == 0 {
+        return Some(INVALID_CALL);
+    }
+    if size.checked_add(BLOB_HEAD).is_none() {
+        return Some(E_OUTOFMEMORY);
+    }
+    None
+}
+
 /// D3DCreateBlob — `size` バイトの、中身を書いていない ID3DBlob。
 ///
 /// # 契約
@@ -126,11 +144,8 @@ fn take_part(ctx: &mut Ctx<'_, '_, D3dcompiler>, api: &'static str, (data, size,
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (u32, Va)) -> Result<Reply, End>)]
 fn create_blob(ctx: &mut Ctx<'_, '_, D3dcompiler>, (size, out): (u32, Va)) -> Result<Reply, End> {
-    if out.get() == 0 {
-        return Ok(Reply::Return(INVALID_CALL));
-    }
-    if size.checked_add(BLOB_HEAD).is_none() {
-        return Ok(Reply::Return(E_OUTOFMEMORY));
+    if let Some(refused) = blob_refused(size, out) {
+        return Ok(Reply::Return(refused));
     }
     let Some((addr, _)) = blob::create(ctx, size)? else {
         return ctx.fail(WinError::NOT_ENOUGH_MEMORY, E_OUTOFMEMORY);

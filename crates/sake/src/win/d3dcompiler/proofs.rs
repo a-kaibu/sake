@@ -1,7 +1,11 @@
 //! シェーダーの入れ物を確かめる計算と、部品の番号・剥がす旗。ゲストのメモリとヒープは範囲外 (guest/d3dparts.golden・
 //! d3dstrip.golden・d3dbox.golden)。
 
-use super::blob::answers;
+use crate::guest::Va;
+use crate::win::ole32::com::Counted;
+
+use super::api::blob_refused;
+use super::blob::{Blob, answers};
 use super::container::{chunk_end, head, head_fits};
 use super::part::{Part, part, settable, stripped};
 
@@ -15,7 +19,7 @@ fn d3dcompiler_heads() {
     match head(&words, size) {
         Some((count, first)) => {
             assert!(good && count == words[7] && first <= size);
-            assert!(count >= 0x4000_0000 || u64::from(first) == 32 + 4 * u64::from(count));
+            assert!(count >= 0x3FFF_FFF8 || u64::from(first) == 32 + 4 * u64::from(count));
         }
         None => assert!(!good || 32u32.wrapping_add(words[7].wrapping_mul(4)) > size),
     }
@@ -74,4 +78,29 @@ fn d3dcompiler_blob_interfaces() {
     let unknown = [0, 0, 0, 0, 0, 0, 0, 0, 0xC0, 0, 0, 0, 0, 0, 0, 0x46];
     let blob = [0x08, 0xFB, 0xA5, 0x8B, 0x95, 0x51, 0xE2, 0x40, 0xAC, 0x58, 0x0D, 0x98, 0x9C, 0x3A, 0x01, 0x02];
     assert_eq!(answers(&wanted), wanted == unknown || wanted == blob);
+}
+
+/// 全ての大きさと出力先: NULL の出力先が先で、頭の 0x1F バイトを足して 32 ビットをあふれる大きさだけを、他に断る。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d3dcompiler_blob_refusals() {
+    let (size, out): (u32, u32) = (kani::any(), kani::any());
+    match blob_refused(size, Va::new(out)) {
+        Some(0x8876_086C) => assert!(out == 0),
+        Some(answer) => assert!(answer == 0x8007_000E && out != 0 && size >= 0xFFFF_FFE1),
+        None => assert!(out != 0 && size < 0xFFFF_FFE1),
+    }
+}
+
+/// 覚えた ID3DBlob は、覚えた番地で引いたときだけ、覚えたとおりの中身の番地と大きさを答える。
+#[kani::proof]
+#[kani::unwind(2)]
+fn d3dcompiler_blob_contents() {
+    let (made, asked, data, size): (u32, u32, u32, u32) = kani::any();
+    let mut blobs = Counted::default();
+    blobs.counted_insert(made, Blob { data, size });
+    match blobs.counted_value(asked) {
+        Some(found) => assert!(asked == made && found.data == data && found.size == size),
+        None => assert!(asked != made),
+    }
 }
