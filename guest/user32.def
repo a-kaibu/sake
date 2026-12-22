@@ -18,6 +18,7 @@ CharToOemA@8
 CharToOemBuffA@12
 CharUpperA@4
 CharUpperBuffA@8
+CharUpperBuffW@8
 CharUpperW@4
 CheckMenuItem@12
 ClientToScreen@8
@@ -31,8 +32,10 @@ CreateCursor@28
 CreateMenu@0
 CreatePopupMenu@0
 CreateWindowExA@48
+CreateWindowExW@48
 DefDlgProcA@16
 DefWindowProcA@16
+DefWindowProcW@16
 DeleteMenu@12
 DestroyCaret@0
 DestroyCursor@4
@@ -42,6 +45,7 @@ DestroyWindow@4
 DialogBoxParamA@20
 DisableProcessWindowsGhosting@0
 DispatchMessageA@4
+DispatchMessageW@4
 DrawMenuBar@4
 EmptyClipboard@0
 EnableMenuItem@12
@@ -56,6 +60,7 @@ EqualRect@8
 FillRect@12
 FindWindowA@8
 FindWindowExA@16
+FindWindowW@8
 FrameRect@12
 GetActiveWindow@0
 GetAsyncKeyState@4
@@ -66,6 +71,7 @@ GetClassInfoExA@12
 GetClassInfoExW@12
 GetClassLongA@8
 GetClassNameA@12
+GetClassNameW@12
 GetClientRect@8
 GetClipboardData@4
 GetClipboardFormatNameA@12
@@ -94,7 +100,9 @@ GetMenuItemRect@16
 GetMenuState@12
 GetMenuStringA@20
 GetMessageA@16
+GetMessageW@16
 GetMonitorInfoA@8
+GetMonitorInfoW@8
 GetOpenClipboardWindow@0
 GetParent@4
 GetPriorityClipboardFormat@8
@@ -105,9 +113,11 @@ GetSystemMenu@8
 GetSystemMetrics@4
 GetWindow@8
 GetWindowLongA@8
+GetWindowLongW@8
 GetWindowRect@8
 GetWindowTextA@12
 GetWindowTextLengthA@4
+GetWindowTextW@12
 GetWindowThreadProcessId@8
 InSendMessage@0
 InSendMessageEx@4
@@ -123,6 +133,7 @@ IsIconic@4
 IsRectEmpty@4
 IsWindow@4
 IsWindowEnabled@4
+IsWindowUnicode@4
 IsWindowVisible@4
 IsZoomed@4
 KillTimer@8
@@ -130,7 +141,9 @@ LoadAcceleratorsA@8
 LoadBitmapA@8
 LoadCursorA@8
 LoadCursorFromFileA@4
+LoadCursorW@8
 LoadIconA@8
+LoadIconW@8
 LoadImageA@24
 LoadKeyboardLayoutA@8
 LoadMenuA@8
@@ -150,8 +163,11 @@ OemToCharBuffA@12
 OffsetRect@12
 OpenClipboard@4
 PeekMessageA@20
+PeekMessageW@20
 PostMessageA@16
+PostMessageW@16
 PostQuitMessage@4
+PostThreadMessageW@16
 PtInRect@12
 RegisterClassA@4
 RegisterClassExA@4
@@ -159,6 +175,7 @@ RegisterClassExW@4
 RegisterClipboardFormatA@4
 RegisterClipboardFormatW@4
 RegisterWindowMessageA@4
+RegisterWindowMessageW@4
 ReleaseCapture@0
 ReleaseDC@8
 RemoveClipboardFormatListener@4
@@ -168,6 +185,7 @@ ScreenToClient@8
 SendDlgItemMessageA@20
 SendInput@12
 SendMessageA@16
+SendMessageW@16
 SendNotifyMessageA@16
 SetCapture@4
 SetCaretPos@8
@@ -187,8 +205,10 @@ SetRect@20
 SetRectEmpty@4
 SetTimer@16
 SetWindowLongA@12
+SetWindowLongW@12
 SetWindowPos@28
 SetWindowTextA@8
+SetWindowTextW@8
 ShowCursor@4
 ShowWindow@8
 ShutdownBlockReasonCreate@8
@@ -206,5 +226,7 @@ UnregisterClassA@8
 UpdateWindow@4
 WINNLSEnableIME@8
 WaitMessage@0
+WindowFromDC@4
 wsprintfA
+wsprintfW
 wvsprintfA@12

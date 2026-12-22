@@ -122,6 +122,8 @@ impl WinError {
     pub const ALREADY_EXISTS: WinError = WinError(183);
     /// ERROR_ENVVAR_NOT_FOUND
     pub const ENVVAR_NOT_FOUND: WinError = WinError(203);
+    /// NTE_BAD_HASH_STATE (値を取り出したハッシュにデータを足す)
+    pub const BAD_HASH_STATE: WinError = WinError(0x8009_000C);
     /// ERROR_MORE_DATA
     pub const MORE_DATA: WinError = WinError(234);
     /// ERROR_CANNOT_COPY (GetUserDefaultLocaleName の足りない入れ物、guest/lcdump.golden の user_name.short)
@@ -200,6 +202,8 @@ impl WinError {
     pub const MESSAGE_SYNC_ONLY: WinError = WinError(1159);
     /// ERROR_INVALID_MONITOR_HANDLE
     pub const INVALID_MONITOR_HANDLE: WinError = WinError(1461);
+    /// ERROR_INVALID_THREAD_ID
+    pub const INVALID_THREAD_ID: WinError = WinError(1444);
     /// ERROR_INVALID_WINDOW_HANDLE
     pub const INVALID_WINDOW_HANDLE: WinError = WinError(1400);
     /// ERROR_INVALID_MENU_HANDLE

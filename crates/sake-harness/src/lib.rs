@@ -14,7 +14,7 @@ pub mod decoder;
 pub mod scratch;
 pub use self::scratch::Scratch;
 mod sse;
-pub use self::sse::sse_program;
+pub use self::sse::{SSE_CONVERSIONS, SSE_INTEGER, sse_program};
 mod x87;
 pub use self::x87::{mmx_entry, mmx_program, mmx_run, x87_entry, x87_state, x87_program};
 

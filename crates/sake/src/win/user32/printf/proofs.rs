@@ -1,7 +1,7 @@
-//! wsprintfA の幅の詰め方 (`fill_of`) と、整数の書式で測っていない組 (`integer_unmeasured`) の全ての入力についての
+//! wsprintfA・wsprintfW の幅の詰め方 (`fill_of`) と、整数の書式で測っていない組 (`integer_unmeasured`) の全ての入力についての
 //! 性質。書式の読み方、引数の読み込み、数字の作り方と Windows 実機との照合は guest/trialmisc.c の縦断試験。
 
-use super::{Fill, Spec, fill_of, integer_unmeasured};
+use super::{Encoding, Fill, Spec, ascii, character, fill_of, integer_unmeasured};
 
 fn any_spec() -> Spec {
     Spec {
@@ -39,4 +39,15 @@ fn printf_fill_and_refusal() {
         && !(spec.short && !fits_short)
         && !(spec.zero && signed && value >= 0x8000_0000);
     assert_eq!(unmeasured, !measured);
+}
+
+/// 文字の単位: ASCII は 128 より小さい単位だけ、`%c` は A 版が 1 バイト、W 版が一単位に収まる引数だけをそのまま渡す。任意の値。
+#[kani::proof]
+#[kani::unwind(1)]
+fn printf_units() {
+    let unit: u16 = kani::any();
+    assert_eq!(ascii(unit).map(u16::from), (unit < 128).then_some(unit));
+    let value: u32 = kani::any();
+    assert_eq!(character(Encoding::Ansi, value).map(u32::from), (value < 0x100).then_some(value));
+    assert_eq!(character(Encoding::Wide, value).map(u32::from), (value < 0x1_0000).then_some(value));
 }

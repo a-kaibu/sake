@@ -16,7 +16,7 @@ use crate::run::Screen;
 use crate::win::user32::api::{WM_MOVE, WM_SIZE};
 use crate::win::user32::defproc::SIZE_RESTORED;
 use crate::win::user32::input::pointer::absolute_pixel;
-use crate::win::user32::input::{self, OTHER_APP_THREAD, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, deactivation_steps, deliver, point_lparam};
+use crate::win::user32::input::{self, Focused, Place, OTHER_APP_THREAD, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, deactivation_steps, deliver, point_lparam};
 use crate::win::user32::menu::WM_UAHINITMENU;
 use crate::win::user32::input::show::show_active;
 use crate::win::user32::input::keys::{VK_PACKET, us_char};
@@ -48,7 +48,7 @@ pub(in crate::win::user32) const SWP_SHOWN: u32 = 0x1000_1843;
 /// WM_KEYDOWN・WM_KEYUP・WM_CHAR・WM_SYSKEYDOWN・WM_SYSKEYUP。
 const WM_KEYDOWN: u32 = 0x0100;
 const WM_KEYUP: u32 = 0x0101;
-const WM_CHAR: u32 = 0x0102;
+pub(in crate::win::user32) const WM_CHAR: u32 = 0x0102;
 const WM_SYSKEYDOWN: u32 = 0x0104;
 const WM_SYSKEYUP: u32 = 0x0105;
 /// INPUT の大きさ。
@@ -269,7 +269,7 @@ pub const fn framed_show(menu: bool, size_pending: bool, empty: bool) -> FramedS
 /// # 契約
 /// - 前: `hwnd` は呼んだスレッドの枠つきのウィンドウ @caller
 /// - 拒む: [`framed_call`] の拒む組、他のアプリが前面でないか活性のウィンドウがあるとき、kome の失敗なら `End`
-/// - 後: 隠れた持ち主つきのウィンドウへの SW_SHOWNORMAL は [`crate::win::user32::form::show`]。見えるウィンドウへの SW_SHOW は前から見えていたと返し、隠れた活性のウィンドウへの SW_SHOW は [`show_active`]。他の SW_SHOW は前面に、SW_SHOWDEFAULT は前面のアプリの後ろに見せる上の順の列 (WM_SIZE と WM_MOVE を作ったときに送った大きさの無いメニューの行の無いポップアップは WM_NCPAINT・WM_ERASEBKGND・WM_UAHINITMENU・WM_SIZE・WM_MOVE を除いた列、まだ送っていないメニューの行の無いウィンドウは WM_UAHINITMENU を除いた列) を始めて 0 (前は隠れていた) を返す @test(sake::guests showframed::the_default_host_matches_windows) @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests showplain::the_default_host_matches_windows) @test(sake::guests showpoparea::the_default_host_matches_windows) @test(sake::guests showmoved::the_default_host_matches_windows)
+/// - 後: 隠れた持ち主つきのウィンドウへの SW_SHOWNORMAL は [`crate::win::user32::form::show`]。見えるウィンドウへの SW_SHOW と、活性の見えるウィンドウへの SW_SHOWNORMAL (他のアプリが前面でも前面にせず、最後のエラーも変えない、guest/bgiwin.golden の show) は何も送らず前から見えていたと返し、隠れた活性のウィンドウへの SW_SHOW と、メニューの行が無ければ SW_SHOWDEFAULT は [`show_active`]。他の SW_SHOW は前面に、SW_SHOWDEFAULT は前面のアプリの後ろに見せる上の順の列 (WM_SIZE と WM_MOVE を作ったときに送った大きさの無いメニューの行の無いポップアップは WM_NCPAINT・WM_ERASEBKGND・WM_UAHINITMENU・WM_SIZE・WM_MOVE を除いた列、まだ送っていないメニューの行の無いウィンドウは WM_UAHINITMENU を除いた列) を始めて 0 (前は隠れていた) を返す @test(sake::guests bgiwin::the_default_host_matches_windows) @test(sake::guests showframed::the_default_host_matches_windows) @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests showplain::the_default_host_matches_windows) @test(sake::guests showpoparea::the_default_host_matches_windows) @test(sake::guests showmoved::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — WM_SIZE と WM_MOVE を送ったことにした後で列を始める途中で止まる
 ///
@@ -279,7 +279,8 @@ fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Resul
     let at = ctx.at();
     const API: &str = "ShowWindow";
     let window = ctx.dll().window(handle.0).ok_or(state("見せるウィンドウが無い"))?;
-    if command == SW_SHOW && !window.visible && ctx.dll().desktop.activation.active() == Some(handle) {
+    let again = command == SW_SHOW || command == SW_SHOWDEFAULT && window.menu.is_none();
+    if again && !window.visible && ctx.dll().desktop.activation.active() == Some(handle) {
         return show_active(ctx, handle);
     }
     if command == SW_SHOWNORMAL && !window.visible && let crate::win::user32::Family::Owned { owner } = window.family {
@@ -287,6 +288,9 @@ fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Resul
     }
     let (width, height) = window.window.size();
     let shape = framed_show(window.menu.is_some(), window.size_pending, width == 0 && height == 0);
+    if window.visible && command == SW_SHOWNORMAL && ctx.dll().desktop.activation.focused() && ctx.dll().desktop.activation.active() == Some(handle) {
+        return Ok(Reply::Return(WAS_VISIBLE));
+    }
     let place = match framed_call(window.visible, shape, command).map_err(|case| unsupported(API, case))? {
         FramedCall::Already => return Ok(Reply::Return(WAS_VISIBLE)),
         FramedCall::Front => Place::Front,
@@ -323,15 +327,6 @@ fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Resul
     seq::run(ctx, at.thread, steps, Done::Value(0))
 }
 
-/// 見せるウィンドウの置き場所。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Place {
-    /// 前面のアプリのウィンドウの後ろで活性になる。
-    Behind,
-    /// 前面で活性になる。
-    Front,
-}
-
 /// 見せるときに描くもの。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Painted {
@@ -344,33 +339,24 @@ enum Painted {
 /// 隠れた枠つきのウィンドウを見せる、どの形にも共通の段 (WM_SHOWWINDOW から WM_WINDOWPOSCHANGED まで)。
 ///
 /// # 契約
-/// - 後: WM_SHOWWINDOW・(最後のエラーを 0 に)・WM_WINDOWPOSCHANGING を二つ・活性化 (WM_NCACTIVATE の値は前面なら 1)・`painted` の描く段・WM_WINDOWPOSCHANGED @test(sake::guests showframed::the_default_host_matches_windows) @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests showpoparea::the_default_host_matches_windows)
+/// - 後: WM_SHOWWINDOW・(最後のエラーを 0 に)・WM_WINDOWPOSCHANGING・活性化 ([`input::activated_steps`])・`painted` の描く段・WM_WINDOWPOSCHANGED @test(sake::guests showframed::the_default_host_matches_windows) @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests showpoparea::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルと列挙はどの値でも (段を並べるだけ)
 #[flux_rs::spec(fn(Hwnd, Place, Painted) -> Vec<Step>)]
 fn framed_steps(handle: Hwnd, place: Place, painted: Painted) -> Vec<Step> {
     let pos = |flags| Param::Pos(WindowPos { hwnd: handle, after: OTHER_APP_WINDOW, rect: [0; 4], flags });
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });
-    let (activate, active) = match place {
-        Place::Behind => (Effect::ActivateBehind(handle), 0),
-        Place::Front => (Effect::Activate(handle), 1),
-    };
-    let focus = match painted {
-        Painted::Frame => Step::FocusBeforePaint(handle),
-        Painted::Nothing => Step::FocusIfNone(handle),
+    let focused = match painted {
+        Painted::Frame => Focused::BeforePaint,
+        Painted::Nothing => Focused::Settled,
     };
     let mut steps = vec![
         send(WM_SHOWWINDOW, Param::Value(1), Param::Value(0), Check::Nothing),
         Step::Succeed,
         send(WM_WINDOWPOSCHANGING, Param::Value(0), pos(SWP_SHOW), Check::Nothing),
         Step::Effect(Effect::Show(handle)),
-        send(WM_WINDOWPOSCHANGING, Param::Value(0), pos(input::SWP_ZORDER), Check::Nothing),
-        Step::Effect(activate),
-        send(WM_ACTIVATEAPP, Param::Value(1), Param::Value(OTHER_APP_THREAD), Check::Nothing),
-        send(WM_NCACTIVATE, Param::Value(active), Param::Value(0), Check::Nothing),
-        send(WM_ACTIVATE, Param::Value(1), Param::Value(0), Check::Nothing),
-        focus,
     ];
+    steps.extend(input::activated_steps(handle, place, focused));
     match painted {
         Painted::Frame => steps.extend([
             send(WM_NCPAINT, Param::Value(1), Param::Value(0), Check::FramePainted(handle)),

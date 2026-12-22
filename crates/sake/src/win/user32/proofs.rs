@@ -166,17 +166,17 @@ fn user_popup_default_placement() {
     }
 }
 
-/// システムメニューを測った様式は、題名の欄のあるポップアップ (WS_CLIPCHILDREN・WS_VISIBLE はあってもなくても) と、WS_OVERLAPPEDWINDOW に
-/// WS_CLIPSIBLINGS の重なるウィンドウ (WS_CLIPCHILDREN はあってもなくても) だけ。任意の様式。
+/// システムメニューは、題名の欄のある隠れた重なるウィンドウかポップアップの測った様式と、WS_VISIBLE を足した題名の欄・システムメニュー・
+/// 最小化のボタンのポップアップだけで答え、WS_SYSMENU の有無だけで決まる。任意の様式。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_measured_system_menu_style() {
+    use crate::win::user32::menu::system::{SystemMenu, system_menu};
     let style: u32 = kani::any();
-    let rest = style & !0x0200_0000;
-    let popup = rest & !0x1000_0000 == 0x8000_0000 | 0x00C0_0000 | 0x0008_0000 | 0x0002_0000 | 0x0400_0000;
-    let overlapped = rest == 0x00C0_0000 | 0x0008_0000 | 0x0004_0000 | 0x0002_0000 | 0x0001_0000 | 0x0400_0000;
-    let form = matches!(rest, 0x04C8_0000 | 0x04CA_0000 | 0x04CB_0000);
-    assert_eq!(crate::win::user32::menu::system::has_measured_system_menu(style), popup || overlapped || form);
+    let hidden = style & 0x00C0_0000 == 0x00C0_0000 && style & !0x86CF_0000 == 0;
+    let popup = style & !0x1200_0000 == 0x8000_0000 | 0x00C0_0000 | 0x0008_0000 | 0x0002_0000 | 0x0400_0000;
+    let expected = if style & 0x0008_0000 == 0 { SystemMenu::Absent } else { SystemMenu::Standard };
+    assert!(system_menu(style) == (hidden || popup).then_some(expected));
 }
 
 /// システムメニューの項目: 0 は灰色で選べない区切り、SC_RESTORE・SC_MINIMIZE・SC_MAXIMIZE・SC_CLOSE だけが Windows の絵の
@@ -329,7 +329,7 @@ fn user_control_extra_bytes() {
     let named = [-4i32, -6, -8, -12, -16, -20, -21];
     let is_named = index == named[0].cast_unsigned() || index == named[1].cast_unsigned() || index == named[2].cast_unsigned()
         || index == named[3].cast_unsigned() || index == named[4].cast_unsigned() || index == named[5].cast_unsigned() || index == named[6].cast_unsigned();
-    assert_eq!(super::api::control_extra_bytes(index, control), control && !is_named);
+    assert_eq!(super::longs::control_extra_bytes(index, control), control && !is_named);
 }
 
 /// CharLowerW・CharUpperW の一つの単位の写し (`Letter::apply`) は LCMAP_LOWERCASE・LCMAP_UPPERCASE の写しで、ASCII の
@@ -566,3 +566,32 @@ use crate::run::Screen;
 
 /// 既定の画面の長方形。
 const SCREEN: Rect = desktop::desktop_rect(Screen::Xga);
+
+/// 最後のエラーを 0 にするのは、取り除いた WM_CHAR だけ。任意の番号。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_removed_char() {
+    let message: u32 = kani::any();
+    let removed: bool = kani::any();
+    let got = crate::win::user32::retrieve::clears_error(message, removed);
+    assert_eq!(got, removed && message == 0x102);
+}
+
+/// 登録したメッセージとクラスの番号: 0xC000 から始まり、覚えた値から続けて取れば必ず大きくなる (同じ番号を二度返さない)。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_next_atom() {
+    use crate::win::user32::atoms::next_atom;
+    assert!(next_atom(0) == Some((0xC000, 0xC001)));
+    let next: u16 = kani::any();
+    kani::assume(next >= 0xC000);
+    match next_atom(next) {
+        Some((atom, following)) => {
+            assert!(atom == next && following == next + 1);
+            if let Some((second, _)) = next_atom(following) {
+                assert!(second > atom);
+            }
+        }
+        None => assert!(next == 0xFFFF),
+    }
+}
