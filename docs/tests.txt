@@ -563,12 +563,15 @@ sake-wasm::differential compiler::trap_flag_exit_preserves_reused_backing_state
 sake-wasm::differential encoding::a_block_module_is_the_head_and_a_code_section_like_wasm_encoder
 sake-wasm::differential encoding::the_body_encodes_like_wasm_encoder
 sake-wasm::differential fast::a_loop_over_data_takes_the_fast_path
+sake-wasm::differential fast::a_missed_page_rewrites_only_its_entry
 sake-wasm::differential fast::a_write_to_code_read_through_the_table_takes_the_slow_path
 sake-wasm::differential fast::an_sse_loop_over_data_takes_the_fast_path
 sake-wasm::differential fast::baseline_blocks_with_the_fast_path_run_the_same
 sake-wasm::differential fast::byte_and_word_accesses_take_the_fast_path_except_across_pages
 sake-wasm::differential fast::fast_path_blocks_that_rewrite_their_code_run_the_same
 sake-wasm::differential fast::optimized_blocks_with_the_fast_path_run_the_same
+sake-wasm::differential fast::repeated_moves_and_stores_are_done_at_once
+sake-wasm::differential fast::repeated_moves_and_stores_run_the_same
 sake-wasm::differential fast::sse_blocks_with_the_fast_path_run_the_same
 sake-wasm::differential keep::a_host_write_to_a_linked_block_between_runs_runs_the_new_code
 sake-wasm::differential keep::a_memory_without_a_stamp_relinks_every_run
@@ -672,6 +675,7 @@ sake::classexw wide_query_checks_descriptor_bounds_and_class_scope
 sake::clockspin every_thread_reads_the_clock_of_its_own_slice
 sake::clockspin translated_clock_loops_stay_in_the_guest
 sake::codeset codeset::a_change_the_table_was_not_told_about_is_dropped_before_the_next_access
+sake::codeset codeset::a_page_already_holding_code_is_protected_again_without_touching_the_table
 sake::codeset codeset::a_table_left_behind_by_another_process_never_writes_to_code_after_a_full_discard
 sake::codeset codeset::code_is_protected_from_inside_the_run_that_translates_it
 sake::compat compat::an_applied_profile_runs_like_the_setting_itself
@@ -1803,6 +1807,7 @@ sake::loadstrw loadstrw::unsupported_forms_stop_without_returning_to_the_guest
 sake::mbcs mbcs::the_default_code_page_is_japanese
 sake::mcistring mcistring::device_type_names_are_unsupported
 sake::memory memory::a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ
+sake::memory memory::a_table_copied_entry_by_entry_equals_the_whole_copy
 sake::memory memory::a_write_counts_exactly_when_it_reaches_a_watched_backing_page
 sake::memory memory::accesses_are_whole_or_change_nothing
 sake::memory memory::backings_count_what_they_hold

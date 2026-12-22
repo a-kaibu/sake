@@ -103,6 +103,14 @@ pub struct Alias {
     pub of: u32,
 }
 
+/// `addr` が別名の頁にあるなら、同じ実体の頁のアドレス。
+const fn physical(alias: Option<Alias>, addr: u32) -> u32 {
+    match alias {
+        Some(alias) if addr >> PAGE_BITS == alias.page >> PAGE_BITS => addr.wrapping_sub(alias.page).wrapping_add(alias.of),
+        Some(_) | None => addr,
+    }
+}
+
 /// 試験のメモリ。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Ram {
@@ -170,16 +178,9 @@ impl Ram {
         }
     }
 
-    /// `addr` が別名の頁にあるなら、同じ実体の頁のアドレス。
-    const fn physical(&self, addr: u32) -> u32 {
-        match self.alias {
-            Some(alias) if addr >> PAGE_BITS == alias.page >> PAGE_BITS => addr.wrapping_sub(alias.page).wrapping_add(alias.of),
-            Some(_) | None => addr,
-        }
-    }
-
-    /// `addr` から `len` バイトを `access` で使えるなら、内容の中の位置。
-    fn check(&self, addr: u32, len: usize, access: Access) -> Result<usize, MemFault> {
+    /// `addr` から `len` バイトを `access` で使えるなら、続くバイトの内容の中の位置 (頁ごとに実体が違うので、頁の境で
+    /// 続かないことがある)。
+    fn check(&self, addr: u32, len: usize, access: Access) -> Result<impl Iterator<Item = usize> + use<>, MemFault> {
         for offset in 0..u32::try_from(len).map_err(|_| MemFault { addr, access, cause: Cause::NotPresent })? {
             let Some(at) = addr.checked_add(offset) else { return Err(MemFault { addr, access, cause: Cause::NotPresent }) };
             if !(CODE..END).contains(&at) {
@@ -194,7 +195,8 @@ impl Ram {
                 return Err(MemFault { addr: at, access, cause: Cause::Protection });
             }
         }
-        usize::try_from(self.physical(addr).wrapping_sub(CODE)).map_err(|_| MemFault { addr, access, cause: Cause::NotPresent })
+        let alias = self.alias;
+        Ok((0..len).zip(addr..).filter_map(move |(_, at)| usize::try_from(physical(alias, at).wrapping_sub(CODE)).ok()))
     }
 
     /// `addr` の頁と、同じ実体を見せる頁の番号。
@@ -208,28 +210,29 @@ impl Ram {
         [Some(page), other]
     }
 
-    fn read(&self, start: usize, out: &mut [u8], addr: u32, access: Access) -> Result<(), MemFault> {
-        let part = self.bytes.get(start..start.saturating_add(out.len())).ok_or(MemFault { addr, access, cause: Cause::NotPresent })?;
-        out.copy_from_slice(part);
+    fn read(&self, out: &mut [u8], addr: u32, access: Access) -> Result<(), MemFault> {
+        for (at, slot) in self.check(addr, out.len(), access)?.zip(out) {
+            *slot = *self.bytes.get(at).ok_or(MemFault { addr, access, cause: Cause::NotPresent })?;
+        }
         Ok(())
     }
 }
 
 impl Bus for Ram {
     fn load(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
-        let start = self.check(addr, out.len(), Access::Read)?;
-        self.read(start, out, addr, Access::Read)
+        self.read(out, addr, Access::Read)
     }
 
     fn fetch(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
-        let start = self.check(addr, out.len(), Access::Execute)?;
-        self.read(start, out, addr, Access::Execute)
+        self.read(out, addr, Access::Execute)
     }
 
     fn store(&mut self, addr: u32, data: &[u8]) -> Result<(), MemFault> {
-        let start = self.check(addr, data.len(), Access::Write)?;
+        let places = self.check(addr, data.len(), Access::Write)?;
         let fault = MemFault { addr, access: Access::Write, cause: Cause::NotPresent };
-        self.bytes.get_mut(start..start.saturating_add(data.len())).ok_or(fault)?.copy_from_slice(data);
+        for (at, byte) in places.zip(data) {
+            *self.bytes.get_mut(at).ok_or(fault)? = *byte;
+        }
         for offset in 0..u32::try_from(data.len()).map_err(|_| fault)? {
             for page in self.pages(addr.wrapping_add(offset)).into_iter().flatten() {
                 if let Some(generation) = usize::try_from(page).ok().and_then(|page| self.generations.get_mut(page)) {
