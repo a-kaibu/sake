@@ -1,0 +1,26 @@
+--- guest/qliebars.golden
++++ windows-2025/qliebars
+@@ -118 +118 @@
+-  proc=form msg=0x00000086 wparam=0x00000001 lparam=0x00000000
++  proc=form msg=0x00000086 wparam=0x00000000 lparam=0x00000000
+@@ -137 +137 @@
+-form.shown active=form focus=form foreground=form
++form.shown active=form focus=form foreground=other
+@@ -149,3 +149,3 @@
+-from.client window=form
+-from.caption window=form
+-from.edge window=form
++from.client window=other
++from.caption window=other
++from.edge window=other
+@@ -284,10 +283,0 @@
+-  proc=form msg=0x00000086 wparam=0x00000000 lparam=0x00000000
+-  ret=form msg=0x00000086 result=0x00000001
+-  proc=form msg=0x00000006 wparam=0x00000000 window=0
+-  ret=form msg=0x00000006 result=0x00000000
+-  proc=form msg=0x0000001c wparam=0x00000000
+-  ret=form msg=0x0000001c result=0x00000000
+-  proc=app msg=0x0000001c wparam=0x00000000
+-  ret=app msg=0x0000001c result=0x00000000
+-  proc=form msg=0x00000008 window=0 lparam=0x00000000
+-  ret=form msg=0x00000008 result=0x00000000

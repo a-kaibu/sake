@@ -17,6 +17,7 @@
 //! | [`dedupe`] | 重複ロードの削減 (同じ番地・幅の読み出しの間に書き込みが無いとき) |
 //! | [`support`] | どの命令を持ち上げるか (持ち上げない命令の種類は台帳 docs/ssa-ops.toml) |
 //! | [`x64`] | 64 ビットの x86 のブロック・持ち上げ・実行 |
+//! | [`arm64`] | Arm64 のブロック・持ち上げ・実行 |
 //! | [`smt`] | 二つのブロックが同じ作用と statepoint を持つこと、または (メモリの模型で) 同じ結果になることの SMT-LIB2 の問い |
 //!
 //! 持ち上げは参照実行器との差分試験で、変換 ([`simplify`]) は変換の前後のブロックの同値を
@@ -45,10 +46,12 @@ macro_rules! listed {
     };
 }
 
+pub mod arm64;
 mod build;
 pub mod dedupe;
 pub mod demand;
 pub mod eval;
+mod exact;
 mod flags;
 pub mod ir;
 pub mod isa;

@@ -8,7 +8,7 @@ use crate::win::gdiplus::paint::cover::Cover;
 use crate::win::gdiplus::paint::shape::{Shape, Spot};
 use crate::win::gdiplus::paint::trace::trace;
 use crate::win::gdiplus::pen::Pen;
-use crate::win::gdiplus::real::Real;
+use crate::win::real::Real;
 
 /// 画素の中の位置の細かさ (16)。
 const FINE: Real = Real::from_bits(0x4180_0000);

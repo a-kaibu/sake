@@ -11,7 +11,7 @@ use crate::win::ctx::Ctx;
 use crate::win::gdiplus::Gdiplus;
 use crate::win::gdiplus::graphics::page::{Page, Unit};
 use crate::win::gdiplus::objects;
-use crate::win::gdiplus::real::Real;
+use crate::win::real::Real;
 use crate::win::gdiplus::status::Status;
 
 /// ペンの関数。

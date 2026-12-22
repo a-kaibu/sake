@@ -7,7 +7,7 @@
 
 use alloc::vec::Vec;
 
-use crate::ir::{Bin, Block, Lazy, LazyOp, Node, Step, Un, Value};
+use crate::ir::{Lanes, Bin, Block, Lazy, LazyOp, Node, Step, Un, Value};
 use crate::isa::{Entry, Isa, LazyFlags, Statepoint, Word, amount};
 
 /// 全てのビット。
@@ -73,7 +73,7 @@ pub fn is_entry_outside<M: Isa>(block: &Block<M>, value: Value, defines: u32) ->
     let masked = |x: Value, c: Value| is_entry_flags(block, x) && matches!(block.node(c), Some(Node::Const(k)) if k.low() | defines == u32::MAX);
     is_entry_flags(block, value) || match block.node(value) {
         Some(Node::Bin(Bin::And, x, y)) => masked(x, y) || masked(y, x),
-        Some(Node::Input(_) | Node::Const(_) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..)) | None => false,
+        Some(Node::Input(_) | Node::Const(_) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..) | Node::Packed(_)) | None => false,
     }
 }
 
@@ -137,7 +137,7 @@ pub fn demand<M: Isa, R: Iterator<Item = (Value, M::Word)>>(block: &Block<M>, ro
     }
     let constant = |value: Value| match block.node(value) {
         Some(Node::Const(k)) => Some(k),
-        Some(Node::Input(_) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..)) | None => None,
+        Some(Node::Input(_) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..) | Node::Packed(_)) | None => None,
     };
     for at in (0..block.nodes.len()).rev() {
         let bits = need.get(at).copied().unwrap_or(zero);
@@ -174,6 +174,11 @@ pub fn demand<M: Isa, R: Iterator<Item = (Value, M::Word)>>(block: &Block<M>, ro
                 add(&mut need, c, all);
                 add(&mut need, a, bits);
                 add(&mut need, b, bits);
+            }
+            Some(Node::Packed(op)) => {
+                for operand in op.operands().into_iter().flatten() {
+                    add(&mut need, operand, all);
+                }
             }
             Some(Node::Const(_) | Node::Input(_) | Node::Load(_)) | None => {}
         }

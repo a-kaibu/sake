@@ -10,7 +10,7 @@ use std::ops::Range;
 
 use crate::guest::host_len;
 use crate::win::gdiplus::paint::shape::Spot;
-use crate::win::gdiplus::real::Real;
+use crate::win::real::Real;
 
 /// 画素の幅。
 const PIXEL: i32 = 16;

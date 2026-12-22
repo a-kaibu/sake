@@ -33,7 +33,7 @@ use crate::win::gdiplus::paint::mix::{Deep, Mixer, deep};
 use crate::win::gdiplus::paint::sixteen::scatter_row;
 use crate::win::gdiplus::paint::stroke::stroke;
 use crate::win::gdiplus::pen::Pen;
-use crate::win::gdiplus::real::Real;
+use crate::win::real::Real;
 use crate::win::gdiplus::status::Status;
 
 /// 塗りと線の関数。
