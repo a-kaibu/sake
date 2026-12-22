@@ -15,7 +15,6 @@
 IMPORT unsigned int WINAPI GetTempFileNameA(LPCSTR path, LPCSTR prefix, unsigned int unique, char *name);
 IMPORT DWORD WINAPI GetFileAttributesA(LPCSTR name);
 IMPORT DWORD WINAPI GetTickCount(void);
-IMPORT void WINAPI Sleep(DWORD millis);
 
 #define MARK 1234u
 #define DIR "sake_tmpname"
