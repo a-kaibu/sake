@@ -1,0 +1,183 @@
+editchild: start
+create
+  main 0x00000210 0x00640001 big
+  result 0x00000000 error=0x00000000
+userdata
+  result 0x00000000 error=0x000004d2
+getproc
+  result 0x00000000 error=0x000004d2
+setproc
+  result 0x00000000 error=0x000004d2
+state.created
+  left=0x0000018a
+  top=0x0000015d
+  width=0x000000ec
+  height=0x00000014
+  client_width=0x000000ec
+  client_height=0x00000014
+  style=0x40010000
+  ex_style=0x00000000
+  id=0x00000064
+  visible=0x00000000
+  parent=0x00000001
+  gettext=0x00000000
+  text=[]
+  length=0x00000000
+  sel=0x00000000
+  limit=0x00007530
+empty
+  edit 0x0000000c 0x00000000 big
+  main 0x00000111 0x04000064 edit
+  main 0x00000111 0x03000064 edit
+  result 0x00000001 error=0x000004d2
+hide
+  result 0x00000000 error=0x000004d2
+disable
+  edit 0x0000001f 0x00000000 0x00000000
+  edit 0x0000000a 0x00000000 0x00000000
+  result 0x00000000 error=0x000004d2
+font
+  result 0x00000000 error=0x000004d2
+setfont
+  edit 0x00000030 big 0x00000001
+  result 0x00000001 error=0x000004d2
+getfont
+  edit 0x00000031 0x00000000 0x00000000
+  result 0x00000001 error=0x000004d2
+settext
+  edit 0x0000000c 0x00000000 big
+  main 0x00000111 0x04000064 edit
+  main 0x00000111 0x03000064 edit
+  result 0x00000001 error=0x000004d2
+state.empty
+  left=0x0000018a
+  top=0x0000015d
+  width=0x000000ec
+  height=0x00000014
+  client_width=0x000000ec
+  client_height=0x00000014
+  style=0x48010000
+  ex_style=0x00000000
+  id=0x00000064
+  visible=0x00000000
+  parent=0x00000001
+  gettext=0x00000000
+  text=[]
+  length=0x00000000
+  sel=0x00000000
+  limit=0x00007530
+pump.hidden
+  posted.main 0x0000031f 0x00000001 0x00000000
+  main 0x0000031f 0x00000001 0x00000000
+text
+  edit 0x0000000c 0x00000000 big
+  main 0x00000111 0x04000064 edit
+  main 0x00000111 0x03000064 edit
+  result 0x00000001 error=0x00000000
+state.text
+  left=0x0000018a
+  top=0x0000015d
+  width=0x000000ec
+  height=0x00000014
+  client_width=0x000000ec
+  client_height=0x00000014
+  style=0x48010000
+  ex_style=0x00000000
+  id=0x00000064
+  visible=0x00000000
+  parent=0x00000001
+  gettext=0x00000006
+  text=[Abc 12]
+  length=0x00000006
+  sel=0x00000000
+  limit=0x00007530
+text.same
+  edit 0x0000000c 0x00000000 big
+  main 0x00000111 0x04000064 edit
+  main 0x00000111 0x03000064 edit
+  result 0x00000001 error=0x00000000
+state.text.same
+  left=0x0000018a
+  top=0x0000015d
+  width=0x000000ec
+  height=0x00000014
+  client_width=0x000000ec
+  client_height=0x00000014
+  style=0x48010000
+  ex_style=0x00000000
+  id=0x00000064
+  visible=0x00000000
+  parent=0x00000001
+  gettext=0x00000006
+  text=[Abc 12]
+  length=0x00000006
+  sel=0x00000000
+  limit=0x00007530
+text.kana
+  edit 0x0000000c 0x00000000 big
+  main 0x00000111 0x04000064 edit
+  main 0x00000111 0x03000064 edit
+  result 0x00000001 error=0x00000000
+state.text.kana
+  left=0x0000018a
+  top=0x0000015d
+  width=0x000000ec
+  height=0x00000014
+  client_width=0x000000ec
+  client_height=0x00000014
+  style=0x48010000
+  ex_style=0x00000000
+  id=0x00000064
+  visible=0x00000000
+  parent=0x00000001
+  gettext=0x00000003
+  text=[‚ ±]
+  length=0x00000003
+  sel=0x00000000
+  limit=0x00007530
+text.null
+  edit 0x0000000c 0x00000000 0x00000000
+  main 0x00000111 0x04000064 edit
+  main 0x00000111 0x03000064 edit
+  result 0x00000001 error=0x000004d2
+state.text.null
+  left=0x0000018a
+  top=0x0000015d
+  width=0x000000ec
+  height=0x00000014
+  client_width=0x000000ec
+  client_height=0x00000014
+  style=0x48010000
+  ex_style=0x00000000
+  id=0x00000064
+  visible=0x00000000
+  parent=0x00000001
+  gettext=0x00000000
+  text=[]
+  length=0x00000000
+  sel=0x00000000
+  limit=0x00007530
+enable
+  edit 0x0000000a 0x00000001 0x00000000
+  result 0x00000001 error=0x000004d2
+show
+  edit 0x00000018 0x00000001 0x00000000
+  result 0x00000000 error=0x000004d2
+hide.again
+  edit 0x00000018 0x00000000 0x00000000
+  result 0x00000018 error=0x000004d2
+pump.end
+destroy.edit
+  edit 0x00000090 0x00000000 0x00000000
+  main 0x00000210 0x00640002 edit
+  edit 0x00000002 0x00000000 0x00000000
+  edit 0x00000082 0x00000000 0x00000000
+  result 0x00000001 error=0x000004d2
+destroy.main
+  main 0x00000090 0x00000000 0x00000000
+  main 0x00000002 0x00000000 0x00000000
+  main 0x00000082 0x00000000 0x00000000
+  result 0x00000001 error=0x00000000
+deletefont
+  result 0x00000001 error=0x000004d2
+editchild: exit

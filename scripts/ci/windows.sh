@@ -46,7 +46,7 @@ while IFS=$'\t' read -r name file exit codepage _stderr sake; do
     on_sake[$name]="$sake"
     files[$name]="$file"
     exits[$name]="$exit"
-    if [ "$codepage" != - ]; then options[$name]="--codepage $codepage"; fi
+    options[$name]="--codepage $codepage"
 done < <(cargo run -q --locked -p sake-testkit --bin sake-guest -- --list)
 if [ "${#guests[@]}" -eq 0 ]; then
     echo "guest/guests.toml に実機と比べるゲストが無い" >&2
@@ -174,7 +174,7 @@ run_on_sake() {
         set +e
         # 機械のフォントは Windows 実機の C:\Windows\Fonts と同じファイル (試験の guests.rs と同じく添える)。
         # shellcheck disable=SC2086
-        timeout 120 target/release/sake run "$(exe_of "$name" "$root")" --fonts target/fonts ${options[$name]:-} > "target/sake-$name.txt" 2> "target/sake-$name.err"
+        timeout 120 target/release/sake run "$(exe_of "$name" "$root")" --fonts target/fonts ${options[$name]} > "target/sake-$name.txt" 2> "target/sake-$name.err"
         code=$?
         set -e
         check "sake (実ホスト)" "$name" "target/sake-$name.txt" "$code" "target/sake-$name.err"

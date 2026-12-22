@@ -9,7 +9,8 @@ import sys
 def rows(data):
     if not data.endswith(b"\r\n") or b"\n" in data.replace(b"\r\n", b""):
         raise ValueError("実機記録の改行は CRLF")
-    return data.decode("ascii").removesuffix("\r\n").split("\r\n")
+    # ゲストはコードページのバイトをそのまま書く (guest/editchild.golden の 932 の文字)。1 バイトを 1 字に写し、どのバイトも比べる。
+    return data.decode("latin-1").removesuffix("\r\n").split("\r\n")
 
 
 def difference(name, golden, native):
