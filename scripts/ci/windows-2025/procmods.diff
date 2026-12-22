@@ -1,0 +1,26 @@
+--- guest/procmods.golden
++++ windows-2025/procmods
+@@ -42 +42 @@
+-  bcryptprimitives combase gdi32 gdi32full imm32 kernel.appcore msctf msvcp_win msvcrt ole32 oleacc oleaut32 psapi rpcrt4 sechost textinputframework ucrtbase user32 uxtheme win32u
++  bcryptprimitives combase gdi32 gdi32full imm32 kernel.appcore msctf msvcp_win msvcrt ole32 oleaut32 psapi rpcrt4 sechost textinputframework ucrtbase user32 uxtheme win32u
+@@ -47 +47 @@
+-  bcryptprimitives combase dxgi gdi32 gdi32full imm32 kernel.appcore msctf msvcp_win msvcrt ole32 oleacc oleaut32 powrprof psapi rpcrt4 sechost textinputframework ucrtbase umpdc user32 uxtheme win32u
++  bcryptprimitives combase dxgi gdi32 gdi32full imm32 kernel.appcore msctf msvcp_win msvcrt ole32 oleaut32 powrprof psapi rpcrt4 sechost textinputframework ucrtbase umpdc user32 uxtheme win32u
+@@ -53 +53 @@
+-  bcryptprimitives cfgmgr32 combase crypt32 directxdatabasehelper dxcore dxgi gdi32 gdi32full imm32 kernel.appcore msctf msvcp_win msvcrt ole32 oleacc oleaut32 powrprof psapi rpcrt4 sechost textinputframework ucrtbase umpdc user32 uxtheme win32u
++  bcryptprimitives cfgmgr32 combase directxdatabasehelper dxcore dxgi gdi32 gdi32full imm32 kernel.appcore msctf msvcp_win msvcrt ole32 oleaut32 powrprof psapi rpcrt4 sechost textinputframework ucrtbase umpdc user32 uxtheme win32u
+@@ -58 +58 @@
+-  bcryptprimitives cfgmgr32 combase crypt32 d3d11 directxdatabasehelper dxcore dxgi gdi32 gdi32full imm32 kernel.appcore msctf msvcp_win msvcrt ole32 oleacc oleaut32 powrprof psapi rpcrt4 sechost textinputframework ucrtbase umpdc user32 uxtheme win32u
++  bcryptprimitives cfgmgr32 combase d3d11 directxdatabasehelper dxcore dxgi gdi32 gdi32full imm32 kernel.appcore msctf msvcp_win msvcrt ole32 oleaut32 powrprof psapi rpcrt4 sechost textinputframework ucrtbase umpdc user32 uxtheme win32u
+@@ -64 +64 @@
+-  bcryptprimitives cfgmgr32 combase crypt32 d3d10warp d3d11 directxdatabasehelper dxcore dxgi gdi32 gdi32full imm32 kernel.appcore msctf msvcp_win msvcrt ole32 oleacc oleaut32 powrprof psapi rpcrt4 sechost textinputframework ucrtbase umpdc user32 uxtheme win32u
++  bcryptprimitives cfgmgr32 combase d3d10warp d3d11 directxdatabasehelper dxcore dxgi gdi32 gdi32full imm32 kernel.appcore msctf msvcp_win msvcrt ole32 oleaut32 powrprof psapi rpcrt4 sechost textinputframework ucrtbase umpdc user32 uxtheme win32u
+@@ -69 +69 @@
+-  bcryptprimitives cfgmgr32 combase crypt32 d3d10warp d3d11 directxdatabasehelper dxcore dxgi gdi32 gdi32full imm32 kernel.appcore msctf msvcp_win msvcrt ole32 oleacc oleaut32 powrprof psapi rpcrt4 sechost textinputframework ucrtbase umpdc user32 uxtheme win32u ws2_32
++  bcryptprimitives cfgmgr32 combase d3d10warp d3d11 directxdatabasehelper dxcore dxgi gdi32 gdi32full imm32 kernel.appcore msctf msvcp_win msvcrt ole32 oleaut32 powrprof psapi rpcrt4 sechost textinputframework ucrtbase umpdc user32 uxtheme win32u ws2_32
+@@ -75 +75 @@
+-  bcryptprimitives cfgmgr32 combase crypt32 d3d10warp d3d11 directxdatabasehelper dxcore dxgi gdi32 gdi32full imm32 kernel.appcore msctf msvcp_win msvcrt ole32 oleacc oleaut32 powrprof psapi rpcrt4 sechost textinputframework ucrtbase umpdc user32 uxtheme win32u ws2_32
++  bcryptprimitives cfgmgr32 combase d3d10warp d3d11 directxdatabasehelper dxcore dxgi gdi32 gdi32full imm32 kernel.appcore msctf msvcp_win msvcrt ole32 oleaut32 powrprof psapi rpcrt4 sechost textinputframework ucrtbase umpdc user32 uxtheme win32u ws2_32
+@@ -81 +81 @@
+-  bcryptprimitives cfgmgr32 combase crypt32 d3d10warp d3d11 directxdatabasehelper dxcore dxgi gdi32 gdi32full imm32 kernel.appcore msctf msvcp_win msvcrt mswsock ole32 oleacc oleaut32 powrprof psapi rpcrt4 sechost textinputframework ucrtbase umpdc user32 uxtheme win32u ws2_32
++  bcryptprimitives cfgmgr32 combase d3d10warp d3d11 directxdatabasehelper dxcore dxgi gdi32 gdi32full imm32 kernel.appcore msctf msvcp_win msvcrt mswsock ole32 oleaut32 powrprof psapi rpcrt4 sechost textinputframework ucrtbase umpdc user32 uxtheme win32u ws2_32

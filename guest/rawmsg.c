@@ -212,6 +212,24 @@ static int ready(void) {
     return 0;
 }
 
+/*
+ * 窓を前面にする。入力を受けていないプロセスは前面を取れない (CI の Windows のコンソールの窓が前面のまま残る) ので、取れなければ
+ * Alt を一度押して離し、入力を送ったプロセスになってからもう一度前面にする。
+ */
+static void bring(void) {
+    static INPUT alt[2];
+    SetForegroundWindow(window);
+    settle();
+    if (GetForegroundWindow() == window) {
+        return;
+    }
+    key(&alt[0], 0x12, 0x38, 0);
+    key(&alt[1], 0x12, 0x38, 2);
+    SendInput(2, alt, sizeof(INPUT));
+    SetForegroundWindow(window);
+    settle();
+}
+
 static void extra(void) {
     MSG msg;
     settle();
@@ -247,8 +265,7 @@ void entry(void) {
     window = CreateWindowExA(0, "SakeRawMessage", "raw", WS_POPUP, 100, 100, 200, 150, NULL, NULL, wc.instance, NULL);
     ShowWindow(window, SW_SHOWNORMAL);
     settle();
-    SetForegroundWindow(window);
-    settle();
+    bring();
     SetFocus(window);
     SetCursorPos(150, 160);
     settle();

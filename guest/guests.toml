@@ -3527,13 +3527,13 @@ about = "生の入力・装置の知らせ・タッチ・更新の領域・Windo
 golden = true
 
 [[guest]]
-name = "rawmsg"
-about = "WM_INPUT の配達と GetRawInputData のゲスト (`guest/rawmsg.c`、体験版 35b2)。"
+name = "frompt"
+about = "WindowFromPoint の当たりの確かめ方のゲスト (`guest/frompt.c`、体験版 35b2)。"
 golden = true
 
 [[guest]]
-name = "frompt"
-about = "WindowFromPoint の当たりの確かめ方のゲスト (`guest/frompt.c`、体験版 35b2)。"
+name = "rawmsg"
+about = "WM_INPUT の配達と GetRawInputData のゲスト (`guest/rawmsg.c`、体験版 35b2)。"
 golden = true
 
 [[guest]]
