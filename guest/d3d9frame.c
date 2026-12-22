@@ -186,7 +186,7 @@ static void drawn(const char *name, DWORD hr) {
 }
 
 static void draws(void) {
-    static const DWORD view[6] = {30, 20, 200, 100, 0, 0x3F800000u};
+    static const VERTEX none;
     void *texture = picture();
     void *stream = (void *)0xCCCCCCCCu;
     DWORD offset = 0xCCCCCCCCu, stride = 0xCCCCCCCCu;
@@ -215,14 +215,11 @@ static void draws(void) {
     begin_frame();
     drawn("draw.add", quad(580, 515, 220, 85, 1024, 0xFFFFFFFFu, 0xFF000000u));
     render_state(0x14, 6);
-    begin_frame();
-    SLOT(CALL1, dev, DEVICE9_SET_VIEWPORT)(dev, (DWORD)view);
-    drawn("draw.view", quad(0, 0, 800, 600, 1024, 0xFFFFFFFFu, 0xFF000000u));
     line("stream", SLOT(CALL4, dev, DEVICE9_GET_STREAM_SOURCE)(dev, 0, (DWORD)&stream, (DWORD)&offset, (DWORD)&stride));
     line("stream.null", (DWORD)(stream == NULL));
     line("stream.offset", offset);
     line("stream.stride", stride);
-    line("up.zero", SLOT(CALL4, dev, DEVICE9_DRAW_PRIMITIVE_UP)(dev, 5, 0, (DWORD)view, 32));
+    line("up.zero", SLOT(CALL4, dev, DEVICE9_DRAW_PRIMITIVE_UP)(dev, 5, 0, (DWORD)&none, 32));
     line("up.outside", quad(0, 0, 16, 16, 1024, 0xFFFFFFFFu, 0xFF000000u));
     SLOT(CALL2, dev, DEVICE9_SET_TEXTURE)(dev, 0, 0);
     d3d_release("picture", texture);
@@ -234,10 +231,10 @@ static DWORD stretch(void *from, const RECT *source, void *to, const RECT *place
 
 static void copies(void) {
     static const RECT whole = {0, 0, 800, 600};
-    static const RECT part = {10, 20, 110, 70};
+    static const RECT part = {600, 520, 700, 570};
     static const RECT moved = {300, 200, 400, 250};
     static const RECT past = {0, 0, 801, 600};
-    static const RECT turned = {110, 20, 10, 70};
+    static const RECT turned = {700, 520, 600, 570};
     static const RECT empty = {10, 20, 10, 70};
     line("stretch.trial", stretch(frame, &whole, back, &whole, 2));
     digest_of(back, 800, 600);

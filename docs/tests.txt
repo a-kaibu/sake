@@ -940,6 +940,8 @@ sake::guests dsdesc7::any_working_host_matches_windows
 sake::guests dsdesc7::the_default_host_matches_windows
 sake::guests dsdesc::any_working_host_matches_windows
 sake::guests dsdesc::the_default_host_matches_windows
+sake::guests dsdup8::any_working_host_matches_windows
+sake::guests dsdup8::the_default_host_matches_windows
 sake::guests dslock::any_working_host_matches_windows
 sake::guests dslock::the_default_host_matches_windows
 sake::guests dsound8::any_working_host_matches_windows

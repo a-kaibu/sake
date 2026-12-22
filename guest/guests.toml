@@ -2583,6 +2583,11 @@ about = "描く先のテクスチャと CreateRenderTarget の面へ DrawPrimiti
 golden = true
 
 [[guest]]
+name = "dsdup8"
+about = "IDirectSound8 と IDirectSound の DuplicateSoundBuffer の複製の値・共有する中身・IDirectSoundBuffer8 の照会のゲスト (`guest/dsdup8.c`、体験版 e155)。"
+golden = true
+
+[[guest]]
 name = "d3d9view"
 about = "Direct3D 9 の視野・視野の中の Clear・段の数 0 の描く先のテクスチャ・参照の無くなった描く先・テクスチャの段との StretchRect のゲスト (`guest/d3d9view.c`、体験版 e155)。"
 golden = true
