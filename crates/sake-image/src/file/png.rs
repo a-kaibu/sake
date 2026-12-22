@@ -1,18 +1,24 @@
 //! PNG。
 //!
-//! 検査の数 (CRC) は見ない。画素の流れが壊れていれば、壊れた所より前の行だけが残る。組み込んだ順の絵 (Adam7) は、流れが壊れていれば何も
-//! 残らない。
+//! 検査の数 (CRC) は見ない。画素の流れは、決まった大きさの置き場所へ少しずつ解き、丸ごとある行から絵に移す。流れが壊れていれば、
+//! 誤りの見つかったときに置き場所にあった行は残らない。
 
-use super::inflate::{End, inflate};
+use super::inflate::{End, Flow, inflate};
 use super::{Fault, Picture, Rows, Unread};
 use crate::{Depth, Format, Palette, Size};
 
 /// 名乗り。
 pub(super) const SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
 /// 読む絵の一辺の上限。
-const LARGEST: u32 = 1_000_000;
-/// 画素の流れを一度に渡すバイト数の上限。
-const PORTION: usize = 8192;
+const LARGEST: u32 = 512_000;
+/// 画素の流れを一度に読むバイト数。塊の長さと名前もこの中に数える。
+const PORTION: usize = 5120;
+/// 塊の長さと名前のバイト数。
+const NAMED: usize = 8;
+/// 解いた流れの置き場所の、一行より大きい分。
+const SPARE: usize = 258;
+/// 組み込んだ順の絵の、6 段目までを一度に解くバイト数の下限。
+const BLOCK: usize = 2048;
 
 /// Adam7 の、段ごとの左上の画素と、横と縦の間隔。
 pub(super) const ADAM7: [(u32, u32, u32, u32); 7] = [(0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4), (0, 2, 2, 4), (1, 0, 2, 2), (0, 1, 1, 2)];
@@ -64,12 +70,12 @@ impl<'a> Chunks<'a> {
     /// 塊を終わりの塊かファイルの終わりまで読む。
     ///
     /// # 契約
-    /// - 拒む: 絵の見出しか画素が無ければ `Header`、透明色が二つあれば `Unmeasured` @test(pictures_match_the_measured_files)
-    /// - 後: 見出しとパレットは初め、解像度は終わりの塊。途中で終わる塊は、初めの画素の塊だけがあるだけ残る @test(pictures_match_the_measured_files)
+    /// - 拒む: 絵の見出しか画素が無ければ `Header` @test(pictures_match_the_measured_files)
+    /// - 後: 見出しとパレットは初め、透明色と解像度は終わりの塊。途中で終わる塊は、初めの画素の塊だけがあるだけ残る @test(pictures_match_the_measured_files)
     ///
     /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
-    #[flux_rs::spec(fn(&[u8]) -> Result<Self, Unread>)]
-    fn read(data: &'a [u8]) -> Result<Chunks<'a>, Unread> {
+    #[flux_rs::spec(fn(&[u8]) -> Result<Self, Fault>)]
+    fn read(data: &'a [u8]) -> Result<Chunks<'a>, Fault> {
         let mut found = Chunks::default();
         let mut started = false;
         let mut rest = data.get(SIGNATURE.len()..).unwrap_or(&[]);
@@ -86,11 +92,7 @@ impl<'a> Chunks<'a> {
             match &name {
                 b"IHDR" => found.header = found.header.or_else(|| body.first_chunk().copied()),
                 b"PLTE" => found.palette = found.palette.or(Some(body)),
-                b"tRNS" if !started => {
-                    if found.clear.replace(body).is_some() {
-                        return Err(Unread::Unmeasured);
-                    }
-                }
+                b"tRNS" if !started => found.clear = Some(body),
                 b"pHYs" if !started => found.density = body.try_into().ok().or(found.density),
                 b"IDAT" => {
                     started = true;
@@ -101,19 +103,20 @@ impl<'a> Chunks<'a> {
             }
             rest = after.get(length.saturating_add(4)..).unwrap_or(&[]);
         }
-        if found.header.is_none() || found.pixels.is_empty() { Err(Fault::Header.into()) } else { Ok(found) }
+        if found.header.is_none() || found.pixels.is_empty() { Err(Fault::Header) } else { Ok(found) }
     }
 
     /// 画素の塊の中身を足す。
     ///
     /// # 契約
-    /// - 後: 流れの後に `body` と、[`PORTION`] バイトごとと終わりの切れ目 @test(errors_past_a_row_lose_it_within_a_portion)
+    /// - 後: 流れの後に `body` と、塊の頭から [`PORTION`] バイトごとの切れ目と終わりの切れ目 @test(errors_past_a_row_lose_it_within_a_portion)
     /// - 変える: self
     ///
     /// 篩型で絞らない: 中身はどのバイト列でも
     #[flux_rs::spec(fn(&mut Self, &[u8]))]
     fn portions(&mut self, body: &[u8]) {
-        for part in body.chunks(PORTION) {
+        let (first, rest) = body.split_at_checked(PORTION.saturating_sub(NAMED)).unwrap_or((body, &[]));
+        for part in std::iter::once(first).chain(rest.chunks(PORTION)) {
             self.pixels.extend_from_slice(part);
             self.seams.push(self.pixels.len());
         }
@@ -167,17 +170,29 @@ pub(super) fn read(data: &[u8]) -> Result<Picture, Unread> {
 /// 解像度の塊の、1 インチの画素の数。
 ///
 /// # 契約
-/// - 後: 単位がメートルなら 0.0254 を掛けた数、塊が無いか単位が違えば 96 @test(pictures_match_the_measured_files)
+/// - 後: 単位がメートルなら 0.0254 を掛けて単精度に丸めた数、塊が無いか単位が違えば 96 @test(pictures_match_the_measured_files)
 ///
 /// 篩型で絞らない: 塊はどのバイト列でも
 #[flux_rs::spec(fn(Option<[u8; 9]>) -> [f64; 2])]
 fn resolution(density: Option<[u8; 9]>) -> [f64; 2] {
     match density {
         Some([x0, x1, x2, x3, y0, y1, y2, y3, 1]) => {
-            [f64::from(u32::from_be_bytes([x0, x1, x2, x3])) * 0.0254, f64::from(u32::from_be_bytes([y0, y1, y2, y3])) * 0.0254]
+            [[x0, x1, x2, x3], [y0, y1, y2, y3]].map(|meter| single(f64::from(u32::from_be_bytes(meter)) * 0.0254))
         }
         Some(_) | None => [96.0; 2],
     }
+}
+
+/// 最も近い単精度の数。
+///
+/// # 契約
+/// - 後: 2 の 29 乗より 1 大きい数を掛けて引き戻すと、53 ビットの下の 29 ビットが丸めて落ちる @test(meters_are_rounded_to_single_precision)
+///
+/// 篩型で絞らない: 解像度は 2 の 32 乗より小さい
+#[flux_rs::spec(fn(f64) -> f64)]
+const fn single(value: f64) -> f64 {
+    let scaled = value * 536_870_913.0;
+    scaled - (scaled - value)
 }
 
 /// パレットの塊と、番目ごとの透明度の塊のパレット。
@@ -195,6 +210,30 @@ fn indexed(palette: Option<&[u8]>, alphas: &[u8]) -> Option<Palette> {
         colors.push(u32::from_le_bytes([blue, green, red, alphas.next().unwrap_or(255)]));
     }
     if colors.is_empty() { None } else { Palette::custom(colors) }
+}
+
+/// 透明色の塊の色。
+///
+/// # 契約
+/// - 拒む: 透明色を持たない種類の色と、長さの合わない塊は `None` @test(pictures_match_the_measured_files)
+/// - 後: 標本ごとの 16 ビット。16 ビットより浅い灰色は 1 バイトの塊も 2 バイトを超える塊も受け、8 ビットの三色は下のバイトだけを見る @test(pictures_match_the_measured_files)
+///
+/// 篩型で絞らない: 塊はどのバイト列でも (拒む)
+#[flux_rs::spec(fn(Color, u8, &[u8]) -> Option<[u16; 3]>)]
+fn key(color: Color, depth: u8, clear: &[u8]) -> Option<[u16; 3]> {
+    match color {
+        Color::Gray => {
+            let high = *clear.first()?;
+            let fits = if depth == 16 { clear.len() == 2 } else { true };
+            fits.then(|| [u16::from_be_bytes([high, clear.get(1).copied().unwrap_or(0)]); 3])
+        }
+        Color::Rgb => {
+            let [r1, r0, g1, g0, b1, b0] = <[u8; 6]>::try_from(clear).ok()?;
+            let high = |byte: u8| if depth == 8 { 0 } else { byte };
+            Some([[high(r1), r0], [high(g1), g0], [high(b1), b0]].map(u16::from_be_bytes))
+        }
+        Color::Index | Color::GrayAlpha | Color::Rgba => None,
+    }
 }
 
 /// 一行の画素の並べ替え。
@@ -217,14 +256,7 @@ impl Layout {
     /// 篩型で絞らない: 塊はどのバイト列でも
     #[flux_rs::spec(fn(Color, u8, Option<&[u8]>) -> Result<Self, Fault>)]
     fn new(color: Color, depth: u8, clear: Option<&[u8]>) -> Result<Layout, Fault> {
-        let key = match (color, clear) {
-            (Color::Gray, Some(clear)) => {
-                let level = u16::from_be_bytes([clear.first().copied().unwrap_or(0), clear.get(1).copied().unwrap_or(0)]);
-                Some([level; 3])
-            }
-            (Color::Rgb, Some(&[r0, r1, g0, g1, b0, b1])) => Some([[r0, r1], [g0, g1], [b0, b1]].map(u16::from_be_bytes)),
-            (Color::Gray | Color::Rgb | Color::Index | Color::GrayAlpha | Color::Rgba, _) => None,
-        };
+        let key = clear.and_then(|clear| key(color, depth, clear));
         let format = match (color, depth, key) {
             (Color::Gray, 1, None) => Format::BlackWhite,
             (Color::Gray, 2, None) => Format::Gray2,
@@ -339,32 +371,93 @@ fn row_len(width: u32, bits: u32) -> Result<usize, Fault> {
     usize::try_from(u64::from(width).wrapping_mul(u64::from(bits)).div_ceil(8)).map_err(|_| Fault::Pixels)
 }
 
+/// 解いた流れから行を移し終えた所。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Taken {
+    /// 絵の行が全て揃った。
+    All,
+    /// 流れは決まりどおりに終わったが、絵には足りない。
+    Short,
+    /// 途中でデータが無くなった。
+    Cut,
+    /// 誤りの前に、ここまでの行を移した。
+    Bad(usize),
+}
+
+/// 一度に移すバイト数と、その回数の並び。一行 (頭の 1 バイトも) か、[`Pass`] の段の続き。
+type Runs = Vec<(usize, usize)>;
+
+/// `at` までに移せる所と、その次に移すバイト数。
+///
+/// # 契約
+/// - 後: `at` 以下で最も後の区切り。並びの終わりなら、次は 0 @test(errors_past_a_row_lose_it_within_a_portion)
+///
+/// 篩型で絞らない: 並びはどの値でも
+#[flux_rs::spec(fn(&Runs, usize) -> (usize, usize))]
+fn moved(runs: &Runs, at: usize) -> (usize, usize) {
+    let mut start = 0_usize;
+    for &(line, count) in runs {
+        let end = start.saturating_add(line.saturating_mul(count));
+        if at < end {
+            let inside = at.saturating_sub(start);
+            return (at.saturating_sub(inside.checked_rem(line).unwrap_or(0)), line);
+        }
+        start = end;
+    }
+    (start, 0)
+}
+
+/// 流れを解いて、行をどこまで移せるかを決める。
+///
+/// 次に移すバイト数より [`SPARE`] だけ多く解く。それだけ解けるか、読んだデータが尽きるごとに、揃った分を移す。
+///
+/// # 契約
+/// - 後: 誤りがあれば、それを見つけた回より前に移した行だけ。絵が揃った後の誤りは見つけない @test(errors_past_a_row_lose_it_within_a_portion)
+///
+/// 篩型で絞らない: 並びはどの値でも
+#[flux_rs::spec(fn(&Chunks, &Runs) -> (Vec<u8>, Taken))]
+fn unpacked(found: &Chunks<'_>, runs: &Runs) -> (Vec<u8>, Taken) {
+    let (whole, _) = moved(runs, usize::MAX);
+    let room = runs.iter().map(|&(line, _)| line).max().unwrap_or(0).saturating_add(SPARE);
+    let Flow { data, seams, end } = inflate(&found.pixels, &found.seams, whole.saturating_add(room).saturating_add(1));
+    let taken = match end {
+        End::Whole | End::Cut | End::More if data.len() >= whole => Taken::All,
+        End::Whole | End::More => Taken::Short,
+        End::Cut => Taken::Cut,
+        End::Bad(_) => {
+            let (mut taken, mut next) = moved(runs, 0);
+            for (&held, last) in seams.iter().map(|held| (held, false)).chain(std::iter::once((&data.len(), true))) {
+                while next > 0 && held > taken.saturating_add(next).saturating_add(SPARE) {
+                    (taken, next) = moved(runs, taken.saturating_add(next).saturating_add(SPARE));
+                }
+                if !last && held > taken {
+                    (taken, next) = moved(runs, held);
+                }
+            }
+            if taken >= whole { Taken::All } else { Taken::Bad(taken) }
+        }
+    };
+    (data, taken)
+}
+
 /// 上の行から順に並ぶ画素の行。
 ///
 /// # 契約
 /// - 拒む: 番地の幅に収まらない絵は `Pixels`
-/// - 後: 流れが終わりまで揃えば、途中までの行の残りは 0。揃わなければ、丸ごとある行だけで、出し切った後に同じ切れ目までの間で誤りの見つかる行も失う @test(errors_past_a_row_lose_it_within_a_portion) @test(pictures_match_the_measured_files)
+/// - 後: 流れが決まりどおりに終われば、途中までの行の残りは 0。ほかは、丸ごと移した行だけ @test(errors_past_a_row_lose_it_within_a_portion) @test(pictures_match_the_measured_files)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (拒む)
 #[flux_rs::spec(fn(&Chunks, Size, u32) -> Result<Rows, Fault>)]
 fn straight(found: &Chunks<'_>, size: Size, bits: u32) -> Result<Rows, Fault> {
     let len = row_len(size.width, bits)?;
     let line = len.saturating_add(1);
-    let whole = usize::try_from(size.height).map_err(|_| Fault::Pixels)?.saturating_mul(line);
-    let (mut data, end) = inflate(&found.pixels, whole);
-    match end {
-        End::Whole => {
-            if !data.len().is_multiple_of(line) {
-                data.resize(data.len().next_multiple_of(line), 0);
-            }
-        }
-        End::More | End::Cut => {}
-        End::Bad { written, found: broken } => {
-            let part = |used: usize| found.seams.iter().position(|&seam| used <= seam);
-            if part(written) == part(broken) && data.len().is_multiple_of(line) {
-                data.truncate(data.len().saturating_sub(line));
-            }
-        }
+    let height = usize::try_from(size.height).map_err(|_| Fault::Pixels)?;
+    let (mut data, taken) = unpacked(found, &vec![(line, height)]);
+    match taken {
+        Taken::All => data.truncate(line.saturating_mul(height)),
+        Taken::Short => data.resize(data.len().next_multiple_of(line), 0),
+        Taken::Cut => {}
+        Taken::Bad(held) => data.truncate(held),
     }
     let mut rows = Rows::new(vec![0; len]);
     let step = step(bits)?;
@@ -438,56 +531,161 @@ pub(super) const fn nearest(left: u8, up: u8, corner: u8) -> u8 {
     }
 }
 
+/// 組み込んだ順 (Adam7) の一段。
+#[derive(Clone, Copy, Debug)]
+struct Pass {
+    /// 流れの中の始まり。
+    start: usize,
+    /// 一行のバイト数 (頭の 1 バイトも)。
+    line: usize,
+    width: u32,
+    height: usize,
+    /// 左上の画素と、横と縦の間隔。
+    grid: (u32, u32, u32, u32),
+}
+
+impl Pass {
+    /// 絵の 0 行目に使うか。
+    ///
+    /// # 契約
+    /// - 後: 上の端から始まって、行のある段なら真 @test(woven_pictures_keep_whole_passes)
+    ///
+    /// 篩型で絞らない: 段はどれでも
+    #[flux_rs::spec(fn(&Self) -> bool)]
+    const fn first(&self) -> bool {
+        let (_, top, _, _) = self.grid;
+        top == 0 && self.height > 0
+    }
+
+    /// 流れの中の終わり。
+    ///
+    /// # 契約
+    /// - 後: 始まりに、行の数だけ一行のバイト数を足した所 @test(woven_pictures_keep_whole_passes)
+    ///
+    /// 篩型で絞らない: 段はどれでも
+    #[flux_rs::spec(fn(&Self) -> usize)]
+    const fn end(&self) -> usize {
+        self.start.saturating_add(self.height.saturating_mul(self.line))
+    }
+
+    /// 段の行 `lines` を絵に置く。
+    ///
+    /// # 契約
+    /// - 拒む: 番地の幅に収まらなければ `Pixels`
+    /// - 後: 段の画素だけが変わる @test(woven_pictures_keep_whole_passes)
+    /// - 変える: rows
+    /// - 失敗: 変えうる rows — そこまでの画素を置いた後で止まる
+    ///
+    /// 篩型で絞らない: 行はどのバイト列でも
+    #[flux_rs::spec(fn(&Self, &[Vec<u8>], &mut Rows, u32) -> Result<(), Fault>)]
+    fn lay(&self, lines: &[Vec<u8>], rows: &mut Rows, bits: u32) -> Result<(), Fault> {
+        let (left, top, across, down) = self.grid;
+        let across = usize::try_from(across).map_err(|_| Fault::Pixels)?;
+        let down = usize::try_from(down).map_err(|_| Fault::Pixels)?;
+        for (y, line) in (top..).step_by(down).zip(lines) {
+            let mut row = rows.take(y);
+            for (at, x) in (0..self.width).zip((left..).step_by(across)) {
+                place(&mut row, x, line, at, bits)?;
+            }
+            rows.put(y, row);
+        }
+        Ok(())
+    }
+}
+
+/// 大きさから、段の並びを決める。
+///
+/// # 契約
+/// - 拒む: 番地の幅に収まらない絵は `Pixels`
+/// - 後: 7 つの段。幅か高さの無い段は 0 行 @test(woven_pictures_keep_whole_passes)
+///
+/// 篩型で絞らない: 大きさはどの値でも (拒む)
+#[flux_rs::spec(fn(Size, u32) -> Result<Vec<Pass>, Fault>)]
+fn passes(size: Size, bits: u32) -> Result<Vec<Pass>, Fault> {
+    let mut passes = Vec::new();
+    let mut start = 0_usize;
+    for grid in ADAM7 {
+        let (left, top, across, down) = grid;
+        let width = size.width.saturating_sub(left).div_ceil(across);
+        let height = if width == 0 { 0 } else { size.height.saturating_sub(top).div_ceil(down) };
+        let height = usize::try_from(height).map_err(|_| Fault::Pixels)?;
+        let line = row_len(width, bits)?.saturating_add(1);
+        passes.push(Pass { start, line, width, height, grid });
+        start = start.saturating_add(height.saturating_mul(line));
+    }
+    Ok(passes)
+}
+
+/// 6 段目までを解く、一回ごとのバイト数。`end` は 6 段目の終わり。
+///
+/// Windows は絵の 0 行目を作りながら、使う段の初めの行が揃うまで [`BLOCK`] バイト以上ずつ解く。1 行目は 7 段目から来るので、残りを
+/// 一度に解く。
+///
+/// # 契約
+/// - 後: 足すと `end` になる @test(woven_pictures_keep_whole_passes)
+///
+/// 篩型で絞らない: 段の並びはどの値でも
+#[flux_rs::spec(fn(&[Pass], usize) -> Runs)]
+fn turns(passes: &[Pass], end: usize) -> Runs {
+    let mut turns = Vec::new();
+    let mut held = 0_usize;
+    for pass in passes.iter().filter(|pass| pass.first() && pass.start < end) {
+        let missing = pass.start.saturating_add(pass.line).saturating_sub(held);
+        if missing > 0 {
+            let turn = missing.max(BLOCK).min(end.saturating_sub(held));
+            held = held.saturating_add(turn);
+            turns.push((turn, 1));
+        }
+    }
+    turns.push((end.saturating_sub(held), 1));
+    turns
+}
+
 /// 組み込んだ順 (Adam7) に並ぶ画素の行。
 ///
 /// # 契約
 /// - 拒む: 番地の幅に収まらない絵は `Pixels`
-/// - 後: 流れが終わりまで揃わなければ全て 0。揃っていて画素が足りなければ、1 段目は揃うときだけ、2 から 6 段目は 6 段目まで揃うときだけ、7 段目はあるだけ残る @test(woven_pictures_keep_whole_passes)
+/// - 後: 6 段目までは [`turns`] の回ごとに揃った分だけ残り、終わりの揃わない行はフィルタを戻さない。0 行目を作る回の途中で流れが決まりどおりに終わっていれば、足りなかった段の初めの行も、フィルタを戻さずにあるだけ残る。7 段目は [`straight`] と同じ行が残る @test(woven_pictures_keep_whole_passes)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (拒む)
 #[flux_rs::spec(fn(&Chunks, Size, u32) -> Result<Rows, Fault>)]
 fn woven(found: &Chunks<'_>, size: Size, bits: u32) -> Result<Rows, Fault> {
-    let mut rows = Rows::new(vec![0; row_len(size.width, bits)?]);
-    // 段ごとの幅・高さと、終わりの位置。
-    let mut passes = Vec::new();
-    let mut end = 0_usize;
-    for (left, top, across, down) in ADAM7 {
-        let width = size.width.saturating_sub(left).div_ceil(across);
-        let height = size.height.saturating_sub(top).div_ceil(down);
-        let len = row_len(width, bits)?;
-        if width > 0 {
-            let height = usize::try_from(height).map_err(|_| Fault::Pixels)?;
-            end = end.saturating_add(height.saturating_mul(len.saturating_add(1)));
-        }
-        passes.push((len, width, end));
-    }
-    let (data, stopped) = inflate(&found.pixels, end);
-    match stopped {
-        End::Whole | End::More => {}
-        End::Cut | End::Bad { .. } => return Ok(rows),
-    }
-    let held = data.len();
-    let sixth = passes.get(5).is_some_and(|&(_, _, end)| held >= end);
-    let mut start = 0;
-    for (at, (&(len, width, end), (left, top, across, down))) in passes.iter().zip(ADAM7).enumerate() {
-        let kept = match at {
-            0 => held >= end,
-            6 => held > start,
-            _ => sixth,
+    let len = row_len(size.width, bits)?;
+    let mut rows = Rows::new(vec![0; len]);
+    let passes = passes(size, bits)?;
+    let seventh = passes.last().copied().ok_or(Fault::Pixels)?;
+    let mut runs = turns(&passes, seventh.start);
+    runs.push((seventh.line, seventh.height));
+    let (mut data, taken) = unpacked(found, &runs);
+    let held = if let Taken::Bad(held) = taken { held } else { data.len() };
+    let (moved, _) = moved(&runs, held);
+    let short = taken == Taken::Short && held < seventh.start;
+    let written = if taken == Taken::Short && !short {
+        // 7 段目の途中までの行の残りは 0。
+        let part = held.saturating_sub(seventh.start).next_multiple_of(seventh.line);
+        data.resize(seventh.start.saturating_add(part), 0);
+        data.len()
+    } else {
+        moved
+    };
+    let late = if short { passes.iter().position(|pass| pass.first() && pass.start.saturating_add(pass.line) > written) } else { None };
+    for (at, pass) in passes.iter().enumerate() {
+        let kept = data.get(pass.start..pass.end().min(written)).unwrap_or(&[]);
+        let step = step(bits)?;
+        let len = pass.line.saturating_sub(1);
+        let mut lines = unfiltered(kept, len, step);
+        // 揃わなかった行。
+        let part = if late == Some(at) {
+            data.get(pass.start..held.min(pass.start.saturating_add(pass.line))).unwrap_or(&[])
+        } else {
+            kept.chunks_exact(pass.line).remainder()
         };
-        // 途中までの行の残りは 0。
-        let mut part = data.get(start..end.min(held)).unwrap_or(&[]).to_vec();
-        part.resize(part.len().next_multiple_of(len.saturating_add(1)), 0);
-        start = end;
-        if !kept || width == 0 {
-            continue;
+        if let Some((_, part)) = part.split_first() {
+            let mut part = part.to_vec();
+            part.resize(len, 0);
+            lines.push(part);
         }
-        for (y, pass) in (top..).step_by(usize::try_from(down).map_err(|_| Fault::Pixels)?).zip(unfiltered(&part, len, step(bits)?)) {
-            let row = rows.at(y);
-            for (at, x) in (0..width).zip((left..).step_by(usize::try_from(across).map_err(|_| Fault::Pixels)?)) {
-                place(row, x, &pass, at, bits)?;
-            }
-        }
+        pass.lay(&lines, &mut rows, bits)?;
     }
     Ok(rows)
 }
@@ -501,7 +699,7 @@ fn woven(found: &Chunks<'_>, size: Size, bits: u32) -> Result<Rows, Fault> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番目はどの値でも (行の外は何もしない)
-#[flux_rs::spec(fn(&mut Vec<u8>, u32, &[u8], u32, u32) -> Result<(), Fault>)]
+#[flux_rs::spec(fn(&mut [u8], u32, &[u8], u32, u32) -> Result<(), Fault>)]
 pub(super) fn place(to: &mut [u8], x: u32, from: &[u8], at: u32, bits: u32) -> Result<(), Fault> {
     let byte = |pixel: u32| usize::try_from(u64::from(pixel).wrapping_mul(u64::from(bits)) >> 3).map_err(|_| Fault::Pixels);
     let (target, source) = (byte(x)?, byte(at)?);

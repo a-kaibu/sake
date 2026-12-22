@@ -30,11 +30,8 @@ impl<'a> Source<'a> {
     /// 篩型で絞らない: 位置はどの値でも
     #[flux_rs::spec(fn(&mut Self) -> u8)]
     pub(super) fn byte(&mut self) -> u8 {
-        let byte = match self.data.get(self.at) {
-            Some(&byte) => byte,
-            None if self.at.wrapping_sub(self.data.len()).is_multiple_of(2) => 0xff,
-            None => 0xd9,
-        };
+        let past = if self.at.wrapping_sub(self.data.len()).is_multiple_of(2) { 0xff } else { 0xd9 };
+        let byte = self.data.get(self.at).copied().unwrap_or(past);
         self.at = self.at.saturating_add(1);
         byte
     }

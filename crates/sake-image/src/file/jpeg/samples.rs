@@ -25,14 +25,16 @@ impl Plane {
     /// 上から `y` 行目の、初めの `width` 個の標本。
     ///
     /// # 契約
-    /// - 拒む: 読んでいない行は `None` @test(jpegs_match_the_reference)
-    /// - 後: `width` 個の標本 @test(jpegs_match_the_reference)
+    /// - 後: `width` 個の標本。読んでいない行は 128 @test(jpegs_match_the_reference)
     ///
-    /// 篩型で絞らない: 番目はどの値でも (拒む)
-    #[flux_rs::spec(fn(&Self, usize, usize) -> Option<&[u8]>)]
-    fn row(&self, y: usize, width: usize) -> Option<&[u8]> {
-        let start = y.checked_mul(self.stride)?;
-        self.samples.get(start..start.checked_add(width)?)
+    /// 篩型で絞らない: 番目はどの値でも
+    #[flux_rs::spec(fn(&Self, usize, usize) -> Vec<u8>)]
+    fn row(&self, y: usize, width: usize) -> Vec<u8> {
+        let mut row = vec![128; width];
+        for (to, from) in row.iter_mut().zip(self.samples.iter().skip(y.saturating_mul(self.stride))) {
+            *to = *from;
+        }
+        row
     }
 
     /// 画素の `y` 行目の、`width` 画素に広げた標本。
@@ -44,30 +46,31 @@ impl Plane {
     #[flux_rs::spec(fn(&Self, Extent, usize, usize) -> Vec<u8>)]
     pub(super) fn spread(&self, extent: Extent, y: usize, width: usize) -> Vec<u8> {
         let Extent { width: held, height, across, down } = extent;
-        let gray = vec![128; held];
-        let row = |y: usize| self.row(y.min(height.saturating_sub(1)), held).unwrap_or(&gray);
+        let last = height.saturating_sub(1);
         let at = y.checked_div(down).unwrap_or(0);
         let below = !y.is_multiple_of(2);
-        let near = row(at);
-        let far = row(if below { at.saturating_add(1) } else { at.saturating_sub(1) });
+        let near = self.row(at.min(last), held);
+        let next = if below { at.saturating_add(1) } else { at.saturating_sub(1) };
+        let far = self.row(next.min(last), held);
         let mut out: Vec<u8> = Vec::with_capacity(width.saturating_add(across));
         match (across, down) {
-            (1, 1) => out.extend_from_slice(near),
+            (1, 1) => out.extend_from_slice(&near),
             (1, 2) => {
                 let half = if below { 2 } else { 1 };
-                out.extend(near.iter().zip(far).map(|(&near, &far)| mixed(three_to_one(near.into(), far.into()), half, 2)));
+                for sum in blended(&near, &far) {
+                    out.push(mixed(sum, half, 2));
+                }
             }
             (2, 1) if held > 2 => {
                 let sums: Vec<u32> = near.iter().copied().map(u32::from).collect();
                 doubled(&sums, (2, 1, 2), &mut out);
             }
             (2, 2) if held > 2 => {
-                let sums: Vec<u32> = near.iter().zip(far).map(|(&near, &far)| three_to_one(near.into(), far.into())).collect();
-                doubled(&sums, (4, 8, 7), &mut out);
+                doubled(&blended(&near, &far), (4, 8, 7), &mut out);
             }
             _ => {
-                for &sample in near {
-                    out.extend(std::iter::repeat_n(sample, across));
+                for sample in near {
+                    out.resize(out.len().saturating_add(across), sample);
                 }
             }
         }
@@ -87,6 +90,21 @@ const fn three_to_one(near: u32, far: u32) -> u32 {
     near.wrapping_mul(3).wrapping_add(far)
 }
 
+/// 近い行と遠い行の、標本ごとの 3 対 1 の和。
+///
+/// # 契約
+/// - 後: 短い方の行の長さの [`three_to_one`] @test(jpegs_match_the_reference)
+///
+/// 篩型で絞らない: 標本はどの値でも
+#[flux_rs::spec(fn(&[u8], &[u8]) -> Vec<u32>)]
+fn blended(near: &[u8], far: &[u8]) -> Vec<u32> {
+    let mut sums = Vec::with_capacity(near.len());
+    for (&near, &far) in near.iter().zip(far) {
+        sums.push(three_to_one(u32::from(near), u32::from(far)));
+    }
+    sums
+}
+
 /// `half` を足して `bits` ビット小さくした標本。
 ///
 /// # 契約
@@ -95,7 +113,8 @@ const fn three_to_one(near: u32, far: u32) -> u32 {
 /// 篩型で絞らない: 和はどの値でも
 #[flux_rs::spec(fn(u32, u32, u32) -> u8)]
 fn mixed(sum: u32, half: u32, bits: u32) -> u8 {
-    u8::try_from(sum.wrapping_add(half).wrapping_shr(bits)).unwrap_or(u8::MAX)
+    let [low, ..] = sum.wrapping_add(half).wrapping_shr(bits).min(255).to_le_bytes();
+    low
 }
 
 /// 横に 2 倍にする。`rule` は小さくするビット数と、左寄りと右寄りに足す数。
@@ -168,7 +187,7 @@ fn primaries(light: u8, blue: u8, red: u8) -> [u8; 3] {
         cb.wrapping_mul(116_130),
     ];
     shifts.map(|shift| {
-        let value = i32::from(light).wrapping_add(shift.wrapping_add(0x8000) >> 16);
-        u8::try_from(value).unwrap_or(if value < 0 { 0 } else { u8::MAX })
+        let [low, ..] = i32::from(light).wrapping_add(shift.wrapping_add(0x8000) >> 16).clamp(0, 255).to_le_bytes();
+        low
     })
 }

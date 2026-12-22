@@ -76,15 +76,17 @@ impl Codes {
     /// 篩型で絞らない: ビットはどの値でも
     #[flux_rs::spec(fn(&Self, u64) -> (u32, u8))]
     fn find(&self, bits: u64) -> (u32, u8) {
-        let start = usize::try_from(bits >> 64_u32.wrapping_sub(LOOK)).ok();
-        if let Some(&(length @ 1.., value)) = start.and_then(|start| self.look.get(start)) {
+        let [first, second, ..] = bits.to_be_bytes();
+        let top = u16::from_be_bytes([first, second]);
+        if let Some(&(length @ 1.., value)) = self.look.get(usize::from(top.wrapping_shr(u32::from(LONGEST).wrapping_sub(LOOK)))) {
             return (u32::from(length), value);
         }
-        let top = u32::from(u16::from_be_bytes([bits.to_be_bytes()[0], bits.to_be_bytes()[1]]));
+        let top = u32::from(top);
         for (length, &(end, first, index)) in (1_u32..).zip(&self.ends) {
             if top < end {
                 let code = top >> u32::from(LONGEST).wrapping_sub(length);
-                let ahead = usize::try_from(code.wrapping_sub(first)).unwrap_or(usize::MAX);
+                let [low, high, ..] = code.wrapping_sub(first).to_le_bytes();
+                let ahead = usize::from(u16::from_le_bytes([low, high]));
                 return (length, self.values.get(index.saturating_add(ahead)).copied().unwrap_or(0));
             }
         }
@@ -199,9 +201,9 @@ impl Huffman {
         if self.count < count {
             self.fill(source);
         }
-        let value = i32::try_from(self.bits >> 64_u32.wrapping_sub(count)).unwrap_or(0);
+        let [low, high, ..] = self.bits.wrapping_shr(64_u32.wrapping_sub(count)).to_le_bytes();
         self.drop_bits(count);
-        value
+        i32::from(u16::from_le_bytes([low, high]))
     }
 
     /// 次の `count` ビットの、符号のある値。

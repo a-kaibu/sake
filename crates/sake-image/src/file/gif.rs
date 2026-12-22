@@ -26,9 +26,8 @@ impl<'a> Reader<'a> {
     /// 篩型で絞らない: 数はどの値でも (拒む)
     #[flux_rs::spec(fn(&mut Self, usize) -> Option<&[u8]>)]
     fn take(&mut self, count: usize) -> Option<&'a [u8]> {
-        let end = self.at.checked_add(count)?;
-        let part = self.data.get(self.at..end)?;
-        self.at = end;
+        let (part, _) = self.data.get(self.at..)?.split_at_checked(count)?;
+        self.at = self.at.saturating_add(count);
         Some(part)
     }
 
@@ -43,7 +42,9 @@ impl<'a> Reader<'a> {
     /// 篩型で絞らない: 位置はどの値でも (拒む)
     #[flux_rs::spec(fn(&mut Self) -> Option<u8>)]
     fn byte(&mut self) -> Option<u8> {
-        self.take(1)?.first().copied()
+        let byte = *self.data.get(self.at)?;
+        self.at = self.at.saturating_add(1);
+        Some(byte)
     }
 
     /// 旗の下の 3 ビットの大きさの色の表。
@@ -106,18 +107,18 @@ pub(super) fn read(data: &[u8]) -> Result<Vec<Picture>, Unread> {
     let global = global.unwrap_or_else(|| vec![0xff00_0000, 0xffff_ffff]);
     let mut pictures = Vec::new();
     let mut clear = None;
-    loop {
-        match reader.byte() {
-            Some(0x21) => clear = extension(&mut reader, clear)?,
-            Some(0x2c) => {
+    while let Some(kind) = reader.byte() {
+        match kind {
+            0x21 => clear = extension(&mut reader, clear)?,
+            0x2c => {
                 let picture = picture(&mut reader, &global, ground, clear.take(), pictures.is_empty())?;
                 pictures.push(picture);
             }
-            None if pictures.is_empty() => return Err(Fault::Short.into()),
-            Some(0x3b) | None => return Ok(pictures),
-            Some(_) => return Err(Unread::Unmeasured),
+            0x3b => return Ok(pictures),
+            _ => return Err(Unread::Unmeasured),
         }
     }
+    if pictures.is_empty() { Err(Fault::Short.into()) } else { Ok(pictures) }
 }
 
 /// 拡張の塊を読み飛ばす。絵の扱いの塊なら透明な番目を拾う。
@@ -134,7 +135,8 @@ fn extension(reader: &mut Reader<'_>, clear: Option<u8>) -> Result<Option<u8>, U
     let label = reader.byte().ok_or(Unread::Unmeasured)?;
     let mut clear = clear;
     if label == 0xf9 && reader.data.get(reader.at) == Some(&4) {
-        let Some(&[_, flags, _, _, index]) = reader.take(5).and_then(|block| block.first_chunk()) else { return Err(Unread::Unmeasured) };
+        let block = reader.take(5).ok_or(Unread::Unmeasured)?;
+        let [_, flags, _, _, index] = <[u8; 5]>::try_from(block).map_err(|_| Unread::Unmeasured)?;
         clear = if flags & 1 == 1 { Some(index) } else { None };
     }
     reader.skip();
@@ -320,8 +322,9 @@ impl Lzw {
             word |= u32::from(*data.get(usize::try_from(shift).ok()?)?).wrapping_shl(shift.wrapping_mul(8));
         }
         let [low, high, _, _] = (word.wrapping_shr(self.used) & 1_u32.wrapping_shl(self.width).wrapping_sub(1)).to_le_bytes();
+        let bytes = usize::try_from(end >> 3).ok()?;
         self.used = end & 7;
-        Some((u16::from_le_bytes([low, high]), usize::try_from(end >> 3).ok()?))
+        Some((u16::from_le_bytes([low, high]), bytes))
     }
 
     /// 符号の並びを書き、表に行を足す。
@@ -477,7 +480,8 @@ impl<'a> Lines<'a> {
             if self.held.is_empty() {
                 return Ok(false);
             }
-            let Moved { read, wrote } = self.lzw.expand(&self.held, row.get_mut(done..).unwrap_or(&mut []));
+            let Some(rest) = row.get_mut(done..) else { return Ok(true) };
+            let Moved { read, wrote } = self.lzw.expand(&self.held, rest);
             if read == 0 && wrote == 0 {
                 return if self.held.len() >= 3 { Err(Fault::Pixels) } else { Ok(!self.ended) };
             }

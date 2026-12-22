@@ -12,13 +12,19 @@ pub(super) enum End {
     More,
     /// 途中でデータが無くなった。
     Cut,
-    /// 流れの決まりに合わない。
-    Bad {
-        /// 最後のバイトを出すまでに読んだ、データのバイト数。
-        written: usize,
-        /// 誤りを見つけるまでに読んだ、データのバイト数。
-        found: usize,
-    },
+    /// 流れの決まりに合わない。誤りを見つけるまでに読んだ、データのバイト数を持つ。
+    Bad(usize),
+}
+
+/// 解いた流れ。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Flow {
+    /// 中身。
+    pub(super) data: Vec<u8>,
+    /// データの切れ目ごとの、そこまでのデータだけで出せる中身のバイト数。通り過ぎた切れ目の分だけ並ぶ。
+    pub(super) seams: Vec<usize>,
+    /// 終わり方。
+    pub(super) end: End,
 }
 
 /// 途中で止まる訳。
@@ -259,26 +265,31 @@ struct Inflater<'a> {
     out: Vec<u8>,
     /// 出すバイトの数の上限。
     want: usize,
-    /// 最後のバイトを出すまでに読んだバイト数。
-    written: usize,
+    /// まだ通り過ぎていない切れ目。
+    ahead: std::slice::Iter<'a, usize>,
+    /// 通り過ぎた切れ目までに出したバイト数。
+    seams: Vec<usize>,
 }
 
-/// 流れを解く。`want` バイトを出したら、次のバイトを出す手前で止まる。
+/// 流れを解く。`want` バイトを出したら、次のバイトを出す手前で止まる。`seams` は、小さい順のデータの切れ目。
 ///
 /// # 契約
-/// - 後: `want` バイトまでの中身と、終わり方 @test(streams_match_the_reference) @test(broken_streams_tell_where_they_break)
+/// - 後: `want` バイトまでの中身と、切れ目ごとの出せたバイト数と、終わり方 @test(streams_match_the_reference) @test(broken_streams_tell_where_they_break)
 ///
 /// 篩型で絞らない: データはどのバイト列でも
-#[flux_rs::spec(fn(&[u8], usize) -> (Vec<u8>, End))]
-pub(super) fn inflate(data: &[u8], want: usize) -> (Vec<u8>, End) {
-    let mut inflater = Inflater { bits: Bits::new(data), out: Vec::new(), want, written: 0 };
+#[flux_rs::spec(fn(&[u8], &[usize], usize) -> Flow)]
+pub(super) fn inflate(data: &[u8], seams: &[usize], want: usize) -> Flow {
+    let mut inflater = Inflater { bits: Bits::new(data), out: Vec::new(), want, ahead: seams.iter(), seams: Vec::new() };
     let end = match inflater.stream() {
         Ok(()) => End::Whole,
         Err(Stop::More) => End::More,
         Err(Stop::Cut) => End::Cut,
-        Err(Stop::Bad) => End::Bad { written: inflater.written, found: inflater.bits.used() },
+        Err(Stop::Bad) => {
+            inflater.pass();
+            End::Bad(inflater.bits.used())
+        }
     };
-    (inflater.out, end)
+    Flow { data: inflater.out, seams: inflater.seams, end }
 }
 
 /// Adler-32 の検査の数。
@@ -358,9 +369,25 @@ impl Inflater<'_> {
         if self.out.len() >= self.want {
             return Err(Stop::More);
         }
+        self.pass();
         self.out.push(byte);
-        self.written = self.bits.used();
         Ok(())
+    }
+
+    /// 読んだデータが通り過ぎた切れ目に、これまでに出したバイト数を書く。
+    ///
+    /// # 契約
+    /// - 後: 読んだ所より前の切れ目は全て書いてある @test(broken_streams_tell_where_they_break)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 切れ目はどの値でも
+    #[flux_rs::spec(fn(&mut Self))]
+    fn pass(&mut self) {
+        let used = self.bits.used();
+        while self.ahead.as_slice().first().is_some_and(|&seam| seam < used) {
+            self.ahead.next();
+            self.seams.push(self.out.len());
+        }
     }
 
     /// 圧縮していない区画。

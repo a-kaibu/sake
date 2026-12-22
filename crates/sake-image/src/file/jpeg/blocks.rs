@@ -70,7 +70,8 @@ fn turn([c0, c1, c2, c3, c4, c5, c6, c7]: [i16; 8]) -> [i32; 8] {
 #[flux_rs::spec(fn(i32, u32) -> i16)]
 fn settle(value: i32, bits: u32) -> i16 {
     let rounded = value.wrapping_add(1_i32.wrapping_shl(bits.wrapping_sub(1))).wrapping_shr(bits);
-    i16::try_from(rounded).unwrap_or(if rounded < 0 { i16::MIN } else { i16::MAX })
+    let [low, high, ..] = rounded.clamp(i32::from(i16::MIN), i32::from(i16::MAX)).to_le_bytes();
+    i16::from_le_bytes([low, high])
 }
 
 /// 一つの区画の標本 (行の順)。

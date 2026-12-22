@@ -98,16 +98,16 @@ impl Rows {
         self.held.insert(y, row);
     }
 
-    /// `y` 行目を書き換えられる形で貸す。無ければ `blank` の写しから作る。
+    /// `y` 行目を取り出す。書き換えて [`Rows::put`] で戻す。
     ///
     /// # 契約
-    /// - 後: `y` 行目 @test(rows_without_data_are_blank)
+    /// - 後: `y` 行目。無ければ `blank` の写し @test(rows_without_data_are_blank)
     /// - 変える: self
     ///
     /// 篩型で絞らない: 番目はどの値でも
-    #[flux_rs::spec(fn(&mut Self, u32) -> &mut Vec<u8>)]
-    fn at(&mut self, y: u32) -> &mut Vec<u8> {
-        self.held.entry(y).or_insert_with(|| self.blank.clone())
+    #[flux_rs::spec(fn(&mut Self, u32) -> Vec<u8>)]
+    fn take(&mut self, y: u32) -> Vec<u8> {
+        self.held.remove(&y).unwrap_or_else(|| self.blank.clone())
     }
 
     /// `y` 行目の、詰めた画素。

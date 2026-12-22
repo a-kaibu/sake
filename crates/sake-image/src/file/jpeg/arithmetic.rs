@@ -1,7 +1,7 @@
 //! JPEG の算術符号。
 
 use super::source::Source;
-use super::{Block, Conditions, Pass, put};
+use super::{Block, Choice, Conditions, Pass, put};
 
 /// 確率の状態ごとの、少ない側の幅と、多い側・少ない側の後の状態 (最上位のビットは多い側の入れ替え)。
 const STATES: [(u32, u8, u8); 114] = [
@@ -33,7 +33,7 @@ const LARGE: usize = 20;
 pub(super) struct Arithmetic {
     conditions: Conditions,
     /// 走査の部品ごとの、直流と交流の表の番目。
-    tables: Vec<(u8, u8)>,
+    tables: Vec<Choice>,
     /// 走査の部品ごとの、前の直流と、次の直流の状態の始まり。
     last: Vec<(i32, usize)>,
     /// 直流と交流の表ごとの状態。
@@ -55,8 +55,8 @@ impl Arithmetic {
     /// - 後: 状態が全て 0 の、走査の初めの読み手 @test(jpegs_match_the_reference)
     ///
     /// 篩型で絞らない: 番目は 4 ビットの値
-    #[flux_rs::spec(fn(Conditions, Vec<(u8, u8)>) -> Self)]
-    pub(super) fn new(conditions: Conditions, tables: Vec<(u8, u8)>) -> Arithmetic {
+    #[flux_rs::spec(fn(Conditions, Vec<Choice>) -> Self)]
+    pub(super) fn new(conditions: Conditions, tables: Vec<Choice>) -> Arithmetic {
         Arithmetic {
             conditions,
             last: vec![(0, 0); tables.len()],
@@ -80,16 +80,12 @@ impl Arithmetic {
     /// 篩型で絞らない: 段はどれでも
     #[flux_rs::spec(fn(&mut Self, Pass))]
     pub(super) fn restart(&mut self, pass: Pass) {
-        let (dc, ac) = match pass {
-            Pass::Whole => (true, true),
-            Pass::First { start, .. } => (start == 0, start != 0),
-            Pass::More { start, .. } => (false, start != 0),
-        };
-        for &(dc_table, ac_table) in &self.tables {
-            if dc && let Some(states) = self.dc.get_mut(usize::from(dc_table)) {
+        let (dc, ac) = pass.tables();
+        for &Choice { level, wave } in &self.tables {
+            if dc && let Some(states) = self.dc.get_mut(usize::from(level)) {
                 states.fill(0);
             }
-            if ac && let Some(states) = self.ac.get_mut(usize::from(ac_table)) {
+            if ac && let Some(states) = self.ac.get_mut(usize::from(wave)) {
                 states.fill(0);
             }
         }
@@ -207,7 +203,7 @@ impl Arithmetic {
     /// 篩型で絞らない: 部品はどの番目でも (拒む)
     #[flux_rs::spec(fn(&mut Self, &mut Source, usize) -> Option<i32>)]
     fn level(&mut self, source: &mut Source<'_>, part: usize) -> Option<i32> {
-        let table = usize::from(self.tables.get(part)?.0);
+        let table = usize::from(self.tables.get(part)?.level);
         let (last, start) = *self.last.get(part)?;
         if !self.dc(source, table, start) {
             self.last.get_mut(part)?.1 = 0;
@@ -295,7 +291,7 @@ impl Arithmetic {
     /// 篩型で絞らない: 範囲は走査の見出しで確かめてある
     #[flux_rs::spec(fn(&mut Self, &mut Source, usize, (usize, usize, u32), &mut Block))]
     fn band(&mut self, source: &mut Source<'_>, part: usize, (start, end, low): (usize, usize, u32), block: &mut Block) {
-        let table = self.tables.get(part).map_or(0, |&(_, table)| usize::from(table));
+        let table = self.tables.get(part).map_or(0, |choice| usize::from(choice.wave));
         let split = usize::from(self.conditions.ac.get(table).copied().unwrap_or(5));
         let mut at = start;
         while at <= end {
@@ -350,7 +346,7 @@ impl Arithmetic {
     /// 篩型で絞らない: 範囲は走査の見出しで確かめてある
     #[flux_rs::spec(fn(&mut Self, &mut Source, usize, (usize, usize, u32), &mut Block))]
     fn refine(&mut self, source: &mut Source<'_>, part: usize, (start, end, low): (usize, usize, u32), block: &mut Block) {
-        let table = self.tables.get(part).map_or(0, |&(_, table)| usize::from(table));
+        let table = self.tables.get(part).map_or(0, |choice| usize::from(choice.wave));
         let unit = 1_i32.wrapping_shl(low);
         // 前の段の終わりの係数。
         let known = (1..=end).rev().find(|&at| super::at(block, at) != 0).unwrap_or(0);

@@ -174,7 +174,7 @@ fn palette(data: &[u8], header: Header) -> Result<Vec<u32>, Unread> {
     let after = if header.len == 40 && header.compression == 3 { 12 } else { 0 };
     let mut at = FILE_HEADER.saturating_add(header.len).saturating_add(after);
     for _ in 0..count {
-        let Some(&[blue, green, red]) = data.get(at..).and_then(|rest| rest.first_chunk::<3>()) else { return Err(Unread::Unmeasured) };
+        let [blue, green, red] = data.get(at..).and_then(|rest| rest.first_chunk::<3>()).copied().ok_or(Unread::Unmeasured)?;
         colors.push(u32::from_le_bytes([blue, green, red, 255]));
         at = at.saturating_add(entry);
     }
@@ -208,18 +208,21 @@ const fn format_of_bits(bits: u16) -> Format {
 /// 篩型で絞らない: ビット数と欄はどの値でも (拒む)
 #[flux_rs::spec(fn(u16, Option<[u32; 4]>) -> Option<(Format, Option<[u32; 4]>)>)]
 const fn format(bits: u16, fields: Option<Fields>) -> Option<(Format, Option<Fields>)> {
-    Some(match (bits, fields) {
-        (1, None) => (Format::Index(Depth::One), None),
-        (4, None) => (Format::Index(Depth::Four), None),
-        (8, None) => (Format::Index(Depth::Eight), None),
-        (16, None | Some([0x7c00, 0x03e0, 0x001f, 0])) => (Format::Bgr555, None),
-        (16, Some([0xf800, 0x07e0, 0x001f, 0])) => (Format::Bgr565, None),
-        (24, None) => (Format::Bgr24, None),
-        (32, None | Some([0x00ff_0000, 0x0000_ff00, 0x0000_00ff, 0])) => (Format::Bgr32, None),
-        (32, Some([0x00ff_0000, 0x0000_ff00, 0x0000_00ff, 0xff00_0000])) => (Format::Bgra32, None),
-        (16 | 32, Some(fields)) => (Format::Bgr32, Some(fields)),
+    let Some(fields) = fields else {
+        return match bits {
+            1 | 4 | 8 | 16 | 24 | 32 => Some((format_of_bits(bits), None)),
+            _ => None,
+        };
+    };
+    let known = match (bits, fields) {
+        (16, [0x7c00, 0x03e0, 0x001f, 0]) => Format::Bgr555,
+        (16, [0xf800, 0x07e0, 0x001f, 0]) => Format::Bgr565,
+        (32, [0x00ff_0000, 0x0000_ff00, 0x0000_00ff, 0]) => Format::Bgr32,
+        (32, [0x00ff_0000, 0x0000_ff00, 0x0000_00ff, 0xff00_0000]) => Format::Bgra32,
+        (16 | 32, fields) => return Some((Format::Bgr32, Some(fields))),
         _ => return None,
-    })
+    };
+    Some((known, None))
 }
 
 /// 一行の画素の欄を 8 ビットずつに広げる。
@@ -319,11 +322,13 @@ impl<'a> Runs<'a> {
     #[flux_rs::spec(fn(&mut Self, &mut Rows, &[u8]))]
     fn write(&mut self, rows: &mut Rows, values: &[u8]) {
         if self.y < self.size.height {
-            let row = rows.at(self.size.height.wrapping_sub(1).wrapping_sub(self.y));
+            let y = self.size.height.wrapping_sub(1).wrapping_sub(self.y);
+            let mut row = rows.take(y);
             for (pixel, &value) in row.as_chunks_mut::<4>().0.iter_mut().skip(self.x).zip(values) {
                 let [blue, green, red, _] = self.palette.get(usize::from(value)).copied().unwrap_or(0).to_le_bytes();
                 *pixel = [blue, green, red, 0];
             }
+            rows.put(y, row);
         }
         self.x = self.x.saturating_add(values.len());
     }
@@ -332,7 +337,6 @@ impl<'a> Runs<'a> {
     ///
     /// # 契約
     /// - 後: 終わりの印・データの終わり・絵の上の端までの画素。届かない画素は 0 @test(run_lengths_match_the_measured_rules)
-    /// - 変える: self
     ///
     /// 篩型で絞らない: データはどのバイト列でも
     #[flux_rs::spec(fn(Self, Vec<u8>, bool) -> Rows)]
