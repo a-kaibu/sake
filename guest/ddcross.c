@@ -1,5 +1,7 @@
 /*
  * 置き場所と形式の違う面の間の、同じ大きさ・拡大・縮小・キー付きの Blt と BltFast。
+ *
+ * 転送元が A4R4G4B4 か 8 ビットの色表の、キー付きの転送は測らない: 808 の表示装置 (RTX 2080 Ti) が障害を起こして止まり、面が失われる。
  */
 #include "ddmake.h"
 
@@ -73,8 +75,9 @@ static void digest(void *surface, DWORD bytes) {
     DWORD y;
     DWORD i;
     if (pixels == NULL) {
-        put(" unlocked");
-        return;
+        /* 面が失われた。後の測定は表示装置に触れるので、ここで終える。 */
+        put(" unlocked\r\n");
+        ExitProcess(1);
     }
     for (y = 0; y < 8; y++) {
         for (x = 0; x < 16 * bytes; x++) {
@@ -122,7 +125,7 @@ static void pair(DWORD place, const struct form *from, const struct form *to, vo
     DWORD key[2];
     if (made(from, PLACES[place][0], &source) != 0 || made(to, PLACES[place][1], &target) != 0) {
         put("unmade\r\n");
-        return;
+        ExitProcess(1);
     }
     if (palette != NULL) {
         ((CALL2)SLOT(source, 31))(source, palette);
@@ -133,6 +136,9 @@ static void pair(DWORD place, const struct form *from, const struct form *to, vo
         DWORD rects[8];
         DWORD fx[25];
         HRESULT hr;
+        if ((mode == 3 || mode == 5) && (from->format[2] == 8 || from->format[6] == 0xf000)) {
+            continue;
+        }
         for (i = 0; i < 25; i++) {
             fx[i] = 0;
         }

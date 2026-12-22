@@ -5,7 +5,9 @@
 //! 位置は前の欄の大きさの和になる。大きさ ([`Layout::LEN`]) は const の表明で ddraw.h の sizeof
 //! と照合し、読むときは長さがちょうどであることを確かめる。
 
+use super::query::DescForm;
 use crate::end::End;
+use crate::guest::host_len;
 use crate::win::state;
 
 /// DDSURFACEDESC2 の大きさ (sizeof)。
@@ -276,6 +278,21 @@ pub(super) struct SurfaceDesc {
     pub format: PixelFormat,
     pub caps: Caps2,
     pub texture_stage: u32,
+}
+
+impl SurfaceDesc {
+    /// ゲストへ渡す `form` の大きさのバイト列。
+    ///
+    /// # 契約
+    /// - 後: 欄のバイト列の先頭の `form` の大きさ (DDSURFACEDESC は DDSURFACEDESC2 の先頭と同じ並び) @test(sake::guests ddfaces::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 欄はどの値でも (並べるだけ)
+    #[flux_rs::spec(fn(&Self, DescForm) -> Vec<u8>)]
+    pub(super) fn bytes_of(&self, form: DescForm) -> Vec<u8> {
+        let mut bytes = self.bytes();
+        bytes.truncate(host_len(form.size()));
+        bytes
+    }
 }
 
 impl Layout for SurfaceDesc {

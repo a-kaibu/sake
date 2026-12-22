@@ -61,7 +61,7 @@ const KNOWN_CAPS: u32 = 0x7cfe_7edb;
 /// 作れる DDSCAPS2 の二つ目の語。
 const KNOWN_CAPS2: u32 = 0xffdb_fffc;
 /// 作れる DDSCAPS2 の三つ目の語。
-const KNOWN_CAPS3: u32 = 0x1fff;
+pub(super) const KNOWN_CAPS3: u32 = 0x1fff;
 /// テクスチャだけが受ける DDSCAPS2 の二つ目の語の旗。
 const TEXTURE_CAPS2: u32 = 0x2_009c;
 /// 場所の旗。
@@ -69,7 +69,7 @@ const PLACES: u32 = DDSCAPS_SYSTEMMEMORY | DDSCAPS_VIDEOMEMORY | DDSCAPS_LOCALVI
 /// 大きさの旗。
 const SIZED: u32 = DDSD_WIDTH | DDSD_HEIGHT;
 /// 記述にそのまま残る、意味の無い旗 (実機: GetSurfaceDesc が返す)。
-const DDSD_KEPT: u32 = 0x20_0000;
+pub(super) const DDSD_KEPT: u32 = 0x20_0000;
 /// ビデオメモリの行の幅の単位。
 const VIDEO_ALIGN: u32 = 128;
 /// ビデオメモリのテクスチャの辺の上限。

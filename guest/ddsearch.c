@@ -51,7 +51,8 @@ static HRESULT WINAPI listed(void *surface, void *seen_desc, void *context) {
     if (surface == NULL) {
         put("null");
         for (i = 0; i < words[0] / 4; i++) {
-            if (words[i] != 0) {
+            /* 主面の大きさは画面で決まるので書かない。 */
+            if (words[i] != 0 && !((words[26] & 0x200) != 0 && (i == 2 || i == 3))) {
                 char name[3] = {(char)('0' + i / 10), (char)('0' + i % 10), 0};
                 word(name, words[i]);
             }

@@ -3,7 +3,8 @@
 
 use crate::win::cases::DdrawCase;
 use super::api::*;
-use super::query::{DescForm, Walk, call_surface};
+use super::query::DescForm;
+use super::search::{Walk, call_surface};
 use super::refs::{core_of, drop_ref, lend, retain, surface_face, surface_version};
 use super::blit::{Cell, Format, Plane, Rect};
 use super::create::{DDSCAPS_EXECUTEBUFFER, DDSCAPS2_MIPMAPSUBLEVEL, DDSD_CKSRCBLT, DDSD_MIPMAPCOUNT, DDSD_TEXTURESTAGE, DDSD_ZBUFFERBITDEPTH};
@@ -40,12 +41,12 @@ pub(super) fn screen(size: (i32, i32)) -> Result<Plane, End> {
 /// 面の記述。
 ///
 /// # 契約
-/// - 後: 面の大きさ・行の幅・形式・性質と、画素の番地 `pointer` を持つ、`form` の記述のバイト列。旗は、値のある欄だけに立つ。DXT の面の行の幅の欄は全体のバイト数で (ビデオメモリのテクスチャだけは一行)、
+/// - 後: 面の大きさ・行の幅・形式・性質と、画素の番地 `pointer` を持つ、`form` の記述。旗は、値のある欄だけに立つ。DXT の面の行の幅の欄は全体のバイト数で (ビデオメモリのテクスチャだけは一行)、
 ///   DDSURFACEDESC の深度の面は形式の旗の代わりに深さを持つ。実行バッファは幅と行の幅だけを持つ。DDSURFACEDESC は DDSURFACEDESC2 の先頭と同じ並び @test(sake::guests ddfaces::the_default_host_matches_windows) @test(sake::guests ddmany::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&Surface, u32, DescForm) -> Vec<u8>)]
-pub(super) fn describe(surface: &Surface, pointer: u32, form: DescForm) -> Vec<u8> {
+#[flux_rs::spec(fn(&Surface, u32, DescForm) -> SurfaceDesc)]
+pub(super) fn describe(surface: &Surface, pointer: u32, form: DescForm) -> SurfaceDesc {
     let plane = surface.plane;
     let commands = surface.is(DDSCAPS_EXECUTEBUFFER);
     let blocks = matches!(plane.format(), Format::Raw(Cell::Block8 | Cell::Block16));
@@ -66,7 +67,7 @@ pub(super) fn describe(surface: &Surface, pointer: u32, form: DescForm) -> Vec<u
     }
     let packed = blocks && !(surface.is(DDSCAPS_TEXTURE) && surface.is(DDSCAPS_VIDEOMEMORY));
     let key = surface.key.unwrap_or(0);
-    let mut bytes = SurfaceDesc {
+    SurfaceDesc {
         size: form.size(),
         flags,
         height: if commands { 0 } else { plane.height() },
@@ -81,9 +82,6 @@ pub(super) fn describe(surface: &Surface, pointer: u32, form: DescForm) -> Vec<u
         texture_stage: surface.stage.unwrap_or(0),
         ..SurfaceDesc::default()
     }
-    .bytes();
-    bytes.truncate(host_len(form.size()));
-    bytes
 }
 
 /// 記述の大きさの欄 `size` が指す形。
@@ -118,7 +116,7 @@ pub(super) fn get_surface_desc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc): (u32,
     if read_word(ctx, API, desc)? != form.size() {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let bytes = describe(surface(ctx.dll(), API, this)?, 0, form);
+    let bytes = describe(surface(ctx.dll(), API, this)?, 0, form).bytes_of(form);
     write_out(ctx, API, desc, &bytes)?;
     Ok(Reply::Return(DD_OK))
 }
@@ -269,7 +267,7 @@ pub(super) fn lock(ctx: &mut Ctx<'_, '_, Ddraw>, (this, rect, desc, flags, _even
         Ok(pointer) => pointer,
         Err(error) => return Ok(Reply::Return(error)),
     };
-    let bytes = describe(surface(ctx.dll(), API, this)?, pointer, form);
+    let bytes = describe(surface(ctx.dll(), API, this)?, pointer, form).bytes_of(form);
     write_out(ctx, API, desc, &bytes)?;
     Ok(Reply::Return(DD_OK))
 }

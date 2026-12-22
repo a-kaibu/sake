@@ -99,7 +99,7 @@ fn make(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, plan: &Plan) -> Result<u32, End
 ///
 /// 篩型で絞らない: 大きさはどの値でも (溢れを調べる)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &Plan) -> Result<Plane, End>)]
-fn root_plane(ctx: &mut Ctx<'_, '_, Ddraw>, plan: &Plan) -> Result<Plane, End> {
+pub(super) fn root_plane(ctx: &mut Ctx<'_, '_, Ddraw>, plan: &Plan) -> Result<Plane, End> {
     match plan.body {
         Body::Screen => screen(super::needs::screen_size(ctx)),
         Body::Commands(bytes) => Plane::aligned(bytes, 1, Format::Raw(Cell::Bits8), 4).ok_or(unsupported(API, DdrawCase::SurfaceTooLarge)),
@@ -228,7 +228,44 @@ fn parts(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, plan: &Plan, plane: Plane, (le
     let owner = owned_by(ctx, API, this)?;
     let mut surface = Surface::new(owner, plan, plane, Some(pixels), version);
     surface.chain = Chain::Whole { parts: attached };
-    root(ctx, this, surface)
+    let root = root(ctx, this, surface)?;
+    renumber(ctx.dll_mut(), root)?;
+    Ok(root)
+}
+
+/// 面 `root` と付いている面を、実機の作る順に番号付け直す: 根が初めで、面ごとに段の大きいものから。
+///
+/// ここでは付ける先より先に付く面を作るので、番号を付け直さなければ列挙の順が逆になる。
+///
+/// # 契約
+/// - 拒む: 付いている面が表に無ければ `End` (内部の不変条件の違反)
+/// - 後: 根の番号が付いている面の番号より小さく、付いている面は [`Chain`] の並びをたどる順 @test(sake::guests ddfound::the_default_host_matches_windows)
+/// - 変える: ddraw
+/// - 失敗: 変えうる ddraw — 途中まで番号を付け直す
+///
+/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ddraw, u32) -> Result<(), End>)]
+fn renumber(ddraw: &mut Ddraw, root: u32) -> Result<(), End> {
+    let mut rest = vec![root];
+    while let Some(at) = rest.pop() {
+        let serial = ddraw.made;
+        ddraw.made = serial.saturating_add(1);
+        ddraw.objects.get_mut(&at).ok_or(state("作った面のオブジェクト"))?.serial = serial;
+        match &super::api::surface(ddraw, API, at)?.chain {
+            Chain::Whole { parts } | Chain::Part { parts } => {
+                // 同じ面の次の段が、キューブマップのほかの面より先。
+                for sublevel in [false, true] {
+                    for part in parts.iter().rev() {
+                        if (super::api::surface(ddraw, API, *part)?.caps.caps2 & DDSCAPS2_MIPMAPSUBLEVEL != 0) == sublevel {
+                            rest.push(*part);
+                        }
+                    }
+                }
+            }
+            Chain::None | Chain::Front { .. } | Chain::Back { .. } => {}
+        }
+    }
+    Ok(())
 }
 
 /// キューブマップの面 `face` (キューブマップでなければ 0) の、一番大きい段より下の段を作る。

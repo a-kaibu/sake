@@ -12,9 +12,6 @@ static HRESULT WINAPI listed(void *surface, void *seen_desc, void *context) {
     const DWORD *words = seen_desc;
     (void)context;
     called++;
-    if (called > 12) {
-        return 1;
-    }
     put(" [");
     if (surface == NULL) {
         put("null");
@@ -26,7 +23,8 @@ static HRESULT WINAPI listed(void *surface, void *seen_desc, void *context) {
     word("bits", words[21]);
     word("caps", words[26]);
     put("]");
-    return 1;
+    /* 作れる面の列挙の長さは、つないだ画面の数で変わるので、初めの分だけで止める。 */
+    return surface != NULL || called < 12;
 }
 
 static void search(DWORD root, DWORD flags, const char *name, const struct wanted *wanted) {

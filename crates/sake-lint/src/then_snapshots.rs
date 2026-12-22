@@ -4,7 +4,7 @@
 //! 確かめた「オブジェクトがある」を続きが信じると、戻った後に無いオブジェクトを内部の障害として止まるか、別の
 //! オブジェクトを渡す (Ekuma が「確かめた直後に JavaScript が走って中身が変わったのに最初の確認を信じる」誤りを、
 //! コードを実行しない層を型で分けて止めたのと同じ形の誤り)。並べたものは照らし直す型
-//! (`crate::win::ddraw::query::Listed` の `live`) で持つ。ここは `Then` の欄の型に `Vec<u32>` が無いことを確かめる
+//! (`crate::win::ddraw::search::Listed` の `live`) で持つ。ここは `Then` の欄の型に `Vec<u32>` が無いことを確かめる
 //! (実機の答えは guest/ddenumref.golden)。
 
 use quote::ToTokens;
@@ -30,7 +30,7 @@ fn then_snapshots(repo: &Repo, report: &mut Report) {
             let ty = field.ty.to_token_stream().to_string();
             if ty.replace(' ', "").contains("Vec<u32>") {
                 let line = syn::spanned::Spanned::span(&field.ty).start().line;
-                report.add(CALLBACK, line, format!("Then::{} が呼び返しの前に並べた番地を生のまま持つ (`{ty}`)。戻った後に照らし直す型 (ddraw::query::Listed の live のように、番地と作った順の番号) で持つ", variant.ident));
+                report.add(CALLBACK, line, format!("Then::{} が呼び返しの前に並べた番地を生のまま持つ (`{ty}`)。戻った後に照らし直す型 (ddraw::search::Listed の live のように、番地と作った順の番号) で持つ", variant.ident));
             }
         }
     }
@@ -44,6 +44,6 @@ pub(crate) const RULE: Rule = Rule {
     check: then_snapshots,
     breaks: &[
         // 前のように、EnumSurfaces の残りの面を番地だけで持つ。
-        |repo| repo.edit(CALLBACK, |text| text.replacen("rest: Vec<crate::win::ddraw::query::Listed>,", "rest: Vec<u32>,", 1)),
+        |repo| repo.edit(CALLBACK, |text| text.replacen("rest: Vec<crate::win::ddraw::search::Listed>,", "rest: Vec<u32>,", 1)),
     ],
 };

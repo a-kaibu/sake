@@ -93,7 +93,7 @@ pub enum Then {
         next: usize,
     },
     /// EnumSurfaces・EnumAttachedSurfaces の続き (残りの面は、呼び返しの後に照らし直す)。
-    DDrawEnumSurfaces(crate::win::ddraw::query::Walk),
+    DDrawEnumSurfaces(crate::win::ddraw::search::Walk),
     /// IDirectDraw7::EnumDisplayModes の続き。
     DDrawEnumModes {
         /// 呼び返しのアドレス。

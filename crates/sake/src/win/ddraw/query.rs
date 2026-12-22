@@ -1,15 +1,13 @@
-//! DirectDraw の照会 — GetCaps・GetDisplayMode・EnumSurfaces・GetFourCCCodes。どの版からも同じ関数を使い、記述の形と渡す面の版だけが違う。
+//! DirectDraw の照会 — GetCaps・GetDisplayMode・GetFourCCCodes。どの版からも同じ関数を使い、記述の形と渡す面の版だけが違う。
 //!
 //! 実機の測定: GetCaps は DDCAPS の大きさが 0x13c・0x16c・0x17c のときだけ成功し、NULL や
 //! 大きさ欄の合わない構造は E_INVALIDARG (ddcaps.golden)。能力の値は参照機の答えを写す。
-//! GetDisplayMode は参照機の表示 (2560×1440・32bpp) を答える。EnumSurfaces は DOESEXIST の
-//! 組み合わせを要し、面は作ったのと逆の順で列挙する。GetFourCCCodes は DD_OK で個数を変えない。
+//! GetDisplayMode は参照機の表示 (2560×1440・32bpp) を答える。GetFourCCCodes は DD_OK で個数を変えない。
 
 use crate::win::cases::DdrawCase;
 use super::api::{DD_OK, DDERR_NOTFOUND, E_INVALIDARG, device, device_mut, laid_out, read_word, surface, write_out};
 use super::faces::{DrawVersion, Faces, SurfaceVersion};
-use super::refs::{children, core_of, draw_version, lend, new_object, retain, surface_face};
-use super::surface::describe;
+use super::refs::{draw_version, lend, new_object, surface_face};
 use super::{DDSCAPS_PRIMARYSURFACE, Kind, Owner, Surface};
 use crate::end::End;
 use crate::win::ctx::Ctx;
@@ -260,158 +258,10 @@ pub(super) fn get_four_cc_codes(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _count, _co
     Ok(Reply::Return(DD_OK))
 }
 
-const API_ENUM: &str = "IDirectDraw7::EnumSurfaces";
-
-/// 列挙を始めたときに並べた面: 番地と作った順の番号 ([`super::Object::serial`])。
-///
-/// 呼び返しの中でゲストは面を手放し (参照が尽きれば消える)、同じ番地に新しいオブジェクトを作りうる。並べたときに
-/// 確かめた「面がある」は、呼び返しが戻った後には信じられない。並べた面へは [`Listed::live`] で照らし直してからだけ
-/// 届く (番地だけを取り出す口は無い)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Listed {
-    at: u32,
-    serial: u64,
-}
-
-impl Listed {
-    /// 並べた面が今もあれば (同じ番地に同じ番号の面)、その番地。
-    ///
-    /// # 契約
-    /// - 拒む: 番地のオブジェクトが無いか、番号が違うか (後から作った別のオブジェクト)、面でなければ `None`
-    /// - 後: 並べた面の番地 @test(sake::guests ddenumref::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(Listed, &Ddraw) -> Option<u32>)]
-    fn live(self, ddraw: &Ddraw) -> Option<u32> {
-        let object = ddraw.objects.get(&self.at)?;
-        (object.serial == self.serial && matches!(object.kind, Kind::Surface(_))).then_some(self.at)
-    }
-}
-
-/// 面の列挙の続き: 呼び返しと、渡す面の版と、残りの面。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Walk {
-    /// 呼び返しのアドレス。
-    target: u32,
-    /// 呼び返しに渡すデータ。
-    context: u32,
-    /// 渡す面の版。
-    version: SurfaceVersion,
-    /// 残りの面 (末尾が次)。
-    rest: Vec<Listed>,
-}
-
-impl Walk {
-    /// 面 `surfaces` (渡す順) の列挙。
-    ///
-    /// # 契約
-    /// - 拒む: 面のオブジェクトが無ければ `End` (内部の不変条件の違反)
-    /// - 後: 並べた面を順に、`version` の番地と形の記述で渡す列挙 @test(sake::guests ddrefs::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Ddraw, u32, u32, SurfaceVersion, &[u32]) -> Result<Walk, End>)]
-    pub(super) fn new(ddraw: &Ddraw, target: u32, context: u32, version: SurfaceVersion, surfaces: &[u32]) -> Result<Self, End> {
-        let mut rest = Vec::new();
-        for at in surfaces.iter().rev() {
-            let object = ddraw.objects.get(at).ok_or(crate::win::state("列挙の面のオブジェクト"))?;
-            rest.push(Listed { at: *at, serial: object.serial });
-        }
-        Ok(Self { target, context, version, rest })
-    }
-
-    /// 末尾から、もう無い面を除いて取り出した、まだある面。
-    ///
-    /// # 契約
-    /// - 後: まだある最後の面の番地。無ければ `None` @test(sake::guests ddenumref::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-    #[flux_rs::spec(fn(&mut Self, &Ddraw) -> Option<u32>)]
-    fn next(&mut self, ddraw: &Ddraw) -> Option<u32> {
-        while let Some(listed) = self.rest.pop() {
-            if let Some(surface) = listed.live(ddraw) {
-                return Some(surface);
-            }
-        }
-        None
-    }
-}
-
-/// 残りの面のうち、まだある次の面の参照を一つ足して呼び返しを呼ぶ。まだある面が無ければ DD_OK で終える。
-///
-/// 実機 (guest/ddenumref.golden): 呼び返しへ渡す面は参照を一つ足してある (呼び返しの中で 2、手放さなければ列挙の後も 2)。
-/// まだ渡していない面を呼び返しの中で参照が尽きるまで手放すと、その面は渡さない (drop-calls=1)。
-///
-/// # 契約
-/// - 拒む: 参照の数か区画が尽きれば `Limit`
-/// - 後: もう無い面を除いて、まだある次の面に参照を一つ足し、列挙の版の番地と記述で呼び返しを呼び、続きは残りの面。まだある面が無ければ DD_OK @test(sake::guests ddenumref::the_default_host_matches_windows) @test(sake::guests ddrefs::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 版の番地を作った後で参照の数が尽きる
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, Walk) -> Result<Reply, End>)]
-pub(super) fn call_surface(ctx: &mut Ctx<'_, '_, Ddraw>, mut walk: Walk) -> Result<Reply, End> {
-    let Some(core) = walk.next(ctx.dll()) else { return Ok(Reply::Return(DD_OK)) };
-    let face = surface_face(ctx, API_ENUM, core, walk.version)?;
-    retain(ctx, API_ENUM, face)?;
-    let desc = describe(surface(ctx.dll(), API_ENUM, core)?, 0, walk.version.form());
-    let args = vec![Arg::Value(face), Arg::Block(desc), Arg::Value(walk.context)];
-    Ok(Reply::Call(Callback { target: walk.target, args, then: Then::DDrawEnumSurfaces(walk) }))
-}
-
-/// # 契約
-/// - 拒む: DirectDraw 本体でなければ `End`
-/// - 後: 実機どおり、この DirectDraw の面を作ったのと逆の順で、呼んだ版の面の番地に参照を一つ足して呼び返す。呼び返しが NULL か、探索と実在の
-///   組み合わせでない旗なら E_INVALIDARG @test(sake::guests ddcaps::the_default_host_matches_windows) @test(sake::guests ddrefs::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない @test(sake::guests ddcaps::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn enum_surfaces(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, _desc, context, target): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    let version = draw_version(ctx.dll(), API_ENUM, this)?.surface();
-    if target == 0 {
-        return Ok(Reply::Return(E_INVALIDARG));
-    }
-    // 実機: 探索の旗 (ALL/MATCH/NOMATCH) だけでは E_INVALIDARG。CANBECREATED か DOESEXIST を伴う。
-    let search = flags & 0x7;
-    let existence = flags & 0x18;
-    if search == 0 || existence == 0 {
-        return Ok(Reply::Return(E_INVALIDARG));
-    }
-    // 実機: 面は作ったのと逆の順で並ぶ (ddcaps.golden — 先に 3D の面)。
-    let mut surfaces = Vec::new();
-    for at in children(ctx.dll(), core_of(ctx.dll(), this)).into_iter().rev() {
-        if matches!(super::api::kind(ctx.dll(), API_ENUM, at)?, Kind::Surface(_)) {
-            surfaces.push(at);
-        }
-    }
-    let walk = Walk::new(ctx.dll(), target, context, version, &surfaces)?;
-    call_surface(ctx, walk)
-}
-
-/// 呼び返しが戻った後。0 ならそこで止めて DD_OK、さもなければ残りの面のうちまだある次の面を呼ぶ。
-///
-/// # 契約
-/// - 拒む: 参照の数か区画が尽きれば `Limit`
-/// - 後: 結果が 0 なら DD_OK、さもなければ残りの面で [`call_surface`] @test(sake::guests ddcaps::the_default_host_matches_windows) @test(sake::guests ddenumref::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`call_surface`] に従う
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, Walk, u32) -> Result<Reply, End>)]
-pub fn enum_surfaces_returned(ctx: &mut Ctx<'_, '_, Ddraw>, walk: Walk, result: u32) -> Result<Reply, End> {
-    if result == 0 {
-        return Ok(Reply::Return(DD_OK));
-    }
-    call_surface(ctx, walk)
-}
-
 const API_MODES: &str = "IDirectDraw7::EnumDisplayModes";
 
 /// 参照機の表示モードの表 (ddenum.golden) — 幅・高さ・深さ。全部 32 ビット。
-const MODES: &[(u32, u32, u32)] = &[
+pub(super) const MODES: &[(u32, u32, u32)] = &[
     (640, 480, 32),
     (720, 480, 32),
     (720, 576, 32),

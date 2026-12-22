@@ -25,12 +25,17 @@ static HRESULT WINAPI listed(void *surface, void *seen_desc, void *context) {
         word("form", words[19]);
         word("bits", words[21]);
         word("caps", words[26]);
+        if (words[0] == 0x7c) {
+            word("faces", words[27]);
+        }
         put("]");
     }
     if (surface != NULL) {
         release(surface);
+        return 1;
     }
-    return 1;
+    /* 作れる面の列挙の長さは、つないだ画面の数で変わるので、初めの分だけで止める。 */
+    return shown == 0 || called < shown;
 }
 
 static void search(DWORD root, DWORD flags, DWORD most) {

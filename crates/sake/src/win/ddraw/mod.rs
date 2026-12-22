@@ -21,6 +21,7 @@ pub(crate) mod query;
 mod proofs;
 mod raster;
 mod refs;
+pub(crate) mod search;
 mod tables;
 mod surface;
 mod tex;
@@ -43,7 +44,7 @@ pub(crate) struct Object {
     pub(crate) refs: u32,
     /// 種類と状態。
     pub(crate) kind: Kind,
-    /// プロセスで作った順の番号 (同じ番地に後から作ったオブジェクトと見分ける。[`query::Listed`])。
+    /// プロセスで作った順の番号 (同じ番地に後から作ったオブジェクトと見分ける。[`search::Listed`])。
     pub(crate) serial: u64,
 }
 

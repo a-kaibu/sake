@@ -479,7 +479,7 @@ const fn maker_of(kind: &Kind) -> Option<u32> {
 /// 本体 `core` の DirectDraw から作って、まだ残っている物。
 ///
 /// # 契約
-/// - 後: 作った DirectDraw の本体が `core` の物の番地 @test(sake::guests ddrefs::the_default_host_matches_windows)
+/// - 後: 作った DirectDraw の本体が `core` の物の番地を、作った順 ([`Object::serial`]) に @test(sake::guests ddfound::the_default_host_matches_windows) @test(sake::guests ddrefs::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ddraw, u32) -> Vec<u32>)]
@@ -487,10 +487,11 @@ pub(super) fn children(ddraw: &Ddraw, core: u32) -> Vec<u32> {
     let mut found = Vec::new();
     for (at, object) in &ddraw.objects {
         if let Some(face) = maker_of(&object.kind) && core_of(ddraw, face) == core {
-            found.push(*at);
+            found.push((object.serial, *at));
         }
     }
-    found
+    found.sort_unstable();
+    found.into_iter().map(|(_, at)| at).collect()
 }
 
 /// 面 `this` に付けた色表・クリッパ・深度の面を外して、参照を手放す。
