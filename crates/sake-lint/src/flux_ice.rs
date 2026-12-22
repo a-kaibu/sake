@@ -66,9 +66,9 @@
 //!   user32/dialog/template.rs)。`<[u8; 2]>::try_from(..)` で配列にしてから読む。
 //! - 参照の参照の型紙の閉包を take_while に渡す (`.take_while(|&&unit| unit != 0).map(..).collect()`): flux-infer の
 //!   projections.rs が「impossible case reached」で止まった (書体の名前の ASCII、gdi32/text/mod.rs)。for 文と break で書く。
-//! - `Some(列挙::列挙子(..))` で中身を束ねる腕と条件付きの `None if ..` の腕を一つの match に並べる
+//! - `Some(列挙::列挙子(..))`・`Some(型 { .. })`・`Some((..))` で中身を分ける腕と条件付きの `None if ..` の腕を一つの match に並べる
 //!   (`match handles.get(h) { Some(Object::Section(key, rights)) => .., None if h == 0 => .., .. }`): flux-refineck の
-//!   place_ty.rs が「index out of bounds: the len is 0」で止まった (MapViewOfFile、kernel32/mapping.rs)。
+//!   place_ty.rs が「index out of bounds: the len is 0」で止まった (MapViewOfFile、kernel32/mapping.rs。ReleaseDC と EndPaint、user32/paint.rs)。
 //!   `None` の腕の `| None` を分けても止まった。条件を match の前に判定する。
 //! - 逆にした繰り返しを写して集める (`w.children.iter().rev().copied().collect()` と `pending.extend(w.children.iter().rev().copied())`):
 //!   flux-infer の projections.rs が止まった (子孫をたどる、user32/family.rs)。添字を減らす while 文で積む。
@@ -543,7 +543,49 @@ fn collected_default(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/user32/family.rs", |text| format!("{text}\nfn broken(pending: &mut Vec<Hwnd>, children: &[Hwnd]) {{ pending.extend(children.iter(){}) }}\n", ".rev().copied()"));
 }
 
-pub(crate) const BREAKS: [fn(&mut Repo); 39] = [advancing, take_while_last, filter_then_map_lines, split_peekable, rest_while_let, rest_middle, optional_array, take_while_double_ref, collected_default, rest_arm, named_length, filter_lines, dyn_integers, filter_then_all, filter_then_all_tuple, dyn_fn_argument, variant_write, borrowed_loop, lifetime_in_sig, guarded_fail, closure_tuple_filter, take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, split_filter, inclusive_get, inclusive_get_between, sliced, nested_tuples, restore_read, rest_binding, filtered_flat_map, impl_in_spec, guards::field, guards::variants, guards::braced_variants, guards::guarded_none];
+pub(crate) const BREAKS: &[fn(&mut Repo)] = &[
+    advancing,
+    borrowed_loop,
+    closure_tuple_filter,
+    collected_default,
+    dyn_fn_argument,
+    dyn_integers,
+    dyn_tuples,
+    filter_lines,
+    filter_then_all,
+    filter_then_all_tuple,
+    filter_then_map,
+    filter_then_map_lines,
+    filtered_flat_map,
+    guarded,
+    guarded_fail,
+    guards::braced_variants,
+    guards::field,
+    guards::guarded_none,
+    guards::guarded_none_fields,
+    guards::guarded_none_tuple,
+    guards::variants,
+    impl_in_spec,
+    inclusive_get,
+    inclusive_get_between,
+    lifetime_in_sig,
+    named_length,
+    nested_tuples,
+    optional_array,
+    reassigned,
+    rest_arm,
+    rest_binding,
+    rest_middle,
+    rest_while_let,
+    restore_read,
+    sliced,
+    split_filter,
+    split_peekable,
+    take_while_double_ref,
+    take_while_last,
+    take_while_tuple,
+    variant_write,
+];
 
 /// 自己試験: 速い経路の表で引いた頁の部分を、filter と all の続きで写す (PR #104 の flux の失敗)。
 fn filter_then_all_tuple(repo: &mut Repo) {
@@ -641,5 +683,5 @@ pub(crate) const RULE: Rule = Rule {
     kind: crate::Kind::Structure,
     about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す、? で抜ける呼び出しへの match を入れ直す、組を並べる trait object の繰り返しを渡す、借りた中身を条件付きの腕で写す、同じ値の欄や複数の列挙子のガードを合流させる、列挙子を束ねる Some の腕と条件付きの None の腕を並べる、組の形の閉包の filter の後に組の参照の形の閉包の map や all を続ける、split で分けた文字列に閉包の filter を続ける、スライスの get に ..= の範囲を渡す、借りたスライスを配列の形で分ける、match の腕で組の配列の for 文に for 文を入れ子にする、他の crate から FXSAVE の像を読み込む結果を ? や .ok() で読む、注釈の中に impl Trait を書く、注釈の配列の長さに定数の名前を書く、match の腕の型紙で残りを名前に束ねる、篩型の注釈の参照に寿命を書く、関数の引数に閉包の trait object を取る、filter の次の行に filter_map を続ける、整数を並べる trait object の繰り返しを回す) と、解く条件が膨らむ書き方 (外の変数を進めながら借りを返す閉包) を書かない",
     check: flux_ice,
-    breaks: &BREAKS,
+    breaks: BREAKS,
 };

@@ -577,3 +577,51 @@ fn user_timer_reply() {
     }
     assert!(hwnd == 0 || got != 0);
 }
+
+/// EndPaint: 返すのは自分のウィンドウの BeginPaint か GetDC の DC だけ、残すのは自分のウィンドウの持つ DC だけ。渡していない DC は
+/// NULL なら ERROR_DC_NOT_FOUND、もう返したものなら何もせず、他は断る。任意の DC・出どころ・返した印。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_end_paint() {
+    use crate::win::user32::paint::{DcKind, Ended, ended};
+    let dc: u32 = kani::any();
+    let own: bool = kani::any();
+    let released: bool = kani::any();
+    let kind = match kani::any::<u8>() % 3 {
+        0 => DcKind::Get,
+        1 => DcKind::Paint,
+        _ => DcKind::Own,
+    };
+    let given = if kani::any() { Some((own, kind)) } else { None };
+    let got = ended(crate::win::gdi32::Hgdi(dc), given, released);
+    let mine = given.is_some() && own;
+    assert_eq!(got == Ended::Release, mine && kind != DcKind::Own);
+    assert_eq!(got == Ended::Keep, mine && kind == DcKind::Own);
+    assert_eq!(got == Ended::Missing, given.is_none() && dc == 0);
+    assert_eq!(got == Ended::Again, given.is_none() && dc != 0 && released);
+}
+
+/// WM_PAINT の手続きの後の消去は、見えていて、消去を求められ、更新の領域の残るウィンドウだけへ送る。全ての組。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_paint_erase_left() {
+    let visible: bool = kani::any();
+    let erase: bool = kani::any();
+    let empty: bool = kani::any();
+    let left = crate::win::user32::paint::erase_left(visible, erase, empty);
+    assert_eq!(left, visible && erase && !empty);
+    assert!(!left || !empty);
+}
+
+/// クラスの欄は GCL_HICON (-14) と GCL_STYLE (-26) だけ、様式は CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS の 8 通りだけ。任意の番号と様式。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_class_fields() {
+    use crate::win::user32::menu::system::{ClassField, class_field, measured_style};
+    let index: i32 = kani::any();
+    let field = class_field(index.cast_unsigned());
+    assert_eq!(field == Some(ClassField::Icon), index == -14);
+    assert_eq!(field == Some(ClassField::Style), index == -26);
+    let style: u32 = kani::any();
+    assert_eq!(measured_style(style), matches!(style, 0..=3 | 8..=11));
+}
