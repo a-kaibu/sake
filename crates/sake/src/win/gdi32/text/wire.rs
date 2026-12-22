@@ -89,3 +89,6 @@ pub(super) fn glyphmetrics_bytes(bx: i64, by: i64, ox: i64, oy: i64, inc: i64) -
     bytes.extend(0i16.to_le_bytes());
     bytes
 }
+
+#[cfg(kani)]
+mod proofs;
