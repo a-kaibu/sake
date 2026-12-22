@@ -4,21 +4,39 @@
 //! 関数で、値は Windows 実機の出力 (guest/d2dmath.golden) と全てのビットで照らす。
 //!
 //! 工場と、工場の作る図形・線の書式・描画の状態は COM のオブジェクトで、答えは guest/d2dfact.golden と照らす。
+//!
+//! 描画先・ブラシ・ビットマップの答えは guest/d2dtarget.golden・d2dbrush.golden・d2dbitmap.golden・d2dbegin.golden と、描いた画素は
+//! ウィンドウから読み戻した guest/d2dpaint.golden と全ての画素で照らす。
 
 mod api;
+mod bitmap;
+mod blend;
+mod brush;
 pub mod cases;
 mod color;
+mod cover;
+mod draw;
 mod factory;
+mod form;
 mod geometry;
 mod ids;
+mod image;
 mod matrix;
+mod needs;
 mod object;
+mod paint;
 mod path;
+mod picture;
 #[cfg(kani)]
 mod proofs;
+mod queue;
+mod ramp;
+mod scene;
 mod sink;
+mod state;
 mod stroke;
 mod style;
+mod target;
 pub mod vtables;
 
 use crate::win::ctx::DllState;

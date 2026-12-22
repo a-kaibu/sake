@@ -186,7 +186,7 @@ pub(super) fn rs_get_scissor_rects(ctx: &mut Ctx<'_, '_, Dxgi>, (this, many, out
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Dxgi, &str, u32, Class) -> Result<Option<Id>, End>)]
-fn chosen(dxgi: &Dxgi, api: &'static str, this: u32, class: Class) -> Result<Option<Id>, End> {
+pub(super) fn chosen(dxgi: &Dxgi, api: &'static str, this: u32, class: Class) -> Result<Option<Id>, End> {
     if this == 0 {
         return Ok(None);
     }
@@ -278,5 +278,40 @@ pub(super) fn om_get_depth_stencil_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, dep
         let known = ctx.dll().pipeline(context)?.reference;
         put(ctx, API, reference, &known.to_le_bytes())?;
     }
+    Ok(Reply::Return(0))
+}
+
+/// ID3D11DeviceContext::RSSetState。
+///
+/// # 契約
+/// - 拒む: 文脈と塗り方の状態でなければ `End`
+/// - 後: 塗り方がその状態 (NULL なら空) @test(sake::guests d3d11slots::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]
+pub(super) fn rs_set_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, raster): (u32, u32)) -> Result<Reply, End> {
+    const API: &str = "ID3D11DeviceContext::RSSetState";
+    let context = ctx.dll().context(API, this)?;
+    let new = chosen(ctx.dll(), API, raster, Class::Raster)?;
+    attach(ctx, context, Slot::Raster, new)?;
+    Ok(Reply::Return(0))
+}
+
+/// ID3D11DeviceContext::RSGetState。
+///
+/// # 契約
+/// - 拒む: 文脈でないか、書けない出力先なら `End`
+/// - 後: 塗り方の状態 (参照を一つ増やす) か NULL を書く @test(sake::guests d3d11slots::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]
+pub(super) fn rs_get_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)) -> Result<Reply, End> {
+    const API: &str = "ID3D11DeviceContext::RSGetState";
+    let context = ctx.dll().context(API, this)?;
+    hand(ctx, API, context, Slot::Raster, out)?;
     Ok(Reply::Return(0))
 }

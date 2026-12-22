@@ -149,7 +149,7 @@ pub(super) fn wave_file(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, name: &str)
         PathError::Guest(_) => unsupported(api, WinmmCase::BrokenWaveFile),
         PathError::Unsupported(case) => unsupported(api, case),
     };
-    let full = fullpath::full_units(&units, current).map_err(|case| unsupported(api, case))?.ok_or(unsupported(api, WinmmCase::BrokenWaveFile))?;
+    let full = fullpath::full_units(&units, current).ok_or(unsupported(api, WinmmCase::BrokenWaveFile))?;
     let resolved = path::resolve_wide(&Wide::new(units), current).map_err(refused)?;
     let full = Wtf8::from_units(&full.bytes).as_str().map(str::to_owned).ok_or(unsupported(api, WinmmCase::LoneSurrogateCommand))?;
     Ok((resolved, full))
