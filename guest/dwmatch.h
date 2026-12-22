@@ -43,7 +43,7 @@ static void match(DWORD number, void *family, DWORD weight, DWORD stretch, DWORD
     flush();
 }
 
-static void name_of(void *family) {
+static inline void name_of(void *family) {
     void *strings = NULL;
     SLOT(family, 6, OUTFN)(family, &strings);
     add_strings(strings);
