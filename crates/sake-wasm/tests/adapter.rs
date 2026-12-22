@@ -96,8 +96,9 @@ use sake_guestmem::backing::Stamp;
             None
         }
 
-        fn missed(&mut self, _: u32, _: bool) {
+        fn missed(&mut self, _: u32, _: bool) -> sake_guestmem::backing::Filled {
             // 表が無いので載せる所が無い。
+            sake_guestmem::backing::Filled::Any
         }
 
         /// 表が無いので、どの頁も速い経路で書かれない。

@@ -8,6 +8,7 @@ use super::table::Table;
 use super::{Backings, Memory, MemoryBroken, PAGE, PAGE_LAST, Transfer};
 use crate::guest::len64;
 use sake_cpu::exec;
+use sake_guestmem::backing::Filled;
 
 /// 速い経路の表が一つのアクセスで引く頁の数の上限 (それより長い範囲は基準の経路でたどる)。
 const TABLE_PAGES: usize = 2;
@@ -41,17 +42,17 @@ impl Memory<'_> {
     /// 篩型で絞らない: どのアドレスでも呼べる (載せられない頁は遅い経路のまま)。
     ///
     /// # 契約
-    /// - 後: 表を (無ければ作って) 引き、そのアドレスの頁を載せられれば載せる (載せられなければ遅い経路のまま)
+    /// - 後: 表を (無ければ作って) 引き、そのアドレスの頁を載せられれば載せる (載せられなければ遅い経路のまま)。答えは Table::fill と同じで、表が無ければ Any
     /// - 変える: self.backings
-    #[flux_rs::sig(fn(&mut Self, addr: u64, access: Access))]
-    pub(super) fn fill_table(&mut self, addr: u64, access: Access) {
+    #[flux_rs::sig(fn(&mut Self, addr: u64, access: Access) -> Filled)]
+    pub(super) fn fill_table(&mut self, addr: u64, access: Access) -> Filled {
         let Backings { tlbs, layout, code, .. } = &mut *self.backings;
-        if tlbs.make(self.process) && let Some(tlb) = tlbs.table(self.process) {
-            // 載せられない (遅い経路のままの) 頁も、アクセスそのものは遅い経路で済んでいる。
-            tlb.fill(self.kernel, layout, code, kome::GuestAddr::new(addr), access).ok();
+        if !tlbs.make(self.process) {
+            return Filled::Any;
         }
+        let Some(tlb) = tlbs.table(self.process) else { return Filled::Any };
+        tlb.fill(self.kernel, layout, code, kome::GuestAddr::new(addr), access)
     }
-
 
     /// 速い経路の表 (翻訳したコードと同じ表) で、`addr` から `len` バイトの全ての頁が `access` で当たれば、
     /// 頁ごとに `transfer` を行って真。一つでも当たらなければ何もせずに偽 (呼ぶ側が基準の経路でたどる)。
