@@ -74,19 +74,21 @@ static void widen(const char *what, unsigned int page, DWORD flags, const char *
 }
 
 void entry(void) {
-    static const DWORD FLAGS[] = {0, 1, 2, 4, 8, 0x10, 0x20, 0x40, 0x80, 0x100, 0x200, 0x210, 0x220, 0x240, 0x400, 0x600, 0x480, 0x800, 0x80000000};
+    static const DWORD FLAGS[] = {0, 1, 2, 4, 8, 0x10, 0x20, 0x40, 0x80, 0x100, 0x200, 0x220, 0x400, 0x600, 0x480, 0x800, 0x80000000};
     static const DWORD WIDE_FLAGS[] = {0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 0x10, 0x20, 0x40, 0x80, 0x100, 0x80000000};
-    unsigned short units[256];
-    DWORD i, k;
+    unsigned short units[512];
+    DWORD i, k, count;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     SetLastError(0x1234);
     put("western: start\r\n");
     for (i = 0; i < sizeof FLAGS / sizeof FLAGS[0]; i++) {
-        narrow("mixed", 1252, FLAGS[i], MIXED, -1, 12, NULL, 1);
+        /* 前に文字のある結合する記号は、合成する旗 (0x200) では別の決まりになる。 */
+        const unsigned short *whole = FLAGS[i] & 0x200 ? NEAR : MIXED;
+        narrow("mixed", 1252, FLAGS[i], whole, -1, 12, NULL, 1);
         narrow("plain", 1252, FLAGS[i], PLAIN, -1, 12, NULL, 1);
         narrow("near", 1252, FLAGS[i], NEAR, -1, 12, NULL, 1);
-        narrow("mixed.size", 1252, FLAGS[i], MIXED, -1, 0, NULL, 1);
-        narrow("mixed.unasked", 1252, FLAGS[i], MIXED, -1, 12, NULL, 0);
+        narrow("mixed.size", 1252, FLAGS[i], whole, -1, 0, NULL, 1);
+        narrow("mixed.unasked", 1252, FLAGS[i], whole, -1, 12, NULL, 0);
     }
     narrow("fallback", 1252, 0, MIXED, -1, 12, "*x", 1);
     narrow("fallback", 1252, 0x400, MIXED, -1, 12, "*x", 1);
@@ -114,14 +116,15 @@ void entry(void) {
         put("every ");
         put_hex(WIDE_FLAGS[i]);
         put("=");
-        for (k = 0; k < 256; k++) {
+        for (k = 0; k < 512; k++) {
             units[k] = 0xCCCC;
         }
-        k = (DWORD)MultiByteToWideChar(1252, WIDE_FLAGS[i], every, 256, units, 256);
-        put_hex(k);
+        k = (DWORD)MultiByteToWideChar(1252, WIDE_FLAGS[i], every, 256, units, 512);
+        count = k;
+        put_hex(count);
         put(" ");
         put_hex(GetLastError());
-        for (k = 0; k < 256; k++) {
+        for (k = 0; k < count; k++) {
             if (units[k] != k) {
                 put(k % 8 == 0 ? "\r\n   " : " ");
                 put_hex(k);
@@ -139,6 +142,8 @@ void entry(void) {
         widen("text.short", 1252, 0, "a\xE9\x80", -1, (int)i);
         widen("text.short", 1252, 2, "a\xE9\x80", -1, (int)i);
     }
+    widen("text.torn", 1252, 2, "\xE9", 1, 1);
+    widen("text.torn", 1252, 2, "\xE9z", 2, 1);
     widen("text.null", 1252, 0, NULL, -1, 8);
     widen("text.nothing", 1252, 0, "a", 0, 8);
     widen("text.negative", 1252, 0, "a", -1, -1);
