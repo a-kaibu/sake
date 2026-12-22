@@ -235,10 +235,30 @@ impl Reg {
 /// XMM レジスタの番号 (0 から 15)。
 #[flux_rs::refined_by(n: int)]
 #[flux_rs::invariant(0 <= n && n < 16)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct XmmReg(#[flux_rs::field({u8[n] | n < 16})] u8);
 
 impl XmmReg {
+    /// 番号の順の 16 個。
+    pub const ALL: [XmmReg; 16] = [
+        XmmReg(0),
+        XmmReg(1),
+        XmmReg(2),
+        XmmReg(3),
+        XmmReg(4),
+        XmmReg(5),
+        XmmReg(6),
+        XmmReg(7),
+        XmmReg(8),
+        XmmReg(9),
+        XmmReg(10),
+        XmmReg(11),
+        XmmReg(12),
+        XmmReg(13),
+        XmmReg(14),
+        XmmReg(15),
+    ];
+
     /// 番号の下 4 ビットのレジスタ。
     ///
     /// # 契約
@@ -247,6 +267,16 @@ impl XmmReg {
     #[flux_rs::spec(fn(bits: u8) -> XmmReg[bits % 16])]
     pub const fn from_bits(bits: u8) -> XmmReg {
         XmmReg(bits % 16)
+    }
+
+    /// 番号 (0 から 15)。
+    ///
+    /// # 契約
+    /// - 後: 番号 @flux @test(registers_follow_their_encoding)
+    #[must_use]
+    #[flux_rs::spec(fn(XmmReg[@n]) -> u8[n])]
+    pub const fn number(self) -> u8 {
+        self.0
     }
 
     /// 番号の下の 3 ビット (REX の無い番号)。
@@ -615,6 +645,7 @@ mod tests {
         for bits in 0u8..16 {
             assert_eq!(XmmReg::from_bits(bits + 16), XmmReg::from_bits(bits));
             assert_eq!(cpu.xmm(XmmReg::from_bits(bits)), 0);
+            assert_eq!((XmmReg::ALL[usize::from(bits)], XmmReg::from_bits(bits).number()), (XmmReg::from_bits(bits), bits));
             cpu.set_xmm(XmmReg::from_bits(bits), u128::from(bits) << 100 | 7);
         }
         for bits in 0u8..16 {

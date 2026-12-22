@@ -24,6 +24,13 @@ const KNOWN_DLLS: [&str; 34] = [
 /// ある DLL のファイルの名前 (小文字、一行に一つ、バイト順、2364 個)。docs/measured/kernel32.md の「実在する DLL の一覧」。
 const SYSTEM_DLLS: &str = include_str!("system_dlls.txt");
 
+/// 同じ所にある、拡張子が .dll でない読み込めるファイル ([`LISTED_EXTENSIONS`] の .dll の他) の名前 (小文字、一行に一つ、
+/// バイト順、53 個)。docs/measured/kernel32.md の「実在する DLL の一覧」。
+const SYSTEM_MODULES: &str = include_str!("system_modules.txt");
+
+/// 一覧 ([`SYSTEM_DLLS`] と [`SYSTEM_MODULES`]) を測った拡張子。他の拡張子の名前は、無いことを一覧から言えない。
+const LISTED_EXTENSIONS: [&str; 8] = ["dll", "ax", "acm", "cpl", "drv", "ocx", "tsp", "ime"];
+
 /// 名前の DLL が Windows 実機のシステムのディレクトリに無いことの証。[`Windows::absent_dll`] だけが作り、
 /// LoadLibrary の ERROR_MOD_NOT_FOUND はこれを受け取る関数だけが返す (実在する DLL を「無い」と答えない)。
 #[derive(Debug)]
@@ -204,10 +211,11 @@ impl Windows {
     /// 名前 (小文字、拡張子つき) の DLL が Windows 実機のシステムのディレクトリに無いなら、その証。
     ///
     /// # 契約
-    /// - 拒む: [`SYSTEM_DLLS`] の行にある名前 (Windows では読める DLL) は `None`
-    /// - 後: 行に無い名前だけ証を返す @test(system_dlls_are_the_measured_sorted_names)
+    /// - 拒む: [`SYSTEM_DLLS`] か [`SYSTEM_MODULES`] の行にある名前 (Windows では読める DLL) と、一覧を測っていない拡張子の名前は `None`
+    /// - 後: 拡張子が無いか [`LISTED_EXTENSIONS`] で、どちらの行にも無い名前だけ証を返す @test(system_dlls_are_the_measured_sorted_names) @test(system_modules_cover_the_measured_extensions)
     pub(in crate::win) fn absent_dll(name: &str) -> Option<AbsentDll> {
-        (!SYSTEM_DLLS.lines().any(|line| line == name)).then_some(AbsentDll(()))
+        let listed = name.rsplit_once('.').is_none_or(|(_, extension)| LISTED_EXTENSIONS.contains(&extension));
+        (listed && !SYSTEM_DLLS.lines().chain(SYSTEM_MODULES.lines()).any(|line| line == name)).then_some(AbsentDll(()))
     }
 
     /// # 契約
@@ -607,7 +615,7 @@ impl crate::win::Core {
 
 #[cfg(test)]
 mod tests {
-    use super::{containing_image, SYSTEM_DLLS};
+    use super::{containing_image, LISTED_EXTENSIONS, SYSTEM_DLLS, SYSTEM_MODULES};
 
     /// 808 で測った一覧 (PowerShell が名前を改行でつないだ ASCII の SHA-256 と数) をそのまま持ち、バイト順で一つずつ並ぶ。
     #[test]
@@ -627,6 +635,25 @@ mod tests {
         assert!(names.iter().all(|name| name.as_bytes().ends_with(b".dll") && !name.bytes().any(|byte| byte.is_ascii_uppercase())));
         for (name, absent) in [("riched32.dll", false), ("riched20.dll", false), ("msftedit.dll", false), ("kernel32.dll", false), ("sake_no_such_library.dll", true), ("riched32", true)] {
             assert_eq!(crate::win::Windows::absent_dll(name).is_some(), absent, "{name}");
+        }
+    }
+
+    /// .dll でないシステムのファイルの一覧も測ったまま。ksproxy.ax を「無い」と答えず、一覧の無い拡張子も「無い」と答えない。
+    #[test]
+    fn system_modules_cover_the_measured_extensions() {
+        let names: Vec<&str> = SYSTEM_MODULES.lines().collect();
+        assert_eq!(names.len(), 53);
+        assert!(names.windows(2).all(|pair| pair[0] < pair[1]), "バイト順で重ならない");
+        for name in &names {
+            let extension = name.rsplit_once('.').map(|(_, extension)| extension);
+            assert!(extension.is_some_and(|extension| extension != "dll" && LISTED_EXTENSIONS.contains(&extension)), "{name}");
+            assert!(crate::win::Windows::absent_dll(name).is_none(), "{name}");
+        }
+        for extension in LISTED_EXTENSIONS {
+            assert!(crate::win::Windows::absent_dll(&format!("sake_no_such_library.{extension}")).is_some(), "{extension}");
+        }
+        for extension in ["exe", "xyz"] {
+            assert!(crate::win::Windows::absent_dll(&format!("sake_no_such_library.{extension}")).is_none(), "{extension}");
         }
     }
 

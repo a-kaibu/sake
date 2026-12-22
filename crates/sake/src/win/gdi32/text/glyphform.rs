@@ -398,7 +398,7 @@ pub(super) fn answered(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, code: u32,
         return Err(unsupported(api, Gdi32Case::UnmeasuredSystemFont));
     }
     let Some((face, logical)) = sysfont_of(ctx.dll(), dc) else {
-        default_font(ctx, api, dc)?;
+        default_font(ctx.dll(), api, dc)?;
         return Ok(Reply::Return(GDI_ERROR));
     };
     let (form, advance) = drawn(ctx.dll(), face, logical, code, shade).map_err(|error| system_error(api, error))?;

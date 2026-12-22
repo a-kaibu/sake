@@ -1,4 +1,4 @@
-# comctl32 の測った規則
+# comctl32 の実機の測定
 
 ## ImageList_Read (guest/imagelist.golden、CI の Windows と 808、2026-12-21、体験版 9ecf)
 
@@ -8,3 +8,29 @@
 - 帯は横に 4 枚ずつ並ぶ。印 0x10FF の色の帯は画面と互換のビットマップ (GetObjectA で 32 ビット)、マスクは白黒のビットマップになる。
 - ImageList_GetImageInfo は IMAGEINFO の Unused1・Unused2 に触れない。番号が数の外なら何も書かずに FALSE。
 - NULL の並び: ImageList_GetIconSize・ImageList_Destroy は FALSE、ImageList_GetImageCount・ImageList_GetBkColor は 0 で、最後のエラーは変えない。
+
+## 作る間の平らなスクロールバー (guest/qliebars・qlieform.golden、808、2026-12-22、体験版 b502)
+
+- WM_NCCREATE の間に FlatSB_SetScrollInfo を呼ぶフォームでも、答えと GetScrollInfo の値は作った後と同じ。題名の欄のアイコンの尋ね (WM_GETICON) もその中で済み、後の列ではもう尋ねない。
+- FlatSB_GetScrollPos は user32 の GetScrollPos と同じ。
+
+## 平らなスクロールバー (guest/flatsb.golden、808、2026-12-21、体験版 b502)
+
+コモンコントロール版 6 の manifest を持つ実行ファイルで、隠れた太い枠のフォーム (様式 0x06CA0000) に対して。
+
+- InitializeFlatSB は 1 を返す (NULL のウィンドウでも、二度目でも)。最後のエラーも様式も変えず、メッセージも送らない。
+- FlatSB_SetScrollProp は InitializeFlatSB の前も後も、どの番号でも 0。最後のエラーを変えない。
+- FlatSB_SetScrollInfo (fMask 0x17、最小と最大 0) は user32 の SetScrollInfo と同じ答えになる: 0 を返し、様式も客領域も変えない。
+  - スクロールバーの情報の無いウィンドウでは、縦なら情報を作って最後のエラーを 0 にする。GetScrollInfo はその棒に範囲 0..0・ページ 1 (渡したページが 0 なら 0)、もう一方に既定の範囲 0..100・ページ 0 を答える。
+  - 情報が在るときに、もう一方の棒へ同じ空の範囲を置くと、情報ごと無くなり最後のエラーは ERROR_NO_SCROLLBARS (0x5A7)。同じ棒へもう一度なら残って 0。
+- 初めの FlatSB_SetScrollInfo は WM_GETICON (2・0・1) を一度だけ送る (題名の欄のアイコンの一度の尋ね)。
+- 版 6 の comctl32 は 5.82 に無い TaskDialogIndirect なども export する。sake は 5.82 の一覧だけを持つので、版 6 を求める実行ファイルが一覧に無い名前を尋ねたら、無いとは答えずに止める。
+
+## 引き継いだタブ (guest/qlieconf.golden、808、2026-12-22、体験版 b502)
+
+comctl32 5.82 の SysTabControl32 を引き継いだ、隠れた親の中のウィンドウに対して。
+
+- WM_CREATE は、親へ WM_NOTIFYFORMAT (NF_QUERY) と WM_QUERYUISTATE、自分へ同じ様式の WM_STYLECHANGING と WM_STYLECHANGED を送って 0。最後のエラーは WM_QUERYUISTATE の前に 0、WM_STYLECHANGED の前に ERROR_INVALID_HANDLE、終わりに 0。
+- 最初に足した見出しが選ばれる。TCM_SETCURSEL は前の選びを返し、範囲の外なら -1 で選びを変えない。
+- TCM_GETITEM は、文字を渡した長さに切って終わりの 0 を足し、状態の欄を 0 にする。
+- TCM_ADJUSTRECT は、左右と下を 4、上を tmHeight + 9 だけ縮める。

@@ -6,7 +6,7 @@ use sake_guestmem::backing::{Backing, Fast, FastTable, Filled, Generation, MapId
 use sake_guestmem::region::{BlockRegion, Region};
 use sake_guestmem::tlb::TLB_SLOTS;
 use sake_guestmem::{PAGE_BITS, WidePage};
-use sake_harness::x64::CODE;
+use sake_harness::wide::CODE;
 use sake_isa::{Access, Addr64, Bus, Cause, MemFault};
 use sake_wasmi::WasmiRegion;
 

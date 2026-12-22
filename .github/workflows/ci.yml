@@ -59,7 +59,6 @@ jobs:
       - name: 変更の起点
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE: ${{ github.event.before }}
         run: scripts/ci/check-base.sh
       - name: どの試験と証明がどの関数を通るかの表 (毎朝の run が作る)
@@ -95,15 +94,12 @@ jobs:
       - name: 変更の起点
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE: ${{ github.event.before }}
         run: scripts/ci/check-base.sh
       - name: 検査の選び方と、途中結果の引き継ぎの自己試験
         run: python3 -B scripts/ci/test_affected.py && python3 -B scripts/ci/test_build_cache.py
       - name: 新規 API・契約変更の Kani 登録と既存の検査の維持
-        env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD^' }}
-        run: python3 -B scripts/ci/api_evidence.py --base "$BASE"
+        run: python3 -B scripts/ci/api_evidence.py --base "${CHECK_BASE:-HEAD^}"
       - name: 変異試験の台帳と守る関数の書き方
         run: python3 -B scripts/ci/mutants.py check
       - name: 台帳の並び (名前の順) と、項目ごとの合流の自己試験
@@ -155,7 +151,6 @@ jobs:
       - name: 変更の起点
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE: ${{ github.event.before }}
         run: scripts/ci/check-base.sh
       - run: rustup show active-toolchain || rustup toolchain install
@@ -206,7 +201,6 @@ jobs:
       - name: 変更の起点
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE: ${{ github.event.before }}
         run: scripts/ci/check-base.sh
       - run: rustup show active-toolchain || rustup toolchain install
@@ -277,14 +271,6 @@ jobs:
         run: node --version && rustup target add wasm32-unknown-unknown
       - name: Cachegrind (数のゲートのホストの CPU の命令の数)
         run: scripts/ci/apt.sh valgrind valgrind
-      - name: 変更前のコミット
-        id: base
-        run: echo "sha=$(scripts/ci/bench-base.sh)" >> "$GITHUB_OUTPUT"
-      - name: 変更前の成果物 (prepare.yml が main のコミットごとに作る sake_node.wasm と sake)
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: ~/.cache/sake-bench-built
-          key: sake-bench-built-${{ steps.base.outputs.sha }}
       - name: bench
         env:
           GH_TOKEN: ${{ github.token }}
@@ -419,7 +405,6 @@ jobs:
       - name: 変更の起点
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE: ${{ github.event.before }}
         run: scripts/ci/check-base.sh
       - name: 照合の自己試験
@@ -458,7 +443,6 @@ jobs:
       - name: 変更の起点
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE: ${{ github.event.before }}
         run: scripts/ci/check-base.sh
       - run: rustup show active-toolchain || rustup toolchain install
@@ -501,7 +485,6 @@ jobs:
       - name: 変更の起点
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE: ${{ github.event.before }}
         run: scripts/ci/check-base.sh
       # Windows の C: はネットワーク越しの遅いディスク、D: は VM 直結の速いディスク (作業領域と RUNNER_TEMP は D:)。
