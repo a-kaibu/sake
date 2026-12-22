@@ -1140,6 +1140,14 @@ sake-win16 selector::tests::a_full_table_refuses
 sake-win16 selector::tests::blocks_take_the_first_run_that_fits
 sake-win16 selector::tests::releasing_frees_one_block
 sake-win16 selector::tests::replacing_keeps_the_first_selector
+sake-win64::types tests::a_missing_name_is_not_found
+sake-win64::types tests::a_window_class_changes_width
+sake-win64::types tests::every_row_is_read
+sake-win64::types tests::known_functions_are_read
+sake-win64::types tests::narrowing_and_widening_give_back_the_structure
+sake-win64::types tests::narrowing_and_widening_give_back_the_value
+sake-win64::types tests::sizes_follow_the_width
+sake-win64::types tests::what_does_not_fit_is_named
 sake-win64::unwind executed::every_point_of_a_function_unwinds_to_its_caller
 sake-win64::unwind made::a_function_may_point_to_another
 sake-win64::unwind made::a_leaf_returns_to_the_top_of_the_stack
