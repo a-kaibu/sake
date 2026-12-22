@@ -80,9 +80,7 @@ impl Tables<'static> {
 fn curved<F: Fn(u64) -> u64>(curve: F, value: u16) -> u64 {
     let value = u64::from(value);
     let place = value.wrapping_sub(value >> 8);
-    let (at, part) = (place >> 8, place & 0xff);
-    let next = if at < 255 { curve(at.wrapping_add(1)) } else { 0 };
-    curve(at).wrapping_mul(256_u64.wrapping_sub(part)).wrapping_add(next.wrapping_mul(part)) >> 8
+    between(&curve, place >> 8, place & 0xff, 255)
 }
 
 /// 格子の中の点。
@@ -177,7 +175,7 @@ fn settled<F: Fn(u64) -> u64>(total: u64, steps: F) -> u64 {
 /// 曲線の `at` 段と次の段の間の、256 分の `part` の所の値。
 ///
 /// # 契約
-/// - 後: `last` 段からは曲線の終わりの値、手前は二つの段の間 @test(inks_match_the_measured_colors)
+/// - 後: `last` 段からは曲線の終わりの値、手前は二つの段の間 @kani(curves_stay_between_their_steps) @test(inks_match_the_measured_colors)
 ///
 /// 篩型で絞らない: 段はどの値でも (曲線の端で止める)
 #[flux_rs::spec(fn(&F, u64, u64, u64) -> u64)]
@@ -185,7 +183,9 @@ fn between<F: Fn(u64) -> u64>(curve: &F, at: u64, part: u64, last: u64) -> u64 {
     if at >= last {
         return curve(last);
     }
-    curve(at).wrapping_mul(256_u64.wrapping_sub(part)).wrapping_add(curve(at.wrapping_add(1)).wrapping_mul(part)) >> 8
+    let (here, next) = (curve(at), curve(at.wrapping_add(1)));
+    // 段が下がれば差は 2^64 を法とする負の数。和はどちらでも here と next の 256 倍の間にある。
+    (here << 8).wrapping_add(next.wrapping_sub(here).wrapping_mul(part)) >> 8
 }
 
 /// 三つの値を行列に掛け、入り口と出口の曲線を通す。

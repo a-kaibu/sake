@@ -114,7 +114,8 @@ fn wic_cache_options() {
     let option: u32 = kani::any();
     let low = option << 4 >> 4;
     let expected = match low {
-        1 | 2 => Ok(()),
+        1 => Ok(false),
+        2 => Ok(true),
         0 => Err(Refusal::InvalidArgument),
         _ => Err(Refusal::OutOfMemory),
     };
