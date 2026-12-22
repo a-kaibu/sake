@@ -71,9 +71,9 @@ fn guarded_beside_whole(node: &ExprMatch) -> bool {
     if !matches!(&*node.expr, Expr::Field(_)) {
         return false;
     }
-    let whole = |arm: &Arm| match &arm.pat {
-        Pat::Or(cases) => arm.guard.is_none() && cases.cases.iter().any(parts_some),
-        _ => false,
+    let whole = |arm: &Arm| {
+        let Pat::Or(cases) = &arm.pat else { return false };
+        arm.guard.is_none() && cases.cases.iter().any(parts_some)
     };
     let own_field = |arm: &Arm| {
         let (Some((_, condition)), Pat::TupleStruct(pat)) = (&arm.guard, &arm.pat) else { return false };
