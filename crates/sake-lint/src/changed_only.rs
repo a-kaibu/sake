@@ -19,9 +19,12 @@
 //! - 毎朝の run (nightly.yml) は ci.yml を全件で走らせ、試験と証明の表を作り直し、どれが落ちても Issue にする。変異試験は
 //!   その後に、枠の半分より少ない数ずつ走らせる (同時に全てを出すと、PR の検査と表が何十分も待つ)。
 //! - Flux は、変えていないソースの篩型を信じて (`-Finclude-trusted`) 使う。外すだけでは、変えたソースが他の crate の項目を使うと
-//!   誤りになる。build.rs が作る表の static は信じるとしても検査するので (75 秒)、表を作るソースを変えたときと毎朝だけ集まりに入れる。
-//! - Flux の道具は、main の run のジョブ flux-tool が、キャッシュに無いときだけ作って残す。main の push は flux を走らせないので、flux が
-//!   残す形では、消された後の全ての PR が毎朝の run までソースから作っていた (約 3 分半)。
+//!   誤りになる。build.rs が作る表の static は信じるとしても検査するので (75〜130 秒)、作るソースを変えた表だけを集まりに入れる
+//!   (毎朝は全て。2026-12-22、ゲストの一覧を作る sake-testkit の build.rs を変えただけの PR が、sake の書体の表まで検査していた)。
+//!   `-Finclude` が一つも無いと全てを検査するので、検査するソースの無い run にも集まりを一つ渡す。
+//! - main の run のジョブ flux-main が、Flux の道具 (キャッシュに無いときだけ作る。約 3 分半) と検査の途中結果を残し、PR の flux は両方を
+//!   引き継いで変えた crate だけを検査し直す (2026-12-22、依存と kome の検査を毎回一から 50 秒やり直していた)。main の push が flux を
+//!   走らせず、PR が残していたときは、残したものが他の PR から見えなかった。
 //! - 性能のゲートと体験版は、その基準・台本・測る仕掛けを変えた PR と毎朝だけ走らせる (こた 2026-12-22「もっと！ドラスティックに」。
 //!   どちらも 6〜9 分かかり、製品を変えた全ての PR で走らせていた)。
 //! - Windows の sake の実ホストは、main の run が動かさないときも作って途中結果に残す (手元の Linux で、一から 94 秒が変えた所だけの 8 秒になる)。
@@ -87,8 +90,8 @@ const SEEN: &str = "    seen = {path: now if path in moved else before[path][0] 
 const ANSWER: &str = "          python3 -B scripts/ci/affected.py jobs \"$CHECK_BASE\" > jobs.txt\n";
 /// Flux が、変えていないソースの篩型を信じる旗。
 const TRUSTED: &str = "[f\"-Finclude-trusted=glob:{path}\" for path in trusted]";
-/// build.rs の作る表は、作るソースを変えたときだけ検査する。
-const TABLES: &str = "    tables = [\"target/**\"] if any(GENERATOR.match(path) for path in files) else []\n";
+/// build.rs の作る表は、作るソースを変えたものだけを検査する。検査するソースが無くても集まりを一つ渡す。
+const TABLES: &str = "    tables = [f\"target/**/{name}\" for name in sorted(generated(change))]\n    return [f\"-Finclude=glob:{path}\" for path in [*files, *tables] or [\"target/none\"]] + ";
 const TRUSTED_SOURCES: &str = "    trusted = [*rest(change.root / \"crates\")]\n";
 /// Flux の道具のキャッシュの鍵。
 const TOOL_KEY: &str = "          key: ${{ steps.tool.outputs.key }}\n";
@@ -212,14 +215,17 @@ pub fn changed_only(repo: &Repo, report: &mut Report) {
     }
     let make = "      - if: steps.kept.outputs.cache-hit != 'true'\n        run: scripts/ci/flux-tool.sh\n";
     let keep = "      - if: steps.kept.outputs.cache-hit != 'true'\n        uses: actions/cache/save@";
-    if !in_order(job(ci, "flux-tool"), &["github.ref == 'refs/heads/main'\n", "uses: actions/cache/restore@", TOOL_KEY, "          lookup-only: true\n", make, keep, TOOL_KEY]) {
-        report.add(CI, 1, "main の run の flux-tool が、キャッシュに無い Flux を作って残していない (PR の flux が毎回ソースから作る)");
+    let tool = ["uses: actions/cache/restore@", TOOL_KEY];
+    let restore = ["        if: env.CHECK_BASE != ''\n        uses: actions/cache/restore@", "          restore-keys: target-flux-\n", " -B scripts/ci/build_cache.py fresh\n", "run: scripts/ci/flux.sh\n"];
+    let main: Vec<&str> = [&["github.ref == 'refs/heads/main'\n", "run: scripts/ci/check-base.sh\n"], &tool[..], &[make, keep, TOOL_KEY], &restore, &[TRIMMED, SAVED, "          key: target-flux-${{ github.run_id }}\n"]].concat();
+    if !in_order(job(ci, "flux-main"), &main) {
+        report.add(CI, 1, "main の run の flux-main が、無い Flux の道具を作って残し、検査の途中結果を引き継いで残していない (PR の flux が毎回一から作る)");
     }
-    if !in_order(job(ci, "flux"), &["uses: actions/cache/restore@", TOOL_KEY, "run: scripts/ci/flux.sh\n"]) {
-        report.add(CI, 1, "flux が、flux-tool の残した Flux を戻していない (毎回ソースから作る)");
+    if !in_order(job(ci, "flux"), &[&tool[..], &restore].concat()) {
+        report.add(CI, 1, "flux が、flux-main の残した Flux の道具と検査の途中結果を引き継いでいない (毎回一から作る)");
     }
     if !in_order(repo.text(FLUX_SH), &[TOOL_PATH, TOOL_BIN, "\nRUSTFLAGS=\"-L $lib\" cargo flux "]) {
-        report.add(FLUX_SH, 1, "cargo flux を、flux-tool の残した ~/.flux の中から見つけない (~/.cargo/bin の写しはキャッシュに無く、PR の flux が全て落ちる)");
+        report.add(FLUX_SH, 1, "cargo flux を、flux-main の残した ~/.flux の中から見つけない (~/.cargo/bin の写しはキャッシュに無く、PR の flux が全て落ちる)");
     }
     if !repo.text(WINDOWS_SH).contains(HOSTED) {
         report.add(WINDOWS_SH, 1, "main の run が sake の実ホストの途中結果を残さないか、crate の中の LTO をする (実ホストを変えた PR が 3〜6 分かけて一から作る)");
@@ -271,8 +277,11 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.edit(AFFECTED, |text| text.replace("        \"kani\": ", "        \"proofs\": ")),
         |repo| repo.edit(AFFECTED, |text| text.replace(&format!(" + {TRUSTED}"), "")),
         |repo| repo.edit(AFFECTED, |text| text.replace(TRUSTED_SOURCES, "    trusted = [*rest(change.root / \"crates\"), \"target/**\"]\n")),
-        |repo| repo.edit(AFFECTED, |text| text.replace(TABLES, "    tables = [\"target/**\"]\n")),
-        |repo| in_job(repo, "flux-tool", "uses: actions/cache/save@", "uses: actions/cache/restore@"),
+        |repo| repo.edit(AFFECTED, |text| text.replace("sorted(generated(change))", "[\"**\"]")),
+        |repo| repo.edit(AFFECTED, |text| text.replace(" or [\"target/none\"]", "")),
+        |repo| in_job(repo, "flux-main", "uses: actions/cache/save@", "uses: actions/cache/restore@"),
+        |repo| in_job(repo, "flux-main", SAVED, "if: false\n        uses: actions/cache/save@"),
+        |repo| in_job(repo, "flux", "          restore-keys: target-flux-\n", ""),
         |repo| repo.edit(FLUX_SH, |text| text.replace(TOOL_BIN, "\n")),
         |repo| in_job(repo, "flux", TOOL_KEY, "          key: flux-tool\n"),
         |repo| in_job(repo, "test", "run: scripts/ci/check-base.sh", "run: true"),

@@ -469,42 +469,11 @@ jobs:
       - name: kani
         run: python3 -B scripts/ci/kani.py "$CHECK_BASE"
 
-  flux-tool:
-    # Flux をソースから作るのは約 3 分半かかる。消されたキャッシュを次の main の run で作り直し、PR の flux に作らせない。
-    name: flux-tool
+  flux-main:
+    # main の run の篩型の検査。PR の引き継ぐ途中結果と、キャッシュに無ければ Flux の道具 (ソースから作ると約 3 分半) を残す。PR の run の
+    # 残すものは他の PR から見えない。
+    name: flux-main
     if: github.event.action != 'closed' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - id: tool
-        run: scripts/ci/flux-tool.sh key >> "$GITHUB_OUTPUT"
-      - id: kept
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: |
-            ~/.flux
-            ~/.rustup/toolchains/1.*
-            ~/.rustup/toolchains/nightly-*
-          key: ${{ steps.tool.outputs.key }}
-          lookup-only: true
-      - if: steps.kept.outputs.cache-hit != 'true'
-        run: rustup show active-toolchain || rustup toolchain install
-      - if: steps.kept.outputs.cache-hit != 'true'
-        run: scripts/ci/flux-tool.sh
-      - if: steps.kept.outputs.cache-hit != 'true'
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: |
-            ~/.flux
-            ~/.rustup/toolchains/1.*
-            ~/.rustup/toolchains/nightly-*
-          key: ${{ steps.tool.outputs.key }}
-
-  flux:
-    name: flux
-    needs: scope
-    if: github.event.action != 'closed' && needs.scope.outputs.ready == 'true' && needs.scope.outputs.flux == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
@@ -521,7 +490,8 @@ jobs:
         run: scripts/ci/check-base.sh
       - id: tool
         run: scripts/ci/flux-tool.sh key >> "$GITHUB_OUTPUT"
-      - name: Flux (main の run の flux-tool が残す)
+      - id: kept
+        name: Flux
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
@@ -530,12 +500,91 @@ jobs:
             ~/.rustup/toolchains/nightly-*
           key: ${{ steps.tool.outputs.key }}
       - run: rustup show active-toolchain || rustup toolchain install
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: scripts/ci/flux-tool.sh
+      - if: steps.kept.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
-          # 鍵を変えると、ツールチェインのキャッシュを作り直す (wasm32 の標準ライブラリを足したとき)。
-          key: flux-deps
-          cache-on-failure: true
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          path: |
+            ~/.flux
+            ~/.rustup/toolchains/1.*
+            ~/.rustup/toolchains/nightly-*
+          key: ${{ steps.tool.outputs.key }}
+      # 最後の main の run の途中結果から、変えた crate だけを検査し直す (scripts/ci/build_cache.py)。毎朝の run は一から検査する。
+      - name: 検査の途中結果
+        if: env.CHECK_BASE != ''
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            target
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: target-flux-${{ github.run_id }}
+          restore-keys: target-flux-
+      - run: python3 -B scripts/ci/build_cache.py fresh
+      - name: flux
+        # 検査器自身が停止したときにも、検査中の関数名をログに残す。遅い関数も crate ごとに 5 つ残る。
+        env:
+          FLUXFLAGS: -Fcatch-bugs=yes -Ftimings=yes
+        run: scripts/ci/flux.sh
+      - name: 残さない試験の実行ファイルを消す
+        if: "!cancelled() && github.ref == 'refs/heads/main'"
+        run: python3 -B scripts/ci/build_cache.py trim
+      - name: 検査の途中結果を残す (main の run だけ。PR の flux はこれを引き継ぐ)
+        if: "!cancelled() && github.ref == 'refs/heads/main'"
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            target
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: target-flux-${{ github.run_id }}
+
+  flux:
+    # main では flux-main が同じ検査をする。
+    name: flux
+    needs: scope
+    if: github.event.action != 'closed' && github.ref != 'refs/heads/main' && needs.scope.outputs.ready == 'true' && needs.scope.outputs.flux == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
+      - name: 変更の起点
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: scripts/ci/check-base.sh
+      - id: tool
+        run: scripts/ci/flux-tool.sh key >> "$GITHUB_OUTPUT"
+      - name: Flux (main の run の flux-main が残す)
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.flux
+            ~/.rustup/toolchains/1.*
+            ~/.rustup/toolchains/nightly-*
+          key: ${{ steps.tool.outputs.key }}
+      - run: rustup show active-toolchain || rustup toolchain install
+      # 最後の main の run の途中結果から、変えた crate だけを検査し直す (scripts/ci/build_cache.py)。毎朝の run は一から検査する。
+      - name: 検査の途中結果
+        if: env.CHECK_BASE != ''
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            target
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: target-flux-${{ github.run_id }}
+          restore-keys: target-flux-
+      - run: python3 -B scripts/ci/build_cache.py fresh
       - name: flux
         # 検査器自身が停止したときにも、検査中の関数名をログに残す。遅い関数も crate ごとに 5 つ残る。
         env:
