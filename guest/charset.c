@@ -35,7 +35,7 @@ static void ask(const char *name, DWORD key, DWORD *source, DWORD flags) {
     words(" info", info, 9);
 }
 
-/* 知っているロケールを全て引き、一つを一行で書く: 番号、答え、コードページ、csb の二語。知らない番号
+/* 順番 0 と 1 の、0x9F までの言語と 0x1F までの地域のロケールを全て引き、一つを一行で書く: 番号、答え、コードページ、csb の二語。知らない番号
  * (ERROR_INVALID_PARAMETER) は書かない。 */
 static void scan(void) {
     DWORD sort;
@@ -65,7 +65,7 @@ static void scan(void) {
 
 void entry(void) {
     static const DWORD pages[] = {0, 1, 3, 42, 437, 708, 720, 737, 775, 850, 852, 855, 857, 858, 860, 861, 862, 863, 864, 865, 866, 869, 874, 932, 936, 949, 950, 1200, 1250, 1251, 1252, 1253, 1254, 1255, 1256, 1257, 1258, 1361, 10000, 20127, 28591, 65001, 0xFFFF};
-    static const DWORD locales[] = {0, 0x400, 0x409, 0x411, 0x412, 0x404, 0x804, 0x419, 0x41E, 0x41F, 0x42A, 0x439, 0x7F, 0x99999};
+    static const DWORD locales[] = {0, 0x400, 0x409, 0x411, 0x412, 0x404, 0x804, 0x419, 0x41E, 0x41F, 0x42A, 0x439, 0x7F, 0x9F};
     static const DWORD flags[] = {0, 4, 5, 0x2000, 0x1001, 0xFFFFFFFFu};
     DWORD signature[2];
     DWORD i;
