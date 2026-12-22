@@ -53,14 +53,14 @@ pub(super) struct IconsAsked {
 /// ウィンドウ `handle` とプロセスに、題名の欄のアイコンを尋ねた印を付ける。
 ///
 /// # 契約
-/// - 後: 付ける前に印が無かったか。ウィンドウが無ければ印はプロセスにだけ付き、`first_in_window` は偽 @test(sake::guests menuicon::the_default_host_matches_windows)
+/// - 後: 付ける前に印が無かったか。ウィンドウが無いか、題名の欄にアイコンの無い道具のウィンドウ ([`super::frame::tool_window`]) なら印はプロセスにだけ付き、`first_in_window` は偽 @test(sake::guests menuicon::the_default_host_matches_windows) @test(sake::guests vclform::the_default_host_matches_windows)
 /// - 変える: user
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (印を付けるだけ)
 #[flux_rs::spec(fn(&mut User, Hwnd) -> IconsAsked)]
 pub(super) fn ask_icons_once(user: &mut User, handle: Hwnd) -> IconsAsked {
     let first_in_process = !core::mem::replace(&mut user.local.caption_icons_loaded, true);
-    let first_in_window = user.windows.get_mut(&handle).is_some_and(|window| !core::mem::replace(&mut window.caption_icons_asked, true));
+    let first_in_window = user.windows.get_mut(&handle).is_some_and(|window| !super::frame::tool_window(window.style, window.ex_style) && !core::mem::replace(&mut window.caption_icons_asked, true));
     IconsAsked { first_in_process, first_in_window }
 }
 
@@ -136,7 +136,7 @@ pub(super) fn style_changed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u
     let steps = match style_change_answer(wparam, styles, captioned, menu, asked).map_err(|case| crate::win::api::unsupported("DefWindowProcA", case))? {
         StyleAnswer::Nothing => return Ok(Reply::Return(0)),
         StyleAnswer::AskIcons => ask_icons(ctx.dll_mut(), handle),
-        StyleAnswer::InitMenu => vec![super::menu::init_menu(handle)],
+        StyleAnswer::InitMenu => vec![super::menu::init::init_step(handle)],
     };
     seq::run(ctx, at.thread, steps, Done::Value(0))
 }
