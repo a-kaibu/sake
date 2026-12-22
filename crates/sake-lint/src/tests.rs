@@ -107,14 +107,14 @@ contract_groups! {
 fn contract_breakages_are_detected(group: usize) {
     let clean = repo();
     let mut trees = crate::Trees::new();
-    let mut checked = 0_usize;
-    for rule in RULES.iter().filter(|rule| rule.id == CONTRACTS) {
+    let found: Vec<&crate::Rule> = RULES.iter().filter(|rule| rule.id == CONTRACTS).collect();
+    assert_eq!(found.len(), 1, "規則 {CONTRACTS} が一つだけ無い");
+    for rule in found {
+        assert!(group < rule.breaks.len(), "規則 {CONTRACTS} の壊し方が組 {group} に一つも無い");
         for (at, &breakage) in rule.breaks.iter().enumerate().skip(group).step_by(CONTRACT_GROUPS) {
             breakage_is_detected(rule, &clean, at, breakage, &mut trees);
-            checked += 1;
         }
     }
-    assert!(checked > 0, "規則 {CONTRACTS} の壊し方が組 {group} に一つも無い");
 }
 
 /// 別の試験で確かめる、壊し方の多い規則。
