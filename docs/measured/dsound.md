@@ -13,7 +13,7 @@
 
 ## DirectSound (dsound.golden で確定)
 
-- DirectSoundCreate は規定の装置だけ。出力先 NULL は E_INVALIDARG、集約は CLASS_E_NOAGGREGATION。二度作ると別オブジェクト
+- DirectSoundCreate の出力先 NULL は E_INVALIDARG、集約は CLASS_E_NOAGGREGATION。二度作ると別オブジェクト
 - QueryInterface は本体の IID なら同じポインタ、IUnknown は本体とは別の facade。DirectSound8・Notify・バッファ IID などは E_NOINTERFACE
 - 協調レベルは窓 NULL と 1-4 の外が E_INVALIDARG。1-4 は据え直せる。GetCaps は size 0x60・flags 0xf1f・100 から 200000
 - CreateSoundBuffer: 一次は PRIMARY のみ・bytes 0・形式 NULL。二次は PCM 形式と 0 でない大きさが要る。制御フラグは通り、協調レベルを据えなくても作れる
@@ -53,6 +53,12 @@
 - 一次バッファの作ったときの形式は 22050 Hz・2 チャンネル・8 ビット (avg 0xac44、align 2)。SetFormat の後は据えた形式。GetCaps は flags 9 (PRIMARY|LOCSOFTWARE)、大きさは形式に依らず 0x8000。
 - 二次バッファ (0x14 でも 0x24 でも) は IID_IDirectSoundBuffer8 を同じポインタで返す。
 
+## ウィンドウへ知らせるミキサー (winmm、guest/dxsound.golden、CI の Windows、体験版 4907)
+
+- mixerOpen は CALLBACK_WINDOW のウィンドウを受け、線・制御・値を問うだけなら MM_MIXM_LINE_CHANGE・MM_MIXM_CONTROL_CHANGE は届かない。
+  音量を変えると、値が同じでも線 1 から 6 の知らせが何周も届き、数と順は音の装置の側の都合で変わる (sake は知らせるミキサーの値の変更を止める)
+- mixerGetControlDetailsA は MIXER_OBJECTF_HMIXER を付けても付けなくても同じ値を返す
+
 ## 一次バッファと協調レベル (guest/dsprimary.golden、808、2026-12-21、体験版 a3fd)
 
 - SetFormat は、協調レベルを据えていないか 1 なら DSERR_PRIOLEVELNEEDED (0x88780046)、2 と 3 なら DS_OK。
@@ -71,3 +77,10 @@
   出力先に触れない。
 - 出力先 NULL (E_INVALIDARG)、集約 (CLASS_E_NOAGGREGATION)、GUID の順に確かめ、前の二つは最後のエラーを変えない。
 - 使える装置の Initialize は GUID を見ずに DSERR_ALREADYINITIALIZED。DSERR_NODRIVER になった装置は、正しい GUID でやり直せる。
+
+## 装置の GUID・一次バッファの旗 (guest/dsdesc.golden、体験版 4907)
+
+- 序数 1 は DirectSoundCreate、序数 2 は DirectSoundEnumerateA。
+- DirectSoundEnumerateA の渡した GUID はどれも DirectSoundCreate で作れる (IDirectSound8 の照会は E_NOINTERFACE のまま)。無い GUID は DSERR_NODRIVER (0x88780078) で出力先に触れない。
+- DirectSoundCreate の装置も 0x24 バイトの DSBUFFERDESC を受ける。協調レベルを据える前でも、一次 (旗 5) と二次 (旗 0) を作れる。
+- 一次バッファは STATIC (0x2)・CTRLFREQUENCY (0x20)・CTRLPOSITIONNOTIFY (0x100)・CTRLFX (0x200)・GLOBALFOCUS (0x8000) のどれかがあると E_INVALIDARG。LOCHARDWARE・LOCSOFTWARE・CTRL3D・CTRLPAN・CTRLVOLUME・STICKYFOCUS・GETCURRENTPOSITION2 は受け、GetCaps の旗は渡した旗と LOCSOFTWARE の論理和。LOCDEFER (0x40000) は 0x24 バイトなら受け、0x14 バイトでは E_INVALIDARG。

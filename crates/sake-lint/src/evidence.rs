@@ -14,7 +14,7 @@ pub(crate) const PROOFS_TSV: &str = "docs/proofs.tsv";
 pub(crate) const PROOFS_RULE: Rule = Rule {
     id: "proofs-listed",
     kind: crate::Kind::Ledger,
-    about: "Kani の証明とゲストの C の証明 (CBMC) が docs/proofs.tsv (検証条件と範囲) と一致し、Rust の証明の #[kani::unwind] が表の展開の上限と同じ",
+    about: "Kani の証明とゲストの C の証明 (CBMC) が docs/proofs.tsv (検証条件と範囲) と一致し、Rust の証明の #[kani::unwind] が表の展開の上限と同じで、証明のモジュールの宣言が一つ",
     check: proofs_listed,
     breaks: &[
         |repo| repo.append("crates/sake/src/win/gdi32/proofs.rs", "#[kani::proof]\nfn unlisted_gdi_proof() {}"),
@@ -29,6 +29,8 @@ pub(crate) const PROOFS_RULE: Rule = Rule {
         }),
         |repo| repo.edit(PROOFS_TSV, |text| text.lines().skip(1).flat_map(|line| [line, "
 "]).collect()),
+        // マージで両方の宣言を残したもの (Kani のときだけコンパイルが通らない)。
+        |repo| repo.append("crates/sake/src/win/user32/place.rs", "#[cfg(kani)]\nmod proofs;"),
     ],
 };
 
@@ -54,6 +56,12 @@ pub(crate) fn proofs_listed(repo: &Repo, report: &mut Report) {
                 unwinds.push((path, at.saturating_add(1), name.to_owned(), unwind.take()));
                 marked = false;
             }
+        }
+    }
+    // 証明のモジュールは cfg(kani) の中なので、二重の宣言はふつうのビルドでは見えない。
+    for (path, text) in repo.under("crates/", ".rs") {
+        for (at, _) in text.lines().enumerate().filter(|(_, line)| *line == "mod proofs;").skip(1) {
+            report.add(path, at.saturating_add(1), "`mod proofs;` が二つある (Kani のビルドが通らない)");
         }
     }
     // ゲストの C の証明 (CBMC、scripts/ci/kani.py が動かす): `/* cbmc::proof */` の次の行の `void 名前(void) {`。

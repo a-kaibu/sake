@@ -34,21 +34,24 @@ TESTS = ROOT / "docs/tests.txt"
 ROTATION = 128
 OUT = ROOT / "mutants.out"
 # PR ごとに一つのジョブで当てる差分の変異の上限。超える PR の変異は夜間に回す (PR の CI の枠を一つより多く使わない)。
-PR_LIMIT = 30
-# 差分の変異を一つの shard に何件まで載せるか。増分ビルド (変異ごとに約 20 秒) と変異用の nextest の表
+PR_LIMIT = 10
+# 差分の変異を一つの shard に何件まで載せるか。増分ビルド (変異ごとに約 30 秒) と変異用の nextest の表
 # (一つ落ちれば止める) で一件は 1 分前後なので、30 件で 30〜45 分。
 DIFF_PER_SHARD = 30
 # 夜間の差分の変異の shard の上限。
 DIFF_MAX_SHARDS = 16
-# 一つの shard に載せてよい件数の上限 (nightly.yml の mutants diff の timeout-minutes に収まる数)。これを超える
-# 差分は何時間もランナーを占めた末に時間切れで落ちるだけなので、走らせる前に落とす。
+# 一つの shard に載せてよい件数の上限 (nightly.yml の mutants diff の timeout-minutes に収まる数)。一晩の上限
+# (DIFF_MAX_SHARDS * DIFF_SHARD_CAP 件) を超える差分は、この件数の shard に分け、日ごとに違う DIFF_MAX_SHARDS 個を当てる。
+# 残りは全ての変異を 8 週で一周する週次 (rotate) が当てる。前は走らせる前に落としていて、起点が進まないので差分が増え続け、
+# どの夜も一件も当てられなかった。
 DIFF_SHARD_CAP = 80
 # baseline を省いた (PR は同じ run の test のジョブが、夜間は main の CI が変異の無い木の試験を確かめる) ときの、一つの変異の試験の上限 (秒)。
 # 一つの試験は .config/nextest.toml の mutants の表が 30 秒で止める。
 DIFF_TEST_TIMEOUT = 480
 # 変異試験の cargo と nextest の環境。Swatinem/rust-cache は CARGO_INCREMENTAL=0 を GITHUB_ENV に書き、ジョブの env の
 # 指定より勝つ (変異ごとに sake を一から作り直して一件 260 秒かかっていた)。ここで子のプロセスに直接渡す。
-MUTANTS_ENV = {"CARGO_INCREMENTAL": "1", "NEXTEST_PROFILE": "mutants"}
+# デバッグの情報は判定に使わない (全ての試験のリンクに載り、変異ごとの作り直しが 28 秒から 50 秒、target が 2.4 GB から 15 GB になる)。
+MUTANTS_ENV = {"CARGO_INCREMENTAL": "1", "CARGO_PROFILE_TEST_DEBUG": "0", "NEXTEST_PROFILE": "mutants"}
 # 変異の名前の一行 (`file:line:col: what`)。
 NAME = re.compile(r"^(?P<file>[^:]+):\d+:\d+: (?P<what>.+)$")
 
@@ -176,7 +179,13 @@ def check():
     for found, want in PR_CASES:
         require(pr_runs(found) == want, f"差分の変異 {found} 件を PR で当てるかが {want} でない")
     for found, want in SHARD_CASES:
-        require(diff_shards(found) == want, f"差分の変異 {found} 件の shard の数が {want} でない")
+        total, picked = diff_shards(found, 0)
+        require((total, len(picked)) == want, f"差分の変異 {found} 件の shard の数と一晩に当てる数が {want} でない")
+        for day in range(total):
+            _, picked = diff_shards(found, day)
+            require(len(set(picked)) == want[1] and all(0 <= shard < total for shard in picked), f"差分の変異 {found} 件の {day} 日目の shard が不正")
+    total = diff_shards(6355, 0)[0]
+    require({shard for day in range(total) for shard in diff_shards(6355, day)[1]} == set(range(total)), "日を重ねても当たらない shard がある")
     for spec, name, want in NAME_CASES:
         pattern = function_args(spec)[3]
         require(bool(re.search(pattern, name)) == want, f"{spec!r} の対象が {name!r} に{'当たらない' if want else '当たる'}")
@@ -227,15 +236,17 @@ def diff_patch(base):
     return patch
 
 
-def diff_shards(found):
-    """差分の変異の数から shard の数を決める。上限を超えれば None (走らせずに落とす)。"""
-    if found > DIFF_MAX_SHARDS * DIFF_SHARD_CAP:
-        return None
-    return min(DIFF_MAX_SHARDS, -(-found // DIFF_PER_SHARD))
+def diff_shards(found, day):
+    """差分の変異の数から、分ける shard の数と、その日に当てる shard の番号を決める。一晩の上限までは全てを当てる。"""
+    if found <= DIFF_MAX_SHARDS * DIFF_SHARD_CAP:
+        total = min(DIFF_MAX_SHARDS, -(-found // DIFF_PER_SHARD))
+        return total, list(range(total))
+    total = -(-found // DIFF_SHARD_CAP)
+    return total, sorted((day * DIFF_MAX_SHARDS + k) % total for k in range(DIFF_MAX_SHARDS))
 
 
-# 変異の数と、決まる shard の数 (None は上限を超えて落とす)。
-SHARD_CASES = [(0, 0), (1, 1), (30, 1), (31, 2), (480, 16), (481, 16), (1280, 16), (1281, None)]
+# 変異の数と、分ける shard の数・一晩に当てる shard の数。
+SHARD_CASES = [(0, (0, 0)), (1, (1, 1)), (30, (1, 1)), (31, (2, 2)), (480, (16, 16)), (481, (16, 16)), (1280, (16, 16)), (1281, (17, 16)), (6355, (80, 16))]
 
 
 def listed(patch):
@@ -252,7 +263,7 @@ def pr_runs(found):
 
 
 # 変異の数と、PR のジョブで当てるか。
-PR_CASES = [(0, False), (1, True), (30, True), (31, False)]
+PR_CASES = [(0, False), (1, True), (PR_LIMIT, True), (PR_LIMIT + 1, False)]
 
 
 def run_pr(base):
@@ -268,13 +279,10 @@ def run_pr(base):
 def run_plan(base):
     """diff の shard の数を GitHub Actions の出力 (count と shards) の形で標準出力に書く。"""
     found = listed(diff_patch(base))
-    count = diff_shards(found)
-    if count is None:
-        print(f"差分の変異 {found} 件は上限 {DIFF_MAX_SHARDS * DIFF_SHARD_CAP} 件を超える", file=sys.stderr)
-        return False
+    count, picked = diff_shards(found, datetime.date.today().toordinal())
     print(f"count={count}")
-    print(f"shards={json.dumps(list(range(count)))}")
-    print(f"差分の変異 {found} 件を {count} 個の shard に分ける", file=sys.stderr)
+    print(f"shards={json.dumps(picked)}")
+    print(f"差分の変異 {found} 件を {count} 個の shard に分け、今夜は {len(picked)} 個を当てる (残りは週次の回転が当てる)", file=sys.stderr)
     return True
 
 

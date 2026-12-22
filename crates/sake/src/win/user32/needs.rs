@@ -273,9 +273,20 @@ pub(super) fn dialog_font(ctx: &mut Ctx<'_, '_, User>, height: i32, weight: u32,
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hgdi) -> Result<(i32, i32), crate::win::gdi32::text::font::BaseUnitsError>)]
 pub(super) fn base_units(ctx: &mut Ctx<'_, '_, User>, font: Hgdi) -> Result<(i32, i32), crate::win::gdi32::text::font::BaseUnitsError> {
-    let code_page = ctx.core().code_page;
     let (win, _) = ctx.whole();
-    win.gdi32.base_units(font, code_page)
+    win.gdi32.base_units(font)
+}
+
+/// フォント `font` を選んだ Edit の、文字の左の余白 ([`crate::win::gdi32::Gdi::edit_margin`])。
+///
+/// # 契約
+/// - 拒む: [`crate::win::gdi32::Gdi::edit_margin`] の拒むもの
+/// - 後: [`crate::win::gdi32::Gdi::edit_margin`] と同じ @test(sake::guests dxmenuja::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&Ctx<User>, Hgdi) -> Result<i32, crate::win::gdi32::text::font::BaseUnitsError>)]
+pub(super) fn edit_margin(ctx: &Ctx<'_, '_, User>, font: Hgdi) -> Result<i32, crate::win::gdi32::text::font::BaseUnitsError> {
+    ctx.view().gdi32.edit_margin(font)
 }
 
 /// gdi32 のフォント `font` を消す (DeleteObject と同じく、消したフォントの印を残す)。
@@ -301,57 +312,6 @@ pub(super) fn delete_font(ctx: &mut Ctx<'_, '_, User>, font: Hgdi) {
 #[flux_rs::spec(fn(&Ctx<User>, Hwnd) -> bool)]
 pub(super) fn ime_detached(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> bool {
     ctx.view().imm32.detached(hwnd)
-}
-
-/// カーソルのファイルの名前の引数 `name` (既定の ANSI コードページ) を、kernel32 の今のディレクトリから記憶域の道筋にする。
-///
-/// # 契約
-/// - 拒む: kernel32 の `read_path_in` の拒む名前、ゲストへ誤りを返す名前 (Windows で測っていない) なら `End`
-/// - 後: 道筋。読めない名前は呼び出し元のスレッドの access violation の答え @test(sake::guests curfile::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読む途中の kome の失敗
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<Result<HostPath, crate::win::Reply>, End>)]
-pub(super) fn cursor_path(ctx: &mut Ctx<'_, '_, User>, api: &'static str, name: u32) -> Result<Result<HostPath, crate::win::Reply>, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    match crate::win::kernel32::folders::read_path_in(&mut Ctx::new(win, env, at), api, name, Chars::Ansi)? {
-        Named::Path(path) => Ok(Ok(path)),
-        Named::Raise(reply) => Ok(Err(reply)),
-        Named::Fail(_) => Err(crate::win::api::unsupported(api, crate::win::cases::User32Case::UnmeasuredCursorFileName)),
-    }
-}
-
-/// 道筋 `path` のカーソルのファイル全体の読み込みを始める (kernel32 の [`read_whole`](crate::win::kernel32::file::read_whole))。
-///
-/// # 契約
-/// - 拒む: kernel32 の `read_whole` の拒むものなら `End`
-/// - 後: kernel32 の `read_whole` の答え @test(sake::guests curfile::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 開いた後で止まる
-///
-/// 篩型で絞らない: 道筋はどの値でも (記憶域へ渡すだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &HostPath) -> Result<Result<Started, Unstarted>, End>)]
-pub(super) fn read_cursor_file(ctx: &mut Ctx<'_, '_, User>, path: &HostPath) -> Result<Result<Started, Unstarted>, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    crate::win::kernel32::file::read_whole::<User>(&mut Ctx::new(win, env, at), path, Writers::Refused)
-}
-
-/// 全体を読んだカーソルのファイルの要求の終端から読んだバイト (kernel32 の
-/// [`whole_bytes`](crate::win::kernel32::file::whole_bytes))。
-///
-/// # 契約
-/// - 拒む: kernel32 の `whole_bytes` の拒むものなら `End`
-/// - 後: kernel32 の `whole_bytes` の答え (`expected` はファイルの表の長さ) @test(sake::guests curfile::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (切り出すだけ)
-#[flux_rs::spec(fn(IoOutcome, u64, &[u8]) -> Result<Option<&[u8]>, End>)]
-pub(super) fn whole_cursor_bytes(outcome: IoOutcome, expected: u64, data: &[u8]) -> Result<Option<&[u8]>, End> {
-    crate::win::kernel32::file::whole_bytes(outcome, expected, data)
 }
 
 /// システムの色の番号 `index` のブラシのハンドル。
@@ -406,48 +366,94 @@ pub(super) fn set_dc_colors(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, text: u32, ba
     win.gdi32.set_control_colors(dc, text, background);
 }
 
-/// DC `dc` の選んでいるフォントで組んだ一行 `units`。
+/// DC `dc` の選んだフォントでの、文字列の寸法 ([`crate::win::gdi32::look::text_size`])。
 ///
 /// # 契約
-/// - 拒む: DC が無ければ内部の不変条件の違反。描けないフォントか字なら `End`
-/// - 後: 幅と高さと字の像のある行 @test(sake::guests ctlpaint::the_default_host_matches_windows)
+/// - 拒む: [`crate::win::gdi32::look::text_size`] の拒むもの
+/// - 後: その答え @test(sake::guests dxmenu::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
 ///
-/// 篩型で絞らない: 切れ端はどの長さでも (渡すだけ)
-#[flux_rs::spec(fn(&Ctx<User>, &str, Hgdi, &[u16]) -> Result<crate::win::gdi32::text::system::StrikeLine, End>)]
-pub(super) fn text_line(ctx: &Ctx<'_, '_, User>, api: &'static str, dc: Hgdi, units: &[u16]) -> Result<crate::win::gdi32::text::system::StrikeLine, End> {
-    let gdi = &ctx.view().gdi32;
-    let font = gdi.dc_ref(dc).ok_or(crate::win::state("コントロールの DC が無い"))?.font;
-    crate::win::gdi32::text::strike_draw::font_line(gdi, api, font, ctx.core().code_page, units)
+/// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
+#[flux_rs::spec(fn(&Ctx<User>, Hgdi, &[u8]) -> Result<crate::win::gdi32::look::TextSize, End>)]
+pub(super) fn text_size(ctx: &Ctx<'_, '_, User>, dc: Hgdi, text: &[u8]) -> Result<crate::win::gdi32::look::TextSize, End> {
+    crate::win::gdi32::look::text_size(&ctx.view().gdi32, dc.0, text)
 }
 
-/// DC `dc` の (0, 0) から、行ごとの色 `rows` の絵を置く。
+/// DC `dc` にコントロールの絵 `ops` を描く ([`crate::win::gdi32::look::draw`])。
 ///
 /// # 契約
-/// - 拒む: 描けない面なら `End`
-/// - 後: DC の描ける範囲の (x, y) の画素が `rows` の y 行目の x 番目の色 @test(sake::guests ctlpaint::the_default_host_matches_windows)
+/// - 拒む: [`crate::win::gdi32::look::draw`] の拒むもの
+/// - 後: [`crate::win::gdi32::look::draw`] と同じ @test(sake::guests dxmenu::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 切り抜きの長方形の幾つかを塗った後で止まる
+/// - 失敗: 変えうる ctx — [`crate::win::gdi32::look::draw`] に従う
 ///
-/// 篩型で絞らない: 大きさはどの値でも (面の外は切る)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hgdi, &[Vec<crate::win::gdi32::surface::Rgb>]) -> Result<(), End>)]
-pub(super) fn plot(ctx: &mut Ctx<'_, '_, User>, api: &'static str, dc: Hgdi, rows: &[Vec<crate::win::gdi32::surface::Rgb>]) -> Result<(), End> {
+/// 篩型で絞らない: 絵の部分の並びはどの長さでも (描くだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hgdi, &[crate::win::gdi32::look::Op]) -> Result<(), End>)]
+pub(super) fn draw_look(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, ops: &[crate::win::gdi32::look::Op]) -> Result<(), End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
-    crate::win::gdi32::control::plot(&mut Ctx::new(win, env, at), api, dc, rows)
+    crate::win::gdi32::look::draw(&mut Ctx::new(win, env, at), dc.0, ops)
 }
 
-/// DC `dc` の `place` を左上に、行 `line` を色 `ink` で描く (背景は塗らない)。
+/// 文字列 `first` と `second` の、一覧の並びの順 (kernel32 の lstrcmpiA と同じ、大文字と小文字を区別しない比べ方)。
 ///
 /// # 契約
-/// - 拒む: 描けない面なら `End`
-/// - 後: 字の点が `ink` @test(sake::guests ctlpaint::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 切り抜きの長方形の幾つかを描いた後で止まる
+/// - 拒む: 並びの順を測っていないバイトがあれば `None`
+/// - 後: kernel32 の並びの順 @test(sake::guests dxmenu::the_default_host_matches_windows)
 ///
-/// 篩型で絞らない: 位置はどの値でも (面の外は切る)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hgdi, (i32, i32), &crate::win::gdi32::text::system::StrikeLine, crate::win::gdi32::surface::Rgb) -> Result<(), End>)]
-pub(super) fn put_line(ctx: &mut Ctx<'_, '_, User>, api: &'static str, dc: Hgdi, place: (i32, i32), line: &crate::win::gdi32::text::system::StrikeLine, ink: crate::win::gdi32::surface::Rgb) -> Result<(), End> {
+/// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
+#[flux_rs::spec(fn(&[u8], &[u8], crate::run::CodePage) -> Option<core::cmp::Ordering>)]
+pub(super) fn text_order(first: &[u8], second: &[u8], code_page: crate::run::CodePage) -> Option<core::cmp::Ordering> {
+    crate::win::kernel32::sortkey::text_order(first, second, code_page)
+}
+
+/// カーソルのファイルの名前の引数 `name` (既定の ANSI コードページ) を、kernel32 の今のディレクトリから記憶域の道筋にする。
+///
+/// # 契約
+/// - 拒む: kernel32 の `read_path_in` の拒む名前、ゲストへ誤りを返す名前 (Windows で測っていない) なら `End`
+/// - 後: 道筋。読めない名前は呼び出し元のスレッドの access violation の答え @test(sake::guests curfile::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読む途中の kome の失敗
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<Result<HostPath, crate::win::Reply>, End>)]
+pub(super) fn cursor_path(ctx: &mut Ctx<'_, '_, User>, api: &'static str, name: u32) -> Result<Result<HostPath, crate::win::Reply>, End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
-    crate::win::gdi32::text::strike_draw::put(&mut Ctx::new(win, env, at), api, dc.0, place, line, ink, None)
+    match crate::win::kernel32::folders::read_path_in(&mut Ctx::new(win, env, at), api, name, Chars::Ansi)? {
+        Named::Path(path) => Ok(Ok(path)),
+        Named::Raise(reply) => Ok(Err(reply)),
+        Named::Fail(_) => Err(crate::win::api::unsupported(api, crate::win::cases::User32Case::UnmeasuredCursorFileName)),
+    }
+}
+
+/// 道筋 `path` のカーソルのファイル全体の読み込みを始める (kernel32 の [`read_whole`](crate::win::kernel32::file::read_whole))。
+///
+/// # 契約
+/// - 拒む: kernel32 の `read_whole` の拒むものなら `End`
+/// - 後: kernel32 の `read_whole` の答え @test(sake::guests curfile::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 開いた後で止まる
+///
+/// 篩型で絞らない: 道筋はどの値でも (記憶域へ渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &HostPath) -> Result<Result<Started, Unstarted>, End>)]
+pub(super) fn read_cursor_file(ctx: &mut Ctx<'_, '_, User>, path: &HostPath) -> Result<Result<Started, Unstarted>, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    crate::win::kernel32::file::read_whole::<User>(&mut Ctx::new(win, env, at), path, Writers::Refused)
+}
+
+/// 全体を読んだカーソルのファイルの要求の終端から読んだバイト (kernel32 の
+/// [`whole_bytes`](crate::win::kernel32::file::whole_bytes))。
+///
+/// # 契約
+/// - 拒む: kernel32 の `whole_bytes` の拒むものなら `End`
+/// - 後: kernel32 の `whole_bytes` の答え (`expected` はファイルの表の長さ) @test(sake::guests curfile::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (切り出すだけ)
+#[flux_rs::spec(fn(IoOutcome, u64, &[u8]) -> Result<Option<&[u8]>, End>)]
+pub(super) fn whole_cursor_bytes(outcome: IoOutcome, expected: u64, data: &[u8]) -> Result<Option<&[u8]>, End> {
+    crate::win::kernel32::file::whole_bytes(outcome, expected, data)
 }

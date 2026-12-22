@@ -408,20 +408,28 @@ impl Files {
         before != *marks
     }
 
+    /// `key` のハンドルを手放す: 閉じた印を付け、掛けた錠を外す。閉じた印を付けるのはここだけなので、錠が閉じたハンドルに残らない。
+    ///
+    /// # 契約
+    /// - 拒む: 無い鍵なら `None`
+    /// - 後: 閉じた印を付け、掛けた錠を外し、そのファイルを返す @test(open_files_follow_the_model)
+    /// - 変える: self.locks, self.open
+    fn release(&mut self, key: FileKey) -> Option<&OpenFile> {
+        self.locks.retain(|(owner, _)| *owner != key);
+        let file = self.open.get_mut(&key)?;
+        file.held = false;
+        Some(file)
+    }
+
     /// ゲストがファイルを閉じた。未完了の要求が終わるまで、ホストのファイルは開いたままにする。
     ///
     /// # 契約
     /// - 拒む: 無い鍵か、このハンドルで書いていなければ `None` (伝える変化が無い)
     /// - 後: ゲストが閉じた印を付け、このハンドルで書いていれば道筋の印に ARCHIVE を足して変わったものを返し、掛けた錠を外し、未完了の要求が無ければ表から外してホストで閉じる。同じ道筋が他に無ければその長さを忘れる @test(open_files_follow_the_model) @test(sake::guests fileattr::the_default_host_matches_windows)
-    /// - 変える: self.lengths, self.locks, self.open, self.marks, storage
+    /// - 変える: self, storage
     #[must_use]
     pub fn close<N: Namespace + ?Sized>(&mut self, key: FileKey, storage: &mut N) -> Option<Written> {
-        let mut written = None;
-        self.locks.retain(|(owner, _)| *owner != key);
-        if let Some(file) = self.open.get_mut(&key) {
-            file.held = false;
-            written = file.wrote.then(|| Written { path: file.path.clone(), sized: file.grew, archived: false });
-        }
+        let mut written = self.release(key).and_then(|file| file.wrote.then(|| Written { path: file.path.clone(), sized: file.grew, archived: false }));
         // 書いたファイルは閉じたときに ARCHIVE を持つ (guest/fileattr.golden の open.write、書いた直後はまだ持たない)。
         if let Some(written) = &mut written {
             written.archived = self.archive(&written.path);
@@ -435,26 +443,28 @@ impl Files {
     /// # 契約
     /// - 前: このファイルには書いていない (伝える変化が無い) @caller
     /// - 後: 進んだ位置 `read` で要求を一つ終え、表から外してホストで閉じる @test(sake::guests profile::the_default_host_matches_windows)
-    /// - 変える: self.lengths, self.open, storage
+    /// - 変える: self.lengths, self.locks, self.open, storage
     ///
     /// 篩型で絞らない: 位置はどの値でも (移すだけ)
     #[flux_rs::spec(fn<N>(&mut Self, FileKey, u64, &mut N))]
     pub fn finish_reading<N: Namespace + ?Sized>(&mut self, key: FileKey, read: u64, storage: &mut N) {
         self.end(key, read, false, storage);
-        if let Some(file) = self.open.get_mut(&key) {
-            file.held = false;
-        }
+        self.release(key);
         self.sweep(key, storage);
     }
 
     /// 全てのファイルを、未完了の要求があっても閉じる (プロセスの終了)。
     ///
     /// # 契約
-    /// - 後: 鍵の順に全てのファイルをホストで閉じ、表を空にする (未完了の要求があっても) @test(open_files_follow_the_model)
-    /// - 変える: self.open, storage
+    /// - 後: 鍵の順に全てのファイルをホストで閉じ、表と錠と長さを空にする (未完了の要求があっても)。次の鍵と名前の属性は残す @test(open_files_follow_the_model) @test(closing_everything_drops_the_locks)
+    /// - 変える: self.lengths, self.locks, self.open, storage
     /// - 順序: 鍵の順に閉じる @test(open_files_follow_the_model)
     pub fn close_all<N: Namespace + ?Sized>(&mut self, storage: &mut N) {
-        for file in std::mem::take(&mut self.open).into_values() {
+        // 欄を全て挙げる: 欄を足したら、閉じたときに残すかをここで決めないとコンパイルできない。
+        let Self { open, next: _, lengths, marks: _, locks } = self;
+        locks.clear();
+        lengths.clear();
+        for file in std::mem::take(open).into_values() {
             storage.close(file.token);
         }
     }

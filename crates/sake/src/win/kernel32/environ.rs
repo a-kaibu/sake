@@ -13,9 +13,9 @@ use std::collections::BTreeMap;
 
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::{GRANULE, Reply, access_violation, state};
+use crate::win::{Reply, access_violation, state};
 use crate::end::End;
-use crate::guest::{Va, align_up};
+use crate::guest::{PageLen, Va};
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::needs;
@@ -229,7 +229,7 @@ fn copy_out(ctx: &mut Ctx<'_, '_, Kernel32>, width: Width) -> Result<Reply, End>
         Width::Narrow => narrow,
         Width::Wide => widen(&narrow, ctx.core().code_page)?,
     };
-    let len = u32::try_from(block.len()).ok().and_then(|len| align_up(len, GRANULE)).ok_or(state("環境の長さ"))?;
+    let len = u32::try_from(block.len()).ok().and_then(PageLen::granules).ok_or(state("環境の長さ"))?;
     let Ok(base) = needs::allocate(ctx, len, crate::win::kernel32::vm::Origin::Environment)? else {
         return ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0);
     };
@@ -238,7 +238,7 @@ fn copy_out(ctx: &mut Ctx<'_, '_, Kernel32>, width: Width) -> Result<Reply, End>
         Width::Narrow => &mut ctx.dll_mut().environment.blocks,
         Width::Wide => &mut ctx.dll_mut().environment.wide_blocks,
     };
-    blocks.insert(base.get(), len);
+    blocks.insert(base.get(), len.get());
     Ok(Reply::Return(base.get()))
 }
 

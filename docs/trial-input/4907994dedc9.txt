@@ -1,0 +1,4 @@
+# 起動メニュー (DialogBoxParamA の番号 114) の「ゲームを起動する」(番号 1) を押す
+input 1000000000 move 600 412
+input 1050000000 button left down
+input 1120000000 button left up

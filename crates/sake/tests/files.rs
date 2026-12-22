@@ -185,6 +185,12 @@ mod files {
         found.map(|at| file.locks.remove(at)).is_some()
     }
 
+    /// 模型の全てのファイルを鍵の順に閉じる。
+    fn close_all(model: &mut BTreeMap<FileKey, Model>, lengths: &mut BTreeMap<usize, u64>, closes: &mut Vec<FileToken>) {
+        closes.extend(core::mem::take(model).into_values().map(|file| file.token));
+        lengths.clear();
+    }
+
     /// どの道筋とどの鍵についても、いくつかの範囲を錠が拒むかが模型と同じ。
     fn locks_follow(files: &Files, model: &BTreeMap<FileKey, Model>, keys: &[FileKey]) -> Result<(), TestCaseError> {
         for asked in [(0, 2), (1, 1), (2, 0), (3, 9), (u64::MAX, 1)] {
@@ -298,7 +304,7 @@ mod files {
                     },
                     Op::CloseAll => {
                         files.close_all(&mut storage);
-                        closes.extend(core::mem::take(&mut model).into_values().map(|file| file.token));
+                        close_all(&mut model, &mut lengths, &mut closes);
                     }
                     Op::Moved(pair) => moved(&mut files, &mut model, &mut lengths, pair),
                     Op::Replaced(at, len) => {
@@ -340,6 +346,20 @@ mod files {
                         prop_assert_eq!(files.length(key), lengths.get(&file.path).copied());
                     }
                 }
+            }
+        }
+
+        #[test]
+        fn closing_everything_drops_the_locks(start in any::<u64>(), len in any::<u64>()) {
+            let mut files = Files::default();
+            let share = Share { read: true, write: true, delete: false };
+            let key = files.insert(FileToken(1), path(0), true, true, share, 0);
+            if let Some(span) = Span::new(start, len) {
+                prop_assert!(files.lock(key, span));
+                files.close_all(&mut Closes::default());
+                prop_assert!(!files.unlock(key, span));
+                let again = files.insert(FileToken(2), path(0), true, true, share, 0);
+                prop_assert!(files.lock(again, span));
             }
         }
 

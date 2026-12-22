@@ -2,7 +2,7 @@
 //! 返ったら続き ([`Then`]) を処理する。
 //!
 //! 呼ぶとき、境界で止まったスレッドのスタック (ESP は関数の戻り先を指す) の下へ、引数の
-//! 中身 ([`Arg::Block`])、引数、戻り先 (境界の入口 [`CALLBACK_RETURN`]) を積む。手続きが
+//! 枠 ([`Arg::Frame`])、中身 ([`Arg::Block`])、引数、戻り先 (境界の入口 [`CALLBACK_RETURN`]) を積む。手続きが
 //! 戻ってきたら、Windows と同じく ESP を積む前の値へ戻し (手続きの呼び出し規約の誤りを
 //! 持ち越さない)、EAX を手続きの結果として続きへ渡す。続きはまた手続きを呼んでもよく、
 //! 最後に元の関数の結果を返す。呼び出しはスレッドごとに入れ子にでき、内側から順に戻る。
@@ -31,6 +31,9 @@ pub enum Arg {
         /// 指す先の位置。
         target: usize,
     },
+    /// 呼ぶ関数の自分の枠のバイト数。引数ではなく、手続きに入ったときのスタックポインタをその分だけ下げる
+    /// (書かずに残した所を読む手続きがあるので、深さが手続きの結果を変える)。
+    Frame(u32),
 }
 
 /// 手続きが戻った後の続き。
@@ -46,8 +49,8 @@ pub enum Then {
     Painted {
         /// 描き直すウィンドウ。
         hwnd: Hwnd,
-        /// 送った関数の答え。
-        answer: crate::win::user32::paint::PaintAnswer,
+        /// 送った者。
+        sender: crate::win::user32::paint::PaintSender,
     },
     /// 音の出力装置の通知のスレッドの続き (次の通知か待ち)。
     Wave,
@@ -62,6 +65,15 @@ pub enum Then {
     },
     /// EnumWindows の次のウィンドウ ([`crate::win::user32::enumerate`])。
     Enumerate,
+    /// acmDriverEnum の続き。
+    AcmEnum {
+        /// 呼び返しのアドレス。
+        target: u32,
+        /// 呼び返しに渡すデータ。
+        instance: u32,
+        /// 次に呼ぶ駆動部の番号。
+        next: usize,
+    },
     /// DirectSoundEnumerateA の続き。
     DsoundEnum {
         /// 呼び返しのアドレス。
@@ -342,7 +354,7 @@ impl Windows {
     ///
     /// # 契約
     /// - 拒む: スレッドの状態が無い、引数が大きすぎる、またはスレッドを続けられなければ `End`
-    /// - 後: 引数の中身と値と戻り先 (CALLBACK_RETURN) をスタックへ積み、[`Then::cleared`] の所を 0 で消し、戻ったときの続きを覚えてゲストの関数へ移る。スタックへ書けなければ access violation を上げる
+    /// - 後: 枠の分だけ下げてから、引数の中身と値と戻り先 (CALLBACK_RETURN) をスタックへ積み、[`Then::cleared`] の所を 0 で消し、戻ったときの続きを覚えてゲストの関数へ移る。スタックへ書けなければ access violation を上げる
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — スタックへ書いた後で止まる
     /// - 順序: スタックへ積んでから、続きを覚えてスレッドを続ける
@@ -355,6 +367,7 @@ impl Windows {
         for arg in &callback.args {
             match arg {
                 Arg::Value(value) => values.push(*value),
+                Arg::Frame(bytes) => top = top.wrapping_add(bytes.wrapping_neg()),
                 Arg::Block(bytes) | Arg::Linked { bytes, .. } => {
                     top = top.wrapping_add(padded(bytes.len()).ok_or(state("引数の中身が大きすぎる"))?.wrapping_neg());
                     blocks.push((top, bytes.len()));
@@ -366,7 +379,7 @@ impl Windows {
         let mut block_at = blocks.iter();
         for arg in &callback.args {
             let (bytes, link) = match arg {
-                Arg::Value(_) => continue,
+                Arg::Value(_) | Arg::Frame(_) => continue,
                 Arg::Block(bytes) => (bytes.clone(), None),
                 Arg::Linked { bytes, pointer, target } => (bytes.clone(), Some((*pointer, *target))),
             };

@@ -7,12 +7,12 @@ use kome::{Instant, Resource};
 
 use super::stage::{Stage, ready_device};
 use super::{Buffer, Device, Kind, Object, Version};
-use super::version::{Algorithm, DescShape, PRIMARYBUFFER, PrimaryFlags, Verdict, algorithm_of, buffer8, desc_shape, device_answers, duplicable, primary_flags, verdict};
+use super::version::{Algorithm, Desc, DescShape, PRIMARYBUFFER, PrimaryFlags, Verdict, algorithm_of, buffer8, desc_shape, device_answers, duplicable, primary_flags, verdict};
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use super::Dsound;
 use super::endpoint::{self, ENUM_DEVICES};
-use crate::guest::{PAGE, Va, align_up};
+use crate::guest::{PageLen, Va};
 use crate::win::api::{Api, api, unsupported};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::error::WinError;
@@ -30,6 +30,7 @@ pub(super) const DS_OK: u32 = 0;
 pub(super) const E_INVALIDARG: u32 = 0x8007_0057;
 pub(super) const E_NOINTERFACE: u32 = 0x8000_4002;
 pub(in crate::win) const CLASS_E_NOAGGREGATION: u32 = 0x8004_0110;
+pub(super) const DSERR_CONTROLUNAVAIL: u32 = 0x8878_001E;
 pub(super) const DSERR_INVALIDCALL: u32 = 0x8878_0032;
 pub(super) const DSERR_ALREADYINITIALIZED: u32 = 0x8878_0082;
 /// DSERR_NODRIVER (音を出す装置を指さない GUID、guest/dsguid.golden)。
@@ -339,7 +340,7 @@ pub(super) fn names_device(ctx: &mut Ctx<'_, '_, Dsound>, api: &'static str, gui
 ///
 /// # 契約
 /// - 拒む: 読めない GUID、作れない COM の区画、書けない出力先なら `End`
-/// - 後: 出力先 NULL なら E_INVALIDARG、集約なら CLASS_E_NOAGGREGATION。GUID が音を出す装置を指さなければ出力先に触れずに DSERR_NODRIVER と最後のエラー 0。そうでなければ版の仮想関数の表の新しい装置を書いて DS_OK と最後のエラー 0 @test(sake::guests dsguid::the_default_host_matches_windows) @test(sake::guests comdsound::the_default_host_matches_windows) @test(sake::dsound dsound::the_dsound_scenario_matches_windows) @test(sake::guests dsound8::the_default_host_matches_windows)
+/// - 後: 出力先 NULL なら E_INVALIDARG、集約なら CLASS_E_NOAGGREGATION。GUID が音を出す装置を指さなければ出力先に触れずに DSERR_NODRIVER と最後のエラー 0。そうでなければ版の仮想関数の表の新しい装置を書いて DS_OK と最後のエラー 0 @test(sake::guests dsguid::the_default_host_matches_windows) @test(sake::guests dsdesc::the_default_host_matches_windows) @test(sake::guests comdsound::the_default_host_matches_windows) @test(sake::dsound dsound::the_dsound_scenario_matches_windows) @test(sake::guests dsound8::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 区画を作るか書く途中で止まる
 ///
@@ -594,7 +595,7 @@ const fn new_buffer(version: Version, flags: u32, bytes: u32, format: (u32, u16,
 ///
 /// # 契約
 /// - 拒む: DirectSound のオブジェクトでない、読めない記述か形式、測っていない記述の大きさか一次バッファの旗、PCM でない形式、大きすぎるバッファ、書けない出力先なら `End`
-/// - 後: 実機の行列どおり一次・二次バッファを作る。不正な組合せは出力に NULL を書いて E_INVALIDARG、受けない記述の大きさと一次バッファの旗は出力に触れずに E_INVALIDARG @test(sake::dsound dsound::the_dsound_scenario_matches_windows) @test(sake::guests dsdesc7::the_default_host_matches_windows)
+/// - 後: 実機の行列どおり一次・二次バッファを作る。不正な組合せは出力に NULL を書いて E_INVALIDARG、受けない記述の大きさと一次バッファの旗は出力に触れずに E_INVALIDARG @test(sake::dsound dsound::the_dsound_scenario_matches_windows) @test(sake::guests dsdesc::the_default_host_matches_windows) @test(sake::guests dsdesc7::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — メモリやオブジェクトを作るか書く途中で止まる
 ///
@@ -617,11 +618,14 @@ pub(super) fn create_sound_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, desc, ou
         Kind::DeviceUnknown { .. } | Kind::Buffer(_) | Kind::BufferUnknown { .. } | Kind::Notify { .. } | Kind::NotifyUnknown { .. } => return Err(unsupported(API, DsoundCase::NotDevice)),
     };
     let size = u32_at(&dread(ctx, API, desc, 4)?, 0);
-    let algorithm = match desc_shape(version, size) {
+    let shape = match desc_shape(version, size) {
+        Desc::Taken(shape) => shape,
+        Desc::Refused => return Ok(Reply::Return(E_INVALIDARG)),
+        Desc::Unmeasured => return Err(unsupported(API, DsoundCase::BufferDescSize)),
+    };
+    let algorithm = match shape {
         DescShape::Short => Algorithm::Default,
         DescShape::WithAlgorithm => algorithm_of(&dread(ctx, API, desc.wrapping_add(0x14), 16)?.try_into().map_err(|_| state("guid3DAlgorithm の 16 バイト"))?),
-        DescShape::Refused => return Ok(Reply::Return(E_INVALIDARG)),
-        DescShape::Unmeasured => return Err(unsupported(API, DsoundCase::BufferDescSize)),
     };
     let head = dread(ctx, API, desc, 0x14)?;
     let flags = u32_at(&head, 4);
@@ -646,7 +650,7 @@ pub(super) fn create_sound_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, desc, ou
         return Ok(Reply::Return(E_INVALIDARG));
     }
     if primary {
-        match primary_flags(flags) {
+        match primary_flags(shape, flags) {
             PrimaryFlags::Made => {}
             PrimaryFlags::Refused => return Ok(Reply::Return(E_INVALIDARG)),
             PrimaryFlags::Unmeasured => return Err(unsupported(API, DsoundCase::PrimaryBufferFlags)),
@@ -670,7 +674,7 @@ pub(super) fn create_sound_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, desc, ou
     let memory = if primary {
         None
     } else {
-        let reserved = align_up(bytes, PAGE).ok_or(unsupported(API, DsoundCase::SoundBufferTooLarge))?;
+        let reserved = PageLen::covering(bytes).ok_or(unsupported(API, DsoundCase::SoundBufferTooLarge))?;
         let base = super::needs::allocate_sound(ctx, reserved)?;
         Some((base.get(), bytes))
     };

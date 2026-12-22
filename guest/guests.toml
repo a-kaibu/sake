@@ -114,6 +114,11 @@ about = "DirectDraw 7 の表示モードの列挙の旗のゲスト (`guest/ddra
 golden = true
 
 [[guest]]
+name = "ddresidue"
+about = "DirectDraw の列挙の呼び返しのスタックの深さのゲスト (`guest/ddresidue.c`)。"
+golden = true
+
+[[guest]]
 name = "ddquery"
 about = "DirectDraw 7 の残りの照会のゲスト (`guest/ddquery.c`)。"
 golden = true
@@ -1551,6 +1556,11 @@ about = "ファイルのフォントの登録 (AddFontResourceExW・RemoveFontRe
 exit = 42
 
 [[guest]]
+name = "fontsubst"
+about = "シェルのダイアログの書体 MS Shell Dlg の結びつきとダイアログのテンプレートの文字集合を日本語版 Windows (932) と比べるゲスト (`guest/fontsubst.c`、資源は `guest/fontsubst.rc`)。"
+exit = 42
+
+[[guest]]
 name = "fontw"
 about = "LOGFONTW からフォントを作る CreateFontIndirectW を日本語版 Windows (932) と比べるゲスト (`guest/fontw.c`)。"
 exit = 42
@@ -2100,6 +2110,13 @@ codepage = 1252
 behaviors = false
 
 [[guest]]
+name = "textstrike"
+about = "埋め込みのビットマップを使う大きさのシステムのフォントの文字の幅と画素を測るゲスト (`guest/textstrike.c`)。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
 name = "showcursor"
 about = "カーソルの表示回数 (ShowCursor) をスレッドごとに確かめるゲスト (`guest/showcursor.c`)。"
 golden = true
@@ -2643,6 +2660,75 @@ about = "ファイルの時刻の比べ方と地方時からの変換 (CompareFi
 golden = true
 
 [[guest]]
+name = "loadusp"
+about = "usp10.dll を裸の名前と全路で読み込んだときのエラー・路・消し方と、名前で引く窓口のゲスト (`guest/loadusp.c`、体験版 4907)。"
+golden = true
+
+[[guest]]
+name = "dsdesc"
+about = "dsound の序数 1・2、装置の GUID を渡す DirectSoundCreate、0x24 バイトの DSBUFFERDESC、主バッファの旗のゲスト (`guest/dsdesc.c`、体験版 4907)。"
+golden = true
+
+[[guest]]
+name = "dxutwin"
+about = "Direct3D 9 の枠組み (DXUT) が窓を作って様式を戻し、置き直して見せるまでの呼び出しと通知のゲスト (`guest/dxutwin.c`、体験版 4907)。"
+golden = true
+
+[[guest]]
+name = "d3d9caps"
+about = "Direct3DCreate9 とアダプタ・表示の形・能力・形式の検査のゲスト (`guest/d3d9caps.c`、体験版 4907)。"
+golden = true
+
+[[guest]]
+name = "d3d9init"
+about = "Direct3D 9 の装置を作り、裏バッファ・頂点の宣言・状態の塊・テクスチャ・頂点バッファ・Clear・行列を使うゲスト (`guest/d3d9init.c`、体験版 4907)。"
+golden = true
+
+[[guest]]
+name = "d3d9pure"
+about = "Direct3D 9 の pure な装置と深度の形式ごとの装置を作り、面・行列・Clear を使うゲスト (`guest/d3d9pure.c`、体験版 4907)。"
+golden = true
+
+[[guest]]
+name = "d3d9perf"
+about = "d3d9.dll の計測の印 (D3DPERF_*)・DebugSetMute・シェーダーの検査 (Direct3DShaderValidatorCreate9) のゲスト (`guest/d3d9perf.c`、体験版 4907)。"
+golden = true
+
+[[guest]]
+name = "dxfont"
+about = "D3DX の書体が使う usp10 (ScriptGetProperties・ScriptRecordDigitSubstitution・ScriptGetFontProperties・ScriptFreeCache) と GetFontLanguageInfo・GetTextMetricsW のゲスト (`guest/dxfont.c`、体験版 4907)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dxmenu"
+about = "見えるモーダルのダイアログの作り方・コンボボックスと印のボタン・描画・押下のゲスト (`guest/dxmenu.c`、体験版 4907 の起動メニュー)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dxmenuja"
+about = "日本語の文字の見えるモーダルのダイアログを MS UI Gothic の埋め込みのビットマップで描くゲスト (`guest/dxmenuja.c`、体験版 4907 の起動メニュー)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dxclick"
+about = "前面でない見えるモーダルのダイアログのボタンを本物の入力 (SendInput) で押すゲスト (`guest/dxclick.c`、体験版 4907 の起動メニュー)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dxsound"
+about = "音の圧縮の駆動部の列挙 (msacm32) と、ウィンドウへ知らせるミキサー (mixerOpen の CALLBACK_WINDOW) のゲスト (`guest/dxsound.c`、体験版 4907)。"
+golden = true
+
+[[guest]]
+name = "spikeys"
+about = "補助の鍵の設定 (SPI_GETSTICKYKEYS・SPI_GETTOGGLEKEYS・SPI_GETFILTERKEYS とその SET) を読んで変えるゲスト (`guest/spikeys.c`、体験版 4907)。"
+golden = true
+
+[[guest]]
 name = "savebits"
 about = "クラスの様式 CS_SAVEBITS が、作る間と壊す間のメッセージと長方形を変えないかを問うゲスト (`guest/savebits.c`、体験版 206195984562)。"
 golden = true
@@ -3005,6 +3091,11 @@ golden = true
 name = "createend"
 about = "CreateWindowExA が WM_CREATE の後で最後のエラーを 0 にする条件 (最初か、子かフォーカスがあるか、他のウィンドウがあるか) を確かめるゲスト (`guest/createend.c`)。"
 golden = true
+
+[[guest]]
+name = "kanawidth"
+about = "機械のフォントの文字ごとの送り幅を、8 から 32 画素の大きさで日本語版 Windows (932) と比べるゲスト (`guest/kanawidth.c`)。"
+exit = 42
 
 [[guest]]
 name = "strikes"

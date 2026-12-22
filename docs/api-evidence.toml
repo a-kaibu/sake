@@ -3,6 +3,103 @@
 
 [[check]]
 apis = [
+    "d3d9!D3DPERF_BeginEvent", "d3d9!D3DPERF_EndEvent", "d3d9!D3DPERF_GetStatus", "d3d9!D3DPERF_QueryRepeatFrame",
+    "d3d9!D3DPERF_SetMarker", "d3d9!D3DPERF_SetOptions", "d3d9!D3DPERF_SetRegion", "d3d9!DebugSetMute",
+]
+clauses = []
+kani = "d3d9_marker_answers"
+domain = "計測の道具を探す前と後の答えと、探すのがいつか"
+
+[[check]]
+apis = [
+    "d3d9!Direct3DShaderValidatorCreate9", "d3d9!IDirect3DShaderValidator9::Instruction",
+]
+clauses = []
+kani = "d3d9_shader_versions"
+domain = "検査を始めるシェーダーの版の語。命令ごとの規則は単体の試験と guest/d3d9perf.c の縦断試験"
+
+[[check]]
+apis = [
+    "d3d9!IDirect3D9::AddRef", "d3d9!IDirect3D9::Release", "d3d9!IDirect3DDevice9::AddRef", "d3d9!IDirect3DDevice9::Release",
+    "d3d9!IDirect3DShaderValidator9::AddRef", "d3d9!IDirect3DShaderValidator9::Release", "d3d9!IDirect3DStateBlock9::AddRef", "d3d9!IDirect3DStateBlock9::Release",
+    "d3d9!IDirect3DSurface9::AddRef", "d3d9!IDirect3DSurface9::Release", "d3d9!IDirect3DTexture9::AddRef", "d3d9!IDirect3DTexture9::Release",
+    "d3d9!IDirect3DVertexBuffer9::AddRef", "d3d9!IDirect3DVertexBuffer9::Release", "d3d9!IDirect3DVertexDeclaration9::AddRef", "d3d9!IDirect3DVertexDeclaration9::Release",
+]
+clauses = []
+kani = "d3d9_reference_counts"
+domain = "参照の数を一つ増やす・減らすことと無い番地の拒み。壊すときの連なりは guest/d3d9init.c の縦断試験"
+
+[[check]]
+apis = [
+    "d3d9!IDirect3D9::CheckDepthStencilMatch", "d3d9!IDirect3D9::CheckDeviceFormat", "d3d9!IDirect3D9::CheckDeviceFormatConversion", "d3d9!IDirect3D9::CheckDeviceMultiSampleType",
+    "d3d9!IDirect3D9::CheckDeviceType", "d3d9!IDirect3D9::CreateDevice", "d3d9!IDirect3D9::EnumAdapterModes", "d3d9!IDirect3D9::GetAdapterCount",
+    "d3d9!IDirect3D9::GetAdapterDisplayMode", "d3d9!IDirect3D9::GetAdapterIdentifier", "d3d9!IDirect3D9::GetAdapterModeCount", "d3d9!IDirect3D9::GetAdapterMonitor",
+    "d3d9!IDirect3D9::GetDeviceCaps", "d3d9!IDirect3DDevice9::Clear", "d3d9!IDirect3DDevice9::CreateOffscreenPlainSurface", "d3d9!IDirect3DDevice9::CreateStateBlock",
+    "d3d9!IDirect3DDevice9::CreateTexture", "d3d9!IDirect3DDevice9::CreateVertexBuffer", "d3d9!IDirect3DDevice9::CreateVertexDeclaration", "d3d9!IDirect3DDevice9::GetBackBuffer",
+    "d3d9!IDirect3DDevice9::GetCreationParameters", "d3d9!IDirect3DDevice9::GetDepthStencilSurface", "d3d9!IDirect3DDevice9::GetDeviceCaps", "d3d9!IDirect3DDevice9::GetDirect3D",
+    "d3d9!IDirect3DDevice9::GetDisplayMode", "d3d9!IDirect3DDevice9::GetNumberOfSwapChains", "d3d9!IDirect3DDevice9::GetRenderTarget", "d3d9!IDirect3DDevice9::GetRenderTargetData",
+    "d3d9!IDirect3DDevice9::GetTransform", "d3d9!IDirect3DDevice9::GetViewport", "d3d9!IDirect3DDevice9::SetTransform", "d3d9!IDirect3DDevice9::TestCooperativeLevel",
+    "d3d9!IDirect3DShaderValidator9::Begin", "d3d9!IDirect3DShaderValidator9::End", "d3d9!IDirect3DShaderValidator9::Instruction", "d3d9!IDirect3DSurface9::GetDesc",
+    "d3d9!IDirect3DSurface9::GetType", "d3d9!IDirect3DSurface9::LockRect", "d3d9!IDirect3DSurface9::UnlockRect", "d3d9!IDirect3DTexture9::GetLevelCount",
+    "d3d9!IDirect3DTexture9::GetLevelDesc", "d3d9!IDirect3DTexture9::GetSurfaceLevel", "d3d9!IDirect3DTexture9::GetType", "d3d9!IDirect3DTexture9::LockRect",
+    "d3d9!IDirect3DTexture9::UnlockRect", "d3d9!IDirect3DVertexBuffer9::GetDesc", "d3d9!IDirect3DVertexBuffer9::GetType", "d3d9!IDirect3DVertexBuffer9::Lock",
+    "d3d9!IDirect3DVertexBuffer9::Unlock",
+]
+clauses = []
+kani = "d3d9_kind_interfaces"
+domain = "オブジェクトの種類が呼べる方法の表を決めること。方法ごとの答えは guest/d3d9init.c・d3d9caps.c・d3d9pure.c・d3d9perf.c の縦断試験"
+
+[[check]]
+apis = [
+    "d3d9!IDirect3D9::CreateDevice", "d3d9!IDirect3DDevice9::GetDepthStencilSurface",
+]
+clauses = []
+kani = "d3d9_depth_formats"
+domain = "深度の形式の語"
+
+[[check]]
+apis = [
+    "d3d9!IDirect3DDevice9::CreateTexture", "d3d9!IDirect3DTexture9::GetLevelCount", "d3d9!IDirect3DTexture9::GetLevelDesc",
+]
+clauses = []
+kani = "d3d9_level_sizes"
+domain = "段の数と段の大きさ"
+
+[[check]]
+apis = [
+    "d3d9!IDirect3DDevice9::SetTransform", "d3d9!IDirect3DDevice9::GetTransform",
+]
+clauses = []
+kani = "d3d9_transform_states"
+domain = "変換の番号"
+
+[[check]]
+apis = [
+    "d3d9!IDirect3DSurface9::LockRect", "d3d9!IDirect3DTexture9::LockRect",
+]
+clauses = []
+kani = "d3d9_lock_rects"
+domain = "Lock できる矩形"
+
+[[check]]
+apis = [
+    "gdi32!GetFontLanguageInfo", "usp10!ScriptGetFontProperties",
+]
+clauses = []
+kani = "gdi_measured_font_row"
+domain = "選んだ論理フォントと測ったフォントの照合"
+
+[[check]]
+apis = [
+    "msacm32!acmDriverClose", "msacm32!acmDriverDetailsA", "msacm32!acmDriverEnum", "msacm32!acmDriverOpen",
+    "msacm32!acmFormatTagDetailsA",
+]
+clauses = []
+kani = "acm_handle_ordinals"
+domain = "駆動部の番号とハンドルの付け方。説明と形式の表は guest/dxsound.c の縦断試験"
+
+[[check]]
+apis = [
     "user32!SetRect", "user32!SetRectEmpty", "user32!CopyRect", "user32!InflateRect", "user32!OffsetRect",
     "user32!UnionRect", "user32!IntersectRect", "user32!SubtractRect",
     "user32!GetWindowRect", "user32!GetClientRect", "user32!AdjustWindowRect", "user32!AdjustWindowRectEx",
@@ -13,6 +110,22 @@ clauses = []
 kani = "user_rect_byte_order"
 test = "sake win::user32::geometry_tests::exhaustive_rect_byte_positions"
 domain = "共有する RECT の符号化・復号のみ。16 バイトのうち 1 バイトを 0..255、残りを 0 にした 4096 組。各 API の座標の選択、構造体の配置、ゲストメモリは除く"
+
+[[check]]
+apis = [
+    "usp10!ScriptGetProperties", "usp10!ScriptGetFontProperties", "usp10!ScriptFreeCache",
+]
+clauses = []
+kani = "usp10_layout_fits"
+domain = "文字の種類の表と SCRIPT_CACHE の区画の置き場所が重ならないこと。フォントごとの値は guest/dxfont.c の縦断試験"
+
+[[check]]
+apis = [
+    "winmm!mixerGetControlDetailsA", "winmm!mixerSetControlDetails",
+]
+clauses = []
+kani = "mixer_details_form"
+domain = "受ける MIXERCONTROLDETAILS の形"
 
 [[check]]
 apis = ["advapi32!AllocateAndInitializeSid", "advapi32!FreeSid"]
@@ -91,6 +204,48 @@ apis = ["comctl32!InitCommonControls", "comctl32!InitCommonControlsEx"]
 clauses = []
 kani = "comctl_init_decision"
 domain = "InitCommonControlsEx の決め方 decide の全 u32 入力。InitCommonControls は decide を呼ばず登録を変えないことはコードの形で、Windows との照合は guest/commctl.c の縦断試験。窓のクラスの登録自体を除く。"
+
+[[check]]
+apis = ["d3d9!Direct3DCreate9"]
+clauses = []
+kani = "d3d9_versions"
+domain = "受ける版の全ての 32 ビットの値"
+
+[[check]]
+apis = ["d3d9!IDirect3D9::CreateDevice"]
+clauses = []
+kani = "d3d9_present_round_trip"
+domain = "D3DPRESENT_PARAMETERS の読みと決めた値の書き戻し"
+
+[[check]]
+apis = ["d3d9!IDirect3D9::CreateDevice"]
+clauses = []
+kani = "d3d9_single_control"
+domain = "x87 の制御語の精度の欄"
+
+[[check]]
+apis = ["d3d9!IDirect3DDevice9::Clear"]
+clauses = []
+kani = "d3d9_clear_flags"
+domain = "旗と深度の形式の組"
+
+[[check]]
+apis = ["d3d9!IDirect3DDevice9::Clear"]
+clauses = []
+kani = "d3d9_clear_rects"
+domain = "矩形と描く先の重なり"
+
+[[check]]
+apis = ["d3d9!IDirect3DDevice9::CreateVertexDeclaration"]
+clauses = []
+kani = "d3d9_plain_elements"
+domain = "受ける頂点の要素"
+
+[[check]]
+apis = ["d3d9!IDirect3DShaderValidator9::Instruction"]
+clauses = []
+kani = "d3d9_address_component"
+domain = "相対の番地の語"
 
 [[check]]
 apis = ["d3dx9!D3DXAssembleShader"]
@@ -297,22 +452,22 @@ kani = "dsound_device_guids"
 domain = "全ての 16 バイトの GUID"
 
 [[check]]
+apis = ["dsound!DirectSoundCreate", "dsound!IDirectSound::CreateSoundBuffer"]
+clauses = []
+kani = "dsound_primary_flags"
+domain = "一次バッファの旗の組ごとの答え"
+
+[[check]]
 apis = ["dsound!DirectSoundCreate8", "dsound!IDirectSound::CreateSoundBuffer"]
 clauses = []
 kani = "dsound_desc_shape"
-domain = "DSBUFFERDESC の全ての大きさの形"
+domain = "DSBUFFERDESC の形"
 
 [[check]]
 apis = ["dsound!IDirectSound::CreateSoundBuffer"]
 clauses = []
 kani = "dsound_algorithm_verdicts"
 domain = "DSBUFFERDESC の 3D の算法の扱い"
-
-[[check]]
-apis = ["dsound!IDirectSound::CreateSoundBuffer"]
-clauses = []
-kani = "dsound_primary_flags"
-domain = "CreateSoundBuffer の一次バッファの旗"
 
 [[check]]
 apis = ["dsound!IDirectSound::Initialize", "dsound!IDirectSound::Compact", "dsound!IDirectSound::GetCaps", "dsound!IDirectSound::GetSpeakerConfig", "dsound!IDirectSound::SetSpeakerConfig", "dsound!IDirectSound::SetCooperativeLevel", "dsound!IDirectSound::CreateSoundBuffer", "dsound!IDirectSound::DuplicateSoundBuffer"]
@@ -716,7 +871,7 @@ domain = "埋め込みビットマップの全ての幅と、その中の全て�
 apis = ["gdi32!TextOutA"]
 clauses = []
 kani = "gdi_system_hinted"
-domain = "全ての符号位置・面の種類"
+domain = "全ての 32 ビットの大きさと 8 ビットの比例し始める大きさ"
 
 [[check]]
 apis = ["gdi32!TextOutA"]
@@ -1306,6 +1461,12 @@ kani = "interlocked_compared"
 domain = "任意の三つの 32 ビットの語"
 
 [[check]]
+apis = ["kernel32!InterlockedCompareExchange"]
+clauses = []
+kani = "interlocked_compared"
+domain = "書く値と返す値。ゲストのメモリの読み書きを除く"
+
+[[check]]
 apis = ["kernel32!IsProcessorFeaturePresent"]
 clauses = []
 kani = "processor_feature_rules"
@@ -1677,6 +1838,12 @@ clauses = []
 kani = "kernelbase_critsec_try_enter"
 
 [[check]]
+apis = ["msacm32!acmGetVersion"]
+clauses = []
+kani = "acm_version_word"
+domain = "版の語の部品"
+
+[[check]]
 apis = ["msvcrt!_CIpow"]
 clauses = []
 kani = "f80_log_and_exp_never_panic"
@@ -1853,6 +2020,12 @@ apis = ["shell32!DragAcceptFiles"]
 clauses = []
 kani = "user_accept_files_style"
 domain = "DragAcceptFiles の拡張様式"
+
+[[check]]
+apis = ["shell32!ExtractIconA"]
+clauses = []
+kani = "shell_extracts_own_first_icon"
+domain = "受ける番号とファイル。資源の読みは guest/dxutwin.c の縦断試験"
 
 [[check]]
 apis = ["shell32!SHGetPathFromIDListA", "shell32!SHGetSpecialFolderLocation"]
@@ -2097,6 +2270,12 @@ test = "sake win::user32::geometry_tests::exhaustive_client_coordinates"
 domain = "原点と点の各軸が i32 の両端・-1・0・1 の全 625 組。画面とクライアント間の 32 ビット変換と往復"
 
 [[check]]
+apis = ["user32!ClipCursor"]
+clauses = []
+kani = "user_clip_release"
+domain = "囲いを解く呼び出しの答え"
+
+[[check]]
 apis = ["user32!CreateMenu", "user32!CreatePopupMenu"]
 clauses = []
 kani = "menu_handles_never_repeat"
@@ -2269,6 +2448,12 @@ kani = "user_end_paint"
 domain = "EndPaint が DC にすること。描いた面とホストへの出力を除く"
 
 [[check]]
+apis = ["user32!EnumDisplaySettingsA"]
+clauses = []
+kani = "user_display_settings"
+domain = "番号ごとの設定"
+
+[[check]]
 apis = ["user32!FindWindowA"]
 clauses = []
 kani = "findwin_title_fold"
@@ -2285,6 +2470,12 @@ apis = ["user32!GetActiveWindow"]
 clauses = []
 kani = "user_active_word"
 domain = "全てのハンドル"
+
+[[check]]
+apis = ["user32!GetActiveWindow"]
+clauses = []
+kani = "user_active_word"
+domain = "活性のウィンドウと呼んだスレッドの組の答え"
 
 [[check]]
 apis = ["user32!GetClassInfoA", "user32!CreateWindowExA", "user32!UnregisterClassA"]
@@ -2614,6 +2805,12 @@ kani = "user_button_point"
 domain = "WM_LBUTTONUP の任意の引数とボタンの大きさ"
 
 [[check]]
+apis = ["user32!SendMessageA"]
+clauses = []
+kani = "user_control_dialog_codes"
+domain = "コントロールへ送った WM_GETDLGCODE の答え。他のメッセージの答えは guest/dxclick.c・dxmenu.c の縦断試験"
+
+[[check]]
 apis = ["user32!SetForegroundWindow"]
 clauses = []
 kani = "user_foreground_bring"
@@ -2762,7 +2959,7 @@ domain = "WM_PAINT の手続きの後に消去を送るか。送る順とメッ�
 apis = ["user32!UpdateWindow", "user32!SetFocus", "user32!SendMessageA"]
 clauses = []
 kani = "user_control_face"
-domain = "縦横・文字・字の幅が 0 から 255 のコントロールの絵の全ての形と状態。文字の置き場所と拒む見え方"
+domain = "任意の 32 ビットの部屋と大きさの、押しボタンとチェックボックスの文字と箱の真ん中の置き場所。色を除く"
 
 [[check]]
 apis = ["user32!UpdateWindow"]
@@ -2785,6 +2982,12 @@ apis = ["user32!wsprintfA", "user32!wvsprintfA"]
 clauses = []
 kani = "printf_fill_and_refusal"
 domain = "wsprintfA の幅の詰め方と、整数の書式で測っていない組の決め方 (任意の書式と値)。書式の読み方、引数、数字の文字と Windows との照合は guest/trialmisc.c の縦断試験。"
+
+[[check]]
+apis = ["usp10!ScriptRecordDigitSubstitution"]
+clauses = []
+kani = "usp10_digit_substitution"
+domain = "既定のロケールの桁の置き換えの二語"
 
 [[check]]
 apis = ["uxtheme!IsAppThemed", "uxtheme!IsThemeActive", "uxtheme!GetThemeAppProperties"]
@@ -2814,6 +3017,18 @@ domain = "文を引く番号"
 apis = ["winmm!mciSendCommandA"]
 clauses = []
 kani = "winmm_movie_motion"
+
+[[check]]
+apis = ["winmm!mixerGetLineControlsA"]
+clauses = []
+kani = "mixer_controls_form"
+domain = "受ける MIXERLINECONTROLSA の形と旗"
+
+[[check]]
+apis = ["winmm!mixerOpen"]
+clauses = []
+kani = "mixer_open_window"
+domain = "知らせる相手の決め方"
 
 [[check]]
 apis = ["winmm!mmioAscend", "winmm!mmioDescend"]

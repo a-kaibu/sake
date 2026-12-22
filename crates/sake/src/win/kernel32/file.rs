@@ -277,7 +277,7 @@ pub(in crate::win) enum Unstarted {
 /// ファイル全体を読むあいだの、ほかの書き手の扱い。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::win) enum Writers {
-    /// 書くために開いているものとも並べる (初期化ファイルとファイルのフォント。Windows の共有の条件は測っていない)。
+    /// 書くために開いているものとも並べる (初期化ファイル・ファイルのフォント・実行中に読み込む DLL・動画など。Windows の共有の条件は測っていない)。
     Allowed,
     /// 書くために開いているものとは並べない (ファイルのカーソル、guest/curfile.golden の write_open)。
     Refused,
