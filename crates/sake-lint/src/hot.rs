@@ -194,7 +194,7 @@ fn boxed_copy(repo: &mut Repo) {
 
 /// 自己試験: 台帳が無くなった関数を指す。
 fn stale_entry(repo: &mut Repo) {
-    repo.edit("crates/sake-wasmi/src/lib.rs", |text| text.replacen("fn suspend(", "fn suspended(", 1).replacen("suspend(true, addr, len)", "suspended(true, addr, len)", 1).replacen("suspend(false, addr, len)", "suspended(false, addr, len)", 1));
+    repo.edit("crates/sake-wasmi/src/machine.rs", |text| text.replacen("fn suspend<", "fn suspended<", 1));
 }
 
 /// 自己試験: V8 の受け口で計測器のように動的に呼ぶ。

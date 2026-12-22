@@ -19,7 +19,7 @@ use std::collections::BTreeMap;
 
 use sake_wasm::abi::{self, Running, Stored};
 use sake_wasm::batch::Batch;
-use sake_wasm::dispatch::{Called, Chain, Engine};
+use sake_wasm::dispatch::{Called, Chain, Engine, Loader};
 use sake_guestmem::backing::Backing;
 use sake_guestmem::region::{LinearRegion, RegionSource};
 
@@ -237,7 +237,7 @@ impl RegionSource for JsEngine {
     }
 }
 
-impl Engine for JsEngine {
+impl Loader<u32> for JsEngine {
     type Module = i32;
     type Error = &'static str;
 
@@ -302,7 +302,9 @@ impl Engine for JsEngine {
         imports::unlink();
         self.linked = false;
     }
+}
 
+impl Engine for JsEngine {
     ///
     /// 篩型で絞らない: 整数はどの値でも (JavaScript との境界の符号を写すだけ)
     #[flux_rs::spec(fn<B>(&mut Self, &i32, &mut Cpu, &mut B, abi::Run, Running, &Chain) -> Result<Called, &str>)]
