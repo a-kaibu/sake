@@ -1,7 +1,6 @@
 /*
- * 地域の番号と名前、番号の比べ方、8.3 の名前の調べ、コードページの番号の縦断シナリオ (kernel32 の LCIDToLocaleName・
- * LocaleNameToLCID・ConvertDefaultLocale・GetSystemDefaultLocaleName・CompareStringOrdinal・CheckNameLegalDOS8Dot3A/W・
- * GetOEMCP・GetConsoleCP・GetConsoleOutputCP・SetFileApisToANSI・AreFileApisANSI)。
+ * 地域の番号と名前、番号の比べ方、8.3 の名前の調べの縦断シナリオ (kernel32 の LCIDToLocaleName・
+ * LocaleNameToLCID・ConvertDefaultLocale・GetSystemDefaultLocaleName・CompareStringOrdinal・CheckNameLegalDOS8Dot3A/W)。
  *
  * 各呼び出しの前に最後のエラーを 1234 にする。
  */
@@ -16,12 +15,6 @@ IMPORT int WINAPI GetSystemDefaultLocaleName(WCHAR *name, int size);
 IMPORT int WINAPI CompareStringOrdinal(const WCHAR *one, int one_length, const WCHAR *two, int two_length, BOOL ignore_case);
 IMPORT BOOL WINAPI CheckNameLegalDOS8Dot3A(LPCSTR name, char *oem, DWORD oem_size, BOOL *spaces, BOOL *legal);
 IMPORT BOOL WINAPI CheckNameLegalDOS8Dot3W(const WCHAR *name, char *oem, DWORD oem_size, BOOL *spaces, BOOL *legal);
-IMPORT DWORD WINAPI GetOEMCP(void);
-IMPORT DWORD WINAPI GetConsoleCP(void);
-IMPORT DWORD WINAPI GetConsoleOutputCP(void);
-IMPORT void WINAPI SetFileApisToANSI(void);
-IMPORT void WINAPI SetFileApisToOEM(void);
-IMPORT BOOL WINAPI AreFileApisANSI(void);
 
 #define MARK 1234u
 
@@ -68,6 +61,23 @@ static void fill(void) {
     }
     wide[4] = 0;
     wide[299] = 0;
+}
+
+/* 名前。ASCII の書ける文字の他は \\xNN で書く。 */
+static void put_name(const char *name) {
+    static const char DIGITS[] = "0123456789abcdef";
+    for (; *name != 0; name++) {
+        unsigned char byte = (unsigned char)*name;
+        char text[5] = {0, 0, 0, 0, 0};
+        text[0] = (char)byte;
+        if (byte < 0x20 || byte >= 0x7F) {
+            text[0] = '\\';
+            text[1] = 'x';
+            text[2] = DIGITS[byte >> 4];
+            text[3] = DIGITS[byte & 15];
+        }
+        put(text);
+    }
 }
 
 static void ids(void) {
@@ -144,7 +154,7 @@ static void forms(void) {
     DWORD i;
     for (i = 0; i < sizeof NAMES / sizeof NAMES[0]; i++) {
         put("locale_form [");
-        put(NAMES[i]);
+        put_name(NAMES[i]);
         put("]");
         SetLastError(MARK);
         answer(" lcid", LocaleNameToLCID(widened(NAMES[i]), 0));
@@ -191,6 +201,19 @@ static void compares(void) {
     SetLastError(MARK);
     answer(" high", (DWORD)CompareStringOrdinal(L"\xFFFF", 1, L"a", 1, FALSE));
     put("\r\n");
+    /* 読めないページの手前で違う文字列。違う所より後ろは読まない。 */
+    {
+        char *pages = VirtualAlloc(NULL, 0x2000u, 0x2000u, 4);
+        WCHAR *last;
+        VirtualAlloc(pages, 0x1000u, 0x1000u, 4);
+        last = (WCHAR *)(void *)(pages + 0xFFE);
+        *last = 'a';
+        SetLastError(MARK);
+        answer("ordinal edge", (DWORD)CompareStringOrdinal(last, 2, L"bb", 2, FALSE));
+        SetLastError(MARK);
+        answer(" folded", (DWORD)CompareStringOrdinal(L"bb", 2, last, 2, TRUE));
+        put("\r\n");
+    }
     /* 区別しない比べ方で、全ての番号を、ビット 5 だけ違う番号と一つ後の番号と比べ、等しくなる組の数と、組の番号を混ぜた値を書く。 */
     for (unit = 0; unit < 0x10000; unit++) {
         WCHAR left = (WCHAR)unit;
@@ -220,7 +243,7 @@ static void legal(void) {
     for (i = 0; i < sizeof NAMES / sizeof NAMES[0]; i++) {
         DWORD k;
         put("legal [");
-        put(NAMES[i]);
+        put_name(NAMES[i]);
         put("]");
         for (k = 0; k < 2; k++) {
             char oem[16] = "~~~~~~~~~~~~~~~";
@@ -249,6 +272,18 @@ static void legal(void) {
         put(oem);
         SetLastError(MARK);
         answer(" null", (DWORD)CheckNameLegalDOS8Dot3A("abcdefgh.txt", NULL, i, NULL, &good));
+        put("\r\n");
+    }
+    /* 短い名前の入れ物。 */
+    for (i = 0; i < 5; i++) {
+        char oem[16] = "~~~~~~~~~~~~~~~";
+        BOOL good = 0x5A;
+        put_value("legal short size", i);
+        SetLastError(MARK);
+        answer(" result", (DWORD)CheckNameLegalDOS8Dot3A("ab", oem, i, NULL, &good));
+        put_value(" legal", (DWORD)good);
+        put(" oem=");
+        put(oem);
         put("\r\n");
     }
     /* 誤りの重なり: 名前か答えの番地が NULL で、入れ物が短いか NULL。 */
@@ -303,16 +338,6 @@ void entry(void) {
     forms();
     compares();
     legal();
-    SetLastError(MARK);
-    answer("page oem", GetOEMCP());
-    /* コンソールのコードページは起こした側の設定なので、同じかどうかだけを書く。 */
-    SetLastError(MARK);
-    put_value(" console_same", GetConsoleCP() == GetConsoleOutputCP());
-    SetFileApisToOEM();
-    put_value(" file_apis", (DWORD)AreFileApisANSI());
-    SetLastError(MARK);
-    SetFileApisToANSI();
-    answer(" ansi", (DWORD)AreFileApisANSI());
-    put("\r\nlocaleids: end\r\n");
+    put("localeids: end\r\n");
     ExitProcess(42);
 }

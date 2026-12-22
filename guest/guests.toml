@@ -2621,6 +2621,12 @@ safeseh = false
 codepage = 1252
 
 [[guest]]
+name = "localeform"
+about = "地域の名前の形の縦断シナリオのゲスト (`guest/localeform.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "localetab"
 about = "地域の番号と名前の対応の表の縦断シナリオのゲスト (`guest/localetab.c`)。"
 golden = true

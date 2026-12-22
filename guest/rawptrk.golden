@@ -140,6 +140,7 @@ CheckNameLegalDOS8Dot3A.name raised=0xc0000005 write=0x00000000 at=0x00001000 ke
 CheckNameLegalDOS8Dot3A.legal raised=0xc0000005 write=0x00000001 at=0x00001000 kept
 CheckNameLegalDOS8Dot3A.spaces raised=0xc0000005 write=0x00000001 at=0x00001000 kept
 CheckNameLegalDOS8Dot3A.oem raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+CheckNameLegalDOS8Dot3A.oem_and_spaces raised=0xc0000005 write=0x00000001 at=0x00001000 kept
 CheckNameLegalDOS8Dot3W.name raised=0xc0000005 write=0x00000000 at=0x00001000 kept
 CheckNameLegalDOS8Dot3W.legal raised=0xc0000005 write=0x00000001 at=0x00001000 kept
 CheckNameLegalDOS8Dot3W.spaces raised=0xc0000005 write=0x00000001 at=0x00001000 kept

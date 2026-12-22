@@ -233,6 +233,7 @@ static const Case CASES[] = {
     {"CheckNameLegalDOS8Dot3A.legal", CheckNameLegalDOS8Dot3A, 5, TRUE, {TEXT, 0, 0, 0, BAD}},
     {"CheckNameLegalDOS8Dot3A.spaces", CheckNameLegalDOS8Dot3A, 5, TRUE, {TEXT, 0, 0, BAD, ROOM}},
     {"CheckNameLegalDOS8Dot3A.oem", CheckNameLegalDOS8Dot3A, 5, TRUE, {TEXT, BAD, 13, 0, ROOM}},
+    {"CheckNameLegalDOS8Dot3A.oem_and_spaces", CheckNameLegalDOS8Dot3A, 5, TRUE, {TEXT, BAD, 13, 0x2000, ROOM}},
     {"CheckNameLegalDOS8Dot3W.name", CheckNameLegalDOS8Dot3W, 5, TRUE, {BAD, 0, 0, 0, ROOM}},
     {"CheckNameLegalDOS8Dot3W.legal", CheckNameLegalDOS8Dot3W, 5, TRUE, {WTEXT, 0, 0, 0, BAD}},
     {"CheckNameLegalDOS8Dot3W.spaces", CheckNameLegalDOS8Dot3W, 5, TRUE, {WTEXT, 0, 0, BAD, ROOM}},

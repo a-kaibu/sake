@@ -131,6 +131,9 @@ sake win::kernel32::folders::tests::system_dlls_live_in_their_directories
 sake win::kernel32::inifile::tests::profile_lines_follow_the_measured_rules
 sake win::kernel32::library::tests::flags_choose_what_to_find_and_how_to_count
 sake win::kernel32::library::tests::settled_paths_name_one_file
+sake win::kernel32::localeid::tests::names_ignore_case_and_joiner
+sake win::kernel32::localeid::tests::numbered_locales_round_trip
+sake win::kernel32::localeid::tests::unknown_names_need_the_tag_shape
 sake win::kernel32::lookup::tests::blank_names_are_refused
 sake win::kernel32::lookup::tests::extensions_join_undotted_names
 sake win::kernel32::lookup::tests::listed_places_lose_one_dot
@@ -1600,6 +1603,8 @@ sake::guests locale::any_working_host_matches_windows
 sake::guests locale::the_default_host_matches_windows
 sake::guests localedef::any_working_host_matches_windows
 sake::guests localedef::the_default_host_matches_windows
+sake::guests localeform::any_working_host_matches_windows
+sake::guests localeform::the_default_host_matches_windows
 sake::guests localeids::any_working_host_matches_windows
 sake::guests localeids::the_default_host_matches_windows
 sake::guests locales::any_working_host_matches_windows

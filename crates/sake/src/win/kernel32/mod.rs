@@ -31,7 +31,10 @@ pub(super) mod heap;
 mod identity;
 pub(super) mod interlocked;
 pub(super) mod library;
+mod localeid;
 pub(super) mod localename;
+mod ordinal;
+mod dosname;
 mod lock;
 pub(super) mod lstr;
 pub(in crate::win) mod mapping;
@@ -125,8 +128,8 @@ pub struct Kernel32 {
     pub(in crate::win) eras_read: bool,
     /// 時差の決まりを渡した変換が成功した (初めての成功は最後のエラーを 0 にする)。
     pub(in crate::win) zones_used: bool,
-    /// GetTimeZoneInformationForYear が最後に読んだ鍵の名前 (同じ名前は読み直さない)。
-    pub(in crate::win) last_zone: Vec<u16>,
+    /// GetTimeZoneInformationForYear が最後に読んだ地域の鍵の名前 (同じ地域は読み直さない)。
+    pub(in crate::win) last_zone: Option<&'static str>,
     /// 実行ファイルのパスとコマンド行。
     pub(in crate::win) process_text: process::Process,
     /// 環境変数。
@@ -183,7 +186,7 @@ impl Kernel32 {
             missing_languages: message::MissingLanguages::default(),
             eras_read: false,
             zones_used: false,
-            last_zone: Vec::new(),
+            last_zone: None,
             process_text: process::Process::default(),
             environment: environ::Environment::default(),
             console: console::Console::default(),
@@ -211,7 +214,7 @@ impl crate::win::ctx::DllState for Kernel32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Kernel32`] の [`crate::win::api::Dll::tables`])。win/kernel32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 74] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 77] = [
     &dateform::APIS,
     &longname::APIS,
     &lookup::APIS,
@@ -247,7 +250,10 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 74] = [
     &identity::APIS,
     &interlocked::APIS,
     &library::APIS,
+    &localeid::APIS,
     &localename::APIS,
+    &ordinal::APIS,
+    &dosname::APIS,
     &lock::APIS,
     &lstr::APIS,
     &mapping::APIS,

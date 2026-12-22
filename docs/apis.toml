@@ -8776,6 +8776,20 @@ verified = ["waittimer.golden: cancel_armed, cancel_again, cancel_wait0, cancel_
 
 [[api]]
 module = "kernel32"
+name = "CheckNameLegalDOS8Dot3A"
+contract = "8.3 の名前なら OEM の大文字の名前と空白を含むかを書き、使えるかを書いて TRUE。短い入れ物は ERROR_INSUFFICIENT_BUFFER、NULL の番地の誤りは ERROR_INVALID_PARAMETER で FALSE。"
+unsupported = ["Kernel32Case::NonAsciiName", "Kernel32Case::TextTooLong", "Kernel32Case::InvalidName"]
+verified = ["localeids.golden: legal"]
+
+[[api]]
+module = "kernel32"
+name = "CheckNameLegalDOS8Dot3W"
+contract = "CheckNameLegalDOS8Dot3A と同じで、名前は UTF-16。"
+unsupported = ["Kernel32Case::NonAsciiName", "Kernel32Case::TextTooLong"]
+verified = ["localeids.golden: legal"]
+
+[[api]]
+module = "kernel32"
 name = "CloseHandle"
 contract = "ハンドルを閉じて TRUE。閉じたファイルは未完了の要求が終わってからホストでも閉じる。無効なハンドルは FALSE と ERROR_INVALID_HANDLE。現在のプロセスとスレッドの疑似ハンドルは何もせずに TRUE (最後のエラーは変えない)。写像のハンドルを閉じても見え方は残り、最後のハンドルで名前が消える。"
 unsupported = ["Kernel32Case::CloseWaitedMutex", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::RegistryKeyHandle"]
@@ -8794,6 +8808,20 @@ name = "CompareStringA"
 contract = "LOCALE_USER_DEFAULT で、比べ方が 0 か NORM_IGNORECASE なら、二つの列を並べ方のキー (ASCII の 0x01-0x7F の重み、sortkey.golden。日本語の地域では測った 2 バイトの文字も、sortkeyja.ja-golden) の順に比べ、CSTR_LESS_THAN (1)・CSTR_EQUAL (2)・CSTR_GREATER_THAN (3) を返す。同じバイトの列は CSTR_EQUAL。プロセスで最初の比べる呼び出し (lstrcmpiA を含む) は最後のエラーを 0 にし、後の呼び出しは変えない。"
 unsupported = ["Kernel32Case::OtherLocale", "Kernel32Case::OtherCompareFlags", "Kernel32Case::LengthBelowMinus1", "Kernel32Case::UnreadableString", "Kernel32Case::UnmeasuredSortBytes"]
 verified = ["krkrboot.golden: compare.same, compare.terminated, compare.ignorecase, compare.empty", "sortkeyja.ja-golden: cmp.Path, cmp.SavePath, cmp.Silent, cmp.Overwrite, cmp.Title, cmp.Text, cmp.License, cmp.Setup, cmp.Presetup, cmp.TempMode, cmp.Shortcut, cmp.Delete, cmp.ExtSign"]
+
+[[api]]
+module = "kernel32"
+name = "CompareStringOrdinal"
+contract = "UTF-16 の単位の番号の順 (区別しなければ大文字にしてから) を 1・2・3 で返す。違う所より後ろは読まない。NULL・-1 より小さい長さ・0 と 1 の他の旗は ERROR_INVALID_PARAMETER で 0。"
+unsupported = ["Kernel32Case::TextTooLong"]
+verified = ["localeids.golden: ordinal"]
+
+[[api]]
+module = "kernel32"
+name = "ConvertDefaultLocale"
+contract = "既定の地域を指す番号は既定の地域、国の無い地域の番号は国のある地域、他はそのままの番号。最後のエラーは変えない。"
+unsupported = []
+verified = ["localeids.golden: lcid"]
 
 [[api]]
 module = "kernel32"
@@ -9819,6 +9847,13 @@ verified = ["lcdump.golden: system, system.error"]
 
 [[api]]
 module = "kernel32"
+name = "GetSystemDefaultLocaleName"
+contract = "収まれば既定の地域の名前と終わりの 0 を書いてその数。5 単位より小さければ書かずに、収まらなければ入る所まで書いて ERROR_INSUFFICIENT_BUFFER、負の大きさは ERROR_INVALID_PARAMETER で 0。"
+unsupported = ["Kernel32Case::TextTooLong"]
+verified = ["localeids.golden: lcid size"]
+
+[[api]]
+module = "kernel32"
 name = "GetSystemDefaultUILanguage"
 contract = "システムの画面の言語。地域の言語と同じ (932 の設定なら 0x0411、1252 なら 0x0409)。最後のエラーは変えない。"
 unsupported = []
@@ -10375,6 +10410,13 @@ verified = ["wow64.golden: pseudo, pseudo.again, opened, null"]
 
 [[api]]
 module = "kernel32"
+name = "LCIDToLocaleName"
+contract = "番号の地域の名前 (国の無い地域は、LOCALE_ALLOW_NEUTRAL_NAMES が無ければ国のある地域の名前) を書いて長さを返す。大きさ 0 は要る長さ。収まらなければ入る所まで書いて ERROR_INSUFFICIENT_BUFFER、知らない番号と旗は ERROR_INVALID_PARAMETER で 0。"
+unsupported = ["Kernel32Case::TextTooLong"]
+verified = ["localeids.golden: lcid", "localetab.golden: 0x00000409"]
+
+[[api]]
+module = "kernel32"
 name = "LCMapStringA"
 contract = "LOCALE_USER_DEFAULT の LCMAP_SORTKEY (NORM_IGNORECASE も) で、ASCII の 0x01-0x7F と日本語の地域の測った 2 バイトの文字 (漢字・かな・全角の記号、sortkeyja.ja-golden) の列の並べ方のキー (主・区別・大文字と小文字・余り・特別の重みを 01 で区切り 00 で終える) を書き、キーのバイトの数を返す。最後のエラーは変えない。 LCMAP_LOWERCASE か LCMAP_UPPERCASE は、列を地域 (0x411・0x409・0 の実行の既定) の ANSI コードページで UTF-16 にして写し、同じコードページのバイトに戻して書いてバイトの数を返す (NULL の入れ物は数だけ、列と同じ入れ物も書ける)。128 文字 (UTF-16) より長い列は成功で最後のエラーを 0 にし、他は変えない。足りない入れ物は入る文字まで書いて 0 と ERROR_INSUFFICIENT_BUFFER、NULL の列・長さ 0・地域 0x7777 は ERROR_INVALID_PARAMETER、旗 0 と両方の旗は ERROR_INVALID_FLAGS で 0。"
 unsupported = ["Kernel32Case::OtherLocale", "Kernel32Case::OtherMapFlags", "Kernel32Case::LengthBelowMinus1", "Kernel32Case::UnreadableString", "Kernel32Case::UnmeasuredSortBytes", "Kernel32Case::SortKeyTargetTooSmall", "Kernel32Case::UnmeasuredLocale", "Kernel32Case::UnmeasuredErrorPair", "Kernel32Case::UnreadableWritableMemory", "Kernel32Case::PartlyOverlappingBuffers", "Kernel32Case::SequenceOver4GiB"]
@@ -10491,6 +10533,13 @@ name = "LocalUnlock"
 contract = "固定のブロックは ERROR_NOT_LOCKED で FALSE。動かせるブロックは GlobalUnlock と同じ。"
 unsupported = ["Kernel32Case::MoveablePointerAsHandle", "Kernel32Case::NotGlobalBlock"]
 verified = ["globalmem.golden: local.fixed.unlock, fixed.local_unlock, local.moveable.unlock, local.discardable.unlock"]
+
+[[api]]
+module = "kernel32"
+name = "LocaleNameToLCID"
+contract = "名前 (大文字と小文字、- と _ を区別しない) の地域の番号。表に無い正しい形の名前は 0x1000、正しくない形と知らない旗は ERROR_INVALID_PARAMETER で 0。"
+unsupported = ["Kernel32Case::TextTooLong"]
+verified = ["localeids.golden: locale_name", "localetab.golden: 0x00000409"]
 
 [[api]]
 module = "kernel32"

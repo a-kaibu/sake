@@ -1702,6 +1702,12 @@ kani = "waitable_cancel_reply"
 domain = "CancelWaitableTimer の答え"
 
 [[check]]
+apis = ["kernel32!CheckNameLegalDOS8Dot3A", "kernel32!CheckNameLegalDOS8Dot3W"]
+clauses = []
+kani = "dos_name_shapes"
+domain = "13 バイトまでの全ての名前の形"
+
+[[check]]
 apis = ["kernel32!CloseHandle"]
 clauses = []
 kani = "close_pseudo_handles"
@@ -1736,6 +1742,18 @@ apis = ["kernel32!CompareStringA", "kernel32!lstrcmpA", "kernel32!lstrcmpiA"]
 clauses = []
 kani = "sort_order_follows_primary_weights"
 domain = "主の重みだけの一文字がキーに足すものは主の重みだけで違い、大文字は小文字と同じ主の重み。キーの比べ方は guest/sortkey.c の縦断試験。"
+
+[[check]]
+apis = ["kernel32!CompareStringOrdinal"]
+clauses = []
+kani = "ordinal_order"
+domain = "3 単位までの全ての組の順"
+
+[[check]]
+apis = ["kernel32!ConvertDefaultLocale", "kernel32!GetSystemDefaultLocaleName", "kernel32!LCIDToLocaleName"]
+clauses = []
+kani = "default_locale_ids"
+domain = "全ての番号の、既定の地域を指すか"
 
 [[check]]
 apis = ["kernel32!CopyFileA", "kernel32!CopyFileW", "kernel32!MoveFileExA", "kernel32!MoveFileExW"]
@@ -2459,6 +2477,18 @@ apis = ["kernel32!LocalFileTimeToFileTime"]
 clauses = []
 kani = "local_and_utc_round_trip"
 domain = "任意の u64 の FILETIME と i32 のずれ (分)"
+
+[[check]]
+apis = ["kernel32!LocaleNameToLCID"]
+clauses = []
+kani = "folded_name_units"
+domain = "名前の全ての単位の組の同じさ"
+
+[[check]]
+apis = ["kernel32!LocaleNameToLCID"]
+clauses = []
+kani = "locale_name_shapes"
+domain = "10 単位までの名前の形の正しさ"
 
 [[check]]
 apis = ["kernel32!LockFile", "kernel32!UnlockFile", "kernel32!ReadFile", "kernel32!WriteFile", "kernel32!CopyFileA"]

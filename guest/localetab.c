@@ -52,7 +52,7 @@ void entry(void) {
     DWORD sort;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("localetab: start\r\n");
-    for (language = 0; language < 256; language++) {
+    for (language = 0; language < 1024; language++) {
         for (sub = 0; sub < 64; sub++) {
             DWORD locale = sub << 10 | language;
             if (row(locale)) {

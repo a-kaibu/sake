@@ -23,6 +23,8 @@
 //! ミキサーの能力・線・コントロールの表 (`OUT_DIR/mixer_table.rs`) も guest/mixer.golden から作る (build/mixer.rs)。
 //! EnumSystemLocalesEx の地域と GetLocaleInfoEx の値の表 (`OUT_DIR/locale_names_table.rs`) も guest/localesex.golden から
 //! 作る (build/localenames.rs)。
+//! 地域の番号と名前の表 (`OUT_DIR/locale_ids_table.rs`) は guest/localetab.golden から、8.3 の名前の OEM の大文字の表
+//! (`OUT_DIR/oem_upper_table.rs`) は guest/localeids.golden から作る (build/localeids.rs)。
 //!
 //! 音の圧縮の駆動部の表 (`OUT_DIR/acm_table.rs`) は guest/dxsound.golden から作る (build/acm.rs)。
 //! usp10 の文字の種類の表 (`OUT_DIR/scripts_table.rs`) と、寸法を全て測ったフォントの表 (`OUT_DIR/measured_fonts_table.rs`) も
@@ -55,6 +57,8 @@ mod dxfont;
 mod halftone;
 #[path = "build/indexed.rs"]
 mod indexed;
+#[path = "build/localeids.rs"]
+mod localeids;
 #[path = "build/localenames.rs"]
 mod localenames;
 #[path = "build/menu.rs"]
@@ -223,6 +227,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     emit(&out, &localesex, "locale_names_table.rs", localenames::generate)?;
     let localedef = guest.join("localedef.golden");
     emit(&out, &localedef, "locale_defaults_table.rs", localenames::defaults)?;
+    let localetab = guest.join("localetab.golden");
+    emit(&out, &localetab, "locale_ids_table.rs", localeids::generate)?;
+    let ids_golden = guest.join("localeids.golden");
+    emit(&out, &ids_golden, "oem_upper_table.rs", localeids::oem_upper)?;
     let mixer_golden = guest.join("mixer.golden");
     emit(&out, &mixer_golden, "mixer_table.rs", mixer::generate)?;
     let dxsound = guest.join("dxsound.golden");
@@ -234,7 +242,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     emit(&out, &d3d9state, "d3d9_state.rs", d3d9::states)?;
     let dxutwin = guest.join("dxutwin.golden");
     emit(&out, &dxutwin, "access_keys_table.rs", spi::access_keys)?;
-    let mut files = vec![d3d8state, d3d9state, dxutwin, dxsound, root.join("Cargo.toml"), root.join("Cargo.lock"), golden, metrics, first, devcaps, dibcaps, palette, stock, icons, ctype, casemap, oemchar, sortkey_golden, sortkey_932, localesex, localedef, mixer_golden, dcstate, fontenum, fontenum_932, fontfam, widefont, parameters, guest.join("kernel32.def"), guest.join("sake.def"), sortkey_japanese, guest.join("bestfit.golden")];
+    let mut files = vec![d3d8state, d3d9state, dxutwin, dxsound, root.join("Cargo.toml"), root.join("Cargo.lock"), golden, metrics, first, devcaps, dibcaps, palette, stock, icons, ctype, casemap, oemchar, sortkey_golden, sortkey_932, localesex, localedef, localetab, ids_golden, mixer_golden, dcstate, fontenum, fontenum_932, fontfam, widefont, parameters, guest.join("kernel32.def"), guest.join("sake.def"), sortkey_japanese, guest.join("bestfit.golden")];
     files.extend(menu_files);
     files.extend(exports_goldens);
     files.extend(dxfont);
