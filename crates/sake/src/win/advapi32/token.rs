@@ -138,7 +138,8 @@ fn get_token_information(ctx: &mut Ctx<'_, '_, Advapi32>, (token, class, buffer,
             | Object::Timer(_)
             | Object::ChildProcess(_)
             | Object::ChildThread(_)
-            | Object::Section(..),
+            | Object::Section(..)
+            | Object::Snapshot(_),
         ) => return Err(unsupported(API, Advapi32Case::NotToken)),
         None => return ctx.fail(WinError::INVALID_HANDLE, FALSE),
     };

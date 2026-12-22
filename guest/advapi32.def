@@ -16,3 +16,4 @@ CheckTokenMembership@12
 FreeSid@4
 GetTokenInformation@20
 OpenProcessToken@12
+GetUserNameA@8

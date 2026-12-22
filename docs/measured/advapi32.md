@@ -34,3 +34,8 @@
 - 無い値を受け取り先 NULL で尋ねると種類も大きさも 0 になる。受け取り先があれば大きさは変わらない。
 - Windows NT\CurrentVersion の RegisteredOwner と RegisteredOrganization は、どちらの見え方にも無い (ERROR_FILE_NOT_FOUND)。
 - KEY_WOW64_64KEY と KEY_WOW64_32KEY の両方は ERROR_INVALID_PARAMETER (0x57) で、受け取り先は NULL。関数の値で返すだけで、最後のエラーはどれも変えない。
+
+## 利用者の名前 (GetUserNameA、guest/username.golden、808、2026-12-21、体験版 0b71)
+
+- 成功すると大きさへ終わりの 0 を含む長さを書き、最後のエラーを変えない。ちょうどの大きさで成功する。
+- 足りなければ (NULL の入れ物の大きさ 0 も) FALSE と ERROR_INSUFFICIENT_BUFFER で、入れ物には触れず、大きさへは要る長さの倍 (UTF-16 のバイト数) を書く。

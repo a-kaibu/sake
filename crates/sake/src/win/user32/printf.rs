@@ -1,4 +1,4 @@
-//! user32 の wsprintfA (呼び出し元が引数を捨てる cdecl の、数の決まらない引数)。
+//! user32 の wsprintfA (呼び出し元が引数を捨てる cdecl の、数の決まらない引数) と wvsprintfA (引数の列の番地を受け取る)。
 //!
 //! Windows 実機 (guest/trialmisc.golden の printf.*) で測った書式:
 //! - `%d`・`%i` は符号つき、`%u` は符号なしの 10 進、`%x`・`%X` は小文字・大文字の 16 進。`l` と `h` の大きさは 32 ビットの
@@ -25,15 +25,13 @@ use kome::ProcessId;
 use sake_cpu::Reg;
 
 /// 書式で文字を書く関数。
-pub static APIS: [Api; 1] = [
+pub static APIS: [Api; 2] = [
     api!(User32, "wsprintfA", wsprintf_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "wvsprintfA", wvsprintf_a),
 ];
 
 /// 書式と文字列を読む長さの上限 (wsprintfA の出力の上限と同じ 1024 文字)。
 const LIMIT: usize = 1024;
-
-/// 関数の名前。
-const API: &str = "wsprintfA";
 
 /// 一つの書式の指定。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -70,10 +68,10 @@ enum Piece {
 /// - 後: 読んだ書式と、その次の位置 @test(sake::guests trialmisc::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置は書式の中の位置で、書式の長さまでの値をとる (外は Unsupported)
-#[flux_rs::sig(fn(&[u8], usize) -> Result<(Piece, usize), End>)]
-fn piece(format: &[u8], mut at: usize) -> Result<(Piece, usize), End> {
+#[flux_rs::sig(fn(&str, &[u8], usize) -> Result<(Piece, usize), End>)]
+fn piece(api: &'static str, format: &[u8], mut at: usize) -> Result<(Piece, usize), End> {
     let mut spec = Spec::default();
-    let next = |at: usize| format.get(at).copied().ok_or(unsupported(API, User32Case::PrintfUnmeasuredFormat));
+    let next = |at: usize| format.get(at).copied().ok_or(unsupported(api, User32Case::PrintfUnmeasuredFormat));
     loop {
         match next(at)? {
             b'-' => spec.left = true,
@@ -111,7 +109,7 @@ fn piece(format: &[u8], mut at: usize) -> Result<(Piece, usize), End> {
     let after = at.saturating_add(1);
     match kind {
         b'd' | b'i' | b'u' | b'x' | b'X' | b's' | b'c' => Ok((Piece::Convert(kind, spec), after)),
-        b'S' | b'C' => Err(unsupported(API, User32Case::PrintfUnmeasuredFormat)),
+        b'S' | b'C' => Err(unsupported(api, User32Case::PrintfUnmeasuredFormat)),
         other => Ok((Piece::Literal(other), after)),
     }
 }
@@ -202,10 +200,10 @@ fn integer_unmeasured(kind: u8, spec: Spec, value: u32) -> bool {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 値はゲストの引数で、u32 の全ての値をとる
-#[flux_rs::sig(fn(&mut Vec<u8>, u8, Spec, u32) -> Result<(), End>)]
-fn integer(out: &mut Vec<u8>, kind: u8, spec: Spec, value: u32) -> Result<(), End> {
+#[flux_rs::sig(fn(&str, &mut Vec<u8>, u8, Spec, u32) -> Result<(), End>)]
+fn integer(api: &'static str, out: &mut Vec<u8>, kind: u8, spec: Spec, value: u32) -> Result<(), End> {
     if integer_unmeasured(kind, spec, value) {
-        return Err(unsupported(API, User32Case::PrintfUnmeasuredFormat));
+        return Err(unsupported(api, User32Case::PrintfUnmeasuredFormat));
     }
     let signed = value.cast_signed();
     let (sign, body): (&[u8], String) = match kind {
@@ -221,6 +219,8 @@ fn integer(out: &mut Vec<u8>, kind: u8, spec: Spec, value: u32) -> Result<(), En
 
 /// 呼び出し元のスタックに積まれた引数を順に読むもの。
 struct Stack<'c, 'e> {
+    /// 呼ばれた関数の名前。
+    api: &'static str,
     /// 呼び出したプロセス。
     process: ProcessId,
     /// ゲストのメモリ。
@@ -261,7 +261,7 @@ impl Stack<'_, '_> {
     fn text(&mut self, pointer: Va) -> Result<Result<Vec<u8>, Reply>, End> {
         match abi::read_c_string(self.process, self.env, pointer, LIMIT).or_raise(self.at)? {
             Ok(Some(text)) => Ok(Ok(text)),
-            Ok(None) => Err(unsupported(API, User32Case::PrintfUnmeasuredFormat)),
+            Ok(None) => Err(unsupported(self.api, User32Case::PrintfUnmeasuredFormat)),
             Err(reply) => Ok(Err(reply)),
         }
     }
@@ -286,7 +286,7 @@ fn render(format: &[u8], stack: &mut Stack<'_, '_>) -> Result<Result<Vec<u8>, Re
             out.push(byte);
             continue;
         }
-        let (found, after) = piece(format, at)?;
+        let (found, after) = piece(stack.api, format, at)?;
         at = after;
         if let Piece::Literal(other) = found {
             out.push(other);
@@ -294,7 +294,7 @@ fn render(format: &[u8], stack: &mut Stack<'_, '_>) -> Result<Result<Vec<u8>, Re
         }
         let Piece::Convert(kind, spec) = found else { continue };
         if matches!(kind, b's' | b'c') && (spec.long || spec.short) {
-            return Err(unsupported(API, User32Case::PrintfUnmeasuredFormat));
+            return Err(unsupported(stack.api, User32Case::PrintfUnmeasuredFormat));
         }
         let value = match stack.word()? {
             Ok(value) => value,
@@ -316,13 +316,13 @@ fn render(format: &[u8], stack: &mut Stack<'_, '_>) -> Result<Result<Vec<u8>, Re
                 pad(&mut out, spec, b"", &text);
             }
             b'c' => {
-                let byte = u8::try_from(value).map_err(|_| unsupported(API, User32Case::PrintfUnmeasuredFormat))?;
+                let byte = u8::try_from(value).map_err(|_| unsupported(stack.api, User32Case::PrintfUnmeasuredFormat))?;
                 pad(&mut out, spec, b"", &[byte]);
             }
-            _ => integer(&mut out, kind, spec, value)?,
+            _ => integer(stack.api, &mut out, kind, spec, value)?,
         }
         if out.len() > LIMIT {
-            return Err(unsupported(API, User32Case::PrintfUnmeasuredFormat));
+            return Err(unsupported(stack.api, User32Case::PrintfUnmeasuredFormat));
         }
     }
     Ok(Ok(out))
@@ -331,31 +331,61 @@ fn render(format: &[u8], stack: &mut Stack<'_, '_>) -> Result<Result<Vec<u8>, Re
 /// `wsprintfA(出力, 書式, ...)`。引数はスタックの戻り先の後ろから読む (呼び出し元が捨てる)。
 ///
 /// # 契約
-/// - 拒む: [`render`] の拒む書式。出力・書式・引数・文字列のどれかが読めないか書けなければアクセス違反の例外
-/// - 後: 書いた文字と終わりの 0 を出力へ書き、文字の数を返す。最後のエラーは変えない @test(sake::guests trialmisc::the_default_host_matches_windows)
+/// - 拒む: [`write`] の拒むもの
+/// - 後: [`write`] と同じ @test(sake::guests trialmisc::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn wsprintf_a(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
     let at = ctx.at();
     let process = ctx.process();
     let esp = ctx.core().threads.get(&ctx.thread()).ok_or(state("スレッドの状態が無い"))?.cpu.reg(Reg::Esp);
-    let [buffer, format_at] = match abi::read_value::<[u32; 2]>(process, ctx.env(), Va::new(esp).wrapping_add(4)).or_raise(at)? {
+    let [buffer, format] = match abi::read_value::<[u32; 2]>(process, ctx.env(), Va::new(esp).wrapping_add(4)).or_raise(at)? {
         Ok(words) => words,
         Err(reply) => return Ok(reply),
     };
-    let format = match abi::read_c_string(process, ctx.env(), Va::new(format_at), LIMIT).or_raise(at)? {
+    write(ctx, "wsprintfA", (Va::new(buffer), Va::new(format), Va::new(esp).wrapping_add(12)))
+}
+
+/// `wvsprintfA(出力, 書式, 引数の列)`。引数は `arguments` から順に並ぶ 32 ビットの語。
+///
+/// # 契約
+/// - 拒む: [`write`] の拒むもの
+/// - 後: [`write`] と同じ @test(sake::guests wvsprintf::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Va, Va)) -> Result<Reply, End>)]
+fn wvsprintf_a(ctx: &mut Ctx<'_, '_, User>, (buffer, format, arguments): (Va, Va, Va)) -> Result<Reply, End> {
+    write(ctx, "wvsprintfA", (buffer, format, arguments))
+}
+
+/// 関数 `api` の書式の書き出し: `format` を `arguments` から並ぶ引数で `buffer` へ書く。
+///
+/// # 契約
+/// - 拒む: [`render`] の拒む書式。出力・書式・引数・文字列のどれかが読めないか書けなければアクセス違反の例外
+/// - 後: 書いた文字と終わりの 0 を出力へ書き、文字の数を返す。最後のエラーは変えない @test(sake::guests trialmisc::the_default_host_matches_windows) @test(sake::guests wvsprintf::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, (Va, Va, Va)) -> Result<Reply, End>)]
+fn write(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (buffer, format, arguments): (Va, Va, Va)) -> Result<Reply, End> {
+    let at = ctx.at();
+    let process = ctx.process();
+    let format = match abi::read_c_string(process, ctx.env(), format, LIMIT).or_raise(at)? {
         Ok(Some(format)) => format,
-        Ok(None) => return Err(unsupported(API, User32Case::PrintfUnmeasuredFormat)),
+        Ok(None) => return Err(unsupported(api, User32Case::PrintfUnmeasuredFormat)),
         Err(reply) => return Ok(reply),
     };
-    let mut stack = Stack { process, env: ctx.env(), slot: Va::new(esp).wrapping_add(12), at };
+    let mut stack = Stack { api, process, env: ctx.env(), slot: arguments, at };
     let mut bytes = match render(&format, &mut stack)? {
         Ok(bytes) => bytes,
         Err(reply) => return Ok(reply),
     };
     let count = u32::try_from(bytes.len()).map_err(|_| state("書いた文字の数"))?;
     bytes.push(0);
-    match abi::write_bytes(process, ctx.env(), Va::new(buffer), &bytes).or_raise(at)? {
+    match abi::write_bytes(process, ctx.env(), buffer, &bytes).or_raise(at)? {
         Ok(()) => Ok(Reply::Return(count)),
         Err(reply) => Ok(reply),
     }

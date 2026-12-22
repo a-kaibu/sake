@@ -502,89 +502,50 @@ fn user_timer_reply() {
     assert!(hwnd == 0 || got != 0);
 }
 
-/// 別のスレッドへ送れるメッセージ: 同じプロセスならどの番号も、別のプロセスなら WM_USER 以上だけ (システムのメッセージは
-/// Windows が中身を写すので扱わない)。任意の番号。
+/// EndPaint: 返すのは自分のウィンドウの BeginPaint か GetDC の DC だけ、残すのは自分のウィンドウの持つ DC だけ。渡していない DC は
+/// NULL なら ERROR_DC_NOT_FOUND、もう返したものなら何もせず、他は断る。任意の DC・出どころ・返した印。
 #[kani::proof]
 #[kani::unwind(1)]
-fn user_cross_process_message() {
-    let message: u32 = kani::any();
-    let same: bool = kani::any();
-    let sendable = crate::win::user32::sent::sendable(message, same);
-    assert!(sendable == (same || message >= 0x400));
-}
-
-/// 送られたメッセージの送り手の積み重ね: 三回までの積む・降ろすのどの並びでも、降ろせるのは一番内側の送り手だけで、
-/// 断れば何も変えず、`InSendMessage` (`active`) は降ろしていない送り手があるときだけ真。
-#[kani::proof]
-#[kani::unwind(5)]
-fn user_replies_nest() {
-    let mut replies = crate::win::user32::queue::Replies::<u8>::new();
-    let mut model: [u8; 3] = [0; 3];
-    let mut depth = 0usize;
-    assert!(!replies.active());
-    for _ in 0..3 {
-        let sender: u8 = kani::any();
-        if kani::any() {
-            replies.begin(sender);
-            model[depth] = sender;
-            depth += 1;
-        } else {
-            let top = depth.checked_sub(1).map(|at| model[at]);
-            let ended = replies.end(sender);
-            assert!(ended == (top == Some(sender)));
-            if ended {
-                depth -= 1;
-            }
-        }
-        assert!(replies.senders() == &model[..depth]);
-        assert!(replies.active() == (depth > 0));
-        assert!(replies.innermost() == depth.checked_sub(1).map(|at| model[at]));
-    }
-}
-
-/// 新しい入力の印: 任意の印を二つ重ね、任意の取り出しで確かめる。選び方の無い PeekMessageA だけが確かめた時刻を
-/// 覚え、どの取り出しも印を消し、待つ種類と重なる印だけを答える。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_changes_follow_the_peeks() {
-    use super::changes::{Changes, Seen};
-    use super::retrieve::How;
-    let mut changes = Changes::new();
-    assert!(changes.seen() == Seen::Never && changes.pending(u32::MAX) == 0);
-    let [first, second, mask]: [u32; 3] = kani::any();
-    changes.mark(first);
-    changes.mark(second);
-    assert!(changes.pending(mask) == (first | second) & mask);
-    let now = kome::Instant::from_nanos(kani::any());
-    let how = if kani::any() { How::Get } else { How::Peek { remove: kani::any() } };
-    let target = match kani::any::<u8>() % 3 {
-        0 => Target::Any,
-        1 => Target::Thread,
-        _ => Target::Window(Hwnd(kani::any())),
+fn user_end_paint() {
+    use crate::win::user32::paint::{DcKind, Ended, ended};
+    let dc: u32 = kani::any();
+    let own: bool = kani::any();
+    let released: bool = kani::any();
+    let kind = match kani::any::<u8>() % 3 {
+        0 => DcKind::Get,
+        1 => DcKind::Paint,
+        _ => DcKind::Own,
     };
-    let range = if kani::any() { None } else { Some((kani::any(), kani::any())) };
-    changes.checked(how, Filter { target, range }, now);
-    assert!(changes.pending(u32::MAX) == 0);
-    let full = matches!(how, How::Peek { .. }) && target == Target::Any && range.is_none();
-    assert!(changes.seen() == if full { Seen::At(now) } else { Seen::Partly(now) });
+    let given = if kani::any() { Some((own, kind)) } else { None };
+    let got = ended(crate::win::gdi32::Hgdi(dc), given, released);
+    let mine = given.is_some() && own;
+    assert_eq!(got == Ended::Release, mine && kind != DcKind::Own);
+    assert_eq!(got == Ended::Keep, mine && kind == DcKind::Own);
+    assert_eq!(got == Ended::Missing, given.is_none() && dc == 0);
+    assert_eq!(got == Ended::Again, given.is_none() && dc != 0 && released);
 }
 
-/// タイマの期限が新しいか: 確かめていなければ新しく、確かめた時刻より後なら新しく、測っていない取り出しの前の期限は分からない。
+/// WM_PAINT の手続きの後の消去は、見えていて、消去を求められ、更新の領域の残るウィンドウだけへ送る。全ての組。
 #[kani::proof]
 #[kani::unwind(1)]
-fn user_timer_is_new_after_the_check() {
-    use super::changes::{Seen, newer};
-    let at = kome::Instant::from_nanos(kani::any());
-    let due = kome::Instant::from_nanos(kani::any());
-    assert!(newer(Seen::Never, due) == Some(true));
-    assert!(newer(Seen::At(at), due) == Some(due > at));
-    assert!(newer(Seen::Partly(at), due) == if due > at { Some(true) } else { None });
+fn user_paint_erase_left() {
+    let visible: bool = kani::any();
+    let erase: bool = kani::any();
+    let empty: bool = kani::any();
+    let left = crate::win::user32::paint::erase_left(visible, erase, empty);
+    assert_eq!(left, visible && erase && !empty);
+    assert!(!left || !empty);
 }
 
-/// MsgWaitForMultipleObjects の測った待つ種類は QS_ALLINPUT・QS_KEY・QS_POSTMESSAGE・0xFF の四つだけ。任意の種類。
+/// クラスの欄は GCL_HICON (-14) と GCL_STYLE (-26) だけ、様式は CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS の 8 通りだけ。任意の番号と様式。
 #[kani::proof]
-#[kani::unwind(5)]
-fn user_msgwait_masks() {
-    let mask: u32 = kani::any();
-    assert!(super::msgwait::measured_mask(mask) == (mask == 0x04FF || mask == 0x0001 || mask == 0x0008 || mask == 0x00FF));
+#[kani::unwind(1)]
+fn user_class_fields() {
+    use crate::win::user32::menu::system::{ClassField, class_field, measured_style};
+    let index: i32 = kani::any();
+    let field = class_field(index.cast_unsigned());
+    assert_eq!(field == Some(ClassField::Icon), index == -14);
+    assert_eq!(field == Some(ClassField::Style), index == -26);
+    let style: u32 = kani::any();
+    assert_eq!(measured_style(style), matches!(style, 0..=3 | 8..=11));
 }

@@ -168,3 +168,4 @@ InSendMessageEx@4
 SendNotifyMessageA@16
 ShutdownBlockReasonCreate@8
 ShutdownBlockReasonDestroy@4
+wvsprintfA@12

@@ -1,0 +1,66 @@
+create result=0x00000001 error=0x000004d2
+first result=0x00000001 error=0x000004d2
+first.entry size=0x00000128 usage=0x00000000 heap=0x00000000 module=0x00000000 threads=0x00000001 priority=0x00000000 flags=0x00000000
+first.process=0x00000000
+first.parent=0x00000000
+first.name=0x00000001
+first.tail zeros=0x00000000 kept=0x000000f3 after=0x00000001
+second result=0x00000001 error=0x000004d2
+second.entry size=0x00000128 usage=0x00000000 heap=0x00000000 module=0x00000000 threads=0x00000001 priority=0x00000008 flags=0x00000000
+second.process=0x00000004
+second.parent=0x00000000
+second.name=0x00000001
+second.tail zeros=0x00000000 kept=0x000000fd after=0x00000001
+self.found=0x00000001
+self.total_over_three=0x00000001
+self.entry size=0x00000128 usage=0x00000000 heap=0x00000000 module=0x00000000 threads=0x00000001 priority=0x00000008 flags=0x00000000
+self.parent=0x00000001
+self.name=0x00000001
+self.tail zeros=0x00000000 kept=0x000000f7 after=0x00000001
+end result=0x00000000 error=0x00000012
+end.size=0x00000128
+end.again result=0x00000000 error=0x00000012
+end.small result=0x00000000 error=0x00000018
+rewind result=0x00000001 error=0x000004d2
+rewind.process=0x00000000
+rewind.next result=0x00000001 error=0x000004d2
+rewind.next.process=0x00000004
+size.zero result=0x00000000 error=0x00000018
+  size=0x00000000 changed=0x00000000
+size.less result=0x00000000 error=0x00000018
+  size=0x00000127 changed=0x00000000
+size.more result=0x00000001 error=0x000004d2
+  size=0x00000129 changed=0x00000001
+size.much_more result=0x00000001 error=0x000004d2
+  size=0x00000138 changed=0x00000001
+size.next result=0x00000000 error=0x00000018
+size.next.process=0x00000004
+frozen.threads=0x00000001
+frozen.total=0x00000001
+later.more_threads=0x00000001
+apart.process=0x00000004
+fresh.next result=0x00000001 error=0x000004d2
+fresh.next.process=0x00000000
+null
+  first result=0x00000000 error=0x00000006
+  next result=0x00000000 error=0x00000006
+  size=0x00000128
+invalid
+  first result=0x00000000 error=0x00000006
+  next result=0x00000000 error=0x00000006
+  size=0x00000128
+closed
+  first result=0x00000000 error=0x00000006
+  next result=0x00000000 error=0x00000006
+  size=0x00000128
+event
+  first result=0x00000000 error=0x00000006
+  next result=0x00000000 error=0x00000006
+  size=0x00000128
+flags.process_ignored result=0x00000001 error=0x000004d2
+  self=0x00000001
+flags.inherit result=0x00000001 error=0x000004d2
+  self=0x00000001
+wait result=0xffffffff error=0x00000005
+close result=0x00000001 error=0x000004d2
+close.again result=0x00000000 error=0x00000006

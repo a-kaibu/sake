@@ -255,3 +255,6 @@ fn next_timer(user: &User, thread: ThreadId, now: Instant) -> Option<Instant> {
     }
     first
 }
+
+#[cfg(kani)]
+mod proofs;

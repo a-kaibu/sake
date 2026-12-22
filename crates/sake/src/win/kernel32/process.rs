@@ -66,6 +66,39 @@ pub(in crate::win) struct Process {
     title_wide: u32,
 }
 
+impl Process {
+    /// 実行ファイルのファイルの名前 (パスの最後の部分)。
+    ///
+    /// # 契約
+    /// - 後: 実行ファイルのパスの最後の部分
+    fn exe_file_name(&self) -> &str {
+        self.exe_path.rsplit('\\').next().unwrap_or(&self.exe_path)
+    }
+}
+
+/// 終わっていないプロセスの一つ。
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Member<'a> {
+    /// プロセス ID。
+    pub(super) pid: u32,
+    /// 起こしたプロセスのプロセス ID。
+    pub(super) parent: u32,
+    /// スレッドの数。
+    pub(super) threads: usize,
+    /// 実行ファイルのファイルの名前。
+    pub(super) name: &'a str,
+}
+
+impl<'a> Member<'a> {
+    /// 核 `core` と kernel32 の状態 `kernel32` のプロセス。
+    ///
+    /// # 契約
+    /// - 後: `core` の番号・親・スレッドの数と、`kernel32` の覚える実行ファイルの名前 @test(sake::guests childsnap::the_default_host_matches_windows)
+    fn of(core: &crate::win::Core, kernel32: &'a Kernel32) -> Member<'a> {
+        Member { pid: core.pid, parent: core.parent_pid, threads: core.threads.len(), name: kernel32.process_text.exe_file_name() }
+    }
+}
+
 impl Windows {
     /// 実行ファイルのパスとコマンド行を置く。
     ///
@@ -114,7 +147,18 @@ impl Windows {
     /// # 契約
     /// - 後: 実行ファイルのパスの最後の部分
     pub(in crate::win) fn exe_file_name(&self) -> &str {
-        self.kernel32.process_text.exe_path.rsplit('\\').next().unwrap_or(&self.kernel32.process_text.exe_path)
+        self.kernel32.process_text.exe_file_name()
+    }
+
+    /// 終わっていないプロセスの、プロセス ID の順の一覧。
+    ///
+    /// # 契約
+    /// - 後: 動いているプロセスと、終わっていない休んでいるプロセスを一つずつ、プロセス ID の順に @test(sake::guests childsnap::the_default_host_matches_windows)
+    pub(super) fn running_processes(&self) -> Vec<Member<'_>> {
+        let parked = self.procs.parked.values().filter(|parked| parked.core.exit.is_none()).map(|parked| Member::of(&parked.core, &parked.kernel32));
+        let mut members: Vec<Member<'_>> = parked.chain([Member::of(&self.core, &self.kernel32)]).collect();
+        members.sort_unstable_by_key(|member| member.pid);
+        members
     }
 
     /// 基底が `module` のモジュール (0 は実行ファイル) のパス。

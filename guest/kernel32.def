@@ -230,6 +230,10 @@ MoveFileA@8
 MoveFileExA@12
 CopyFileA@12
 GetSystemWow64DirectoryA@8
+CreateToolhelp32Snapshot@8
+Process32First@8
+Process32Next@8
+UnhandledExceptionFilter@4
 CompareFileTime@8
 LocalFileTimeToFileTime@8
 GetDiskFreeSpaceA@20
