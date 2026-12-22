@@ -40,7 +40,7 @@ pub static APIS: [Api; 4] = [
 const PRIMARY_ENGLISH: &[u8] = b"Primary Display Driver\0";
 const PRIMARY_JAPANESE: &[u8] = b"\x83\x76\x83\x89\x83\x43\x83\x7d\x83\x8a \x83\x66\x83\x42\x83\x58\x83\x76\x83\x8c\x83\x43 \x83\x68\x83\x89\x83\x43\x83\x6f\x81\x5b\0";
 /// 最初の表示の装置の名前。
-const PRIMARY_NAME: &[u8] = b"display\0";
+pub(super) const PRIMARY_NAME: &[u8] = b"display\0";
 
 /// コードページ `page` の Windows の、最初の表示の装置の説明 (終わりの 0 を含む)。
 ///
@@ -79,6 +79,8 @@ pub(super) const DD_OK: u32 = 0;
 pub(super) const E_NOTIMPL: u32 = 0x8000_4001;
 pub(super) const E_INVALIDARG: u32 = 0x8007_0057;
 pub(super) const DDERR_INVALIDPARAMS: u32 = 0x8007_0057;
+/// 参照機に無い装置の GUID。
+pub(super) const DDERR_INVALIDDIRECTDRAWGUID: u32 = 0x8876_0231;
 pub(super) const DDERR_INVALIDRECT: u32 = 0x8876_0096;
 pub(super) const DDERR_SURFACEBUSY: u32 = 0x8876_01AE;
 const DDERR_NOCOOPERATIVELEVELSET: u32 = 0x8876_00D4;
@@ -592,8 +594,8 @@ pub(super) fn drop_ref(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32) -> Result<u32, E
 }
 
 /// # 契約
-/// - 拒む: 既定以外の表示装置、集約、読めない IID、書けない出力先なら `End`。IDirectDraw7 でない IID は E_INVALIDARG
-/// - 後: 新しい DirectDraw 本体を作り、その番地を書いて DD_OK
+/// - 拒む: DDCREATE_HARDWAREONLY・DDCREATE_EMULATIONONLY と読めない GUID、集約、読めない IID、書けない出力先なら `End`。IDirectDraw7 でない IID は E_INVALIDARG
+/// - 後: 新しい DirectDraw 本体を作り、その番地を書いて DD_OK。参照機に無い装置の GUID なら番地に NULL を書いて DDERR_INVALIDDIRECTDRAWGUID @test(sake::guests ddenumex::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 本体を作った後で書けずに止まる
 /// - 順序: 本体を作ってから番地を書く
@@ -602,11 +604,12 @@ pub(super) fn drop_ref(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32) -> Result<u32, E
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn direct_draw_create_ex(ctx: &mut Ctx<'_, '_, Ddraw>, (driver, out, iid, outer): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "DirectDrawCreateEx";
-    if driver != 0 {
-        return Err(unsupported(API, DdrawCase::OtherDisplayDevice));
-    }
     if outer != 0 {
         return Err(unsupported(API, DdrawCase::Aggregation));
+    }
+    if !super::drivers::is_display(ctx, API, driver)? {
+        write_out(ctx, API, out, &[0; 4])?;
+        return Ok(Reply::Return(DDERR_INVALIDDIRECTDRAWGUID));
     }
     if read_in(ctx, API, iid, 16)? != IID_IDIRECTDRAW7 {
         return Ok(Reply::Return(E_INVALIDARG));
