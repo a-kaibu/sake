@@ -2318,6 +2318,11 @@ about = "MsgWaitForMultipleObjects のゲスト (`guest/msgwait.c`、体験版 c
 golden = true
 
 [[guest]]
+name = "waitmsg"
+about = "WaitMessage のゲスト (`guest/waitmsg.c`、体験版 7766 の動画の再生中の待ち): 投函・覗き・取り出しの後の待ち、タイマ、別のスレッドから送られたメッセージ、PostQuitMessage を確かめる。"
+golden = true
+
+[[guest]]
 name = "msgfilter"
 about = "ChangeWindowMessageFilter の足す・除く・範囲の外の答えと最後のエラーを書くゲスト (`guest/msgfilter.c`、体験版 c02c の Inno Setup の子)。"
 golden = true
@@ -2752,4 +2757,106 @@ codepage = 1252
 [[guest]]
 name = "hollowfill"
 about = "中空のブラシでの矩形・領域・転送の塗りのゲスト (`guest/hollowfill.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
+name = "mpegdec"
+about = "Windows の MPEG-1 の復号器 (quartz) が出す映像の絵 (YUY2・RGB32・RGB24) と音の標本のハッシュを写すゲスト (`guest/mpegdec.c`)。sake-mpeg1 の復号の出力と比べる。"
+golden = true
+own = true
+measured_only = true
+
+[[guest]]
+name = "mcistop"
+about = "MCI の mpegvideo を途中で止める・続ける・やり直す・閉じるときの答えと最後のエラー、状態の値、知らせの種類と順のゲスト (`guest/mcistop.c`)。"
+golden = true
+
+[[guest]]
+name = "mcivideo"
+about = "MCI の mpegvideo を見えるウィンドウの隠れた子に映して二度閉じる間に、親と子に届くメッセージ・映すウィンドウ・フォーカスのゲスト (`guest/mcivideo.c`、体験版 7766)。"
+golden = true
+
+[[guest]]
+name = "childwin"
+about = "自分の重なるウィンドウの隠れた子の作成・断られた作成・破棄のゲスト (`guest/childwin.c`、体験版 7766)。"
+golden = true
+
+[[guest]]
+name = "childdlg"
+about = "隠れたダイアログの中のゲストのクラスの子を見せて壊すゲスト (`guest/childdlg.c`、体験版 2061)。"
+golden = true
+
+[[guest]]
+name = "formsys"
+about = "大きさを変える枠の無いフォームのシステムメニューの項目のゲスト (`guest/formsys.c`、体験版 b502・9ecf)。"
+golden = true
+
+[[guest]]
+name = "childlate"
+about = "見えるウィンドウの中の隠れた子の作成・並べ替え・破棄のゲスト (`guest/childlate.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
+name = "childshow"
+about = "見えるウィンドウの中の子を見せる・隠す・見せたまま作る・見えるまま壊すゲスト (`guest/childshow.c`、体験版 7766)。"
+golden = true
+
+[[guest]]
+name = "classcursor"
+about = "クラスのカーソルを使う WM_SETCURSOR の既定の処理のゲスト (`guest/classcursor.c`、体験版 b502)。"
+golden = true
+
+[[guest]]
+name = "childdlgerr"
+about = "隠れたダイアログの WM_CHANGEUISTATE の前の、プロセスで一度だけの準備のゲスト (`guest/childdlgerr.c`、体験版 2061)。"
+golden = true
+
+[[guest]]
+name = "ownedform"
+about = "持ち主つきのフォームを作って見せて壊すゲスト (`guest/ownedform.c`、体験版 b502)。"
+golden = true
+
+[[guest]]
+name = "ownedtool"
+about = "持ち主つきの道具のウィンドウとその隠れた子の番号・重ね順のゲスト (`guest/ownedtool.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
+name = "ownedpop"
+about = "持ち主のあるトップレベルのウィンドウの作成・持ち主の答え・消す順・IsIconic と、空のクラス名の RegisterClassExA のゲスト (`guest/ownedpop.c`、体験版 113f)。"
+golden = true
+
+[[guest]]
+name = "kbstate"
+about = "スレッドのキーの状態を置く SetKeyboardState のゲスト (`guest/kbstate.c`)。"
+golden = true
+
+[[guest]]
+name = "idealproc"
+about = "スレッドの望みの CPU (SetThreadIdealProcessor) と利用者の言語 (GetUserDefaultLangID) のゲスト (`guest/idealproc.c`)。"
+golden = true
+
+[[guest]]
+name = "idealmove"
+about = "割り当てのマスクが望みの CPU を外したときの、次の望みの CPU のゲスト (`guest/idealmove.c`)。"
+golden = true
+
+[[guest]]
+name = "mmiomem"
+about = "メモリの上の RIFF を開いて読む mmio の関数 (mmioOpenA・mmioDescend・mmioRead・mmioAscend・mmioClose) のゲスト (`guest/mmiomem.c`、体験版 113f)。"
+golden = true
+
+[[guest]]
+name = "mmiofirst"
+about = "プロセスで最初の winmm の呼び出しが mmioStringToFOURCCA のときの最後のエラーのゲスト (`guest/mmiofirst.c`)。"
+golden = true
+
+[[guest]]
+name = "mmiolate"
+about = "timeGetTime を先に呼んだプロセスで最初の mmio の関数の最後のエラーのゲスト (`guest/mmiolate.c`)。"
+golden = true
+
+[[guest]]
+name = "dsoundord"
+about = "dsound.dll の公開の序数 1・2・11 が指す関数のゲスト (`guest/dsoundord.c`)。"
 golden = true
