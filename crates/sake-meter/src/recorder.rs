@@ -150,9 +150,40 @@ pub struct Recorder<C, A> {
     events: Vec<(u64, u64, Event)>,
     max_events: usize,
     dropped: u64,
-    blocks: BTreeMap<(u32, Tier), BlockStat>,
+    blocks: Blocks,
     missing: BTreeMap<(String, String), bool>,
     stats: BTreeMap<&'static str, u64>,
+}
+
+/// 先頭の番地ごとの、ブロックの呼び出しの数え。段ごとに分けて持つ (番地と段の組を鍵にすると、鍵が 16 バイトになる)。
+#[derive(Debug, Default)]
+struct Blocks {
+    baseline: BTreeMap<u64, BlockStat>,
+    optimized: BTreeMap<u64, BlockStat>,
+}
+
+impl Blocks {
+    /// # 契約
+    /// - 後: 段 `tier` の数え @test(block_runs_are_summed_per_entry_and_tier)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (引く鍵にするだけ)
+    #[flux_rs::spec(fn(&mut Self, Tier) -> &mut BTreeMap<u64, BlockStat>)]
+    const fn of(&mut self, tier: Tier) -> &mut BTreeMap<u64, BlockStat> {
+        match tier {
+            Tier::Baseline => &mut self.baseline,
+            Tier::Optimized => &mut self.optimized,
+        }
+    }
+
+    /// # 契約
+    /// - 後: 全ての段と、その数え @test(block_runs_are_summed_per_entry_and_tier)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (貸すだけ)
+    #[flux_rs::spec(fn(&Self) -> [(Tier, &BTreeMap<u64, BlockStat>); 2])]
+    const fn tiers(&self) -> [(Tier, &BTreeMap<u64, BlockStat>); 2] {
+        [(Tier::Baseline, &self.baseline), (Tier::Optimized, &self.optimized)]
+    }
 }
 
 /// 時計を読む時間を見積もるために読む回数。
@@ -190,7 +221,7 @@ impl<C: Clock, A: Allocs> Recorder<C, A> {
             events: Vec::new(),
             max_events: MAX_EVENTS,
             dropped: 0,
-            blocks: BTreeMap::new(),
+            blocks: Blocks::default(),
             missing: BTreeMap::new(),
             stats: BTreeMap::new(),
         }
@@ -307,7 +338,12 @@ impl<C: Clock, A: Allocs> Recorder<C, A> {
             rows.push(Row { stack: self.path(NodeId(index)), self_ns: node.total_ns.saturating_sub(inner_ns), calls: node.calls, steps: node.steps, alloc_bytes: own.bytes, allocs: own.count });
         }
         let meta = Meta { unbalanced: self.unbalanced, clock_reads: self.reads, read_cost_ns: self.read_cost_ns, sampling: self.sampling, dropped: self.dropped };
-        let mut blocks: Vec<BlockRow> = self.blocks.iter().map(|((entry, tier), stat)| BlockRow { entry: *entry, tier: *tier, calls: stat.calls, steps: stat.steps, exits: stat.exits, place: self.names.place(*entry) }).collect();
+        let mut blocks = Vec::new();
+        for (tier, stats) in self.blocks.tiers() {
+            for (entry, stat) in stats {
+                blocks.push(BlockRow { entry: *entry, tier, calls: stat.calls, steps: stat.steps, exits: stat.exits, place: self.names.place(*entry) });
+            }
+        }
         blocks.sort_by(|a, b| b.steps.cmp(&a.steps).then(a.entry.cmp(&b.entry)).then(a.tier.cmp(&b.tier)));
         let stats = self.stats.iter().map(|(key, value)| ((*key).to_owned(), *value)).collect();
         let missing = self.missing.iter().map(|((module, symbol), called)| Missing { module: module.clone(), symbol: symbol.clone(), called: *called }).collect();
@@ -327,7 +363,7 @@ impl<C: Clock, A: Allocs> Recorder<C, A> {
             Event::Sound { stream, bytes } => Mark::Sound { stream: *stream, bytes: *bytes },
             Event::SoundStarved { stream } => Mark::SoundStarved { stream: *stream },
             Event::Gauges(gauges) => Mark::Gauges(*gauges),
-            Event::Call { module, name, caller, args, returned } => Mark::Call { api: format!("{module}!{name}"), caller: self.names.place(*caller), args: args.clone(), returned: *returned },
+            Event::Call { module, name, caller, args, returned } => Mark::Call { api: format!("{module}!{name}"), caller: self.names.place((*caller).into()), args: args.clone(), returned: *returned },
             Event::Stop { eip, reason, stack } => Mark::Stop { eip: *eip, reason: reason.clone(), stack: stack.iter().map(|frame| self.names.label(*frame)).collect() },
         }
     }
@@ -415,7 +451,7 @@ impl<C: Clock, A: Allocs> Meter for Recorder<C, A> {
     }
 
     fn block(&mut self, run: BlockRun) {
-        let stat = self.blocks.entry((run.entry, run.tier)).or_default();
+        let stat = self.blocks.of(run.tier).entry(run.entry).or_default();
         stat.calls = stat.calls.saturating_add(1);
         stat.steps = stat.steps.saturating_add(run.steps);
         if let Some(count) = stat.exits.get_mut(run.exit.index()) {

@@ -1,4 +1,4 @@
-//! ユーザーモードだけで済む関数 (kernel32 のクリティカルセクションの出入り・最後のエラー・スレッドとプロセスの
+//! ユーザーモードだけで済む関数 (kernel32 のクリティカルセクションの出入り・SRW ロック・条件変数・一度だけの初期化・最後のエラー・スレッドとプロセスの
 //! 番号・TLS の値・GetTickCount と、winmm の timeGetTime、user32 の PeekMessageA の「列が空」の答え)。Windows では ntdll・kernelbase・user32 が
 //! システムコールなしで済ませる関数で、sake ではゲストの中で動く C の DLL (sake-crt の kernelbase.dll、
 //! guest/crt/kernelbase.c) が持つ。互換層の境界を出ないので、呼び出しに翻訳したコードの出入りも互換層の処理も
@@ -34,7 +34,7 @@ const TEB_TICK_COUNT: u32 = 0xB4;
 const TEB_TIME_MILLIS: u32 = 0xB8;
 
 /// kernelbase.dll の同じ名前の export に結びつける関数 (DLL と名前)。
-pub(super) const IN_GUEST: [(Dll, &str); 13] = [
+pub(super) const IN_GUEST: [(Dll, &str); 29] = [
     (Dll::Kernel32, "EnterCriticalSection"),
     (Dll::Kernel32, "TryEnterCriticalSection"),
     (Dll::Kernel32, "LeaveCriticalSection"),
@@ -46,25 +46,36 @@ pub(super) const IN_GUEST: [(Dll, &str); 13] = [
     (Dll::Kernel32, "TlsGetValue"),
     (Dll::Kernel32, "TlsSetValue"),
     (Dll::Kernel32, "GetTickCount"),
+    (Dll::Kernel32, "InitializeSRWLock"),
+    (Dll::Kernel32, "AcquireSRWLockExclusive"),
+    (Dll::Kernel32, "AcquireSRWLockShared"),
+    (Dll::Kernel32, "ReleaseSRWLockExclusive"),
+    (Dll::Kernel32, "ReleaseSRWLockShared"),
+    (Dll::Kernel32, "TryAcquireSRWLockExclusive"),
+    (Dll::Kernel32, "TryAcquireSRWLockShared"),
+    (Dll::Kernel32, "InitializeConditionVariable"),
+    (Dll::Kernel32, "WakeConditionVariable"),
+    (Dll::Kernel32, "WakeAllConditionVariable"),
+    (Dll::Kernel32, "SleepConditionVariableCS"),
+    (Dll::Kernel32, "SleepConditionVariableSRW"),
+    (Dll::Kernel32, "InitOnceInitialize"),
+    (Dll::Kernel32, "InitOnceExecuteOnce"),
+    (Dll::Kernel32, "InitOnceBeginInitialize"),
+    (Dll::Kernel32, "InitOnceComplete"),
     (Dll::Winmm, "timeGetTime"),
     (Dll::User32, "PeekMessageA"),
 ];
 
-/// モジュール `module` の `symbol` が kernelbase.dll の関数なら、その名前。
+/// モジュール `module` の `symbol` が kernelbase.dll の関数か。
 ///
 /// # 契約
-/// - 拒む: DLL と名前の組が IN_GUEST に無ければ `None` @test(every_userland_function_is_exported_by_kernelbase_and_not_by_the_tables)
-/// - 後: IN_GUEST の同じ名前
-#[flux_rs::sig(fn(&str, &Symbol) -> Option<&str>)]
-fn in_guest(module: &str, symbol: &Symbol) -> Option<&'static str> {
-    let Symbol::Name(name) = symbol else { return None };
-    let dll = Dll::named(module)?;
-    for (owner, known) in IN_GUEST {
-        if owner == dll && known == name {
-            return Some(known);
-        }
+/// - 後: DLL と名前の組が IN_GUEST にあれば真 @test(every_userland_function_is_exported_by_kernelbase_and_not_by_the_tables)
+#[flux_rs::sig(fn(&str, &Symbol) -> bool)]
+fn in_guest(module: &str, symbol: &Symbol) -> bool {
+    match symbol {
+        Symbol::Name(name) => Dll::named(module).is_some_and(|dll| IN_GUEST.iter().any(|&(owner, known)| owner == dll && known == name)),
+        Symbol::Ordinal(_) => false,
     }
-    None
 }
 
 impl Windows {
@@ -79,8 +90,10 @@ impl Windows {
     /// - 失敗: 変えうる self — export を引けないと分かった所で止まる
     #[flux_rs::sig(fn(&mut Self, &str, &Symbol) -> Result<Option<u32>, End>)]
     pub(super) fn guest_entry(&mut self, module: &str, symbol: &Symbol) -> Result<Option<u32>, End> {
-        let Some(name) = in_guest(module, symbol) else { return Ok(None) };
-        self.export(USERLAND, &Symbol::Name(name.to_owned())).map(Some)
+        if !in_guest(module, symbol) {
+            return Ok(None);
+        }
+        self.export(USERLAND, symbol).map(Some)
     }
 
     /// これから実行するスレッド `thread` のスレッド環境に、kome の今の時刻の GetTickCount と timeGetTime の値を
@@ -111,7 +124,8 @@ impl Windows {
 
 #[cfg(test)]
 mod tests {
-    use super::{IN_GUEST, USERLAND};
+    use super::{IN_GUEST, USERLAND, in_guest};
+    use crate::pe::Symbol;
     use crate::win::api::find;
 
     /// ゲストの中で動くどの関数も kernelbase.dll が export し、互換層のその DLL の表には無い (二つの実装が
@@ -119,9 +133,10 @@ mod tests {
     #[test]
     fn every_userland_function_is_exported_by_kernelbase_and_not_by_the_tables() {
         let bytes = super::super::modules::runtime(USERLAND).unwrap();
-        let image = crate::pe::parse_dll_with_export_names(bytes, &[]).unwrap();
+        let image = crate::pe::parse_dll(bytes).unwrap();
         for (dll, name) in IN_GUEST {
             assert!(image.exports.by_name(name).is_some(), "{name} を kernelbase.dll が export しない");
+            assert!(in_guest(dll.name(), &Symbol::Name(name.to_owned())));
             assert!(find(dll, name).is_none(), "{name} が互換層の {dll:?} の表にもある");
         }
     }

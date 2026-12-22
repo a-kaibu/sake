@@ -186,6 +186,8 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     chains::flattened,
     chains::joined,
     chains::remembered,
+    chains::runs,
+    chains::guarded,
     chains::numbered,
     chains::prefixed,
     chains::selected,
@@ -240,7 +242,7 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     rest_while_let,
     restore_read,
     returned_filter,
-    cut_lines,
+    fallible_lines,
     self_field_call,
     sliced,
     split_filter,
@@ -347,7 +349,7 @@ fn returned_filter(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/kernel32/mapping.rs", |text| format!("{text}\nfn broken(all: &BTreeMap<u32, u32>, least: u32) -> impl Iterator<Item = &u32> {{\n    all.values(){}value| **value >= least)\n}}\n", ".filter(move |"));
 }
 
-/// 自己試験: 測定の行を、終わりの印までの take_while の繰り返しで返す (PR #237 が足した build/fold.rs の失敗)。
-fn cut_lines(repo: &mut Repo) {
-    repo.edit("crates/sake/build/fold.rs", |text| format!("{text}\nfn broken(text: &str) -> impl Iterator<Item = &str> {{\n    text{}line| !line.is_empty())\n}}\n", ".lines().take_while(|"));
+/// 自己試験: 出力の行の繰り返しを Result に入れて返す (PR #237 の後の main の flux の失敗)。
+fn fallible_lines(repo: &mut Repo) {
+    repo.edit("crates/sake/build/fold.rs", |text| format!("{text}\nfn broken(text: &str){}Iterator<Item = &str>, String> {{\n    Ok(text.lines())\n}}\n", " -> Result<impl "));
 }

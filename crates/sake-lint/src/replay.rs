@@ -1,9 +1,9 @@
 //! kome の固定と、記録と再生の完全さ: kome は一か所で revision を固定し、記録が名乗る
 //! ランタイムの revision はそれと同じでビルドの識別 (ソースのハッシュ) を含み、ホストの契約の全ての要求が記録を通ること。
 
-use crate::rules::{ROOT_MANIFEST, SAKE_MANIFEST};
 use crate::{Repo, Report};
 
+const ROOT_MANIFEST: &str = "Cargo.toml";
 /// 記録と再生の入口。
 pub(crate) const TRACE_RS: &str = "crates/sake/src/trace/mod.rs";
 /// ビルドの識別を計る build script。
@@ -81,19 +81,6 @@ pub fn replay_complete(repo: &Repo, report: &mut Report) {
         }
     }
 }
-
-/// 規則 `kome-pinned` の一行。
-pub(crate) const PINNED_RULE: crate::Rule = crate::Rule {
-    id: "kome-pinned", kind: crate::Kind::Structure,
-    about: "kome はワークスペースの一か所で、revision を固定して指定する",
-    check: kome_pinned,
-    breaks: &[
-        |repo| repo.edit(ROOT_MANIFEST, |text| replace_rev(text, "branch = \"main\"")),
-        |repo| repo.edit(ROOT_MANIFEST, |text| replace_rev(text, "rev = \"d74ea60\"")),
-        |repo| repo.edit(SAKE_MANIFEST, |text| text.replace("kome.workspace = true", "kome = { path = \"../../../kome/crates/kome\" }")),
-        |repo| repo.edit(ROOT_MANIFEST, |text| text.replacen("kome-contract = { git = \"https://github.com/komodaru/kome\", rev = \"", "kome-contract = { git = \"https://github.com/komodaru/kome\", rev = \"0", 1)),
-    ],
-};
 
 /// kome はワークスペースの一か所で、komodaru/kome の 40 桁の revision で固定する。
 pub fn kome_pinned(repo: &Repo, report: &mut Report) {

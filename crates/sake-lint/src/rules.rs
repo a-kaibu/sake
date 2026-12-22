@@ -52,7 +52,17 @@ pub const RULES: &[Rule] = &[
             |repo| repo.edit(arch::ARCHITECTURE, |text| text.replacen("unsafe = false", "unsafe = \"maybe\"", 1)),
         ],
     },
-    replay::PINNED_RULE,
+    Rule {
+        id: "kome-pinned", kind: crate::Kind::Structure,
+        about: "kome はワークスペースの一か所で、revision を固定して指定する",
+        check: replay::kome_pinned,
+        breaks: &[
+            |repo| repo.edit(ROOT_MANIFEST, |text| replay::replace_rev(text, "branch = \"main\"")),
+            |repo| repo.edit(ROOT_MANIFEST, |text| replay::replace_rev(text, "rev = \"d74ea60\"")),
+            |repo| repo.edit(SAKE_MANIFEST, |text| text.replace("kome.workspace = true", "kome = { path = \"../../../kome/crates/kome\" }")),
+            |repo| repo.edit(ROOT_MANIFEST, |text| text.replacen("kome-contract = { git = \"https://github.com/komodaru/kome\", rev = \"", "kome-contract = { git = \"https://github.com/komodaru/kome\", rev = \"0", 1)),
+        ],
+    },
     crate::clippy_conf::RULE,
     crate::outside_locks::RULE,
     Rule {
@@ -421,13 +431,7 @@ pub const RULES: &[Rule] = &[
         id: "ssa-validated", kind: crate::Kind::Ledger,
         about: "Guest SSA のブロックを変換する関数は、どれも翻訳の検証の試験 (tests/ssa/smt.rs) が z3 で前後の同値 (unsat) を確かめ、全ての試験を走らせる CI のジョブは z3 を入れる",
         check: ssa::ssa_validated,
-        breaks: &[
-            |repo| repo.append("crates/sake-ssa/src/simplify.rs", "/// 二度の簡約。\npub fn twice(block: &Block) -> Block { simplify(&simplify(block)) }"),
-            |repo| repo.edit(ssa::SMT_TESTS, |text| text.replace("fn simplify_is_equivalent_", "fn simplify_runs_")),
-            |repo| repo.edit(ssa::SMT_TESTS, |text| text.replace("assert_eq!(answer, \"unsat\"", "assert_ne!(answer, \"unknown\"")),
-            |repo| repo.edit(CI, |text| text.replace("scripts/ci/nextest.sh && scripts/ci/z3.sh", "scripts/ci/nextest.sh")),
-            |repo| repo.edit(crate::weekly::WEEKLY, |text| text.replace("          scripts/ci/z3.sh\n", "")),
-        ],
+        breaks: &ssa::VALIDATED_BREAKS,
     },
     evidence::PROOFS_RULE,
     Rule {
