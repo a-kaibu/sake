@@ -11,6 +11,7 @@ pub mod activation;
 pub(in crate::win::user32) mod api;
 pub(crate) mod keyboard;
 pub mod keys;
+pub(super) mod late;
 #[cfg(kani)]
 mod proofs;
 pub mod scans;
@@ -26,7 +27,8 @@ use kome::ThreadId;
 use self::activation::Activation;
 use self::keys::{Keys, VK_CONTROL, VK_LBUTTON, VK_MBUTTON, VK_MENU, VK_PACKET, VK_RBUTTON, VK_SHIFT, VK_F10};
 use super::seq::{Check, Effect, Send, Param, Step, WindowPos};
-use super::{Hwnd, Message, Point, TickCount};
+use super::control::Mouse;
+use super::{Family, Hwnd, Message, Point, Role, TickCount};
 use crate::end::End;
 use crate::host::{Button, InputEvent, Scan, Vk};
 use crate::win::api::unsupported;
@@ -67,6 +69,8 @@ pub const SWP_ZORDER: u32 = 0x0003;
 /// Z 順だけを変えた後の WM_WINDOWPOSCHANGED の組 (Windows 実機)。
 pub const SWP_ZORDER_CHANGED: u32 = 0x0000_1803;
 
+/// WS_EX_NOPARENTNOTIFY。
+const WS_EX_NOPARENTNOTIFY: u32 = 0x0000_0004;
 /// MK_* の組。
 const MK_LBUTTON: u32 = 0x0001;
 const MK_RBUTTON: u32 = 0x0002;
@@ -155,6 +159,8 @@ pub struct Desktop {
     /// 活性化とフォーカスのやりとりをしている相手の、別のスレッドのウィンドウ。やりとりの間の WM_SETFOCUS と
     /// WM_KILLFOCUS の wParam になる (Windows 実機 guest/mcivideo.golden: 動画の装置を閉じるとき)。
     pub partner: Option<Hwnd>,
+    /// まだ積んでいないマウスの動き ([`late`])。
+    pub(super) moved: Option<late::Moved>,
     serial: u64,
 }
 
@@ -171,6 +177,7 @@ impl Default for Desktop {
             capture: None,
             leaving: None,
             partner: None,
+            moved: None,
             serial: 0,
         }
     }
@@ -279,6 +286,20 @@ impl super::User {
 fn client_lparam(user: &User, hwnd: Hwnd, pt: Point) -> Result<u32, End> {
     let client = user.window(hwnd.0).ok_or(state("ウィンドウが無い"))?.client;
     Ok(point_lparam(client.to_client(pt)))
+}
+
+/// スレッド `thread` のウィンドウがマウスを捕まえていれば、まだ取り出していないボタンの入力をそこへ向ける ([`super::Queue::aim_buttons`])。
+///
+/// # 契約
+/// - 拒む: 待ち行列が無ければ内部の不変条件の違反
+/// - 後: 捕まえたウィンドウがそのスレッドのものなら、列のボタンの入力の宛先がそのウィンドウ。他は何もしない @test(sake::guests dlgspy::the_default_host_matches_windows)
+/// - 変える: user
+/// - 失敗: 何も変えない
+pub(super) fn aim_buttons(user: &mut User, thread: ThreadId) -> Result<(), End> {
+    let Some(capture) = user.desktop.capture else { return Ok(()) };
+    let Some(client) = user.window(capture.0).filter(|window| window.thread == thread).map(|window| window.client) else { return Ok(()) };
+    super::msg::queue(user, thread)?.aim_buttons(capture, client);
+    Ok(())
 }
 
 /// 点の lParam (下位 16 ビットが横、上位が縦)。
@@ -430,13 +451,16 @@ pub(in crate::win::user32) const fn aim(capture: Option<Hwnd>, under: Option<Hwn
     }
 }
 
-/// 点 `pt` がウィンドウ `hwnd` の見える子の上か (ゲストのクラスの子は [`super::User::window_at`] が先に降りるので、残るのはコントロール)。
+/// 点 `pt` がウィンドウ `hwnd` の見える子の上か (マウスを受ける子は [`super::User::window_at`] が先に降り、マウスを通す子は親が受けるので、残るのは受け方を測っていない子)。
 ///
 /// # 契約
-/// - 拒む: 見える子のどれの上でもなければ偽
-/// - 後: 点を含む長方形の見える子があれば真 @test(a_point_over_a_shown_child_has_no_parent_target)
+/// - 拒む: マウスを通す Static の他の、見える子のどれの上でもなければ偽
+/// - 後: 点を含む長方形の、マウスを通さない見える子があれば真 @test(a_point_over_a_shown_child_has_no_parent_target)
 fn over_child(user: &User, hwnd: Hwnd, pt: Point) -> bool {
-    user.window(hwnd.0).is_some_and(|parent| parent.children.iter().any(|child| user.window(child.0).is_some_and(|window| window.visible && window.window.contains(pt.x, pt.y))))
+    user.window(hwnd.0).is_some_and(|parent| parent.children.iter().any(|child| user.window(child.0).is_some_and(|window| {
+        let through = matches!(&window.role, Role::Control(control) if control.kind.mouse(window.style) == Mouse::Through);
+        window.visible && !through && window.window.contains(pt.x, pt.y)
+    })))
 }
 
 /// ボタンのメッセージの番号 (押したか離したか)。
@@ -478,12 +502,13 @@ const fn button_vk(button: Button) -> Vk {
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut User, &mut Env, i32, i32) -> Result<(), End>)]
-pub fn move_cursor(user: &mut User, env: &mut Env<'_>, x: i32, y: i32) -> Result<(), End> {
+fn move_cursor(user: &mut User, env: &mut Env<'_>, x: i32, y: i32) -> Result<(), End> {
     let pt = Point { x: x.clamp(0, SCREEN.x.saturating_sub(1)), y: y.clamp(0, SCREEN.y.saturating_sub(1)) };
     if pt == user.desktop.cursor {
         return Ok(());
     }
     user.desktop.cursor = pt;
+    user.desktop.moved = None;
     mouse_move(user, env)
 }
 
@@ -508,6 +533,9 @@ pub fn inject(win: &mut crate::win::Windows, env: &mut Env<'_>, event: InputEven
 /// - 失敗: 変えうる env, user — 非同期のキーの状態を変えた後で拒むか、積む途中で止まる @test(the_input_scenario_matches_windows)
 /// - 順序: 非同期の状態を変えてからメッセージを積む @test(asynchronous_key_state_reports_presses_once)
 pub fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent) -> Result<(), End> {
+    if !matches!(event, InputEvent::Move { .. }) {
+        late::overdue(user, env)?;
+    }
     match event {
         InputEvent::Move { x, y } => move_cursor(user, env, x, y),
         InputEvent::Button { button, down } => {
@@ -515,8 +543,8 @@ pub fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent) -> Re
             let pt = user.desktop.cursor;
             let Some((hwnd, captured)) = mouse_target(user, pt, true)? else { return Ok(()) };
             deliver_leaving(user, env)?;
-            if down && (!user.desktop.activation.focused() || user.desktop.activation.active() != Some(hwnd)) {
-                return Err(unsupported(INPUT, User32Case::ButtonOnInactiveWindow));
+            if down {
+                pressed(user, env, hwnd, button)?;
             }
             let lparam = client_lparam(user, hwnd, pt)?;
             let mk = user.desktop.mk();
@@ -537,6 +565,40 @@ pub fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent) -> Re
         InputEvent::Focus { focused } => host_focus(user, env, focused),
         InputEvent::Ime(_) => Err(unsupported(INPUT, User32Case::ImeInput)),
     }
+}
+
+/// `hwnd` の上でボタンを押したときの、押したメッセージより先の活性化。
+///
+/// Windows 実機 (guest/ctlinput.golden の check.down): 他のアプリが前面のままの活性のウィンドウを押すと、最後のエラーを 0 にし、
+/// WM_NCACTIVATE (1) と、Z 順の WM_WINDOWPOSCHANGING を送って前面にする (WM_ACTIVATE は送らない)。
+///
+/// # 契約
+/// - 拒む: いちばん上の親が活性でないか、測っていない子 (ゲストのクラスの子、WS_EX_NOPARENTNOTIFY のコントロール、子の中のコントロール、左でないボタン) なら `End`
+/// - 後: 前面なら何もしない。他のアプリが前面なら上の段を積む @test(sake::guests ctlinput::the_default_host_matches_windows)
+/// - 変える: env, user
+/// - 失敗: 変えうる env, user — 段を積む途中で止まる
+fn pressed(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd, button: Button) -> Result<(), End> {
+    let window = user.window(hwnd.0).ok_or(state("押したウィンドウが無い"))?;
+    let root = user.root(hwnd).ok_or(state("押したウィンドウが無い"))?;
+    if !user.desktop.activation.focused() || user.desktop.activation.active() != Some(root) {
+        return Err(unsupported(INPUT, User32Case::ButtonOnInactiveWindow));
+    }
+    if let Family::Child { parent, .. } = window.family
+        && (parent != root || !matches!(window.role, Role::Control(_)) || window.ex_style & WS_EX_NOPARENTNOTIFY != 0 || button != Button::Left)
+    {
+        return Err(unsupported(INPUT, User32Case::MouseOverChild));
+    }
+    if !user.desktop.activation.behind() {
+        return Ok(());
+    }
+    let after = Param::Pos(WindowPos { hwnd: root, after: api::OTHER_APP_WINDOW, rect: [0; 4], flags: SWP_ZORDER });
+    let steps = vec![
+        Step::Succeed,
+        Step::Effect(Effect::Foreground),
+        Step::Send(Send::values(root, WM_NCACTIVATE, 1, 0)),
+        Step::Send(Send { hwnd: root, message: WM_WINDOWPOSCHANGING, wparam: Param::Value(0), lparam: after, check: Check::Nothing }),
+    ];
+    deliver(user, env, root, steps)
 }
 
 /// # 契約
@@ -730,10 +792,19 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
                 *checked = !*checked;
             }
         }
-        Effect::Capture(hwnd) => user.desktop.capture = Some(hwnd),
+        Effect::Capture { hwnd, hold } => {
+            user.desktop.capture = Some(hwnd);
+            if let Some(control) = user.control_mut(hwnd) {
+                control.hold = Some(hold);
+            }
+        }
         Effect::Release(hwnd) => {
+            if let Some(control) = user.control_mut(hwnd) {
+                control.hold = None;
+            }
             if user.desktop.capture == Some(hwnd) {
                 user.desktop.capture = None;
+                late::later(user, env)?;
             }
         }
         Effect::Activate(hwnd) => {
@@ -749,6 +820,13 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
         Effect::Arranged => mouse_move(user, env)?,
         Effect::Invalidate(hwnd) => {
             user.invalidate_family(hwnd).ok_or(state("描き直すウィンドウが無い"))?;
+        }
+        Effect::Redraw { hwnd, erase } => {
+            let area = user.child_area(hwnd).filter(|area| !area.is_empty());
+            if let (Some(area), Some(window)) = (area, user.windows.get_mut(&hwnd)) {
+                window.update = Region::rect(area);
+                window.erase = window.erase || erase;
+            }
         }
         Effect::Validate(hwnd) => {
             if let Some(window) = user.windows.get_mut(&hwnd) {

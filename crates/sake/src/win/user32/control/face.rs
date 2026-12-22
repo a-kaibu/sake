@@ -2,13 +2,14 @@
 //!
 //! - 押しボタンの枠は二重の縁: 外は左と上が COLOR_BTNHIGHLIGHT、右と下が COLOR_3DDKSHADOW、内は左と上が COLOR_3DLIGHT、
 //!   右と下が COLOR_BTNSHADOW。角は右と下の色。押している間は左上が 3DDKSHADOW・BTNSHADOW、右下が BTNHIGHLIGHT・3DLIGHT。
-//!   既定の押しボタンは外側に 1 画素の COLOR_WINDOWFRAME の枠があり、縁は 1 内側。
+//!   既定の押しボタンは外側に 1 画素の COLOR_WINDOWFRAME の枠があり、縁は 1 内側。押している間の縁は 1 画素の COLOR_BTNSHADOW だけ
+//!   (guest/dlgspy.golden の ok.down)。
 //! - チェックボックスの箱は 13 × 13 で、縦の真ん中の左端。縁は外が左と上 BTNSHADOW、右と下 BTNHIGHLIGHT、内が左と上
 //!   3DDKSHADOW、右と下 3DLIGHT、中は COLOR_WINDOW。
 //! - 文字は Static が上端、ボタンが縦の (高さ - 文字の高さ - 1) / 2。チェックボックスの文字の左端はフォントの幅で決まる
 //!   ([`check_text`])。
-//! - フォーカスの枠は、コントロールの左上からの (x + y) が奇数の画素の黒い点線: 押しボタンは縁から 3 内側、チェックボックスは文字を
-//!   1 画素囲む。
+//! - フォーカスの枠は、コントロールの左上からの (x + y) が奇数の画素の黒い点線: 押しボタンは縁から 3 内側 (既定なら 4)、チェックボックスは
+//!   文字を 1 画素囲む。
 
 use crate::win::cases::User32Case;
 
@@ -136,6 +137,8 @@ type Edge = [(Color, Color); 2];
 const RAISED: Edge = [(Color::Highlight, Color::Dark), (Color::Light, Color::Shadow)];
 /// 押した縁。
 const PUSHED: Edge = [(Color::Dark, Color::Highlight), (Color::Shadow, Color::Light)];
+/// 押した既定の押しボタンの縁。
+const FLAT: Edge = [(Color::Shadow, Color::Shadow), (Color::Face, Color::Face)];
 /// チェックボックスの箱の縁。
 const SUNKEN: Edge = [(Color::Shadow, Color::Highlight), (Color::Dark, Color::Light)];
 
@@ -171,7 +174,7 @@ impl Look {
     /// 測った見え方か。
     ///
     /// # 契約
-    /// - 拒む: 押しているかフォーカスのある既定の押しボタン、箱か文字かフォーカスの枠の入らない大きさ、文字の無いチェックボックスのフォーカス、[`check_text`] の拒む幅は測っていないのでその場合
+    /// - 拒む: 箱か文字かフォーカスの枠の入らない大きさ、文字の無いチェックボックスのフォーカス、[`check_text`] の拒む幅は測っていないのでその場合
     /// - 後: 測った見え方なら `Ok` @test(unmeasured_looks_are_refused) @kani(user_control_face)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
@@ -180,12 +183,7 @@ impl Look {
         let (across, down) = self.text;
         let (room, tall) = match self.shape {
             Shape::Text(_) => (self.width, self.height),
-            Shape::Push { default } => {
-                if default && (self.pressed || self.focus) {
-                    return Err(User32Case::DefaultButtonState);
-                }
-                (self.width, self.height.saturating_sub(1))
-            }
+            Shape::Push { .. } => (self.width, self.height.saturating_sub(1)),
             Shape::Check { .. } => {
                 if self.height < BOX || (self.focus && across == 0) {
                     return Err(User32Case::UnmeasuredControlFace);
@@ -242,7 +240,10 @@ impl Look {
         }
         let (left, top, right, bottom) = match self.shape {
             Shape::Text(_) => return false,
-            Shape::Push { .. } => (FOCUS_INSET, FOCUS_INSET, self.width.saturating_sub(FOCUS_INSET + 1), self.height.saturating_sub(FOCUS_INSET + 1)),
+            Shape::Push { default } => {
+                let inset = if default { FOCUS_INSET + 1 } else { FOCUS_INSET };
+                (inset, inset, self.width.saturating_sub(inset).saturating_sub(1), self.height.saturating_sub(inset).saturating_sub(1))
+            }
             Shape::Check { .. } => {
                 let (text_x, text_y) = self.text_at();
                 let (across, down) = self.text;
@@ -277,7 +278,8 @@ impl Look {
                     return Color::Frame;
                 }
                 let inner = (self.width.saturating_sub(2), self.height.saturating_sub(2));
-                edge(RAISED, inner, (x.saturating_sub(1), y.saturating_sub(1))).unwrap_or(Color::Face)
+                let rings = if self.pressed { FLAT } else { RAISED };
+                edge(rings, inner, (x.saturating_sub(1), y.saturating_sub(1))).unwrap_or(Color::Face)
             }
             Shape::Check { checked } => {
                 let y = y.saturating_sub(self.height.saturating_sub(BOX) / 2);

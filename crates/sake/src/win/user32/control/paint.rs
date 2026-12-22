@@ -127,7 +127,7 @@ pub(in crate::win::user32) fn control_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd
 pub(in crate::win::user32) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, brush: u32) -> Result<(), End> {
     // 親の手続きがコントロールを壊したなら、描くものが無い。
     let Some(window) = ctx.dll().window(hwnd.0) else { return Ok(()) };
-    let Role::Control(Control { kind, pressed, font }) = &window.role else { return Err(state("コントロールでないウィンドウを描く")) };
+    let Role::Control(Control { kind, pressed, font, .. }) = &window.role else { return Err(state("コントロールでないウィンドウを描く")) };
     let shape = shape(kind, window.style).ok_or(unsupported(API, User32Case::VisibleControlRepaint))?;
     let (pressed, font, text, thread) = (*pressed, *font, window.text.clone(), window.thread);
     let (width, height) = window.client.size();

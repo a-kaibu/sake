@@ -16,7 +16,7 @@ use kome::{Deadline, Interruptible, Instant, ThreadId, WaitMode, WaitStart};
 use super::hit::{Fate, Hit};
 use super::input::{Kind, Queued, point_lparam};
 use super::input::keys::{VK_LBUTTON, VK_MBUTTON, VK_RBUTTON};
-use super::seq::{self, Done};
+use super::seq::{self, Check, Done, Param, Send, Step};
 use super::{Filter, Hwnd, Message, TickCount, WM_QUIT};
 use crate::end::{End, or_limit};
 use crate::guest::Va;
@@ -32,14 +32,19 @@ pub const WM_NCHITTEST: u32 = 0x0084;
 /// WM_SETCURSOR。
 pub const WM_SETCURSOR: u32 = 0x0020;
 pub use super::hit::HTCLIENT;
+/// WM_MOUSEACTIVATE。
+pub const WM_MOUSEACTIVATE: u32 = 0x0021;
+/// MA_ACTIVATE。
+pub(super) const MA_ACTIVATE: u32 = 1;
 /// CS_DBLCLKS。
 const CS_DBLCLKS: u32 = 0x0008;
 /// 二度押しの時間 (GetDoubleClickTime の既定、ミリ秒)。
 const DOUBLE_CLICK_TIME: u32 = 500;
 /// 二度押しの範囲の半分 (SM_CXDOUBLECLK・SM_CYDOUBLECLK の既定 4 の半分)。
 const DOUBLE_CLICK_HALF: i32 = 2;
-/// 一度の GetMessageA の中で、待ちが解けてから取り出し直す回数の上限 (古い知らせを一度捨てる分)。
-const RETRIES: u32 = 4;
+/// 一度の GetMessageA の中で、待ちが解けてから取り出し直す回数の上限 (古い知らせを一度捨てる分と、
+/// 遅れたマウスの動きを積む分)。
+const RETRIES: u32 = 5;
 
 /// 取り出し方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -62,6 +67,13 @@ pub enum Stage {
     Hitting {
         /// 入力の番号。
         serial: u64,
+    },
+    /// 子の上で押したボタンの、親への WM_PARENTNOTIFY と子への WM_MOUSEACTIVATE の終わりを待つ。
+    Pressing {
+        /// 入力の番号。
+        serial: u64,
+        /// WM_NCHITTEST の答え。
+        hit: Hit,
     },
     /// WM_SETCURSOR の戻りを待つ。
     Cursoring {
@@ -166,12 +178,21 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
         if let Some(message) = ctx.dll_mut().take_posted(thread, fresh.filter, fresh.removes(), now) {
             return deliver(ctx, thread, fresh, message);
         }
+        let (user, _, env) = ctx.parts();
+        super::input::late::overdue(user, env)?;
+        let queue = super::msg::queue(ctx.dll_mut(), thread)?;
+        queue.aim_keys();
+        super::input::aim_buttons(ctx.dll_mut(), thread)?;
         let queue = ctx.dll().queues.get(&thread).ok_or(state("メッセージの列が無い"))?;
         if let Some(entry) = queue.input().iter().find(|entry| fresh.filter.accepts(entry.message.hwnd, entry.message.message)).copied() {
             return input(ctx, thread, fresh, entry);
         }
         if let Some(message) = paint(ctx, thread, fresh.filter, now) {
             return deliver(ctx, thread, fresh, message);
+        }
+        let (user, _, env) = ctx.parts();
+        if super::input::late::idle(user, env, thread)? {
+            continue;
         }
         if let Some(message) = ctx.dll_mut().take_timer(thread, fresh.filter, fresh.removes(), now) {
             return deliver(ctx, thread, fresh, message);
@@ -205,6 +226,22 @@ fn paint(ctx: &Ctx<'_, '_, User>, thread: ThreadId, filter: Filter, now: Instant
     Some(Message { hwnd: hwnd.0, message: WM_PAINT, wparam: 0, lparam: 0, time: TickCount::at(now), pt: ctx.dll().desktop.cursor })
 }
 
+/// 入力 `entry` の点で、マウスを通すと見なしたコントロールの手続きが、どれも差し替えられていないか。
+///
+/// # 契約
+/// - 拒む: [`super::control::own_control`] の拒むもの
+/// - 後: 点を含む、マウスを通す見える兄弟か子が全て元の手続きなら真 @test(sake::guests ctlinput::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 手続きの入口を足した後で止まる
+fn through_is_own(ctx: &mut Ctx<'_, '_, User>, entry: &Queued) -> Result<bool, End> {
+    for hwnd in ctx.dll().seen_through(Hwnd(entry.message.hwnd), entry.message.pt) {
+        if super::control::own_control(ctx, hwnd)?.is_none() {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
 /// 入力のメッセージ。マウスとホイールは当たりを確かめてから。
 ///
 /// # 契約
@@ -216,8 +253,23 @@ fn paint(ctx: &Ctx<'_, '_, User>, thread: ThreadId, filter: Filter, now: Instant
 fn input(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, entry: Queued) -> Result<Reply, End> {
     match entry.kind {
         Kind::Key { .. } | Kind::Leave | Kind::Mouse { captured: true, .. } => finish(ctx, thread, retrieve, entry.serial, Hit::Client),
+        Kind::Mouse { captured: false, .. } if !through_is_own(ctx, &entry)? => Err(unsupported("GetMessageA", User32Case::MouseOverChild)),
         Kind::Mouse { captured: false, .. } => call(ctx, Hwnd(entry.message.hwnd), WM_NCHITTEST, 0, point_lparam(entry.message.pt), retrieve.at(Stage::Hitting { serial: entry.serial })),
         Kind::Wheel { hit } => call(ctx, hit, WM_NCHITTEST, 0, point_lparam(entry.message.pt), retrieve.at(Stage::Hitting { serial: entry.serial })),
+    }
+}
+
+/// 取り出しの途中で始めた列 ([`press_steps`] か、他から送られた処理) が終わった。
+///
+/// # 契約
+/// - 拒む: [`retrieve_with`] か [`returned`] の拒むもの
+/// - 後: 押したボタンの列の後なら WM_SETCURSOR へ進み、他は初めから選ぶ @test(sake::guests ctlinput::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 続きの途中で止まる
+pub(crate) fn resumed(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve) -> Result<Reply, End> {
+    match retrieve.stage {
+        Stage::Pressing { .. } => returned(ctx, thread, retrieve, MA_ACTIVATE),
+        Stage::Fresh | Stage::Hitting { .. } | Stage::Cursoring { .. } => retrieve_with(ctx, thread, retrieve),
     }
 }
 
@@ -225,7 +277,7 @@ fn input(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, entr
 ///
 /// # 契約
 /// - 拒む: 取り出しの途中でない、下のウィンドウへ通す当たり (HTTRANSPARENT)、または続きを扱えなければ `End`
-/// - 後: 入力が既に無ければ選び直す。当たりを確かめたら、取り除かないなら二度押しを見て返し、取り除くならホイールはそのまま、他は WM_SETCURSOR を送る。カーソルを決めたら取り出す @test(the_input_scenario_matches_windows)
+/// - 後: 入力が既に無ければ選び直す。当たりを確かめたら、取り除かないなら二度押しを見て返し、取り除くならホイールはそのまま、子の上で押したボタンは [`press_steps`] を始め、他は (ボタンのメッセージなら最後のエラーを 0 にして、guest/dlgspy.golden の window.down) WM_SETCURSOR を送る。カーソルを決めたら取り出す @test(the_input_scenario_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 取り出す途中で止まる @test(an_unmappable_host_failure_stops_the_run)
 ///
@@ -234,7 +286,7 @@ fn input(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, entr
 pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, result: u32) -> Result<Reply, End> {
     let serial = match retrieve.stage {
         Stage::Fresh => return Err(state("取り出しの途中でない手続きの戻り")),
-        Stage::Hitting { serial } | Stage::Cursoring { serial, .. } => serial,
+        Stage::Hitting { serial } | Stage::Pressing { serial, .. } | Stage::Cursoring { serial, .. } => serial,
     };
     let found = ctx.dll().queues.get(&thread).and_then(|queue| queue.input().iter().find(|entry| entry.serial == serial)).copied();
     // 手続きの中で入力が取り出された。初めから選び直す。
@@ -262,14 +314,59 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: 
                     if !hit.sets_cursor() {
                         return finish(ctx, thread, retrieve, serial, hit);
                     }
-                    let hwnd = Hwnd(entry.message.hwnd);
-                    let lparam = entry.message.message << 16 | (hit.code() & 0xFFFF);
-                    call(ctx, hwnd, WM_SETCURSOR, hwnd.0, lparam, retrieve.at(Stage::Cursoring { serial, hit }))
+                    if let Kind::Mouse { button: Some((_, true)), .. } = entry.kind
+                        && let Some(steps) = press_steps(ctx.dll(), &entry, hit)
+                    {
+                        return seq::run(ctx, thread, steps, Done::Retrieve(retrieve.at(Stage::Pressing { serial, hit })));
+                    }
+                    if let Kind::Mouse { button: Some(_), .. } = entry.kind {
+                        ctx.set_last_error(crate::win::error::WinError::SUCCESS)?;
+                    }
+                    set_cursor(ctx, retrieve, &entry, hit)
                 }
             }
         }
+        Stage::Pressing { hit, .. } => set_cursor(ctx, retrieve, &entry, hit),
         Stage::Cursoring { serial, hit } => finish(ctx, thread, retrieve, serial, hit),
     }
+}
+
+/// 当たりの確かめた入力 `entry` の宛先へ WM_SETCURSOR を送る。
+///
+/// # 契約
+/// - 拒む: [`call`] の拒むもの
+/// - 後: 宛先と、当たりと番号の lParam の WM_SETCURSOR を、取り出しの続きとして呼ぶ答え @test(the_input_scenario_matches_windows)
+/// - 失敗: 何も変えない
+fn set_cursor(ctx: &Ctx<'_, '_, User>, retrieve: Retrieve, entry: &Queued, hit: Hit) -> Result<Reply, End> {
+    let hwnd = Hwnd(entry.message.hwnd);
+    let lparam = entry.message.message << 16 | (hit.code() & 0xFFFF);
+    call(ctx, hwnd, WM_SETCURSOR, hwnd.0, lparam, retrieve.at(Stage::Cursoring { serial: entry.serial, hit }))
+}
+
+/// 子の上で押したボタン `entry` の、WM_SETCURSOR の前の段。
+///
+/// Windows 実機 (guest/ctlinput.golden の check.down・ok.down): 最後のエラーを 0 にし、親へ WM_PARENTNOTIFY (ボタンの番号、親の
+/// クライアントの点) を、子へ WM_MOUSEACTIVATE (いちばん上の親、当たりと番号) を送る。活性のウィンドウそのものの上で押したときは送らない。
+///
+/// # 契約
+/// - 拒む: 宛先が子でなければ `None`
+/// - 後: 上の順の段 @test(sake::guests ctlinput::the_default_host_matches_windows)
+fn press_steps(user: &User, entry: &Queued, hit: Hit) -> Option<Vec<Step>> {
+    let hwnd = Hwnd(entry.message.hwnd);
+    let parent = user.parent_of(hwnd)?;
+    let origin = user.window(parent.0)?.client;
+    let activate = Send {
+        hwnd,
+        message: WM_MOUSEACTIVATE,
+        wparam: Param::Value(user.root(hwnd)?.0),
+        lparam: Param::Value(entry.message.message << 16 | (hit.code() & 0xFFFF)),
+        check: Check::Equals(MA_ACTIVATE),
+    };
+    Some(vec![
+        Step::Succeed,
+        Step::Send(Send::values(parent, super::child::WM_PARENTNOTIFY, entry.message.message, point_lparam(origin.to_client(entry.message.pt)))),
+        Step::Send(activate),
+    ])
 }
 
 /// 当たりの確かめた入力の下 (同じ点) に、同じスレッドの別の見えるウィンドウがあるか。
@@ -287,15 +384,17 @@ fn thread_window_below(ctx: &Ctx<'_, '_, User>, thread: ThreadId, entry: &Queued
 /// - 拒む: 押したボタンでない、ウィンドウかキューか前の押しが無い、またはクライアントの当たりでクラスが二度押しを受けないか、時間か位置かボタンかウィンドウが違えば `None`
 /// - 後: 二度押しのメッセージ (押しのメッセージの番号 + 2)。クライアントの外の当たりはクラスによらない
 fn double_click(ctx: &Ctx<'_, '_, User>, thread: ThreadId, entry: &Queued, hit: Hit) -> Option<Message> {
-    let Kind::Mouse { button: Some((button, true)), .. } = entry.kind else { return None };
+    let Kind::Mouse { button: Some((pressed, true)), .. } = entry.kind else { return None };
     let window = ctx.dll().window(entry.message.hwnd)?;
     let style = ctx.dll().local.classes.get(&window.atom).map_or(0, |class| class.style);
     let click = ctx.dll().queues.get(&thread)?.click?;
     let near = |a: i32, b: i32| a.saturating_sub(DOUBLE_CLICK_HALF) <= b && b < a.saturating_add(DOUBLE_CLICK_HALF);
     let quick = entry.message.time.get().wrapping_sub(click.time.get()) <= DOUBLE_CLICK_TIME;
-    let same = click.button == button && click.hwnd.0 == entry.message.hwnd && near(click.pt.x, entry.message.pt.x) && near(click.pt.y, entry.message.pt.y);
+    let same = click.button == pressed && click.hwnd.0 == entry.message.hwnd && near(click.pt.x, entry.message.pt.x) && near(click.pt.y, entry.message.pt.y);
+    // システムの Button は二度押しを受けるクラス (guest/dlgspy.golden の check.double・ok.double)。
+    let button = matches!(&window.role, super::Role::Control(control) if matches!(control.kind, super::control::Kind::PushButton { .. } | super::control::Kind::CheckBox { .. }));
     let accepts = match hit {
-        Hit::Client | Hit::Transparent => style & CS_DBLCLKS != 0,
+        Hit::Client | Hit::Transparent => button || style & CS_DBLCLKS != 0,
         Hit::Outside(_) => true,
     };
     (accepts && quick && same).then_some(Message { message: entry.message.message.wrapping_add(2), ..entry.message })

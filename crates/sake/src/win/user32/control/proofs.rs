@@ -32,6 +32,31 @@ fn user_control_dialog_codes() {
     assert_eq!(Kind::RichEdit { limit: 0x7FFF }.dialog_code(), None);
 }
 
+/// BM_GETSTATE の四つの印は互いに重ならず、各々が自分の状態だけで決まる。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_button_state() {
+    let (checked, pressed, focus, captured): (bool, bool, bool, bool) = kani::any();
+    let word = super::button::state_word(checked, pressed, focus, captured);
+    assert_eq!([word & 0x01 != 0, word & 0x04 != 0, word & 0x08 != 0, word & 0x60 == 0x60], [checked, pressed, focus, captured]);
+    assert!(captured || word & 0x60 == 0);
+    assert_eq!(word & !0x6D, 0);
+}
+
+/// マウスの受け方: 止めたコントロールは断り、使えるボタンは様式によらず受け、文字の Static は SS_NOTIFY が無いときだけ通す。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_control_mouse() {
+    let style: u32 = kani::any();
+    let disabled = style & 0x0800_0000 != 0;
+    let takes = if disabled { super::Mouse::Unmeasured } else { super::Mouse::Takes };
+    assert_eq!(Kind::PushButton { default: kani::any() }.mouse(style), takes);
+    assert_eq!(Kind::CheckBox { automatic: kani::any(), checked: kani::any() }.mouse(style), takes);
+    let text = Kind::TextStatic.mouse(style);
+    assert_eq!(text, if disabled || style & 0x0100 != 0 { super::Mouse::Unmeasured } else { super::Mouse::Through });
+    assert_eq!(Kind::FrameStatic.mouse(style), super::Mouse::Unmeasured);
+}
+
 /// 作り方は WS_CHILD の無い項目を断り、WS_CHILD と WS_VISIBLE と WS_DISABLED を残し、WS_BORDER を残さない。
 #[kani::proof]
 #[kani::unwind(2)]

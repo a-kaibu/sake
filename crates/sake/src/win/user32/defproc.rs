@@ -16,7 +16,7 @@ use super::destroy::begin_destroy;
 use super::cursor::{Pointed, Shared};
 use super::accel::{WM_COMMAND, WM_INITMENU, WM_INITMENUPOPUP, WM_UNINITMENUPOPUP};
 use super::input::{WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, point_lparam};
-use super::retrieve::{HTCLIENT, WM_NCHITTEST, WM_PAINT, WM_SETCURSOR};
+use super::retrieve::{HTCLIENT, MA_ACTIVATE, WM_MOUSEACTIVATE, WM_NCHITTEST, WM_PAINT, WM_SETCURSOR};
 use super::seq::{self, Check, Done, Effect, Param, SWP_NOCLIENTMOVE, SWP_NOCLIENTSIZE, Send, Step, WM_IME_SETCONTEXT, WM_KILLFOCUS, WM_SETFOCUS};
 use super::{Hwnd, Point, WM_TIMER};
 use crate::end::End;
@@ -338,6 +338,12 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
         super::wintext::WM_GETTEXT => super::wintext::default_get_text(ctx, handle, wparam, lparam),
         super::wintext::WM_GETTEXTLENGTH => Ok(Reply::Return(super::wintext::default_text_length(ctx, handle))),
         WM_SETICON | WM_GETICON => icon_message(ctx, handle, message, [wparam, lparam]),
+        // 子なら先に親へ同じものを送る。親の既定の答えは MA_ACTIVATE (Windows 実機 guest/ctlinput.golden)。
+        WM_MOUSEACTIVATE => {
+            let parent = ctx.dll().parent_of(handle);
+            let steps = parent.map(|parent| Step::Send(Send { hwnd: parent, message, wparam: Param::Value(wparam), lparam: Param::Value(lparam), check: Check::Equals(MA_ACTIVATE) }));
+            seq::run(ctx, at.thread, steps.into_iter().collect(), Done::Value(MA_ACTIVATE))
+        }
         WM_SETCURSOR => set_cursor(ctx, handle, atom, [wparam, lparam]),
         WM_RBUTTONUP => {
             let client = point(lparam);

@@ -531,7 +531,7 @@ pub(in crate::win::user32) fn get_active_window(ctx: &mut Ctx<'_, '_, User>, ():
 
 /// # 契約
 /// - 拒む: アプリのウィンドウの上で位置の変わらない呼び出しなら `End`
-/// - 後: 位置が同じで下にウィンドウが無ければ何もしない。他はカーソルを動かして WM_MOUSEMOVE を積み、TRUE を返す
+/// - 後: 位置が同じで下にウィンドウが無ければ何もしない。他はカーソルを動かし、後で WM_MOUSEMOVE を積むことにして ([`input::late`])、TRUE を返す
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — カーソルを動かす途中で止まる
 ///
@@ -547,7 +547,7 @@ pub(in crate::win::user32) fn set_cursor_pos(ctx: &mut Ctx<'_, '_, User>, (x, y)
         return Err(unsupported("SetCursorPos", User32Case::SetCursorPosSameSpot));
     }
     let (user, _, env) = ctx.parts();
-    input::move_cursor(user, env, x, y)?;
+    input::late::place(user, env, x, y)?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -715,25 +715,35 @@ pub(in crate::win::user32) fn send_input(ctx: &mut Ctx<'_, '_, User>, (count, in
 }
 
 /// # 契約
-/// - 拒む: WM_SYSKEYDOWN・WM_SYSKEYUP、256 以上の仮想キー、ASCII 以外の文字なら `End`。MSG を読めなければ access violation
-/// - 後: WM_KEYUP なら TRUE、WM_KEYDOWN 以外なら FALSE。WM_KEYDOWN なら US 配列の文字 (VK_PACKET なら送られた文字) の WM_CHAR を積んで TRUE
+/// - 拒む: [`translate`] の拒むもの。MSG を読めなければ access violation
+/// - 後: [`translate`] と同じ @test(the_input_scenario_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — MSG を読むために借り、呼んだスレッドの待ち行列を作った後で拒む
+/// - 失敗: 変えうる ctx — MSG を読むために借りた後で [`translate`] が止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 pub(in crate::win::user32) fn translate_message(ctx: &mut Ctx<'_, '_, User>, (msg,): (u32,)) -> Result<Reply, End> {
-    let at = ctx.at();
+    match read_msg(ctx, msg)? {
+        Ok(message) => Ok(Reply::Return(translate(ctx, message)?)),
+        Err(reply) => Ok(reply),
+    }
+}
+
+/// 押したキーのメッセージの文字を積む (TranslateMessage と IsDialogMessageA)。
+///
+/// # 契約
+/// - 拒む: WM_SYSKEYDOWN・WM_SYSKEYUP、256 以上の仮想キー、ASCII 以外の文字なら `End`
+/// - 後: WM_KEYUP なら TRUE、WM_KEYDOWN 以外なら FALSE。WM_KEYDOWN なら US 配列の文字 (VK_PACKET なら送られた文字) の WM_CHAR を積んで TRUE @test(the_input_scenario_matches_windows) @test(sake::guests dlgspy::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 呼んだスレッドの待ち行列を作った後で拒む
+pub(in crate::win::user32) fn translate(ctx: &mut Ctx<'_, '_, User>, Message { hwnd, message, wparam, lparam, time, pt }: Message) -> Result<u32, End> {
     const API: &str = "TranslateMessage";
-    let Message { hwnd, message, wparam, lparam, time, pt } = match read_msg(ctx, msg)? {
-        Ok(read) => read,
-        Err(reply) => return Ok(reply),
-    };
+    let at = ctx.at();
     match message {
-        WM_KEYUP => return Ok(Reply::Return(TRUE)),
+        WM_KEYUP => return Ok(TRUE),
         WM_SYSKEYDOWN | WM_SYSKEYUP => return Err(unsupported(API, User32Case::SysKeyMessage)),
         WM_KEYDOWN => {}
-        _ => return Ok(Reply::Return(FALSE)),
+        _ => return Ok(FALSE),
     }
     crate::win::user32::msg::ensure_queue_in(ctx, at.thread)?;
     let queue = crate::win::user32::msg::queue(ctx.dll_mut(), at.thread)?;
@@ -750,5 +760,5 @@ pub(in crate::win::user32) fn translate_message(ctx: &mut Ctx<'_, '_, User>, (ms
         let (user, _, env) = ctx.parts();
         post(user, env, at.thread, Message { hwnd, message: WM_CHAR, wparam: u32::from(unit), lparam, time, pt })?;
     }
-    Ok(Reply::Return(TRUE))
+    Ok(TRUE)
 }

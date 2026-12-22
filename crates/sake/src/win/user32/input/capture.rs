@@ -31,7 +31,7 @@ const WM_CAPTURECHANGED: u32 = 0x0215;
 ///
 /// # 契約
 /// - 拒む: 手順を積めなければ `End`
-/// - 後: 捕まえを `next` にし、カーソルの位置の WM_MOUSEMOVE を宛先があれば積み ([`crate::win::user32::input::mouse_move`])、前に捕まえていたウィンドウ (`next` と同じでも) へ WM_CAPTURECHANGED (0、`next`) を送ってから `value` を返す @test(the_capture_scenario_translated_matches_windows)
+/// - 後: 捕まえを `next` にし、カーソルの位置の WM_MOUSEMOVE を宛先があれば積み ([`crate::win::user32::input::late::later`])、前に捕まえていたウィンドウ (`next` と同じでも) へ WM_CAPTURECHANGED (0、`next`) を送ってから `value` を返す @test(the_capture_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 捕まえを替えた後で積むか手順を積む途中で止まる
 /// - 順序: 捕まえを替えてから WM_MOUSEMOVE を積み、WM_CAPTURECHANGED を送る
@@ -42,7 +42,7 @@ fn change(ctx: &mut Ctx<'_, '_, User>, next: Option<Hwnd>, value: u32) -> Result
     let at = ctx.at();
     let previous = std::mem::replace(&mut ctx.dll_mut().desktop.capture, next);
     let (user, _, env) = ctx.parts();
-    crate::win::user32::input::mouse_move(user, env)?;
+    crate::win::user32::input::late::later(user, env)?;
     match previous {
         Some(lost) => {
             let send = Send::values(lost, WM_CAPTURECHANGED, 0, next.map_or(0, |hwnd| hwnd.0));

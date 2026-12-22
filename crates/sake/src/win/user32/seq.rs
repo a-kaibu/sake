@@ -14,7 +14,7 @@
 
 mod effect;
 
-pub use self::effect::Effect;
+pub use self::effect::{Effect, Hold};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
@@ -162,6 +162,8 @@ pub enum Check {
     CalcSize(Hwnd),
     /// WM_CTLCOLOR* の答えのブラシと、送った DC でコントロールを描く ([`super::control::paint::draw`])。
     Control(Hwnd),
+    /// 答えを、次の [`Step::Dialog`] へ渡す。
+    Answer,
     /// WM_CTLCOLORDLG の答えのブラシで、ウィンドウのクライアントの全体を DC `dc` に塗る (自分のクラスのダイアログの WM_ERASEBKGND)。
     Fill {
         /// ウィンドウ。
@@ -251,6 +253,8 @@ pub enum Step {
     Paint(Hwnd),
     /// WM_PAINT の手続きが戻ったウィンドウに消去が残っていれば、WM_ERASEBKGND を送る ([`super::paint::erase_step`])。
     Painted(Hwnd),
+    /// IsDialogMessageA の続き: 前に送ったメッセージの答えを見て、次の段を決める ([`super::dialog::navigate`])。
+    Dialog(super::dialog::navigate::Act),
     /// 状態を変える。
     Effect(Effect),
     /// そのスレッドの最後のエラーを ERROR_SUCCESS にする (Windows 実機で列の途中で 0 になるところ)。
@@ -309,6 +313,8 @@ pub struct Sequence {
     steps: VecDeque<Step>,
     done: Done,
     sent: Option<Sent>,
+    /// [`Check::Answer`] の答え (宛先が無ければ 0)。
+    answer: u32,
 }
 
 const API: &str = "メッセージの列";
@@ -322,7 +328,7 @@ const API: &str = "メッセージの列";
 /// - 失敗: 変えうる ctx — 列を積んで段を処理する途中で止まる @test(an_unmappable_host_failure_stops_the_run)
 /// - 順序: 段を積んだ順に処理し、尽きたら続きへ進む @test(the_window_scenario_translated_matches_windows)
 pub(crate) fn run(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, steps: Vec<Step>, done: Done) -> Result<Reply, End> {
-    ctx.dll_mut().sequences.entry(thread).or_default().push(Sequence { steps: steps.into(), done, sent: None });
+    ctx.dll_mut().sequences.entry(thread).or_default().push(Sequence { steps: steps.into(), done, sent: None, answer: 0 });
     next(ctx, thread)
 }
 
@@ -348,6 +354,9 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
     let first = contents.first().map(Vec::as_slice);
     match sent.check {
         Check::Nothing | Check::Control(_) => {}
+        Check::Answer => {
+            ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?.answer = result;
+        }
         Check::Fill { hwnd, dc } => {
             if ctx.dll().window(hwnd.0).is_some() {
                 let area = window_bounds(ctx, hwnd)?;
@@ -434,6 +443,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                     Check::Reply(sender) => Some(Sender::Waiting(sender)),
                     Check::Notify => Some(Sender::Notify),
                     Check::Nothing
+                    | Check::Answer
                     | Check::Erase(_)
                     | Check::ZeroUnsupported(_)
                     | Check::Track(_)
@@ -460,6 +470,10 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                     }
                 }
                 Vec::new()
+            }
+            Step::Dialog(act) => {
+                let answer = core::mem::take(&mut sequence.answer);
+                super::dialog::navigate::act(ctx, act, answer)?
             }
             Step::Focus(hwnd) => focus(ctx, thread, hwnd)?,
             Step::FocusIfNone(hwnd) => {
@@ -673,9 +687,10 @@ pub(super) fn needs_paint(user: &User, hwnd: Hwnd) -> bool {
     super::family::shown(user, hwnd) && user.window(hwnd.0).is_some_and(|window| !window.update.is_empty())
 }
 
-/// 同じいちばん上の親の下の、手続きの替えられていないコントロールの間でフォーカスを移す段。
+/// 同じいちばん上の親の下の、ボタンか手続きの替えられていないコントロールの間でフォーカスを移す段。
 ///
-/// Windows 実機 (guest/ctlpaint.golden): 失う側の描き直しは最後のエラーを変えず、得る側の描き直しでは 0。
+/// Windows 実機: このアプリが前面なら、初めに最後のエラーが 0 になる (guest/dlgspy.golden)。他のアプリが前面なら、失う側の描き直しは
+/// 最後のエラーを変えず、得る側の描き直しでは 0 (guest/ctlpaint.golden)。
 ///
 /// # 契約
 /// - 拒む: 他のウィンドウとの間の移動なら `End`
@@ -689,18 +704,35 @@ fn refocus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<
     if old == hwnd {
         return Ok(Vec::new());
     }
-    let own = super::control::own_control(ctx, old)?.is_some() && super::control::own_control(ctx, hwnd)?.is_some();
-    if !own || ctx.dll().root(old) != ctx.dll().root(hwnd) {
+    let takes = takes_focus(ctx, old)? && takes_focus(ctx, hwnd)?;
+    if !takes || ctx.dll().root(old) != ctx.dll().root(hwnd) {
         return Err(unsupported(API, User32Case::FocusFromOtherWindow));
     }
     super::msg::queue(ctx.dll_mut(), thread)?.focus = Some(hwnd);
-    Ok(vec![
+    let mut steps = if ctx.dll().desktop.activation.behind() { Vec::new() } else { vec![Step::Succeed] };
+    steps.extend([
         Step::Send(Send::values(old, WM_KILLFOCUS, hwnd.0, 0)),
         Step::Send(Send::values(old, WM_IME_SETCONTEXT, 0, ISC_SHOWUIALL)),
         Step::Succeed,
         Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 1, ISC_SHOWUIALL)),
         Step::Send(Send::values(hwnd, WM_SETFOCUS, old.0, 0)),
-    ])
+    ]);
+    Ok(steps)
+}
+
+/// フォーカスを移すときに届くものを測ったコントロールか: ボタン (手続きを替えたものも、guest/dlgspy.golden) か、手続きの替えられていないもの。
+///
+/// # 契約
+/// - 拒む: [`super::control::own_control`] の拒むもの
+/// - 後: 押しボタンかチェックボックスか、元の手続きのコントロールなら真 @test(sake::guests dlgspy::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 手続きの入口を足した後で止まる
+fn takes_focus(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<bool, End> {
+    use super::control::{Control, Kind};
+    if let Some(super::Role::Control(Control { kind: Kind::PushButton { .. } | Kind::CheckBox { .. }, .. })) = ctx.dll().window(hwnd.0).map(|window| &window.role) {
+        return Ok(true);
+    }
+    Ok(super::control::own_control(ctx, hwnd)?.is_some())
 }
 
 /// フォーカスを外す段 (新しいフォーカスはこのスレッドに無い)。
@@ -734,7 +766,7 @@ fn drop_focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Vec<Step> {
 fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, done: Done) -> Result<Reply, End> {
     match done {
         Done::Value(value) => Ok(Reply::Return(value)),
-        Done::Retrieve(retrieve) => super::retrieve::retrieve_with(ctx, thread, retrieve),
+        Done::Retrieve(retrieve) => super::retrieve::resumed(ctx, thread, retrieve),
         Done::Destroy { hwnd, done } => super::destroy::destroy_hidden(ctx, hwnd, done),
         Done::BeginPaint(painting) => super::paint::begin_paint_done(ctx, painting),
         Done::MenuBar(placing) => super::menu::placed(ctx, placing),

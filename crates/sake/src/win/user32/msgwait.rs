@@ -198,6 +198,8 @@ fn evaluate(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, wait: MsgWait) -> Res
     for _ in 0..RETRIES {
         let now = ctx.now();
         super::msg::ensure_queue_in(ctx, thread)?;
+        let (user, _, env) = ctx.parts();
+        super::input::late::idle(user, env, thread)?;
         let fresh = fresh_input(ctx.dll(), thread, (wait.caller, wait.mask), now)?;
         if wait.all {
             if fresh && !wait.objects.is_empty() {

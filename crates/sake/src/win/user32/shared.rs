@@ -196,6 +196,22 @@ impl User {
         self.desktop.zorder.insert(front.min(self.desktop.zorder.len()), hwnd);
     }
 
+    /// 子のウィンドウ `hwnd` の親。
+    ///
+    /// # 契約
+    /// - 拒む: ウィンドウが無いか、子でなければ `None`
+    /// - 後: 子の親 @test(sake::guests ctlinput::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(&Self, Hwnd) -> Option<Hwnd>)]
+    pub(super) fn parent_of(&self, hwnd: Hwnd) -> Option<Hwnd> {
+        match self.windows.get(&hwnd)?.family {
+            Family::Child { parent, .. } => Some(parent),
+            Family::Top | Family::Owned { .. } => None,
+        }
+    }
+
     /// ウィンドウ `hwnd` のいちばん上の親 (親の無いウィンドウは自分)。
     ///
     /// # 契約

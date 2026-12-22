@@ -179,6 +179,45 @@ impl Queue {
         });
     }
 
+    /// 列にあるキーの宛先を、今のフォーカスにする (フォーカスが無ければ替えない)。
+    ///
+    /// Windows 実機 (guest/ctlinput.golden の key.tab): Tab の WM_KEYDOWN でフォーカスが移ると、もう届いていた WM_KEYUP は移った先が受ける。
+    ///
+    /// # 契約
+    /// - 後: フォーカスがあれば、全てのキーの入力の宛先がそのウィンドウ @test(sake::guests ctlinput::the_default_host_matches_windows)
+    /// - 変える: self.input
+    ///
+    /// 篩型で絞らない: 整数を受け取らず返さない
+    #[flux_rs::spec(fn(&mut Queue))]
+    pub(super) fn aim_keys(&mut self) {
+        let Some(focus) = self.focus else { return };
+        for queued in &mut self.input {
+            if let Kind::Key { .. } = queued.kind {
+                queued.message.hwnd = focus.0;
+            }
+        }
+    }
+
+    /// まだ取り出していないボタンの入力の宛先を、マウスを捕まえたウィンドウ `capture` (クライアントの長方形 `client`) にする。
+    ///
+    /// Windows 実機 (guest/dlgspy.golden の check.first): 続けて押して放すと、押したのを受けて捕まえたボタンが、もう届いていた
+    /// 放したメッセージを、当たりを確かめずに受ける。
+    ///
+    /// # 契約
+    /// - 後: ボタンの入力の全てが、捕まえたウィンドウ宛ての、捕まえた印のあるもの @test(sake::guests dlgspy::the_default_host_matches_windows)
+    /// - 変える: self.input
+    pub(super) fn aim_buttons(&mut self, capture: Hwnd, client: super::Rect) {
+        for queued in &mut self.input {
+            if let Kind::Mouse { button: Some(_), captured } = &mut queued.kind
+                && !*captured
+            {
+                *captured = true;
+                queued.message.hwnd = capture.0;
+                queued.message.lparam = input::point_lparam(client.to_client(queued.message.pt));
+            }
+        }
+    }
+
     /// 通し番号 `serial` の入力を外す。
     ///
     /// # 契約
