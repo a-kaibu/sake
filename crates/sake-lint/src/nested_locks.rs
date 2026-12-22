@@ -11,7 +11,7 @@ use std::collections::BTreeSet;
 use crate::{Repo, Report, Rule};
 
 /// 別の lock を持つ所。
-const NESTED: [&str; 3] = ["checks/x86-oracle/Cargo.lock", "checks/testfloat/Cargo.lock", "fuzz/Cargo.lock"];
+const NESTED: [&str; 4] = ["checks/x86-oracle/Cargo.lock", "checks/testfloat/Cargo.lock", "checks/sst/Cargo.lock", "fuzz/Cargo.lock"];
 
 /// lock の中の package の名前。
 struct Packages {

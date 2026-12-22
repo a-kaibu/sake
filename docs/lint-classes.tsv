@@ -42,6 +42,7 @@ fast-path-calls	意味
 file-size	体裁	ファイルの長さ
 flags-slot-owners	番人	EFLAGS の欄を書く関数を決めた。規則はその外で欄を書くことを止める
 float-units-cold	意味	
+flux-arms	意味	
 flux-ice	意味	
 flux-scope	方針	Flux を全ての crate で
 flux-signed	方針	全ての関数に篩型 (こた 2026-12-19)
@@ -73,6 +74,7 @@ link-sets	意味
 link-table-owner	意味	
 links-kept-sealed	意味	
 lint-classes	方針	規則の分類 (レビュー 4db864a F09)
+linux-abi-contained	意味	
 measured-tables	意味	
 merge-leftovers	体裁	取り込みの衝突を解いた後の残り物のファイルと道具の配布物を置かない
 meter-frames	意味	
@@ -99,6 +101,7 @@ path-grid	意味
 pixel-masks	番人	win/pixels.rs の Masks。規則は詰め方を他で書くことを止める
 polyform-noncommercial	方針	ライセンス (こた 2026-12-05)
 proofs-listed	意味	
+proofs-vtables	意味	
 query-scan	意味	
 quiet-ended	意味	
 replay-complete	意味	
@@ -114,6 +117,7 @@ simd-exact	意味
 ssa-ledger	意味	
 ssa-listed	番人	listed! のマクロが一覧を作る。規則は手書きの一覧を止める
 ssa-validated	意味	
+sst-compares	意味	
 surface-caps	番人	ddraw の Surface::caps と memory.rs の Memory・Shape。規則は面の性質を数で書くことを止める
 teb-offsets	意味	
 test-budget	方針	試験の上限

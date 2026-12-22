@@ -249,6 +249,26 @@ pub enum LoopKind {
     Jecxz,
 }
 
+impl LoopKind {
+    /// 命令の前の数 `counter` (番地の幅の CX か ECX) と ZF から、命令の後の数と、分岐するかを決める。
+    ///
+    /// # 契約
+    /// - 後: JCXZ・JECXZ は数を変えず、0 なら分岐。他は 1 減らし (番地の幅で回る)、0 でなく ZF の条件も成り立てば分岐 @test(the_reference_interpreter_matches_the_real_cpu)
+    ///
+    /// 篩型で絞らない: 数は番地の幅で回る値で、添字・長さには使わない
+    #[must_use]
+    #[flux_rs::spec(fn(Self, counter: u32, zero: bool, addr: AddrSize) -> (u32, bool))]
+    pub const fn count(self, counter: u32, zero: bool, addr: AddrSize) -> (u32, bool) {
+        let left = counter.wrapping_sub(1) & addr.mask();
+        match self {
+            LoopKind::Jecxz => (counter, counter == 0),
+            LoopKind::Loop => (left, left != 0),
+            LoopKind::Loope => (left, left != 0 && zero),
+            LoopKind::Loopne => (left, left != 0 && !zero),
+        }
+    }
+}
+
 /// 文字列命令。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StrOp {

@@ -17,8 +17,8 @@ use super::{Cursor, DecodeError, Prefixes, Rm, modrm};
 /// - 前: `cur` は接頭辞と番号 `opcode` を読み終えた位置 @caller、`opcode` は D8 から DF @flux
 /// - 拒む: ModRM を読めなければ `u8` と同じ誤り、予約の番号は `Invalid`
 /// - 後: x87 の命令の意味 (メモリの形か、レジスタの形)
-/// - 変える: cur.at
-/// - 失敗: 変えうる cur.at — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
+/// - 変える: cur.at, cur.stack_based
+/// - 失敗: 変えうる cur.at, cur.stack_based — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
 #[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefixes: &Prefixes, opcode: u8{v: 216 <= v && v <= 223}) -> Result<Op, DecodeError>[#ok]
     ensures cur: Cursor[len, #out], at <= out, ok => at < out)]
 #[inline(never)]

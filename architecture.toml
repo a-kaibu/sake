@@ -115,14 +115,24 @@ process_globals = []
 
 [component.sake-cli]
 about = "sake のコマンド: 実行ファイルを OS のホストで実行し、記録・再生・縮小する。計測 (prof) と数のゲート (bench) も同じ実行ファイルが持ち、大域のアロケータは確保を数える"
-dependencies = ["flux-rs", "sake", "sake-bench", "sake-host-native", "sake-prof"]
+dependencies = ["flux-rs", "sake", "sake-bench", "sake-host-native", "sake-linux", "sake-prof"]
 unsafe = false
-host_io = ["build.rs", "src/main.rs", "tests/prof.rs"]
+host_io = ["build.rs", "src/linux.rs", "src/main.rs", "tests/prof.rs"]
 io_paths = []
 real_time = []
 thread_locals = []
 process_globals = ["src/main.rs"]
 executable = true
+
+[component.sake-linux]
+about = "Linux Personality: 静的リンクの i386 の ELF を kome の上で動かす。システムコールの番号と意味はここだけが持つ"
+dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-guestmem"]
+unsafe = false
+host_io = ["tests/native.rs"]
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
 
 [component.sake-jit]
 about = "翻訳の統括 (sake-wasm) を sake の実行器にする継ぎ目。sake は翻訳器を知らず、前段がこれを注入する"
