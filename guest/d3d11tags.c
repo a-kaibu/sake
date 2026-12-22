@@ -127,7 +127,7 @@ static void priorities(const char *name, void *resource) {
 }
 
 static void level(const char *name, void *resource) {
-    static const DWORD VALUES[] = {0, 0x3F800000, 0x3FC00000, 0x40400000, 0x42C80000, 0xBF800000, 0x7F800000, 0x7FC00000};
+    static const DWORD VALUES[] = {0, 0x3F800000, 0x3FC00000, 0x40400000, 0x42C80000, 0xBF800000, 0x7F800000, 0x7FC00000, 0x40000000, 0xFF800000, 0xFFC00000, 0x80000000, 0x00000001, 0x7F7FFFFF};
     DWORD i;
     put(name);
     for (i = 0; i < sizeof VALUES / sizeof VALUES[0]; i++) {
