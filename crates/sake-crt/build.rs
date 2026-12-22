@@ -9,7 +9,8 @@ use sake_guestbuild::{compile, import_library, link_dll, DllEntry};
 const RUNTIMES: [(&str, &str, bool, DllEntry); 2] = [("msvcrt", "/base:0x77000000", true, DllEntry::DllMain), ("kernelbase", "/base:0x76F00000", false, DllEntry::Absent)];
 
 fn build() -> Result<(), String> {
-    let (out, guest) = sake_guestbuild::dirs()?;
+    // 縦断シナリオのゲストを変えただけで、sake と全ての試験を作り直さない。
+    let (out, guest) = sake_guestbuild::dirs(&["crt", "kernel32.def", "sake.def"])?;
     let crt = guest.join("crt");
     let kernel32 = out.join("kernel32.lib");
     import_library(&guest.join("kernel32.def"), &kernel32)?;

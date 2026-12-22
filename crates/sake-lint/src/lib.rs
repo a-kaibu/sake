@@ -12,6 +12,7 @@
 //! 構文木の構造の規則、または試験そのもの (docs/guards.toml、規則 `guards-tested`) で守る。
 
 mod apis;
+mod changed_only;
 mod ci_queue;
 mod flux_sigs;
 mod arch;
@@ -343,6 +344,12 @@ impl kome_contract::Sink for Report {
     fn parsed(&mut self, text: &str) -> syn::Result<std::rc::Rc<syn::File>> {
         Report::parsed(self, text)
     }
+}
+
+/// PR が変えたファイルの一覧 (`SAKE_LINT_CHANGED` のファイルの行)。変数が無ければ `None`。
+#[cfg(test)]
+fn listed_changes() -> std::io::Result<Option<Vec<String>>> {
+    std::env::var_os("SAKE_LINT_CHANGED").map(|path| Ok(std::fs::read_to_string(path)?.lines().map(str::to_owned).collect())).transpose()
 }
 
 /// 一つの規則を適用する。
