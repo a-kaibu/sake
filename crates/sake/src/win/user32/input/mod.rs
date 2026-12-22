@@ -744,6 +744,11 @@ pub fn apply(user: &mut User, process: ProcessId, env: &mut Env<'_>, effect: Eff
                 window.ex_style = value;
             }
         }
+        Effect::Disabled { hwnd, disabled } => {
+            if let Some(window) = user.windows.get_mut(&hwnd) {
+                window.style = super::family::disabled_style(window.style, disabled);
+            }
+        }
     }
     Ok(())
 }
