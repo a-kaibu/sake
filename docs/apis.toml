@@ -285,6 +285,13 @@ verified = ["d2dmath.golden: space, alias, error.space", "d2dnull.golden: source
 
 [[api]]
 module = "d2d1"
+name = "D2D1CreateFactory"
+contract = "呼ぶたびに新しい工場を作り、IID に答えるポインタを書いて S_OK。知らない種類と度合いは E_INVALIDARG、工場の答えない IID は E_NOINTERFACE で、どちらも NULL を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dfact.golden: factory.type, factory.level, factory.iid.unknown, factory.iid.release"]
+
+[[api]]
+module = "d2d1"
 name = "D2D1InvertMatrix"
 contract = "単精度の行列式の逆数が有限なら、余因子にその逆数を掛けた逆行列へ置き換えて TRUE。でなければ何も書かずに FALSE。最後のエラーは変えない。触れられない番地は access violation。"
 unsupported = []
@@ -331,6 +338,608 @@ name = "D2D1Vec3Length"
 contract = "単精度で計算した x・x + y・y + z・z の平方根を ST(0) で返す。最後のエラーは変えない。"
 unsupported = []
 verified = ["d2dmath.golden: vec3, error.vec3"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1DrawingStateBlock::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: block.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1DrawingStateBlock::GetDescription"
+contract = "12 語の記述を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: block.get, block.set"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1DrawingStateBlock::GetFactory"
+contract = "作った工場の参照を一つ増やしてポインタを書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: block.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1DrawingStateBlock::GetTextRenderingParams"
+contract = "文字の描き方を持たないので NULL を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: block.text"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1DrawingStateBlock::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dfact.golden: block.unknown, block.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1DrawingStateBlock::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: block.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1DrawingStateBlock::SetDescription"
+contract = "12 語の記述をそのまま持つ (列挙の値も確かめない)。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: block.set"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1EllipseGeometry::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: ellipse.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1EllipseGeometry::GetEllipse"
+contract = "中心と、横と縦の半径を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: ellipse.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1EllipseGeometry::GetFactory"
+contract = "作った工場の参照を一つ増やしてポインタを書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: ellipse.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1EllipseGeometry::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dfact.golden: ellipse.unknown, ellipse.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1EllipseGeometry::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: ellipse.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Factory1::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: group.member.refs"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Factory1::CreateDrawingStateBlock"
+contract = "記述の値 (どの値でも) を持つ描画の状態を作って S_OK。記述が NULL なら、滑らかさと印が 0 で単位行列。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::TextParams"]
+verified = ["d2dfact.golden: block, block.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Factory1::CreateEllipseGeometry"
+contract = "楕円を作って S_OK。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: ellipse, ellipse.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Factory1::CreateGeometryGroup"
+contract = "並びの順に図形の参照を一つずつ持つ集まりを作って S_OK (空でもよい)。知らない塗り方は E_INVALIDARG、他の工場の図形があれば D2DERR_WRONG_FACTORY で、出力先を変えない。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: group, group.empty, group.foreign, group.member.refs"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Factory1::CreatePathGeometry"
+contract = "まだ開いていない道を作って S_OK。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: path"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Factory1::CreateRectangleGeometry"
+contract = "長方形を作って S_OK。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: rectangle, rectangle.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Factory1::CreateRoundedRectangleGeometry"
+contract = "角の丸い長方形を作って S_OK。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: rounded, rounded.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Factory1::CreateStrokeStyle"
+contract = "線の書式を作って S_OK。知らない番号か、点線の種類と合わない並び (決まった点線に NULL でない並び、自分で決めた点線に空の並び) は E_INVALIDARG で、出力先を変えない。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: style, style.custom, style.missing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Factory1::CreateTransformedGeometry"
+contract = "元の図形の参照と行列 (どの値でも) を持つ図形を作って S_OK。他の工場の図形なら D2DERR_WRONG_FACTORY で、出力先を変えない。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: transformed, transformed.foreign, transformed.source.refs"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Factory1::GetDesktopDpi"
+contract = "横と縦の 1 インチの点の数 (96) を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: dpi"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Factory1::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dfact.golden: factory.unknown, factory.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Factory1::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: factory.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Factory1::ReloadSystemMetrics"
+contract = "S_OK (画面の 1 インチの点の数は変わらない)。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: reload"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometryGroup::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: group.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometryGroup::GetFactory"
+contract = "作った工場の参照を一つ増やしてポインタを書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: group.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometryGroup::GetFillMode"
+contract = "塗り方。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: group.mode"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometryGroup::GetSourceGeometries"
+contract = "`count` 個の欄に、並びの順に元の図形の参照を一つずつ増やしてポインタを書き、並びの後の欄には NULL を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: group.sources"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometryGroup::GetSourceGeometryCount"
+contract = "元の図形の並びの長さ。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: group.count, group.empty.count"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometryGroup::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dfact.golden: group.unknown, group.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometryGroup::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: group.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometrySink::AddArc"
+contract = "弧を一本足す。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: sink.close, path.after.segments"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometrySink::AddBezier"
+contract = "曲線を一本足す。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: sink.close, path.after.segments"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometrySink::AddBeziers"
+contract = "`count` 本の曲線を足す。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: sink.close, path.after.segments"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometrySink::AddLine"
+contract = "線を一本足す。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: sink.close, path.after.segments"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometrySink::AddLines"
+contract = "`count` 本の線を足す。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: sink.close, path.after.segments"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometrySink::AddQuadraticBezier"
+contract = "二次の曲線を一本足す。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: sink.close, path.after.segments"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometrySink::AddQuadraticBeziers"
+contract = "`count` 本の二次の曲線を足す。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: sink.close, path.after.segments"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometrySink::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: sink.unknown"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometrySink::BeginFigure"
+contract = "図形を始める。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: sink.close, path.after.segments"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometrySink::Close"
+contract = "開いている口を閉じて S_OK。覚えた初めの誤り、図形の途中なら D2DERR_WRONG_STATE を返し、二度目は D2DERR_WRONG_STATE。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: sink.close, sink.last.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometrySink::EndFigure"
+contract = "図形を終える。閉じれば線が一つ増える。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: sink.close, path.after.segments"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometrySink::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dfact.golden: sink.unknown, sink.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometrySink::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: sink.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometrySink::SetFillMode"
+contract = "知らない塗り方なら口が誤りを覚える。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: sink.close, path.after.segments"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometrySink::SetSegmentFlags"
+contract = "知らない旗があれば口が誤りを覚える。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: sink.close, path.after.segments"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Multithread::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: factory.multithread"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Multithread::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dfact.golden: factory.multithread"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Multithread::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: factory.multithread"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1PathGeometry::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: path.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1PathGeometry::GetFactory"
+contract = "作った工場の参照を一つ増やしてポインタを書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: path.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1PathGeometry::GetFigureCount"
+contract = "口を誤り無く閉じた道なら数を書いて S_OK。他は D2DERR_WRONG_STATE で、出力先を変えない。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: path.new.segments, path.after.segments"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1PathGeometry::GetSegmentCount"
+contract = "口を誤り無く閉じた道なら数を書いて S_OK。他は D2DERR_WRONG_STATE で、出力先を変えない。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: path.new.segments, path.after.segments"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1PathGeometry::Open"
+contract = "初めてなら、道の参照を一つ持つ口を書いて S_OK。二度目からは (口を放しても閉じても) D2DERR_WRONG_STATE で、出力先を変えない。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: path.open, path.open.again, path.open.dropped, path.reopen"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1PathGeometry::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dfact.golden: path.unknown, path.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1PathGeometry::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: path.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1RectangleGeometry::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: rectangle.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1RectangleGeometry::GetFactory"
+contract = "作った工場の参照を一つ増やしてポインタを書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: rectangle.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1RectangleGeometry::GetRect"
+contract = "左、上、右、下を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: rectangle.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1RectangleGeometry::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dfact.golden: rectangle.unknown, rectangle.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1RectangleGeometry::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: rectangle.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1RoundedRectangleGeometry::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: rounded.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1RoundedRectangleGeometry::GetFactory"
+contract = "作った工場の参照を一つ増やしてポインタを書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: rounded.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1RoundedRectangleGeometry::GetRoundedRect"
+contract = "長方形と、横と縦の半径を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: rounded.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1RoundedRectangleGeometry::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dfact.golden: rounded.unknown, rounded.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1RoundedRectangleGeometry::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: rounded.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1StrokeStyle::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: style.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1StrokeStyle::GetDashCap"
+contract = "点線の端。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: style.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1StrokeStyle::GetDashOffset"
+contract = "点線のずれを ST(0) で返す。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: style.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1StrokeStyle::GetDashStyle"
+contract = "点線の種類。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: style.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1StrokeStyle::GetDashes"
+contract = "`count` 個の欄に点と間の長さを書き、足りない分は 0 を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: style.dashes"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1StrokeStyle::GetDashesCount"
+contract = "点と間の長さの数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: style.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1StrokeStyle::GetEndCap"
+contract = "終わりの端。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: style.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1StrokeStyle::GetFactory"
+contract = "作った工場の参照を一つ増やしてポインタを書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: style.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1StrokeStyle::GetLineJoin"
+contract = "角。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: style.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1StrokeStyle::GetMiterLimit"
+contract = "尖りの限りを ST(0) で返す。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: style.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1StrokeStyle::GetStartCap"
+contract = "始めの端。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: style.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1StrokeStyle::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dfact.golden: style.unknown, style.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1StrokeStyle::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: style.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1TransformedGeometry::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: transformed.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1TransformedGeometry::GetFactory"
+contract = "作った工場の参照を一つ増やしてポインタを書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: transformed.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1TransformedGeometry::GetSourceGeometry"
+contract = "元の図形の参照を一つ増やしてポインタを書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: transformed.source.same, transformed.source.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1TransformedGeometry::GetTransform"
+contract = "行列を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: transformed.matrix"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1TransformedGeometry::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dfact.golden: transformed.unknown, transformed.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1TransformedGeometry::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: transformed.release"]
 
 [[api]]
 module = "d3d8"
