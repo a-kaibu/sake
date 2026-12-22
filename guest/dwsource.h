@@ -10,6 +10,10 @@ static const WCHAR *source_text;
 static DWORD source_length;
 static const WCHAR *source_locale;
 static BOOL source_shown;
+/* 0 でなければ、一度に渡す文字列の最大の長さ。 */
+static DWORD source_chunk;
+/* 文字列と地域の答え。 */
+static HRESULT source_failing, locale_failing;
 
 static HRESULT WINAPI source_query(void *self, const GUID *iid, void **got) {
     (void)self;
@@ -42,7 +46,10 @@ static HRESULT WINAPI source_at(void *self, DWORD position, const WCHAR **text_a
     source_asked("text", position);
     *text_at = position < source_length ? source_text + position : NULL;
     *length = position < source_length ? source_length - position : 0;
-    return 0;
+    if (source_chunk != 0 && *length > source_chunk) {
+        *length = source_chunk;
+    }
+    return source_failing;
 }
 static HRESULT WINAPI source_before(void *self, DWORD position, const WCHAR **text_before, DWORD *length) {
     (void)self;
@@ -61,7 +68,7 @@ static HRESULT WINAPI source_named(void *self, DWORD position, DWORD *length, co
     source_asked("locale", position);
     *length = source_length - position;
     *locale = source_locale;
-    return 0;
+    return locale_failing;
 }
 static HRESULT WINAPI source_numbers(void *self, DWORD position, DWORD *length, void **substitution) {
     (void)self;

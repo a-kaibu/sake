@@ -67,6 +67,36 @@ static void null_source(void) {
     DWORD covered = MARK, scale = MARK;
     void *font = (void *)MARK;
     result("null source", SLOT(fallback, 3, MAPFN)(fallback, NULL, 0, 1, NULL, NULL, 400, 0, 5, &covered, &font, &scale));
+    line(" covered", covered);
+    line(" font", (DWORD)font);
+    line(" scale", scale);
+}
+/* 文字列を短く区切って渡すときと、渡す側が失敗を答えるとき。 */
+static void failing_text(void) {
+    source_failing = (HRESULT)0x80004005u;
+    mapped(S_PLAIN, COUNT(S_PLAIN), 0, 6, collection, GOTHIC, 400);
+    mapped(S_PLAIN, COUNT(S_PLAIN), 0, 6, collection, ABSENT, 400);
+}
+static void failing_locale(void) {
+    locale_failing = (HRESULT)0x80004005u;
+    mapped(S_PLAIN, COUNT(S_PLAIN), 0, 6, collection, GOTHIC, 400);
+    mapped(S_PLAIN, COUNT(S_PLAIN), 0, 6, collection, ABSENT, 400);
+}
+static void chunks(void) {
+    source_shown = 1;
+    for (source_chunk = 1; source_chunk < 4; source_chunk++) {
+        line("chunk", source_chunk);
+        mapped(S_PLAIN, COUNT(S_PLAIN), 0, 6, collection, GOTHIC, 400);
+        mapped(S_PLAIN, COUNT(S_PLAIN), 0, 6, collection, ABSENT, 400);
+        mapped(S_THAI, COUNT(S_THAI), 1, 3, collection, GOTHIC, 400);
+        mapped(S_EMOJI, COUNT(S_EMOJI), 1, 4, collection, ABSENT, 400);
+    }
+    source_chunk = 0;
+    guarded("failing text", failing_text);
+    source_failing = 0;
+    guarded("failing locale", failing_locale);
+    locale_failing = 0;
+    source_shown = 0;
 }
 static void past_end(void) { mapped(S_PLAIN, COUNT(S_PLAIN), 6, 1, collection, GOTHIC, 400); }
 static void over_end(void) { mapped(S_PLAIN, COUNT(S_PLAIN), 5, 9, collection, GOTHIC, 400); }
@@ -179,6 +209,7 @@ void entry(void) {
     source_locale = JAPANESE;
     walked(S_PLAIN, COUNT(S_PLAIN), ABSENT);
     walked(S_THAI, COUNT(S_THAI), ABSENT);
+    chunks();
     shapes();
     colors();
     line(" release", release(fallback));
