@@ -503,9 +503,7 @@ impl<R: Region> ProcessMemory<R> {
                 continue;
             }
             let mut contents = Vec::new();
-            let room = usize::try_from(left).map_err(|_| Abort::Limit(kome::Resource::HostMemory))?;
-            contents.try_reserve_exact(room).map_err(|_| Abort::Limit(kome::Resource::HostMemory))?;
-            contents.resize(room, 0);
+            room(&mut contents, usize::try_from(left).map_err(|_| Abort::Limit(kome::Resource::HostMemory))?)?;
             files.contents(source.file, from, &mut contents)?;
             let end = area.start.saturating_add(left).checked_next_multiple_of(PAGE_BYTES).unwrap_or(area.end).min(area.end);
             self.space.place(area.start, end, area.prot, &contents)?.map_err(Abort::Limit)?;
@@ -514,4 +512,21 @@ impl<R: Region> ProcessMemory<R> {
         }
         Ok(())
     }
+}
+
+/// `data` を、後ろに 0 を足して `size` バイトまで伸ばす。
+///
+/// # 契約
+/// - 前: `size` は今の長さ以上 @caller
+/// - 拒む: ホストのメモリに置けなければ資源の上限
+/// - 後: 長さは `size` で、今までの内容は同じ
+/// - 変える: data
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 篩型は Vec の長さを持たない
+#[flux_rs::spec(fn(&mut Vec<u8>, usize) -> Result<(), Abort>)]
+pub(crate) fn room(data: &mut Vec<u8>, size: usize) -> Result<(), Abort> {
+    data.try_reserve(size.saturating_sub(data.len())).map_err(|_| Abort::Limit(kome::Resource::HostMemory))?;
+    data.resize(size, 0);
+    Ok(())
 }

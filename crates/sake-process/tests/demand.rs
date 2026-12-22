@@ -14,8 +14,10 @@ mod demand {
     /// ページのバイト数。
     const PAGE: usize = 1 << sake_guestmem::PAGE_BITS;
     const BASE: u64 = 0x7000_0000_0000;
-    /// スタックが下へ伸びられるページの数。
+    const ALL: usize = PAGES << sake_guestmem::PAGE_BITS;
+    /// スタックが下へ伸びられるページの数と、その幅。
     const GROWTH: usize = 2;
+    const STRETCH: u64 = 2 * PAGE_BYTES;
 
     /// `GROWTH` ページまで伸びるスタック。
     #[derive(Clone, Copy)]
@@ -23,7 +25,7 @@ mod demand {
 
     impl Growth for Pages {
         fn grow(&self, areas: &mut Areas, area: Area, to: u64) -> bool {
-            let grows = area.kind == Kind::Stack && area.start - to <= u64::try_from(GROWTH).unwrap() * PAGE_BYTES;
+            let grows = area.kind == Kind::Stack && area.start.wrapping_sub(to) <= STRETCH;
             if grows {
                 areas.extend_down(area.start, to);
             }
@@ -50,15 +52,15 @@ mod demand {
     }
 
     fn address(at: usize) -> u64 {
-        BASE + u64::try_from(at).unwrap()
+        BASE.checked_add(u64::try_from(at).unwrap()).unwrap()
     }
 
     fn step() -> impl Strategy<Value = Step> {
-        let place = || (0..PAGES * PAGE, 0..PAGE * 4);
+        let place = || (0..ALL, 0..4 * PAGE);
         prop_oneof![
             place().prop_map(|(at, len)| Step::Read(at, len)),
             (place(), any::<u8>()).prop_map(|((at, len), value)| Step::Write(at, len, value)),
-            (0..PAGES * PAGE, prop::sample::select(vec![Access::Read, Access::Write, Access::Execute])).prop_map(|(at, access)| Step::Touch(at, access)),
+            (0..ALL, prop::sample::select(vec![Access::Read, Access::Write, Access::Execute])).prop_map(|(at, access)| Step::Touch(at, access)),
         ]
     }
 
@@ -74,13 +76,14 @@ mod demand {
         #[test]
         fn copies_touch_what_is_used(layout in layout(), steps in prop::collection::vec(step(), 0..24)) {
             let mut space = space(Limits::DEFAULT);
-            let (mut areas, mut model, mut bytes, mut next) = (Areas::default(), vec![None; PAGES], vec![0_u8; PAGES * PAGE], 0);
+            let (mut areas, mut model, mut bytes, mut next) = (Areas::default(), vec![None; PAGES], vec![0_u8; ALL], 0);
             for (gap, count, prot, kind) in layout {
-                let (start, end) = (next + gap, next + gap + count);
+                let start = gap.checked_add(next).unwrap();
+                let end = count.checked_add(start).unwrap();
                 if end > PAGES {
                     break;
                 }
-                areas.insert(Area { start: address(start * PAGE), end: address(end * PAGE), prot, kind });
+                areas.insert(Area { start: address(start << sake_guestmem::PAGE_BITS), end: address(end << sake_guestmem::PAGE_BITS), prot, kind });
                 model[start..end].fill(Some((prot, kind)));
                 next = end;
             }
@@ -89,7 +92,7 @@ mod demand {
                 if model[page].is_none()
                     && let Some(above) = (page..PAGES).find(|above| model[*above].is_some())
                     && model[above].is_some_and(|(_, kind)| kind == Kind::Stack)
-                    && above - page <= GROWTH
+                    && above.wrapping_sub(page) <= GROWTH
                 {
                     let stack = model[above];
                     model[page..above].fill(stack);
@@ -97,27 +100,28 @@ mod demand {
                 model[page].is_some_and(|(prot, kind)| prot.allows(access) && !matches!(kind, Kind::Absent(_)))
             };
             let copied = |model: &mut Vec<Option<(Prot, Kind)>>, at: usize, len: usize, access: Access| {
-                let mut done = 0;
-                while done < len && reach(model, (at + done) / PAGE, access) {
-                    done += (PAGE - (at + done) % PAGE).min(len - done);
+                let end = at.checked_add(len).unwrap();
+                let mut to = at;
+                while to < end && reach(model, to / PAGE, access) {
+                    to = (to / PAGE).checked_add(1).unwrap().checked_mul(PAGE).unwrap().min(end);
                 }
-                done
+                to.wrapping_sub(at)
             };
             for step in steps {
                 let mut demand = Demand { space: &mut space, areas: &mut areas, grow: Pages };
                 match step {
                     Step::Read(at, len) => {
-                        let len = len.min(PAGES * PAGE - at);
+                        let len = len.min(ALL.wrapping_sub(at));
                         let mut out = vec![0xEE; len];
                         let done = copied(&mut model, at, len, Access::Read);
                         prop_assert_eq!(demand.copy_in(address(at), &mut out), Ok(done));
-                        prop_assert_eq!(&out[..done], &bytes[at..at + done]);
+                        prop_assert_eq!(&out[..done], &bytes[at..][..done]);
                     }
                     Step::Write(at, len, value) => {
-                        let len = len.min(PAGES * PAGE - at);
+                        let len = len.min(ALL.wrapping_sub(at));
                         let done = copied(&mut model, at, len, Access::Write);
                         prop_assert_eq!(demand.copy_out(address(at), &vec![value; len]), Ok(done));
-                        bytes[at..at + done].fill(value);
+                        bytes[at..][..done].fill(value);
                     }
                     Step::Touch(at, access) => {
                         // 今できないアクセスだけが触れる
@@ -154,7 +158,7 @@ mod demand {
         assert_eq!(demand.copy_in(edge, &mut out), stopped);
         assert_eq!(&out, b"a\0");
         assert_eq!(demand.touch(BASE - PAGE_BYTES, Access::Read), Ok(false));
-        assert_eq!(demand.touch(edge + 1, Access::Read), Err(Abort::Limit(Resource::Mappings)));
+        assert_eq!(demand.touch(BASE + 0x4_0000, Access::Read), Err(Abort::Limit(Resource::Mappings)));
         assert_eq!(space.finish(), Ok(()));
     }
 }

@@ -196,7 +196,7 @@ mod calls {
             let at = |word: &str| REGION.wrapping_add(number_of(word));
             let (number, arguments) = match *words {
                 ["pages"] => {
-                    let pages: Vec<String> = (0..16_u64).map(|page| self.page(REGION + page * 0x1000)).collect();
+                    let pages: Vec<String> = (REGION..REGION + 0x1_0000).step_by(0x1000).map(|page| self.page(page)).collect();
                     return Ok(pages.join(" "));
                 }
                 ["mmap", hint, size, protection, flags, fd, offset] => (197, vec![at(hint), number_of(size), number_of(protection), number_of(flags), number_of(fd), number_of(offset)]),
@@ -221,12 +221,12 @@ mod calls {
 
         /// ページの見え方: 読めるか、書けるかと、先頭のバイト。書けるページには最後のバイトを書いて戻す。
         fn page(&mut self, at: u64) -> String {
-            let (mut first, mut last) = ([0], [0]);
+            let (mut first, mut last, end) = ([0], [0], at | 0xFFF);
             if self.memory.copy_in(at, &mut first) != Ok(1) {
                 return "-".to_owned();
             }
-            assert_eq!(self.memory.copy_in(at + 0xFFF, &mut last), Ok(1));
-            let kind = if self.memory.copy_out(at + 0xFFF, &last) == Ok(1) { 'w' } else { 'r' };
+            assert_eq!(self.memory.copy_in(end, &mut last), Ok(1));
+            let kind = if self.memory.copy_out(end, &last) == Ok(1) { 'w' } else { 'r' };
             format!("{kind}{}", first[0])
         }
     }

@@ -11,7 +11,7 @@ use sake_process::abort::Abort;
 use sake_x64::{Cpu, Reg};
 
 use crate::end::{Case, End, Unsupported, state};
-use crate::mman::{self, ProcessMemory, Request};
+use crate::mman::{self, ProcessMemory, Request, room};
 
 /// BSD のシステムコールの種類。
 const BSD: u32 = 2 << 24;
@@ -612,21 +612,4 @@ fn length(count: u64) -> Result<usize, Stop> {
         Ok(size) if count <= TRANSFER_MAX => Ok(size),
         Ok(_) | Err(_) => Err(Refusal::Invalid.into()),
     }
-}
-
-/// `data` を、後ろに 0 を足して `size` バイトまで伸ばす。
-///
-/// # 契約
-/// - 前: `size` は今の長さ以上 @caller
-/// - 拒む: ホストのメモリに置けなければ資源の上限
-/// - 後: 長さは `size` で、今までの内容は同じ
-/// - 変える: data
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 篩型は Vec の長さを持たない
-#[flux_rs::spec(fn(&mut Vec<u8>, usize) -> Result<(), Stop>)]
-fn room(data: &mut Vec<u8>, size: usize) -> Result<(), Stop> {
-    data.try_reserve(size.saturating_sub(data.len())).map_err(|_| Abort::Limit(kome::Resource::HostMemory))?;
-    data.resize(size, 0);
-    Ok(())
 }
