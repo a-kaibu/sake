@@ -196,10 +196,12 @@ impl Tier<'_> {
     /// 入口: x87 の局所変数を状態の記憶から読み、前提を確かめ (結果を ok に置く)、読む欄の値を f64 にする。
     ///
     /// # 契約
-    /// - 前: x87 の作用がある @caller
-    /// - 後: TOP・状態語・制御語・C1・FIP を局所変数へ読み、ok を「PM を隠し、待っている例外が無く、入口の形が前提どおりで、読む欄が倍精度で置いてある ([`abi::X87_F64`])」にし、arith_ok・single_ok・pe を置き、読む欄の値を home へ読む命令を足す @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
+    /// - 後: x87 の作用があれば、TOP・状態語・制御語・C1・FIP を局所変数へ読み、ok を「PM を隠し、待っている例外が無く、入口の形が前提どおりで、読む欄が倍精度で置いてある ([`abi::X87_F64`])」にし、arith_ok・single_ok・pe を置き、読む欄の値を home へ読む命令を足す @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
     /// - 変える: self.code
     pub(in crate::tier) fn x87_entry(&mut self) {
+        if !self.x87.plan.any {
+            return;
+        }
         let l = self.x87.locals;
         for (local, offset) in [(l.top, abi::X87_TOP), (l.sw, abi::X87_STATUS), (l.cw, abi::X87_CONTROL), (l.kind, abi::X87_C1), (l.ip, abi::X87_IP)] {
             self.konst(0);

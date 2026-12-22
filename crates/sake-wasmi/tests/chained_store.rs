@@ -12,7 +12,7 @@ use sake_wasm::dispatch::{Limits, Translator};
 use sake_wasmi::Wasmi;
 
 mod common;
-use common::Watched;
+use self::common::Watched;
 
 /// 試験の失敗 (何が起きたか)。
 type Outcome<T> = Result<T, String>;

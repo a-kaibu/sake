@@ -82,7 +82,7 @@ fn load_cursor_from_file_a(ctx: &mut Ctx<'_, '_, User>, (name,): (u32,)) -> Resu
         Err(reply) => return Ok(reply),
     };
     match read_cursor_file(ctx, &path)? {
-        Ok(Started::Missing) | Err(Unstarted::NoPath) => ctx.fail(WinError::FILE_NOT_FOUND, 0),
+        Ok(Started::Missing) | Err(Unstarted::NoDirectory) => ctx.fail(WinError::FILE_NOT_FOUND, 0),
         Ok(Started::Reading(io, file)) => Ok(Reply::Block(Pending::Whole { io, file, reader: Whole::CursorFile, answer: None })),
         Ok(Started::Empty) => ctx.fail(WinError::FILE_INVALID, 0),
         Err(Unstarted::Shared) => ctx.fail(WinError::SHARING_VIOLATION, 0),

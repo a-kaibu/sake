@@ -171,8 +171,8 @@ pub(super) fn release_props(ctx: &mut Ctx<'_, '_, User>, props: &[super::atoms::
 /// - 失敗: 変えうる ctx — [`crate::win::gdi32::erase_background`] に従う
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, u32, u32, i32, i32) -> Result<(), End>)]
-pub(super) fn erase_background(ctx: &mut Ctx<'_, '_, User>, dc: u32, brush: u32, width: i32, height: i32) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, u32, crate::win::gdi32::ClassBrush, i32, i32) -> Result<(), End>)]
+pub(super) fn erase_background(ctx: &mut Ctx<'_, '_, User>, dc: u32, brush: crate::win::gdi32::ClassBrush, width: i32, height: i32) -> Result<(), End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
     crate::win::gdi32::erase_background(&mut Ctx::new(win, env, at), dc, brush, width, height)
@@ -322,7 +322,7 @@ pub(super) fn cursor_path(ctx: &mut Ctx<'_, '_, User>, api: &'static str, name: 
 pub(super) fn read_cursor_file(ctx: &mut Ctx<'_, '_, User>, path: &HostPath) -> Result<Result<Started, Unstarted>, End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
-    crate::win::kernel32::file::read_whole(&mut Ctx::new(win, env, at), path, Writers::Refused)
+    crate::win::kernel32::file::read_whole::<User>(&mut Ctx::new(win, env, at), path, Writers::Refused)
 }
 
 /// 全体を読んだカーソルのファイルの要求の終端から読んだバイト (kernel32 の

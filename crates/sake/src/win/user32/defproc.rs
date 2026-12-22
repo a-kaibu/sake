@@ -34,7 +34,7 @@ pub(super) const ICON_SMALL2: u32 = 2;
 /// WM_SHOWWINDOW。
 const WM_SHOWWINDOW: u32 = 0x0018;
 /// WM_NCPAINT。
-const WM_NCPAINT: u32 = 0x0085;
+pub(super) const WM_NCPAINT: u32 = 0x0085;
 /// WM_SETTEXT。
 pub(super) const WM_SETTEXT: u32 = 0x000C;
 /// WM_CAPTURECHANGED (マウスの捕まえを失ったウィンドウへ送る)。
@@ -256,17 +256,9 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
             }
             seq::run(ctx, at.thread, vec![Step::Focus(handle)], Done::Value(0))
         }
+        super::across::WM_SYNCPAINT => super::across::sync_paint(ctx, handle, wparam),
         WM_IME_SETCONTEXT => ime_set_context(ctx, handle, wparam),
-        // クラスのブラシがあればクライアントの全体を塗って 1、無ければ何もせず 0 (Windows 実機 guest/showframed.golden・gui.golden)。
-        WM_ERASEBKGND => {
-            let background = ctx.dll().classes.get(&atom).map_or(0, |class| class.background);
-            if background == 0 {
-                return Ok(Reply::Return(0));
-            }
-            let (width, height) = client_rect.size();
-            super::needs::erase_background(ctx, wparam, background, width.cast_signed(), height.cast_signed())?;
-            Ok(Reply::Return(TRUE))
-        }
+        WM_ERASEBKGND => erase_client(ctx, atom, wparam, client_rect.size()),
         // BeginPaint と EndPaint と同じ: 消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にする。
         WM_PAINT => {
             let mut steps = Vec::new();
@@ -294,7 +286,7 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
         super::wintext::WM_GETTEXTLENGTH => Ok(Reply::Return(super::wintext::default_text_length(ctx, handle))),
         WM_SETICON | WM_GETICON => icon_message(ctx, handle, message, [wparam, lparam]),
         WM_SETCURSOR => {
-            let cursor = ctx.dll().classes.get(&atom).map_or(0, |class| class.cursor);
+            let cursor = ctx.dll().local.classes.get(&atom).map_or(0, |class| class.cursor);
             if cursor != 0 {
                 return Err(unsupported(API, User32Case::ClassCursorSetCursor));
             }
@@ -303,18 +295,39 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
         WM_RBUTTONUP => {
             let client = point(lparam);
             let screen = Point { x: client.x.wrapping_add(client_rect.left), y: client.y.wrapping_add(client_rect.top) };
-            let send = Send::values(handle, WM_CONTEXTMENU, hwnd, point_lparam(screen));
-            seq::run(ctx, at.thread, vec![Step::Send(send)], Done::Value(0))
+            seq::run(ctx, at.thread, vec![Step::Send(Send::values(handle, WM_CONTEXTMENU, hwnd, point_lparam(screen)))], Done::Value(0))
         }
+        super::family::WM_CANCELMODE if ctx.dll().desktop.capture.is_some() => Err(unsupported(API, User32Case::CancelModeWithCapture)),
         // 枠の無いポップアップの WM_NCPAINT は描くものが無い。WM_GETMINMAXINFO は渡された値を変えない。メニューの知らせは何もしない (guest/translateaccel.golden)。
         WM_NULL | WM_CREATE | WM_DESTROY | WM_MOVE | WM_SIZE | WM_NCDESTROY | WM_GETMINMAXINFO | WM_UAHDESTROYWINDOW | WM_TIMER | WM_SHOWWINDOW
         | WM_ACTIVATEAPP | WM_ACTIVATE | WM_SETFOCUS | WM_KILLFOCUS | WM_IME_NOTIFY | WM_NCPAINT | WM_CONTEXTMENU
         | WM_MOUSEWHEEL | WM_STYLECHANGING | WM_DWMNCRENDERINGCHANGED | WM_NCUAHDRAWCAPTION | WM_MOUSELEAVE | WM_CAPTURECHANGED | WM_COMMAND | WM_INITMENU | WM_INITMENUPOPUP | WM_UNINITMENUPOPUP
-        | super::menu::WM_UAHDRAWMENU | super::menu::WM_UAHDRAWMENUITEM => Ok(Reply::Return(0)),
+        | super::family::WM_CANCELMODE | super::family::WM_ENABLE | super::menu::WM_UAHDRAWMENU | super::menu::WM_UAHDRAWMENUITEM => Ok(Reply::Return(0)),
         message if KEYS.contains(&message) || MOUSE.contains(&message) || MM_WOM.contains(&message) => Ok(Reply::Return(0)),
         message if message >= WM_USER => Ok(Reply::Return(0)),
         _ => Err(unsupported(API, User32Case::OtherLowMessage)),
     }
+}
+
+/// WM_ERASEBKGND の既定の処理: クラス `atom` のブラシがあれば DC `dc` でクライアントの全体 (幅と高さ) を塗って 1、無ければ何もせず 0
+/// (Windows 実機 guest/showframed.golden・gui.golden)。システムの色の番号 + 1 のブラシはその色で塗る (guest/othershow.golden の pixel.inside)。
+///
+/// # 契約
+/// - 拒む: 塗れないブラシか DC なら `End`
+/// - 後: 上の答え @test(sake::guests showframed::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 塗る途中で止まる
+///
+/// 篩型で絞らない: 番号と大きさはどの値でも (表を引いて塗るだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, u16, u32, (u32, u32)) -> Result<Reply, End>)]
+fn erase_client(ctx: &mut Ctx<'_, '_, User>, atom: u16, dc: u32, (width, height): (u32, u32)) -> Result<Reply, End> {
+    let background = ctx.dll().local.classes.get(&atom).map_or(0, |class| class.background);
+    if background == 0 {
+        return Ok(Reply::Return(0));
+    }
+    let brush = super::syscolor::class_brush(background);
+    super::needs::erase_background(ctx, dc, brush, width.cast_signed(), height.cast_signed())?;
+    Ok(Reply::Return(TRUE))
 }
 
 /// WM_IME_SETCONTEXT の既定の処理: WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送って 0
@@ -342,11 +355,11 @@ fn ime_set_context(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Re
 /// メニューの行を描いて ([`super::menu::draw_steps`]) TRUE (Windows 実機 guest/showframed.golden)。メニューの行の無い
 /// 題名の欄のあるウィンドウは、見えるかどうかによらず、ウィンドウで最初の WM_NCACTIVATE だけが WM_GETICON を
 /// ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送って TRUE (wParam に依らない)、二度目からは何も送らずに TRUE
-/// (guest/ncactcap.golden・showpopcap.golden・showpoparea.golden)。プロセスで最初に尋ねるときは最後のエラーを 0 にする。他は何もせず TRUE。
+/// (guest/ncactcap.golden・showpopcap.golden・showpoparea.golden。起こされた子のプロセスでも同じ: guest/fgchain.golden)。プロセスで最初に尋ねるときは最後のエラーを 0 にする。他は何もせず TRUE。
 ///
 /// # 契約
 /// - 拒む: メニューの行のある隠れたウィンドウ、[`super::menu::draw_steps`] の拒むもの なら `End`
-/// - 後: 上の答え @test(sake::guests showframed::the_default_host_matches_windows) @test(sake::guests ncactcap::the_default_host_matches_windows) @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests showpoparea::the_default_host_matches_windows)
+/// - 後: 上の答え @test(sake::guests showframed::the_default_host_matches_windows) @test(sake::guests ncactcap::the_default_host_matches_windows) @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests showpoparea::the_default_host_matches_windows) @test(sake::guests fgchain::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 尋ねた印を付けた後で列を始める途中で止まる
 ///

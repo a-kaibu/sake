@@ -36,6 +36,7 @@ mod divisions;
 mod no_pie;
 mod packed_simd;
 mod nodeguests;
+mod top_family;
 mod trials;
 mod trials_store;
 mod rewrites;
@@ -46,6 +47,7 @@ mod listed;
 mod outputs;
 mod leftovers;
 mod disk_changes;
+mod child_uses;
 mod owned;
 mod owners;
 mod mutants;
@@ -68,6 +70,7 @@ mod rounding;
 mod absent_dll;
 mod block_limit;
 mod apc_free;
+mod lent_objects;
 mod miss_links;
 mod kept_links;
 mod link_sets;
@@ -84,6 +87,7 @@ mod agents;
 mod dll_layout;
 mod doc_paths;
 mod ctx_needs;
+mod parked_swapped;
 mod windows_fields;
 mod crt;
 mod testfloat;
@@ -110,7 +114,7 @@ mod words;
 use std::collections::BTreeMap;
 use std::path::Path;
 
-pub use rules::RULES;
+pub use self::rules::RULES;
 
 /// リポジトリの中の、文字として読めるファイル。パスは `/` 区切りの相対パス。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

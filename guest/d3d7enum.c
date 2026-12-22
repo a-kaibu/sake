@@ -124,7 +124,7 @@ static HRESULT WINAPI enum7_cb(char *desc, char *name, void *caps, void *ctx) {
     return 1; /* D3DENUMRET_OK */
 }
 
-int WINAPI entry(void) {
+void entry(void) {
     HMODULE m;
     HRESULT(WINAPI * createex)(GUID *, void **, const GUID *, void *);
     DD *dd7;
@@ -163,5 +163,5 @@ int WINAPI entry(void) {
             line("seen", seen);
         }
     }
-    return 42;
+    ExitProcess(42);
 }

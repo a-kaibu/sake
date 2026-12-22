@@ -36,16 +36,16 @@ use sake_guestmem::Page;
 
 mod chain;
 mod load;
-pub use load::BATCH_MOST;
+pub use self::load::BATCH_MOST;
 mod coverage;
 mod split;
 mod stages;
 
-pub use chain::Chain;
-use chain::Claim;
-pub use coverage::{Coverage, Stage};
+pub use self::chain::Chain;
+use self::chain::Claim;
+pub use self::coverage::{Coverage, Stage};
 use sake_meter::jit::{Fallback, Stats};
-use stages::{Bounds, Heads, baseline, interpret, interpret_block, lift};
+use self::stages::{Bounds, Heads, baseline, interpret, interpret_block, lift};
 
 /// コードキャッシュの上限。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

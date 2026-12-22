@@ -1,0 +1,432 @@
+//! 子のプロセス (kernel32 の `CreateProcessA`・`GetExitCodeProcess`)。
+//!
+//! Windows 実機 (808、guest/childproc.golden) で測った規則:
+//! - `CreateProcessA(NULL, コマンド行, NULL, NULL, FALSE, 0, NULL, NULL, &si{cb}, &pi)` は TRUE を返して最後のエラーを 0 にし、
+//!   PROCESS_INFORMATION のプロセスとスレッドのハンドルと二つの ID をどれも 0 でない値で書く。子のプロセス ID は自分と違う。
+//! - 子が動いている間の `GetExitCodeProcess` は TRUE で STILL_ACTIVE (0x103) を書き、最後のエラーを変えない。終わった後は
+//!   子の終了コード (プロセスもスレッドも `ExitProcess` の値)。プロセスとスレッドのハンドルの待機は終われば WAIT_OBJECT_0。
+//! - 無い実行ファイルは FALSE で ERROR_FILE_NOT_FOUND、PROCESS_INFORMATION は書かない。
+//!
+//! 実行ファイルの名前はコマンド行の先頭の語: `"` で始まれば次の `"` まで、他は空白かタブまで。引用符の無い名前に
+//! 空白があれば、Windows の文書のとおり空白の前までを短い順に試し、最後に全体を試す。最後の部分に拡張子が無ければ
+//! `.exe` を足す。区切りもドライブも無い名前は、親の実行ファイルのディレクトリ・現在のディレクトリ・32 ビットの
+//! システムのディレクトリ・16 ビットのシステムのディレクトリ・Windows のディレクトリ・`PATH` のディレクトリの順に探す
+//! (Windows の文書の順)。
+//!
+//! 子は親の現在のディレクトリと環境を受け継ぎ、ハンドルは受け継がない。測っていない引数 (アプリケーションの名前、
+//! セキュリティの属性、ハンドルの継承、作成の旗、環境、ディレクトリ、STARTUPINFO の cb 以外の欄) は `Unsupported`。
+
+#[cfg(kani)]
+mod proofs;
+
+use kome::{IoId, ObjectId, ProcessId};
+
+use crate::end::End;
+use crate::guest::Va;
+use crate::host::HostPath;
+use crate::text::Wtf8;
+use crate::win::abi::{self, Guest};
+use crate::win::api::{Api, CURRENT_PROCESS, FALSE, api, unsupported};
+use crate::win::cases::Kernel32Case;
+use crate::win::ctx::Ctx;
+use crate::win::error::{STILL_ACTIVE, WinError};
+use crate::win::handles::{Handle, Object};
+use crate::win::kernel32::Kernel32;
+use crate::win::kernel32::file::{Started, Unstarted, Writers, read_whole};
+use crate::win::kernel32::path::{PathError, resolve};
+use crate::win::{Pending, Reply, Whole, state};
+
+/// 子のプロセスの関数。
+pub static APIS: [Api; 2] = [
+    api!(Kernel32, "CreateProcessA", create_process_a),
+    api!(Kernel32, "GetExitCodeProcess", get_exit_code_process),
+];
+
+/// 作った子のプロセスのハンドルが指すもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ChildProcess {
+    /// kome のプロセス。
+    pub process: ProcessId,
+    /// プロセスの終了で数が 1 になる資源 (親のプロセスが保持する)。
+    pub exit: ObjectId,
+}
+
+/// 作った子のプロセスの最初のスレッドのハンドルが指すもの。スレッド ID はプロセス ID から決まる ([`crate::win::main_thread_id`])
+/// ので持たない (ハンドルの表の枠に収める)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ChildThread {
+    /// スレッドの属する kome のプロセス。
+    pub process: ProcessId,
+    /// スレッドの終了で数が 1 になる資源 (親のプロセスが保持する)。
+    pub exit: ObjectId,
+}
+
+/// 読み込み中の子の実行ファイル (要求の番号ごと、[`crate::win::Whole::Image`])。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(in crate::win) struct Launch {
+    /// 子に見せる実行ファイルのパス (`C:\` から)。
+    pub(in crate::win) exe_path: String,
+    /// 子のコマンド行 (既定の ANSI コードページから UTF-16 にしたもの)。
+    pub(in crate::win) command: Vec<u16>,
+    /// 起こし終えたときの答え方。
+    pub(in crate::win) answer: Answer,
+    /// 管理者に上げて起こすか (ShellExecuteExA の動詞 runas)。
+    pub(in crate::win) elevated: bool,
+}
+
+/// 子を起こし終えたときの、親への答え方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win) enum Answer {
+    /// `CreateProcessA`: PROCESS_INFORMATION をこの番地へ書く。
+    Process(Va),
+    /// `ShellExecuteExA`: SHELLEXECUTEINFOA (この番地) の hInstApp と hProcess を書く。
+    Shell(Va),
+}
+
+impl Answer {
+    /// 起こすのを頼んだ関数の名前 (止めるときに使う)。
+    ///
+    /// # 契約
+    /// - 後: [`Answer::Process`] は `CreateProcessA`、[`Answer::Shell`] は `ShellExecuteExA`
+    ///
+    /// 篩型で絞らない: どの答え方でも (名前を返すだけ)
+    #[flux_rs::spec(fn(Answer) -> &str)]
+    pub(in crate::win) const fn api(self) -> &'static str {
+        match self {
+            Self::Process(_) => "CreateProcessA",
+            Self::Shell(_) => "ShellExecuteExA",
+        }
+    }
+}
+
+/// 見つけた実行ファイル `path` の読み込みを出す。読み終えたら子を起こして `answer` の形で答える
+/// ([`crate::win::Windows::launch_settled`])。
+///
+/// # 契約
+/// - 拒む: 空の実行ファイル、開けない・共有できない・4 GiB を超える実行ファイル、読み込みを出せない、対にならないサロゲートの
+///   ある道筋、有るファイルなのにコマンド行が無い (`None`、ShellExecuteExA の引数の無い呼び出し) (どれも測っていない) なら `api` の
+///   `Unsupported`。kome の失敗は `End`
+/// - 後: 無いファイルか無いディレクトリなら `None` (何もしない)。他は読み込みを出して起動の内容を覚え、スレッドを止める答え
+///   @test(sake::guests childproc::the_default_host_matches_windows) @test(sake::guests runas::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
+///
+/// 篩型で絞らない: コマンド行はどの長さでも (覚えるだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, &HostPath, Option<&[u16]>, Answer, bool) -> Result<Option<Reply>, End>)]
+pub(in crate::win) fn start_launch(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, path: &HostPath, command: Option<&[u16]>, answer: Answer, elevated: bool) -> Result<Option<Reply>, End> {
+    match read_whole(ctx, path, Writers::Allowed)? {
+        // 無いファイルと無いディレクトリは次の候補を探す。
+        Ok(Started::Missing) | Err(Unstarted::NoDirectory) => Ok(None),
+        Ok(Started::Reading(io, file)) => {
+            let Some(command) = command else {
+                return Err(unsupported(api, crate::win::cases::Shell32Case::UnmeasuredFile));
+            };
+            // 名前は ANSI から変えたものなので、対にならないサロゲートは入らない。
+            let parts: Option<Vec<&str>> = path.parts().iter().map(Wtf8::as_str).collect();
+            let exe_path = format!("C:\\{}", parts.ok_or(unsupported(api, Kernel32Case::UnpairedSurrogate))?.join("\\"));
+            ctx.dll_mut().launches.insert(io, Launch { exe_path, command: command.to_vec(), answer, elevated });
+            Ok(Some(Reply::Block(Pending::Whole { io, file, reader: Whole::Image, answer: None })))
+        }
+        Ok(Started::Empty) => Err(unsupported(api, Kernel32Case::EmptyExecutable)),
+        Err(Unstarted::Unopenable | Unstarted::Shared | Unstarted::TooLarge | Unstarted::NoResources) => Err(unsupported(api, Kernel32Case::UnopenableExecutable)),
+    }
+}
+
+/// STARTUPINFOA の大きさ (cb の値)。
+const STARTUP_INFO_SIZE: u32 = 68;
+/// コマンド行の長さの上限 (Windows の 32767 文字、0 を含まない)。
+const MAX_COMMAND: usize = 32_767;
+/// 足す拡張子。
+const EXE: &[u8] = b".exe";
+
+/// 測った引数の形か: アプリケーションの名前もセキュリティの属性も継承も旗も環境もディレクトリも無い。
+///
+/// # 契約
+/// - 後: 七つの引数がどれも 0 なら真
+///
+/// 篩型で絞らない: 引数はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(u32, u32, u32, u32, u32, u32, u32) -> bool)]
+pub(in crate::win) const fn measured_arguments(application: u32, process_security: u32, thread_security: u32, inherit: u32, flags: u32, environment: u32, directory: u32) -> bool {
+    application == 0 && process_security == 0 && thread_security == 0 && inherit == 0 && flags == 0 && environment == 0 && directory == 0
+}
+
+/// 空白かタブか。
+///
+/// # 契約
+/// - 後: 空白 (0x20) かタブ (0x09) なら真
+///
+/// 篩型で絞らない: バイトはどの値でも (比べるだけ)
+#[flux_rs::spec(fn(u8) -> bool)]
+const fn blank(byte: u8) -> bool {
+    byte == b' ' || byte == b'\t'
+}
+
+/// コマンド行 `command` から試す実行ファイルの名前の長さ (先頭からのバイト数) の並び。引用符で始まれば一つ (引用符の中)、
+/// 他は空白かタブの前までを短い順に、最後に先頭の語の全体。
+///
+/// # 契約
+/// - 後: `"` で始まれば `[(1, 次の "  の位置か終わり)]`。他は先頭からの空白とタブの位置を短い順に、最後に終わり
+///   (空白とタブの並びの途中は一度だけ)。どの名前も空でない
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (位置を数えるだけ)
+#[flux_rs::spec(fn(&[u8]) -> Vec<(usize, usize)>)]
+pub(in crate::win) fn exe_names(command: &[u8]) -> Vec<(usize, usize)> {
+    if command.first() == Some(&b'"') {
+        return quoted_end(command).map_or_else(Vec::new, |end| vec![(1, end)]);
+    }
+    let mut names = Vec::new();
+    for end in 1..=command.len() {
+        if name_ends_at(command, end) {
+            names.push((0, end));
+        }
+    }
+    names
+}
+
+/// `"` で始まるコマンド行 `command` の引用符の中の名前の終わり (次の `"` の位置か、無ければ終わり)。中が空なら `None`。
+///
+/// # 契約
+/// - 拒む: 引用符の中が空なら `None` @kani(child_quoted_end)
+/// - 後: 1 より大きい終わりで、1 から終わりの前までに `"` が無く、終わりは `"` の位置かコマンド行の長さ @kani(child_quoted_end)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (位置を数えるだけ)
+#[flux_rs::spec(fn(&[u8]) -> Option<usize>)]
+pub(in crate::win) fn quoted_end(command: &[u8]) -> Option<usize> {
+    let end = command.iter().skip(1).position(|&byte| byte == b'"').map_or(command.len(), |at| at.saturating_add(1));
+    (end > 1).then_some(end)
+}
+
+/// 引用符で始まらないコマンド行 `command` で、先頭から `end` バイトが試す名前になるか (空白かタブの並びの直前か終わりで、
+/// その前のバイトが空白でもタブでもない)。
+///
+/// # 契約
+/// - 後: `0 < end <= len`、`end - 1` のバイトが空白でもタブでもなく、`end` が終わりか空白かタブの位置なら真 @kani(child_name_ends_at)
+///
+/// 篩型で絞らない: 位置はどの値でも (範囲の外は偽)
+#[flux_rs::spec(fn(&[u8], usize) -> bool)]
+pub(in crate::win) fn name_ends_at(command: &[u8], end: usize) -> bool {
+    let Some(&last) = command.get(end.wrapping_sub(1)) else {
+        return false;
+    };
+    !blank(last) && command.get(end).is_none_or(|&next| blank(next))
+}
+
+/// 実行ファイルの名前 `name` の最後の部分に拡張子が無ければ `.exe` を足す。
+///
+/// # 契約
+/// - 後: 最後の区切り (`\`・`/`) の後に `.` が無ければ `.exe` を足した名前、あればそのまま
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
+#[flux_rs::spec(fn(&[u8]) -> Vec<u8>)]
+pub(in crate::win) fn with_extension(name: &[u8]) -> Vec<u8> {
+    let last = name.iter().rposition(|&byte| byte == b'\\' || byte == b'/').map_or(0, |at| at.saturating_add(1));
+    let mut out = name.to_vec();
+    if !name.get(last..).unwrap_or_default().contains(&b'.') {
+        out.extend_from_slice(EXE);
+    }
+    out
+}
+
+/// 名前 `name` を探すディレクトリ (区切りかドライブのある名前は現在のディレクトリだけ)。
+///
+/// # 契約
+/// - 拒む: 実行ファイルか `PATH` のディレクトリの名前を読めなければ `api` の `Unsupported`
+/// - 後: 区切りかドライブがあれば現在のディレクトリだけ。他は親の実行ファイルのディレクトリ・現在のディレクトリ・
+///   `C:\Windows\system32`・`C:\Windows\System`・`C:\Windows`・`PATH` の空でない各ディレクトリ
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (道筋を作るだけ)
+#[flux_rs::spec(fn(&Ctx<Kernel32>, &[u8]) -> Result<Vec<HostPath>, End>)]
+fn search_dirs(ctx: &Ctx<'_, '_, Kernel32>, name: &[u8]) -> Result<Vec<HostPath>, End> {
+    const API: &str = "CreateProcessA";
+    let current = ctx.dll().current_dir.clone();
+    if name.iter().any(|&byte| byte == b'\\' || byte == b'/' || byte == b':') {
+        return Ok(vec![current]);
+    }
+    let code_page = ctx.core().code_page;
+    let root = HostPath::new(Vec::new());
+    let refused = |error: PathError| match error {
+        PathError::Guest(_) => unsupported(API, Kernel32Case::UnreadableSearchDirectory),
+        PathError::Unsupported(case) => unsupported(API, case),
+    };
+    let exe = resolve(&ctx.dll().process_text.exe_ansi, code_page, &root).map_err(refused)?;
+    let exe_dir = HostPath::new(exe.parts().split_last().map_or_else(Vec::new, |(_, parents)| parents.to_vec()));
+    let windows = |parts: &[&str]| HostPath::new(parts.iter().map(|&part| Wtf8::from(part)).collect());
+    let mut dirs = vec![exe_dir, current, windows(&["Windows", "system32"]), windows(&["Windows", "System"]), windows(&["Windows"])];
+    if let Some(path) = ctx.dll().environment.value(b"PATH") {
+        for dir in path.split(|&byte| byte == b';') {
+            if dir.is_empty() {
+                continue;
+            }
+            let mut text = dir.to_vec();
+            if !text.ends_with(b"\\") {
+                text.push(b'\\');
+            }
+            dirs.push(resolve(&text, code_page, &root).map_err(refused)?);
+        }
+    }
+    Ok(dirs)
+}
+
+/// `CreateProcessA(アプリケーション, コマンド行, セキュリティ, セキュリティ, 継承, 旗, 環境, ディレクトリ, STARTUPINFO, PROCESS_INFORMATION)`。
+///
+/// # 契約
+/// - 拒む: 測っていない引数 ([`measured_arguments`])、NULL のコマンド行、読めないコマンド行か STARTUPINFO、cb が 68 でないか他の欄が
+///   0 でない STARTUPINFO、空の実行ファイル、開けない・共有できない・4 GiB を超える実行ファイル、読み込みを出せない (どれも測っていない)
+///   なら `Unsupported`。kome の失敗は `End`
+/// - 後: どの名前の候補もどのディレクトリにも無ければ FALSE と ERROR_FILE_NOT_FOUND (PROCESS_INFORMATION は書かない、guest/childproc.golden の
+///   missing)。見つかれば実行ファイル全体の読み込みを出してスレッドを止め、読み終えたら子を起こして答える
+///   ([`crate::win::Windows::launch_settled`]) @test(sake::guests childproc::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
+fn create_process_a(
+    ctx: &mut Ctx<'_, '_, Kernel32>,
+    (application, command, process_security, thread_security, inherit, flags, environment, directory, startup, information): (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32),
+) -> Result<Reply, End> {
+    const API: &str = "CreateProcessA";
+    if !measured_arguments(application, process_security, thread_security, inherit, flags, environment, directory) {
+        return Err(unsupported(API, Kernel32Case::UnmeasuredCreateProcess));
+    }
+    if command == 0 {
+        return Err(unsupported(API, Kernel32Case::NullName));
+    }
+    let too_long = unsupported(API, Kernel32Case::CommandLineTooLong);
+    let line = abi::read_name(ctx.process(), ctx.env(), Va::new(command), MAX_COMMAND, too_long).or_unsupported(API, Kernel32Case::UnreadableCommandLine)?;
+    let mut fields = [0u8; 68];
+    abi::read_into(ctx.process(), ctx.env(), Va::new(startup), &mut fields).or_unsupported(API, Kernel32Case::UnreadableStartupInfo)?;
+    let (cb, rest) = fields.split_at(4);
+    if cb != STARTUP_INFO_SIZE.to_le_bytes() || rest.iter().any(|&byte| byte != 0) {
+        return Err(unsupported(API, Kernel32Case::UnmeasuredStartupInfo));
+    }
+    let code_page = ctx.core().code_page;
+    let units = super::codepage::wide(&line, code_page).ok_or(unsupported(API, Kernel32Case::NameUnreadableIn932))?;
+    for (start, end) in exe_names(&line) {
+        let name = with_extension(line.get(start..end).unwrap_or_default());
+        for dir in search_dirs(ctx, &name)? {
+            let path = match resolve(&name, code_page, &dir) {
+                Ok(path) => path,
+                Err(PathError::Guest(_)) => continue,
+                Err(PathError::Unsupported(case)) => return Err(unsupported(API, case)),
+            };
+            if let Some(reply) = start_launch(ctx, API, &path, Some(&units), Answer::Process(Va::new(information)), false)? {
+                return Ok(reply);
+            }
+        }
+    }
+    ctx.fail(WinError::FILE_NOT_FOUND, FALSE)
+}
+
+/// ShellExecuteExA の起動: ドライブから書いた実行ファイル `file` を、コマンド行 `command` (既定の ANSI コードページ。引数の無い呼び出しは `None`) で起こす読み込みを出す。
+///
+/// # 契約
+/// - 拒む: 道筋にできない名前、既定の ANSI コードページで読めないコマンド行は `ShellExecuteExA` の `Unsupported`。[`start_launch`] の拒むもの
+/// - 後: 無ければ `None` (何もしない)。有れば [`start_launch`] の答え (起こし終えたら SHELLEXECUTEINFOA `info` に答える。`elevated` は
+///   管理者に上げるか) @test(sake::guests runas::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (道筋にして渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &[u8], Option<&[u8]>, Va, bool) -> Result<Option<Reply>, End>)]
+pub(in crate::win) fn shell_launch(ctx: &mut Ctx<'_, '_, Kernel32>, file: &[u8], command: Option<&[u8]>, info: Va, elevated: bool) -> Result<Option<Reply>, End> {
+    const API: &str = "ShellExecuteExA";
+    let code_page = ctx.core().code_page;
+    let current = ctx.dll().current_dir.clone();
+    let path = match resolve(file, code_page, &current) {
+        Ok(path) => path,
+        Err(PathError::Guest(_)) => return Err(unsupported(API, crate::win::cases::Shell32Case::UnmeasuredFile)),
+        Err(PathError::Unsupported(case)) => return Err(unsupported(API, case)),
+    };
+    let units = match command {
+        Some(command) => Some(super::codepage::wide(command, code_page).ok_or(unsupported(API, Kernel32Case::NameUnreadableIn932))?),
+        None => None,
+    };
+    start_launch(ctx, API, &path, units.as_deref(), Answer::Shell(info), elevated)
+}
+
+/// 子のプロセスの PROCESS_INFORMATION を書く。
+///
+/// # 契約
+/// - 拒む: 書けなければ (呼び出しのときは読めた) `CreateProcessA` の `Unsupported`。kome の失敗は `End`
+/// - 後: プロセスのハンドル・スレッドのハンドル・プロセス ID・スレッド ID を `information` へ書く (guest/childproc.golden の create.*) @test(sake::guests childproc::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリへ書くだけ)
+#[flux_rs::spec(fn(ProcessId, &mut crate::win::Env, Va, [u32; 4]) -> Result<(), End>)]
+pub(in crate::win) fn write_information(process: ProcessId, env: &mut crate::win::Env<'_>, information: Va, values: [u32; 4]) -> Result<(), End> {
+    let mut bytes = Vec::with_capacity(16);
+    for value in values {
+        bytes.extend_from_slice(&value.to_le_bytes());
+    }
+    abi::write_bytes(process, env, information, &bytes).or_unsupported("CreateProcessA", Kernel32Case::UnwritableProcessInformation)
+}
+
+/// 読み込み中の実行ファイルの、覚えた起動の内容を外す。
+///
+/// # 契約
+/// - 拒む: 覚えていない要求なら内部の不変条件の違反
+/// - 後: 要求 `io` の起動の内容 (覚えから外す)
+/// - 変える: kernel32
+/// - 失敗: 何も変えない
+pub(in crate::win) fn take_launch(kernel32: &mut Kernel32, io: IoId) -> Result<Launch, End> {
+    kernel32.launches.remove(&io).ok_or(state("覚えていない実行ファイルの読み込み"))
+}
+
+/// `GetExitCodeProcess(プロセスのハンドル, 終了コードの出力先)`。
+///
+/// # 契約
+/// - 拒む: 疑似ハンドルと `OpenProcess` で開いた自分のプロセス (測っていない)、レジストリのキーなら `Unsupported`
+/// - 後: 子のプロセスは動いていれば STILL_ACTIVE、終わっていれば終了コードを書いて TRUE で最後のエラーを変えない
+///   (guest/childproc.golden の exit.before・exit.after)。書けなければ access violation。プロセスでないハンドルと無いハンドルは
+///   ERROR_INVALID_HANDLE で FALSE
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
+fn get_exit_code_process(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, code_out): (u32, u32)) -> Result<Reply, End> {
+    const API: &str = "GetExitCodeProcess";
+    if handle == CURRENT_PROCESS {
+        return Err(unsupported(API, Kernel32Case::OwnProcessExitCode));
+    }
+    let child = match ctx.core().handles.get(Handle(handle)) {
+        Some(Object::ChildProcess(child)) => child,
+        Some(Object::Process(_)) => return Err(unsupported(API, Kernel32Case::OwnProcessExitCode)),
+        Some(Object::Key(_)) => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),
+        Some(
+            Object::ConsoleInput
+            | Object::ConsoleOutput(_)
+            | Object::File(_)
+            | Object::Event(_)
+            | Object::Thread(_)
+            | Object::Mutex(_)
+            | Object::Change(_)
+            | Object::Semaphore(_)
+            | Object::Timer(_)
+            | Object::ChildThread(_)
+            | Object::Token(_)
+            | Object::Section(..)
+            | Object::Snapshot(_),
+        )
+        | None => return ctx.fail(WinError::INVALID_HANDLE, FALSE),
+    };
+    let code = reported_exit_code(ctx.process_exit_code(child.process)?);
+    super::thread::write_exit_code(ctx, code_out, code)
+}
+
+/// GetExitCodeProcess・GetExitCodeThread が書く終了コード: 終えていればその終了コード、動いていれば STILL_ACTIVE (0x103。
+/// 終了コード 0x103 で終えたものと区別しない。guest/childproc.golden の running)。
+///
+/// # 契約
+/// - 後: `Some(code)` なら `code`、`None` なら STILL_ACTIVE @kani(child_reported_exit_code)
+///
+/// 篩型で絞らない: 終了コードはどの値でも (そのまま返す)
+#[flux_rs::spec(fn(Option<u32>) -> u32)]
+pub(in crate::win) const fn reported_exit_code(code: Option<u32>) -> u32 {
+    match code {
+        Some(code) => code,
+        None => STILL_ACTIVE,
+    }
+}

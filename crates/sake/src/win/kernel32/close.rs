@@ -47,7 +47,7 @@ fn close_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Re
         None => ctx.fail(WinError::INVALID_HANDLE, FALSE),
         Some(object) => {
             match object {
-                Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) => {}
+                Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Token(_) => {}
                 Object::Key(_) => return Err(state("確かめた後で消したハンドルがキーになった")),
                 Object::File(key) => {
                     let (_, core, env) = ctx.parts();
@@ -72,6 +72,9 @@ fn close_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Re
                 Object::Change(watch) => crate::win::kernel32::notify::release(ctx, watch)?,
                 Object::Snapshot(key) => ctx.dll_mut().snapshots.close(key),
                 Object::Timer(timer) => crate::win::kernel32::waitable::release(ctx, timer)?,
+                // 子のプロセスとスレッドの終了の知らせは、ハンドルごとに保持した。
+                Object::ChildProcess(child) => ctx.env().kernel.release_object(process, child.exit)?,
+                Object::ChildThread(child) => ctx.env().kernel.release_object(process, child.exit)?,
                 Object::Thread(id) => {
                     let last = ctx.parts().1.records.close(id).or(Err(state("スレッドのハンドルの数")))?;
                     needs::release_exit(ctx, last)?;

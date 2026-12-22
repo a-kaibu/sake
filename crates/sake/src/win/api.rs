@@ -77,11 +77,13 @@ pub enum Dll {
     Shlwapi,
     /// 端末のセッション。
     Wtsapi32,
+    /// 視覚のテーマ。
+    Uxtheme,
 }
 
 impl Dll {
     /// 全ての DLL。
-    pub const ALL: [Dll; 18] = [Dll::Advapi32, Dll::Comctl32, Dll::Ddraw, Dll::Dsound, Dll::Gdi32, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Ole32, Dll::Oleaut32, Dll::Sake, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Version, Dll::Winmm, Dll::Ws2_32, Dll::Wtsapi32];
+    pub const ALL: [Dll; 19] = [Dll::Advapi32, Dll::Comctl32, Dll::Ddraw, Dll::Dsound, Dll::Gdi32, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Ole32, Dll::Oleaut32, Dll::Sake, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Uxtheme, Dll::Version, Dll::Winmm, Dll::Ws2_32, Dll::Wtsapi32];
 
     /// モジュールの名前 (小文字、拡張子なし)。
     ///
@@ -108,6 +110,7 @@ impl Dll {
             Dll::Imm32 => "imm32",
             Dll::Shlwapi => "shlwapi",
             Dll::Wtsapi32 => "wtsapi32",
+            Dll::Uxtheme => "uxtheme",
         }
     }
 
@@ -138,6 +141,7 @@ impl Dll {
             Dll::Ws2_32 => &super::ws2_32::TABLES,
             Dll::Imm32 => &super::imm32::TABLES,
             Dll::Shlwapi => &super::shlwapi::TABLES,
+            Dll::Uxtheme => &super::uxtheme::TABLES,
             Dll::Wtsapi32 => &super::wtsapi32::TABLES,
         }
     }
@@ -152,7 +156,7 @@ impl Dll {
         match self {
             Dll::Wtsapi32 => WinError::FILE_NOT_FOUND,
             Dll::Advapi32 | Dll::Comctl32 | Dll::Ddraw | Dll::Dsound | Dll::Gdi32 | Dll::Imm32 | Dll::Kernel32 | Dll::Mpr | Dll::Ole32
-            | Dll::Oleaut32 | Dll::Sake | Dll::Shell32 | Dll::Shlwapi | Dll::User32 | Dll::Version | Dll::Winmm | Dll::Ws2_32 => WinError::SUCCESS,
+            | Dll::Oleaut32 | Dll::Sake | Dll::Shell32 | Dll::Shlwapi | Dll::User32 | Dll::Uxtheme | Dll::Version | Dll::Winmm | Dll::Ws2_32 => WinError::SUCCESS,
         }
     }
 
@@ -285,7 +289,15 @@ pub fn find(module: Dll, name: &str) -> Option<&'static Api> {
 
 /// 序数で import される関数 (モジュール、序数、名前)。序数は Windows の DLL の export の序数と同じ
 /// (NScripter は oleaut32 を、体験版の一つは comctl32 の InitCommonControls を序数だけで import する。guest/commctl.golden)。
-pub static ORDINALS: [(Dll, u16, &str); 7] = [(Dll::Oleaut32, 418, "OleLoadPicture"), (Dll::Comctl32, 17, "InitCommonControls"), (Dll::Dsound, 1, "DirectSoundCreate"), (Dll::Dsound, 11, "DirectSoundCreate8"), (Dll::Ws2_32, 111, "WSAGetLastError"), (Dll::Ws2_32, 115, "WSAStartup"), (Dll::Ws2_32, 116, "WSACleanup")];
+pub static ORDINALS: &[(Dll, u16, &str)] = &[
+    (Dll::Comctl32, 17, "InitCommonControls"),
+    (Dll::Dsound, 1, "DirectSoundCreate"),
+    (Dll::Dsound, 11, "DirectSoundCreate8"),
+    (Dll::Oleaut32, 418, "OleLoadPicture"),
+    (Dll::Ws2_32, 111, "WSAGetLastError"),
+    (Dll::Ws2_32, 115, "WSAStartup"),
+    (Dll::Ws2_32, 116, "WSACleanup"),
+];
 
 /// import の記号 (名前か序数) の関数。
 ///
@@ -409,7 +421,7 @@ mod tests {
 
     #[test]
     fn every_ordinal_names_an_api() {
-        for (module, ordinal, name) in ORDINALS {
+        for &(module, ordinal, name) in ORDINALS {
             assert_eq!(find_symbol(module, &crate::pe::Symbol::Ordinal(ordinal)), find(module, name), "{module:?} #{ordinal}");
             assert!(find(module, name).is_some(), "{module:?}!{name}");
         }

@@ -20,7 +20,7 @@ use crate::win::error::WinError;
 use crate::win::handles::{Handle, Object};
 use crate::win::kernel32::codepage::ansi;
 use crate::win::kernel32::{Kernel32, needs};
-use crate::win::{PROCESS_ID, state};
+use crate::win::state;
 
 /// プロセスの一覧の関数。
 pub static APIS: [Api; 3] = [
@@ -41,8 +41,6 @@ const ENTRY_LEN: u32 = 296;
 const SYSTEM_ID: u32 = 4;
 /// `Registry` の番号。
 const REGISTRY_ID: u32 = 0x64;
-/// 実行ファイルを起こしたプロセスの番号 (実行ファイルの番号 [`PROCESS_ID`] より前に作られた)。
-const PARENT_ID: u32 = 0x800;
 /// 普通の優先度のプロセスのスレッドの基本の優先度。
 const NORMAL_PRIORITY: u32 = 8;
 
@@ -98,19 +96,22 @@ impl Snapshots {
 ///
 /// # 契約
 /// - 拒む: 実行ファイルの名前を ANSI にできなければ `Unsupported`
-/// - 後: `[System Process]`・`System`・`Registry`・実行ファイル (スレッドの数は今あるもの)
+/// - 後: `[System Process]`・`System`・`Registry` と、終わっていない各々のプロセス (スレッドの数は今あるもの、親は起こしたプロセス) @test(sake::guests childsnap::the_default_host_matches_windows)
 /// - 変える: なし
 fn running(ctx: &Ctx<'_, '_, Kernel32>) -> Result<Vec<Running>, End> {
-    let units: Vec<u16> = needs::exe_file_name(ctx).encode_utf16().collect();
-    let name = ansi(&units, ctx.core().code_page).ok_or(unsupported("CreateToolhelp32Snapshot", Kernel32Case::ExeNameNotInAnsiTable))?;
-    let threads = u32::try_from(ctx.core().threads.len()).map_err(|_| state("スレッドの数"))?;
-    Ok(vec![
+    let mut processes = vec![
         // 番号 0 のスレッドはプロセッサごとに一つ。
         Running { id: 0, threads: super::affinity::PROCESSORS.count_ones(), parent: 0, priority: 0, name: b"[System Process]".to_vec() },
         Running { id: SYSTEM_ID, threads: 1, parent: 0, priority: NORMAL_PRIORITY, name: b"System".to_vec() },
         Running { id: REGISTRY_ID, threads: 1, parent: SYSTEM_ID, priority: NORMAL_PRIORITY, name: b"Registry".to_vec() },
-        Running { id: PROCESS_ID, threads, parent: PARENT_ID, priority: NORMAL_PRIORITY, name },
-    ])
+    ];
+    for member in needs::running_processes(ctx) {
+        let units: Vec<u16> = member.name.encode_utf16().collect();
+        let name = ansi(&units, ctx.core().code_page).ok_or(unsupported("CreateToolhelp32Snapshot", Kernel32Case::ExeNameNotInAnsiTable))?;
+        let threads = u32::try_from(member.threads).map_err(|_| state("スレッドの数"))?;
+        processes.push(Running { id: member.pid, threads, parent: member.parent, priority: NORMAL_PRIORITY, name });
+    }
+    Ok(processes)
 }
 
 /// 旗 `flags` がプロセスの一覧の写しだけを求めるか。
@@ -222,7 +223,7 @@ fn answer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: Handle, en
     };
     let key = match ctx.core().handles.get(handle) {
         Some(Object::Snapshot(key)) => Some(key),
-        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Change(_) | Object::Section(..) | Object::Key(_)) | None => None,
+        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Key(_) | Object::Change(_)) | None => None,
     };
     let key = match checked(size, key) {
         Checked::Read(key) => key,

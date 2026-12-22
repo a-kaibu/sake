@@ -7,7 +7,7 @@
 #[path = "common/behaviors.rs"]
 mod behaviors;
 
-use behaviors::behaviors;
+use self::behaviors::behaviors;
 use kome::{Duration, Limits};
 use proptest::prelude::*;
 use sake::end::{Detail, End, Exception};

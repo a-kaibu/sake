@@ -199,11 +199,11 @@ impl SystemClass {
 pub(super) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> Result<(u16, u32), End> {
     let key = super::class_key(class.name());
     let found = match class.atom() {
-        Some(atom) => ctx.dll().classes.contains_key(&atom).then_some(atom),
+        Some(atom) => ctx.dll().local.classes.contains_key(&atom).then_some(atom),
         None => ctx.dll().find_class(&key, 0),
     };
     if let Some(atom) = found {
-        let entry = ctx.dll().classes.get(&atom).ok_or(state("システムのクラスが無い"))?;
+        let entry = ctx.dll().local.classes.get(&atom).ok_or(state("システムのクラスが無い"))?;
         return Ok((atom, entry.proc_addr));
     }
     let proc_addr = match class {
@@ -224,7 +224,7 @@ pub(super) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> R
         encoding: ClassEncoding::Ansi, key, name: class.name().to_vec(), atom, instance: 0, proc_addr,
         style, window_extra: class.window_extra(), icon: 0, icon_small: 0, icon_replaced: false, background, cursor: 0, menu_name: None, windows: 0,
     };
-    ctx.dll_mut().classes.insert(atom, entry);
+    ctx.dll_mut().local.classes.insert(atom, entry);
     Ok((atom, proc_addr))
 }
 
@@ -392,6 +392,20 @@ impl Kind {
             Self::Progress { .. } => Some(crate::win::error::WinError::INVALID_HANDLE),
             Self::RichEdit { .. } => Some(crate::win::error::WinError::ACCESS_DENIED),
             Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::PushButton { .. } | Self::Edit { .. } | Self::ComboBox { .. } => None,
+        }
+    }
+
+    /// ダイアログの子として作ると済む、プロセスで一度だけの準備 (Windows 実機 guest/dlgfirst.golden・dlgcombo.golden・
+    /// dlgrich.golden・oncedialog.golden)。
+    ///
+    /// # 契約
+    /// - 後: 進み具合の棒は最初の SM_CXSIZE と最初のダイアログの準備、コンボボックスと RICHEDIT は最初の SM_CXSIZE の準備、他は無し @test(sake::guests dlgrich::the_default_host_matches_windows) @test(sake::guests dlgfirst::the_default_host_matches_windows) @test(sake::guests dlgcombo::the_default_host_matches_windows) @test(sake::guests oncedialog::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn prepares(&self) -> super::frame::dialog::Prepares {
+        match self {
+            Self::Progress { .. } => super::frame::dialog::Prepares::SizeAndDialog,
+            Self::ComboBox { .. } | Self::RichEdit { .. } => super::frame::dialog::Prepares::Size,
+            Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::PushButton { .. } | Self::Edit { .. } => super::frame::dialog::Prepares::Nothing,
         }
     }
 
@@ -606,6 +620,8 @@ const STM_GETIMAGE: u32 = 0x0173;
 const IMAGE_BITMAP: u32 = 0;
 /// SS_CENTERIMAGE。
 const SS_CENTERIMAGE: u32 = 0x0200;
+/// EM_SETBKGNDCOLOR。
+const EM_SETBKGNDCOLOR: u32 = 0x0443;
 /// PBM_SETPOS。
 const PBM_SETPOS: u32 = 0x0402;
 /// PBM_GETPOS。
@@ -655,7 +671,7 @@ pub const fn clamp(pos: i32, low: i32, high: i32) -> i32 {
 /// - 拒む: コントロールでないウィンドウ、測っていないメッセージ、NULL でない lParam の WM_GETDLGCODE、見えるコントロールの描き直し、
 ///   コンボボックスの外の Edit の WM_SETTEXT、長すぎる文字なら `End`
 /// - 後: 文字を替えて TRUE・文字を写して長さ・長さ・フォントを覚えて 0・覚えたフォント・ダイアログの符号・CB_ADDSTRING の位置と
-///   CB_GETCOUNT の数・PBM_SETPOS の前の位置と PBM_GETPOS の位置・像の Static の STM_SETIMAGE の前の像と STM_GETIMAGE の像、WM_ENABLE・WM_CANCELMODE・WM_DESTROY・WM_NCDESTROY は 0
+///   CB_GETCOUNT の数・PBM_SETPOS の前の位置と PBM_GETPOS の位置・像の Static の STM_SETIMAGE の前の像と STM_GETIMAGE の像、WM_ENABLE・WM_CANCELMODE・WM_DESTROY・WM_NCDESTROY は 0、Edit への EM_EXLIMITTEXT・EM_SETBKGNDCOLOR は 0 @test(sake::guests dlgowner::the_default_host_matches_windows)
 ///   (コンボボックスの文字は中の Edit のもの) @test(sake::guests dialog::the_default_host_matches_windows)。文字の Static の WM_UAHDESTROYWINDOW・WM_DWMNCRENDERINGCHANGED は 0 @test(sake::guests ovlstatic::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 文字を読み書きする途中で止まる
@@ -729,6 +745,8 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
         WM_DESTROY | WM_NCDESTROY => Ok(Reply::Return(0)),
         // 親の無い Static だけが受ける (Windows 実機 guest/ovlstatic.golden: どちらも 0 を返し、最後のエラーを変えない)。
         super::api::WM_UAHDESTROYWINDOW | super::defproc::WM_DWMNCRENDERINGCHANGED if matches!(kind, Kind::TextStatic) => Ok(Reply::Return(0)),
+        // RICHEDIT だけのメッセージは Edit では何もせず 0 (Windows 実機 guest/dlgowner.golden の edit.exlimit・edit.background)。
+        super::richedit::EM_EXLIMITTEXT | EM_SETBKGNDCOLOR if matches!(kind, Kind::Edit { .. }) => Ok(Reply::Return(0)),
         CB_ADDSTRING | CB_GETCOUNT if matches!(kind, Kind::ComboBox { .. }) => messages::combo_message(ctx, handle, message, lparam),
         PBM_SETPOS | PBM_GETPOS if matches!(kind, Kind::Progress { .. }) => messages::progress_message(ctx, handle, message, wparam),
         STM_SETIMAGE | STM_GETIMAGE if matches!(kind, Kind::ImageStatic { .. }) => messages::static_image(ctx, handle, message, wparam, lparam),
@@ -786,7 +804,7 @@ pub(super) mod order;
 pub(super) mod remove;
 
 mod top;
-pub(super) use top::create_top_static;
+pub(super) use self::top::create_top_static;
 
 #[cfg(kani)]
 mod proofs;

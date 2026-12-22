@@ -1,0 +1,10 @@
+uxtheme: start
+before=0x00000000
+load=0x00000001 error=0x00000000
+IsAppThemed found=0x00000001 answer=0x00000000 error=0x00000000
+IsThemeActive found=0x00000001 answer=0x00000001 error=0x00000000
+GetThemeAppProperties found=0x00000001 answer=0x00000003 error=0x00000000
+IsAppThemed found=0x00000001 answer=0x00000001 error=0x00000000
+IsThemeActive found=0x00000001 answer=0x00000001 error=0x00000000
+GetThemeAppProperties found=0x00000001 answer=0x00000003 error=0x00000000
+uxtheme: end

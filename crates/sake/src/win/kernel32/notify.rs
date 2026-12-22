@@ -10,7 +10,7 @@ use kome::{ObjectId, SignalMode, SignalOp, SignalSpec};
 use crate::end::{End, or_limit};
 use crate::host::{Create, FoldedPath, HostPath, OpenHow, StorageError};
 use crate::svc::files::Written;
-use crate::svc::watches::{Asked, Kinds, WatchKey};
+use crate::svc::watches::{Asked, Kinds, Raised, WatchKey};
 use crate::win::api::{Api, FALSE, TRUE, api, pseudo, unsupported};
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
@@ -65,16 +65,16 @@ const fn filter_of(bits: u32) -> Filter {
     }
 }
 
-/// 通知の合図 `signals` を全部立てる。
+/// 通知の合図 `signals` を、それぞれを作ったプロセスの保持で全部立てる。
 ///
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 全ての合図の数が 1 @test(sake::guests chgkinds::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 途中まで立てて止まる
-fn raise(core: &Core, env: &mut Env<'_>, signals: Vec<ObjectId>) -> Result<(), End> {
-    for signal in signals {
-        env.kernel.signal(core.process, signal, SignalOp::Set(1))?;
+fn raise(env: &mut Env<'_>, signals: Vec<Raised>) -> Result<(), End> {
+    for Raised { owner, signal } in signals {
+        env.kernel.signal(owner, signal, SignalOp::Set(1))?;
     }
     Ok(())
 }
@@ -88,7 +88,7 @@ fn raise(core: &Core, env: &mut Env<'_>, signals: Vec<ObjectId>) -> Result<(), E
 /// - 失敗: 変えうる core, env — 合図を立てる途中で止まる
 pub(in crate::win) fn changed(core: &mut Core, env: &mut Env<'_>, path: &FoldedPath, kinds: Kinds) -> Result<(), End> {
     let signals = core.watches.note(path, kinds);
-    raise(core, env, signals)
+    raise(env, signals)
 }
 
 /// ディレクトリの中に名前 `path` が増えた (種類 `name` に、同時に変わったもの `also` を足す)。増えたディレクトリ自身の
@@ -118,7 +118,7 @@ pub(in crate::win) fn removed(core: &mut Core, env: &mut Env<'_>, path: &FoldedP
     changed(core, env, path, name_kind(kind))?;
     if kind == Kind::Directory {
         let signals = core.watches.vanished(path);
-        raise(core, env, signals)?;
+        raise(env, signals)?;
     }
     Ok(())
 }
@@ -261,7 +261,7 @@ fn find_first_change_notification_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, subt
         return ctx.fail(WinError::NO_SYSTEM_RESOURCES, INVALID_HANDLE_VALUE);
     };
     let core = ctx.parts().1;
-    let watch = ChangeWatch { key: core.watches.insert(path.folded(), subtree != 0, filter, signal), signal };
+    let watch = ChangeWatch { key: core.watches.insert(path.folded(), subtree != 0, filter, Raised { owner: process, signal }), signal };
     let Some(handle) = core.handles.insert(Object::Change(watch)) else {
         release(ctx, watch)?;
         return Err(End::Limit(kome::Resource::HostMemory));
@@ -302,7 +302,7 @@ fn watch_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Resu
     match ctx.core().handles.get(Handle(handle)) {
         Some(Object::Change(watch)) => Ok(Some(watch)),
         None => Ok(None),
-        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Key(_) | Object::Section(..) | Object::Snapshot(_)) => {
+        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Key(_) | Object::Section(..) | Object::Snapshot(_)) => {
             Err(unsupported(api, Kernel32Case::OtherHandleAsChange))
         }
     }

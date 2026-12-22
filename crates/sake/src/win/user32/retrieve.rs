@@ -159,6 +159,7 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
         let now = ctx.now();
         super::msg::ensure_queue_in(ctx, thread)?;
         let queue = super::msg::queue(ctx.dll_mut(), thread)?;
+        queue.changes.checked(retrieve.how, fresh.filter, now);
         if let Some(step) = queue.incoming.pop_front() {
             return seq::run(ctx, thread, vec![step], Done::Retrieve(fresh));
         }
@@ -166,7 +167,7 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
             return deliver(ctx, thread, fresh, message);
         }
         let queue = ctx.dll().queues.get(&thread).ok_or(state("メッセージの列が無い"))?;
-        if let Some(entry) = queue.input.iter().find(|entry| fresh.filter.accepts(entry.message.hwnd, entry.message.message)).copied() {
+        if let Some(entry) = queue.input().iter().find(|entry| fresh.filter.accepts(entry.message.hwnd, entry.message.message)).copied() {
             return input(ctx, thread, fresh, entry);
         }
         if let Some(message) = paint(ctx, thread, fresh.filter, now) {
@@ -235,7 +236,7 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: 
         Stage::Fresh => return Err(state("取り出しの途中でない手続きの戻り")),
         Stage::Hitting { serial } | Stage::Cursoring { serial, .. } => serial,
     };
-    let found = ctx.dll().queues.get(&thread).and_then(|queue| queue.input.iter().find(|entry| entry.serial == serial)).copied();
+    let found = ctx.dll().queues.get(&thread).and_then(|queue| queue.input().iter().find(|entry| entry.serial == serial)).copied();
     // 手続きの中で入力が取り出された。初めから選び直す。
     let Some(entry) = found else { return retrieve_with(ctx, thread, retrieve.at(Stage::Fresh)) };
     match retrieve.stage {
@@ -277,7 +278,7 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: 
 /// - 後: 入力の宛先と違う、同じスレッドの見えるウィンドウで、その矩形が入力の点を含むものがあれば真
 fn thread_window_below(ctx: &Ctx<'_, '_, User>, thread: ThreadId, entry: &Queued) -> bool {
     let pt = entry.message.pt;
-    ctx.dll().windows.iter().any(|(hwnd, window)| hwnd.0 != entry.message.hwnd && window.thread == thread && window.family == super::Family::Top && window.visible && window.window.contains(pt.x, pt.y))
+    ctx.dll().windows.iter().any(|(hwnd, window)| hwnd.0 != entry.message.hwnd && window.thread == thread && super::family::listed(window.family) && window.visible && window.window.contains(pt.x, pt.y))
 }
 
 /// 押したボタンが二度押しなら、二度押しのメッセージ。
@@ -288,7 +289,7 @@ fn thread_window_below(ctx: &Ctx<'_, '_, User>, thread: ThreadId, entry: &Queued
 fn double_click(ctx: &Ctx<'_, '_, User>, thread: ThreadId, entry: &Queued, hit: Hit) -> Option<Message> {
     let Kind::Mouse { button: Some((button, true)), .. } = entry.kind else { return None };
     let window = ctx.dll().window(entry.message.hwnd)?;
-    let style = ctx.dll().classes.get(&window.atom).map_or(0, |class| class.style);
+    let style = ctx.dll().local.classes.get(&window.atom).map_or(0, |class| class.style);
     let click = ctx.dll().queues.get(&thread)?.click?;
     let near = |a: i32, b: i32| a.saturating_sub(DOUBLE_CLICK_HALF) <= b && b < a.saturating_add(DOUBLE_CLICK_HALF);
     let quick = entry.message.time.get().wrapping_sub(click.time.get()) <= DOUBLE_CLICK_TIME;
@@ -313,14 +314,14 @@ fn double_click(ctx: &Ctx<'_, '_, User>, thread: ThreadId, entry: &Queued, hit: 
 #[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, Retrieve, u64, Hit) -> Result<Reply, End>)]
 fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, serial: u64, hit: Hit) -> Result<Reply, End> {
     let queue = ctx.dll().queues.get(&thread).ok_or(state("メッセージの列が無い"))?;
-    let entry = queue.input.iter().find(|entry| entry.serial == serial).copied().ok_or(state("入力のメッセージが無い"))?;
+    let entry = queue.input().iter().find(|entry| entry.serial == serial).copied().ok_or(state("入力のメッセージが無い"))?;
     let fate = hit.fate(matches!(entry.kind, Kind::Wheel { .. }));
     if !retrieve.removes() && fate == Fate::Deliver {
         return deliver(ctx, thread, retrieve, hit.message(entry.message));
     }
     let double = double_click(ctx, thread, &entry, hit);
     let queue = ctx.dll_mut().queues.get_mut(&thread).ok_or(state("メッセージの列が無い"))?;
-    queue.input.retain(|queued| queued.serial != serial);
+    queue.remove_input(serial);
     let message = double.unwrap_or(entry.message);
     match entry.kind {
         Kind::Key { side, down, packet } => {

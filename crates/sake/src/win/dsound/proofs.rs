@@ -1,6 +1,7 @@
 //! 通知の対象は再生中の位置。開始時の同位置の通知と明示的な Stop は別扱い。
 
 use super::{cursor, notify};
+use crate::win::cases::DsoundCase;
 
 /// 復元した総バイト数を渡し、周回数に依らず同じバイトを指すことを検査する。
 #[kani::proof]
@@ -66,6 +67,31 @@ fn dsound_primary_flags() {
     assert_eq!(answer == PrimaryFlags::Refused, flags == 0x8001);
 }
 
+/// 既定の算法はいつも受け、他の算法は 8 の装置では DSBCAPS_CTRL3D が無ければ必ず拒み、受けるのは 7 の装置だけ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn dsound_algorithm_verdicts() {
+    use super::Version;
+    use super::version::{Algorithm, Verdict, verdict};
+    let (eight, positional): (bool, bool) = (kani::any(), kani::any());
+    let version = if eight { Version::Eight } else { Version::Seven };
+    let algorithm = match kani::any::<u8>() % 4 {
+        0 => Algorithm::Default,
+        1 => Algorithm::NoVirtualization,
+        2 => Algorithm::Hrtf,
+        _ => Algorithm::Unknown,
+    };
+    let given = verdict(version, positional, algorithm);
+    if algorithm == Algorithm::Default {
+        assert_eq!(given, Verdict::Accept);
+    } else if eight {
+        assert_eq!(given, if positional { Verdict::Unmeasured } else { Verdict::Invalid });
+    } else {
+        assert_eq!(given == Verdict::Unmeasured, algorithm == Algorithm::Hrtf);
+        assert_eq!(given == Verdict::Invalid, algorithm == Algorithm::NoVirtualization && !positional);
+    }
+}
+
 /// IDirectSoundBuffer8 の表は 8 の装置の二次バッファだけ。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -88,4 +114,34 @@ fn dsound_device_query() {
     assert_eq!(device_answers(Version::Eight, seven, eight), seven || eight);
     assert!(duplicable(Version::Seven));
     assert!(!duplicable(Version::Eight));
+}
+
+/// 一次バッファの SetFormat は協調レベル 2 と 3 だけが受け、Lock は 0 から 3 のどれも断る。4 からは答えない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn dsound_primary_access() {
+    let level: u32 = kani::any();
+    match super::buffer::primary_access(level) {
+        Some(access) => {
+            assert!(level <= 3);
+            assert_eq!(access.set_format, if level >= 2 { 0 } else { 0x8878_0046 });
+            assert_eq!(access.lock, 0x8878_0046);
+        }
+        None => assert!(level > 3),
+    }
+}
+
+/// Play の全ての引数: 予約の語が 0 で旗が 0 か 1 のときだけ受け、一次バッファのループしない再生だけを断る。
+#[kani::proof]
+#[kani::unwind(1)]
+fn dsound_play_looping() {
+    let (primary, reserved, flags): (bool, u32, u32) = kani::any();
+    let answer = super::buffer::play_looping(primary, reserved, flags);
+    if reserved != 0 {
+        assert_eq!(answer, Err(DsoundCase::NonzeroPlayReserved));
+    } else if flags & !1 != 0 {
+        assert_eq!(answer, Err(DsoundCase::OtherPlayFlags));
+    } else {
+        assert_eq!(answer, Ok((!primary || flags == 1).then_some(flags == 1)));
+    }
 }

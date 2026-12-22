@@ -8,7 +8,7 @@ mod kernel;
 mod watches {
     use super::kernel::a_thread_and;
     use sake::host::{FoldedPath, HostPath};
-    use sake::svc::watches::{Asked, Kinds, Watches};
+    use sake::svc::watches::{Asked, Kinds, Raised, Watches};
     use sake::text::Wtf8;
 
     fn path(parts: &[&str]) -> FoldedPath {
@@ -19,7 +19,9 @@ mod watches {
     /// 追い、消えたディレクトリの通知は種類に依らず合図されて、もう要求を受けない。
     #[test]
     fn watches_follow_the_measured_requests() {
-        let (_, _, [flat, deep]) = a_thread_and();
+        let (kernel, thread, [flat, deep]) = a_thread_and();
+        let owner = kernel.process_of(thread).unwrap();
+        let [flat, deep] = [flat, deep].map(|signal| Raised { owner, signal });
         let mut watches = Watches::default();
         assert!(watches.is_empty());
         let dir = path(&["Dir"]);
@@ -57,5 +59,23 @@ mod watches {
         assert_eq!(watches.ask(near), None);
         watches.remove(far);
         assert!(watches.is_empty());
+    }
+    /// 終わったプロセスの通知だけが消え、他のプロセスの通知は変化を受け続ける。
+    #[test]
+    fn watches_of_an_ended_process_are_forgotten() {
+        let (mut kernel, thread, [parent, child]) = a_thread_and();
+        let parent = Raised { owner: kernel.process_of(thread).unwrap(), signal: parent };
+        let (ended, _) = kernel.create_process(kome::AddrWidth::Bits32, kome::PageSize::new(4096).unwrap()).unwrap();
+        let child = Raised { owner: ended, signal: child };
+        let mut watches = Watches::default();
+        let dir = path(&["dir"]);
+        let kept = watches.insert(dir.clone(), false, Kinds::FILE_NAME, parent);
+        let gone = watches.insert(dir, false, Kinds::FILE_NAME, child);
+        let file = path(&["dir", "a"]);
+        assert_eq!(watches.note(&file, Kinds::FILE_NAME), [parent, child]);
+        watches.forget(ended);
+        assert_eq!(watches.ask(gone), None);
+        assert_eq!(watches.ask(kept), Some(Asked::Waiting));
+        assert_eq!(watches.note(&file, Kinds::FILE_NAME), [parent]);
     }
 }

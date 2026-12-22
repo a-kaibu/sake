@@ -2,11 +2,12 @@
 //!
 //! 記憶域を変える API は、変えた道筋と変化の種類を [`Watches::note`] へ渡す。どの操作がどの種類の変化を起こすかは
 //! Windows 実機 (guest/chgkinds.golden) で測り、起こす側 (kernel32 の notify) が持つ。ここは、どの通知がその変化を
-//! 受けるかと、合図された後の変化を溜めるかだけを決める。
+//! 受けるかと、合図された後の変化を溜めるかだけを決める。表は全てのプロセスで一つで、変化はどのプロセスが起こしても
+//! 伝わる (guest/chgchild.golden)。
 
 use std::collections::BTreeMap;
 
-use kome::ObjectId;
+use kome::{ObjectId, ProcessId};
 
 use crate::host::FoldedPath;
 
@@ -117,6 +118,15 @@ impl Requests {
     }
 }
 
+/// 立てる合図と、それを保持するプロセス (変化を起こしたプロセスと違ってよい)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Raised {
+    /// 通知を作ったプロセス。
+    pub owner: ProcessId,
+    /// 通知の合図。
+    pub signal: ObjectId,
+}
+
 /// 一つの通知。
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Watch {
@@ -127,8 +137,8 @@ struct Watch {
     /// 見張る変化の種類。
     filter: Kinds,
     requests: Requests,
-    /// 待つ合図 (待ちで減らない)。
-    signal: ObjectId,
+    /// 待つ合図 (待ちで減らない) と、作ったプロセス。
+    raised: Raised,
 }
 
 /// FindNextChangeNotification の結果。
@@ -164,10 +174,10 @@ impl Watches {
     /// # 契約
     /// - 後: 要求が一つ待っている新しい通知の識別 @test(watches_follow_the_measured_requests)
     /// - 変える: self.list, self.next
-    pub fn insert(&mut self, dir: FoldedPath, subtree: bool, filter: Kinds, signal: ObjectId) -> WatchKey {
+    pub fn insert(&mut self, dir: FoldedPath, subtree: bool, filter: Kinds, raised: Raised) -> WatchKey {
         let key = WatchKey(self.next);
         self.next = self.next.wrapping_add(1);
-        self.list.insert(key, Watch { dir: Some(dir), subtree, filter, requests: Requests::FIRST, signal });
+        self.list.insert(key, Watch { dir: Some(dir), subtree, filter, requests: Requests::FIRST, raised });
         key
     }
 
@@ -178,6 +188,15 @@ impl Watches {
     /// - 変える: self.list
     pub fn remove(&mut self, key: WatchKey) {
         self.list.remove(&key);
+    }
+
+    /// 終わるプロセス `owner` の通知を全て消す。
+    ///
+    /// # 契約
+    /// - 後: `owner` の作った通知は表に無く、他のプロセスの通知は元のまま @test(watches_of_an_ended_process_are_forgotten)
+    /// - 変える: self.list
+    pub fn forget(&mut self, owner: ProcessId) {
+        self.list.retain(|_, watch| watch.raised.owner != owner);
     }
 
     /// 通知 `key` へ次の要求を出す。
@@ -202,7 +221,7 @@ impl Watches {
     /// - 後: `path` の直ぐ上のディレクトリか、下も見る通知なら上のどれかのディレクトリを見張り、`kinds` のどれかを待つ通知へ [`Requests::hear`] で伝え、合図するものの合図を返す (見張るディレクトリ自身の変化は伝えない) @test(watches_follow_the_measured_requests)
     /// - 変える: self.list
     #[must_use]
-    pub fn note(&mut self, path: &FoldedPath, kinds: Kinds) -> Vec<ObjectId> {
+    pub fn note(&mut self, path: &FoldedPath, kinds: Kinds) -> Vec<Raised> {
         let Some((_, parent)) = path.parts().split_last() else { return Vec::new() };
         let mut signals = Vec::new();
         for watch in self.list.values_mut() {
@@ -212,7 +231,7 @@ impl Watches {
                 let (requests, signal) = watch.requests.hear();
                 watch.requests = requests;
                 if signal {
-                    signals.push(watch.signal);
+                    signals.push(watch.raised);
                 }
             }
         }
@@ -225,12 +244,12 @@ impl Watches {
     /// - 後: `dir` を見張る通知はどの種類でも、見張るディレクトリが消えたものになり、その合図を全て返す (guest/chgkinds.golden の own.signaled) @test(watches_follow_the_measured_requests)
     /// - 変える: self.list
     #[must_use]
-    pub fn vanished(&mut self, dir: &FoldedPath) -> Vec<ObjectId> {
+    pub fn vanished(&mut self, dir: &FoldedPath) -> Vec<Raised> {
         let mut signals = Vec::new();
         for watch in self.list.values_mut() {
             if watch.dir.as_ref() == Some(dir) {
                 watch.dir = None;
-                signals.push(watch.signal);
+                signals.push(watch.raised);
             }
         }
         signals

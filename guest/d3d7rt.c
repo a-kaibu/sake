@@ -75,7 +75,7 @@ static void make_rt_desc(DDSURFACEDESC2 *d, int with3d) {
     d->caps.caps = DDSCAPS_OFFSCREENPLAIN | DDSCAPS_SYSTEMMEMORY | (with3d ? DDSCAPS_3DDEVICE : 0);
 }
 
-int WINAPI entry(void) {
+void entry(void) {
     HMODULE m;
     HRESULT(WINAPI * createex)(GUID *, void **, const GUID *, void *);
     DD *dd7;
@@ -225,5 +225,5 @@ int WINAPI entry(void) {
         }
     }
     ExitProcess(42);
-    return 0;
+    ExitProcess(0);
 }

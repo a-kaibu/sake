@@ -16,11 +16,11 @@
 
 mod flush;
 
-pub(super) use flush::{I32_LOCALS, I64_LOCALS, Locals, State};
+pub(super) use self::flush::{I32_LOCALS, I64_LOCALS, Locals, State};
 
 use sake_cpu::fpu::LazyC1;
 use sake_cpu::inst::x87::{Operand, Real, Unary, X87};
-use sake_ssa::ir::{Block, Effect, Moves};
+use sake_ssa::ir::{Block, Effect, Moves, Unit};
 
 /// 相対の欄の埋まり方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -323,26 +323,28 @@ pub(super) struct Plan {
     pub(super) control: bool,
 }
 
-/// ブロック `block` の x87 の見通し (`loops` は周を繰り返しうるか)。
+/// ブロック `block` の x87 の見通し (`loops` は周を繰り返しうるか、`mmx` は MMX の命令を持つブロックか)。
 ///
 /// # 契約
 /// - 後: 作用を順に Track::apply で追った入口の形の前提・書く欄・周の終わりの状態・局所変数の数。スタックの誤りか遅延した C1 の FNSTSW で必ず抜ける命令の後は見ない。周を繰り返せるのは、loops で、必ず抜けず、終わりの off が 0 のとき @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
-pub(super) fn plan(block: &Block, loops: bool) -> Plan {
+pub(super) fn plan(block: &Block, loops: bool, mmx: bool) -> Plan {
     let mut plan = Plan { any: false, needs: Needs::default(), loopable: true, end: Track::START, values: 0, rcs: 0, status: false, ip: false, control: false };
     // C1 が丸めた命令に遅延しているか (周の入口では状態の記憶の番号で、FNSTSW は番号を見て抜ける)。
     let mut lazy_c1 = false;
     for effect in &block.effects {
+        // 待つ確かめだけは、MMX の命令のないブロックなら x87 の入口の確かめが受け持つ。
         let Effect::X87(step) = *effect else {
-            plan.any |= matches!(effect, Effect::X87Wait);
+            plan.any |= matches!(effect, Effect::X87Wait) && !mmx;
             continue;
         };
+        let Unit::X87(lifted) = step.op else { continue };
         plan.any = true;
         if plan.end.dead {
             continue;
         }
-        let op = step.op.get();
+        let op = lifted.get();
         // FNSTSW は、C1 が前の命令の丸めに遅延していれば必ず抜ける (calc.rs の x87_status_word)。
-        if !plan.end.apply(step.op.moves(), loops, &mut plan.needs) || (lazy_c1 && matches!(op, X87::StoreStatus(_))) {
+        if !plan.end.apply(lifted.moves(), loops, &mut plan.needs) || (lazy_c1 && matches!(op, X87::StoreStatus(_))) {
             plan.end.dead = true;
             plan.loopable = false;
             continue;

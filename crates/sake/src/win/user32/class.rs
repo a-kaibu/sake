@@ -24,9 +24,12 @@ pub fn class_key(name: &[u8]) -> Vec<u8> {
 }
 use crate::win::{Reply, access_violation};
 
-/// CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC・CS_BYTEALIGNCLIENT・CS_BYTEALIGNWINDOW。二つのバイトの境に揃える様式は、
-/// Windows 実機 (guest/bytealign.golden) でポップアップと題名の欄のあるウィンドウの長方形を変えない。
-const CS_KNOWN: u32 = 0x0001 | 0x0002 | 0x0008 | super::paint::CS_OWNDC | CS_BYTEALIGNCLIENT | CS_BYTEALIGNWINDOW;
+/// CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC・CS_SAVEBITS・CS_BYTEALIGNCLIENT・CS_BYTEALIGNWINDOW。二つのバイトの境に揃える
+/// 様式は、Windows 実機 (guest/bytealign.golden) でポップアップと題名の欄のあるウィンドウの長方形を変えない。CS_SAVEBITS は、
+/// Windows 実機 (guest/savebits.golden) で作る間と壊す間のメッセージと長方形を変えない。
+const CS_KNOWN: u32 = 0x0001 | 0x0002 | 0x0008 | super::paint::CS_OWNDC | CS_SAVEBITS | CS_BYTEALIGNCLIENT | CS_BYTEALIGNWINDOW;
+/// CS_SAVEBITS。
+const CS_SAVEBITS: u32 = 0x0800;
 /// CS_BYTEALIGNCLIENT・CS_BYTEALIGNWINDOW。
 const CS_BYTEALIGNCLIENT: u32 = 0x1000;
 const CS_BYTEALIGNWINDOW: u32 = 0x2000;
@@ -108,8 +111,8 @@ const fn ansi_fields_of_ex(fields: [u32; 12]) -> Option<([u32; 10], u32)> {
 }
 
 /// # 契約
-/// - 拒む: CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC・CS_BYTEALIGNCLIENT・CS_BYTEALIGNWINDOW 以外の様式、クラスの追加のバイト、1024 バイトを超えるウィンドウの追加のバイト、[`super::rescursor::menu_name`] の拒むメニューの名前、アトムで指定した名前、256 バイトを超える名前なら `End`。アトムが尽きれば `Limit`。読めなければ access violation
-/// - 後: 同じモジュールに同じ名前 (大文字と小文字を区別しない) があれば ERROR_CLASS_ALREADY_EXISTS で 0。他は新しいアトムでクラスを登録してアトムを返す (バイトの境に揃える様式はウィンドウの長方形を変えない。メニューの名前は資源の名前か ASCII でない名前のバイトとして覚える) @test(sake::classexw measured_registration_rows_match_windows) @test(sake::guests bytealign::the_default_host_matches_windows) @test(sake::guests classmenu::the_default_host_matches_windows)
+/// - 拒む: CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC・CS_SAVEBITS・CS_BYTEALIGNCLIENT・CS_BYTEALIGNWINDOW 以外の様式、クラスの追加のバイト、1024 バイトを超えるウィンドウの追加のバイト、[`super::rescursor::menu_name`] の拒むメニューの名前、アトムで指定した名前、256 バイトを超える名前なら `End`。アトムが尽きれば `Limit`。読めなければ access violation
+/// - 後: 同じモジュールに同じ名前 (大文字と小文字を区別しない) があれば ERROR_CLASS_ALREADY_EXISTS で 0。他は新しいアトムでクラスを登録してアトムを返す (バイトの境に揃える様式はウィンドウの長方形を、CS_SAVEBITS は作る間と壊す間のメッセージも変えない。メニューの名前は資源の名前か ASCII でない名前のバイトとして覚える) @test(sake::classexw measured_registration_rows_match_windows) @test(sake::guests bytealign::the_default_host_matches_windows) @test(sake::guests savebits::the_default_host_matches_windows) @test(sake::guests classmenu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — メニューの名前・名前を読むか最後のエラーを書く途中で止まる。アトムや登録済みのクラスは変えない
 /// - 順序: メニューの名前と名前を確かめてからアトムを取り、クラスを登録する
@@ -278,7 +281,7 @@ pub(super) fn get_class_info_ex_w(ctx: &mut Ctx<'_, '_, User>, (instance, class_
         Err(reply) => return Ok(reply),
     };
     let atom = ctx.dll().find_class(&key, instance).ok_or(unsupported(API, User32Case::OtherClassForm))?;
-    let class = ctx.dll().classes.get(&atom).filter(|class| class.encoding == ClassEncoding::Wide)
+    let class = ctx.dll().local.classes.get(&atom).filter(|class| class.encoding == ClassEncoding::Wide)
         .ok_or(unsupported(API, User32Case::OtherClassForm))?;
     let fields = wide_info(class, class_name);
     if !matches!(abi::read_value::<[u32; 1]>(ctx.core().process, ctx.env(), Va::new(wc)).or_fault()?, Ok([WNDCLASSEXW_LEN])) {
@@ -314,7 +317,7 @@ fn install(user: &mut User, api: &'static str, mut class: Class) -> Result<Optio
     }
     let atom = user.take_atom().ok_or(End::Limit(kome::Resource::HostMemory))?;
     class.atom = atom;
-    user.classes.insert(atom, class);
+    user.local.classes.insert(atom, class);
     Ok(Some(atom))
 }
 
@@ -338,6 +341,21 @@ pub(super) fn require_ansi(api: &'static str, encoding: ClassEncoding) -> Result
     match encoding {
         ClassEncoding::Ansi => Ok(()),
         ClassEncoding::Wide => Err(unsupported(api, User32Case::WideClass)),
+    }
+}
+
+impl User {
+    /// 名前とモジュールでクラスを探す。
+    ///
+    /// # 契約
+    /// - 拒む: その名前とモジュールのクラスが無ければ `None`
+    /// - 後: そのクラスのアトム @test(the_gui_scenario_matches_windows)
+    #[must_use]
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+    #[flux_rs::spec(fn(&Self, &[u8], u32) -> Option<u16>)]
+    pub fn find_class(&self, key: &[u8], instance: u32) -> Option<u16> {
+        self.local.classes.values().find(|class| class.key == key && class.instance == instance).map(|class| class.atom)
     }
 }
 
@@ -371,11 +389,11 @@ mod tests {
         let mut short = fields;
         short[0] = 44;
         assert_eq!(wide_input(short, owner, Some(owner)).unwrap().into_class(key), Err(WinError::code::<87>()));
-        assert_eq!(user.classes.len(), 1);
-        assert_eq!(user.classes.get(&atom), Some(&expected));
+        assert_eq!(user.local.classes.len(), 1);
+        assert_eq!(user.local.classes.get(&atom), Some(&expected));
         assert_eq!(user.take_atom(), atom.checked_add(1));
         assert!(user.windows.is_empty() && user.creating.is_empty());
-        assert_eq!(user.metrics, super::super::frame::MetricsOnce::default());
+        assert_eq!(user.local.metrics, super::super::frame::MetricsOnce::default());
     }
 
     #[test]

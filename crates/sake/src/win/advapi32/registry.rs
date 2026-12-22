@@ -22,13 +22,16 @@ mod answers;
 mod names;
 #[cfg(kani)]
 mod proofs;
+mod tree;
+mod windows;
 
-use answers::{empty_name_handle, value_listing};
-use names::{Spelling, child, parts, walk};
+use self::answers::{Answer, answer_of, KEY_WOW64_32KEY, KEY_WOW64_64KEY, View, Delivery, Listing, delivery, empty_name_handle, value_listing, view_of};
+use self::names::{Spelling, child, parts, walk};
+pub use self::tree::KeyId;
+pub(in crate::win) use self::tree::Registry;
+use self::tree::{Data, Known, MACHINE_ROOT, MACHINE_ROOT_64, Node, TextKind, USER_ROOT, Value, folded};
 use crate::win::cases::Advapi32Case;
 use crate::win::abi::{self, Guest};
-use std::collections::BTreeMap;
-
 use crate::win::api::{Api, api, unsupported};
 use crate::win::handles::{Handle, Object};
 use crate::win::{Reply, state};
@@ -60,6 +63,8 @@ const HKEY_LOCAL_MACHINE: u32 = 0x8000_0002;
 const PREDEFINED_FIRST: u32 = 0x8000_0000;
 /// REG_SZ
 const REG_SZ: u32 = 1;
+/// REG_EXPAND_SZ
+const REG_EXPAND_SZ: u32 = 2;
 /// REG_BINARY
 const REG_BINARY: u32 = 3;
 /// REG_DWORD
@@ -76,156 +81,11 @@ const SUCCESS: u32 = 0;
 const FILE_NOT_FOUND: u32 = 2;
 const ACCESS_DENIED: u32 = 5;
 const INVALID_HANDLE: u32 = 6;
+const INVALID_PARAMETER: u32 = 87;
 const MORE_DATA: u32 = 234;
 const NO_MORE_ITEMS: u32 = 259;
 /// ERROR_BAD_PATHNAME: 先頭が `\` の名前を RegOpenKeyExA で開く (guest/regslash.golden)。
 const BAD_PATHNAME: u32 = 161;
-
-/// CI の Windows 実機の HKEY_CURRENT_USER\Software の下のキー (動かすたびに見えたものの和)。
-const USER_VENDORS: [&str; 9] = ["appdatalow", "ChangeTracker", "Classes", "Google", "Microsoft", "Mozilla", "Policies", "RegisteredApplications", "Wow6432Node"];
-/// CI の Windows 実機の HKEY_LOCAL_MACHINE\Software (32 ビットのプロセスから見たもの) の下のキー。
-const MACHINE_VENDORS: [&str; 14] = ["Classes", "Clients", "dotnet", "Google", "Intel", "LLVM", "Microsoft", "NuGet", "ODBC", "Policies", "Python", "RegisteredApplications", "SNIA", "Xamarin"];
-
-/// CI の Windows 実機の HKEY_LOCAL_MACHINE\Software\Microsoft\Direct3D (32 ビットのプロセスから見たもの) の子のキー。
-const DIRECT3D_KEYS: [&str; 3] = ["Drivers", "DX6TextureEnumInclusionList", "MostRecentApplication"];
-
-/// キーの番号 (ハンドルから引く。消したキーの番号は二度と使わない)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct KeyId(u64);
-
-/// HKEY_CURRENT_USER のキーの番号。
-const USER_ROOT: KeyId = KeyId(1);
-/// HKEY_LOCAL_MACHINE のキーの番号。
-const MACHINE_ROOT: KeyId = KeyId(2);
-
-/// キーについて sake が知っていること。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Known {
-    /// 全て (ゲストが作ったキー)。
-    All,
-    /// 子のキーの名前だけ: 並べた子 (中身は知らない) の他は無い。値と並びは知らない (Software)。
-    Names,
-    /// 並べた子があることだけ。他の子・値・並びは知らない (根と会社のキー)。
-    Partial,
-}
-
-/// 値の中身。
-#[derive(Clone, Debug, PartialEq, Eq)]
-enum Data {
-    /// REG_SZ (UTF-16 の単位、A 版で書いた長さのまま)。
-    Text(Vec<u16>),
-    /// REG_DWORD・REG_BINARY (種類とバイト)。
-    Bytes(u32, Vec<u8>),
-}
-
-/// 値。
-#[derive(Clone, Debug)]
-struct Value {
-    /// 名前 (空は既定の値)。
-    name: String,
-    data: Data,
-}
-
-/// キー。
-#[derive(Clone, Debug)]
-struct Node {
-    name: String,
-    /// 親のキー (根は `None`)。
-    parent: Option<KeyId>,
-    known: Known,
-    /// 子のキー (大文字にした名前から引く。並びもこの順)。
-    children: BTreeMap<String, KeyId>,
-    values: Vec<Value>,
-}
-
-/// 大文字と小文字を区別しない名前の比べ方 (大文字にした名前)。
-///
-/// # 契約
-/// - 前: `name` は ASCII @caller
-/// - 後: ASCII の大文字にした名前
-fn folded(name: &str) -> String {
-    name.to_ascii_uppercase()
-}
-
-/// プロセスのレジストリ (キーの番号から引くキーの集まり)。
-#[derive(Debug)]
-pub(in crate::win) struct Registry {
-    nodes: BTreeMap<KeyId, Node>,
-    next: u64,
-}
-
-impl Default for Registry {
-    fn default() -> Registry {
-        let mut registry = Registry { nodes: BTreeMap::new(), next: MACHINE_ROOT.0 };
-        for (root, name, vendors) in [(USER_ROOT, "HKEY_CURRENT_USER", &USER_VENDORS[..]), (MACHINE_ROOT, "HKEY_LOCAL_MACHINE", &MACHINE_VENDORS[..])] {
-            registry.nodes.insert(root, Node { name: name.to_owned(), parent: None, known: Known::Partial, children: BTreeMap::new(), values: Vec::new() });
-            let software = registry.add(root, "Software", Known::Names);
-            for vendor in vendors {
-                let id = registry.add(software, vendor, Known::Partial);
-                if root == MACHINE_ROOT && *vendor == "Microsoft" {
-                    // HKEY_LOCAL_MACHINE\Software\Microsoft\Direct3D は値が無く、子のキーは三つ (guest/regopen.golden の d3d.*)。
-                    let direct3d = registry.add(id, "Direct3D", Known::All);
-                    for child in DIRECT3D_KEYS {
-                        registry.add(direct3d, child, Known::Partial);
-                    }
-                }
-            }
-        }
-        registry
-    }
-}
-
-impl Registry {
-    /// 番号のキー。
-    ///
-    /// # 契約
-    /// - 拒む: 無い (消した) 番号なら `None`
-    /// - 後: 番号のキー
-    fn node(&self, id: KeyId) -> Option<&Node> {
-        self.nodes.get(&id)
-    }
-
-    /// 番号のキー (書き換えられる形)。
-    ///
-    /// # 契約
-    /// - 拒む: 無い (消した) 番号なら `None`
-    /// - 後: 番号のキーを書き換えられる形で返す (自らは変えない)
-    /// - 変える: self.nodes
-    /// - 失敗: 何も変えない
-    fn node_mut(&mut self, id: KeyId) -> Option<&mut Node> {
-        self.nodes.get_mut(&id)
-    }
-
-    /// 子のキーを足す (親が無ければ根のように親の無いキーになる)。
-    ///
-    /// # 契約
-    /// - 前: `parent` に `name` の子は無い @caller
-    /// - 後: 新しい番号の、何も持たない子のキーの番号
-    /// - 変える: self.nodes, self.next
-    fn add(&mut self, parent: KeyId, name: &str, known: Known) -> KeyId {
-        self.next = self.next.saturating_add(1);
-        let id = KeyId(self.next);
-        self.nodes.insert(id, Node { name: name.to_owned(), parent: Some(parent), known, children: BTreeMap::new(), values: Vec::new() });
-        if let Some(node) = self.nodes.get_mut(&parent) {
-            node.children.insert(folded(name), id);
-        }
-        id
-    }
-
-    /// 子の無いキーを消す。
-    ///
-    /// # 契約
-    /// - 前: `id` は子の無い、根でないキー @caller
-    /// - 後: キーと親からの繋がりを消す
-    /// - 変える: self.nodes
-    fn remove(&mut self, id: KeyId) {
-        let Some(node) = self.nodes.remove(&id) else { return };
-        let Some(parent) = node.parent else { return };
-        if let Some(parent) = self.nodes.get_mut(&parent) {
-            parent.children.remove(&folded(&node.name));
-        }
-    }
-}
 
 /// ゲストの 0 で終わる名前 (NULL は空)。
 ///
@@ -297,11 +157,14 @@ fn read_arg(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, addr: u32) -> Re
 ///
 /// # 契約
 /// - 拒む: HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー、消したキーのハンドルなら `End`
-/// - 後: キーの番号。開いていないハンドルとキーでないハンドルは `None`
+/// - 後: 木を初めて使うなら作って、キーの番号。開いていないハンドルとキーでないハンドルは `None`
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 初めて使う木を作った後で断る
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&Ctx<Advapi32>, &str, u32) -> Result<Option<KeyId>, End>)]
-fn resolve(ctx: &Ctx<'_, '_, Advapi32>, api: &'static str, handle: u32) -> Result<Option<KeyId>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, u32) -> Result<Option<KeyId>, End>)]
+fn resolve(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, handle: u32) -> Result<Option<KeyId>, End> {
+    ctx.dll_mut().registry.prepare();
     match handle {
         HKEY_CURRENT_USER => return Ok(Some(USER_ROOT)),
         HKEY_LOCAL_MACHINE => return Ok(Some(MACHINE_ROOT)),
@@ -311,7 +174,7 @@ fn resolve(ctx: &Ctx<'_, '_, Advapi32>, api: &'static str, handle: u32) -> Resul
     match ctx.core().handles.get(Handle(handle)) {
         Some(Object::Key(id)) if ctx.dll().registry.node(id).is_some() => Ok(Some(id)),
         Some(Object::Key(_)) => Err(unsupported(api, Advapi32Case::DeletedKeyHandle)),
-        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Section(..) | Object::Change(_) | Object::Snapshot(_)) | None => Ok(None),
+        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_)) | None => Ok(None),
     }
 }
 
@@ -320,54 +183,47 @@ fn resolve(ctx: &Ctx<'_, '_, Advapi32>, api: &'static str, handle: u32) -> Resul
 /// # 契約
 /// - 拒む: [`resolve`] の拒むハンドル、中身を全て知らない (Windows の持つ) キーなら `End`
 /// - 後: キーの番号。キーでないハンドルは `None`
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 初めて使う木を作った後で断る
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&Ctx<Advapi32>, &str, u32) -> Result<Option<KeyId>, End>)]
-fn known_key(ctx: &Ctx<'_, '_, Advapi32>, api: &'static str, key: u32) -> Result<Option<KeyId>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, u32) -> Result<Option<KeyId>, End>)]
+fn known_key(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, key: u32) -> Result<Option<KeyId>, End> {
     let Some(id) = resolve(ctx, api, key)? else { return Ok(None) };
     match ctx.dll().registry.node(id).ok_or(state("レジストリのキー"))?.known {
         Known::All => Ok(Some(id)),
+        Known::Values | Known::Names | Known::Partial => Err(unsupported(api, Advapi32Case::WindowsKeyValuesAndOrder)),
+    }
+}
+
+/// 値を読めるキー (値の全てを知っているキー)。
+///
+/// # 契約
+/// - 拒む: [`resolve`] の拒むハンドル、値を知らない (Windows の持つ) キーなら `End`
+/// - 後: キーの番号。キーでないハンドルは `None`
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 初めて使う木を作った後で断る
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, u32) -> Result<Option<KeyId>, End>)]
+fn readable_key(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, key: u32) -> Result<Option<KeyId>, End> {
+    let Some(id) = resolve(ctx, api, key)? else { return Ok(None) };
+    match ctx.dll().registry.node(id).ok_or(state("レジストリのキー"))?.known {
+        Known::All | Known::Values => Ok(Some(id)),
         Known::Names | Known::Partial => Err(unsupported(api, Advapi32Case::WindowsKeyValuesAndOrder)),
     }
 }
 
-impl Node {
-    /// 名前の値の添字 (大文字と小文字を区別しない)。
-    ///
-    /// # 契約
-    /// - 拒む: 一致する値が無ければ `None`
-    /// - 後: 一致する値の添字
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, &str) -> Option<usize>)]
-    fn value_index(&self, name: &str) -> Option<usize> {
-        let wanted = folded(name);
-        self.values.iter().position(|value| folded(&value.name) == wanted)
-    }
-
-    /// 名前の値 (大文字と小文字を区別しない)。
-    ///
-    /// # 契約
-    /// - 拒む: 一致する値が無ければ `None`
-    /// - 後: 一致する値
-    fn named(&self, name: &str) -> Option<&Value> {
-        self.value_index(name).and_then(|index| self.values.get(index))
-    }
-}
-
-/// 値を扱えるキー (書き換えられる形)。
+/// 確かめたキー `id` (書き換えられる形)。
 ///
 /// # 契約
-/// - 拒む: [`known_key`] の拒むキーなら `End`
-/// - 後: キーを書き換えられる形で返す (自らは変えない)。キーでないハンドルは `None`
-/// - 変える: ctx
+/// - 拒む: キーが無ければ内部の不変条件の違反
+/// - 後: キーを書き換えられる形で返す (自らは変えない)
+/// - 変える: advapi
 /// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, u32) -> Result<Option<&mut Node>, End>)]
-fn known_node_mut<'a>(ctx: &'a mut Ctx<'_, '_, Advapi32>, api: &'static str, key: u32) -> Result<Option<&'a mut Node>, End> {
-    let Some(id) = known_key(ctx, api, key)? else { return Ok(None) };
-    ctx.dll_mut().registry.node_mut(id).map(Some).ok_or(state("レジストリのキー"))
+#[flux_rs::spec(fn(&mut Advapi32, KeyId) -> Result<&mut Node, End>)]
+fn found_node(advapi: &mut Advapi32, id: KeyId) -> Result<&mut Node, End> {
+    advapi.registry.node_mut(id).ok_or(state("レジストリのキー"))
 }
 
 /// キーを開いたハンドルを作り、`*result` に書く。
@@ -406,8 +262,8 @@ fn open_named(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, from: KeyId, n
 }
 
 /// # 契約
-/// - 拒む: 0 でない options、WOW64 の見え方を選ぶ access、空の名前で予め決まったキーを開く、[`resolve`]・[`walk`] の拒む名前なら `End`
-/// - 後: 名前の先のキーを開いて `*result` にハンドルを書き 0 (終わりの `\` と続いた `\\` は飛ばす)。無ければ `*result` を NULL にして ERROR_FILE_NOT_FOUND、キーでないハンドルは ERROR_INVALID_HANDLE、先頭が `\` の名前は `*result` を NULL にして ERROR_BAD_PATHNAME @test(sake::guests registry::the_default_host_matches_windows) @test(sake::guests regslash::the_default_host_matches_windows)
+/// - 拒む: 0 でない options、[`view_of`] の拒む WOW64 の見え方、空の名前で予め決まったキーを開く、[`resolve`]・[`walk`] の拒む名前なら `End`
+/// - 後: 名前の先のキーを開いて `*result` にハンドルを書き 0 (終わりの `\` と続いた `\\` は飛ばす)。無ければ `*result` を NULL にして ERROR_FILE_NOT_FOUND、キーでないハンドルは ERROR_INVALID_HANDLE、先頭が `\` の名前は `*result` を NULL にして ERROR_BAD_PATHNAME、KEY_WOW64_64KEY と KEY_WOW64_32KEY の両方は `*result` を NULL にして ERROR_INVALID_PARAMETER @test(sake::guests wincurver::the_default_host_matches_windows) @test(sake::guests registry::the_default_host_matches_windows) @test(sake::guests regslash::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ハンドルを作った後で書けずに止まる
 ///
@@ -418,9 +274,7 @@ fn reg_open_key_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name, options, acces
     if options != 0 {
         return Err(unsupported(API, Advapi32Case::NonzeroOptions));
     }
-    if access & 0x300 != 0 {
-        return Err(unsupported(API, Advapi32Case::Wow64KeyView));
-    }
+    let Some(view) = view_of(key, access) else { return Err(unsupported(API, Advapi32Case::Wow64KeyView)) };
     let name = read_name(ctx, API, name)?;
     if name.is_empty() && key >= PREDEFINED_FIRST {
         return Err(unsupported(API, Advapi32Case::PredefinedKeyEmptyName));
@@ -435,6 +289,15 @@ fn reg_open_key_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name, options, acces
         put(ctx, API, result, 0)?;
         return Ok(Reply::Return(BAD_PATHNAME));
     }
+    let from = match view {
+        View::Own => from,
+        View::Machine64 => MACHINE_ROOT_64,
+        // 両方の印は受け取り先を NULL にして ERROR_INVALID_PARAMETER (最後のエラーは変えない。guest/wincurver.golden)。
+        View::Both => {
+            put(ctx, API, result, 0)?;
+            return Ok(Reply::Return(INVALID_PARAMETER));
+        }
+    };
     open_named(ctx, API, from, &name, result)
 }
 
@@ -508,7 +371,7 @@ fn reg_create_key_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name, reserved, cl
     if security != 0 {
         return Err(unsupported(API, Advapi32Case::SecurityAttributes));
     }
-    if access & 0x300 != 0 {
+    if access & (KEY_WOW64_64KEY | KEY_WOW64_32KEY) != 0 {
         return Err(unsupported(API, Advapi32Case::Wow64KeyView));
     }
     let name = read_name(ctx, API, name)?;
@@ -544,27 +407,8 @@ fn reg_close_key(ctx: &mut Ctx<'_, '_, Advapi32>, (key,): (u32,)) -> Result<Repl
             ctx.parts().1.handles.remove(Handle(key));
             Ok(Reply::Return(SUCCESS))
         }
-        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Section(..) | Object::Change(_) | Object::Snapshot(_)) | None => Ok(Reply::Return(INVALID_HANDLE)),
+        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_)) | None => Ok(Reply::Return(INVALID_HANDLE)),
     }
-}
-
-/// REG_SZ の値を A 版で読むときの ANSI のバイト (0 で終わっていなければ 0 を足す)。
-///
-/// # 契約
-/// - 拒む: ASCII でない文字があれば `End`
-/// - 後: 各単位を 1 バイトにした列 (終わりが 0 でなければ 0 を足す)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&str, &[u16]) -> Result<Vec<u8>, End>)]
-fn ansi_of(api: &'static str, units: &[u16]) -> Result<Vec<u8>, End> {
-    let mut bytes = Vec::with_capacity(units.len().saturating_add(1));
-    for unit in units {
-        bytes.push(u8::try_from(*unit).ok().filter(u8::is_ascii).ok_or(unsupported(api, Advapi32Case::NonAsciiStringValue))?);
-    }
-    if bytes.last() != Some(&0) {
-        bytes.push(0);
-    }
-    Ok(bytes)
 }
 
 /// 長さをゲストの 32 ビットにする。
@@ -579,37 +423,9 @@ fn len32(len: usize) -> Result<u32, End> {
     u32::try_from(len).map_err(|_| state("値の長さ"))
 }
 
-/// A 版で読む値。
-struct Answer {
-    /// 値の種類 (REG_*)。
-    kind: u32,
-    /// A 版の中身 (REG_SZ は 0 で終わる ANSI)。
-    bytes: Vec<u8>,
-    /// REG_SZ なら 0 で終わらせた UTF-16 のバイト。
-    wide: Option<Vec<u8>>,
-}
-
-/// A 版で読む値の種類と中身。
-///
 /// # 契約
-/// - 拒む: ASCII でない文字列の値なら `End`
-/// - 後: 種類、A 版の中身、REG_SZ なら 0 で終わらせた UTF-16 のバイト
-fn answer_of(api: &'static str, data: &Data) -> Result<Answer, End> {
-    match data {
-        Data::Text(units) => {
-            let mut wide: Vec<u8> = crate::guest::le_bytes(units);
-            if units.last() != Some(&0) {
-                wide.extend([0, 0]);
-            }
-            Ok(Answer { kind: REG_SZ, bytes: ansi_of(api, units)?, wide: Some(wide) })
-        }
-        Data::Bytes(code, bytes) => Ok(Answer { kind: *code, bytes: bytes.clone(), wide: None }),
-    }
-}
-
-/// # 契約
-/// - 拒む: reserved、大きさの無い受け取り先、[`known_key`] の拒むキー、ASCII でない文字列の値、読めない・書けない引数なら `End`
-/// - 後: 無い値は `*type` を 0 にして ERROR_FILE_NOT_FOUND。ある値は `*type` を書き、受け取り先が NULL なら `*size` に大きさを書いて 0。大きさが足りなければ `*size` に大きさを書いて ERROR_MORE_DATA。足りれば中身 (REG_SZ は ANSI、入れ物が 0 で終わらせた UTF-16 以上ならその後ろに UTF-16 の残り) を書き `*size` に大きさを書いて 0 @test(sake::guests registry::the_default_host_matches_windows)
+/// - 拒む: reserved、大きさの無い受け取り先、[`resolve`] の拒むハンドル、[`readable_key`] の拒むキーの知らない値、ASCII でない文字列の値、読めない・書けない引数なら `End`
+/// - 後: 無い値は `*type` を 0 にして (受け取り先が NULL なら `*size` も 0 にして) ERROR_FILE_NOT_FOUND。ある値は `*type` を書き、受け取り先が NULL なら `*size` に大きさを書いて 0。大きさが足りなければ `*size` に大きさを書いて ERROR_MORE_DATA。足りれば中身 (文字列は ANSI、入れ物が 0 で終わらせた UTF-16 以上ならその後ろに UTF-16 の残り) を書き `*size` に大きさを書いて 0 @test(sake::guests registry::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -624,26 +440,34 @@ fn reg_query_value_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name, reserved, k
         return Err(unsupported(API, Advapi32Case::SizelessOut));
     }
     let name = read_name(ctx, API, name)?;
-    let Some(id) = known_key(ctx, API, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
+    let Some(id) = resolve(ctx, API, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
     let node = ctx.dll().registry.node(id).ok_or(state("レジストリのキー"))?;
     let Some(value) = node.named(&name) else {
+        // 値の全てを知らないキーの、測っていない値は無いとは答えない。
+        if !node.absent.iter().any(|absent| absent.eq_ignore_ascii_case(&name)) {
+            readable_key(ctx, API, key)?;
+        }
         put(ctx, API, kind, 0)?;
+        if data == 0 {
+            put(ctx, API, size, 0)?;
+        }
         return Ok(Reply::Return(FILE_NOT_FOUND));
     };
     let Answer { kind: type_code, bytes: answer, wide } = answer_of(API, &value.data)?;
     put(ctx, API, kind, type_code)?;
     let needed = len32(answer.len())?;
-    if size == 0 {
-        return Ok(Reply::Return(SUCCESS));
-    }
-    if data == 0 {
-        put(ctx, API, size, needed)?;
-        return Ok(Reply::Return(SUCCESS));
-    }
-    let capacity = read_arg(ctx, API, size)?;
-    if capacity < needed {
-        put(ctx, API, size, needed)?;
-        return Ok(Reply::Return(MORE_DATA));
+    let capacity = if data == 0 { 0 } else { read_arg(ctx, API, size)? };
+    match delivery(size, data, capacity, needed) {
+        Delivery::Kind => return Ok(Reply::Return(SUCCESS)),
+        Delivery::Size => {
+            put(ctx, API, size, needed)?;
+            return Ok(Reply::Return(SUCCESS));
+        }
+        Delivery::More => {
+            put(ctx, API, size, needed)?;
+            return Ok(Reply::Return(MORE_DATA));
+        }
+        Delivery::Contents => {}
     }
     if let Some(wide) = wide.filter(|wide| len32(wide.len()).is_ok_and(|len| len <= capacity)) {
         put_bytes(ctx, API, data, &wide)?;
@@ -663,7 +487,7 @@ fn reg_query_value_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name, reserved, k
 #[flux_rs::spec(fn(&str, u32, Vec<u8>) -> Result<Data, End>)]
 fn stored_of(api: &'static str, kind: u32, bytes: Vec<u8>) -> Result<Data, End> {
     match kind {
-        REG_SZ if bytes.is_ascii() => Ok(Data::Text(bytes.iter().map(|byte| u16::from(*byte)).collect())),
+        REG_SZ if bytes.is_ascii() => Ok(Data::Text(TextKind::Plain, bytes.iter().map(|byte| u16::from(*byte)).collect())),
         REG_SZ => Err(unsupported(api, Advapi32Case::NonAsciiString)),
         REG_DWORD if bytes.len() != 4 => Err(unsupported(api, Advapi32Case::RegDwordNotFourBytes)),
         REG_DWORD | REG_BINARY => Ok(Data::Bytes(kind, bytes)),
@@ -688,7 +512,8 @@ fn reg_set_value_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name, reserved, kin
     let mut bytes = vec![0u8; usize::try_from(size).map_err(|_| state("値の長さ"))?];
     abi::read_into(ctx.process(), ctx.env(), Va::new(data), &mut bytes).or_fault()?.map_err(|_| unsupported(API, Advapi32Case::UnreadableArgs))?;
     let stored = stored_of(API, kind, bytes)?;
-    let Some(node) = known_node_mut(ctx, API, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
+    let Some(id) = known_key(ctx, API, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
+    let node = found_node(ctx.dll_mut(), id)?;
     match node.value_index(&name) {
         Some(index) => {
             if let Some(value) = node.values.get_mut(index) {
@@ -703,8 +528,8 @@ fn reg_set_value_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name, reserved, kin
 /// # 契約
 /// - 拒む: [`resolve`] の拒むハンドルなら `End`
 /// - 後: キーなら 0 (sake のレジストリはプロセスの中だけにある)、キーでないハンドルは ERROR_INVALID_HANDLE @test(sake::guests registry::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 初めて使う木を作った後で断る
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32,)) -> Result<Reply, End>)]
@@ -746,21 +571,47 @@ fn reg_enum_key_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, index, name, len, re
 }
 
 /// # 契約
-/// - 拒む: reserved、[`known_key`] の拒むキー、値のあるキー (値の並びを Windows で測っていない) なら `End`
-/// - 後: 値の無いキーは ERROR_NO_MORE_ITEMS で何も書かない (guest/regopen.golden の d3d.values_end)。キーでないハンドルは ERROR_INVALID_HANDLE @test(sake::guests regopen::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
+/// - 拒む: reserved、[`readable_key`] の拒むキー、並びを測っていない (ゲストの作った) 値のあるキー、名前か中身の入らない入れ物、ASCII でない文字列の値、読めない・書けない引数なら `End`
+/// - 後: 値が無いか番号が値の数以上なら ERROR_NO_MORE_ITEMS で何も書かない (guest/regopen.golden の d3d.values_end)。あれば名前と 0、`*len` に名前の長さ、種類、中身 (RegQueryValueExA と同じ) とその大きさを書いて 0。キーでないハンドルは ERROR_INVALID_HANDLE @test(sake::guests regopen::the_default_host_matches_windows) @test(sake::guests wincurver::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn reg_enum_value_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, _index, _name, _len, reserved, _kind, _data, _size): (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+fn reg_enum_value_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, index, name, len, reserved, kind, data, size): (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "RegEnumValueA";
     if reserved != 0 {
         return Err(unsupported(API, Advapi32Case::Reserved));
     }
-    let Some(id) = known_key(ctx, API, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
-    let values = ctx.dll().registry.node(id).ok_or(state("レジストリのキー"))?.values.len();
-    value_listing(values).map(Reply::Return).ok_or(unsupported(API, Advapi32Case::UnmeasuredValueOrder))
+    let Some(id) = readable_key(ctx, API, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
+    let node = ctx.dll().registry.node(id).ok_or(state("レジストリのキー"))?;
+    let ordered = node.known == Known::Values;
+    match value_listing(len32(node.values.len())?, index, ordered) {
+        Listing::Value => {}
+        Listing::End => return Ok(Reply::Return(NO_MORE_ITEMS)),
+        Listing::Unordered => return Err(unsupported(API, Advapi32Case::UnmeasuredValueOrder)),
+    }
+    let value = node.values.get(usize::try_from(index).map_err(|_| state("値の番号"))?).ok_or(state("値の番号"))?;
+    let Answer { kind: type_code, bytes, wide } = answer_of(API, &value.data)?;
+    let mut text = value.name.clone().into_bytes();
+    let length = len32(text.len())?;
+    text.push(0);
+    if name == 0 || len == 0 || data == 0 || size == 0 {
+        return Err(unsupported(API, Advapi32Case::EnumValueReceivers));
+    }
+    let needed = len32(wide.as_ref().map_or(bytes.len(), Vec::len))?;
+    if read_arg(ctx, API, len)? <= length || read_arg(ctx, API, size)? < needed {
+        return Err(unsupported(API, Advapi32Case::EnumValueReceivers));
+    }
+    put_bytes(ctx, API, name, &text)?;
+    put(ctx, API, len, length)?;
+    put(ctx, API, kind, type_code)?;
+    if let Some(wide) = wide {
+        put_bytes(ctx, API, data, &wide)?;
+    }
+    put_bytes(ctx, API, data, &bytes)?;
+    put(ctx, API, size, len32(bytes.len())?)?;
+    Ok(Reply::Return(SUCCESS))
 }
 
 /// # 契約
@@ -782,7 +633,7 @@ fn reg_delete_key_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name): (u32, u32)) ->
     let node = ctx.dll().registry.node(id).ok_or(state("レジストリのキー"))?;
     match node.known {
         Known::All => {}
-        Known::Names | Known::Partial => return Err(unsupported(API, Advapi32Case::WindowsKeyValuesAndOrder)),
+        Known::Values | Known::Names | Known::Partial => return Err(unsupported(API, Advapi32Case::WindowsKeyValuesAndOrder)),
     }
     if !node.children.is_empty() {
         return Ok(Reply::Return(ACCESS_DENIED));
@@ -802,7 +653,8 @@ fn reg_delete_key_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name): (u32, u32)) ->
 fn reg_delete_value_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "RegDeleteValueA";
     let name = read_name(ctx, API, name)?;
-    let Some(node) = known_node_mut(ctx, API, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
+    let Some(id) = known_key(ctx, API, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
+    let node = found_node(ctx.dll_mut(), id)?;
     let Some(index) = node.value_index(&name) else {
         return Ok(Reply::Return(FILE_NOT_FOUND));
     };

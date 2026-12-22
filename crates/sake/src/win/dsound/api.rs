@@ -7,7 +7,7 @@ use kome::{Instant, Resource};
 
 use super::stage::{Stage, ready_device};
 use super::{Buffer, Device, Kind, Object, Version};
-use super::version::{DescShape, PRIMARYBUFFER, PrimaryFlags, buffer8, desc_shape, device_answers, duplicable, primary_flags};
+use super::version::{Algorithm, DescShape, PRIMARYBUFFER, PrimaryFlags, Verdict, algorithm_of, buffer8, desc_shape, device_answers, duplicable, primary_flags, verdict};
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use super::Dsound;
@@ -28,9 +28,11 @@ pub static APIS: [Api; 3] = [
 pub(super) const DS_OK: u32 = 0;
 pub(super) const E_INVALIDARG: u32 = 0x8007_0057;
 pub(super) const E_NOINTERFACE: u32 = 0x8000_4002;
-pub(super) const CLASS_E_NOAGGREGATION: u32 = 0x8004_0110;
+pub(in crate::win) const CLASS_E_NOAGGREGATION: u32 = 0x8004_0110;
 pub(super) const DSERR_INVALIDCALL: u32 = 0x8878_0032;
 pub(super) const DSERR_ALREADYINITIALIZED: u32 = 0x8878_0082;
+/// 協調レベルが足りない (DSERR_PRIOLEVELNEEDED)。
+pub(super) const DSERR_PRIOLEVELNEEDED: u32 = 0x8878_0046;
 pub(super) const DSERR_UNINITIALIZED: u32 = 0x8878_00AA;
 pub(super) const SPEAKER_CONFIG: u32 = 0x0014_0004;
 
@@ -567,16 +569,16 @@ pub(super) fn release(ctx: &mut Ctx<'_, '_, Dsound>, (this,): (u32,)) -> Result<
 }
 
 /// # 契約
-/// - 前: 一次バッファだけがメモリを持たない
+/// - 前: 一次バッファ (作った装置 `primary` のあるもの) だけがメモリを持たない
 /// - 後: 新規作成・複製ともに、再生と通知を持たない先頭位置のバッファ
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(Version, u32, u32, (u32, u16, u16, u16), Option<(u32, u32)>) -> Buffer)]
-const fn new_buffer(version: Version, flags: u32, bytes: u32, format: (u32, u16, u16, u16), memory: Option<(u32, u32)>) -> Buffer {
+#[flux_rs::spec(fn(Version, u32, u32, (u32, u16, u16, u16), Option<u32>, Option<(u32, u32)>) -> Buffer)]
+const fn new_buffer(version: Version, flags: u32, bytes: u32, format: (u32, u16, u16, u16), primary: Option<u32>, memory: Option<(u32, u32)>) -> Buffer {
     let (rate, channels, bits, align) = format;
     Buffer {
         version,
-        primary: memory.is_none(),
+        primary,
         flags,
         bytes,
         rate,
@@ -633,22 +635,20 @@ pub(super) fn create_sound_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, desc, ou
     };
     let size = u32_at(&dread(ctx, API, desc, 4)?, 0);
     let algorithm = match desc_shape(version, size) {
-        DescShape::Short => [0; 16],
-        DescShape::WithAlgorithm => dread(ctx, API, desc.wrapping_add(0x14), 16)?.try_into().map_err(|_| state("guid3DAlgorithm の 16 バイト"))?,
+        DescShape::Short => Algorithm::Default,
+        DescShape::WithAlgorithm => algorithm_of(&dread(ctx, API, desc.wrapping_add(0x14), 16)?.try_into().map_err(|_| state("guid3DAlgorithm の 16 バイト"))?),
         DescShape::Refused => return Ok(Reply::Return(E_INVALIDARG)),
         DescShape::Unmeasured => return Err(unsupported(API, DsoundCase::BufferDescSize)),
     };
     let head = dread(ctx, API, desc, 0x14)?;
     let flags = u32_at(&head, 4);
-    if algorithm != [0; 16] {
-        if version == Version::Seven {
-            return Err(unsupported(API, DsoundCase::AlgorithmOnVersion7));
+    match verdict(version, flags & DSBCAPS_CTRL3D != 0, algorithm) {
+        Verdict::Accept => {}
+        Verdict::Unmeasured => return Err(unsupported(API, DsoundCase::UnmeasuredAlgorithm)),
+        Verdict::Invalid => {
+            dwrite(ctx, API, out, &0u32.to_le_bytes())?;
+            return Ok(Reply::Return(E_INVALIDARG));
         }
-        if flags & DSBCAPS_CTRL3D != 0 {
-            return Err(unsupported(API, DsoundCase::Ctrl3dAlgorithm));
-        }
-        dwrite(ctx, API, out, &0u32.to_le_bytes())?;
-        return Ok(Reply::Return(E_INVALIDARG));
     }
     let bytes = u32_at(&head, 8);
     let wfx = u32_at(&head, 16);
@@ -692,7 +692,7 @@ pub(super) fn create_sound_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, desc, ou
         Some((base.get(), bytes))
     };
     let capacity = if primary { PRIMARY_BYTES } else { bytes };
-    let buffer = new_buffer(version, flags, capacity, (rate, channels, bits, align), memory);
+    let buffer = new_buffer(version, flags, capacity, (rate, channels, bits, align), primary.then_some(device), memory);
     let table = if buffer8(version, primary) { &super::vtables::IDIRECTSOUNDBUFFER8 } else { &super::vtables::IDIRECTSOUNDBUFFER };
     let addr = dnew_object(ctx, table, Kind::Buffer(buffer))?;
     dwrite(ctx, API, out, &addr.to_le_bytes())?;
@@ -742,7 +742,7 @@ pub(super) fn duplicate_sound_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, buf, 
         volume: buffer.volume,
         pan: buffer.pan,
         freq: buffer.freq,
-        ..new_buffer(Version::Seven, buffer.flags, buffer.bytes, format, buffer.memory)
+        ..new_buffer(Version::Seven, buffer.flags, buffer.bytes, format, buffer.primary, buffer.memory)
     };
     let addr = dnew_object(ctx, &super::vtables::IDIRECTSOUNDBUFFER, Kind::Buffer(copied))?;
     dwrite(ctx, API, out, &addr.to_le_bytes())?;

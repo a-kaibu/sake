@@ -104,6 +104,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         self.leave(open);
         match completed {
             Ok(IoSettled::Held(outcome)) => {
+                win.enter_io(io)?;
                 if win.waiting_on(io) {
                     win.io_settled(&mut self.env(), io, outcome, data)?;
                     let open = self.enter(Frame::Kome(KomeOp::PublishIo));
