@@ -11,6 +11,7 @@ use crate::win::api::{Api, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::{Reply, state};
 use crate::guest::Va;
+use crate::win::kernel32::ctype::ansi::{Mapping, map_bytes};
 use crate::win::kernel32::sortkey::{compare_keys, sort_key};
 use std::cmp::Ordering;
 use crate::win::kernel32::codepage::{Length, read_bytes};
@@ -212,12 +213,12 @@ fn lstrcmp_with(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (first, seco
     Ok(Reply::Return(signed(order)))
 }
 
-/// `LCMapStringA(地域, 旗, 元, 元の長さ, 先, 先の大きさ)` の LCMAP_SORTKEY。
+/// `LCMapStringA(地域, 旗, 元, 元の長さ, 先, 先の大きさ)`: LCMAP_SORTKEY のキーと、大文字・小文字の写し ([`map_bytes`])。
 ///
 /// # 契約
-/// - 拒む: LOCALE_USER_DEFAULT の他の地域、LCMAP_SORTKEY・LCMAP_SORTKEY|NORM_IGNORECASE の他の旗、0 以下の先の大きさ、キーが先に収まらない、
+/// - 拒む: 写しでは [`map_bytes`] の拒むもの。キーでは LOCALE_USER_DEFAULT の他の地域、0 以下の先の大きさ、キーが先に収まらない、
 ///   読めない文字列、測っていない文字 (sortkey.rs) は `Unsupported`。先へ書けなければアクセス違反の例外
-/// - 後: キーを先へ書き、キーのバイトの数 (終わりの 00 を含む) を返す。最後のエラーは変えない @test(sake::guests sortkey::the_default_host_matches_windows)
+/// - 後: LCMAP_SORTKEY (と NORM_IGNORECASE) はキーを先へ書き、キーのバイトの数 (終わりの 00 を含む) を返す。他の旗は [`map_bytes`] の答え。最後のエラーは変えない @test(sake::guests sortkey::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 先へ書く途中で止まる
 ///
@@ -225,11 +226,11 @@ fn lstrcmp_with(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (first, seco
 #[flux_rs::sig(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, Va, u32)) -> Result<Reply, End>)]
 fn lc_map_string_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, source, source_len, target, target_len): (u32, u32, u32, u32, Va, u32)) -> Result<Reply, End> {
     const API: &str = "LCMapStringA";
+    if flags & !NORM_IGNORECASE != LCMAP_SORTKEY {
+        return map_bytes(ctx, API, Mapping { locale, flags, text: source, len: source_len, dest: target.get(), room: target_len });
+    }
     if locale != LOCALE_USER_DEFAULT {
         return Err(unsupported(API, Kernel32Case::OtherLocale));
-    }
-    if flags & !NORM_IGNORECASE != LCMAP_SORTKEY {
-        return Err(unsupported(API, Kernel32Case::OtherMapFlags));
     }
     let bytes = text_for(ctx, API, source, source_len)?;
     let key = sort_key(&bytes, flags & NORM_IGNORECASE != 0, ctx.core().code_page).ok_or(unsupported(API, Kernel32Case::UnmeasuredSortBytes))?;
