@@ -107,6 +107,9 @@ void entry(void) {
     put_hex(take_last_input());
     put("\r\n");
     ShowWindow(tree[LONE], 5);
+    put("foreground=");
+    put_hex((DWORD)SetForegroundWindow(tree[LONE]));
+    put("\r\n");
     asked("self.shown", self);
     fields = cleared();
     state("zero", fields, GetGUIThreadInfo(0, fields));

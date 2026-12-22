@@ -254,8 +254,11 @@ void entry(void) {
     win = CreateWindowExA(0, "SakeTreeClass", "", WS_POPUP, 0, 0, 200, 200, NULL, NULL, GetModuleHandleA(NULL), NULL);
     ShowWindow(win, 5);
     SetForegroundWindow(win);
-    Sleep(200);
-    drain();
+    /* 見せたウィンドウへ他のプロセスが遅れて送るメッセージが、尽きるまで待つ。 */
+    for (i = 0; i < 10; i++) {
+        Sleep(100);
+        drain();
+    }
     ValidateRect(win, NULL);
     drain();
     InvalidateRect(win, NULL, FALSE);
