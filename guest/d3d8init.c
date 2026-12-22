@@ -696,6 +696,7 @@ static void resets(void) {
     if (tex != NULL) {
         d3d_release("reset.held.release", tex);
     }
+    line("dev.refs", d3d8_count(dev));
     line("reset.again", SLOT(CALL1, dev, DEVICE8_RESET)(dev, (DWORD)words));
     line("reset.again.level", SLOT(CALL0, dev, DEVICE8_TEST_COOPERATIVE_LEVEL)(dev));
     SLOT(CALL3, dev, DEVICE8_GET_BACK_BUFFER)(dev, 0, 0, (DWORD)&back);
@@ -703,6 +704,7 @@ static void resets(void) {
     if (back != NULL) {
         d3d_release("reset.back.release", back);
     }
+    line("dev.refs", d3d8_count(dev));
     line("reset.again", SLOT(CALL1, dev, DEVICE8_RESET)(dev, (DWORD)words));
     line("reset.bad", 0);
     words[5] = 0;
@@ -728,6 +730,7 @@ static void resets(void) {
         }
         line("chain.present", SLOT(CALL4, chain, SWAPCHAIN8_PRESENT)(chain, 0, 0, 0, 0));
         d3d_release("chain.release", chain);
+        line("dev.refs", d3d8_count(dev));
     }
 }
 
@@ -823,6 +826,7 @@ void entry(void) {
         device_with(5, i, 3, 1, 0x20);
         device_with(5, i, 3, 2, 0x20);
     }
+    device_with(3, 0, 5, 1, 0x20);
     device_with(3, 3, 5, 1, 0x20);
     device_with(3, 4, 5, 1, 0x20);
     device_with(0, 0, 1, 0, 0x20);

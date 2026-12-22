@@ -75,6 +75,15 @@ static void identifier(DWORD adapter, DWORD flags) {
         put_hex((unsigned char)text[end + 1]);
         put("\r\n");
     }
+    if (hr != 0) {
+        /* 失敗したときに構造体の初めから書かれるか。 */
+        DWORD head[4];
+        head[0] = words[0];
+        head[1] = words[127];
+        head[2] = words[128];
+        head[3] = words[256];
+        d3d_words(" head", hr, head, 4);
+    }
     d3d_words(" numbers", hr, words + 257, 13);
 }
 
@@ -104,7 +113,9 @@ static void modes(void) {
     }
     line("modes", first);
     line("modes.rest", rest && (count == first || count == 2 * first));
-    line("mode.past", SLOT(CALL3, d3d, D3D8_ENUM_ADAPTER_MODES)(d3d, 0, count, (DWORD)wide));
+    d3d_fill(wide[0], 4, 0xCCCCCCCCu);
+    k = SLOT(CALL3, d3d, D3D8_ENUM_ADAPTER_MODES)(d3d, 0, count, (DWORD)wide);
+    d3d_words("mode.past", k, wide[0], 4);
 }
 
 static void types(DWORD device) {
@@ -216,7 +227,9 @@ void entry(void) {
     d3d_fill(words, 56, 0xCCCCCCCCu);
     hr = SLOT(CALL2, d3d, D3D8_GET_ADAPTER_DISPLAY_MODE)(d3d, 0, (DWORD)words);
     d3d_words("display", hr, words, 5);
-    line("display.adapter1", SLOT(CALL2, d3d, D3D8_GET_ADAPTER_DISPLAY_MODE)(d3d, 1, (DWORD)words));
+    d3d_fill(words, 56, 0xCCCCCCCCu);
+    hr = SLOT(CALL2, d3d, D3D8_GET_ADAPTER_DISPLAY_MODE)(d3d, 1, (DWORD)words);
+    d3d_words("display.adapter1", hr, words, 5);
     identifier(0, 0);
     identifier(0, 2);
     identifier(0, 1);
@@ -238,7 +251,9 @@ void entry(void) {
     line("format.adapter1", SLOT(CALL6, d3d, D3D8_CHECK_DEVICE_FORMAT)(d3d, 1, 1, D3DFMT_X8R8G8B8, 0, 3, D3DFMT_A8R8G8B8));
     line("depth.adapter1", SLOT(CALL5, d3d, D3D8_CHECK_DEPTH_STENCIL_MATCH)(d3d, 1, 1, D3DFMT_X8R8G8B8, D3DFMT_X8R8G8B8, 80));
     line("samples.adapter1", SLOT(CALL5, d3d, D3D8_CHECK_DEVICE_MULTI_SAMPLE_TYPE)(d3d, 1, 1, D3DFMT_X8R8G8B8, 1, 0));
-    line("caps.adapter1", SLOT(CALL3, d3d, D3D8_GET_DEVICE_CAPS)(d3d, 1, 1, (DWORD)words));
+    d3d_fill(words, 56, 0xCCCCCCCCu);
+    hr = SLOT(CALL3, d3d, D3D8_GET_DEVICE_CAPS)(d3d, 1, 1, (DWORD)words);
+    d3d_words("caps.adapter1", hr, words, 3);
     line("register.null", SLOT(CALL1, d3d, D3D8_REGISTER_SOFTWARE_DEVICE)(d3d, 0));
     for (i = 0; i <= 4; i++) {
         types(i);

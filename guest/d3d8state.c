@@ -511,16 +511,14 @@ static void streams(void) {
     line("dev.refs", d3d8_count(dev));
 }
 
-/* 番号 `handle` の頂点か画素のシェーダーの語を、大きさを問うてから取る。 */
+/* 番号 `handle` の頂点か画素のシェーダーの語を、大きさを問うてから取る。小さすぎる大きさと、作っていない番号では、Windows は
+ * C++ の例外を投げたままにして終わる。 */
 static void shader_words(const char *name, DWORD slot, DWORD handle) {
     DWORD words[40];
     DWORD size = UNTOUCHED;
     DWORD hr = call3(slot, handle, 0, (DWORD)&size);
     d3d_words(name, hr, &size, 1);
-    size = 4;
     d3d_fill(words, 40, UNTOUCHED);
-    hr = call3(slot, handle, (DWORD)words, (DWORD)&size);
-    d3d_words(" small", hr, &size, 1);
     size = sizeof words;
     hr = call3(slot, handle, (DWORD)words, (DWORD)&size);
     d3d_words(" size", hr, &size, 1);
@@ -553,7 +551,7 @@ static void shaders(void) {
     } made[] = {
         {"vs.plain", declaration, code, 0},
         {"vs.fixed", declaration, NULL, 0},
-        {"vs.constants", constants, code, 0},
+        {"vs.constants", constants, code10, 0},
         {"vs.software", declaration, code, 0x10},
         {"vs.usage", declaration, code, 1},
         {"vs.type", bad_type, code, 0},
@@ -587,7 +585,6 @@ static void shaders(void) {
     shader_words("vs.function", DEVICE8_GET_VERTEX_SHADER_FUNCTION, handles[0]);
     shader_words("vs.fixed.declaration", DEVICE8_GET_VERTEX_SHADER_DECLARATION, handles[1]);
     shader_words("vs.fixed.function", DEVICE8_GET_VERTEX_SHADER_FUNCTION, handles[1]);
-    shader_words("vs.fvf.declaration", DEVICE8_GET_VERTEX_SHADER_DECLARATION, 0x44);
     shader_words("vs.constants.declaration", DEVICE8_GET_VERTEX_SHADER_DECLARATION, handles[2]);
     for (i = 0; i < 3; i++) {
         line("vs.set", call1(DEVICE8_SET_VERTEX_SHADER, handles[i]));
@@ -606,7 +603,6 @@ static void shaders(void) {
         call1(DEVICE8_GET_VERTEX_SHADER, (DWORD)&value);
         d3d_words("", hr, &value, 1);
     }
-    line("vs.set.wrong", call1(DEVICE8_SET_VERTEX_SHADER, 0x12345679u));
     line("vs.set.first", call1(DEVICE8_SET_VERTEX_SHADER, handles[0]));
     line("vs.delete.current", call1(DEVICE8_DELETE_VERTEX_SHADER, handles[0]));
     value = UNTOUCHED;
@@ -615,7 +611,6 @@ static void shaders(void) {
     line("vs.delete.again", call1(DEVICE8_DELETE_VERTEX_SHADER, handles[0]));
     line("vs.delete.fvf", call1(DEVICE8_DELETE_VERTEX_SHADER, 0x44));
     line("vs.delete.zero", call1(DEVICE8_DELETE_VERTEX_SHADER, 0));
-    line("vs.set.deleted", call1(DEVICE8_SET_VERTEX_SHADER, handles[0]));
     hr = call4(DEVICE8_CREATE_VERTEX_SHADER, (DWORD)declaration, (DWORD)code, (DWORD)&value, 0);
     d3d_words("vs.reuse", hr, &value, 1);
     hr = call4(DEVICE8_CREATE_VERTEX_SHADER, (DWORD)declaration, (DWORD)code, (DWORD)&value, 0);
@@ -640,14 +635,11 @@ static void shaders(void) {
             hr = call2(DEVICE8_CREATE_PIXEL_SHADER, (DWORD)pixels[i].code, (DWORD)&ps[i]);
             d3d_words(pixels[i].name, hr, &ps[i], 1);
         }
-        line("ps.null", call2(DEVICE8_CREATE_PIXEL_SHADER, 0, (DWORD)&value));
         shader_words("ps.function", DEVICE8_GET_PIXEL_SHADER_FUNCTION, ps[0]);
         line("ps.set", call1(DEVICE8_SET_PIXEL_SHADER, ps[0]));
         value = UNTOUCHED;
         hr = call1(DEVICE8_GET_PIXEL_SHADER, (DWORD)&value);
         d3d_words("ps.current", hr, &value, 1);
-        line("ps.set.wrong", call1(DEVICE8_SET_PIXEL_SHADER, 0x12345678u));
-        line("ps.set.vertex", call1(DEVICE8_SET_PIXEL_SHADER, handles[1]));
         line("ps.delete.current", call1(DEVICE8_DELETE_PIXEL_SHADER, ps[0]));
         value = UNTOUCHED;
         hr = call1(DEVICE8_GET_PIXEL_SHADER, (DWORD)&value);

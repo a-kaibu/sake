@@ -25,7 +25,7 @@ GUARD(CALL8, 36)
 static void (*guard_back)(void);
 static LONG WINAPI guard_handler(DWORD **pointers) {
     DWORD *context = pointers[1];
-    if ((pointers[0][0] != 0xC0000005u && pointers[0][0] != 0xE06D7363u) || guard_back == NULL || (context[0xB8 / 4] >> 20) == 4) {
+    if (pointers[0][0] != 0xC0000005u || guard_back == NULL || (context[0xB8 / 4] >> 20) == 4) {
         return 0;
     }
     guard_code = pointers[0][0];
