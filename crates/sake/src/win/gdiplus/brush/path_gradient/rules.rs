@@ -3,7 +3,7 @@
 use crate::win::gdiplus::brush::blend::Blend;
 use crate::win::gdiplus::matrix::Matrix;
 use crate::win::gdiplus::objects::Point;
-use crate::win::gdiplus::real::Real;
+use crate::win::real::Real;
 
 /// 道のグラデーションの筆。
 #[derive(Clone, Debug, PartialEq, Eq)]

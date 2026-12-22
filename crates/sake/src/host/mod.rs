@@ -13,7 +13,7 @@ pub use self::input::{Button, Ime, Input, InputEvent, Pending, Scan, Vk};
 
 use std::borrow::Cow;
 
-use kome::{HostError, Instant, InstanceId, IoId, IoOutcome};
+use kome::{Duration, HostError, Instant, InstanceId, IoId, IoOutcome};
 
 use crate::text::{CodePoint, Wtf8};
 use crate::win::drawing::Drawing;
@@ -710,6 +710,18 @@ pub enum Sound {
         at: Instant,
         /// PCM のバイト。
         bytes: Vec<u8>,
+    },
+    /// MIDI の音楽を鳴らし始めた。音の合成とテンポどおりの進みはホストの仕事で、ホストは [`Sound::Close`] が来るか
+    /// 終わりに着くまで鳴らす。
+    Music {
+        /// 流れ。
+        stream: SoundStream,
+        /// 鳴らし始めた時刻 (仮想の時計)。
+        at: Instant,
+        /// 鳴らし始める所 (音楽の時刻)。
+        from: Duration,
+        /// 標準 MIDI ファイル (SMF、RMID の RIFF を含む) の全体。
+        file: Vec<u8>,
     },
     /// 流れを閉じた。
     Close {

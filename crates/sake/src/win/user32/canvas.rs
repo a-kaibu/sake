@@ -79,6 +79,19 @@ impl Canvas {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Drawn(bool);
 
+impl Drawn {
+    /// 前にホストへ見せてから描いたか。
+    ///
+    /// # 契約
+    /// - 後: 描いて、まだ見せていなければ真 @test(a_child_draws_on_the_surface_the_host_sees)
+    ///
+    /// 篩型で絞らない: 整数を受け取らない
+    #[flux_rs::spec(fn(Self) -> bool)]
+    pub(super) const fn unshown(self) -> bool {
+        self.0
+    }
+}
+
 impl User {
     /// ウィンドウ `hwnd` のクライアントの画素を `read` に見せる。まだ描いていなければ短いか空。
     ///

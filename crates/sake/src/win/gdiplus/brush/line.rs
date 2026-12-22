@@ -21,7 +21,7 @@ use crate::win::gdiplus::brush::kind::{change_kind, tell_kind};
 use crate::win::gdiplus::brush::turning::{Turning, give_turn, multiply_turn, set_turn, straighten_brush, turn_brush};
 use crate::win::gdiplus::matrix::Matrix;
 use crate::win::gdiplus::objects::{self, Point, whole};
-use crate::win::gdiplus::real::Real;
+use crate::win::real::Real;
 use crate::win::gdiplus::status::Status;
 
 pub(in crate::win) use self::rules::Line;
