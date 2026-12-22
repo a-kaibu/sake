@@ -1,0 +1,283 @@
+//! CPU の状態: 汎用レジスタ、SP、PC、条件フラグ、スレッドの基底、排他の印。
+
+use crate::bits::{low32, wide};
+
+/// 汎用レジスタの演算の幅。
+#[flux_rs::reflect]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Size {
+    /// 32 ビット (W レジスタ)。書くと上の 32 ビットは 0 になる。
+    W,
+    /// 64 ビット (X レジスタ)。
+    X,
+}
+
+impl Size {
+    /// 命令の sf のビットから決める。
+    ///
+    /// # 契約
+    /// - 後: `sf` なら X、でなければ W @flux @test(sizes_cut_values_to_their_bits)
+    #[flux_rs::spec(fn(sf: bool) -> Size[if sf { Size::X } else { Size::W }])]
+    #[must_use]
+    pub const fn from_sf(sf: bool) -> Size {
+        if sf { Size::X } else { Size::W }
+    }
+
+    /// ビット数。
+    ///
+    /// # 契約
+    /// - 後: W なら 32、X なら 64 @flux @test(sizes_cut_values_to_their_bits)
+    #[flux_rs::spec(fn(Self[@s]) -> u32[if s == Size::W { 32 } else { 64 }])]
+    #[must_use]
+    pub const fn bits(self) -> u32 {
+        match self {
+            Size::W => 32,
+            Size::X => 64,
+        }
+    }
+
+    /// `value` をこの幅に切り詰める。
+    ///
+    /// # 契約
+    /// - 後: W なら下位 32 ビット、X なら `value` のまま @test(sizes_cut_values_to_their_bits) @kani(additions_stay_in_size)
+    ///
+    /// 篩型で絞らない: 値はビットの並びで、切り詰めの関係は篩型に載らない
+    #[flux_rs::spec(fn(Self, u64) -> u64)]
+    #[must_use]
+    pub const fn cut(self, value: u64) -> u64 {
+        match self {
+            Size::W => wide(low32(value)),
+            Size::X => value,
+        }
+    }
+
+    /// 最上位のビット。
+    ///
+    /// # 契約
+    /// - 後: この幅の最上位のビットだけが 1 の値 @test(sizes_cut_values_to_their_bits)
+    ///
+    /// 篩型で絞らない: ビットの印で、大きさとしては使わない
+    #[flux_rs::spec(fn(Self) -> u64)]
+    #[must_use]
+    pub const fn sign(self) -> u64 {
+        match self {
+            Size::W => 1 << 31,
+            Size::X => 1 << 63,
+        }
+    }
+}
+
+/// X0 から X30 の番号 (0 から 30。範囲は篩型の不変条件が守る)。
+#[flux_rs::refined_by(n: int)]
+#[flux_rs::invariant(0 <= n && n <= 30)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Index(#[flux_rs::field(u8[n])] u8);
+
+impl Index {
+    /// 関数の戻り先のレジスタ (LR)。
+    pub const LR: Index = Index(30);
+
+    /// 番号 `n` のレジスタ。31 以上は `None` (31 は命令ごとに SP か 0 を指す)。
+    ///
+    /// # 契約
+    /// - 拒む: 31 以上なら `None` @flux
+    /// - 後: 番号 `n` @flux @test(registers_read_back_what_was_written)
+    #[flux_rs::sig(fn(n: u8) -> Option<Index[n]>)]
+    #[must_use]
+    pub const fn new(n: u8) -> Option<Index> {
+        if n <= 30 { Some(Index(n)) } else { None }
+    }
+
+    /// 番号。
+    ///
+    /// # 契約
+    /// - 後: 番号 (0 から 30) @flux @test(registers_read_back_what_was_written)
+    #[flux_rs::sig(fn(Index[@n]) -> usize[n])]
+    #[must_use]
+    pub const fn get(self) -> usize {
+        // u8 から usize への広げ方。const fn では From が呼べないので、バイト列から組む。
+        let mut bytes = [0; size_of::<usize>()];
+        bytes[0] = self.0;
+        usize::from_le_bytes(bytes)
+    }
+}
+
+/// 命令が指す汎用レジスタ。番号 31 が SP か 0 のどちらを指すかは命令ごとに決まるので、解読器が一度だけ決める。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Gpr {
+    /// X0 から X30。
+    X(Index),
+    /// スタックポインタ。
+    Sp,
+    /// 読むと 0、書いても捨てるレジスタ (XZR・WZR)。
+    Zero,
+}
+
+/// 条件フラグ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Nzcv {
+    /// 負。
+    pub n: bool,
+    /// ゼロ。
+    pub z: bool,
+    /// 桁上がり (引き算では、借りが無いとき 1)。
+    pub c: bool,
+    /// 符号つきの桁あふれ。
+    pub v: bool,
+}
+
+impl Nzcv {
+    /// 全て 0。
+    pub const CLEAR: Nzcv = Nzcv { n: false, z: false, c: false, v: false };
+
+    /// 命令の中の 4 ビット (N が 8、Z が 4、C が 2、V が 1) から作る。
+    ///
+    /// # 契約
+    /// - 後: `bits` の下位 4 ビットのフラグ @test(flags_round_trip_through_the_system_register)
+    ///
+    /// 篩型で絞らない: ビットの組はどの値も受け取り、下位 4 ビットだけを読む
+    #[flux_rs::spec(fn(u32) -> Nzcv)]
+    #[must_use]
+    pub const fn from_bits(bits: u32) -> Nzcv {
+        Nzcv { n: bits & 8 != 0, z: bits & 4 != 0, c: bits & 2 != 0, v: bits & 1 != 0 }
+    }
+
+    /// システムレジスタ NZCV の値 (N がビット 31、V がビット 28、他は 0)。
+    ///
+    /// # 契約
+    /// - 後: NZCV の値 @test(flags_round_trip_through_the_system_register)
+    ///
+    /// 篩型で絞らない: ビットの組で、大きさとしては使わない
+    #[flux_rs::spec(fn(Self) -> u64)]
+    #[must_use]
+    pub const fn register(self) -> u64 {
+        (if self.n { 1 << 31 } else { 0 })
+            | (if self.z { 1 << 30 } else { 0 })
+            | (if self.c { 1 << 29 } else { 0 })
+            | (if self.v { 1 << 28 } else { 0 })
+    }
+
+    /// システムレジスタ NZCV へ `value` を書いた後のフラグ。
+    ///
+    /// # 契約
+    /// - 後: `value` のビット 31 から 28 のフラグ (他のビットは読まない) @test(flags_round_trip_through_the_system_register)
+    ///
+    /// 篩型で絞らない: レジスタへ書く値はどの 64 ビットも受け取る
+    #[flux_rs::spec(fn(u64) -> Nzcv)]
+    #[must_use]
+    pub const fn from_register(value: u64) -> Nzcv {
+        Nzcv::from_bits(low32(value) >> 28)
+    }
+}
+
+/// 一つのスレッドの CPU の状態 (EL0 から見えるもの)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Cpu {
+    x: [u64; 31],
+    /// スタックポインタ。
+    pub sp: u64,
+    /// 次に実行する命令の番地。
+    pub pc: u64,
+    /// 条件フラグ。
+    pub nzcv: Nzcv,
+    /// `TPIDR_EL0`: 利用者のコードが読み書きするスレッドの基底。
+    pub tpidr: u64,
+    /// `TPIDRRO_EL0`: OS だけが書くスレッドの基底。
+    pub tpidrro: u64,
+}
+
+impl Cpu {
+    /// 全てのレジスタが 0 で、`pc` から始まる状態。
+    ///
+    /// # 契約
+    /// - 後: レジスタ・SP・フラグ・スレッドの基底が 0 で、PC が `pc` @test(registers_read_back_what_was_written)
+    ///
+    /// 篩型で絞らない: どの 64 ビットの番地からでも始めうる
+    #[flux_rs::spec(fn(u64) -> Cpu)]
+    #[must_use]
+    pub const fn new(pc: u64) -> Cpu {
+        Cpu { x: [0; 31], sp: 0, pc, nzcv: Nzcv::CLEAR, tpidr: 0, tpidrro: 0 }
+    }
+
+    /// レジスタ `reg` の 64 ビットの値。
+    ///
+    /// # 契約
+    /// - 後: X レジスタか SP の値。Zero なら 0 @test(registers_read_back_what_was_written)
+    ///
+    /// 篩型で絞らない: レジスタにはどの値も入りうる
+    #[flux_rs::spec(fn(&Self, Gpr) -> u64)]
+    #[must_use]
+    pub fn get(&self, reg: Gpr) -> u64 {
+        match reg {
+            Gpr::X(index) => self.x.get(index.get()).copied().unwrap_or(0),
+            Gpr::Sp => self.sp,
+            Gpr::Zero => 0,
+        }
+    }
+
+    /// レジスタ `reg` へ、幅 `size` に切り詰めた `value` を書く (W なら上の 32 ビットは 0 になる)。
+    ///
+    /// # 契約
+    /// - 後: `reg` の値が切り詰めた `value` (Zero なら何も変わらない) @test(registers_read_back_what_was_written)
+    /// - 変える: self.x, self.sp
+    ///
+    /// 篩型で絞らない: レジスタにはどの値も入りうる
+    #[flux_rs::spec(fn(&mut Self, Gpr, Size, u64))]
+    pub fn set(&mut self, reg: Gpr, size: Size, value: u64) {
+        let value = size.cut(value);
+        match reg {
+            Gpr::X(index) => {
+                if let Some(slot) = self.x.get_mut(index.get()) {
+                    *slot = value;
+                }
+            }
+            Gpr::Sp => self.sp = value,
+            Gpr::Zero => {}
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sizes_cut_values_to_their_bits() {
+        assert_eq!((Size::from_sf(false), Size::from_sf(true)), (Size::W, Size::X));
+        assert_eq!((Size::W.bits(), Size::X.bits()), (32, 64));
+        assert_eq!(Size::W.cut(u64::MAX), 0xFFFF_FFFF);
+        assert_eq!(Size::X.cut(u64::MAX), u64::MAX);
+        assert_eq!((Size::W.sign(), Size::X.sign()), (0x8000_0000, 0x8000_0000_0000_0000));
+    }
+
+    #[test]
+    fn registers_read_back_what_was_written() {
+        let mut cpu = Cpu::new(0x1000);
+        assert_eq!((cpu.pc, cpu.sp, cpu.nzcv), (0x1000, 0, Nzcv::CLEAR));
+        for n in 0..=30u8 {
+            let index = Index::new(n).unwrap();
+            assert_eq!(index.get(), usize::from(n));
+            cpu.set(Gpr::X(index), Size::X, u64::MAX - u64::from(n));
+        }
+        assert_eq!(Index::new(31), None);
+        assert_eq!(Index::LR, Index::new(30).unwrap());
+        cpu.set(Gpr::Zero, Size::X, 5);
+        cpu.set(Gpr::Sp, Size::X, 0x7000);
+        for n in 0..=30u8 {
+            assert_eq!(cpu.get(Gpr::X(Index::new(n).unwrap())), u64::MAX - u64::from(n));
+        }
+        assert_eq!((cpu.get(Gpr::Zero), cpu.get(Gpr::Sp)), (0, 0x7000));
+        // W の書き込みは上の 32 ビットを 0 にする。
+        cpu.set(Gpr::X(Index::LR), Size::W, 0xFFFF_FFFF_0000_0001);
+        assert_eq!(cpu.get(Gpr::X(Index::LR)), 1);
+    }
+
+    #[test]
+    fn flags_round_trip_through_the_system_register() {
+        for bits in 0..16 {
+            let flags = Nzcv::from_bits(bits);
+            assert_eq!(flags.register(), u64::from(bits) << 28);
+            assert_eq!(Nzcv::from_register(flags.register() | 0xFFFF_FFFF_0FFF_FFFF), flags);
+        }
+    }
+}

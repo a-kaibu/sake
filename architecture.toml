@@ -21,6 +21,16 @@
 #
 # 新しい crate は、ここへ足してから作る。
 
+[component.sake-arm64]
+about = "Arm64 (AArch64、EL0) の命令の意味と参照実行器。OS・ホスト・kome を知らない"
+dependencies = ["flux-rs"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-cpu]
 about = "x86-32 の命令の意味と参照実行器。OS・ホスト・kome を知らない"
 dependencies = ["flux-rs"]
