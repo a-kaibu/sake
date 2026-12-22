@@ -4,13 +4,13 @@ use sake_cpu::f80::Exceptions;
 use sake_cpu::ieee::{IntWidth, Size};
 use sake_cpu::sse::lanes::{lane, lanewise, move_mask, shift_bytes, width as scalar, with_lane};
 use sake_cpu::sse::{Mxcsr, ReservedMxcsr};
-use sake_isa::{Addr64, Bus};
+use sake_isa::{Access, Addr64, Bus};
 
 use crate::inst::sse::{Binary, Half, Lane, Sse, Way, Xmm};
 use crate::inst::{MemRef, Place, Trap};
 use crate::state::{Reg, Width, XmmReg};
 
-use super::{Ctx, Done, Exit, Segment, Store, address_of, linear, reach};
+use super::{Ctx, Done, Exit, Segment, Store, address_of, linear, reach, touch};
 
 /// 隠していない SSE の例外 `raised` の #XM。
 ///
@@ -195,7 +195,8 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
         }
     }
 
-    /// MASKMOVDQU。Intel の CPU は、印によらず 16 バイト全ての番地と書けることを、上の 8 バイト、下の 8 バイトの順に調べる。
+    /// MASKMOVDQU。Intel の CPU は、印によらず 16 バイト全ての番地と書けることを、上の 8 バイト、下の 8 バイトの順に、
+    /// その中ではページごとに調べる。
     ///
     /// # 契約
     /// - 拒む: 番地が正準でなければ `Trap(Protection)`、16 バイトのどれかに書けなければ書き込みの `Fault`
@@ -207,8 +208,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
         let mut half = |from: u64| {
             let addr = reach(from, 8, Segment::Data)?;
             let mut bytes = [0; 8];
-            self.bus.load(addr, &mut bytes).map_err(|fault| Exit::Fault(fault.of_update()))?;
-            self.bus.store(addr, &bytes).map_err(Exit::Fault)?;
+            touch(self.bus, addr, &mut bytes, Access::Write)?;
             Ok((addr, u128::from(u64::from_le_bytes(bytes))))
         };
         let (_, high) = half(start.wrapping_add(8))?;

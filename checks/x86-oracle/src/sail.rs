@@ -8,7 +8,7 @@ use std::io::{Read as _, Write as _};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::ptr::NonNull;
 
-use crate::traced::{MAPS, State, Stop};
+use crate::traced::{MAPS, State, Stop, X87State};
 
 /// 模型が従う仕様書の作り手。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,7 +28,7 @@ const LEN: usize = {
 };
 
 /// 記録の 64 ビットの欄の数 (driver.cpp の `Record`)。
-const WORDS: usize = 16 + 4 + 32 + 3;
+const WORDS: usize = 16 + 4 + 32 + 3 + 5 + 16;
 
 /// 命令を待っている模型のプロセス。
 pub struct Sail {
@@ -92,6 +92,14 @@ impl Sail {
             *pair = [value as u64, (value >> 64) as u64];
         }
         words[52] = u64::from(state.mxcsr);
+        let X87State { control, status, tags, opcode, ip, data, stack } = state.x87;
+        words[55..60].copy_from_slice(&[u64::from(control), u64::from(status), u64::from(tags) | u64::from(opcode) << 32, ip, data]);
+        for (pair, value) in words[60..].as_chunks_mut::<2>().0.iter_mut().zip(stack) {
+            let mut slot = [0; 16];
+            slot[..10].copy_from_slice(&value);
+            let value = u128::from_le_bytes(slot);
+            *pair = [value as u64, (value >> 64) as u64];
+        }
         self.input.write_all(words.map(u64::to_le_bytes).as_flattened()).expect("模型が終わった");
 
         let mut bytes = [0u8; WORDS * 8];
@@ -105,6 +113,12 @@ impl Sail {
             *value = u128::from(pair[1]) << 64 | u128::from(pair[0]);
         }
         state.mxcsr = words[52] as u32;
+        let mut stack = [[0; 10]; 8];
+        for (pair, value) in words[60..].as_chunks::<2>().0.iter().zip(&mut stack) {
+            value.copy_from_slice(&pair.map(u64::to_le_bytes).as_flattened()[..10]);
+        }
+        state.x87 =
+            X87State { control: words[55] as u16, status: words[56] as u16, tags: words[57] as u8, opcode: (words[57] >> 32) as u16, ip: words[58], data: words[59], stack };
         // 例外の番号 (SDM Vol.3A の表 7-1)。
         match words[53] {
             0 => Stop::Divide,
@@ -114,7 +128,7 @@ impl Sail {
             12 => Stop::Stack,
             13 => Stop::Protection,
             14 => Stop::Page(words[54]),
-            19 => Stop::Simd,
+            16 | 19 => Stop::Float,
             vector => panic!("思わぬ例外 {vector}: {state:x?}"),
         }
     }

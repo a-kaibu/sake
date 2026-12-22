@@ -45,6 +45,19 @@ impl Raised {
         self.flags |= raised.bits();
     }
 
+    /// メモリへ書く値が、丸めずに表せる非正規化数か (`denormal`) を見る。下位桁あふれは、隠していなければ不正確でなくても起きる
+    /// (Intel SDM 8.5.5)。
+    ///
+    /// # 契約
+    /// - 前: `exceptions` と `denormal` は、同じ変換の例外と、結果が 0 でない非正規化数か @caller
+    /// - 後: 下位桁あふれを隠しておらず、不正確でない非正規化数なら、下位桁あふれを足す @test(x87_unmasked_exceptions_match_the_real_cpu)
+    /// - 変える: self.flags
+    const fn exact_tiny(&mut self, exceptions: Exceptions, denormal: bool) {
+        if denormal && !exceptions.contains(Exceptions::PRECISION) && self.control & Exceptions::UNDERFLOW.bits() == 0 {
+            self.add(Exceptions::UNDERFLOW);
+        }
+    }
+
     /// ST(i) を読む。空きなら下位桁あふれで `None`。
     ///
     /// # 契約
@@ -605,12 +618,14 @@ impl<B: Bus> Ctx<'_, B> {
             Operand::Real(mem, Real::F32) => {
                 let (bits, exceptions, up) = value.to_f32_bits(rounding);
                 raised.add(without_denormal(exceptions));
+                raised.exact_tiny(exceptions, bits & 0x7FFF_FFFF != 0 && bits & 0x7F80_0000 == 0);
                 raised.c1 = Some(up && raised.flags & STACK_FAULT == 0);
                 Some(Store::bytes(at(mem), &bits.to_le_bytes()))
             }
             Operand::Real(mem, Real::F64) => {
                 let (bits, exceptions, up) = value.to_f64_bits(rounding);
                 raised.add(without_denormal(exceptions));
+                raised.exact_tiny(exceptions, bits << 1 != 0 && bits & 0x7FF0_0000_0000_0000 == 0);
                 raised.c1 = Some(up && raised.flags & STACK_FAULT == 0);
                 Some(Store::bytes(at(mem), &bits.to_le_bytes()))
             }

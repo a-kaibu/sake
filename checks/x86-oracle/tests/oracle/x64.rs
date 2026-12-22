@@ -13,7 +13,7 @@ fn the_child_does_not_inherit_low_pages() {
     let mut traced = Traced::new();
     // mov [rax], al
     traced.page(0)[..2].copy_from_slice(&[0x88, 0x00]);
-    let mut state = State { regs: [0; 16], rip: CODE.at, flags: 0x202, fs_base: 0, gs_base: 0, xmm: [0; 16], mxcsr: 0x1F80 };
+    let mut state = State { regs: [0; 16], rip: CODE.at, flags: 0x202, mxcsr: 0x1F80, ..State::default() };
     state.regs[0] = page as u64;
     let stop = traced.step(&mut state);
     // SAFETY: 上で作った自分の頁で、誰も使っていない。
@@ -29,7 +29,7 @@ fn the_child_knows_its_own_memory() {
     // mov al, [rax]
     traced.page(0)[..2].copy_from_slice(&[0x8A, 0x00]);
     for (at, own) in [(&raw const on_stack as u64, true), (Traced::new as fn() -> Traced as usize as u64, true), (0x1234_5678, false), (0x1000_0000_0000, false)] {
-        let mut state = State { regs: [at; 16], rip: CODE.at, flags: 0x202, fs_base: 0, gs_base: 0, xmm: [0; 16], mxcsr: 0x1F80 };
+        let mut state = State { regs: [at; 16], rip: CODE.at, flags: 0x202, mxcsr: 0x1F80, ..State::default() };
         assert_eq!(traced.owns(at), own, "{at:#x}");
         assert_eq!(traced.step(&mut state), if own { Stop::Done } else { Stop::Page(at) }, "{at:#x}");
     }
@@ -43,7 +43,7 @@ fn the_child_knows_how_wide_addresses_are() {
     // mov al, [rax]
     traced.page(0)[..2].copy_from_slice(&[0x8A, 0x00]);
     for (at, stop) in [(0x8000_0000_0000, if wide { Stop::Page(0x8000_0000_0000) } else { Stop::Protection }), (1 << 56, Stop::Protection)] {
-        let mut state = State { regs: [at; 16], rip: CODE.at, flags: 0x202, fs_base: 0, gs_base: 0, xmm: [0; 16], mxcsr: 0x1F80 };
+        let mut state = State { regs: [at; 16], rip: CODE.at, flags: 0x202, mxcsr: 0x1F80, ..State::default() };
         assert_eq!(traced.step(&mut state), stop, "{at:#x}");
     }
 }

@@ -10,7 +10,7 @@ use sake_cpu::sse::Mxcsr;
 use sake_isa::{Access, Addr64, Bus, Cause, Gate, MemFault};
 use sake_x64::exec::{Exit, Ran, completed, run, step};
 use sake_x64::inst::Trap;
-use sake_x64::{Cpu, Reg, XmmReg};
+use sake_x64::{Cpu, High, Reg, XmmReg};
 
 /// 4 GiB より上に、読み書きできる 0x2000 バイトと、読み出しだけできる 0x1000 バイトがある。
 struct Ram {
@@ -143,6 +143,31 @@ fn an_unmasked_simd_exception_only_raises_its_flag() {
     assert_eq!((cpu, completed(exit)), (want, 0));
     assert!(step(&mut masked, &mut Ram::new(&code)).is_ok());
     assert_eq!((masked.xmm(dst), masked.xmm(src), masked.mxcsr), (u128::from(f64::INFINITY.to_bits()), 0, Mxcsr::from_bits(0x1F84)));
+}
+
+/// x87 の例外は、次の待つ命令で #MF になる。FIP と FDP は 64 ビットの番地で残り、環境の 32 ビットの形はその下の半分だけを書く。
+#[test]
+fn an_unmasked_x87_exception_waits_with_wide_pointers() {
+    // fldcw [rax]; fld1; fdiv dword [rax + 4] (1 / 0); fwait; fnstenv [rax + 8]
+    let mut ram = Ram::new(&[0xD9, 0x28, 0xD9, 0xE8, 0xD8, 0x70, 0x04, 0x9B, 0xD9, 0x70, 0x08]);
+    ram.bytes[0x800..0x802].copy_from_slice(&[0x7B, 0x03]);
+    let data = BASE + 0x800;
+    let mut cpu = fresh();
+    cpu.set_reg(Reg::Rax, data);
+    for _ in 0..3 {
+        step(&mut cpu, &mut ram).unwrap();
+    }
+    let half = |value: u64| u32::try_from(value >> 32).unwrap();
+    assert!(cpu.fpu.pending());
+    assert_eq!(cpu.fpu_high, High { ip: half(BASE), data: half(data) });
+    assert_eq!((u64::from(cpu.fpu.last_ip), u64::from(cpu.fpu.last_data)), ((BASE + 4) & 0xFFFF_FFFF, (data + 4) & 0xFFFF_FFFF));
+    let before = cpu;
+    assert_eq!(step(&mut cpu, &mut ram), Err(Exit::Trap(Trap::FloatError(cpu.fpu.pending_error()))));
+    assert_eq!(cpu, before);
+    // 待たない FNSTENV は進む。
+    cpu.rip += 1;
+    step(&mut cpu, &mut ram).unwrap();
+    assert_eq!([ram.u64_at(data + 20), ram.u64_at(data + 28)].map(|field| field & 0xFFFF_FFFF), [before.fpu.last_ip, before.fpu.last_data].map(u64::from));
 }
 
 #[test]

@@ -1,7 +1,8 @@
-//! CPU の状態: 16 個の 64 ビットの汎用レジスタ、RIP、フラグ、FS・GS の基底、16 個の 128 ビットの XMM レジスタと MXCSR。
+//! CPU の状態: 16 個の 64 ビットの汎用レジスタ、RIP、フラグ、FS・GS の基底、16 個の 128 ビットの XMM レジスタと MXCSR、x87 の状態。
 
 use sake_cpu::Flags;
 use sake_cpu::alu::low32;
+use sake_cpu::fpu::Fpu;
 use sake_cpu::sse::Mxcsr;
 
 /// オペランドの幅。
@@ -292,19 +293,37 @@ pub struct Cpu {
     xmm: [u128; 16],
     /// SSE の制御と状態のレジスタ。
     pub mxcsr: Mxcsr,
+    /// x87 の状態 (FIP・FDP は下の 32 ビット)。
+    pub fpu: Fpu,
+    /// FIP・FDP の上の 32 ビット。
+    pub fpu_high: High,
+}
+
+/// x87 の最後の命令とオペランドの番地 (FIP・FDP) の上の 32 ビット。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct High {
+    /// FIP の上の 32 ビット。
+    pub ip: u32,
+    /// FDP の上の 32 ビット。
+    pub data: u32,
+}
+
+impl High {
+    /// FNINIT の後の値。
+    pub const ZERO: High = High { ip: 0, data: 0 };
 }
 
 impl Cpu {
     /// 全てのレジスタが 0 で、`rip` から始まる状態。
     ///
     /// # 契約
-    /// - 後: 汎用レジスタ・基底・XMM レジスタが 0、RIP が `rip`、フラグと MXCSR が初期値 @test(registers_follow_their_encoding)
+    /// - 後: 汎用レジスタ・基底・XMM レジスタが 0、RIP が `rip`、フラグと MXCSR が初期値、x87 が FNINIT の後の状態 @test(registers_follow_their_encoding)
     ///
     /// 篩型で絞らない: どの番地からでも始めうる
     #[must_use]
     #[flux_rs::spec(fn(u64) -> Cpu)]
     pub const fn new(rip: u64) -> Cpu {
-        Cpu { regs: [0; 16], rip, flags: Flags::INITIAL, fs_base: 0, gs_base: 0, xmm: [0; 16], mxcsr: Mxcsr::INIT }
+        Cpu { regs: [0; 16], rip, flags: Flags::INITIAL, fs_base: 0, gs_base: 0, xmm: [0; 16], mxcsr: Mxcsr::INIT, fpu: Fpu::INIT, fpu_high: High::ZERO }
     }
 
     /// レジスタの 64 ビットの値。

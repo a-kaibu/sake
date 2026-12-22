@@ -7,7 +7,7 @@ mod mmx;
 mod one_byte;
 pub mod sse;
 mod two_byte;
-mod x87;
+pub mod x87;
 
 use self::one_byte::one_byte;
 use self::two_byte::two_byte;

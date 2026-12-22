@@ -7,13 +7,14 @@
 //!   例外は二つで、実 CPU と同じ。CALL の分岐先が正準でないときは、戻る番地を積んでから分岐の例外になる (レジスタは変わらない)。
 //!   隠していない SSE の例外 (#XM) では、MXCSR のフラグが立つ。
 //! - 一つの命令がメモリの値を変えるのは一度だけで、他の全ての読み出しと計算の後である。
-//!   実行の本体 ([`Ctx`]) は値を変えられず、書き込みは値 ([`Store`]) として返す。
+//!   実行の本体 ([`Ctx`]) は値を変えられず、書き込みは値 ([`Store`]) として返す。x87 の命令の書き込みだけは、同じ約束を守る
+//!   sake-cpu の実行器が、本体の最後の作用として行う。
 //! - 実行量の単位は命令一つ (文字列命令では繰り返し一回)。
 //! - 正準でない番地は [`Bus`] へ渡らず、CPU の例外 ([`Trap::Protection`]・[`Trap::Stack`]) になる。
 
 use sake_cpu::Flags;
 use sake_cpu::alu::Update;
-use sake_isa::{Addr64, Bus, Gate, MemFault};
+use sake_isa::{Access, Addr64, Bus, Gate, MemFault};
 
 use crate::decode::{DecodeError, MAX_LEN, decode};
 use crate::inst::{Base, Count, Inst, MemRef, Op, Place, Seg, Target, Trap, Value};
@@ -23,6 +24,7 @@ pub mod cpuid;
 mod execute;
 mod ops;
 mod sse;
+mod x87;
 
 /// 実行器が扱わない命令に当たったときの記録。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -143,6 +145,38 @@ fn reach(addr: u64, len: u8, segment: Segment) -> Result<Addr64, Exit> {
     }))
 }
 
+/// `at` からの `bytes` のバイトを読み、`access` が書き込みなら同じ値を書いて、ページごとに順に触れられることを確かめる。
+///
+/// # 契約
+/// - 前: `at` から `bytes` の長さ (1 ページまで) が全て正準の番地にある @caller
+/// - 拒む: 触れられなければ、触れられない最初のページの `Fault`
+/// - 後: `bytes` は読んだ値。ゲストのメモリの中身は変わらない @test(random_instructions_match_the_cpu)
+/// - 変える: bus
+/// - 失敗: 変えうる bus — 前のページの分は読み終えている。Bus の実装は失敗の理由を控えてよい
+///
+/// 篩型で絞らない: 番地は全てのビットの並び
+#[flux_rs::spec(fn(&mut B, Addr64, &mut [u8], Access) -> Result<(), Exit>)]
+fn touch<B: Bus<Addr64>>(bus: &mut B, at: Addr64, bytes: &mut [u8], access: Access) -> Result<(), Exit> {
+    let start = at.get();
+    // このページに残るバイト数。
+    let [low, high, ..] = start.to_le_bytes();
+    let left = usize::from((u16::from_le_bytes([low, high]) & 0xFFF) ^ 0xFFF).saturating_add(1);
+    let len = bytes.len();
+    let (near, far) = bytes.split_at_mut(left.min(len));
+    for (at, part) in [(start, near), ((start | 0xFFF).wrapping_add(1), far)] {
+        if part.is_empty() {
+            continue;
+        }
+        let at = Addr64::new(at);
+        let write = access == Access::Write;
+        bus.load(at, part).map_err(|fault| Exit::Fault(if write { fault.of_update() } else { fault }))?;
+        if write {
+            bus.store(at, part).map_err(Exit::Fault)?;
+        }
+    }
+    Ok(())
+}
+
 /// セグメントの基底を足す前の実効アドレス。
 ///
 /// # 契約
@@ -193,11 +227,16 @@ fn linear(cpu: &Cpu, next: u64, mem: MemRef) -> u64 {
 /// 篩型で絞らない: 番地は全てのビットの並び
 #[flux_rs::spec(fn(&Cpu, u64, MemRef, u8) -> Result<Addr64, Exit>)]
 fn address_of(cpu: &Cpu, next: u64, mem: MemRef, len: u8) -> Result<Addr64, Exit> {
-    let segment = match (mem.seg, mem.base) {
+    reach(linear(cpu, next, mem), len, segment_of(mem))
+}
+
+/// # 契約
+/// - 後: FS・GS を付けずに RSP・RBP を基準にしていればスタック、でなければデータ
+const fn segment_of(mem: MemRef) -> Segment {
+    match (mem.seg, mem.base) {
         (Seg::Flat, Base::Reg(Reg::Rsp | Reg::Rbp)) => Segment::Stack,
         _ => Segment::Data,
-    };
-    reach(linear(cpu, next, mem), len, segment)
+    }
 }
 
 impl<B: Bus<Addr64>> Ctx<'_, B> {
@@ -567,7 +606,7 @@ fn reported(op: Op, exit: Exit) -> Exit {
 pub const fn completed(exit: Exit) -> u64 {
     match exit {
         Exit::Syscall | Exit::Trap(Trap::Breakpoint | Trap::Interrupt(_) | Trap::SingleStep) => 1,
-        Exit::Trap(Trap::DivideError(_) | Trap::InvalidOpcode | Trap::Privileged | Trap::TooLong | Trap::Protection | Trap::Stack | Trap::SimdError(_))
+        Exit::Trap(Trap::DivideError(_) | Trap::InvalidOpcode | Trap::Privileged | Trap::TooLong | Trap::Protection | Trap::Stack | Trap::SimdError(_) | Trap::FloatError(_))
         | Exit::Budget
         | Exit::Gate(_)
         | Exit::Fault(_)

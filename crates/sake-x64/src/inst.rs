@@ -4,6 +4,8 @@
 
 use sake_cpu::alu::{Cond, DivideError, Shift};
 use sake_cpu::f80::Exceptions;
+use sake_cpu::fpu::FloatPending;
+use sake_cpu::inst::x87::X87;
 pub use sake_cpu::inst::{Alu, Atomicity, BitOp, Count, FlagOp, LoopKind, MulDiv, Rep, Seg, StrOp, Unary};
 
 use sake_isa::{Addr64, MemFault};
@@ -116,6 +118,8 @@ pub enum Trap {
     Stack,
     /// 隠していない SSE の浮動小数点の例外 (#XM)。値は起きた例外で、MXCSR のフラグは立っている。
     SimdError(Exceptions),
+    /// 隠していない x87 の浮動小数点の例外が待っているときに、待つ命令を始めようとした (#MF)。
+    FloatError(FloatPending),
     /// INT3 (#BP)。命令は完了している。
     Breakpoint,
     /// INT n。命令は完了している。
@@ -421,6 +425,13 @@ pub enum Op {
     Nop,
     /// SSE・SSE2 の命令。
     Sse(Sse),
+    /// x87 の命令。
+    X87 {
+        /// 命令。メモリの相手は番地 0 にしてある (`X87::at_address`)。
+        op: X87,
+        /// 本当のメモリの相手。
+        mem: Option<MemRef>,
+    },
     /// 例外かソフトウェア割り込み。
     Trap(Trap),
     /// OS の呼び出し (SYSCALL)。
@@ -480,6 +491,7 @@ impl Op {
             | Op::Str { .. }
             | Op::Nop
             | Op::Sse(_)
+            | Op::X87 { .. }
             | Op::Trap(_)
             | Op::Syscall
             | Op::Cpuid

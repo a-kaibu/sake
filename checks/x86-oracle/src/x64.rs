@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 use sake_cpu::Flags;
 use sake_cpu::alu::{Shift, low32};
 use sake_cpu::inst::sse::Float;
+use sake_cpu::inst::x87::{Layout, X87};
 use sake_cpu::sse::Mxcsr;
 use sake_harness::decoder::LEGACY_PREFIXES;
 use sake_isa::{Access, Addr64, Bus, Cause, MemFault};
@@ -15,10 +16,11 @@ use sake_x64::decode::{DecodeError, decode};
 use sake_x64::exec::{Exit, step};
 use sake_x64::inst::sse::{Binary, Sse};
 use sake_x64::inst::{AddrSize, Base, Count, Inst, MemRef, Op, Place, Rep, Seg, StrOp, Target, Trap, Value};
-use sake_x64::{Cpu, Reg, Width, XmmReg, canonical};
+use sake_x64::{Cpu, High, Reg, Width, XmmReg, canonical};
 use crate::PAGE;
 use crate::sail::{Sail, Vendor};
-use crate::traced::{CODE, DATA, FROZEN, MAPS, State, Stop, Traced};
+use crate::traced::{CODE, DATA, FROZEN, MAPS, State, Stop, Traced, X87State};
+use crate::x87;
 
 /// 一つの試験で比べる命令の数。
 const CASES: u64 = 400_000;
@@ -141,9 +143,26 @@ const fn memory(op: Op) -> Option<MemRef> {
         Op::Push { src: Value::Place(place), .. } | Op::Call { target: Target::Indirect(place) } | Op::Jmp { target: Target::Indirect(place) } => place,
         Op::CmpxchgPair { mem, .. } => Place::Mem(mem),
         Op::Sse(op) => return op.memory(),
+        Op::X87 { mem, .. } => return mem,
         _ => return None,
     };
     if let Place::Mem(mem) = place { Some(mem) } else { None }
+}
+
+/// 参照実行器の x87 の状態を、FXSAVE の 64 ビットの形の欄にする。
+fn x87_state(cpu: &Cpu) -> X87State {
+    let fpu = &cpu.fpu;
+    let tags = (0..8).filter(|at| fpu.tags() >> (2 * at) & 3 != 3).fold(0, |tags, at| tags | 1 << at);
+    let wide = |high: u32, low: u32| u64::from(high) << 32 | u64::from(low);
+    X87State {
+        control: fpu.control(),
+        status: fpu.status(),
+        tags,
+        opcode: fpu.last_opcode,
+        ip: wide(cpu.fpu_high.ip, fpu.last_ip),
+        data: wide(cpu.fpu_high.data, fpu.last_data),
+        stack: fpu.stack().map(sake_cpu::f80::F80::to_bytes),
+    }
 }
 
 /// 無作為な状態。命令 `inst` のメモリのオペランドが [`Rng::address`] を指すように、基準のレジスタを合わせる。
@@ -161,6 +180,10 @@ fn state(rng: &mut Rng, inst: Option<Inst>) -> Cpu {
     // 半分は全ての例外を隠す。
     let control = u16::try_from(rng.0.next() & 0xFFFF).unwrap();
     cpu.mxcsr = Mxcsr::from_bits(if rng.0.chance() { control | 0x1F80 } else { control });
+    cpu.fpu = sake_harness::x87_state(&mut rng.0);
+    // CPU は載せる時に FIP と FDP を正規形へ直すので、始めから正規形の番地にする。
+    let mut high = || (rng.value().cast_signed() << 16 >> 48) as u32;
+    cpu.fpu_high = High { ip: high(), data: high() };
     for reg in XMM {
         let value = (0..2).fold(0, |value, _| value << 64 | u128::from(rng.lanes()));
         cpu.set_xmm(XmmReg::from_bits(reg), value);
@@ -272,7 +295,7 @@ const fn stop(exit: Option<Exit>) -> Option<Stop> {
             Trap::Protection | Trap::Privileged | Trap::TooLong => Stop::Protection,
             Trap::Stack => Stop::Stack,
             Trap::DivideError(_) => Stop::Divide,
-            Trap::SimdError(_) => Stop::Simd,
+            Trap::SimdError(_) | Trap::FloatError(_) => Stop::Float,
             Trap::InvalidOpcode => Stop::Invalid,
             Trap::Breakpoint => Stop::Breakpoint,
             Trap::Interrupt(_) | Trap::SingleStep => return None,
@@ -304,6 +327,15 @@ impl Peer {
 
     const fn model(self) -> bool {
         matches!(self, Peer::Model(_))
+    }
+
+    /// 命令の後の FOP・FIP・FDP を比べられるか。AMD の CPU は命令のたびに FOP・FDP を書き、例外が待つ時しか載せも控えもしない。
+    /// メモリに触れない x87 の命令の後の値は、仕様書が定めていない (模型は 0 にする)。
+    fn pointers(self, op: Option<Op>) -> bool {
+        match self {
+            Peer::Cpu(vendor) => vendor == Vendor::Intel && x87::keeps_pointers(),
+            Peer::Model(vendor) => vendor == Vendor::Intel && !matches!(op, Some(Op::X87 { mem: None, .. })),
+        }
     }
 
     /// 参照実行器が `want` で止まったとき、`got` も正しい止まり方か。
@@ -360,6 +392,8 @@ fn differs_by_cpu(op: Op, bytes: &[u8], peer: Peer) -> bool {
         | Op::Sse(Sse::Binary { op: Binary::Float(Float::Rcp | Float::Rsqrt, _), .. } | Sse::MaskedStore { .. }) => {
             peer != Peer::Cpu(Vendor::Intel)
         }
+        // 32 ビットの形の予約の欄に書く値を仕様書は定めていない (実 CPU は 1 を並べ、模型は 0 にする)。
+        Op::X87 { op: X87::StoreEnv(_, layout) | X87::Save(_, layout), .. } => !peer.pointers(Some(op)) || peer.model() && layout == Layout::Bits32,
         Op::Cpuid | Op::Rdtsc | Op::Syscall | Op::Trap(Trap::Interrupt(_)) => true,
         _ => false,
     }
@@ -462,7 +496,14 @@ fn compare(mut traced: impl Machine, peer: Peer, seed: u64, cases: u64) -> (u64,
             Ok(inst) if differs_by_cpu(inst.op, &bytes, peer) => continue,
             Ok(_) | Err(DecodeError::Invalid | DecodeError::TooLong) => {}
         }
+        let float = match inst {
+            Ok(Inst { op: Op::X87 { op, .. }, .. }) => Some(op),
+            _ => None,
+        };
         let mut before = state(&mut rng, inst.ok());
+        if float.is_some_and(|op| x87::differs_between_cpus(op, &before.fpu)) {
+            continue;
+        }
         before.flags = before.flags.with(KEPT, kept);
         model.set_code(&bytes);
         traced.page(0)[..bytes.len()].copy_from_slice(&bytes);
@@ -482,6 +523,7 @@ fn compare(mut traced: impl Machine, peer: Peer, seed: u64, cases: u64) -> (u64,
             gs_base: before.gs_base,
             xmm: XMM.map(|reg| before.xmm(XmmReg::from_bits(reg))),
             mxcsr: before.mxcsr.get(),
+            x87: x87_state(&before),
         };
         let got = traced.step(&mut native);
 
@@ -496,20 +538,28 @@ fn compare(mut traced: impl Machine, peer: Peer, seed: u64, cases: u64) -> (u64,
         let known = known(inst.ok(), &before, got);
         let same_regs = Reg::ALL.iter().zip(native.regs).all(|(reg, value)| (value ^ ours.reg(*reg)) & known(*reg) == 0) && native.rip == ours.rip;
         let same_simd = native.mxcsr == ours.mxcsr.get() && XMM.iter().zip(native.xmm).all(|(reg, value)| value == ours.xmm(XmmReg::from_bits(*reg)));
+        let same_x87 = x87::agree(float, peer.pointers(inst.ok().map(|inst| inst.op)), &x87_state(&ours), &native.x87);
         let flags = u32::try_from(native.flags).unwrap();
         kept = flags & KEPT;
-        if wide && beyond_48_bits(want, got, native.rip) {
+        // x87 の長い書き込みがページをまたいで失敗したとき、前のページの分を書くかを仕様書は定めていない (sake は書かない)。
+        let torn = float.is_some() && matches!(want, Stop::Page(_));
+        // AMD の CPU は、隠していない例外で書かない FST などでも、番地を先に調べる (Intel の CPU は番地に触れない)。
+        let address_first = !peer.intel() && float.is_some() && ours.fpu.pending() && want == Stop::Done && matches!(got, Stop::Page(_) | Stop::Protection | Stop::Stack);
+        let excused = address_first || wide && beyond_48_bits(want, got, native.rip);
+        if torn || excused {
             for (index, page) in model.0.iter().enumerate() {
                 traced.page(index).copy_from_slice(page);
             }
+        }
+        if excused {
             continue;
         }
         let same_flags = (flags ^ ours.flags.bits()) & compared_flags == 0;
         let same_memory = (0..MAPS.len()).all(|index| traced.page(index) == model.0[index]);
         let same_stop = peer.accepts(&bytes, got, want);
-        if !(same_stop && same_regs && same_simd && same_flags && same_memory) {
+        if !(same_stop && same_regs && same_simd && same_x87 && same_flags && same_memory) {
             let name = inst.map_or_else(|error| format!("{error:?}"), |inst| format!("{:?}", inst.op).chars().take_while(|c| c.is_alphanumeric()).collect());
-            let kind = format!("{name} 理由 {same_stop} レジスタ {same_regs} SSE {same_simd} フラグ {same_flags} メモリ {same_memory}");
+            let kind = format!("{name} 理由 {same_stop} レジスタ {same_regs} SSE {same_simd} x87 {same_x87} フラグ {same_flags} メモリ {same_memory}");
             found.entry(kind).or_insert_with(|| {
                 format!("{bytes:02x?}\n  {inst:x?}\n  前 {before:x?}\n  sake {want:x?} {ours:x?}\n  CPU  {got:x?} {native:x?}\n  フラグの差 {:#x}", (flags ^ ours.flags.bits()) & compared_flags)
             });
