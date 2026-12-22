@@ -340,12 +340,7 @@ impl Sized<'_> {
             Some(average) => scaled(average).and_then(|half| half.checked_mul(2)).ok_or(SystemError::Unsized)?,
             None => plain,
         };
-        let width = match doubled {
-            _ if twice == plain => plain,
-            Some(true) => twice,
-            Some(false) => plain,
-            None => return Err(SystemError::Unmeasured),
-        };
+        let width = if twice == plain || !doubled.ok_or(SystemError::Unmeasured)? { plain } else { twice };
         width.checked_add(i32::from(self.bold)).ok_or(SystemError::Unsized)
     }
 

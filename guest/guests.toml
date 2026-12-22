@@ -2708,7 +2708,14 @@ behaviors = false
 
 [[guest]]
 name = "glyphforms"
-about = "GetGlyphOutlineW の形を形式と太さと高さごとに確かめるゲスト (guest/glyphforms.c)。約 1 万の字を走査変換するので、振る舞いの性質試験は作らない。"
+about = "GetGlyphOutlineW の灰色の形を形式と太さと高さごとに確かめるゲスト (`guest/glyphforms.c`)。約 5 千の字を走査変換するので、振る舞いの性質試験は作らない。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "glyphbits"
+about = "GetGlyphOutlineW の白黒の形を CP932 の全ての文字で確かめるゲスト (`guest/glyphbits.c`)。約 1 万の字を走査変換するので、振る舞いの性質試験は作らない。"
 golden = true
 codepage = 1252
 behaviors = false

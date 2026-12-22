@@ -1132,6 +1132,7 @@ sake::guests gditrans::the_default_host_matches_windows
 sake::guests globalmem::any_working_host_matches_windows
 sake::guests globalmem::the_default_host_matches_windows
 sake::guests glyphadvance::the_default_host_matches_windows
+sake::guests glyphbits::the_default_host_matches_windows
 sake::guests glyphbold_matches_japanese_windows
 sake::guests glyphdense::the_default_host_matches_windows
 sake::guests glyphdense_matches_japanese_windows
