@@ -115,6 +115,8 @@ static void on_thread(HDC dc, HDC other, HGLRC context, HGLRC second, BOOL relea
     now("while_other", dc, context);
     current("busy", dc, context);
     current("busy_other_dc", other, context);
+    current("busy_not_dc", BAD, context);
+    current("busy_null_dc", NULL, context);
     current("same_dc_second_context", dc, second);
     current("none", NULL, NULL);
     delete("busy", context);
@@ -202,13 +204,32 @@ static void multiple(HDC a, HDC b) {
     }
 }
 
+/* 一つだけの入れ替えの、DC とフラグの組。 */
+static void one_swap(const char *name, HDC dc) {
+    static const UINT flags[] = {0, 1, 2, 3, 0x10000, 0xFFFFFFFFu};
+    WGLSWAP swap;
+    int i;
+    for (i = 0; i < 6; i++) {
+        put("flags ");
+        put_hex(flags[i]);
+        put(" ");
+        swap.dc = dc;
+        swap.flags = flags[i];
+        SetLastError(MARK);
+        answer("swap.one", name, wglSwapMultipleBuffers(1, &swap));
+    }
+}
+
 static void pairs(const char *name, HGLRC from, HGLRC to) {
     SetLastError(MARK);
     answer("copy", name, (DWORD)wglCopyContext(from, to, 0xFFFFFFFFu));
     SetLastError(MARK);
     answer("copy_nothing", name, (DWORD)wglCopyContext(from, to, 0));
     SetLastError(MARK);
-    answer("share", name, (DWORD)wglShareLists(from, to));
+    /* 同じ文脈どうしの wglShareLists は、Windows ではその場で不正なアドレスに触れて落ちる。 */
+    if (from != to || from == NULL || from == BAD) {
+        answer("share", name, (DWORD)wglShareLists(from, to));
+    }
 }
 
 void entry(void) {
@@ -247,6 +268,10 @@ void entry(void) {
     layers("null", NULL);
     swaps("before", window);
     swaps("null", NULL);
+    swaps("dib_before", dib);
+    one_swap("before", window);
+    one_swap("null", NULL);
+    one_swap("dib_before", dib);
 
     select("window", window, 3);
     select("other", other, 1);
@@ -286,6 +311,11 @@ void entry(void) {
     swaps("single", other);
     swaps("dib", dib);
     multiple(window, other);
+    one_swap("double", window);
+    one_swap("single", other);
+    one_swap("dib", dib);
+    SetLastError(MARK);
+    answer("layer.describe", "format_0", (DWORD)wglDescribeLayerPlane(window, 0, 0, 0, NULL));
 
     /* 同じウィンドウの別の DC。 */
     again = GetDC(first);
