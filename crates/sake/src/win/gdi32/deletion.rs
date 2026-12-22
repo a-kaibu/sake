@@ -30,17 +30,18 @@ const fn deletion(object: Option<&Object>, stock: bool, in_use: bool) -> Deletio
     if stock {
         return Deletion::Untouched;
     }
+    let Some(object) = object else { return Deletion::Missing };
     match object {
-        None | Some(Object::Pen(_, Life::Deleted) | Object::Font(_, Life::Deleted) | Object::ColorSpace(_, Life::Deleted)) => Deletion::Missing,
-        Some(Object::Dc(_)) => Deletion::Refuse(Gdi32Case::DcHandle),
-        Some(Object::Bitmap(_, Some(_))) => Deletion::Refuse(Gdi32Case::BitmapSelectedInDc),
-        Some(Object::Brush(_)) if in_use => Deletion::Refuse(Gdi32Case::BrushSelectedInDc),
-        Some(Object::Palette(_)) if in_use => Deletion::Refuse(Gdi32Case::PaletteSelectedInDc),
-        Some(Object::ColorSpace(_, Life::Live)) if in_use => Deletion::Missing,
-        Some(Object::Pen(_, Life::Live)) if in_use => Deletion::Keep,
+        Object::Pen(_, Life::Deleted) | Object::Font(_, Life::Deleted) | Object::ColorSpace(_, Life::Deleted) => Deletion::Missing,
+        Object::Dc(_) => Deletion::Refuse(Gdi32Case::DcHandle),
+        Object::Bitmap(_, Some(_)) => Deletion::Refuse(Gdi32Case::BitmapSelectedInDc),
+        Object::Brush(_) => if in_use { Deletion::Refuse(Gdi32Case::BrushSelectedInDc) } else { Deletion::Remove },
+        Object::Palette(_) => if in_use { Deletion::Refuse(Gdi32Case::PaletteSelectedInDc) } else { Deletion::Remove },
+        Object::ColorSpace(_, Life::Live) => if in_use { Deletion::Missing } else { Deletion::Keep },
+        Object::Pen(_, Life::Live) => if in_use { Deletion::Keep } else { Deletion::Remove },
         // 消したフォントは、選んでいてもいなくても GetObjectType が OBJ_FONT のまま残る (guest/fontselect.golden の delete.*)。
-        Some(Object::Font(_, Life::Live) | Object::ColorSpace(_, Life::Live)) => Deletion::Keep,
-        Some(Object::Bitmap(_, None) | Object::Brush(_) | Object::Palette(_) | Object::Pen(_, Life::Live) | Object::Region(_)) => Deletion::Remove,
+        Object::Font(_, Life::Live) => Deletion::Keep,
+        Object::Bitmap(_, None) | Object::Region(_) => Deletion::Remove,
     }
 }
 

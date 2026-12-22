@@ -220,6 +220,7 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     guards::guarded_none,
     guards::guarded_none_fields,
     guards::guarded_none_tuple,
+    guards::guarded_twice_in_some,
     guards::guarded_beside_whole_arm,
     guards::guarded_wild_arm,
     guards::guarded_wild_tuple,

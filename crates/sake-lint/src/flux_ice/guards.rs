@@ -29,6 +29,9 @@ impl<'ast> Visit<'ast> for Guards<'_> {
         if repeated_guard(node) {
             self.report.add(self.path, line, "複数の列挙子を同じ条件の有無で二度ずつ分けると Flux が合流で止まる (各腕の中で if を使う)");
         }
+        if repeated_guard_in_some(node) {
+            self.report.add(self.path, line, "Some の中の複数の列挙子を同じ条件の腕と条件なしの腕で二度分けると Flux が止まる (place_ty.rs の index out of bounds。let Some で None を先に片付け、各腕の中で if を使う)");
+        }
         if repeated_braced_guard(node) {
             self.report.add(self.path, line, "欄の名前で分ける列挙子 (`E::V { .. }`) を条件付きの腕と、他の列挙子と `|` でまとめた条件なしの腕で二度分けると Flux が合流で止まる (一度だけ分けて腕の中で if を使う)");
         }
@@ -178,6 +181,43 @@ fn repeated_guard(node: &ExprMatch) -> bool {
     false
 }
 
+// match object { Some(Object::Brush(_)) if in_use => .., Some(Object::Palette(_)) if in_use => .., Some(Object::Brush(_) | Object::Palette(_)) => .. }
+// (DeleteObject の答え、gdi32/deletion.rs)
+fn repeated_guard_in_some(node: &ExprMatch) -> bool {
+    let mut seen: Vec<(&Ident, String)> = Vec::new();
+    let mut arms = node.arms.iter();
+    while let Some(arm) = arms.next() {
+        let Some((_, cond)) = &arm.guard else { continue };
+        let Some(flag) = name(cond) else { continue };
+        let mut guarded = Vec::new();
+        parted_in_some(&arm.pat, false, &mut guarded);
+        for tag in guarded {
+            let mut again = Vec::new();
+            arms.as_slice().iter().filter(|other| other.guard.is_none()).for_each(|other| parted_in_some(&other.pat, false, &mut again));
+            if !again.contains(&tag) {
+                continue;
+            }
+            if seen.iter().any(|(kept, other)| *kept == flag && *other != tag) {
+                return true;
+            }
+            seen.push((flag, tag));
+        }
+    }
+    false
+}
+
+/// 型紙の `Some` の中 (`inside`) の、値を持つ列挙子 (`E::V(..)`) の道 (`|` の中も)。
+fn parted_in_some(pat: &Pat, inside: bool, found: &mut Vec<String>) {
+    match pat {
+        Pat::TupleStruct(part) if part.path.is_ident("Some") => part.elems.iter().for_each(|elem| parted_in_some(elem, true, found)),
+        Pat::TupleStruct(part) if inside && part.path.segments.len() == 2 => found.push(path_text(&part.path)),
+        Pat::Or(or) => or.cases.iter().for_each(|case| parted_in_some(case, inside, found)),
+        Pat::Paren(paren) => parted_in_some(&paren.pat, inside, found),
+        // 値を持つ列挙子でない型紙 (syn の Pat は列挙子が増えうるので、残りも何もしない)。
+        Pat::Const(_) | Pat::Ident(_) | Pat::Lit(_) | Pat::Macro(_) | Pat::Path(_) | Pat::Range(_) | Pat::Reference(_) | Pat::Rest(_) | Pat::Slice(_) | Pat::Struct(_) | Pat::Tuple(_) | Pat::TupleStruct(_) | Pat::Type(_) | Pat::Verbatim(_) | Pat::Wild(_) | _ => {}
+    }
+}
+
 /// 腕の型紙の中の、欄の名前で分ける列挙子 (`E::V { .. }`) の道 (組と `|` の中も)。
 fn braced(pat: &Pat, found: &mut Vec<String>) {
     match pat {
@@ -291,6 +331,17 @@ fn sample(handles: &Handles, handle: u32) -> u32 {
 }
 ";
 
+const GUARDED_TWICE_IN_SOME: &str = "
+fn sample(object: Option<&Object>, in_use: bool) -> u32 {
+    match object {
+        None => 0,
+        Some(Object::Brush(_)) if in_use => 1,
+        Some(Object::Palette(_)) if in_use => 2,
+        Some(Object::Brush(_) | Object::Palette(_)) => 3,
+    }
+}
+";
+
 const GUARDED_NONE_FIELDS: &str = "
 fn sample(dcs: &Dcs, dc: Hgdi, hwnd: Hwnd, released: bool) -> u32 {
     match dcs.get(dc) {
@@ -364,6 +415,10 @@ pub(super) fn guarded_none_fields(repo: &mut crate::Repo) {
     repo.append("crates/sake/src/win/user32/paint.rs", GUARDED_NONE_FIELDS);
 }
 
+pub(super) fn guarded_twice_in_some(repo: &mut crate::Repo) {
+    repo.append("crates/sake/src/win/gdi32/deletion.rs", GUARDED_TWICE_IN_SOME);
+}
+
 pub(super) fn guarded_none_tuple(repo: &mut crate::Repo) {
     repo.append("crates/sake/src/win/user32/paint.rs", GUARDED_NONE_TUPLE);
 }
@@ -390,7 +445,7 @@ pub(super) fn braced_variants(repo: &mut crate::Repo) {
 
 #[cfg(test)]
 mod tests {
-    use super::{BRACED, CHAINED_FIELD, FIELD, GUARDED_NONE, GUARDED_NONE_FIELDS, GUARDED_NONE_TUPLE, GUARDED_WILD, LITERALS, VARIANTS, check};
+    use super::{BRACED, CHAINED_FIELD, FIELD, GUARDED_NONE, GUARDED_NONE_FIELDS, GUARDED_NONE_TUPLE, GUARDED_TWICE_IN_SOME, GUARDED_WILD, LITERALS, VARIANTS, check};
     use crate::Report;
 
     #[test]
@@ -408,6 +463,9 @@ mod tests {
         assert_eq!(count(&GUARDED_NONE_FIELDS.replace("None if released => 0,", "")), 0);
         assert_eq!(count(GUARDED_NONE_TUPLE), 1);
         assert_eq!(count(&GUARDED_NONE_TUPLE.replace("Some((true, DcKind::Own))", "Some(given)")), 0);
+        assert_eq!(count(GUARDED_TWICE_IN_SOME), 1);
+        assert_eq!(count(&GUARDED_TWICE_IN_SOME.replace("Some(Object::Palette(_)) if in_use => 2,", "")), 0);
+        assert_eq!(count(&GUARDED_TWICE_IN_SOME.replace("Some(Object::Brush(_) | Object::Palette(_)) => 3,", "Some(Object::Pen(_)) => 3,")), 0);
         assert_eq!(count(VARIANTS), 1);
         assert_eq!(count(&FIELD.replace("b.active", "other.active")), 0);
         assert_eq!(count(&FIELD.replace("b.advance", "other.advance")), 0);

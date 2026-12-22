@@ -59,11 +59,31 @@ fn chained(line: &str) -> Option<&'static str> {
     if returned.is_some_and(|byte| byte.is_ascii_uppercase()) {
         return Some("座標から構造体を返す総称の閉包を取ると Flux が制約を解く段で止まる (Cannot unify。値の並びを渡す)");
     }
-    if line.split_once(": Fn(").is_some_and(|(_, rest)| rest.contains(") -> Option<[")) {
+    if line.split_once(": Fn(").and_then(|(_, rest)| after_arguments(rest)).is_some_and(|answer| answer.starts_with(" -> Option<[")) {
         return Some("配列の Option を返す総称の閉包を取ると Flux が制約を解く段で止まる (Cannot unify。合わせ方を列挙にして方法で合わせる)");
     }
     if line.split_once("if let ").is_some_and(|(_, rest)| rest.contains("([]) = ")) {
         return Some("列挙の中の空のスライスを型紙で分けると Flux が ICE で止まる (unexpected type with free vars。match で出して is_empty で確かめる)");
+    }
+    None
+}
+
+/// 引数の並びの始まりの `(` の後ろ `rest` の、対になる `)` より後ろ。
+///
+/// # 契約
+/// - 拒む: 対になる `)` が無ければ `None`
+/// - 後: 中の括弧の組を飛ばした後ろ
+fn after_arguments(rest: &str) -> Option<&str> {
+    let mut depth = 1_usize;
+    for (at, byte) in rest.bytes().enumerate() {
+        match byte {
+            b'(' => depth = depth.saturating_add(1),
+            b')' => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        if depth == 0 {
+            return rest.get(at.saturating_add(1)..);
+        }
     }
     None
 }
@@ -429,6 +449,8 @@ mod tests {
         assert_eq!(count(&COLOURED.replace("-> Rgb>", "-> u64>")), 0);
         // 整数の Option を返す閉包、中身を束ねる型紙。
         assert_eq!(count(&COMBINED.replace("-> Option<[u8; 4]>", "-> Option<u32>")), 0);
+        // 配列の Option を答えるのは関数で、閉包は配列を答える形 (fixed3d/segment.rs)。
+        assert_eq!(count(&COMBINED.replacen("-> Option<[u8; 4]>", "-> [u8; 4]", 1)), 0);
         assert_eq!(count(&EMPTIED.replace("([])", "(_)")), 0);
         // 文字列を分ける形、終わりの 0 だけを続ける形。
         assert_eq!(count("rest.split_inclusive('\\n')"), 0);

@@ -80,6 +80,9 @@
 //!   place_ty.rs が「index out of bounds: the len is 0」で止まった (MapViewOfFile、kernel32/mapping.rs。ReleaseDC と EndPaint、user32/paint.rs。
 //!   メニューの字詰めの行、build/menu.rs)。
 //!   `None` の腕の `| None` を分けても止まった。条件を match の前に判定する。
+//! - `Some` の中の複数の列挙子を、同じ条件の腕と条件なしの腕で二度分ける (`Some(Object::Brush(_)) if in_use => .., Some(Object::Palette(_)) if in_use => ..,
+//!   Some(Object::Brush(_) | Object::Palette(_)) => ..`): flux-refineck の place_ty.rs が「index out of bounds: the len is 1」で止まった
+//!   (DeleteObject の答え、gdi32/deletion.rs)。`let Some` で `None` を先に片付け、列挙子を一度だけ分けて腕の中で if を使う。
 //! - 何にも合う条件付きの腕と条件付きの Some の腕を一つの match に並べる (`match length { _ if !existed => .., Some(n) if how == X => .., .. }`):
 //!   flux-refineck の type_env.rs が内部の誤りで止まった (CreateFileA、kernel32/open.rs)。組の中の Some の腕
 //!   (`(Some(axis), place) if ..`、dinput8/mouse.rs) でも止まった。条件を match の前の if で判定する。
