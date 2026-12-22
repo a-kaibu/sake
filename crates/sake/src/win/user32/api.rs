@@ -10,9 +10,9 @@ use super::create::{create_window_ex_a, create_window_ex_w};
 use super::defproc::{def_window_proc_a, def_window_proc_w};
 use super::input::api::{get_async_key_state, get_active_window, get_focus, get_key_state, send_input, show_window, translate_message};
 use super::input::foreground::{get_foreground_window, set_foreground_window};
-use super::input::cursor::{clip_cursor, get_cursor_pos, set_cursor_pos};
+use super::input::cursor::{clip_cursor, get_cursor_info, get_cursor_pos, set_cursor_pos};
 use super::input::focus::set_focus;
-use super::paint::{begin_paint, end_paint, get_dc, invalidate_rect, redraw_window, release_dc, update_window, window_from_dc};
+use super::paint::{begin_paint, end_paint, get_dc, get_update_rect, invalidate_rect, redraw_window, release_dc, update_window, window_from_dc};
 use super::msg::{call_window_proc_a, dispatch_message_a, get_message_a, kill_timer, post_message_a, post_quit_message, send_message_a, send_notify_message_a, set_timer};
 use super::{Encoding, Hwnd, Window, class_key};
 use crate::end::End;
@@ -25,7 +25,7 @@ use crate::win::{Env, Reply, Windows, state};
 use kome::{ProcessId, ThreadId};
 
 /// 実装している user32 の関数。
-pub static APIS: [Api; 45] = [
+pub static APIS: [Api; 47] = [
     api!(User32, "RegisterClassA", register_class_a, crate::win::api::FirstUse::BOTH),
     api!(User32, "RegisterClassExA", register_class_ex_a, crate::win::api::FirstUse::CALLED),
     api!(User32, "UnregisterClassA", unregister_class_a),
@@ -56,6 +56,7 @@ pub static APIS: [Api; 45] = [
     api!(User32, "SetCursorPos", set_cursor_pos, crate::win::api::FirstUse::CALLED),
     api!(User32, "ClipCursor", clip_cursor),
     api!(User32, "GetCursorPos", get_cursor_pos),
+    api!(User32, "GetCursorInfo", get_cursor_info),
     api!(User32, "SendInput", send_input, crate::win::api::FirstUse::CALLED),
     api!(User32, "GetKeyState", get_key_state),
     api!(User32, "GetAsyncKeyState", get_async_key_state),
@@ -67,6 +68,7 @@ pub static APIS: [Api; 45] = [
     api!(User32, "EndPaint", end_paint),
     api!(User32, "InvalidateRect", invalidate_rect),
     api!(User32, "RedrawWindow", redraw_window),
+    api!(User32, "GetUpdateRect", get_update_rect),
     api!(User32, "UpdateWindow", update_window),
     api!(User32, "RegisterClassExW", register_class_ex_w, crate::win::api::FirstUse::CALLED),
     api!(User32, "GetClassInfoExA", get_class_info_ex_a),
@@ -325,9 +327,12 @@ pub(crate) fn then(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, then:
         Then::DDrawEnumSurfaces { target, context, rest } => crate::win::ddraw::query::enum_surfaces_returned(win, target, context, rest, result),
         Then::DDrawEnumModes { target, context, next, listing } => crate::win::ddraw::modes::enum_modes_returned(target, context, next, listing, result),
         Then::Texts { target, rest } => Ok(crate::win::kernel32::text_calls::returned(target, rest, result)),
+        Then::Reports { target, rest, value } => Ok(crate::win::d3d9::validator::reported(target, rest, value)),
         Then::Fonts => crate::win::gdi32::text::fontlist::returned(&mut win.gdi32, win.core.code_page, thread, result),
+        Then::DDrawAttached { target, context } => Ok(crate::win::ddraw::drivers::primary_returned(target, context, result)),
         Then::ImageListRead(reading) => crate::win::comctl32::imagelist::read_returned(&mut Ctx::new(win, env, at), *reading, result, contents),
         Then::Mmio(job) => crate::win::winmm::mmio::run::returned(&mut Ctx::new(win, env, at), *job, result, contents),
+        Then::FlatSize(sizing) => crate::win::comctl32::flat::size_returned(&mut Ctx::new(win, env, at), sizing, result, contents),
         Then::Retrieve(retrieve) => super::retrieve::returned(&mut Ctx::new(win, env, at), thread, retrieve, result),
         Then::Notify { reason, next, after } => win.notified(env, thread, reason, next, after, result),
         Then::Library => crate::win::kernel32::dynamic::returned(&mut Ctx::new(win, env, at), result),

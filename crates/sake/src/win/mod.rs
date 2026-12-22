@@ -18,6 +18,7 @@ pub mod dinput;
 pub mod dinput8;
 pub mod quartz;
 pub mod dsound;
+pub mod dwrite;
 pub mod encoding;
 mod env;
 pub mod error;
@@ -33,6 +34,7 @@ mod exports;
 mod fault;
 mod gates;
 pub mod pixels;
+mod fixed3d;
 mod gdiplus;
 mod mpr;
 mod msvfw32;
@@ -226,6 +228,8 @@ pub enum Reply {
     Call(callback::Callback),
     /// 例外を配るか巻き戻す (RaiseException・RtlUnwind)。
     Seh(kernel32::seh::Request),
+    /// この記録のファイバーへ切り替える (SwitchToFiber)。
+    Fiber(u32),
 }
 
 /// 一つの Windows プロセス。
@@ -241,7 +245,7 @@ pub struct Windows {
     winmm: winmm::Winmm,
     /// DirectDraw のオブジェクト。
     ddraw: ddraw::Ddraw,
-    /// Direct2D の状態 (無い)。
+    /// Direct2D のオブジェクト。
     d2d1: d2d1::D2d1,
     /// D3DX 9 のバッファ。
     d3dx9: d3dx9::D3dx9,
@@ -250,6 +254,8 @@ pub struct Windows {
     /// DirectShow のフィルタグラフ。
     quartz: quartz::Quartz,
     dsound: dsound::Dsound,
+    /// DirectWrite のオブジェクト。
+    dwrite: dwrite::Dwrite,
     /// kernel32 の状態。
     kernel32: kernel32::Kernel32,
     /// ole32 の状態。
@@ -414,11 +420,12 @@ impl Windows {
             gdi32: gdi32::Gdi::default(),
             winmm: winmm::Winmm::new(options.speakers),
             ddraw: ddraw::Ddraw::default(),
-            d2d1: d2d1::D2d1,
+            d2d1: d2d1::D2d1::default(),
             d3dx9: d3dx9::D3dx9::default(),
             dinput8: dinput8::Dinput8::default(),
             quartz: quartz::Quartz::default(),
             dsound: dsound::Dsound::default(),
+            dwrite: dwrite::Dwrite::default(),
             kernel32: kernel32::Kernel32::new(),
             ole32: ole32::Ole32::default(),
             oleaut32: oleaut32::Oleaut32::default(),
@@ -445,6 +452,7 @@ impl Windows {
             procs: procs::Procs::new(process, PROCESS_ID.wrapping_add(PROCESS_ID_STRIDE), options.speakers),
         };
         win.gdi32.system = gdi32::text::system::load(program.fonts)?;
+        win.gdi32.font_list = program.font_list;
         kernel32::folders::system_directories(env)?;
         let command: Vec<u16> = program.command_line().encode_utf16().collect();
         win.load(env, image, format!("C:\\{}", program.name.get()), &command)?;

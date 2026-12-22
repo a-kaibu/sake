@@ -361,7 +361,7 @@ impl Prefixes {
 ///
 /// # 契約
 /// - 拒む: バイト列が命令の途中で終われば `Short`、扱わない命令は `Unsupported`、定義されていない命令 (LOCK を付けられない命令を含む) は `Invalid`、15 バイトを超えれば `TooLong`
-/// - 後: `eip` に置かれた先頭の命令の長さ・意味・不可分か。分岐先は命令の終わりからの相対を足した番地 @test(sake-cpu::iced any_bytes_agree_with_iced) @test(sake-cpu::iced every_two_byte_opcode_and_modrm_agrees_with_iced) @test(any_bytes_decode_without_panicking)
+/// - 後: `eip` に置かれた先頭の命令の長さ・意味・不可分か・セグメントを替える接頭辞。分岐先は命令の終わりからの相対を足した番地 @test(sake-cpu::iced any_bytes_agree_with_iced) @test(sake-cpu::iced every_two_byte_opcode_and_modrm_agrees_with_iced) @test(any_bytes_decode_without_panicking)
 #[flux_rs::spec(fn(bytes: &[u8][@len], eip: u32) -> Result<Inst, DecodeError>{ok: len != 0 || !ok})]
 pub fn decode(bytes: &[u8], eip: u32) -> Result<Inst, DecodeError> {
     let mut cur = Cursor::new(bytes);
@@ -405,12 +405,12 @@ fn read_prefixes(cur: &mut Cursor<'_>) -> Result<(Prefixes, u8), DecodeError> {
 /// # 契約
 /// - 前: `cur` は接頭辞と番号 `opcode` を読み終えた位置 @caller
 /// - 拒む: 続きを解読できなければその誤り、LOCK を付けられない命令に LOCK があれば `Invalid`
-/// - 後: 命令の長さ (読み終えた位置)・意味・不可分か (LOCK か、メモリと交換する XCHG なら不可分)
+/// - 後: 命令の長さ (読み終えた位置)・意味・不可分か (LOCK か、メモリと交換する XCHG なら不可分)・セグメントを替える接頭辞
 #[flux_rs::spec(fn(cur: Cursor[@len, @at], prefixes: &Prefixes, opcode: u8, eip: u32) -> Result<Inst, DecodeError>
     requires 1 <= at)]
 fn finish(mut cur: Cursor<'_>, prefixes: &Prefixes, opcode: u8, eip: u32) -> Result<Inst, DecodeError> {
     let op = if opcode == 0x0F { two_byte(&mut cur, prefixes, eip)? } else { one_byte(&mut cur, prefixes, opcode, eip)? };
-    Ok(Inst { len: cur.at, op, atomicity: atomicity(prefixes, &op)? })
+    Ok(Inst { len: cur.at, op, atomicity: atomicity(prefixes, &op)?, seg: prefixes.seg })
 }
 
 /// 命令 `op` が不可分か。
@@ -449,6 +449,7 @@ fn lockable(op: &Op) -> bool {
     match op {
         Op::Alu { op, dst, .. } => memory(dst) && *op != Alu::Cmp,
         Op::Unary { dst, .. } | Op::Xadd { dst, .. } | Op::Cmpxchg { dst, .. } => memory(dst),
+        Op::Cmpxchg8b { .. } => true,
         Op::Xchg { a, .. } => memory(a),
         Op::Bit { op, base, .. } => memory(base) && *op != BitOp::Test,
         Op::Test { .. }
@@ -489,7 +490,9 @@ fn lockable(op: &Op) -> bool {
         | Op::Sse(_)
         | Op::Mmx(_)
         | Op::Cpuid
-        | Op::Rdtsc => false,
+        | Op::Rdtsc
+        | Op::StoreSegment { .. }
+        | Op::LoadSegment { .. } => false,
     }
 }
 

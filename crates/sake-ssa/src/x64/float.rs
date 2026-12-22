@@ -1,7 +1,8 @@
 //! SSE・SSE2 の浮動小数点の計算・比較・変換の持ち上げ。
 //!
 //! MXCSR の印を変えない計算だけを、Wasm の SIMD の演算で行う ([`Floats`])。丸めが最も近い値でないか、隠していない例外があるか、不正確の
-//! 印 (PE) がまだ立っていなければ、命令の前で抜ける ([`Exec::steady`])。FTZ と DAZ は見なくてよい: 効くのは非正規化数の入力と小さすぎる
+//! 印 (PE) が立っているという仮定が外れていれば、命令の前で抜ける ([`Exec::steady`])。立っていないという仮定 ([`Rounding::Exact`]) では、
+//! 誤差のある計算の前で抜ける ([`Lossless`])。FTZ と DAZ は見なくてよい: 効くのは非正規化数の入力と小さすぎる
 //! 結果だけで、どちらも抜ける。比較・最大・最小と正確な変換は、抜けない入力では印も丸めも関わらないので、MXCSR を見ない。
 //! 近似の命令 (RCPPS・RSQRTPS など) は持ち上げない。
 
@@ -12,7 +13,8 @@ use sake_x64::inst::Place;
 use sake_x64::inst::sse::{Lane, Xmm};
 use sake_x64::{Reg, Width, XmmReg};
 
-use crate::exact::{Extent, Floats, Settled};
+use crate::exact::lossless::Lossless;
+use crate::exact::{Extent, Floats, Rounding, Settled};
 use crate::ir::vector::{Change, FloatBin, FloatUn, Order, Packed, Sign, Toward, VectorUn};
 use crate::ir::{Bin, Node, V128, Value};
 
@@ -21,6 +23,8 @@ use super::exec::Exec;
 
 /// MXCSR の、計算の前に確かめるビット: 例外の隠し (7 から 12)、丸めの向き (13・14)、不正確の印 (5)。
 const WATCHED: u64 = 0x7FA0;
+/// 不正確の印 (PE)。
+const INEXACT: u64 = 0x20;
 /// 確かめるビットの、そのまま計算してよい値: 全ての例外を隠し、最も近い値へ丸め、不正確の印が立っている。
 const STEADY: u64 = 0x1FA0;
 
@@ -32,19 +36,14 @@ impl Floats for Exec<'_> {
     }
 
     fn made(&self, value: V128) -> Option<Packed> {
-        match self.b.nodes.get(value.0.index()) {
-            Some(Node::Packed(op)) => Some(*op),
-            Some(_) | None => None,
-        }
+        self.b.packed(value.0)
     }
 
     ///
     /// 篩型で絞らない: 覆いはどの値でも
     #[flux_rs::spec(fn(&mut Self, Value, u64) -> ())]
     fn leave_unless(&mut self, mask: Value, cover: u64) {
-        let held = self.b.bin_c(Bin::And, mask, cover);
-        let when = self.b.bin_c(Bin::Xor, held, cover);
-        self.b.effect(Effect::Leave { when });
+        self.b.leave_unless(mask, cover, |when| Effect::Leave { when });
     }
 
     fn settled(&mut self) -> &mut Settled {
@@ -75,13 +74,17 @@ impl Exec<'_> {
     /// MXCSR が、そのまま計算してよい形でなければ抜ける。ブロックの中で一度だけ確かめる (MXCSR はブロックの中で変わらない)。
     ///
     /// # 契約
-    /// - 後: まだ確かめていなければ、[`WATCHED`] のビットが [`STEADY`] と違うときに抜ける作用
+    /// - 後: まだ確かめていなければ、[`WATCHED`] のビットが [`STEADY`] と違うときに抜ける作用。誤差の無い計算だけを残す持ち上げでは、不正確の印は見ない
     /// - 変える: self.b, self.settled
     fn steady(&mut self) {
         if !self.settled.steady {
             self.settled.steady = true;
-            let watched = self.b.bin_c(Bin::And, self.mxcsr, WATCHED);
-            let when = self.b.bin_c(Bin::Xor, watched, STEADY);
+            let unseen = match self.settled.rounding {
+                Rounding::Rounded => 0,
+                Rounding::Exact => INEXACT,
+            };
+            let watched = self.b.bin_c(Bin::And, self.mxcsr, WATCHED & !unseen);
+            let when = self.b.bin_c(Bin::Xor, watched, STEADY & !unseen);
             self.b.effect(Effect::Leave { when });
         }
     }
@@ -138,7 +141,9 @@ impl Exec<'_> {
             Float::Div => self.computed(FloatBin::Div, size, extent, [a, b]),
             Float::Sqrt => {
                 self.steady();
-                self.root(size, extent, b)
+                let r = self.root(size, extent, b);
+                self.kept_root(size, extent, b, r);
+                r
             }
             // 小さい (大きい) のが一つ目なら一つ目、他は二つ目。
             Float::Min => self.chosen(FloatBin::Least, size, extent, [b, a]),
@@ -158,14 +163,27 @@ impl Exec<'_> {
     /// 和・差・積・商。
     ///
     /// # 契約
-    /// - 後: MXCSR を確かめてからの [`Floats::arithmetic`]
-    /// - 変える: self.b, self.settled
+    /// - 後: MXCSR を確かめてからの [`Floats::arithmetic`] と [`Lossless::kept`]
+    /// - 変える: self
     ///
     /// 篩型で絞らない: 値の番号はどれでも
     #[flux_rs::spec(fn(&mut Self, FloatBin, Size, Extent, [V128; 2]) -> V128)]
     fn computed(&mut self, op: FloatBin, size: Size, extent: Extent, values: [V128; 2]) -> V128 {
         self.steady();
-        self.arithmetic(op, size, extent, values)
+        let r = self.arithmetic(op, size, extent, values);
+        self.kept(op, size, extent, values, r);
+        r
+    }
+
+    /// 倍精度の欄を単精度へ狭めた値。
+    ///
+    /// # 契約
+    /// - 後: [`Floats::demoted`] と [`Lossless::kept_narrow`]
+    /// - 変える: self
+    fn narrowed(&mut self, extent: Extent, b: V128) -> V128 {
+        let r = self.demoted(extent, b);
+        self.kept_narrow(extent, b, r);
+        r
     }
 
     /// 最大か最小。
@@ -231,7 +249,7 @@ impl Exec<'_> {
             Size::Single => self.promoted(Extent::Low, b),
             Size::Double => {
                 self.steady();
-                self.demoted(Extent::Low, b)
+                self.narrowed(Extent::Low, b)
             }
         };
         self.lowest_from(from.other(), self.xmm(dst), value)
@@ -251,12 +269,13 @@ impl Exec<'_> {
             Convert::Packed(Size::Double) => {
                 let b = self.whole(src, true);
                 self.steady();
-                self.demoted(Extent::All, b)
+                self.narrowed(Extent::All, b)
             }
             Convert::IntsToSingles => {
                 let b = self.whole(src, true);
                 self.steady();
                 let value = self.vector(Packed::Un(VectorUn::Change(Change::FromInts(Sign::Signed, Size::Single)), b));
+                self.kept_ints(b, value);
                 self.readable(Size::Single, Extent::All, value)
             }
             Convert::IntsToDoubles => {
@@ -278,7 +297,8 @@ impl Exec<'_> {
         let b = self.whole(src, true);
         self.steady();
         let whole = self.vector(Packed::Un(VectorUn::Float(FloatUn::Round(toward(truncate)), size), b));
-        self.require_range(size, Extent::All, whole, 31);
+        self.require_range(size, Extent::All, whole, Sign::Signed, 31);
+        self.kept_whole(size, Extent::All, b, whole);
         self.vector(Packed::Un(VectorUn::Change(Change::ToInts(Sign::Signed, size)), whole))
     }
 
@@ -289,12 +309,19 @@ impl Exec<'_> {
     /// - 変える: self
     pub(super) fn float_from_int(&mut self, size: Size, width: Width, dst: XmmReg, src: Place) -> V128 {
         let value = self.read(width, src);
-        let value = self.b.sign_extend(width, value);
+        let int = self.b.sign_extend(width, value);
+        let value = self.vector(Packed::FromWord(Sign::Signed, size, int));
         // 32 ビットの整数は、倍精度でいつも正確。
         if (size, width) != (Size::Double, Width::W32) {
             self.steady();
+            if self.unrounded() {
+                // 2 の 63 乗へ切り上がった値は、戻すと端へ飽和して元の値に見える。
+                self.require_range(size, Extent::Low, value, Sign::Signed, 63);
+                let back = self.packed(Packed::ToWord(Sign::Signed, size, value));
+                let when = self.b.bin(Bin::Xor, back, int);
+                self.b.effect(Effect::Leave { when });
+            }
         }
-        let value = self.vector(Packed::FromWord(Sign::Signed, size, value));
         let value = self.readable(size, Extent::All, value);
         self.lowest_from(size, self.xmm(dst), value)
     }
@@ -308,7 +335,8 @@ impl Exec<'_> {
         let b = self.scalar(size, src);
         self.steady();
         let whole = self.vector(Packed::Un(VectorUn::Float(FloatUn::Round(toward(truncate)), size), b));
-        self.require_range(size, Extent::Low, whole, if width == Width::W64 { 63 } else { 31 });
+        self.require_range(size, Extent::Low, whole, Sign::Signed, if width == Width::W64 { 63 } else { 31 });
+        self.kept_whole(size, Extent::Low, b, whole);
         let value = self.packed(Packed::ToWord(Sign::Signed, size, whole));
         let value = self.b.bin_c(Bin::And, value, width.mask());
         self.next.set(dst, value);

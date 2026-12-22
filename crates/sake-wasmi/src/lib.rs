@@ -144,7 +144,7 @@ impl Wasmi {
     /// - 後: 何も読み込んでいない、つないでいない実行器 @test(baseline_blocks_with_the_fast_path_run_the_same)
     /// - 失敗: 何も変えない @test(baseline_blocks_with_the_fast_path_run_the_same)
     pub fn new() -> Result<Wasmi, Failure> {
-        Ok(Wasmi { machine: Machine::new(Setup { never: &NEVER, region_at: REGION_AT, chain: sake_wasm::chain::module, exports: &[sake_wasm::chain::EXPORT, sake_wasm::chain::FLAGS_EXPORT], define: define_all })? })
+        Ok(Wasmi { machine: Machine::new(Setup { never: &NEVER, region_at: REGION_AT, chain: || Some(sake_wasm::chain::module()), exports: &[sake_wasm::chain::EXPORT, sake_wasm::chain::FLAGS_EXPORT], define: define_all })? })
     }
 
     /// 状態の記憶の SIMD の部分へ `cpu` の MXCSR と XMM を書く (SSE を使わない呼び出しの経路を小さく保つため、別の関数にする)。

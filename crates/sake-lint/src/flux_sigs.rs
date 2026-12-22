@@ -580,8 +580,7 @@ trait T { fn need(&self); }
 fn slots(table: &[Slot]) -> Option<&Slot> { table.first() }
 #[cfg(test)]
 mod tests { fn helper() {} }
-#[test]
-fn checks() {}
+#[test] fn checks() {}
 #[flux_rs::sig(fn(u8) -> u8)]
 fn bare(a: u8) -> u8 { a }
 /// 篩型で絞らない: どのバイトも写すだけ。

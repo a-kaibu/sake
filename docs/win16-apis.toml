@@ -499,4 +499,4 @@ module = "USER"
 name = "_WSPRINTF"
 contract = "スタックの引数を書式の幅で読み (%d・%u・%c・%x は 16 ビット、l の付くものは 32 ビット、%s は far ポインター)、広げて wvsprintfA を呼ぶ。引数は呼んだ側が降ろす。"
 flat = ["user32!wvsprintfA"]
-unsupported = ["Win16Case::PointerOutside"]
+unsupported = ["Win16Case::LaterFormat", "Win16Case::PointerOutside"]

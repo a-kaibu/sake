@@ -487,6 +487,7 @@ impl<M: Target> Writer<'_, M> {
             Data::One(size, value) => fast::Access::Store(size, self.local(value)),
             Data::Two([low, high]) => fast::Access::StorePair([self.local(low), self.local(high)]),
             Data::Vector(V128(value)) => fast::Access::StoreVector(self.local(value)),
+            Data::Pair([V128(low), V128(high)]) => fast::Access::StoreVectors([self.local(low), self.local(high)]),
         };
         fast::open(&mut self.code, access, addr);
         let mut stage = |value: u32, instruction: Instruction<'static>| {
@@ -501,6 +502,10 @@ impl<M: Target> Writer<'_, M> {
                 stage(high, Instruction::I64Store(at(abi::SCRATCH.saturating_add(8), 3)));
             }
             fast::Access::StoreVector(value) => stage(value, Instruction::V128Store(at(abi::SCRATCH, 4))),
+            fast::Access::StoreVectors([low, high]) => {
+                stage(low, Instruction::V128Store(at(abi::SCRATCH, 4)));
+                stage(high, Instruction::V128Store(at(abi::SCRATCH.saturating_add(16), 4)));
+            }
             fast::Access::Load(_) => {}
         }
         self.bus_address(addr);

@@ -4,6 +4,7 @@
 
 use sake_cpu::Reg;
 use sake_cpu::exec::Bus;
+use sake_wasm::region::Regions;
 use sake_wasm::TargetProfile;
 use sake_wasm::abi::{Run, Running, Span, Watch};
 use sake_wasm::batch::{Batch, export_name};
@@ -143,7 +144,8 @@ impl Engine for Counting {
 /// 参照実行器と等しく走る。
 #[test]
 fn warm_entries_are_loaded_in_one_module() {
-    let profile = TargetProfile::OPTIMIZING;
+    // 二つの入口を別の関数にする (領域にまとめない)。
+    let profile = TargetProfile { regions: Regions::Single, ..TargetProfile::OPTIMIZING };
     assert!(profile.batch_after < profile.translate_after, "{profile:?}");
     let code = [0xB9, 20, 0, 0, 0, 0x40, 0xEB, 0x00, 0x49, 0x75, 0xFA, 0xF4];
     let (ram, cpu) = program(&code);
@@ -165,7 +167,9 @@ fn random_programs_run_the_same_when_batched() {
         let rewrite = seed % 3 == 0;
         let count = 1usize.wrapping_add(usize::try_from(seed % 40).unwrap());
         let engine = Counting(Wasmi::new().unwrap(), Loads::default());
-        let mut translator = Translator::new(engine, profile, Limits::DEFAULT);
+        // 領域にまとめる形とまとめない形を半分ずつ。
+        let regions = if seed % 2 == 0 { Regions::Joined } else { Regions::Single };
+        let mut translator = Translator::new(engine, TargetProfile { regions, ..profile }, Limits::DEFAULT);
         for _ in 0..5 {
             compare_case(seed, case(seed, count, rewrite), &mut translator).unwrap();
         }
@@ -188,7 +192,7 @@ fn a_batch_holds_at_most_batch_most_blocks() {
     let back = 5i32 - i32::try_from(code.len()).unwrap() - 2;
     code.extend([0x49, 0x75, i8::try_from(back).unwrap().to_le_bytes()[0], 0xF4]);
     let (ram, cpu) = program(&code);
-    let mut translator = Translator::new(Counting(Wasmi::new().unwrap(), Loads::default()), TargetProfile::OPTIMIZING, Limits::DEFAULT);
+    let mut translator = Translator::new(Counting(Wasmi::new().unwrap(), Loads::default()), TargetProfile { regions: Regions::Single, ..TargetProfile::OPTIMIZING }, Limits::DEFAULT);
     same_for(&mut translator, &ram, cpu, None, 10_000);
     let stats = translator.stats();
     let loads = &translator.engine().1;

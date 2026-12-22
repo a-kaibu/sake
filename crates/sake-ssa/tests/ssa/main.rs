@@ -31,6 +31,7 @@
 mod alias;
 #[cfg(test)]
 mod arm64;
+mod arm64_float;
 #[cfg(test)]
 mod atomic;
 #[cfg(test)]
@@ -50,6 +51,8 @@ mod mmx;
 mod rewrite;
 #[cfg(test)]
 mod smt;
+#[cfg(test)]
+mod string;
 #[cfg(test)]
 mod support;
 #[cfg(test)]

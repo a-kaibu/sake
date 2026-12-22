@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 
 use kome::{Kernel, ProcessId, ThreadId};
 
-use super::{Core, Windows, comctl32, user32, d2d1, d3d8, d3d9, d3dx9, ddraw, dinput8, dsound, gdiplus, kernel32, msacm32, msvfw32, ole32, oleaut32, quartz, state, usp10, uxtheme, win16, winmm, ws2_32, xinput1_4};
+use super::{Core, Windows, comctl32, user32, d2d1, d3d8, d3d9, d3dx9, ddraw, dinput8, dsound, dwrite, gdiplus, kernel32, msacm32, msvfw32, ole32, oleaut32, quartz, state, usp10, uxtheme, win16, winmm, ws2_32, xinput1_4};
 use crate::end::End;
 use super::handles::Object;
 use super::kernel32::mapping;
@@ -56,6 +56,7 @@ pub(super) struct Parked {
     pub(super) winmm: winmm::Winmm,
     pub(super) ddraw: ddraw::Ddraw,
     pub(super) dsound: dsound::Dsound,
+    pub(super) dwrite: dwrite::Dwrite,
     pub(super) ole32: ole32::Ole32,
     pub(super) oleaut32: oleaut32::Oleaut32,
     pub(super) gdiplus: gdiplus::Gdiplus,
@@ -89,12 +90,13 @@ impl Parked {
             winmm: winmm::Winmm::new(speakers),
             ddraw: ddraw::Ddraw::default(),
             dsound: dsound::Dsound::default(),
+            dwrite: dwrite::Dwrite::default(),
             ole32: ole32::Ole32::default(),
             oleaut32: oleaut32::Oleaut32::default(),
             gdiplus: gdiplus::Gdiplus::default(),
             msacm32: msacm32::Msacm32::default(),
             msvfw32: msvfw32::Msvfw32::default(),
-            d2d1: d2d1::D2d1,
+            d2d1: d2d1::D2d1::default(),
             d3d8: d3d8::D3d8::default(),
             d3d9: d3d9::D3d9::default(),
             d3dx9: d3dx9::D3dx9::default(),
@@ -122,7 +124,7 @@ impl Windows {
         // 欄を全て並べる (`..` を書かない)。DLL の状態を足すと、プロセスごとか共有かを決めるまでコンパイルが通らない。
         let Windows {
             // 下で入れ替える、プロセスごとのもの (user32 は `local` だけ)。
-            core: _, kernel32: _, winmm: _, ddraw: _, dsound: _, ole32: _, oleaut32: _, gdiplus: _, msacm32: _, msvfw32: _, d2d1: _, d3d8: _, d3d9: _, d3dx9: _, dinput8: _, quartz: _, ws2_32: _, comctl32: _, usp10: _, uxtheme: _, win16: _, xinput1_4: _, user32: _,
+            core: _, kernel32: _, winmm: _, ddraw: _, dsound: _, dwrite: _, ole32: _, oleaut32: _, gdiplus: _, msacm32: _, msvfw32: _, d2d1: _, d3d8: _, d3d9: _, d3dx9: _, dinput8: _, quartz: _, ws2_32: _, comctl32: _, usp10: _, uxtheme: _, win16: _, xinput1_4: _, user32: _,
             // システム全体のものと、状態の無いもの。
             gdi32: _, advapi32: _, appcore: _, mpr: _, imm32: _, wtsapi32: _, shlwapi: _, shell32: _, version: _, crt: _, procs: _,
         } = &*self;
@@ -136,6 +138,7 @@ impl Windows {
         core::mem::swap(&mut self.winmm, &mut parked.winmm);
         core::mem::swap(&mut self.ddraw, &mut parked.ddraw);
         core::mem::swap(&mut self.dsound, &mut parked.dsound);
+        core::mem::swap(&mut self.dwrite, &mut parked.dwrite);
         core::mem::swap(&mut self.ole32, &mut parked.ole32);
         core::mem::swap(&mut self.oleaut32, &mut parked.oleaut32);
         core::mem::swap(&mut self.gdiplus, &mut parked.gdiplus);

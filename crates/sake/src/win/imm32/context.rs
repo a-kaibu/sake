@@ -25,11 +25,10 @@ use crate::win::user32::Hwnd;
 use crate::win::Reply;
 
 /// 入力文脈の関数。
-pub static APIS: [Api; 4] = [
+pub static APIS: [Api; 3] = [
     api!(Imm32, "ImmGetContext", imm_get_context),
     api!(Imm32, "ImmReleaseContext", imm_release_context),
     api!(Imm32, "ImmAssociateContext", imm_associate_context),
-    api!(Imm32, "ImmGetDefaultIMEWnd", imm_get_default_ime_wnd),
 ];
 
 /// 最初に作るスレッドの既定の入力文脈の番号。
@@ -196,21 +195,4 @@ fn imm_associate_context(ctx: &mut Ctx<'_, '_, Imm32>, (hwnd, context): (Hwnd, u
         associations.insert(hwnd, context);
     }
     ctx.fail(WinError::SUCCESS, change.answer)
-}
-
-/// `ImmGetDefaultIMEWnd(ウィンドウ)`。
-///
-/// # 契約
-/// - 拒む: NULL でない無いウィンドウと他のスレッドのウィンドウ、[`super::needs::default_ime_window`] の拒むものなら `End`
-/// - 後: ウィンドウを一つも作っていなければ NULL。他はスレッドの既定の IME のウィンドウで、NULL のウィンドウでも、入力文脈を外したウィンドウでも同じ。最後のエラーは変えない @test(sake::guests immwnd::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ハンドルが尽きたときは何も書かない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Imm32>, (Hwnd,)) -> Result<Reply, End>)]
-fn imm_get_default_ime_wnd(ctx: &mut Ctx<'_, '_, Imm32>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
-    if hwnd.0 != 0 {
-        own_window(ctx, "ImmGetDefaultIMEWnd", hwnd)?;
-    }
-    super::needs::default_ime_window(ctx).map(Reply::Return)
 }

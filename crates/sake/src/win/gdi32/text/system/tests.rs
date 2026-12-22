@@ -7,8 +7,8 @@ use crate::win::gdi32::Gdi;
 /// 機械のフォント msgothic.ttc の面。
 pub(in crate::win::gdi32::text) fn msgothic() -> Vec<FontFile> {
     let fonts = sake_testkit::machine_fonts().unwrap();
-    let machine: Vec<MachineFont<'_>> = fonts.iter().map(|(name, bytes)| MachineFont { name, bytes }).collect();
-    load(&machine).unwrap()
+    let (name, bytes) = fonts.iter().find(|font| font.0 == "msgothic.ttc").unwrap();
+    load(&[MachineFont { name, bytes }]).unwrap()
 }
 
 /// msgothic.ttc を機械のフォントにした Gdi。

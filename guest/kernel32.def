@@ -9,10 +9,16 @@ CancelWaitableTimer@4
 CloseHandle@4
 CompareFileTime@8
 CompareStringA@24
+ConvertFiberToThread@0
+ConvertThreadToFiber@4
+ConvertThreadToFiberEx@8
 CopyFileA@12
 CreateDirectoryA@8
 CreateDirectoryW@8
 CreateEventA@16
+CreateEventW@16
+CreateFiber@12
+CreateFiberEx@20
 CreateFileA@28
 CreateFileMappingA@24
 CreateFileMappingW@24
@@ -26,6 +32,7 @@ CreateToolhelp32Snapshot@8
 CreateWaitableTimerA@12
 DecodePointer@4
 DeleteCriticalSection@4
+DeleteFiber@4
 DeleteFileA@4
 DeleteFileW@4
 DisableThreadLibraryCalls@4
@@ -172,6 +179,7 @@ IsDBCSLeadByte@4
 IsDBCSLeadByteEx@8
 IsDebuggerPresent@0
 IsProcessorFeaturePresent@4
+IsThreadAFiber@0
 IsValidCodePage@4
 IsValidLocale@8
 IsWow64Process@8
@@ -246,6 +254,7 @@ SizeofResource@8
 Sleep@4
 SleepConditionVariableCS@12
 SleepConditionVariableSRW@16
+SwitchToFiber@4
 SystemTimeToFileTime@8
 TlsAlloc@0
 TlsFree@4

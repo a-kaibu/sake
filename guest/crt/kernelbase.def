@@ -29,3 +29,6 @@ InitOnceComplete
 InitializeConditionVariable
 WakeConditionVariable
 WakeAllConditionVariable
+WaitOnAddress
+WakeByAddressSingle
+WakeByAddressAll

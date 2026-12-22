@@ -22,7 +22,11 @@ sake-cpu.workspace = true
 [dev-dependencies]
 sake-host-fake.workspace = true
 proptest.workspace = true
+sake-jit.workspace = true
+sake-ssa.workspace = true
 sake-testkit.workspace = true
+sake-wasm.workspace = true
+sake-wasmi.workspace = true
 
 [lints]
 workspace = true

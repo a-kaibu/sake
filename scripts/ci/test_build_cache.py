@@ -52,10 +52,37 @@ class Times(unittest.TestCase):
         times = self.times()
         self.assertEqual((times["a/b/edited.rs"], times["d"], times["c/same.rs"], times["a/same.rs"]), (200, 200, 300, 100))
 
+    def test_only_the_large_crate_gets_the_parallel_compiler(self):
+        root = Path(build_cache.__file__).parents[2]
+        wrapper = build_cache.settings(root, posix=True)["RUSTC_WRAPPER"]
+        self.assertNotIn("RUSTC_WRAPPER", build_cache.settings(root, posix=False))
+        unit = ("--cfg", 'feature="unit"')
+        for crate, given, wanted in (("sake", (), "-Zthreads=4 sake"), ("sake", unit, "--cfg feature=\"unit\" -Zthreads=4 --cfg test --cap-lints allow sake"),
+                                     ("sake_cpu", (), " "), ("serde", unit, "--cfg feature=\"unit\" ")):
+            with self.subTest(crate, given=given):
+                # rustc の代わりに、渡された旗と RUSTC_BOOTSTRAP を書く。
+                made = subprocess.run([wrapper, "bash", "-c", 'echo "${@:3} ${RUSTC_BOOTSTRAP:-}"', "rustc", "--crate-name", crate, *given], check=True, capture_output=True, text=True)
+                self.assertEqual(made.stdout, f"{wanted}\n")
+
     def test_unchanged_sources_keep_every_time(self):
         build_cache.fresh(self.root, 100)
         self.assertEqual(build_cache.fresh(self.root, 200), [])
         self.assertEqual(set(self.times().values()), {100})
+
+
+class Trimmed(unittest.TestCase):
+    def test_only_the_executables_of_tests_are_removed(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            build = root / "target/debug/build/sake"
+            files = {"1/fingerprint/test-integration-test-abort", "1/out/abort-1", "1/out/abort-1.d", "2/fingerprint/test-lib-sake", "2/out/sake-2.exe",
+                     "3/fingerprint/lib-sake", "3/out/libsake-3.rlib", "4/fingerprint/run-build-script-build-script-build", "4/out/latest.txt"}
+            for name in files:
+                (build / name).parent.mkdir(parents=True, exist_ok=True)
+                (build / name).write_text("12345", encoding="utf-8")
+            self.assertEqual(build_cache.trim(root), 10)
+            left = {path.relative_to(build).as_posix() for path in build.rglob("*") if path.is_file()}
+            self.assertEqual(files - left, {"1/out/abort-1", "2/out/sake-2.exe"})
 
 
 if __name__ == "__main__":

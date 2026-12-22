@@ -151,7 +151,7 @@ pub(super) fn create_depth_stencil_surface(ctx: &mut Ctx<'_, '_, D3d8>, (this, w
     if !plain_creatable(API, shape)? {
         return refuse(ctx, API, out);
     }
-    let image = if format == D16_LOCKABLE { guest_image(ctx, shape)? } else { Image::new(shape, Place::Depth) };
+    let image = if format == D16_LOCKABLE { guest_image(ctx, shape)? } else { Image::buried(shape)? };
     give_surface(ctx, API, this, image, out)
 }
 

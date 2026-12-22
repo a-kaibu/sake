@@ -26,7 +26,7 @@ if [ -n "${CHECK_BASE:-}" ]; then
     native="$(sed -n 's/^native //p' target/chosen-guests.txt)"
     hosted="$(sed -n 's/^sake //p' target/chosen-guests.txt)"
 fi
-# 機械のフォント (リポジトリに入れない msgothic.ttc) を target/fonts に置く (システムのフォントの層が読む)。
+# 機械のフォント (リポジトリに入れない msgothic.ttc と meiryo.ttc) を target/fonts に置く (システムのフォントの層が読む)。
 scripts/ci/fonts.sh
 # Quiet Cargo output hides where the time between comparison loops goes.
 build_timed() {
@@ -40,8 +40,11 @@ build_timed() {
 out="target/guest"
 # sake と rawread の実ホスト (rawread は製品と同じ依存でビルドし、sake を試験用の依存で作り直さない) は、ゲストの
 # ビルドと並べて作る。実機の比較は時刻を測るので、比べ始める前に終わるのを待つ。
+# main の run は、sake を動かさないときも作って途中結果に残す (PR は変えた所だけを作り直す)。crate の中の LTO は、変えていない所の
+# 機械語まで作り直すので使わない。
 build_release() {
-    if [ -z "$hosted" ]; then return 0; fi
+    if [ -z "$hosted" ] && [ "${GITHUB_REF:-}" != refs/heads/main ]; then return 0; fi
+    export CARGO_PROFILE_RELEASE_LTO=off
     build_timed sake-release-build cargo build -q --locked --release -p sake-cli
     build_timed rawread-release-build cargo build -q --locked --release -p sake-rawread-ci --example rawread-host
 }
@@ -249,9 +252,10 @@ run_on_sake() {
         # rawread は上で比べた。実機で測った表だけのゲスト (guest/guests.toml の measured_only) は sake が同じ出力を作らない。
         if [ "$name" = rawread ] || [ "${on_sake[$name]}" != sake ]; then continue; fi
         set +e
-        # 機械のフォントは Windows 実機の C:\Windows\Fonts と同じファイル (試験の guests.rs と同じく添える)。
+        # 機械のフォントは Windows 実機の C:\Windows\Fonts と同じファイル (試験の guests.rs と同じく添える)。書体の一覧は、
+        # 比べる記録と同じく実機で測った全て。
         # shellcheck disable=SC2086
-        timeout 120 target/release/sake run "$(exe_of "$name" "$root")" --fonts target/fonts ${options[$name]} > "target/sake-$name.txt" 2> "target/sake-$name.err"
+        timeout 120 target/release/sake run "$(exe_of "$name" "$root")" --fonts target/fonts --measured-font-list ${options[$name]} > "target/sake-$name.txt" 2> "target/sake-$name.err"
         code=$?
         set -e
         check "sake (実ホスト)" "$name" "target/sake-$name.txt" "$code" "target/sake-$name.err" || failed=1

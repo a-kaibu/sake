@@ -11,7 +11,7 @@ mod translated_api {
     use super::translate::same;
     use sake::end::End;
     use sake_host_fake::Behavior;
-    use sake::run::{CodePage, Options};
+    use sake::run::{CodePage, FontList, Options, Program};
     use sake_wasm::dispatch::Limits as CacheLimits;
 
     /// 参照実行器と翻訳した実行が同じで、標準出力が Windows 実機 (`guest/<名前>.golden`) と同じ、
@@ -19,7 +19,7 @@ mod translated_api {
     /// (CI の Windows 実機と比べるゲストは Western)。
     pub fn matches_golden(exe: &[u8], exit: u32, golden: &[u8], code_page: CodePage) {
         let options = Options { code_page, ..Options::default() };
-        let (outcome, seen, _) = same(exe, Behavior::default(), options, CacheLimits::DEFAULT);
+        let (outcome, seen, _) = same(Program::exe(exe).listing(FontList::Measured), Behavior::default(), options, CacheLimits::DEFAULT);
         assert_eq!(outcome.end, End::Exited { code: exit, exception: None });
         assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(golden));
         assert!(seen.stderr.is_empty(), "{:?}", String::from_utf8_lossy(&seen.stderr));

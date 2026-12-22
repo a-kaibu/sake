@@ -5,8 +5,10 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::ctx::Ctx;
+use crate::win::error::WinError;
 use crate::win::gdi32::Hgdi;
 use crate::win::gdi32::packed::Pixels;
+use crate::win::user32::Hwnd;
 
 use super::Comctl32;
 
@@ -101,4 +103,35 @@ pub(super) fn delete_bitmap(ctx: &mut Ctx<'_, '_, Comctl32>, bitmap: Hgdi) -> Re
     let at = ctx.at();
     let (win, env) = ctx.whole();
     crate::win::gdi32::api::delete_object(&mut Ctx::new(win, env, at), (bitmap.0,)).map(|_| ())
+}
+
+/// user32 のウィンドウ `hwnd` の手続きを、平らなスクロールバーの手続き (sake.dll の FlatProc) に差し替える。
+///
+/// # 契約
+/// - 拒む: 境界の入口が尽きれば内部の不変条件の違反
+/// - 後: 元の手続きのアドレス。無いウィンドウは `None` で何も変えない @test(sake::guests flatform::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 新しい入口を足した後で範囲を超えると分かる
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, Hwnd) -> Result<Option<u32>, End>)]
+pub(super) fn subclass(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: Hwnd) -> Result<Option<u32>, End> {
+    let spec = crate::win::api::find(crate::win::api::Dll::Sake, "FlatProc").ok_or(crate::win::state("表に無い平らなスクロールバーの手続き"))?;
+    let (win, _) = ctx.whole();
+    let gate = win.gate_address(crate::win::GateTarget::Api(spec)).ok_or(crate::win::state("境界の入口が尽きた"))?;
+    Ok(win.user32.windows.get_mut(&hwnd).map(|window| core::mem::replace(&mut window.proc_addr, gate)))
+}
+
+/// user32 の無いウィンドウ `hwnd` の最後のエラー ([`crate::win::user32::imewnd::absent`])。
+///
+/// # 契約
+/// - 拒む: [`crate::win::user32::imewnd::absent`] の拒むハンドルなら `End`
+/// - 後: ウィンドウがあれば `None`、無ければその最後のエラー @test(sake::guests flatform::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&Ctx<Comctl32>, Hwnd) -> Result<Option<WinError>, End>)]
+pub(super) fn absent(ctx: &Ctx<'_, '_, Comctl32>, hwnd: Hwnd) -> Result<Option<WinError>, End> {
+    let user = &ctx.view().user32;
+    if user.window(hwnd.0).is_some() { Ok(None) } else { crate::win::user32::imewnd::absent(user, hwnd.0).map(Some) }
 }

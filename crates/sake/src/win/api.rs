@@ -59,6 +59,8 @@ pub enum Dll {
     Dinput8,
     /// DirectSound。
     Dsound,
+    /// DirectWrite。
+    Dwrite,
     /// GDI。
     Gdi32,
     /// GDI+。
@@ -115,7 +117,7 @@ pub enum Dll {
 
 impl Dll {
     /// 全ての DLL。
-    pub const ALL: [Dll; 34] = [Dll::Advapi32, Dll::Appcore, Dll::Comctl32, Dll::D2d1, Dll::D3d8, Dll::D3d9, Dll::D3dx9, Dll::Ddraw, Dll::Dinput, Dll::Dinput8, Dll::Dsound, Dll::Gdi32, Dll::Gdiplus, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Msacm32, Dll::Msvfw32, Dll::Ole32, Dll::Oleaut32, Dll::Quartz, Dll::Sake, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Usp10, Dll::Uxtheme, Dll::Version, Dll::Winmm, Dll::Ws2_32, Dll::Wtsapi32, Dll::Xinput1_3, Dll::Xinput1_4, Dll::Xinput9_1_0];
+    pub const ALL: [Dll; 35] = [Dll::Advapi32, Dll::Appcore, Dll::Comctl32, Dll::D2d1, Dll::D3d8, Dll::D3d9, Dll::D3dx9, Dll::Ddraw, Dll::Dinput, Dll::Dinput8, Dll::Dsound, Dll::Dwrite, Dll::Gdi32, Dll::Gdiplus, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Msacm32, Dll::Msvfw32, Dll::Ole32, Dll::Oleaut32, Dll::Quartz, Dll::Sake, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Usp10, Dll::Uxtheme, Dll::Version, Dll::Winmm, Dll::Ws2_32, Dll::Wtsapi32, Dll::Xinput1_3, Dll::Xinput1_4, Dll::Xinput9_1_0];
 
     /// モジュールの名前 (小文字、拡張子なし)。
     ///
@@ -132,6 +134,7 @@ impl Dll {
             Dll::Dinput => "dinput",
             Dll::Dinput8 => "dinput8",
             Dll::Dsound => "dsound",
+            Dll::Dwrite => "dwrite",
             Dll::Gdi32 => "gdi32",
             Dll::Gdiplus => "gdiplus",
             Dll::Kernel32 => "kernel32",
@@ -179,6 +182,7 @@ impl Dll {
             Dll::Dinput => &super::dinput::TABLES,
             Dll::Dinput8 => &super::dinput8::TABLES,
             Dll::Dsound => &super::dsound::TABLES,
+            Dll::Dwrite => &super::dwrite::TABLES,
             Dll::Gdi32 => &super::gdi32::TABLES,
             Dll::Gdiplus => &super::gdiplus::TABLES,
             Dll::Kernel32 => &super::kernel32::TABLES,

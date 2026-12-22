@@ -1,9 +1,8 @@
 //! 状態を変える段 ([`Effect`]) の処理。
 
-use super::{mouse_move, show};
+use super::{capture, mouse_move, show};
 use crate::end::End;
 use crate::win::gdi32::surface::Region;
-use crate::win::user32::api::WS_VISIBLE;
 use crate::win::user32::seq::Effect;
 use crate::win::user32::{User, child, control, family, grow, paint};
 use crate::win::{Env, state};
@@ -18,9 +17,7 @@ use crate::win::{Env, state};
 pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), End> {
     match effect {
         Effect::ShowChild(hwnd) => {
-            let window = user.windows.get_mut(&hwnd).ok_or(state("見せる子が無い"))?;
-            window.visible = true;
-            window.style |= WS_VISIBLE;
+            show::set_visible(user.windows.get_mut(&hwnd).ok_or(state("見せる子が無い"))?, true);
             if family::shown(user, hwnd) {
                 user.invalidate_family(hwnd).ok_or(state("見せる子が無い"))?;
                 user.windows.get_mut(&hwnd).ok_or(state("見せる子が無い"))?.border = super::super::Border::Unpainted;
@@ -28,11 +25,10 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
         }
         Effect::HideChild(hwnd) => {
             if let Some(window) = user.windows.get_mut(&hwnd) {
-                window.visible = false;
+                show::set_visible(window, false);
                 window.update = Region::default();
                 window.erase = false;
                 window.border.painted();
-                window.style &= !WS_VISIBLE;
             }
         }
         Effect::Uncover { hwnd, rect } => {
@@ -51,13 +47,10 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
         }
         Effect::Reorder { hwnd, end } => child::place(user, hwnd, end)?,
         Effect::Show(hwnd) => show::reveal(user, hwnd)?,
-        Effect::Reveal(hwnd) => {
-            let window = user.windows.get_mut(&hwnd).ok_or(state("見せるウィンドウが無い"))?;
-            window.visible = true;
-            window.style |= WS_VISIBLE;
-            user.raise(hwnd);
-        }
+        Effect::ShowFamily(hwnd) => show::reveal_family(user, hwnd)?,
+        Effect::Reveal(hwnd) => show::reveal_unpainted(user, hwnd)?,
         Effect::Hide(hwnd) => show::conceal(user, hwnd)?,
+        Effect::HideByStyle(hwnd) => show::conceal_by_style(user, hwnd)?,
         Effect::Press { hwnd, pressed } => {
             if let Some(control) = user.control_mut(hwnd) {
                 control.pressed = pressed;
@@ -68,16 +61,8 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
                 *checked = !*checked;
             }
         }
-        Effect::Capture(hwnd) => {
-            user.desktop.capture = Some(hwnd);
-            mouse_move(user, env)?;
-        }
-        Effect::Release(hwnd) => {
-            if user.desktop.capture == Some(hwnd) {
-                user.desktop.capture = None;
-                mouse_move(user, env)?;
-            }
-        }
+        Effect::Capture { hwnd, hold } => capture::hold(user, hwnd, hold),
+        Effect::Release(hwnd) => capture::release(user, env, hwnd)?,
         Effect::Activate(hwnd) => {
             // 前面へ来る途中で壊されたウィンドウは活性にならない。
             if !user.windows.contains_key(&hwnd) {
@@ -90,13 +75,20 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
             user.desktop.activation.activate_behind(hwnd);
             user.raise(hwnd);
         }
-        Effect::ActivateHidden(hwnd) => user.desktop.activation.activate_behind(hwnd),
+        Effect::ActivateHidden(hwnd) => user.activate_hidden(hwnd),
         Effect::Raise(hwnd) => user.raise(hwnd),
         Effect::Foreground => user.desktop.activation.bring_front(),
         Effect::Deactivate => user.desktop.activation.deactivate(),
         Effect::Arranged => mouse_move(user, env)?,
         Effect::Invalidate(hwnd) => {
             user.invalidate_family(hwnd).ok_or(state("描き直すウィンドウが無い"))?;
+        }
+        Effect::Redraw { hwnd, erase } => {
+            let area = user.child_area(hwnd).filter(|area| !area.is_empty());
+            if let (Some(area), Some(window)) = (area, user.windows.get_mut(&hwnd)) {
+                window.update = Region::rect(area);
+                window.erase = window.erase || erase;
+            }
         }
         Effect::Validate(hwnd) => {
             if let Some(window) = user.windows.get_mut(&hwnd) {
@@ -108,9 +100,7 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
                 entry.bar.inactive = inactive;
             }
         }
-        Effect::Unplace(hwnd) => {
-            user.placing.remove(&hwnd);
-        }
+        Effect::Unplace(hwnd) => drop(user.placing.remove(&hwnd)),
         Effect::Grown { hwnd, before } => {
             grow::grown(user.windows.get_mut(&hwnd).ok_or(state("広げたウィンドウが無い"))?, before);
         }

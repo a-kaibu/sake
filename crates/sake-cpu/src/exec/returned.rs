@@ -6,8 +6,8 @@
 
 use super::{Access, Bus, Cause, Exit, MemFault, step_inst};
 use crate::inst::x87::{Operand, Real, X87};
-use crate::inst::{Atomicity, Inst, MemRef, Op};
-use crate::state::Cpu;
+use crate::inst::{Atomicity, Inst, MemRef, Op, Seg};
+use crate::state::{Cpu, Flags};
 
 /// 番地 0 に 4 バイトの値だけがあるメモリ。
 struct Word([u8; 4]);
@@ -49,7 +49,7 @@ impl Bus for Word {
 ///
 /// # 契約
 /// - 拒む: 隠していない x87 の例外が待っていれば、FLD と同じ [`Exit::Trap`]
-/// - 後: x87 の状態が、`bits` を置いたメモリからの FLD m32 の後と同じ (積む先が空きでなければ不定値と IE・SF・C1)。他のレジスタと EIP は変わらない @test(a_returned_float_is_loaded_like_fld)
+/// - 後: x87 の状態が、`bits` を置いたメモリからの FLD m32 の後と同じ (積む先が空きでなければ不定値と IE・SF・C1)。他のレジスタと EIP は変わらず、一命令ごとのトラップも起こさない @test(a_returned_float_is_loaded_like_fld)
 /// - 変える: cpu.fpu
 /// - 失敗: 何も変えない @test(a_returned_float_is_loaded_like_fld)
 ///
@@ -58,7 +58,9 @@ impl Bus for Word {
 pub fn load_single(cpu: &mut Cpu, bits: u32) -> Result<(), Exit> {
     let load = Op::X87(X87::Load(Operand::Real(MemRef::absolute(0), Real::F32)));
     let mut after = *cpu;
-    step_inst(&mut after, &mut Word(bits.to_le_bytes()), Inst { len: 2, op: load, atomicity: Atomicity::Plain })?;
+    // 一命令ごとのトラップは、戻った後のゲストの命令で起きる。
+    after.flags = after.flags.with(Flags::TF, 0);
+    step_inst(&mut after, &mut Word(bits.to_le_bytes()), Inst { len: 2, op: load, atomicity: Atomicity::Plain, seg: Seg::Flat })?;
     cpu.fpu = after.fpu;
     Ok(())
 }

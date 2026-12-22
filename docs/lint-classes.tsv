@@ -31,6 +31,7 @@ cpu-approximation	番人	d3dx9 の計算の近似は型 Single の reciprocal・
 crt-extended	意味	
 crt-ledger	意味	
 ctx-needs	番人	Ctx::whole・view は pub(in crate::win)。規則は needs.rs の外で呼ぶことを止める (Rust の可視性はファイルを選べない)
+d3d9-rows	意味	
 ddraw-layout	番人	desc.rs の型が欄を持つ。規則は位置を数で書くことを止める
 deadlines-caught-up	番人	Timekeeper の権利の型。規則は Runtime::advance の外で時刻を進めることを止める
 declared-once	体裁	同じファイルで同じ module の宣言と同じ use を二度書かない
@@ -49,6 +50,7 @@ flux-arms	意味
 flux-ice	意味	
 flux-scope	方針	Flux を全ての crate で
 flux-signed	方針	全ての関数に篩型 (こた 2026-12-19)
+flux-views	意味	
 function-size	体裁	関数の長さ
 gdi-rows	番人	面の帯 Band の read_row・write_row。規則は描画が画素ごとの get・put で行の位置を計算し直すことを止める (get・put は性質試験が参照に使う)
 geom-types	番人	win/geom.rs の長方形の型。規則は他の長方形の型を作ることを止める
@@ -80,6 +82,7 @@ measured-tables	意味
 merge-leftovers	体裁	取り込みの衝突を解いた後の残り物のファイルと道具の配布物を置かない
 meter-frames	意味	
 miss-keeps-links	意味	
+movie-rows	意味	
 mutants-ledger	方針	変異試験
 nested-locks	意味	
 nls-table	意味	
@@ -103,11 +106,13 @@ personality-layers	番人	失敗と終わり方は型 (Refusal・End) でだけ�
 pixel-masks	番人	win/pixels.rs の Masks。規則は詰め方を他で書くことを止める
 polyform-noncommercial	方針	ライセンス (こた 2026-12-05)
 ported-measured	意味	
+printf-letters	意味	
 proofs-listed	意味	
 proofs-vtables	意味	
 query-scan	意味	
 quiet-ended	意味	
 real-only	番人	GDI+ と Direct2D の数の型 Real。規則は real.rs の外で f32・f64 の四則に戻すことを止める
+region-one-exit	意味	
 replay-complete	意味	
 required-lints	方針	コンパイラと clippy の禁止を緩めない
 rewrites-proved	意味	
@@ -134,16 +139,19 @@ trace-executor	意味
 translated-sees-all	意味	
 translator-cost	意味	
 trial-installs	方針	インストーラーで入れる体験版は入れた後の置き方で動かす (書庫のまま起動すると一枚の画面で終わり、数だけでは誤りと分からない)
+trial-scenes	方針	体験版は題名の画面が Windows と同じに出るかで判定し、画面の絵を公開の場所に出さない (こた 2026-12-22)
 trials-cross	意味	
 trials-store	方針	体験版は GitHub Packages の固定した層だけから取り、継続ベンチの基準を体験版ごとに持つ (こた 2026-12-20)
 typed-ledgers	番人	台帳は crate::doc の型で読む。規則は文字列の処理で読むことを止める
 underflow-guard	意味	
 unsafe-entry	番人	oracle の入口は unsafe fn。規則は # Safety の無い入口を止める
 unsafe-outside-workspace	意味	
+unsettled-drawn	意味	
 user-default	意味	
 user-queue-writes	番人	列への書き込みは msg::queue。規則はその外で書くことと黙って捨てることを止める
 verified-lines	意味	
 wasm-divisions-guarded	番人	割り算の命令は divide.rs の divide。規則はその外で積むことを止める
+wasm-simd	意味	
 weekly-checks	方針	週次の検査
 win16-ledger	意味	
 window-dc-live	意味	

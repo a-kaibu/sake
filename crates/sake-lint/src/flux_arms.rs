@@ -1,4 +1,4 @@
-//! 規則 flux-arms: 篩型の検査器 (Flux) が match の腕の合流で止まる形。中身を持つ列挙子の match の二つの腕を for 文だけにする、欄の中身を可変で借りる腕と同じ値の別の欄を使う腕を並べる。
+//! 規則 flux-arms: 篩型の検査器 (Flux) が match の腕の合流で止まる形。中身を持つ列挙子の match の二つの腕を for 文だけにする、for 文だけの腕の一つで array_windows を回す、欄の中身を可変で借りる腕と同じ値の別の欄を使う腕を並べる。
 
 use quote::ToTokens;
 use syn::visit::Visit;
@@ -7,17 +7,22 @@ use syn::{Block, Expr, ExprField, ExprIf, ExprMatch, Pat, PatIdent, Stmt};
 use crate::{Report, Repo, Rule};
 
 const LOOPS: &str = "中身を持つ列挙子 (Option・Result の他) の match か if let の二つの腕を for 文だけにすると Flux が ICE で止まる (infer.rs の impossible case reached。腕ごとの繰り返しを関数に分ける)";
+const WINDOWS: &str = "match の二つの腕を for 文だけにし、その一つで array_windows を回すと Flux が ICE で止まる (infer.rs の impossible case reached。腕では並びだけを作り、match の外で回す)";
 const LENDS: &str = "match の腕で欄の中身を可変で借り、別の腕で同じ値の別の欄を使うと Flux が止まる (error jumping to join point。as_mut().unwrap_or(..) で一つの借りにするか、if let で return する)";
 
-/// 製品のクレートに、Flux が腕の合流で止まる match が無い。
-fn flux_arms(repo: &Repo, report: &mut Report) {
+/// Flux が確かめるファイルごとに `check` を呼ぶ。sake の build script (build.rs と build/ 以下) も Flux が確かめる。
+pub(crate) fn each_checked(repo: &Repo, report: &mut Report, check: fn(&str, &str, &mut Report)) {
     for (path, text) in repo.under("crates/", ".rs") {
-        // sake の build script (build.rs と build/ 以下) も Flux が確かめる。
         let checked = path.contains("/src/") || path.starts_with("crates/sake/build");
         if checked && !path.starts_with("crates/sake-lint/") {
             check(path, text, report);
         }
     }
+}
+
+/// 製品のクレートに、Flux が腕の合流で止まる match が無い。
+fn flux_arms(repo: &Repo, report: &mut Report) {
+    each_checked(repo, report, check);
 }
 
 fn check(path: &str, text: &str, report: &mut Report) {
@@ -37,6 +42,12 @@ const fn loops(block: &Block) -> bool {
 /// 中身が for 文だけの式か。
 const fn looping(body: &Expr) -> bool {
     matches!(body, Expr::Block(body) if loops(&body.block))
+}
+
+/// `array_windows` を回す for 文だけの式か。
+fn slides(body: &Expr) -> bool {
+    let Expr::Block(body) = body else { return false };
+    matches!(body.block.stmts.as_slice(), [Stmt::Expr(Expr::ForLoop(each), _)] if matches!(&*each.expr, Expr::MethodCall(call) if call.method == "array_windows"))
 }
 
 /// Option と Result の他の、中身を持つ列挙子の型紙か。
@@ -90,8 +101,12 @@ struct Arms(Vec<(usize, &'static str)>);
 impl<'ast> Visit<'ast> for Arms {
     fn visit_expr_match(&mut self, node: &'ast ExprMatch) {
         let line = node.match_token.span.start().line;
-        if node.arms.iter().filter(|arm| looping(&arm.body)).count() > 1 && node.arms.iter().any(|arm| carries(&arm.pat)) {
-            self.0.push((line, LOOPS));
+        if node.arms.iter().filter(|arm| looping(&arm.body)).count() > 1 {
+            if node.arms.iter().any(|arm| carries(&arm.pat)) {
+                self.0.push((line, LOOPS));
+            } else if node.arms.iter().any(|arm| slides(&arm.body)) {
+                self.0.push((line, WINDOWS));
+            }
         }
         if let Some(field) = lent(node) {
             let mut sibling = Sibling { field, found: false };
@@ -145,6 +160,24 @@ fn put(state: &mut State, key: Key, words: Vec<u32>) -> Option<Vec<u32>> {
 }
 ";
 
+const SLID: &str = "
+fn edges(shape: Shape, order: &[usize], placed: &mut [Vertex]) {
+    match shape {
+        Shape::Lines => {
+            for ends in order.as_chunks::<2>().0 {
+                edge(placed, *ends);
+            }
+        }
+        Shape::LineStrip => {
+            for ends in order.array_windows::<2>() {
+                edge(placed, *ends);
+            }
+        }
+        Shape::Points => {}
+    }
+}
+";
+
 /// 自己試験: 状態の塊の種類ごとの覚え方を、一つの match の、for 文だけの腕で書く。
 fn looped(repo: &mut Repo) {
     repo.append("crates/sake/src/win/d3d8/block.rs", LOOPED);
@@ -155,18 +188,23 @@ fn lending(repo: &mut Repo) {
     repo.append("crates/sake/src/win/d3d8/state.rs", LENT);
 }
 
+/// 自己試験: 線の形ごとの頂点の組を、腕の中で回す。
+fn sliding(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/fixed3d/draw.rs", SLID);
+}
+
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "flux-arms",
     kind: crate::Kind::Structure,
-    about: "製品のクレートに、篩型の検査器 (Flux) が腕の合流で止まる match (中身を持つ列挙子の match の二つの腕を for 文だけにする、欄の中身を可変で借りる腕と同じ値の別の欄を使う腕を並べる) を書かない",
+    about: "製品のクレートに、篩型の検査器 (Flux) が腕の合流で止まる match (中身を持つ列挙子の match の二つの腕を for 文だけにする、for 文だけの腕の一つで array_windows を回す、欄の中身を可変で借りる腕と同じ値の別の欄を使う腕を並べる) を書かない",
     check: flux_arms,
-    breaks: &[looped, lending],
+    breaks: &[looped, sliding, lending],
 };
 
 #[cfg(test)]
 mod tests {
-    use super::{LENT, LOOPED, check};
+    use super::{LENT, LOOPED, SLID, check};
     use crate::Report;
 
     fn count(text: &str) -> usize {
@@ -191,6 +229,15 @@ mod tests {
         let choice = |pat: &str| format!("fn f() {{ if let {pat} = s {{ for k in v {{ g(k); }} }} else {{ for k in v {{ g(k); }} }} }}");
         assert_eq!(count(&choice("Scope::Kind(_)")), 1);
         assert_eq!(count(&choice("Some(_)")), 0);
+    }
+
+    /// 中身の無い列挙子の for 文だけの二つの腕で止まるのは、一つが array_windows を回すときだけ (Flux で一つずつ確かめた形)。
+    #[test]
+    fn loops_over_windows_in_one_of_two_arms_are_found() {
+        assert_eq!(count(SLID), 1);
+        for (from, to, found) in [("order.array_windows::<2>()", "order.as_chunks::<2>().0.iter().rev()", 0), ("            for ends in order.as_chunks", "            clear(placed);\n            for ends in order.as_chunks", 0)] {
+            assert_eq!(count(&SLID.replace(from, to)), found, "{from} -> {to}");
+        }
     }
 
     /// 腕の借りで止まるのは、可変で借りた欄と同じ値の別の欄を他の腕で使うときだけ (Flux で一つずつ確かめた形)。

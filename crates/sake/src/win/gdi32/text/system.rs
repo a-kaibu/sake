@@ -123,22 +123,51 @@ fn named(files: &[FontFile], want: &[u16]) -> Option<(usize, usize)> {
 pub(super) fn find(files: &[FontFile], face: &[u8], asked: Asked, code_page: CodePage) -> Option<SystemFace> {
     let name = face.split(|&byte| byte == 0).next().unwrap_or_default();
     let want: Vec<u16> = wide(name, code_page)?.into_iter().map(upper).collect();
-    let of = |(file, face): (usize, usize), choice| SystemFace { file, face, code_page, choice };
-    let target = |name: &str| named(files, &name.encode_utf16().collect::<Vec<u16>>());
+    if let Some(face) = held(files, &want, code_page) {
+        return Some(face);
+    }
     match code_page {
-        CodePage::Western => named(files, &want).map(|at| of(at, Choice::Named)),
+        CodePage::Western => None,
         CodePage::Japanese => {
-            if let Some((_, to)) = SUBSTITUTES_JAPANESE.iter().find(|(alias, _)| want.iter().copied().eq(alias.encode_utf16())) {
-                return target(to).map(|at| of(at, Choice::Substituted));
-            }
-            if let Some(at) = named(files, &want) {
-                return Some(of(at, Choice::Named));
-            }
             if charset(asked.charset, code_page) != Some(SHIFTJIS_CHARSET) || super::substitute::installed(&want) {
                 return None;
             }
-            target(super::substitute::stand_in(asked.pitch_and_family)?.name()).map(|at| of(at, Choice::Mapped))
+            let (file, face) = named(files, &units(super::substitute::stand_in(asked.pitch_and_family)?.name()))?;
+            Some(SystemFace { file, face, code_page, choice: Choice::Mapped })
         }
+    }
+}
+
+/// 名前の UTF-16。
+///
+/// # 契約
+/// - 後: `name` の UTF-16 @test(faces_are_found_by_every_spelling_of_their_name)
+///
+/// 篩型で絞らない: 名前はどの長さでも (写すだけ)
+#[flux_rs::spec(fn(&str) -> Vec<u16>)]
+fn units(name: &str) -> Vec<u16> {
+    name.encode_utf16().collect()
+}
+
+/// 大文字の UTF-16 の名前 `want` で選べる、受け取ったファイルの面 (機械に無い名前の代わりの面を除く)。
+///
+/// [`find`] が名前で面を選ぶのも、書体の列挙が一覧に出すかを決めるのも、この一つの答えによる (一覧に出した書体を選べば必ず面が有る)。
+///
+/// # 契約
+/// - 拒む: 932 の別名 ([`SUBSTITUTES_JAPANESE`]) でも、ファイルの面の綴り ([`named`]) でもなければ `None`
+/// - 後: 932 の別名は指す面、他は一致する面 @test(faces_are_found_by_every_spelling_of_their_name) @test(every_listed_face_is_found_by_its_name)
+///
+/// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
+#[flux_rs::spec(fn(&[FontFile], &[u16], CodePage) -> Option<SystemFace>)]
+pub(super) fn held(files: &[FontFile], want: &[u16], code_page: CodePage) -> Option<SystemFace> {
+    let of = |(file, face): (usize, usize), choice| SystemFace { file, face, code_page, choice };
+    let alias = match code_page {
+        CodePage::Western => None,
+        CodePage::Japanese => SUBSTITUTES_JAPANESE.iter().find(|(alias, _)| want.iter().copied().eq(alias.encode_utf16())),
+    };
+    match alias {
+        Some((_, to)) => named(files, &units(to)).map(|at| of(at, Choice::Substituted)),
+        None => named(files, want).map(|at| of(at, Choice::Named)),
     }
 }
 
@@ -177,13 +206,11 @@ pub struct Metrics {
     pub maximum: i32,
     /// tmWeight。
     pub weight: i32,
-    /// tmFirstChar・tmLastChar・tmDefaultChar・tmBreakChar。
-    pub chars: [u8; 4],
     /// tmPitchAndFamily。
     pub pitch_and_family: u8,
     /// tmCharSet ([`charset`])。
     pub charset: u8,
-    /// OS/2 の文字の範囲 (TEXTMETRICW の文字を [`wide_chars`] で決める)。
+    /// OS/2 の文字の範囲 (TEXTMETRICA の文字は [`chars`]、TEXTMETRICW の文字は [`wide_chars`] で決める)。
     pub char_range: CharRange,
 }
 
@@ -277,7 +304,7 @@ pub(in crate::win::gdi32) const fn pitch_and_family(panose: Panose, fixed: bool,
     }
 }
 
-/// tmFirstChar・tmLastChar・tmDefaultChar・tmBreakChar: OS/2 の (usFirstCharIndex, usLastCharIndex) と既定の ANSI コードページから。
+/// TEXTMETRICA の tmFirstChar・tmLastChar・tmDefaultChar・tmBreakChar: OS/2 の (usFirstCharIndex, usLastCharIndex) と既定の ANSI コードページから。
 ///
 /// # 契約
 /// - 拒む: usFirstCharIndex が 0 でないか usLastCharIndex が 0xFF より小さい面は測っていないので `None`
@@ -298,7 +325,7 @@ pub(super) const fn chars(range: CharRange, code_page: CodePage) -> Option<[u8; 
 
 /// TEXTMETRICW の tmFirstChar・tmLastChar・tmDefaultChar・tmBreakChar: OS/2 の (usFirstCharIndex, usLastCharIndex)・頼んだ文字集合・既定のコードページから。
 ///
-/// Windows 実機 (guest/fontfilew.ja-golden の SHIFTJIS_CHARSET を頼んだ ＭＳ ゴシック と kz、guest/outlinetm.ja-golden の ANSI_CHARSET も頼んだ三つの面): 最初と最後は OS/2 のまま、
+/// Windows 実機 (guest/meiryow.ja-golden のメイリオ、guest/fontfilew.ja-golden の SHIFTJIS_CHARSET を頼んだ ＭＳ ゴシック と kz、guest/outlinetm.ja-golden の ANSI_CHARSET も頼んだ三つの面): 最初と最後は OS/2 のまま、
 /// 既定の文字は 932 なら U+FF65、区切りの文字は最初が 0 なら 2、0x20 なら 0x20。コードページ 1252 の Windows で測った最初が 0 の面の既定の文字は 1。
 ///
 /// # 契約
@@ -662,7 +689,7 @@ pub(super) fn hinted(ppem: u32, linear: u8) -> bool {
 ///
 /// 篩型で絞らない: 符号位置はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Face, u32) -> Option<u16>)]
-fn glyph_of(face: &Face, code: u32) -> Option<u16> {
+pub(in crate::win) fn glyph_of(face: &Face, code: u32) -> Option<u16> {
     let at = face.cmap.partition_point(|(have, _)| *have < code);
     match face.cmap.get(at) {
         Some((have, glyph)) if *have == code => Some(*glyph),
@@ -803,7 +830,7 @@ pub(super) const fn draws_own_glyph(face: &Face, code: u32, code_page: crate::ru
 /// 太字の合成 (guest/textsys.golden の metrics) は二つの幅が 1 広く、tmWeight は 700。
 ///
 /// # 契約
-/// - 拒む: [`sized`] の拒むもの、下線か打ち消し線か、[`charset`] の拒む文字集合か、PANOSE か文字の範囲が測っていない形なら
+/// - 拒む: [`sized`] の拒むもの、下線か打ち消し線か、[`charset`] の拒む文字集合か、PANOSE が測っていない形なら
 ///   `Unmeasured`、32 ビットに収まらなければ `Unsized`
 /// - 後: 上の寸法と、tmCharSet は [`charset`] @test(sake::guests sysfont::the_default_host_matches_windows)
 ///
@@ -830,7 +857,6 @@ pub(super) fn metrics(files: &[FontFile], face: SystemFace, logical: &Font) -> R
         average,
         maximum,
         weight: i32::from(if sized.bold { BOLD_WEIGHT } else { found.weight }),
-        chars: chars(found.char_range, face.code_page).ok_or(SystemError::Unmeasured)?,
         pitch_and_family: pitch_and_family(found.panose, found.fixed_pitch, face.code_page).ok_or(SystemError::Unmeasured)?,
         charset,
         char_range: found.char_range,

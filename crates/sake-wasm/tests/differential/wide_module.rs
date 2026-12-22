@@ -5,6 +5,7 @@ use sake_guestmem::tlb::{TLB_SLOTS, WIDE_ENTRY_BYTES};
 use sake_harness::Flat;
 use sake_harness::wide::{CODE, Case, DATA, END, Guest, READ_ONLY, reference};
 use sake_isa::{Addr64, Bus};
+use sake_ssa::Rounding;
 use sake_ssa::dedupe::dedupe_loads;
 use sake_ssa::ir::{Block, Stop};
 use sake_ssa::simplify::simplify;
@@ -58,7 +59,7 @@ fn read(mut cx: Caller<'_, Host>, addr: i64, size: i32) -> i32 {
     host.calls = host.calls.strict_add(1);
     let len = host.ram.bytes.len();
     host.ram.bytes.copy_from_slice(&memory[region()..][..len]);
-    let mut bytes = [0u8; 16];
+    let mut bytes = [0u8; 32];
     let size = usize::try_from(size).unwrap();
     if host.ram.load(Addr64::new(addr.cast_unsigned()), &mut bytes[..size]).is_err() {
         return 1;
@@ -70,7 +71,7 @@ fn read(mut cx: Caller<'_, Host>, addr: i64, size: i32) -> i32 {
 /// 書き込みの import。
 fn write(mut cx: Caller<'_, Host>, addr: i64, size: i32) -> i32 {
     let (state, guest) = (cx.data().state.unwrap(), cx.data().guest.unwrap());
-    let mut bytes = [0u8; 16];
+    let mut bytes = [0u8; 32];
     let size = usize::try_from(size).unwrap();
     state.read(&cx, usize::try_from(abi::SCRATCH).unwrap(), &mut bytes[..size]).unwrap();
     let (memory, host) = guest.data_and_store_mut(&mut cx);
@@ -172,14 +173,14 @@ pub(super) fn length(seed: u64) -> usize {
 /// 種 `seed` から、持ち上げる命令の場合を作る。
 pub(super) fn case<I: Arch<Word = u64, Cpu: Guest>>(seed: u64) -> Case<I::Cpu> {
     sake_harness::wide::case(seed, length(seed), |ram, pc| {
-        let block = I::lift(ram, Addr64::new(pc), None, BlockLimit::ONE);
+        let block = I::lift(ram, Addr64::new(pc), None, BlockLimit::ONE, Rounding::Rounded);
         (block.steps.len() == 1).then_some(block.stop == Stop::Branch)
     })
 }
 
 /// 場合 `case` の先頭からのブロック。
 pub(super) fn lifted<I: Arch<Word = u64, Cpu: Guest>>(case: &Case<I::Cpu>) -> Block<I> {
-    I::lift(&mut case.ram.clone(), Addr64::new(CODE), None, BlockLimit::MAX)
+    I::lift(&mut case.ram.clone(), Addr64::new(CODE), None, BlockLimit::MAX, Rounding::Rounded)
 }
 
 /// 1500 個の種の場合 `case` の module が、持ち上げたままでも最適化した後でも、表が空でも載っていても、どの実行量でも、参照実行器と

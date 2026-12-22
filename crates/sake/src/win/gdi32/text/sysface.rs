@@ -97,7 +97,7 @@ pub struct Face {
     pub panose: Panose,
     /// 等幅 (post の isFixedPitch が 0 でない) か。
     pub fixed_pitch: bool,
-    /// 文字の範囲 (OS/2 の usFirstCharIndex と usLastCharIndex)。
+    /// 文字の範囲 ([`char_range`])。
     pub char_range: CharRange,
     /// hhea の minLeftSideBearing。
     pub left_bearing: i16,
@@ -332,6 +332,19 @@ pub struct FontFile {
     pub(super) bytes: Rc<[u8]>,
 }
 
+/// 横に書く字の形も幅も、頼まれなければ替えない特徴 (GSUB・GPOS の FeatureTag)。
+const SETTLED: [u32; 4] = [u32::from_be_bytes(*b"ccmp"), u32::from_be_bytes(*b"jp90"), u32::from_be_bytes(*b"vert"), u32::from_be_bytes(*b"mark")];
+
+/// GSUB か GPOS の表 `table` の特徴が、全て [`SETTLED`] か。
+///
+/// # 契約
+/// - 後: 他の特徴があるか、特徴の並びを読めなければ偽 @test(the_gothic_faces_do_not_reshape)
+fn settled(table: &Reader<'_>) -> bool {
+    let Some(list) = table.u16(6).map(usize::from) else { return false };
+    let Some(count) = table.u16(list).map(usize::from) else { return false };
+    (0..count).all(|index| table.u32(list.saturating_add(2).saturating_add(index.saturating_mul(6))).is_some_and(|tag| SETTLED.contains(&tag)))
+}
+
 /// TTC の見出しの印。
 const TTC_TAG: u32 = u32::from_be_bytes(*b"ttcf");
 
@@ -454,6 +467,25 @@ fn outline_units(os2: Reader<'_>, head: Reader<'_>, hhea: Reader<'_>, post: Read
     })
 }
 
+/// 寸法の関数の答える、面の文字の範囲: OS/2 の範囲 `written` と、文字の対応 `cmap` (符号位置の順) から。
+///
+/// OpenType の仕様の usLastCharIndex は、BMP の外の文字のある面では 0xFFFF。Windows 実機 (guest/meiryow.ja-golden のメイリオ) は、
+/// そのとき対応にある BMP の最後の文字 (U+FFEE) を答える。
+///
+/// # 契約
+/// - 後: 最後が 0xFFFF なら対応の 0xFFFF より小さい最後の文字 (無ければ 0xFFFF)、他は `written` のまま @test(the_last_character_comes_from_the_map_beyond_the_plane) @test(sake::guests meiryow_matches_japanese_windows)
+///
+/// 篩型で絞らない: 範囲はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(CharRange, &[(u32, u16)]) -> CharRange)]
+fn char_range(written: CharRange, cmap: &[(u32, u16)]) -> CharRange {
+    if written.last != u16::MAX {
+        return written;
+    }
+    let below = cmap.partition_point(|(code, _)| *code < u32::from(u16::MAX));
+    let last = below.checked_sub(1).and_then(|at| cmap.get(at)).and_then(|(code, _)| u16::try_from(*code).ok());
+    CharRange { last: last.unwrap_or(written.last), ..written }
+}
+
 /// hmtx の送り幅の並び (hhea の numberOfHMetrics の数)。
 ///
 /// # 契約
@@ -517,7 +549,7 @@ impl FontFile {
             let advances = advances(tables.get(*b"hhea")?, tables.get(*b"hmtx")?)?;
             let outline = outline_units(os2, tables.get(*b"head")?, tables.get(*b"hhea")?, tables.get(*b"post")?)?;
             let spellings = spellings(tables.get(*b"name")?)?;
-            let (win_ascent, average_width, weight, char_range) = (os2.u16(74)?, os2.i16(2)?, os2.u16(4)?, CharRange { first: os2.u16(64)?, last: os2.u16(66)? });
+            let (win_ascent, average_width, weight, char_range) = (os2.u16(74)?, os2.i16(2)?, os2.u16(4)?, char_range(CharRange { first: os2.u16(64)?, last: os2.u16(66)? }, &cmap));
             let behaviors = tables.get(*b"gasp").map_or(Some(Vec::new()), behaviors)?;
             let strikes = tables.get(*b"EBLC").map_or(Some(Vec::new()), strikes)?;
             let linear = tables.position(*b"LTSH");
@@ -527,6 +559,16 @@ impl FontFile {
             faces.push(Face { names, left_bearing, english, japanese, cmap, upm, win_line, win_ascent, average_width, box_width, weight, panose, fixed_pitch, char_range, advances, outline, spellings, directory: dir, long_offsets, behaviors, strikes, linear, scan_control, bitmaps: shared_strikes(&tables, &mut bitmaps) });
         }
         Some(FontFile { faces, strikes: bitmaps, bytes: bytes.into() })
+    }
+
+    /// 面 `face` が、字の並びで形か幅を替えるか。
+    ///
+    /// # 契約
+    /// - 後: kern の表があるか、GSUB か GPOS に [`SETTLED`] の他の特徴があるか、表を読めなければ真 @test(the_gothic_faces_do_not_reshape) @test(sake::guests gdipmeas::the_default_host_matches_windows)
+    pub(in crate::win) fn reshapes(&self, face: &Face) -> bool {
+        let Some(tables) = tables_at(&self.bytes, face.directory) else { return true };
+        let changes = |tag| tables.get(tag).is_some_and(|table| !settled(&table));
+        tables.get(*b"kern").is_some() || changes(*b"GSUB") || changes(*b"GPOS")
     }
 
     /// 面 `face` のグリフ `glyph` の送り幅が大きさに比例し始める em の画素の数 (LTSH の yPels)。
@@ -545,6 +587,35 @@ impl FontFile {
         self.bytes.get(table.checked_add(4)?.checked_add(usize::from(glyph))?).copied()
     }
 
+    /// 面 `face` のグリフ `glyph` の、glyf の表のバイト。
+    ///
+    /// # 契約
+    /// - 拒む: loca か glyf を読めなければ `None`
+    /// - 後: 輪郭の無いグリフは長さ 0 @test(the_outlines_keep_their_control_points)
+    ///
+    /// 篩型で絞らない: グリフの番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, &Face, u16) -> Option<&[u8]>)]
+    fn record(&self, face: &Face, glyph: u16) -> Option<&[u8]> {
+        let tables = tables_at(&self.bytes, face.directory)?;
+        let (loca, glyf) = (tables.get(*b"loca")?, tables.get(*b"glyf")?);
+        let index = usize::from(glyph);
+        let start = glyph_offset(&loca, index, face.long_offsets)?;
+        let end = glyph_offset(&loca, index.checked_add(1)?, face.long_offsets)?;
+        glyf.bytes.get(start..end)
+    }
+
+    /// 面 `face` のグリフ `glyph` に輪郭があるか。
+    ///
+    /// # 契約
+    /// - 拒む: [`FontFile::record`] の拒むものなら `None`
+    /// - 後: 空白の字は偽 @test(sake::guests gdipmeas::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: グリフの番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, &Face, u16) -> Option<bool>)]
+    pub(in crate::win) fn has_outline(&self, face: &Face, glyph: u16) -> Option<bool> {
+        self.record(face, glyph).map(|record| !record.is_empty())
+    }
+
     /// 面 `face` のグリフ `glyph` の字のファイルの中身。
     ///
     /// # 契約
@@ -554,12 +625,7 @@ impl FontFile {
     /// 篩型で絞らない: グリフの番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, &Face, u16) -> Option<Written>)]
     fn program(&self, face: &Face, glyph: u16) -> Option<Written<'_>> {
-        let tables = tables_at(&self.bytes, face.directory)?;
-        let (loca, glyf) = (tables.get(*b"loca")?, tables.get(*b"glyf")?);
-        let index = usize::from(glyph);
-        let start = glyph_offset(&loca, index, face.long_offsets)?;
-        let end = glyph_offset(&loca, index.checked_add(1)?, face.long_offsets)?;
-        let bytes = glyf.bytes.get(start..end)?;
+        let bytes = self.record(face, glyph)?;
         if bytes.is_empty() {
             return Some(Written { left: 0, contours: Vec::new(), code: &[] });
         }

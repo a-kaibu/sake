@@ -124,18 +124,20 @@ pub(in crate::win::user32) fn take_activation(ctx: &mut Ctx<'_, '_, User>, api: 
 }
 
 /// # 契約
-/// - 拒む: 呼んだスレッドのウィンドウでない、[`show_framed`] の拒む枠つきのウィンドウ、見えるウィンドウへの SW_SHOWNORMAL、SW_SHOW・SW_SHOWNORMAL 以外、他のアプリが前面のときなら `End`
-/// - 後: 隠れたウィンドウへの SW_HIDE は何も送らず FALSE。隠れた枠つきのウィンドウは [`show_framed`]。見えるウィンドウへの SW_SHOW なら前から見えていたと返す。隠れていれば前の活性を外し、WM_SHOWWINDOW から WM_WINDOWPOSCHANGED までの Windows と同じ順の列を始める
+/// - 拒む: 別のスレッドのウィンドウ、[`show_framed`] の拒む枠つきのウィンドウ、見えるウィンドウへの SW_SHOWNORMAL、SW_SHOW・SW_SHOWNORMAL 以外、他のアプリが前面のときなら `End`
+/// - 後: 無いウィンドウなら ERROR_INVALID_WINDOW_HANDLE で FALSE @test(sake::guests showmissing::the_default_host_matches_windows)。隠れたウィンドウへの SW_HIDE は何も送らず FALSE。隠れた枠つきのウィンドウは [`show_framed`]。見えるウィンドウへの SW_SHOW なら前から見えていたと返す。隠れていれば前の活性を外し、WM_SHOWWINDOW から WM_WINDOWPOSCHANGED までの Windows と同じ順の列を始める
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の活性を外した後で列を始める途中で止まる
-/// - 順序: 前の活性を外してから、見せる・活性にする・描く列を Windows と同じ順で送る
+/// - 順序: 前の活性を外してから、見せる・活性にする・描く列を Windows と同じ順で送る。最後のエラーは WM_SHOWWINDOW の後で 0 にする (guest/imewnd.golden)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::user32) fn show_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, command): (u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "ShowWindow";
-    own_window(ctx, API, hwnd)?;
+    if let Err(reply) = crate::win::user32::api::own_window_or_fail(ctx, API, hwnd)? {
+        return Ok(reply);
+    }
     if matches!(command, SW_HIDE | SW_SHOW) && let Some((was, steps)) = crate::win::user32::control::hide::change(ctx.dll(), Hwnd(hwnd), command == SW_SHOW) {
         return seq::run(ctx, at.thread, steps, Done::Value(if was { WAS_VISIBLE } else { FALSE }));
     }
@@ -174,7 +176,7 @@ pub(in crate::win::user32) fn show_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, co
     let pos = |rect, flags| Param::Pos(WindowPos { hwnd: handle, after: 0, rect, flags });
     let send = |message, wparam, lparam| Step::Send(Send { hwnd: handle, message, wparam, lparam, check: Check::Nothing });
     let steps = vec![
-        send(WM_SHOWWINDOW, Param::Value(1), Param::Value(0)),
+        Step::Send(Send { hwnd: handle, message: WM_SHOWWINDOW, wparam: Param::Value(1), lparam: Param::Value(0), check: Check::Succeed }),
         send(WM_WINDOWPOSCHANGING, Param::Value(0), pos([0; 4], SWP_SHOW)),
         Step::Effect(Effect::Show(handle)),
         send(WM_WINDOWPOSCHANGING, Param::Value(0), pos([0; 4], input::SWP_ZORDER)),
@@ -220,18 +222,18 @@ pub enum FramedCall {
 /// 枠つきのウィンドウの見え方 `visible`・形 `shape` と、表示の指定 `command` から、すること。
 ///
 /// # 契約
-/// - 拒む: 測っていない組は [`User32Case`] — 見えるウィンドウへの SW_SHOW の他の指定 (大きさ 0 のポップアップへの SW_RESTORE は可)、隠れたウィンドウへの SW_RESTORE、WM_SIZE と WM_MOVE を送った後のメニューの行のあるウィンドウ、SW_SHOWDEFAULT で見せる大きさのあるポップアップ、SW_SHOW で見せるそれ以外の形、他の指定
-/// - 後: 見えるウィンドウへの SW_SHOW と見える大きさ 0 のポップアップへの SW_RESTORE は `Already` (guest/showrestore.golden・showagain.golden)、隠れた大きさのあるポップアップと、WM_SIZE と WM_MOVE をまだ送っていないメニューの行の無いウィンドウへの SW_SHOW は `Front`、隠れた大きさ 0 のポップアップへの SW_SHOW (guest/createvis.golden) と他の測った形への SW_SHOWDEFAULT は `Behind` @test(sake::guests showrestore::the_default_host_matches_windows) @test(sake::guests showagain::the_default_host_matches_windows) @test(sake::guests createvis::the_default_host_matches_windows) @test(sake::guests showpoparea::the_default_host_matches_windows) @test(sake::guests showmoved::the_default_host_matches_windows) @kani(user_framed_call)
+/// - 拒む: 測っていない組は [`User32Case`] — 見えるウィンドウへの SW_SHOW の他の指定 (大きさ 0 のポップアップへの SW_RESTORE と、大きさのあるメニューの行の無いウィンドウへの SW_SHOWNORMAL は可)、隠れたウィンドウへの SW_RESTORE、WM_SIZE と WM_MOVE を送った後のメニューの行のあるウィンドウ、SW_SHOWDEFAULT で見せる大きさのあるポップアップ、SW_SHOW で見せるそれ以外の形、他の指定
+/// - 後: 見えるウィンドウへの SW_SHOW と見える大きさ 0 のポップアップへの SW_RESTORE と、WM_SIZE と WM_MOVE を送ったメニューの行の無い見えるウィンドウへの SW_SHOWNORMAL は `Already` (guest/showrestore.golden・showagain.golden・shownormal.golden)、隠れた大きさのあるポップアップと、WM_SIZE と WM_MOVE をまだ送っていないメニューの行の無いウィンドウへの SW_SHOW と、後のウィンドウへの SW_SHOWNORMAL (guest/shownormal.golden) は `Front`、隠れた大きさ 0 のポップアップへの SW_SHOW (guest/createvis.golden) と他の測った形への SW_SHOWDEFAULT は `Behind` @test(sake::guests showrestore::the_default_host_matches_windows) @test(sake::guests showagain::the_default_host_matches_windows) @test(sake::guests createvis::the_default_host_matches_windows) @test(sake::guests showpoparea::the_default_host_matches_windows) @test(sake::guests showmoved::the_default_host_matches_windows) @test(sake::guests shownormal::the_default_host_matches_windows) @kani(user_framed_call)
 ///
 /// 篩型で絞らない: 表示の指定はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(bool, FramedShow, u32) -> Result<FramedCall, User32Case>)]
 const fn framed_call(visible: bool, shape: FramedShow, command: u32) -> Result<FramedCall, User32Case> {
     match (visible, shape, command) {
-        (true, _, SW_SHOW) | (true, FramedShow::EmptyPopup, SW_RESTORE) => Ok(FramedCall::Already),
+        (true, _, SW_SHOW) | (true, FramedShow::EmptyPopup, SW_RESTORE) | (true, FramedShow::PopupWithArea, SW_SHOWNORMAL) => Ok(FramedCall::Already),
         (true, _, SW_RESTORE) => Err(User32Case::RestoreOtherFramed),
         (false, _, SW_RESTORE) => Err(User32Case::RestoreHiddenFramed),
         (true, _, SW_SHOWDEFAULT) => Err(User32Case::ShowVisibleFramed),
-        (false, FramedShow::PopupWithArea | FramedShow::WithoutMenuBar, SW_SHOW) => Ok(FramedCall::Front),
+        (false, FramedShow::PopupWithArea | FramedShow::WithoutMenuBar, SW_SHOW) | (false, FramedShow::WithoutMenuBar, SW_SHOWNORMAL) => Ok(FramedCall::Front),
         (false, FramedShow::PopupWithArea, SW_SHOWDEFAULT) => Err(User32Case::ShowFramedPopupWithArea),
         (false, FramedShow::AfterSizeMove, SW_SHOWDEFAULT) => Err(User32Case::ShowFramedAfterSizeMove),
         (false, FramedShow::EmptyPopup, SW_SHOW | SW_SHOWDEFAULT) | (false, FramedShow::MenuBar | FramedShow::WithoutMenuBar, SW_SHOWDEFAULT) => Ok(FramedCall::Behind),
@@ -269,7 +271,7 @@ pub const fn framed_show(menu: bool, size_pending: bool, empty: bool) -> FramedS
 /// # 契約
 /// - 前: `hwnd` は呼んだスレッドの枠つきのウィンドウ @caller
 /// - 拒む: [`framed_call`] の拒む組、他のアプリが前面でないか活性のウィンドウがあるとき、kome の失敗なら `End`
-/// - 後: 隠れた持ち主つきのウィンドウへの SW_SHOWNORMAL は [`crate::win::user32::form::show`]。見えるウィンドウへの SW_SHOW と、活性の見えるウィンドウへの SW_SHOWNORMAL (他のアプリが前面でも前面にせず、最後のエラーも変えない、guest/bgiwin.golden の show) は何も送らず前から見えていたと返し、隠れた活性のウィンドウへの SW_SHOW と、メニューの行が無ければ SW_SHOWDEFAULT は [`show_active`]。他の SW_SHOW は前面に、SW_SHOWDEFAULT は前面のアプリの後ろに見せる上の順の列 (WM_SIZE と WM_MOVE を作ったときに送った大きさの無いメニューの行の無いポップアップは WM_NCPAINT・WM_ERASEBKGND・WM_UAHINITMENU・WM_SIZE・WM_MOVE を除いた列、まだ送っていないメニューの行の無いウィンドウは WM_UAHINITMENU を除いた列) を始めて 0 (前は隠れていた) を返す @test(sake::guests bgiwin::the_default_host_matches_windows) @test(sake::guests showframed::the_default_host_matches_windows) @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests showplain::the_default_host_matches_windows) @test(sake::guests showpoparea::the_default_host_matches_windows) @test(sake::guests showmoved::the_default_host_matches_windows)
+/// - 後: 隠れた持ち主つきのウィンドウへの SW_SHOWNORMAL は [`crate::win::user32::form::show`]。見えるウィンドウへの SW_SHOW と、活性の見えるウィンドウへの SW_SHOWNORMAL (他のアプリが前面でも前面にせず、最後のエラーも変えない、guest/bgiwin.golden の show・guest/formshow.golden の form.show.again) は何も送らず前から見えていたと返し、隠れた活性のウィンドウへの SW_SHOW と、メニューの行が無ければ SW_SHOWDEFAULT は [`show_active`]。他の SW_SHOW は前面に、SW_SHOWDEFAULT は前面のアプリの後ろに見せる上の順の列 (WM_SIZE と WM_MOVE を作ったときに送った大きさの無いメニューの行の無いポップアップは WM_NCPAINT・WM_ERASEBKGND・WM_UAHINITMENU・WM_SIZE・WM_MOVE を除いた列、まだ送っていないメニューの行の無いウィンドウは WM_UAHINITMENU を除いた列) を始めて 0 (前は隠れていた) を返す @test(sake::guests bgiwin::the_default_host_matches_windows) @test(sake::guests showframed::the_default_host_matches_windows) @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests showplain::the_default_host_matches_windows) @test(sake::guests showpoparea::the_default_host_matches_windows) @test(sake::guests showmoved::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — WM_SIZE と WM_MOVE を送ったことにした後で列を始める途中で止まる
 ///
@@ -592,25 +594,38 @@ pub(in crate::win::user32) fn send_input(ctx: &mut Ctx<'_, '_, User>, (count, in
 }
 
 /// # 契約
-/// - 拒む: WM_SYSKEYDOWN・WM_SYSKEYUP、256 以上の仮想キー、ASCII 以外の文字なら `End`。MSG を読めなければ access violation
-/// - 後: WM_KEYUP なら TRUE、WM_KEYDOWN 以外なら FALSE。WM_KEYDOWN なら US 配列の文字 (VK_PACKET なら送られた文字) の WM_CHAR を積んで TRUE
+/// - 拒む: [`translate`] の拒むもの。MSG を読めなければ access violation
+/// - 後: [`translate`] と同じ @test(the_input_scenario_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — MSG を読むために借り、呼んだスレッドの待ち行列を作った後で拒む
+/// - 失敗: 変えうる ctx — MSG を読むために借りた後で [`translate`] が止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 pub(in crate::win::user32) fn translate_message(ctx: &mut Ctx<'_, '_, User>, (msg,): (u32,)) -> Result<Reply, End> {
-    let at = ctx.at();
+    match read_msg(ctx, msg)? {
+        Ok(message) => Ok(Reply::Return(translate(ctx, message)?)),
+        Err(reply) => Ok(reply),
+    }
+}
+
+/// 押したキーのメッセージの文字を積む (TranslateMessage と IsDialogMessageA)。
+///
+/// # 契約
+/// - 拒む: WM_SYSKEYDOWN・WM_SYSKEYUP、256 以上の仮想キー、ASCII 以外の文字なら `End`
+/// - 後: WM_KEYUP なら TRUE、WM_KEYDOWN 以外なら FALSE。WM_KEYDOWN なら US 配列の文字 (VK_PACKET なら送られた文字) の WM_CHAR を積んで TRUE @test(the_input_scenario_matches_windows) @test(sake::guests dlgspy::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 呼んだスレッドの待ち行列を作った後で拒む
+///
+/// 篩型で絞らない: 番号と引数はどの値でも (比べて積むだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Message) -> Result<u32, End>)]
+pub(in crate::win::user32) fn translate(ctx: &mut Ctx<'_, '_, User>, Message { hwnd, message, wparam, lparam, time, pt }: Message) -> Result<u32, End> {
     const API: &str = "TranslateMessage";
-    let Message { hwnd, message, wparam, lparam, time, pt } = match read_msg(ctx, msg)? {
-        Ok(read) => read,
-        Err(reply) => return Ok(reply),
-    };
+    let at = ctx.at();
     match message {
-        WM_KEYUP => return Ok(Reply::Return(TRUE)),
+        WM_KEYUP => return Ok(TRUE),
         WM_SYSKEYDOWN | WM_SYSKEYUP => return Err(unsupported(API, User32Case::SysKeyMessage)),
         WM_KEYDOWN => {}
-        _ => return Ok(Reply::Return(FALSE)),
+        _ => return Ok(FALSE),
     }
     crate::win::user32::msg::ensure_queue_in(ctx, at.thread)?;
     let queue = crate::win::user32::msg::queue(ctx.dll_mut(), at.thread)?;
@@ -627,6 +642,6 @@ pub(in crate::win::user32) fn translate_message(ctx: &mut Ctx<'_, '_, User>, (ms
         let (user, _, env) = ctx.parts();
         post(user, env, at.thread, Message { hwnd, message: WM_CHAR, wparam: u32::from(unit), lparam, time, pt })?;
     }
-    Ok(Reply::Return(TRUE))
+    Ok(TRUE)
 }
 

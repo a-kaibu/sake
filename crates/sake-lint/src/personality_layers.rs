@@ -12,19 +12,24 @@ type Layers = [(&'static str, &'static [&'static str])];
 /// crate の置き場と、そのモジュールの向き。
 const PERSONALITIES: [(&str, &Layers); 3] = [
     ("crates/sake-process/src/", &[("lib", &[]), ("abort", &[]), ("areas", &[]), ("space", &["abort"])]),
-    ("crates/sake-mac/src/", &[("lib", &[]), ("stack", &[]), ("end", &[]), ("calls", &["end"]), ("run", &["calls", "end", "stack"])]),
+    ("crates/sake-mac/src/", &[("lib", &[]), ("stack", &[]), ("end", &[]), ("calls", &["end"]), ("home", &["calls"]), ("run", &["calls", "end", "stack"])]),
     (
         "crates/sake-linux/src/",
         &[
             ("lib", &[]),
             ("errno", &[]),
             ("input", &[]),
-            ("elf", &[]),
+            ("abi", &[]),
+            ("elf", &["abi"]),
             ("end", &["elf"]),
-            ("stack", &["elf"]),
-            ("mman", &["elf", "end", "errno", "stack"]),
-            ("calls", &["end", "errno", "input", "mman", "stack"]),
-            ("run", &["calls", "elf", "end", "input", "mman", "stack"]),
+            ("stack", &["abi", "elf"]),
+            ("mman", &["abi", "elf", "end", "errno", "stack"]),
+            ("thread", &["errno", "stack"]),
+            ("segments", &["errno"]),
+            ("signals", &["abi", "end", "errno"]),
+            ("calls", &["abi", "end", "errno", "input", "mman", "signals", "thread"]),
+            ("machine", &["abi", "calls", "end", "errno", "mman", "segments"]),
+            ("run", &["abi", "calls", "elf", "end", "input", "machine", "mman", "signals", "stack", "thread"]),
         ],
     ),
 ];

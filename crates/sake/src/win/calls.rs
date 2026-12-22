@@ -196,7 +196,7 @@ impl Windows {
     ///
     /// # 契約
     /// - 拒む: スレッドの状態が無い、またはスレッドを続けられなければ `End`
-    /// - 後: `bits` を FLD m32 と同じく ST(0) へ積み、ESP と EIP を枠 `frame` にして、スレッドを実行待ちへ戻す (float を返す関数は EAX を約束しない)。隠していない x87 の例外が待っていれば、FLD と同じ例外を上げる @test(sake::guests d2dmath::the_default_host_matches_windows)
+    /// - 後: `bits` を FLD m32 と同じく ST(0) へ積み、ESP と EIP を枠 `frame` にして、スレッドを実行待ちへ戻す (float を返す関数は EAX を約束しない)。隠していない x87 の例外が待っていれば、FLD と同じ例外を上げる @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwparams::the_default_host_matches_windows) @test(sake::guests d2dmath::the_default_host_matches_windows)
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 積んだ後でスレッドを続けられずに止まるか、例外を上げる途中で止まる
     ///
@@ -209,7 +209,7 @@ impl Windows {
         match loaded {
             Ok(()) => self.resume(env, thread, frame, eax),
             Err(sake_cpu::exec::Exit::Trap(trap)) => self.raise(env, thread, crate::run::exception(eip, trap, mxcsr)?),
-            Err(sake_cpu::exec::Exit::Budget | sake_cpu::exec::Exit::Gate(_) | sake_cpu::exec::Exit::Fault(_) | sake_cpu::exec::Exit::Unsupported(_) | sake_cpu::exec::Exit::TimeStamp) => Err(state("戻り値を積めない")),
+            Err(sake_cpu::exec::Exit::Budget | sake_cpu::exec::Exit::Gate(_) | sake_cpu::exec::Exit::Fault(_) | sake_cpu::exec::Exit::Unsupported(_) | sake_cpu::exec::Exit::TimeStamp | sake_cpu::exec::Exit::LoadSegment(_)) => Err(state("戻り値を積めない")),
         }
     }
 
@@ -372,6 +372,7 @@ impl Windows {
                 Whole::Section => super::kernel32::mapping::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Library => super::kernel32::dynamic::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::FontFile => super::gdi32::text::fontfile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
+                Whole::AddedFont => super::gdiplus::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::CursorFile => super::user32::curfile::settled(&mut ctx::Ctx::new(self, env, at), file, outcome, data)?,
                 Whole::Movie => winmm::mcimovie::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Song => super::quartz::music::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
@@ -473,6 +474,10 @@ impl Windows {
                     self.gdi32.font_reads.remove(&io);
                     true
                 }
+                Whole::AddedFont => {
+                    self.gdiplus.font_reads.remove(&io);
+                    true
+                }
                 Whole::Section => {
                     self.kernel32.section_reads.remove(&io);
                     false
@@ -514,6 +519,7 @@ impl Windows {
         let alive = env.kernel.process_phase(self.core.process) == Ok(ProcessPhase::Alive);
         super::kernel32::mutex::thread_exited(&mut self.kernel32, self.core.process, env, entry.id, alive)?;
         self.kernel32.fls.forget(thread);
+        self.kernel32.fibers.thread_exited(thread);
         if super::user32::clipboard::thread_quits(&mut self.user32, thread) && alive {
             return Err(crate::win::api::unsupported("CloseClipboard", super::cases::ClipboardCase::ThreadEnded));
         }
@@ -609,6 +615,7 @@ impl Windows {
             self.kernel32.section_reads.remove(io);
         }
         self.core.transfers.clear();
+        self.gdiplus.font_reads.clear();
         self.kernel32.profile_reads.clear();
         self.kernel32.launches.clear();
         self.kernel32.sections.clear();

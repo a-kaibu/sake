@@ -76,6 +76,17 @@ fn bytes_of(start: i64, len: i64) -> Option<core::ops::Range<usize>> {
 }
 
 impl Shared {
+    /// 親を持たないウィンドウ `root` (クライアントの大きさ `size`) の、自分の面の全体。
+    ///
+    /// # 契約
+    /// - 後: 面と同じ大きさで、ずれの無い場所 @test(a_child_draws_on_the_surface_the_host_sees)
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも (面の長さは u64 で計算する)
+    #[flux_rs::spec(fn(Hwnd, (u32, u32)) -> Shared)]
+    pub(super) const fn whole(root: Hwnd, size: (u32, u32)) -> Shared {
+        Shared { root, offset: (0, 0), size, root_size: size }
+    }
+
     /// 面のバイト数 (幅 × 高さ × 4)。
     ///
     /// # 契約
@@ -127,13 +138,31 @@ impl Shared {
     /// - 変える: surface
     #[flux_rs::spec(fn(&Self, &mut Vec<u8>, &[u8]))]
     pub(super) fn lower(&self, surface: &mut Vec<u8>, pixels: &[u8]) {
+        let width = i64::from(self.size.0);
+        self.rows(surface, |y, left, to| {
+            let start = i64::try_from(y).ok().and_then(|y| y.checked_mul(width)).zip(i64::try_from(left).ok()).and_then(|(row, left)| row.checked_add(left));
+            let from = start.and_then(|start| bytes_of(start, 0)).and_then(|from| pixels.get(from.start..)).and_then(|from| from.get(..to.len()));
+            if let Some(from) = from {
+                to.copy_from_slice(from);
+            }
+        });
+    }
+
+    /// 親の面 `surface` を親のクライアントの大きさにして、その中の子の画素を、子の行ごとに `draw` に直に書かせる (子の写しを作らない)。
+    ///
+    /// # 契約
+    /// - 後: 親の面の中に画素のある子の行ごとに、上から順に、子の中の行・初めの列と、親の面のその画素の並びで `draw` を呼ぶ。子の外は前のまま (足した所は 0) @test(a_child_row_maps_pixel_by_pixel)
+    /// - 変える: surface
+    ///
+    /// 篩型で絞らない: `draw` に渡す行と列は子の大きさの中の値で、面の外は渡さない
+    #[flux_rs::spec(fn<F>(&Self, &mut Vec<u8>, F))]
+    pub(super) fn rows<F: FnMut(usize, usize, &mut [u8])>(&self, surface: &mut Vec<u8>, mut draw: F) {
         surface.resize(Self::len(self.root_size), 0);
         for y in 0..self.size.1 {
             let Some(run) = self.row(y) else { continue };
-            let (Some(from), Some(to)) = (bytes_of(run.child, run.len), bytes_of(run.root, run.len)) else { continue };
-            if let (Some(to), Some(from)) = (surface.get_mut(to), pixels.get(from)) {
-                to.copy_from_slice(from);
-            }
+            let left = run.child.saturating_sub(i64::from(y).saturating_mul(i64::from(self.size.0)));
+            let (Ok(left), Some(to)) = (usize::try_from(left), bytes_of(run.root, run.len).and_then(|to| surface.get_mut(to))) else { continue };
+            draw(host_len(y), left, to);
         }
     }
 }
@@ -143,8 +172,8 @@ impl User {
     ///
     /// # 契約
     /// - 拒む: ウィンドウが無いか、動かした座標が 32 ビットを超えれば `None` で何も変えない
-    /// - 後: 長方形が `window`・`client` で、子孫はクライアントの左上の動いた分だけ動く @test(placing_a_window_carries_its_children)
-    /// - 変える: self.windows
+    /// - 後: 長方形が `window`・`client` で、子孫はクライアントの左上の動いた分だけ動き、様式で隠したウィンドウの前に得た DC の描ける範囲は空になる @test(placing_a_window_carries_its_children)
+    /// - 変える: self.windows, self.style_hidden
     pub(super) fn place(&mut self, hwnd: Hwnd, window: Rect, client: Rect) -> Option<()> {
         let old = self.windows.get(&hwnd)?.client;
         let (across, down) = (client.left.checked_sub(old.left)?, client.top.checked_sub(old.top)?);
@@ -157,6 +186,7 @@ impl User {
             if let Some(entry) = self.windows.get_mut(&target) {
                 entry.window = window;
                 entry.client = client;
+                self.style_hidden.settle(target);
             }
         }
         Some(())
@@ -187,13 +217,14 @@ impl User {
     /// Z 順の先頭へ置く。WS_EX_TOPMOST の無いウィンドウは WS_EX_TOPMOST のものの後ろ。
     ///
     /// # 契約
-    /// - 後: 同じ組 (WS_EX_TOPMOST か否か) の先頭にあり、他の並びは保つ @test(topmost_windows_stay_in_front)
+    /// - 後: 同じ組 (WS_EX_TOPMOST か否か) の先頭にあり、他の並びは保つ。重なりの先頭 ([`User::fronted`]) も組ごと動かす @test(topmost_windows_stay_in_front)
     /// - 変える: self.desktop
     pub(super) fn raise(&mut self, hwnd: Hwnd) {
         let topmost = |target: Hwnd| self.windows.get(&target).is_some_and(|window| window.ex_style & super::frame::WS_EX_TOPMOST != 0);
         let front = if topmost(hwnd) { 0 } else { self.desktop.zorder.iter().filter(|other| **other != hwnd && topmost(**other)).count() };
         self.desktop.zorder.retain(|entry| *entry != hwnd);
         self.desktop.zorder.insert(front.min(self.desktop.zorder.len()), hwnd);
+        self.fronted(hwnd, false);
     }
 
     /// ウィンドウ `hwnd` のいちばん上の親 (親の無いウィンドウは自分)。

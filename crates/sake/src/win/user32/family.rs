@@ -564,8 +564,8 @@ fn is_window_enabled(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Rep
 }
 
 /// # 契約
-/// - 拒む: コントロールでないウィンドウか、フォーカスを持つコントロールを止めるなら `End`
-/// - 後: 前に止まっていれば TRUE、動いていれば FALSE を返す。状態が変われば WS_DISABLED を替え、止めるときは WM_CANCELMODE を、どちらも WM_ENABLE (動くか) を送る。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE @test(sake::guests dialog::the_default_host_matches_windows)
+/// - 拒む: コントロールでもこのスレッドのゲストのクラスの子でもないウィンドウか、フォーカスを持つコントロールを止めるなら `End`
+/// - 後: 前に止まっていれば TRUE、動いていれば FALSE を返す。状態が変われば WS_DISABLED を替え、止めるときは WM_CANCELMODE を、どちらも WM_ENABLE (動くか) を送る。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests formstay::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 様式を替えた後で列を始める途中で止まる
 /// - 順序: (止めるなら WM_CANCELMODE →) 様式を替える → WM_ENABLE
@@ -581,21 +581,27 @@ fn enable_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (u32, u32)) -> Res
     };
     let was_disabled = window.style & WS_DISABLED != 0;
     let handle = Hwnd(hwnd);
-    let Some(control) = super::control::any_control(ctx.dll(), handle) else {
+    // ゲストのクラスの子は、コントロールと同じ列をゲストの手続きが受ける (Windows 実機 guest/formstay.golden の disable・enable)。
+    let guest_child = matches!((&window.role, window.family), (Role::Guest, Family::Child { .. })) && window.thread == at.thread;
+    let control = super::control::any_control(ctx.dll(), handle);
+    if control.is_none() && !guest_child {
         return Err(unsupported(API, User32Case::EnableNonControl));
-    };
+    }
     let steps = match (enable != 0, was_disabled) {
         (true, false) | (false, true) => return Ok(Reply::Return(u32::from(was_disabled))),
         (true, true) => {
             set_disabled(ctx, handle, false)?;
-            vec![Step::Send(Send::any_control(control, WM_ENABLE, TRUE, 0))]
+            vec![Step::Send(control.map_or(Send::values(handle, WM_ENABLE, TRUE, 0), |control| Send::any_control(control, WM_ENABLE, TRUE, 0)))]
         }
         (false, false) => {
             if ctx.dll().queues.get(&at.thread).and_then(|queue| queue.focus) == Some(handle) {
                 return Err(unsupported(API, User32Case::DisableFocusedControl));
             }
             set_disabled(ctx, handle, true)?;
-            vec![Step::Send(Send::any_control(control, WM_CANCELMODE, 0, 0)), Step::Send(Send::any_control(control, WM_ENABLE, FALSE, 0))]
+            vec![
+                Step::Send(control.map_or(Send::values(handle, WM_CANCELMODE, 0, 0), |control| Send::any_control(control, WM_CANCELMODE, 0, 0))),
+                Step::Send(control.map_or(Send::values(handle, WM_ENABLE, FALSE, 0), |control| Send::any_control(control, WM_ENABLE, FALSE, 0))),
+            ]
         }
     };
     super::seq::run(ctx, at.thread, steps, Done::Value(u32::from(was_disabled)))

@@ -36,7 +36,7 @@ fn user_icon_replaced() {
     let visible: bool = kani::any();
     match icons.replaced(kind, icon, visible) {
         Ok((next, old)) => {
-            assert!(icon != 0 && kind <= 1);
+            assert!(kind <= 1 && (icon != 0 || kind == 1 && icons.big != 0 && !visible));
             assert_eq!(next.answer(kind), Ok(Answer::Set(icon)));
             if kind == 1 {
                 assert!(old == icons.big && next.small == icons.small && icons.small == 0);

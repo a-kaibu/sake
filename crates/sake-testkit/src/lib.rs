@@ -10,7 +10,7 @@ pub mod ne;
 pub mod synth;
 mod fonts;
 
-pub use self::fonts::{MACHINE_FONTS, machine_fonts};
+pub use self::fonts::{MACHINE_FONTS, machine_font, machine_fonts};
 
 /// 縦断シナリオのゲストが C:\data.txt として読む内容。
 pub const HEADLESS_DATA: &[u8] = include_bytes!("../../../guest/data.txt");
@@ -32,9 +32,11 @@ pub const LOCALES_JA_GOLDEN: JapaneseGolden = JapaneseGolden(include_bytes!("../
 /// 日本語版 Windows 実機で測った、golden のあるゲスト (guest/guests.toml の名前) の標準出力。CI の golden と同じ実行ファイルを
 /// 932 で動かして比べる。
 pub const JAPANESE_GOLDENS: &[(&str, JapaneseGolden)] = &[
+    ("bigfont", JapaneseGolden(include_bytes!("../../../guest/bigfont.ja-golden"))),
     ("charlower", JapaneseGolden(include_bytes!("../../../guest/charlower.ja-golden"))),
     ("charprev", JapaneseGolden(include_bytes!("../../../guest/charprev.ja-golden"))),
     ("charupper", JapaneseGolden(include_bytes!("../../../guest/charupper.ja-golden"))),
+    ("cursorinfo", JapaneseGolden(include_bytes!("../../../guest/cursorinfo.ja-golden"))),
     ("ddenuma", JapaneseGolden(include_bytes!("../../../guest/ddenuma.ja-golden"))),
     ("dxfont", JapaneseGolden(include_bytes!("../../../guest/dxfont.ja-golden"))),
     ("enumfonts", JapaneseGolden(include_bytes!("../../../guest/enumfonts.ja-golden"))),
@@ -51,9 +53,11 @@ pub const JAPANESE_GOLDENS: &[(&str, JapaneseGolden)] = &[
     ("glyphdense", JapaneseGolden(include_bytes!("../../../guest/glyphdense.ja-golden"))),
     ("glyphsizes", JapaneseGolden(include_bytes!("../../../guest/glyphsizes.ja-golden"))),
     ("imestatus", JapaneseGolden(include_bytes!("../../../guest/imestatus.ja-golden"))),
+    ("imewnd", JapaneseGolden(include_bytes!("../../../guest/imewnd.ja-golden"))),
     ("kanawidth", JapaneseGolden(include_bytes!("../../../guest/kanawidth.ja-golden"))),
     ("loadstr", JapaneseGolden(include_bytes!("../../../guest/loadstr.ja-golden"))),
     ("mbcs", JapaneseGolden(include_bytes!("../../../guest/mbcs.ja-golden"))),
+    ("meiryow", JapaneseGolden(include_bytes!("../../../guest/meiryow.ja-golden"))),
     ("menu", JapaneseGolden(include_bytes!("../../../guest/menu.ja-golden"))),
     ("menuchars", JapaneseGolden(include_bytes!("../../../guest/menuchars.ja-golden"))),
     ("menupairs", JapaneseGolden(include_bytes!("../../../guest/menupairs.ja-golden"))),
@@ -61,6 +65,7 @@ pub const JAPANESE_GOLDENS: &[(&str, JapaneseGolden)] = &[
     ("oemchar", JapaneseGolden(include_bytes!("../../../guest/oemchar.ja-golden"))),
     ("outlinetm", JapaneseGolden(include_bytes!("../../../guest/outlinetm.ja-golden"))),
     ("pathgrid", JapaneseGolden(include_bytes!("../../../guest/pathgrid.ja-golden"))),
+    ("printfset", JapaneseGolden(include_bytes!("../../../guest/printfset.ja-golden"))),
     ("shlmisc", JapaneseGolden(include_bytes!("../../../guest/shlmisc.ja-golden"))),
     ("sortkeyja", JapaneseGolden(include_bytes!("../../../guest/sortkeyja.ja-golden"))),
     ("strfirsta", JapaneseGolden(include_bytes!("../../../guest/strfirsta.ja-golden"))),

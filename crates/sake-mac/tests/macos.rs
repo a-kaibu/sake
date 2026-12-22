@@ -14,13 +14,20 @@ mod macos {
     use sake_files::{Access, Files, Identity, Rules, Start};
     use sake_guestmem::region::VecRegion;
     use sake_host_fake::{Behavior, FakeHost};
-    use sake_mac::calls::{ERROR, INPUT, OUTPUT, Outcome, Service};
+    use sake_mac::calls::{ERROR, INPUT, OUTPUT, Service};
     use sake_mac::end::{Case, End, Signal, Unsupported};
-    use sake_mac::run::{self, Options};
+    use sake::run::WideExecutor;
+    use sake_jit::WideJit;
+    use sake_mac::run::{self, Options, Outcome, Reference};
     use sake_process::abort::Abort;
     use sake_process::space::Space;
     use sake_mac::stack::{Contents, Stack, Taken, initial};
     use sake_macho::Refusal;
+    use sake_ssa::x64::X64;
+    use sake_wasm::dispatch::Limits as Blocks;
+    use sake_wasm::wide::dispatch::{Profile, WideTranslator};
+    use sake_wasmi::wide::Wasmi;
+    use sake_x64::exec::Exit;
     use sake_x64::{Cpu, Reg};
 
     const SUITES: [&str; 5] = [
@@ -50,11 +57,53 @@ mod macos {
         })
     }
 
-    fn execute(file: &[u8]) -> (End, Vec<u8>) {
+    type Jit = WideJit<X64, Wasmi<X64>>;
+
+    /// 翻訳したコードで動かす実行器。`cold` 回までは参照実行器で動かしてから翻訳する。
+    fn translated(cold: u32) -> Jit {
+        WideJit(WideTranslator::new(Wasmi::new().unwrap(), Profile { translate_after: cold, ..Profile::OPTIMIZING }, Blocks::DEFAULT))
+    }
+
+    /// `executor` で `steps` 個までの命令を実行した終わり方と出力。
+    fn execute_with<X: WideExecutor<Cpu, Exit = Exit>>(executor: &mut X, file: &[u8], steps: u64) -> (Outcome, Vec<u8>) {
         let mut host = FakeHost::new(Behavior::default());
-        let options = Options { step_limit: 100_000, slide: 0x123_4000, ..Options::default() };
-        let outcome = run::run(&mut host, VecRegion::default(), &mut files(), file, CONTENTS, options);
-        (outcome.end, host.stdout().to_vec())
+        let options = Options { step_limit: steps, ..Options::default() };
+        let outcome = run::run(&mut host, executor, &mut files(), file, CONTENTS, options);
+        (outcome, host.stdout().to_vec())
+    }
+
+    fn execute(file: &[u8]) -> (End, Vec<u8>) {
+        let (outcome, out) = execute_with(&mut Reference, file, 100_000);
+        (outcome.end, out)
+    }
+
+    /// 記録された全ての実行ファイルが、翻訳したコードでも参照実行器と同じ命令の数で同じ終わり方をし、同じ出力を出す。一つの
+    /// 実行器を使い回すので、前の実行のコードが残れば違う終わり方になる。
+    #[test]
+    fn translated_programs_end_as_the_reference() {
+        let mut jit = translated(0);
+        for (name, file, _) in sake_testkit::mac::files().unwrap() {
+            assert_eq!(execute_with(&mut jit, &file, 100_000), execute_with(&mut Reference, &file, 100_000), "{name}");
+        }
+        assert!(jit.0.stats().translated > 400, "{:?}", jit.0.stats());
+    }
+
+    /// 32 KiB のスタックへ頁をまたぐ番地で書き、読んで整数と倍精度で足し合わせるループを二度回す。一度めは誤差の無い計算だけで、
+    /// その終わりの割り算が初めて不正確の印を立てる。どちらもほぼ全ての命令が翻訳したコードの中で動き、途中のどこで実行量を使い切っても、
+    /// 結果は参照実行器と同じ。
+    #[test]
+    fn a_loop_of_exact_floats_stays_translated_until_the_first_rounding() {
+        let file = sake_testkit::mac::float_loop().unwrap();
+        for limit in [1, 1000, 77_777, 1_000_000] {
+            let mut jit = translated(2);
+            let (outcome, out) = execute_with(&mut jit, &file, limit);
+            assert_eq!((outcome, out.clone()), execute_with(&mut Reference, &file, limit), "{limit}");
+            if limit == 1_000_000 {
+                assert_eq!((outcome.end, out.len()), (End::Exited(0), 32));
+                let stats = jit.0.stats();
+                assert!(stats.interpreted < outcome.steps / 100, "{stats:?}");
+            }
+        }
     }
 
     #[test]
@@ -147,7 +196,7 @@ mod macos {
                 cpu.set_reg(reg, *value);
             }
             let outcome = Service { space: &mut self.space, files: &mut self.files, host: &mut self.host }.call(&mut cpu)?;
-            assert_eq!(outcome, Outcome::Continue);
+            assert_eq!(outcome, sake_mac::calls::Outcome::Continue);
             let (first, second) = (cpu.reg(Reg::Rax), cpu.reg(Reg::Rdx));
             Ok(if cpu.flags.any(Flags::CF) { Err(first) } else { Ok((first, second)) })
         }
@@ -340,7 +389,7 @@ mod macos {
         let code = [0x90, 0x90, 0x90, 0x0F, 0x31, 0x52, 0x50, 0xBF, 1, 0, 0, 0, 0x48, 0x89, 0xE6, 0xBA, 16, 0, 0, 0, 0xB8, 4, 0, 0, 2, 0x0F, 5];
         let mut host = FakeHost::new(Behavior { step_cost: Duration::from_nanos(COST), ..Behavior::default() });
         let options = Options { step_limit: 100, ..Options::default() };
-        let outcome = run::run(&mut host, VecRegion::default(), &mut files(), &program(&[&code[..], &EXIT].concat(), &[]), CONTENTS, options);
+        let outcome = run::run(&mut host, &mut Reference, &mut files(), &program(&[&code[..], &EXIT].concat(), &[]), CONTENTS, options);
         assert_eq!(outcome.end, End::Exited(1));
         let words: Vec<u64> = host.stdout().as_chunks::<8>().0.iter().map(|word| u64::from_le_bytes(*word)).collect();
         // EAX と EDX は下の 32 ビットだけで、合わせると今まで動いた命令の時間になる
@@ -389,7 +438,7 @@ mod macos {
         for count in 0..12 {
             for limits in [Limits::DEFAULT.with_mappings(count), Limits::DEFAULT.with_backings(count)] {
                 let options = Options { step_limit: 1000, limits, slide: 0 };
-                ends.push(run::run(&mut host, VecRegion::default(), &mut files, &file, CONTENTS, options).end);
+                ends.push(run::run(&mut host, &mut Reference, &mut files, &file, CONTENTS, options).end);
                 assert_eq!(files, before);
             }
         }

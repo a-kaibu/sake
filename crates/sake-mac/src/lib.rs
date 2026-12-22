@@ -6,6 +6,7 @@
 //! - 実行ファイルの読み方は sake-macho、命令の意味は sake-x64、アドレス空間と実行の一回分は sake-process、ファイルの意味は sake-files。
 //! - [`stack`][]: 始めのスタックの並び。
 //! - [`calls`][]: システムコールの番号・旗・errno と、ゲストのメモリとの受け渡し。Mac の番号を知るのはここだけ。
+//! - [`home`][]: 始めのファイルの層。
 //! - [`run`][]: 実行の統括。
 //!
 //! 確かめていない使い方に当たれば、推測の答えを返さずに [`end::End::Unsupported`] で止まる。
@@ -16,5 +17,6 @@ extern crate flux_core;
 
 pub mod calls;
 pub mod end;
+pub mod home;
 pub mod run;
 pub mod stack;

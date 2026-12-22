@@ -26,6 +26,7 @@ use crate::body::Body;
 use crate::plan::{alloc_flags, inlined, order, reach, repeats, short_of};
 
 pub mod abi;
+pub mod adapter;
 pub mod arm64;
 pub mod dispatch;
 mod fast;
@@ -78,6 +79,8 @@ pub enum Data {
     Two([Value; 2]),
     /// 128 ビットの値。
     Vector(V128),
+    /// 続く 128 ビットの値二つ (番地の小さい側から)。全てを書くか、何も書かない。
+    Pair([V128; 2]),
 }
 
 /// 一つの値の読み書きの大きさ。

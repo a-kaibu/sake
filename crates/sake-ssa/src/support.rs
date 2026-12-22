@@ -4,7 +4,7 @@
 //! 並べる (lint ssa-ledger が対応を確かめる)。
 
 use sake_cpu::alu::Shift;
-use sake_cpu::inst::Op;
+use sake_cpu::inst::{Op, Rep};
 
 /// 命令の扱い。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,7 +31,7 @@ pub enum Unlifted {
     PushPopAll,
     /// PUSHFD・POPFD。
     PushPopFlags,
-    /// 文字列命令 (MOVS・CMPS・STOS・LODS・SCAS、REP つきを含む)。
+    /// REP・REPNE つきの文字列命令 (MOVS・CMPS・STOS・LODS・SCAS)。
     Str,
     /// 必ず例外・割り込みになる命令 (INT3・INT n・UD2・HLT・特権命令) と、OF が立っていれば
     /// 例外になる INTO。
@@ -48,8 +48,12 @@ pub enum Unlifted {
     Mmx,
     /// CPUID (CPU の機能の表は参照実行器が持つ)。
     Cpuid,
+    /// CMPXCHG8B (64 ビットの読み書き)。
+    Cmpxchg8b,
     /// RDTSC (時計は実行の統括が持つ)。
     Rdtsc,
+    /// セグメントレジスタの MOV (セレクタは参照実行器の状態、記述子の表は実行の統括が持つ)。
+    Segment,
 }
 }
 
@@ -88,12 +92,12 @@ pub const fn support(op: Op) -> Support {
         | Op::BitScan { .. }
         | Op::Xadd { .. }
         | Op::Cmpxchg { .. }
-        | Op::Nop | Op::MulDiv { .. } => Support::Body,
+        | Op::Nop | Op::MulDiv { .. } | Op::Str { rep: Rep::None, .. } => Support::Body,
         Op::DoubleShift { .. } => Support::Stops(Unlifted::DoubleShift),
         Op::Bit { .. } => Support::Stops(Unlifted::Bit),
         Op::Pushad { .. } | Op::Popad { .. } => Support::Stops(Unlifted::PushPopAll),
         Op::Pushf { .. } | Op::Popf { .. } => Support::Stops(Unlifted::PushPopFlags),
-        Op::Str { .. } => Support::Stops(Unlifted::Str),
+        Op::Str { rep: Rep::Rep | Rep::Repne, .. } => Support::Stops(Unlifted::Str),
         Op::Trap(_) | Op::Into => Support::Stops(Unlifted::Trap),
         Op::X87(op) => {
             if crate::lift::x87_lifted(op) {
@@ -116,7 +120,9 @@ pub const fn support(op: Op) -> Support {
                 Support::Stops(Unlifted::Mmx)
             }
         }
+        Op::Cmpxchg8b { .. } => Support::Stops(Unlifted::Cmpxchg8b),
         Op::Cpuid => Support::Stops(Unlifted::Cpuid),
         Op::Rdtsc => Support::Stops(Unlifted::Rdtsc),
+        Op::StoreSegment { .. } | Op::LoadSegment { .. } => Support::Stops(Unlifted::Segment),
     }
 }

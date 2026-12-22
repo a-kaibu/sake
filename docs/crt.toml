@@ -889,3 +889,21 @@ module = "kernelbase"
 name = "InitOnceComplete"
 contract = "始めた初期化を終え、文脈を覚えて (INIT_ONCE_INIT_FAILED なら始めていない所へ戻して) 待つスレッドを起こし TRUE。途中でなければ FALSE と ERROR_GEN_FAILURE。下の 2 ビットの立つ文脈、知らない旗、文脈か INIT_ONCE_ASYNC と INIT_ONCE_INIT_FAILED の組、始めたときと違う種類は FALSE と ERROR_INVALID_PARAMETER。"
 verified = ["srwlock.golden: once.sync.complete, once.sync.complete.again, once.sync.failed.context, once.sync.failed, once.sync.complete.async, once.sync.complete.context1, once.sync.complete.flags1, once.sync.complete.flags6, once.sync.complete.flags8, once.fresh.complete, once.fresh.complete.async, once.fresh.failed, once.async.complete.sync, once.async.failed, once.async.complete, once.async.complete.second"]
+
+[[function]]
+module = "kernelbase"
+name = "WaitOnAddress"
+contract = "address からの size バイト (1・2・4・8) が compare と同じなら、同じ番地で起こされるまで milliseconds (INFINITE なら無し) 待つ。起こされれば値が同じでも TRUE、時間切れなら FALSE と ERROR_TIMEOUT。違えば待たずに TRUE。他の大きさは番地に触れずに FALSE と ERROR_INVALID_PARAMETER。8 バイトの値は、書けない番地なら書くアクセス違反。TRUE なら最後のエラーは変えない。"
+verified = ["waitaddr.golden: same.timeout0, same.timeout30, outside.differs, last.differs, first.differs, size0, size3, size5, size16, size3.null, unaligned4, changed.woken, same.woken, late.a, fixed.size4, fixed.size8, fault.address, fault.compare"]
+
+[[function]]
+module = "kernelbase"
+name = "WakeByAddressSingle"
+contract = "同じ番地で最も長く待つスレッドを一つ起こす。待つスレッドが無ければ何もせず、番地に触れない。最後のエラーは変えない。"
+verified = ["waitaddr.golden: wake.one.nobody, wake.one.null, wake.one.unmapped, wake.not_kept, single.first, single.second, single.order, late.b"]
+
+[[function]]
+module = "kernelbase"
+name = "WakeByAddressAll"
+contract = "同じ番地で待つ全てのスレッドを、待つ大きさに関わらず起こす。隣の番地で待つスレッドは起こさない。番地に触れない。最後のエラーは変えない。"
+verified = ["waitaddr.golden: wake.all.nobody, wake.all.null, all.a, all.b, all.c, near.none, near.byte1.order, near.byte4.order"]

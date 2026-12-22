@@ -11,6 +11,8 @@ use super::outside;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::Dll::{self, Kernel32, User32};
+use crate::win::api::unsupported;
+use crate::win::cases::Win16Case;
 use crate::win::env::abi::{self, Guest};
 use crate::win::user32::printf::{Argument, arguments};
 use crate::win::{Env, GateTarget, Windows, state};
@@ -239,7 +241,7 @@ fn pass_message(win: &Windows, env: &mut Env<'_>, call: &Call16, name: &'static 
 /// 引数の幅だけを変えて、並びを受け取る 32 ビットの関数に書かせる。
 ///
 /// # 契約
-/// - 拒む: 引数の数が違うか、読み書きできない番地か、kome の失敗なら `End`
+/// - 拒む: 引数の数が違うか、読み書きできない番地か、後の Windows の書式か、kome の失敗なら `End`
 /// - 後: 引数の幅を広げて wvsprintfA に書かせ、書いた文字の数を返す @test(sake::win16 strings_are_copied_and_formatted)
 /// - 変える: win, env
 /// - 失敗: 変えうる win, env — 途中で止まる
@@ -258,7 +260,7 @@ fn wsprintf(win: &mut Windows, env: &mut Env<'_>, call: &Call16) -> Result<Reply
     let (to, format) = (next(win, env, 4)?, next(win, env, 4)?);
     let template = super::kernel::string16(win, env, format)?;
     let mut wide = Vec::new();
-    for argument in arguments("wsprintf", &template)? {
+    for argument in arguments(&template).ok_or(unsupported("wsprintf", Win16Case::LaterFormat))? {
         let value = match argument {
             Argument::Signed => signed(next(win, env, 2)?),
             Argument::Unsigned => next(win, env, 2)?,

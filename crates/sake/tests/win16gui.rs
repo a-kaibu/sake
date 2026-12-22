@@ -211,16 +211,18 @@ fn a_window_procedure_sees_narrow_messages() {
     // 大きさは手続きが決めた上限 (150 x 90) で、クライアント領域は手続きが返した枠の分だけ狭い。
     client(&mut program, window, rect);
     program.expect_data(rect, &words(&[0, 0, 146, 90]));
-    // 動かすときも、既定の手続きが尋ねる上限に収まる。
-    program.push_at(window);
-    for value in [30, 40, 160, 100, 1] {
-        program.push(value);
+    // 動かすときも、既定の手続きが尋ねる上限に収まる。収めた大きさが今と同じなら、枠は尋ねない。大きさが変われば尋ねる。
+    for ([width, height], asked, limited, inner) in [([160, 100], 0, 2, [146, 90]), ([145, 80], 1, 3, [141, 80])] {
+        program.push_at(window);
+        for value in [30, 40, width, height, 1] {
+            program.push(value);
+        }
+        program.call("USER", "MOVEWINDOW");
+        program.expect_data(sizes, &words(&[asked]));
+        program.expect_data(minmax, &words(&[limited]));
+        client(&mut program, window, rect);
+        program.expect_data(rect, &words(&[0, 0, inner[0], inner[1]]));
     }
-    program.call("USER", "MOVEWINDOW");
-    program.expect_data(sizes, &words(&[1]));
-    program.expect_data(minmax, &words(&[2]));
-    client(&mut program, window, rect);
-    program.expect_data(rect, &words(&[0, 0, 146, 90]));
     // MOV AX, [size]; CMP AX, [rect+4]
     program.raw(&[0xA1]);
     program.raw(&size.to_le_bytes());

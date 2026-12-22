@@ -159,15 +159,6 @@ fn shuffle(kind: Shuffle, imm: u8) -> [u8; 16] {
 }
 
 impl Exec<'_> {
-    /// 半分 (一語)。
-    ///
-    /// # 契約
-    /// - 後: `value` の `half` の 64 ビット
-    /// - 変える: self.b
-    fn half(&mut self, value: V128, half: Half) -> Value {
-        self.b.push(Node::Packed(Packed::Half(value, half)))
-    }
-
     /// 命令の前の XMM (XMM を書く前に読む)。
     ///
     /// # 契約
@@ -236,7 +227,7 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: レジスタの下位の 64 ビットか、メモリの 8 バイト
-    /// - 変える: self.b
+    /// - 変える: self
     fn quad(&mut self, src: Xmm) -> Value {
         match src {
             Xmm::Reg(reg) => {
@@ -367,7 +358,7 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: 参照実行器の move_scalar と同じ @test(x64_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self.b, self.xmm, self.store, self.next
+    /// - 変える: self
     fn move_scalar(&mut self, size: Size, way: Way, xmm: XmmReg, other: Xmm) {
         let width = match size {
             Size::Single => Width::W32,
@@ -411,7 +402,7 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: 参照実行器の move_half と同じ @test(x64_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self.b, self.xmm, self.store, self.next
+    /// - 変える: self
     fn move_half(&mut self, half: Side, xmm: XmmReg, other: Xmm) {
         let old = self.xmm(xmm);
         let value = match (half, other) {

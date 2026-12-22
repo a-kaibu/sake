@@ -108,7 +108,8 @@ trait のメソッドの篩型を絞ったら、全ての実装にも同じか�
 | 借りたオブジェクトの型紙の枝の中から `return` で抜ける | 枝で止める理由 (`Option<End>`) を決め、`match` の後で抜ける |
 | 借りたオブジェクトの `match` の条件付きの腕 (`Some(..) if ..`) から `win.fail` で抜ける (uncaught panic) | `match` の前の `if` で確かめて抜ける (lint flux-ice) |
 | flat_map の中で別の表を参照の型紙の閉包で写す (`a.iter().flat_map(\|&x\| b.iter().map(move \|&y\| (x, y))).nth(n)` — ambiguous substitution) | 番号を割った商と余りで二つの表を引く (lint flux-ice) |
-| `Some(列挙::列挙子(..))`・`Some(型 { .. })`・`Some((..))` で中身を分ける腕と、条件付きの `None if ..` の腕を一つの `match` に並べる (place_ty.rs の index out of bounds) | `None` の条件を `match` の前の `if` で判定する (lint flux-ice) |
+| `Some(列挙::列挙子(..))`・`Some(型 { .. })`・`Some((..))`・`Some(0)` で中身を分ける腕と、条件付きの `None if ..` の腕を一つの `match` に並べる (place_ty.rs の index out of bounds) | `None` の条件を `match` の前の `if` で判定する (lint flux-ice) |
+| 組の同じ所を `Some(列挙::列挙子)` で分ける腕と、条件付きの `None` の腕を一つの `match` に並べる (`(WM_LBUTTONUP, Some(Hold::Mouse)) => ..` と `(WM_KEYDOWN, None) if .. => ..`; place_ty.rs の index out of bounds) | 条件を真偽値にして組に加える (lint flux-ice) |
 | 関数の引数に閉包の trait object (`v: &dyn Fn(Value) -> String`) を取って呼ぶ (assertion `left == right`) | 閉包は呼ばれる関数の中で作る (lint flux-ice) |
 | build script の閉包の中で組の形の閉包の `.iter().filter(\|(..)\| ..)` (impossible case reached) | 名前のある関数の `for` 文で集める (lint flux-ice) |
 | 注釈の中に `impl Trait` (`#[flux_rs::spec(fn(.., impl Fn(..) -> ..) -> ..)]` — flux-desugar の desugar.rs が unwrap で止まる) | 総称の引数にする (`fn f<F: Fn(..) -> ..>(..)`、注釈には `F` と書く) (lint flux-ice) |
@@ -120,5 +121,9 @@ trait のメソッドの篩型を絞ったら、全ての実装にも同じか�
 | 組を返す条件の枝の合流 (`if let Some((next, end)) = ..` の中で更に `if let` を重ね、組の `Option` を枝ごとに変える — `error jumping to join point`。連鎖を条件だけに直しても、入れ子の `if` に分けても同じ) | 判定を一つの小さい関数に閉じる (`fn fits_in(..) -> Option<(..)>` — 検査は関数ごとなので、合流を関数の中に隔離する) |
 | 注釈の受け手に `mut self` (構文の誤り) | `Self` と書く (`&self` は `&Self`、`&mut self` は `&mut Self`) |
 | `match` の腕が一方は `get(..).unwrap_or(x)` の連鎖、一方は裸の値 (`error jumping to join point` — 腕ごとに違う篩型の合流を組めない) | 腕を無くして一本の連鎖にする: 分岐の中身を `map_or` で先に計算し、`get(..).unwrap_or(..)` は一回だけ書く |
+| 借りた引数を取り、`impl Iterator` を返す関数の注釈の戻り値を `_` にする (`#[flux_rs::spec(fn(&Outline) -> _)]` — struct_compat.rs の index out of bounds) | 写せる値は値で渡す (`fn(Outline) -> _`) (lint flux-ice) |
+| `Vec::extend` に閉包の `filter` の繰り返しを渡す (`roots.extend(regs.into_iter().filter(\|value\| ..))` — projections.rs の impossible case reached) | `for` 文で `push` する (lint flux-ice) |
 | CPU の種類を決めた所 (`Block<X86>`) で、種類ごとの型の欄を直に読むか書く (`step.after.flags`・`builder.effects.push(..)` — `implicit downcast of non-struct: Alias`・`incompatible base types: .. as Isa>::State`) | 種類を総称の引数にした関数を通す (`step.after().flags`・`builder.effect(..)`)。関数の戻り値の型は Flux が実際の型に直す |
+| 参照を受け取って `impl Iterator` を返す関数の注釈で、戻り値を `_` と書く (`fn(&Self) -> _` — struct_compat.rs の index out of bounds。参照を受け取らなければ通る) | スライスか集めた `Vec` を返す (lint flux-ice) |
+| for の中で `&mut` で貸した変数を、後の `if let` の中で欄へ移す (`error jumping to join point`) | `Option::take` で先に取り出し、貸した後で条件なしに戻す (lint flux-ice) |
 | 特性の関数の戻り値に `impl Iterator` (`unexpected opaque type found in desugaring`) | 関連型にして、実装が名前のある型を書く (`type Operands: Iterator<Item = Value>`) |

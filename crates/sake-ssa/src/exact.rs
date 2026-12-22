@@ -11,8 +11,11 @@ use alloc::collections::BTreeMap;
 
 use sake_cpu::ieee::Size;
 
-use crate::ir::vector::{FloatBin, FloatUn, Order, Packed, VectorBin, VectorUn, lane_of};
+use crate::ir::vector::{FloatBin, FloatUn, Half, Order, Packed, Sign, VectorBin, VectorUn, lane_of};
 use crate::ir::{V128, Value};
+
+pub(crate) mod fused;
+pub(crate) mod lossless;
 
 /// 計算する欄。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,13 +41,35 @@ impl Extent {
     }
 }
 
+/// 不正確の印について、持ち上げが仮定すること。印は一度立つと、プログラムが消すまで立ったままになる。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Rounding {
+    /// 立っている: 丸めた計算も、印を変えずに済む。
+    #[default]
+    Rounded,
+    /// まだ立っていない: 誤差の無い計算だけが、印を変えずに済む。計算ごとに誤差が無いことを確かめる ([`lossless::Lossless`])。
+    Exact,
+}
+
 /// ブロックの中で、もう確かめた事。
 #[derive(Debug, Default)]
 pub(crate) struct Settled {
+    /// 不正確の印について仮定すること。
+    pub(crate) rounding: Rounding,
     /// 制御の語が、丸めが既定で不正確の印が立っている形である。
     pub(crate) steady: bool,
+    /// 制御の語の、印の他の所が既定の形である。
+    pub(crate) plain: bool,
     /// 非正規化数でも NaN でもない欄の、大きさと範囲。
     readable: BTreeMap<Value, (Size, Extent)>,
+}
+
+impl Settled {
+    /// # 契約
+    /// - 後: 不正確の印について `rounding` を仮定し、まだ何も確かめていない @test(exact_x64_floats_match_the_reference_at_the_edges)
+    pub(crate) fn new(rounding: Rounding) -> Settled {
+        Settled { rounding, ..Settled::default() }
+    }
 }
 
 /// 大きさごとの境の値。
@@ -111,6 +136,15 @@ pub(crate) trait Floats {
     /// - 変える: self
     fn vector(&mut self, op: Packed) -> V128 {
         V128(self.packed(op))
+    }
+
+    /// 半分 (一語)。
+    ///
+    /// # 契約
+    /// - 後: `value` の `half` の 64 ビット
+    /// - 変える: self
+    fn half(&mut self, value: V128, half: Half) -> Value {
+        self.packed(Packed::Half(value, half))
     }
 
     /// 欄ごとの二項演算。
@@ -343,29 +377,33 @@ pub(crate) trait Floats {
         self.readable(Size::Single, extent, r)
     }
 
-    /// 整数の値 `x` (丸めた後) の `extent` の欄が、2 の `power` 乗までの符号つきの範囲になければ抜ける。
+    /// 整数の値 `x` (丸めた後) の `extent` の欄が、2 の `power` 乗までの範囲になければ抜ける。
     ///
     /// # 契約
-    /// - 前: `power` は 31 か 63 @caller
-    /// - 後: -2^power 以上 2^power 未満でない欄 (NaN を含む) があれば抜ける作用 @test(x64_blocks_and_their_rewrites_match_the_reference)
+    /// - 前: `power` は 31 から 64 @caller
+    /// - 後: 符号つきなら -2^power 以上、符号なしなら 0 以上で、2^power 未満でない欄 (NaN を含む) があれば抜ける作用 @test(x64_blocks_and_their_rewrites_match_the_reference)
     /// - 変える: self
     ///
     /// 篩型で絞らない: 指数はどの値でも (定数を作るだけ)
-    #[flux_rs::spec(fn(&mut Self, Size, Extent, V128, u32) -> ())]
-    fn require_range(&mut self, size: Size, extent: Extent, x: V128, power: u32) {
+    #[flux_rs::spec(fn(&mut Self, Size, Extent, V128, Sign, u32) -> ())]
+    fn require_range(&mut self, size: Size, extent: Extent, x: V128, signed: Sign, power: u32) {
         let (bias, fraction, sign) = match size {
             Size::Single => (127u64, 23, 1u64 << 31),
             Size::Double => (1023, 52, 1 << 63),
         };
         let top = bias.saturating_add(u64::from(power)).wrapping_shl(fraction);
-        let (low, high) = (self.every(size, top | sign), self.every(size, top));
+        let least = match signed {
+            Sign::Signed => top | sign,
+            Sign::Unsigned => 0,
+        };
+        let (low, high) = (self.every(size, least), self.every(size, top));
         let above = self.float(FloatBin::Compare(Order::LessEqual), size, low, x);
         let below = self.float(FloatBin::Compare(Order::Less), size, x, high);
         let ok = self.lanewise(VectorBin::And, above, below);
         self.require(size, extent, ok);
     }
 
-    /// 最下位の欄が `x` と同じで、なるべく元の計算に近い値 (最下位の欄だけを入れ替える並べ替えを遡る)。
+    /// 最下位の欄が `x` と同じで、なるべく元の計算に近い値 (最下位の欄だけを入れ替える並べ替えと、他の欄を消す覆いを遡る)。
     ///
     /// # 契約
     /// - 後: 大きさ `size` の最下位の欄が `x` と等しい値 @test(x64_blocks_and_their_rewrites_match_the_reference)
@@ -374,16 +412,26 @@ pub(crate) trait Floats {
             Size::Single => 4,
             Size::Double => 8,
         };
+        let cover = match size {
+            Size::Single => u64::from(u32::MAX),
+            Size::Double => u64::MAX,
+        };
         let mut x = x;
-        while let Some(Packed::Shuffle([a, b], order)) = self.made(x) {
-            let starts = |from: u8| (0..bytes).zip(order).all(|(at, chosen)| chosen & 31 == at.wrapping_add(from));
-            if starts(0) {
-                x = a;
-            } else if starts(16) {
-                x = b;
-            } else {
-                break;
-            }
+        loop {
+            x = match self.made(x) {
+                Some(Packed::Shuffle([a, b], order)) => {
+                    let starts = |from: u8| (0..bytes).zip(order).all(|(at, chosen)| chosen & 31 == at.wrapping_add(from));
+                    if starts(0) {
+                        a
+                    } else if starts(16) {
+                        b
+                    } else {
+                        break;
+                    }
+                }
+                Some(Packed::Bin(VectorBin::And, [a, kept])) if matches!(self.made(kept), Some(Packed::Const([low, _])) if low & cover == cover) => a,
+                Some(_) | None => break,
+            };
         }
         x
     }

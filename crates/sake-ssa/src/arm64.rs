@@ -8,6 +8,7 @@
 //!   STXR は条件つきの書き込みになり、成否も値から分かる。
 //! - 16 バイトの書き込み (STP など) は一つの作用で、全てを書くか何も書かない。16 バイトの読み出しは 8 バイトの読み出し二つにする
 //!   (途中で失敗しても、読んだことは外から見えない)。
+//! - FPSR の飽和の印は状態の値で、飽和する命令が足す。ブロックは飽和しても抜けない。
 
 use core::array::IntoIter;
 use core::iter::{Chain, FilterMap};
@@ -18,18 +19,24 @@ use alloc::string::String;
 
 use sake_arm64::alu::{add_with_carry, logic_flags};
 use sake_arm64::inst::MemSize;
-use sake_arm64::{Cpu, Gpr, Index, Nzcv, Reservation, Size, Span};
+use sake_arm64::fp::Status;
+use sake_arm64::{Cpu, Gpr, Index, Nzcv, Reservation, Size, Span, Vreg};
 
 use crate::build::Breadth;
-use crate::ir::vector::Packed;
-use crate::ir::{EffectId, LazyKind, Value};
+use crate::ir::vector::{Datum, Packed};
+use crate::ir::{EffectId, Kind, LazyKind, V128, Value};
 use crate::isa::{Action, Entry, Isa, LazyFlags, Operands, Read, Seen, Statepoint};
 
+mod arrange;
 mod exec;
 mod eval;
 mod flags;
+mod float;
+mod lanes;
 pub mod lift;
 mod memory;
+mod vector;
+mod vector_memory;
 
 /// Arm64。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -64,13 +71,21 @@ pub enum Input {
     HeldAddr,
     /// 排他の印の大きさ (バイト数、印が無ければ 0)。
     HeldBytes,
+    /// FPSR。
+    FloatStatus,
+    /// FPCR。
+    FloatControl,
+    /// V0 から V31。
+    V(Vreg),
 }
 
 /// 入口の状態の数。
-pub const INPUTS: u8 = 37;
+pub const INPUTS: u8 = VECTORS + 32;
+/// V0 の番号。前の番号は一語の状態。
+pub const VECTORS: u8 = 39;
 
 impl Input {
-    /// 番号 `number` の入口の状態: 0 から 30 が X、続けて [`Input`] の順。
+    /// 番号 `number` の入口の状態: 0 から 30 が X、続けて [`Input`] の順で、最後の 32 個が V。
     ///
     /// # 契約
     /// - 拒む: [`INPUTS`] 以上なら `None`
@@ -90,6 +105,9 @@ impl Input {
             34 => Some(Input::TpidrRo),
             35 => Some(Input::HeldAddr),
             36 => Some(Input::HeldBytes),
+            37 => Some(Input::FloatStatus),
+            38 => Some(Input::FloatControl),
+            VECTORS..INPUTS => Some(Input::V(Vreg::new(number.wrapping_sub(VECTORS)))),
             _ => None,
         }
     }
@@ -111,6 +129,9 @@ impl Input {
             Input::TpidrRo => 34,
             Input::HeldAddr => 35,
             Input::HeldBytes => 36,
+            Input::FloatStatus => 37,
+            Input::FloatControl => 38,
+            Input::V(reg) => VECTORS.wrapping_add(reg.number()),
         }
     }
 
@@ -120,10 +141,10 @@ impl Input {
     /// - 後: 状態の値。印が無ければ、印の番地と大きさは 0 @test(arm64_states_round_trip_through_their_words)
     ///
     /// 篩型で絞らない: 状態にはどの値も入りうる
-    #[flux_rs::spec(fn(Self, &Cpu) -> u64)]
+    #[flux_rs::spec(fn(Self, &Cpu) -> Datum<u64>)]
     #[must_use]
-    pub fn read(self, cpu: &Cpu) -> u64 {
-        match self {
+    pub fn read(self, cpu: &Cpu) -> Datum<u64> {
+        Datum::Word(match self {
             Input::X(index) => cpu.get(Gpr::X(index)),
             Input::Sp => cpu.sp,
             Input::Nzcv => cpu.nzcv.register(),
@@ -131,28 +152,40 @@ impl Input {
             Input::TpidrRo => cpu.tpidrro,
             Input::HeldAddr => cpu.reservation.map_or(0, |held| held.addr),
             Input::HeldBytes => cpu.reservation.map_or(0, |held| held.span.bytes()),
-        }
+            Input::FloatStatus => cpu.status.register(),
+            Input::FloatControl => cpu.control.register(),
+            Input::V(reg) => return Datum::Vector(cpu.vector(reg)),
+        })
     }
 }
 
-/// `cpu` の、ブロックが変えうる状態 (PC の他) を、入口の状態ごとの値 `word` に置き換えた状態。
+/// `cpu` の、ブロックが変えうる状態 (PC の他) を、入口の状態ごとの値 `value` に置き換えた状態。
 ///
 /// # 契約
-/// - 拒む: `word` が値を返さないか、印の大きさが知らない値なら `None`
-/// - 後: X・SP・NZCV・`TPIDR_EL0`・排他の印が `word` の値で、他は `cpu` のままの状態 @test(arm64_states_round_trip_through_their_words)
+/// - 拒む: `value` が種類の合う値を返さないか、印の大きさが知らない値なら `None`
+/// - 後: X・SP・NZCV・`TPIDR_EL0`・排他の印・FPSR・V が `value` の値で、他は `cpu` のままの状態 @test(arm64_states_round_trip_through_their_words)
 ///
 /// 篩型で絞らない: 状態の値はどの値でも
 #[flux_rs::spec(fn<F>(&Cpu, F) -> Option<Cpu>)]
-pub fn with_words<F: Fn(Input) -> Option<u64>>(cpu: &Cpu, word: F) -> Option<Cpu> {
+pub fn with_values<F: Fn(Input) -> Option<Datum<u64>>>(cpu: &Cpu, value: F) -> Option<Cpu> {
+    let word = |input| match value(input)? {
+        Datum::Word(word) => Some(word),
+        Datum::Vector(_) => None,
+    };
     let mut next = *cpu;
-    for input in Input::all() {
-        if let Input::X(index) = input {
-            next.set(Gpr::X(index), Size::X, word(input)?);
+    for index in (0..=30).filter_map(Index::new) {
+        next.set(Gpr::X(index), Size::X, word(Input::X(index))?);
+    }
+    for reg in (0..32).map(Vreg::new) {
+        match value(Input::V(reg))? {
+            Datum::Vector(vector) => next.set_vector(reg, vector),
+            Datum::Word(_) => return None,
         }
     }
     next.sp = word(Input::Sp)?;
     next.nzcv = Nzcv::from_register(word(Input::Nzcv)?);
     next.tpidr = word(Input::Tpidr)?;
+    next.status = Status::from_register(word(Input::FloatStatus)?);
     let addr = word(Input::HeldAddr)?;
     next.reservation = match word(Input::HeldBytes)? {
         0 => None,
@@ -173,6 +206,10 @@ impl Entry for Input {
     fn name(self) -> String {
         format!("i{}", self.number())
     }
+
+    fn kind(self) -> Kind {
+        if matches!(self, Input::V(_)) { Kind::Vector } else { Kind::Word }
+    }
 }
 
 /// 命令の後の状態 (statepoint)。
@@ -188,15 +225,22 @@ pub struct State {
     pub tpidr: Value,
     /// 排他の印の番地と大きさ ([`Input::HeldAddr`]・[`Input::HeldBytes`])。
     pub held: [Value; 2],
+    /// FPSR。
+    pub status: Value,
     /// 次の命令の番地。
     pub pc: Value,
+    /// V0 から V31。
+    pub v: [V128; 32],
 }
+
+/// 一語の状態の数。128 ビットの状態はその後に並ぶ。
+const WORDS: usize = 38;
 
 impl State {
     /// 入口の状態 `input` に当たる、命令の後の値。
     ///
     /// # 契約
-    /// - 拒む: ブロックが変えない状態 (`TPIDRRO_EL0`) なら `None`
+    /// - 拒む: ブロックが変えない状態 (`TPIDRRO_EL0`・FPCR) なら `None`
     /// - 後: 命令の後の値 @test(arm64_blocks_and_their_rewrites_match_the_reference)
     #[must_use]
     pub fn of(&self, input: Input) -> Option<Value> {
@@ -206,19 +250,21 @@ impl State {
             Input::Sp => Some(self.sp),
             Input::Nzcv => Some(self.nzcv),
             Input::Tpidr => Some(self.tpidr),
-            Input::TpidrRo => None,
+            Input::TpidrRo | Input::FloatControl => None,
             Input::HeldAddr => Some(addr),
             Input::HeldBytes => Some(bytes),
+            Input::FloatStatus => Some(self.status),
+            Input::V(reg) => self.v.get(reg.get()).map(|value| value.0),
         }
     }
 }
 
 impl Statepoint for State {
-    type Values = Chain<IntoIter<Value, 31>, IntoIter<Value, 6>>;
+    type Values = Chain<Chain<IntoIter<Value, 31>, IntoIter<Value, 7>>, IntoIter<Value, 32>>;
 
     fn values(self) -> Self::Values {
         let [addr, bytes] = self.held;
-        self.x.into_iter().chain([self.sp, self.nzcv, self.tpidr, addr, bytes, self.pc])
+        self.x.into_iter().chain([self.sp, self.nzcv, self.tpidr, addr, bytes, self.status, self.pc]).chain(self.v.map(|value| value.0))
     }
 
     fn flags(self) -> Value {
@@ -230,7 +276,14 @@ impl Statepoint for State {
     }
 
     fn map(self, mut map: impl FnMut(Value) -> Value) -> State {
-        State { x: self.x.map(&mut map), sp: map(self.sp), nzcv: map(self.nzcv), tpidr: map(self.tpidr), held: self.held.map(&mut map), pc: map(self.pc) }
+        State { x: self.x.map(&mut map), sp: map(self.sp), nzcv: map(self.nzcv), tpidr: map(self.tpidr), held: self.held.map(&mut map), status: map(self.status), pc: map(self.pc), v: self.v.map(|value| value.map(&mut map)) }
+    }
+
+    ///
+    /// 篩型で絞らない: 位置はどの値でも
+    #[flux_rs::spec(fn(usize) -> Kind)]
+    fn operand(at: usize) -> Kind {
+        if at < WORDS { Kind::Word } else { Kind::Vector }
     }
 }
 
@@ -241,19 +294,36 @@ pub enum Data {
     One(MemSize, Value),
     /// 続く 8 バイト二つ (番地の小さい側から)。
     Two([Value; 2]),
+    /// 128 ビットの値。
+    Vector(V128),
+    /// 続く 128 ビットの値二つ (番地の小さい側から)。
+    Pair([V128; 2]),
 }
 
 impl Data {
     /// バイト数。
     ///
     /// # 契約
-    /// - 後: 1・2・4・8・16 のどれか @flux @test(arm64_blocks_and_their_rewrites_match_the_reference)
-    #[flux_rs::spec(fn(Self) -> u64{v: 1 <= v && v <= 16})]
+    /// - 後: 1・2・4・8・16・32 のどれか @flux @test(arm64_blocks_and_their_rewrites_match_the_reference)
+    #[flux_rs::spec(fn(Self) -> u64{v: 1 <= v && v <= 32})]
     #[must_use]
     pub const fn bytes(self) -> u64 {
         match self {
             Data::One(size, _) => size.span().bytes(),
-            Data::Two(_) => Span::B16.bytes(),
+            Data::Two(_) | Data::Vector(_) => Span::B16.bytes(),
+            Data::Pair(_) => 32,
+        }
+    }
+
+    /// `other` と、値の種類と数と大きさが同じか。
+    ///
+    /// # 契約
+    /// - 後: 使う値を除いて同じなら真
+    fn same_kind(self, other: Data) -> bool {
+        match (self, other) {
+            (Data::One(a, _), Data::One(b, _)) => a == b,
+            (Data::Two(_), Data::Two(_)) | (Data::Vector(_), Data::Vector(_)) | (Data::Pair(_), Data::Pair(_)) => true,
+            (Data::One(..) | Data::Two(_) | Data::Vector(_) | Data::Pair(_), _) => false,
         }
     }
 }
@@ -265,6 +335,11 @@ pub enum Effect {
     Load {
         /// 大きさ。
         size: MemSize,
+        /// 番地。
+        addr: Value,
+    },
+    /// 16 バイトの読み出し。128 ビットの値を返す。
+    LoadVector {
         /// 番地。
         addr: Value,
     },
@@ -289,9 +364,10 @@ impl Action for Effect {
 
     fn operands(self) -> Self::Operands {
         let used = match self {
-            Effect::Load { size: _, addr } => [Some(addr), None, None, None],
+            Effect::Load { size: _, addr } | Effect::LoadVector { addr } => [Some(addr), None, None, None],
             Effect::Store { addr, data: Data::One(_, value), when } => [Some(addr), Some(value), None, when],
-            Effect::Store { addr, data: Data::Two([low, high]), when } => [Some(addr), Some(low), Some(high), when],
+            Effect::Store { addr, data: Data::Vector(value), when } => [Some(addr), Some(value.0), None, when],
+            Effect::Store { addr, data: Data::Two([low, high]) | Data::Pair([V128(low), V128(high)]), when } => [Some(addr), Some(low), Some(high), when],
             Effect::Leave { when } => [Some(when), None, None, None],
         };
         used.into_iter().flatten()
@@ -300,11 +376,14 @@ impl Action for Effect {
     fn map(self, mut map: impl FnMut(Value) -> Value) -> Effect {
         match self {
             Effect::Load { size, addr } => Effect::Load { size, addr: map(addr) },
+            Effect::LoadVector { addr } => Effect::LoadVector { addr: map(addr) },
             Effect::Store { addr, data, when } => {
                 let addr = map(addr);
                 let data = match data {
                     Data::One(size, value) => Data::One(size, map(value)),
                     Data::Two(values) => Data::Two(values.map(&mut map)),
+                    Data::Vector(value) => Data::Vector(value.map(&mut map)),
+                    Data::Pair(values) => Data::Pair(values.map(|value| value.map(&mut map))),
                 };
                 Effect::Store { addr, data, when: when.map(map) }
             }
@@ -317,7 +396,24 @@ impl Action for Effect {
     }
 
     fn yields(self) -> bool {
-        matches!(self, Effect::Load { .. })
+        matches!(self, Effect::Load { .. } | Effect::LoadVector { .. })
+    }
+
+    fn kind(self) -> Kind {
+        match self {
+            Effect::LoadVector { .. } => Kind::Vector,
+            Effect::Load { .. } | Effect::Store { .. } | Effect::Leave { .. } => Kind::Word,
+        }
+    }
+
+    ///
+    /// 篩型で絞らない: 使う値の位置はどの値でも
+    #[flux_rs::spec(fn(Self, usize) -> Kind)]
+    fn operand(self, at: usize) -> Kind {
+        match (self, at) {
+            (Effect::Store { data: Data::Vector(_), .. }, 1) | (Effect::Store { data: Data::Pair(_), .. }, 1 | 2) => Kind::Vector,
+            (Effect::Load { .. } | Effect::LoadVector { .. } | Effect::Store { .. } | Effect::Leave { .. }, _) => Kind::Word,
+        }
     }
 
     fn writes_memory(self) -> bool {
@@ -327,6 +423,7 @@ impl Action for Effect {
     fn read(self) -> Option<Read> {
         match self {
             Effect::Load { size, addr } => Some(Read { addr, bytes: size.bits().wrapping_shr(3) }),
+            Effect::LoadVector { addr } => Some(Read { addr, bytes: 16 }),
             Effect::Store { .. } | Effect::Leave { .. } => None,
         }
     }
@@ -334,9 +431,9 @@ impl Action for Effect {
     fn same_kind(&self, other: &Effect) -> bool {
         match (*self, *other) {
             (Effect::Load { size: a, .. }, Effect::Load { size: b, .. }) => a == b,
-            (Effect::Store { data: a, when: x, addr: _ }, Effect::Store { data: b, when: y, addr: _ }) => a.bytes() == b.bytes() && x.is_some() == y.is_some(),
-            (Effect::Leave { .. }, Effect::Leave { .. }) => true,
-            (Effect::Load { .. } | Effect::Store { .. } | Effect::Leave { .. }, _) => false,
+            (Effect::Store { data: a, when: x, addr: _ }, Effect::Store { data: b, when: y, addr: _ }) => a.same_kind(b) && x.is_some() == y.is_some(),
+            (Effect::LoadVector { .. }, Effect::LoadVector { .. }) | (Effect::Leave { .. }, Effect::Leave { .. }) => true,
+            (Effect::Load { .. } | Effect::LoadVector { .. } | Effect::Store { .. } | Effect::Leave { .. }, _) => false,
         }
     }
 
@@ -346,6 +443,7 @@ impl Action for Effect {
     fn loaded_bits(self) -> u32 {
         match self {
             Effect::Load { size, addr: _ } => size.bits(),
+            Effect::LoadVector { .. } => u128::BITS,
             Effect::Store { .. } | Effect::Leave { .. } => u64::BITS,
         }
     }
@@ -356,8 +454,9 @@ impl Action for Effect {
     fn seen(self, at: usize) -> Seen {
         match (self, at) {
             (Effect::Store { data: Data::One(size, _), .. }, 1) => Seen::Low(size.bits()),
-            (Effect::Leave { .. }, _) | (Effect::Store { data: Data::One(..), .. }, 2) | (Effect::Store { data: Data::Two(_), .. }, 3) => Seen::NonZero,
-            (Effect::Load { .. } | Effect::Store { .. }, _) => Seen::Low(u64::BITS),
+            (Effect::Store { data: Data::Vector(_), .. }, 1) | (Effect::Store { data: Data::Pair(_), .. }, 1 | 2) => Seen::Low(u128::BITS),
+            (Effect::Leave { .. }, _) | (Effect::Store { data: Data::One(..) | Data::Vector(_), .. }, 2) | (Effect::Store { data: Data::Two(_) | Data::Pair(_), .. }, 3) => Seen::NonZero,
+            (Effect::Load { .. } | Effect::LoadVector { .. } | Effect::Store { .. }, _) => Seen::Low(u64::BITS),
         }
     }
 }

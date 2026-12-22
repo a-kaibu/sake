@@ -3,6 +3,88 @@
 
 [[check]]
 apis = [
+    "d2d1!D2D1CreateFactory",
+]
+clauses = []
+kani = "d2d_factory_arguments"
+domain = "種類と度合いの全ての値"
+
+[[check]]
+apis = [
+    "d2d1!D2D1CreateFactory", "d2d1!ID2D1DrawingStateBlock1::AddRef", "d2d1!ID2D1DrawingStateBlock1::GetFactory", "d2d1!ID2D1DrawingStateBlock1::QueryInterface",
+    "d2d1!ID2D1DrawingStateBlock1::Release", "d2d1!ID2D1EllipseGeometry::AddRef", "d2d1!ID2D1EllipseGeometry::GetFactory", "d2d1!ID2D1EllipseGeometry::QueryInterface",
+    "d2d1!ID2D1EllipseGeometry::Release", "d2d1!ID2D1Factory2::AddRef", "d2d1!ID2D1Factory2::QueryInterface", "d2d1!ID2D1Factory2::Release",
+    "d2d1!ID2D1GeometryGroup::AddRef", "d2d1!ID2D1GeometryGroup::GetFactory", "d2d1!ID2D1GeometryGroup::QueryInterface", "d2d1!ID2D1GeometryGroup::Release",
+    "d2d1!ID2D1GeometrySink::AddRef", "d2d1!ID2D1GeometrySink::QueryInterface", "d2d1!ID2D1GeometrySink::Release", "d2d1!ID2D1Multithread::AddRef",
+    "d2d1!ID2D1Multithread::QueryInterface", "d2d1!ID2D1Multithread::Release", "d2d1!ID2D1PathGeometry1::AddRef", "d2d1!ID2D1PathGeometry1::GetFactory",
+    "d2d1!ID2D1PathGeometry1::QueryInterface", "d2d1!ID2D1PathGeometry1::Release", "d2d1!ID2D1RectangleGeometry::AddRef", "d2d1!ID2D1RectangleGeometry::GetFactory",
+    "d2d1!ID2D1RectangleGeometry::QueryInterface", "d2d1!ID2D1RectangleGeometry::Release", "d2d1!ID2D1RoundedRectangleGeometry::AddRef", "d2d1!ID2D1RoundedRectangleGeometry::GetFactory",
+    "d2d1!ID2D1RoundedRectangleGeometry::QueryInterface", "d2d1!ID2D1RoundedRectangleGeometry::Release", "d2d1!ID2D1StrokeStyle1::AddRef", "d2d1!ID2D1StrokeStyle1::GetFactory",
+    "d2d1!ID2D1StrokeStyle1::QueryInterface", "d2d1!ID2D1StrokeStyle1::Release", "d2d1!ID2D1TransformedGeometry::AddRef", "d2d1!ID2D1TransformedGeometry::GetFactory",
+    "d2d1!ID2D1TransformedGeometry::QueryInterface", "d2d1!ID2D1TransformedGeometry::Release",
+]
+clauses = []
+kani = "d2d_interfaces"
+domain = "測った 25 個の IID と 10 種類の物の全ての組"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1DrawingStateBlock1::GetDescription", "d2d1!ID2D1DrawingStateBlock1::GetTextRenderingParams", "d2d1!ID2D1DrawingStateBlock1::SetDescription", "d2d1!ID2D1EllipseGeometry::GetEllipse",
+    "d2d1!ID2D1Factory2::CreateDrawingStateBlock", "d2d1!ID2D1Factory2::CreateEllipseGeometry", "d2d1!ID2D1Factory2::CreateRectangleGeometry", "d2d1!ID2D1Factory2::CreateRoundedRectangleGeometry",
+    "d2d1!ID2D1Factory2::CreateTransformedGeometry", "d2d1!ID2D1Factory2::GetDesktopDpi", "d2d1!ID2D1Factory2::ReloadSystemMetrics", "d2d1!ID2D1RectangleGeometry::GetRect",
+    "d2d1!ID2D1RoundedRectangleGeometry::GetRoundedRect", "d2d1!ID2D1TransformedGeometry::GetTransform",
+]
+clauses = []
+kani = "d2d_values_are_kept"
+domain = "図形の数と行列の語の全ての値"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1Factory2::CreateGeometryGroup", "d2d1!ID2D1Factory2::CreateTransformedGeometry", "d2d1!ID2D1PathGeometry1::Open", "d2d1!ID2D1TransformedGeometry::GetSourceGeometry",
+]
+clauses = []
+kani = "d2d_objects_hold_their_parts"
+domain = "工場・図形・道のポインタの全ての値"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1Factory2::CreateGeometryGroup", "d2d1!ID2D1GeometryGroup::GetFillMode", "d2d1!ID2D1GeometryGroup::GetSourceGeometries", "d2d1!ID2D1GeometryGroup::GetSourceGeometryCount",
+]
+clauses = []
+kani = "d2d_group_sources"
+domain = "塗り方と番号の全ての値、二つの図形の並び"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1Factory2::CreatePathGeometry", "d2d1!ID2D1GeometrySink::Close", "d2d1!ID2D1PathGeometry1::GetFigureCount", "d2d1!ID2D1PathGeometry1::GetSegmentCount",
+    "d2d1!ID2D1PathGeometry1::Open",
+]
+clauses = []
+kani = "d2d_paths_open_once"
+domain = "線の数の全ての値と、開け閉めの前後の全ての呼び出し"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1Factory2::CreateStrokeStyle", "d2d1!ID2D1StrokeStyle1::GetDashCap", "d2d1!ID2D1StrokeStyle1::GetDashOffset", "d2d1!ID2D1StrokeStyle1::GetDashStyle",
+    "d2d1!ID2D1StrokeStyle1::GetDashes", "d2d1!ID2D1StrokeStyle1::GetDashesCount", "d2d1!ID2D1StrokeStyle1::GetEndCap", "d2d1!ID2D1StrokeStyle1::GetLineJoin",
+    "d2d1!ID2D1StrokeStyle1::GetMiterLimit", "d2d1!ID2D1StrokeStyle1::GetStartCap",
+]
+clauses = []
+kani = "d2d_stroke_styles"
+domain = "記述の 7 語と並びの有無と個数の全ての値"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1GeometrySink::AddArc", "d2d1!ID2D1GeometrySink::AddBezier", "d2d1!ID2D1GeometrySink::AddBeziers", "d2d1!ID2D1GeometrySink::AddLine",
+    "d2d1!ID2D1GeometrySink::AddLines", "d2d1!ID2D1GeometrySink::AddQuadraticBezier", "d2d1!ID2D1GeometrySink::AddQuadraticBeziers", "d2d1!ID2D1GeometrySink::BeginFigure",
+    "d2d1!ID2D1GeometrySink::Close", "d2d1!ID2D1GeometrySink::EndFigure", "d2d1!ID2D1GeometrySink::SetFillMode", "d2d1!ID2D1GeometrySink::SetSegmentFlags",
+]
+clauses = []
+kani = "d2d_first_fault_stays"
+domain = "口への全ての三つの呼び出しの並び"
+
+[[check]]
+apis = [
     "d3d8!Direct3DCreate8",
 ]
 clauses = []
@@ -168,6 +250,15 @@ domain = "シェーダーの語の並びの長さ"
 
 [[check]]
 apis = [
+    "d3d8!IDirect3DDevice8::DrawPrimitive", "d3d8!IDirect3DDevice8::DrawIndexedPrimitive", "d3d8!IDirect3DDevice8::DrawPrimitiveUP",
+    "d3d8!IDirect3DDevice8::DrawIndexedPrimitiveUP",
+]
+clauses = []
+kani = "fixed3d_shapes"
+domain = "種類と数から決まる頂点の数。画素は guest/d3d8scene.c と kikizake の d3d8draw の縦断試験"
+
+[[check]]
+apis = [
     "d3d8!IDirect3DDevice8::GetClipPlane", "d3d8!IDirect3DDevice8::GetCurrentTexturePalette", "d3d8!IDirect3DDevice8::GetIndices",
     "d3d8!IDirect3DDevice8::GetLight", "d3d8!IDirect3DDevice8::GetLightEnable", "d3d8!IDirect3DDevice8::GetMaterial",
     "d3d8!IDirect3DDevice8::GetPixelShader", "d3d8!IDirect3DDevice8::GetPixelShaderConstant", "d3d8!IDirect3DDevice8::GetRenderState",
@@ -264,7 +355,7 @@ apis = [
     "d3d9!IDirect3DShaderValidator9::AddRef", "d3d9!IDirect3DShaderValidator9::Release", "d3d9!IDirect3DStateBlock9::AddRef", "d3d9!IDirect3DStateBlock9::Release",
     "d3d9!IDirect3DSurface9::AddRef", "d3d9!IDirect3DSurface9::Release", "d3d9!IDirect3DTexture9::AddRef", "d3d9!IDirect3DTexture9::Release",
     "d3d9!IDirect3DVertexBuffer9::AddRef", "d3d9!IDirect3DVertexBuffer9::Release", "d3d9!IDirect3DVertexDeclaration9::AddRef", "d3d9!IDirect3DVertexDeclaration9::Release",
-    "d3d9!IDirect3DPixelShader9::AddRef", "d3d9!IDirect3DPixelShader9::Release",
+    "d3d9!IDirect3DPixelShader9::AddRef", "d3d9!IDirect3DPixelShader9::Release", "d3d9!IDirect3DVertexShader9::AddRef", "d3d9!IDirect3DVertexShader9::Release",
 ]
 clauses = []
 kani = "d3d9_reference_counts"
@@ -290,7 +381,8 @@ apis = [
     "d3d9!IDirect3DTexture9::GetLevelCount", "d3d9!IDirect3DTexture9::GetLevelDesc", "d3d9!IDirect3DTexture9::GetSurfaceLevel", "d3d9!IDirect3DTexture9::GetType",
     "d3d9!IDirect3DTexture9::LockRect", "d3d9!IDirect3DTexture9::UnlockRect", "d3d9!IDirect3DVertexBuffer9::GetDesc", "d3d9!IDirect3DVertexBuffer9::GetType",
     "d3d9!IDirect3DVertexBuffer9::Lock", "d3d9!IDirect3DVertexBuffer9::Unlock", "d3d9!IDirect3DDevice9::CreateRenderTarget", "d3d9!IDirect3DDevice9::GetAvailableTextureMem",
-    "d3d9!IDirect3DDevice9::StretchRect",
+    "d3d9!IDirect3DDevice9::StretchRect", "d3d9!IDirect3DPixelShader9::GetDevice", "d3d9!IDirect3DPixelShader9::GetFunction", "d3d9!IDirect3DVertexShader9::GetDevice",
+    "d3d9!IDirect3DVertexShader9::GetFunction",
 ]
 clauses = []
 kani = "d3d9_kind_interfaces"
@@ -327,6 +419,224 @@ apis = [
 clauses = []
 kani = "d3d9_lock_rects"
 domain = "Lock できる矩形と、StretchRect の元と先の矩形"
+
+[[check]]
+apis = [
+    "dwrite!DWriteCreateFactory", "dwrite!IDWriteFactory1::CreateCustomRenderingParams", "dwrite!IDWriteFactory2::CreateCustomRenderingParams", "dwrite!IDWriteFactory3::CreateCustomRenderingParams", "dwrite!IDWriteFactory::CreateCustomRenderingParams", "dwrite!IDWriteFactory::CreateMonitorRenderingParams", "dwrite!IDWriteFactory::CreateNumberSubstitution", "dwrite!IDWriteFactory::CreateRenderingParams", "dwrite!IDWriteFactory::CreateTextFormat",
+]
+clauses = []
+kani = "dwrite_first_works"
+domain = "最後のエラーを 0 にする初めての仕事の判定。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!DWriteCreateFactory", "dwrite!IDWriteFactory::QueryInterface",
+]
+clauses = []
+kani = "dwrite_factory_ids"
+domain = "IID と面の対応。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFactory1::CreateCustomRenderingParams", "dwrite!IDWriteFactory2::CreateCustomRenderingParams", "dwrite!IDWriteFactory3::CreateCustomRenderingParams", "dwrite!IDWriteFactory::CreateCustomRenderingParams", "dwrite!IDWriteRenderingParams::GetRenderingMode",
+]
+clauses = []
+kani = "dwrite_params_ranges"
+domain = "受ける値の組と、古い並びの描画の方法。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFactory1::CreateCustomRenderingParams", "dwrite!IDWriteFactory2::CreateCustomRenderingParams", "dwrite!IDWriteFactory3::CreateCustomRenderingParams", "dwrite!IDWriteFactory::CreateCustomRenderingParams", "dwrite!IDWriteTextFormat::SetIncrementalTabStop",
+]
+clauses = []
+kani = "dwrite_float_ranges"
+domain = "小数の引数の範囲と単精度の比較の一致。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFactory::AddRef",
+    "dwrite!IDWriteNumberSubstitution::AddRef",
+    "dwrite!IDWriteRenderingParams::AddRef",
+    "dwrite!IDWriteTextFormat::AddRef",
+]
+clauses = []
+kani = "ole_reference_added"
+domain = "参照の数の全ての u32"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFactory::CreateNumberSubstitution",
+]
+clauses = []
+kani = "dwrite_locale_shapes"
+domain = "NLS の初めて見る名前の形。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFactory::CreateNumberSubstitution",
+]
+clauses = []
+kani = "dwrite_locale_stages"
+domain = "NLS の名前の部分の続き方。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFactory::CreateNumberSubstitution",
+]
+clauses = []
+kani = "dwrite_substitution_methods"
+domain = "方法の番号の分け方。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFactory::CreateNumberSubstitution", "dwrite!IDWriteFactory::CreateTextFormat",
+]
+clauses = []
+kani = "dwrite_locale_tags"
+domain = "区切りの並びとしての名前の形。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFactory::CreateNumberSubstitution", "dwrite!IDWriteFactory::CreateTextFormat",
+]
+clauses = []
+kani = "dwrite_locale_units"
+domain = "小文字への変換と部分の数え方。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFactory::CreateTextFormat",
+]
+clauses = []
+kani = "dwrite_design_ranges"
+domain = "受ける太さ・傾き・幅・大きさの組。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFactory::CreateTextFormat",
+]
+clauses = []
+kani = "dwrite_four_times"
+domain = "既定のタブの幅の計算。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFactory::Release",
+    "dwrite!IDWriteNumberSubstitution::Release",
+    "dwrite!IDWriteRenderingParams::Release",
+    "dwrite!IDWriteTextFormat::Release",
+]
+clauses = []
+kani = "ole_release_count"
+domain = "参照の数の全ての u32"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteNumberSubstitution::QueryInterface",
+]
+clauses = []
+kani = "dwrite_substitution_ids"
+domain = "IID と面の対応。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteRenderingParams::GetClearTypeLevel",
+    "dwrite!IDWriteRenderingParams::GetEnhancedContrast",
+    "dwrite!IDWriteRenderingParams::GetGamma",
+    "dwrite!IDWriteRenderingParams::GetGrayscaleEnhancedContrast",
+    "dwrite!IDWriteRenderingParams::GetGridFitMode",
+    "dwrite!IDWriteRenderingParams::GetPixelGeometry",
+    "dwrite!IDWriteRenderingParams::GetRenderingMode",
+    "dwrite!IDWriteRenderingParams::GetRenderingMode1",
+]
+clauses = []
+kani = "dwrite_params_answers"
+domain = "読む値と返すレジスタ。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteRenderingParams::QueryInterface",
+]
+clauses = []
+kani = "dwrite_params_ids"
+domain = "IID と面の対応。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextFormat2::GetLineSpacing",
+    "dwrite!IDWriteTextFormat2::SetLineSpacing",
+    "dwrite!IDWriteTextFormat::GetLineSpacing",
+    "dwrite!IDWriteTextFormat::GetTrimming",
+    "dwrite!IDWriteTextFormat::SetLineSpacing",
+    "dwrite!IDWriteTextFormat::SetTrimming",
+]
+clauses = []
+kani = "dwrite_format_words"
+domain = "構造体の語の並び。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextFormat2::SetLineSpacing", "dwrite!IDWriteTextFormat::SetLineSpacing",
+]
+clauses = []
+kani = "dwrite_spacing_ranges"
+domain = "受ける行の間隔の組。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextFormat::GetAutomaticFontAxes", "dwrite!IDWriteTextFormat::GetFlowDirection", "dwrite!IDWriteTextFormat::GetLastLineWrapping", "dwrite!IDWriteTextFormat::GetOpticalAlignment", "dwrite!IDWriteTextFormat::GetParagraphAlignment", "dwrite!IDWriteTextFormat::GetReadingDirection", "dwrite!IDWriteTextFormat::GetTextAlignment", "dwrite!IDWriteTextFormat::GetVerticalGlyphOrientation", "dwrite!IDWriteTextFormat::GetWordWrapping", "dwrite!IDWriteTextFormat::SetAutomaticFontAxes", "dwrite!IDWriteTextFormat::SetFlowDirection", "dwrite!IDWriteTextFormat::SetLastLineWrapping", "dwrite!IDWriteTextFormat::SetOpticalAlignment", "dwrite!IDWriteTextFormat::SetParagraphAlignment", "dwrite!IDWriteTextFormat::SetReadingDirection", "dwrite!IDWriteTextFormat::SetTextAlignment", "dwrite!IDWriteTextFormat::SetVerticalGlyphOrientation", "dwrite!IDWriteTextFormat::SetWordWrapping",
+]
+clauses = []
+kani = "dwrite_choice_steps"
+domain = "番号の性質の範囲と、他の性質を変えないこと。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextFormat::GetFontAxisValueCount",
+    "dwrite!IDWriteTextFormat::GetFontFallback",
+    "dwrite!IDWriteTextFormat::QueryInterface",
+    "dwrite!IDWriteTextFormat::SetFontFallback",
+]
+clauses = []
+kani = "dwrite_format_ids"
+domain = "IID と面の対応。決まった値だけを答える方法と、ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextFormat::GetFontFamilyName", "dwrite!IDWriteTextFormat::GetLocaleName",
+]
+clauses = []
+kani = "dwrite_name_copy"
+domain = "写す単位の数と失敗。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextFormat::GetFontFamilyNameLength",
+    "dwrite!IDWriteTextFormat::GetLocaleNameLength",
+]
+clauses = []
+kani = "dwrite_name_lengths"
+domain = "長さの 32 ビットへの変換。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextFormat::GetFontSize",
+    "dwrite!IDWriteTextFormat::GetFontStretch",
+    "dwrite!IDWriteTextFormat::GetFontStyle",
+    "dwrite!IDWriteTextFormat::GetFontWeight",
+    "dwrite!IDWriteTextFormat::GetIncrementalTabStop",
+]
+clauses = []
+kani = "dwrite_format_answers"
+domain = "読む値と返すレジスタ。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextFormat::SetTrimming",
+]
+clauses = []
+kani = "dwrite_trimming_ranges"
+domain = "受ける切り方の組。ゲストの読み書きは guest/dw*.c の縦断試験"
 
 [[check]]
 apis = [
@@ -487,7 +797,7 @@ domain = "InitCommonControlsEx の決め方 decide の全 u32 入力。InitCommo
 apis = ["comctl32!InitializeFlatSB", "comctl32!FlatSB_SetScrollProp"]
 clauses = []
 kani = "comctl_flat_idle"
-domain = "版 6 か否かと二つの関数の全ての組"
+domain = "版 6 か否か、性質の番号の全ての値、差し替えたウィンドウか否かの全ての組"
 
 [[check]]
 apis = ["d2d1!D2D1ConvertColorSpace"]
@@ -532,6 +842,12 @@ kani = "real_plain_angles"
 domain = "計算せずに決まる角 (無限大・NaN・0) の判定と答えの全てのビットの並び。他の角の値は guest/d2dmath.c の縦断試験"
 
 [[check]]
+apis = ["d2d1!ID2D1GeometrySink::AddArc"]
+clauses = []
+kani = "d2d_arcs"
+domain = "弧の記述の 7 語の全ての値"
+
+[[check]]
 apis = ["d3d9!Direct3DCreate9"]
 clauses = []
 kani = "d3d9_versions"
@@ -568,6 +884,18 @@ kani = "d3d9_clear_rects"
 domain = "矩形と描く先の重なり"
 
 [[check]]
+apis = ["d3d9!IDirect3DDevice9::CreatePixelShader", "d3d9!IDirect3DDevice9::CreateVertexShader", "d3d9!IDirect3DShaderValidator9::Instruction"]
+clauses = []
+kani = "d3d9_operand_counts"
+domain = "任意の命令の語と四つの版の、後に続く語の数。命令ごとの規則は guest/d3d9rule.c と guest/d3d9make.c の縦断試験"
+
+[[check]]
+apis = ["d3d9!IDirect3DDevice9::CreatePixelShader", "d3d9!IDirect3DDevice9::CreateVertexShader", "d3d9!IDirect3DShaderValidator9::Instruction"]
+clauses = []
+kani = "d3d9_register_words"
+domain = "任意のレジスタの語の分け方"
+
+[[check]]
 apis = ["d3d9!IDirect3DDevice9::CreatePixelShader"]
 clauses = []
 kani = "d3d9_shader_registers"
@@ -578,6 +906,12 @@ apis = ["d3d9!IDirect3DDevice9::CreateVertexDeclaration"]
 clauses = []
 kani = "d3d9_plain_elements"
 domain = "受ける頂点の要素"
+
+[[check]]
+apis = ["d3d9!IDirect3DDevice9::DrawPrimitive", "d3d9!IDirect3DDevice9::DrawPrimitiveUP"]
+clauses = []
+kani = "d3d9_primitive_corners"
+domain = "任意の種類の、2 の 30 乗より小さい番号の三角形の頂点の番号。画素は guest/d3d9draw.c・d3d9pal.c の縦断試験"
 
 [[check]]
 apis = ["d3d9!IDirect3DDevice9::DrawPrimitive"]
@@ -614,6 +948,12 @@ apis = ["d3d9!IDirect3DDevice9::GetRasterStatus"]
 clauses = []
 kani = "d3d9_raster_wraps"
 domain = "毎秒 64 枚の走査線の位置。無い鎖と書き込みは guest/d3d9state.c の縦断試験"
+
+[[check]]
+apis = ["d3d9!IDirect3DDevice9::SetDialogBoxMode"]
+clauses = []
+kani = "d3d9_dialog_answers"
+domain = "場面の中と外。装置を引く所は guest/d3d9pal.c の縦断試験"
 
 [[check]]
 apis = ["d3d9!IDirect3DShaderValidator9::Instruction"]
@@ -680,6 +1020,12 @@ apis = ["ddraw!DirectDrawEnumerateA"]
 clauses = []
 kani = "ddraw_primary_description"
 domain = "全てのコードページと位置"
+
+[[check]]
+apis = ["ddraw!DirectDrawEnumerateExA"]
+clauses = []
+kani = "ddraw_enumerate_flags"
+domain = "旗の全ての 32 ビットの値"
 
 [[check]]
 apis = ["ddraw!IDirect3DDevice7::BeginScene", "ddraw!IDirect3DDevice7::EndScene"]
@@ -1345,6 +1691,12 @@ kani = "gdi_dib_section_rest"
 domain = "全ての DIB"
 
 [[check]]
+apis = ["gdi32!GetObjectA"]
+clauses = []
+kani = "gdi_handle_families"
+domain = "ハンドルの番号に入れた種類と、消したオブジェクトの種類の読み取り。種類ごとの答えは guest/gdigone.c の縦断試験"
+
+[[check]]
 apis = ["gdi32!GetOutlineTextMetricsA"]
 clauses = []
 kani = "gdi_outline_fits"
@@ -1407,6 +1759,12 @@ apis = ["gdi32!GetTextMetricsW"]
 clauses = []
 kani = "gdi_system_wide_chars"
 domain = "gdi32 の GetTextMetricsW"
+
+[[check]]
+apis = ["gdi32!GetWindowOrgEx"]
+clauses = []
+kani = "gdi_origin_bytes"
+domain = "原点の全ての座標からの POINT"
 
 [[check]]
 apis = ["gdi32!LineTo", "gdi32!Polyline", "gdi32!Polygon", "gdi32!PolyPolygon", "gdi32!Rectangle", "gdi32!Ellipse"]
@@ -1560,6 +1918,20 @@ test = "sake::guests gdipbrush::the_default_host_matches_windows"
 domain = "一色と網かけの筆の、全ての色と形の答えと写し"
 
 [[check]]
+apis = ["gdiplus!GdipCloneFont", "gdiplus!GdipDeleteFont", "gdiplus!GdipGetFamily", "gdiplus!GdipGetFontSize", "gdiplus!GdipGetFontStyle", "gdiplus!GdipGetFontUnit"]
+clauses = []
+kani = "gdiplus_font_sizes"
+test = "sake::guests gdipfont::the_default_host_matches_windows"
+domain = "全ての大きさの bit・形・単位の u32 (持つ値が渡した値のまま)"
+
+[[check]]
+apis = ["gdiplus!GdipCloneFontFamily", "gdiplus!GdipCreateFontFamilyFromName", "gdiplus!GdipDeleteFontFamily", "gdiplus!GdipDeletePrivateFontCollection", "gdiplus!GdipGetFamilyName", "gdiplus!GdipGetFontCollectionFamilyCount", "gdiplus!GdipGetFontCollectionFamilyList", "gdiplus!GdipNewPrivateFontCollection", "gdiplus!GdipPrivateAddFontFile", "gdiplus!GdipPrivateAddMemoryFont"]
+clauses = []
+kani = "gdiplus_matrix_handles_differ"
+test = "sake::guests gdipfam::the_default_host_matches_windows"
+domain = "渡した数の全ての組について、族と集まりのポインタが 0 でない 8 の倍数で違うこと"
+
+[[check]]
 apis = ["gdiplus!GdipCloneImage", "gdiplus!GdipDisposeImage", "gdiplus!GdipGetImageDimension", "gdiplus!GdipGetImageWidth", "gdiplus!GdipGetImageHeight", "gdiplus!GdipGetImageType", "gdiplus!GdipGetImagePaletteSize", "gdiplus!GdipGetImagePalette", "gdiplus!GdipSetImagePalette"]
 clauses = []
 kani = "gdiplus_matrix_handles_differ"
@@ -1607,6 +1979,27 @@ clauses = []
 kani = "gdiplus_cap_defaults"
 test = "sake::guests gdipcap::the_default_host_matches_windows"
 domain = "底の端の番号と引っ込みの全てのビット列から作った端の、始めの値"
+
+[[check]]
+apis = ["gdiplus!GdipCreateFont"]
+clauses = []
+kani = "gdiplus_font_sizes"
+test = "sake::guests gdipfont::the_default_host_matches_windows"
+domain = "全ての大きさの bit・形・単位の u32 (Font::of)"
+
+[[check]]
+apis = ["gdiplus!GdipCreateFontFromLogfontA", "gdiplus!GdipCreateFontFromLogfontW"]
+clauses = []
+kani = "gdiplus_logfont_heights"
+test = "sake::guests gdipfont::the_default_host_matches_windows"
+domain = "全ての i32 の高さ (em_of)"
+
+[[check]]
+apis = ["gdiplus!GdipCreateFontFromLogfontA", "gdiplus!GdipCreateFontFromLogfontW"]
+clauses = []
+kani = "gdiplus_logfont_weights"
+test = "sake::guests gdiplist::the_default_host_matches_windows"
+domain = "全ての i32 の太さ (is_bold)"
 
 [[check]]
 apis = ["gdiplus!GdipCreateHBITMAPFromBitmap"]
@@ -1714,6 +2107,34 @@ test = "sake::guests gdiptex::the_default_host_matches_windows"
 domain = "絵の大きさと長方形の全 u32"
 
 [[check]]
+apis = ["gdiplus!GdipDrawLineI"]
+clauses = []
+kani = "gdiplus_edge_crossings"
+test = "sake::guests gdipdraw::the_default_host_matches_windows"
+domain = "両端の位置と行の全ての i8 (Edge::between・crossing)"
+
+[[check]]
+apis = ["gdiplus!GdipDrawLineI"]
+clauses = []
+kani = "gdiplus_trace_centers"
+test = "sake::guests gdipdraw::the_default_host_matches_windows"
+domain = "全ての i32 の位置 (center)"
+
+[[check]]
+apis = ["gdiplus!GdipDrawLineI"]
+clauses = []
+kani = "gdiplus_trace_diamond"
+test = "sake::guests gdipdraw::the_default_host_matches_windows"
+domain = "全ての i32 の差の組 (in_diamond)"
+
+[[check]]
+apis = ["gdiplus!GdipDrawLineI"]
+clauses = []
+kani = "gdiplus_trace_steps"
+test = "sake::guests gdipdraw::the_default_host_matches_windows"
+domain = "16 ビットの全ての位置と終わり、32 ビットの全ての誤差 (Walk::step)"
+
+[[check]]
 apis = ["gdiplus!GdipFillRectangle", "gdiplus!GdipFillRectangleI"]
 clauses = []
 kani = "gdiplus_covered_samples"
@@ -1798,6 +2219,27 @@ test = "sake::guests gdiptile::the_default_host_matches_windows"
 domain = "-128 から 127 の位置と、7 画素までの絵 (laid_at)"
 
 [[check]]
+apis = ["gdiplus!GdipGetCellAscent", "gdiplus!GdipGetCellDescent", "gdiplus!GdipGetEmHeight", "gdiplus!GdipGetLineSpacing", "gdiplus!GdipIsStyleAvailable", "gdiplus!GdipGetFontHeight", "gdiplus!GdipGetFontHeightGivenDPI"]
+clauses = []
+kani = "gdiplus_font_cells"
+test = "sake::guests gdipfam::the_default_host_matches_windows"
+domain = "表の寸法の全ての値 (Cells::of)"
+
+[[check]]
+apis = ["gdiplus!GdipGetGenericFontFamilyMonospace", "gdiplus!GdipGetGenericFontFamilySansSerif", "gdiplus!GdipGetGenericFontFamilySerif", "gdiplus!GdipNewInstalledFontCollection"]
+clauses = []
+kani = "gdiplus_matrix_handles_differ"
+test = "sake::guests gdiplist::the_default_host_matches_windows"
+domain = "渡した数の全 u32 の組"
+
+[[check]]
+apis = ["gdiplus!GdipGetLogFontA", "gdiplus!GdipGetLogFontW"]
+clauses = []
+kani = "gdiplus_font_sizes"
+test = "sake::guests gdipfont::the_default_host_matches_windows"
+domain = "全ての大きさの bit・形・単位の u32 (LOGFONT に直す値)"
+
+[[check]]
 apis = ["gdiplus!GdipGetPageUnit", "gdiplus!GdipSetPageUnit"]
 clauses = []
 kani = "gdiplus_page_units"
@@ -1810,6 +2252,27 @@ clauses = []
 kani = "gdiplus_pixel_edges"
 test = "sake::guests gdipgfx::the_default_host_matches_windows"
 domain = "1/16 画素の位置の全 i32"
+
+[[check]]
+apis = ["gdiplus!GdipMeasureString"]
+clauses = []
+kani = "gdiplus_text_breaks"
+test = "sake::guests gdipbrk::the_default_host_matches_windows"
+domain = "全ての種類の組と、空白の有無 (Kind::splits)"
+
+[[check]]
+apis = ["gdiplus!GdipMeasureString"]
+clauses = []
+kani = "gdiplus_text_rooms"
+test = "sake::guests gdipmeas::the_default_host_matches_windows"
+domain = "幅の全てのビット列と、書体の全ての高さ (Ruler::room)"
+
+[[check]]
+apis = ["gdiplus!GdipMeasureString"]
+clauses = []
+kani = "gdiplus_text_tabs"
+test = "sake::guests gdiplay::the_default_host_matches_windows"
+domain = "二つのタブの位置と最後の間隔と今の位置の、256 までの全ての組 (Tabs::after)"
 
 [[check]]
 apis = ["gdiplus!GdipMultiplyMatrix", "gdiplus!GdipTranslateMatrix", "gdiplus!GdipScaleMatrix", "gdiplus!GdipShearMatrix", "gdiplus!GdipRotateMatrix", "gdiplus!GdipInvertMatrix", "gdiplus!GdipTransformMatrixPoints", "gdiplus!GdipTransformMatrixPointsI", "gdiplus!GdipVectorTransformMatrixPoints", "gdiplus!GdipVectorTransformMatrixPointsI", "gdiplus!GdipIsMatrixInvertible", "gdiplus!GdipIsMatrixIdentity", "gdiplus!GdipIsMatrixEqual"]
@@ -1958,17 +2421,29 @@ kani = "imm_association_changes"
 domain = "ImmAssociateContext の付け替え"
 
 [[check]]
+apis = ["imm32!ImmGetConversionStatus", "imm32!ImmGetOpenStatus", "imm32!ImmSetCompositionFontA", "imm32!ImmSetConversionStatus", "imm32!ImmSetOpenStatus"]
+clauses = []
+kani = "imm_held_status"
+domain = "入力文脈の番号・既定の入力文脈・書いた状態の全ての組で読む状態と拒む形。ゲストのメモリの読み書きは除く"
+
+[[check]]
+apis = ["imm32!ImmGetConversionStatus", "imm32!ImmGetOpenStatus", "imm32!ImmSetCompositionFontA", "imm32!ImmSetConversionStatus", "imm32!ImmSetOpenStatus"]
+clauses = []
+kani = "imm_status_notices"
+domain = "任意の二つの状態の間の WM_IME_NOTIFY の番号と順"
+
+[[check]]
+apis = ["imm32!ImmGetDefaultIMEWnd"]
+clauses = []
+kani = "imm_answers_default_window"
+domain = "引数のウィンドウの全ての形での、答えるか・失敗か・拒むか。番号の割り当ては除く"
+
+[[check]]
 apis = ["imm32!ImmGetDefaultIMEWnd"]
 clauses = []
 kani = "user_ime_window"
 test = "sake::guests immwnd::the_default_host_matches_windows"
-domain = "スレッドの立場と、既定の IME のウィンドウへのメッセージの全ての値"
-
-[[check]]
-apis = ["imm32!ImmSetOpenStatus", "imm32!ImmSetConversionStatus", "imm32!ImmGetOpenStatus", "imm32!ImmGetConversionStatus", "imm32!ImmSetCompositionFontA"]
-clauses = []
-kani = "imm_status_notices"
-domain = "開閉・変換の状態・文の状態の前と後の全ての組"
+domain = "既定の IME のウィンドウへのメッセージの全ての値"
 
 [[check]]
 apis = ["kernel32!AddVectoredExceptionHandler", "kernel32!AddVectoredContinueHandler"]
@@ -2029,6 +2504,18 @@ kani = "sort_order_follows_primary_weights"
 domain = "主の重みだけの一文字がキーに足すものは主の重みだけで違い、大文字は小文字と同じ主の重み。キーの比べ方は guest/sortkey.c の縦断試験。"
 
 [[check]]
+apis = ["kernel32!ConvertFiberToThread", "kernel32!ConvertThreadToFiber", "kernel32!ConvertThreadToFiberEx", "kernel32!IsThreadAFiber"]
+clauses = []
+kani = "fiber_conversion"
+domain = "今のファイバーの有無と番地、フラグの全ての値"
+
+[[check]]
+apis = ["kernel32!ConvertThreadToFiber", "kernel32!ConvertThreadToFiberEx", "kernel32!CreateFiberEx"]
+clauses = []
+kani = "fiber_flags"
+domain = "フラグの全ての値"
+
+[[check]]
 apis = ["kernel32!CopyFileA", "kernel32!MoveFileExA"]
 clauses = []
 kani = "copied_marks"
@@ -2047,10 +2534,16 @@ kani = "directory_security_fields"
 domain = "CreateDirectory と CreateThread のセキュリティ属性の記述子の欄"
 
 [[check]]
-apis = ["kernel32!CreateEventA", "kernel32!CreateMutexA", "kernel32!CreateMutexW", "kernel32!OpenMutexA", "kernel32!OpenMutexW", "kernel32!CreateSemaphoreA", "kernel32!OpenSemaphoreA", "kernel32!OpenEventA"]
+apis = ["kernel32!CreateEventA", "kernel32!CreateEventW", "kernel32!CreateMutexA", "kernel32!CreateMutexW", "kernel32!OpenMutexA", "kernel32!OpenMutexW", "kernel32!CreateSemaphoreA", "kernel32!OpenSemaphoreA", "kernel32!OpenEventA"]
 clauses = []
 kani = "object_name_namespaces"
-domain = "イベント・mutex・セマフォの名前の名前空間の扱い (長さ 0..9 の全 UTF-16 単位の列)。名前の表、ハンドル、既にある名前の答え、名前の読み込みは guest/trialmisc.c・guest/namedmutex.c・guest/mutex.c・guest/mutexw.c・guest/semname.c の縦断試験。"
+domain = "イベント・mutex・セマフォの名前の名前空間の扱い (長さ 0..9 の全 UTF-16 単位の列)。名前の表、ハンドル、既にある名前の答え、名前の読み込みは guest/trialmisc.c・guest/namedmutex.c・guest/mutex.c・guest/mutexw.c・guest/eventw.c・guest/semname.c の縦断試験。"
+
+[[check]]
+apis = ["kernel32!CreateFiber", "kernel32!CreateFiberEx"]
+clauses = []
+kani = "fiber_stack_sizes"
+domain = "確定と予約の大きさの全ての値と、ヘッダの全ての値"
 
 [[check]]
 apis = ["kernel32!CreateFileA", "kernel32!CreateFileW"]
@@ -2138,6 +2631,12 @@ apis = ["kernel32!CreateWaitableTimerA"]
 clauses = []
 kani = "waitable_signal_mode"
 domain = "手動か自動かの合図の種類"
+
+[[check]]
+apis = ["kernel32!DeleteFiber", "kernel32!SwitchToFiber"]
+clauses = []
+kani = "fiber_acts"
+domain = "渡されたファイバーの様子の全ての場合"
 
 [[check]]
 apis = ["kernel32!DeleteFileA", "kernel32!RemoveDirectoryA"]
@@ -2831,6 +3330,12 @@ kani = "waitable_expiry_on_the_grid"
 domain = "期限から時計の割り込みへの切り上げ"
 
 [[check]]
+apis = ["kernel32!SwitchToFiber"]
+clauses = []
+kani = "fiber_floats"
+domain = "制御の値を持つかと、x87・SSE の制御の値の全ての値"
+
+[[check]]
 apis = ["kernel32!SystemTimeToFileTime"]
 clauses = []
 kani = "system_time_fields"
@@ -3052,6 +3557,16 @@ kani = "kernelbase_srw_try"
 apis = ["kernelbase!TryEnterCriticalSection"]
 clauses = []
 kani = "kernelbase_critsec_try_enter"
+
+[[check]]
+apis = ["kernelbase!WaitOnAddress"]
+clauses = []
+kani = "kernelbase_address_wait"
+
+[[check]]
+apis = ["kernelbase!WakeByAddressSingle", "kernelbase!WakeByAddressAll"]
+clauses = []
+kani = "kernelbase_address_wake"
 
 [[check]]
 apis = ["kernelbase!WakeConditionVariable", "kernelbase!WakeAllConditionVariable"]
@@ -3296,6 +3811,12 @@ kani = "ole_guid_text_capacity"
 domain = "入れ物の大きさの全ての 32 ビットの値。"
 
 [[check]]
+apis = ["oleaut32!OleLoadPicture"]
+clauses = []
+kani = "packed_header_rules"
+domain = "BMP の見出しの読み方。画素の並べ直しは単体の試験 only_the_measured_shape_is_read と guest/olebmp.c の縦断試験"
+
+[[check]]
 apis = ["oleaut32!SysAllocStringLen", "oleaut32!SysReAllocStringLen", "oleaut32!SysFreeString"]
 clauses = []
 kani = "oleaut_bstr_block"
@@ -3377,10 +3898,16 @@ clauses = []
 kani = "crt_read_unsupported_matches_the_exact_pair"
 
 [[check]]
-apis = ["sake!ParkEnter", "sake!ParkWait", "sake!ParkWake"]
+apis = ["sake!FlatProc"]
+clauses = []
+kani = "comctl_flat_forwards"
+domain = "メッセージの番号と wParam の全ての値からの渡し方"
+
+[[check]]
+apis = ["sake!ParkEnter", "sake!ParkMatching", "sake!ParkWait", "sake!ParkWake"]
 clauses = []
 kani = "park_wake_counts"
-domain = "起こすスレッドの数の決め方 (全ての種類・列の長さ・先頭から続く共有の数)。列の順と語の書き換えは park.rs の試験と guest/srwlock.c の縦断試験、ゲストの C の規則は CBMC の kernelbase_srw_*・kernelbase_condition_*・kernelbase_once_*"
+domain = "起こすスレッドの数の決め方 (全ての種類・列の長さ・先頭から続く共有の数)。列の順と語の書き換えは park.rs の試験と guest/srwlock.c の縦断試験、ゲストの C の規則は CBMC の kernelbase_srw_*・kernelbase_condition_*・kernelbase_once_*・kernelbase_address_*"
 
 [[check]]
 apis = ["sake!SectionWait", "sake!SectionWake"]
@@ -4081,6 +4608,18 @@ kani = "user_end_paint"
 domain = "EndPaint が DC にすること。描いた面とホストへの出力を除く"
 
 [[check]]
+apis = ["user32!EnumDisplayDevicesA", "user32!EnumDisplayDevicesW"]
+clauses = []
+kani = "user_display_device"
+domain = "尋ねる装置・番号・旗ごとの答える装置。u32 の全ての番号と旗。文字の並べ方とゲストの読み書きを除く"
+
+[[check]]
+apis = ["user32!EnumDisplayDevicesA", "user32!EnumDisplayDevicesW"]
+clauses = []
+kani = "user_display_filled"
+domain = "cb ごとの埋める長さ。u32 の全ての cb"
+
+[[check]]
 apis = ["user32!EnumDisplaySettingsA"]
 clauses = []
 kani = "user_display_settings"
@@ -4192,6 +4731,13 @@ kani = "clipboard_names_fit_the_buffer"
 domain = "4 バイトまでの任意の名前と任意の大きさ"
 
 [[check]]
+apis = ["user32!GetCursorInfo"]
+clauses = []
+kani = "user_cursor_sight"
+test = "sake::guests cursorinfo_matches_japanese_windows"
+domain = "全ての表示の数とカーソル"
+
+[[check]]
 apis = ["user32!GetDC", "user32!ReleaseDC"]
 clauses = []
 kani = "user_kept_dc_kind"
@@ -4291,6 +4837,12 @@ domain = "Windows 2025 の同じ i686 ゲストを8プロセスで観測した�
 # PE SHA-256: 4deb436f8c58bcec5851580f72e03a31703a9a0a255d0c6a54411c758959ffbb
 
 [[check]]
+apis = ["user32!GetUpdateRect"]
+clauses = []
+kani = "user_update_sides"
+domain = "囲む長方形の全ての辺からの RECT"
+
+[[check]]
 apis = ["user32!GetWindow"]
 clauses = []
 kani = "user_family_sibling_step"
@@ -4369,8 +4921,20 @@ domain = "InsertMenuItemA の MENUITEMINFOA の形"
 [[check]]
 apis = ["user32!IsDialogMessageA"]
 clauses = []
+kani = "user_dialog_keys"
+domain = "任意の仮想キーと任意の DLGC の符号の、キーの扱い"
+
+[[check]]
+apis = ["user32!IsDialogMessageA"]
+clauses = []
 kani = "user_dialog_message_input"
 domain = "任意のメッセージの番号のうちキーとマウスのボタン"
+
+[[check]]
+apis = ["user32!IsDialogMessageA"]
+clauses = []
+kani = "user_dialog_walks"
+domain = "四つまでの子の、見えて使えるか・WS_TABSTOP・WS_GROUP の全ての組と、全ての位置と向きの、Tab と矢印の移す先"
 
 [[check]]
 apis = ["user32!IsIconic"]
@@ -4462,10 +5026,22 @@ kani = "user_relocation"
 domain = "位置と大きさが変わるかの全ての組"
 
 [[check]]
+apis = ["user32!MoveWindow", "user32!SetWindowPos"]
+clauses = []
+kani = "user_tracked_floor"
+domain = "最小の追える大きさに収めた長方形。全ての 32 ビットの長方形"
+
+[[check]]
 apis = ["user32!MoveWindow"]
 clauses = []
 kani = "user_client_grows"
 domain = "クライアントが左上を動かして広がるかの判定。画面の座標の全ての長方形の組"
+
+[[check]]
+apis = ["user32!MoveWindow"]
+clauses = []
+kani = "user_move_flags"
+domain = "描き直しを求めるかの全ての真偽"
 
 [[check]]
 apis = ["user32!MoveWindow"]
@@ -4583,6 +5159,12 @@ domain = "全ての 32 ビットの座標と画面の長さ"
 [[check]]
 apis = ["user32!SendInput"]
 clauses = []
+kani = "user_control_mouse"
+domain = "任意の様式と、押しボタン・チェックボックス・文字と枠の Static の、マウスを受けるか通すか"
+
+[[check]]
+apis = ["user32!SendInput"]
+clauses = []
 kani = "user_mouse_aim"
 domain = "捕まえたウィンドウと点の下のウィンドウの有無と任意のハンドル、ボタン、子の上か否かの全ての組"
 
@@ -4597,6 +5179,12 @@ apis = ["user32!SendMessageA"]
 clauses = []
 kani = "user_button_point"
 domain = "WM_LBUTTONUP の任意の引数とボタンの大きさ"
+
+[[check]]
+apis = ["user32!SendMessageA"]
+clauses = []
+kani = "user_button_state"
+domain = "BM_GETSTATE の答え: 印・押した形・フォーカスの有無と、捕まえ方の全ての組"
 
 [[check]]
 apis = ["user32!SendMessageA"]
@@ -4682,16 +5270,16 @@ kani = "user_kept_style"
 domain = "GWL_STYLE で覚える様式。全ての様式と親の有無"
 
 [[check]]
-apis = ["user32!SetWindowLongA"]
+apis = ["user32!SetWindowLongA", "user32!SetWindowLongW"]
 clauses = []
-kani = "user_ex_style_rewrite"
-domain = "GWL_EXSTYLE の WS_EX_TOPMOST を足す形。全ての拡張様式の組。メッセージの列を除く"
+kani = "user_style_rewrite"
+domain = "GWL_STYLE の測った変化。全ての様式の組。メッセージの列を除く"
 
 [[check]]
 apis = ["user32!SetWindowLongA"]
 clauses = []
-kani = "user_style_rewrite"
-domain = "GWL_STYLE の測った変化。全ての様式の組。メッセージの列を除く"
+kani = "user_ex_style_rewrite"
+domain = "GWL_EXSTYLE の WS_EX_TOPMOST を足す形。全ての拡張様式の組。メッセージの列を除く"
 
 [[check]]
 apis = ["user32!SetWindowPos"]
@@ -4724,6 +5312,13 @@ domain = "SetWindowPos の枠を変える形"
 [[check]]
 apis = ["user32!SetWindowPos"]
 clauses = []
+kani = "user_framed_flags"
+test = "sake::guests restyle::the_default_host_matches_windows"
+domain = "隠れたウィンドウを置く旗。位置と大きさが替わるかの全ての組"
+
+[[check]]
+apis = ["user32!SetWindowPos"]
+clauses = []
 kani = "user_hidden_move"
 domain = "隠れたポップアップを旗 0 で動かす形と WM_WINDOWPOSCHANGED の旗"
 
@@ -4731,13 +5326,19 @@ domain = "隠れたポップアップを旗 0 で動かす形と WM_WINDOWPOSCHA
 apis = ["user32!SetWindowPos"]
 clauses = []
 kani = "user_hidden_place_case"
-domain = "隠れたウィンドウの位置と大きさの変更。全ての様式と、見えるか・メニュー・クライアントの大きさの組"
+domain = "隠れたウィンドウの位置と大きさの変更。全ての様式と、見えるか・メニュー・クライアントの大きさ・活性かの組"
 
 [[check]]
 apis = ["user32!SetWindowPos"]
 clauses = []
 kani = "user_hide_case"
 domain = "SetWindowPos の SWP_HIDEWINDOW で隠すウィンドウ"
+
+[[check]]
+apis = ["user32!SetWindowPos"]
+clauses = []
+kani = "user_kept_by_procedure"
+domain = "手続きが書き換えた旗の全ての組"
 
 [[check]]
 apis = ["user32!SetWindowPos"]
@@ -4865,7 +5466,7 @@ kani = "user_uncover_local"
 apis = ["user32!WINNLSEnableIME"]
 clauses = []
 kani = "user_ime_switch"
-domain = "送り先のウィンドウと拒む形"
+domain = "引数の形・フォーカス・ウィンドウの有無の全ての組の、送り先のウィンドウと拒む形"
 
 [[check]]
 apis = ["user32!WaitMessage"]
@@ -4888,13 +5489,13 @@ domain = "枠の点で手続きに尋ねるかと既定の当たり。全ての�
 apis = ["user32!wsprintfA", "user32!wsprintfW", "user32!wvsprintfA"]
 clauses = []
 kani = "printf_fill_and_refusal"
-domain = "wsprintfA の幅の詰め方と、整数の書式で測っていない組の決め方 (任意の書式と値)。書式の読み方、引数、数字の文字と Windows との照合は guest/trialmisc.c の縦断試験。"
+domain = "整数の精度と幅に足す文字の数 (任意の 32 ビットの幅と精度、20 桁までの桁の数) と、拒む組。書式の読み方、引数、数字の文字、上限と Windows との照合は guest/printfint.c と guest/printfend.c の縦断試験。"
 
 [[check]]
 apis = ["user32!wsprintfA", "user32!wsprintfW"]
 clauses = []
 kani = "printf_units"
-domain = "文字の単位の ASCII の値と、%c の引数の一単位 (任意の 16 ビットの単位と 32 ビットの引数、二つの文字種)。書式の読み方と Windows との照合は guest/wsprintfw.c と guest/trialmisc.c の縦断試験。"
+domain = "文字の単位の ASCII の値、%c の引数の一単位、大きさごとの整数の読み方と文字種 (任意の 16 ビットの単位と 32 ビットの引数、全ての大きさ、二つの文字種)。書式の読み方と Windows との照合は guest/printfint.c と guest/printfset.c の縦断試験。"
 
 [[check]]
 apis = ["usp10!ScriptRecordDigitSubstitution"]

@@ -3,11 +3,14 @@
 //! 一つの実行は、一つの `Kernel` と、スレッドが一つの一つのプロセスを持つ。
 
 use kome::{AddrWidth, Kernel, Limits, MemFault, MemFaultKind, Prot, ThreadId};
+use sake::end::Broken;
 use sake::host::{Clock, Console, Control};
+use sake::mem::Memory;
+use sake::run::WideExecutor;
 use sake_cpu::Flags;
 use sake_files::store::Store;
 use sake_files::Files;
-use sake_guestmem::region::Region;
+use sake_guestmem::region::{Region, VecRegion};
 use sake_macho::{Refusal, Registers, Rights};
 use sake_process::abort::{Abort, remaining};
 use sake_process::space::{Ran, Space, Why};
@@ -26,13 +29,14 @@ pub struct Options {
     pub step_limit: u64,
     /// kome の資源の上限。
     pub limits: Limits,
-    /// 置き場所を選ばない実行ファイルをずらす量 (ページの倍数)。
+    /// 置き場所を選ばない実行ファイルをずらす量 (ページの倍数)。macOS は実行のたびに乱数で決めるので、0 (ファイルに書かれた
+    /// 番地のまま) を前提にしたプログラムは macOS では動かない。既定は、同じ実行を繰り返せるように決まった 0 でない量。
     pub slide: u64,
 }
 
 impl Default for Options {
     fn default() -> Options {
-        Options { step_limit: 1_000_000_000, limits: Limits::DEFAULT, slide: 0 }
+        Options { step_limit: 1_000_000_000, limits: Limits::DEFAULT, slide: 0x123_4000 }
     }
 }
 
@@ -53,6 +57,34 @@ const STACK_WHOLE: u64 = 64 << 20;
 /// 利用者が決められない RFLAGS (IOPL・NT・RF)。
 const FLAGS_CLEAR: u32 = 0x1_7000;
 
+/// 参照実行器。
+#[derive(Clone, Copy, Debug)]
+pub struct Reference;
+
+impl WideExecutor<Cpu> for Reference {
+    type Region = VecRegion;
+    type Exit = Exit;
+
+    fn start(&mut self) -> VecRegion {
+        VecRegion::default()
+    }
+
+    ///
+    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (無いことを返すだけ)
+    #[flux_rs::spec(fn(&VecRegion) -> Option<u32>)]
+    fn base(_: &VecRegion) -> Option<u32> {
+        None
+    }
+
+    ///
+    /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut Cpu, &mut Memory, u64) -> Result<(Exit, u64), &str>)]
+    fn advance(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, budget: u64) -> Result<(Exit, u64), &'static str> {
+        let ran = exec::run(cpu, memory, None, budget);
+        Ok((ran.exit, ran.steps))
+    }
+}
+
 /// 動いている一つのプロセス。
 struct Process<R> {
     space: Space<R>,
@@ -61,19 +93,19 @@ struct Process<R> {
     steps: u64,
 }
 
-/// 実行ファイル `exe` を、`contents` の引数と環境で、終わるまで実行する。`files` の記述子はプログラムに渡る。
+/// 実行ファイル `exe` を、`contents` の引数と環境で、`executor` で終わるまで実行する。`files` の記述子はプログラムに渡る。
 ///
 /// # 契約
 /// - 後: 終わるまで実行した結果。同じ実行ファイル・引数・ファイルなら、出力と終わり方は macOS と同じ @test(every_file_ends_as_on_macos)
-/// - 変える: files, host
-#[flux_rs::spec(fn<H, R, S>(&mut H, R, &mut Files<S>, &[u8], Contents, Options) -> Outcome)]
-pub fn run<H: Clock + Console + Control, R: Region, S: Store>(host: &mut H, region: R, files: &mut Files<S>, exe: &[u8], contents: Contents<'_>, options: Options) -> Outcome {
-    let mut process = match load(host, region, exe, contents, options) {
+/// - 変える: executor, files, host
+#[flux_rs::spec(fn<H, X, S>(&mut H, &mut X, &mut Files<S>, &[u8], Contents, Options) -> Outcome)]
+pub fn run<H: Clock + Console + Control, X: WideExecutor<Cpu, Exit = Exit>, S: Store>(host: &mut H, executor: &mut X, files: &mut Files<S>, exe: &[u8], contents: Contents<'_>, options: Options) -> Outcome {
+    let mut process = match load(host, executor.start(), exe, contents, options) {
         Ok(process) => process,
         Err(end) => return Outcome { end, steps: 0 },
     };
     let end = loop {
-        match process.advance(host, files, options) {
+        match process.step(host, executor, files, options) {
             Ok(None) => {}
             Ok(Some(end)) | Err(end) => break end,
         }
@@ -193,11 +225,11 @@ impl<R: Region> Process<R> {
     /// # 契約
     /// - 拒む: 扱わないもの、ホストか kome の失敗なら `End`
     /// - 後: プロセスが終わっていればその終わり方、続くなら `None`
-    /// - 変える: files, host, self
-    /// - 失敗: 変えうる files, host, self — 進める途中で止まる
-    fn advance<H: Clock + Console + Control, S: Store>(&mut self, host: &mut H, files: &mut Files<S>, options: Options) -> Result<Option<End>, End> {
+    /// - 変える: executor, files, host, self
+    /// - 失敗: 変えうる executor, files, host, self — 進める途中で止まる
+    fn step<H: Clock + Console + Control, X: WideExecutor<Cpu, Region = R, Exit = Exit>, S: Store>(&mut self, host: &mut H, executor: &mut X, files: &mut Files<S>, options: Options) -> Result<Option<End>, End> {
         let left = remaining(host, self.steps, options.step_limit)?;
-        let (exit, fault) = self.execute(host, left)?;
+        let (exit, fault) = self.execute(host, executor, left)?;
         let end = match exit {
             Exit::Budget => return Ok(None),
             Exit::Syscall => {
@@ -226,23 +258,23 @@ impl<R: Region> Process<R> {
     /// `left` 個までの命令を実行し、数える。
     ///
     /// # 契約
-    /// - 拒む: メモリの経路の障害、kome の失敗なら `End`
+    /// - 拒む: 実行器かメモリの経路の障害、kome の失敗なら `End`
     /// - 後: 止まった理由と、最後に失敗したアクセスの理由
-    /// - 変える: host, self
-    /// - 失敗: 変えうる host, self — 実行した後で止まる
+    /// - 変える: executor, host, self
+    /// - 失敗: 変えうる executor, host, self — 実行した後で止まる
     ///
     /// 篩型で絞らない: 実行量はどの値でも (そのまま渡すだけ)
-    #[flux_rs::spec(fn<H>(&mut Self, &mut H, u64) -> Result<(Exit, Option<MemFault>), End>)]
-    fn execute<H: Clock>(&mut self, host: &mut H, left: u64) -> Result<(Exit, Option<MemFault>), End> {
+    #[flux_rs::spec(fn<H, X>(&mut Self, &mut H, &mut X, u64) -> Result<(Exit, Option<MemFault>), End>)]
+    fn execute<H: Clock, X: WideExecutor<Cpu, Region = R, Exit = Exit>>(&mut self, host: &mut H, executor: &mut X, left: u64) -> Result<(Exit, Option<MemFault>), End> {
         let cpu = &mut self.cpu;
-        let (ran, fault) = self.space.turn(left, |_| None, |memory, budget| {
-            let ran = exec::run(cpu, memory, None, budget);
-            let why = match ran.exit {
+        let (ran, fault) = self.space.turn(left, X::base, |memory, budget| {
+            let (exit, steps) = executor.advance(cpu, memory, budget).map_err(Broken::Executor)?;
+            let why = match exit {
                 Exit::Budget => Why::Budget,
                 Exit::Fault(_) => Why::Fault,
                 Exit::Gate(_) | Exit::Trap(_) | Exit::Syscall | Exit::Unsupported(_) | Exit::TimeStamp => Why::Trap,
             };
-            Ok(Ran { exit: ran.exit, why, steps: ran.steps })
+            Ok(Ran { exit, why, steps })
         })?;
         host.ran(ran.steps);
         self.steps = self.steps.saturating_add(ran.steps);

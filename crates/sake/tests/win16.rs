@@ -267,6 +267,18 @@ fn strings_are_copied_and_formatted() {
     passes(program);
 }
 
+#[test]
+fn later_formats_stop() {
+    for format in ["%S", "%ls", "%lc", "%I64d", "%wd", "%tc", "%p"] {
+        let mut program = Program::task();
+        let to = program.room(64);
+        let format = program.data(format!("{format}\0").as_bytes());
+        program.push_long(0);
+        print(&mut program, to, format, 12);
+        stops(program, "wsprintf", Win16Case::LaterFormat);
+    }
+}
+
 proptest! {
     #![proptest_config(ProptestConfig { cases: 32, ..ProptestConfig::default() })]
 

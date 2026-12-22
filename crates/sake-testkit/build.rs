@@ -12,7 +12,7 @@ mod literal;
 use std::fmt::Write as _;
 use std::path::Path;
 
-use sake_guestbuild::{compile, import_library, link_dll, link_exe, linux_exe, DllEntry, StackMark};
+use sake_guestbuild::{compile, import_library, link_dll, link_exe, linux_exe, DllEntry, LinuxCpu, StackMark};
 
 /// ゲストの一覧の置き場 (guest/ からの名前)。
 const LIST: &str = "guests.toml";
@@ -180,19 +180,34 @@ const DLL_BASE: &str = "/base:0x10000000";
 /// import ライブラリを作る C のランタイムの DLL (guest/crt/<名前>.def)。
 const RUNTIMES: [&str; 1] = ["msvcrt"];
 /// import ライブラリを作る DLL。
-const DLLS: [&str; 26] = ["kernel32", "user32", "gdi32", "winmm", "ddraw", "advapi32", "ole32", "oleaut32", "comctl32", "comdlg32", "version", "shell32", "mpr", "msvfw32", "dsound", "ws2_32", "imm32", "shlwapi", "gdiplus", "d3d8", "d3d9", "msacm32", "dinput", "dinput8", "d3dx9_35", "d2d1"];
+const DLLS: [&str; 27] = ["kernel32", "user32", "gdi32", "winmm", "ddraw", "advapi32", "ole32", "oleaut32", "comctl32", "comdlg32", "version", "shell32", "mpr", "msvfw32", "dsound", "ws2_32", "imm32", "shlwapi", "gdiplus", "d3d8", "d3d9", "msacm32", "dinput", "dinput8", "d3dx9_35", "d2d1", "dwrite"];
 
 /// Linux のゲスト (guest/linux/<名前>.c) と、作る実行ファイルの名前と印。
-const LINUX_GUESTS: [(&str, &str, StackMark); 9] = [
-    ("echo", "echo", StackMark::Data),
-    ("cat", "cat", StackMark::Data),
-    ("sort", "sort", StackMark::Data),
-    ("stack", "stack", StackMark::Data),
-    ("fault", "fault", StackMark::Data),
-    ("fault", "fault-unmarked", StackMark::Absent),
-    ("transfer", "transfer", StackMark::Data),
-    ("memory", "memory", StackMark::Data),
-    ("memory", "memory-unmarked", StackMark::Absent),
+const LINUX_GUESTS: [(LinuxCpu, &str, &str, StackMark); 24] = [
+    (LinuxCpu::I386, "echo", "echo", StackMark::Data),
+    (LinuxCpu::I386, "cat", "cat", StackMark::Data),
+    (LinuxCpu::I386, "sort", "sort", StackMark::Data),
+    (LinuxCpu::I386, "stack", "stack", StackMark::Data),
+    (LinuxCpu::I386, "fault", "fault", StackMark::Data),
+    (LinuxCpu::I386, "fault", "fault-unmarked", StackMark::Absent),
+    (LinuxCpu::I386, "transfer", "transfer", StackMark::Data),
+    (LinuxCpu::I386, "memory", "memory", StackMark::Data),
+    (LinuxCpu::I386, "memory", "memory-unmarked", StackMark::Absent),
+    (LinuxCpu::I386, "segment", "segment", StackMark::Data),
+    (LinuxCpu::I386, "startup", "startup", StackMark::Data),
+    (LinuxCpu::I386, "signal", "signal", StackMark::Data),
+    (LinuxCpu::I386, "runtime", "runtime", StackMark::Data),
+    (LinuxCpu::Arm64, "echo", "arm64-echo", StackMark::Data),
+    (LinuxCpu::Arm64, "cat", "arm64-cat", StackMark::Data),
+    (LinuxCpu::Arm64, "sort", "arm64-sort", StackMark::Data),
+    (LinuxCpu::Arm64, "stack", "arm64-stack", StackMark::Data),
+    (LinuxCpu::Arm64, "fault", "arm64-fault", StackMark::Data),
+    (LinuxCpu::Arm64, "transfer", "arm64-transfer", StackMark::Data),
+    (LinuxCpu::Arm64, "memory", "arm64-memory", StackMark::Data),
+    (LinuxCpu::Arm64, "startup", "arm64-startup", StackMark::Data),
+    (LinuxCpu::Arm64, "signal", "arm64-signal", StackMark::Data),
+    (LinuxCpu::Arm64, "runtime", "arm64-runtime", StackMark::Data),
+    (LinuxCpu::Arm64, "memory", "arm64-memory-unmarked", StackMark::Absent),
 ];
 
 fn build() -> Result<(), String> {
@@ -231,7 +246,7 @@ fn build() -> Result<(), String> {
         extra.extend(entry.exports.iter().map(String::as_str));
         link_exe(&objects, &libs, &exe, &extra)
     })?;
-    sake_guestbuild::each(&LINUX_GUESTS, |(source, name, mark)| linux_exe(&guest.join("linux"), source, *mark, &out.join(format!("linux-{name}.elf"))))?;
+    sake_guestbuild::each(&LINUX_GUESTS, |(cpu, source, name, mark)| linux_exe(*cpu, &guest.join("linux"), source, *mark, &out.join(format!("linux-{name}.elf"))))?;
     let code = generate(&list, &guest).map_err(|error| format!("guests.rs: {error}"))?;
     let path = out.join("guests.rs");
     std::fs::write(&path, literal::readable(&code)).map_err(|error| format!("{}: {error}", path.display()))?;

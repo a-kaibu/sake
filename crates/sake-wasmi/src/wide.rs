@@ -77,7 +77,7 @@ impl<I: Arch> Wasmi<I> {
     /// - 拒む: wasmi が記憶・表・import を作れなければ失敗
     /// - 後: 何も読み込んでいない実行器 @test(x64_runs_match_the_reference_at_every_budget)
     pub fn new() -> Result<Wasmi<I>, Failure> {
-        let machine = Machine::new(Setup { never: &NEVER, region_at: REGION_AT, chain: sake_wasm::chain::wide_module, exports: &[sake_wasm::chain::EXPORT], define: define::<I> })?;
+        let machine = Machine::new(Setup { never: &NEVER, region_at: REGION_AT, chain: sake_wasm::chain::wide_module::<I>, exports: &[sake_wasm::chain::EXPORT], define: define::<I> })?;
         Ok(Wasmi { machine, isa: PhantomData })
     }
 }

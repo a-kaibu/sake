@@ -85,8 +85,8 @@ impl Layout {
 pub(in crate::win) enum Header {
     /// 読める DIB。
     Layout(Layout),
-    /// 上から下の DIB (LoadBitmapA は NULL)。
-    TopDown,
+    /// 上から下の DIB (LoadBitmapA は NULL)。画素の行だけが逆に並ぶ。
+    TopDown(Layout),
     /// Windows で測っていない形。
     Unmeasured(Gdi32Case),
 }
@@ -119,7 +119,7 @@ fn word(bytes: &[u8], at: usize) -> Option<u32> {
 ///
 /// # 契約
 /// - 拒む: 見出しが短ければ `Unmeasured`
-/// - 後: 見出しの大きさ 40 と 12 だけを読み、planes 1、ビット数と圧縮の組 (1・4・8 の BI_RGB、8 の RLE8、4 の RLE4、16・24・32 の BI_RGB、16・32 の BI_BITFIELDS)、色表の項目の数が 2^ビット数以下、8 ビットより広い形で biClrUsed 0、正の幅と 0 でない高さ、16M 画素以下、RLE は 0 でない biSizeImage のものを `Layout` にする。負の高さは `TopDown` @kani(packed_header_rules)
+/// - 後: 見出しの大きさ 40 と 12 だけを読み、planes 1、ビット数と圧縮の組 (1・4・8 の BI_RGB、8 の RLE8、4 の RLE4、16・24・32 の BI_RGB、16・32 の BI_BITFIELDS)、色表の項目の数が 2^ビット数以下、8 ビットより広い形で biClrUsed 0、正の幅と 0 でない高さ、16M 画素以下、RLE は 0 でない biSizeImage のものを `Layout` にする。負の高さは絶対値の高さで同じ規則の `TopDown` @kani(packed_header_rules)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[u8]) -> Header)]
@@ -133,15 +133,13 @@ pub(in crate::win) fn header_of(head: &[u8]) -> Header {
     let Some(Fields { width, height, planes, bits, compression, used, image }) = fields else {
         return Header::Unmeasured(Gdi32Case::PackedHeaderShort);
     };
-    if height < 0 {
-        return Header::TopDown;
-    }
     if planes != 1 {
         return Header::Unmeasured(Gdi32Case::PackedPlanes);
     }
-    let (Ok(width), Ok(height)) = (u32::try_from(width), u32::try_from(height)) else {
+    let Ok(width) = u32::try_from(width) else {
         return Header::Unmeasured(Gdi32Case::PackedSize);
     };
+    let (top_down, height) = (height < 0, height.unsigned_abs());
     if width == 0 || height == 0 || u64::from(width).saturating_mul(u64::from(height)) > MAX_PIXELS {
         return Header::Unmeasured(Gdi32Case::PackedSize);
     }
@@ -184,7 +182,8 @@ pub(in crate::win) fn header_of(head: &[u8]) -> Header {
         Coding::Rle8 | Coding::Rle4 => image,
         Coding::Indexed(_) | Coding::Fields16(_) | Coding::Rgb24 | Coding::Rgb32 | Coding::Fields32(_) => stride.saturating_mul(height),
     };
-    Header::Layout(Layout { width, height, coding, palette_at, palette_len, entry, bits_at, bits_len })
+    let layout = Layout { width, height, coding, palette_at, palette_len, entry, bits_at, bits_len };
+    if top_down { Header::TopDown(layout) } else { Header::Layout(layout) }
 }
 
 /// 見出しの値。

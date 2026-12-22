@@ -1,7 +1,15 @@
 //! Direct2D の行列・色の規則の証明。曲線と三角関数の値は範囲外 (guest/d2dmath.golden の全てのビットの照合)。
 
 use super::color::{Level, Route, clamped};
+use super::factory::{DPI, PLAIN_STATE, error_after_creation, known_factory, known_fill, raw, reals};
+use super::ids::{Class, Face, MEASURED, MULTITHREAD, Wanted, answered, wanted};
 use super::matrix::{invertible, leaning, sine_cosine};
+use super::object::{Body, Group, Object};
+use super::path::{Counts, Fault, Path, Step};
+use super::sink::drawable;
+use super::stroke::{acceptable, pattern};
+use crate::win::error::WinError;
+use crate::win::ole32::com::IID_IUNKNOWN;
 use crate::win::real::Real;
 
 fn any() -> Real {
@@ -78,4 +86,158 @@ fn d2d_leaning_fixes_its_center() {
     let [m11, m12, m21, m22, dx, dy] = leaning(zero, zero, first, second);
     assert_eq!((m11, m22), (one, one));
     assert!(m12.is_zero() && m21.is_zero() && dx.is_zero() && dy.is_zero());
+}
+
+/// 種類ごとの照会: IUnknown と自分のインターフェイスは作ったときのポインタ、ID2D1Multithread は工場だけが別のポインタで答え、答えに拒みと
+/// 答えの両方があることは無い。測った IID は必ず決まった答えを持つ。
+#[kani::proof]
+#[kani::unwind(31)]
+fn d2d_interfaces() {
+    let at: usize = kani::any();
+    kani::assume(at < MEASURED.len());
+    let iid = MEASURED[at];
+    for class in [Class::Factory, Class::Rectangle, Class::Rounded, Class::Ellipse, Class::Group, Class::Transformed, Class::Path, Class::Sink, Class::Stroke, Class::Block] {
+        let own = iid == IID_IUNKNOWN || answered(class).contains(&iid);
+        let expected = if own {
+            Wanted::Face(Face::Main)
+        } else if iid == MULTITHREAD && class == Class::Factory {
+            Wanted::Face(Face::Multithread)
+        } else {
+            Wanted::Refused
+        };
+        assert!(wanted(class, iid) == Ok(expected));
+    }
+}
+
+/// 全ての三つの呼び出しの並び: 覚えた誤りはその後の呼び出しで変わらず、Close がそれを返して数を残さない。
+#[kani::proof]
+#[kani::unwind(5)]
+fn d2d_first_fault_stays() {
+    let mut path = Path::New;
+    assert!(path.open() == Ok(()));
+    let mut fault = None;
+    for _ in 0..3 {
+        path.take(kani::any());
+        let mut ended = path;
+        let now = ended.close();
+        if let Some(first) = fault {
+            assert!(now == Err(first));
+        } else if let Err(found) = now
+            && (found == Fault::Argument || path.failed())
+        {
+            fault = Some(found);
+        }
+        assert!(ended.counts().is_ok() == now.is_ok());
+    }
+}
+
+/// 道は一度だけ開き、一度だけ閉じる。閉じた後の呼び出しは数を変えない。
+#[kani::proof]
+#[kani::unwind(3)]
+fn d2d_paths_open_once() {
+    let mut path = Path::New;
+    path.take(kani::any());
+    assert!(path == Path::New);
+    assert!(path.close() == Err(Fault::State));
+    assert!(path.counts() == Err(Fault::State));
+    assert!(path.open() == Ok(()));
+    assert!(path.open() == Err(Fault::State));
+    let count: u32 = kani::any();
+    let closed: bool = kani::any();
+    kani::assume(count < u32::MAX);
+    path.take(Step::Begin(true));
+    path.take(Step::Segments(count));
+    path.take(Step::End(Some(closed)));
+    assert!(path.counts() == Err(Fault::State));
+    assert!(path.close() == Ok(()));
+    let counts = path.counts();
+    assert!(counts == Ok(Counts { figures: 1, segments: count + u32::from(closed) }));
+    path.take(kani::any());
+    assert!(path.close() == Err(Fault::State));
+    assert!(path.open() == Err(Fault::State));
+    assert!(path.counts() == counts);
+}
+
+/// 全ての記述と並び: 作れるのは列挙が全て知っている番号のときだけで、自分で決めた点線だけが並びを求める。決まった点線は偶数個の長さを持つ。
+#[kani::proof]
+#[kani::unwind(8)]
+fn d2d_stroke_styles() {
+    let properties: [u32; 7] = kani::any();
+    let (given, count): (bool, u32) = (kani::any(), kani::any());
+    let [start, end, dash, join, miter, style, offset] = properties;
+    let answer = acceptable(properties, given, count);
+    let known = [start, end, dash, join].iter().all(|shape| matches!(shape, 0..=3)) && matches!(style, 0..=5);
+    assert!(answer == (known && if style == 5 { given && count > 0 } else { !given }));
+    let [other, shift]: [u32; 2] = kani::any();
+    assert!(acceptable([start, end, dash, join, other, style, shift], given, count) == answer);
+    let _ = (miter, offset);
+    match pattern(style) {
+        Some(dashes) => assert!(style < 5 && dashes.len() % 2 == 0 && (style == 0) == dashes.is_empty()),
+        None => assert!(style >= 5),
+    }
+}
+
+/// 全ての種類と度合い: 工場を作れるのは二つの種類と四つの度合いだけ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d2d_factory_arguments() {
+    let (kind, level): (u32, u32) = (kani::any(), kani::any());
+    assert!(known_factory(kind, level) == (matches!(kind, 0 | 1) && matches!(level, 0..=3)));
+    let error = error_after_creation(kind, level, false);
+    assert!((error == WinError::FILE_NOT_FOUND) == (kind > 1 || (kind == 0 && level == 0)));
+    assert!(error_after_creation(kind, level, true) == WinError::SUCCESS);
+}
+
+/// 全ての語: 図形の数と行列は、渡した語がそのまま返る。初めの描画の状態は単位行列で、画面の 1 インチの点の数は 96。
+#[kani::proof]
+#[kani::unwind(49)]
+fn d2d_values_are_kept() {
+    let (four, six): ([u32; 4], [u32; 6]) = (kani::any(), kani::any());
+    assert!(raw(reals(four)) == four);
+    assert!(raw(reals(six)) == six);
+    let one = Real::ONE.bits();
+    assert!(PLAIN_STATE == [0, 0, 0, 0, 0, 0, one, 0, 0, one, 0, 0]);
+    assert!(DPI == Real::of(96.0));
+}
+
+/// 全ての塗り方の番号と、二つの図形の並びの全ての番号: 知っている塗り方は二つで、並びの後は無い。
+#[kani::proof]
+#[kani::unwind(4)]
+fn d2d_group_sources() {
+    let (mode, at, sources): (u32, u32, [u32; 2]) = (kani::any(), kani::any(), kani::any());
+    assert!(known_fill(mode) == matches!(mode, 0 | 1));
+    let group = Group { mode, sources: sources.to_vec() };
+    let expected = match at {
+        0 => Some(sources[0]),
+        1 => Some(sources[1]),
+        _ => None,
+    };
+    assert!(group.source(at) == expected);
+}
+
+/// 全ての番地: 工場の作った物は工場を、変換した図形と集まりは続けて元の図形を (同じ図形でも並びの数だけ)、口は道を持つ。
+#[kani::proof]
+#[kani::unwind(13)]
+fn d2d_objects_hold_their_parts() {
+    let [factory, source, path]: [u32; 3] = kani::any();
+    let matrix = reals::<6>(kani::any());
+    let group = Body::Group(Group { mode: 0, sources: vec![source, source] });
+    assert!(group.is_geometry() && Body::Transformed(source, matrix).is_geometry());
+    assert!(!Body::Block(PLAIN_STATE).is_geometry());
+    assert!(Object::Factory.holds().is_empty());
+    assert!(Object::Sink(path).holds() == [path]);
+    assert!(Object::Made(factory, Body::Path(Path::New)).holds() == [factory]);
+    assert!(Object::Made(factory, Body::Transformed(source, matrix)).holds() == [factory, source]);
+    assert!(Object::Made(factory, group).holds() == [factory, source, source]);
+}
+
+/// 全ての弧の記述: 受けるかは半径の符号と列挙だけで決まり、点と傾きでは変わらない。負の NaN と -0 は受ける。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d2d_arcs() {
+    let [x, y, width, height, tilt, sweep, size]: [u32; 7] = kani::any();
+    let answer = drawable([x, y, width, height, tilt, sweep, size]);
+    assert!(drawable([0, 0, width, height, 0, sweep, size]) == answer);
+    let negative = |radius: u32| radius > 0x8000_0000 && radius <= 0xFF80_0000;
+    assert!(answer == (!negative(width) && !negative(height) && matches!(sweep, 0 | 1) && matches!(size, 0 | 1)));
 }

@@ -7,6 +7,8 @@ target/ を戻してもワークスペースの全てを作り直す。ビルド
 古いままなので、次に使う run が作り直す。
 
 `build_cache.py fresh`: 途中結果を戻した後、ビルドの前に呼ぶ。増分ビルドの設定も GITHUB_ENV に書く。
+`build_cache.py trim`: 途中結果を残す前に呼ぶ。試験の実行ファイルを消す (sake の試験の約 300 本で 4 GB)。無い実行ファイルは cargo が増分の
+途中結果からリンクし直すだけで、一つ 1 秒もかからない。置き場は全部で 10 GB で、超えると古い順に消され、他のジョブの途中結果が無くなる。
 """
 
 import os
@@ -19,8 +21,17 @@ LIST = "source-times.txt"
 # 一覧の中で、ディレクトリの行のハッシュの欄。
 FOLDER = "-"
 # 途中結果を引き継ぐビルドの設定。行番号の情報は、一つ直すたびに全ての試験の実行ファイルにリンクし直すので入れない
-# (試験の失敗の場所は panic の文に出る)。
-SETTINGS = {"CARGO_INCREMENTAL": "1", "CARGO_PROFILE_DEV_DEBUG": "0", "CARGO_PROFILE_TEST_DEBUG": "0"}
+# (試験の失敗の場所は panic の文に出る)。crate の中の LTO は、変えていない所の機械語まで作り直すので使わない (main の PR 五つ分の変更の
+# 作り直しが 39 秒から 18 秒になり、試験の実行は一割ほど遅くなる)。
+SETTINGS = {"CARGO_INCREMENTAL": "1", "CARGO_PROFILE_DEV_DEBUG": "0", "CARGO_PROFILE_TEST_DEBUG": "0", "CARGO_PROFILE_TEST_LTO": "off"}
+
+# rustc を包む台本 (bash なので Linux の機械だけ)。
+PARALLEL = "scripts/ci/rustc-parallel.sh"
+
+
+def settings(root, posix=os.name == "posix"):
+    """ビルドに渡す環境変数。"""
+    return SETTINGS | ({"RUSTC_WRAPPER": str(root / PARALLEL)} if posix else {})
 
 
 def tracked(root):
@@ -56,6 +67,18 @@ def fresh(root, now=None):
     return sorted(changed) if known else None
 
 
+def trim(root):
+    """cargo が試験として作った実行ファイル (build/<crate>/<hash>/out) を消し、消した大きさを返す。"""
+    freed = 0
+    for unit in (root / "target").glob("*/build/*/*"):
+        if any((unit / "fingerprint").glob("test-*")):
+            for made in (unit / "out").iterdir():
+                if made.is_file() and made.suffix != ".d":
+                    freed += made.stat().st_size
+                    made.unlink()
+    return freed
+
+
 def main(argv):
     root = Path(subprocess.run(["git", "rev-parse", "--show-toplevel"], check=True, capture_output=True, text=True, encoding="utf-8").stdout.strip())
     match argv:
@@ -63,9 +86,11 @@ def main(argv):
             changed = fresh(root)
             print("引き継ぐ途中結果が無いので、全てを作る" if changed is None else f"途中結果から変わったファイル {len(changed)} 個")
             with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as out:
-                out.writelines(f"{name}={value}\n" for name, value in SETTINGS.items())
+                out.writelines(f"{name}={value}\n" for name, value in settings(root).items())
+        case ["trim"]:
+            print(f"残さない試験の実行ファイル {trim(root) // 1_000_000} MB")
         case _:
-            sys.exit("使い方: build_cache.py fresh")
+            sys.exit("使い方: build_cache.py fresh | trim")
 
 
 if __name__ == "__main__":

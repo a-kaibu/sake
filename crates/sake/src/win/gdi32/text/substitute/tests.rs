@@ -23,6 +23,7 @@ fn a_name_missing_on_the_japanese_machine_stands_on_gothic() {
 
 #[test]
 fn names_on_the_japanese_machine_keep_their_own_face() {
+    // 機械のフォントを msgothic.ttc だけにすると、メイリオもこの機械に有って手元に無い書体になる。
     let files = msgothic();
     // 家族の英語の名前・日本語の名前・置き換えの名前 (縦書きも)・列挙にだけ有るビットマップの書体。
     let meiryo = [0x83, 0x81, 0x83, 0x43, 0x83, 0x8a, 0x83, 0x49];

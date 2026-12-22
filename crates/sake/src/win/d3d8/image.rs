@@ -62,9 +62,11 @@ pub(super) struct Packing {
 pub(super) const fn packing(format: u32) -> Option<Packing> {
     let (side, bytes) = match format {
         27 | 28 | 41 | 50 | 52 => (1, 1),
-        23..=26 | 29 | 30 | 40 | 51 | 60 | 61 | 70 | 0x3259_5559 | 0x5956_5955 => (1, 2),
+        23..=26 | 29 | 30 | 40 | 51 | 60 | 61 | 70 | 81 | 111 | 0x3259_5559 | 0x5956_5955 => (1, 2),
         20 => (1, 3),
-        21 | 22 | 34 | 62..=65 | 67 => (1, 4),
+        21 | 22 | 31..=35 | 62..=65 | 67 | 112 | 114 => (1, 4),
+        36 | 110 | 113 | 115 => (1, 8),
+        116 => (1, 16),
         0x3154_5844 => (4, 8),
         0x3254_5844 | 0x3354_5844 | 0x3454_5844 | 0x3554_5844 => (4, 16),
         _ => return None,
@@ -175,8 +177,8 @@ pub(super) enum Place {
     Guest(Va),
     /// CPU が Lock できない色の面: [`Shape::rows`] の行を詰めた画素。
     Host(Vec<u8>),
-    /// CPU が Lock できない深度の面 (値を読む方法は無い)。
-    Depth,
+    /// CPU が Lock できない深度の面: 画素ごとの、深度 (上の 24 ビット) とステンシル (下の 8 ビット)。
+    Depth(Vec<u32>),
 }
 
 /// 面かテクスチャの一つの段。
@@ -188,6 +190,8 @@ pub(super) struct Image {
     pub(super) place: Place,
     /// Lock しているか。
     pub(super) locked: bool,
+    /// 描画が読む、ゲストのメモリの画素の写し。書き換えた所のある間は `None`。
+    pub(super) seen: Option<Vec<u8>>,
 }
 
 impl Image {
@@ -199,7 +203,7 @@ impl Image {
     /// 篩型で絞らない: 語はどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(Shape, Place) -> Self)]
     pub(super) const fn new(shape: Shape, place: Place) -> Self {
-        Image { shape, place, locked: false }
+        Image { shape, place, locked: false, seen: None }
     }
 
     /// CPU が Lock できない色の面 (画素は 0)。
@@ -216,6 +220,20 @@ impl Image {
         Ok(Image::new(shape, Place::Host(vec![0; host_len(len)])))
     }
 
+    /// CPU が Lock できない深度の面 (深度もステンシルも 0)。
+    ///
+    /// # 契約
+    /// - 拒む: 画素の数が 32 ビットに収まらなければ `End`
+    /// - 後: 画素の全て 0 の面 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
+    #[flux_rs::spec(fn(Shape) -> Result<Self, End>)]
+    pub(super) fn buried(shape: Shape) -> Result<Self, End> {
+        let count = shape.width.checked_mul(shape.height).ok_or(state("深度の面の画素の数"))?;
+        Ok(Image::new(shape, Place::Depth(vec![0; host_len(count)])))
+    }
+
     /// ゲストのメモリの先頭。
     ///
     /// # 契約
@@ -225,7 +243,7 @@ impl Image {
     pub(super) const fn base(&self) -> Option<Va> {
         match self.place {
             Place::Guest(base) => Some(base),
-            Place::Host(_) | Place::Depth => None,
+            Place::Host(_) | Place::Depth(_) => None,
         }
     }
 }
@@ -389,7 +407,7 @@ impl Spot {
     ///
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(Self, &mut D3d8, &str) -> Result<&mut Image, End>)]
-    fn look_mut<'a>(self, d3d: &'a mut D3d8, api: &'static str) -> Result<&'a mut Image, End> {
+    pub(super) fn look_mut<'a>(self, d3d: &'a mut D3d8, api: &'static str) -> Result<&'a mut Image, End> {
         match (self.level(d3d), self) {
             (Some(level), _) => d3d.texture_mut(api, level.texture)?.images.get_mut(level.index).ok_or(unsupported(api, D3d8Case::LevelIndex)),
             (None, Spot::Object(this)) => d3d.image_mut(api, this),
@@ -439,8 +457,13 @@ pub(super) fn lock_spot(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, lock: Lo
     let slice = pitch.checked_mul(rows).ok_or(state("立体の一枚のバイト数"))?;
     let bits = base.get().wrapping_add(span.offset(shape)?);
     put_words(ctx, api, out, &words(pitch, slice, bits))?;
-    spot.look_mut(ctx.dll_mut(), api)?.locked = true;
-    if let (Some(level), 0) = (spot.level(ctx.dll()), flags & (LOCK_READONLY | LOCK_NO_DIRTY_UPDATE)) {
+    let image = spot.look_mut(ctx.dll_mut(), api)?;
+    image.locked = true;
+    let writes = flags & (LOCK_READONLY | LOCK_NO_DIRTY_UPDATE) == 0;
+    if writes {
+        image.seen = None;
+    }
+    if let (Some(level), true) = (spot.level(ctx.dll()), writes) {
         ctx.dll_mut().texture_mut(api, level.texture)?.touch(level.index, &span);
     }
     Ok(D3D_OK)
@@ -501,7 +524,7 @@ pub(super) fn load(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, spot: Spot) -
     let base = match image.place {
         Place::Host(ref pixels) => return Ok(pixels.clone()),
         Place::Guest(base) => base,
-        Place::Depth => return Err(unsupported(api, D3d8Case::CopyShape)),
+        Place::Depth(_) => return Err(unsupported(api, D3d8Case::CopyShape)),
     };
     let len = host_len(image.shape.bytes()?);
     abi::read_vec(ctx.process(), ctx.env(), base, len).or_unsupported(api, D3d8Case::UnreadableArgs)
@@ -519,13 +542,15 @@ pub(super) fn load(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, spot: Spot) -
 /// 篩型で絞らない: 画素はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, Spot, Vec<u8>) -> Result<(), End>)]
 pub(super) fn store(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, spot: Spot, pixels: Vec<u8>) -> Result<(), End> {
-    let base = match spot.look_mut(ctx.dll_mut(), api)?.place {
+    let image = spot.look_mut(ctx.dll_mut(), api)?;
+    image.seen = None;
+    let base = match image.place {
         Place::Host(ref mut kept) => {
             *kept = pixels;
             return Ok(());
         }
         Place::Guest(base) => base,
-        Place::Depth => return Err(unsupported(api, D3d8Case::CopyShape)),
+        Place::Depth(_) => return Err(unsupported(api, D3d8Case::CopyShape)),
     };
     abi::write_bytes(ctx.process(), ctx.env(), base, &pixels).or_unsupported(api, D3d8Case::UnwritableOut)
 }

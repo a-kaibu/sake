@@ -153,7 +153,7 @@ impl Matrix {
     ///
     /// # 契約
     /// - 後: 種類ごとの式の点。恒等なら `point` のまま @test(the_rules_match_the_windows_grid)
-    pub(super) fn point(&self, point: Point) -> Point {
+    pub(in crate::win::gdiplus) fn point(&self, point: Point) -> Point {
         let Point { x, y } = point;
         match self.kind() {
             Kind::Same => point,

@@ -29,6 +29,13 @@ pub enum Step {
     DropFocus,
     /// 見えるウィンドウを、覚えた移す先へ大きさを変えずに運び、要れば枠と背景を描き直す ([`crate::win::user32::reshape::carry_shown`])。
     CarryShown(Hwnd),
+    /// WM_NCCALCSIZE の答えがクライアントを `client` から変えていれば扱わない ([`crate::win::user32::place::reframe::same_client`])。
+    SameClient {
+        /// ウィンドウ。
+        hwnd: Hwnd,
+        /// 枠を変える前のクライアントの長方形 (画面の座標)。
+        client: crate::win::user32::Rect,
+    },
     /// 題名の欄のアイコンを、まだ尋ねていなければ尋ねる ([`crate::win::user32::caption::ask_icons`])。
     AskIcons(Hwnd),
     /// プロセスで最初に枠を変えるなら最後のエラーを 0 にする ([`crate::win::user32::caption::load_icons`])。
@@ -39,12 +46,33 @@ pub enum Step {
     Paint(Hwnd),
     /// WM_PAINT の手続きが戻ったウィンドウに消去が残っていれば、WM_ERASEBKGND を送る ([`crate::win::user32::paint::erase_step`])。
     Painted(Hwnd),
+    /// IsDialogMessageA の続き: 前に送ったメッセージの答えを見て、次の段を決める ([`crate::win::user32::dialog::navigate`])。
+    Dialog {
+        /// 決めること。
+        act: crate::win::user32::dialog::navigate::Act,
+        /// 前の [`super::Check::Answer`] の答え (宛先が無ければ 0)。
+        answer: u32,
+    },
     /// 状態を変える。
     Effect(Effect),
     /// そのスレッドの最後のエラーを ERROR_SUCCESS にする (Windows 実機で列の途中で 0 になるところ)。
     Succeed,
     /// そのスレッドの最後のエラーをこの値にする (Windows 実機で列の途中で失敗の値になるところ)。
     Error(crate::win::error::WinError),
+}
+
+impl Step {
+    /// `hwnd` へ値の引数で送り、答えを使わない段。
+    ///
+    /// # 契約
+    /// - 後: 値の引数の送る段 @test(sake::guests dlgspy::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号と引数はどの値でも (写すだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(Hwnd, u32, u32, u32) -> Step)]
+    pub const fn tell(hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Step {
+        Step::Send(Send::values(hwnd, message, wparam, lparam))
+    }
 }
 
 /// 送り終えたときの続き。

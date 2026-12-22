@@ -9,6 +9,7 @@ use sake_cpu::alu::low32;
 
 use crate::win::division::{ceil_div, floor_div};
 use crate::win::gdiplus::graphics::page::first_pixel;
+use crate::win::gdiplus::paint::cover::Cover;
 use crate::win::real::Real;
 
 /// 受け取る大きさの最大 (2^30)。
@@ -18,7 +19,7 @@ const FINE: Real = Real::from_bits(0x4180_0000);
 /// 見える長方形の、右と下の端の下の境 (-1)。この値は見えない。
 const HIDDEN: Real = Real::from_bits(0xbf80_0000);
 /// 縁を滑らかにしない番号 (SmoothingModeNone)。
-const ROUGH: u32 = 3;
+pub(super) const ROUGH: u32 = 3;
 /// 縦を 4 個の標本で滑らかにする番号 (SmoothingModeAntiAlias8x4)。
 const SMOOTH_FOUR: u32 = 4;
 
@@ -26,11 +27,11 @@ const SMOOTH_FOUR: u32 = 4;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Samples {
     /// 始めの標本。
-    start: i32,
+    pub(super) start: i32,
     /// 終わりの次の標本。
-    end: i32,
+    pub(super) end: i32,
     /// 画素の標本の数 (1、4、8)。
-    per: i32,
+    pub(super) per: i32,
 }
 
 impl Samples {
@@ -78,6 +79,32 @@ impl Samples {
     }
 }
 
+/// 1/16 画素の位置 `at` の、一画素に `per` 個の標本の並びでの位置 (1/16 標本)。
+///
+/// # 契約
+/// - 後: 一画素に一つなら `at` のまま。他は、画素の前の半分だけずらした位置の `per` 倍 @test(sake::guests gdipdraw::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 位置はどの値でも
+#[flux_rs::spec(fn(i32, i32) -> i32)]
+pub(super) const fn sample_place(at: i32, per: i32) -> i32 {
+    if per == 1 { at } else { at.saturating_add(8).saturating_mul(per) }
+}
+
+/// 縁の滑らかさ `smoothing` の、一画素の横と縦の標本の数。
+///
+/// # 契約
+/// - 後: 滑らかにしなければ 1 と 1、8x4 の番号なら 8 と 4、他は 8 と 8 @test(sake::guests gdipfill::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号は 3 から 5 だけ
+#[flux_rs::spec(fn(u32) -> (i32, i32))]
+pub(super) const fn density(smoothing: u32) -> (i32, i32) {
+    match smoothing {
+        ROUGH => (1, 1),
+        SMOOTH_FOUR => (8, 4),
+        _ => (8, 8),
+    }
+}
+
 /// 1/16 画素の位置 `at` 以上の始めの標本。
 ///
 /// # 契約
@@ -86,7 +113,7 @@ impl Samples {
 /// 篩型で絞らない: 位置はどの値でも
 #[flux_rs::spec(fn(i32, i32) -> i32)]
 fn sample_from(at: i32, per: i32) -> i32 {
-    ceil_div(at.saturating_add(8).saturating_mul(per), 16)
+    ceil_div(sample_place(at, per), 16)
 }
 
 /// 塗る画素と、その標本。
@@ -112,14 +139,34 @@ impl Area {
 }
 
 /// 長方形の塗りの届く所。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub(super) enum Reach {
     /// 受け取れない大きさ。
     TooLarge,
     /// 絵に触れない。
     Outside,
     /// 絵に触れる。塗る画素が無くても、絵を読み書きする。
-    Touches(Option<Area>),
+    Touches(Option<Cover>),
+}
+
+/// 大きさが受け取る最大を超えるか。
+///
+/// # 契約
+/// - 後: 絶対値が [`MOST`] 以下でなければ真。NaN も真 @test(sake::guests gdipdraw::the_default_host_matches_windows)
+pub(super) const fn too_large(value: Real) -> bool {
+    !value.abs().at_most(MOST)
+}
+
+/// 装置の画素で表した長方形 (x, y, 幅, 高さ) が、大きさ `size` の絵に触れるか。
+///
+/// # 契約
+/// - 後: 左上が絵の右下より前にあり、右下が -1 より大きければ真 @test(sake::guests gdipfill::the_default_host_matches_windows) @test(sake::guests gdipdraw::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 長方形はゲストの値でどの値でも
+#[flux_rs::spec(fn([Real; 4], (u32, u32)) -> bool)]
+pub(super) fn sighted([x, y, width, height]: [Real; 4], size: (u32, u32)) -> bool {
+    let before = |at: Real, side: u32| at.below(Real::from_int(side.cast_signed()));
+    before(x, size.0) && before(y, size.1) && HIDDEN.below(x + width) && HIDDEN.below(y + height)
 }
 
 /// 装置の画素で表した長方形 (x, y, 幅, 高さ) を、縁の滑らかさ `smoothing` で大きさ `size` の絵に塗ると届く所。
@@ -137,9 +184,7 @@ pub(super) fn reach([x, y, width, height]: [Real; 4], smoothing: u32, size: (u32
     if filled && measured.into_iter().any(|value| MOST.below(value.abs())) {
         return Reach::TooLarge;
     }
-    let (right, bottom) = (x + width, y + height);
-    let before = |at: Real, side: u32| at.below(Real::from_int(side.cast_signed()));
-    let seen = before(x, size.0) && before(y, size.1) && HIDDEN.below(right) && HIDDEN.below(bottom);
+    let seen = sighted([x, y, width, height], size);
     let flat = rough && Real::ZERO.at_most(width) && Real::ZERO.at_most(height);
     if !seen || !filled && !flat {
         return Reach::Outside;
@@ -147,10 +192,6 @@ pub(super) fn reach([x, y, width, height]: [Real; 4], smoothing: u32, size: (u32
     if !filled {
         return Reach::Touches(None);
     }
-    let (wide, high) = match smoothing {
-        ROUGH => (1, 1),
-        SMOOTH_FOUR => (8, 4),
-        _ => (8, 8),
-    };
-    Reach::Touches(Some(Area { across: Samples::between(x, right, wide), down: Samples::between(y, bottom, high) }))
+    let (wide, high) = density(smoothing);
+    Reach::Touches(Some(Cover::Area(Area { across: Samples::between(x, x + width, wide), down: Samples::between(y, y + height, high) })))
 }

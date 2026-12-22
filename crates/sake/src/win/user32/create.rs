@@ -275,6 +275,7 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
         role: super::Role::Guest,
     };
     ctx.dll_mut().windows.insert(hwnd, window);
+    ctx.dll_mut().fronted(hwnd, false);
     let args = created(args, rect, placement.ex_style);
     ctx.dll_mut().creating.insert(hwnd, args);
     if let Some(error) = entry_error {

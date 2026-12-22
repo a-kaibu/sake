@@ -52,3 +52,12 @@ fn gdi_scan_lines() {
 use crate::end::{End, Unsupported};
 use crate::win::cases::{Case, Gdi32Case};
 use crate::win::gdi32::{Device, Format, Hgdi, Spare};
+
+/// 原点の POINT: 任意の座標が x・y の順の二つの語に戻る。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_origin_bytes() {
+    let (x, y): (i32, i32) = kani::any();
+    let bytes = super::clip::origin_bytes((x, y));
+    assert_eq!(u64::from_le_bytes(bytes), u64::from(y.cast_unsigned()) << 32 | u64::from(x.cast_unsigned()));
+}
