@@ -147,7 +147,9 @@ unsafe fn stand_by(pages: &[NonNull<u8>; MAPS.len()]) -> ! {
                 libc::_exit(2);
             }
         }
-        if libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL) != 0 || libc::ptrace(libc::PTRACE_TRACEME, 0, 0, 0) != 0 {
+        // start_child はコアを残さないようにダンプを禁じるが、禁じたままだと root でない親は子の /proc/<pid>/maps を読めない。この子の
+        // 信号は親が ptrace で全て受けるので、許してもコアは残らない。
+        if libc::prctl(libc::PR_SET_DUMPABLE, 1, 0, 0, 0) != 0 || libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL) != 0 || libc::ptrace(libc::PTRACE_TRACEME, 0, 0, 0) != 0 {
             libc::_exit(3);
         }
         libc::raise(libc::SIGSTOP);
