@@ -857,14 +857,14 @@ verified = ["srwlock.golden: cv.rest, cv.a, cv.b, cv.c, cv.after", "sysmisc.gold
 [[function]]
 module = "kernelbase"
 name = "SleepConditionVariableCS"
-contract = "セクションを一度抜けて変数で眠り、起きればセクションに入り直して TRUE。milliseconds の間に起こされなければ、入り直して FALSE と ERROR_TIMEOUT。二度入っているなら一度だけ抜けて眠る。"
+contract = "セクションを一度抜けて変数で眠り、起きればセクションに入り直して TRUE で最後のエラーは 0。milliseconds の間に起こされなければ、入り直して FALSE と ERROR_TIMEOUT。二度入っているなら一度だけ抜けて眠る。"
 verified = ["srwlock.golden: cv.cs.timeout0, cv.cs.timeout30, cv.cs.lock_count, cv.cs.recursion, cv.cs.recursive.timeout30, cv.cs.recursive.recursion, cv.section.free, cv.asleep, cv.error"]
 
 [[function]]
 module = "kernelbase"
 name = "SleepConditionVariableSRW"
-contract = "錠を手放して変数で眠り、起きれば同じ取り方 (CONDITION_VARIABLE_LOCKMODE_SHARED の旗なら共有) で取り直して TRUE。milliseconds の間に起こされなければ、取り直して FALSE と ERROR_TIMEOUT。他の旗は錠に触れずに FALSE と ERROR_INVALID_PARAMETER。"
-verified = ["srwlock.golden: cv.srw.timeout0, cv.srw.timeout0.lock, cv.srw.timeout30, cv.srw.timeout30.lock, cv.srw.flags2, cv.srw.flags2.lock, cv.srw.flags3, cv.srw.shared.timeout30, cv.srw.shared.lock, cv.lock.word"]
+contract = "錠を手放して変数で眠り、起きれば同じ取り方 (CONDITION_VARIABLE_LOCKMODE_SHARED の旗なら共有) で取り直して TRUE で最後のエラーは 0。milliseconds の間に起こされなければ、取り直して FALSE と ERROR_TIMEOUT。他の旗は錠に触れずに FALSE と ERROR_INVALID_PARAMETER。"
+verified = ["srwlock.golden: cv.srw.timeout0, cv.srw.timeout0.lock, cv.srw.timeout30, cv.srw.timeout30.lock, cv.srw.flags2, cv.srw.flags2.lock, cv.srw.flags3, cv.srw.shared.timeout30, cv.srw.shared.lock, cv.lock.word, cv.error"]
 
 [[function]]
 module = "kernelbase"
@@ -876,7 +876,7 @@ verified = ["srwlock.golden: once.init"]
 module = "kernelbase"
 name = "InitOnceExecuteOnce"
 contract = "まだ終えていなければ関数を一度だけ呼び、関数が 0 でない値を返せば文脈を覚えて TRUE、0 なら始めていない所へ戻して FALSE。終えていれば関数を呼ばずに覚えた文脈を渡して TRUE。他のスレッドが初期化している間は待ち、それが失敗すれば自分がやり直す。"
-verified = ["srwlock.golden: once.execute, once.execute.failed, once.execute.again, once.execute.again.null, once.execute.null, once.execute.result2, once.execute.context3, once.threads:, once.threads.failed:"]
+verified = ["srwlock.golden: once.execute, once.execute.failed, once.execute.again, once.execute.again.null, once.execute.null, once.execute.result2, once.threads:, once.threads.failed:"]
 
 [[function]]
 module = "kernelbase"

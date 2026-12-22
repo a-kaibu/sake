@@ -453,22 +453,22 @@ void kernelbase_srw_release(void) {
     DWORD before = lock;
     DWORD share = before / RW_SHARE;
     BOOL exclusive = nondet_int() ? TRUE : FALSE;
-    /* 持っているとおりに手放すか、誰も持っていない。 */
-    __CPROVER_assume(!(before & RW_LOCKED) || exclusive == (share == 0 ? TRUE : FALSE));
     if (exclusive) {
         ReleaseSRWLockExclusive(&lock);
+        __CPROVER_assert(raise_calls == 0 && lock == before - RW_LOCKED, "排他で手放すと、持ち方によらず 1 を引く");
+        __CPROVER_assert(park_wakes == (before & RW_WAITED ? 1 : 0), "待つスレッドがあるときだけ一度起こす");
     } else {
         ReleaseSRWLockShared(&lock);
+        if (!(before & RW_LOCKED)) {
+            __CPROVER_assert(raise_calls == 1 && raised_status == STATUS_RESOURCE_NOT_OWNED && lock == before && park_wakes == 0, "誰も持っていなければ例外で、何も変えない");
+        } else if (share > 1 || before == RW_LOCKED) {
+            __CPROVER_assert(lock == before - RW_SHARE && park_wakes == 0 && raise_calls == 0, "他に共有のスレッドが残るか、待つスレッドの無い排他なら数を引くだけ");
+        } else {
+            __CPROVER_assert(lock == (before & RW_WAITED) && raise_calls == 0, "最後の一つが手放せば空く");
+            __CPROVER_assert(park_wakes == (before & RW_WAITED ? 1 : 0), "待つスレッドがあるときだけ一度起こす");
+        }
     }
-    if (!(before & RW_LOCKED)) {
-        __CPROVER_assert(raise_calls == 1 && raised_status == STATUS_RESOURCE_NOT_OWNED && lock == before && park_wakes == 0, "誰も持っていなければ例外で、何も変えない");
-    } else if (share > 1) {
-        __CPROVER_assert(lock == before - RW_SHARE && park_wakes == 0 && raise_calls == 0, "他に共有のスレッドが残れば数を減らすだけ");
-    } else {
-        __CPROVER_assert(lock == (before & RW_WAITED) && raise_calls == 0, "最後の一つが手放せば空く");
-        __CPROVER_assert(park_wakes == (before & RW_WAITED ? 1 : 0), "待つスレッドがあるときだけ一度起こす");
-        __CPROVER_assert(park_wakes == 0 || (woken_address == &lock && woken_how == PARK_LOCK && woken_mark == RW_WAITED), "錠の起こし方で起こす");
-    }
+    __CPROVER_assert(park_wakes == 0 || (woken_address == &lock && woken_how == PARK_LOCK && woken_mark == RW_WAITED), "錠の起こし方で起こす");
 }
 
 /* cbmc::proof */
@@ -506,7 +506,7 @@ void kernelbase_condition_sleep(void) {
     }
     __CPROVER_assert(enter_calls == 1 && park_waits == 1 && enter_address == &variable && enter_word == CONDITION_WAITED && park_milliseconds == milliseconds && park_mark == CONDITION_WAITED, "変数の列に加わり、渡した時間まで一度だけ眠る");
     __CPROVER_assert(got == (milliseconds == INFINITE ? TRUE : park_result), "起こされれば TRUE、時間切れなら FALSE");
-    __CPROVER_assert(teb(TEB_LAST_ERROR) == (got ? error : ERROR_TIMEOUT), "時間切れだけが最後のエラーを変える");
+    __CPROVER_assert(teb(TEB_LAST_ERROR) == (got ? ERROR_SUCCESS : ERROR_TIMEOUT), "最後のエラーは、起こされれば 0、時間切れなら ERROR_TIMEOUT");
 }
 
 /* cbmc::proof */
@@ -615,15 +615,18 @@ void kernelbase_once_complete(void) {
     __CPROVER_assert(park_wakes == 0, "断れば起こさない");
 }
 
-/* 一度だけの初期化で呼ばれる関数。 */
+/* 一度だけの初期化で呼ばれる関数。文脈を受け取らない呼び出しでは `context` は NULL。 */
 static int once_runs;
+static BOOL once_wanted;
 static BOOL once_answer;
 static DWORD once_context;
 
 static BOOL WINAPI initialize_once(volatile DWORD *once, LPVOID parameter, LPVOID *context) {
-    __CPROVER_assert((*once & ONCE_STATE) == ONCE_RUNNING && parameter == (LPVOID)0x77u && context != 0, "初期化の途中の語・渡した引数・文脈を置く所で呼ぶ");
+    __CPROVER_assert((*once & ONCE_STATE) == ONCE_RUNNING && parameter == (LPVOID)0x77u && (context != 0) == once_wanted, "初期化の途中の語・渡した引数・渡した文脈の置き場で呼ぶ");
     once_runs++;
-    *context = (LPVOID)once_context;
+    if (context) {
+        *context = (LPVOID)once_context;
+    }
     return once_answer;
 }
 
@@ -634,6 +637,7 @@ void kernelbase_once_execute(void) {
     LPVOID context = 0;
     BOOL wanted = nondet_int() ? TRUE : FALSE;
     BOOL got;
+    once_wanted = wanted;
     once_answer = nondet_int();
     once_context = nondet_dword() & ~ONCE_STATE;
     got = InitOnceExecuteOnce(&once, initialize_once, (LPVOID)0x77u, wanted ? &context : 0);
@@ -641,7 +645,7 @@ void kernelbase_once_execute(void) {
     if (before != 0) {
         __CPROVER_assert(got && once == before && (!wanted || (DWORD)context == (before & ~ONCE_STATE)), "終えていれば覚えた文脈を渡す");
     } else if (once_answer) {
-        __CPROVER_assert(got && once == (once_context | ONCE_DONE) && (!wanted || (DWORD)context == once_context), "成功なら文脈を覚える");
+        __CPROVER_assert(got && once == ((wanted ? once_context : 0u) | ONCE_DONE) && (!wanted || (DWORD)context == once_context), "成功なら文脈を覚える");
     } else {
         __CPROVER_assert(!got && once == 0, "失敗なら始めていない所へ戻る");
     }

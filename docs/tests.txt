@@ -1618,6 +1618,8 @@ sake::guests oncedialog::any_working_host_matches_windows
 sake::guests oncedialog::the_default_host_matches_windows
 sake::guests oncedraw::any_working_host_matches_windows
 sake::guests oncedraw::the_default_host_matches_windows
+sake::guests oncefatal::any_working_host_matches_windows
+sake::guests oncefatal::the_default_host_matches_windows
 sake::guests onceinfo::any_working_host_matches_windows
 sake::guests onceinfo::the_default_host_matches_windows
 sake::guests onceinput::any_working_host_matches_windows

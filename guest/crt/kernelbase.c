@@ -398,23 +398,36 @@ static void __attribute__((noinline)) lock_slowly(volatile DWORD *lock, BOOL exc
     }
 }
 
-/* 手放した後の語へ変え、空いて待つスレッドがあれば起こす。 */
-static void __attribute__((noinline)) unlock_slowly(volatile DWORD *lock, BOOL exclusive) {
+/* 待つスレッドがあれば起こす。 */
+static void wake_lock(volatile DWORD *lock, DWORD old) {
+    if (old & RW_WAITED) {
+        ParkWake(lock, PARK_LOCK, RW_WAITED);
+    }
+}
+
+/* 排他で手放す。Windows と同じく、持っているかを確かめずに 1 を引く (空きの錠の語は 0xFFFFFFFF になる)。 */
+static void __attribute__((noinline)) unlock_exclusive_slowly(volatile DWORD *lock) {
+    wake_lock(lock, __sync_fetch_and_sub(lock, RW_LOCKED));
+}
+
+/*
+ * 共有で手放す。待つスレッドが無ければ、Windows と同じく共有で持たれているかを確かめずに数を減らす (排他の錠の語は
+ * 0xFFFFFFF1 になる)。最後の一つなら空ける。
+ */
+static void __attribute__((noinline)) unlock_shared_slowly(volatile DWORD *lock) {
     for (;;) {
         DWORD old = *lock;
-        DWORD next;
+        DWORD next = old - RW_SHARE;
         if (!(old & RW_LOCKED)) {
             RaiseStatus(STATUS_RESOURCE_NOT_OWNED);
             return;
         }
-        if (exclusive) {
-            next = old - RW_LOCKED;
-        } else {
-            next = old >= 2u * RW_SHARE ? old - RW_SHARE : old & RW_WAITED;
+        if (old == (RW_SHARE | RW_LOCKED) || ((old & RW_WAITED) && old < 2u * RW_SHARE)) {
+            next = old & RW_WAITED;
         }
         if (swap_word(lock, old, next)) {
             if (next == RW_WAITED) {
-                ParkWake(lock, PARK_LOCK, RW_WAITED);
+                wake_lock(lock, next);
             }
             return;
         }
@@ -447,13 +460,13 @@ BOOL WINAPI TryAcquireSRWLockShared(volatile DWORD *lock) {
 
 void WINAPI ReleaseSRWLockExclusive(volatile DWORD *lock) {
     if (__builtin_expect(!swap_word(lock, RW_LOCKED, 0), 0)) {
-        unlock_slowly(lock, TRUE);
+        unlock_exclusive_slowly(lock);
     }
 }
 
 void WINAPI ReleaseSRWLockShared(volatile DWORD *lock) {
     if (__builtin_expect(!swap_word(lock, RW_SHARE | RW_LOCKED, 0), 0)) {
-        unlock_slowly(lock, FALSE);
+        unlock_shared_slowly(lock);
     }
 }
 
@@ -465,11 +478,9 @@ static void join_condition(volatile DWORD *variable) {
     } while (!ParkEnter(variable, old, old | CONDITION_WAITED, FALSE));
 }
 
-/* 起こされたか。時間切れなら最後のエラーを ERROR_TIMEOUT にして FALSE。 */
+/* 起こされたか。最後のエラーは、起こされれば 0、時間切れなら ERROR_TIMEOUT。 */
 static BOOL slept(BOOL woken) {
-    if (!woken) {
-        set_teb(TEB_LAST_ERROR, ERROR_TIMEOUT);
-    }
+    set_teb(TEB_LAST_ERROR, woken ? ERROR_SUCCESS : ERROR_TIMEOUT);
     return woken;
 }
 
@@ -623,16 +634,16 @@ BOOL WINAPI InitOnceComplete(volatile DWORD *once, DWORD flags, LPVOID context) 
 
 BOOL WINAPI InitOnceExecuteOnce(volatile DWORD *once, ONCE_FUNCTION function, LPVOID parameter, LPVOID *context) {
     BOOL pending = FALSE;
-    LPVOID made = 0;
     if (!InitOnceBeginInitialize(once, 0, &pending, context)) {
         return FALSE;
     }
     if (!pending) {
         return TRUE;
     }
-    if (!function(once, parameter, context ? context : &made)) {
+    /* 文脈を受け取らない呼び出しでは、関数にも NULL を渡し、語の文脈は 0 になる。 */
+    if (!function(once, parameter, context)) {
         InitOnceComplete(once, INIT_ONCE_INIT_FAILED, 0);
         return FALSE;
     }
-    return InitOnceComplete(once, 0, context ? *context : made);
+    return InitOnceComplete(once, 0, context ? *context : 0);
 }

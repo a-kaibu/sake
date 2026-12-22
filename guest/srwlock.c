@@ -1,6 +1,6 @@
 /*
  * 細い読み書きの錠 (SRWLOCK)・条件変数・一度だけの初期化 (INIT_ONCE) の縦断シナリオ (kernel32 の AcquireSRWLock*・
- * TryAcquireSRWLock*・ReleaseSRWLock*・SleepConditionVariable*・InitOnce*)。
+ * TryAcquireSRWLock*・ReleaseSRWLock*・SleepConditionVariable*・InitOnce*)。InitOnceExecuteOnce がプロセスを終える所は oncefatal.c が見る。
  *
  * 待つスレッドがある間の語はスタックの番地 (実行ごとに違う) なので、待つスレッドの無いときの語だけを書く。
  * 待ちの確かめ方は critsec.c と同じ: 持つ間は 100 ミリ秒の間に終わらず、抜けると終わる。
@@ -445,10 +445,6 @@ static void complete(const char *name, DWORD flags, DWORD context) {
     answer_word(name, returned, &once);
 }
 
-static void bad_context(void) {
-    execute("once.execute.context3", 1, 0x1003u, 0);
-}
-
 static DWORD WINAPI once_thread(LPVOID name) {
     LPVOID context = NULL;
     DWORD got = (DWORD)InitOnceExecuteOnce(&once, first, name, &context);
@@ -490,8 +486,6 @@ static void once_rules(void) {
     execute("once.execute.null", 1, 0x1000u, 1);
     once = 0;
     execute("once.execute.result2", 2, 0x1000u, 0);
-    once = 0;
-    raised("once.execute.context3.raised", bad_context, &once);
     for (i = 0; i < sizeof(begins) / sizeof(begins[0]); i++) {
         line("once.begin.flags", begins[i]);
         once = 0;
