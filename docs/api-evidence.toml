@@ -3258,6 +3258,11 @@ kani = "winmm_mmio_read_copies"
 [[check]]
 apis = ["winmm!mmioRead"]
 clauses = []
+kani = "winmm_mmio_read_filled"
+
+[[check]]
+apis = ["winmm!mmioRead"]
+clauses = []
 kani = "winmm_mmio_readable"
 
 [[check]]

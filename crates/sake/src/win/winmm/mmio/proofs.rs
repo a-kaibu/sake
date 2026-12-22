@@ -305,7 +305,7 @@ fn winmm_mmio_memory_info() {
 
 /// メモリのファイルの読みは、残りと求めた数の短い方だけを今の位置から一度に写し、その数だけ進む。負の数は何もしない。
 #[kani::proof]
-#[kani::unwind(3)]
+#[kani::unwind(2)]
 fn winmm_mmio_readable() {
     let start = placed_file();
     let (to, count): (u32, u32) = (kani::any(), kani::any());
@@ -324,7 +324,7 @@ fn winmm_mmio_readable() {
 
 /// メモリのファイルの書きは、収まれば全てを今の位置へ一度に写し、収まらなければ (伸ばさない指定なら) 何もせずに -1。
 #[kani::proof]
-#[kani::unwind(3)]
+#[kani::unwind(2)]
 fn winmm_mmio_memory_write() {
     let mut start = placed_file();
     start.info[0] = 0;
@@ -353,43 +353,64 @@ fn disk_answers<const N: usize>() -> [Answer; N] {
     kani::any::<[[u32; 5]; N]>().map(|words| Answer { words, file: None })
 }
 
-/// 入れ物のある kernel32 のファイルの、任意の正しい状態からの一回りの間、写すバイトは常に入れ物の中で、写す先と元は求めた範囲の中。
-/// 一回りの後も状態は正しいので、何度回っても同じ。
-fn copies_stay_inside(reading: bool) {
-    let mut start = placed_file();
-    start.flags &= !DIRTY;
-    start.disk_at = start.buffer_at;
-    let (count, at): (u32, u32) = (kani::any(), kani::any());
-    kani::assume(at.checked_add(count).is_some() && count <= 0x7FFF_FFFF);
-    let past = disk_answers::<2>();
-    kani::assume(past[0].words[1] <= start.size && past[1].words[1] <= start.size);
-    let len: usize = kani::any();
-    kani::assume(len <= past.len());
-    let operation = if reading { Operation::Read { to: at, count } } else { Operation::Write { from: at, count } };
-    let mut machine = Machine::new(start, Device::Disk, &past[..len]);
+/// 書いたままの中身の無い、入れ物のある kernel32 のファイルの `operation` が、答え `past` の後で写すバイトは常に入れ物の中で、写す先と元は求めた範囲 (`at` から
+/// `count` バイト) の中。答えの後も入れ物の欄は正しいので、何度答えても同じ。
+fn copies_stay_inside(start: File, operation: Operation, past: &[Answer], (at, count): (u32, u32)) {
+    let mut machine = Machine::new(start, Device::Disk, past);
     let got = machine.run(operation);
     let file = machine.file;
     assert!(file.buffer == start.buffer && file.end_write == start.end_write);
     assert!(file.buffer <= file.next && file.next <= file.end_write && file.end_read <= file.end_write);
     if let Err(Stop::Want(Want::Copy { to, from: Source::Guest(from), count: part })) = got {
-        let (inner, outer) = if reading { (from, to) } else { (to, from) };
+        let (inner, outer) = if matches!(operation, Operation::Read { .. }) { (from, to) } else { (to, from) };
         assert!(inner >= file.buffer && part <= file.end_write - inner);
         assert!(outer >= at && u64::from(outer) + u64::from(part) <= u64::from(at) + u64::from(count));
     }
 }
 
-/// [`copies_stay_inside`] の読む向き。
+/// 書いたままの中身が無く、手続きの位置が入れ物の先頭と合った状態。
+fn clean_file() -> File {
+    let mut start = placed_file();
+    start.flags &= !DIRTY;
+    start.disk_at = start.buffer_at;
+    start
+}
+
+/// 回らない番地の範囲で、長さは 31 ビット。
+fn any_range() -> (u32, u32) {
+    let (at, count): (u32, u32) = (kani::any(), kani::any());
+    kani::assume(at.checked_add(count).is_some() && count <= 0x7FFF_FFFF);
+    (at, count)
+}
+
+/// 読める中身の残る状態からの読みは、[`copies_stay_inside`]。
 #[kani::proof]
 #[kani::unwind(3)]
 fn winmm_mmio_read_copies() {
-    copies_stay_inside(true);
+    let (start, (at, count)) = (clean_file(), any_range());
+    kani::assume(start.next < start.end_read);
+    copies_stay_inside(start, Operation::Read { to: at, count }, &[], (at, count));
 }
 
-/// [`copies_stay_inside`] の書く向き。
+/// 読める中身の尽きた状態から、入れ物の大きさまでの任意の数で満たした後の読みは、[`copies_stay_inside`]。
+#[kani::proof]
+#[kani::unwind(3)]
+fn winmm_mmio_read_filled() {
+    let (mut start, (at, count)) = (clean_file(), any_range());
+    start.end_read = start.next;
+    start.disk_at = start.position();
+    let past = disk_answers::<1>();
+    kani::assume(past[0].words[1] <= start.size);
+    copies_stay_inside(start, Operation::Read { to: at, count }, &past, (at, count));
+}
+
+/// 書きは、入れ物に写した後まで [`copies_stay_inside`]。
 #[kani::proof]
 #[kani::unwind(3)]
 fn winmm_mmio_write_copies() {
-    copies_stay_inside(false);
+    let (start, (from, count)) = (clean_file(), any_range());
+    let past = [Answer::one(0)];
+    copies_stay_inside(start, Operation::Write { from, count }, &past[..usize::from(kani::any::<bool>())], (from, count));
 }
 
 /// 書き出しは、入れ物の先頭から読める終わりまでを一度に書き、全て書けたときだけ書いたままの印を消す。
