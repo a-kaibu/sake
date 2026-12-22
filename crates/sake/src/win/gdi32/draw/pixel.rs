@@ -76,6 +76,21 @@ pub(super) struct Conversion<'a> {
 /// [`Conversion`] が覚える組の数 (8 ビットの番号は全て別の場所に入る)。
 const SEEN: usize = 256;
 
+/// 形式と色表 `from` の生の値 `raw` を、色を通して形式と色表 `to` の値へ変える。
+///
+/// # 契約
+/// - 拒む: 色表の外の番号の画素 (`outside` の色があれば拒まずその色) か、色表が空の転送先なら `End`
+/// - 後: `raw` と、`to` の形式の値 (8 ビットは最も近い色の番号) の組
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&str, u32, (Depth, &[Quad]), (Depth, &[Quad]), Option<Rgb>) -> Result<(u32, u32), End>)]
+fn convert(api: &'static str, raw: u32, from: (Depth, &[Quad]), to: (Depth, &[Quad]), outside: Option<Rgb>) -> Result<(u32, u32), End> {
+    let color = from_raw(raw, from.0, from.1).or(outside).ok_or(unsupported(api, Gdi32Case::PixelOutsideColorTable))?;
+    let value = to_raw(color, to.0, to.1).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable))?;
+    Ok((raw, value))
+}
+
 impl<'a> Conversion<'a> {
     /// 画素 `from` から `to` への変換。
     ///
@@ -115,15 +130,9 @@ impl<'a> Conversion<'a> {
         for raw in raws {
             let [a, b, c, d] = raw.to_le_bytes();
             let slot = self.seen.get_mut(usize::from(a ^ b ^ c ^ d)).ok_or(state("覚えた画素の場所"))?;
-            let value = match *slot {
-                Some((seen, value)) if seen == *raw => value,
-                Some(_) | None => {
-                    let color = from_raw(*raw, self.from.0, self.from.1).or(self.outside).ok_or(unsupported(self.api, Gdi32Case::PixelOutsideColorTable))?;
-                    let value = to_raw(color, self.to.0, self.to.1).ok_or(unsupported(self.api, Gdi32Case::DibEmptyColorTable))?;
-                    *slot = Some((*raw, value));
-                    value
-                }
-            };
+            let kept = slot.unwrap_or((!*raw, 0));
+            let (_, value) = if kept.0 == *raw { kept } else { convert(self.api, *raw, self.from, self.to, self.outside)? };
+            *slot = Some((*raw, value));
             out.push(value);
         }
         Ok(())
