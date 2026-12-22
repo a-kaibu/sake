@@ -4265,6 +4265,11 @@ about = "DirectSoundCreate の一次バッファの、協調レベルごとの S
 golden = true
 
 [[guest]]
+name = "dsformat"
+about = "DirectSound の一次バッファと二次バッファに据えられる形式 (PCM・WAVEFORMATEXTENSIBLE・浮動小数・圧縮) を確かめるゲスト (`guest/dsformat.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
 name = "dsodd"
 about = "長さがフレームの倍数でない二次バッファの GetCaps・Lock・位置・再生を確かめるゲスト (`guest/dsodd.c`、体験版 a3fd)。"
 golden = true
