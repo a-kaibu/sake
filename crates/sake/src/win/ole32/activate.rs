@@ -3,7 +3,7 @@
 //! sake が作れるクラスは [`Class::of`] の表に並び、作り手は [`super::needs`] が持ち主の DLL から借りる。Windows に
 //! どのクラスが登録されているかは機械ごとに違うので、表に無いクラスは「登録が無い」と答えずに止まる。
 //!
-//! 全て Windows 実機 (guest/comdsound.golden) で測った。
+//! 全て Windows 実機 (guest/comdsound.golden・guest/comgraph.golden) で測った。
 //! - COM を初期化していないスレッドは、クラスに関わらず CO_E_NOTINITIALIZED で出力先を NULL にする。プロセスで最初の
 //!   CoCreateInstance のときだけ最後のエラーを 0 にし、他は変えない。
 //! - 出力先の NULL は E_INVALIDARG で、最後のエラーは変えない。
@@ -53,12 +53,16 @@ pub(in crate::win) enum Class {
     DirectSound8,
     /// CLSID_WebBrowser (ProgID Shell.Explorer) {8856F961-340A-11D0-A96B-00C04FD705A2}。
     WebBrowser,
+    /// CLSID_FilterGraph {E436EBB3-524F-11CE-9F53-0020AF0BA770}。
+    FilterGraph,
 }
 
 /// CLSID_DirectSound の 16 バイト (Data1・Data2・Data3 は小さい桁から)。
 const CLSID_DIRECT_SOUND: [u8; 16] = [0x46, 0xD9, 0xD4, 0x47, 0xE8, 0x62, 0xCF, 0x11, 0x93, 0xBC, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00];
 /// CLSID_DirectSound8 の 16 バイト。
 const CLSID_DIRECT_SOUND8: [u8; 16] = [0x3F, 0xCC, 0x01, 0x39, 0xB5, 0x84, 0xA4, 0x4F, 0xBA, 0x35, 0xAA, 0x81, 0x72, 0xB8, 0xA0, 0x9B];
+/// CLSID_FilterGraph の 16 バイト。
+const CLSID_FILTER_GRAPH: [u8; 16] = [0xB3, 0xEB, 0x36, 0xE4, 0x4F, 0x52, 0xCE, 0x11, 0x9F, 0x53, 0x00, 0x20, 0xAF, 0x0B, 0xA7, 0x70];
 
 impl Class {
     /// CLSID のクラス。
@@ -74,7 +78,30 @@ impl Class {
             CLSID_DIRECT_SOUND => Some(Class::DirectSound),
             CLSID_DIRECT_SOUND8 => Some(Class::DirectSound8),
             CLSID_WEB_BROWSER => Some(Class::WebBrowser),
+            CLSID_FILTER_GRAPH => Some(Class::FilterGraph),
             _ => None,
+        }
+    }
+
+    /// 作り手を呼んだ後の最後のエラー。
+    ///
+    /// # 契約
+    /// - 後: DirectSound と WebBrowser は、クラスを探す途中の名残の ERROR_SXS_KEY_NOT_FOUND。フィルタグラフは 0 @test(sake::guests comdsound::the_default_host_matches_windows) @test(sake::guests comgraph::the_default_host_matches_windows) @kani(ole32_class_rules)
+    const fn error_after(self) -> WinError {
+        match self {
+            Class::DirectSound | Class::DirectSound8 | Class::WebBrowser => WinError::SXS_KEY_NOT_FOUND,
+            Class::FilterGraph => WinError::SUCCESS,
+        }
+    }
+
+    /// 進程内のサーバの集約を断るクラスか。
+    ///
+    /// # 契約
+    /// - 後: DirectSound は真。フィルタグラフと WebBrowser は集約の答えを測っていないので偽 @test(sake::guests comdsound::the_default_host_matches_windows) @kani(ole32_class_rules)
+    const fn refuses_aggregation(self) -> bool {
+        match self {
+            Class::DirectSound | Class::DirectSound8 => true,
+            Class::FilterGraph | Class::WebBrowser => false,
         }
     }
 }
@@ -194,7 +221,7 @@ fn read_guid(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, addr: u32) -> Resu
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, u32, u32) -> Result<Reply, End>)]
 fn web_browser(ctx: &mut Ctx<'_, '_, Ole32>, iid: u32, out: u32) -> Result<Reply, End> {
     com_out(ctx.process(), ctx.env(), "CoCreateInstance", out, &[0; 4])?;
-    ctx.set_last_error(WinError::SXS_KEY_NOT_FOUND)?;
+    ctx.set_last_error(Class::WebBrowser.error_after())?;
     let target = super::needs::web_browser_maker(ctx)?;
     Ok(Reply::Call(Callback { target, args: vec![Arg::Value(iid), Arg::Value(out)], then: Then::Result }))
 }
@@ -217,7 +244,13 @@ fn co_create_instance(ctx: &mut Ctx<'_, '_, Ole32>, (clsid, outer, context, iid,
         Some(Refusal::NullOut) => return Ok(Reply::Return(Refusal::NullOut.answer())),
         Some(Refusal::NotInitialized) => (Refusal::NotInitialized.answer(), 0, first.then_some(WinError::SUCCESS)),
         Some(Refusal::NotRegistered(error)) => (REGDB_E_CLASSNOTREG, 0, Some(error)),
-        Some(Refusal::NoAggregation) => (CLASS_E_NOAGGREGATION, 0, Some(WinError::SXS_KEY_NOT_FOUND)),
+        Some(Refusal::NoAggregation) => {
+            let class = Class::of(&read_guid(ctx, API, clsid)?).ok_or(unsupported(API, Ole32Case::UnknownClass))?;
+            if !class.refuses_aggregation() {
+                return Err(unsupported(API, Ole32Case::UnmeasuredActivation));
+            }
+            (CLASS_E_NOAGGREGATION, 0, Some(WinError::SXS_KEY_NOT_FOUND))
+        }
         None => {
             let class = Class::of(&read_guid(ctx, API, clsid)?).ok_or(unsupported(API, Ole32Case::UnknownClass))?;
             let wanted = read_guid(ctx, API, iid)?;
@@ -225,9 +258,10 @@ fn co_create_instance(ctx: &mut Ctx<'_, '_, Ole32>, (clsid, outer, context, iid,
                 Class::DirectSound => super::needs::make_sound_device(ctx, false, wanted)?,
                 Class::DirectSound8 => super::needs::make_sound_device(ctx, true, wanted)?,
                 Class::WebBrowser => return web_browser(ctx, iid, out),
+                Class::FilterGraph => super::needs::make_filter_graph(ctx, API, wanted)?,
             };
             ctx.dll_mut().co_init.loaded_server();
-            (made.map_or(E_NOINTERFACE, |_| S_OK), made.unwrap_or(0), Some(WinError::SXS_KEY_NOT_FOUND))
+            (made.map_or(E_NOINTERFACE, |_| S_OK), made.unwrap_or(0), Some(class.error_after()))
         }
     };
     com_out(ctx.process(), ctx.env(), API, out, &object.to_le_bytes())?;

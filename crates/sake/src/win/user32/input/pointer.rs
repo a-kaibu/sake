@@ -1,73 +1,162 @@
-//! カーソルの位置と囲いの API (SetCursorPos・GetCursorPos・ClipCursor)。
+//! マウスの動きの合計と押しているボタン: DirectInput の装置が読む、ウィンドウにもフォーカスにも依らないマウスの状態。
+//!
+//! 動きは合計で覚えるので、装置は最後に読んだときの合計を持つだけで、読んでからの動きを差で作れる (走査コードの
+//! [`super::scans::Scans`] と同じ作り)。SetCursorPos はカーソルだけを動かし、ここには載らない (guest/dinput5.golden の cursor_pos)。
 
-use super::Point;
-use crate::end::End;
-use crate::win::api::{TRUE, unsupported};
-use crate::win::cases::User32Case;
-use crate::win::ctx::Ctx;
-use crate::win::user32::User;
-use crate::win::Reply;
+use super::{Point, SCREEN};
+use crate::host::Button;
 
-/// # 契約
-/// - 拒む: アプリのウィンドウの上で位置の変わらない呼び出しなら `End`
-/// - 後: 位置が同じで下にウィンドウが無ければ何もしない。他はカーソルを動かして WM_MOUSEMOVE を積み、TRUE を返す
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — カーソルを動かす途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::user32) fn set_cursor_pos(ctx: &mut Ctx<'_, '_, User>, (x, y): (u32, u32)) -> Result<Reply, End> {
-    let (x, y) = (x.cast_signed(), y.cast_signed());
-    if ctx.dll().desktop.cursor == (Point { x, y }) {
-        // 下にこのアプリのウィンドウが無ければ、WM_MOUSEMOVE を作るかに関わらず何も届かない。
-        if ctx.dll().window_at(Point { x, y }).is_none() {
-            return Ok(Reply::Return(TRUE));
-        }
-        return Err(unsupported("SetCursorPos", User32Case::SetCursorPosSameSpot));
+/// 動きの合計 (32 ビットで回る)。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Travel {
+    /// 右への動き。
+    pub x: i32,
+    /// 下への動き。
+    pub y: i32,
+    /// ホイールの前への回転 (一刻みが 120)。
+    pub wheel: i32,
+}
+
+impl Travel {
+    /// `before` からこの合計までの動き。
+    ///
+    /// # 契約
+    /// - 後: 軸ごとの差 (32 ビットで回る) @kani(user_pointer_travel)
+    #[must_use]
+    pub const fn since(self, before: Travel) -> Travel {
+        Travel { x: self.x.wrapping_sub(before.x), y: self.y.wrapping_sub(before.y), wheel: self.wheel.wrapping_sub(before.wheel) }
     }
-    let (user, _, env) = ctx.parts();
-    super::move_cursor(user, env, x, y)?;
-    Ok(Reply::Return(TRUE))
+
+    /// この合計に `more` を足したもの。
+    ///
+    /// # 契約
+    /// - 後: 軸ごとの和 (32 ビットで回る) @kani(user_pointer_travel)
+    #[must_use]
+    pub const fn and(self, more: Travel) -> Travel {
+        Travel { x: self.x.wrapping_add(more.x), y: self.y.wrapping_add(more.y), wheel: self.wheel.wrapping_add(more.wheel) }
+    }
 }
 
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: カーソルの位置を POINT に書いて TRUE。書けなければ access violation
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-pub(in crate::win::user32) fn get_cursor_pos(ctx: &mut Ctx<'_, '_, User>, (point,): (u32,)) -> Result<Reply, End> {
-    let cursor = ctx.dll().desktop.cursor;
-    crate::win::user32::frame::write_point(ctx, point, [cursor.x, cursor.y])
-}
+/// SPI_GETMOUSE の既定の一つ目の境目: 越えた動きをポインタの加速が倍にする。
+const DOUBLED_ABOVE: u32 = 6;
 
-/// カーソルの囲いを解く ClipCursor (NULL) の答え。
+/// dinput.dll の装置が読む、`moved` 画素の動き (加速が倍にした動きを元に戻す)。
 ///
 /// # 契約
-/// - 拒む: 矩形があれば `None`
-/// - 後: TRUE @kani(user_clip_release)
+/// - 拒む: 無し
+/// - 後: 大きさが 6 までの動きはそのまま、越えれば半分 (0 へ切り捨てる) @test(sake::guests dinput5::the_default_host_matches_windows) @kani(user_pointer_unaccelerated)
 ///
-/// 篩型で絞らない: 番地はどの値でも (分けるだけ)
-#[flux_rs::spec(fn(u32) -> Option<u32>)]
-const fn unclipped(rect: u32) -> Option<u32> {
-    if rect == 0 { Some(TRUE) } else { None }
+/// 篩型で絞らない: 動きはどの値でも (比べて割るだけ)
+#[flux_rs::spec(fn(i32) -> i32)]
+#[must_use]
+pub const fn unaccelerated(moved: i32) -> i32 {
+    if moved.unsigned_abs() > DOUBLED_ABOVE { moved / 2 } else { moved }
 }
 
-/// ClipCursor: カーソルの動ける範囲。範囲を狭める長方形は受けないので、いつも画面の全体。
+/// マウスの動きの合計と、左・右・中のボタンを押しているか。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Pointer {
+    travel: Travel,
+    /// ホストのポインタの最後の位置 (ホストは位置だけを知らせるので、差が動きになる)。
+    at: Point,
+    buttons: [bool; 3],
+}
+
+impl Default for Pointer {
+    fn default() -> Pointer {
+        Pointer { travel: Travel::default(), at: Point { x: SCREEN.x / 2, y: SCREEN.y / 2 }, buttons: [false; 3] }
+    }
+}
+
+/// DIMOUSESTATE の中のボタンの番号。
 ///
 /// # 契約
-/// - 拒む: NULL でない長方形なら `Unsupported`
-/// - 後: NULL は範囲を画面の全体にして TRUE。最後のエラーは変えない @test(sake::guests dxutwin::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-pub(in crate::win::user32) fn clip_cursor(_: &mut Ctx<'_, '_, User>, (rect,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(unclipped(rect).ok_or(unsupported("ClipCursor", User32Case::ClipCursorRect))?))
+/// - 後: 左は 0、右は 1、中は 2 @kani(user_pointer_buttons)
+#[flux_rs::spec(fn(Button) -> usize{v: v < 3})]
+#[must_use]
+pub const fn slot(button: Button) -> usize {
+    match button {
+        Button::Left => 0,
+        Button::Right => 1,
+        Button::Middle => 2,
+    }
 }
 
-#[cfg(kani)]
-mod proofs;
+impl Pointer {
+    /// 今までの動きの合計。
+    ///
+    /// # 契約
+    /// - 後: 今までの動きの合計 @kani(user_pointer_travel)
+    #[must_use]
+    pub const fn travel(&self) -> Travel {
+        self.travel
+    }
+
+    /// 動きを足す。
+    ///
+    /// # 契約
+    /// - 後: 合計に `more` を足す @kani(user_pointer_travel)
+    /// - 変える: self
+    pub const fn moved(&mut self, more: Travel) {
+        self.travel = self.travel.and(more);
+    }
+
+    /// ホストのポインタが `to` へ動いた。
+    ///
+    /// # 契約
+    /// - 後: 前の位置からの動き ([`Pointer::carried`]) を合計に足し、`to` を覚える @kani(user_pointer_travel)
+    /// - 変える: self
+    pub const fn host_moved(&mut self, to: Point) {
+        let from = self.at;
+        self.at = to;
+        self.carried(from, to);
+    }
+
+    /// ポインタが `from` から `to` へ動いた。
+    ///
+    /// # 契約
+    /// - 後: 軸ごとに、差の [`unaccelerated`] を合計に足す @test(sake::guests dinput5::the_default_host_matches_windows) @kani(user_pointer_travel)
+    /// - 変える: self
+    pub const fn carried(&mut self, from: Point, to: Point) {
+        self.moved(Travel { x: unaccelerated(to.x.wrapping_sub(from.x)), y: unaccelerated(to.y.wrapping_sub(from.y)), wheel: 0 });
+    }
+
+    /// ボタンの出来事を一つ覚える。
+    ///
+    /// # 契約
+    /// - 後: そのボタンを押しているかは `down`。他のボタンは変えない @kani(user_pointer_buttons)
+    /// - 変える: self
+    pub fn press(&mut self, button: Button, down: bool) {
+        if let Some(held) = self.buttons.get_mut(slot(button)) {
+            *held = down;
+        }
+    }
+
+    /// 左・右・中のボタンの状態 (取得の前から押しているものも含む。guest/dinput5.golden の held.state)。
+    ///
+    /// # 契約
+    /// - 後: 押しているボタンが 0x80、他は 0 @test(sake::guests dinput5::the_default_host_matches_windows) @kani(user_pointer_buttons)
+    ///
+    /// 篩型で絞らない: どのボタンの組でも (並べるだけ)
+    #[flux_rs::spec(fn(&Self) -> [u8; 3])]
+    #[must_use]
+    pub fn buttons(&self) -> [u8; 3] {
+        self.buttons.map(|held| if held { 0x80 } else { 0 })
+    }
+}
+
+/// MOUSEEVENTF_ABSOLUTE の 0 から 65535 の座標 `at` の、長さ `extent` の画面の画素 (実機は小数を切り捨てる)。
+///
+/// # 契約
+/// - 拒む: 0 から 65535 でない座標なら `None`
+/// - 後: 画面を 65536 に分けた座標のある画素 @test(sake::guests dinput5::the_default_host_matches_windows) @kani(user_absolute_pixel)
+///
+/// 篩型で絞らない: 座標と長さはどの値でも (座標の範囲を確かめる)
+#[flux_rs::spec(fn(i32, i32) -> Option<i32>)]
+#[must_use]
+pub fn absolute_pixel(at: i32, extent: i32) -> Option<i32> {
+    match at {
+        0..=0xFFFF => i32::try_from(i64::from(at).wrapping_mul(i64::from(extent)) >> 16).ok(),
+        _ => None,
+    }
+}

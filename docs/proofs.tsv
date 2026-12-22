@@ -62,7 +62,7 @@ d3dx_blob_answers	1	任意の番地と長さ
 d3dx_reads_of_a_source	1	全ての印と選び方
 d3dx_register_words	1	全ての登録と印
 d3dx_written_registers	4	任意の登録と印への三つの書き込み
-ddraw_asked_interface	1	16 バイトの全ての IID。オブジェクトの表とゲストの読み書きを除く
+ddraw_asked_interface	17	16 バイトの全ての IID。オブジェクトの表とゲストの読み書きを除く
 ddraw_callback_depth	1	記述の二つの形
 ddraw_clipper_refusals	1	clipper_refusal: 全ての 32 ビットの旗・出力先・集約。クリッパの作成とゲストへの書き込みを除く
 ddraw_distances_cover_every_coordinate	1	distance: 全ての 32 ビットの座標の組。画素の読み書きを除く
@@ -83,8 +83,11 @@ dinput_device_guids	17	GUID の全ての 16 バイト
 dinput_device_steps	5	装置の任意の四つの操作と任意の前面・版・数・大きさ
 dinput_enumeration	1	任意の 32 ビットの種類と旗
 dinput_keyboard_format	1	頭の六つの語・番号・オブジェクトの三つの語の全ての値
-dinput_version	1	任意の 32 ビットの版
-dinput_wanted_faces	17	GUID の全ての 16 バイトと二つの種類
+dinput_last_errors	1	二つの DLL・取得の前の様子・前面に結び付くかの全ての組と、任意の 32 ビットの答え
+dinput_mouse_format	17	頭の六つの語・番号・GUID (無いものも)・オブジェクトの三つの語の全ての値
+dinput_mouse_state	4	三つの軸の動きと三つのボタンのバイトの全ての値
+dinput_version	1	二つの世代と任意の 32 ビットの版
+dinput_wanted_faces	17	GUID の全ての 16 バイトと四つの種類
 directory_name_answer	1	directory_answer の全 u32 の名前の長さと大きさ。終端まで入るときだけ書き、返す値は長さか終端込みの要る大きさ。
 directory_security_fields	1	descriptor_field・plain_descriptor: 全ての u32 の番地と 4 バイト
 division_brackets_the_quotient	1	床と天井への除算 (win/division.rs)。0 でない全ての i8 の除数と全ての i8 の値 (最小値 ÷ -1 を除く)。i32・i64・i128 は同じマクロの本体 (試験 floor_and_ceil_bracket_the_quotient が確かめる)
@@ -127,7 +130,7 @@ folders_delete_file_errors	1	記憶域の失敗
 folders_wide_errors	1	全てのエラーの値と記憶域の失敗
 fpu_words_round_trip	9	全ての制御語・状態語・タグ語、積む値は全ての 80 ビットの値 (積む前の中身は FNINIT の 0)
 full_name_fresh_errors	10	full_name_fresh: version・usp10・user32 と 7 バイトまでの任意の名前
-gdi_blended_pixel	1	全ての道の値とアルファと定数、二つの混ぜ方。位置の計算とゲストの読み書きを除く
+gdi_blended_pixel	5	全ての道の値とアルファと定数、二つの混ぜ方。位置の計算とゲストの読み書きを除く
 gdi_bytecode_ops	1	任意の命令のバイト。積む命令の数と語の別が番号の通りで、他の命令は積まないこと。命令の実行を除く
 gdi_bytecode_scaled	3	任意の 16 ビットの値と 255 画素までの大きさと、割る数 256・65536。半分を上へ丸めた最も近い整数で、0 の割る数と溢れは断ること
 gdi_bytecode_values	1	任意の 32 ビットの二つの値。比べる・足す・引く・反対・切り捨て・切り上げが仕様の通り
@@ -144,7 +147,7 @@ gdi_display_driver_name	9	7 バイトの全ての名前
 gdi_display_transitions	1	表示の装置の DC の三つの段階の全て
 gdi_emboldening	1	65535 までの全ての em の画素の数
 gdi_face_ascii	5	任意の 3 字の UTF-16 の族の名前。NUL の前の ASCII の字が 1 バイトずつになり、ASCII でない字があれば拒むこと。メモリのフォントの探索とゲストへの書き込みを除く
-gdi_fitted_count	1	任意の 3 つの累積の幅と 32 ビットの最大の幅。字の幅の測り方を除く
+gdi_fitted_count	5	任意の 3 つの累積の幅と 32 ビットの最大の幅。字の幅の測り方を除く
 gdi_folded_levels	5	0 から 6 の全ての三色の濃さの組
 gdi_font_file_flags	1	u32 の全ての旗と予約
 gdi_font_name_matches	4	2 バイトまでの名前の全組・NULL
@@ -264,6 +267,7 @@ multiplications_never_panic_and_stay_in_width	3	全ての幅、全ての 32 ビ�
 null_names_become_separators	1	named: 全ての u32 の旗と名前の番地
 object_name_namespaces	16	dropped_prefix の長さ 0..9 の全ての UTF-16 の単位の列。Local\\ を外し Global\\ を残す鍵と他のバックスラッシュの拒否。
 ole32_activation	1	初期化の有無・出力先の NULL・全ての文脈・集約
+ole32_class_rules	5	表のクラスの全て
 ole32_malloc_answers	1	全ての番地とブロックかどうか
 ole32_malloc_gate	1	全ての番地と IMalloc の有無、全ての文脈
 ole32_stream_request	1	全ての HGLOBAL と fDeleteOnRelease と、全ての参照の数
@@ -318,6 +322,7 @@ profile_fit_rules	8	三バイトの ASCII の文字列と大きさ 0 から 6
 profile_int_rules	6	三桁の数字・符号・英字・16 進の一桁
 profile_names_match_ascii_case	4	二文字の ASCII の名前の全ての組
 protect_values_round_trip	6	PAGE_* の全ての 32 ビットの値。値と kome の権限の往復、見張りの組
+quartz_wanted	17	IID の全ての 16 バイト
 read_only_refuses_removal	1	任意の 32 ビットの属性の値と全ての変更の種類
 registry_name_segments	1	読み方と空かの全ての組
 registry_open_answers	1	u32 の全てのハンドルと全ての値の数
@@ -374,6 +379,7 @@ unsigned_division_is_exact_in_8_bits	1	8 ビットの全ての被除数と除数
 unwaitable_handles_fail_apart	1	待てないハンドルの全ての種類
 user32_shown	2	user32 visible create shown
 user32_shutdown_reason	2	終了を止める理由の有無と操作の全組
+user_absolute_pixel	1	全ての 32 ビットの座標と画面の長さ
 user_accept_files_style	1	u32 の全ての様式と指定
 user_access_actions	1	任意の 32 ビットの操作の番号と大きさ
 user_across_reveal	1	任意の後ろの窓・旗・様式・メニューの有無・見え方・他のアプリが前面か
@@ -473,6 +479,9 @@ user_page_lifetime	3	任意の二つの番号で、開く前・開いた間・�
 user_page_place	1	任意のクライアントの長方形
 user_paint_erase_left	1	WM_PAINT の手続きの後の見え方・消去・更新の領域の全ての組
 user_pointed_cursor	1	任意のクラスのカーソル・当たった場所
+user_pointer_buttons	4	任意の二つのボタンの出来事
+user_pointer_travel	1	ホストの任意の二つの位置と任意の相対の動き
+user_pointer_unaccelerated	1	i32 の全ての動き
 user_popup_default_placement	5	全ての位置と大きさの 4 語
 user_popup_frame	1	u32 の全ての様式
 user_posting	1	任意の番号・wParam・lParam・宛先と二つの設定

@@ -83,7 +83,7 @@ mod title_icons;
 pub(in crate::win) mod page;
 pub use self::timers::Timer;
 mod uncover;
-pub use self::class::class_key;
+pub use self::class::{ClassEncoding, class_key};
 pub use self::message::{Filter, Message, Target, TickCount};
 
 use std::collections::BTreeMap;
@@ -111,15 +111,6 @@ pub struct Hwnd(pub u32);
 
 /// 画面の座標の点。
 pub type Point = crate::win::geom::Point<i32>;
-
-/// クラスを登録した手続きの文字種。呼び出す側の API の文字種とは限らない。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ClassEncoding {
-    /// WNDCLASSA。
-    Ansi,
-    /// WNDCLASSEXW。
-    Wide,
-}
 
 /// ウィンドウクラス。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -159,7 +150,7 @@ pub struct Class {
 
 pub use self::family::{Family, Role};
 pub use self::destroy::Life;
-
+pub use self::input::pointer::Travel;
 
 /// 長方形 (left, top, right, bottom)。
 pub type Rect = crate::win::geom::Rect<i32>;

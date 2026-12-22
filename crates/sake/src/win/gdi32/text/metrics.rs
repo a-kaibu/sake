@@ -434,6 +434,12 @@ pub(in crate::win::gdi32) fn fitted(widths: &[i64], most: u32) -> u32 {
     if most.cast_signed() < 0 {
         return 0;
     }
-    let count = widths.iter().position(|width| *width > i64::from(most)).unwrap_or(widths.len());
-    u32::try_from(count).unwrap_or(u32::MAX)
+    let mut count = 0u32;
+    for width in widths {
+        if *width > i64::from(most) {
+            break;
+        }
+        count = count.saturating_add(1);
+    }
+    count
 }

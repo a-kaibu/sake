@@ -17,29 +17,32 @@ static const GUID IID_DD7 = {0x15e65ec0, 0x3b9c, 0x11d2, {0xb9, 0x2f, 0x00, 0x60
 static const GUID IID_DD4 = {0x9c59509a, 0x39bd, 0x11d1, {0x8c, 0x4a, 0x00, 0xc0, 0x4f, 0xd9, 0x30, 0xc5}};
 static const GUID IID_DD2 = {0xb3a6f3e0, 0x2b43, 0x11cf, {0xa2, 0xde, 0x00, 0xaa, 0x00, 0xb9, 0x33, 0x56}};
 static const GUID IID_DD1 = {0x6c14db80, 0xa733, 0x11ce, {0xa5, 0x21, 0x00, 0x20, 0xaf, 0x0b, 0xe5, 0x60}};
-static DWORD top;
+static DWORD top __attribute__((used));
 static DWORD count;
 static DWORD depth;
 static DWORD same;
 
-static HRESULT WINAPI seen(void *desc, void *context) {
-    DWORD here = top - ((DWORD)&desc - 4);
+/* 入口のスタックポインタ。C の引数のアドレスはコンパイラが置き直すことがあるので、入口の最初の命令で取る。 */
+static DWORD here __attribute__((used));
+
+static __attribute__((used)) HRESULT WINAPI seen_at(void *desc, void *context) {
+    DWORD below = top - here;
+    (void)desc;
     (void)context;
-    if (count != 0 && here != depth) {
+    if (count != 0 && below != depth) {
         same = 0;
     }
-    depth = here;
+    depth = below;
     count++;
     return 1;
 }
 
-static HRESULT WINAPI entered(void *self, DWORD flags, void *desc, void *context, void *callback) {
-    top = (DWORD)&self - 4;
-    (void)flags;
-    (void)desc;
-    (void)context;
-    (void)callback;
-    return 0;
+static __attribute__((naked)) HRESULT WINAPI seen(void *desc, void *context) {
+    __asm__("movl %esp, _here\n\tjmp _seen_at@8");
+}
+
+static __attribute__((naked)) HRESULT WINAPI entered(void *self, DWORD flags, void *desc, void *context, void *callback) {
+    __asm__("movl %esp, _top\n\txorl %eax, %eax\n\tret $20");
 }
 
 static void name(const char *what, DWORD version, DWORD flags) {
