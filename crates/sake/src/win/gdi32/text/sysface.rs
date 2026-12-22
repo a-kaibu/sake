@@ -6,8 +6,10 @@
 
 use super::bytecode::{Machine, Ppem, Program};
 use super::cleartype::{Dropout, Point};
+use super::design::long_metric;
 use super::strike::Strikes;
 use super::ttf::{OutlinePoint, Reader, Tables, character_map, glyph_offset, instructions, outline, tables_at};
+use std::ops::RangeInclusive;
 use std::rc::Rc;
 
 /// OS/2 の PANOSE の初めの二つ。
@@ -237,7 +239,7 @@ impl Face {
     ///
     /// 篩型で絞らない: 大きさはどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, u32) -> Option<u16>)]
-    fn behavior(&self, ppem: u32) -> Option<u16> {
+    pub(in crate::win) fn behavior(&self, ppem: u32) -> Option<u16> {
         self.behaviors.iter().find(|(most, _)| u32::from(*most) >= ppem).map(|(_, behavior)| *behavior)
     }
 
@@ -324,6 +326,8 @@ struct Written<'a> {
 /// 一つのフォントのファイル: 中身と面。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FontFile {
+    /// 機械のフォントなら、ファイルの名前。ゲストが渡した中身なら無い。
+    pub machine: Option<String>,
     /// 面 (TTC の目録の順)。
     pub faces: Vec<Face>,
     /// 埋め込みビットマップの表 (同じ表を指す面は一つを分け合う)。
@@ -370,22 +374,22 @@ fn directories(bytes: &[u8]) -> Option<Vec<usize>> {
     Some(dirs)
 }
 
-/// 名前表の (3, 1) の番号 1 から 4 の綴り。
+/// 名前表の (3, 1) の、番号が `wanted` の範囲の綴り。
 ///
 /// # 契約
 /// - 拒む: レコードか綴りを読めなければ `None`
-/// - 後: 名前表の順の (言語・番号・綴り) @test(the_collection_faces_are_named_in_every_language)
+/// - 後: 名前表の順の、範囲の番号の (言語・番号・綴り) @test(the_collection_faces_are_named_in_every_language)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(Reader) -> Option<Vec<Spelling>>)]
-fn spellings(name: Reader<'_>) -> Option<Vec<Spelling>> {
+#[flux_rs::spec(fn(Reader, RangeInclusive<u16>) -> Option<Vec<Spelling>>)]
+pub(super) fn spellings(name: Reader<'_>, wanted: RangeInclusive<u16>) -> Option<Vec<Spelling>> {
     let count = usize::from(name.u16(2)?);
     let storage = usize::from(name.u16(4)?);
     let mut found = Vec::new();
     for index in 0..count {
         let at = index.checked_mul(12)?.checked_add(6)?;
         let (platform, encoding, id) = (name.u16(at)?, name.u16(at.checked_add(2)?)?, name.u16(at.checked_add(6)?)?);
-        if (platform, encoding) != (3, 1) || !matches!(id, 1..=4) {
+        if (platform, encoding) != (3, 1) || !wanted.contains(&id) {
             continue;
         }
         let language = name.u16(at.checked_add(4)?)?;
@@ -423,10 +427,8 @@ pub(super) fn family_names(name: Reader<'_>) -> Option<Families> {
     let mut every: Vec<Vec<u16>> = Vec::new();
     let mut english = Vec::new();
     let mut japanese = None;
-    for Spelling { language, id, units } in spellings(name)? {
-        if id != 1 {
-            continue;
-        }
+    let read = spellings(name, 1..=1)?;
+    for Spelling { language, id: _, units } in read {
         if language == 0x409 {
             english.clone_from(&units);
         }
@@ -548,7 +550,7 @@ impl FontFile {
             let fixed_pitch = tables.get(*b"post")?.u32(12)? != 0;
             let advances = advances(tables.get(*b"hhea")?, tables.get(*b"hmtx")?)?;
             let outline = outline_units(os2, tables.get(*b"head")?, tables.get(*b"hhea")?, tables.get(*b"post")?)?;
-            let spellings = spellings(tables.get(*b"name")?)?;
+            let spellings = spellings(tables.get(*b"name")?, 1..=4)?;
             let (win_ascent, average_width, weight, char_range) = (os2.u16(74)?, os2.i16(2)?, os2.u16(4)?, char_range(CharRange { first: os2.u16(64)?, last: os2.u16(66)? }, &cmap));
             let behaviors = tables.get(*b"gasp").map_or(Some(Vec::new()), behaviors)?;
             let strikes = tables.get(*b"EBLC").map_or(Some(Vec::new()), strikes)?;
@@ -558,7 +560,7 @@ impl FontFile {
             let left_bearing = tables.get(*b"hhea")?.i16(12)?;
             faces.push(Face { names, left_bearing, english, japanese, cmap, upm, win_line, win_ascent, average_width, box_width, weight, panose, fixed_pitch, char_range, advances, outline, spellings, directory: dir, long_offsets, behaviors, strikes, linear, scan_control, bitmaps: shared_strikes(&tables, &mut bitmaps) });
         }
-        Some(FontFile { faces, strikes: bitmaps, bytes: bytes.into() })
+        Some(FontFile { machine: None, faces, strikes: bitmaps, bytes: bytes.into() })
     }
 
     /// 面 `face` が、字の並びで形か幅を替えるか。
@@ -643,15 +645,9 @@ impl FontFile {
     #[flux_rs::spec(fn(&Self, &Face, u16, i16) -> Option<[i64; 2]>)]
     fn sides(&self, face: &Face, glyph: u16, left: i16) -> Option<[i64; 2]> {
         let metrics = tables_at(&self.bytes, face.directory)?.get(*b"hmtx")?;
-        let (index, whole) = (usize::from(glyph), face.advances.len());
-        // 送り幅の数より後ろのグリフは、最後の送り幅と、左の余白だけの並び。
-        let bearing = match index.checked_sub(whole) {
-            None => index.checked_mul(4)?.checked_add(2)?,
-            Some(after) => whole.checked_mul(4)?.checked_add(after.checked_mul(2)?)?,
-        };
-        let start = i64::from(left).checked_sub(i64::from(metrics.i16(bearing)?))?;
-        let advance = face.advances.get(index).or(face.advances.last())?;
-        Some([start, start.checked_add(i64::from(*advance))?])
+        let (advance, bearing) = long_metric(metrics, face.advances.len(), usize::from(glyph))?;
+        let start = i64::from(left).checked_sub(i64::from(bearing))?;
+        Some([start, start.checked_add(i64::from(advance))?])
     }
 
     /// 面 `face` のグリフ `glyph` の輪郭 (制御点も)。

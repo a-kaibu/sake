@@ -1,9 +1,13 @@
 """scripts/ci/affected.py の自己試験。小さなリポジトリを作って変え、関わる検査を選び落とさないことを確かめる。"""
 
 from pathlib import Path
+import re
 import subprocess
 import tempfile
+from types import SimpleNamespace
+import tomllib
 import unittest
+from unittest import mock
 
 import affected
 
@@ -254,9 +258,20 @@ class Others(Case):
         self.assertEqual(affected.native_guests(self.change({"guest/user.h": "x"})), ({"alpha"}, set()))
         self.assertEqual(affected.native_guests(self.change({MENU: "x"})), (set(), set()))
         self.assertEqual(affected.native_guests(self.change({"crates/sake-host-native/src/lib.rs": "x"})), (set(), {"alpha", "beta"}))
-        self.assertEqual(affected.native_guests(self.change({"scripts/ci/windows.sh": "x"})), ({"alpha", "beta"}, {"alpha", "beta"}))
+        self.assertEqual(affected.native_guests(self.change({"scripts/ci/windows.sh": "x"})), ({"alpha", "beta"}, set()))
+        self.assertEqual(affected.native_guests(self.change({"scripts/ci/sake-windows.sh": "x"})), (set(), {"alpha", "beta"}))
+        self.assertEqual(affected.native_guests(self.change({"scripts/ci/windows-guests.sh": "x"})), ({"alpha", "beta"}, {"alpha", "beta"}))
+        self.assertEqual(affected.native_guests(self.change({"crates/sake-cli/src/main.rs": "x"})), (set(), set()))
         self.assertEqual(affected.native_guests(self.change({"Cargo.toml": "x = 1"})), (set(), set()))
         self.assertEqual(affected.native_guests(self.change({"rust-toolchain.toml": "x"})), (None, None))
+        with mock.patch.object(affected, "SLOW", frozenset({"alpha"})):
+            # 時間のかかるゲストは標本に入れず、変えたときは動かす。
+            self.assertEqual(affected.native_guests(self.change({"scripts/ci/windows.sh": "slow"})), ({"beta"}, set()))
+            self.assertEqual(affected.native_guests(self.change({"guest/alpha.c": "slow"})), ({"alpha"}, set()))
+
+    def test_every_slow_guest_is_still_listed(self):
+        listed = tomllib.loads((affected.ROOT / affected.GUESTS).read_text(encoding="utf-8"))["guest"]
+        self.assertLessEqual(affected.SLOW, {row["name"] for row in listed})
 
     def test_a_long_list_is_picked_evenly(self):
         self.assertEqual(affected.spread(["a", "b", "c", "d"], 2), {"a", "c"})
@@ -296,27 +311,107 @@ class Others(Case):
         self.assertEqual(flags, [f"-Finclude=glob:{MENU}", "-Finclude-trusted=glob:crates/sake/src/lib.rs", "-Finclude-trusted=glob:crates/sake/tests/**",
                                  "-Finclude-trusted=glob:crates/sake-bench/**", "-Finclude-trusted=glob:crates/sake-cpu/**", "-Finclude-trusted=glob:crates/sake-guestmem/**"])
 
-    def test_flux_checks_the_generated_tables_only_when_their_generator_changed(self):
-        for source, checked in ((MENU, False), ("crates/sake/build.rs", True), ("crates/sake/build/fold.rs", True), ("crates/sake/src/build.rs", False)):
-            with self.subTest(source):
-                change = self.change({source: "x"})
+    def test_flux_checks_only_the_tables_whose_generator_changed(self):
+        script, fold, emit = "crates/sake/build.rs", "crates/sake/build/fold.rs", "crates/sake/build/emit.rs"
+        source = """#[path = "build/fold.rs"]
+mod fold;
+
+fn emit(out: &Path, name: &str) {
+    write(out.join(name));
+}
+
+fn sorted(out: &Path) {
+    let table = sort();
+    write(out.join("sort_table.rs"), &table);
+    write(out.join("rank_table.rs"), rank());
+}
+
+fn main() {
+    let table = fold::generate();
+    write(out.join("fold_table.rs"), &table);
+    emit(&out, "menu_table.rs");
+    sorted(&out);
+    files.push("build.rs");
+}
+"""
+        before = {script: source, fold: "use crate::emit::Lines;\n", emit: "x\n", "crates/sake-cpu/build.rs": 'fn main() {\n    write(out.join("list.rs"));\n}\n', MENU: SOURCE}
+        self.commit(before)
+        for files, tables in (
+                ({MENU: "x"}, set()), ({"crates/sake/src/build.rs": "x"}, set()),
+                ({fold: "y\n"}, {"fold_table.rs"}), ({"crates/sake/build/fold/wide.rs": "y\n"}, {"fold_table.rs"}),
+                # fold が使うモジュール。
+                ({emit: "y\n"}, {"fold_table.rs"}),
+                ({script: source.replace("sort()", "sort(1)")}, {"sort_table.rs"}), ({script: source.replace("rank()", "rank(1)")}, {"rank_table.rs"}),
+                ({script: source.replace("fold::generate()", "fold::generate(1)")}, {"fold_table.rs"}),
+                ({script: source.replace("sorted(&out)", "sorted(&out, 1)")}, {"sort_table.rs", "rank_table.rs"}),
+                # 全ての表の書き方を持つ関数は、呼ぶ行の表。
+                ({script: source.replace("out.join(name)", "out.join(&name)")}, {"menu_table.rs"}),
+                ({script: source.replace("mod fold;", "pub mod fold;")}, set()),
+                ({"crates/sake-cpu/build.rs": 'fn main() {\n    write(out.join("list.rs"), 1);\n}\n'}, {"list.rs"})):
+            with self.subTest(files):
+                change = self.change(files)
+                self.assertEqual(affected.generated(change), tables)
                 flags = affected.flux_flags(change, affected.flux_files(change))
-                self.assertEqual("-Finclude=glob:target/**" in flags, checked)
-                self.assertNotIn("-Finclude-trusted=glob:target/**", flags)
+                self.assertEqual({flag for flag in flags if "target/" in flag}, {f"-Finclude=glob:target/**/{name}" for name in tables})
+            self.commit({path: before.get(path) for path in files})
+
+    def test_flux_shared_generator_value_selects_each_output(self):
+        script = "crates/sake/build.rs"
+        source = ('fn main() {\n    let shared = parse(1);\n'
+                  '    write(out.join("first_table.rs"), &shared);\n'
+                  '    write(out.join("second_table.rs"), &shared);\n}\n')
+        self.commit({script: source})
+        change = self.change({script: source.replace("parse(1)", "parse(2)")})
+        self.assertEqual(affected.generated(change), {"first_table.rs", "second_table.rs"})
+
+    def test_flux_follows_dependencies_in_each_nested_module(self):
+        script = "crates/sake/build.rs"
+        emit = "crates/sake/build/emit.rs"
+        self.commit({script: 'fn main() {\n    let shared = fold::generate();\n'
+                             '    write(out.join("first_table.rs"), &shared);\n}\n',
+                     "crates/sake/build/fold/a.rs": "fn make() { emit::write(); }\n",
+                     "crates/sake/build/fold/z.rs": "fn other() {}\n",
+                     emit: "fn write() {}\n"})
+        self.assertEqual(affected.generated(self.change({emit: "fn write() { update(); }\n"})), {"first_table.rs"})
+
+    def test_flux_always_gets_a_set_of_sources(self):
+        # -Finclude が一つも無いと、Flux は全てを検査する。
+        change = self.change({"README.md": "x"})
+        self.assertEqual([flag for flag in affected.flux_flags(change, affected.flux_files(change)) if flag.startswith("-Finclude=")], ["-Finclude=glob:target/none"])
+
+    def test_every_generated_table_of_the_repository_has_a_generator(self):
+        root = affected.ROOT
+        script = "crates/sake/build.rs"
+        used = {name for path in (root / "crates/sake/src").glob("**/*.rs") for name in re.findall(r'"OUT_DIR"\), "/(\w+\.rs)"', path.read_text(encoding="utf-8"))}
+        change = SimpleNamespace(root=root, files=[script], hunks={script: [(0, 0, 1, len((root / script).read_text(encoding="utf-8").splitlines()))]}, new=lambda path: (root / path).read_text(encoding="utf-8"))
+        self.assertEqual(affected.generated(change), used)
+        modules = {path.relative_to(root).as_posix() for path in (root / "crates/sake/build").glob("*.rs")}
+        for path in modules:
+            with self.subTest(path):
+                self.assertTrue(affected.generated(SimpleNamespace(root=root, files=[path], hunks={}, new=change.new)))
 
     def test_every_job_has_an_answer(self):
         names = set(affected.jobs(None, None, None))
-        for files, wanted in (({"README.md": "x"}, set()), ({MENU: "x"}, {"test", "kani", "flux"}),
-                              ({"crates/sake-cpu/src/lib.rs": "x"}, {"oracle", "kani", "flux"}),
+        for files, wanted in (({"README.md": "x"}, set()), ({MENU: "x"}, {"test", "kani", "flux", "wasm"}),
+                              ({"crates/sake-cpu/src/lib.rs": "x"}, {"oracle", "kani", "flux", "wasm"}),
+                              ({"crates/sake-new/build.rs": "x"}, {"flux", "wasm"}), ({"crates/sake-lint/src/new.rs": "x"}, set()), ({"crates/sake/tests/menu.rs": "x"}, {"test"}), ({"rust-toolchain.toml": "x"}, {"test", "windows", "sake-windows", "oracle", "kani", "flux", "wasm"}),
                               ({"docs/trial-bench/a.tsv": "x", "docs/api-evidence.toml": "y"}, set()), ({"scripts/ci/trial_bench.py": "x"}, {"trials"}), ({"docs/trials.tsv": "x"}, {"trials", "cross", "stages"}), ({"docs/trial-scenes/a/plan.txt": "x"}, {"trials", "stages"}), ({"docs/trial-stages.tsv": "x"}, {"trials", "stages"}), ({"docs/bench.json": "x"}, {"bench"}),
                               ({"crates/sake-linux/tests/arm64.rs": "x"}, {"arm64"}), ({"guest/linux/cat.c": "x"}, {"arm64"}),
-                              ({"guest/alpha.c": "x"}, {"test", "windows"})):
+                              ({"guest/alpha.c": "x"}, {"test", "windows"}), ({"crates/sake-host-native/src/lib.rs": "x"}, {"sake-windows", "flux"})):
             with self.subTest(files):
                 change = self.change(files)
                 table = {"sake a": {DRAW}, "sake b": {"crates/sake-cpu/src/lib.rs|step"}}
                 found = affected.jobs(change, affected.select_tests(change, TABLE), affected.select_proofs(change, table, list(table)))
                 self.assertEqual(set(found), names)
                 self.assertEqual({name for name, on in found.items() if on}, wanted)
+
+    def test_wasm_build_includes_linux_personality(self):
+        for path in ("crates/sake-linux/src/lib.rs", "crates/sake-linux/Cargo.toml"):
+            with self.subTest(path):
+                change = self.change({path: "x"})
+                found = affected.jobs(change, set(), set())
+                self.assertTrue(found["wasm"])
+                self.assertTrue(found["arm64"])
 
     def test_a_job_whose_steps_or_scripts_changed_runs(self):
         steps = "jobs:\n  bench:\n    steps:\n      - run: scripts/ci/apt.sh valgrind\n\n  flux:\n    steps:\n      - run: scripts/ci/flux.sh\n"

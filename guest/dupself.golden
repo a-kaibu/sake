@@ -1,0 +1,39 @@
+dupself: start
+copy.thread result=0x00000001 error=0x000004d2 new flags=0x00000000
+self.wait=0x00000102
+self.close=0x00000001
+copy.thread.all result=0x00000001 error=0x000004d2 new flags=0x00000001
+self.wait=0x00000102
+copy.process result=0x00000001 error=0x000004d2 new flags=0x00000000
+process.wait=0x00000102
+copy.event result=0x00000001 error=0x000004d2 new flags=0x00000001
+event.before=0x00000102
+event.after=0x00000000
+twin.alive=0x00000000
+copy.event.close result=0x00000001 error=0x000004d2 same flags=0x00000000
+closed.wait=0x00000102
+closed.error=0x000004d2
+moved.wait=0x00000102
+copy.semaphore result=0x00000001 error=0x000004d2 new flags=0x00000000
+semaphore.previous=0x00000002
+copy.mutex result=0x00000001 error=0x000004d2 new flags=0x00000000
+mutex.wait=0x00000000
+copy.file result=0x00000001 error=0x000004d2 new flags=0x00000001
+file.bytes=ab
+file.after_close=cb
+copy.worker result=0x00000001 error=0x000004d2 new flags=0x00000000
+worker.running=0x00000102
+worker.code=0x00000103
+worker.wait=0x00000000
+worker.code=0x0000004d
+copy.null result=0x00000000 error=0x00000006 zero
+copy.closed result=0x00000000 error=0x00000006 zero
+bad.process=0x00000000
+bad.process.error=0x00000006
+no.target=0x00000001
+no.target.error=0x000004d2
+event.still=0x00000102
+close_only=0x00000001
+close_only.error=0x000004d2
+close_only.wait=0xffffffff
+dupself: exit

@@ -186,7 +186,7 @@ pub fn dependencies(repo: &Repo, report: &mut Report) {
         }
         let sections: Vec<&str> = ["dependencies", "build-dependencies"].into_iter().chain(targets).collect();
         for section in sections {
-            for (line, dep) in crate::rules::entries(text, section) {
+            for (line, dep) in crate::manifest::entries(text, section) {
                 let optional = component.optional.contains(&dep) && text.lines().nth(line.saturating_sub(1)).is_some_and(|entry| entry.contains("optional = true"));
                 if !component.dependencies.contains(&dep) && !optional {
                     report.add(path, line, format!("[{section}] の `{dep}`: architecture.toml が許す依存は {:?} だけ", component.dependencies));

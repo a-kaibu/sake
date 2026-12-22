@@ -6,7 +6,9 @@
 pub mod exports;
 pub mod linux;
 pub mod mac;
+pub mod ne;
 pub mod synth;
+pub mod x64;
 mod fonts;
 
 pub use self::fonts::{MACHINE_FONTS, machine_font, machine_fonts};
@@ -37,6 +39,26 @@ pub const JAPANESE_GOLDENS: &[(&str, JapaneseGolden)] = &[
     ("charupper", JapaneseGolden(include_bytes!("../../../guest/charupper.ja-golden"))),
     ("cursorinfo", JapaneseGolden(include_bytes!("../../../guest/cursorinfo.ja-golden"))),
     ("ddenuma", JapaneseGolden(include_bytes!("../../../guest/ddenuma.ja-golden"))),
+    ("dwcollect", JapaneseGolden(include_bytes!("../../../guest/dwcollect.ja-golden"))),
+    ("dwedge", JapaneseGolden(include_bytes!("../../../guest/dwedge.ja-golden"))),
+    ("dwface", JapaneseGolden(include_bytes!("../../../guest/dwface.ja-golden"))),
+    ("dwfirstface", JapaneseGolden(include_bytes!("../../../guest/dwfirstface.ja-golden"))),
+    ("dwfirstfile", JapaneseGolden(include_bytes!("../../../guest/dwfirstfile.ja-golden"))),
+    ("dwfirstoutline", JapaneseGolden(include_bytes!("../../../guest/dwfirstoutline.ja-golden"))),
+    ("dwfirstpick", JapaneseGolden(include_bytes!("../../../guest/dwfirstpick.ja-golden"))),
+    ("dwfirsttable", JapaneseGolden(include_bytes!("../../../guest/dwfirsttable.ja-golden"))),
+    ("dwfont", JapaneseGolden(include_bytes!("../../../guest/dwfont.ja-golden"))),
+    ("dwfonts", JapaneseGolden(include_bytes!("../../../guest/dwfonts.ja-golden"))),
+    ("dwfresh", JapaneseGolden(include_bytes!("../../../guest/dwfresh.ja-golden"))),
+    ("dwhold", JapaneseGolden(include_bytes!("../../../guest/dwhold.ja-golden"))),
+    ("dwkey", JapaneseGolden(include_bytes!("../../../guest/dwkey.ja-golden"))),
+    ("dwmatch", JapaneseGolden(include_bytes!("../../../guest/dwmatch.ja-golden"))),
+    ("dwobj", JapaneseGolden(include_bytes!("../../../guest/dwobj.ja-golden"))),
+    ("dwoutline", JapaneseGolden(include_bytes!("../../../guest/dwoutline.ja-golden"))),
+    ("dwpick", JapaneseGolden(include_bytes!("../../../guest/dwpick.ja-golden"))),
+    ("dwtypo", JapaneseGolden(include_bytes!("../../../guest/dwtypo.ja-golden"))),
+    ("dwtypofresh", JapaneseGolden(include_bytes!("../../../guest/dwtypofresh.ja-golden"))),
+    ("dwtypomatch", JapaneseGolden(include_bytes!("../../../guest/dwtypomatch.ja-golden"))),
     ("dxfont", JapaneseGolden(include_bytes!("../../../guest/dxfont.ja-golden"))),
     ("enumfonts", JapaneseGolden(include_bytes!("../../../guest/enumfonts.ja-golden"))),
     ("exename", JapaneseGolden(include_bytes!("../../../guest/exename.ja-golden"))),
@@ -67,6 +89,9 @@ pub const JAPANESE_GOLDENS: &[(&str, JapaneseGolden)] = &[
     ("oemchar", JapaneseGolden(include_bytes!("../../../guest/oemchar.ja-golden"))),
     ("outlinetm", JapaneseGolden(include_bytes!("../../../guest/outlinetm.ja-golden"))),
     ("pathgrid", JapaneseGolden(include_bytes!("../../../guest/pathgrid.ja-golden"))),
+    ("pathjoin", JapaneseGolden(include_bytes!("../../../guest/pathjoin.ja-golden"))),
+    ("pathpfx", JapaneseGolden(include_bytes!("../../../guest/pathpfx.ja-golden"))),
+    ("pathwarm", JapaneseGolden(include_bytes!("../../../guest/pathwarm.ja-golden"))),
     ("printfset", JapaneseGolden(include_bytes!("../../../guest/printfset.ja-golden"))),
     ("shlmisc", JapaneseGolden(include_bytes!("../../../guest/shlmisc.ja-golden"))),
     ("sortkeyja", JapaneseGolden(include_bytes!("../../../guest/sortkeyja.ja-golden"))),
@@ -121,94 +146,16 @@ pub struct Guest {
     pub sake: bool,
 }
 
-/// user32 の名前 (ゲストが link しても LoadLibrary で読んでも、実行ファイルにこの名前が入る)。
-const USER32: &[u8] = b"user32";
-
-impl Guest {
-    /// 窓か入力を扱えるゲストか。前のゲストの窓と入力は、後のゲストが前面を取れるかを決める。
-    fn uses_the_desktop(&self) -> bool {
-        self.exe.windows(USER32.len()).any(|bytes| bytes.eq_ignore_ascii_case(USER32))
-    }
-}
-
-/// 一覧で初めて入力を送るゲスト。Windows は、最後の入力を受けたプロセスでなければ前面を取らせない。
-const FIRST_INPUT: &str = "input";
-
-/// 選んだ窓か入力を扱うゲストの前に、何を動かすか。
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Before {
-    /// 初めて入力を送るゲスト ([`FIRST_INPUT`]) だけ。ほとんどのゲストはこれで記録と同じ状態になる。
-    Input,
-    /// 一覧で前にある窓か入力を扱うゲストの全て。記録を測ったときと同じ状態になる。
-    All,
-}
-
-/// `chosen` を確かめるために Windows 実機で動かすゲスト (`guests` の golden のあるもの、一覧の順)。窓か入力を扱うゲストを選べば、
-/// 一覧でその前にある窓か入力を扱うゲストのうち `before` のものも選ぶ。
-#[must_use]
-pub fn native_run<'a>(guests: &'a [Guest], chosen: &[&str], before: Before) -> Vec<&'a Guest> {
-    let compared: Vec<(&Guest, bool, bool)> = guests
-        .iter()
-        .filter(|guest| guest.golden.is_some())
-        .map(|guest| (guest, chosen.contains(&guest.name), guest.uses_the_desktop()))
-        .collect();
-    let last = compared.iter().rposition(|(_, chosen, desktop)| *chosen && *desktop).unwrap_or(0);
-    let prepares = |guest: &Guest| match before {
-        Before::Input => guest.name == FIRST_INPUT,
-        Before::All => true,
-    };
-    let run = compared.iter().enumerate();
-    run.filter_map(|(at, (guest, chosen, desktop))| (*chosen || (*desktop && at < last && prepares(guest))).then_some(*guest)).collect()
-}
-
 include!(concat!(env!("OUT_DIR"), "/guests.rs"));
 
 #[cfg(test)]
 mod tests {
-    use super::{Before, FIRST_INPUT, GUESTS, Guest, native_run};
+    use sake_guestbuild::native::{FIRST_INPUTS, uses_the_desktop};
 
-    const fn guest(name: &'static str, exe: &'static [u8], golden: Option<&'static [u8]>) -> Guest {
-        Guest { name, file: name, exe, golden, stderr: None, exit: 42, codepage: 1252, sake: true }
-    }
-
-    const LIST: [Guest; 6] = [
-        guest("input", b"..USER32.dll..", Some(b"")),
-        guest("files", b"..KERNEL32.dll..", Some(b"")),
-        guest("loaded", b"..user32.dll..", Some(b"")),
-        guest("unmeasured", b"..USER32.dll..", None),
-        guest("shown", b"..USER32.dll..", Some(b"")),
-        guest("after", b"..USER32.dll..", Some(b"")),
-    ];
-
-    fn names(chosen: &[&str], before: Before) -> Vec<&'static str> {
-        native_run(&LIST, chosen, before).iter().map(|guest| guest.name).collect()
-    }
+    use super::GUESTS;
 
     #[test]
-    fn a_window_guest_runs_after_every_earlier_window_guest() {
-        assert_eq!(names(&["shown"], Before::All), ["input", "loaded", "shown"]);
-        assert_eq!(names(&["shown", "files"], Before::All), ["input", "files", "loaded", "shown"]);
-        assert_eq!(names(&["input"], Before::All), ["input"]);
-    }
-
-    #[test]
-    fn a_window_guest_first_runs_after_the_first_input_alone() {
-        assert_eq!(names(&["shown"], Before::Input), ["input", "shown"]);
-        assert_eq!(names(&["loaded", "after"], Before::Input), ["input", "loaded", "after"]);
-        assert_eq!(names(&["input"], Before::Input), ["input"]);
-    }
-
-    #[test]
-    fn the_first_input_is_a_compared_window_guest() {
-        assert_eq!(native_run(&GUESTS, &[FIRST_INPUT], Before::Input).len(), 1);
-        assert!(GUESTS.iter().any(|guest| guest.name == FIRST_INPUT && guest.uses_the_desktop()));
-    }
-
-    #[test]
-    fn a_guest_without_windows_runs_alone() {
-        for before in [Before::Input, Before::All] {
-            assert_eq!(names(&["files"], before), ["files"]);
-            assert_eq!(names(&[], before), [""; 0]);
-        }
+    fn the_first_inputs_are_compared_window_guests() {
+        assert!(FIRST_INPUTS.iter().all(|name| GUESTS.iter().any(|guest| guest.name == *name && guest.golden.is_some() && uses_the_desktop(guest.exe))));
     }
 }

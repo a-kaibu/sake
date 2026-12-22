@@ -1,6 +1,6 @@
 # 篩型 (Flux)
 
-製品の crate (sake、sake-arm64、sake-cli、sake-cpu、sake-crt、sake-guestmem、sake-host-fake、sake-host-native、sake-isa、sake-jit、sake-linux、sake-meter、sake-macho、sake-files、sake-mac、sake-process、sake-mpeg1、sake-node、sake-ssa、sake-wasm、sake-wasmi、sake-win16、sake-x64) は全て
+製品の crate (sake、sake-arm64、sake-cli、sake-cpu、sake-crt、sake-guestmem、sake-host-fake、sake-host-native、sake-isa、sake-jit、sake-linux、sake-meter、sake-macho、sake-files、sake-mac、sake-process、sake-mpeg1、sake-node、sake-ssa、sake-wasm、sake-wasmi、sake-win16、sake-win64、sake-x64) は全て
 `[package.metadata.flux] enabled = true` を持ち、`scripts/ci/flux.sh` が CI で `cargo flux` を走らせる。
 sake-lint の `flux-scope` が、全ての製品の crate で有効なこと、検査を外す属性が
 `docs/exceptions.toml` の例外だけなこと、Flux が確かめられない trait object の持ち主
@@ -53,10 +53,10 @@ trait のメソッドの篩型を絞ったら、全ての実装にも同じか�
   (x86-oracle・testfloat) が持ち、`wrapping_*` はその旨を明示した形。
 - 結果の範囲が入力だけで決まる場所では、`i32` の算術を `i64` に広げてから行うと桁あふれを証明できる
   (`i32_to_i64` に通せば値が残る)。
-- **定数どうしの算術は `const` の初期化へ移す**。`u64::from(GATE_LAST - GATE_FIRST) + 1` のような
-  定数の式は、Flux が名前のある定数の値を追えないので関数の中では証明できない。`const GATE_SPAN: u32 = GATE_LAST - GATE_FIRST + 1;`
+- **定数どうしの算術は `const` の初期化へ移す**。`u64::from(SYSTEM_LAST - SYSTEM_FIRST) + 1` のような
+  定数の式は、Flux が名前のある定数の値を追えないので関数の中では証明できない。`const SYSTEM_SPAN: u32 = SYSTEM_LAST - SYSTEM_FIRST + 1;`
   のように小さい型のまま定数にすると rustc の定数の評価が桁あふれを確かめ (定数の評価はあふれると誤りになる)、
-  使う所で `u64::from(GATE_SPAN)` と広げるだけなので Flux は算術を検査しない
+  使う所で `u64::from(SYSTEM_SPAN)` と広げるだけなので Flux は算術を検査しない
   (`u64::from` は定数の中では呼べない — 条件つき定数の関連関数)。
 
 ## Flux が扱えない書き方

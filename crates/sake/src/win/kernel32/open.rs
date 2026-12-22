@@ -11,6 +11,7 @@ use crate::win::api::{Api, api, unsupported};
 use crate::win::error::{INVALID_HANDLE_VALUE, WinError};
 use crate::win::kernel32::mapping::{USER_MAPPED_FILE, held};
 use crate::win::kernel32::folders::{Chars, Named, read_name, read_path_in};
+use crate::win::kernel32::look::length_of;
 use crate::win::kernel32::path::absent_device;
 use crate::win::handles::Object;
 use crate::win::Reply;
@@ -18,9 +19,11 @@ use crate::end::End;
 use crate::host::{Create, OpenHow, StorageError};
 use crate::svc::attributes::{self, Attributes, Marks};
 use crate::svc::files::Share;
+use crate::svc::stamps::Entry;
 use crate::win::ctx::Ctx;
 use crate::svc::watches::Kinds;
 use crate::win::kernel32::{Kernel32, notify};
+use crate::win::kernel32::stat::file_time;
 
 /// ファイルを開く関数。
 pub static APIS: [Api; 2] = [
@@ -30,6 +33,8 @@ pub static APIS: [Api; 2] = [
 
 const GENERIC_READ: u32 = 0x8000_0000;
 const GENERIC_WRITE: u32 = 0x4000_0000;
+/// FILE_GENERIC_READ: GENERIC_READ を開いた後の権利で書いたもの (Unity 5.6 が渡す。guest/fileinfo.golden の open.unity)。
+const FILE_GENERIC_READ: u32 = 0x0012_0089;
 const FILE_SHARE_READ: u32 = 0x1;
 const FILE_SHARE_WRITE: u32 = 0x2;
 const FILE_SHARE_DELETE: u32 = 0x4;
@@ -107,10 +112,28 @@ const fn plain_attributes(flags: u32) -> bool {
     flags & !(CREATE_ATTRIBUTES | ACCESS_HINTS | WRITE_THROUGH) == 0
 }
 
+/// 求めた権利 `access` で読めるか、書けるか。
+///
+/// # 契約
+/// - 拒む: 0 と、GENERIC_READ・GENERIC_WRITE の組と FILE_GENERIC_READ の他は `None`
+/// - 後: GENERIC_READ か FILE_GENERIC_READ なら読め、GENERIC_WRITE なら書ける @test(sake::guests fileinfo::the_default_host_matches_windows) @kani(create_file_rights)
+///
+/// 篩型で絞らない: 権利はどの値でも (ビットを見るだけ)
+#[flux_rs::spec(fn(u32) -> Option<(bool, bool)>)]
+const fn rights(access: u32) -> Option<(bool, bool)> {
+    if access == FILE_GENERIC_READ {
+        return Some((true, false));
+    }
+    if access == 0 || access & !(GENERIC_READ | GENERIC_WRITE) != 0 {
+        return None;
+    }
+    Some((access & GENERIC_READ != 0, access & GENERIC_WRITE != 0))
+}
+
 /// 前からあるファイルの印 `marks` を、書くか (`write`)、開き方 `how` と属性 `flags` で開くと、属性のために拒まれるか。
 ///
 /// # 契約
-/// - 後: READONLY のファイルを書くか CREATE_ALWAYS・TRUNCATE_EXISTING で開くか、HIDDEN か SYSTEM のファイルをその属性を渡さずに CREATE_ALWAYS で開くなら真 (guest/fileattr.golden の attr.readonly.*・over.*) @test(sake::guests fileattr::the_default_host_matches_windows) @kani(create_file_refuses_marked_files)
+/// - 後: CREATE_NEW なら偽 (在ることを先に答える @test(sake::guests d3dfiles::the_default_host_matches_windows))。READONLY のファイルを書くか CREATE_ALWAYS・TRUNCATE_EXISTING で開くか、HIDDEN か SYSTEM のファイルをその属性を渡さずに CREATE_ALWAYS で開くなら真 (guest/fileattr.golden の attr.readonly.*・over.*) @test(sake::guests fileattr::the_default_host_matches_windows) @kani(create_file_refuses_marked_files)
 ///
 /// 篩型で絞らない: 開き方と旗はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(Option<Marks>, bool, u32, u32) -> bool)]
@@ -119,7 +142,7 @@ const fn refused(marks: Option<Marks>, write: bool, how: u32, flags: u32) -> boo
         return false;
     };
     let replaces = how == CREATE_ALWAYS || how == TRUNCATE_EXISTING;
-    (marks.any(attributes::READONLY) && (write || replaces)) || (how == CREATE_ALWAYS && marks.any((attributes::HIDDEN | attributes::SYSTEM) & !flags))
+    (how != CREATE_NEW && marks.any(attributes::READONLY) && (write || replaces)) || (how == CREATE_ALWAYS && marks.any((attributes::HIDDEN | attributes::SYSTEM) & !flags))
 }
 
 /// 開いたファイルの新しい印。前に無かったファイルは渡した属性 `flags` で作った印、CREATE_ALWAYS で置き換えたファイルは
@@ -148,8 +171,8 @@ const fn marks_after(before: Option<Marks>, existed: bool, how: u32, flags: u32)
 /// A 版か W 版の CreateFile。
 ///
 /// # 契約
-/// - 拒む: `security::attributes` が拒む SECURITY_ATTRIBUTES、テンプレート、測った属性と読み方の手掛かり (FILE_FLAG_SEQUENTIAL_SCAN・FILE_FLAG_RANDOM_ACCESS)・FILE_FLAG_WRITE_THROUGH 以外、GENERIC_READ・GENERIC_WRITE 以外、FILE_SHARE_* 以外、GENERIC_WRITE の無い TRUNCATE_EXISTING、`read_path_in` の拒む名前なら `End`。記憶域の失敗は `Host`、ハンドルが尽きれば `Limit`
-/// - 後: SECURITY_ATTRIBUTES は NULL と同じに扱う (guest/filesec.golden)。A 版で、共有の読み書きか読み込みだけと OPEN_EXISTING で読み書き・読むだけ・権利 0 で開く、無いと測ったデバイス (`\\\\.\\SICE` など) は INVALID_HANDLE_VALUE と ERROR_FILE_NOT_FOUND @test(sake::guests devopen::the_default_host_matches_windows) @test(sake::guests devshare::the_default_host_matches_windows)。読み取り専用のファイルを書くか置き換える、隠しかシステムのファイルをその属性を渡さずに CREATE_ALWAYS で開くなら ERROR_ACCESS_DENIED で INVALID_HANDLE_VALUE (共有の衝突より先、guest/fileattr.golden)。写像の残るファイルを CREATE_ALWAYS・TRUNCATE_EXISTING で開くなら ERROR_USER_MAPPED_FILE で INVALID_HANDLE_VALUE (guest/filemapro.golden)。不正な開き方・道筋・共有の衝突・開けない記憶域の答えは Windows と同じ最後のエラーで INVALID_HANDLE_VALUE。名前を読めなければ access violation。他はファイルを開いて表とハンドルに登録し、前からあれば ERROR_ALREADY_EXISTS (CREATE_ALWAYS・OPEN_ALWAYS)、他は 0 を最後のエラーにしてハンドルを返す @test(sake::guests widefiles::the_default_host_matches_windows)
+/// - 拒む: `security::attributes` が拒む SECURITY_ATTRIBUTES、テンプレート、測った属性と読み方の手掛かり (FILE_FLAG_SEQUENTIAL_SCAN・FILE_FLAG_RANDOM_ACCESS)・FILE_FLAG_WRITE_THROUGH 以外、[`rights`] の拒む権利、FILE_SHARE_* 以外、GENERIC_WRITE の無い TRUNCATE_EXISTING、`read_path_in` の拒む名前なら `End`。記憶域の失敗は `Host`、ハンドルが尽きれば `Limit`
+/// - 後: SECURITY_ATTRIBUTES の継承の印を作ったハンドルに付ける (他は NULL と同じ、guest/filesec.golden)。A 版で、共有の読み書きか読み込みだけと OPEN_EXISTING で読み書き・読むだけ・権利 0 で開く、無いと測ったデバイス (`\\\\.\\SICE` など) は INVALID_HANDLE_VALUE と ERROR_FILE_NOT_FOUND @test(sake::guests devopen::the_default_host_matches_windows) @test(sake::guests devshare::the_default_host_matches_windows)。読み取り専用のファイルを書くか置き換える、隠しかシステムのファイルをその属性を渡さずに CREATE_ALWAYS で開くなら ERROR_ACCESS_DENIED で INVALID_HANDLE_VALUE (共有の衝突より先、guest/fileattr.golden)。写像の残るファイルを CREATE_ALWAYS・TRUNCATE_EXISTING で開くなら ERROR_USER_MAPPED_FILE で INVALID_HANDLE_VALUE (guest/filemapro.golden)。不正な開き方・道筋・共有の衝突・開けない記憶域の答えは Windows と同じ最後のエラーで INVALID_HANDLE_VALUE。名前を読めなければ access violation。他はファイルを開いて表とハンドルに登録し、前からあれば ERROR_ALREADY_EXISTS (CREATE_ALWAYS・OPEN_ALWAYS)、他は 0 を最後のエラーにしてハンドルを返す @test(sake::guests widefiles::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記憶域で開いた後でハンドルが尽きれば閉じてから止まる。最後のエラーを書く途中で止まる
 /// - 順序: 名前を読み、共有の衝突を確かめてから記憶域で開き、表に登録してからハンドルを作る
@@ -157,14 +180,15 @@ const fn marks_after(before: Option<Marks>, existed: bool, how: u32, flags: u32)
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, [u32; 7]) -> Result<Reply, End>)]
 fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, [name, access, share, security, how, flags, template]: [u32; 7]) -> Result<Reply, End> {
-    if security != 0 {
-        crate::win::security::attributes(ctx.process(), ctx.env(), api, security)?;
-    }
+    let inherit = security != 0 && crate::win::security::attributes(ctx.process(), ctx.env(), api, security)?;
     if template != 0 {
         return Err(unsupported(api, Kernel32Case::TemplateFile));
     }
     if !plain_attributes(flags) {
         return Err(unsupported(api, Kernel32Case::OtherFileAttributes));
+    }
+    if name == 0 {
+        return ctx.fail(WinError::PATH_NOT_FOUND, INVALID_HANDLE_VALUE);
     }
     // 無いデバイスは、権利 0 でも開き方を確かめる前に ERROR_FILE_NOT_FOUND (guest/devopen.golden・guest/devshare.golden)。
     // 測ったのは A 版の読み書き・読むだけ・権利 0 を、共有の読み書きか読み込みだけと OPEN_EXISTING で開くとき。
@@ -176,13 +200,10 @@ fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars,
             Err(reply) => return Ok(reply),
         }
     }
-    if access == 0 || access & !(GENERIC_READ | GENERIC_WRITE) != 0 {
-        return Err(unsupported(api, Kernel32Case::OtherAccess));
-    }
+    let Some((read, write)) = rights(access) else { return Err(unsupported(api, Kernel32Case::OtherAccess)) };
     if share & !(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE) != 0 {
         return Err(unsupported(api, Kernel32Case::OtherShareMode));
     }
-    let (read, write) = (access & GENERIC_READ != 0, access & GENERIC_WRITE != 0);
     let Some((create, truncate)) = disposition(how) else {
         return ctx.fail(WinError::INVALID_PARAMETER, INVALID_HANDLE_VALUE);
     };
@@ -203,6 +224,8 @@ fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars,
     if ctx.core().files.conflicts(&folded, read, write, share) {
         return ctx.fail(WinError::SHARING_VIOLATION, INVALID_HANDLE_VALUE);
     }
+    // TRUNCATE_EXISTING は、もう空のファイルの時刻を動かさない (guest/filetimes.golden の truncate_existing)。
+    let stamped = how != TRUNCATE_EXISTING || length_of(ctx, &path) != Ok(0);
     // 写像の残るファイルは切り詰めない (guest/filemapro.golden の always・truncate)。
     if truncate && held(ctx, &folded).is_some() {
         return ctx.fail(USER_MAPPED_FILE, INVALID_HANDLE_VALUE);
@@ -237,12 +260,23 @@ fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars,
             notify::changed(core, env, &folded, kinds)?;
         }
     }
+    if stamped && (!opened.existed || truncate) {
+        // 作ったか切り詰めたファイルの時刻は今 (CREATE_ALWAYS は前の作った時刻を残す、guest/filetimes.golden)。
+        let now = file_time(ctx);
+        let stamps = ctx.parts().1.files.stamps();
+        if opened.existed {
+            stamps.wrote(&folded, now);
+        } else {
+            stamps.born(folded.clone(), Entry::File, now);
+        }
+    }
     let key = ctx.parts().1.files.insert(opened.file, folded, read, write, share, opened.len);
     let Some(handle) = ctx.parts().1.handles.insert(Object::File(key)) else {
         let (_, core, env) = ctx.parts();
         core.files.finish_reading(key, 0, env.host);
         return Err(End::Limit(Resource::HostMemory));
     };
+    ctx.parts().1.handles.set_inherited(handle, inherit);
     let reopened = opened.existed && (how == CREATE_ALWAYS || how == OPEN_ALWAYS);
     let error = if reopened { WinError::ALREADY_EXISTS } else { WinError::SUCCESS };
     ctx.set_last_error(error)?;

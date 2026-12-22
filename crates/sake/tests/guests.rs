@@ -43,10 +43,24 @@ fn with_machine_fonts<T>(run: impl FnOnce(&[sake::run::MachineFont<'_>]) -> Resu
 /// Windows 実機の標準出力 (guest/<名前>.ja-golden) と比べる。
 #[cfg(test)]
 fn matches_japanese_windows(name: &str) -> Result<(), String> {
+    japanese(name, |program, golden, guest| scenario::matches_windows(program, golden, guest.exit, sake_host_fake::Behavior::default()))
+}
+
+/// [`matches_japanese_windows`] を、記憶域の根にも実行ファイルを置いて確かめる (自分を子として起こすゲスト)。
+#[cfg(test)]
+fn restarting_matches_japanese_windows(name: &str) -> Result<(), String> {
+    japanese(name, |program, golden, guest| {
+        scenario::matches_windows_with_files(program, golden, b"", guest.exit, sake_host_fake::Behavior::default(), &[(guest.file, guest.exe)])
+    })
+}
+
+/// 一覧の `name` のゲストのプログラムと日本語版 Windows 実機の出力を `compare` に渡す。
+#[cfg(test)]
+fn japanese(name: &str, compare: impl Fn(sake::run::Program<'_>, sake_testkit::JapaneseGolden, &sake_testkit::Guest) -> Result<(), String>) -> Result<(), String> {
     let guest = sake_testkit::GUESTS.iter().find(|guest| guest.name == name).ok_or("一覧に無いゲスト")?;
     let (_, golden) = sake_testkit::JAPANESE_GOLDENS.iter().find(|(guest, _)| *guest == name).ok_or("ja-golden が無い")?;
     let file = sake::run::ExeName::new(guest.file).ok_or("実行ファイルの名前")?;
-    with_machine_fonts(|fonts| scenario::matches_windows(sake::run::Program::exe(guest.exe).named(file).with_fonts(fonts), *golden, guest.exit, sake_host_fake::Behavior::default()))
+    with_machine_fonts(|fonts| compare(sake::run::Program::exe(guest.exe).named(file).with_fonts(fonts), *golden, guest))
 }
 
 /// 日本語版 Windows 実機の出力のあるゲストは、どれも下の試験のどれかで比べる (このファイルに呼び出しがあるかを見る。名前の並びを別に持たない)。
@@ -145,6 +159,126 @@ fn the_supplied_fonts_are_the_installed_families() {
 #[test]
 fn imestatus_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("imestatus"), Ok(()));
+}
+
+/// `guest/dwcollect.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwcollect_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwcollect"), Ok(()));
+}
+
+/// `guest/dwedge.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwedge_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwedge"), Ok(()));
+}
+
+/// `guest/dwface.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwface_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwface"), Ok(()));
+}
+
+/// `guest/dwfirstface.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwfirstface_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwfirstface"), Ok(()));
+}
+
+/// `guest/dwfirstfile.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwfirstfile_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwfirstfile"), Ok(()));
+}
+
+/// `guest/dwfirstoutline.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwfirstoutline_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwfirstoutline"), Ok(()));
+}
+
+/// `guest/dwfirstpick.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwfirstpick_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwfirstpick"), Ok(()));
+}
+
+/// `guest/dwfirsttable.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwfirsttable_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwfirsttable"), Ok(()));
+}
+
+/// `guest/dwfont.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwfont_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwfont"), Ok(()));
+}
+
+/// `guest/dwfonts.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwfonts_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwfonts"), Ok(()));
+}
+
+/// `guest/dwfresh.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwfresh_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwfresh"), Ok(()));
+}
+
+/// `guest/dwhold.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwhold_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwhold"), Ok(()));
+}
+
+/// `guest/dwkey.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwkey_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwkey"), Ok(()));
+}
+
+/// `guest/dwmatch.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwmatch_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwmatch"), Ok(()));
+}
+
+/// `guest/dwobj.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwobj_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwobj"), Ok(()));
+}
+
+/// `guest/dwoutline.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwoutline_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwoutline"), Ok(()));
+}
+
+/// `guest/dwpick.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwpick_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwpick"), Ok(()));
+}
+
+/// `guest/dwtypo.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwtypo_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwtypo"), Ok(()));
+}
+
+/// `guest/dwtypofresh.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwtypofresh_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwtypofresh"), Ok(()));
+}
+
+/// `guest/dwtypomatch.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwtypomatch_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwtypomatch"), Ok(()));
 }
 
 /// `guest/menu.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
@@ -253,6 +387,24 @@ fn pathgrid_matches_japanese_windows() {
 #[test]
 fn strgrid_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("strgrid"), Ok(()));
+}
+
+/// `guest/pathjoin.c` (shlwapi のパスをつなぐ関数の A の格子) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn pathjoin_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("pathjoin"), Ok(()));
+}
+
+/// `guest/pathpfx.c` (パスをつなぐ関数の A の接頭辞の行) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn pathpfx_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("pathpfx"), Ok(()));
+}
+
+/// `guest/pathwarm.c` (パスの A の関数の初めの呼び出し) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn pathwarm_matches_japanese_windows() {
+    assert_eq!(restarting_matches_japanese_windows("pathwarm"), Ok(()));
 }
 
 /// `guest/shlmisc.c` (shlwapi の小さい関数) は日本語版 Windows 実機 (932、808 の PC) と同じ。

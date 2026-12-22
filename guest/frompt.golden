@@ -1,0 +1,33 @@
+frompt: start
+client
+  proc window msg=0x00000084 wparam=0x00000000 lparam=0x00fa0096
+  found=window error=0x000004d2
+caption
+  proc window msg=0x00000084 wparam=0x00000000 lparam=0x00fa0096
+  found=window error=0x000004d2
+nowhere
+  proc window msg=0x00000084 wparam=0x00000000 lparam=0x00fa0096
+  found=window error=0x000004d2
+error
+  proc window msg=0x00000084 wparam=0x00000000 lparam=0x00fa0096
+  found=window error=0x000004d2
+transparent
+  proc window msg=0x00000084 wparam=0x00000000 lparam=0x00fa0096
+  found=? error=0x000004d2
+second
+  found=second error=0x000004d2
+notify.type size=0x00000020 type=0x00000000 flags=0x00000000 some=0x00000000 error=0x0000000d
+notify.type size=0x00000020 type=0x00000001 flags=0x00000000 some=0x00000000 error=0x0000000d
+notify.type size=0x00000020 type=0x00000002 flags=0x00000000 some=0x00000000 error=0x0000000d
+notify.type size=0x00000020 type=0x00000003 flags=0x00000000 some=0x00000000 error=0x0000000d
+notify.type size=0x00000020 type=0x00000004 flags=0x00000000 some=0x00000000 error=0x0000000d
+notify.type size=0x00000020 type=0x00000005 flags=0x00000000 some=0x00000001 error=0x00000000
+notify.type size=0x00000020 type=0x00000007 flags=0x00000000 some=0x00000001 error=0x00000000
+notify.size size=0x00000000 type=0x00000005 flags=0x00000000 some=0x00000001 error=0x00000000
+notify.size size=0x00000003 type=0x00000005 flags=0x00000000 some=0x00000001 error=0x00000000
+notify.size size=0x0000000c type=0x00000005 flags=0x00000000 some=0x00000001 error=0x00000000
+notify.size size=0x00000064 type=0x00000005 flags=0x00000000 some=0x00000001 error=0x00000000
+notify.size size=0x7fffffff type=0x00000005 flags=0x00000000 some=0x00000001 error=0x00000000
+notify.flags size=0x00000020 type=0x00000005 flags=0x00000003 some=0x00000000 error=0x000003ec
+notify.flags size=0x00000020 type=0x00000005 flags=0x00000010 some=0x00000001 error=0x00000000
+frompt: end

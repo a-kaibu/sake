@@ -9,7 +9,8 @@
 use crate::win::cases::Kernel32Case;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::kernel32::folders::{Kind, kind_of, read_name};
+use crate::win::kernel32::folders::read_name;
+use crate::win::kernel32::look::{Kind, kind_of};
 use crate::win::kernel32::path::{PathError, resolve_ending};
 use crate::win::Reply;
 use crate::end::End;
