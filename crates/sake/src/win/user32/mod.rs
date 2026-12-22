@@ -667,7 +667,7 @@ impl User {
         self.timers.retain(|timer| timer.hwnd != hwnd.0);
         self.queues.forget_window(hwnd);
         self.desktop.forget(hwnd);
-        self.dcs.retain(|_, dc| dc.hwnd != hwnd);
+        self.dcs.forget(hwnd);
         if let Some(menu) = &window.menu {
             self.menus.destroy(menu.handle);
         }

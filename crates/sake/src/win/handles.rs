@@ -51,6 +51,8 @@ pub enum Object {
     Station,
     /// ソケット (`socket`)。
     Socket(super::ws2_32::socket::SocketKey),
+    /// プロセスの一覧の写し (CreateToolhelp32Snapshot)。
+    Snapshot(super::kernel32::toolhelp::SnapshotKey),
 }
 
 /// ハンドルの表の一つの枠の大きさの上限 (バイト)。プロセスごとに枠を並べて持つので、一つの種類の欄が増えると全ての枠が大きくなり、

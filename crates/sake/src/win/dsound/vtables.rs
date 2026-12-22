@@ -4,7 +4,9 @@
 //! import として止まる。IUnknown の facade (実機は本体とは別のポインタを返す) は同じ表を指す —
 //! 集約の内側の不明 (IUnknown) として、方法は本体に委譲する。
 
-use super::api::{add_ref, compact, create_sound_buffer, duplicate_sound_buffer, get_caps as get_device_caps, get_speaker_config, initialize, query_interface, release, set_cooperative_level, set_speaker_config, verify_certification};
+use super::api::{add_ref, create_sound_buffer, duplicate_sound_buffer, query_interface, release};
+use super::device::{compact, get_caps as get_device_caps, get_speaker_config, set_cooperative_level, set_speaker_config, verify_certification};
+use super::stage::initialize;
 use super::notify::set_notification_positions;
 use super::buffer::{get_caps, get_current_position, get_format, get_frequency, get_pan, get_status, get_volume, initialize as buffer_initialize, lock, play, restore, set_current_position, set_format, set_frequency, set_pan, set_volume, stop, unlock};
 use crate::win::api::{Api, api};

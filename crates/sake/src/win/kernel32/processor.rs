@@ -329,6 +329,7 @@ fn is_wow64_process(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, wow64_out): (u32, 
                 | Object::Token(_)
                 | Object::Socket(_)
                 | Object::Section(..)
+                | Object::Snapshot(_)
                 | Object::Key(..)
                 | Object::Desktop
                 | Object::Station,

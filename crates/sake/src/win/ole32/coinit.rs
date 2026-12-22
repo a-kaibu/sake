@@ -3,7 +3,8 @@
 //! 全て Windows 実機 (guest/coinit.golden) で測った。スレッドごとに初期化の回数を数える。
 //! - CoInitialize(NULL): 初めて (回数 0) なら S_OK で最後のエラーを 0 にする。二度目からは S_FALSE で最後のエラーを変えない。
 //! - 予約の引数が NULL でなければ E_INVALIDARG で最後のエラーを 0 にする (初期化した後で測った)。
-//! - CoUninitialize: 最後の一回 (回数 1 → 0) は最後のエラーを ERROR_MOD_NOT_FOUND にする。他の回と、初期化していない
+//! - CoUninitialize: 最後の一回 (回数 1 → 0) は最後のエラーを ERROR_MOD_NOT_FOUND (CoCreateInstance がサーバを
+//!   載せていれば 0) にする。他の回と、初期化していない
 //!   スレッドの呼び出しは最後のエラーを変えない。
 //! - OleInitialize(NULL) と OleUninitialize (guest/oleinit.golden): COM の初期化の回数を CoInitialize と同じく足し引きし
 //!   (答えと最後のエラーも同じ: 初めては S_OK と 0、二度目からは S_FALSE で変えない、最後の一回の解放は ERROR_MOD_NOT_FOUND)、
@@ -76,6 +77,10 @@ pub struct Com {
     ole: BTreeMap<ThreadId, u32>,
     /// 作った GUID の数。
     guids: u64,
+    /// CoCreateInstance を呼んだことがあるか。
+    activated: bool,
+    /// CoCreateInstance がクラスのサーバを載せたことがあるか。
+    served: bool,
 }
 
 impl Com {
@@ -97,6 +102,32 @@ impl Com {
     #[flux_rs::sig(fn(&Self, ThreadId) -> u32)]
     fn count(&self, thread: ThreadId) -> u32 {
         self.entered.get(&thread).map_or(0, |entered| entered.count.get())
+    }
+
+    /// CoCreateInstance を呼んだと覚え、プロセスで最初の呼び出しだったかを返す。
+    ///
+    /// # 契約
+    /// - 後: 最初の呼び出しだけ真 @test(sake::guests comdsound::the_default_host_matches_windows)
+    /// - 変える: self
+    pub(super) const fn first_activation(&mut self) -> bool {
+        !core::mem::replace(&mut self.activated, true)
+    }
+
+    /// CoCreateInstance がクラスのサーバの DLL を載せたと覚える。
+    ///
+    /// # 契約
+    /// - 後: 最後の CoUninitialize がサーバを降ろし、最後のエラーを 0 にする @test(sake::guests comdsound::the_default_host_matches_windows)
+    /// - 変える: self
+    pub(super) const fn loaded_server(&mut self) {
+        self.served = true;
+    }
+
+    /// スレッドの最後の CoUninitialize の後の最後のエラー。
+    ///
+    /// # 契約
+    /// - 後: サーバを載せていれば 0 (guest/comdsound.golden の uninit)、いなければ ERROR_MOD_NOT_FOUND (guest/coinit.golden) @test(sake::guests comdsound::the_default_host_matches_windows) @test(sake::guests coinit::the_default_host_matches_windows)
+    const fn uninitialized_error(&self) -> WinError {
+        if self.served { WinError::SUCCESS } else { WinError::MOD_NOT_FOUND }
     }
 }
 
@@ -289,7 +320,7 @@ const fn init_step(now: Option<Entered>, wanted: Apartment) -> InitStep {
 
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
-/// - 後: 回数を一つ減らす。最後の一回なら最後のエラーを ERROR_MOD_NOT_FOUND にする。初期化していないスレッドは何もしない @test(sake::guests coinit::the_default_host_matches_windows)
+/// - 後: 回数を一つ減らす。最後の一回なら最後のエラーを ERROR_MOD_NOT_FOUND (サーバを載せていれば 0) にする。初期化していないスレッドは何もしない @test(sake::guests coinit::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 回数を減らした後で最後のエラーを書く途中で止まる
 fn co_uninitialize(ctx: &mut Ctx<'_, '_, Ole32>, (): ()) -> Result<Reply, End> {
@@ -301,7 +332,7 @@ fn co_uninitialize(ctx: &mut Ctx<'_, '_, Ole32>, (): ()) -> Result<Reply, End> {
 ///
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
-/// - 後: 回数を一つ減らす。最後の一回なら種類を忘れて最後のエラーを ERROR_MOD_NOT_FOUND にする。初期化していないスレッドは何もしない @test(sake::guests coinit::the_default_host_matches_windows) @test(sake::guests oleinit::the_default_host_matches_windows) @test(sake::guests winrtinit::the_default_host_matches_windows)
+/// - 後: 回数を一つ減らす。最後の一回なら種類を忘れて最後のエラーを ERROR_MOD_NOT_FOUND (サーバを載せていれば 0) にする。初期化していないスレッドは何もしない @test(sake::guests coinit::the_default_host_matches_windows) @test(sake::guests oleinit::the_default_host_matches_windows) @test(sake::guests winrtinit::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 回数を減らした後で最後のエラーを書く途中で止まる
 pub(in crate::win) fn uninitialize(ctx: &mut Ctx<'_, '_, Ole32>) -> Result<(), End> {
@@ -310,7 +341,8 @@ pub(in crate::win) fn uninitialize(ctx: &mut Ctx<'_, '_, Ole32>) -> Result<(), E
         None => {}
         Some(None) => {
             ctx.dll_mut().co_init.entered.remove(&thread);
-            ctx.set_last_error(WinError::MOD_NOT_FOUND)?;
+            let error = ctx.dll().co_init.uninitialized_error();
+            ctx.set_last_error(error)?;
         }
         Some(Some(entered)) => {
             ctx.dll_mut().co_init.entered.insert(thread, entered);

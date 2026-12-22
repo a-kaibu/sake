@@ -81,6 +81,7 @@ pub(super) fn close(ctx: &mut Ctx<'_, '_, Kernel32>, handle: Handle, object: Obj
         }
         Object::Mutex(key) => crate::win::kernel32::mutex::close(ctx, key)?,
         Object::Section(key, _) => crate::win::kernel32::mapping::close(ctx, key)?,
+        Object::Snapshot(key) => ctx.dll_mut().snapshots.close(key),
         Object::Timer(timer) => crate::win::kernel32::waitable::release(ctx, timer)?,
         // 子のプロセスとスレッドの終了の知らせは、ハンドルごとに保持した。
         Object::ChildProcess(child) => ctx.env().kernel.release_object(process, child.exit)?,

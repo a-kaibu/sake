@@ -235,6 +235,8 @@ cases! {
         ServedDllByFullName = "完全な名前で読み込む表の DLL",
         SizeOver32Bits = "32 ビットを超える大きさ",
         SlotsExhausted = "区画を取れない",
+        SnapshotFlags = "CreateToolhelp32Snapshot の TH32CS_SNAPPROCESS・TH32CS_INHERIT の他の旗",
+        SnapshotSizeAndHandle = "小さい dwSize と、写しでないハンドルが重なった Process32First・Process32Next",
         SortKeyTargetTooSmall = "キーが収まらないか 0 以下の LCMapStringA の先の大きさ",
         SurrogateIn932Table = "932 の表のサロゲート",
         TempDirectoryIsFile = "ファイルを指す GetTempFileNameA のディレクトリの名前",

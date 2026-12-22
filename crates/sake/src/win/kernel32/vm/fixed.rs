@@ -116,7 +116,7 @@ impl Windows {
     /// # 契約
     /// - 前: `page` は `area` の中のページの境 @caller
     /// - 拒む: kome の失敗か、32 ビットに収まらないマッピングなら `End`
-    /// - 後: 入口と共有のページは範囲の終わりまでの一つの並び。環境は、置いたページなら確定、空いた所なら予約だけの並び @test(sake::guests vwalk::the_default_host_matches_windows)
+    /// - 後: 入口と共有のページは範囲の終わりまでの一つの並び。環境は、置いたページなら確定、空いた所なら予約だけの並び @test(sake::guests apistub::the_default_host_matches_windows) @test(sake::guests vwalk::the_default_host_matches_windows)
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)

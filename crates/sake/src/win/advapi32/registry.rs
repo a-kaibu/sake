@@ -5,7 +5,7 @@
 //! CI の Windows 実機 (guest/registry.golden) で測った:
 //!
 //! - HKEY_CURRENT_USER と HKEY_LOCAL_MACHINE (32 ビットのプロセスから見たもの) の Software の下には、
-//!   Windows や入れたソフトの会社のキーがある ([`tree::USER_VENDORS`]・[`tree::MACHINE_VENDORS`]、CI の実機で
+//!   Windows や入れたソフトの会社のキーがある ([`tree`]、CI の実機で
 //!   見えたものの和)。その中身は測っていないので、開くことはできても、その下を開く・値を読み書きする・
 //!   並べると扱わない (`Unsupported`)。並びは実機でも動かすたびに変わる (Mozilla が増えた) ので、
 //!   Software の下を並べることも扱わない。
@@ -32,7 +32,7 @@ use self::names::{BACKSLASH, Spelling, child, parts, walk};
 pub use self::rights::KeyRights;
 pub use self::tree::KeyId;
 pub(in crate::win) use self::tree::Registry;
-use self::tree::{Known, MACHINE_ROOT, MACHINE_ROOT_64, USER_ROOT};
+use self::tree::{Known, Root};
 use crate::win::cases::Advapi32Case;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
@@ -167,20 +167,22 @@ struct Opened {
 /// # 契約
 /// - 拒む: HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー、消したキーのハンドルなら `End`
 /// - 後: キーの番号と権利 (予め決まったキーは全ての権利)。開いていないハンドルとキーでないハンドルは `None`
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 初めて引いた予め決まったキーの木を作った後で止まる (ゲストから見える状態は変えない)
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&Ctx<Advapi32>, &str, u32) -> Result<Option<Opened>, End>)]
-fn resolve(ctx: &Ctx<'_, '_, Advapi32>, api: &'static str, handle: u32) -> Result<Option<Opened>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, u32) -> Result<Option<Opened>, End>)]
+fn resolve(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, handle: u32) -> Result<Option<Opened>, End> {
     match handle {
-        HKEY_CURRENT_USER => return Ok(Some(Opened { id: USER_ROOT, rights: KeyRights::ALL })),
-        HKEY_LOCAL_MACHINE => return Ok(Some(Opened { id: MACHINE_ROOT, rights: KeyRights::ALL })),
+        HKEY_CURRENT_USER => return Ok(Some(Opened { id: ctx.dll_mut().registry.root(Root::User), rights: KeyRights::ALL })),
+        HKEY_LOCAL_MACHINE => return Ok(Some(Opened { id: ctx.dll_mut().registry.root(Root::Machine), rights: KeyRights::ALL })),
         _ if handle >= PREDEFINED_FIRST => return Err(unsupported(api, Advapi32Case::OtherPredefinedKey)),
         _ => {}
     }
     match ctx.core().handles.get(Handle(handle)) {
         Some(Object::Key(id, rights)) if ctx.dll().registry.node(id).is_some() => Ok(Some(Opened { id, rights })),
         Some(Object::Key(..)) => Err(unsupported(api, Advapi32Case::DeletedKeyHandle)),
-        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Socket(_) | Object::Section(..) | Object::Desktop | Object::Station) | None => Ok(None),
+        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Socket(_) | Object::Section(..) | Object::Snapshot(_) | Object::Desktop | Object::Station) | None => Ok(None),
     }
 }
 
@@ -189,10 +191,12 @@ fn resolve(ctx: &Ctx<'_, '_, Advapi32>, api: &'static str, handle: u32) -> Resul
 /// # 契約
 /// - 拒む: [`resolve`] の拒むハンドル、中身を全て知らない (Windows の持つ) キーなら `End`
 /// - 後: キーの番号と権利。キーでないハンドルは `None`
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 初めて引いた予め決まったキーの木を作った後で止まる (ゲストから見える状態は変えない)
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&Ctx<Advapi32>, &str, u32) -> Result<Option<Opened>, End>)]
-fn known_key(ctx: &Ctx<'_, '_, Advapi32>, api: &'static str, key: u32) -> Result<Option<Opened>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, u32) -> Result<Option<Opened>, End>)]
+fn known_key(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, key: u32) -> Result<Option<Opened>, End> {
     let Some(opened) = resolve(ctx, api, key)? else { return Ok(None) };
     match ctx.dll().registry.node(opened.id).ok_or(state("レジストリのキー"))?.known {
         Known::All => Ok(Some(opened)),
@@ -205,10 +209,12 @@ fn known_key(ctx: &Ctx<'_, '_, Advapi32>, api: &'static str, key: u32) -> Result
 /// # 契約
 /// - 拒む: [`resolve`] の拒むハンドル、値を知らない (Windows の持つ) キーなら `End`
 /// - 後: キーの番号と権利。キーでないハンドルは `None`
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 初めて引いた予め決まったキーの木を作った後で止まる (ゲストから見える状態は変えない)
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&Ctx<Advapi32>, &str, u32) -> Result<Option<Opened>, End>)]
-fn readable_key(ctx: &Ctx<'_, '_, Advapi32>, api: &'static str, key: u32) -> Result<Option<Opened>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, u32) -> Result<Option<Opened>, End>)]
+fn readable_key(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, key: u32) -> Result<Option<Opened>, End> {
     let Some(opened) = resolve(ctx, api, key)? else { return Ok(None) };
     match ctx.dll().registry.node(opened.id).ok_or(state("レジストリのキー"))?.known {
         Known::All | Known::Values => Ok(Some(opened)),
@@ -301,7 +307,7 @@ fn open_key_ex(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars,
     }
     let from = match view {
         View::Own => from,
-        View::Machine64 => MACHINE_ROOT_64,
+        View::Machine64 => ctx.dll_mut().registry.root(Root::Machine64),
         // 両方の印は受け取り先を NULL にして ERROR_INVALID_PARAMETER (最後のエラーは変えない。guest/wincurver.golden)。
         View::Both => {
             put(ctx, api, result, 0)?;
@@ -494,7 +500,7 @@ fn reg_close_key(ctx: &mut Ctx<'_, '_, Advapi32>, (key,): (u32,)) -> Result<Repl
             ctx.parts().1.handles.remove(Handle(key));
             Ok(Reply::Return(SUCCESS))
         }
-        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Socket(_) | Object::Section(..) | Object::Desktop | Object::Station) | None => Ok(Reply::Return(INVALID_HANDLE)),
+        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Socket(_) | Object::Section(..) | Object::Snapshot(_) | Object::Desktop | Object::Station) | None => Ok(Reply::Return(INVALID_HANDLE)),
     }
 }
 
@@ -513,8 +519,8 @@ fn len32(len: usize) -> Result<u32, End> {
 /// # 契約
 /// - 拒む: [`resolve`] の拒むハンドルなら `End`
 /// - 後: キーなら 0 (sake のレジストリはプロセスの中だけにある)、キーでないハンドルは ERROR_INVALID_HANDLE @test(sake::guests registry::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 初めて引いた予め決まったキーの木を作った後で止まる (ゲストから見える状態は変えない)
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32,)) -> Result<Reply, End>)]

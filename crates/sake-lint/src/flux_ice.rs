@@ -68,9 +68,9 @@
 //!   user32/dialog/template.rs)。`<[u8; 2]>::try_from(..)` で配列にしてから読む。
 //! - 参照の参照の型紙の閉包を take_while に渡す (`.take_while(|&&unit| unit != 0).map(..).collect()`): flux-infer の
 //!   projections.rs が「impossible case reached」で止まった (書体の名前の ASCII、gdi32/text/mod.rs)。for 文と break で書く。
-//! - `Some(列挙::列挙子(..))` で中身を束ねる腕と条件付きの `None if ..` の腕を一つの match に並べる
+//! - `Some(列挙::列挙子(..))`・`Some(型 { .. })`・`Some((..))` で中身を分ける腕と条件付きの `None if ..` の腕を一つの match に並べる
 //!   (`match handles.get(h) { Some(Object::Section(key, rights)) => .., None if h == 0 => .., .. }`): flux-refineck の
-//!   place_ty.rs が「index out of bounds: the len is 0」で止まった (MapViewOfFile、kernel32/mapping.rs)。
+//!   place_ty.rs が「index out of bounds: the len is 0」で止まった (MapViewOfFile、kernel32/mapping.rs。ReleaseDC と EndPaint、user32/paint.rs)。
 //!   `None` の腕の `| None` を分けても止まった。条件を match の前に判定する。
 //! - 逆にした繰り返しを写して集める (`w.children.iter().rev().copied().collect()` と `pending.extend(w.children.iter().rev().copied())`):
 //!   flux-infer の projections.rs が止まった (子孫をたどる、user32/family.rs)。添字を減らす while 文で積む。
@@ -78,6 +78,12 @@
 //!   止まった (開いているハンドル、win/handles.rs)。for 文で Vec に積む。
 //! - self のメソッドに self の欄の欄を渡して `?` で抜ける (`self.switch_to(self.procs.root)?;`): flux-refineck の
 //!   place_ty.rs が止まった (プロセスを捨てる、win/procs/mod.rs)。先に `let root = self.procs.root;` で写す。
+//! - 外の変数を進めながら借りを `Option` で返す閉包 (`let mut section = |id: u8| -> Option<&'a [u8]> { .. rest = ..; }`):
+//!   止まらないが、解く条件が膨らむ (module を section に分ける、sake-wasm の batch.rs。この関数一つで crate の検査の
+//!   半分)。読む位置を持つ型 (`Reader`) のメソッドにする。
+//! - `Option` を可変で借りて返す関数ポインターを引数に取る (`kept: fn(&mut Handed) -> &mut Option<Handle>`): 借りた先を match で
+//!   分けると「error jumping to join point」、先に返してから書くと「assignment might be unsafe」で止まった (覚えたハンドル、
+//!   user32/station.rs)。どの欄かを列挙で渡し、読むのと書くのをメソッドに分ける。
 
 mod guards;
 
@@ -133,6 +139,15 @@ fn borrowed_in_loop(lines: &[&str]) -> Vec<usize> {
         }
     }
     found
+}
+
+/// 外の変数を書き換えながら借りを返す閉包の宣言の行 (`let mut section = |id: u8| -> Option<&'a [u8]> {`)。
+///
+/// # 契約
+/// - 後: 字下げの後に「let mut 名前 = |」で始まり、結果の型が `Option<&` か `Result<&` で始まる行か
+fn advancing_closure(line: &str) -> bool {
+    let Some((_, closure)) = line.trim_start().strip_prefix("let mut ").and_then(|rest| rest.split_once(" = |")) else { return false };
+    closure.contains("| -> Option<&") || closure.contains("| -> Result<&")
 }
 
 /// 止まる書き方の印と、その理由。
@@ -324,6 +339,9 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
             if dyn_fn_parameter(line) {
                 report.add(path, at.saturating_add(1), "関数の引数に閉包の trait object (&dyn Fn) を取って呼ぶと Flux が ICE で止まる (閉包は呼ばれる関数の中で作る)");
             }
+            if advancing_closure(line) {
+                report.add(path, at.saturating_add(1), "外の変数を進めながら借りを返す閉包は Flux の解く条件が膨らむ (読む位置を持つ型のメソッドにする)");
+            }
             if guarded_copy(line) {
                 report.add(path, at.saturating_add(1), "借りた中身を条件付きの腕で写すと Flux が ICE で止まる (`let Some(x) = ..copied() else` で写してから比べる)");
             }
@@ -385,6 +403,13 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
             }
         }
     }
+}
+
+/// 自己試験: module を section に分ける閉包で、残りを進める。
+fn advancing(repo: &mut Repo) {
+    repo.edit("crates/sake-wasm/src/batch.rs", |text| {
+        text.replacen("        let types = sections.section(TYPES)?;", "        let mut rest = module;\n        let mut section = |id: u8| -> Option<&'a [u8]> {\n            let (_, after) = rest.split_at_checked(usize::from(id))?;\n            rest = after;\n            Some(after)\n        };\n        let types = section(TYPES)?;", 1)
+    });
 }
 
 /// 自己試験: 借りたオブジェクトの match の条件付きの腕から win.fail で抜ける。
@@ -661,7 +686,7 @@ fn variant_write(repo: &mut Repo) {
 pub(crate) const RULE: Rule = Rule {
     id: "flux-ice",
     kind: crate::Kind::Structure,
-    about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す、? で抜ける呼び出しへの match を入れ直す、組を並べる trait object の繰り返しを渡す、借りた中身を条件付きの腕で写す、同じ値の欄や複数の列挙子のガードを合流させる、列挙子を束ねる Some の腕と条件付きの None の腕を並べる、組の形の閉包の filter の後に組の参照の形の閉包の map や all を続ける、split で分けた文字列に閉包の filter を続ける、スライスの get に ..= の範囲を渡す、借りたスライスを配列の形で分ける、match の腕で組の配列の for 文に for 文を入れ子にする、他の crate から FXSAVE の像を読み込む結果を ? や .ok() で読む、注釈の中に impl Trait を書く、注釈の配列の長さに定数の名前を書く、match の腕の型紙で残りを名前に束ねる、篩型の注釈の参照に寿命を書く、関数の引数に閉包の trait object を取る、filter の次の行に filter_map を続ける、整数を並べる trait object の繰り返しを回す) を書かない",
+    about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す、? で抜ける呼び出しへの match を入れ直す、組を並べる trait object の繰り返しを渡す、借りた中身を条件付きの腕で写す、同じ値の欄や複数の列挙子のガードを合流させる、列挙子を束ねる Some の腕と条件付きの None の腕を並べる、組の形の閉包の filter の後に組の参照の形の閉包の map や all を続ける、split で分けた文字列に閉包の filter を続ける、スライスの get に ..= の範囲を渡す、借りたスライスを配列の形で分ける、match の腕で組の配列の for 文に for 文を入れ子にする、他の crate から FXSAVE の像を読み込む結果を ? や .ok() で読む、注釈の中に impl Trait を書く、注釈の配列の長さに定数の名前を書く、match の腕の型紙で残りを名前に束ねる、篩型の注釈の参照に寿命を書く、関数の引数に閉包の trait object を取る、filter の次の行に filter_map を続ける、整数を並べる trait object の繰り返しを回す) と、解く条件が膨らむ書き方 (外の変数を進めながら借りを返す閉包) を書かない",
     check: flux_ice,
     breaks: &BREAKS,
 };

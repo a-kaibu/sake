@@ -1,0 +1,6 @@
+numbers count=0x00000019 error=0x000004d2 after=0x00000001 [-3 65535 beef BEEF 42 A %]
+widths count=0x00000015 error=0x000004d2 after=0x00000001 [[   42][42   ][00042]]
+strings count=0x00000015 error=0x000004d2 after=0x00000001 [[  abc][abc  ][abc][]]
+mixed count=0x0000000b error=0x000004d2 after=0x00000001 [name007tail]
+plain count=0x00000005 error=0x000004d2 after=0x00000001 [plain]
+empty count=0x00000000 error=0x000004d2 after=0x00000001 []

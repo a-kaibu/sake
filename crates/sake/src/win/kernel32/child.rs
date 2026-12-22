@@ -407,7 +407,8 @@ fn get_exit_code_process(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, code_out): (u
             | Object::ChildThread(_)
             | Object::Token(_)
             | Object::Socket(_)
-            | Object::Section(..),
+            | Object::Section(..)
+            | Object::Snapshot(_),
         )
         | None => return ctx.fail(WinError::INVALID_HANDLE, FALSE),
     };

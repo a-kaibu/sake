@@ -14,3 +14,18 @@
 - CoInitializeEx と RoInitialize は同じ回数を数える。同じ種類なら S_FALSE、違う種類は RPC_E_CHANGED_MODE (0x80010106) で数えない。
 - RoInitialize の 0 は一本、1 は複数。他の値は初期化していないスレッドで E_INVALIDARG。
 - 余分な CoUninitialize・RoUninitialize は何もしない。
+
+## CoCreateInstance (comdsound.golden、808、体験版 7766)
+
+- COM を初期化していないスレッドは、登録の無いクラスでも CO_E_NOTINITIALIZED。プロセスで最初の呼び出しは最後のエラーを 0 にし、
+  二度目からと CoUninitialize の後は変えない
+- CLSID_DirectSound (47d4d946) は IID_IDirectSound と IID_IUnknown、CLSID_DirectSound8 (3901cc3f) は IID_IDirectSound8 と
+  IID_IDirectSound を答える。CLSID_DirectSound の IID_IDirectSound8 は E_NOINTERFACE
+- 文脈 0・2 (CLSCTX_INPROC_HANDLER) は REGDB_E_CLASSNOTREG と最後のエラー 0x36B7、4 (CLSCTX_LOCAL_SERVER) は
+  REGDB_E_CLASSNOTREG と 0x57。1 と 0x17 は作る
+- 集約は CLASS_E_NOAGGREGATION、出力先の NULL は E_INVALIDARG (最後のエラーは変えない)。他の失敗は出力先を NULL にする
+- 初期化したスレッドの答えの後の最後のエラーは成功でも 0x36B7 (ERROR_SXS_KEY_NOT_FOUND)。初期化の後の最初の成功だけは実行ごとに
+  0 と 0x36B7 のどちらにもなる (探りでは書かない)。sake は 0x36B7
+- 登録の無いクラスは REGDB_E_CLASSNOTREG。どのクラスが登録されているかは機械で違うので、sake の表に無いクラスは止まる
+- サーバの DLL を載せた後の最後の CoUninitialize は最後のエラーを 0 にする (載せていなければ 0x7E、coinit.golden)
+- CoTaskMemAlloc・CoTaskMemFree (NULL も) は最後のエラーを変えない

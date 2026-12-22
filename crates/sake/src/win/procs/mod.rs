@@ -304,7 +304,9 @@ pub(super) const fn exit_count(object: &Object) -> Result<Option<Shared>, Kernel
         | Object::Timer(_)
         | Object::ChildProcess(_)
         | Object::ChildThread(_)
-        | Object::Token(_) | Object::Socket(_) => Ok(None),
+        | Object::Token(_)
+        | Object::Socket(_)
+        | Object::Snapshot(_) => Ok(None),
     }
 }
 

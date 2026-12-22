@@ -1,0 +1,142 @@
+comdsound: start
+window=0x00000001
+cold=0x800401f0 error=0x00000000 null=0x00000001 kept=0x00000000
+cold_again=0x800401f0 error=0x000004d2 null=0x00000001 kept=0x00000000
+create.cold.made=0x00000000 error=0x00000000
+create.cold.speaker=0x00000000 error=0x000036b7
+create.cold.speaker_again=0x00000000 error=0x000036b7
+create.cold.release=0x00000000
+init=0x00000000
+first=0x00000000
+first.release=0x00000000
+second=0x00000000 error=0x000036b7 null=0x00000000 kept=0x00000000
+second.release=0x00000000
+all=0x00000000 error=0x000036b7 null=0x00000000 kept=0x00000000
+all.release=0x00000000
+handler=0x80040154 error=0x000036b7 null=0x00000001 kept=0x00000000
+local=0x80040154 error=0x00000057 null=0x00000001 kept=0x00000000
+context0=0x80040154 error=0x000036b7 null=0x00000001 kept=0x00000000
+outer=0x80040110 error=0x000036b7 null=0x00000001 kept=0x00000000
+unknown=0x00000000 error=0x000036b7 null=0x00000000 kept=0x00000000
+unknown.release=0x00000000
+ds8=0x80004002 error=0x000036b7 null=0x00000001 kept=0x00000000
+buffer=0x80004002 error=0x000036b7 null=0x00000001 kept=0x00000000
+eight=0x00000000 error=0x000036b7 null=0x00000000 kept=0x00000000
+eight.release=0x00000000
+eight_ds=0x00000000 error=0x000036b7 null=0x00000000 kept=0x00000000
+eight_ds.release=0x00000000
+null.out=0x80070057 error=0x000004d2
+create.warm.made=0x00000000 error=0x00000000
+create.warm.speaker=0x00000000 error=0x000036b7
+create.warm.speaker_again=0x00000000 error=0x000036b7
+create.warm.release=0x00000000
+seven=0x00000000 error=0x000036b7 null=0x00000000 kept=0x00000000
+seven.addref=0x00000002
+seven.release=0x00000001
+seven.raw_ds=0x00000000 error=0x000004d2
+seven.raw_ds.same=0x00000001
+seven.raw_ds.release=0x00000001
+seven.raw_ds8=0x80004002 error=0x000004d2
+seven.raw_ds8.same=0x00000000
+seven.raw_unknown=0x00000000 error=0x000004d2
+seven.raw_unknown.same=0x00000000
+seven.raw_unknown.release=0x00000000
+seven.raw_buffer=0x80004002 error=0x000004d2
+seven.raw_buffer.same=0x00000000
+seven.create_buffer=0x887800aa error=0x000004d2
+seven.create_buffer.null=0x00000000
+seven.create_buffer.kept=0x00000001
+seven.create_buffer24=0x887800aa error=0x000004d2
+seven.caps=0x887800aa error=0x000004d2
+seven.caps.flags=0x00000000
+seven.duplicate=0x887800aa error=0x000004d2
+seven.duplicate.null=0x00000000
+seven.coop=0x887800aa error=0x000004d2
+seven.compact=0x887800aa error=0x000004d2
+seven.get_speaker=0x887800aa error=0x000004d2
+seven.get_speaker.kept=0x00000001
+seven.set_speaker=0x887800aa error=0x000004d2
+seven.initialize=0x00000000 error=0x00000000
+seven.initialize_again=0x88780082 error=0x000004d2
+seven.ready
+seven.ds=0x00000000 error=0x000004d2
+seven.ds.same=0x00000001
+seven.ds.release=0x00000001
+seven.ds8=0x80004002 error=0x000004d2
+seven.ds8.same=0x00000000
+seven.unknown=0x00000000 error=0x000004d2
+seven.unknown.same=0x00000000
+seven.unknown.release=0x00000000
+seven.create_buffer=0x00000000 error=0x000004d2
+seven.create_buffer.null=0x00000000
+seven.create_buffer.kept=0x00000000
+seven.create_buffer24=0x00000000 error=0x000004d2
+seven.caps=0x00000000 error=0x000004d2
+seven.caps.flags=0x00000f1f
+seven.duplicate=0x80070057 error=0x000004d2
+seven.duplicate.null=0x00000000
+seven.coop=0x00000000 error=0x000004d2
+seven.compact=0x00000000 error=0x000004d2
+seven.get_speaker=0x00000000 error=0x000036b7
+seven.get_speaker.kept=0x00000000
+seven.set_speaker=0x00000000 error=0x000004d2
+seven.last=0x00000000
+eight=0x00000000 error=0x000036b7 null=0x00000000 kept=0x00000000
+eight.addref=0x00000002
+eight.release=0x00000001
+eight.raw_ds=0x00000000 error=0x000004d2
+eight.raw_ds.same=0x00000001
+eight.raw_ds.release=0x00000001
+eight.raw_ds8=0x00000000 error=0x000004d2
+eight.raw_ds8.same=0x00000001
+eight.raw_ds8.release=0x00000001
+eight.raw_unknown=0x00000000 error=0x000004d2
+eight.raw_unknown.same=0x00000000
+eight.raw_unknown.release=0x00000000
+eight.raw_buffer=0x80004002 error=0x000004d2
+eight.raw_buffer.same=0x00000000
+eight.create_buffer=0x887800aa error=0x000004d2
+eight.create_buffer.null=0x00000000
+eight.create_buffer.kept=0x00000001
+eight.create_buffer24=0x887800aa error=0x000004d2
+eight.caps=0x887800aa error=0x000004d2
+eight.caps.flags=0x00000000
+eight.duplicate=0x887800aa error=0x000004d2
+eight.duplicate.null=0x00000000
+eight.coop=0x887800aa error=0x000004d2
+eight.compact=0x887800aa error=0x000004d2
+eight.get_speaker=0x887800aa error=0x000004d2
+eight.get_speaker.kept=0x00000001
+eight.set_speaker=0x887800aa error=0x000004d2
+eight.initialize=0x00000000 error=0x00000000
+eight.initialize_again=0x88780082 error=0x000004d2
+eight.ready
+eight.ds=0x00000000 error=0x000004d2
+eight.ds.same=0x00000001
+eight.ds.release=0x00000001
+eight.ds8=0x00000000 error=0x000004d2
+eight.ds8.same=0x00000001
+eight.ds8.release=0x00000001
+eight.unknown=0x00000000 error=0x000004d2
+eight.unknown.same=0x00000000
+eight.unknown.release=0x00000000
+eight.create_buffer=0x00000000 error=0x000004d2
+eight.create_buffer.null=0x00000000
+eight.create_buffer.kept=0x00000000
+eight.create_buffer24=0x00000000 error=0x000004d2
+eight.caps=0x00000000 error=0x000004d2
+eight.caps.flags=0x00000f1f
+eight.duplicate=0x80070057 error=0x000004d2
+eight.duplicate.null=0x00000000
+eight.coop=0x00000000 error=0x000004d2
+eight.compact=0x00000000 error=0x000004d2
+eight.get_speaker=0x00000000 error=0x000036b7
+eight.get_speaker.kept=0x00000000
+eight.set_speaker=0x00000000 error=0x000004d2
+eight.last=0x00000000
+alloc=0x00000001 error=0x000004d2
+free.error=0x000004d2
+free_null.error=0x000004d2
+uninit.error=0x00000000
+after=0x800401f0 error=0x000004d2 null=0x00000001 kept=0x00000000
+comdsound: end

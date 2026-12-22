@@ -18,6 +18,9 @@ cases! {
         ReservedGivenToEx = "CoInitializeEx の NULL でない予約の引数",
         ReservedOnUninitializedThread = "初期化していないスレッドへの NULL でない予約の引数",
         SingleOnMultiThread = "複数のスレッドのアパートメントのスレッドの CoInitialize か OleInitialize",
+        UnknownClass = "sake が作り手を持たないクラス",
+        UnmeasuredActivation = "測っていない組合せの引数の CoCreateInstance",
+        UnreadableGuid = "読めない GUID の番地",
         UnwritableOut = "書けない出力先",
     }
 }
