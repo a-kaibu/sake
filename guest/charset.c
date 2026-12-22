@@ -35,6 +35,34 @@ static void ask(const char *name, DWORD key, DWORD *source, DWORD flags) {
     words(" info", info, 9);
 }
 
+/* 知っているロケールを全て引き、一つを一行で書く: 番号、答え、コードページ、csb の二語。知らない番号
+ * (ERROR_INVALID_PARAMETER) は書かない。 */
+static void scan(void) {
+    DWORD sort;
+    DWORD sub;
+    DWORD primary;
+    for (sort = 0; sort <= 1; sort++) {
+        for (primary = 0; primary < 0xA0; primary++) {
+            for (sub = 0; sub < 0x20; sub++) {
+                DWORD locale = sort << 16 | sub << 10 | primary;
+                DWORD got[5];
+                CHARSETINFO info;
+                untouched(&info, sizeof info / 4);
+                SetLastError(MARK);
+                got[0] = locale;
+                got[1] = (DWORD)TranslateCharsetInfo((DWORD *)locale, &info, 0x1000);
+                if (GetLastError() == 87u) {
+                    continue;
+                }
+                got[2] = info.codepage;
+                got[3] = info.csb[0];
+                got[4] = info.csb[1];
+                words("known", got, 5);
+            }
+        }
+    }
+}
+
 void entry(void) {
     static const DWORD pages[] = {0, 1, 3, 42, 437, 708, 720, 737, 775, 850, 852, 855, 857, 858, 860, 861, 862, 863, 864, 865, 866, 869, 874, 932, 936, 949, 950, 1200, 1250, 1251, 1252, 1253, 1254, 1255, 1256, 1257, 1258, 1361, 10000, 20127, 28591, 65001, 0xFFFF};
     static const DWORD locales[] = {0, 0x400, 0x409, 0x411, 0x412, 0x404, 0x804, 0x419, 0x41E, 0x41F, 0x42A, 0x439, 0x7F, 0x99999};
@@ -67,6 +95,7 @@ void entry(void) {
     for (i = 0; i < sizeof locales / sizeof locales[0]; i++) {
         ask("locale", locales[i], (DWORD *)locales[i], 0x1000);
     }
+    scan();
     for (i = 0; i < sizeof flags / sizeof flags[0]; i++) {
         ask("flags", flags[i], (DWORD *)0x80, flags[i]);
     }
