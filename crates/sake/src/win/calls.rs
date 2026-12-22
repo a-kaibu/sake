@@ -194,7 +194,7 @@ impl Windows {
     ///
     /// # 契約
     /// - 拒む: スレッドの状態が無い、またはスレッドを続けられなければ `End`
-    /// - 後: `bits` を FLD m32 と同じく ST(0) へ積み、ESP と EIP を枠 `frame` にして、スレッドを実行待ちへ戻す (float を返す関数は EAX を約束しない)。隠していない x87 の例外が待っていれば、FLD と同じ例外を上げる @test(sake::guests d2dmath::the_default_host_matches_windows)
+    /// - 後: `bits` を FLD m32 と同じく ST(0) へ積み、ESP と EIP を枠 `frame` にして、スレッドを実行待ちへ戻す (float を返す関数は EAX を約束しない)。隠していない x87 の例外が待っていれば、FLD と同じ例外を上げる @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwparams::the_default_host_matches_windows) @test(sake::guests d2dmath::the_default_host_matches_windows)
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 積んだ後でスレッドを続けられずに止まるか、例外を上げる途中で止まる
     ///

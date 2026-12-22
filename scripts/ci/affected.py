@@ -764,7 +764,7 @@ def write_tests(change, tests, folder):
 
 
 # リンターの、規則の中身でない行 (規則の一覧への登録・取り込み)。
-LISTING = re.compile(r"^\s*(?:[\w:]+,|(?:pub(?:\([^)]*\))? )?use .*;)$")
+LISTING = re.compile(r"^\s*(?:[\w:]+,(?:\s*[\w:]+,)*|(?:pub(?:\([^)]*\))? )?use .*;)$")
 
 
 def lint_changed(change):
