@@ -237,31 +237,10 @@ fn gdi_colorref_kinds() {
     assert!(color.word() == word);
     let index = word & 0xFFFF;
     match color.kind() {
-        Ok(Kind::Table(got)) => assert!(word >> 16 == 0x10FF && u32::from(got) == index),
-        Ok(Kind::Palette(got)) => assert!(matches!(word >> 24, 1 | 3) && u32::from(got) == index),
-        Ok(Kind::Rgb(rgb)) => assert!(word >> 24 & 1 == 0 && word >> 16 != 0x10FF && ColorRef::of(rgb).word() == word & 0x00FF_FFFF),
-        Err(_) => assert!(word >> 24 & 1 == 1 && !matches!(word >> 24, 1 | 3)),
+        Kind::Table(got, rgb) => assert!(word & 0x11FF_0000 == 0x10FF_0000 && u32::from(got) == index && rgb.colorref() == word & 0x00FF_FFFF),
+        Kind::Palette(got) => assert!(word >> 24 & 1 == 1 && u32::from(got) == index),
+        Kind::Rgb(rgb) => assert!(word >> 24 & 1 == 0 && word & 0x10FF_0000 != 0x10FF_0000 && ColorRef::of(rgb).word() == word & 0x00FF_FFFF),
     }
-}
-
-/// 上から下の DIB の見出しは、高さの符号だけを替えて真、他はそのままで偽。符号を替えられない高さと、高さに届かない見出しは拒む。長さ 13 までの全てのバイト列。
-#[kani::proof]
-#[kani::unwind(15)]
-fn gdi_upright_header() {
-    let before: [u8; 13] = kani::any();
-    let len: usize = kani::any();
-    kani::assume(len <= before.len());
-    let answer = super::device::create::upright(before[..len].to_vec());
-    let height = i32::from_le_bytes([before[8], before[9], before[10], before[11]]);
-    let refused = len < 12 || height == i32::MIN;
-    let Some((head, top_down)) = answer else {
-        assert!(refused);
-        return;
-    };
-    assert!(!refused && top_down == (height < 0) && head.len() == len);
-    let mut want = before;
-    want[8..12].copy_from_slice(&height.wrapping_abs().to_le_bytes());
-    assert!(top_down && head[..] == want[..len] || !top_down && head[..] == before[..len]);
 }
 
 /// 任意の始まりと数と色表の長さで、色表の中に収まる範囲だけを答えること。
@@ -291,7 +270,7 @@ fn gdi_region_remove() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn gdi_handle_families() {
-    use super::{FIRST_HANDLE, family::{Family, HANDLE_STEP}};
+    use super::{FIRST_HANDLE, family::{Family, HANDLE_STEP, Handles}};
     let any = || match kani::any::<u8>() % 6 {
         0 => Family::Dc,
         1 => Family::Bitmap,
@@ -305,6 +284,10 @@ fn gdi_handle_families() {
     let handle = |at: u16, family: Family| super::Hgdi(FIRST_HANDLE + u32::from(at) * HANDLE_STEP + family.bits());
     assert_eq!(Family::from_handle(handle(first, left)), Some(left));
     assert_eq!(handle(first, left) == handle(second, right), first == second && left == right);
+    assert_eq!(Handles::FIRST.coming(left), Some(handle(0, left)));
+    let after = Handles::FIRST.advanced().unwrap();
+    assert_eq!(after.coming(right), Some(handle(1, right)));
+    assert!(after.covers(handle(0, left)) && !after.covers(handle(1, right)));
     let word: u32 = kani::any();
     if let Some(family) = Family::from_handle(super::Hgdi(word)) {
         assert_eq!(word % HANDLE_STEP, family.bits());
