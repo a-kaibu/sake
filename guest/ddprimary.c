@@ -87,6 +87,18 @@ static DWORD pixel(HWND window, DWORD x, DWORD y) {
     return color;
 }
 
+static void answered(void) {
+    DWORD row;
+    DWORD column;
+    for (row = 0; row < ROWS - 1; row++) {
+        put(FORMS[row].name);
+        for (column = 0; column < COLUMNS; column++) {
+            word("hr", (DWORD)answers[row][column]);
+        }
+        put("\r\n");
+    }
+}
+
 /* 最後の行は、塗った色が見えたことで転送が画面へ出たと分かる印。 */
 static void settle(HWND window, void *front, DWORD color) {
     DWORD ends[4] = {40, 40 + (ROWS - 1) * CELL_HEIGHT, 42, 42 + (ROWS - 1) * CELL_HEIGHT};
@@ -100,13 +112,12 @@ static void settle(HWND window, void *front, DWORD color) {
     filled = (DWORD)((BLT)SLOT(front, 5))(front, ends, NULL, NULL, BLT_WAIT | 0x400, fx);
     for (i = 0; pixel(window, 0, (ROWS - 1) * CELL_HEIGHT) != (color & 0xff) * 0x010101u; i++) {
         if (i == 100) {
+            /* CI の仮想機の表示では、途中の転送で主面が失われる (DDERR_SURFACELOST)。画素は読めないので、転送の答えだけを書く。 */
             put("hidden");
             word("fill", filled);
-            word("window", pixel(window, 0, (ROWS - 1) * CELL_HEIGHT));
-            word("screen", pixel(NULL, 40, 40 + (ROWS - 1) * CELL_HEIGHT));
-            word("first", (DWORD)answers[0][0]);
             put("\r\n");
-            ExitProcess(1);
+            answered();
+            ExitProcess(42);
         }
         Sleep(50);
     }

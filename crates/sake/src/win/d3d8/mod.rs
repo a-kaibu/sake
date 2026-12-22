@@ -13,12 +13,14 @@ mod chain;
 mod clear;
 mod copy;
 mod device;
+mod draw;
 mod factory;
 mod fixed;
 mod image;
 mod misc;
 mod needs;
 mod object;
+mod pipeline;
 #[cfg(kani)]
 mod proofs;
 mod render;

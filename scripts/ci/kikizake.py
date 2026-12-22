@@ -27,6 +27,7 @@ SUITES = {
     "ddlock": (("ddraw",), r".+", 95),
     "ddflip": (("ddraw",), r".+", 68),
     "dd8": (("ddraw",), r".+", 67),
+    "d3d8draw": (("gdi", "d3d9", "d3d9draw", "d3d8draw"), r".+", 2108),
 }
 
 # ビデオメモリの面の行の幅は表示のドライバーが決める (kikizake の DDRAW.VID: 計測機は 4 か 8 の倍数、RTX 2080 Ti の
