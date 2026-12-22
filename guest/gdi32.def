@@ -66,7 +66,6 @@ GetDeviceGammaRamp@8
 GetFontLanguageInfo@4
 GetGlyphOutlineA@28
 GetGlyphOutlineW@28
-GetGraphicsMode@4
 GetMapMode@4
 GetObjectA@12
 GetObjectType@4
@@ -129,7 +128,6 @@ SetBrushOrgEx@16
 SetDIBColorTable@16
 SetDIBits@28
 SetDIBitsToDevice@48
-SetGraphicsMode@8
 SetMapMode@8
 SetPaletteEntries@16
 SetPixel@16
