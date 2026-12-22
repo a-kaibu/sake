@@ -21,8 +21,8 @@ use super::{mciwave, needs};
 
 /// 装置の番号の関数。
 pub static APIS: [Api; 2] = [
-    api!(Winmm, "mciGetDeviceIDA", mci_get_device_id_a),
-    api!(Winmm, "mciGetDeviceIDW", mci_get_device_id_w),
+    api!(Winmm, "mciGetDeviceIDA", mci_get_device_id_a, loads Unmeasured),
+    api!(Winmm, "mciGetDeviceIDW", mci_get_device_id_w, loads Unmeasured),
 ];
 
 /// WAVE の装置の種類の名前。

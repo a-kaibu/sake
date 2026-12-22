@@ -1,0 +1,281 @@
+wasapidev: start
+cold=0x800401f0 error=0x00000000
+  made=null
+initialize=0x00000000
+first=0x00000000
+inprocess=0x00000000 error=0x000036b7
+  made=set
+same=0x00000001
+other.release=0x00000002 error=0x000004d2
+unknown=0x00000000 error=0x000036b7
+  made=set
+same=0x00000001
+other.release=0x00000002 error=0x000004d2
+wrong=0x80004002 error=0x000036b7
+  made=null
+server=0x80040154 error=0x00000057
+  made=null
+enumerator.faces
+  add=0x00000003 error=0x000004d2
+  release=0x00000002 error=0x000004d2
+  unknown=0x00000000 error=0x000004d2
+  itself=set
+  enumerator=0x00000000 error=0x000004d2
+  itself=set
+  collection=0x80004002 error=0x000004d2
+  other=null
+  device=0x80004002 error=0x000004d2
+  other=null
+  endpoint=0x80004002 error=0x000004d2
+  other=null
+  store=0x80004002 error=0x000004d2
+  other=null
+  client=0x80004002 error=0x000004d2
+  other=null
+  render=0x80004002 error=0x000004d2
+  other=null
+render=0x00000000 error=0x000004d2
+  made=set
+  count=0x00000000 error=0x000004d2
+  some=0x00000001
+render.again=0x00000000 error=0x000004d2
+  made=set
+  count=0x00000000 error=0x000004d2
+  some=0x00000001
+same=0x00000000
+other.release=0x00000000 error=0x000004d2
+both=0x00000000 error=0x000004d2
+  made=set
+  count=0x00000000 error=0x000004d2
+  some=0x00000001
+other.release=0x00000000 error=0x000004d2
+states=0x00000000 error=0x000004d2
+  made=set
+  count=0x00000000 error=0x000004d2
+  some=0x00000001
+other.release=0x00000000 error=0x000004d2
+flow.bad=0x80070057 error=0x000004d2
+  made=null
+state.none=0x80070057 error=0x000004d2
+  made=null
+state.bad=0x80070057 error=0x000004d2
+  made=null
+list.null=0x80004003 error=0x000004d2
+collection.faces
+  add=0x00000002 error=0x000004d2
+  release=0x00000001 error=0x000004d2
+  unknown=0x00000000 error=0x000004d2
+  itself=set
+  enumerator=0x80004002 error=0x000004d2
+  other=null
+  collection=0x00000000 error=0x000004d2
+  itself=set
+  device=0x80004002 error=0x000004d2
+  other=null
+  endpoint=0x80004002 error=0x000004d2
+  other=null
+  store=0x80004002 error=0x000004d2
+  other=null
+  client=0x80004002 error=0x000004d2
+  other=null
+  render=0x80004002 error=0x000004d2
+  other=null
+count.null=0x80004003 error=0x000004d2
+item=0x00000000 error=0x000004d2
+  made=set
+item.again=0x00000000 error=0x000004d2
+same=0x00000001
+again.release=0x00000002 error=0x000004d2
+item.beyond=0x80070057 error=0x000004d2
+  made=null
+item.null=0x80004003 error=0x000004d2
+collection.release=0x00000000 error=0x000004d2
+device.faces
+  add=0x00000002 error=0x000004d2
+  release=0x00000001 error=0x000004d2
+  unknown=0x00000000 error=0x000004d2
+  itself=set
+  enumerator=0x80004002 error=0x000004d2
+  other=null
+  collection=0x80004002 error=0x000004d2
+  other=null
+  device=0x00000000 error=0x000004d2
+  itself=set
+  endpoint=0x00000000 error=0x000004d2
+  other=set
+  store=0x80004002 error=0x000004d2
+  other=null
+  client=0x80004002 error=0x000004d2
+  other=null
+  render=0x80004002 error=0x000004d2
+  other=null
+device.release=0x00000000 error=0x000004d2
+default=0x00000000 error=0x000004d2
+  made=set
+default.again=0x00000000 error=0x000004d2
+  made=set
+same=0x00000000
+again.release=0x00000000 error=0x000004d2
+default.multimedia=0x00000000 error=0x000004d2
+  made=set
+again.release=0x00000000 error=0x000004d2
+default.talk=0x00000000 error=0x000004d2
+  made=set
+again.release=0x00000000 error=0x000004d2
+role.bad=0x80070057 error=0x000004d2
+  made=kept
+flow.both=0x80070057
+  made=null
+flow.bad=0x80070057 error=0x000004d2
+  made=null
+default.null=0x80004003 error=0x000004d2
+id=0x00000000 error=0x000004d2
+  text=set
+  length=0x00000037
+  head={0.0.0.00000000}.{
+id.again=0x00000000 error=0x000004d2
+  text=set
+  length=0x00000037
+  head={0.0.0.00000000}.{
+same=0x00000000
+alike=0x00000001
+id.null=0x80004003 error=0x000004d2
+state=0x00000000 error=0x000004d2
+  state=0x00000001
+state.null=0x80004003 error=0x000004d2
+named=0x00000000 error=0x000004d2
+  made=set
+same=0x00000000
+named.id=0x00000000 error=0x000004d2
+  text=set
+  length=0x00000037
+  head={0.0.0.00000000}.{
+alike=0x00000001
+again.release=0x00000000 error=0x000004d2
+named.bad=0x80070057 error=0x000004d2
+  made=null
+named.other=0x80070490 error=0x000004d2
+  made=null
+named.null=0x80004003 error=0x000004d2
+  made=null
+endpoint=0x00000000 error=0x000004d2
+flow=0x00000000 error=0x000004d2
+  flow=0x00000000
+flow.null=0x80004003 error=0x000004d2
+endpoint.faces
+  add=0x00000003 error=0x000004d2
+  release=0x00000002 error=0x000004d2
+  unknown=0x00000000 error=0x000004d2
+  other=set
+  enumerator=0x80004002 error=0x000004d2
+  other=null
+  collection=0x80004002 error=0x000004d2
+  other=null
+  device=0x00000000 error=0x000004d2
+  other=set
+  endpoint=0x00000000 error=0x000004d2
+  itself=set
+  store=0x80004002 error=0x000004d2
+  other=null
+  client=0x80004002 error=0x000004d2
+  other=null
+  render=0x80004002 error=0x000004d2
+  other=null
+endpoint.release=0x00000001 error=0x000004d2
+open=0x00000000 error=0x000004d2
+  store=set
+ description=0x00000000 error=0x000004d2
+  type=0x0000001f
+  reserved=0x00000000
+  filled=0x00000001
+  more=0x00000000
+  clear=0x00000000 error=0x000004d2
+  type=0x00000000
+  word=0x00000000
+  more=0x00000000
+ full=0x00000000 error=0x00000000
+  type=0x0000001f
+  reserved=0x00000000
+  filled=0x00000001
+  more=0x00000000
+  clear=0x00000000 error=0x000004d2
+  type=0x00000000
+  word=0x00000000
+  more=0x00000000
+ adapter=0x00000000 error=0x00000000
+  type=0x0000001f
+  reserved=0x00000000
+  filled=0x00000001
+  more=0x00000000
+  clear=0x00000000 error=0x000004d2
+  type=0x00000000
+  word=0x00000000
+  more=0x00000000
+ store.faces
+  add=0x00000003 error=0x000004d2
+  release=0x00000002 error=0x000004d2
+  unknown=0x00000000 error=0x000004d2
+  itself=set
+  enumerator=0x80004002 error=0x000004d2
+  other=null
+  collection=0x80004002 error=0x000004d2
+  other=null
+  device=0x80004002 error=0x000004d2
+  other=null
+  endpoint=0x80004002 error=0x000004d2
+  other=null
+  store=0x00000000 error=0x000004d2
+  itself=set
+  client=0x80004002 error=0x000004d2
+  other=null
+  render=0x80004002 error=0x000004d2
+  other=null
+  release=0x00000001 error=0x000004d2
+open.write=0x00000000 error=0x000004d2
+  store=set
+  release=0x00000001 error=0x000004d2
+open.both=0x00000000 error=0x000004d2
+  store=set
+  release=0x00000001 error=0x000004d2
+open.bad=0x80070057 error=0x000004d2
+  store=null
+open.null=0x80004003 error=0x000004d2
+activate=0x00000000 error=0x000036b7
+  made=set
+activate.again=0x00000000 error=0x000036b7
+same=0x00000000
+second.release=0x00000000 error=0x000004d2
+client.faces
+  add=0x00000002 error=0x000004d2
+  release=0x00000001 error=0x000004d2
+  unknown=0x00000000 error=0x000004d2
+  other=set
+  enumerator=0x80004002 error=0x000004d2
+  other=null
+  collection=0x80004002 error=0x000004d2
+  other=null
+  device=0x80004002 error=0x000004d2
+  other=null
+  endpoint=0x80004002 error=0x000004d2
+  other=null
+  store=0x80004002 error=0x000004d2
+  other=null
+  client=0x00000000 error=0x000004d2
+  itself=set
+  render=0x80004002 error=0x000004d2
+  other=null
+activate.inprocess=0x00000000 error=0x000036b7
+  made=set
+  release=0x00000000 error=0x000004d2
+activate.server=0x00000000 error=0x000036b7
+  made=set
+  release=0x00000000 error=0x000004d2
+activate.unknown=0x80004002 error=0x000004d2
+  made=null
+activate.wrong=0x80004002 error=0x000004d2
+  made=null
+activate.null=0x80004003 error=0x000004d2
+client.release=0x00000000 error=0x000004d2
+device.release=0x00000000 error=0x000004d2
+enumerator.release=0x00000001 error=0x000004d2
+wasapidev: end

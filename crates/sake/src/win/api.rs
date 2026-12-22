@@ -6,7 +6,7 @@
 //! (扱う使い方、返す値とエラー、扱わない使い方) は `docs/apis.toml` の台帳が持ち、sake-lint が
 //! 表と台帳の一致を確かめる。
 
-
+use crate::win::companions::Deeds;
 use crate::win::cases::CoreCase;
 use kome::{ProcessId, ThreadId};
 
@@ -16,8 +16,6 @@ use crate::end::{End, Unsupported};
 use crate::win::cases::Case;
 use crate::guest::Va;
 
-mod after_load;
-pub(in crate::win) use self::after_load::AfterLoad;
 
 /// 引数の数の上限 (CreateFontA の 14)。[`api!`] は表の行ごとに、引数の数がこれを超えないことをコンパイルで確かめる。
 pub const MAX_ARGS: usize = 14;
@@ -45,10 +43,16 @@ pub struct Handler(pub fn(&mut Windows, &mut Env<'_>, &Call<'_>) -> Result<Reply
 pub enum Dll {
     /// レジストリ。
     Advapi32,
+    /// 時間を守る仕事のスレッドの優先度。
+    Avrt,
+    /// Windows Runtime の初期化。
+    Combase,
     /// アプリのモデル (kernel.appcore)。
     Appcore,
     /// コモンコントロール。
     Comctl32,
+    /// Direct3D 11。
+    D3d11,
     /// DirectDraw と Direct3D 7。
     Ddraw,
     /// D3DX 9 の 35 版。
@@ -59,10 +63,14 @@ pub enum Dll {
     Dinput8,
     /// DirectSound。
     Dsound,
+    /// 画面のアダプタと、画面へ出す鎖。
+    Dxgi,
     /// DirectWrite。
     Dwrite,
     /// GDI。
     Gdi32,
+    /// 人が触る装置。
+    Hid,
     /// GDI+。
     Gdiplus,
     /// プロセス・スレッド・メモリ・ファイル。
@@ -81,12 +89,18 @@ pub enum Dll {
     Quartz,
     /// sake の C のランタイム (sake-crt) が呼ぶ sake 自身の口。
     Sake,
+    /// 画面の DPI。
+    Shcore,
     /// 特別なフォルダ。
     Shell32,
     /// ウィンドウ・メッセージ・入力・資源。
     User32,
     /// ファイルの版の情報。
     Version,
+    /// psapi.dll。
+    Psapi,
+    /// HTTP。
+    Winhttp,
     /// 音・時計・ジョイスティック・MCI。
     Winmm,
     /// Windows ソケット。
@@ -119,7 +133,7 @@ pub enum Dll {
 
 impl Dll {
     /// 全ての DLL。
-    pub const ALL: [Dll; 36] = [Dll::Advapi32, Dll::Appcore, Dll::Comctl32, Dll::D2d1, Dll::D3d8, Dll::D3d9, Dll::D3dx9, Dll::Ddraw, Dll::Dinput, Dll::Dinput8, Dll::Dsound, Dll::Dwrite, Dll::Gdi32, Dll::Gdiplus, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Msacm32, Dll::Msimg32, Dll::Msvfw32, Dll::Ole32, Dll::Oleaut32, Dll::Quartz, Dll::Sake, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Usp10, Dll::Uxtheme, Dll::Version, Dll::Winmm, Dll::Ws2_32, Dll::Wtsapi32, Dll::Xinput1_3, Dll::Xinput1_4, Dll::Xinput9_1_0];
+    pub const ALL: [Dll; 44] = [Dll::Advapi32, Dll::Appcore, Dll::Avrt, Dll::Combase, Dll::Comctl32, Dll::D2d1, Dll::D3d11, Dll::D3d8, Dll::D3d9, Dll::D3dx9, Dll::Ddraw, Dll::Dinput, Dll::Dinput8, Dll::Dsound, Dll::Dwrite, Dll::Dxgi, Dll::Gdi32, Dll::Gdiplus, Dll::Hid, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Msacm32, Dll::Msimg32, Dll::Msvfw32, Dll::Ole32, Dll::Oleaut32, Dll::Psapi, Dll::Quartz, Dll::Sake, Dll::Shcore, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Usp10, Dll::Uxtheme, Dll::Version, Dll::Winhttp, Dll::Winmm, Dll::Ws2_32, Dll::Wtsapi32, Dll::Xinput1_3, Dll::Xinput1_4, Dll::Xinput9_1_0];
 
     /// モジュールの名前 (小文字、拡張子なし)。
     ///
@@ -129,15 +143,20 @@ impl Dll {
     pub const fn name(self) -> &'static str {
         match self {
             Dll::Advapi32 => "advapi32",
+            Dll::Avrt => "avrt",
+            Dll::Combase => "combase",
             Dll::Appcore => "kernel.appcore",
             Dll::Comctl32 => "comctl32",
+            Dll::D3d11 => "d3d11",
             Dll::D3dx9 => "d3dx9_35",
             Dll::Ddraw => "ddraw",
             Dll::Dinput => "dinput",
             Dll::Dinput8 => "dinput8",
             Dll::Dsound => "dsound",
+            Dll::Dxgi => "dxgi",
             Dll::Dwrite => "dwrite",
             Dll::Gdi32 => "gdi32",
+            Dll::Hid => "hid",
             Dll::Gdiplus => "gdiplus",
             Dll::Kernel32 => "kernel32",
             Dll::Mpr => "mpr",
@@ -145,11 +164,14 @@ impl Dll {
             Dll::Msvfw32 => "msvfw32",
             Dll::Ole32 => "ole32",
             Dll::Oleaut32 => "oleaut32",
+            Dll::Psapi => "psapi",
             Dll::Quartz => "quartz",
             Dll::Sake => "sake",
+            Dll::Shcore => "shcore",
             Dll::Shell32 => "shell32",
             Dll::User32 => "user32",
             Dll::Version => "version",
+            Dll::Winhttp => "winhttp",
             Dll::Winmm => "winmm",
             Dll::Ws2_32 => "ws2_32",
             Dll::Imm32 => "imm32",
@@ -178,15 +200,20 @@ impl Dll {
     pub fn tables(self) -> &'static [&'static [Api]] {
         match self {
             Dll::Advapi32 => &super::advapi32::TABLES,
+            Dll::Avrt => &super::avrt::TABLES,
+            Dll::Combase => &super::combase::TABLES,
             Dll::Appcore => &super::appcore::TABLES,
             Dll::Comctl32 => &super::comctl32::TABLES,
+            Dll::D3d11 => &super::d3d11::TABLES,
             Dll::D3dx9 => &super::d3dx9::TABLES,
             Dll::Ddraw => &super::ddraw::TABLES,
             Dll::Dinput => &super::dinput::TABLES,
             Dll::Dinput8 => &super::dinput8::TABLES,
             Dll::Dsound => &super::dsound::TABLES,
+            Dll::Dxgi => &super::dxgi::TABLES,
             Dll::Dwrite => &super::dwrite::TABLES,
             Dll::Gdi32 => &super::gdi32::TABLES,
+            Dll::Hid => &super::hid::TABLES,
             Dll::Gdiplus => &super::gdiplus::TABLES,
             Dll::Kernel32 => &super::kernel32::TABLES,
             Dll::Mpr => &super::mpr::TABLES,
@@ -194,11 +221,14 @@ impl Dll {
             Dll::Msvfw32 => &super::msvfw32::TABLES,
             Dll::Ole32 => &super::ole32::TABLES,
             Dll::Oleaut32 => &super::oleaut32::TABLES,
+            Dll::Psapi => &super::psapi::TABLES,
             Dll::Quartz => &super::quartz::TABLES,
             Dll::Sake => &super::crt::TABLES,
+            Dll::Shcore => &super::shcore::TABLES,
             Dll::Shell32 => &super::shell32::TABLES,
             Dll::User32 => &super::user32::TABLES,
             Dll::Version => &super::version::TABLES,
+            Dll::Winhttp => &super::winhttp::TABLES,
             Dll::Winmm => &super::winmm::TABLES,
             Dll::Ws2_32 => &super::ws2_32::TABLES,
             Dll::Imm32 => &super::imm32::TABLES,
@@ -244,6 +274,8 @@ pub struct Api {
     pub call: Handler,
     /// プロセスで一度だけの user32 の準備 (GetSystemMetrics の最初の呼び出しなど) との関わり。
     pub first_use: FirstUse,
+    /// 呼ぶと Windows が DLL を読み込む動作。
+    pub(in crate::win) deeds: Deeds,
 }
 
 impl PartialEq for Api {
@@ -307,31 +339,47 @@ pub(crate) struct At {
 
 /// 表の一行を作る。引数の数は処理の関数の引数の配列の長さから決める (表に数を書かない)。user32 の行は
 /// 一度だけの準備との関わり ([`FirstUse`]) を四つ目に書ける (書かなければ測っていない関数)。sake の口の行も、user32 の関数の
-/// 互換層の側 (kernelbase.dll の PeekMessageA の遅い道など) なら書ける。他の DLL の行は関わらない。
+/// 互換層の側 (kernelbase.dll の PeekMessageA の遅い道など) なら書ける。他の DLL の行は関わらない。呼ぶと Windows が DLL を
+/// 読み込む関数の行は、終わりに `loads <動作>` を書く ([`crate::win::companions::Deed`]。docs/measured/psapi.md)。
 macro_rules! api {
-    (User32, $name:literal, $handler:ident) => {
-        $crate::win::api::api!(@row User32, $name, $handler, $crate::win::api::FirstUse::UNMEASURED)
+    ($dll:ident, $name:literal, $handler:ident, loads $deed:ident) => {
+        $crate::win::api::api!(@row $dll, $name, $handler, $crate::win::api::first_use!($dll), $crate::win::companions::Deeds::of($crate::win::companions::Deed::$deed))
+    };
+    (User32, $name:literal, $handler:ident, $first:expr, loads $deed:ident) => {
+        $crate::win::api::api!(@row User32, $name, $handler, $first, $crate::win::companions::Deeds::of($crate::win::companions::Deed::$deed))
     };
     (User32, $name:literal, $handler:ident, $first:expr) => {
-        $crate::win::api::api!(@row User32, $name, $handler, $first)
+        $crate::win::api::api!(@row User32, $name, $handler, $first, $crate::win::companions::Deeds::NONE)
     };
     (Sake, $name:literal, $handler:ident, $first:expr) => {
-        $crate::win::api::api!(@row Sake, $name, $handler, $first)
+        $crate::win::api::api!(@row Sake, $name, $handler, $first, $crate::win::companions::Deeds::NONE)
     };
     ($dll:ident, $name:literal, $handler:ident) => {
-        $crate::win::api::api!(@row $dll, $name, $handler, $crate::win::api::FirstUse::Outside)
+        $crate::win::api::api!(@row $dll, $name, $handler, $crate::win::api::first_use!($dll), $crate::win::companions::Deeds::NONE)
     };
-    (@row $dll:ident, $name:literal, $handler:ident, $first:expr) => {
+    (@row $dll:ident, $name:literal, $handler:ident, $first:expr, $deeds:expr) => {
         Api {
             module: $crate::win::api::Dll::$dll,
             name: $name,
             args: $crate::win::ctx::args_of(&$handler),
             call: $crate::win::api::Handler(|win, env, call| $crate::win::ctx::dispatch($handler, win, env, call)),
             first_use: $first,
+            deeds: $deeds,
         }
     };
 }
 pub(crate) use api;
+
+/// 一度だけの準備との関わりを書かない行の [`FirstUse`]: user32 なら測っていない関数、他の DLL なら関わらない。
+macro_rules! first_use {
+    (User32) => {
+        $crate::win::api::FirstUse::UNMEASURED
+    };
+    ($dll:ident) => {
+        $crate::win::api::FirstUse::Outside
+    };
+}
+pub(crate) use first_use;
 
 /// 表の中の関数を探す。
 ///
