@@ -392,6 +392,14 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - UnmapViewOfFile は見え方の途中のアドレスでも全てを外し、成功は最後のエラーを変えない。二度目・NULL・VirtualAlloc の領域は 487。写像のハンドルを閉じても見え方は残る。MapViewOfFileEx は空いた 64 KiB の境なら置き、使用中 (VirtualAlloc の予約の中も) は 487、揃っていなければ 1132。
 - SEC_RESERVE の見え方のページは MEM_RESERVE で、書くと例外。見え方の中の VirtualAlloc(MEM_COMMIT) はそのページを写像で確定し、確定した見え方は求めた権限 (読み書きの見え方は PAGE_READONLY・PAGE_READWRITE、書くまで共有の見え方は PAGE_WRITECOPY で、PAGE_READWRITE は 87)、他の見え方はそれぞれの見え方の権限で見せる。確定済みのページは求めた権限になる。見え方を越える範囲と MEM_RESERVE は 487。
 
+### 名前の付いた写像を二つのプロセスで使う (guest/sharemap.golden、CI の Windows (windows-2025)、2026-12-22)
+
+- 親が書いた値は子に、子が書いた値は親に見える。書くまで共有の見え方は、写す前は他のプロセスの書いた値を見せ、写した後は自分の値だけを見せる。
+- SEC_RESERVE の写像で一つのプロセスが確定したページは、他のプロセスの見え方でも MEM_COMMIT・PAGE_READWRITE になり、値も見える。確定したプロセスが終わっても確定したまま。
+- 写像は、どれかのプロセスにハンドルか見え方が残る間は生きる。ハンドルを閉じ忘れて終わったプロセスの分は終わりで消える: そのプロセスだけが持っていた写像は、終わった後の OpenFileMappingA で 2。
+- 名前は最後のハンドルで消える。見え方だけが残る写像は、値は読めても OpenFileMappingA は 2。
+- FILE_MAP_WRITE で開いたハンドルは読み書きの見え方だけを許し、読む見え方と書くまで共有の見え方は 5。FILE_MAP_READ | FILE_MAP_WRITE のハンドルは三つとも許す。
+
 ### ファイルを裏にする、読むだけと書くまで共有の写像 (guest/filemapro.golden、CI の Windows (windows-2025)、2026-12-21)
 
 - 大きさ 0 はファイル全体。空のファイルの全体は 1006、ファイルより大きい大きさ (4 GiB 以上も) は 8。成功は最後のエラー 0。
