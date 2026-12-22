@@ -1270,6 +1270,7 @@ sake::guests popmenu::any_working_host_matches_windows
 sake::guests popmenu::the_default_host_matches_windows
 sake::guests popsized::any_working_host_matches_windows
 sake::guests popsized::the_default_host_matches_windows
+sake::guests postsys::the_default_host_matches_windows
 sake::guests printf::any_working_host_matches_windows
 sake::guests printf::the_default_host_matches_windows
 sake::guests process::any_working_host_matches_windows

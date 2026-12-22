@@ -58,6 +58,7 @@ pub(in crate::win) mod screen;
 pub mod child;
 mod form;
 mod usage;
+mod postable;
 mod richedit;
 mod timer;
 mod uncover;
