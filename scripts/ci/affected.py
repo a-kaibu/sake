@@ -675,7 +675,7 @@ def generated(change):
     """変えたソースが作る表の名前。
 
     build.rs の行ごとに、その行の作る表を引く: 行に名前があればその表、中の関数を呼ぶ行はその関数の作る表、どちらでもなければ同じ関数の
-    次の名前の表 (中身を作ってから書く)、それも無ければその関数を呼ぶ行の作る表。build/ の下のモジュールの作る表は、それと、それを使う
+    変更した局所変数を読む行の表、結びつきが不明なら後続の全ての表、それも無ければその関数を呼ぶ行の作る表。build/ の下のモジュールの作る表は、それと、それを使う
     build/ の下のモジュールを、build.rs で呼ぶ行から引く。
     """
     found = set()
@@ -686,9 +686,12 @@ def generated(change):
         called = [set(re.findall(r"\b(\w+)\(", line)) for line in lines]
         waiting = {line for _, _, start, count in change.hunks.get(script, []) for line in range(max(start, 1), start + max(count, 1)) if line <= len(lines)}
 
-        beside = {path.relative_to(change.root / script[:-3]).parts[0].removesuffix(".rs"): path for path in sorted((change.root / script[:-3]).glob("**/*.rs"))}
+        beside = {}
+        for path in sorted((change.root / script[:-3]).glob("**/*.rs")):
+            module = path.relative_to(change.root / script[:-3]).parts[0].removesuffix(".rs")
+            beside.setdefault(module, []).append(path)
         modules = {match[2] for path in change.files if (match := GENERATOR.match(path)) and f"{match[1]}.rs" == script and match[2]}
-        while more := {name for name, path in beside.items() if name not in modules and mentioned(path.read_text(encoding="utf-8"), modules)}:
+        while more := {name for name, paths in beside.items() if name not in modules and any(mentioned(path.read_text(encoding="utf-8"), modules) for path in paths)}:
             modules |= more
         waiting |= {at for at, line in enumerate(lines, 1) if mentioned(line, modules)}
 
@@ -701,7 +704,16 @@ def generated(change):
             within = {row for row in inside if row[0] in called[at - 1] and row not in around}
             here = named[at - 1].union(*(named[line - 1] for _, start, end in within for line in range(start, end + 1)))
             name, _, end = around[-1]
-            here = here or next((tables for tables in named[at:end] if tables), set())
+            if not here:
+                binding = re.match(r"\s*let\s+(?:mut\s+)?(\w+)\s*=", lines[at - 1])
+                if binding:
+                    uses = {line for line in range(at + 1, end + 1)
+                            if re.search(rf"\b{binding[1]}\b", lines[line - 1])}
+                    if uses:
+                        waiting |= uses
+                        continue
+                # 同じ値を複数の表に使う場合もある。結びつきが不明なら全てを選ぶ。
+                here = set().union(*(named[line - 1] for line in range(at, end + 1)))
             found |= here
             if not here:
                 waiting |= {line for line, calls in enumerate(called, 1) if name in calls}
@@ -771,7 +783,7 @@ def edited_jobs(change):
 
 
 # Chrome で動かす製品 (sake-node の wasm32) に入るソース。入らない crate の名前を除くので、新しい crate は確かめる側に入る。
-WASM = (r"^(?:crates/(?!sake-(?:bench|census|cli|harness|host-fake|host-native|lint|linux|prof|rawread-ci|runner|testkit|wasmi|win16)/)[^/]+/(?:src/|build/|build\.rs$|Cargo\.toml$)"
+WASM = (r"^(?:crates/(?!sake-(?:bench|census|cli|harness|host-fake|host-native|lint|prof|rawread-ci|runner|testkit|wasmi|win16)/)[^/]+/(?:src/|build/|build\.rs$|Cargo\.toml$)"
         r"|Cargo\.(?:toml|lock)$|\.cargo/|rust-toolchain\.toml$)")
 
 
