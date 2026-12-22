@@ -4,6 +4,7 @@
  * - 幅・段・枚・形・使い方・結び先・その他の旗の、受ける組と誤った組。
  * - 説明を渡さない見え方と、段と枚を選んだ見え方。
  * - 初めの中身の、段と枚ごとの読み出しと、一部の写し。
+ * - 答えるインターフェイスと、段と枚を選んだ塗りつぶし。
  * - 全ての形について、作れるか。
  */
 #include "d3d11.h"
@@ -13,6 +14,7 @@ typedef void(WINAPI *COPY_PART)(void *context, void *to, DWORD to_sub, DWORD x, 
 typedef void(WINAPI *UPDATE)(void *context, void *to, DWORD sub, const DWORD *box, const void *data, DWORD row, DWORD slice);
 typedef DWORD(WINAPI *MAP)(void *context, void *resource, DWORD sub, DWORD kind, DWORD flags, void *out);
 typedef void(WINAPI *UNMAP)(void *context, void *resource, DWORD sub);
+typedef void(WINAPI *CLEAR)(void *context, void *view, const DWORD *color);
 
 #define CTX(type, slot) SLOT(type, context, slot)
 
@@ -183,6 +185,58 @@ static void contents(void) {
     drop(back);
 }
 
+/* 答えるインターフェイスと、主な面と同じ番地か。 */
+static void kinds(const char *name, const DWORD *desc) {
+    static const struct {
+        const char *name;
+        IID iid;
+    } IIDS[] = {
+        {"unknown", {0x00000000, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}}},
+        {"child", {0x1841E5C8, 0x16B0, 0x489B, {0xBC, 0xC8, 0x44, 0xCF, 0xB0, 0xD5, 0xDE, 0xAE}}},
+        {"resource", {0xDC8E63F3, 0xD12B, 0x4952, {0xB4, 0x7B, 0x5E, 0x45, 0x02, 0x6A, 0x86, 0x2D}}},
+        {"buffer", {0x48570B85, 0xD1EE, 0x4FCD, {0xA2, 0x50, 0xEB, 0x35, 0x07, 0x22, 0xB0, 0x37}}},
+        {"texture1d", {0xF8FB5C27, 0xC6B3, 0x4F75, {0xA4, 0xC8, 0x43, 0x9A, 0xF2, 0xEF, 0x56, 0x4C}}},
+        {"texture2d", {0x6F15AAF2, 0xD208, 0x4E89, {0x9A, 0xB4, 0x48, 0x95, 0x35, 0xD3, 0x4F, 0x9C}}},
+        {"dxgi_object", {0xAEC22FB8, 0x76F3, 0x4639, {0x9B, 0xE0, 0x28, 0xEB, 0x43, 0xA6, 0x7A, 0x2E}}},
+        {"dxgi_resource", {0x035F3AB4, 0x482E, 0x4E50, {0xB4, 0x1F, 0x8A, 0x7F, 0x8B, 0xD8, 0x96, 0x0B}}},
+        {"dxgi_resource1", {0x30961379, 0x4609, 0x4A41, {0x99, 0x8E, 0x54, 0xFE, 0x56, 0x7E, 0xE0, 0xC1}}},
+        {"dxgi_surface", {0xCAFCB56C, 0x6AC3, 0x4889, {0xBF, 0x47, 0x9E, 0x23, 0xBB, 0xD2, 0x60, 0xEC}}},
+        {"dxgi_surface1", {0x4AE63092, 0x6327, 0x4C1B, {0x80, 0xAE, 0xBF, 0xE1, 0x2E, 0xA3, 0x2B, 0x86}}},
+        {"dxgi_surface2", {0xABA496DD, 0xB617, 0x4CB8, {0xA8, 0x66, 0xBC, 0x44, 0xD7, 0xEB, 0x1F, 0xA2}}},
+    };
+    void *made = ribbon(name, desc, NULL);
+    DWORD i;
+    for (i = 0; i < sizeof IIDS / sizeof IIDS[0]; i++) {
+        void *face = NULL;
+        put(" ");
+        put(IIDS[i].name);
+        put_value("hr", SLOT(QUERY, made, QUERY_INTERFACE)(made, &IIDS[i].iid, &face));
+        put_value("main", face == made);
+        done();
+        drop(face);
+    }
+    drop(made);
+}
+
+/* 段と枚を選んだ描く先の塗りつぶし。 */
+static void clears(void) {
+    static const DWORD FULL[8] = {5, 2, 3, 0x1C, 0, BIND_RTV, 0, 0}, BACK[8] = {5, 2, 3, 0x1C, 3, 0, CPU_READ, 0};
+    static const DWORD VIEWS[][5] = {{0x1C, 3, 0, 1, 2}, {0x1C, 2, 1, 0, 0}, {0x1C, 3, 1, 2, 1}};
+    static const DWORD COLORS[][4] = {{0x3F800000, 0, 0x3F000000, 0x3F800000}, {0, 0x3F800000, 0, 0x3E800000}, {0x3E800000, 0x3E800000, 0x3F800000, 0}};
+    void *full = ribbon("clears.full", FULL, NULL), *back = ribbon("clears.back", BACK, NULL);
+    DWORD i;
+    for (i = 0; i < 3; i++) {
+        void *target = NULL;
+        SLOT(MAKE_VIEW, device, DEVICE3_CREATE_RENDER_TARGET_VIEW)(device, full, VIEWS[i], &target);
+        CTX(CLEAR, CONTEXT2_CLEAR_RENDER_TARGET_VIEW)(context, target, COLORS[i]);
+        drop(target);
+    }
+    CTX(COPY_ALL, CONTEXT2_COPY_RESOURCE)(context, back, full);
+    read("cleared", back, 5, 2, 3);
+    drop(full);
+    drop(back);
+}
+
 /* 形 0 から 132 までの、結び先ごとの、作れるかの並び。 */
 static void formats(void) {
     static const DWORD BINDS[] = {0, BIND_SRV, BIND_RTV, BIND_DSV, BIND_UAV};
@@ -218,7 +272,10 @@ void entry(void) {
     put_value("null.bad", SLOT(MAKE_DATA, device, DEVICE3_CREATE_TEXTURE_1D)(device, DESCS[5], NULL, NULL));
     done();
     given();
+    kinds("kinds.one", DESCS[0]);
+    kinds("kinds.many", DESCS[2]);
     contents();
+    clears();
     formats();
     put("\r\nd3d11lines: end\r\n");
     ExitProcess(42);

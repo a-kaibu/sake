@@ -4,14 +4,16 @@
  * - 全ての形について、作れるか。
  * - 範囲・旗・次元・形の組の答えと、GetDesc の書く語。
  * - 説明を渡さないとき。
- * - 重なる見え方の結び付け。
+ * - 重なる見え方の結び付けと、範囲を選んだ描く先の塗りつぶし。
  */
 #include "d3d11.h"
 
 typedef void(WINAPI *SLOTS_CALL)(void *context, DWORD first, DWORD many, void **objects);
 typedef void(WINAPI *UAV_CALL)(void *context, DWORD first, DWORD many, void **views, const DWORD *counts);
-typedef void(WINAPI *TARGETS_CALL)(void *context, DWORD many, void **targets, void *depth);
-typedef void(WINAPI *TARGETS_TAKE)(void *context, DWORD many, void **targets, void **depth);
+typedef void(WINAPI *CLEAR)(void *context, void *view, const DWORD *color);
+typedef void(WINAPI *COPY_ALL)(void *context, void *to, void *from);
+typedef DWORD(WINAPI *MAP)(void *context, void *resource, DWORD sub, DWORD kind, DWORD flags, void *out);
+typedef void(WINAPI *UNMAP)(void *context, void *resource, DWORD sub);
 
 #define CTX(type, slot) SLOT(type, context, slot)
 enum { MISC_RAW = 0x20, MISC_STRUCTURED = 0x40 };
@@ -35,10 +37,10 @@ static void *buffer(const char *name, DWORD size, DWORD bind, DWORD misc, DWORD 
     return made;
 }
 
-/* 見え方を一つ作り、答えと、できたら説明の語を書く。 */
+/* 見え方を一つ作り、答えと、できたら説明の語を書く。次元の使わない語は、装置が決まった値を書かないので、書き出さない。 */
 static void *view(const char *name, void *of, DWORD role, const DWORD *desc) {
     void *made = (void *)0x11;
-    DWORD words[6], i;
+    DWORD words[6];
     DWORD answer = SLOT(MAKE_VIEW, device, MAKES[role])(device, of, desc, &made);
     put(name);
     put(".");
@@ -52,11 +54,8 @@ static void *view(const char *name, void *of, DWORD role, const DWORD *desc) {
         done();
         return NULL;
     }
-    for (i = 0; i < 6; i++) {
-        words[i] = 0x11;
-    }
     SLOT(DESC, made, VIEW_DESC)(made, words);
-    put_words(words, 6);
+    put_words(words, role == UAV || words[1] == 11 ? 5 : 4);
     done();
     return made;
 }
@@ -175,6 +174,28 @@ static void overlap(void *of) {
     }
 }
 
+/* 範囲を選んだ描く先の塗りつぶし。 */
+static void clears(void *of) {
+    static const DWORD DESCS[][4] = {{28, 1, 0, 0xFFFFFFFF}, {28, 1, 1, 3}, {2, 1, 2, 1}, {6, 1, 1, 1}, {61, 1, 62, 2}};
+    static const DWORD COLORS[][4] = {{0, 0, 0, 0}, {0x3F800000, 0, 0x3F000000, 0x3F800000}, {0x3F800000, 0x40000000, 0x40400000, 0x40800000}, {0x40A00000, 0x40C00000, 0x40E00000, 0}, {0x3F000000, 0, 0, 0}};
+    DWORD desc[6] = {64, 3, 0, CPU_READ, 0, 0}, got[3] = {0, 0, 0}, i;
+    void *back = NULL;
+    SLOT(MAKE_DATA, device, DEVICE3_CREATE_BUFFER)(device, desc, NULL, &back);
+    for (i = 0; i < 5; i++) {
+        void *target = view("clears", of, RTV, DESCS[i]);
+        if (target != NULL) {
+            CTX(CLEAR, CONTEXT2_CLEAR_RENDER_TARGET_VIEW)(context, target, COLORS[i]);
+            CTX(COPY_ALL, CONTEXT2_COPY_RESOURCE)(context, back, of);
+            put_value("map", CTX(MAP, CONTEXT2_MAP)(context, back, 0, 1, 0, got));
+            put_words((const DWORD *)got[0], 16);
+            done();
+            CTX(UNMAP, CONTEXT2_UNMAP)(context, back, 0);
+        }
+        drop_view(target);
+    }
+    drop_view(back);
+}
+
 void entry(void) {
     void *typed, *raw, *structured, *thin, *plain;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -192,6 +213,7 @@ void entry(void) {
     shapes("structured", structured);
     drop_view(view("plain", plain, SRV, NULL));
     overlap(typed);
+    clears(typed);
     put("\r\nd3d11buffers: end\r\n");
     ExitProcess(42);
 }
