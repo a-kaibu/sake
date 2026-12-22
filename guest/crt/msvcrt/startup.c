@@ -81,6 +81,10 @@ char **__p__acmdln(void) {
     return &_acmdln;
 }
 
+char ***__p___initenv(void) {
+    return &__initenv;
+}
+
 int *__p__fmode(void) {
     return &_fmode;
 }
@@ -263,6 +267,25 @@ OnExit _onexit(OnExit function) {
 
 int atexit(OnExit function) {
     return _onexit(function) == NULL ? -1 : 0;
+}
+
+/* 呼ぶ側の DLL が持つ登録の表 (*begin から *end) の終わりに関数を足す。表は malloc の塊で、一つずつ広げる。領域が
+ * 取れなければ NULL で、表は変えない。 */
+OnExit __dllonexit(OnExit function, OnExit **begin, OnExit **end) {
+    OnExit result = NULL;
+    size_t count;
+    OnExit *grown;
+    lock_number(EXIT_LOCK1);
+    count = (size_t)(*end - *begin);
+    grown = (OnExit *)realloc(*begin, (count + 1) * sizeof(OnExit));
+    if (grown != NULL) {
+        grown[count] = function;
+        *begin = grown;
+        *end = grown + count + 1;
+        result = function;
+    }
+    unlock_number(EXIT_LOCK1);
+    return result;
 }
 
 /* 登録した関数を逆の順に一度ずつ呼ぶ (呼ぶ関数が登録した関数も呼ぶ)。 */
