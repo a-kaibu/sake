@@ -49,6 +49,32 @@ pub(in crate::win) struct MeasuredSet {
     pub(in crate::win) absent: &'static [&'static str],
 }
 
+/// 読み込みと export の名前だけを作る DLL: GetProcAddress は Windows が export する名前に、呼ばれたら止まる入口を返す。
+/// 体験版 47d8 は起動で d3dx9_43.dll から D3DXCreateEffect を引き、効果を使う設定のときだけ呼ぶ (guest/loaddx43.golden・exportsdx43.golden)。
+pub(in crate::win) const EXPORT_DLLS: [&str; 1] = ["d3dx9_43"];
+
+/// DLL `stem` を読み込むと user32 と gdi32 も読み込まれるか: gdi32 を import する d3dx9 の版 (guest/loaddx43.golden・loaddx35.golden の user32・gdi32)。
+///
+/// # 契約
+/// - 後: d3dx9_35 か [`EXPORT_DLLS`] の DLL なら真 @test(sake::guests loaddx43::the_default_host_matches_windows) @test(sake::guests loaddx35::the_default_host_matches_windows)
+pub(super) fn brings_user32(stem: &str) -> bool {
+    stem == crate::win::api::Dll::D3dx9.name() || EXPORT_DLLS.contains(&stem)
+}
+
+/// user32 と、それと一緒に読み込まれる gdi32 を、読み込んだまま放さないものにする ([`KEPT`]。他の DLL と一緒に読み込まれたときのパスは
+/// 測っていないので、初めてならパスを持たない)。
+///
+/// # 契約
+/// - 後: user32 と gdi32 が放さない表の DLL になる @test(sake::guests loaddx43::the_default_host_matches_windows)
+/// - 変える: modules
+pub(super) fn keep_user32(modules: &mut super::TableModules) {
+    for (kept, companion, _) in KEPT {
+        for stem in [kept, companion] {
+            modules.entry(stem.to_owned()).or_default().imported = true;
+        }
+    }
+}
+
 /// クラスだけを作る DLL。riched32 は RichEdit 1.0 のクラス (RICHEDIT) を、一緒に読み込まれる riched20 は RichEdit20A を登録する。
 /// guest/richedit.golden (kernel32・user32・gdi32 を import) と guest/richctl.golden (体験版 206195984562 と同じ advapi32・kernel32・
 /// comctl32・comdlg32・gdi32・shell32・user32・ole32 を import。コモンコントロール版 6 の manifest を付けても同じ) の known。
@@ -422,6 +448,16 @@ mod tests {
         ("richedit", include_str!("../../../../../../guest/richedit.golden")),
         ("richctl", include_str!("../../../../../../guest/richctl.golden")),
     ];
+
+    /// export の名前だけの DLL は、名前の表 (guest/exports*.golden) に在り、関数の表を持つ DLL ([`crate::win::api::Dll`]) でない。
+    #[test]
+    fn export_dlls_are_measured_and_have_no_table() {
+        for stem in super::EXPORT_DLLS {
+            assert_eq!(crate::win::exports::exported(stem, "D3DXCreateEffect"), Some(true), "{stem}");
+            assert_eq!(crate::win::exports::exported(stem, "D3DXNoSuchName"), Some(false), "{stem}");
+            assert!(crate::win::api::Dll::named(stem).is_none(), "{stem}");
+        }
+    }
 
     /// クラスだけの DLL の測った組は、そのゲストの golden の known の行 (と読み込みの行) と同じ: 1 の名前は数える DLL か組の他の DLL、
     /// 0 の名前は組の読み込まれていなかった DLL で、どちらにも同じ名前は無い。

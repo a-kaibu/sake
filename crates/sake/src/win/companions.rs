@@ -17,7 +17,7 @@ const FIRST: [&str; 3] = ["ntdll", "kernel32", "kernelbase"];
 
 /// 表の DLL と、それを読み込むと一緒に読み込まれる DLL (どちらも ".dll" を外した小文字。名前の順。どのプロセスにもある ntdll・kernel32・
 /// kernelbase は書かない)。
-static CLOSURES: [(&str, &[&str]); 66] = [
+static CLOSURES: [(&str, &[&str]); 71] = [
     ("advapi32", &["msvcrt", "rpcrt4", "sechost"]),
     ("amstream", &[
         "advapi32", "combase", "crypt32", "dciman32", "ddraw", "dxcore", "dxgi", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt",
@@ -48,6 +48,7 @@ static CLOSURES: [(&str, &[&str]); 66] = [
     ]),
     ("d3dcompiler_47", &["cryptsp", "msvcp_win", "rpcrt4", "ucrtbase"]),
     ("d3dx9_35", &["advapi32", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt", "rpcrt4", "sechost", "ucrtbase", "user32", "win32u"]),
+    ("d3dx9_43", &["advapi32", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt", "rpcrt4", "sechost", "ucrtbase", "user32", "win32u"]),
     ("dbghelp", &["combase", "msvcp_win", "oleaut32", "rpcrt4", "ucrtbase"]),
     ("ddraw", &[
         "crypt32", "dciman32", "dxcore", "dxgi", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt", "powrprof", "rpcrt4", "ucrtbase",
@@ -70,9 +71,15 @@ static CLOSURES: [(&str, &[&str]); 66] = [
     ("imm32", &["gdi32", "gdi32full", "msvcp_win", "ucrtbase", "user32", "win32u"]),
     ("iphlpapi", &["ucrtbase"]),
     ("kernel.appcore", &["msvcrt"]),
+    ("ksproxy.ax", &[
+        "advapi32", "combase", "crypt32", "d3d9", "dwmapi", "dxcore", "gdi32", "gdi32full", "imm32", "ksuser", "msvcp_win", "msvcrt",
+        "ole32", "oleaut32", "rpcrt4", "sechost", "setupapi", "shcore", "ucrtbase", "user32", "version", "win32u",
+    ]),
+    ("ksuser", &["combase", "rpcrt4", "sechost", "ucrtbase"]),
     ("mfplat", &["bcryptprimitives", "combase", "msvcp_win", "rpcrt4", "rtworkq", "shcore", "ucrtbase"]),
     ("mpr", &[]),
     ("msacm32", &["ucrtbase"]),
+    ("msdmo", &["advapi32", "combase", "msvcrt", "rpcrt4", "sechost", "ucrtbase"]),
     ("msimg32", &["gdi32", "gdi32full", "imm32", "msvcp_win", "ucrtbase", "user32", "win32u"]),
     ("msvcrt", &[]),
     ("msvfw32", &[
@@ -86,6 +93,10 @@ static CLOSURES: [(&str, &[&str]); 66] = [
     ("oledlg", &[
         "advapi32", "combase", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt", "ole32", "rpcrt4", "sechost", "ucrtbase", "user32",
         "win32u",
+    ]),
+    ("olepro32", &[
+        "advapi32", "combase", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt", "ole32", "oleaut32", "rpcrt4", "sechost", "ucrtbase",
+        "user32", "win32u",
     ]),
     ("opengl32", &[
         "advapi32", "combase", "crypt32", "dxcore", "gdi32", "gdi32full", "glu32", "imm32", "msvcp_win", "msvcrt", "rpcrt4", "sechost",

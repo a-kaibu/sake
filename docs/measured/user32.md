@@ -214,6 +214,11 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - モジュールにその資源が無ければ、登録も作成も成功し、GetMenu は NULL。ASCII の名前・Shift_JIS の名前・番号 (7) のどれでも同じ。作る間のメッセージはメニューの無いウィンドウと同じで、スレッドの最初のウィンドウの作成の後の最後のエラーは 0。
 - メニューを持つポップアップの WM_NCCALCSIZE は、題名の欄があれば WM_UAHINITMENU と項目ごとの WM_UAHMEASUREMENUITEM を送り、題名の欄が無ければ WM_UAHINITMENU だけを送る。どちらもクライアントはメニューの行の分だけ縮む。
 
+## クラスの小さいアイコンと最後のエラー (guest/ownerr.golden、808、2026-12-21、体験版 47d8)
+
+- 題名の欄のあるポップアップの作成で最初のメッセージ (WM_NCCREATE) に入る最後のエラーは、hIconSm を渡さず hIcon が資源のアイコンのクラスの、最初のウィンドウだけが 0。壊してから同じクラスで作る二つ目は呼ぶ前の値のまま。
+- CS_OWNDC・WS_EX_APPWINDOW・カーソルは最後のエラーを変えない。
+
 ## クラスの様式の読み書き (guest/classstyle.golden、808、2026-12-21、体験版 0b71)
 
 - GetClassLongA(GCL_STYLE) は登録した様式。SetClassLongA(GCL_STYLE) は前の様式を返し、同じクラスの他のウィンドウと GetClassInfoA にすぐ見える。どちらも最後のエラーを変えない。CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS の組だけを測った。
@@ -291,6 +296,10 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
   SM_CXSIZE の準備は残す。
 - 0x1E と 0x34 は両方の準備を済ませる。0x5A と 0x2000 は何も済ませず、最後のエラーも変えない。
 - -1・0x57・0x61 は自分のエラーのまま一般の準備を済ませる。
+
+## メッセージの W 版の関数 (guest/msgwide・charmsg.golden、808、2026-12-21、体験版 47d8)
+
+- GetMessage・PeekMessage で WM_CHAR を取り除くと最後のエラーが 0 になる (A 版も W 版も)。PM_NOREMOVE と他のメッセージでは変わらない。
 
 ## メニューの全ての欄と、行の作り直し (guest/formmenu.golden・formbar.golden・vclform.golden、808 で測った手順から位置を動かす呼び出しを除いたもの、2026-12-21、体験版 9ecf)
 
@@ -497,6 +506,20 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - ChangeDisplaySettingsA (今と同じ大きさ、CDS_FULLSCREEN) は WM_DISPLAYCHANGE (wParam 32) を送って 0、最後のエラーは 0。ChangeDisplaySettingsA(NULL, 0) は何も送らずに 0、最後のエラーは変えない。
 - 見えるウィンドウの MoveWindow で広げると WM_WINDOWPOSCHANGING (0x14)・WM_NCCALCSIZE・WM_NCPAINT (領域)・WM_ERASEBKGND・WM_WINDOWPOSCHANGED (0x14)・WM_UAHINITMENU。前のクライアントの画素は残る。同じ長方形なら WM_WINDOWPOSCHANGING だけ。
 - 枠が画面の外にあるウィンドウの DrawMenuBar は WM_NCPAINT も WM_ERASEBKGND も送らず、WM_WINDOWPOSCHANGED の旗は 0x1837。
+
+## 画面の外で準備してから見せるポップアップ (guest/bgiwin.golden、808、2026-12-21、体験版 47d8)
+
+- 様式 0x80CA0000・拡張の様式 WS_EX_APPWINDOW のポップアップの枠は WS_EX_APPWINDOW の無いものと同じ。覚える拡張の様式は 0x40100。
+- LoadImageA(モジュール, 101, IMAGE_ICON, 16, 16, LR_SHARED) は最後のエラーを 0 にし、二度目も同じハンドル。同じ番号の LoadIconA とは違うハンドル。
+- WM_SETICON (ICON_SMALL) は前のアイコン (無ければ 0) を返し、最後のエラーを変えない。その後の題名の欄のアイコンの問いは ICON_SMALL2 の一つだけ。
+- 隠れたウィンドウの SetWindowPos(HWND_NOTOPMOST, 0x2000, 0x1800, 0, 0, 0x559): WM_WINDOWPOSCHANGED (0x10000D59。既定の処理が WM_MOVE だけを送る)、WM_GETICON (2)。活性にならず、WM_PAINT も来ない。0x59B で隠すと WM_WINDOWPOSCHANGED (0x1D9B) だけ。
+- SetWindowLongA(GWL_STYLE) で WS_VISIBLE を足すと、WM_STYLECHANGING (書いた値)・WM_STYLECHANGED (WS_CLIPSIBLINGS を足した値) だけで見えるようになる。最後のエラーは変えず、アイコンも尋ねない。
+- 今と同じ大きさの SetWindowPos(HWND_NOTOPMOST, 0, 0, 0x330, 0x27F, 0x10A): WM_WINDOWPOSCHANGING (0x10A)、Z 順の WM_WINDOWPOSCHANGING (3)、WM_ACTIVATEAPP、WM_NCACTIVATE (0)、WM_ACTIVATE (フォーカス) で活性になり、前面は他のアプリのまま。WM_NCPAINT・WM_ERASEBKGND・WM_WINDOWPOSCHANGED は来ない。もう一度呼ぶと WM_WINDOWPOSCHANGING だけ。
+- 活性のまま違う大きさの SetWindowPos(HWND_NOTOPMOST, 0, 0, 0x410 か 0x330, 0x267, 0x10A) (guest/bgigrow.golden、2026-12-22): 左上は動かず、WM_WINDOWPOSCHANGING (0x10A)、WM_NCCALCSIZE (wParam 1、旗 0x190E)、WM_WINDOWPOSCHANGED (0x110A。既定の処理が WM_SIZE だけを送る)。幅が画面より広くても WM_GETMINMAXINFO は来ず、大きさも収めない。描き直しは求めない。広げるときも狭めるときも同じ。
+- 前面を取れるかは利用者の最後の入力で決まる。golden は 808 (2026-12-22) と CI の Windows で同じ、取れない場合。2026-12-21 の 808 は取れて、そのときは foreground が 1、WM_NCACTIVATE の wParam が 1 で、壊すときに WM_NCACTIVATE (0)・WM_ACTIVATE (0)・WM_ACTIVATEAPP (0)・WM_KILLFOCUS が加わるだけで、他の行は同じ。
+- 活性のままの SetWindowPos(NULL, 100, 65, 0, 0, 0x25): WM_WINDOWPOSCHANGING、WM_NCCALCSIZE (wParam 1、旗 0x1825)、WM_NCPAINT (1)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (WM_MOVE)。クライアントの全体が更新の領域に残る。
+- 上の SetWindowPos はどれも初めに最後のエラーを 0 にする。見える活性のウィンドウの ShowWindow(SW_SHOWNORMAL) は、他のアプリが前面でも前面にせず 0x18 を返し、何も送らず、最後のエラーを変えない。
+- シェルは見せた WS_EX_APPWINDOW のウィンドウへ登録したメッセージ (TaskbarButtonCreated) を後から投函する。シェルの有無で決まるので golden から外した。
 
 ## 画面の大きさを 1280x720 に替える (guest/screenhd.golden、CI の Windows、2026-12-21)
 

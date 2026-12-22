@@ -1,5 +1,12 @@
 //! user32 の座標計算、メッセージの選択と文字変換。ゲストの読み書きとウィンドウの検索は範囲外。
 
+use super::{Filter, Hwnd, Point, Rect, Target, desktop, frame::Insets, input::keys, monitors, rects};
+use crate::host::Vk;
+use crate::run::Screen;
+
+/// 既定の画面の長方形。
+const SCREEN: Rect = desktop::desktop_rect(Screen::Xga);
+
 /// # 契約
 /// - 後: a と b の正確な差の下位 32 ビットを非負の値で返す
 fn displacement(a: i32, b: i32) -> i64 {
@@ -560,33 +567,31 @@ fn user_class_fields() {
     assert_eq!(measured_style(style), matches!(style, 0..=3 | 8..=11));
 }
 
-/// 変えるのは伸びない大きさだけで、同じ大きさは変えない。
+/// 最後のエラーを 0 にするのは、取り除いた WM_CHAR だけ。任意の番号。
 #[kani::proof]
 #[kani::unwind(1)]
-fn user_fit_size() {
-    use crate::win::user32::place::fit::{Fit, fit};
-    let (old, new): ((u32, u32), (u32, u32)) = kani::any();
-    match fit(old, new) {
-        None => assert!(new.0 > old.0 || new.1 > old.1),
-        Some(Fit::Same) => assert_eq!(old, new),
-        Some(Fit::Shrunk) => assert!(old != new && new.0 <= old.0 && new.1 <= old.1),
+fn user_removed_char() {
+    let message: u32 = kani::any();
+    let removed: bool = kani::any();
+    let got = crate::win::user32::retrieve::clears_error(message, removed);
+    assert_eq!(got, removed && message == 0x102);
+}
+
+/// 登録したメッセージとクラスの番号: 0xC000 から始まり、覚えた値から続けて取れば必ず大きくなる (同じ番号を二度返さない)。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_next_atom() {
+    use crate::win::user32::atoms::next_atom;
+    assert!(next_atom(0) == Some((0xC000, 0xC001)));
+    let next: u16 = kani::any();
+    kani::assume(next >= 0xC000);
+    match next_atom(next) {
+        Some((atom, following)) => {
+            assert!(atom == next && following == next + 1);
+            if let Some((second, _)) = next_atom(following) {
+                assert!(second > atom);
+            }
+        }
+        None => assert!(next == 0xFFFF),
     }
 }
-
-/// WM_NCHITTEST の答えの分け方: HTTRANSPARENT (-1) だけが次のウィンドウへ移る `Transparent`、HTCLIENT (1) だけが `Client`。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_hit_results() {
-    let result: u32 = kani::any();
-    let hit = super::hit::Hit::of(result);
-    assert_eq!(hit == super::hit::Hit::Transparent, result == u32::MAX);
-    assert_eq!(hit == super::hit::Hit::Client, result == 1);
-    assert_eq!(hit.code(), result);
-}
-
-use super::{Filter, Hwnd, Point, Rect, Target, desktop, frame::Insets, input::keys, monitors, rects};
-use crate::host::Vk;
-use crate::run::Screen;
-
-/// 既定の画面の長方形。
-const SCREEN: Rect = desktop::desktop_rect(Screen::Xga);

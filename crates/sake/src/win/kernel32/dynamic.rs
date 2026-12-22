@@ -120,6 +120,9 @@ impl Windows {
             }
             other.imported = true;
         }
+        if brings_user32(&stem) {
+            keep_user32(&mut self.kernel32.table_modules);
+        }
         self.kernel32.table_modules.entry(stem).or_default().imported = true;
     }
 
@@ -217,7 +220,7 @@ fn load_state(modules: &TableModules, stem: &str) -> (bool, u32) {
 }
 
 /// 表の DLL `stem` を読み込んだ数を一つ増やす。読み込んでいなかったなら、Windows が覚えるパスを `path` にし、[`KEPT`] の DLL
-/// なら放さないものにして一緒に読み込む DLL も読み込み、[`CLASS_DLLS`] の DLL なら合う測った組でその後に読み込まれていた DLL の数も
+/// なら放さないものにして一緒に読み込む DLL も読み込み、[`brings_user32`] の DLL なら user32 と gdi32 を放さないものにし、[`CLASS_DLLS`] の DLL なら合う測った組でその後に読み込まれていた DLL の数も
 /// 一つずつ増やす (そのパスは測っていない)。
 ///
 /// # 契約
@@ -263,6 +266,9 @@ fn count_load(kernel32: &mut Kernel32, api: &'static str, stem: &str, path: Opti
             other.path = Some(companion_path.to_owned());
         }
         other.imported = true;
+    }
+    if brings_user32(stem) {
+        keep_user32(&mut kernel32.table_modules);
     }
     Ok(true)
 }
@@ -475,7 +481,7 @@ fn guest_module(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, wanted: &str
 ///
 /// # 契約
 /// - 拒む: NULL とパスを含む名前、読み込んでいないゲストの DLL (実行ファイルと同じ所の DLL)、API の集まりの名前で読み込んでいない表の無い行き先は `Unsupported`
-/// - 後: 読み込んだゲストの DLL と実行ファイルはその基底、API の集まりの名前で読み込んだ表の無い行き先は読み込んだ数を一つ増やして同じハンドル (最後のエラーは変えない) @test(sake::guests apisetcom::the_default_host_matches_windows)、表の DLL (読み込んだクラスだけの DLL が一緒に読み込んだ DLL も) は読み込んだ数を一つ増やしてハンドル (最後のエラーは [`needs::left_by_load`] のとおり)、どちらでもなければ NULL と ERROR_MOD_NOT_FOUND。他の成功は最後のエラーを変えない @test(sake::guests dynamic::the_default_host_matches_windows) @test(sake::guests loadex::the_default_host_matches_windows) @test(sake::guests loadusp::the_default_host_matches_windows) @test(sake::guests wtsnotif::the_default_host_matches_windows)
+/// - 後: 読み込んだゲストの DLL と実行ファイルはその基底、API の集まりの名前で読み込んだ表の無い行き先は読み込んだ数を一つ増やして同じハンドル (最後のエラーは変えない) @test(sake::guests apisetcom::the_default_host_matches_windows)、表の DLL (読み込んだクラスだけの DLL が一緒に読み込んだ DLL も) は読み込んだ数を一つ増やしてハンドル (最後のエラーは [`needs::left_by_load`] のとおり)、どちらでもなければ NULL と ERROR_MOD_NOT_FOUND。他の成功は最後のエラーを変えない @test(sake::guests loaddx43::the_default_host_matches_windows) @test(sake::guests dynamic::the_default_host_matches_windows) @test(sake::guests loadex::the_default_host_matches_windows) @test(sake::guests loadusp::the_default_host_matches_windows) @test(sake::guests wtsnotif::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ページを置くか最後のエラーを書く途中で止まる
 ///
@@ -770,8 +776,8 @@ mod plug;
 pub(in crate::win) use self::plug::{Loader, resumed, returned, settled};
 mod paths;
 pub(in crate::win) use self::paths::{PathSource, TablePath, path_source};
-use self::paths::{APISET_PATHS, KEPT, RESIDENT, named_path};
-pub(in crate::win) use self::paths::{CLASS_DLLS, ClassDll, resident};
+use self::paths::{APISET_PATHS, KEPT, RESIDENT, brings_user32, keep_user32, named_path};
+pub(in crate::win) use self::paths::{CLASS_DLLS, ClassDll, EXPORT_DLLS, resident};
 use self::paths::Release;
 use self::fullname::load_full_name;
 mod absent;

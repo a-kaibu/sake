@@ -181,7 +181,7 @@ pub(crate) fn swapped(repo: &mut Repo) {
 }
 
 /// ゲストと受け渡す DirectDraw の構造体。
-pub(crate) const DESC_RS: &str = "crates/sake/src/win/ddraw/desc.rs";
+const DESC_RS: &str = "crates/sake/src/win/ddraw/desc.rs";
 /// DirectDraw の互換層。
 const DDRAW_DIR: &str = "crates/sake/src/win/ddraw/";
 /// 構造体の中の位置を数で書いて読む道 (DDSCAPS2 の caps2 を 4 バイトずれた所で見た誤りの元)。
@@ -190,7 +190,7 @@ const OFFSETS: [&str; 3] = ["fn word_at(", "word_at(&", "_at(desc, "];
 const SIZES: &str = "const _: () = assert!(DESC_LEN == 124 && FORMAT_LEN == 32 && FX_LEN == 100";
 
 /// DirectDraw の構造体は desc.rs の型 (欄を宣言の順に読み書きする) だけで読み書きし、位置を数で書かない。
-pub fn ddraw_layout(repo: &Repo, report: &mut Report) {
+fn ddraw_layout(repo: &Repo, report: &mut Report) {
     for (path, text) in repo.under(DDRAW_DIR, ".rs") {
         if path == DESC_RS {
             continue;
@@ -207,9 +207,21 @@ pub fn ddraw_layout(repo: &Repo, report: &mut Report) {
 }
 
 /// 自己試験: 位置の数で語を読む関数を戻す。
-pub(crate) fn offset_reader(repo: &mut Repo) {
+fn offset_reader(repo: &mut Repo) {
     repo.append("crates/sake/src/win/ddraw/api.rs", &["pub(super) fn word", "_at(bytes: &[u8], at: usize) -> u32 { 0 }"].concat());
 }
+
+/// 規則 ddraw-layout と、それが検出しなければならない壊し方。
+pub(crate) const DDRAW_LAYOUT_RULE: crate::Rule = crate::Rule {
+    id: "ddraw-layout", kind: crate::Kind::Structure,
+    about: "DirectDraw の構造体は desc.rs の型で欄を宣言の順に読み書きし、位置を数で書かない (大きさは sizeof と照合する)",
+    check: ddraw_layout,
+    breaks: &[
+        offset_reader,
+        |repo| repo.append("crates/sake/src/win/ddraw/api.rs", &["const DESC", "_CAPS: usize = 104;"].concat()),
+        |repo| repo.edit(DESC_RS, |text| text.replace("DESC_LEN == 124 && ", "")),
+    ],
+};
 
 /// 規則 com-vtables と、それが検出しなければならない壊し方。
 pub(crate) const VTABLES_RULE: crate::Rule = crate::Rule {

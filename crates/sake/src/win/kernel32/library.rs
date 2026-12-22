@@ -184,13 +184,14 @@ pub(in crate::win) const fn unloaded(only_measured: bool) -> Unloaded {
 }
 
 /// 互換層が名前 `module` の DLL を作るか ([`crate::win::api::Dll`] にあるか、読み込みとウィンドウのクラスだけを作る
-/// [`super::dynamic::CLASS_DLLS`] の DLL か)。
+/// [`super::dynamic::CLASS_DLLS`] の DLL か、読み込みと export の名前だけを作る [`super::dynamic::EXPORT_DLLS`] の DLL か)。
 ///
 /// # 契約
-/// - 後: `module` が関数かインターフェイスを作る DLL か、クラスだけの DLL なら true @test(sake::guests modules::the_default_host_matches_windows) @test(sake::guests loadpairs::the_default_host_matches_windows) @test(sake::guests richedit::the_default_host_matches_windows)
+/// - 後: `module` が関数かインターフェイスを作る DLL か、クラスだけか export の名前だけの DLL なら true @test(sake::guests loaddx43::the_default_host_matches_windows) @test(sake::guests modules::the_default_host_matches_windows) @test(sake::guests loadpairs::the_default_host_matches_windows) @test(sake::guests richedit::the_default_host_matches_windows)
 pub(in crate::win) fn served(module: &str) -> bool {
     crate::win::api::Dll::named(module).is_some()
         || super::dynamic::CLASS_DLLS.iter().any(|class| class.name == module)
+        || super::dynamic::EXPORT_DLLS.contains(&module)
 }
 
 /// ".dll" を外した名前 (互換層の関数の表の DLL の名前)。

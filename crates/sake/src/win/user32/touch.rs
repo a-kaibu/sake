@@ -54,13 +54,13 @@ const fn accepted(flags: u32) -> Result<bool, InputCase> {
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn register_touch_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, flags): (u32, u32)) -> Result<Reply, End> {
     let fits = accepted(flags).map_err(|case| unsupported("RegisterTouchWindow", case))?;
-    let Some(window) = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)) else {
-        return ctx.fail(WinError::INVALID_WINDOW_HANDLE, FALSE);
-    };
+    if ctx.dll().window(hwnd).is_none() {
+        return super::imewnd::missing(ctx, hwnd, FALSE);
+    }
     if !fits {
         return ctx.fail(WinError::INVALID_FLAGS, FALSE);
     }
-    window.touch = Some(flags);
+    ctx.dll_mut().touches.insert(Hwnd(hwnd), flags);
     Ok(Reply::Return(TRUE))
 }
 
@@ -73,8 +73,8 @@ fn register_touch_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, flags): (u32, u32))
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn unregister_touch_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
-    let window = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)).ok_or(unsupported("UnregisterTouchWindow", User32Case::MissingWindow))?;
-    window.touch = None;
+    ctx.dll().window(hwnd).ok_or(unsupported("UnregisterTouchWindow", User32Case::MissingWindow))?;
+    ctx.dll_mut().touches.remove(&Hwnd(hwnd));
     Ok(Reply::Return(TRUE))
 }
 
@@ -88,7 +88,8 @@ fn unregister_touch_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Resu
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn is_touch_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IsTouchWindow";
-    let Some(flags) = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?.touch else {
+    ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?;
+    let Some(flags) = ctx.dll().touches.get(&Hwnd(hwnd)).copied() else {
         return Ok(Reply::Return(FALSE));
     };
     abi::write_u32(ctx.process(), ctx.env(), Va::new(out), flags).or_unsupported(API, InputCase::UnwritableTouchFlags)?;

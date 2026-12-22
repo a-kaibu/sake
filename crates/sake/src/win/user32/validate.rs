@@ -11,7 +11,6 @@ use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
 use crate::win::gdi32::surface::Area;
 use crate::win::user32::{Hwnd, Rect, User, Window};
 use crate::win::state;
@@ -24,7 +23,7 @@ pub static APIS: [Api; 2] = [
 
 /// # 契約
 /// - 拒む: NULL と別のスレッドのウィンドウ、子のあるウィンドウ、読めない RECT (Windows で測っていない) は `End`
-/// - 後: 無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。他は矩形 (NULL なら全体) を更新の領域から除いて TRUE。空になれば消去の求めも消える @test(sake::guests rawinput::the_default_host_matches_windows)
+/// - 後: 無いウィンドウは [`super::imewnd::missing`] で FALSE。他は矩形 (NULL なら全体) を更新の領域から除いて TRUE。空になれば消去の求めも消える @test(sake::guests rawinput::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 矩形を読むために借りる。ゲストの状態は変えない
 ///
@@ -37,7 +36,7 @@ fn validate_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect): (u32, u32)) -> Resul
     }
     let thread = ctx.thread();
     match ctx.dll().window(hwnd) {
-        None => return ctx.fail(WinError::INVALID_WINDOW_HANDLE, FALSE),
+        None => return super::imewnd::missing(ctx, hwnd, FALSE),
         Some(window) if window.thread != thread => return Err(unsupported(API, User32Case::OtherThreadsWindow)),
         Some(window) if !window.children.is_empty() => return Err(unsupported(API, User32Case::UpdateWithChildren)),
         Some(_) => {}

@@ -106,7 +106,7 @@ pub type Carets = BTreeMap<ThreadId, Caret>;
 fn create_caret(ctx: &mut Ctx<'_, '_, User>, (hwnd, _, _, _): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "CreateCaret";
     if hwnd == 0 {
-        return ctx.fail(WinError::INVALID_WINDOW_HANDLE, FALSE);
+        return super::imewnd::missing(ctx, hwnd, FALSE);
     }
     super::validate::own_window(ctx, API, hwnd)?;
     let thread = ctx.thread();

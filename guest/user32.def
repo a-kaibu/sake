@@ -44,6 +44,7 @@ DestroyWindow@4
 DialogBoxParamA@20
 DisableProcessWindowsGhosting@0
 DispatchMessageA@4
+DispatchMessageW@4
 DrawMenuBar@4
 EmptyClipboard@0
 EnableMenuItem@12
@@ -59,6 +60,7 @@ EqualRect@8
 FillRect@12
 FindWindowA@8
 FindWindowExA@16
+FindWindowW@8
 FrameRect@12
 GetActiveWindow@0
 GetAsyncKeyState@4
@@ -99,6 +101,7 @@ GetMenuState@12
 GetMenuStringA@20
 GetMessageA@16
 GetMessageExtraInfo@0
+GetMessageW@16
 GetMonitorInfoA@8
 GetMonitorInfoW@8
 GetOpenClipboardWindow@0
@@ -171,8 +174,11 @@ OemToCharBuffA@12
 OffsetRect@12
 OpenClipboard@4
 PeekMessageA@20
+PeekMessageW@20
 PostMessageA@16
+PostMessageW@16
 PostQuitMessage@4
+PostThreadMessageW@16
 PtInRect@12
 RegisterClassA@4
 RegisterClassExA@4
@@ -183,6 +189,7 @@ RegisterDeviceNotificationW@12
 RegisterRawInputDevices@12
 RegisterTouchWindow@8
 RegisterWindowMessageA@4
+RegisterWindowMessageW@4
 ReleaseCapture@0
 ReleaseDC@8
 RemoveClipboardFormatListener@4
@@ -192,6 +199,7 @@ ScreenToClient@8
 SendDlgItemMessageA@20
 SendInput@12
 SendMessageA@16
+SendMessageW@16
 SendNotifyMessageA@16
 SetCapture@4
 SetCaretPos@8

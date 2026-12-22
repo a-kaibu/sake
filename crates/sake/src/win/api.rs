@@ -6,7 +6,6 @@
 //! (扱う使い方、返す値とエラー、扱わない使い方) は `docs/apis.toml` の台帳が持ち、sake-lint が
 //! 表と台帳の一致を確かめる。
 
-
 use crate::win::companions::Deeds;
 use crate::win::cases::CoreCase;
 use kome::{ProcessId, ThreadId};
@@ -16,6 +15,7 @@ use super::{Env, Reply, Windows};
 use crate::end::{End, Unsupported};
 use crate::win::cases::Case;
 use crate::guest::Va;
+
 
 /// 引数の数の上限 (CreateFontA の 14)。[`api!`] は表の行ごとに、引数の数がこれを超えないことをコンパイルで確かめる。
 pub const MAX_ARGS: usize = 14;

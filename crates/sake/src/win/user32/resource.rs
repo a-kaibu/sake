@@ -2,7 +2,8 @@
 //!
 //! 資源のディレクトリ (.rsrc) の無いモジュール (実行ファイルかゲストの DLL) から読もうとすると、
 //! Windows と同じく名前を見ずに NULL と ERROR_RESOURCE_DATA_NOT_FOUND を返す (guest/image.golden)。
-//! 資源のディレクトリのあるモジュール、系の像 (hinst が NULL)、ファイルからの読み込みは止める。
+//! 資源のディレクトリのあるモジュールからは、共有の (LR_SHARED) 16x16 のアイコンだけを読む (guest/bgiwin.golden)。その他の像、
+//! 系の像 (hinst が NULL)、ファイルからの読み込みは止める。
 
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -32,6 +33,12 @@ pub static APIS: [Api; 3] = [
 
 /// IMAGE_BITMAP・IMAGE_ICON・IMAGE_CURSOR の最大 (IMAGE_CURSOR)。
 const IMAGE_LAST: u32 = 2;
+/// IMAGE_ICON。
+const IMAGE_ICON: u32 = 1;
+/// 同じ像を分け合う (LR_SHARED)。
+const LR_SHARED: u32 = 0x8000;
+/// SM_CXSMICON・SM_CYSMICON。
+const SMALL_ICON: u32 = 16;
 /// ファイルから読む (LR_LOADFROMFILE)。
 const LR_LOADFROMFILE: u32 = 0x0010;
 
@@ -73,17 +80,28 @@ impl crate::win::Core {
     }
 }
 
+/// LoadImageA の種類・大きさ・旗が、Windows 実機で測った共有の小さいアイコン (guest/bgiwin.golden の small.loaded) か。
+///
+/// # 契約
+/// - 後: IMAGE_ICON で 16x16、旗が LR_SHARED だけなら真 @kani(user_shared_small_icon) @test(sake::guests bgiwin::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(u32, [u32; 2], u32) -> bool)]
+const fn is_shared_small_icon(kind: u32, [width, height]: [u32; 2], flags: u32) -> bool {
+    kind == IMAGE_ICON && width == SMALL_ICON && height == SMALL_ICON && flags == LR_SHARED
+}
+
 /// モジュールの資源の像を読む。
 ///
 /// # 契約
-/// - 拒む: hinst が NULL (系の像)、LR_LOADFROMFILE、IMAGE_BITMAP・IMAGE_ICON・IMAGE_CURSOR 以外の種類、資源のディレクトリのあるモジュール、どのモジュールでもないハンドルは `Unsupported`
-/// - 後: 資源のディレクトリの無い実行ファイルとゲストの DLL は、名前に関わらず NULL と ERROR_RESOURCE_DATA_NOT_FOUND @test(sake::guests image::the_default_host_matches_windows)
+/// - 拒む: hinst が NULL (系の像)、LR_LOADFROMFILE、IMAGE_BITMAP・IMAGE_ICON・IMAGE_CURSOR 以外の種類、資源のディレクトリのあるモジュールの [`is_shared_small_icon`] でない像と無い名前、[`super::rescursor::load_icon`] の拒むもの、どのモジュールでもないハンドルは `Unsupported`
+/// - 後: 資源のディレクトリの無い実行ファイルとゲストの DLL は、名前に関わらず NULL と ERROR_RESOURCE_DATA_NOT_FOUND 。あるモジュールの共有の 16x16 のアイコンは [`super::rescursor::load_icon`] @test(sake::guests image::the_default_host_matches_windows) @test(sake::guests bgiwin::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn load_image_a(ctx: &mut Ctx<'_, '_, User>, (hinst, _name, kind, _cx, _cy, flags): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+fn load_image_a(ctx: &mut Ctx<'_, '_, User>, (hinst, name, kind, cx, cy, flags): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "LoadImageA";
     if hinst == 0 {
         return Err(unsupported(API, User32Case::NullInstanceSystemImage));
@@ -98,6 +116,9 @@ fn load_image_a(ctx: &mut Ctx<'_, '_, User>, (hinst, _name, kind, _cx, _cy, flag
         return Err(unsupported(API, User32Case::NotImageHandle));
     };
     if resources.is_some() {
+        if is_shared_small_icon(kind, [cx, cy], flags) {
+            return super::rescursor::load_icon(ctx, super::Encoding::Ansi, API, (hinst, name), super::cursor::IconSize::Small);
+        }
         return Err(unsupported(API, User32Case::ModuleImageWithResources));
     }
     ctx.fail(WinError::RESOURCE_DATA_NOT_FOUND, 0)

@@ -2061,6 +2061,13 @@ kani = "imm_association_changes"
 domain = "ImmAssociateContext の付け替え"
 
 [[check]]
+apis = ["imm32!ImmGetDefaultIMEWnd"]
+clauses = []
+kani = "user_ime_window"
+test = "sake::guests immwnd::the_default_host_matches_windows"
+domain = "スレッドの立場と、既定の IME のウィンドウへのメッセージの全ての値"
+
+[[check]]
 apis = ["imm32!ImmSetOpenStatus", "imm32!ImmSetConversionStatus", "imm32!ImmGetOpenStatus", "imm32!ImmGetConversionStatus", "imm32!ImmSetCompositionFontA"]
 clauses = []
 kani = "imm_status_notices"
@@ -2877,6 +2884,13 @@ apis = ["kernel32!LoadLibraryA", "kernel32!LoadLibraryW", "kernel32!LoadLibraryE
 clauses = []
 kani = "load_errors_left"
 domain = "名前で読み込んだ後の最後のエラーの決まり方の全てと、答えを分ける DLL の有無"
+
+[[check]]
+apis = ["kernel32!LoadLibraryA", "kernel32!LoadLibraryW", "kernel32!LoadLibraryExA"]
+clauses = []
+kani = "load_error_with_user32"
+test = "sake::guests loaddx43::the_default_host_matches_windows"
+domain = "名前だけで初めて読み込んだ後の最後のエラー (user32 を一緒に読み込む d3dx9 は user32 の有無で分かれる)"
 
 [[check]]
 apis = ["kernel32!LoadLibraryExW"]
@@ -3930,6 +3944,13 @@ kani = "menu_handles_never_repeat"
 domain = "新しいメニューのハンドル"
 
 [[check]]
+apis = ["user32!CreateWindowExA", "user32!CreateWindowExW"]
+clauses = []
+kani = "user_class_small_icon"
+test = "sake::guests ownerr::the_default_host_matches_windows"
+domain = "クラスのアイコンで最初のメッセージの前に書く最後のエラー"
+
+[[check]]
 apis = ["user32!CreateWindowExA", "user32!DestroyWindow"]
 clauses = []
 kani = "user_child_notify"
@@ -4000,6 +4021,20 @@ domain = "任意のメッセージの番号の WM_CTLCOLOR* の既定の色"
 apis = ["user32!DefDlgProcA"]
 clauses = []
 kani = "user_dialog_direct_results"
+
+[[check]]
+apis = ["user32!DefWindowProcA", "user32!DefWindowProcW"]
+clauses = []
+kani = "user_icon_answers"
+test = "sake::guests bgiwin::the_default_host_matches_windows"
+domain = "WM_GETICON の答え。全てのアイコンの組と種類"
+
+[[check]]
+apis = ["user32!DefWindowProcA", "user32!DefWindowProcW"]
+clauses = []
+kani = "user_icon_replaced"
+test = "sake::guests bgiwin::the_default_host_matches_windows"
+domain = "WM_SETICON の替え方。全てのアイコンの組と種類"
 
 [[check]]
 apis = ["user32!DefWindowProcA", "user32!GetMenuItemRect"]
@@ -4150,6 +4185,13 @@ kani = "find_child_start"
 domain = "FindWindowExA の見始める子の位置"
 
 [[check]]
+apis = ["user32!FindWindowW"]
+clauses = []
+kani = "findwin_title_fold"
+test = "sake::guests msgwide::the_default_host_matches_windows"
+domain = "題の単位の畳み方"
+
+[[check]]
 apis = ["user32!GetActiveWindow"]
 clauses = []
 kani = "user_active_word"
@@ -4281,6 +4323,13 @@ clauses = []
 kani = "user_message_filter"
 test = "sake::messages messages::exhaustive_message_ranges"
 domain = "スレッド宛ての投函。上下限各 6 値 × 番号 8 値の全 288 組を実機の PeekMessageA の選択結果と照合。Filter のみで、待機・取り出し順・ゲストメモリを除く"
+
+[[check]]
+apis = ["user32!GetMessageA", "user32!GetMessageW", "kernelbase!PeekMessageA", "user32!PeekMessageW"]
+clauses = []
+kani = "user_removed_char"
+test = "sake::guests charmsg::the_default_host_matches_windows"
+domain = "取り出した後で最後のエラーを 0 にするメッセージの全ての番号"
 
 [[check]]
 apis = ["user32!GetMessageExtraInfo", "user32!SetMessageExtraInfo"]
@@ -4473,6 +4522,13 @@ kani = "cursor_image_parts"
 domain = "白黒と 16 色と 256 色、幅と高さがそれぞれ 0 から 255 の全ての DIB の、色表と面の範囲"
 
 [[check]]
+apis = ["user32!LoadImageA"]
+clauses = []
+kani = "user_shared_small_icon"
+test = "sake::guests bgiwin::the_default_host_matches_windows"
+domain = "資源のあるモジュールから読む種類・大きさ・旗の全ての組"
+
+[[check]]
 apis = ["user32!LoadStringA"]
 clauses = []
 kani = "user_load_string_japanese_bytes"
@@ -4565,10 +4621,11 @@ kani = "clipboard_opens_for_one_window"
 domain = "任意の二つの窓 (NULL を含む) とスレッドの同じかどうか"
 
 [[check]]
-apis = ["user32!PostMessageA"]
+apis = ["user32!PostMessageA", "user32!PostMessageW", "user32!PostThreadMessageW", "user32!PeekMessageW", "user32!GetMessageW"]
 clauses = []
 kani = "user_posting"
-domain = "PostMessageA の番号ごとの答えと積む wParam"
+test = "sake::guests msgwide::the_default_host_matches_windows"
+domain = "投函の番号ごとの答えと積む wParam"
 
 [[check]]
 apis = ["user32!PtInRect", "user32!GetClientRect", "user32!DefWindowProcA"]
@@ -4621,6 +4678,13 @@ kani = "touch_flags"
 domain = "旗の受け方"
 
 [[check]]
+apis = ["user32!RegisterWindowMessageA", "user32!RegisterWindowMessageW"]
+clauses = []
+kani = "user_next_atom"
+test = "sake::guests msgwide::the_default_host_matches_windows"
+domain = "新しい名前の番号。覚えた値の全て"
+
+[[check]]
 apis = ["user32!RemoveMenu"]
 clauses = []
 kani = "user_removed_menu_index"
@@ -4655,6 +4719,13 @@ apis = ["user32!SendMessageA"]
 clauses = []
 kani = "user_control_dialog_codes"
 domain = "コントロールへ送った WM_GETDLGCODE の答え。他のメッセージの答えは guest/dxclick.c・dxmenu.c の縦断試験"
+
+[[check]]
+apis = ["user32!SendMessageW", "user32!DispatchMessageA", "user32!DispatchMessageW"]
+clauses = []
+kani = "user_text_messages"
+test = "sake::guests msgwide::the_default_host_matches_windows"
+domain = "別の文字種のウィンドウへ渡せない、文字を運ぶメッセージの全ての番号"
 
 [[check]]
 apis = ["user32!SetClipboardData", "user32!CountClipboardFormats", "user32!EnumClipboardFormats", "user32!IsClipboardFormatAvailable", "user32!GetPriorityClipboardFormat", "user32!GetClipboardSequenceNumber"]
@@ -4789,6 +4860,34 @@ apis = ["user32!SetWindowPos"]
 clauses = []
 kani = "user_hide_case"
 domain = "SetWindowPos の SWP_HIDEWINDOW で隠すウィンドウ"
+
+[[check]]
+apis = ["user32!SetWindowPos"]
+clauses = []
+kani = "user_offscreen_shape"
+test = "sake::guests bgiwin::the_default_host_matches_windows"
+domain = "画面の外で準備する形の後ろの窓と旗"
+
+[[check]]
+apis = ["user32!SetWindowPos"]
+clauses = []
+kani = "user_offscreen_shift"
+test = "sake::guests bgiwin::the_default_host_matches_windows"
+domain = "動かした後の長方形"
+
+[[check]]
+apis = ["user32!SetWindowPos"]
+clauses = []
+kani = "user_offscreen_sizing"
+test = "sake::guests bgigrow::the_default_host_matches_windows"
+domain = "画面の外の前面のウィンドウに渡した大きさの分け方"
+
+[[check]]
+apis = ["user32!SetWindowPos"]
+clauses = []
+kani = "user_offscreen_stage"
+test = "sake::guests bgiwin::the_default_host_matches_windows"
+domain = "画面の外で準備する形の、その時のウィンドウの全ての組"
 
 [[check]]
 apis = ["user32!SetWindowPos"]

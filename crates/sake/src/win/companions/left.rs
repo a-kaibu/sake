@@ -1,7 +1,8 @@
 //! 表の DLL を名前で読み込んだ直後の、読み込んだスレッドの最後のエラー。
 //!
 //! 一緒に読み込まれる DLL の初期化が残す値なので、先に読み込まれている DLL で変わる。808 で、35 個の DLL の全ての二つの組を、新しい
-//! プロセスで順に読み込んで測った (guest/loadpairs.golden)。d3d8 と d3dx9_35 も、その 35 個との組を同じに測った (guest/loaddx.golden)。
+//! プロセスで順に読み込んで測った (guest/loadpairs.golden)。後から足した七つも、その 35 個との組を同じに測った
+//! (guest/loaddx.golden)。
 
 use crate::end::End;
 use crate::win::api::{Dll, unsupported};
@@ -23,6 +24,8 @@ enum Left {
     Shell,
     /// gdiplus の三通り: user32 が先に無ければ user32 の初期化の値、有って combase も DirectInput も無ければ combase の初期化の値、他は変えない。
     Gdiplus,
+    /// olepro32 の三通り: oleaut32 が先に無ければ oleaut32 の初期化の値、有って ole32 が無ければ 0、どちらも有れば変えない。
+    Olepro,
     /// 測っていない。
     Unmeasured,
 }
@@ -41,6 +44,8 @@ enum Witness {
     Dinput8,
     /// 画面のアダプタ。
     Dxgi,
+    /// OLE。
+    Ole32,
     /// OLE の自動化。
     Oleaut32,
     /// C の実行時の土台 (初期化が最後のエラーを 0 にする)。
@@ -63,6 +68,7 @@ impl Witness {
             Witness::Dinput => "dinput",
             Witness::Dinput8 => "dinput8",
             Witness::Dxgi => "dxgi",
+            Witness::Ole32 => "ole32",
             Witness::Oleaut32 => "oleaut32",
             Witness::Ucrtbase => "ucrtbase",
             Witness::User32 => "user32",
@@ -96,6 +102,21 @@ const fn rule(dll: Dll) -> Left {
     }
 }
 
+/// 関数を作らない DLL ([`crate::win::kernel32::dynamic::EXPORT_DLLS`]) `stem` を読み込んだ後の最後のエラーの決まり方。
+///
+/// # 契約
+/// - 拒む: 上に無い名前なら `None`
+/// - 後: 808 で測った決まり方 @test(sake::guests loaddx::the_default_host_matches_windows) @test(every_named_dll_has_a_rule_and_a_closure)
+fn named_rule(stem: &str) -> Option<Left> {
+    match stem {
+        "ksproxy.ax" => Some(Left::Always(WinError::SUCCESS)),
+        "ksuser" | "msdmo" => Some(Left::Without(Witness::Combase, WinError::FILE_NOT_FOUND, None)),
+        "d3dx9_43" => Some(Left::Without(Witness::User32, WinError::SXS_KEY_NOT_FOUND, None)),
+        "olepro32" => Some(Left::Olepro),
+        _ => None,
+    }
+}
+
 /// 決まり方 `left` の答え。`loaded` は、その DLL が先に読み込まれていたか (分からなければ `None`)。
 ///
 /// # 契約
@@ -117,6 +138,11 @@ fn answer(left: Left, loaded: impl Fn(Witness) -> Option<bool>) -> Result<Option
             (true, false) => Some(WinError::FILE_NOT_FOUND),
             (true, true) => None,
         }),
+        Left::Olepro => Ok(match (known(Witness::Oleaut32)?, known(Witness::Ole32)?) {
+            (false, _) => Some(WinError::ENVVAR_NOT_FOUND),
+            (true, false) => Some(WinError::SUCCESS),
+            (true, true) => None,
+        }),
         Left::Unmeasured => Err(Kernel32Case::ModuleSetUnmeasured),
     }
 }
@@ -133,15 +159,28 @@ impl Windows {
         if present(stem) {
             return Ok(None);
         }
-        let Some(dll) = Dll::named(stem) else { return Ok(Some(WinError::SUCCESS)) };
+        let Some(rule) = Dll::named(stem).map(rule).or_else(|| named_rule(stem)) else { return Ok(Some(WinError::SUCCESS)) };
         let loaded = |witness: Witness| match present(witness.stem()) {
             true => Some(true),
             false if self.core.deeds.done(Deed::Unmeasured) => None,
             false => Some(false),
         };
-        answer(rule(dll), loaded).map_err(|case| unsupported(api, case))
+        answer(rule, loaded).map_err(|case| unsupported(api, case))
     }
 }
 
 #[cfg(kani)]
 mod proofs;
+
+#[cfg(test)]
+mod tests {
+    /// 関数を作らない DLL は、どれも読み込んだ後の最後のエラーと一緒に読み込まれる DLL を測ってあり、関数の表を持たない。
+    #[test]
+    fn every_named_dll_has_a_rule_and_a_closure() {
+        for dll in crate::win::kernel32::dynamic::EXPORT_DLLS {
+            assert!(super::named_rule(dll).is_some(), "{dll}");
+            assert!(super::super::closure(dll).is_some(), "{dll}");
+            assert!(super::Dll::named(dll).is_none(), "{dll}");
+        }
+    }
+}
