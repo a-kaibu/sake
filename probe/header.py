@@ -1,7 +1,7 @@
 # 実機のコンパイラの出力 (d3dgen) を C の配列にする。
 import re, sys
 names, codes, errors = [], {}, []
-for line in open(sys.argv[1], encoding="utf-8", errors="replace").read().split("\r\n"):
+for line in open(sys.argv[1], encoding="utf-8", errors="replace", newline="").read().split("\r\n"):
     m = re.fullmatch(r"== (\w+) (\S+)", line)
     if m: names.append(m[1]); codes[m[1]] = ""
     elif re.fullmatch(r"[0-9a-f]+", line): codes[names[-1]] += line
