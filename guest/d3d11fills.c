@@ -68,6 +68,7 @@ static void show(const char *name, void *staging, DWORD sub, DWORD rows, DWORD w
 static const DWORD VALUES[][4] = {
     {0x3F000000, 0x3F800000, 0, 0x3E800000}, {0xBF000000, 0x40200000, 0xC0000000, 0x40000000}, {1, 0xFFFFFFFF, 0x12345678, 0x80000000},
     {0x7FC00000, 0x7F800000, 0xFF800000, 0x80000000}, {0x3B008081, 0x3E99999A, 0x3F7F7FFF, 0x477FF000}, {0x43800000, 0xC3010000, 0x47800000, 0x4F000000},
+    {0x3F800000, 0x3B000000, 0x3BA00000, 0x3F7FFFFF}, {0x3F7FFFFF, 0x3A000000, 0x3E99999A, 0x123456A5},
 };
 
 /* 形 `format` の 4x1 の面を、手続き `slot` で全ての値に塗る。 */
@@ -202,6 +203,8 @@ void entry(void) {
     mips(16, 16, 0x1C, 1, 2, 3, 2);
     mips(8, 8, 0x1C, 0, 0xFFFFFFFF, 2, 2);
     mips(8, 8, 0x1C, 0, 0xFFFFFFFF, 2, 1);
+    mips(16, 16, 0x1C, 0, 0xFFFFFFFF, 1, 1);
+    mips(16, 16, 0x1D, 0, 0xFFFFFFFF, 1, 1);
     mips(8, 8, 0x1C, 2, 1, 2, 1);
     mips(8, 8, 0x29, 0, 0xFFFFFFFF, 1, 1);
     mips(6, 5, 0x29, 0, 0xFFFFFFFF, 1, 1);

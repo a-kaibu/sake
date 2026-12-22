@@ -269,6 +269,11 @@ void entry(void) {
         drop(made);
     }
     put_value("null", SLOT(MAKE_DATA, device, DEVICE3_CREATE_TEXTURE_1D)(device, DESCS[0], NULL, NULL));
+    {
+        void *made = (void *)0x11;
+        put_value("null.desc", SLOT(MAKE_DATA, device, DEVICE3_CREATE_TEXTURE_1D)(device, NULL, NULL, &made));
+        put_value("out", (DWORD)made);
+    }
     put_value("null.bad", SLOT(MAKE_DATA, device, DEVICE3_CREATE_TEXTURE_1D)(device, DESCS[5], NULL, NULL));
     done();
     given();

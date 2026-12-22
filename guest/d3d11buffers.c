@@ -5,11 +5,14 @@
  * - 範囲・旗・次元・形の組の答えと、GetDesc の書く語。
  * - 説明を渡さないとき。
  * - 重なる見え方の結び付けと、範囲を選んだ描く先の塗りつぶし。
+ * - 二つの描く先の要素の数の組。
  */
 #include "d3d11.h"
 
 typedef void(WINAPI *SLOTS_CALL)(void *context, DWORD first, DWORD many, void **objects);
 typedef void(WINAPI *UAV_CALL)(void *context, DWORD first, DWORD many, void **views, const DWORD *counts);
+typedef void(WINAPI *TARGETS_CALL)(void *context, DWORD many, void **targets, void *depth);
+typedef void(WINAPI *TARGETS_TAKE)(void *context, DWORD many, void **targets, void **depth);
 typedef void(WINAPI *CLEAR)(void *context, void *view, const DWORD *color);
 typedef void(WINAPI *COPY_ALL)(void *context, void *to, void *from);
 typedef DWORD(WINAPI *MAP)(void *context, void *resource, DWORD sub, DWORD kind, DWORD flags, void *out);
@@ -196,8 +199,48 @@ static void clears(void *of) {
     drop_view(back);
 }
 
+/* 二つの描く先の、要素の数の組。二つ目は別のバッファか、幅 4 高さ 1 のテクスチャ。 */
+static void targets(void *first, void *second) {
+    static const DWORD PAIRS[][4] = {{4, 28, 4, 28}, {4, 28, 8, 28}, {4, 28, 4, 2}, {4, 2, 6, 28}, {1, 28, 4, 28}};
+    static const DWORD PLANE[11] = {4, 1, 1, 1, 28, 1, 0, 0, BIND_RTV, 0, 0};
+    void *plane = NULL, *views[2], *got[2];
+    DWORD i, k;
+    SLOT(MAKE_DATA, device, DEVICE3_CREATE_TEXTURE_2D)(device, PLANE, NULL, &plane);
+    for (i = 0; i < 7; i++) {
+        for (k = 0; k < 2; k++) {
+            DWORD desc[4] = {0, 1, 0, 0};
+            DWORD row = i < 5 ? i : i - 5;
+            desc[0] = PAIRS[row][k * 2 + 1];
+            desc[3] = PAIRS[row][k * 2];
+            views[k] = NULL;
+            SLOT(MAKE_VIEW, device, DEVICE3_CREATE_RENDER_TARGET_VIEW)(device, k == 0 ? first : i < 5 ? second : plane, i < 5 || k == 0 ? desc : NULL, &views[k]);
+        }
+        if (i == 6) {
+            DWORD desc[4] = {28, 1, 0, 8};
+            drop_view(views[0]);
+            SLOT(MAKE_VIEW, device, DEVICE3_CREATE_RENDER_TARGET_VIEW)(device, first, desc, &views[0]);
+        }
+        CTX(TARGETS_CALL, CONTEXT2_OM_SET_RENDER_TARGETS)(context, 2, views, NULL);
+        got[0] = NULL;
+        got[1] = NULL;
+        CTX(TARGETS_TAKE, CONTEXT2_OM_GET_RENDER_TARGETS)(context, 2, got, NULL);
+        put_value("targets", i);
+        for (k = 0; k < 2; k++) {
+            put_value("made", views[k] != NULL);
+            put_value("bound", got[k] != NULL && got[k] == views[k]);
+            drop_view(got[k]);
+        }
+        CTX(TARGETS_CALL, CONTEXT2_OM_SET_RENDER_TARGETS)(context, 0, NULL, NULL);
+        put_value("removed", SLOT(COUNT, device, DEVICE3_GET_DEVICE_REMOVED_REASON)(device));
+        done();
+        drop_view(views[0]);
+        drop_view(views[1]);
+    }
+    drop_view(plane);
+}
+
 void entry(void) {
-    void *typed, *raw, *structured, *thin, *plain;
+    void *typed, *raw, *structured, *thin, *plain, *other;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("d3d11buffers: start\r\n");
     open_device();
@@ -206,6 +249,7 @@ void entry(void) {
     structured = buffer("structured", 64, BIND_SRV | BIND_UAV, MISC_STRUCTURED, 4);
     thin = buffer("thin", 24, BIND_SRV | BIND_UAV | BIND_RTV, 0, 0);
     plain = buffer("plain", 64, BIND_VB, 0, 0);
+    other = buffer("other", 128, BIND_RTV, 0, 0);
     formats("typed", typed);
     formats("thin", thin);
     shapes("typed", typed);
@@ -214,6 +258,7 @@ void entry(void) {
     drop_view(view("plain", plain, SRV, NULL));
     overlap(typed);
     clears(typed);
+    targets(typed, other);
     put("\r\nd3d11buffers: end\r\n");
     ExitProcess(42);
 }
