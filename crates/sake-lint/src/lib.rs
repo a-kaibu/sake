@@ -12,6 +12,7 @@
 //! 構文木の構造の規則、または試験そのもの (docs/guards.toml、規則 `guards-tested`) で守る。
 
 mod apis;
+mod changed_only;
 mod ci_queue;
 mod flux_sigs;
 mod arch;
@@ -66,6 +67,7 @@ mod guest_guids;
 mod guest_text;
 mod names;
 mod gdi_rows;
+mod gdiplus;
 mod geom_types;
 mod oracle_tests;
 mod path_grid;
@@ -118,6 +120,7 @@ mod user;
 mod verified;
 mod weekly;
 mod words;
+mod workspace_features;
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -160,8 +163,8 @@ impl Repo {
                     text
                 };
                 self.files.insert(path, text.into());
-            } else if path.ends_with(".ja-golden") {
-                // 日本語版 Windows 実機の出力は CP932 のバイト (書体の名前など) を含みうる。行の名前 (ASCII) を読めるよう、
+            } else if path.ends_with("golden") {
+                // Windows 実機の出力は CP932 のバイト (書体の名前など) を含みうる。行の名前 (ASCII) を読めるよう、
                 // UTF-8 でないバイトを置き換えて持つ。
                 let bytes = std::fs::read(entry.path())?;
                 self.files.insert(path, String::from_utf8_lossy(&bytes).into_owned().into());
@@ -344,6 +347,12 @@ impl kome_contract::Sink for Report {
     fn parsed(&mut self, text: &str) -> syn::Result<std::rc::Rc<syn::File>> {
         Report::parsed(self, text)
     }
+}
+
+/// PR が変えたファイルの一覧 (`SAKE_LINT_CHANGED` のファイルの行)。変数が無ければ `None`。
+#[cfg(test)]
+fn listed_changes() -> std::io::Result<Option<Vec<String>>> {
+    std::env::var_os("SAKE_LINT_CHANGED").map(|path| Ok(std::fs::read_to_string(path)?.lines().map(str::to_owned).collect())).transpose()
 }
 
 /// 一つの規則を適用する。

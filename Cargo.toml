@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/sake-cpu", "crates/sake-wasm", "crates/sake-wasmi", "crates/sake", "crates/sake-node", "crates/sake-testkit", "crates/sake-lint", "crates/sake-ssa", "crates/sake-harness", "crates/sake-guestbuild", "crates/sake-rawread-ci", "crates/sake-crt", "crates/sake-meter", "crates/sake-guestmem", "crates/sake-mpeg1", "crates/sake-jit", "crates/sake-host-native", "crates/sake-host-fake", "crates/sake-cli", "crates/sake-prof", "crates/sake-bench", "crates/sake-census", "crates/sake-runner"]
+members = ["crates/sake-cpu", "crates/sake-wasm", "crates/sake-wasmi", "crates/sake", "crates/sake-node", "crates/sake-testkit", "crates/sake-lint", "crates/sake-ssa", "crates/sake-harness", "crates/sake-guestbuild", "crates/sake-rawread-ci", "crates/sake-crt", "crates/sake-meter", "crates/sake-guestmem", "crates/sake-macho", "crates/sake-mpeg1", "crates/sake-win16", "crates/sake-jit", "crates/sake-host-native", "crates/sake-host-fake", "crates/sake-cli", "crates/sake-prof", "crates/sake-bench", "crates/sake-census", "crates/sake-runner"]
 exclude = ["checks", "fuzz"]
 
 [workspace.package]
@@ -49,7 +49,7 @@ proptest = { version = "1.5", default-features = false, features = ["std"] }
 # sake-cpu の解読器と独立した x86 の解読器 (試験だけ): 受け付ける命令と長さを突き合わせる。
 iced-x86 = { version = "1", default-features = false, features = ["std", "decoder", "instr_info"] }
 # sake の PE の解析と独立した解析 (試験だけ): ヘッダ・セクション・import・export・再配置を突き合わせる。
-object = { version = "0.37", default-features = false, features = ["std", "read_core", "pe"] }
+object = { version = "0.37", default-features = false, features = ["std", "read_core", "pe", "macho"] }
 # CP932 の表と WHATWG の Shift_JIS の違いを記録する試験だけが使う (製品の変換は Windows 実機の表)。
 encoding_rs = { version = "0.8", default-features = false, features = ["alloc"] }
 # 試験で確保の回数を数える (音声の callback の側が確保しないことの検査)。

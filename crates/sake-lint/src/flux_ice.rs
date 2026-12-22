@@ -91,6 +91,12 @@
 //!   合流で E0999 で止まった (user32/input/activation.rs)。欄を先に写し、真偽値を作ってから分ける。
 //! - 逆にした繰り返しを写して集める (`w.children.iter().rev().copied().collect()` と `pending.extend(w.children.iter().rev().copied())`):
 //!   flux-infer の projections.rs が止まった (子孫をたどる、user32/family.rs)。添字を減らす while 文で積む。
+//! - 表の値の繰り返しに、外の値を持ち込む閉包の filter を付けて返す (`fn f(&self, p: &P) -> impl Iterator<Item = &S>` の
+//!   `self.sections.values().filter(move |s| ..)`): flux-infer の projections.rs が「impossible case reached」で止まった
+//!   (ファイルを裏にする写像、kernel32/mapping.rs)。for 文と if で書く。
+//! - 引数で受けた閉包を参照で `Option` の `and_then` に渡す (`fn f(change: impl Fn(P) -> Option<P>)` の `x.and_then(&change)`):
+//!   flux-middle の queries.rs が「cannot generate default assoc refinement for extern trait」で止まった (写像の裏の
+//!   道筋の付け替え、kernel32/mapping.rs)。名前のある関数で書く。
 //! - Option を並べた繰り返しを flatten して写す (`self.slots.iter().flatten().copied()`): flux-infer の projections.rs が
 //!   止まった (開いているハンドル、win/handles.rs)。for 文で Vec に積む。
 //! - self のメソッドに self の欄の欄を渡して `?` で抜ける (`self.switch_to(self.procs.root)?;`): flux-refineck の
@@ -178,9 +184,11 @@ fn advancing_closure(line: &str) -> bool {
 }
 
 /// 止まる書き方の印と、その理由。
-const PATTERNS: [(&str, &str); 7] = [
+const PATTERNS: [(&str, &str); 9] = [
     (")).filter(|(_", "組を作る map の後に組の形の閉包の filter を続けると Flux が ICE で止まる (impossible case reached、gdi32 の字の画素の並べ方。for 文と if で書く)"),
     ("8).filter(move |", "整数の範囲を move の閉包の filter で絞った繰り返しを返すと Flux が ICE で止まる (impossible case reached。呼ぶ側で for 文と if で書く)"),
+    (".and_then(&", "引数の閉包を参照で and_then に渡すと Flux が ICE で止まる (cannot generate default assoc refinement for extern trait。名前のある関数か if で書く)"),
+    (".values().filter(move |", "表の値の繰り返しに外を持ち込む閉包の filter を付けて impl Iterator で返すと Flux が ICE で止まる (impossible case reached。呼ぶ側の for 文と if で選ぶ)"),
     (".take_while(|&i| i < ", "位置を比べる閉包の take_while の後に last を続けると Flux が ICE で止まる (impossible case reached、shlwapi の PathRemoveFileSpec。for 文と break で書く)"),
     (".take_while(|(", "組の形の引数の閉包を take_while に渡すと Flux が ICE で止まる (for 文と break で書く)"),
     (".take_while(|&&", "参照の参照の型紙の閉包を take_while に渡すと Flux が ICE で止まる (impossible case reached。for 文と break で書く)"),
@@ -439,7 +447,7 @@ fn inclusive_range_get(line: &str) -> bool {
 pub(crate) const RULE: Rule = Rule {
     id: "flux-ice",
     kind: crate::Kind::Structure,
-    about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す、? で抜ける呼び出しへの match を入れ直す、組を並べる trait object の繰り返しを渡す、借りた中身を条件付きの腕で写す、同じ値の欄や複数の列挙子のガードを合流させる、欄の値を比べる型紙と条件付きの腕を並べる、列挙子を束ねる Some の腕と条件付きの None の腕を並べる、組の形の閉包の filter の後に組の参照の形の閉包の map や all を続ける、split で分けた文字列に閉包の filter を続ける、スライスの get に ..= の範囲を渡す、借りたスライスを配列の形で分ける、match の腕で組の配列の for 文に for 文を入れ子にする、他の crate から FXSAVE の像を読み込む結果を ? や .ok() で読む、注釈の中に impl Trait を書く、注釈の配列の長さに定数の名前を書く、match の腕の型紙で残りを名前に束ねる、篩型の注釈の参照に寿命を書く、関数の引数に閉包の trait object を取る、filter の次の行に filter_map を続ける、整数を並べる trait object の繰り返しを回す、組を直に持つ型へ Clone だけを導く、skip_while の後に take_while か skip を続ける、組の中で借りた切れ端を配列の型紙で分ける、注釈の配列の長さを数字で書く、self を可変で借りる方法の引数で self の欄を読んだ後で self の欄へ書く、繰り返しの中でまだ無いことと ? で抜ける呼び出しをつないで同じ変数へ入れる) と、解く条件が膨らむ書き方 (外の変数を進めながら借りを返す閉包) を書かない",
+    about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す、? で抜ける呼び出しへの match を入れ直す、組を並べる trait object の繰り返しを渡す、借りた中身を条件付きの腕で写す、同じ値の欄や複数の列挙子のガードを合流させる、欄の値を比べる型紙と条件付きの腕を並べる、列挙子を束ねる Some の腕と条件付きの None の腕を並べる、組の形の閉包の filter の後に組の参照の形の閉包の map や all を続ける、split で分けた文字列に閉包の filter を続ける、スライスの get に ..= の範囲を渡す、借りたスライスを配列の形で分ける、match の腕で組の配列の for 文に for 文を入れ子にする、他の crate から FXSAVE の像を読み込む結果を ? や .ok() で読む、注釈の中に impl Trait を書く、注釈の配列の長さに定数の名前を書く、match の腕の型紙で残りを名前に束ねる、篩型の注釈の参照に寿命を書く、関数の引数に閉包の trait object を取る、filter の次の行に filter_map を続ける、表の値に外を持ち込む閉包の filter を付けて返す、引数の閉包を参照で and_then に渡す、整数を並べる trait object の繰り返しを回す、組を直に持つ型へ Clone だけを導く、skip_while の後に take_while か skip を続ける、組の中で借りた切れ端を配列の型紙で分ける、注釈の配列の長さを数字で書く、self を可変で借りる方法の引数で self の欄を読んだ後で self の欄へ書く、繰り返しの中でまだ無いことと ? で抜ける呼び出しをつないで同じ変数へ入れる) と、解く条件が膨らむ書き方 (外の変数を進めながら借りを返す閉包) を書かない",
     check: flux_ice,
     breaks: self::breaks::BREAKS,
 };

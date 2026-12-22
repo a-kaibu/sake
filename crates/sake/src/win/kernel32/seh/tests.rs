@@ -14,7 +14,7 @@ use sake_cpu::{Cpu, Flags, Reg};
 const DISPOSITIONS: [Disposition; 5] = [Disposition::ContinueExecution, Disposition::ContinueSearch, Disposition::Nested, Disposition::Collided, Disposition::Invalid];
 /// 全ての種類と段。
 const KINDS: [Kind; 4] = [Kind::Exception, Kind::Unwind, Kind::Final, Kind::Called];
-const STAGES: [Stage; 2] = [Stage::Handler, Stage::Filter];
+const STAGES: [Stage; 4] = [Stage::Handler, Stage::Filter, Stage::Vectored, Stage::Continuing];
 
 prop_compose! {
     fn any_record()(code: u32, flags: u32, record: u32, address: u32, params: u32, info: [u32; 15]) -> ExceptionRecord {

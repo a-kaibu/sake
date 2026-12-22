@@ -29,7 +29,7 @@ mod translated {
     use sake::end::End;
     use sake::host::Output;
     use sake_host_fake::{Behavior, Seen};
-    use sake::run::{Options, Outcome, Program, Reference};
+    use sake::run::{CodePage, Options, Outcome, Program, Reference};
     use sake_testkit::synth::{from_bytes, program, program_after};
     use sake_testkit::{EXIT_DURING_READ, HEADLESS, HEADLESS_EXIT, HEADLESS_GOLDEN, WINDOW, WINDOW_EXIT, WINDOW_GOLDEN, GDI, GDI_EXIT, GDI_GOLDEN, INPUT, INPUT_EXIT, INPUT_GOLDEN, GUI, GUI_EXIT, GUI_GOLDEN, TLS, TLS_EXIT, TLS_GOLDEN, CRITSEC, CRITSEC_EXIT, CRITSEC_GOLDEN, DLL, DLL_EXIT, DLL_GOLDEN};
     use sake_wasm::TargetProfile;
@@ -124,7 +124,7 @@ mod translated {
     #[test]
     fn the_input_scenario_translated_matches_windows() {
         for limits in [CacheLimits::DEFAULT, CacheLimits { blocks: 8, bytes: 1 << 16 }] {
-            let (outcome, seen, _) = same(INPUT, Behavior::default(), Options::default(), limits);
+            let (outcome, seen, _) = same(INPUT, Behavior::default(), Options { code_page: CodePage::Western, ..Options::default() }, limits);
             assert_eq!(outcome.end, End::Exited { code: INPUT_EXIT, exception: None });
             assert_eq!(String::from_utf8_lossy(&seen.stdout), String::from_utf8_lossy(INPUT_GOLDEN));
         }
@@ -133,7 +133,7 @@ mod translated {
     /// 翻訳した実行でも、GUI のシナリオ (描画・入力・音) が Windows 実機と同じ。
     #[test]
     fn the_gui_scenario_translated_matches_windows() {
-        let options = Options::default();
+        let options = Options { code_page: CodePage::Western, ..Options::default() };
         for limits in [CacheLimits::DEFAULT, CacheLimits { blocks: 8, bytes: 1 << 16 }] {
             let (outcome, seen, _) = same(GUI, Behavior::default(), options, limits);
             assert_eq!(outcome.end, End::Exited { code: GUI_EXIT, exception: None });

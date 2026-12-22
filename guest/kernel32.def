@@ -1,5 +1,7 @@
 LIBRARY kernel32.dll
 EXPORTS
+AddVectoredContinueHandler@8
+AddVectoredExceptionHandler@8
 AreFileApisANSI@0
 CancelWaitableTimer@4
 CloseHandle@4
@@ -11,6 +13,7 @@ CreateDirectoryW@8
 CreateEventA@16
 CreateFileA@28
 CreateFileMappingA@24
+CreateFileMappingW@24
 CreateFileW@28
 CreateMutexA@12
 CreateMutexW@12
@@ -50,6 +53,7 @@ FlsAlloc@4
 FlsFree@4
 FlsGetValue@4
 FlsSetValue@8
+FlushFileBuffers@4
 FlushInstructionCache@12
 FlushViewOfFile@8
 FormatMessageA@28
@@ -181,6 +185,7 @@ LocalLock@4
 LocalReAlloc@12
 LocalSize@4
 LocalUnlock@4
+LockFile@20
 LockResource@4
 MapViewOfFile@20
 MapViewOfFileEx@24
@@ -204,6 +209,8 @@ ReleaseMutex@4
 ReleaseSemaphore@12
 RemoveDirectoryA@4
 RemoveDirectoryW@4
+RemoveVectoredContinueHandler@4
+RemoveVectoredExceptionHandler@4
 ResetEvent@4
 ResumeThread@4
 RtlUnwind@16
@@ -233,6 +240,7 @@ TlsGetValue@4
 TlsSetValue@8
 TryEnterCriticalSection@4
 UnhandledExceptionFilter@4
+UnlockFile@20
 UnmapViewOfFile@4
 VerSetConditionMask@16
 VerifyVersionInfoW@16

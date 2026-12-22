@@ -152,6 +152,21 @@ fn ddraw_mode_words() {
     }
 }
 
+use super::api::ClipperRefusal;
+use super::blit::Rect;
+/// 貸した DC の有無とハンドルの全ての組。記録と同じ数値で照合する (DDERR_NODC・DDERR_INVALIDPARAMS)。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_returnable_dc() {
+    let lent: Option<u32> = kani::any();
+    let hdc: u32 = kani::any();
+    let expected = match lent {
+        None => Err(0x8876_024A),
+        Some(dc) => if dc == hdc { Ok(()) } else { Err(0x8007_0057) },
+    };
+    assert_eq!(super::surface::returnable(lent, hdc), expected);
+}
+
 /// 縮尺の番号: 256 までの全ての大きさの組と全ての番号で、五つの写像のどれも転送元の中の画素を指し、番号と共に戻らず、等倍なら同じ番号。
 #[kani::proof]
 #[kani::unwind(1)]

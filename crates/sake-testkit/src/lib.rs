@@ -27,7 +27,7 @@ pub const FORMATMSG_JA_GOLDEN: JapaneseGolden = JapaneseGolden(include_bytes!(".
 pub const LOCALES_JA_GOLDEN: JapaneseGolden = JapaneseGolden(include_bytes!("../../../guest/locales.ja-golden"));
 /// 日本語版 Windows 実機で測った、golden のあるゲスト (guest/guests.toml の名前) の標準出力。CI の golden と同じ実行ファイルを
 /// 932 で動かして比べる。
-pub const JAPANESE_GOLDENS: [(&str, JapaneseGolden); 29] = [
+pub const JAPANESE_GOLDENS: &[(&str, JapaneseGolden)] = &[
     ("charlower", JapaneseGolden(include_bytes!("../../../guest/charlower.ja-golden"))),
     ("charprev", JapaneseGolden(include_bytes!("../../../guest/charprev.ja-golden"))),
     ("charupper", JapaneseGolden(include_bytes!("../../../guest/charupper.ja-golden"))),
@@ -43,6 +43,7 @@ pub const JAPANESE_GOLDENS: [(&str, JapaneseGolden); 29] = [
     ("glyphbold", JapaneseGolden(include_bytes!("../../../guest/glyphbold.ja-golden"))),
     ("glyphdense", JapaneseGolden(include_bytes!("../../../guest/glyphdense.ja-golden"))),
     ("glyphsizes", JapaneseGolden(include_bytes!("../../../guest/glyphsizes.ja-golden"))),
+    ("imestatus", JapaneseGolden(include_bytes!("../../../guest/imestatus.ja-golden"))),
     ("kanawidth", JapaneseGolden(include_bytes!("../../../guest/kanawidth.ja-golden"))),
     ("loadstr", JapaneseGolden(include_bytes!("../../../guest/loadstr.ja-golden"))),
     ("mbcs", JapaneseGolden(include_bytes!("../../../guest/mbcs.ja-golden"))),
@@ -83,10 +84,69 @@ pub struct Guest {
     pub stderr: Option<&'static [u8]>,
     /// Windows 実機の終了コード。
     pub exit: u32,
-    /// sake (実ホスト) を動かす ANSI コードページ (無ければ sake の既定)。
-    pub codepage: Option<u16>,
+    /// sake (実ホスト) を動かす ANSI コードページ (golden を測った Windows のもの)。
+    pub codepage: u16,
     /// CI の Windows のジョブで sake (実ホスト) も動かして golden と比べるか (false は実機で測った表だけのゲスト)。
     pub sake: bool,
 }
 
+/// user32 の名前 (ゲストが link しても LoadLibrary で読んでも、実行ファイルにこの名前が入る)。
+const USER32: &[u8] = b"user32";
+
+impl Guest {
+    /// 窓か入力を扱えるゲストか。前のゲストの窓と入力は、後のゲストが前面を取れるかを決める。
+    fn uses_the_desktop(&self) -> bool {
+        self.exe.windows(USER32.len()).any(|bytes| bytes.eq_ignore_ascii_case(USER32))
+    }
+}
+
+/// `chosen` を確かめるために Windows 実機で動かすゲスト (`guests` の golden のあるもの、一覧の順)。窓か入力を扱うゲストを選べば、
+/// 一覧でその前にある窓か入力を扱うゲストも、全件のときと同じ前面の状態になるように選ぶ。
+#[must_use]
+pub fn native_run<'a>(guests: &'a [Guest], chosen: &[&str]) -> Vec<&'a Guest> {
+    let compared: Vec<(&Guest, bool, bool)> = guests
+        .iter()
+        .filter(|guest| guest.golden.is_some())
+        .map(|guest| (guest, chosen.contains(&guest.name), guest.uses_the_desktop()))
+        .collect();
+    let before = compared.iter().rposition(|(_, chosen, desktop)| *chosen && *desktop).unwrap_or(0);
+    let run = compared.iter().enumerate().filter(|(at, (_, chosen, desktop))| *chosen || (*desktop && *at < before));
+    run.map(|(_, (guest, ..))| *guest).collect()
+}
+
 include!(concat!(env!("OUT_DIR"), "/guests.rs"));
+
+#[cfg(test)]
+mod tests {
+    use super::{Guest, native_run};
+
+    const fn guest(name: &'static str, exe: &'static [u8], golden: Option<&'static [u8]>) -> Guest {
+        Guest { name, file: name, exe, golden, stderr: None, exit: 42, codepage: 1252, sake: true }
+    }
+
+    const LIST: [Guest; 6] = [
+        guest("input", b"..USER32.dll..", Some(b"")),
+        guest("files", b"..KERNEL32.dll..", Some(b"")),
+        guest("loaded", b"..user32.dll..", Some(b"")),
+        guest("unmeasured", b"..USER32.dll..", None),
+        guest("shown", b"..USER32.dll..", Some(b"")),
+        guest("after", b"..USER32.dll..", Some(b"")),
+    ];
+
+    fn names(chosen: &[&str]) -> Vec<&'static str> {
+        native_run(&LIST, chosen).iter().map(|guest| guest.name).collect()
+    }
+
+    #[test]
+    fn a_window_guest_runs_after_every_earlier_window_guest() {
+        assert_eq!(names(&["shown"]), ["input", "loaded", "shown"]);
+        assert_eq!(names(&["shown", "files"]), ["input", "files", "loaded", "shown"]);
+        assert_eq!(names(&["input"]), ["input"]);
+    }
+
+    #[test]
+    fn a_guest_without_windows_runs_alone() {
+        assert_eq!(names(&["files"]), ["files"]);
+        assert_eq!(names(&[]), [""; 0]);
+    }
+}

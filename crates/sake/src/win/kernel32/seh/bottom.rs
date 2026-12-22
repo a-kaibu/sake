@@ -71,7 +71,7 @@ impl Windows {
             (Verdict::Continue, Kind::Exception | Kind::Unwind | Kind::Final) if record.flags & EXCEPTION_NONCONTINUABLE != 0 => {
                 self.raise_nested(env, thread, at, &block, &record, STATUS_NONCONTINUABLE_EXCEPTION)
             }
-            (Verdict::Continue, Kind::Exception | Kind::Unwind | Kind::Final) => self.continue_from(env, thread, block.context),
+            (Verdict::Continue, Kind::Exception | Kind::Unwind | Kind::Final) => self.continue_through(env, thread, at, block),
             (Verdict::Final, _) => self.final_unwind(env, thread, at, block),
         }
     }

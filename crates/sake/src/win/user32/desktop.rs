@@ -90,6 +90,7 @@ impl User {
         User {
             local: super::Local::default(),
             messages: BTreeMap::new(),
+            clipboard: super::clipboard::board::Board::default(),
             windows: BTreeMap::new(),
             queues: super::Queues::default(),
             msgwaits: BTreeMap::new(),
@@ -108,6 +109,7 @@ impl User {
             enumerations: BTreeMap::new(),
             ime: super::ime::Switches::default(),
             quiet: super::peek::Quiet::default(),
+            carets: super::caret::Carets::default(),
             next_atom: 0,
             next_hwnd: 0,
             next_thread_timer: 0,

@@ -15,6 +15,10 @@
 - 途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND (3)、在る名前は ERROR_ALREADY_EXISTS (183)。
 - 根 (`C:`・`C:\`) を作る答えは環境で分かれる: 利用者の実機 808 (日本語版、昇格無し) は ERROR_ALREADY_EXISTS (183)、CI の Windows (GitHub の runner) は ERROR_ACCESS_DENIED (5)。sake はゲームを動かす 808 に合わせ、golden には載せない。
 
+## CreateFileA の FILE_FLAG_WRITE_THROUGH (writethru.golden、808 実機、2026-12-22、体験版 4025)
+
+- 旗の無い開き方と、作成・書き込み・書き直し・切り詰めの答えも残る中身も同じ (FILE_ATTRIBUTE_NORMAL と共でも旗だけでも)。
+
 ## DeleteFileW (guest/namecase.golden、808 と CI の Windows、2026-12-21)
 
 - ANSI にできない名前 (ω・ẞ・補助面など) のファイルも消して TRUE、最後のエラーは変えない。消したものをもう一度消すと FALSE と ERROR_FILE_NOT_FOUND (2)。
@@ -279,6 +283,24 @@
   RemoveDirectoryA は 5。印のあるディレクトリの検索の `.` はそのディレクトリの属性。
 - FILE_ATTRIBUTE_ENCRYPTED (0x4000) で作ると CI の Windows では暗号化され 0x4020 になる。sake は暗号化を扱わない (CreateFileA の測っていない属性)。
 
+## ファイルの範囲の錠と FlushFileBuffers (filelock.golden、808 実機 (NTFS)、2026-12-22、体験版 4025)
+
+- LockFile・UnlockFile は成功しても最後のエラーを変えない。錠はハンドルごとで、掛けたハンドル自身が重ねて掛けても ERROR_LOCK_VIOLATION (33)。
+- 範囲がぶつかるのは、互いの始まりが相手の終わりより前のとき。長さ 0 の錠も掛かり、位置が相手の範囲の内側 (始まりと終わりを除く) にある
+  ときだけぶつかる。同じ位置の長さ 0 の錠は二つ掛かる。
+- 範囲は 64 ビットの終わりまで掛けられ、最後のバイトの位置があふれれば ERROR_INVALID_LOCK_RANGE (307)。ハンドルを先に確かめる。
+- UnlockFile は同じハンドルのちょうど同じ範囲だけを一つ外し、無ければ ERROR_NOT_LOCKED (158)。
+- 他のハンドルの ReadFile・WriteFile は、錠とぶつかれば 33 で、転送量は 0、位置は動かない。長さ 0 の読み書きは通る。ファイルの終わりより
+  後ろの錠も同じで、読む長さは終わりで切らずに比べる。
+- 触れないバッファ: ReadFile は錠より先に ERROR_NOACCESS (998)。WriteFile は錠が先で、錠が無ければ ERROR_INVALID_USER_BUFFER (1784)。
+- 読むだけ・書くだけのハンドルでも掛けられる。NULL・INVALID_HANDLE_VALUE・イベントは ERROR_INVALID_HANDLE。
+  読みも書きも求めないハンドル (アクセス 0) は ERROR_ACCESS_DENIED (あふれる範囲でも)。
+- SetEndOfFile と CREATE_ALWAYS の切り詰めは錠に拒まれず、錠は残る。ハンドルを閉じると錠は消える。
+- CopyFileA は、写す範囲 (元の長さまで) に元か先の錠があれば 33 で、写し先は残らない。在った写し先も消える。終わりより後ろの錠は関係ない。
+  写し先を開いたままなら、FILE_SHARE_DELETE の無い開き方では長さだけ元と同じになって残り、FILE_SHARE_DELETE なら名前が消える
+  (残った中身は測っていないので、sake はここで止める)。
+- FlushFileBuffers は書けるハンドルなら TRUE で最後のエラーを変えない。読むだけのハンドルは ERROR_ACCESS_DENIED、ファイルでないものは 6。
+
 ## プロセスの一覧の写し (guest/toolhelp.golden、808、2026-12-21、体験版 0b71)
 
 - CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS) は最後のエラーを変えない。プロセスの番号の引数は見ず、TH32CS_INHERIT を足しても答えは同じ。写しは作ったときのままで、後で作った (止めたままの) スレッドは新しい写しにだけ数える。
@@ -287,6 +309,17 @@
 - 終わりは FALSE と ERROR_NO_MORE_FILES (18)。dwSize が 296 より小さければ ERROR_BAD_LENGTH (24) で位置は進まない。大きければ成功。NULL・INVALID_HANDLE_VALUE・閉じた写し・イベントは ERROR_INVALID_HANDLE。
 - WaitForSingleObject は WAIT_FAILED と ERROR_ACCESS_DENIED。CloseHandle は TRUE、二度目は ERROR_INVALID_HANDLE。
 - 失敗した Process32Next の後の項目の中身は、実行ごとに変わる (スタックの残り) ので golden に入れていない。
+
+## ベクタ化された例外のハンドラ (guest/vectored.golden、CI の Windows (windows-2025)、2026-12-21)
+
+- AddVectoredExceptionHandler・AddVectoredContinueHandler は first が 0 なら末尾、他のどの値でも先頭へ足す。同じ関数も足した数だけ呼ぶ。
+  足す・外すはどれも最後のエラーを変えない。外した番号・NULL・もう一方の一覧の番号を外すのは FALSE。
+- 例外のハンドラは FS:[0] の連なりより先に呼び、呼ぶ間 FS:[0] は変わらない。-1 だけが続ける答えで、残りの例外のハンドラと連なりを飛ばす。
+  他の値 (-2・0x80000000・1・2 も) は次へ進む。続けられない例外でも -1 なら続く (0xC0000025 は上がらない)。
+- 続ける時のハンドラは、例外のハンドラ・連なりのハンドラ・未処理の例外の関数のどれが続けると答えても、続ける前に呼ぶ。-1 なら残りを呼ばない。
+  連なりのハンドラが RtlUnwind で抜け出せば呼ばない。書き換えた CONTEXT は続けた所に効く。
+- 呼ばれている間に自分や他を外せて、外したものは呼ばれない。後ろに足したものは同じ例外で呼ばれ、先頭に足したものは次の例外から呼ばれる。
+- ハンドラの中の例外は、入れ子の印も前の記録も無い新しい例外として先頭のハンドラから配る。
 
 ## ローダの錠 (guest/loaderlock.golden)
 
@@ -329,6 +362,15 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - 見え方への VirtualProtect: PAGE_READONLY・PAGE_WRITECOPY は成功、実行できない写像への PAGE_EXECUTE_READWRITE と書くまで共有のまだ写していないページへの PAGE_READWRITE は 87 で、受け取り先は 1。見え方の先頭の VirtualFree(MEM_RELEASE) と SEC_RESERVE の見え方の MEM_DECOMMIT は 87。
 - UnmapViewOfFile は見え方の途中のアドレスでも全てを外し、成功は最後のエラーを変えない。二度目・NULL・VirtualAlloc の領域は 487。写像のハンドルを閉じても見え方は残る。MapViewOfFileEx は空いた 64 KiB の境なら置き、使用中 (VirtualAlloc の予約の中も) は 487、揃っていなければ 1132。
 - SEC_RESERVE の見え方のページは MEM_RESERVE で、書くと例外。見え方の中の VirtualAlloc(MEM_COMMIT) はそのページを写像で確定し、確定した見え方は求めた権限 (読み書きの見え方は PAGE_READONLY・PAGE_READWRITE、書くまで共有の見え方は PAGE_WRITECOPY で、PAGE_READWRITE は 87)、他の見え方はそれぞれの見え方の権限で見せる。確定済みのページは求めた権限になる。見え方を越える範囲と MEM_RESERVE は 487。
+
+### ファイルを裏にする、読むだけと書くまで共有の写像 (guest/filemapro.golden、CI の Windows (windows-2025)、2026-12-21)
+
+- 大きさ 0 はファイル全体。空のファイルの全体は 1006、ファイルより大きい大きさ (4 GiB 以上も) は 8。成功は最後のエラー 0。
+- 権利: 書くだけのハンドルは 5。読むハンドルの PAGE_READWRITE と、GENERIC_EXECUTE の無いハンドルの PAGE_EXECUTE_READ は 5。閉じたハンドルとイベントは 6。PAGE_NOACCESS は 87、PE でないファイルの SEC_IMAGE は 193、SEC_RESERVE と SEC_COMMIT は成功。
+- 見え方の範囲は切り上げない大きさで確かめる: 0x12345 バイトの写像の位置 0x10000 から 0x2345 は置け、0x2346 は 5。VirtualQuery の大きさはページへ切り上げる。PAGE_READONLY の写像への READ|EXECUTE は 5。
+- 最後のページの写像の大きさの後ろには、ファイルの続きが見える (ファイルの終わりの後ろは 0)。
+- WriteFile の内容は見え方に見える (書くまで共有の見え方の写したページには見えない)。終わりを越えて伸ばした書き込みも、最後のページの中なら見え、写像の大きさは変わらない。
+- 写像か見え方が残る間: 縮める SetEndOfFile・CREATE_ALWAYS・TRUNCATE_EXISTING・先への CopyFileA は 1224 で何も変えない。同じ長さと伸ばす SetEndOfFile・DeleteFileA・MoveFileA・MoveFileExA の置き換え・元からの CopyFileA は成功し、見え方の中身は残る。ファイルのハンドルを閉じた後は、共有を許さずに開くこともできる。
 
 ## 初期化ファイル (GetPrivateProfileStringA・GetPrivateProfileIntA、guest/profile.golden、808)
 
@@ -427,6 +469,14 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 ## 画面の言語 (guest/uilang.ja-golden、808 日本語版、2026-12-20)
 
 - GetUserDefaultUILanguage・GetSystemDefaultUILanguage・GetSystemDefaultLangID は三つとも 0x0411 を返し、最後のエラーを変えない。英語版の CI の値は guest/uilang.golden (CI の Windows で取る)。
+
+## 空の名前・根を消す・探す順 (guest/mmiowide.golden・mmioname.golden・bestfit.golden、CI の Windows、2026-12-22)
+
+- GetFullPathNameA の空の名前は 0 と ERROR_INVALID_NAME (0x7B)。DeleteFileA の根と `.` は ERROR_ACCESS_DENIED (5)。
+- SearchPath の既定の並びは、実行ファイルの所、現在の所、system32、System、Windows、PATH。ドライブか区切りで始まる名前と、始めの部分が
+  `.` か `..` の名前は現在の所からだけ。中にディレクトリを含む名前は並びの全てで探す。
+- WideCharToMultiByte の既定の変換 (1252) は、表に無い文字の一部を似た文字のバイトにする (U+0100 は `A`)。似た文字の表は
+  guest/bestfit.golden で、他は `?`。
 
 ## 関数の入口の機械語 (guest/apistub.golden、808、2026-12-21、体験版 0b71)
 

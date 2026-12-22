@@ -7,7 +7,7 @@
 
 use sake::end::End;
 use sake_host_fake::{Behavior, FakeHost};
-use sake::run::{Executor, Metered, Options, Outcome, Program, Reference, run_program};
+use sake::run::{CodePage, Executor, Metered, Options, Outcome, Program, Reference, run_program};
 use sake_meter::event::Gauge;
 use sake_meter::experience::{Experience, Spread};
 use sake_meter::profile::Profile;
@@ -57,6 +57,18 @@ impl Exe {
         match self {
             Exe::Built(bytes) => std::borrow::Cow::Borrowed(bytes),
             Exe::Made(make) => std::borrow::Cow::Owned(make()),
+        }
+    }
+
+    /// 動かす Windows の ANSI コードページ。
+    ///
+    /// # 契約
+    /// - 後: 試験のゲストは golden と比べる試験と同じ 1252、組み立てるものは sake の既定 @test(the_scenarios_of_shard_0_exit)
+    #[must_use]
+    pub fn code_page(self) -> CodePage {
+        match self {
+            Exe::Built(_) => CodePage::Western,
+            Exe::Made(_) => Options::default().code_page,
         }
     }
 }
@@ -203,7 +215,7 @@ const fn tiers(engine: Engine) -> Option<TargetProfile> {
 fn execute<X: Executor>(scenario: Scenario, executor: &mut X) -> (Outcome, Crossings) {
     let mut host = host(scenario);
     let exe = scenario.exe.bytes();
-    let outcome = run_program(&mut host, executor, Program::from(&*exe), Options::default());
+    let outcome = run_program(&mut host, executor, Program::from(&*exe), Options { code_page: scenario.exe.code_page(), ..Options::default() });
     (outcome, host.crossings)
 }
 

@@ -12,19 +12,21 @@ use crate::doc;
 use crate::{Repo, Report};
 
 /// 製品のコード (互換層・カーネルとの接続・実行器・ホスト)。
-const PRODUCT: [(&str, &str); 13] = [
+const PRODUCT: [(&str, &str); 15] = [
     ("crates/sake/src/", ".rs"),
     ("crates/sake-cli/src/", ".rs"),
     ("crates/sake-host-fake/src/", ".rs"),
     ("crates/sake-host-native/src/", ".rs"),
     ("crates/sake-cpu/src/", ".rs"),
     ("crates/sake-guestmem/src/", ".rs"),
+    ("crates/sake-macho/src/", ".rs"),
     ("crates/sake-mpeg1/src/", ".rs"),
     ("crates/sake-jit/src/", ".rs"),
     ("crates/sake-wasm/src/", ".rs"),
     ("crates/sake-ssa/src/", ".rs"),
     ("crates/sake-wasmi/src/", ".rs"),
     ("crates/sake-node/src/", ".rs"),
+    ("crates/sake-win16/src/", ".rs"),
     ("node/", ".mjs"),
 ];
 /// 互換設定を読む所。

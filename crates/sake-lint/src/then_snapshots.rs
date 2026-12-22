@@ -64,6 +64,6 @@ pub(crate) const RULE: Rule = Rule {
     breaks: &[
         // 前のように、EnumSurfaces の残りの面を番地だけで持つ。
         |repo| repo.edit(WALK, |text| text.replacen("Made(Vec<Listed>)", "Made(Vec<u32>)", 1)),
-        |repo| repo.edit(CALLBACK, |text| text.replacen("DDrawEnumSurfaces(crate::win::ddraw::search::Walk)", "DDrawEnumSurfaces(Vec<u32>)", 1)),
+        |repo| repo.edit(CALLBACK, |text| text.replacen("DDrawEnumSurfaces(Box<crate::win::ddraw::search::Walk>)", "DDrawEnumSurfaces(Vec<u32>)", 1)),
     ],
 };

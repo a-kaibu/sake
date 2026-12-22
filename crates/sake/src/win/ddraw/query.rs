@@ -6,9 +6,10 @@
 
 use crate::win::cases::DdrawCase;
 use super::api::{DD_OK, DDERR_NOTFOUND, E_INVALIDARG, device, device_mut, laid_out, read_word, surface, write_out};
-use super::faces::{DrawVersion, Faces, SurfaceVersion};
+use super::faces::{DrawVersion, SurfaceVersion};
 use super::refs::{draw_version, lend, new_object, surface_face};
-use super::{Chain, DDSCAPS_PRIMARYSURFACE, Kind, Owner, Surface};
+use super::{Chain, DDSCAPS_PRIMARYSURFACE, Kind};
+use crate::win::gdi32::Lent;
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::ddraw::Ddraw;
@@ -561,7 +562,7 @@ pub(super) fn flip_to_gdi_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,))
 fn surface_of_dc(ddraw: &Ddraw, hdc: u32) -> Option<u32> {
     for (at, object) in &ddraw.objects {
         if let Kind::Surface(surface) = &object.kind
-            && surface.dc == Some(hdc)
+            && surface.dc.as_ref().map(Lent::handle) == Some(hdc)
         {
             return Some(*at);
         }
@@ -765,8 +766,10 @@ pub(super) fn duplicate_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, surf, out):
     if original.is(DDSCAPS_PRIMARYSURFACE) {
         return Ok(Reply::Return(DDERR_CANTDUPLICATE));
     }
-    // 実機: 写しは DirectDraw と IDirect3D7 の参照を持たず、画素を最後まで持つ面が元の分を持つ (ddrefs.golden の copied・one)。
-    let copy = Surface { owner: Owner { face: this, refs: 0 }, d3d7: None, owns_backing: false, faces: Faces::new(version), locks: Vec::new(), dc: None, chain: Chain::None, ..original.clone() };
+    if original.palette.is_some() || original.clipper.is_some() || original.zbuf.is_some() || !matches!(original.chain, Chain::None) {
+        return Err(unsupported(API, DdrawCase::DuplicateWithAttachments));
+    }
+    let copy = original.duplicate(this, version);
     let addr = new_object(ctx, version.interface(), Kind::Surface(Box::new(copy)))?;
     write_out(ctx, API, out, &addr.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))

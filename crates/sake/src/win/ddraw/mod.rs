@@ -317,7 +317,7 @@ impl Chain {
 }
 
 /// 面の状態。
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub(crate) struct Surface {
     /// 作った DirectDraw。
     pub(crate) owner: Owner,
@@ -350,7 +350,7 @@ pub(crate) struct Surface {
     /// Flip の連鎖の中の位置。
     pub(crate) chain: Chain,
     /// GetDC が返した DC (開いていれば)。
-    pub(crate) dc: Option<u32>,
+    pub(crate) dc: Option<crate::win::gdi32::Lent>,
     /// 参照を一つ持つ IDirect3D7。DirectDrawCreateEx の DirectDraw から作ったテクスチャの面だけが持つ (guest/ddowner.golden)。
     pub(crate) d3d7: Option<u32>,
     /// 貼り付けられた深度の面 (AddAttachedSurface)。
@@ -366,6 +366,41 @@ pub(crate) struct Surface {
 }
 
 impl Surface {
+    /// 同じ画素の番地を見る写し (DuplicateSurface)。`face` の DirectDraw の `version` の面で、DirectDraw と IDirect3D7 の参照も、画素の確保も持たない
+    /// (実機: 画素を最後まで持つ面が元の分を持つ。guest/ddrefs.golden の copied・one)。
+    ///
+    /// # 契約
+    /// - 後: 性質・形式・並び・キー・一意さの数・データの同じ、Lock・連鎖・DC・付いた物・ほかのインターフェイスの無い面 @test(sake::guests ddcopies::the_default_host_matches_windows) @test(sake::guests ddrefs::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (置くだけ)
+    #[flux_rs::spec(fn(&Self, u32, SurfaceVersion) -> Surface)]
+    pub(super) fn duplicate(&self, face: u32, version: SurfaceVersion) -> Surface {
+        Surface {
+            owner: Owner { face, refs: 0 },
+            caps: self.caps,
+            described: self.described,
+            mipmaps: self.mipmaps,
+            key: self.key,
+            stage: self.stage,
+            kept: self.kept,
+            plane: self.plane,
+            backing: self.backing,
+            faces: Faces::new(version),
+            uniqueness: self.uniqueness,
+            private_data: self.private_data.clone(),
+            locks: Vec::new(),
+            palette: None,
+            clipper: None,
+            chain: Chain::None,
+            dc: None,
+            d3d7: None,
+            zbuf: None,
+            owns_backing: false,
+            textures: Known::new(),
+            gamma: None,
+        }
+    }
+
     /// 計画 `plan` の根の面。まだ連鎖にも組にも入っていない。
     ///
     /// # 契約

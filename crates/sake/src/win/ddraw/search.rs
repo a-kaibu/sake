@@ -259,8 +259,8 @@ fn next_live(rest: &mut Vec<Listed>, ddraw: &Ddraw) -> Option<u32> {
 /// - 失敗: 変えうる ctx — 版の番地を作った後で参照の数が尽きる
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, Walk) -> Result<Reply, End>)]
-pub(super) fn call_surface(ctx: &mut Ctx<'_, '_, Ddraw>, mut walk: Walk) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, Box<Walk>) -> Result<Reply, End>)]
+pub(super) fn call_surface(ctx: &mut Ctx<'_, '_, Ddraw>, mut walk: Box<Walk>) -> Result<Reply, End> {
     let given = match &mut walk.rest {
         Rest::Creatable(creatable) => creatable.next().map(|desc| (0, desc)),
         Rest::Made(rest) => match next_live(rest, ctx.dll()) {
@@ -304,7 +304,7 @@ pub(super) fn enum_surfaces(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, desc, co
     }
     if search == Search::Creatable {
         let rest = Rest::Creatable(creatable(ctx, this, draw, &asked)?);
-        return call_surface(ctx, Walk { target, context, version, rest });
+        return call_surface(ctx, Box::new(Walk { target, context, version, rest }));
     }
     // 実機: 面は作ったのと逆の順で並ぶ (ddcaps.golden — 先に 3D の面)。
     let mut surfaces = Vec::new();
@@ -319,7 +319,7 @@ pub(super) fn enum_surfaces(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, desc, co
             surfaces.push(at);
         }
     }
-    let walk = Walk::new(ctx.dll(), target, context, version, &surfaces)?;
+    let walk = Box::new(Walk::new(ctx.dll(), target, context, version, &surfaces)?);
     call_surface(ctx, walk)
 }
 
@@ -395,8 +395,8 @@ fn offered(ctx: &Ctx<'_, '_, Ddraw>, this: u32, version: DrawVersion, desc: &Sur
 /// - 失敗: 変えうる ctx — [`call_surface`] に従う @test(sake::guests ddenumref::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, Walk, u32) -> Result<Reply, End>)]
-pub fn enum_surfaces_returned(ctx: &mut Ctx<'_, '_, Ddraw>, walk: Walk, result: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, Box<Walk>, u32) -> Result<Reply, End>)]
+pub fn enum_surfaces_returned(ctx: &mut Ctx<'_, '_, Ddraw>, walk: Box<Walk>, result: u32) -> Result<Reply, End> {
     if result == 0 && matches!(walk.rest, Rest::Made(_)) {
         return Ok(Reply::Return(DD_OK));
     }

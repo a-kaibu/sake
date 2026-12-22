@@ -496,6 +496,9 @@ dependencies = [
 [[package]]
 name = "sake-guestbuild"
 version = "0.1.0"
+dependencies = [
+ "sake-harness",
+]
 
 [[package]]
 name = "sake-guestmem"
@@ -562,6 +565,16 @@ dependencies = [
  "serde",
  "syn 2.0.119",
  "toml",
+]
+
+[[package]]
+name = "sake-macho"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "object",
+ "proptest",
+ "sake-guestmem",
 ]
 
 [[package]]
@@ -678,6 +691,14 @@ dependencies = [
  "sake-guestmem",
  "sake-wasm",
  "wasmi",
+]
+
+[[package]]
+name = "sake-win16"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
 ]
 
 [[package]]

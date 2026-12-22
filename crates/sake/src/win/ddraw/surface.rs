@@ -12,7 +12,7 @@ use super::faces::SurfaceVersion;
 use super::desc::{Caps2, ColorKey, Layout, SurfaceDesc};
 use super::{Backing, Chain, ClipList, DDSCAPS_PRIMARYSURFACE, DDSCAPS_TEXTURE, DDSCAPS_VIDEOMEMORY, DDSCAPS_ZBUFFER, Entries, Kind, Palette, Surface};
 use crate::win::gdi32::surface::{Depth, Layout as GdiLayout, Quad};
-use crate::win::gdi32::{Dib, Hgdi};
+use crate::win::gdi32::{Dib, Lent};
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::ddraw::Ddraw;
@@ -1049,9 +1049,25 @@ pub(super) fn get_dc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> R
     };
     let dib = Dib { bits: Va::new(pixels), mapped: plane.bytes(), layout, palette: colors };
     let dc = super::needs::surface_dc(ctx, dib)?;
-    write_out(ctx, API, out, &dc.0.to_le_bytes())?;
-    surface_mut(ctx.dll_mut(), API, this)?.dc = Some(dc.0);
+    write_out(ctx, API, out, &dc.handle().to_le_bytes())?;
+    surface_mut(ctx.dll_mut(), API, this)?.dc = Some(dc);
     Ok(Reply::Return(DD_OK))
+}
+
+/// 面の貸した DC `lent` を、ハンドル `hdc` で返せるか (実機: dddc.golden)。
+///
+/// # 契約
+/// - 拒む: DC を貸していなければ DDERR_NODC、貸していて違うハンドルなら DDERR_INVALIDPARAMS
+/// - 後: `Ok` なら `hdc` は貸した DC @kani(ddraw_returnable_dc) @test(sake::guests dddc::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
+#[flux_rs::spec(fn(Option<u32>, u32) -> Result<(), u32>)]
+pub(super) const fn returnable(lent: Option<u32>, hdc: u32) -> Result<(), u32> {
+    match lent {
+        None => Err(DDERR_NODC),
+        Some(dc) if dc != hdc => Err(DDERR_INVALIDPARAMS),
+        Some(_) => Ok(()),
+    }
 }
 
 /// # 契約
@@ -1064,19 +1080,13 @@ pub(super) fn get_dc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> R
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn release_dc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, hdc): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::ReleaseDC";
-    let current = surface(ctx.dll(), API, this)?;
-    // 実機 (dddc.golden): DC を開いていなければ DDERR_NODC、開いていて違うハンドルなら DDERR_INVALIDPARAMS。
-    match current.dc {
-        None => return Ok(Reply::Return(DDERR_NODC)),
-        Some(dc) if dc != hdc => return Ok(Reply::Return(DDERR_INVALIDPARAMS)),
-        Some(_) => {}
+    let lent = surface(ctx.dll(), API, this)?.dc.as_ref().map(Lent::handle);
+    if let Err(error) = returnable(lent, hdc) {
+        return Ok(Reply::Return(error));
     }
-    let Some(bitmap) = super::needs::dc_bitmap(ctx, Hgdi(hdc)) else {
-        return Err(unsupported(API, DdrawCase::NotSurfaceDc));
-    };
-    // ここから先は失敗しない (面と DC とビットマップは全て確かめた)。
-    super::needs::drop_surface_dc(ctx, Hgdi(hdc), bitmap);
-    surface_mut(ctx.dll_mut(), API, this)?.dc = None;
+    if let Some(lent) = surface_mut(ctx.dll_mut(), API, this)?.dc.take() {
+        super::needs::drop_surface_dc(ctx, &lent);
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -1408,7 +1418,7 @@ pub(super) fn enum_attached_surfaces(ctx: &mut Ctx<'_, '_, Ddraw>, (this, contex
         return Ok(Reply::Return(E_INVALIDARG));
     }
     let attached = attachments(ctx.dll(), API, this)?;
-    let walk = Walk::new(ctx.dll(), target, context, version, &attached)?;
+    let walk = Box::new(Walk::new(ctx.dll(), target, context, version, &attached)?);
     call_surface(ctx, walk)
 }
 
