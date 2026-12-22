@@ -27,10 +27,13 @@ fn shown(gdi: &Gdi, page: CodePage, table: Table, count: usize) -> Vec<u16> {
 
 #[test]
 fn the_supplied_list_shows_only_faces_with_files() {
-    let gothic = |name: &str| ["MS Gothic", "MS PGothic", "MS UI Gothic", "ＭＳ ゴシック", "ＭＳ Ｐゴシック"].contains(&name.trim_start_matches('@'));
+    let gothic = |name: &[u16]| {
+        let upright = name.strip_prefix(&[u16::from(b'@')]).unwrap_or(name);
+        ["MS Gothic", "MS PGothic", "MS UI Gothic", "ＭＳ ゴシック", "ＭＳ Ｐゴシック"].iter().any(|known| known.encode_utf16().eq(upright.iter().copied()))
+    };
     for (page, table, count) in tables() {
         let all: Vec<u16> = (0..u16::try_from(count).unwrap()).collect();
-        let expected: Vec<u16> = all.iter().copied().filter(|&index| gothic(&String::from_utf16(&face(page, table, index).unwrap()).unwrap())).collect();
+        let expected: Vec<u16> = all.iter().copied().filter(|&index| gothic(&face(page, table, index).unwrap())).collect();
         let files = Gdi { system: msgothic(), ..Gdi::default() };
         assert_eq!(shown(&files, page, table, count), expected, "{page:?} {table:?}");
         assert_eq!(shown(&Gdi::default(), page, table, count), [], "{page:?} {table:?}");
