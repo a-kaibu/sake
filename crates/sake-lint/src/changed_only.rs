@@ -16,6 +16,8 @@
 //!   その後に、枠の半分より少ない数ずつ走らせる (同時に全てを出すと、PR の検査と表が何十分も待つ)。
 //! - Flux は、変えていないソースの篩型を信じて (`-Finclude-trusted`) 使う。外すだけでは、変えたソースが他の crate の項目を使うと
 //!   誤りになる。
+//! - 性能のゲートと体験版は、その基準・台本・測る仕掛けを変えた PR と毎朝だけ走らせる (こた 2026-12-22「もっと！ドラスティックに」。
+//!   どちらも 6〜9 分かかり、製品を変えた全ての PR で走らせていた)。
 //! - 選び方の自己試験 (test_affected.py・test_build_cache.py) を CI が走らせる。
 //! - Windows でだけ作られる製品のコードは sake-host-native にだけ置く: sake の実ホストを Windows で動かすのは、この crate
 //!   (affected.py の `HOST`) を変えたときと毎朝だけ。
@@ -37,7 +39,12 @@ const SELECTING: [(&str, &str, &str, &str); 5] = [
     ("kani", "run: python3 -B scripts/ci/kani.py \"$CHECK_BASE\"", "scripts/ci/kani.py", "affected.select_proofs("),
 ];
 /// 途中結果を引き継ぐジョブ。
-const KEPT: [&str; 3] = ["lint", "test", "windows"];
+const KEPT: [&str; 4] = ["lint", "clippy", "test", "windows"];
+/// 性能のゲートと体験版を走らせる変更 (製品のソースは入らない)。
+const RARE: [&str; 2] = [
+    "        \"trials\": matches(change, r\"^(?:docs/(?:trials\\.tsv|trial-installs\\.tsv|kikizake\\.rev)$|scripts/ci/(?:trial|kikizake|sokoban|test_(?:trial|kikizake|sokoban)))\"),\n",
+    "        \"bench\": matches(change, r\"^(?:node/bench|crates/sake-(?:bench|census)/|docs/(?:bench|memory-budget)\\.json|scripts/ci/bench)\"),\n",
+];
 /// 途中結果を残す段は main の run だけ (PR が残すと、他の PR から見えないものが置き場を埋める)。
 const SAVED: &str = "if: \"!cancelled() && github.ref == 'refs/heads/main'\"\n        uses: actions/cache/save@";
 const BUILD_CACHE: &str = "scripts/ci/build_cache.py";
@@ -62,8 +69,12 @@ const NIGHTLY_LINES: [(&str, &str); 8] = [
     ("        run: python3 -B scripts/ci/kani.py map target/maps/proofs.json.gz\n", "証明の表を作らない"),
     (AFTER_MAPS, "変異試験を表と全件の検査より先に出す (枠を塞ぎ、表が待つ)"),
     ("      fail-fast: false\n      max-parallel: 8\n      matrix:\n        shard: ${{ fromJSON(needs.plan.outputs.shards) }}\n", "変異試験の全ての shard を同時に出す (20 個の枠を塞ぎ、PR の検査が待つ)"),
-    ("    needs: [checks, map, maps, plan, mutants_diff, records]\n    if: \"!cancelled()\"\n", "落ちたジョブを Issue にしない"),
+    ("    needs: [checks, map, maps, plan, mutants_diff, records, sail]\n    if: \"!cancelled()\"\n", "落ちたジョブを Issue にしない"),
 ];
+/// PR の起点は、試す合流のコミットの main の側の親。
+const MERGED_ONTO: &str = "    pull_request) base=\"$(git rev-parse --verify \"HEAD^2^{commit}\" > /dev/null && git rev-parse \"HEAD^1\")\" ;;\n";
+/// イベントが知らせる合流先。PR を開いた後の main を含まないことがある。
+const STALE_BASE: &str = "pull_request.base.sha";
 /// PR と push の他の run の起点は空。
 const EVERYTHING: &str = "    *) base=\"\" ;;\n";
 /// Windows でだけ作られる製品のコードを置ける所。
@@ -136,11 +147,17 @@ pub fn changed_only(repo: &Repo, report: &mut Report) {
     if !repo.text(AFFECTED).contains(TRUSTED) {
         report.add(AFFECTED, 1, "Flux が変えていないソースの篩型を信じない (他の crate の項目を使う変更が誤りになる)");
     }
+    if RARE.iter().any(|line| !repo.text(AFFECTED).contains(line)) {
+        report.add(AFFECTED, 1, "性能のゲートと体験版を、その基準・台本・測る仕掛けを変えたときだけに限っていない (製品の変更の影響は毎朝の run が確かめる)");
+    }
     if !ci.contains(SELF_TESTS) {
         report.add(CI, 1, "CI が検査の選び方の自己試験を走らせていない");
     }
     if !repo.text(CHECK_BASE).contains(EVERYTHING) {
         report.add(CHECK_BASE, 1, "PR と push の他の run で起点を空にしない (毎朝の run が全てを走らせない)");
+    }
+    if !repo.text(CHECK_BASE).contains(MERGED_ONTO) || ci.contains(STALE_BASE) {
+        report.add(CHECK_BASE, 1, format!("PR の起点が、試す合流のコミットの main の側の親でない ({STALE_BASE} は PR を開いたときの古い main のことがあり、他の PR の変更まで確かめ直す)"));
     }
     let nightly = repo.text(NIGHTLY);
     for (line, why) in NIGHTLY_LINES {
@@ -168,7 +185,7 @@ fn in_job(repo: &mut Repo, name: &str, from: &str, to: &str) {
 pub(crate) const RULE: Rule = Rule {
     id: "changed-only",
     kind: crate::Kind::Structure,
-    about: "PR と main の push は変えた所に関わる検査だけを走らせ (scripts/ci/affected.py)、main の全ての検査は毎朝走らせる: ジョブは scope の答えで走って scope の失敗は run の失敗になり、選ぶ検査は変更の起点を決めてから走り、途中結果は中身を初めて見た時刻に直してから使って main の run だけが残し、毎朝の run は全件を走らせて選ぶための表を作り直し、落ちれば Issue にする。選び方の自己試験を CI が走らせ、Windows のジョブの Python は UTF-8 で書き、Windows でだけ作られる製品のコードは sake-host-native にだけ置く",
+    about: "PR と main の push は変えた所に関わる検査だけを走らせ (scripts/ci/affected.py)、main の全ての検査は毎朝走らせる: 性能のゲートと体験版はその基準・台本・測る仕掛けを変えた PR と毎朝だけ走らせ、ジョブは scope の答えで走って scope の失敗は run の失敗になり、選ぶ検査は変更の起点を決めてから走り、途中結果は中身を初めて見た時刻に直してから使って main の run だけが残し、毎朝の run は全件を走らせて選ぶための表を作り直し、落ちれば Issue にする。選び方の自己試験を CI が走らせ、Windows のジョブの Python は UTF-8 で書き、Windows でだけ作られる製品のコードは sake-host-native にだけ置く",
     check: changed_only,
     breaks: &[
         |repo| repo.edit(CI, |text| text.replace(ANSWER, "          python3 -B scripts/ci/affected.py jobs \"$CHECK_BASE\" | tee jobs.txt\n")),
@@ -186,8 +203,11 @@ pub(crate) const RULE: Rule = Rule {
         |repo| in_job(repo, "lint", "\"!cancelled() && github.ref == 'refs/heads/main'\"", "\"!cancelled() && env.CHECK_BASE == ''\""),
         |repo| repo.edit(BUILD_CACHE, |text| text.replace("else before[path][0] for", "else 0 for")),
         |repo| in_job(repo, "windows", UTF8, ""),
+        |repo| repo.edit(AFFECTED, |text| text.replace("        \"bench\": matches(", "        \"bench\": bool(proofs) or matches(")),
         |repo| repo.edit(CI, |text| text.replace(SELF_TESTS, "        run: true\n")),
         |repo| repo.edit(CHECK_BASE, |text| text.replace(EVERYTHING, "    *) base=\"HEAD^\" ;;\n")),
+        |repo| repo.edit(CHECK_BASE, |text| text.replace(MERGED_ONTO, "    pull_request) base=\"$PR_BASE\" ;;\n")),
+        |repo| in_job(repo, "test", "          PUSH_BEFORE: ", "          PR_BASE: ${{ github.event.pull_request.base.sha }}\n          PUSH_BEFORE: "),
         |repo| repo.edit(NIGHTLY, |text| text.replace(MORNING, "    - cron: \"0 18 * * 1-6\"\n")),
         |repo| repo.edit(NIGHTLY, |text| text.replace("    uses: ./.github/workflows/ci.yml\n", "    uses: ./.github/workflows/weekly.yml\n")),
         |repo| repo.edit(NIGHTLY, |text| text.replace("      max-parallel: 8\n", "")),

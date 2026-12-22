@@ -51,6 +51,13 @@ pub enum Pending {
         /// 待っているクリティカルセクション。
         cs: u32,
     },
+    /// 番地ごとの列で待つスレッド ([`kernel32::park`])。起こされるか時間切れで解ける。
+    Park {
+        /// 待っている語の番地。
+        address: u32,
+        /// 列が空になれば 0 にする語のビット。
+        mark: u32,
+    },
     /// ローダの錠の待機。
     Loader {
         /// 錠が空いてから続ける所。
@@ -67,6 +74,15 @@ pub enum Pending {
     StepReply,
     /// MsgWaitForMultipleObjects と WaitMessage の待機 (続きは [`user32::User::msgwaits`])。対象か列の合図か期限で解け、確かめ直す。
     MsgWait,
+    /// 音楽の終わりの待機 (IMediaEvent::WaitForCompletion)。終わりの時刻か期限で解ける。
+    Completion {
+        /// 待っているフィルタグラフのポインタ。
+        graph: u32,
+        /// 出来事の番号を書く先。
+        code: Va,
+        /// この時刻より後に解ければ、列に残るものの後始末をする (時計の終わりを越えるなら無し)。
+        peeks: Option<kome::Instant>,
+    },
     /// GetMessageA の待機。列に何か入るか、次のタイマの期限で解け、取り出し直す。
     Message {
         /// 取り出したメッセージの渡し先。
@@ -117,6 +133,8 @@ pub enum Whole {
     CursorFile,
     /// 実行中に読み込むゲストの DLL (LoadLibraryA など、kernel32 の loader)。待ちが解けた後で続きを決める。
     Library,
+    /// 音楽のファイル (IGraphBuilder::RenderFile、quartz の songs)。
+    Song,
     /// 動画のファイル (mciSendCommandA の MCI_OPEN、winmm の movies)。
     Movie,
     /// 実行ファイル自身でないファイルの版の情報 (GetFileVersionInfoSizeA など、version の reads)。

@@ -129,7 +129,7 @@ impl<W: World> Run<'_, W> {
     /// - 変える: self.regs, self.world
     /// - 失敗: 変えうる self.regs, self.world — 途中まで下ろした写し。step は写しを捨てる
     pub(super) fn pop_all(&mut self, width: Width) -> Result<(), Stop> {
-        for reg in [Reg::Edi, Reg::Esi, Reg::Ebp, Reg::Esp, Reg::Ebx, Reg::Edx, Reg::Ecx, Reg::Eax] {
+        for reg in Reg::STACKED {
             let value = self.pop(width)?;
             if reg != Reg::Esp {
                 self.regs.set_part(RegRef::low(width, reg), value);

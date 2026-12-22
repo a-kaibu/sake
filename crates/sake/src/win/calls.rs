@@ -231,6 +231,11 @@ impl Windows {
                 let reply = super::kernel32::sync::woken(outcome)?;
                 self.reply(env, thread, frame, reply)
             }
+            Pending::Park { address, mark } => {
+                let at = api::At { thread, eip: frame.ret };
+                let reply = super::kernel32::park::woken(&mut ctx::Ctx::new(self, env, at), thread, address, mark, outcome)?;
+                self.reply(env, thread, frame, reply)
+            }
             Pending::Loader { resume } => {
                 self.loader_waited()?;
                 match resume {
@@ -263,6 +268,11 @@ impl Windows {
             Pending::MsgWait => {
                 let eip = self.cpu(thread).map_or(0, |cpu| cpu.eip);
                 let reply = user32::msgwait::woken(&mut ctx::Ctx::new(self, env, api::At { thread, eip }), thread, outcome)?;
+                self.reply(env, thread, frame, reply)
+            }
+            Pending::Completion { graph, code, peeks } => {
+                let eip = self.cpu(thread).map_or(0, |cpu| cpu.eip);
+                let reply = super::quartz::music::woken(&mut ctx::Ctx::new(self, env, api::At { thread, eip }), (graph, code, peeks))?;
                 self.reply(env, thread, frame, reply)
             }
             Pending::Message { out, filter } => {
@@ -335,6 +345,7 @@ impl Windows {
                 Whole::FontFile => super::gdi32::text::fontfile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::CursorFile => super::user32::curfile::settled(&mut ctx::Ctx::new(self, env, at), file, outcome, data)?,
                 Whole::Movie => winmm::mcimovie::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
+                Whole::Song => super::quartz::music::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::VersionInfo => super::version::otherfile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Image => self.launch_settled(env, waited, file, outcome, data)?,
             };
@@ -442,6 +453,10 @@ impl Windows {
                     self.winmm.movies.forget_read(io);
                     true
                 }
+                Whole::Song => {
+                    self.quartz.forget_read(io);
+                    true
+                }
                 Whole::VersionInfo => {
                     self.version.reads.remove(&io);
                     true
@@ -466,6 +481,7 @@ impl Windows {
             super::kernel32::mutex::left_waiting(&mut self.kernel32, key)?;
         }
         super::kernel32::waitmany::forget(&mut self.kernel32, thread)?;
+        let parked = self.kernel32.parking.forget(thread);
         let alive = env.kernel.process_phase(self.core.process) == Ok(ProcessPhase::Alive);
         super::kernel32::mutex::thread_exited(&mut self.kernel32, self.core.process, env, entry.id, alive)?;
         self.kernel32.fls.forget(thread);
@@ -494,6 +510,9 @@ impl Windows {
                 self.release_system_page(env, expansion)?;
             }
             env.kernel.release_object(self.core.process, entry.io_done)?;
+            if let Some(signal) = parked {
+                env.kernel.release_object(self.core.process, signal)?;
+            }
         }
         let code = u32::try_from(code.get() & 0xFFFF_FFFF).map_err(|_| state("終了コード"))?;
         let last = self.core.records.finish(entry.id, code).or(Err(state("スレッドの記録が無い")))?;
@@ -549,7 +568,7 @@ impl Windows {
     pub fn process_exited(&mut self, env: &mut Env<'_>, code: ExitCode) -> Result<(), End> {
         self.quiet_ended(env)?;
         self.core.exit = Some(u32::try_from(code.get() & 0xFFFF_FFFF).map_err(|_| state("終了コード"))?);
-        self.close_shared_at_exit()?;
+        self.close_shared_at_exit(env)?;
         self.core.handles.clear();
         self.release_host(env);
         self.core.records.clear();

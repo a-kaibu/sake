@@ -132,7 +132,7 @@ impl Tier {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BlockRun {
     /// 入口のブロックのアドレス。
-    pub entry: u32,
+    pub entry: u64,
     /// 入口のブロックの段。
     pub tier: Tier,
     /// 実行した命令の数。
