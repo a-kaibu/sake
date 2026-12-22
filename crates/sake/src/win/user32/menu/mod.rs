@@ -16,6 +16,7 @@
 
 pub(crate) mod bar;
 pub(crate) mod font;
+mod handle;
 pub(crate) mod init;
 pub(crate) mod system;
 pub(crate) mod state;
@@ -34,8 +35,10 @@ use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
 use std::collections::{BTreeMap, BTreeSet};
+use core::num::NonZeroU32;
 
 pub use self::bar::Bar;
+use self::handle::minted;
 use self::font::{MenuFont, TEXT_HEIGHT};
 pub use self::font::{ITEM_HEIGHT, ITEM_PAD};
 pub use self::item::Item;
@@ -78,10 +81,6 @@ const ODS_INACTIVE: u32 = 0x0080;
 const ODS_NOACCEL: u32 = 0x0100;
 /// メニューの行を描く処理の名前 (WM_NCACTIVATE と WM_NCPAINT の既定の処理)。
 const DRAW: &str = "DefWindowProcA";
-/// 最初のハンドル (ウィンドウ・アイコン・カーソル・アクセラレータの並びと重ならない奇数)。
-const FIRST_MENU: u32 = 0x0007_0001;
-/// ハンドルの間隔。
-const STEP: u32 = 2;
 /// 灰色で選べない項目の状態。
 const GRAY: u32 = MFS_GRAYED | MFS_DISABLED;
 /// 行の右の端から、項目の右が入ってはいけない幅 (guest/menu.golden の wrap.cx の行と chars の行)。
@@ -131,22 +130,8 @@ pub struct Menus {
     next: u32,
     /// GetSystemMenu をまだ呼んでいないウィンドウがどれも使う、初めのシステムメニュー ([`system::system_bar`])。
     first_system: Option<system::MadeSystemMenu>,
-}
-
-/// 次に返すハンドルの控え `next` (0 はまだ返していない) から決まる、新しいハンドルと次の控え。
-///
-/// # 契約
-/// - 拒む: 次の控えが 32 ビットに収まらなければ `None`
-/// - 後: 初めは FIRST_MENU、後は控えそのもの。次の控えは返すハンドルより STEP 大きい @kani(menu_handles_never_repeat)
-///
-/// 篩型で絞らない: 控えはどの値でも (あふれは拒む)
-#[flux_rs::spec(fn(u32) -> Option<(u32, u32)>)]
-const fn minted(next: u32) -> Option<(u32, u32)> {
-    let handle = if next == 0 { FIRST_MENU } else { next };
-    match handle.checked_add(STEP) {
-        Some(next) => Some((handle, next)),
-        None => None,
-    }
+    /// GetSystemMenu で作ったシステムメニュー (持つウィンドウが少ないので、[`super::Window`] には番号だけを置く)。
+    systems: Vec<system::MadeSystemMenu>,
 }
 
 impl Menus {
@@ -158,11 +143,11 @@ impl Menus {
     /// - 変える: self.menus, self.next
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&mut Self, Menu) -> Option<u32>)]
-    pub(super) fn insert(&mut self, menu: Menu) -> Option<u32> {
+    #[flux_rs::spec(fn(&mut Self, Menu) -> Option<NonZeroU32>)]
+    pub(super) fn insert(&mut self, menu: Menu) -> Option<NonZeroU32> {
         let (handle, next) = minted(self.next)?;
         self.next = next;
-        self.menus.insert(handle, menu);
+        self.menus.insert(handle.get(), menu);
         Some(handle)
     }
 

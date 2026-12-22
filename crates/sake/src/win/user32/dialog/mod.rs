@@ -293,7 +293,7 @@ pub(in crate::win::user32) fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32,
         client: shape.client,
         text: shape.text,
         user_data: 0,
-        extra: vec![0; crate::guest::host_len(shape.class.window_extra())],
+        extra: vec![0; crate::guest::host_len(shape.class.window_extra())].into(),
         life: Life::Alive,
         visible: shape.style & WS_VISIBLE != 0 && !super::family::listed(shape.family),
         update: crate::win::user32::update::Update::default(),
@@ -311,11 +311,13 @@ pub(in crate::win::user32) fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32,
         menu: None,
         icons: super::winicon::WindowIcons::NONE,
         system_menu: None,
+        scroll: None,
         family: shape.family,
         children: Vec::new(),
         role: shape.role,
     };
     ctx.dll_mut().windows.insert(hwnd, window);
+    ctx.dll_mut().fronted(hwnd, false);
     if let Family::Child { parent, .. } = shape.family {
         ctx.dll_mut().windows.get_mut(&parent).ok_or(state("子の親が無い"))?.children.push(hwnd);
     }

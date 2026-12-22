@@ -12,7 +12,7 @@ fn user_class_brush() {
     match class_brush(background) {
         ClassBrush::Color(color) => {
             assert!((1..=last).contains(&background));
-            assert_eq!(color, SYSTEM_COLORS[background as usize - 1]);
+            assert_eq!(color.colorref(), SYSTEM_COLORS[background as usize - 1]);
         }
         ClassBrush::Handle(handle) => {
             assert_eq!(handle, background);

@@ -71,7 +71,7 @@ impl Size {
 /// X0 から X30 の番号 (0 から 30。範囲は篩型の不変条件が守る)。
 #[flux_rs::refined_by(n: int)]
 #[flux_rs::invariant(0 <= n && n <= 30)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Index(#[flux_rs::field(u8[n])] u8);
 
 impl Index {
@@ -90,6 +90,16 @@ impl Index {
     }
 
     /// 番号。
+    ///
+    /// # 契約
+    /// - 後: 番号 (0 から 30) @flux
+    #[flux_rs::sig(fn(Index[@n]) -> u8[n])]
+    #[must_use]
+    pub const fn number(self) -> u8 {
+        self.0
+    }
+
+    /// 配列の位置としての番号。
     ///
     /// # 契約
     /// - 後: 番号 (0 から 30) @test(registers_read_back_what_was_written)
@@ -119,7 +129,7 @@ pub enum Gpr {
 /// SIMD のレジスタ V0 から V31 の番号 (0 から 31。範囲は篩型の不変条件が守る)。
 #[flux_rs::refined_by(n: int)]
 #[flux_rs::invariant(0 <= n && n <= 31)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Vreg(#[flux_rs::field(u8[n])] u8);
 
 impl Vreg {
@@ -143,6 +153,16 @@ impl Vreg {
     #[must_use]
     pub fn get(self) -> usize {
         usize::from(self.0)
+    }
+
+    /// 番号 (一バイト)。
+    ///
+    /// # 契約
+    /// - 後: 番号 (0 から 31) @flux @test(registers_read_back_what_was_written)
+    #[flux_rs::spec(fn(Vreg[@n]) -> u8{v: v == n && v <= 31})]
+    #[must_use]
+    pub const fn number(self) -> u8 {
+        self.0
     }
 
     /// `distance` だけ後のレジスタ (V31 の次は V0)。
@@ -273,6 +293,21 @@ pub struct Reservation {
     pub addr: u64,
     /// 読んだ大きさ。
     pub span: Span,
+}
+
+/// 番地 `at` の、CPU が見る番地。
+///
+/// 上の 8 ビット (札) は番地の選び方に使われず、読み書きする番地でもレジスタから飛ぶ先でも除かれる: Linux も macOS も、利用者の番地に
+/// この動き (TCR_EL1 の TBI0) を選ぶ。レジスタの値には札が残る。
+///
+/// # 契約
+/// - 後: ビット 55 が 0 (利用者の番地) なら上の 8 ビットを 0 にした番地、1 (OS の番地) なら `at` @kani(tags_are_not_part_of_an_address)
+///
+/// 篩型で絞らない: 番地は全てのビットの並び
+#[flux_rs::spec(fn(u64) -> u64)]
+#[must_use]
+pub const fn untagged(at: u64) -> u64 {
+    if at & 1 << 55 == 0 { at & 0x00FF_FFFF_FFFF_FFFF } else { at }
 }
 
 /// 一つのスレッドの CPU の状態 (EL0 から見えるもの)。

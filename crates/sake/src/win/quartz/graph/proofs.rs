@@ -1,9 +1,11 @@
 //! フィルタグラフの IID の表の Kani の証明。
 
-use super::{Face, IID_IDIRECTSOUND, IID_IFILTERGRAPH, IID_IGRAPHBUILDER, IID_IMEDIACONTROL, Wanted, wanted};
+use super::{
+    Face, IID_IBASICAUDIO, IID_IDIRECTSOUND, IID_IDISPATCH, IID_IFILTERGRAPH, IID_IGRAPHBUILDER, IID_IMEDIACONTROL, IID_IMEDIAEVENT, IID_IMEDIAEVENTEX, Wanted, wanted,
+};
 use crate::win::ole32::com::IID_IUNKNOWN;
 
-/// 測った五つの IID だけに答え、他の全ての IID は止まる。
+/// 測った九つの IID だけに答え、他の全ての IID は止まる。
 #[kani::proof]
 #[kani::unwind(17)]
 fn quartz_wanted() {
@@ -12,6 +14,10 @@ fn quartz_wanted() {
         (IID_IGRAPHBUILDER, Wanted::Face(Face::Builder)),
         (IID_IFILTERGRAPH, Wanted::Face(Face::Builder)),
         (IID_IMEDIACONTROL, Wanted::Face(Face::Control)),
+        (IID_IMEDIAEVENT, Wanted::Face(Face::Event)),
+        (IID_IMEDIAEVENTEX, Wanted::Face(Face::Event)),
+        (IID_IBASICAUDIO, Wanted::Face(Face::Audio)),
+        (IID_IDISPATCH, Wanted::Refused),
         (IID_IUNKNOWN, Wanted::Face(Face::Unknown)),
         (IID_IDIRECTSOUND, Wanted::Refused),
     ];

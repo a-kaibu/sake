@@ -137,6 +137,9 @@ pub(super) enum Reach {
 pub(super) fn every(ctx: &mut Ctx<'_, '_, User>, api: &'static str, asked: (u32, u32), reach: Reach) -> Result<Reply, End> {
     // ハンドルは作った順に大きくなるので、小さい順に並べて後ろから取ると新しい順。
     let mut rest = Vec::with_capacity(ctx.dll().windows.len());
+    if super::derived::has_list(ctx.dll()) {
+        return Err(unsupported(api, User32Case::ComboListWindow));
+    }
     for (hwnd, window) in &ctx.dll().windows {
         if !listed_top(window, api, User32Case::EnumWithDyingWindow)? {
             continue;
@@ -429,12 +432,13 @@ fn find_window(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (class_name, win
 }
 
 /// # 契約
-/// - 拒む: 他のスレッドの既定の IME のウィンドウなら `Unsupported`
+/// - 拒む: 他のスレッドの既定の IME のウィンドウと、引き継いだコンボボックスの開く一覧の番号 ([`super::derived::refuse_list`]) なら `Unsupported`
 /// - 後: ウィンドウかデスクトップか既定の IME のウィンドウなら 1、無ければ 0 @test(sake::guests desktopwin::the_default_host_matches_windows) @test(sake::guests immwnd::the_default_host_matches_windows)
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn is_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
+    super::derived::refuse_list(ctx.dll(), Hwnd(hwnd))?;
     Ok(Reply::Return(u32::from(hwnd == super::desktop::DESKTOP || ctx.dll().window(hwnd).is_some() || super::imewnd::is_own(ctx, hwnd)?)))
 }

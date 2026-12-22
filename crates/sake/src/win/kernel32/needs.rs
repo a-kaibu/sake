@@ -458,8 +458,8 @@ pub(super) fn write_slot(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, inde
 /// - 順序: 領域、通知の資源、スレッドの順に作り、足りなければ逆の順に戻す
 ///
 /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Va, u32, u32, TlsReason, Start) -> Result<Result<u32, Resource>, End>)]
-pub(super) fn spawn(ctx: &mut Ctx<'_, '_, Kernel32>, start: Va, parameter: u32, stack: u32, reason: TlsReason, begin: Start) -> Result<Result<u32, Resource>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Va, u32, PageLen, TlsReason, Start) -> Result<Result<u32, Resource>, End>)]
+pub(super) fn spawn(ctx: &mut Ctx<'_, '_, Kernel32>, start: Va, parameter: u32, stack: PageLen, reason: TlsReason, begin: Start) -> Result<Result<u32, Resource>, End> {
     let (win, env) = ctx.whole();
     win.spawn(env, start, parameter, stack, reason, begin)
 }
@@ -509,4 +509,17 @@ pub(super) fn map_view(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, view:
 pub(super) fn unmap_view(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Result<Result<(), WinError>, End> {
     let (win, env) = ctx.whole();
     win.unmap_view(env, addr)
+}
+
+/// 実行ファイルの manifest がコモンコントロール版 6 を求めるか (comctl32 が別の版になる)。
+///
+/// # 契約
+/// - 拒む: kome の失敗なら `End`
+/// - 後: 上の答え @test(sake::guests flatsb::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — manifest を読む途中で止まる
+pub(super) fn common_controls_6(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<bool, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    crate::win::comctl32::flat::is_version6(&mut Ctx::new(win, env, at))
 }

@@ -209,6 +209,8 @@ impl WinError {
     pub const INVALID_MONITOR_HANDLE: WinError = WinError(1461);
     /// ERROR_INVALID_WINDOW_HANDLE
     pub const INVALID_WINDOW_HANDLE: WinError = WinError(1400);
+    /// ERROR_NO_SCROLLBARS
+    pub const NO_SCROLLBARS: WinError = WinError(1447);
     /// ERROR_INVALID_MENU_HANDLE
     pub const INVALID_MENU_HANDLE: WinError = WinError(1401);
     /// ERROR_CHILD_WINDOW_MENU
@@ -223,6 +225,8 @@ impl WinError {
     pub const CANNOT_FIND_WND_CLASS: WinError = WinError(1407);
     /// ERROR_CLASS_ALREADY_EXISTS
     pub const CLASS_ALREADY_EXISTS: WinError = WinError(1410);
+    /// ERROR_INVALID_COMBOBOX_MESSAGE
+    pub const INVALID_COMBOBOX_MESSAGE: WinError = WinError(1422);
     /// ERROR_CLASS_DOES_NOT_EXIST
     pub const CLASS_DOES_NOT_EXIST: WinError = WinError(1411);
     /// ERROR_CLASS_HAS_WINDOWS

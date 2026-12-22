@@ -94,10 +94,40 @@ fn menuwide_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("menuwide"), Ok(()));
 }
 
+/// `guest/ddenuma.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn ddenuma_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("ddenuma"), Ok(()));
+}
+
+/// `guest/facefall.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn facefall_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("facefall"), Ok(()));
+}
+
 /// `guest/widefont.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
 #[test]
 fn widefont_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("widefont"), Ok(()));
+}
+
+/// `guest/bigfont.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn bigfont_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("bigfont"), Ok(()));
+}
+
+/// `guest/meiryow.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn meiryow_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("meiryow"), Ok(()));
+}
+
+/// `guest/cursorinfo.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn cursorinfo_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("cursorinfo"), Ok(()));
 }
 
 /// `guest/dxfont.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
@@ -176,6 +206,12 @@ fn kanawidth_matches_japanese_windows() {
 #[test]
 fn glyphbold_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("glyphbold"), Ok(()));
+}
+
+/// `guest/glyphchar.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn glyphchar_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("glyphchar"), Ok(()));
 }
 
 /// `guest/glyphdense.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
@@ -362,6 +398,12 @@ fn nls_matches_japanese_windows() {
 #[test]
 fn oemchar_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("oemchar"), Ok(()));
+}
+
+/// `guest/printfset.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn printfset_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("printfset"), Ok(()));
 }
 
 /// `guest/sortkeyja.c` は日本語版 Windows 実機 (932) と同じ。

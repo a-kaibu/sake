@@ -1,7 +1,8 @@
+use core::num::NonZeroU32;
 use super::edit::{Ending, ending_of};
-use super::system::MadeSystemMenu;
 use super::item::{Fields, Kind, Label, Marks};
 use super::marks::radio_items;
+use super::system::insert_system_menu;
 use super::{Bar, Item, Menu, Menus, WindowMenu};
 use crate::win::cases::User32Case;
 use crate::win::user32::shared::tests::{rect, window};
@@ -40,7 +41,7 @@ fn a_menu_reaches_itself_and_its_submenus() {
     let holder = |sub| Menu { items: vec![popup(sub, sub)], ..Menu::default() };
     let handles = [Some(Menu::default()), None, None].into_iter().fold(Vec::new(), |mut made: Vec<u32>, menu: Option<Menu>| {
         let menu = menu.unwrap_or_else(|| holder(made.last().copied().unwrap_or(0)));
-        made.extend(menus.insert(menu));
+        made.extend(menus.insert(menu).map(NonZeroU32::get));
         made
     });
     let [low, middle, top] = handles[..] else { panic!("{handles:?}") };
@@ -53,10 +54,10 @@ fn a_menu_reaches_itself_and_its_submenus() {
 #[test]
 fn destroying_a_system_menu_or_a_submenu_is_refused() {
     let mut user = User::new(crate::run::Screen::default());
-    let mut insert = |items| user.menus.insert(Menu { items, ..Menu::default() }).unwrap_or(0);
+    let mut insert = |items| user.menus.insert(Menu { items, ..Menu::default() }).map_or(0, NonZeroU32::get);
     let (first, linked, system) = (insert(Vec::new()), insert(Vec::new()), insert(Vec::new()));
     let holder = insert(vec![popup(first, first), popup(7, linked)]);
-    user.windows.insert(Hwnd(2), Window { system_menu: std::num::NonZeroU32::new(system).map(|menu| MadeSystemMenu { menu, bar: 0 }), ..window(rect(0, 0, 10, 10), 0, Family::Top, Vec::new()) });
+    user.windows.insert(Hwnd(2), Window { system_menu: NonZeroU32::new(system), ..window(rect(0, 0, 10, 10), 0, Family::Top, Vec::new()) });
     assert!([first, linked, system, holder].iter().all(|&menu| user.menus.get(menu).is_some()));
     assert_eq!(ending_of(&user, system), Err(User32Case::DestroySystemMenu));
     assert_eq!([first, linked].map(|menu| ending_of(&user, menu)), [Err(User32Case::DestroySubmenu); 2]);
@@ -67,13 +68,27 @@ fn destroying_a_system_menu_or_a_submenu_is_refused() {
     assert_eq!(ending_of(&user, holder), Ok(Ending::KeepsRow));
 }
 
+/// ウィンドウを壊すと、そのシステムメニューとそれを持つメニューだけが無くなり、他のウィンドウのものは残る。
+#[test]
+fn a_window_takes_its_system_menu_with_it() {
+    let mut menus = Menus::default();
+    let made = [(); 2].map(|()| insert_system_menu(&mut menus));
+    let [Some(gone), Some(left)] = made else { panic!("{made:?}") };
+    let alive = |menus: &Menus| [gone.menu, gone.bar, left.menu, left.bar].map(|menu| menus.get(menu.get()).is_some());
+    assert_eq!(alive(&menus), [true; 4]);
+    menus.destroy_system(gone.menu);
+    assert_eq!(alive(&menus), [false, false, true, true]);
+    menus.destroy_system(gone.bar);
+    assert_eq!(alive(&menus), [false, false, true, true], "メニューの番号でないものは何も壊さない");
+}
+
 /// ウィンドウのメニューを壊すと、メニューとサブメニューのハンドルは無効になるが、最上段の項目は外すまで行に残る。
 #[test]
 fn a_destroyed_bar_keeps_its_row_until_released() {
     let mut menus = Menus::default();
-    let sub = menus.insert(Menu { items: vec![plain(3)], ..Menu::default() }).unwrap_or(0);
+    let sub = menus.insert(Menu { items: vec![plain(3)], ..Menu::default() }).map_or(0, NonZeroU32::get);
     let row = Menu { items: vec![popup(sub, sub), plain(5)], ..Menu::default() };
-    let bar = menus.insert(row.clone()).unwrap_or(0);
+    let bar = menus.insert(row.clone()).map_or(0, NonZeroU32::get);
     assert_eq!((menus.get(bar), menus.bar(bar)), (Some(&row), Some(&row)));
     menus.release(bar);
     assert_eq!(menus.get(bar), Some(&row));
@@ -90,7 +105,7 @@ fn a_destroyed_bar_keeps_its_row_until_released() {
 #[test]
 fn a_submenu_never_holds_itself() {
     let mut menus = Menus::default();
-    let mut insert = |items| menus.insert(Menu { items, ..Menu::default() }).unwrap_or(0);
+    let mut insert = |items| menus.insert(Menu { items, ..Menu::default() }).map_or(0, NonZeroU32::get);
     let low = insert(vec![plain(1)]);
     let top = insert(vec![popup(low, low)]);
     let free = insert(Vec::new());
@@ -126,7 +141,7 @@ fn only_system_items_have_unknown_names() {
 #[test]
 fn radio_ranges_stay_in_the_menu_of_the_lowest_id() {
     let mut menus = Menus::default();
-    let mut insert = |items| menus.insert(Menu { items, ..Menu::default() }).unwrap_or(0);
+    let mut insert = |items| menus.insert(Menu { items, ..Menu::default() }).map_or(0, NonZeroU32::get);
     let deep = insert(vec![plain(60), plain(62)]);
     let top = insert(vec![plain(61), popup(100, deep), plain(63), plain(61)]);
     assert_eq!(menus.ids(top).into_iter().collect::<Vec<_>>(), [60, 61, 62, 63, 100]);

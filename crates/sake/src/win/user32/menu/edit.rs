@@ -48,7 +48,7 @@ const MF_POPUP: u32 = 0x0010;
 /// 篩型で絞らない: 引数は無い (新しいハンドルを作るだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>) -> Result<Reply, End>)]
 fn create(ctx: &mut Ctx<'_, '_, User>) -> Result<Reply, End> {
-    ctx.dll_mut().menus.insert(Menu::default()).map(Reply::Return).ok_or(End::Limit(kome::Resource::HostMemory))
+    ctx.dll_mut().menus.insert(Menu::default()).map(|menu| Reply::Return(menu.get())).ok_or(End::Limit(kome::Resource::HostMemory))
 }
 
 /// # 契約
@@ -113,7 +113,7 @@ pub(super) fn ending_of(user: &User, menu: u32) -> Result<Ending, User32Case> {
     let mut system = false;
     let mut bar = false;
     for window in user.windows.values() {
-        system |= window.system_menu.is_some_and(|placed| placed.menu.get() == menu);
+        system |= window.system_menu.is_some_and(|placed| placed.get() == menu);
         bar |= window.menu.as_ref().is_some_and(|placed| placed.handle == menu);
     }
     ending(system, user.menus.is_submenu(menu), bar)

@@ -9,6 +9,7 @@ use crate::win::kernel32::file::{Started, Unstarted, Writers};
 use crate::win::kernel32::folders::{Chars, Named};
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Hgdi;
+use crate::win::gdi32::colorref::ColorRef;
 use crate::win::gdi32::surface::{Area, Region};
 use crate::win::abi::{self, Guest};
 use crate::win::kernel32::global;
@@ -464,9 +465,8 @@ pub(super) fn free_global(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle
 /// 篩型で絞らない: 番号はどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, u8) -> u32)]
 pub(super) fn system_brush(ctx: &mut Ctx<'_, '_, User>, index: u8) -> u32 {
-    let color = crate::win::gdi32::surface::Rgb::from_colorref(super::syscolor::system_color(index)).unwrap_or(crate::win::gdi32::surface::Rgb { red: 0, green: 0, blue: 0 });
     let (win, _) = ctx.whole();
-    win.gdi32.system_brush(index, color).0
+    win.gdi32.system_brush(index, super::syscolor::system_color(index)).0
 }
 
 /// DC `dc` に WM_SETFONT のフォント `font` を選ぶ (0 は選ばない)。
@@ -489,22 +489,22 @@ pub(super) fn select_font(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, font: u32) {
 /// - 後: 文字の色と背景の色 @test(sake::guests ctlpaint::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<User>, Hgdi) -> Option<(u32, u32)>)]
-pub(super) fn dc_colors(ctx: &Ctx<'_, '_, User>, dc: Hgdi) -> Option<(u32, u32)> {
+#[flux_rs::spec(fn(&Ctx<User>, Hgdi) -> Option<(ColorRef, ColorRef)>)]
+pub(super) fn dc_colors(ctx: &Ctx<'_, '_, User>, dc: Hgdi) -> Option<(ColorRef, ColorRef)> {
     ctx.view().gdi32.control_colors(dc)
 }
 
-/// DC `dc` の文字の色と背景の色を替える (COLORREF)。DC でなければ何もしない。
+/// DC `dc` の文字の色と背景の色を替える。DC でなければ何もしない。
 ///
 /// # 契約
 /// - 後: DC の文字の色が `text`、背景の色が `background` @test(sake::guests ctlpaint::the_default_host_matches_windows)
 /// - 変える: ctx
 ///
 /// 篩型で絞らない: 色はどの値でも (覚えるだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hgdi, u32, u32))]
-pub(super) fn set_dc_colors(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, text: u32, background: u32) {
+#[flux_rs::spec(fn(&mut Ctx<User>, Hgdi, crate::win::gdi32::surface::Rgb, crate::win::gdi32::surface::Rgb))]
+pub(super) fn set_dc_colors(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, text: crate::win::gdi32::surface::Rgb, background: crate::win::gdi32::surface::Rgb) {
     let (win, _) = ctx.whole();
-    win.gdi32.set_control_colors(dc, text, background);
+    win.gdi32.set_control_colors(dc, ColorRef::of(text), ColorRef::of(background));
 }
 
 /// DC `dc` の選んだフォントでの、文字列の寸法 ([`crate::win::gdi32::look::text_size`])。
@@ -597,4 +597,46 @@ pub(super) fn read_cursor_file(ctx: &mut Ctx<'_, '_, User>, path: &HostPath) -> 
 #[flux_rs::spec(fn(IoOutcome, u64, &[u8]) -> Result<Option<&[u8]>, End>)]
 pub(super) fn whole_cursor_bytes(outcome: IoOutcome, expected: u64, data: &[u8]) -> Result<Option<&[u8]>, End> {
     crate::win::kernel32::file::whole_bytes(outcome, expected, data)
+}
+
+/// DC `dc` の選んだフォントでの文字列 `bytes` の幅と、文字の高さ ([`crate::win::gdi32::text::text_extent`])。
+///
+/// # 契約
+/// - 拒む: [`crate::win::gdi32::text::text_extent`] の拒むもの
+/// - 後: 文字列の幅と tmHeight @test(sake::guests drawtext::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&Ctx<User>, &str, u32, &[u8]) -> Result<(i32, i32), End>)]
+pub(super) fn text_extent(ctx: &Ctx<'_, '_, User>, api: &'static str, dc: u32, bytes: &[u8]) -> Result<(i32, i32), End> {
+    crate::win::gdi32::text::text_extent(&ctx.view().gdi32, api, dc, bytes)
+}
+
+/// WM_SETFONT で覚えたフォント `font` (0 は既定のフォント) の tmHeight。
+///
+/// # 契約
+/// - 拒む: 寸法の決まらないフォントなら [`super::dialog::font_case`] の `End`
+/// - 後: 既定のフォントは文字の高さの定数、他は [`base_units`] の高さ @test(sake::guests qlieconf::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<i32, End>)]
+pub(super) fn font_height(ctx: &mut Ctx<'_, '_, User>, api: &'static str, font: u32) -> Result<i32, End> {
+    if font == 0 {
+        return Ok(crate::win::gdi32::text::DEFAULT_HEIGHT);
+    }
+    let (_, height) = base_units(ctx, Hgdi(font)).map_err(|error| crate::win::api::unsupported(api, super::dialog::font_case(error)))?;
+    Ok(height)
+}
+
+/// InitCommonControlsEx で登録したコモンコントロールの種類 (ICC_* のビット)。
+///
+/// # 契約
+/// - 後: 登録した種類の和 @test(sake::guests sysclass::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 種類の印はどのビットでも (写すだけ)
+#[must_use]
+#[flux_rs::spec(fn(&Ctx<User>) -> u32)]
+pub(super) const fn common_controls(ctx: &Ctx<'_, '_, User>) -> u32 {
+    ctx.view().comctl32.registered
 }

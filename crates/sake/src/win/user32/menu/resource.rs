@@ -297,7 +297,7 @@ fn parse(reader: &mut Reader<'_>, menus: &mut Menus, form: Form, depth: usize) -
             break;
         }
     }
-    menus.insert(menu).ok_or(unsupported(reader.api, User32Case::MenuHandlesExhausted))
+    menus.insert(menu).map(core::num::NonZeroU32::get).ok_or(unsupported(reader.api, User32Case::MenuHandlesExhausted))
 }
 
 /// 番地 `base` の雛形 `bytes` から新しいメニューを作る。

@@ -252,7 +252,7 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
         client: Rect::default(),
         text: crate::text::Wide::default(),
         user_data: 0,
-        extra: vec![0; crate::guest::host_len(extra)],
+        extra: vec![0; crate::guest::host_len(extra)].into(),
         life: Life::Creating,
         visible: false,
         update: super::update::Update::default(),
@@ -268,6 +268,7 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
         shutdown_reason: false,
         props: Vec::new(),
         menu: (menu != 0).then(|| super::menu::WindowMenu { handle: menu, items: Vec::new() }),
+        scroll: None,
         icons: super::winicon::WindowIcons::NONE,
         system_menu: None,
         family,
@@ -275,6 +276,7 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
         role: super::Role::Guest,
     };
     ctx.dll_mut().windows.insert(hwnd, window);
+    ctx.dll_mut().fronted(hwnd, false);
     let args = created(args, rect, placement.ex_style);
     ctx.dll_mut().creating.insert(hwnd, args);
     if let Some(error) = entry_error {

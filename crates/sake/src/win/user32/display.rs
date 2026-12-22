@@ -1,10 +1,11 @@
-//! 画面の設定: EnumDisplaySettingsA と、ChangeDisplaySettingsA (試しは `change`、画面を替えるのは `switch`)。
+//! 画面の設定: EnumDisplaySettingsA と、装置の列挙 (`devices`) と、ChangeDisplaySettingsA (試しは `change`、画面を替えるのは `switch`)。
 //!
 //! 今の設定は画面の大きさの 32 ビット、64 Hz。番号の順の設定は 13 の大きさを 32・16・8 ビットの順に
 //! 並べた 39 個 (guest/screen.golden の Windows 実機)。SDL 1.2 の DIB_VideoInit は今の設定と、番号の順の
 //! 全ての設定を読む。装置の名は NULL か `\\.\DISPLAY1` で、レジストリの設定は始めの画面 (切り替えなければ今の設定と同じ)。
 
 pub(in crate::win::user32) mod change;
+mod devices;
 pub(in crate::win::user32) mod switch;
 
 use crate::win::cases::User32Case;
@@ -17,13 +18,16 @@ use crate::guest::Va;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::Reply;
 use self::change::change_display_settings_a;
+use self::devices::{enum_display_devices_a, enum_display_devices_w};
 
 #[cfg(kani)]
 mod proofs;
 
 /// 画面の設定の関数。
-pub static APIS: [Api; 2] = [
+pub static APIS: [Api; 4] = [
     api!(User32, "ChangeDisplaySettingsA", change_display_settings_a),
+    api!(User32, "EnumDisplayDevicesA", enum_display_devices_a),
+    api!(User32, "EnumDisplayDevicesW", enum_display_devices_w),
     api!(User32, "EnumDisplaySettingsA", enum_display_settings_a),
 ];
 
@@ -31,7 +35,7 @@ pub static APIS: [Api; 2] = [
 const ENUM_CURRENT_SETTINGS: u32 = 0xFFFF_FFFF;
 /// ENUM_REGISTRY_SETTINGS。
 const ENUM_REGISTRY_SETTINGS: u32 = 0xFFFF_FFFE;
-/// ただ一つの画面の装置の名 (GetMonitorInfoA の szDevice、GetAdapterIdentifier の DeviceName)。
+/// ただ一つの画面の装置の名 (EnumDisplayDevicesA の DeviceName、GetMonitorInfoA の szDevice、GetAdapterIdentifier の DeviceName)。
 const DEVICE: &[u8] = b"\\\\.\\DISPLAY1";
 /// Windows が書く dmSize (DEVMODEA の dmICMMethod より前の大きさ)。
 const DEVMODE_SIZE: u32 = 124;
@@ -47,7 +51,7 @@ const CURRENT_FIELDS: u32 = 0x207C_00A0;
 const MODE_FIELDS: u32 = 0x007C_0080;
 /// 画面のビット数と書き換えの周波数。
 const BITS: u32 = 32;
-const FREQUENCY: u32 = 64;
+pub(super) const FREQUENCY: u32 = 64;
 /// 番号の順の設定の大きさ (ビット数ごとに同じ並び)。
 const SIZES: [(u32, u32); 13] = [
     (640, 480),
