@@ -303,12 +303,12 @@ fn main() -> Result<(), Box<dyn Error>> {
     let dxfont = dxfont_tables(&guest, &out)?;
     let d3d8state = guest.join("d3d8state.golden");
     emit(&out, &d3d8state, "d3d8_state.rs", d3d8::generate_state)?;
-    let d3d9tables = d3d9_tables(&guest, &out)?;
+    let [d3d9state, d3d9block] = d3d9_tables(&guest, &out)?;
     let dxutwin = guest.join("dxutwin.golden");
     emit(&out, &dxutwin, "access_keys_table.rs", spi::access_keys)?;
-    let mut files = vec![d3d8state, dxutwin, dxsound, root.join("Cargo.toml"), root.join("Cargo.lock"), golden, metrics, first, devcaps, dibcaps, palette, stock, icons, ctype, casemap, oemchar, sortkey_golden, sortkey_932, localesex, localealt, localedef, mixer_golden, dcstate, fontenum, fontenum_932, fontfam, widefont, meiryow, gdiplist, parameters, guest.join("kernel32.def"), guest.join("sake.def"), sortkey_japanese, guest.join("bestfit.golden")];
+    let mut files = vec![d3d8state, d3d9state, dxutwin, dxsound, root.join("Cargo.toml"), root.join("Cargo.lock"), golden, metrics, first, devcaps, dibcaps, palette, stock, icons, ctype, casemap, oemchar, sortkey_golden, sortkey_932, localesex, localealt, localedef, mixer_golden, dcstate, fontenum, fontenum_932, fontfam, widefont, meiryow, gdiplist, parameters, guest.join("kernel32.def"), guest.join("sake.def"), sortkey_japanese, guest.join("bestfit.golden")];
     files.extend(menu_files);
-    files.extend(d3d9tables);
+    files.push(d3d9block);
     files.extend(exports_goldens);
     files.extend(dwfonts);
     files.extend(dxfont);
