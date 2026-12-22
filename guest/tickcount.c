@@ -8,8 +8,9 @@
  *   倍数 (切り捨て) で説明できるか。
  * - どの値も「15.625 の倍数の切り捨て」(起動からの割り込みの数 × 15.625 の切り捨て) か。
  * - timeBeginPeriod(1) の後も同じか。
- * - 同じ時の timeGetTime との差: GetTickCount が timeGetTime より 16 以上小さいままか (far)。仮想機械では GetTickCount を進める割り込みが
- *   一度遅れることがあるので、16 以上小さい答えの無い 2000 回の組が無ければ 1 と書く。GetTickCount が timeGetTime より大きい回数は二つの時計の
+ * - 同じ時の timeGetTime との差: GetTickCount が timeGetTime より 17 以上小さいままか (far)。二つの時計のずれは一つの割り込み
+ *   (15.625 ミリ秒) までで、どちらも切り捨てなので、差は位相によって 16 になりうる。仮想機械では GetTickCount を進める割り込みが
+ *   一度遅れることがあるので、17 以上小さい答えの無い 2000 回の組が無ければ 1 と書く。GetTickCount が timeGetTime より大きい回数は二つの時計の
  *   位相 (起動ごとに違う) で決まり実行ごとに変わるので書かない。
  */
 #include "again.h"
@@ -76,14 +77,14 @@ static void transitions(const char *name) {
     (void)skips;
 }
 
-/* 2000 回のどの答えも、timeGetTime より 16 以上小さくないか。 */
+/* 2000 回のどの答えも、timeGetTime より 17 以上小さくないか。 */
 static int near(void) {
     int i;
     for (i = 0; i < 2000; i++) {
         DWORD before = timeGetTime();
         DWORD tick = GetTickCount();
         DWORD after = timeGetTime();
-        if ((int)(tick - after) <= 0 && before - tick >= 16 && (int)(before - tick) > 0) {
+        if ((int)(tick - after) <= 0 && before - tick > 16 && (int)(before - tick) > 0) {
             return 0;
         }
         if ((i & 15) == 0) {

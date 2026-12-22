@@ -15,6 +15,7 @@
 IMPORT unsigned int WINAPI GetTempFileNameA(LPCSTR path, LPCSTR prefix, unsigned int unique, char *name);
 IMPORT DWORD WINAPI GetFileAttributesA(LPCSTR name);
 IMPORT DWORD WINAPI GetTickCount(void);
+IMPORT void WINAPI Sleep(DWORD millis);
 
 #define MARK 1234u
 #define DIR "sake_tmpname"
@@ -122,7 +123,8 @@ static unsigned int fresh(const char *label, LPCSTR path, LPCSTR prefix, int kee
     return ret;
 }
 
-/* 番号 0 で続けて頼んだ二つの番号が隣り合うか。作ったファイルは消す。 */
+/* 番号 0 で続けて頼んだ二つの番号が隣り合うか。番号は GetTickCount から決まり、間に割り込みが入ると新しい時刻の番号になって
+ * 隣り合わないので、限られた回数のうちに隣り合うかで見る。作ったファイルは消す。 */
 static int adjacent(void) {
     char earlier[300];
     char later[300];
