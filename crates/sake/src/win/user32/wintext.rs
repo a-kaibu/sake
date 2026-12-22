@@ -21,6 +21,7 @@ use crate::win::callback::{Arg, Then};
 use crate::win::kernel32::codepage::{self, cp932::Invalid};
 use crate::win::{Reply, state};
 
+pub mod other;
 #[cfg(kani)]
 mod proofs;
 
@@ -137,8 +138,8 @@ fn get_window_text_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -> Resu
 }
 
 /// # 契約
-/// - 拒む: [`text_window_or_fail`] の拒むウィンドウ、0 でない大きさで NULL の入れ物なら `Unsupported`
-/// - 後: 大きさが 0 でなければ先に入れ物の先頭の一単位 (A 版はバイト、W 版は UTF-16 の単位) を 0 にする (書けなければアクセス違反)。大きさが 0 なら送らずに 0。他は (負でも) WM_GETTEXT (大きさ、入れ物) を送り、手続きの答えを返す。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::guests wintext::the_default_host_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows)
+/// - 拒む: [`text_window_or_fail`] の拒むウィンドウ、0 でない大きさで NULL の入れ物、W 版で別のスレッドのウィンドウなら `Unsupported`
+/// - 後: 大きさが 0 でなければ先に入れ物の先頭の一単位 (A 版はバイト、W 版は UTF-16 の単位) を 0 にする (書けなければアクセス違反)。大きさが 0 なら送らずに 0。他は (負でも) WM_GETTEXT (大きさ、入れ物) を送り、手続きの答えを返す。別のスレッドのウィンドウは [`other::read`]。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::guests wintext::the_default_host_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 入れ物の先頭か最後のエラーを書く途中で止まる
 ///
@@ -162,7 +163,13 @@ fn get_window_text(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Enc
     if size == 0 {
         return Ok(Reply::Return(0));
     }
-    send_text(ctx, api, owner, Hwnd(hwnd), WM_GETTEXT, (size, buffer))
+    if owner == ctx.thread() {
+        return send(ctx, Hwnd(hwnd), WM_GETTEXT, Arg::Value(size), Arg::Value(buffer), Then::Result);
+    }
+    match encoding {
+        Encoding::Ansi => other::read(ctx, owner, Hwnd(hwnd), Va::new(buffer), size),
+        Encoding::Wide => Err(unsupported(api, User32Case::OtherThreadsWindow)),
+    }
 }
 
 /// # 契約

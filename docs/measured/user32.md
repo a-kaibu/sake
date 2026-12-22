@@ -606,3 +606,11 @@
 - 題名の欄のあるメニューの無いウィンドウへの WM_GETICON (ICON_SMALL2・ICON_SMALL・ICON_BIG) はウィンドウごとに一度だけ。枠の変化 (DrawMenuBar・SetMenu・SWP_FRAMECHANGED)、DefWindowProcA(WM_NCACTIVATE)、DefWindowProcA(WM_STYLECHANGED) のうち最初のものが送り、後のものは送らない (WM_NCACTIVATE の後の DrawMenuBar、DragAcceptFiles の後の WM_NCACTIVATE・DrawMenuBar は WM_GETICON を送らない)。
 - 最後のエラーを 0 にするのはプロセスで最初の一度だけで、どの呼び出しが尋ねたかによらない (最初のウィンドウの WM_STYLECHANGED が 0 にした後は、別のウィンドウの最初の DrawMenuBar も 1234 のまま)。
 - DefWindowProcA(WM_STYLECHANGED) は様式が変わらなければ何も送らない。拡張様式が変わった、まだ尋ねていない隠れたウィンドウで WM_GETICON を送る。
+
+## 別のスレッドのウィンドウの題名 (guest/othertext.golden、808 実機、2026-12-22、体験版 a3fd)
+
+- GetWindowTextA は別のスレッドのウィンドウへ WM_GETTEXT を送って答えを待つ。手続きに渡る入れ物は呼ぶ側の入れ物と別の番地で、中身は初期化されていない (最初の値は実行ごとに違った)。
+- 手続きの答えが 0 でなければ、終わりの 0 までが呼ぶ側の入れ物に写る。その先に手続きが書いたバイトは写らない。答えが 0 なら、呼ぶ前に書いた先頭の 0 だけが残る。
+- 返す長さは、手続きの答え (符号の無い数) と大きさ + 2 の小さい方。
+- 入れ物の先頭から大きさの分に書けない番地があれば、手続きを呼ばずに 0 (最後のエラーは変えない)。負の大きさは手続きを呼ばずに 0 で、最後のエラーは 0。
+- GetWindowTextLengthA は手続きの答えをそのまま返す。

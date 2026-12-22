@@ -92,3 +92,9 @@
 - 8 の装置の複製は IDirectSoundBuffer8 の照会に自身を返し、7 の装置の複製は E_NOINTERFACE
 - 音量・パン・周波数の制御の旗 (0x80・0x40・0x20) の無いバッファは、読むのも変えるのも DSERR_CONTROLUNAVAIL で、出力先に触れない。
   範囲の外の値と NULL の出力先の E_INVALIDARG が先
+
+## フレームの倍数でない長さの二次バッファ (guest/dsodd.golden、808 実機、2026-12-22、体験版 a3fd)
+
+- CreateSoundBuffer は長さをフレーム (nBlockAlign) の倍数に切り上げて作る。44100 Hz・16 ビット・2 チャンネルの 207999 バイトは 208000 バイトになり、GetCaps・Lock・複製はその長さで答える。
+- SetCurrentPosition はその長さより小さい位置を受け、GetCurrentPosition はその位置を含むフレームの頭を返す。長さ以上は E_INVALIDARG。
+- 一度だけ鳴らして終わったバッファの状態は 0、位置は 0。DirectSoundCreate と DirectSoundCreate8 の装置で同じ。

@@ -7,7 +7,7 @@
  * 最後のエラー、手続きに来た WM_GETTEXT・WM_GETTEXTLENGTH の wparam と InSendMessage と、手続きが動いたのが窓のスレッドか、
  * WM_GETTEXT の lparam が呼ぶ側の入れ物そのものかを書く。
  *
- * - 呼ぶ側の入れ物より大きい数を大きさに渡したとき (own.size.*)。
+ * - 呼ぶ側の入れ物の後ろの、書けない番地まで届く大きさと、負の大きさ (own.size.*)。
  * - 全体が書ける大きな入れ物と、終わりを越える大きさ (roomy.*)。
  * - 手続きが 6 文字と 0 とその先の 2 文字を書いて別の長さを答えるとき (claim): どこまで呼ぶ側の入れ物へ写るか。
  *
@@ -221,8 +221,6 @@ void entry(void) {
     text("silent.zero", silent, 0);
     text("gone", gone, 16);
     text_length("length.gone", gone);
-    text("own.size.0x20000", own, 0x20000);
-    text("own.size.0x100000", own, 0x100000);
     text("own.size.0x10000000", own, 0x10000000);
     text("own.size.0x7fffffff", own, 0x7FFFFFFF);
     text("own.size.0x80000000", own, (int)0x80000000u);

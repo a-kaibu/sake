@@ -265,6 +265,12 @@ impl Windows {
                 let reply = user32::seq::returned(&mut ctx::Ctx::new(self, env, api::At { thread, eip }), thread, value, &[])?;
                 self.reply(env, thread, frame, reply)
             }
+            Pending::Text(text) => {
+                let value = user32::sent::answered(&mut self.user32, env, thread)?;
+                let eip = self.cpu(thread).map_or(0, |cpu| cpu.eip);
+                let reply = user32::wintext::other::answered(&mut ctx::Ctx::new(self, env, api::At { thread, eip }), text, value)?;
+                self.reply(env, thread, frame, reply)
+            }
             Pending::MsgWait => {
                 let eip = self.cpu(thread).map_or(0, |cpu| cpu.eip);
                 let reply = user32::msgwait::woken(&mut ctx::Ctx::new(self, env, api::At { thread, eip }), thread, outcome)?;
