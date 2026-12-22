@@ -54,21 +54,28 @@ fn parted_in_slice(node: &ExprMatch) -> bool {
 
 /// 腕の型紙と、その組の中の、切れ端の型紙 (`|` で並べたものも)。
 fn slices(pat: &Pat) -> Vec<&PatSlice> {
-    match pat {
-        Pat::Slice(slice) => vec![slice],
-        Pat::Or(either) => either.cases.iter().flat_map(slices).collect(),
-        Pat::Tuple(tuple) => tuple.elems.iter().flat_map(slices).collect(),
-        _ => Vec::new(),
+    if let Pat::Slice(slice) = pat {
+        return vec![slice];
     }
+    inner(pat).into_iter().flat_map(slices).collect()
 }
 
 /// 要素 (組ならその部分) の型紙が、列挙子の中身を受けるか。
 fn parts_variant(pat: &Pat) -> bool {
-    match pat {
-        Pat::TupleStruct(part) => (part.path.segments.len() == 2 || part.path.is_ident("Some")) && !part.elems.is_empty(),
-        Pat::Or(either) => either.cases.iter().any(parts_variant),
-        Pat::Tuple(tuple) => tuple.elems.iter().any(parts_variant),
-        _ => false,
+    if let Pat::TupleStruct(part) = pat {
+        return (part.path.segments.len() == 2 || part.path.is_ident("Some")) && !part.elems.is_empty();
+    }
+    inner(pat).into_iter().any(parts_variant)
+}
+
+/// `|` で並べた型紙か組の、一つずつの型紙。
+fn inner(pat: &Pat) -> Vec<&Pat> {
+    if let Pat::Or(either) = pat {
+        either.cases.iter().collect()
+    } else if let Pat::Tuple(tuple) = pat {
+        tuple.elems.iter().collect()
+    } else {
+        Vec::new()
     }
 }
 
