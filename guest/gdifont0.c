@@ -1009,7 +1009,7 @@ static void measure0(HDC dc, const char *face, const char *tag) {
     DeleteObject(f);
 }
 
-int WINAPI entry(void) {
+void entry(void) {
     HDC dc;
     HGDIOBJ bmp;
     DWORD count = 0;
@@ -1039,5 +1039,5 @@ int WINAPI entry(void) {
     measure0(dc, "Kikizake 7e47100a", "u2048");
     measure0(dc, "Kikizake 7e472002", "u4096");
 
-    return 42;
+    ExitProcess(42);
 }

@@ -69,7 +69,7 @@ impl Windows {
     /// # 契約
     /// - 前: `thread` は境界の入口 `addr` で止まったスレッド @caller
     /// - 拒む: スレッドの状態が無い、無い import の入口、表に無い入口、または関数の処理・戻し・例外を扱えなければ `End`
-    /// - 後: 入口でない番地なら access violation。スレッドの戻り先なら (最初のスレッドは ExitProcess と同じに) スレッドを終える。知らせの入口なら知らせる関数を呼ぶ。呼び戻しの戻り先なら続きを扱う。関数なら引数を読んで処理し、その答えを反映する @test(sake::guests threadexit::the_default_host_matches_windows)
+    /// - 後: 入口でない番地なら access violation。スレッドの戻り先なら [`Windows::end_thread`]。知らせの入口なら知らせる関数を呼ぶ。呼び戻しの戻り先なら続きを扱う。関数なら引数を読んで処理し、その答えを反映する @test(sake::guests threadexit::the_default_host_matches_windows)
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 関数の処理の途中で止まる。止めた実行は再開しない @test(an_unmappable_host_failure_stops_the_run)
     /// - 順序: 引数を読んでから関数を処理し、その答えを反映する @test(a_built_program_calls_functions_in_order)
@@ -91,15 +91,10 @@ impl Windows {
         };
         let spec = match target {
             GateTarget::ThreadReturn => {
-                // 開始関数から戻った。最初のスレッド (実行ファイルの入口) なら、Windows と同じく
-                // ExitProcess と同じに終わる。他のスレッドは、TLS があれば、終わる前に TLS の関数を
-                // DLL_THREAD_DETACH で呼ぶ。
+                // 開始関数から戻った。最初のスレッド (実行ファイルの入口) も他のスレッドと同じで、残りの
+                // スレッドがあればそのスレッドだけが終わる (guest/entryret.golden)。
                 let code = cpu.reg(Reg::Eax);
                 let frame = Frame { ret: addr, esp: cpu.reg(Reg::Esp) };
-                if self.core.threads.get(&thread).is_some_and(|entry| entry.id == MAIN_THREAD_ID) {
-                    let reply = self.exit_process(env, thread, code)?;
-                    return self.reply(env, thread, frame, reply);
-                }
                 let reply = self.end_thread(env, thread, code)?;
                 return self.reply(env, thread, frame, reply);
             }
