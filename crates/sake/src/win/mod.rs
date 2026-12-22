@@ -133,6 +133,8 @@ impl TlsReason {
 const PEB_IMAGE_BASE: u32 = 0x08;
 /// ゲストに見せるプロセス ID。
 const PROCESS_ID: u32 = 0x1000;
+/// 最初のプロセスを起こしたプロセスのプロセス ID ([`PROCESS_ID`] より前に作られた)。
+const PARENT_ID: u32 = 0x800;
 /// 次のプロセスのプロセス ID までの間隔 (スレッド ID はプロセス ID から 4 ずつ増えるので、その数だけスレッドを作れる)。
 const PROCESS_ID_STRIDE: u32 = 0x0001_0000;
 
@@ -404,6 +406,8 @@ pub struct Core {
     pub(in crate::win) process: ProcessId,
     /// ゲストに見せるプロセス ID (GetCurrentProcessId)。最初のスレッドの ID はこの 4 後。
     pub(in crate::win) pid: u32,
+    /// 起こしたプロセスのプロセス ID。
+    pub(in crate::win) parent_pid: u32,
     pub(in crate::win) gates: Vec<GateTarget>,
     pub(in crate::win) handles: Handles,
     pub(in crate::win) files: Files,
@@ -583,7 +587,7 @@ impl Windows {
         kernel32::vm::block_unusable(env, process)?;
 
         let mut win = Windows {
-            core: Core::fresh(process, PROCESS_ID, image.stack_reserve, code_page, libraries, Rights::default()),
+            core: Core::fresh(process, [PROCESS_ID, PARENT_ID], image.stack_reserve, code_page, libraries, Rights::default()),
             user32: user32::User::default(),
             gdi32: gdi32::Gdi::default(),
             winmm: winmm::Winmm::new(speakers),

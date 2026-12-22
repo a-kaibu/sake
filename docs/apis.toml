@@ -4805,7 +4805,7 @@ module = "kernel32"
 name = "CreateToolhelp32Snapshot"
 contract = "TH32CS_SNAPPROCESS (と TH32CS_INHERIT): 今のプロセスの一覧の写しのハンドル。写しは後から変わらず、プロセスの番号の引数は見ない。最後のエラーは変えない。写しのハンドルを待つと WAIT_FAILED と ERROR_ACCESS_DENIED、閉じると TRUE、二度目は ERROR_INVALID_HANDLE。"
 unsupported = ["Kernel32Case::SnapshotFlags", "Kernel32Case::ExeNameNotInAnsiTable"]
-verified = ["toolhelp.golden: create, frozen.threads, frozen.total, later.more_threads, flags.process_ignored, flags.inherit, wait, close, close.again"]
+verified = ["toolhelp.golden: create, frozen.threads, frozen.total, later.more_threads, flags.process_ignored, flags.inherit, wait, close, close.again", "childsnap.golden: running, child, ended, closed"]
 
 [[api]]
 module = "kernel32"
@@ -8439,9 +8439,9 @@ verified = ["gdirect.golden: offset, or"]
 [[api]]
 module = "user32"
 name = "PostMessageA"
-contract = "ウィンドウの持ち主のスレッドの列 (hwnd が NULL なら呼んだスレッドの列) の後ろへ積み、待っている GetMessageA を起こして TRUE。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。"
-unsupported = ["User32Case::Broadcast", "User32Case::OtherSystemRangeMessage"]
-verified = ["window.golden: post, proc.post.inside, post.destroyed, post.down, post.up, post.key"]
+contract = "ウィンドウの持ち主のスレッドの列 (hwnd が NULL なら呼んだスレッドの列) の後ろへ積み、待っている GetMessageA を起こして TRUE。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。WM_USER より下は番号ごとに、そのまま積む、文字のメッセージなら wParam の下位だけを積む、ポインタを渡すメッセージなら FALSE と ERROR_MESSAGE_SYNC_ONLY のどれか。0x20000 以上の番号は FALSE と ERROR_INVALID_PARAMETER。"
+unsupported = ["User32Case::Broadcast", "User32Case::PostedHandleMessage", "User32Case::PostedPointer", "User32Case::PostedWideText"]
+verified = ["window.golden: post, proc.post.inside, post.destroyed, post.down, post.up, post.key", "postsys.golden: win.0x00000111-0x00000118, win.0x00000102-0x00000103, win.0x0000000c-0x0000000e, thread.0x00000148-0x00000148, order, gone.command, gone.huge"]
 
 [[api]]
 module = "user32"
@@ -8718,7 +8718,6 @@ unsupported = [
     "User32Case::OtherThreadsWindow",
     "User32Case::OtherShowForFramed",
     "User32Case::RestoreHiddenFramed",
-    "User32Case::RestoreMinimized",
     "User32Case::RestoreOtherFramed",
     "User32Case::ShowVisibleFramed",
     "User32Case::ShowFramedPopupWithArea",

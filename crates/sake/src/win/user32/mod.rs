@@ -65,6 +65,7 @@ pub(crate) mod control;
 pub(crate) mod family;
 mod destroy;
 mod selection;
+mod postable;
 mod richedit;
 pub use self::class::class_key;
 pub use self::selection::{Filter, Target};

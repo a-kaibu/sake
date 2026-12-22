@@ -19,8 +19,8 @@ const WIN: &str = "crates/sake/src/win/";
 /// プロセスをまたいで一つなのに対し、ChangeWindowMessageFilter の表は Windows でプロセスごとなので、プロセスとともに
 /// 切り替わる核に置く。`start` (管理者に上げたか) は advapi32 のトークンが使う値だが、プロセスを起こすとき (kernel32 の CreateProcessA・shell32 の
 /// ShellExecuteExA) に決まってプロセスとともに切り替わるので核に置く。
-const CORE: [&str; 25] = [
-    "process", "pid", "gates", "handles", "files", "patched_pages", "threads", "records", "transfers", "peb", "default_stack", "exit",
+const CORE: [&str; 26] = [
+    "process", "pid", "parent_pid", "gates", "handles", "files", "patched_pages", "threads", "records", "transfers", "peb", "default_stack", "exit",
     "exception", "image_base", "image_size", "image_exports", "image_resources", "image_handlers", "code_page", "tls", "libraries",
     "modules", "periods", "message_filter", "start",
 ];

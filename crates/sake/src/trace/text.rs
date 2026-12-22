@@ -22,7 +22,7 @@
 //! | begin | `begin <実行の識別>` |
 //! | halted | `halted` |
 //! | open | `open <道筋> <rwt> <never\|if-missing\|new> ok <ファイル> <0\|1>`、`open … err <失敗>` |
-//! | change | `change <道筋> <mkdir\|rmdir\|rmfile> ok`、`change … err <失敗>` |
+//! | change | `change <道筋> <mkdir\|mktree\|rmdir\|rmfile> ok`、`change … err <失敗>` |
 //! | list | `list <道筋> ok <数> <名前> <file <長さ>\|dir>…`、`list <道筋> err <失敗>` |
 //! | close | `close <ファイル>` |
 //! | submit | `submit <要求> <番号> <時刻> read <ファイル> <位置> <長さ>`、`… write <ファイル> <位置> <内容>` |
@@ -128,10 +128,11 @@ fn path(path: &HostPath) -> String {
 }
 
 /// # 契約
-/// - 後: 変更ごとに異なる名前 (mkdir, rmdir, rmfile)
+/// - 後: 変更ごとに異なる名前 (mkdir, mktree, rmdir, rmfile)
 const fn change(change: Change) -> &'static str {
     match change {
         Change::CreateDirectory => "mkdir",
+        Change::CreateTree => "mktree",
         Change::RemoveDirectory => "rmdir",
         Change::RemoveFile => "rmfile",
     }
@@ -594,9 +595,10 @@ pub fn event(text: &str, line: usize) -> Result<Event, ReplayError> {
             let path = words.path()?;
             let change = match words.word()? {
                 "mkdir" => Change::CreateDirectory,
+                "mktree" => Change::CreateTree,
                 "rmdir" => Change::RemoveDirectory,
                 "rmfile" => Change::RemoveFile,
-                _ => return Err(words.bad("mkdir か rmdir か rmfile")),
+                _ => return Err(words.bad("mkdir か mktree か rmdir か rmfile")),
             };
             let result = match words.word()? {
                 "ok" => Ok(()),

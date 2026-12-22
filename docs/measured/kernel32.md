@@ -373,6 +373,12 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - 無い実行ファイル ("sake-childproc-missing.exe") は FALSE と ERROR_FILE_NOT_FOUND (2) で、PROCESS_INFORMATION を書かない。
 - 実行ファイルの名前の切り方 (引用符・空白の前までを短い順に)、.exe を足すこと、探すディレクトリの順は Windows の文書に従う (引用符で囲んだ完全な名前と、区切りの無い無い名前だけを測った)。
 
+## 子のプロセスのいるときのプロセスの一覧の写し (guest/childsnap.golden、808、2026-12-22、3 回同じ)
+
+- CreateProcessA で起こした子は、終わるまで写しに一つあり、親の番号は起こしたプロセス、スレッドは 1 つ、名前は実行ファイルの名前。子の写しにも自分と親が一つずつある (終了コード 0x3F)。
+- 終わった子は、ハンドルを閉じる前でも写しに無い。
+- CreateProcessA を呼んだ後の親のスレッドは 808 では 2 つ (最初の版の測定)。Windows が裏で作るスレッドなので、ゲストは親のスレッドの数を書かない。
+
 ## 実在する DLL の一覧 (crates/sake/src/win/system_dlls.txt)
 
 - 808 (Windows 11 26300) の C:\Windows\SysWOW64 と C:\Windows の `*.dll` を小文字にした 2364 個 (2026-12-20)。PowerShell が
