@@ -1,7 +1,7 @@
 //! 規則と表を Windows 実機の出力と全ての行で照らす。
 
-use super::rules::{Letter, MarkGroup, Weight, mark_group, same};
-use super::{CLASSES_JAPANESE, CLASSES_WESTERN, Found, KINDS, Piece, class, find_exact, find_folded, find_last_folded, pieces_of_bytes, pieces_of_units, weight};
+use super::rules::{First, MarkGroup, Previous, Weight, after, mark_group, same};
+use super::{FOLDED_JAPANESE, FOLDED_WESTERN, Found, KINDS_JAPANESE, KINDS_WESTERN, Piece, SAME_JAPANESE, SAME_WESTERN, class, find_first, find_last, letter, pieces_of_bytes, pieces_of_units, weight};
 use crate::run::CodePage;
 
 /// 格子の探す側の数 (guest/strgrid.h の `WANTED`)。
@@ -76,10 +76,10 @@ fn compare(golden: &str, sets: &[[u16; 4]], digits: usize, locale: CodePage, spl
                 .iter()
                 .map(|needle| {
                     cell(match name {
-                        "ss" => find_exact(&pieces, needle),
-                        "si" => find_folded(&pieces, needle, locale),
-                        "rN" => find_last_folded(&pieces, None, needle, locale),
-                        _ => find_last_folded(&pieces, Some(name[1..].parse().expect("終わりの位置")), needle, locale),
+                        "ss" => find_first(&pieces, needle, First::Unit, locale),
+                        "si" => find_first(&pieces, needle, First::Class, locale),
+                        "rN" => find_last(&pieces, None, needle, locale),
+                        _ => find_last(&pieces, Some(name[1..].parse().expect("終わりの位置")), needle, locale),
                     })
                 })
                 .collect();
@@ -106,6 +106,8 @@ fn bytes(code_page: CodePage) -> impl Fn(&[u16]) -> Vec<Piece> {
 fn the_rules_match_the_windows_grids() {
     let wide = include_str!("../../../../../../guest/strgridw.golden");
     assert_eq!(compare(wide, &WIDE_SETS, 4, CodePage::Western, pieces_of_units), 341 * 6);
+    let wide_japanese = include_str!("../../../../../../guest/strgridw.ja-golden");
+    assert_eq!(compare(wide_japanese, &WIDE_SETS, 4, CodePage::Japanese, pieces_of_units), 341 * 6);
     let western = include_str!("../../../../../../guest/strgrid.golden");
     assert_eq!(compare(western, &ANSI_SETS, 2, CodePage::Western, bytes(CodePage::Western)), 341 * 3);
     let japanese = include_str!("../../../../../../guest/strgrid.ja-golden");
@@ -116,7 +118,7 @@ fn the_rules_match_the_windows_grids() {
 fn measured_classes(text: &str) -> Vec<u16> {
     let hex = |digits: &str| u16::from_str_radix(digits, 16).expect("16 進");
     let mut map: Vec<u16> = (0..=u16::MAX).collect();
-    for line in text.lines().filter(|line| *line != "class") {
+    for line in text.lines().filter(|line| *line != "class").take_while(|line| !line.starts_with("plain=")) {
         let (from, to, sign, value) = (hex(&line[0..4]), hex(&line[5..9]), &line[10..11], hex(&line[11..15]));
         for unit in from..=to {
             map[usize::from(unit)] = if sign == "+" { value.saturating_add(unit.saturating_sub(from)) } else { value };
@@ -138,32 +140,44 @@ fn the_tables_hold_the_measured_classes() {
         include_str!("../../../../../../guest/strfold7.golden"),
     ]
     .concat();
-    let japanese = include_str!("../../../../../../guest/strfoldja.txt");
-    for (locale, text) in [(CodePage::Western, western.as_str()), (CodePage::Japanese, japanese)] {
+    let tables = [
+        (CodePage::Western, First::Class, western.as_str()),
+        (CodePage::Japanese, First::Class, include_str!("../../../../../../guest/strfoldja.txt")),
+        (CodePage::Western, First::Unit, include_str!("../../../../../../guest/strsame.golden")),
+        (CodePage::Japanese, First::Unit, include_str!("../../../../../../guest/strsameja.txt")),
+    ];
+    for (locale, first, text) in tables {
         for (unit, expected) in (0..=u16::MAX).zip(measured_classes(text)) {
-            assert_eq!(class(locale, unit), expected, "{locale:?} {unit:04x}");
+            assert_eq!(class(locale, first, unit), expected, "{locale:?} {first:?} {unit:04x}");
         }
     }
-    for runs in [&CLASSES_WESTERN[..], &CLASSES_JAPANESE[..]] {
+    for runs in [&FOLDED_WESTERN[..], &FOLDED_JAPANESE[..], &SAME_WESTERN[..], &SAME_JAPANESE[..]] {
         assert!(runs.windows(2).all(|pair| pair[0].to < pair[1].from), "続きが単位の順でない");
     }
-    assert!(KINDS.windows(2).all(|pair| pair[0].to < pair[1].from), "働きが単位の順でない");
-    let hex = |digits: &str| u16::from_str_radix(digits, 16).expect("16 進");
-    let mut expected = vec!['p'; 0x1_0000];
-    for line in include_str!("../../../../../../guest/strkind.golden").lines().skip(1).take_while(|line| !line.starts_with("plain")) {
-        for unit in hex(&line[0..4])..=hex(&line[5..9]) {
-            expected[usize::from(unit)] = line.chars().last().expect("印");
-        }
+    for kinds in [&KINDS_WESTERN[..], &KINDS_JAPANESE[..]] {
+        assert!(kinds.windows(2).all(|pair| pair[0].to < pair[1].from), "働きが単位の順でない");
     }
-    for (unit, kind) in (0..=u16::MAX).zip(expected) {
-        let own = match weight(unit) {
-            Weight::Plain => 'p',
-            Weight::Ignored => 'i',
-            Weight::Mark(MarkGroup::Long | MarkGroup::HalfLong | MarkGroup::Repeat | MarkGroup::Voiced | MarkGroup::Ditto | MarkGroup::Double | MarkGroup::Yi) => 'r',
-            Weight::Loose => 'x',
-        };
-        assert_eq!(own, kind, "{unit:04x}");
-        assert_eq!(own == 'r', mark_group(unit).is_some(), "{unit:04x}");
+}
+
+#[test]
+fn the_kinds_are_the_measured_ones() {
+    let hex = |digits: &str| u16::from_str_radix(digits, 16).expect("16 進");
+    for (locale, text) in [(CodePage::Western, include_str!("../../../../../../guest/strkind.golden")), (CodePage::Japanese, include_str!("../../../../../../guest/strkindja.txt"))] {
+        let mut expected = vec!['p'; 0x1_0000];
+        for line in text.lines().skip(1).take_while(|line| !line.starts_with("plain")) {
+            for unit in hex(&line[0..4])..=hex(&line[5..9]) {
+                expected[usize::from(unit)] = line.chars().last().expect("印");
+            }
+        }
+        for (unit, kind) in (0..=u16::MAX).zip(expected) {
+            let own = match weight(locale, unit) {
+                Weight::Plain => 'p',
+                Weight::Ignored => 'i',
+                Weight::Mark(MarkGroup::Long | MarkGroup::HalfLong | MarkGroup::Repeat | MarkGroup::Voiced | MarkGroup::Ditto | MarkGroup::Double | MarkGroup::Yi) => 'r',
+                Weight::Loose => 'x',
+            };
+            assert_eq!(own, kind, "{locale:?} {unit:04x}");
+        }
     }
 }
 
@@ -171,29 +185,36 @@ fn the_tables_hold_the_measured_classes() {
 /// 必ず決まる。
 #[test]
 fn marks_follow_the_measured_previous_letters() {
-    let letter = |unit: u16| Letter { unit, class: class(CodePage::Western, unit), weight: weight(unit) };
+    let goldens = [
+        (CodePage::Western, First::Class, include_str!("../../../../../../guest/strmark.golden")),
+        (CodePage::Western, First::Unit, include_str!("../../../../../../guest/strmarkc.golden")),
+        (CodePage::Japanese, First::Class, include_str!("../../../../../../guest/strmarkja.txt")),
+        (CodePage::Japanese, First::Unit, include_str!("../../../../../../guest/strmarkcja.txt")),
+    ];
     let unit = |digits: &str| u16::from_str_radix(digits, 16).expect("16 進");
-    let golden = include_str!("../../../../../../guest/strmark.golden");
     let mut candidates: Vec<u16> = (0x3041..=0x3096).chain(0x30A1..=0x30FA).chain(0xFF66..=0xFF9D).chain(0x30..=0x39).chain(0x61..=0x7A).collect();
     candidates.extend((0x2015..=0xFF70).filter(|&at| mark_group(at).is_some()));
-    let mut decided = 0;
-    let lines = golden.lines();
-    for line in lines.filter(|line| !line.starts_with("after different")) {
-        let (head, hits) = line.split_once('=').expect("= がある");
-        let (previous, marks) = head.split_once(' ').expect("空白がある");
-        let previous = unit(previous);
-        let hits: Vec<u16> = hits.split(',').filter(|hit| !hit.is_empty()).map(unit).collect();
-        let measured = matches!(previous, 0x20..=0x7E | 0x3001 | 0x3041..=0x30FB | 0x4E00..=0x9FFF | 0xFF66..=0xFF9D);
-        for mark in marks.split(',').map(unit) {
-            for &candidate in candidates.iter().chain([&previous]) {
-                let Some(answer) = same(Some(letter(previous)), letter(mark), letter(candidate)) else {
-                    assert!(!measured, "{previous:04x} の後の {mark:04x} と {candidate:04x} が決まらない");
-                    continue;
-                };
-                assert_eq!(answer, hits.contains(&candidate), "{previous:04x} の後の {mark:04x} と {candidate:04x}");
-                decided = usize::saturating_add(decided, 1);
+    for (locale, first, golden) in goldens {
+        let letter = |unit: u16| letter(locale, first, unit);
+        let mut decided = 0usize;
+        for line in golden.lines().filter(|line| !line.starts_with("after different")) {
+            let (head, hits) = line.split_once('=').expect("= がある");
+            let (previous, marks) = head.split_once(' ').expect("空白がある");
+            let previous = unit(previous);
+            let hits: Vec<u16> = hits.split(',').filter(|hit| !hit.is_empty()).map(unit).collect();
+            let measured = matches!(previous, 0x20..=0x7E | 0x3001 | 0x3041..=0x30FB | 0x4E00..=0x9FFF | 0xFF66..=0xFF9D);
+            let state = after(Previous::Start, letter(previous), letter(previous));
+            for mark in marks.split(',').map(unit) {
+                for &candidate in candidates.iter().chain([&previous]) {
+                    let Some(answer) = same(state, letter(mark), letter(candidate)) else {
+                        assert!(!measured, "{locale:?} {first:?} {previous:04x} の後の {mark:04x} と {candidate:04x} が決まらない");
+                        continue;
+                    };
+                    assert_eq!(answer, hits.contains(&candidate), "{locale:?} {first:?} {previous:04x} の後の {mark:04x} と {candidate:04x}");
+                    decided = decided.saturating_add(1);
+                }
             }
         }
+        assert!(decided > 900_000, "{locale:?} {first:?} 照らした組が {decided} しか無い");
     }
-    assert!(decided > 200_000, "照らした組が {decided} しか無い");
 }

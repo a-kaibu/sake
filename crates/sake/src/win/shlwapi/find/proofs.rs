@@ -1,8 +1,8 @@
 //! 部分文字列を探す規則 ([`super::rules`]) の性質。Windows 実機との照合は格子 (guest/strgrid.h) と表 (guest/strfold0.c から
-//! strfold7.c・guest/strkind.c) の試験 (find/tests.rs)。
+//! strfold7.c・strsame.c・strkind.c・strmark.c) の試験 (find/tests.rs)。
 
 use super::offset;
-use super::rules::{Before, Letter, MarkGroup, Weight, before, begins, mark_group, same};
+use super::rules::{Before, First, Letter, MarkGroup, Previous, Weight, after, before, begins, mark_group, same};
 
 /// 任意の組。
 fn group() -> MarkGroup {
@@ -17,6 +17,16 @@ fn group() -> MarkGroup {
     }
 }
 
+/// 任意の、印の前の種類。
+fn kind() -> Before {
+    match kani::any::<u8>() % 4 {
+        0 => Before::Kana,
+        1 => Before::Base(kani::any()),
+        2 => Before::Sign,
+        _ => Before::Unmeasured,
+    }
+}
+
 /// 任意の字 (同じ単位の字は同じ仲間と働きを持つとは限らない: 性質は字の値だけから出る)。
 fn letter() -> Letter {
     let weight = match kani::any::<u8>() % 4 {
@@ -25,33 +35,43 @@ fn letter() -> Letter {
         2 => Weight::Mark(group()),
         _ => Weight::Loose,
     };
-    Letter { unit: kani::any(), class: kani::any(), weight }
+    Letter { unit: kani::any(), class: kani::any(), weight, before: kind() }
 }
 
-/// 印の単位はかなにも元の字にも記号にもならず、印でない単位の組は無い。かなでない字の後で前の字と同じ重みになるのは、長音と
-/// 繰り返しだけ。
+/// 印の単位の前の種類は測っていない (印の後の印は [`Previous::Marked`] が見る)。かなと漢字と英字の種類は決まりのとおりで、前の字と
+/// 同じ重みになるのは長音と繰り返しだけ。
 #[kani::proof]
 fn find_mark_groups() {
     let unit: u16 = kani::any();
-    let group = mark_group(unit);
-    if group.is_some() {
-        assert!(before(unit) == Before::Unmeasured);
+    let japanese: bool = kani::any();
+    let kind = before(unit, japanese);
+    if let Some(group) = mark_group(unit) {
+        assert!(kind == Before::Unmeasured);
+        assert!(group.copies() == matches!(unit, 0x2015 | 0x30FC | 0x30FD | 0x309D | 0xFF70 | 0x3031 | 0x3033 | 0x3035));
     }
     if (0x3041..=0x3096).contains(&unit) || (0x30A1..=0x30FA).contains(&unit) {
-        assert!(before(unit) == Before::Kana);
+        assert!(kind == Before::Kana);
     }
-    if let Some(group) = group {
-        assert!(group.copies() == matches!(unit, 0x2015 | 0x30FC | 0x30FD | 0x309D | 0xFF70 | 0x3031 | 0x3033 | 0x3035));
+    if (0x4E00..=0x9FFF).contains(&unit) {
+        assert!(kind == if japanese { Before::Base(unit) } else { Before::Sign });
+    }
+    if (0x41..=0x5A).contains(&unit) {
+        assert!(kind == Before::Base(unit + 0x20));
     }
 }
 
-/// 字の重みの比べ方は左右を入れ替えても同じで、同じ単位はいつも同じ、平らな字どうしは仲間だけで決まる。
+/// 字の重みの比べ方も、その後の様子も、左右を入れ替えて同じ。同じ単位はいつも同じ、平らな字どうしは仲間だけで決まる。
 #[kani::proof]
 fn find_same_weight() {
-    let previous = if kani::any() { Some(letter()) } else { None };
+    let previous = match kani::any::<u8>() % 3 {
+        0 => Previous::Start,
+        1 => Previous::Letter(kind()),
+        _ => Previous::Marked,
+    };
     let (a, b) = (letter(), letter());
     let answer = same(previous, a, b);
     assert!(answer == same(previous, b, a));
+    assert!(after(previous, a, b) == after(previous, b, a));
     if a.unit == b.unit {
         assert!(answer == Some(true));
     } else if a.weight == Weight::Plain && b.weight == Weight::Plain {
@@ -59,33 +79,46 @@ fn find_same_weight() {
     }
 }
 
-/// 長さ 0 から 3 の任意の列どうしで止まらない。平らな字だけの列は、長さが揃って全ての仲間が同じときだけ同じ。初めの字の仲間が違えば
-/// 他の字が何でも偽。自分と同じ列はいつも同じ。
-#[kani::proof]
-#[kani::unwind(5)]
-fn find_equal_letters() {
-    let text = [letter(), letter(), letter()];
-    let wanted = [letter(), letter(), letter()];
-    for len in 1..=3usize {
-        for sought in 1..=3usize {
-            let (left, right) = (&text[..len], &wanted[..sought]);
-            let answer = begins(left, right);
-            if text[0].class != wanted[0].class {
-                assert!(answer == Some(false));
-            }
-            let mut plain = true;
-            let mut equal = len >= sought;
-            for at in 0..3 {
-                plain = plain && text[at].weight == Weight::Plain && wanted[at].weight == Weight::Plain;
-                equal = equal && (at >= sought || text[at].unit == wanted[at].unit || text[at].class == wanted[at].class);
-            }
-            if plain && text[0].class == wanted[0].class {
-                assert!(answer == Some(equal));
-            }
-        }
-        assert!(begins(&text[..len], &text[..len]) == Some(true));
+/// 長さ `len` と `sought` の任意の列どうしで止まらない。初めの字が選び方で違えば他の字が何でも偽。平らな字だけの列は、探す側が
+/// 長くなくて全ての字の単位か仲間が同じときだけ同じ。自分と同じ列はいつも同じ。
+fn equal(len: usize, sought: usize) {
+    let text = [letter(), letter()];
+    let wanted = [letter(), letter()];
+    let first = if kani::any() { First::Unit } else { First::Class };
+    let answer = begins(&text[..len], &wanted[..sought], first);
+    let candidate = match first {
+        First::Unit => text[0].unit == wanted[0].unit,
+        First::Class => text[0].class == wanted[0].class,
+    };
+    let mut plain = true;
+    let mut same = len >= sought;
+    for at in 0..2 {
+        plain = plain && (at >= len || text[at].weight == Weight::Plain) && (at >= sought || wanted[at].weight == Weight::Plain);
+        same = same && (at >= sought || text[at].unit == wanted[at].unit || text[at].class == wanted[at].class);
     }
-    assert!(begins(&text, &[]) == Some(true));
+    if !candidate {
+        assert!(answer == Some(false));
+    } else if plain {
+        assert!(answer == Some(same));
+    }
+    assert!(begins(&text[..len], &text[..len], first) == Some(true));
+    assert!(begins(&text[..len], &[], first) == Some(true));
+}
+
+/// 一字の列と、一字か二字の列 ([`equal`])。
+#[kani::proof]
+#[kani::unwind(4)]
+fn find_equal_one() {
+    equal(1, 1);
+    equal(1, 2);
+}
+
+/// 二字の列と、一字か二字の列 ([`equal`])。
+#[kani::proof]
+#[kani::unwind(4)]
+fn find_equal_two() {
+    equal(2, 1);
+    equal(2, 2);
 }
 
 /// 終わりの位置は、文字列の中の単位の境のアドレスのときだけあり、その位置のアドレスは終わりの引数に戻る。
