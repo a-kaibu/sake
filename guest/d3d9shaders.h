@@ -745,6 +745,85 @@ static const DWORD mixed_ps20[] = {
     1, 0x0000FFFFu, /* end */
     0,
 };
+/* 読めない成分を二度読む。 */
+static const DWORD twice_ps20[] = {
+    1, 0xFFFF0200u, /* ps_2_0 */
+    3, 0x0200001Fu, 0x80000000u, 0xB0010000u, /* dcl t0.x */
+    3, 0x0200001Fu, 0x80000000u, 0xB0010001u, /* dcl t1.x */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl_2d s0 */
+    3, 0x02000001u, 0x800F0001u, 0x80E40003u, /* mov r1, r3 */
+    3, 0x02000001u, 0x800F0001u, 0x80E40003u, /* mov r1, r3 */
+    4, 0x03000042u, 0x800F0002u, 0x80E40004u, 0xA0E40800u, /* texld r2, r4, s0 */
+    4, 0x03000042u, 0x800F0002u, 0xB0E40000u, 0xA0E40800u, /* texld r2, t0, s0 */
+    3, 0x02000001u, 0x800F0001u, 0xB0E40000u, /* mov r1, t0 */
+    3, 0x02000001u, 0x800F0001u, 0xB0E40000u, /* mov r1, t0 */
+    3, 0x02000001u, 0x80020001u, 0xB0E40001u, /* mov r1.y, t1 */
+    3, 0x02000001u, 0x800F0001u, 0xB0E40001u, /* mov r1, t1 */
+    4, 0x03000002u, 0x800F0001u, 0x80E40005u, 0x80E40005u, /* add r1, r5, r5 */
+    4, 0x03000002u, 0x800F0001u, 0x80E40006u, 0x80E40007u, /* add r1, r6, r7 */
+    4, 0x03000002u, 0x80030001u, 0x80000008u, 0x80550008u, /* add r1.xy, r8.x, r8.y */
+    4, 0x03000002u, 0x80030001u, 0xB0000002u, 0xB0550002u, /* add r1.xy, t2.x, t2.y */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    0,
+};
+/* 宣言の無い入力と、無い番号のレジスタを二度読む。 */
+static const DWORD twice_vs20[] = {
+    1, 0xFFFE0200u, /* vs_2_0 */
+    3, 0x0200001Fu, 0x80000000u, 0x900F0000u, /* dcl_position v0 */
+    3, 0x02000001u, 0x800F0001u, 0x90E40001u, /* mov r1, v1 */
+    3, 0x02000001u, 0x800F0001u, 0x90E40001u, /* mov r1, v1 */
+    4, 0x03000002u, 0x800F0001u, 0x90E40002u, 0x90E40002u, /* add r1, v2, v2 */
+    3, 0x02000001u, 0x80010001u, 0x90E40003u, /* mov r1.x, v3 */
+    3, 0x02000001u, 0x800F0001u, 0x90E40003u, /* mov r1, v3 */
+    3, 0x02000001u, 0x800F0001u, 0x90E40010u, /* mov r1, v16 */
+    3, 0x02000001u, 0x800F0001u, 0x80E4000Cu, /* mov r1, r12 */
+    3, 0x02000001u, 0xC00F0000u, 0xA0E40000u, /* mov oPos, c0 */
+    0,
+};
+/* 書いていない r1 を二度読む。 */
+static const DWORD twice_vs11[] = {
+    1, 0xFFFE0101u, /* vs_1_1 */
+    3, 0x0000001Fu, 0x80000000u, 0x900F0000u, /* dcl_position v0 */
+    3, 0x00000001u, 0x800F0001u, 0x80E40002u, /* mov r1, r2 */
+    3, 0x00000001u, 0x800F0001u, 0x80E40002u, /* mov r1, r2 */
+    3, 0x00000001u, 0x800F0001u, 0x90E40001u, /* mov r1, v1 */
+    3, 0x00000001u, 0x800F0001u, 0x90E40001u, /* mov r1, v1 */
+    4, 0x00000002u, 0x800F0001u, 0x80E40003u, 0x80E40003u, /* add r1, r3, r3 */
+    4, 0x00000002u, 0x800F0001u, 0x80E40004u, 0x80E40005u, /* add r1, r4, r5 */
+    3, 0x00000001u, 0xC00F0000u, 0x90E40000u, /* mov oPos, v0 */
+    0,
+};
+/* 命令の後の def と dcl と、二度の def と dcl。 */
+static const DWORD late_vs20[] = {
+    1, 0xFFFE0200u, /* vs_2_0 */
+    6, 0x05000051u, 0xA00F0000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, /* def c0, 0,0,0,0 */
+    6, 0x05000051u, 0xA00F0000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, /* def c0, 0,0,0,0 */
+    3, 0x0200001Fu, 0x80000000u, 0x900F0000u, /* dcl_position v0 */
+    3, 0x0200001Fu, 0x80000003u, 0x900F0000u, /* dcl_normal v0 */
+    3, 0x0200001Fu, 0x80000000u, 0x900F0001u, /* dcl_position v1 */
+    3, 0x02000001u, 0x800F0000u, 0xA0E40000u, /* mov r0, c0 */
+    6, 0x05000051u, 0xA00F0001u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, /* def c1, 0,0,0,0 */
+    3, 0x0200001Fu, 0x80000003u, 0x900F0002u, /* dcl_normal v2 */
+    3, 0x02000001u, 0xC00F0000u, 0x80E40000u, /* mov oPos, r0 */
+    0,
+};
+/* 256 番の定数。 */
+static const DWORD constant_vs20[] = {
+    1, 0xFFFE0200u, /* vs_2_0 */
+    3, 0x02000001u, 0x800F0000u, 0xA0E40100u, /* mov r0, c256 */
+    3, 0x02000001u, 0xC00F0000u, 0x80E40000u, /* mov oPos, r0 */
+    0,
+};
+/* 書いていない a0 と、a0 の範囲。 */
+static const DWORD relative_vs20[] = {
+    1, 0xFFFE0200u, /* vs_2_0 */
+    4, 0x03000001u, 0x800F0000u, 0xA0E42001u, 0xB0000000u, /* mov r0, c[a0.x+1] */
+    3, 0x0200002Eu, 0xB0010000u, 0xA0000000u, /* mova a0.x, c0.x */
+    4, 0x03000001u, 0x800F0000u, 0xA0E42001u, 0xB0550000u, /* mov r0, c[a0.y+1] */
+    4, 0x03000001u, 0x800F0000u, 0xA0E4212Cu, 0xB0000000u, /* mov r0, c[a0.x+300] */
+    3, 0x02000001u, 0xC00F0000u, 0x80E40000u, /* mov oPos, r0 */
+    0,
+};
 /* 命令の数を増やす mov の列 (ps_2_0)。 */
 static const DWORD fill_ps20_head[] = {
     1, 0xFFFF0200u, /* ps_2_0 */
@@ -1017,6 +1096,12 @@ static const SHADER SHADERS[] = {
     {"component_chain_ps20", component_chain_ps20},
     {"separate_ps20", separate_ps20},
     {"mixed_ps20", mixed_ps20},
+    {"twice_ps20", twice_ps20},
+    {"twice_vs20", twice_vs20},
+    {"twice_vs11", twice_vs11},
+    {"late_vs20", late_vs20},
+    {"constant_vs20", constant_vs20},
+    {"relative_vs20", relative_vs20},
 };
 #define SHADER_COUNT (sizeof SHADERS / sizeof SHADERS[0])
 

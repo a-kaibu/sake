@@ -70,6 +70,7 @@ static void details(const char *name, const DWORD *code) {
     line(" error", GetLastError());
     line(" refs", count_of(made));
     line(" dev.refs", count_of(dev));
+    compare(made, count);
     second = make(" again");
     line(" apart", (DWORD)(made != second));
     d3d_release(" again.release", second);
@@ -83,9 +84,11 @@ static void details(const char *name, const DWORD *code) {
     line(" count", 4 * count);
     size = 4 * count - 4;
     copied[0] = 0xCCCCCCCCu;
+    copied[count - 1] = 0xCCCCCCCCu;
     line(" function.short", SLOT(CALL2, made, VERTEXSHADER9_GET_FUNCTION)(made, (DWORD)copied, (DWORD)&size));
     line(" size", size);
     line(" copied", copied[0]);
+    line(" last", copied[count - 1]);
     line(" error", GetLastError());
     line(" addref", SLOT(CALL0, made, D3D9_ADD_REF)(made));
     d3d_release(" release", made);
