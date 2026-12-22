@@ -151,6 +151,7 @@ SendDlgItemMessageA@20
 SendInput@12
 SendMessageA@16
 SendNotifyMessageA@16
+SetActiveWindow@4
 SetCapture@4
 SetClassLongA@12
 SetCursor@4
