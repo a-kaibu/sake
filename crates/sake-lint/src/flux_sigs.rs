@@ -347,7 +347,7 @@ impl<'ast> Visit<'ast> for Functions {
 /// 篩型で確かめる製品のファイル。
 pub(crate) fn files(repo: &Repo) -> Vec<(&str, &str)> {
     let mut files = contract::scope(repo);
-    files.extend(EXTRA.iter().flat_map(|prefix| repo.under(prefix, ".rs")).filter(|(path, _)| !path.ends_with("/tests.rs") && !path.ends_with("/proofs.rs")));
+    files.extend(EXTRA.iter().flat_map(|prefix| repo.under(prefix, ".rs")).filter(|(path, _)| !path.ends_with("/tests.rs") && !path.ends_with("/proofs.rs") && !path.contains("/proofs/")));
     files
 }
 
@@ -564,8 +564,7 @@ trait T { fn need(&self); }
 fn slots(table: &[Slot]) -> Option<&Slot> { table.first() }
 #[cfg(test)]
 mod tests { fn helper() {} }
-#[test]
-fn checks() {}
+#[test] fn checks() {}
 #[flux_rs::sig(fn(u8) -> u8)]
 fn bare(a: u8) -> u8 { a }
 /// 篩型で絞らない: どのバイトも写すだけ。

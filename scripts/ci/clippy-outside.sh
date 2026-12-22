@@ -15,7 +15,7 @@ if changed "^crates/sake-node/|$shared"; then
     rustup target add wasm32-unknown-unknown
     cargo clippy -p sake-node --target wasm32-unknown-unknown --locked -- -D warnings
 fi
-for dir in checks/x86-oracle checks/testfloat checks/sst fuzz; do
+for dir in checks/arm64-oracle checks/x86-oracle checks/testfloat checks/sst fuzz; do
     if changed "^$dir/|$shared"; then
         (cd "$dir" && cargo clippy --all-targets --locked -- -D warnings)
     fi
