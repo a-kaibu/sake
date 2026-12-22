@@ -4874,6 +4874,11 @@ about = "音の圧縮の駆動部の管理 (acmDriverID・acmDriverDetailsW・ac
 golden = true
 
 [[guest]]
+name = "acmforeign"
+about = "Windows の駆動部のどれも扱わない形式の元に、音の圧縮の勧め (acmFormatSuggest) を聞くゲスト (`guest/acmforeign.c`、体験版 7766)。"
+golden = true
+
+[[guest]]
 name = "acmmode"
 about = "音の圧縮の流れを、頭を用意したまま閉じる答えと、実時間でない変換を許す印で開いた答えを測るゲスト (`guest/acmmode.c`)。"
 golden = true

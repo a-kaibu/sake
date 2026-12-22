@@ -106,6 +106,12 @@ pub enum FileCall {
     ReadAt,
     /// pwrite64。
     WriteAt,
+    /// readdir (名前一つ)。
+    ListOne,
+    /// getdents。
+    List,
+    /// getdents64。
+    ListWide,
     /// getcwd。
     Current,
     /// utime。
@@ -151,6 +157,7 @@ impl FileCall {
             63 => FileCall::DuplicateTo,
             83 => FileCall::MakeLink,
             85 => FileCall::ReadLink,
+            89 => FileCall::ListOne,
             92 => FileCall::Resize,
             93 => FileCall::ResizeOpen,
             94 => FileCall::ModeOpen,
@@ -159,6 +166,7 @@ impl FileCall {
             108 => FileCall::StatOpen,
             133 => FileCall::EnterOpen,
             140 => FileCall::SeekWide,
+            141 => FileCall::List,
             180 => FileCall::ReadAt,
             181 => FileCall::WriteAt,
             183 => FileCall::Current,
@@ -167,6 +175,7 @@ impl FileCall {
             195 => FileCall::StatWide,
             196 => FileCall::StatLinkWide,
             197 => FileCall::StatOpenWide,
+            220 => FileCall::ListWide,
             271 => FileCall::TouchMicros,
             295 => FileCall::OpenAt,
             296 => FileCall::MakeDirectoryAt,
@@ -202,7 +211,7 @@ impl FileCall {
             | FileCall::Access | FileCall::AccessAt | FileCall::AccessWith | FileCall::Rename | FileCall::RenameAt | FileCall::RenameWith | FileCall::MakeDirectory | FileCall::MakeDirectoryAt | FileCall::RemoveDirectory
             | FileCall::Pipe | FileCall::PipeWith | FileCall::MakeLink | FileCall::MakeLinkAt | FileCall::ReadLink | FileCall::ReadLinkAt | FileCall::Resize | FileCall::ResizeWide | FileCall::ResizeOpen | FileCall::ResizeOpenWide
             | FileCall::Stat | FileCall::StatLink | FileCall::StatWide | FileCall::StatLinkWide | FileCall::StatAt | FileCall::StatExtended | FileCall::ReadAt | FileCall::WriteAt
-            | FileCall::Touch | FileCall::TouchMicros | FileCall::TouchMicrosAt | FileCall::TouchAt | FileCall::TouchAtWide => true,
+            | FileCall::ListOne | FileCall::List | FileCall::ListWide | FileCall::Touch | FileCall::TouchMicros | FileCall::TouchMicrosAt | FileCall::TouchAt | FileCall::TouchAtWide => true,
         }
     }
 }
