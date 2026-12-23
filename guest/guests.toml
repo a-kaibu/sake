@@ -7288,3 +7288,50 @@ name = "clipchild"
 about = "見える子のあるウィンドウの更新の領域を、消去を求めて足すゲスト (`guest/clipchild.c`、16 ビットの SkiFree)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "bufpaint"
+about = "uxtheme の描画のバッファ (BeginBufferedPaint から EndBufferedPaint まで、BufferedPaintInit・BufferedPaintUnInit) をメモリ DC へ写すゲスト (`guest/bufpaint.c`)。"
+golden = true
+
+[[guest]]
+name = "bufwindow"
+about = "uxtheme の描画のバッファを、見えるウィンドウの DC へ写すゲスト (`guest/bufwindow.c`)。"
+golden = true
+
+[[guest]]
+name = "imageops"
+about = "comctl32 の画像の並びを作り、足し、消し、描く関数を問うゲスト (`guest/imageops.c`)。"
+golden = true
+
+[[guest]]
+name = "imageextra"
+about = "画像の並びの描き方のうち、帯の変わり方・混ぜる画素の起点・clip・色の深さを問うゲスト (`guest/imageextra.c`)。"
+golden = true
+
+[[guest]]
+name = "imagemix"
+about = "画像の並びを混ぜて描くときの割合と、枠に残る画素を問うゲスト (`guest/imagemix.c`)。"
+golden = true
+behaviors = false
+
+[[guest]]
+name = "imageveil"
+about = "画像の並びを前の色なしで混ぜて描くときのマスクを問うゲスト (`guest/imageveil.c`)。"
+golden = true
+
+[[guest]]
+name = "imageramp"
+about = "画像の並びを混ぜて描くときの、色の端数・枠の位置・描く順を問うゲスト (`guest/imageramp.c`)。"
+golden = true
+behaviors = false
+
+[[guest]]
+name = "imagestale"
+about = "16 ビットの画像の並びの、混ぜる枠に前の画素がいつ残るかを問うゲスト (`guest/imagestale.c`)。"
+golden = true
+
+[[guest]]
+name = "imagework"
+about = "画像の並びが分け合う作業用のビットマップの大きさを問うゲスト (`guest/imagework.c`)。"
+golden = true
