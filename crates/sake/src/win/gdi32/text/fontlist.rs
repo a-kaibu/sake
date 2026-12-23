@@ -48,14 +48,16 @@ mod walk;
 mod wide;
 
 pub use self::walk::FontWalk;
-use self::wide::{WideListed, enum_font_families_ex_w};
+use self::wide::{WideFamily, WideListed, enum_font_families_ex_w, enum_font_families_w, enum_fonts_w};
 
 /// 書体の列挙の関数。
-pub static APIS: [Api; 4] = [
+pub static APIS: [Api; 6] = [
     api!(Gdi32, "EnumFontFamiliesA", enum_font_families_a),
     api!(Gdi32, "EnumFontFamiliesExA", enum_font_families_ex_a),
     api!(Gdi32, "EnumFontFamiliesExW", enum_font_families_ex_w),
+    api!(Gdi32, "EnumFontFamiliesW", enum_font_families_w),
     api!(Gdi32, "EnumFontsA", enum_fonts_a),
+    api!(Gdi32, "EnumFontsW", enum_fonts_w),
 ];
 
 const API: &str = "EnumFontFamiliesExA";
@@ -82,7 +84,8 @@ const METRIC_LEN: usize = 96;
 /// 書体が無い列挙の答え。
 const NOTHING: u32 = 1;
 
-/// 測った列挙の一つの書体 (guest/fontenum.golden の一行)。
+/// 測った列挙の一つの書体 (guest/fontenum.golden の一行)。寸法の語の並びは参照で持つ: 文字集合だけが違う書体の行は同じ並びを
+/// 持ち、同じ並びは wasm の中に一度だけ置かれる (並びのまま持つと、3,240 行で約 530 KB になる)。
 #[derive(Debug)]
 pub(crate) struct Listed {
     /// FontType。
@@ -96,11 +99,11 @@ pub(crate) struct Listed {
     /// 文字集合の名前 (elfScript)。
     script: &'static [u8],
     /// LOGFONTA の名前の前の 7 語。
-    font: [u32; 7],
-    /// TEXTMETRICA の 14 語 (最後の語は文字集合のバイトと 0 の詰め物)。
-    metric: [u32; 14],
+    font: &'static [u32; 7],
+    /// TEXTMETRICA の、文字集合の語 ([`charset_word`]) の前の 13 語。
+    metric: &'static [u32; 13],
     /// TrueType なら NEWTEXTMETRICA の残りの 4 語と FONTSIGNATURE の 6 語。
-    truetype: Option<[u32; 10]>,
+    truetype: Option<&'static [u32; 10]>,
 }
 
 /// 測った家族の列挙の一つの書体 (guest/fontfam.ja-golden の一行)。
@@ -115,11 +118,43 @@ pub(crate) struct Family {
     /// 形の名前 (elfStyle)。
     style: &'static [u8],
     /// LOGFONTA の名前の前の 7 語。
-    font: [u32; 7],
-    /// TEXTMETRICA の 14 語。
-    metric: [u32; 14],
+    font: &'static [u32; 7],
+    /// TEXTMETRICA の、文字集合の語 ([`charset_word`]) の前の 13 語。
+    metric: &'static [u32; 13],
     /// TrueType なら NEWTEXTMETRICA の残りの 4 語。
-    truetype: Option<[u32; 4]>,
+    truetype: Option<&'static [u32; 4]>,
+}
+
+const _: () = assert!(size_of::<Listed>() <= 12 * size_of::<usize>(), "行は語の並びを参照で持つ (並びのまま持つと wasm が約 400 KB 大きくなる)");
+const _: () = assert!(size_of::<Family>() <= 10 * size_of::<usize>(), "行は語の並びを参照で持つ (並びのまま持つと wasm が大きくなる)");
+
+/// TEXTMETRICA の最後の語 (文字集合のバイトと 0 の詰め物): LOGFONTA の文字集合 (6 語目の一番上のバイト) と同じ。
+///
+/// # 契約
+/// - 後: `font` の文字集合の番号 @test(sake::guests fontenum::the_default_host_matches_windows) @test(sake::guests fontfam_matches_japanese_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (バイトを取り出すだけ)
+#[flux_rs::spec(fn(&[u32; 7]) -> u32)]
+fn charset_word(font: &[u32; 7]) -> u32 {
+    let [_, _, _, _, _, charset, _] = *font;
+    let [_, _, _, charset] = charset.to_le_bytes();
+    u32::from(charset)
+}
+
+/// NEWTEXTMETRICA (EX) の `len` バイト: TEXTMETRICA の 13 語、文字集合の語、TrueType の残りの語 `rest`、後ろは 0。
+///
+/// # 契約
+/// - 後: 語を順に並べ、`len` バイトまで 0 で埋めたもの @test(sake::guests fontenum::the_default_host_matches_windows) @test(sake::guests fontfam_matches_japanese_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
+#[flux_rs::spec(fn(&[u32; 7], &[u32; 13], &[u32], usize) -> Vec<u8>)]
+fn metric_bytes(font: &[u32; 7], metric: &[u32; 13], rest: &[u32], len: usize) -> Vec<u8> {
+    let mut bytes = Vec::with_capacity(len);
+    for word in metric.iter().chain([&charset_word(font)]).chain(rest) {
+        bytes.extend_from_slice(&word.to_le_bytes());
+    }
+    bytes.resize(len, 0);
+    bytes
 }
 
 impl Family {
@@ -149,12 +184,7 @@ impl Family {
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     #[flux_rs::spec(fn(&Self) -> Vec<u8>)]
     fn metrics(&self) -> Vec<u8> {
-        let mut bytes = Vec::with_capacity(FAMILY_METRIC_LEN);
-        for word in self.metric.into_iter().chain(self.truetype.into_iter().flatten()) {
-            bytes.extend_from_slice(&word.to_le_bytes());
-        }
-        bytes.resize(FAMILY_METRIC_LEN, 0);
-        bytes
+        metric_bytes(self.font, self.metric, self.truetype.map_or(&[], <[u32; 4]>::as_slice), FAMILY_METRIC_LEN)
     }
 }
 
@@ -167,6 +197,8 @@ enum Table {
     Families,
     /// EnumFontFamiliesExW の `WIDE_LISTS_932` の、この番号の列挙。
     Wide(usize),
+    /// EnumFontFamiliesW と EnumFontsW の `WIDE_FAMILY_ROWS`。
+    WideFamilies,
 }
 
 /// 名前を欄の大きさまで 0 で埋めたバイト列にして足す。
@@ -211,12 +243,7 @@ impl Listed {
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     #[flux_rs::spec(fn(&Self) -> Vec<u8>)]
     fn metrics(&self) -> Vec<u8> {
-        let mut bytes = Vec::with_capacity(METRIC_LEN);
-        for word in self.metric.into_iter().chain(self.truetype.into_iter().flatten()) {
-            bytes.extend_from_slice(&word.to_le_bytes());
-        }
-        bytes.resize(METRIC_LEN, 0);
-        bytes
+        metric_bytes(self.font, self.metric, self.truetype.map_or(&[], <[u32; 10]>::as_slice), METRIC_LEN)
     }
 }
 
@@ -241,6 +268,10 @@ fn next(gdi: &mut Gdi, page: CodePage, thread: ThreadId, mut walk: FontWalk, las
         }
         Table::Wide(list) => {
             let listed = wide::listed(list, index).ok_or(state("W の書体の表に無い番号"))?;
+            (listed.enum_log_font(), listed.metrics(), listed.kind)
+        }
+        Table::WideFamilies => {
+            let listed = WIDE_FAMILY_ROWS.get(usize::from(index)).ok_or(state("W の家族の表に無い番号"))?;
             (listed.enum_log_font(), listed.metrics(), listed.kind)
         }
         Table::Families => {

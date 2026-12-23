@@ -1,0 +1,5 @@
+after comdlg32.dll= 7e 400004d2 7e 7e 7e 7e 7e 7e 7e 7e 7e 7e 7e 7e 2 7e 7e 7e 7e 7e 7e 7e 7e 7e 7e 7e 7e 7e 7e 7e 2 7e 7e 7e 7e 7e 7e 7e 7e 7e 7e 7e 7e 7e 7e 7e
+before comdlg32.dll= 400004d2 0 7a 0 4d2 4d2 0 4d2 4d2 cb 400004d2 4d2 400004d2 400004d2 0 0 0 2 0 0 0 400004d2 4d2 4d2 400004d2 4d2 400004d2 0 0 0 7e cb 400004d2 0 400004d2 400004d2 400004d2 400004d2 4d2 0 4d2 4d2 0 4d2 4d2
+modules none= psapi.dll count 5
+modules comdlg32.dll= advapi32.dll combase.dll comctl32.dll comdlg32.dll gdi32.dll gdi32full.dll imm32.dll msvcp_win.dll msvcrt.dll psapi.dll rpcrt4.dll sechost.dll shcore.dll shell32.dll shlwapi.dll ucrtbase.dll user32.dll win32u.dll count 16
+loadcdlg: end

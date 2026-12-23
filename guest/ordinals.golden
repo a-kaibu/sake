@@ -182,6 +182,28 @@ comctl32.dll first=0x00000002 functions=0x000001a5
  0x000001a6
 missing.found=0x00000000
 missing.error=0x000000b6
+d3d12.dll first=0x00000063 functions=0x00000013
+ 0x00000063
+ 0x00000064 SetAppCompatStringPointer
+ 0x00000065 D3D12CreateDevice
+ 0x00000066 D3D12GetDebugInterface
+ 0x00000067 D3D12CoreCreateLayeredDevice
+ 0x00000068 D3D12CoreGetLayeredDeviceSize
+ 0x00000069 D3D12CoreRegisterLayers
+ 0x0000006a D3D12CreateRootSignatureDeserializer
+ 0x0000006b D3D12CreateVersionedRootSignatureDeserializer
+ 0x0000006c D3D12DeviceRemovedExtendedData
+ 0x0000006d D3D12EnableExperimentalFeatures
+ 0x0000006e D3D12GetInterface
+ 0x0000006f D3D12PIXEventsReplaceBlock
+ 0x00000070 D3D12PIXGetThreadInfo
+ 0x00000071 D3D12PIXNotifyWakeFromFenceSignal
+ 0x00000072 D3D12PIXReportCounter
+ 0x00000073 D3D12SerializeRootSignature
+ 0x00000074 D3D12SerializeVersionedRootSignature
+ 0x00000075 GetBehaviorValue
+missing.found=0x00000000
+missing.error=0x000000b6
 dsound.dll first=0x00000001 functions=0x0000000c
  0x00000001 DirectSoundCreate
  0x00000002 DirectSoundEnumerateA
