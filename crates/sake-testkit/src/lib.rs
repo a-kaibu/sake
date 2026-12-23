@@ -73,6 +73,7 @@ pub const JAPANESE_GOLDENS: &[(&str, JapaneseGolden)] = &[
     ("exename", JapaneseGolden(include_bytes!("../../../guest/exename.ja-golden"))),
     ("expandenv", JapaneseGolden(include_bytes!("../../../guest/expandenv.ja-golden"))),
     ("facefall", JapaneseGolden(include_bytes!("../../../guest/facefall.ja-golden"))),
+    ("filetitle", JapaneseGolden(include_bytes!("../../../guest/filetitle.ja-golden"))),
     ("fontfam", JapaneseGolden(include_bytes!("../../../guest/fontfam.ja-golden"))),
     ("fontfilew", JapaneseGolden(include_bytes!("../../../guest/fontfilew.ja-golden"))),
     ("fontsa", JapaneseGolden(include_bytes!("../../../guest/fontsa.ja-golden"))),

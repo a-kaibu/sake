@@ -1,0 +1,11 @@
+--- guest/delaymods.golden
++++ windows-2025/delaymods
+@@ -10 +10 @@
+-title.created= advapi32.dll combase.dll comctl32.dll comdlg32.dll gdi32.dll gdi32full.dll imm32.dll msvcp_win.dll msvcrt.dll ole32.dll oleaut32.dll propsys.dll rpcrt4.dll sechost.dll shcore.dll shell32.dll shlwapi.dll ucrtbase.dll user32.dll win32u.dll windows.storage.dll count 0x0000001a
++title.created= advapi32.dll combase.dll comctl32.dll comdlg32.dll gdi32.dll gdi32full.dll imm32.dll msvcp_win.dll msvcrt.dll ole32.dll oleaut32.dll propsys.dll rpcrt4.dll sechost.dll shcore.dll shell32.dll shlwapi.dll ucrtbase.dll user32.dll win32u.dll windows.storage.dll wintypes.dll count 0x0000001b
+@@ -12 +12 @@
+-empty.created= advapi32.dll combase.dll comctl32.dll comdlg32.dll gdi32.dll gdi32full.dll imm32.dll msvcp_win.dll msvcrt.dll rpcrt4.dll sechost.dll shcore.dll shell32.dll shlwapi.dll ucrtbase.dll user32.dll win32u.dll count 0x00000016
++empty.created= advapi32.dll combase.dll comctl32.dll comdlg32.dll gdi32.dll gdi32full.dll imm32.dll msvcp_win.dll msvcrt.dll rpcrt4.dll sechost.dll shcore.dll shell32.dll shlwapi.dll ucrtbase.dll user32.dll win32u.dll wintypes.dll count 0x00000017
+@@ -16 +16 @@
+-dialog.created= advapi32.dll combase.dll comctl32.dll comdlg32.dll gdi32.dll gdi32full.dll imm32.dll msvcp_win.dll msvcrt.dll rpcrt4.dll sechost.dll shcore.dll shell32.dll shlwapi.dll ucrtbase.dll user32.dll win32u.dll count 0x00000016
++dialog.created= advapi32.dll combase.dll comctl32.dll comdlg32.dll gdi32.dll gdi32full.dll imm32.dll msvcp_win.dll msvcrt.dll rpcrt4.dll sechost.dll shcore.dll shell32.dll shlwapi.dll ucrtbase.dll user32.dll win32u.dll wintypes.dll count 0x00000017

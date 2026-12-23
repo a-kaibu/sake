@@ -1,12 +1,13 @@
-//! 描く先: CreateRenderTarget・SetRenderTarget・視野と、使えるテクスチャのメモリの量。
+//! 描く先: CreateRenderTarget・SetRenderTarget と、視野の計算と、使えるテクスチャのメモリの量。
 //!
-//! 実機 (guest/d3d9frame.golden・guest/d3d9view.golden): 描く先を据えると、同じ面でも視野はその面の全体になる。据えた面の見せる参照は
+//! 実機 (guest/d3d9frame.golden・guest/d3d9view.golden): 描く先を据えると、同じ面でも視野と切り取りの矩形はその面の全体になる。据えた面の見せる参照は
 //! 増えず、参照が 0 になっても外すまで残る ([`super::object`])。描く先にできない面と NULL は D3DERR_INVALIDCALL で何も変えない。
 
-use super::bits::X8R8G8B8;
-use super::device::{ONE, TARGETS, USAGE_RENDERTARGET};
-use super::image::{Image, POOL_DEFAULT, Shape, get_words, put_words};
-use super::object::{Kind, Surface, give_child, settle};
+use super::bits::{A8R8G8B8, X8R8G8B8};
+use super::device::{TARGETS, USAGE_RENDERTARGET};
+use super::image::{Image, POOL_DEFAULT, Shape, put_words};
+use super::object::{Kind, Surface, give_child, pin, unpin};
+use super::state::{Key, State};
 use super::texture::LARGEST;
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use crate::end::End;
@@ -27,15 +28,26 @@ pub(super) struct Viewport {
 }
 
 impl Viewport {
-    /// 形 `shape` の面の全体。深度は 0 から 1。
+    /// 装置の状態 `state` の視野。
     ///
     /// # 契約
-    /// - 後: 左上 0 で面の大きさの範囲 @kani(d3d9_viewport_areas) @test(sake::guests d3d9frame::the_default_host_matches_windows)
+    /// - 拒む: 六語でない視野なら `End`
+    /// - 後: 最後に据えた視野か、描く先の全体 @test(sake::guests d3d9frame::the_default_host_matches_windows) @test(sake::guests d3d9block::the_default_host_matches_windows)
+    /// - 失敗: 何も変えない
+    #[flux_rs::spec(fn(&State) -> Result<Self, End>)]
+    pub(super) fn of(state: &State) -> Result<Self, End> {
+        Ok(Viewport { words: state.words(Key::Viewport).ok_or(crate::win::state("六語でない視野"))? })
+    }
+
+    /// 視野の六語。
     ///
-    /// 篩型で絞らない: 大きさはどの値でも (写すだけ)
-    #[flux_rs::spec(fn(Shape) -> Self)]
-    pub(super) const fn whole(shape: Shape) -> Self {
-        Viewport { words: [0, 0, shape.width, shape.height, 0, ONE] }
+    /// # 契約
+    /// - 後: D3DVIEWPORT9 の語 @test(sake::guests d3d9view::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 語はどの値でも (写すだけ)
+    #[flux_rs::spec(fn(Self) -> [u32; 6])]
+    pub(super) const fn words(self) -> [u32; 6] {
+        self.words
     }
 
     /// 渡された D3DVIEWPORT9 の視野。奥が手前より [`THINNEST`] 以上深くなければ、奥が半分以上なら手前を、他は奥を動かして隔てる。
@@ -45,7 +57,7 @@ impl Viewport {
     ///
     /// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
     #[flux_rs::spec(fn([u32; 6]) -> Self)]
-    fn new(words: [u32; 6]) -> Self {
+    pub(super) fn new(words: [u32; 6]) -> Self {
         let [left, top, width, height, near, far] = words;
         let (from, to) = (f32::from_bits(near), f32::from_bits(far));
         let (near, far) = if to - from < THINNEST {
@@ -99,46 +111,11 @@ impl Viewport {
     }
 }
 
-/// IDirect3DDevice9::GetViewport。
-///
-/// # 契約
-/// - 拒む: 装置でないか、書けない出力先なら `End`
-/// - 後: `out` に今の視野の D3DVIEWPORT9 @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d9frame::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_viewport(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (u32, u32)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice9::GetViewport";
-    let words = ctx.dll().device(API, this)?.viewport.words;
-    put_words(ctx, API, out, &words)?;
-    Ok(Reply::Return(D3D_OK))
-}
-
-/// IDirect3DDevice9::SetViewport。
-///
-/// # 契約
-/// - 拒む: 装置でないか、読めない視野なら `End`
-/// - 後: 視野は渡した六語の [`Viewport::new`] @test(sake::guests d3d9frame::the_default_host_matches_windows) @test(sake::guests d3d9view::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。装置は変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_viewport(ctx: &mut Ctx<'_, '_, D3d9>, (this, from): (u32, u32)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice9::SetViewport";
-    ctx.dll().device(API, this)?;
-    let words = get_words(ctx, API, from)?;
-    ctx.dll_mut().device_mut(API, this)?.viewport = Viewport::new(words);
-    Ok(Reply::Return(D3D_OK))
-}
-
 /// IDirect3DDevice9::SetRenderTarget。
 ///
 /// # 契約
 /// - 拒む: 装置でない、1 番から 4 番、NULL でも面でもないものなら `End`
-/// - 後: 描く先にできる面なら 0 番の描く先はその面、視野はその全体で D3D_OK。前の描く先は、参照が無ければ消える。4 番を超える番号・NULL・描く先にできない面なら INVALIDCALL で何も変わらない @test(sake::guests d3d9frame::the_default_host_matches_windows) @test(sake::guests d3d9view::the_default_host_matches_windows)
+/// - 後: 描く先にできる面なら 0 番の描く先はその面、視野と切り取りの矩形はその全体で D3D_OK。前の描く先は、参照が無ければ消える。4 番を超える番号・NULL・描く先にできない面なら INVALIDCALL で何も変わらない @test(sake::guests d3d9frame::the_default_host_matches_windows) @test(sake::guests d3d9view::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 据え替えた後で前の描く先を消す途中で止まる
 /// - 順序: 据え替えてから前の描く先を消す
@@ -160,19 +137,19 @@ pub(super) fn set_render_target(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, surfa
     if shape.usage & USAGE_RENDERTARGET == 0 {
         return Ok(Reply::Return(INVALIDCALL));
     }
+    pin(ctx.dll_mut(), API, surface)?;
     let device = ctx.dll_mut().device_mut(API, this)?;
     let before = std::mem::replace(&mut device.target, surface);
-    device.viewport = Viewport::whole(shape);
-    let before = ctx.dll().keeper(before);
-    settle(ctx, API, before)?;
+    device.state.fit(shape.width, shape.height);
+    unpin(ctx, API, before)?;
     Ok(Reply::Return(D3D_OK))
 }
 
 /// IDirect3DDevice9::CreateRenderTarget。
 ///
 /// # 契約
-/// - 拒む: 装置でない、共有のハンドル、標本を重ねる面、X8R8G8B8 でない形式、16384 より大きい一辺、書けない出力先、尽きた資源なら `End`
-/// - 後: 一辺が 0 なら INVALIDCALL と NULL、他は参照 1 の、画素の全て 0 の新しい描く先の面 @test(sake::guests d3d9frame::the_default_host_matches_windows)
+/// - 拒む: 装置でない、共有のハンドル、標本を重ねる面、X8R8G8B8 でも A8R8G8B8 でもない形式、16384 より大きい一辺、書けない出力先、尽きた資源なら `End`
+/// - 後: 一辺が 0 なら INVALIDCALL と NULL、他は参照 1 の、画素の全て 0 の新しい描く先の面 @test(sake::guests d3d9frame::the_default_host_matches_windows) @test(sake::guests d3d9stretch::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 面を作った後で書けずに止まる
 ///
@@ -184,7 +161,7 @@ pub(super) fn create_render_target(ctx: &mut Ctx<'_, '_, D3d9>, [this, width, he
     if shared != 0 {
         return Err(unsupported(API, D3d9Case::SharedHandle));
     }
-    if (format, samples, quality) != (X8R8G8B8, 0, 0) || width > LARGEST || height > LARGEST {
+    if !matches!((format, samples, quality), (X8R8G8B8 | A8R8G8B8, 0, 0)) || width > LARGEST || height > LARGEST {
         return Err(unsupported(API, D3d9Case::TargetShape));
     }
     if width == 0 || height == 0 {

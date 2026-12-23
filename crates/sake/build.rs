@@ -264,6 +264,15 @@ fn spi_table(guest: &Path, out: &Path, parameters: &Path) -> Result<(), Box<dyn 
     Ok(())
 }
 
+/// Direct3D 9 の能力の表と、状態のブロックの覚える番号の表。読んだ golden を返す
+fn d3d9_tables(guest: &Path, out: &Path) -> Result<Vec<PathBuf>, Box<dyn Error>> {
+    let blocks = guest.join("d3d9block.golden");
+    emit(out, &blocks, "d3d9_blocks.rs", d3d9::state_blocks)?;
+    let mut files = vec![blocks];
+    files.extend(direct3d_tables(guest, out, "d3d9", "d3d9_table.rs", d3d9::generate)?);
+    Ok(files)
+}
+
 /// 文字の置き換え・中間調のパレット・文字セットの組・書体の名前の表を書く。
 fn letter_tables(guest: &Path, out: &Path) -> Result<(), Box<dyn Error>> {
     emit(out, &guest.join("bestfit.golden"), "bestfit_table.rs", bestfit::generate)?;
@@ -342,7 +351,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     files.extend(shell_font);
     files.extend(fold_tables(&guest, &out)?);
     files.extend(direct3d_tables(&guest, &out, "d3d8", "d3d8_table.rs", d3d8::generate)?);
-    files.extend(direct3d_tables(&guest, &out, "d3d9", "d3d9_table.rs", d3d9::generate)?);
+    files.extend(d3d9_tables(&guest, &out)?);
     files.extend(spi::FIRST_ACTIONS.map(|(_, name)| guest.join(format!("{name}.golden"))));
     files.extend(gdiplus_tables(&guest, &out)?);
     walk(&guest.join("crt"), &mut files)?;
