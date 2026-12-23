@@ -22,7 +22,7 @@ static void faces(const char *name, void *object, DWORD count, DWORD skipped) {
         const char *name;
         const GUID *iid;
     } asked[] = {{"unknown", &IID_UNKNOWN}, {"decoder", &IID_DECODER}, {"frame", &IID_FRAME}, {"source", &IID_SOURCE},
-                 {"bitmap", &IID_BITMAP}, {"factory", &IID_FACTORY}, {"blocks", &IID_BLOCKS}, {"transform", &IID_TRANSFORM}};
+                 {"bitmap", &IID_BITMAP}, {"factory", &IID_WICFACTORY}, {"blocks", &IID_BLOCKS}, {"transform", &IID_TRANSFORM}};
     DWORD i;
     put(name);
     put("\r\n");

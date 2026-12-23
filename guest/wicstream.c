@@ -115,7 +115,7 @@ static void faces(const char *name, void *object) {
     static const struct {
         const char *name;
         const GUID *iid;
-    } asked[] = {{"unknown", &IID_UNKNOWN}, {"stream", &IID_STREAM}, {"sequential", &IID_SEQUENTIAL}, {"wicstream", &IID_WICSTREAM}, {"source", &IID_SOURCE}, {"factory", &IID_FACTORY}};
+    } asked[] = {{"unknown", &IID_UNKNOWN}, {"stream", &IID_STREAM}, {"sequential", &IID_SEQUENTIAL}, {"wicstream", &IID_WICSTREAM}, {"source", &IID_SOURCE}, {"factory", &IID_WICFACTORY}};
     DWORD i;
     put(name);
     put("\r\n");

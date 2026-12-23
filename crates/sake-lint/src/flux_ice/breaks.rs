@@ -1,6 +1,7 @@
 //! 規則 flux-ice の自己試験: Flux を止めた書き方を一つずつ足す。
 
 use super::apart;
+use super::fielded;
 use super::{arms, calls, carried, chains, copies, guards, joins, kept, lending, loops, mapped, nested, nones, opaque, parts, picks, slices, twice};
 use crate::Repo;
 
@@ -214,6 +215,7 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     chains::runs,
     chains::guarded,
     chains::numbered,
+    kept::searched,
     chains::prefixed,
     chains::zipped,
     picks::lent,
@@ -268,6 +270,7 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     guards::guarded_wild_arm,
     guards::guarded_wild_tuple,
     guards::literal_fields,
+    fielded::nested_field,
     guards::variants,
     apart::broken,
     nested::nested_variant,
@@ -344,7 +347,7 @@ fn filter_then_all(repo: &mut Repo) {
 
 /// 自己試験: 篩型の注釈の参照に寿命を書く (PR #95 の flux の失敗)。
 fn lifetime_in_sig(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/ddraw/api.rs", |text| text.replace(&["#[flux_rs::sig(fn(&Ddraw, ", "&str, u32"].concat(), &["#[flux_rs::sig(fn(&Ddraw, &", "'static str, u32"].concat()));
+    repo.edit("crates/sake/src/win/ddraw/refs.rs", |text| text.replace(&["#[flux_rs::sig(fn(&Ddraw, ", "&str, u32, u32)"].concat(), &["#[flux_rs::sig(fn(&Ddraw, &", "'static str, u32, u32)"].concat()));
 }
 
 /// 自己試験: SSE の未解釈の関数の値の名前を、閉包の trait object の引数で受け取る。

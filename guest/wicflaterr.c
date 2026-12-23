@@ -89,7 +89,7 @@ void entry(void) {
     tried("name");
     CoInitialize(NULL);
     tried("initialized");
-    CoCreateInstance(&CLSID_WIC1, NULL, 1, &IID_FACTORY, &made);
+    CoCreateInstance(&CLSID_WIC1, NULL, 1, &IID_WICFACTORY, &made);
     tried("two");
     RELEASE(made);
     tried("one");

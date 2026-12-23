@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 
 import api_evidence
-from kikizake import select, without
+from kikizake import comparable, select, without
 
 
 class Cases(unittest.TestCase):
@@ -17,6 +17,15 @@ class Cases(unittest.TestCase):
             with self.subTest(data=data), self.assertRaises(ValueError):
                 select(data, ".+", 2)
 
+    def test_only_the_driver_pitch_is_free(self):
+        desc = b"desc 0000100f 17 3 %d %s 00000040 16 0000f800\nlock %d 0\nlock %d 0\n"
+        video, system = b"10004040", b"00000840"
+        row = lambda caps, *pitches: comparable(desc % (pitches[0], caps, *pitches[1:]))
+        self.assertEqual(row(video, 36, 36, 1), row(video, 128, 128, 1))
+        self.assertNotEqual(row(video, 36, 36, 1), row(video, 36, 36, 2))
+        self.assertNotEqual(row(system, 36, 36, 1), row(system, 128, 36, 1))
+        self.assertNotEqual(row(system, 36, 36, 1), row(system, 36, 128, 1))
+        self.assertNotEqual(row(video, 36, 36, 1), row(video, 36, 36, 1).replace(b"17 3", b"17 4"))
 
     def test_omitted_by_input(self):
         data = b"case a\nconvert cmyk 1\ncase b\nconvert bw 1\ncase c\nconvert cmyk2 1\n"

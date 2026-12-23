@@ -3,7 +3,8 @@
 //! (d3d7tex.golden・d3d7tss.golden)。
 
 use crate::win::cases::DdrawCase;
-use super::api::{DD_OK, drop_ref, lend, retain, write_out};
+use super::api::{DD_OK, write_out};
+use super::refs::{core_of, drop_ref, lend, retain};
 use super::d3d::{any_device7, any_device7_mut, device7, measured7};
 use crate::end::End;
 use crate::win::ctx::Ctx;
@@ -34,7 +35,7 @@ pub(super) fn get_texture(ctx: &mut Ctx<'_, '_, Ddraw>, (this, stage, out): (u32
 /// # 契約
 /// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`
 /// - 後: 段にテクスチャを据える — 実機は検査しないので NULL も面でないものも段 99 も
-///   DD_OK (d3d7tex.golden)。NULL は段を空にする @test(sake::guests d3d7tex::the_default_host_matches_windows)
+///   DD_OK (d3d7tex.golden)。NULL は段を空にする。面なら、どの版で渡しても、作った版の番地を据えてその参照を増やす @test(sake::guests ddshare::the_default_host_matches_windows) @test(sake::guests d3d7tex::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照の貸し借りの途中で止まりうる
 ///
@@ -43,6 +44,7 @@ pub(super) fn get_texture(ctx: &mut Ctx<'_, '_, Ddraw>, (this, stage, out): (u32
 pub(super) fn set_texture(ctx: &mut Ctx<'_, '_, Ddraw>, (this, stage, texture): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::SetTexture";
     let _ = any_device7(ctx.dll(), API, this)?;
+    let texture = core_of(ctx.dll(), texture);
     let known = texture != 0 && ctx.dll().objects.contains_key(&texture);
     if known {
         retain(ctx, API, texture)?;

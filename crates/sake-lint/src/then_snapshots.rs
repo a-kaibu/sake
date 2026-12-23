@@ -4,7 +4,7 @@
 //! 確かめた「オブジェクトがある」を続きが信じると、戻った後に無いオブジェクトを内部の障害として止まるか、別の
 //! オブジェクトを渡す (Ekuma が「確かめた直後に JavaScript が走って中身が変わったのに最初の確認を信じる」誤りを、
 //! コードを実行しない層を型で分けて止めたのと同じ形の誤り)。並べたものは照らし直す型
-//! (`crate::win::ddraw::query::Listed` の `live`) で持つ。ここは `Then` の欄の型に `Vec<u32>` が無いことを確かめる
+//! (`crate::win::ddraw::search::Listed` の `live`) で持つ。ここは `Then` と、面の列挙の続き (`search.rs` の型) の欄に `Vec<u32>` が無いことを確かめる
 //! (実機の答えは guest/ddenumref.golden)。
 
 use quote::ToTokens;
@@ -13,25 +13,44 @@ use crate::{Repo, Report, Rule};
 
 const CALLBACK: &str = "crates/sake/src/win/callback.rs";
 
+/// 呼び返しの続きの型を定めるファイル: `Then` と、`Then` が一つの欄で持つ面の列挙の続き。
+const WALK: &str = "crates/sake/src/win/ddraw/search.rs";
+
+/// 番地を生のまま並べた欄を持つ型を挙げる。
+fn raw_lists(path: &str, name: &str, fields: &syn::Fields, report: &mut Report) {
+    for field in fields {
+        let ty = field.ty.to_token_stream().to_string();
+        if ty.replace(' ', "").contains("Vec<u32>") {
+            let line = syn::spanned::Spanned::span(&field.ty).start().line;
+            report.add(path, line, format!("{name} が呼び返しの前に並べた番地を生のまま持つ (`{ty}`)。戻った後に照らし直す型 (ddraw::search::Listed の live のように、番地と作った順の番号) で持つ"));
+        }
+    }
+}
+
 fn then_snapshots(repo: &Repo, report: &mut Report) {
-    let text = repo.text(CALLBACK);
-    let Ok(file) = report.parsed(text) else {
-        report.add(CALLBACK, 1, "読めない");
-        return;
-    };
-    let Some(then) = file.items.iter().find_map(|item| {
-        if let syn::Item::Enum(item) = item { (item.ident == "Then").then_some(item) } else { None }
-    }) else {
-        report.add(CALLBACK, 1, "enum Then が無い (呼び返しの続きの名前を変えたら、この規則も直す)");
-        return;
-    };
-    for variant in &then.variants {
-        for field in &variant.fields {
-            let ty = field.ty.to_token_stream().to_string();
-            if ty.replace(' ', "").contains("Vec<u32>") {
-                let line = syn::spanned::Spanned::span(&field.ty).start().line;
-                report.add(CALLBACK, line, format!("Then::{} が呼び返しの前に並べた番地を生のまま持つ (`{ty}`)。戻った後に照らし直す型 (ddraw::query::Listed の live のように、番地と作った順の番号) で持つ", variant.ident));
+    for (path, wanted) in [(CALLBACK, "Then"), (WALK, "Walk")] {
+        let Ok(file) = report.parsed(repo.text(path)) else {
+            report.add(path, 1, "読めない");
+            continue;
+        };
+        let mut found = false;
+        for item in &file.items {
+            if let syn::Item::Enum(item) = item
+                && (path == WALK || item.ident == wanted)
+            {
+                found |= item.ident == wanted;
+                for variant in &item.variants {
+                    raw_lists(path, &format!("{}::{}", item.ident, variant.ident), &variant.fields, report);
+                }
+            } else if let syn::Item::Struct(item) = item
+                && path == WALK
+            {
+                found |= item.ident == wanted;
+                raw_lists(path, &item.ident.to_string(), &item.fields, report);
             }
+        }
+        if !found {
+            report.add(path, 1, format!("{wanted} が無い (呼び返しの続きの名前を変えたら、この規則も直す)"));
         }
     }
 }
@@ -44,6 +63,7 @@ pub(crate) const RULE: Rule = Rule {
     check: then_snapshots,
     breaks: &[
         // 前のように、EnumSurfaces の残りの面を番地だけで持つ。
-        |repo| repo.edit(CALLBACK, |text| text.replacen("rest: Vec<crate::win::ddraw::query::Listed>,", "rest: Vec<u32>,", 1)),
+        |repo| repo.edit(WALK, |text| text.replacen("Made(Vec<Listed>)", "Made(Vec<u32>)", 1)),
+        |repo| repo.edit(CALLBACK, |text| text.replacen("DDrawEnumSurfaces(Box<crate::win::ddraw::search::Walk>)", "DDrawEnumSurfaces(Vec<u32>)", 1)),
     ],
 };

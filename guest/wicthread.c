@@ -12,7 +12,7 @@ IMPORT HANDLE WINAPI CreateThread(void *security, DWORD stack, DWORD(WINAPI *sta
 
 static void *made(void) {
     void *wic = NULL;
-    show(" create", CoCreateInstance(&CLSID_WIC1, NULL, 1, &IID_FACTORY, &wic));
+    show(" create", CoCreateInstance(&CLSID_WIC1, NULL, 1, &IID_WICFACTORY, &wic));
     return wic;
 }
 

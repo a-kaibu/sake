@@ -121,7 +121,7 @@ __attribute__((unused)) static DWORD RELEASE(void *object) {
 __attribute__((unused)) static const GUID CLSID_WIC1 = {0xcacaf262, 0x9370, 0x4615, {0xa1, 0x3b, 0x9f, 0x55, 0x39, 0xda, 0x4c, 0x0a}};
 __attribute__((unused)) static const GUID CLSID_WIC2 = {0x317d06e8, 0x5f24, 0x433d, {0xbd, 0xf7, 0x79, 0xce, 0x68, 0xd8, 0xab, 0xc2}};
 __attribute__((unused)) static const GUID IID_UNKNOWN = {0x00000000, 0x0000, 0x0000, {0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
-__attribute__((unused)) static const GUID IID_FACTORY = {0xec5ec8a9, 0xc395, 0x4314, {0x9c, 0x77, 0x54, 0xd7, 0xa9, 0x35, 0xff, 0x70}};
+__attribute__((unused)) static const GUID IID_WICFACTORY = {0xec5ec8a9, 0xc395, 0x4314, {0x9c, 0x77, 0x54, 0xd7, 0xa9, 0x35, 0xff, 0x70}};
 __attribute__((unused)) static const GUID IID_FACTORY2 = {0x7b816b45, 0x1996, 0x4476, {0xb1, 0x32, 0xde, 0x9e, 0x24, 0x7c, 0x8a, 0xf0}};
 __attribute__((unused)) static const GUID IID_COMPONENTS = {0x412d0c3a, 0x9650, 0x44fa, {0xaf, 0x5b, 0xdd, 0x2a, 0x06, 0xc8, 0xe8, 0xfb}};
 __attribute__((unused)) static const GUID IID_SOURCE = {0x00000120, 0xa8f2, 0x4877, {0xba, 0x0a, 0xfd, 0x2b, 0x66, 0x45, 0xfb, 0x94}};
@@ -129,8 +129,8 @@ __attribute__((unused)) static const GUID IID_BITMAP = {0x00000121, 0xa8f2, 0x48
 __attribute__((unused)) static const GUID IID_LOCK = {0x00000123, 0xa8f2, 0x4877, {0xba, 0x0a, 0xfd, 0x2b, 0x66, 0x45, 0xfb, 0x94}};
 __attribute__((unused)) static const GUID IID_CONVERTER = {0x00000301, 0xa8f2, 0x4877, {0xba, 0x0a, 0xfd, 0x2b, 0x66, 0x45, 0xfb, 0x94}};
 __attribute__((unused)) static const GUID IID_SCALER = {0x00000302, 0xa8f2, 0x4877, {0xba, 0x0a, 0xfd, 0x2b, 0x66, 0x45, 0xfb, 0x94}};
-__attribute__((unused)) static const GUID IID_PALETTE = {0x00000040, 0xa8f2, 0x4877, {0xba, 0x0a, 0xfd, 0x2b, 0x66, 0x45, 0xfb, 0x94}};
-__attribute__((unused)) static const GUID IID_CLIPPER = {0xe4fbcf03, 0x223d, 0x4e81, {0x93, 0x33, 0xd6, 0x35, 0x55, 0x6d, 0xd1, 0xb5}};
+__attribute__((unused)) static const GUID IID_WICPALETTE = {0x00000040, 0xa8f2, 0x4877, {0xba, 0x0a, 0xfd, 0x2b, 0x66, 0x45, 0xfb, 0x94}};
+__attribute__((unused)) static const GUID IID_WICCLIPPER = {0xe4fbcf03, 0x223d, 0x4e81, {0x93, 0x33, 0xd6, 0x35, 0x55, 0x6d, 0xd1, 0xb5}};
 __attribute__((unused)) static const GUID IID_FLIP = {0x5009834f, 0x2d6a, 0x41ce, {0x9e, 0x1b, 0x17, 0xc5, 0xaf, 0xf7, 0xa7, 0x82}};
 
 /* 形式の表 (名前・GUID・1 画素のビット数)。19 番からは索引の形式。 */
@@ -290,10 +290,10 @@ __attribute__((unused)) static const struct {
     const char *name;
     const GUID *iid;
 } wic_faces[] = {
-    {"unknown", &IID_UNKNOWN},     {"factory", &IID_FACTORY},   {"factory2", &IID_FACTORY2},
+    {"unknown", &IID_UNKNOWN},     {"factory", &IID_WICFACTORY},   {"factory2", &IID_FACTORY2},
     {"components", &IID_COMPONENTS}, {"source", &IID_SOURCE},   {"bitmap", &IID_BITMAP},
-    {"converter", &IID_CONVERTER}, {"scaler", &IID_SCALER},     {"clipper", &IID_CLIPPER},
-    {"flip", &IID_FLIP},           {"palette", &IID_PALETTE},   {"lock", &IID_LOCK},
+    {"converter", &IID_CONVERTER}, {"scaler", &IID_SCALER},     {"clipper", &IID_WICCLIPPER},
+    {"flip", &IID_FLIP},           {"palette", &IID_WICPALETTE},   {"lock", &IID_LOCK},
 };
 
 /* object への照会の表: 答え、置かれたもの、object と同じポインタか、増えた参照の数。 */
@@ -329,7 +329,7 @@ static inline void ask(const char *name, void *object) {
 static inline void *factory(void) {
     void *made = NULL;
     CoInitialize(NULL);
-    CoCreateInstance(&CLSID_WIC1, NULL, 1, &IID_FACTORY, &made);
+    CoCreateInstance(&CLSID_WIC1, NULL, 1, &IID_WICFACTORY, &made);
     SetLastError(MARK);
     return made;
 }

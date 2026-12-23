@@ -396,7 +396,7 @@ owner = "crates/sake/src/win/ddraw/blit.rs"
 types = "仮想関数の表は Slot (Api・Missing) の網羅した match で、実装した方法の引数の数は処理の関数の配列の長さから決まる。並びは lint com-vtables がゲストのヘッダと比べる。画素の形式は Format (Rgb32・Indexed8) の網羅した match、面の並びは作るときに確かめる Plane (フィールドは非公開)。オブジェクトの種類は Kind の網羅した match。"
 tests = [
     "crates/sake/tests/ddraw.rs::the_ddraw_scenario_matches_windows",
-    "crates/sake/tests/ddraw.rs::pitches_round_rows_up_to_eight_bytes",
+    "crates/sake/tests/ddraw.rs::pitches_round_rows_up_to_the_alignment",
     "crates/sake/tests/ddraw.rs::fills_change_only_the_rectangle",
     "crates/sake/tests/ddraw.rs::transfers_repeat_pixels",
     "crates/sake/tests/ddraw.rs::transfers_refuse_what_they_cannot_do",

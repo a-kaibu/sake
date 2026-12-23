@@ -49,27 +49,27 @@ void entry(void) {
     void *wic, *second = NULL, *object, *palette = NULL;
     BOOL can = 7;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
-    make("uninitialized", 0, &CLSID_WIC1, NULL, 1, &IID_FACTORY);
+    make("uninitialized", 0, &CLSID_WIC1, NULL, 1, &IID_WICFACTORY);
     line("initialize", (DWORD)CoInitialize(NULL));
-    make("first", 1, &CLSID_WIC1, NULL, 1, &IID_FACTORY);
-    make("again", 0, &CLSID_WIC1, NULL, 1, &IID_FACTORY);
+    make("first", 1, &CLSID_WIC1, NULL, 1, &IID_WICFACTORY);
+    make("again", 0, &CLSID_WIC1, NULL, 1, &IID_WICFACTORY);
     make("first.factory2", 0, &CLSID_WIC1, NULL, 1, &IID_FACTORY2);
     make("first.unknown", 0, &CLSID_WIC1, NULL, 1, &IID_UNKNOWN);
     make("first.source", 0, &CLSID_WIC1, NULL, 1, &IID_SOURCE);
-    make("second", 0, &CLSID_WIC2, NULL, 1, &IID_FACTORY);
+    make("second", 0, &CLSID_WIC2, NULL, 1, &IID_WICFACTORY);
     make("second.factory2", 0, &CLSID_WIC2, NULL, 1, &IID_FACTORY2);
     make("second.source", 0, &CLSID_WIC2, NULL, 1, &IID_SOURCE);
-    make("local_server", 0, &CLSID_WIC1, NULL, 4, &IID_FACTORY);
-    make("any", 0, &CLSID_WIC1, NULL, 23, &IID_FACTORY);
-    CoCreateInstance(&CLSID_WIC1, NULL, 1, &IID_FACTORY, &wic);
-    make("aggregate", 0, &CLSID_WIC1, wic, 1, &IID_FACTORY);
+    make("local_server", 0, &CLSID_WIC1, NULL, 4, &IID_WICFACTORY);
+    make("any", 0, &CLSID_WIC1, NULL, 23, &IID_WICFACTORY);
+    CoCreateInstance(&CLSID_WIC1, NULL, 1, &IID_WICFACTORY, &wic);
+    make("aggregate", 0, &CLSID_WIC1, wic, 1, &IID_WICFACTORY);
     make("aggregate.unknown", 0, &CLSID_WIC1, wic, 1, &IID_UNKNOWN);
-    CoCreateInstance(&CLSID_WIC1, NULL, 1, &IID_FACTORY, &second);
+    CoCreateInstance(&CLSID_WIC1, NULL, 1, &IID_WICFACTORY, &second);
     line("twice.same", wic == second);
     RELEASE(second);
     SetLastError(MARK);
     ask("wic", wic);
-    show("query.null", QUERY(wic, &IID_FACTORY, NULL));
+    show("query.null", QUERY(wic, &IID_WICFACTORY, NULL));
 
     palette = created("palette", wic, NEW_PALETTE);
 

@@ -19,7 +19,7 @@ enum { MADE, MADE2, HELD, FIRST_ACT };
 static HRESULT made_factory(DWORD which, void **object) {
     HRESULT hr;
     CoInitialize(NULL);
-    hr = CoCreateInstance(which == MADE2 ? &FACTORY2 : &FACTORY, NULL, 1, which >= FIRST_ACT ? &IID_FACTORY : &UNKNOWN, object);
+    hr = CoCreateInstance(which == MADE2 ? &FACTORY2 : &FACTORY, NULL, 1, which >= FIRST_ACT ? &IID_WICFACTORY : &UNKNOWN, object);
     if (which == HELD) {
         ADDREF(*object);
     }

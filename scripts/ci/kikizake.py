@@ -13,22 +13,34 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "target/kikizake"
 REV = (ROOT / "docs/kikizake.rev").read_text().strip()
-# スイート、gdi.c 以外のモジュール (空白で区切る)、採用するケース名の正規表現、除く入力の行の正規表現、固定件数
+# スイート、runner のモジュール、採用するケース名の正規表現、除く入力の行の正規表現、固定件数
 SUITES = {
     # 16/24/32 ビットと 8 ビットの間の変換は色表の環境差があり、別途照合する。
-    "pixel": ("", r"pixel-\d+|dibits-(?!(?:8-(?:16|16565|24|32)|(?:16|16565|24|32)-8)$)\d+-\d+", None, 48),
-    "lines": ("gdiline", r".+", None, 673),
-    "region": ("gdirgn", r"(?:combine|draw|query|clip|selclip)-.+", None, 421),
-    "stretch": ("", r"scale-[xy]", None, 2),
-    "wic": ("wic", r".+", None, 864),
+    "pixel": (("gdi",), r"pixel-\d+|dibits-(?!(?:8-(?:16|16565|24|32)|(?:16|16565|24|32)-8)$)\d+-\d+", None, 48),
+    "lines": (("gdi", "gdiline"), r".+", None, 673),
+    "region": (("gdi", "gdirgn"), r"(?:combine|draw|query|clip|selclip)-.+", None, 421),
+    "stretch": (("gdi",), r"scale-[xy]", None, 2),
+    # DirectDraw の面・クリッパ・色表・DC・Lock・Flip・8 ビットの転送の、全てのケース。
+    "ddraw": (("ddraw",), r".+", None, 354),
+    "ddclip": (("ddraw",), r".+", None, 251),
+    "ddpal": (("ddraw",), r".+", None, 98),
+    "dddc": (("ddraw",), r".+", None, 48),
+    "ddlock": (("ddraw",), r".+", None, 95),
+    "ddflip": (("ddraw",), r".+", None, 68),
+    "dd8": (("ddraw",), r".+", None, 67),
+    "d3d8draw": (("gdi", "d3d9", "d3d9draw", "d3d8draw"), r".+", None, 2108),
+    "wic": (("gdi", "wic"), r".+", None, 864),
     # wdecode はファイルを読む物。
-    "wictransform": ("wicimage", r".+", rb"\bwdecode\b", 411),
+    "wictransform": (("gdi", "wicimage"), r".+", rb"\bwdecode\b", 411),
     # 16 ビットの成分の面積の平均だけは、単精度の形式で答える。全ての画素を一度に書く bigread-whole は、書き出しだけで
     # 180 億命令かかるので、crates/sake-image の large_pictures_match_the_records が同じ画素を確かめる。
-    "wicscale": ("wicimage", r"(?!bigread-whole-).+", rb"\bwbits (?:gray16|rgba64) [^\n]*\nwscale \d+ \d+ fant\b", 2833),
-    "wicpalette": ("wicimage", r".+", None, 38),
-    "d3d8draw": ("d3d9 d3d9draw d3d8draw", r".+", None, 2108),
+    "wicscale": (("gdi", "wicimage"), r"(?!bigread-whole-).+", rb"\bwbits (?:gray16|rgba64) [^\n]*\nwscale \d+ \d+ fant\b", 2833),
+    "wicpalette": (("gdi", "wicimage"), r".+", None, 38),
 }
+
+# ビデオメモリの面の行の幅は表示のドライバーが決める (kikizake の DDRAW.VID: 計測機は 4 か 8 の倍数、RTX 2080 Ti の
+# Windows は 128 の倍数)。sake は 128 の倍数の方 (guest/ddver.golden) に合わせるので、記述とその直後の Lock のこの欄だけを比べない。
+VIDEO_DESC = re.compile(rb"(?m)^(desc [0-9a-f]{8} \d+ \d+ )\d+( [0-9a-f]{4}[4-7c-f][0-9a-f]{3} .*)(\nlock )?(?(3)\d+)")
 
 
 def source(repo, path):
@@ -55,7 +67,12 @@ def without(data, omit):
     return {block.split(b"\n", 1)[0][5:].decode("ascii") for block in blocks if omit and re.search(omit, block)}
 
 
-def compare(repo, suite, module, pattern, omit, count):
+def comparable(output):
+    """表示のドライバーで変わる欄を除いた出力。"""
+    return VIDEO_DESC.sub(lambda row: row[1] + b"driver" + row[2] + (row[3] + b"driver" if row[3] else b""), output)
+
+
+def compare(repo, suite, modules, pattern, omit, count):
     work = OUT / suite
     work.mkdir(parents=True, exist_ok=True)
     cases = source(repo, f"cases/{suite}.txt")
@@ -71,9 +88,9 @@ def compare(repo, suite, module, pattern, omit, count):
         raise ValueError(f"{suite}: 入力と記録のケースが異なる")
     expected = header + expected + b"done\n"
     exit_code = int(source(repo, f"{golden}/exit"))
-    modules = ["gdi", *module.split()]
     sources = [m + ".c" for m in modules]
-    for name in ("main.c", "core.h", "gdi.h", *sources):
+    headers = ["core.h", "gdi.h"] if "gdi" in modules else ["core.h"]
+    for name in ("main.c", *headers, *sources):
         (work / name).write_bytes(source(repo, "runner/" + name))
     (work / "apis.h").write_text("".join(f"API({m})\n" for m in modules))
     (work / "cases.h").write_text(
@@ -108,6 +125,7 @@ def compare(repo, suite, module, pattern, omit, count):
     actual = run.stdout.replace(b"\r\n", b"\n")
     (work / "actual.txt").write_bytes(actual)
     (work / "expected.txt").write_bytes(expected)
+    actual, expected = comparable(actual), comparable(expected)
     if actual != expected or run.returncode != exit_code:
         for line in islice(difflib.unified_diff(expected.decode().splitlines(), actual.decode().splitlines(), lineterm=""), 36):
             print(line)
