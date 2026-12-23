@@ -44,6 +44,31 @@ class Times(unittest.TestCase):
         self.assertEqual({path for path, at in self.times().items() if at == 200}, {".", "a", "a/b", "a/b/edited.rs", "d", "e", "e/new.rs"})
         self.assertEqual({path for path, at in self.times().items() if at == 100}, {"a/same.rs", "c", "c/same.rs", "d/same.rs", "日本語 名.c"})
 
+    def test_checkout_bytes_change_without_a_new_index_blob(self):
+        path = self.root / "a/same.rs"
+        self.write(**{".gitattributes": "*.rs text eol=crlf\n", "a/same.rs": "line\n"})
+        # Model a checkout with CRLF and then another checkout with LF, while the
+        # tracked blob is unchanged. Cargo sees the raw bytes via include_str!.
+        path.write_bytes(b"line\r\n")
+        blob = subprocess.run(["git", "ls-files", "-s", "a/same.rs"], cwd=self.root, check=True, capture_output=True).stdout
+        build_cache.fresh(self.root, 100)
+        path.write_bytes(b"line\n")
+        self.assertEqual(subprocess.run(["git", "ls-files", "-s", "a/same.rs"], cwd=self.root, check=True, capture_output=True).stdout, blob)
+        self.assertEqual(build_cache.fresh(self.root, 200), ["a/same.rs"])
+        self.assertEqual(self.times()["a/same.rs"], 200)
+        self.assertEqual(self.times()["c/same.rs"], 100)
+        self.assertEqual(build_cache.fresh(self.root, 300), [])
+
+    def test_legacy_index_only_hashes_invalidate_once(self):
+        build_cache.fresh(self.root, 100)
+        manifest = self.root / "target" / build_cache.LIST
+        old = manifest.read_text(encoding="utf-8")
+        manifest.write_text("".join(f"{at} {'0' * 40 if digest != '-' else '-'} {path}\n"
+                                    for at, digest, path in (line.split(" ", 2) for line in old.splitlines())), encoding="utf-8")
+        self.assertEqual(build_cache.fresh(self.root, 200), sorted(build_cache.tracked(self.root)))
+        self.assertEqual(set(self.times().values()), {200})
+        self.assertEqual(build_cache.fresh(self.root, 300), [])
+
     def test_a_change_stays_newer_than_what_was_built_before_it(self):
         # 二つ目の run が作らなかったもの (150 に作った) は、三つ目の run でも、二つ目で変わったソースより古い。
         build_cache.fresh(self.root, 100)

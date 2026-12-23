@@ -1,7 +1,7 @@
 //! メモリの DIB からの転送: StretchDIBits・SetDIBitsToDevice。
 
 use super::blit::{ScaledBlit, paint_scaled};
-use super::pixel::{Conversion, Placing};
+use super::pixel::{Conversion, Mix, Placing};
 use super::rows::{Rows, replace};
 use super::*;
 use crate::win::cases::Gdi32Case;
@@ -78,8 +78,13 @@ pub(in crate::win) fn stretch_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, wid
     let mut pixels = Vec::with_capacity(columns.len().saturating_mul(column(Some(sh))?));
     let mut add = |line: &[u8]| -> Result<(), End> {
         let quads = line.as_chunks::<4>().0.get(columns.clone()).ok_or(unsupported(API, Gdi32Case::UnreadablePixels))?;
+        let raws = quads.iter().map(|quad| u32::from_le_bytes(*quad));
+        if conversion.keeps(Mix::Same) {
+            pixels.extend(raws);
+            return Ok(());
+        }
         row.clear();
-        row.extend(quads.iter().map(|quad| u32::from_le_bytes(*quad)));
+        row.extend(raws);
         conversion.row(&row, &mut pixels)
     };
     let lines = bytes.chunks_exact(crate::guest::host_len(row_bytes).max(1));

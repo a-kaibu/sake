@@ -10,13 +10,14 @@
 //! - 進程内のサーバ (CLSCTX_INPROC_SERVER) を含まない文脈は REGDB_E_CLASSNOTREG、集約は CLASS_E_NOAGGREGATION、装置が
 //!   答えない IID は E_NOINTERFACE で、どれも出力先を NULL にする。
 //! - 出力先を書く答えの最後のエラーは、成功でも ERROR_SXS_KEY_NOT_FOUND (クラスを探す途中の名残)。
-//!   CLSCTX_LOCAL_SERVER だけの文脈は ERROR_INVALID_PARAMETER。
+//!   quartz.dll のクラスは 0。CLSCTX_LOCAL_SERVER だけの文脈は ERROR_INVALID_PARAMETER。
 
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
+use crate::win::callback::{Arg, Callback, Then};
 use crate::win::cases::Ole32Case;
 use crate::win::companions::Deed;
 use crate::win::ctx::Ctx;
@@ -55,10 +56,35 @@ pub(in crate::win) enum Class {
     WbemLocator,
     /// CLSID_MMDeviceEnumerator {BCDE0395-E52F-467C-8E3D-C4579291692E}。
     MMDeviceEnumerator,
-    /// CLSID_FilterGraph {E436EBB3-524F-11CE-9F53-0020AF0BA770}。
-    FilterGraph,
+    /// quartz.dll のクラス。
+    Quartz(QuartzClass),
     /// CLSID_WICImagingFactory1 {CACAF262-9370-4615-A13B-9F5539DA4C0A} と CLSID_WICImagingFactory2 {317D06E8-5F24-433D-BDF7-79CE68D8ABC2}。
     ImagingFactory,
+}
+
+/// ゲストの中で動く quartz.dll (guest/crt/quartz.c) が作るクラス。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win) enum QuartzClass {
+    /// CLSID_FilterGraph {E436EBB3-524F-11CE-9F53-0020AF0BA770}。
+    FilterGraph,
+    /// CLSID_MemoryAllocator {1E651CC0-B199-11D0-8212-00C04FC32C45}。
+    MemoryAllocator,
+}
+
+impl QuartzClass {
+    /// CreateObject の `kind`。
+    ///
+    /// # 契約
+    /// - 後: フィルタグラフは 0、標本の入れ物は 1 (guest/crt/quartz.c の CreateObject が分ける値) @test(sake::guests directshow::dsalloc_matches_japanese_windows) @kani(ole32_class_rules)
+    ///
+    /// 篩型で絞らない: どのクラスでも (二つだけの列挙)
+    #[flux_rs::spec(fn(Self) -> u32)]
+    const fn kind(self) -> u32 {
+        match self {
+            QuartzClass::FilterGraph => 0,
+            QuartzClass::MemoryAllocator => 1,
+        }
+    }
 }
 
 /// CLSID_DirectSound の 16 バイト (Data1・Data2・Data3 は小さい桁から)。
@@ -71,6 +97,8 @@ const CLSID_WBEM_LOCATOR: [u8; 16] = guid(0x4590_F811, 0x1D3A, 0x11D0, [0x89, 0x
 const CLSID_MM_DEVICE_ENUMERATOR: [u8; 16] = guid(0xBCDE_0395, 0xE52F, 0x467C, [0x8E, 0x3D, 0xC4, 0x57, 0x92, 0x91, 0x69, 0x2E]);
 /// CLSID_FilterGraph の 16 バイト。
 const CLSID_FILTER_GRAPH: [u8; 16] = [0xB3, 0xEB, 0x36, 0xE4, 0x4F, 0x52, 0xCE, 0x11, 0x9F, 0x53, 0x00, 0x20, 0xAF, 0x0B, 0xA7, 0x70];
+/// CLSID_MemoryAllocator の 16 バイト。
+const CLSID_MEMORY_ALLOCATOR: [u8; 16] = [0xC0, 0x1C, 0x65, 0x1E, 0x99, 0xB1, 0xD0, 0x11, 0x82, 0x12, 0x00, 0xC0, 0x4F, 0xC3, 0x2C, 0x45];
 /// CLSID_WICImagingFactory1 の 16 バイト。
 const CLSID_IMAGING_FACTORY1: [u8; 16] = [0x62, 0xF2, 0xCA, 0xCA, 0x70, 0x93, 0x15, 0x46, 0xA1, 0x3B, 0x9F, 0x55, 0x39, 0xDA, 0x4C, 0x0A];
 /// CLSID_WICImagingFactory2 の 16 バイト。
@@ -91,7 +119,8 @@ impl Class {
             CLSID_DIRECT_SOUND8 => Some(Class::DirectSound8),
             CLSID_WBEM_LOCATOR => Some(Class::WbemLocator),
             CLSID_MM_DEVICE_ENUMERATOR => Some(Class::MMDeviceEnumerator),
-            CLSID_FILTER_GRAPH => Some(Class::FilterGraph),
+            CLSID_FILTER_GRAPH => Some(Class::Quartz(QuartzClass::FilterGraph)),
+            CLSID_MEMORY_ALLOCATOR => Some(Class::Quartz(QuartzClass::MemoryAllocator)),
             CLSID_IMAGING_FACTORY1 | CLSID_IMAGING_FACTORY2 => Some(Class::ImagingFactory),
             _ => None,
         }
@@ -100,26 +129,17 @@ impl Class {
     /// サーバの DLL を載せる動作。
     ///
     /// # 契約
-    /// - 後: WbemLocator は [`Deed::WmiLocator`]、MMDeviceEnumerator は [`Deed::SoundEnumerator`]、DirectSound と DirectSound8 は [`Deed::SoundClass`]、フィルタグラフは [`Deed::GraphClass`]、WIC の工場は [`Deed::ImagingClass`] @test(sake::guests wicmods::the_default_host_matches_windows) @test(sake::guests commods::the_default_host_matches_windows) @test(sake::guests wmimods::the_default_host_matches_windows)
+    /// - 後: WbemLocator は [`Deed::WmiLocator`]、MMDeviceEnumerator は [`Deed::SoundEnumerator`]、DirectSound と DirectSound8 は [`Deed::SoundClass`]、フィルタグラフは [`Deed::GraphClass`]、標本の入れ物は [`Deed::Unmeasured`]、WIC の工場は [`Deed::ImagingClass`] @test(sake::guests wicmods::the_default_host_matches_windows) @test(sake::guests commods::the_default_host_matches_windows) @test(sake::guests wmimods::the_default_host_matches_windows)
     #[flux_rs::spec(fn(Self) -> Deed)]
     const fn deed(self) -> Deed {
         match self {
             Class::DirectSound | Class::DirectSound8 => Deed::SoundClass,
-            Class::FilterGraph => Deed::GraphClass,
+            Class::Quartz(QuartzClass::FilterGraph) => Deed::GraphClass,
+            // 標本の入れ物だけを作ったときに読み込まれる DLL は測っていない。
+            Class::Quartz(QuartzClass::MemoryAllocator) => Deed::Unmeasured,
             Class::ImagingFactory => Deed::ImagingClass,
             Class::WbemLocator => Deed::WmiLocator,
             Class::MMDeviceEnumerator => Deed::SoundEnumerator,
-        }
-    }
-
-    /// 作り手を呼んだ後の最後のエラー。
-    ///
-    /// # 契約
-    /// - 後: フィルタグラフは 0。他は、クラスを探す途中の名残の ERROR_SXS_KEY_NOT_FOUND @test(sake::guests comdsound::the_default_host_matches_windows) @test(sake::guests comgraph::the_default_host_matches_windows) @test(sake::guests wicfactory::the_default_host_matches_windows) @kani(ole32_class_rules)
-    const fn error_after(self) -> WinError {
-        match self {
-            Class::DirectSound | Class::DirectSound8 | Class::WbemLocator | Class::MMDeviceEnumerator | Class::ImagingFactory => WinError::SXS_KEY_NOT_FOUND,
-            Class::FilterGraph => WinError::SUCCESS,
         }
     }
 
@@ -130,7 +150,7 @@ impl Class {
     const fn aggregation(self) -> Aggregation {
         match self {
             Class::DirectSound | Class::DirectSound8 => Aggregation::Refused,
-            Class::FilterGraph | Class::WbemLocator | Class::MMDeviceEnumerator => Aggregation::Unmeasured,
+            Class::Quartz(_) | Class::WbemLocator | Class::MMDeviceEnumerator => Aggregation::Unmeasured,
             Class::ImagingFactory => Aggregation::Ignored,
         }
     }
@@ -247,9 +267,22 @@ pub(super) fn read_guid(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, addr: u
     }
 }
 
+/// クラス `class` のサーバを使ったことを覚える (一緒に読み込まれた DLL)。
+///
+/// # 契約
+/// - 後: クラスを探したことと、`class` のサーバの DLL を載せる動作 ([`Class::deed`]) をしたことになる @test(sake::guests commods::the_default_host_matches_windows)
+/// - 変える: ctx
+///
+/// 篩型で絞らない: どのクラスでも (印を立てるだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, Class))]
+fn served(ctx: &mut Ctx<'_, '_, Ole32>, class: Class) {
+    ctx.parts().1.deeds.mark(Deed::ClassSearch);
+    ctx.parts().1.deeds.mark(class.deed());
+}
+
 /// # 契約
 /// - 拒む: 測っていない引数の組合せ、読めない GUID、sake が作り手を持たないクラス、書けない出力先なら `End`
-/// - 後: 作る前に決まる拒みはその答えで、出力先があれば NULL を書く。他はクラスの作り手がオブジェクトを作り、IID を答えなければ E_NOINTERFACE と NULL、答えれば S_OK とそのポインタ @test(sake::guests comdsound::the_default_host_matches_windows)
+/// - 後: 作る前に決まる拒みはその答えで、出力先があれば NULL を書く。他はクラスの作り手 (quartz.dll のクラスはゲストの中で動くその関数) がオブジェクトを作り、IID を答えなければ E_NOINTERFACE と NULL、答えれば S_OK とそのポインタ @test(sake::guests comdsound::the_default_host_matches_windows) @test(sake::guests comgraph::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — オブジェクトを作った後で書けずに止まる
 ///
@@ -284,12 +317,17 @@ fn co_create_instance(ctx: &mut Ctx<'_, '_, Ole32>, (clsid, outer, context, iid,
                         Class::DirectSound8 => super::needs::make_sound_device(ctx, true, wanted)?,
                         Class::WbemLocator => super::wmi::activate(ctx, API, wanted)?,
                         Class::MMDeviceEnumerator => super::needs::find_sound_endpoints(ctx, API, wanted)?,
-                        Class::FilterGraph => super::needs::make_filter_graph(ctx, API, wanted)?,
+                        // 答えも出力先も最後のエラーも、quartz.dll が書く。
+                        Class::Quartz(quartz) => {
+                            let target = super::needs::quartz_export(ctx, "CreateObject")?;
+                            served(ctx, class);
+                            let args = [quartz.kind(), iid, out].map(Arg::Value).to_vec();
+                            return Ok(Reply::Call(Callback { target, args, then: Then::Result }));
+                        }
                         Class::ImagingFactory => super::needs::make_imaging_factory(ctx, API, wanted)?,
                     };
-                    ctx.parts().1.deeds.mark(Deed::ClassSearch);
-                    ctx.parts().1.deeds.mark(class.deed());
-                    (made.map_or(E_NOINTERFACE, |_| S_OK), made.unwrap_or(0), Some(class.error_after()))
+                    served(ctx, class);
+                    (made.map_or(E_NOINTERFACE, |_| S_OK), made.unwrap_or(0), Some(WinError::SXS_KEY_NOT_FOUND))
                 }
             }
         }

@@ -11,6 +11,7 @@
 //! 引数の組の長さ ([`Args::COUNT`]) から決まる。表に置けるのはこの形の関数だけ ([`Handle`])。
 //! `Windows` 全体を取る処理の関数は書けない。
 
+use crate::win::args::TypedArg;
 use core::marker::PhantomData;
 
 use kome::ThreadId;
@@ -735,3 +736,20 @@ pub(crate) const fn args_of<M, H: Handle<M>>(_: &H) -> u8 {
 pub(crate) fn dispatch<M, H: Handle<M>>(handler: H, win: &mut Windows, env: &mut Env<'_>, call: &Call<'_>) -> Result<Reply, End> {
     handler.handle(win, env, call)
 }
+
+/// 引数が全て型つきの組。
+pub(crate) trait TypedArgs: Args {}
+
+impl<A: TypedArg + FromArg> TypedArgs for (A,) {}
+impl<A: TypedArg + FromArg, B: TypedArg + FromArg> TypedArgs for (A, B) {}
+impl<A: TypedArg + FromArg, B: TypedArg + FromArg, C: TypedArg + FromArg> TypedArgs for (A, B, C) {}
+
+/// `api!(.., typed f)` の行で、`f` の引数が全て型つきだとコンパイルで確かめる。
+///
+/// # 契約
+/// - 拒む: 生の整数の引数がある処理の関数 (コンパイルの誤り)
+/// - 後: 何もしない
+///
+/// 篩型で絞らない: 値を見ない
+#[flux_rs::spec(fn<D, A, F>(&F))]
+pub(crate) const fn typed_args<D: DllState, A: TypedArgs, F: Fn(&mut Ctx<'_, '_, D>, A) -> Result<Reply, End>>(_: &F) {}

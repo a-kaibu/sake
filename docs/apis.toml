@@ -27411,7 +27411,7 @@ verified = ["ovlstatic.golden: proc", "dialog.golden: settext, gettext, gettext.
 module = "sake"
 name = "CrtUnsupported"
 contract = "sake の C のランタイム (guest/crt/) だけが呼ぶ。渡された関数と使い方の組が crates/sake/src/win/crt/mod.rs の CASES にあれば、その組で実行を止める (End::Unsupported)。無い組は sake の誤りとして止める。"
-unsupported = ["CrtCase::UnmeasuredOverlappedStatus", "CrtCase::KindOutsideTable", "CrtCase::LeaveByNonOwner", "CrtCase::WildcardExpansion", "CrtCase::OpenModeCoding", "CrtCase::ConsoleStdHandleSwap", "CrtCase::LongjmpAcrossSeh", "CrtCase::JmpBufWithUnwind", "CrtCase::NonCLocale", "CrtCase::LocaleObject", "CrtCase::LockOutOfRange", "CrtCase::UnmeasuredRuntimeError", "CrtCase::RuntimeErrorBoxNotConsole", "CrtCase::TimeBefore1970", "CrtCase::TimeAfter2038", "CrtCase::MbCpOemOrLocale", "CrtCase::TzVariable", "CrtCase::DaylightSavingZone", "CrtCase::TimeNearEpochOr2038End", "CrtCase::ArgAbove2Pow63", "CrtCase::NonRegularFile", "CrtCase::ExceptionSpecification", "CrtCase::UnwaitableRegistration", "CrtCase::PoolActivationContext", "CrtCase::PoolWaitReserved", "CrtCase::PoolWaitExhausted", "CrtCase::PoolWithoutThreads", "CrtCase::PoolGroupNotEmpty"]
+unsupported = ["CrtCase::UnmeasuredOverlappedStatus", "CrtCase::KindOutsideTable", "CrtCase::LeaveByNonOwner", "CrtCase::WildcardExpansion", "CrtCase::OpenModeCoding", "CrtCase::ConsoleStdHandleSwap", "CrtCase::LongjmpAcrossSeh", "CrtCase::JmpBufWithUnwind", "CrtCase::NonCLocale", "CrtCase::LocaleObject", "CrtCase::LockOutOfRange", "CrtCase::UnmeasuredRuntimeError", "CrtCase::RuntimeErrorBoxNotConsole", "CrtCase::TimeBefore1970", "CrtCase::TimeAfter2038", "CrtCase::MbCpOemOrLocale", "CrtCase::TzVariable", "CrtCase::DaylightSavingZone", "CrtCase::TimeNearEpochOr2038End", "CrtCase::ArgAbove2Pow63", "CrtCase::NonRegularFile", "CrtCase::ExceptionSpecification", "CrtCase::UnwaitableRegistration", "CrtCase::PoolActivationContext", "CrtCase::PoolWaitReserved", "CrtCase::PoolWaitExhausted", "CrtCase::PoolWithoutThreads", "CrtCase::PoolGroupNotEmpty", "CrtCase::FilterPartUse", "CrtCase::UnmeasuredMovieAudio", "CrtCase::UnmeasuredMethodOrUse", "CrtCase::AddWhileRunning", "CrtCase::AddToMusicGraph", "CrtCase::UnmeasuredGraphInterface", "CrtCase::NullInterfaceOut", "CrtCase::UnmeasuredMethod", "CrtCase::TooLongSingle", "CrtCase::SourceTooLongOrPartial", "CrtCase::SourceNotMpeg1System", "CrtCase::OtherPixelFormat", "CrtCase::NoAllocatorAgreed", "CrtCase::SecondRender", "CrtCase::NoPictureRenderer", "CrtCase::NoSoundDevice", "CrtCase::RenderFileWithFilters", "CrtCase::ReplayAfterStop", "CrtCase::OtherNotice", "CrtCase::SetSampleProperties", "CrtCase::OpenEndedMediaTime", "CrtCase::OtherRate", "CrtCase::SeekPastStart", "CrtCase::SplitterPinUse", "CrtCase::UnmeasuredPinInterface", "CrtCase::DecoderPinUse", "CrtCase::UnmeasuredClockInterface"]
 verified = ["crtstart.golden: (Windows 実機では OS の msvcrt.dll を使い、この関数は呼ばれない。組の一致は lint crt-ledger が確かめる)"]
 
 [[api]]
@@ -27427,6 +27427,97 @@ name = "FlatProc"
 contract = "コモンコントロール版 5.82 の InitializeFlatSB がウィンドウに差し替える手続き。どのメッセージも元の手続きへ同じ引数で渡して、その答えを返す。FlatSB_SetScrollProp か FlatSB_SetScrollInfo の後の WM_NCCALCSIZE (wParam 1) は、渡した後で、新しいウィンドウの長方形を wParam 0 でもう一度渡し、戻った長方形を NCCALCSIZE_PARAMS の一つ目に書く。WM_NCDESTROY で差し替えの記録を捨てる。"
 unsupported = ["Comctl32Case::FlatMessage"]
 verified = ["flatform.golden: main.size, main.move, main.bars.sized"]
+
+[[api]]
+module = "sake"
+name = "MpegBitRate"
+contract = "sake の quartz.dll (guest/crt/quartz/) だけが呼ぶ。一枚のバイト数と一枚の時間 (100 ナノ秒) から、映像の形の一秒のビット数を返す。"
+unsupported = []
+verified = ["dsmovie.ja-golden: (型の全ての行)"]
+
+[[api]]
+module = "sake"
+name = "MpegClose"
+contract = "sake の quartz.dll (guest/crt/quartz/) だけが呼ぶ。番号の動画を捨てる。値を返さない。"
+unsupported = []
+verified = ["dsmovie.ja-golden: (全ての行)", "dstimes.ja-golden: (全ての行)"]
+
+[[api]]
+module = "sake"
+name = "MpegDecode"
+contract = "sake の quartz.dll (guest/crt/quartz/) だけが呼ぶ。次の絵を復号して見せる時刻を書き、1 を返す。続きのデータが要れば 0、終わりなら 2、絵を残したままの終わりなら 3 で、何も書かない。書けない番地は access violation。"
+unsupported = ["QuartzCase::BrokenMovie", "QuartzCase::AbsentStream", "QuartzCase::MovieShape", "QuartzCase::UntimedMovie"]
+verified = ["dsmovie.ja-golden: (全ての行)", "dstimes.ja-golden: (全ての行)"]
+
+[[api]]
+module = "sake"
+name = "MpegDraw"
+contract = "sake の quartz.dll (guest/crt/quartz/) だけが呼ぶ。最後に復号した絵の画素を、RGB24・RGB32 は下の行から 4 バイトの境に、YUY2 は上の行から書く。書けない番地は access violation。"
+unsupported = []
+verified = ["dsmovie.ja-golden: (全ての行)", "dstimes.ja-golden: (全ての行)"]
+
+[[api]]
+module = "sake"
+name = "MpegEnd"
+contract = "sake の quartz.dll (guest/crt/quartz/) だけが呼ぶ。データを全て渡し終えたことにする。残りの復号は終わりになる。"
+unsupported = ["QuartzCase::BrokenMovie", "QuartzCase::AbsentStream", "QuartzCase::MovieShape", "QuartzCase::UntimedMovie"]
+verified = ["dsmovie.ja-golden: (全ての行)", "dstimes.ja-golden: (全ての行)"]
+
+[[api]]
+module = "sake"
+name = "MpegFacts"
+contract = "sake の quartz.dll (guest/crt/quartz/) だけが呼ぶ。ストリームの頭から分かった映像と音の形・長さ・初めの時刻を、guest/crt/quartz/movie.h の FACTS の形で書く。書けない番地は access violation。"
+unsupported = ["QuartzCase::BrokenMovie", "QuartzCase::AbsentStream", "QuartzCase::MovieShape", "QuartzCase::UntimedMovie"]
+verified = ["dsmovie.ja-golden: (全ての行)", "dstimes.ja-golden: (全ての行)"]
+
+[[api]]
+module = "sake"
+name = "MpegFeed"
+contract = "sake の quartz.dll (guest/crt/quartz/) だけが呼ぶ。ストリームの続きを渡す。読めない番地は access violation。"
+unsupported = ["QuartzCase::BrokenMovie", "QuartzCase::AbsentStream", "QuartzCase::MovieShape", "QuartzCase::UntimedMovie"]
+verified = ["dsmovie.ja-golden: (全ての行)", "dstimes.ja-golden: (全ての行)"]
+
+[[api]]
+module = "sake"
+name = "MpegFull"
+contract = "sake の quartz.dll (guest/crt/quartz/) だけが呼ぶ。映像と音の溜まりがどちらも足りていれば 1、続きを読むべきなら 0。"
+unsupported = []
+verified = ["dstimes.ja-golden: (reading の全ての行)"]
+
+[[api]]
+module = "sake"
+name = "MpegOpen"
+contract = "sake の quartz.dll (guest/crt/quartz/) だけが呼ぶ。新しい動画の番号 (0 でない) を返す。"
+unsupported = []
+verified = ["dsmovie.ja-golden: (全ての行)", "dstimes.ja-golden: (全ての行)"]
+
+[[api]]
+module = "sake"
+name = "MpegRewind"
+contract = "sake の quartz.dll (guest/crt/quartz/) だけが呼ぶ。動画を流れの初めへ戻す。頭と長さの分かったことは残る。"
+unsupported = []
+verified = ["dsmovie.ja-golden: (全ての行)", "dstimes.ja-golden: (全ての行)"]
+
+[[api]]
+module = "sake"
+name = "MpegSound"
+contract = "sake の quartz.dll (guest/crt/quartz/) だけが呼ぶ。次の PCM を多くて頼んだバイト数だけ書き、書いたバイト数を書いて 1 を返す。続きのデータが要れば 0、終わりなら 2。書けない番地は access violation。"
+unsupported = ["QuartzCase::BrokenMovie", "QuartzCase::AbsentStream", "QuartzCase::MovieShape", "QuartzCase::UntimedMovie"]
+verified = ["dsmovie.ja-golden: (全ての行)", "dstimes.ja-golden: (全ての行)"]
+
+[[api]]
+module = "sake"
+name = "MpegTail"
+contract = "sake の quartz.dll (guest/crt/quartz/) だけが呼ぶ。ファイルの終わりの塊を渡し、その中の最後の時刻から長さを決める。読めない番地は access violation。"
+unsupported = ["QuartzCase::BrokenMovie", "QuartzCase::AbsentStream", "QuartzCase::MovieShape", "QuartzCase::UntimedMovie"]
+verified = ["dstimes.ja-golden: (size・before の全ての行)"]
+
+[[api]]
+module = "sake"
+name = "MusicGraph"
+contract = "sake の quartz.dll (guest/crt/quartz/) だけが呼ぶ。MIDI のファイルを開くときに、互換層の音楽だけのフィルタグラフを参照 1 で作り、IGraphBuilder のポインタを返す。"
+unsupported = []
+verified = ["graphmidi.golden: (全ての行)", "comgraph.golden: (全ての行)"]
 
 [[api]]
 module = "sake"
@@ -29620,6 +29711,7 @@ verified = [
     "inputscan.golden: scan, turned, posted, raw, edge, unread",
     "rawinput.golden: queue.posted, queue.posted.again, queue.other, queue.bad, queue.empty",
     "rawmsg.golden: mouse.move",
+    "sendwait.golden: status.empty, status.left, post.status, old.status, drained.status",
 ]
 
 [[api]]
@@ -30296,6 +30388,7 @@ verified = [
     "queuestat.golden: bit, part.wait, mixed.first, mixed.second, paint.new, paint.peeked",
     "inputscan.golden: scan, turned, asked, mask",
     "msgwaitall.golden: now.none.quiet, now.none.post, now.none.again, block.signal, block.signal.again, block.post, block.signal.post, block.post.signal, block.timer, thread.exit, thread.over, late.input, late.signal, late.signal.kept, taken.wait, taken.left, two.one, two.one.kept, two.both, two.both.left, sent.all, sent.any, any.quiet, any.post, any.peeked, any.signal, any.timer, stale, stale.any, stale.any.again, stale.object, stale.object.after, stale.object.again, stale.post, stale.post.after, stale.post.again, stale.key, stale.key.again, stale.message, stale.message.peek, stale.message.after, stale.get, stale.get.after, stale.ready, stale.ready.after, stale.ready.again",
+    "sendwait.golden: (種類 40 と 48 の全ての行)",
 ]
 
 [[api]]
@@ -30359,7 +30452,7 @@ module = "user32"
 name = "PostThreadMessageA"
 contract = "このプロセスのスレッドの列へ、hwnd が NULL のメッセージを投函して TRUE。スレッドが無いか、まだ列を持たなければ ERROR_INVALID_THREAD_ID で FALSE。番号の範囲の外は ERROR_INVALID_PARAMETER、番地を持つメッセージは ERROR_MESSAGE_SYNC_ONLY で FALSE。捨てる番号は ERROR_INVALID_WINDOW_HANDLE で TRUE。"
 unsupported = ["User32Case::PostedHandleMessage", "User32Case::PostedPointer", "User32Case::PostedWideText"]
-verified = ["msgstate.golden: thread.self, thread.taken, thread.none, thread.zero, thread.high", "queuestat.golden: thread.without, thread.with, thread.got, thread.ended, thread.none_high, thread.pointer, thread.listbox, thread.char"]
+verified = ["msgstate.golden: thread.self, thread.taken, thread.none, thread.zero, thread.high", "queuestat.golden: thread.without, thread.with, thread.got, thread.ended, thread.none_high, thread.pointer, thread.listbox, thread.char", "sendwait.golden: post, old.found, none.zero, none.odd"]
 
 [[api]]
 module = "user32"

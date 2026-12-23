@@ -1,4 +1,4 @@
-//! sake の kernelbase.dll (guest/crt/kernelbase.c、ゲストの中で動くユーザーモードの関数) だけが呼ぶ口と、sake が作るシステムのコントロールの手続きの入口。
+//! sake の kernelbase.dll (guest/crt/kernelbase.c、ゲストの中で動くユーザーモードの関数) と quartz.dll (guest/crt/quartz.c) だけが呼ぶ口と、sake が作るシステムのコントロールの手続きの入口。
 //! 処理はそれぞれの DLL の状態 (クリティカルセクションの合図・TLS の追加の欄・メッセージの列・システムのコントロール) を使うので、
 //! kernel32・user32 の側にある。
 
@@ -8,15 +8,16 @@ use crate::win::kernel32::park::{park_enter, park_matching, park_wait, park_wake
 use crate::win::kernel32::seh::unwind::{raise_status, report_failure};
 use crate::win::kernel32::slots::tls_expand;
 use crate::win::kernel32::sync::{section_wait, section_wake};
+use crate::win::quartz::movie::{mpeg_bit_rate, mpeg_close, mpeg_decode, mpeg_draw, mpeg_end, mpeg_facts, mpeg_feed, mpeg_full, mpeg_open, mpeg_rewind, mpeg_sound, mpeg_tail, music_graph};
 use crate::win::kernel32::wait::wait_refusal;
 use crate::win::user32::control::control_proc;
 use crate::win::user32::derived::combo::combo_proc;
 use crate::win::user32::derived::tab::tab_proc;
 use crate::win::user32::msg::peek_message;
 
-/// kernelbase.dll だけが呼ぶ関数と、システムのコントロール (Static・Button など) のウィンドウの手続きの入口 (ControlProc、引き継いだクラスの
+/// kernelbase.dll と quartz.dll だけが呼ぶ関数と、システムのコントロール (Static・Button など) のウィンドウの手続きの入口 (ControlProc、引き継いだクラスの
 /// ウィンドウも受ける ComboBoxProc・TabProc と、一行の Edit の手続きを GetWindowLongA で読んだときの EditProcA)、comctl32 の平らなスクロールバーがウィンドウの手続きに差し替える入口 (FlatProc)。
-pub static APIS: [Api; 16] = [
+pub static APIS: [Api; 29] = [
     api!(Sake, "SectionWait", section_wait),
     api!(Sake, "SectionWake", section_wake),
     api!(Sake, "ParkEnter", park_enter),
@@ -33,4 +34,17 @@ pub static APIS: [Api; 16] = [
     api!(Sake, "FlatProc", flat_proc, crate::win::api::FirstUse::UNMEASURED),
     api!(Sake, "TabProc", tab_proc, crate::win::api::FirstUse::BOTH),
     api!(Sake, "EditProcA", control_proc, crate::win::api::FirstUse::UNMEASURED),
+    api!(Sake, "MusicGraph", music_graph),
+    api!(Sake, "MpegOpen", mpeg_open),
+    api!(Sake, "MpegClose", mpeg_close),
+    api!(Sake, "MpegFeed", mpeg_feed),
+    api!(Sake, "MpegEnd", mpeg_end),
+    api!(Sake, "MpegTail", mpeg_tail),
+    api!(Sake, "MpegRewind", mpeg_rewind),
+    api!(Sake, "MpegFacts", mpeg_facts),
+    api!(Sake, "MpegFull", mpeg_full),
+    api!(Sake, "MpegDecode", mpeg_decode),
+    api!(Sake, "MpegBitRate", mpeg_bit_rate),
+    api!(Sake, "MpegDraw", mpeg_draw),
+    api!(Sake, "MpegSound", mpeg_sound),
 ];
