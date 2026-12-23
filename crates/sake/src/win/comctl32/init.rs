@@ -21,7 +21,7 @@ use crate::win::version::dllversion::{self, DllVersion};
 pub static APIS: [Api; 3] = [
     api!(Comctl32, "DllGetVersion", dll_get_version),
     api!(Comctl32, "InitCommonControls", init_common_controls),
-    api!(Comctl32, "InitCommonControlsEx", init_common_controls_ex),
+    api!(Comctl32, "InitCommonControlsEx", init_common_controls_ex, loads Unmeasured),
 ];
 
 /// comctl32.dll の版 (808 の Windows 11 の、5.82 の方)。

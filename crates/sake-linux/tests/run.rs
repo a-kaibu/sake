@@ -1,8 +1,9 @@
 //! 本物の Linux と比べる代わりに、決まった答えで確かめる試験 (どの機械でも走る)。
 
-use sake::host::StorageError;
+use sake::host::{StorageError, WallClock};
 use sake::run::Reference;
 use sake_host_fake::{Behavior, FakeHost};
+use sake_linux::disk::home;
 use sake_process::abort::Abort;
 use sake_linux::end::{Case, End, Signal, Unsupported};
 use sake_linux::input::{Arrival, Input, Span, Whole};
@@ -12,11 +13,12 @@ use sake_linux::stack::{Contents, Identity};
 use sake_testkit::linux;
 
 /// 既定のホストの上で、引数の無い `exe` を実行した結果と標準出力。
+#[cfg(test)]
 fn start(exe: &[u8], input: &mut impl Input, options: Options) -> (Outcome, Vec<u8>) {
     let mut host = FakeHost::new(Behavior::default());
     let identity = Identity { user: 1000, group: 1000, process: 2, parent: 1 };
     let contents = Contents { path: c"guest", arguments: &[c"guest"], environment: &[], identity };
-    let outcome = run(&mut host, input, I386::new(&mut Reference), exe, contents, options);
+    let outcome = run(&mut host, input, &mut home(identity, WallClock::FIXED).unwrap(), I386::new(&mut Reference), exe, contents, options);
     (outcome, host.stdout().to_vec())
 }
 
@@ -164,11 +166,11 @@ fn only_touched_pages_take_room() {
 
 #[test]
 fn unknown_calls_stop_with_their_number() {
-    // mov eax, 5; int 0x80 (open)
-    let code = [0xB8, 5, 0, 0, 0, 0xCD, 0x80];
+    // mov eax, 2; int 0x80 (fork)
+    let code = [0xB8, 2, 0, 0, 0, 0xCD, 0x80];
     let exe = image(&code);
     let (outcome, _) = start(&exe, &mut Whole(&[]), Options::default());
-    assert_eq!(outcome.end, End::Unsupported(Unsupported::Call(5)));
+    assert_eq!(outcome.end, End::Unsupported(Unsupported::Call(2)));
     assert_eq!(outcome.steps, 2);
 }
 

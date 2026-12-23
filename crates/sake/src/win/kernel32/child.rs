@@ -403,19 +403,21 @@ fn get_exit_code_process(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, code_out): (u
     let child = match ctx.core().handles.get(Handle(handle)) {
         Some(Object::ChildProcess(child)) => child,
         Some(Object::Process(_)) => return Err(unsupported(API, Kernel32Case::OwnProcessExitCode)),
-        Some(Object::Key(_)) => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),
+        Some(Object::Key(..) | Object::Desktop | Object::Station) => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),
         Some(
-            Object::ConsoleInput
+            Object::Null
+            | Object::Pipe(_)
             | Object::ConsoleOutput(_)
             | Object::File(_)
             | Object::Event(_)
             | Object::Thread(_)
             | Object::Mutex(_)
-            | Object::Change(_)
+            | Object::Change(_) | Object::Port(_)
             | Object::Semaphore(_)
             | Object::Timer(_)
             | Object::ChildThread(_)
             | Object::Token(_)
+            | Object::Socket(_)
             | Object::Section(..)
             | Object::Snapshot(_),
         )

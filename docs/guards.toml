@@ -31,7 +31,7 @@ tests = [
 functions = [
     "crates/sake/src/win/kernel32/folders.rs set_current_directory_a",
     "crates/sake/src/win/kernel32/path.rs resolve",
-    "crates/sake/src/win/kernel32/path.rs full_name",
+    "crates/sake/src/win/kernel32/fullpath.rs full_name",
 ]
 
 [[guard]]
@@ -71,7 +71,7 @@ tests = [
 ]
 functions = [
     "crates/sake/src/win/user32/menu/mod.rs Menus::unmeasured",
-    "crates/sake/src/win/user32/menu/state.rs set_menu_item_info_a",
+    "crates/sake/src/win/user32/menu/info.rs set_menu_item_info_a",
     "crates/sake/src/win/user32/menu/set.rs set_menu",
     "crates/sake/src/win/user32/menu/set.rs draw_menu_bar",
 ]
@@ -116,8 +116,8 @@ tests = [
     "sake::guests oncepopup::the_default_host_matches_windows",
 ]
 functions = [
-    "crates/sake/src/win/user32/frame.rs MetricsOnce::first",
-    "crates/sake/src/win/user32/frame.rs metric_preparation",
+    "crates/sake/src/win/user32/frame/once.rs MetricsOnce::first",
+    "crates/sake/src/win/user32/frame/once.rs metric_preparation",
 ]
 
 [[guard]]
@@ -165,11 +165,12 @@ functions = [
 
 [[guard]]
 replaces = "accel-translate"
-keeps = "TranslateAcceleratorA は MSG のウィンドウでなく渡したウィンドウへ送り (ゲストは受けたウィンドウを書く)、キーのメッセージでなければ 0 を返し、Shift などの修飾のキーを押していれば止まり、WM_UNINITMENUPOPUP の lParam は 0。表を先に引く壊し方は振る舞いを変えない (同じ値の読み出し)"
+keeps = "TranslateAcceleratorA は MSG のウィンドウでなく渡したウィンドウへ送り (ゲストは受けたウィンドウを書く)、キーのメッセージでなければ 0 を返し、Shift などの修飾のキーは行の印と一つずつ等しいときだけ合い、WM_UNINITMENUPOPUP の lParam は 0。表を先に引く壊し方は振る舞いを変えない (同じ値の読み出し)"
 tests = [
+    "sake::guests accelkeys::the_default_host_matches_windows",
     "sake::guests translateaccel::any_working_host_matches_windows",
     "sake::guests translateaccel::the_default_host_matches_windows",
-    "sake::translateaccel translateaccel::unmeasured_cases_stop",
+    "sake::translateaccel translateaccel::a_key_held_by_input_is_a_modifier",
 ]
 functions = [
     "crates/sake/src/win/user32/accel.rs translate_accelerator_a",
@@ -177,7 +178,7 @@ functions = [
 
 [[guard]]
 replaces = "menu-grayed"
-keeps = "灰色の項目は WM_COMMAND を送らず (Windows 実機)、測っていない GetMenuState と灰色の最上段の項目を持つメニューの行を並べることは止まる。描くのは必ず並べた後なので、描くときの拒みを外す壊し方は振る舞いを変えない"
+keeps = "灰色の項目は WM_COMMAND を送らず (Windows 実機)、測っていない GetMenuState と、灰色だが選べない印の無い最上段の項目を描くことは止まる"
 tests = [
     "sake::guests translateaccel::the_default_host_matches_windows",
     "sake::translateaccel translateaccel::unmeasured_cases_stop",
@@ -195,7 +196,7 @@ tests = [
     "sake::guests mcistring::the_default_host_matches_windows",
 ]
 functions = [
-    "crates/sake/src/win/winmm/mci.rs mci_send_string_a",
+    "crates/sake/src/win/winmm/mcistring.rs unopened",
 ]
 
 [[guard]]
@@ -206,8 +207,8 @@ tests = [
     "sake::guests accel::the_default_host_matches_windows",
 ]
 functions = [
-    "crates/sake/src/win/user32/accel.rs load_accelerators_a",
-    "crates/sake/src/win/user32/accel.rs copy_accelerator_table_a",
+    "crates/sake/src/win/user32/accel/table.rs load_accelerators_a",
+    "crates/sake/src/win/user32/accel/table.rs copy_accelerator_table_a",
 ]
 
 [[guard]]
@@ -222,7 +223,7 @@ tests = [
 functions = [
     "crates/sake/src/win/user32/input/capture.rs set_capture",
     "crates/sake/src/win/user32/input/capture.rs release_capture",
-    "crates/sake/src/win/user32/input/mod.rs leave",
+    "crates/sake/src/win/user32/input/track.rs leave",
 ]
 
 [[guard]]
@@ -302,7 +303,7 @@ tests = [
     "sake::guests insertmenu::the_default_host_matches_windows",
 ]
 functions = [
-    "crates/sake/src/win/user32/menu/insert.rs get_menu_string_a",
+    "crates/sake/src/win/user32/menu/names.rs get_menu_string_a",
 ]
 
 [[guard]]
@@ -356,7 +357,7 @@ tests = [
     "sake::onceadjust onceadjust::only_measured_user32_calls_may_come_before_the_first_preparation",
 ]
 functions = [
-    "crates/sake/src/win/user32/frame.rs MetricsOnce::saw",
+    "crates/sake/src/win/user32/frame/once.rs MetricsOnce::saw",
 ]
 
 [[guard]]
@@ -558,7 +559,7 @@ tests = [
 ]
 functions = [
     "crates/sake/src/win/advapi32/registry.rs reg_open_key_ex_a",
-    "crates/sake/src/win/advapi32/registry.rs reg_query_value_ex_a",
+    "crates/sake/src/win/advapi32/registry/values.rs reg_query_value_ex_a",
 ]
 
 [[guard]]
@@ -1004,8 +1005,8 @@ tests = [
     "sake::insertmenu inserting_into_the_menu_bar_itself_succeeds",
 ]
 functions = [
-    "crates/sake/src/win/user32/menu/insert.rs insert_menu_item_a",
-    "crates/sake/src/win/user32/menu/insert.rs is_bar",
+    "crates/sake/src/win/user32/menu/info.rs insert_menu_item_a",
+    "crates/sake/src/win/user32/menu/mod.rs is_bar",
 ]
 
 [[guard]]
@@ -1151,7 +1152,7 @@ tests = [
     "sake::guests widefiles::the_default_host_matches_windows",
 ]
 functions = [
-    "crates/sake/src/win/kernel32/folders.rs file_attributes",
+    "crates/sake/src/win/kernel32/look.rs file_attributes",
 ]
 
 [[guard]]

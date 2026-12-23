@@ -10,9 +10,8 @@ use crate::{Repo, Report};
 const GUEST_DIR: &str = "guest/";
 /// 入口。
 const ENTRY: &str = "void entry(void) {";
-/// 入口から戻ることを問うゲストの入口と、その中身の関数。
-const NAKED: &str = "__declspec(naked) void entry(void) {";
-const NAKED_BODY: &str = "DWORD body(void) {";
+/// 機械語で書いた入口 (naked) が中身の関数を呼ぶか、そこへ移る命令。32 ビットの C の名前には `_` が付く。
+const TO_BODY: [&str; 2] = ["call _", "jmp "];
 /// 戻る入口をコンパイルエラーにする宣言 (-Werror=invalid-noreturn)。戻ると、DLL の作ったスレッドが残る間、実機の
 /// プロセスが終わらない (guest/entryret.golden)。
 const WIN_H: &str = "guest/win.h";
@@ -22,13 +21,22 @@ const STDOUT: &str = "out = GetStdHandle(STD_OUTPUT_HANDLE);";
 /// 書く関数 (out.h)。
 const WRITES: [&str; 3] = ["put(", "line(", "put_hex("];
 
+/// `entry` にある入口が naked なら、機械語が呼ぶか移る先の関数の位置。
+fn body_of_naked(text: &str, entry: usize) -> Option<usize> {
+    let (before, after) = text.split_at_checked(entry)?;
+    before.lines().next_back().filter(|line| line.contains("naked"))?;
+    let name = after.split_once("\n}")?.0.lines().find_map(|line| TO_BODY.iter().find_map(|to| line.split_once(to)))?.1;
+    text.find(&format!(" {}(void) {{", name.split(|letter: char| !letter.is_ascii_alphanumeric()).next()?))
+}
+
 /// 入口は戻れない型で、書く前に標準出力のハンドルを取る。
 pub fn entries(repo: &Repo, report: &mut Report) {
     if !repo.text(WIN_H).contains(NEVER_RETURNS) {
         report.add(WIN_H, 1, "入口を戻れない型 (noreturn) で宣言していない (入口から戻るゲストは実機で終わらないことがある)");
     }
     for (path, text) in repo.under(GUEST_DIR, ".c") {
-        let Some(start) = text.find(if text.contains(NAKED) { NAKED_BODY } else { ENTRY }) else { continue };
+        let Some(entry) = text.find(ENTRY) else { continue };
+        let start = body_of_naked(text, entry).unwrap_or(entry);
         let body = text.get(start..).unwrap_or("");
         let first_write = WRITES.iter().filter_map(|write| body.find(write)).min();
         let line = text.get(..start).map_or(0, |before| before.lines().count()).saturating_add(1);
@@ -127,6 +135,11 @@ pub(crate) fn missing_stdout_naked(repo: &mut Repo) {
     repo.edit("guest/entryret.c", |text| text.replace(&format!("    {STDOUT}\n"), ""));
 }
 
+/// 自己試験: 機械語の入口から移る先が標準出力のハンドルを取らない。
+pub(crate) fn missing_stdout_jump(repo: &mut Repo) {
+    repo.edit("guest/x64call.c", |text| text.replace(&format!("    {STDOUT}\n"), ""));
+}
+
 /// 自己試験: 入口の宣言から noreturn を外す。
 pub(crate) fn returning_entry(repo: &mut Repo) {
     repo.edit(WIN_H, |text| text.replace(NEVER_RETURNS, "void entry(void);\n"));
@@ -176,7 +189,7 @@ pub fn seh(repo: &Repo, report: &mut Report) {
 }
 
 /// SEH の登録はスタックに置く: Windows はスタックの範囲の外の登録を壊れた連なりとして、ハンドラを呼ばずにプロセスを終わらせる
-/// (guest/dwrite.h の最初の版は静的な登録で、例外を捕まえられなかった)。
+/// (guest/guard.h の元の dwrite.h の最初の版は静的な登録で、例外を捕まえられなかった)。
 fn stack_registrations(repo: &Repo, report: &mut Report) {
     for suffix in [".c", ".h"] {
         for (path, text) in repo.under(GUEST_DIR, suffix) {
@@ -192,11 +205,12 @@ fn stack_registrations(repo: &Repo, report: &mut Report) {
 
 /// 自己試験: 例外を捕まえる登録を静的な変数にする。
 pub(crate) fn static_registration(repo: &mut Repo) {
-    repo.edit("guest/dwrite.h", |text| text.replacen("    Registration ", "    static Registration ", 1));
+    repo.edit("guest/guard.h", |text| text.replacen("    Registration ", "    static Registration ", 1));
 }
 
-/// SEH のハンドラを積む呼び出し (guest/seh.h)。
-const ATTEMPT: &str = "attempt(&";
+/// SEH のハンドラを積む書き方: guest/seh.h の呼び出し、clang の `__try`、C++ の例外 (guest/cxxlink.h)、例外を起こしても続ける
+/// 呼び出し (guest/guard.h と、それを使う guest/d3d9guard.h・guest/dwrite.h)。
+const REGISTERS: [&str; 6] = ["attempt(&", "__try {", "#include \"cxxlink.h\"", "#include \"guard.h\"", "#include \"d3d9guard.h\"", "#include \"dwrite.h\""];
 /// 自分で SafeSEH の表を作る印と、NO_SEH の像を確かめる印。
 const OWN_TABLE: &str = ".safeseh ";
 const NO_SEH_IMAGE: &str = "IMAGE_DLLCHARACTERISTICS_NO_SEH";
@@ -209,7 +223,7 @@ fn seh_images(repo: &Repo, report: &mut Report) {
         report.add(GUESTS_TOML, 1, "safeseh = false のゲストが無い");
     }
     for (path, text) in repo.under(GUEST_DIR, ".c") {
-        if !text.contains(ATTEMPT) {
+        if !REGISTERS.into_iter().any(|how| text.contains(how)) {
             continue;
         }
         let name = path.trim_start_matches(GUEST_DIR).trim_end_matches(".c");
@@ -225,6 +239,21 @@ fn seh_images(repo: &Repo, report: &mut Report) {
 /// 自己試験: 続けられない例外のゲストを既定の /SAFESEH で作る。
 pub(crate) fn default_safeseh(repo: &mut Repo) {
     repo.edit(GUESTS_TOML, |text| text.replace("(`guest/sehrefuse.c`)。\"\ngolden = true\nsafeseh = false\n", "(`guest/sehrefuse.c`)。\"\ngolden = true\n"));
+}
+
+/// 自己試験: C++ の例外のゲストを、既定の /SAFESEH で作る。
+pub(crate) fn default_cxx(repo: &mut Repo) {
+    repo.edit(GUESTS_TOML, |text| text.replace("(`guest/cxx.c`)。\"\ngolden = true\nsafeseh = false\n", "(`guest/cxx.c`)。\"\ngolden = true\n"));
+}
+
+/// 自己試験: `__try` を使うゲストを、既定の /SAFESEH で作る。
+pub(crate) fn default_try(repo: &mut Repo) {
+    repo.edit(GUESTS_TOML, |text| text.replace("(`guest/purecall.c`)。\"\ngolden = true\nsafeseh = false\n", "(`guest/purecall.c`)。\"\ngolden = true\n"));
+}
+
+/// 自己試験: 例外を起こしても続けるゲストを、既定の /SAFESEH で作る。
+pub(crate) fn default_guard(repo: &mut Repo) {
+    repo.edit(GUESTS_TOML, |text| text.replace("(`guest/d3d9bind.c`)。\"\ngolden = true\nsafeseh = false\n", "(`guest/d3d9bind.c`)。\"\ngolden = true\n"));
 }
 
 /// RtlUnwind の宣言 (guest/seh.h)。

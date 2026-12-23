@@ -14,13 +14,18 @@ pub(crate) const CLIPPY: &str = "clippy.toml";
 /// 禁じる型と理由の要点。
 const TYPES: [&str; 4] = ["std::collections::HashMap", "std::collections::HashSet", "std::hash::RandomState", "std::hash::DefaultHasher"];
 /// 禁じる関数。
-const METHODS: [&str; 11] = [
+const METHODS: [&str; 16] = [
     "kome::Kernel::observe",
     "std::env::args",
     "str::to_lowercase",
     "str::to_uppercase",
     "char::to_lowercase",
     "char::to_uppercase",
+    "char::is_alphabetic",
+    "char::is_alphanumeric",
+    "char::is_lowercase",
+    "char::is_uppercase",
+    "char::is_numeric",
     "std::string::String::from_utf16",
     "std::string::String::from_utf16_lossy",
     "char::decode_utf16",
@@ -32,9 +37,11 @@ const TRANSCENDENTAL: [&str; 26] = [
     "sin", "cos", "tan", "sin_cos", "asin", "acos", "atan", "atan2", "sinh", "cosh", "tanh", "asinh", "acosh", "atanh", "exp", "exp2", "exp_m1", "ln", "ln_1p", "log", "log2", "log10", "powf", "powi", "cbrt", "hypot",
 ];
 /// clippy を走らせる、ワークスペースの外の crate。
-const OUTSIDE: [&str; 5] = ["checks/arm64-oracle", "checks/x86-oracle", "checks/testfloat", "checks/sst", "fuzz"];
+const OUTSIDE: [&str; 6] = ["checks/arm64-oracle", "checks/x86-oracle", "checks/testfloat", "checks/sst", "checks/win32-types", "fuzz"];
 /// ワークスペースの普段の clippy が見ない Rust に clippy を走らせる台本。
 const OUTSIDE_SH: &str = "scripts/ci/clippy-outside.sh";
+/// Cargo.lock だけの変更では、ワークスペースの外の crate を検査しない (sake の全てを一から検査する)。
+const EDITED: &str = "    if changed \"^$dir/.*\\.(rs|toml)$|$shared\"; then\n";
 
 /// clippy.toml の禁止の欄。
 #[derive(Deserialize)]
@@ -79,12 +86,20 @@ pub fn clippy_disallowed(repo: &Repo, report: &mut Report) {
         report.add(crate::rules::CI, 1, format!("CI が {OUTSIDE_SH} を走らせていない"));
     }
     let script = repo.text(OUTSIDE_SH);
+    if !script.contains(EDITED) {
+        report.add(OUTSIDE_SH, 1, "Cargo.lock だけの変更で、外の crate のために sake の全てを一から検査する (PR ごとに 45〜66 秒)");
+    }
     let dirs: Vec<&str> = script.lines().find_map(|line| line.strip_prefix("for dir in ")?.strip_suffix("; do")).map_or_else(Vec::new, |dirs| dirs.split(' ').collect());
     for dir in OUTSIDE {
         if !dirs.contains(&dir) || !script.contains("(cd \"$dir\" && cargo clippy --all-targets --locked -- -D warnings)") {
             report.add(OUTSIDE_SH, 1, format!("{dir} に clippy を走らせていない"));
         }
     }
+}
+
+/// 自己試験: 外の Cargo.lock だけの変更でも、外の crate を検査する。
+fn outside_for_locks(repo: &mut Repo) {
+    repo.edit(OUTSIDE_SH, |text| text.replace("$dir/.*\\.(rs|toml)$|", "$dir/|"));
 }
 
 /// 自己試験: 順序の変わる入れ物の禁止が消える。
@@ -101,6 +116,11 @@ fn observe_allowed(repo: &mut Repo) {
 /// 自己試験: Windows と違う Unicode の大文字・小文字の表の禁止が消える。
 fn unicode_case_allowed(repo: &mut Repo) {
     repo.edit(CLIPPY, |text| text.lines().filter(|line| !line.contains("\"char::to_uppercase\"")).flat_map(|line| [line, "\n"]).collect());
+}
+
+/// 自己試験: Windows と違う Unicode の文字の種類の禁止が消える。
+fn unicode_kind_allowed(repo: &mut Repo) {
+    repo.edit(CLIPPY, |text| text.lines().filter(|line| !line.contains("\"char::is_alphabetic\"")).flat_map(|line| [line, "\n"]).collect());
 }
 
 /// 自己試験: UTF-8 でない引数で panic する引数の読み方の禁止が消える。
@@ -125,14 +145,14 @@ fn exact_growth_allowed(repo: &mut Repo) {
 
 /// 自己試験: fuzz に clippy を走らせない。
 fn fuzz_unchecked(repo: &mut Repo) {
-    repo.edit(OUTSIDE_SH, |text| text.replace("checks/sst fuzz; do", "checks/sst; do"));
+    repo.edit(OUTSIDE_SH, |text| text.replace("checks/win32-types fuzz; do", "checks/win32-types; do"));
 }
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "clippy-disallowed",
     kind: crate::Kind::Structure,
-    about: "型と関数の禁止 (順序の変わる入れ物・kome の保持を確かめない読み取り・UTF-8 でない引数で panic する std::env::args・Windows と違う Unicode の大文字小文字の表・ゲストの UTF-16 を String にして壊す関数・伸ばすたびに全体を写す確保・目標ごとに値の変わるホストの libm の超越関数) は clippy.toml の disallowed-types・disallowed-methods が名前の解決で当て、CI が clippy を全ての Rust に -D warnings で走らせる",
+    about: "型と関数の禁止 (順序の変わる入れ物・kome の保持を確かめない読み取り・UTF-8 でない引数で panic する std::env::args・Windows と違う Unicode の大文字小文字の表と文字の種類・ゲストの UTF-16 を String にして壊す関数・伸ばすたびに全体を写す確保・目標ごとに値の変わるホストの libm の超越関数) は clippy.toml の disallowed-types・disallowed-methods が名前の解決で当て、CI が clippy を全ての Rust に -D warnings で走らせる",
     check: clippy_disallowed,
-    breaks: &[hash_map_allowed, observe_allowed, env_args_allowed, unicode_case_allowed, utf16_to_string_allowed, host_powf_allowed, exact_growth_allowed, fuzz_unchecked],
+    breaks: &[hash_map_allowed, observe_allowed, env_args_allowed, unicode_case_allowed, unicode_kind_allowed, utf16_to_string_allowed, host_powf_allowed, exact_growth_allowed, fuzz_unchecked, outside_for_locks],
 };

@@ -22,12 +22,14 @@ IMPORT void WINAPI InitializeCriticalSection(CRITICAL_SECTION *section);
 IMPORT void WINAPI EnterCriticalSection(CRITICAL_SECTION *section);
 IMPORT void WINAPI LeaveCriticalSection(CRITICAL_SECTION *section);
 IMPORT void WINAPI DeleteCriticalSection(CRITICAL_SECTION *section);
+IMPORT void *WINAPI EncodePointer(void *pointer);
 
 /* 確保 (heap.c)。 */
 extern CRITICAL_SECTION heap_lock;
 void *allocate(size_t n);
 void *malloc(size_t n);
 void free(void *p);
+void *realloc(void *p, size_t n);
 
 /* メモリと文字列 (string.c)。 */
 void *memcpy(void *to, const void *from, size_t n);
@@ -60,6 +62,38 @@ char *strchr(const char *s, int c);
 /* 合図の関数 (signal.c)。 */
 typedef void(__cdecl *Handler)(int);
 
+/* 構造化例外 (except.c)。 */
+typedef struct ExceptionRecord {
+    DWORD code;
+    DWORD flags;
+    struct ExceptionRecord *record;
+    void *address;
+    DWORD params;
+    DWORD info[15];
+} ExceptionRecord;
+typedef struct {
+    ExceptionRecord *record;
+    void *context;
+} ExceptionPointers;
+#define EXCEPTION_UNWINDING 2u
+#define EXCEPTION_EXIT_UNWIND 4u
+#define EXCEPTION_UNWIND (EXCEPTION_UNWINDING | EXCEPTION_EXIT_UNWIND)
+/* 登録のハンドラの答え (EXCEPTION_DISPOSITION)。 */
+#define CONTINUE_EXECUTION 0
+#define CONTINUE_SEARCH 1
+/* __except の式の答え (EXCEPTION_CONTINUE_SEARCH・EXCEPTION_CONTINUE_EXECUTION)。 */
+#define CONTINUE_SEARCH_FILTER 0
+#define CONTINUE_EXECUTION_FILTER (-1)
+__attribute__((noreturn)) void abort(void);
+void _amsg_exit(int number);
+
+/* ThreadData の actions の番号。SIGILL の関数は、不正な命令と特権命令の例外で別々に置く。 */
+#define ACTION_FPE 0
+#define ACTION_ILL 1
+#define ACTION_PRIVILEGED 2
+#define ACTION_SEGV 3
+#define ACTION_COUNT 4
+
 /* スレッドごとのデータ (thread.c)。 */
 typedef struct {
     int error;
@@ -71,11 +105,16 @@ typedef struct {
     /* strerror が書く文 (msvcrt の _errmsg と同じ 134 バイト)。 */
     char message[134];
     /* SIGFPE・SIGILL・SIGSEGV の関数。 */
-    Handler actions[3];
+    Handler actions[ACTION_COUNT];
     /* gmtime・localtime が書く struct tm (秒・分・時・日・月・年・曜日・年の中の日・夏時間の 9 欄)。 */
     int calendar[9];
     /* strtok の続きの位置。 */
     char *token;
+    /* _XcptFilter が関数を呼ぶ間の EXCEPTION_POINTERS (無ければ NULL)。 */
+    void *pointers;
+    /* 動いている catch の本体 (内側から) と、`throw;` が投げ直す例外の記録 (cxx.c)。 */
+    struct Catching *catching;
+    ExceptionRecord *exception;
 } ThreadData;
 ThreadData *thread_data(void);
 void set_errno(int value);

@@ -55,3 +55,18 @@ fn real_plain_angles() {
     };
     assert_eq!(Real(bits).plain_angle(), expected);
 }
+
+/// 全ての数: 2^31 より小さい大きさなら、差が 1/2 までの整数で、ちょうど真ん中なら偶数。他と NaN は -2^31。
+#[kani::proof]
+#[kani::unwind(1)]
+fn real_nearest() {
+    let value = Real(kani::any());
+    let whole = value.nearest();
+    let limit = Real::of(2_147_483_648.0);
+    if (-limit).at_most(value) && value.below(limit) {
+        let past = (Real::from_int(whole) - value).abs();
+        assert!(past.at_most(Real::HALF) && (!past.equals(Real::HALF) || whole % 2 == 0));
+    } else {
+        assert!(whole == i32::MIN);
+    }
+}

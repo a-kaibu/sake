@@ -11,6 +11,7 @@
 //! 測っていない使い方 (NULL の文字列・NULL の拡張子の PathRenameExtension、読めない・書けない文字列、MAX_PATH を超える
 //! 文字列、初めの A の呼び出しが PathRemoveFileSpecA でないとき、W の後の初めの A の呼び出し) は `Unsupported`。
 
+pub(super) mod join;
 mod rules;
 
 use crate::end::End;
@@ -116,34 +117,6 @@ enum Op {
     RenameExtension,
 }
 
-/// プロセスのパスの関数の初めの呼び出し (最後のエラーの一度だけの変化)。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) enum FirstCall {
-    /// 空でない文字列でまだ呼んでいない。
-    #[default]
-    Fresh,
-    /// W の関数だけを呼んだ (A の初めの呼び出しは測っていない)。
-    WideOnly,
-    /// A の関数の初めの呼び出しを済ませた。
-    Done,
-}
-
-impl FirstCall {
-    /// 文字列を探す A の関数が初めての準備をする。
-    ///
-    /// # 契約
-    /// - 後: 済んでいなければ (W の後でも) 真。いつも `Done` になる @kani(path_first_call) @test(sake::guests strfirstv_matches_japanese_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 列挙子を写すだけ
-    #[flux_rs::spec(fn(&mut Self) -> bool)]
-    pub(super) const fn begin_ansi(&mut self) -> bool {
-        let first = !matches!(self, FirstCall::Done);
-        *self = FirstCall::Done;
-        first
-    }
-}
-
 /// 規則の答え (返り値の形)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Answer {
@@ -209,46 +182,88 @@ fn apply(form: Form, op: Op, text: &[u16], ext: &[u16], buffer: &mut Buffer) -> 
     }
 }
 
-/// 初めの呼び出しの状態 `first` で、族 `family` の働き `op` を空でない文字列に呼んだときの最後のエラーと次の状態。
+/// A の働き `op` が文字列 `text` の字を歩くか (user32 がまだ読み込まれていなければ、ここで読み込まれて最後のエラーが ERROR_SXS_KEY_NOT_FOUND になる)。
+///
+/// 日本語版の Windows 実機 (guest/pathwarm.golden: 27 個の関数と 25 個の文字列の組ごとに、新しいプロセスで一度呼んだ) で測った決まり:
+/// 空の文字列では歩かない。根を調べる四つは `\\名前` のときだけ、PathStripToRoot は根があるときだけ、PathFindNextComponent は初めが
+/// `\` でないとき、PathIsFileSpec は初めが `\` でも `:` でもないとき、PathQuoteSpaces は初めが空白でないときに歩く。PathIsRelative・
+/// PathIsUNC・PathGetDriveNumber・PathUnquoteSpaces は歩かない。
 ///
 /// # 契約
-/// - 拒む: 初めの A の呼び出しが PathRemoveFileSpecA でないとき、W の後の初めの A の呼び出しは `Err` の使い方
-/// - 後: 初めの PathRemoveFileSpecA は ERROR_SXS_KEY_NOT_FOUND にして `Done`、W は変えずに `WideOnly` (済んでいれば `Done` のまま)、`Done` は変えない @test(sake::guests pathgrid_matches_japanese_windows) @kani(path_first_call)
+/// - 後: 上の決まりで字を歩くなら真 @test(sake::guests pathwarm_matches_japanese_windows) @kani(path_first_call)
+///
+/// 篩型で絞らない: 文字列はどの長さでも (先頭を見るだけ)
+#[flux_rs::spec(fn(Form, Op, &[u16]) -> bool)]
+fn walks(form: Form, op: Op, text: &[u16]) -> bool {
+    let Some(&head) = text.first() else { return false };
+    match op {
+        Op::IsRelative | Op::IsUnc | Op::GetDriveNumber | Op::UnquoteSpaces => false,
+        Op::IsRoot | Op::SkipRoot | Op::IsUncServer | Op::IsUncServerShare => text.len() > 2 && rules::is_unc(form, text),
+        Op::StripToRoot => rules::strip_to_root(form, text, &mut Buffer::new(text)),
+        Op::FindNextComponent => head != rules::BACKSLASH,
+        Op::IsFileSpec => head != rules::BACKSLASH && head != rules::COLON,
+        Op::QuoteSpaces => head != rules::SPACE,
+        Op::RemoveFileSpec
+        | Op::FindFileName
+        | Op::FindExtension
+        | Op::RemoveBackslash
+        | Op::AddBackslash
+        | Op::StripPath
+        | Op::RemoveExtension
+        | Op::RemoveBlanks
+        | Op::RemoveArgs
+        | Op::GetArgs
+        | Op::AddExtension
+        | Op::RenameExtension => true,
+    }
+}
+
+/// 族 `family` の関数 `api` が字を歩いた (`walked`) 後の最後のエラー。A の関数は、字を歩くために user32 を遅れて読み込む。
+///
+/// # 契約
+/// - 拒む: [`needs::walk_characters`] の拒むもの
+/// - 後: A の関数が歩いて、user32 がまだ読み込まれていなかったなら ERROR_SXS_KEY_NOT_FOUND、他は `None`。A の関数が歩けば user32 は読み込まれている @test(sake::guests pathwarm_matches_japanese_windows) @test(sake::guests pathgrid_matches_japanese_windows) @test(sake::guests delaymods::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`super::needs::walk_characters`] の失敗
 ///
 /// 篩型で絞らない: 列挙子を写すだけ
-#[flux_rs::spec(fn(FirstCall, Family, Op) -> Result<(Option<WinError>, FirstCall), ShlwapiCase>)]
-const fn first_call(first: FirstCall, family: Family, op: Op) -> Result<(Option<WinError>, FirstCall), ShlwapiCase> {
-    match (first, family) {
-        (FirstCall::Done, Family::Ansi | Family::Wide) => Ok((None, FirstCall::Done)),
-        (FirstCall::Fresh | FirstCall::WideOnly, Family::Wide) => Ok((None, FirstCall::WideOnly)),
-        (FirstCall::Fresh, Family::Ansi) => {
-            if matches!(op, Op::RemoveFileSpec) {
-                Ok((Some(WinError::SXS_KEY_NOT_FOUND), FirstCall::Done))
-            } else {
-                Err(ShlwapiCase::UnmeasuredFirstAnsiPathCall)
-            }
-        }
-        (FirstCall::WideOnly, Family::Ansi) => Err(ShlwapiCase::UnmeasuredFirstAnsiPathCall),
-    }
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, Family, bool) -> Result<Option<WinError>, End>)]
+fn begin(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, walked: bool) -> Result<Option<WinError>, End> {
+    if family == Family::Ansi && walked { super::needs::walk_characters(ctx, api) } else { Ok(None) }
 }
 
 /// ゲストの文字列 `at` (終わりの 0 まで) を単位の列で読む (終わりの 0 を含めない)。
 ///
 /// # 契約
-/// - 拒む: 読めなければ `Unsupported`、MAX_PATH を超える長さは `Unsupported`。kome の失敗は `End`
-/// - 後: 終わりの 0 の前までの単位 (A はバイトを単位にする)
+/// - 拒む: 読めなければ `Unsupported`。kome の失敗は `End`
+/// - 後: 終わりの 0 の前までの単位 (A はバイトを単位にする) @test(sake::guests pathgrid::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, Family, u32) -> Result<Vec<u16>, End>)]
-fn read_text(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, at: u32) -> Result<Vec<u16>, End> {
+fn read_any(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, at: u32) -> Result<Vec<u16>, End> {
     let read = match family {
         Family::Ansi => read_bytes(ctx.process(), ctx.env(), at, Length::Terminated)?.map(|bytes| bytes.into_iter().map(u16::from).collect::<Vec<u16>>()),
         Family::Wide => read_units(ctx.process(), ctx.env(), at, Length::Terminated)?,
     };
     let Some(mut units) = read else { return Err(unsupported(api, ShlwapiCase::UnreadablePath)) };
     units.pop();
+    Ok(units)
+}
+
+/// [`read_any`] のうち、MAX_PATH までの文字列。
+///
+/// # 契約
+/// - 拒む: [`read_any`] の拒むものと、MAX_PATH を超える長さは `Unsupported`
+/// - 後: [`read_any`] の答え @test(sake::guests pathgrid::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, Family, u32) -> Result<Vec<u16>, End>)]
+fn read_text(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, at: u32) -> Result<Vec<u16>, End> {
+    let units = read_any(ctx, api, family, at)?;
     if units.len() > rules::MAX_PATH {
         return Err(unsupported(api, ShlwapiCase::LongPath));
     }
@@ -286,8 +301,8 @@ fn write_changes(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Fami
 /// パスの関数の本体: 文字列を読み、規則を施し、変わった単位を書き戻して返り値を作る。
 ///
 /// # 契約
-/// - 拒む: NULL の文字列、NULL の拡張子の PathRenameExtension、読めない・書けない文字列と拡張子、MAX_PATH を超える文字列、[`first_call`] の拒む初めの呼び出しは `Unsupported`。kome の失敗は `End`
-/// - 後: [`apply`] の答え (位置は `path` からの単位の数のアドレス、NULL は 0、真偽は 1 と 0、返り値の無い関数は 0) を返し、書き換えたバッファの変わった単位を書く。空でない文字列の初めの呼び出しは [`first_call`] の最後のエラー @test(sake::guests pathgrid::the_default_host_matches_windows) @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid_matches_japanese_windows)
+/// - 拒む: NULL の文字列、NULL の拡張子の PathRenameExtension、読めない・書けない文字列と拡張子、MAX_PATH を超える文字列は `Unsupported`。kome の失敗は `End`
+/// - 後: [`apply`] の答え (位置は `path` からの単位の数のアドレス、NULL は 0、真偽は 1 と 0、返り値の無い関数は 0) を返し、書き換えたバッファの変わった単位を書く。初めて字を歩く呼び出しは [`begin`] の最後のエラー @test(sake::guests pathgrid::the_default_host_matches_windows) @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid_matches_japanese_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -304,17 +319,11 @@ fn run(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, op: Op
         Some(0) => return Err(unsupported(api, ShlwapiCase::UnmeasuredNullPath)),
         Some(at) => read_text(ctx, api, family, at)?,
     };
-    let error = if text.is_empty() {
-        None
-    } else {
-        let (error, next) = first_call(ctx.dll().first, family, op).map_err(|case| unsupported(api, case))?;
-        ctx.dll_mut().first = next;
-        error
-    };
     let form = match family {
         Family::Ansi => Form::Ansi(ctx.core().code_page),
         Family::Wide => Form::Wide,
     };
+    let error = begin(ctx, api, family, walks(form, op, &text))?;
     let mut buffer = Buffer::new(&text);
     let answer = apply(form, op, &text, &ext_units, &mut buffer);
     let mut was = text.clone();

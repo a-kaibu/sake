@@ -26,7 +26,7 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
         Effect::HideChild(hwnd) => {
             if let Some(window) = user.windows.get_mut(&hwnd) {
                 show::set_visible(window, false);
-                window.update = Region::default();
+                window.update.take();
                 window.erase = false;
                 window.border.painted();
             }
@@ -68,31 +68,31 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
             if !user.windows.contains_key(&hwnd) {
                 return Ok(());
             }
-            user.desktop.activation.activate(hwnd);
+            user.activate(hwnd, false);
             user.raise(hwnd);
         }
         Effect::ActivateBehind(hwnd) => {
-            user.desktop.activation.activate_behind(hwnd);
+            user.activate(hwnd, true);
             user.raise(hwnd);
         }
         Effect::ActivateHidden(hwnd) => user.activate_hidden(hwnd),
         Effect::Raise(hwnd) => user.raise(hwnd),
         Effect::Foreground => user.desktop.activation.bring_front(),
         Effect::Deactivate => user.desktop.activation.deactivate(),
-        Effect::Arranged => mouse_move(user, env)?,
+        Effect::Arranged => mouse_move(user, env, 0)?,
         Effect::Invalidate(hwnd) => {
             user.invalidate_family(hwnd).ok_or(state("描き直すウィンドウが無い"))?;
         }
         Effect::Redraw { hwnd, erase } => {
             let area = user.child_area(hwnd).filter(|area| !area.is_empty());
             if let (Some(area), Some(window)) = (area, user.windows.get_mut(&hwnd)) {
-                window.update = Region::rect(area);
+                window.update.replace(Region::rect(area));
                 window.erase = window.erase || erase;
             }
         }
         Effect::Validate(hwnd) => {
             if let Some(window) = user.windows.get_mut(&hwnd) {
-                window.update = Region::default();
+                window.update.take();
             }
         }
         Effect::BarDrawn { menu, inactive } => {

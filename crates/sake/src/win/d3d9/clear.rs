@@ -5,9 +5,9 @@
 
 use super::bits::{DepthFormat, clear_flags};
 use super::image::get_words;
+use super::rendertarget::Viewport;
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use crate::end::End;
-use crate::guest::host_len;
 use crate::win::Reply;
 use crate::win::api::unsupported;
 use crate::win::cases::D3d9Case;
@@ -15,43 +15,19 @@ use crate::win::ctx::Ctx;
 use crate::win::geom::Rect;
 use crate::win::state;
 
-/// 行の幅が `pitch` バイトの画素 `pixels` の矩形 `part` を語 `color` で塗る。
-///
-/// # 契約
-/// - 前: `part` は面の中で、`pitch` は 0 でない @caller
-/// - 後: 矩形の中の画素は `color`、外は変わらない @test(sake::guests d3d9init::the_default_host_matches_windows)
-/// - 変える: pixels
-///
-/// 篩型で絞らない: 色はどの値でも (書くだけ)
-#[flux_rs::spec(fn(&mut [u8], u32, Rect<u32>, u32))]
-fn paint(pixels: &mut [u8], pitch: u32, part: Rect<u32>, color: u32) {
-    let (left, width) = (host_len(part.left), host_len(part.right.saturating_sub(part.left)));
-    let (top, height) = (host_len(part.top), host_len(part.bottom.saturating_sub(part.top)));
-    let span = color.to_le_bytes().repeat(width);
-    let pitch = host_len(pitch);
-    for row in top..top.saturating_add(height) {
-        let start = row.saturating_mul(pitch).saturating_add(left.saturating_mul(4));
-        if let Some(line) = pixels.get_mut(start..start.saturating_add(span.len())) {
-            line.copy_from_slice(&span);
-        }
-    }
-}
-
 /// 描く先 `target` の矩形 `part` を語 `color` で塗る。
 ///
 /// # 契約
 /// - 前: `part` は面の中 @caller
-/// - 拒む: 面でないか、行の幅が表せないか、画素がホストに無ければ `End`
+/// - 拒む: 面でないか、画素がホストに無ければ `End`
 /// - 後: 矩形の中の画素は `color`、外は変わらない @test(sake::guests d3d9init::the_default_host_matches_windows)
 /// - 変える: d3d
-/// - 失敗: 変えうる d3d — 画素を借りられずに止まる
+/// - 失敗: 変えうる d3d — 面を借りられずに止まる
 ///
 /// 篩型で絞らない: 番地と色はどの値でも (引いて書くだけ)
 #[flux_rs::spec(fn(&mut D3d9, &str, u32, Rect<u32>, u32) -> Result<(), End>)]
 fn fill(d3d: &mut D3d9, api: &'static str, target: u32, part: Rect<u32>, color: u32) -> Result<(), End> {
-    let image = d3d.image_mut(api, target)?;
-    let pitch = image.shape.pitch()?;
-    paint(image.pixels.host_mut().ok_or(state("描く先の画素がホストに無い"))?, pitch, part, color);
+    d3d.image_mut(api, target)?.pixels.host_mut().ok_or(state("描く先の画素がホストに無い"))?.fill(part, color);
     Ok(())
 }
 
@@ -81,7 +57,7 @@ pub(super) fn clipped(rect: Rect<i32>, within: Rect<u32>) -> Option<Rect<u32>> {
 pub(super) fn clear(ctx: &mut Ctx<'_, '_, D3d9>, (this, count, rects, flags, color, _depth, _stencil): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::Clear";
     let device = ctx.dll().device(API, this)?;
-    let (target, viewport, depth) = (device.target, device.viewport, device.depth);
+    let (target, viewport, depth) = (device.target, Viewport::of(&device.state)?, device.depth);
     let depth = match depth {
         Some(depth) => Some(DepthFormat::from_word(ctx.dll().image(API, depth)?.shape.format).ok_or(state("自動の深度の面の形式でない深度の面"))?),
         None => None,

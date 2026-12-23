@@ -9,17 +9,23 @@ use sake_mpeg1::Frame;
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::user32::{Hwnd, Message, TickCount};
+use crate::guest::{PageLen, Va};
 use crate::host::HostPath;
+use crate::text::{Wide, Wtf8};
+use crate::win::abi::{self, Guest};
 use crate::run::CodePage;
 use crate::win::api::unsupported;
 use crate::win::cases::WinmmCase;
 use crate::win::kernel32::file::{Started, Unstarted};
+use crate::win::kernel32::folders::{Chars, Named, read_name, read_name_units};
+use crate::win::kernel32::fullpath;
+use crate::win::kernel32::path::{self, PathError};
+use crate::win::kernel32::{heap, lookup};
+use crate::win::kernel32::vm::Origin;
 use crate::win::error::WinError;
 use crate::win::kernel32::codepage::{ansi, western_fit, wide};
-use crate::win::kernel32::folders::{Chars, Named, read_name_units};
-use crate::win::kernel32::{heap, lookup};
 use crate::win::user32::screen;
-use crate::win::{GateTarget, Reply};
+use crate::win::{GateTarget, Reply, state};
 
 use super::Winmm;
 
@@ -99,6 +105,99 @@ pub(super) fn movie_path(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, name: 
         Named::Raise(reply) => Ok(Err(reply)),
         Named::Fail(_) => Err(unsupported(api, WinmmCase::UnopenableMovie)),
     }
+}
+
+/// MCI の関数 `api` の文字の引数 `text` を読んで文字にする。
+///
+/// # 契約
+/// - 拒む: NULL か MAX_PATH を超える文字列、変換できないバイト、サロゲートの片割れは `End`
+/// - 後: 既定の ANSI のコードページか UTF-16 から読んだ文字。読めなければ access violation の答え @test(sake::guests mciwave::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 文字列を読む途中の kome の失敗
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, u32, Chars) -> Result<Result<String, Reply>, End>)]
+pub(super) fn command_text(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, text: u32, chars: Chars) -> Result<Result<String, Reply>, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    let units = match chars {
+        Chars::Ansi => match read_name(win.core.process, env, at, api, text)? {
+            Ok(bytes) => wide(&bytes, win.core.code_page),
+            Err(reply) => return Ok(Err(reply)),
+        },
+        Chars::Wide => match read_name_units(&mut Ctx::new(win, env, at), api, text)? {
+            Ok(units) => Some(units.into_units()),
+            Err(reply) => return Ok(Err(reply)),
+        },
+    };
+    let text = units.and_then(|units| Wtf8::from_units(&units).as_str().map(str::to_owned));
+    text.map(Ok).ok_or(unsupported(api, WinmmCase::LoneSurrogateCommand))
+}
+
+/// WAVE のファイルの名前 `name` の、kernel32 の今のディレクトリからの道筋と完全な名前。
+///
+/// # 契約
+/// - 拒む: kernel32 の扱わない名前は `End`、ゲストへ誤りを返す名前 (Windows で測っていない) は `Unsupported`
+/// - 後: 記憶域の道筋と、`C:\\` から始まる名前 @test(sake::guests mciwave::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 名前はどの長さでも (kernel32 へ渡すだけ)
+#[flux_rs::spec(fn(&Ctx<Winmm>, &str, &str) -> Result<(HostPath, String), End>)]
+pub(super) fn wave_file(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, name: &str) -> Result<(HostPath, String), End> {
+    let current = &ctx.view().kernel32.current_dir;
+    let units: Vec<u16> = name.encode_utf16().collect();
+    let refused = |error: PathError| match error {
+        PathError::Guest(_) => unsupported(api, WinmmCase::BrokenWaveFile),
+        PathError::Unsupported(case) => unsupported(api, case),
+    };
+    let full = fullpath::full_units(&units, current).ok_or(unsupported(api, WinmmCase::BrokenWaveFile))?;
+    let resolved = path::resolve_wide(&Wide::new(units), current).map_err(refused)?;
+    let full = Wtf8::from_units(&full.bytes).as_str().map(str::to_owned).ok_or(unsupported(api, WinmmCase::LoneSurrogateCommand))?;
+    Ok((resolved, full))
+}
+
+/// 答えの文 `text` を、`chars` の文字の形の、終わりの 0 まで書けるバイトにする。
+///
+/// # 契約
+/// - 拒む: 既定の ANSI のコードページに無い文字は `End`
+/// - 後: 文字の並びと終わりの 0 @test(sake::guests mciwave::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 文はどの長さでも (写すだけ)
+#[flux_rs::spec(fn(&Ctx<Winmm>, &str, &str, Chars) -> Result<Vec<u8>, End>)]
+pub(super) fn answer_text(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, text: &str, chars: Chars) -> Result<Vec<u8>, End> {
+    let mut units: Vec<u16> = text.encode_utf16().collect();
+    match chars {
+        Chars::Ansi => {
+            let mut bytes = path::encode_units(&units, ctx.core().code_page).map_err(|_| unsupported(api, WinmmCase::UnmeasuredAnsiName))?;
+            bytes.push(0);
+            Ok(bytes)
+        }
+        Chars::Wide => {
+            units.push(0);
+            Ok(units.iter().flat_map(|unit| unit.to_le_bytes()).collect())
+        }
+    }
+}
+
+/// 答えの文 `text` の、`chars` の文字の形で `room` 文字までの頭。
+///
+/// # 契約
+/// - 拒む: [`answer_text`] の拒むもの。一文字が一つの単位でない文を縮めることは `UnmeasuredAnsiName`
+/// - 後: 全て収まれば `None`、他は初めの `room` 文字 @test(sake::guests mciwave::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 文はどの長さでも (数えて切るだけ)
+#[flux_rs::spec(fn(&Ctx<Winmm>, &str, &str, Chars, usize) -> Result<Option<&str>, End>)]
+pub(super) fn shortened<'t>(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, text: &'t str, chars: Chars, room: usize) -> Result<Option<&'t str>, End> {
+    let length = match chars {
+        Chars::Ansi => answer_text(ctx, api, text, chars)?.len().saturating_sub(1),
+        Chars::Wide => text.encode_utf16().count(),
+    };
+    if length <= room {
+        return Ok(None);
+    }
+    if !text.is_ascii() {
+        return Err(unsupported(api, WinmmCase::UnmeasuredAnsiName));
+    }
+    text.get(..room).map(Some).ok_or(unsupported(api, WinmmCase::UnmeasuredAnsiName))
 }
 
 /// 道筋 `path` の動画のファイル全体の読み込みを始める (kernel32 の [`read_whole`](crate::win::kernel32::file::read_whole))。
@@ -190,6 +289,54 @@ pub(super) fn close_screen(ctx: &mut Ctx<'_, '_, Winmm>, target: Hwnd, shown: Hw
     let at = ctx.at();
     let (win, env) = ctx.whole();
     screen::close(&mut Ctx::new(win, env, at), target, shown)
+}
+
+/// 音の流れの区画を置く `len` バイトの領域をゲストのメモリに確保する (kernel32 の仮想メモリ)。
+///
+/// # 契約
+/// - 拒む: 確保できなければ `End` (尽きれば `Limit`)
+/// - 後: 確保した領域の先頭で、中身は 0 @test(sake::guests wasapirender::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 確保する途中で止まる
+///
+/// 篩型で絞らない: 大きさはどの値でも (確保するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, u32) -> Result<Va, End>)]
+pub(super) fn allocate_sound(ctx: &mut Ctx<'_, '_, Winmm>, len: u32) -> Result<Va, End> {
+    let reserved = PageLen::covering(len).ok_or(state("音の区画の大きさ"))?;
+    let (win, env) = ctx.whole();
+    win.allocate(env, reserved, Origin::SoundBuffer)?.map_err(End::Limit)
+}
+
+/// [`allocate_sound`] で確保した領域を返す。
+///
+/// # 契約
+/// - 前: `base` は [`allocate_sound`] の領域の先頭 @caller
+/// - 拒む: 返せなければ `End`
+/// - 後: 領域が無い @test(sake::guests wasapiclient::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 返す途中で止まる
+pub(super) fn release_sound(ctx: &mut Ctx<'_, '_, Winmm>, base: Va) -> Result<(), End> {
+    let (win, env) = ctx.whole();
+    win.release(env, base)
+}
+
+/// `bytes` を写した新しいブロック (ole32 の CoTaskMemAlloc と同じく、プロセスのヒープから取る)。
+///
+/// # 契約
+/// - 拒む: ヒープから取れなければ `api` の `End`
+/// - 後: CoTaskMemFree で返せるブロックの先頭 @test(sake::guests wasapidev::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ブロックを取った後で書く途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリへ書くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, &[u8]) -> Result<u32, End>)]
+pub(super) fn task_block(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, bytes: &[u8]) -> Result<u32, End> {
+    let len = u32::try_from(bytes.len()).map_err(|_| state("ブロックの大きさ"))?;
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    let block = heap::alloc_bytes(&mut Ctx::new(win, env, at), len, false)?.ok_or(unsupported(api, WinmmCase::AudioHeapFull))?;
+    abi::write_bytes(ctx.process(), ctx.env(), Va::new(block), bytes).or_unsupported(api, WinmmCase::UnwritableAudioOut)?;
+    Ok(block)
 }
 
 /// mmio の手続きと kernel32 の関数の、ゲストから呼べる入口。
@@ -286,7 +433,7 @@ pub(super) fn find_file(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, name: &
 /// 関数 `api` の UTF-16 の名前の引数 `name` を、既定の ANSI のコードページのバイトにして読む。
 ///
 /// # 契約
-/// - 拒む: kernel32 の `read_name_units` の拒むもの。1252 の制御文字とサロゲート (Windows で測っていない) は `UnmeasuredAnsiName`
+/// - 拒む: kernel32 の `read_name_units` の拒むもの。932 の [`ansi`] の拒む文字は `UnmeasuredAnsiName`
 /// - 後: 似た文字への置き換えもするバイト (無い文字は `?`)。読めない名前は access violation の答え @test(sake::guests mmiowide::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる
@@ -302,7 +449,7 @@ pub(super) fn read_wide_name(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, na
     };
     let code_page = ctx.core().code_page;
     let bytes = match code_page {
-        CodePage::Western => units.units().iter().map(|unit| western_fit(*unit)).collect(),
+        CodePage::Western => Some(units.units().iter().map(|unit| western_fit(*unit)).collect()),
         CodePage::Japanese => ansi(units.units(), code_page),
     };
     bytes.map(Ok).ok_or(unsupported(api, WinmmCase::UnmeasuredAnsiName))

@@ -8,7 +8,7 @@ use crate::win::cases::D3dx9Case;
 use crate::win::ctx::Ctx;
 use crate::win::d3dx9::{D3dx9, needs};
 
-use super::super::float::{Angle, Floats, Raised};
+use crate::win::float::{Angle, Floats, Raised, thread};
 use super::super::matrix::{self, Inverse};
 use super::super::projection::{self, Depth, Hand, Span};
 use super::super::rotation::{self, Planar, Turn};
@@ -59,7 +59,7 @@ pub(super) fn matrix_determinant(ctx: &mut Ctx<'_, '_, D3dx9>, (matrix,): (Va,))
     let matrix = guest!(ctx.read_or_raise(matrix));
     let floats = needs::floats(ctx, "D3DXMatrixDeterminant")?;
     let determinant = matrix::determinant(matrix::read(floats, matrix));
-    needs::settle(ctx, Raised::of(&[determinant]))?;
+    thread::settle(ctx, Raised::of(&[determinant]))?;
     needs::push_single(ctx, determinant.bits())?;
     Ok(Reply::Return(0))
 }
@@ -80,7 +80,7 @@ pub(super) fn matrix_inverse(ctx: &mut Ctx<'_, '_, D3dx9>, (out, determinant, ma
     let floats = needs::floats(ctx, "D3DXMatrixInverse")?;
     let Inverse { matrix: inverse, determinant: value } = matrix::inverse(matrix::read(floats, matrix));
     let Some(inverse) = inverse else {
-        needs::settle(ctx, Raised::of(&[value]))?;
+        thread::settle(ctx, Raised::of(&[value]))?;
         return Ok(Reply::Return(0));
     };
     if determinant.get() != 0 && out.covers::<1>(determinant) {

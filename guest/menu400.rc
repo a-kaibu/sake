@@ -1,0 +1,2 @@
+// guest/menu400.c の資源 (guest/menu.c と同じ)。
+#include "menu.rc"

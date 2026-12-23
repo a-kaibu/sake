@@ -117,6 +117,7 @@ def rule_key(row):
 # 道筋の形 -> 読み方。guests.toml の並びは意味を持つ (Windows の実機で動かす順) ので、並べ替えず、足した所に入れる。
 LEDGERS = {
     "docs/apis.toml": Blocks("[[api]]", api_key),
+    "docs/win16-apis.toml": Blocks("[[api]]", api_key),
     "docs/api-evidence.toml": Blocks("[[check]]", lambda block: block),
     "docs/measured/*.md": Blocks("## ", lambda block: block.split("\n", 1)[0]),
     "docs/proofs.tsv": Lines(lambda line: line.split("\t")[0]),
@@ -127,8 +128,8 @@ LEDGERS = {
     "guest/guests.toml": Blocks("[[guest]]", value("name"), ordered=False),
 }
 # Windows の DLL の取り込みライブラリの元。書き出す DLL を作る .def (並びが書き出しの番号になる) は入れない。
-IMPORTS = ("advapi32", "comctl32", "comdlg32", "ddraw", "dsound", "gdi32", "imm32", "kernel32", "mpr", "ole32", "shell32",
-           "shlwapi", "user32", "version", "winmm", "ws2_32")
+IMPORTS = ("advapi32", "comctl32", "comdlg32", "d3d11", "ddraw", "dsound", "dxgi", "gdi32", "hid", "imm32", "kernel32", "mpr", "ole32", "shell32",
+           "psapi", "shlwapi", "user32", "version", "winhttp", "winmm", "ws2_32")
 LEDGERS.update({f"guest/{dll}.def": Lines(lambda line: re.split(r"[@\s]", line.strip())[0], skip=2) for dll in IMPORTS})
 
 
@@ -171,13 +172,18 @@ def merged(path, base, ours, theirs):
     kind = kind_of(path)
     (base_head, base), (our_head, ours), (their_head, theirs) = (entries(kind, text, path) for text in (base, ours, theirs))
     head, clean = three_way(base_head, our_head, their_head)
-    # 手元の並びに、相手だけにある項目を、相手での直前の項目の後へ入れる。
-    keys = list(ours)
-    before = None
-    for key in theirs:
-        if key not in ours:
-            keys.insert(keys.index(before) + 1 if before in keys else len(keys), key)
-        before = key
+    # 相手 (main) の並びをそのまま使い、手元だけにある項目を、手元での直前の項目と、その後に相手が足した項目の後へ入れる。手元の並びを
+    # 使うと、取り込みを重ねるうちに他の枝の項目が動く。
+    keys = list(theirs)
+    at = 0
+    for key in ours:
+        if key in theirs:
+            at = keys.index(key) + 1
+            continue
+        while at < len(keys) and keys[at] not in ours:
+            at += 1
+        keys.insert(at, key)
+        at += 1
     out = {}
     for key in keys:
         text, fine = three_way(base.get(key), ours.get(key), theirs.get(key))

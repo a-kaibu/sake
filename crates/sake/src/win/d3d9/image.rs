@@ -1,9 +1,12 @@
 //! 面とテクスチャの段の中身: 形 (D3DSURFACE_DESC)、置き場所、Lock と GetDC。
 
+use std::rc::Rc;
+
 use super::bits::{A8R8G8B8, X8R8G8B8, lockable};
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use crate::end::End;
-use crate::guest::{Va, host_len};
+use crate::guest::Va;
+use crate::win::Reply;
 use crate::win::api::unsupported;
 use crate::win::cases::D3d9Case;
 use crate::win::ctx::Ctx;
@@ -11,6 +14,7 @@ use crate::win::abi::{self, Guest};
 use crate::win::gdi32::surface::{Depth, Layout};
 use crate::win::gdi32::{Dib, Lent};
 use crate::win::geom::Rect;
+use crate::win::drawing::Drawing;
 use crate::win::state;
 
 /// D3DPOOL_DEFAULT。
@@ -37,25 +41,25 @@ const LOCK_NO_DIRTY_UPDATE: u32 = 0x8000;
 pub(super) enum Pixels {
     /// CPU が Lock できる: ゲストのメモリの先頭の番地。
     Guest(Va),
-    /// CPU が Lock できない色の面: 行の詰まった 4 バイトずつの画素。
-    Host(Vec<u8>),
+    /// CPU が Lock できない色の面。描く命令は、画素を読むまで溜める。
+    Host(Drawing),
     /// CPU が Lock できない深度の面 (値を読む方法は無い)。
     Depth,
 }
 
 impl Pixels {
-    /// ホストに置いた色の画素。
+    /// ホストに置いた色の面。
     ///
     /// # 契約
     /// - 拒む: ホストに置いた色の面でなければ `None`
-    /// - 後: 行の詰まった画素 @test(sake::guests d3d9init::the_default_host_matches_windows)
+    /// - 後: 面の画素と溜めた命令 @test(sake::guests d3d9init::the_default_host_matches_windows)
     /// - 変える: self
     ///
-    /// 篩型で絞らない: 画素の数は面の形で決まる
-    #[flux_rs::spec(fn(&mut Self) -> Option<&mut Vec<u8>>)]
-    pub(super) const fn host_mut(&mut self) -> Option<&mut Vec<u8>> {
+    /// 篩型で絞らない: 面の大きさは形で決まる
+    #[flux_rs::spec(fn(&mut Self) -> Option<&mut Drawing>)]
+    pub(super) const fn host_mut(&mut self) -> Option<&mut Drawing> {
         match self {
-            Pixels::Host(pixels) => Some(pixels),
+            Pixels::Host(drawing) => Some(drawing),
             Pixels::Guest(_) | Pixels::Depth => None,
         }
     }
@@ -135,6 +139,8 @@ pub(super) struct Image {
     pub(super) pixels: Pixels,
     /// Lock か GetDC で貸しているか。
     hold: Hold,
+    /// 描く命令に最後に渡した、ゲストのメモリの画素の写し。
+    pub(super) sent: Option<Rc<Vec<u8>>>,
     /// CPU が Lock できる描く先の面として作ったか (CreateRenderTarget の引数)。
     pub(super) lockable: bool,
 }
@@ -160,21 +166,23 @@ impl Image {
     /// 篩型で絞らない: 形はどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(Shape, Pixels) -> Self)]
     pub(super) const fn new(shape: Shape, pixels: Pixels) -> Self {
-        Image { shape, pixels, hold: Hold::Free, lockable: false }
+        Image { shape, pixels, hold: Hold::Free, sent: None, lockable: false }
     }
 
     /// CPU が Lock できない色の面 (画素は 0)。
     ///
     /// # 契約
-    /// - 拒む: [`Shape::bytes`] の拒むもの
+    /// - 拒む: 幅か高さが 16 ビットに収まらなければ `End`
     /// - 後: 画素の全て 0 の面
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 形はどの値でも (収まらなければ拒む)
     #[flux_rs::spec(fn(Shape) -> Result<Self, End>)]
     pub(super) fn hosted(shape: Shape) -> Result<Self, End> {
-        let bytes = shape.bytes()?;
-        Ok(Image::new(shape, Pixels::Host(vec![0; host_len(bytes)])))
+        let (Ok(width), Ok(height)) = (u16::try_from(shape.width), u16::try_from(shape.height)) else {
+            return Err(state("CPU が Lock できない面の大きさ"));
+        };
+        Ok(Image::new(shape, Pixels::Host(Drawing::new(width, height, shape.format == A8R8G8B8))))
     }
 
     /// 単独の面が持つゲストのメモリの領域の先頭。
@@ -346,7 +354,7 @@ pub(super) fn return_dc(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u3
     Ok(D3D_OK)
 }
 
-/// Lock する相手。
+/// Lock する・写す相手。
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Spot {
     /// 面のオブジェクト。
@@ -362,7 +370,7 @@ impl Spot {
     /// - 拒む: 面かテクスチャでないか、段が無ければ `End`
     /// - 後: 面かテクスチャの段の中身
     /// - 失敗: 何も変えない
-    fn image<'a>(self, d3d: &'a D3d9, api: &'static str) -> Result<&'a Image, End> {
+    pub(super) fn image<'a>(self, d3d: &'a D3d9, api: &'static str) -> Result<&'a Image, End> {
         match self {
             Spot::Surface(this) => d3d.image(api, this),
             Spot::Level(this, level) => d3d.texture(api, this)?.image(level).ok_or(state("Lock するテクスチャの段が無い")),
@@ -376,7 +384,7 @@ impl Spot {
     /// - 後: 面かテクスチャの段の中身 (自らは変えない)
     /// - 変える: d3d
     /// - 失敗: 何も変えない
-    fn image_mut<'a>(self, d3d: &'a mut D3d9, api: &'static str) -> Result<&'a mut Image, End> {
+    pub(super) fn image_mut<'a>(self, d3d: &'a mut D3d9, api: &'static str) -> Result<&'a mut Image, End> {
         match self {
             Spot::Surface(this) => d3d.image_mut(api, this),
             Spot::Level(this, level) => d3d.texture_mut(api, this)?.image_mut(level).ok_or(state("Lock するテクスチャの段が無い")),
@@ -423,6 +431,22 @@ pub(super) fn put_words(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, out: u32
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &bytes).or_unsupported(api, D3d9Case::UnwritableOut)
 }
 
+/// 語 `words` を番地 `out` に小さい端で書く。書けなければ、実機と同じアクセス違反の例外にする。
+///
+/// # 契約
+/// - 拒む: ホストが止めれば `End`
+/// - 後: `out` からの全ての語。書けない番地なら呼び出したスレッドの例外の答え @test(sake::guests d3d9bind::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリに書くだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, u32, &[u32]) -> Result<Result<(), Reply>, End>)]
+pub(super) fn put_or_raise(ctx: &mut Ctx<'_, '_, D3d9>, out: u32, words: &[u32]) -> Result<Result<(), Reply>, End> {
+    let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
+    let at = ctx.at();
+    abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &bytes).or_raise(at)
+}
+
 /// 番地 `from` の `N` 語。
 ///
 /// # 契約
@@ -452,10 +476,10 @@ pub(super) fn copy_to_memory(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, tar
     let (shape, base, idle) = (into.shape, into.memory(), into.idle());
     let process = ctx.process();
     let (d3d, _, env) = ctx.parts();
-    let from = d3d.image(api, target)?;
+    let from = d3d.image_mut(api, target)?;
     let alike = matches!(shape.format, X8R8G8B8 | A8R8G8B8) && from.shape == Shape { usage: from.shape.usage, pool: POOL_DEFAULT, ..shape } && shape.pool == POOL_SYSTEMMEM;
-    let (Pixels::Host(pixels), Some(base), true, true) = (&from.pixels, base, alike, idle) else {
+    let (Pixels::Host(drawing), Some(base), true, true) = (&mut from.pixels, base, alike, idle) else {
         return Err(unsupported(api, D3d9Case::CopyShape));
     };
-    abi::write_bytes(process, env, base, pixels).or_unsupported(api, D3d9Case::UnwritableOut)
+    abi::write_bytes(process, env, base, &drawing.pixels()).or_unsupported(api, D3d9Case::UnwritableOut)
 }

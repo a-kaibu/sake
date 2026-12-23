@@ -12,7 +12,8 @@ use std::collections::BTreeMap;
 use kome::Resource;
 
 use crate::win::api::Api;
-use crate::win::{Env, GateTarget, Windows, state};
+use crate::win::ctx::{Ctx, DllState};
+use crate::win::{Env, GateTarget, Reply, Windows, state};
 use crate::end::End;
 use crate::guest::{GRANULE, PageLen, Va};
 
@@ -33,6 +34,23 @@ pub(in crate::win) const fn guid(data1: u32, data2: u16, data3: u16, data4: [u8;
 
 /// IID_IUnknown。
 pub(in crate::win) const IID_IUNKNOWN: [u8; 16] = guid(0x0000_0000, 0x0000, 0x0000, [0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46]);
+
+/// QueryInterface の頭: 出力先 `out` を NULL にしてから、求める IID を `iid` から読む。
+///
+/// # 契約
+/// - 拒む: 出力先に書けないか IID を読めなければ、access violation の答え
+/// - 後: 出力先が NULL になった後の、`iid` の 16 バイト @test(sake::guests d3dparts::the_default_host_matches_windows) @test(sake::guests dwfactory::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 出力先を NULL にした後で、IID を読めない
+///
+/// 篩型で絞らない: ゲストの番地はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D>, Va, Va) -> Result<Result<[u8; _], Reply>, End>)]
+pub(in crate::win) fn wanted_iid<D: DllState>(ctx: &mut Ctx<'_, '_, D>, iid: Va, out: Va) -> Result<Result<[u8; 16], Reply>, End> {
+    match ctx.write_or_raise(out, &[0; 4])? {
+        Ok(()) => ctx.read_or_raise::<[u8; 16]>(iid),
+        Err(reply) => Ok(Err(reply)),
+    }
+}
 
 /// 仮想関数の表の一つの位置。
 #[derive(Clone, Copy, Debug)]
@@ -55,7 +73,8 @@ pub struct Interface {
 }
 
 /// 実装しているインターフェイス。[`crate::win::GateTarget::Method`] はここの番号を持つ。
-pub static INTERFACES: [&Interface; 77] = [
+/// 数を書かない: 表を足す PR どうしが、いつも同じ行でぶつかる。
+pub static INTERFACES: &[&Interface] = &[
     &crate::win::dsound::vtables::IDIRECTSOUND,
     &crate::win::dsound::vtables::IDIRECTSOUND_UNKNOWN,
     &crate::win::dsound::vtables::IDIRECTSOUNDBUFFER,
@@ -75,8 +94,48 @@ pub static INTERFACES: [&Interface; 77] = [
     &crate::win::ddraw::vtables::IDIRECTDRAWSURFACE7,
     &crate::win::ddraw::vtables::IDIRECTDRAWPALETTE,
     &crate::win::ddraw::vtables::IDIRECTDRAWCLIPPER,
+    &crate::win::dxgi::vtables::IDXGIFACTORY2,
+    &crate::win::dxgi::vtables::IDXGIADAPTER2,
+    &crate::win::dxgi::vtables::IDXGIOUTPUT,
+    &crate::win::dxgi::vtables::IDXGISWAPCHAIN3,
+    &crate::win::dxgi::vtables::IDXGIDEVICE3,
+    &crate::win::dxgi::vtables::IDXGIRESOURCE1,
+    &crate::win::dxgi::vtables::IDXGISURFACE2,
+    &crate::win::d3d11::vtables::ID3D11DEVICECONTEXT2,
+    &crate::win::d3d11::vtables::IUNKNOWN,
+    &crate::win::d3d11::vtables::ID3D11DEVICE3,
+    &crate::win::d3d11::vtables::ID3D11BUFFER,
+    &crate::win::d3d11::vtables::ID3D11TEXTURE2D,
+    &crate::win::d3d11::vtables::ID3D11TEXTURE3D,
+    &crate::win::d3d11::vtables::ID3D11SHADERRESOURCEVIEW,
+    &crate::win::d3d11::vtables::ID3D11RENDERTARGETVIEW,
+    &crate::win::d3d11::vtables::ID3D11DEPTHSTENCILVIEW,
+    &crate::win::d3d11::vtables::ID3D11UNORDEREDACCESSVIEW,
+    &crate::win::d3d11::vtables::ID3D11BLENDSTATE1,
+    &crate::win::d3d11::vtables::ID3D11RASTERIZERSTATE1,
+    &crate::win::d3d11::vtables::ID3D11DEPTHSTENCILSTATE,
+    &crate::win::d3d11::vtables::ID3D11SAMPLERSTATE,
+    &crate::win::d3d11::vtables::ID3D11QUERY,
+    &crate::win::d3d11::vtables::ID3D11INPUTLAYOUT,
+    &crate::win::d3d11::vtables::ID3D11VERTEXSHADER,
+    &crate::win::d3d11::vtables::ID3D11PIXELSHADER,
+    &crate::win::d3d11::vtables::ID3DUSERDEFINEDANNOTATION,
+    &crate::win::d3d11::vtables::ID3D10BUFFER,
     &crate::win::ole32::stream::ISTREAM,
+    &crate::win::shlwapi::memstream::MEMORY_STREAM,
     &crate::win::ole32::malloc::IMALLOC,
+    &crate::win::ole32::wmi::vtables::IWBEMLOCATOR,
+    &crate::win::ole32::wmi::vtables::IWBEMSERVICES,
+    &crate::win::ole32::wmi::vtables::IENUMWBEMCLASSOBJECT,
+    &crate::win::ole32::wmi::vtables::IWBEMCLASSOBJECT,
+    &crate::win::winmm::wasapi::vtables::IMMDEVICEENUMERATOR,
+    &crate::win::winmm::wasapi::vtables::IMMDEVICECOLLECTION,
+    &crate::win::winmm::wasapi::vtables::IMMDEVICE,
+    &crate::win::winmm::wasapi::vtables::IMMENDPOINT,
+    &crate::win::winmm::wasapi::vtables::IPROPERTYSTORE,
+    &crate::win::winmm::wasapi::vtables::IAUDIOCLIENT,
+    &crate::win::winmm::wasapi::vtables::IAUDIORENDERCLIENT,
+    &crate::win::winmm::wasapi::vtables::IUNKNOWN,
     &crate::win::oleaut32::picture::IPICTURE,
     &crate::win::d3d8::vtables::IDIRECT3D8,
     &crate::win::d3d8::vtables::IDIRECT3DDEVICE8,
@@ -93,6 +152,7 @@ pub static INTERFACES: [&Interface; 77] = [
     &crate::win::d3d9::vtables::IDIRECT3DTEXTURE9,
     &crate::win::d3d9::vtables::IDIRECT3DSURFACE9,
     &crate::win::d3d9::vtables::IDIRECT3DVERTEXBUFFER9,
+    &crate::win::d3d9::vtables::IDIRECT3DINDEXBUFFER9,
     &crate::win::d3d9::vtables::IDIRECT3DVERTEXDECLARATION9,
     &crate::win::d3d9::vtables::IDIRECT3DPIXELSHADER9,
     &crate::win::d3d9::vtables::IDIRECT3DVERTEXSHADER9,
@@ -109,6 +169,15 @@ pub static INTERFACES: [&Interface; 77] = [
     &crate::win::d2d1::vtables::ID2D1GEOMETRYSINK,
     &crate::win::d2d1::vtables::ID2D1STROKESTYLE1,
     &crate::win::d2d1::vtables::ID2D1DRAWINGSTATEBLOCK1,
+    &crate::win::d2d1::vtables::ID2D1HWNDRENDERTARGET,
+    &crate::win::d2d1::vtables::ID2D1BITMAPRENDERTARGET,
+    &crate::win::d2d1::vtables::ID2D1BITMAP,
+    &crate::win::d2d1::vtables::ID2D1SOLIDCOLORBRUSH,
+    &crate::win::d2d1::vtables::ID2D1LINEARGRADIENTBRUSH,
+    &crate::win::d2d1::vtables::ID2D1GRADIENTSTOPCOLLECTION,
+    &crate::win::d2d1::vtables::ID2D1DEVICECONTEXT,
+    &crate::win::d2d1::vtables::ID2D1GDIINTEROPRENDERTARGET,
+    &crate::win::d2d1::vtables::ID2D1DEVICE,
     &crate::win::dinput8::vtables::IDIRECTINPUT8A,
     &crate::win::dinput8::vtables::IDIRECTINPUT8W,
     &crate::win::dinput8::vtables::IDIRECTINPUT8_UNKNOWN,
@@ -126,13 +195,41 @@ pub static INTERFACES: [&Interface; 77] = [
     &crate::win::quartz::graph::IMEDIAEVENT,
     &crate::win::quartz::graph::IBASICAUDIO,
     &crate::win::quartz::graph::FILTERGRAPH_UNKNOWN,
-    &crate::win::d3dx9::vtables::ID3DXBUFFER,
+    &crate::win::d3d12::vtables::ID3D12DEBUG,
+    &crate::win::d3d12::vtables::ID3D12DEBUG1,
+    &crate::win::d3d12::vtables::ID3D12DEBUG2,
+    &crate::win::d3d12::vtables::ID3D12TOOLS,
+    &crate::win::d3d12::vtables::ID3D12DEVICEREMOVEDEXTENDEDDATASETTINGS,
+    &crate::win::d3d12::vtables::ID3D12SDKCONFIGURATION,
+    &crate::win::d3d12::vtables::ID3D12DEVICEFACTORY,
+    &crate::win::d3d12::vtables::ID3D12DEVICECONFIGURATION,
+    &crate::win::d3d12::vtables::ID3D12DEVICE_UNKNOWN,
+    &crate::win::d3d12::vtables::ID3D12DEVICE,
+    &crate::win::d3d12::vtables::ID3D12ROOTSIGNATUREDESERIALIZER,
+    &crate::win::d3d12::vtables::ID3D12VERSIONEDROOTSIGNATUREDESERIALIZER,
+    &crate::win::d3dcompiler::vtables::ID3DBLOB,
+    &crate::win::d3dcompiler::vtables::ID3D11SHADERREFLECTION,
+    &crate::win::d3dcompiler::vtables::ID3D11SHADERREFLECTIONCONSTANTBUFFER,
+    &crate::win::d3dcompiler::vtables::ID3D11SHADERREFLECTIONVARIABLE,
+    &crate::win::d3dcompiler::vtables::ID3D11SHADERREFLECTIONTYPE,
     &crate::win::dwrite::vtables::IDWRITEFACTORY7,
     &crate::win::dwrite::vtables::IDWRITETEXTFORMAT3,
     &crate::win::dwrite::vtables::IDWRITERENDERINGPARAMS3,
     &crate::win::dwrite::vtables::IDWRITENUMBERSUBSTITUTION,
     &crate::win::dwrite::vtables::IDWRITEFACTORY_UNKNOWN,
     &crate::win::dwrite::vtables::IDWRITETEXTFORMAT_UNKNOWN,
+    &crate::win::dwrite::fontvtables::IDWRITEFONTCOLLECTION3,
+    &crate::win::dwrite::fontvtables::IDWRITEFONTFAMILY2,
+    &crate::win::dwrite::fontvtables::IDWRITEFONTLIST2,
+    &crate::win::dwrite::fontvtables::IDWRITEFONT3,
+    &crate::win::dwrite::fontvtables::IDWRITEFONTFACE7,
+    &crate::win::dwrite::fontvtables::IDWRITEFONTFACEREFERENCE,
+    &crate::win::dwrite::fontvtables::IDWRITEFONTFILE,
+    &crate::win::dwrite::fontvtables::IDWRITELOCALFONTFILELOADER,
+    &crate::win::dwrite::fontvtables::IDWRITELOCALIZEDSTRINGS,
+    &crate::win::dwrite::fontvtables::IDWRITEFONTFAMILY_UNKNOWN,
+    &crate::win::dwrite::fontvtables::IDWRITELOCALIZEDSTRINGS_UNKNOWN,
+    &crate::win::dwrite::fontvtables::IDWRITELOCALFONTFILELOADER_UNKNOWN,
 ];
 
 /// インターフェイスの番号。
@@ -351,6 +448,30 @@ impl<T: Copy> Counted<T> {
     #[flux_rs::spec(fn(&mut Self, u32, T))]
     pub(in crate::win) fn counted_insert(&mut self, addr: u32, value: T) {
         self.objects.insert(addr, (1, value));
+    }
+
+    /// オブジェクトが一つも無いか。
+    ///
+    /// # 契約
+    /// - 後: 参照の残るオブジェクトが無ければ真 @test(sake::guests wmimods::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&Self) -> bool)]
+    pub(in crate::win) fn counted_none(&self) -> bool {
+        self.objects.is_empty()
+    }
+
+    /// `addr` のオブジェクトの値を `value` にする。
+    ///
+    /// # 契約
+    /// - 拒む: 表に無ければ何も変えない
+    /// - 後: 値は `value` で、参照の数は前のまま @test(sake::guests wmi::the_default_host_matches_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, T))]
+    pub(in crate::win) fn counted_set(&mut self, addr: u32, value: T) {
+        if let Some((_, kept)) = self.objects.get_mut(&addr) {
+            *kept = value;
+        }
     }
 
     /// 参照を一つ増やす。

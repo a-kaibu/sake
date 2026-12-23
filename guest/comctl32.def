@@ -1,5 +1,9 @@
 LIBRARY comctl32.dll
 EXPORTS
+CreatePropertySheetPage@4
+CreatePropertySheetPageA@4
+CreatePropertySheetPageW@4
+DestroyPropertySheetPage@4
 FlatSB_GetScrollPos@8
 FlatSB_SetScrollInfo@16
 FlatSB_SetScrollProp@16
@@ -12,3 +16,4 @@ ImageList_Read@4
 InitCommonControls@0
 InitCommonControlsEx@4
 InitializeFlatSB@4
+_TrackMouseEvent@4

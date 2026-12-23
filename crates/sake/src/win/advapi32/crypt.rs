@@ -1,12 +1,10 @@
-//! 暗号のサービス (advapi32 の `CryptAcquireContextW`・`CryptCreateHash`・`CryptHashData`・`CryptGetHashParam`・
-//! `CryptDestroyHash`・`CryptReleaseContext`) の MD5。
+//! 暗号のサービス (advapi32 の `CryptAcquireContextA`・`CryptAcquireContextW`・`CryptCreateHash`・`CryptHashData`・
+//! `CryptGetHashParam`・`CryptDestroyHash`・`CryptGenRandom`・`CryptReleaseContext`) の MD5・SHA-1 と乱数。
 //!
-//! 規則は Windows 実機 (guest/cryptmd5.golden) で測った。ハンドルの値は Windows では確保したメモリの番地で、開いていない値を渡す
+//! 規則は Windows 実機 (guest/cryptmd5.golden・guest/crypta.golden・guest/cryptw.golden) で測った。ハンドルの値は Windows では確保したメモリの番地で、開いていない値を渡す
 //! 使い方 (閉じた後の値も) は Windows の答えが決まらないので止める。
 
 use std::collections::BTreeMap;
-
-use md5::{Digest, Md5};
 
 use crate::end::End;
 use crate::guest::Va;
@@ -18,10 +16,17 @@ use crate::win::cases::Advapi32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::state;
+use self::digest::{Algorithm, Hashing};
+use self::provider::{crypt_acquire_context_a, crypt_acquire_context_w, crypt_gen_random};
+
+mod digest;
+mod provider;
 
 /// 暗号のサービスの関数。
-pub static APIS: [Api; 6] = [
-    api!(Advapi32, "CryptAcquireContextW", crypt_acquire_context_w),
+pub static APIS: [Api; 8] = [
+    api!(Advapi32, "CryptAcquireContextA", crypt_acquire_context_a, loads CryptProvider),
+    api!(Advapi32, "CryptAcquireContextW", crypt_acquire_context_w, loads CryptProvider),
+    api!(Advapi32, "CryptGenRandom", crypt_gen_random),
     api!(Advapi32, "CryptReleaseContext", crypt_release_context),
     api!(Advapi32, "CryptCreateHash", crypt_create_hash),
     api!(Advapi32, "CryptHashData", crypt_hash_data),
@@ -29,49 +34,15 @@ pub static APIS: [Api; 6] = [
     api!(Advapi32, "CryptDestroyHash", crypt_destroy_hash),
 ];
 
-/// PROV_RSA_FULL。
-const PROV_RSA_FULL: u32 = 1;
-/// CRYPT_VERIFYCONTEXT (鍵の入れ物の無い提供者)。
-const CRYPT_VERIFYCONTEXT: u32 = 0xF000_0000;
-/// CALG_MD5。
-const CALG_MD5: u32 = 0x8003;
+/// CryptReleaseContext の、測った 0 でない旗。
+const RELEASE_FLAG: u32 = 1;
 /// HP_ALGID・HP_HASHVAL・HP_HASHSIZE。
 const HP_ALGID: u32 = 1;
 const HP_HASHVAL: u32 = 2;
 const HP_HASHSIZE: u32 = 4;
-/// MD5 の値。
-type Md5Value = [u8; 16];
-/// MD5 の値の長さ (HP_HASHSIZE の答え)。
-const MD5_SIZE: u32 = 16;
-const _: () = assert!(size_of::<Md5Value>() == 16);
 /// 提供者とハッシュのハンドルの最初の値と間隔。
 const FIRST_HANDLE: u32 = 0x00C0_0008;
 const HANDLE_STEP: u32 = 8;
-
-/// 取っている途中か、値を取り出したハッシュ。
-#[derive(Clone, Debug)]
-enum Hashing {
-    /// データを足せる。
-    Open(Md5),
-    /// 値を取り出した (もうデータを足せない)。
-    Done(Md5Value),
-}
-
-impl Hashing {
-    /// ハッシュの値。取り出すとデータを足せなくなる。
-    ///
-    /// # 契約
-    /// - 後: 足したデータの MD5。自分は `Done` になり、何度でも同じ値 @test(sake::guests cryptmd5::the_default_host_matches_windows)
-    /// - 変える: self
-    fn value(&mut self) -> Md5Value {
-        let value = match self {
-            Hashing::Open(md5) => md5.finalize_reset().into(),
-            Hashing::Done(value) => *value,
-        };
-        *self = Hashing::Done(value);
-        value
-    }
-}
 
 /// ハンドルの指すもの。
 #[derive(Clone, Debug)]
@@ -96,6 +67,8 @@ pub struct Crypt {
     opened: u32,
     /// CryptCreateHash が一度でも成功したか (最初の一度だけが最後のエラーを 0 にする)。
     hashed: bool,
+    /// 今までに渡した乱数の塊の数。
+    randoms: u64,
 }
 
 impl Crypt {
@@ -220,33 +193,16 @@ fn hand_out(ctx: &mut Ctx<'_, '_, Advapi32>, out: u32, handle: u32) -> Result<Re
 }
 
 /// # 契約
-/// - 拒む: 名前の無い PROV_RSA_FULL と CRYPT_VERIFYCONTEXT でなければ `End` (鍵の入れ物は機械の状態を変える)
-/// - 後: 新しい提供者のハンドルを書いて TRUE。最後のエラーは 0 @test(sake::guests cryptmd5::the_default_host_matches_windows)
+/// - 拒む: 0 と 1 でない旗、[`Bad::answer`] の拒むハンドル、ハッシュを閉じていない提供者なら `End`
+/// - 後: 提供者を閉じて TRUE (最後のエラーは変えない)。旗 1 は閉じた上で NTE_BAD_FLAGS で FALSE。NULL は ERROR_INVALID_PARAMETER で FALSE @test(sake::guests cryptmd5::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーかハンドルを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn crypt_acquire_context_w(ctx: &mut Ctx<'_, '_, Advapi32>, (out, container, provider, kind, flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    if container != 0 || provider != 0 || kind != PROV_RSA_FULL || flags != CRYPT_VERIFYCONTEXT {
-        return Err(unsupported("CryptAcquireContextW", Advapi32Case::OtherCryptProvider));
-    }
-    let handle = ctx.dll_mut().crypt.open(Held::Provider)?;
-    ctx.set_last_error(WinError::SUCCESS)?;
-    hand_out(ctx, out, handle)
-}
-
-/// # 契約
-/// - 拒む: 0 でない旗、[`Bad::answer`] の拒むハンドル、ハッシュを閉じていない提供者なら `End`
-/// - 後: 提供者を閉じて TRUE (最後のエラーは変えない)。NULL は ERROR_INVALID_PARAMETER で FALSE @test(sake::guests cryptmd5::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる。提供者は変えない
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる。提供者は旗 1 のときだけ閉じている
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32, u32)) -> Result<Reply, End>)]
 fn crypt_release_context(ctx: &mut Ctx<'_, '_, Advapi32>, (provider, flags): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "CryptReleaseContext";
-    if flags != 0 {
+    if !matches!(flags, 0 | RELEASE_FLAG) {
         return Err(unsupported(API, Advapi32Case::CryptFlags));
     }
     let held = &ctx.dll().crypt.held;
@@ -257,11 +213,14 @@ fn crypt_release_context(ctx: &mut Ctx<'_, '_, Advapi32>, (provider, flags): (u3
         return Err(unsupported(API, Advapi32Case::ReleaseWithOpenHash));
     }
     ctx.dll_mut().crypt.held.remove(&provider);
+    if flags == RELEASE_FLAG {
+        return ctx.fail(WinError::BAD_FLAGS, FALSE);
+    }
     Ok(Reply::Return(TRUE))
 }
 
 /// # 契約
-/// - 拒む: [`Bad::answer`] の拒む提供者、CALG_MD5 でない種類、鍵、0 でない旗なら `End`
+/// - 拒む: [`Bad::answer`] の拒む提供者、CALG_MD5 と CALG_SHA1 でない種類、鍵、0 でない旗なら `End`
 /// - 後: 空のハッシュのハンドルを書いて TRUE。最後のエラーはプロセスの最初の成功だけが 0 にし、他は変えない。NULL の提供者は ERROR_INVALID_PARAMETER で FALSE @test(sake::guests cryptmd5::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーかハンドルを書く途中で止まる
@@ -270,9 +229,9 @@ fn crypt_release_context(ctx: &mut Ctx<'_, '_, Advapi32>, (provider, flags): (u3
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn crypt_create_hash(ctx: &mut Ctx<'_, '_, Advapi32>, (provider, alg, key, flags, out): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "CryptCreateHash";
-    if alg != CALG_MD5 || key != 0 {
+    let Some(algorithm) = Algorithm::of(alg).filter(|_| key == 0) else {
         return Err(unsupported(API, Advapi32Case::OtherHashAlgorithm));
-    }
+    };
     if flags != 0 {
         return Err(unsupported(API, Advapi32Case::CryptFlags));
     }
@@ -280,7 +239,7 @@ fn crypt_create_hash(ctx: &mut Ctx<'_, '_, Advapi32>, (provider, alg, key, flags
         return Bad::of(provider).answer(ctx, API);
     }
     let crypt = &mut ctx.dll_mut().crypt;
-    let handle = crypt.open(Held::Hash { provider, hashing: Hashing::Open(Md5::new()) })?;
+    let handle = crypt.open(Held::Hash { provider, hashing: Hashing::new(algorithm) })?;
     if !core::mem::replace(&mut crypt.hashed, true) {
         ctx.set_last_error(WinError::SUCCESS)?;
     }
@@ -303,23 +262,23 @@ fn crypt_hash_data(ctx: &mut Ctx<'_, '_, Advapi32>, (hash, data, size, flags): (
     match ctx.dll_mut().crypt.hash(hash) {
         Err(bad) => return bad.answer(ctx, API),
         Ok(_) if size == 0 => return Ok(Reply::Return(TRUE)),
-        Ok(Hashing::Done(_)) => return ctx.fail(WinError::BAD_HASH_STATE, FALSE),
-        Ok(Hashing::Open(_)) => {}
+        Ok(hashing) if hashing.finished() => return ctx.fail(WinError::BAD_HASH_STATE, FALSE),
+        Ok(_) => {}
     }
     let at = ctx.at();
     let mut bytes = vec![0u8; usize::try_from(size).map_err(|_| state("データの長さ"))?];
     if let Err(reply) = abi::read_into(ctx.process(), ctx.env(), Va::new(data), &mut bytes).or_raise(at)? {
         return Ok(reply);
     }
-    if let Ok(Hashing::Open(md5)) = ctx.dll_mut().crypt.hash(hash) {
-        md5.update(&bytes);
+    if let Ok(hashing) = ctx.dll_mut().crypt.hash(hash) {
+        hashing.add(&bytes);
     }
     Ok(Reply::Return(TRUE))
 }
 
 /// # 契約
 /// - 拒む: 0 でない旗、[`Bad::answer`] の拒むハンドル、HP_ALGID・HP_HASHVAL・HP_HASHSIZE でない項目なら `End`
-/// - 後: 種類・値・長さの 16 を [`room_for`] の答えで渡し、`*size` を要る大きさにする。値を渡せたときだけ、もうデータを足せなくなる。最後のエラーは足りないときだけ ERROR_MORE_DATA で、他は変えない。NULL のハッシュは ERROR_INVALID_PARAMETER で FALSE。読み書きできなければ access violation @test(sake::guests cryptmd5::the_default_host_matches_windows)
+/// - 後: 種類・値・長さ ([`Algorithm::size`]) を [`room_for`] の答えで渡し、`*size` を要る大きさにする。値を渡せたときだけ、もうデータを足せなくなる。最後のエラーは足りないときだけ ERROR_MORE_DATA で、他は変えない。NULL のハッシュは ERROR_INVALID_PARAMETER で FALSE。読み書きできなければ access violation @test(sake::guests cryptmd5::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 値か大きさか最後のエラーを書く途中で止まる
 ///
@@ -330,14 +289,14 @@ fn crypt_get_hash_param(ctx: &mut Ctx<'_, '_, Advapi32>, (hash, which, data, siz
     if flags != 0 {
         return Err(unsupported(API, Advapi32Case::CryptFlags));
     }
-    let need = match which {
-        HP_ALGID | HP_HASHSIZE => 4,
-        HP_HASHVAL => MD5_SIZE,
-        _ => return Err(unsupported(API, Advapi32Case::OtherHashParam)),
-    };
-    if let Err(bad) = ctx.dll_mut().crypt.hash(hash) {
-        return bad.answer(ctx, API);
+    if !matches!(which, HP_ALGID | HP_HASHSIZE | HP_HASHVAL) {
+        return Err(unsupported(API, Advapi32Case::OtherHashParam));
     }
+    let algorithm = match ctx.dll_mut().crypt.hash(hash) {
+        Ok(hashing) => hashing.algorithm(),
+        Err(bad) => return bad.answer(ctx, API),
+    };
+    let need = if which == HP_HASHVAL { algorithm.size() } else { 4 };
     let room = match ctx.read_or_raise::<[u8; 4]>(Va::new(size))? {
         Ok(bytes) => u32::from_le_bytes(bytes),
         Err(reply) => return Ok(reply),
@@ -349,8 +308,8 @@ fn crypt_get_hash_param(ctx: &mut Ctx<'_, '_, Advapi32>, (hash, which, data, siz
                 let value = hashing.value();
                 ctx.write_or_raise(Va::new(data), &value)?
             }
-            (HP_ALGID, _) => ctx.write_or_raise(Va::new(data), &CALG_MD5.to_le_bytes())?,
-            (_, _) => ctx.write_or_raise(Va::new(data), &MD5_SIZE.to_le_bytes())?,
+            (HP_ALGID, _) => ctx.write_or_raise(Va::new(data), &algorithm.id().to_le_bytes())?,
+            (_, _) => ctx.write_or_raise(Va::new(data), &algorithm.size().to_le_bytes())?,
         };
         if let Err(reply) = written {
             return Ok(reply);

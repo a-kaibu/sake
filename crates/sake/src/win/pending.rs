@@ -3,6 +3,7 @@
 use kome::IoId;
 
 use super::error::WinError;
+use super::kernel32::notice::Notice;
 use super::{kernel32, user32};
 use crate::end::Exception;
 use crate::guest::Va;
@@ -39,6 +40,8 @@ pub enum LoaderResume {
 pub enum Pending {
     /// `WaitForSingleObject` の待機。
     Wait,
+    /// `Sleep`・`SleepEx` の待機。期限で解けて 0 を返す。
+    Sleep,
     /// mutex の待機。合図を取れば持ち主になる。
     Mutex {
         /// 待っている mutex。
@@ -51,12 +54,36 @@ pub enum Pending {
         /// 待っているクリティカルセクション。
         cs: u32,
     },
+    /// パイプの相手の端を待つスレッド ([`kernel32::pipe`])。
+    Pipe {
+        /// 答えを書く所。
+        outs: kernel32::pipe::Outs,
+        /// 読み書きの OVERLAPPED の結果を書く所 (イベントは待つ間保持する)。
+        notice: Option<Notice>,
+    },
+    /// ファイルの範囲の錠が外れるのを待つスレッド ([`kernel32::lockex`])。
+    FileLock {
+        /// OVERLAPPED の結果を書く所 (イベントは待つ間保持する)。
+        notice: Notice,
+    },
     /// 番地ごとの列で待つスレッド ([`kernel32::park`])。起こされるか時間切れで解ける。
     Park {
         /// 待っている語の番地。
         address: u32,
         /// 列が空になれば 0 にする語のビット。
         mark: u32,
+    },
+    /// 完了ポートの知らせの待機。知らせを渡されるか、ポートが閉じるか、時間切れで解ける。
+    Port {
+        /// 待っているポート。
+        port: kernel32::ports::PortKey,
+        /// 受けたものを書く場所。
+        want: kernel32::ports::Want,
+    },
+    /// 位置を渡す読み書き (続きは [`kernel32::Kernel32::overlaps`])。
+    Overlapped {
+        /// kome の要求。
+        io: IoId,
     },
     /// ローダの錠の待機。
     Loader {
@@ -65,6 +92,8 @@ pub enum Pending {
     },
     /// 音の出力装置の通知のスレッドの待機。装置の知らせか次のバッファの返る時刻で解ける。
     Wave,
+    /// MCI の WAVE の装置の再生の終わりの待機 (play の wait、続きは [`super::winmm::Winmm::decks`])。終わるか止まると解ける。
+    Played,
     /// マルチメディアの時計のスレッドの待機。時計が作られるか次の期限で解ける。
     Timer,
     /// 別のスレッドのウィンドウへ送った SendMessageA の答えの待機 ([`user32::sent`])。受け手が手続きから戻るか終わると解ける。
@@ -122,6 +151,48 @@ pub enum Pending {
     },
 }
 
+impl Pending {
+    /// 待つ間保持しているイベント (済めばシグナルにしてから放す OVERLAPPED のもの)。
+    ///
+    /// # 契約
+    /// - 拒む: 保持していなければ `None`
+    /// - 後: 済んでいない錠かパイプの OVERLAPPED のイベント @test(sake::guests overlapedge::the_default_host_matches_windows)
+    pub(in crate::win) fn held_event(self) -> Option<kome::ObjectId> {
+        match self {
+            Pending::FileLock { notice } => notice.event,
+            Pending::Pipe { notice, .. } => notice?.event,
+            Pending::Wait
+            | Pending::Sleep
+            | Pending::Mutex { .. }
+            | Pending::Many
+            | Pending::Section { .. }
+            | Pending::Park { .. }
+            | Pending::Port { .. }
+            | Pending::Overlapped { .. }
+            | Pending::Loader { .. }
+            | Pending::Wave
+            | Pending::Played
+            | Pending::Timer
+            | Pending::Reply
+            | Pending::StepReply
+            | Pending::Text(_)
+            | Pending::MsgWait
+            | Pending::Completion { .. }
+            | Pending::Message { .. }
+            | Pending::Transfer { .. }
+            | Pending::Whole { .. } => None,
+        }
+    }
+
+    /// 完了ポートの知らせを受けて動いているスレッドが、この待ちの間は動いている数から外れるか。
+    ///
+    /// # 契約
+    /// - 後: ポートの知らせの待ち (求めた時に外してある) と、記憶域の転送の待ち (中身が記憶にあるファイルの読み書きは Windows ではスレッドを止めない) は偽、他は真 @test(sake::guests iocp::the_default_host_matches_windows)
+    pub(in crate::win) const fn leaves_port(self) -> bool {
+        !matches!(self, Pending::Port { .. } | Pending::Overlapped { .. } | Pending::Transfer { .. } | Pending::Whole { .. })
+    }
+}
+
 /// ファイル全体を読み終えてから答える関数の種類 (問い合わせはそれぞれの DLL の表に要求の番号で覚える)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Whole {
@@ -141,6 +212,8 @@ pub enum Whole {
     Song,
     /// 動画のファイル (mciSendCommandA の MCI_OPEN、winmm の movies)。
     Movie,
+    /// MCI の WAVE の装置のファイル (mciSendCommandA・mciSendStringA など、winmm の decks)。待ちが解けた後で続きを決める。
+    Wave,
     /// 実行ファイル自身でないファイルの版の情報 (GetFileVersionInfoSizeA など、version の reads)。
     VersionInfo,
     /// 子のプロセスの実行ファイル (CreateProcessA、kernel32 の launches)。
