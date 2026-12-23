@@ -55,14 +55,13 @@ mod tests {
     use super::{EXTRACTED, PARTED, check};
     use crate::Report;
 
-    fn count(text: &str) -> usize {
-        let mut report = Report::new("flux-ice");
-        check("sample.rs", &text.lines().collect::<Vec<_>>(), &mut report);
-        report.findings.len()
-    }
-
     #[test]
     fn each_shape_is_found_once() {
+        let count = |text: &str| {
+            let mut report = Report::new("flux-ice");
+            check("sample.rs", &text.lines().collect::<Vec<_>>(), &mut report);
+            report.findings.len()
+        };
         for broken in [EXTRACTED, PARTED] {
             assert_eq!(count(broken), 1, "{broken}");
         }

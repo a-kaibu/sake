@@ -8,6 +8,8 @@ use core::str::Split;
 
 /// 表。関数の行は「DLL、名前」の順、その後ろに構造体の行が名前の順に並ぶ。
 const TABLE: &str = include_str!("types/win32.tsv");
+/// sake の x64 の kernelbase.dll だけが呼ぶ、互換層の口 (guest/crt/kernelbase.c) の同じ形の表。
+const SAKE: &str = include_str!("types/sake.tsv");
 
 /// 番地の先を、関数がどう使うか。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -136,22 +138,22 @@ pub enum Lost {
     Kept,
 }
 
-/// 表の、頭が `kind` の行を、続く欄 `key` で探す。
+/// 名前の順に並ぶ表 `table` の、頭が `kind` の行を、続く欄 `key` で探す。
 ///
 /// # 契約
 /// - 拒む: その行が無ければ `None` @test(sake-win64::types tests::a_missing_name_is_not_found)
 /// - 後: `key` の後ろの欄 @test(sake-win64::types tests::known_functions_are_read)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (表と比べるだけ)
-#[flux_rs::spec(fn(&str, &str) -> Option<Split<char>>)]
-fn row(kind: &str, key: &str) -> Option<Split<'static, char>> {
+#[flux_rs::spec(fn(&str, &str, &str) -> Option<Split<char>>)]
+fn row(table: &'static str, kind: &str, key: &str) -> Option<Split<'static, char>> {
     let wanted = format!("{kind}\t{key}\t");
     // 行は種類と名前の順に並ぶので、行の始まりを二分して探す。
-    let (mut low, mut high) = (0, TABLE.len());
+    let (mut low, mut high) = (0, table.len());
     while low < high {
-        let middle = TABLE.floor_char_boundary(low.midpoint(high));
-        let start = TABLE.get(..middle)?.rfind('\n').map_or(0, |at| at.saturating_add(1));
-        let line = TABLE.get(start..)?.split('\n').next()?;
+        let middle = table.floor_char_boundary(low.midpoint(high));
+        let start = table.get(..middle)?.rfind('\n').map_or(0, |at| at.saturating_add(1));
+        let line = table.get(start..)?.split('\n').next()?;
         if let Some(rest) = line.strip_prefix(wanted.as_str()) {
             return Some(rest.split('\t'));
         }
@@ -312,7 +314,8 @@ impl Value {
 #[flux_rs::spec(fn(&str, &str) -> Option<Function>)]
 #[must_use]
 pub fn function(module: &str, name: &str) -> Option<Function> {
-    let mut columns = row("fn", &format!("{module}\t{name}"))?;
+    let table = if module == "sake" { SAKE } else { TABLE };
+    let mut columns = row(table, "fn", &format!("{module}\t{name}"))?;
     let answer = columns.next()?;
     let params = columns.next()?;
     let answer = if answer == "-" { None } else { Some(Value::parse(answer)?) };
@@ -335,7 +338,7 @@ pub fn function(module: &str, name: &str) -> Option<Function> {
 #[flux_rs::spec(fn(&str) -> Option<Structure>)]
 #[must_use]
 pub fn structure(name: &str) -> Option<Structure> {
-    let mut columns = row("struct", name)?;
+    let mut columns = row(TABLE, "struct", name)?;
     let narrow = columns.next()?.parse().ok()?;
     let wide = columns.next()?.parse().ok()?;
     let mut fields = Vec::new();

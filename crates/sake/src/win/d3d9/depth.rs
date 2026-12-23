@@ -1,0 +1,120 @@
+//! 深度の面: CreateDepthStencilSurface・SetDepthStencilSurface・GetDepthStencilSurface と、装置と共に作る自動の深度の面。
+
+use super::bits::DepthFormat;
+use super::object::counts::{give, pin, unpin};
+use super::image::{Image, POOL_DEFAULT, Pixels, Shape, put_words};
+use super::object::{Class, Kind, Surface, give_child, new_object};
+use super::settle::{AutoDepth, Present};
+use super::texture::LARGEST;
+use super::{D3D_OK, D3d9, INVALIDCALL, NOTFOUND};
+use crate::end::End;
+use crate::win::Reply;
+use crate::win::api::unsupported;
+use crate::win::cases::D3d9Case;
+use crate::win::ctx::Ctx;
+
+/// D3DUSAGE_DEPTHSTENCIL。
+const USAGE_DEPTHSTENCIL: u32 = 2;
+/// 測った最も長い一辺。テクスチャの限りより長い一辺も作れる。
+const LONGEST: u32 = LARGEST + 1;
+
+/// 形式 `format`、標本の数と質 `samples` の深度の面の中身。
+///
+/// # 契約
+/// - 後: 深度の使い道で DEFAULT に置く面。Lock できる形式なら Lock できる @test(sake::guests d3d9chain::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 大きさはどの値でも (覚えるだけ)
+#[flux_rs::spec(fn(DepthFormat, u32, u32, [u32; 2]) -> Image)]
+const fn depth_image(format: DepthFormat, width: u32, height: u32, samples: [u32; 2]) -> Image {
+    let mut image = Image::new(Shape { format: format.word(), usage: USAGE_DEPTHSTENCIL, pool: POOL_DEFAULT, width, height }, Pixels::Depth(samples));
+    image.lockable = format.lockable();
+    image
+}
+
+/// 設定 `settled` の求める自動の深度の面を、見せる参照 0 で作る。
+///
+/// # 契約
+/// - 拒む: 尽きた資源なら `End`
+/// - 後: 求めていれば、裏の面の大きさの、装置 `device` の持つ新しい面の番地 @test(sake::guests d3d9init::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 区画を作る途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (覚えるだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, u32, Present) -> Result<Option<u32>, End>)]
+pub(super) fn automatic_depth(ctx: &mut Ctx<'_, '_, D3d9>, device: u32, settled: Present) -> Result<Option<u32>, End> {
+    match settled.depth {
+        AutoDepth::Made(format) => new_object(ctx, 0, Kind::Surface(Surface::Back { device, chain: None, image: depth_image(format, settled.width, settled.height, [0, 0]) })).map(Some),
+        AutoDepth::Absent { .. } => Ok(None),
+    }
+}
+
+/// IDirect3DDevice9::CreateDepthStencilSurface。
+///
+/// # 契約
+/// - 拒む: 装置でない、共有のハンドル、測っていない標本の組か大きさ、書けない出力先、尽きた資源なら `End`
+/// - 後: 参照 1 の新しい深度の面で D3D_OK。装置の参照が一つ増える。深度の面にならない形式か 0 の一辺は NULL を書いて INVALIDCALL @test(sake::guests d3d9chain::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 作った後で書けずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, [u32; 9]) -> Result<Reply, End>)]
+pub(super) fn create_depth_stencil_surface(ctx: &mut Ctx<'_, '_, D3d9>, [this, width, height, format, samples, quality, _discard, out, shared]: [u32; 9]) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice9::CreateDepthStencilSurface";
+    ctx.dll().device(API, this)?;
+    if shared != 0 {
+        return Err(unsupported(API, D3d9Case::SharedHandle));
+    }
+    if !matches!((samples, quality), (0, 0 | 1) | (1 | 2, 0)) || width > LONGEST || height > LONGEST {
+        return Err(unsupported(API, D3d9Case::DepthShape));
+    }
+    let Some(format) = DepthFormat::from_word(format).filter(|_| width != 0 && height != 0) else {
+        put_words(ctx, API, out, &[0])?;
+        return Ok(Reply::Return(INVALIDCALL));
+    };
+    give_child(ctx, API, this, Kind::Surface(Surface::Own { device: this, image: depth_image(format, width, height, [samples, quality]) }), out)
+}
+
+/// IDirect3DDevice9::SetDepthStencilSurface。
+///
+/// # 契約
+/// - 拒む: 装置でないか、Direct3D 9 の面でないオブジェクトなら `End`
+/// - 後: 深度の面なら据えて D3D_OK で、見せる参照は変わらない。NULL なら外して D3D_OK、深度の面でない面なら据えた面を変えず INVALIDCALL @test(sake::guests d3d9chain::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 据えた後で前の面を消せずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
+pub(super) fn set_depth_stencil_surface(ctx: &mut Ctx<'_, '_, D3d9>, (this, surface): (u32, u32)) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice9::SetDepthStencilSurface";
+    ctx.dll().device(API, this)?;
+    let next = if surface == 0 { None } else { Some(surface) };
+    if let Some(surface) = next {
+        if ctx.dll().class(API, surface)? != Class::Depth {
+            return Ok(Reply::Return(INVALIDCALL));
+        }
+        pin(ctx.dll_mut(), API, surface)?;
+    }
+    if let Some(before) = std::mem::replace(&mut ctx.dll_mut().device_mut(API, this)?.depth, next) {
+        unpin(ctx, API, before)?;
+    }
+    Ok(Reply::Return(D3D_OK))
+}
+
+/// IDirect3DDevice9::GetDepthStencilSurface。
+///
+/// # 契約
+/// - 拒む: 装置でないか、書けない出力先なら `End`
+/// - 後: 深度の面が在れば書いてその参照が一つ増え、無ければ NULL を書いて NOTFOUND @test(sake::guests d3d9init::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
+pub(super) fn get_depth_stencil_surface(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (u32, u32)) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice9::GetDepthStencilSurface";
+    if let Some(depth) = ctx.dll().device(API, this)?.depth {
+        return give(ctx, API, depth, out);
+    }
+    put_words(ctx, API, out, &[0])?;
+    Ok(Reply::Return(NOTFOUND))
+}

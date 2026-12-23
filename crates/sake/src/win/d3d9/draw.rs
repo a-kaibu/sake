@@ -312,12 +312,17 @@ pub(super) fn admitted(d3d: &mut D3d9, api: &'static str, this: u32) -> Result<b
 pub(super) fn draw(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, kind: Primitive, vertices: &[u8], stride: usize) -> Result<(), End> {
     let device = ctx.dll().device(api, this)?;
     let pipeline = pipeline_of(&device.state, device.depth.is_some()).ok_or(unsupported(api, D3d9Case::DrawState))?;
-    let (target, bound, viewport) = (device.target, device.state.bound(Key::Texture(0)), Viewport::of(&device.state)?);
+    let (target, depth, bound, viewport) = (device.target, device.depth, device.state.bound(Key::Texture(0)), Viewport::of(&device.state)?);
     let vertex = Vertex::from_fvf(device.state.layout()?.form()).filter(|vertex| stride >= vertex.bytes()).ok_or(unsupported(api, D3d9Case::DrawVertex))?;
     let corners: Option<Vec<Corner>> = vertices.chunks_exact(stride).map(|bytes| corner(bytes, vertex)).collect();
     let corners = corners.ok_or(unsupported(api, D3d9Case::DrawVertex))?;
     let triangles = triangles(kind, corners.len());
     let shape = ctx.dll().image(api, target)?.shape;
+    if let Some(depth) = depth
+        && !ctx.dll().image(api, depth)?.covers(shape)
+    {
+        return Err(unsupported(api, D3d9Case::DepthFit));
+    }
     // アルファの無い描く先のアルファの試験は測っていない。
     if !matches!((shape.format, pipeline.floor), (X8R8G8B8, None) | (A8R8G8B8, _)) {
         return Err(unsupported(api, D3d9Case::DrawState));

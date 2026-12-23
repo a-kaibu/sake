@@ -6,6 +6,7 @@ use crate::win::abi::{self, Guest};
 use kome::{Instant, Resource};
 
 use super::frame::FrameLen;
+use super::wave::{self, Wave};
 use super::stage::{Stage, ready_device};
 use super::{Buffer, Device, Kind, Object, Version};
 use super::version::{Algorithm, Desc, DescShape, PRIMARYBUFFER, PrimaryFlags, Verdict, algorithm_of, buffer8, desc_shape, device_answers, primary_flags, verdict};
@@ -32,6 +33,10 @@ pub(super) const E_INVALIDARG: u32 = 0x8007_0057;
 pub(super) const E_NOINTERFACE: u32 = 0x8000_4002;
 pub(in crate::win) const CLASS_E_NOAGGREGATION: u32 = 0x8004_0110;
 pub(super) const DSERR_CONTROLUNAVAIL: u32 = 0x8878_001E;
+/// DSERR_ALLOCATED。
+pub(super) const DSERR_ALLOCATED: u32 = 0x8878_000A;
+/// E_NOTIMPL。
+const E_NOTIMPL: u32 = 0x8000_4001;
 pub(super) const DSERR_INVALIDCALL: u32 = 0x8878_0032;
 pub(super) const DSERR_ALREADYINITIALIZED: u32 = 0x8878_0082;
 /// DSERR_NODRIVER (音を出す装置を指さない GUID、guest/dsguid.golden)。
@@ -558,18 +563,14 @@ pub(super) fn release(ctx: &mut Ctx<'_, '_, Dsound>, (this,): (u32,)) -> Result<
 /// - 後: 新規作成・複製ともに、再生と通知を持たない先頭位置のバッファ
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(Version, u32, FrameLen, (u32, u16, u16, u16), Option<u32>, Option<(u32, u32)>) -> Buffer)]
-const fn new_buffer(version: Version, flags: u32, bytes: FrameLen, format: (u32, u16, u16, u16), primary: Option<u32>, memory: Option<(u32, u32)>) -> Buffer {
-    let (rate, channels, bits, align) = format;
+#[flux_rs::spec(fn(Version, u32, FrameLen, Wave, Option<u32>, Option<(u32, u32)>) -> Buffer)]
+const fn new_buffer(version: Version, flags: u32, bytes: FrameLen, wave: Wave, primary: Option<u32>, memory: Option<(u32, u32)>) -> Buffer {
     Buffer {
         version,
         primary,
         flags,
         bytes,
-        rate,
-        channels,
-        bits,
-        align,
+        wave,
         memory,
         volume: 0,
         pan: 0,
@@ -595,8 +596,8 @@ const fn new_buffer(version: Version, flags: u32, bytes: FrameLen, format: (u32,
 /// - 協調レベルを据えなくても作れる (csb-nocoop)
 ///
 /// # 契約
-/// - 拒む: DirectSound のオブジェクトでない、読めない記述か形式、測っていない記述の大きさか一次バッファの旗、PCM でない形式、大きすぎるバッファ、書けない出力先なら `End`
-/// - 後: 実機の行列どおり一次・二次バッファを作る。二次の長さはフレームの倍数に伸ばす @test(sake::guests dsodd::the_default_host_matches_windows)。不正な組合せは出力に NULL を書いて E_INVALIDARG、受けない記述の大きさと一次バッファの旗は出力に触れずに E_INVALIDARG @test(sake::dsound dsound::the_dsound_scenario_matches_windows) @test(sake::guests dsdesc::the_default_host_matches_windows) @test(sake::guests dsdesc7::the_default_host_matches_windows)
+/// - 拒む: DirectSound のオブジェクトでない、読めない記述か形式、測っていない記述の大きさか一次バッファの旗、測っていない組の形式、大きすぎるバッファ、書けない出力先なら `End`
+/// - 後: 実機の行列どおり一次・二次バッファを作る。二次の長さはフレームの倍数に伸ばす @test(sake::guests dsodd::the_default_host_matches_windows)。形式は [`super::wave`] の規則で、値の合わないものは出力に触れずに E_INVALIDARG、二次の持てないものは出力に NULL を書いて E_INVALIDARG か E_NOTIMPL @test(sake::guests dsformat::the_default_host_matches_windows)。不正な組合せは出力に NULL を書いて E_INVALIDARG、受けない記述の大きさと一次バッファの旗は出力に触れずに E_INVALIDARG @test(sake::dsound dsound::the_dsound_scenario_matches_windows) @test(sake::guests dsdesc::the_default_host_matches_windows) @test(sake::guests dsdesc7::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — メモリやオブジェクトを作るか書く途中で止まる
 ///
@@ -657,22 +658,25 @@ pub(super) fn create_sound_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, desc, ou
             PrimaryFlags::Unmeasured => return Err(unsupported(API, DsoundCase::PrimaryBufferFlags)),
         }
     }
-    let (rate, channels, bits, align) = if primary {
-        PRIMARY_FORMAT
+    let wave = if primary {
+        Wave::pcm(PRIMARY_RATE, PRIMARY_CHANNELS, PRIMARY_BITS)
     } else {
-        let format = dread(ctx, API, wfx, 18)?;
-        let tag = u16_at(&format, 0);
-        if tag != 1 {
-            return Err(unsupported(API, DsoundCase::NonPcmFormat));
+        let given = Wave::read(ctx, API, wfx)?;
+        let refused = match wave::verdict(given.head()) {
+            wave::Verdict::Direct => None,
+            wave::Verdict::Invalid => return Ok(Reply::Return(E_INVALIDARG)),
+            wave::Verdict::Crowded | wave::Verdict::Narrowed => Some(E_INVALIDARG),
+            wave::Verdict::Foreign => Some(E_NOTIMPL),
+            wave::Verdict::Unmeasured => return Err(unsupported(API, DsoundCase::UnmeasuredFormat)),
+        };
+        if let Some(answer) = refused {
+            dwrite(ctx, API, out, &0u32.to_le_bytes())?;
+            return Ok(Reply::Return(answer));
         }
-        let channels = u16_at(&format, 2);
-        let rate = u32_at(&format, 4);
-        let align = u16_at(&format, 12);
-        let bits = u16_at(&format, 14);
-        (rate, channels, bits, align)
+        given.kept()
     };
     // データの確保 — 一次バッファは持たない
-    let capacity = FrameLen::covering(if primary { PRIMARY_BYTES } else { bytes }, align).ok_or(unsupported(API, DsoundCase::SoundBufferTooLarge))?;
+    let capacity = FrameLen::covering(if primary { PRIMARY_BYTES } else { bytes }, wave.align).ok_or(unsupported(API, DsoundCase::SoundBufferTooLarge))?;
     let memory = if primary {
         None
     } else {
@@ -680,15 +684,18 @@ pub(super) fn create_sound_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, desc, ou
         let base = super::needs::allocate_sound(ctx, reserved)?;
         Some((base.get(), capacity.get()))
     };
-    let buffer = new_buffer(version, flags, capacity, (rate, channels, bits, align), primary.then_some(device), memory);
+    let buffer = new_buffer(version, flags, capacity, wave, primary.then_some(device), memory);
     new_sound(ctx, API, out, buffer)?;
     Ok(Reply::Return(DS_OK))
 }
 
 
-/// 一次バッファの作ったときの形式 (周波数、チャンネル、ビット、フレームのバイト) — 実機は 22050 Hz・2 チャンネル・8 ビット
-/// (guest/dsound8.golden の primary-format)。
-const PRIMARY_FORMAT: (u32, u16, u16, u16) = (22050, 2, 8, 2);
+/// 一次バッファの作ったときの周波数 — 実機は 22050 Hz・2 チャンネル・8 ビット (guest/dsound8.golden の primary-format)。
+const PRIMARY_RATE: u32 = 22050;
+/// 一次バッファの作ったときのチャンネル数。
+const PRIMARY_CHANNELS: u16 = 2;
+/// 一次バッファの作ったときのビットの数。
+const PRIMARY_BITS: u16 = 8;
 
 /// 一次バッファの GetCaps の大きさ — 実機は形式に依らず 0x8000 (guest/dsound8.golden の primary-caps)。
 const PRIMARY_BYTES: u32 = 0x8000;
@@ -736,12 +743,11 @@ pub(super) fn duplicate_sound_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, buf, 
     let target = resolve_buffer(ctx, API, buf)?;
     let Kind::Buffer(buffer) = dobject(ctx, API, target)? else { return Err(unsupported(API, DsoundCase::DuplicateNonBuffer)) };
     // PCM のみ共有し、複製に元の通知先・再生位置・出力を継承させない。
-    let format = (buffer.rate, buffer.channels, buffer.bits, buffer.align);
     let copied = Buffer {
         volume: buffer.volume,
         pan: buffer.pan,
         freq: buffer.freq,
-        ..new_buffer(buffer.version, buffer.flags, buffer.bytes, format, buffer.primary, buffer.memory)
+        ..new_buffer(buffer.version, buffer.flags, buffer.bytes, buffer.wave.clone(), buffer.primary, buffer.memory)
     };
     new_sound(ctx, API, out, copied)?;
     ctx.set_last_error(WinError::SXS_KEY_NOT_FOUND)?;

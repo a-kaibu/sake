@@ -3,12 +3,15 @@
 //! 線のグラデーションの行列は、角の sin と cos から三点を倍精度で作り、単精度に丸める。四則は SSE2 の命令の実装 (sake-cpu の ieee) に
 //! 任せるので、NaN の内容まで同じになる。
 
-use std::ops::{Add, Div, Mul, Neg};
+use std::ops::{Add, Div, Mul, Neg, Sub};
 
 use sake_cpu::f80::{F80, Function, Rounding, Trig};
 use sake_cpu::ieee::{self, Mode, Size};
 
 use super::{FAR_TURNS, Real, single};
+
+#[cfg(kani)]
+mod proofs;
 
 /// 倍精度の数のビット列。`==` はビットの一致。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,6 +31,100 @@ impl Double {
     pub(in crate::win) const ZERO: Double = Double(0);
     /// 1。
     pub(in crate::win) const ONE: Double = Double(0x3ff0_0000_0000_0000);
+
+    /// ビット列 `bits` の数。
+    ///
+    /// # 契約
+    /// - 後: `bits` をビット列とする数
+    ///
+    /// 篩型で絞らない: 数のビット列はどの値でも
+    #[flux_rs::spec(fn(u64) -> Double)]
+    pub(in crate::win) const fn from_bits(bits: u64) -> Double {
+        Double(bits)
+    }
+
+    /// 倍精度の定数 `value`。
+    ///
+    /// # 契約
+    /// - 後: `value` のビット列の数
+    ///
+    /// 篩型で絞らない: 数はどの値でも (写すだけ)
+    #[flux_rs::spec(fn(f64) -> Double)]
+    pub(in crate::win) const fn exact(value: f64) -> Double {
+        Double(value.to_bits())
+    }
+
+    /// 符号を除いた数。
+    ///
+    /// # 契約
+    /// - 後: 符号のビットを消した数 @kani(double_orders)
+    pub(in crate::win) const fn abs(self) -> Double {
+        Double(self.0 & !SIGN)
+    }
+
+    /// `other` より小さいか。
+    ///
+    /// # 契約
+    /// - 後: どちらかが NaN なら偽 @kani(double_orders)
+    pub(in crate::win) const fn below(self, other: Double) -> bool {
+        f64::from_bits(self.0) < f64::from_bits(other.0)
+    }
+
+    /// `other` 以下か。
+    ///
+    /// # 契約
+    /// - 後: どちらかが NaN なら偽 @kani(double_orders)
+    pub(in crate::win) const fn at_most(self, other: Double) -> bool {
+        f64::from_bits(self.0) <= f64::from_bits(other.0)
+    }
+
+    /// `other` と同じ値か (0 は符号によらない)。
+    ///
+    /// # 契約
+    /// - 後: どちらかが NaN なら偽 @kani(double_orders)
+    pub(in crate::win) const fn equals(self, other: Double) -> bool {
+        self.at_most(other) && other.at_most(self)
+    }
+
+    /// 有限か。
+    ///
+    /// # 契約
+    /// - 後: 無限大でも NaN でもなければ真 @kani(double_orders)
+    pub(in crate::win) const fn is_finite(self) -> bool {
+        f64::from_bits(self.0).is_finite()
+    }
+
+    /// `other` との大きい方 (MAXSD)。
+    ///
+    /// # 契約
+    /// - 後: `other` より大きければ自身、他は `other` @kani(double_orders)
+    pub(in crate::win) const fn larger(self, other: Double) -> Double {
+        if other.below(self) { self } else { other }
+    }
+
+    /// `other` との小さい方 (MINSD)。
+    ///
+    /// # 契約
+    /// - 後: `other` より小さければ自身、他は `other` @kani(double_orders)
+    pub(in crate::win) const fn smaller(self, other: Double) -> Double {
+        if self.below(other) { self } else { other }
+    }
+
+    /// 平方根 (SQRTSD)。
+    ///
+    /// # 契約
+    /// - 後: 最も近い値へ丸めた平方根。負は不定値 @test(double_arithmetic_matches_the_host)
+    pub(in crate::win) fn root(self) -> Double {
+        Double(ieee::sqrt(Size::Double, self.0, Mode::NEAREST).bits)
+    }
+
+    /// 自身以下の最大の整数の数。
+    ///
+    /// # 契約
+    /// - 後: 切り下げた数 @test(double_arithmetic_matches_the_host)
+    pub(in crate::win) fn floored(self) -> Double {
+        Double(libm::floor(f64::from_bits(self.0)).to_bits())
+    }
 
     /// 単精度の数を倍精度にした数 (CVTSS2SD)。
     ///
@@ -155,6 +252,13 @@ impl Add for Double {
     type Output = Double;
     fn add(self, other: Double) -> Double {
         Double(ieee::add(Size::Double, self.0, other.0, false, Mode::NEAREST).bits)
+    }
+}
+
+impl Sub for Double {
+    type Output = Double;
+    fn sub(self, other: Double) -> Double {
+        Double(ieee::add(Size::Double, self.0, other.0, true, Mode::NEAREST).bits)
     }
 }
 

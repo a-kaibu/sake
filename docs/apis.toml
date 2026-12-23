@@ -882,21 +882,56 @@ verified = ["d2dbrush.golden: solid, solid.properties"]
 module = "d2d1"
 name = "ID2D1BitmapRenderTarget::DrawBitmap"
 contract = "ビットマップの範囲を長方形に伸ばして描く。知らない引き方は E_INVALIDARG、描く先のビットマップは D2DERR_BITMAP_BOUND_AS_TARGET を覚える。"
-unsupported = ["D2d1Case::NotObject", "D2d1Case::SkewedDrawing", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+unsupported = ["D2d1Case::NotObject", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
 verified = ["d2dpaint.golden: bitmap.linear, bitmap.nearest, bitmap.part, bitmap.source.linear", "d2dbitmap.golden: draw.itself, draw.mode"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::DrawEllipse"
+contract = "変換した楕円の縁に、太さの半分ずつ両側へ広がる線を、書式の端と角と点線で引く。数が一つでも有限でなければ何も描かず、他の工場の書式は D2DERR_WRONG_FACTORY を覚える。"
+unsupported = ["D2d1Case::GradientPosition", "D2d1Case::LongDashes", "D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dstroke.golden: ring.place, ring.width, ring.transform", "d2ddash.golden: fault.style, fault.number", "d2dedge.golden: far.ring"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::DrawGeometry"
+contract = "変換した図形の縁に、太さの半分ずつ両側へ広がる線を、書式の端と角と点線で引く。塗らない輪郭も引き、引かない旗の線は飛ばし、角を丸める旗の線は前の線との角を丸める。他の工場の図形と書式は D2DERR_WRONG_FACTORY、誤り無く閉じていない道は D2DERR_WRONG_STATE を覚えて描かない。"
+unsupported = ["D2d1Case::GradientPosition", "D2d1Case::LongDashes", "D2d1Case::NotObject", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dstroke.golden: trace.open, trace.closed, trace.curve, style.open, style.closed, style.limit, dash.open, dash.closed, dash.curve", "d2ddash.golden: offset.path, length.curve, flag.line, flag.dash, fault.style", "d2dedge.golden: group.dots, moved.rectangle.dots, placed.path, far.trace", "d2dmark.golden: split.open, split.closed, split.back, bend, nest.group, still"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::DrawRectangle"
+contract = "変換した長方形の縁に、太さの半分ずつ両側へ広がる線を、書式の端と角と点線で引く。数が一つでも有限でなければ何も描かず、他の工場の書式は D2DERR_WRONG_FACTORY を覚える。"
+unsupported = ["D2d1Case::GradientPosition", "D2d1Case::LongDashes", "D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dstroke.golden: frame.place, frame.width, frame.transform", "d2ddash.golden: length.frame, solid.frame, fault.style, fault.number", "d2dedge.golden: far.frame, far.width"]
 
 [[api]]
 module = "d2d1"
 name = "ID2D1BitmapRenderTarget::EndDraw"
 contract = "溜めた命令を画素にし、誤りが無ければウィンドウへ見せ、覚えた誤りと、そのときの印を NULL でない出力先に書いて返す。誤りが無ければ S_OK と印の 0、この一枚で積んだ切り抜きが残っていれば D2DERR_PUSH_POP_UNBALANCED で、切り抜きは次の一枚にも残る。その前に誤りを覚えていれば、残っている切り抜きを全て捨てる。"
-unsupported = ["D2d1Case::HugeImage", "D2d1Case::LostWindow", "D2d1Case::NotObject", "D2d1Case::SkewedDrawing", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+unsupported = ["D2d1Case::HugeImage", "D2d1Case::LostWindow", "D2d1Case::NotObject", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
 verified = ["d2dbegin.golden: (描く方法の順序の全ての行)", "d2dorder.golden: left.end, two.end, two.next"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::FillEllipse"
+contract = "変換した楕円をブラシの色で塗る。数が一つでも有限でなければ何も描かない。"
+unsupported = ["D2d1Case::GradientPosition", "D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dshape.golden: ellipse.smooth, ellipse.aliased, turn.ellipse.smooth, turn.ellipse.aliased, paint.ellipse"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::FillGeometry"
+contract = "変換した図形をブラシの色で塗る。濃さのブラシがあれば D2DERR_INCOMPATIBLE_BRUSH_TYPES、他の工場の図形は D2DERR_WRONG_FACTORY、誤り無く閉じていない道は D2DERR_WRONG_STATE を覚えて描かない。"
+unsupported = ["D2d1Case::GradientPosition", "D2d1Case::NotObject", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dgeom.golden: line.triangle, line.star.alternate, line.star.winding, curve.wave, curve.arc, shape.group, shape.lean, fault.opacity, fault.foreign, fault.unclosed", "d2dedge.golden: blend, group.nested"]
 
 [[api]]
 module = "d2d1"
 name = "ID2D1BitmapRenderTarget::FillRectangle"
 contract = "変換した長方形をブラシの色で塗る。数が一つでも有限でなければ何も描かない。"
-unsupported = ["D2d1Case::GradientPosition", "D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::SkewedDrawing", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+unsupported = ["D2d1Case::GradientPosition", "D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
 verified = ["d2dpaint.golden: fill.smooth, fill.aliased, transform.smooth, transform.aliased, gradient"]
 
 [[api]]
@@ -1603,21 +1638,56 @@ verified = ["d2dbrush.golden: solid, solid.properties"]
 module = "d2d1"
 name = "ID2D1HwndRenderTarget::DrawBitmap"
 contract = "ビットマップの範囲を長方形に伸ばして描く。知らない引き方は E_INVALIDARG、描く先のビットマップは D2DERR_BITMAP_BOUND_AS_TARGET を覚える。"
-unsupported = ["D2d1Case::NotObject", "D2d1Case::SkewedDrawing", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+unsupported = ["D2d1Case::NotObject", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
 verified = ["d2dpaint.golden: bitmap.linear, bitmap.nearest, bitmap.part, bitmap.source.linear", "d2dbitmap.golden: draw.itself, draw.mode"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::DrawEllipse"
+contract = "変換した楕円の縁に、太さの半分ずつ両側へ広がる線を、書式の端と角と点線で引く。数が一つでも有限でなければ何も描かず、他の工場の書式は D2DERR_WRONG_FACTORY を覚える。"
+unsupported = ["D2d1Case::GradientPosition", "D2d1Case::LongDashes", "D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dstroke.golden: ring.place, ring.width, ring.transform", "d2ddash.golden: fault.style, fault.number", "d2dedge.golden: far.ring"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::DrawGeometry"
+contract = "変換した図形の縁に、太さの半分ずつ両側へ広がる線を、書式の端と角と点線で引く。塗らない輪郭も引き、引かない旗の線は飛ばし、角を丸める旗の線は前の線との角を丸める。他の工場の図形と書式は D2DERR_WRONG_FACTORY、誤り無く閉じていない道は D2DERR_WRONG_STATE を覚えて描かない。"
+unsupported = ["D2d1Case::GradientPosition", "D2d1Case::LongDashes", "D2d1Case::NotObject", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dstroke.golden: trace.open, trace.closed, trace.curve, style.open, style.closed, style.limit, dash.open, dash.closed, dash.curve", "d2ddash.golden: offset.path, length.curve, flag.line, flag.dash, fault.style", "d2dedge.golden: group.dots, moved.rectangle.dots, placed.path, far.trace", "d2dmark.golden: split.open, split.closed, split.back, bend, nest.group, still"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::DrawRectangle"
+contract = "変換した長方形の縁に、太さの半分ずつ両側へ広がる線を、書式の端と角と点線で引く。数が一つでも有限でなければ何も描かず、他の工場の書式は D2DERR_WRONG_FACTORY を覚える。"
+unsupported = ["D2d1Case::GradientPosition", "D2d1Case::LongDashes", "D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dstroke.golden: frame.place, frame.width, frame.transform", "d2ddash.golden: length.frame, solid.frame, fault.style, fault.number", "d2dedge.golden: far.frame, far.width"]
 
 [[api]]
 module = "d2d1"
 name = "ID2D1HwndRenderTarget::EndDraw"
 contract = "溜めた命令を画素にし、誤りが無ければウィンドウへ見せ、覚えた誤りと、そのときの印を NULL でない出力先に書いて返す。誤りが無ければ S_OK と印の 0、この一枚で積んだ切り抜きが残っていれば D2DERR_PUSH_POP_UNBALANCED で、切り抜きは次の一枚にも残る。その前に誤りを覚えていれば、残っている切り抜きを全て捨てる。"
-unsupported = ["D2d1Case::HugeImage", "D2d1Case::LostWindow", "D2d1Case::NotObject", "D2d1Case::SkewedDrawing", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+unsupported = ["D2d1Case::HugeImage", "D2d1Case::LostWindow", "D2d1Case::NotObject", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
 verified = ["d2dbegin.golden: (描く方法の順序の全ての行)", "d2dorder.golden: left.end, two.end, two.next"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::FillEllipse"
+contract = "変換した楕円をブラシの色で塗る。数が一つでも有限でなければ何も描かない。"
+unsupported = ["D2d1Case::GradientPosition", "D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dshape.golden: ellipse.smooth, ellipse.aliased, turn.ellipse.smooth, turn.ellipse.aliased, paint.ellipse"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::FillGeometry"
+contract = "変換した図形をブラシの色で塗る。濃さのブラシがあれば D2DERR_INCOMPATIBLE_BRUSH_TYPES、他の工場の図形は D2DERR_WRONG_FACTORY、誤り無く閉じていない道は D2DERR_WRONG_STATE を覚えて描かない。"
+unsupported = ["D2d1Case::GradientPosition", "D2d1Case::NotObject", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dgeom.golden: line.triangle, line.star.alternate, line.star.winding, curve.wave, curve.arc, shape.group, shape.lean, fault.opacity, fault.foreign, fault.unclosed", "d2dedge.golden: blend, group.nested"]
 
 [[api]]
 module = "d2d1"
 name = "ID2D1HwndRenderTarget::FillRectangle"
 contract = "変換した長方形をブラシの色で塗る。数が一つでも有限でなければ何も描かない。"
-unsupported = ["D2d1Case::GradientPosition", "D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::SkewedDrawing", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+unsupported = ["D2d1Case::GradientPosition", "D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
 verified = ["d2dpaint.golden: fill.smooth, fill.aliased, transform.smooth, transform.aliased, gradient"]
 
 [[api]]
@@ -7187,7 +7257,7 @@ verified = ["d3d9block.golden: begin, begin.again"]
 module = "d3d9"
 name = "IDirect3DDevice9::Clear"
 contract = "塗れない旗なら INVALIDCALL で何も変わらず、他は描く先の求めた範囲が 渡した色。"
-unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::UnreadableArgs"]
+unsupported = ["D3d9Case::DepthFit", "D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::UnreadableArgs"]
 verified = ["d3d9init.golden: clear.both, clear.color, clear.rects, clear.stencil, clear.none, clear.z2, pixels", "d3d9pure.golden: clear, clear.stencil, clear.only, pixels"]
 
 [[api]]
@@ -7196,6 +7266,20 @@ name = "IDirect3DDevice9::ColorFill"
 contract = "塗れる種類の面の、面の中の空でない矩形 (NULL なら全体) なら、その画素が color で D3D_OK。他は INVALIDCALL で何も変わらない。"
 unsupported = ["D3d9Case::CopyHeld", "D3d9Case::DcOutlivesSurface", "D3d9Case::FillShape", "D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface", "D3d9Case::NotTexture", "D3d9Case::UnreadableArgs", "D3d9Case::UnwritableOut"]
 verified = ["d3d9copy.golden: fill.whole, fill.rect, fill.view, fill.kind.plain, fill.kind.target, fill.word"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::CreateAdditionalSwapChain"
+contract = "決めた設定 (窓は渡した語のまま) を書き戻し、参照 1 の新しいスワップチェーンで D3D_OK。装置の参照が一つ増え、窓が 0 なら装置の窓に出す。全画面、0 の出し方、三つを超える裏の面、二つ以上の裏の面の COPY は NULL を書いて INVALIDCALL。読めない設定ならアクセス違反の例外。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotSwapChain", "D3d9Case::PresentParameters", "D3d9Case::UnwritableOut", "D3d9Case::WindowMissing"]
+verified = ["d3d9chain.golden: additional.plain, additional.two, additional.many, additional.copy.two, additional.full, additional.null.raised"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::CreateDepthStencilSurface"
+contract = "参照 1 の新しい深度の面で D3D_OK。装置の参照が一つ増える。深度の面にならない形式か 0 の一辺は NULL を書いて INVALIDCALL。"
+unsupported = ["D3d9Case::DepthShape", "D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::SharedHandle", "D3d9Case::UnwritableOut"]
+verified = ["d3d9chain.golden: depth.0x00000040.0x00000030.0x00000050.0x00000000.0x00000000, desc, container"]
 
 [[api]]
 module = "d3d9"
@@ -7264,28 +7348,28 @@ verified = ["d3d9make.golden: vertex, loop_vs20, loop_nested, instructions_vs20.
 module = "d3d9"
 name = "IDirect3DDevice9::DrawIndexedPrimitive"
 contract = "インデックスのバッファが無いか admitted でなければ INVALIDCALL、個数 0 と使われない図形は何も描かず D3D_OK、他は start 番からのインデックスに base を足した番号の頂点で描いた D3D_OK。"
-unsupported = ["D3d9Case::DrawPrimitiveKind", "D3d9Case::DrawState", "D3d9Case::DrawTexture", "D3d9Case::DrawVertex", "D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotIndexBuffer", "D3d9Case::NotSurface", "D3d9Case::NotTexture", "D3d9Case::NotVertexBuffer", "D3d9Case::RecordingCall", "D3d9Case::UnreadableArgs"]
+unsupported = ["D3d9Case::DepthFit", "D3d9Case::DrawPrimitiveKind", "D3d9Case::DrawState", "D3d9Case::DrawTexture", "D3d9Case::DrawVertex", "D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotIndexBuffer", "D3d9Case::NotSurface", "D3d9Case::NotTexture", "D3d9Case::NotVertexBuffer", "D3d9Case::RecordingCall", "D3d9Case::UnreadableArgs"]
 verified = ["d3d9copy.golden: draw.none.zero, draw.none.kind, draw.none, draw.pixels"]
 
 [[api]]
 module = "d3d9"
 name = "IDirect3DDevice9::DrawIndexedPrimitiveUP"
 contract = "頂点一つが 0 バイトなら INVALIDCALL、次にインデックスでない形式なら E_FAIL で、どちらも何も変わらない。他は頂点の流れの 0 番とインデックスのバッファが無くなり、admitted でなければ何も描かず INVALIDCALL、描ければインデックスの選ぶ頂点で描いた (個数 0 と使われない図形は何も描かない) D3D_OK。"
-unsupported = ["D3d9Case::DcOutlivesSurface", "D3d9Case::DrawPrimitiveKind", "D3d9Case::DrawState", "D3d9Case::DrawTexture", "D3d9Case::DrawVertex", "D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface", "D3d9Case::NotTexture", "D3d9Case::RecordingCall", "D3d9Case::UnreadableArgs"]
+unsupported = ["D3d9Case::DcOutlivesSurface", "D3d9Case::DepthFit", "D3d9Case::DrawPrimitiveKind", "D3d9Case::DrawState", "D3d9Case::DrawTexture", "D3d9Case::DrawVertex", "D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface", "D3d9Case::NotTexture", "D3d9Case::RecordingCall", "D3d9Case::UnreadableArgs"]
 verified = ["d3d9copy.golden: direct, direct.zero, direct.format, direct.stride, direct.kind, outside.direct"]
 
 [[api]]
 module = "d3d9"
 name = "IDirect3DDevice9::DrawPrimitive"
 contract = "流れ 0 の頂点バッファの、画面の座標と色と座標一組の頂点 (FVF 0x144) を、据えた状態の固定機能で描く先に描いて D3D_OK。場面の外でも描く。個数 0 は何も描かない。覆い方・補間・標本・変調・混ぜ・丸めは docs/measured/d3d9.md のとおりで、画素は実機と一致する。"
-unsupported = ["D3d9Case::DrawPrimitiveKind", "D3d9Case::DrawState", "D3d9Case::DrawTexture", "D3d9Case::DrawVertex", "D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface", "D3d9Case::NotTexture", "D3d9Case::NotVertexBuffer", "D3d9Case::RecordingCall", "D3d9Case::UnreadableArgs"]
+unsupported = ["D3d9Case::DepthFit", "D3d9Case::DrawPrimitiveKind", "D3d9Case::DrawState", "D3d9Case::DrawTexture", "D3d9Case::DrawVertex", "D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface", "D3d9Case::NotTexture", "D3d9Case::NotVertexBuffer", "D3d9Case::RecordingCall", "D3d9Case::UnreadableArgs"]
 verified = ["d3d9draw.golden: cover.half, cover.whole, cover.near, cover.fine, cover.past, cover.shared, cover.shared.digest, cover.ccw, cover.none, gouraud.row0, gouraud.row300, gouraud.digest, point.wrap, linear.wrap, linear.clamp, point.zoom, point.zoom.digest, linear.zoom.row100, linear.zoom.digest, trial.row0, trial.row0.end, trial.row1, trial.row300, trial.row575, trial.digest, modulate.digest, modulate.row127, modulate.row255, blend.black, blend.black.row128, blend.white, blend.white.row127, blend.gray, blend.gray.row77, blend.one, blend.one.row77, word.none.replace, word.none.sum, word.none.over, word.none.glow, word.alpha.replace, word.alpha.sum, word.alpha.over, word.alpha.glow, word.opaque.replace, word.opaque.over", "d3d9coord.golden: trial.u, trial.v, full.u, full.v, part.u, part.v, same.u, same.v, sprite.u, sprite.v", "d3d9point.golden: odd.u, odd.v, odd.sprite.u, odd.sprite.v, point.trial.u, point.trial.v, point.same.u, point.same.v, point.half.u, point.half.v", "d3d9state.golden: scene.draw, draw.outside, draw.zero, draw.error"]
 
 [[api]]
 module = "d3d9"
 name = "IDirect3DDevice9::DrawPrimitiveUP"
 contract = "ゲストのメモリの頂点を、画面の座標と一つか二つの色と座標一組 (FVF 0x144 と 0x1C4) として DrawPrimitive と同じ規則で描いて D3D_OK。並びは三角形・帯・扇。アルファの試験 (GREATEREQUAL) が効いていれば、8 ビットへ丸める前の元のアルファが、参照の値を 255 で割った値より小さい画素は描かない。鏡面の状態が効いていれば、テクスチャに頂点の色を掛けた後で二つ目の色を足し、255 で止めてから混ぜる。描いた後の頂点の流れの 0 番は無い。個数 0 は何も描かない。"
-unsupported = ["D3d9Case::DcOutlivesSurface", "D3d9Case::DrawPrimitiveKind", "D3d9Case::DrawState", "D3d9Case::DrawTexture", "D3d9Case::DrawVertex", "D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface", "D3d9Case::NotTexture", "D3d9Case::RecordingCall", "D3d9Case::UnreadableArgs"]
+unsupported = ["D3d9Case::DcOutlivesSurface", "D3d9Case::DepthFit", "D3d9Case::DrawPrimitiveKind", "D3d9Case::DrawState", "D3d9Case::DrawTexture", "D3d9Case::DrawVertex", "D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface", "D3d9Case::NotTexture", "D3d9Case::RecordingCall", "D3d9Case::UnreadableArgs"]
 verified = ["d3d9frame.golden: draw.trial, draw.gray, draw.specular, draw.specular.off, draw.add, stream, stream.null, stream.offset, stream.stride, up.zero, up.outside", "d3d9pal.golden: draw.whole, draw.part, draw.past, draw.larger, draw.opaque, draw.half, draw.half.faded, draw.least, draw.untested"]
 
 [[api]]
@@ -7312,9 +7396,9 @@ verified = ["d3d9frame.golden: memory.multiple", "d3d9view.golden: room.first, r
 [[api]]
 module = "d3d9"
 name = "IDirect3DDevice9::GetBackBuffer"
-contract = "出力先に 裏の面を書き、その参照が一つ増える。"
-unsupported = ["D3d9Case::BackBufferIndex", "D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::UnwritableOut"]
-verified = ["d3d9init.golden: back, back.desc, back.type, back.refs"]
+contract = "0 番のスワップチェーンの番号の裏の面を書き、その参照が一つ増える。無い番号なら NULL を書いて INVALIDCALL。書けない出力先ならアクセス違反の例外。"
+unsupported = ["D3d9Case::BackBufferIndex", "D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotSwapChain", "D3d9Case::UnwritableOut"]
+verified = ["d3d9init.golden: back, back.desc, back.type, back.refs", "d3d9chain.golden: dev.back, dev.back.null.raised"]
 
 [[api]]
 module = "d3d9"
@@ -7528,6 +7612,13 @@ verified = ["d3d9param.golden: frequency.first.0x00000000, frequency.get.0x00000
 
 [[api]]
 module = "d3d9"
+name = "IDirect3DDevice9::GetSwapChain"
+contract = "0 番なら装置のスワップチェーンを書いてその参照が一つ増え、他の番号は NULL を書いて INVALIDCALL。書けない出力先ならアクセス違反の例外。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject"]
+verified = ["d3d9chain.golden: chain, chain.out, chain.same, chain.null.raised"]
+
+[[api]]
+module = "d3d9"
 name = "IDirect3DDevice9::GetTexture"
 contract = "据えたテクスチャの参照を一つ増やし、番地を書いて D3D_OK。無ければ NULL。"
 unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::StateIndex", "D3d9Case::UnwritableOut"]
@@ -7606,8 +7697,8 @@ verified = ["d3d9param.golden: multiply.special, multiply.first.0x00000002"]
 [[api]]
 module = "d3d9"
 name = "IDirect3DDevice9::Present"
-contract = "0 番の裏の面をクライアント領域の大きさのまま窓へ写して D3D_OK。裏の面が二つ以上なら、どの裏の面も一つ後の画素を、最後の裏の面は今まで表に出ていた画素を持つ。最後のエラーを 0 にする。場面の中でも D3D_OK。"
-unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface", "D3d9Case::PresentPart", "D3d9Case::PresentStretch", "D3d9Case::WindowMissing"]
+contract = "0 番の裏の面をクライアント領域の大きさのまま窓へ写して D3D_OK。裏の面が二つ以上なら、どの裏の面も一つ後の画素を、最後の裏の面は今まで表に出ていた画素を持つ。最後のエラーを 0 にする。場面の中では INVALIDCALL。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface", "D3d9Case::NotSwapChain", "D3d9Case::PresentPart", "D3d9Case::PresentStretch", "D3d9Case::WindowMissing"]
 verified = ["d3d9state.golden: present.inside, present, present.error, present.again, present.again.error, window.pixel"]
 
 [[api]]
@@ -7644,6 +7735,13 @@ name = "IDirect3DDevice9::SetCurrentTexturePalette"
 contract = "今のパレットは index 番。"
 unsupported = ["D3d9Case::DcOutlivesSurface", "D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::PaletteUnset"]
 verified = ["d3d9param.golden: palette.use.0x00000000"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::SetDepthStencilSurface"
+contract = "深度の面なら据えて D3D_OK で、見せる参照は変わらない。NULL なら外して D3D_OK、深度の面でない面なら据えた面を変えず INVALIDCALL。"
+unsupported = ["D3d9Case::DcOutlivesSurface", "D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface", "D3d9Case::NotTexture"]
+verified = ["d3d9chain.golden: set, set.refs, set.get, set.target, set.memory, set.null, kept.get"]
 
 [[api]]
 module = "d3d9"
@@ -8089,9 +8187,9 @@ verified = ["d3d9own.golden: data.free.none, data.free, unknown.free"]
 [[api]]
 module = "d3d9"
 name = "IDirect3DSurface9::GetContainer"
-contract = "段の面ならテクスチャ、作った面なら装置への QueryInterface の答え。"
+contract = "段の面ならテクスチャ、スワップチェーンの裏の面ならスワップチェーン、作った面なら装置への QueryInterface の答え。"
 unsupported = ["D3d9Case::ChainContainer", "D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface", "D3d9Case::UnreadableArgs", "D3d9Case::UnwritableOut"]
-verified = ["d3d9own.golden: container, of, release"]
+verified = ["d3d9own.golden: container, of, release", "d3d9chain.golden: container.chain, container.device, container.unknown, target.container"]
 
 [[api]]
 module = "d3d9"
@@ -8190,6 +8288,69 @@ name = "IDirect3DSurface9::UnlockRect"
 contract = "面は Lock していない。"
 unsupported = ["D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface"]
 verified = ["d3d9init.golden: level0.unlock, level0.unlock2"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DSwapChain9::AddRef"
+contract = "参照の数を一つ増やし、増やした数を返す。"
+unsupported = ["D3d9Case::NotDirect3dObject"]
+verified = ["d3d9chain.golden: chain.refs"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DSwapChain9::GetBackBuffer"
+contract = "種類に依らず、番号の裏の面を書いてその参照が一つ増える。裏の面の数を超える番号か NULL の出力先は何も書かず INVALIDCALL。"
+unsupported = ["D3d9Case::BackBufferIndex", "D3d9Case::NotDirect3dObject", "D3d9Case::NotSwapChain", "D3d9Case::UnwritableOut"]
+verified = ["d3d9chain.golden: back, back.null"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DSwapChain9::GetDevice"
+contract = "参照を増やした装置を書いて D3D_OK。書けない出力先ならアクセス違反の例外。"
+unsupported = ["D3d9Case::NotDirect3dObject", "D3d9Case::NotSwapChain"]
+verified = ["d3d9chain.golden: get.device, device.same, get.device.null.raised"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DSwapChain9::GetDisplayMode"
+contract = "出力先に今の表示モード。"
+unsupported = ["D3d9Case::NotDirect3dObject", "D3d9Case::NotSwapChain", "D3d9Case::UnwritableOut"]
+verified = ["d3d9chain.golden: mode"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DSwapChain9::GetPresentParameters"
+contract = "決めた設定の十四語を書いて D3D_OK。書けない出力先ならアクセス違反の例外。"
+unsupported = ["D3d9Case::NotDirect3dObject", "D3d9Case::NotSwapChain"]
+verified = ["d3d9chain.golden: parameters, parameters.null.raised"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DSwapChain9::GetRasterStatus"
+contract = "出力先に今の時刻の走査線の位置で D3D_OK。"
+unsupported = ["D3d9Case::NotDirect3dObject", "D3d9Case::NotSwapChain", "D3d9Case::UnwritableOut"]
+verified = ["d3d9chain.golden: raster, raster.bounded"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DSwapChain9::Present"
+contract = "0 番の裏の面をクライアント領域の大きさのまま窓へ写して D3D_OK で、最後のエラーを 0 にする。裏の面が二つ以上なら画素を回す。場面の中でも D3DPRESENT_DONOTWAIT でも同じ。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface", "D3d9Case::NotSwapChain", "D3d9Case::PresentPart", "D3d9Case::PresentStretch", "D3d9Case::WindowMissing"]
+verified = ["d3d9chain.golden: present, present.flag, second.present, orphan.scene"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DSwapChain9::QueryInterface"
+contract = "IUnknown か IDirect3DSwapChain9 の番号なら、参照を増やした自分を書いて S_OK。他は NULL を書いて E_NOINTERFACE。"
+unsupported = ["D3d9Case::NotDirect3dObject", "D3d9Case::UnreadableArgs", "D3d9Case::UnwritableOut"]
+verified = ["d3d9chain.golden: unknown, chain, device, resource, surface"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DSwapChain9::Release"
+contract = "参照の数を一つ減らし、減らした数を返す。0 になれば装置の参照を返し、足したスワップチェーンなら消える。据えたままの裏の面は残る。"
+unsupported = ["D3d9Case::DcOutlivesSurface", "D3d9Case::NotDirect3dObject"]
+verified = ["d3d9chain.golden: chain.release, chain.last, second.release, orphan.release, orphan.refs"]
 
 [[api]]
 module = "d3d9"
@@ -12804,8 +12965,8 @@ verified = ["dsound.golden: compact", "comdsound.golden: seven.compact, eight.co
 module = "dsound"
 name = "IDirectSound::CreateSoundBuffer"
 contract = "Initialize の前の装置は DSERR_UNINITIALIZED。実機の行列どおり一次・二次バッファを作る。一次は bytes 0・形式 NULL で、CTRLFREQUENCY・STATIC・CTRLPOSITIONNOTIFY・CTRLFX・GLOBALFOCUS を付けない (付けると出力に触れずに E_INVALIDARG)。DSBUFFERDESC は 0x14 と 0x24 バイト (IDirectSound の装置の 0x20 と 0x28 は出力に触れずに E_INVALIDARG)。0x24 の guid3DAlgorithm は、DirectSoundCreate の装置では知られていない GUID を読み捨て、DS3DALG_NO_VIRTUALIZATION は DSBCAPS_CTRL3D が無ければ E_INVALIDARG。DirectSoundCreate8 の装置では DSBCAPS_CTRL3D の無い 0 でない GUID は E_INVALIDARG。二次は形式と大きさが要り、長さはフレームの倍数に伸ばす。不正な組合せは NULL と E_INVALIDARG。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
-unsupported = ["DsoundCase::NotDirectSoundObject", "DsoundCase::UnreadableArgs", "DsoundCase::UnwritableOut", "DsoundCase::BufferDescSize", "DsoundCase::PrimaryBufferFlags", "DsoundCase::NonPcmFormat", "DsoundCase::SoundBufferTooLarge", "DsoundCase::NotDevice", "DsoundCase::UnmeasuredAlgorithm"]
-verified = ["dsound.golden: csb-primary, csb-sec, csb-sec-nowfx, csb-sec-zero, csb-sec-freq, csb-sec-allctl, csb-primary-wfx, csb-primary-bytes, csb-both, csb-nocoop", "dsound8.golden: primary-24, primary-14, primary-alg, second-24, second-14, second-alg", "dsdesc.golden: uncoop.primary, uncoop.second, primary, eight.primary, kept", "dsdesc7.golden: primary.24, primary.24.globalfocus, primary.14.globalfocus, primary.24.volume, primary.24.sticky, second.24, second.14, second.20, second.28", "comdsound.golden: seven.create_buffer, seven.create_buffer.null, seven.create_buffer.kept, seven.create_buffer24, eight.create_buffer, eight.create_buffer.null, eight.create_buffer.kept, eight.create_buffer24", "dsoundseven.golden: primary, primary.novirt, primary.junk, second.short, second.zero, second.novirt, second.junk, voice.junk, ctrl3d.zero, ctrl3d.novirt, ctrl3d.junk", "dsodd.golden: channels, caps, lock.whole, lock.one_more, lock.last.wrap, lock.end"]
+unsupported = ["DsoundCase::NotDirectSoundObject", "DsoundCase::UnreadableArgs", "DsoundCase::UnwritableOut", "DsoundCase::BufferDescSize", "DsoundCase::PrimaryBufferFlags", "DsoundCase::UnmeasuredFormat", "DsoundCase::SoundBufferTooLarge", "DsoundCase::NotDevice", "DsoundCase::UnmeasuredAlgorithm"]
+verified = ["dsformat.golden: (全ての行)", "dsound.golden: csb-primary, csb-sec, csb-sec-nowfx, csb-sec-zero, csb-sec-freq, csb-sec-allctl, csb-primary-wfx, csb-primary-bytes, csb-both, csb-nocoop", "dsound8.golden: primary-24, primary-14, primary-alg, second-24, second-14, second-alg", "dsdesc.golden: uncoop.primary, uncoop.second, primary, eight.primary, kept", "dsdesc7.golden: primary.24, primary.24.globalfocus, primary.14.globalfocus, primary.24.volume, primary.24.sticky, second.24, second.14, second.20, second.28", "comdsound.golden: seven.create_buffer, seven.create_buffer.null, seven.create_buffer.kept, seven.create_buffer24, eight.create_buffer, eight.create_buffer.null, eight.create_buffer.kept, eight.create_buffer24", "dsoundseven.golden: primary, primary.novirt, primary.junk, second.short, second.zero, second.novirt, second.junk, voice.junk, ctrl3d.zero, ctrl3d.novirt, ctrl3d.junk", "dsodd.golden: channels, caps, lock.whole, lock.one_more, lock.last.wrap, lock.end"]
 
 [[api]]
 module = "dsound"
@@ -12929,13 +13090,13 @@ verified = ["dsound.golden: buf-pos0-hr, buf-pos0-play, buf-pos0-write, pos-adva
 [[api]]
 module = "dsound"
 name = "IDirectSoundBuffer::GetFormat"
-contract = "作ったときの PCM 形式を size の分だけ書き、written に 18 を書いて DS_OK。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "今の形式の全てのバイト (PCM は 18、他は 18 + cbSize) を書き、その数を written に書いて DS_OK。NULL の出力には書かない。size が足りなければ何も書かずに E_INVALIDARG。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
     "DsoundCase::NotDirectSoundObject",
     "DsoundCase::NotSoundBuffer",
     "DsoundCase::UnwritableOut",
 ]
-verified = ["dsound.golden: buf-getfmt-hr, buf-fmt-ch, buf-fmt-rate, buf-fmt-bits", "dsound8.golden: primary-format, primary-format-set, second-format"]
+verified = ["dsformat.golden: (全ての行)", "dsound.golden: buf-getfmt-hr, buf-fmt-ch, buf-fmt-rate, buf-fmt-bits", "dsound8.golden: primary-format, primary-format-set, second-format"]
 
 [[api]]
 module = "dsound"
@@ -13061,15 +13222,15 @@ verified = ["dsound.golden: setpos0-hr, setpos-outside, jump-setpos, jump-wait, 
 [[api]]
 module = "dsound"
 name = "IDirectSoundBuffer::SetFormat"
-contract = "NULL は E_INVALIDARG。二次バッファでは DSERR_INVALIDCALL。一次バッファでは、協調レベルが 2 か 3 の装置なら PCM 形式を覚えて DS_OK、据えていないか 1 なら DSERR_PRIOLEVELNEEDED。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "NULL は E_INVALIDARG。二次バッファでは DSERR_INVALIDCALL。一次バッファでは、値の合わない PCM・浮動小数・WAVEFORMATEXTENSIBLE は E_INVALIDARG、協調レベルを据えていないか 1 なら DSERR_PRIOLEVELNEEDED、WAVEFORMATEXTENSIBLE でない 3 チャンネル以上の PCM は DSERR_ALLOCATED、他は形式を覚えて DS_OK (16 ビットの器の 8 ビットの PCM は 8 ビットの PCM として)。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
     "DsoundCase::NotDirectSoundObject",
     "DsoundCase::UnreadableArgs",
-    "DsoundCase::NonPcmFormat",
+    "DsoundCase::UnmeasuredFormat",
     "DsoundCase::PrimaryAtWriteLevel",
     "DsoundCase::PrimaryOutlivesDevice",
 ]
-verified = ["dsound.golden: buf-setfmt-null, buf-setfmt-same, buf-setfmt-diff, prim-setfmt", "dsprimary.golden: level0x00000000.setformat, level0x00000001.setformat, level0x00000002.setformat, level0x00000003.setformat"]
+verified = ["dsformat.golden: (全ての行)", "dsound.golden: buf-setfmt-null, buf-setfmt-same, buf-setfmt-diff, prim-setfmt", "dsprimary.golden: level0x00000000.setformat, level0x00000001.setformat, level0x00000002.setformat, level0x00000003.setformat"]
 
 [[api]]
 module = "dsound"
@@ -15458,7 +15619,7 @@ verified = ["palette.golden: create.16, create.version0, create.version200, crea
 module = "gdi32"
 name = "CreatePatternBrush"
 contract = "ビットマップの今の画素を写した、大きさのままの模様のブラシを作る (DC に選んであるビットマップでも)。白黒の装置のビットマップの模様は、塗るときの DC の文字の色 (0) と背景の色 (1) になる。ビットマップでなければ NULL。最後のエラーは変えない。"
-unsupported = ["Gdi32Case::PixelOutsideColorTable"]
+unsupported = ["Gdi32Case::ArtworkPixels", "Gdi32Case::PixelOutsideColorTable"]
 verified = ["bmpmake.golden: pattern.mono8, pattern.mono3, pattern.mono8x10, pattern.selected, pattern.color9x5, pattern.changed, pattern.dib32, pattern.dib1, pattern.null, pattern.notbitmap, pattern.stock, pattern.deleted"]
 
 [[api]]
@@ -15906,7 +16067,7 @@ verified = ["gdi.golden: dib8.table, dib8.table.3"]
 module = "gdi32"
 name = "GetDIBits"
 contract = "画素を読まない (lpvBits が NULL) 呼び出し: ビット数 0 の見出しには BITMAPINFOHEADER (幅、高さ、planes 1、32 ビット、BI_BITFIELDS、画素の長さ、他は 0) を書き、32 ビットの BI_BITFIELDS の見出しには続く赤・緑・青のマスク (0xFF0000・0xFF00・0xFF) を書く。最後のエラーは変えず、行の数 (高さまで) を返す。画素を読む呼び出し (lpvBits あり): 同じ幅の 1/4/8/16 (555, 565)/24/32 ビット間で各走査線の画素を変換する (16/24/32 から 8 への変換は除く)。16 ビットの BI_BITFIELDS は元が 565 の場合だけ 565、他は 555 でマスクも返す。走査線は画像の下から数え、写す行は詰めて並ぶ (下向きならメモリの行 j は走査線 start+j、上向きなら写す範囲の上から j 番目)。画像全体のバイト数を biSizeImage に書き、biClrUsed と biClrImportant を 0 にする。戻り値は写した行数 (0 行でも 1)。DC かビットマップが NULL なら 0。 画面と互換のビットマップは 32・24・16 ビットで (32 ビットは上の 8 ビットまで: WHITENESS で塗った画素は 0xFF、BLACKNESS と作ったままは 0)、白黒のビットマップは 32 ビットで、同じ形の DIB と同じ規則で読む。 行の末尾の余白は 0 にし、最後のバイトの使わないビットも 0 にする。"
-unsupported = ["Gdi32Case::NotDc", "Gdi32Case::OtherDeviceBitmap", "Gdi32Case::DibBadSize", "Gdi32Case::NonzeroStartScan", "Gdi32Case::DibPalColors", "Gdi32Case::UnreadableBitmapInfo", "Gdi32Case::OtherInfoHeader", "Gdi32Case::OtherBitfieldsLayout", "Gdi32Case::UnwritableBitmapInfo", "Gdi32Case::ReadPixelsNotDibSection", "Gdi32Case::FormMismatch", "Gdi32Case::ZeroHeightForm", "Gdi32Case::UnreadablePixelMemory", "Gdi32Case::UnwritablePixelMemory", "Gdi32Case::PixelOutsideColorTable", "Gdi32Case::ColorsBeyondBitCount", "Gdi32Case::TrueColorTo8BitPalette"]
+unsupported = ["Gdi32Case::ArtworkPixels", "Gdi32Case::NotDc", "Gdi32Case::OtherDeviceBitmap", "Gdi32Case::DibBadSize", "Gdi32Case::NonzeroStartScan", "Gdi32Case::DibPalColors", "Gdi32Case::UnreadableBitmapInfo", "Gdi32Case::OtherInfoHeader", "Gdi32Case::OtherBitfieldsLayout", "Gdi32Case::UnwritableBitmapInfo", "Gdi32Case::ReadPixelsNotDibSection", "Gdi32Case::FormMismatch", "Gdi32Case::ZeroHeightForm", "Gdi32Case::UnreadablePixelMemory", "Gdi32Case::UnwritablePixelMemory", "Gdi32Case::PixelOutsideColorTable", "Gdi32Case::ColorsBeyondBitCount", "Gdi32Case::TrueColorTo8BitPalette"]
 verified = ["compatbits.golden: white, white.screen, white.top_down, white.24, fresh, up, down, part, over, beyond", "screen.golden: dibits.first, dibits.first.error, info.first, dibits.second, dibits.second.error, info.second", "gdibits.golden: get.all, get.part, get.over, get.top, nulldc.get, nullbmp.get", "dibpad.golden: (全ての行)"]
 
 [[api]]
@@ -16482,6 +16643,7 @@ module = "gdi32"
 name = "SelectObject"
 contract = "ビットマップ・ブラシ・ペン・論理フォントを DC に選び、同じ種類の前のオブジェクトを返す (DC の作成時のペンは BLACK_PEN、フォントはメモリ DC も画面の DC も SYSTEM_FONT)。別の DC に選んである (保存中を含む) ビットマップと消したフォントは選ばずに NULL。最後のエラーは変えない。標準のパレットは ERROR_INVALID_FUNCTION、フォントを NULL の DC に選べば ERROR_INVALID_HANDLE、DeleteDC で消した DC は ERROR_INVALID_PARAMETER で NULL。NULL のオブジェクトは何も選ばずに NULL (最後のエラーは変えない)。"
 unsupported = [
+    "Gdi32Case::ArtworkPixels",
     "Gdi32Case::NotDc",
     "Gdi32Case::UnselectableHandle",
     "Gdi32Case::SelectedPalette",
@@ -24647,6 +24809,13 @@ verified = ["screen.golden: current, mode, mode.end, registry, named.registry, n
 
 [[api]]
 module = "user32"
+name = "EnumThreadWindows"
+contract = "スレッドの最上位のウィンドウ (隠れたもの、持ち主のあるものも) を重なりの順に、既定の IME のウィンドウを終わりに、呼び返しへ (ウィンドウ、データ) で渡す。始めの並びのうち壊したものは飛ばす。呼び返しが 0 を返せば止めて 0、他は最後の呼び返しの答え。ウィンドウの無い呼んだスレッドは TRUE。無い番号と、ウィンドウもメッセージの列も持たない他のスレッドは ERROR_INVALID_PARAMETER で TRUE。他は最後のエラーを変えない。"
+unsupported = ["User32Case::EnumThreadZero", "User32Case::EnumWithDyingWindow", "User32Case::ComboListWindow"]
+verified = ["enumthread.golden: (全ての行)"]
+
+[[api]]
+module = "user32"
 name = "EnumWindows"
 contract = "このプロセスのウィンドウ (sake にプロセスの外のウィンドウは無い) を新しく作った順 (Z 順) に、呼び返しへ (ウィンドウ、データ) で渡す。呼び返しが 0 を返せば止めて FALSE、全て呼べば最後の呼び返しの答え (ウィンドウが無ければ TRUE)。壊したウィンドウは来ない (呼び返しの中で壊したものも)。最後のエラーは変えない。"
 unsupported = ["User32Case::EnumWithVisible", "User32Case::EnumWithDyingWindow", "User32Case::ComboListWindow"]
@@ -24914,6 +25083,13 @@ name = "GetGUIThreadInfo"
 contract = "番号のスレッド (0 は前面のウィンドウのスレッド) の活性・フォーカス・捕まえ・挿入点のウィンドウと、挿入点の長方形 (最後に置いた位置からの大きさ、0 の幅と高さは 1) を cbSize の後ろへ書いて TRUE。印とメニューと動かし中のウィンドウは 0。cbSize が 48 でないか、番号のスレッドが無いか、メッセージの列をまだ持たない別のスレッドなら、何も書かずに ERROR_INVALID_PARAMETER で FALSE。"
 unsupported = ["User32Case::ForegroundComing", "User32Case::OtherAppWindowForeground"]
 verified = ["wininfo.golden: thread.self, thread.none", "guiinfo.golden: hidden, top_shown, left_focus, top_capture, caret_made, caret_placed, caret_again, caret_gone", "threadinfo.golden: caret.gray, caret.bitmap, caret.deleted, caret.negative, caret.thin, other.plain, other.window, other.gone, self.shown, zero"]
+
+[[api]]
+module = "user32"
+name = "GetIconInfo"
+contract = "カーソルの印 (0)、熱点、新しいビットマップの hbmMask と hbmColor を書いて TRUE。白黒のカーソルは AND の面の下に XOR の面を続けた高さ二倍の hbmMask と NULL の hbmColor、色のカーソルは 1 ビットの AND の面と、上の 8 ビットが 0 の 32 ビットの色の面。最後のエラーは変えない。無いか壊したカーソルは何も書かず FALSE と ERROR_INVALID_CURSOR_HANDLE。"
+unsupported = ["User32Case::SystemCursorPlanes", "User32Case::UncreatedOrDyingCursor", "User32Case::UnwritableOut"]
+verified = ["iconinfo.golden: (全ての行)"]
 
 [[api]]
 module = "user32"

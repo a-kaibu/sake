@@ -178,7 +178,7 @@ fn section_cells(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dib: &Dib) -> Re
 }
 
 /// # 契約
-/// - 拒む: 色表の外の番号の画素のある DIB セクションなら `End`。オブジェクトが尽きれば `Limit(Objects)`
+/// - 拒む: 色表の外の番号の画素のある DIB セクションか、システムのカーソルの絵なら `End`。オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: ビットマップの今の画素を写した模様のブラシを作り、ハンドルを返す (DC に選んであるビットマップでも)。ビットマップでなければ NULL。最後のエラーは変えない @test(sake::guests bmpmake::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 画素を読むために借りる
@@ -190,6 +190,7 @@ fn create_pattern_brush(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap,): (u32,)) -> Result
     let found = ctx.dll().bitmap(Hgdi(bitmap)).cloned();
     let tile = match found {
         None => return Ok(Reply::Return(0)),
+        Some(Bitmap::Artwork(_)) => return Err(unsupported(API, Gdi32Case::ArtworkPixels)),
         Some(Bitmap::Default) => Tile { width: 1, height: 1, cells: Cells::Mono(vec![false]), depth: Depth::Indexed1, style: BS_PATTERN },
         Some(Bitmap::Device(device)) => Tile::of_device(&device),
         Some(Bitmap::Dib(dib)) => Tile { width: dib.layout.width(), height: dib.layout.height(), cells: Cells::Color(section_cells(ctx, API, &dib)?), depth: dib.layout.depth(), style: BS_PATTERN },
