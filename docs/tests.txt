@@ -1221,6 +1221,7 @@ sake-prof tests_page::the_manifest_is_indexed_with_titles_and_makers
 sake-prof tests_page::the_report_holds_every_section_and_no_raw_markup
 sake-prof tests_page::the_summary_names_every_measure_once
 sake-prof tests_page::the_triage_names_the_stop_and_what_to_do_next
+sake-ssa dedupe::tests::every_small_removal_mask_has_the_same_ranks_as_a_prefix_scan
 sake-ssa simplify::tests::collisions_keep_their_values_when_the_table_grows
 sake-ssa simplify::tests::the_table_returns_the_first_number_of_each_value
 sake-ssa::ssa alias::a_store_through_an_alias_is_seen_by_the_next_load
