@@ -44,7 +44,9 @@ fn guest_guids(repo: &Repo, report: &mut Report) {
     for ending in [".c", ".h"] {
         for (path, text) in repo.under("guest/", ending) {
             for Declared { line, name, value } in text.lines().enumerate().filter_map(|(at, text)| declared(at.saturating_add(1), text)) {
-                if *heads.entry(value.first().copied()).or_insert_with(|| value.clone()) != value {
+                // 全てが 0 の GUID (GUID_NULL) の先頭は IID_IUnknown と同じ 0 だが、書き誤りではない。
+                let null = value.iter().all(|&word| word == 0);
+                if !null && *heads.entry(value.first().copied()).or_insert_with(|| value.clone()) != value {
                     report.add(path, line, format!("{name} は、先頭の 32 ビットの同じほかのゲストの GUID と残りが違う: どちらかの書き誤り (でたらめの値なら名前に {MADE_UP} を入れる)"));
                 }
                 if *names.entry(name.clone()).or_insert_with(|| value.clone()) != value {
