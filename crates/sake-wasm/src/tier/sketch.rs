@@ -70,10 +70,16 @@ pub(super) fn entry_need(block: &Block, full: bool) -> u32 {
     // 周の実行量は入口で確かめる。途中の出口は作用からだけ開く:
     // 失敗なら作用のある命令の前、コードへの書き込みならその命令の後。
     // それ以外の途中の状態は、上書きされれば入口で必要な値ではない。
-    let exits = block.steps.iter().enumerate().filter_map(|(at, step)| {
-        let observed = !step.range().is_empty() || block.steps.get(at.saturating_add(1)).is_none_or(|next| !next.range().is_empty());
-        observed.then_some(step)
-    }).flat_map(|step| state_uses(block, step).into_iter().flatten());
+    let boundaries = block.steps.windows(2).filter_map(|pair| {
+        let step = pair.first()?;
+        let next = pair.get(1)?;
+        if step.range().is_empty() && next.range().is_empty() {
+            None
+        } else {
+            Some(step)
+        }
+    });
+    let exits = boundaries.chain(block.steps.last()).flat_map(|step| state_uses(block, step).into_iter().flatten());
     let value = block.steps.last().filter(|_| full).map(|last| (last.after().flags, ALL));
     let need = demand(block, effects.chain(exits).chain(value));
     block.nodes.iter().position(|node| *node == Node::Input(Input::Flags)).and_then(|at| need.get(at).copied()).unwrap_or(0)
