@@ -22,9 +22,11 @@ use super::font::Font;
 use super::extents::read_units;
 use super::ttf::{self, Ttf};
 use super::widths::is_no_dc;
+use super::raster::raster_of;
 use super::{memfont_of, sysfont_of, system, system_codes, system_error};
 use self::ext::{ext_text_out_a, ext_text_out_w};
-use self::laid::{Laid, Marks, Pace, arranged, memory_line};
+use self::laid::{Laid, Marks, Pace, arranged, memory_line, raster_line};
+pub(super) use self::laid::spaced;
 use crate::win::gdi32::{Brush, Hgdi, SYSTEM_FONT};
 use crate::end::End;
 use crate::win::api::{Api, api, unsupported};
@@ -180,6 +182,9 @@ fn system_letters(api: &'static str, face: system::SystemFace, logical: &Font, t
 fn laid(gdi: &Gdi, api: &'static str, dc: u32, text: &Text, (extra, pace): (i32, &Pace), depth: Depth, smoothing: Smoothing) -> Result<Laid, End> {
     if let Some((ttf, logical)) = memfont_of(gdi, dc) {
         return memory_line(api, ttf, logical, &memory_glyphs(api, ttf, text)?, i64::from(extra), pace, smoothing);
+    }
+    if let (Some(font), Text::Ansi(bytes)) = (raster_of(gdi, dc), text) {
+        return raster_line(api, font, bytes, i64::from(extra), pace);
     }
     let (face, logical) = sysfont_of(gdi, dc).ok_or(unsupported(api, Gdi32Case::DrawNonMemoryFont))?;
     let letters = system_letters(api, face, logical, text)?;
@@ -358,7 +363,7 @@ pub(in crate::win::gdi32) fn label(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, u32, u32) -> Result<Vec<u8>, End>)]
 fn drawn_bytes(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, text: u32, len: u32) -> Result<Vec<u8>, End> {
-    if memfont_of(ctx.dll(), dc).is_none() && sysfont_of(ctx.dll(), dc).is_none() {
+    if memfont_of(ctx.dll(), dc).is_none() && sysfont_of(ctx.dll(), dc).is_none() && raster_of(ctx.dll(), dc).is_none() {
         return Err(unsupported(api, Gdi32Case::DrawNonMemoryFont));
     }
     super::read_text(ctx, api, text, len)

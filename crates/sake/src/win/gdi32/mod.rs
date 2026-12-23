@@ -396,6 +396,8 @@ pub struct Gdi {
     pub(crate) font_reads: BTreeMap<kome::IoId, text::fontfile::FontRead>,
     /// 機械のフォントのファイル (プロセスの初めに [`text::system::load`] で読む。システムのフォントを名前で選ぶ)。
     pub(crate) system: Vec<text::sysface::FontFile>,
+    /// 点の文字の標準のフォント (プロセスの初めに [`text::raster::Rasters::load`] で読む)。
+    pub(in crate::win) rasters: text::raster::Rasters,
     /// スレッドの束ねる数 (GdiSetBatchLimit で替えたスレッドだけ)。
     batches: BTreeMap<ThreadId, u32>,
     /// ビットマップの覚え書きの大きさ (SetBitmapDimensionEx で覚えたものだけ)。
@@ -417,7 +419,7 @@ impl Default for Gdi {
         for (index, object) in stock_objects() {
             objects.insert(stock(index), object);
         }
-        Gdi { objects, handles: Handles::FIRST, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), displays: BTreeMap::new(), memfonts: Vec::new(), next_memfont: 1, font_reads: BTreeMap::new(), system: Vec::new(), batches: BTreeMap::new(), dimensions: BTreeMap::new(), profile_named: false, managed: BTreeSet::new(), tiles: BTreeMap::new(), font_list: crate::run::FontList::default() }
+        Gdi { objects, handles: Handles::FIRST, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), displays: BTreeMap::new(), memfonts: Vec::new(), next_memfont: 1, font_reads: BTreeMap::new(), system: Vec::new(), rasters: text::raster::Rasters::default(), batches: BTreeMap::new(), dimensions: BTreeMap::new(), profile_named: false, managed: BTreeSet::new(), tiles: BTreeMap::new(), font_list: crate::run::FontList::default() }
     }
 }
 

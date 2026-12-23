@@ -78,7 +78,7 @@ fn measured(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, text: &[u16]) ->
             i32::try_from(height).map_err(|_| unsupported(api, Gdi32Case::TooWide))?
         }
         Fonted::Machine(found, _) => found.height().map_err(|error| system_error(api, error))?,
-        Fonted::Stock => return Err(unsupported(api, Gdi32Case::UnmeasuredSystemFont)),
+        Fonted::Raster(_) | Fonted::Stock => return Err(unsupported(api, Gdi32Case::UnmeasuredSystemFont)),
     };
     if extra < 0 && matches!(font, Fonted::Machine(..)) {
         return Err(unsupported(api, Gdi32Case::UnmeasuredSystemFont));
