@@ -193,7 +193,7 @@ d3d11_uint8_truncates	1	全ての 32 ビットの単精度の値
 d3d11_units_cover	3	三つの覆う画素と、全ての 32 ビットの画素の数
 d3d11_unorm_is_nearest	1	全ての 32 ビットの単精度の値を 255 倍した整数。他の倍率は実機の出力だけ
 d3d11_usage_pairs	1	使い方・結び先・CPU の触り方の全ての 32 ビットの値
-d3d11_view_dimensions	7	四つの種類・六つの次元と、全ての 32 ビットの番号
+d3d11_view_dimensions	11	四つの種類・十の次元と、全ての 32 ビットの番号
 d3d11_view_ranges	1	全ての 32 ビットの数・先頭・個数
 d3d11_viewports	7	範囲の六つの単精度の値の全て
 d3d12_classes_make_their_kinds	17	任意の二つのクラス
