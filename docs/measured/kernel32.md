@@ -712,6 +712,20 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - WaitForSingleObjectEx は APC が無ければ警告可能でも WaitForSingleObject と同じ答え (NULL は WAIT_FAILED と ERROR_INVALID_HANDLE)。
 - 通知の時刻 (診断 waitgrid、QPC 10 MHz で 10 回ずつ。golden にはしない): timeBeginPeriod(1) の間、割り込みの直後からの 0.5 ミリ秒は約 1 ミリ秒、1.5 ミリ秒は約 2 ミリ秒、1 ミリ秒は 1 か 2 ミリ秒、10 ミリ秒は約 10 ミリ秒で解ける (Sleep(1) は 2 ミリ秒が多い)。期限以後 (同じ時刻を含む) の最初の割り込みで通知し、Sleep の「後の最初の割り込み」とは違う。timeEndPeriod の後は 15.625 ミリ秒の格子 (1 ミリ秒は約 14.6 ミリ秒、16 ミリ秒は約 30 ミリ秒)。
 
+## 新しい形のスレッドの置き場 (guest/tpwork.golden・tpgroup.golden・tptimer.golden、CI の Windows (windows-2025)、2026-12-22)
+
+- 作る関数は、環境の版を断らない (0 から 4)。優先は版 2 から見て、3 以上は NULL と 87。関数の NULL と、1・2 の他のフラグは、最後のエラーを 87 にして 0xC000000D の例外 (続けられる、引数なし)。他の関数の NULL も同じ例外だが、SetThreadpoolWait と CloseThreadpoolWait の NULL だけは読むアクセス違反。
+- 一つのスレッドの置き場では、優先の高い順、同じ優先なら頼んだ順に動く。同じ仕事を続けて頼んでも一回分ずつ並び直す: a・a・b・a・b・b と頼むと a・b・a・b・a・b と動く。
+- スレッドの上限より下限が大きければ、下限の数だけ同時に動く。後から上限を下げても下限が効き、下限を 0 に戻すと上限に戻る。
+- 上限 0 は決まらない: スレッドが二つ残る置き場では二つ動き、一つに減らした後では一つも動かない。sake は扱わない。
+- 閉じた置き場では、動いている関数は続くが、閉じる前に頼んで始まっていない仕事も、後から頼んだ仕事も動かない (待つと戻らない)。
+- 組を片付けると、取り消しの関数は cancel が FALSE でも、もう動き終えた仕事や置いただけのタイマーと待ちにも呼ばれる。TrySubmitThreadpoolCallback の仕事と、先に閉じた物には呼ばれない。一つずつ、取り消しの関数、終わりの関数の順で、作った順に進む。
+- IsThreadpoolTimerSet は、一度きりのタイマーが動いた後も TRUE。SetThreadpoolTimerEx の答えは、まだ来ていない期限があったかで、動いた後は FALSE。取り消して待つと期限も外れる (取り消さずに待てば残る)。
+- タイマーの期限 0 と過ぎた時刻はすぐに動く。間隔より関数が長ければ重なって動く。
+- 待ちは一度だけ動く。期限 0 でも、合図された対象は合図 (0) として受け、合図を取る。置き直すと前の対象の合図は取られない。済んだが動いていない分が二つあれば、それぞれの答えが順に渡る。
+- 待ちに置けないハンドルは、続けられない 0xC000070A の例外で、引数は状態・ハンドル・待ち・0・関数。状態は、無いハンドルが 0xC0000008、mutex が 0xC00000F1、写像が 0xC0000022。
+- CallbackMayRunLong は、一つのスレッドの置き場では FALSE と 565。二度目と、環境で長いと言った仕事の中からは例外。SetEventWhenCallbackReturns などの二度目も例外で、一度目に渡した物は残る。
+
 ## 暦の情報の列挙 EnumCalendarInfoA (calinfo.golden・calera.golden、英語版 Windows)
 
 - 地域の暦: 英語 (米国) 1・2、日本語 (日本) 1・3・2 (ENUM_ALL_CALENDARS の順)。地域に無い暦は ERROR_INVALID_PARAMETER
