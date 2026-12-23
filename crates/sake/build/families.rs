@@ -12,7 +12,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::emit::Lines;
+use crate::emit::{Lines, number};
 
 /// 全ての高さと太さを guest/gdipfont.golden で測った族 (行の高さが em と同じ機械の書体)。
 const WHOLE: [&str; 3] = ["MS Gothic", "MS PGothic", "MS UI Gothic"];
@@ -56,10 +56,6 @@ struct Family {
 struct Other {
     name: Vec<u16>,
     family: Option<usize>,
-}
-
-fn number<T: std::str::FromStr>(text: &str) -> Result<T, String> {
-    text.parse().map_err(|_| format!("数でない: {text}"))
 }
 
 /// 四桁の 16 進の続きの名前。

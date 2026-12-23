@@ -31,6 +31,16 @@
 # - behaviors: false なら guests.rs は偽のホストの様々な振る舞いの性質試験を作らない (一度の実行が重いゲスト)。
 
 [[guest]]
+name = "ddattach"
+about = "面の五つの版の AddAttachedSurface と DeleteAttachedSurface のゲスト (`guest/ddattach.c`)。"
+golden = true
+
+[[guest]]
+name = "ddunique"
+about = "面の GetUniquenessValue が増える操作のゲスト (`guest/ddunique.c`)。"
+golden = true
+
+[[guest]]
 name = "headless"
 about = "縦断シナリオのゲスト (`guest/headless.c`)。"
 golden = true
@@ -162,6 +172,201 @@ about = "DirectDraw の版の行列のゲスト (`guest/ddver.c`)。"
 golden = true
 
 [[guest]]
+name = "ddfaces"
+about = "DirectDraw と面の版ごとのインターフェイスの問い合わせのゲスト (`guest/ddfaces.c`)。"
+golden = true
+
+[[guest]]
+name = "ddshare"
+about = "DirectDraw の版が本体・IDirect3D・作った物の参照をどう分け合うかのゲスト (`guest/ddshare.c`)。"
+golden = true
+
+[[guest]]
+name = "ddrefs"
+about = "DirectDraw の版ごとに作った面・色表・クリッパの参照の数のゲスト (`guest/ddrefs.c`)。"
+golden = true
+
+[[guest]]
+name = "ddowner"
+about = "テクスチャの面が持つ IDirect3D7 の参照と、深度の面の付け外しのゲスト (`guest/ddowner.c`)。"
+golden = true
+
+[[guest]]
+name = "ddparts"
+about = "ミップマップの下の段とキューブマップの面が、根の面と分け合うもののゲスト (`guest/ddparts.c`)。"
+golden = true
+
+[[guest]]
+name = "ddgamma"
+about = "IDirectDrawGammaControlのゲスト (`guest/ddgamma.c`)。"
+golden = true
+
+[[guest]]
+name = "ddcreate"
+about = "CreateSurface の性質・旗の一つずつの答えと、作った面の記述のゲスト (`guest/ddcreate.c`)。"
+golden = true
+
+[[guest]]
+name = "ddmany"
+about = "CreateSurface の性質・旗・大きさ・形式の乱数の組のゲスト (`guest/ddmany.c`)。"
+golden = true
+
+[[guest]]
+name = "ddmips"
+about = "CreateSurface のミップマップの段の数とキューブマップのゲスト (`guest/ddmips.c`)。"
+golden = true
+
+[[guest]]
+name = "dddepth"
+about = "CreateSurface の深度の面と 3D の描画先のゲスト (`guest/dddepth.c`)。"
+golden = true
+
+[[guest]]
+name = "ddformat"
+about = "CreateSurface の画素の形式のゲスト (`guest/ddformat.c`)。"
+golden = true
+
+[[guest]]
+name = "ddfvf"
+about = "CreateSurface の、FVF とテクスチャの段の欄と、残した旗のゲスト (`guest/ddfvf.c`)。"
+golden = true
+
+[[guest]]
+name = "ddlisted"
+about = "EnumSurfaces と EnumAttachedSurfaces の旗と引数のゲスト (`guest/ddlisted.c`)。"
+golden = true
+
+[[guest]]
+name = "ddslots"
+about = "面の五つの版の全ての方法のゲスト (`guest/ddslots.c`)。"
+golden = true
+
+[[guest]]
+name = "ddsearch"
+about = "EnumSurfaces の記述の欄ごとの照合のゲスト (`guest/ddsearch.c`)。"
+golden = true
+
+[[guest]]
+name = "ddlistable"
+about = "形式だけの記述で作れる面の、IDirectDraw7 の列挙のゲスト (`guest/ddlistable.c`)。"
+golden = true
+
+[[guest]]
+name = "ddlistable1"
+about = "形式だけの記述で作れる面の、IDirectDraw の列挙のゲスト (`guest/ddlistable1.c`)。"
+golden = true
+
+[[guest]]
+name = "ddlistcaps"
+about = "能力と形式の記述で作れる面の、IDirectDraw7 の列挙のゲスト (`guest/ddlistcaps.c`)。"
+golden = true
+
+[[guest]]
+name = "ddlistcaps1"
+about = "能力と形式の記述で作れる面の、IDirectDraw の列挙のゲスト (`guest/ddlistcaps1.c`)。"
+golden = true
+
+[[guest]]
+name = "ddlistkind"
+about = "能力と大きさだけの記述で作れる面の、IDirectDraw7 の列挙のゲスト (`guest/ddlistkind.c`)。"
+golden = true
+
+[[guest]]
+name = "ddlistkind1"
+about = "能力と大きさだけの記述で作れる面の、IDirectDraw の列挙のゲスト (`guest/ddlistkind1.c`)。"
+golden = true
+
+[[guest]]
+name = "ddfound"
+about = "EnumSurfaces の能力の語・キー・連なった面・形式のゲスト (`guest/ddfound.c`)。"
+golden = true
+
+[[guest]]
+name = "ddflags"
+about = "Blt・BltFast・Lock・Flip・SetColorKey の旗の一つずつの答えのゲスト (`guest/ddflags.c`)。"
+golden = true
+
+[[guest]]
+name = "ddmix"
+about = "Blt の旗の二つの組と、壊した引数の誤りの順のゲスト (`guest/ddmix.c`)。"
+golden = true
+
+[[guest]]
+name = "ddpaint"
+about = "Blt の塗りとラスター演算の、形式ごとの画素のゲスト (`guest/ddpaint.c`)。"
+golden = true
+
+[[guest]]
+name = "ddcross"
+about = "ビデオメモリの中の、形式の違う面の間の転送のゲスト (`guest/ddcross.c`)。"
+golden = true
+
+[[guest]]
+name = "ddupload"
+about = "システムメモリからビデオメモリへの、形式の違う面の間の転送のゲスト (`guest/ddupload.c`)。"
+golden = true
+
+[[guest]]
+name = "ddreadback"
+about = "ビデオメモリからシステムメモリへの、形式の違う面の間の転送のゲスト (`guest/ddreadback.c`)。"
+golden = true
+
+[[guest]]
+name = "ddconvert"
+about = "ビデオメモリの面の間の、形式の変換の全ての色の値のゲスト (`guest/ddconvert.c`)。"
+golden = true
+
+[[guest]]
+name = "ddblocks"
+about = "画素ごとに番地の無い形式と色でない形式の面の、転送と塗りのゲスト (`guest/ddblocks.c`)。"
+golden = true
+
+[[guest]]
+name = "ddcopies"
+about = "DuplicateSurface の作る面と、元の面の画素を分け合うことのゲスト (`guest/ddcopies.c`)。"
+golden = true
+
+[[guest]]
+name = "ddscale"
+about = "ビデオメモリの面の間の転送の、拡大と縮小の写す画素とキーのゲスト (`guest/ddscale.c`)。"
+golden = true
+
+[[guest]]
+name = "ddkeyed"
+about = "32 ビットの面への、キー付きの転送のキーの読み方のゲスト (`guest/ddkeyed.c`)。"
+golden = true
+
+[[guest]]
+name = "ddkeyed16"
+about = "16 ビットの面への、キー付きの転送のキーの読み方のゲスト (`guest/ddkeyed16.c`)。"
+golden = true
+
+[[guest]]
+name = "ddoverlap"
+about = "ビデオメモリの一つの面の中の、同じ大きさと縮小の重なる転送のゲスト (`guest/ddoverlap.c`)。"
+golden = true
+
+[[guest]]
+name = "ddwithin"
+about = "ビデオメモリの一つの面の中の、重なる拡大と重ならない拡大の写す画素のゲスト (`guest/ddwithin.c`)。"
+golden = true
+
+[[guest]]
+name = "ddkept"
+about = "DuplicateSurface の写しに残る、元の面に付けた物のゲスト (`guest/ddkept.c`)。"
+golden = true
+
+[[guest]]
+name = "ddprimary"
+about = "いろいろな形式の面から、主面のクリッパのウィンドウへの転送のゲスト (`guest/ddprimary.c`)。"
+golden = true
+
+[[guest]]
+name = "ddacross"
+about = "システムメモリのいろいろな形式の面と、ビデオメモリの面の間の転送のゲスト (`guest/ddacross.c`)。"
+golden = true
+
+[[guest]]
 name = "ddover"
 about = "DirectDraw の重なり合う転送のゲスト (`guest/ddover.c`)。"
 golden = true
@@ -264,6 +469,74 @@ codepage = 1252
 [[guest]]
 name = "gdipmeas"
 about = "GdipMeasureString の引数・旗・書式・長方形の端の値と、MS ゴシックの文章のゲスト (`guest/gdipmeas.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdiprun"
+about = "GDI+ の行を区切る文字の種類を、描いた字の位置から測るゲスト (`guest/gdiprun.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippace"
+about = "GdipDrawString の、命令の決めた送り幅の字と空白の詰め方と広げ方を測るゲスト (`guest/gdippace.c`)。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "gdipstr"
+about = "GdipDrawString の描く画素を、文字の滑らかさ・大きさ・書体・位置・単位の組で測るゲスト (`guest/gdipstr.c`)。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "gdiplin"
+about = "GdipDrawString の描く行と、長方形の中の置き方を測るゲスト (`guest/gdiplin.c`)。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "gdipink"
+about = "GdipDrawString の描く色を、筆・背景・絵の色の並び・コントラストの組で測るゲスト (`guest/gdipink.c`)。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "gdipkana"
+about = "GdipDrawString の、命令で送り幅の決まる仮名の並べ方を、書体の大きさと文字の滑らかさごとに測るゲスト (`guest/gdipkana.c`)。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "gdiptail"
+about = "GdipDrawString の、行の終わりの字が送り幅からはみ出すときの詰め方を、合成した書体で測るゲスト (`guest/gdiptail.c`)。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "gdiphalf"
+about = "GdipDrawString の、画素の半分の端数の大きさの字の形と送り幅を測るゲスト (`guest/gdiphalf.c`)。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "gdipover"
+about = "GdipDrawString の、重なる字の濃さ・透けた絵で触る範囲・長方形の端の画素を測るゲスト (`guest/gdipover.c`)。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "gdipauto"
+about = "GDI+ の文字の滑らかさの既定が、初めて置く文章で決まることを測るゲスト (`guest/gdipauto.c`)。"
 golden = true
 codepage = 1252
 
@@ -4761,6 +5034,11 @@ about = "Direct3D 11 のバッファの見え方 (型のある並び・構造の
 golden = true
 
 [[guest]]
+name = "d3d11clears"
+about = "Direct3D 11 の全ての形の塗りつぶし (ClearRenderTargetView・ClearUnorderedAccessViewUint・ClearUnorderedAccessViewFloat) のゲスト (`guest/d3d11clears.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11device"
 about = "Direct3D 11 の装置を作って能力を調べる縦断シナリオのゲスト (`guest/d3d11device.c`、体験版 35b2 の Unity)。"
 golden = true
@@ -7265,3 +7543,68 @@ golden = true
 exit = 42
 codepage = 1252
 safeseh = false
+
+[[guest]]
+name = "stockfont"
+about = "点の文字の標準のフォント (OEM_FIXED_FONT・SYSTEM_FONT・SYSTEM_FIXED_FONT) の寸法・幅・画素のゲスト (`guest/stockfont.c`、16 ビットの SkiFree)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "childmove"
+about = "見えるウィンドウの中の隠れた子を MoveWindow で動かし、SW_SHOWNORMAL などで見せるゲスト (`guest/childmove.c`、16 ビットの SkiFree)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "clipchild"
+about = "見える子のあるウィンドウの更新の領域を、消去を求めて足すゲスト (`guest/clipchild.c`、16 ビットの SkiFree)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "bufpaint"
+about = "uxtheme の描画のバッファ (BeginBufferedPaint から EndBufferedPaint まで、BufferedPaintInit・BufferedPaintUnInit) をメモリ DC へ写すゲスト (`guest/bufpaint.c`)。"
+golden = true
+
+[[guest]]
+name = "bufwindow"
+about = "uxtheme の描画のバッファを、見えるウィンドウの DC へ写すゲスト (`guest/bufwindow.c`)。"
+golden = true
+
+[[guest]]
+name = "imageops"
+about = "comctl32 の画像の並びを作り、足し、消し、描く関数を問うゲスト (`guest/imageops.c`)。"
+golden = true
+
+[[guest]]
+name = "imageextra"
+about = "画像の並びの描き方のうち、帯の変わり方・混ぜる画素の起点・clip・色の深さを問うゲスト (`guest/imageextra.c`)。"
+golden = true
+
+[[guest]]
+name = "imagemix"
+about = "画像の並びを混ぜて描くときの割合と、枠に残る画素を問うゲスト (`guest/imagemix.c`)。"
+golden = true
+behaviors = false
+
+[[guest]]
+name = "imageveil"
+about = "画像の並びを前の色なしで混ぜて描くときのマスクを問うゲスト (`guest/imageveil.c`)。"
+golden = true
+
+[[guest]]
+name = "imageramp"
+about = "画像の並びを混ぜて描くときの、色の端数・枠の位置・描く順を問うゲスト (`guest/imageramp.c`)。"
+golden = true
+behaviors = false
+
+[[guest]]
+name = "imagestale"
+about = "16 ビットの画像の並びの、混ぜる枠に前の画素がいつ残るかを問うゲスト (`guest/imagestale.c`)。"
+golden = true
+
+[[guest]]
+name = "imagework"
+about = "画像の並びが分け合う作業用のビットマップの大きさを問うゲスト (`guest/imagework.c`)。"
+golden = true

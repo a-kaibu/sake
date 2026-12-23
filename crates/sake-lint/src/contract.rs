@@ -209,7 +209,7 @@ pub const BREAKS: &[fn(&mut Repo)] = &[
     // 貸すだけの関数の呼び出しは、それ自身では書かない (確かめるだけなら「変える」に書くと古い)。
     |repo| repo.edit("crates/sake/src/win/ddraw/surface.rs", |text| text.replacen("/// - 変える: なし\n/// - 失敗: 何も変えない\n///\n/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)\n#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]\npub(super) fn initialize_clipper(", "/// - 変える: ctx\n/// - 失敗: 何も変えない\n///\n/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)\n#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]\npub(super) fn initialize_clipper(", 1)),
     // 貸す関数の結果を束ねた変数を通して書いてから、失敗で抜ける。
-    |repo| repo.edit("crates/sake/src/win/ddraw/life.rs", |text| text.replacen("    device.loose = device.loose.checked_add(1)", "    device.loose = 0;\n    device.loose = device.loose.checked_add(1)", 1)),
+    |repo| repo.edit("crates/sake/src/win/ddraw/d3d/device.rs", |text| text.replacen("    dev.in_scene = inside;\n    Ok(Reply::Return(answer))", "    dev.in_scene = inside;\n    u32::from(dev.in_scene).checked_sub(1).ok_or(state(\"シーン\"))?;\n    Ok(Reply::Return(answer))", 1)),
     // `Option::get_or_insert` は、貸す関数の外では空きを埋める書き込みである。
     |repo| repo.edit("crates/sake/src/mem.rs", |text| text.replacen("の「無い」の fault を返す\n    /// - 変える: self.broken\n", "の「無い」の fault を返す\n    /// - 変える: なし\n", 1)),
     // 共有の参照の欄 (`kernel: &'a Kernel`) の上のメソッドは書かない (「変える」に挙げると古い)。
