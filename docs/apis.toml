@@ -6028,6 +6028,20 @@ verified = ["d3d8draw.golden: kind.up, after.up", "d3d8scene.golden: scene"]
 
 [[api]]
 module = "d3d8"
+name = "IDirect3DDevice8::DrawRectPatch"
+contract = "曲面は描けず、いつも E_FAIL。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8draw.golden: rect.outside, rect, rect.1"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::DrawTriPatch"
+contract = "曲面は描けず、いつも E_FAIL。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8draw.golden: tri.outside, tri, tri.1"]
+
+[[api]]
+module = "d3d8"
 name = "IDirect3DDevice8::EndScene"
 contract = "描き終えて D3D_OK。描いていなければ INVALIDCALL。"
 unsupported = ["D3d8Case::NotDirect3dObject"]
@@ -6112,6 +6126,13 @@ verified = ["d3d8init.golden: mode"]
 
 [[api]]
 module = "d3d8"
+name = "IDirect3DDevice8::GetFrontBuffer"
+contract = "画面の全体をアルファ 0xFF で面の左上へ写して D3D_OK。外の画素は変わらない。面が NULL か、D3DPOOL_SYSTEMMEM と D3DPOOL_SCRATCH でないか、A8R8G8B8 でないか、画面より小さければ INVALIDCALL。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8cursor.golden: front, front.pixels, front.target.got, front.texture.got"]
+
+[[api]]
+module = "d3d8"
 name = "IDirect3DDevice8::GetGammaRamp"
 contract = "覚えた表か、番号そのものの表を書いて 0。"
 unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
@@ -6179,6 +6200,13 @@ name = "IDirect3DDevice8::GetPixelShaderFunction"
 contract = "コードの語とバイト数を書いて D3D_OK。"
 unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::ShaderHandle", "D3d8Case::ShaderSize", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
 verified = ["d3d8state.golden: ps.function"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::GetRasterStatus"
+contract = "帰線の間か (帰線の間は走査線 0) と今の走査線の 8 バイトを書いて D3D_OK。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8draw.golden: raster"]
 
 [[api]]
 module = "d3d8"
@@ -6280,6 +6308,13 @@ verified = ["d3d8init.golden: scene.present, present, present.rect, present.dest
 
 [[api]]
 module = "d3d8"
+name = "IDirect3DDevice8::ProcessVertices"
+contract = "流れ 0 の頂点を今の行列・光・霧・座標の作り方で変換し、行き先のバッファの形で書いて D3D_OK。行き先が変換した位置を持たないか、書く座標が収まらないか、混ぜる重みが足りなければ、何も書かずに INVALIDCALL。書く順とはみ出す語は docs/measured/d3d8.md。"
+unsupported = ["D3d8Case::DrawShader", "D3d8Case::DrawState", "D3d8Case::DrawVertex", "D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8process.golden: shape, coordinates, stream, haze, overrun"]
+
+[[api]]
+module = "d3d8"
 name = "IDirect3DDevice8::QueryInterface"
 contract = "identify の答え。"
 unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
@@ -6329,10 +6364,17 @@ verified = ["d3d8state.golden: palette.current, palette.current.unset"]
 
 [[api]]
 module = "d3d8"
+name = "IDirect3DDevice8::SetCursorPosition"
+contract = "装置の印があれば、見せていなくても SetCursorPos と同じにカーソルを動かす。印が無ければ何もしない。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8cursor.golden: rest.moved, rest.moved.hidden"]
+
+[[api]]
+module = "d3d8"
 name = "IDirect3DDevice8::SetCursorProperties"
-contract = "絵が NULL なら INVALIDCALL。"
-unsupported = ["D3d8Case::CursorImage", "D3d8Case::NotDirect3dObject"]
-verified = ["d3d8state.golden: cursor.none"]
+contract = "絵を一番近いテクセルで 32x32 に写し、アルファが 0xFF の画素だけが見える印を作って D3D_OK。前の印が今のカーソルなら新しい印に替わる。絵が NULL なら前の印のまま INVALIDCALL。A8R8G8B8 でないか、大きさが 2 の冪でないか、指す所が絵の外なら、前の印を消して INVALIDCALL。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8state.golden: cursor.none", "d3d8cursor.golden: set, shades", "d3d8curfail.golden: size, fail.null, fail.good, spot, form.set"]
 
 [[api]]
 module = "d3d8"
@@ -6449,9 +6491,9 @@ verified = ["d3d8init.golden: view.set", "d3d8state.golden: viewport.set"]
 [[api]]
 module = "d3d8"
 name = "IDirect3DDevice8::ShowCursor"
-contract = "前に見えていたか (いつも 0)。"
+contract = "印を今のカーソルに据えるか (0 でなければ)、今のカーソルを NULL にして、前に印が今のカーソルだったかを返す。印が無ければ何もせず 0。"
 unsupported = ["D3d8Case::NotDirect3dObject"]
-verified = ["d3d8state.golden: cursor.show"]
+verified = ["d3d8state.golden: cursor.show", "d3d8cursor.golden: show, hide, show.again, hide.again"]
 
 [[api]]
 module = "d3d8"
@@ -9861,13 +9903,17 @@ verified = ["dxmath.golden: D3DXVec4TransformArray"]
 [[api]]
 module = "ddraw"
 name = "DirectDrawCreate"
-contract = "新しい DirectDraw 本体と古い (v1) インターフェイスを作り、古い方の番地を書いて DD_OK。v7 のインターフェイスは QueryInterface で初めて外に出る (実機: ddlegacy.golden)。"
+contract = "新しい DirectDraw を作り、IDirectDraw (v1) の番地を書いて DD_OK。lpGUID は NULL・全て 0・列挙がモニターに付いた装置に渡す GUID を受け、他の GUID は NULL を書いて DDERR_INVALIDDIRECTDRAWGUID。"
 unsupported = [
     "DdrawCase::OtherDisplayDevice",
     "DdrawCase::Aggregation",
+    "DdrawCase::UnreadableArgs",
     "DdrawCase::UnwritableOut",
 ]
-verified = ["ddlegacy.golden: create, create-out"]
+verified = [
+    "ddenumex.golden: old.null, old.guid, old.other, old.zero",
+    "ddlegacy.golden: create, create-out",
+]
 
 [[api]]
 module = "ddraw"
@@ -9879,14 +9925,17 @@ verified = ["ddclipfree.golden: create, create.out, flags, flags.out, outer, out
 [[api]]
 module = "ddraw"
 name = "DirectDrawCreateEx"
-contract = "既定の表示装置 (lpGUID が NULL) の IDirectDraw7 を作り、参照の数 1 で *lplpDD に書いて DD_OK。IID_IDirectDraw7 以外の IID は E_INVALIDARG。"
+contract = "IDirectDraw7 を作り、参照の数 1 で *lplpDD に書いて DD_OK。lpGUID は NULL・全て 0・列挙がモニターに付いた装置に渡す GUID を受け、他の GUID は NULL を書いて DDERR_INVALIDDIRECTDRAWGUID。IID_IDirectDraw7 以外の IID は E_INVALIDARG。"
 unsupported = [
     "DdrawCase::OtherDisplayDevice",
     "DdrawCase::Aggregation",
     "DdrawCase::UnreadableArgs",
     "DdrawCase::UnwritableOut",
 ]
-verified = ["ddraw.golden: create, create.bad_iid"]
+verified = [
+    "ddenumex.golden: create.null, create.guid, create.other, create.zero",
+    "ddraw.golden: create, create.bad_iid",
+]
 
 [[api]]
 module = "ddraw"
@@ -9904,6 +9953,77 @@ verified = ["ddenumex.golden: null, null.other, primary, attached, detached, non
 
 [[api]]
 module = "ddraw"
+name = "GetSurfaceFromDC"
+contract = "面の DC なら、面の IDirectDrawSurface に参照を一つ足して書き、画面の DC を書いて DD_OK。面の DC でなければ二つとも NULL を書いて DDERR_NOTFOUND。面の出力先が NULL、DC の出力先が NULL なら E_INVALIDARG。"
+unsupported = [
+    "DdrawCase::UnwritableOut",
+]
+verified = ["ddrefs.golden: (全ての行)", "ddfaces.golden: (全ての行)"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3D2::AddRef"
+contract = "作った DirectDraw の版の参照の数を一つ増やし、増やした後の数を返す。"
+unsupported = [
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddshare.golden: (全ての行)"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3D2::QueryInterface"
+contract = "一つの DirectDraw の版 (IDirectDraw・2・4・7) と、IDirect3D の版 (DirectDrawCreate で作ったなら 1・2・3、DirectDrawCreateEx なら 7) のうち、IID の版のインターフェイスを参照を増やして書いて DD_OK。同じ版は何度聞いても同じ番地。版ごとに参照の数を持ち、IDirect3D は IDirectDraw と数を分け合う。ほかの IID は NULL を書いて E_NOINTERFACE。出力先が NULL なら E_INVALIDARG。"
+unsupported = [
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddshare.golden: (全ての行)"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3D2::Release"
+contract = "作った DirectDraw の版の参照の数を一つ減らし、残りの数を返す。"
+unsupported = [
+    "DdrawCase::NotDirectDrawObject",
+    "DdrawCase::ReleaseWithoutReference",
+]
+verified = ["ddshare.golden: (全ての行)"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3D3::AddRef"
+contract = "作った DirectDraw の版の参照の数を一つ増やし、増やした後の数を返す。"
+unsupported = [
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddshare.golden: (全ての行)"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3D3::QueryInterface"
+contract = "一つの DirectDraw の版 (IDirectDraw・2・4・7) と、IDirect3D の版 (DirectDrawCreate で作ったなら 1・2・3、DirectDrawCreateEx なら 7) のうち、IID の版のインターフェイスを参照を増やして書いて DD_OK。同じ版は何度聞いても同じ番地。版ごとに参照の数を持ち、IDirect3D は IDirectDraw と数を分け合う。ほかの IID は NULL を書いて E_NOINTERFACE。出力先が NULL なら E_INVALIDARG。"
+unsupported = [
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddshare.golden: (全ての行)"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3D3::Release"
+contract = "作った DirectDraw の版の参照の数を一つ減らし、残りの数を返す。"
+unsupported = [
+    "DdrawCase::NotDirectDrawObject",
+    "DdrawCase::ReleaseWithoutReference",
+]
+verified = ["ddshare.golden: (全ての行)"]
+
+[[api]]
+module = "ddraw"
 name = "IDirect3D7::AddRef"
 contract = "参照の数を一つ増やし、増やした後の数を返す。"
 unsupported = [
@@ -9914,14 +10034,14 @@ verified = ["d3d7dev.golden: d7-addref"]
 [[api]]
 module = "ddraw"
 name = "IDirect3D7::CreateDevice"
-contract = "面を描画先に持ちレンダーステートを既定にした装置を参照の数 1 で作り、その番地を書いて DD_OK。知らない GUID は E_INVALIDARG、HAL・T&L HAL は DDERR_NO3D (測定マシンでは作れない)、DDSCAPS_3DDEVICE の無い面は DDERR_INVALIDSURFACETYPE。"
+contract = "面を描画先に持ちレンダーステートを既定にした装置を参照の数 1 で作り、その番地を書いて DD_OK。RGB・MMX のソフトウェアはどこの面にも、HAL・T&L HAL はビデオメモリの面だけに作れ、ほかなら DDERR_NO3D。知らない GUID は E_INVALIDARG、DDSCAPS_3DDEVICE の無い面は DDERR_INVALIDSURFACETYPE。"
 unsupported = [
     "DdrawCase::NotDirectDrawObject",
     "DdrawCase::NotDirect3d7",
-    "DdrawCase::NotDirectDrawSurface",
     "DdrawCase::UnwritableOut",
+    "DdrawCase::OtherDirectDrawKind",
 ]
-verified = ["d3d7dev.golden: dev-rgb, dev-hal, dev-tnl, dev-badguid, dev-badnull, dev-plain"]
+verified = ["d3d7dev.golden: dev-rgb, dev-hal, dev-tnl, dev-badguid, dev-badnull, dev-plain", "ddshare.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -9965,12 +10085,13 @@ verified = ["d3d7load.golden: evict, evict2"]
 [[api]]
 module = "ddraw"
 name = "IDirect3D7::QueryInterface"
-contract = "IID_IDirect3D7 なら参照の数を増やして自らを書いて DD_OK。"
+contract = "IDirect3D は、作った IDirectDraw のインターフェイスと同じ物。DirectDraw の版の IID にはその版を、IDirect3D7 には自らを、本体の参照を増やして書いて DD_OK。ほかは出力先に NULL を書いて E_NOINTERFACE。"
 unsupported = [
     "DdrawCase::NotDirectDrawObject",
-    "DdrawCase::D3d7OtherInterface",
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::UnwritableOut",
 ]
-verified = ["d3d7dev.golden: d7-qi-self, d7-qi-same, d7-qi-release"]
+verified = ["d3d7dev.golden: d7-qi-self, d7-qi-same, d7-qi-release", "ddshare.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -9980,6 +10101,37 @@ unsupported = [
     "DdrawCase::NotDirectDrawObject",
 ]
 verified = ["d3d7dev.golden: d7-release"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3D::AddRef"
+contract = "作った DirectDraw の版の参照の数を一つ増やし、増やした後の数を返す。"
+unsupported = [
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddshare.golden: (全ての行)"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3D::QueryInterface"
+contract = "一つの DirectDraw の版 (IDirectDraw・2・4・7) と、IDirect3D の版 (DirectDrawCreate で作ったなら 1・2・3、DirectDrawCreateEx なら 7) のうち、IID の版のインターフェイスを参照を増やして書いて DD_OK。同じ版は何度聞いても同じ番地。版ごとに参照の数を持ち、IDirect3D は IDirectDraw と数を分け合う。ほかの IID は NULL を書いて E_NOINTERFACE。出力先が NULL なら E_INVALIDARG。"
+unsupported = [
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddshare.golden: (全ての行)"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3D::Release"
+contract = "作った DirectDraw の版の参照の数を一つ減らし、残りの数を返す。"
+unsupported = [
+    "DdrawCase::NotDirectDrawObject",
+    "DdrawCase::ReleaseWithoutReference",
+]
+verified = ["ddshare.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -10071,6 +10223,8 @@ unsupported = [
     "Gdi32Case::UnreadableVertex",
     "DdrawCase::PrimaryDirectAccess",
     "DdrawCase::IndexBeyondVertices",
+    "DdrawCase::DrawnDepthFormat",
+    "DdrawCase::DrawnTextureFormat",
 ]
 verified = ["d3d7idx.golden: list012, list210, count0, count4, strip, two, badtype", "d3d7vert.golden: draw-idxxyz"]
 
@@ -10084,6 +10238,8 @@ unsupported = [
     "DdrawCase::UnreadableArgs",
     "DdrawCase::IndexBeyondVertices",
     "DdrawCase::PrimaryDirectAccess",
+    "DdrawCase::DrawnDepthFormat",
+    "DdrawCase::DrawnTextureFormat",
 ]
 verified = ["d3d7dps.golden: dips, dips-xyz"]
 
@@ -10097,6 +10253,8 @@ unsupported = [
     "DdrawCase::NullVertexBuffer",
     "DdrawCase::DrawVertexBufferOtherFvf",
     "DdrawCase::IndexBeyondVertices",
+    "DdrawCase::DrawnDepthFormat",
+    "DdrawCase::DrawnTextureFormat",
 ]
 verified = ["d3d7vb.golden: drawivb, drawivb-px, drawivb-badtype, drawivb-zero, drawivb-four, drawivb-flag1"]
 
@@ -10112,6 +10270,8 @@ unsupported = [
     "DdrawCase::NonzeroFlag",
     "DdrawCase::UnreadableArgs",
     "DdrawCase::PrimaryDirectAccess",
+    "DdrawCase::DrawnDepthFormat",
+    "DdrawCase::DrawnTextureFormat",
 ]
 verified = ["d3d7tri.golden: intccw, intcw, half, gouraud, draw-zero, draw-four, draw-badtype, draw-badfvf, draw-outside, strip", "d3d7line.golden: lh, ldiag, lshallow, lhalf, lzero, lstrip, lone, tcullnone, tcullcw", "d3d7blend.golden: ctrl-noblend, half-red-gray, full-alpha, zero-alpha, round129, round63, add-saturate, destalpha, zerozero, srccolor, destcolor", "d3d7atest.golden: never128, less128-eq, less127, equal128, equal127, lesseq128, greater128-eq, greater129, notequal128, notequal127, greatereq128, always0, eq0ref0, disabled0, ref256, ref255ge", "d3d7tss.golden: uv-control, uv-u13, uv-un03, uv-v13, uvclamp-u13, uvclamp-un03, uvclamp-ctrl, uvmirror-u13, uvmirror-un03, uvwrap-u13, uvlegacy-u13, op-modulate, op-selectarg1, op-selectarg2, op-disable, op-modulate2x, op-add, op-redmod, filter-lin-half, filter-lin-center, filter-point-half", "d3d7tex32.golden: mod-white, atest-diff0, atest-ref100, atest-ref250, blend-texalpha, blend-alphaarg2, blend-alphamod", "d3d7ckey.golden: rs41-default, nokey-left, keyoff-left, keyon-left, keyblue-left, keyrange-left, keylow-left", "d3d7vert.golden: ndc-cover, ndc-half, ndc-rev, world-shift, proj-w, znear-all, zfar-all, zzero, zone, znear-part, zfar-part, zpersp-part, zline-near, zline-far, draw-xyzonly, draw-xyzds, draw-idxxyz", "d3d7fog.golden: vf-a00, vf-a40, vf-a80, vf-ac0, vf-aff, vf-nofog, vf-green, tl-z0, tl-z025, tl-z05, tl-z075, tl-z1, tl-z2, tls-0-1, te-z0, te-z05, te-z1, te2-z05, te2-z1, ted2-z05, tlproj-z025, tlw2-z05, tlrhw-z05, tlrhw2-z05, tes-0-1, tl-zneg, tl-nofog", "d3d7halcopy.golden: whole, nowait, flag2, flag4, flag8, flag10, flag80000000, part, off.left, off.right, point, cull.cw, cull.ccw, without.scene"]
 
@@ -10124,6 +10284,8 @@ unsupported = [
     "DdrawCase::NonzeroFlag",
     "DdrawCase::UnreadableArgs",
     "DdrawCase::PrimaryDirectAccess",
+    "DdrawCase::DrawnDepthFormat",
+    "DdrawCase::DrawnTextureFormat",
 ]
 verified = ["d3d7dps.golden: dps, dps-wide, dps-xyz, dps-nonorm, dps-norm, dps-cullnone, dps-cullcw, dps-cullccw, dps-badprim-xyz, dps-noscene-xyz, dps-badprim, dps-noscene, dps-zero"]
 
@@ -10136,6 +10298,8 @@ unsupported = [
     "DdrawCase::NotVertexBuffer7",
     "DdrawCase::NullVertexBuffer",
     "DdrawCase::DrawVertexBufferOtherFvf",
+    "DdrawCase::DrawnDepthFormat",
+    "DdrawCase::DrawnTextureFormat",
 ]
 verified = ["d3d7vb.golden: drawvb, drawvb-px, drawvb3, drawvb3-px, drawvb-badtype, drawvb-zero, drawvb-overrun, drawvb-flag1"]
 
@@ -10423,7 +10587,7 @@ contract = "描画先を差し替える。NULL なら 0x88760082、DDSCAPS_3DDEV
 unsupported = [
     "DdrawCase::NotDirectDrawObject",
     "DdrawCase::NotDirect3dDevice7",
-    "DdrawCase::NotSurface",
+    "DdrawCase::OtherDirectDrawKind",
 ]
 verified = ["d3d7rt.golden: setrt-null, setrt-plain, setrt-ok, getrt, getrt-is-rt2, setrt-flags1, setrt-flags99"]
 
@@ -10477,6 +10641,68 @@ unsupported = [
     "DdrawCase::UnwritableOut",
 ]
 verified = ["d3d7misc.golden: vd, vd-passes"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3DTexture2::AddRef"
+contract = "このインターフェイスの参照の数を一つ増やし、増やした後の数を返す。"
+unsupported = [
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddfaces.golden: (全ての行)"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3DTexture2::QueryInterface"
+contract = "一つの面の版 (IDirectDrawSurface・2・3・4・7) と IDirectDrawGammaControl、DirectDrawCreate で作った DirectDraw のテクスチャなら IDirect3DTexture・2 のうち、IID の版のインターフェイスを参照を増やして書いて DD_OK。版ごとに参照の数を持つ。ほかの IID は NULL を書いて E_NOINTERFACE。"
+unsupported = [
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddfaces.golden: (全ての行)"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3DTexture2::Release"
+contract = "このインターフェイスの参照の数を一つ減らし、残りの数を返す。面の全ての版の数が 0 になれば面を壊す。"
+unsupported = [
+    "DdrawCase::NotDirectDrawObject",
+    "DdrawCase::ReleaseWithoutReference",
+]
+verified = ["ddfaces.golden: (全ての行)"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3DTexture::AddRef"
+contract = "このインターフェイスの参照の数を一つ増やし、増やした後の数を返す。"
+unsupported = [
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddfaces.golden: (全ての行)"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3DTexture::QueryInterface"
+contract = "一つの面の版 (IDirectDrawSurface・2・3・4・7) と IDirectDrawGammaControl、DirectDrawCreate で作った DirectDraw のテクスチャなら IDirect3DTexture・2 のうち、IID の版のインターフェイスを参照を増やして書いて DD_OK。版ごとに参照の数を持つ。ほかの IID は NULL を書いて E_NOINTERFACE。"
+unsupported = [
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddfaces.golden: (全ての行)"]
+
+[[api]]
+module = "ddraw"
+name = "IDirect3DTexture::Release"
+contract = "このインターフェイスの参照の数を一つ減らし、残りの数を返す。面の全ての版の数が 0 になれば面を壊す。"
+unsupported = [
+    "DdrawCase::NotDirectDrawObject",
+    "DdrawCase::ReleaseWithoutReference",
+]
+verified = ["ddfaces.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -10616,23 +10842,27 @@ verified = ["ddver.golden: dd2-mkpal, dd2-mkpal-out"]
 [[api]]
 module = "ddraw"
 name = "IDirectDraw2::CreateSurface"
-contract = "記述の大きさが 0x6c でなければ E_INVALIDARG — 0x7c は失敗 (実機: ddver.golden)。v1 と同じく小さい記述を広げて読み、v7 と同じ規則で面を作る。"
+contract = "記述の初めの誤りのエラーを返し、出力先に NULL を書く。誤りの順は、大きさと出力先 (E_INVALIDARG)、知らない性質と性質どうしの矛盾 (DDERR_INVALIDCAPS・DDERR_INVALIDPARAMS)、協調レベル、画素の形式 (DDERR_INVALIDPIXELFORMAT)、大きさ、置き場所。作れれば、主面・オフスクリーン・テクスチャ・深度の面を、Flip の連鎖、ミップマップの段、キューブマップの六つの面と一緒に作り、参照の数 1 の根の面を書いて DD_OK。形式と置き場所の組は実機の表 (guest/ddformat.golden) に従い、行の幅はシステムメモリなら 8、ビデオメモリなら形式ごとの単位に切り上げる。画素の内容は 0。記述は DDSURFACEDESC (0x6c)。面は IDirectDrawSurface で渡す。"
 unsupported = [
     "DdrawCase::Aggregation",
     "DdrawCase::UnreadableArgs",
     "DdrawCase::UnwritableOut",
     "DdrawCase::NotDirectDrawObject",
+    "DdrawCase::FlipChainWithMipmaps",
+    "DdrawCase::SurfaceTooLarge",
 ]
-verified = ["ddver.golden: cs0x0000006c"]
+verified = ["ddver.golden: cs0x0000006c", "ddcreate.golden: (全ての行)", "ddmany.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
 name = "IDirectDraw2::DuplicateSurface"
-contract = "v7 の実装に委ねる (実機で版による差は測っていない)。"
+contract = "面か出力先が NULL なら E_INVALIDARG、主面なら DDERR_CANTDUPLICATE。同じ画素の番地を見る、一意さの数の同じ、キー・データ・色表・クリッパ・付いた面の無い写しを作って DD_OK。写しは本体の参照を持たず、画素を最後まで持つ面が画素を返す。"
 unsupported = [
+    "DdrawCase::DuplicateWithAttachments",
+    "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddver.golden: dd2-dup, dd2-dup-out"]
+verified = ["ddver.golden: dd2-dup, dd2-dup-out", "ddcopies.golden: (全ての行)", "ddkept.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -10648,11 +10878,13 @@ verified = ["ddver.golden: dd2-edm, dd2-edm-n", "ddrate.golden: old.0x00000002.0
 [[api]]
 module = "ddraw"
 name = "IDirectDraw2::EnumSurfaces"
-contract = "v7 の実装に委ねる (実機で版による差は測っていない)。"
+contract = "DDENUMSURFACES_DOESEXIST なら、この DirectDraw の作った面のうち照らし方 (ALL・MATCH・NOMATCH) に合うものを、作ったのと逆の順に参照を増やして渡す。DDENUMSURFACES_CANBECREATED と MATCH なら、記述で作れる面の記述を大きさと形式ごとに NULL の面と渡す。呼び返しが 0 を返せば、作った面の列挙はそこで止まる。終われば DD_OK。呼び返しが NULL か、組み合わせでない旗か、要る記述が NULL なら E_INVALIDARG。"
 unsupported = [
     "DdrawCase::NotDirectDrawObject",
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::SurfaceTooLarge",
 ]
-verified = ["ddver.golden: dd2-esu3, dd2-esu3-n, dd2-esu0"]
+verified = ["ddver.golden: dd2-esu3, dd2-esu3-n, dd2-esu0", "ddlisted.golden: (全ての行)", "ddsearch.golden: (全ての行)", "ddlistable.golden: (全ての行)", "ddlistable1.golden: (全ての行)", "ddlistcaps.golden: (全ての行)", "ddlistcaps1.golden: (全ての行)", "ddlistkind.golden: (全ての行)", "ddlistkind1.golden: (全ての行)", "ddfound.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -10662,6 +10894,18 @@ unsupported = [
     "DdrawCase::NotDirectDrawObject",
 ]
 verified = ["ddver.golden: dd2-flipgdi"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw2::GetAvailableVidMem"
+contract = "caps に 0x1000 (DDSCAPS_TEXTURE) があれば total 0xffff0000・free 0xff1e0000、なければ total 0xc0000000・free 0xbf1f0000 を書いて DD_OK (参照機の答え)。"
+unsupported = [
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: dd2.GetAvailableVidMem"]
 
 [[api]]
 module = "ddraw"
@@ -10750,22 +10994,23 @@ verified = ["ddver.golden: dd2-init"]
 [[api]]
 module = "ddraw"
 name = "IDirectDraw2::QueryInterface"
-contract = "出力先が NULL なら E_INVALIDARG。自分の版なら参照を増やして自らを、IDirectDraw7 なら本体を、他の版 (v1・v2・v4) ならその版のインターフェイスを返して DD_OK。本体にはどの版のインターフェイスも一つだけあり、同じ版を何度問い合わせても同じポインタをその版の参照を増やして返す。未知なら E_NOINTERFACE (実機: ddver.golden)。"
+contract = "一つの DirectDraw の版 (IDirectDraw・2・4・7) と、IDirect3D の版 (DirectDrawCreate で作ったなら 1・2・3、DirectDrawCreateEx なら 7) のうち、IID の版のインターフェイスを参照を増やして書いて DD_OK。同じ版は何度聞いても同じ番地。版ごとに参照の数を持ち、IDirect3D は IDirectDraw と数を分け合う。ほかの IID は NULL を書いて E_NOINTERFACE。出力先が NULL なら E_INVALIDARG。"
 unsupported = [
     "DdrawCase::UnreadableArgs",
     "DdrawCase::UnwritableOut",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddver.golden: dd2-qi-dd7", "ddhold.golden: dd2.from.dd2.same, dd7.from.dd2.same"]
+verified = ["ddver.golden: dd2-qi-dd7", "ddfaces.golden: (全ての行)", "ddshare.golden: (全ての行)", "ddhold.golden: dd2.from.dd2.same, dd7.from.dd2.same"]
 
 [[api]]
 module = "ddraw"
 name = "IDirectDraw2::Release"
-contract = "参照の数を一つ減らし、残りの数を返す。0 になったら壊す (IDirectDraw7 は残る)。"
+contract = "その版の参照の数を一つ減らし、残りの数を返す。全ての版の数が 0 になれば DirectDraw を壊し、作って残っている面も消す。"
 unsupported = [
     "DdrawCase::NotDirectDrawObject",
+    "DdrawCase::ReleaseWithoutReference",
 ]
-verified = ["ddver.golden: dd2-rel-x"]
+verified = ["ddver.golden: dd2-rel-x", "ddrefs.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -10855,23 +11100,27 @@ verified = ["ddver.golden: dd4-mkpal, dd4-mkpal-out"]
 [[api]]
 module = "ddraw"
 name = "IDirectDraw4::CreateSurface"
-contract = "記述の大きさが 0x7c (v7 と同じ) でなければ E_INVALIDARG — 0x6c や 0x68 は失敗 (実機: ddver.golden)。v7 と同じ規則で面を作る。"
+contract = "記述の初めの誤りのエラーを返し、出力先に NULL を書く。誤りの順は、大きさと出力先 (E_INVALIDARG)、知らない性質と性質どうしの矛盾 (DDERR_INVALIDCAPS・DDERR_INVALIDPARAMS)、協調レベル、画素の形式 (DDERR_INVALIDPIXELFORMAT)、大きさ、置き場所。作れれば、主面・オフスクリーン・テクスチャ・深度の面を、Flip の連鎖、ミップマップの段、キューブマップの六つの面と一緒に作り、参照の数 1 の根の面を書いて DD_OK。形式と置き場所の組は実機の表 (guest/ddformat.golden) に従い、行の幅はシステムメモリなら 8、ビデオメモリなら形式ごとの単位に切り上げる。画素の内容は 0。記述は DDSURFACEDESC2 (0x7c)。"
 unsupported = [
     "DdrawCase::Aggregation",
     "DdrawCase::UnreadableArgs",
     "DdrawCase::UnwritableOut",
     "DdrawCase::NotDirectDrawObject",
+    "DdrawCase::FlipChainWithMipmaps",
+    "DdrawCase::SurfaceTooLarge",
 ]
-verified = ["ddver.golden: cs0x0000007c"]
+verified = ["ddver.golden: cs0x0000007c", "ddcreate.golden: (全ての行)", "ddmany.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
 name = "IDirectDraw4::DuplicateSurface"
-contract = "v7 の実装に委ねる (実機で版による差は測っていない)。"
+contract = "面か出力先が NULL なら E_INVALIDARG、主面なら DDERR_CANTDUPLICATE。同じ画素の番地を見る、一意さの数の同じ、キー・データ・色表・クリッパ・付いた面の無い写しを作って DD_OK。写しは本体の参照を持たず、画素を最後まで持つ面が画素を返す。"
 unsupported = [
+    "DdrawCase::DuplicateWithAttachments",
+    "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddver.golden: dd4-dup, dd4-dup-out"]
+verified = ["ddver.golden: dd4-dup, dd4-dup-out", "ddcopies.golden: (全ての行)", "ddkept.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -10887,11 +11136,13 @@ verified = ["ddver.golden: dd4-edm, dd4-edm-n", "ddrate.golden: old.0x00000004.0
 [[api]]
 module = "ddraw"
 name = "IDirectDraw4::EnumSurfaces"
-contract = "v7 の実装に委ねる (実機で版による差は測っていない)。"
+contract = "DDENUMSURFACES_DOESEXIST なら、この DirectDraw の作った面のうち照らし方 (ALL・MATCH・NOMATCH) に合うものを、作ったのと逆の順に参照を増やして渡す。DDENUMSURFACES_CANBECREATED と MATCH なら、記述で作れる面の記述を大きさと形式ごとに NULL の面と渡す。呼び返しが 0 を返せば、作った面の列挙はそこで止まる。終われば DD_OK。呼び返しが NULL か、組み合わせでない旗か、要る記述が NULL なら E_INVALIDARG。"
 unsupported = [
     "DdrawCase::NotDirectDrawObject",
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::SurfaceTooLarge",
 ]
-verified = ["ddver.golden: dd4-esu3, dd4-esu3-n, dd4-esu0"]
+verified = ["ddver.golden: dd4-esu3, dd4-esu3-n, dd4-esu0", "ddlisted.golden: (全ての行)", "ddsearch.golden: (全ての行)", "ddlistable.golden: (全ての行)", "ddlistable1.golden: (全ての行)", "ddlistcaps.golden: (全ての行)", "ddlistcaps1.golden: (全ての行)", "ddlistkind.golden: (全ての行)", "ddlistkind1.golden: (全ての行)", "ddfound.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -10904,6 +11155,18 @@ verified = ["ddver.golden: dd4-flipgdi"]
 
 [[api]]
 module = "ddraw"
+name = "IDirectDraw4::GetAvailableVidMem"
+contract = "caps に 0x1000 (DDSCAPS_TEXTURE) があれば total 0xffff0000・free 0xff1e0000、なければ total 0xc0000000・free 0xbf1f0000 を書いて DD_OK (参照機の答え)。"
+unsupported = [
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: dd4.GetAvailableVidMem"]
+
+[[api]]
+module = "ddraw"
 name = "IDirectDraw4::GetCaps"
 contract = "DDCAPS の大きさが 0x13c・0x16c・0x17c のとき、参照機の能力の表 (装置側と HEL 側で別) を大きさに収まる欄まで書いて DD_OK。両方 NULL か大きさの合わない構造なら E_INVALIDARG。"
 unsupported = [
@@ -10913,6 +11176,18 @@ unsupported = [
     "DdrawCase::NotDirectDrawObject",
 ]
 verified = ["ddver.golden: dd4-getcaps"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw4::GetDeviceIdentifier"
+contract = "参照機の識別 (nvldumd.dll・NVIDIA GeForce RTX 2080 Ti) を、DDDEVICEIDENTIFIER (WHQL の水準の無い 0x42c バイト) に書いて DD_OK。NULL なら E_INVALIDARG。"
+unsupported = [
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: dd4.GetDeviceIdentifier"]
 
 [[api]]
 module = "ddraw"
@@ -10967,6 +11242,17 @@ verified = ["ddver.golden: dd4-scanline"]
 
 [[api]]
 module = "ddraw"
+name = "IDirectDraw4::GetSurfaceFromDC"
+contract = "DC が面の DC なら、面のその DirectDraw の版の番地を参照を増やして書いて DD_OK。NULL か面の DC でなければ DDERR_NOTFOUND。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+    "DdrawCase::UnwritableOut",
+]
+verified = ["ddslots.golden: dd4.GetSurfaceFromDC"]
+
+[[api]]
+module = "ddraw"
 name = "IDirectDraw4::GetVerticalBlankStatus"
 contract = "垂直帰線の状態として 0 を書いて DD_OK (実機の値は時刻で変わる)。"
 unsupported = [
@@ -10989,22 +11275,33 @@ verified = ["ddver.golden: dd4-init"]
 [[api]]
 module = "ddraw"
 name = "IDirectDraw4::QueryInterface"
-contract = "出力先が NULL なら E_INVALIDARG。自分の版なら参照を増やして自らを、IDirectDraw7 なら本体を、他の版 (v1・v2・v4) ならその版のインターフェイスを返して DD_OK。本体にはどの版のインターフェイスも一つだけあり、同じ版を何度問い合わせても同じポインタをその版の参照を増やして返す。未知なら E_NOINTERFACE (実機: ddver.golden)。"
+contract = "一つの DirectDraw の版 (IDirectDraw・2・4・7) と、IDirect3D の版 (DirectDrawCreate で作ったなら 1・2・3、DirectDrawCreateEx なら 7) のうち、IID の版のインターフェイスを参照を増やして書いて DD_OK。同じ版は何度聞いても同じ番地。版ごとに参照の数を持ち、IDirect3D は IDirectDraw と数を分け合う。ほかの IID は NULL を書いて E_NOINTERFACE。出力先が NULL なら E_INVALIDARG。"
 unsupported = [
     "DdrawCase::UnreadableArgs",
     "DdrawCase::UnwritableOut",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddver.golden: dd4-qi-dd7, dd4-qi-dd2, dd4-qi-dd4, dd4-same, dd4-qi-bogus"]
+verified = ["ddver.golden: dd4-qi-dd7, dd4-qi-dd2, dd4-qi-dd4, dd4-same, dd4-qi-bogus", "ddfaces.golden: (全ての行)", "ddshare.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
 name = "IDirectDraw4::Release"
-contract = "参照の数を一つ減らし、残りの数を返す。0 になったら壊す (IDirectDraw7 は残る)。"
+contract = "その版の参照の数を一つ減らし、残りの数を返す。全ての版の数が 0 になれば DirectDraw を壊し、作って残っている面も消す。"
 unsupported = [
     "DdrawCase::NotDirectDrawObject",
+    "DdrawCase::ReleaseWithoutReference",
 ]
-verified = ["ddver.golden: dd4-rel-x"]
+verified = ["ddver.golden: dd4-rel-x", "ddrefs.golden: (全ての行)"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw4::RestoreAllSurfaces"
+contract = "表示の形式を変えないので失われた面は無く、DD_OK。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: dd4.RestoreAllSurfaces"]
 
 [[api]]
 module = "ddraw"
@@ -11037,6 +11334,17 @@ unsupported = [
     "DdrawCase::NotDirectDrawObject",
 ]
 verified = ["ddver.golden: dd4-setmode0"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDraw4::TestCooperativeLevel"
+contract = "協調レベルを決めた後は DD_OK。"
+unsupported = [
+    "DdrawCase::QueryBeforeCooperativeLevel",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: dd4.TestCooperativeLevel"]
 
 [[api]]
 module = "ddraw"
@@ -11094,19 +11402,28 @@ verified = ["ddraw.golden: palette", "ddpal.golden: pal8bit, bad.nodepth, bad.tw
 [[api]]
 module = "ddraw"
 name = "IDirectDraw7::CreateSurface"
-contract = "主面 (DDSD_CAPS と DDSCAPS_PRIMARYSURFACE だけ): 協調レベルの前は DDERR_NOCOOPERATIVELEVELSET、既にあれば DDERR_PRIMARYSURFACEALREADYEXISTS、画面の大きさ 1024×768 の 32 ビット RGB で caps 0x1000C200。オフスクリーン面 (DDSD_CAPS・WIDTH・HEIGHT、任意で PIXELFORMAT。DDSCAPS_OFFSCREENPLAIN・DDSCAPS_TEXTURE の一つか種類の旗の無いもの、任意で DDSCAPS_3DDEVICE とメモリの場所): 場所は名指さないか VIDEOMEMORY・VIDEOMEMORY | LOCALVIDMEM なら装置のメモリ、VIDEOMEMORY | NONLOCALVIDMEM なら装置の使うシステムのメモリ、SYSTEMMEMORY ならシステムメモリ。種類が二つか、場所の矛盾する組 (VIDEOMEMORY の無い LOCALVIDMEM・NONLOCALVIDMEM、両方、SYSTEMMEMORY と VIDEOMEMORY) は出力先に NULL を書いて DDERR_INVALIDCAPS。大きさは 2 のべき乗でなくてよい。画素の形式は 32 ビット RGB か 8 ビットの色表 (指定しなければ 32 ビット RGB)、行の幅は一行のバイト数を 8 の倍数に切り上げた数、内容は 0、caps は種類の旗と場所の旗 (0x800・0x10004000・0x20004000)。Flip の連鎖 (DDSCAPS_FLIP | DDSCAPS_COMPLEX と DDSD_BACKBUFFERCOUNT): 先頭と裏の面を輪につなぎ、それぞれ画素のメモリを持つ。種類 (主面・オフスクリーン・テクスチャ) が無いか DDSCAPS_3DDEVICE だけなら DDERR_INVALIDCAPS。主面の連鎖は排他レベルでなければ DDERR_NOEXCLUSIVEMODE、既に主面があれば DDERR_PRIMARYSURFACEALREADYEXISTS。DD_OK。z の面 (DDSCAPS_ZBUFFER か DDPF_ZBUFFER) はどの深さ・記憶域でも E_INVALIDARG — このマシンはハードウェアの 3D が無く z を作れない。 DDSCAPS_VIDEOMEMORY を名指ししたオフスクリーン面は名指ししないものと同じで、DDSCAPS_SYSTEMMEMORY との両方は DDERR_INVALIDCAPS。"
-unsupported = ["DdrawCase::Aggregation", "DdrawCase::SurfaceDesc2WrongSize", "DdrawCase::SurfaceZeroOrTooLarge", "DdrawCase::UnreadableArgs", "DdrawCase::UnwritableOut", "DdrawCase::OtherDirectDrawKind", "DdrawCase::NotDirectDrawObject", "DdrawCase::Caps2To4", "DdrawCase::OtherPrimaryOrOffscreenFlags", "DdrawCase::OtherSurfaceCaps", "DdrawCase::OtherPixelFormat", "DdrawCase::ChainWithoutBackCount", "DdrawCase::OtherPrimaryChainFlags", "DdrawCase::OtherChainFlags", "DdrawCase::UnknownChainCaps"]
-verified = ["ddraw.golden: primary.before_level, primary, primary.second, image, odd32, odd8, plain, video, copy, indexed, indexed.copy", "ddflip.golden: chain1, chain2, chain.notype, chain.3donly, chain.primary.normal, chain.primary.exclusive, plain.create", "ddvideo.golden: plain, video, system, both", "ddvidmem.golden: plain, video, local, local.alone, nonlocal, both, system, system.video, untyped", "ddtexmem.golden: create, level, caps, hr, second"]
+contract = "記述の初めの誤りのエラーを返し、出力先に NULL を書く。誤りの順は、大きさと出力先 (E_INVALIDARG)、知らない性質と性質どうしの矛盾 (DDERR_INVALIDCAPS・DDERR_INVALIDPARAMS)、協調レベル、画素の形式 (DDERR_INVALIDPIXELFORMAT)、大きさ、置き場所。作れれば、主面・オフスクリーン・テクスチャ・深度の面を、Flip の連鎖、ミップマップの段、キューブマップの六つの面と一緒に作り、参照の数 1 の根の面を書いて DD_OK。形式と置き場所の組は実機の表 (guest/ddformat.golden) に従い、行の幅はシステムメモリなら 8、ビデオメモリなら形式ごとの単位に切り上げる。画素の内容は 0。記述は DDSURFACEDESC2 (0x7c)。"
+unsupported = [
+    "DdrawCase::Aggregation",
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+    "DdrawCase::FlipChainWithMipmaps",
+    "DdrawCase::SurfaceTooLarge",
+]
+verified = ["ddvideo.golden: plain, video, system, both", "ddraw.golden: primary.before_level, primary, primary.second, image, odd32, odd8, plain, video, copy, indexed, indexed.copy", "ddflip.golden: chain1, chain2, chain.notype, chain.3donly, chain.primary.normal, chain.primary.exclusive, plain.create", "ddvidmem.golden: plain, video, local, local.alone, nonlocal, both, system, system.video, untyped", "ddtexmem.golden: create, level, caps, hr, second", "ddcreate.golden: (全ての行)", "ddmany.golden: (全ての行)", "ddmips.golden: (全ての行)", "dddepth.golden: (全ての行)", "ddformat.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
 name = "IDirectDraw7::DuplicateSurface"
-contract = "面か出力先が NULL なら E_INVALIDARG。同じ画素の番地を見る写しを作って DD_OK。写しは backing を外さない。写しは本体の参照を持たない。"
+contract = "面か出力先が NULL なら E_INVALIDARG、主面なら DDERR_CANTDUPLICATE。同じ画素の番地を見る、一意さの数の同じ、キー・データ・色表・クリッパ・付いた面の無い写しを作って DD_OK。写しは本体の参照を持たず、画素を最後まで持つ面が画素を返す。"
 unsupported = [
+    "DdrawCase::DuplicateWithAttachments",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddrest.golden: dup-valid, dup-out, dup-null, dup-nulls, copy-rel", "ddhold.golden: duplicate, duplicate.release"]
+verified = ["ddrest.golden: dup-valid, dup-out, dup-null, dup-nulls, copy-rel", "ddhold.golden: duplicate, duplicate.release", "ddcopies.golden: (全ての行)", "ddkept.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -11118,12 +11435,14 @@ verified = ["ddenum.golden: edm, edm-n, edm-stop, edm-stop-n, edm-null", "ddvide
 [[api]]
 module = "ddraw"
 name = "IDirectDraw7::EnumSurfaces"
-contract = "探索の旗 (DDENUMSURFACES_ALL など) と実在の旗 (DDENUMSURFACES_CANBECREATED か DDENUMSURFACES_DOESEXIST) の組み合わせで、面を作ったのと逆の順にひとつずつ呼び返しを呼ぶ。呼び返しが 0 を返すか面を使い切ると DD_OK。呼び返しが NULL か、組み合わせでない旗なら E_INVALIDARG。"
+contract = "DDENUMSURFACES_DOESEXIST なら、この DirectDraw の作った面のうち照らし方 (ALL・MATCH・NOMATCH) に合うものを、作ったのと逆の順に参照を増やして渡す。DDENUMSURFACES_CANBECREATED と MATCH なら、記述で作れる面の記述を大きさと形式ごとに NULL の面と渡す。呼び返しが 0 を返せば、作った面の列挙はそこで止まる。終われば DD_OK。呼び返しが NULL か、組み合わせでない旗か、要る記述が NULL なら E_INVALIDARG。"
 unsupported = [
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::SurfaceTooLarge",
 ]
-verified = ["ddcaps.golden: enum-all, enum-n, enum-caps, enum-null"]
+verified = ["ddcaps.golden: enum-all, enum-n, enum-caps, enum-null", "ddlisted.golden: (全ての行)", "ddsearch.golden: (全ての行)", "ddlistable.golden: (全ての行)", "ddlistable1.golden: (全ての行)", "ddlistcaps.golden: (全ての行)", "ddlistcaps1.golden: (全ての行)", "ddlistkind.golden: (全ての行)", "ddlistkind1.golden: (全ての行)", "ddfound.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -11238,12 +11557,13 @@ verified = ["ddenum.golden: scanline"]
 [[api]]
 module = "ddraw"
 name = "IDirectDraw7::GetSurfaceFromDC"
-contract = "NULL の DC では 0x887600ff で面を書かない (実機の測定どおり)。"
+contract = "DC が面の DC なら、面のその DirectDraw の版の番地を参照を増やして書いて DD_OK。NULL か面の DC でなければ DDERR_NOTFOUND。"
 unsupported = [
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
+    "DdrawCase::UnwritableOut",
 ]
-verified = ["ddquery.golden: fromdc"]
+verified = ["ddquery.golden: fromdc", "ddfaces.golden: (全ての行)", "ddrefs.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -11269,24 +11589,24 @@ verified = ["ddrest.golden: init-null, init-guid, init-bogus"]
 [[api]]
 module = "ddraw"
 name = "IDirectDraw7::QueryInterface"
-contract = "IID_IDirectDraw7 は同じオブジェクトの参照を増やして返す。IID_IDirectDraw・IID_IDirectDraw2・IID_IDirectDraw4 は参照の数を別に数えるインターフェイスを返す。本体にはどの版のインターフェイスも一つだけあり、同じ版を何度問い合わせても同じポインタをその版の参照を増やして返す。IID_IDirect3D7 は本体に一つだけで、本体の参照を増やして返し、初めて作るときだけ最後のエラーを 0 にする。DD_OK。"
+contract = "一つの DirectDraw の版 (IDirectDraw・2・4・7) と、IDirect3D の版 (DirectDrawCreate で作ったなら 1・2・3、DirectDrawCreateEx なら 7) のうち、IID の版のインターフェイスを参照を増やして書いて DD_OK。同じ版は何度聞いても同じ番地。版ごとに参照の数を持ち、IDirect3D は IDirectDraw と数を分け合う。ほかの IID は NULL を書いて E_NOINTERFACE。出力先が NULL なら E_INVALIDARG。"
 unsupported = [
     "DdrawCase::UnreadableArgs",
     "DdrawCase::UnwritableOut",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddraw.golden: query.old, query.old.release", "d3d7twice.golden: first, second, third", "ddhold.golden: fresh, dd1.again.same, dd2.again.same, dd4.again.same, dd2.from.dd2.same, dd7.from.dd2.same"]
+verified = ["ddraw.golden: query.old, query.old.release", "ddfaces.golden: (全ての行)", "ddshare.golden: (全ての行)", "d3d7twice.golden: first, second, third", "ddhold.golden: fresh, dd1.again.same, dd2.again.same, dd4.again.same, dd2.from.dd2.same, dd7.from.dd2.same"]
 
 [[api]]
 module = "ddraw"
 name = "IDirectDraw7::Release"
-contract = "参照の数を一つ減らし、残りの数を返す。0 を返しても、古い版のインターフェイスが残れば本体の状態は残り、全てのインターフェイスが尽きると壊す。IDirectDraw7 から作った面・色表・クリッパは本体の参照を一つずつ、IDirect3DDevice7 は RGB Emulation なら 6、HAL と T&L HAL なら 7、頂点バッファは 1 を持つ。"
+contract = "その版の参照の数を一つ減らし、残りの数を返す。全ての版の数が 0 になれば DirectDraw を壊し、作って残っている面も消す。"
 unsupported = [
     "DdrawCase::NotDirectDrawObject",
-    "DdrawCase::ReleaseWithLiveChildren",
+    "DdrawCase::ReleaseWithoutReference",
 ]
-verified = ["ddraw.golden: release, dd.release", "ddhold.golden: dd7.release, d3d7.release, target.last.release, hal, hal.release, tnl, tnl.release, rgb.last, vertexbuffer"]
+verified = ["ddraw.golden: release, dd.release", "ddrefs.golden: (全ての行)", "ddowner.golden: (全ての行)", "ddhold.golden: dd7.release, d3d7.release, target.last.release, hal, hal.release, tnl, tnl.release, rgb.last, vertexbuffer"]
 
 [[api]]
 module = "ddraw"
@@ -11410,24 +11730,28 @@ verified = ["ddraw.golden: palette", "ddpal.golden: pal8bit, bad.nodepth, bad.tw
 [[api]]
 module = "ddraw"
 name = "IDirectDraw::CreateSurface"
-contract = "記述の大きさが 0x6c (v1) でなければ E_INVALIDARG。v1 の記述を v2 に広げて読み、v7 と同じ規則で面を作る — 面は古い vtable を持つ (実機: ddlegacy.golden)。"
+contract = "記述の初めの誤りのエラーを返し、出力先に NULL を書く。誤りの順は、大きさと出力先 (E_INVALIDARG)、知らない性質と性質どうしの矛盾 (DDERR_INVALIDCAPS・DDERR_INVALIDPARAMS)、協調レベル、画素の形式 (DDERR_INVALIDPIXELFORMAT)、大きさ、置き場所。作れれば、主面・オフスクリーン・テクスチャ・深度の面を、Flip の連鎖、ミップマップの段、キューブマップの六つの面と一緒に作り、参照の数 1 の根の面を書いて DD_OK。形式と置き場所の組は実機の表 (guest/ddformat.golden) に従い、行の幅はシステムメモリなら 8、ビデオメモリなら形式ごとの単位に切り上げる。画素の内容は 0。記述は DDSURFACEDESC (0x6c)。面は IDirectDrawSurface で渡す。"
 unsupported = [
     "DdrawCase::Aggregation",
     "DdrawCase::UnreadableArgs",
     "DdrawCase::UnwritableOut",
     "DdrawCase::NotDirectDrawObject",
+    "DdrawCase::FlipChainWithMipmaps",
+    "DdrawCase::SurfaceTooLarge",
+    "DdrawCase::OtherDirectDrawKind",
 ]
-verified = ["ddlegacy.golden: surf-v1, surf-v1-out, surf-bigsize"]
+verified = ["ddlegacy.golden: surf-v1, surf-v1-out, surf-bigsize", "ddcreate.golden: (全ての行)", "ddmany.golden: (全ての行)", "ddmips.golden: (全ての行)", "dddepth.golden: (全ての行)", "ddformat.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
 name = "IDirectDraw::DuplicateSurface"
-contract = "面か出力先が NULL なら E_INVALIDARG。同じ画素の番地を見る写しを作って DD_OK。写しは backing を外さない。"
+contract = "面か出力先が NULL なら E_INVALIDARG、主面なら DDERR_CANTDUPLICATE。同じ画素の番地を見る、一意さの数の同じ、キー・データ・色表・クリッパ・付いた面の無い写しを作って DD_OK。写しは本体の参照を持たず、画素を最後まで持つ面が画素を返す。"
 unsupported = [
+    "DdrawCase::DuplicateWithAttachments",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddrest.golden: dup-valid, dup-out, dup-null, dup-nulls, copy-rel"]
+verified = ["ddrest.golden: dup-valid, dup-out, dup-null, dup-nulls, copy-rel", "ddcopies.golden: (全ての行)", "ddkept.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -11443,12 +11767,14 @@ verified = ["ddenum.golden: edm, edm-n, edm-stop, edm-stop-n, edm-null", "ddrate
 [[api]]
 module = "ddraw"
 name = "IDirectDraw::EnumSurfaces"
-contract = "探索の旗 (DDENUMSURFACES_ALL など) と実在の旗 (DDENUMSURFACES_CANBECREATED か DDENUMSURFACES_DOESEXIST) の組み合わせで、面を作ったのと逆の順にひとつずつ呼び返しを呼ぶ。呼び返しが 0 を返すか面を使い切ると DD_OK。呼び返しが NULL か、組み合わせでない旗なら E_INVALIDARG。"
+contract = "DDENUMSURFACES_DOESEXIST なら、この DirectDraw の作った面のうち照らし方 (ALL・MATCH・NOMATCH) に合うものを、作ったのと逆の順に参照を増やして渡す。DDENUMSURFACES_CANBECREATED と MATCH なら、記述で作れる面の記述を大きさと形式ごとに NULL の面と渡す。呼び返しが 0 を返せば、作った面の列挙はそこで止まる。終われば DD_OK。呼び返しが NULL か、組み合わせでない旗か、要る記述が NULL なら E_INVALIDARG。"
 unsupported = [
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::SurfaceTooLarge",
 ]
-verified = ["ddcaps.golden: enum-all, enum-n, enum-caps, enum-null"]
+verified = ["ddcaps.golden: enum-all, enum-n, enum-caps, enum-null", "ddlisted.golden: (全ての行)", "ddsearch.golden: (全ての行)", "ddlistable.golden: (全ての行)", "ddlistable1.golden: (全ての行)", "ddlistcaps.golden: (全ての行)", "ddlistcaps1.golden: (全ての行)", "ddlistkind.golden: (全ての行)", "ddlistkind1.golden: (全ての行)", "ddfound.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -11548,23 +11874,24 @@ verified = ["ddrest.golden: init-null, init-guid, init-bogus"]
 [[api]]
 module = "ddraw"
 name = "IDirectDraw::QueryInterface"
-contract = "出力先が NULL なら E_INVALIDARG。IDirectDraw なら参照を増やして自らを、IDirectDraw7 なら本体に参照を増やして返して DD_OK (実機: ddlegacy.golden の qi-v7 — v1 のオブジェクトに v7 を問い合わせると通る)。"
+contract = "一つの DirectDraw の版 (IDirectDraw・2・4・7) と、IDirect3D の版 (DirectDrawCreate で作ったなら 1・2・3、DirectDrawCreateEx なら 7) のうち、IID の版のインターフェイスを参照を増やして書いて DD_OK。同じ版は何度聞いても同じ番地。版ごとに参照の数を持ち、IDirect3D は IDirectDraw と数を分け合う。ほかの IID は NULL を書いて E_NOINTERFACE。出力先が NULL なら E_INVALIDARG。"
 unsupported = [
-    "DdrawCase::DirectDrawOtherInterface",
     "DdrawCase::UnreadableArgs",
     "DdrawCase::UnwritableOut",
     "DdrawCase::NotDirectDrawObject",
+    "DdrawCase::OtherDirectDrawKind",
 ]
-verified = ["ddlegacy.golden: qi-v1, qi-v1-same, qi-v7, qi-v7-out, qi-v7-rel, qi-null"]
+verified = ["ddlegacy.golden: qi-v1, qi-v1-same, qi-v7, qi-v7-out, qi-v7-rel, qi-null", "ddfaces.golden: (全ての行)", "ddshare.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
 name = "IDirectDraw::Release"
-contract = "参照の数を一つ減らし、残りの数を返す。0 になったら壊す (IDirectDraw7 は残る)。"
+contract = "その版の参照の数を一つ減らし、残りの数を返す。全ての版の数が 0 になれば DirectDraw を壊し、作って残っている面も消す。"
 unsupported = [
     "DdrawCase::NotDirectDrawObject",
+    "DdrawCase::ReleaseWithoutReference",
 ]
-verified = ["ddraw.golden: query.old.release"]
+verified = ["ddraw.golden: query.old.release", "ddrefs.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -11706,6 +12033,60 @@ verified = ["ddraw.golden: clipper.set_hwnd"]
 
 [[api]]
 module = "ddraw"
+name = "IDirectDrawGammaControl::AddRef"
+contract = "このインターフェイスの参照の数を一つ増やし、増やした後の数を返す。"
+unsupported = [
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddgamma.golden: (全ての行)"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawGammaControl::GetGammaRamp"
+contract = "主面なら、赤・緑・青の 256 段ずつの、段 i が i×257 の表を書いて DD_OK。ほかの面と 0 でない旗と NULL の出力先は E_INVALIDARG。"
+unsupported = [
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddgamma.golden: (全ての行)"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawGammaControl::QueryInterface"
+contract = "一つの面の版 (IDirectDrawSurface・2・3・4・7) と IDirectDrawGammaControl、DirectDrawCreate で作った DirectDraw のテクスチャなら IDirect3DTexture・2 のうち、IID の版のインターフェイスを参照を増やして書いて DD_OK。版ごとに参照の数を持つ。ほかの IID は NULL を書いて E_NOINTERFACE。"
+unsupported = [
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddgamma.golden: (全ての行)"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawGammaControl::Release"
+contract = "このインターフェイスの参照の数を一つ減らし、残りの数を返す。面の全ての版の数が 0 になれば面を壊す。"
+unsupported = [
+    "DdrawCase::NotDirectDrawObject",
+    "DdrawCase::ReleaseWithoutReference",
+]
+verified = ["ddgamma.golden: (全ての行)"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawGammaControl::SetGammaRamp"
+contract = "主面で、NULL か明るさを変えない表なら DD_OK。ほかの面と 0 でない旗は E_INVALIDARG。"
+unsupported = [
+    "DdrawCase::ChangedGamma",
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddgamma.golden: (全ての行)"]
+
+[[api]]
+module = "ddraw"
 name = "IDirectDrawPalette::AddRef"
 contract = "参照の数を一つ増やし、増やした後の数を返す。"
 unsupported = [
@@ -11727,12 +12108,11 @@ verified = ["ddpal.golden: pal1bit.caps, pal8alpha.caps, pal4init.caps, pal8allo
 [[api]]
 module = "ddraw"
 name = "IDirectDrawPalette::GetEntries"
-contract = "色 dwBase から dwNumEntries 個の PALETTEENTRY を書いて DD_OK。"
+contract = "色 dwBase から dwNumEntries 個の PALETTEENTRY (DDPCAPS_8BITENTRIES なら番号の 1 バイト) を書いて DD_OK。空の範囲か色数を超える範囲は DDERR_INVALIDPARAMS。"
 unsupported = [
     "DdrawCase::UnwritableOut",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
-    "DdrawCase::OtherFlagsOrEmptyRange",
 ]
 verified = ["ddraw.golden: palette.get, palette.read", "ddpal.golden: pal1bit.all2, pal1bit.over, pal4bit.over"]
 
@@ -11770,23 +12150,1376 @@ verified = ["ddraw.golden: indexed.got.release, palette.release"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawPalette::SetEntries"
-contract = "色 dwStartingEntry から dwCount 個を置き換えて DD_OK。"
+contract = "色 dwStartingEntry から dwCount 個を置き換えて DD_OK。空の範囲か色数を超える範囲は DDERR_INVALIDPARAMS。DDPCAPS_ALLOW256 の無い 256 色の色表では 0 番と 255 番を黒と白のまま変えない。"
 unsupported = [
     "DdrawCase::UnreadableArgs",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
-    "DdrawCase::OtherFlagsOrEmptyRange",
 ]
 verified = ["ddraw.golden: palette.set", "ddpal.golden: palset.set, palset.over"]
 
 [[api]]
 module = "ddraw"
-name = "IDirectDrawSurface7::AddAttachedSurface"
-contract = "深度面を描画先の面へ貼り付け、参照の数を増やして DD_OK"
+name = "IDirectDrawSurface2::AddAttachedSurface"
+contract = "面を付け、渡された版の参照を一つ増やして DD_OK。NULL は E_INVALIDARG、もう付いている面は DDERR_SURFACEALREADYATTACHED、自分自身と、どちらもテクスチャかどちらもテクスチャでない大きさの違う面は DDERR_CANNOTATTACHSURFACE。同じ種類の面は輪になり、付けられた面も、付けた面を付いている面として返す。"
 unsupported = [
-    "DdrawCase::AttachNonDepth",
+    "DdrawCase::OtherAttachment",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["d3d7zbuf.golden: attach"]
+verified = ["ddslots.golden: s2.AddAttachedSurface", "ddattach.golden: (全ての行)"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface2::AddOverlayDirtyRect"
+contract = "オーバレイでない面なので E_INVALIDARG。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s2.AddOverlayDirtyRect"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface2::AddRef"
+contract = "参照の数を一つ増やし、増やした後の数を返す。"
+unsupported = [
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s2.AddRef", "ddrefs.golden: (全ての行)"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface2::Blt"
+contract = "塗り (DDBLT_COLORFILL・DDBLT_DEPTHFILL と、転送元を見ないラスター演算) は矩形 (NULL は全体) を画素に収まるビットで塗る。転送の写し方は、二つの面の置き場所と形式で決まる。システムメモリどうしは同じ形式だけを CPU の規則で写す (拡大と縮小の転送元の番号は (e + i×元) ÷ 先 で、誤差 e は横と縦、拡大と縮小で違い、24 ビットの面・鏡映・重なる矩形では 0。同じ 8 ビットの面の中を右へずらす重なる等倍の転送は、幅を 4 で割った余りに応じて左の画素も書く)。ビデオメモリどうしは表示装置の規則で形式を変えながら写し、鏡映しない。置き場所をまたぐ、形式の違う転送は E_NOTIMPL か E_FAIL (16 ビットの RGB のシステムメモリの面から X8R8G8B8 のビデオメモリの面へは写せる)。誤りは、旗と DDBLTFX の組、Lock か DC の残る面 (DDERR_SURFACEBUSY)、リストの無いクリッパ (DDERR_NOCLIPLIST)、空の矩形と面の外へ出る矩形 (DDERR_INVALIDRECT) の順。クリッパを付けていればその矩形の中だけに写す。主面への転送はクリッパのウィンドウのクライアントの面へ、画素の真ん中で拡大と縮小をしながら書いてホストへ見せる (ウィンドウが見えていなければ書かない)。鏡映は X8R8G8B8 のシステムメモリの面からだけ効き、ほかのシステムメモリの面からは E_NOTIMPL、ビデオメモリの面からは鏡映せずに写す。キー付きは E_OUTOFMEMORY、色表の番号の面からは何も書かずに DD_OK。DDBLT_KEYSRC は面のキー、DDBLT_KEYSRCOVERRIDE は DDBLTFX のキーと同じ画素を写さない。"
+unsupported = [
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+    "DdrawCase::PrimaryDirectAccess",
+    "DdrawCase::PrimaryWithoutClipper",
+    "DdrawCase::ClipperWithoutWindowToPrimary",
+    "DdrawCase::ClipperDestroyedWindowToPrimary",
+    "DdrawCase::BlockFormatTransfer",
+    "DdrawCase::DeviceGrowOverItself",
+    "DdrawCase::DeviceTransfer",
+]
+verified = ["ddslots.golden: s2.Blt"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface2::BltBatch"
+contract = "実機は E_NOTIMPL — 古い規格の名残。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s2.BltBatch"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface2::BltFast"
+contract = "転送元の矩形を (x, y) へ同じ大きさで写して DD_OK。転送元や転送先の矩形が空か面の外なら切り詰めず DDERR_INVALIDRECT。DDBLTFAST_SRCCOLORKEY だけの指定は転送元のキーと同じ画素を写さず、キーが未設定なら矩形検査の後に DDERR_INVALIDPARAMS。DDBLTFAST_DESTCOLORKEY だけの指定も DDERR_INVALIDPARAMS。両方指定すればキーに一致する画素も写す (実機: ddkey の検査)。同じ形式のシステムメモリ面では矩形、キー、クリッパの順に判定する。矩形とキーが妥当でも転送先にクリッパがあれば、リストにかかわらず DDERR_BLTFASTCANTCLIP (0x8876023e)。これらの HRESULT を返すとき、画素は変えない (実機: ddclip・kikizake #669)"
+unsupported = [
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::PrimaryDirectAccess",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+    "DdrawCase::BlockFormatTransfer",
+    "DdrawCase::DeviceTransfer",
+]
+verified = ["ddslots.golden: s2.BltFast"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface2::DeleteAttachedSurface"
+contract = "付けた面を外し、その参照を一つ手放す。NULL なら全てを外し、付けた面が無くても DD_OK。付いていない面は DDERR_SURFACENOTATTACHED、輪で付けられただけの面の NULL は DDERR_CANNOTDETACHSURFACE、0 でない旗は E_INVALIDARG。"
+unsupported = [
+    "DdrawCase::OtherAttachment",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s2.DeleteAttachedSurface", "ddattach.golden: (全ての行)"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface2::EnumAttachedSurfaces"
+contract = "付いている面 (連鎖の次の面・ミップマップの次の段・キューブマップのほかの面・付けた深度) を、参照を一つ増やして一つずつ呼び返しへ渡し、DD_OK。0 (DDENUMRET_CANCEL) が返ればそこで止める。呼び返しが NULL なら E_INVALIDARG。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+    "DdrawCase::UnreadableArgs",
+]
+verified = ["ddslots.golden: s2.EnumAttachedSurfaces"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface2::EnumOverlayZOrders"
+contract = "呼び返しが NULL か flags が 3 を超えれば E_INVALIDARG。オーバレイの無い列挙は一度も呼ばず DD_OK。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s2.EnumOverlayZOrders"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface2::Flip"
+contract = "連鎖の先頭の面で、連鎖の画素の記憶を輪に沿って一つ (目標を指定すればその面まで) 回す: 先頭は最初の裏の面の画素を見せ、各面は次の面の画素を受け取り、最後の裏の面は先頭の画素を受け取る。連鎖でない面・裏の面・目標に先頭自身や連鎖の外の面を指定すれば DDERR_NOTFLIPPABLE。主面の連鎖は排他レベルでなければ DDERR_NOEXCLUSIVEMODE。DD_OK。"
+unsupported = [
+    "DdrawCase::OtherFlipFlags",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s2.Flip"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface2::GetAttachedSurface"
+contract = "DDSCAPS_FLIP を指定すれば、連鎖の次の面 (先頭は最初の裏の面、最後の裏の面は先頭) を参照を増やして返す。連鎖でない面や DDSCAPS_FLIP 以外なら DDERR_NOTFOUND。"
+unsupported = [
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s2.GetAttachedSurface", "ddrefs.golden: (全ての行)"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface2::GetBltStatus"
+contract = "転送は同期なので flags 1 か 2 なら DD_OK。0 なら E_INVALIDARG。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s2.GetBltStatus"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface2::GetCaps"
+contract = "GetSurfaceDesc と同じ性質 (種類・メモリの場所・連鎖の位置) の DDSCAPS (4 バイト) だけを書いて DD_OK。IDirectDraw2 の作った面も同じ。"
+unsupported = [
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s2.GetCaps"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface2::GetClipper"
+contract = "付けたクリッパの番地を書き、参照を一つ増やして DD_OK。付けていなければ DDERR_NOCLIPPERATTACHED (0x88760238) を返す (実機: ddclip.golden)。"
+unsupported = [
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s2.GetClipper"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface2::GetColorKey"
+contract = "DDCKEY_SRCBLT の色のキーを書いて DD_OK。それ以外のフラグは DDERR_INVALIDPARAMS、キーを決めていなければ DDERR_NOCOLORKEY (0x887600d7) を返す (実機: ddkey.golden)。"
+unsupported = [
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s2.GetColorKey"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface2::GetDC"
+contract = "面の画素のメモリを描く先にするメモリ DC を作り、そのハンドルを書いて DD_OK (GDI の描画は面のメモリに直に届く)。8 ビットなら付けた色表を、色表が無ければ標準の 256 色 (kikizake dd8 の table) を DC の色表にする。もう DC を開いていれば DDERR_DCALREADYCREATED。"
+unsupported = [
+    "DdrawCase::PrimaryDirectAccess",
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s2.GetDC"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface2::GetDDInterface"
+contract = "面を作った DirectDraw のオブジェクトを、参照を一つ増やして書き DD_OK。"
+unsupported = [
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s2.GetDDInterface", "ddfaces.golden: (全ての行)"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface2::GetFlipStatus"
+contract = "flags が 0 なら DDERR_INVALIDPARAMS、それ以外は DD_OK (Flip は即座に終わる)。"
+unsupported = [
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s2.GetFlipStatus"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface2::GetOverlayPosition"
+contract = "オーバレイでない面なので 0x88760244。x と y には 0 を書く。"
+unsupported = [
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s2.GetOverlayPosition"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface2::GetPalette"
+contract = "付けた色表の参照を一つ増やして書き、DD_OK。付けていなければ DDERR_NOPALETTEATTACHED。"
+unsupported = [
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s2.GetPalette"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface2::GetPixelFormat"
+contract = "面の画素の形式を DDPIXELFORMAT に書いて DD_OK。"
+unsupported = [
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s2.GetPixelFormat"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface2::GetSurfaceDesc"
+contract = "DDSURFACEDESC2 (0x7c) か DDSURFACEDESC (0x6c) を、渡された大きさで書いて DD_OK。ほかの大きさは E_INVALIDARG。どの版の面もどちらの大きさも受ける。"
+unsupported = [
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s2.GetSurfaceDesc"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface2::Initialize"
+contract = "作ってある面なので DDERR_ALREADYINITIALIZED。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s2.Initialize"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface2::IsLost"
+contract = "表示の形式を変えないので失われず、DD_OK。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s2.IsLost"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface2::Lock"
+contract = "記述を GetSurfaceDesc と同じに書き、lpSurface に矩形 (NULL は全体) の左上の画素の番地を書いて DD_OK。受けない旗と、裏返し・負・面の外へ出る矩形は DDERR_INVALIDPARAMS (空は通る)。重ならない矩形は同時に Lock できる。重なる Lock か GetDC の DC を開いている面の Lock は DDERR_SURFACEBUSY。"
+unsupported = [
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+    "DdrawCase::PrimaryDirectAccess",
+]
+verified = ["ddslots.golden: s2.Lock"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface2::PageLock"
+contract = "flags 0 なら、ビデオメモリの面は DD_OK、システムメモリの面は E_NOTIMPL。ほかの旗は E_INVALIDARG。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s2.PageLock"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface2::PageUnlock"
+contract = "flags 0 なら、ビデオメモリの面は DD_OK、システムメモリの面は E_NOTIMPL。ほかの旗は E_INVALIDARG。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s2.PageUnlock"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface2::QueryInterface"
+contract = "一つの面の版 (IDirectDrawSurface・2・3・4・7) と IDirectDrawGammaControl、DirectDrawCreate で作った DirectDraw のテクスチャなら IDirect3DTexture・2 のうち、IID の版のインターフェイスを参照を増やして書いて DD_OK。版ごとに参照の数を持つ。ほかの IID は NULL を書いて E_NOINTERFACE。"
+unsupported = [
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s2.QueryInterface", "ddfaces.golden: (全ての行)"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface2::Release"
+contract = "参照の数を一つ減らし、残りの数を返す。0 になったら壊し、付けた色表とクリッパの参照を一つずつ減らし、画素のメモリを返す。"
+unsupported = [
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s2.Release", "ddrefs.golden: (全ての行)"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface2::ReleaseDC"
+contract = "面の DC を消して DD_OK (画素のメモリは面のものなので解放しない)。DC を開いていなければ DDERR_NODC、開いていて違うハンドルなら DDERR_INVALIDPARAMS。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s2.ReleaseDC"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface2::Restore"
+contract = "失われないので DD_OK。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s2.Restore"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface2::SetClipper"
+contract = "面にクリッパを付け、その参照を一つ増やして DD_OK。クリッパに NULL なら外す。付け直しもでき、外れたクリッパの参照は一つ減る (実機: ddclip.golden)。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s2.SetClipper"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface2::SetColorKey"
+contract = "転送元の色のキーを、渡された低い値のまま決めて DD_OK。NULL ならキーを外す。知らない旗と、どのキーも指さない旗は E_INVALIDARG、転送元のキーのほかと、DDCKEY_COLORSPACE の幅のあるキーは DDERR_NOCOLORKEYHW。"
+unsupported = [
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+    "DdrawCase::PrimaryDirectAccess",
+]
+verified = ["ddslots.golden: s2.SetColorKey"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface2::SetOverlayPosition"
+contract = "オーバレイでない面なので 0x88760244。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s2.SetOverlayPosition"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface2::SetPalette"
+contract = "8 ビットの面に 256 色の色表を付け、その参照を一つ増やして DD_OK。前の色表は参照を一つ減らして外す。NULL なら色表を外す (無ければ DDERR_NOPALETTEATTACHED)。8 ビットでない面か 256 色でない色表なら DDERR_INVALIDPIXELFORMAT。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s2.SetPalette"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface2::Unlock"
+contract = "Lock を外して DD_OK。矩形に NULL なら全部の Lock を外す。矩形なら Lock と同じもの (面いっぱいの矩形は NULL で Lock した全体にも合う) だけ外す。Lock していなければ、どの Lock にも合わなければ DDERR_NOTLOCKED。"
+unsupported = [
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s2.Unlock"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface2::UpdateOverlay"
+contract = "引数の NULL は E_INVALIDARG。"
+unsupported = [
+    "DdrawCase::OverlayInUse",
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s2.UpdateOverlay"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface2::UpdateOverlayDisplay"
+contract = "flags 0 なら、ビデオメモリの面は DD_OK、システムメモリの面は E_NOTIMPL。ほかの旗は E_INVALIDARG。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s2.UpdateOverlayDisplay"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface2::UpdateOverlayZOrder"
+contract = "オーバレイでない面なので 0x88760244。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s2.UpdateOverlayZOrder"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface3::AddAttachedSurface"
+contract = "面を付け、渡された版の参照を一つ増やして DD_OK。NULL は E_INVALIDARG、もう付いている面は DDERR_SURFACEALREADYATTACHED、自分自身と、どちらもテクスチャかどちらもテクスチャでない大きさの違う面は DDERR_CANNOTATTACHSURFACE。同じ種類の面は輪になり、付けられた面も、付けた面を付いている面として返す。"
+unsupported = [
+    "DdrawCase::OtherAttachment",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s3.AddAttachedSurface", "ddattach.golden: (全ての行)"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface3::AddOverlayDirtyRect"
+contract = "オーバレイでない面なので E_INVALIDARG。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s3.AddOverlayDirtyRect"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface3::AddRef"
+contract = "参照の数を一つ増やし、増やした後の数を返す。"
+unsupported = [
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s3.AddRef", "ddrefs.golden: (全ての行)"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface3::Blt"
+contract = "塗り (DDBLT_COLORFILL・DDBLT_DEPTHFILL と、転送元を見ないラスター演算) は矩形 (NULL は全体) を画素に収まるビットで塗る。転送の写し方は、二つの面の置き場所と形式で決まる。システムメモリどうしは同じ形式だけを CPU の規則で写す (拡大と縮小の転送元の番号は (e + i×元) ÷ 先 で、誤差 e は横と縦、拡大と縮小で違い、24 ビットの面・鏡映・重なる矩形では 0。同じ 8 ビットの面の中を右へずらす重なる等倍の転送は、幅を 4 で割った余りに応じて左の画素も書く)。ビデオメモリどうしは表示装置の規則で形式を変えながら写し、鏡映しない。置き場所をまたぐ、形式の違う転送は E_NOTIMPL か E_FAIL (16 ビットの RGB のシステムメモリの面から X8R8G8B8 のビデオメモリの面へは写せる)。誤りは、旗と DDBLTFX の組、Lock か DC の残る面 (DDERR_SURFACEBUSY)、リストの無いクリッパ (DDERR_NOCLIPLIST)、空の矩形と面の外へ出る矩形 (DDERR_INVALIDRECT) の順。クリッパを付けていればその矩形の中だけに写す。主面への転送はクリッパのウィンドウのクライアントの面へ、画素の真ん中で拡大と縮小をしながら書いてホストへ見せる (ウィンドウが見えていなければ書かない)。鏡映は X8R8G8B8 のシステムメモリの面からだけ効き、ほかのシステムメモリの面からは E_NOTIMPL、ビデオメモリの面からは鏡映せずに写す。キー付きは E_OUTOFMEMORY、色表の番号の面からは何も書かずに DD_OK。DDBLT_KEYSRC は面のキー、DDBLT_KEYSRCOVERRIDE は DDBLTFX のキーと同じ画素を写さない。"
+unsupported = [
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+    "DdrawCase::PrimaryDirectAccess",
+    "DdrawCase::PrimaryWithoutClipper",
+    "DdrawCase::ClipperWithoutWindowToPrimary",
+    "DdrawCase::ClipperDestroyedWindowToPrimary",
+    "DdrawCase::BlockFormatTransfer",
+    "DdrawCase::DeviceGrowOverItself",
+    "DdrawCase::DeviceTransfer",
+]
+verified = ["ddslots.golden: s3.Blt"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface3::BltBatch"
+contract = "実機は E_NOTIMPL — 古い規格の名残。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s3.BltBatch"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface3::BltFast"
+contract = "転送元の矩形を (x, y) へ同じ大きさで写して DD_OK。転送元や転送先の矩形が空か面の外なら切り詰めず DDERR_INVALIDRECT。DDBLTFAST_SRCCOLORKEY だけの指定は転送元のキーと同じ画素を写さず、キーが未設定なら矩形検査の後に DDERR_INVALIDPARAMS。DDBLTFAST_DESTCOLORKEY だけの指定も DDERR_INVALIDPARAMS。両方指定すればキーに一致する画素も写す (実機: ddkey の検査)。同じ形式のシステムメモリ面では矩形、キー、クリッパの順に判定する。矩形とキーが妥当でも転送先にクリッパがあれば、リストにかかわらず DDERR_BLTFASTCANTCLIP (0x8876023e)。これらの HRESULT を返すとき、画素は変えない (実機: ddclip・kikizake #669)"
+unsupported = [
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::PrimaryDirectAccess",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+    "DdrawCase::BlockFormatTransfer",
+    "DdrawCase::DeviceTransfer",
+]
+verified = ["ddslots.golden: s3.BltFast"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface3::DeleteAttachedSurface"
+contract = "付けた面を外し、その参照を一つ手放す。NULL なら全てを外し、付けた面が無くても DD_OK。付いていない面は DDERR_SURFACENOTATTACHED、輪で付けられただけの面の NULL は DDERR_CANNOTDETACHSURFACE、0 でない旗は E_INVALIDARG。"
+unsupported = [
+    "DdrawCase::OtherAttachment",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s3.DeleteAttachedSurface", "ddattach.golden: (全ての行)"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface3::EnumAttachedSurfaces"
+contract = "付いている面 (連鎖の次の面・ミップマップの次の段・キューブマップのほかの面・付けた深度) を、参照を一つ増やして一つずつ呼び返しへ渡し、DD_OK。0 (DDENUMRET_CANCEL) が返ればそこで止める。呼び返しが NULL なら E_INVALIDARG。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+    "DdrawCase::UnreadableArgs",
+]
+verified = ["ddslots.golden: s3.EnumAttachedSurfaces"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface3::EnumOverlayZOrders"
+contract = "呼び返しが NULL か flags が 3 を超えれば E_INVALIDARG。オーバレイの無い列挙は一度も呼ばず DD_OK。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s3.EnumOverlayZOrders"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface3::Flip"
+contract = "連鎖の先頭の面で、連鎖の画素の記憶を輪に沿って一つ (目標を指定すればその面まで) 回す: 先頭は最初の裏の面の画素を見せ、各面は次の面の画素を受け取り、最後の裏の面は先頭の画素を受け取る。連鎖でない面・裏の面・目標に先頭自身や連鎖の外の面を指定すれば DDERR_NOTFLIPPABLE。主面の連鎖は排他レベルでなければ DDERR_NOEXCLUSIVEMODE。DD_OK。"
+unsupported = [
+    "DdrawCase::OtherFlipFlags",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s3.Flip"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface3::GetAttachedSurface"
+contract = "DDSCAPS_FLIP を指定すれば、連鎖の次の面 (先頭は最初の裏の面、最後の裏の面は先頭) を参照を増やして返す。連鎖でない面や DDSCAPS_FLIP 以外なら DDERR_NOTFOUND。"
+unsupported = [
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s3.GetAttachedSurface", "ddrefs.golden: (全ての行)"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface3::GetBltStatus"
+contract = "転送は同期なので flags 1 か 2 なら DD_OK。0 なら E_INVALIDARG。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s3.GetBltStatus"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface3::GetCaps"
+contract = "GetSurfaceDesc と同じ性質 (種類・メモリの場所・連鎖の位置) の DDSCAPS (4 バイト) だけを書いて DD_OK。IDirectDraw2 の作った面も同じ。"
+unsupported = [
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s3.GetCaps"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface3::GetClipper"
+contract = "付けたクリッパの番地を書き、参照を一つ増やして DD_OK。付けていなければ DDERR_NOCLIPPERATTACHED (0x88760238) を返す (実機: ddclip.golden)。"
+unsupported = [
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s3.GetClipper"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface3::GetColorKey"
+contract = "DDCKEY_SRCBLT の色のキーを書いて DD_OK。それ以外のフラグは DDERR_INVALIDPARAMS、キーを決めていなければ DDERR_NOCOLORKEY (0x887600d7) を返す (実機: ddkey.golden)。"
+unsupported = [
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s3.GetColorKey"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface3::GetDC"
+contract = "面の画素のメモリを描く先にするメモリ DC を作り、そのハンドルを書いて DD_OK (GDI の描画は面のメモリに直に届く)。8 ビットなら付けた色表を、色表が無ければ標準の 256 色 (kikizake dd8 の table) を DC の色表にする。もう DC を開いていれば DDERR_DCALREADYCREATED。"
+unsupported = [
+    "DdrawCase::PrimaryDirectAccess",
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s3.GetDC"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface3::GetDDInterface"
+contract = "面を作った DirectDraw のオブジェクトを、参照を一つ増やして書き DD_OK。"
+unsupported = [
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s3.GetDDInterface", "ddfaces.golden: (全ての行)"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface3::GetFlipStatus"
+contract = "flags が 0 なら DDERR_INVALIDPARAMS、それ以外は DD_OK (Flip は即座に終わる)。"
+unsupported = [
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s3.GetFlipStatus"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface3::GetOverlayPosition"
+contract = "オーバレイでない面なので 0x88760244。x と y には 0 を書く。"
+unsupported = [
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s3.GetOverlayPosition"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface3::GetPalette"
+contract = "付けた色表の参照を一つ増やして書き、DD_OK。付けていなければ DDERR_NOPALETTEATTACHED。"
+unsupported = [
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s3.GetPalette"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface3::GetPixelFormat"
+contract = "面の画素の形式を DDPIXELFORMAT に書いて DD_OK。"
+unsupported = [
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s3.GetPixelFormat"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface3::GetSurfaceDesc"
+contract = "DDSURFACEDESC2 (0x7c) か DDSURFACEDESC (0x6c) を、渡された大きさで書いて DD_OK。ほかの大きさは E_INVALIDARG。どの版の面もどちらの大きさも受ける。"
+unsupported = [
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s3.GetSurfaceDesc"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface3::Initialize"
+contract = "作ってある面なので DDERR_ALREADYINITIALIZED。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s3.Initialize"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface3::IsLost"
+contract = "表示の形式を変えないので失われず、DD_OK。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s3.IsLost"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface3::Lock"
+contract = "記述を GetSurfaceDesc と同じに書き、lpSurface に矩形 (NULL は全体) の左上の画素の番地を書いて DD_OK。受けない旗と、裏返し・負・面の外へ出る矩形は DDERR_INVALIDPARAMS (空は通る)。重ならない矩形は同時に Lock できる。重なる Lock か GetDC の DC を開いている面の Lock は DDERR_SURFACEBUSY。"
+unsupported = [
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+    "DdrawCase::PrimaryDirectAccess",
+]
+verified = ["ddslots.golden: s3.Lock"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface3::PageLock"
+contract = "flags 0 なら、ビデオメモリの面は DD_OK、システムメモリの面は E_NOTIMPL。ほかの旗は E_INVALIDARG。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s3.PageLock"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface3::PageUnlock"
+contract = "flags 0 なら、ビデオメモリの面は DD_OK、システムメモリの面は E_NOTIMPL。ほかの旗は E_INVALIDARG。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s3.PageUnlock"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface3::QueryInterface"
+contract = "一つの面の版 (IDirectDrawSurface・2・3・4・7) と IDirectDrawGammaControl、DirectDrawCreate で作った DirectDraw のテクスチャなら IDirect3DTexture・2 のうち、IID の版のインターフェイスを参照を増やして書いて DD_OK。版ごとに参照の数を持つ。ほかの IID は NULL を書いて E_NOINTERFACE。"
+unsupported = [
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s3.QueryInterface", "ddfaces.golden: (全ての行)"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface3::Release"
+contract = "参照の数を一つ減らし、残りの数を返す。0 になったら壊し、付けた色表とクリッパの参照を一つずつ減らし、画素のメモリを返す。"
+unsupported = [
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s3.Release", "ddrefs.golden: (全ての行)"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface3::ReleaseDC"
+contract = "面の DC を消して DD_OK (画素のメモリは面のものなので解放しない)。DC を開いていなければ DDERR_NODC、開いていて違うハンドルなら DDERR_INVALIDPARAMS。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s3.ReleaseDC"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface3::Restore"
+contract = "失われないので DD_OK。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s3.Restore"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface3::SetClipper"
+contract = "面にクリッパを付け、その参照を一つ増やして DD_OK。クリッパに NULL なら外す。付け直しもでき、外れたクリッパの参照は一つ減る (実機: ddclip.golden)。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s3.SetClipper"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface3::SetColorKey"
+contract = "転送元の色のキーを、渡された低い値のまま決めて DD_OK。NULL ならキーを外す。知らない旗と、どのキーも指さない旗は E_INVALIDARG、転送元のキーのほかと、DDCKEY_COLORSPACE の幅のあるキーは DDERR_NOCOLORKEYHW。"
+unsupported = [
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+    "DdrawCase::PrimaryDirectAccess",
+]
+verified = ["ddslots.golden: s3.SetColorKey"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface3::SetOverlayPosition"
+contract = "オーバレイでない面なので 0x88760244。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s3.SetOverlayPosition"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface3::SetPalette"
+contract = "8 ビットの面に 256 色の色表を付け、その参照を一つ増やして DD_OK。前の色表は参照を一つ減らして外す。NULL なら色表を外す (無ければ DDERR_NOPALETTEATTACHED)。8 ビットでない面か 256 色でない色表なら DDERR_INVALIDPIXELFORMAT。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s3.SetPalette"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface3::SetSurfaceDesc"
+contract = "NULL か flags のある引数は E_INVALIDARG。"
+unsupported = [
+    "DdrawCase::ReplaceDescription",
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s3.SetSurfaceDesc"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface3::Unlock"
+contract = "Lock を外して DD_OK。矩形に NULL なら全部の Lock を外す。矩形なら Lock と同じもの (面いっぱいの矩形は NULL で Lock した全体にも合う) だけ外す。Lock していなければ、どの Lock にも合わなければ DDERR_NOTLOCKED。"
+unsupported = [
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s3.Unlock"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface3::UpdateOverlay"
+contract = "引数の NULL は E_INVALIDARG。"
+unsupported = [
+    "DdrawCase::OverlayInUse",
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s3.UpdateOverlay"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface3::UpdateOverlayDisplay"
+contract = "flags 0 なら、ビデオメモリの面は DD_OK、システムメモリの面は E_NOTIMPL。ほかの旗は E_INVALIDARG。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s3.UpdateOverlayDisplay"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface3::UpdateOverlayZOrder"
+contract = "オーバレイでない面なので 0x88760244。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s3.UpdateOverlayZOrder"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface4::AddAttachedSurface"
+contract = "面を付け、渡された版の参照を一つ増やして DD_OK。NULL は E_INVALIDARG、もう付いている面は DDERR_SURFACEALREADYATTACHED、自分自身と、どちらもテクスチャかどちらもテクスチャでない大きさの違う面は DDERR_CANNOTATTACHSURFACE。同じ種類の面は輪になり、付けられた面も、付けた面を付いている面として返す。"
+unsupported = [
+    "DdrawCase::OtherAttachment",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s4.AddAttachedSurface", "ddattach.golden: (全ての行)"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface4::AddOverlayDirtyRect"
+contract = "オーバレイでない面なので E_INVALIDARG。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s4.AddOverlayDirtyRect"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface4::AddRef"
+contract = "参照の数を一つ増やし、増やした後の数を返す。"
+unsupported = [
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s4.AddRef", "ddrefs.golden: (全ての行)"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface4::Blt"
+contract = "塗り (DDBLT_COLORFILL・DDBLT_DEPTHFILL と、転送元を見ないラスター演算) は矩形 (NULL は全体) を画素に収まるビットで塗る。転送の写し方は、二つの面の置き場所と形式で決まる。システムメモリどうしは同じ形式だけを CPU の規則で写す (拡大と縮小の転送元の番号は (e + i×元) ÷ 先 で、誤差 e は横と縦、拡大と縮小で違い、24 ビットの面・鏡映・重なる矩形では 0。同じ 8 ビットの面の中を右へずらす重なる等倍の転送は、幅を 4 で割った余りに応じて左の画素も書く)。ビデオメモリどうしは表示装置の規則で形式を変えながら写し、鏡映しない。置き場所をまたぐ、形式の違う転送は E_NOTIMPL か E_FAIL (16 ビットの RGB のシステムメモリの面から X8R8G8B8 のビデオメモリの面へは写せる)。誤りは、旗と DDBLTFX の組、Lock か DC の残る面 (DDERR_SURFACEBUSY)、リストの無いクリッパ (DDERR_NOCLIPLIST)、空の矩形と面の外へ出る矩形 (DDERR_INVALIDRECT) の順。クリッパを付けていればその矩形の中だけに写す。主面への転送はクリッパのウィンドウのクライアントの面へ、画素の真ん中で拡大と縮小をしながら書いてホストへ見せる (ウィンドウが見えていなければ書かない)。鏡映は X8R8G8B8 のシステムメモリの面からだけ効き、ほかのシステムメモリの面からは E_NOTIMPL、ビデオメモリの面からは鏡映せずに写す。キー付きは E_OUTOFMEMORY、色表の番号の面からは何も書かずに DD_OK。DDBLT_KEYSRC は面のキー、DDBLT_KEYSRCOVERRIDE は DDBLTFX のキーと同じ画素を写さない。"
+unsupported = [
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+    "DdrawCase::PrimaryDirectAccess",
+    "DdrawCase::PrimaryWithoutClipper",
+    "DdrawCase::ClipperWithoutWindowToPrimary",
+    "DdrawCase::ClipperDestroyedWindowToPrimary",
+    "DdrawCase::BlockFormatTransfer",
+    "DdrawCase::DeviceGrowOverItself",
+    "DdrawCase::DeviceTransfer",
+]
+verified = ["ddslots.golden: s4.Blt"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface4::BltBatch"
+contract = "実機は E_NOTIMPL — 古い規格の名残。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s4.BltBatch"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface4::BltFast"
+contract = "転送元の矩形を (x, y) へ同じ大きさで写して DD_OK。転送元や転送先の矩形が空か面の外なら切り詰めず DDERR_INVALIDRECT。DDBLTFAST_SRCCOLORKEY だけの指定は転送元のキーと同じ画素を写さず、キーが未設定なら矩形検査の後に DDERR_INVALIDPARAMS。DDBLTFAST_DESTCOLORKEY だけの指定も DDERR_INVALIDPARAMS。両方指定すればキーに一致する画素も写す (実機: ddkey の検査)。同じ形式のシステムメモリ面では矩形、キー、クリッパの順に判定する。矩形とキーが妥当でも転送先にクリッパがあれば、リストにかかわらず DDERR_BLTFASTCANTCLIP (0x8876023e)。これらの HRESULT を返すとき、画素は変えない (実機: ddclip・kikizake #669)"
+unsupported = [
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::PrimaryDirectAccess",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+    "DdrawCase::BlockFormatTransfer",
+    "DdrawCase::DeviceTransfer",
+]
+verified = ["ddslots.golden: s4.BltFast"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface4::ChangeUniquenessValue"
+contract = "面の一意さの数をひとつ増やして DD_OK。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s4.ChangeUniquenessValue"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface4::DeleteAttachedSurface"
+contract = "付けた面を外し、その参照を一つ手放す。NULL なら全てを外し、付けた面が無くても DD_OK。付いていない面は DDERR_SURFACENOTATTACHED、輪で付けられただけの面の NULL は DDERR_CANNOTDETACHSURFACE、0 でない旗は E_INVALIDARG。"
+unsupported = [
+    "DdrawCase::OtherAttachment",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s4.DeleteAttachedSurface", "ddattach.golden: (全ての行)"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface4::EnumAttachedSurfaces"
+contract = "付いている面 (連鎖の次の面・ミップマップの次の段・キューブマップのほかの面・付けた深度) を、参照を一つ増やして一つずつ呼び返しへ渡し、DD_OK。0 (DDENUMRET_CANCEL) が返ればそこで止める。呼び返しが NULL なら E_INVALIDARG。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+    "DdrawCase::UnreadableArgs",
+]
+verified = ["ddslots.golden: s4.EnumAttachedSurfaces"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface4::EnumOverlayZOrders"
+contract = "呼び返しが NULL か flags が 3 を超えれば E_INVALIDARG。オーバレイの無い列挙は一度も呼ばず DD_OK。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s4.EnumOverlayZOrders"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface4::Flip"
+contract = "連鎖の先頭の面で、連鎖の画素の記憶を輪に沿って一つ (目標を指定すればその面まで) 回す: 先頭は最初の裏の面の画素を見せ、各面は次の面の画素を受け取り、最後の裏の面は先頭の画素を受け取る。連鎖でない面・裏の面・目標に先頭自身や連鎖の外の面を指定すれば DDERR_NOTFLIPPABLE。主面の連鎖は排他レベルでなければ DDERR_NOEXCLUSIVEMODE。DD_OK。"
+unsupported = [
+    "DdrawCase::OtherFlipFlags",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s4.Flip"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface4::FreePrivateData"
+contract = "鍵のデータを外して DD_OK。無ければ 0x887600ff。"
+unsupported = [
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s4.FreePrivateData"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface4::GetAttachedSurface"
+contract = "DDSCAPS_FLIP を指定すれば、連鎖の次の面 (先頭は最初の裏の面、最後の裏の面は先頭) を参照を増やして返す。連鎖でない面や DDSCAPS_FLIP 以外なら DDERR_NOTFOUND。"
+unsupported = [
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s4.GetAttachedSurface", "ddrefs.golden: (全ての行)"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface4::GetBltStatus"
+contract = "転送は同期なので flags 1 か 2 なら DD_OK。0 なら E_INVALIDARG。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s4.GetBltStatus"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface4::GetCaps"
+contract = "GetSurfaceDesc と同じ性質 (種類・メモリの場所・連鎖の位置) と三つの 0 の DDSCAPS2 (16 バイト) を書いて DD_OK。"
+unsupported = [
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s4.GetCaps"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface4::GetClipper"
+contract = "付けたクリッパの番地を書き、参照を一つ増やして DD_OK。付けていなければ DDERR_NOCLIPPERATTACHED (0x88760238) を返す (実機: ddclip.golden)。"
+unsupported = [
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s4.GetClipper"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface4::GetColorKey"
+contract = "DDCKEY_SRCBLT の色のキーを書いて DD_OK。それ以外のフラグは DDERR_INVALIDPARAMS、キーを決めていなければ DDERR_NOCOLORKEY (0x887600d7) を返す (実機: ddkey.golden)。"
+unsupported = [
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s4.GetColorKey"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface4::GetDC"
+contract = "面の画素のメモリを描く先にするメモリ DC を作り、そのハンドルを書いて DD_OK (GDI の描画は面のメモリに直に届く)。8 ビットなら付けた色表を、色表が無ければ標準の 256 色 (kikizake dd8 の table) を DC の色表にする。もう DC を開いていれば DDERR_DCALREADYCREATED。"
+unsupported = [
+    "DdrawCase::PrimaryDirectAccess",
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s4.GetDC"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface4::GetDDInterface"
+contract = "面を作った DirectDraw のオブジェクトを、参照を一つ増やして書き DD_OK。"
+unsupported = [
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s4.GetDDInterface", "ddfaces.golden: (全ての行)"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface4::GetFlipStatus"
+contract = "flags が 0 なら DDERR_INVALIDPARAMS、それ以外は DD_OK (Flip は即座に終わる)。"
+unsupported = [
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s4.GetFlipStatus"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface4::GetOverlayPosition"
+contract = "オーバレイでない面なので 0x88760244。x と y には 0 を書く。"
+unsupported = [
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s4.GetOverlayPosition"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface4::GetPalette"
+contract = "付けた色表の参照を一つ増やして書き、DD_OK。付けていなければ DDERR_NOPALETTEATTACHED。"
+unsupported = [
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s4.GetPalette"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface4::GetPixelFormat"
+contract = "面の画素の形式を DDPIXELFORMAT に書いて DD_OK。"
+unsupported = [
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s4.GetPixelFormat"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface4::GetPrivateData"
+contract = "鍵のデータと大きさを写して DD_OK。無ければ DDERR_NOTFOUND、渡された大きさが足りなければ要る大きさだけを書いて DDERR_MOREDATA。"
+unsupported = [
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s4.GetPrivateData"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface4::GetSurfaceDesc"
+contract = "DDSURFACEDESC2 (0x7c) か DDSURFACEDESC (0x6c) を、渡された大きさで書いて DD_OK。ほかの大きさは E_INVALIDARG。どの版の面もどちらの大きさも受ける。"
+unsupported = [
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s4.GetSurfaceDesc"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface4::GetUniquenessValue"
+contract = "面の一意さの数 (1 から) を書いて DD_OK。"
+unsupported = [
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s4.GetUniquenessValue"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface4::Initialize"
+contract = "作ってある面なので DDERR_ALREADYINITIALIZED。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s4.Initialize"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface4::IsLost"
+contract = "表示の形式を変えないので失われず、DD_OK。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s4.IsLost"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface4::Lock"
+contract = "記述を GetSurfaceDesc と同じに書き、lpSurface に矩形 (NULL は全体) の左上の画素の番地を書いて DD_OK。受けない旗と、裏返し・負・面の外へ出る矩形は DDERR_INVALIDPARAMS (空は通る)。重ならない矩形は同時に Lock できる。重なる Lock か GetDC の DC を開いている面の Lock は DDERR_SURFACEBUSY。"
+unsupported = [
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+    "DdrawCase::PrimaryDirectAccess",
+]
+verified = ["ddslots.golden: s4.Lock"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface4::PageLock"
+contract = "flags 0 なら、ビデオメモリの面は DD_OK、システムメモリの面は E_NOTIMPL。ほかの旗は E_INVALIDARG。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s4.PageLock"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface4::PageUnlock"
+contract = "flags 0 なら、ビデオメモリの面は DD_OK、システムメモリの面は E_NOTIMPL。ほかの旗は E_INVALIDARG。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s4.PageUnlock"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface4::QueryInterface"
+contract = "一つの面の版 (IDirectDrawSurface・2・3・4・7) と IDirectDrawGammaControl、DirectDrawCreate で作った DirectDraw のテクスチャなら IDirect3DTexture・2 のうち、IID の版のインターフェイスを参照を増やして書いて DD_OK。版ごとに参照の数を持つ。ほかの IID は NULL を書いて E_NOINTERFACE。"
+unsupported = [
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s4.QueryInterface", "ddfaces.golden: (全ての行)"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface4::Release"
+contract = "参照の数を一つ減らし、残りの数を返す。0 になったら壊し、付けた色表とクリッパの参照を一つずつ減らし、画素のメモリを返す。"
+unsupported = [
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s4.Release", "ddrefs.golden: (全ての行)"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface4::ReleaseDC"
+contract = "面の DC を消して DD_OK (画素のメモリは面のものなので解放しない)。DC を開いていなければ DDERR_NODC、開いていて違うハンドルなら DDERR_INVALIDPARAMS。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s4.ReleaseDC"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface4::Restore"
+contract = "失われないので DD_OK。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s4.Restore"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface4::SetClipper"
+contract = "面にクリッパを付け、その参照を一つ増やして DD_OK。クリッパに NULL なら外す。付け直しもでき、外れたクリッパの参照は一つ減る (実機: ddclip.golden)。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s4.SetClipper"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface4::SetColorKey"
+contract = "転送元の色のキーを、渡された低い値のまま決めて DD_OK。NULL ならキーを外す。知らない旗と、どのキーも指さない旗は E_INVALIDARG、転送元のキーのほかと、DDCKEY_COLORSPACE の幅のあるキーは DDERR_NOCOLORKEYHW。"
+unsupported = [
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+    "DdrawCase::PrimaryDirectAccess",
+]
+verified = ["ddslots.golden: s4.SetColorKey"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface4::SetOverlayPosition"
+contract = "オーバレイでない面なので 0x88760244。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s4.SetOverlayPosition"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface4::SetPalette"
+contract = "8 ビットの面に 256 色の色表を付け、その参照を一つ増やして DD_OK。前の色表は参照を一つ減らして外す。NULL なら色表を外す (無ければ DDERR_NOPALETTEATTACHED)。8 ビットでない面か 256 色でない色表なら DDERR_INVALIDPIXELFORMAT。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s4.SetPalette"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface4::SetPrivateData"
+contract = "データを鍵に付けて DD_OK。旗は 0 だけを受ける。"
+unsupported = [
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+    "DdrawCase::OtherFlags",
+]
+verified = ["ddslots.golden: s4.SetPrivateData"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface4::SetSurfaceDesc"
+contract = "NULL か flags のある引数は E_INVALIDARG。"
+unsupported = [
+    "DdrawCase::ReplaceDescription",
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s4.SetSurfaceDesc"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface4::Unlock"
+contract = "Lock を外して DD_OK。矩形に NULL なら全部の Lock を外す。矩形なら Lock と同じもの (面いっぱいの矩形は NULL で Lock した全体にも合う) だけ外す。Lock していなければ、どの Lock にも合わなければ DDERR_NOTLOCKED。"
+unsupported = [
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s4.Unlock"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface4::UpdateOverlay"
+contract = "引数の NULL は E_INVALIDARG。"
+unsupported = [
+    "DdrawCase::OverlayInUse",
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s4.UpdateOverlay"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface4::UpdateOverlayDisplay"
+contract = "flags 0 なら、ビデオメモリの面は DD_OK、システムメモリの面は E_NOTIMPL。ほかの旗は E_INVALIDARG。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s4.UpdateOverlayDisplay"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface4::UpdateOverlayZOrder"
+contract = "オーバレイでない面なので 0x88760244。"
+unsupported = [
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddslots.golden: s4.UpdateOverlayZOrder"]
+
+[[api]]
+module = "ddraw"
+name = "IDirectDrawSurface7::AddAttachedSurface"
+contract = "面を付け、渡された版の参照を一つ増やして DD_OK。NULL は E_INVALIDARG、もう付いている面は DDERR_SURFACEALREADYATTACHED、自分自身と、どちらもテクスチャかどちらもテクスチャでない大きさの違う面は DDERR_CANNOTATTACHSURFACE。片方だけが深度の面でない組と二つ目の深度も DDERR_CANNOTATTACHSURFACE。"
+unsupported = [
+    "DdrawCase::OtherAttachment",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["d3d7zbuf.golden: attach", "dddepth.golden: (全ての行)", "ddowner.golden: (全ての行)", "ddattach.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -11810,9 +13543,20 @@ verified = ["ddraw.golden: add_ref"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface7::Blt"
-contract = "DDBLT_COLORFILL は矩形 (NULL は全体) を dwFillColor の生の値で塗る。面の外へ出る矩形と空の矩形は DDERR_INVALIDRECT。転送は同じ形式の面の間で、大きさの違う矩形は拡大か縮小をする: 縮小は整数の商と剰余の誤差拡散 (実機: ddstretch.golden)、整数倍の拡大は画素を繰り返す (実機: ddstretch.golden)。非整数倍の拡大は実機の描画基盤で結果が変わるので、kikizake の計測機 (windows-2025) の規則 ((2x+1)×元 − 1) ÷ (2×先) の切り捨てに従う。8 ビットの面から 32 ビットの面へは E_NOTIMPL。主面への転送はクリッパのウィンドウのクライアントの面へ書いてホストへ見せる (ウィンドウが見えていなければ書かない)。DD_OK。 GetDC の DC を開いている面は転送元でも転送先でも DDERR_SURFACEBUSY。 DDBLT_KEYSRC は転送元の面のキーと同じ画素を写さず、キーを決めていなければ DDERR_INVALIDPARAMS。DDBLT_KEYDEST は DDERR_INVALIDPARAMS (宛先のキーは決められない)。 転送先にクリッパを付けていればその矩形の中だけに写し、クリッパにリストを決めていなければ DDERR_NOCLIPLIST (実機: ddclip.golden)。重なる矩形の並びの正規化は測っていない。 旗の求めない DDBLTFX は使わず、大きさが違えば E_INVALIDARG。枠のあるウィンドウのクリッパを付けた主面への転送は、クライアントの長方形へ切って写し、全て外なら何も写さず DD_OK。"
-unsupported = ["DdrawCase::OtherBltFlags", "DdrawCase::Blt32To8", "DdrawCase::Blt16BitMixedFormat", "DdrawCase::SourceRectEmptyOrOutside", "DdrawCase::DestRectEmptyOrOutside", "DdrawCase::UnreadableArgs", "DdrawCase::BltLockedSurface", "DdrawCase::OtherDirectDrawKind", "DdrawCase::NotDirectDrawObject", "DdrawCase::ColorKeyHighByte", "DdrawCase::PrimaryDirectAccess", "DdrawCase::PrimaryWithoutClipper", "DdrawCase::ClipperWithoutWindowToPrimary", "DdrawCase::ClipperDestroyedWindowToPrimary", "DdrawCase::FillWithSourceOrWithoutFx", "DdrawCase::BltFxWrongSize", "DdrawCase::FillColorOutsidePixel"]
-verified = ["ddraw.golden: fill, fill.outside, fill.empty, image.fill, copy.fill, blt, blt.stretch, copy.blt, indexed.fill, indexed.fill.part, indexed.pixels, indexed.blt, indexed.copy.pixels, blt.cross_format, primary.blt, shown.blt, shown.fill, shown.pattern", "dddc.golden: busy.blt, busy.bltsrc", "ddkey.golden: keysrc.nokey, blt.keydest, blt.keysrc, blt.plain", "ddclip.golden: blt.clipped, blt.empty, blt.detached, inside, outside, edge", "ddover.golden: blt.right, blt.left, blt.down, blt.up, blt.diag", "ddstretch.golden: x, y, xy", "ddbltfx.golden: none, zeroed, color, size.none, size.short", "ddframe.golden: client, over.left, over.bottom, twice, outside"]
+contract = "塗り (DDBLT_COLORFILL・DDBLT_DEPTHFILL と、転送元を見ないラスター演算) は矩形 (NULL は全体) を画素に収まるビットで塗る。転送の写し方は、二つの面の置き場所と形式で決まる。システムメモリどうしは同じ形式だけを CPU の規則で写す (拡大と縮小の転送元の番号は (e + i×元) ÷ 先 で、誤差 e は横と縦、拡大と縮小で違い、24 ビットの面・鏡映・重なる矩形では 0。同じ 8 ビットの面の中を右へずらす重なる等倍の転送は、幅を 4 で割った余りに応じて左の画素も書く)。ビデオメモリどうしは表示装置の規則で形式を変えながら写し、鏡映しない。置き場所をまたぐ、形式の違う転送は E_NOTIMPL か E_FAIL (16 ビットの RGB のシステムメモリの面から X8R8G8B8 のビデオメモリの面へは写せる)。誤りは、旗と DDBLTFX の組、Lock か DC の残る面 (DDERR_SURFACEBUSY)、リストの無いクリッパ (DDERR_NOCLIPLIST)、空の矩形と面の外へ出る矩形 (DDERR_INVALIDRECT) の順。クリッパを付けていればその矩形の中だけに写す。主面への転送はクリッパのウィンドウのクライアントの面へ、画素の真ん中で拡大と縮小をしながら書いてホストへ見せる (ウィンドウが見えていなければ書かない)。鏡映は X8R8G8B8 のシステムメモリの面からだけ効き、ほかのシステムメモリの面からは E_NOTIMPL、ビデオメモリの面からは鏡映せずに写す。キー付きは E_OUTOFMEMORY、色表の番号の面からは何も書かずに DD_OK。DDBLT_KEYSRC は面のキー、DDBLT_KEYSRCOVERRIDE は DDBLTFX のキーと同じ画素を写さない。"
+unsupported = [
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+    "DdrawCase::PrimaryDirectAccess",
+    "DdrawCase::PrimaryWithoutClipper",
+    "DdrawCase::ClipperWithoutWindowToPrimary",
+    "DdrawCase::ClipperDestroyedWindowToPrimary",
+    "DdrawCase::BlockFormatTransfer",
+    "DdrawCase::DeviceGrowOverItself",
+    "DdrawCase::DeviceTransfer",
+]
+verified = ["ddbltfx.golden: (全ての行)", "ddraw.golden: fill, fill.outside, fill.empty, image.fill, copy.fill, blt, blt.stretch, copy.blt, indexed.fill, indexed.fill.part, indexed.pixels, indexed.blt, indexed.copy.pixels, blt.cross_format, primary.blt, shown.blt, shown.fill, shown.pattern", "dddc.golden: busy.blt, busy.bltsrc", "ddkey.golden: keysrc.nokey, blt.keydest, blt.keysrc, blt.plain", "ddclip.golden: blt.clipped, blt.empty, blt.detached, inside, outside, edge", "ddover.golden: blt.right, blt.left, blt.down, blt.up, blt.diag", "ddstretch.golden: x, y, xy", "ddflags.golden: (全ての行)", "ddmix.golden: (全ての行)", "ddpaint.golden: (全ての行)", "ddcross.golden: (全ての行)", "ddupload.golden: (全ての行)", "ddreadback.golden: (全ての行)", "ddscale.golden: (全ての行)", "ddkeyed.golden: (全ての行)", "ddkeyed16.golden: (全ての行)", "ddoverlap.golden: (全ての行)", "ddwithin.golden: (全ての行)", "ddprimary.golden: (全ての行)", "ddconvert.golden: (全ての行)", "ddacross.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -11829,16 +13573,14 @@ module = "ddraw"
 name = "IDirectDrawSurface7::BltFast"
 contract = "転送元の矩形を (x, y) へ同じ大きさで写して DD_OK。転送元や転送先の矩形が空か面の外なら切り詰めず DDERR_INVALIDRECT。DDBLTFAST_SRCCOLORKEY だけの指定は転送元のキーと同じ画素を写さず、キーが未設定なら矩形検査の後に DDERR_INVALIDPARAMS。DDBLTFAST_DESTCOLORKEY だけの指定も DDERR_INVALIDPARAMS。両方指定すればキーに一致する画素も写す (実機: ddkey の検査)。同じ形式のシステムメモリ面では矩形、キー、クリッパの順に判定する。矩形とキーが妥当でも転送先にクリッパがあれば、リストにかかわらず DDERR_BLTFASTCANTCLIP (0x8876023e)。これらの HRESULT を返すとき、画素は変えない (実機: ddclip・kikizake #669)"
 unsupported = [
-    "DdrawCase::OtherBltFastFlags",
-    "DdrawCase::BltFastMixedFormats",
     "DdrawCase::UnreadableArgs",
     "DdrawCase::PrimaryDirectAccess",
-    "DdrawCase::BltLockedSurface",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
-    "DdrawCase::ColorKeyHighByte",
+    "DdrawCase::BlockFormatTransfer",
+    "DdrawCase::DeviceTransfer",
 ]
-verified = ["ddraw.golden: blt_fast, blt_fast.outside, blt_fast.key, copy.fast", "ddkey.golden: fast.srccolorkey, fast.destcolorkey", "ddclip.golden: fast.clipped, fastin, fastout", "ddover.golden: fast.right, fast.down"]
+verified = ["ddraw.golden: blt_fast, blt_fast.outside, blt_fast.key, copy.fast", "ddkey.golden: fast.srccolorkey, fast.destcolorkey", "ddclip.golden: fast.clipped, fastin, fastout", "ddover.golden: fast.right, fast.down", "ddflags.golden: (全ての行)", "ddcross.golden: (全ての行)", "ddupload.golden: (全ての行)", "ddreadback.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -11853,23 +13595,24 @@ verified = ["ddsurfq.golden: uniqchg, uniqchg2"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface7::DeleteAttachedSurface"
-contract = "付けた深度の面を外す。付けた面が無くても DD_OK。"
+contract = "付けた面を外し、その参照を一つ手放す。NULL なら全てを外し、付けた面が無くても DD_OK。付いていない面は DDERR_SURFACENOTATTACHED、輪で付けられただけの面の NULL は DDERR_CANNOTDETACHSURFACE、0 でない旗は E_INVALIDARG。"
 unsupported = [
+    "DdrawCase::OtherAttachment",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddsurfq.golden: delattach"]
+verified = ["ddsurfq.golden: delattach", "ddattach.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface7::EnumAttachedSurfaces"
-contract = "呼び返しが NULL なら E_INVALIDARG。付けた面が無ければ DD_OK。"
+contract = "付いている面 (連鎖の次の面・ミップマップの次の段・キューブマップのほかの面・付けた深度) を、参照を一つ増やして一つずつ呼び返しへ渡し、DD_OK。0 (DDENUMRET_CANCEL) が返ればそこで止める。呼び返しが NULL なら E_INVALIDARG。"
 unsupported = [
-    "DdrawCase::EnumAttached",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
+    "DdrawCase::UnreadableArgs",
 ]
-verified = ["ddsurfq.golden: enumattach"]
+verified = ["ddsurfq.golden: enumattach", "ddrefs.golden: (全ての行)", "ddmips.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -11927,8 +13670,12 @@ verified = ["ddsurfq.golden: bltstat1, bltstat2, bltstat0"]
 module = "ddraw"
 name = "IDirectDrawSurface7::GetCaps"
 contract = "GetSurfaceDesc と同じ性質 (種類・メモリの場所・連鎖の位置) と三つの 0 の DDSCAPS2 (16 バイト) を書いて DD_OK。"
-unsupported = ["DdrawCase::CapsOfBothVersions", "DdrawCase::UnwritableOut", "DdrawCase::OtherDirectDrawKind", "DdrawCase::NotDirectDrawObject"]
-verified = ["ddsurfq.golden: scaps", "ddtexmem.golden: getcaps, word"]
+unsupported = [
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddsurfq.golden: scaps", "ddtexmem.golden: getcaps, word", "ddfaces.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -11955,11 +13702,9 @@ verified = ["ddraw.golden: color_key.get, color_key.low", "ddkey.golden: getkey.
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface7::GetDC"
-contract = "面の画素のメモリを描く先にするメモリ DC を作り、そのハンドルを書いて DD_OK (GDI の描画は面のメモリに直に届く)。8 ビットなら付けた色表を写す。もう DC を開いていれば DDERR_DCALREADYCREATED。"
+contract = "面の画素のメモリを描く先にするメモリ DC を作り、そのハンドルを書いて DD_OK (GDI の描画は面のメモリに直に届く)。8 ビットなら付けた色表を、色表が無ければ標準の 256 色 (kikizake dd8 の table) を DC の色表にする。もう DC を開いていれば DDERR_DCALREADYCREATED。"
 unsupported = [
     "DdrawCase::PrimaryDirectAccess",
-    "DdrawCase::DcPaletteless8Bit",
-    "DdrawCase::Dc16BitSurface",
     "DdrawCase::UnwritableOut",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
@@ -12012,7 +13757,6 @@ module = "ddraw"
 name = "IDirectDrawSurface7::GetPalette"
 contract = "付けた色表の参照を一つ増やして書き、DD_OK。付けていなければ DDERR_NOPALETTEATTACHED。"
 unsupported = [
-    "DdrawCase::PaletteNot8Bit",
     "DdrawCase::UnwritableOut",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
@@ -12043,7 +13787,7 @@ verified = ["ddsurfq.golden: getpri, tex-getpri"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface7::GetPrivateData"
-contract = "鍵のデータを写して DD_OK。無ければ 0x887600ff。"
+contract = "鍵のデータと大きさを写して DD_OK。無ければ DDERR_NOTFOUND、渡された大きさが足りなければ要る大きさだけを書いて DDERR_MOREDATA。"
 unsupported = [
     "DdrawCase::UnreadableArgs",
     "DdrawCase::UnwritableOut",
@@ -12055,15 +13799,14 @@ verified = ["ddsurfq.golden: pd-get, pd-get2, pd-v, pd-size"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface7::GetSurfaceDesc"
-contract = "DDSURFACEDESC2 を書く: フラグ 0x100F (CAPS・HEIGHT・WIDTH・PITCH・PIXELFORMAT)、大きさ、行の幅、画素の形式、caps。DD_OK。"
+contract = "DDSURFACEDESC2 (0x7c) か DDSURFACEDESC (0x6c) を、渡された大きさで書いて DD_OK。ほかの大きさは E_INVALIDARG。どの版の面もどちらの大きさも受ける。"
 unsupported = [
-    "DdrawCase::SurfaceDescEitherWrongSize",
     "DdrawCase::UnwritableOut",
     "DdrawCase::UnreadableArgs",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddraw.golden: primary.desc, image.desc, plain.desc, video.desc, indexed.desc, primary.size, primary.pitch", "ddver.golden: dd4s-getdesc"]
+verified = ["ddraw.golden: primary.desc, image.desc, plain.desc, video.desc, indexed.desc, primary.size, primary.pitch", "ddver.golden: dd4s-getdesc", "ddfaces.golden: (全ての行)", "ddformat.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -12099,22 +13842,20 @@ verified = ["ddraw.golden: primary.lost, video.lost, image.lost"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface7::Lock"
-contract = "DDSURFACEDESC2 を GetSurfaceDesc と同じに書き、lpSurface に矩形 (NULL は全体) の左上の画素の番地を書いて DD_OK。重ならない矩形は同時に Lock できる。重なる Lock か GetDC の DC を開いている面の Lock は DDERR_SURFACEBUSY。裏返し・負・面の外へ出る矩形は DDERR_INVALIDPARAMS (空は通る)。ピッチは 8 バイトにそろえる。"
+contract = "記述を GetSurfaceDesc と同じに書き、lpSurface に矩形 (NULL は全体) の左上の画素の番地を書いて DD_OK。受けない旗と、裏返し・負・面の外へ出る矩形は DDERR_INVALIDPARAMS (空は通る)。重ならない矩形は同時に Lock できる。重なる Lock か GetDC の DC を開いている面の Lock は DDERR_SURFACEBUSY。"
 unsupported = [
-    "DdrawCase::OtherLockFlagsOrEvent",
-    "DdrawCase::SurfaceDescEitherWrongSize",
     "DdrawCase::UnwritableOut",
     "DdrawCase::UnreadableArgs",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
     "DdrawCase::PrimaryDirectAccess",
 ]
-verified = ["ddraw.golden: image.new, lock.first, lock.twice, lock.rect, lock.rect.first, lock.rect.size", "dddc.golden: busy.lock, after.lock", "ddlock.golden: p8x13.pitch, p32x5.pitch, p8x3.pitch, lockA, lockB, lockB.minusA, lockOverlap, lockAllBusy, lockEmpty, lockInv, lockNeg, lockOut, lockNull, lockSub", "ddver.golden: dd4s-lock, dd4s-lockother, dd4s1-lock7c, dd4s7-lock6c, dd4s-lockpitch"]
+verified = ["ddraw.golden: image.new, lock.first, lock.twice, lock.rect, lock.rect.first, lock.rect.size", "dddc.golden: busy.lock, after.lock", "ddlock.golden: p8x13.pitch, p32x5.pitch, p8x3.pitch, lockA, lockB, lockB.minusA, lockOverlap, lockAllBusy, lockEmpty, lockInv, lockNeg, lockOut, lockNull, lockSub", "ddver.golden: dd4s-lock, dd4s-lockother, dd4s1-lock7c, dd4s7-lock6c, dd4s-lockpitch", "ddflags.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface7::PageLock"
-contract = "flags 0 なら DD_OK、他は E_INVALIDARG。"
+contract = "flags 0 なら、ビデオメモリの面は DD_OK、システムメモリの面は E_NOTIMPL。ほかの旗は E_INVALIDARG。"
 unsupported = [
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
@@ -12124,7 +13865,7 @@ verified = ["ddsurfq.golden: pglock, pglock1"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface7::PageUnlock"
-contract = "flags 0 なら DD_OK、他は E_INVALIDARG。"
+contract = "flags 0 なら、ビデオメモリの面は DD_OK、システムメモリの面は E_NOTIMPL。ほかの旗は E_INVALIDARG。"
 unsupported = [
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
@@ -12134,14 +13875,14 @@ verified = ["ddsurfq.golden: pgunlock"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface7::QueryInterface"
-contract = "IID_IDirectDrawSurface7・IID_IDirectDrawSurface (v1) なら自身の参照を増やして返し DD_OK。v2・v3・v4 の面の IID や未知なら E_NOINTERFACE (実機: ddver.golden の s-qi1/2/3/4/7)。"
+contract = "一つの面の版 (IDirectDrawSurface・2・3・4・7) と IDirectDrawGammaControl、DirectDrawCreate で作った DirectDraw のテクスチャなら IDirect3DTexture・2 のうち、IID の版のインターフェイスを参照を増やして書いて DD_OK。版ごとに参照の数を持つ。ほかの IID は NULL を書いて E_NOINTERFACE。"
 unsupported = [
     "DdrawCase::UnreadableArgs",
     "DdrawCase::UnwritableOut",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddsurfq.golden: qi-self, qi-same, qi-dd, qi-bogus", "ddver.golden: dd4s-qi1, dd4s-qi2, dd4s-qi3, dd4s-qi4, dd4s-qi7, dd4s-qibog"]
+verified = ["ddsurfq.golden: qi-self, qi-same, qi-dd, qi-bogus", "ddver.golden: dd4s-qi1, dd4s-qi2, dd4s-qi3, dd4s-qi4, dd4s-qi7, dd4s-qibog", "ddfaces.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -12185,16 +13926,14 @@ verified = ["ddraw.golden: primary.set_clipper", "ddclip.golden: setclipper, set
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface7::SetColorKey"
-contract = "転送元の色のキーを決めて DD_OK。キーに NULL ならキーを外して DD_OK。DDCKEY_DESTBLT は 0x887600dc を返す。"
+contract = "転送元の色のキーを、渡された低い値のまま決めて DD_OK。NULL ならキーを外す。知らない旗と、どのキーも指さない旗は E_INVALIDARG、転送元のキーのほかと、DDCKEY_COLORSPACE の幅のあるキーは DDERR_NOCOLORKEYHW。ミップマップの下の段は DDERR_NOTONMIPMAPSUBLEVEL。"
 unsupported = [
-    "DdrawCase::OtherColorKey",
-    "DdrawCase::ColorKeyUnusedBits",
     "DdrawCase::UnreadableArgs",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
     "DdrawCase::PrimaryDirectAccess",
 ]
-verified = ["ddkey.golden: setkey.src, setkey.dest"]
+verified = ["ddkey.golden: setkey.src, setkey.dest", "ddflags.golden: (全ての行)", "ddparts.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -12219,9 +13958,8 @@ verified = ["ddrest.golden: sop"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface7::SetPalette"
-contract = "8 ビットの面に色表を付け、その参照を一つ増やして DD_OK。"
+contract = "8 ビットの面に 256 色の色表を付け、その参照を一つ増やして DD_OK。前の色表は参照を一つ減らして外す。NULL なら色表を外す (無ければ DDERR_NOPALETTEATTACHED)。8 ビットでない面か 256 色でない色表なら DDERR_INVALIDPIXELFORMAT。"
 unsupported = [
-    "DdrawCase::Not8BitOrPaletteAttachedOrDetach",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
@@ -12240,11 +13978,12 @@ verified = ["ddsurfq.golden: tex-setpri"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface7::SetPrivateData"
-contract = "ユーザーのデータを鍵に貼り付けて DD_OK。"
+contract = "データを鍵に付けて DD_OK。旗は 0 だけを受ける。"
 unsupported = [
     "DdrawCase::UnreadableArgs",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
+    "DdrawCase::OtherFlags",
 ]
 verified = ["ddsurfq.golden: pd-set"]
 
@@ -12286,7 +14025,7 @@ verified = ["ddrest.golden: uo-null"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface7::UpdateOverlayDisplay"
-contract = "flags 0 なら DD_OK、他は E_INVALIDARG。"
+contract = "flags 0 なら、ビデオメモリの面は DD_OK、システムメモリの面は E_NOTIMPL。ほかの旗は E_INVALIDARG。"
 unsupported = [
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
@@ -12306,11 +14045,13 @@ verified = ["ddrest.golden: uoz, uoz-null"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface::AddAttachedSurface"
-contract = "深度面を描画先の面へ貼り付け、参照の数を増やして DD_OK"
+contract = "面を付け、渡された版の参照を一つ増やして DD_OK。NULL は E_INVALIDARG、もう付いている面は DDERR_SURFACEALREADYATTACHED、自分自身と、どちらもテクスチャかどちらもテクスチャでない大きさの違う面は DDERR_CANNOTATTACHSURFACE。同じ種類の面は輪になり、付けられた面も、付けた面を付いている面として返す。"
 unsupported = [
-    "DdrawCase::AttachNonDepth",
+    "DdrawCase::OtherAttachment",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["d3d7zbuf.golden: attach"]
+verified = ["d3d7zbuf.golden: attach", "dddepth.golden: (全ての行)", "ddowner.golden: (全ての行)", "ddattach.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -12334,12 +14075,20 @@ verified = ["ddraw.golden: add_ref"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface::Blt"
-contract = "塗りつぶしでないのに転送元が NULL なら E_INVALIDARG。他は v7 と同じ (実機: ddlegacy.golden の surf-blt-null)。"
+contract = "塗り (DDBLT_COLORFILL・DDBLT_DEPTHFILL と、転送元を見ないラスター演算) は矩形 (NULL は全体) を画素に収まるビットで塗る。転送の写し方は、二つの面の置き場所と形式で決まる。システムメモリどうしは同じ形式だけを CPU の規則で写す (拡大と縮小の転送元の番号は (e + i×元) ÷ 先 で、誤差 e は横と縦、拡大と縮小で違い、24 ビットの面・鏡映・重なる矩形では 0。同じ 8 ビットの面の中を右へずらす重なる等倍の転送は、幅を 4 で割った余りに応じて左の画素も書く)。ビデオメモリどうしは表示装置の規則で形式を変えながら写し、鏡映しない。置き場所をまたぐ、形式の違う転送は E_NOTIMPL か E_FAIL (16 ビットの RGB のシステムメモリの面から X8R8G8B8 のビデオメモリの面へは写せる)。誤りは、旗と DDBLTFX の組、Lock か DC の残る面 (DDERR_SURFACEBUSY)、リストの無いクリッパ (DDERR_NOCLIPLIST)、空の矩形と面の外へ出る矩形 (DDERR_INVALIDRECT) の順。クリッパを付けていればその矩形の中だけに写す。主面への転送はクリッパのウィンドウのクライアントの面へ、画素の真ん中で拡大と縮小をしながら書いてホストへ見せる (ウィンドウが見えていなければ書かない)。鏡映は X8R8G8B8 のシステムメモリの面からだけ効き、ほかのシステムメモリの面からは E_NOTIMPL、ビデオメモリの面からは鏡映せずに写す。キー付きは E_OUTOFMEMORY、色表の番号の面からは何も書かずに DD_OK。DDBLT_KEYSRC は面のキー、DDBLT_KEYSRCOVERRIDE は DDBLTFX のキーと同じ画素を写さない。"
 unsupported = [
-    "DdrawCase::OtherBltFlags",
     "DdrawCase::NotDirectDrawObject",
+    "DdrawCase::BlockFormatTransfer",
+    "DdrawCase::DeviceGrowOverItself",
+    "DdrawCase::DeviceTransfer",
+    "DdrawCase::UnreadableArgs",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::PrimaryDirectAccess",
+    "DdrawCase::PrimaryWithoutClipper",
+    "DdrawCase::ClipperWithoutWindowToPrimary",
+    "DdrawCase::ClipperDestroyedWindowToPrimary",
 ]
-verified = ["ddlegacy.golden: surf-blt-null"]
+verified = ["ddlegacy.golden: surf-blt-null", "ddflags.golden: (全ての行)", "ddmix.golden: (全ての行)", "ddpaint.golden: (全ての行)", "ddcross.golden: (全ての行)", "ddupload.golden: (全ての行)", "ddreadback.golden: (全ての行)", "ddscale.golden: (全ての行)", "ddkeyed.golden: (全ての行)", "ddkeyed16.golden: (全ての行)", "ddoverlap.golden: (全ての行)", "ddwithin.golden: (全ての行)", "ddprimary.golden: (全ての行)", "ddconvert.golden: (全ての行)", "ddacross.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -12356,37 +14105,36 @@ module = "ddraw"
 name = "IDirectDrawSurface::BltFast"
 contract = "転送元の矩形を (x, y) へ同じ大きさで写して DD_OK。転送元や転送先の矩形が空か面の外なら切り詰めず DDERR_INVALIDRECT。DDBLTFAST_SRCCOLORKEY だけの指定は転送元のキーと同じ画素を写さず、キーが未設定なら矩形検査の後に DDERR_INVALIDPARAMS。DDBLTFAST_DESTCOLORKEY だけの指定も DDERR_INVALIDPARAMS。両方指定すればキーに一致する画素も写す (実機: ddkey の検査)。同じ形式のシステムメモリ面では矩形、キー、クリッパの順に判定する。矩形とキーが妥当でも転送先にクリッパがあれば、リストにかかわらず DDERR_BLTFASTCANTCLIP (0x8876023e)。これらの HRESULT を返すとき、画素は変えない (実機: ddclip・kikizake #669)"
 unsupported = [
-    "DdrawCase::OtherBltFastFlags",
-    "DdrawCase::BltFastMixedFormats",
     "DdrawCase::UnreadableArgs",
     "DdrawCase::PrimaryDirectAccess",
-    "DdrawCase::BltLockedSurface",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
-    "DdrawCase::ColorKeyHighByte",
+    "DdrawCase::BlockFormatTransfer",
+    "DdrawCase::DeviceTransfer",
 ]
-verified = ["ddraw.golden: blt_fast, blt_fast.outside, blt_fast.key, copy.fast", "ddkey.golden: fast.srccolorkey, fast.destcolorkey", "ddclip.golden: fast.clipped, fastin, fastout", "ddover.golden: fast.right, fast.down"]
+verified = ["ddraw.golden: blt_fast, blt_fast.outside, blt_fast.key, copy.fast", "ddkey.golden: fast.srccolorkey, fast.destcolorkey", "ddclip.golden: fast.clipped, fastin, fastout", "ddover.golden: fast.right, fast.down", "ddflags.golden: (全ての行)", "ddcross.golden: (全ての行)", "ddupload.golden: (全ての行)", "ddreadback.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface::DeleteAttachedSurface"
-contract = "付けた深度の面を外す。付けた面が無くても DD_OK。"
+contract = "付けた面を外し、その参照を一つ手放す。NULL なら全てを外し、付けた面が無くても DD_OK。付いていない面は DDERR_SURFACENOTATTACHED、輪で付けられただけの面の NULL は DDERR_CANNOTDETACHSURFACE、0 でない旗は E_INVALIDARG。"
 unsupported = [
+    "DdrawCase::OtherAttachment",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddsurfq.golden: delattach"]
+verified = ["ddsurfq.golden: delattach", "ddattach.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface::EnumAttachedSurfaces"
-contract = "呼び返しが NULL なら E_INVALIDARG。付けた面が無ければ DD_OK。"
+contract = "付いている面 (連鎖の次の面・ミップマップの次の段・キューブマップのほかの面・付けた深度) を、参照を一つ増やして一つずつ呼び返しへ渡し、DD_OK。0 (DDENUMRET_CANCEL) が返ればそこで止める。呼び返しが NULL なら E_INVALIDARG。"
 unsupported = [
-    "DdrawCase::EnumAttached",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
+    "DdrawCase::UnreadableArgs",
 ]
-verified = ["ddsurfq.golden: enumattach"]
+verified = ["ddsurfq.golden: enumattach", "ddrefs.golden: (全ての行)", "ddmips.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -12433,8 +14181,12 @@ verified = ["ddsurfq.golden: bltstat1, bltstat2, bltstat0"]
 module = "ddraw"
 name = "IDirectDrawSurface::GetCaps"
 contract = "GetSurfaceDesc と同じ性質 (種類・メモリの場所・連鎖の位置) の DDSCAPS (4 バイト) だけを書いて DD_OK。IDirectDraw2 の作った面も同じ。"
-unsupported = ["DdrawCase::CapsOfBothVersions", "DdrawCase::UnwritableOut", "DdrawCase::OtherDirectDrawKind", "DdrawCase::NotDirectDrawObject"]
-verified = ["ddsurfq.golden: scaps", "ddtexmem.golden: second, getcaps, word"]
+unsupported = [
+    "DdrawCase::UnwritableOut",
+    "DdrawCase::OtherDirectDrawKind",
+    "DdrawCase::NotDirectDrawObject",
+]
+verified = ["ddsurfq.golden: scaps", "ddtexmem.golden: second, getcaps, word", "ddfaces.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -12461,11 +14213,9 @@ verified = ["ddraw.golden: color_key.get, color_key.low", "ddkey.golden: getkey.
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface::GetDC"
-contract = "面の画素のメモリを描く先にするメモリ DC を作り、そのハンドルを書いて DD_OK (GDI の描画は面のメモリに直に届く)。8 ビットなら付けた色表を写す。もう DC を開いていれば DDERR_DCALREADYCREATED。"
+contract = "面の画素のメモリを描く先にするメモリ DC を作り、そのハンドルを書いて DD_OK (GDI の描画は面のメモリに直に届く)。8 ビットなら付けた色表を、色表が無ければ標準の 256 色 (kikizake dd8 の table) を DC の色表にする。もう DC を開いていれば DDERR_DCALREADYCREATED。"
 unsupported = [
     "DdrawCase::PrimaryDirectAccess",
-    "DdrawCase::DcPaletteless8Bit",
-    "DdrawCase::Dc16BitSurface",
     "DdrawCase::UnwritableOut",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
@@ -12497,7 +14247,6 @@ module = "ddraw"
 name = "IDirectDrawSurface::GetPalette"
 contract = "付けた色表の参照を一つ増やして書き、DD_OK。付けていなければ DDERR_NOPALETTEATTACHED。"
 unsupported = [
-    "DdrawCase::PaletteNot8Bit",
     "DdrawCase::UnwritableOut",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
@@ -12548,25 +14297,24 @@ verified = ["ddraw.golden: primary.lost, video.lost, image.lost"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface::Lock"
-contract = "実機の検証の規則は v7 と同じ。記述は小さい形 (0x6c) で返す (実機: ddlegacy.golden)。"
+contract = "記述を GetSurfaceDesc と同じに書き、lpSurface に矩形 (NULL は全体) の左上の画素の番地を書いて DD_OK。受けない旗と、裏返し・負・面の外へ出る矩形は DDERR_INVALIDPARAMS (空は通る)。重ならない矩形は同時に Lock できる。重なる Lock か GetDC の DC を開いている面の Lock は DDERR_SURFACEBUSY。"
 unsupported = [
-    "DdrawCase::SurfaceDescWrongSize",
     "DdrawCase::UnreadableArgs",
     "DdrawCase::UnwritableOut",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddlegacy.golden: surf-lock, lock-ptr-nonzero, lock-pitch, surf-unlock"]
+verified = ["ddlegacy.golden: surf-lock, lock-ptr-nonzero, lock-pitch, surf-unlock", "ddflags.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface::QueryInterface"
-contract = "出力先が NULL か IDirectDrawSurface7・知らない IID なら E_INVALIDARG (実機の癖 — E_NOINTERFACE でない)。IDirectDrawSurface なら参照を増やして自らを返す (実機: ddlegacy.golden)。"
+contract = "一つの面の版 (IDirectDrawSurface・2・3・4・7) と IDirectDrawGammaControl、DirectDrawCreate で作った DirectDraw のテクスチャなら IDirect3DTexture・2 のうち、IID の版のインターフェイスを参照を増やして書いて DD_OK。版ごとに参照の数を持つ。ほかの IID は NULL を書いて E_NOINTERFACE。"
 unsupported = [
     "DdrawCase::UnreadableArgs",
     "DdrawCase::UnwritableOut",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddlegacy.golden: surf-qi-v7, surf-qi-v7-out"]
+verified = ["ddlegacy.golden: surf-qi-v7, surf-qi-v7-out", "ddfaces.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -12610,16 +14358,14 @@ verified = ["ddraw.golden: primary.set_clipper", "ddclip.golden: setclipper, set
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface::SetColorKey"
-contract = "転送元の色のキーを決めて DD_OK。キーに NULL ならキーを外して DD_OK。DDCKEY_DESTBLT は 0x887600dc を返す。"
+contract = "転送元の色のキーを、渡された低い値のまま決めて DD_OK。NULL ならキーを外す。知らない旗と、どのキーも指さない旗は E_INVALIDARG、転送元のキーのほかと、DDCKEY_COLORSPACE の幅のあるキーは DDERR_NOCOLORKEYHW。"
 unsupported = [
-    "DdrawCase::OtherColorKey",
-    "DdrawCase::ColorKeyUnusedBits",
     "DdrawCase::UnreadableArgs",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
     "DdrawCase::PrimaryDirectAccess",
 ]
-verified = ["ddkey.golden: setkey.src, setkey.dest"]
+verified = ["ddkey.golden: setkey.src, setkey.dest", "ddflags.golden: (全ての行)", "ddparts.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -12634,9 +14380,8 @@ verified = ["ddrest.golden: sop"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface::SetPalette"
-contract = "8 ビットの面に色表を付け、その参照を一つ増やして DD_OK。"
+contract = "8 ビットの面に 256 色の色表を付け、その参照を一つ増やして DD_OK。前の色表は参照を一つ減らして外す。NULL なら色表を外す (無ければ DDERR_NOPALETTEATTACHED)。8 ビットでない面か 256 色でない色表なら DDERR_INVALIDPIXELFORMAT。"
 unsupported = [
-    "DdrawCase::Not8BitOrPaletteAttachedOrDetach",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
@@ -12668,7 +14413,7 @@ verified = ["ddrest.golden: uo-null"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface::UpdateOverlayDisplay"
-contract = "flags 0 なら DD_OK、他は E_INVALIDARG。"
+contract = "flags 0 なら、ビデオメモリの面は DD_OK、システムメモリの面は E_NOTIMPL。ほかの旗は E_INVALIDARG。"
 unsupported = [
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
@@ -15987,6 +17732,13 @@ verified = ["gdi.golden: srccopy.row, srcinvert.row, dspdxax.row, overlap.right,
 
 [[api]]
 module = "gdi32"
+name = "ChoosePixelFormat"
+contract = "求めに最も近い画素の形式の番号。DC でなければ 0 と ERROR_INVALID_HANDLE。読めない求めは access violation。"
+unsupported = ["Opengl32Case::EndedDc"]
+verified = ["pixfmt.golden: choose.null.0x00000000, choose.not_dc.0x00000000, choose.base.0x00000000, choose.size.0x00000000, choose.version.0x00000000, choose.size.0x00000001", "pixopen.golden: open.choose.null, open.choose.screen, open.choose.memory, open.choose.window, open.choose.dib, open.choose.double"]
+
+[[api]]
+module = "gdi32"
 name = "Chord"
 contract = "楕円の弧と弦で囲んだ中をブラシで塗り、輪郭をペンで引く。弧は Arc と同じ単精度の逆正接表・3 次ベジェ・28.4 の平坦化で、中は平坦化した形の走査線で塗る。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE。"
 unsupported = ["Gdi32Case::DashedPenFrame", "Gdi32Case::WidePen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc"]
@@ -16270,6 +18022,13 @@ unsupported = [
     "Gdi32Case::PaletteSelectedInDc",
 ]
 verified = ["gdi.golden: delete.second, delete.dib32, delete.brush, delete.again, delete.stock", "palette.golden: delete, delete.again, delete.default, default.count.after", "stock.golden: delete.selected, type.selected, delete.unselected, type.deleted, delete.again, delete.stock, type.stock.after", "fonts.golden: delete, delete.again", "fontselect.golden: delete.selected, delete.selected.type, delete.after.type, second.delete"]
+
+[[api]]
+module = "gdi32"
+name = "DescribePixelFormat"
+contract = "形式の数を返し、40 バイト以上の受け取り先があれば番号の形式を書く。番号が範囲の外なら 0 と ERROR_INVALID_PARAMETER、DC でなければ 0 と ERROR_INVALID_HANDLE。"
+unsupported = ["Opengl32Case::EndedDc"]
+verified = ["pixfmt.golden: describe.count, describe.zero, describe.minus, describe.past, describe.last, describe.null", "pixopen.golden: open.describe.null, open.describe.screen, open.describe.memory, open.describe.window, open.describe.dib, open.describe.zero"]
 
 [[api]]
 module = "gdi32"
@@ -16816,6 +18575,13 @@ verified = ["gdi.golden: getpixel, getpixel.outside, direct.getpixel, direct.alp
 
 [[api]]
 module = "gdi32"
+name = "GetPixelFormat"
+contract = "DC に決めた形式の番号。決めていなければ 0。"
+unsupported = ["Opengl32Case::EndedDc"]
+verified = ["pixfmt.golden: get.window, get.null, get.not_dc, get.screen, get.memory, get.dib", "pixopen.golden: open.get.null, open.get.screen, open.get.memory, open.get.window, open.get.dib, open.get.zero"]
+
+[[api]]
+module = "gdi32"
 name = "GetPolyFillMode"
 contract = "多角形の塗りの形を返す (既定は ALTERNATE の 1)。NULL の DC は ERROR_INVALID_HANDLE で 0。"
 unsupported = ["Gdi32Case::NotDc", "Gdi32Case::UnwritableRect", "Gdi32Case::ScreenDc"]
@@ -17356,6 +19122,13 @@ verified = ["gdi.golden: setpixel, setpixel.raw, setpixel.outside, clip.setpixel
 
 [[api]]
 module = "gdi32"
+name = "SetPixelFormat"
+contract = "DC の画素の形式を一度だけ決めて TRUE (同じ番号なら二度目も TRUE)。FALSE になるのは、番号の外 (ERROR_INVALID_PARAMETER)、違う形式への変更 (ERROR_INVALID_PIXEL_FORMAT)、ウィンドウに描けない形式 (ERROR_INVALID_FLAGS)、色のビット数の違うビットマップ (ERROR_INVALID_FUNCTION)、DC でないハンドル (ERROR_INVALID_HANDLE)。"
+unsupported = ["Opengl32Case::EndedDc"]
+verified = ["pixfmt.golden: set.null, set.not_dc, set.window_zero, set.window_minus, set.window_past, set.window_bitmap_only", "pixopen.golden: open.set.null, open.set.zero, open.set.past, open.set.bitmap_only, open.set.double, open.set.double_again"]
+
+[[api]]
+module = "gdi32"
 name = "SetPixelV"
 contract = "点を色 (PALETTEINDEX は DC の論理パレットの項目) にして TRUE。NULL の DC は ERROR_INVALID_HANDLE で FALSE、面か clip の外は最後のエラーを変えずに FALSE。"
 unsupported = ["Gdi32Case::DrawDefaultMonoBitmap", "Gdi32Case::DrawToScreenDc", "Gdi32Case::NotDc", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NonGrayColorToMono"]
@@ -17450,6 +19223,13 @@ name = "StretchDIBits"
 contract = "メモリの DIB を伸縮して DC に写す。写像は StretchBlt と同じ (拡大は真ん中にいちばん近い 1 つ、縮小は伸縮のモードで畳む — 既定の BLACKONWHITE は AND)。走査線は画像の下から数え、転送元のメモリの並びは高さの符号に従う。成功なら転送元の画像の高さ (絶対値) を返す。DC が NULL なら 0。幅か高さが 0 か負なら何もせず成功。色表のある面の番号は、描き方で選び方が違う: 直の色の画素から 8 ビットの面へは、上の 5 ビットずつが同じ色のうち、その真ん中に最も近い色 (同じ色が無ければ止まる)。他は最も近い色。"
 unsupported = ["Gdi32Case::RopWithHollowBrush", "Gdi32Case::NotDc", "Gdi32Case::UnreadableBitmapInfo", "Gdi32Case::OtherInfoHeader", "Gdi32Case::Other32BitCompression", "Gdi32Case::DibPalColors", "Gdi32Case::UnreadablePixels", "Gdi32Case::StretchModeAbove4", "Gdi32Case::MixedMonoAndColorBlt", "Gdi32Case::DirectColorOffTable"]
 verified = ["gdistretch.golden: copy, expand, shrink, part, topdown, hshrink, hexpand, vshrink, ret.sh2, null.dc, zero.dw, neg.dw", "dibnear.golden: stretch.dibits:"]
+
+[[api]]
+module = "gdi32"
+name = "SwapBuffers"
+contract = "二枚の面の形式で文脈を使ったことのあるウィンドウは裏の面を表へ出して TRUE、裏の面の無いウィンドウは最後のエラーを変えずに FALSE、メモリ DC は TRUE。DC でないハンドルと形式を決めていないウィンドウは FALSE と ERROR_INVALID_HANDLE。"
+unsupported = ["Opengl32Case::EndedDc"]
+verified = ["pixfmt.golden: swap.window, swap.null, swap.not_dc, swap.double, swap.single, swap.dib", "pixopen.golden: open.swap.null, open.swap.screen, open.swap.memory, open.swap.window, open.swap.dib, open.swap.double"]
 
 [[api]]
 module = "gdi32"
@@ -22264,6 +24044,7 @@ module = "kernel32"
 name = "VirtualQuery"
 contract = "問うたアドレスのページから、状態 (MEM_COMMIT・MEM_RESERVE) と権限が同じページの並びを MEMORY_BASIC_INFORMATION (28 バイト) に書いて 28 を返す。確保の先頭と確保の時の権限 (VirtualAlloc の指定、イメージは PAGE_EXECUTE_WRITECOPY) と種類 (MEM_PRIVATE・MEM_IMAGE)。予約だけのページの権限は 0。イメージの書き込める節のページは書くまで PAGE_WRITECOPY (実行できれば PAGE_EXECUTE_WRITECOPY) で、ゲストの命令か関数が一度でも書けば (同じ値でも) PAGE_READWRITE になり、並びはその境で切れる。確保の無い所は MEM_FREE・PAGE_NOACCESS で、確保の先頭・確保の時の権限・種類は 0。スタックは確保の先頭から SizeOfStackReserve の後が StackBase。長さが 28 より短ければ ERROR_BAD_LENGTH、0x7FFF1000 から 0xFFFEFFFF は WOW64 の上の半分の予約 (確保の先頭 0x7FFF0000、PAGE_READONLY、MEM_RESERVE、MEM_PRIVATE)、他の利用者の範囲 (0x7FFEFFFF まで) の外は ERROR_INVALID_PARAMETER。空きは 64 KiB より下も含め、上の最初の確保まで続く。NULL の受け取り先は何も書かずに 28、書けない受け取り先は ERROR_NOACCESS で 0。成功しても最後のエラーは変えない。ヒープ・環境の写し・TLS・COM の物・DIB の画素と TEB・PEB は読み書きできる MEM_PRIVATE、互換層の関数の入口は実行できる MEM_IMAGE、0x7FFE0000 の共有のページは 1 ページだけの PAGE_READONLY の MEM_PRIVATE。0 から答えの長さだけ進めば隙間なく 0x7FFF0000 に着いて ERROR_INVALID_PARAMETER になる。再配置で書き換わるイメージのページも書くまで PAGE_WRITECOPY。見張りのページの権限は PAGE_GUARD を足した値で、見張りの続くページは一つの並び。受け取り先が見張りのページなら 0 で最後のエラーは STATUS_GUARD_PAGE_VIOLATION、見張りは外れる。写像の見え方は MEM_MAPPED で、確保の時の権限は見え方の権限 (FILE_MAP_COPY は PAGE_WRITECOPY)、書くまで共有のページは PAGE_WRITECOPY、書いて写したページは PAGE_READWRITE。SEC_RESERVE の写像のまだ確定していないページは MEM_RESERVE。"
 unsupported = [
+    "Kernel32Case::AddressInGlTexts",
     "Kernel32Case::AddressInSurfacePixels",
     "Kernel32Case::AddressInScriptTables",
     "Kernel32Case::RelocatedWritablePage",
@@ -23590,6 +25371,1623 @@ name = "VariantInit"
 contract = "VARIANT の 16 バイトを 0 にする。序数 8 でも import できる。"
 unsupported = []
 verified = ["varhold.golden: init", "variant.golden: init"]
+
+[[api]]
+module = "opengl32"
+name = "glAccum"
+contract = "累積の面の演算を、はさみの内側の画素に行う。知らない演算は GL_INVALID_ENUM、累積の無い形式は GL_INVALID_OPERATION。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glshare.golden: share.accum"]
+
+[[api]]
+module = "opengl32"
+name = "glAlphaFunc"
+contract = "アルファの比べ方と 0..1 に収めた基準を覚える。知らない語は GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glAlphaFunc(0x204,, glAlphaFunc(0x205,, glAlphaFunc(0x208,"]
+
+[[api]]
+module = "opengl32"
+name = "glBegin"
+contract = "図形を始める。知らない図形は GL_INVALID_ENUM、始めている間の二度目は GL_INVALID_OPERATION。今の文脈が無ければ何もしない。"
+unsupported = []
+verified = ["glset.golden: begin"]
+
+[[api]]
+module = "opengl32"
+name = "glBitmap"
+contract = "立っているビットの画素をラスタの色で描き、ラスタの位置を動かす。負の大きさは GL_INVALID_VALUE。位置が使えなければ何もしない。描く所の無い画像は読まずに動かすだけ。読めない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldib.golden: bitmap", "glfault.golden: bitmap.null.escaped, bitmap.edge.escaped, bitmap.low.escaped"]
+
+[[api]]
+module = "opengl32"
+name = "glBlendFunc"
+contract = "混ぜる係数の組を覚える。その側で使えない係数は GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glBlendFunc(0x302,, glBlendFunc(0x308,, glBlendFunc(0x300,, glBlendFunc(1,"]
+
+[[api]]
+module = "opengl32"
+name = "glClear"
+contract = "ビットの選ぶ面を、はさみの内側だけ、書いてよいビットだけ消す。成分が 8 ビットより少ない面は、ディザを掛けて消す。知らないビットは GL_INVALID_VALUE。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldib.golden: clear, masked, clipped, dithered", "gldither.golden: clear.off, clear.on, mask.on, masked"]
+
+[[api]]
+module = "opengl32"
+name = "glClearAccum"
+contract = "累積バッファを消す値を -1..1 に収めて覚える。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glClearAccum(0.1f,"]
+
+[[api]]
+module = "opengl32"
+name = "glClearColor"
+contract = "消す色を 0..1 に収めて覚える。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glClearColor(0.1f,"]
+
+[[api]]
+module = "opengl32"
+name = "glClearDepth"
+contract = "消す奥行きを 0..1 に収めて覚える。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glClearDepth(0.3), glClearDepth(0.3).0x00000b73, glClearDepth(-3.0), glClearDepth(-3.0).0x00000b73"]
+
+[[api]]
+module = "opengl32"
+name = "glClearIndex"
+contract = "消す色の番号を、1/16 までの固定小数点にし、画素の形式の番号のビットだけにして覚える。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glClearIndex(3.7f), glClearIndex(3.7f).0x00000c20, glClearIndex(-300.0f), glClearIndex(-300.0f).0x00000c20"]
+
+[[api]]
+module = "opengl32"
+name = "glClearStencil"
+contract = "消すステンシルの値を、ステンシルのビットだけにして覚える。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glClearStencil(0x1FF), glClearStencil(0x1FF).0x00000b91, glClearStencil(-2), glClearStencil(-2).0x00000b91"]
+
+[[api]]
+module = "opengl32"
+name = "glClipPlane"
+contract = "切り取る面の式を単精度にし、今のモデルビュー行列の逆行列で目の座標の式にして覚える。面でない語は GL_INVALID_ENUM。読めない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: plane"]
+
+[[api]]
+module = "opengl32"
+name = "glColor3b"
+contract = "今の色を3 つの i8 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。アルファは 1。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glColor3b(0,, glColor3b(-128,"]
+
+[[api]]
+module = "opengl32"
+name = "glColor3bv"
+contract = "今の色を番地の指す 3 つの i8 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。アルファは 1。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glColor3bv(b1), glColor3bv(b1).0x00000b00"]
+
+[[api]]
+module = "opengl32"
+name = "glColor3d"
+contract = "今の色を3 つの f64 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。アルファは 1。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glColor3d(0.1,, glColor3d(1e300,"]
+
+[[api]]
+module = "opengl32"
+name = "glColor3dv"
+contract = "今の色を番地の指す 3 つの f64 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。アルファは 1。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glColor3dv(d1), glColor3dv(d1).0x00000b00"]
+
+[[api]]
+module = "opengl32"
+name = "glColor3f"
+contract = "今の色を3 つの f32 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。アルファは 1。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glColor3f(0.1f,, glColor3f(1e30f,"]
+
+[[api]]
+module = "opengl32"
+name = "glColor3fv"
+contract = "今の色を番地の指す 3 つの f32 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。アルファは 1。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glColor3fv(f1), glColor3fv(f1).0x00000b00"]
+
+[[api]]
+module = "opengl32"
+name = "glColor3i"
+contract = "今の色を3 つの i32 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。アルファは 1。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glColor3i(0,, glColor3i((int)0x80000000,"]
+
+[[api]]
+module = "opengl32"
+name = "glColor3iv"
+contract = "今の色を番地の指す 3 つの i32 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。アルファは 1。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glColor3iv(i1), glColor3iv(i1).0x00000b00"]
+
+[[api]]
+module = "opengl32"
+name = "glColor3s"
+contract = "今の色を3 つの i16 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。アルファは 1。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glColor3s(0,, glColor3s(-32768,"]
+
+[[api]]
+module = "opengl32"
+name = "glColor3sv"
+contract = "今の色を番地の指す 3 つの i16 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。アルファは 1。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glColor3sv(s1), glColor3sv(s1).0x00000b00"]
+
+[[api]]
+module = "opengl32"
+name = "glColor3ub"
+contract = "今の色を3 つの u8 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。アルファは 1。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glColor3ub(0,, glColor3ub(128,"]
+
+[[api]]
+module = "opengl32"
+name = "glColor3ubv"
+contract = "今の色を番地の指す 3 つの u8 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。アルファは 1。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glColor3ubv(ub1), glColor3ubv(ub1).0x00000b00"]
+
+[[api]]
+module = "opengl32"
+name = "glColor3ui"
+contract = "今の色を3 つの u32 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。アルファは 1。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glColor3ui(0,, glColor3ui(0x80000000u,"]
+
+[[api]]
+module = "opengl32"
+name = "glColor3uiv"
+contract = "今の色を番地の指す 3 つの u32 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。アルファは 1。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glColor3uiv(ui1), glColor3uiv(ui1).0x00000b00"]
+
+[[api]]
+module = "opengl32"
+name = "glColor3us"
+contract = "今の色を3 つの u16 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。アルファは 1。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glColor3us(0,, glColor3us(32768,"]
+
+[[api]]
+module = "opengl32"
+name = "glColor3usv"
+contract = "今の色を番地の指す 3 つの u16 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。アルファは 1。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glColor3usv(us1), glColor3usv(us1).0x00000b00"]
+
+[[api]]
+module = "opengl32"
+name = "glColor4b"
+contract = "今の色を4 つの i8 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glColor4b(0,, glColor4b(-128,"]
+
+[[api]]
+module = "opengl32"
+name = "glColor4bv"
+contract = "今の色を番地の指す 4 つの i8 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glColor4bv(b1), glColor4bv(b1).0x00000b00"]
+
+[[api]]
+module = "opengl32"
+name = "glColor4d"
+contract = "今の色を4 つの f64 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glColor4d(0.1,, glColor4d(1e300,"]
+
+[[api]]
+module = "opengl32"
+name = "glColor4dv"
+contract = "今の色を番地の指す 4 つの f64 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glColor4dv(d1), glColor4dv(d1).0x00000b00"]
+
+[[api]]
+module = "opengl32"
+name = "glColor4f"
+contract = "今の色を4 つの f32 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glColor4f(0.1f,, glColor4f(1e30f,"]
+
+[[api]]
+module = "opengl32"
+name = "glColor4fv"
+contract = "今の色を番地の指す 4 つの f32 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glColor4fv(f1), glColor4fv(f1).0x00000b00"]
+
+[[api]]
+module = "opengl32"
+name = "glColor4i"
+contract = "今の色を4 つの i32 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glColor4i(0,, glColor4i((int)0x80000000,"]
+
+[[api]]
+module = "opengl32"
+name = "glColor4iv"
+contract = "今の色を番地の指す 4 つの i32 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glColor4iv(i1), glColor4iv(i1).0x00000b00"]
+
+[[api]]
+module = "opengl32"
+name = "glColor4s"
+contract = "今の色を4 つの i16 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glColor4s(0,, glColor4s(-32768,"]
+
+[[api]]
+module = "opengl32"
+name = "glColor4sv"
+contract = "今の色を番地の指す 4 つの i16 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glColor4sv(s1), glColor4sv(s1).0x00000b00"]
+
+[[api]]
+module = "opengl32"
+name = "glColor4ub"
+contract = "今の色を4 つの u8 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glColor4ub(0,, glColor4ub(128,"]
+
+[[api]]
+module = "opengl32"
+name = "glColor4ubv"
+contract = "今の色を番地の指す 4 つの u8 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glColor4ubv(ub1), glColor4ubv(ub1).0x00000b00"]
+
+[[api]]
+module = "opengl32"
+name = "glColor4ui"
+contract = "今の色を4 つの u32 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glColor4ui(0,, glColor4ui(0x80000000u,"]
+
+[[api]]
+module = "opengl32"
+name = "glColor4uiv"
+contract = "今の色を番地の指す 4 つの u32 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glColor4uiv(ui1), glColor4uiv(ui1).0x00000b00"]
+
+[[api]]
+module = "opengl32"
+name = "glColor4us"
+contract = "今の色を4 つの u16 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glColor4us(0,, glColor4us(32768,"]
+
+[[api]]
+module = "opengl32"
+name = "glColor4usv"
+contract = "今の色を番地の指す 4 つの u16 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glColor4usv(us1), glColor4usv(us1).0x00000b00"]
+
+[[api]]
+module = "opengl32"
+name = "glColorMask"
+contract = "色ごとに書くかを覚える (0 でなければ書く)。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glColorMask(0,"]
+
+[[api]]
+module = "opengl32"
+name = "glColorMaterial"
+contract = "今の色に従う材質の面と色を選ぶ。働いていれば、その場で今の色を写す。知らない語は GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glColorMaterial(0x404,, glColorMaterial(0x405,, glColorMaterial(0x406,"]
+
+[[api]]
+module = "opengl32"
+name = "glCopyPixels"
+contract = "面の矩形をラスタの位置へ写す。負の大きさは GL_INVALID_VALUE、知らない面は GL_INVALID_ENUM。位置が使えなければ何もしない。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldib.golden: copied"]
+
+[[api]]
+module = "opengl32"
+name = "glCullFace"
+contract = "捨てる面を覚える。知らない語は GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glCullFace(0x404), glCullFace(0x404).0x00000b45, glCullFace(0x408), glCullFace(0x408).0x00000b45"]
+
+[[api]]
+module = "opengl32"
+name = "glDepthFunc"
+contract = "奥行きの比べ方を覚える。知らない語は GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glDepthFunc(0x203), glDepthFunc(0x203).0x00000b74, glDepthFunc(0x1FF), glDepthFunc(0x1FF).0x00000b74"]
+
+[[api]]
+module = "opengl32"
+name = "glDepthMask"
+contract = "奥行きを書くかを、渡されたバイトのまま覚える。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glDepthMask(0), glDepthMask(0).0x00000b72, glDepthMask(2), glDepthMask(2).0x00000b72"]
+
+[[api]]
+module = "opengl32"
+name = "glDepthRange"
+contract = "奥行きの近くと遠くを 0..1 に収めて覚える。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glDepthRange(0.25,, glDepthRange(3.0,"]
+
+[[api]]
+module = "opengl32"
+name = "glDisable"
+contract = "働きを入れるか切る。知らない語は GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: cap"]
+
+[[api]]
+module = "opengl32"
+name = "glDrawBuffer"
+contract = "描く (読む) 側を選ぶ。知らない語は GL_INVALID_ENUM、形式に無い側は GL_INVALID_OPERATION。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: selected"]
+
+[[api]]
+module = "opengl32"
+name = "glDrawPixels"
+contract = "画像をラスタの位置に描く。知らない並びと型は GL_INVALID_ENUM、負の大きさは GL_INVALID_VALUE。位置が使えなければ何もしない。描く所の無い行と列は読まない。読めない番地は、その前の画素までを描いて access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldib.golden: drawn", "glfault.golden: draw.null.escaped, draw.edge.escaped, draw.split.escaped"]
+
+[[api]]
+module = "opengl32"
+name = "glEdgeFlag"
+contract = "辺の旗を、渡されたバイトのまま覚える。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glEdgeFlag(0), glEdgeFlag(0).0x00000b43, glEdgeFlag(2), glEdgeFlag(2).0x00000b43"]
+
+[[api]]
+module = "opengl32"
+name = "glEdgeFlagv"
+contract = "辺の旗を、渡されたバイトのまま覚える。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glEdgeFlagv(ub0), glEdgeFlagv(ub0).0x00000b43, glEdgeFlagv(ub1), glEdgeFlagv(ub1).0x00000b43"]
+
+[[api]]
+module = "opengl32"
+name = "glEnable"
+contract = "働きを入れるか切る。知らない語は GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: cap"]
+
+[[api]]
+module = "opengl32"
+name = "glEnd"
+contract = "図形を終え、渡された頂点の点・線・多角形を今の状態で描く。始めていなければ GL_INVALID_OPERATION。今の文脈が無ければ何もしない。"
+unsupported = []
+verified = ["glset.golden: begin", "gldraw.golden: inside.end, many.strip, many.polygon"]
+
+[[api]]
+module = "opengl32"
+name = "glFinish"
+contract = "描き終わるのを待つ。sake の描画は呼び出しの中で終わるので状態は変わらない。glBegin と glEnd の間でもエラーにしない。"
+unsupported = []
+verified = ["glset.golden: begin"]
+
+[[api]]
+module = "opengl32"
+name = "glFlush"
+contract = "描き終わるのを待つ。sake の描画は呼び出しの中で終わるので状態は変わらない。glBegin と glEnd の間でもエラーにしない。"
+unsupported = []
+verified = ["glset.golden: begin"]
+
+[[api]]
+module = "opengl32"
+name = "glFogf"
+contract = "霧の値を変える。知らない名前と式は GL_INVALID_ENUM、負の濃さは GL_INVALID_VALUE。一つの値の形で並びの名前を渡すと GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glFogf(0xB65,, glFogf(0xB62,, glFogf(0xB64,, glFogf(0xB61,"]
+
+[[api]]
+module = "opengl32"
+name = "glFogfv"
+contract = "霧の値を変える。知らない名前と式は GL_INVALID_ENUM、負の濃さは GL_INVALID_VALUE。読めない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glFogfv(0xB66,, glFogfv(0xB62,"]
+
+[[api]]
+module = "opengl32"
+name = "glFogi"
+contract = "霧の値を変える。知らない名前と式は GL_INVALID_ENUM、負の濃さは GL_INVALID_VALUE。一つの値の形で並びの名前を渡すと GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glFogi(0xB65,, glFogi(0xB63,, glFogi(0xB67,"]
+
+[[api]]
+module = "opengl32"
+name = "glFogiv"
+contract = "霧の値を変える。知らない名前と式は GL_INVALID_ENUM、負の濃さは GL_INVALID_VALUE。読めない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glFogiv(0xB66,, glFogiv(0xB64,"]
+
+[[api]]
+module = "opengl32"
+name = "glFrontFace"
+contract = "表とする巻きを覚える。知らない語は GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glFrontFace(0x900), glFrontFace(0x900).0x00000b46, glFrontFace(0x902), glFrontFace(0x902).0x00000b46"]
+
+[[api]]
+module = "opengl32"
+name = "glFrustum"
+contract = "今の行列に右から射影を掛ける。幅・高さ・奥行きのどれかが 0 か、glFrustum の面までの距離が正でなければ GL_INVALID_VALUE。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glFrustum(-0.3,, glFrustum(0.4,"]
+
+[[api]]
+module = "opengl32"
+name = "glGetBooleanv"
+contract = "状態の値を0 でなければ 1 のバイトで書く。知らない名前は GL_INVALID_ENUM で書かない。書けない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glstate.golden: get.0x00000b00, get.0x00000b01, get.0x00000b02, get.0x00000b03, get.0x00000b04, get.0x00000b05"]
+
+[[api]]
+module = "opengl32"
+name = "glGetClipPlane"
+contract = "目の座標で覚えた面の式を倍精度で書く。面でない語は GL_INVALID_ENUM。書けない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: plane"]
+
+[[api]]
+module = "opengl32"
+name = "glGetDoublev"
+contract = "状態の値を倍精度で書く。知らない名前は GL_INVALID_ENUM で書かない。書けない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glstate.golden: get.0x00000b00, get.0x00000b01, get.0x00000b02, get.0x00000b03, get.0x00000b04, get.0x00000b05"]
+
+[[api]]
+module = "opengl32"
+name = "glGetError"
+contract = "最も古いエラーを返して GL_NO_ERROR に戻す。今の文脈が無いか glBegin と glEnd の間なら GL_INVALID_OPERATION。"
+unsupported = []
+verified = ["glstate.golden: none.error"]
+
+[[api]]
+module = "opengl32"
+name = "glGetFloatv"
+contract = "状態の値を単精度で書く。ラスタの位置の縦は、面の高さが変わっても面の上からの所を保つ。知らない名前は GL_INVALID_ENUM で書かない。書けない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glstate.golden: get.0x00000b00, get.0x00000b01, get.0x00000b02, get.0x00000b03, get.0x00000b04, get.0x00000b05", "glshare.golden: raster.before.raster, raster.after.raster, rebind.moved, rebind.shrunk"]
+
+[[api]]
+module = "opengl32"
+name = "glGetIntegerv"
+contract = "状態の値 (色のビット数は描く先の画素のもの) を整数 (色と法線と奥行きは 32 ビットの整数の全体へ写し、他は四捨五入)で書く。知らない名前は GL_INVALID_ENUM で書かない。書けない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glstate.golden: get.0x00000b00, get.0x00000b01, get.0x00000b02, get.0x00000b03, get.0x00000b04, get.0x00000b05", "gldib.golden: green"]
+
+[[api]]
+module = "opengl32"
+name = "glGetLightfv"
+contract = "光の値を書く。知らない光と名前は GL_INVALID_ENUM。書けない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glstate.golden: light.single.a.0x00001200, light.integer.a.0x00001200, light.single.a.0x00001201, light.integer.a.0x00001201, light.single.a.0x00001202, light.integer.a.0x00001202"]
+
+[[api]]
+module = "opengl32"
+name = "glGetLightiv"
+contract = "光の値を書く。知らない光と名前は GL_INVALID_ENUM。書けない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glstate.golden: light.single.a.0x00001200, light.integer.a.0x00001200, light.single.a.0x00001201, light.integer.a.0x00001201, light.single.a.0x00001202, light.integer.a.0x00001202"]
+
+[[api]]
+module = "opengl32"
+name = "glGetMaterialfv"
+contract = "面の材質の値を書く。表と裏のどちらでもない面と知らない名前は GL_INVALID_ENUM。書けない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: material"]
+
+[[api]]
+module = "opengl32"
+name = "glGetMaterialiv"
+contract = "面の材質の値を書く。表と裏のどちらでもない面と知らない名前は GL_INVALID_ENUM。書けない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: material"]
+
+[[api]]
+module = "opengl32"
+name = "glGetPixelMapfv"
+contract = "画素の表の全ての値を単精度で書く。知らない名前は GL_INVALID_ENUM。書けない番地は、その前の値までを書いて access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glfault.golden: get.null.escaped, get.edge.escaped"]
+
+[[api]]
+module = "opengl32"
+name = "glGetPixelMapuiv"
+contract = "画素の表の全ての値を符号の無い 32 ビットで書く。知らない名前は GL_INVALID_ENUM。書けない番地は、その前の値までを書いて access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glshare.golden: maps.longs"]
+
+[[api]]
+module = "opengl32"
+name = "glGetPixelMapusv"
+contract = "画素の表の全ての値を符号の無い 16 ビットで書く。知らない名前は GL_INVALID_ENUM。書けない番地は、その前の値までを書いて access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glshare.golden: maps.shorts"]
+
+[[api]]
+module = "opengl32"
+name = "glGetPolygonStipple"
+contract = "多角形の模様の 32x32 のビットを glPixelStore の並びで書き、模様の外のビットは残す。今の文脈が無ければ何もしない。書けない番地は access violation。glBegin と glEnd の間は GL_INVALID_OPERATION で何も書かない。"
+unsupported = []
+verified = ["gldraw.golden: pattern.stored", "glfault.golden: stipple.null.escaped, stipple.split.escaped"]
+
+[[api]]
+module = "opengl32"
+name = "glGetString"
+contract = "会社・描画器・版・拡張の名前の文字列の番地。今の文脈が無ければ NULL、知らない名前は NULL と GL_INVALID_ENUM。"
+unsupported = []
+verified = ["glstate.golden: string.window.0x00001eff, string.window.0x00001f00, string.window.0x00001f01, string.window.0x00001f02, string.window.0x00001f03, string.window.0x00001f04"]
+
+[[api]]
+module = "opengl32"
+name = "glHint"
+contract = "対象の望みを覚える。知らない対象と望みは GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glHint(0xC50,, glHint(0xC54,, glHint(0xC55,"]
+
+[[api]]
+module = "opengl32"
+name = "glIndexMask"
+contract = "色の番号の書くビットを、画素の形式の番号のビットだけにして覚える。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glIndexMask(0xF0F0F0F0u), glIndexMask(0xF0F0F0F0u).0x00000c21"]
+
+[[api]]
+module = "opengl32"
+name = "glIndexd"
+contract = "今の色の番号を f64 から作る (小数はそのまま持つ)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glIndexd(-0.5), glIndexd(-0.5).0x00000b01, glIndexd(0.3333333333333333), glIndexd(0.3333333333333333).0x00000b01"]
+
+[[api]]
+module = "opengl32"
+name = "glIndexdv"
+contract = "今の色の番号を番地の指す f64 から作る (小数はそのまま持つ)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glIndexdv(d1), glIndexdv(d1).0x00000b01"]
+
+[[api]]
+module = "opengl32"
+name = "glIndexf"
+contract = "今の色の番号を f32 から作る (小数はそのまま持つ)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glIndexf(-0.5f), glIndexf(-0.5f).0x00000b01, glIndexf(0.0f), glIndexf(0.0f).0x00000b01"]
+
+[[api]]
+module = "opengl32"
+name = "glIndexfv"
+contract = "今の色の番号を番地の指す f32 から作る (小数はそのまま持つ)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glIndexfv(f1), glIndexfv(f1).0x00000b01"]
+
+[[api]]
+module = "opengl32"
+name = "glIndexi"
+contract = "今の色の番号を i32 から作る (小数はそのまま持つ)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glIndexi(1), glIndexi(1).0x00000b01, glIndexi(300000), glIndexi(300000).0x00000b01"]
+
+[[api]]
+module = "opengl32"
+name = "glIndexiv"
+contract = "今の色の番号を番地の指す i32 から作る (小数はそのまま持つ)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glIndexiv(i1), glIndexiv(i1).0x00000b01"]
+
+[[api]]
+module = "opengl32"
+name = "glIndexs"
+contract = "今の色の番号を i16 から作る (小数はそのまま持つ)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glIndexs(1), glIndexs(1).0x00000b01, glIndexs(300), glIndexs(300).0x00000b01"]
+
+[[api]]
+module = "opengl32"
+name = "glIndexsv"
+contract = "今の色の番号を番地の指す i16 から作る (小数はそのまま持つ)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glIndexsv(s1), glIndexsv(s1).0x00000b01"]
+
+[[api]]
+module = "opengl32"
+name = "glIndexub"
+contract = "今の色の番号を u8 から作る (小数はそのまま持つ)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glIndexub(1), glIndexub(1).0x00000b01, glIndexub(254), glIndexub(254).0x00000b01"]
+
+[[api]]
+module = "opengl32"
+name = "glIndexubv"
+contract = "今の色の番号を番地の指す u8 から作る (小数はそのまま持つ)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glIndexubv(ub1), glIndexubv(ub1).0x00000b01"]
+
+[[api]]
+module = "opengl32"
+name = "glIsEnabled"
+contract = "働きが入っているか。知らない語は 0 と GL_INVALID_ENUM。今の文脈が無ければ 0。"
+unsupported = []
+verified = ["glset.golden: cap"]
+
+[[api]]
+module = "opengl32"
+name = "glLightModelf"
+contract = "場面の光の値を変える (環境の色は倍率を掛けて戻した値で持つ)。知らない名前は GL_INVALID_ENUM。一つの値の形で並びの名前を渡すと GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glLightModelf(0xB51,, glLightModelf(0xB53,, glLightModelf(0xB54,"]
+
+[[api]]
+module = "opengl32"
+name = "glLightModelfv"
+contract = "場面の光の値を変える (環境の色は倍率を掛けて戻した値で持つ)。知らない名前は GL_INVALID_ENUM。読めない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glstate.golden: scene.single.0x00000b51, scene.single.0x00000b52, scene.single.0x00000b53"]
+
+[[api]]
+module = "opengl32"
+name = "glLightModeli"
+contract = "場面の光の値を変える (環境の色は倍率を掛けて戻した値で持つ)。知らない名前は GL_INVALID_ENUM。一つの値の形で並びの名前を渡すと GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glLightModeli(0xB52,, glLightModeli(0xB53,"]
+
+[[api]]
+module = "opengl32"
+name = "glLightModeliv"
+contract = "場面の光の値を変える (環境の色は倍率を掛けて戻した値で持つ)。知らない名前は GL_INVALID_ENUM。読めない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glstate.golden: scene.integer.0x00000b51, scene.integer.0x00000b52, scene.integer.0x00000b53"]
+
+[[api]]
+module = "opengl32"
+name = "glLightf"
+contract = "光の値を変える (位置と向きは今のモデルビュー行列で目の座標にする)。知らない光と名前は GL_INVALID_ENUM、範囲の外の値は GL_INVALID_VALUE。一つの値の形で並びの名前を渡すと GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: light"]
+
+[[api]]
+module = "opengl32"
+name = "glLightfv"
+contract = "光の値を変える (位置と向きは今のモデルビュー行列で目の座標にする)。知らない光と名前は GL_INVALID_ENUM、範囲の外の値は GL_INVALID_VALUE。読めない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glstate.golden: light.single.a.0x00001200, light.single.a.0x00001201, light.single.a.0x00001202, light.single.a.0x00001203, light.single.a.0x00001204, light.single.a.0x00001205"]
+
+[[api]]
+module = "opengl32"
+name = "glLighti"
+contract = "光の値を変える (位置と向きは今のモデルビュー行列で目の座標にする)。知らない光と名前は GL_INVALID_ENUM、範囲の外の値は GL_INVALID_VALUE。一つの値の形で並びの名前を渡すと GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: light"]
+
+[[api]]
+module = "opengl32"
+name = "glLightiv"
+contract = "光の値を変える (位置と向きは今のモデルビュー行列で目の座標にする)。知らない光と名前は GL_INVALID_ENUM、範囲の外の値は GL_INVALID_VALUE。読めない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glstate.golden: light.integer.a.0x00001200, light.integer.a.0x00001201, light.integer.a.0x00001202, light.integer.a.0x00001203, light.integer.a.0x00001204, light.integer.a.0x00001205"]
+
+[[api]]
+module = "opengl32"
+name = "glLineStipple"
+contract = "線の模様と、1..255 に収めた倍率を覚える。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glLineStipple(3,, glLineStipple(0,, glLineStipple(256,"]
+
+[[api]]
+module = "opengl32"
+name = "glLineWidth"
+contract = "線の太さを覚える。0 以下は GL_INVALID_VALUE。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glLineWidth(2.25f), glLineWidth(2.25f).0x00000b21, glLineWidth(0.0f), glLineWidth(0.0f).0x00000b21"]
+
+[[api]]
+module = "opengl32"
+name = "glLoadIdentity"
+contract = "今の行列を単位行列にする。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glLoadIdentity(), glLoadIdentity().0x00000ba6, glLoadIdentity().0x00000ba7, glLoadIdentity().0x00000ba8"]
+
+[[api]]
+module = "opengl32"
+name = "glLoadMatrixd"
+contract = "今の行列を番地の指す 16 個 (列の順、単精度にして覚える) にする。読めない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glLoadMatrixd(doubles), glLoadMatrixd(doubles).0x00000ba6"]
+
+[[api]]
+module = "opengl32"
+name = "glLoadMatrixf"
+contract = "今の行列を番地の指す 16 個 (列の順、単精度にして覚える) にする。読めない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glLoadMatrixf(singles), glLoadMatrixf(singles).0x00000ba6, glLoadMatrixf(singles).0x00000ba7, glLoadMatrixf(singles).0x00000ba8"]
+
+[[api]]
+module = "opengl32"
+name = "glLogicOp"
+contract = "論理演算を覚える。知らない語は GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glLogicOp(0x1506), glLogicOp(0x1506).0x00000bf0, glLogicOp(0x1510), glLogicOp(0x1510).0x00000bf0"]
+
+[[api]]
+module = "opengl32"
+name = "glMaterialf"
+contract = "面の材質の値を変える。知らない面と名前は GL_INVALID_ENUM、0..128 の外の輝きは GL_INVALID_VALUE。一つの値の形で並びの名前を渡すと GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: material"]
+
+[[api]]
+module = "opengl32"
+name = "glMaterialfv"
+contract = "面の材質の値を変える。知らない面と名前は GL_INVALID_ENUM、0..128 の外の輝きは GL_INVALID_VALUE。読めない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: material"]
+
+[[api]]
+module = "opengl32"
+name = "glMateriali"
+contract = "面の材質の値を変える。知らない面と名前は GL_INVALID_ENUM、0..128 の外の輝きは GL_INVALID_VALUE。一つの値の形で並びの名前を渡すと GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: material"]
+
+[[api]]
+module = "opengl32"
+name = "glMaterialiv"
+contract = "面の材質の値を変える。知らない面と名前は GL_INVALID_ENUM、0..128 の外の輝きは GL_INVALID_VALUE。読めない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: material"]
+
+[[api]]
+module = "opengl32"
+name = "glMatrixMode"
+contract = "変える行列の積み場を選ぶ。知らない語は GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glMatrixMode(0x1703), glMatrixMode(0x1703).0x00000ba0, glMatrixMode(modes[m]), glMatrixMode(modes[m]).0x00000ba0"]
+
+[[api]]
+module = "opengl32"
+name = "glMultMatrixd"
+contract = "今の行列に右から番地の指す 16 個 (列の順) の行列を掛ける。読めない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glMultMatrixd(doubles), glMultMatrixd(doubles).0x00000ba6"]
+
+[[api]]
+module = "opengl32"
+name = "glMultMatrixf"
+contract = "今の行列に右から番地の指す 16 個 (列の順) の行列を掛ける。読めない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glMultMatrixf(singles), glMultMatrixf(singles).0x00000ba6, glMultMatrixf(singles).0x00000ba7, glMultMatrixf(singles).0x00000ba8"]
+
+[[api]]
+module = "opengl32"
+name = "glNormal3b"
+contract = "今の法線を3 つの i8 から作る (整数は -1..1 へ写す。長さは変えない)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glNormal3b(0,, glNormal3b(-128,"]
+
+[[api]]
+module = "opengl32"
+name = "glNormal3bv"
+contract = "今の法線を番地の指す 3 つの i8 から作る (整数は -1..1 へ写す。長さは変えない)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glNormal3bv(b1), glNormal3bv(b1).0x00000b02"]
+
+[[api]]
+module = "opengl32"
+name = "glNormal3d"
+contract = "今の法線を3 つの f64 から作る (整数は -1..1 へ写す。長さは変えない)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glNormal3d(0.1,, glNormal3d(1e300,"]
+
+[[api]]
+module = "opengl32"
+name = "glNormal3dv"
+contract = "今の法線を番地の指す 3 つの f64 から作る (整数は -1..1 へ写す。長さは変えない)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glNormal3dv(d1), glNormal3dv(d1).0x00000b02"]
+
+[[api]]
+module = "opengl32"
+name = "glNormal3f"
+contract = "今の法線を3 つの f32 から作る (整数は -1..1 へ写す。長さは変えない)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glNormal3f(0.1f,, glNormal3f(1e30f,"]
+
+[[api]]
+module = "opengl32"
+name = "glNormal3fv"
+contract = "今の法線を番地の指す 3 つの f32 から作る (整数は -1..1 へ写す。長さは変えない)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glNormal3fv(f1), glNormal3fv(f1).0x00000b02"]
+
+[[api]]
+module = "opengl32"
+name = "glNormal3i"
+contract = "今の法線を3 つの i32 から作る (整数は -1..1 へ写す。長さは変えない)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glNormal3i(0,, glNormal3i((int)0x80000000,"]
+
+[[api]]
+module = "opengl32"
+name = "glNormal3iv"
+contract = "今の法線を番地の指す 3 つの i32 から作る (整数は -1..1 へ写す。長さは変えない)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glNormal3iv(i1), glNormal3iv(i1).0x00000b02"]
+
+[[api]]
+module = "opengl32"
+name = "glNormal3s"
+contract = "今の法線を3 つの i16 から作る (整数は -1..1 へ写す。長さは変えない)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glNormal3s(0,, glNormal3s(-32768,"]
+
+[[api]]
+module = "opengl32"
+name = "glNormal3sv"
+contract = "今の法線を番地の指す 3 つの i16 から作る (整数は -1..1 へ写す。長さは変えない)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glNormal3sv(s1), glNormal3sv(s1).0x00000b02"]
+
+[[api]]
+module = "opengl32"
+name = "glOrtho"
+contract = "今の行列に右から射影を掛ける。幅・高さ・奥行きのどれかが 0 か、glFrustum の面までの距離が正でなければ GL_INVALID_VALUE。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glOrtho(0.0,, glOrtho(1.0,"]
+
+[[api]]
+module = "opengl32"
+name = "glPixelMapfv"
+contract = "名前と数を確かめ、画素の表を単精度の並びの値にする。知らない名前は GL_INVALID_ENUM、0 から 65536 の外の数と、番号で引く表の 2 の累乗でない数は GL_INVALID_VALUE。数が 0 なら 0 一つの表。終わりの値から読み、読めない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glfault.golden: set.null.escaped, set.edge.escaped, set.empty.escaped"]
+
+[[api]]
+module = "opengl32"
+name = "glPixelMapuiv"
+contract = "名前と数を確かめ、画素の表を符号の無い 32 ビットの並びの値にする。知らない名前は GL_INVALID_ENUM、0 から 65536 の外の数と、番号で引く表の 2 の累乗でない数は GL_INVALID_VALUE。数が 0 なら 0 一つの表。終わりの値から読み、読めない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glshare.golden: maps.longs"]
+
+[[api]]
+module = "opengl32"
+name = "glPixelMapusv"
+contract = "名前と数を確かめ、画素の表を符号の無い 16 ビットの並びの値にする。知らない名前は GL_INVALID_ENUM、0 から 65536 の外の数と、番号で引く表の 2 の累乗でない数は GL_INVALID_VALUE。数が 0 なら 0 一つの表。終わりの値から読み、読めない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glshare.golden: maps.shorts"]
+
+[[api]]
+module = "opengl32"
+name = "glPixelStoref"
+contract = "ゲストの画像の並びの値を覚える (glPixelStoref は四捨五入した整数)。知らない名前は GL_INVALID_ENUM、負の大きさと 1・2・4・8 でない揃えは GL_INVALID_VALUE。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glPixelStoref(0xCF2,, glPixelStoref(0xCF3,, glPixelStoref(0xCF0,, glPixelStoref(0xCF1,"]
+
+[[api]]
+module = "opengl32"
+name = "glPixelStorei"
+contract = "ゲストの画像の並びの値を覚える (glPixelStoref は四捨五入した整数)。知らない名前は GL_INVALID_ENUM、負の大きさと 1・2・4・8 でない揃えは GL_INVALID_VALUE。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glPixelStorei(0xCF4,, glPixelStorei(0xCF5,, glPixelStorei(0xCF6,, glPixelStorei(0xD00,"]
+
+[[api]]
+module = "opengl32"
+name = "glPixelTransferf"
+contract = "画素を移すときの倍率とずらしを覚える (番号のずらしは四捨五入した整数)。知らない名前は GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glPixelTransferf(0xD10,, glPixelTransferf(0xD12,, glPixelTransferf(0xD13,, glPixelTransferf(0xD14,"]
+
+[[api]]
+module = "opengl32"
+name = "glPixelTransferi"
+contract = "画素を移すときの倍率とずらしを覚える (番号のずらしは四捨五入した整数)。知らない名前は GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glPixelTransferi(0xD11,, glPixelTransferi(0xD13,, glPixelTransferi(0xD18,"]
+
+[[api]]
+module = "opengl32"
+name = "glPixelZoom"
+contract = "画素の拡大率を覚える。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glPixelZoom(2.5f,"]
+
+[[api]]
+module = "opengl32"
+name = "glPointSize"
+contract = "点の大きさを覚える。0 以下は GL_INVALID_VALUE。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glPointSize(2.25f), glPointSize(2.25f).0x00000b11, glPointSize(0.0f), glPointSize(0.0f).0x00000b11"]
+
+[[api]]
+module = "opengl32"
+name = "glPolygonMode"
+contract = "面ごとの描き方を覚える。知らない語は GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glPolygonMode(0x404,, glPolygonMode(0x405,, glPolygonMode(0x408,, glPolygonMode(0x409,"]
+
+[[api]]
+module = "opengl32"
+name = "glPolygonOffset"
+contract = "奥行きのずらしの係数と単位を覚える。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glPolygonOffset(1.5f,"]
+
+[[api]]
+module = "opengl32"
+name = "glPolygonStipple"
+contract = "32x32 のビットを glPixelStore の並びで読み、多角形の模様にする。今の文脈が無ければ何もしない。読めない番地は access violation で、模様は変えない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: pattern, pattern.drawn, pattern.plain", "glfault.golden: pattern.null.escaped, pattern.split.escaped"]
+
+[[api]]
+module = "opengl32"
+name = "glPopAttrib"
+contract = "最後に積んだ状態の組を戻す。積んでいなければ GL_STACK_UNDERFLOW。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glPopAttrib(), glPopAttrib().0x00000bb0"]
+
+[[api]]
+module = "opengl32"
+name = "glPopMatrix"
+contract = "今の積み場の行列を一つ下ろす。底なら GL_STACK_UNDERFLOW。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glPopMatrix(), glPopMatrix().0x00000ba6, glPopMatrix().0x00000ba7, glPopMatrix().0x00000ba8"]
+
+[[api]]
+module = "opengl32"
+name = "glPushAttrib"
+contract = "マスクの選ぶ状態の組を積む。16 段を超えれば GL_STACK_OVERFLOW。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glPushAttrib(1), glPushAttrib(1).0x00000bb0"]
+
+[[api]]
+module = "opengl32"
+name = "glPushMatrix"
+contract = "今の積み場に今の行列の写しを積む。限り (モデルビュー 32、他は glGet の答え) を超えれば GL_STACK_OVERFLOW。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glPushMatrix(), glPushMatrix().0x00000ba3, glPushMatrix().0x00000ba4, glPushMatrix().0x00000ba5"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos2d"
+contract = "ラスタの位置を、2 つの f64 の座標 (z は 0、w は 1。整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos2d"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos2dv"
+contract = "ラスタの位置を、番地の指す 2 つの f64 の座標 (z は 0、w は 1。整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。読めない番地は access violation。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos2dv"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos2f"
+contract = "ラスタの位置を、2 つの f32 の座標 (z は 0、w は 1。整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos2f"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos2fv"
+contract = "ラスタの位置を、番地の指す 2 つの f32 の座標 (z は 0、w は 1。整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。読めない番地は access violation。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos2fv"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos2i"
+contract = "ラスタの位置を、2 つの i32 の座標 (z は 0、w は 1。整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos2i"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos2iv"
+contract = "ラスタの位置を、番地の指す 2 つの i32 の座標 (z は 0、w は 1。整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。読めない番地は access violation。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos2iv"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos2s"
+contract = "ラスタの位置を、2 つの i16 の座標 (z は 0、w は 1。整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos2s"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos2sv"
+contract = "ラスタの位置を、番地の指す 2 つの i16 の座標 (z は 0、w は 1。整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。読めない番地は access violation。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos2sv"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos3d"
+contract = "ラスタの位置を、3 つの f64 の座標 (w は 1。整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos3d"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos3dv"
+contract = "ラスタの位置を、番地の指す 3 つの f64 の座標 (w は 1。整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。読めない番地は access violation。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos3dv"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos3f"
+contract = "ラスタの位置を、3 つの f32 の座標 (w は 1。整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos3f"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos3fv"
+contract = "ラスタの位置を、番地の指す 3 つの f32 の座標 (w は 1。整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。読めない番地は access violation。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos3fv"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos3i"
+contract = "ラスタの位置を、3 つの i32 の座標 (w は 1。整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos3i"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos3iv"
+contract = "ラスタの位置を、番地の指す 3 つの i32 の座標 (w は 1。整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。読めない番地は access violation。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos3iv"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos3s"
+contract = "ラスタの位置を、3 つの i16 の座標 (w は 1。整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos3s"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos3sv"
+contract = "ラスタの位置を、番地の指す 3 つの i16 の座標 (w は 1。整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。読めない番地は access violation。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos3sv"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos4d"
+contract = "ラスタの位置を、4 つの f64 の座標 (整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos4d"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos4dv"
+contract = "ラスタの位置を、番地の指す 4 つの f64 の座標 (整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。読めない番地は access violation。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos4dv"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos4f"
+contract = "ラスタの位置を、4 つの f32 の座標 (整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos4f"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos4fv"
+contract = "ラスタの位置を、番地の指す 4 つの f32 の座標 (整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。読めない番地は access violation。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos4fv", "glfault.golden: raster.null.escaped, raster.split.escaped"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos4i"
+contract = "ラスタの位置を、4 つの i32 の座標 (整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos4i"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos4iv"
+contract = "ラスタの位置を、番地の指す 4 つの i32 の座標 (整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。読めない番地は access violation。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos4iv"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos4s"
+contract = "ラスタの位置を、4 つの i16 の座標 (整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos4s"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos4sv"
+contract = "ラスタの位置を、番地の指す 4 つの i16 の座標 (整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。読めない番地は access violation。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos4sv"]
+
+[[api]]
+module = "opengl32"
+name = "glReadBuffer"
+contract = "描く (読む) 側を選ぶ。知らない語は GL_INVALID_ENUM、形式に無い側は GL_INVALID_OPERATION。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: selected"]
+
+[[api]]
+module = "opengl32"
+name = "glReadPixels"
+contract = "面の画素を画像の並びで書く。窓の外の画素は書かない。知らない並びと型は GL_INVALID_ENUM、負の大きさは GL_INVALID_VALUE、色の形式から番号を読むのは GL_INVALID_OPERATION。書けない番地は、その前の画素までを書いて access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldib.golden: read", "glfault.golden: read.null.escaped, read.edge.escaped, read.nothing.escaped, read.split.escaped"]
+
+[[api]]
+module = "opengl32"
+name = "glRectd"
+contract = "f64 の組 を向かい合う角とする、z が 0 の矩形を、今の状態の多角形として描く。表と裏は角の順で決まり、縁の旗は使わず変えない。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も描かない。"
+unsupported = []
+verified = ["gldraw.golden: glRectd"]
+
+[[api]]
+module = "opengl32"
+name = "glRectdv"
+contract = "二つの番地の指す f64 の組 を向かい合う角とする、z が 0 の矩形を、今の状態の多角形として描く。表と裏は角の順で決まり、縁の旗は使わず変えない。今の文脈が無ければ何もしない。読めない番地は access violation。glBegin と glEnd の間は GL_INVALID_OPERATION で何も描かない。"
+unsupported = []
+verified = ["gldraw.golden: glRectdv"]
+
+[[api]]
+module = "opengl32"
+name = "glRectf"
+contract = "f32 の組 を向かい合う角とする、z が 0 の矩形を、今の状態の多角形として描く。表と裏は角の順で決まり、縁の旗は使わず変えない。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も描かない。"
+unsupported = []
+verified = ["gldraw.golden: glRectf"]
+
+[[api]]
+module = "opengl32"
+name = "glRectfv"
+contract = "二つの番地の指す f32 の組 を向かい合う角とする、z が 0 の矩形を、今の状態の多角形として描く。表と裏は角の順で決まり、縁の旗は使わず変えない。今の文脈が無ければ何もしない。読めない番地は access violation。glBegin と glEnd の間は GL_INVALID_OPERATION で何も描かない。"
+unsupported = []
+verified = ["gldraw.golden: glRectfv", "glfault.golden: rect.from.escaped, rect.to.escaped"]
+
+[[api]]
+module = "opengl32"
+name = "glRecti"
+contract = "i32 の組 を向かい合う角とする、z が 0 の矩形を、今の状態の多角形として描く。表と裏は角の順で決まり、縁の旗は使わず変えない。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も描かない。"
+unsupported = []
+verified = ["gldraw.golden: glRecti"]
+
+[[api]]
+module = "opengl32"
+name = "glRectiv"
+contract = "二つの番地の指す i32 の組 を向かい合う角とする、z が 0 の矩形を、今の状態の多角形として描く。表と裏は角の順で決まり、縁の旗は使わず変えない。今の文脈が無ければ何もしない。読めない番地は access violation。glBegin と glEnd の間は GL_INVALID_OPERATION で何も描かない。"
+unsupported = []
+verified = ["gldraw.golden: glRectiv"]
+
+[[api]]
+module = "opengl32"
+name = "glRects"
+contract = "i16 の組 を向かい合う角とする、z が 0 の矩形を、今の状態の多角形として描く。表と裏は角の順で決まり、縁の旗は使わず変えない。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も描かない。"
+unsupported = []
+verified = ["gldraw.golden: glRects"]
+
+[[api]]
+module = "opengl32"
+name = "glRectsv"
+contract = "二つの番地の指す i16 の組 を向かい合う角とする、z が 0 の矩形を、今の状態の多角形として描く。表と裏は角の順で決まり、縁の旗は使わず変えない。今の文脈が無ければ何もしない。読めない番地は access violation。glBegin と glEnd の間は GL_INVALID_OPERATION で何も描かない。"
+unsupported = []
+verified = ["gldraw.golden: glRectsv"]
+
+[[api]]
+module = "opengl32"
+name = "glRotated"
+contract = "今の行列に右から軸の周りの回転を掛ける (軸の長さは 1 に縮める。長さ 0 の軸は縮めずに使う)。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glRotated(-45.5,, glRotated(1000.25,"]
+
+[[api]]
+module = "opengl32"
+name = "glRotatef"
+contract = "今の行列に右から軸の周りの回転を掛ける (軸の長さは 1 に縮める。長さ 0 の軸は縮めずに使う)。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glRotatef(30.0f,, glRotatef(90.0f,"]
+
+[[api]]
+module = "opengl32"
+name = "glScaled"
+contract = "今の行列に右から拡大を掛ける。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glScaled(0.1,"]
+
+[[api]]
+module = "opengl32"
+name = "glScalef"
+contract = "今の行列に右から拡大を掛ける。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glScalef(0.1f,"]
+
+[[api]]
+module = "opengl32"
+name = "glScissor"
+contract = "切り取りの範囲を覚える。負の大きさは GL_INVALID_VALUE。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glScissor(-3,, glScissor(1,, glScissor(0,"]
+
+[[api]]
+module = "opengl32"
+name = "glShadeModel"
+contract = "塗り方を覚える。知らない語は GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glShadeModel(0x1D00), glShadeModel(0x1D00).0x00000b54, glShadeModel(0x1D02), glShadeModel(0x1D02).0x00000b54"]
+
+[[api]]
+module = "opengl32"
+name = "glStencilFunc"
+contract = "ステンシルの比べ方と、0..255 に収めた基準と、マスクを覚える。知らない語は GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glStencilFunc(0x202,, glStencilFunc(0x201,, glStencilFunc(0x208,"]
+
+[[api]]
+module = "opengl32"
+name = "glStencilMask"
+contract = "ステンシルの書くビットを覚える。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glStencilMask(0x1F5), glStencilMask(0x1F5).0x00000b98"]
+
+[[api]]
+module = "opengl32"
+name = "glStencilOp"
+contract = "ステンシルの三つの場合の操作を覚える。知らない語は GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glStencilOp(0x1E01,, glStencilOp(0,"]
+
+[[api]]
+module = "opengl32"
+name = "glTranslated"
+contract = "今の行列に右から平行移動を掛ける。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glTranslated(0.1,"]
+
+[[api]]
+module = "opengl32"
+name = "glTranslatef"
+contract = "今の行列に右から平行移動を掛ける。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glTranslatef(0.1f,"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex2d"
+contract = "今の色・法線・番号・縁の旗の頂点を、2 つの f64 の座標 (z は 0、w は 1。整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。"
+unsupported = []
+verified = ["gldraw.golden: glVertex2d"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex2dv"
+contract = "今の色・法線・番号・縁の旗の頂点を、番地の指す 2 つの f64 の座標 (z は 0、w は 1。整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。読めない番地は access violation。"
+unsupported = []
+verified = ["gldraw.golden: glVertex2dv"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex2f"
+contract = "今の色・法線・番号・縁の旗の頂点を、2 つの f32 の座標 (z は 0、w は 1。整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。"
+unsupported = []
+verified = ["gldraw.golden: glVertex2f"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex2fv"
+contract = "今の色・法線・番号・縁の旗の頂点を、番地の指す 2 つの f32 の座標 (z は 0、w は 1。整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。読めない番地は access violation。"
+unsupported = []
+verified = ["gldraw.golden: glVertex2fv"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex2i"
+contract = "今の色・法線・番号・縁の旗の頂点を、2 つの i32 の座標 (z は 0、w は 1。整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。"
+unsupported = []
+verified = ["gldraw.golden: glVertex2i"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex2iv"
+contract = "今の色・法線・番号・縁の旗の頂点を、番地の指す 2 つの i32 の座標 (z は 0、w は 1。整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。読めない番地は access violation。"
+unsupported = []
+verified = ["gldraw.golden: glVertex2iv"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex2s"
+contract = "今の色・法線・番号・縁の旗の頂点を、2 つの i16 の座標 (z は 0、w は 1。整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。"
+unsupported = []
+verified = ["gldraw.golden: glVertex2s"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex2sv"
+contract = "今の色・法線・番号・縁の旗の頂点を、番地の指す 2 つの i16 の座標 (z は 0、w は 1。整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。読めない番地は access violation。"
+unsupported = []
+verified = ["gldraw.golden: glVertex2sv"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex3d"
+contract = "今の色・法線・番号・縁の旗の頂点を、3 つの f64 の座標 (w は 1。整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。"
+unsupported = []
+verified = ["gldraw.golden: glVertex3d"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex3dv"
+contract = "今の色・法線・番号・縁の旗の頂点を、番地の指す 3 つの f64 の座標 (w は 1。整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。読めない番地は access violation。"
+unsupported = []
+verified = ["gldraw.golden: glVertex3dv"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex3f"
+contract = "今の色・法線・番号・縁の旗の頂点を、3 つの f32 の座標 (w は 1。整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。"
+unsupported = []
+verified = ["gldraw.golden: glVertex3f"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex3fv"
+contract = "今の色・法線・番号・縁の旗の頂点を、番地の指す 3 つの f32 の座標 (w は 1。整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。読めない番地は access violation。"
+unsupported = []
+verified = ["gldraw.golden: glVertex3fv"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex3i"
+contract = "今の色・法線・番号・縁の旗の頂点を、3 つの i32 の座標 (w は 1。整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。"
+unsupported = []
+verified = ["gldraw.golden: glVertex3i"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex3iv"
+contract = "今の色・法線・番号・縁の旗の頂点を、番地の指す 3 つの i32 の座標 (w は 1。整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。読めない番地は access violation。"
+unsupported = []
+verified = ["gldraw.golden: glVertex3iv"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex3s"
+contract = "今の色・法線・番号・縁の旗の頂点を、3 つの i16 の座標 (w は 1。整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。"
+unsupported = []
+verified = ["gldraw.golden: glVertex3s"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex3sv"
+contract = "今の色・法線・番号・縁の旗の頂点を、番地の指す 3 つの i16 の座標 (w は 1。整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。読めない番地は access violation。"
+unsupported = []
+verified = ["gldraw.golden: glVertex3sv"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex4d"
+contract = "今の色・法線・番号・縁の旗の頂点を、4 つの f64 の座標 (整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。"
+unsupported = []
+verified = ["gldraw.golden: glVertex4d"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex4dv"
+contract = "今の色・法線・番号・縁の旗の頂点を、番地の指す 4 つの f64 の座標 (整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。読めない番地は access violation。"
+unsupported = []
+verified = ["gldraw.golden: glVertex4dv"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex4f"
+contract = "今の色・法線・番号・縁の旗の頂点を、4 つの f32 の座標 (整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。"
+unsupported = []
+verified = ["gldraw.golden: glVertex4f"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex4fv"
+contract = "今の色・法線・番号・縁の旗の頂点を、番地の指す 4 つの f32 の座標 (整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。読めない番地は access violation。"
+unsupported = []
+verified = ["gldraw.golden: glVertex4fv", "glfault.golden: vertex.null.escaped, vertex.split.escaped"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex4i"
+contract = "今の色・法線・番号・縁の旗の頂点を、4 つの i32 の座標 (整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。"
+unsupported = []
+verified = ["gldraw.golden: glVertex4i"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex4iv"
+contract = "今の色・法線・番号・縁の旗の頂点を、番地の指す 4 つの i32 の座標 (整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。読めない番地は access violation。"
+unsupported = []
+verified = ["gldraw.golden: glVertex4iv"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex4s"
+contract = "今の色・法線・番号・縁の旗の頂点を、4 つの i16 の座標 (整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。"
+unsupported = []
+verified = ["gldraw.golden: glVertex4s"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex4sv"
+contract = "今の色・法線・番号・縁の旗の頂点を、番地の指す 4 つの i16 の座標 (整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。読めない番地は access violation。"
+unsupported = []
+verified = ["gldraw.golden: glVertex4sv"]
+
+[[api]]
+module = "opengl32"
+name = "glViewport"
+contract = "表示の範囲を覚える (大きさは限りに収める)。負の大きさは GL_INVALID_VALUE。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glViewport(-3,, glViewport(1,, glViewport(0,"]
+
+[[api]]
+module = "opengl32"
+name = "wglChoosePixelFormat"
+contract = "求めに最も近い画素の形式の番号。DC でなければ 0 と ERROR_INVALID_HANDLE。読めない求めは access violation。"
+unsupported = ["Opengl32Case::EndedDc"]
+verified = ["pixfmt.golden: choose.null.0x00000000, choose.not_dc.0x00000000, choose.base.0x00000000, choose.size.0x00000000, choose.version.0x00000000, choose.size.0x00000001", "pixopen.golden: open.choose.null, open.choose.screen, open.choose.memory, open.choose.window, open.choose.dib, open.choose.double"]
+
+[[api]]
+module = "opengl32"
+name = "wglCopyContext"
+contract = "マスクの選ぶ状態の組を、もう一つの文脈へ写して TRUE。無い文脈と、どれかのスレッドの今の文脈の写し先は FALSE と ERROR_INVALID_HANDLE。"
+unsupported = ["Opengl32Case::CopyFromOtherThread", "Opengl32Case::CopyFromUnusedContext"]
+verified = ["wglctx.golden: copy.null, copy.bad, copy.to_null, copy.from_null, copy.self, copy.other_format"]
+
+[[api]]
+module = "opengl32"
+name = "wglCreateContext"
+contract = "画素の形式を決めた DC で文脈を作る。DC でなければ ERROR_INVALID_HANDLE、形式が無ければ ERROR_INVALID_PIXEL_FORMAT で NULL。"
+unsupported = ["Opengl32Case::EndedDc"]
+verified = ["wglctx.golden: create.null, create.not_dc, create.no_format, create.dib_no_format, create.window, create.window_second"]
+
+[[api]]
+module = "opengl32"
+name = "wglCreateLayerContext"
+contract = "層 0 なら wglCreateContext と同じ。画素の形式に重ねる層が無いので、上の層は ERROR_INVALID_PARAMETER、下の層は最後のエラーを変えずに NULL。"
+unsupported = ["Opengl32Case::EndedDc"]
+verified = ["wglctx.golden: layer.create.before, layer.create.null, layer.create.after, layer.create.dib"]
+
+[[api]]
+module = "opengl32"
+name = "wglDeleteContext"
+contract = "文脈を消して TRUE。自分のスレッドの今の文脈なら外してから消し、別のスレッドの今の文脈は ERROR_BUSY、無い文脈は ERROR_INVALID_HANDLE。"
+unsupported = []
+verified = ["wglctx.golden: delete.layer, delete.busy, delete.null, delete.bad, delete.current, delete.again"]
+
+[[api]]
+module = "opengl32"
+name = "wglDescribeLayerPlane"
+contract = "画素の形式に重ねる層が無いのでいつも FALSE。DC でなければ ERROR_INVALID_HANDLE、番号の外と主の面でない層は ERROR_INVALID_PARAMETER、主の面なら最後のエラーは変えない。"
+unsupported = []
+verified = ["wglctx.golden: layer.describe.before, layer.describe.null, layer.describe.after, layer.describe.dib, layer.describe.format_0"]
+
+[[api]]
+module = "opengl32"
+name = "wglDescribePixelFormat"
+contract = "形式の数を返し、40 バイト以上の受け取り先があれば番号の形式を書く。番号が範囲の外なら 0 と ERROR_INVALID_PARAMETER、DC でなければ 0 と ERROR_INVALID_HANDLE。"
+unsupported = ["Opengl32Case::EndedDc"]
+verified = ["pixfmt.golden: describe.count, describe.zero, describe.minus, describe.past, describe.last, describe.null", "pixopen.golden: open.describe.null, open.describe.screen, open.describe.memory, open.describe.window, open.describe.dib, open.describe.zero"]
+
+[[api]]
+module = "opengl32"
+name = "wglGetCurrentContext"
+contract = "呼び出したスレッドの今の文脈。無ければ NULL。最後のエラーは変えない。"
+unsupported = []
+verified = ["wglctx.golden: now.start, now.none_at_start, now.dc_only, now.context_only, now.not_dc, now.not_context"]
+
+[[api]]
+module = "opengl32"
+name = "wglGetCurrentDC"
+contract = "呼び出したスレッドの今の文脈の DC。無ければ NULL。最後のエラーは変えない。"
+unsupported = []
+verified = ["wglctx.golden: now.start, now.none_at_start, now.dc_only, now.context_only, now.not_dc, now.not_context"]
+
+[[api]]
+module = "opengl32"
+name = "wglGetLayerPaletteEntries"
+contract = "層のパレットは無いので 0。形式を決めた DC の主の面でない層だけ ERROR_INVALID_PARAMETER、他は最後のエラーを変えない。"
+unsupported = []
+verified = ["wglctx.golden: palette.get.before, palette.get.null, palette.get.after, palette.get.dib"]
+
+[[api]]
+module = "opengl32"
+name = "wglGetPixelFormat"
+contract = "DC に決めた形式の番号。決めていなければ 0。"
+unsupported = ["Opengl32Case::EndedDc"]
+verified = ["pixfmt.golden: get.window, get.null, get.not_dc, get.screen, get.memory, get.dib", "pixopen.golden: open.get.null, open.get.screen, open.get.memory, open.get.window, open.get.dib, open.get.zero"]
+
+[[api]]
+module = "opengl32"
+name = "wglMakeCurrent"
+contract = "DC と文脈を呼び出したスレッドの今のものにし、ラスタの位置の縦を面の一番下へ戻す。NULL の文脈は今のものを外す。失敗は (消した DC を除いて) 今のものを外してから答える: 別のスレッドで使用中は ERROR_BUSY、形式の違いは ERROR_INVALID_PIXEL_FORMAT。"
+unsupported = ["Opengl32Case::ContextOfOtherSurface"]
+verified = ["glshare.golden: rebind.same, rebind.high, rebind.twice", "wglctx.golden: current.none_at_start, current.dc_only, current.context_only, current.not_dc, current.not_context, current.window"]
+
+[[api]]
+module = "opengl32"
+name = "wglRealizeLayerPalette"
+contract = "層のパレットは無いので FALSE。形式を決めた DC の主の面でない層だけ ERROR_INVALID_PARAMETER、他は最後のエラーを変えない。"
+unsupported = []
+verified = ["wglctx.golden: palette.realize.before, palette.realize.null, palette.realize.after, palette.realize.dib"]
+
+[[api]]
+module = "opengl32"
+name = "wglSetLayerPaletteEntries"
+contract = "層のパレットは無いので 0。形式を決めた DC の主の面でない層だけ ERROR_INVALID_PARAMETER、他は最後のエラーを変えない。"
+unsupported = []
+verified = ["wglctx.golden: palette.set.before, palette.set.null, palette.set.after, palette.set.dib"]
+
+[[api]]
+module = "opengl32"
+name = "wglSetPixelFormat"
+contract = "DC の画素の形式を一度だけ決めて TRUE (同じ番号なら二度目も TRUE)。FALSE になるのは、番号の外 (ERROR_INVALID_PARAMETER)、違う形式への変更 (ERROR_INVALID_PIXEL_FORMAT)、ウィンドウに描けない形式 (ERROR_INVALID_FLAGS)、色のビット数の違うビットマップ (ERROR_INVALID_FUNCTION)、DC でないハンドル (ERROR_INVALID_HANDLE)。"
+unsupported = ["Opengl32Case::EndedDc"]
+verified = ["pixfmt.golden: set.null, set.not_dc, set.window_zero, set.window_minus, set.window_past, set.window_bitmap_only", "pixopen.golden: open.set.null, open.set.zero, open.set.past, open.set.bitmap_only, open.set.double, open.set.double_again"]
+
+[[api]]
+module = "opengl32"
+name = "wglShareLists"
+contract = "二つ目の文脈が一つ目の表示リストを使うようにして TRUE。無い文脈は ERROR_INVALID_HANDLE、もう他の文脈と組になっている二つ目は ERROR_INVALID_PARAMETER で FALSE。"
+unsupported = ["Opengl32Case::ShareWithItself"]
+verified = ["wglctx.golden: share.null, share.bad, share.to_null, share.from_null, share.other_format, share.second"]
+
+[[api]]
+module = "opengl32"
+name = "wglSwapBuffers"
+contract = "二枚の面の形式で文脈を使ったことのあるウィンドウは裏の面を表へ出して TRUE、裏の面の無いウィンドウは最後のエラーを変えずに FALSE、メモリ DC は TRUE。DC でないハンドルと形式を決めていないウィンドウは FALSE と ERROR_INVALID_HANDLE。"
+unsupported = ["Opengl32Case::EndedDc"]
+verified = ["pixfmt.golden: swap.window, swap.null, swap.not_dc, swap.double, swap.single, swap.dib", "pixopen.golden: open.swap.null, open.swap.screen, open.swap.memory, open.swap.window, open.swap.dib, open.swap.double"]
+
+[[api]]
+module = "opengl32"
+name = "wglSwapLayerBuffers"
+contract = "主の面を求めれば SwapBuffers と同じ、求めなければ TRUE (重ねる層は無い)。形式を決めていない DC と DC でないハンドルは、最後のエラーを変えずに FALSE。"
+unsupported = ["Opengl32Case::EndedDc"]
+verified = ["wglctx.golden: planes"]
+
+[[api]]
+module = "opengl32"
+name = "wglSwapMultipleBuffers"
+contract = "渡した組の DC と層を順に入れ替え、成功した組のビットを返す。"
+unsupported = ["Opengl32Case::EndedDc"]
+verified = ["wglctx.golden: count"]
 
 [[api]]
 module = "psapi"
@@ -25744,7 +29142,7 @@ module = "user32"
 name = "GetIconInfo"
 contract = "カーソルの印 (0)、熱点、新しいビットマップの hbmMask と hbmColor を書いて TRUE。白黒のカーソルは AND の面の下に XOR の面を続けた高さ二倍の hbmMask と NULL の hbmColor、色のカーソルは 1 ビットの AND の面と、上の 8 ビットが 0 の 32 ビットの色の面。最後のエラーは変えない。無いか壊したカーソルは何も書かず FALSE と ERROR_INVALID_CURSOR_HANDLE。"
 unsupported = ["User32Case::SystemCursorPlanes", "User32Case::UncreatedOrDyingCursor", "User32Case::UnwritableOut"]
-verified = ["iconinfo.golden: (全ての行)"]
+verified = ["iconinfo.golden: (全ての行)", "d3d8cursor.golden: rest.info.null, rest.info.null.error, rest.info.bad, rest.info.bad.error, rest.info.parts"]
 
 [[api]]
 module = "user32"

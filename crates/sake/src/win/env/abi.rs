@@ -118,16 +118,23 @@ impl Layout for u32 {
     }
 }
 
-impl<const N: usize> Layout for [u32; N] {
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない (fill の埋めたバイトを読むだけ)
-    #[flux_rs::spec(fn<F>(F) -> Result<[u32; _], GuestError>)]
-    fn read_with<F: FnOnce(&mut [u8]) -> Result<(), GuestError>>(fill: F) -> Result<[u32; N], GuestError> {
-        let mut words = [[0u8; 4]; N];
-        fill(words.as_flattened_mut())?;
-        Ok(words.map(u32::from_le_bytes))
-    }
+/// 数を並べた配列の [`Layout`]。
+macro_rules! number_arrays {
+    ($($number:ty),+) => {$(
+        impl<const N: usize> Layout for [$number; N] {
+            ///
+            /// 篩型で絞らない: 整数を受け取らず返さない (fill の埋めたバイトを読むだけ)
+            #[flux_rs::spec(fn<F>(F) -> Result<[$number; _], GuestError>)]
+            fn read_with<F: FnOnce(&mut [u8]) -> Result<(), GuestError>>(fill: F) -> Result<[$number; N], GuestError> {
+                let mut numbers = [[0u8; size_of::<$number>()]; N];
+                fill(numbers.as_flattened_mut())?;
+                Ok(numbers.map(<$number>::from_le_bytes))
+            }
+        }
+    )+};
 }
+
+number_arrays!(u32, i32, u16, i16, i8, f32, f64);
 
 impl<const N: usize> Layout for [u8; N] {
     ///

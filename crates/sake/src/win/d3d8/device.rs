@@ -22,6 +22,7 @@ use crate::win::cases::D3d8Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::state;
+use crate::win::user32::cursor::Hcursor;
 
 /// D3DCREATE_FPU_PRESERVE。
 const FPU_PRESERVE: u32 = 2;
@@ -67,6 +68,8 @@ pub(super) struct Device {
     pub(super) drawing: bool,
     /// Reset に失敗して、まだ成功していないか。
     pub(super) lost: bool,
+    /// 装置のマウスの印。
+    pub(super) cursor: Option<Hcursor>,
 }
 
 /// 装置 `this` に、頼み `frame` の裏の面と深度の面を作って据え、状態を `kept` の他は初めの値にする。

@@ -8,6 +8,8 @@ pub(super) mod device;
 mod draw;
 mod enumerate;
 pub(super) mod hal;
+#[cfg(kani)]
+mod proofs;
 mod render;
 mod stateblock;
 mod strided;
@@ -30,6 +32,8 @@ use crate::win::ddraw::Ddraw;
 use crate::win::api::unsupported;
 
 pub(super) const E_INVALIDARG: u32 = 0x8007_0057;
+
+const E_NOINTERFACE: u32 = 0x8000_4002;
 
 /// 実機: HAL・T&L HAL の装置は、ビデオメモリに無い描画先では作れない (d3d7hal.golden の system、d3d7dev.golden の dev-hal・dev-tnl)。
 pub(super) const DDERR_NO3D: u32 = 0x8876_02EB;
@@ -54,7 +58,7 @@ pub(super) fn device7<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Res
 /// レンダーステートと DrawPrimitive を測った、RGB Emulation か HAL の IDirect3DDevice7 のオブジェクトを読む。
 ///
 /// # 契約
-/// - 拒む: オブジェクトが無いか、IDirect3DDevice7 でないか、T&L HAL の装置なら `End`
+/// - 拒む: オブジェクトが無いか、IDirect3DDevice7 でないか、MMX Emulation か T&L HAL の装置なら `End`
 /// - 後: 装置の状態への参照
 /// - 失敗: 何も変えない
 ///
@@ -64,7 +68,7 @@ pub(super) fn measured7<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> R
     let device = any_device7(ddraw, api, this)?;
     match device.rasterizer {
         Rasterizer::Rgb | Rasterizer::Hal => Ok(device),
-        Rasterizer::Tnl => Err(unsupported(api, DdrawCase::HardwareDevice)),
+        Rasterizer::Mmx | Rasterizer::Tnl => Err(unsupported(api, DdrawCase::HardwareDevice)),
     }
 }
 
@@ -118,19 +122,19 @@ pub(super) fn any_device7_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this:
     }
 }
 
-/// IDirect3D7 のオブジェクトが持つ DirectDraw の装置の番号。
+/// IDirect3D7 の持ち主の DirectDraw のインターフェイス。
 ///
 /// # 契約
 /// - 拒む: DirectDraw のオブジェクトでない、または IDirect3D7 のオブジェクトでないなら `End`
-/// - 後: DirectDraw の装置の番号
+/// - 後: IDirect3D7 を初めて求めた版のインターフェイスの番地
 /// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&Ctx<Ddraw>, &str, u32) -> Result<u32, End>)]
-pub(super) fn d3d7_device(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<u32, End> {
+pub(super) fn d3d7_owner(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<u32, End> {
     match ctx.dll().objects.get(&this).map(|object| &object.kind) {
-        Some(Kind::D3d7 { device }) => Ok(*device),
+        Some(Kind::Direct3d { owner, version: super::faces::Direct3dVersion::Seventh }) => Ok(*owner),
         Some(_) => Err(unsupported(api, DdrawCase::NotDirect3d7)),
         None => Err(unsupported(api, DdrawCase::NotDirectDrawObject)),
     }

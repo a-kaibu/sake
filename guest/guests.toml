@@ -31,6 +31,16 @@
 # - behaviors: false なら guests.rs は偽のホストの様々な振る舞いの性質試験を作らない (一度の実行が重いゲスト)。
 
 [[guest]]
+name = "ddattach"
+about = "面の五つの版の AddAttachedSurface と DeleteAttachedSurface のゲスト (`guest/ddattach.c`)。"
+golden = true
+
+[[guest]]
+name = "ddunique"
+about = "面の GetUniquenessValue が増える操作のゲスト (`guest/ddunique.c`)。"
+golden = true
+
+[[guest]]
 name = "headless"
 about = "縦断シナリオのゲスト (`guest/headless.c`)。"
 golden = true
@@ -159,6 +169,201 @@ golden = true
 [[guest]]
 name = "ddver"
 about = "DirectDraw の版の行列のゲスト (`guest/ddver.c`)。"
+golden = true
+
+[[guest]]
+name = "ddfaces"
+about = "DirectDraw と面の版ごとのインターフェイスの問い合わせのゲスト (`guest/ddfaces.c`)。"
+golden = true
+
+[[guest]]
+name = "ddshare"
+about = "DirectDraw の版が本体・IDirect3D・作った物の参照をどう分け合うかのゲスト (`guest/ddshare.c`)。"
+golden = true
+
+[[guest]]
+name = "ddrefs"
+about = "DirectDraw の版ごとに作った面・色表・クリッパの参照の数のゲスト (`guest/ddrefs.c`)。"
+golden = true
+
+[[guest]]
+name = "ddowner"
+about = "テクスチャの面が持つ IDirect3D7 の参照と、深度の面の付け外しのゲスト (`guest/ddowner.c`)。"
+golden = true
+
+[[guest]]
+name = "ddparts"
+about = "ミップマップの下の段とキューブマップの面が、根の面と分け合うもののゲスト (`guest/ddparts.c`)。"
+golden = true
+
+[[guest]]
+name = "ddgamma"
+about = "IDirectDrawGammaControlのゲスト (`guest/ddgamma.c`)。"
+golden = true
+
+[[guest]]
+name = "ddcreate"
+about = "CreateSurface の性質・旗の一つずつの答えと、作った面の記述のゲスト (`guest/ddcreate.c`)。"
+golden = true
+
+[[guest]]
+name = "ddmany"
+about = "CreateSurface の性質・旗・大きさ・形式の乱数の組のゲスト (`guest/ddmany.c`)。"
+golden = true
+
+[[guest]]
+name = "ddmips"
+about = "CreateSurface のミップマップの段の数とキューブマップのゲスト (`guest/ddmips.c`)。"
+golden = true
+
+[[guest]]
+name = "dddepth"
+about = "CreateSurface の深度の面と 3D の描画先のゲスト (`guest/dddepth.c`)。"
+golden = true
+
+[[guest]]
+name = "ddformat"
+about = "CreateSurface の画素の形式のゲスト (`guest/ddformat.c`)。"
+golden = true
+
+[[guest]]
+name = "ddfvf"
+about = "CreateSurface の、FVF とテクスチャの段の欄と、残した旗のゲスト (`guest/ddfvf.c`)。"
+golden = true
+
+[[guest]]
+name = "ddlisted"
+about = "EnumSurfaces と EnumAttachedSurfaces の旗と引数のゲスト (`guest/ddlisted.c`)。"
+golden = true
+
+[[guest]]
+name = "ddslots"
+about = "面の五つの版の全ての方法のゲスト (`guest/ddslots.c`)。"
+golden = true
+
+[[guest]]
+name = "ddsearch"
+about = "EnumSurfaces の記述の欄ごとの照合のゲスト (`guest/ddsearch.c`)。"
+golden = true
+
+[[guest]]
+name = "ddlistable"
+about = "形式だけの記述で作れる面の、IDirectDraw7 の列挙のゲスト (`guest/ddlistable.c`)。"
+golden = true
+
+[[guest]]
+name = "ddlistable1"
+about = "形式だけの記述で作れる面の、IDirectDraw の列挙のゲスト (`guest/ddlistable1.c`)。"
+golden = true
+
+[[guest]]
+name = "ddlistcaps"
+about = "能力と形式の記述で作れる面の、IDirectDraw7 の列挙のゲスト (`guest/ddlistcaps.c`)。"
+golden = true
+
+[[guest]]
+name = "ddlistcaps1"
+about = "能力と形式の記述で作れる面の、IDirectDraw の列挙のゲスト (`guest/ddlistcaps1.c`)。"
+golden = true
+
+[[guest]]
+name = "ddlistkind"
+about = "能力と大きさだけの記述で作れる面の、IDirectDraw7 の列挙のゲスト (`guest/ddlistkind.c`)。"
+golden = true
+
+[[guest]]
+name = "ddlistkind1"
+about = "能力と大きさだけの記述で作れる面の、IDirectDraw の列挙のゲスト (`guest/ddlistkind1.c`)。"
+golden = true
+
+[[guest]]
+name = "ddfound"
+about = "EnumSurfaces の能力の語・キー・連なった面・形式のゲスト (`guest/ddfound.c`)。"
+golden = true
+
+[[guest]]
+name = "ddflags"
+about = "Blt・BltFast・Lock・Flip・SetColorKey の旗の一つずつの答えのゲスト (`guest/ddflags.c`)。"
+golden = true
+
+[[guest]]
+name = "ddmix"
+about = "Blt の旗の二つの組と、壊した引数の誤りの順のゲスト (`guest/ddmix.c`)。"
+golden = true
+
+[[guest]]
+name = "ddpaint"
+about = "Blt の塗りとラスター演算の、形式ごとの画素のゲスト (`guest/ddpaint.c`)。"
+golden = true
+
+[[guest]]
+name = "ddcross"
+about = "ビデオメモリの中の、形式の違う面の間の転送のゲスト (`guest/ddcross.c`)。"
+golden = true
+
+[[guest]]
+name = "ddupload"
+about = "システムメモリからビデオメモリへの、形式の違う面の間の転送のゲスト (`guest/ddupload.c`)。"
+golden = true
+
+[[guest]]
+name = "ddreadback"
+about = "ビデオメモリからシステムメモリへの、形式の違う面の間の転送のゲスト (`guest/ddreadback.c`)。"
+golden = true
+
+[[guest]]
+name = "ddconvert"
+about = "ビデオメモリの面の間の、形式の変換の全ての色の値のゲスト (`guest/ddconvert.c`)。"
+golden = true
+
+[[guest]]
+name = "ddblocks"
+about = "画素ごとに番地の無い形式と色でない形式の面の、転送と塗りのゲスト (`guest/ddblocks.c`)。"
+golden = true
+
+[[guest]]
+name = "ddcopies"
+about = "DuplicateSurface の作る面と、元の面の画素を分け合うことのゲスト (`guest/ddcopies.c`)。"
+golden = true
+
+[[guest]]
+name = "ddscale"
+about = "ビデオメモリの面の間の転送の、拡大と縮小の写す画素とキーのゲスト (`guest/ddscale.c`)。"
+golden = true
+
+[[guest]]
+name = "ddkeyed"
+about = "32 ビットの面への、キー付きの転送のキーの読み方のゲスト (`guest/ddkeyed.c`)。"
+golden = true
+
+[[guest]]
+name = "ddkeyed16"
+about = "16 ビットの面への、キー付きの転送のキーの読み方のゲスト (`guest/ddkeyed16.c`)。"
+golden = true
+
+[[guest]]
+name = "ddoverlap"
+about = "ビデオメモリの一つの面の中の、同じ大きさと縮小の重なる転送のゲスト (`guest/ddoverlap.c`)。"
+golden = true
+
+[[guest]]
+name = "ddwithin"
+about = "ビデオメモリの一つの面の中の、重なる拡大と重ならない拡大の写す画素のゲスト (`guest/ddwithin.c`)。"
+golden = true
+
+[[guest]]
+name = "ddkept"
+about = "DuplicateSurface の写しに残る、元の面に付けた物のゲスト (`guest/ddkept.c`)。"
+golden = true
+
+[[guest]]
+name = "ddprimary"
+about = "いろいろな形式の面から、主面のクリッパのウィンドウへの転送のゲスト (`guest/ddprimary.c`)。"
+golden = true
+
+[[guest]]
+name = "ddacross"
+about = "システムメモリのいろいろな形式の面と、ビデオメモリの面の間の転送のゲスト (`guest/ddacross.c`)。"
 golden = true
 
 [[guest]]
@@ -1032,6 +1237,71 @@ name = "metrics"
 about = "GetSystemMetrics の全ての番号を読むゲスト (`guest/metrics.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "pixfmt"
+about = "gdi32 の画素の形式の関数を確かめるゲスト (`guest/pixfmt.c`)。"
+golden = true
+
+[[guest]]
+name = "pixopen"
+about = "opengl32 を載せたプロセスで gdi32 の画素の形式の関数を確かめるゲスト (`guest/pixopen.c`)。"
+golden = true
+
+[[guest]]
+name = "glcalc"
+about = "描画の文脈の計算と丸めのゲスト (`guest/glcalc.c`)。"
+golden = true
+
+[[guest]]
+name = "glset"
+about = "描画の文脈の状態を変える関数のゲスト (`guest/glset.c`)。"
+golden = true
+
+[[guest]]
+name = "glstate"
+about = "描画の文脈の初めの状態と、状態を読む関数のゲスト (`guest/glstate.c`)。"
+golden = true
+
+[[guest]]
+name = "gldib"
+about = "DIB の面のバイトを、GL の消去・描き込み・読み取りがどう置くかを確かめるゲスト (`guest/gldib.c`)。"
+golden = true
+
+[[guest]]
+name = "gldraw"
+about = "頂点・矩形・ラスタの位置・多角形の模様と、光の計算を確かめるゲスト (`guest/gldraw.c`)。"
+golden = true
+
+[[guest]]
+name = "gldither"
+about = "GL の色の番号の形式の面に、端数のある番号がどう入るかを確かめるゲスト (`guest/gldither.c`)。"
+golden = true
+
+[[guest]]
+name = "glshare"
+about = "GL の面の持ち主と、二枚の面の入れ替えを確かめるゲスト (`guest/glshare.c`)。"
+golden = true
+
+[[guest]]
+name = "glfault"
+about = "触れられない画像と画素の表を渡す GL のゲスト (`guest/glfault.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "wglctx"
+about = "opengl32 の描画の文脈の関数を確かめるゲスト (`guest/wglctx.c`)。"
+golden = true
+
+[[guest]]
+name = "exportsgl"
+about = "opengl32.dll・glu32.dll が export する名前を全て書くゲスト (`guest/exportsgl.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
+tests = "exports"
 
 [[guest]]
 name = "devcaps"
@@ -3607,8 +3877,23 @@ about = "Direct3DCreate8 とアダプタ・表示の形・能力・形式の検�
 golden = true
 
 [[guest]]
+name = "d3d8curfail"
+about = "Direct3D 8 のマウスの印を据え損ねる絵のゲスト (`guest/d3d8curfail.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8cursor"
+about = "Direct3D 8 のマウスの印と画面の写しのゲスト (`guest/d3d8cursor.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8draw"
 about = "Direct3D 8 の描く関数の答え・流れと番号のバッファの画素を使うゲスト (`guest/d3d8draw.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8fill"
+about = "Direct3D 8 の点と線で塗る三角形を描いて画素を読むゲスト (`guest/d3d8fill.c`)。"
 golden = true
 
 [[guest]]
@@ -3622,8 +3907,28 @@ about = "Direct3D 8 の Lock の旗と矩形・面の形式・書き換えた所
 golden = true
 
 [[guest]]
+name = "d3d8light"
+about = "Direct3D 8 の光・霧・切り取りの面・座標の巻き・行列の混ぜ・奥行のずらしの画素を読むゲスト (`guest/d3d8light.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8mip"
+about = "Direct3D 8 の小さい段を持つテクスチャを描いて画素を読むゲスト (`guest/d3d8mip.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8placed"
 about = "Direct3D 8 の変換済みの頂点の、座標を作る段の座標を読むゲスト (`guest/d3d8placed.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8planes"
+about = "Direct3D 8 の切り取りの面の順の画素を読むゲスト (`guest/d3d8planes.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8process"
+about = "Direct3D 8 の ProcessVertices が書く頂点を、形・変換・光・霧を変えて読むゲスト (`guest/d3d8process.c`)。"
 golden = true
 
 [[guest]]
@@ -5543,6 +5848,11 @@ golden = true
 [[guest]]
 name = "loadd12set"
 about = "d3d12.dll を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadd12set.c`)。"
+golden = true
+
+[[guest]]
+name = "loadgl"
+about = "opengl32.dll を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadgl.c`)。"
 golden = true
 
 [[guest]]

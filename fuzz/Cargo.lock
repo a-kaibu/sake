@@ -198,6 +198,7 @@ dependencies = [
  "md-5",
  "sake-cpu",
  "sake-crt",
+ "sake-gl",
  "sake-guestmem",
  "sake-isa",
  "sake-meter",
@@ -234,6 +235,14 @@ dependencies = [
  "sake-host-fake",
  "sake-testkit",
  "sake-win16",
+]
+
+[[package]]
+name = "sake-gl"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "libm",
 ]
 
 [[package]]

@@ -1,82 +1,101 @@
 //! IDirect3DDevice7 の生成と、レンダーステート・ビューポート・変換・描画先の管理。
 
 use crate::win::cases::DdrawCase;
-use super::super::api::{DD_OK, DDERR_INVALIDPARAMS, drop_ref, lend, read_in, read_rect, read_words, retain, surface, write_out, write_words};
-use super::super::blit::Transfer;
-use super::super::life::{make, rendering};
-use super::super::surface::copy as copy_surface;
-use super::super::tables::{GUID_HAL, GUID_RGB, GUID_TNL, HAL_DEVICE_CAPS, RGB_CAPS, state_default};
-use super::super::{Device7 as Device7State, Kind, Rasterizer};
-use super::{DDERR_INVALIDSURFACETYPE, DDERR_NO3D, E_INVALIDARG, any_device7, any_device7_mut, d3d7_device, device7, device7_mut, mat_mul, measured7};
+use super::super::api::{DD_OK, DDERR_INVALIDPARAMS, read_in, read_rect, read_words, surface, write_out, write_words};
+use super::super::refs::{draw_version, drop_ref, lend, new_object, owned, retain};
+use super::super::transfer::load as load_surface;
+use super::super::tables::{GUID_HAL, GUID_MMX, GUID_NULL, GUID_REF, GUID_RGB, GUID_TNL, HAL_DEVICE_CAPS, RGB_CAPS, state_default};
+use super::super::{Device7 as Device7State, Kind, Rasterizer, Surface};
+use super::{DDERR_INVALIDSURFACETYPE, DDERR_NO3D, E_INVALIDARG, E_NOINTERFACE, any_device7, any_device7_mut, d3d7_owner, device7, device7_mut, mat_mul, measured7};
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::ddraw::Ddraw;
+use super::super::plane::Plane;
 use crate::win::api::unsupported;
 use crate::win::{Reply, state};
 
-/// 装置の GUID が指す描く仕組み。
+/// 装置の GUID が指す描く仕組みと、作れないときの答え。
 ///
 /// # 契約
-/// - 拒む: RGB Emulation・HAL・T&L HAL のどれでもない GUID なら `None`
-/// - 後: GUID の描く仕組み @test(sake::guests d3d7hal::the_default_host_matches_windows)
+/// - 拒む: 参照の装置と NULL の装置は E_NOINTERFACE、知らない GUID は E_INVALIDARG
+/// - 後: GUID の描く仕組み @test(sake::guests d3d7hal::the_default_host_matches_windows) @test(sake::guests ddshare::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: バイトはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&[u8]) -> Option<Rasterizer>)]
-fn rasterizer_of(guid: &[u8]) -> Option<Rasterizer> {
+#[flux_rs::spec(fn(&[u8]) -> Result<Rasterizer, u32>)]
+fn rasterizer_of(guid: &[u8]) -> Result<Rasterizer, u32> {
     match guid {
-        _ if guid == GUID_RGB => Some(Rasterizer::Rgb),
-        _ if guid == GUID_HAL => Some(Rasterizer::Hal),
-        _ if guid == GUID_TNL => Some(Rasterizer::Tnl),
-        _ => None,
+        _ if guid == GUID_RGB => Ok(Rasterizer::Rgb),
+        _ if guid == GUID_MMX => Ok(Rasterizer::Mmx),
+        _ if guid == GUID_HAL => Ok(Rasterizer::Hal),
+        _ if guid == GUID_TNL => Ok(Rasterizer::Tnl),
+        _ if guid == GUID_REF || guid == GUID_NULL => Err(E_NOINTERFACE),
+        _ => Err(E_INVALIDARG),
+    }
+}
+
+/// 描画先 `target` と描く仕組みで装置を作れない理由。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: DDSCAPS_3DDEVICE の無い面は DDERR_INVALIDSURFACETYPE、ビデオメモリに無い面の HAL・T&L HAL は DDERR_NO3D、作れれば `None` @test(sake::guests d3d7hal::the_default_host_matches_windows) @test(sake::guests ddshare::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 状態を見るだけ
+#[flux_rs::spec(fn(&Surface, Rasterizer) -> Option<u32>)]
+const fn unusable_target(target: &Surface, rasterizer: Rasterizer) -> Option<u32> {
+    let in_video = target.is(super::super::DDSCAPS_VIDEOMEMORY);
+    match (target.is(super::super::DDSCAPS_3DDEVICE), rasterizer, in_video) {
+        (false, _, _) => Some(DDERR_INVALIDSURFACETYPE),
+        (true, Rasterizer::Hal | Rasterizer::Tnl, false) => Some(DDERR_NO3D),
+        (true, Rasterizer::Hal | Rasterizer::Tnl, true) | (true, Rasterizer::Rgb | Rasterizer::Mmx, _) => None,
     }
 }
 
 /// # 契約
-/// - 拒む: IDirect3D7 のオブジェクトでない、読めない GUID、描画先が DirectDraw のオブジェクトでない、
-///   書けない出力先なら `End`。知らない GUID は E_INVALIDARG、
+/// - 拒む: IDirect3D7 のオブジェクトでない、読めない GUID、描画先が DirectDraw の面でない、
+///   書けない出力先なら `End`。IDirectDraw・2 から求めた IDirect3D7 と知らない GUID は E_INVALIDARG、参照の装置と NULL の装置は E_NOINTERFACE、
 ///   DDSCAPS_3DDEVICE の無い面は DDERR_INVALIDSURFACETYPE、ビデオメモリに無い面の HAL・T&L HAL は DDERR_NO3D で、
-///   後の二つは出力先に NULL を書く @test(sake::guests d3d7hal::the_default_host_matches_windows)
-/// - 後: 面を描画先に持ちレンダーステートを既定にした装置を参照の数 1 で作り、面と IDirect3D7 の参照を
-///   一つずつ増やして DirectDraw の子に数え、その番地を書いて DD_OK
+///   知らない GUID の他は出力先に NULL を書く @test(sake::guests d3d7hal::the_default_host_matches_windows) @test(sake::guests ddshare::the_default_host_matches_windows)
+/// - 後: 面を描画先に持ちレンダーステートを既定にした装置を参照の数 1 で作り、渡された版の面の参照を一つと、IDirect3D7 の持ち主の参照を
+///   [`Rasterizer::holds`] だけ増やし、その番地を書いて DD_OK
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 装置を作った後で書けずに止まる
-/// - 順序: 面と IDirect3D7 の参照を増やしてから装置を作り、子に数え、番地を書く
+/// - 順序: 面と IDirect3D7 の持ち主の参照を増やしてから装置を作り、番地を書く
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::ddraw) fn create_device(ctx: &mut Ctx<'_, '_, Ddraw>, (this, guid, surface, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
+pub(in crate::win::ddraw) fn create_device(ctx: &mut Ctx<'_, '_, Ddraw>, (this, guid, target, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3D7::CreateDevice";
-    let device = d3d7_device(ctx, API, this)?;
+    let maker = d3d7_owner(ctx, API, this)?;
+    if !draw_version(ctx.dll(), API, maker)?.held() {
+        write_out(ctx, API, out, &[0; 4])?;
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     let wanted = read_in(ctx, API, guid, 16)?;
-    let Some(rasterizer) = rasterizer_of(&wanted) else { return Ok(Reply::Return(E_INVALIDARG)) };
-    let (surface_d3d, in_video) = match ctx.dll().objects.get(&surface).map(|object| &object.kind) {
-        Some(Kind::Surface(target)) => (target.d3d, target.caps() & super::super::DDSCAPS_VIDEOMEMORY != 0),
-        Some(_) => return Err(unsupported(API, DdrawCase::NotDirectDrawSurface)),
-        None => return Err(unsupported(API, DdrawCase::NotDirectDrawObject)),
+    let rasterizer = match rasterizer_of(&wanted) {
+        Ok(rasterizer) => rasterizer,
+        Err(E_INVALIDARG) => return Ok(Reply::Return(E_INVALIDARG)),
+        Err(error) => {
+            write_out(ctx, API, out, &[0; 4])?;
+            return Ok(Reply::Return(error));
+        }
     };
-    let refused = match (surface_d3d, rasterizer, in_video) {
-        (false, _, _) => Some(DDERR_INVALIDSURFACETYPE),
-        (true, Rasterizer::Hal | Rasterizer::Tnl, false) => Some(DDERR_NO3D),
-        (true, Rasterizer::Hal | Rasterizer::Tnl, true) | (true, Rasterizer::Rgb, _) => None,
-    };
-    if let Some(error) = refused {
+    let drawn = surface(ctx.dll(), API, target)?;
+    let has_depth = drawn.zbuf().is_some();
+    let viewport = initial_viewport(&drawn.plane);
+    if let Some(error) = unusable_target(drawn, rasterizer) {
         write_out(ctx, API, out, &[0; 4])?;
         return Ok(Reply::Return(error));
     }
-    retain(ctx, API, surface)?;
+    retain(ctx, API, target)?;
+    let owner = owned(ctx, API, maker, rasterizer.holds())?;
     let mut states = core::array::from_fn(|index| state_default(rasterizer, index).unwrap_or(0));
     // 実機: 深度の面が貼り付いた描画先では ZENABLE (7) は 1 になる (d3d7zbuf.golden の rs7)
-    let has_zbuf = match ctx.dll().objects.get(&surface).map(|object| &object.kind) {
-        Some(Kind::Surface(target)) => target.zbuf.is_some(),
-        _ => false,
-    };
-    if has_zbuf && let Some(slot) = states.get_mut(7) {
+    if has_depth && let Some(slot) = states.get_mut(7) {
         *slot = 1;
     }
-    let viewport = initial_viewport(ctx, surface);
     let transforms = identity_transforms();
-    let kind = Kind::Device7(Box::new(Device7State { rasterizer, d3d: this, surface, vertex_buffer: None, states, in_scene: false, viewport, transforms, textures: Vec::new(), texstates: Vec::new(), material: [0; 17], lights: Vec::new(), recording: None, state_blocks: Vec::new(), clip_status: (0x01ff_f000, [0x4500_0000, 0, 0x4500_0000, 0]), clip_planes: Vec::new() }));
-    let addr = make(ctx, API, rendering(device, rasterizer), &super::super::vtables::IDIRECT3DDEVICE7, kind)?;
+    let kind = Kind::Device7(Box::new(Device7State { rasterizer, owner, d3d: this, surface: target, vertex_buffer: None, states, in_scene: false, viewport, transforms, textures: Vec::new(), texstates: Vec::new(), material: [0; 17], lights: Vec::new(), recording: None, state_blocks: Vec::new(), clip_status: (0x01ff_f000, [0x4500_0000, 0, 0x4500_0000, 0]), clip_planes: Vec::new() }));
+    let addr = new_object(ctx, &super::super::vtables::IDIRECT3DDEVICE7, kind)?;
     write_out(ctx, API, out, &addr.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }
@@ -133,7 +152,7 @@ pub(in crate::win::ddraw) fn get_render_state(ctx: &mut Ctx<'_, '_, Ddraw>, (thi
         return Ok(Reply::Return(E_INVALIDARG));
     }
     let mut value = dev.states.get(index).copied().ok_or(state("レンダーステートの番号"))?;
-    if index == 7 && surface(ctx.dll(), API, dev.surface)?.zbuf.is_none() {
+    if index == 7 && surface(ctx.dll(), API, dev.surface)?.zbuf().is_none() {
         value = 0;
     }
     write_out(ctx, API, out, &value.to_le_bytes())?;
@@ -211,7 +230,7 @@ pub(in crate::win::ddraw) fn get_render_target(ctx: &mut Ctx<'_, '_, Ddraw>, (th
 
 
 /// # 契約
-/// - 拒む: オブジェクトが無いか IDirect3DDevice7 でないか、値を測っていない T&L HAL か、書けない出力先なら `End`
+/// - 拒む: オブジェクトが無いか IDirect3DDevice7 でないか、値を測っていない MMX Emulation・T&L HAL か、書けない出力先なら `End`
 /// - 後: D3DDEVICEDESC7 の 236 バイトを書く。RGB Emulation は列挙の値と同じ (d3d7rt.golden)、HAL は
 ///   [`HAL_DEVICE_CAPS`] @test(sake::guests d3d7rt::the_default_host_matches_windows) @test(sake::guests d3d7hal::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -224,7 +243,7 @@ pub(in crate::win::ddraw) fn get_device_caps(ctx: &mut Ctx<'_, '_, Ddraw>, (this
     let bytes = match any_device7(ctx.dll(), API, this)?.rasterizer {
         Rasterizer::Rgb => RGB_CAPS,
         Rasterizer::Hal => HAL_DEVICE_CAPS.as_slice(),
-        Rasterizer::Tnl => return Err(unsupported(API, DdrawCase::HardwareDevice)),
+        Rasterizer::Mmx | Rasterizer::Tnl => return Err(unsupported(API, DdrawCase::HardwareDevice)),
     };
     write_out(ctx, API, caps, bytes)?;
     Ok(Reply::Return(DD_OK))
@@ -235,15 +254,12 @@ pub(in crate::win::ddraw) fn get_device_caps(ctx: &mut Ctx<'_, '_, Ddraw>, (this
 ///
 /// # 契約
 /// - 拒む: 失敗しない
-/// - 後: 面の幅と高さのビューポート (面が無ければ 0)
+/// - 後: 画素の幅と高さのビューポート
 ///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&Ctx<Ddraw>, u32) -> [u32; 6])]
-fn initial_viewport(ctx: &Ctx<'_, '_, Ddraw>, target: u32) -> [u32; 6] {
-    let Some(Kind::Surface(surface)) = ctx.dll().objects.get(&target).map(|object| &object.kind) else {
-        return [0, 0, 0, 0, 0, 0x3F80_0000];
-    };
-    [0, 0, surface.plane.width(), surface.plane.height(), 0, 0x3F80_0000]
+/// 篩型で絞らない: 平面は寸法を読むだけ
+#[flux_rs::spec(fn(&Plane) -> [u32; 6])]
+const fn initial_viewport(plane: &Plane) -> [u32; 6] {
+    [0, 0, plane.width(), plane.height(), 0, 0x3F80_0000]
 }
 
 /// 単位行列の並び (種類 1 から 6。0 は使わないが単位で埋める)。
@@ -401,26 +417,19 @@ const DDERR_SETRT_NULL: u32 = 0x8876_0082;
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::ddraw) fn set_render_target(ctx: &mut Ctx<'_, '_, Ddraw>, (this, surface, _flags): (u32, u32, u32)) -> Result<Reply, End> {
-    let at = ctx.at();
+pub(in crate::win::ddraw) fn set_render_target(ctx: &mut Ctx<'_, '_, Ddraw>, (this, target, _flags): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::SetRenderTarget";
     let _ = device7(ctx.dll(), API, this)?;
-    if surface == 0 {
+    if target == 0 {
         return Ok(Reply::Return(DDERR_SETRT_NULL));
     }
-    let surface_d3d = match ctx.dll().objects.get(&surface).map(|object| &object.kind) {
-        Some(Kind::Surface(state)) => state.d3d,
-        Some(_) => return Err(unsupported(API, DdrawCase::NotSurface)),
-        None => return Err(unsupported(API, DdrawCase::NotDirectDrawObject)),
-    };
-    if !surface_d3d {
+    if !surface(ctx.dll(), API, target)?.is(super::super::DDSCAPS_3DDEVICE) {
         return Ok(Reply::Return(DDERR_INVALIDSURFACETYPE));
     }
-    retain(ctx, API, surface)?;
+    retain(ctx, API, target)?;
     let old = device7_mut(ctx.dll_mut(), API, this)?.surface;
-    device7_mut(ctx.dll_mut(), API, this)?.surface = surface;
-    let _ = drop_ref(ctx, old)?;
-    let _ = at;
+    device7_mut(ctx.dll_mut(), API, this)?.surface = target;
+    drop_ref(ctx, old)?;
     Ok(Reply::Return(DD_OK))
 }
 /// # 契約
@@ -481,18 +490,18 @@ pub(in crate::win::ddraw) fn pre_load(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _obje
 pub(in crate::win::ddraw) fn load(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dst, point, src, rect, _flags): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::Load";
     let _ = device7(ctx.dll(), API, this)?;
-    let (dst_plane, dst_texture) = {
+    let (dst_plane, dst_format, dst_texture) = {
         let surface = surface(ctx.dll(), API, dst)?;
-        (surface.plane, surface.is_texture())
+        (surface.plane, surface.described, surface.is(super::super::DDSCAPS_TEXTURE))
     };
-    let (src_plane, src_texture) = {
+    let (src_plane, src_format, src_texture) = {
         let surface = surface(ctx.dll(), API, src)?;
-        (surface.plane, surface.is_texture())
+        (surface.plane, surface.described, surface.is(super::super::DDSCAPS_TEXTURE))
     };
     if !dst_texture || !src_texture || dst_plane.width() != src_plane.width() || dst_plane.height() != src_plane.height() {
         return Ok(Reply::Return(DDERR_INVALIDPARAMS));
     }
-    if dst_plane.format() != src_plane.format() {
+    if !dst_format.same(&src_format) || !dst_plane.format().is_flat() {
         return Err(unsupported(API, DdrawCase::LoadMixedTextureFormats));
     }
     let from = match read_rect(ctx, API, rect)? {
@@ -513,12 +522,12 @@ pub(in crate::win::ddraw) fn load(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dst, poin
     let (Some(right), Some(bottom)) = (x.checked_add(width), y.checked_add(height)) else {
         return Ok(Reply::Return(DDERR_INVALIDPARAMS));
     };
-    let to = super::super::blit::Rect { left: x, top: y, right, bottom };
+    let to = super::super::plane::Rect { left: x, top: y, right, bottom };
     if !dst_plane.contains(to) {
         return Ok(Reply::Return(DDERR_INVALIDPARAMS));
     }
-    let result = copy_surface(ctx, API, dst, src, Transfer { from, to, key: None })?;
-    Ok(Reply::Return(result))
+    load_surface(ctx, API, dst, src, from, to)?;
+    Ok(Reply::Return(DD_OK))
 }
 
 /// # 契約

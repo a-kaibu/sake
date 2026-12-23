@@ -238,7 +238,7 @@ impl Windows {
             None => Found::Nothing,
             Some((_, Allocation { origin: Origin::Virtual, .. })) => Found::Private,
             Some((_, Allocation { origin: Origin::View(_), .. })) => Found::View,
-            Some((_, Allocation { origin: Origin::Image | Origin::Stack | Origin::Heap | Origin::CreatedHeap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::ScriptTables | Origin::SoundBuffer, .. })) => Found::Other,
+            Some((_, Allocation { origin: Origin::Image | Origin::Stack | Origin::Heap | Origin::CreatedHeap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::ScriptTables | Origin::GlTexts | Origin::SoundBuffer, .. })) => Found::Other,
         };
         match unmap_answer(found) {
             Unmap::Remove => {}

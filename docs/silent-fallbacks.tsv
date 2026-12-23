@@ -64,7 +64,6 @@ crates/sake/src/win/ddraw/d3d/strided.rs	2
 crates/sake/src/win/ddraw/d3d/vb.rs	2
 crates/sake/src/win/ddraw/d3d/xyz.rs	5
 crates/sake/src/win/ddraw/raster.rs	7
-crates/sake/src/win/ddraw/surface.rs	1
 crates/sake/src/win/dsound/buffer.rs	1
 crates/sake/src/win/dsound/gain.rs	2
 crates/sake/src/win/dsound/mod.rs	2

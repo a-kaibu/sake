@@ -99,6 +99,8 @@ pub enum Dll {
     Ole32,
     /// OLE の画像。
     Oleaut32,
+    /// OpenGL 1.1 のソフトウェアの実装と描画の文脈 (wgl)。
+    Opengl32,
     /// DirectShow のフィルタグラフ。
     Quartz,
     /// sake の C のランタイム (sake-crt) が呼ぶ sake 自身の口。
@@ -190,6 +192,7 @@ impl Dll {
         Dll::Msvfw32,
         Dll::Ole32,
         Dll::Oleaut32,
+        Dll::Opengl32,
         Dll::Psapi,
         Dll::Quartz,
         Dll::Rpcrt4,
@@ -249,6 +252,7 @@ impl Dll {
             Dll::Msvfw32 => "msvfw32",
             Dll::Ole32 => "ole32",
             Dll::Oleaut32 => "oleaut32",
+            Dll::Opengl32 => "opengl32",
             Dll::Psapi => "psapi",
             Dll::Quartz => "quartz",
             Dll::Sake => "sake",
@@ -317,6 +321,7 @@ impl Dll {
             Dll::Msvfw32 => &super::msvfw32::TABLES,
             Dll::Ole32 => &super::ole32::TABLES,
             Dll::Oleaut32 => &super::oleaut32::TABLES,
+            Dll::Opengl32 => &super::opengl32::TABLES,
             Dll::Psapi => &super::psapi::TABLES,
             Dll::Quartz => &super::quartz::TABLES,
             Dll::Sake => &super::crt::TABLES,
@@ -442,22 +447,22 @@ pub(crate) struct At {
 /// 互換層の側 (kernelbase.dll の PeekMessageA の遅い道など) なら書ける。他の DLL の行は関わらない。呼ぶと Windows が DLL を
 /// 読み込む関数の行は、終わりに `loads <動作>` を書く ([`crate::win::companions::Deed`]。docs/measured/psapi.md)。
 macro_rules! api {
-    ($dll:ident, $name:literal, $handler:ident, loads $deed:ident) => {
+    ($dll:ident, $name:literal, $handler:expr, loads $deed:ident) => {
         $crate::win::api::api!(@row $dll, $name, $handler, $crate::win::api::first_use!($dll), $crate::win::companions::Deeds::of($crate::win::companions::Deed::$deed))
     };
-    (User32, $name:literal, $handler:ident, $first:expr, loads $deed:ident) => {
+    (User32, $name:literal, $handler:expr, $first:expr, loads $deed:ident) => {
         $crate::win::api::api!(@row User32, $name, $handler, $first, $crate::win::companions::Deeds::of($crate::win::companions::Deed::$deed))
     };
-    (User32, $name:literal, $handler:ident, $first:expr) => {
+    (User32, $name:literal, $handler:expr, $first:expr) => {
         $crate::win::api::api!(@row User32, $name, $handler, $first, $crate::win::companions::Deeds::NONE)
     };
-    (Sake, $name:literal, $handler:ident, $first:expr) => {
+    (Sake, $name:literal, $handler:expr, $first:expr) => {
         $crate::win::api::api!(@row Sake, $name, $handler, $first, $crate::win::companions::Deeds::NONE)
     };
-    ($dll:ident, $name:literal, $handler:ident) => {
+    ($dll:ident, $name:literal, $handler:expr) => {
         $crate::win::api::api!(@row $dll, $name, $handler, $crate::win::api::first_use!($dll), $crate::win::companions::Deeds::NONE)
     };
-    (@row $dll:ident, $name:literal, $handler:ident, $first:expr, $deeds:expr) => {
+    (@row $dll:ident, $name:literal, $handler:expr, $first:expr, $deeds:expr) => {
         Api {
             module: $crate::win::api::Dll::$dll,
             name: $name,

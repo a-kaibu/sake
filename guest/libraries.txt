@@ -40,3 +40,4 @@ dnsapi
 imagehlp
 msdmo
 uxtheme
+opengl32
