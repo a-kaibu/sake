@@ -310,6 +310,31 @@ static void unordered(void) {
     }
 }
 
+/* 仲間に順番の無い見え方の旗の無い形の 2D のテクスチャの、形 0 から 99 までの、順番の無い見え方と並べる見え方を作れるかの並び。 */
+static void recast(void) {
+    static const DWORD FORMATS[] = {0x1C, 0x1D, 0x57, 0x58, 0x59, 0x5B, 0x5C};
+    DWORD i, role, format;
+    for (i = 0; i < sizeof FORMATS / sizeof FORMATS[0]; i++) {
+        DWORD desc[11] = {8, 8, 1, 1, 0, 1, 0, 0, BIND_UAV | BIND_SRV, 0, 0};
+        void *made = NULL;
+        desc[4] = FORMATS[i];
+        put_value("recast", FORMATS[i]);
+        put_value("made", SLOT(MAKE_DATA, device, DEVICE3_CREATE_TEXTURE_2D)(device, desc, NULL, &made));
+        for (role = 0; made != NULL && role < 2; role++) {
+            put(" ");
+            for (format = 0; format < 100; format++) {
+                DWORD view[5] = {0, 4, 0, 1, 0};
+                void *seen = NULL;
+                view[0] = format;
+                put(SLOT(MAKE_VIEW, device, role == 0 ? DEVICE3_CREATE_UNORDERED_ACCESS_VIEW : DEVICE3_CREATE_SHADER_RESOURCE_VIEW)(device, made, view, &seen) == 0 ? "1" : "0");
+                drop(seen);
+            }
+        }
+        done();
+        drop(made);
+    }
+}
+
 void entry(void) {
     DWORD i, role;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -338,6 +363,7 @@ void entry(void) {
     targets();
     formats();
     unordered();
+    recast();
     put("\r\nd3d11lines: end\r\n");
     ExitProcess(42);
 }
