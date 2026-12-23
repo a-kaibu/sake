@@ -85,7 +85,12 @@ pub(super) fn get_display_mode_list(ctx: &mut Ctx<'_, '_, Dxgi>, (this, format, 
         (total, S_OK)
     } else {
         let room: u32 = abi::read_value(ctx.process(), ctx.env(), Va::new(count)).or_unsupported(API, DxgiCase::BadPointer)?;
-        let bytes: Vec<u8> = modes.iter().take(crate::guest::host_len(room)).flatten().flat_map(|word| word.to_le_bytes()).collect();
+        let mut bytes = Vec::new();
+        for mode in modes.iter().take(crate::guest::host_len(room)) {
+            for word in mode {
+                bytes.extend(word.to_le_bytes());
+            }
+        }
         put(ctx, API, out, &bytes)?;
         if room < total { (room, MORE_DATA) } else { (total, S_OK) }
     };

@@ -37,7 +37,8 @@ fn place() -> impl Strategy<Value = [i32; 2]> {
 
 /// 三角形 `piece` が画素 (`x`, `y`) を覆うか。
 fn covers(piece: &Piece, x: i64, y: i64) -> bool {
-    piece.rows(12).contains(&y) && piece.span(y, 16).contains(&x)
+    let outline = piece.outline();
+    outline.rows(12).contains(&y) && outline.span(y, 16).contains(&x)
 }
 
 proptest! {

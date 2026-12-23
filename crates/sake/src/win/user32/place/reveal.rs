@@ -11,6 +11,7 @@ use super::super::input::WM_WINDOWPOSCHANGED;
 use super::super::input::api::OTHER_APP_WINDOW;
 use super::super::seq::{self, Check, Done, Effect, Param, SWP_NOCLIENTMOVE, SWP_NOCLIENTSIZE, Step};
 use super::super::{Hwnd, Rect, User};
+use super::hidden::changes;
 use super::moving::move_window_case;
 use super::{SWP_NOACTIVATE, SWP_NOCOPYBITS, SWP_SHOWWINDOW, WM_ERASEBKGND, WM_NCCALCSIZE, WM_NCPAINT, changing, sending, spanned};
 use crate::end::End;
@@ -43,8 +44,7 @@ pub(in crate::win::user32) enum Reveal {
 /// 篩型で絞らない: 長方形はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(bool, Rect, Rect) -> Result<Reveal, User32Case>)]
 pub(in crate::win::user32) const fn reveal_shape(visible: bool, from: Rect, to: Rect) -> Result<Reveal, User32Case> {
-    let moved = from.left != to.left || from.top != to.top;
-    let sized = from.right.wrapping_sub(from.left) != to.right.wrapping_sub(to.left) || from.bottom.wrapping_sub(from.top) != to.bottom.wrapping_sub(to.top);
+    let (moved, sized) = changes(from, to);
     match (visible, moved, sized) {
         (true, false, false) => Ok(Reveal::Same),
         (false, true, true) => Ok(Reveal::Shown),

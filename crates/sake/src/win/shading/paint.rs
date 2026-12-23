@@ -34,6 +34,7 @@ impl Surface {
     /// - 変える: bytes
     ///
     /// 篩型で絞らない: 位置はどの値でも (外は空)
+    #[flux_rs::spec(fn(&Self, &mut [u8], usize, Range<usize>, usize) -> &mut [u8])]
     fn line<'a>(&self, bytes: &'a mut [u8], y: usize, columns: Range<usize>, size: usize) -> &'a mut [u8] {
         let start = y.checked_mul(self.row).and_then(|y| self.offset.checked_add(y));
         let place = start.and_then(|start| Some(start.checked_add(columns.start.checked_mul(size)?)?..start.checked_add(columns.end.checked_mul(size)?)?));
@@ -58,6 +59,7 @@ impl Fill {
     /// # 契約
     /// - 後: 覆いが 1 のビットは画素、他は元のまま @test(fills_keep_the_masked_bits)
     /// - 変える: bytes
+    #[flux_rs::spec(fn(&Self, &mut [u8]))]
     fn paint(&self, bytes: &mut [u8]) {
         let whole = self.mask.iter().all(|bits| *bits == u8::MAX);
         for surface in &self.surfaces {
@@ -94,6 +96,7 @@ impl Pixels {
     ///
     /// # 契約
     /// - 後: 並びの一画素の大きさ
+    #[flux_rs::spec(fn(Self) -> usize)]
     const fn size(self) -> usize {
         match self {
             Pixels::Rgba | Pixels::Bgra | Pixels::Single => 4,
@@ -147,6 +150,7 @@ impl Program {
     ///
     /// # 契約
     /// - 後: 組の無い口は 0 を読む @test(a_drawn_square_samples_an_unpainted_target)
+    #[flux_rs::spec(fn(Rc<Code>, Vec<(u32, Vec<[u32; _]>)>) -> Self)]
     pub(in crate::win) fn new(code: Rc<Code>, constants: Vec<(u32, Vec<[u32; PARTS]>)>) -> Self {
         Program { code, constants: placed(constants) }
     }
@@ -156,6 +160,7 @@ impl Program {
 ///
 /// # 契約
 /// - 後: 組の無い番号は既定の値 @test(a_drawn_square_samples_an_unpainted_target)
+#[flux_rs::spec(fn<T>(Vec<(u32, T)>) -> Vec<T>)]
 fn placed<T: Default>(pairs: Vec<(u32, T)>) -> Vec<T> {
     let mut made = Vec::new();
     for (slot, value) in pairs {
@@ -219,6 +224,7 @@ impl Action {
     ///
     /// # 契約
     /// - 後: 標本する資源の深さの一番大きいもの @test(a_drawn_square_samples_an_unpainted_target)
+    #[flux_rs::spec(fn(&Self) -> usize)]
     pub(super) fn depth(&self) -> usize {
         match self {
             Action::Fill(..) => 0,
@@ -231,6 +237,7 @@ impl Action {
     /// # 契約
     /// - 後: 命令の画素だけが変わる @test(fills_keep_the_masked_bits) @test(a_drawn_square_samples_an_unpainted_target)
     /// - 変える: painter, planes
+    #[flux_rs::spec(fn(&Self, &mut Painter, &mut [Vec<u8>]))]
     pub(super) fn paint(&self, painter: &mut Painter, planes: &mut [Vec<u8>]) {
         match self {
             Action::Fill(at, fill) => {
@@ -265,6 +272,7 @@ impl Vertices {
     /// - 後: 外の番号は、数でない位置 (何も塗らない) @test(a_drawn_square_samples_an_unpainted_target)
     ///
     /// 篩型で絞らない: 番号はどの値でも (外は塗らない)
+    #[flux_rs::spec(fn(&Self, u32) -> Corner)]
     fn corner(&self, index: u32) -> Corner<'_> {
         let at = host_len(index);
         let start = at.saturating_mul(self.width);
@@ -284,6 +292,7 @@ impl Sampling for Nothing {
     ///
     /// # 契約
     /// - 後: 0
+    #[flux_rs::spec(fn(&Self, usize, usize, &Register, Level) -> Register)]
     fn sample(&self, _view: usize, _sampler: usize, _at: &Register, _level: Level<'_>) -> Register {
         [NONE; PARTS]
     }
@@ -303,6 +312,7 @@ impl Sampling for Sheets<'_> {
     ///
     /// # 契約
     /// - 後: 結び付けていない口は 0 @test(a_drawn_square_samples_an_unpainted_target)
+    #[flux_rs::spec(fn(&Self, usize, usize, &Register, Level) -> Register)]
     fn sample(&self, view: usize, sampler: usize, at: &Register, level: Level<'_>) -> Register {
         let (Some(Some((texture, bytes))), Some(Some(sampler))) = (self.textures.get(view), self.samplers.get(sampler)) else { return [NONE; PARTS] };
         texture.sample(bytes, sampler, at, level)
@@ -313,18 +323,14 @@ impl Sampling for Sheets<'_> {
 ///
 /// # 契約
 /// - 後: 無い要素は 0・0・0・1、頂点のバイトの外は 0 @test(vertex_fields_fill_the_missing_parts)
-fn field(bytes: &[u8], field: Field) -> [u32; PARTS] {
+#[flux_rs::spec(fn(&[u8], Field) -> [u32; _])]
+pub(super) fn field(bytes: &[u8], field: Field) -> [u32; PARTS] {
     let mut made = [0, 0, 0, 1.0f32.to_bits()];
-    match field {
-        Field::Singles(count) => {
-            for (made, word) in made.iter_mut().zip(bytes.as_chunks::<4>().0.iter().chain(core::iter::repeat(&[0; 4]))).take(count) {
-                *made = u32::from_le_bytes(*word);
-            }
-        }
-        Field::Bytes => {
-            for (made, byte) in made.iter_mut().zip(bytes.iter().chain(core::iter::repeat(&0))) {
-                *made = (f32::from(*byte) / 255.0).to_bits();
-            }
+    for (at, made) in made.iter_mut().enumerate() {
+        match field {
+            Field::Singles(count) if at >= count => {}
+            Field::Singles(_) => *made = u32::from_le_bytes(bytes.as_chunks::<4>().0.get(at).copied().unwrap_or([0; 4])),
+            Field::Bytes => *made = (f32::from(bytes.get(at).copied().unwrap_or(0)) / 255.0).to_bits(),
         }
     }
     made
@@ -335,6 +341,7 @@ impl Draw {
     ///
     /// # 契約
     /// - 後: 番号の使う頂点ごとの位置と、画素シェーダーの読む値 @test(a_drawn_square_samples_an_unpainted_target)
+    #[flux_rs::spec(fn(&Self) -> Vertices)]
     fn vertices(&self) -> Vertices {
         let reads = &self.pixel.code.reads;
         let count = self.indices.iter().max().map_or(0, |most| host_len(*most).saturating_add(1));
@@ -372,6 +379,7 @@ impl Draw {
     ///
     /// # 契約
     /// - 後: 番号の三つずつを切り分けた三角形を、元の順に `act` へ渡す @test(a_drawn_square_samples_an_unpainted_target)
+    #[flux_rs::spec(fn<F>(&Self, F))]
     fn each<F: FnMut(&Face)>(&self, mut act: F) {
         let vertices = self.vertices();
         for [a, b, c] in self.indices.as_chunks::<3>().0 {
@@ -385,6 +393,7 @@ impl Draw {
     ///
     /// # 契約
     /// - 後: 真なら、前の色は答えに現れない @test(a_drawn_square_samples_an_unpainted_target)
+    #[flux_rs::spec(fn(&Self) -> bool)]
     pub(in crate::win) fn covers(&self) -> bool {
         /// 確かめる三角形の番号の数の限り。
         const FEW: usize = 6;
@@ -412,6 +421,7 @@ impl Draw {
     /// # 契約
     /// - 後: 覆った画素だけを、三角形の順に、深さの試しと画素シェーダーと混ぜを通して塗る @test(a_drawn_square_samples_an_unpainted_target) @test(sake::guests d3d11draw::the_default_host_matches_windows)
     /// - 変える: painter, color, deep
+    #[flux_rs::spec(fn(&Self, &mut Painter, &mut [u8], &mut [u8]))]
     fn paint(&self, painter: &mut Painter, color: &mut [u8], deep: &mut [u8]) {
         let sheets = Sheets {
             textures: placed(self.textures.iter().map(|(slot, texture)| (*slot, Some((texture, painter.bytes(&texture.memory))))).collect()),
@@ -432,9 +442,13 @@ impl Draw {
                     let edge = |at: i64| u16::try_from(at).unwrap_or(0);
                     edge(span.start).max(across.start)..edge(span.end)
                 });
-                let starts = spans.iter().filter(|span| !span.is_empty()).map(|span| span.start).min();
-                let (Some(start), Some(end)) = (starts, spans.iter().filter(|span| !span.is_empty()).map(|span| span.end).max()) else { continue };
-                for left in (start & !7..end).step_by(ACROSS) {
+                let mut reach = u16::MAX..0;
+                for span in &spans {
+                    if !span.is_empty() {
+                        reach = reach.start.min(span.start)..reach.end.max(span.end);
+                    }
+                }
+                for left in (reach.start & !7..reach.end).step_by(ACROSS) {
                     self.block((face, front), [left, top], &spans, (&mut machine, &sheets), (color, deep));
                 }
             }
@@ -448,6 +462,7 @@ impl Draw {
     /// - 変える: machine, color, deep
     ///
     /// 篩型で絞らない: 位置はどの値でも (面の外は塗らない)
+    #[flux_rs::spec(fn(&Self, (&Face, bool), [u16; _], &[Range<u16>; _], (&mut Machine, &Sheets), (&mut [u8], &mut [u8])))]
     fn block(&self, (face, front): (&Face, bool), corner: [u16; 2], spans: &[Range<u16>; 2], (machine, sheets): (&mut Machine<'_>, &Sheets<'_>), (color, deep): (&mut [u8], &mut [u8])) {
         let places = Block(corner);
         let mut wanted = [false; LANES];
@@ -456,21 +471,21 @@ impl Draw {
         }
         let code = &self.pixel.code;
         let [near, far] = self.view.depths;
-        let depth = |[x, y]: [u16; 2]| face.depth.at(x, y).max(near.min(far)).min(far.max(near));
+        let held = |depth: f32| depth.max(near.min(far)).min(far.max(near));
         // 画素シェーダーが捨てもせず深さも書かないなら、試しは先にする。
         let early = !code.discards && !code.depth;
-        let mut test = |wanted: &mut [bool; LANES], depths: &dyn Fn(usize, [u16; 2]) -> f32| {
+        let mut test = |wanted: &mut [bool; LANES], depths: [f32; LANES]| {
             let Some((surface, test)) = &self.deep else { return };
-            for ((lane, wanted), [x, y]) in wanted.iter_mut().enumerate().zip(places.each()) {
+            for ((depth, wanted), [x, y]) in depths.into_iter().zip(wanted).zip(places.each()) {
                 if *wanted {
                     let column = usize::from(x);
                     let line = surface.line(deep, usize::from(y), column..column.saturating_add(1), size_of::<Deep>());
-                    *wanted = line.first_chunk_mut().is_some_and(|pixel| test.draw(depths(lane, [x, y]), front, pixel));
+                    *wanted = line.first_chunk_mut().is_some_and(|pixel| test.draw(held(depth), front, pixel));
                 }
             }
         };
         if early {
-            test(&mut wanted, &|_, place| depth(place));
+            test(&mut wanted, places.each().map(|[x, y]| face.depth.at(x, y)));
         }
         if wanted == [false; LANES] {
             return;
@@ -500,10 +515,7 @@ impl Draw {
             *wanted &= kept != 0;
         }
         if !early {
-            let written = code.depth.then_some(machine.depth);
-            test(&mut wanted, &|lane, place| {
-                written.and_then(|written| written.get(lane).copied()).map_or_else(|| depth(place), |word| f32::from_bits(word).max(near.min(far)).min(far.max(near)))
-            });
+            test(&mut wanted, if code.depth { machine.depth.map(f32::from_bits) } else { places.each().map(|[x, y]| face.depth.at(x, y)) });
         }
         let Some([red, green, blue, alpha]) = machine.outputs.first() else { return };
         let (surface, pixels) = &self.color;
@@ -530,6 +542,7 @@ impl Block {
     ///
     /// # 契約
     /// - 後: 上の行の左から [`ACROSS`] 個、下の行の左から [`ACROSS`] 個 @test(a_drawn_square_samples_an_unpainted_target)
+    #[flux_rs::spec(fn(Self) -> [[u16; _]; _])]
     fn each(self) -> [[u16; 2]; LANES] {
         let Block([left, top]) = self;
         let mut made = [[left, top]; LANES];

@@ -40,7 +40,7 @@ fn japanese(id: u32) -> Vec<u16> {
 }
 
 fn hex(bytes: &[u8]) -> String {
-    bytes.iter().fold(Vec::new(), |mut text, byte| {
+    bytes.iter().fold(String::new(), |mut text, byte| {
         text.push_str(&format!("{byte:02x}"));
         text
     })

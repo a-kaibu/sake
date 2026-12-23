@@ -25,7 +25,7 @@ pub(super) fn add(registry: &mut Registry, machine: KeyId) {
     let [_, first, third, second] = leaf(0);
     let vendor = [first, second, third].iter().flat_map(|word| word.to_le_bytes()).map(u16::from).collect();
     if let Some(node) = registry.node_mut(at) {
-        let name = NAME.iter().take_while(|byte| **byte != 0).map(|byte| u16::from(*byte)).collect();
+        let name = NAME.iter().map_while(|byte| (*byte != 0).then(|| u16::from(*byte))).collect();
         for (label, text) in [("VendorIdentifier", vendor), ("ProcessorNameString", name)] {
             node.values.push(Value { name: units(label), data: Data::Text(TextKind::Plain, text) });
         }

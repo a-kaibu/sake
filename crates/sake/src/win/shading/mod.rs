@@ -10,3 +10,6 @@ pub(in crate::win) mod paint;
 pub(in crate::win) mod program;
 mod run;
 pub(in crate::win) mod texture;
+
+#[cfg(test)]
+mod tests;

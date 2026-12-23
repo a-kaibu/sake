@@ -17,6 +17,7 @@ const HIGH: f32 = 2_147_483_648.0;
 /// - 後: NaN は 0、他は 0 から 1 の中の最も近い値 @test(whole_numbers_are_exact)
 ///
 /// 篩型で絞らない: 値はどの値でも
+#[flux_rs::spec(fn(f32) -> f32)]
 pub(super) const fn unit(value: f32) -> f32 {
     if value > 0.0 { value.min(1.0) } else { 0.0 }
 }
@@ -27,6 +28,7 @@ pub(super) const fn unit(value: f32) -> f32 {
 /// - 後: NaN は 0、収まらない値は端 @test(whole_numbers_are_exact)
 ///
 /// 篩型で絞らない: 値はどの値でも
+#[flux_rs::spec(fn(f32) -> i32)]
 pub(super) fn int(value: f32) -> i32 {
     if value.is_nan() {
         0
@@ -43,6 +45,7 @@ pub(super) fn int(value: f32) -> i32 {
 /// - 後: NaN と負の値は 0、収まらない値は最大の整数 @test(whole_numbers_are_exact)
 ///
 /// 篩型で絞らない: 値はどの値でも
+#[flux_rs::spec(fn(f32) -> u32)]
 pub(super) fn uint(value: f32) -> u32 {
     if value.is_nan() || value <= 0.0 {
         0
@@ -61,6 +64,7 @@ pub(super) fn uint(value: f32) -> u32 {
 /// - 後: 最も近い値 @test(whole_numbers_are_exact)
 ///
 /// 篩型で絞らない: 値はどの値でも
+#[flux_rs::spec(fn(i32) -> f32)]
 pub(super) fn from_int(value: i32) -> f32 {
     nearest_f32(i64::from(value))
 }
@@ -71,6 +75,7 @@ pub(super) fn from_int(value: i32) -> f32 {
 /// - 後: 最も近い値 @test(whole_numbers_are_exact)
 ///
 /// 篩型で絞らない: 値はどの値でも
+#[flux_rs::spec(fn(u32) -> f32)]
 pub(super) fn from_uint(value: u32) -> f32 {
     nearest_f32(i64::from(value))
 }
@@ -81,6 +86,7 @@ pub(super) fn from_uint(value: u32) -> f32 {
 /// - 後: 正規の数より小さい値は、符号を保った 0 @test(small_values_are_zero)
 ///
 /// 篩型で絞らない: 語はどの値でも
+#[flux_rs::spec(fn(u32) -> f32)]
 pub(super) const fn real(word: u32) -> f32 {
     f32::from_bits(if word & 0x7F80_0000 == 0 { word & 0x8000_0000 } else { word })
 }
@@ -91,6 +97,7 @@ pub(super) const fn real(word: u32) -> f32 {
 /// - 後: 正規の数より小さい値は、符号を保った 0 @test(small_values_are_zero)
 ///
 /// 篩型で絞らない: 値はどの値でも
+#[flux_rs::spec(fn(f32) -> u32)]
 pub(super) const fn flushed(value: f32) -> u32 {
     real(value.to_bits()).to_bits()
 }
@@ -103,6 +110,7 @@ pub(super) const fn flushed(value: f32) -> u32 {
 /// - 後: 大きすぎれば無限、小さすぎれば 0、NaN は NaN @test(powers_and_logarithms_meet)
 ///
 /// 篩型で絞らない: 値はどの値でも
+#[flux_rs::spec(fn(f32) -> f32)]
 pub(super) fn exp2(value: f32) -> f32 {
     if value.is_nan() {
         return value;
@@ -133,6 +141,7 @@ pub(super) fn exp2(value: f32) -> f32 {
 /// - 後: 1/256 の段。0 は最も小さい段 @test(levels_follow_the_length)
 ///
 /// 篩型で絞らない: 値はどの値でも
+#[flux_rs::spec(fn(f32) -> f32)]
 pub(super) fn level(square: f32) -> f32 {
     if square < f32::MIN_POSITIVE {
         return f32::MIN;
@@ -154,6 +163,7 @@ pub(super) fn level(square: f32) -> f32 {
 /// - 後: 最も近い単精度の値。0 は負の無限、負の値は NaN @test(powers_and_logarithms_meet)
 ///
 /// 篩型で絞らない: 値はどの値でも
+#[flux_rs::spec(fn(f32) -> f32)]
 pub(super) fn log2(value: f32) -> f32 {
     if value == 0.0 {
         return f32::NEG_INFINITY;

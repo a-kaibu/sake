@@ -63,6 +63,7 @@ impl Point {
     /// - 後: 手前・奥・左・右・上・下の順の隔たりを持つ @test(cut_faces_cover_the_same_pixels)
     ///
     /// 篩型で絞らない: 値はどの値でも
+    #[flux_rs::spec(fn(&Corner) -> Self)]
     fn of(corner: &Corner<'_>) -> Self {
         let position @ [x, y, z, w] = corner.position;
         Point { position, depths: [z, w - z, w + x, w - x, w - y, w + y], values: corner.values.to_vec() }
@@ -75,6 +76,7 @@ impl Point {
     /// - 後: 座標・隔たり・値を同じ割合で補間した点 @test(cut_faces_cover_the_same_pixels)
     ///
     /// 篩型で絞らない: 番号はどの値でも (外は 0 の隔たり)
+    #[flux_rs::spec(fn(&Self, &Self, usize) -> Self)]
     fn cut(&self, outer: &Self, side: usize) -> Self {
         let depth = |point: &Self| point.depths.get(side).copied().unwrap_or(0.0);
         let inside = depth(self);
@@ -100,6 +102,7 @@ impl Point {
 /// - 後: 内の頂点と、端を横切る辺の端の上の点を、元の順に並べた多角形 @test(cut_faces_cover_the_same_pixels)
 ///
 /// 篩型で絞らない: 番号はどの値でも (外は全て内)
+#[flux_rs::spec(fn(&[Point], usize) -> Vec<Point>)]
 fn within(points: &[Point], side: usize) -> Vec<Point> {
     let inside = |point: &Point| point.depths.get(side).is_none_or(|depth| *depth >= 0.0);
     let mut kept = Vec::new();
@@ -134,6 +137,7 @@ impl Spot {
     /// - 後: 冒頭の規則の位置と値 @test(sake::guests d3d11draw::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも
+    #[flux_rs::spec(fn(&Point, &Viewport) -> Self)]
     fn of(point: &Point, view: &Viewport) -> Self {
         let [x, y, z, w] = point.position;
         let ([left, top], [width, height], [near, far]) = (view.corner, view.size, view.depths);
@@ -152,6 +156,7 @@ impl Spot {
     ///
     /// # 契約
     /// - 後: 半画素ずらした整数の位置 @test(cut_faces_cover_the_same_pixels)
+    #[flux_rs::spec(fn(&Self) -> [i64; _])]
     fn at(&self) -> [i64; 2] {
         self.grid.map(|at| i64::from(trunc_i32(at)).saturating_sub(GRID / 2))
     }
@@ -180,6 +185,7 @@ impl Face {
     /// - 後: 覆う画素と平面 @test(cut_faces_cover_the_same_pixels) @test(sake::guests d3d11draw::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも
+    #[flux_rs::spec(fn([&Spot; _], Cull) -> Option<Self>)]
     fn new([a, b, c]: [&Spot; 3], cull: Cull) -> Option<Self> {
         let area = edge(a.at(), b.at(), c.at());
         let clockwise = area > 0;
@@ -188,13 +194,13 @@ impl Face {
         }
         let spots = if clockwise { [a, b, c] } else { [a, c, b] };
         let (places, twice) = (spots.map(|spot| spot.grid.map(|at| at / 256.0)), nearest_f32(area.saturating_abs()) / 65536.0);
-        let plane = |pick: &dyn Fn(&Spot) -> f32| Plane::new(places, twice, spots.map(pick));
+        let plane = |values: [f32; 3]| Plane::new(places, twice, values);
         let flat = spots.iter().all(|spot| spot.inverse == 1.0);
         Some(Face {
             outline: Outline(spots.map(Spot::at)),
-            inverse: (!flat).then(|| plane(&|spot| spot.inverse)),
-            depth: plane(&|spot| spot.depth),
-            values: (0..a.values.len()).map(|at| plane(&|spot: &Spot| spot.values.get(at).copied().unwrap_or(0.0))).collect(),
+            inverse: (!flat).then(|| plane(spots.map(|spot| spot.inverse))),
+            depth: plane(spots.map(|spot| spot.depth)),
+            values: (0..a.values.len()).map(|at| plane(spots.map(|spot| spot.values.get(at).copied().unwrap_or(0.0)))).collect(),
             clockwise,
         })
     }
@@ -206,6 +212,7 @@ impl Face {
 /// - 後: 左か、同じ左で下なら `true` @test(cut_faces_cover_the_same_pixels) @test(sake::guests d3d11draw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はどの値でも (比べるだけ)
+#[flux_rs::spec(fn([f32; _], [f32; _]) -> bool)]
 fn leads([x, y]: [f32; 2], [left, bottom]: [f32; 2]) -> bool {
     x < left || (x == left && y > bottom)
 }
@@ -216,6 +223,7 @@ fn leads([x, y]: [f32; 2], [left, bottom]: [f32; 2]) -> bool {
 /// - 後: 冒頭の規則の三角形。全ての頂点が同じ端の外か、位置が数でなければ無い @test(cut_faces_cover_the_same_pixels) @test(sake::guests d3d11draw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどの値でも
+#[flux_rs::spec(fn(&[Corner; _], &Viewport, Cull, bool) -> Vec<Face>)]
 pub(super) fn faces(corners: &[Corner<'_>; 3], view: &Viewport, cull: Cull, clips: bool) -> Vec<Face> {
     let first = if clips { 0 } else { 2 };
     let mut points: Vec<Point> = corners.iter().map(Point::of).collect();
@@ -233,7 +241,7 @@ pub(super) fn faces(corners: &[Corner<'_>; 3], view: &Viewport, cull: Cull, clip
             _ => points = within(&points, side),
         }
     }
-    let spots: Vec<Spot> = points.iter().filter(|point| point.position.last().is_some_and(|w| *w > 0.0)).map(|point| Spot::of(point, view)).collect();
+    let spots: Vec<Spot> = points.iter().filter_map(|point| point.position.last().is_some_and(|w| *w > 0.0).then(|| Spot::of(point, view))).collect();
     let Some((base, rest)) = spots.split_first() else { return Vec::new() };
     rest.windows(2).filter_map(|pair| if let [here, next] = pair { Face::new([base, here, next], cull) } else { None }).collect()
 }

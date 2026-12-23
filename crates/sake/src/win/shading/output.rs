@@ -43,6 +43,7 @@ impl Compare {
     /// - 後: D3D11_COMPARISON_FUNC の番号の比べ方 @kani(shading_compares)
     ///
     /// 篩型で絞らない: 番号はどの値でも (他は拒む)
+    #[flux_rs::spec(fn(u32) -> Option<Self>)]
     pub(in crate::win) const fn of(word: u32) -> Option<Self> {
         Some(match word {
             1 => Compare::Never,
@@ -61,6 +62,7 @@ impl Compare {
     ///
     /// # 契約
     /// - 後: 比べ方の真偽。NaN は「常に真」と「等しくない」だけが真 @kani(shading_compares)
+    #[flux_rs::spec(fn<T>(Self, T, T) -> bool)]
     pub(super) fn holds<T: PartialOrd>(self, new: T, old: T) -> bool {
         match self {
             Compare::Never => false,
@@ -105,6 +107,7 @@ impl Keep {
     /// - 後: D3D11_STENCIL_OP の番号の書き方 @kani(shading_stencils)
     ///
     /// 篩型で絞らない: 番号はどの値でも (他は拒む)
+    #[flux_rs::spec(fn(u32) -> Option<Self>)]
     pub(in crate::win) const fn of(word: u32) -> Option<Self> {
         Some(match word {
             1 => Keep::Keep,
@@ -125,6 +128,7 @@ impl Keep {
     /// - 後: 書き方の値 @kani(shading_stencils)
     ///
     /// 篩型で絞らない: 値はどの値でも (全ての組で定まる)
+    #[flux_rs::spec(fn(Self, u8, u8) -> u8)]
     pub(super) const fn apply(self, old: u8, reference: u8) -> u8 {
         match self {
             Keep::Keep => old,
@@ -180,6 +184,7 @@ impl Test {
     ///
     /// # 契約
     /// - 後: 深さもステンシルも常に通るなら真 @test(blend_words_are_the_measured_ones)
+    #[flux_rs::spec(fn(&Self) -> bool)]
     pub(in crate::win) fn always(&self) -> bool {
         self.depth.is_none_or(|(compare, _)| compare == Compare::Always) && self.stencil.is_none_or(|stencil| stencil.sides.iter().all(|side| side.compare == Compare::Always))
     }
@@ -191,6 +196,7 @@ impl Test {
     /// - 変える: pixel
     ///
     /// 篩型で絞らない: 値はどの値でも
+    #[flux_rs::spec(fn(&Self, f32, bool, &mut Deep) -> bool)]
     pub(super) fn draw(&self, depth: f32, front: bool, pixel: &mut Deep) -> bool {
         let [a, b, c, d, stencil, e, f, g] = *pixel;
         let old = f32::from_le_bytes([a, b, c, d]);
@@ -246,6 +252,7 @@ impl Weight {
     /// - 後: D3D11_BLEND の番号の係数 @test(blend_words_are_the_measured_ones)
     ///
     /// 篩型で絞らない: 番号はどの値でも (他は拒む)
+    #[flux_rs::spec(fn(u32) -> Option<Self>)]
     pub(in crate::win) const fn of(word: u32) -> Option<Self> {
         Some(match word {
             1 => Weight::Zero,
@@ -269,6 +276,7 @@ impl Weight {
     ///
     /// # 契約
     /// - 後: 色の係数はアルファの係数、他はそのまま @test(uneven_mixes_keep_the_fraction)
+    #[flux_rs::spec(fn(Self) -> Self)]
     const fn alone(self) -> Self {
         match self {
             Weight::Source(rest) => Weight::SourceAlpha(rest),
@@ -283,6 +291,7 @@ impl Weight {
     /// - 後: Direct3D の係数の式の値 @test(uneven_mixes_keep_the_fraction) @test(sake::guests d3d11draw::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (外は 0)
+    #[flux_rs::spec(fn(Self, usize, &Four<f32>, &Four<f32>, &Four<f32>) -> f32)]
     fn share(self, part: usize, source: &Four<f32>, target: &Four<f32>, given: &Four<f32>) -> f32 {
         let pick = |of: &Four<f32>, part: usize| of.get(part).copied().unwrap_or(0.0);
         let (share, rest) = match self {
@@ -305,6 +314,7 @@ impl Weight {
     /// - 後: 冒頭の規則の積の上の 16 ビット @test(blend_words_are_the_measured_ones) @test(sake::guests d3d11draw::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (外は 0)
+    #[flux_rs::spec(fn(Self, u8, usize, &Four<u8>, &Four<u8>, &Four<u8>) -> u16)]
     fn times(self, value: u8, part: usize, source: &Four<u8>, target: &Four<u8>, given: &Four<u8>) -> u16 {
         let pick = |of: &Four<u8>, part: usize| of.get(part).copied().unwrap_or(0);
         let (share, rest) = match self {
@@ -349,6 +359,7 @@ impl Join {
     /// - 後: D3D11_BLEND_OP の番号の演算 @test(blend_words_are_the_measured_ones)
     ///
     /// 篩型で絞らない: 番号はどの値でも (他は拒む)
+    #[flux_rs::spec(fn(u32) -> Option<Self>)]
     pub(in crate::win) const fn of(word: u32) -> Option<Self> {
         Some(match word {
             1 => Join::Add,
@@ -377,6 +388,7 @@ impl Mix {
     ///
     /// # 契約
     /// - 後: アルファの要素での係数と演算が同じで、飽和の係数を使わなければ `true` @test(uneven_mixes_keep_the_fraction)
+    #[flux_rs::spec(fn(&Self, &Mix) -> bool)]
     fn even(&self, alpha: &Mix) -> bool {
         let sides = [self.source, self.target];
         self.join == alpha.join && sides.map(Weight::alone) == [alpha.source, alpha.target].map(Weight::alone) && !sides.contains(&Weight::Saturated)
@@ -400,6 +412,7 @@ pub(in crate::win) struct Merge {
 /// - 後: NaN は 0、範囲の外は端、他は 255 倍に最も近い整数 (半分は偶数) @test(blend_words_are_the_measured_ones)
 ///
 /// 篩型で絞らない: 値はどの値でも
+#[flux_rs::spec(fn(f32) -> u8)]
 pub(super) fn byte(value: f32) -> u8 {
     // 2^23 を足すと小数部が最も近い整数 (半分は偶数) へ丸まり、仮数の下の 8 ビットが答えになる。
     let [low, ..] = (unit(value) * 255.0 + 8_388_608.0).to_bits().to_le_bytes();
@@ -411,6 +424,7 @@ impl Merge {
     ///
     /// # 契約
     /// - 後: 混ぜず、書かない要素も無ければ真 @test(blend_words_are_the_measured_ones)
+    #[flux_rs::spec(fn(&Self) -> bool)]
     pub(in crate::win) const fn replaces(&self) -> bool {
         self.mixes.is_none() && matches!(self.mask, [true, true, true, true])
     }
@@ -422,6 +436,7 @@ impl Merge {
     /// - 変える: line
     ///
     /// 篩型で絞らない: 値はどの値でも
+    #[flux_rs::spec(fn(&Self, Pixels, Four<u32>, &mut [u8]))]
     pub(super) fn pixel(&self, pixels: Pixels, source: Four<u32>, line: &mut [u8]) {
         match (pixels, line.first_chunk_mut::<4>()) {
             (Pixels::Rgba, Some(pixel)) => self.bytes(source.map(f32::from_bits), pixel),
@@ -449,6 +464,7 @@ impl Merge {
     /// - 後: 0 と 1 の間に収めて 8 ビットへ丸めた値 @test(uneven_mixes_keep_the_fraction) @test(sake::guests d3d11draw::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも
+    #[flux_rs::spec(fn([&Mix; _], &Four<f32>, &Four<f32>, &Four<f32>) -> Four<u8>)]
     fn fine([color, alpha]: [&Mix; 2], source: &Four<f32>, target: &Four<f32>, given: &Four<f32>) -> Four<u8> {
         let mut made = [0; 4];
         for (part, ((made, new), old)) in made.iter_mut().zip(source).zip(target).enumerate() {
@@ -472,6 +488,7 @@ impl Merge {
     /// - 変える: pixel
     ///
     /// 篩型で絞らない: 値はどの値でも
+    #[flux_rs::spec(fn(&Self, Four<f32>, &mut Four<u8>))]
     pub(super) fn bytes(&self, source: Four<f32>, pixel: &mut Four<u8>) {
         let (exact, source, under) = (source, source.map(byte), *pixel);
         let mut made = source;
@@ -506,6 +523,7 @@ impl Merge {
 /// - 後: 256 分の 1 に最も近い整数。255 で止まる @test(blend_words_are_the_measured_ones)
 ///
 /// 篩型で絞らない: 値はどの値でも (止めるだけ)
+#[flux_rs::spec(fn(u16) -> u8)]
 const fn nearest(value: u16) -> u8 {
     let [_, made] = value.saturating_add(128).to_le_bytes();
     made

@@ -72,6 +72,7 @@ impl Reach {
     /// - 後: D3D11_TEXTURE_ADDRESS_MODE の番号の扱い @kani(shading_reach_stays_inside)
     ///
     /// 篩型で絞らない: 番号はどの値でも (他は拒む)
+    #[flux_rs::spec(fn(u32) -> Option<Self>)]
     pub(in crate::win) const fn of(word: u32) -> Option<Self> {
         Some(match word {
             1 => Reach::Wrap,
@@ -90,6 +91,7 @@ impl Reach {
     /// - 後: 0 以上 `len` 未満で、内の番号は変わらない @kani(shading_reach_stays_inside)
     ///
     /// 篩型で絞らない: 番号はどの値でも (内へ写す)
+    #[flux_rs::spec(fn(Self, i32, u16) -> Option<u32>)]
     fn index(self, index: i32, len: u16) -> Option<u32> {
         let len = u32::from(len);
         if index >= 0 && index.unsigned_abs() < len {
@@ -136,6 +138,7 @@ trait Mixed: Copy {
     ///
     /// # 契約
     /// - 後: 冒頭の規則の混ぜ
+    #[flux_rs::spec(fn(Self, Self, i32) -> Self)]
     fn toward(self, other: Self, share: i32) -> Self;
 }
 
@@ -146,6 +149,7 @@ impl Mixed for i32 {
     /// - 後: 端数 0 なら `self` @test(texels_are_mixed_in_order)
     ///
     /// 篩型で絞らない: 値は 128 倍した 8 ビット (溢れは止める)
+    #[flux_rs::spec(fn(Self, Self, i32) -> Self)]
     fn toward(self, other: Self, share: i32) -> Self {
         self.saturating_add(other.saturating_sub(self).saturating_mul(share) >> 8)
     }
@@ -158,6 +162,7 @@ impl Mixed for f32 {
     /// - 後: 端数 0 なら `self` @test(texels_are_mixed_in_order)
     ///
     /// 篩型で絞らない: 値はどの値でも
+    #[flux_rs::spec(fn(Self, Self, i32) -> Self)]
     fn toward(self, other: Self, share: i32) -> Self {
         self + (other - self) * (math::from_int(share) / 256.0)
     }
@@ -169,6 +174,7 @@ impl Mixed for f32 {
 /// - 後: 要素ごとの [`Mixed::toward`]
 ///
 /// 篩型で絞らない: 端数はどの値でも
+#[flux_rs::spec(fn<T>(Four<T>, Four<T>, i32) -> Four<T>)]
 fn toward<T: Mixed>(mut from: Four<T>, to: Four<T>, share: i32) -> Four<T> {
     if share != 0 {
         for (from, to) in from.iter_mut().zip(to) {
@@ -184,6 +190,7 @@ fn toward<T: Mixed>(mut from: Four<T>, to: Four<T>, share: i32) -> Four<T> {
 /// - 後: `value` 以下の最大の整数。32 ビットに収まらなければ端、NaN は 0 @test(texels_are_mixed_in_order)
 ///
 /// 篩型で絞らない: 値はどの値でも
+#[flux_rs::spec(fn(f32) -> i32)]
 fn floor(value: f32) -> i32 {
     if value.is_nan() { 0 } else { trunc_i32(value.floor()) }
 }
@@ -206,6 +213,7 @@ impl Sampler {
     /// - 後: 足す値と範囲を適用した段。混ぜないなら一番近い段 @test(levels_stay_in_the_range)
     ///
     /// 篩型で絞らない: 値はどの値でも (範囲に収める)
+    #[flux_rs::spec(fn(&Self, f32, usize) -> Chosen)]
     fn choose(&self, lod: f32, count: usize) -> Chosen {
         let [least, most] = self.range;
         let last = math::from_uint(u32::try_from(count).unwrap_or(1)) - 1.0;
@@ -221,6 +229,7 @@ impl Sampler {
 ///
 /// # 契約
 /// - 後: 冒頭の規則の段。並びごとに同じ組は同じ値 @test(levels_stay_in_the_range) @test(sake::guests d3d11draw::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&Register, [f32; _]) -> [f32; _])]
 fn slopes(at: &Register, size: [f32; 2]) -> [f32; super::run::LANES] {
     let [u, v, _, _] = at;
     let mut made = [0.0; super::run::LANES];
@@ -257,6 +266,7 @@ impl Sheet<'_> {
     /// - 後: 資源の外は 0 @test(texels_are_mixed_in_order)
     ///
     /// 篩型で絞らない: 番号はどの値でも (外は 0)
+    #[flux_rs::spec(fn(&Self, u32, u32) -> [u8; _])]
     fn texel<const N: usize>(&self, column: u32, row: u32) -> [u8; N] {
         let start = host_len(row).saturating_mul(self.surface.row).saturating_add(host_len(column).saturating_mul(N)).saturating_add(self.surface.offset);
         self.bytes.get(start..).and_then(|rest| rest.first_chunk::<N>()).copied().unwrap_or([0; N])
@@ -268,6 +278,7 @@ impl Sheet<'_> {
     /// - 後: 冒頭の規則の、一つの段の標本 @test(texels_are_mixed_in_order)
     ///
     /// 篩型で絞らない: 座標はどの値でも
+    #[flux_rs::spec(fn<T, F>(&Self, [f32; _], bool, [Reach; _], F) -> Four<T>)]
     fn sample<T: Mixed, F: Fn(&Self, Option<(u32, u32)>) -> Four<T>>(&self, [u, v]: [f32; 2], blends: bool, reach: [Reach; 2], load: F) -> Four<T> {
         let Surface { width, height, .. } = self.surface;
         let [across, down] = reach;
@@ -291,6 +302,7 @@ impl Texture {
     ///
     /// # 契約
     /// - 後: 冒頭の規則の四つの要素。無い要素は 0・0・0・1、段が無ければ 0 @test(texels_are_mixed_in_order) @test(sake::guests d3d11draw::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&Self, &[u8], &Sampler, &Register, Level) -> Register)]
     pub(super) fn sample(&self, bytes: &[u8], sampler: &Sampler, at: &Register, level: Level<'_>) -> Register {
         let mut made = [NONE; PARTS];
         let Some(first) = self.levels.first() else { return made };
@@ -313,6 +325,7 @@ impl Texture {
     ///
     /// # 契約
     /// - 後: [`Texture::sample`] の一つ @test(texels_are_mixed_in_order)
+    #[flux_rs::spec(fn(&Self, &[u8], &Sampler, [f32; _], Chosen) -> Four<f32>)]
     fn lane(&self, bytes: &[u8], sampler: &Sampler, at: [f32; 2], chosen: Chosen) -> Four<f32> {
         let edge = sampler.border.map(super::output::byte);
         match self.texels {
@@ -337,6 +350,7 @@ impl Texture {
     ///
     /// # 契約
     /// - 後: 冒頭の規則の整数で混ぜる。最も近いテクセルを線形の段で混ぜるときだけ、単精度で混ぜる @test(texels_are_mixed_in_order) @test(sake::guests d3d11draw::the_default_host_matches_windows)
+    #[flux_rs::spec(fn<F>(&Self, &[u8], &Sampler, [f32; _], Chosen, F) -> Four<f32>)]
     fn bytes<F: Fn(&Sheet<'_>, Option<(u32, u32)>) -> Four<u8>>(&self, bytes: &[u8], sampler: &Sampler, at: [f32; 2], chosen: Chosen, load: F) -> Four<f32> {
         if sampler.blends == [false, false, true] {
             return self.mixed(bytes, sampler, at, chosen, |sheet, place| load(sheet, place).map(|part| f32::from(part) / 255.0));
@@ -348,6 +362,7 @@ impl Texture {
     ///
     /// # 契約
     /// - 後: 緑と青は 0、アルファは 1 @test(texels_are_mixed_in_order)
+    #[flux_rs::spec(fn<F>(&Self, &[u8], &Sampler, [f32; _], Chosen, F) -> Four<f32>)]
     fn single<F: Fn(&Sheet<'_>, u32, u32) -> f32>(&self, bytes: &[u8], sampler: &Sampler, at: [f32; 2], chosen: Chosen, load: F) -> Four<f32> {
         let [edge, ..] = sampler.border;
         self.mixed(bytes, sampler, at, chosen, |sheet, place| [place.map_or(edge, |(x, y)| load(sheet, x, y)), 0.0, 0.0, 1.0])
@@ -357,6 +372,7 @@ impl Texture {
     ///
     /// # 契約
     /// - 後: 端数が 0 なら一つの段の標本。無い段は一番小さい段 @test(texels_are_mixed_in_order)
+    #[flux_rs::spec(fn<T, F>(&Self, &[u8], &Sampler, [f32; _], Chosen, F) -> Four<T>)]
     fn mixed<T: Mixed, F: Fn(&Sheet<'_>, Option<(u32, u32)>) -> Four<T>>(&self, bytes: &[u8], sampler: &Sampler, at: [f32; 2], chosen: Chosen, load: F) -> Four<T> {
         let [smaller, larger, _] = sampler.blends;
         let blends = if chosen.larger { larger } else { smaller };
@@ -378,6 +394,7 @@ impl Texture {
 /// - 後: 0 から 1 @test(texels_are_mixed_in_order)
 ///
 /// 篩型で絞らない: 値は 0 から 32640 (外は端)
+#[flux_rs::spec(fn(i32) -> f32)]
 fn share(value: i32) -> f32 {
     mixed_share(u16::try_from(value).unwrap_or(0))
 }

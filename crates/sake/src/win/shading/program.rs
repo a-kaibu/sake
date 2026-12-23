@@ -174,6 +174,7 @@ impl Binary {
     ///
     /// # 契約
     /// - 後: 引数を単精度でない語として読む命令なら真 @test(the_used_shaders_are_read)
+    #[flux_rs::spec(fn(Self) -> bool)]
     const fn whole(self) -> bool {
         !matches!(self, Binary::Add | Binary::Mul | Binary::Div | Binary::Min | Binary::Max | Binary::Equal | Binary::Unequal | Binary::Less | Binary::AtLeast)
     }
@@ -285,6 +286,7 @@ impl Code {
     ///
     /// # 契約
     /// - 後: 宣言の順 @test(the_used_shaders_are_read)
+    #[flux_rs::spec(fn(&Self) -> Vec<(u32, u32)>)]
     pub(in crate::win) fn constants(&self) -> Vec<(u32, u32)> {
         self.buffers.clone()
     }
@@ -293,6 +295,7 @@ impl Code {
     ///
     /// # 契約
     /// - 後: 宣言の順 @test(the_used_shaders_are_read)
+    #[flux_rs::spec(fn(&Self) -> impl Iterator<Item = u32>)]
     pub(in crate::win) fn views(&self) -> impl Iterator<Item = u32> {
         self.views.iter().copied()
     }
@@ -301,6 +304,7 @@ impl Code {
     ///
     /// # 契約
     /// - 後: 宣言の順 @test(the_used_shaders_are_read)
+    #[flux_rs::spec(fn(&Self) -> impl Iterator<Item = u32>)]
     pub(in crate::win) fn samplers(&self) -> impl Iterator<Item = u32> {
         self.pickers.iter().copied()
     }
@@ -309,6 +313,7 @@ impl Code {
     ///
     /// # 契約
     /// - 後: 入力のレジスタを読めば真 @test(the_used_shaders_are_read)
+    #[flux_rs::spec(fn(&Self) -> bool)]
     pub(in crate::win) const fn fed(&self) -> bool {
         self.inputs != 0
     }
@@ -326,6 +331,7 @@ impl<'a> Words<'a> {
     /// - 後: 次の語
     /// - 変える: self
     /// - 失敗: 何も変えない
+    #[flux_rs::spec(fn(&mut Self) -> Option<u32>)]
     fn next(&mut self) -> Option<u32> {
         let (&word, rest) = self.0.split_first()?;
         self.0 = rest;
@@ -341,6 +347,7 @@ impl<'a> Words<'a> {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 数はどの値でも (足りないのを拒む)
+    #[flux_rs::spec(fn(&mut Self, usize) -> Option<Words>)]
     fn take(&mut self, count: usize) -> Option<Words<'a>> {
         let (taken, rest) = self.0.split_at_checked(count)?;
         self.0 = rest;
@@ -354,6 +361,7 @@ impl<'a> Words<'a> {
     /// - 後: 次の語の値
     /// - 変える: self
     /// - 失敗: 何も変えない
+    #[flux_rs::spec(fn(&mut Self) -> Option<usize>)]
     fn number(&mut self) -> Option<usize> {
         usize::try_from(self.next()?).ok()
     }
@@ -365,6 +373,7 @@ impl<'a> Words<'a> {
 /// - 後: 0 から 2^`width` - 1
 ///
 /// 篩型で絞らない: 語はどの値でも (ビットを切り出すだけ)
+#[flux_rs::spec(fn(u32, u32, u32) -> usize)]
 fn bits(word: u32, at: u32, width: u32) -> usize {
     crate::guest::host_len(word.checked_shr(at).unwrap_or(0) & 1u32.checked_shl(width).unwrap_or(0).wrapping_sub(1))
 }
@@ -393,6 +402,7 @@ impl Operand {
     /// - 後: 引数の頭と番号と即値 @test(the_used_shaders_are_read)
     /// - 変える: words
     /// - 失敗: 変えうる words — 途中まで読む
+    #[flux_rs::spec(fn(&mut Words) -> Option<Self>)]
     fn read(words: &mut Words<'_>) -> Option<Self> {
         let token = words.next()?;
         let change = match token >> 31 {
@@ -434,6 +444,7 @@ impl Operand {
     /// - 後: レジスタと要素 @test(the_used_shaders_are_read)
     /// - 変える: words
     /// - 失敗: 変えうる words — 途中まで読む
+    #[flux_rs::spec(fn(&mut Words) -> Option<Moved>)]
     fn moved(words: &mut Words<'_>) -> Option<Moved> {
         let inner = Operand::read(words)?;
         match (inner.place()?, inner.indexes.as_slice(), inner.token & 0xF, inner.change) {
@@ -447,6 +458,7 @@ impl Operand {
     /// # 契約
     /// - 拒む: 値を持つレジスタでなければ `None`
     /// - 後: 種類と番号の置き場所 @test(the_used_shaders_are_read)
+    #[flux_rs::spec(fn(&Self) -> Option<Place>)]
     fn place(&self) -> Option<Place> {
         Some(match (bits(self.token, 12, 8), self.indexes.as_slice()) {
             (0, [(at, None)]) => Place::Temp(*at),
@@ -465,6 +477,7 @@ impl Operand {
     /// # 契約
     /// - 拒む: 書く要素の覆いなら `None`
     /// - 後: 並べ替えか、一つの要素の四つの写し @test(the_used_shaders_are_read)
+    #[flux_rs::spec(fn(&Self) -> Option<[usize; _]>)]
     fn parts(&self) -> Option<[usize; PARTS]> {
         match self.token & 0xF {
             0x6 => Some([4, 6, 8, 10].map(|at| bits(self.token, at, 2))),
@@ -478,6 +491,7 @@ impl Operand {
     ///
     /// # 契約
     /// - 後: 無ければ `None`
+    #[flux_rs::spec(fn(&Self) -> Option<Moved>)]
     fn shift(&self) -> Option<Moved> {
         self.indexes.last().and_then(|(_, moved)| *moved)
     }
@@ -490,6 +504,7 @@ impl Operand {
 /// - 後: 値と、符号と絶対値の印 @test(the_used_shaders_are_read)
 /// - 変える: words
 /// - 失敗: 変えうる words — 途中まで読む
+#[flux_rs::spec(fn(&mut Words) -> Option<Read>)]
 fn read(words: &mut Words<'_>) -> Option<Read> {
     let operand = Operand::read(words)?;
     let value = if bits(operand.token, 12, 8) == LITERAL {
@@ -516,6 +531,7 @@ fn read(words: &mut Words<'_>) -> Option<Read> {
 /// - 失敗: 変えうる words — 途中まで読む
 ///
 /// 篩型で絞らない: 整数を受け取らない
+#[flux_rs::spec(fn(&mut Words, bool) -> Option<Write>)]
 fn write(words: &mut Words<'_>, saturate: bool) -> Option<Write> {
     let operand = Operand::read(words)?;
     let place = match (bits(operand.token, 12, 8), operand.place()) {
@@ -539,6 +555,7 @@ fn write(words: &mut Words<'_>, saturate: bool) -> Option<Write> {
 /// - 後: 番号の命令 @test(the_used_shaders_are_read)
 ///
 /// 篩型で絞らない: 番号はどの値でも (他は拒む)
+#[flux_rs::spec(fn(u32) -> Option<Unary>)]
 const fn unary(opcode: u32) -> Option<Unary> {
     Some(match opcode {
         25 => Unary::Exp,
@@ -568,6 +585,7 @@ const fn unary(opcode: u32) -> Option<Unary> {
 /// - 後: 番号の命令 @test(the_used_shaders_are_read)
 ///
 /// 篩型で絞らない: 番号はどの値でも (他は拒む)
+#[flux_rs::spec(fn(u32) -> Option<Binary>)]
 const fn binary(opcode: u32) -> Option<Binary> {
     Some(match opcode {
         0 => Binary::Add,
@@ -617,6 +635,7 @@ impl Reader {
     /// - 失敗: 変えうる self, words — 途中まで読む
     ///
     /// 篩型で絞らない: 語はどの値でも (受けないものは拒む)
+    #[flux_rs::spec(fn(&mut Self, u32, &mut Words) -> Option<()>)]
     fn declare(&mut self, token: u32, words: &mut Words<'_>) -> Option<()> {
         let code = &mut self.code;
         let after = |at: usize| at.saturating_add(1);
@@ -655,7 +674,11 @@ impl Reader {
                     if bits(token, 11, 4) != 2 {
                         return None;
                     }
-                    code.reads.extend((0..PARTS).zip([4, 5, 6, 7]).filter(|(_, bit)| bits(operand.token, *bit, 1) == 1).map(|(part, _)| (at, part)));
+                    for (part, bit) in (0..PARTS).zip([4, 5, 6, 7]) {
+                        if bits(operand.token, bit, 1) == 1 {
+                            code.reads.push((at, part));
+                        }
+                    }
                 }
                 code.inputs = code.inputs.max(after(at));
             }
@@ -701,6 +724,7 @@ impl Reader {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番号はどの値でも (外は拒む)
+    #[flux_rs::spec(fn(&mut Self, usize) -> Option<()>)]
     fn land(&mut self, at: usize) -> Option<()> {
         let next = self.code.steps.len();
         match self.code.steps.get_mut(at)? {
@@ -719,6 +743,7 @@ impl Reader {
     /// - 失敗: 変えうる self, words — 途中まで読む
     ///
     /// 篩型で絞らない: 語はどの値でも (受けないものは拒む)
+    #[flux_rs::spec(fn(&mut Self, u32, &mut Words) -> Option<()>)]
     fn step(&mut self, token: u32, words: &mut Words<'_>) -> Option<()> {
         let (opcode, saturate, wanted) = (token & 0x7FF, bits(token, 13, 1) == 1, bits(token, 18, 1) == 1);
         let here = self.code.steps.len();
@@ -814,6 +839,7 @@ impl Reader {
 /// - 後: 読んだシェーダー。番号で引かない置き場所は全て宣言の中 @test(the_used_shaders_are_read)
 ///
 /// 篩型で絞らない: 語はどの値でも (受けないものは拒む)
+#[flux_rs::spec(fn(Stage, &[u32]) -> Option<Code>)]
 pub(in crate::win) fn parse(stage: Stage, words: &[u32]) -> Option<Code> {
     let mut words = Words(words);
     if words.next()? & 0xFF != 0x40 || words.number()? != words.0.len().checked_add(2)? || !matches!(stage, Stage::Vertex | Stage::Pixel) {

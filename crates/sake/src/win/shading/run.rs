@@ -28,6 +28,7 @@ pub(super) trait Sampling {
     ///
     /// # 契約
     /// - 後: 並べ替える前の、四つの要素
+    #[flux_rs::spec(fn(&Self, usize, usize, &Register, Level) -> Register)]
     fn sample(&self, view: usize, sampler: usize, at: &Register, level: Level<'_>) -> Register;
 }
 
@@ -44,6 +45,7 @@ pub(super) enum Level<'a> {
 ///
 /// # 契約
 /// - 後: どの番号も `act` の答え
+#[flux_rs::spec(fn<F>(&Lane, F) -> Lane)]
 fn each<F: Fn(u32) -> u32>(a: &Lane, act: F) -> Lane {
     let mut made = *a;
     for made in &mut made {
@@ -56,6 +58,7 @@ fn each<F: Fn(u32) -> u32>(a: &Lane, act: F) -> Lane {
 ///
 /// # 契約
 /// - 後: どの番号も `act` の答え
+#[flux_rs::spec(fn<F>(&Lane, &Lane, F) -> Lane)]
 fn pair<F: Fn(u32, u32) -> u32>(a: &Lane, b: &Lane, act: F) -> Lane {
     let mut made = *a;
     for (made, b) in made.iter_mut().zip(b) {
@@ -68,6 +71,7 @@ fn pair<F: Fn(u32, u32) -> u32>(a: &Lane, b: &Lane, act: F) -> Lane {
 ///
 /// # 契約
 /// - 後: どの番号も `act` の答えの語。小さすぎる値は前も後も 0
+#[flux_rs::spec(fn<F>(&Lane, &Lane, F) -> Lane)]
 fn floats<F: Fn(f32, f32) -> f32>(a: &Lane, b: &Lane, act: F) -> Lane {
     pair(a, b, |a, b| math::flushed(act(math::real(a), math::real(b))))
 }
@@ -76,6 +80,7 @@ fn floats<F: Fn(f32, f32) -> f32>(a: &Lane, b: &Lane, act: F) -> Lane {
 ///
 /// # 契約
 /// - 後: 真の番号は全てのビットが 1、偽は 0
+#[flux_rs::spec(fn<F>(&Lane, &Lane, F) -> Lane)]
 fn compared<F: Fn(f32, f32) -> bool>(a: &Lane, b: &Lane, act: F) -> Lane {
     pair(a, b, |a, b| truth(act(math::real(a), math::real(b))))
 }
@@ -86,6 +91,7 @@ fn compared<F: Fn(f32, f32) -> bool>(a: &Lane, b: &Lane, act: F) -> Lane {
 /// - 後: 真は全てのビットが 1、偽は 0
 ///
 /// 篩型で絞らない: 整数を受け取らず、返す語は二つだけ
+#[flux_rs::spec(fn(bool) -> u32)]
 const fn truth(value: bool) -> u32 {
     if value { u32::MAX } else { 0 }
 }
@@ -94,6 +100,7 @@ const fn truth(value: bool) -> u32 {
 ///
 /// # 契約
 /// - 後: ビットごとの選び
+#[flux_rs::spec(fn(&Lane, &Lane, &Lane) -> Lane)]
 fn select(mask: &Lane, new: &Lane, old: &Lane) -> Lane {
     let mut made = *old;
     for ((made, new), mask) in made.iter_mut().zip(new).zip(mask) {
@@ -106,6 +113,7 @@ fn select(mask: &Lane, new: &Lane, old: &Lane) -> Lane {
 ///
 /// # 契約
 /// - 後: 並びの一つずつの答え @test(sake::guests d3d11draw::the_default_host_matches_windows)
+#[flux_rs::spec(fn(Unary, &Lane) -> Lane)]
 fn unary(op: Unary, a: &Lane) -> Lane {
     let of = |act: fn(f32) -> f32| each(a, |a| math::flushed(act(math::real(a))));
     match op {
@@ -132,6 +140,7 @@ fn unary(op: Unary, a: &Lane) -> Lane {
 ///
 /// # 契約
 /// - 後: 並びの一つずつの答え @test(sake::guests d3d11draw::the_default_host_matches_windows)
+#[flux_rs::spec(fn(Binary, &Lane, &Lane) -> Lane)]
 fn binary(op: Binary, a: &Lane, b: &Lane) -> Lane {
     let signed = |act: fn(i32, i32) -> bool| pair(a, b, |a, b| truth(act(a.cast_signed(), b.cast_signed())));
     match op {
@@ -198,6 +207,7 @@ impl<'a> Machine<'a> {
     ///
     /// # 契約
     /// - 後: レジスタは全て 0 @test(a_shader_runs_every_lane)
+    #[flux_rs::spec(fn(&Code, &[Vec<[u32; _]>]) -> Self)]
     pub(super) fn new(code: &'a Code, constants: &'a [Vec<[u32; PARTS]>]) -> Self {
         let zero = [NONE; PARTS];
         Machine {
@@ -212,6 +222,7 @@ impl<'a> Machine<'a> {
     /// - 後: 並びの外は 0 @test(a_shader_runs_every_lane)
     ///
     /// 篩型で絞らない: 番号はどの値でも (外は 0)
+    #[flux_rs::spec(fn(&Self, Place, usize, usize) -> Lane)]
     fn stored(&self, place: Place, more: usize, part: usize) -> Lane {
         let from = |file: &[Register], at: usize| file.get(at.wrapping_add(more)).and_then(|register| register.get(part)).copied().unwrap_or(NONE);
         let word = |file: &[[u32; PARTS]], at: usize| [file.get(at.wrapping_add(more)).and_then(|register| register.get(part)).copied().unwrap_or(0); LANES];
@@ -230,6 +241,7 @@ impl<'a> Machine<'a> {
     ///
     /// # 契約
     /// - 後: レジスタの要素の値 @test(a_shader_runs_every_lane)
+    #[flux_rs::spec(fn(&Self, Moved) -> Lane)]
     fn shift(&self, moved: Moved) -> Lane {
         self.stored(Place::Temp(moved.temp), 0, moved.part)
     }
@@ -240,6 +252,7 @@ impl<'a> Machine<'a> {
     /// - 後: 並べ替え・番号のずれ・絶対値・符号の順に求めた値 @test(a_shader_runs_every_lane)
     ///
     /// 篩型で絞らない: 番号はどの値でも (外は 0)
+    #[flux_rs::spec(fn(&Self, &Read, usize) -> Lane)]
     fn read(&self, read: &Read, part: usize) -> Lane {
         let value = match &read.value {
             Value::Literal(parts) => [parts.get(part).copied().unwrap_or(0); LANES],
@@ -277,6 +290,7 @@ impl<'a> Machine<'a> {
     ///
     /// # 契約
     /// - 後: 要素ごとの [`Machine::read`]
+    #[flux_rs::spec(fn(&Self, &Read) -> Register)]
     fn register(&self, read: &Read) -> Register {
         [self.read(read, 0), self.read(read, 1), self.read(read, 2), self.read(read, 3)]
     }
@@ -286,6 +300,7 @@ impl<'a> Machine<'a> {
     /// # 契約
     /// - 後: 覆いの要素の、続いている並びだけが変わる。並びの外は書かない @test(a_shader_runs_every_lane)
     /// - 変える: self
+    #[flux_rs::spec(fn(&mut Self, &Write, &Register, &Lane))]
     fn write(&mut self, to: &Write, value: &Register, live: &Lane) {
         let Some(place) = to.place else { return };
         let shift = to.moved.map(|moved| self.shift(moved));
@@ -329,6 +344,7 @@ impl<'a> Machine<'a> {
     /// # 契約
     /// - 後: 覆いの要素の値を全て求めてから書く (書く先を読む命令も、前の値を読む) @test(a_shader_runs_every_lane)
     /// - 変える: self
+    #[flux_rs::spec(fn<F>(&mut Self, &Write, &Lane, F))]
     fn parts<F: Fn(&Self, usize) -> Lane>(&mut self, to: &Write, live: &Lane, act: F) {
         let mut made = [NONE; PARTS];
         for (part, (made, wanted)) in made.iter_mut().zip(to.mask).enumerate() {
@@ -343,6 +359,7 @@ impl<'a> Machine<'a> {
     ///
     /// # 契約
     /// - 後: 0 でないことが `wanted` に等しい並びは全てのビットが 1 @test(a_shader_runs_every_lane)
+    #[flux_rs::spec(fn(&Self, bool, &Read) -> Lane)]
     fn passes(&self, wanted: bool, test: &Read) -> Lane {
         each(&self.read(test, 0), |word| truth((word != 0) == wanted))
     }
@@ -352,6 +369,7 @@ impl<'a> Machine<'a> {
     /// # 契約
     /// - 後: 並べ替えた標本を書いた @test(sake::guests d3d11draw::the_default_host_matches_windows)
     /// - 変える: self
+    #[flux_rs::spec(fn<S>(&mut Self, &Sample, &Lane, &S))]
     fn sample<S: Sampling>(&mut self, sample: &Sample, live: &Lane, from: &S) {
         let at = self.register(&sample.at);
         let found = match &sample.lod {
@@ -367,6 +385,7 @@ impl<'a> Machine<'a> {
     /// # 契約
     /// - 後: 出力・深さ・捨てていない並びは、全ての並びを別々に進めたものと同じ @test(a_shader_runs_every_lane) @test(sake::guests d3d11draw::the_default_host_matches_windows)
     /// - 変える: self
+    #[flux_rs::spec(fn<S>(&mut Self, &S))]
     pub(super) fn run<S: Sampling>(&mut self, from: &S) {
         let mut live = ALL;
         self.kept = ALL;
