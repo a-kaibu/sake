@@ -215,9 +215,24 @@ jobs:
       - name: 模型との比較
         run: scripts/ci/sail-x86.sh
 
+  ship:
+    # 配る sake_node.wasm を作り、大きさと、release と同じに動くことを確かめる (scripts/ci/ship.sh)。
+    name: ship
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      SAKE_LLVM_BIN: /usr/lib/llvm-18/bin
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - name: LLVM の道具
+        run: scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
+      - name: 配る wasm
+        run: scripts/ci/ship.sh
+
   report:
     name: report
-    needs: [checks, map, maps, plan, mutants_diff, records, sail]
+    needs: [checks, map, maps, plan, mutants_diff, records, sail, ship]
     if: "!cancelled()"
     runs-on: ubuntu-24.04
     timeout-minutes: 5

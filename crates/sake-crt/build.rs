@@ -6,7 +6,7 @@ use sake_guestbuild::{compile, import_library, link_dll, DllEntry, Language, Lib
 /// ビルドする DLL と望む基底 (空いていなければ再配置される)。guest/crt/<名前>.def が export を決める。
 /// kernelbase は初期化する状態を持たないので、初期化の関数を置かない (読み込みで何も呼ばない)。
 /// 三つ目の欄はビルドする C のファイル。
-const RUNTIMES: [(&str, &str, &[&str], DllEntry); 2] = [("msvcrt", "/base:0x77000000", &["msvcrt"], DllEntry::DllMain), ("kernelbase", "/base:0x76F00000", &["kernelbase", "overlapped", "pool"], DllEntry::Absent)];
+const RUNTIMES: [(&str, &str, &[&str], DllEntry); 2] = [("msvcrt", "/base:0x77000000", &["msvcrt"], DllEntry::DllMain), ("kernelbase", "/base:0x76F00000", &["kernelbase", "overlapped", "lane", "pool", "threadpool"], DllEntry::Absent)];
 
 fn build() -> Result<(), String> {
     // 縦断シナリオのゲストを変えただけで、sake と全ての試験を作り直さない。

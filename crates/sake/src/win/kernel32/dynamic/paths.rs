@@ -36,11 +36,10 @@ pub(in crate::win) struct NamedDll {
 
 /// 名前だけの DLL ([`NamedDll`]) の全て。最後のエラーは終わりの関数が残すもの (guest/loaddmo.golden の最後の
 /// free、guest/loaddx43.golden の free)。読み込んだときの最後のエラーは [`crate::win::companions`] が持つ。
-pub(in crate::win) const NAMED_DLLS: [NamedDll; 5] = [
+pub(in crate::win) const NAMED_DLLS: [NamedDll; 4] = [
     NamedDll { name: "d3dx9_43", released: None },
     NamedDll { name: "ksproxy.ax", released: Some(WinError::INVALID_HANDLE) },
     NamedDll { name: "ksuser", released: None },
-    NamedDll { name: "msdmo", released: Some(WinError::SUCCESS) },
     NamedDll { name: "olepro32", released: None },
 ];
 
@@ -360,8 +359,8 @@ fn measured_stem(stem: &str) -> bool {
 }
 
 /// 表がある DLL のうち、名前で読み込んだとき、Windows が覚えるパスのディレクトリの綴りが SYSTEM32 のもの (KnownDLLs に無い DLL、
-/// guest/loadusp.golden)。
-const SEARCHED: [&str; 1] = ["usp10"];
+/// guest/loadusp.golden・loaddmo.golden)。
+const SEARCHED: [&str; 2] = ["msdmo", "usp10"];
 
 /// 名前で読み込んだ DLL の、Windows が覚えているパス。
 ///

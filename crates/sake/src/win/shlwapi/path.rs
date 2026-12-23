@@ -117,32 +117,6 @@ enum Op {
     RenameExtension,
 }
 
-/// プロセスのパスの関数の初めの呼び出し (最後のエラーの一度だけの変化)。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) enum FirstCall {
-    /// 字を歩く A の関数をまだ呼んでいない (W の関数は数えない)。
-    #[default]
-    Fresh,
-    /// 字を歩く A の関数の初めの呼び出しを済ませた。
-    Done,
-}
-
-impl FirstCall {
-    /// 字を歩く A の関数が初めての準備をする。
-    ///
-    /// # 契約
-    /// - 後: 済んでいなければ真。いつも `Done` になる @kani(path_first_call) @test(sake::guests strfirstv_matches_japanese_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 列挙子を写すだけ
-    #[flux_rs::spec(fn(&mut Self) -> bool)]
-    pub(super) const fn begin_ansi(&mut self) -> bool {
-        let first = !matches!(self, FirstCall::Done);
-        *self = FirstCall::Done;
-        first
-    }
-}
-
 /// 規則の答え (返り値の形)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Answer {
@@ -208,7 +182,7 @@ fn apply(form: Form, op: Op, text: &[u16], ext: &[u16], buffer: &mut Buffer) -> 
     }
 }
 
-/// A の働き `op` が文字列 `text` の字を歩くか (プロセスで初めて歩くときに、最後のエラーが ERROR_SXS_KEY_NOT_FOUND になる)。
+/// A の働き `op` が文字列 `text` の字を歩くか (user32 がまだ読み込まれていなければ、ここで読み込まれて最後のエラーが ERROR_SXS_KEY_NOT_FOUND になる)。
 ///
 /// 日本語版の Windows 実機 (guest/pathwarm.golden: 27 個の関数と 25 個の文字列の組ごとに、新しいプロセスで一度呼んだ) で測った決まり:
 /// 空の文字列では歩かない。根を調べる四つは `\\名前` のときだけ、PathStripToRoot は根があるときだけ、PathFindNextComponent は初めが
@@ -244,18 +218,18 @@ fn walks(form: Form, op: Op, text: &[u16]) -> bool {
     }
 }
 
-/// 族 `family` の関数が字を歩いた (`walked`) 後の最後のエラー。初めての A の関数だけが変える。
+/// 族 `family` の関数 `api` が字を歩いた (`walked`) 後の最後のエラー。A の関数は、字を歩くために user32 を遅れて読み込む。
 ///
 /// # 契約
-/// - 拒む: まだ変えていない A の関数が歩いた他は `None`
-/// - 後: A の関数が初めて歩いたなら ERROR_SXS_KEY_NOT_FOUND、他は `None`。A の関数が歩けば状態は `Done` @test(sake::guests pathwarm_matches_japanese_windows) @test(sake::guests pathgrid_matches_japanese_windows)
+/// - 拒む: [`needs::walk_characters`] の拒むもの
+/// - 後: A の関数が歩いて、user32 がまだ読み込まれていなかったなら ERROR_SXS_KEY_NOT_FOUND、他は `None`。A の関数が歩けば user32 は読み込まれている @test(sake::guests pathwarm_matches_japanese_windows) @test(sake::guests pathgrid_matches_japanese_windows) @test(sake::guests delaymods::the_default_host_matches_windows)
 /// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`super::needs::walk_characters`] の失敗
 ///
 /// 篩型で絞らない: 列挙子を写すだけ
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, Family, bool) -> Option<WinError>)]
-fn begin(ctx: &mut Ctx<'_, '_, Shlwapi>, family: Family, walked: bool) -> Option<WinError> {
-    let first = family == Family::Ansi && walked && ctx.dll_mut().first.begin_ansi();
-    if first { Some(WinError::SXS_KEY_NOT_FOUND) } else { None }
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, Family, bool) -> Result<Option<WinError>, End>)]
+fn begin(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, walked: bool) -> Result<Option<WinError>, End> {
+    if family == Family::Ansi && walked { super::needs::walk_characters(ctx, api) } else { Ok(None) }
 }
 
 /// ゲストの文字列 `at` (終わりの 0 まで) を単位の列で読む (終わりの 0 を含めない)。
@@ -349,7 +323,7 @@ fn run(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, op: Op
         Family::Ansi => Form::Ansi(ctx.core().code_page),
         Family::Wide => Form::Wide,
     };
-    let error = begin(ctx, family, walks(form, op, &text));
+    let error = begin(ctx, api, family, walks(form, op, &text))?;
     let mut buffer = Buffer::new(&text);
     let answer = apply(form, op, &text, &ext_units, &mut buffer);
     let mut was = text.clone();

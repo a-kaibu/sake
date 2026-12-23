@@ -157,6 +157,14 @@ needless_pass_by_value = "allow"
 # 試験は CPU の始めの状態を走らせるごとに写して渡す (走らせた後の状態と比べるため)。
 large_types_passed_by_value = "allow"
 
+# 配る sake_node.wasm の作り方 (scripts/ci/ship.sh)。全ての crate を一つに最適化し、関数の名前と標準ライブラリのデバッグ情報を
+# 外す。release は名前を残す (node/prof.mjs と --cpu-prof が関数の名前を引く)。速さは同じ (docs/measurements.md「配る wasm の大きさ」)。
+[profile.ship]
+inherits = "release"
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
+
 # cargo-mutants 用 (`cargo mutants --profile mutants`)。
 [profile.mutants]
 inherits = "dev"
