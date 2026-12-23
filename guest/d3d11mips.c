@@ -320,6 +320,37 @@ static void odd(void) {
     }
 }
 
+/* 段の数 `levels` だけを見る 3 枚の見え方で縮めた、辺 `size` の全ての番の全ての画素。 */
+static void strides(DWORD size, DWORD first, DWORD levels) {
+    static DWORD texels[256];
+    PLANE desc = {0, 0, 0, 3, 0x29, 1, 0, 0, BIND_SRV | BIND_RTV, 0, MISC_MIPS};
+    DWORD words[6] = {0, 5, 0, 0, 0, 3}, all = chain(size, size), sub, i;
+    void *made, *view = NULL, *staging;
+    words[2] = first;
+    words[3] = levels;
+    desc.width = desc.height = size;
+    made = plane(&desc, NULL);
+    for (sub = 0; sub < 3 * all; sub++) {
+        for (i = 0; i < 256; i++) {
+            texels[i] = 0x3F800000 | (sub << 16) | (i << 8);
+        }
+        CTX(UPDATE, CONTEXT2_UPDATE_SUBRESOURCE)(context, made, sub, NULL, texels, size * 4, 0);
+    }
+    SLOT(MAKE_VIEW, device, DEVICE3_CREATE_SHADER_RESOURCE_VIEW)(device, made, words, &view);
+    CTX(PLAIN, CONTEXT2_GENERATE_MIPS)(context, view);
+    staging = back(&desc, made);
+    put_value("strides", size);
+    put_value("first", first);
+    put_value("levels", levels);
+    done();
+    for (sub = 0; sub < 3 * all; sub++) {
+        show("stride", staging, sub, shrunk(size, sub % all), shrunk(size, sub % all));
+    }
+    drop(staging);
+    drop(view);
+    drop(made);
+}
+
 void entry(void) {
     static const DWORD SIZES[][2] = {{2, 1}, {3, 1}, {4, 1}, {5, 1}, {6, 1}, {7, 1}, {9, 1}, {11, 1}, {1, 3}, {1, 5}, {2, 3}, {3, 3}, {5, 3}, {4, 3}};
     static const DWORD VIEWS[][6] = {
@@ -351,6 +382,15 @@ void entry(void) {
     for (i = 0; i < sizeof CUBES / sizeof CUBES[0]; i++) {
         reach("cube", 3, 4, 6, 0x1C, 0x1C, CUBES[i], both);
     }
+    strides(8, 1, 3);
+    strides(8, 0, 3);
+    strides(8, 0, 2);
+    strides(8, 0, 1);
+    strides(8, 1, 2);
+    strides(5, 0, 2);
+    strides(16, 0, 3);
+    strides(16, 0, 4);
+    strides(16, 1, 4);
     reach("typeless", 1, 4, 1, 0x1B, 0x1C, VIEWS[11], both);
     reach("typeless.srgb", 1, 4, 1, 0x1B, 0x1D, VIEWS[11], both);
     reach("single.level", 1, 1, 1, 0x1C, 0x1C, VIEWS[11], both);
