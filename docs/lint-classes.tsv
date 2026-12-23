@@ -33,6 +33,7 @@ cpu-approximation	番人	d3dx9 の計算の近似は型 Single の reciprocal・
 crt-extended	意味	
 crt-handlers	意味	
 crt-ledger	意味	
+crt-quiet-errno	意味	
 ctx-needs	番人	Ctx::whole・view は pub(in crate::win)。規則は needs.rs の外で呼ぶことを止める (Rust の可視性はファイルを選べない)
 d3d9-rows	意味	
 ddraw-layout	番人	desc.rs の型が欄を持つ。規則は位置を数で書くことを止める
@@ -82,6 +83,7 @@ jit-store	番人	Stored::of でだけ作る。規則は書き換えの検出を�
 jit-tier	意味	
 kome-pinned	意味	
 last-input	意味	
+late-loads	意味	
 lent-objects	意味	
 libraries-shared	番人	run::Library の中身 Rc<[u8]> と互換層の Contents::Beside (実行ファイルの横の DLL を写さずに分け持つ)
 link-sets	意味	
@@ -134,6 +136,7 @@ required-lints	方針	コンパイラと clippy の禁止を緩めない
 rewrites-proved	意味	
 root-messages	意味	
 rounding-division	番人	win/division.rs の floor_div・ceil_div。規則は場所ごとの除算を止める
+rows-apart	方針	DLL を足す PR どうしを衝突させない (2026-12-23)
 run-lifetime	意味	
 session-outputs	体裁	接続の試験の比べ方
 session-surface	番人	sake::session の公開の型。規則は内部の型を見せることを止める
