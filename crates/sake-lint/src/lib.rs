@@ -14,6 +14,7 @@
 mod apis;
 mod cache_generations;
 mod changed_only;
+mod checkout_bytes;
 mod ci_scripts;
 mod ci_queue;
 mod flux_sigs;
@@ -70,6 +71,7 @@ mod x87;
 mod proof_vtables;
 mod flux_arms;
 mod flux_views;
+mod flux_borrows;
 mod flux_ice;
 mod api_shadow;
 mod machine_ids;

@@ -3,8 +3,8 @@
 //! 実機 (guest/d3d9state.golden・guest/d3d9param.golden・guest/d3d9bind.golden): 据えても見せる参照は増えず、読むと一つ増える。
 
 use super::code::Stage;
+use super::object::counts::retain;
 use super::image::{put_or_raise, put_words};
-use super::object::retain;
 use super::state::{Key, set_value};
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use crate::end::End;

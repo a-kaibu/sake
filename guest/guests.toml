@@ -3626,6 +3626,12 @@ golden = true
 safeseh = false
 
 [[guest]]
+name = "d3d9chain"
+about = "Direct3D 9 のスワップチェーンと深度の面の答えと、参照の数のゲスト (`guest/d3d9chain.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
 name = "d3d9stretch"
 about = "Direct3D 9 の StretchRect の大きさと形式を変える写しのゲスト (`guest/d3d9stretch.c`)。"
 golden = true
@@ -5511,6 +5517,16 @@ golden = true
 safeseh = false
 
 [[guest]]
+name = "d2ddash"
+about = "Direct2D の線の書式と旗の端の場合 (点線のずれと長さ、つぶれた長方形、引かない線と丸い角) の画素のゲスト (`guest/d2ddash.c`)。"
+golden = true
+
+[[guest]]
+name = "d2dedge"
+about = "Direct2D の塗りと線の端の場合 (混ぜ方の丸め、図形の集まり、遠くはみ出す線) の画素のゲスト (`guest/d2dedge.c`)。"
+golden = true
+
+[[guest]]
 name = "d2derriid"
 about = "D2D1CreateFactory の後の最後のエラーのゲスト (`guest/d2derriid.c`)。プロセスで最初の失敗がIIDの誤りのとき。"
 golden = true
@@ -5546,6 +5562,11 @@ about = "d2d1.dll を名前だけで読み込み、放し、読み込み直し�
 golden = true
 
 [[guest]]
+name = "d2dmark"
+about = "Direct2D の線の旗の組み合わせ (引かない線との境の端、弧、変換した図形と集まり、長さの無い線) の画素のゲスト (`guest/d2dmark.c`)。"
+golden = true
+
+[[guest]]
 name = "d2dmath"
 about = "d2d1.dll の行列・三角関数・ベクトルの長さ・色空間の関数の結果のビットのゲスト (`guest/d2dmath.c`)。"
 golden = true
@@ -5560,6 +5581,11 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d2dgeom"
+about = "Direct2D の FillGeometry で塗った道・曲線・弧・図形の集まりの画素のゲスト (`guest/d2dgeom.c`)。"
+golden = true
+
+[[guest]]
 name = "d2dorder"
 about = "Direct2D の描く命令が画素になる順番 (残った切り抜き・途中の描画先・書き換えたビットマップ) のゲスト (`guest/d2dorder.c`)。"
 golden = true
@@ -5567,6 +5593,16 @@ golden = true
 [[guest]]
 name = "d2dpaint"
 about = "Direct2D のウィンドウの描画先へ描いた長方形・ビットマップ・グラデーション・切り抜きの画素のゲスト (`guest/d2dpaint.c`)。"
+golden = true
+
+[[guest]]
+name = "d2dshape"
+about = "Direct2D の楕円と、傾いた変換の長方形・ビットマップを塗った画素のゲスト (`guest/d2dshape.c`)。"
+golden = true
+
+[[guest]]
+name = "d2dstroke"
+about = "Direct2D の DrawRectangle・DrawEllipse・DrawGeometry が線の書式ごとに引いた線の画素のゲスト (`guest/d2dstroke.c`)。"
 golden = true
 
 [[guest]]
@@ -6498,6 +6534,12 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "x64locks"
+about = "x64 のヒープ・錠・スレッドごとの記憶域・スレッドの縦断シナリオのゲスト (`guest/x64locks.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "x64stop"
 about = "x64 から、32 ビットの関数へ写せない使い方と例外を一つだけ行うゲスト (`guest/x64stop.c`)。"
 machine = "x64"
@@ -6667,6 +6709,60 @@ codepage = 1252
 [[guest]]
 name = "varjapan"
 about = "oleaut32 の VariantChangeTypeEx の、日本語のロケールの数と日時の文字列のゲスト (`guest/varjapan.c`、書き方は guest/varchange.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varadd"
+about = "oleaut32 の二つの値の和の、63 個の値の全ての組のゲスト (`guest/varadd.c`、書き方は guest/varvalue.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varsub"
+about = "oleaut32 の二つの値の差の、63 個の値の全ての組のゲスト (`guest/varsub.c`、書き方は guest/varvalue.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varmul"
+about = "oleaut32 の二つの値の積の、63 個の値の全ての組のゲスト (`guest/varmul.c`、書き方は guest/varvalue.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "vardiv"
+about = "oleaut32 の二つの値の商の、63 個の値の全ての組のゲスト (`guest/vardiv.c`、書き方は guest/varvalue.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varidiv"
+about = "oleaut32 の二つの値の整数の商の、63 個の値の全ての組のゲスト (`guest/varidiv.c`、書き方は guest/varvalue.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varmod"
+about = "oleaut32 の二つの値の整数の商の余りの、63 個の値の全ての組のゲスト (`guest/varmod.c`、書き方は guest/varvalue.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "vardecs"
+about = "oleaut32 のDECIMAL・通貨・8 バイトの整数・浮動小数点の数の計算の境のゲスト (`guest/vardecs.c`、書き方は guest/varvalue.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varkinds"
+about = "oleaut32 のVARIANT の計算の、全ての種類の組と文字列と VarNegのゲスト (`guest/varkinds.c`、書き方は guest/varvalue.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varspot"
+about = "oleaut32 のVARIANT の計算の、答えの置き場所と断る順のゲスト (`guest/varspot.c`、書き方は guest/varvalue.h)。"
 golden = true
 codepage = 1252
 
@@ -7003,5 +7099,34 @@ codepage = 1252
 [[guest]]
 name = "crtprintlong"
 about = "msvcrt.dll の書式の有限でない数・長い精度・桁のあふれる幅と精度を確かめるゲスト (`guest/crtprintlong.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dsformat"
+about = "DirectSound の一次バッファと二次バッファに据えられる形式 (PCM・WAVEFORMATEXTENSIBLE・浮動小数・圧縮) を確かめるゲスト (`guest/dsformat.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
+name = "enumthread"
+about = "スレッドのトップレベルのウィンドウの並びを EnumThreadWindows で読むゲスト (`guest/enumthread.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "raiseback"
+about = "前面にいないときといるときに、隠れたウィンドウを先頭へ動かすゲスト (`guest/raiseback.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "iconinfo"
+about = "カーソルの熱点と面を GetIconInfo で写し取るゲスト (`guest/iconinfo.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "childback"
+about = "別のスレッドの子ウィンドウを SetWindowPos で並べ替えるゲスト (`guest/childback.c`、体験版 9ecf)。"
 golden = true
 codepage = 1252
