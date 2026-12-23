@@ -4,6 +4,9 @@
 
 use super::{MAXIMUM_PROCESSORS, Mask, PROCESSORS, Placement};
 
+
+
+
 /// 任意のマスク。
 fn any_mask() -> Mask {
     let mask = Mask::of(kani::any());

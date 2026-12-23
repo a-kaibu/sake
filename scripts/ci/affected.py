@@ -792,6 +792,10 @@ WASM = (r"^(?:crates/(?!sake-(?:bench|census|cli|harness|host-fake|host-native|l
         r"|Cargo\.(?:toml|lock)$|\.cargo/|rust-toolchain\.toml$)")
 
 
+# 配る wasm の作り方。crate のソースを変えただけの PR は wasm32 の検査だけをし、最適化した wasm は main の run が作る。
+SHIPPED = r"^(?:Cargo\.toml$|\.cargo/|rust-toolchain\.toml$)"
+
+
 # oracle の二つの組: この CPU・TestFloat・80386 の記録との比較 (checks/ の三つが使う crate) と、Win32 の型の表。片方だけを変えた PR が、もう片方の
 # ヘッダの取り寄せ (20 秒) や命令の試験 (50 秒) を待っていた。
 ORACLES = {
@@ -820,7 +824,7 @@ def jobs(change, tests, proofs):
     (こた 2026-12-22「もっと！ドラスティックに」。二つが PR の run の長さと枠の大半を占めていた)。
     """
     if change is None:
-        return dict.fromkeys(("test", "windows", "sake-windows", "trials", "cross", "stages", "oracle", *ORACLES, "bench", "kani", "flux", "wasm", "arm64"), True)
+        return dict.fromkeys(("test", "windows", "sake-windows", "trials", "cross", "stages", "oracle", *ORACLES, "bench", "kani", "flux", "wasm", "shipped", "arm64"), True)
     flux = flux_files(change)
     native, hosted = native_guests(change)
     wanted = {
@@ -835,6 +839,7 @@ def jobs(change, tests, proofs):
         "kani": proofs is None or bool(proofs) or matches(change, r"^guest/crt/"),
         "flux": flux is None or bool(flux),
         "wasm": matches(change, WASM),
+        "shipped": matches(change, SHIPPED) or "wasm" in edited_jobs(change),
         "arm64": matches(change, r"^(?:docs/tests-arm64\.txt$|crates/sake-(?:linux|arm64|process)/|crates/sake-testkit/(?:build|src/linux)\.rs$|crates/sake-guestbuild/|guest/linux/)"),
     }
     edited = edited_jobs(change)

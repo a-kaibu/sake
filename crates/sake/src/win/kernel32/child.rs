@@ -233,7 +233,7 @@ pub(in crate::win) fn with_extension(name: &[u8]) -> Vec<u8> {
 /// # 契約
 /// - 拒む: 実行ファイルか `PATH` のディレクトリの名前を読めなければ `api` の `Unsupported`
 /// - 後: 区切りかドライブがあれば現在のディレクトリだけ。他は親の実行ファイルのディレクトリ・現在のディレクトリ・
-///   `C:\Windows\system32`・`C:\Windows\System`・`C:\Windows`・`PATH` の空でない各ディレクトリ
+///   `C:\Windows\SYSTEM32`・`C:\Windows\System`・`C:\Windows`・`PATH` の空でない各ディレクトリ
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (道筋を作るだけ)
 #[flux_rs::spec(fn(&Ctx<Kernel32>, &[u8]) -> Result<Vec<HostPath>, End>)]
@@ -248,7 +248,7 @@ fn search_dirs(ctx: &Ctx<'_, '_, Kernel32>, name: &[u8]) -> Result<Vec<HostPath>
 ///
 /// # 契約
 /// - 拒む: 実行ファイルか `PATH` のディレクトリの名前を読めなければ `api` の `Unsupported`
-/// - 後: 親の実行ファイルのディレクトリ・現在のディレクトリ・`C:\Windows\system32`・`C:\Windows\System`・`C:\Windows`・
+/// - 後: 親の実行ファイルのディレクトリ・現在のディレクトリ・`C:\Windows\SYSTEM32`・`C:\Windows\System`・`C:\Windows`・
 ///   `PATH` の空でない各ディレクトリ @test(sake::guests mmioname::the_default_host_matches_windows)
 pub(super) fn standard_dirs(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str) -> Result<Vec<HostPath>, End> {
     let current = ctx.dll().current_dir.clone();
@@ -261,7 +261,7 @@ pub(super) fn standard_dirs(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str) -> R
     let exe = resolve(&ctx.dll().process_text.exe_ansi, page, &root).map_err(refused)?;
     let exe_dir = HostPath::new(exe.parts().split_last().map_or_else(Vec::new, |(_, parents)| parents.to_vec()));
     let windows = |parts: &[&str]| HostPath::new(parts.iter().map(|&part| Wtf8::from(part)).collect());
-    let mut dirs = vec![exe_dir, current, windows(&["Windows", "system32"]), windows(&["Windows", "System"]), windows(&["Windows"])];
+    let mut dirs = vec![exe_dir, current, windows(&["Windows", "SYSTEM32"]), windows(&["Windows", "System"]), windows(&["Windows"])];
     if let Some(path) = ctx.dll().environment.value(b"PATH") {
         for dir in path.split(|&byte| byte == b';') {
             if dir.is_empty() {

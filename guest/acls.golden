@@ -1,0 +1,281 @@
+acls: start
+size=0x00000000 init result=0x00000000 error=0x0000007a bytes=cdcdcdcdcdcdcdcdcdcdcdcd
+size=0x00000007 init result=0x00000000 error=0x0000007a bytes=cdcdcdcdcdcdcdcdcdcdcdcd
+size=0x00000008 init result=0x00000001 error=0x000004d2 bytes=0200080000000000cdcdcdcd
+size=0x00000009 init result=0x00000001 error=0x000004d2 bytes=0200080000000000cdcdcdcd
+size=0x0000000a init result=0x00000001 error=0x000004d2 bytes=0200080000000000cdcdcdcd
+size=0x0000000b init result=0x00000001 error=0x000004d2 bytes=0200080000000000cdcdcdcd
+size=0x0000000c init result=0x00000001 error=0x000004d2 bytes=02000c0000000000cdcdcdcd
+size=0x00000040 init result=0x00000001 error=0x000004d2 bytes=0200400000000000cdcdcdcd
+size=0x0000fffc init result=0x00000001 error=0x000004d2 bytes=0200fcff00000000cdcdcdcd
+size=0x0000ffff init result=0x00000000 error=0x00000057 bytes=cdcdcdcdcdcdcdcdcdcdcdcd
+size=0x00010000 init result=0x00000000 error=0x00000057 bytes=cdcdcdcdcdcdcdcdcdcdcdcd
+revision=0x00000000 init result=0x00000000 error=0x00000057 bytes=cdcdcdcdcdcdcdcdcdcdcdcd
+revision=0x00000001 init result=0x00000000 error=0x00000057 bytes=cdcdcdcdcdcdcdcdcdcdcdcd
+revision=0x00000002 init result=0x00000001 error=0x000004d2 bytes=0200400000000000cdcdcdcd
+revision=0x00000003 init result=0x00000001 error=0x000004d2 bytes=0300400000000000cdcdcdcd
+revision=0x00000004 init result=0x00000001 error=0x000004d2 bytes=0400400000000000cdcdcdcd
+revision=0x00000005 init result=0x00000000 error=0x00000057 bytes=cdcdcdcdcdcdcdcdcdcdcdcd
+revision=0x00000006 init result=0x00000000 error=0x00000057 bytes=cdcdcdcdcdcdcdcdcdcdcdcd
+valid.null result=0x00000000 error=0x00000538
+valid.revision=0x00000000 result=0x00000000 error=0x00000538
+valid.revision=0x00000001 result=0x00000000 error=0x00000538
+valid.revision=0x00000002 result=0x00000001 error=0x000004d2
+valid.revision=0x00000003 result=0x00000001 error=0x000004d2
+valid.revision=0x00000004 result=0x00000001 error=0x000004d2
+valid.revision=0x00000005 result=0x00000000 error=0x00000538
+valid.pad1 result=0x00000001 error=0x000004d2
+valid.pad2 result=0x00000001 error=0x000004d2
+valid.size62 result=0x00000001 error=0x000004d2
+valid.size63 result=0x00000001 error=0x000004d2
+valid.size4 result=0x00000000 error=0x00000538
+valid.one_ace result=0x00000001 error=0x000004d2
+valid.count_with_unset_ace result=0x00000000 error=0x00000538
+valid.ace_size23 result=0x00000000 error=0x00000538
+valid.ace_size20 result=0x00000000 error=0x00000538
+valid.ace_size28 result=0x00000001 error=0x000004d2
+valid.ace_size60 result=0x00000000 error=0x00000538
+valid.ace_bad_sid result=0x00000000 error=0x00000538
+valid.ace_long_sid result=0x00000000 error=0x00000538
+valid.ace_unknown_type result=0x00000001 error=0x000004d2
+add.allowed result=0x00000001 error=0x000004d2 bytes=02003c0001000000000018007856341201020000000000052000000021020000cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd
+add.denied result=0x00000001 error=0x000004d2 bytes=02003c0002000000000018007856341201020000000000052000000021020000010018000100008001020000000000052000000021020000cdcdcdcd
+add.full result=0x00000000 error=0x00000540 bytes=02003c0002000000000018007856341201020000000000052000000021020000010018000100008001020000000000052000000021020000cdcdcdcd
+add.exact result=0x00000001 error=0x000004d2 bytes=0200200001000000000018000100000001020000000000052000000021020000cdcdcdcd
+add.short result=0x00000000 error=0x00000540 bytes=02001c0000000000cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd
+add.bad_sid result=0x00000000 error=0x00000539 bytes=02003c0000000000cdcdcdcd
+add.bad_acl result=0x00000000 error=0x00000538 bytes=01003c0000000000cdcdcdcd
+add.revision=0x00000000 result=0x00000001 error=0x000004d2 bytes=02003c000100000000001800
+add.to4.revision=0x00000000 result=0x00000001 error=0x000004d2 bytes=04003c000100000000001800
+add.revision=0x00000001 result=0x00000001 error=0x000004d2 bytes=02003c000100000000001800
+add.to4.revision=0x00000001 result=0x00000001 error=0x000004d2 bytes=04003c000100000000001800
+add.revision=0x00000002 result=0x00000001 error=0x000004d2 bytes=02003c000100000000001800
+add.to4.revision=0x00000002 result=0x00000001 error=0x000004d2 bytes=04003c000100000000001800
+add.revision=0x00000003 result=0x00000001 error=0x000004d2 bytes=03003c000100000000001800
+add.to4.revision=0x00000003 result=0x00000001 error=0x000004d2 bytes=04003c000100000000001800
+add.revision=0x00000004 result=0x00000001 error=0x000004d2 bytes=04003c000100000000001800
+add.to4.revision=0x00000004 result=0x00000001 error=0x000004d2 bytes=04003c000100000000001800
+add.revision=0x00000005 result=0x00000000 error=0x0000051a bytes=02003c000000000000001800
+add.to4.revision=0x00000005 result=0x00000000 error=0x0000051a bytes=04003c000000000000001800
+add.flags=0x00000000 allowed result=0x00000001 error=0x000004d2 bytes=02003c0001000000000018000100000001020000000000052000000021020000
+add.flags=0x00000000 denied result=0x00000001 error=0x000004d2 bytes=02003c0001000000010018000100000001020000000000052000000021020000
+add.flags=0x00000001 allowed result=0x00000001 error=0x000004d2 bytes=02003c0001000000000118000100000001020000000000052000000021020000
+add.flags=0x00000001 denied result=0x00000001 error=0x000004d2 bytes=02003c0001000000010118000100000001020000000000052000000021020000
+add.flags=0x00000010 allowed result=0x00000001 error=0x000004d2 bytes=02003c0001000000001018000100000001020000000000052000000021020000
+add.flags=0x00000010 denied result=0x00000001 error=0x000004d2 bytes=02003c0001000000011018000100000001020000000000052000000021020000
+add.flags=0x0000001f allowed result=0x00000001 error=0x000004d2 bytes=02003c0001000000001f18000100000001020000000000052000000021020000
+add.flags=0x0000001f denied result=0x00000001 error=0x000004d2 bytes=02003c0001000000011f18000100000001020000000000052000000021020000
+add.flags=0x00000020 allowed result=0x00000001 error=0x000004d2 bytes=02003c0001000000002018000100000001020000000000052000000021020000
+add.flags=0x00000020 denied result=0x00000000 error=0x000003ec bytes=02003c0000000000002018000100000001020000000000052000000021020000
+add.flags=0x00000040 allowed result=0x00000000 error=0x000003ec bytes=02003c0000000000002018000100000001020000000000052000000021020000
+add.flags=0x00000040 denied result=0x00000000 error=0x000003ec bytes=02003c0000000000002018000100000001020000000000052000000021020000
+add.flags=0x00000080 allowed result=0x00000000 error=0x000003ec bytes=02003c0000000000002018000100000001020000000000052000000021020000
+add.flags=0x00000080 denied result=0x00000000 error=0x000003ec bytes=02003c0000000000002018000100000001020000000000052000000021020000
+add.flags=0x000000c0 allowed result=0x00000000 error=0x000003ec bytes=02003c0000000000002018000100000001020000000000052000000021020000
+add.flags=0x000000c0 denied result=0x00000000 error=0x000003ec bytes=02003c0000000000002018000100000001020000000000052000000021020000
+add.flags=0x00000100 allowed result=0x00000000 error=0x000003ec bytes=02003c0000000000002018000100000001020000000000052000000021020000
+add.flags=0x00000100 denied result=0x00000000 error=0x000003ec bytes=02003c0000000000002018000100000001020000000000052000000021020000
+list.index=0x00000000 result=0x00000001 error=0x000004d2 bytes=0200c80004000000000018000001000001020000000000052000000021020000000018000101000001020000000000052000000021020000010018000100000001020000000000052000000021020000010018000200000001020000000000052000000021020000cdcdcdcdcdcdcdcd
+list.index=0x00000001 result=0x00000001 error=0x000004d2 bytes=0200c80004000000010018000100000001020000000000052000000021020000000018000001000001020000000000052000000021020000000018000101000001020000000000052000000021020000010018000200000001020000000000052000000021020000cdcdcdcdcdcdcdcd
+list.index=0x00000002 result=0x00000001 error=0x000004d2 bytes=0200c80004000000010018000100000001020000000000052000000021020000010018000200000001020000000000052000000021020000000018000001000001020000000000052000000021020000000018000101000001020000000000052000000021020000cdcdcdcdcdcdcdcd
+list.index=0x00000005 result=0x00000001 error=0x000004d2 bytes=0200c80004000000010018000100000001020000000000052000000021020000010018000200000001020000000000052000000021020000000018000001000001020000000000052000000021020000000018000101000001020000000000052000000021020000cdcdcdcdcdcdcdcd
+list.index=0xffffffff result=0x00000001 error=0x000004d2 bytes=0200c80004000000010018000100000001020000000000052000000021020000010018000200000001020000000000052000000021020000000018000001000001020000000000052000000021020000000018000101000001020000000000052000000021020000cdcdcdcdcdcdcdcd
+list.no_room result=0x00000000 error=0x0000007a bytes=02003c000000000001001800
+list.cut result=0x00000000 error=0x00000057 bytes=02003c000000000001001800
+list.empty result=0x00000001 error=0x000004d2 bytes=02003c000000000001001800
+list.revision4 result=0x00000001 error=0x000004d2 bytes=04003c000100000000001800
+list.revision1 result=0x00000001 error=0x000004d2 bytes=02003c000100000000001800
+ace.index=0x00000000 result=0x00000001 error=0x000004d2 at=0x00000008
+ace.index=0x00000001 result=0x00000001 error=0x000004d2 at=0x00000020
+ace.index=0x00000002 result=0x00000000 error=0x00000057 at=0xcdcdcdcd
+ace.index=0x00000003 result=0x00000000 error=0x00000057 at=0xcdcdcdcd
+information.kind=0x00000000 bytes=0x00000000 result=0x00000000 error=0x00000057 got=cdcdcdcdcdcdcdcdcdcdcdcd
+information.kind=0x00000000 bytes=0x00000004 result=0x00000000 error=0x00000057 got=cdcdcdcdcdcdcdcdcdcdcdcd
+information.kind=0x00000000 bytes=0x00000008 result=0x00000000 error=0x00000057 got=cdcdcdcdcdcdcdcdcdcdcdcd
+information.kind=0x00000000 bytes=0x0000000c result=0x00000000 error=0x00000057 got=cdcdcdcdcdcdcdcdcdcdcdcd
+information.kind=0x00000001 bytes=0x00000000 result=0x00000000 error=0x0000007a got=cdcdcdcdcdcdcdcdcdcdcdcd
+information.kind=0x00000001 bytes=0x00000004 result=0x00000001 error=0x000004d2 got=02000000cdcdcdcdcdcdcdcd
+information.kind=0x00000001 bytes=0x00000008 result=0x00000001 error=0x000004d2 got=02000000cdcdcdcdcdcdcdcd
+information.kind=0x00000001 bytes=0x0000000c result=0x00000001 error=0x000004d2 got=02000000cdcdcdcdcdcdcdcd
+information.kind=0x00000002 bytes=0x00000000 result=0x00000000 error=0x0000007a got=cdcdcdcdcdcdcdcdcdcdcdcd
+information.kind=0x00000002 bytes=0x00000004 result=0x00000000 error=0x0000007a got=cdcdcdcdcdcdcdcdcdcdcdcd
+information.kind=0x00000002 bytes=0x00000008 result=0x00000000 error=0x0000007a got=cdcdcdcdcdcdcdcdcdcdcdcd
+information.kind=0x00000002 bytes=0x0000000c result=0x00000001 error=0x000004d2 got=02000000380000002c000000
+information.kind=0x00000003 bytes=0x00000000 result=0x00000000 error=0x00000057 got=cdcdcdcdcdcdcdcdcdcdcdcd
+information.kind=0x00000003 bytes=0x00000004 result=0x00000000 error=0x00000057 got=cdcdcdcdcdcdcdcdcdcdcdcd
+information.kind=0x00000003 bytes=0x00000008 result=0x00000000 error=0x00000057 got=cdcdcdcdcdcdcdcdcdcdcdcd
+information.kind=0x00000003 bytes=0x0000000c result=0x00000000 error=0x00000057 got=cdcdcdcdcdcdcdcdcdcdcdcd
+information.bad_acl result=0x00000000 error=0x00000057
+descriptor.revision=0x00000000 result=0x00000000 error=0x00000519 head=cdcdcdcd owner=kept group=kept sacl=kept dacl=kept after=kept
+  control result=0x00000000 error=0x00000519 control=0x0000cdcd revision=0x000000cd
+  owner result=0x00000000 error=0x00000519 sid=kept defaulted=0xcdcdcdcd
+  group result=0x00000000 error=0x00000519 sid=kept defaulted=0xcdcdcdcd
+  dacl result=0x00000000 error=0x00000519 present=0xcdcdcdcd acl=kept defaulted=0xcdcdcdcd
+  valid result=0x00000000 error=0x0000053a
+descriptor.revision=0x00000001 result=0x00000001 error=0x000004d2 head=01000000 owner=null group=null sacl=null dacl=null after=kept
+  control result=0x00000001 error=0x000004d2 control=0x00000000 revision=0x00000001
+  owner result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  group result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  dacl result=0x00000001 error=0x000004d2 present=0x00000000 acl=kept defaulted=0x00000000
+  length result=0x00000014 error=0x000004d2
+  valid result=0x00000001 error=0x000004d2
+descriptor.revision=0x00000002 result=0x00000000 error=0x00000519 head=cdcdcdcd owner=kept group=kept sacl=kept dacl=kept after=kept
+  control result=0x00000000 error=0x00000519 control=0x0000cdcd revision=0x000000cd
+  owner result=0x00000000 error=0x00000519 sid=kept defaulted=0xcdcdcdcd
+  group result=0x00000000 error=0x00000519 sid=kept defaulted=0xcdcdcdcd
+  dacl result=0x00000000 error=0x00000519 present=0xcdcdcdcd acl=kept defaulted=0xcdcdcdcd
+  valid result=0x00000000 error=0x0000053a
+descriptor.revision=0x00000003 result=0x00000000 error=0x00000519 head=cdcdcdcd owner=kept group=kept sacl=kept dacl=kept after=kept
+  control result=0x00000000 error=0x00000519 control=0x0000cdcd revision=0x000000cd
+  owner result=0x00000000 error=0x00000519 sid=kept defaulted=0xcdcdcdcd
+  group result=0x00000000 error=0x00000519 sid=kept defaulted=0xcdcdcdcd
+  dacl result=0x00000000 error=0x00000519 present=0xcdcdcdcd acl=kept defaulted=0xcdcdcdcd
+  valid result=0x00000000 error=0x0000053a
+set.dacl result=0x00000001 error=0x000004d2 head=01000400 owner=null group=null sacl=null dacl=acl after=kept
+  control result=0x00000001 error=0x000004d2 control=0x00000004 revision=0x00000001
+  owner result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  group result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  dacl result=0x00000001 error=0x000004d2 present=0x00000001 acl=acl defaulted=0x00000000
+  length result=0x00000054 error=0x000004d2
+  valid result=0x00000001 error=0x000004d2
+set.dacl.defaulted result=0x00000001 error=0x000004d2 head=01000c00 owner=null group=null sacl=null dacl=acl after=kept
+  control result=0x00000001 error=0x000004d2 control=0x0000000c revision=0x00000001
+  owner result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  group result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  dacl result=0x00000001 error=0x000004d2 present=0x00000001 acl=acl defaulted=0x00000001
+  length result=0x00000054 error=0x000004d2
+  valid result=0x00000001 error=0x000004d2
+set.dacl.null result=0x00000001 error=0x000004d2 head=01000400 owner=null group=null sacl=null dacl=null after=kept
+  control result=0x00000001 error=0x000004d2 control=0x00000004 revision=0x00000001
+  owner result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  group result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  dacl result=0x00000001 error=0x000004d2 present=0x00000001 acl=null defaulted=0x00000000
+  length result=0x00000014 error=0x000004d2
+  valid result=0x00000001 error=0x000004d2
+set.dacl.absent result=0x00000001 error=0x000004d2 head=01000000 owner=null group=null sacl=null dacl=null after=kept
+  control result=0x00000001 error=0x000004d2 control=0x00000000 revision=0x00000001
+  owner result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  group result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  dacl result=0x00000001 error=0x000004d2 present=0x00000000 acl=kept defaulted=0x00000000
+  length result=0x00000014 error=0x000004d2
+  valid result=0x00000001 error=0x000004d2
+set.owner result=0x00000001 error=0x000004d2 head=01000000 owner=users group=null sacl=null dacl=null after=kept
+  control result=0x00000001 error=0x000004d2 control=0x00000000 revision=0x00000001
+  owner result=0x00000001 error=0x000004d2 sid=users defaulted=0x00000000
+  group result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  dacl result=0x00000001 error=0x000004d2 present=0x00000000 acl=kept defaulted=0x00000000
+  length result=0x00000024 error=0x000004d2
+  valid result=0x00000001 error=0x000004d2
+set.owner.defaulted result=0x00000001 error=0x000004d2 head=01000100 owner=users group=null sacl=null dacl=null after=kept
+  control result=0x00000001 error=0x000004d2 control=0x00000001 revision=0x00000001
+  owner result=0x00000001 error=0x000004d2 sid=users defaulted=0x00000001
+  group result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  dacl result=0x00000001 error=0x000004d2 present=0x00000000 acl=kept defaulted=0x00000000
+  length result=0x00000024 error=0x000004d2
+  valid result=0x00000001 error=0x000004d2
+set.owner.broken result=0x00000001 error=0x000004d2 head=01000000 owner=broken group=null sacl=null dacl=null after=kept
+  control result=0x00000001 error=0x000004d2 control=0x00000000 revision=0x00000001
+  owner result=0x00000001 error=0x000004d2 sid=broken defaulted=0x00000000
+  group result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  dacl result=0x00000001 error=0x000004d2 present=0x00000000 acl=kept defaulted=0x00000000
+  length result=0x00000024 error=0x000004d2
+  valid result=0x00000000 error=0x0000053a
+set.owner.null result=0x00000001 error=0x000004d2 head=01000100 owner=null group=null sacl=null dacl=null after=kept
+  control result=0x00000001 error=0x000004d2 control=0x00000001 revision=0x00000001
+  owner result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000001
+  group result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  dacl result=0x00000001 error=0x000004d2 present=0x00000000 acl=kept defaulted=0x00000000
+  length result=0x00000014 error=0x000004d2
+  valid result=0x00000001 error=0x000004d2
+set.group result=0x00000001 error=0x000004d2 head=01000300 owner=null group=users sacl=null dacl=null after=kept
+  control result=0x00000001 error=0x000004d2 control=0x00000003 revision=0x00000001
+  owner result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000001
+  group result=0x00000001 error=0x000004d2 sid=users defaulted=0x00000001
+  dacl result=0x00000001 error=0x000004d2 present=0x00000000 acl=kept defaulted=0x00000000
+  length result=0x00000024 error=0x000004d2
+  valid result=0x00000001 error=0x000004d2
+set.group.null result=0x00000001 error=0x000004d2 head=01000100 owner=null group=null sacl=null dacl=null after=kept
+  control result=0x00000001 error=0x000004d2 control=0x00000001 revision=0x00000001
+  owner result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000001
+  group result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  dacl result=0x00000001 error=0x000004d2 present=0x00000000 acl=kept defaulted=0x00000000
+  length result=0x00000014 error=0x000004d2
+  valid result=0x00000001 error=0x000004d2
+set.sacl result=0x00000001 error=0x000004d2 head=01003100 owner=null group=null sacl=acl dacl=null after=kept
+  control result=0x00000001 error=0x000004d2 control=0x00000031 revision=0x00000001
+  owner result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000001
+  group result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  dacl result=0x00000001 error=0x000004d2 present=0x00000000 acl=kept defaulted=0x00000000
+  length result=0x00000054 error=0x000004d2
+  valid result=0x00000001 error=0x000004d2
+set.sacl.absent result=0x00000001 error=0x000004d2 head=01002100 owner=null group=null sacl=acl dacl=null after=kept
+  control result=0x00000001 error=0x000004d2 control=0x00000021 revision=0x00000001
+  owner result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000001
+  group result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  dacl result=0x00000001 error=0x000004d2 present=0x00000000 acl=kept defaulted=0x00000000
+  length result=0x00000014 error=0x000004d2
+  valid result=0x00000001 error=0x000004d2
+broken_dacl.valid result=0x00000000 error=0x0000053a
+broken_dacl.length result=0x00000064 error=0x000004d2
+revision2.set.owner result=0x00000000 error=0x00000519 head=02002400 owner=users group=null sacl=acl dacl=acl after=kept
+  control result=0x00000000 error=0x00000519 control=0x0000cdcd revision=0x00000002
+  owner result=0x00000000 error=0x00000519 sid=kept defaulted=0xcdcdcdcd
+  group result=0x00000000 error=0x00000519 sid=kept defaulted=0xcdcdcdcd
+  dacl result=0x00000000 error=0x00000519 present=0xcdcdcdcd acl=kept defaulted=0xcdcdcdcd
+  length result=0x00000064 error=0x000004d2
+  valid result=0x00000000 error=0x0000053a
+revision2.set.dacl result=0x00000000 error=0x00000519 head=02002400 owner=users group=null sacl=acl dacl=acl after=kept
+  control result=0x00000000 error=0x00000519 control=0x0000cdcd revision=0x00000002
+  owner result=0x00000000 error=0x00000519 sid=kept defaulted=0xcdcdcdcd
+  group result=0x00000000 error=0x00000519 sid=kept defaulted=0xcdcdcdcd
+  dacl result=0x00000000 error=0x00000519 present=0xcdcdcdcd acl=kept defaulted=0xcdcdcdcd
+  length result=0x00000064 error=0x000004d2
+  valid result=0x00000000 error=0x0000053a
+valid.null result=0x00000000 error=0x0000053a
+relative.set.owner result=0x00000000 error=0x0000053a head=01000080 owner=null group=null sacl=null dacl=null after=kept
+  control result=0x00000001 error=0x000004d2 control=0x00008000 revision=0x00000001
+  owner result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  group result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  dacl result=0x00000001 error=0x000004d2 present=0x00000000 acl=kept defaulted=0x00000000
+  length result=0x00000014 error=0x000004d2
+  valid result=0x00000001 error=0x000004d2
+relative.set.dacl result=0x00000000 error=0x0000053a head=01000080 owner=null group=null sacl=null dacl=null after=kept
+  control result=0x00000001 error=0x000004d2 control=0x00008000 revision=0x00000001
+  owner result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  group result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  dacl result=0x00000001 error=0x000004d2 present=0x00000000 acl=kept defaulted=0x00000000
+  length result=0x00000014 error=0x000004d2
+  valid result=0x00000001 error=0x000004d2
+defaulted.absent result=0x00000001 error=0x000004d2 head=01000800 owner=null group=null sacl=null dacl=acl after=kept
+  control result=0x00000001 error=0x000004d2 control=0x00000008 revision=0x00000001
+  owner result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  group result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  dacl result=0x00000001 error=0x000004d2 present=0x00000000 acl=kept defaulted=0x00000000
+  length result=0x00000014 error=0x000004d2
+  valid result=0x00000001 error=0x000004d2
+relative.full result=0x00000001 error=0x000004d2 head=01001d80 owner=other group=other sacl=other dacl=other after=kept
+  control result=0x00000001 error=0x000004d2 control=0x0000801d revision=0x00000001
+  owner result=0x00000001 error=0x000004d2 sid=users defaulted=0x00000001
+  group result=0x00000001 error=0x000004d2 sid=users defaulted=0x00000000
+  dacl result=0x00000001 error=0x000004d2 present=0x00000001 acl=acl defaulted=0x00000001
+  length result=0x000000b4 error=0x000004d2
+  valid result=0x00000001 error=0x000004d2
+relative.null_dacl result=0x00000001 error=0x000004d2 head=01001d80 owner=other group=other sacl=other dacl=null after=kept
+  control result=0x00000001 error=0x000004d2 control=0x0000801d revision=0x00000001
+  owner result=0x00000001 error=0x000004d2 sid=users defaulted=0x00000001
+  group result=0x00000001 error=0x000004d2 sid=users defaulted=0x00000000
+  dacl result=0x00000001 error=0x000004d2 present=0x00000001 acl=null defaulted=0x00000001
+  length result=0x00000074 error=0x000004d2
+  valid result=0x00000001 error=0x000004d2
+relative.broken_owner.valid result=0x00000000 error=0x0000053a
+relative.broken_group.valid result=0x00000000 error=0x0000053a
+relative.broken_sacl.valid result=0x00000000 error=0x0000053a
+extra result=0x00000001 error=0x000004d2 head=01551d80 owner=other group=other sacl=null dacl=null after=kept
+  control result=0x00000001 error=0x000004d2 control=0x0000801d revision=0x00000001
+  owner result=0x00000001 error=0x000004d2 sid=users defaulted=0x00000001
+  group result=0x00000001 error=0x000004d2 sid=users defaulted=0x00000000
+  dacl result=0x00000001 error=0x000004d2 present=0x00000001 acl=null defaulted=0x00000001
+  length result=0x00000034 error=0x000004d2
+  valid result=0x00000001 error=0x000004d2
+unreadable.valid result=0x00000000 error=0x0000053a
+acls: end

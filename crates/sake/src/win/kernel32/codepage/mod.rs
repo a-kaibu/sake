@@ -751,11 +751,20 @@ pub(crate) fn drawn_japanese(bytes: &[u8]) -> Option<Vec<u16>> {
 pub(crate) fn ansi(units: &[u16], code_page: CodePage) -> Option<Vec<u8>> {
     match code_page {
         CodePage::Western => units.iter().map(|unit| western(*unit).or(matches!(unit, 0x3040..=0x30FF | 0x4E00..=0x9FFF).then_some(b'?'))).collect(),
-        CodePage::Japanese => {
-            let [default, _] = CP932_INFO.default_char;
-            Some(encode_into(units, true, default, None).bytes)
-        }
+        CodePage::Japanese => Some(cp932_bytes(units)),
     }
+}
+
+/// UTF-16 の文字列を 932 のバイトにする。
+///
+/// # 契約
+/// - 後: WideCharToMultiByte(932, 0) と同じバイト (最も近い文字にもできなければ既定の文字 `?`) @test(sake::guests loadstr_matches_japanese_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u16]) -> Vec<u8>)]
+pub(in crate::win::kernel32) fn cp932_bytes(units: &[u16]) -> Vec<u8> {
+    let [default, _] = CP932_INFO.default_char;
+    encode_into(units, true, default, None).bytes
 }
 
 /// 932 の ANSI の性質: どの文字も一バイトか二バイトになり (変換できなければ既定の文字 `?`)、ASCII はそのまま。

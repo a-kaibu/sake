@@ -11,7 +11,8 @@ use crate::win::kernel32::vm::Origin;
 use crate::pe::Symbol;
 use crate::win::error::WinError;
 use crate::win::kernel32::vm::BasicInfo;
-use crate::win::{GateTarget, Reply, Start, TlsReason};
+use crate::win::kernel32::vm::look::Look;
+use crate::win::{GateTarget, Reply, Start, TlsReason, state};
 
 use super::Kernel32;
 use super::dynamic::TablePath;
@@ -37,6 +38,32 @@ pub(super) fn release_exit(ctx: &mut Ctx<'_, '_, Kernel32>, last: Option<ObjectI
 /// - 失敗: 何も変えない
 pub(super) fn exe_file_name<'a>(ctx: &'a Ctx<'_, '_, Kernel32>) -> &'a str {
     ctx.view().exe_file_name()
+}
+
+/// 番号 `id` のスレッドが、休んでいるプロセスに動いているか。
+///
+/// # 契約
+/// - 後: 他の、終わっていないプロセスに番号 `id` のスレッドがあれば真 @test(sake::guests procthr::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(&Ctx<Kernel32>, u32) -> bool)]
+pub(super) fn foreign_thread(ctx: &Ctx<'_, '_, Kernel32>, id: u32) -> bool {
+    ctx.view().foreign_thread(id)
+}
+
+/// 始まりから全てのプロセスが使った CPU の時間 (ナノ秒)。
+///
+/// # 契約
+/// - 後: [`crate::win::Windows::charge`] で付けた時間の和 @test(sake::cputime computing_threads_are_charged_the_cpu_time)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 時間はどの値でも (覚えた値を返すだけ)
+#[flux_rs::spec(fn(&Ctx<Kernel32>) -> u64)]
+pub(super) const fn busy_nanos(ctx: &Ctx<'_, '_, Kernel32>) -> u64 {
+    ctx.view().busy_nanos()
 }
 
 /// 終わっていないプロセスの、プロセス ID の順の一覧。
@@ -393,6 +420,50 @@ pub(super) fn virtual_protect(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32, size: 
     win.virtual_protect(env, addr, size, protect_value)
 }
 
+/// 番地 `addr` のページの見え方 (触れない)。
+///
+/// # 契約
+/// - 拒む: マッピングが 32 ビットに収まらないか、`PAGE_*` に無い権限なら `End`
+/// - 後: [`crate::win::Windows::look`] の答え @test(sake::guests othermem::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 調べるためにプロセス全体を借りるだけで、確保の状態は変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> Result<Look, End>)]
+pub(super) fn look(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Result<Look, End> {
+    let (win, env) = ctx.whole();
+    win.look(env, addr)
+}
+
+/// `addr` から `size` バイトが全て読めるか (触れない)。
+///
+/// # 契約
+/// - 拒む: [`look`] の拒むもの
+/// - 後: [`crate::win::Windows::readable`] の答え @test(sake::guests othermem::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 調べるためにプロセス全体を借りるだけで、確保の状態は変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, u32) -> Result<bool, End>)]
+pub(super) fn readable(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32, size: u32) -> Result<bool, End> {
+    let (win, env) = ctx.whole();
+    win.readable(env, addr, size)
+}
+
+/// `addr` から `size` バイトのページを留める (`hold`) か、留めるのをやめる。
+///
+/// # 契約
+/// - 拒む: 一度に留められる数を超えるか、留めていないページをやめるなら、何も変えずに偽
+/// - 後: 範囲のページは全て留めたページ (`hold`) か、全て留めたページではない @test(sake::guests othermem::the_default_host_matches_windows)
+/// - 変える: ctx
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, u32, bool) -> bool)]
+pub(super) fn hold_pages(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32, size: u32, hold: bool) -> bool {
+    let (win, _) = ctx.whole();
+    if hold { win.lock_pages(addr, size) } else { win.unlock_pages(addr, size) }
+}
+
 /// 利用者の範囲の確保の長さの和 (GlobalMemoryStatus の仮想の空き)。
 ///
 /// # 契約
@@ -476,6 +547,24 @@ pub(super) fn slot_area(ctx: &Ctx<'_, '_, Kernel32>, thread: ThreadId) -> Result
 pub(super) fn write_slot(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, index: u32, value: u32) -> Result<Result<(), Resource>, End> {
     let (win, env) = ctx.whole();
     win.write_slot(env, thread, index, value)
+}
+
+/// 呼んだスレッドのスタックの底と終わり。
+///
+/// # 契約
+/// - 拒む: スレッドの状態が無いか、スレッド環境を読めなければ `End`
+/// - 後: スタックの確保の先頭と、スレッド環境の StackBase @test(sake::guests procthr::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読めない理由を覚える
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>) -> Result<(u32, u32), End>)]
+pub(super) fn stack_span(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<(u32, u32), End> {
+    let thread = ctx.thread();
+    let low = ctx.core().threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.stack.get();
+    let (win, env) = ctx.whole();
+    let (_, high) = win.stack_limits(env, thread)?;
+    Ok((low, high))
 }
 
 /// スレッドを作り、`start(parameter)` から実行できる状態にする。スレッド ID を返す。実行ファイルに

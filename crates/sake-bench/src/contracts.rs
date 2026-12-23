@@ -221,9 +221,12 @@ const LOOPS: [(&str, &str); 6] = [
     ("writeloop.1x.optimizing", "writeloop.2x.optimizing"),
 ];
 
-/// API の一回の呼び出しにかけてよいホストの CPU の命令の数の上限。互換層を通る API (翻訳したコードから出て、
+/// API の一回の呼び出しにかけてよいホストの CPU の命令の数の上限。
+///
+/// 互換層を通る API (翻訳したコードから出て、
 /// 答えを書き、戻るまで) と、ゲストの中の kernelbase.dll が答える API (状態を読むだけの API と、競合しない
 /// クリティカルセクションの出入り、列が空と分かっているときの PeekMessageA。翻訳したコードの中で済む)。
+///
 /// 物差しは、輪で命令を配る wasmi (Cargo.toml の portable-dispatch) の下の数: 8,050・4,740・8,966・8,299。末尾で飛ぶ wasmi では
 /// 同じ sake が 6,798・2,753・4,738・4,436 になる。物差しを変えた PR では、CI がこの契約を必ず測る (scripts/ci/affected.py の gauge)。
 pub const API_CALL_INSTRUCTIONS: [(&str, &str, i128); 4] = [
