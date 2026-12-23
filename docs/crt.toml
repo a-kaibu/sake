@@ -1896,7 +1896,7 @@ verified = ["tpgroup.golden: group"]
 module = "kernelbase"
 name = "CloseThreadpoolCleanupGroupMembers"
 contract = "組の全ての物の期限と待ちを止め、動いている関数の終わりを待って閉じる。cancel なら始まっていない分を取り消し、他は全て動くまで待つ。閉じていなかった仕事・タイマー・待ちには、cancel によらず、作った順に環境の取り消しの関数を (context, cleanup) で呼び、続けて終わりの関数を呼ぶ。どちらも呼んだスレッドで動く。組はもう一度使える。最後のエラーは変えない。NULL は STATUS_INVALID_PARAMETER の例外。"
-verified = ["tpgroup.golden: group.error, group.count, group.cancelled, group.context, cancel.error, cancel.count, cancel.calls, cancel.finalized, cancel.context, cancel.cleanup, cancel.before, cancel.final, cancel.final.instance, cancel.final.here, left.cancelled, again.cancelled, null.members:", "tptimer.golden: group.cancel, group.cleanup, group.calls, group.quiet, group.object"]
+verified = ["tpgroup.golden: group.error, group.count, group.cancelled, group.context, cancel.error, cancel.count, cancel.calls, cancel.finalized, cancel.context, cancel.cleanup, cancel.before, cancel.final.calls, cancel.final.instance, left.cancelled, again.cancelled, null.members:", "tptimer.golden: group.cancel, group.cleanup, group.calls, group.quiet, group.object"]
 
 [[function]]
 module = "kernelbase"

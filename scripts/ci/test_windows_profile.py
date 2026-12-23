@@ -3,24 +3,28 @@
 from contextlib import redirect_stderr
 from io import StringIO
 from pathlib import Path
+import re
 from tempfile import TemporaryDirectory
 import unittest
 
-from windows_profile import check, difference
+from windows_profile import TWO_WAYS, check, difference
+
+
+ERROR = re.compile(rb" error=0x[0-9a-f]{8}")
 
 
 class Profile(unittest.TestCase):
-    def test_only_the_recorded_spi_change_matches(self):
-        base = Path("guest/spi.golden").read_bytes()
-        record = Path("scripts/ci/windows-2025/spi.diff").read_text(encoding="ascii").splitlines()
+    def test_only_the_recorded_change_matches(self):
+        base = Path("guest/loaddmo.golden").read_bytes()
+        record = Path("scripts/ci/windows-2025/loaddmo.diff").read_text(encoding="ascii").splitlines()
         old, new = (line[1:].encode() for line in record[-2:])
         self.assertEqual(base.count(old), 1)
         native = base.replace(old, new)
-        self.assertEqual(difference("spi", base, native), record)
+        self.assertEqual(difference("loaddmo", base, native), record)
         for bad in (base, native + b"extra\r\n", native[1:], native.replace(new, new + b"!")):
-            self.assertNotEqual(difference("spi", base, bad), record)
+            self.assertNotEqual(difference("loaddmo", base, bad), record)
         with self.assertRaises(ValueError):
-            difference("spi", base, native.replace(b"\r\n", b"\n"))
+            difference("loaddmo", base, native.replace(b"\r\n", b"\n"))
 
     def test_code_page_bytes_outside_ascii_are_compared(self):
         base = Path("guest/editchild.golden").read_bytes()
@@ -63,6 +67,53 @@ class Profile(unittest.TestCase):
             native.write_bytes(observed.replace(b"\r\n", b"\n"))
             with self.assertRaises(ValueError):
                 check(profile, golden, native)
+
+    def test_each_two_way_guest_answers_wholly_one_way_or_the_other(self):
+        self.assertEqual(TWO_WAYS, {"dll", "textspan", "dwfirstface", "waveinfo"})
+        for name in ("textspan", "dwfirstface", "waveinfo"):
+            golden, profile = Path(f"guest/{name}.golden"), Path(f"scripts/ci/windows-2025/{name}.diff")
+            base = golden.read_bytes()
+            other = base.split(b"\r\n")
+            changed = []
+            for line in profile.read_text(encoding="ascii").splitlines():
+                if line.startswith("@@"):
+                    at = int(line.split()[1].removeprefix("-").split(",")[0]) - 1
+                elif line.startswith("+") and not line.startswith("+++"):
+                    # 違ってよいのは最後のエラーだけ。
+                    self.assertEqual(ERROR.sub(b"", other[at]), ERROR.sub(b"", line[1:].encode()))
+                    other[at] = line[1:].encode()
+                    changed.append(at)
+                    at += 1
+            partial = base.split(b"\r\n")
+            partial[changed[0]] = other[changed[0]] + b"9"
+            with TemporaryDirectory() as tmp, redirect_stderr(StringIO()):
+                native = Path(tmp) / "native.txt"
+                for ok, data in ((True, base), (True, b"\r\n".join(other)), (False, b"\r\n".join(partial)), (False, base + b"extra\r\n")):
+                    native.write_bytes(data)
+                    self.assertEqual(check(profile, golden, native), ok)
+                if len(changed) > 1:
+                    partial[changed[0]] = other[changed[0]]
+                    native.write_bytes(b"\r\n".join(partial))
+                    self.assertFalse(check(profile, golden, native))
+
+    def test_only_one_pair_of_libraries_is_free(self):
+        golden, profile = Path("guest/loadpairs.golden"), Path("scripts/ci/windows-2025/loadpairs.diff")
+        rows = golden.read_bytes().split(b"\r\n")
+        for line in profile.read_text(encoding="ascii").splitlines():
+            if line.startswith("@@"):
+                at = int(line.split()[1].removeprefix("-").split(",")[0]) - 1
+            elif line.startswith("+") and not line.startswith("+++"):
+                rows[at] = line[1:].encode()
+                at += 1
+        free = next(i for i, row in enumerate(rows) if row.startswith(b"dinput8.dll= "))
+        self.assertTrue(rows[free].endswith(b" 2"))
+        with TemporaryDirectory() as tmp, redirect_stderr(StringIO()):
+            native = Path(tmp) / "native.txt"
+            for ok, at, old, new in ((True, free, b" 2", b" 2"), (True, free, b" 2", b" 4d2"), (False, free, b" 2", b" 7e"), (False, free - 1, b" 2", b" 4d2")):
+                changed = list(rows)
+                changed[at] = changed[at].removesuffix(old) + new
+                native.write_bytes(b"\r\n".join(changed))
+                self.assertEqual(check(profile, golden, native), ok)
 
     def test_dsound_needs_no_profile(self):
         # guest/dsound.c は機械で変わる音声装置 (名前・GUID・数) を書かないので、実機の差分の記録を持たない。
