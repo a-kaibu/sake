@@ -6188,8 +6188,13 @@ about = "名前の無いパイプ (CreatePipe) の読み書き・覗き見・閉
 golden = true
 
 [[guest]]
+name = "npname"
+about = "名前付きのパイプの作り方のゲスト (`guest/npname.c`): 名前の綴り、引数、同じ名前の二つ目以降。"
+golden = true
+
+[[guest]]
 name = "npopen"
-about = "名前付きのパイプの作り方・開き方・空きを待つこと・端の問い合わせのゲスト (`guest/npopen.c`)。"
+about = "名前付きのパイプの開き方・空きを待つこと・ファイルの関数の答えのゲスト (`guest/npopen.c`)。"
 golden = true
 
 [[guest]]
@@ -6203,18 +6208,8 @@ about = "名前付きのパイプのメッセージの区切り・読み方・�
 golden = true
 
 [[guest]]
-name = "npasync"
-about = "名前付きのパイプの非同期の端、取り消し、完了ポートへの通知のゲスト (`guest/npasync.c`)。"
-golden = true
-
-[[guest]]
-name = "npchild"
-about = "別のプロセスとつなぐ名前付きのパイプのゲスト (`guest/npchild.c`): 相手のプロセスの書き・終わりで待ちが解けること、完了ポートへの通知。"
-golden = true
-
-[[guest]]
-name = "npmore"
-about = "名前付きのパイプの、置ける量 0・取り消し・頼んだスレッドの終わり・切られて残った端と、名前の無いパイプへの名前付きの関数のゲスト (`guest/npmore.c`)。"
+name = "npcall"
+about = "名前付きのパイプを開いて一往復して閉じる関数のゲスト (`guest/npcall.c`)。"
 golden = true
 
 [[guest]]

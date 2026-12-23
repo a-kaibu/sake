@@ -45,7 +45,7 @@ IMPORT void WINAPI Sleep(DWORD milliseconds);
 #define NOWAIT 1u
 #define READ_WRITE (GENERIC_READ | GENERIC_WRITE)
 
-typedef enum { CONNECT, READ, WRITE, PEEK, FLUSH, DISCONNECT, TRANSACT, CALL, WAIT, OPEN, CLOSE } Kind;
+typedef enum { CONNECT, READ, WRITE, PEEK, FLUSH, DISCONNECT, TRANSACT, CALL, WAIT } Kind;
 
 typedef struct {
     Kind kind;
@@ -61,7 +61,6 @@ typedef struct {
     DWORD count;
     DWORD available;
     DWORD left;
-    HANDLE made;
     char data[256];
     HANDLE thread;
     const char *label;
@@ -114,7 +113,6 @@ static inline DWORD WINAPI run_job(LPVOID parameter) {
         job->data[i] = '.';
     }
     job->count = job->available = job->left = 0x5555u;
-    job->made = NULL;
     SetLastError(MARK);
     switch (job->kind) {
     case CONNECT:
@@ -138,18 +136,17 @@ static inline DWORD WINAPI run_job(LPVOID parameter) {
     case TRANSACT:
         job->ok = TransactNamedPipe(job->pipe, (void *)job->send, job->send_len, job->data, job->len, &job->count, NULL);
         break;
+#ifdef NP_CALLS
     case CALL:
         job->ok = CallNamedPipeA(job->name, (void *)job->send, job->send_len, job->data, job->len, &job->count, job->patience);
         break;
+#endif
+#ifdef NP_WAITS
     case WAIT:
         job->ok = WaitNamedPipeA(job->name, job->len);
         break;
-    case OPEN:
-        job->made = CreateFileA(job->name, job->len, 0, NULL, OPEN_EXISTING, 0, NULL);
-        job->ok = job->made != INVALID_HANDLE_VALUE;
-        break;
-    case CLOSE:
-        job->ok = CloseHandle(job->pipe);
+#endif
+    default:
         break;
     }
     job->error = GetLastError();
