@@ -312,7 +312,7 @@ static void unordered(void) {
 
 /* 仲間に順番の無い見え方の旗の無い形の 2D のテクスチャの、形 0 から 99 までの、順番の無い見え方と並べる見え方を作れるかの並び。 */
 static void recast(void) {
-    static const DWORD FORMATS[] = {0x1C, 0x1D, 0x57, 0x58, 0x59, 0x5B, 0x5C};
+    static const DWORD FORMATS[] = {0x01, 0x05, 0x09, 0x0F, 0x13, 0x17, 0x1B, 0x1C, 0x1D, 0x21, 0x27, 0x2C, 0x30, 0x35, 0x3C, 0x57, 0x58, 0x59, 0x5A, 0x5B, 0x5C};
     DWORD i, role, format;
     for (i = 0; i < sizeof FORMATS / sizeof FORMATS[0]; i++) {
         DWORD desc[11] = {8, 8, 1, 1, 0, 1, 0, 0, BIND_UAV | BIND_SRV, 0, 0};
