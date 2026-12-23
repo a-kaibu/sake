@@ -271,12 +271,10 @@ pub(crate) const VTABLES_RULE: crate::Rule = crate::Rule {
         |repo| repo.edit(COM_RS, |text| text.replacen("    &crate::win::ddraw::vtables::IDIRECTDRAWCLIPPER,\n", "", 1)),
         |repo| repo.edit(DDRAW_H, |text| text.replacen("METHOD(get_caps, DD *self", "METHOD(get_kaps, DD *self", 1)),
         |repo| repo.edit(VTABLES_RS, |text| text.replacen("        Slot::Api(api!(Ddraw, \"IDirectDrawClipper::SetClipList\", set_clip_list)),\n", "", 1)),
-        |repo| repo.edit(DXGI_VTABLES_RS, |text| {
-            text.replacen("        Slot::Missing(\"IDXGIFactory2::CreateSwapChain\"),\n        Slot::Missing(\"IDXGIFactory2::CreateSoftwareAdapter\"),\n", "        Slot::Missing(\"IDXGIFactory2::CreateSoftwareAdapter\"),\n        Slot::Missing(\"IDXGIFactory2::CreateSwapChain\"),\n", 1)
-        }),
+        |repo| repo.edit(DXGI_VTABLES_RS, |text| exchanged(text, "\"IDXGIFactory2::CreateSwapChain\"", "\"IDXGIFactory2::CreateSoftwareAdapter\"")),
         |repo| repo.edit(COM_RS, |text| text.replacen("    &crate::win::dxgi::vtables::IDXGISWAPCHAIN3,\n", "", 1)),
         |repo| repo.edit(DXGI_H, |text| text.replacen("    SWAP_CHAIN3_GET_BUFFER,\n", "", 1)),
-        |repo| repo.edit(D3D11_CONTEXT_RS, |text| text.replacen("        Slot::Missing(\"ID3D11DeviceContext2::Draw\"),\n", "", 1)),
+        |repo| repo.edit(D3D11_CONTEXT_RS, |text| exchanged(text, "\"ID3D11DeviceContext2::Draw\"", "\"ID3D11DeviceContext2::DrawIndexed\"")),
         |repo| repo.edit(COM_RS, |text| text.replacen("    &crate::win::d3d11::vtables::ID3D11QUERY,\n", "", 1)),
         |repo| repo.edit(D3D11_H, |text| text.replacen("    CONTEXT2_DRAW,\n", "", 1)),
         |repo| repo.edit(WMI_VTABLES_RS, |text| text.replacen("\"IEnumWbemClassObject::Reset\"", "\"IEnumWbemClassObject::Next\"", 1)),
