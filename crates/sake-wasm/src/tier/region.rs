@@ -14,7 +14,7 @@
 
 use sake_cpu::ieee::Size;
 use sake_ssa::demand::{FlagsWrite, flags_write, writes_prior};
-use sake_ssa::ir::{Block, Node, Step, Value};
+use sake_ssa::ir::{Block, Step};
 use wasm_encoder::{BlockType, Instruction};
 
 use super::entry::{entry_reads, holds_entry, kept};
@@ -24,6 +24,7 @@ use super::{DONE, ENTRY, ENTRY_FLAGS, REG_SLOTS, Tier, at_state, x87};
 use crate::abi::{self, Code};
 use crate::body::Body;
 use crate::head::Head;
+use crate::ways::{self, Way, flags_through};
 
 /// 領域の全てのブロックが共に使う局所変数と、領域について分かっていること。
 #[derive(Clone, Copy, Debug)]
@@ -45,98 +46,6 @@ pub(super) struct Shared {
 /// 領域だけが使う i32 の局所変数の数 (next・code・lazy_op・lazy_a・lazy_b)。
 pub(super) const LOCALS: u32 = 5;
 
-/// ブロックの終わりの行き先。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Way {
-    /// いつも同じアドレス。
-    To(u32),
-    /// 値が 0 でなければ一つ目、0 なら二つ目。
-    Fork(Value, u32, u32),
-    /// 値の指すアドレス。
-    Anywhere(Value),
-}
-
-impl Way {
-    /// 最後の命令の後の行き先。
-    ///
-    /// # 契約
-    /// - 拒む: 命令が無ければ `None`
-    /// - 後: 最後の statepoint の EIP が定数なら To、定数どうしの選択なら Fork、他は Anywhere @test(joined_programs_match_the_reference)
-    pub(crate) fn of(block: &Block) -> Option<Way> {
-        let eip = block.steps.last()?.after().eip;
-        Some(match block.node(eip) {
-            Some(Node::Const(k)) => Way::To(k),
-            Some(Node::Select(c, a, b)) => match (block.constant(a), block.constant(b)) {
-                (Some(a), Some(b)) => Way::Fork(c, a, b),
-                (None, _) | (_, None) => Way::Anywhere(eip),
-            },
-            Some(Node::Input(_) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Wide(..) | Node::Packed(_)) | None => Way::Anywhere(eip),
-        })
-    }
-
-    /// 分かっている行き先。
-    ///
-    /// # 契約
-    /// - 後: To と Fork の定数のアドレス。Anywhere なら空
-    ///
-    /// 篩型で絞らない: 番地はどの値でも
-    #[flux_rs::spec(fn(Self) -> _)]
-    pub(crate) fn targets(self) -> impl Iterator<Item = u32> {
-        let both = match self {
-            Way::To(a) => [Some(a), None],
-            Way::Fork(_, a, b) => [Some(a), Some(b)],
-            Way::Anywhere(_) => [None; 2],
-        };
-        both.into_iter().flatten()
-    }
-}
-
-/// `from` 番目のブロックから、先頭が `target` のブロックへ領域の中で移れるなら、その番号。
-///
-/// # 契約
-/// - 前: `blocks` は先頭のアドレスの順 @caller
-/// - 拒む: 先頭が `target` のブロックが無いか、入口でなくて `from` より後でなければ `None`
-/// - 後: 先頭が `target` のブロックの番号
-///
-/// 篩型で絞らない: 番地はどの値でも
-#[flux_rs::spec(fn(&[Block], usize, u32) -> Option<usize>)]
-fn inside(blocks: &[Block], from: usize, target: u32) -> Option<usize> {
-    let at = blocks.binary_search_by_key(&target, sake_ssa::ir::Block::start).ok()?;
-    (at == 0 || at > from).then_some(at)
-}
-
-/// ブロックごとの、入口の EFLAGS の要るビットと、最後の EFLAGS の値を次のブロックが読むか。
-///
-/// # 契約
-/// - 後: 領域の中のどの道でも、要るビットを入口の局所変数が持つ組: EFLAGS を書かないブロックは次のブロックの要るビットも要り、書くブロックは次が状態フラグを読むなら値そのものを作る @test(joined_programs_match_the_reference)
-///
-/// 篩型で絞らない: ビットの集まりはどの値でも (増えるだけなので止まる)
-#[flux_rs::spec(fn(&[Block], &[Way]) -> Vec<(u32, bool)>)]
-fn flags_through(blocks: &[Block], ways: &[Way]) -> Vec<(u32, bool)> {
-    let status = sake_cpu::Flags::STATUS;
-    let mut through: Vec<(u32, bool)> = blocks.iter().map(|block| (entry_need(block, false), false)).collect();
-    loop {
-        let mut changed = false;
-        for (from, (block, way)) in blocks.iter().zip(ways).enumerate().rev() {
-            let after = way.targets().filter_map(|target| through.get(inside(blocks, from, target)?)).fold(0, |bits, (need, _)| bits | need & status);
-            let Some(slot) = through.get_mut(from) else { continue };
-            let unchanged = block.steps.last().is_none_or(|last| flags_write(block, last) == FlagsWrite::Unchanged);
-            let next = if unchanged {
-                (slot.0 | after, false)
-            } else if after != 0 && !slot.1 {
-                (entry_need(block, true), true)
-            } else {
-                *slot
-            };
-            changed |= next != *slot;
-            *slot = next;
-        }
-        if !changed {
-            return through;
-        }
-    }
-}
-
 /// 先頭のアドレスの順に並んだブロック `blocks` (二つ以上) を一つの関数にした module。
 ///
 /// # 契約
@@ -148,19 +57,13 @@ fn flags_through(blocks: &[Block], ways: &[Way]) -> Vec<(u32, bool)> {
 #[flux_rs::spec(fn(&Head, &[Block], bool, Size) -> Option<Vec<u8>>)]
 pub(super) fn module(head: &Head, blocks: &[Block], compact_exits: bool, native: Size) -> Option<Vec<u8>> {
     let form = x87::Form::of(head, native);
-    let ways: Vec<Way> = blocks.iter().map(Way::of).collect::<Option<_>>()?;
-    let through = flags_through(blocks, &ways);
+    let ways: Vec<Way<u32>> = blocks.iter().map(Way::of).collect::<Option<_>>()?;
+    let through = flags_through(blocks, &ways, sake_cpu::Flags::STATUS, entry_need);
     let sketches: Vec<Sketch<'_>> = blocks
         .iter()
         .zip(&ways)
         .zip(&through)
-        .map(|((block, way), (need, full))| {
-            let leaves = match *way {
-                Way::To(_) => None,
-                Way::Fork(value, _, _) | Way::Anywhere(value) => Some(value),
-            };
-            Sketch::within(block, form, *need, *full, leaves)
-        })
+        .map(|((block, way), (need, full))| Sketch::within(block, form, *need, *full, way.chooser()))
         .collect::<Option<_>>()?;
     let room = sketches.iter().map(Room::of).collect::<Option<Vec<_>>>()?.into_iter().reduce(Room::with)?;
     let first = room.extra();
@@ -212,15 +115,11 @@ pub(super) fn module(head: &Head, blocks: &[Block], compact_exits: bool, native:
     last
 }
 
-/// 領域の外へ出る `block` の深さと、`loop` の深さ (関数の一番外が 0)。
-const OUT: u32 = 1;
-const TOP: u32 = 2;
-
 impl Tier<'_> {
     /// 領域の入口: 表と領域の先頭、速い MXCSR、遅延したフラグの欄を局所変数へ読み、`loop` と、入口でないブロックごとの `block` を開く。
     ///
     /// # 契約
-    /// - 後: 欄を読む命令と、深さ OUT の `block`・TOP の `loop`・`blocks` − 1 個の `block` を足す
+    /// - 後: 欄を読む命令と、領域の構造を開く命令 ([`ways::open`]) を足す
     /// - 変える: self
     ///
     /// 篩型で絞らない: 個数はどの値でも (命令を書くだけ)
@@ -237,23 +136,7 @@ impl Tier<'_> {
                 self.op(Instruction::LocalSet(to));
             }
         }
-        self.op(Instruction::Block(BlockType::Empty));
-        self.op(Instruction::Loop(BlockType::Empty));
-        for _ in 1..blocks {
-            self.op(Instruction::Block(BlockType::Empty));
-        }
-    }
-
-    /// 深さ `level` の `block` の終わりか `loop` の頭への `br` の番号。
-    ///
-    /// # 契約
-    /// - 前: `level` は開いている構造の数以下 @caller
-    /// - 後: 今の深さから `level` への相対の番号
-    ///
-    /// 篩型で絞らない: 深さは書いた命令で決まる
-    #[flux_rs::spec(fn(&Self, u32) -> u32)]
-    const fn label(&self, level: u32) -> u32 {
-        self.code.depth().saturating_sub(level)
+        ways::open(self, blocks);
     }
 
     /// ブロックの本体。
@@ -284,51 +167,19 @@ impl Tier<'_> {
     /// - 変える: self
     ///
     /// 篩型で絞らない: 個数と番号はどの値でも (命令を書くだけ)
-    #[flux_rs::spec(fn(&mut Self, Shared, &[Block], usize, Way, u32, bool) -> ())]
-    fn part_end(&mut self, shared: Shared, blocks: &[Block], index: usize, way: Way, count: u32, full: bool) {
+    #[flux_rs::spec(fn(&mut Self, Shared, &[Block], usize, Way<u32>, u32, bool) -> ())]
+    fn part_end(&mut self, shared: Shared, blocks: &[Block], index: usize, way: Way<u32>, count: u32, full: bool) {
         let block = self.block;
         let Some(last) = block.steps.last().copied() else { return };
         self.flush_halves();
         self.x87_flush(Some(last));
         self.mmx_flush(Some(last));
-        match way {
-            Way::To(_) => {}
-            Way::Fork(value, _, _) | Way::Anywhere(value) => self.value(value),
+        if let Some(value) = way.chooser() {
+            self.value(value);
         }
         self.carry(shared, last, full);
-        self.count_steps(count);
-        // 行き先のブロックの深さ: 番号の大きいブロックほど外。
-        let level = |target: u32| {
-            let at = inside(blocks, index, target)?;
-            Some(if at == 0 { TOP } else { TOP.saturating_add(u32::try_from(blocks.len().saturating_sub(at)).ok()?) })
-        };
-        match way {
-            Way::To(target) => self.go(shared, target, level(target)),
-            Way::Fork(_, yes, no) => match (level(yes), level(no)) {
-                (Some(inner), other) => {
-                    self.op(Instruction::BrIf(self.label(inner)));
-                    self.go(shared, no, other);
-                }
-                (None, Some(inner)) => {
-                    self.op(Instruction::I32Eqz);
-                    self.op(Instruction::BrIf(self.label(inner)));
-                    self.go(shared, yes, None);
-                }
-                (None, None) => {
-                    self.op(Instruction::LocalSet(self.status));
-                    self.konst(yes);
-                    self.konst(no);
-                    self.op(Instruction::LocalGet(self.status));
-                    self.op(Instruction::Select);
-                    self.op(Instruction::LocalSet(shared.next));
-                    self.op(Instruction::Br(self.label(OUT)));
-                }
-            },
-            Way::Anywhere(_) => {
-                self.op(Instruction::LocalSet(shared.next));
-                self.op(Instruction::Br(self.label(OUT)));
-            }
-        }
+        ways::count_steps(self, count);
+        ways::go(self, blocks, index, way, ways::Exit { next: shared.next, status: self.status });
     }
 
     /// 命令 `step` の後のレジスタと EFLAGS を、ブロックの境の局所変数へ移す。`full` なら EFLAGS は値そのものにする。
@@ -373,24 +224,6 @@ impl Tier<'_> {
         }
     }
 
-    /// 実行した命令の数へ `count` を足す。
-    ///
-    /// # 契約
-    /// - 後: `count` が 0 でなければ DONE へ足す命令を足す
-    /// - 変える: self.code
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (命令を書くだけ)
-    #[flux_rs::spec(fn(&mut Self, u32) -> ())]
-    fn count_steps(&mut self, count: u32) {
-        if count == 0 {
-            return;
-        }
-        self.op(Instruction::LocalGet(DONE));
-        self.op(Instruction::I64Const(i64::from(count)));
-        self.op(Instruction::I64Add);
-        self.op(Instruction::LocalSet(DONE));
-    }
-
     /// 命令 `step` の後 (`None` ならこのブロックの入口) の状態で、理由 `code` で領域を出る。状態は局所変数へ移すだけで、
     /// 記憶へは一つだけの出口 ([`Tier::region_exit`]) が書く (抜け道ごとに書くと module が倍の大きさになる)。
     ///
@@ -411,29 +244,12 @@ impl Tier<'_> {
             None => self.konst(self.block.start()),
         }
         self.op(Instruction::LocalSet(shared.next));
-        self.count_steps(steps);
+        ways::count_steps(self, steps);
         if code != Code::Next {
             self.op(Instruction::I32Const(code.number()));
             self.op(Instruction::LocalSet(shared.code));
         }
-        self.op(Instruction::Br(self.label(OUT)));
-    }
-
-    /// アドレス `target` へ移る: 領域の中の深さ `level` があれば `br`、無ければ外へ出る。
-    ///
-    /// # 契約
-    /// - 後: `level` への br か、次の EIP を `target` にして出口への br を足す
-    /// - 変える: self.code
-    ///
-    /// 篩型で絞らない: 番地はどの値でも
-    #[flux_rs::spec(fn(&mut Self, Shared, u32, Option<u32>) -> ())]
-    fn go(&mut self, shared: Shared, target: u32, level: Option<u32>) {
-        let level = level.unwrap_or_else(|| {
-            self.konst(target);
-            self.op(Instruction::LocalSet(shared.next));
-            OUT
-        });
-        self.op(Instruction::Br(self.label(level)));
+        ways::out(self);
     }
 
     /// 領域の外へ出る所: 局所変数の状態を記憶へ書き、次のブロックへ移るか、実行量が足りないと報せる。

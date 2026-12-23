@@ -63,22 +63,21 @@ pub(crate) fn pending(need: &[bool], done: &[bool], at: usize) -> bool {
     need.get(at) == Some(&true) && done.get(at) == Some(&false)
 }
 
-/// 使う所で式のまま書く値: 定数と、本筋で一度だけ使う演算。`forced` の値 (作用が局所変数の番号で受け取る値、最後の
-/// statepoint を書くのに要る値) は局所変数に置く。入口の値と読み出しの値はいつも局所変数にある。
+/// 使う所で式のまま書く値: 定数と、本筋で一度だけ使う演算。`forced` の値 (作用が局所変数の番号で受け取る値など) は局所変数に
+/// 置く。`once` は、値の定義の他に本筋の一か所で使う値 (使うたびに一度ずつ)。入口の値と読み出しの値はいつも局所変数にある。
 ///
 /// # 契約
 /// - 前: `main` の長さは値の数 @caller
-/// - 後: 値ごとに、使う所で式のまま書くか: `forced` に無い定数と、本筋で一度だけ使う演算 @test(optimized_blocks_run_the_same_as_the_reference) @test(x64_modules_run_the_same_as_the_reference)
+/// - 後: 値ごとに、使う所で式のまま書くか: `forced` に無い定数と、`once` と合わせて本筋で一度だけ使う演算 @test(optimized_blocks_run_the_same_as_the_reference) @test(x64_modules_run_the_same_as_the_reference)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (調べるだけ)
-#[flux_rs::spec(fn<M, I>(&Block<M>, &[bool], I) -> Vec<bool>)]
-pub(crate) fn inlined<M: Isa, I: Iterator<Item = Value>>(block: &Block<M>, main: &[bool], forced: I) -> Vec<bool> {
+#[flux_rs::spec(fn<M, O, I>(&Block<M>, &[bool], O, I) -> Vec<bool>)]
+pub(crate) fn inlined<M: Isa, O: Iterator<Item = Value>, I: Iterator<Item = Value>>(block: &Block<M>, main: &[bool], once: O, forced: I) -> Vec<bool> {
     let mut uses = vec![0u8; block.nodes.len()];
-    for (node, _) in block.nodes.iter().zip(main).filter(|(_, main)| **main) {
-        for operand in operands(*node).into_iter().flatten() {
-            if let Some(slot) = uses.get_mut(operand.index()) {
-                *slot = slot.saturating_add(1);
-            }
+    let inner = block.nodes.iter().zip(main).filter(|(_, main)| **main).flat_map(|(node, _)| operands(*node).into_iter().flatten());
+    for value in inner.chain(once) {
+        if let Some(slot) = uses.get_mut(value.index()) {
+            *slot = slot.saturating_add(1);
         }
     }
     let mut placed = alloc_flags(block.nodes.len());

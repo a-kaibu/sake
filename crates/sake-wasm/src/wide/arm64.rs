@@ -9,12 +9,12 @@ use sake_arm64::inst::{Inst, MemSize};
 use sake_cpu::exec::BlockLimit;
 use sake_isa::{Addr64, Bus, Gate};
 use sake_ssa::Rounding;
-use sake_ssa::arm64::lift::{lift, reach};
+use sake_ssa::arm64::lift::{lift, outline, reach};
 use sake_ssa::arm64::{self, Arm64, Block, Effect, Input, State, VECTORS, with_values};
 use sake_ssa::ir::{Node, Value};
 use sake_ssa::ir::vector::{Datum, Packed};
 use sake_ssa::isa::{Entry, Isa};
-use sake_ssa::lift::Reach;
+use sake_ssa::lift::{Outline, Reach};
 
 use super::abi::{put, vector, word};
 use super::dispatch::Arch;
@@ -148,6 +148,10 @@ impl Arch for Arm64 {
     ///
     /// 篩型で絞らない: 記憶の長さは定数 (docs/flux.md)
     #[flux_rs::spec(fn(&Cpu, Bases) -> [u8; _])]
+    fn outline<B: Bus<Addr64>>(bus: &mut B, start: Addr64, gate: Option<Gate<Addr64>>, limit: BlockLimit) -> Outline<Addr64> {
+        outline(bus, start, gate, limit)
+    }
+
     fn encode(cpu: &Cpu, bases: Bases) -> [u8; STATE_LEN] {
         let mut bytes = Arm64::BLANK;
         abi::begin(&mut bytes, cpu.pc, bases);

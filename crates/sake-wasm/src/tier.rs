@@ -61,6 +61,13 @@ impl crate::divide::Stack for Tier<'_> {
     fn op(&mut self, instruction: Instruction<'static>) {
         Tier::op(self, instruction);
     }
+
+    ///
+    /// 篩型で絞らない: 書いた命令で決まる
+    #[flux_rs::spec(fn(&Self) -> u32)]
+    fn depth(&self) -> u32 {
+        self.code.depth()
+    }
 }
 
 struct Tier<'a> {

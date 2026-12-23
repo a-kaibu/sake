@@ -9,9 +9,9 @@ use sake_isa::{Addr64, Bus, Gate};
 use sake_ssa::Rounding;
 use sake_ssa::ir::{Node, Value};
 use sake_ssa::ir::vector::Packed;
-use sake_ssa::lift::Reach;
+use sake_ssa::lift::{Outline, Reach};
 use sake_ssa::isa::Isa;
-use sake_ssa::x64::lift::{lift, reach};
+use sake_ssa::x64::lift::{lift, outline, reach};
 use sake_ssa::x64::{Block, Effect, Input, State, X64};
 use sake_x64::exec::{Exit, completed, fetch_decode, step_inst};
 use sake_x64::inst::Inst;
@@ -130,6 +130,10 @@ impl Arch for X64 {
     ///
     /// 篩型で絞らない: 記憶の長さは定数 (docs/flux.md)
     #[flux_rs::spec(fn(&Cpu, Bases) -> [u8; _])]
+    fn outline<B: Bus<Addr64>>(bus: &mut B, start: Addr64, gate: Option<Gate<Addr64>>, limit: BlockLimit) -> Outline<Addr64> {
+        outline(bus, start, gate, limit)
+    }
+
     fn encode(cpu: &Cpu, bases: Bases) -> [u8; STATE_LEN] {
         let mut bytes = [0u8; STATE_LEN];
         abi::begin(&mut bytes, cpu.rip, bases);

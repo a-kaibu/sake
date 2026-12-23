@@ -22,6 +22,15 @@ pub(crate) trait Stack {
     /// - 後: 命令 `instruction` を足す
     /// - 変える: self
     fn op(&mut self, instruction: Instruction<'static>);
+
+    /// 開いている構造の数。
+    ///
+    /// # 契約
+    /// - 後: 書いた命令で開いている `block`・`loop`・`if` の数
+    ///
+    /// 篩型で絞らない: 書いた命令で決まる
+    #[flux_rs::spec(fn(&Self) -> u32)]
+    fn depth(&self) -> u32;
 }
 
 /// i64 の被除数を割る Wasm の割り算の種類 ([`divide`])。

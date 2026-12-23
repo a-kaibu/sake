@@ -54,6 +54,7 @@ pub mod links;
 pub mod shelf;
 pub mod tier;
 pub mod translate;
+mod ways;
 pub mod wide;
 
 pub use self::emit::{TargetProfile, Tiering};

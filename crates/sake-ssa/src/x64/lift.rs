@@ -14,7 +14,7 @@ use sake_x64::{Bank, Reg, Width, XmmReg, canonical};
 use crate::build::Builder;
 use crate::exact::{Rounding, Settled};
 use crate::flags::Status;
-use crate::lift::{Reach, walk};
+use crate::lift::{Outline, Reach, fork, outlined, walk};
 use crate::ir::{Lazy, LazyOp, Node, Step, Stop, Value, V128};
 
 use super::exec::Exec;
@@ -157,4 +157,27 @@ pub fn lift<B: Bus<Addr64>>(bus: &mut B, start: u64, gate: Option<Gate<Addr64>>,
         if lifter.instruction(inst, next) { Ok((Addr64::new(next), last)) } else { Err(Stop::Unlifted) }
     });
     Block { start, end: end.get(), nodes: lifter.b.nodes, effects: lifter.b.effects, steps: lifter.steps, stop }
+}
+
+/// `start` からのブロックの外形。引数は [`lift`] と同じ (不正確の印の仮定は外形を変えない)。
+///
+/// # 契約
+/// - 後: 同じ引数の lift のブロックと、先頭・終わり・命令の数が等しく、targets はその最後の RIP が取りうる番地の全てを含む (間接の分岐と復帰なら空) @test(a_wide_outline_agrees_with_the_lifted_block)
+/// - 変える: bus
+///
+/// 篩型で絞らない: 番地はどの値でも
+#[flux_rs::spec(fn<B>(&mut B, Addr64, Option<Gate<Addr64>>, BlockLimit) -> Outline<Addr64>)]
+pub fn outline<B: Bus<Addr64>>(bus: &mut B, start: Addr64, gate: Option<Gate<Addr64>>, limit: BlockLimit) -> Outline<Addr64> {
+    outlined(start, gate, limit, |rip| {
+        let inst = fetch_decode(bus, rip.get()).map_err(|_| Stop::Undecodable)?;
+        let next = rip.wrapping_add(u64::from(inst.len));
+        let targets = match (reach(inst.op), inst.op) {
+            (Reach::Before(stop), _) => return Err(stop),
+            (Reach::Inside, _) => None,
+            (Reach::Last, Op::Jmp { target: Target::Direct(to) } | Op::Call { target: Target::Direct(to) }) => Some([Some(Addr64::new(to)), None]),
+            (Reach::Last, Op::Jcc { target, .. } | Op::Loop { target, .. }) => Some(fork(Addr64::new(target), next)),
+            (Reach::Last, _) => Some([None; 2]),
+        };
+        Ok((next, targets))
+    })
 }

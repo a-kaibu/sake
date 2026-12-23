@@ -1,17 +1,18 @@
 //! 64 ビットのブロックの本体を書き出す道具 ([`super::module`] が順に呼ぶ)。
 
 use sake_ssa::demand::{FlagsWrite, flags_write, writes_prior};
-use sake_ssa::ir::{Bin, Block, Kind, Lazy, Node, NodeOf, Step, Un, V128, Value, Wide};
+use sake_ssa::ir::{Bin, Block, Kind, Node, NodeOf, Step, Un, V128, Value, Wide};
 use sake_ssa::isa::{Entry, LazyFlags, Statepoint, Word};
 use wasm_encoder::{BlockType, Instruction};
 
-use super::places::{Places, REGION, STATUS, TLB};
-use super::{Act, Data, FLAGS, Far, Target, abi, fast, keeps, stays, uses};
+use super::places::{LAZY_OP, Places, REGION, STATUS, TLB};
+use super::region::Shared;
+use super::{Act, Data, FLAGS, Far, Target, abi, changes, fast, uses};
 use crate::abi::{Code, Stored};
 use crate::body::Body;
 use crate::divide::Stack;
 use crate::emit::at;
-use crate::plan::{DONE, alloc_flags, if_repeating, next_round, pending, reach};
+use crate::plan::{alloc_flags, pending, reach};
 
 /// 関数の番号 (import の順)。
 pub(super) const LOAD: u32 = 0;
@@ -20,17 +21,6 @@ pub(super) const COMPUTE: u32 = 2;
 const CHAIN: u32 = 3;
 pub(super) const RUN: u32 = 4;
 
-/// 周を繰り返した後の、周の入口のフラグの置き方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Closing<O> {
-    /// 周はフラグを変えない (か、周を繰り返さない)。記憶のまま。
-    Kept,
-    /// 演算が全ての状態フラグを決め、誰も周の入口のフラグを読まない。引数を二つの局所変数に置く。
-    Lazy(Lazy<O>),
-    /// 値を入口のフラグの局所変数に置く。
-    Value(Value),
-}
-
 /// ブロックの本体を書き出す途中の状態。
 pub(super) struct Writer<'a, M: Target> {
     pub(super) block: &'a Block<M>,
@@ -38,6 +28,8 @@ pub(super) struct Writer<'a, M: Target> {
     pub(super) code: Body,
     /// 本筋で計算した値。
     pub(super) done: Vec<bool>,
+    /// 値ごとの、決まる時。
+    pub(super) times: Vec<u32>,
     /// 本筋で計算する値の番号を、決まる時の順に並べたもの。
     pub(super) order: Vec<usize>,
     /// [`Writer::order`] のうち、次に見る位置。
@@ -46,11 +38,8 @@ pub(super) struct Writer<'a, M: Target> {
     pub(super) inline: Vec<bool>,
     /// 作用の番号ごとの、その値の番号。
     pub(super) loaded: Vec<Option<usize>>,
-    /// 欄ごとに、最後の statepoint が入口の値のまま残すか (周を繰り返さなければ全て真)。
-    pub(super) kept: Vec<bool>,
-    /// 周を繰り返す道を作るか。
-    pub(super) loops: bool,
-    pub(super) closing: Closing<M::LazyOp>,
+    /// 領域の中のブロックなら、その領域。抜け道は状態を局所変数へ移し、領域の出口が記憶へ書く。
+    pub(super) region: Option<&'a Shared<M>>,
 }
 
 /// 演算 `op` の Wasm の命令。引数は二つとも i64 で、比較は i32 を、他は i64 を積む。
@@ -84,6 +73,13 @@ impl<M: Target> Stack for Writer<'_, M> {
     fn op(&mut self, instruction: Instruction<'static>) {
         Writer::op(self, instruction);
     }
+
+    ///
+    /// 篩型で絞らない: 書いた命令で決まる
+    #[flux_rs::spec(fn(&Self) -> u32)]
+    fn depth(&self) -> u32 {
+        self.code.depth()
+    }
 }
 
 impl<M: Target> Writer<'_, M> {
@@ -112,7 +108,7 @@ impl<M: Target> Writer<'_, M> {
     ///
     /// 篩型で絞らない: 局所変数の番号は割り当てで決まる
     #[flux_rs::spec(fn(&Self, M::Input) -> u32)]
-    fn entry_local(&self, input: M::Input) -> u32 {
+    pub(super) fn entry_local(&self, input: M::Input) -> u32 {
         self.places.entry(M::slot(input)).unwrap_or(u32::MAX)
     }
 
@@ -134,23 +130,23 @@ impl<M: Target> Writer<'_, M> {
     /// # 契約
     /// - 後: 欄が局所変数の値になる命令を足す
     /// - 変える: self
-    fn store_entry_local(&mut self, input: M::Input) {
+    pub(super) fn store_entry_local(&mut self, input: M::Input) {
         let local = self.entry_local(input);
         self.op(Instruction::I32Const(0));
         self.op(Instruction::LocalGet(local));
         self.store_slot(input);
     }
 
-    /// 入口: 使う入口の状態を局所変数へ読み、フラグを読むブロックなら遅延したフラグを作って記憶へ戻す。
+    /// 入口: 使う入口の状態を局所変数へ読む。
     ///
     /// # 契約
-    /// - 後: 表と領域の先頭と、入口の状態 `entries` の局所変数を置く命令を足す。`reads_flags` なら、記憶のフラグは遅延していない形になる
+    /// - 後: `memory` (メモリを読み書きする) なら表と領域の先頭と、入口の状態 `entries` の局所変数を置く命令を足す
     /// - 変える: self
     ///
     /// 篩型で絞らない: 入口の状態はどれでも (命令を書くだけ)
-    #[flux_rs::spec(fn(&mut Self, &[M::Input], bool) -> ())]
-    pub(super) fn begin(&mut self, entries: &[M::Input], reads_flags: bool) {
-        if !self.block.effects.is_empty() {
+    #[flux_rs::spec(fn(&mut Self, bool, &[M::Input]) -> ())]
+    pub(super) fn begin(&mut self, memory: bool, entries: &[M::Input]) {
+        if memory {
             for (local, offset) in [(TLB, abi::TLB_BASE), (REGION, abi::REGION_BASE)] {
                 self.op(Instruction::I32Const(0));
                 self.op(Instruction::I32Load(at(offset, 2)));
@@ -167,35 +163,39 @@ impl<M: Target> Writer<'_, M> {
             let local = self.entry_local(*input);
             self.op(Instruction::LocalSet(local));
         }
-        if reads_flags {
-            let flags = self.entry_local(M::Input::FLAGS);
-            self.op(Instruction::I32Const(0));
-            self.op(Instruction::I32Load(at(abi::LAZY_OP, 2)));
-            self.op(Instruction::LocalTee(STATUS));
-            self.op(Instruction::If(BlockType::Empty));
-            self.op(Instruction::LocalGet(STATUS));
-            self.op(Instruction::I32Const(FLAGS.cast_signed()));
-            self.op(Instruction::I32Add);
-            for offset in [abi::LAZY_A, abi::LAZY_B] {
-                self.op(Instruction::I32Const(0));
-                self.op(Instruction::I64Load(at(offset, 3)));
-            }
-            self.op(Instruction::LocalGet(flags));
-            self.op(Instruction::Call(COMPUTE));
-            self.op(Instruction::LocalSet(flags));
-            self.store_flags_local();
-            self.op(Instruction::End);
-        }
     }
 
-    /// 入口のフラグの局所変数を、遅延していない形で記憶へ書く。
+    /// 記憶のフラグが遅延していれば、入口のフラグの局所変数に値そのものを作り、領域の中なら [`LAZY_OP`] を 0 に、他は記憶を遅延して
+    /// いない形にする。
     ///
     /// # 契約
-    /// - 後: 記憶のフラグの欄が入口のフラグの局所変数の値で、遅延していない形にする命令を足す
+    /// - 前: 入口のフラグの局所変数は記憶の欄の値 @caller
+    /// - 後: 入口のフラグの局所変数が今のフラグの値になる命令を足す
     /// - 変える: self
-    fn store_flags_local(&mut self) {
-        self.store_entry_local(M::Input::FLAGS);
-        self.store_lazy_op(0);
+    pub(super) fn materialize_flags(&mut self) {
+        let flags = self.entry_local(M::Input::FLAGS);
+        self.op(Instruction::I32Const(0));
+        self.op(Instruction::I32Load(at(abi::LAZY_OP, 2)));
+        self.op(Instruction::LocalTee(STATUS));
+        self.op(Instruction::If(BlockType::Empty));
+        self.op(Instruction::LocalGet(STATUS));
+        self.op(Instruction::I32Const(FLAGS.cast_signed()));
+        self.op(Instruction::I32Add);
+        for offset in [abi::LAZY_A, abi::LAZY_B] {
+            self.op(Instruction::I32Const(0));
+            self.op(Instruction::I64Load(at(offset, 3)));
+        }
+        self.op(Instruction::LocalGet(flags));
+        self.op(Instruction::Call(COMPUTE));
+        self.op(Instruction::LocalSet(flags));
+        if self.region.is_some() {
+            self.op(Instruction::I32Const(0));
+            self.op(Instruction::LocalSet(LAZY_OP));
+        } else {
+            self.store_entry_local(M::Input::FLAGS);
+            self.store_lazy_op(0);
+        }
+        self.op(Instruction::End);
     }
 
     /// 遅延したフラグの演算の番号 `code` (0 なら遅延していない) を記憶へ書く。
@@ -250,7 +250,7 @@ impl<M: Target> Writer<'_, M> {
     /// - 前: 値 `value` が式のまま書く値でなければ計算してある @caller
     /// - 後: 値が 0 でなければ 0 でない i32 を積む命令を足す
     /// - 変える: self
-    fn truth(&mut self, value: Value) {
+    pub(super) fn truth(&mut self, value: Value) {
         if self.inline.get(value.index()).copied().unwrap_or(false)
             && let Some(Node::Bin(op @ (Bin::Eq | Bin::Ult | Bin::Slt), a, b)) = self.block.node(value)
             && let Some(instruction) = bin(op)
@@ -380,10 +380,10 @@ impl<M: Target> Writer<'_, M> {
     /// - 変える: self
     ///
     /// 篩型で絞らない: 時刻はどの値でも (並べるだけ)
-    #[flux_rs::spec(fn(&mut Self, &[u32], u32) -> ())]
-    pub(super) fn advance(&mut self, times: &[u32], time: u32) {
+    #[flux_rs::spec(fn(&mut Self, u32) -> ())]
+    fn advance(&mut self, time: u32) {
         while let Some(at) = self.order.get(self.next).copied() {
-            if times.get(at).is_none_or(|t| *t > time) {
+            if self.times.get(at).is_none_or(|t| *t > time) {
                 break;
             }
             self.next = self.next.saturating_add(1);
@@ -394,7 +394,28 @@ impl<M: Target> Writer<'_, M> {
         }
     }
 
-    /// 命令 `step` の作用 `k`。命令の前の状態は `before` (無ければ周の入口)、その命令は `index` 番目。
+    /// ブロックの全ての命令: 作用を順に行い、本筋の値を全て計算する。
+    ///
+    /// # 契約
+    /// - 拒む: 作用の番号が外なら `None`
+    /// - 後: 全ての作用と本筋の値の命令を足す
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 途中まで足した命令。呼び出し側は本体を捨てる
+    pub(super) fn steps(&mut self) -> Option<()> {
+        let block = self.block;
+        let mut before: Option<&Step<M>> = None;
+        for (index, step) in (0u32..).zip(&block.steps) {
+            for k in step.range() {
+                self.advance(k);
+                self.effect(usize::try_from(k).ok()?, before, index, step)?;
+            }
+            before = Some(step);
+        }
+        self.advance(u32::MAX);
+        Some(())
+    }
+
+    /// 命令 `step` の作用 `k`。命令の前の状態は `before` (無ければブロックの入口)、その命令は `index` 番目。
     ///
     /// # 契約
     /// - 前: 作用が使う値は計算してある @caller
@@ -405,7 +426,7 @@ impl<M: Target> Writer<'_, M> {
     ///
     /// 篩型で絞らない: 番号はどの値でも (外なら拒む)
     #[flux_rs::spec(fn(&mut Self, usize, Option<&Step<M>>, u32, &Step<M>) -> Option<()>)]
-    pub(super) fn effect(&mut self, k: usize, before: Option<&Step<M>>, index: u32, step: &Step<M>) -> Option<()> {
+    fn effect(&mut self, k: usize, before: Option<&Step<M>>, index: u32, step: &Step<M>) -> Option<()> {
         match M::act(self.block.effect(k)?) {
             Act::Load { size, addr } => self.read(k, fast::Read::Word(size), addr, before, index),
             Act::LoadVector { addr } => self.read(k, fast::Read::Vector, addr, before, index),
@@ -446,7 +467,7 @@ impl<M: Target> Writer<'_, M> {
         }
     }
 
-    /// 作用 `k` の読み出し。命令の前の状態は `before` (無ければ周の入口)、その命令は `index` 番目。
+    /// 作用 `k` の読み出し。命令の前の状態は `before` (無ければブロックの入口)、その命令は `index` 番目。
     ///
     /// # 契約
     /// - 前: `addr` の値は計算してある @caller
@@ -472,7 +493,7 @@ impl<M: Target> Writer<'_, M> {
         });
     }
 
-    /// 命令 `step` の書き込み。命令の前の状態は `before` (無ければ周の入口)、その命令は `index` 番目。
+    /// 命令 `step` の書き込み。命令の前の状態は `before` (無ければブロックの入口)、その命令は `index` 番目。
     ///
     /// # 契約
     /// - 前: `addr` と `data` の値は計算してある @caller
@@ -527,7 +548,7 @@ impl<M: Target> Writer<'_, M> {
     /// スタックの上の i32 が 0 でなければ、命令の前の状態で抜ける。
     ///
     /// # 契約
-    /// - 後: スタックの上の i32 が 0 でなければ `before` の状態 (無ければ周の入口) と命令の数 `steps` で Interpret を返す命令を足す
+    /// - 後: スタックの上の i32 が 0 でなければ `before` の状態 (無ければブロックの入口) と命令の数 `steps` で Interpret を返す命令を足す
     /// - 変える: self
     ///
     /// 篩型で絞らない: 個数はどの値でも (命令を書くだけ)
@@ -538,16 +559,25 @@ impl<M: Target> Writer<'_, M> {
         self.op(Instruction::End);
     }
 
-    /// 命令 `step` の後の状態 (`None` なら周の入口の状態) を記憶へ書き、前の周までの命令の数と `steps` の和を足して、`code` を返す。
+    /// 命令 `step` の後の状態 (`None` ならブロックの入口の状態) で、`steps` 個の命令を実行したとして、理由 `code` で抜ける。
     ///
     /// # 契約
-    /// - 後: 状態を記憶へ書いて返る命令を足す。本筋でまだ計算していない値はここで計算する
+    /// - 前: `step` が `None` なら `steps` は 0 @caller
+    /// - 後: 領域の中なら状態を局所変数へ移して領域の出口へ移り、他は状態を記憶へ書いて返る命令を足す。本筋でまだ計算していない値はここで計算する
     /// - 変える: self
     ///
     /// 篩型で絞らない: 個数はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Option<&Step<M>>, u32, Code) -> ())]
     pub(super) fn exit(&mut self, step: Option<&Step<M>>, steps: u32, code: Code) {
-        self.settle(step, steps);
+        if self.region.is_some() {
+            self.region_leave(step, steps, code);
+            return;
+        }
+        // 入口の状態なら、記憶の値がどれも (次の番地も) 正しい。
+        if let Some(step) = step {
+            self.store_state(step);
+            self.add_steps(&Instruction::I64Const(i64::from(steps)));
+        }
         self.op(Instruction::I32Const(code.number()));
         self.op(Instruction::Return);
     }
@@ -555,125 +585,82 @@ impl<M: Target> Writer<'_, M> {
     /// ブロックの終わりまで実行した状態を記憶へ書き、残りの実行量で次の番地のブロックへ移る ([`crate::chain`])。
     ///
     /// # 契約
-    /// - 前: 前の周までの命令の数と `steps` の和は実行量を超えない @caller
+    /// - 前: `steps` は実行量を超えない @caller
     /// - 後: 最後の命令 `last` の後の状態と命令の数を記憶へ書き、`env.chain(残りの実行量, 次の番地)` を末尾呼び出しする命令を足す
     /// - 変える: self
     ///
     /// 篩型で絞らない: 個数はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, &Step<M>, u32) -> ())]
     pub(super) fn depart(&mut self, last: &Step<M>, steps: u32) {
-        self.settle(Some(last), steps);
-        self.op(Instruction::LocalGet(0));
-        self.op(Instruction::I64Const(i64::from(steps)));
-        self.op(Instruction::I64Sub);
-        if self.loops {
-            self.op(Instruction::LocalGet(DONE));
-            self.op(Instruction::I64Sub);
-        }
-        self.value(last.after().next());
-        self.op(Instruction::ReturnCall(CHAIN));
+        self.store_state(last);
+        let count = Instruction::I64Const(i64::from(steps));
+        self.add_steps(&count);
+        self.chain(&count, |writer| writer.value(last.after().next()));
     }
 
-    /// 命令 `step` の後の状態 (`None` なら周の入口の状態) と、実行した命令の数を記憶へ書く。
+    /// 実行した命令の数 (`count` が積む i64) を、記憶の数へ足す。
     ///
     /// # 契約
-    /// - 後: 状態を記憶へ書き、命令の数の欄へ前の周までの数と `steps` の和を足す命令を足す
+    /// - 後: 命令の数の欄へ足す命令を足す
     /// - 変える: self
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (命令を書くだけ)
-    #[flux_rs::spec(fn(&mut Self, Option<&Step<M>>, u32) -> ())]
-    fn settle(&mut self, step: Option<&Step<M>>, steps: u32) {
-        match step {
-            Some(step) => self.store_state(step),
-            None => self.store_entry(),
-        }
+    pub(super) fn add_steps(&mut self, count: &Instruction<'static>) {
         self.op(Instruction::I32Const(0));
         self.op(Instruction::I32Const(0));
         self.op(Instruction::I64Load(at(abi::STEPS, 3)));
-        self.op(Instruction::I64Const(i64::from(steps)));
+        self.op(count.clone());
         self.op(Instruction::I64Add);
-        if self.loops {
-            self.op(Instruction::LocalGet(DONE));
-            self.op(Instruction::I64Add);
-        }
         self.op(Instruction::I64Store(at(abi::STEPS, 3)));
     }
 
-    /// 周の入口の状態を記憶へ書く。
+    /// 残りの実行量 (`count` が積む i64 を引いたもの) で、`next` が積む番地のブロックへ移る。
     ///
     /// # 契約
-    /// - 後: 周が変える欄を入口の局所変数から、次の番地にブロックの先頭を、周が変えたフラグを書く命令を足す
+    /// - 前: 状態は記憶へ書いてある @caller
+    /// - 後: `env.chain` を末尾呼び出しする命令を足す
     /// - 変える: self
-    fn store_entry(&mut self) {
-        for input in M::Input::all() {
-            if !keeps::<M>(&self.kept, input) {
-                self.store_entry_local(input);
-            }
-        }
-        self.op(Instruction::I32Const(0));
-        self.op(Instruction::I64Const(self.block.start().long().cast_signed()));
-        self.op(Instruction::I64Store(at(abi::NEXT, 3)));
-        self.store_closing();
+    pub(super) fn chain<F: FnOnce(&mut Self)>(&mut self, count: &Instruction<'static>, next: F) {
+        self.op(Instruction::LocalGet(0));
+        self.op(count.clone());
+        self.op(Instruction::I64Sub);
+        next(self);
+        self.op(Instruction::ReturnCall(CHAIN));
     }
 
-    /// 周を繰り返した後なら、周の入口のフラグを記憶へ書く (繰り返す前は記憶のままで正しい)。
+    /// 命令 `step` の後の状態と次の番地に要る値のうち、本筋でまだ計算していないものを計算する。
     ///
     /// # 契約
-    /// - 後: 前の周があれば、その最後のフラグを [`Closing`] の形で書く命令を足す
-    /// - 変える: self
-    fn store_closing(&mut self) {
-        if self.closing == Closing::Kept {
-            return;
-        }
-        self.op(Instruction::LocalGet(DONE));
-        self.op(Instruction::I64Eqz);
-        self.op(Instruction::I32Eqz);
-        self.op(Instruction::If(BlockType::Empty));
-        match self.closing {
-            Closing::Kept => {}
-            Closing::Value(_) => self.store_flags_local(),
-            Closing::Lazy(lazy) => {
-                self.store_lazy_op(lazy.op.code());
-                for (local, offset) in self.places.closing.into_iter().zip([abi::LAZY_A, abi::LAZY_B]) {
-                    self.op(Instruction::I32Const(0));
-                    self.op(Instruction::LocalGet(local));
-                    self.op(Instruction::I64Store(at(offset, 3)));
-                }
-            }
-        }
-        self.op(Instruction::End);
-    }
-
-    /// 命令 `step` の後の状態を記憶へ書く。
-    ///
-    /// # 契約
-    /// - 後: 要る値を計算し、記憶と違いうる欄・次の番地・フラグ (flags_write の形) を書く命令を足す
-    /// - 変える: self
-    fn store_state(&mut self, step: &Step<M>) {
+    /// - 後: 要る値を計算する命令を足す
+    /// - 変える: self.code
+    pub(super) fn settle(&mut self, step: &Step<M>) {
         let mut need = alloc_flags(self.block.nodes.len());
-        let top = reach(self.block, uses(self.block, &self.kept, step).into_iter(), &mut need);
+        let top = reach(self.block, uses(self.block, step).into_iter().chain([step.after().next()]), &mut need);
         for at in 0..=top {
             if pending(&need, &self.done, at) {
                 self.compute(at);
             }
         }
-        for (input, value) in M::outs(step.after()) {
-            if !stays(self.block, &self.kept, input, value) {
-                self.op(Instruction::I32Const(0));
-                self.value(value);
-                self.store_slot(input);
-            }
+    }
+
+    /// 命令 `step` の後の状態を記憶へ書く。
+    ///
+    /// # 契約
+    /// - 後: 要る値を計算し、入口から変わった欄・次の番地・フラグ (flags_write の形) を書く命令を足す
+    /// - 変える: self
+    fn store_state(&mut self, step: &Step<M>) {
+        self.settle(step);
+        let block = self.block;
+        for (input, value) in changes(block, step) {
+            self.op(Instruction::I32Const(0));
+            self.value(value);
+            self.store_slot(input);
         }
         self.store_word(abi::NEXT, step.after().next());
         let flags = abi::slot(M::slot(M::Input::FLAGS));
-        match flags_write(self.block, step) {
-            FlagsWrite::Unchanged => self.store_closing(),
+        match flags_write(block, step) {
+            FlagsWrite::Unchanged => {}
             FlagsWrite::Lazy(lazy) => {
-                if writes_prior(self.block, lazy) {
+                if writes_prior(block, lazy) {
                     self.store_word(flags, lazy.prior);
-                } else if matches!(self.closing, Closing::Value(_)) {
-                    // 演算の決めないビットは周の入口と同じだが、記憶の欄は前の周の前の値かもしれない。
-                    self.store_entry_local(M::Input::FLAGS);
                 }
                 self.store_lazy_op(lazy.op.code());
                 self.store_word(abi::LAZY_A, lazy.a);
@@ -684,40 +671,5 @@ impl<M: Target> Writer<'_, M> {
                 self.store_lazy_op(0);
             }
         }
-    }
-
-    /// 次の番地がブロックの先頭で、もう一周の実行量が残っていれば、周の入口を最後の命令の後の状態にして先頭へ戻る。
-    ///
-    /// # 契約
-    /// - 前: 最後の命令の後の状態の値は本筋で計算してある @caller
-    /// - 後: 条件が成り立てば loop の先頭へ戻る命令を足す
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (命令を書くだけ)
-    #[flux_rs::spec(fn(&mut Self, &Step<M>, u32) -> ())]
-    pub(super) fn again(&mut self, last: &Step<M>, count: u32) {
-        self.value(last.after().next());
-        self.op(Instruction::I64Const(self.block.start().long().cast_signed()));
-        self.op(Instruction::I64Eq);
-        if_repeating(self, count);
-        // 値は別の欄の入口の局所変数のこともある (XCHG など) ので、全て積んでから逆の順に写す。
-        let mut moves: Vec<(Value, u32)> = Vec::new();
-        for (input, value) in M::outs(last.after()) {
-            if !stays(self.block, &self.kept, input, value) {
-                moves.push((value, self.entry_local(input)));
-            }
-        }
-        match self.closing {
-            Closing::Kept => {}
-            Closing::Value(value) => moves.push((value, self.entry_local(M::Input::FLAGS))),
-            Closing::Lazy(lazy) => moves.extend([lazy.a, lazy.b].into_iter().zip(self.places.closing)),
-        }
-        for (value, _) in &moves {
-            self.value(*value);
-        }
-        for (_, local) in moves.iter().rev() {
-            self.op(Instruction::LocalSet(*local));
-        }
-        next_round(self, count);
     }
 }

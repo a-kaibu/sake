@@ -130,7 +130,7 @@ impl<'a> Sketch<'a> {
         let x87 = x87::plan(block, loops, mmx.any, form);
         let loops = x87.loopable;
         // XMM の欄の書き込みの値は使う所で積む (局所変数を受け取らない)。
-        let inline = inlined(block, &main, roots.iter().copied().chain(block.effects.iter().flat_map(placed)));
+        let inline = inlined(block, &main, core::iter::empty(), roots.iter().copied().chain(block.effects.iter().flat_map(placed)));
         let order = order(&main, &times);
         Some(Sketch { block, times, last, count, need, full, loops, order, inline, plans: Plans { xmm: xmm::plan(block), x87, mmx } })
     }

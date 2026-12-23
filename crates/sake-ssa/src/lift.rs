@@ -25,6 +25,7 @@ mod string;
 mod x87;
 
 pub use self::outline::{Outline, outline};
+pub(crate) use self::outline::{fork, outlined};
 pub use self::mmx::lifted as mmx_lifted;
 pub use self::sse::lifted as sse_lifted;
 pub use self::x87::lifted as x87_lifted;

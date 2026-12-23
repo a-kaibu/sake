@@ -89,7 +89,7 @@ fn write(mut cx: Caller<'_, Host>, addr: i64, size: i32) -> i32 {
 
 impl<I: Arch<Word = u64, Cpu: Guest>> Loaded<I> {
     pub(super) fn new(engine: &Engine, head: &Head, block: &Block<I>, case: &Case<I::Cpu>, table: Table) -> Loaded<I> {
-        let wasm = module::<I>(head, block).expect("module を作れる");
+        let wasm = module::<I>(head, core::slice::from_ref(block)).expect("module を作れる");
         wasmparser::Validator::new().validate_all(&wasm).unwrap();
         let mut store = Store::new(engine, Host { ram: case.ram.clone(), code: (block.start, block.end), state: None, guest: None, calls: 0 });
         let state = Memory::new(&mut store, MemoryType::new(1, None)).unwrap();

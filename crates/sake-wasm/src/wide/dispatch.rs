@@ -18,7 +18,7 @@ use sake_meter::{Frame, Meter, Off, Phase};
 use sake_ssa::Rounding;
 use sake_ssa::ir::Block;
 use sake_ssa::isa::Word;
-use sake_ssa::lift::Reach;
+use sake_ssa::lift::{Outline, Reach};
 
 use super::Target;
 use super::head::Head;
@@ -28,6 +28,7 @@ use crate::compiler::Passes;
 use crate::dispatch::{BATCH_MOST, Broken};
 use crate::emit::{COLD_RUNS, WARM_RUNS};
 use crate::links::Chain;
+use crate::region::{Regions, chosen};
 use crate::shelf::{Loader, Placed, Shelf};
 
 /// 統括が動かす 64 ビットの CPU: 参照実行器の一命令と、持ち上げと、状態の記憶との行き来。
@@ -98,6 +99,12 @@ pub trait Arch: Target {
     /// - 後: 不正確の印が `rounding` だと仮定して、境界 `gate` の手前まで、命令 `limit` 個までを持ち上げたブロック @test(x64_blocks_and_their_rewrites_match_the_reference)
     /// - 変える: bus
     fn lift<B: Bus<Addr64>>(bus: &mut B, start: Addr64, gate: Option<Gate<Addr64>>, limit: BlockLimit, rounding: Rounding) -> Block<Self>;
+    /// 番地 `start` から始まるブロックの外形。
+    ///
+    /// # 契約
+    /// - 後: 同じ引数の [`Arch::lift`] のブロックの先頭・終わり・命令の数と、行き先 @test(a_wide_outline_agrees_with_the_lifted_block)
+    /// - 変える: bus
+    fn outline<B: Bus<Addr64>>(bus: &mut B, start: Addr64, gate: Option<Gate<Addr64>>, limit: BlockLimit) -> Outline<Addr64>;
     /// 呼び出しの前の状態の記憶。
     ///
     /// # 契約
@@ -164,11 +171,13 @@ pub struct Profile {
     /// 翻訳するときに、参照実行器でこの回数以上入った冷たい入口も一緒に翻訳して一つの module にまとめる (`translate_after` 以上なら
     /// まとめない)。
     pub batch_after: u32,
+    /// 分岐でつながるブロックを一つの関数にまとめるか ([`crate::region`])。
+    pub regions: Regions,
 }
 
 impl Profile {
     /// 製品の形 (32 ビットの [`crate::emit::TargetProfile::OPTIMIZING`] と同じ回数)。
-    pub const OPTIMIZING: Profile = Profile { block_limit: BlockLimit::MAX, translate_after: COLD_RUNS, batch_after: WARM_RUNS };
+    pub const OPTIMIZING: Profile = Profile { block_limit: BlockLimit::MAX, translate_after: COLD_RUNS, batch_after: WARM_RUNS, regions: Regions::Joined };
 }
 
 /// 置いたブロックの中身。
@@ -211,6 +220,7 @@ struct Shape {
     gate: Option<Gate<Addr64>>,
     limit: BlockLimit,
     rounding: Rounding,
+    regions: Regions,
 }
 
 /// 翻訳したブロックの置き場と、実行器。
@@ -228,22 +238,29 @@ pub struct WideTranslator<I, E, M> {
 ///
 /// # 契約
 /// - 拒む: 持ち上げる命令が無いか、module を作れなければ `None`
-/// - 後: `start` からのブロックを持ち上げて最適化した module。段ごとに計測器の枠に入り、重複ロードを除いたら `stats.deduped` を一つ足す @test(x64_runs_match_the_reference_at_every_budget)
+/// - 後: `start` からのブロック (まとめるなら `start` の領域のブロックの全て) を持ち上げて最適化した module と、`start` から一番遠い終わりまでの範囲。段ごとに計測器の枠に入り、重複ロードを除いたブロックごとに `stats.deduped` を一つ足す @test(x64_runs_match_the_reference_at_every_budget) @test(a_wide_loop_of_many_blocks_is_one_module)
 /// - 変える: bus, meter, stats
 fn compile<I: Arch, B: Bus<Addr64>, R: Meter + ?Sized>(bus: &mut B, start: Addr64, shape: Shape, head: &Head, stats: &mut Stats, meter: &mut R) -> Option<Content> {
-    let open = meter.enter(Frame::Phase(Phase::Lift));
-    let lifted = I::lift(bus, start, shape.gate, shape.limit, shape.rounding);
-    meter.leave(open);
-    if lifted.steps.is_empty() {
-        return None;
+    let Shape { gate, limit, rounding, regions } = shape;
+    let starts = match regions {
+        Regions::Single => vec![start],
+        Regions::Joined => chosen::<Addr64, WidePage, _>(start, gate, |at| Some(I::outline(bus, at, gate, limit))),
+    };
+    let mut blocks: Vec<Block<I>> = Vec::with_capacity(starts.len());
+    for at in starts {
+        let open = meter.enter(Frame::Phase(Phase::Lift));
+        let lifted = I::lift(bus, at, gate, limit, rounding);
+        meter.leave(open);
+        let prepared = crate::tier::optimize(lifted, Passes::default(), meter);
+        stats.deduped = stats.deduped.saturating_add(u64::from(prepared.deduped));
+        blocks.push(prepared.block);
     }
-    let bytes = u32::try_from(lifted.end.long().wrapping_sub(lifted.start.long())).ok()?;
-    let prepared = crate::tier::optimize(lifted, Passes::default(), meter);
-    stats.deduped = stats.deduped.saturating_add(u64::from(prepared.deduped));
+    let bytes = blocks.iter().map(|block| block.end.long().wrapping_sub(start.get())).max()?;
+    let span = Span { start, bytes: u32::try_from(bytes).ok()? };
     let open = meter.enter(Frame::Phase(Phase::Emit));
-    let wasm = super::module(head, &prepared.block);
+    let wasm = super::module(head, &blocks);
     meter.leave(open);
-    Some(Content { span: Span { start, bytes }, wasm: wasm?, exact: shape.rounding == Rounding::Exact && I::rounds(&prepared.block) })
+    Some(Content { span, wasm: wasm?, exact: rounding == Rounding::Exact && blocks.iter().any(I::rounds) })
 }
 
 /// 参照実行器で `first` (今の番地の命令) から、ブロックと同じ区切り ([`Arch::reach`]、境界の手前、`bounds` の命令の数) まで
@@ -378,7 +395,7 @@ impl<I: Arch, E: Engine<I, Module = M>, M> WideTranslator<I, E, M> {
         if blocks == 0 {
             return Ok(false);
         }
-        let shape = Shape { gate, limit: self.profile.block_limit, rounding: self.rounding };
+        let shape = Shape { gate, limit: self.profile.block_limit, rounding: self.rounding, regions: self.profile.regions };
         let head = self.head.get_or_insert_with(Head::new);
         let Some(first) = compile::<I, B, R>(bus, start, shape, head, &mut self.shelf.stats, meter) else { return Ok(false) };
         let mut bytes = first.wasm.len();

@@ -320,7 +320,7 @@ fn a_trap_flag_stops_after_every_instruction() {
 fn x64_block_limits_hold() {
     let code = [0x48, 0xFF, 0xC0].repeat(20);
     for limit in [1, 3, 7] {
-        let profile = Profile { block_limit: BlockLimit::new(limit).unwrap(), translate_after: 1, batch_after: 1 };
+        let profile = Profile { block_limit: BlockLimit::new(limit).unwrap(), translate_after: 1, batch_after: 1, ..Profile::OPTIMIZING };
         let mut pair = program(WideTranslator::new(Wasmi::new().unwrap(), profile, Limits::DEFAULT), &code, true);
         for _ in 0..3 {
             pair.cpu.rip = CODE;
