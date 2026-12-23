@@ -3569,6 +3569,8 @@ sake::guests valloctop::any_working_host_matches_windows
 sake::guests valloctop::the_default_host_matches_windows
 sake::guests varadd::any_working_host_matches_windows
 sake::guests varadd::the_default_host_matches_windows
+sake::guests varbstr::any_working_host_matches_windows
+sake::guests varbstr::the_default_host_matches_windows
 sake::guests vardate::any_working_host_matches_windows
 sake::guests vardate::the_default_host_matches_windows
 sake::guests varday::any_working_host_matches_windows

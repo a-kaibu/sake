@@ -6962,6 +6962,18 @@ kani = "oleaut_wide_sums"
 domain = "任意の二つの 192 ビットの整数"
 
 [[check]]
+apis = ["oleaut32!VarBstrFromBool"]
+clauses = []
+kani = "oleaut_truth_spells"
+domain = "全ての 32 ビットの値"
+
+[[check]]
+apis = ["oleaut32!VarBstrFromR8"]
+clauses = []
+kani = "oleaut_figure_flags"
+domain = "全ての旗と二つのロケール"
+
+[[check]]
 apis = ["oleaut32!VarDiv"]
 clauses = []
 kani = "oleaut_decimal_strips"

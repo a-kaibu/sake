@@ -6709,6 +6709,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "varbstr"
+about = "oleaut32 の BSTR を作る関数 (VarBstrCat・VarBstrFromBool・VarBstrFromR8) のゲスト (`guest/varbstr.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "vardecs"
 about = "oleaut32 のDECIMAL・通貨・8 バイトの整数・浮動小数点の数の計算の境のゲスト (`guest/vardecs.c`、書き方は guest/varvalue.h)。"
 golden = true

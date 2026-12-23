@@ -14,7 +14,7 @@ struct Ported {
 }
 
 /// 移した表の全て。
-const PORTED: [Ported; 19] = [
+const PORTED: [Ported; 20] = [
     Ported { table: "crates/sake/src/win/crypt32/decode.rs", dll: "Crypt32", guests: &["cryptdec", "cryptgrid"] },
     Ported { table: "crates/sake/src/win/crypt32/encode.rs", dll: "Crypt32", guests: &["cryptenc"] },
     Ported { table: "crates/sake/src/win/dnsapi/names.rs", dll: "Dnsapi", guests: &["dnsname", "dnsmore"] },
@@ -32,6 +32,7 @@ const PORTED: [Ported; 19] = [
     Ported { table: "crates/sake/src/win/oleaut32/variant.rs", dll: "Oleaut32", guests: &["varhold"] },
     Ported { table: "crates/sake/src/win/oleaut32/variant/change.rs", dll: "Oleaut32", guests: &["varflag", "varnumber"] },
     Ported { table: "crates/sake/src/win/oleaut32/variant/change/math.rs", dll: "Oleaut32", guests: &["varadd", "varsub", "varmul", "vardiv", "varidiv", "varmod", "varkinds"] },
+    Ported { table: "crates/sake/src/win/oleaut32/variant/change/string.rs", dll: "Oleaut32", guests: &["varbstr"] },
     Ported { table: "crates/sake/src/win/rpcrt4/uuid.rs", dll: "Rpcrt4", guests: &["uuid"] },
     Ported { table: "crates/sake/src/win/ws2_32/address.rs", dll: "Ws2_32", guests: &["netaddr"] },
 ];

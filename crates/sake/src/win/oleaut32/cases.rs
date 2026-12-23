@@ -24,6 +24,7 @@ cases! {
         DefaultProperty = "IDispatch の既定の値を数か文字列にする VariantChangeType",
         DnlMarker = "DNL の印",
         ElementsMismatch = "持つものか大きさの違う要素の間の SafeArrayCopyData",
+        GenitiveFlag = "LOCALE_RETURN_GENITIVE_NAMES の VarBstrFromR8 (答えの終わりの文字が決まっていない)",
         GrayNot1x1 = "1x1 でない倍率の灰色の JPEG",
         HuffmanCodeBeyondLength = "長さに収まらない Huffman の符号",
         HuffmanCodeOver16Bits = "16 ビットで終わらない Huffman の符号",

@@ -22867,6 +22867,27 @@ verified = ["varadd.golden: varadd.0.0, varadd.3e.30", "vardecs.golden: 0", "var
 
 [[api]]
 module = "oleaut32"
+name = "VarBstrCat"
+contract = "二つの BSTR の中身を繋いだ新しい BSTR。バイトの長さの和で、NULL は空、奇数の長さもそのまま繋ぐ。置き場所に前に在った BSTR は放さず、置き場所が NULL なら access violation。序数 313 でも import できる。"
+unsupported = ["Oleaut32Case::BstrUnreadable"]
+verified = ["varbstr.golden: cat.null.null, cat.odd1.odd3, cat.over, none.cat"]
+
+[[api]]
+module = "oleaut32"
+name = "VarBstrFromBool"
+contract = "ロケールと旗によらず、値の下の 16 ビットが 0 なら False、他は True の新しい BSTR。置き場所が NULL なら最後のエラーを変えずに E_INVALIDARG。序数 116 でも import できる。"
+unsupported = ["Oleaut32Case::BstrUnreadable"]
+verified = ["varbstr.golden: bool.0.409.0, bool.12340000.409.0, bool.ffff.411.0, none.bool"]
+
+[[api]]
+module = "oleaut32"
+name = "VarBstrFromR8"
+contract = "倍精度の数の綴りの新しい BSTR。綴りは VariantChangeType と同じで、旗はロケールの文字を引く番号に足されるので、旗 1 なら小数点が桁の区切りになり、小数点の前の 0 を書かない。置き場所が NULL なら access violation。序数 112 でも import できる。"
+unsupported = ["Oleaut32Case::BstrUnreadable", "Oleaut32Case::ChangeLocale", "Oleaut32Case::GenitiveFlag"]
+verified = ["varbstr.golden: r8.c0934a45.6d5cfaad.409.1, sep.all.409, zero.plus.411, sep.bits.411, none.r8"]
+
+[[api]]
+module = "oleaut32"
 name = "VarDiv"
 contract = "二つの VARIANT の商。VT_DECIMAL が在れば VT_DECIMAL、単精度と 2 バイトまでの整数なら VT_R4、他は VT_R8。0 での商は、VT_DECIMAL なら DISP_E_DIVBYZERO、他は DISP_E_OVERFLOW。答えの置き場所に前に入っていた値は放さず、書くのは種類の語と値の幅だけ。失敗は種類の語を 0 にする。序数 143 でも import できる。"
 unsupported = ["Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::DefaultProperty"]
