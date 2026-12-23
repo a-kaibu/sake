@@ -4,6 +4,7 @@ cases! {
     /// kernel32 の、扱わない使い方。
     Kernel32Case, Kernel32 {
         AddressInForeignAllocation = "VirtualAlloc で取っていない確保の中のアドレス",
+        AddressInGlTexts = "glGetString の文字列の中のアドレス",
         AddressInScriptTables = "usp10 の文字の種類の表の中のアドレス",
         AddressInSurfacePixels = "DirectDraw の面の画素の中のアドレス",
         AddressOutsideUserRange = "利用者の範囲の外のアドレス",
@@ -67,7 +68,6 @@ cases! {
         ExistingFileAsDatafile = "在るファイルをデータファイルとして読み込む",
         ExportsUnmeasured = "export の名前を Windows で測っていない DLL の GetProcAddress",
         FindExOptions = "FindFirstFileEx の絞り込みと測っていない探し方と旗",
-        FixedBlock = "固定のブロック",
         FixedBlockDiscardableOrDdeShare = "固定のブロックの捨てられる印か DDE の共有の印",
         FixedHeapUnderOnePage = "1 ページ以下の伸びないヒープ",
         UnmeasuredModuleFlags = "GetModuleHandleExW の 8 より大きい旗",
@@ -266,6 +266,7 @@ cases! {
         SnapshotFlags = "CreateToolhelp32Snapshot の TH32CS_SNAPPROCESS・TH32CS_INHERIT の他の旗",
         SnapshotSizeAndHandle = "小さい dwSize と、写しでないハンドルが重なった Process32First・Process32Next",
         SortKeyTargetTooSmall = "キーが収まらないか 0 以下の LCMapStringA の先の大きさ",
+        StreamBlockUnavailable = "流れのブロックを伸ばすメモリが無い",
         SurrogateIn932Table = "932 の表のサロゲート",
         ThreadEndedInDllMain = "DllMain の途中で終わったスレッド (ローダの錠が空かない)",
         TempPathEmptyValue = "GetTempPathA が読む空の環境変数",

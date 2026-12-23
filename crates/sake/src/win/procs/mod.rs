@@ -1,7 +1,7 @@
 //! 複数のプロセス: 動いているプロセスの状態と、休んでいるプロセスの状態の入れ替え。
 //!
 //! [`Windows`] の欄のうち、プロセスごとのもの (核・kernel32・winmm・DirectDraw・DirectSound・COM・GDI+・D3DX・DirectInput・Winsock・
-//! comctl32) は、いま扱っているプロセスの分だけが欄にあり、他のプロセスの分は [`Parked`] にしまう。スレッドの
+//! comctl32・windowscodecs) は、いま扱っているプロセスの分だけが欄にあり、他のプロセスの分は [`Parked`] にしまう。スレッドの
 //! 出来事を扱う前に、そのスレッドのプロセスへ入れ替える ([`Windows::enter_thread`])。
 //!
 //! システム全体のもの (ウィンドウとメッセージ、GDI、入力文脈、レジストリ、名前つきのカーネルオブジェクトの
@@ -40,11 +40,13 @@ use super::{
     kernel32,
     ole32,
     oleaut32,
+    opengl32,
     shell32,
     state,
     uxtheme,
     win16,
     win64,
+    windowscodecs,
     winmm,
     x3daudio1_7,
     ws2_32,
@@ -134,6 +136,7 @@ pub(super) struct Parked {
     pub(super) d3dcompiler: d3dcompiler::D3dcompiler,
     pub(super) d3dx9: d3dx9::D3dx9,
     pub(super) dinput8: dinput8::Dinput8,
+    pub(super) opengl32: opengl32::Opengl32,
     pub(super) quartz: quartz::Quartz,
     pub(super) ws2_32: ws2_32::Ws2_32,
     pub(super) comctl32: comctl32::Comctl32,
@@ -142,6 +145,7 @@ pub(super) struct Parked {
     pub(super) usp10: usp10::Usp10,
     pub(super) uxtheme: uxtheme::Uxtheme,
     pub(super) rpcrt4: rpcrt4::Rpcrt4,
+    pub(super) windowscodecs: windowscodecs::Windowscodecs,
     pub(super) xinput1_4: xinput1_4::Xinput,
     pub(super) shlwapi: shlwapi::Shlwapi,
     pub(super) win16: win16::Win16,
@@ -179,6 +183,7 @@ impl Parked {
             d3dcompiler: d3dcompiler::D3dcompiler::default(),
             d3dx9: d3dx9::D3dx9::default(),
             dinput8: dinput8::Dinput8::default(),
+            opengl32: opengl32::Opengl32::default(),
             quartz: quartz::Quartz::default(),
             ws2_32: ws2_32::Ws2_32::default(),
             comctl32: comctl32::Comctl32::default(),
@@ -186,6 +191,7 @@ impl Parked {
             usp10: usp10::Usp10::default(),
             uxtheme: uxtheme::Uxtheme::default(),
             rpcrt4: rpcrt4::Rpcrt4::default(),
+            windowscodecs: windowscodecs::Windowscodecs::default(),
             xinput1_4: xinput1_4::Xinput::default(),
             shlwapi: shlwapi::Shlwapi::default(),
             win16: win16::Win16::default(),
@@ -227,6 +233,7 @@ impl Windows {
             d3dcompiler: _,
             d3dx9: _,
             dinput8: _,
+            opengl32: _,
             quartz: _,
             ws2_32: _,
             comctl32: _,
@@ -235,6 +242,7 @@ impl Windows {
             rpcrt4: _,
             win16: _,
             win64: _,
+            windowscodecs: _,
             xinput1_4: _,
             shlwapi: _,
             user32: _,
@@ -291,6 +299,7 @@ impl Windows {
         core::mem::swap(&mut self.d3dcompiler, &mut parked.d3dcompiler);
         core::mem::swap(&mut self.d3dx9, &mut parked.d3dx9);
         core::mem::swap(&mut self.dinput8, &mut parked.dinput8);
+        core::mem::swap(&mut self.opengl32, &mut parked.opengl32);
         core::mem::swap(&mut self.quartz, &mut parked.quartz);
         core::mem::swap(&mut self.ws2_32, &mut parked.ws2_32);
         core::mem::swap(&mut self.comctl32, &mut parked.comctl32);
@@ -298,6 +307,7 @@ impl Windows {
         core::mem::swap(&mut self.usp10, &mut parked.usp10);
         core::mem::swap(&mut self.uxtheme, &mut parked.uxtheme);
         core::mem::swap(&mut self.rpcrt4, &mut parked.rpcrt4);
+        core::mem::swap(&mut self.windowscodecs, &mut parked.windowscodecs);
         core::mem::swap(&mut self.xinput1_4, &mut parked.xinput1_4);
         core::mem::swap(&mut self.shlwapi, &mut parked.shlwapi);
         core::mem::swap(&mut self.win16, &mut parked.win16);

@@ -307,7 +307,7 @@ jobs:
     needs: scope
     if: github.event.action != 'closed' && needs.scope.outputs.ready == 'true' && needs.scope.outputs.trials == 'true'
     runs-on: ubuntu-24.04
-    # 基準の照合に約 18 分、題名の画面に 1 本の上限 10 分と少し。
+    # 題名の画面の前までに約 15 分、題名の画面に 1 本の上限 20 分と少し。
     timeout-minutes: 45
     permissions:
       contents: read

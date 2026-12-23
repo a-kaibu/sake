@@ -91,9 +91,18 @@ pub static INTERFACES: &[&Interface] = &[
     &crate::win::ddraw::vtables::IDIRECTDRAW4,
     &crate::win::ddraw::vtables::IDIRECTDRAW2,
     &crate::win::ddraw::vtables::IDIRECTDRAWSURFACE1,
+    &crate::win::ddraw::vtables::IDIRECTDRAWSURFACE2,
+    &crate::win::ddraw::vtables::IDIRECTDRAWSURFACE3,
+    &crate::win::ddraw::vtables::IDIRECTDRAWSURFACE4,
     &crate::win::ddraw::vtables::IDIRECTDRAWSURFACE7,
     &crate::win::ddraw::vtables::IDIRECTDRAWPALETTE,
     &crate::win::ddraw::vtables::IDIRECTDRAWCLIPPER,
+    &crate::win::ddraw::vtables::IDIRECT3D,
+    &crate::win::ddraw::vtables::IDIRECT3D2,
+    &crate::win::ddraw::vtables::IDIRECT3D3,
+    &crate::win::ddraw::vtables::IDIRECT3DTEXTURE,
+    &crate::win::ddraw::vtables::IDIRECT3DTEXTURE2,
+    &crate::win::ddraw::vtables::IDIRECTDRAWGAMMACONTROL,
     &crate::win::dxgi::vtables::IDXGIFACTORY2,
     &crate::win::dxgi::vtables::IDXGIADAPTER2,
     &crate::win::dxgi::vtables::IDXGIOUTPUT,
@@ -214,6 +223,23 @@ pub static INTERFACES: &[&Interface] = &[
     &crate::win::d3dcompiler::vtables::ID3D11SHADERREFLECTIONCONSTANTBUFFER,
     &crate::win::d3dcompiler::vtables::ID3D11SHADERREFLECTIONVARIABLE,
     &crate::win::d3dcompiler::vtables::ID3D11SHADERREFLECTIONTYPE,
+    &crate::win::windowscodecs::factory::IWICIMAGINGFACTORY,
+    &crate::win::windowscodecs::factory::IWICIMAGINGFACTORY2,
+    &crate::win::windowscodecs::factory::WIC_UNKNOWN,
+    &crate::win::windowscodecs::palette::IWICPALETTE,
+    &crate::win::windowscodecs::bitmap::IWICBITMAP,
+    &crate::win::windowscodecs::bitmap::IWICBITMAPLOCK,
+    &crate::win::windowscodecs::converter::IWICFORMATCONVERTER,
+    &crate::win::windowscodecs::transform::IWICBITMAPCLIPPER,
+    &crate::win::windowscodecs::transform::IWICBITMAPFLIPROTATOR,
+    &crate::win::windowscodecs::scaler::IWICBITMAPSCALER,
+    &crate::win::windowscodecs::stream::IWICSTREAM,
+    &crate::win::windowscodecs::decoder::IWICBITMAPDECODER,
+    &crate::win::windowscodecs::frame::IWICBITMAPFRAMEDECODE,
+    &crate::win::windowscodecs::reader::IWICMETADATAQUERYREADER,
+    &crate::win::windowscodecs::names::IENUMSTRING,
+    &crate::win::windowscodecs::info::IWICCOMPONENTINFO,
+    &crate::win::windowscodecs::info::IWICPIXELFORMATINFO2,
     &crate::win::dwrite::vtables::IDWRITEFACTORY7,
     &crate::win::dwrite::vtables::IDWRITETEXTFORMAT3,
     &crate::win::dwrite::vtables::IDWRITERENDERINGPARAMS3,
@@ -413,6 +439,8 @@ impl Windows {
 
 /// S_OK。
 pub(in crate::win) const S_OK: u32 = 0;
+/// S_FALSE。
+pub(in crate::win) const S_FALSE: u32 = 1;
 
 /// 参照の数を数える COM のオブジェクトの表 (区画の番地から、参照の数と値へ)。区画を作る・空けるのは caller。
 #[derive(Debug)]
@@ -465,19 +493,20 @@ impl<T: Copy> Counted<T> {
         self.objects.is_empty()
     }
 
-    /// `addr` のオブジェクトの値を `value` にする。
+    /// `addr` のオブジェクトの値を `value` に置き換える (参照の数は変えない)。
     ///
     /// # 契約
-    /// - 拒む: 表に無ければ何も変えない
-    /// - 後: 値は `value` で、参照の数は前のまま @test(sake::guests wmi::the_default_host_matches_windows)
+    /// - 拒む: 表に無ければ `state` の失敗
+    /// - 後: `addr` の値は `value` @test(sake::guests olestream::the_default_host_matches_windows)
     /// - 変える: self
+    /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&mut Self, u32, T))]
-    pub(in crate::win) fn counted_set(&mut self, addr: u32, value: T) {
-        if let Some((_, kept)) = self.objects.get_mut(&addr) {
-            *kept = value;
-        }
+    #[flux_rs::spec(fn(&mut Self, u32, T) -> Result<(), End>)]
+    pub(in crate::win) fn counted_put(&mut self, addr: u32, value: T) -> Result<(), End> {
+        let (_, old) = self.objects.get_mut(&addr).ok_or(state("参照を数えるオブジェクトが無い"))?;
+        *old = value;
+        Ok(())
     }
 
     /// 参照を一つ増やす。

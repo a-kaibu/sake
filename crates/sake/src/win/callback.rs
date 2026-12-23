@@ -113,15 +113,8 @@ pub enum Then {
         /// 次に呼ぶ装置の番号。
         next: usize,
     },
-    /// IDirectDraw7::EnumSurfaces の続き。
-    DDrawEnumSurfaces {
-        /// 呼び返しのアドレス。
-        target: u32,
-        /// 呼び返しに渡すデータ。
-        context: u32,
-        /// 残りの面 (並べたときの番地と作った順の番号。呼び返しの後に照らし直す)。
-        rest: Vec<crate::win::ddraw::query::Listed>,
-    },
+    /// EnumSurfaces・EnumAttachedSurfaces の続き (残りの面は、呼び返しの後に照らし直す)。
+    DDrawEnumSurfaces(Box<crate::win::ddraw::search::Walk>),
     /// DirectDrawEnumerateExA の最初の装置の続き ([`crate::win::ddraw::drivers`])。
     DDrawAttached {
         /// 呼び返しのアドレス。
@@ -171,6 +164,11 @@ pub enum Then {
     Fonts,
     /// ImageList_Read が IStream::Read を呼んだ続き ([`crate::win::comctl32::imagelist::read_returned`])。
     ImageListRead(Box<crate::win::comctl32::imagelist::Reading>),
+    /// IWICPalette_GetColorCount_Proxy が GetColorCount を呼んだ続き ([`crate::win::windowscodecs::proxies::counted`])。
+    PaletteCount {
+        /// 色の数の出力先。
+        out: u32,
+    },
     /// DestroyPropertySheetPage が PSPCB_RELEASE を知らせた続き ([`crate::win::comctl32::sheet::released`])。値はページ。
     SheetPage(u32),
     /// mmio の関数が、呼び手の手続きか kernel32 の関数を呼んだ続き ([`crate::win::winmm::mmio::run::returned`])。

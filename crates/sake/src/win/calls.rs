@@ -372,6 +372,7 @@ impl Windows {
                 Whole::Wave => winmm::mciwave::settled(&mut ctx::Ctx::new(self, env, at), file, outcome, data)?,
                 Whole::Song => super::quartz::music::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::VersionInfo => super::version::otherfile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
+                Whole::Picture => super::windowscodecs::file::read_through(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Image => self.launch_settled(env, waited, file, outcome, data)?,
             };
             let entry = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
@@ -451,41 +452,7 @@ impl Windows {
             // ファイル全体を読んだまま終わった。要求は kome が取消を求める。ファイルは、互換層が開いたものなら閉じる。
             self.core.transfers.remove(&io);
             // 写像の元のファイルはゲストのハンドルなので、要求だけを終えて閉じない。
-            let ours = match reader {
-                Whole::Profile => {
-                    self.kernel32.profile_reads.remove(&io);
-                    true
-                }
-                Whole::FontFile => {
-                    self.gdi32.font_reads.remove(&io);
-                    true
-                }
-                Whole::AddedFont => {
-                    self.gdiplus.font_reads.remove(&io);
-                    true
-                }
-                Whole::Section => {
-                    self.kernel32.section_reads.remove(&io);
-                    false
-                }
-                Whole::CursorFile | Whole::Library | Whole::Wave => true,
-                Whole::Movie => {
-                    self.winmm.movies.forget_read(io);
-                    true
-                }
-                Whole::Song => {
-                    self.quartz.forget_read(io);
-                    true
-                }
-                Whole::VersionInfo => {
-                    self.version.reads.remove(&io);
-                    true
-                }
-                Whole::Image => {
-                    self.kernel32.launches.remove(&io);
-                    true
-                }
-            };
+            let ours = self.forget_reading(reader, io);
             if answer.is_none() {
                 if ours {
                     self.core.files.finish_reading(file, 0, env.host);
@@ -514,6 +481,7 @@ impl Windows {
         }
         super::kernel32::mutex::thread_exited(&mut self.kernel32, self.core.process, env, entry.id, alive)?;
         self.kernel32.fls.forget(thread);
+        self.opengl32.thread_exited(thread);
         self.kernel32.fibers.thread_exited(thread);
         if super::user32::clipboard::thread_quits(&mut self.user32, thread) && alive {
             return Err(crate::win::api::unsupported("CloseClipboard", super::cases::ClipboardCase::ThreadEnded));
@@ -547,6 +515,56 @@ impl Windows {
         let code = u32::try_from(code.get() & 0xFFFF_FFFF).map_err(|_| state("終了コード"))?;
         let last = self.core.records.finish(entry.id, code, env.host.wall().utc).or(Err(state("スレッドの記録が無い")))?;
         self.release_exit(env, last)
+    }
+
+    /// ファイル全体の読み取り `io` を待つ状態を、頼んだ DLL `reader` の側で忘れる。
+    ///
+    /// # 契約
+    /// - 後: ファイルを互換層が開いたのなら真、ゲストのハンドルのファイル (写像の元) なら偽
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 番号はどれでも (無ければ何も消さない)
+    #[flux_rs::spec(fn(&mut Self, Whole, IoId) -> bool)]
+    fn forget_reading(&mut self, reader: Whole, io: IoId) -> bool {
+        match reader {
+            Whole::Profile => {
+                self.kernel32.profile_reads.remove(&io);
+                true
+            }
+            Whole::FontFile => {
+                self.gdi32.font_reads.remove(&io);
+                true
+            }
+            Whole::AddedFont => {
+                self.gdiplus.font_reads.remove(&io);
+                true
+            }
+            Whole::Section => {
+                self.kernel32.section_reads.remove(&io);
+                false
+            }
+            Whole::CursorFile | Whole::Library | Whole::Wave => true,
+            Whole::Movie => {
+                self.winmm.movies.forget_read(io);
+                true
+            }
+            Whole::Song => {
+                self.quartz.forget_read(io);
+                true
+            }
+            Whole::VersionInfo => {
+                self.version.reads.remove(&io);
+                true
+            }
+            Whole::Picture => {
+                self.windowscodecs.reads.remove(&io);
+                true
+            }
+            Whole::Image => {
+                self.kernel32.launches.remove(&io);
+                true
+            }
+        }
     }
 
     /// 消えたスレッドの記録の終了の資源 (`last`) を、プロセスが生きていれば手放す。

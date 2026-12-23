@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 
 import api_evidence
-from kikizake import select
+from kikizake import comparable, parts, select, without
 
 
 class Cases(unittest.TestCase):
@@ -17,13 +17,35 @@ class Cases(unittest.TestCase):
             with self.subTest(data=data), self.assertRaises(ValueError):
                 select(data, ".+", 2)
 
+    def test_parts_keep_every_case(self):
+        names, body = ["a", "b", "c"], b"case a\n1\ncase b\n2\ncase c\n3\n"
+        self.assertEqual(parts(names, body, 2), [(["a", "c"], b"case a\n1\ncase c\n3\n"), (["b"], b"case b\n2\n")])
+        self.assertEqual(parts(names, body, 1), [(names, body)])
+        self.assertEqual(len(parts(names, body, 9)), 3)
+
+    def test_only_the_driver_pitch_is_free(self):
+        desc = b"desc 0000100f 17 3 %d %s 00000040 16 0000f800\nlock %d 0\nlock %d 0\n"
+        video, system = b"10004040", b"00000840"
+        row = lambda caps, *pitches: comparable(desc % (pitches[0], caps, *pitches[1:]))
+        self.assertEqual(row(video, 36, 36, 1), row(video, 128, 128, 1))
+        self.assertNotEqual(row(video, 36, 36, 1), row(video, 36, 36, 2))
+        self.assertNotEqual(row(system, 36, 36, 1), row(system, 128, 36, 1))
+        self.assertNotEqual(row(system, 36, 36, 1), row(system, 36, 128, 1))
+        self.assertNotEqual(row(video, 36, 36, 1), row(video, 36, 36, 1).replace(b"17 3", b"17 4"))
+
+    def test_omitted_by_input(self):
+        data = b"case a\nconvert cmyk 1\ncase b\nconvert bw 1\ncase c\nconvert cmyk2 1\n"
+        self.assertEqual(without(data, rb"\bcmyk\b"), {"a"})
+        self.assertEqual(without(data, None), set())
+        self.assertEqual(select(data, ".+", 2, {"a"})[0], ["b", "c"])
+
 
 class Evidence(unittest.TestCase):
     def setUp(self):
         self.files = {
-            "src/spec.rs": b'include_str!("../spec/gdi.txt")',
-            "spec/gdi.txt": b"A doc | x | a\nB measured | x | b\nC open | x | c\n",
-            "spec/laws.txt": b"probe native A\nrandom pbt A\nlemma lean B\n",
+            "src/clause_files.rs": b'    file!("gdi"),\n',
+            "spec/gdi.txt": b"A doc | x | a\xe2\x80\xa8c d e\nB measured | x | b\nC open | x | c\n",
+            "spec/laws.txt": b"probe native A\nrandom pbt A\nlemma lean B | every size\n",
             "spec/sampled.txt": b"B spec-only\n",
             "spec/unproven.txt": b"A\n",
         }
@@ -40,6 +62,11 @@ class Evidence(unittest.TestCase):
 
     def test_cannot_hide_missing_law(self):
         self.files["spec/unproven.txt"] = b""
+        with self.assertRaises(ValueError):
+            self.model()
+
+    def test_unread_registry_rows_are_refused(self):
+        self.files["src/clause_files.rs"] += b"    file!(OTHER),\n"
         with self.assertRaises(ValueError):
             self.model()
 
@@ -121,6 +148,19 @@ class ApiCoverage(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "first"):
             after["win!A"].checks.pop(0)
             api_evidence.lint(after, self.before)
+
+    def test_same_named_guest_checks_cannot_replace_each_other(self):
+        one = "sake::guests gdipconv::the_default_host_matches_windows"
+        two = "sake::guests gdipdeep::the_default_host_matches_windows"
+        replacement = "sake::guests renamed::the_default_host_matches_windows"
+        api = "gdiplus!GdipBitmapGetPixel"
+        old = {api: api_evidence.Api(("contract",), checks=[{"test": one, "clauses": []}, {"test": two, "clauses": []}])}
+        for kept in ([one], [replacement]):
+            new = {api: api_evidence.Api(("contract",), checks=[{"test": name, "clauses": []} for name in kept])}
+            with self.assertRaisesRegex(ValueError, "test の登録が消えた"):
+                api_evidence.lint(new, old)
+        renamed = {api: api_evidence.Api(("contract",), checks=[{"test": one, "clauses": []}, {"test": replacement, "clauses": []}])}
+        api_evidence.lint(renamed, old)
 
     def test_invalid_evidence_fails_before_comparison(self):
         original = self.docs["api-evidence.toml"]

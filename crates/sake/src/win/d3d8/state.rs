@@ -185,6 +185,18 @@ impl State {
         self.value(key).and_then(|words| words.get(at)).copied().unwrap_or(0)
     }
 
+    /// 点けた光の番号。
+    ///
+    /// # 契約
+    /// - 後: 小さい番号からの並び @test(sake::guests d3d8light::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (アプリが決める)
+    #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
+    pub(super) fn lit(&self) -> Vec<u32> {
+        let lamps = self.values.range(Key::LightOn(0)..=Key::LightOn(u32::MAX));
+        lamps.filter_map(|(key, words)| if let Key::LightOn(index) = key { words.iter().any(|word| *word != 0).then_some(*index) } else { None }).collect()
+    }
+
     /// 値 `words` を状態 `key` に置く。塊を記録していればその塊へ、いなければ装置の値へ。
     ///
     /// # 契約

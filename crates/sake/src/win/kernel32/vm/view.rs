@@ -252,7 +252,7 @@ impl Windows {
             Origin::Virtual => Found::Private,
             Origin::View(_) => Found::View,
             Origin::Image => Found::Image,
-            Origin::Stack | Origin::Heap | Origin::CreatedHeap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::ScriptTables | Origin::SoundBuffer => Found::Other,
+            Origin::Stack | Origin::Heap | Origin::CreatedHeap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::ScriptTables | Origin::GlTexts | Origin::SoundBuffer => Found::Other,
         };
         (found, base, allocation.len)
     }

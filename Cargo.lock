@@ -452,9 +452,11 @@ dependencies = [
  "proptest",
  "sake-cpu",
  "sake-crt",
+ "sake-gl",
  "sake-guestmem",
  "sake-harness",
  "sake-host-fake",
+ "sake-image",
  "sake-isa",
  "sake-jit",
  "sake-meter",
@@ -558,6 +560,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-gl"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "libm",
+]
+
+[[package]]
 name = "sake-guestbuild"
 version = "0.1.0"
 dependencies = [
@@ -606,6 +616,15 @@ dependencies = [
  "sake-harness",
  "sake-host-fake",
  "sake-meter",
+]
+
+[[package]]
+name = "sake-image"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "libm",
+ "proptest",
 ]
 
 [[package]]
