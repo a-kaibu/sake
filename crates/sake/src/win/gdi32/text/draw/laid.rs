@@ -7,8 +7,10 @@
 
 use super::super::cleartype::{self, Levels};
 use super::super::font::Font;
+use super::super::raster::{Cell, Raster, linked};
 use super::super::strike::Dots;
 use super::super::ttf::Ttf;
+use super::super::sysface::FontFile;
 use super::super::{system, truetype};
 use super::Smoothing;
 use crate::end::End;
@@ -45,7 +47,7 @@ pub(super) struct Pens {
 ///
 /// 篩型で絞らない: 幅と間隔はどの値でも (足すだけ)
 #[flux_rs::spec(fn(i64, i64) -> i64)]
-pub(super) const fn spaced(width: i64, extra: i64) -> i64 {
+pub(in crate::win::gdi32::text) const fn spaced(width: i64, extra: i64) -> i64 {
     match width.checked_add(extra) {
         Some(sum) if sum > 0 => sum,
         Some(_) | None => width,
@@ -148,6 +150,31 @@ pub(super) fn memory_line(api: &'static str, ttf: &Ttf, logical: &Font, glyphs: 
         }
     }
     Ok(Laid { end: pens.end, height, ascent, back: pens.span(height), marks: Marks::Solid(set) })
+}
+
+/// 点の文字のフォントの文字列 `text` を並べる。
+///
+/// # 契約
+/// - 拒む: [`Raster::cells`] の拒む字、[`linked`] の読めない字は `LinkedFontGlyph`、進みの列が短いか和の溢れなら `TooWide`
+/// - 後: 文字ごとの進みで並べた字の点と、文字の範囲の背景 @test(sake::guests stockfont::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
+#[flux_rs::spec(fn(&str, &[FontFile], &Raster, &[u8], i64, &Pace) -> Result<Laid, End>)]
+pub(super) fn raster_line(api: &'static str, files: &[FontFile], font: &Raster, text: &[u8], extra: i64, pace: &Pace) -> Result<Laid, End> {
+    let (mut widths, mut glyphs) = (Vec::new(), Vec::new());
+    let [height, ascent, ..] = font.longs;
+    for (cell, _) in font.cells(text).map_err(|case| unsupported(api, case))? {
+        widths.push(cell.step());
+        glyphs.push(match cell {
+            Cell::Own(letter) => letter.lit.clone(),
+            Cell::Linked(code) => linked(files, code, ascent).ok_or(unsupported(api, Gdi32Case::LinkedFontGlyph))?,
+            Cell::Elsewhere => return Err(unsupported(api, Gdi32Case::LinkedFontGlyph)),
+            Cell::Nothing => Vec::new(),
+        });
+    }
+    let pens = pace.pens(&widths, extra).ok_or(unsupported(api, Gdi32Case::TooWide))?;
+    Ok(Laid { ascent, ..lit_line(&glyphs, &pens, 0, height) })
 }
 
 /// 機械のフォントの文字の並び `line` を、画素の決め方ごとに並べる。

@@ -3766,16 +3766,16 @@ kani = "gdi_font_signature"
 domain = "任意の 90 バイトまでの OS/2 の表から読む印の六つの語。文字集合の選び方を除く"
 
 [[check]]
+apis = ["gdi32!GetTextExtentExPointA", "gdi32!GetTextExtentExPointW"]
+clauses = []
+kani = "gdi_text_fit"
+domain = "3 字までの終わりの幅と最大の幅から決まる収まる数"
+
+[[check]]
 apis = ["gdi32!GetTextExtentExPointW", "gdi32!GetTextExtentPoint32W", "gdi32!GetTextExtentPointW"]
 clauses = []
 kani = "gdi_text_steps"
 domain = "字ごとの終わりの幅の足し方"
-
-[[check]]
-apis = ["gdi32!GetTextExtentExPointW"]
-clauses = []
-kani = "gdi_text_fit"
-domain = "3 字までの終わりの幅と最大の幅から決まる収まる数"
 
 [[check]]
 apis = ["gdi32!GetTextExtentPoint32W"]
