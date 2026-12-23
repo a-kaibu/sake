@@ -89,6 +89,7 @@ const fn refused(refusal: Refusal) -> Errno {
         Refusal::Overflow => Errno::Overflow,
         Refusal::NoSpace => Errno::NoSpace,
         Refusal::Io => Errno::Io,
+        Refusal::Running => Errno::Running,
     }
 }
 
@@ -253,18 +254,32 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, Address) -> Result<Vec<u8>, Failure>)]
     pub(super) fn name_at(&mut self, at: Address) -> Result<Vec<u8>, Failure> {
+        self.text_at(at, PATH_MAX)?.ok_or(Failure::Errno(Errno::TooLong))
+    }
+
+    /// ゲストの `at` の、0 で終わる、終わりの 0 を含めて `most` バイトまでの文字列。
+    ///
+    /// # 契約
+    /// - 拒む: 終わりの 0 より先に触れられない番地に当たれば EFAULT
+    /// - 後: 終わりの 0 を含まない文字列。`most` バイトまでに終わらなければ `None` @test(running_programs_match_linux)
+    /// - 変える: self.memory
+    /// - 失敗: 変えうる self.memory — スタックを伸ばした後で断る
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&mut Self, Address, usize) -> Result<Option<Vec<u8>>, Failure>)]
+    pub(super) fn text_at(&mut self, at: Address, most: usize) -> Result<Option<Vec<u8>>, Failure> {
         let mut name = Vec::new();
         let mut from = at;
-        while name.len() < PATH_MAX {
+        while name.len() < most {
             // (短い名前のために、ページの終わりか 256 バイトまでずつ読む)
             let mut piece = [0; 256];
-            let len = within_page(from, piece.len()).min(PATH_MAX.saturating_sub(name.len()));
+            let len = within_page(from, piece.len()).min(most.saturating_sub(name.len()));
             let room = piece.get_mut(..len).unwrap_or(&mut []);
             let copied = self.memory.copy_in(from, room)?;
             let read = room.get(..copied).unwrap_or(&[]);
             if let Some(end) = read.iter().position(|byte| *byte == 0) {
                 name.extend_from_slice(read.get(..end).unwrap_or(&[]));
-                return Ok(name);
+                return Ok(Some(name));
             }
             if copied < len {
                 return Err(Errno::BadAddress.into());
@@ -272,7 +287,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             name.extend_from_slice(read);
             from = from.wrapping_add(len64(copied));
         }
-        Err(Errno::TooLong.into())
+        Ok(None)
     }
 
     /// 旗が許せば空でもよい名前。
@@ -582,7 +597,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             self.disk.files.opened(from.cast_signed()).map_err(failure)?;
         }
         let to = self.disk.files.link_target(Path { from: start(from), name: &name }).map_err(failure)?;
-        let to = to.get(..host_len(len)).unwrap_or(to);
+        let to = to.get(..host_len(len)).unwrap_or(&to);
         if self.memory.copy_out(out, to)? < to.len() {
             return Err(Errno::BadAddress.into());
         }

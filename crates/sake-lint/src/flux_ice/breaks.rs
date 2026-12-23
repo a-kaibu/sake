@@ -186,6 +186,7 @@ fn collected_default(repo: &mut Repo) {
 }
 
 pub(super) const BREAKS: &[fn(&mut Repo)] = &[
+    |repo| repo.edit("crates/sake-files/src/path.rs", |text| text.replacen("Ok(Cow::Owned(self.tree.program_path()?))", &["self.tree.program_path().map(", "Cow::Owned)"].concat(), 1)),
     advancing,
     borrowed_closure,
     borrowed_loop,

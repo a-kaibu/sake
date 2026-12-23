@@ -616,6 +616,7 @@ sake-cpu::stack all_registers_push_and_pop_as_words
 sake-cpu::update an_update_keeps_its_bits_inside_the_mask
 sake-files times::tests::reading_leaves_the_time_as_mounted
 sake-files::macos macos::a_directory_is_entered_through_its_descriptor
+sake-files::macos macos::a_failed_program_leaves_the_tables_whole
 sake-files::macos macos::a_failed_store_leaves_the_tables_whole
 sake-files::macos macos::a_refused_call_changes_nothing
 sake-files::macos macos::contents_are_kept_as_written
@@ -724,6 +725,7 @@ sake-linux abi::tests::open_flags_change_places
 sake-linux abi::tests::positions_are_read_at_the_width_of_the_process
 sake-linux abi::tests::ranges_past_the_end_are_out_of_reach
 sake-linux abi::tests::words_read_back
+sake-linux calls::execute::tests::the_first_line_names_its_reader
 sake-linux calls::sleep::tests::spans_are_checked_and_saturate
 sake-linux calls::tests::errors_come_back_as_negative_numbers
 sake-linux calls::tests::transfers_are_cut_at_the_limit
@@ -731,6 +733,7 @@ sake-linux calls::tests::wide_identities_overflow_in_the_old_calls
 sake-linux calls::time::tests::moments_split_at_the_second
 sake-linux calls::time::tests::pairs_are_read_at_the_width_of_the_process
 sake-linux calls::time::tests::the_wall_clock_counts_from_1970
+sake-linux disk::tests::a_program_is_at_the_name_it_was_called_by
 sake-linux disk::tests::a_program_starts_in_an_empty_directory
 sake-linux disk::tests::files_keep_the_time_of_the_last_tick
 sake-linux elf::tests::a_segment_shows_whole_file_pages
@@ -765,6 +768,11 @@ sake-linux::files calls::touching_matches_linux
 sake-linux::files calls::transfers_end_within_the_positions_as_linux
 sake-linux::files calls::writing_from_nowhere_matches_linux
 sake-linux::files calls::writing_without_a_reader_matches_linux
+sake-linux::files exec::broken_programs_match_linux
+sake-linux::files exec::random_runs_match_linux
+sake-linux::files exec::running_programs_match_linux
+sake-linux::files exec::scripts_run_as_on_linux
+sake-linux::files exec::the_longest_arguments_match_linux
 sake-linux::files lists::listing_into_little_room_matches_linux
 sake-linux::files lists::listing_matches_linux
 sake-linux::files record::arm64_files_answer_as_recorded
