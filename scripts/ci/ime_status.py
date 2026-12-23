@@ -1,4 +1,4 @@
-"""IME の状態の窓を出す設定 (SPI_GETSHOWIMEUI) を切る。
+"""IME の状態の窓を出す設定 (SPI_GETSHOWIMEUI) を決める: 引数が無ければ切り、`show` なら出す。
 
 切れていないと、フォーカスの移りで WM_IME_NOTIFY (IMN_OPENSTATUSWINDOW と IMN_CLOSESTATUSWINDOW) が届き、最後のエラーも変わる。CI の Windows は、
 初めの窓のゲストを動かした後のどこかで、自分でこの設定を切る。記録はその後の状態で測ったので、選んだゲストだけを動かす run では、届くはずの
@@ -19,13 +19,13 @@ def shown(user32):
     return value.value
 
 
-def hide(user32):
+def settle(user32, wanted):
     before = shown(user32)
-    if not user32.SystemParametersInfoW(SPI_SETSHOWIMEUI, 0, None, 0):
+    if not user32.SystemParametersInfoW(SPI_SETSHOWIMEUI, int(wanted), None, 0):
         raise ctypes.WinError(ctypes.get_last_error())
     print(f"IME の状態の窓を出す設定: {before} -> {shown(user32)}")
-    return shown(user32) == 0
+    return shown(user32) == int(wanted)
 
 
 if __name__ == "__main__":
-    sys.exit(0 if hide(ctypes.WinDLL("user32", use_last_error=True)) else 1)
+    sys.exit(0 if settle(ctypes.WinDLL("user32", use_last_error=True), sys.argv[1:] == ["show"]) else 1)

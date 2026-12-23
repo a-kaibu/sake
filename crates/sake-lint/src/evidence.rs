@@ -29,6 +29,8 @@ pub(crate) const GOLDEN_RULE: Rule = Rule {
         |repo| repo.edit(WINDOWS_SH, |text| text.replace(" || python -B scripts/ci/timer_resolution.py --after", "")),
         |repo| repo.edit(WINDOWS_SH, |text| text.replace("then run_native_timed", "then run_native")),
         |repo| repo.edit(WINDOWS_SH, |text| text.replace("        settle_ime \"$name\"\n", "")),
+        |repo| repo.edit(WINDOWS_SH, |text| text.replace("        python -B scripts/ci/ime_status.py show\n", "        true\n")),
+        |repo| repo.edit("guest/keyboard.c", |text| text.replace("            keys[i] &= 0x80;\n", "")),
         |repo| repo.edit(WINDOWS_SH, |text| text.replace("name = \"spi400\"$/!s", "name = \"gui\"$/!s")),
         |repo| repo.edit("guest/heapcreate.golden", |text| format!("{text}{IME_SHOWN}\n")),
         |repo| repo.edit(GUESTS_SH, |text| text.replace("|waitcycle)", ")")),
@@ -227,6 +229,9 @@ pub(crate) fn golden_on_windows(repo: &Repo, report: &mut Report) {
     if !repo.text(GUESTS_SH).contains(&timed) {
         report.add(GUESTS_SH, 1, format!("timeBeginPeriod を呼ぶゲストの一覧が、実際に呼ぶものと違う: {timed}"));
     }
+    if !repo.text("guest/keyboard.c").contains(HELD_ONLY) {
+        report.add("guest/keyboard.c", 1, "Shift・Ctrl・Alt のトグルのビットを記録に入れている (前に動いたゲストの打鍵の数で変わる)");
+    }
     if IME_CALLS.iter().any(|call| !repo.text(WINDOWS_SH).contains(call)) {
         report.add(WINDOWS_SH, 1, "選んだゲストの前に IME の状態の窓を出す設定を切らない (届くはずのない WM_IME_NOTIFY が届き、前のゲストの全てを 45〜100 秒かけて動かし直す)");
     }
@@ -255,12 +260,15 @@ const TIMER_CALLS: [&str; 3] = [
     "if ! python -B scripts/ci/timer_resolution.py; then",
     "\"target/windows-$name.txt\" || python -B scripts/ci/timer_resolution.py --after; then",
 ];
-/// 一覧で spi400 より後のゲストの前に、IME の状態の窓を出す設定を切る所 (spi と spi400 の記録は、まだ出す設定の値)。
-const IME_CALLS: [&str; 3] = [
+/// 一覧で spi400 より後のゲストの前に、IME の状態の窓を出す設定を切る所と、spi と spi400 の前に出す設定にする所 (この二つの記録は出す設定の値)。
+const IME_CALLS: [&str; 4] = [
+    "    if [[ \"$1\" = spi || \"$1\" = spi400 ]]; then\n        python -B scripts/ci/ime_status.py show\n        ime=shown\n    fi\n",
     "after_spi=\" $(sed -n '1,/^name = \"spi400\"$/!s/^name = \"\\(.*\\)\"$/\\1/p' guest/guests.toml | tr '\\n' ' ')\"\n",
     "        python -B scripts/ci/ime_status.py\n        ime=hidden\n",
     "    for name in \"${listed[@]}\"; do\n        settle_ime \"$name\"\n",
 ];
+/// キーボードの状態のうち、修飾キーは押されているかだけを見る所。
+const HELD_ONLY: &str = "        if ((i >= 0x10 && i <= 0x12) || (i >= 0xA0 && i <= 0xA5)) {\n            keys[i] &= 0x80;\n        }\n";
 /// IME の状態の窓を出す設定で測った、一覧で最後のゲスト。
 const LAST_SHOWN: &str = "spi400";
 /// 記録の、IME の状態の窓を出す設定 (SPI_GETSHOWIMEUI) が 1 の行。
