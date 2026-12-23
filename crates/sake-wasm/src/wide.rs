@@ -258,7 +258,8 @@ pub fn module<M: Target>(head: &head::Head, block: &Block<M>) -> Option<Vec<u8>>
     for (slot, main) in reached.iter_mut().zip(&main) {
         *slot |= *main;
     }
-    let needs = |input: M::Input| reads(block, &reached, input) || if input == M::Input::FLAGS { closing != Closing::Kept } else { !keeps::<M>(&kept, input) };
+    let read_slots = input_read_slots(block, &reached);
+    let needs = |input: M::Input| keeps::<M>(&read_slots, input) || if input == M::Input::FLAGS { closing != Closing::Kept } else { !keeps::<M>(&kept, input) };
     let used: Vec<bool> = reached.iter().zip(&inline).map(|(reached, inline)| *reached && !*inline).collect();
     let places = Places::new(block, &used, needs)?;
     let entries: Vec<M::Input> = M::Input::all().filter(|input| needs(*input)).collect();
@@ -356,11 +357,55 @@ fn reads<M: Target>(block: &Block<M>, reached: &[bool], input: M::Input) -> bool
     block.nodes.iter().zip(reached).any(|(node, reached)| *reached && *node == Node::Input(input))
 }
 
+/// 印のある入口の状態を、欄の番号の表に一度だけ集める。
+/// Target::slot は入口の状態ごとに異なる番号なので、各欄を探すために値の表を再走査しない。
+#[flux_rs::spec(fn<M>(&Block<M>, &[bool]) -> Vec<bool>)]
+fn input_read_slots<M: Target>(block: &Block<M>, reached: &[bool]) -> Vec<bool> {
+    let mut slots: Vec<bool> = (0..M::SLOTS).map(|_| false).collect();
+    for (node, reached) in block.nodes.iter().zip(reached) {
+        if *reached && let Node::Input(input) = *node
+            && let Ok(at) = usize::try_from(M::slot(input))
+            && let Some(slot) = slots.get_mut(at) {
+            *slot = true;
+        }
+    }
+    slots
+}
+
 /// 周を繰り返すとき、次の周の入口のフラグをどう置くか。
 fn closing<M: Target>(block: &Block<M>, last: &Step<M>, reads_flags: bool) -> Closing<M::LazyOp> {
     match flags_write(block, last) {
         FlagsWrite::Unchanged => Closing::Kept,
         FlagsWrite::Lazy(lazy) if !reads_flags && !writes_prior(block, lazy) => Closing::Lazy(lazy),
         FlagsWrite::Lazy(_) | FlagsWrite::Value(_) => Closing::Value(last.after().flags()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sake_ssa::arm64::Arm64;
+    use sake_ssa::ir::Stop;
+    use sake_ssa::x64::X64;
+
+    fn check_input_reads<M: Target>() {
+        let mut nodes: Vec<_> = M::Input::all().map(Node::Input).collect();
+        nodes.push(Node::Const(M::Word::from(0u32)));
+        nodes.extend(M::Input::all().map(Node::Input));
+        let block = Block::<M> { start: M::Word::from(0u32), end: M::Word::from(0u32), nodes, effects: Vec::new(), steps: Vec::new(), stop: Stop::Undecodable };
+        for seed in 0..128usize {
+            let len = if seed == 0 { 0 } else { seed.min(block.nodes.len()) };
+            let reached: Vec<_> = (0..len).map(|at| (at.wrapping_mul(17).wrapping_add(seed)) % 5 < 2).collect();
+            let slots = input_read_slots(&block, &reached);
+            for input in M::Input::all() {
+                assert_eq!(keeps::<M>(&slots, input), reads(&block, &reached, input));
+            }
+        }
+    }
+
+    #[test]
+    fn input_read_slots_match_the_per_input_scan() {
+        check_input_reads::<X64>();
+        check_input_reads::<Arm64>();
     }
 }

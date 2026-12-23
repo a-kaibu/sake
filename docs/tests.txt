@@ -1327,6 +1327,7 @@ sake-wasm body::tests::unused_i32_locals_are_removed_without_changing_other_oper
 sake-wasm plan::tests::inline_placement_reuses_only_its_own_mark
 sake-wasm plan::tests::load_index_matches_the_first_node_for_each_effect
 sake-wasm plan::tests::pending_order_matches_reach_for_closed_done_sets
+sake-wasm wide::tests::input_read_slots_match_the_per_input_scan
 sake-wasm::adapter adapter::answer_refuses_other_arities
 sake-wasm::adapter adapter::arith_lists_every_operation_in_order
 sake-wasm::adapter adapter::arith_matches_helpers
