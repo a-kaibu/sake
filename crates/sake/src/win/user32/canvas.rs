@@ -147,7 +147,7 @@ impl User {
     pub(in crate::win) fn screen_pixels(&mut self, (width, height): (u32, u32)) -> Vec<u8> {
         let mut screen = vec![0; Shared::len((width, height))];
         let whole = super::Rect { left: 0, top: 0, right: width.cast_signed(), bottom: height.cast_signed() };
-        for hwnd in self.desktop.zorder.iter().rev() {
+        for hwnd in self.desktop.stack.front_first().iter().rev() {
             let Some(window) = self.windows.get_mut(hwnd) else { continue };
             let client = window.client;
             let Some(seen) = window.visible.then(|| super::monitors::clipped(whole, client)).flatten() else { continue };

@@ -73,6 +73,7 @@ EnumDisplayDevicesA@16
 EnumDisplayDevicesW@16
 EnumDisplayMonitors@16
 EnumDisplaySettingsA@12
+EnumThreadWindows@12
 EnumWindows@8
 EqualRect@8
 FillRect@12

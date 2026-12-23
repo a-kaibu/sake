@@ -7036,3 +7036,32 @@ name = "crtprintlong"
 about = "msvcrt.dll の書式の有限でない数・長い精度・桁のあふれる幅と精度を確かめるゲスト (`guest/crtprintlong.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "dsformat"
+about = "DirectSound の一次バッファと二次バッファに据えられる形式 (PCM・WAVEFORMATEXTENSIBLE・浮動小数・圧縮) を確かめるゲスト (`guest/dsformat.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
+name = "enumthread"
+about = "スレッドのトップレベルのウィンドウの並びを EnumThreadWindows で読むゲスト (`guest/enumthread.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "raiseback"
+about = "前面にいないときといるときに、隠れたウィンドウを先頭へ動かすゲスト (`guest/raiseback.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "iconinfo"
+about = "カーソルの熱点と面を GetIconInfo で写し取るゲスト (`guest/iconinfo.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "childback"
+about = "別のスレッドの子ウィンドウを SetWindowPos で並べ替えるゲスト (`guest/childback.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
