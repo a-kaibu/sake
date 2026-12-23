@@ -428,13 +428,22 @@ dsound_stage	1	装置の段 2 通り
 dsound_wave_verdicts	1	値の三つの意味・任意の続きと有効なビット・255 までのチャンネルとビット・任意の周波数と平均とフレーム
 duplicate_options	1	options_of の全ての u32 の旗。
 duplicate_sizes	1	blocks の duplicate_size: 任意の長さ。終わりの 0 まで入る大きさで、32 ビットに収まらなければ拒む
+dwrite_break_mandatory	2	二つの任意の行分けの分類と、間の空白の前後
 dwrite_choice_steps	3	九つの性質と任意の 32 ビットの値の、二つの続く設定
+dwrite_cluster_flags	6	六つの役目と全ての 16 ビットの長さ
+dwrite_color_tables	5	四つの表の有無の全ての組
+dwrite_compositions	5	任意の三つの組の表と、任意の字と記号
 dwrite_design_metrics	5	全ての 16 ビットの箱・送り・高さ
 dwrite_design_ranges	1	四つの値の全ての 32 ビットの語
 dwrite_design_words	11	全ての 16 ビットの 10 語
 dwrite_face_ids	17	全ての 128 ビットの IID
 dwrite_face_keys	4	四つの行と三つの模倣
 dwrite_factory_ids	17	全ての 128 ビットの IID
+dwrite_fallback_characters	4	全ての二つの 16 ビットの単位
+dwrite_fallback_groups	5	文字の順の三つの範囲と全ての 32 ビットの文字
+dwrite_fallback_ids	17	全ての 128 ビットの IID
+dwrite_fallback_lacks	6	文字の順の二つの範囲と全ての 32 ビットの文字
+dwrite_fallback_links	7	五つの文字の範囲の三つの任意の文字
 dwrite_family_ids	17	全ての 128 ビットの IID
 dwrite_family_models	1	全ての 32 ビットの番号
 dwrite_file_keys	19	12 バイトまでの全ての鍵
@@ -447,7 +456,14 @@ dwrite_format_words	21	全ての 32 ビットの語の並び
 dwrite_four_times	3	全ての正の単精度の語
 dwrite_information_ids	5	全ての 32 ビットの番号
 dwrite_known_glyphs	1	全ての 16 ビットの番号と 32 ビットの字の数
+dwrite_layout_extents	1	全ての 32 ビットの初めと長さ
+dwrite_layout_grips	5	二つずつの任意の参照の並び
+dwrite_layout_ids	17	全ての 128 ビットの IID
+dwrite_layout_spans	1	任意の二つの範囲と任意の位置。値の並びの置き直しは単体試験 (平らな配列との突き合わせ) が確かめる
+dwrite_layout_wrapping	1	五つの折り返しの方法と全ての 32 ビットの文字
 dwrite_lent_tables	4	任意の三つの表と名前
+dwrite_levels_sides	1	全ての 32 ビットの文字と、任意の役割
+dwrite_line_roles	6	六つの役目
 dwrite_locale_shapes	9	5 種の単位の 7 単位までの全ての名前
 dwrite_locale_stages	1	五つの所と、任意の区切りと数え方
 dwrite_locale_tags	9	5 種の単位の 7 単位までの全ての名前
@@ -468,12 +484,14 @@ dwrite_params_ranges	1	七つの値の全ての 32 ビットの語と二つの�
 dwrite_recommended_modes	6	全ての 32 ビットの設定・測り方と、分かれ目の両側と数でない値の画素の数
 dwrite_rounding	1	全ての有限の単精度の値
 dwrite_row_index	1	三つの要素と全ての 32 ビットの番号
+dwrite_scripts_part	1	決まった用字系と決まらない用字系の全ての組
 dwrite_single_ids	17	五つの種類と全ての 128 ビットの IID
 dwrite_spacing_ranges	1	五つの値の全ての 32 ビットの語
 dwrite_substitution_ids	17	全ての 128 ビットの IID
 dwrite_substitution_methods	1	全ての 32 ビットの番号
 dwrite_table_texts	4	ASCII の二文字の全ての文字列
 dwrite_trimming_ranges	1	三つの値の全ての 32 ビットの語
+dwrite_typeset_characters	1	全ての 32 ビットの文字
 dwrite_written_keys	19	全ての時刻と置き場所の外の道筋一つ
 dxbc_parts_stand_where_the_header_says	17	4 バイトと 3 バイトの二つの部分の、任意の名前と中身
 dxbc_words_keep_the_bytes	17	任意の 7 バイト
