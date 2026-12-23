@@ -6,7 +6,7 @@
 //! 塊は 4 の倍数の位置に置き、ハンドルは 4 で割って 2 余る位置にする。固定の塊のハンドルは塊の位置そのものなので、二つは
 //! 値だけで分かれる。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 /// 塊の位置と大きさの刻み。
 const GRAIN: u32 = 4;

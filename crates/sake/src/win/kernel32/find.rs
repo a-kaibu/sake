@@ -55,7 +55,8 @@ fn marked_path(dir: &HostPath, entry: &Wtf8) -> FoldedPath {
 mod proofs;
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::VecDeque;
+use sake_ordered::BTreeMap;
 
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::{INVALID_HANDLE_VALUE, WinError};

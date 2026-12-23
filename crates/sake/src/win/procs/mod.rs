@@ -9,7 +9,7 @@
 //! 名前空間にある)・読み込みの途中の写像 (`section_reads`、同じファイルを他のプロセスが書くか移せば効く) はシステム全体なので、入れ替えた後で戻す ([`Windows::exchange`])。休んでいるプロセスの `Kernel32` の
 //! その四つの欄は使わない (空のまま)。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::{Kernel, ProcessId, ThreadId};
 

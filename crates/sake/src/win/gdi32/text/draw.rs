@@ -24,7 +24,7 @@ use super::font::Font;
 use super::strike::Dots;
 use super::ttf::Ttf;
 use super::{memfont_extra, memfont_of, sysfont_of, system, system_codes, system_error, truetype};
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 use crate::win::gdi32::{Brush, Hgdi, SYSTEM_FONT};
 use crate::end::End;
 use crate::win::api::{Api, api, unsupported};

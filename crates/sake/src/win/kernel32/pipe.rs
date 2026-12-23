@@ -4,7 +4,7 @@
 //! バッファへ書く。書いたバイトは済んだときに渡っているので、起きるまでの間に他のスレッドが読んでも混ざらない
 //! (Windows 実機 guest/pipe.golden と guest/nuldevice.golden)。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::{Deadline, Interruptible, ThreadId, WaitMode, WaitOutcome, WaitStart};
 use sake_cpu::exec::Access;

@@ -5,7 +5,7 @@ pub(super) mod context;
 mod needs;
 pub(super) mod status;
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::ThreadId;
 

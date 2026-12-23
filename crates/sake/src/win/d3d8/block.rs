@@ -3,7 +3,7 @@
 //! 実機 (guest/d3d8state.golden): 塊の番号は 1 からの空いている最も小さい数。記録中は据えた値が装置に効かず、記録・適用・取り直し・作成は
 //! D3DERR_INVALIDCALL。記録した塊は触った状態だけを、種類で作った塊は種類の覆う状態だけを戻す。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use super::image::put_words;
 use super::object::pin;

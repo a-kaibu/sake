@@ -4,7 +4,8 @@
 //! 実行権を借りて命令を実行し、止まった理由に応じて互換層を呼ぶ。実行できるスレッドが無ければ、
 //! kome の期限とホストの完了のうち早い方まで時計を進める。
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::VecDeque;
+use sake_ordered::BTreeMap;
 use std::num::NonZeroUsize;
 
 use kome::{Budget, Effect, Instant, InstanceId, IoId, Kernel, RunPermit, Stop, ThreadFate, Timekeeper, WorkerId};

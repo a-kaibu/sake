@@ -12,7 +12,7 @@
 #[cfg(kani)]
 mod proofs;
 
-use std::collections::BTreeSet;
+use sake_ordered::BTreeSet;
 
 use kome::ThreadId;
 

@@ -43,7 +43,7 @@ pub(crate) use self::draw::{fill_rect, frame_rect, invert_rect};
 pub(crate) use self::draw::draw_bitmap;
 
 use crate::win::gdi32::colorref::ColorRef;
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 
 use kome::ThreadId;
 

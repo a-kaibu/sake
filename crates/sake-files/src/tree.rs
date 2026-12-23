@@ -1,6 +1,6 @@
 //! ディレクトリの木: 名前をたどる、つなぐ、外す、使われなくなったものを放す。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use crate::directory::Directory;
 use crate::name::{Name, Part, Step, parts};

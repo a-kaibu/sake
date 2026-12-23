@@ -15,11 +15,11 @@ pub struct Comctl32 {
     /// 実行ファイルの manifest がコモンコントロール版 6 を求めるか (初めて問われるまで `None`)。
     pub(super) version6: Option<bool>,
     /// 画像の並び (ハンドルごと)。
-    lists: std::collections::BTreeMap<u32, imagelist::List>,
+    lists: sake_ordered::BTreeMap<u32, imagelist::List>,
     /// 画像の並びを作ったことがあるか (初めて作るときだけ最後のエラーが 0 になる)。
     listed: bool,
     /// 版 5.82 の InitializeFlatSB が手続きを差し替えたウィンドウと、元の手続き。
-    pub(super) flat: std::collections::BTreeMap<crate::win::user32::Hwnd, flat::Flat>,
+    pub(super) flat: sake_ordered::BTreeMap<crate::win::user32::Hwnd, flat::Flat>,
 }
 
 impl crate::win::ctx::DllState for Comctl32 {

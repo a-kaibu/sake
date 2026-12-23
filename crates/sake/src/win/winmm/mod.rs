@@ -31,7 +31,8 @@ pub mod wasapi;
 #[cfg(kani)]
 mod proofs;
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::VecDeque;
+use sake_ordered::BTreeMap;
 
 use kome::{ObjectId, ThreadId};
 

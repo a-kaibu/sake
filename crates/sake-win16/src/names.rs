@@ -1,6 +1,6 @@
 //! 32 ビットのハンドルとモジュールの、16 ビットの番号。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 /// 0 と、`HWND_TOPMOST` (-1) のような負の小さい数が、番号ではなく特別な意味を持つ幅。
 const SPECIAL: u16 = 0x100;

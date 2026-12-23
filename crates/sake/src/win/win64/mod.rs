@@ -10,7 +10,7 @@
 //! | [`load`] | PE32+ のイメージをプロセスに置き、スレッドを x64 の形で始める |
 //! | [`gate`] | x64 の入口・例外で止まった後の処理 |
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::ThreadId;
 use sake_x64::Cpu;

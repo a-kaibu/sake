@@ -209,6 +209,7 @@ pub const RULES: &[Rule] = &[
     },
     crate::link::RULE,
     crate::ship::RULE,
+    crate::ship::TABLES,
     crate::deadlines::RULE,
     crate::quiet::RULE,
     crate::gdi_rows::COPY_RULE,

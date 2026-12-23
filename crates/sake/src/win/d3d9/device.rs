@@ -3,7 +3,7 @@
 //! 実機 (guest/d3d9init.golden): 窓の装置は裏の面の大きさ 0 を描く窓のクライアント領域、形式 0 を今の表示の形式、数 0 を 1 とし、
 //! 決めた値を D3DPRESENT_PARAMETERS に書き戻す。D3DCAPS9 は振る舞いの旗で変わる ([`super::adapter::device_caps`])。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use super::adapter::{DISPLAY_MODE, device_caps};
 use super::bits::{A8R8G8B8, DepthFormat, X8R8G8B8};

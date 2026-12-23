@@ -6,7 +6,7 @@
 //! 「写したページ」はマッピングの実体が写像の実体と違うページである。規則は guest/filemap.golden・
 //! guest/filemap2.golden で測った。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::{BackingOffset, MapSource, Prot};
 

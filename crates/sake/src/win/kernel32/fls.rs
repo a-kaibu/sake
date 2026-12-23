@@ -11,7 +11,7 @@
 //! - `FlsFree` は使っていない番号なら ERROR_INVALID_PARAMETER で FALSE。使っていれば全てのスレッドのその番号の
 //!   値を消し、後始末の関数があれば 0 でない値ごとに呼んだスレッドの上で呼んでから TRUE。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use crate::end::End;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};

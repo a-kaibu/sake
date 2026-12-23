@@ -9,7 +9,7 @@
 
 use crate::win::cases::WinmmCase;
 use crate::win::abi::{self, Guest};
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 use std::num::{NonZeroU32, NonZeroU64};
 
 use kome::{Deadline, Duration, Instant, Interruptible, ObjectId, SignalOp, ThreadId, WaitMode, WaitStart};

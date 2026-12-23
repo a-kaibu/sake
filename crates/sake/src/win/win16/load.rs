@@ -1,7 +1,7 @@
 //! NE のイメージをプロセスに置き、タスクを作る。
 
 use core::num::NonZeroU32;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use sake_cpu::Reg;
 use sake_cpu::segmented::{SegCpu, SegReg, Segments};

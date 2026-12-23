@@ -7,7 +7,7 @@
 //!
 //! 条件も 128 ビットの値の演算で書く。同じ値の条件を二度確かめないよう、確かめた値を [`Settled`] に覚える。
 
-use alloc::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use sake_cpu::ieee::Size;
 

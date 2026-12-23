@@ -31,7 +31,7 @@ use crate::guest::Va;
 use crate::run::CodePage;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
-use std::collections::BTreeSet;
+use sake_ordered::BTreeSet;
 
 /// システムのメッセージの関数。
 pub static APIS: [Api; 2] = [

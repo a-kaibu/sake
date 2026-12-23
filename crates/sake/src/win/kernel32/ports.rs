@@ -5,7 +5,8 @@
 //! 動いている数が作った時の上限に届いている間は知らせを渡さず、受けたスレッドが別のことを待つと次のスレッドへ渡す (Windows 実機:
 //! guest/iocp.golden の woken・limit)。起こすのには、番地ごとの列 ([`super::park`]) と同じスレッドごとの合図を使う。
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::VecDeque;
+use sake_ordered::BTreeMap;
 
 use kome::{Interruptible, ObjectId, ProcessId, SignalMode, SignalOp, SignalSpec, ThreadId, WaitMode, WaitOutcome, WaitStart};
 
@@ -142,7 +143,7 @@ impl Ports {
     ///
     /// # 契約
     /// - 後: 付いたスレッドが無ければ真 @test(the_newest_waiter_takes_the_packet)
-    pub(in crate::win) fn idle(&self) -> bool {
+    pub(in crate::win) const fn idle(&self) -> bool {
         self.workers.is_empty()
     }
 

@@ -3,7 +3,7 @@
 //! 実機 (guest/d3d8init.golden): 窓の装置は大きさ 0 を描く窓のクライアント領域にするが、書き戻すのは裏の面の数だけ。D3DCAPS8 は振る舞いの
 //! 旗で変わる ([`super::adapter::device_caps`])。x87 の精度は D3DCREATE_FPU_PRESERVE が無ければ単精度になり、装置を消しても戻らない。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use super::adapter::{DISPLAY_MODE, device_caps};
 use super::block::Block;

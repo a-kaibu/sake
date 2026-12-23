@@ -19,7 +19,7 @@
 
 use crate::win::cases::Ole32Case;
 use crate::win::abi::{self, Guest};
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::ThreadId;
 
@@ -447,7 +447,7 @@ mod tests {
 
     #[test]
     fn guids_are_version_4_and_differ() {
-        let mut seen = std::collections::BTreeSet::new();
+        let mut seen = sake_ordered::BTreeSet::new();
         for serial in 0..1000 {
             let bytes = guid(serial);
             assert_eq!(bytes[7] >> 4, 4);

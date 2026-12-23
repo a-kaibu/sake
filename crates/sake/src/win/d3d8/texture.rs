@@ -3,7 +3,7 @@
 //! 実機 (guest/d3d8init.golden・d3d8lock.golden): 段の数 0 は 1x1 までの全ての段。作れない形はどれも D3DERR_INVALIDCALL で NULL を書く。
 //! DEFAULT の動的でないテクスチャは Lock できない。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use super::adapter::creatable;
 use super::image::{Area, Image, Lock, POOL_DEFAULT, POOL_MANAGED, POOL_SCRATCH, POOL_SYSTEMMEM, Place, Shape, Spot, Span, USAGE_RENDERTARGET, lock_spot, packing, put_words, read_span, unlock_spot};

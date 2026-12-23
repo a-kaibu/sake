@@ -109,7 +109,7 @@ pub(super) fn normalize_spans(spans: &mut Vec<(i64, i64)>) {
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, &[Vec<(i64, i64)>], bool, &Pattern, bool) -> Result<(), End>)]
 pub(super) fn scan_fill(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, loops: &[Vec<(i64, i64)>], winding: bool, pat: &Pattern, hollow: bool) -> Result<(), End> {
-    let mut buckets: std::collections::BTreeMap<i64, Vec<ScanEdge>> = std::collections::BTreeMap::new();
+    let mut buckets: sake_ordered::BTreeMap<i64, Vec<ScanEdge>> = sake_ordered::BTreeMap::new();
     let mut ymax = i64::MIN;
     for verts in loops.iter().filter(|verts| verts.len() >= 2) {
         for (i, current) in verts.iter().copied().enumerate() {

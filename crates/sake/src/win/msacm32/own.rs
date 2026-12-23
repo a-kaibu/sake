@@ -11,7 +11,7 @@ mod manage;
 pub mod run;
 mod script;
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use super::Msacm32;
 use super::driver::{INVALFLAG, INVALHANDLE, INVALPARAM, NODRIVER, NOTPOSSIBLE, Object, Place, SUPPORT_CODEC, load, put};
@@ -229,7 +229,7 @@ impl Msacm32 {
     ///
     /// # 契約
     /// - 後: 足して外していない駆動部があれば真 @test(sake::guests acmuser::the_default_host_matches_windows)
-    pub(in crate::win) fn keeps_drivers(&self) -> bool {
+    pub(in crate::win) const fn keeps_drivers(&self) -> bool {
         !self.added.is_empty()
     }
 

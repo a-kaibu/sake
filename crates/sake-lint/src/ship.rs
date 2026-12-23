@@ -55,6 +55,67 @@ fn ship_wasm(repo: &Repo, report: &mut Report) {
     }
 }
 
+/// 標準の対応表と集合を使う行の番号と、その名前。`use …::collections::{…}` は複数行にまたがってもよい。
+fn standard_tables(text: &str) -> Vec<(usize, &'static str)> {
+    let mut found = Vec::new();
+    for (at, _) in text.match_indices("collections::") {
+        let Some(rest) = text.get(at.saturating_add("collections::".len())..) else { continue };
+        let names = match rest.strip_prefix('{') {
+            Some(list) => list.split('}').next().unwrap_or(list),
+            None => rest.split(|next: char| !next.is_ascii_alphanumeric() && next != '_').next().unwrap_or(rest),
+        };
+        for name in ["BTreeMap", "BTreeSet", "btree_map", "btree_set"] {
+            if names.split(|next: char| !next.is_ascii_alphanumeric() && next != '_').any(|word| word == name) {
+                found.push((text.get(..at).map_or(1, |before| before.matches('\n').count().saturating_add(1)), name));
+            }
+        }
+    }
+    found
+}
+
+/// 配る wasm に入る crate (sake-node から依存をたどって届くもの) が、標準の対応表を使わない。
+fn ship_tables(repo: &Repo, report: &mut Report) {
+    let components = crate::arch::components(repo, report);
+    for name in crate::arch::reachable(&components, "sake-node") {
+        // 実行ファイルになるのは build.rs などが使う開発の道具で、wasm に入らない。
+        let Some(component) = components.iter().find(|component| component.name == name && !component.executable) else { continue };
+        for (path, text) in repo.under(&format!("{}src/", component.root()), ".rs") {
+            // 試験は wasm に入らず、標準の表を手本にも使う。
+            if path.ends_with("/tests.rs") || path.contains("/tests/") {
+                continue;
+            }
+            let product = text.split("#[cfg(test)]\nmod tests {").next().unwrap_or(text);
+            for (line, name) in standard_tables(product) {
+                report.add(path, line, format!("配る wasm に入る crate が標準の {name} を使っている: 型の組ごとに B 木のコードが作り直されて大きくなる。sake_ordered の同じ名前の型を使う"));
+            }
+        }
+    }
+}
+
+/// 自己試験: 標準の対応表を一行で持ち込む。
+fn standard_map_used(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/user32/msgstate.rs", "use std::collections::BTreeMap;\n");
+}
+
+/// 自己試験: 他の型に並べて、行をまたいで持ち込む。
+fn standard_set_listed(repo: &mut Repo) {
+    repo.append("crates/sake-files/src/pipe.rs", "use std::collections::{\n    VecDeque,\n    BTreeSet,\n};\n");
+}
+
+/// 自己試験: `std` の無い crate が `alloc` から、`use` を書かずに使う。
+fn alloc_map_named(repo: &mut Repo) {
+    repo.append("crates/sake-ssa/src/exact.rs", "type Known = alloc::collections::BTreeMap<u32, u32>;\n");
+}
+
+/// 規則: 対応表。
+pub(crate) const TABLES: Rule = Rule {
+    id: "ship-tables",
+    kind: crate::Kind::Structure,
+    about: "配る wasm に入る crate (architecture.toml で sake-node から届くもの) の対応表と集合は sake_ordered の BTreeMap・BTreeSet (標準の B 木は型の組ごとにコードが作り直されて大きい)",
+    check: ship_tables,
+    breaks: &[standard_map_used, standard_set_listed, alloc_map_named],
+};
+
 /// 自己試験: 配る版の名前を外さない。
 fn ship_keeps_names(repo: &mut Repo) {
     repo.edit(MANIFEST, |text| text.replacen("strip = \"symbols\"\n", "", 1));

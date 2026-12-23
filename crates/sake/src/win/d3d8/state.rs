@@ -3,7 +3,7 @@
 //! 全ての状態を一つの表 ([`State`]) に語の並びで持つ。状態の塊 ([`super::block`]) は同じ形の表を覚えて戻すだけになる。初めの値は
 //! Windows 実機 (guest/d3d8state.golden) から build/d3d8.rs が作った表と、行列なら単位行列、他は 0。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use super::D3d8;
 use super::object::{pin, unpin};

@@ -4,7 +4,7 @@
 //! 規則は Windows 実機 (guest/cryptmd5.golden・guest/crypta.golden・guest/cryptw.golden) で測った。ハンドルの値は Windows では確保したメモリの番地で、開いていない値を渡す
 //! 使い方 (閉じた後の値も) は Windows の答えが決まらないので止める。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use crate::end::End;
 use crate::guest::Va;

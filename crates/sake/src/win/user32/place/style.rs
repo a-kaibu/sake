@@ -1,6 +1,6 @@
 //! SetWindowLongA・SetWindowLongW の様式 (GWL_STYLE) と拡張様式 (GWL_EXSTYLE) の書き換え。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use super::{WS_EX_TOPMOST, offscreen};
 use crate::end::End;

@@ -4,7 +4,7 @@
 //! 名前を尋ねる ([`Names::find`])。NLS は形の合う名前を受け、受けた名前を `-` と `_` を区別せずに覚えるので、前に受けた名前なら、
 //! 形の合わない `_` の区切りでも受ける。Windows 実機の約二万の名前で確かめた (guest/dwlocale.golden)。
 
-use std::collections::BTreeSet;
+use sake_ordered::BTreeSet;
 
 /// NLS の名前の長さの上限 (LOCALE_NAME_MAX_LENGTH から終わりの 0 を除いた数)。
 const LONGEST: usize = 84;

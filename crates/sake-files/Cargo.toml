@@ -11,6 +11,7 @@ description = "Unix のファイルの意味: 名前の探し方、リンク、�
 [dependencies]
 flux-rs.workspace = true
 sake-guestmem.workspace = true
+sake-ordered.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

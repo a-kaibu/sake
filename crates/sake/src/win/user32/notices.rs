@@ -7,7 +7,7 @@
 //!
 //! sake の機械の装置は起動の後に変わらないので、登録への WM_DEVICECHANGE は出ない。
 
-use std::collections::BTreeSet;
+use sake_ordered::BTreeSet;
 
 use crate::end::End;
 use crate::guest::Va;

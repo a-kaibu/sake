@@ -34,6 +34,7 @@ pub(crate) const SCOPE: &[&str] = &[
     "crates/sake-macho/src/",
     "crates/sake-mpeg1/src/",
     "crates/sake-node/src/",
+    "crates/sake-ordered/src/",
     "crates/sake-ssa/src/",
     "crates/sake-wasm/src/",
     "crates/sake-wasmi/src/",
@@ -41,6 +42,9 @@ pub(crate) const SCOPE: &[&str] = &[
     "crates/sake-win64/src/",
     "crates/sake-x64/src/",
 ];
+
+/// 標準の対応表・集合と同じ名前の型を持つ crate。
+const TABLES: &str = "crates/sake-ordered/src/";
 
 /// 範囲の中の、試験と証明でないファイル。
 pub(crate) fn scope(repo: &Repo) -> Vec<(&str, &str)> {
@@ -61,7 +65,11 @@ pub(crate) fn contracts(repo: &Repo, report: &mut Report) {
     let demands = Demands { invariant_owners: &[], ordered_owners: &[] };
     let frames = BTreeSet::new();
     let setting = Setting { ledger: LEDGER, verus: "", tests: crate::scope::TESTS_TXT, demands, frames: Frames { owners: &[], methods: &frames }, library: kome_contract::KOME_LIBRARY };
-    check_all(repo, &scope(repo), &setting, report);
+    // 標準と同じ名前の型 (sake-ordered の `BTreeMap`) は、使う側では標準の型として読む (どのメソッドが受け手を変えるかを解析が
+    // 知っている)。一緒に読むと、その `get_mut` や `first_key_value` が他の型の同じ名前のメソッドの呼び先と取り違えられる。
+    let (tables, others): (Vec<_>, Vec<_>) = scope(repo).into_iter().partition(|(path, _)| path.starts_with(TABLES));
+    check_all(repo, &others, &setting, report);
+    check_all(repo, &tables, &setting, report);
 }
 
 /// Flux で検査する crate (製品の crate) は全て契約の範囲にある (新しい crate を [`SCOPE`] に足し忘れると、契約・篩型・
@@ -117,7 +125,7 @@ fn copied_analysis(repo: &mut Repo) {
 
 /// 自己試験: 共有の解析を呼ばず、自分の検査を呼ぶ。
 fn own_check(repo: &mut Repo) {
-    repo.edit(CONTRACT_RS, |text| text.replacen("    check_all(repo, &scope(repo), &setting, report);", "    let _ = (repo, setting, report);", 1));
+    repo.edit(CONTRACT_RS, |text| text.replace("    check_all(repo, ", "    own_all(repo, "));
 }
 
 /// 自己試験: kome の契約を呼び先として渡さない。

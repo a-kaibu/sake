@@ -5,7 +5,7 @@
 //! 番号) と、指し先 (上位ビットが立てば次の段のディレクトリ、そうでなければ葉) の 8 バイト。位置は
 //! ディレクトリの先頭からのバイト数。三段目の項目は葉、それより上は次の段のディレクトリでなければならない。
 
-use std::collections::{BTreeMap, btree_map};
+use sake_ordered::{BTreeMap, Iter};
 
 use super::{Defect, PeError, u16_at, u32_at};
 use crate::guest::host_len;
@@ -103,8 +103,8 @@ impl Resources {
     /// - 後: (種類、名前) の順の全ての資源 @test(every_guest_image_reads_the_same_as_object)
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
-    #[flux_rs::spec(fn(&Self) -> btree_map::Iter<(Key, Key), Vec<Data>>)]
-    pub fn all(&self) -> btree_map::Iter<'_, (Key, Key), Vec<Data>> {
+    #[flux_rs::spec(fn(&Self) -> Iter<(Key, Key), Vec<Data>>)]
+    pub fn all(&self) -> Iter<'_, (Key, Key), Vec<Data>> {
         self.entries.iter()
     }
 }

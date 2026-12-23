@@ -34,7 +34,7 @@ mod gdi {
         use sake::win::cases::Gdi32Case;
         use sake::win::{Env, Reply, Windows};
         use sake_guestmem::region::VecRegion;
-        use std::collections::BTreeMap;
+        use sake_ordered::BTreeMap;
 
         let options = Options::default();
         let mut host = FakeHost::new(Behavior::default());

@@ -11,7 +11,7 @@
 //! | [`gate`] | 16 ビットの入口・割り込み・例外で止まった後の処理 |
 //! | [`kernel`] | KERNEL の関数 |
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::ThreadId;
 use sake_cpu::segmented::SegCpu;

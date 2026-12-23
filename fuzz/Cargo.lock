@@ -202,6 +202,7 @@ dependencies = [
  "sake-isa",
  "sake-meter",
  "sake-mpeg1",
+ "sake-ordered",
  "sake-win16",
  "sake-win64",
  "sake-x64",
@@ -273,10 +274,18 @@ name = "sake-meter"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-ordered",
 ]
 
 [[package]]
 name = "sake-mpeg1"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+]
+
+[[package]]
+name = "sake-ordered"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
@@ -295,6 +304,7 @@ name = "sake-win16"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-ordered",
 ]
 
 [[package]]

@@ -284,7 +284,7 @@ mod tests {
     fn numbers_are_never_reused_and_keep_the_order() {
         let mut vectored = Vectored::new();
         let mut order: Vec<(u32, u32)> = Vec::new();
-        let mut given = std::collections::BTreeSet::new();
+        let mut given = sake_ordered::BTreeSet::new();
         for step in 0..200u32 {
             let place = if step % 3 == 0 { Place::First } else { Place::Last };
             let number = vectored.add(List::Exceptions, place, step).unwrap_or(0);

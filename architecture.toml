@@ -42,6 +42,16 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-ordered]
+about = "鍵の順に並ぶ対応表と集合。標準の BTreeMap・BTreeSet と同じ答えで、型ごとに作られる Wasm のコードが小さい"
+dependencies = ["flux-rs"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-cpu]
 about = "x86-32 の命令の意味と参照実行器。OS・ホスト・kome を知らない"
 dependencies = ["flux-rs", "sake-isa"]
@@ -74,7 +84,7 @@ process_globals = []
 
 [component.sake-files]
 about = "Unix のファイルの意味: 名前の探し方、リンク、権限、開いたファイルと記述子の表。番号を持たず、OS ごとの違いは型の付いた規則で受け取る"
-dependencies = ["flux-rs", "sake-guestmem"]
+dependencies = ["flux-rs", "sake-guestmem", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -124,7 +134,7 @@ process_globals = []
 
 [component.sake-win16]
 about = "16 ビットの Windows の実行ファイル (NE) の読み取り (セグメント・再配置・入口・名前・資源) と、局所ヒープ、16 ビットと 32 ビットのハンドル・構造体・メッセージの対応。OS・ホスト・kome を知らない純粋な計算"
-dependencies = ["flux-rs"]
+dependencies = ["flux-rs", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -144,7 +154,7 @@ process_globals = []
 
 [component.sake-ssa]
 about = "Guest SSA: 基本ブロックの値・メモリの作用・statepoint、持ち上げ、実行、簡約、翻訳の検証の問い"
-dependencies = ["flux-rs", "sake-arm64", "sake-cpu", "sake-isa", "sake-x64"]
+dependencies = ["flux-rs", "sake-arm64", "sake-cpu", "sake-isa", "sake-ordered", "sake-x64"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -156,7 +166,7 @@ process_globals = []
 # (構造レビュー 86fb192 P1-6)。sake が翻訳器を引くと Node の Wasm にも翻訳器の型が入る。
 [component.sake]
 about = "Windows Personality、ローダ、実行統括、ホストの境界"
-dependencies = ["flux-rs", "kome", "libm", "md-5", "sake-cpu", "sake-crt", "sake-guestmem", "sake-isa", "sake-meter", "sake-mpeg1", "sake-win16", "sake-win64", "sake-x64", "sha1", "sha2"]
+dependencies = ["flux-rs", "kome", "libm", "md-5", "sake-cpu", "sake-crt", "sake-guestmem", "sake-isa", "sake-meter", "sake-mpeg1", "sake-ordered", "sake-win16", "sake-win64", "sake-x64", "sha1", "sha2"]
 optional = ["linkme", "proptest", "sake-testkit", "sake-unit-macros"]
 unsafe = false
 host_io = ["build.rs"]
@@ -322,7 +332,7 @@ process_globals = []
 
 [component.sake-meter]
 about = "プロファイラーの計測点 (枠の種類・計測器の約束) と、枠の入れ子を木に集める記録器・記録の形式。時計と確保の数えは使う側が与える"
-dependencies = ["flux-rs"]
+dependencies = ["flux-rs", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -352,7 +362,7 @@ process_globals = []
 
 [component.sake-wasm]
 about = "コンパイラ: 命令の意味定義から基本ブロックの Wasm を作る (baseline と、Guest SSA からの最適化の段。最適化の段は分岐でつながるブロックを一つの関数にまとめる)。Wasm を動かすのはホスト"
-dependencies = ["flux-rs", "sake-arm64", "sake-cpu", "sake-guestmem", "sake-isa", "sake-meter", "sake-ssa", "sake-x64", "wasm-encoder"]
+dependencies = ["flux-rs", "sake-arm64", "sake-cpu", "sake-guestmem", "sake-isa", "sake-meter", "sake-ordered", "sake-ssa", "sake-x64", "wasm-encoder"]
 unsafe = false
 host_io = ["build.rs"]
 io_paths = []
@@ -372,7 +382,7 @@ process_globals = []
 
 [component.sake-node]
 about = "Node (V8) のホストの Rust 側: JavaScript の import の上の Host と、翻訳したブロックを V8 で動かす実行器"
-dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-guestmem", "sake-isa", "sake-jit", "sake-linux", "sake-mac", "sake-meter", "sake-ssa", "sake-wasm"]
+dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-guestmem", "sake-isa", "sake-jit", "sake-linux", "sake-mac", "sake-meter", "sake-ordered", "sake-ssa", "sake-wasm"]
 unsafe = true
 host_io = ["src/engine.rs", "src/host.rs", "src/imports.rs", "tests/command/mod.rs", "tests/common/mod.rs", "tests/linux.rs", "tests/mac.rs", "tests/node.rs"]
 io_paths = ["crate::imports"]

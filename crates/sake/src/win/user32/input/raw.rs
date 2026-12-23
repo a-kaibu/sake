@@ -6,7 +6,7 @@
 //! - メッセージの位置は動く前のカーソル。続く動きの WM_MOUSEMOVE は一つに重なるが、WM_INPUT は重ならない。
 //! - SetCursorPos と、KEYEVENTF_UNICODE の文字は WM_INPUT にならない。SendInput の入力の機器のハンドルは 0。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use super::queue_input;
 use crate::end::End;

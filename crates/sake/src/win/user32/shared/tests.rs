@@ -37,7 +37,7 @@ fn placing_a_window_carries_its_children() {
     user.windows.insert(Hwnd(2), window(rect(10, 20, 100, 50), 0, Family::Top, vec![Hwnd(4)]));
     user.windows.insert(Hwnd(4), window(rect(15, 30, 40, 20), 0, Family::Child { parent: Hwnd(2), id: 1 }, vec![Hwnd(6)]));
     user.windows.insert(Hwnd(6), window(rect(16, 31, 5, 5), 0, Family::Child { parent: Hwnd(4), id: 2 }, Vec::new()));
-    let places = |user: &User| [2, 4, 6].map(|hwnd| (user.windows[&Hwnd(hwnd)].window, user.windows[&Hwnd(hwnd)].client));
+    let places = |user: &User| [2, 4, 6].map(|hwnd| user.windows.get(&Hwnd(hwnd)).map(|window| (window.window, window.client)).unwrap());
     assert_eq!(user.place(Hwnd(2), rect(7, 24, 90, 60), rect(8, 25, 80, 50)), Some(()));
     let moved = [(rect(7, 24, 90, 60), rect(8, 25, 80, 50)), (rect(13, 35, 40, 20), rect(13, 35, 40, 20)), (rect(14, 36, 5, 5), rect(14, 36, 5, 5))];
     assert_eq!(places(&user), moved);

@@ -1,6 +1,7 @@
 //! 前処理の状態: 開いているソース・条件の組・マクロの表・誤りの文。
 
-use std::collections::{BTreeSet, VecDeque};
+use std::collections::VecDeque;
+use sake_ordered::BTreeSet;
 use std::rc::Rc;
 
 use super::super::cases::D3dcompilerCase;

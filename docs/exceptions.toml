@@ -152,6 +152,18 @@ reason = "Flux は `From` の整数の広げ方を透過に見られず、機械
 covered_by = ["crates/sake-cpu/src/lib.rs#widening_helpers_cover_the_whole_input_range"]
 
 [[exception]]
+rule = "flux-scope"
+location = "crates/sake-ordered/src/iter.rs"
+reason = "flux-core は反復子の next に、残りの数と終わりを表す中身の決まらない述語 (default_iterator_size・default_iterator_done) の関係を求め、実装からは示せない。next は型の照合だけを信頼済みにし、本体は確かめる。値の変えられる借りを組に分ける split は、関連型の中の可変の借りの照合が通らず、本体は確かめ済みの parts を呼ぶだけ"
+covered_by = ["crates/sake-ordered/tests/model.rs#iterators_go_both_ways", "crates/sake-ordered/tests/model.rs#ranges_match_the_standard_map"]
+
+[[exception]]
+rule = "flux-scope"
+location = "crates/sake-ordered/src/set.rs"
+reason = "crates/sake-ordered/src/iter.rs と同じく、反復子の next の型の照合だけを信頼済みにする (本体は中の表の反復子を進めて鍵を取るだけで、確かめる)"
+covered_by = ["crates/sake-ordered/tests/model.rs#random_operations_match_the_standard_set"]
+
+[[exception]]
 rule = "file-size"
 location = "crates/sake/src/win/user32/cases.rs"
 reason = "user32 の扱わない使い方の一つの列挙で、処理を持たない一行ずつの表。台帳 docs/apis.toml と照合する名前の並びなので、分けると一つの型にならない"

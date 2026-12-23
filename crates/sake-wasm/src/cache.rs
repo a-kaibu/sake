@@ -3,7 +3,7 @@
 //!
 //! 置き場は module を実行器へ返さない: 外した module を返り値で渡し、統括がつなぎを外してから実行器へ返す。
 
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 use std::ops::Bound;
 
 use sake_guestmem::PageOf;
@@ -98,7 +98,8 @@ pub(crate) fn guarded<A: Address, P: PageOf<A>, B: Backing<A, P>>(bus: &mut B, s
 /// 翻訳したブロックの置き場。先頭の番地で引く。
 pub(crate) struct Cache<A, P, M, T> {
     limits: Limits,
-    entries: BTreeMap<A, Entry<A, P, M, T>>,
+    /// 入るたびに引くので、番地を詰めて並べ、大きい中身は別に置く。
+    entries: BTreeMap<A, Box<Entry<A, P, M, T>>>,
     /// 置いたブロックの Wasm のバイト数の合計。
     bytes: usize,
     /// 追い出しの時計の針: 最後に調べたブロックの先頭 (次はこの番地より後の最初のブロック、無ければ最初のブロック)。
@@ -144,7 +145,7 @@ impl<A: Address, P: PageOf<A>, M, T: Placed<A>> Cache<A, P, M, T> {
     /// - 拒む: 先頭が `start` のブロックを置いていなければ `None`
     /// - 後: 先頭が `start` のブロック @test(every_run_matches_the_reference_from_cold_to_optimized)
     pub(crate) fn get(&self, start: A) -> Option<&Entry<A, P, M, T>> {
-        self.entries.get(&start)
+        self.entries.get(&start).map(Box::as_ref)
     }
 
     /// # 契約
@@ -152,7 +153,7 @@ impl<A: Address, P: PageOf<A>, M, T: Placed<A>> Cache<A, P, M, T> {
     /// - 後: 先頭が `start` のブロック (書き換えられる) @test(every_run_matches_the_reference_from_cold_to_optimized)
     /// - 変える: self.entries
     pub(crate) fn get_mut(&mut self, start: A) -> Option<&mut Entry<A, P, M, T>> {
-        self.entries.get_mut(&start)
+        self.entries.get_mut(&start).map(Box::as_mut)
     }
 
     /// `start` のブロックを置いていて、境界が `gate` で、その頁の世代が翻訳したときのままか。
@@ -161,7 +162,7 @@ impl<A: Address, P: PageOf<A>, M, T: Placed<A>> Cache<A, P, M, T> {
     /// - 後: 先頭が `start` のブロックを置いていて、境界が `gate` で、その頁の世代が翻訳したときのままか。メモリの印が最後に確かめた時と同じなら数え直さずに真 @test(a_host_write_between_runs_retranslates_the_block)
     /// - 変える: self.entries
     pub(crate) fn current<B: Backing<A, P>>(&mut self, bus: &B, start: A, gate: Option<Gate<A>>) -> bool {
-        let Some(entry) = self.entries.get_mut(&start).filter(|entry| entry.gate == gate) else { return false };
+        let Some(entry) = self.get_mut(start).filter(|entry| entry.gate == gate) else { return false };
         let stamp = bus.stamp();
         if stamp.is_some() && entry.checked == stamp {
             return true;
@@ -180,7 +181,7 @@ impl<A: Address, P: PageOf<A>, M, T: Placed<A>> Cache<A, P, M, T> {
     pub(crate) fn insert(&mut self, running: Running<A, P>, module: M, gate: Option<Gate<A>>, content: T) -> Option<M> {
         let old = self.remove(running.span.start);
         self.bytes = self.bytes.saturating_add(content.wasm().len());
-        self.entries.insert(running.span.start, Entry { module, content, watch: running.watch, gate, checked: None, used: false, called: false });
+        self.entries.insert(running.span.start, Box::new(Entry { module, content, watch: running.watch, gate, checked: None, used: false, called: false }));
         old
     }
 
@@ -239,6 +240,7 @@ impl<A: Address, P: PageOf<A>, M, T: Placed<A>> Cache<A, P, M, T> {
     pub(crate) fn touch(&mut self, linked: impl Fn(A) -> bool) {
         for (start, entry) in &mut self.entries {
             if linked(*start) {
+                let entry = entry.as_mut();
                 entry.used = true;
             }
         }
@@ -257,7 +259,7 @@ impl<A: Address, P: PageOf<A>, M, T: Placed<A>> Cache<A, P, M, T> {
             let after = self.hand.map_or(Bound::Unbounded, Bound::Excluded);
             let start = self.entries.range((after, Bound::Unbounded)).next().or_else(|| self.entries.iter().next()).map(|(start, _)| *start)?;
             self.hand = Some(start);
-            let entry = self.entries.get_mut(&start)?;
+            let entry = self.get_mut(start)?;
             if !core::mem::replace(&mut entry.used, false) {
                 return self.remove(start);
             }

@@ -138,6 +138,7 @@ run-lifetime	意味
 session-outputs	体裁	接続の試験の比べ方
 session-surface	番人	sake::session の公開の型。規則は内部の型を見せることを止める
 shared-api-names	意味	
+ship-tables	方針	配る wasm の大きさ (こた 2026-12-22「くばるwasmは小さければ小さいほどいい」)
 ship-wasm	意味	
 silent-fallbacks	方針	型やアーキテクチャで誤りを書けなくする (こた 2026-12-19)。変換の失敗を別の値で黙って読み替える所を増やさず、減らす一方
 simd-exact	意味	

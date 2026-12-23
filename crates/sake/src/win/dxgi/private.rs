@@ -2,7 +2,7 @@
 //!
 //! 実機 (guest/d3d11make.golden・d3d11swap.golden): データはオブジェクトに一つで、どの面から付けても同じ。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use super::object::put;
 use super::{Dxgi, MORE_DATA, NOT_FOUND, S_FALSE};

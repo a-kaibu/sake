@@ -8,7 +8,7 @@
 #[cfg(kani)]
 mod proofs;
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::{Deadline, Duration, Instant, Interruptible, IoId, IoOutcome, WaitMode, WaitStart};
 

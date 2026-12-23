@@ -6,7 +6,7 @@
 //! - 据えた資源の見せる参照は増えない。参照が 0 になっても据えている間は中身が残り、外したときに消える。
 //! - 場面は BeginScene と EndScene の組で、入れ子にも、始めずに終えることもできない (D3DERR_INVALIDCALL)。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use super::image::put_words;
 use super::object::{retain, settle};

@@ -117,7 +117,7 @@ pub use self::class::class_key;
 pub use self::message::{Filter, Message, Target, TickCount};
 pub use crate::win::encoding::Encoding;
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::{Instant, ThreadId};
 

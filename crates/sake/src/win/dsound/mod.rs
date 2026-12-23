@@ -23,7 +23,7 @@ mod stage;
 pub mod vtables;
 mod version;
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::{Instant, ObjectId, ThreadId};
 

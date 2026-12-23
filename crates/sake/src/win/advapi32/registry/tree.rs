@@ -1,6 +1,6 @@
 //! キーの木: キーと値の持ち方と、初めの形 (registry.rs の先頭の説明)。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use super::windows;
 use super::values::{REG_EXPAND_SZ, REG_SZ};

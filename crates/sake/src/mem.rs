@@ -6,7 +6,7 @@
 //! [`Memory`] は、アクセスのたびに [`kome::Kernel::translate`] で実体の中の位置を引く。
 //! 一度のアクセスは、範囲の全部が成功するか、何も変えずに失敗するかのどちらかである。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::{Access, BackingId, CodePages, GuestRange, Kernel, LinearLayout, MapGen, MapSource, MemFaultKind, PageSize, ProcessId, Prot, SpaceObserver};
 use sake_cpu::exec::{self, Bus, Cause, MemFault};
@@ -66,7 +66,7 @@ pub struct Backings {
     /// 領域の中の、どの実体も置いたことの無い後ろの部分 (置くときに 0 で埋め直さない)。
     untouched: untouched::Untouched,
     /// 書き込み時の複製の権限で見せたことのあるプロセス (関数のアクセスが、写す前の書き込みを戻せるように記録する)。
-    copying: std::collections::BTreeSet<ProcessId>,
+    copying: sake_ordered::BTreeSet<ProcessId>,
 }
 
 use sake_guestmem::PAGE_BITS;
@@ -119,7 +119,7 @@ impl Backings {
     pub fn new(kernel: &mut Kernel, capacity: u64) -> Result<Backings, kome::Error> {
         let layout = LinearLayout::new(capacity, PAGE);
         let code = kernel.code_pages(PAGE)?;
-        Ok(Backings { ledger: BTreeMap::new(), layout, tlbs: Tlbs::default(), code, writes: BTreeMap::new(), watched: Vec::new(), watch_epoch: 0, copies: Copies::default(), writes_changed: 0, total: 0, peak: 0, fetched: None, fetch_walks: 0, untouched: untouched::Untouched::default(), copying: std::collections::BTreeSet::new() })
+        Ok(Backings { ledger: BTreeMap::new(), layout, tlbs: Tlbs::default(), code, writes: BTreeMap::new(), watched: Vec::new(), watch_epoch: 0, copies: Copies::default(), writes_changed: 0, total: 0, peak: 0, fetched: None, fetch_walks: 0, untouched: untouched::Untouched::default(), copying: sake_ordered::BTreeSet::new() })
     }
 
     /// 0 で埋めた `len` バイトの内容を、`backing` のものとして領域 `region` に置く。台帳に項目があれば
@@ -403,7 +403,7 @@ impl Backings {
     /// # 契約
     /// - 後: 台帳に項目が一つも無ければ真 @test(backings_count_what_they_hold) @test(an_unplaced_backing_waits_for_its_reclaim)
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.ledger.is_empty()
     }
 

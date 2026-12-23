@@ -1,6 +1,6 @@
 //! `#pragma` の指令と、出力の前に溜めておくもの。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use super::expand::Expander;
 use super::number;

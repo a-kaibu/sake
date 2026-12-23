@@ -3,7 +3,7 @@
 //! 決まりは Windows 実機 (guest/acmstream.golden) で測った。流れの関数は最後のエラーを変えない。駆動部を探す acmStreamOpen と
 //! acmFormatSuggest は、引数を確かめた後で最後のエラーを 0 にする。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use super::Msacm32;
 use super::adpcm::{Care, Strides};

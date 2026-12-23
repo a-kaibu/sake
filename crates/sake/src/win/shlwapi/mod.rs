@@ -19,7 +19,7 @@ pub struct Shlwapi {
     /// IsOS に問うた、一度だけの準備をする種類。
     asked: identity::Asked,
     /// SHAllocShared のハンドルと、ブロックの持ち主。
-    shared: std::collections::BTreeMap<u32, blocks::Owner>,
+    shared: sake_ordered::BTreeMap<u32, blocks::Owner>,
 }
 
 impl crate::win::ctx::DllState for Shlwapi {

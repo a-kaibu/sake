@@ -7,7 +7,7 @@
 //!   工場、鎖の裏の面は鎖を持つ。
 //! - 文脈に結び付けた物は、見せる参照が 0 でも残る (内の参照)。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::Resource;
 

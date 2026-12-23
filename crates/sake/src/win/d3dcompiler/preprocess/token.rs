@@ -1,6 +1,6 @@
 //! 前処理の字句: 文字の置き場と、位置と、字句の種類。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 use std::rc::Rc;
 
 use super::super::cases::D3dcompilerCase;

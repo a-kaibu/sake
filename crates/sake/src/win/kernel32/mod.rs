@@ -85,7 +85,7 @@ pub(in crate::win) mod waitmany;
 pub mod codepage;
 pub(super) mod seh;
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use crate::win::handles::Handle;
 

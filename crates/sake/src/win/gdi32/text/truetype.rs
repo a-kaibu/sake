@@ -262,14 +262,14 @@ fn rects(font: &Ttf, glyph: u16) -> Option<Vec<(i64, i64, i64, i64)>> {
 /// - 後: 升目の画素の集合 (両方向で画素の真ん中の間の矩形があれば `None`) @test(sake::guests gdidraw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&Sized, &[(i64, i64, i64, i64)], i64) -> Option<std::collections::BTreeSet<(i64, i64)>>)]
-fn samples(z: &Sized, rs: &[(i64, i64, i64, i64)], k: i64) -> Option<std::collections::BTreeSet<(i64, i64)>> {
+#[flux_rs::spec(fn(&Sized, &[(i64, i64, i64, i64)], i64) -> Option<sake_ordered::BTreeSet<(i64, i64)>>)]
+fn samples(z: &Sized, rs: &[(i64, i64, i64, i64)], k: i64) -> Option<sake_ordered::BTreeSet<(i64, i64)>> {
     if z.italic {
         return slanted(z, rs, k);
     }
     let q = |v: i64| z.q(v).wrapping_mul(k);
     let rs: Vec<(i64, i64, i64, i64)> = rs.iter().map(|&(a, b, c, d)| (q(a), q(b), q(c), q(d))).collect();
-    let mut lit = std::collections::BTreeSet::new();
+    let mut lit = sake_ordered::BTreeSet::new();
     let (Some(mx), Some(my)) = (rs.iter().map(|x| x.0).min(), rs.iter().map(|x| x.1).min()) else {
         return Some(lit);
     };
@@ -326,9 +326,9 @@ fn samples(z: &Sized, rs: &[(i64, i64, i64, i64)], k: i64) -> Option<std::collec
 /// - 後: 升目の画素の集合 (高さの無い線は `None`) @test(sake::guests gdidraw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&Sized, &[(i64, i64, i64, i64)], i64) -> Option<std::collections::BTreeSet<(i64, i64)>>)]
-fn slanted(z: &Sized, rs: &[(i64, i64, i64, i64)], k: i64) -> Option<std::collections::BTreeSet<(i64, i64)>> {
-    let mut lit = std::collections::BTreeSet::new();
+#[flux_rs::spec(fn(&Sized, &[(i64, i64, i64, i64)], i64) -> Option<sake_ordered::BTreeSet<(i64, i64)>>)]
+fn slanted(z: &Sized, rs: &[(i64, i64, i64, i64)], k: i64) -> Option<sake_ordered::BTreeSet<(i64, i64)>> {
+    let mut lit = sake_ordered::BTreeSet::new();
     let mut paras = Vec::new();
     for &(x0, y0, x1, y1) in rs {
         let ((a0, b0), (a1, b1)) = (z.point(x0, y0), z.point(x0, y1));
@@ -435,16 +435,16 @@ fn slanted(z: &Sized, rs: &[(i64, i64, i64, i64)], k: i64) -> Option<std::collec
 /// - 後: 灯る画素と値の写し @test(sake::guests gdidraw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&Sized, &[(i64, i64, i64, i64)]) -> Option<std::collections::BTreeMap<(i64, i64), i64>>)]
-fn pixels_mono(z: &Sized, rs: &[(i64, i64, i64, i64)]) -> Option<std::collections::BTreeMap<(i64, i64), i64>> {
-    let mut v = std::collections::BTreeMap::new();
+#[flux_rs::spec(fn(&Sized, &[(i64, i64, i64, i64)]) -> Option<sake_ordered::BTreeMap<(i64, i64), i64>>)]
+fn pixels_mono(z: &Sized, rs: &[(i64, i64, i64, i64)]) -> Option<sake_ordered::BTreeMap<(i64, i64), i64>> {
+    let mut v = sake_ordered::BTreeMap::new();
     for (i, j) in samples(z, rs, 1)? {
         v.insert((i, j), 1i64);
     }
     if !z.bold {
         return Some(v);
     }
-    let mut b = std::collections::BTreeMap::new();
+    let mut b = sake_ordered::BTreeMap::new();
     for (&(i, j), &n) in &v {
         for p in [(i, j), (i.wrapping_add(1), j)] {
             let e = b.entry(p).or_insert(0i64);

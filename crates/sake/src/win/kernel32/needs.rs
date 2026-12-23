@@ -283,7 +283,7 @@ pub(super) fn loader_leave(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<(), End> {
 /// - 後: 新しく置いた DLL の名前 (初期化の順)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 置く途中で止まる
-pub(super) fn place_plugs(ctx: &mut Ctx<'_, '_, Kernel32>, root: &str, found: std::collections::BTreeMap<String, crate::win::modules::Plug>, altered: bool) -> Result<Vec<String>, End> {
+pub(super) fn place_plugs(ctx: &mut Ctx<'_, '_, Kernel32>, root: &str, found: sake_ordered::BTreeMap<String, crate::win::modules::Plug>, altered: bool) -> Result<Vec<String>, End> {
     let (win, env) = ctx.whole();
     win.place_plugs(env, root, found, altered)
 }

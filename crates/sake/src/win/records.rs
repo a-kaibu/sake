@@ -5,7 +5,7 @@
 //! 記録は、スレッドが終わっていてハンドルも無くなったときに一度だけ消え、そのとき終了の資源を返す
 //! ([`Records::finish`] と [`Records::close`] のどちらが最後でも同じ)。
 
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 
 use crate::win::kernel32::affinity::Placement;
 use crate::win::kernel32::priority::Priority;
@@ -293,7 +293,7 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
 mod tests {
     use super::{NotRecorded, Priority, Records};
     use proptest::prelude::*;
-    use std::collections::BTreeMap;
+    use sake_ordered::BTreeMap;
 
     /// 記録への操作。
     #[derive(Clone, Copy, Debug)]

@@ -12,7 +12,7 @@ use self::op::Op;
 use super::cleartype::{Dropout, Point, nearest};
 use super::ttf::OutlinePoint;
 use crate::win::division::floor_div;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 /// 1 画素の座標の数 (26.6 の固定小数点)。
 pub(super) const PIXEL: i64 = 64;

@@ -21,7 +21,7 @@
 
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;

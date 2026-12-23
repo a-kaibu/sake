@@ -71,7 +71,7 @@ impl Wmi {
     /// # 契約
     /// - 後: 全てのオブジェクトを放してあれば真 @test(sake::guests wmimods::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&Self) -> bool)]
-    pub(super) fn is_empty(&self) -> bool {
+    pub(super) const fn is_empty(&self) -> bool {
         self.things.counted_none()
     }
 }

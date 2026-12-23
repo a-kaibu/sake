@@ -13,7 +13,7 @@ mod proofs;
 mod root;
 pub mod vtables;
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use crate::win::ctx::DllState;
 use crate::win::ole32::com::Counted;

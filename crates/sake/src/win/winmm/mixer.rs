@@ -12,7 +12,7 @@
 
 use crate::win::cases::WinmmCase;
 use crate::win::abi::{self, Guest};
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use crate::end::End;
 use crate::guest::Va;

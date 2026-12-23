@@ -3,7 +3,7 @@
 //! Windows 実機 (guest/dinput8.golden の *.query.*、guest/comgraph.golden の cross.*): 同じ面の照会は同じポインタ、違う面は
 //! 互いに別のポインタを返し、参照の数はどのポインタからも同じ一つを数える。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::Resource;
 

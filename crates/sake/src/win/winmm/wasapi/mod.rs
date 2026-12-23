@@ -16,7 +16,7 @@ mod proofs;
 mod stream;
 pub mod vtables;
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use self::stream::Stream;
 use super::Winmm;

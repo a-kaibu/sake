@@ -3,7 +3,7 @@
 //! 808 で、DLL を一つだけ読み込む新しいプロセスと、動作の一つずつの新しいプロセスの EnumProcessModules を測った
 //! (docs/measured/psapi.md)。幾つも読み込んだプロセスの集まりは、それぞれの集まりの和だった。
 
-use std::collections::BTreeSet;
+use sake_ordered::BTreeSet;
 
 use crate::end::End;
 use crate::win::api::unsupported;

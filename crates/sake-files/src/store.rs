@@ -1,6 +1,6 @@
 //! ファイルの内容の置き場所。ブラウザやホストのファイルが持てるように、口だけを決める。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 /// 置き場所の失敗。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

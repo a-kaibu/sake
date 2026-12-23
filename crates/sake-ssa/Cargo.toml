@@ -13,6 +13,7 @@ flux-rs.workspace = true
 sake-arm64.workspace = true
 sake-cpu.workspace = true
 sake-isa.workspace = true
+sake-ordered.workspace = true
 sake-x64.workspace = true
 
 [dev-dependencies]

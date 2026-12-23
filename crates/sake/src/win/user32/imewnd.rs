@@ -15,7 +15,7 @@
 #[cfg(kani)]
 mod proofs;
 
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 
 use kome::ThreadId;
 

@@ -1094,7 +1094,7 @@ pub(super) fn create_surface_inner(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static s
                         return Ok(Reply::Return(DDERR_PRIMARYSURFACEALREADYEXISTS));
                     }
                     let plane = screen(super::needs::screen_size(ctx))?;
-                    Surface { device: this, uniqueness: 1, private_data: std::collections::BTreeMap::new(), role: Role::Primary, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d: false, zbuffer: false, zbuf: None, owns_backing: true, faces }
+                    Surface { device: this, uniqueness: 1, private_data: sake_ordered::BTreeMap::new(), role: Role::Primary, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d: false, zbuffer: false, zbuf: None, owns_backing: true, faces }
                 }
                 Wanted::Offscreen { plane, memory, shape, d3d } => {
                     // 実機: 協調レベルを決める前のオフスクリーン面も DDERR_NOCOOPERATIVELEVELSET (d3d7dev.golden の surface-nocoop)。
@@ -1103,7 +1103,7 @@ pub(super) fn create_surface_inner(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static s
                     }
                     let reserved = PageLen::covering(plane.bytes()).ok_or(unsupported(api, DdrawCase::SurfaceZeroOrTooLarge))?;
                     let base = super::needs::allocate_pixels(ctx, reserved)?;
-                    Surface { device: this, uniqueness: 1, private_data: std::collections::BTreeMap::new(), role: Role::Offscreen { pixels: base.get(), reserved: reserved.get(), memory, shape }, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d, zbuffer: false, zbuf: None, owns_backing: true, faces }
+                    Surface { device: this, uniqueness: 1, private_data: sake_ordered::BTreeMap::new(), role: Role::Offscreen { pixels: base.get(), reserved: reserved.get(), memory, shape }, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d, zbuffer: false, zbuf: None, owns_backing: true, faces }
                 }
                 Wanted::Zbuffer { plane, video } => {
                     if level.is_none() {
@@ -1111,7 +1111,7 @@ pub(super) fn create_surface_inner(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static s
                     }
                     let reserved = PageLen::covering(plane.bytes()).ok_or(unsupported(api, DdrawCase::SurfaceZeroOrTooLarge))?;
                     let base = super::needs::allocate_pixels(ctx, reserved)?;
-                    Surface { device: this, uniqueness: 1, private_data: std::collections::BTreeMap::new(), role: Role::Offscreen { pixels: base.get(), reserved: reserved.get(), memory: Memory::of(video), shape: Shape::Plain }, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d: false, zbuffer: true, zbuf: None, owns_backing: true, faces }
+                    Surface { device: this, uniqueness: 1, private_data: sake_ordered::BTreeMap::new(), role: Role::Offscreen { pixels: base.get(), reserved: reserved.get(), memory: Memory::of(video), shape: Shape::Plain }, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d: false, zbuffer: true, zbuf: None, owns_backing: true, faces }
                 }
                 Wanted::Chain { .. } | Wanted::InvalidCaps | Wanted::InvalidParams => return Err(state("連鎖は先に捌いた")),
             };
@@ -1166,7 +1166,7 @@ fn create_chain(ctx: &mut Ctx<'_, '_, Ddraw>, maker: Maker, spec: ChainSpec, out
         } else {
             Chain::Back { next: 0 }
         };
-        let surface = Surface { device: this, uniqueness: 1, private_data: std::collections::BTreeMap::new(), role, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain, dc: None, d3d: false, zbuffer: false, zbuf: None, owns_backing: true, faces };
+        let surface = Surface { device: this, uniqueness: 1, private_data: sake_ordered::BTreeMap::new(), role, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain, dc: None, d3d: false, zbuffer: false, zbuf: None, owns_backing: true, faces };
         let addr = make(ctx, API, maker, &IDIRECTDRAWSURFACE7, Kind::Surface(surface))?;
         addrs.push(addr);
     }

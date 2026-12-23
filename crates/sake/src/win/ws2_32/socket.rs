@@ -8,7 +8,7 @@
 //!   成功する。下位の 2 ビットを立てた番号は、覚えが無くてもハンドルがソケットなので閉じて成功し、元の番号の覚えは残る。
 //! - 最後の WSACleanup は全ての覚えを消す。ハンドルは残り、CloseHandle で閉じられるが、もうソケットとしては使えない。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use crate::end::End;
 use crate::win::Reply;

@@ -83,7 +83,7 @@ impl<R: Region> Space<R> {
     ///
     /// # 契約
     /// - 後: 内容の台帳が空なら真
-    fn is_released(&self) -> bool {
+    const fn is_released(&self) -> bool {
         self.backings.is_empty()
     }
 

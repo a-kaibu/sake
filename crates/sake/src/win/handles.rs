@@ -3,7 +3,7 @@
 //! ハンドルの数値は 4 の倍数で、下位 2 ビットは無視する (Windows と同じ)。閉じた数値は
 //! 再利用する。内部の ID の世代とは別の契約である。
 
-use std::collections::BTreeSet;
+use sake_ordered::BTreeSet;
 
 use kome::ObjectId;
 

@@ -26,7 +26,7 @@ use crate::win::ctx::Ctx;
 use crate::win::division::{ceil_div, floor_div};
 use crate::win::gdi32::Gdi;
 use crate::win::gdi32::api::dc_ref_of;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 use system::SystemError;
 
 /// 字の形の関数。

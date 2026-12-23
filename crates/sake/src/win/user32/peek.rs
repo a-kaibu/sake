@@ -7,7 +7,7 @@
 //! 入力・描き直し・タイマー) は、互換層へ入る口を通るか、タイマーの期限が来るまで増えず、ウィンドウも互換層へ
 //! 入らずには壊れないので、印のある間の同じ hwnd (どの番号の範囲でも) の答え 0 は互換層の答えと同じ。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::{Instant, ThreadId};
 

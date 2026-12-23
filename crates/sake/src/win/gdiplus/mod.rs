@@ -19,7 +19,7 @@ pub(super) mod startup;
 mod status;
 mod text;
 
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 
 pub(super) use self::font::add::settled;
 

@@ -8,7 +8,7 @@
 //! - 作った表は作るたびに別のハンドルで、一度の DestroyAcceleratorTable で消える。資源の表は (モジュール, 名前) ごとに一つのハンドルで、
 //!   読んだ回数だけ消して初めて消え (それまでは FALSE で、最後のエラーは変わらない)、その後に読むと新しいハンドルになる。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use super::FVIRTKEY;
 use crate::end::End;

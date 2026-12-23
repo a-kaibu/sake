@@ -99,7 +99,7 @@ pub mod winmm;
 pub(crate) mod win16;
 mod win64;
 
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 
 use kome::{
     AddrWidth, ExitCode, IoId, IoOutcome, ObjectId, PageSize, ProcessId,

@@ -95,7 +95,9 @@ pub(super) fn fresh(user: &User, thread: ThreadId, now: Instant) -> Result<u32, 
 pub(super) fn painted_noticed(user: &mut User, thread: ThreadId) {
     // 見つけたウィンドウは表にあり、印が降りて次は見つからないので、繰り返しは終わる。
     while let Some(hwnd) = freshly_painted(user, thread) {
-        user.windows.entry(hwnd).and_modify(|window| window.update.noticed());
+        if let Some(update) = user.windows.get_mut(&hwnd).map(|window| &mut window.update) {
+            update.noticed();
+        }
     }
 }
 

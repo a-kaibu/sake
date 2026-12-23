@@ -3,7 +3,7 @@
 //! 写像は、どのプロセスのハンドルも見え方も無くなるまで生きる (guest/sharemap.golden の kept.*・view.*・orphan.*)。kome の実体は
 //! 持つプロセスだけが置けるので、作ったか開いたプロセスがそれぞれ参照を一つ持ち、表から外れるときにまとめて放す。
 
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 
 use kome::{BackingId, ProcessId};
 

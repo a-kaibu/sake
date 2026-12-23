@@ -21,21 +21,7 @@ const CALL: &str = "    no_pie::link_without_pie();\n";
 
 /// `name` の component が architecture.toml の依存をたどって wasmi (sake-wasmi か wasmi) に届くか。
 fn reaches_wasmi(components: &[crate::arch::Component], name: &str) -> bool {
-    let mut seen: Vec<&str> = Vec::new();
-    let mut todo = vec![name];
-    while let Some(next) = todo.pop() {
-        if next == "wasmi" || next == "sake-wasmi" {
-            return true;
-        }
-        if seen.contains(&next) {
-            continue;
-        }
-        seen.push(next);
-        if let Some(component) = components.iter().find(|component| component.name == next) {
-            todo.extend(component.dependencies.iter().map(String::as_str));
-        }
-    }
-    false
+    crate::arch::reachable(components, name).iter().any(|&found| found == "wasmi" || found == "sake-wasmi")
 }
 
 /// wasmi を (依存をたどって) 使う crate の実行ファイルが non-PIE で link される。

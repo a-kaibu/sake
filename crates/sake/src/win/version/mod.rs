@@ -19,7 +19,7 @@ pub(crate) struct VersionRead {
 #[derive(Debug, Default)]
 pub struct Version {
     /// 版の情報を読んでいるファイルの問い合わせ (要求の番号ごと、[`crate::win::Whole::VersionInfo`])。
-    pub(crate) reads: std::collections::BTreeMap<kome::IoId, VersionRead>,
+    pub(crate) reads: sake_ordered::BTreeMap<kome::IoId, VersionRead>,
 }
 
 impl crate::win::ctx::DllState for Version {

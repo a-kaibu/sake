@@ -3,7 +3,7 @@
 //! 実機 (guest/d3d11use.golden): 結び付けは見せる参照の数を変えず (内の参照で生かす)、Get は見せる参照を一つ増やす。
 //! 同じ番を描く先とシェーダの資源の両方には結び付けない: 描く先にするとシェーダの口から外し、描く先を見る見え方は口に入らない。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use super::Kind as Child;
 use super::dxbc::Stage;

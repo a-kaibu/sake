@@ -13,7 +13,7 @@ pub mod stream;
 pub mod suggest;
 pub mod tags;
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 /// msacm32 の状態 (プロセスの [`crate::win::Windows`] の一部)。
 #[derive(Debug, Default)]

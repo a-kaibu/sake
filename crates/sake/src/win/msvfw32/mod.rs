@@ -1,6 +1,6 @@
 //! msvfw32 (Video for Windows の DrawDib) の関数と、その状態。
 
-use std::collections::BTreeSet;
+use sake_ordered::BTreeSet;
 
 pub mod cases;
 pub(super) mod drawdib;

@@ -3,7 +3,7 @@
 
 use super::kernel32::pipe::{PipeEnd, duct::{Duct, Side}};
 use kome::{AddrWidth, PageSize, ProcessId};
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 
 use super::env::{Env, abi};
 use super::handles::{Handles, Object};

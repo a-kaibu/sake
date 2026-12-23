@@ -3,7 +3,7 @@
 //! 順番と位置は Linux 6.14 からの tmpfs (fs/libfs.c の offset_readdir) の通り: 名前は付けたのが新しい順に並び、位置は名前ごとの
 //! 番号で、付けた順に 3 から増える。0 は `.`、1 は `..`、2 は最も新しい名前を指す。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use crate::name::Name;
 use crate::tree::NodeId;
@@ -77,7 +77,7 @@ impl Directory {
     ///
     /// # 契約
     /// - 後: 中に名前が無ければ真
-    pub(crate) fn is_empty(&self) -> bool {
+    pub(crate) const fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 

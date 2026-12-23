@@ -3,7 +3,7 @@
 //! 名前の解釈 (パスの書式、大文字と小文字) は Personality と記憶域が行う。ここは、解釈の済んだ
 //! 道筋 ([`FoldedPath`]) で同じファイルを見分ける。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use crate::host::{FileToken, FoldedPath, Namespace};
 use crate::svc::attributes::Marks;
@@ -620,7 +620,7 @@ impl Files {
     /// # 契約
     /// - 後: 表が空か @test(open_files_follow_the_model)
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.open.is_empty()
     }
 

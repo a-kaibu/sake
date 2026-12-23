@@ -459,6 +459,7 @@ dependencies = [
  "sake-jit",
  "sake-meter",
  "sake-mpeg1",
+ "sake-ordered",
  "sake-runner",
  "sake-testkit",
  "sake-unit-macros",
@@ -555,6 +556,7 @@ dependencies = [
  "flux-rs",
  "proptest",
  "sake-guestmem",
+ "sake-ordered",
 ]
 
 [[package]]
@@ -707,6 +709,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-ordered",
 ]
 
 [[package]]
@@ -732,9 +735,18 @@ dependencies = [
  "sake-linux",
  "sake-mac",
  "sake-meter",
+ "sake-ordered",
  "sake-ssa",
  "sake-testkit",
  "sake-wasm",
+]
+
+[[package]]
+name = "sake-ordered"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
 ]
 
 [[package]]
@@ -794,6 +806,7 @@ dependencies = [
  "sake-cpu",
  "sake-harness",
  "sake-isa",
+ "sake-ordered",
  "sake-testkit",
  "sake-x64",
 ]
@@ -829,6 +842,7 @@ dependencies = [
  "sake-harness",
  "sake-isa",
  "sake-meter",
+ "sake-ordered",
  "sake-ssa",
  "sake-wasmi",
  "sake-x64",
@@ -856,6 +870,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-ordered",
 ]
 
 [[package]]

@@ -15,18 +15,19 @@ sake は、32 ビットの Windows の実行ファイルを、kome (komodaru/kom
 | --- | --- | --- |
 | `sake-arm64` | Arm64 (AArch64、EL0) の命令の意味と参照実行器。OS・ホスト・kome を知らない | `flux-rs`、`sake-isa` |
 | `sake-isa` | CPU の種類に依らない語彙: 番地の幅を型に持つメモリアクセス、その失敗、境界の範囲 | `flux-rs` |
+| `sake-ordered` | 鍵の順に並ぶ対応表と集合。標準の BTreeMap・BTreeSet と同じ答えで、型ごとに作られる Wasm のコードが小さい | `flux-rs` |
 | `sake-cpu` | x86-32 の命令の意味と参照実行器。OS・ホスト・kome を知らない | `flux-rs`、`sake-isa` |
 | `sake-x64` | x86-64 (64 ビットモード) の命令の意味と参照実行器。32 ビットまでの演算は sake-cpu の式を使う | `flux-rs`、`sake-cpu`、`sake-isa` |
 | `sake-guestmem` | ゲストのメモリの約束: 頁の大きさ、内容を置く領域、頁の世代、速い経路の表の配置。実行時と翻訳器が共に使う | `flux-rs`、`sake-isa` |
-| `sake-files` | Unix のファイルの意味: 名前の探し方、リンク、権限、開いたファイルと記述子の表。番号を持たず、OS ごとの違いは型の付いた規則で受け取る | `flux-rs`、`sake-guestmem` |
+| `sake-files` | Unix のファイルの意味: 名前の探し方、リンク、権限、開いたファイルと記述子の表。番号を持たず、OS ごとの違いは型の付いた規則で受け取る | `flux-rs`、`sake-guestmem`、`sake-ordered` |
 | `sake-process` | Unix の Personality の共通の土台: 使われている範囲の表と、kome の上の一つのプロセス (アドレス空間と実行の一回分)。システムコールの番号と CPU の種類を知らない | `flux-rs`、`kome`、`sake`、`sake-guestmem`、`sake-isa` |
 | `sake-mac` | Mac Personality: 静的な x86-64 の Mach-O を kome の上で動かす。システムコールの番号・errno・シグナルの決め方はここだけが持つ | `flux-rs`、`kome`、`sake`、`sake-cpu`、`sake-files`、`sake-guestmem`、`sake-macho`、`sake-process`、`sake-x64` |
 | `sake-macho` | Mac の実行ファイル (Mach-O、x86-64) の読み込み: バイト列から、始めるときのメモリ・入口・スタックを決める純粋な計算 | `flux-rs`、`sake-guestmem` |
 | `sake-mpeg1` | MPEG-1 の復号: 多重化、映像、音の層 II。Windows の復号器と同じ画素と標本を出す純粋な計算 | `flux-rs` |
-| `sake-win16` | 16 ビットの Windows の実行ファイル (NE) の読み取り (セグメント・再配置・入口・名前・資源) と、局所ヒープ、16 ビットと 32 ビットのハンドル・構造体・メッセージの対応。OS・ホスト・kome を知らない純粋な計算 | `flux-rs` |
+| `sake-win16` | 16 ビットの Windows の実行ファイル (NE) の読み取り (セグメント・再配置・入口・名前・資源) と、局所ヒープ、16 ビットと 32 ビットのハンドル・構造体・メッセージの対応。OS・ホスト・kome を知らない純粋な計算 | `flux-rs`、`sake-ordered` |
 | `sake-win64` | x64 の Windows の例外が使う、スタックの巻き戻し (.pdata・.xdata) の計算。OS・ホスト・kome を知らない | `flux-rs`、`sake-isa`、`sake-x64` |
-| `sake-ssa` | Guest SSA: 基本ブロックの値・メモリの作用・statepoint、持ち上げ、実行、簡約、翻訳の検証の問い | `flux-rs`、`sake-arm64`、`sake-cpu`、`sake-isa`、`sake-x64` |
-| `sake` | Windows Personality、ローダ、実行統括、ホストの境界 | `flux-rs`、`kome`、`libm`、`md-5`、`sake-cpu`、`sake-crt`、`sake-guestmem`、`sake-isa`、`sake-meter`、`sake-mpeg1`、`sake-win16`、`sake-win64`、`sake-x64`、`sha1`、`sha2`、`linkme` (feature が選ぶときだけ)、`proptest` (feature が選ぶときだけ)、`sake-testkit` (feature が選ぶときだけ)、`sake-unit-macros` (feature が選ぶときだけ) |
+| `sake-ssa` | Guest SSA: 基本ブロックの値・メモリの作用・statepoint、持ち上げ、実行、簡約、翻訳の検証の問い | `flux-rs`、`sake-arm64`、`sake-cpu`、`sake-isa`、`sake-ordered`、`sake-x64` |
+| `sake` | Windows Personality、ローダ、実行統括、ホストの境界 | `flux-rs`、`kome`、`libm`、`md-5`、`sake-cpu`、`sake-crt`、`sake-guestmem`、`sake-isa`、`sake-meter`、`sake-mpeg1`、`sake-ordered`、`sake-win16`、`sake-win64`、`sake-x64`、`sha1`、`sha2`、`linkme` (feature が選ぶときだけ)、`proptest` (feature が選ぶときだけ)、`sake-testkit` (feature が選ぶときだけ)、`sake-unit-macros` (feature が選ぶときだけ) |
 | `sake-unit` | sake の単体試験を、一度だけ作った sake のライブラリから走らせる試験の実行ファイル (変えた所だけの試験) | `sake` |
 | `sake-unit-macros` | sake の単体試験を、試験の実行ファイルでなくライブラリの中に集める `#[test]`。sake の feature `unit` だけが使う | (なし) |
 | `sake-host-fake` | 制御できるホスト: 時刻は仮想で、完了の遅れ・部分結果・失敗・取消の扱い・重複通知を指定できる。試験と数のゲートが渡す | `flux-rs`、`kome`、`sake` |
@@ -42,12 +43,12 @@ sake は、32 ビットの Windows の実行ファイルを、kome (komodaru/kom
 | `sake-rawread-ci` | Windows CI が使う rawread の実ホストの照合。製品の依存や引数を増やさない | `sake`、`sake-host-native`、`sake-testkit` |
 | `sake-lint` | 設計上の規則の検査 | `kome-contract`、`proc-macro2`、`quote`、`serde`、`syn`、`toml` |
 | `sake-census` | 生成した命令を数える: 最適化の段の Wasm を種類ごとに (全てと筋で)、Guest SSA を本筋・フラグ・出口の仕事に分けて。生成命令数のゲートとプロファイラーが使う | `sake-ssa`、`sake-wasm`、`wasmparser` |
-| `sake-meter` | プロファイラーの計測点 (枠の種類・計測器の約束) と、枠の入れ子を木に集める記録器・記録の形式。時計と確保の数えは使う側が与える | `flux-rs` |
+| `sake-meter` | プロファイラーの計測点 (枠の種類・計測器の約束) と、枠の入れ子を木に集める記録器・記録の形式。時計と確保の数えは使う側が与える | `flux-rs`、`sake-ordered` |
 | `sake-prof` | プロファイラー (`sake prof` のコマンド): 計測した実行と再生、記録の表・畳んだ連なり・フレームグラフ・レポート・要約・比較、体験版の取得。確保を数える大域のアロケータを持つ | `sake`、`sake-host-native`、`sake-jit`、`sake-meter`、`sake-wasm`、`sake-wasmi`、`sha2` |
 | `sake-bench` | 性能を数で守るゲート (`sake bench` のコマンド): 試験のゲストを偽のホストで動かし、命令・確保・翻訳・参照実行器へ落ちた理由・ホストの境界・段の回数を変更前の作業木で測った数と照らす | `kome`、`sake`、`sake-harness`、`sake-host-fake`、`sake-jit`、`sake-meter`、`sake-census`、`sake-prof`、`sake-ssa`、`sake-testkit`、`sake-wasm`、`sake-wasmi` |
-| `sake-wasm` | コンパイラ: 命令の意味定義から基本ブロックの Wasm を作る (baseline と、Guest SSA からの最適化の段。最適化の段は分岐でつながるブロックを一つの関数にまとめる)。Wasm を動かすのはホスト | `flux-rs`、`sake-arm64`、`sake-cpu`、`sake-guestmem`、`sake-isa`、`sake-meter`、`sake-ssa`、`sake-x64`、`wasm-encoder` |
+| `sake-wasm` | コンパイラ: 命令の意味定義から基本ブロックの Wasm を作る (baseline と、Guest SSA からの最適化の段。最適化の段は分岐でつながるブロックを一つの関数にまとめる)。Wasm を動かすのはホスト | `flux-rs`、`sake-arm64`、`sake-cpu`、`sake-guestmem`、`sake-isa`、`sake-meter`、`sake-ordered`、`sake-ssa`、`sake-x64`、`wasm-encoder` |
 | `sake-wasmi` | 翻訳したブロックを wasmi で動かす実行器。メモリの import は呼び出しを中断してホストのメモリで答える | `flux-rs`、`sake-cpu`、`sake-guestmem`、`sake-isa`、`sake-wasm`、`wasmi` |
-| `sake-node` | Node (V8) のホストの Rust 側: JavaScript の import の上の Host と、翻訳したブロックを V8 で動かす実行器 | `flux-rs`、`kome`、`sake`、`sake-cpu`、`sake-guestmem`、`sake-isa`、`sake-jit`、`sake-linux`、`sake-mac`、`sake-meter`、`sake-ssa`、`sake-wasm` |
+| `sake-node` | Node (V8) のホストの Rust 側: JavaScript の import の上の Host と、翻訳したブロックを V8 で動かす実行器 | `flux-rs`、`kome`、`sake`、`sake-cpu`、`sake-guestmem`、`sake-isa`、`sake-jit`、`sake-linux`、`sake-mac`、`sake-meter`、`sake-ordered`、`sake-ssa`、`sake-wasm` |
 
 <!-- 生成ここまで -->
 

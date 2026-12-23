@@ -10,7 +10,7 @@
 //!   継がない。消したディレクトリの時刻は継がない。
 //! - 中の名前を作る・消す・移すと、そのディレクトリの書いた時刻が動く。中のファイルに書いても動かない。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::Instant;
 

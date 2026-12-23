@@ -6,7 +6,7 @@
 //! - テクスチャの段の面と立体の段の参照は、テクスチャの参照そのもの。
 //! - 装置が消えると、装置を持ち主とする物が全て消える。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::Resource;
 

@@ -823,6 +823,17 @@ sake-node::node node::the_node_host_matches_windows_with_v8_compiled_blocks
 sake-node::node node::the_setend_scenario_on_node_matches_windows
 sake-node::node node::the_window_scenario_on_node_matches_windows
 sake-node::node node::two_copies_of_the_node_host_never_make_the_same_fresh_bytes
+sake-ordered map::tests::a_chunk_holds_about_a_kilobyte
+sake-ordered map::tests::a_chunk_never_holds_more_than_its_capacity
+sake-ordered map::tests::growing_keys_fill_every_chunk
+sake-ordered::model a_large_map_keeps_its_answers
+sake-ordered::model entries_match_the_standard_map
+sake-ordered::model equality_does_not_see_the_chunks
+sake-ordered::model equality_order_and_text_match_the_standard_map
+sake-ordered::model iterators_go_both_ways
+sake-ordered::model random_operations_match_the_standard_map
+sake-ordered::model random_operations_match_the_standard_set
+sake-ordered::model ranges_match_the_standard_map
 sake-process areas::tests::gaps_match_an_exhaustive_search
 sake-process areas::tests::only_the_nearest_area_above_keeps_its_gap
 sake-process areas::tests::the_table_follows_a_page_map

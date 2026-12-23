@@ -3,7 +3,7 @@
 //! 入れ物を写したヒープのブロックに名前と初期値があり、答えの文字列はその中を指す。定数バッファ・変数・型のオブジェクトは反映と同時に
 //! 全て作り、反映の最後の参照を離したときに全て消す ([`super::pieces`])。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use crate::end::End;
 use crate::guest::Va;

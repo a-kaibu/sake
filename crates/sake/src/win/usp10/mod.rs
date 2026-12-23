@@ -6,7 +6,7 @@ mod needs;
 mod proofs;
 mod script;
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use crate::win::gdi32::text::measured::MeasuredFont;
 

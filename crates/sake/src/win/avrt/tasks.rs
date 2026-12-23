@@ -4,7 +4,7 @@
 //! sake のスレッドの進め方は優先度で変わらないので、見えるのは GetThreadPriority の答えだけ。
 //! Windows 実機: guest/avrtset.golden、docs/measured/avrt.md。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use crate::end::End;
 use crate::guest::Va;

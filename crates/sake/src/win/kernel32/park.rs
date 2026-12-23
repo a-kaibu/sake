@@ -5,7 +5,8 @@
 //! 列と、スレッドごとの一つの起こす合図だけ。列に加わる (`ParkEnter`) のと眠る (`ParkWait`) のを分けるのは、条件変数が
 //! 列に加わってから錠を手放し、その後で眠るため。間に起こされれば、合図が残っていて眠らずに戻る。
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::VecDeque;
+use sake_ordered::BTreeMap;
 
 use kome::{Interruptible, ObjectId, ProcessId, SignalMode, SignalOp, SignalSpec, ThreadId, WaitMode, WaitOutcome, WaitStart};
 use sake_cpu::exec::Access;

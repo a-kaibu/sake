@@ -31,7 +31,7 @@ mod update;
 pub(in crate::win) mod validator;
 pub mod vtables;
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use super::d3d::{D3D_OK, INVALIDCALL, NOTFOUND};
 

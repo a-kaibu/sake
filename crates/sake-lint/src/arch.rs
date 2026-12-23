@@ -67,6 +67,22 @@ pub fn components(repo: &Repo, report: &mut Report) -> Vec<Component> {
     out
 }
 
+/// `name` から architecture.toml の依存をたどって届く名前 (`name` と、ワークスペースの外の crate も含む)。
+pub fn reachable<'a>(components: &'a [Component], name: &'a str) -> Vec<&'a str> {
+    let mut seen: Vec<&str> = Vec::new();
+    let mut todo = vec![name];
+    while let Some(next) = todo.pop() {
+        if seen.contains(&next) {
+            continue;
+        }
+        seen.push(next);
+        if let Some(component) = components.iter().find(|component| component.name == next) {
+            todo.extend(component.dependencies.iter().map(String::as_str));
+        }
+    }
+    seen
+}
+
 /// component の Rust のファイル (src/ 以下と build.rs)。パスは crate からの相対。
 pub fn sources<'a>(repo: &'a Repo, component: &Component) -> Vec<(String, &'a str, &'a str)> {
     let root = component.root();
