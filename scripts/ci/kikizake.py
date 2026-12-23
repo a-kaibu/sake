@@ -16,7 +16,8 @@ REV = (ROOT / "docs/kikizake.rev").read_text().strip()
 SUITES = {
     # 16/24/32 ビットと 8 ビットの間の変換は色表の環境差があり、別途照合する。
     "pixel": ("", r"pixel-\d+|dibits-(?!(?:8-(?:16|16565|24|32)|(?:16|16565|24|32)-8)$)\d+-\d+", 48),
-    "lines": ("gdiline", r".+", 673),
+    # 破線の枠と曲線、6.5 画素以上のペン、破線の太いペンは sake が拒む (Gdi32Case の DashedPenFrame・DashedPen・PenWiderThan6_5・DashedWidePen)。
+    "lines": ("gdiline", r"(?!dash-(?:(?:rect|poly|ellipse|bezier)(?:-after-line)?|line-after-rect|bezierto-cont)$|broad-(?:7|8|12)$|geodash-).+", 676),
     "region": ("gdirgn", r"(?:combine|draw|query|clip|selclip)-.+", 421),
     "stretch": ("", r"scale-[xy]", 2),
     "d3d8draw": ("d3d9 d3d9draw d3d8draw", r".+", 2257),
