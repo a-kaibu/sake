@@ -5,11 +5,18 @@ AcquireSRWLockShared@4
 AddVectoredContinueHandler@8
 AddVectoredExceptionHandler@8
 AreFileApisANSI@0
+CallbackMayRunLong@4
 CancelIo@4
 CancelIoEx@8
 CancelWaitableTimer@4
 ChangeTimerQueueTimer@16
 CloseHandle@4
+CloseThreadpool@4
+CloseThreadpoolCleanupGroup@4
+CloseThreadpoolCleanupGroupMembers@12
+CloseThreadpoolTimer@4
+CloseThreadpoolWait@4
+CloseThreadpoolWork@4
 CompareFileTime@8
 CompareStringA@24
 ConvertFiberToThread@0
@@ -34,6 +41,11 @@ CreateProcessA@40
 CreateSemaphoreA@16
 CreateSemaphoreW@16
 CreateThread@24
+CreateThreadpool@4
+CreateThreadpoolCleanupGroup@0
+CreateThreadpoolTimer@12
+CreateThreadpoolWait@12
+CreateThreadpoolWork@12
 CreateTimerQueue@0
 CreateTimerQueueTimer@28
 CreateToolhelp32Snapshot@8
@@ -47,6 +59,7 @@ DeleteTimerQueue@4
 DeleteTimerQueueEx@8
 DeleteTimerQueueTimer@12
 DisableThreadLibraryCalls@4
+DisassociateCurrentThreadFromCallback@4
 DosDateTimeToFileTime@12
 DuplicateHandle@28
 EncodePointer@4
@@ -85,6 +98,7 @@ FreeEnvironmentStringsA@4
 FreeEnvironmentStringsW@4
 FreeLibrary@4
 FreeLibraryAndExitThread@8
+FreeLibraryWhenCallbackReturns@8
 FreeResource@4
 GetACP@0
 GetCPInfo@8
@@ -219,6 +233,7 @@ IsDBCSLeadByteEx@8
 IsDebuggerPresent@0
 IsProcessorFeaturePresent@4
 IsThreadAFiber@0
+IsThreadpoolTimerSet@4
 IsValidCodePage@4
 IsValidLocale@8
 IsWow64Process@8
@@ -226,6 +241,7 @@ LCMapStringA@24
 LCMapStringEx@36
 LCMapStringW@24
 LeaveCriticalSection@4
+LeaveCriticalSectionWhenCallbackReturns@8
 LoadLibraryA@4
 LoadLibraryExA@12
 LoadLibraryExW@12
@@ -272,9 +288,11 @@ RaiseException@16
 ReadFile@20
 RegisterWaitForSingleObject@24
 ReleaseMutex@4
+ReleaseMutexWhenCallbackReturns@8
 ReleaseSRWLockExclusive@4
 ReleaseSRWLockShared@4
 ReleaseSemaphore@12
+ReleaseSemaphoreWhenCallbackReturns@12
 RemoveDirectoryA@4
 RemoveDirectoryW@4
 RemoveVectoredContinueHandler@4
@@ -291,6 +309,7 @@ SetEndOfFile@4
 SetEnvironmentVariableA@8
 SetErrorMode@4
 SetEvent@4
+SetEventWhenCallbackReturns@8
 SetFileAttributesA@8
 SetFileAttributesW@8
 SetFileCompletionNotificationModes@8
@@ -302,6 +321,12 @@ SetStdHandle@8
 SetThreadAffinityMask@8
 SetThreadIdealProcessor@8
 SetThreadPriority@8
+SetThreadpoolThreadMaximum@8
+SetThreadpoolThreadMinimum@8
+SetThreadpoolTimer@16
+SetThreadpoolTimerEx@16
+SetThreadpoolWait@12
+SetThreadpoolWaitEx@16
 SetUnhandledExceptionFilter@4
 SetWaitableTimer@24
 SizeofResource@8
@@ -309,6 +334,7 @@ Sleep@4
 SleepConditionVariableCS@12
 SleepConditionVariableSRW@16
 SleepEx@8
+SubmitThreadpoolWork@4
 SuspendThread@4
 SwitchToFiber@4
 SystemTimeToFileTime@8
@@ -319,6 +345,7 @@ TlsSetValue@8
 TryAcquireSRWLockExclusive@4
 TryAcquireSRWLockShared@4
 TryEnterCriticalSection@4
+TrySubmitThreadpoolCallback@12
 UnhandledExceptionFilter@4
 UnlockFile@20
 UnlockFileEx@20
@@ -334,6 +361,9 @@ VirtualQuery@12
 WaitForMultipleObjects@16
 WaitForSingleObject@8
 WaitForSingleObjectEx@12
+WaitForThreadpoolTimerCallbacks@8
+WaitForThreadpoolWaitCallbacks@8
+WaitForThreadpoolWorkCallbacks@8
 WakeAllConditionVariable@4
 WakeConditionVariable@4
 WideCharToMultiByte@32

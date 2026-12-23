@@ -102,6 +102,7 @@ mod last_input;
 mod once_position;
 mod printf_letters;
 mod masked_oracles;
+mod late_loads;
 mod private_oracles;
 mod lent_objects;
 mod miss_links;
@@ -142,6 +143,7 @@ mod shared_libraries;
 mod surface_caps;
 mod session;
 mod size;
+mod ship;
 mod ssa;
 mod ssa_ops;
 #[cfg(test)]

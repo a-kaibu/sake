@@ -1,0 +1,78 @@
+--- guest/filetitle.golden
++++ windows-2025/filetitle
+@@ -2208 +2208 @@
+-t2801=C:\dir\file.txt 0,file.txt!0
++t2801=C:\dir\file.txt 0,file!0
+@@ -2210 +2210 @@
+-t2803=C:\dir\file.exe 0,file.exe!0
++t2803=C:\dir\file.exe 0,file!0
+@@ -2212 +2212 @@
+-t2805=C:\dir\file.tar.gz 0,file.tar.gz!0
++t2805=C:\dir\file.tar.gz 0,file.tar!0
+@@ -2214 +2214 @@
+-t2807=file.txt 0,file.txt!0
++t2807=file.txt 0,file!0
+@@ -2217 +2217 @@
+-t2810=file%20.txt 0,file%20.txt!0
++t2810=file%20.txt 0,file%20!0
+@@ -2219 +2219 @@
+-t2812=%20file.txt 0,%20file.txt!0
++t2812=%20file.txt 0,%20file!0
+@@ -2222,2 +2222,2 @@
+-t2815=fi]le.txt 0,fi]le.txt!0
+-t2816=[a].txt 0,[a].txt!0
++t2815=fi]le.txt 0,fi]le!0
++t2816=[a].txt 0,[a]!0
+@@ -2234,2 +2234,2 @@
+-t2827=C:\Windows\notepad.exe 0,notepad.exe!0
+-t2828=C:\Windows\win.ini 0,win.ini!0
++t2827=C:\Windows\notepad.exe 0,notepad!0
++t2828=C:\Windows\win.ini 0,win!0
+@@ -2237 +2237 @@
+-t2830=con.txt 0,con.txt!0
++t2830=con.txt 0,con!0
+@@ -2266 +2266 @@
+-t2859=a/b.txt 0,a/b.txt!0
++t2859=a/b.txt 0,a/b!0
+@@ -2292,3 +2292,3 @@
+-t2885=a.jpg 0,a.jpg!0
+-t2886=a.html 0,a.html!0
+-t2887=a.zip 0,a.zip!0
++t2885=a.jpg 0,a!0
++t2886=a.html 0,a!0
++t2887=a.zip 0,a!0
+@@ -2298 +2298 @@
+-t2891=a.url.txt 0,a.url.txt!0
++t2891=a.url.txt 0,a.url!0
+@@ -2303 +2303 @@
+-t2896=desktop.ini 0,desktop.ini!0
++t2896=desktop.ini 0,desktop!0
+@@ -2306 +2306 @@
+-t2899=aaaaaaaaaaaa.txt 0,aaaaaaaaaaaa.txt!0
++t2899=aaaaaaaaaaaa.txt 0,aaaaaaaaaaaa!0
+@@ -2312,2 +2312,2 @@
+-t2905=C:\aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.txt 0,aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.txt!0
+-t2906=C:\aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.txt 0,aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.txt!0
++t2905=C:\aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.txt 0,aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa!0
++t2906=C:\aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.txt 0,aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa!0
+@@ -2325,10 +2325,10 @@
+-size5 9,=!0 0,a!0 0,bc!0
+-size6 9,=!0 0,a!0 0,bc!0
+-size7 9,=!0 0,a!0 0,bc!0
+-size8 9,=!0 0,a!0 0,bc!0
+-size9 0,file.txt!0 0,a!0 0,bc!0
+-size10 0,file.txt!0 0,a!0 0,bc!0
+-size11 0,file.txt!0 0,a!0 0,bc!0
+-size12 0,file.txt!0 0,a!0 0,bc!0
+-large 0,file.txt!0 0,file.txt!0 0,file.txt!0
+-null0 0,file.txt!0 9,=!0
++size5 0,file!0 0,a!0 0,bc!0
++size6 0,file!0 0,a!0 0,bc!0
++size7 0,file!0 0,a!0 0,bc!0
++size8 0,file!0 0,a!0 0,bc!0
++size9 0,file!0 0,a!0 0,bc!0
++size10 0,file!0 0,a!0 0,bc!0
++size11 0,file!0 0,a!0 0,bc!0
++size12 0,file!0 0,a!0 0,bc!0
++large 0,file!0 0,file!0 0,file!0
++null0 0,file!0 9,=!0

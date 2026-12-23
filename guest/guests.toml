@@ -13,6 +13,7 @@
 # - codepage: sake (実ホスト) を動かす ANSI コードページ (既定は CI の Windows の 1252。cargo test が golden と比べる実行と同じ)。
 # - file: 実機と sake で動かすときの実行ファイルの名前 (既定 <name>.exe)。
 # - safeseh: false なら /SAFESEH:NO で link する (SEH のハンドラを積むゲスト。sake-lint の guest-seh)。
+# - machine: 実行ファイルの CPU。"x86" (既定) か "x64" (PE32+)。
 # - language: 源の言語。"c" (既定)、"c++" (例外は throw だけが起こすと見る。cl.exe の /EHsc)、"c++-asynchronous" (CPU の例外なども
 #   catch (...) で受ける。/EHa)。
 # - gui: true なら GUI のサブシステムで link する (コンソールの窓を作らない。起こし直した子のコンソールの窓が前面を取ると、
@@ -3461,6 +3462,37 @@ about = "Direct3D 9 の状態の最初の値と設定の答え、場面の規則
 golden = true
 
 [[guest]]
+name = "d3d9param"
+about = "Direct3D 9 の装置が覚える値 (材質・灯り・切る面・切り抜く矩形・色の表・行列の積・シェーダーの定数) の始めの値と設定の答えのゲスト (`guest/d3d9param.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d9own"
+about = "Direct3D 9 の資源に共通の方法・頂点の宣言・インデックスのバッファのゲスト (`guest/d3d9own.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d9block"
+about = "Direct3D 9 の状態のブロックが覚える値のゲスト (`guest/d3d9block.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d9copy"
+about = "Direct3D 9 の UpdateSurface・ColorFill とインデックスを使う描画のゲスト (`guest/d3d9copy.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d9bind"
+about = "Direct3D 9 のシェーダーを据えることと読み戻しの答えと、参照の数のゲスト (`guest/d3d9bind.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "d3d9stretch"
+about = "Direct3D 9 の StretchRect の大きさと形式を変える写しのゲスト (`guest/d3d9stretch.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d9tex"
 about = "Direct3D 9 の面の DC (GetDC・ReleaseDC) とテクスチャの更新 (AddDirtyRect・UpdateTexture)のゲスト (`guest/d3d9tex.c`、体験版 47d8)。"
 golden = true
@@ -4408,6 +4440,53 @@ about = "MAX_PATH と 255 字の部分の前後の長さの無い名前を、Get
 golden = true
 
 [[guest]]
+name = "filetitle"
+about = "comdlg32 の GetFileTitleA を、短い道筋の全てと手で選んだ道筋・大きさ・字に通す格子のゲスト (`guest/filetitle.c`、中身は `guest/filetitle.h`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "filetitlew"
+about = "comdlg32 の GetFileTitleW を、短い道筋の全てと手で選んだ道筋・大きさ・全ての UTF-16 の単位に通す格子のゲスト (`guest/filetitlew.c`、中身は `guest/filetitle.h`)。一度の実行が重いので振る舞いの性質試験は作らず、同じ本体の filetitle が確かめる。"
+golden = true
+behaviors = false
+
+[[guest]]
+name = "titlefirst"
+about = "プロセスで初めの GetFileTitleW が NULL か空の道筋のときの最後のエラーを問うゲスト (`guest/titlefirst.c`)。"
+golden = true
+
+[[guest]]
+name = "proppage"
+about = "comctl32 の CreatePropertySheetPageA と DestroyPropertySheetPage に、全ての大きさ・旗の一つずつと二つずつ・文字列の欄の形・呼び返しの書き換えを通すゲスト (`guest/proppage.c`、中身は `guest/proppage.h`)。"
+golden = true
+
+[[guest]]
+name = "proppagew"
+about = "comctl32 の CreatePropertySheetPageW と DestroyPropertySheetPage に、proppage と同じ問いを通すゲスト (`guest/proppagew.c`、中身は `guest/proppage.h`)。"
+golden = true
+
+[[guest]]
+name = "proppagen"
+about = "終わりに A も W も付かない CreatePropertySheetPage が、A と同じ働きの別の関数かを問うゲスト (`guest/proppagen.c`)。"
+golden = true
+
+[[guest]]
+name = "memstream"
+about = "shlwapi の SHCreateMemStream と、その流れの IStream の全ての関数を問うゲスト (`guest/memstream.c`)。"
+golden = true
+
+[[guest]]
+name = "loadcdlg"
+about = "comdlg32.dll を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadcdlg.c`)。"
+golden = true
+
+[[guest]]
+name = "delaymods"
+about = "遅れて DLL を読み込む関数 (SHCreateMemStream・PathRemoveFileSpecA・GetFileTitleW・CreatePropertySheetPageA) を初めて呼んだ後の、最後のエラーと読み込まれている DLL のゲスト (`guest/delaymods.c`)。"
+golden = true
+
+[[guest]]
 name = "dinputwheel"
 about = "DINPUT.dll のマウスに軸を一つだけ読む自作の形式を据え、持ち主のあるウィンドウの前面で回転・動きを読むゲスト (`guest/dinputwheel.c`、体験版 9ecf)。"
 golden = true
@@ -4524,6 +4603,11 @@ about = "Direct3D 11 の文脈の、定数・標本・頂点・番号・流し�
 golden = true
 
 [[guest]]
+name = "d3d11tags"
+about = "Direct3D 11 の物に付ける札 (ゲストのオブジェクト・優先度・段の下限・例外の旗・印) のゲスト (`guest/d3d11tags.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11use"
 about = "Direct3D 11 の文脈で資源を写し、塗り、結び付けるゲスト (`guest/d3d11use.c`、体験版 35b2 の Unity)。"
 golden = true
@@ -4531,6 +4615,11 @@ golden = true
 [[guest]]
 name = "d3d11views"
 about = "Direct3D 11 の書く口、計算の段の順番の無い見え方と、描く先と並べる見え方のゲスト (`guest/d3d11views.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11stages"
+about = "Direct3D 11 の形・外殻・領域・計算の段のシェーダのゲスト (`guest/d3d11stages.c`)。"
 golden = true
 
 [[guest]]
@@ -5479,6 +5568,24 @@ about = "スレッドの置き場の縦断シナリオのゲスト (`guest/pool.
 golden = true
 
 [[guest]]
+name = "tpwork"
+about = "新しい形のスレッドの置き場の仕事と自分の置き場の縦断シナリオのゲスト (`guest/tpwork.c`): 環境の版、重なり、待つ・取り消す・閉じる、スレッドの数、優先の順。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "tpgroup"
+about = "新しい形のスレッドの置き場の、まとめて片付ける組・一度きりの仕事・動いている関数の中から使う関数の縦断シナリオのゲスト (`guest/tpgroup.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "tptimer"
+about = "新しい形のスレッドの置き場のタイマーと待ちの縦断シナリオのゲスト (`guest/tptimer.c`): 期限の書き方、間隔、置き直し、取り消し、閉じること、組での片付け。"
+golden = true
+safeseh = false
+
+[[guest]]
 name = "acmleft"
 about = "音の形式の勧め (`acmFormatSuggest`) が、駆動部・元の形式・求めの組ごとに答えるものと、断るまでに書く欄を測るゲスト (`guest/acmleft.c`)。"
 golden = true
@@ -6195,6 +6302,77 @@ golden = true
 name = "pipedup"
 about = "パイプの端と NUL を写したときの数え方と、それらの情報・時刻・CancelIo のゲスト (`guest/pipedup.c`)。"
 golden = true
+
+[[guest]]
+name = "x64call"
+about = "x64 (PE32+) から Win32 の関数を呼ぶ縦断シナリオのゲスト (`guest/x64call.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64stop"
+about = "x64 から、32 ビットの関数へ写せない使い方と例外を一つだけ行うゲスト (`guest/x64stop.c`)。"
+machine = "x64"
+
+[[guest]]
+name = "textwide"
+about = "文字の幅と ABC の幅を、A と W の文字の範囲とグリフの番号で、メモリのフォントと MS ゴシックの三つの面から読むゲスト (`guest/textwide.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "textspan"
+about = "UTF-16 の文字列の幅と高さと、最大の幅に収まる字の数を、メモリのフォントと MS ゴシックの三つの面から読むゲスト (`guest/textspan.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "texttable"
+about = "フォントのファイルの表・字の範囲・グリフの番号・文字集合・名前を、メモリのフォントと MS ゴシックの三つの面から読むゲスト (`guest/texttable.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "textoutw"
+about = "UTF-16 の文字列の描画 ExtTextOutW と TextOutW の答えと画素と現在の位置を、メモリのフォントと DC でないハンドルで読むゲスト (`guest/textoutw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "textoutg"
+about = "UTF-16 の文字列の描画 ExtTextOutW と TextOutW の答えと画素と現在の位置を、MS ゴシックの面で読むゲスト (`guest/textoutg.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "textoutp"
+about = "UTF-16 の文字列の描画 ExtTextOutW と TextOutW の答えと画素と現在の位置を、文字ごとに幅の違う MS P ゴシックと太字の MS UI Gothic の面で読むゲスト (`guest/textoutp.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "textpace"
+about = "文字ごとの進みの列と縦の進みと文字の間隔の組で描く画素と現在の位置を、メモリのフォントと MS ゴシックの面に ExtTextOutW と ExtTextOutA で描いて読むゲスト (`guest/textpace.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "textpaceb"
+about = "文字ごとの進みの列と縦の進みと文字の間隔の組で描く画素と現在の位置を、太字の MS UI Gothic の面に ExtTextOutW と ExtTextOutA で描いて読むゲスト (`guest/textpaceb.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "fontfamw"
+about = "書体の家族の列挙の W の二つの関数 EnumFontFamiliesW と EnumFontsW のゲスト (`guest/fontfamw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "fontexw"
+about = "ENUMLOGFONTEXDVW から論理フォントを作る CreateFontIndirectExW のゲスト (`guest/fontexw.c`)。"
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "dsformat"

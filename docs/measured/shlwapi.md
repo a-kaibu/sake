@@ -45,7 +45,7 @@
 
 格子: 6 字 (`a` `\` `/` `:` `.` と A の 0x83 / W の U+30BD) を長さ 0 から 4 まで並べた全ての文字列 1555 個と手で選んだ文字列を、'x' で埋めた 300 単位のバッファに写して各関数に通し、返り値と書き換えたバッファを全て書く。W の出力は CI と 808 でバイトまで同じ。A は 1252 (pathgrid.golden) と 932 (pathgrid.ja-golden、808 の出力の SHA256 で全体を確かめた) で、932 の行は 2 バイトの字の 2 バイト目の 0x5C を区切りとしないところだけ違う。規則の本体は crates/sake/src/win/shlwapi/path/rules.rs (rules/tests.rs が三つの格子と全ての行で照らす)。
 
-- 最後のエラー: W は変えない。A はプロセスで初めて文字列の字を歩いたときに一度だけ ERROR_SXS_KEY_NOT_FOUND (0x36B7) にする (guest/pathwarm.c: 27 個の関数と 25 個の文字列の組ごとに新しいプロセスで一度呼ぶ、808)。空の文字列では歩かない。PathIsRoot・PathSkipRoot・PathIsUNCServer・PathIsUNCServerShare は `\\名前` のときだけ、PathStripToRoot は根があるときだけ、PathFindNextComponent は初めが `\` でないとき、PathIsFileSpec は初めが `\` でも `:` でもないとき、PathQuoteSpaces は初めが空白でないときに歩く。PathIsRelative・PathIsUNC・PathGetDriveNumber・PathUnquoteSpaces は歩かない。 CI の英語版 Windows Server 2025 (1252) は PathRemoveFileSpecA・PathCanonicalizeA が長い文字列で、PathFindNextComponentA・PathQuoteSpacesA と `\\名前` の四つがいつも変えないなど、変える組が少ない (scripts/ci/windows-2025/pathwarm.diff)。
+- 最後のエラー: W は変えない。A はプロセスで初めて文字列の字を歩くときに user32 を読み込み、user32 がまだ無ければその初期化が ERROR_SXS_KEY_NOT_FOUND (0x36B7) にする。user32 が先に読み込まれていれば変えない (guest/delaymods.golden) (guest/pathwarm.c: 27 個の関数と 25 個の文字列の組ごとに新しいプロセスで一度呼ぶ、808)。空の文字列では歩かない。PathIsRoot・PathSkipRoot・PathIsUNCServer・PathIsUNCServerShare は `\\名前` のときだけ、PathStripToRoot は根があるときだけ、PathFindNextComponent は初めが `\` でないとき、PathIsFileSpec は初めが `\` でも `:` でもないとき、PathQuoteSpaces は初めが空白でないときに歩く。PathIsRelative・PathIsUNC・PathGetDriveNumber・PathUnquoteSpaces は歩かない。 CI の英語版 Windows Server 2025 (1252) は PathRemoveFileSpecA・PathCanonicalizeA が長い文字列で、PathFindNextComponentA・PathQuoteSpacesA と `\\名前` の四つがいつも変えないなど、変える組が少ない (scripts/ci/windows-2025/pathwarm.diff)。
 - A は `\\?\` の接頭辞を知らない (PathIsUNC・PathIsRoot・PathStripToRoot・PathSkipRoot・PathIsUNCServer・PathIsUNCServerShare は `\\?` で始まる文字列を UNC でも根でもないとする)。W は `\\?\X:`・`\\?\UNC\`・`\\?\Volume{GUID}` (名前の ASCII の大小と GUID の 16 進の字の大小はどの組でも根。GUID は 8-4-4-4-12 で `}` で閉じ、続く `\` までが根。`\\.\Volume{..}` は UNC) を根とする。
 - ドライブの文字: PathIsRelative と PathGetDriveNumber は ASCII の英字だけ。W の根の関数 (PathRemoveFileSpec・PathStripToRoot・PathSkipRoot・PathIsRoot) は U+00C0 から U+00FF も (× と ÷ の他)。ª µ º Ā ı ſ α А Ⅰ K Ⓐ ア 一 Ａ ａ は根でない。
 - PathFindFileName: 区切りは `\` `/` と、区切りで分けた部分に一つだけある `:`。次の字が区切りでも終わりでもない最後の区切りの次。
@@ -66,6 +66,14 @@
 - PathAppend は、右が UNC (W は `\\?\` で始まる名前も) でなければ初めの `\` を全て外してから PathCombine と同じにつなぐ。
 - PathIsDirectory と PathFileExists は GetFileAttributes と同じ見方をし、無い名前の最後のエラーも同じ。PathIsDirectory の真は 0x10。
 - 長い名前 (GetFileAttributes の A と W、PathFileExistsA): 現在のディレクトリとつないだ長さが 259 を越えれば ERROR_PATH_NOT_FOUND (`.` と `..` は畳む前の長さで数える)。収まっていて、一つの部分が 255 字を越えれば ERROR_INVALID_NAME (123)。
+
+## メモリの上の流れ (guest/memstream.c、808 の日本語版 Windows 11、2026-12-22)
+
+- SHCreateMemStream は元が NULL なら大きさによらず空の流れを作る。初めの呼び出しは shcore と combase を読み込み、combase がまだ無ければその初期化が最後のエラーを ERROR_FILE_NOT_FOUND にする (guest/delaymods.golden)。IStream の関数は変えない。
+- 位置と長さは 32 ビット。Seek・SetSize の上の 32 ビットは見ないが、CopyTo の数は 64 ビットで、上が 0 でなければ残りを全て写す。Seek の移動は符号付きで、答えは 0 から 0x7FFFFFFF まで。
+- 読む数が 0 なら終わりでも S_OK。CopyTo は残りが無くても S_OK で、長さを越えた位置からは中身の後ろにある別のデータを写す (sake は止める)。長さを越えた所に 0 バイト書いても伸びない。
+- 縮めてから伸ばした所は 0 に戻る。Clone は中身を分け合い、位置と参照の数は別。
+- QueryInterface は IMarshal と IAgileObject にも S_OK を返すが、ポインタが違い、その Release は 1 を返した。sake はこの二つで止める。
 
 ## 小さい関数 (guest/shlmisc.c、CI の英語版 Windows Server と 808 の日本語版 Windows 11、2026-12-22)
 
