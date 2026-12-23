@@ -68,6 +68,22 @@ class Times(unittest.TestCase):
                 made = subprocess.run([wrapper, "bash", "-c", 'echo "${@:3} ${RUSTC_BOOTSTRAP:-}"', "rustc", "--crate-name", crate, *given], check=True, capture_output=True, text=True)
                 self.assertEqual(made.stdout, f"{wanted}\n")
 
+    def test_the_library_is_linted_once(self):
+        wrapper = build_cache.settings(Path(build_cache.__file__).parents[2], posix=True)["RUSTC_WRAPPER"]
+        tools = {name: self.root / name for name in ("clippy-driver", "rustc")}
+        for name, tool in tools.items():
+            tool.write_text(f'#!/usr/bin/env bash\necho "{name} $*"\n', encoding="utf-8")
+            tool.chmod(0o755)
+        library = ("--crate-name", "sake", "crates/sake/src/lib.rs", "--edition=2024")
+        # ライブラリの形は、clippy の代わりに、続けて渡される rustc で検査する。
+        for given, wanted in ((library, f"rustc {' '.join(library)} -Zthreads=4 -D warnings"),
+                              ((*library, "--test", "-C"), f"clippy-driver {tools['rustc']} {' '.join(library)} --test -C -Zthreads=4"),
+                              (("--crate-name", "sake", "crates/sake-cli/src/main.rs"), f"clippy-driver {tools['rustc']} --crate-name sake crates/sake-cli/src/main.rs -Zthreads=4"),
+                              (("--crate-name", "sake_cpu", "x.rs"), f"clippy-driver {tools['rustc']} --crate-name sake_cpu x.rs")):
+            with self.subTest(given):
+                made = subprocess.run([wrapper, tools["clippy-driver"], tools["rustc"], *given], check=True, capture_output=True, text=True)
+                self.assertEqual(made.stdout, f"{wanted}\n")
+
     def test_unchanged_sources_keep_every_time(self):
         build_cache.fresh(self.root, 100)
         self.assertEqual(build_cache.fresh(self.root, 200), [])

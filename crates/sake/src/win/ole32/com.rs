@@ -114,6 +114,7 @@ pub static INTERFACES: &[&Interface] = &[
     &crate::win::d3d11::vtables::IUNKNOWN,
     &crate::win::d3d11::vtables::ID3D11DEVICE3,
     &crate::win::d3d11::vtables::ID3D11BUFFER,
+    &crate::win::d3d11::vtables::ID3D11TEXTURE1D,
     &crate::win::d3d11::vtables::ID3D11TEXTURE2D,
     &crate::win::d3d11::vtables::ID3D11TEXTURE3D,
     &crate::win::d3d11::vtables::ID3D11SHADERRESOURCEVIEW,
