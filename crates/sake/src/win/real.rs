@@ -192,6 +192,14 @@ impl Real {
         self.0 & !SIGN == 0
     }
 
+    /// `by` を掛けて `more` を足した数。積は丸めない (FMA)。
+    ///
+    /// # 契約
+    /// - 後: 正確な積と和を、最も近い数へ一度だけ丸めた数 @test(products_and_sums_are_rounded_once)
+    pub(in crate::win) fn times_plus(self, by: Real, more: Real) -> Real {
+        Real::of(libm::fmaf(f32::from_bits(self.0), f32::from_bits(by.0), f32::from_bits(more.0)))
+    }
+
     /// 平方根 (SQRTSS)。
     ///
     /// # 契約

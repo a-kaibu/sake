@@ -41,7 +41,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             Exit::Fault(_) => Stop::Fault(fault.ok_or(End::Broken(Broken::State("メモリの失敗の理由が無い")))?),
             Exit::Gate(_) | Exit::Trap(_) | Exit::Syscall | Exit::Unsupported(_) | Exit::TimeStamp => Stop::Trap,
         };
-        match self.hand_in(permit, stop, ran.steps)? {
+        match self.hand_in(win, permit, stop, ran.steps)? {
             ThreadFate::Ready | ThreadFate::Exited(_) => {}
             ThreadFate::Servicing => win.stopped64(&mut self.env(), thread, ran.exit, fault)?,
         }

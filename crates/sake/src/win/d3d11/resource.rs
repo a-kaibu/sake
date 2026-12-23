@@ -1,4 +1,4 @@
-//! 資源 (ID3D11Buffer・ID3D11Texture2D・ID3D11Texture3D) の状態と、説明を尋ねる方法。
+//! 資源 (ID3D11Buffer・ID3D11Texture1D・ID3D11Texture2D・ID3D11Texture3D) の状態と、説明を尋ねる方法。
 
 use super::Kind as Child;
 use super::store::{Level, Memory};
@@ -70,6 +70,8 @@ pub(in crate::win) const NORMAL: u32 = 0x7800_0000;
 pub(in crate::win) enum Shape {
     /// ID3D11Buffer。
     Buffer,
+    /// ID3D11Texture1D。
+    Line,
     /// ID3D11Texture2D。
     Plane,
     /// ID3D11Texture3D。
@@ -232,7 +234,7 @@ impl Dxgi {
 ///
 /// # 契約
 /// - 拒む: 資源でないか、書けない出力先なら `End`
-/// - 後: バッファは 1、2D は 3、3D は 4 を書く @test(sake::guests d3d11make::the_default_host_matches_windows)
+/// - 後: バッファは 1、1D は 2、2D は 3、3D は 4 を書く @test(sake::guests d3d11make::the_default_host_matches_windows) @test(sake::guests d3d11lines::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -242,6 +244,7 @@ pub(super) fn resource_type(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)
     const API: &str = "ID3D11Resource::GetType";
     let kind = match ctx.dll().resource(API, this)?.1.shape {
         Shape::Buffer => 1u32,
+        Shape::Line => 2,
         Shape::Plane => 3,
         Shape::Volume => 4,
     };
@@ -249,7 +252,7 @@ pub(super) fn resource_type(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)
     Ok(Reply::Return(S_OK))
 }
 
-/// 資源の GetDesc (ID3D11Buffer・ID3D11Texture2D・ID3D11Texture3D)。
+/// 資源の GetDesc (ID3D11Buffer・ID3D11Texture1D・ID3D11Texture2D・ID3D11Texture3D)。
 ///
 /// # 契約
 /// - 拒む: 資源でないか、書けない出力先なら `End`

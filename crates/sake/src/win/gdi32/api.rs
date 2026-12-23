@@ -420,6 +420,7 @@ fn select_object(ctx: &mut Ctx<'_, '_, Gdi>, (dc, object): (u32, u32)) -> Result
         return ctx.fail(WinError::INVALID_FUNCTION, 0);
     }
     let field: fn(&mut DcState) -> &mut Hgdi = match ctx.dll().get(object) {
+        Some(Object::Bitmap(Bitmap::Artwork(_), _)) => return Err(unsupported(API, Gdi32Case::ArtworkPixels)),
         Some(Object::Bitmap(_, owner)) => {
             if owner.is_some_and(|owner| owner != dc) {
                 return Ok(Reply::Return(0));
@@ -578,7 +579,7 @@ fn get_dib_color_table(ctx: &mut Ctx<'_, '_, Gdi>, (dc, start, count, colors): (
     let current = dc_ref_of(ctx.dll(), API, dc)?;
     let selected = current.bitmap().and_then(|bitmap| ctx.dll().bitmap(bitmap));
     let tableless = match selected {
-        Some(Bitmap::Device(_)) => true,
+        Some(Bitmap::Device(_) | Bitmap::Artwork(_)) => true,
         Some(Bitmap::Dib(dib)) => matches!(dib.layout.depth(), Depth::Rgb555 | Depth::Rgb565 | Depth::Rgb24 | Depth::Rgb32),
         Some(Bitmap::Default) | None => false,
     };
@@ -598,7 +599,7 @@ fn get_dib_color_table(ctx: &mut Ctx<'_, '_, Gdi>, (dc, start, count, colors): (
     let (bitmap, first, end) = table_range(ctx, API, dc, start, count)?;
     let palette = match ctx.dll().bitmap(bitmap) {
         Some(Bitmap::Dib(dib)) => dib.palette.get(first..end).ok_or(state("色表の範囲"))?.to_vec(),
-        Some(Bitmap::Default | Bitmap::Device(_)) | None => return Err(state("色表が無い")),
+        Some(Bitmap::Default | Bitmap::Device(_) | Bitmap::Artwork(_)) | None => return Err(state("色表が無い")),
     };
     let bytes: Vec<u8> = palette.iter().flat_map(|quad| quad.bytes()).collect();
     abi::write_bytes(ctx.core().process, ctx.env(), Va::new(colors), &bytes).or_unsupported(API, Gdi32Case::UnwritableOut)?;

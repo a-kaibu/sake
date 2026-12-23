@@ -57,7 +57,7 @@ const NUMBERS: [(u32, u32); 4] = [(0x0001, 16), (0x000B, 10), (0x1004, 10), (0x1
 ///
 /// 篩型で絞らない: 整数を受け取らず、返す語はどの値でも (欄を返すだけ)
 #[flux_rs::spec(fn(&Ctx<Kernel32>) -> u32)]
-const fn default_locale(ctx: &Ctx<'_, '_, Kernel32>) -> u32 {
+pub(super) const fn default_locale(ctx: &Ctx<'_, '_, Kernel32>) -> u32 {
     locale_of(ctx.core().code_page)
 }
 
