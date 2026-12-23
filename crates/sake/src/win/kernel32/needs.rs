@@ -36,7 +36,7 @@ pub(super) fn release_exit(ctx: &mut Ctx<'_, '_, Kernel32>, last: Option<ObjectI
 /// - 後: [`crate::win::Windows::word`] の幅 @test(sake::guests x64locks::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-pub(super) fn word(ctx: &Ctx<'_, '_, Kernel32>) -> Word {
+pub(super) const fn word(ctx: &Ctx<'_, '_, Kernel32>) -> Word {
     ctx.view().word()
 }
 

@@ -81,7 +81,7 @@ pub(crate) fn shifted_in_c(repo: &mut Repo) {
 
 /// 自己試験: 互換層の最後のエラーの位置を動かす。
 pub(crate) fn moved_in_rust(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/mod.rs", |text| text.replacen("const TEB_LAST_ERROR: u32 = 0x34;", "const TEB_LAST_ERROR: u32 = 0x38;", 1));
+    repo.edit("crates/sake/src/win/teb.rs", |text| text.replacen("const TEB_LAST_ERROR: u32 = 0x34;", "const TEB_LAST_ERROR: u32 = 0x38;", 1));
 }
 
 /// 自己試験: C だけに欄の位置を足す。

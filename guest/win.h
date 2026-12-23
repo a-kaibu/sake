@@ -14,6 +14,10 @@ typedef __SIZE_TYPE__ SIZE_T;
 
 #define WINAPI __stdcall
 #define IMPORT __declspec(dllimport)
+/* 証明 (guest/crt/proofs/) の CBMC は Windows の印を読まない。関数の意味は変わらない。 */
+#ifdef SAKE_PROOF
+#define __declspec(mark)
+#endif
 
 #define NULL ((void *)0)
 #define TRUE 1
