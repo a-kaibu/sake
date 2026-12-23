@@ -21466,7 +21466,7 @@ verified = ["muldiv.golden: muldiv.0x00000001.0x00000001:, muldiv.0x80000000.0x0
 [[api]]
 module = "kernel32"
 name = "MultiByteToWideChar"
-contract = "コードページ 932 と 65001 (UTF-8) を変換する。65001 (guest/utf8conv.golden): 先頭のバイトが C2..F4 でなければそのバイトだけが U+FFFD、2 バイト目が続きのバイトでないか無ければ先頭のバイトだけが U+FFFD、2 バイト目が先頭のバイトとの組で許されない (E0 の 80..9F・ED の A0..BF・F0 の 80..8F・F4 の 90..BF) ならその 2 バイトが一つの U+FFFD、3・4 バイト目が続きのバイトでないか無ければそこまでが一つの U+FFFD。受ける旗は 0x1・0x2・0x4・0x8 の組で、MB_ERR_INVALID_CHARS (0x8) の他は何も変えない。他の旗は 0 と ERROR_INVALID_FLAGS。MB_ERR_INVALID_CHARS で変換できない列があれば 0 と ERROR_NO_UNICODE_TRANSLATION。足りない入れ物は入る単位まで (代用の組の前半だけでも) 書いて 0 と ERROR_INSUFFICIENT_BUFFER。932: 表 (1 バイト、先頭のバイト 81..9F・E0..FC と続きのバイトの全ての組) と変換できない列の扱いは Windows 実機の出力 guest/cp932.golden から作る: フラグ無しでは変換できない 1 バイト A0・FD・FE・FF は U+F8F0..U+F8F3、変換できない組は U+30FB (続きのバイトが 00 なら先頭のバイトだけを U+30FB にして 00 から読み直す)、先頭のバイトだけで終わる列は U+30FB。MB_ERR_INVALID_CHARS では変換できない列で 0 と ERROR_NO_UNICODE_TRANSLATION (それまでの文字は書いてある)。MB_PRECOMPOSED・MB_USEGLYPHCHARS は 932 の列を変えず、MB_COMPOSITE は実機の表の通りに濁点・半濁点などを分ける (列の最後の文字が入れ物の境目にかかれば入る方だけを書いて成功)。長さ -1 は終わりの 0 まで (0 を含めて数える)。出力の長さ 0 は要る数を返す。足りない入れ物は書ける分を書いて 0 と ERROR_INSUFFICIENT_BUFFER (入れ物が埋まって列が残れば、次の文字が変換できなくても先に足りない)。実機に無いと測ったコードページ・NULL の列・長さ 0・負の出力の長さ・NULL の出力先は 0 と ERROR_INVALID_PARAMETER で、フラグより先に調べる。実機で測った誤ったフラグ (0x10・0x20・0x40・0x80・0x100・0x80000000) は 0 と ERROR_INVALID_FLAGS。成功では最後のエラーを変えない。"
+contract = "コードページ 932・1252・65001 (UTF-8) を変換する。1252 (guest/western.golden): 一バイトを一文字にし、表に文字の無い 81・8D・8F・90・9D は同じ値の単位 (MB_ERR_INVALID_CHARS でも)。MB_COMPOSITE は記号の付いた 60 個の文字を基底の文字と記号に分け、入れ物の境目では入る方だけを書いて、列が残っていれば ERROR_INSUFFICIENT_BUFFER。65001 (guest/utf8conv.golden): 先頭のバイトが C2..F4 でなければそのバイトだけが U+FFFD、2 バイト目が続きのバイトでないか無ければ先頭のバイトだけが U+FFFD、2 バイト目が先頭のバイトとの組で許されない (E0 の 80..9F・ED の A0..BF・F0 の 80..8F・F4 の 90..BF) ならその 2 バイトが一つの U+FFFD、3・4 バイト目が続きのバイトでないか無ければそこまでが一つの U+FFFD。受ける旗は 0x1・0x2・0x4・0x8 の組で、MB_ERR_INVALID_CHARS (0x8) の他は何も変えない。他の旗は 0 と ERROR_INVALID_FLAGS。MB_ERR_INVALID_CHARS で変換できない列があれば 0 と ERROR_NO_UNICODE_TRANSLATION。足りない入れ物は入る単位まで (代用の組の前半だけでも) 書いて 0 と ERROR_INSUFFICIENT_BUFFER。932: 表 (1 バイト、先頭のバイト 81..9F・E0..FC と続きのバイトの全ての組) と変換できない列の扱いは Windows 実機の出力 guest/cp932.golden から作る: フラグ無しでは変換できない 1 バイト A0・FD・FE・FF は U+F8F0..U+F8F3、変換できない組は U+30FB (続きのバイトが 00 なら先頭のバイトだけを U+30FB にして 00 から読み直す)、先頭のバイトだけで終わる列は U+30FB。MB_ERR_INVALID_CHARS では変換できない列で 0 と ERROR_NO_UNICODE_TRANSLATION (それまでの文字は書いてある)。MB_PRECOMPOSED・MB_USEGLYPHCHARS は 932 の列を変えず、MB_COMPOSITE は実機の表の通りに濁点・半濁点などを分ける (列の最後の文字が入れ物の境目にかかれば入る方だけを書いて成功)。長さ -1 は終わりの 0 まで (0 を含めて数える)。出力の長さ 0 は要る数を返す。足りない入れ物は書ける分を書いて 0 と ERROR_INSUFFICIENT_BUFFER (入れ物が埋まって列が残れば、次の文字が変換できなくても先に足りない)。実機に無いと測ったコードページ・NULL の列・長さ 0・負の出力の長さ・NULL の出力先は 0 と ERROR_INVALID_PARAMETER で、フラグより先に調べる。実機で測った誤ったフラグ (0x10・0x20・0x40・0x80・0x100・0x80000000) は 0 と ERROR_INVALID_FLAGS。成功では最後のエラーを変えない。"
 unsupported = [
     "Kernel32Case::OemOrMacCodePage",
     "Kernel32Case::UnmeasuredCodePage",
@@ -21478,7 +21478,7 @@ unsupported = [
     "Kernel32Case::CompositeAcrossBuffer",
     "Kernel32Case::ConversionOver4GiB",
 ]
-verified = ["cp932.golden: single.00, single.80, single.a0, single.f0, single.loose, dbcs.81, loose.81, alone.81, dbcs.fc, loose.fc, alone.fc, flag.mb.02.82aa, seq.810041, seq.81fd41, seq.a081, api.mb.size, api.mb.whole, api.mb.short, api.mb.counted, api.mb.split_pair, api.mb.split_pair_strict, api.mb.zero_length, api.mb.null_text, api.mb.negative_out, api.mb.bad_flags, api.mb.bad_code_page, api.mb.null_out, api.mb.flags_and_page, api.mb.flags_and_zero, api.mb.null_and_flags, api.mb.strict_partial, api.mb.strict_and_short, api.mb.full_then_invalid, api.mb.composite_split, api.mb.composite_size, api.mb.strict_size, api.mb.loose_size, api.mb.flags.00000004", "utf8conv.golden: m.four.out, m.over_e0.out, m.over_f0.out, m.surrogate.out, m.f5.out, m.cut3.out, m.cut4_mid3.out, m.cut4_mid2.out, m.lead_lead.out, m.max.out, m.over_c0.strict, mflag.0x00000010, mflag2.0x00000002, mflag2.0x00000009, mshort.3, mshort.4"]
+verified = ["western.golden: every, text, text.size, text.hole, text.short, text.torn, text.null", "cp932.golden: single.00, single.80, single.a0, single.f0, single.loose, dbcs.81, loose.81, alone.81, dbcs.fc, loose.fc, alone.fc, flag.mb.02.82aa, seq.810041, seq.81fd41, seq.a081, api.mb.size, api.mb.whole, api.mb.short, api.mb.counted, api.mb.split_pair, api.mb.split_pair_strict, api.mb.zero_length, api.mb.null_text, api.mb.negative_out, api.mb.bad_flags, api.mb.bad_code_page, api.mb.null_out, api.mb.flags_and_page, api.mb.flags_and_zero, api.mb.null_and_flags, api.mb.strict_partial, api.mb.strict_and_short, api.mb.full_then_invalid, api.mb.composite_split, api.mb.composite_size, api.mb.strict_size, api.mb.loose_size, api.mb.flags.00000004", "utf8conv.golden: m.four.out, m.over_e0.out, m.over_f0.out, m.surrogate.out, m.f5.out, m.cut3.out, m.cut4_mid3.out, m.cut4_mid2.out, m.lead_lead.out, m.max.out, m.over_c0.strict, mflag.0x00000010, mflag2.0x00000002, mflag2.0x00000009, mshort.3, mshort.4"]
 
 [[api]]
 module = "kernel32"
@@ -22162,7 +22162,7 @@ verified = ["waittimer.golden: ex_alertable_10, ex_alertable_half, auto_ex_plain
 [[api]]
 module = "kernel32"
 name = "WideCharToMultiByte"
-contract = "コードページ 932 と 65001 (UTF-8) を変換する。65001 (guest/utf8conv.golden): 組になった代用は 4 バイト、組にならない代用の単位は一つずつ EF BF BD。受ける旗は 0x10・0x20・0x40・0x80・0x200・0x400 の組で、WC_ERR_INVALID_CHARS (0x80) の他は何も変えない。他の旗は 0 と ERROR_INVALID_FLAGS。lpDefaultChar は読まず、lpUsedDefaultChar には列に組にならない代用があったかを書く。WC_ERR_INVALID_CHARS で組にならない代用があれば 0 と ERROR_NO_UNICODE_TRANSLATION。足りない入れ物は入る文字まで書いて 0 と ERROR_INSUFFICIENT_BUFFER。932: UTF-16 を一単位ずつ (サロゲートの組も一つずつ) 実機の表で変換し、表に無い文字は既定の文字 (lpDefaultChar の最初のバイト、NULL なら '?') にする。フラグ無しと WC_DEFAULTCHAR は似た文字に置き換え (例 U+00E9 → 'e')、WC_NO_BEST_FIT_CHARS は置き換えない。lpUsedDefaultChar には、書いた (大きさを問うなら数えた) 文字に既定の文字があったかを書く (足りずに書かなかった文字は数えない)。長さ -1 は終わりの 0 まで。出力の長さ 0 は要るバイト数を返す。足りない入れ物は入る文字まで書いて (2 バイトの文字を分けない) 0 と ERROR_INSUFFICIENT_BUFFER。実機に無いと測ったコードページ・NULL の列・長さ 0・負の出力の長さ・NULL の出力先は 0 と ERROR_INVALID_PARAMETER で、フラグより先に調べる。WC_COMPOSITECHECK (0x200・0x220 の WC_SEPCHARS 付き・0x600 の WC_NO_BEST_FIT_CHARS 付き) は、前に文字のある結合する記号 (CT_CTYPE3 が C3_NONSPACING で C3_ALPHA でない単位) の無い列ではフラグ無しと同じ (合成済みの文字 U+00E9 なども同じ)。実機で測った誤ったフラグ (0x8・0x10・0x20・0x40・0x80・0x100・0x480・0x800・0x2A0・0x80000000) は 0 と ERROR_INVALID_FLAGS。"
+contract = "コードページ 932・1252・65001 (UTF-8) を変換する。1252 (guest/western.golden): 旗と lpUsedDefaultChar の決まりは 932 と同じで、似た文字は guest/bestfit.golden の表、代用の単位と U+0080 から U+009F の文字のある所の制御文字は既定の文字になる。既定の文字はどのバイトでもよい。65001 (guest/utf8conv.golden): 組になった代用は 4 バイト、組にならない代用の単位は一つずつ EF BF BD。受ける旗は 0x10・0x20・0x40・0x80・0x200・0x400 の組で、WC_ERR_INVALID_CHARS (0x80) の他は何も変えない。他の旗は 0 と ERROR_INVALID_FLAGS。lpDefaultChar は読まず、lpUsedDefaultChar には列に組にならない代用があったかを書く。WC_ERR_INVALID_CHARS で組にならない代用があれば 0 と ERROR_NO_UNICODE_TRANSLATION。足りない入れ物は入る文字まで書いて 0 と ERROR_INSUFFICIENT_BUFFER。932: UTF-16 を一単位ずつ (サロゲートの組も一つずつ) 実機の表で変換し、表に無い文字は既定の文字 (lpDefaultChar の最初のバイト、NULL なら '?') にする。フラグ無しと WC_DEFAULTCHAR は似た文字に置き換え (例 U+00E9 → 'e')、WC_NO_BEST_FIT_CHARS は置き換えない。lpUsedDefaultChar には、書いた (大きさを問うなら数えた) 文字に既定の文字があったかを書く (足りずに書かなかった文字は数えない)。長さ -1 は終わりの 0 まで。出力の長さ 0 は要るバイト数を返す。足りない入れ物は入る文字まで書いて (2 バイトの文字を分けない) 0 と ERROR_INSUFFICIENT_BUFFER。実機に無いと測ったコードページ・NULL の列・長さ 0・負の出力の長さ・NULL の出力先は 0 と ERROR_INVALID_PARAMETER で、フラグより先に調べる。WC_COMPOSITECHECK (0x200・0x220 の WC_SEPCHARS 付き・0x600 の WC_NO_BEST_FIT_CHARS 付き) は、前に文字のある結合する記号 (CT_CTYPE3 が C3_NONSPACING で C3_ALPHA でない単位) の無い列ではフラグ無しと同じ (合成済みの文字 U+00E9 なども同じ)。実機で測った誤ったフラグ (0x8・0x10・0x20・0x40・0x80・0x100・0x480・0x800・0x2A0・0x80000000) は 0 と ERROR_INVALID_FLAGS。"
 unsupported = [
     "Kernel32Case::OemOrMacCodePage",
     "Kernel32Case::UnmeasuredCodePage",
@@ -22175,7 +22175,7 @@ unsupported = [
     "Kernel32Case::ConversionOver4GiB",
     "Kernel32Case::CompositeCheckCombining",
 ]
-verified = ["cp932.golden: enc.00a1, enc.2170, api.wc.size, api.wc.whole, api.wc.short, api.wc.odd, api.wc.odd_default, api.wc.odd_no_best_fit, api.wc.surrogate_pair, api.wc.zero_length, api.wc.null_wide, api.wc.bad_flags, api.wc.bad_code_page, api.wc.null_out, api.wc.flags_and_page, api.wc.flags_and_zero, api.wc.size_used, api.wc.short_used, api.wc.short_before_default, api.wc.short_at_default, api.wc.default_long, api.wc.surrogate_size, api.wc.flags.00000200, api.wc.flags.00000400", "compcheck.golden: flags.200, flags.220, flags.2a0, nonspacing.0300", "utf8conv.golden: w.kana.out, w.pair.out, w.high.out, w.high.strict, w.swapped.out, w.pair_half.out, wflag.0x00000001, wflag.0x00000400, wflag2.0x00000040, wflag2.0x00000480, wdef.high, wdef.high_strict, wdef.used, wshort.4, wshort.8"]
+verified = ["western.golden: mixed, plain, near, mixed.size, mixed.unasked, fallback, pair, counted, short, null, nothing, negative, control", "cp932.golden: enc.00a1, enc.2170, api.wc.size, api.wc.whole, api.wc.short, api.wc.odd, api.wc.odd_default, api.wc.odd_no_best_fit, api.wc.surrogate_pair, api.wc.zero_length, api.wc.null_wide, api.wc.bad_flags, api.wc.bad_code_page, api.wc.null_out, api.wc.flags_and_page, api.wc.flags_and_zero, api.wc.size_used, api.wc.short_used, api.wc.short_before_default, api.wc.short_at_default, api.wc.default_long, api.wc.surrogate_size, api.wc.flags.00000200, api.wc.flags.00000400", "compcheck.golden: flags.200, flags.220, flags.2a0, nonspacing.0300", "utf8conv.golden: w.kana.out, w.pair.out, w.high.out, w.high.strict, w.swapped.out, w.pair_half.out, wflag.0x00000001, wflag.0x00000400, wflag2.0x00000040, wflag2.0x00000480, wdef.high, wdef.high_strict, wdef.used, wshort.4, wshort.8"]
 
 [[api]]
 module = "kernel32"
@@ -23353,6 +23353,55 @@ name = "SysStringLen"
 contract = "BSTR の UTF-16 の単位の数 (奇数のバイトは切り捨て)。NULL は 0。最後のエラーは変えない。"
 unsupported = []
 verified = ["bstrmore.golden: len.null, len.zero, len.odd"]
+
+[[api]]
+module = "oleaut32"
+name = "VarAdd"
+contract = "二つの VARIANT の和。整数は入る種類まで広げ、VT_NULL とは VT_NULL、VT_EMPTY とはもう一方の写し、文字列どうしは繋いだ文字列。答えの置き場所に前に入っていた値は放さず、書くのは種類の語と値の幅だけ。失敗は種類の語を 0 にする。序数 141 でも import できる。"
+unsupported = ["Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::DefaultProperty"]
+verified = ["varadd.golden: varadd.0.0, varadd.3e.30", "vardecs.golden: 0", "varspot.golden: 0.0, 14.0, 17.0"]
+
+[[api]]
+module = "oleaut32"
+name = "VarDiv"
+contract = "二つの VARIANT の商。VT_DECIMAL が在れば VT_DECIMAL、単精度と 2 バイトまでの整数なら VT_R4、他は VT_R8。0 での商は、VT_DECIMAL なら DISP_E_DIVBYZERO、他は DISP_E_OVERFLOW。答えの置き場所に前に入っていた値は放さず、書くのは種類の語と値の幅だけ。失敗は種類の語を 0 にする。序数 143 でも import できる。"
+unsupported = ["Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::DefaultProperty"]
+verified = ["vardiv.golden: vardiv.0.0, vardiv.3e.30", "vardecs.golden: 1f, 5b, 11c", "varspot.golden: 0.3, 27.3"]
+
+[[api]]
+module = "oleaut32"
+name = "VarIdiv"
+contract = "二つの VARIANT を左から順に VT_I4 (どちらかが VT_I8 なら VT_I8) へ変えた整数の商。0 の向きへ切り捨て、0 での商は DISP_E_DIVBYZERO。真偽の値の綴りの文字列も読む。答えの置き場所に前に入っていた値は放さず、書くのは種類の語と値の幅だけ。失敗は種類の語を 0 にする。序数 153 でも import できる。"
+unsupported = ["Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::DefaultProperty", "Oleaut32Case::VariantInVariant"]
+verified = ["varidiv.golden: varidiv.0.0, varidiv.3e.30", "varkinds.golden: k.10.2, t.5.2", "varspot.golden: 0.4, 2e.4, 6d.4"]
+
+[[api]]
+module = "oleaut32"
+name = "VarMod"
+contract = "二つの VARIANT を左から順に VT_I4 (どちらかが VT_I8 なら VT_I8) へ変えた整数の商の余り。符号は左の値と同じ。0 での余りは DISP_E_DIVBYZERO。答えの置き場所に前に入っていた値は放さず、書くのは種類の語と値の幅だけ。失敗は種類の語を 0 にする。序数 155 でも import できる。"
+unsupported = ["Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::DefaultProperty", "Oleaut32Case::VariantInVariant"]
+verified = ["varmod.golden: varmod.0.0, varmod.3e.30", "varkinds.golden: k.10.2, t.5.2", "varspot.golden: 0.5, 2e.5, 6d.5"]
+
+[[api]]
+module = "oleaut32"
+name = "VarMul"
+contract = "二つの VARIANT の積。整数は入る種類まで広げ、VT_NULL とは VT_NULL、VT_EMPTY とはいつも正の 0。通貨どうしは一番近い値へ丸める。答えの置き場所に前に入っていた値は放さず、書くのは種類の語と値の幅だけ。失敗は種類の語を 0 にする。序数 156 でも import できる。"
+unsupported = ["Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::DefaultProperty"]
+verified = ["varmul.golden: varmul.0.0, varmul.3e.30", "vardecs.golden: 5", "varspot.golden: 0.2, 4e.2, 50.2, 76.2"]
+
+[[api]]
+module = "oleaut32"
+name = "VarNeg"
+contract = "符号を返した VARIANT。整数は VT_I2 から入る種類まで広げ、浮動小数点の数は NaN でも符号のビットだけを返し、文字列は VT_R8。VT_ERROR と VT_UNKNOWN は答えの置き場所に触れずに DISP_E_TYPEMISMATCH。答えの置き場所に前に入っていた値は放さず、書くのは種類の語と値の幅だけ。失敗は種類の語を 0 にする。序数 173 でも import できる。"
+unsupported = ["Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::DefaultProperty"]
+verified = ["varkinds.golden: n.a, n.e", "varspot.golden: 16.6, 2a.6, 2e.6"]
+
+[[api]]
+module = "oleaut32"
+name = "VarSub"
+contract = "二つの VARIANT の差。整数は入る種類まで広げ、VT_NULL とは VT_NULL、右が VT_EMPTY なら左の写し、日時どうしは VT_R8。答えの置き場所に前に入っていた値は放さず、書くのは種類の語と値の幅だけ。失敗は種類の語を 0 にする。序数 159 でも import できる。"
+unsupported = ["Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::DefaultProperty"]
+verified = ["varsub.golden: varsub.0.0, varsub.3e.30", "vardecs.golden: 1", "varspot.golden: 0.1, 18.1"]
 
 [[api]]
 module = "oleaut32"

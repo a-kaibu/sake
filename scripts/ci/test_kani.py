@@ -92,6 +92,12 @@ class Sources(unittest.TestCase):
                 self.write("guest/crt/proofs/k.c", text)
                 kani.c_proofs(self.root)
 
+    def test_the_wide_library_is_solved_with_wide_pointers(self):
+        proofs = kani.ROOT / "guest/crt/proofs"
+        self.assertEqual(kani.c_width(proofs / "kernelbase.c"), ("--i386-linux",))
+        self.assertIn("--LLP64", kani.c_width(proofs / "kernelbase64.c"))
+        self.assertIn("#define _WIN64 1\n", (proofs / "kernelbase64.c").read_text(encoding="utf-8"))
+
     def test_a_broken_ledger_fails(self):
         self.assertEqual(kani.read_ledger("# 説明\nfirst\t2\t全て\n"), {"first": ("2", "全て")})
         for text in ("first\t2\n", "first\t0\t全て\n", "first\t2\t \n", "first\t2\t全て\nfirst\t2\t全て\n"):

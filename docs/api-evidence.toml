@@ -7115,6 +7115,60 @@ kani = "oleaut_bstr_block"
 domain = "8 の倍数の全ての番地"
 
 [[check]]
+apis = ["oleaut32!VarAdd", "oleaut32!VarDiv", "oleaut32!VarIdiv", "oleaut32!VarMod", "oleaut32!VarMul", "oleaut32!VarNeg", "oleaut32!VarSub"]
+clauses = []
+kani = "oleaut_whole_widens"
+domain = "全ての整数の種類と任意の 128 ビットの値"
+
+[[check]]
+apis = ["oleaut32!VarAdd", "oleaut32!VarDiv", "oleaut32!VarIdiv", "oleaut32!VarMod", "oleaut32!VarMul", "oleaut32!VarSub"]
+clauses = []
+kani = "oleaut_grades"
+domain = "計算と二つの種類の全ての組"
+
+[[check]]
+apis = ["oleaut32!VarAdd", "oleaut32!VarDiv", "oleaut32!VarMul", "oleaut32!VarSub"]
+clauses = []
+kani = "oleaut_decimal_fits"
+domain = "任意の 16 ビットの値の 29 桁目の丸めと、96 ビットの境"
+
+[[check]]
+apis = ["oleaut32!VarAdd", "oleaut32!VarDiv", "oleaut32!VarMul", "oleaut32!VarSub"]
+clauses = []
+kani = "oleaut_made_words"
+domain = "任意の四語"
+
+[[check]]
+apis = ["oleaut32!VarAdd", "oleaut32!VarDiv", "oleaut32!VarMul", "oleaut32!VarSub"]
+clauses = []
+kani = "oleaut_wide_steps"
+domain = "全ての 128 ビットの値と、任意の 16 ビットの値の一桁"
+
+[[check]]
+apis = ["oleaut32!VarAdd", "oleaut32!VarDiv", "oleaut32!VarMul", "oleaut32!VarSub"]
+clauses = []
+kani = "oleaut_wide_sums"
+domain = "任意の二つの 192 ビットの整数"
+
+[[check]]
+apis = ["oleaut32!VarDiv"]
+clauses = []
+kani = "oleaut_decimal_strips"
+domain = "任意の 16 ビットの値と 4 桁まで"
+
+[[check]]
+apis = ["oleaut32!VarDiv"]
+clauses = []
+kani = "oleaut_quotient_reach"
+domain = "任意の 96 ビットの商と -28 から 28 までの桁の数"
+
+[[check]]
+apis = ["oleaut32!VarIdiv", "oleaut32!VarMod"]
+clauses = []
+kani = "oleaut_whole_quotients"
+domain = "任意の 8 ビットの二つの値と、64 ビットの両端"
+
+[[check]]
 apis = ["oleaut32!VariantChangeType", "oleaut32!VariantChangeTypeEx"]
 clauses = []
 kani = "oleaut_date_century"

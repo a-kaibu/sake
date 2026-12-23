@@ -195,11 +195,16 @@ def failures(output):
     return "\n".join(line for line in output.splitlines() if line and not line.endswith(": SUCCESS"))[-6000:]
 
 
+def c_width(path):
+    """C の証明のファイルの、整数と番地の幅の引数。"""
+    return ("--arch", "x86_64", "--os", "linux", "--LLP64") if path.stem.endswith("64") else ("--i386-linux",)
+
+
 def run_c(cbmc, name, path, bound):
-    """C の証明を、展開しきったことも確かめて動かす (32 ビットの x86)。"""
+    """C の証明を、展開しきったことも確かめて動かす (32 ビットの x86。名前の終わりが 64.c のファイルは x86-64 の Windows の幅)。"""
     started = time.monotonic()
     done = subprocess.run(
-        ["timeout", str(LIMIT), cbmc, str(path), "--i386-linux", "--function", name, "--unwind", bound, "--unwinding-assertions",
+        ["timeout", str(LIMIT), cbmc, str(path), *c_width(path), "--function", name, "--unwind", bound, "--unwinding-assertions",
          "--bounds-check", "--pointer-check", "--signed-overflow-check", "--pointer-overflow-check", "--div-by-zero-check"],
         cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False)
     require(done.returncode == 0 and "VERIFICATION SUCCESSFUL" in done.stdout.splitlines(),
