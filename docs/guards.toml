@@ -472,7 +472,7 @@ tests = [
     "sake::translated_api translated_api::the_delphiapp_scenario_translated_matches_windows",
 ]
 functions = [
-    "crates/sake/src/win/user32/menu/system.rs set_class_long_a",
+    "crates/sake/src/win/user32/classlong.rs set_icon",
 ]
 
 [[guard]]
