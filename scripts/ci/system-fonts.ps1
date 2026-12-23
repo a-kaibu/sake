@@ -2,7 +2,7 @@
 # 日本語版 Windows (808) は C:\Windows\Fonts に同じファイル (同じ SHA-256、scripts/ci/fonts.sh) を持つ。CI の windows-2025
 # (英語版) に無ければ、同じファイルを置いて登録し、AddFontResourceW で今の session に読ませる (再起動を待たない)。
 $ErrorActionPreference = 'Stop'
-bash scripts/ci/fonts.sh
+bash scripts/ci/fonts.sh outlines
 if ($LASTEXITCODE -ne 0) { throw 'scripts/ci/fonts.sh が失敗した' }
 $name = 'msgothic.ttc'
 $source = Join-Path (Get-Location) "target\fonts\$name"

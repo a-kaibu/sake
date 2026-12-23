@@ -217,7 +217,7 @@ fn unregister_class_a(ctx: &mut Ctx<'_, '_, User>, (class_name, instance): (u32,
     if ctx.dll().dcs.shares(atom) {
         return Err(unsupported("UnregisterClassA", User32Case::ClassDcUnregister));
     }
-    ctx.dll_mut().local.classes.remove(&atom);
+    ctx.dll_mut().local.drop_class(atom);
     Ok(Reply::Return(TRUE))
 }
 
@@ -241,7 +241,7 @@ pub(super) fn module_class(ctx: &Ctx<'_, '_, User>, api: &'static str, key: &[u8
 
 /// # 契約
 /// - 拒む: W で登録したクラス、NULL のモジュールで問うたアトム、[`super::sysclass::fields`] の拒むシステムのクラス、ゲストのクラスに無い今在る RichEdit のクラスの名前、SetClassLongA で替えたアイコンのクラス、メニューの名前のあるクラス、256 バイトを超える名前、WNDCLASSA を書けなければ `End`。名前を読めなければ access violation
-/// - 後: モジュールと名前 (大文字と小文字を区別しない) かアトムでゲストのクラスを、無ければ名前でシステムのクラスを引き、在れば WNDCLASSA (名前のポインタは問うたもの、メニューの名前の無いクラスなので NULL、クラスの追加のバイトは 0) を書いてアトムを返す。最後のエラーは変えない。無ければ WNDCLASSA を書かずに ERROR_CLASS_DOES_NOT_EXIST で 0 (guest/delphiapp.golden) @test(the_delphiapp_scenario_translated_matches_windows)
+/// - 後: モジュールと名前 (大文字と小文字を区別しない) かアトムでゲストのクラスを、無ければ名前でシステムのクラスを引き、在れば WNDCLASSA (名前のポインタは問うたもの、メニューの名前の無いクラスなので NULL) を書いてアトムを返す。最後のエラーは変えない。無ければ WNDCLASSA を書かずに ERROR_CLASS_DOES_NOT_EXIST で 0 (guest/delphiapp.golden) @test(the_delphiapp_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる。クラスは変えない
 ///
@@ -272,7 +272,7 @@ fn get_class_info_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (u3
     if class.menu_name.is_some() {
         return Err(unsupported(API, User32Case::ClassMenuNameInfo));
     }
-    let fields = [class.style, class.proc_addr, 0, class.window_extra, class.instance, class.icon, class.cursor, class.background, 0, class_name];
+    let fields = [class.style, class.proc_addr, ctx.dll().local.class_extra(class.atom), class.window_extra, class.instance, class.icon, class.cursor, class.background, 0, class_name];
     let atom = class.atom;
     write_class_info(ctx, wc, atom, fields)
 }
@@ -329,6 +329,8 @@ pub(crate) fn then(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, then:
         Then::D3dEnumFormats { target, context, next } => crate::win::ddraw::d3d::returned_formats(thread, target, context, next, result),
         Then::DDrawEnumSurfaces { target, context, rest } => crate::win::ddraw::query::enum_surfaces_returned(win, target, context, rest, result),
         Then::DDrawEnumModes { target, context, next, listing } => crate::win::ddraw::modes::enum_modes_returned(target, context, next, listing, result),
+        Then::Mapping(mapping) => crate::win::dwrite::mapchars::source_answered(&mut Ctx::new(win, env, at), mapping, result, contents),
+        Then::Turning(turns) => crate::win::dwrite::grips::turned(&mut Ctx::new(win, env, at), turns),
         Then::Sink(sink) => crate::win::dwrite::outline::next_stroke(&mut Ctx::new(win, env, at), sink),
         Then::Texts { target, rest } => Ok(crate::win::kernel32::text_calls::returned(target, rest, result)),
         Then::Reports { target, rest, value } => Ok(crate::win::d3d9::validator::reported(target, rest, value)),

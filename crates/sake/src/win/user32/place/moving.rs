@@ -12,10 +12,11 @@ use crate::end::End;
 use crate::win::api::{TRUE, unsupported};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
+use crate::win::user32::child::shift;
 use crate::win::user32::family::WS_CHILD;
 use crate::win::user32::frame::{WS_CAPTION, WS_POPUP};
 use crate::win::user32::seq::{self, Done};
-use crate::win::user32::{Hwnd, User};
+use crate::win::user32::{Family, Hwnd, User};
 use crate::win::Reply;
 
 /// 測った様式のウィンドウか: 題名の欄があり親の無い (重なる) もの。
@@ -45,8 +46,8 @@ pub(in crate::win::user32) const fn move_flags(repaint: bool) -> u32 {
 }
 
 /// # 契約
-/// - 拒む: 無いか、呼んだスレッドのものでないウィンドウ、見えるウィンドウの [`visible::move_visible`] の拒む形、[`move_plain`] の拒む形なら `End`
-/// - 後: 負の幅と高さを 0 にし、見えるポップアップと子は [`visible::move_visible`]、他は [`move_plain`] の列を始めて TRUE @test(sake::guests movewin::the_default_host_matches_windows) @test(sake::guests movequiet::the_default_host_matches_windows) @test(sake::guests fullwin::the_default_host_matches_windows)
+/// - 拒む: 無いか、呼んだスレッドのものでないウィンドウ、見えるウィンドウの [`visible::move_visible`] の拒む形、隠れた子の [`shift::move_hidden`] の拒む形、[`move_plain`] の拒む形なら `End`
+/// - 後: 負の幅と高さを 0 にし、見えるポップアップと子は [`visible::move_visible`]、隠れた子は [`shift::move_hidden`]、他は [`move_plain`] の列を始めて TRUE @test(sake::guests childmove::the_default_host_matches_windows) @test(sake::guests movewin::the_default_host_matches_windows) @test(sake::guests movequiet::the_default_host_matches_windows) @test(sake::guests fullwin::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 移す先を覚えた後で列を始める途中で止まる
 ///
@@ -61,6 +62,9 @@ pub(super) fn move_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, x, y, cx, cy, repa
     let rect = [x.cast_signed(), y.cast_signed(), cx.cast_signed().max(0), cy.cast_signed().max(0)];
     if window.visible && window.style & (WS_POPUP | WS_CHILD) != 0 {
         return visible::move_visible(ctx, hwnd, rect, repaint != 0);
+    }
+    if let Family::Child { parent, .. } = window.family {
+        return shift::move_hidden(ctx, Hwnd(hwnd), parent, rect, move_flags(repaint != 0));
     }
     move_plain(ctx, API, hwnd, rect, repaint != 0)
 }

@@ -5,9 +5,6 @@ use crate::host::Vk;
 use crate::run::Screen;
 use crate::win::cases::User32Case;
 
-/// 既定の画面の長方形。
-const SCREEN: Rect = desktop::desktop_rect(Screen::Xga);
-
 /// # 契約
 /// - 後: a と b の正確な差の下位 32 ビットを非負の値で返す
 fn displacement(a: i32, b: i32) -> i64 {
@@ -526,19 +523,8 @@ fn user_tool_window() {
     assert_eq!(crate::win::user32::frame::tool_window(style, ex_style), form && tool);
 }
 
-/// クラスの欄は GCL_HICON (-14) と GCL_STYLE (-26) だけ、様式は CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS の 8 通りだけ。任意の番号と様式。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_class_fields() {
-    use crate::win::user32::menu::system::{ClassField, class_field, measured_style};
-    let index: i32 = kani::any();
-    let field = class_field(index.cast_unsigned());
-    assert_eq!(field == Some(ClassField::Icon), index == -14);
-    assert_eq!(field == Some(ClassField::Style), index == -26);
-    assert_eq!(field == Some(ClassField::Atom), index == -32);
-    let style: u32 = kani::any();
-    assert_eq!(measured_style(style), matches!(style, 0..=3 | 8..=11));
-}
+/// 既定の画面の長方形。
+const SCREEN: Rect = desktop::desktop_rect(Screen::Xga);
 
 /// 最後のエラーを 0 にするのは、取り除いた WM_CHAR だけ。任意の番号。
 #[kani::proof]

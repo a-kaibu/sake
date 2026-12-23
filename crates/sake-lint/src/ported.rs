@@ -14,7 +14,7 @@ struct Ported {
 }
 
 /// 移した表の全て。
-const PORTED: [Ported; 18] = [
+const PORTED: [Ported; 19] = [
     Ported { table: "crates/sake/src/win/crypt32/decode.rs", dll: "Crypt32", guests: &["cryptdec", "cryptgrid"] },
     Ported { table: "crates/sake/src/win/crypt32/encode.rs", dll: "Crypt32", guests: &["cryptenc"] },
     Ported { table: "crates/sake/src/win/dnsapi/names.rs", dll: "Dnsapi", guests: &["dnsname", "dnsmore"] },
@@ -31,6 +31,7 @@ const PORTED: [Ported; 18] = [
     Ported { table: "crates/sake/src/win/oleaut32/safearray/release.rs", dll: "Oleaut32", guests: &["samake", "sause"] },
     Ported { table: "crates/sake/src/win/oleaut32/variant.rs", dll: "Oleaut32", guests: &["varhold"] },
     Ported { table: "crates/sake/src/win/oleaut32/variant/change.rs", dll: "Oleaut32", guests: &["varflag", "varnumber"] },
+    Ported { table: "crates/sake/src/win/oleaut32/variant/change/math.rs", dll: "Oleaut32", guests: &["varadd", "varsub", "varmul", "vardiv", "varidiv", "varmod", "varkinds"] },
     Ported { table: "crates/sake/src/win/rpcrt4/uuid.rs", dll: "Rpcrt4", guests: &["uuid"] },
     Ported { table: "crates/sake/src/win/ws2_32/address.rs", dll: "Ws2_32", guests: &["netaddr"] },
 ];
@@ -40,13 +41,13 @@ pub(crate) fn exported(def: &str, name: &str) -> bool {
     def.lines().any(|line| line.trim().split('@').next() == Some(name))
 }
 
-/// ゲストの本文 `text` が `name` を呼ぶか、呼ぶ手続きへ渡すか (宣言の `IMPORT` の行、注釈と文字列の中、他の名前の一部は数えない)。
+/// ゲストの本文 `text` が `name` を呼ぶか、呼ぶ手続きか関数の表へ渡すか (宣言の `IMPORT` の行、注釈と文字列の中、他の名前の一部は数えない)。
 fn calls(text: &str, name: &str) -> bool {
     text.lines().filter(|line| !line.starts_with("IMPORT") && !line.starts_with(" *")).any(|line| {
         line.match_indices(name).any(|(at, _)| {
             let before = line.get(..at).and_then(|head| head.chars().next_back());
             let after = line.get(at.saturating_add(name.len())..).unwrap_or("");
-            after.starts_with(['(', ',', ')']) && !before.is_some_and(|unit| unit.is_ascii_alphanumeric() || unit == '_' || unit == '"')
+            after.starts_with(['(', ',', ')', '}']) && !before.is_some_and(|unit| unit.is_ascii_alphanumeric() || unit == '_' || unit == '"')
         })
     })
 }
@@ -92,6 +93,11 @@ fn uncalled(repo: &mut Repo) {
     repo.edit("guest/netaddr.c", |text| text.replace("WSASetLastError(-1);", "SetLastError(-1);").replace("WSASetLastError(10035);", "SetLastError(10035);"));
 }
 
+/// 自己試験: ゲストの関数の表から消す。
+fn untabled(repo: &mut Repo) {
+    repo.edit("guest/varkinds.c", |text| text.replace("VarIdiv, VarMod}", "VarIdiv, VarIdiv}"));
+}
+
 /// 自己試験: 測っていない関数を表へ足す。
 fn unmeasured(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/ole32/guidtext.rs", |text| {
@@ -115,5 +121,5 @@ pub(crate) const RULE: Rule = Rule {
     kind: crate::Kind::Ledger,
     about: "masu から移した関数の表 (ported.rs の PORTED) は、全ての関数を Windows 実機で測ったゲストが呼び、DLL の書き出しの一覧に載り、golden が在る",
     check: ported,
-    breaks: &[uncalled, unmeasured, unexported, no_golden],
+    breaks: &[uncalled, untabled, unmeasured, unexported, no_golden],
 };

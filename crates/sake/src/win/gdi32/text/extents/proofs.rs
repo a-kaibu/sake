@@ -19,16 +19,16 @@ fn gdi_text_steps() {
 #[kani::proof]
 #[kani::unwind(4)]
 fn gdi_text_fit() {
-    let ends: [i32; 3] = kani::any();
-    let most = kani::any();
+    let ends: [i64; 3] = kani::any();
+    let most: i32 = kani::any();
     let count = fitting(&ends, most);
     assert!(count <= 3);
     for (at, end) in ends.iter().enumerate() {
         if at < count {
-            assert!(*end <= most);
+            assert!(*end <= i64::from(most));
         }
         if at == count {
-            assert!(*end > most);
+            assert!(*end > i64::from(most));
         }
     }
 }

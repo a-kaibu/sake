@@ -51,6 +51,13 @@ const OWNERS: &[Owner] = &[
         names: &["window.visible = ", "child.visible = ", "entry.visible = ", "style |= WS_VISIBLE", "style &= !WS_VISIBLE"],
         why: "ウィンドウが見えるかを直に書いている (WS_VISIBLE や様式で隠した印とずれる。input/show.rs の関数で見せるか隠す)",
     },
+    // クラスを消すときに追加のバイトを残すと、同じアトムで登録し直したクラスに前の中身が出る。
+    Owner {
+        scopes: &["crates/sake/src/win/user32/"],
+        homes: &["crates/sake/src/win/user32/class.rs"],
+        names: &["classes.remove(", "class_bytes.remove(", "class_bytes.insert("],
+        why: "クラスか追加のバイトの片方だけを足すか消している (登録は class.rs の register、消すのは Local::drop_class で、共に変える)",
+    },
     // SetWindowPos の活性化は、前面を他のアプリに残す (guest/sdlwindow・widewin・bgiwin・bgigrow の golden)。
     Owner {
         scopes: &["crates/sake/src/win/user32/place.rs", "crates/sake/src/win/user32/place/"],
@@ -219,6 +226,8 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.append("crates/sake/src/win/user32/place/style.rs", "const fn hide(window: &mut Window) { window.visible = false; }"),
         // WS_VISIBLE だけを下ろす。
         |repo| repo.edit("crates/sake/src/win/user32/input/apply.rs", |text| text.replacen("show::set_visible(window, false);", "window.style &= !WS_VISIBLE;", 1)),
+        // クラスだけを消し、追加のバイトを残す。
+        |repo| repo.edit("crates/sake/src/win/user32/api.rs", |text| text.replacen("local.drop_class(atom)", "local.classes.remove(&atom)", 1)),
         // SetWindowPos の列で前面を取る。
         |repo| repo.edit("crates/sake/src/win/user32/place/offscreen.rs", |text| text.replacen("input::Place::Behind", "input::Place::Front", 1)),
         |repo| repo.append("crates/sake/src/win/user32/place.rs", "const fn front(handle: Hwnd) -> Step { Step::Effect(Effect::Activate(handle)) }"),

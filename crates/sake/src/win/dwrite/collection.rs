@@ -30,18 +30,41 @@ pub(super) const E_FAIL: u32 = 0x8000_4005;
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<Dwrite>, &str, u32) -> Result<&[FamilyRow], End>)]
-fn families(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<&'static [FamilyRow], End> {
+pub(super) fn families(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<&'static [FamilyRow], End> {
     let Kind::Collection { model, renewed, .. } = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
-    let machine = match ctx.core().code_page {
+    Ok(rows(ctx.core().code_page, *model, *renewed))
+}
+
+/// 工場 `factory` のいつもの集まり ([`Asked::USUAL`]) の家族の並び。
+///
+/// # 契約
+/// - 拒む: 工場でないポインタなら `End`
+/// - 後: 更新を確かめた工場なら、確かめた後の並び @test(sake::guests dwfall::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&Ctx<Dwrite>, &str, u32) -> Result<&[FamilyRow], End>)]
+pub(super) fn usual_families(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, factory: u32) -> Result<&'static [FamilyRow], End> {
+    let Kind::Factory(body) = kind_at(ctx, api, factory)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
+    Ok(rows(ctx.core().code_page, Asked::USUAL.model, body.checked))
+}
+
+/// 機械の、分け方 `model` の家族の並び。
+///
+/// # 契約
+/// - 後: 機械の ANSI コードページと、分け方と、更新を確かめた後かで決まる並び @test(sake::guests dwfonts::the_default_host_matches_windows)
+#[flux_rs::spec(fn(CodePage, Model, bool) -> &[FamilyRow])]
+const fn rows(page: CodePage, model: Model, renewed: bool) -> &'static [FamilyRow] {
+    let machine = match page {
         CodePage::Western => &WESTERN,
         CodePage::Japanese => &JAPANESE,
     };
-    Ok(match (model, renewed) {
+    match (model, renewed) {
         (Model::Shapes, false) => machine.shapes,
         (Model::Shapes, true) => machine.shapes_renewed,
         (Model::Typographic, false) => machine.typographic,
         (Model::Typographic, true) => machine.typographic_renewed,
-    })
+    }
 }
 
 /// 工場 `factory` の、求め方 `asked` のシステムの書体の集まりに、参照を一つ足す。
@@ -224,7 +247,7 @@ pub(super) fn get_font_family_count(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32
 ///
 /// 篩型で絞らない: ポインタはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, u32, &FamilyRow) -> Result<u32, End>)]
-fn family_made(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32, row: &'static FamilyRow) -> Result<u32, End> {
+pub(super) fn family_made(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32, row: &'static FamilyRow) -> Result<u32, End> {
     referenced(ctx, api, this)?;
     created(ctx, Face::Main, Kind::Family { collection: this, row })
 }

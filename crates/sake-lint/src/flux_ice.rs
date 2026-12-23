@@ -142,6 +142,7 @@ mod copies;
 mod guards;
 mod joins;
 mod loops;
+mod mapped;
 mod kept;
 mod lending;
 mod parts;
@@ -149,6 +150,7 @@ mod picks;
 mod ranges;
 mod slices;
 mod lines;
+mod nested;
 mod opaque;
 mod twice;
 
@@ -217,7 +219,8 @@ fn advancing_closure(line: &str) -> bool {
 }
 
 /// 止まる書き方の印と、その理由。
-const PATTERNS: [(&str, &str); 12] = [
+const PATTERNS: [(&str, &str); 13] = [
+    (".map(Cow::Owned)", "Result の中身を列挙子の名前だけで Cow に包むと Flux が ICE で止まる (projections.rs の cannot infer substitution。? で取り出して Ok(Cow::Owned(..)) と書く)"),
     (".flatten().copied()", "Option を並べた繰り返しを flatten して copied で写すと Flux が ICE で止まる (projections.rs。for 文で Vec に積む)"),
     (".rev().copied()", "逆にした繰り返しを copied で写すと Flux が ICE で止まる (projections.rs。添字を減らす while 文で積む)"),
     (", [a, b]) if a == b =>", "列挙の中の列挙と配列を一緒に分ける腕に条件を付けると Flux が ICE で止まる (unexpected types。腕の中の if で分ける)"),
@@ -360,6 +363,7 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
 /// 一つのファイルを部分の規則へ渡す。`fluxed` は、crate を cargo flux が検査するか。
 fn parsed(path: &str, text: &str, fluxed: bool, report: &mut Report) {
     guards::check(path, text, report);
+    nested::check(path, text, report);
     twice::check(path, text, report);
     // cargo flux が見るのは印のある crate の、試験でない所だけ。
     if fluxed && !path.ends_with("/tests.rs") {
@@ -384,6 +388,7 @@ fn one_file(path: &str, text: &str, fluxed: bool, report: &mut Report) {
     let lines: Vec<&str> = text.lines().collect();
     calls::check(path, text, report);
     chains::check(path, &lines, report);
+    mapped::check(path, &lines, report);
     arms::check(path, &lines, report);
     kept::check(path, &lines, report);
     loops::check(path, &lines, report);
