@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::Kind as Child;
 use super::dxbc::Stage;
+use super::resource::Shape;
 use super::view::{Role, View};
 use crate::end::End;
 use crate::guest::Va;
@@ -334,7 +335,7 @@ fn chosen(dxgi: &Dxgi, api: &'static str, this: u32, role: Role) -> Result<Optio
 ///
 /// # 契約
 /// - 拒む: 見え方の番が無ければ内部の不変条件の違反、寸法が同じで枚か標本の数が違えば `End`
-/// - 後: 全ての見え方の幅と高さが同じなら真 @test(sake::guests d3d11use::the_default_host_matches_windows)
+/// - 後: 全ての見え方の資源の次元と幅と高さが同じなら真 @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d11lines::the_default_host_matches_windows) @test(sake::guests d3d11buffers::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 見え方の並びはどれでも (表を引くだけ)
@@ -345,8 +346,10 @@ fn matched(dxgi: &Dxgi, api: &'static str, views: &[Id]) -> Result<bool, End> {
         let view = dxgi.view_of(*id).ok_or(state("描く先の見え方が無い"))?;
         let resource = dxgi.resource_of(view.resource)?;
         let part = resource.at(view.range.mips.0, 0).ok_or(state("描く先の番が無い"))?;
-        let [width, height, _] = part.level.size;
-        sizes.push(((width, height), (view.range.slices.1, resource.samples)));
+        let ([width, height, _], layers) = (part.level.size, view.range.slices.1);
+        // バッファの幅は見える要素の数。
+        let (width, layers) = if resource.shape == Shape::Buffer { (layers, 1) } else { (width, layers) };
+        sizes.push(((resource.shape, width, height), (layers, resource.samples)));
     }
     let Some(((first, layers), rest)) = sizes.split_first() else {
         return Ok(true);

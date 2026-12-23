@@ -244,18 +244,19 @@ apis = [
     "d3d11!ID3D10Buffer::AddRef", "d3d11!ID3D10Buffer::Release", "d3d11!ID3D11BlendState1::AddRef", "d3d11!ID3D11BlendState1::Release",
     "d3d11!ID3D11Buffer::AddRef", "d3d11!ID3D11Buffer::Release", "d3d11!ID3D11DepthStencilState::AddRef", "d3d11!ID3D11DepthStencilState::Release",
     "d3d11!ID3D11DepthStencilView::AddRef", "d3d11!ID3D11DepthStencilView::Release", "d3d11!ID3D11Device3::AddRef", "d3d11!ID3D11Device3::Release",
-    "d3d11!ID3D11DeviceContext2::AddRef", "d3d11!ID3D11DeviceContext2::Release", "d3d11!ID3D11InputLayout::AddRef", "d3d11!ID3D11InputLayout::Release",
-    "d3d11!ID3D11PixelShader::AddRef", "d3d11!ID3D11PixelShader::Release", "d3d11!ID3D11Query::AddRef", "d3d11!ID3D11Query::Release",
-    "d3d11!ID3D11RasterizerState1::AddRef", "d3d11!ID3D11RasterizerState1::Release", "d3d11!ID3D11RenderTargetView::AddRef",
-    "d3d11!ID3D11RenderTargetView::Release", "d3d11!ID3D11SamplerState::AddRef", "d3d11!ID3D11SamplerState::Release",
-    "d3d11!ID3D11ShaderResourceView::AddRef", "d3d11!ID3D11ShaderResourceView::Release", "d3d11!ID3D11Texture2D::AddRef",
-    "d3d11!ID3D11Texture2D::Release", "d3d11!ID3D11Texture3D::AddRef", "d3d11!ID3D11Texture3D::Release", "d3d11!ID3D11UnorderedAccessView::AddRef",
+    "d3d11!ID3D11DeviceContext2::AddRef", "d3d11!ID3D11DeviceContext2::Release", "d3d11!ID3D11InputLayout::AddRef",
+    "d3d11!ID3D11InputLayout::Release", "d3d11!ID3D11PixelShader::AddRef", "d3d11!ID3D11PixelShader::Release", "d3d11!ID3D11Query::AddRef",
+    "d3d11!ID3D11Query::Release", "d3d11!ID3D11RasterizerState1::AddRef", "d3d11!ID3D11RasterizerState1::Release",
+    "d3d11!ID3D11RenderTargetView::AddRef", "d3d11!ID3D11RenderTargetView::Release", "d3d11!ID3D11SamplerState::AddRef",
+    "d3d11!ID3D11SamplerState::Release", "d3d11!ID3D11ShaderResourceView::AddRef", "d3d11!ID3D11ShaderResourceView::Release",
+    "d3d11!ID3D11Texture1D::AddRef", "d3d11!ID3D11Texture1D::Release", "d3d11!ID3D11Texture2D::AddRef", "d3d11!ID3D11Texture2D::Release",
+    "d3d11!ID3D11Texture3D::AddRef", "d3d11!ID3D11Texture3D::Release", "d3d11!ID3D11UnorderedAccessView::AddRef",
     "d3d11!ID3D11UnorderedAccessView::Release", "d3d11!ID3D11VertexShader::AddRef", "d3d11!ID3D11VertexShader::Release",
     "d3d11!ID3DUserDefinedAnnotation::AddRef", "d3d11!ID3DUserDefinedAnnotation::Release", "d3d11!IUnknown::AddRef", "d3d11!IUnknown::Release",
-    "dxgi!IDXGIAdapter2::AddRef", "dxgi!IDXGIAdapter2::Release", "dxgi!IDXGIDevice3::AddRef", "dxgi!IDXGIDevice3::Release", "dxgi!IDXGIFactory2::AddRef",
-    "dxgi!IDXGIFactory2::Release", "dxgi!IDXGIOutput::AddRef", "dxgi!IDXGIOutput::Release", "dxgi!IDXGIResource1::AddRef",
-    "dxgi!IDXGIResource1::Release", "dxgi!IDXGISurface2::AddRef", "dxgi!IDXGISurface2::Release", "dxgi!IDXGISwapChain3::AddRef",
-    "dxgi!IDXGISwapChain3::Release",
+    "dxgi!IDXGIAdapter2::AddRef", "dxgi!IDXGIAdapter2::Release", "dxgi!IDXGIDevice3::AddRef", "dxgi!IDXGIDevice3::Release",
+    "dxgi!IDXGIFactory2::AddRef", "dxgi!IDXGIFactory2::Release", "dxgi!IDXGIOutput::AddRef", "dxgi!IDXGIOutput::Release",
+    "dxgi!IDXGIResource1::AddRef", "dxgi!IDXGIResource1::Release", "dxgi!IDXGISurface2::AddRef", "dxgi!IDXGISurface2::Release",
+    "dxgi!IDXGISwapChain3::AddRef", "dxgi!IDXGISwapChain3::Release",
 ]
 clauses = []
 kani = "dxgi_released_references"
@@ -272,13 +273,15 @@ apis = [
     "d3d11!ID3D11Query::GetPrivateData", "d3d11!ID3D11Query::SetPrivateData", "d3d11!ID3D11RasterizerState1::GetPrivateData",
     "d3d11!ID3D11RasterizerState1::SetPrivateData", "d3d11!ID3D11RenderTargetView::GetPrivateData", "d3d11!ID3D11RenderTargetView::SetPrivateData",
     "d3d11!ID3D11SamplerState::GetPrivateData", "d3d11!ID3D11SamplerState::SetPrivateData", "d3d11!ID3D11ShaderResourceView::GetPrivateData",
-    "d3d11!ID3D11ShaderResourceView::SetPrivateData", "d3d11!ID3D11Texture2D::GetPrivateData", "d3d11!ID3D11Texture2D::SetPrivateData",
-    "d3d11!ID3D11Texture3D::GetPrivateData", "d3d11!ID3D11Texture3D::SetPrivateData", "d3d11!ID3D11UnorderedAccessView::GetPrivateData",
-    "d3d11!ID3D11UnorderedAccessView::SetPrivateData", "d3d11!ID3D11VertexShader::GetPrivateData", "d3d11!ID3D11VertexShader::SetPrivateData",
-    "dxgi!IDXGIAdapter2::GetPrivateData", "dxgi!IDXGIAdapter2::SetPrivateData", "dxgi!IDXGIDevice3::GetPrivateData", "dxgi!IDXGIDevice3::SetPrivateData",
-    "dxgi!IDXGIFactory2::GetPrivateData", "dxgi!IDXGIFactory2::SetPrivateData", "dxgi!IDXGIOutput::GetPrivateData", "dxgi!IDXGIOutput::SetPrivateData",
-    "dxgi!IDXGIResource1::GetPrivateData", "dxgi!IDXGIResource1::SetPrivateData", "dxgi!IDXGISurface2::GetPrivateData",
-    "dxgi!IDXGISurface2::SetPrivateData", "dxgi!IDXGISwapChain3::GetPrivateData", "dxgi!IDXGISwapChain3::SetPrivateData",
+    "d3d11!ID3D11ShaderResourceView::SetPrivateData", "d3d11!ID3D11Texture1D::GetPrivateData", "d3d11!ID3D11Texture1D::SetPrivateData",
+    "d3d11!ID3D11Texture2D::GetPrivateData", "d3d11!ID3D11Texture2D::SetPrivateData", "d3d11!ID3D11Texture3D::GetPrivateData",
+    "d3d11!ID3D11Texture3D::SetPrivateData", "d3d11!ID3D11UnorderedAccessView::GetPrivateData", "d3d11!ID3D11UnorderedAccessView::SetPrivateData",
+    "d3d11!ID3D11VertexShader::GetPrivateData", "d3d11!ID3D11VertexShader::SetPrivateData", "dxgi!IDXGIAdapter2::GetPrivateData",
+    "dxgi!IDXGIAdapter2::SetPrivateData", "dxgi!IDXGIDevice3::GetPrivateData", "dxgi!IDXGIDevice3::SetPrivateData",
+    "dxgi!IDXGIFactory2::GetPrivateData", "dxgi!IDXGIFactory2::SetPrivateData", "dxgi!IDXGIOutput::GetPrivateData",
+    "dxgi!IDXGIOutput::SetPrivateData", "dxgi!IDXGIResource1::GetPrivateData", "dxgi!IDXGIResource1::SetPrivateData",
+    "dxgi!IDXGISurface2::GetPrivateData", "dxgi!IDXGISurface2::SetPrivateData", "dxgi!IDXGISwapChain3::GetPrivateData",
+    "dxgi!IDXGISwapChain3::SetPrivateData",
 ]
 clauses = []
 kani = "dxgi_private_data_fits"
@@ -322,20 +325,22 @@ apis = [
     "d3d11!ID3D11RasterizerState1::SetPrivateDataInterface", "d3d11!ID3D11RenderTargetView::GetDevice",
     "d3d11!ID3D11RenderTargetView::QueryInterface", "d3d11!ID3D11RenderTargetView::SetPrivateDataInterface", "d3d11!ID3D11SamplerState::GetDevice",
     "d3d11!ID3D11SamplerState::QueryInterface", "d3d11!ID3D11SamplerState::SetPrivateDataInterface", "d3d11!ID3D11ShaderResourceView::GetDevice",
-    "d3d11!ID3D11ShaderResourceView::QueryInterface", "d3d11!ID3D11ShaderResourceView::SetPrivateDataInterface", "d3d11!ID3D11Texture2D::GetDevice",
-    "d3d11!ID3D11Texture2D::QueryInterface", "d3d11!ID3D11Texture2D::SetEvictionPriority", "d3d11!ID3D11Texture2D::SetPrivateDataInterface",
-    "d3d11!ID3D11Texture3D::GetDevice", "d3d11!ID3D11Texture3D::QueryInterface", "d3d11!ID3D11Texture3D::SetEvictionPriority",
-    "d3d11!ID3D11Texture3D::SetPrivateDataInterface", "d3d11!ID3D11UnorderedAccessView::GetDevice", "d3d11!ID3D11UnorderedAccessView::QueryInterface",
-    "d3d11!ID3D11UnorderedAccessView::SetPrivateDataInterface", "d3d11!ID3D11VertexShader::GetDevice", "d3d11!ID3D11VertexShader::QueryInterface",
-    "d3d11!ID3D11VertexShader::SetPrivateDataInterface", "d3d11!ID3DUserDefinedAnnotation::BeginEvent", "d3d11!ID3DUserDefinedAnnotation::EndEvent",
-    "d3d11!ID3DUserDefinedAnnotation::GetStatus", "d3d11!ID3DUserDefinedAnnotation::QueryInterface", "d3d11!ID3DUserDefinedAnnotation::SetMarker",
-    "d3d11!IUnknown::QueryInterface", "dxgi!CreateDXGIFactory", "dxgi!CreateDXGIFactory1", "dxgi!IDXGIAdapter2::EnumOutputs",
-    "dxgi!IDXGIAdapter2::GetDesc", "dxgi!IDXGIAdapter2::GetDesc1", "dxgi!IDXGIAdapter2::GetParent", "dxgi!IDXGIAdapter2::QueryInterface",
-    "dxgi!IDXGIDevice3::GetAdapter", "dxgi!IDXGIDevice3::GetParent", "dxgi!IDXGIDevice3::QueryInterface", "dxgi!IDXGIFactory2::EnumAdapters",
-    "dxgi!IDXGIFactory2::EnumAdapters1", "dxgi!IDXGIFactory2::QueryInterface", "dxgi!IDXGIOutput::GetDesc", "dxgi!IDXGIOutput::GetParent",
-    "dxgi!IDXGIOutput::QueryInterface", "dxgi!IDXGIResource1::GetDevice", "dxgi!IDXGIResource1::GetParent", "dxgi!IDXGIResource1::QueryInterface",
-    "dxgi!IDXGISurface2::GetDevice", "dxgi!IDXGISurface2::GetParent", "dxgi!IDXGISurface2::QueryInterface", "dxgi!IDXGISwapChain3::GetBuffer",
-    "dxgi!IDXGISwapChain3::GetDevice", "dxgi!IDXGISwapChain3::GetParent", "dxgi!IDXGISwapChain3::QueryInterface",
+    "d3d11!ID3D11ShaderResourceView::QueryInterface", "d3d11!ID3D11ShaderResourceView::SetPrivateDataInterface", "d3d11!ID3D11Texture1D::GetDevice",
+    "d3d11!ID3D11Texture1D::QueryInterface", "d3d11!ID3D11Texture1D::SetEvictionPriority", "d3d11!ID3D11Texture1D::SetPrivateDataInterface",
+    "d3d11!ID3D11Texture2D::GetDevice", "d3d11!ID3D11Texture2D::QueryInterface", "d3d11!ID3D11Texture2D::SetEvictionPriority",
+    "d3d11!ID3D11Texture2D::SetPrivateDataInterface", "d3d11!ID3D11Texture3D::GetDevice", "d3d11!ID3D11Texture3D::QueryInterface",
+    "d3d11!ID3D11Texture3D::SetEvictionPriority", "d3d11!ID3D11Texture3D::SetPrivateDataInterface", "d3d11!ID3D11UnorderedAccessView::GetDevice",
+    "d3d11!ID3D11UnorderedAccessView::QueryInterface", "d3d11!ID3D11UnorderedAccessView::SetPrivateDataInterface",
+    "d3d11!ID3D11VertexShader::GetDevice", "d3d11!ID3D11VertexShader::QueryInterface", "d3d11!ID3D11VertexShader::SetPrivateDataInterface",
+    "d3d11!ID3DUserDefinedAnnotation::BeginEvent", "d3d11!ID3DUserDefinedAnnotation::EndEvent", "d3d11!ID3DUserDefinedAnnotation::GetStatus",
+    "d3d11!ID3DUserDefinedAnnotation::QueryInterface", "d3d11!ID3DUserDefinedAnnotation::SetMarker", "d3d11!IUnknown::QueryInterface",
+    "dxgi!CreateDXGIFactory", "dxgi!CreateDXGIFactory1", "dxgi!IDXGIAdapter2::EnumOutputs", "dxgi!IDXGIAdapter2::GetDesc",
+    "dxgi!IDXGIAdapter2::GetDesc1", "dxgi!IDXGIAdapter2::GetParent", "dxgi!IDXGIAdapter2::QueryInterface", "dxgi!IDXGIDevice3::GetAdapter",
+    "dxgi!IDXGIDevice3::GetParent", "dxgi!IDXGIDevice3::QueryInterface", "dxgi!IDXGIFactory2::EnumAdapters", "dxgi!IDXGIFactory2::EnumAdapters1",
+    "dxgi!IDXGIFactory2::QueryInterface", "dxgi!IDXGIOutput::GetDesc", "dxgi!IDXGIOutput::GetParent", "dxgi!IDXGIOutput::QueryInterface",
+    "dxgi!IDXGIResource1::GetDevice", "dxgi!IDXGIResource1::GetParent", "dxgi!IDXGIResource1::QueryInterface", "dxgi!IDXGISurface2::GetDevice",
+    "dxgi!IDXGISurface2::GetParent", "dxgi!IDXGISurface2::QueryInterface", "dxgi!IDXGISwapChain3::GetBuffer", "dxgi!IDXGISwapChain3::GetDevice",
+    "dxgi!IDXGISwapChain3::GetParent", "dxgi!IDXGISwapChain3::QueryInterface",
 ]
 clauses = []
 kani = "dxgi_every_object_is_an_unknown"
@@ -357,9 +362,10 @@ domain = "混ぜる係数・比べる関数・標本の取り方の、全ての 
 [[check]]
 apis = [
     "d3d11!ID3D11Buffer::GetDesc", "d3d11!ID3D11Buffer::GetEvictionPriority", "d3d11!ID3D11Buffer::GetType", "d3d11!ID3D11Device3::CreateBuffer",
-    "d3d11!ID3D11Device3::CreateTexture2D", "d3d11!ID3D11Device3::CreateTexture3D", "d3d11!ID3D11Texture2D::GetDesc",
-    "d3d11!ID3D11Texture2D::GetEvictionPriority", "d3d11!ID3D11Texture2D::GetType", "d3d11!ID3D11Texture3D::GetDesc",
-    "d3d11!ID3D11Texture3D::GetEvictionPriority", "d3d11!ID3D11Texture3D::GetType",
+    "d3d11!ID3D11Device3::CreateTexture1D", "d3d11!ID3D11Device3::CreateTexture2D", "d3d11!ID3D11Device3::CreateTexture3D",
+    "d3d11!ID3D11Texture1D::GetDesc", "d3d11!ID3D11Texture1D::GetEvictionPriority", "d3d11!ID3D11Texture1D::GetType",
+    "d3d11!ID3D11Texture2D::GetDesc", "d3d11!ID3D11Texture2D::GetEvictionPriority", "d3d11!ID3D11Texture2D::GetType",
+    "d3d11!ID3D11Texture3D::GetDesc", "d3d11!ID3D11Texture3D::GetEvictionPriority", "d3d11!ID3D11Texture3D::GetType",
 ]
 clauses = []
 kani = "d3d11_usage_pairs"
@@ -367,8 +373,8 @@ domain = "使い方・結び先・CPU の触り方の全ての 32 ビットの�
 
 [[check]]
 apis = [
-    "d3d11!ID3D11Buffer::GetDesc", "d3d11!ID3D11Device3::CreateTexture2D", "d3d11!ID3D11Device3::CreateTexture3D", "d3d11!ID3D11Texture2D::GetDesc",
-    "d3d11!ID3D11Texture3D::GetDesc",
+    "d3d11!ID3D11Buffer::GetDesc", "d3d11!ID3D11Device3::CreateTexture1D", "d3d11!ID3D11Device3::CreateTexture2D",
+    "d3d11!ID3D11Device3::CreateTexture3D", "d3d11!ID3D11Texture1D::GetDesc", "d3d11!ID3D11Texture2D::GetDesc", "d3d11!ID3D11Texture3D::GetDesc",
 ]
 clauses = []
 kani = "d3d11_mip_counts"
@@ -398,7 +404,7 @@ apis = [
 ]
 clauses = []
 kani = "d3d11_view_dimensions"
-domain = "四つの種類・六つの次元と、全ての 32 ビットの番号"
+domain = "四つの種類・十の次元と、全ての 32 ビットの番号"
 
 [[check]]
 apis = [
@@ -417,6 +423,14 @@ apis = [
 clauses = []
 kani = "d3d11_query_sizes"
 domain = "全ての 32 ビットの種類"
+
+[[check]]
+apis = [
+    "d3d11!ID3D11Device3::CreateTexture1D", "d3d11!ID3D11Device3::CreateTexture2D", "d3d11!ID3D11DeviceContext2::Map",
+]
+clauses = []
+kani = "d3d11_layout_rounds"
+domain = "全ての 32 ビットの値と、歩幅 4 と 16"
 
 [[check]]
 apis = [
@@ -2014,12 +2028,6 @@ apis = ["d3d11!ID3D11Device3::CheckFormatSupport", "d3d11!ID3D11Device3::CheckMu
 clauses = []
 kani = "d3d11_sample_counts"
 domain = "標本の表の三つの値と、全ての 32 ビットの数"
-
-[[check]]
-apis = ["d3d11!ID3D11Device3::CreateTexture2D", "d3d11!ID3D11DeviceContext2::Map"]
-clauses = []
-kani = "d3d11_layout_rounds"
-domain = "全ての 32 ビットの値と、歩幅 4 と 16"
 
 [[check]]
 apis = ["d3d11!ID3D11DeviceContext2::ClearDepthStencilView", "d3d11!ID3D11DeviceContext2::ClearRenderTargetView"]

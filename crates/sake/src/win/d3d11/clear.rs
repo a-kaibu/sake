@@ -4,6 +4,7 @@ use std::rc::Rc;
 
 use super::encode::{color, depth, depth_range};
 use super::store::Memory;
+use super::unit::unit;
 use super::view::{Dimension, Role, View};
 use crate::end::End;
 use crate::win::Reply;
@@ -20,12 +21,14 @@ use crate::win::state;
 const DEPTH: u32 = 1;
 /// [`DEPTH`] の次の旗。
 const STENCIL: u32 = 2;
+/// 面の一行の画素の上限 ([`Slab::width`] に収まる数)。
+const WIDEST: u32 = 0xFFFF;
 
 /// 見え方 `view` の見る面ごとの、中身の中の先頭と、行の歩幅・行の数・一行の画素の数。
 ///
 /// # 契約
 /// - 拒む: 資源か番が無ければ内部の不変条件の違反
-/// - 後: 段の面を、3D のテクスチャは奥行き、他は枚の順に並べる @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d11swap::the_default_host_matches_windows)
+/// - 後: 段の面を、3D のテクスチャは奥行き、他は枚の順に並べる。バッファは見える要素を、[`WIDEST`] 個までの行に分けて並べる @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d11buffers::the_default_host_matches_windows) @test(sake::guests d3d11swap::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
@@ -34,6 +37,18 @@ fn planes(dxgi: &Dxgi, view: &View) -> Result<Vec<(u32, u32, u32, u32)>, End> {
     let gone = || state("見え方の見る番が無い");
     let resource = dxgi.resource_of(view.resource)?;
     let ((mip, _), (first, count)) = (view.range.mips, view.range.slices);
+    if view.dimension == Dimension::Elements {
+        let bytes = unit(view.format).ok_or_else(gone)?.bytes;
+        let mut rows = Vec::new();
+        let (mut at, end) = (first, first.checked_add(count).ok_or_else(gone)?);
+        while at < end {
+            let wide = end.saturating_sub(at).min(WIDEST);
+            let (start, row) = at.checked_mul(bytes).zip(wide.checked_mul(bytes)).ok_or_else(gone)?;
+            rows.push((start, row, 1, wide));
+            at = at.checked_add(wide).ok_or_else(gone)?;
+        }
+        return Ok(rows);
+    }
     let mut found = Vec::new();
     for at in first..first.saturating_add(count) {
         let (slice, z) = if view.dimension == Dimension::Volume { (0, at) } else { (at, 0) };
@@ -58,18 +73,19 @@ fn planes(dxgi: &Dxgi, view: &View) -> Result<Vec<(u32, u32, u32, u32)>, End> {
 fn fill(dxgi: &mut Dxgi, id: Id, view: &[(u32, u32, u32, u32)], pixel: Vec<u8>, mask: Vec<u8>) -> Result<(), End> {
     let odd = || state("塗りつぶす面");
     let mut surfaces = Vec::new();
+    let mut painted = 0usize;
     for (start, pitch, height, width) in view {
-        surfaces.push(Slab {
+        let surface = Slab {
             offset: usize::try_from(*start).map_err(|_| odd())?,
             row: usize::try_from(*pitch).map_err(|_| odd())?,
             width: u16::try_from(*width).map_err(|_| odd())?,
             height: u16::try_from(*height).map_err(|_| odd())?,
-        });
+        };
+        painted = painted.saturating_add(surface.row.saturating_mul(usize::from(surface.height)));
+        surfaces.push(surface);
     }
-    let resource = dxgi.resource_of(id)?;
-    let deep = resource.levels.first().map_or(1, |level| level.size[2]);
-    let covers = mask.iter().all(|bits| *bits == 0xFF) && resource.subs() == 1 && deep == 1;
     let Memory::Host(old) = &mut dxgi.resource_mut(id)?.memory else { return Err(odd()) };
+    let covers = painted == old.len() && mask.iter().all(|bits| *bits == 0xFF);
     let painted = Contents::painted(vec![core::mem::take(old)], &[covers], Action::Fill(0, Rc::new(Fill { surfaces, pixel, mask })));
     *old = painted.into_iter().next().unwrap_or_default();
     Ok(())

@@ -136,6 +136,7 @@ required-lints	方針	コンパイラと clippy の禁止を緩めない
 rewrites-proved	意味	
 root-messages	意味	
 rounding-division	番人	win/division.rs の floor_div・ceil_div。規則は場所ごとの除算を止める
+rows-apart	方針	DLL を足す PR どうしを衝突させない (2026-12-23)
 run-lifetime	意味	
 session-outputs	体裁	接続の試験の比べ方
 session-surface	番人	sake::session の公開の型。規則は内部の型を見せることを止める
