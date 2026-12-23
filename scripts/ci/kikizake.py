@@ -1,5 +1,6 @@
 """固定した kikizake の x86 ゲストを sake で実行し、Windows の出力と照合する。"""
 
+from concurrent.futures import ThreadPoolExecutor
 import difflib
 from itertools import islice
 import os
@@ -28,6 +29,10 @@ SUITES = {
     "ddflip": (("ddraw",), r".+", 68),
     "dd8": (("ddraw",), r".+", 67),
     "d3d8draw": (("gdi", "d3d9", "d3d9draw", "d3d8draw"), r".+", 2108),
+    # 除くのは、テクスチャ・リスト・配列・評価器・選択・字形の API を使うものと、書いていない面の値や、決まりの無い
+    # GL_NEVER の画素が記録に出るもの (accum-undefined-*・gap-copy-0・edge-blend-alpha-buffer・depth-0)。
+    "opengl": (("gdi", "opengl"), r"(?!tex-|array-more|wgl-dib-font|gap-(?:select|list|array|wgl|eval|forms|copy)|selection|feedback|list-more"
+               r"|attrib-more-(?:current|list)|raster-more-offset-(?:line|wide)-cut|accum-undefined|depth-0$|edge-blend-alpha-buffer).+", 1146),
 }
 
 # ビデオメモリの面の行の幅は表示のドライバーが決める (kikizake の DDRAW.VID: 計測機は 4 か 8 の倍数、RTX 2080 Ti の
@@ -53,14 +58,21 @@ def select(data, pattern, count):
     return names, b"".join(block for _, block in selected)
 
 
+def parts(names, body, ways):
+    """ケースの並びを、`ways` 個までの実行に一つおきに分ける。"""
+    blocks = re.split(rb"(?m)(?=^case )", body)[1:]
+    ways = max(1, min(ways, len(names)))
+    return [(names[at::ways], b"".join(blocks[at::ways])) for at in range(ways)]
+
+
 def comparable(output):
     """表示のドライバーで変わる欄を除いた出力。"""
     return VIDEO_DESC.sub(lambda row: row[1] + b"driver" + row[2] + (row[3] + b"driver" if row[3] else b""), output)
 
 
 def compare(repo, suite, modules, pattern, count):
-    work = OUT / suite
-    work.mkdir(parents=True, exist_ok=True)
+    # 一つの実行に 250 件まで。ゲストの出力の作り込みが時間の殆どなので、分けて並べるだけ速くなる。
+    ways = min(os.cpu_count() or 1, -(-count // 250))
     cases = source(repo, f"cases/{suite}.txt")
     golden = f"golden/{suite}-32"
     answer = source(repo, f"{golden}/stdout.txt").replace(b"\r\n", b"\n")
@@ -71,12 +83,25 @@ def compare(repo, suite, modules, pattern, count):
     recorded, expected = select(answer.removesuffix(b"done\n"), pattern, count)
     if names != recorded:
         raise ValueError(f"{suite}: 入力と記録のケースが異なる")
-    expected = header + expected + b"done\n"
     exit_code = int(source(repo, f"{golden}/exit"))
+    answers = [part for _, part in parts(recorded, expected, ways)]
+    jobs = [(f"{suite}-{at}" if ways > 1 else suite, part, header + answer + b"done\n")
+            for at, ((_, part), answer) in enumerate(zip(parts(names, body, ways), answers))]
+    with ThreadPoolExecutor(ways) as pool:
+        problems = [found for found in pool.map(lambda job: run(repo, suite, modules, exit_code, *job), jobs) if found]
+    if problems:
+        raise SystemExit("\n".join(problems))
+    print(f"{suite}-32: {count} 件一致", flush=True)
+
+
+def run(repo, suite, modules, exit_code, name, body, expected):
+    """ケース `body` を走らせる。答えは、記録との違い (同じなら空)。"""
+    work = OUT / name
+    work.mkdir(parents=True, exist_ok=True)
     sources = [m + ".c" for m in modules]
     headers = ["core.h", "gdi.h"] if "gdi" in modules else ["core.h"]
-    for name in ("main.c", *headers, *sources):
-        (work / name).write_bytes(source(repo, "runner/" + name))
+    for file in ("main.c", *headers, *sources):
+        (work / file).write_bytes(source(repo, "runner/" + file))
     (work / "apis.h").write_text("".join(f"API({m})\n" for m in modules))
     (work / "cases.h").write_text(
         "static const char kikizake_cases[] = {" + ",".join(map(str, body)) + ",0};"
@@ -87,6 +112,16 @@ def compare(repo, suite, modules, pattern, count):
         # CRT 起動をリンクしないので、Windows の strtod を明示的に呼ぶ。
         "__declspec(dllimport) double strtod(const char *, char **);\n"
         "double __strtod(const char *s, char **end) { return strtod(s, end); }\n"
+        # snprintf (glTexParameteriv などの名前を作る) も __ms_vsnprintf へ振り替わる。CRT の
+        # _vsnprintf と同じく、収まらないときは入るだけ書いて -1 を返す。
+        "typedef __builtin_va_list args;\n"
+        "__declspec(dllimport) int vsprintf(char *, const char *, args);\n"
+        "int __ms_vsnprintf(char *to, unsigned size, const char *format, args a) {\n"
+        "    static char whole[4096];\n"
+        "    int n = vsprintf(whole, format, a);\n"
+        "    for (int i = 0; i <= n && i < (int)size; i++) to[i] = whole[i];\n"
+        "    return n <= (int)size ? n : -1;\n"
+        "}\n"
         "extern int kz_main(int, char **);\n"
         "__declspec(dllimport) void __stdcall ExitProcess(unsigned);\n"
         "void start(void) { ExitProcess(kz_main(0, 0)); }\n"
@@ -104,17 +139,18 @@ def compare(repo, suite, modules, pattern, count):
         "-o", "runner.exe",
     ], cwd=work, check=True)
     sake = ROOT / "target/release" / ("sake.exe" if os.name == "nt" else "sake")
-    run = subprocess.run([sake, "run", "runner.exe", "--steps", "2000000000"],
-                         cwd=work, stdout=subprocess.PIPE, timeout=600)
-    actual = run.stdout.replace(b"\r\n", b"\n")
+    # 翻訳した実行 (参照実行器より数倍速く、同じ出力になることは trials.sh が確かめる)。
+    ran = subprocess.run([sake, "prof", "run", "runner.exe", "-o", "run.sakeprof", "--engine", "optimizing", "--no-guest", "--steps", "20000000000"],
+                         cwd=work, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=600)
+    actual = ran.stdout.replace(b"\r\n", b"\n")
     (work / "actual.txt").write_bytes(actual)
     (work / "expected.txt").write_bytes(expected)
     actual, expected = comparable(actual), comparable(expected)
-    if actual != expected or run.returncode != exit_code:
-        for line in islice(difflib.unified_diff(expected.decode().splitlines(), actual.decode().splitlines(), lineterm=""), 36):
-            print(line)
-        raise SystemExit(f"{suite}: 出力または終了コードが不一致 ({run.returncode} / {exit_code})")
-    print(f"{suite}-32: {count} 件一致", flush=True)
+    if actual == expected and ran.returncode == exit_code:
+        return ""
+    lines = difflib.unified_diff(expected.decode().splitlines(), actual.decode().splitlines(), lineterm="")
+    return "\n".join([ran.stderr.decode(errors="replace")[-4000:], *islice(lines, 36),
+                      f"{name}: 出力または終了コードが不一致 ({ran.returncode} / {exit_code})"])
 
 
 if __name__ == "__main__":
