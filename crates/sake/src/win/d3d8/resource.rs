@@ -4,7 +4,7 @@
 //! IDirect3DResource8 も) に同じ番地を渡す。面と立体の段は IDirect3DResource8 を持たない。
 
 use super::image::{POOL_MANAGED, get_words, put_words};
-use super::object::{Face, Guid, Kind, retain};
+use super::object::{Face, Kind, retain};
 use super::texture::Layout;
 use super::{D3D_OK, D3d8, NOTFOUND};
 use crate::end::End;
@@ -14,21 +14,12 @@ use crate::win::abi::{self, Guest};
 use crate::win::api::unsupported;
 use crate::win::cases::D3d8Case;
 use crate::win::ctx::Ctx;
+use crate::win::d3d::{Guid, IID_UNKNOWN, NOINTERFACE, OUTOFMEMORY, PRIVATE_LIMIT, early_answer};
 use crate::win::state;
 
-/// E_NOINTERFACE。
-const NOINTERFACE: u32 = 0x8000_4002;
-/// E_OUTOFMEMORY。
-const OUTOFMEMORY: u32 = 0x8007_000E;
-/// D3DERR_MOREDATA。
-const MOREDATA: u32 = 0x8876_0867;
 /// 測った私有のデータの旗 (値の写し)。
 const BY_VALUE: u32 = 0;
-/// 私有のデータの大きさの限り。ゲストのメモリを読む前に確かめる。
-const PRIVATE_LIMIT: u32 = 0x0100_0000;
 
-/// IUnknown の番号。
-const IID_UNKNOWN: Guid = [0x0000_0000, 0x0000_0000, 0x0000_00C0, 0x4600_0000];
 /// IDirect3DResource8 の番号。
 const IID_RESOURCE: Guid = [0x1B36_BB7B, 0x410A_09B7, 0x147D_45B4, 0x3FB3_D730];
 /// IDirect3DBaseTexture8 の番号。
@@ -273,11 +264,8 @@ pub(super) fn get_private_data(ctx: &mut Ctx<'_, '_, D3d8>, (this, key, data, si
     let [room] = get_words(ctx, API, size)?;
     let len = len32(bytes.len()).ok_or(state("私有のデータの大きさ"))?;
     put_words(ctx, API, size, &[len])?;
-    if data == 0 {
-        return Ok(Reply::Return(D3D_OK));
-    }
-    if room < len {
-        return Ok(Reply::Return(MOREDATA));
+    if let Some(early) = early_answer(data, room, len) {
+        return Ok(Reply::Return(early));
     }
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(data), &bytes).or_unsupported(API, D3d8Case::UnwritableOut)?;
     Ok(Reply::Return(D3D_OK))

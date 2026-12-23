@@ -7,8 +7,6 @@
 #define FLAG_OVERFLOW 4
 #define FLAG_DIGIT 8
 
-typedef unsigned long long u64;
-
 /* 読む数の幅: 符号なしの最大と、符号つきの最大。 */
 typedef struct {
     u64 unsigned_max;
@@ -35,137 +33,133 @@ static int append_digit(u64 *number, unsigned int base, unsigned int digit, u64 
     return 1;
 }
 
-static int letter(int c) {
-    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+/* 数字でない字の値 (どの基数よりも大きい)。 */
+#define NO_DIGIT 0xFFFFu
+
+/* ASCII の字を、36 までの基数の数字として読んだ値。 */
+static unsigned int byte_digit(int c) {
+    if (c >= '0' && c <= '9') {
+        return (unsigned int)(c - '0');
+    }
+    if (c >= 'a' && c <= 'z') {
+        return (unsigned int)(c - 'a' + 10);
+    }
+    return c >= 'A' && c <= 'Z' ? (unsigned int)(c - 'A' + 10) : NO_DIGIT;
 }
 
-/* Windows の msvcrt の strtol・strtoul・_strtoi64・_strtoui64 と同じ手順: 空白、符号、基数 0 なら接頭辞で基数を決め、16 なら
- * 0x を読み飛ばす。数字が一つも無ければ 0 で、終わりの位置は元の列の先頭。範囲を越えたら ERANGE で
- * 端の値にする (符号なしは幅の最大)。負の符号は最後に値を符号反転する (strtoul も)。 */
-static u64 read_number(const char *text, char **end, int base, int flags, const Width *width) {
-    const unsigned char *p = (const unsigned char *)text;
-    u64 number = 0;
-    unsigned int digit;
-    int c;
-    if (end != NULL) {
-        *end = (char *)text;
+/* zero から続く十字の一つなら、その値を返す。 */
+#define TEN_FROM(zero) \
+    if (c >= (zero) && c < (zero) + 10) { \
+        return (unsigned int)(c - (zero)); \
     }
-    if (text == NULL || !(base == 0 || (base >= 2 && base <= 36))) {
-        set_errno(EINVAL);
-        return 0;
+
+/* ASCII の他に、msvcrt は次の並びを 0 から 9 と読む。英字は ASCII だけ。 */
+static unsigned int unit_digit(int c) {
+    if (c < 0x80) {
+        return byte_digit(c);
     }
-    c = *p++;
-    while (isspace(c)) {
-        c = *p++;
+    TEN_FROM(0xFF10)
+    /* 他の並びは 0x660 から 0x1819 の間だけにある (漢字と仮名はここで終わる)。 */
+    if (c < 0x0660 || c > 0x1819) {
+        return NO_DIGIT;
     }
-    if (c == '-') {
-        flags |= FLAG_NEGATIVE;
-        c = *p++;
-    } else if (c == '+') {
-        c = *p++;
-    }
-    if (base == 0) {
-        if (c != '0') {
-            base = 10;
-        } else if (*p == 'x' || *p == 'X') {
-            base = 16;
-        } else {
-            base = 8;
-        }
-    }
-    if (base == 16 && c == '0' && (*p == 'x' || *p == 'X')) {
-        ++p;
-        c = *p++;
-    }
-    for (;;) {
-        if (c >= '0' && c <= '9') {
-            digit = (unsigned int)(c - '0');
-        } else if (letter(c)) {
-            digit = (unsigned int)(toupper(c) - 'A' + 10);
-        } else {
-            break;
-        }
-        if (digit >= (unsigned int)base) {
-            break;
-        }
-        flags |= FLAG_DIGIT;
-        if (!append_digit(&number, (unsigned int)base, digit, width->unsigned_max)) {
-            flags |= FLAG_OVERFLOW;
-        }
-        c = *p++;
-    }
-    --p;
-    if (!(flags & FLAG_DIGIT)) {
-        p = (const unsigned char *)text;
-        number = 0;
-    } else if ((flags & FLAG_OVERFLOW) ||
-               (!(flags & FLAG_UNSIGNED) && (((flags & FLAG_NEGATIVE) && number > width->signed_max + 1u) ||
-                                             (!(flags & FLAG_NEGATIVE) && number > width->signed_max)))) {
-        set_errno(ERANGE);
-        if (flags & FLAG_UNSIGNED) {
-            number = width->unsigned_max;
-        } else if (flags & FLAG_NEGATIVE) {
-            number = width->signed_max + 1u;
-        } else {
-            number = width->signed_max;
-        }
-    }
-    if (end != NULL) {
-        *end = (char *)p;
-    }
-    if (flags & FLAG_NEGATIVE) {
-        number = 0u - number;
-    }
-    return number;
+    TEN_FROM(0x0660)
+    TEN_FROM(0x06F0)
+    TEN_FROM(0x0966)
+    TEN_FROM(0x09E6)
+    TEN_FROM(0x0A66)
+    TEN_FROM(0x0AE6)
+    TEN_FROM(0x0B66)
+    TEN_FROM(0x0C66)
+    TEN_FROM(0x0CE6)
+    TEN_FROM(0x0D66)
+    TEN_FROM(0x0E50)
+    TEN_FROM(0x0ED0)
+    TEN_FROM(0x0F20)
+    TEN_FROM(0x1040)
+    TEN_FROM(0x17E0)
+    TEN_FROM(0x1810)
+    return NO_DIGIT;
 }
 
-long strtol(const char *text, char **end, int base) {
-    return (long)read_number(text, end, base, 0, &WIDTH32);
-}
-
-unsigned long strtoul(const char *text, char **end, int base) {
-    return (unsigned long)read_number(text, end, base, FLAG_UNSIGNED, &WIDTH32);
-}
-
-long long _strtoi64(const char *text, char **end, int base) {
-    return (long long)read_number(text, end, base, 0, &WIDTH64);
-}
-
-unsigned long long _strtoui64(const char *text, char **end, int base) {
-    return read_number(text, end, base, FLAG_UNSIGNED, &WIDTH64);
-}
-
-/* Windows の msvcrt の atoi・atol は strtol を通らない: 空白と符号の後の数字を、範囲を見ずに
- * (桁あふれは 32 ビットで回って) 足し、errno を変えない。_atoi64 は _strtoi64 と同じ (範囲で止まり
- * ERANGE)。 */
-static unsigned long add_digits(const char *text) {
-    const unsigned char *p = (const unsigned char *)text;
-    unsigned long total = 0;
-    int sign;
-    int c;
-    while (isspace(*p)) {
-        ++p;
+/* 範囲を越えた値の端。 */
+static u64 edge(int flags, const Width *width) {
+    if (flags & FLAG_UNSIGNED) {
+        return width->unsigned_max;
     }
-    c = *p++;
-    sign = c;
-    if (c == '-' || c == '+') {
-        c = *p++;
+    return width->signed_max + ((flags & FLAG_NEGATIVE) ? 1u : 0u);
+}
+
+#include "bytes.h"
+#include "digits.h"
+#include "unnamed.h"
+
+#include "units.h"
+#include "digits.h"
+#include "unnamed.h"
+
+/* ---- 数の書き出し -------------------------------------------------------------------------- */
+
+/* 上の語 rest と下の語 low の 64 ビットを base で割った商を *low に書き、余りを返す。i386 の div 一つで、商が 32 ビットに収まるよう
+ * 呼ぶ側が rest < base にする。base が 0 なら割り算の例外が起きる (Windows の _itoa と同じ)。 */
+static unsigned int divide_step(unsigned int rest, unsigned int *low, unsigned int base) {
+#ifdef SAKE_PROOF
+    u64 whole = ((u64)rest << 32) | *low;
+    __CPROVER_assert(rest < base, "商が 32 ビットに収まる");
+    *low = (unsigned int)(whole / base);
+    return (unsigned int)(whole % base);
+#else
+    __asm__("divl %2" : "+a"(*low), "+d"(rest) : "rm"(base) : "cc");
+    return rest;
+#endif
+}
+
+/* *value を base で割って書き換え、余りを返す (64 ビットの割り算の助けを使わない)。 */
+unsigned int divide(u64 *value, unsigned int base) {
+    unsigned int high = (unsigned int)(*value >> 32);
+    unsigned int low = (unsigned int)*value;
+    unsigned int rest = 0;
+    /* 上の語が空なら割り算は一回で済む。 */
+    if (high != 0) {
+        rest = divide_step(0, &high, base);
     }
-    while (c >= '0' && c <= '9') {
-        total = total * 10u + (unsigned long)(c - '0');
-        c = *p++;
-    }
-    return sign == '-' ? 0u - total : total;
+    rest = divide_step(rest, &low, base);
+    *value = ((u64)high << 32) | low;
+    return rest;
 }
 
-int atoi(const char *text) {
-    return (int)add_digits(text);
+#include "bytes.h"
+#include "radix.h"
+#include "unnamed.h"
+
+#include "units.h"
+#include "radix.h"
+#include "unnamed.h"
+
+/* ---- 絶対値と商と余り ---------------------------------------------------------------------- */
+
+/* 一番小さい値はそのまま返す。 */
+int abs(int value) {
+    return value < 0 ? (int)(0u - (unsigned int)value) : value;
 }
 
-long atol(const char *text) {
-    return (long)add_digits(text);
+long labs(long value) {
+    return value < 0 ? (long)(0ul - (unsigned long)value) : value;
 }
 
-long long _atoi64(const char *text) {
-    return (long long)read_number(text, NULL, 10, 0, &WIDTH64);
+/* 0 の向きへ丸めた商と余り。EDX:EAX で返す。 */
+typedef struct {
+    int quotient;
+    int remainder;
+} Quotient;
+
+Quotient div(int value, int by) {
+    Quotient result;
+    result.quotient = value / by;
+    result.remainder = value % by;
+    return result;
+}
+
+Quotient ldiv(long value, long by) {
+    return div((int)value, (int)by);
 }

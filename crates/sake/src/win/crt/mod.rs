@@ -31,7 +31,7 @@ struct Case {
 }
 
 /// C のランタイムの扱わない使い方。
-static CASES: [Case; 41] = [
+static CASES: [Case; 33] = [
     Case {
         api: "LeaveCriticalSection",
         case: CrtCase::LeaveByNonOwner,
@@ -82,19 +82,23 @@ static CASES: [Case; 41] = [
     },
     Case {
         api: "_fdopen",
-        case: CrtCase::OpenModeCreateFlags,
+        case: CrtCase::OpenModeCoding,
+    },
+    Case {
+        api: "_isctype",
+        case: CrtCase::KindOutsideTable,
     },
     Case {
         api: "_lock",
         case: CrtCase::LockOutOfRange,
     },
     Case {
-        api: "_read",
-        case: CrtCase::NonRegularFile,
+        api: "_memicmp_l",
+        case: CrtCase::LocaleObject,
     },
     Case {
         api: "_read",
-        case: CrtCase::NullBufferOrLengthOverIntMax,
+        case: CrtCase::NonRegularFile,
     },
     Case {
         api: "_setmbcp",
@@ -109,32 +113,12 @@ static CASES: [Case; 41] = [
         case: CrtCase::ConsoleStdHandleSwap,
     },
     Case {
-        api: "fflush",
-        case: CrtCase::CommitStream,
-    },
-    Case {
-        api: "fopen",
-        case: CrtCase::CtrlZTextFile,
-    },
-    Case {
         api: "fopen",
         case: CrtCase::ConsoleStdHandleSwap,
     },
     Case {
         api: "fopen",
-        case: CrtCase::OpenModeCreateFlags,
-    },
-    Case {
-        api: "fprintf",
-        case: CrtCase::PrecisionOver512,
-    },
-    Case {
-        api: "fprintf",
-        case: CrtCase::WideConversion,
-    },
-    Case {
-        api: "freopen",
-        case: CrtCase::CtrlZTextFile,
+        case: CrtCase::OpenModeCoding,
     },
     Case {
         api: "freopen",
@@ -142,7 +126,7 @@ static CASES: [Case; 41] = [
     },
     Case {
         api: "freopen",
-        case: CrtCase::OpenModeCreateFlags,
+        case: CrtCase::OpenModeCoding,
     },
     Case {
         api: "localtime",
@@ -179,22 +163,6 @@ static CASES: [Case; 41] = [
     Case {
         api: "time",
         case: CrtCase::TimeAfter2038,
-    },
-    Case {
-        api: "vfprintf",
-        case: CrtCase::PrecisionOver512,
-    },
-    Case {
-        api: "vfprintf",
-        case: CrtCase::WideConversion,
-    },
-    Case {
-        api: "vsprintf",
-        case: CrtCase::PrecisionOver512,
-    },
-    Case {
-        api: "vsprintf",
-        case: CrtCase::WideConversion,
     },
 ];
 

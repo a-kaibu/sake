@@ -51,6 +51,16 @@ pub enum Dll {
     Appcore,
     /// コモンコントロール。
     Comctl32,
+    /// DNS の名前。
+    Dnsapi,
+    /// 実行ファイルの像の検査和。
+    Imagehlp,
+    /// DirectX Media Object のメディアの型。
+    Msdmo,
+    /// RPC の UUID と文字列。
+    Rpcrt4,
+    /// 証明書と暗号の文字列。
+    Crypt32,
     /// 共通のダイアログ (ファイルの名前の見せ方)。
     Comdlg32,
     /// Direct3D 11。
@@ -145,7 +155,63 @@ pub enum Dll {
 
 impl Dll {
     /// 全ての DLL。
-    pub const ALL: [Dll; 50] = [Dll::Advapi32, Dll::Appcore, Dll::Avrt, Dll::Combase, Dll::Comctl32, Dll::Comdlg32, Dll::D2d1, Dll::D3d11, Dll::D3d12, Dll::D3d8, Dll::D3d9, Dll::D3dcompiler, Dll::D3dx9, Dll::Ddraw, Dll::Dinput, Dll::Dinput8, Dll::Dsound, Dll::Dwrite, Dll::Dxgi, Dll::Gdi32, Dll::Gdiplus, Dll::Hid, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Msacm32, Dll::Msimg32, Dll::Msvfw32, Dll::Ole32, Dll::Oleaut32, Dll::Psapi, Dll::Quartz, Dll::Sake, Dll::Shcore, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Usp10, Dll::Uxtheme, Dll::Version, Dll::Winhttp, Dll::Winmm, Dll::Ws2_32, Dll::Wtsapi32, Dll::X3daudio1_7, Dll::Xaudio2_8, Dll::Xaudio2_9, Dll::Xinput1_3, Dll::Xinput1_4, Dll::Xinput9_1_0];
+    pub const ALL: &'static [Dll] = &[
+        Dll::Advapi32,
+        Dll::Appcore,
+        Dll::Avrt,
+        Dll::Combase,
+        Dll::Comctl32,
+        Dll::Comdlg32,
+        Dll::Crypt32,
+        Dll::D2d1,
+        Dll::D3d11,
+        Dll::D3d12,
+        Dll::D3d8,
+        Dll::D3d9,
+        Dll::D3dcompiler,
+        Dll::D3dx9,
+        Dll::Ddraw,
+        Dll::Dinput,
+        Dll::Dinput8,
+        Dll::Dnsapi,
+        Dll::Dsound,
+        Dll::Dwrite,
+        Dll::Dxgi,
+        Dll::Gdi32,
+        Dll::Gdiplus,
+        Dll::Hid,
+        Dll::Imagehlp,
+        Dll::Imm32,
+        Dll::Kernel32,
+        Dll::Mpr,
+        Dll::Msacm32,
+        Dll::Msdmo,
+        Dll::Msimg32,
+        Dll::Msvfw32,
+        Dll::Ole32,
+        Dll::Oleaut32,
+        Dll::Psapi,
+        Dll::Quartz,
+        Dll::Rpcrt4,
+        Dll::Sake,
+        Dll::Shcore,
+        Dll::Shell32,
+        Dll::Shlwapi,
+        Dll::User32,
+        Dll::Usp10,
+        Dll::Uxtheme,
+        Dll::Version,
+        Dll::Winhttp,
+        Dll::Winmm,
+        Dll::Ws2_32,
+        Dll::Wtsapi32,
+        Dll::X3daudio1_7,
+        Dll::Xaudio2_8,
+        Dll::Xaudio2_9,
+        Dll::Xinput1_3,
+        Dll::Xinput1_4,
+        Dll::Xinput9_1_0,
+    ];
 
     /// モジュールの名前 (小文字、拡張子なし)。
     ///
@@ -159,6 +225,11 @@ impl Dll {
             Dll::Combase => "combase",
             Dll::Appcore => "kernel.appcore",
             Dll::Comctl32 => "comctl32",
+            Dll::Crypt32 => "crypt32",
+            Dll::Dnsapi => "dnsapi",
+            Dll::Imagehlp => "imagehlp",
+            Dll::Msdmo => "msdmo",
+            Dll::Rpcrt4 => "rpcrt4",
             Dll::Comdlg32 => "comdlg32",
             Dll::D3dcompiler => "d3dcompiler_47",
             Dll::D3d11 => "d3d11",
@@ -222,6 +293,11 @@ impl Dll {
             Dll::Combase => &super::combase::TABLES,
             Dll::Appcore => &super::appcore::TABLES,
             Dll::Comctl32 => &super::comctl32::TABLES,
+            Dll::Crypt32 => &super::crypt32::TABLES,
+            Dll::Dnsapi => &super::dnsapi::TABLES,
+            Dll::Imagehlp => &super::imagehlp::TABLES,
+            Dll::Msdmo => &super::msdmo::TABLES,
+            Dll::Rpcrt4 => &super::rpcrt4::TABLES,
             Dll::Comdlg32 => &super::comdlg32::TABLES,
             Dll::D3dcompiler => &super::d3dcompiler::TABLES,
             Dll::D3d11 => &super::d3d11::TABLES,
@@ -281,7 +357,7 @@ impl Dll {
             Some((stem, extension)) if extension.eq_ignore_ascii_case(".dll") => stem,
             _ => module,
         };
-        Dll::ALL.into_iter().find(|dll| dll.name().eq_ignore_ascii_case(bare))
+        Dll::ALL.iter().copied().find(|dll| dll.name().eq_ignore_ascii_case(bare))
     }
 }
 
@@ -526,7 +602,7 @@ mod tests {
 
     #[test]
     fn names_are_unique_within_a_module() {
-        for dll in Dll::ALL {
+        for &dll in Dll::ALL {
             let all = module(dll);
             for (index, api) in all.iter().enumerate() {
                 assert_eq!(api.module, dll, "{} は {dll:?} の表にある", api.name);
@@ -538,7 +614,7 @@ mod tests {
 
     #[test]
     fn every_api_is_found_where_the_tables_put_it() {
-        for dll in Dll::ALL {
+        for &dll in Dll::ALL {
             let listed: Vec<*const Api> = module(dll).into_iter().map(core::ptr::from_ref).collect();
             let expected: Vec<*const Api> = dll.tables().iter().flat_map(|apis| apis.iter()).map(core::ptr::from_ref).collect();
             assert_eq!(listed, expected, "{dll:?}");
@@ -568,7 +644,7 @@ mod tests {
 
     #[test]
     fn every_dll_is_named_back() {
-        for dll in Dll::ALL {
+        for &dll in Dll::ALL {
             let name = dll.name();
             assert_eq!(name, name.to_ascii_lowercase());
             for spelled in [name.to_owned(), name.to_ascii_uppercase(), format!("{name}.dll"), format!("{}.DLL", name.to_ascii_uppercase())] {

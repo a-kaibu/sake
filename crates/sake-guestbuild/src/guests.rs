@@ -207,8 +207,21 @@ const FORWARDS: [(&str, &str); 2] = [
 const DLL_BASE: &str = "/base:0x10000000";
 /// import ライブラリを作る C のランタイムの DLL (guest/crt/<名前>.def)。
 const RUNTIMES: [&str; 1] = ["msvcrt"];
-/// import ライブラリを作る DLL。
-const DLLS: [&str; 35] = ["kernel32", "user32", "gdi32", "winmm", "ddraw", "advapi32", "ole32", "oleaut32", "comctl32", "comdlg32", "version", "shell32", "mpr", "dsound", "dinput8", "d3dx9_35", "ws2_32", "imm32", "shlwapi", "dxgi", "d3d11", "d3d12", "hid", "winhttp", "msvfw32", "psapi", "gdiplus", "d3d8", "d3d9", "msacm32", "dinput", "d2d1", "dwrite", "msimg32", "d3dcompiler_47"];
+/// import ライブラリを作る DLL の一覧の置き場 (guest/ からの名前)。一覧を源に書くと、DLL を足すたびに、源のハッシュで残した native-guest
+/// (scripts/ci/native-guest.sh) を作り直すことになる。
+const DLLS: &str = "libraries.txt";
+
+/// import ライブラリを作る DLL の一覧。
+fn dlls(guest: &Path) -> Result<Vec<String>, String> {
+    let path = guest.join(DLLS);
+    let text = std::fs::read_to_string(&path).map_err(|error| format!("{}: {error}", path.display()))?;
+    let names: Vec<String> = text.lines().filter(|line| !line.starts_with('#')).map(str::to_owned).collect();
+    let mut seen = std::collections::BTreeSet::new();
+    match names.iter().find(|name| !seen.insert(name.as_str())) {
+        Some(twice) => Err(format!("{}: {twice} が二度ある", path.display())),
+        None => Ok(names),
+    }
+}
 
 /// 実行ファイルに結合するライブラリ。
 pub struct Libraries {
@@ -250,7 +263,7 @@ pub fn wide_library(def: &Path, lib: &Path) -> Result<(), String> {
 /// 道具が失敗した。
 pub fn libraries(guest: &Path, out: &Path) -> Result<Libraries, String> {
     // C のランタイム (sake では sake-crt の DLL、Windows 実機では OS の DLL) の .def は guest/crt/ にある。
-    let imported: Vec<(PathBuf, PathBuf)> = DLLS
+    let imported: Vec<(PathBuf, PathBuf)> = dlls(guest)?
         .iter()
         .map(|dll| (guest.join(format!("{dll}.def")), out.join(format!("{dll}.lib"))))
         .chain(RUNTIMES.iter().map(|dll| (guest.join("crt").join(format!("{dll}.def")), out.join(format!("{dll}.lib")))))
