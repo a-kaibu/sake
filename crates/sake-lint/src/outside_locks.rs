@@ -135,9 +135,9 @@ fn optional_dependency_always_used(repo: &mut Repo) {
     repo.edit("crates/sake/Cargo.toml", |text| text.replacen("linkme = { workspace = true, optional = true }\n", "linkme.workspace = true\n", 1));
 }
 
-/// 自己試験: 外した依存が fuzz の Cargo.lock に残る。
+/// 自己試験: 本体とビルドの両方から外した依存が fuzz の Cargo.lock に残る。
 fn removed_dependency_locked(repo: &mut Repo) {
-    repo.edit("crates/sake/Cargo.toml", |text| text.replacen("libm.workspace = true\n", "", 1));
+    repo.edit("crates/sake/Cargo.toml", |text| text.replace("libm.workspace = true\n", ""));
 }
 
 /// 自己試験: fuzz の Cargo.lock を消す。

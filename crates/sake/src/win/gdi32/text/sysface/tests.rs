@@ -48,9 +48,9 @@ fn the_pgothic_advances_follow_hmtx() {
     assert_eq!(
         fields,
         [
-            (256, 220, 128, 505, 400, Panose { family: 2, serif: 11 }, true, CharRange { first: 0, last: 65518 }),
-            (256, 220, 107, 505, 400, Panose { family: 2, serif: 11 }, false, CharRange { first: 0, last: 65518 }),
-            (256, 220, 107, 505, 400, Panose { family: 2, serif: 11 }, false, CharRange { first: 0, last: 65518 }),
+            (256, 220, 128, 505, 400, Panose { family: 2, serif: 11, proportion: 9 }, true, CharRange { first: 0, last: 65518 }),
+            (256, 220, 107, 505, 400, Panose { family: 2, serif: 11, proportion: 0 }, false, CharRange { first: 0, last: 65518 }),
+            (256, 220, 107, 505, 400, Panose { family: 2, serif: 11, proportion: 0 }, false, CharRange { first: 0, last: 65518 }),
         ]
     );
     let gothic_letters: u32 = ('A'..='Z').chain('a'..='z').map(|ch| u32::from(file.faces[0].advances[usize::from(glyph(&file, 0, ch))])).sum();

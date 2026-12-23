@@ -6,6 +6,7 @@
 //! | `tree` | ディレクトリの木: 名前をたどる、つなぐ、外す、使われなくなったものを放す |
 //! | `table` | 開いたファイルとパイプと記述子の表 |
 //! | `open` | 開いたものへの操作 (open・read・write・lseek・dup など) |
+//! | `contents` | 記述子に依らずに内容を見る口 (メモリへの対応づけ) |
 //! | `path` | 名前への操作 (stat・mkdir・link・unlink・rename など) |
 //! | `program` | プログラムを実行するためにファイルを引く、動いているプログラム、`/proc` |
 //! | `linux` | 名前への操作のうち、Linux が確かめる順 |
@@ -21,6 +22,7 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+mod contents;
 mod directory;
 mod linux;
 mod listing;
@@ -38,6 +40,7 @@ mod times;
 mod touch;
 mod tree;
 
+pub use crate::contents::FileId;
 pub use crate::listing::Listed;
 pub use crate::name::Names;
 pub use crate::open::{Create, LastLink, Open, Whence};

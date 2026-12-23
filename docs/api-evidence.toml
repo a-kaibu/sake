@@ -598,6 +598,15 @@ domain = "最初の定数と数の全ての 32 ビットの値"
 
 [[check]]
 apis = [
+    "d3d11!ID3D11DeviceContext2::ClearDepthStencilView", "d3d11!ID3D11DeviceContext2::ClearRenderTargetView",
+    "d3d11!ID3D11DeviceContext2::ClearUnorderedAccessViewFloat",
+]
+clauses = []
+kani = "d3d11_unorm_is_nearest"
+domain = "全ての 32 ビットの単精度の値を 255 倍した整数。他の倍率は実機の出力だけ"
+
+[[check]]
+apis = [
     "d3d11!ID3D11DeviceContext2::CopyResource", "d3d11!ID3D11DeviceContext2::CopySubresourceRegion", "d3d11!ID3D11DeviceContext2::UpdateSubresource",
 ]
 clauses = []
@@ -2284,16 +2293,76 @@ kani = "user_scroll_set_empty"
 domain = "任意の縦横の範囲と大きさ"
 
 [[check]]
+apis = ["comctl32!ImageList_Add", "comctl32!ImageList_Create", "comctl32!ImageList_SetIconSize"]
+clauses = []
+kani = "imagelist_expanse"
+domain = "8 ビットの枠の数と大きさ"
+
+[[check]]
+apis = ["comctl32!ImageList_Add", "comctl32!ImageList_Create"]
+clauses = []
+kani = "imagelist_room"
+domain = "画像の数が持てる数以下の、任意の数"
+
+[[check]]
+apis = ["comctl32!ImageList_Add", "comctl32!ImageList_Remove", "comctl32!ImageList_SetBkColor", "comctl32!ImageList_Draw", "comctl32!ImageList_DrawEx"]
+clauses = []
+kani = "imagelist_places"
+domain = "8 ビットの番号と大きさ"
+
+[[check]]
+apis = ["comctl32!ImageList_Create", "comctl32!ImageList_Read", "comctl32!ImageList_Destroy", "comctl32!ImageList_GetBkColor", "comctl32!ImageList_GetIconSize", "comctl32!ImageList_GetImageCount", "comctl32!ImageList_GetImageInfo"]
+clauses = []
+kani = "imagelist_handles"
+domain = "任意の 32 ビットの最も大きいハンドルと、並びの無い場合"
+
+[[check]]
+apis = ["comctl32!ImageList_Create", "comctl32!ImageList_SetBkColor", "comctl32!ImageList_Draw", "comctl32!ImageList_DrawEx"]
+clauses = []
+kani = "imagelist_flags"
+domain = "任意の 32 ビットの印と背景の色"
+
+[[check]]
+apis = ["comctl32!ImageList_Draw", "comctl32!ImageList_DrawEx"]
+clauses = []
+kani = "gdi_mixed"
+domain = "5 ビットと 8 ビットの成分の任意の二つの画素と、二つの割合"
+
+[[check]]
+apis = ["comctl32!ImageList_Draw", "comctl32!ImageList_DrawEx"]
+clauses = []
+kani = "imagelist_bench_grown"
+domain = "任意の二つの大きさ"
+
+[[check]]
+apis = ["comctl32!ImageList_Draw", "comctl32!ImageList_DrawEx"]
+clauses = []
+kani = "imagelist_blend_kept"
+domain = "任意の覚えた色表・前の色・割合"
+
+[[check]]
+apis = ["comctl32!ImageList_Draw", "comctl32!ImageList_DrawEx"]
+clauses = []
+kani = "imagelist_inside"
+domain = "0 以上の任意の位置と、任意の大きさと帯"
+
+[[check]]
+apis = ["comctl32!ImageList_Draw", "comctl32!ImageList_DrawEx"]
+clauses = []
+kani = "imagelist_speckled"
+domain = "任意の位置・画素・前の色"
+
+[[check]]
+apis = ["comctl32!ImageList_Draw", "comctl32!ImageList_DrawEx"]
+clauses = []
+kani = "imagelist_ways"
+domain = "任意の印と背景の色"
+
+[[check]]
 apis = ["comctl32!ImageList_GetImageInfo"]
 clauses = []
 kani = "imagelist_cell"
 domain = "16 ビットの番号と 8 ビットの大きさ"
-
-[[check]]
-apis = ["comctl32!ImageList_Read", "comctl32!ImageList_Destroy", "comctl32!ImageList_GetBkColor", "comctl32!ImageList_GetIconSize", "comctl32!ImageList_GetImageCount", "comctl32!ImageList_GetImageInfo"]
-clauses = []
-kani = "imagelist_handles"
-domain = "任意の 32 ビットの最も大きいハンドルと、並びの無い場合"
 
 [[check]]
 apis = ["comctl32!ImageList_Read"]
@@ -2440,13 +2509,7 @@ kani = "d3d11_sample_counts"
 domain = "標本の表の三つの値と、全ての 32 ビットの数"
 
 [[check]]
-apis = ["d3d11!ID3D11DeviceContext2::ClearDepthStencilView", "d3d11!ID3D11DeviceContext2::ClearRenderTargetView"]
-clauses = []
-kani = "d3d11_unorm_is_nearest"
-domain = "全ての 32 ビットの単精度の値を 255 倍した整数。他の倍率は実機の出力だけ"
-
-[[check]]
-apis = ["d3d11!ID3D11DeviceContext2::ClearRenderTargetView"]
+apis = ["d3d11!ID3D11DeviceContext2::ClearRenderTargetView", "d3d11!ID3D11DeviceContext2::ClearUnorderedAccessViewFloat"]
 clauses = []
 kani = "d3d11_half_truncates"
 domain = "全ての 32 ビットの単精度の値"
@@ -2454,8 +2517,26 @@ domain = "全ての 32 ビットの単精度の値"
 [[check]]
 apis = ["d3d11!ID3D11DeviceContext2::ClearRenderTargetView"]
 clauses = []
+kani = "d3d11_sint_truncates"
+domain = "全ての 32 ビットの単精度の値を 16 ビットの符号つきの整数に"
+
+[[check]]
+apis = ["d3d11!ID3D11DeviceContext2::ClearRenderTargetView"]
+clauses = []
 kani = "d3d11_uint8_truncates"
-domain = "全ての 32 ビットの単精度の値"
+domain = "全ての 32 ビットの単精度の値を 8 ビットの整数に"
+
+[[check]]
+apis = ["d3d11!ID3D11DeviceContext2::ClearRenderTargetView"]
+clauses = []
+kani = "d3d11_uint_truncates"
+domain = "全ての 32 ビットの単精度の値を 16 ビットの整数に"
+
+[[check]]
+apis = ["d3d11!ID3D11DeviceContext2::ClearUnorderedAccessViewUint"]
+clauses = []
+kani = "d3d11_raw_keeps_low_bits"
+domain = "全ての 32 ビットの値と幅"
 
 [[check]]
 apis = ["d3d11!ID3D11DeviceContext2::Map", "d3d11!ID3D11DeviceContext2::Unmap"]
@@ -4191,6 +4272,55 @@ test = "sake::guests gdipdraw::the_default_host_matches_windows"
 domain = "16 ビットの全ての位置と終わり、32 ビットの全ての誤差 (Walk::step)"
 
 [[check]]
+apis = ["gdiplus!GdipDrawString"]
+clauses = []
+kani = "gdiplus_font_decorations"
+test = "sake::guests gdipstr::the_default_host_matches_windows"
+domain = "書式と面の旗と太さの全ての値 (is_restyled・is_emboldened)"
+
+[[check]]
+apis = ["gdiplus!GdipDrawString"]
+clauses = []
+kani = "gdiplus_printed_inks"
+test = "sake::guests gdipink::the_default_host_matches_windows"
+domain = "筆の色と薄める濃さの全ての値 (Pigment)"
+
+[[check]]
+apis = ["gdiplus!GdipDrawString"]
+clauses = []
+kani = "gdiplus_printed_spans"
+test = "sake::guests gdipover::the_default_host_matches_windows"
+domain = "描く位置・切る範囲・絵の幅の全ての値 (within)"
+
+[[check]]
+apis = ["gdiplus!GdipDrawString"]
+clauses = []
+kani = "gdiplus_text_even_shares"
+test = "sake::guests gdippace::the_default_host_matches_windows"
+domain = "8 ビットの全ての長さと、三つまでの数 (nearest・share)"
+
+[[check]]
+apis = ["gdiplus!GdipDrawString"]
+clauses = []
+kani = "gdiplus_text_hints"
+test = "sake::guests gdipauto::the_default_host_matches_windows"
+domain = "滑らかさの全 u32 (Hint::given・Hint::system)"
+
+[[check]]
+apis = ["gdiplus!GdipDrawString"]
+clauses = []
+kani = "gdiplus_text_inner_cells"
+test = "sake::guests gdippace::the_default_host_matches_windows"
+domain = "四つの字の、空白かの全ての組 (inner)"
+
+[[check]]
+apis = ["gdiplus!GdipDrawString"]
+clauses = []
+kani = "gdiplus_text_scripts"
+test = "sake::guests gdiprun::the_default_host_matches_windows"
+domain = "全ての種類の組と、区切らない字 (Script::starts)"
+
+[[check]]
 apis = ["gdiplus!GdipFillRectangle", "gdiplus!GdipFillRectangleI"]
 clauses = []
 kani = "gdiplus_covered_samples"
@@ -4301,6 +4431,13 @@ clauses = []
 kani = "gdiplus_page_units"
 test = "sake::guests gdipgfx::the_default_host_matches_windows"
 domain = "単位の番号の全 u32"
+
+[[check]]
+apis = ["gdiplus!GdipGetTextContrast", "gdiplus!GdipSetTextContrast"]
+clauses = []
+kani = "gdiplus_matrix_handles_differ"
+test = "sake::guests gdipink::the_default_host_matches_windows"
+domain = "渡した数の全 u32 の組"
 
 [[check]]
 apis = ["gdiplus!GdipIsEmptyRegion"]
@@ -9531,6 +9668,36 @@ apis = ["usp10!ScriptRecordDigitSubstitution"]
 clauses = []
 kani = "usp10_digit_substitution"
 domain = "既定のロケールの桁の置き換えの二語"
+
+[[check]]
+apis = ["uxtheme!BeginBufferedPaint", "uxtheme!EndBufferedPaint", "uxtheme!GetBufferedPaintBits", "uxtheme!GetBufferedPaintDC", "uxtheme!GetBufferedPaintTargetDC", "uxtheme!GetBufferedPaintTargetRect"]
+clauses = []
+kani = "buffered_paint_handles"
+domain = "任意の数"
+
+[[check]]
+apis = ["uxtheme!BeginBufferedPaint", "uxtheme!GetBufferedPaintBits"]
+clauses = []
+kani = "buffered_paint_form_and_size"
+domain = "任意の番号と四角"
+
+[[check]]
+apis = ["uxtheme!BufferedPaintClear", "uxtheme!BufferedPaintSetAlpha"]
+clauses = []
+kani = "buffered_paint_change_keeps_the_colour"
+domain = "任意の画素と上の 8 ビット"
+
+[[check]]
+apis = ["uxtheme!BufferedPaintClear", "uxtheme!BufferedPaintSetAlpha"]
+clauses = []
+kani = "buffered_paint_turned_is_not_flat"
+domain = "任意の四角"
+
+[[check]]
+apis = ["uxtheme!BufferedPaintInit", "uxtheme!BufferedPaintUnInit"]
+clauses = []
+kani = "buffered_paint_counts"
+domain = "任意の数"
 
 [[check]]
 apis = ["uxtheme!IsAppThemed", "uxtheme!IsThemeActive", "uxtheme!GetThemeAppProperties"]

@@ -39,3 +39,4 @@ rpcrt4
 dnsapi
 imagehlp
 msdmo
+uxtheme
