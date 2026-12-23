@@ -83,6 +83,8 @@ pub(super) struct Procs {
     pub(super) ended: BTreeMap<ProcessId, u32>,
     /// ゲストから見える音の出力装置 (新しいプロセスの winmm の始めの状態)。
     pub(super) speakers: crate::run::Speakers,
+    /// 始まりから全てのプロセスが使った CPU の時間 (ナノ秒)。
+    busy: u64,
 }
 
 impl Procs {
@@ -94,7 +96,7 @@ impl Procs {
     /// 篩型で絞らない: 番号はどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(ProcessId, u32, crate::run::Speakers) -> Procs)]
     pub(super) const fn new(root: ProcessId, next_pid: u32, speakers: crate::run::Speakers) -> Procs {
-        Procs { root, parked: BTreeMap::new(), next_pid, ended: BTreeMap::new(), speakers }
+        Procs { root, parked: BTreeMap::new(), next_pid, ended: BTreeMap::new(), speakers, busy: 0 }
     }
 }
 
@@ -321,6 +323,46 @@ impl Windows {
         self.switch_to(process)
     }
 
+    /// 実行していたスレッド `thread` に CPU の時間 `nanos` (ナノ秒) を付ける。
+    ///
+    /// # 契約
+    /// - 前: 動いているプロセスは `thread` のプロセス @caller
+    /// - 拒む: スレッドの状態か記録が無ければ内部の不変条件の違反 (何も変えない)
+    /// - 後: スレッドとそのプロセスとシステムの使った時間が `nanos` 増える @test(sake::cputime computing_threads_are_charged_the_cpu_time)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 時間はどの値でも (足し算は端で止まる)
+    #[flux_rs::spec(fn(&mut Self, ThreadId, u64) -> Result<(), End>)]
+    pub(crate) fn charge(&mut self, thread: ThreadId, nanos: u64) -> Result<(), End> {
+        let id = self.core.threads.get(&thread).ok_or(state("時間を付けるスレッドの状態が無い"))?.id;
+        self.core.records.charge(id, nanos).ok_or(state("時間を付けるスレッドの記録が無い"))?;
+        self.procs.busy = self.procs.busy.saturating_add(nanos);
+        Ok(())
+    }
+
+    /// 始まりから全てのプロセスが使った CPU の時間 (ナノ秒)。
+    ///
+    /// # 契約
+    /// - 後: [`Windows::charge`] で付けた時間の和 @test(sake::cputime computing_threads_are_charged_the_cpu_time)
+    ///
+    /// 篩型で絞らない: 時間はどの値でも (覚えた値を返すだけ)
+    #[flux_rs::spec(fn(&Self) -> u64)]
+    pub(super) const fn busy_nanos(&self) -> u64 {
+        self.procs.busy
+    }
+
+    /// 番号 `id` のスレッドが、休んでいる終わっていないプロセスにあるか。
+    ///
+    /// # 契約
+    /// - 後: 動いているプロセスの他の、終わっていないプロセスに番号 `id` のスレッドがあれば真 @test(sake::guests procthr::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> bool)]
+    pub(super) fn foreign_thread(&self, id: u32) -> bool {
+        self.procs.parked.values().any(|parked| parked.core.exit.is_none() && parked.core.threads.values().any(|thread| thread.id == id))
+    }
+
     /// 進行中の要求 `io` を待つスレッドのプロセスを動いているプロセスにする。どのプロセスも待っていなければ
     /// 何もしない。
     ///
@@ -365,6 +407,14 @@ impl Windows {
         } else {
             self.procs.parked.get(&self.procs.root).map(|parked| &parked.core)
         }
+    }
+
+    /// 全てのプロセスの核 (動いているもの、休んでいるもの)。
+    ///
+    /// # 契約
+    /// - 後: 動いているプロセスの核、続いて休んでいるプロセスの核 @test(sake::guests enumthread::the_default_host_matches_windows)
+    pub(crate) fn cores(&self) -> impl Iterator<Item = &Core> {
+        core::iter::once(&self.core).chain(self.procs.parked.values().map(|parked| &parked.core))
     }
 
     /// `process` の核 (動いていても休んでいても)。

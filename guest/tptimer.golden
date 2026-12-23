@@ -183,6 +183,13 @@ wait.section:
   info=0xc0000022
   escaped=0x00000001
   error=0x00000000
+wait.forbidden:
+  raised=0xc000070a
+  flags=0x00000001
+  params=0x00000005
+  info=0xc0000022
+  escaped=0x00000001
+  error=0x00001234
 wait.mutex:
   raised=0xc000070a
   flags=0x00000001

@@ -3,6 +3,7 @@
 use crate::guest::PageLen;
 use crate::win::abi::{self, Guest};
 use super::*;
+use crate::win::word::Word;
 use crate::win::callback::{After, Arg, Callback, Ending, FlsCleanup, FlsDone, Then};
 
 #[cfg(kani)]
@@ -146,7 +147,7 @@ impl Windows {
 
         let tls = match self.core.tls {
             None => None,
-            Some(dir) => match self.thread_tls(env, dir, teb)? {
+            Some(dir) => match self.thread_tls(env, dir, (Word::Narrow, teb.wrapping_add(TEB_TLS_POINTER)))? {
                 Ok(block) => Some(block),
                 Err(resource) => {
                     env.kernel.release_object(self.core.process, exit)?;
@@ -172,12 +173,12 @@ impl Windows {
         cpu.fpu.set_control(THREAD_CONTROL);
         cpu.fs_base = teb.get();
         self.core.threads.insert(thread, ThreadState { cpu, id, start: start.get(), teb, stack: stack_base, tls, expansion: None, attach, io_done, pending: None, callbacks: Vec::new() });
-        self.core.records.open(id, thread, exit);
+        self.core.records.open(id, thread, exit, self.kernel32.settings.habits(), env.host.wall().utc);
         Ok(Ok(id))
     }
 
     /// スレッドの TLS: 初めの内容 (実行ファイルの今の中身) と 0 の埋め草をページの境から置き、その後に
-    /// 指し先の表 (番号 0 が実行ファイル) を置いて、スレッド環境から指す。置いた領域を返す。
+    /// 指し先の表 (番号 0 が実行ファイル) を語の幅の境に置いて、スレッド環境の欄 `pointer` から指す。置いた領域を返す。
     ///
     /// # 契約
     /// - 前: `dir` は実行ファイルの TLS のディレクトリ @caller
@@ -187,23 +188,23 @@ impl Windows {
     /// - 失敗: 変えうる env, self.kernel32 — 領域を確定した後で書けずに止まる
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, crate::pe::Tls, Va) -> Result<Result<(Va, u32), Resource>, End>)]
-    fn thread_tls(&mut self, env: &mut Env<'_>, dir: crate::pe::Tls, teb: Va) -> Result<Result<(Va, u32), Resource>, End> {
+    #[flux_rs::spec(fn(&mut Self, &mut Env, crate::pe::Tls, (Word, Va)) -> Result<Result<(Va, u32), Resource>, End>)]
+    pub(super) fn thread_tls(&mut self, env: &mut Env<'_>, dir: crate::pe::Tls, (word, pointer): (Word, Va)) -> Result<Result<(Va, u32), Resource>, End> {
         let template = usize::try_from(dir.end.wrapping_sub(dir.start)).map_err(|_| state("TLS の内容の長さ"))?;
         let mut data = vec![0u8; template];
         abi::read_into(self.core.process, env, Va::new(dir.start), &mut data).or_fault()?.map_err(|_| state("TLS の初めの内容を読めない"))?;
         let content = u32::try_from(template).ok().and_then(|len| len.checked_add(dir.zero_fill)).ok_or(state("TLS の内容の長さ"))?;
-        let table_at = align_up(content, 4).ok_or(state("TLS の内容の長さ"))?;
-        let Some(len) = table_at.checked_add(4).and_then(PageLen::granules) else { return Ok(Err(Resource::BackingBytes)) };
+        let table_at = align_up(content, word.len()).ok_or(state("TLS の内容の長さ"))?;
+        let Some(len) = table_at.checked_add(word.len()).and_then(PageLen::granules) else { return Ok(Err(Resource::BackingBytes)) };
         let block = match self.allocate(env, len, super::kernel32::vm::Origin::ThreadTls)? {
             Ok(block) => block,
             Err(resource) => return Ok(Err(resource)),
         };
         let table = block.wrapping_add(table_at);
-        // 確保したばかりの領域は 0 なので、埋め草は書かない。
+        // 確保したばかりの領域は 0 なので、埋め草も、広い語の上の半分も書かない。
         abi::write_bytes(self.core.process, env, block, &data)
             .and_then(|()| abi::write_u32(self.core.process, env, table, block.get()))
-            .and_then(|()| abi::write_u32(self.core.process, env, teb.wrapping_add(TEB_TLS_POINTER), table.get()))
+            .and_then(|()| abi::write_u32(self.core.process, env, pointer, table.get()))
             .or_fault()?
             .map_err(|_| state("TLS の領域へ書けない"))?;
         Ok(Ok((block, len.get())))

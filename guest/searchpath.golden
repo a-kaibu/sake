@@ -1,0 +1,259 @@
+searchpath: start
+long [ab.tmp] size=0x00000257 a: result=0x00000006 error=0x000004d2 text=ab.tmp w: result=0x00000006 error=0x000004d2 text=ab.tmp
+long [AB.TMP] size=0x00000257 a: result=0x00000006 error=0x000004d2 text=ab.tmp w: result=0x00000006 error=0x000004d2 text=ab.tmp
+long [Mixed Case Name.text] size=0x00000257 a: result=0x00000014 error=0x000004d2 text=Mixed Case Name.text w: result=0x00000014 error=0x000004d2 text=Mixed Case Name.text
+long [mixed case name.TEXT] size=0x00000257 a: result=0x00000014 error=0x000004d2 text=mixed case name.TEXT w: result=0x00000014 error=0x000004d2 text=mixed case name.TEXT
+long [Long Directory] size=0x00000257 a: result=0x0000000e error=0x000004d2 text=Long Directory w: result=0x0000000e error=0x000004d2 text=Long Directory
+long [long directory\inner file.text] size=0x00000257 a: result=0x0000001e error=0x000004d2 text=long directory\inner file.text w: result=0x0000001e error=0x000004d2 text=long directory\inner file.text
+long [LONG DIRECTORY\] size=0x00000257 a: result=0x0000000f error=0x000004d2 text=LONG DIRECTORY\ w: result=0x0000000f error=0x000004d2 text=LONG DIRECTORY\
+long [Long Directory\\inner file.text] size=0x00000257 a: result=0x0000001f error=0x000004d2 text=Long Directory\\inner file.text w: result=0x0000001f error=0x000004d2 text=Long Directory\\inner file.text
+long [Long Directory/inner file.text] size=0x00000257 a: result=0x0000001e error=0x000004d2 text=Long Directory/inner file.text w: result=0x0000001e error=0x000004d2 text=Long Directory/inner file.text
+long [.\ab.tmp] size=0x00000257 a: result=0x00000008 error=0x000004d2 text=.\ab.tmp w: result=0x00000008 error=0x000004d2 text=.\ab.tmp
+long [Long Directory\..\ab.tmp] size=0x00000257 a: result=0x00000018 error=0x000004d2 text=Long Directory\..\ab.tmp w: result=0x00000018 error=0x000004d2 text=Long Directory\..\ab.tmp
+long [.] size=0x00000257 a: result=0x00000001 error=0x000004d2 text=. w: result=0x00000001 error=0x000004d2 text=.
+long [..\sp.dir] size=0x00000257 a: result=0x00000009 error=0x000004d2 text=..\sp.dir w: result=0x00000009 error=0x000004d2 text=..\sp.dir
+long [missing.tmp] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched w: result=0x00000000 error=0x00000002 untouched
+long [missing.dir\ab.tmp] size=0x00000257 a: result=0x00000000 error=0x00000003 untouched w: result=0x00000000 error=0x00000003 untouched
+long [] size=0x00000257 a: result=0x00000000 error=0x00000003 untouched w: result=0x00000000 error=0x00000003 untouched
+long [a|b] size=0x00000257 a: result=0x00000000 error=0x0000007b untouched w: result=0x00000000 error=0x0000007b untouched
+long [ab.tmp\] size=0x00000257 a: result=0x00000000 error=0x0000010b untouched w: result=0x00000000 error=0x0000010b untouched
+long [\] size=0x00000257 a: result=0x00000001 error=0x000004d2 text=\ w: result=0x00000001 error=0x000004d2 text=\
+long [C:\] size=0x00000257 a: result=0x00000003 error=0x000004d2 text=C:\ w: result=0x00000003 error=0x000004d2 text=C:\
+long [c:\windows\SYSTEM32] size=0x00000257 a: result=0x00000013 error=0x000004d2 text=c:\Windows\System32 w: result=0x00000013 error=0x000004d2 text=c:\Windows\System32
+long [C:\WINDOWS] size=0x00000257 a: result=0x0000000a error=0x000004d2 text=C:\Windows w: result=0x0000000a error=0x000004d2 text=C:\Windows
+long [Q:\x] size=0x00000257 a: result=0x00000000 error=0x00000003 untouched w: result=0x00000000 error=0x00000003 untouched
+long [NULL] size=0x00000257 a: result=0x00000000 error=0x00000057 untouched w: result=0x00000000 error=0x00000057 untouched
+long [<here>\MIXED case NAME.text] size=0x00000257 a: result=0x00000015 error=0x000004d2 text=<here>\MIXED case NAME.text w: result=0x00000015 error=0x000004d2 text=<here>\MIXED case NAME.text
+long [AB.TMP] size=0x00000000 a: result=0x00000007 error=0x000004d2 untouched w: result=0x00000007 error=0x000004d2 untouched
+long [AB.TMP] size=0x00000001 a: result=0x00000007 error=0x000004d2 untouched w: result=0x00000007 error=0x000004d2 untouched
+long [AB.TMP] size=0x00000006 a: result=0x00000007 error=0x000004d2 untouched w: result=0x00000007 error=0x000004d2 untouched
+long [AB.TMP] size=0x00000007 a: result=0x00000006 error=0x000004d2 text=ab.tmp w: result=0x00000006 error=0x000004d2 text=ab.tmp
+long [AB.TMP] size=0x00000008 a: result=0x00000006 error=0x000004d2 text=ab.tmp w: result=0x00000006 error=0x000004d2 text=ab.tmp
+same_buffer result=0x0000000f error=0x000004d2 text=<here>\long directory null=0x00000007 error=0x000004d2
+short [ab.tmp] size=0x00000257 a: result=0x00000006 error=0x000004d2 text=ab.tmp w: result=0x00000006 error=0x000004d2 text=ab.tmp
+short [AB.TMP] size=0x00000257 a: result=0x00000006 error=0x000004d2 text=AB.TMP w: result=0x00000006 error=0x000004d2 text=AB.TMP
+short [Mixed Case Name.text] size=0x00000257 a: result=0x00000014 error=0x000004d2 text=Mixed Case Name.text w: result=0x00000014 error=0x000004d2 text=Mixed Case Name.text
+short [mixed case name.TEXT] size=0x00000257 a: result=0x00000014 error=0x000004d2 text=mixed case name.TEXT w: result=0x00000014 error=0x000004d2 text=mixed case name.TEXT
+short [Long Directory] size=0x00000257 a: result=0x0000000e error=0x000004d2 text=Long Directory w: result=0x0000000e error=0x000004d2 text=Long Directory
+short [long directory\inner file.text] size=0x00000257 a: result=0x0000001e error=0x000004d2 text=long directory\inner file.text w: result=0x0000001e error=0x000004d2 text=long directory\inner file.text
+short [LONG DIRECTORY\] size=0x00000257 a: result=0x0000000f error=0x000004d2 text=LONG DIRECTORY\ w: result=0x0000000f error=0x000004d2 text=LONG DIRECTORY\
+short [Long Directory\\inner file.text] size=0x00000257 a: result=0x0000001f error=0x000004d2 text=Long Directory\\inner file.text w: result=0x0000001f error=0x000004d2 text=Long Directory\\inner file.text
+short [Long Directory/inner file.text] size=0x00000257 a: result=0x0000001e error=0x000004d2 text=Long Directory/inner file.text w: result=0x0000001e error=0x000004d2 text=Long Directory/inner file.text
+short [.\ab.tmp] size=0x00000257 a: result=0x00000008 error=0x000004d2 text=.\ab.tmp w: result=0x00000008 error=0x000004d2 text=.\ab.tmp
+short [Long Directory\..\ab.tmp] size=0x00000257 a: result=0x00000018 error=0x000004d2 text=Long Directory\..\ab.tmp w: result=0x00000018 error=0x000004d2 text=Long Directory\..\ab.tmp
+short [.] size=0x00000257 a: result=0x00000001 error=0x000004d2 text=. w: result=0x00000001 error=0x000004d2 text=.
+short [..\sp.dir] size=0x00000257 a: result=0x00000009 error=0x000004d2 text=..\sp.dir w: result=0x00000009 error=0x000004d2 text=..\sp.dir
+short [missing.tmp] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched w: result=0x00000000 error=0x00000002 untouched
+short [missing.dir\ab.tmp] size=0x00000257 a: result=0x00000000 error=0x00000003 untouched w: result=0x00000000 error=0x00000003 untouched
+short [] size=0x00000257 a: result=0x00000000 error=0x00000003 untouched w: result=0x00000000 error=0x00000003 untouched
+short [a|b] size=0x00000257 a: result=0x00000000 error=0x0000007b untouched w: result=0x00000000 error=0x0000007b untouched
+short [ab.tmp\] size=0x00000257 a: result=0x00000000 error=0x0000010b untouched w: result=0x00000000 error=0x0000010b untouched
+short [\] size=0x00000257 a: result=0x00000001 error=0x000004d2 text=\ w: result=0x00000001 error=0x000004d2 text=\
+short [C:\] size=0x00000257 a: result=0x00000003 error=0x000004d2 text=C:\ w: result=0x00000003 error=0x000004d2 text=C:\
+short [c:\windows\SYSTEM32] size=0x00000257 a: result=0x00000013 error=0x000004d2 text=c:\windows\SYSTEM32 w: result=0x00000013 error=0x000004d2 text=c:\windows\SYSTEM32
+short [C:\WINDOWS] size=0x00000257 a: result=0x0000000a error=0x000004d2 text=C:\WINDOWS w: result=0x0000000a error=0x000004d2 text=C:\WINDOWS
+short [Q:\x] size=0x00000257 a: result=0x00000000 error=0x00000003 untouched w: result=0x00000000 error=0x00000003 untouched
+short [NULL] size=0x00000257 a: result=0x00000000 error=0x00000057 untouched w: result=0x00000000 error=0x00000057 untouched
+short [<here>\MIXED case NAME.text] size=0x00000257 a: result=0x00000015 error=0x000004d2 text=<here>\MIXED case NAME.text w: result=0x00000015 error=0x000004d2 text=<here>\MIXED case NAME.text
+short [AB.TMP] size=0x00000000 a: result=0x00000007 error=0x000004d2 untouched w: result=0x00000007 error=0x000004d2 untouched
+short [AB.TMP] size=0x00000001 a: result=0x00000007 error=0x000004d2 untouched w: result=0x00000007 error=0x000004d2 untouched
+short [AB.TMP] size=0x00000006 a: result=0x00000007 error=0x000004d2 untouched w: result=0x00000007 error=0x000004d2 untouched
+short [AB.TMP] size=0x00000007 a: result=0x00000006 error=0x000004d2 text=AB.TMP w: result=0x00000006 error=0x000004d2 text=AB.TMP
+short [AB.TMP] size=0x00000008 a: result=0x00000006 error=0x000004d2 text=AB.TMP w: result=0x00000006 error=0x000004d2 text=AB.TMP
+same_buffer result=0x0000000f error=0x000004d2 text=<here>\long directory null=0x00000007 error=0x000004d2
+long [abcdefgh.txt] size=0x00000257 a: result=0x0000000c error=0x000004d2 text=Abcdefgh.Txt w: result=0x0000000c error=0x000004d2 text=Abcdefgh.Txt
+short [abcdefgh.txt] size=0x00000257 a: result=0x0000000c error=0x000004d2 text=abcdefgh.txt w: result=0x0000000c error=0x000004d2 text=abcdefgh.txt
+long [abcdefgh.txt\in.txt] size=0x00000257 a: result=0x00000013 error=0x000004d2 text=Abcdefgh.Txt\In.Txt w: result=0x00000013 error=0x000004d2 text=Abcdefgh.Txt\In.Txt
+long [abcdefghi.txt] size=0x00000257 a: result=0x0000000d error=0x000004d2 text=abcdefghi.txt w: result=0x0000000d error=0x000004d2 text=abcdefghi.txt
+short [abcdefghi.txt] size=0x00000257 a: result=0x0000000d error=0x000004d2 text=abcdefghi.txt w: result=0x0000000d error=0x000004d2 text=abcdefghi.txt
+long [abcdefghi.txt\in.txt] size=0x00000257 a: result=0x00000014 error=0x000004d2 text=abcdefghi.txt\In.Txt w: result=0x00000014 error=0x000004d2 text=abcdefghi.txt\In.Txt
+long [abcdefgh.text] size=0x00000257 a: result=0x0000000d error=0x000004d2 text=abcdefgh.text w: result=0x0000000d error=0x000004d2 text=abcdefgh.text
+short [abcdefgh.text] size=0x00000257 a: result=0x0000000d error=0x000004d2 text=abcdefgh.text w: result=0x0000000d error=0x000004d2 text=abcdefgh.text
+long [abcdefgh.text\in.txt] size=0x00000257 a: result=0x00000014 error=0x000004d2 text=abcdefgh.text\In.Txt w: result=0x00000014 error=0x000004d2 text=abcdefgh.text\In.Txt
+long [abc] size=0x00000257 a: result=0x00000003 error=0x000004d2 text=Abc w: result=0x00000003 error=0x000004d2 text=Abc
+short [abc] size=0x00000257 a: result=0x00000003 error=0x000004d2 text=abc w: result=0x00000003 error=0x000004d2 text=abc
+long [abc\in.txt] size=0x00000257 a: result=0x0000000a error=0x000004d2 text=Abc\In.Txt w: result=0x0000000a error=0x000004d2 text=Abc\In.Txt
+long [abc.d] size=0x00000257 a: result=0x00000005 error=0x000004d2 text=Abc.D w: result=0x00000005 error=0x000004d2 text=Abc.D
+short [abc.d] size=0x00000257 a: result=0x00000005 error=0x000004d2 text=abc.d w: result=0x00000005 error=0x000004d2 text=abc.d
+long [abc.d\in.txt] size=0x00000257 a: result=0x0000000c error=0x000004d2 text=Abc.D\In.Txt w: result=0x0000000c error=0x000004d2 text=Abc.D\In.Txt
+long [a.b.c] size=0x00000257 a: result=0x00000005 error=0x000004d2 text=a.b.c w: result=0x00000005 error=0x000004d2 text=a.b.c
+short [a.b.c] size=0x00000257 a: result=0x00000005 error=0x000004d2 text=a.b.c w: result=0x00000005 error=0x000004d2 text=a.b.c
+long [a.b.c\in.txt] size=0x00000257 a: result=0x0000000c error=0x000004d2 text=a.b.c\In.Txt w: result=0x0000000c error=0x000004d2 text=a.b.c\In.Txt
+long [ab c.txt] size=0x00000257 a: result=0x00000008 error=0x000004d2 text=Ab c.Txt w: result=0x00000008 error=0x000004d2 text=Ab c.Txt
+short [ab c.txt] size=0x00000257 a: result=0x00000008 error=0x000004d2 text=ab c.txt w: result=0x00000008 error=0x000004d2 text=ab c.txt
+long [ab c.txt\in.txt] size=0x00000257 a: result=0x0000000f error=0x000004d2 text=Ab c.Txt\In.Txt w: result=0x0000000f error=0x000004d2 text=Ab c.Txt\In.Txt
+long [ab+c.txt] size=0x00000257 a: result=0x00000008 error=0x000004d2 text=Ab+c.Txt w: result=0x00000008 error=0x000004d2 text=Ab+c.Txt
+short [ab+c.txt] size=0x00000257 a: result=0x00000008 error=0x000004d2 text=ab+c.txt w: result=0x00000008 error=0x000004d2 text=ab+c.txt
+long [ab+c.txt\in.txt] size=0x00000257 a: result=0x0000000f error=0x000004d2 text=Ab+c.Txt\In.Txt w: result=0x0000000f error=0x000004d2 text=Ab+c.Txt\In.Txt
+long [ab,c.txt] size=0x00000257 a: result=0x00000008 error=0x000004d2 text=Ab,c.Txt w: result=0x00000008 error=0x000004d2 text=Ab,c.Txt
+short [ab,c.txt] size=0x00000257 a: result=0x00000008 error=0x000004d2 text=ab,c.txt w: result=0x00000008 error=0x000004d2 text=ab,c.txt
+long [ab;c.txt] size=0x00000257 a: result=0x00000008 error=0x000004d2 text=Ab;c.Txt w: result=0x00000008 error=0x000004d2 text=Ab;c.Txt
+short [ab;c.txt] size=0x00000257 a: result=0x00000008 error=0x000004d2 text=ab;c.txt w: result=0x00000008 error=0x000004d2 text=ab;c.txt
+long [ab=c.txt] size=0x00000257 a: result=0x00000008 error=0x000004d2 text=Ab=c.Txt w: result=0x00000008 error=0x000004d2 text=Ab=c.Txt
+short [ab=c.txt] size=0x00000257 a: result=0x00000008 error=0x000004d2 text=ab=c.txt w: result=0x00000008 error=0x000004d2 text=ab=c.txt
+long [ab[c.txt] size=0x00000257 a: result=0x00000008 error=0x000004d2 text=Ab[c.Txt w: result=0x00000008 error=0x000004d2 text=Ab[c.Txt
+short [ab[c.txt] size=0x00000257 a: result=0x00000008 error=0x000004d2 text=ab[c.txt w: result=0x00000008 error=0x000004d2 text=ab[c.txt
+long [ab]c.txt] size=0x00000257 a: result=0x00000008 error=0x000004d2 text=Ab]c.Txt w: result=0x00000008 error=0x000004d2 text=Ab]c.Txt
+short [ab]c.txt] size=0x00000257 a: result=0x00000008 error=0x000004d2 text=ab]c.txt w: result=0x00000008 error=0x000004d2 text=ab]c.txt
+long [ab~c.txt] size=0x00000257 a: result=0x00000008 error=0x000004d2 text=Ab~c.Txt w: result=0x00000008 error=0x000004d2 text=Ab~c.Txt
+short [ab~c.txt] size=0x00000257 a: result=0x00000008 error=0x000004d2 text=ab~c.txt w: result=0x00000008 error=0x000004d2 text=ab~c.txt
+long [ab~1.txt] size=0x00000257 a: result=0x00000008 error=0x000004d2 text=Ab~1.Txt w: result=0x00000008 error=0x000004d2 text=Ab~1.Txt
+short [ab~1.txt] size=0x00000257 a: result=0x00000008 error=0x000004d2 text=ab~1.txt w: result=0x00000008 error=0x000004d2 text=ab~1.txt
+long [ab-c.txt] size=0x00000257 a: result=0x00000008 error=0x000004d2 text=Ab-c.Txt w: result=0x00000008 error=0x000004d2 text=Ab-c.Txt
+short [ab-c.txt] size=0x00000257 a: result=0x00000008 error=0x000004d2 text=ab-c.txt w: result=0x00000008 error=0x000004d2 text=ab-c.txt
+long [ab_c.txt] size=0x00000257 a: result=0x00000008 error=0x000004d2 text=Ab_c.Txt w: result=0x00000008 error=0x000004d2 text=Ab_c.Txt
+short [ab_c.txt] size=0x00000257 a: result=0x00000008 error=0x000004d2 text=ab_c.txt w: result=0x00000008 error=0x000004d2 text=ab_c.txt
+long [ab!c.txt] size=0x00000257 a: result=0x00000008 error=0x000004d2 text=Ab!c.Txt w: result=0x00000008 error=0x000004d2 text=Ab!c.Txt
+short [ab!c.txt] size=0x00000257 a: result=0x00000008 error=0x000004d2 text=ab!c.txt w: result=0x00000008 error=0x000004d2 text=ab!c.txt
+long [ab#c.txt] size=0x00000257 a: result=0x00000008 error=0x000004d2 text=Ab#c.Txt w: result=0x00000008 error=0x000004d2 text=Ab#c.Txt
+short [ab#c.txt] size=0x00000257 a: result=0x00000008 error=0x000004d2 text=ab#c.txt w: result=0x00000008 error=0x000004d2 text=ab#c.txt
+long [ab$c.txt] size=0x00000257 a: result=0x00000008 error=0x000004d2 text=Ab$c.Txt w: result=0x00000008 error=0x000004d2 text=Ab$c.Txt
+short [ab$c.txt] size=0x00000257 a: result=0x00000008 error=0x000004d2 text=ab$c.txt w: result=0x00000008 error=0x000004d2 text=ab$c.txt
+long [ab%c.txt] size=0x00000257 a: result=0x00000008 error=0x000004d2 text=Ab%c.Txt w: result=0x00000008 error=0x000004d2 text=Ab%c.Txt
+short [ab%c.txt] size=0x00000257 a: result=0x00000008 error=0x000004d2 text=ab%c.txt w: result=0x00000008 error=0x000004d2 text=ab%c.txt
+long [ab&c.txt] size=0x00000257 a: result=0x00000008 error=0x000004d2 text=Ab&c.Txt w: result=0x00000008 error=0x000004d2 text=Ab&c.Txt
+short [ab&c.txt] size=0x00000257 a: result=0x00000008 error=0x000004d2 text=ab&c.txt w: result=0x00000008 error=0x000004d2 text=ab&c.txt
+long [ab'c.txt] size=0x00000257 a: result=0x00000008 error=0x000004d2 text=Ab'c.Txt w: result=0x00000008 error=0x000004d2 text=Ab'c.Txt
+short [ab'c.txt] size=0x00000257 a: result=0x00000008 error=0x000004d2 text=ab'c.txt w: result=0x00000008 error=0x000004d2 text=ab'c.txt
+long [ab(c).txt] size=0x00000257 a: result=0x00000009 error=0x000004d2 text=Ab(c).Txt w: result=0x00000009 error=0x000004d2 text=Ab(c).Txt
+short [ab(c).txt] size=0x00000257 a: result=0x00000009 error=0x000004d2 text=ab(c).txt w: result=0x00000009 error=0x000004d2 text=ab(c).txt
+long [ab@c.txt] size=0x00000257 a: result=0x00000008 error=0x000004d2 text=Ab@c.Txt w: result=0x00000008 error=0x000004d2 text=Ab@c.Txt
+short [ab@c.txt] size=0x00000257 a: result=0x00000008 error=0x000004d2 text=ab@c.txt w: result=0x00000008 error=0x000004d2 text=ab@c.txt
+long [ab^c.txt] size=0x00000257 a: result=0x00000008 error=0x000004d2 text=Ab^c.Txt w: result=0x00000008 error=0x000004d2 text=Ab^c.Txt
+short [ab^c.txt] size=0x00000257 a: result=0x00000008 error=0x000004d2 text=ab^c.txt w: result=0x00000008 error=0x000004d2 text=ab^c.txt
+long [ab`c.txt] size=0x00000257 a: result=0x00000008 error=0x000004d2 text=Ab`c.Txt w: result=0x00000008 error=0x000004d2 text=Ab`c.Txt
+short [ab`c.txt] size=0x00000257 a: result=0x00000008 error=0x000004d2 text=ab`c.txt w: result=0x00000008 error=0x000004d2 text=ab`c.txt
+long [ab{c}.txt] size=0x00000257 a: result=0x00000009 error=0x000004d2 text=Ab{c}.Txt w: result=0x00000009 error=0x000004d2 text=Ab{c}.Txt
+short [ab{c}.txt] size=0x00000257 a: result=0x00000009 error=0x000004d2 text=ab{c}.txt w: result=0x00000009 error=0x000004d2 text=ab{c}.txt
+long [.abc] size=0x00000257 a: result=0x00000004 error=0x000004d2 text=.abc w: result=0x00000004 error=0x000004d2 text=.abc
+short [.abc] size=0x00000257 a: result=0x00000004 error=0x000004d2 text=.abc w: result=0x00000004 error=0x000004d2 text=.abc
+long [.abcdefghij] size=0x00000257 a: result=0x0000000b error=0x000004d2 text=.abcdefghij w: result=0x0000000b error=0x000004d2 text=.abcdefghij
+short [.abcdefghij] size=0x00000257 a: result=0x0000000b error=0x000004d2 text=.abcdefghij w: result=0x0000000b error=0x000004d2 text=.abcdefghij
+long [abcdefgh1] size=0x00000257 a: result=0x00000009 error=0x000004d2 text=abcdefgh1 w: result=0x00000009 error=0x000004d2 text=abcdefgh1
+short [abcdefgh1] size=0x00000257 a: result=0x00000009 error=0x000004d2 text=abcdefgh1 w: result=0x00000009 error=0x000004d2 text=abcdefgh1
+long [ab.t+t] size=0x00000257 a: result=0x00000006 error=0x000004d2 text=Ab.T+t w: result=0x00000006 error=0x000004d2 text=Ab.T+t
+short [ab.t+t] size=0x00000257 a: result=0x00000006 error=0x000004d2 text=ab.t+t w: result=0x00000006 error=0x000004d2 text=ab.t+t
+long [ab.t t] size=0x00000257 a: result=0x00000006 error=0x000004d2 text=Ab.T t w: result=0x00000006 error=0x000004d2 text=Ab.T t
+short [ab.t t] size=0x00000257 a: result=0x00000006 error=0x000004d2 text=ab.t t w: result=0x00000006 error=0x000004d2 text=ab.t t
+long [ab~.txt] size=0x00000257 a: result=0x00000007 error=0x000004d2 text=Ab~.Txt w: result=0x00000007 error=0x000004d2 text=Ab~.Txt
+short [ab~.txt] size=0x00000257 a: result=0x00000007 error=0x000004d2 text=ab~.txt w: result=0x00000007 error=0x000004d2 text=ab~.txt
+long [abcdef~1.txt] size=0x00000257 a: result=0x0000000c error=0x000004d2 text=Abcdef~1.Txt w: result=0x0000000c error=0x000004d2 text=Abcdef~1.Txt
+short [abcdef~1.txt] size=0x00000257 a: result=0x0000000c error=0x000004d2 text=abcdef~1.txt w: result=0x0000000c error=0x000004d2 text=abcdef~1.txt
+long [abcdefg~1.txt] size=0x00000257 a: result=0x0000000d error=0x000004d2 text=abcdefg~1.txt w: result=0x0000000d error=0x000004d2 text=abcdefg~1.txt
+short [abcdefg~1.txt] size=0x00000257 a: result=0x0000000d error=0x000004d2 text=abcdefg~1.txt w: result=0x0000000d error=0x000004d2 text=abcdefg~1.txt
+long [abé.txt] size=0x00000257 a: result=0x00000007 error=0x000004d2 text=Abé.Txt w: result=0x00000007 error=0x000004d2 text=Abé.Txt
+short [abé.txt] size=0x00000257 a: result=0x00000007 error=0x000004d2 text=abé.txt w: result=0x00000007 error=0x000004d2 text=abé.txt
+long [É.txt] size=0x00000257 a: result=0x00000005 error=0x000004d2 text=É.Txt w: result=0x00000005 error=0x000004d2 text=É.Txt
+short [É.txt] size=0x00000257 a: result=0x00000005 error=0x000004d2 text=É.txt w: result=0x00000005 error=0x000004d2 text=É.txt
+search [.] [ab.tmp] [NULL] size=0x00000257 a: result=0x00000007 error=0x000004d2 text=<here>\ab.tmp part=ab.tmp w: result=0x00000007 error=0x000004d2 text=<here>\ab.tmp part=ab.tmp
+search [<here>] [ab.tmp] [NULL] size=0x00000257 a: result=0x00000007 error=0x000004d2 text=<here>\ab.tmp part=ab.tmp w: result=0x00000007 error=0x000004d2 text=<here>\ab.tmp part=ab.tmp
+search [<here>] [AB.tmp] [.exe] size=0x00000257 a: result=0x00000007 error=0x000004d2 text=<here>\AB.tmp part=AB.tmp w: result=0x00000007 error=0x000004d2 text=<here>\AB.tmp part=AB.tmp
+search [<here>] [ab] [.tmp] size=0x00000257 a: result=0x00000007 error=0x000004d2 text=<here>\ab.tmp part=ab.tmp w: result=0x00000007 error=0x000004d2 text=<here>\ab.tmp part=ab.tmp
+search [<here>] [ab] [tmp] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
+search [<here>] [ab.] [.tmp] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
+search [<here>] [ab] [NULL] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
+search [<here>] [Long Directory] [NULL] size=0x00000257 a: result=0x0000000f error=0x000004d2 text=<here>\Long Directory part=Long Directory w: result=0x0000000f error=0x000004d2 text=<here>\Long Directory part=Long Directory
+search [Long Directory] [inner file.text] [NULL] size=0x00000257 a: result=0x0000001f error=0x000004d2 text=<here>\Long Directory\inner file.text part=inner file.text w: result=0x0000001f error=0x000004d2 text=<here>\Long Directory\inner file.text part=inner file.text
+search [Long Directory\] [inner file.text] [NULL] size=0x00000257 a: result=0x0000001f error=0x000004d2 text=<here>\Long Directory\inner file.text part=inner file.text w: result=0x0000001f error=0x000004d2 text=<here>\Long Directory\inner file.text part=inner file.text
+search [missing;Long Directory;.] [ab.tmp] [NULL] size=0x00000257 a: result=0x00000007 error=0x000004d2 text=<here>\ab.tmp part=ab.tmp w: result=0x00000007 error=0x000004d2 text=<here>\ab.tmp part=ab.tmp
+search [.;Long Directory] [inner file.text] [NULL] size=0x00000257 a: result=0x0000001f error=0x000004d2 text=<here>\Long Directory\inner file.text part=inner file.text w: result=0x0000001f error=0x000004d2 text=<here>\Long Directory\inner file.text part=inner file.text
+search [ Long Directory] [inner file.text] [NULL] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
+search ["Long Directory"] [inner file.text] [NULL] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
+search [] [ab.tmp] [NULL] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
+search [;] [ab.tmp] [NULL] size=0x00000257 a: result=0x00000007 error=0x000004d2 text=<here>\ab.tmp part=ab.tmp w: result=0x00000007 error=0x000004d2 text=<here>\ab.tmp part=ab.tmp
+search [missing] [ab.tmp] [NULL] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
+search [missing] [Long Directory\inner file.text] [NULL] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
+search [missing] [.\ab.tmp] [NULL] size=0x00000257 a: result=0x00000007 error=0x000004d2 text=<here>\ab.tmp part=ab.tmp w: result=0x00000007 error=0x000004d2 text=<here>\ab.tmp part=ab.tmp
+search [Long Directory] [..\ab.tmp] [NULL] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
+search [missing] [<here>\ab.tmp] [NULL] size=0x00000257 a: result=0x00000007 error=0x000004d2 text=<here>\ab.tmp part=ab.tmp w: result=0x00000007 error=0x000004d2 text=<here>\ab.tmp part=ab.tmp
+search [missing] [<here>\ab] [.tmp] size=0x00000257 a: result=0x00000007 error=0x000004d2 text=<here>\ab.tmp part=ab.tmp w: result=0x00000007 error=0x000004d2 text=<here>\ab.tmp part=ab.tmp
+search [NULL] [ab.tmp] [NULL] size=0x00000257 a: result=0x00000007 error=0x000004d2 text=<here>\ab.tmp part=ab.tmp w: result=0x00000007 error=0x000004d2 text=<here>\ab.tmp part=ab.tmp
+search [NULL] [missing.tmp] [NULL] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 text= part=null
+search [NULL] [kernel32] [.dll] size=0x00000257 a: result=0x00000020 error=0x000004d2 text=C:\Windows\SYSTEM32\kernel32.dll part=kernel32.dll w: result=0x00000020 error=0x000004d2 text=C:\Windows\SYSTEM32\kernel32.dll part=kernel32.dll
+search [NULL] [KERNEL32.DLL] [NULL] size=0x00000257 a: result=0x00000020 error=0x000004d2 text=C:\Windows\SYSTEM32\KERNEL32.DLL part=KERNEL32.DLL w: result=0x00000020 error=0x000004d2 text=C:\Windows\SYSTEM32\KERNEL32.DLL part=KERNEL32.DLL
+search [.] [] [NULL] size=0x00000257 a: result=0x00000000 error=0x00000057 untouched part=kept w: result=0x00000000 error=0x00000057 untouched part=null
+search [.] [NULL] [NULL] size=0x00000257 a: result=0x00000000 error=0x00000057 untouched part=kept w: result=0x00000000 error=0x00000057 untouched part=null
+search [.] [a|b] [NULL] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
+search [.] [ab.tmp ] [NULL] size=0x00000257 a: result=0x00000007 error=0x000004d2 text=<here>\ab.tmp part=ab.tmp w: result=0x00000007 error=0x000004d2 text=<here>\ab.tmp part=ab.tmp
+search [missing] [C:ab.tmp] [NULL] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
+search [missing] [.ab] [NULL] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
+search [missing] [..] [NULL] size=0x00000257 a: result=0x00000000 error=0x000004d2 text=<here> part=sp.dir w: result=0x00000000 error=0x000004d2 text=<here> part=sp.dir
+search [missing] [.] [NULL] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
+search [missing] [/ab.tmp] [NULL] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
+search [Long Directory] [./ab.tmp] [NULL] size=0x00000257 a: result=0x00000007 error=0x000004d2 text=<here>\ab.tmp part=ab.tmp w: result=0x00000007 error=0x000004d2 text=<here>\ab.tmp part=ab.tmp
+search [.] [ab.tmp.] [NULL] size=0x00000257 a: result=0x00000007 error=0x000004d2 text=<here>\ab.tmp part=ab.tmp w: result=0x00000007 error=0x000004d2 text=<here>\ab.tmp part=ab.tmp
+search [.] [ ab.tmp] [NULL] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
+search [.] [ab.tmp] [] size=0x00000257 a: result=0x00000007 error=0x000004d2 text=<here>\ab.tmp part=ab.tmp w: result=0x00000007 error=0x000004d2 text=<here>\ab.tmp part=ab.tmp
+search [.] [ab] [.] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
+search [.] [ab] [.a|b] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
+search [.] [*.tmp] [NULL] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
+search [. ;Long Directory] [ab.tmp] [NULL] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
+search [a|b;.] [ab.tmp] [NULL] size=0x00000257 a: result=0x00000007 error=0x000004d2 text=<here>\ab.tmp part=ab.tmp w: result=0x00000007 error=0x000004d2 text=<here>\ab.tmp part=ab.tmp
+search [a|b] [ab.tmp] [NULL] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
+search [.\] [ab.tmp] [NULL] size=0x00000257 a: result=0x00000007 error=0x000004d2 text=<here>\ab.tmp part=ab.tmp w: result=0x00000007 error=0x000004d2 text=<here>\ab.tmp part=ab.tmp
+search [./] [ab.tmp] [NULL] size=0x00000257 a: result=0x00000007 error=0x000004d2 text=<here>\ab.tmp part=ab.tmp w: result=0x00000007 error=0x000004d2 text=<here>\ab.tmp part=ab.tmp
+search [.;] [missing.tmp] [NULL] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
+search [;;Long Directory] [inner file.text] [NULL] size=0x00000257 a: result=0x0000001f error=0x000004d2 text=<here>\Long Directory\inner file.text part=inner file.text w: result=0x0000001f error=0x000004d2 text=<here>\Long Directory\inner file.text part=inner file.text
+search [missing] [missing.dir\ab.tmp] [NULL] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
+search [missing] [Long Directory\] [NULL] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
+search [missing] [Long Directory\inner file] [.text] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
+search [missing] [Long.x\inner file] [.text] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
+search [NUL] [ab.tmp] [NULL] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
+search [.] [...] [NULL] size=0x00000257 a: result=0x00000001 error=0x000004d2 text=<here>\ part=<here>\ w: result=0x00000001 error=0x000004d2 text=<here>\ part=<here>\
+search [.] [ab.tmp. .] [NULL] size=0x00000257 a: result=0x00000007 error=0x000004d2 text=<here>\ab.tmp part=ab.tmp w: result=0x00000007 error=0x000004d2 text=<here>\ab.tmp part=ab.tmp
+search [Long Directory\...] [ab.tmp] [NULL] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
+search [Long Directory.] [inner file.text] [NULL] size=0x00000257 a: result=0x0000001f error=0x000004d2 text=<here>\Long Directory\inner file.text part=inner file.text w: result=0x0000001f error=0x000004d2 text=<here>\Long Directory\inner file.text part=inner file.text
+search [Long Directory..] [inner file.text] [NULL] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
+search [Long Directory ] [inner file.text] [NULL] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
+search [Long Directory\..] [ab.tmp] [NULL] size=0x00000257 a: result=0x00000007 error=0x000004d2 text=<here>\ab.tmp part=ab.tmp w: result=0x00000007 error=0x000004d2 text=<here>\ab.tmp part=ab.tmp
+search [.] [C:ab.tmp] [NULL] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
+search [NULL] [C:ab.tmp] [NULL] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
+search [NULL] [C:\missing.tmp] [NULL] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
+search [NULL] [.\missing.tmp] [NULL] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
+search [NULL] [\missing.tmp] [NULL] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
+search [C:\Windows] [system32\] [NULL] size=0x00000257 a: result=0x00000014 error=0x000004d2 text=C:\Windows\system32\ part=C:\Windows\system32\ w: result=0x00000014 error=0x000004d2 text=C:\Windows\system32\ part=C:\Windows\system32\
+search [C:\Windows] [system32\...] [NULL] size=0x00000257 a: result=0x00000014 error=0x000004d2 text=C:\Windows\system32\ part=C:\Windows\system32\ w: result=0x00000014 error=0x000004d2 text=C:\Windows\system32\ part=C:\Windows\system32\
+search [C:\Windows] [system32\. .] [NULL] size=0x00000257 a: result=0x00000014 error=0x000004d2 text=C:\Windows\system32\ part=C:\Windows\system32\ w: result=0x00000014 error=0x000004d2 text=C:\Windows\system32\ part=C:\Windows\system32\
+search [C:\Windows] [C:\] [NULL] size=0x00000257 a: result=0x00000003 error=0x000004d2 text=C:\ part=C:\ w: result=0x00000003 error=0x000004d2 text=C:\ part=C:\
+search [C:\Windows] [. .] [NULL] size=0x00000257 a: result=0x0000000b error=0x000004d2 text=C:\Windows\ part=C:\Windows\ w: result=0x0000000b error=0x000004d2 text=C:\Windows\ part=C:\Windows\
+search [C:\Windows] [ ] [NULL] size=0x00000257 a: result=0x00000000 error=0x00000057 untouched part=kept w: result=0x00000000 error=0x00000057 untouched part=null
+search [.] [NUL] [NULL] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
+search [.] [nul] [.txt] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
+search [C:\Windows] [system32] [NULL] size=0x00000000 a: result=0x00000014 error=0x000004d2 untouched part=kept w: result=0x00000014 error=0x000004d2 untouched part=null
+search [C:\Windows] [system32] [NULL] size=0x00000001 a: result=0x00000014 error=0x000004d2 untouched part=kept w: result=0x00000014 error=0x000004d2 text= part=null
+search [C:\Windows] [system32] [NULL] size=0x00000005 a: result=0x00000014 error=0x000004d2 untouched part=kept w: result=0x00000014 error=0x000004d2 text= part=null
+search [C:\Windows] [system32] [NULL] size=0x0000012c a: result=0x00000013 error=0x000004d2 text=C:\Windows\system32 part=system32 w: result=0x00000013 error=0x000004d2 text=C:\Windows\system32 part=system32
+search [C:\Windows] [system32] [NULL] size=0x00000013 a: result=0x00000014 error=0x000004d2 untouched part=kept w: result=0x00000014 error=0x000004d2 text= part=null
+search [C:\Windows] [system32] [NULL] size=0x00000014 a: result=0x00000013 error=0x000004d2 text=C:\Windows\system32 part=system32 w: result=0x00000013 error=0x000004d2 text=C:\Windows\system32 part=system32
+search [C:\Windows] [system32] [NULL] size=0x00000015 a: result=0x00000013 error=0x000004d2 text=C:\Windows\system32 part=system32 w: result=0x00000013 error=0x000004d2 text=C:\Windows\system32 part=system32
+temporary [.] [pre] unique=0x00001234 number=0x00001234 error=0x000004d2 text=.\pre1234.tmp
+temporary [<here>] [prefix] unique=0x12345678 number=0x00005678 error=0x000004d2 text=<here>\pre5678.tmp
+temporary [Long Directory\] [] unique=0x00000001 number=0x00000001 error=0x000004d2 text=Long Directory\1.tmp
+temporary [missing] [pre] unique=0x00000007 number=0x00000000 error=0x0000010b text=missing
+temporary [.] [pre] unique=0x00000000 made=0x00000001 exists=0x00000001
+temporary [missing] [pre] unique=0x00000000 made=0x00000000 exists=0x00000000
+temporary [ab.tmp] [pre] unique=0x00000009 number=0x00000000 error=0x0000010b text=ab.tmp
+temporary [ab.tmp] [pre] unique=0x00000000 made=0x00000000 exists=0x00000001
+temporary [a|b] [pre] unique=0x00000009 number=0x00000000 error=0x0000010b text=a|b
+temporary [] [pre] unique=0x00000009 number=0x00000009 error=0x00000003 text=\pre9.tmp
+temporary [.\\] [a|b] unique=0x00000009 number=0x00000009 error=0x000004d2 text=.\\a|b9.tmp
+temporary [.] [a.b] unique=0xffff0000 made=0x00000001 exists=0x00000001
+need [ab.exe] a=0x00000001 error=0x000004d2 w=0x00000001 error=0x000004d2
+need [.\ab.exe] a=0x00000001 error=0x000004d2 w=0x00000001 error=0x000004d2
+need [C:\ab.exe] a=0x00000001 error=0x000004d2 w=0x00000001 error=0x000004d2
+need [x/y] a=0x00000001 error=0x000004d2 w=0x00000001 error=0x000004d2
+need [C:ab] a=0x00000001 error=0x000004d2 w=0x00000001 error=0x000004d2
+need [] a=0x00000001 error=0x000004d2 w=0x00000001 error=0x000004d2
+need [ab.exe] a=0x00000000 error=0x000004d2 w=0x00000000 error=0x000004d2
+need [.\ab.exe] a=0x00000001 error=0x000004d2 w=0x00000001 error=0x000004d2
+need [C:\ab.exe] a=0x00000001 error=0x000004d2 w=0x00000001 error=0x000004d2
+need [x/y] a=0x00000000 error=0x000004d2 w=0x00000000 error=0x000004d2
+need [C:ab] a=0x00000000 error=0x000004d2 w=0x00000000 error=0x000004d2
+need [] a=0x00000000 error=0x000004d2 w=0x00000000 error=0x000004d2
+need [ab.exe] a=0x00000000 error=0x000004d2 w=0x00000000 error=0x000004d2
+need [.\ab.exe] a=0x00000001 error=0x000004d2 w=0x00000001 error=0x000004d2
+need [C:\ab.exe] a=0x00000001 error=0x000004d2 w=0x00000001 error=0x000004d2
+need [x/y] a=0x00000000 error=0x000004d2 w=0x00000000 error=0x000004d2
+need [C:ab] a=0x00000000 error=0x000004d2 w=0x00000000 error=0x000004d2
+need [] a=0x00000000 error=0x000004d2 w=0x00000000 error=0x000004d2
+searchpath: end

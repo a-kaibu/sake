@@ -1,6 +1,6 @@
 //! 規則 flux-ice の自己試験: Flux を止めた書き方を一つずつ足す。
 
-use super::{calls, carried, chains, copies, guards, joins, kept, lending, loops, opaque, parts, picks, slices, twice};
+use super::{arms, calls, carried, chains, copies, guards, joins, kept, lending, loops, nested, opaque, parts, picks, slices, twice};
 use crate::Repo;
 
 /// 自己試験: module を section に分ける閉包で、残りを進める。
@@ -111,6 +111,11 @@ fn split_peekable(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/kernel32/inifile.rs", |text| format!("{text}\nfn broken(text: &[u16]) -> bool {{ text{}unit| *unit == 10).peekable().peek().is_some() }}\n", ".split(|"));
 }
 
+/// 自己試験: 閉包で分けたスライスの繰り返しに skip を続ける (名前の三つ目の部分、kernel32/localeid.rs)。
+fn split_skip(repo: &mut Repo) {
+    repo.edit("crates/sake/src/win/kernel32/inifile.rs", |text| format!("{text}\nfn broken(text: &[u16]) -> bool {{ text{}unit| *unit == 10).skip(2).next().is_some() }}\n", ".split(|"));
+}
+
 /// 自己試験: 作業の領域の 4 語を配列の形で分ける。
 fn sliced(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/user32/spi.rs", |text| format!("{text}\nfn broken(words: &[u32]) -> Option<u32> {{\n    let [left, _, _, _] = *words else {{\n        return None;\n    }};\n    Some(left)\n}}\n"));
@@ -200,6 +205,9 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     chains::looked_up,
     chains::flattened,
     chains::joined,
+    arms::headed,
+    arms::dotted,
+    arms::summed,
     chains::remembered,
     kept::broken,
     chains::runs,
@@ -255,6 +263,7 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     guards::guarded_wild_tuple,
     guards::literal_fields,
     guards::variants,
+    nested::nested_variant,
     twice::guarded,
     impl_in_spec,
     inclusive_get,
@@ -294,6 +303,7 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     parts::sliced_variant,
     split_filter,
     split_peekable,
+    split_skip,
     table_pairs,
     take_while_double_ref,
     take_while_last,

@@ -9,34 +9,51 @@
 //! ウィンドウから読み戻した guest/d2dpaint.golden と全ての画素で照らす。
 
 mod api;
+mod arc;
 mod bitmap;
 mod blend;
 mod brush;
 pub mod cases;
 mod color;
+mod chord;
 mod cover;
+mod dash;
+mod dashed;
 mod draw;
+mod drawn;
 mod factory;
+mod figure;
+mod fine;
+mod flat;
 mod form;
+mod frame;
 mod geometry;
 mod ids;
 mod image;
+mod marks;
 mod matrix;
 mod needs;
 mod object;
 mod paint;
 mod path;
+mod pen;
 mod picture;
 #[cfg(kani)]
 mod proofs;
 mod queue;
+mod rail;
 mod ramp;
+mod scan;
+mod smooth;
+mod strip;
 mod scene;
 mod sink;
 mod state;
 mod stroke;
 mod style;
 mod target;
+mod tile;
+mod widen;
 pub mod vtables;
 
 use crate::win::ctx::DllState;

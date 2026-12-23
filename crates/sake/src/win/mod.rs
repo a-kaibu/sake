@@ -93,6 +93,7 @@ pub use self::pending::{Answered, Direction, LoaderResume, Pending, Whole};
 mod procs;
 mod real;
 mod records;
+mod report;
 mod security;
 mod single;
 mod stack;
@@ -105,6 +106,7 @@ mod userland;
 pub mod winmm;
 pub(crate) mod win16;
 mod win64;
+mod word;
 
 use std::collections::{BTreeMap, BTreeSet};
 

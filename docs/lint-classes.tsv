@@ -52,6 +52,7 @@ file-size	体裁	ファイルの長さ
 flags-slot-owners	番人	EFLAGS の欄を書く関数を決めた。規則はその外で欄を書くことを止める
 float-units-cold	意味	
 flux-arms	意味	
+flux-borrows	意味	
 flux-ice	意味	
 flux-scope	方針	Flux を全ての crate で
 flux-signed	方針	全ての関数に篩型 (こた 2026-12-19)
@@ -65,6 +66,7 @@ geom-types	番人	win/geom.rs の長方形の型。規則は他の長方形の�
 golden-on-windows	意味	
 guards-tested	方針	Pin を試験へ移した約束
 guest-casts	番人	ゲストの C の関数の型。clang の旗 -Wcast-function-type-strict が合わない型への変換を断り、規則は旗を外す変更を止める
+guest-guarantee	番人	実機のスタックの使われ方は Windows が決め、sake の型は及ばない。規則は、スタックの保証を増やすゲストが、そのスレッドから ExitProcess を呼ぶことを止める
 guest-option-size	番人	ゲストの getsockopt は guest/sock.h の ask_option だけが呼び、置き場より長い長さは clang の diagnose_if が翻訳の誤りにする (試験 an_option_longer_than_its_buffer_does_not_compile)。規則はその口を通らない呼び出しと、検査を外すことを止める
 guest-reselect	番人	実機のハンドルの値は Windows が決め、sake の型は及ばない。規則は、選んである画像か色空間を選び直すゲストが LOW_HANDLE で作らないことを止める
 guest-seh	意味	
