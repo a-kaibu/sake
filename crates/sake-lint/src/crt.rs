@@ -117,8 +117,8 @@ pub(crate) fn crt_ledger(repo: &Repo, report: &mut Report) {
             report.add(path, 1, "LIBRARY の行が無い");
             continue;
         };
-        // 組の一つ目 (DLL の名前) だけを見る。C のファイルの並びにも同じ名前がある。
-        if !repo.text(BUILD_RS).contains(&format!("(\"{library}\", ")) {
+        // DLL の名前の欄だけを見る。C のファイルの並びにも同じ名前がある。
+        if !repo.text(BUILD_RS).contains(&format!("name: \"{library}\",")) {
             report.add(path, 1, format!("{library} を {BUILD_RS} の RUNTIMES がビルドしない"));
         }
         for (name, at) in names {
@@ -182,7 +182,7 @@ pub(crate) fn unused_stop(repo: &mut Repo) {
 
 /// DLL をビルドの並びから外す。
 pub(crate) fn not_built(repo: &mut Repo) {
-    repo.edit(BUILD_RS, |text| text.replacen("(\"msvcrt\", \"/base:0x77000000\"", "(\"msvcrt_gone\", \"/base:0x77000000\"", 1));
+    repo.edit(BUILD_RS, |text| text.replacen("name: \"msvcrt\",", "name: \"msvcrt_gone\",", 1));
 }
 
 /// 規則。
