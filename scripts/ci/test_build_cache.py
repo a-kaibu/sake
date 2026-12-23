@@ -145,8 +145,10 @@ class Trimmed(unittest.TestCase):
         with tempfile.TemporaryDirectory() as scratch:
             root = Path(scratch)
             debug = root / "target/debug"
-            for name in ("sake-cpu", "sake-cli", "sake-crt", "sake-ssa", "sake-gl"):
+            # crate の名前と、最後にソースの変わった時刻。
+            for name, at in {"sake-cpu": 5, "sake-cli": 5, "sake-crt": 5, "sake-ssa": 5, "sake-gl": 5, "sake-jit": 45}.items():
                 (root / "crates" / name).mkdir(parents=True)
+                os.utime(root / "crates" / name, (at, at))
             library = {"features": "[]", "profile": 1, "declared_features": "[]", "target": 1, "rustc": 1, "deps": [], "local": []}
 
             def uses(at):
@@ -191,15 +193,20 @@ class Trimmed(unittest.TestCase):
             compiled(998, "sake-gl/retired-tests", "test-lib-sake_gl", library, "sake_gl-retired_tests")
             compiled(999, "sake-gl/host", "lib-sake_gl", library | {"profile": 3}, "sake_gl-host")
             compiled(41, "sake-crt/lib", "lib-sake_crt", library | {"deps": [uses(999)]}, "sake_crt-lib")
+            # 作った後にソースの変わったものは、残すライブラリが使っていても、作り直したものがあれば消す。作り直していなければ残す。
+            compiled(44, "sake-jit/changed", "lib-sake_jit", library, "sake_jit-changed")
+            compiled(46, "sake-jit/remade", "lib-sake_jit", library, "sake_jit-remade")
+            compiled(43, "sake-jit/unmade", "lib-sake_jit", library | {"features": "[\"unit\"]"}, "sake_jit-unmade")
+            compiled(47, "sake-crt/unit", "lib-sake_crt", library | {"features": "[\"unit\"]", "deps": [uses(44)]}, "sake_crt-unit")
             # 外の crate の写しは、どれも消さない。
             compiled(10, "syn/one", "lib-syn", library)
             compiled(11, "syn/two", "lib-syn", library)
             before = build_cache.size(debug)
             freed = build_cache.trim(root)
             self.assertEqual(before - freed, build_cache.size(debug))
-            self.assertEqual({path.name for path in debug.glob("build/*/*")}, {"new", "unit", "tests", "run", "link", "used", "newest", "lib", "test", "one", "two", "now", "beside", "host"})
+            self.assertEqual({path.name for path in debug.glob("build/*/*")}, {"new", "unit", "tests", "run", "link", "used", "newest", "lib", "test", "one", "two", "now", "beside", "host", "remade", "unmade"})
             self.assertEqual(sorted(path.name for path in debug.glob("incremental/*")),
-                             ["link-cli", "link-crt", "sake_cli-lib", "sake_cli-test", "sake_cpu-new", "sake_cpu-tests", "sake_cpu-unit", "sake_crt-lib", "sake_gl-beside", "sake_gl-host", "sake_gl-now", "sake_ssa-newest", "sake_ssa-used"])
+                             ["link-cli", "link-crt", "sake_cli-lib", "sake_cli-test", "sake_cpu-new", "sake_cpu-tests", "sake_cpu-unit", "sake_crt-lib", "sake_crt-unit", "sake_gl-beside", "sake_gl-host", "sake_gl-now", "sake_jit-remade", "sake_jit-unmade", "sake_ssa-newest", "sake_ssa-used"])
 
 
 if __name__ == "__main__":

@@ -472,11 +472,11 @@ jobs:
         run: sh checks/win32-types/build.sh check
 
   arm64:
-    # Arm64 の Linux のプログラムを、本物の Arm の Linux と sake の両方で動かして比べる (crates/sake-linux/tests/arm64.rs)。main の push は
-    # いつも走らせ、途中結果を残す: PR が毎回一から作ると、比べるのは 6 秒でも 3 分かかった。
+    # Arm64 の Linux のプログラムを、本物の Arm の Linux と sake の両方で動かして比べる (crates/sake-linux/tests/arm64.rs)。途中結果は毎朝の
+    # run が残す: 一から作ると、比べるのは 6 秒でも 3 分かかる。main の push ごとに残すと、置き場 (10 GB) からよく使うものを追い出した。
     name: arm64
     needs: scope
-    if: github.event.action != 'closed' && (needs.scope.outputs.ready == 'true' && needs.scope.outputs.arm64 == 'true' || github.ref == 'refs/heads/main')
+    if: github.event.action != 'closed' && needs.scope.outputs.ready == 'true' && needs.scope.outputs.arm64 == 'true'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     permissions:
@@ -494,7 +494,7 @@ jobs:
       - uses: ./.github/actions/rust
       - name: LLVM の道具
         run: scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
-      # 最後の main の run の途中結果から、変えた所だけを作り直す (scripts/ci/build_cache.py)。毎朝の run は一から作る。
+      # 最後の毎朝の run の途中結果から、変えた所だけを作り直す (scripts/ci/build_cache.py)。毎朝の run は一から作る。
       - name: ビルドの途中結果
         if: env.CHECK_BASE != ''
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
@@ -510,10 +510,10 @@ jobs:
       - name: 本物の Arm の Linux との照合
         run: scripts/ci/arm64-linux.sh
       - name: 残さない試験の実行ファイルを消す
-        if: "!cancelled() && github.ref == 'refs/heads/main'"
+        if: "!cancelled() && github.ref == 'refs/heads/main' && env.CHECK_BASE == ''"
         run: python3 -B scripts/ci/build_cache.py trim
-      - name: ビルドの途中結果を残す (main の run だけ。PR はこれを引き継ぐ)
-        if: "!cancelled() && github.ref == 'refs/heads/main'"
+      - name: ビルドの途中結果を残す (毎朝の run だけ。他の run はこれを引き継ぐ)
+        if: "!cancelled() && github.ref == 'refs/heads/main' && env.CHECK_BASE == ''"
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
@@ -687,7 +687,6 @@ jobs:
         with:
           path: |
             ~/.flux
-            ~/.rustup/toolchains/1.*
             ~/.rustup/toolchains/nightly-*
           key: ${{ steps.tool.outputs.key }}
       - uses: ./.github/actions/rust
@@ -698,7 +697,6 @@ jobs:
         with:
           path: |
             ~/.flux
-            ~/.rustup/toolchains/1.*
             ~/.rustup/toolchains/nightly-*
           key: ${{ steps.tool.outputs.key }}
       # 最後の main の run の途中結果から、変えた crate だけを検査し直す (scripts/ci/build_cache.py)。毎朝の run は一から検査する。
@@ -759,7 +757,6 @@ jobs:
         with:
           path: |
             ~/.flux
-            ~/.rustup/toolchains/1.*
             ~/.rustup/toolchains/nightly-*
           key: ${{ steps.tool.outputs.key }}
       - uses: ./.github/actions/rust
@@ -952,10 +949,11 @@ jobs:
           key: target-windows-${{ github.run_id }}
 
   sake-windows:
-    # sake の実ホストを Windows で動かし、実機の記録と比べる。実ホストを変えた PR と毎朝だけが動かし、main の push は途中結果を残すために作る。
+    # sake の実ホストを Windows で動かし、実機の記録と比べる。実ホストを変えた変更と毎朝だけが動かす。途中結果は毎朝の run が残す:
+    # 置き場は 10 GB で、main の push ごとに 0.8 GB を残すと、よく使うもの (Flux の道具など) を追い出した。
     name: sake-windows
     needs: scope
-    if: github.event.action != 'closed' && (needs.scope.outputs.ready == 'true' && needs.scope.outputs.sake-windows == 'true' || github.ref == 'refs/heads/main')
+    if: github.event.action != 'closed' && needs.scope.outputs.ready == 'true' && needs.scope.outputs.sake-windows == 'true'
     permissions:
       contents: read
       actions: read
@@ -997,7 +995,7 @@ jobs:
           } >> "$GITHUB_ENV"
           RUSTUP_HOME="$root\\rustup" rustup set auto-self-update disable
       - run: rustup show active-toolchain || rustup toolchain install
-      # 最後の main の run の途中結果から、変えた所だけを作り直す (scripts/ci/build_cache.py)。毎朝の run は一から作る。
+      # 最後の毎朝の run の途中結果から、変えた所だけを作り直す (scripts/ci/build_cache.py)。毎朝の run は一から作る。
       - name: ビルドの途中結果
         if: env.CHECK_BASE != ''
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
@@ -1013,10 +1011,10 @@ jobs:
       - name: sake の実ホストの比較 (guest/*.golden)
         run: scripts/ci/sake-windows.sh
       - name: 残さない試験の実行ファイルを消す
-        if: "!cancelled() && github.ref == 'refs/heads/main'"
+        if: "!cancelled() && github.ref == 'refs/heads/main' && env.CHECK_BASE == ''"
         run: python -B scripts/ci/build_cache.py trim
-      - name: ビルドの途中結果を残す (main の run だけ。PR はこれを引き継ぐ)
-        if: "!cancelled() && github.ref == 'refs/heads/main'"
+      - name: ビルドの途中結果を残す (毎朝の run だけ。他の run はこれを引き継ぐ)
+        if: "!cancelled() && github.ref == 'refs/heads/main' && env.CHECK_BASE == ''"
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |

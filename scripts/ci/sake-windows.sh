@@ -2,7 +2,7 @@
 # Windows で、縦断シナリオのゲストを sake の実ホストで動かし、実機の記録 guest/<名前>.golden と完全に一致することを確かめる。
 #
 # CHECK_BASE に変更前のコミットがあれば、製品の Windows の部分 (sake-host-native) を変えたときだけ、一覧から等間隔に選んだゲストを
-# 動かす (scripts/ci/affected.py windows)。main の run は、動かさないときも作って途中結果に残す。毎朝の run は空のまま全てを確かめる。
+# 動かす (scripts/ci/affected.py windows)。毎朝の run は空のまま全てを確かめる。
 # shellcheck source=scripts/ci/windows-guests.sh
 source "$(dirname "$0")/windows-guests.sh"
 
@@ -12,10 +12,6 @@ scripts/ci/fonts.sh
 export CARGO_PROFILE_RELEASE_LTO=off
 build_timed sake-release-build cargo build -q --locked --release -p sake-cli
 build_timed rawread-release-build cargo build -q --locked --release -p sake-rawread-ci --example rawread-host
-if [ -z "$hosted" ]; then
-    echo "sake の実ホストは変えていないので動かさない"
-    exit 0
-fi
 list_guests "$hosted" --only
 sake_guests=("${listed[@]}")
 failed=0

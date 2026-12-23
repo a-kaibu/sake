@@ -122,11 +122,19 @@ def fingerprint(record):
     return int.from_bytes(bytes.fromhex(text), "little")
 
 
+def outdated(root, record):
+    """ワークスペースの crate の途中結果を作った後に、その crate のソースが変わったか (`fresh` は、中身の変わったファイルの上のディレクトリも新しくする)。"""
+    source = root / "crates" / record.parents[2].name
+    return source.is_dir() and changed_at(source) > changed_at(record)
+
+
 def superseded(root):
     """ワークスペースの crate の、同じ作り方の途中結果のうち、最も新しいものと、残すライブラリが使うもの以外を消し、消した大きさを返す。
 
     依存か build.rs が変わると、cargo は別の hash の置き場に作り、前のものは二度と使わない。同じ crate でも、使う側によって依存の feature が
-    違えば、どちらも今のものなので、残すライブラリの指紋が挙げるものは残す。外の crate の写しは小さく、毎朝の run が一から作るので消さない
+    違えば、どちらも今のものなので、残すライブラリの指紋が挙げるものは残す。ただし、作った後に crate のソースが変わったものは、cargo がどのみち作り直すので、
+    挙げられていても残さない (依存の crate を足した後、選んだ試験の使わない sake-cli が前の sake を挙げ続け、sake の途中結果が二つか三つ残って、
+    置き場から Flux の道具を追い出していた)。外の crate の写しは小さく、毎朝の run が一から作るので消さない
     (消すと、それに依存する全てを run ごとに作り直していた)。feature の違う写しは、どれも今のものとして残すが、最も新しいものより RETIRED
     前に作ったものは、CI の設定を変える前の作り方なので消す (残し続けて、sake の増分の途中結果が五つで 2.5 GB になっていた)。rustc の増分の途中結果の置き場の名前からは、どのコンパイルのものか分からないが、
     rustc が置き場を閉じてから cargo が指紋を書くので、指紋の直前に閉じたものがそのコンパイルのもの。
@@ -153,7 +161,7 @@ def superseded(root):
         live = set(live)
         while waiting:
             for *_, wanted in about[waiting.pop()]["deps"]:
-                if (used := named.get(wanted)) and used not in live:
+                if (used := named.get(wanted)) and used not in live and not outdated(root, used):
                     live.add(used)
                     waiting.append(used)
         kept = set()
