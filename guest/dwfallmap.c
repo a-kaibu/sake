@@ -13,26 +13,38 @@
  *   glue の文字を持つ書体では、どれかの書体が選ばれた全ての文字のうち (glue の後に他の家族の文字が続きうる)。
  * - scales: 倍率が 1 でなかった文字の数。wrong: 失敗を答えたか、一文字を覆わなかった数。
  *
+ * 調べる呼び出しは千万を超えるので、スレッドで分ける。どの答えも前の呼び出しに依らず、並びは番号で決めるので、出力は分け方に依らない。
+ *
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
 #include "dwsource.h"
 
+IMPORT LONG WINAPI InterlockedIncrement(volatile LONG *value);
 IMPORT DWORD WINAPI EnumSystemLocalesEx(void *proc, DWORD flags, DWORD param, void *reserved);
 
 #define END 0x110000u
+#define GROUP_ROOM 1024u
+#define SAMPLE_ROOM 4096u
 typedef struct {
     void *font;
     DWORD first;
 } Group;
 static void *fallback;
 #define LOCALE_COUNT 9u
-static unsigned short all_of[LOCALE_COUNT][END], *groups_of;
-static Group all_groups[LOCALE_COUNT][1024], *groups;
-static DWORD group_count, scales, wrong;
 static unsigned char chosen[END];
 /* 一度に確かめる文字の数の上限。 */
 #define RUN_ROOM 1024u
-static WCHAR units[2 * RUN_ROOM + 2];
+/* スレッドごとの、文字列を渡す側と、答えの数。初めの欄は COM の表なので、この構造体がそのまま IDWriteTextAnalysisSource になる。 */
+typedef struct {
+    const void *const *methods;
+    const WCHAR *locale;
+    DWORD length, scales, wrong;
+    WCHAR units[2 * RUN_ROOM + 2];
+    /* 組ごとの、結合する文字が後と前に続いたか。 */
+    BOOL joined[2][GROUP_ROOM];
+    /* 一つの地域で、調べる文字に選ばれた書体。 */
+    void *found[SAMPLE_ROOM];
+} Seeker;
 /* 結合する文字 (Unicode の一般カテゴリ Mn・Mc・Me と、前の文字に付く他の文字)。 */
 static const DWORD MARKS[][2] = {
     {0x300, 0x36F}, {0x483, 0x489}, {0x591, 0x5BD}, {0x5BF, 0x5BF}, {0x5C1, 0x5C2}, {0x5C4, 0x5C5}, {0x5C7, 0x5C7}, {0x610, 0x61A}, {0x640, 0x640},
@@ -81,19 +93,96 @@ static const DWORD MARKS[][2] = {
 #define MARK_ROOM 2513u
 #define SPLIT_END 0x20000u
 #define ODD_ROOM 2000u
-/* 結合する文字の `all_of`: 上のビットと、後に続く組か次のどちらか。 */
+/* 結合する文字の `Locale.of`: 上のビットと、後に続く組か次のどちらか。 */
 #define MARKED 0x8000u
 #define ALONE 0xFFFEu
 #define GLUE 0xFFFFu
 static unsigned short mark_of[END], mark_count;
 static DWORD marks[MARK_ROOM + 1];
-static void *mark_fonts[LOCALE_COUNT][MARK_ROOM + 1], **mark_font;
-static unsigned char always[END];
-/* 結合する文字ごとの、組の後に続けて覆われたか。 */
-static unsigned char kept[MARK_ROOM + 1][1024];
-static DWORD odds;
+/* 一つの地域の表。`of` は文字ごとの組、`kept` は結合する文字ごとの、組の後に続けて覆われたか。 */
+typedef struct {
+    const WCHAR *name;
+    DWORD group_count;
+    unsigned short of[END];
+    Group groups[GROUP_ROOM];
+    void *mark_font[MARK_ROOM + 1];
+    unsigned char always[END], kept[MARK_ROOM + 1][GROUP_ROOM];
+} Locale;
+static Locale locales[LOCALE_COUNT];
+static struct {
+    const char *kind;
+    DWORD character, other;
+    BOOL joined;
+} odd_rows[ODD_ROOM];
+static LONG odds;
 
-static DWORD put_unit(DWORD at, DWORD character) {
+static HRESULT WINAPI seeker_query(void *self, const GUID *iid, void **got) {
+    (void)self;
+    (void)iid;
+    *got = NULL;
+    return (HRESULT)0x80004002u;
+}
+static DWORD WINAPI seeker_count(void *self) {
+    (void)self;
+    return 1;
+}
+static HRESULT WINAPI seeker_at(Seeker *self, DWORD position, const WCHAR **text_at, DWORD *length) {
+    *text_at = position < self->length ? self->units + position : NULL;
+    *length = position < self->length ? self->length - position : 0;
+    return 0;
+}
+static HRESULT WINAPI seeker_before(Seeker *self, DWORD position, const WCHAR **text_before, DWORD *length) {
+    *text_before = position > 0 && position <= self->length ? self->units : NULL;
+    *length = position > 0 && position <= self->length ? position : 0;
+    return 0;
+}
+static DWORD WINAPI seeker_direction(void *self) {
+    (void)self;
+    return 0;
+}
+static HRESULT WINAPI seeker_named(Seeker *self, DWORD position, DWORD *length, const WCHAR **locale) {
+    *length = self->length - position;
+    *locale = self->locale;
+    return 0;
+}
+static HRESULT WINAPI seeker_numbers(Seeker *self, DWORD position, DWORD *length, void **substitution) {
+    *length = self->length - position;
+    *substitution = NULL;
+    return 0;
+}
+static const void *const SEEKER_METHODS[] = {(const void *)seeker_query,  (const void *)seeker_count,     (const void *)seeker_count, (const void *)seeker_at,
+                                             (const void *)seeker_before, (const void *)seeker_direction, (const void *)seeker_named, (const void *)seeker_numbers};
+
+#define THREADS 4u
+static Seeker seekers[THREADS];
+static void (*work)(Seeker *seeker, DWORD index);
+static DWORD work_count;
+static LONG work_taken;
+static DWORD WINAPI worker(void *seeker) {
+    DWORD index;
+    while ((index = (DWORD)InterlockedIncrement(&work_taken) - 1) < work_count) {
+        work((Seeker *)seeker, index);
+    }
+    return 0;
+}
+/* `does` を 0 から `count` の前までの番号で一度ずつ、スレッドに分けて呼び、全て終わるまで待つ。 */
+static void shared_out(void (*does)(Seeker *seeker, DWORD index), DWORD count) {
+    HANDLE threads[THREADS];
+    DWORD i;
+    work = does;
+    work_count = count;
+    work_taken = 0;
+    for (i = 0; i < THREADS; i++) {
+        seekers[i].methods = SEEKER_METHODS;
+        threads[i] = CreateThread(NULL, 0, worker, &seekers[i], 0, NULL);
+    }
+    for (i = 0; i < THREADS; i++) {
+        WaitForSingleObject(threads[i], INFINITE);
+        CloseHandle(threads[i]);
+    }
+}
+
+static DWORD put_unit(WCHAR *units, DWORD at, DWORD character) {
     if (character < 0x10000u) {
         units[at] = (WCHAR)character;
         return at + 1;
@@ -103,7 +192,7 @@ static DWORD put_unit(DWORD at, DWORD character) {
     return at + 2;
 }
 static BOOL same_family(void *a, void *b) {
-    static WCHAR names[2][64];
+    WCHAR names[2][64];
     void *fonts[2];
     DWORD i;
     fonts[0] = a;
@@ -137,21 +226,21 @@ static BOOL alike(void *a, void *b) {
     }
     return same_family(a, b);
 }
-static DWORD covered(DWORD length, void **font) {
+static DWORD covered(Seeker *seeker, DWORD length, void **font) {
     DWORD answer = 0, scale = 0;
     HRESULT hr;
-    source_length = length;
+    seeker->length = length;
     *font = NULL;
-    hr = SLOT(fallback, 3, MAPFN)(fallback, (void *)&source, 0, length, NULL, NULL, 400, 0, 5, &answer, font, &scale);
-    wrong += hr != 0;
-    scales += scale != F_ONE;
+    hr = SLOT(fallback, 3, MAPFN)(fallback, seeker, 0, length, NULL, NULL, 400, 0, 5, &answer, font, &scale);
+    seeker->wrong += hr != 0;
+    seeker->scales += scale != F_ONE;
     return answer;
 }
 /* `before` の後に `character` を続けて渡すと、一度に覆われるか。 */
-static BOOL together(DWORD before, DWORD character) {
-    DWORD length = put_unit(put_unit(0, before), character);
+static BOOL together(Seeker *seeker, DWORD before, DWORD character) {
+    DWORD length = put_unit(seeker->units, put_unit(seeker->units, 0, before), character);
     void *font;
-    BOOL whole = covered(length, &font) == length;
+    BOOL whole = covered(seeker, length, &font) == length;
     if (font != NULL) {
         release(font);
     }
@@ -165,68 +254,87 @@ static BOOL has(void *font, DWORD character) {
     return answer;
 }
 static void odd(const char *kind, DWORD character, DWORD other, BOOL joined) {
-    if (odds++ < ODD_ROOM) {
+    DWORD at = (DWORD)InterlockedIncrement(&odds) - 1;
+    if (at < ODD_ROOM) {
+        odd_rows[at].kind = kind;
+        odd_rows[at].character = character;
+        odd_rows[at].other = other;
+        odd_rows[at].joined = joined;
+    }
+}
+static void shown_odds(void) {
+    DWORD i;
+    for (i = 0; i < (DWORD)odds && i < ODD_ROOM; i++) {
         add("odd ");
-        add(kind);
+        add(odd_rows[i].kind);
         add(" ");
-        add_hex(character, 6);
+        add_hex(odd_rows[i].character, 6);
         add(" ");
-        add_hex(other, 6);
-        add_field(" ", joined);
+        add_hex(odd_rows[i].other, 6);
+        add_field(" ", odd_rows[i].joined);
         flush();
     }
 }
-/* 結合する文字を調べ、後に続く組を答える。 */
-static unsigned short lead_of(DWORD character) {
-    static BOOL joined[2][1024];
-    unsigned char *held = kept[mark_of[character]];
-    DWORD g, after = 0, length = put_unit(0, character);
+/* 番号 `index` の地域と結合する文字を調べ、後に続く組を決める。 */
+static void led(Seeker *seeker, DWORD index) {
+    Locale *locale = &locales[index / mark_count];
+    const Group *groups = locale->groups;
+    DWORD mark = index % mark_count + 1, character = marks[mark], g, after = 0, length = put_unit(seeker->units, 0, character);
+    BOOL (*joined)[GROUP_ROOM] = seeker->joined, always = 0;
     unsigned short lead = ALONE;
-    void **font = &mark_font[mark_of[character]];
-    wrong += covered(length, font) != length;
-    always[character] = 0;
-    for (g = 0; g < group_count; g++) {
-        joined[0][g] = together(groups[g].first, character);
-        joined[1][g] = together(character, groups[g].first);
-        always[character] |= joined[0][g] && groups[g].font != NULL && !has(groups[g].font, character);
-        held[g] = (unsigned char)joined[0][g];
+    void **font = &locale->mark_font[mark];
+    seeker->locale = locale->name;
+    seeker->wrong += covered(seeker, length, font) != length;
+    for (g = 0; g < locale->group_count; g++) {
+        joined[0][g] = together(seeker, groups[g].first, character);
+        joined[1][g] = together(seeker, character, groups[g].first);
+        always |= joined[0][g] && groups[g].font != NULL && !has(groups[g].font, character);
+        locale->kept[mark][g] = (unsigned char)joined[0][g];
         if (joined[1][g]) {
             lead = after++ == 0 ? (unsigned short)(MARKED | g) : GLUE;
         }
     }
-    for (g = 0; g < group_count; g++) {
-        if (!always[character] && joined[0][g] != (has(groups[g].font, character) || (groups[g].font == NULL && lead == (MARKED | g)))) {
+    for (g = 0; g < locale->group_count; g++) {
+        if (!always && joined[0][g] != (has(groups[g].font, character) || (groups[g].font == NULL && lead == (MARKED | g)))) {
             odd("before", character, groups[g].first, joined[0][g]);
         }
         if (lead == GLUE && joined[1][g] != has(*font, groups[g].first)) {
             odd("after", character, groups[g].first, joined[1][g]);
         }
     }
-    return lead;
+    locale->always[character] = (unsigned char)always;
+    locale->of[character] = lead;
 }
-/* 結合しない文字が、他の組の文字にも続かないか。 */
-static void split(DWORD character) {
-    DWORD g;
-    for (g = 0; g < group_count && g < 64; g++) {
-        if (g != groups_of[character] && has(groups[g].font, character) && together(groups[g].first, character)) {
-            odd("split", character, groups[g].first, 1);
+#define SPLIT_ROWS 256u
+/* 初めの地域の、番号 `index` の 256 文字のうち結合しないものが、他の組の文字にも続かないか。 */
+static void split(Seeker *seeker, DWORD index) {
+    const Locale *locale = &locales[0];
+    const Group *groups = locale->groups;
+    DWORD g, character;
+    seeker->locale = locale->name;
+    for (character = index * SPLIT_ROWS; character < (index + 1) * SPLIT_ROWS; character++) {
+        for (g = 0; mark_of[character] == 0 && g < locale->group_count && g < 64; g++) {
+            if (g != locale->of[character] && has(groups[g].font, character) && together(seeker, groups[g].first, character)) {
+                odd("split", character, groups[g].first, 1);
+            }
         }
     }
 }
-static DWORD group_of(DWORD character) {
-    DWORD i, length = put_unit(0, character);
+static DWORD group_of(Seeker *seeker, Locale *locale, DWORD character) {
+    Group *groups = locale->groups;
+    DWORD i, length = put_unit(seeker->units, 0, character);
     void *font;
-    wrong += covered(length, &font) != length;
-    if (character > 0 && mark_of[character - 1] == 0 && alike(groups[groups_of[character - 1]].font, font) && together(character - 1, character)) {
-        i = groups_of[character - 1];
+    seeker->wrong += covered(seeker, length, &font) != length;
+    if (character > 0 && mark_of[character - 1] == 0 && alike(groups[locale->of[character - 1]].font, font) && together(seeker, character - 1, character)) {
+        i = locale->of[character - 1];
     } else {
-        for (i = 0; i < group_count && !(alike(groups[i].font, font) && together(groups[i].first, character)); i++) {
+        for (i = 0; i < locale->group_count && !(alike(groups[i].font, font) && together(seeker, groups[i].first, character)); i++) {
         }
     }
-    if (i == group_count) {
+    if (i == locale->group_count) {
         groups[i].font = font;
         groups[i].first = character;
-        group_count++;
+        locale->group_count++;
     } else if (font != NULL) {
         release(font);
     }
@@ -234,7 +342,7 @@ static DWORD group_of(DWORD character) {
 }
 /* `before` の組の文字の後に、続く `count` 個の文字が全て一度に覆われるか。覆われれば、どれも `before` の組 (結合しない文字は、同じ組の文字に
  * だけ続く)。対を作るサロゲートの範囲と、結合する文字を含むなら 0。 */
-static BOOL runs(DWORD before, DWORD count) {
+static BOOL runs(Seeker *seeker, const Locale *locale, DWORD before, DWORD count) {
     DWORD i, length = 0;
     void *font;
     BOOL whole;
@@ -245,21 +353,23 @@ static BOOL runs(DWORD before, DWORD count) {
         if (mark_of[before + i] != 0) {
             return 0;
         }
-        length = put_unit(length, before + i);
+        length = put_unit(seeker->units, length, before + i);
     }
-    whole = covered(length, &font) == length && alike(groups[groups_of[before]].font, font);
+    whole = covered(seeker, length, &font) == length && alike(locale->groups[locale->of[before]].font, font);
     if (font != NULL) {
         release(font);
     }
     return whole;
 }
-/* 結合しない全ての文字の組を決める。同じ組の続く所は、続く間だけ倍に増やしながらまとめて確かめる。 */
-static void grouped(void) {
+/* 番号 `index` の地域で、結合しない全ての文字の組を決める。同じ組の続く所は、続く間だけ倍に増やしながらまとめて確かめる。 */
+static void grouped(Seeker *seeker, DWORD index) {
+    Locale *locale = &locales[index];
     DWORD k = 0, count = 1, i;
+    seeker->locale = locale->name;
     while (k < END) {
-        if (count > 1 && k > 0 && runs(k - 1, count)) {
+        if (count > 1 && k > 0 && runs(seeker, locale, k - 1, count)) {
             for (i = 0; i < count; i++) {
-                groups_of[k + i] = groups_of[k - 1];
+                locale->of[k + i] = locale->of[k - 1];
             }
             k += count;
             count = count < RUN_ROOM ? count * 2 : count;
@@ -267,7 +377,7 @@ static void grouped(void) {
             count /= 2;
         } else {
             if (mark_of[k] == 0) {
-                groups_of[k] = (unsigned short)group_of(k);
+                locale->of[k] = (unsigned short)group_of(seeker, locale, k);
             }
             k++;
             count = 2;
@@ -300,29 +410,31 @@ static void ranges(void) {
         flush();
     }
 }
+/* 今並べている地域。 */
+static const Locale *now;
 static DWORD shown_group;
 static void *shown_font;
 /* `shown_font` が glue の文字を持つか。 */
 static BOOL shown_glue;
 static BOOL is_covered(DWORD character);
-static BOOL in_group(DWORD character) { return groups_of[character] == shown_group; }
+static BOOL in_group(DWORD character) { return now->of[character] == shown_group; }
 static BOOL is_lacking(DWORD character) {
     return (chosen[character] != 0 || (shown_glue && is_covered(character))) && !has(shown_font, character);
 }
-static BOOL is_marked(DWORD character) { return mark_of[character] != 0 && groups_of[character] == shown_group && alike(mark_font[mark_of[character]], shown_font); }
-static BOOL is_always(DWORD character) { return always[character]; }
-static BOOL is_apart(DWORD character) { return always[character] && !kept[mark_of[character]][shown_group]; }
-static void shown_marks(const WCHAR *locale) {
+static BOOL is_marked(DWORD character) { return mark_of[character] != 0 && now->of[character] == shown_group && alike(now->mark_font[mark_of[character]], shown_font); }
+static BOOL is_always(DWORD character) { return now->always[character]; }
+static BOOL is_apart(DWORD character) { return now->always[character] && !now->kept[mark_of[character]][shown_group]; }
+static void shown_marks(void) {
     DWORD i, k;
     for (i = 1; i <= mark_count; i++) {
-        shown_group = groups_of[marks[i]];
-        shown_font = mark_font[i];
+        shown_group = now->of[marks[i]];
+        shown_font = now->mark_font[i];
         for (k = 1; k < i && !is_marked(marks[k]); k++) {
         }
         if (k < i) {
             continue;
         }
-        add_wide(locale);
+        add_wide(now->name);
         if (shown_group == ALONE || shown_group == GLUE) {
             add(shown_group == GLUE ? " mark glue " : " mark alone ");
         } else {
@@ -334,72 +446,77 @@ static void shown_marks(const WCHAR *locale) {
         inside = is_marked;
         ranges();
     }
-    add_wide(locale);
+    add_wide(now->name);
     add(" always");
     flush();
     inside = is_always;
     ranges();
     inside = is_apart;
-    for (shown_group = 0; shown_group < group_count; shown_group++) {
+    for (shown_group = 0; shown_group < now->group_count; shown_group++) {
         for (k = 1; k <= mark_count && !is_apart(marks[k]); k++) {
         }
         if (k <= mark_count) {
-            add_wide(locale);
+            add_wide(now->name);
             add_field(" apart ", shown_group);
             flush();
             ranges();
         }
     }
 }
-static void shown(const WCHAR *locale) {
-    for (shown_group = 0; shown_group < group_count; shown_group++) {
-        add_wide(locale);
+static void shown(void) {
+    for (shown_group = 0; shown_group < now->group_count; shown_group++) {
+        add_wide(now->name);
         add_field(" group ", shown_group);
         add(" ");
-        add_font(groups[shown_group].font);
+        add_font(now->groups[shown_group].font);
         flush();
         inside = in_group;
         ranges();
     }
 }
 /* `i` 番目の地域で、一文字に選ばれた書体。 */
-static void *font_at(DWORD i, DWORD character) { return mark_of[character] != 0 ? mark_fonts[i][mark_of[character]] : all_groups[i][all_of[i][character]].font; }
+static void *font_at(DWORD i, DWORD character) {
+    const Locale *locale = &locales[i];
+    return mark_of[character] != 0 ? locale->mark_font[mark_of[character]] : locale->groups[locale->of[character]].font;
+}
 static BOOL is_covered(DWORD character) {
     DWORD i;
     for (i = 0; i < LOCALE_COUNT && font_at(i, character) == NULL; i++) {
     }
     return i < LOCALE_COUNT;
 }
-/* 今の地域の表と全ての文字で同じ、先に調べた地域の番号 (無ければ `now`)。 */
-static DWORD same_as(DWORD now) {
+/* `at` 番目の地域の表と全ての文字で同じ、先に調べた地域の番号 (無ければ `at`)。 */
+static DWORD same_as(DWORD at) {
+    const Locale *here = &locales[at];
     DWORD i, k;
-    for (i = 0; i < now; i++) {
-        for (k = 0; k < END && all_of[i][k] == all_of[now][k]; k++) {
+    for (i = 0; i < at; i++) {
+        const Locale *there = &locales[i];
+        for (k = 0; k < END && there->of[k] == here->of[k]; k++) {
         }
         if (k < END) {
             continue;
         }
-        for (k = 0; k < group_count && alike(all_groups[i][k].font, all_groups[now][k].font); k++) {
+        for (k = 0; k < here->group_count && alike(there->groups[k].font, here->groups[k].font); k++) {
         }
-        if (k < group_count) {
+        if (k < here->group_count) {
             continue;
         }
-        for (k = 1; k <= mark_count && alike(mark_fonts[i][k], mark_fonts[now][k]); k++) {
+        for (k = 1; k <= mark_count && alike(there->mark_font[k], here->mark_font[k]); k++) {
         }
         if (k > mark_count) {
             return i;
         }
     }
-    return now;
+    return at;
 }
 /* 選ばれた家族ごとの、書体に無い文字。 */
 static void lacking(void) {
     static void *families[64];
-    static unsigned char family_of[LOCALE_COUNT][1024];
+    static unsigned char family_of[LOCALE_COUNT][GROUP_ROOM];
     DWORD count = 0, f, i, k;
     for (i = 0; i < LOCALE_COUNT; i++) {
-        for (k = 0; k < COUNT(all_groups[i]) && (k == 0 || all_groups[i][k].first != 0); k++) {
-            void *font = all_groups[i][k].font;
+        for (k = 0; k < locales[i].group_count; k++) {
+            void *font = locales[i].groups[k].font;
             family_of[i][k] = 0xFF;
             if (font != NULL) {
                 for (f = 0; f < count && !same_family(families[f], font); f++) {
@@ -417,7 +534,7 @@ static void lacking(void) {
         for (k = 0; k < END; k++) {
             chosen[k] = mark_of[k] != 0;
             for (i = 0; i < LOCALE_COUNT && mark_of[k] == 0; i++) {
-                chosen[k] |= family_of[i][all_of[i][k]] == f;
+                chosen[k] |= family_of[i][locales[i].of[k]] == f;
             }
         }
         SLOT(families[f], 3, OUTFN)(families[f], &family);
@@ -431,7 +548,7 @@ static void lacking(void) {
                 flush();
                 shown_glue = 0;
                 for (k = 1; k <= mark_count; k++) {
-                    shown_glue |= all_of[0][marks[k]] == GLUE && has(shown_font, marks[k]);
+                    shown_glue |= locales[0].of[marks[k]] == GLUE && has(shown_font, marks[k]);
                 }
                 inside = is_lacking;
                 ranges();
@@ -442,7 +559,7 @@ static void lacking(void) {
     }
 }
 
-static DWORD samples[4096], sample_count, locale_total;
+static DWORD samples[SAMPLE_ROOM], sample_count;
 /* 地域を分ける文字と、256 おきの文字を集める。 */
 static void sampled(void) {
     static unsigned short seen[256][LOCALE_COUNT];
@@ -454,7 +571,7 @@ static void sampled(void) {
         }
         if (split) {
             for (j = 0; j < count; j++) {
-                for (i = 0; i < LOCALE_COUNT && seen[j][i] == all_of[i][k]; i++) {
+                for (i = 0; i < LOCALE_COUNT && seen[j][i] == locales[i].of[k]; i++) {
                 }
                 if (i == LOCALE_COUNT) {
                     break;
@@ -462,7 +579,7 @@ static void sampled(void) {
             }
             split = j == count && count < COUNT(seen);
             for (i = 0; split && i < LOCALE_COUNT; i++) {
-                seen[count][i] = all_of[i][k];
+                seen[count][i] = locales[i].of[k];
             }
             count += split;
         }
@@ -472,15 +589,26 @@ static void sampled(void) {
     }
     line("splitting", count);
 }
-static BOOL WINAPI classed(const WCHAR *name, DWORD flags, DWORD extra) {
-    static void *found[4096];
-    DWORD i, k;
+/* 調べる地域の名前と、その分け方 (同じになる先に調べた地域の番号)。 */
+#define NAME_ROOM 2048u
+static WCHAR asked[NAME_ROOM][96];
+static DWORD asked_count, class_of[NAME_ROOM];
+static BOOL WINAPI listed(const WCHAR *name, DWORD flags, DWORD extra) {
+    DWORD i;
     (void)flags;
     (void)extra;
-    locale_total++;
-    source_locale = name;
+    for (i = 0; name[i] != 0; i++) {
+        asked[asked_count][i] = name[i];
+    }
+    asked[asked_count++][i] = 0;
+    return 1;
+}
+static void classed(Seeker *seeker, DWORD index) {
+    void **found = seeker->found;
+    DWORD i, k;
+    seeker->locale = asked[index];
     for (k = 0; k < sample_count; k++) {
-        covered(put_unit(0, samples[k]), &found[k]);
+        covered(seeker, put_unit(seeker->units, 0, samples[k]), &found[k]);
     }
     for (i = 0; i < LOCALE_COUNT; i++) {
         for (k = 0; k < sample_count && alike(found[k], font_at(i, samples[k])); k++) {
@@ -494,16 +622,19 @@ static BOOL WINAPI classed(const WCHAR *name, DWORD flags, DWORD extra) {
             release(found[k]);
         }
     }
-    if (i != 0) {
-        add_wide(name);
-        add_field(" class ", i);
-        flush();
+    class_of[index] = i;
+}
+static void shown_classes(DWORD from, DWORD to) {
+    for (; from < to; from++) {
+        if (class_of[from] != 0) {
+            add_wide(asked[from]);
+            add_field(" class ", class_of[from]);
+            flush();
+        }
     }
-    return 1;
 }
 /* 機械に無い地域と、大文字小文字の違う地域。 */
 static const char *const OTHERS[] = {"ja-jp", "JA", "ja-us", "jav", "ko-kr", "ko-us", "KO", "zh", "zh-cn", "zh-us", "zh-hans", "zh-hans-us", "zh-hant", "zh-hant-us", "zh-hant-hk", "zh-hk", "zh-HK-x", "zh-tw", "zh-mo", "zh-sg", "en-JP", "x-ja"};
-static WCHAR wide_name[32];
 
 void entry(void) {
     static const WCHAR ENGLISH[] = {'e', 'n', '-', 'u', 's', 0};
@@ -516,11 +647,10 @@ void entry(void) {
     static const WCHAR KOREAN[] = {'k', 'o', '-', 'K', 'R', 0};
     static const WCHAR HONG_KONG[] = {'z', 'h', '-', 'H', 'K', 0};
     static const WCHAR *const LOCALES[LOCALE_COUNT] = {ENGLISH, JAPANESE, NEUTRAL, FRENCH, EMPTY, SIMPLIFIED, TRADITIONAL, KOREAN, HONG_KONG};
-    DWORD i, k;
+    DWORD i, k, scales = 0, wrong = 0, system;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     begin_fonts("dwfallmap");
     SLOT(factory, 26, OUTFN)(factory, &fallback);
-    source_text = units;
     for (i = 0; i < COUNT(MARKS); i++) {
         for (k = MARKS[i][0]; k <= MARKS[i][1]; k++) {
             mark_of[k] = ++mark_count;
@@ -528,44 +658,44 @@ void entry(void) {
         }
     }
     for (i = 0; i < LOCALE_COUNT; i++) {
-        DWORD as;
-        source_locale = LOCALES[i];
-        group_count = 0;
-        groups_of = all_of[i];
-        groups = all_groups[i];
-        mark_font = mark_fonts[i];
-        grouped();
-        for (k = 1; k <= mark_count; k++) {
-            groups_of[marks[k]] = lead_of(marks[k]);
-        }
-        for (k = 0; i == 0 && k < SPLIT_END; k++) {
-            if (mark_of[k] == 0) {
-                split(k);
-            }
-        }
-        as = same_as(i);
-        add_wide(LOCALES[i]);
+        locales[i].name = LOCALES[i];
+    }
+    shared_out(grouped, LOCALE_COUNT);
+    shared_out(led, LOCALE_COUNT * mark_count);
+    shared_out(split, SPLIT_END / SPLIT_ROWS);
+    shown_odds();
+    for (i = 0; i < LOCALE_COUNT; i++) {
+        DWORD as = same_as(i);
+        now = &locales[i];
+        add_wide(now->name);
         add_field(" as ", as);
         flush();
         if (as == i) {
-            shown(LOCALES[i]);
-            shown_marks(LOCALES[i]);
+            shown();
+            shown_marks();
         }
     }
     sampled();
-    EnumSystemLocalesEx((void *)classed, 0, 0, NULL);
-    line("locales", locale_total);
-    lacking();
+    EnumSystemLocalesEx((void *)listed, 0, 0, NULL);
+    system = asked_count;
     for (i = 0; i < COUNT(OTHERS); i++) {
         for (k = 0; OTHERS[i][k] != 0; k++) {
-            wide_name[k] = (WCHAR)OTHERS[i][k];
+            asked[asked_count][k] = (WCHAR)OTHERS[i][k];
         }
-        wide_name[k] = 0;
-        classed(wide_name, 0, 0);
+        asked[asked_count++][k] = 0;
+    }
+    shared_out(classed, asked_count);
+    shown_classes(0, system);
+    line("locales", system);
+    lacking();
+    shown_classes(system, asked_count);
+    for (i = 0; i < THREADS; i++) {
+        scales += seekers[i].scales;
+        wrong += seekers[i].wrong;
     }
     line("scales", scales);
     line("wrong", wrong);
-    line("odds", odds);
+    line("odds", (DWORD)odds);
     put("dwfallmap: done\r\n");
     ExitProcess(42);
 }
