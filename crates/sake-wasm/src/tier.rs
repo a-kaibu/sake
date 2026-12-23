@@ -29,7 +29,7 @@ use crate::body::Body;
 use crate::compiler::Passes;
 use crate::head::Head;
 use crate::emit::at;
-use crate::plan::{DONE, reach};
+use crate::plan::DONE;
 use self::layout::Room;
 use self::sketch::{Drawn, Sketch, Style};
 
@@ -70,6 +70,8 @@ struct Tier<'a> {
     code: Body,
     /// 本筋で計算した値。
     done: Vec<bool>,
+    /// 作用ごとの読み出しの値。
+    loaded: Vec<Option<usize>>,
     /// 本筋で計算する値 (作用と最後の statepoint から辿れる値) の番号を、決まる時の順に (同じ時なら番号の順) 並べたもの。使う値は使う値より
     /// 前に来る (値の時は使う値の時の最大)。
     order: Vec<usize>,
@@ -77,6 +79,8 @@ struct Tier<'a> {
     next: usize,
     /// 抜け道で要る値 (抜け道ごとに使い直す)。
     need: Vec<bool>,
+    /// 抜け道で計算する値の順 (再利用する作業表)。
+    pending: Vec<usize>,
     /// 局所変数に置かず、使う所で式のまま書く値 ([`inlined`])。
     inline: Vec<bool>,
     /// 作業用の局所変数。

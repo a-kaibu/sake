@@ -9,7 +9,7 @@ use super::layout::{Layout, Room, SCRATCH, Size};
 use super::{REG_SLOTS, Tier, at_state, input_offset, mmx, placed, region, x87, xmm, ENTRY, ENTRY_FLAGS};
 use crate::body::Body;
 use crate::head::Head;
-use crate::plan::{alloc_flags, inlined, order, reach, repeats};
+use crate::plan::{alloc_flags, inlined, loaded_nodes, order, reach, repeats};
 
 /// 局所変数を置く前の、XMM・x87・MMX の見通し。
 pub(super) struct Plans {
@@ -37,6 +37,7 @@ pub(super) struct Sketch<'a> {
     order: Vec<usize>,
     /// 式のまま書く値。
     inline: Vec<bool>,
+    loaded: Vec<Option<usize>>,
     pub(super) plans: Plans,
 }
 
@@ -128,12 +129,14 @@ impl<'a> Sketch<'a> {
         // XMM の欄の書き込みの値は使う所で積む (局所変数を受け取らない)。
         let inline = inlined(block, &main, roots.iter().copied().chain(block.effects.iter().flat_map(placed)));
         let order = order(&main, &times);
-        Some(Sketch { block, times, last, count, need, full, loops, order, inline, plans: Plans { xmm: xmm::plan(block), x87, mmx } })
+        let loaded = loaded_nodes(block);
+        let xmm = xmm::plan(block, &loaded);
+        Some(Sketch { block, times, last, count, need, full, loops, order, inline, loaded, plans: Plans { xmm, x87, mmx } })
     }
 
     /// 広さ `room` の局所変数を置いて、`code` の続きに命令を書き始める。
     pub(super) fn draw(self, head: &Head, room: Room, mut code: Body, style: Style) -> Drawn<'a> {
-        let Sketch { block, times, last, count: _, need: _, full, loops, order, inline, plans } = self;
+        let Sketch { block, times, last, count: _, need: _, full, loops, order, inline, loaded, plans } = self;
         let Layout { scratch, floats, fast_mxcsr, xmm, x87, mmx, size } = Layout::new(room, style.region.map_or(0, |_| region::LOCALS), plans);
         code.compact_locals(size.i32s);
         let at = |n: u32| scratch.saturating_add(n);
@@ -143,9 +146,11 @@ impl<'a> Sketch<'a> {
             compact_exits: style.compact_exits,
             code,
             done: alloc_flags(block.nodes.len()),
+            loaded,
             order,
             next: 0,
             need: Vec::new(),
+            pending: Vec::new(),
             inline,
             status: at(0),
             chain: head.chain(),
