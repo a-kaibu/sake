@@ -123,21 +123,31 @@ pub(crate) fn inlined<M: Isa, I: Iterator<Item = Value>>(block: &Block<M>, main:
 
 /// 最後に式のまま読める根も一つの使用として数える。作用の局所変数と周の根は従来通り forced に置く。
 pub(crate) fn inlined_with_uses<M: Isa, I: Iterator<Item = Value>, U: Iterator<Item = Value>>(block: &Block<M>, main: &[bool], forced: I, consumed: U) -> Vec<bool> {
+    let uses = vec![0u8; block.nodes.len()];
+    inlined_with_counts(block, main, forced, consumed, uses)
+}
+
+/// 使用回数の表に、値のもう一つの使い道を記録する。二回以上は区別しない。
+#[flux_rs::spec(fn(&mut [u8], Value) -> ())]
+pub(crate) fn count_inline_use(uses: &mut [u8], value: Value) {
+    if let Some(slot) = uses.get_mut(value.index()) {
+        *slot = slot.saturating_add(1).min(2);
+    }
+}
+
+/// 抜け道の使用回数を既に数えた表を、そのまま本筋の配置に使う。
+/// 表は値ごとに 0, 1, 2 (二回以上) の印を持つ。
+pub(crate) fn inlined_with_counts<M: Isa, I: Iterator<Item = Value>, U: Iterator<Item = Value>>(block: &Block<M>, main: &[bool], forced: I, consumed: U, mut uses: Vec<u8>) -> Vec<bool> {
     // 0, 1, 2 (two or more uses), or 3 (forced into a local).
     // A count above one never affects the decision.
     const FORCED: u8 = 3;
-    let mut uses = vec![0u8; block.nodes.len()];
     for (node, _) in block.nodes.iter().zip(main).filter(|(_, main)| **main) {
         for operand in operands(*node).into_iter().flatten() {
-            if let Some(slot) = uses.get_mut(operand.index()) {
-                *slot = slot.saturating_add(1).min(2);
-            }
+            count_inline_use(&mut uses, operand);
         }
     }
     for value in consumed {
-        if let Some(slot) = uses.get_mut(value.index()) {
-            *slot = slot.saturating_add(1).min(2);
-        }
+        count_inline_use(&mut uses, value);
     }
     for value in forced {
         if let Some(slot) = uses.get_mut(value.index()) {
