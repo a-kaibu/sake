@@ -50,7 +50,7 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM l
         return 0;
     }
     if (msg == WM_RENDERALLFORMATS) {
-        BOOL opened = OpenClipboard(hwnd);
+        BOOL opened = open_clipboard(hwnd);
         line("  renderall.open", (DWORD)opened);
         if (opened) {
             line("  renderall.set", SetClipboardData(CF_TEXT, text("all")) != NULL ? 1u : 0u);
@@ -77,7 +77,7 @@ static HWND window(void) {
 
 static void open_as(const char *name, HWND hwnd) {
     SetLastError(MARK);
-    value(name, (DWORD)OpenClipboard(hwnd));
+    value(name, (DWORD)open_clipboard(hwnd));
 }
 
 /* 並びと数。 */
@@ -257,7 +257,7 @@ static void names(void) {
 static void delayed(void) {
     loud = TRUE;
     put("delayed.open_empty:\r\n");
-    OpenClipboard(first);
+    open_clipboard(first);
     EmptyClipboard();
     SetLastError(MARK);
     value("delayed.set", SetClipboardData(CF_TEXT, NULL) != NULL ? 1u : 0u);
@@ -276,7 +276,7 @@ static void delayed(void) {
     SetClipboardData(custom, NULL);
     CloseClipboard();
     /* 描いていない形式を残して持ち主を壊す。 */
-    OpenClipboard(dead = window());
+    open_clipboard(dead = window());
     EmptyClipboard();
     SetClipboardData(CF_TEXT, NULL);
     SetClipboardData(custom, NULL);
@@ -284,12 +284,12 @@ static void delayed(void) {
     put("delayed.destroy:\r\n");
     DestroyWindow(dead);
     value("delayed.destroyed_owner", window_name(GetClipboardOwner()));
-    OpenClipboard(first);
+    open_clipboard(first);
     formats("delayed.after_destroy");
     contents("delayed.after_destroy.text", CF_TEXT);
     CloseClipboard();
     /* 開いたままの窓を壊す。 */
-    OpenClipboard(dead = window());
+    open_clipboard(dead = window());
     DestroyWindow(dead);
     value("destroyed_open.window", window_name(GetOpenClipboardWindow()));
     open_as("destroyed_open.other", first);
@@ -306,7 +306,7 @@ static void watchers(void) {
     value("listener.add_again", (DWORD)AddClipboardFormatListener(first));
     pump("watch.nothing");
     put("watch.change:\r\n");
-    OpenClipboard(first);
+    open_clipboard(first);
     EmptyClipboard();
     SetClipboardData(CF_TEXT, text("watch"));
     SetClipboardData(custom, text("watch"));
@@ -314,7 +314,7 @@ static void watchers(void) {
     CloseClipboard();
     pump("watch.after");
     put("watch.unchanged:\r\n");
-    OpenClipboard(first);
+    open_clipboard(first);
     CloseClipboard();
     pump("watch.unchanged_after");
     SetLastError(MARK);
@@ -332,7 +332,7 @@ static BOOL thread_opened;
 
 static DWORD WINAPI opener(LPVOID parameter) {
     (void)parameter;
-    thread_opened = OpenClipboard(NULL);
+    thread_opened = open_clipboard(NULL);
     SetEvent(opened_event);
     WaitForSingleObject(release_event, INFINITE);
     /* 閉じずに終わる。 */
@@ -377,7 +377,7 @@ void entry(void) {
     dead = window();
     DestroyWindow(dead);
     custom = RegisterClipboardFormatA("sake-clip");
-    OpenClipboard(first);
+    open_clipboard(first);
     EmptyClipboard();
     CloseClipboard();
     closed();
@@ -387,7 +387,7 @@ void entry(void) {
     delayed();
     watchers();
     threads();
-    OpenClipboard(first);
+    open_clipboard(first);
     EmptyClipboard();
     CloseClipboard();
     ExitProcess(42);
