@@ -456,6 +456,7 @@ dependencies = [
  "sake-pe",
  "sake-raster",
  "sake-runner",
+ "sake-shader",
  "sake-testkit",
  "sake-unit-macros",
  "sake-wasm",
@@ -847,6 +848,16 @@ dependencies = [
  "sake-host-fake",
  "sake-jit",
  "sake-wasmi",
+]
+
+[[package]]
+name = "sake-shader"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-cpu",
+ "sake-mem",
 ]
 
 [[package]]

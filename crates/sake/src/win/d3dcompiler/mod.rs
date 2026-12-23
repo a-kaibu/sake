@@ -7,24 +7,19 @@
 
 mod api;
 pub(in crate::win) mod blob;
-mod body;
 pub mod cases;
 mod container;
-mod disassemble;
+#[cfg(kani)]
+use sake_shader::body;
+use sake_shader::{disassemble, part, preprocess, program, reflection, resources, signature};
 mod disassembling;
 mod files;
 mod needs;
-mod part;
 mod pieces;
-mod preprocess;
 mod preprocessing;
-mod program;
 #[cfg(kani)]
 mod proofs;
 mod reflect;
-mod reflection;
-mod resources;
-mod signature;
 pub(in crate::win) mod task;
 pub mod vtables;
 

@@ -90,12 +90,12 @@ fn broken(bytes: &[u8], at: usize) -> usize {
 
 /// 自己試験: 積んだ記号の上を、列挙子の型紙で分ける。
 pub(super) fn stacked(repo: &mut crate::Repo) {
-    repo.append("crates/sake/src/win/d3dcompiler/preprocess/condition.rs", STACKED);
+    repo.append("crates/sake-shader/src/preprocess/condition.rs", STACKED);
 }
 
 /// 自己試験: 数の後ろの字を、範囲の get と型紙で分ける。
 pub(super) fn suffixed(repo: &mut crate::Repo) {
-    repo.append("crates/sake/src/win/d3dcompiler/preprocess/scan.rs", SUFFIXED);
+    repo.append("crates/sake-shader/src/preprocess/scan.rs", SUFFIXED);
 }
 
 #[cfg(test)]

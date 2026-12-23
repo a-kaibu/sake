@@ -108,12 +108,12 @@ fn broken_repeated(numbers: Numbers, hex: bool, edge: bool, value: u32) -> Optio
 
 /// 自己試験: 修飾の種類で分けて、入れる欄を借りる。
 pub(super) fn lent(repo: &mut Repo) {
-    repo.append("crates/sake/src/win/d3dcompiler/disassemble/instruction.rs", LENT);
+    repo.append("crates/sake-shader/src/disassemble/instruction.rs", LENT);
 }
 
 /// 自己試験: 16 進かどうかと、値の形の条件を一つの match に並べる。
 pub(super) fn repeated(repo: &mut Repo) {
-    repo.append("crates/sake/src/win/d3dcompiler/disassemble/numbers.rs", REPEATED);
+    repo.append("crates/sake-shader/src/disassemble/numbers.rs", REPEATED);
 }
 
 #[cfg(test)]
