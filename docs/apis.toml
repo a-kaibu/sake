@@ -12965,8 +12965,8 @@ verified = ["dsound.golden: compact", "comdsound.golden: seven.compact, eight.co
 module = "dsound"
 name = "IDirectSound::CreateSoundBuffer"
 contract = "Initialize の前の装置は DSERR_UNINITIALIZED。実機の行列どおり一次・二次バッファを作る。一次は bytes 0・形式 NULL で、CTRLFREQUENCY・STATIC・CTRLPOSITIONNOTIFY・CTRLFX・GLOBALFOCUS を付けない (付けると出力に触れずに E_INVALIDARG)。DSBUFFERDESC は 0x14 と 0x24 バイト (IDirectSound の装置の 0x20 と 0x28 は出力に触れずに E_INVALIDARG)。0x24 の guid3DAlgorithm は、DirectSoundCreate の装置では知られていない GUID を読み捨て、DS3DALG_NO_VIRTUALIZATION は DSBCAPS_CTRL3D が無ければ E_INVALIDARG。DirectSoundCreate8 の装置では DSBCAPS_CTRL3D の無い 0 でない GUID は E_INVALIDARG。二次は形式と大きさが要り、長さはフレームの倍数に伸ばす。不正な組合せは NULL と E_INVALIDARG。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
-unsupported = ["DsoundCase::NotDirectSoundObject", "DsoundCase::UnreadableArgs", "DsoundCase::UnwritableOut", "DsoundCase::BufferDescSize", "DsoundCase::PrimaryBufferFlags", "DsoundCase::NonPcmFormat", "DsoundCase::SoundBufferTooLarge", "DsoundCase::NotDevice", "DsoundCase::UnmeasuredAlgorithm"]
-verified = ["dsound.golden: csb-primary, csb-sec, csb-sec-nowfx, csb-sec-zero, csb-sec-freq, csb-sec-allctl, csb-primary-wfx, csb-primary-bytes, csb-both, csb-nocoop", "dsound8.golden: primary-24, primary-14, primary-alg, second-24, second-14, second-alg", "dsdesc.golden: uncoop.primary, uncoop.second, primary, eight.primary, kept", "dsdesc7.golden: primary.24, primary.24.globalfocus, primary.14.globalfocus, primary.24.volume, primary.24.sticky, second.24, second.14, second.20, second.28", "comdsound.golden: seven.create_buffer, seven.create_buffer.null, seven.create_buffer.kept, seven.create_buffer24, eight.create_buffer, eight.create_buffer.null, eight.create_buffer.kept, eight.create_buffer24", "dsoundseven.golden: primary, primary.novirt, primary.junk, second.short, second.zero, second.novirt, second.junk, voice.junk, ctrl3d.zero, ctrl3d.novirt, ctrl3d.junk", "dsodd.golden: channels, caps, lock.whole, lock.one_more, lock.last.wrap, lock.end"]
+unsupported = ["DsoundCase::NotDirectSoundObject", "DsoundCase::UnreadableArgs", "DsoundCase::UnwritableOut", "DsoundCase::BufferDescSize", "DsoundCase::PrimaryBufferFlags", "DsoundCase::UnmeasuredFormat", "DsoundCase::SoundBufferTooLarge", "DsoundCase::NotDevice", "DsoundCase::UnmeasuredAlgorithm"]
+verified = ["dsformat.golden: (全ての行)", "dsound.golden: csb-primary, csb-sec, csb-sec-nowfx, csb-sec-zero, csb-sec-freq, csb-sec-allctl, csb-primary-wfx, csb-primary-bytes, csb-both, csb-nocoop", "dsound8.golden: primary-24, primary-14, primary-alg, second-24, second-14, second-alg", "dsdesc.golden: uncoop.primary, uncoop.second, primary, eight.primary, kept", "dsdesc7.golden: primary.24, primary.24.globalfocus, primary.14.globalfocus, primary.24.volume, primary.24.sticky, second.24, second.14, second.20, second.28", "comdsound.golden: seven.create_buffer, seven.create_buffer.null, seven.create_buffer.kept, seven.create_buffer24, eight.create_buffer, eight.create_buffer.null, eight.create_buffer.kept, eight.create_buffer24", "dsoundseven.golden: primary, primary.novirt, primary.junk, second.short, second.zero, second.novirt, second.junk, voice.junk, ctrl3d.zero, ctrl3d.novirt, ctrl3d.junk", "dsodd.golden: channels, caps, lock.whole, lock.one_more, lock.last.wrap, lock.end"]
 
 [[api]]
 module = "dsound"
@@ -13090,13 +13090,13 @@ verified = ["dsound.golden: buf-pos0-hr, buf-pos0-play, buf-pos0-write, pos-adva
 [[api]]
 module = "dsound"
 name = "IDirectSoundBuffer::GetFormat"
-contract = "作ったときの PCM 形式を size の分だけ書き、written に 18 を書いて DS_OK。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "今の形式の全てのバイト (PCM は 18、他は 18 + cbSize) を書き、その数を written に書いて DS_OK。NULL の出力には書かない。size が足りなければ何も書かずに E_INVALIDARG。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
     "DsoundCase::NotDirectSoundObject",
     "DsoundCase::NotSoundBuffer",
     "DsoundCase::UnwritableOut",
 ]
-verified = ["dsound.golden: buf-getfmt-hr, buf-fmt-ch, buf-fmt-rate, buf-fmt-bits", "dsound8.golden: primary-format, primary-format-set, second-format"]
+verified = ["dsformat.golden: (全ての行)", "dsound.golden: buf-getfmt-hr, buf-fmt-ch, buf-fmt-rate, buf-fmt-bits", "dsound8.golden: primary-format, primary-format-set, second-format"]
 
 [[api]]
 module = "dsound"
@@ -13222,15 +13222,15 @@ verified = ["dsound.golden: setpos0-hr, setpos-outside, jump-setpos, jump-wait, 
 [[api]]
 module = "dsound"
 name = "IDirectSoundBuffer::SetFormat"
-contract = "NULL は E_INVALIDARG。二次バッファでは DSERR_INVALIDCALL。一次バッファでは、協調レベルが 2 か 3 の装置なら PCM 形式を覚えて DS_OK、据えていないか 1 なら DSERR_PRIOLEVELNEEDED。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "NULL は E_INVALIDARG。二次バッファでは DSERR_INVALIDCALL。一次バッファでは、値の合わない PCM・浮動小数・WAVEFORMATEXTENSIBLE は E_INVALIDARG、協調レベルを据えていないか 1 なら DSERR_PRIOLEVELNEEDED、WAVEFORMATEXTENSIBLE でない 3 チャンネル以上の PCM は DSERR_ALLOCATED、他は形式を覚えて DS_OK (16 ビットの器の 8 ビットの PCM は 8 ビットの PCM として)。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
     "DsoundCase::NotDirectSoundObject",
     "DsoundCase::UnreadableArgs",
-    "DsoundCase::NonPcmFormat",
+    "DsoundCase::UnmeasuredFormat",
     "DsoundCase::PrimaryAtWriteLevel",
     "DsoundCase::PrimaryOutlivesDevice",
 ]
-verified = ["dsound.golden: buf-setfmt-null, buf-setfmt-same, buf-setfmt-diff, prim-setfmt", "dsprimary.golden: level0x00000000.setformat, level0x00000001.setformat, level0x00000002.setformat, level0x00000003.setformat"]
+verified = ["dsformat.golden: (全ての行)", "dsound.golden: buf-setfmt-null, buf-setfmt-same, buf-setfmt-diff, prim-setfmt", "dsprimary.golden: level0x00000000.setformat, level0x00000001.setformat, level0x00000002.setformat, level0x00000003.setformat"]
 
 [[api]]
 module = "dsound"
@@ -15619,7 +15619,7 @@ verified = ["palette.golden: create.16, create.version0, create.version200, crea
 module = "gdi32"
 name = "CreatePatternBrush"
 contract = "ビットマップの今の画素を写した、大きさのままの模様のブラシを作る (DC に選んであるビットマップでも)。白黒の装置のビットマップの模様は、塗るときの DC の文字の色 (0) と背景の色 (1) になる。ビットマップでなければ NULL。最後のエラーは変えない。"
-unsupported = ["Gdi32Case::PixelOutsideColorTable"]
+unsupported = ["Gdi32Case::ArtworkPixels", "Gdi32Case::PixelOutsideColorTable"]
 verified = ["bmpmake.golden: pattern.mono8, pattern.mono3, pattern.mono8x10, pattern.selected, pattern.color9x5, pattern.changed, pattern.dib32, pattern.dib1, pattern.null, pattern.notbitmap, pattern.stock, pattern.deleted"]
 
 [[api]]
@@ -16067,7 +16067,7 @@ verified = ["gdi.golden: dib8.table, dib8.table.3"]
 module = "gdi32"
 name = "GetDIBits"
 contract = "画素を読まない (lpvBits が NULL) 呼び出し: ビット数 0 の見出しには BITMAPINFOHEADER (幅、高さ、planes 1、32 ビット、BI_BITFIELDS、画素の長さ、他は 0) を書き、32 ビットの BI_BITFIELDS の見出しには続く赤・緑・青のマスク (0xFF0000・0xFF00・0xFF) を書く。最後のエラーは変えず、行の数 (高さまで) を返す。画素を読む呼び出し (lpvBits あり): 同じ幅の 1/4/8/16 (555, 565)/24/32 ビット間で各走査線の画素を変換する (16/24/32 から 8 への変換は除く)。16 ビットの BI_BITFIELDS は元が 565 の場合だけ 565、他は 555 でマスクも返す。走査線は画像の下から数え、写す行は詰めて並ぶ (下向きならメモリの行 j は走査線 start+j、上向きなら写す範囲の上から j 番目)。画像全体のバイト数を biSizeImage に書き、biClrUsed と biClrImportant を 0 にする。戻り値は写した行数 (0 行でも 1)。DC かビットマップが NULL なら 0。 画面と互換のビットマップは 32・24・16 ビットで (32 ビットは上の 8 ビットまで: WHITENESS で塗った画素は 0xFF、BLACKNESS と作ったままは 0)、白黒のビットマップは 32 ビットで、同じ形の DIB と同じ規則で読む。 行の末尾の余白は 0 にし、最後のバイトの使わないビットも 0 にする。"
-unsupported = ["Gdi32Case::NotDc", "Gdi32Case::OtherDeviceBitmap", "Gdi32Case::DibBadSize", "Gdi32Case::NonzeroStartScan", "Gdi32Case::DibPalColors", "Gdi32Case::UnreadableBitmapInfo", "Gdi32Case::OtherInfoHeader", "Gdi32Case::OtherBitfieldsLayout", "Gdi32Case::UnwritableBitmapInfo", "Gdi32Case::ReadPixelsNotDibSection", "Gdi32Case::FormMismatch", "Gdi32Case::ZeroHeightForm", "Gdi32Case::UnreadablePixelMemory", "Gdi32Case::UnwritablePixelMemory", "Gdi32Case::PixelOutsideColorTable", "Gdi32Case::ColorsBeyondBitCount", "Gdi32Case::TrueColorTo8BitPalette"]
+unsupported = ["Gdi32Case::ArtworkPixels", "Gdi32Case::NotDc", "Gdi32Case::OtherDeviceBitmap", "Gdi32Case::DibBadSize", "Gdi32Case::NonzeroStartScan", "Gdi32Case::DibPalColors", "Gdi32Case::UnreadableBitmapInfo", "Gdi32Case::OtherInfoHeader", "Gdi32Case::OtherBitfieldsLayout", "Gdi32Case::UnwritableBitmapInfo", "Gdi32Case::ReadPixelsNotDibSection", "Gdi32Case::FormMismatch", "Gdi32Case::ZeroHeightForm", "Gdi32Case::UnreadablePixelMemory", "Gdi32Case::UnwritablePixelMemory", "Gdi32Case::PixelOutsideColorTable", "Gdi32Case::ColorsBeyondBitCount", "Gdi32Case::TrueColorTo8BitPalette"]
 verified = ["compatbits.golden: white, white.screen, white.top_down, white.24, fresh, up, down, part, over, beyond", "screen.golden: dibits.first, dibits.first.error, info.first, dibits.second, dibits.second.error, info.second", "gdibits.golden: get.all, get.part, get.over, get.top, nulldc.get, nullbmp.get", "dibpad.golden: (全ての行)"]
 
 [[api]]
@@ -16643,6 +16643,7 @@ module = "gdi32"
 name = "SelectObject"
 contract = "ビットマップ・ブラシ・ペン・論理フォントを DC に選び、同じ種類の前のオブジェクトを返す (DC の作成時のペンは BLACK_PEN、フォントはメモリ DC も画面の DC も SYSTEM_FONT)。別の DC に選んである (保存中を含む) ビットマップと消したフォントは選ばずに NULL。最後のエラーは変えない。標準のパレットは ERROR_INVALID_FUNCTION、フォントを NULL の DC に選べば ERROR_INVALID_HANDLE、DeleteDC で消した DC は ERROR_INVALID_PARAMETER で NULL。NULL のオブジェクトは何も選ばずに NULL (最後のエラーは変えない)。"
 unsupported = [
+    "Gdi32Case::ArtworkPixels",
     "Gdi32Case::NotDc",
     "Gdi32Case::UnselectableHandle",
     "Gdi32Case::SelectedPalette",
@@ -24758,6 +24759,13 @@ verified = ["screen.golden: current, mode, mode.end, registry, named.registry, n
 
 [[api]]
 module = "user32"
+name = "EnumThreadWindows"
+contract = "スレッドの最上位のウィンドウ (隠れたもの、持ち主のあるものも) を重なりの順に、既定の IME のウィンドウを終わりに、呼び返しへ (ウィンドウ、データ) で渡す。始めの並びのうち壊したものは飛ばす。呼び返しが 0 を返せば止めて 0、他は最後の呼び返しの答え。ウィンドウの無い呼んだスレッドは TRUE。無い番号と、ウィンドウもメッセージの列も持たない他のスレッドは ERROR_INVALID_PARAMETER で TRUE。他は最後のエラーを変えない。"
+unsupported = ["User32Case::EnumThreadZero", "User32Case::EnumWithDyingWindow", "User32Case::ComboListWindow"]
+verified = ["enumthread.golden: (全ての行)"]
+
+[[api]]
+module = "user32"
 name = "EnumWindows"
 contract = "このプロセスのウィンドウ (sake にプロセスの外のウィンドウは無い) を新しく作った順 (Z 順) に、呼び返しへ (ウィンドウ、データ) で渡す。呼び返しが 0 を返せば止めて FALSE、全て呼べば最後の呼び返しの答え (ウィンドウが無ければ TRUE)。壊したウィンドウは来ない (呼び返しの中で壊したものも)。最後のエラーは変えない。"
 unsupported = ["User32Case::EnumWithVisible", "User32Case::EnumWithDyingWindow", "User32Case::ComboListWindow"]
@@ -25025,6 +25033,13 @@ name = "GetGUIThreadInfo"
 contract = "番号のスレッド (0 は前面のウィンドウのスレッド) の活性・フォーカス・捕まえ・挿入点のウィンドウと、挿入点の長方形 (最後に置いた位置からの大きさ、0 の幅と高さは 1) を cbSize の後ろへ書いて TRUE。印とメニューと動かし中のウィンドウは 0。cbSize が 48 でないか、番号のスレッドが無いか、メッセージの列をまだ持たない別のスレッドなら、何も書かずに ERROR_INVALID_PARAMETER で FALSE。"
 unsupported = ["User32Case::ForegroundComing", "User32Case::OtherAppWindowForeground"]
 verified = ["wininfo.golden: thread.self, thread.none", "guiinfo.golden: hidden, top_shown, left_focus, top_capture, caret_made, caret_placed, caret_again, caret_gone", "threadinfo.golden: caret.gray, caret.bitmap, caret.deleted, caret.negative, caret.thin, other.plain, other.window, other.gone, self.shown, zero"]
+
+[[api]]
+module = "user32"
+name = "GetIconInfo"
+contract = "カーソルの印 (0)、熱点、新しいビットマップの hbmMask と hbmColor を書いて TRUE。白黒のカーソルは AND の面の下に XOR の面を続けた高さ二倍の hbmMask と NULL の hbmColor、色のカーソルは 1 ビットの AND の面と、上の 8 ビットが 0 の 32 ビットの色の面。最後のエラーは変えない。無いか壊したカーソルは何も書かず FALSE と ERROR_INVALID_CURSOR_HANDLE。"
+unsupported = ["User32Case::SystemCursorPlanes", "User32Case::UncreatedOrDyingCursor", "User32Case::UnwritableOut"]
+verified = ["iconinfo.golden: (全ての行)"]
 
 [[api]]
 module = "user32"

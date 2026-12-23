@@ -419,6 +419,7 @@ dsound_playback_cursor	1	再生中のバイト位置。非ループは任意の 
 dsound_primary_access	1	primary_access: 全ての 32 ビットの協調レベル
 dsound_primary_flags	33	旗 u32 全域・記述の形 2 通り
 dsound_stage	1	装置の段 2 通り
+dsound_wave_verdicts	1	値の三つの意味・任意の続きと有効なビット・255 までのチャンネルとビット・任意の周波数と平均とフレーム
 duplicate_options	1	options_of の全ての u32 の旗。
 duplicate_sizes	1	blocks の duplicate_size: 任意の長さ。終わりの 0 まで入る大きさで、32 ビットに収まらなければ拒む
 dwrite_choice_steps	3	九つの性質と任意の 32 ビットの値の、二つの続く設定
@@ -1327,6 +1328,7 @@ user_hide_case	2	任意の (子の無いトップレベルか・見えるか・�
 user_hit_results	1	全 u32 の WM_NCHITTEST の答え
 user_hung_after_five_seconds	1	任意の時刻の三つの順 (境界を出ない読みの幅は 4×10^15 ナノ秒まで)
 user_icon_answers	1	任意の 32 ビットの二つのアイコンと種類
+user_icon_plane_bit	1	任意の 256 までの幅と高さの面の、任意の二つの画素
 user_icon_replaced	1	任意の 32 ビットの二つのアイコン・種類・新しいアイコンと、見えるか
 user_iconic_style	1	全ての 32 ビットの様式
 user_ime_switch	1	引数の形 (NULL・無い・自分・他のスレッド) とフォーカスの全ての組、ハンドル u32 全域、ウィンドウの有無
@@ -1423,6 +1425,8 @@ user_shifted_area	1	任意の範囲とずれ
 user_show_owned_case	1	全ての様式と、送り残しと他のウィンドウの有無の全ての組
 user_shown_flags	1	Z 順の先頭にいるか・前面でないか・様式で隠したかの全ての組
 user_shown_move_case	1	様式 u32 全域・真偽 4 つ
+user_stack_held	1	前にいたかと間柄の全ての組
+user_stack_layers	1	最前面か否かと間柄の全ての組
 user_style_change_asks	1	u32 の全ての番号と様式、全てのウィンドウの形
 user_style_rewrite	5	style_rewrite_case: u32 の全ての様式の組と真偽
 user_swap_mouse_button	1	FALSE だけを受ける全ての引数

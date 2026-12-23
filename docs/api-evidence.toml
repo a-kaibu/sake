@@ -3153,6 +3153,13 @@ test = "sake win::dsound::cursor_tests::exhaustive_notification_ranges"
 domain = "長さ 1..16 の全バッファ内位置・通知位置・移動先 × ループの有無。次の通知までの距離と指定位置までの通過。開始時・停止時の通知、登録の可否、時計、イベント操作は除く"
 
 [[check]]
+apis = ["dsound!IDirectSoundBuffer::SetFormat", "dsound!IDirectSoundBuffer::GetFormat", "dsound!IDirectSound::CreateSoundBuffer"]
+clauses = []
+kani = "dsound_wave_verdicts"
+test = "sake::guests dsformat::the_default_host_matches_windows"
+domain = "形式の扱い。255 までのチャンネルとビット、任意の他の値。答えと覚える形は guest/dsformat.c の 31 通り"
+
+[[check]]
 apis = ["dsound!IDirectSoundBuffer::SetFormat", "dsound!IDirectSoundBuffer::Lock"]
 clauses = []
 kani = "dsound_primary_access"
@@ -8048,6 +8055,13 @@ kani = "user_display_settings"
 domain = "全ての番号について、設定の有無と dmFields・ビット数・大きさ。Windows の値は縦断試験 (guest/screen.golden・guest/screendev.golden)。"
 
 [[check]]
+apis = ["user32!EnumThreadWindows", "user32!EnumWindows"]
+clauses = []
+kani = "user_stack_layers"
+test = "sake::guests enumthread::the_default_host_matches_windows"
+domain = "重なりの順の段。最前面か否かと間柄の全ての組"
+
+[[check]]
 apis = ["user32!FindWindowA"]
 clauses = []
 kani = "findwin_title_fold"
@@ -8203,6 +8217,13 @@ domain = "前面と活性の変え方の任意の三つの並びと任意のハ�
 apis = ["user32!GetGUIThreadInfo"]
 clauses = []
 kani = "user_caret_bounds"
+
+[[check]]
+apis = ["user32!GetIconInfo"]
+clauses = []
+kani = "user_icon_plane_bit"
+test = "sake::guests iconinfo::the_default_host_matches_windows"
+domain = "256 までの任意の幅と高さの面の、任意の二つの画素の読む所"
 
 [[check]]
 apis = ["user32!GetInputState"]
