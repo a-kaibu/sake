@@ -237,7 +237,7 @@ fn dwrite_names_alike() {
 fn dwrite_table_texts() {
     let bytes: [u8; 2] = kani::any();
     kani::assume(bytes.is_ascii());
-    let text: &'static str = Box::leak(String::from_utf8(bytes.to_vec()).unwrap().into_boxed_str());
+    let text = core::str::from_utf8(Box::leak(Box::new(bytes))).unwrap();
     let copied = texts(Box::leak(Box::new([("x", text)])));
     assert_eq!(copied.len(), 1);
     assert!(copied[0].0 == "x" && copied[0].1.len() == 2);
