@@ -1,7 +1,6 @@
 //! この機械の Linux の上で実行ファイルを動かす道具 (tests/native/main.rs・tests/files/main.rs・tests/arm64.rs が使う)。
 
 use std::io::Write as _;
-use std::os::unix::fs::MetadataExt as _;
 use std::os::unix::process::ExitStatusExt as _;
 use std::process::{Command, Stdio};
 

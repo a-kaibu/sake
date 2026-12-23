@@ -1,6 +1,6 @@
 //! 本物の Arm の Linux の答えの記録 (tests/files/arm64.txt)。どの機械でも、同じ行への sake の答えと比べる。
 //!
-//! 記録は、場面ごとに、機械ごとに違う欄を除いた答えの FNV-1a の値を持つ。取り直すのは scripts/ci/arm64-linux.sh の `record`。
+//! 記録は、続く 20 の場面ごとに、機械ごとに違う欄を除いた答えの FNV-1a の値を持つ。取り直すのは scripts/ci/arm64-linux.sh の `record`。
 
 use proptest::prelude::*;
 use proptest::strategy::ValueTree as _;
@@ -10,11 +10,13 @@ use sake_linux::abi::Abi;
 use sake_linux::stack::Identity;
 
 use crate::bench::{sake, spoken};
+use crate::calls::{hours, suites, survey};
 use crate::real::Finish;
 use crate::scenes::{listing, operation, piping, touching};
-use crate::{hours, suites, survey};
 
 const RECORD: &str = include_str!("arm64.txt");
+/// 記録の一つの値が持つ場面の数。
+const TOGETHER: usize = 20;
 
 /// 同じ列から始まる乱数で作る、`count` 個の場面の行。
 fn drawn(operation: impl Strategy<Value = String>, count: usize, framed: impl Fn(&[String]) -> String) -> String {
@@ -33,15 +35,19 @@ fn recorded() -> Vec<String> {
     lines.iter().map(|lines| spoken(Abi::Arm64, lines)).collect()
 }
 
-/// 行 `lines` への答え `out` の、場面ごとの値。
+/// 行 `lines` への答え `out` の、[`TOGETHER`] 個の場面ごとの値。
 fn hashes(lines: &str, out: &str) -> Vec<String> {
     let mut hashes: Vec<u64> = Vec::new();
+    let mut scenes = 0usize;
     for (line, answer) in lines.lines().zip(out.lines()) {
         if line == "@" {
-            hashes.push(0xCBF2_9CE4_8422_2325);
+            if scenes.is_multiple_of(TOGETHER) {
+                hashes.push(0xCBF2_9CE4_8422_2325);
+            }
+            scenes += 1;
         }
         let hash = hashes.last_mut().unwrap();
-        *hash = answer.bytes().chain([b'\n']).fold(*hash, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100_0000_01B3));
+        *hash = answer.bytes().chain(*b"\n").fold(*hash, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100_0000_01B3));
     }
     hashes.iter().map(|hash| format!("{hash:016x}")).collect()
 }
@@ -58,14 +64,14 @@ fn arm64_files_answer_as_recorded() {
     for lines in recorded() {
         let seen = sake(Abi::Arm64, identity, reading, &lines).unwrap();
         assert_eq!((seen.end, seen.out.lines().count()), (Finish::Exited(0), lines.lines().count()));
-        let scenes = lines.split("@\n").skip(1);
-        for (hash, scene) in hashes(&lines, &seen.out).iter().zip(scenes) {
+        let scenes: Vec<&str> = lines.split("@\n").skip(1).collect();
+        for (hash, scenes) in hashes(&lines, &seen.out).iter().zip(scenes.chunks(TOGETHER)) {
             if record.next() != Some(hash) {
-                wrong.push(scene.to_owned());
+                wrong.push(scenes.concat());
             }
         }
     }
-    assert!(wrong.is_empty(), "{} 件 (場面を実機で動かした答えは、arm64 のジョブの this_arm_machine_is_recorded が見せる):\n{}", wrong.len(), wrong[..wrong.len().min(3)].join("\n"));
+    assert!(wrong.is_empty(), "{} 組 (場面を実機で動かした答えは、arm64 のジョブの this_arm_machine_is_recorded が見せる):\n{}", wrong.len(), wrong[..wrong.len().min(3)].join("\n"));
     assert_eq!(record.next(), None, "記録を取り直す (scripts/ci/arm64-linux.sh record)");
 }
 

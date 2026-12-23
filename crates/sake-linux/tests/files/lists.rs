@@ -5,7 +5,7 @@ use std::fmt::Write as _;
 use proptest::prelude::*;
 
 use crate::bench::Bench;
-use crate::scenes_agree;
+use crate::calls::scenes_agree;
 use crate::scenes::{listing, operation};
 
 /// 名前を作り、消し、付け替えながら、一部だけを読み、位置を動かし、触れられない番地へ書かせても、順番・位置・中身・時刻が Linux の通り。

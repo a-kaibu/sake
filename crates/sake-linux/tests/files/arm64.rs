@@ -34,7 +34,7 @@ fn rest(argument: &str) -> &str {
 fn line(line: &str) -> Option<String> {
     let words: Vec<&str> = line.split(' ').collect();
     Some(match *words {
-        ["@" | "~"] => line.to_owned(),
+        ["@" | "~"] | ["436" | "439", ..] => line.to_owned(),
         ["3", fd, to, count] => format!("63 {fd} {to} {count}"),
         ["4", fd, from, count] => format!("64 {fd} {from} {count}"),
         ["5", name, bits, mode] => format!("56 -100 {name} {} {mode}", flags(bits)),
@@ -54,7 +54,6 @@ fn line(line: &str) -> Option<String> {
         ["19", fd, at, whence] => format!("62 {fd} {at} {whence}"),
         ["140", fd, high, low, _, whence] => format!("62 {fd} {} {whence}", joined(low, high)),
         ["33", name, want] => format!("48 -100 {name} {want}"),
-        ["439", ..] | ["436", ..] => line.to_owned(),
         ["36"] => "81".to_owned(),
         ["38", old, new] => format!("38 -100 {old} -100 {new}"),
         ["353", from, old, to, new, bits] => format!("276 {from} {old} {to} {new} {bits}"),
