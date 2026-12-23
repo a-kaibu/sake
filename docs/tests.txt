@@ -1495,6 +1495,7 @@ sake-wasm::wide_host wide_host::the_wide_module_calls_with_the_state_of_its_cpu
 sake-wasmi::chained_store a_chained_store_into_another_linked_block_runs_the_new_code
 sake-wasmi::rebuild a_rebuild_holds_the_old_and_the_new_guest_memory_and_nothing_more
 sake-wasmi::region region::the_next_region_starts_with_zeros
+sake-wasmi::stack a_long_loop_of_every_kind_of_instruction_keeps_the_stack
 sake-wasmi::x87 x87_state_crosses_the_wasmi_call
 sake-win16 api::tests::numbers_and_names_find_each_other
 sake-win16 api::tests::the_table_is_sorted_and_whole
