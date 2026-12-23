@@ -9,6 +9,7 @@
 //!
 //! ゲストの構造体は [`Layout`] で一度だけ配置を書き、[`read_value`] で読む。
 
+use zerocopy::{FromBytes, IntoBytes};
 use crate::win::cases::Case;
 use sake_cpu::exec::MemFault;
 
@@ -79,43 +80,15 @@ pub(crate) trait Layout: Sized {
     fn read_with<F: FnOnce(&mut [u8]) -> Result<(), GuestError>>(fill: F) -> Result<Self, GuestError>;
 }
 
-impl Layout for u32 {
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない (fill の埋めたバイトを読むだけ)
-    #[flux_rs::spec(fn<F>(F) -> Result<u32, GuestError>)]
-    fn read_with<F: FnOnce(&mut [u8]) -> Result<(), GuestError>>(fill: F) -> Result<u32, GuestError> {
-        let mut bytes = [0u8; 4];
-        fill(&mut bytes)?;
-        Ok(Self::from_le_bytes(bytes))
-    }
-}
+// ゲストは小さい端。ホストの値のバイトをそのまま読み書きするので、大きい端のホストでは作らない。
+const _: () = assert!(cfg!(target_endian = "little"));
 
-/// 数を並べた配列の [`Layout`]。
-macro_rules! number_arrays {
-    ($($number:ty),+) => {$(
-        impl<const N: usize> Layout for [$number; N] {
-            ///
-            /// 篩型で絞らない: 整数を受け取らず返さない (fill の埋めたバイトを読むだけ)
-            #[flux_rs::spec(fn<F>(F) -> Result<[$number; _], GuestError>)]
-            fn read_with<F: FnOnce(&mut [u8]) -> Result<(), GuestError>>(fill: F) -> Result<[$number; N], GuestError> {
-                let mut numbers = [[0u8; size_of::<$number>()]; N];
-                fill(numbers.as_flattened_mut())?;
-                Ok(numbers.map(<$number>::from_le_bytes))
-            }
-        }
-    )+};
-}
-
-number_arrays!(u32, i32, u16, i16, i8, f32, f64);
-
-impl<const N: usize> Layout for [u8; N] {
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない (fill の埋めたバイトを読むだけ)
-    #[flux_rs::spec(fn<F>(F) -> Result<[u8; _], GuestError>)]
-    fn read_with<F: FnOnce(&mut [u8]) -> Result<(), GuestError>>(fill: F) -> Result<[u8; N], GuestError> {
-        let mut bytes = [0u8; N];
-        fill(&mut bytes)?;
-        Ok(bytes)
+/// 整数・浮動小数とその配列は、zerocopy がバイト列との対応を型から決める。
+impl<T: FromBytes + IntoBytes> Layout for T {
+    fn read_with<F: FnOnce(&mut [u8]) -> Result<(), GuestError>>(fill: F) -> Result<T, GuestError> {
+        let mut value = T::new_zeroed();
+        fill(value.as_mut_bytes())?;
+        Ok(value)
     }
 }
 
