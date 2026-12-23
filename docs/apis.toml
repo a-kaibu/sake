@@ -6967,9 +6967,9 @@ verified = ["d3d9frame.golden: memory.multiple", "d3d9view.golden: room.first, r
 [[api]]
 module = "d3d9"
 name = "IDirect3DDevice9::GetBackBuffer"
-contract = "0 番のスワップチェーンの番号の裏の面を書き、その参照が一つ増える。無い番号か NULL の出力先は何も書かず INVALIDCALL。"
+contract = "0 番のスワップチェーンの番号の裏の面を書き、その参照が一つ増える。無い番号なら NULL を書いて INVALIDCALL。書けない出力先ならアクセス違反の例外。"
 unsupported = ["D3d9Case::BackBufferIndex", "D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotSwapChain", "D3d9Case::UnwritableOut"]
-verified = ["d3d9init.golden: back, back.desc, back.type, back.refs", "d3d9chain.golden: dev.back, dev.back.null"]
+verified = ["d3d9init.golden: back, back.desc, back.type, back.refs", "d3d9chain.golden: dev.back, dev.back.null.raised"]
 
 [[api]]
 module = "d3d9"
@@ -7905,7 +7905,7 @@ verified = ["d3d9chain.golden: raster, raster.bounded"]
 [[api]]
 module = "d3d9"
 name = "IDirect3DSwapChain9::Present"
-contract = "0 番の裏の面をクライアント領域の大きさのまま窓へ写して D3D_OK で、最後のエラーを 0 にする。裏の面が二つ以上なら画素を回す。場面の中では INVALIDCALL。D3DPRESENT_DONOTWAIT でも同じ。"
+contract = "0 番の裏の面をクライアント領域の大きさのまま窓へ写して D3D_OK で、最後のエラーを 0 にする。裏の面が二つ以上なら画素を回す。場面の中でも D3DPRESENT_DONOTWAIT でも同じ。"
 unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface", "D3d9Case::NotSwapChain", "D3d9Case::PresentPart", "D3d9Case::PresentStretch", "D3d9Case::WindowMissing"]
 verified = ["d3d9chain.golden: present, present.flag, second.present, orphan.scene"]
 

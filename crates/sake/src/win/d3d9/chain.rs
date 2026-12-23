@@ -237,53 +237,54 @@ pub(super) fn get_chain_display_mode(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (
 /// D3DBACKBUFFER_TYPE の最も大きい、測った値。
 const MOST_KIND: u32 = 3;
 
-/// スワップチェーン `chain` の `index` 番の裏の面を `out` に書く。
+/// スワップチェーン `chain` の、種類 `kind` の `index` 番の裏の面。種類は選ぶ面を変えない。
 ///
 /// # 契約
-/// - 拒む: スワップチェーンでない、測っていない種類、書けない出力先なら `api` の `End`
-/// - 後: 種類に依らず、番号の裏の面を書いてその参照が一つ増える。裏の面の数を超える番号か NULL の出力先は何も書かず INVALIDCALL @test(sake::guests d3d9chain::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
+/// - 拒む: スワップチェーンでないか、測っていない種類なら `api` の `End`
+/// - 後: 番号の裏の面。裏の面の数を超える番号なら `None` @test(sake::guests d3d9chain::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 引数はどの値でも (測っていない種類は拒む)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, (u32, u32, u32)) -> Result<Reply, End>)]
-fn give_back(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, chain: u32, (index, kind, out): (u32, u32, u32)) -> Result<Reply, End> {
-    let back = ctx.dll().chain(api, chain)?.backs.all().get(host_len(index)).copied();
-    if kind > MOST_KIND {
-        return Err(unsupported(api, D3d9Case::BackBufferIndex));
-    }
-    match back {
-        Some(back) if out != 0 => give(ctx, api, back, out),
-        Some(_) | None => Ok(Reply::Return(INVALIDCALL)),
-    }
+#[flux_rs::spec(fn(&D3d9, &str, u32, u32, u32) -> Result<Option<u32>, End>)]
+fn chosen_back(d3d: &D3d9, api: &'static str, chain: u32, index: u32, kind: u32) -> Result<Option<u32>, End> {
+    let back = d3d.chain(api, chain)?.backs.all().get(host_len(index)).copied();
+    if kind > MOST_KIND { Err(unsupported(api, D3d9Case::BackBufferIndex)) } else { Ok(back) }
 }
 
 /// IDirect3DSwapChain9::GetBackBuffer。
 ///
 /// # 契約
-/// - 拒む: [`give_back`] が拒めば `End`
-/// - 後: [`give_back`] @test(sake::guests d3d9chain::the_default_host_matches_windows)
+/// - 拒む: [`chosen_back`] が拒むか、書けない出力先なら `End`
+/// - 後: 番号の裏の面を書いてその参照が一つ増え D3D_OK。無い番号か NULL の出力先は何も書かず INVALIDCALL @test(sake::guests d3d9chain::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_chain_back_buffer(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, kind, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    give_back(ctx, "IDirect3DSwapChain9::GetBackBuffer", this, (index, kind, out))
+    const API: &str = "IDirect3DSwapChain9::GetBackBuffer";
+    match chosen_back(ctx.dll(), API, this, index, kind)? {
+        Some(back) if out != 0 => give(ctx, API, back, out),
+        Some(_) | None => Ok(Reply::Return(INVALIDCALL)),
+    }
 }
 
-/// IDirect3DDevice9::GetBackBuffer。
+/// IDirect3DDevice9::GetBackBuffer — 0 番のスワップチェーンの裏の面。
 ///
 /// # 契約
-/// - 拒む: 装置でないか、[`give_back`] が拒めば `End`
-/// - 後: 0 番のスワップチェーンの [`give_back`]。他の番号は何も書かず INVALIDCALL @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d9chain::the_default_host_matches_windows)
+/// - 拒む: 装置でないか、[`chosen_back`] が拒めば `End`
+/// - 後: 番号の裏の面を書いてその参照が一つ増え D3D_OK。無い番号なら NULL を書いて INVALIDCALL。書けない出力先ならアクセス違反の例外 @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d9chain::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
+/// - 失敗: 変えうる ctx — 書いた後で参照の数があふれて止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_back_buffer(ctx: &mut Ctx<'_, '_, D3d9>, (this, chain, index, kind, out): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::GetBackBuffer";
     let own = ctx.dll().device(API, this)?.chain;
-    if chain == 0 { give_back(ctx, API, own, (index, kind, out)) } else { Ok(Reply::Return(INVALIDCALL)) }
+    let back = chosen_back(ctx.dll(), API, own, index, kind)?;
+    match back {
+        Some(back) if chain == 0 => lend(ctx, API, back, out),
+        Some(_) | None => Ok(put_or_raise(ctx, out, &[0])?.map_or_else(|raised| raised, |()| Reply::Return(INVALIDCALL))),
+    }
 }

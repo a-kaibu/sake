@@ -19,7 +19,7 @@ pub(super) type Showing = [u32; 4];
 ///
 /// # 契約
 /// - 拒む: 装置でないか、[`show`] が拒めば `End`
-/// - 後: [`show`] @test(sake::guests d3d9state::the_default_host_matches_windows) @test(sake::guests d3d9flip::the_default_host_matches_windows)
+/// - 後: 場面の中なら INVALIDCALL、他は [`show`] @test(sake::guests d3d9view::the_default_host_matches_windows) @test(sake::guests d3d9flip::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 窓へ写す途中か、写した後で止まる
 ///
@@ -27,14 +27,18 @@ pub(super) type Showing = [u32; 4];
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn present(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, to, over, region): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::Present";
-    let chain = ctx.dll().device(API, this)?.chain;
-    show(ctx, API, chain, [from, to, over, region])
+    let device = ctx.dll().device(API, this)?;
+    if device.state.scene {
+        return Ok(Reply::Return(INVALIDCALL));
+    }
+    show(ctx, API, device.chain, [from, to, over, region])
 }
 
 /// D3DPRESENT_DONOTWAIT。
 const DO_NOT_WAIT: u32 = 1;
 
-/// IDirect3DSwapChain9::Present — [`show`] で表へ出す。待たない旗でも、いつも直ちに出せる。
+/// IDirect3DSwapChain9::Present — [`show`] で表へ出す。待たない旗でも、いつも直ちに出せる。装置の Present と違い、場面の中でも出す
+/// (guest/d3d9chain.golden)。
 ///
 /// # 契約
 /// - 拒む: スワップチェーンでない、測っていない旗、[`show`] が拒めば `End`
@@ -55,12 +59,12 @@ pub(super) fn present_chain(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, to, over, 
 
 /// スワップチェーン `this` の 0 番の裏の面を、窓のクライアント領域へ写す。
 ///
-/// 実機 (guest/d3d9state.golden): 場面の中では D3DERR_INVALIDCALL。COPY の裏の面は写した後も変わらない。
+/// 実機 (guest/d3d9state.golden): COPY の裏の面は写した後も変わらない。
 /// 裏の面が二つ以上のもの (guest/d3d9flip.golden) は [`rotate`] で画素を回す。
 ///
 /// # 契約
 /// - 拒む: スワップチェーンでない、NULL でない矩形・領域、無い窓、見えている窓の裏の面と大きさの違うクライアント領域、裏の面を回す順を測っていない FLIP なら `api` の `End`
-/// - 後: 場面の中なら INVALIDCALL。他は D3D_OK で最後のエラーは 0、見えている窓 (渡した窓が NULL でなければその窓) のクライアント領域は 0 番の裏の面の色。裏の面が二つ以上なら画素を回す @test(sake::guests d3d9state::the_default_host_matches_windows) @test(sake::guests d3d9flip::the_default_host_matches_windows) @test(sake::guests d3d9chain::the_default_host_matches_windows)
+/// - 後: D3D_OK で最後のエラーは 0、見えている窓 (渡した窓が NULL でなければその窓) のクライアント領域は 0 番の裏の面の色。裏の面が二つ以上なら画素を回す @test(sake::guests d3d9state::the_default_host_matches_windows) @test(sake::guests d3d9flip::the_default_host_matches_windows) @test(sake::guests d3d9chain::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 窓へ写す途中か、写した後で止まる
 /// - 順序: 窓へ写してから画素を回し、最後のエラーを 0 にする
@@ -69,9 +73,6 @@ pub(super) fn present_chain(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, to, over, 
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, Showing) -> Result<Reply, End>)]
 fn show(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, [from, to, over, region]: Showing) -> Result<Reply, End> {
     let chain = ctx.dll().chain(api, this)?;
-    if ctx.dll().device(api, chain.device)?.state.scene {
-        return Ok(Reply::Return(INVALIDCALL));
-    }
     if (from, to, region) != (0, 0, 0) || chain.settled.swap == FLIP {
         return Err(unsupported(api, D3d9Case::PresentPart));
     }

@@ -276,7 +276,7 @@ static void counts(void) {
 
 static void interfaces(void) {
     static const DWORD UNKNOWN[4] = {0, 0, 0x000000C0u, 0x46000000u};
-    static const DWORD QUERY[4] = {0xD9771460u, 0x4BC5A695u, 0xABB8D3E3u, 0xFFFAB23Eu};
+    static const DWORD QUERY[4] = {0xD9771460u, 0x4F26A695u, 0xB827D3BBu, 0xCC41B540u};
     static const DWORD OTHER[4] = {0xD0223B96u, 0x43FDBF7Au, 0x3BA4BD92u, 0xEBB9820Du};
     const DWORD *ids[3];
     void *made = NULL;

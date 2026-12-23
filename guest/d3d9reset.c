@@ -89,9 +89,9 @@ static void combined(DWORD count, DWORD sample, DWORD swap, DWORD interval) {
 
 /* 方法 `slot` の読む語。 */
 static void got(const char *name, DWORD slot, DWORD count, DWORD a, DWORD b, DWORD size) {
-    DWORD words[16];
+    static DWORD words[256]; /* 色の表は 256 語 */
     DWORD hr;
-    d3d_fill(words, 16, 0xCCCCCCCCu);
+    d3d_fill(words, 256, 0xCCCCCCCCu);
     if (count == 1) {
         hr = SLOT(CALL1, dev, slot)(dev, (DWORD)words);
     } else if (count == 2) {
