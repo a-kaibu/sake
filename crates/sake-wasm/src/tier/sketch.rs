@@ -9,7 +9,7 @@ use super::layout::{Layout, Room, SCRATCH, Size};
 use super::{REG_SLOTS, Tier, at_state, input_offset, mmx, placed, region, x87, xmm, ENTRY, ENTRY_FLAGS};
 use crate::body::Body;
 use crate::head::Head;
-use crate::plan::{alloc_flags, inlined, inlined_with_uses, loaded_nodes, order, reach, repeats};
+use crate::plan::{alloc_flags, count_inline_use, inlined, inlined_with_counts, loaded_nodes, order, reach, repeats};
 
 /// 局所変数を置く前の、XMM・x87・MMX の見通し。
 pub(super) struct Plans {
@@ -71,16 +71,16 @@ fn fault_boundary(pair: &[Step]) -> Option<Step> {
     }
 }
 
-/// 途中の抜け道に使う値。状態を写す必要のある境界だけを数える。
-#[flux_rs::spec(fn(&Block) -> Vec<Value>)]
-fn fault_roots(block: &Block) -> Vec<Value> {
-    let mut roots = Vec::new();
+/// 途中の抜け道に使う値を、後でそのまま配置に使う表に数える。
+#[flux_rs::spec(fn(&Block) -> Vec<u8>)]
+fn fault_uses(block: &Block) -> Vec<u8> {
+    let mut uses = vec![0u8; block.nodes.len()];
     for step in block.steps.windows(2).filter_map(fault_boundary) {
         for (value, _) in state_uses(block, &step).into_iter().flatten() {
-            roots.push(value);
+            count_inline_use(&mut uses, value);
         }
     }
-    roots
+    uses
 }
 
 /// 入口の EFLAGS の要るビット: 作用と、書く可能性のある statepoint に要るもの (作用の前後と終端)。`full` なら最後の
@@ -154,8 +154,8 @@ impl<'a> Sketch<'a> {
         } else {
             // 終端は value() で読む。途中の抜け道で使う根も数え、同じ式を何度も書かない。
             // 作用へ局所変数の番号で渡す値は、従来どおり局所変数に置く。
-            let exits = fault_roots(block);
-            inlined_with_uses(block, &main, block.effects.iter().flat_map(placed), roots().chain(exits))
+            let uses = fault_uses(block);
+            inlined_with_counts(block, &main, block.effects.iter().flat_map(placed), roots(), uses)
         };
         let order = order(&main, &times);
         let loaded = loaded_nodes(block);
