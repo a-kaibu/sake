@@ -17,6 +17,7 @@ mod substitute;
 pub mod sysface;
 pub mod system;
 mod cleartype;
+pub(in crate::win) mod raster;
 pub(crate) mod outline;
 mod bytecode;
 pub mod design;
@@ -39,6 +40,7 @@ mod encoding;
 pub(in crate::win) mod measured;
 mod metrics;
 
+use self::raster::raster_of;
 use self::measured::{get_font_language_info, measured_of};
 use crate::end::End;
 use crate::win::api::{Api, api, unsupported};
@@ -259,6 +261,10 @@ fn get_text_metrics_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (u32, u32)) -> Resu
     if let Some(reply) = refuse_null_dc(ctx, dc)? {
         return Ok(reply);
     }
+    if let Some(font) = raster_of(ctx.dll(), dc) {
+        let bytes = wire::textmetrica_bytes(font.longs, font.tail);
+        return written_true(ctx, API, out, &bytes);
+    }
     default_font(ctx.dll(), API, dc)?;
     let bytes = wire::textmetrica_bytes(metrics::METRICS.map(i64::from), metrics::METRIC_BYTES);
     written_true(ctx, API, out, &bytes)
@@ -332,6 +338,12 @@ fn get_text_metrics_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (u32, u32)) -> Resu
     if let Some(reply) = refuse_null_dc(ctx, dc)? {
         return Ok(reply);
     }
+    if let Some(font) = raster_of(ctx.dll(), dc) {
+        let [_, _, _, _, italic, underline, strike, pitch, charset] = font.tail;
+        let chars = font.wide_chars(ctx.core().code_page).ok_or_else(unmeasured)?;
+        let bytes = wire::textmetricw_bytes(font.longs, chars, [italic, underline, strike, pitch, charset]);
+        return written_true(ctx, API, out, &bytes);
+    }
     default_font(ctx.dll(), API, dc)?;
     Err(unmeasured())
 }
@@ -391,14 +403,38 @@ pub(in crate::win) fn text_extent(gdi: &Gdi, api: &'static str, dc: u32, bytes: 
         }
         return Ok((width, system::height(&gdi.system, face, logical).map_err(|error| system_error(api, error))?));
     }
-    default_font(gdi, api, dc)?;
     let extra = dc_ref_of(gdi, api, dc)?.attributes.extra;
+    if let Some(font) = raster_of(gdi, dc) {
+        let ends = raster_ends(font, api, bytes, extra)?;
+        let [height, ..] = font.longs;
+        return Ok((ends.last().copied().map_or(Ok(0), i32::try_from).map_err(too_wide)?, i32::try_from(height).map_err(too_wide)?));
+    }
+    default_font(gdi, api, dc)?;
     let (width, chars) = if bytes.is_empty() { (0, 0) } else {
         let measured = metrics::measure_system(bytes, false).ok_or(unsupported(api, Gdi32Case::ControlCharacter))?;
         (measured.width, measured.chars)
     };
     let spaced = width.wrapping_add(u32::from_le_bytes(extra.to_le_bytes()).wrapping_mul(chars));
     Ok((spaced.cast_signed(), metrics::HEIGHT.cast_signed()))
+}
+
+/// 点の文字のフォントで並べた文字列の、バイトごとの終わりの位置 (2 バイトの字は両方のバイトに同じ値)。
+///
+/// # 契約
+/// - 拒む: 位置が溢れれば `TooWide`、[`raster::Raster::cells`] の拒む字なら、その場合
+/// - 後: 字ごとの [`draw::laid::spaced`] の進みの和 @test(sake::guests stockfont::the_default_host_matches_windows) @test(sake::guests stockfont_matches_japanese_windows)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (足すだけ)
+#[flux_rs::spec(fn(&raster::Raster, &str, &[u8], i32) -> Result<Vec<i64>, End>)]
+fn raster_ends(font: &raster::Raster, api: &'static str, text: &[u8], extra: i32) -> Result<Vec<i64>, End> {
+    let mut ends = Vec::with_capacity(text.len());
+    let mut end = 0i64;
+    for (cell, bytes) in font.cells(text).map_err(|case| unsupported(api, case))? {
+        end = end.checked_add(draw::spaced(cell.step(), i64::from(extra))).ok_or(unsupported(api, Gdi32Case::TooWide))?;
+        ends.extend(core::iter::repeat_n(end, bytes));
+    }
+    Ok(ends)
 }
 
 /// 測る文字列 `text` の `len` バイト。
@@ -435,7 +471,8 @@ fn get_text_extent_ex_point_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, maxwid
     if dc == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
-    if memfont_of(ctx.dll(), dc).is_none() {
+    let raster = raster_of(ctx.dll(), dc).is_some();
+    if !raster && memfont_of(ctx.dll(), dc).is_none() {
         default_font(ctx.dll(), API, dc)?;
     }
     if size == 0 {
@@ -448,6 +485,10 @@ fn get_text_extent_ex_point_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, maxwid
         let measured = metrics::measure_memfont(ttf, logical, &bytes, extra, cumulative).map_err(|error| memfont_error(API, error))?;
         let m = super::text::truetype::metrics(ttf, logical).ok_or(unsupported(API, Gdi32Case::FontSizeUndetermined))?;
         (measured.width, m.first().copied().unwrap_or(0), measured.cumulative_by_byte)
+    } else if let Some(font) = raster_of(ctx.dll(), dc) {
+        let ends = raster_ends(font, API, &bytes, dc_ref_of(ctx.dll(), API, dc)?.attributes.extra)?;
+        let [height, ..] = font.longs;
+        (ends.last().copied().unwrap_or(0), height, ends)
     } else {
         let measured = metrics::measure_system(&bytes, cumulative).ok_or(unsupported(API, Gdi32Case::ControlCharacter))?;
         (i64::from(measured.width.cast_signed()), i64::from(metrics::HEIGHT), measured.cumulative_by_byte)
@@ -457,7 +498,7 @@ fn get_text_extent_ex_point_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, maxwid
     } else if maxwidth.cast_signed() < 0 {
         0
     } else {
-        u32::try_from(widths.iter().take_while(|v| **v <= i64::from(maxwidth)).count()).unwrap_or(u32::MAX)
+        u32::try_from(extents::fitting(&widths, maxwidth.cast_signed())).map_err(|_| unsupported(API, Gdi32Case::TooWide))?
     };
     if fit != 0 && abi::write_bytes(ctx.core().process, ctx.env(), Va::new(fit), &fitted.to_le_bytes()).or_none()?.is_none() {
         return Err(unsupported(API, Gdi32Case::UnwritableOut));
@@ -516,6 +557,8 @@ fn get_text_face_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, size, out): (u32, u32, u32))
         ascii_face(&ttf.family).ok_or(unsupported(API, Gdi32Case::NonAsciiCharacter))?
     } else if let Some((face, logical)) = sysfont_of(ctx.dll(), dc) {
         system::text_face(&ctx.dll().system, face, logical).map_err(|error| system_error(API, error))?
+    } else if let Some(font) = raster_of(ctx.dll(), dc) {
+        font.face.clone()
     } else {
         default_font(ctx.dll(), API, dc)?;
         SYSTEM.to_vec()

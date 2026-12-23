@@ -598,6 +598,15 @@ domain = "最初の定数と数の全ての 32 ビットの値"
 
 [[check]]
 apis = [
+    "d3d11!ID3D11DeviceContext2::ClearDepthStencilView", "d3d11!ID3D11DeviceContext2::ClearRenderTargetView",
+    "d3d11!ID3D11DeviceContext2::ClearUnorderedAccessViewFloat",
+]
+clauses = []
+kani = "d3d11_unorm_is_nearest"
+domain = "全ての 32 ビットの単精度の値を 255 倍した整数。他の倍率は実機の出力だけ"
+
+[[check]]
+apis = [
     "d3d11!ID3D11DeviceContext2::CopyResource", "d3d11!ID3D11DeviceContext2::CopySubresourceRegion", "d3d11!ID3D11DeviceContext2::UpdateSubresource",
 ]
 clauses = []
@@ -2500,13 +2509,7 @@ kani = "d3d11_sample_counts"
 domain = "標本の表の三つの値と、全ての 32 ビットの数"
 
 [[check]]
-apis = ["d3d11!ID3D11DeviceContext2::ClearDepthStencilView", "d3d11!ID3D11DeviceContext2::ClearRenderTargetView"]
-clauses = []
-kani = "d3d11_unorm_is_nearest"
-domain = "全ての 32 ビットの単精度の値を 255 倍した整数。他の倍率は実機の出力だけ"
-
-[[check]]
-apis = ["d3d11!ID3D11DeviceContext2::ClearRenderTargetView"]
+apis = ["d3d11!ID3D11DeviceContext2::ClearRenderTargetView", "d3d11!ID3D11DeviceContext2::ClearUnorderedAccessViewFloat"]
 clauses = []
 kani = "d3d11_half_truncates"
 domain = "全ての 32 ビットの単精度の値"
@@ -2514,8 +2517,26 @@ domain = "全ての 32 ビットの単精度の値"
 [[check]]
 apis = ["d3d11!ID3D11DeviceContext2::ClearRenderTargetView"]
 clauses = []
+kani = "d3d11_sint_truncates"
+domain = "全ての 32 ビットの単精度の値を 16 ビットの符号つきの整数に"
+
+[[check]]
+apis = ["d3d11!ID3D11DeviceContext2::ClearRenderTargetView"]
+clauses = []
 kani = "d3d11_uint8_truncates"
-domain = "全ての 32 ビットの単精度の値"
+domain = "全ての 32 ビットの単精度の値を 8 ビットの整数に"
+
+[[check]]
+apis = ["d3d11!ID3D11DeviceContext2::ClearRenderTargetView"]
+clauses = []
+kani = "d3d11_uint_truncates"
+domain = "全ての 32 ビットの単精度の値を 16 ビットの整数に"
+
+[[check]]
+apis = ["d3d11!ID3D11DeviceContext2::ClearUnorderedAccessViewUint"]
+clauses = []
+kani = "d3d11_raw_keeps_low_bits"
+domain = "全ての 32 ビットの値と幅"
 
 [[check]]
 apis = ["d3d11!ID3D11DeviceContext2::Map", "d3d11!ID3D11DeviceContext2::Unmap"]
@@ -3826,16 +3847,16 @@ kani = "gdi_font_signature"
 domain = "任意の 90 バイトまでの OS/2 の表から読む印の六つの語。文字集合の選び方を除く"
 
 [[check]]
+apis = ["gdi32!GetTextExtentExPointA", "gdi32!GetTextExtentExPointW"]
+clauses = []
+kani = "gdi_text_fit"
+domain = "3 字までの終わりの幅と最大の幅から決まる収まる数"
+
+[[check]]
 apis = ["gdi32!GetTextExtentExPointW", "gdi32!GetTextExtentPoint32W", "gdi32!GetTextExtentPointW"]
 clauses = []
 kani = "gdi_text_steps"
 domain = "字ごとの終わりの幅の足し方"
-
-[[check]]
-apis = ["gdi32!GetTextExtentExPointW"]
-clauses = []
-kani = "gdi_text_fit"
-domain = "3 字までの終わりの幅と最大の幅から決まる収まる数"
 
 [[check]]
 apis = ["gdi32!GetTextExtentPoint32W"]
@@ -4674,6 +4695,12 @@ kani = "ordinal_order"
 domain = "3 単位までの全ての組の順"
 
 [[check]]
+apis = ["kernel32!ConnectNamedPipe", "kernel32!DisconnectNamedPipe", "kernel32!FlushFileBuffers", "kernel32!ReadFile"]
+clauses = []
+kani = "pipe_rights"
+domain = "二つの権利と調べる権利の全ての u32"
+
+[[check]]
 apis = ["kernel32!ConvertDefaultLocale", "kernel32!GetSystemDefaultLocaleName", "kernel32!LCIDToLocaleName"]
 clauses = []
 kani = "default_locale_ids"
@@ -4746,6 +4773,12 @@ kani = "create_file_rights"
 domain = "全ての u32 のアクセスの権利。"
 
 [[check]]
+apis = ["kernel32!CreateFileA", "kernel32!CreateNamedPipeA"]
+clauses = []
+kani = "named_pipe_rights"
+domain = "向きの全ての組と、求める権利・開き方の全ての u32"
+
+[[check]]
 apis = ["kernel32!CreateFileA"]
 clauses = []
 kani = "absent_device_names"
@@ -4774,6 +4807,12 @@ domain = "CreateFileMappingA の保護の指定の全ての 32 ビットの値�
 apis = ["kernel32!CreateIoCompletionPort", "kernel32!GetQueuedCompletionStatus", "kernel32!GetQueuedCompletionStatusEx", "kernel32!PostQueuedCompletionStatus"]
 clauses = []
 kani = "port_releases"
+
+[[check]]
+apis = ["kernel32!CreateNamedPipeA"]
+clauses = []
+kani = "named_pipe_arguments"
+domain = "開き方・作り・数の全ての u32"
 
 [[check]]
 apis = ["kernel32!CreatePipe", "kernel32!PeekNamedPipe"]
@@ -5256,6 +5295,12 @@ apis = ["kernel32!GetModuleHandleExW"]
 clauses = []
 kani = "plug_counts"
 domain = "実行中に読み込んだゲストの DLL の、全ての 32 ビットの数と印の数え方"
+
+[[check]]
+apis = ["kernel32!GetNamedPipeHandleStateA", "kernel32!GetNamedPipeInfo", "kernel32!SetNamedPipeHandleState"]
+clauses = []
+kani = "named_pipe_modes"
+domain = "読み方の全ての u32 と、端・区切り・計算機の全ての組"
 
 [[check]]
 apis = ["kernel32!GetNativeSystemInfo"]
@@ -5961,6 +6006,12 @@ apis = ["kernel32!SystemTimeToTzSpecificLocalTime", "kernel32!TzSpecificLocalTim
 clauses = []
 kani = "summer_lies_between_the_cuts"
 domain = "全ての切り替えと時刻"
+
+[[check]]
+apis = ["kernel32!TransactNamedPipe", "kernel32!WriteFile"]
+clauses = []
+kani = "pipe_placement"
+domain = "置いてある量・書く長さ・置ける量の全ての usize"
 
 [[check]]
 apis = ["kernel32!UnhandledExceptionFilter"]
@@ -8435,10 +8486,10 @@ test = "sake::classexw wide_query_checks_descriptor_bounds_and_class_scope"
 domain = "Sake 内部テストのみ。アトム・NULL の所有者・A クラス・該当クラス無し・cbSize 44 の拒否と、対応する成功時の全欄と前後のカナリアを確認。Windows の拒否を意味しない。"
 
 [[check]]
-apis = ["user32!GetClassLongA", "user32!SetClassLongA"]
+apis = ["user32!GetClassLongA", "user32!GetClassLongW", "user32!SetClassLongA", "user32!SetClassLongW"]
 clauses = []
 kani = "user_class_fields"
-domain = "クラスの欄の番号と、扱う様式の印"
+domain = "番号の全ての 32 ビットの値が指すクラスの値"
 
 [[check]]
 apis = ["user32!GetClassNameA"]
@@ -8455,6 +8506,12 @@ apis = ["user32!GetClassNameW"]
 clauses = []
 kani = "user_class_name_clipped"
 domain = "入れ物の大きさで切ったクラスの名前"
+
+[[check]]
+apis = ["user32!GetClassWord", "user32!SetClassWord"]
+clauses = []
+kani = "user_extra_word_exchange"
+domain = "6 バイトの追加のバイトの、任意の位置の語の読み書き"
 
 [[check]]
 apis = ["user32!GetClipboardData", "user32!SetClipboardData"]
@@ -9179,6 +9236,12 @@ clauses = []
 kani = "user_text_messages"
 test = "sake::guests msgwide::the_default_host_matches_windows"
 domain = "別の文字種のウィンドウへ渡せない、文字を運ぶメッセージの全ての番号"
+
+[[check]]
+apis = ["user32!SetClassLongA", "user32!SetClassLongW"]
+clauses = []
+kani = "user_class_icon_replaced"
+domain = "大きいアイコンか小さいアイコンを替えた後の、小さいアイコンの状態と最後のエラー"
 
 [[check]]
 apis = ["user32!SetClipboardData", "user32!CountClipboardFormats", "user32!EnumClipboardFormats", "user32!IsClipboardFormatAvailable", "user32!GetPriorityClipboardFormat", "user32!GetClipboardSequenceNumber"]

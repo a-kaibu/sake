@@ -592,6 +592,31 @@ impl Table {
         Ok(())
     }
 
+    /// 木の中の `id` を、書けるように開いたものがあるか。
+    ///
+    /// # 契約
+    /// - 後: 書ける向きで開いていれば真
+    pub(crate) fn writes(&self, id: NodeId) -> bool {
+        self.descriptions.values().any(|description| description.target == Target::Node(id) && description.opened.access.writes())
+    }
+
+    /// 実行するファイルを替えるときに閉じる記述子。
+    ///
+    /// # 契約
+    /// - 後: 小さい順の番号
+    ///
+    /// 篩型で絞らない: 数を受け取らない
+    #[flux_rs::spec(fn(&Self) -> Vec<i32>)]
+    pub(crate) fn closing(&self) -> Vec<i32> {
+        let mut closing = Vec::new();
+        for (fd, descriptor) in &self.descriptors {
+            if descriptor.close_on_exec {
+                closing.push(*fd);
+            }
+        }
+        closing
+    }
+
     /// 表が互いに合っているかを確かめ、木の中の使っているものを返す。
     ///
     /// # 契約

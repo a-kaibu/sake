@@ -20,6 +20,7 @@ use crate::signals::Signals;
 use crate::thread::Thread;
 
 mod control;
+mod execute;
 mod files;
 mod listing;
 pub mod numbers;
@@ -32,6 +33,7 @@ mod time;
 mod touch;
 mod transfer;
 
+pub use self::execute::Loaded;
 pub use self::numbers::FileCall;
 use self::time::Shape;
 
@@ -139,6 +141,10 @@ pub enum Call {
     Groups,
     /// sync (内容はいつも置き場所にある)。
     Sync,
+    /// execve。
+    Execute,
+    /// execveat。
+    ExecuteAt,
     /// 名前と記述子への操作。
     File(FileCall),
 }
@@ -155,7 +161,7 @@ pub struct Request {
 }
 
 /// システムコールを処理した結果。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Outcome {
     /// 答えをレジスタへ戻して続ける。失敗なら errno の負の数。
     Answer(u64),
@@ -163,6 +169,8 @@ pub enum Outcome {
     Exit(u8),
     /// 捕まえられないシグナルで終わる。
     Killed(Signal),
+    /// 実行するファイルを入れ替えて、始めから続ける。
+    Execute(Box<Loaded>),
 }
 
 /// レジスタへ戻す答え。
@@ -318,6 +326,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::SleepClock64 => self.sleep(first32, second32, third, Shape::Wide),
             Call::Groups => if first32.cast_signed() < 0 { Err(Errno::Invalid.into()) } else { Ok(0) },
             Call::Sync => Ok(0),
+            Call::Execute => return self.execute(files::AT_CURRENT, first, second, third, 0),
+            Call::ExecuteAt => return self.execute(first32, second, third, fourth, fifth32),
             Call::File(call) => self.file(call, [first, second, third, fourth, fifth]),
         }.map(Outcome::Answer)
     }

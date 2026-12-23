@@ -25,16 +25,29 @@ fn widened(argument: &str) -> String {
     format!("<{}", wide.collect::<String>())
 }
 
+/// シグナルの扱い `<処理関数・旗・戻り先・シグナルの集まり` の始めの三つの欄を 64 ビットにする。
+fn action(argument: &str) -> String {
+    let Some(words) = argument.strip_prefix('<') else { return argument.to_owned() };
+    let (fields, set) = words.split_at(24);
+    format!("{}{set}", widened(&format!("<{fields}")))
+}
+
 /// 書かせる所 `>8` (32 ビットの時刻) を、64 ビットの時刻の大きさにする。
 fn rest(argument: &str) -> &str {
     if argument == ">8" { ">16" } else { argument }
 }
 
-/// i386 の行一つの、Arm64 の行。Arm64 に同じ働きのシステムコールの無いもの (utime・utimes・futimesat・readdir) は無い。
+/// i386 の行一つの、Arm64 の行。Arm64 に同じ働きのシステムコールの無いもの (utime・utimes・futimesat・readdir・set_thread_area) は無い。
 fn line(line: &str) -> Option<String> {
     let words: Vec<&str> = line.split(' ').collect();
     Some(match *words {
         ["@" | "~"] | ["436" | "439", ..] => line.to_owned(),
+        ["11", name, arguments, environment] => format!("221 {name} {arguments} {environment}"),
+        ["358", from, name, arguments, environment, bits] => format!("281 {from} {name} {arguments} {environment} {bits}"),
+        ["172", what, value] => format!("167 {what} {value}"),
+        ["174", signal, new, old, size] => format!("134 {signal} {} {old} {size}", action(new)),
+        ["175", how, new, old, size] => format!("135 {how} {new} {old} {size}"),
+        ["186", new, old] => format!("132 {} {old}", widened(new)),
         ["3", fd, to, count] => format!("63 {fd} {to} {count}"),
         ["4", fd, from, count] => format!("64 {fd} {from} {count}"),
         ["5", name, bits, mode] => format!("56 -100 {name} {} {mode}", flags(bits)),
@@ -98,7 +111,7 @@ fn line(line: &str) -> Option<String> {
         ["221", fd, command, value] => format!("25 {fd} {command} {value}"),
         ["320", from, name, times, bits] => format!("88 {from} {name} {} {bits}", widened(times)),
         ["412", from, name, times, bits] => format!("88 {from} {name} {times} {bits}"),
-        ["30" | "89" | "271" | "299", ..] => return None,
+        ["30" | "89" | "243" | "271" | "299", ..] => return None,
         _ => panic!("知らない行 {line:?}"),
     })
 }

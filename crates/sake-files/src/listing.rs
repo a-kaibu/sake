@@ -41,6 +41,7 @@ impl<S: Store> Files<S> {
             Target::PipeRead(_) | Target::PipeWrite(_) | Target::Outside(_) => return Err(Refusal::NotDirectory.into()),
         };
         self.tree.directory(id)?;
+        self.tree.plain(id)?;
         if self.tree.is_nameless(id)? { Err(Refusal::NoEntry.into()) } else { Ok((id, description.offset)) }
     }
 

@@ -15,6 +15,7 @@ mod accesskeys;
 mod across;
 pub mod api;
 mod class;
+mod classlong;
 mod defproc;
 pub mod winicon;
 mod needs;
@@ -144,7 +145,7 @@ pub struct Class {
     /// 手続きへ渡す文字種。
     pub encoding: Encoding,
     /// 名前 (大文字にした ASCII で比べる)。
-    pub key: Vec<u8>,
+    pub key: Box<[u8]>,
     /// 登録した綴りの名前 (GetClassNameA が返す)。
     pub name: Vec<u8>,
     /// アトム。
@@ -308,6 +309,8 @@ pub struct Local {
     /// 登録したクラス (システムのクラスも、手続きの入口がプロセスの境界にあるのでプロセスごと)。アトムから
     /// (guest/childclass.golden)。
     pub classes: BTreeMap<u16, Class>,
+    /// クラスの追加のバイト (cbClsExtra)。アトムから。0 バイトのクラスは無い。
+    pub class_bytes: BTreeMap<u16, class::ClassExtra>,
     /// GetSystemMetrics と SystemParametersInfoA のプロセスで一度だけ最後のエラーを 0 にする呼び出しの状態。
     pub metrics: frame::MetricsOnce,
     /// ウィンドウを一度でも見せたか (初めて見せるときに読み込まれる DLL がある。[`crate::win::companions`])。
@@ -596,7 +599,7 @@ impl crate::win::ctx::DllState for User {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::User32`] の [`crate::win::api::Dll::tables`])。win/user32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 68] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 69] = [
     &accel::APIS,
     &ancestry::APIS,
     &childpoint::APIS,
@@ -615,6 +618,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 68] = [
     &bytemap::APIS,
     &charstep::APIS,
     &chartype::APIS,
+    &classlong::APIS,
     &clipboard::APIS,
     &dialog::APIS,
     &dialog::items::APIS,

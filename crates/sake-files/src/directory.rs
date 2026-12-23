@@ -41,6 +41,8 @@ pub(crate) struct Directory {
     pub(crate) parent: NodeId,
     /// 中のディレクトリの数。
     pub(crate) directories: u64,
+    /// 消したときの名前。
+    pub(crate) lost: Option<Name>,
 }
 
 impl Directory {
@@ -49,7 +51,7 @@ impl Directory {
     /// # 契約
     /// - 後: 名前は無く、`..` は `parent`
     pub(crate) const fn new(parent: NodeId) -> Directory {
-        Directory { entries: BTreeMap::new(), places: BTreeMap::new(), turns: BTreeMap::new(), next: SMALLEST, turn: 0, parent, directories: 0 }
+        Directory { entries: BTreeMap::new(), places: BTreeMap::new(), turns: BTreeMap::new(), next: SMALLEST, turn: 0, parent, directories: 0, lost: None }
     }
 
     /// 名前の指すもの。
