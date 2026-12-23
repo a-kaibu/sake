@@ -420,11 +420,11 @@ impl Reader {
     #[flux_rs::spec(fn(&mut Self, usize) -> Option<()>)]
     fn land(&mut self, at: usize) -> Option<()> {
         let next = self.code.steps.len();
-        match self.code.steps.get_mut(at)? {
-            Step::If(_, _, to) | Step::Else(to) => *to = next,
-            _ => return None,
+        if let Step::If(_, _, to) | Step::Else(to) = self.code.steps.get_mut(at)? {
+            *to = next;
+            return Some(());
         }
-        Some(())
+        None
     }
 
     /// 頭の語 `token` の命令を読む。

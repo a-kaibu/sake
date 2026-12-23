@@ -221,7 +221,7 @@ impl Painter {
         let Some((pass, at)) = &contents.pending else { return Rc::clone(&contents.ready) };
         for (done, planes) in &self.done {
             if Rc::ptr_eq(done, pass) {
-                return planes.get(*at).map(Rc::clone).unwrap_or_default();
+                return planes.get(*at).map_or_default(Rc::clone);
             }
         }
         let mut planes = Vec::new();
@@ -235,7 +235,7 @@ impl Painter {
             action.paint(self, &mut planes);
         }
         let planes: Vec<Rc<Vec<u8>>> = planes.into_iter().map(Rc::new).collect();
-        let made = planes.get(*at).map(Rc::clone).unwrap_or_default();
+        let made = planes.get(*at).map_or_default(Rc::clone);
         self.done.push((Rc::clone(pass), planes));
         made
     }

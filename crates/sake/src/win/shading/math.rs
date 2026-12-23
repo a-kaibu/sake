@@ -228,7 +228,7 @@ mod tests {
     fn levels_follow_the_length() {
         assert_eq!([0.0, 1.0, 4.0, 65536.0].map(level), [f32::MIN, 0.0, 1.0, 8.0]);
         // 二乗の対数の 128 倍は 509.546 と 1529.705。
-        assert_eq!([2.0f32.powf(509.546 / 128.0), 2.0f32.powf(1529.705 / 128.0)].map(level), [509.0 / 256.0, 1529.0 / 256.0]);
+        assert_eq!([libm::powf(2.0, 509.546 / 128.0), libm::powf(2.0, 1529.705 / 128.0)].map(level), [509.0 / 256.0, 1529.0 / 256.0]);
     }
 
     /// 2 の冪は整数で正確で、対数はその逆。
@@ -241,8 +241,8 @@ mod tests {
         for step in 1u16..2000 {
             let value = f32::from(step) / 97.0;
             assert!((exp2(log2(value)) / value - 1.0).abs() < 1e-6, "{value}");
-            assert!((log2(value) - value.log2()).abs() <= value.log2().abs() * 2e-7, "{value}");
-            assert!((exp2(value) / value.exp2() - 1.0).abs() < 2e-7, "{value}");
+            assert!((log2(value) - libm::log2f(value)).abs() <= libm::log2f(value).abs() * 2e-7, "{value}");
+            assert!((exp2(value) / libm::exp2f(value) - 1.0).abs() < 2e-7, "{value}");
         }
         assert_eq!((exp2(128.0), exp2(-151.0), log2(0.0)), (f32::INFINITY, 0.0, f32::NEG_INFINITY));
         assert!(log2(-1.0).is_nan() && exp2(f32::NAN).is_nan());

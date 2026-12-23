@@ -68,12 +68,12 @@ fn form(text: &[u16]) -> Option<(Form, &[u16])> {
     let end = inner.iter().position(|unit| *unit == MARK)?;
     let (word, rest) = inner.split_at_checked(end)?;
     let (_, rest) = rest.split_first()?;
-    let form = match String::from_utf16(word).ok()?.as_str() {
-        "s" => Form::Text,
-        "d" => Form::Signed,
-        "u" => Form::Unsigned,
-        "x" => Form::Hex,
-        "#x" => Form::Prefixed,
+    let form = match word {
+        [0x73] => Form::Text,
+        [0x64] => Form::Signed,
+        [0x75] => Form::Unsigned,
+        [0x78] => Form::Hex,
+        [0x23, 0x78] => Form::Prefixed,
         _ => return None,
     };
     Some((form, rest))
@@ -169,8 +169,8 @@ mod tests {
         assert_eq!(split("a%1!s!%12!u!%2"), Some(vec![Part::Unit(0x61), insert(0, Form::Text), insert(11, Form::Unsigned), insert(1, Form::Text)]));
         assert_eq!(split("%3!d!%3!x!%3!#x!"), Some(vec![insert(2, Form::Signed), insert(2, Form::Hex), insert(2, Form::Prefixed)]));
         assert_eq!(split("%%\t%0%q"), Some(vec![Part::Unit(0x25), Part::Unit(0x09)]));
-        let bare = |text: &str| ignored(&text.encode_utf16().collect::<Vec<u16>>()).map(|kept| String::from_utf16_lossy(&kept));
-        assert_eq!((bare("a%1!s! %%%12"), bare("a%0")), (Some("a%1 %%%12".into()), None));
+        let bare = |text: &str| ignored(&text.encode_utf16().collect::<Vec<u16>>());
+        assert_eq!((bare("a%1!s! %%%12"), bare("a%0")), (Some("a%1 %%%12".encode_utf16().collect()), None));
         for unmeasured in ["%", "%n", "%q", "%1!s", "%1!5d!", "%1!!", "\r\n", "\u{1}"] {
             assert_eq!(split(unmeasured), None, "{unmeasured:?}");
         }

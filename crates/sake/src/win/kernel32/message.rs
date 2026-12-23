@@ -446,12 +446,11 @@ fn inserted(ctx: &mut Ctx<'_, '_, Kernel32>, given: Given, source: Va, arguments
                 taken = taken.max(at.saturating_add(1));
                 let place = at.checked_mul(4).and_then(|at| list.checked_add(at)).ok_or(unsupported(API, unreadable))?;
                 let word: u32 = abi::read_value(ctx.process(), ctx.env(), Va::new(place)).or_unsupported(API, unreadable)?;
-                match inserts::written(form, word) {
-                    Some(number) => made.extend(number.encode_utf16()),
-                    None => {
-                        let text = abi::read_wide(ctx.process(), ctx.env(), Va::new(word), GIVEN_LIMIT).or_unsupported(API, unreadable)?;
-                        made.extend_from_slice(text.ok_or(unsupported(API, Kernel32Case::MessageTextUnmeasured))?.units());
-                    }
+                if let Some(number) = inserts::written(form, word) {
+                    made.extend(number.encode_utf16());
+                } else {
+                    let text = abi::read_wide(ctx.process(), ctx.env(), Va::new(word), GIVEN_LIMIT).or_unsupported(API, unreadable)?;
+                    made.extend_from_slice(text.ok_or(unsupported(API, Kernel32Case::MessageTextUnmeasured))?.units());
                 }
             }
         }

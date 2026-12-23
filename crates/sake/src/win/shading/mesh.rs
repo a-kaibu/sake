@@ -241,7 +241,12 @@ pub(super) fn faces(corners: &[Corner<'_>; 3], view: &Viewport, cull: Cull, clip
             _ => points = within(&points, side),
         }
     }
-    let spots: Vec<Spot> = points.iter().filter_map(|point| point.position.last().is_some_and(|w| *w > 0.0).then(|| Spot::of(point, view))).collect();
+    let mut spots = Vec::new();
+    for point in &points {
+        if point.position.last().is_some_and(|w| *w > 0.0) {
+            spots.push(Spot::of(point, view));
+        }
+    }
     let Some((base, rest)) = spots.split_first() else { return Vec::new() };
     rest.windows(2).filter_map(|pair| if let [here, next] = pair { Face::new([base, here, next], cull) } else { None }).collect()
 }

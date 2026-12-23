@@ -20,7 +20,7 @@ const SAME: u32 = 0xE4;
 /// 命令 `code` と、続く語。
 fn op(code: u32, rest: &[&[u32]]) -> Vec<u32> {
     let rest = rest.concat();
-    let len = u32::try_from(rest.len()).unwrap() + 1;
+    let len = u32::try_from(rest.len()).unwrap().strict_add(1);
     [vec![code | len << 24], rest].concat()
 }
 
@@ -47,7 +47,7 @@ fn slot(kind: u32, at: u32) -> [u32; 2] {
 /// 段 `stage` の命令 `ops` の、命令の区画の語。
 fn words(stage: u32, ops: &[Vec<u32>]) -> Vec<u32> {
     let body = ops.concat();
-    [vec![stage << 16 | 0x40, u32::try_from(body.len()).unwrap() + 2], body].concat()
+    [vec![stage << 16 | 0x40, u32::try_from(body.len()).unwrap().strict_add(2)], body].concat()
 }
 
 /// 位置の 0 番と値の 1 番の入力を、そのまま渡す頂点シェーダー。
@@ -61,7 +61,7 @@ fn passes() -> Recipe {
 /// 1 番の入力の xy で、0 番のテクスチャを標本する画素シェーダーの命令。
 fn samples() -> Vec<Vec<u32>> {
     vec![
-        op(90, &[&slot(6, 0)]), op(88 | 3 << 11, &[&slot(7, 0), &[0x5555]]), op(98 | 2 << 11, &[&to(1, 1, 3)]), op(101, &[&to(2, 0, ALL)]),
+        op(90, &[&slot(6, 0)]), op(0x58 | 3 << 11, &[&slot(7, 0), &[0x5555]]), op(0x62 | 2 << 11, &[&to(1, 1, 3)]), op(101, &[&to(2, 0, ALL)]),
         op(69, &[&to(2, 0, ALL), &from(1, 1, SAME), &from(7, 0, SAME), &slot(6, 0)]), op(62, &[]),
     ]
 }
@@ -206,7 +206,7 @@ fn the_used_shaders_are_read() {
 /// 入力の x まで数える輪と、z で分ける枝と、y が 0 でない並びを捨てる命令。
 fn counts() -> Vec<u32> {
     words(0, &[
-        op(98 | 2 << 11, &[&to(1, 0, 7)]), op(101, &[&to(2, 0, ALL)]), op(104, &[&[2]]),
+        op(0x62 | 2 << 11, &[&to(1, 0, 7)]), op(101, &[&to(2, 0, ALL)]), op(104, &[&[2]]),
         op(54, &[&to(0, 0, ALL), &literal([0; 4])]),
         op(48, &[]),
         op(33, &[&to(0, 1, 1), &from(0, 0, 0), &from(1, 0, 0)]),
@@ -218,7 +218,7 @@ fn counts() -> Vec<u32> {
         op(18, &[]),
         op(54, &[&to(2, 0, ALL), &literal([9; 4])]),
         op(21, &[]),
-        op(13 | 1 << 18, &[&[2 | 2 << 2 | 1 << 4 | 1 << 12 | 1 << 20, 0]]),
+        op(0x0D | 1 << 18, &[&[2 | 2 << 2 | 1 << 4 | 1 << 12 | 1 << 20, 0]]),
         op(62, &[]),
     ])
 }
@@ -231,8 +231,8 @@ fn jumps_meet_their_ends() {
     assert!(matches!(jumps[..], [other, end] if other < end && end < code.steps.len()));
     let mut open = counts();
     // 閉じる命令 (語 21 の一つ) を、何もしない戻りに変える。
-    let at = open.iter().position(|word| *word == 21 | 1 << 24).unwrap();
-    open[at] = 62 | 1 << 24;
+    let at = open.iter().position(|word| *word == 0x15 | 1 << 24).unwrap();
+    open[at] = 0x3E | 1 << 24;
     assert!(parse(Stage::Pixel, &open).is_none());
 }
 

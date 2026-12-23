@@ -82,7 +82,7 @@ impl Compare {
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub(in crate::win) enum Keep {
     /// そのまま。
-    Keep,
+    Stay,
     /// 0。
     Zero,
     /// 基準の値。
@@ -110,7 +110,7 @@ impl Keep {
     #[flux_rs::spec(fn(u32) -> Option<Self>)]
     pub(in crate::win) const fn of(word: u32) -> Option<Self> {
         Some(match word {
-            1 => Keep::Keep,
+            1 => Keep::Stay,
             2 => Keep::Zero,
             3 => Keep::Replace,
             4 => Keep::Raise,
@@ -131,7 +131,7 @@ impl Keep {
     #[flux_rs::spec(fn(Self, u8, u8) -> u8)]
     pub(super) const fn apply(self, old: u8, reference: u8) -> u8 {
         match self {
-            Keep::Keep => old,
+            Keep::Stay => old,
             Keep::Zero => 0,
             Keep::Replace => reference,
             Keep::Raise => old.saturating_add(1),
@@ -193,6 +193,7 @@ impl Test {
     ///
     /// # 契約
     /// - 後: 描いてよければ真。画素は D3D11 の決まりの通りの深さとステンシルになる @test(sake::guests d3d11draw::the_default_host_matches_windows)
+    /// - 変える: pixel
     ///
     /// 篩型で絞らない: 値はどの値でも
     #[flux_rs::spec(fn(&Self, f32, bool, &mut Deep) -> bool)]
@@ -280,7 +281,7 @@ impl Weight {
         match self {
             Weight::Source(rest) => Weight::SourceAlpha(rest),
             Weight::Target(rest) => Weight::TargetAlpha(rest),
-            other => other,
+            Weight::Zero | Weight::One | Weight::SourceAlpha(_) | Weight::TargetAlpha(_) | Weight::Saturated | Weight::Given(_) => self,
         }
     }
 
@@ -313,9 +314,9 @@ impl Weight {
     /// - 後: 冒頭の規則の積の上の 16 ビット @test(blend_words_are_the_measured_ones) @test(sake::guests d3d11draw::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (外は 0)
-    #[flux_rs::spec(fn(Self, u8, usize, &Four<u8>, &Four<u8>, &Four<u8>) -> u16)]
-    fn times(self, value: u8, part: usize, source: &Four<u8>, target: &Four<u8>, given: &Four<u8>) -> u16 {
-        let pick = |of: &Four<u8>, part: usize| of.get(part).copied().unwrap_or(0);
+    #[flux_rs::spec(fn(Self, u8, usize, Four<u8>, Four<u8>, Four<u8>) -> u16)]
+    fn times(self, value: u8, part: usize, source: Four<u8>, target: Four<u8>, given: Four<u8>) -> u16 {
+        let pick = |of: Four<u8>, part: usize| of.get(part).copied().unwrap_or(0);
         let (share, rest) = match self {
             Weight::Zero => return 0,
             Weight::One => return u16::from_le_bytes([0, value]),
@@ -387,8 +388,8 @@ impl Mix {
     ///
     /// # 契約
     /// - 後: アルファの要素での係数と演算が同じで、飽和の係数を使わなければ `true` @test(uneven_mixes_keep_the_fraction)
-    #[flux_rs::spec(fn(&Self, &Mix) -> bool)]
-    fn even(&self, alpha: &Mix) -> bool {
+    #[flux_rs::spec(fn(Self, Mix) -> bool)]
+    fn even(self, alpha: Mix) -> bool {
         let sides = [self.source, self.target];
         self.join == alpha.join && sides.map(Weight::alone) == [alpha.source, alpha.target].map(Weight::alone) && !sides.contains(&Weight::Saturated)
     }
@@ -439,7 +440,8 @@ impl Merge {
     pub(super) fn pixel(&self, pixels: Pixels, source: Four<u32>, line: &mut [u8]) {
         let bytes = match (pixels, line.first_chunk::<4>()) {
             (Pixels::Rgba, Some(under)) => self.bytes(source.map(f32::from_bits), *under),
-            (Pixels::Bgra, Some(&[blue, green, red, alpha])) => {
+            (Pixels::Bgra, Some(under)) => {
+                let [blue, green, red, alpha] = *under;
                 let [red, green, blue, alpha] = self.bytes(source.map(f32::from_bits), [red, green, blue, alpha]);
                 [blue, green, red, alpha]
             }
@@ -489,14 +491,14 @@ impl Merge {
     pub(super) fn bytes(&self, source: Four<f32>, under: Four<u8>) -> Four<u8> {
         let (exact, source) = (source, source.map(byte));
         let mut made = source;
-        if let Some([color, alpha]) = &self.mixes && !color.even(alpha) {
+        if let Some([color, alpha]) = &self.mixes && !color.even(*alpha) {
             made = Merge::fine([color, alpha], &exact.map(unit), &under.map(|part| f32::from(part) / 255.0), &self.factor);
         } else if let Some([color, alpha]) = &self.mixes {
             let given = self.factor.map(byte);
             for (part, (made, old)) in made.iter_mut().zip(under).enumerate() {
                 let mix = if part == 3 { alpha } else { color };
-                let new = mix.source.times(*made, part, &source, &under, &given);
-                let kept = mix.target.times(old, part, &source, &under, &given);
+                let new = mix.source.times(*made, part, source, under, given);
+                let kept = mix.target.times(old, part, source, under, given);
                 *made = match mix.join {
                     Join::Add => nearest(new.saturating_add(kept)),
                     Join::Subtract => nearest(new.saturating_sub(kept)),
@@ -536,8 +538,8 @@ mod tests {
     #[test]
     fn uneven_mixes_keep_the_fraction() {
         let mix = |source: u32, target: u32| Mix { source: Weight::of(source).unwrap(), target: Weight::of(target).unwrap(), join: Join::Add };
-        assert!(mix(9, 10).even(&mix(7, 8)) && mix(3, 4).even(&mix(5, 6)));
-        assert!(!mix(5, 1).even(&mix(1, 2)) && !mix(11, 2).even(&mix(11, 2)));
+        assert!(mix(9, 10).even(mix(7, 8)) && mix(3, 4).even(mix(5, 6)));
+        assert!(!mix(5, 1).even(mix(1, 2)) && !mix(11, 2).even(mix(11, 2)));
         let paint = |color: Mix, alpha: Mix, source: [f32; 4]| {
             Merge { mixes: Some([color, alpha]), factor: [0.5; 4], mask: [true; 4] }.bytes(source, [10, 20, 30, 40])
         };

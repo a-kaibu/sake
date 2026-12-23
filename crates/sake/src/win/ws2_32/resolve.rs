@@ -55,7 +55,7 @@ fn elsewhere(name: &[u8]) -> bool {
 /// 篩型で絞らない: 語はどの値でも (比べるだけ)
 #[flux_rs::spec(fn([u32; 8]) -> bool)]
 const fn measured(hints: [u32; 8]) -> bool {
-    matches!(hints, [0, 0, 0 | 1 | 2, 0, 0, 0, 0, 0] | [0, 2, 1, 6, 0, 0, 0, 0])
+    matches!(hints, [0, 0, 0..=2, 0, 0, 0, 0, 0] | [0, 2, 1, 6, 0, 0, 0, 0])
 }
 
 /// `getaddrinfo(名前, 口, 引き方, 出力先)`。

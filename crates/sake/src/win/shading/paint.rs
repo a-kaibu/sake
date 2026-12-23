@@ -451,12 +451,12 @@ impl Draw {
                     let span = face.outline.span(i64::from(y), i64::from(across.end));
                     short(span.start).max(across.start)..short(span.end)
                 });
-                let mut reach = u16::MAX..0;
-                for span in &spans {
-                    if !span.is_empty() {
-                        reach = reach.start.min(span.start)..reach.end.max(span.end);
-                    }
-                }
+                let [one, other] = &spans;
+                let reach = match (one.is_empty(), other.is_empty()) {
+                    (true, _) => other.clone(),
+                    (false, true) => one.clone(),
+                    (false, false) => one.start.min(other.start)..one.end.max(other.end),
+                };
                 for left in (reach.start & !7..reach.end).step_by(ACROSS) {
                     self.block(face, ([left, top], &spans), &sheets, &mut machine, color, deep);
                 }
