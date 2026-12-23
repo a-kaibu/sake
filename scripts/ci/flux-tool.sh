@@ -30,5 +30,9 @@ if [ "$installed" != "$rev" ] || [ ! -x "$sysroot/bin/z3" ] || [ ! -x "$sysroot/
     git clone --quiet https://github.com/flux-rs/flux "$src/flux"
     git -C "$src/flux" checkout --quiet "$rev"
     (cd "$src/flux" && cargo xtask install --bundle-solvers)
+    # 検査器を作るときだけ要る部品 (rustc-dev など) を外す。開いて 1.5 GB のうち 0.9 GB を占め、CI の置き場 (10 GB) を溢れさせていた。
+    made="$(sed -n 's/^toolchain = "\(.*\)"$/\1/p' "$sysroot/sysroot.toml")"
+    mapfile -t extra < <(rustup component list --toolchain "$made" --installed | grep -Ev '^(cargo|rustc|rust-std)-(x86_64|aarch64)-')
+    rustup component remove --toolchain "$made" "${extra[@]}"
 fi
 echo "Flux ${rev:0:12}、$("$sysroot/bin/z3" --version)"

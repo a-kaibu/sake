@@ -32,7 +32,8 @@
 //! - Windows の実機のジョブは、変えたゲストと、前に動かすゲストだけを native-guest で作る。道具は main の run が源のハッシュの名前で残し、PR は
 //!   Rust のツールチェーンも入れない (2026-12-22、ツールチェーンと途中結果の用意に 40 秒、全てのゲストを sake-testkit に埋め込むのに 30〜50 秒かけて
 //!   いた)。sake の実ホストは別のジョブ (sake-windows) にする (実機の比較が sake のリリースのビルドを 1〜2 分半待っていた)。
-//! - Windows の sake の実ホストは、main の run が動かさないときも作って途中結果に残す (手元の Linux で、一から 94 秒が変えた所だけの 8 秒になる)。
+//! - Windows の sake の実ホストと本物の Arm の Linux の照合 ([`DAILY`]) は、毎朝の run の途中結果から変えた所だけを作り直す (手元の Linux で、一から
+//!   94 秒が 8 秒になる)。
 //! - 選んだ試験が一つも無ければ、試験のジョブを始めない (2026-12-22、五つに二つの PR が、途中結果を戻すだけに 80 秒と枠を一つ使っていた)。
 //! - 選び方の自己試験 (test_affected.py・test_build_cache.py・test_cache_store.py) を CI が走らせる。
 //! - Windows でだけ作られる製品のコードは sake-host-native にだけ置く: sake の実ホストを Windows で動かすのは、この crate
@@ -95,7 +96,8 @@ const QUICK: &str = "spread([name for name in shared if name not in SLOW])";
 const NEWEST: &str = "            if key[0] not in ours or key not in newest and latest[compiled] - changed_at(record) < RETIRED:\n";
 /// 試験の build.rs の依存を、試験の使う同じ crate と別に作る設定と、それより後の cargo。
 const HOST_APART: [&str; 4] = ["\nexport CARGO_PROFILE_TEST_BUILD_OVERRIDE_CODEGEN_UNITS=255\n", "\n    cargo nextest run \"${packages[@]}\" --locked --no-run \"${profile[@]}\"\n", "\n    cargo nextest run \"${packages[@]}\" --locked --profile ci \"${profile[@]}\" \"${filters[@]}\" ", "\n    cargo test \"${documented[@]}\" --locked --doc \"${profile[@]}\"\n"];
-const USED: &str = "                if (used := named.get(wanted)) and used not in live:\n";
+/// ただし、作った後にソースの変わったものは、前の依存で作った使わない crate が挙げ続けていても残さない。
+const USED: &str = "                if (used := named.get(wanted)) and used not in live and not outdated(root, used):\n";
 /// 選んだ試験のある crate だけを作る。
 const PICKED: [(&str, &str); 4] = [
     (AFFECTED, "        target = f\"--bin={name.removeprefix('bin/')}\" if name.startswith(\"bin/\") else f\"--test={name}\" if name else \"--lib\"\n"),
@@ -146,11 +148,16 @@ const KANI_READY: &str = "if [ ! -x \"$home/bin/cbmc\" ] || [ ! -x \"$home/toolc
 /// Flux の検査器は増分ビルドの設定を受けない (道具を作る前に外す)。`cargo flux` は、戻したキャッシュの中の実行ファイルを使う。
 const TOOL_PATH: &str = "export CARGO_INCREMENTAL=0\nunset RUSTC_WRAPPER\nscripts/ci/flux-tool.sh\nsysroot=\"${FLUX_HOME:-$HOME/.flux}/sysroot\"\n";
 const TOOL_BIN: &str = "\nexport PATH=\"$sysroot/bin:$PATH\"\n";
-/// Windows の sake の実ホストは main の run がいつも作り、PR はその途中結果から変えた所だけを作り直す。
-const HOSTED: [&str; 3] = ["\nexport CARGO_PROFILE_RELEASE_LTO=off\n", "cargo build -q --locked --release -p sake-cli\n", "\nif [ -z \"$hosted\" ]; then\n"];
-const HOSTED_ON_MAIN: &str = "&& (needs.scope.outputs.ready == 'true' && needs.scope.outputs.sake-windows == 'true' || github.ref == 'refs/heads/main')";
-/// 本物の Arm の Linux との照合は main の push がいつも走らせ、途中結果を残す (PR が毎回一から作ると、6 秒の照合に 3 分かかる)。
-const ARM_ON_MAIN: &str = "&& (needs.scope.outputs.ready == 'true' && needs.scope.outputs.arm64 == 'true' || github.ref == 'refs/heads/main')";
+/// Windows の sake の実ホストは、毎朝の run の途中結果から変えた所だけを作り直す。
+const HOSTED: [&str; 2] = ["\nexport CARGO_PROFILE_RELEASE_LTO=off\n", "cargo build -q --locked --release -p sake-cli\n"];
+/// たまにしか使わない途中結果は、毎朝の run だけが残す。main の push ごとに残すと、一回に 1.5 GB が置き場 (10 GB) を溢れさせ、よく使う
+/// Flux と Kani の道具を追い出した (2026-12-23、PR の flux が毎回 3 分かけて道具を作り直していた)。
+const DAILY: [&str; 2] = ["sake-windows", "arm64"];
+const SAVED_DAILY: &str = "if: \"!cancelled() && github.ref == 'refs/heads/main' && env.CHECK_BASE == ''\"\n        uses: actions/cache/save@";
+/// Flux の道具を残す前に外す部品と、道具と別に残すツールチェーン。
+const FLUX_TOOL: &str = "scripts/ci/flux-tool.sh";
+const FLUX_LEAN: &str = "    rustup component remove --toolchain \"$made\" \"${extra[@]}\"\n";
+const FLUX_KEPT: &str = "            ~/.flux\n            ~/.rustup/toolchains/nightly-*\n";
 const SAKE_WINDOWS_SH: &str = "scripts/ci/sake-windows.sh";
 /// Windows の二つのジョブが読み込む手順。
 const GUESTS_SH: &str = "scripts/ci/windows-guests.sh";
@@ -209,7 +216,7 @@ const LINES: [(&str, &str, &str); 13] = [
     ("scripts/ci/kikizake.py", "    with ThreadPoolExecutor(os.cpu_count()) as pool:\n", "Windows の記録との照合を一つずつ順に動かす (並べると四分の一)"),
     (BUILD_CACHE, SEEN, "変わらないファイルの時刻を、その中身を初めて見た時刻に戻さない (作り直していない試験を新しいと見誤る)"),
     (BUILD_CACHE, NEWEST, "今も使う途中結果を古い写しとして消す (proc-macro2 などを消し、それに依存する全てを run ごとに 10 秒かけて作り直していた)"),
-    (BUILD_CACHE, USED, "今も使う途中結果を古い写しとして消す (proc-macro2 などを消し、それに依存する全てを run ごとに 10 秒かけて作り直していた)"),
+    (BUILD_CACHE, USED, "今も使う途中結果を古い写しとして消す (proc-macro2 などを消し、それに依存する全てを run ごとに 10 秒かけて作り直していた) か、もう使わない sake の写しを二つも三つも残す (置き場から Flux の道具を追い出し、PR の flux が 3 分長くなった)"),
     (AFFECTED, QUICK, "Windows の実機の標本に、一つで 7〜18 秒かかるゲストを選ぶ (変えたときと毎朝だけ動かす)"),
     (BUILD_CACHE, NO_LTO, "途中結果を引き継ぐビルドが crate の中の LTO をする (変えていない所の機械語まで作り直し、sake の作り直しが二倍かかる)"),
     (AFFECTED, TRUSTED, "Flux が変えていないソースの篩型を信じない (他の crate の項目を使う変更が誤りになる)"),
@@ -300,7 +307,7 @@ pub fn changed_only(repo: &Repo, report: &mut Report) {
         let save = format!("          key: target-{name}-${{{{ github.run_id }}}}\n");
         // 配る設定で作るジョブには、機械語の分け方を変える増分ビルドの設定を渡さない。
         let fresh = if name == "wasm" { SHIPPED } else { " -B scripts/ci/build_cache.py fresh\n" };
-        let saved = if name == "test" { SAVED_ONCE } else { SAVED };
+        let saved = if name == "test" { SAVED_ONCE } else if DAILY.contains(&name) { SAVED_DAILY } else { SAVED };
         let steps = ["run: scripts/ci/check-base.sh\n", restore, &key, fresh, TRIMMED, saved, &save];
         if !in_order(job(ci, name), &steps) {
             report.add(CI, 1, format!("ジョブ {name} の途中結果の引き継ぎが、起点・戻す・時刻を直す (fresh)・試験の実行ファイルを消す (trim)・main の run だけが残す の順でない"));
@@ -350,11 +357,11 @@ pub fn changed_only(repo: &Repo, report: &mut Report) {
     if !in_order(repo.text(FLUX_SH), &[TOOL_PATH, TOOL_BIN, "\nRUSTFLAGS=\"-L $lib\" cargo flux "]) {
         report.add(FLUX_SH, 1, "増分ビルドの設定を外してから (検査器は受けない)、cargo flux を、flux-main の残した ~/.flux の中から見つけない (~/.cargo/bin の写しはキャッシュに無く、PR の flux が全て落ちる)");
     }
-    if !in_order(repo.text(SAKE_WINDOWS_SH), &HOSTED) || !job(ci, "sake-windows").contains(HOSTED_ON_MAIN) {
-        report.add(SAKE_WINDOWS_SH, 1, "main の run が sake の実ホストの途中結果を残さないか、crate の中の LTO をする (実ホストを変えた PR が 3〜6 分かけて一から作る)");
+    if !in_order(repo.text(SAKE_WINDOWS_SH), &HOSTED) {
+        report.add(SAKE_WINDOWS_SH, 1, "Windows の sake の実ホストを crate の中の LTO で作る (変えていない所の機械語まで作り直す)");
     }
-    if !job(ci, "arm64").contains(ARM_ON_MAIN) {
-        report.add(CI, 1, "main の run が arm64 の途中結果を残さない (Arm の Linux を変えた PR が 3 分かけて一から作る)");
+    if !in_order(repo.text(FLUX_TOOL), &["cargo xtask install", FLUX_LEAN]) || ci.matches(FLUX_KEPT).count() != 3 {
+        report.add(FLUX_TOOL, 1, "Flux の道具と一緒に、作るときだけ要る部品か rust-toolchain.toml のコンパイラを残す (760 MB が置き場を溢れさせ、PR の flux が毎回 3 分かけて道具を作り直していた)");
     }
     let steps = job(ci, "windows").lines().filter(|line| !line.trim_start().starts_with('#'));
     if FIRST_DURING_BUILD.iter().any(|(path, wanted)| !repo.text(path).contains(wanted)) {
@@ -440,8 +447,11 @@ pub(crate) const RULE: Rule = Rule {
         |repo| in_job(repo, "flux", DEPTH, "\n"),
         |repo| in_job(repo, "lint", DEPTH, "fetch-depth: 0\n"),
         |repo| repo.edit(GUESTS_SH, |text| text.replace("affected.py windows", "affected.py jobs")),
-        |repo| in_job(repo, "arm64", " || github.ref == 'refs/heads/main')", ")"),
-        |repo| in_job(repo, "sake-windows", " || github.ref == 'refs/heads/main')", ")"),
+        |repo| in_job(repo, "arm64", SAVED_DAILY, SAVED),
+        |repo| in_job(repo, "sake-windows", SAVED_DAILY, SAVED),
+        |repo| repo.edit(FLUX_TOOL, |text| text.replace(FLUX_LEAN, "")),
+        |repo| in_job(repo, "flux-main", FLUX_KEPT, "            ~/.flux\n            ~/.rustup/toolchains/*\n"),
+        |repo| repo.edit(BUILD_CACHE, |text| text.replace(" and not outdated(root, used)", "")),
         |repo| repo.edit(SAKE_WINDOWS_SH, |text| text.replace("export CARGO_PROFILE_RELEASE_LTO=off\n", "")),
         |repo| repo.edit(WINDOWS_SH, |text| text.replace("    start_first_inputs\n    started", "    started")),
         |repo| repo.edit(WINDOWS_SH, |text| text.replace("    finish_first_inputs\n    compare", "    compare")),
