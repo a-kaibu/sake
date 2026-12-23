@@ -8,11 +8,58 @@
 - SysReAllocStringLen は TRUE で最後のエラーは 0。元が NULL なら前の中身を長さの分だけ残し、自分の中を指す元も正しく写す。NULL の BSTR には新しく作る。大きすぎる長さなら FALSE で前の BSTR と最後のエラーを保つ。
 - SysFreeString は最後のエラーを 0 にし、NULL なら何もせず変えない。
 
+## BSTR の残り (bstrmore.golden、windows-2025)
+
+- SysAllocStringByteLen は奇数の長さも作り、終わりの 2 バイトの 0 はその直後。SysStringLen は切り捨て。0xFFFFFFEB 以上は最後のエラーを
+  変えずに NULL、それより短くて入らない長さは ERROR_NOT_ENOUGH_MEMORY
+- SysReAllocString の元が NULL なら、前の BSTR を放して NULL を置き TRUE
+
 ## OleLoadPicture の BMP (olebmp.golden)
 
 - 24 ビットと 32 ビットの BI_RGB を元のビットの数の、下から上の DIB にする。上から下の BMP は行を逆に並べ替える。biSizeImage は見ない
 - lSize は 0 か流れの大きさのどちらでも読め、fRunmode は答えを変えない。アプリが先にビットマップを消しても IPicture::Release は 0 を返し、
   最後のエラーを変えない
+
+## SAFEARRAY (samake.golden・sause.golden、windows-2025)
+
+- 記述は CoTaskMemAlloc の一つのブロック。先頭の 16 バイトに IID (FADF_HAVEIID) か、その最後の語に型 (FADF_HAVEVARTYPE) を置き、
+  返す番地は 16 バイト後ろ。範囲は次元の逆の順。データは別のブロックで、SafeArrayCreateVector だけは記述のすぐ後ろ
+  (FADF_CREATEVECTOR)
+- 要素になる型: 1 バイト 10・11、2 バイト 2・B・12、4 バイト 3・4・A・13・16・17・25・26、8 バイト 5・6・7・14・15、16 バイト E、
+  BSTR (8)・IDispatch (9)・IUnknown (D) の 4 バイト、VARIANT (C) の 16 バイト。他は (VT_ARRAY や VT_BYREF の付いたものも、
+  IRecordInfo の無い 24 も) NULL で、最後のエラーは変えない
+- 大きさは要素の大きさから置いてある順に掛け、途中で 32 ビットを超えたら、後ろに 0 個の次元が在っても断る
+- 最後のエラー: 確保か解放をした成功は 0。SafeArrayCreate のデータが取れない失敗も 0 (記述を放すため)。SafeArrayCreateVector と
+  SafeArrayAllocData の取れない失敗は 8。引数で断る失敗は変えない
+- SafeArrayGetUBound は、数が 0x7FFFFFFF を超えると何も書かず、和だけが超えると -1 を書く。どちらも DISP_E_OVERFLOW
+- 錠の数が 0xFFFF のとき、SafeArrayPutElement は錠の数を変えず、SafeArrayGetElement は一つ減らす。どちらも E_UNEXPECTED
+- SafeArrayRedim は、大きさを確かめる前に最後のエラーを 0 にする。断られた配列は元のまま。記述と同じブロックのデータは、
+  増えなければ動かない
+- SafeArrayDestroyData は、FADF_STATIC ならデータを 0 で埋めて残し、FADF_AUTO・FADF_EMBEDDED なら触れない
+- FADF_RECORD の立った配列は、放すときに記述の前の IRecordInfo を呼ぶ (無ければ落ちる)
+
+### 放すものを持つ要素 (saown.golden、windows-2025)
+
+- 放すのは番地の順。FADF_AUTO・FADF_STATIC・FADF_EMBEDDED の配列も、データの場所を残すだけで要素の持つものは放す。知らない種類の
+  VARIANT は飛ばす
+- SafeArrayPutElement は、オブジェクトなら前の値を Release してから新しい値を AddRef する。SafeArrayCopyData は逆に AddRef が先
+- SafeArrayPutElement の NULL の BSTR は NULL のまま。SafeArrayGetElement は NULL の BSTR を長さ 0 の BSTR で返す。VARIANT は、
+  種類を 0 にしてから VariantCopy と同じに写す。出力に前からあるものは放さない
+- SafeArrayRedim で減らすと、落ちる要素を放してから移す。増えた要素は 0
+- SafeArrayCopy は、記述の前の 16 バイトをそのまま写し、旗は型・IID・要素の旗だけを残し、錠は 0。写せない VARIANT に当たると、作りかけの
+  配列を放して NULL を書く
+- SafeArrayCopyData は次元の数と各次元の数だけを比べる。型・要素の大きさ・下限・錠は見ず、元の大きさのバイトを写す
+- データの無い配列の SafeArrayCopy は落ちる
+
+## VARIANT (varhold.golden、windows-2025)
+
+- 種類は 0-E・10-17・24。VT_ARRAY・VT_BYREF・両方の付いたものは、0 と 1 を除いた同じもの。他は DISP_E_BADVARTYPE。48 (VT_CLSID) の
+  VariantClear は落ちる
+- VariantClear は種類の語だけを 0 にし、予約の語と中身は残る。VariantInit は 16 バイト全てを 0 にする
+- VariantCopy は元の種類を先に確かめる。数・参照・オブジェクトは 16 バイト全てを写し、BSTR・配列・レコードは種類と中身だけを書く (行き先の
+  予約の語が残る)。NULL の BSTR は長さ 0 の BSTR、NULL の配列は NULL
+- VariantCopyInd は、参照なら行き先を空にしてから先の種類を確かめる。書くのは種類と値の幅だけ (DECIMAL は 16 バイト)。配列の旗が在れば
+  他のビットを見ずに写す。VARIANT の参照は一度だけ辿り、その先も VARIANT の参照なら E_INVALIDARG
 
 ## VARIANT と SysAllocString (variant.golden、808、2026-12-22、体験版 35b2)
 
@@ -21,3 +68,23 @@
 - VariantClear は型 15・24・77 を DISP_E_BADVARTYPE (0x80020008) で断り、何も変えない。NULL の VT_BSTR・VT_DISPATCH・VT_UNKNOWN は S_OK。
 - VT_BSTR への VariantChangeType: 整数は型の幅だけを読んだ 10 進 (VT_UI4 の 0xFFFFFFFF は 4294967295)、VARIANT_BOOL の真は `-1`、偽は `0`、VT_EMPTY と
   NULL の文字列は空。成功は最後のエラーを 0 にする。VT_NULL は DISP_E_TYPEMISMATCH (0x80020005) で、型も値も最後のエラーも変えない。
+
+## VariantChangeType (varnumber・vartext・vardec・vardate・varday・varjapan・varflag の golden、windows-2025)
+
+- 行き先の種類は 0-8・B・E・10-17・D・9・A と 2011。C・24・他の配列・参照は DISP_E_TYPEMISMATCH、それ以外は DISP_E_BADVARTYPE で、
+  元の種類が正しくないときも同じ。NULL の参照は DISP_E_TYPEMISMATCH。VT_ARRAY と VT_BYREF の両方の付いた同じ種類へは、参照のまま写す
+- 答えを作ってから行き先を VariantClear する。失敗は行き先に触れない。オブジェクトは AddRef か QueryInterface の後で行き先の古いものを Release
+- 整数へは一番近い整数 (真ん中なら偶数)。同じ幅の符号違いはビットをそのまま写す。R4・R8・DATE から 8 バイトの整数へは -2^62 以上 2^62 未満。
+  CY から I8 へは、上の 32 ビットが 0 でないと 0 から離れる側へ一つ進む。DECIMAL から UI8 へは、小数の桁が無ければ符号を見ない
+- 数の文字列から R8 へは始めの 19 桁、R4 へは 12 桁だけを使う。UI4 と UI8 へは 2^31 以上 2^32 未満で、UI8 へは 2^63 以上でも、端数を繰り上げない。
+  八進と十六進の 16 桁以上は CY に入らない
+- 日時の文字列は、英語なら月・日・年、日本語なら年・月・日の順で読み、暦に無ければ他の順を試す。二桁の年は 50 から 1900 年代。
+  日本語は全角と半角を同じに読み、年月日・時分秒の字と元号も読む
+- 最後のエラーは、文字列を読むか作るときだけ 0 になる。`&` で始まる数と、真偽の値にする True・False では変わらない
+
+## スレッドのエラーの情報 (errinfo.golden・errgive.golden・errtouch.golden・errorder.golden、windows-2025)
+
+- 情報はスレッドごとに一つ。SetErrorInfo は前の情報を Release してから新しい情報を AddRef する (同じ情報でも)。GetErrorInfo は IErrorInfo を QueryInterface で頼み、断られればその答えと NULL で情報は残り、受け取れば情報を Release して手放す。
+- 予約の引数が 0 でなければ E_INVALIDARG。GetErrorInfo は NULL を書く。最後のエラーは変えない。
+- スレッドで初めての呼び出しは最後のエラーを 0 にする。CoInitialize・OleInitialize を先に呼んでいれば (終わらせた後でも) 変えない。CoUninitialize だけ・CoGetMalloc・CoCreateGuid・CoTaskMemAlloc・予約の引数の誤りは数えない。
+- 最後の CoUninitialize・OleUninitialize は情報を Release して手放す。COM を初期化したまま終わるスレッドも、FLS の後始末の後に Release する。COM を初期化していないスレッドは Release しない。
