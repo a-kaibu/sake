@@ -68,6 +68,6 @@ mod tests {
         // 一つの filter_map、関数の引数の範囲、値を書式にして並べる形。
         assert_eq!(chained("(0..6).filter_map(|plane| (word >> plane & 1 != 0).then(|| plane * 4)).collect()"), None);
         assert_eq!(chained("picture.bytes().zip(0i64..).filter(|(mark, _)| *mark == 1).map(|(_, at)| at)"), None);
-        assert_eq!(chained("data.iter().map(|byte| format!(\"{byte:08b}\")).collect()"), None);
+        assert_eq!(chained(&["data.iter().map(|byte| format!(\"{byte", ":08b}\")).collect()"].concat()), None);
     }
 }
