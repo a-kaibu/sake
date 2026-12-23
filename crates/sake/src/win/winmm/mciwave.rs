@@ -13,7 +13,7 @@ use kome::{Deadline, Instant, Interruptible, IoOutcome, ObjectId, SignalMode, Si
 
 use crate::end::{End, or_limit};
 use crate::guest::Va;
-use crate::host::{Output, Sound, SoundFormat, SoundStream};
+use crate::host::{Output, Sound, SoundStream};
 use crate::run::Speakers;
 use crate::svc::files::FileKey;
 use crate::win::api::unsupported;
@@ -576,7 +576,7 @@ pub(super) fn play(ctx: &mut Ctx<'_, '_, Winmm>, id: u32, reach: Reach, notify: 
     deck.notify = notify;
     deck.sounding = true;
     let pcm = deck.media.as_ref().ok_or(state("ファイルの無い装置を鳴らした"))?.clip.pcm;
-    let format = SoundFormat { rate: pcm.rate(), channels: pcm.channels(), bits: pcm.bits() };
+    let format = pcm.sound();
     ctx.env().outputs.push(Output::Sound(Sound::Open { stream: stream(id), format }));
     if advance(ctx, id)?.is_some() {
         mcimovie::wake(ctx)?;

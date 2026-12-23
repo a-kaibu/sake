@@ -83,6 +83,8 @@ pub(in crate::win) enum Found {
     Private,
     /// 見え方。
     View,
+    /// 実行ファイルか DLL のイメージ。
+    Image,
     /// 他の出どころの確保。
     Other,
 }
@@ -107,7 +109,21 @@ pub(in crate::win) const fn unmap_answer(found: Found) -> Unmap {
     match found {
         Found::View => Unmap::Remove,
         Found::Nothing | Found::Private => Unmap::Refused(WinError::INVALID_ADDRESS),
-        Found::Other => Unmap::Unmeasured,
+        Found::Image | Found::Other => Unmap::Unmeasured,
+    }
+}
+
+/// FlushViewOfFile が `into` の位置から `size` バイトを、見つけた確保 `found` (長さ `len`) から書き出せるか。
+///
+/// # 契約
+/// - 後: 見え方かイメージの中で、終わりが確保の終わりを越えなければ真 (大きさ 0 も)。確保の外・他の確保・越える大きさは偽 (guest/flushview.golden) @kani(flushed_ranges) @test(sake::guests flushview::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 大きさはゲストの値で、どの値でも
+#[flux_rs::spec(fn(Found, u32, u32, u32) -> bool)]
+pub(in crate::win) const fn flushable(found: Found, len: u32, into: u32, size: u32) -> bool {
+    match (found, len.checked_sub(into)) {
+        (Found::View | Found::Image, Some(rest)) => size <= rest,
+        (Found::View | Found::Image, None) | (Found::Nothing | Found::Private | Found::Other, _) => false,
     }
 }
 
@@ -223,6 +239,36 @@ impl Windows {
         Ok(Ok(base))
     }
 
+    /// `addr` を含む確保の種類・先頭・長さ (確保の外なら 0)。
+    ///
+    /// # 契約
+    /// - 後: 確保の記録の種類と範囲 @test(sake::guests filemap::the_default_host_matches_windows) @test(sake::guests flushview::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&Self, u32) -> (Found, u32, u32))]
+    fn found_at(&self, addr: u32) -> (Found, u32, u32) {
+        let Some((base, allocation)) = self.allocation_of(addr) else { return (Found::Nothing, 0, 0) };
+        let found = match allocation.origin {
+            Origin::Virtual => Found::Private,
+            Origin::View(_) => Found::View,
+            Origin::Image => Found::Image,
+            Origin::Stack | Origin::Heap | Origin::CreatedHeap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::ScriptTables | Origin::GlTexts | Origin::SoundBuffer => Found::Other,
+        };
+        (found, base, allocation.len)
+    }
+
+    /// `FlushViewOfFile` が `addr` から `size` バイトを書き出せるか。見え方への書き込みは、見えたときからファイルの中身なので、書き出すものは残っていない。
+    ///
+    /// # 契約
+    /// - 後: `addr` を含む確保への [`flushable`] の答え @test(sake::guests flushview::the_default_host_matches_windows) @test(sake::guests kernmisc::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&Self, u32, u32) -> bool)]
+    pub(in crate::win) fn view_flushes(&self, addr: u32, size: u32) -> bool {
+        let (found, base, len) = self.found_at(addr);
+        flushable(found, len, addr.wrapping_sub(base), size)
+    }
+
     /// `UnmapViewOfFile`。`addr` を含む見え方を全て外す。
     ///
     /// # 契約
@@ -234,12 +280,7 @@ impl Windows {
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, u32) -> Result<Result<(), WinError>, End>)]
     pub(in crate::win) fn unmap_view(&mut self, env: &mut Env<'_>, addr: u32) -> Result<Result<(), WinError>, End> {
-        let found = match self.allocation_of(addr) {
-            None => Found::Nothing,
-            Some((_, Allocation { origin: Origin::Virtual, .. })) => Found::Private,
-            Some((_, Allocation { origin: Origin::View(_), .. })) => Found::View,
-            Some((_, Allocation { origin: Origin::Image | Origin::Stack | Origin::Heap | Origin::CreatedHeap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::ScriptTables | Origin::GlTexts | Origin::SoundBuffer, .. })) => Found::Other,
-        };
+        let found = self.found_at(addr).0;
         match unmap_answer(found) {
             Unmap::Remove => {}
             Unmap::Refused(error) => return Ok(Err(error)),

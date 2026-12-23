@@ -33,6 +33,7 @@ use crate::win::error::{STILL_ACTIVE, WinError};
 use crate::win::handles::{Handle, Object};
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::file::{Started, Unstarted, Writers, read_whole};
+use crate::win::kernel32::names::{NamePage, name_page};
 use crate::win::kernel32::path::{PathError, resolve};
 use crate::win::{Pending, Reply, Whole, state};
 
@@ -251,13 +252,13 @@ fn search_dirs(ctx: &Ctx<'_, '_, Kernel32>, name: &[u8]) -> Result<Vec<HostPath>
 ///   `PATH` の空でない各ディレクトリ @test(sake::guests mmioname::the_default_host_matches_windows)
 pub(super) fn standard_dirs(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str) -> Result<Vec<HostPath>, End> {
     let current = ctx.dll().current_dir.clone();
-    let code_page = ctx.core().code_page;
+    let page = NamePage::ansi(ctx.core().code_page);
     let root = HostPath::new(Vec::new());
     let refused = |error: PathError| match error {
         PathError::Guest(_) => unsupported(api, Kernel32Case::UnreadableSearchDirectory),
         PathError::Unsupported(case) => unsupported(api, case),
     };
-    let exe = resolve(&ctx.dll().process_text.exe_ansi, code_page, &root).map_err(refused)?;
+    let exe = resolve(&ctx.dll().process_text.exe_ansi, page, &root).map_err(refused)?;
     let exe_dir = HostPath::new(exe.parts().split_last().map_or_else(Vec::new, |(_, parents)| parents.to_vec()));
     let windows = |parts: &[&str]| HostPath::new(parts.iter().map(|&part| Wtf8::from(part)).collect());
     let mut dirs = vec![exe_dir, current, windows(&["Windows", "SYSTEM32"]), windows(&["Windows", "System"]), windows(&["Windows"])];
@@ -270,7 +271,7 @@ pub(super) fn standard_dirs(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str) -> R
             if !text.ends_with(b"\\") {
                 text.push(b'\\');
             }
-            dirs.push(resolve(&text, code_page, &root).map_err(refused)?);
+            dirs.push(resolve(&text, page, &root).map_err(refused)?);
         }
     }
     Ok(dirs)
@@ -314,7 +315,7 @@ fn create_process_a(
     for (start, end) in exe_names(&line) {
         let name = with_extension(line.get(start..end).unwrap_or_default());
         for dir in search_dirs(ctx, &name)? {
-            let path = match resolve(&name, code_page, &dir) {
+            let path = match resolve(&name, name_page(ctx), &dir) {
                 Ok(path) => path,
                 Err(PathError::Guest(_)) => continue,
                 Err(PathError::Unsupported(case)) => return Err(unsupported(API, case)),
@@ -342,7 +343,7 @@ pub(in crate::win) fn shell_launch(ctx: &mut Ctx<'_, '_, Kernel32>, file: &[u8],
     const API: &str = "ShellExecuteExA";
     let code_page = ctx.core().code_page;
     let current = ctx.dll().current_dir.clone();
-    let path = match resolve(file, code_page, &current) {
+    let path = match resolve(file, NamePage::ansi(code_page), &current) {
         Ok(path) => path,
         Err(PathError::Guest(_)) => return Err(unsupported(API, crate::win::cases::Shell32Case::UnmeasuredFile)),
         Err(PathError::Unsupported(case)) => return Err(unsupported(API, case)),

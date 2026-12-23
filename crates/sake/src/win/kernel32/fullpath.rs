@@ -13,14 +13,14 @@
 use crate::end::End;
 use crate::guest::Va;
 use crate::host::HostPath;
-use crate::run::CodePage;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::kernel32::Kernel32;
-use crate::win::kernel32::path::{BACKSLASH, COLON, DOT, MAX_PATH_CHARS, PathError, SPACE, ascii_eq, current_units, decode, encode_units, is_device, separator, terminated};
+use crate::win::kernel32::names::{NamePage, name_page};
+use crate::win::kernel32::path::{answer_units, BACKSLASH, COLON, DOT, MAX_PATH_CHARS, PathError, SPACE, ascii_eq, current_units, decode, is_device, separator, terminated};
 use crate::win::{Reply, access_violation, state};
 
 /// 完全な名前の関数。
@@ -261,18 +261,18 @@ pub(in crate::win) fn full_units(name: &[u16], current: &HostPath) -> Option<Ful
 /// ANSI の名前 `name` の、現在のディレクトリ `current` での完全な名前。
 ///
 /// # 契約
-/// - 拒む: `decode`・[`encode_units`] の拒む名前。[`full_units`] の拒む名前は `None`
+/// - 拒む: `decode`・[`answer_units`] の拒む名前。[`full_units`] の拒む名前は `None`
 /// - 後: UTF-16 にした名前の [`full_units`] のバイトと、最後の部分の始まりのバイトの位置。日本語版 Windows 実機と同じ (guest/sjispath.ja-golden の full.*) @test(the_japanese_host_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 名前はゲストのバイトで、どの長さでも
-#[flux_rs::spec(fn(&[u8], CodePage, &HostPath) -> Result<Option<Full<u8>>, PathError>)]
-pub fn full_name(name: &[u8], code_page: CodePage, current: &HostPath) -> Result<Option<Full<u8>>, PathError> {
-    let Some(Full { bytes: units, part, joined }) = full_units(&decode(name, code_page)?, current) else { return Ok(None) };
+#[flux_rs::spec(fn(&[u8], NamePage, &HostPath) -> Result<Option<Full<u8>>, PathError>)]
+pub fn full_name(name: &[u8], page: NamePage, current: &HostPath) -> Result<Option<Full<u8>>, PathError> {
+    let Some(Full { bytes: units, part, joined }) = full_units(&decode(name, page)?, current) else { return Ok(None) };
     let part = match part {
-        Some(at) => Some(encode_units(units.get(..at).unwrap_or_default(), code_page)?.len()),
+        Some(at) => Some(answer_units(units.get(..at).unwrap_or_default(), page.answers())?.len()),
         None => None,
     };
-    Ok(Some(Full { bytes: encode_units(&units, code_page)?, part, joined }))
+    Ok(Some(Full { bytes: answer_units(&units, page.answers())?, part, joined }))
 }
 
 /// 名前を文字かバイトにできなかった `error` で `api` を止める理由。
@@ -318,7 +318,7 @@ fn get_full_path_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, size, buffer, fi
         Ok(None) => return ctx.fail(WinError::INVALID_PARAMETER, 0),
         Err(reply) => return Ok(reply),
     };
-    let Some(full) = full_name(&text, ctx.core().code_page, &ctx.dll().current_dir).map_err(|error| name_error(API, error))? else {
+    let Some(full) = full_name(&text, name_page(ctx), &ctx.dll().current_dir).map_err(|error| name_error(API, error))? else {
         return ctx.fail(WinError::INVALID_NAME, 0);
     };
     if full.joined > MAX_PATH_CHARS {

@@ -17,7 +17,8 @@
 # docs/trial-stages.tsv と照らす (scripts/ci/trial_stages.py。朝の全件検査。TRIAL_STAGES_UPDATE=1 なら台帳を書き直す)。
 # 台本の期限は仮想の時刻なので、実時間でも 1 本を TRIAL_STAGES_SECONDS 秒 (既定 1200) で止め、着かなかったとする。
 #
-# TRIAL_BENCH_UPDATE=1 なら基準を書き直す。TRIALS_ONLY=<sha> なら一つだけ。
+# TRIAL_BENCH_UPDATE=1 なら基準を書き直す。TRIALS_ONLY は動かす体験版 (sha を空白で区切る。空か ALL なら全て、SAMPLE は一番軽い二本。
+# CI は scripts/ci/affected.py trials の選んだもの)。
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -43,11 +44,15 @@ sake="$(pwd)/target/release/sake"
 python3 -B scripts/ci/test_sokoban.py
 python3 -B scripts/ci/sokoban.py
 
+# 動かす体験版の sha を、前後に空白を付けて並べたもの。
+chosen=" $(python3 -B scripts/ci/trial_bench.py chosen docs/trials.tsv docs/trial-bench "${TRIALS_ONLY:-}" | tr '\n' ' ')"
+export chosen
+
 # 体験版を置き場から取る (取ったダイジェストを体験版のディレクトリの外の <sha>.layer に残し、同じなら取り直さない。
 # ディレクトリの中に置くとゲストがファイルの一覧で見て、実行が変わる)。
 while IFS=$'\t' read -r sha codepage steps engine year exe layer cross screen about; do
   case "$sha" in '#'* | '') continue ;; esac
-  [ -n "${TRIALS_ONLY:-}" ] && [ "$sha" != "$TRIALS_ONLY" ] && continue
+  [[ "$chosen" == *" $sha "* ]] || continue
   dir="$games/$sha"
   if [ "$layer" = - ]; then
     # まだ置き場に置いていない行 (trials-store が置いてダイジェストを出す)。手元で展開したものだけで動かす。
@@ -104,11 +109,11 @@ export -f stage_one
 if [ "${TRIALS_STAGES:-}" = true ]; then
   python3 -B scripts/ci/trial_scenes.py check docs/trials.tsv docs/trial-scenes
   awk -F'\t' '!/^#/ && NF { print $1 "\t" $2 "\t" $9 "\t" $6 }' docs/trials.tsv \
-    | { if [ -n "${TRIALS_ONLY:-}" ]; then grep "^$TRIALS_ONLY"; else cat; fi; } \
+    | awk -F'\t' 'index(ENVIRON["chosen"], " " $1 " ")' \
     | xargs -d '\n' -n 1 -P "$(nproc)" bash -c 'IFS=$'"'"'\t'"'"' read -r sha codepage screen exe <<< "$1"; stage_one "$sha" "$codepage" "$screen" "$exe"' _
   update=()
   [ -n "${TRIAL_STAGES_UPDATE:-}" ] && update=(--update)
-  python3 -B scripts/ci/trial_stages.py check docs/trials.tsv docs/trial-scenes "$out/stages" docs/trial-stages.tsv "${update[@]}"
+  python3 -B scripts/ci/trial_stages.py check docs/trials.tsv docs/trial-scenes "$out/stages" docs/trial-stages.tsv docs/trial-bench "${TRIALS_ONLY:-}" "${update[@]}"
   exit
 fi
 
@@ -133,7 +138,7 @@ printf '%s\n' "$rows" \
 fail=0
 update=()
 [ -n "${TRIAL_BENCH_UPDATE:-}" ] && update=(--update)
-python3 -B scripts/ci/trial_bench.py check docs/trials.tsv docs/trial-bench "$out" "${update[@]}" || fail=1
+python3 -B scripts/ci/trial_bench.py check docs/trials.tsv docs/trial-bench "$out" "${TRIALS_ONLY:-}" "${update[@]}" || fail=1
 
 if [ "${TRIALS_CROSS:-true}" != true ]; then
   exit "$fail"

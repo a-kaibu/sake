@@ -38,6 +38,17 @@ impl<'a> Bits<'a> {
         u32::try_from(self.rest.len()).map_or(u32::MAX, |bytes| bytes.saturating_mul(8)).saturating_sub(self.used)
     }
 
+    /// 1 ビットも読んでいない残りのバイト数。
+    ///
+    /// # 契約
+    /// - 後: 読みかけのバイトは数えない @test(reads_are_the_big_endian_number)
+    ///
+    /// 篩型で絞らない: 長さはどの値でも (数えるだけ)
+    #[flux_rs::spec(fn(&Self) -> usize)]
+    pub(crate) const fn whole_bytes_left(&self) -> usize {
+        if self.used == 0 { self.rest.len() } else { self.rest.len().saturating_sub(1) }
+    }
+
     /// 次の `count` ビット (25 以下) を読まずに見る。終わりを過ぎるビットは 0。
     ///
     /// # 契約

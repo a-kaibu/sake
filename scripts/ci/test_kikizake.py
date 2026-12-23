@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 
 import api_evidence
-from kikizake import comparable, parts, select, without
+from kikizake import CHUNK, chunks, comparable, select, without
 
 
 class Cases(unittest.TestCase):
@@ -12,16 +12,20 @@ class Cases(unittest.TestCase):
         data = b"case b\r\n1\r\ncase skip\r\n0\r\ncase a\r\n2\r\n"
         self.assertEqual(select(data, "[ab]", 2), (["b", "a"], b"case b\n1\ncase a\n2\n"))
 
+    def test_chunks_keep_every_case_with_its_answer(self):
+        names = [f"n{at}" for at in range(CHUNK * 2 + 1)]
+        body = [f"case {name}\nask {name}\n".encode() for name in names]
+        answers = [f"case {name}\nanswer {name}\n".encode() for name in names]
+        parts = chunks(names, b"".join(body), b"".join(answers))
+        self.assertEqual([part[0].count(b"case ") for part in parts], [CHUNK, CHUNK, 1])
+        self.assertEqual((b"".join(part[0] for part in parts), b"".join(part[1] for part in parts)), (b"".join(body), b"".join(answers)))
+        with self.assertRaises(ValueError):
+            chunks(names, b"".join(body), b"".join(answers[1:]))
+
     def test_missing_or_repeated(self):
         for data in [b"case a\n", b"case a\ncase a\n"]:
             with self.subTest(data=data), self.assertRaises(ValueError):
                 select(data, ".+", 2)
-
-    def test_parts_keep_every_case(self):
-        names, body = ["a", "b", "c"], b"case a\n1\ncase b\n2\ncase c\n3\n"
-        self.assertEqual(parts(names, body, 2), [(["a", "c"], b"case a\n1\ncase c\n3\n"), (["b"], b"case b\n2\n")])
-        self.assertEqual(parts(names, body, 1), [(names, body)])
-        self.assertEqual(len(parts(names, body, 9)), 3)
 
     def test_only_the_driver_pitch_is_free(self):
         desc = b"desc 0000100f 17 3 %d %s 00000040 16 0000f800\nlock %d 0\nlock %d 0\n"

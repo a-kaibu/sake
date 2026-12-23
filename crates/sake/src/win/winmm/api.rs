@@ -10,7 +10,7 @@ use super::waveinfo::Route;
 use super::{Notify, Wave, Winmm};
 use crate::end::{End, or_limit};
 use crate::guest::{Va, host_len};
-use crate::host::{Output, Sound, SoundFormat, SoundStream};
+use crate::host::{Output, Sound, SoundStream};
 use crate::run::Speakers;
 use crate::win::api::{Api, At, api, unsupported};
 use crate::win::callback::{Arg, Callback, Then};
@@ -249,7 +249,7 @@ fn wave_out_open(ctx: &mut Ctx<'_, '_, Winmm>, (out, device, format_addr, callba
     }
     winmm.services.insert(service, handle);
     winmm.waves.insert(handle, Wave { device: Device::new(pcm), route, notify, service, wake, calls: std::collections::VecDeque::new(), closed: false });
-    env.outputs.push(Output::Sound(Sound::Open { stream: SoundStream(handle), format: SoundFormat { rate: pcm.rate(), channels: pcm.channels(), bits: pcm.bits() } }));
+    env.outputs.push(Output::Sound(Sound::Open { stream: SoundStream(handle), format: pcm.sound() }));
     ctx.set_last_error(WinError::SUCCESS)?;
     announce(ctx, handle, WOM_OPEN)
 }

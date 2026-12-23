@@ -153,6 +153,7 @@ IMPORT BOOL WINAPI PeekMessageHost(void *msg, HWND hwnd, UINT first, UINT last, 
 #ifdef SAKE_PROOF
 static DWORD teb(DWORD offset);
 static void set_teb(DWORD offset, DWORD value);
+static void break_here(void);
 static UINT_PTR teb_word(DWORD offset);
 static void set_teb_word(DWORD offset, UINT_PTR value);
 /* 証明では、二つの比べを一つの分岐にする印 (コンパイラへの指示で、値を変えない) を置かない。 */
@@ -186,6 +187,11 @@ static UINT_PTR teb_word(DWORD offset) {
 /* スレッド環境の `offset` の、番地の幅の語を `value` にする。 */
 static void set_teb_word(DWORD offset, UINT_PTR value) {
     __asm__ volatile("mov %1, " TEB_SEGMENT ":(%0)" : : "r"((UINT_PTR)offset), "r"(value) : "memory");
+}
+
+/* ブレークポイントの例外を起こす。 */
+static void break_here(void) {
+    __asm__ volatile("int3");
 }
 
 /* 値 `value` をコンパイラから隠し、それを使う比べを一つの分岐のまま残させる (値は変えない)。 */
@@ -333,6 +339,14 @@ DWORD WINAPI GetCurrentProcessId(void) {
 BOOL WINAPI IsDebuggerPresent(void) {
     const unsigned char *peb = (const unsigned char *)teb_word(FIELD(PEB));
     return (BOOL)peb[PEB_BEING_DEBUGGED];
+}
+
+/*
+ * int3 の例外の番地は関数の中の int3 で、ハンドラが Eip を int3 の次へ進めれば、呼び出し元へ戻る
+ * (guest/kernmisc.golden の break.*)。
+ */
+void WINAPI DebugBreak(void) {
+    break_here();
 }
 
 LPVOID WINAPI TlsGetValue(DWORD index) {

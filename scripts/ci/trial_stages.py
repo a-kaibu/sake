@@ -5,8 +5,9 @@ docs/trial-scenes/<sha>/plan.txt の最後の画面 (Windows 実機の記録と�
 台帳 docs/trial-stages.tsv は体験版ごとの今の段を持ち、title だったものが着かなくなれば失敗する。
 判定しない体験版 (excluded.txt を置いたもの) は台帳に載せず、合格にも不合格にも数えない。title は本編が動くことを示さない。
 
-  trial_stages.py check <docs/trials.tsv> <docs/trial-scenes> <結果のディレクトリ> <docs/trial-stages.tsv> [--update]
-      結果のディレクトリは <sha>/report.txt を持つ。GITHUB_STEP_SUMMARY があれば表も書く
+  trial_stages.py check <docs/trials.tsv> <docs/trial-scenes> <結果のディレクトリ> <docs/trial-stages.tsv> <基準のディレクトリ> <選ぶ体験版> [--update]
+      結果のディレクトリは <sha>/report.txt を持つ。GITHUB_STEP_SUMMARY があれば表も書く。<選ぶ体験版> (scripts/ci/trial_bench.py) の
+      ほかの体験版は照らさず、台帳の行もそのまま残す
 """
 
 import os
@@ -58,18 +59,39 @@ def verdict(want, got):
     return ("後退", True) if gap < 0 else ("前進", False) if gap else ("同じ", False)
 
 
-def check(trials_path, scenes, outputs, ledger_path, update):
-    trials = [trial for trial in trial_bench.read_trials(trials_path) if not trial_scenes.excluded(os.path.join(scenes, trial["sha"]))]
+def check(trials_path, scenes, outputs, ledger_path, baselines, only, update):
+    listed = trial_bench.read_trials(trials_path)
+    judged = [trial for trial in listed if not trial_scenes.excluded(os.path.join(scenes, trial["sha"]))]
+    chosen = {trial["sha"] for trial in trial_bench.chosen(listed, baselines, only)}
+    trials = [trial for trial in judged if trial["sha"] in chosen]
     reports, levels = {}, {}
+    incomplete = []
     for trial in trials:
         sha = trial["sha"]
         try:
             reports[sha] = trial_scenes.read(os.path.join(outputs, sha, "report.txt"))
         except FileNotFoundError:
-            reports[sha] = "報告が無い (sake が台本を動かし終えなかった)"
+            incomplete.append(sha)
+            continue
+        lines = reports[sha].splitlines()
+        # shots.rs は台本の状態と実行の終わり方を最後に必ず書く。
+        # trials.sh は timeout の終了状態 124 の場合だけ実時間の上限を書く。
+        # どちらでもない報告は測定の欠落で、none として受理しない。
+        timed_out = (len(lines) == 1
+                     and re.fullmatch(r"late 実時間の上限 [1-9][0-9]*(?:\.[0-9]+)? 秒で止めた", lines[0]))
+        complete = (len(lines) >= 2
+                    and (lines[-2] == "done" or lines[-2].startswith(("late ", "waiting ")))
+                    and (lines[-1] == "exited" or re.fullmatch(r"stopped .+ \([0-9]+ 命令\)", lines[-1])))
+        if not complete and not timed_out:
+            incomplete.append(sha)
+            continue
         levels[sha] = reached(trial_scenes.parse(trial_scenes.read(os.path.join(scenes, sha, "plan.txt"))), reports[sha])
+    if incomplete:
+        print(f"FAIL      測定の報告が無いか途中で終わった: {' '.join(incomplete)}", file=sys.stderr)
+        return 1
     if update:
-        write_ledger(ledger_path, levels)
+        kept = {} if len(trials) == len(judged) else read_ledger(ledger_path)
+        write_ledger(ledger_path, {trial["sha"]: levels.get(trial["sha"], kept.get(trial["sha"])) for trial in judged if trial["sha"] in levels or trial["sha"] in kept})
     ledger = read_ledger(ledger_path)
     table, failed = ["| 体験版 | エンジン | 台帳 | 今 | | 止まった所 |", "| --- | --- | --- | --- | --- | --- |"], False
     for trial in trials:
@@ -82,7 +104,7 @@ def check(trials_path, scenes, outputs, ledger_path, update):
         print(f"{'FAIL' if bad else 'ok  '}      {sha} {mark}: {label} → {LABELS[got]} ({why})", file=sys.stderr if bad else sys.stdout)
         cell = why.replace("|", "\\|")
         table.append(f"| {sha} | {trial['engine']} | {label} | {LABELS[got]} | {mark} | {cell} |")
-    extra = sorted(set(ledger) - set(levels))
+    extra = sorted(set(ledger) - {trial["sha"] for trial in judged})
     if extra:
         print(f"FAIL      台帳に体験版でない行: {' '.join(extra)}", file=sys.stderr)
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
@@ -95,7 +117,7 @@ def check(trials_path, scenes, outputs, ledger_path, update):
 def main(argv):
     update = argv[-1:] == ["--update"]
     words = argv[:-1] if update else argv
-    if len(words) == 5 and words[0] == "check":
+    if len(words) == 7 and words[0] == "check":
         return check(*words[1:], update)
     print(__doc__, file=sys.stderr)
     return 2

@@ -26,7 +26,7 @@ mod gui {
     use super::gui_events::event;
     use sake::end::End;
     use sake_host_fake::{Behavior, FakeHost};
-    use sake::host::{Sound, SoundFormat};
+    use sake::host::{Sound, SoundFormat, SoundSample};
     use sake::run::{CodePage, Options, Reference, Speakers};
     use sake::trace::{self, text};
     use sake::win::gdi32::surface::{Area, Region};
@@ -47,7 +47,7 @@ mod gui {
         let square: Vec<u8> = (0..400u32).map(|i| if (i / 10) % 2 != 0 { 0xC0 } else { 0x40 }).collect();
         let played: Vec<u8> = host.sounds().iter().flat_map(|sound| if let Sound::Play { bytes, .. } = sound { bytes.clone() } else { Vec::new() }).collect();
         assert_eq!(played, square);
-        assert!(matches!(host.sounds().first(), Some(Sound::Open { format: SoundFormat { rate: 8000, channels: 1, bits: 8 }, .. })));
+        assert!(matches!(host.sounds().first(), Some(Sound::Open { format: SoundFormat { rate: 8000, channels: 1, sample: SoundSample::Unsigned8 }, .. })));
         assert!(matches!(host.sounds().last(), Some(Sound::Close { .. })));
     }
 

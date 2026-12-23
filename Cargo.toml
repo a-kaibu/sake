@@ -62,9 +62,9 @@ md-5 = { version = "0.10", default-features = false }
 # baseline コンパイラの Wasm の符号化と、試験での検証・実行。
 wasm-encoder = { version = "0.263", default-features = false }
 wasmparser = { version = "0.263", default-features = false, features = ["std", "validate", "features", "simd"] }
-# 命令の回し方は輪 (portable-dispatch) に決める。既定は、最適化すると命令ごとの関数が次の関数へ末尾で飛ぶ形になり、LLVM が飛びに
-# 直せなかった所 (LTO を切った CI のビルドなど) で命令ごとにスタックが伸びて、あふれる。
-wasmi = { version = "2.0", features = ["simd", "portable-dispatch"] }
+# 命令ごとの関数が次の関数へ末尾で飛ぶ既定の形で動かす。輪で回す形 (portable-dispatch) は、API の一回の呼び出しに倍の命令がかかる
+# (crates/sake-bench の API_CALL_INSTRUCTIONS)。飛びが普通の呼び出しに作られてスタックが伸びないことは、crates/sake-wasmi/tests/stack.rs が確かめる。
+wasmi = { version = "2.0", features = ["simd"] }
 proptest = { version = "1.5", default-features = false, features = ["std"] }
 # sake-cpu の解読器と独立した x86 の解読器 (試験だけ): 受け付ける命令と長さを突き合わせる。
 iced-x86 = { version = "1", default-features = false, features = ["std", "decoder", "instr_info"] }
@@ -158,6 +158,15 @@ naive_bytecount = "allow"
 needless_pass_by_value = "allow"
 # 試験は CPU の始めの状態を走らせるごとに写して渡す (走らせた後の状態と比べるため)。
 large_types_passed_by_value = "allow"
+
+# 体験版・性能の数・Windows の記録との照合で翻訳したブロックを動かす実行器。命令ごとの関数は小さい関数を多く呼ぶ。単位を分けて LTO を
+# 切った release では埋め込めず、何倍も重くなる。
+[profile.release.package.wasmi]
+codegen-units = 1
+[profile.release.package.wasmi_core]
+codegen-units = 1
+[profile.release.package.wasmi_ir]
+codegen-units = 1
 
 # 配る sake_node.wasm の作り方 (scripts/ci/ship.sh)。全ての crate を一つに最適化し、関数の名前と標準ライブラリのデバッグ情報を
 # 外す。release は名前を残す (node/prof.mjs と --cpu-prof が関数の名前を引く)。速さは同じ (docs/measurements.md「配る wasm の大きさ」)。
