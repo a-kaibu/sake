@@ -1,11 +1,15 @@
 //! IDirect3DDevice9::StretchRect。
 //!
-//! 実機 (guest/d3d9frame.golden・guest/d3d9view.golden): 大きさの同じ矩形は、取り方が点でも線形でも画素をそのまま写す。場面の中でも写す。
-//! 同じ面、SYSTEMMEM の面から、描く先にできない面へ、面の外か空か裏返しの矩形、線形より上の取り方は D3DERR_INVALIDCALL で何も写さない。
+//! 実機 (guest/d3d9frame.golden・guest/d3d9view.golden): 大きさの同じ矩形は、取り方が点でも線形でも画素をそのまま写す。大きさの違う矩形は
+//! [`super::scale`] の規則で写す。場面の中でも写し、X8R8G8B8 と A8R8G8B8 の間は四つのバイトのまま写す (guest/d3d9stretch.golden)。
+//! 同じ面、SYSTEMMEM か MANAGED の面から、描く先にできない面へ、面の外か空か裏返しの矩形、線形より上の取り方は D3DERR_INVALIDCALL で何も
+//! 写さない。CreateOffscreenPlainSurface の DEFAULT の面へは、同じ種類の面からだけ写せる (guest/d3d9copy.golden)。
 
 use super::bits::lockable;
-use super::device::USAGE_RENDERTARGET;
-use super::image::{POOL_SYSTEMMEM, Shape, corner_offset};
+use super::copy::{extent, paste, texels};
+use super::image::{Shape, Spot, corner_offset};
+use super::object::Class;
+use super::scale::{Axis, scaled};
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use crate::end::End;
 use crate::guest::{Va, host_len};
@@ -14,9 +18,12 @@ use crate::win::abi::{self, Guest};
 use crate::win::api::unsupported;
 use crate::win::cases::D3d9Case;
 use crate::win::ctx::Ctx;
+use crate::win::drawing::Filter;
 use crate::win::geom::Rect;
 use crate::win::state;
 
+/// D3DTEXF_POINT。
+const POINT: u32 = 1;
 /// D3DTEXF_LINEAR。
 const LINEAR: u32 = 2;
 
@@ -30,7 +37,7 @@ const LINEAR: u32 = 2;
 ///
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, Shape) -> Result<Option<Rect<u32>>, End>)]
-fn part_of(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, rect: u32, shape: Shape) -> Result<Option<Rect<u32>>, End> {
+pub(super) fn part_of(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, rect: u32, shape: Shape) -> Result<Option<Rect<u32>>, End> {
     if rect == 0 {
         return Ok(Some(shape.bounds()));
     }
@@ -38,39 +45,13 @@ fn part_of(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, rect: u32, shape: Sha
     Ok(lockable(&part, shape.width, shape.height))
 }
 
-/// 行の幅と、矩形の左上の画素の位置 (バイト)。
-#[derive(Clone, Copy, Debug)]
-struct Lines {
-    /// 矩形の左上の画素の位置。
-    start: usize,
-    /// 行の幅。
-    pitch: usize,
-}
-
-impl Lines {
-    /// 形 `shape` の面の矩形 `part` の行。
-    ///
-    /// # 契約
-    /// - 拒む: 32 ビットに収まらなければ `End`
-    /// - 後: 矩形の左上の位置と面の行の幅
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 形はどの値でも (収まらなければ拒む)
-    #[flux_rs::spec(fn(Shape, Rect<u32>) -> Result<Self, End>)]
-    fn of(shape: Shape, part: Rect<u32>) -> Result<Self, End> {
-        let pitch = shape.pitch()?;
-        let start = corner_offset(part, pitch).ok_or(state("写す矩形の位置"))?;
-        Ok(Lines { start: host_len(start), pitch: host_len(pitch) })
-    }
-}
-
 /// IDirect3DDevice9::StretchRect。
 ///
 /// # 契約
-/// - 拒む: 装置か面でない、読めない矩形、測っていない取り方、大きさの違う矩形か形式の違う面の組、画素がホストに無い面なら `End`
-/// - 後: 冒頭の規則で拒む組なら INVALIDCALL で何も変わらず、他は写す先の矩形の画素が元の矩形の画素で D3D_OK @test(sake::guests d3d9frame::the_default_host_matches_windows) @test(sake::guests d3d9view::the_default_host_matches_windows)
+/// - 拒む: 装置か面でない、深度の面から、読めない矩形、取り方の無い大きさの違う矩形、Lock か GetDC をしている面なら `End`
+/// - 後: 冒頭の規則で拒む組なら INVALIDCALL で何も変わらず、他は写す先の矩形の画素が元の矩形の画素で D3D_OK @test(sake::guests d3d9stretch::the_default_host_matches_windows) @test(sake::guests d3d9frame::the_default_host_matches_windows) @test(sake::guests d3d9view::the_default_host_matches_windows) @test(sake::guests d3d9copy::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 矩形を読むために `Env::mem` で書き換えられる形で借りる。面は変えない
+/// - 失敗: 変えうる ctx — 画素を写す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
@@ -78,30 +59,35 @@ pub(super) fn stretch_rect(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, source, to,
     const API: &str = "IDirect3DDevice9::StretchRect";
     ctx.dll().device(API, this)?;
     let (from_shape, to_shape) = (ctx.dll().image(API, from)?.shape, ctx.dll().image(API, to)?.shape);
-    if from == to || from_shape.pool == POOL_SYSTEMMEM || to_shape.usage & USAGE_RENDERTARGET == 0 || filter > LINEAR {
+    let allowed = match (ctx.dll().class(API, from)?, ctx.dll().class(API, to)?) {
+        (Class::Target | Class::Plain | Class::Texture | Class::Depth, Class::Target) | (Class::Plain, Class::Plain) => true,
+        (Class::Target | Class::Plain | Class::Texture | Class::Depth, Class::Plain | Class::Texture | Class::Depth | Class::Memory) | (Class::Memory, _) => false,
+    };
+    if from == to || !allowed || filter > LINEAR {
         return Ok(Reply::Return(INVALIDCALL));
     }
     let (Some(source), Some(place)) = (part_of(ctx, API, source, from_shape)?, part_of(ctx, API, place, to_shape)?) else {
         return Ok(Reply::Return(INVALIDCALL));
     };
-    let size = |part: Rect<u32>| (part.right.saturating_sub(part.left), part.bottom.saturating_sub(part.top));
-    let (width, height) = size(source);
-    if size(place) != (width, height) || from_shape.format != to_shape.format {
-        return Err(unsupported(API, D3d9Case::StretchShape));
+    let scaling = match filter {
+        _ if extent(place) == extent(source) => None,
+        POINT => Some(Filter::Point),
+        LINEAR => Some(Filter::Linear),
+        _ => return Err(unsupported(API, D3d9Case::StretchShape)),
+    };
+    if !ctx.dll().image(API, to)?.idle() {
+        return Err(unsupported(API, D3d9Case::CopyHeld));
     }
-    let (read, write) = (Lines::of(from_shape, source)?, Lines::of(to_shape, place)?);
-    let bytes = host_len(width.checked_mul(4).ok_or(state("写す行のバイト数"))?);
-    let d3d = ctx.dll_mut();
-    let hosted = || unsupported(API, D3d9Case::StretchShape);
-    // 元の面と写す先の面は同じ表の別のオブジェクトなので、元の画素は分け持って読む。
-    let pixels = d3d.image_mut(API, from)?.pixels.host_mut().ok_or_else(hosted)?.pixels();
-    d3d.image_mut(API, to)?.pixels.host_mut().ok_or_else(hosted)?.write(|written| {
-        let rows = pixels.get(read.start..).unwrap_or_default().chunks(read.pitch.max(1)).take(host_len(height));
-        for (line, row) in written.get_mut(write.start..).unwrap_or_default().chunks_mut(write.pitch.max(1)).zip(rows) {
-            if let (Some(line), Some(row)) = (line.get_mut(..bytes), row.get(..bytes)) {
-                line.copy_from_slice(row);
-            }
-        }
-    });
+    let (_, pixels) = texels(ctx, API, Spot::Surface(from), D3d9Case::CopyHeld)?;
+    let pitch = from_shape.pitch()?;
+    if let Some(filter) = scaling {
+        let ([len, rows], [made, lines]) = (extent(source), extent(place));
+        let across = Axis { start: source.left, len, made, whole: from_shape.width };
+        let down = Axis { start: source.top, len: rows, made: lines, whole: from_shape.height };
+        paste(ctx, API, to, place, &scaled(&pixels, pitch, across, down, filter), made.saturating_mul(4))?;
+    } else {
+        let start = corner_offset(source, pitch).ok_or(state("写す矩形の位置"))?;
+        paste(ctx, API, to, place, pixels.get(host_len(start)..).unwrap_or_default(), pitch)?;
+    }
     Ok(Reply::Return(D3D_OK))
 }

@@ -2,6 +2,7 @@
 
 use super::encode::{color, depth, depth_range};
 use super::store;
+use super::unit::unit;
 use super::view::{Dimension, Role, View};
 use crate::end::End;
 use crate::win::Reply;
@@ -21,7 +22,7 @@ const STENCIL: u32 = 2;
 ///
 /// # 契約
 /// - 拒む: 資源か番が無ければ内部の不変条件の違反
-/// - 後: 段の面を、3D のテクスチャは奥行き、他は枚の順に並べる @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d11swap::the_default_host_matches_windows)
+/// - 後: 段の面を、3D のテクスチャは奥行き、他は枚の順に並べる。バッファは見える要素の一行 @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d11buffers::the_default_host_matches_windows) @test(sake::guests d3d11swap::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
@@ -30,6 +31,11 @@ fn planes(dxgi: &Dxgi, view: &View) -> Result<Vec<(u32, u32, u32, u32)>, End> {
     let gone = || state("見え方の見る番が無い");
     let resource = dxgi.resource_of(view.resource)?;
     let ((mip, _), (first, count)) = (view.range.mips, view.range.slices);
+    if view.dimension == Dimension::Elements {
+        let bytes = unit(view.format).ok_or_else(gone)?.bytes;
+        let (start, row) = first.checked_mul(bytes).zip(count.checked_mul(bytes)).ok_or_else(gone)?;
+        return Ok(vec![(start, row, 1, count)]);
+    }
     let mut found = Vec::new();
     for at in first..first.saturating_add(count) {
         let (slice, z) = if view.dimension == Dimension::Volume { (0, at) } else { (at, 0) };
