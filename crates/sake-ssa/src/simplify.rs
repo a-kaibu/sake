@@ -49,6 +49,8 @@ pub fn simplify_owned<M: Isa>(mut block: Block<M>) -> Block<M> {
 #[derive(Default)]
 struct Table<W, I, V> {
     nodes: Vec<Node<W, I, V>>,
+    // 値ごとの立てうるビット。既に作った節は不変なので一度だけ計算する。
+    reached: Vec<W>,
     seen: Seen,
     /// 値の番号が 32 ビットに収まらなくなった (畳み込みをやめ、ブロックを変えない)。
     full: bool,
@@ -239,6 +241,7 @@ impl<W: Word, I: Entry, V: Lanes> Table<W, I, V> {
         };
         if matches!(node, Node::Load(_)) {
             self.nodes.push(node);
+            self.reached.push(W::MAX);
             return value;
         }
         let vacant = match self.seen.entry(&self.nodes, node) {
@@ -246,7 +249,9 @@ impl<W: Word, I: Entry, V: Lanes> Table<W, I, V> {
             Some(Slot::Vacant(at)) => Some(at),
             None => None,
         };
+        let reach = self.reach_of(node);
         self.nodes.push(node);
+        self.reached.push(reach);
         self.seen.insert(&self.nodes, node, value, vacant);
         value
     }
@@ -320,13 +325,12 @@ impl<W: Word, I: Entry, V: Lanes> Table<W, I, V> {
     /// 篩型で絞らない: 覆うビットはどの並びでも
     #[flux_rs::spec(fn(&mut Self, Value, W) -> Option<Value>)]
     fn mask(&mut self, a: Value, k: W) -> Option<Value> {
-        if let Some(reach) = self.reach(a) {
-            if reach & !k == W::from(0) {
-                return Some(a);
-            }
-            if reach & k == W::from(0) {
-                return Some(self.constant_value(0));
-            }
+        let reach = self.reach(a);
+        if reach & !k == W::from(0) {
+            return Some(a);
+        }
+        if reach & k == W::from(0) {
+            return Some(self.constant_value(0));
         }
         match self.node(a) {
             Some(Node::Bin(Bin::And, x, j)) => {
@@ -372,7 +376,7 @@ impl<W: Word, I: Entry, V: Lanes> Table<W, I, V> {
     #[flux_rs::spec(fn(&Self, Value, u32) -> Option<Value>)]
     fn unshift(&self, a: Value, c: u32) -> Option<Value> {
         let Some(Node::Bin(Bin::Shl, y, by)) = self.node(a) else { return None };
-        if amount(self.constant(by)?) != c || self.reach(y)?.leading_zeros() < c {
+        if amount(self.constant(by)?) != c || self.reach(y).leading_zeros() < c {
             return None;
         }
         Some(y)
@@ -411,23 +415,23 @@ impl<W: Word, I: Entry, V: Lanes> Table<W, I, V> {
         Some(self.bin(Bin::Sar, x, by))
     }
 
-    /// 値が立てうるビット (分からなければ `None`)。
-    #[flux_rs::spec(fn(&Self, Value) -> Option<W>)]
-    fn reach(&self, a: Value) -> Option<W> {
-        match self.node(a)? {
-            Node::Const(k) => Some(k),
-            Node::Bin(Bin::And, x, y) => match (self.constant(x), self.constant(y)) {
-                (Some(k), _) | (_, Some(k)) => Some(k),
-                (None, None) => None,
-            },
-            Node::Bin(Bin::Eq | Bin::Ult | Bin::Slt, _, _) | Node::Wide(Wide::OverU | Wide::OverS, ..) => Some(W::from(1)),
-            // 0 のビットの数は 0 から一語のビットの数 (2 の冪) まで。
-            Node::Un(..) => Some(W::from((W::BITS << 1).wrapping_sub(1))),
-            Node::Bin(Bin::Or | Bin::Xor, x, y) | Node::Select(_, x, y) => Some(self.reach(x)? | self.reach(y)?),
-            // シフトの量は一語のビットの数で割った余り (Wasm と同じ)。
-            Node::Bin(Bin::Shl, x, by) => Some(self.reach(x).unwrap_or(W::MAX).wrapping_shl(self.constant(by)?.low())),
-            Node::Bin(Bin::Shr, x, by) => Some(self.reach(x).unwrap_or(W::MAX).wrapping_shr(self.constant(by)?.low())),
-            Node::Input(_) | Node::Load(_) | Node::Bin(Bin::Add | Bin::Sub | Bin::Sar | Bin::Mul | Bin::MulHigh | Bin::MulHighU, _, _) | Node::Wide(Wide::DivU | Wide::RemU | Wide::DivS | Wide::RemS, ..) | Node::Packed(_) => None,
+    /// 値が立てうるビット (分からなければ全ビット)。未知も全ビットの定数も同じ上からの見積もり。
+    #[flux_rs::spec(fn(&Self, Value) -> W)]
+    fn reach(&self, a: Value) -> W {
+        self.reached.get(a.index()).copied().unwrap_or(W::MAX)
+    }
+
+    /// 新しい節の事実は、先に確定したオペランドの事実だけから求める。
+    fn reach_of(&self, node: Node<W, I, V>) -> W {
+        match node {
+            Node::Const(k) => k,
+            Node::Bin(Bin::And, x, y) => self.constant(x).or_else(|| self.constant(y)).unwrap_or(W::MAX),
+            Node::Bin(Bin::Eq | Bin::Ult | Bin::Slt, _, _) | Node::Wide(Wide::OverU | Wide::OverS, ..) => W::from(1),
+            Node::Un(..) => W::from((W::BITS << 1).wrapping_sub(1)),
+            Node::Bin(Bin::Or | Bin::Xor, x, y) | Node::Select(_, x, y) => self.reach(x) | self.reach(y),
+            Node::Bin(Bin::Shl, x, by) => self.constant(by).map_or(W::MAX, |by| self.reach(x).wrapping_shl(by.low())),
+            Node::Bin(Bin::Shr, x, by) => self.constant(by).map_or(W::MAX, |by| self.reach(x).wrapping_shr(by.low())),
+            Node::Input(_) | Node::Load(_) | Node::Bin(Bin::Add | Bin::Sub | Bin::Sar | Bin::Mul | Bin::MulHigh | Bin::MulHighU, _, _) | Node::Wide(Wide::DivU | Wide::RemU | Wide::DivS | Wide::RemS, ..) | Node::Packed(_) => W::MAX,
         }
     }
 
@@ -490,7 +494,7 @@ fn mapped(map: &[Value], value: Value) -> Value {
 
 /// 前から一度だけ見て、畳み込み・恒等式・共有を行う。
 fn fold<M: Isa>(block: &Block<M>) -> Option<(Vec<NodeOf<M>>, Vec<Value>)> {
-    let mut table = Table { nodes: Vec::with_capacity(block.nodes.len()), seen: Seen::with_room(block.nodes.len()), full: false };
+    let mut table = Table { nodes: Vec::with_capacity(block.nodes.len()), reached: Vec::with_capacity(block.nodes.len()), seen: Seen::with_room(block.nodes.len()), full: false };
     let mut map: Vec<Value> = Vec::with_capacity(block.nodes.len());
     for node in &block.nodes {
         let value = match *node {
