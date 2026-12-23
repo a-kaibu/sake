@@ -254,13 +254,15 @@ fn u16_at(bytes: &[u8], at: usize) -> Option<u16> {
     Some(u16::from_le_bytes(bytes.get(at..end)?.try_into().ok()?))
 }
 
+/// 中身の `at` からの 32 ビット。
+///
 /// # 契約
 /// - 拒む: `at` から 4 バイトが外なら `None`
 /// - 後: `at` の 32 ビット (リトルエンディアン)
 ///
 /// 篩型で絞らない: 位置はどの値でも (届かなければ Err・None で返す全関数 — パニックしない)
 #[flux_rs::spec(fn(&[u8], usize) -> Option<u32>)]
-fn u32_at(bytes: &[u8], at: usize) -> Option<u32> {
+pub(crate) fn u32_at(bytes: &[u8], at: usize) -> Option<u32> {
     let end = at.checked_add(4)?;
     Some(u32::from_le_bytes(bytes.get(at..end)?.try_into().ok()?))
 }
