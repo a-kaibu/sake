@@ -5428,7 +5428,7 @@ module = "d3d8"
 name = "IDirect3DDevice8::SetCursorProperties"
 contract = "絵を一番近いテクセルで 32x32 に写し、アルファが 0xFF の画素だけが見える印を作って D3D_OK。前の印が今のカーソルなら新しい印に替わる。絵が NULL なら前の印のまま INVALIDCALL。A8R8G8B8 でないか、大きさが 2 の冪でないか、指す所が絵の外なら、前の印を消して INVALIDCALL。"
 unsupported = ["D3d8Case::NotDirect3dObject"]
-verified = ["d3d8state.golden: cursor.none", "d3d8cursor.golden: size, shades, fail.null, fail.good, spot, form.set"]
+verified = ["d3d8state.golden: cursor.none", "d3d8cursor.golden: set, shades", "d3d8curfail.golden: size, fail.null, fail.good, spot, form.set"]
 
 [[api]]
 module = "d3d8"

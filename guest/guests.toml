@@ -3383,6 +3383,11 @@ about = "Direct3DCreate8 とアダプタ・表示の形・能力・形式の検�
 golden = true
 
 [[guest]]
+name = "d3d8curfail"
+about = "Direct3D 8 のマウスの印を据え損ねる絵のゲスト (`guest/d3d8curfail.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8cursor"
 about = "Direct3D 8 のマウスの印と画面の写しのゲスト (`guest/d3d8cursor.c`)。"
 golden = true

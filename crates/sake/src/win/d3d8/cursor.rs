@@ -78,7 +78,7 @@ fn named(ctx: &Ctx<'_, '_, D3d8>, api: &'static str, this: u32, surface: u32) ->
 ///
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でない、面でない、尽きたカーソルなら `End`
-/// - 後: `surface` の絵の [`picture`] を装置の印にして D3D_OK。前の印を据えていれば新しい印に替わる。絵が NULL なら前の印のまま INVALIDCALL、A8R8G8B8 でないか [`picture`] の拒む絵なら前の印を消して INVALIDCALL @test(sake::guests d3d8cursor::the_default_host_matches_windows)
+/// - 後: `surface` の絵の [`picture`] を装置の印にして D3D_OK。前の印を据えていれば新しい印に替わる。絵が NULL なら前の印のまま INVALIDCALL、A8R8G8B8 でないか [`picture`] の拒む絵なら前の印を消して INVALIDCALL @test(sake::guests d3d8cursor::the_default_host_matches_windows) @test(sake::guests d3d8curfail::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 絵を読む途中で止まる
 ///

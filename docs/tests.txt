@@ -1719,6 +1719,8 @@ sake::guests d3d7zbuf::any_working_host_matches_windows
 sake::guests d3d7zbuf::the_default_host_matches_windows
 sake::guests d3d8caps::any_working_host_matches_windows
 sake::guests d3d8caps::the_default_host_matches_windows
+sake::guests d3d8curfail::any_working_host_matches_windows
+sake::guests d3d8curfail::the_default_host_matches_windows
 sake::guests d3d8cursor::any_working_host_matches_windows
 sake::guests d3d8cursor::the_default_host_matches_windows
 sake::guests d3d8draw::any_working_host_matches_windows

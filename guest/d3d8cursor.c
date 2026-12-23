@@ -2,9 +2,7 @@
  * Direct3D 8 のマウスの印と画面の写しのシナリオ (d3d8)。前面の窓の装置で、SetCursorProperties・ShowCursor・SetCursorPosition の答えと、
  * GetCursor・GetCursorPos・GetIconInfo で見える印・位置・絵、GetFrontBuffer が写す画面の画素を書く。
  */
-#include "d3d8dev.h"
-#include "input.h"
-#include "gdi.h"
+#include "d3d8cursor.h"
 
 typedef struct {
     BOOL is_icon;
@@ -14,49 +12,7 @@ typedef struct {
 
 IMPORT BOOL WINAPI GetIconInfo(HCURSOR cursor, PARTS *parts);
 IMPORT HCURSOR WINAPI CreateCursor(HINSTANCE instance, int x, int y, int w, int h, const void *and_plane, const void *xor_plane);
-IMPORT HCURSOR WINAPI GetCursor(void);
-IMPORT HCURSOR WINAPI SetCursor(HCURSOR cursor);
-IMPORT HCURSOR WINAPI LoadCursorA(HINSTANCE instance, LPCSTR name);
-IMPORT void WINAPI Sleep(DWORD ms);
-IMPORT BOOL WINAPI ClientToScreen(HWND hwnd, POINT *point);
-IMPORT BOOL WINAPI SetWindowPos(HWND hwnd, HWND after, int x, int y, int cx, int cy, UINT flags);
 IMPORT LONG WINAPI GetBitmapBits(HBITMAP bitmap, LONG size, LPVOID out);
-
-static HWND shown;
-static HCURSOR first;
-static DWORD setcursors;
-
-static LRESULT CALLBACK watch(HWND hwnd, UINT message, WPARAM wp, LPARAM lp) {
-    if (message == 0x20) {
-        setcursors++;
-    }
-    return DefWindowProcA(hwnd, message, wp, lp);
-}
-
-static void pump(void) {
-    MSG msg;
-    DWORD i;
-    for (i = 0; i < 60; i++) {
-        while (PeekMessageA(&msg, NULL, 0, 0, 1)) {
-            DispatchMessageA(&msg);
-        }
-        if (i < 3) {
-            Sleep(20);
-        }
-    }
-}
-
-/* 溜まったメッセージを処理せずに見る、今の印: NULL か、初めの矢印か、前に見た印と同じか。 */
-static void now(const char *name, DWORD answer) {
-    static HCURSOR before;
-    HCURSOR seen = GetCursor();
-    DWORD got[3];
-    got[0] = seen == NULL;
-    got[1] = seen == first;
-    got[2] = seen == before;
-    before = seen;
-    d3d_words(name, answer, got, 3);
-}
 
 /* 今の印の形: 起点と、マスクと色の絵の大きさと初めの行の語。 */
 static void shape(const char *name) {
@@ -86,21 +42,6 @@ static void shape(const char *name) {
         n = GetBitmapBits(parts.color, sizeof bytes, bytes);
         d3d_words("color.bits", (DWORD)n, bytes, 40);
     }
-}
-
-static void *image(DWORD w, DWORD h, DWORD color) {
-    void *made = NULL;
-    DWORD locked[2] = {0, 0};
-    DWORD x, y;
-    SLOT(CALL4, dev, DEVICE8_CREATE_IMAGE_SURFACE)(dev, w, h, 21, (DWORD)&made);
-    SLOT(CALL3, made, SURFACE8_LOCK_RECT)(made, (DWORD)locked, 0, 0);
-    for (y = 0; y < h; y++) {
-        for (x = 0; x < w; x++) {
-            ((DWORD *)(locked[1] + y * locked[0]))[x] = (x + y) % 3 == 0 ? color & 0xFFFFFFu : color + (x << 8 | y) + (x % 4 == 3 ? 0x81000000u : 0);
-        }
-    }
-    SLOT(CALL0, made, SURFACE8_UNLOCK_RECT)(made);
-    return made;
 }
 
 static void properties(void) {
@@ -172,53 +113,9 @@ static void shades(void) {
     d3d_words("shade.mask", 0, bytes, 32);
     call1(DEVICE8_SHOW_CURSOR, 0);
     d3d_release("shades.release", made);
-}
-
-/* 失敗した SetCursorProperties の後に、前の印が残るか。 */
-static void failures(void) {
-    static const DWORD sizes[][2] = {{32, 32}, {24, 32}, {32, 24}, {1, 1}, {2, 64}, {128, 128}, {256, 256}, {512, 512}, {1024, 32}};
-    static const DWORD spots[][2] = {{32, 0}, {0, 32}, {31, 31}, {0xFFFFFFFFu, 0}, {0, 0xFFFFFFFFu}};
-    static const DWORD formats[] = {21, 22, 25, 26, 23, 20};
-    void *good = image(32, 32, 0xFF400000u);
-    DWORD i;
-    line("fail.null", call3(DEVICE8_SET_CURSOR_PROPERTIES, 0, 0, 0));
-    now("fail.null.none", call1(DEVICE8_SHOW_CURSOR, 1));
-    line("fail.good", call3(DEVICE8_SET_CURSOR_PROPERTIES, 0, 0, (DWORD)good));
-    now("fail.good", call1(DEVICE8_SHOW_CURSOR, 1));
-    line("fail.null", call3(DEVICE8_SET_CURSOR_PROPERTIES, 0, 0, 0));
-    now("fail.null", call1(DEVICE8_SHOW_CURSOR, 1));
+    line("shades.null", call3(DEVICE8_SET_CURSOR_PROPERTIES, 0, 0, 0));
+    now("shades.null.show", call1(DEVICE8_SHOW_CURSOR, 1));
     SetCursor(first);
-    for (i = 0; i < COUNT(spots); i++) {
-        d3d_words("spot.good", call3(DEVICE8_SET_CURSOR_PROPERTIES, 0, 0, (DWORD)good), &i, 1);
-        line("spot", call3(DEVICE8_SET_CURSOR_PROPERTIES, spots[i][0], spots[i][1], (DWORD)good));
-        now("spot.show", call1(DEVICE8_SHOW_CURSOR, 1));
-        now("spot.show.again", call1(DEVICE8_SHOW_CURSOR, 1));
-        SetCursor(first);
-    }
-    for (i = 0; i < COUNT(sizes); i++) {
-        void *made = image(sizes[i][0], sizes[i][1], 0xFF400000u);
-        d3d_words("size.good", call3(DEVICE8_SET_CURSOR_PROPERTIES, 0, 0, (DWORD)good), sizes[i], 2);
-        line("size", call3(DEVICE8_SET_CURSOR_PROPERTIES, 0, 0, (DWORD)made));
-        now("size.show", call1(DEVICE8_SHOW_CURSOR, 1));
-        now("size.show.again", call1(DEVICE8_SHOW_CURSOR, 1));
-        SetCursor(first);
-        d3d_release("size.release", made);
-    }
-    for (i = 0; i < COUNT(formats); i++) {
-        void *made = NULL;
-        DWORD hr = SLOT(CALL4, dev, DEVICE8_CREATE_IMAGE_SURFACE)(dev, 32, 32, formats[i], (DWORD)&made);
-        d3d_words("form", hr, &formats[i], 1);
-        if (made == NULL) {
-            continue;
-        }
-        call3(DEVICE8_SET_CURSOR_PROPERTIES, 0, 0, (DWORD)good);
-        line("form.set", call3(DEVICE8_SET_CURSOR_PROPERTIES, 0, 0, (DWORD)made));
-        now("form.show", call1(DEVICE8_SHOW_CURSOR, 1));
-        now("form.show.again", call1(DEVICE8_SHOW_CURSOR, 1));
-        SetCursor(first);
-        d3d_release("form.release", made);
-    }
-    d3d_release("fail.release", good);
 }
 
 /* 見せている間に失敗した SetCursorProperties と、GetIconInfo が答える白黒の印と、無い印。 */
@@ -310,37 +207,11 @@ static void front(void) {
 }
 
 void entry(void) {
-    HINSTANCE instance = GetModuleHandleA(NULL);
-    WNDCLASSA wc = {0, watch, 0, 0, NULL, NULL, NULL, NULL, NULL, "d3d8cursor"};
-    DWORD words[PRESENT8_WORDS];
-    POINT at = {160, 120};
-    void *d3d;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
-    first = LoadCursorA(NULL, (LPCSTR)32512);
-    wc.instance = instance;
-    wc.cursor = first;
-    RegisterClassA(&wc);
-    shown = CreateWindowExA(0, "d3d8cursor", "d3d8cursor", 0x00CA0000u, 26, 26, 336, 279, NULL, NULL, instance, NULL);
-    ShowWindow(shown, 5);
-    take_last_input();
-    line("front", (DWORD)SetForegroundWindow(shown));
-    ClientToScreen(shown, &at);
-    SetCursorPos(at.x, at.y);
-    pump();
-    d3d = Direct3DCreate8(220);
-    d3d_fill(words, PRESENT8_WORDS, 0);
-    words[0] = 320;
-    words[1] = 240;
-    words[2] = D3DFMT_X8R8G8B8;
-    words[3] = 1;
-    words[5] = 1;
-    words[6] = (DWORD)shown;
-    words[7] = 1;
-    line("device", SLOT(CALL6, d3d, D3D8_CREATE_DEVICE)(d3d, 0, 1, (DWORD)shown, 0x20, (DWORD)words, (DWORD)&dev));
+    open_window("d3d8cursor");
     properties();
     turns();
     shades();
-    failures();
     rest();
     front();
     put("d3d8cursor: end\r\n");
