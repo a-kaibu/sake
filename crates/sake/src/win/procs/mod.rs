@@ -1,13 +1,13 @@
 //! 複数のプロセス: 動いているプロセスの状態と、休んでいるプロセスの状態の入れ替え。
 //!
 //! [`Windows`] の欄のうち、プロセスごとのもの (核・kernel32・winmm・DirectDraw・DirectSound・COM・GDI+・D3DX・DirectInput・Winsock・
-//! comctl32) は、いま扱っているプロセスの分だけが欄にあり、他のプロセスの分は [`Parked`] にしまう。スレッドの
+//! comctl32・windowscodecs) は、いま扱っているプロセスの分だけが欄にあり、他のプロセスの分は [`Parked`] にしまう。スレッドの
 //! 出来事を扱う前に、そのスレッドのプロセスへ入れ替える ([`Windows::enter_thread`])。
 //!
 //! システム全体のもの (ウィンドウとメッセージ、GDI、入力文脈、レジストリ、名前つきのカーネルオブジェクトの
 //! 名前空間と mutex) は入れ替えない。kernel32 の欄のうち名前空間 (`objects`)・mutex (`mutexes`)・写像 (`mappings`、名前は
-//! 名前空間にある)・読み込みの途中の写像 (`section_reads`、同じファイルを他のプロセスが書くか移せば効く) はシステム全体なので、入れ替えた後で戻す ([`Windows::exchange`])。休んでいるプロセスの `Kernel32` の
-//! その四つの欄は使わない (空のまま)。
+//! 名前空間にある)・コンソール (`consoles`)・読み込みの途中の写像 (`section_reads`、同じファイルを他のプロセスが書くか移せば効く) はシステム全体なので、入れ替えた後で戻す ([`Windows::exchange`])。休んでいるプロセスの `Kernel32` の
+//! その五つの欄は使わない (空のまま)。
 
 use std::collections::BTreeMap;
 
@@ -40,11 +40,13 @@ use super::{
     kernel32,
     ole32,
     oleaut32,
+    opengl32,
     shell32,
     state,
     uxtheme,
     win16,
     win64,
+    windowscodecs,
     winmm,
     x3daudio1_7,
     ws2_32,
@@ -65,6 +67,7 @@ use super::{
 };
 use crate::end::End;
 use super::handles::Object;
+use super::kernel32::affinity::Mask;
 use super::kernel32::mapping;
 use super::kernel32::objects::Shared;
 use super::Env;
@@ -79,12 +82,21 @@ pub(super) struct Procs {
     pub(super) parked: BTreeMap<ProcessId, Parked>,
     /// 次に作るプロセスのプロセス ID。
     pub(super) next_pid: u32,
-    /// 回収された子のプロセスの終了コード (親のハンドルが問う)。
-    pub(super) ended: BTreeMap<ProcessId, u32>,
+    /// 回収された子のプロセス (親のハンドルが問う)。
+    pub(super) ended: BTreeMap<ProcessId, Ended>,
     /// ゲストから見える音の出力装置 (新しいプロセスの winmm の始めの状態)。
     pub(super) speakers: crate::run::Speakers,
     /// 始まりから全てのプロセスが使った CPU の時間 (ナノ秒)。
     busy: u64,
+}
+
+/// 回収された子のプロセスの、ハンドルが残る間に答えるもの。
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Ended {
+    /// 終了コード。
+    code: u32,
+    /// 終わったときの CPU の割り当て (guest/termproc.golden の child.ended.kept)。
+    affinity: Mask,
 }
 
 impl Procs {
@@ -124,6 +136,7 @@ pub(super) struct Parked {
     pub(super) d3dcompiler: d3dcompiler::D3dcompiler,
     pub(super) d3dx9: d3dx9::D3dx9,
     pub(super) dinput8: dinput8::Dinput8,
+    pub(super) opengl32: opengl32::Opengl32,
     pub(super) quartz: quartz::Quartz,
     pub(super) ws2_32: ws2_32::Ws2_32,
     pub(super) comctl32: comctl32::Comctl32,
@@ -132,6 +145,7 @@ pub(super) struct Parked {
     pub(super) usp10: usp10::Usp10,
     pub(super) uxtheme: uxtheme::Uxtheme,
     pub(super) rpcrt4: rpcrt4::Rpcrt4,
+    pub(super) windowscodecs: windowscodecs::Windowscodecs,
     pub(super) xinput1_4: xinput1_4::Xinput,
     pub(super) shlwapi: shlwapi::Shlwapi,
     pub(super) win16: win16::Win16,
@@ -143,9 +157,6 @@ pub(super) struct Parked {
 
 impl Parked {
     /// 新しいプロセスの、何も読み込んでいない状態。
-    ///
-    /// # 契約
-    /// - 後: 核が `core` で、各 DLL の状態が始めの状態
     pub(super) fn fresh(core: Core, speakers: crate::run::Speakers) -> Parked {
         Parked {
             core,
@@ -169,6 +180,7 @@ impl Parked {
             d3dcompiler: d3dcompiler::D3dcompiler::default(),
             d3dx9: d3dx9::D3dx9::default(),
             dinput8: dinput8::Dinput8::default(),
+            opengl32: opengl32::Opengl32::default(),
             quartz: quartz::Quartz::default(),
             ws2_32: ws2_32::Ws2_32::default(),
             comctl32: comctl32::Comctl32::default(),
@@ -176,6 +188,7 @@ impl Parked {
             usp10: usp10::Usp10::default(),
             uxtheme: uxtheme::Uxtheme::default(),
             rpcrt4: rpcrt4::Rpcrt4::default(),
+            windowscodecs: windowscodecs::Windowscodecs::default(),
             xinput1_4: xinput1_4::Xinput::default(),
             shlwapi: shlwapi::Shlwapi::default(),
             win16: win16::Win16::default(),
@@ -190,7 +203,7 @@ impl Windows {
     /// 全てのプロセスで一つなので動いている側に残す。
     ///
     /// # 契約
-    /// - 後: プロセスごとの欄と `parked` の中身が入れ替わる。kernel32 の名前空間と mutex と写像と、変化の通知と周期のタイマの表は元のまま @test(sake::guests chgchild::the_default_host_matches_windows)
+    /// - 後: プロセスごとの欄と `parked` の中身が入れ替わる。kernel32 の名前空間と mutex と写像とコンソールと、変化の通知と周期のタイマの表は元のまま @test(sake::guests chgchild::the_default_host_matches_windows)
     /// - 変える: self, parked
     pub(super) const fn exchange(&mut self, parked: &mut Parked) {
         // 欄を全て並べる (`..` を書かない)。DLL の状態を足すと、プロセスごとか共有かを決めるまでコンパイルが通らない。
@@ -217,6 +230,7 @@ impl Windows {
             d3dcompiler: _,
             d3dx9: _,
             dinput8: _,
+            opengl32: _,
             quartz: _,
             ws2_32: _,
             comctl32: _,
@@ -225,6 +239,7 @@ impl Windows {
             rpcrt4: _,
             win16: _,
             win64: _,
+            windowscodecs: _,
             xinput1_4: _,
             shlwapi: _,
             user32: _,
@@ -260,6 +275,7 @@ impl Windows {
         core::mem::swap(&mut self.kernel32.mutexes, &mut parked.kernel32.mutexes);
         core::mem::swap(&mut self.kernel32.mappings, &mut parked.kernel32.mappings);
         core::mem::swap(&mut self.kernel32.pipes, &mut parked.kernel32.pipes);
+        core::mem::swap(&mut self.kernel32.consoles, &mut parked.kernel32.consoles);
         core::mem::swap(&mut self.kernel32.section_reads, &mut parked.kernel32.section_reads);
         core::mem::swap(&mut self.winmm, &mut parked.winmm);
         core::mem::swap(&mut self.avrt, &mut parked.avrt);
@@ -280,6 +296,7 @@ impl Windows {
         core::mem::swap(&mut self.d3dcompiler, &mut parked.d3dcompiler);
         core::mem::swap(&mut self.d3dx9, &mut parked.d3dx9);
         core::mem::swap(&mut self.dinput8, &mut parked.dinput8);
+        core::mem::swap(&mut self.opengl32, &mut parked.opengl32);
         core::mem::swap(&mut self.quartz, &mut parked.quartz);
         core::mem::swap(&mut self.ws2_32, &mut parked.ws2_32);
         core::mem::swap(&mut self.comctl32, &mut parked.comctl32);
@@ -287,6 +304,7 @@ impl Windows {
         core::mem::swap(&mut self.usp10, &mut parked.usp10);
         core::mem::swap(&mut self.uxtheme, &mut parked.uxtheme);
         core::mem::swap(&mut self.rpcrt4, &mut parked.rpcrt4);
+        core::mem::swap(&mut self.windowscodecs, &mut parked.windowscodecs);
         core::mem::swap(&mut self.xinput1_4, &mut parked.xinput1_4);
         core::mem::swap(&mut self.shlwapi, &mut parked.shlwapi);
         core::mem::swap(&mut self.win16, &mut parked.win16);
@@ -295,12 +313,6 @@ impl Windows {
     }
 
     /// `process` を動いているプロセスにする。
-    ///
-    /// # 契約
-    /// - 拒む: 動いてもいず休んでもいないプロセスなら内部の不変条件の違反 (何も変えない)
-    /// - 後: `process` の状態が欄にあり、前に動いていたプロセスの状態は休んでいる
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     pub(crate) fn switch_to(&mut self, process: ProcessId) -> Result<(), End> {
         if self.core.process == process {
             return Ok(());
@@ -313,12 +325,6 @@ impl Windows {
     }
 
     /// `thread` のプロセスを動いているプロセスにする。
-    ///
-    /// # 契約
-    /// - 拒む: kome が知らないスレッドか、そのプロセスの状態が無ければ `End` (何も変えない)
-    /// - 後: `thread` のプロセスの状態が欄にある
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     pub(crate) fn enter_thread(&mut self, kernel: &Kernel, thread: ThreadId) -> Result<(), End> {
         let process = kernel.process_of(thread).map_err(End::from)?;
         self.switch_to(process)
@@ -398,10 +404,6 @@ impl Windows {
     }
 
     /// 最初のプロセス (実行ファイルから始めたもの) の核。
-    ///
-    /// # 契約
-    /// - 拒む: 最初のプロセスの状態が無ければ `None`
-    /// - 後: 最初のプロセスの核
     pub(crate) fn root_core(&self) -> Option<&Core> {
         if self.core.process == self.procs.root {
             Some(&self.core)
@@ -419,10 +421,6 @@ impl Windows {
     }
 
     /// `process` の核 (動いていても休んでいても)。
-    ///
-    /// # 契約
-    /// - 拒む: 状態が無ければ `None`
-    /// - 後: `process` の核
     pub(crate) fn core_of(&self, process: ProcessId) -> Option<&Core> {
         if self.core.process == process {
             Some(&self.core)
@@ -435,7 +433,7 @@ impl Windows {
     ///
     /// # 契約
     /// - 拒む: 最初のプロセスなら内部の不変条件の違反 (何も変えない)
-    /// - 後: `process` の状態が無く、終了コードを覚える @test(sake::guests childproc::the_default_host_matches_windows)
+    /// - 後: `process` の状態が無く、終了コードと CPU の割り当てを覚える @test(sake::guests childproc::the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 変えうる self — 最初のプロセスへ入れ替えた後で止まる
     pub(crate) fn forget_process(&mut self, process: ProcessId) -> Result<(), End> {
@@ -448,7 +446,7 @@ impl Windows {
         }
         self.user32.raw_inputs.remove(&process);
         if let Some(parked) = self.procs.parked.remove(&process) {
-            self.procs.ended.insert(process, parked.core.exit.unwrap_or(0));
+            self.procs.ended.insert(process, Ended { code: parked.core.exit.unwrap_or(0), affinity: parked.core.records.fresh().mask() });
         }
         Ok(())
     }
@@ -508,8 +506,37 @@ impl Windows {
     pub(crate) fn process_exit_code(&self, process: ProcessId) -> Result<Option<u32>, End> {
         match self.core_of(process) {
             Some(core) => Ok(core.exit),
-            None => self.procs.ended.get(&process).copied().map(Some).ok_or(state("終了の記録の無いプロセス")),
+            None => self.procs.ended.get(&process).map(|ended| Some(ended.code)).ok_or(state("終了の記録の無いプロセス")),
         }
+    }
+
+    /// `process` を走らせてよい CPU。終わったプロセスは終わったときのもの。
+    ///
+    /// # 契約
+    /// - 拒む: 状態も終了の記録も無いプロセスなら内部の不変条件の違反
+    /// - 後: 最後に [`Windows::confine_process`] で置いたマスク (置いていなければ見せる CPU の全て) @test(sake::guests termproc::the_default_host_matches_windows)
+    pub(in crate::win) fn process_affinity(&self, process: ProcessId) -> Result<Mask, End> {
+        match self.core_of(process) {
+            Some(core) => Ok(core.records.fresh().mask()),
+            None => self.procs.ended.get(&process).map(|ended| ended.affinity).ok_or(state("終了の記録の無いプロセス")),
+        }
+    }
+
+    /// 動いている `process` と、その全てのスレッドを走らせてよい CPU を `mask` にする。
+    ///
+    /// # 契約
+    /// - 拒む: 状態の無いプロセスなら内部の不変条件の違反
+    /// - 後: `process` の新しいスレッドと今のスレッドの割り当てが `mask` @test(sake::guests termproc::the_default_host_matches_windows) @test(sake::guests kernmisc::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    pub(in crate::win) fn confine_process(&mut self, process: ProcessId, mask: Mask) -> Result<(), End> {
+        if self.core.process == process {
+            self.core.records.confine(mask);
+            return Ok(());
+        }
+        let Some(parked) = self.procs.parked.get_mut(&process) else { return Err(state("状態の無いプロセス")) };
+        parked.core.records.confine(mask);
+        Ok(())
     }
 
     /// `process` の最初のスレッド (ID はプロセス ID から決まる) の終了コード。動いていれば `None`。

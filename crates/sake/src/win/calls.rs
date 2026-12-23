@@ -10,12 +10,6 @@ use crate::win::callback::After;
 mod proofs;
 
 /// 読み出しの終端から、ゲストに渡せるバイト列を取り出す。
-///
-/// # 契約
-/// - 拒む: 成功の終端で、届いた内容が報告された転送量より短いなら状態の誤り
-/// - 後: 失敗の終端ならコピー無し。成功なら報告された転送量と同じ長さの、届いた内容の先頭
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[u8], u32, bool) -> Result<Option<&[u8]>, End>)]
 fn completed_read_prefix(data: &[u8], done: u32, failed: bool) -> Result<Option<&[u8]>, End> {
     if failed {
@@ -40,13 +34,6 @@ pub(super) const fn time_stamp_count(now: kome::Instant) -> u64 {
 }
 
 /// x86 の 64 ビット整数を戻す二語 (EAX、EDX の順)。
-///
-/// # 契約
-/// - 拒む: なし
-/// - 後: 下位と上位の 32 ビット。上位を 32 ビット左へずらして下位と合わせると元の値になる
-/// - 変える: なし
-///
-/// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
 #[flux_rs::spec(fn(u64) -> (u32, u32))]
 pub(super) const fn return_words_64(value: u64) -> (u32, u32) {
     let [b0, b1, b2, b3, b4, b5, b6, b7] = value.to_le_bytes();
@@ -55,13 +42,6 @@ pub(super) const fn return_words_64(value: u64) -> (u32, u32) {
 
 impl Windows {
     /// 音のサービスのスレッドを一件進める。
-    ///
-    /// # 契約
-    /// - 前: `thread` は音のサービスのスレッド @caller
-    /// - 拒む: 担当するサービスの拒むものなら `End`
-    /// - 後: DirectSound のスレッドなら通知を、動画のスレッドなら動画を、winmm の他のスレッドなら音の通知を進める
-    /// - 変える: env, self
-    /// - 失敗: 変えうる env, self — サービスの途中で止まる
     fn wave_service(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<Reply, End> {
         if self.dsound.services.contains_key(&thread) {
             dsound::notify::service(self, env, thread)
@@ -157,14 +137,6 @@ impl Windows {
     }
 
     /// 関数から `value` を返して、スレッドを実行待ちへ戻す。
-    ///
-    /// # 契約
-    /// - 拒む: スレッドの状態が無い、またはスレッドを続けられなければ `End`
-    /// - 後: EAX を `value`、ESP と EIP を枠 `frame` にして、スレッドを実行待ちへ戻す
-    /// - 変える: env, self.core
-    /// - 失敗: 変えうる self.core — レジスタを書いた後でスレッドを続けられずに止まる
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, Frame, u32) -> Result<(), End>)]
     pub(super) fn resume(&mut self, env: &mut Env<'_>, thread: ThreadId, frame: Frame, value: u32) -> Result<(), End> {
         let cpu = &mut self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
@@ -176,14 +148,6 @@ impl Windows {
     }
 
     /// x86 の整数の戻り値を EDX:EAX に書き、スレッドを実行待ちへ戻す。
-    ///
-    /// # 契約
-    /// - 拒む: スレッドの状態が無い、またはスレッドを続けられなければ `End`
-    /// - 後: EDX:EAX を上位と下位の 32 ビット、ESP と EIP を枠 `frame` にして、スレッドを実行待ちへ戻す
-    /// - 変える: env, self.core
-    /// - 失敗: 変えうる self.core — レジスタを書いた後でスレッドを続けられずに止まる
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, Frame, u64) -> Result<(), End>)]
     pub(super) fn resume64(&mut self, env: &mut Env<'_>, thread: ThreadId, frame: Frame, value: u64) -> Result<(), End> {
         let (low, high) = return_words_64(value);
@@ -372,6 +336,7 @@ impl Windows {
                 Whole::Wave => winmm::mciwave::settled(&mut ctx::Ctx::new(self, env, at), file, outcome, data)?,
                 Whole::Song => super::quartz::music::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::VersionInfo => super::version::otherfile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
+                Whole::Picture => super::windowscodecs::file::read_through(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Image => self.launch_settled(env, waited, file, outcome, data)?,
             };
             let entry = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
@@ -451,41 +416,7 @@ impl Windows {
             // ファイル全体を読んだまま終わった。要求は kome が取消を求める。ファイルは、互換層が開いたものなら閉じる。
             self.core.transfers.remove(&io);
             // 写像の元のファイルはゲストのハンドルなので、要求だけを終えて閉じない。
-            let ours = match reader {
-                Whole::Profile => {
-                    self.kernel32.profile_reads.remove(&io);
-                    true
-                }
-                Whole::FontFile => {
-                    self.gdi32.font_reads.remove(&io);
-                    true
-                }
-                Whole::AddedFont => {
-                    self.gdiplus.font_reads.remove(&io);
-                    true
-                }
-                Whole::Section => {
-                    self.kernel32.section_reads.remove(&io);
-                    false
-                }
-                Whole::CursorFile | Whole::Library | Whole::Wave => true,
-                Whole::Movie => {
-                    self.winmm.movies.forget_read(io);
-                    true
-                }
-                Whole::Song => {
-                    self.quartz.forget_read(io);
-                    true
-                }
-                Whole::VersionInfo => {
-                    self.version.reads.remove(&io);
-                    true
-                }
-                Whole::Image => {
-                    self.kernel32.launches.remove(&io);
-                    true
-                }
-            };
+            let ours = self.forget_reading(reader, io);
             if answer.is_none() {
                 if ours {
                     self.core.files.finish_reading(file, 0, env.host);
@@ -514,6 +445,7 @@ impl Windows {
         }
         super::kernel32::mutex::thread_exited(&mut self.kernel32, self.core.process, env, entry.id, alive)?;
         self.kernel32.fls.forget(thread);
+        self.opengl32.thread_exited(thread);
         self.kernel32.fibers.thread_exited(thread);
         if super::user32::clipboard::thread_quits(&mut self.user32, thread) && alive {
             return Err(crate::win::api::unsupported("CloseClipboard", super::cases::ClipboardCase::ThreadEnded));
@@ -549,6 +481,50 @@ impl Windows {
         self.release_exit(env, last)
     }
 
+    /// ファイル全体の読み取り `io` を待つ状態を、頼んだ DLL `reader` の側で忘れる。
+    #[flux_rs::spec(fn(&mut Self, Whole, IoId) -> bool)]
+    fn forget_reading(&mut self, reader: Whole, io: IoId) -> bool {
+        match reader {
+            Whole::Profile => {
+                self.kernel32.profile_reads.remove(&io);
+                true
+            }
+            Whole::FontFile => {
+                self.gdi32.font_reads.remove(&io);
+                true
+            }
+            Whole::AddedFont => {
+                self.gdiplus.font_reads.remove(&io);
+                true
+            }
+            Whole::Section => {
+                self.kernel32.section_reads.remove(&io);
+                false
+            }
+            Whole::CursorFile | Whole::Library | Whole::Wave => true,
+            Whole::Movie => {
+                self.winmm.movies.forget_read(io);
+                true
+            }
+            Whole::Song => {
+                self.quartz.forget_read(io);
+                true
+            }
+            Whole::VersionInfo => {
+                self.version.reads.remove(&io);
+                true
+            }
+            Whole::Picture => {
+                self.windowscodecs.reads.remove(&io);
+                true
+            }
+            Whole::Image => {
+                self.kernel32.launches.remove(&io);
+                true
+            }
+        }
+    }
+
     /// 消えたスレッドの記録の終了の資源 (`last`) を、プロセスが生きていれば手放す。
     ///
     /// # 契約
@@ -566,14 +542,15 @@ impl Windows {
         Ok(())
     }
 
-    /// ホストの資源を返す: 開いたファイルを全て閉じ、閉じていない音の流れを閉じる。終わり方に
+    /// ホストの資源を返す: 開いたファイルを全て閉じ、閉じていない音の流れと、開いたままの HTML の部品を閉じる。終わり方に
     /// 依らず、実行を終えるときに必ず通る ([`crate::run`] の `stop`)。二度目は何もしない。
     ///
     /// # 契約
     /// - 後: 開いたファイルを全て閉じ、閉じていない音の流れを閉じる知らせを出す。二度目は何もしない @test(a_step_limit_anywhere_returns_every_host_file)
-    /// - 変える: env, self.core, self.winmm, self.dsound
+    /// - 変える: env, self
     pub fn release_host(&mut self, env: &mut Env<'_>) {
         self.core.files.close_all(env.host);
+        self.pages_closed(env);
         for (target, object) in &mut self.dsound.objects {
             if let dsound::Kind::Buffer(buffer) = &mut object.kind {
                 dsound::playback::close(buffer, env, *target);

@@ -50,9 +50,6 @@ impl Vertex {
     }
 
     /// 頂点一つのバイト数。
-    ///
-    /// # 契約
-    /// - 後: 並べた欄の長さの和
     #[flux_rs::spec(fn(Self) -> usize{v: v == 28 || v == 32})]
     const fn bytes(self) -> usize {
         match self {

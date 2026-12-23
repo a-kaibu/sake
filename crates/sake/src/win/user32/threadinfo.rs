@@ -32,6 +32,9 @@ pub static APIS: [Api; 2] = [
     api!(User32, "GetLastActivePopup", get_last_active_popup),
 ];
 
+/// 拒む使い方を伝えるときの名前。
+const API: &str = "GetGUIThreadInfo";
+
 /// GUITHREADINFO の cbSize。
 const INFO_SIZE: u32 = 48;
 
@@ -175,7 +178,6 @@ pub(super) fn thread_with_queue(ctx: &Ctx<'_, '_, User>, id: u32) -> Option<Thre
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<User>, u32) -> Result<Option<ThreadId>, End>)]
 fn asked_thread(ctx: &Ctx<'_, '_, User>, id: u32) -> Result<Option<ThreadId>, End> {
-    const API: &str = "GetGUIThreadInfo";
     if id != 0 {
         return Ok(thread_with_queue(ctx, id));
     }
@@ -188,7 +190,7 @@ fn asked_thread(ctx: &Ctx<'_, '_, User>, id: u32) -> Result<Option<ThreadId>, En
 }
 
 /// # 契約
-/// - 拒む: [`asked_thread`] の拒むもの、kome の失敗か、最後のエラーを書けなければ `End`
+/// - 拒む: [`asked_thread`] の拒むもの、スレッドのキャレットをコントロールが持つか、kome の失敗か、最後のエラーを書けなければ `End`
 /// - 後: 番号のスレッドの印 (0)、活性・フォーカス・捕まえのウィンドウ、メニューと動かし中のウィンドウ (NULL)、挿入点のウィンドウと長方形を cbSize の後ろへ書いて TRUE。cbSize が 48 でないか、番号のスレッドが無ければ、何も書かずに ERROR_INVALID_PARAMETER で FALSE。読み書きできなければ access violation @test(sake::guests guiinfo::the_default_host_matches_windows) @test(sake::guests threadinfo::the_default_host_matches_windows) @test(sake::guests wininfo::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 欄を書く途中で止まる
@@ -209,8 +211,8 @@ fn get_gui_thread_info(ctx: &mut Ctx<'_, '_, User>, (id, info): (u32, u32)) -> R
     let user = ctx.dll();
     let active = owned_by(user, thread, user.desktop.activation.active());
     let capture = owned_by(user, thread, user.desktop.capture);
-    let focus = user.queues.get(&thread).and_then(|queue| queue.focus).map_or(0, |hwnd| hwnd.0);
-    let (caret, [left, top, right, bottom]) = user.carets.get(&thread).and_then(super::caret::Caret::bounds).map_or((0, [0; 4]), |(owner, rect)| (owner.0, rect));
+    let focus = user.queues.get(&thread).and_then(|queue| queue.focus.hwnd()).map_or(0, |hwnd| hwnd.0);
+    let (caret, [left, top, right, bottom]) = super::caret::own(user, thread, API)?.bounds().map_err(|case| unsupported(API, case))?.map_or((0, [0; 4]), |(owner, rect)| (owner.0, rect));
     let fields = le_bytes(&[0, active, focus, capture, 0, 0, caret, left, top, right, bottom]);
     match ctx.write_or_raise(Va::new(info).wrapping_add(4), &fields)? {
         Ok(()) => Ok(Reply::Return(TRUE)),

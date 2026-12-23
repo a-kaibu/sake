@@ -55,11 +55,6 @@ pub(super) fn recast(from: PixelFormat, to: PixelFormat, value: u64) -> u64 {
 }
 
 /// 32 ビットの色の値。
-///
-/// # 契約
-/// - 後: 下の 32 ビット
-///
-/// 篩型で絞らない: 上のビットを捨てるだけ
 #[flux_rs::spec(fn(u64) -> u32)]
 pub(super) const fn low_word(value: u64) -> u32 {
     let [a, b, c, d, ..] = value.to_le_bytes();
@@ -67,11 +62,6 @@ pub(super) const fn low_word(value: u64) -> u32 {
 }
 
 /// 不透明度を掛けた色 `source` の下に残る `under`。
-///
-/// # 契約
-/// - 後: 四つの値それぞれに、残りの不透明度を [`premultiplied`] で掛けた値
-///
-/// 篩型で絞らない: 色はどの値でも
 #[flux_rs::spec(fn(u32, u32) -> [u8; 4])]
 fn dimmed(source: u32, under: u32) -> [u8; 4] {
     let [.., alpha] = source.to_le_bytes();
@@ -168,9 +158,6 @@ pub(super) struct Mixer<'a> {
 
 impl<'a> Mixer<'a> {
     /// 並び `format` でパレットが `palette` の絵への重ね方。
-    ///
-    /// # 契約
-    /// - 後: まだ何も混ぜていない
     pub(super) fn new(format: PixelFormat, gamma: bool, palette: &'a Palette) -> Mixer<'a> {
         Mixer { format, gamma, palette, chooser: Chooser::new(palette, format), last: None }
     }

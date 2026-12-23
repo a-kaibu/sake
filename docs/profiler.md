@@ -52,7 +52,7 @@ $P report v8.sakeprof
   (記録した画面に着くまで動かして止まり、報告 report.txt と着いた画面を置く。台本は `scripts/ci/trial_scenes.py program docs/trial-scenes/<sha>` が
   作る。台本の終わりは終了コード 0)、`--record <sake の記録>`
   (ホストとのやり取りを sake-trace に書く)、`--virtual-clock` (時計を実時間でなく命令の数と眠りだけで進める。1 命令
-  10 ナノ秒、壁時計は 2026-01-01 から。同じ実行は毎回同じ数になり、実ゲームの継続ベンチ scripts/ci/trials.sh が使う)。
+  10 ナノ秒、互換層がゲストの代わりに写した画素一つが 1 ナノ秒、壁時計は 2026-01-01 から。同じ実行は毎回同じ数になり、実ゲームの継続ベンチ scripts/ci/trials.sh が使う)。
   ゲストの標準出力と終了コードは計測しない `sake run` と同じ。標本は同じスレッドが `--every` 命令を実行するたびに
   取り直し、短い実行が続いても間隔を守る。起動 (イメージと DLL を結ぶ) で止まった実行も終わり方が記録に残る。
 - `replay` は sake の記録を再生しながら計測する。記録は実行器を照らすので、記録したときと同じ `--engine` で。
@@ -173,6 +173,5 @@ docs/exceptions.toml に載せる)、枠ごとの確保のバイト数と回数�
   `InputKind`・`Fallback`・`BlockExit` の `ALL` は全てどこかで使う。`run/observe.rs` の self を取る関数は
   最初の文が `if !X::METERED`。計測器へ出来事・引数・実装していない import・数を渡す呼び出しは sake では
   `run/observe.rs` にだけ書く。
-- `contracts`: `&mut dyn Meter` のような範囲の外の trait の object の上のメソッドは、その引数を変えうると読む。
 - 実行器 (`Executor`) は計測器を持つか (`meter`)、計測するか (`METERED`)、翻訳の数 (`counts`) を必ず答える
   (既定の実装を持たない。新しい実行器が計測器を落とすとコンパイルできない)。

@@ -99,7 +99,7 @@ pub struct Guest {
     /// 実行ファイルの export (lld-link の引数)。
     #[serde(default)]
     pub exports: Vec<String>,
-    /// golden を crates/sake/tests/<name>.rs が自分で比べる (DLL・データ・引数が要る)。
+    /// golden を crates/*/tests/<name>.rs が自分で比べる (DLL・データ・引数が要る)。
     #[serde(default)]
     pub own: bool,
     /// own の golden を比べる試験のファイルの名前 (既定は `name`)。いくつかのゲストの出力を合わせて一つの表にするときに使う。
@@ -108,14 +108,39 @@ pub struct Guest {
     /// own の試験が表として使う)。own のゲストだけが持てる。
     #[serde(default)]
     pub measured_only: bool,
-    /// 偽のホストの様々な振る舞いでも比べる (既定)。false は一度の実行が重いゲスト。
-    #[serde(default = "behaviors_default")]
-    pub behaviors: bool,
+    /// 偽のホストの様々な振る舞いで比べる試験の作り方。
+    #[serde(default)]
+    pub behaviors: Behaviors,
     /// ゲストのコマンド行の引数 (実行ファイルの名前の後)。
     #[serde(default)]
     pub arguments: Vec<String>,
     /// ゲストの標準入力のパイプの中身 (無ければ標準入力は NUL)。
     pub stdin: Option<String>,
+}
+
+/// 偽のホストの様々な振る舞いで比べる試験の作り方 (guest/guests.toml の behaviors)。
+#[derive(Clone, Copy, Default, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Behaviors {
+    /// 全ての振る舞い。
+    #[default]
+    Any,
+    /// 命令の速さだけは既定のまま (画素にキャレットの点滅が写るゲスト)。
+    Paced,
+    /// 作らない (一度の実行が重いゲスト)。
+    None,
+}
+
+impl Behaviors {
+    /// `scenarios!` が分ける語。
+    #[must_use]
+    pub const fn word(self) -> &'static str {
+        match self {
+            Behaviors::Any => "any",
+            Behaviors::Paced => "paced",
+            Behaviors::None => "none",
+        }
+    }
 }
 
 /// lld-link の既定の /SAFESEH で作る。SEH のハンドラを置くゲストは表を持たない像として作る: lld-link は
@@ -144,13 +169,14 @@ const fn codepage_default() -> u16 {
     1252
 }
 
-/// 既定では、偽のホストの様々な振る舞いでも比べる。
-const fn behaviors_default() -> bool {
-    true
-}
-
 /// Windows 実機の既定の終了コード (ゲストの `return 42`)。
 const EXIT: u32 = 42;
+
+/// どれかの crate に、試験のファイル `tests` があるか。
+fn tested(guest: &Path, tests: &str) -> bool {
+    let crates = guest.parent().and_then(|root| std::fs::read_dir(root.join("crates")).ok());
+    crates.into_iter().flatten().flatten().any(|part| part.path().join(format!("tests/{tests}.rs")).is_file())
+}
 
 /// 一覧を読み、欄どうしと、記録・試験のファイルの有無が合うことを確かめる。
 ///
@@ -178,8 +204,8 @@ pub fn read(guest: &Path) -> Result<Vec<Guest>, String> {
             return Err(format!("{}: {} は tests があるのに own でない", path.display(), entry.name));
         }
         let tests = entry.tests.as_ref().unwrap_or(&entry.name);
-        if entry.own && !guest.parent().is_some_and(|root| root.join(format!("crates/sake/tests/{tests}.rs")).is_file()) {
-            return Err(format!("{}: {} は own なのに crates/sake/tests/{tests}.rs が無い", path.display(), entry.name));
+        if entry.own && !tested(guest, tests) {
+            return Err(format!("{}: {} は own なのに、どの crate にも tests/{tests}.rs が無い", path.display(), entry.name));
         }
         if !entry.safeseh && entry.machine == Cpu::X64 {
             return Err(format!("{}: {} は x64 なのに safeseh の欄がある (/SAFESEH は i686 だけ)", path.display(), entry.name));

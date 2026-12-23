@@ -326,13 +326,6 @@ fn add(ctx: &mut Ctx<'_, '_, Comctl32>, count: u32, by: u32) -> Result<Result<()
 }
 
 /// 写し `copy` の `at` バイト目の語。
-///
-/// # 契約
-/// - 拒む: 写しの外なら `None`
-/// - 後: 4 バイトの欄
-/// - 変える: copy
-///
-/// 篩型で絞らない: 位置はどの値でも (外なら拒む)
 #[flux_rs::spec(fn(&mut [u8], u32) -> Option<&mut [u8; 4]>)]
 fn word_at(copy: &mut [u8], at: u32) -> Option<&mut [u8; 4]> {
     copy.get_mut(crate::guest::host_len(at)..)?.first_chunk_mut()

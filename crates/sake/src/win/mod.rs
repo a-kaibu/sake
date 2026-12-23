@@ -5,6 +5,7 @@
 //! 内容はサービスとホストが持つ。
 
 pub mod api;
+pub mod args;
 #[macro_use]
 pub mod cases;
 pub mod callback;
@@ -18,6 +19,7 @@ pub mod d3dx9;
 mod dxbc;
 pub mod dinput;
 pub mod dinput8;
+mod opengl32;
 pub mod quartz;
 pub mod dsound;
 pub mod d3d11;
@@ -103,6 +105,7 @@ mod tls;
 pub use self::tls::{MAX_TLS_CALLBACKS, TlsReason};
 pub mod user32;
 mod userland;
+pub mod windowscodecs;
 pub mod winmm;
 pub(crate) mod win16;
 mod win64;
@@ -242,8 +245,12 @@ pub struct Windows {
     d3d12: d3d12::D3d12,
     /// DirectInput のオブジェクト。
     dinput8: dinput8::Dinput8,
+    /// opengl32 の状態 (描画の文脈と、スレッドごとの今の文脈)。
+    opengl32: opengl32::Opengl32,
     /// DirectShow のフィルタグラフ。
     quartz: quartz::Quartz,
+    /// windowscodecs.dll。
+    windowscodecs: windowscodecs::Windowscodecs,
     dsound: dsound::Dsound,
     /// dxgi と d3d11 の状態 (オブジェクトの表)。
     dxgi: dxgi::Dxgi,
@@ -397,18 +404,12 @@ pub(in crate::win) struct Rights {
 }
 
 /// プロセス ID `pid` のプロセスの最初のスレッド (実行ファイルの入口から始まる) の ID。
-///
-/// # 契約
-/// - 後: `pid` の 4 後
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(u32) -> u32)]
 const fn main_thread_id(pid: u32) -> u32 {
     pid.wrapping_add(4)
 }
 
-/// # 契約
-/// - 後: 内部の不変条件の違反 `what` での終わり
+/// 内部の不変条件の違反 `what` での終わり。
 const fn state(what: &'static str) -> End {
     End::Broken(Broken::State(what))
 }
@@ -440,7 +441,9 @@ impl Windows {
             d3dx9: d3dx9::D3dx9::default(),
             d3d12: d3d12::D3d12::default(),
             dinput8: dinput8::Dinput8::default(),
+            opengl32: opengl32::Opengl32::default(),
             quartz: quartz::Quartz::default(),
+            windowscodecs: windowscodecs::Windowscodecs::default(),
             dsound: dsound::Dsound::default(),
             dxgi: dxgi::Dxgi::default(),
             dwrite: dwrite::Dwrite::default(),
@@ -485,6 +488,7 @@ impl Windows {
             procs: procs::Procs::new(process, PROCESS_ID.wrapping_add(PROCESS_ID_STRIDE), options.speakers),
         };
         win.gdi32.system = gdi32::text::system::load(program.fonts)?;
+        win.gdi32.rasters = gdi32::text::raster::Rasters::load(program.fonts, options.code_page)?;
         win.gdi32.font_list = program.font_list;
         kernel32::folders::system_directories(env)?;
         let command: Vec<u16> = program.command_line().encode_utf16().collect();

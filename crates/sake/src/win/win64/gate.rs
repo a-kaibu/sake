@@ -104,12 +104,6 @@ impl Windows {
     }
 
     /// 実行した後の CPU の状態を書き戻す。
-    ///
-    /// # 契約
-    /// - 拒む: x64 の形のスレッドでなければ `End`
-    /// - 後: 状態は `cpu`
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     #[flux_rs::spec(fn(&mut Self, ThreadId, Cpu) -> Result<(), End>)]
     pub(crate) fn set_task64(&mut self, thread: ThreadId, cpu: Cpu) -> Result<(), End> {
         self.task_wide(thread)?.cpu = cpu;

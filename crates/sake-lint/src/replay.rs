@@ -8,12 +8,14 @@ const ROOT_MANIFEST: &str = "Cargo.toml";
 pub(crate) const TRACE_RS: &str = "crates/sake/src/trace/mod.rs";
 /// ビルドの識別を計る build script。
 pub(crate) const BUILD_RS: &str = "crates/sake/build.rs";
-/// ホストの契約。
+/// ホストの契約 (記憶域)。
 pub(crate) const HOST_RS: &str = "crates/sake/src/host/mod.rs";
+/// ホストの契約 (時計・コンソール・実行の継続)。
+pub(crate) const CORE_HOST_RS: &str = "crates/sake-core/src/host.rs";
 /// 組み込んだ DLL。
 const CRT_RS: &str = "crates/sake-crt/src/lib.rs";
 /// 記録・再生されるホストの契約。
-const TRAITS: [&str; 5] = ["pub trait Namespace", "pub trait Transfers", "pub trait Clock", "pub trait Console", "pub trait Control"];
+const TRAITS: [(&str, &str); 5] = [(HOST_RS, "pub trait Namespace"), (HOST_RS, "pub trait Transfers"), (CORE_HOST_RS, "pub trait Clock"), (CORE_HOST_RS, "pub trait Console"), (CORE_HOST_RS, "pub trait Control")];
 
 /// kome の取り元。
 const KOME_SOURCE: &str = "source = \"git+https://github.com/komodaru/kome?rev=";
@@ -67,10 +69,10 @@ pub fn replay_complete(repo: &Repo, report: &mut Report) {
             report.add(path, 1, format!("{why} (別のビルドで録った記録を再生してしまう)"));
         }
     }
-    let host = repo.text(HOST_RS);
-    for name in TRAITS {
+    for (file, name) in TRAITS {
+        let host = repo.text(file);
         let Some(start) = host.lines().position(|line| line.starts_with(name)) else {
-            report.add(HOST_RS, 1, format!("ホストの契約 `{name}` が無い"));
+            report.add(file, 1, format!("ホストの契約 `{name}` が無い"));
             continue;
         };
         for (at, line) in host.lines().enumerate().skip(start.saturating_add(1)) {
@@ -79,7 +81,7 @@ pub fn replay_complete(repo: &Repo, report: &mut Report) {
             }
             let code = line.trim();
             if code.starts_with("fn ") && !code.ends_with(';') {
-                report.add(HOST_RS, at.saturating_add(1), "ホストの契約に既定の実装を書かない (記録と再生のホストを通らない要求になる)");
+                report.add(file, at.saturating_add(1), "ホストの契約に既定の実装を書かない (記録と再生のホストを通らない要求になる)");
             }
         }
     }
@@ -98,16 +100,9 @@ pub fn kome_pinned(repo: &Repo, report: &mut Report) {
             }
         }
     }
-    // 契約の解析 (kome-contract) は kome と同じ revision。
-    let rev_of = |prefix: &str| repo.text(ROOT_MANIFEST).lines().enumerate().find(|(_, line)| line.starts_with(prefix)).map(|(at, line)| (at, line.split("rev = \"").nth(1).and_then(|rest| rest.split('"').next()).unwrap_or("").to_owned()));
-    if let Some((at, contract)) = rev_of("kome-contract = ")
-        && rev_of("kome = ").is_none_or(|(_, kome)| kome != contract)
-    {
-        report.add(ROOT_MANIFEST, at.saturating_add(1), "kome-contract は kome と同じ revision で固定する");
-    }
     for (path, text) in repo.under("crates/", "Cargo.toml") {
         for (at, line) in text.lines().enumerate() {
-            if line.trim_start().starts_with("kome") && !line.contains("kome.workspace = true") && !line.contains("kome-contract.workspace = true") {
+            if line.trim_start().starts_with("kome") && !line.contains("kome.workspace = true") {
                 report.add(path, at.saturating_add(1), "kome はワークスペースの指定 (`kome.workspace = true`) だけを使う");
             }
         }
@@ -128,7 +123,7 @@ fn embedded_whole(repo: &Repo, report: &mut Report) {
 
 /// 壊し方: x64 の DLL を、記録の見分けに使う一覧に入れ忘れる。
 pub(crate) fn unlisted_dll(repo: &mut Repo) {
-    repo.edit(CRT_RS, |text| text.replace("; 3] = [", "; 2] = [").replace(", (\"x64/kernelbase.dll\", KERNELBASE64)", ""));
+    repo.edit(CRT_RS, |text| text.replace("; 4] = [", "; 3] = [").replace(", (\"x64/kernelbase.dll\", KERNELBASE64)", ""));
 }
 
 /// 壊し方: ランタイムの識別が、組み込んだ C のランタイムの DLL のバイト列を名乗らない。
@@ -173,9 +168,8 @@ pub(crate) fn stale_lock(repo: &mut Repo) {
 }
 
 /// kome-pinned の壊し方。
-pub(crate) const PINNED_BREAKS: [fn(&mut Repo); 4] = [
+pub(crate) const PINNED_BREAKS: [fn(&mut Repo); 3] = [
     |repo| repo.edit(crate::rules::ROOT_MANIFEST, |text| replace_rev(text, "branch = \"main\"")),
     |repo| repo.edit(crate::rules::ROOT_MANIFEST, |text| replace_rev(text, "rev = \"d74ea60\"")),
     |repo| repo.edit(crate::rules::SAKE_MANIFEST, |text| text.replace("kome.workspace = true", "kome = { path = \"../../../kome/crates/kome\" }")),
-    |repo| repo.edit(crate::rules::ROOT_MANIFEST, |text| text.replacen("kome-contract = { git = \"https://github.com/komodaru/kome\", rev = \"", "kome-contract = { git = \"https://github.com/komodaru/kome\", rev = \"0", 1)),
 ];

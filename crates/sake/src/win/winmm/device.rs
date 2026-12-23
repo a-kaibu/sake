@@ -9,6 +9,8 @@ use std::collections::VecDeque;
 
 use kome::Instant;
 
+use crate::host::{SoundFormat, SoundSample};
+
 /// 一秒のナノ秒。
 const NANOS: u128 = 1_000_000_000;
 
@@ -17,7 +19,7 @@ const NANOS: u128 = 1_000_000_000;
 pub struct Pcm {
     rate: u32,
     channels: u16,
-    bits: u16,
+    sample: SoundSample,
     block: u16,
 }
 
@@ -43,17 +45,22 @@ impl Pcm {
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(u16, u16, u32, u32, u16, u16) -> Result<Pcm, FormatError>)]
     pub fn new(tag: u16, channels: u16, rate: u32, avg: u32, block: u16, bits: u16) -> Result<Pcm, FormatError> {
-        if tag != WAVE_FORMAT_PCM || channels == 0 || rate == 0 || !matches!(bits, 8 | 16) {
+        if tag != WAVE_FORMAT_PCM || channels == 0 || rate == 0 {
             return Err(FormatError::Bad);
         }
+        let sample = match bits {
+            8 => SoundSample::Unsigned8,
+            16 => SoundSample::Signed16,
+            _ => return Err(FormatError::Bad),
+        };
         if channels > 2 {
             return Err(FormatError::Unsupported(WinmmCase::ThreeOrMoreChannels));
         }
-        let expected = channels.checked_mul(bits / 8).ok_or(FormatError::Bad)?;
+        let expected = channels.checked_mul(sample.bytes()).ok_or(FormatError::Bad)?;
         if block != expected || u64::from(avg) != u64::from(rate).saturating_mul(u64::from(block)) {
             return Err(FormatError::Bad);
         }
-        Ok(Pcm { rate, channels, bits, block })
+        Ok(Pcm { rate, channels, sample, block })
     }
 
     /// サンプリング周波数。
@@ -89,7 +96,16 @@ impl Pcm {
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(Self) -> u16)]
     pub const fn bits(self) -> u16 {
-        self.bits
+        self.sample.bytes().saturating_mul(8)
+    }
+
+    /// ホストへ渡す形式。
+    ///
+    /// # 契約
+    /// - 後: 周波数・チャンネル数と、ビット数の表し方 @test(sake::gui gui::the_gui_scenario_matches_windows)
+    #[must_use]
+    pub const fn sound(self) -> SoundFormat {
+        SoundFormat { rate: self.rate, channels: self.channels, sample: self.sample }
     }
 
     /// 一フレームのバイト数。
@@ -105,11 +121,6 @@ impl Pcm {
     }
 
     /// `nanos` の間に消費するバイト数 (整数のフレーム)。
-    ///
-    /// # 契約
-    /// - 後: `nanos` の間に鳴る整数のフレームのバイト数 (切り捨て、u64 の上限で止まる)
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(Self, u64) -> u64)]
     pub(super) fn bytes_in(self, nanos: u64) -> u64 {
         let frames = u128::from(nanos).saturating_mul(u128::from(self.rate)) / NANOS;
@@ -117,11 +128,6 @@ impl Pcm {
     }
 
     /// `bytes` を消費し終えるまでのナノ秒 (切り上げ)。
-    ///
-    /// # 契約
-    /// - 後: `bytes` を鳴らし終えるまでのナノ秒 (フレームへ切り上げ、時間も切り上げ、u64 の上限で止まる)。`bytes_in` で戻せば `bytes` 以上
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(Self, u64) -> u64)]
     pub(super) fn nanos_for(self, bytes: u64) -> u64 {
         let frames = u128::from(bytes).div_ceil(u128::from(self.block));

@@ -77,10 +77,7 @@ impl Tile {
         let (depth, cells) = match device.format {
             Format::Mono => (Depth::Indexed1, Cells::Mono(device.pixels.iter().map(|pixel| *pixel == device::WHITE).collect())),
             Format::Screen => {
-                let mut words = Vec::with_capacity(device.pixels.len());
-                for (index, color) in device.pixels.iter().enumerate() {
-                    words.push(u32::from_le_bytes([color.blue, color.green, color.red, device.spare_of(index)]));
-                }
+                let words = device.every_raw();
                 let white = white_of(Depth::Rgb32, &[]);
                 let whites = words.iter().map(|word| Some(*word) == white).collect();
                 (Depth::Rgb32, Cells::Color(Painting { words, whites }))
@@ -163,14 +160,6 @@ impl Gdi {
 }
 
 /// DIB セクション `dib` の画素の値を読む。
-///
-/// # 契約
-/// - 拒む: 画素を読めないか、色表の外の番号の画素があれば `End`
-/// - 後: [`cells_of`] の値
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 画素の値はどれでも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Dib) -> Result<Painting, End>)]
 fn section_cells(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dib: &Dib) -> Result<Painting, End> {
     let bytes = abi::read_vec(ctx.core().process, ctx.env(), dib.bits, host_len(dib.layout.bytes())).or_none()?.ok_or(state("DIB のメモリを読めない"))?;

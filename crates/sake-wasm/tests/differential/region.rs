@@ -249,6 +249,94 @@ fn a_region_that_rewrites_its_later_block_runs_the_new_code() {
     assert_eq!(after.reg(Reg::Eax), [7, 7, 5, 5, 3, 3, 1].iter().sum::<u32>());
 }
 
+/// 二つの列 `parts` の領域を、ESI の指す読めない番地で失敗するまで走らせ、参照実行器と等しいことを確かめて、入口と失敗の状態を返す。
+fn faulted(parts: [(Vec<u8>, Jump); 2]) -> (sake_cpu::Cpu, sake_cpu::Cpu) {
+    let (ram, mut cpu) = program(&assemble(&parts));
+    cpu.set_reg(Reg::Eax, 0x1111);
+    cpu.set_reg(Reg::Ebx, 0x2222);
+    cpu.set_reg(Reg::Ecx, 3);
+    cpu.set_reg(Reg::Esi, 0xF000_0000);
+    let mut translator = direct();
+    let (ran, after) = same_for(&mut translator, &ram, cpu, None, 100);
+    assert!(!translator.block(CODE).unwrap().joined.is_empty(), "領域になっていない");
+    assert!(matches!(ran.exit, Exit::Fault(_)), "{ran:?}");
+    (cpu, after)
+}
+
+/// 命令の途中で入口と違う値を持ち、ブロックの終わりで元へ戻るレジスタも、途中の失敗では失敗の前の命令の値で出る。
+///
+/// ```text
+/// head: xchg eax, ebx; mov edx, [esi]; xchg eax, ebx; test ecx, ecx; jz end
+/// a:    dec ecx; jnz head
+/// end:  hlt
+/// ```
+#[test]
+fn a_fault_between_two_swaps_leaves_the_swapped_registers() {
+    let (_, after) = faulted([(vec![0x93, 0x8B, 0x16, 0x93, 0x85, 0xC9], Jump::If { cond: 4, to: 2 }), (vec![0x49], Jump::If { cond: 5, to: 0 })]);
+    assert_eq!((after.reg(Reg::Eax), after.reg(Reg::Ebx)), (0x2222, 0x1111));
+}
+
+/// 命令の途中で変わり、ブロックの終わりで元へ戻る EFLAGS も、途中の失敗では失敗の前の命令の値で出る。領域の他のブロックは
+/// EFLAGS を変えない。
+///
+/// ```text
+/// head: cmc; mov edx, [esi]; cmc; jz end
+/// a:    mov ecx, eax; jmp head
+/// end:  hlt
+/// ```
+#[test]
+fn a_fault_between_two_carry_flips_leaves_the_flipped_flags() {
+    let (before, after) = faulted([(vec![0xF5, 0x8B, 0x16, 0xF5], Jump::If { cond: 4, to: 2 }), (vec![0x8B, 0xC8], Jump::Always(0))]);
+    assert_ne!(after.flags, before.flags);
+}
+
+/// head: add eax,ecx; jmp b
+/// b: lahf; [mov edx,[esi]]; mov eax,0; sub ecx,1; jnz head; hlt
+fn intermediate_flags_loop(effect: bool) -> (Ram, sake_cpu::Cpu) {
+    let mut second = vec![0x9F];
+    if effect {
+        second.extend([0x8B, 0x16]);
+    }
+    second.extend([0xB8, 0, 0, 0, 0, 0x83, 0xE9, 1]);
+    let code = assemble(&[
+        (vec![0x01, 0xC8], Jump::Always(1)),
+        (second, Jump::If { cond: 5, to: 0 }),
+    ]);
+    let (ram, mut cpu) = program(&code);
+    cpu.set_reg(Reg::Eax, 0x7FFF_FFFE);
+    cpu.set_reg(Reg::Ecx, 4);
+    (ram, cpu)
+}
+
+/// 純粋なブロックの途中だけで読むフラグは、その結果を上書きすれば終端で要らない。
+/// 足りない実行量でブロックへ入れない場合も、直前のブロックが作った遅延フラグを正しく返す。
+#[test]
+fn overwritten_intermediate_flags_in_a_pure_region_are_unneeded() {
+    let (ram, cpu) = intermediate_flags_loop(false);
+    for budget in 1..=32 {
+        let mut translator = direct();
+        let _ = same_for(&mut translator, &ram, cpu, None, budget);
+        if budget == 32 {
+            assert!(!translator.block(CODE).unwrap().joined.is_empty());
+            assert!(translator.stats().optimized_steps > 0);
+        }
+    }
+}
+
+/// すぐ後の作用が失敗するなら、終端では上書きされる LAHF の結果も必要になる。
+/// 領域を抜ける時点における EAX と EFLAGS を参照実行器と照合する。
+#[test]
+fn intermediate_flags_before_an_effect_are_still_needed() {
+    let (ram, mut cpu) = intermediate_flags_loop(true);
+    for (address, faults) in [(DATA, false), (0xF000_0000, true)] {
+        cpu.set_reg(Reg::Esi, address);
+        let mut translator = direct();
+        let (ran, _) = same_for(&mut translator, &ram, cpu, None, 100);
+        assert_eq!(matches!(ran.exit, Exit::Fault(_)), faults);
+        assert!(!translator.block(CODE).unwrap().joined.is_empty());
+    }
+}
+
 /// 記録を取る間は、走った命令をブロックごとに数えるので、まとめない。
 #[test]
 fn coverage_keeps_blocks_apart() {
@@ -265,6 +353,30 @@ fn coverage_keeps_blocks_apart() {
 
 proptest! {
     #![proptest_config(ProptestConfig { cases: 3000, ..ProptestConfig::default() })]
+
+    /// どのブロックも二つのレジスタを入れ替え、読み、また入れ替える領域で、どの読み出しが失敗しても参照実行器と等しい。
+    #[test]
+    fn registers_restored_by_their_block_are_right_at_every_fault(
+        parts in proptest::collection::vec((0u8..8, 0u8..8, 0u8..8, any::<u8>()), 2..6),
+        regs in proptest::array::uniform8((any::<bool>(), 0u32..0x400)),
+    ) {
+        let last = parts.len().wrapping_sub(1);
+        let code: Vec<_> = parts.iter().enumerate().map(|(index, &(a, b, base, cond))| {
+            let swap = [0x87, 0xC0 | (a << 3) | b];
+            // test [base + disp32], eax (base が ESP なら SIB を付ける)。
+            let mut bytes = swap.to_vec();
+            bytes.extend([0x85, 0x80 | base]);
+            bytes.extend((base == 4).then_some(0x24));
+            bytes.extend([0; 4]);
+            bytes.extend(swap);
+            (bytes, Jump::If { cond, to: if index == last { 0 } else { index.wrapping_add(2).min(last) } })
+        }).collect();
+        let (ram, mut cpu) = program(&assemble(&code));
+        for (reg, (mapped, at)) in Reg::ALL.into_iter().zip(regs) {
+            cpu.set_reg(reg, if mapped { DATA.wrapping_add(at) } else { 0xF000_0000 | at });
+        }
+        same_for(&mut direct(), &ram, cpu, None, 60);
+    }
 
     /// 選んだ先頭は、書ける形に収まる: 昇順で重ならず、入口が最初、二つの頁の中、境界の外で、どれも入口から前への分岐で
     /// たどれ、領域の中の後ろへの分岐は入口へのものだけ。二度選んでも同じ。

@@ -453,13 +453,7 @@ pub(in crate::win) fn release(ctx: &mut Ctx<'_, '_, Kernel32>, record: u32) -> R
     Ok(Reply::Return(0))
 }
 
-/// # 契約
-/// - 拒む: なし
-/// - 後: 切り替えの頼み ([`Windows::switch_fiber`] が扱う)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地は切り替える所で確かめる
+/// 切り替えの頼み ([`Windows::switch_fiber`] が扱う)。
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 const fn switch_to_fiber(_: &mut Ctx<'_, '_, Kernel32>, (record,): (u32,)) -> Result<Reply, End> {
     Ok(Reply::Fiber(record))
@@ -487,9 +481,6 @@ const fn left_floats(kept: Option<Floats>, now: Floats) -> Option<Floats> {
 }
 
 /// 今の制御の値。
-///
-/// # 契約
-/// - 後: x87 の制御の語と MXCSR
 const fn floats_of(cpu: &Cpu) -> Floats {
     Floats { x87: cpu.fpu.control(), sse: cpu.sse.mxcsr_bits() }
 }

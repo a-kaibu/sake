@@ -42,11 +42,11 @@ crates/sake-wasm/src/tier.rs	2
 crates/sake-wasm/src/tier/effect.rs	3
 crates/sake-wasm/src/tier/xmm.rs	7
 crates/sake-wasmi/src/machine.rs	1
-crates/sake/src/copies.rs	4
-crates/sake/src/guest.rs	2
-crates/sake/src/mem.rs	1
-crates/sake/src/mem/wide.rs	1
-crates/sake/src/mem/table.rs	1
+crates/sake-mem/src/copies.rs	4
+crates/sake-mem/src/guest.rs	2
+crates/sake-mem/src/mem.rs	1
+crates/sake-mem/src/mem/wide.rs	1
+crates/sake-mem/src/mem/table.rs	1
 crates/sake/src/pe.rs	1
 crates/sake/src/pe/seh.rs	2
 crates/sake/src/run/io.rs	1
@@ -64,7 +64,6 @@ crates/sake/src/win/ddraw/d3d/strided.rs	2
 crates/sake/src/win/ddraw/d3d/vb.rs	2
 crates/sake/src/win/ddraw/d3d/xyz.rs	5
 crates/sake/src/win/ddraw/raster.rs	7
-crates/sake/src/win/ddraw/surface.rs	1
 crates/sake/src/win/dsound/buffer.rs	1
 crates/sake/src/win/dsound/gain.rs	2
 crates/sake/src/win/dsound/mod.rs	2
@@ -83,7 +82,7 @@ crates/sake/src/win/gdi32/regions/scanline.rs	1
 crates/sake/src/win/gdi32/text/draw.rs	2
 crates/sake/src/win/gdi32/text/font.rs	1
 crates/sake/src/win/gdi32/text/metrics.rs	1
-crates/sake/src/win/gdi32/text/mod.rs	9
+crates/sake/src/win/gdi32/text/mod.rs	8
 crates/sake/src/win/gdi32/text/wire.rs	6
 crates/sake/src/win/gdi32/wide.rs	4
 crates/sake/src/win/geom.rs	1

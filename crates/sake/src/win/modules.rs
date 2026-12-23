@@ -60,7 +60,7 @@ pub(super) struct Module {
     pub(super) thread_calls: bool,
     /// 置いた順の番号 (1 から。0 はまだつけていない。スレッドの初めの知らせは、初期化の順でなくこの順)。
     placed: u32,
-    /// 起動のときに読み込んだか、C のランタイムで、プロセスの終わりまで放さない。
+    /// 起動のときに読み込んだか、C のランタイム ([`table_runtime`] を除く) か、COM が使っていて、プロセスの終わりまで放さない。
     pub(super) pinned: bool,
     /// 実行中に読み込んだ数から `FreeLibrary` で放した数を引いた数。
     pub(super) loads: u32,
@@ -81,9 +81,6 @@ pub(super) struct Plug {
 
 impl Module {
     /// export の表。
-    ///
-    /// # 契約
-    /// - 後: この DLL の export の表
     pub(super) const fn exports(&self) -> &Exports {
         &self.exports
     }
@@ -126,29 +123,35 @@ impl Contents {
 
 /// sake の C のランタイムを置いたことにする所 (Windows の 32 ビットのシステムの DLL と同じ)。
 const SYSTEM_DIR: &str = "C:\\Windows\\System32\\";
+/// 名前で探して見つけた DLL のパスの、システムのディレクトリの綴り。
+const SEARCHED_DIR: &str = "C:\\Windows\\SYSTEM32\\";
+
+/// WebBrowser の部品 (CLSID Shell.Explorer) を持つ Windows の DLL の名前。
+const WEB_BROWSER_DLL: &str = "ieframe.dll";
 
 /// Windows が覚えている kernelbase.dll のパス (大文字の綴り、guest/loadexw.golden の start.kernelbase.dll)。
 pub(in crate::win) const KERNELBASE_PATH: &str = r"C:\Windows\System32\KERNELBASE.dll";
 
 /// sake の C のランタイムの DLL の中身。KnownDLLs と同じく、実行ファイルと同じ所の同じ名前の
 /// DLL より先に使う。
-///
-/// # 契約
-/// - 拒む: sake の C のランタイムに無い名前なら `None`
-/// - 後: その名前の C のランタイムの DLL の中身
-///
-/// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
 #[flux_rs::spec(fn(&str) -> Option<&[u8]>)]
 pub(super) fn runtime(name: &str) -> Option<&'static [u8]> {
     sake_crt::RUNTIMES.iter().find(|(runtime, _)| *runtime == name).map(|(_, bytes)| *bytes)
 }
 
-/// 読み込める DLL: 実行ファイルと同じ所の DLL と、sake の C のランタイム (同じ名前なら C のランタイム)。
+/// ゲストの DLL `name` が、互換層の表にもある名前の C のランタイム (quartz.dll) か。Windows ではプロセスが頼んだときだけ
+/// 読み込まれる DLL なので、一緒に読み込まれる DLL と最後のエラーは表の DLL と同じに決まり、全て放せば外れる。
 ///
 /// # 契約
-/// - 後: 実行ファイルと同じ所の DLL (探す名前で) と、sake の C のランタイム (同じ名前なら C のランタイムが勝つ)
+/// - 後: [`runtime`] にも [`api::Dll::named`] にもある名前なら真 @test(sake::guests loadpairs::the_default_host_matches_windows)
 ///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+/// 篩型で絞らない: 名前はどの文字列でも (探すだけ)
+#[flux_rs::spec(fn(&str) -> bool)]
+pub(super) fn table_runtime(name: &str) -> bool {
+    runtime(name).is_some() && api::Dll::named(name).is_some()
+}
+
+/// 読み込める DLL: 実行ファイルと同じ所の DLL と、sake の C のランタイム (同じ名前なら C のランタイム)。
 #[flux_rs::spec(fn(&[crate::run::Library]) -> Libraries)]
 pub(super) fn libraries(beside: &[crate::run::Library<'_>]) -> Libraries {
     let mut libraries: Libraries = beside
@@ -156,7 +159,12 @@ pub(super) fn libraries(beside: &[crate::run::Library<'_>]) -> Libraries {
         .map(|library| (file_name(library.name).into_owned(), Library { path: ["C:\\", library.name].concat(), bytes: Contents::Beside(std::rc::Rc::clone(&library.bytes)) }))
         .collect();
     for (name, bytes) in sake_crt::RUNTIMES {
-        let path = if name == "kernelbase.dll" { KERNELBASE_PATH.to_owned() } else { [SYSTEM_DIR, name].concat() };
+        let path = match name {
+            "kernelbase.dll" => KERNELBASE_PATH.to_owned(),
+            // KnownDLLs に無い DLL は、名前で探したディレクトリの綴りになる (guest/loadquartz.golden)。
+            _ if table_runtime(name) => [SEARCHED_DIR, name].concat(),
+            _ => [SYSTEM_DIR, name].concat(),
+        };
         libraries.insert(name.to_owned(), Library { path, bytes: Contents::Runtime(bytes) });
     }
     libraries
@@ -201,9 +209,6 @@ fn containing_image<T, I: IntoIterator<Item = (u32, u32, T)>>(at: u32, images: I
 impl Windows {
     /// `module` をゲストの DLL として読むか: sake の C のランタイム ([`sake_crt::RUNTIMES`]) か、
     /// 実行ファイルと同じ所の DLL (KnownDLLs と、同じ所に無い DLL は互換層の関数の表)。
-    ///
-    /// # 契約
-    /// - 後: KnownDLLs に挙げた名前で、C のランタイムでないか
     pub(super) fn known_dll(name: &str) -> bool {
         KNOWN_DLLS.contains(&name) && runtime(name).is_none()
     }
@@ -226,8 +231,7 @@ impl Windows {
         SYSTEM_DLLS.lines().chain(SYSTEM_MODULES.lines()).any(|line| line == name)
     }
 
-    /// # 契約
-    /// - 後: ゲストの DLL (C のランタイムか、KnownDLLs でない名前) で、中身があるか既に読み込んだか
+    /// ゲストの DLL (C のランタイムか、KnownDLLs でない名前) で、中身があるか既に読み込んだか。
     pub(super) fn beside_exe(&self, module: &str) -> bool {
         let name = file_name(module);
         let guest = runtime(&name).is_some() || !KNOWN_DLLS.contains(&name.as_ref());
@@ -252,13 +256,6 @@ impl Windows {
     }
 
     /// `module` (実行ファイルと同じ所の DLL) と、その依存を読み込む。`chain` は読み込みの途中の DLL。
-    ///
-    /// # 契約
-    /// - 拒む: 循環する import、中身が無い、他の DLL と一緒に読み込まれたもののハンドルを渡した C のランタイム、読めないイメージ、TLS のある DLL、依存を読めない、または置けなければ `End`
-    /// - 後: 読み込んでいなければ、依存を先に読み込んでから置き、モジュールの並びに足す
-    /// - 変える: chain, env, self
-    /// - 失敗: 変えうる chain, env, self — 依存を読み込んだ後で止まる
-    /// - 順序: 依存を読み込み終えてから自分を置く (初期化の順)
     pub(super) fn load_library(&mut self, env: &mut Env<'_>, module: &str, chain: &mut Vec<String>) -> Result<(), End> {
         let name = file_name(module);
         if self.core.modules.iter().any(|loaded| loaded.name == name) {
@@ -291,7 +288,14 @@ impl Windows {
         let handlers = core::mem::take(&mut image.handlers);
         let resources = crate::win::user32::resource::ModuleResources::hold_resources(core::mem::take(&mut image.resources));
         let (entry, size) = (image.entry, image.size());
+        let before = table_runtime(&name).then(|| self.kernel32.imported_tables());
         let placed = self.place_image(env, image, Self::bind)?;
+        if let Some(before) = before {
+            // sake の DLL が何を import するかは Windows の DLL と違う。Windows で一緒に読み込まれる DLL は、名前から決まる ([`super::companions::closure`])。
+            let own = self.kernel32.release_imports(&before);
+            self.kernel32.drop_tables(&own);
+            self.imported_table(&name);
+        }
         let base = placed.base;
         let entry = entry.map(|rva| base.wrapping_add(rva).get());
         self.core.modules.push(Module { name, path, base: base.get(), size, entry, exports, resources, handlers, thread_calls: true, placed: 0, pinned: true, loads: 0, needs: needed, tables: Vec::new() });
@@ -320,11 +324,6 @@ impl Windows {
     }
 
     /// 最後につけた、置いた順の番号。
-    ///
-    /// # 契約
-    /// - 後: 並びの DLL の番号の最大 (無ければ 0)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&Self) -> u32)]
     fn last_placed(&self) -> u32 {
         self.core.modules.iter().map(|loaded| loaded.placed).max().unwrap_or(0)
@@ -352,14 +351,6 @@ impl Windows {
     }
 
     /// 並びの `at` 番目の DLL に番号が無ければ、最後の番号の次をつける。
-    ///
-    /// # 契約
-    /// - 拒む: 番号があふれれば内部の不変条件の違反
-    /// - 後: `at` の DLL に番号がある (`None` か並びの外なら何もしない)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 並びの外の番号は何もしない
     #[flux_rs::spec(fn(&mut Self, Option<usize>) -> Result<(), End>)]
     fn number_next(&mut self, at: Option<usize>) -> Result<(), End> {
         let next = self.last_placed().checked_add(1).ok_or(state("DLL を置いた順の番号があふれた"))?;
@@ -369,11 +360,35 @@ impl Windows {
         Ok(())
     }
 
+    /// WebBrowser の部品 (guest/crt/sakeweb.c) を作る関数の番地。読み込んでいなければ、Windows の部品の DLL の名前とパスで読み込む。
+    ///
+    /// # 契約
+    /// - 拒む: DLL を置けなければ `End`
+    /// - 後: 部品の DLL を読み込んだ状態にして、その CreateWebBrowser の番地 @test(sake::guests webhost::the_default_host_matches_windows)
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — 置く途中で止まる
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (置いた先の表の値)
+    #[flux_rs::spec(fn(&mut Self, &mut Env) -> Result<u32, End>)]
+    pub(super) fn web_browser_maker(&mut self, env: &mut Env<'_>) -> Result<u32, End> {
+        if !self.core.modules.iter().any(|loaded| loaded.name == WEB_BROWSER_DLL) {
+            let library = Library { path: format!("{SYSTEM_DIR}{WEB_BROWSER_DLL}"), bytes: Contents::Runtime(sake_crt::WEB_BROWSER) };
+            let beside = self.core.libraries.insert(WEB_BROWSER_DLL.to_owned(), library);
+            let loaded = self.load_library(env, WEB_BROWSER_DLL, &mut Vec::new());
+            self.core.libraries.remove(WEB_BROWSER_DLL);
+            if let Some(beside) = beside {
+                self.core.libraries.insert(WEB_BROWSER_DLL.to_owned(), beside);
+            }
+            loaded?;
+        }
+        self.export(WEB_BROWSER_DLL, &Symbol::Name("CreateWebBrowser".to_owned()))
+    }
+
     /// 実行中に読んだゲストの DLL `found` と、`root` が import する読み込んでいないゲストの DLL を、依存の先から置く。`altered` なら実行ファイルと同じ所の DLL は使わない。
     ///
     /// # 契約
     /// - 拒む: [`Windows::load_library`] の拒むもの
-    /// - 後: 新しく置いた DLL の名前を初期化の順に返す。C のランタイムの他は放せる DLL で、`root` の読み込んだ数は 1。新しく読み込んだ表の DLL は数で持つ @test(sake::guests loadplug::the_default_host_matches_windows)
+    /// - 後: 新しく置いた DLL の名前を初期化の順に返す。C のランタイム ([`table_runtime`] を除く) の他は放せる DLL で、`root` の読み込んだ数は 1。新しく読み込んだ表の DLL は数で持つ @test(sake::guests loadplug::the_default_host_matches_windows)
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 置く途中で止まる
     pub(super) fn place_plugs(&mut self, env: &mut Env<'_>, root: &str, found: BTreeMap<String, Plug>, altered: bool) -> Result<Vec<String>, End> {
@@ -398,7 +413,7 @@ impl Windows {
         let tables = self.kernel32.release_imports(&before);
         let mut placed = Vec::new();
         for module in self.core.modules.iter_mut().skip(first) {
-            module.pinned = runtime(&module.name).is_some();
+            module.pinned = runtime(&module.name).is_some() && !table_runtime(&module.name);
             if module.name == root {
                 module.loads = 1;
                 module.tables.clone_from(&tables);
@@ -406,6 +421,36 @@ impl Windows {
             placed.push(module.name.clone());
         }
         Ok(placed)
+    }
+
+    /// sake の C のランタイムの DLL `module` の export `symbol` の番地。読み込んでいなければ先に置く。
+    ///
+    /// # 契約
+    /// - 拒む: 置けないか、export が無ければ `End`
+    /// - 後: `module` は読み込んであり、プロセスの終わりまで放さない。初期化の関数を持たない DLL だけに使う @test(sake::guests comgraph::the_default_host_matches_windows)
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — 置いた後で止まる
+    ///
+    /// 篩型で絞らない: 名前はどの文字列でも (探すだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, &str, &str) -> Result<u32, End>)]
+    pub(super) fn runtime_export(&mut self, env: &mut Env<'_>, module: &str, symbol: &str) -> Result<u32, End> {
+        let fresh = !self.core.modules.iter().any(|loaded| loaded.name == module);
+        if fresh {
+            let placed = self.place_plugs(env, module, BTreeMap::new(), false)?;
+            if self.core.modules.iter().any(|loaded| placed.contains(&loaded.name) && loaded.entry.is_some()) {
+                return Err(state("読み込みの知らせの要るランタイム"));
+            }
+        }
+        // COM が持つので、ゲストが FreeLibrary で放しても外れない。何が読み込まれているかは COM の動作の印 ([`super::companions::Deed`]) が表す。
+        let held = self.core.modules.iter_mut().find(|loaded| loaded.name == module).ok_or(state("置いたランタイムが無い"))?;
+        held.pinned = true;
+        let tables = if fresh { core::mem::take(&mut held.tables) } else { Vec::new() };
+        if fresh {
+            // COM はクラスの登録にあるパスで読み込む。
+            held.path = [SYSTEM_DIR, module].concat();
+        }
+        self.kernel32.drop_tables(&tables);
+        self.export(module, &Symbol::Name(symbol.to_owned()))
     }
 
     /// 実行中に置いたゲストの DLL `name` を外す。
@@ -437,14 +482,6 @@ impl Windows {
     }
 
     /// 読み込んだ DLL `module` の export `symbol` のアドレス。転送なら転送先を引く。
-    ///
-    /// # 契約
-    /// - 拒む: 読み込んでいない DLL、無い export、または転送先を引けなければ `End`
-    /// - 後: export のアドレス。転送なら転送先のアドレス
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 転送先の入口を作った後で止まりうる
-    ///
-    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (結ぶだけ)
     #[flux_rs::spec(fn(&mut Self, &str, &Symbol) -> Result<u32, End>)]
     pub(super) fn export(&mut self, module: &str, symbol: &Symbol) -> Result<u32, End> {
         let missing = || {
@@ -504,14 +541,6 @@ impl Windows {
     }
 
     /// 転送 (`MODULE.Name` か `MODULE.#序数`) の先のアドレス。
-    ///
-    /// # 契約
-    /// - 拒む: 転送の形でない、読み込んでいないゲストの DLL への転送、無い export、または入口を作れなければ `End`
-    /// - 後: ゲストの DLL への転送ならその export のアドレス、そうでなければ互換層の関数の入口
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 入口を作った後で止まりうる
-    ///
-    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (辿るだけ)
     #[flux_rs::spec(fn(&mut Self, &str) -> Result<u32, End>)]
     fn forward(&mut self, target: &str) -> Result<u32, End> {
         let (module, rest) = target.rsplit_once('.').ok_or(state("転送の形"))?;
@@ -535,14 +564,6 @@ impl Windows {
     /// `reason` で知らせる関数と引数 (関数、イメージの基底、三つ目の引数)。DLL の初期化の関数を
     /// 初期化の順に (スレッドの初めは置いた順に、終わるときは初期化の逆の順に) 並べ、実行ファイルの TLS の関数はどちらでも DLL の後に
     /// 並べる (Windows 実機の順)。
-    ///
-    /// # 契約
-    /// - 拒む: TLS の関数の表を読めなければ `End`
-    /// - 後: DLL の初期化の関数を初期化の順 (スレッドの初めは置いた順、終わるときは初期化の逆の順) に、その後に実行ファイルの TLS の関数を並べ、イメージの基底と三つ目の引数 (プロセスの初めと終わりは 1) を添える。スレッドの初めと終わりは `DisableThreadLibraryCalls` した DLL を除く
-    /// - 変える: env
-    /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&Self, &mut Env, TlsReason) -> Result<Vec<(u32, u32, u32)>, End>)]
     pub(super) fn notices(&self, env: &mut Env<'_>, reason: TlsReason) -> Result<Vec<(u32, u32, u32)>, End> {
         // 静的に読み込んだ DLL の初めと、プロセスの終わりでは、三つ目の引数は NULL でない。
@@ -573,12 +594,6 @@ impl Windows {
     }
 
     /// 知らせる関数の `index` 番目が DLL の初期化の関数なら、その DLL の名前。
-    ///
-    /// # 契約
-    /// - 拒む: どの DLL の初期化の関数でもなければ `None`
-    /// - 後: 初期化の関数が `entry` の DLL の名前
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&Self, u32) -> Option<&str>)]
     pub(super) fn notice_module(&self, entry: u32) -> Option<&str> {
         self.core.modules.iter().find(|loaded| loaded.entry == Some(entry)).map(|loaded| loaded.name.as_str())

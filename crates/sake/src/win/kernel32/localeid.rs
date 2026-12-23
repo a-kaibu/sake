@@ -24,6 +24,7 @@ use super::Kernel32;
 use super::folders::Chars;
 use super::localename::{default_locale_name, is_listed};
 use super::lookup::read_units;
+use super::names::NamePage;
 use super::nls::default_locale;
 use super::path::terminated;
 
@@ -263,7 +264,7 @@ fn locale_name_to_lcid(ctx: &mut Ctx<'_, '_, Kernel32>, (name, flags): (u32, u32
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
     let code_page = ctx.core().code_page;
-    let name = match read_units(ctx, "LocaleNameToLCID", Chars::Wide, code_page, name)? {
+    let name = match read_units(ctx, "LocaleNameToLCID", Chars::Wide, NamePage::ansi(code_page), name)? {
         Ok(name) => name,
         Err(reply) => return Ok(reply),
     };

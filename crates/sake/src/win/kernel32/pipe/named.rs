@@ -8,7 +8,6 @@ use super::{EndKey, Family, LinkKey, Pipes, Rights};
 use crate::end::End;
 use crate::guest::{Va, host_len};
 use crate::host::FoldedPath;
-use crate::run::CodePage;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
 use crate::win::cases::Kernel32Case;
@@ -16,6 +15,7 @@ use crate::win::ctx::Ctx;
 use crate::win::error::{INVALID_HANDLE_VALUE, WinError};
 use crate::win::handles::Object;
 use crate::win::kernel32::Kernel32;
+use crate::win::kernel32::names::{NamePage, name_page};
 use crate::win::kernel32::path::{MAX_PATH_CHARS, PathError, decode};
 use crate::win::{Reply, state};
 
@@ -195,7 +195,7 @@ fn create_named_pipe_a(ctx: &mut Ctx<'_, '_, Kernel32>, [name, open, mode, most,
     if bytes.is_empty() || bytes.len() > MAX_PATH_CHARS {
         return ctx.fail(WinError::PATH_NOT_FOUND, INVALID_HANDLE_VALUE);
     }
-    let name = match placed(&bytes, ctx.core().code_page).map_err(|case| unsupported(API, case))? {
+    let name = match placed(&bytes, name_page(ctx)).map_err(|case| unsupported(API, case))? {
         Place::Pipe(name) => name,
         Place::Host(_) | Place::Root | Place::Elsewhere => return ctx.fail(WinError::INVALID_NAME, INVALID_HANDLE_VALUE),
         Place::Device(true) => return ctx.fail(WinError::PATH_NOT_FOUND, INVALID_HANDLE_VALUE),
@@ -224,16 +224,16 @@ fn create_named_pipe_a(ctx: &mut Ctx<'_, '_, Kernel32>, [name, open, mode, most,
     given(ctx, end, inherit, error)
 }
 
-/// ANSI の名前 `bytes` の指す所。
+/// 受け取る名前のコードページ `page` の名前 `bytes` の指す所。
 ///
 /// # 契約
 /// - 拒む: 文字にできない名前と [`place`] の拒む名前
 /// - 後: [`place`] の答え @test(sake::guests npname::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はどのバイト列でも (読み取るだけ)
-#[flux_rs::spec(fn(&[u8], CodePage) -> Result<Place, Kernel32Case>)]
-fn placed(bytes: &[u8], code_page: CodePage) -> Result<Place, Kernel32Case> {
-    match decode(bytes, code_page).and_then(|units| place(&units)) {
+#[flux_rs::spec(fn(&[u8], NamePage) -> Result<Place, Kernel32Case>)]
+fn placed(bytes: &[u8], page: NamePage) -> Result<Place, Kernel32Case> {
+    match decode(bytes, page).and_then(|units| place(&units)) {
         Ok(place) => Ok(place),
         Err(PathError::Unsupported(case)) => Err(case),
         Err(PathError::Guest(_)) => Ok(Place::Elsewhere),
@@ -278,7 +278,7 @@ pub(in crate::win::kernel32) fn open(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'sta
         Ok(bytes) => bytes,
         Err(reply) => return Ok(Some(reply)),
     };
-    let name = match placed(&bytes, ctx.core().code_page) {
+    let name = match placed(&bytes, name_page(ctx)) {
         Ok(Place::Pipe(name) | Place::Host(name)) => name,
         Ok(Place::Root | Place::Device(_) | Place::Elsewhere) | Err(_) => return Ok(None),
     };

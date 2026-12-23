@@ -9,9 +9,9 @@
 use crate::{Repo, Report, syntax};
 
 /// 識別を作ってよいファイル。
-const MINTS: [&str; 3] = ["crates/sake/src/host/mod.rs", "crates/sake/src/trace/replayer.rs", "crates/sake/src/trace/scripted.rs"];
+const MINTS: [&str; 3] = ["crates/sake-core/src/host.rs", "crates/sake/src/trace/replayer.rs", "crates/sake/src/trace/scripted.rs"];
 /// 製品のコード。
-const PRODUCT: [&str; 2] = ["crates/sake/src/", "crates/sake-node/src/"];
+const PRODUCT: [&str; 3] = ["crates/sake/src/", "crates/sake-core/src/", "crates/sake-node/src/"];
 /// 実行統括。
 const RUN_RS: &str = "crates/sake/src/run.rs";
 /// プロセスの終了。

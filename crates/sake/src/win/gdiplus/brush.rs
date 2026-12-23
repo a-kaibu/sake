@@ -153,10 +153,6 @@ impl Brush {
 }
 
 /// `value` が無ければ、他の種類の筆を渡した使い方として止める。
-///
-/// # 契約
-/// - 拒む: `None` なら `AnotherBrush` の `End`
-/// - 後: 中の値
 fn of_kind<T>(api: &'static str, value: Option<T>) -> Result<T, End> {
     value.ok_or(unsupported(api, GdiplusCase::AnotherBrush))
 }

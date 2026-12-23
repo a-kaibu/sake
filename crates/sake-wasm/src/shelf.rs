@@ -137,10 +137,6 @@ impl<E: Loader<A, Module = M>, M, A: Linked, P: PageOf<A>, T: Placed<A>> Shelf<E
     }
 
     /// つなぎを全て外す (module を返す前、置き場が変わる前)。
-    ///
-    /// # 契約
-    /// - 後: つなぎを全て外す (つないでいれば実行器の表も空にする)
-    /// - 変える: self.chain, self.engine
     pub(crate) fn unlink(&mut self) {
         if !self.chain.is_empty() {
             self.engine.unlink();
@@ -251,11 +247,6 @@ impl<E: Loader<A, Module = M>, M, A: Linked, P: PageOf<A>, T: Placed<A>> Shelf<E
     }
 
     /// 読み込んだ module を置く。三頁以上を占めるブロックは置かず、module を返して `false`。
-    ///
-    /// # 契約
-    /// - 前: `module` は `content` を読み込んだもの @caller
-    /// - 後: 占める頁をコードの頁にでき、二頁以下なら、ブロックを置いて `true` (同じ先頭の古いブロックは捨てる)。そうでなければ module を返して `false`
-    /// - 変える: bus, self.blocks, self.chain, self.engine
     fn insert<B: Backing<A, P>>(&mut self, bus: &mut B, content: T, module: M, gate: Option<Gate<A>>) -> bool {
         let Some(running) = guarded(bus, content.span()) else {
             self.engine.release(module);

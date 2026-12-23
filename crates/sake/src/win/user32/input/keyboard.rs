@@ -168,13 +168,6 @@ fn queueless() -> [u8; 256] {
 }
 
 /// 配列のハンドルを確かめる。
-///
-/// # 契約
-/// - 拒む: 0 と米国の配列でない HKL は `Unsupported`
-/// - 後: 米国の配列である
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&str, u32) -> Result<(), End>)]
 pub(super) fn us_layout(api: &'static str, hkl: u32) -> Result<(), End> {
     if hkl != 0 && hkl != HKL_US {
@@ -271,14 +264,6 @@ pub(in crate::win::user32) fn typed(vk: u32, scan: u32, keys: &Keys) -> Option<u
 }
 
 /// 渡されたキーの状態で仮想キーを文字にする。
-///
-/// # 契約
-/// - 拒む: 読めない状態は `Unsupported`
-/// - 後: [`typed`] の答え
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 状態を読む途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, u32, u32) -> Result<Option<u8>, End>)]
 fn translate(ctx: &mut Ctx<'_, '_, User>, api: &'static str, vk: u32, scan: u32, state: u32) -> Result<Option<u8>, End> {
     let mut bytes = [0u8; 256];
@@ -287,14 +272,6 @@ fn translate(ctx: &mut Ctx<'_, '_, User>, api: &'static str, vk: u32, scan: u32,
 }
 
 /// 書く (書けなければ止める)。
-///
-/// # 契約
-/// - 拒む: 書けない場所は `Unsupported`
-/// - 後: `out` に `bytes` を書く
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, &[u8]) -> Result<(), End>)]
 pub(super) fn put(ctx: &mut Ctx<'_, '_, User>, api: &'static str, out: u32, bytes: &[u8]) -> Result<(), End> {
     abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), bytes).or_fault()?.map_err(|_| unsupported(api, User32Case::UnwritablePlace))

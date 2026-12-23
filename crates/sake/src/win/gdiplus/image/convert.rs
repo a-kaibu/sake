@@ -50,11 +50,6 @@ const LEAST: [u16; 256] = [
 ];
 
 /// 語の一番下のバイト。
-///
-/// # 契約
-/// - 後: 下の 8 ビット
-///
-/// 篩型で絞らない: 上のビットを捨てるだけ
 #[flux_rs::spec(fn(u32) -> u8)]
 const fn low_byte(value: u32) -> u8 {
     let [low, ..] = value.to_le_bytes();
@@ -62,11 +57,6 @@ const fn low_byte(value: u32) -> u8 {
 }
 
 /// 画素の値の、`shift` ビット目からのバイト。
-///
-/// # 契約
-/// - 後: `shift` だけ右へ動かした値の下の 8 ビット
-///
-/// 篩型で絞らない: 上のビットを捨てるだけ
 #[flux_rs::spec(fn(u64, u32) -> u8)]
 const fn byte_at(value: u64, shift: u32) -> u8 {
     let [low, ..] = value.wrapping_shr(shift).to_le_bytes();
@@ -74,11 +64,6 @@ const fn byte_at(value: u64, shift: u32) -> u8 {
 }
 
 /// 画素の値を 16 ビットずつに分けた値 (青・緑・赤・不透明度)。
-///
-/// # 契約
-/// - 後: 下から 16 ビットずつ
-///
-/// 篩型で絞らない: ビットを分けるだけ
 #[flux_rs::spec(fn(u64) -> [u16; 4])]
 pub(in crate::win::gdiplus) const fn words(value: u64) -> [u16; 4] {
     let [a, b, c, d, e, f, g, h] = value.to_le_bytes();
@@ -86,11 +71,6 @@ pub(in crate::win::gdiplus) const fn words(value: u64) -> [u16; 4] {
 }
 
 /// [`words`] の逆。
-///
-/// # 契約
-/// - 後: 下から 16 ビットずつ並べた値
-///
-/// 篩型で絞らない: ビットを並べるだけ
 #[flux_rs::spec(fn([u16; 4]) -> u64)]
 pub(in crate::win::gdiplus) const fn joined([blue, green, red, alpha]: [u16; 4]) -> u64 {
     let ([a, b], [c, d], [e, f], [g, h]) = (blue.to_le_bytes(), green.to_le_bytes(), red.to_le_bytes(), alpha.to_le_bytes());

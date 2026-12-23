@@ -90,11 +90,6 @@ impl Matrix {
     pub(in crate::win::gdiplus) const IDENTITY: Matrix = Matrix::of([Real::ONE, Real::ZERO, Real::ZERO, Real::ONE, Real::ZERO, Real::ZERO]);
 
     /// 要素の並び (m11, m12, m21, m22, dx, dy) から。
-    ///
-    /// # 契約
-    /// - 後: `elements` の順の要素を持つ行列
-    ///
-    /// 篩型で絞らない: 要素は Real のどの値でも (並べるだけ)
     #[flux_rs::spec(fn([Real; 6]) -> Matrix)]
     pub(in crate::win::gdiplus) const fn of([m11, m12, m21, m22, dx, dy]: [Real; 6]) -> Matrix {
         Matrix { m11, m12, m21, m22, dx, dy }

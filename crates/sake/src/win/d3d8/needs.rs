@@ -2,9 +2,12 @@
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ (規則 ctx-needs)。
 
 use crate::end::End;
+use crate::win::api::unsupported;
+use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::state;
 use crate::win::user32::Hwnd;
+use crate::win::user32::cursor::{Cursor, Hcursor};
 
 use super::D3d8;
 
@@ -35,15 +38,6 @@ pub(super) fn shown(ctx: &Ctx<'_, '_, D3d8>, hwnd: u32) -> Option<bool> {
 }
 
 /// ウィンドウ `hwnd` のクライアント領域の画素を `pixels` にして、ホストへ見せる (user32 の描画)。
-///
-/// # 契約
-/// - 前: `pixels` はクライアント領域の大きさの、青・緑・赤・0 の並び @caller
-/// - 拒む: ウィンドウが無ければ `End`
-/// - 後: 面は `pixels` で、ホストへの出力に足した sake::guests ddclip::the_default_host_matches_windows
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 窓へ画素を写す途中で止まる
-///
-/// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, u32, Vec<u8>) -> Result<(), End>)]
 pub(super) fn show(ctx: &mut Ctx<'_, '_, D3d8>, hwnd: u32, pixels: Vec<u8>) -> Result<(), End> {
     let (win, env) = ctx.whole();
@@ -71,4 +65,77 @@ pub(super) fn use_single_precision(ctx: &mut Ctx<'_, '_, D3d8>) -> Result<(), En
     let control = cpu.fpu.control();
     cpu.fpu.set_control(control & !0x0300);
     Ok(())
+}
+
+/// カーソル `cursor` を user32 に置く。
+///
+/// # 契約
+/// - 拒む: ハンドルが尽きれば `api` の `End`
+/// - 後: 新しいカーソルのハンドル @test(sake::guests d3d8cursor::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ハンドルを取る途中で止まる
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, Cursor) -> Result<Hcursor, End>)]
+pub(super) fn insert_cursor(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, cursor: Cursor) -> Result<Hcursor, End> {
+    let (win, _) = ctx.whole();
+    win.user32.cursors.insert(cursor).ok_or(unsupported(api, User32Case::CursorHandlesExhausted))
+}
+
+/// カーソル `cursor` を DestroyCursor と同じに消す。
+///
+/// # 契約
+/// - 後: 今のカーソルなら、選ばれなくなったときに消える @test(sake::guests d3d8cursor::the_default_host_matches_windows)
+/// - 変える: ctx
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, Hcursor))]
+pub(super) fn destroy_cursor(ctx: &mut Ctx<'_, '_, D3d8>, cursor: Hcursor) {
+    let (win, _) = ctx.whole();
+    win.user32.cursors.destroy(cursor);
+}
+
+/// 呼び出したスレッドの今のカーソル。
+///
+/// # 契約
+/// - 拒む: 今のカーソルが NULL なら `None`
+/// - 後: GetCursor の答え @test(sake::guests d3d8cursor::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&Ctx<D3d8>) -> Option<Hcursor>)]
+pub(super) fn current_cursor(ctx: &Ctx<'_, '_, D3d8>) -> Option<Hcursor> {
+    ctx.view().user32.cursors.of(ctx.thread())
+}
+
+/// 呼び出したスレッドの今のカーソルを `cursor` (`None` なら NULL) にする。
+///
+/// # 契約
+/// - 後: SetCursor と同じ @test(sake::guests d3d8cursor::the_default_host_matches_windows)
+/// - 変える: ctx
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, Option<Hcursor>))]
+pub(super) fn select_cursor(ctx: &mut Ctx<'_, '_, D3d8>, cursor: Option<Hcursor>) {
+    let thread = ctx.thread();
+    let (win, _) = ctx.whole();
+    win.user32.cursors.select(thread, cursor);
+}
+
+/// ポインタを画面の `at` へ動かす。
+///
+/// # 契約
+/// - 拒む: SetCursorPos の拒む動きなら `End`
+/// - 後: SetCursorPos と同じ @test(sake::guests d3d8cursor::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — カーソルを動かす途中で止まる
+///
+/// 篩型で絞らない: 位置はどの値でも (画面の内へ収める)
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (i32, i32)) -> Result<(), End>)]
+pub(super) fn point_at(ctx: &mut Ctx<'_, '_, D3d8>, (x, y): (i32, i32)) -> Result<(), End> {
+    let (win, env) = ctx.whole();
+    crate::win::user32::input::place(&mut win.user32, env, x, y)
+}
+
+/// 大きさ `size` の画面の画素 (青・緑・赤・0 の並び、上の行から)。
+///
+/// # 契約
+/// - 後: 見えるウィンドウのクライアントを Z 順の奥から重ねた画素。他は黒 @test(sake::guests d3d8cursor::the_default_host_matches_windows)
+/// - 変える: ctx
+///
+/// 篩型で絞らない: 大きさはどの値でも (画素を並べるだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Vec<u8>)]
+pub(super) fn screen(ctx: &mut Ctx<'_, '_, D3d8>, size: (u32, u32)) -> Vec<u8> {
+    ctx.whole().0.user32.screen_pixels(size)
 }

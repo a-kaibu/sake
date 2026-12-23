@@ -184,17 +184,34 @@ pub(in crate::win::user32) const fn edge_kept(style: u32, ex_style: u32) -> u32 
     if style & frame::WS_CAPTION == frame::WS_CAPTION { ex_style } else { ex_style & !frame::WS_EX_WINDOWEDGE }
 }
 
-/// SetWindowLongA の GWL_EXSTYLE に渡した拡張様式 `value` で変わった後の拡張様式。WS_EX_TOPMOST は SetWindowPos でしか
-/// 変わらないので、今の拡張様式 `old` に足しても変わらない (Windows 実機 guest/fullwin.golden の exstyle)。
+/// 書き換えた後の拡張様式 ([`ex_style_rewrite`])。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win::user32) struct ExStyles {
+    /// WM_STYLECHANGED の STYLESTRUCT の後の様式。
+    pub(in crate::win::user32) told: u32,
+    /// ウィンドウの拡張様式。
+    pub(in crate::win::user32) stored: u32,
+}
+
+/// SetWindowLongA の GWL_EXSTYLE に渡した拡張様式 `value` で変わった後の、WM_STYLECHANGED が知らせる拡張様式と、ウィンドウの拡張様式。
+/// WS_EX_TOPMOST は SetWindowPos でしか変わらないので、今の拡張様式 `old` に足しても変わらない (Windows 実機 guest/fullwin.golden の
+/// exstyle)。WS_EX_WINDOWEDGE は外しても残り、知らせるのは外した値 (guest/oncecapstyle.golden の second の前の様式)。
 ///
 /// # 契約
-/// - 拒む: 今と同じ拡張様式 (guest/ownedform.golden の exstyle) か、最前面でないウィンドウの今の拡張様式に WS_EX_TOPMOST を足す形の他 (測っていない) は `RewriteExtendedStyle` @kani(user_ex_style_rewrite)
-/// - 後: 今の拡張様式
+/// - 拒む: 今と同じ拡張様式 (guest/ownedform.golden の exstyle) か、WS_EX_ACCEPTFILES を替えるか WS_EX_WINDOWEDGE を外す形か、最前面でないウィンドウの今の拡張様式に WS_EX_TOPMOST を足す形の他 (測っていない) は `RewriteExtendedStyle` @kani(user_ex_style_rewrite)
+/// - 後: 上の二つの拡張様式 @test(sake::guests oncecapstyle::the_default_host_matches_windows) @test(sake::guests fullwin::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32) -> Result<u32, User32Case>)]
-pub(in crate::win::user32) const fn ex_style_rewrite(old: u32, value: u32) -> Result<u32, User32Case> {
-    if value == old || (old & WS_EX_TOPMOST == 0 && value == old | WS_EX_TOPMOST) { Ok(old) } else { Err(User32Case::RewriteExtendedStyle) }
+#[flux_rs::spec(fn(u32, u32) -> Result<ExStyles, User32Case>)]
+pub(in crate::win::user32) const fn ex_style_rewrite(old: u32, value: u32) -> Result<ExStyles, User32Case> {
+    let edge = old & frame::WS_EX_WINDOWEDGE;
+    if old & WS_EX_TOPMOST == 0 && value == old | WS_EX_TOPMOST {
+        Ok(ExStyles { told: old, stored: old })
+    } else if (old ^ (value | edge)) & !caption::WS_EX_ACCEPTFILES == 0 {
+        Ok(ExStyles { told: value, stored: value | edge })
+    } else {
+        Err(User32Case::RewriteExtendedStyle)
+    }
 }
 
 /// SetWindowLongA の GWL_EXSTYLE: WM_STYLECHANGING (後の様式は渡した値) と WM_STYLECHANGED (後の様式は変わった後の値) を送る。
@@ -210,7 +227,7 @@ pub(in crate::win::user32) const fn ex_style_rewrite(old: u32, value: u32) -> Re
 pub(in crate::win::user32) fn set_ex_style(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, value: u32) -> Result<Reply, End> {
     let at = ctx.at();
     let old = ctx.dll().window(hwnd.0).map_or(0, |window| window.ex_style);
-    let new = ex_style_rewrite(old, value).map_err(|case| unsupported(api, case))?;
+    let ExStyles { told, stored } = ex_style_rewrite(old, value).map_err(|case| unsupported(api, case))?;
     let send = |message, after| Step::Send(Send { hwnd, message, wparam: Param::Value(caption::GWL_EXSTYLE), lparam: Param::Style([old, after]), check: Check::Nothing });
-    seq::run(ctx, at.thread, vec![send(WM_STYLECHANGING, value), Step::Effect(Effect::ExStyle { hwnd, value: new }), send(WM_STYLECHANGED, new)], Done::Value(old))
+    seq::run(ctx, at.thread, vec![send(WM_STYLECHANGING, value), Step::Effect(Effect::ExStyle { hwnd, value: stored }), send(WM_STYLECHANGED, told)], Done::Value(old))
 }

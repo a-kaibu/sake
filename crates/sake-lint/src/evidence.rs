@@ -29,6 +29,8 @@ pub(crate) const GOLDEN_RULE: Rule = Rule {
         |repo| repo.edit(WINDOWS_SH, |text| text.replace(" || python -B scripts/ci/timer_resolution.py --after", "")),
         |repo| repo.edit(WINDOWS_SH, |text| text.replace("then run_native_timed", "then run_native")),
         |repo| repo.edit(WINDOWS_SH, |text| text.replace("        settle_ime \"$name\"\n", "")),
+        |repo| repo.edit(WINDOWS_SH, |text| text.replace("        python -B scripts/ci/ime_status.py show\n", "        true\n")),
+        |repo| repo.edit("guest/keyboard.c", |text| text.replace("            keys[i] &= 0x80;\n", "")),
         |repo| repo.edit(WINDOWS_SH, |text| text.replace("name = \"spi400\"$/!s", "name = \"gui\"$/!s")),
         |repo| repo.edit("guest/heapcreate.golden", |text| format!("{text}{IME_SHOWN}\n")),
         |repo| repo.edit(GUESTS_SH, |text| text.replace("|waitcycle)", ")")),
@@ -67,9 +69,16 @@ pub(crate) const PROOFS_RULE: Rule = Rule {
         |repo| repo.edit(PROOFS_TSV, |text| text.lines().skip(1).flat_map(|line| [line, "
 "]).collect()),
         // マージで両方の宣言を残したもの (Kani のときだけコンパイルが通らない)。
-        |repo| repo.append("crates/sake/src/win/user32/place.rs", "#[cfg(kani)]\nmod proofs;"),
+        |repo| repo.append("crates/sake/src/win/user32/moving.rs", "#[cfg(kani)]\nmod proofs;"),
+        // マージで宣言を落としたもの (Kani が証明を一つも見ない)。
+        |repo| repo.edit("crates/sake/src/win/user32/place.rs", |text| text.replace("mod proofs;", "")),
     ],
 };
+
+/// 証明のモジュールの宣言か (見える範囲は `mod proofs;`・`pub(super) mod proofs;`・`pub(crate) mod proofs;` のどれでもよい)。
+fn declares_proofs(line: &str) -> bool {
+    line == "mod proofs;" || line.starts_with("pub(") && line.ends_with(") mod proofs;")
+}
 
 /// 全ての証明が表にあり、表の全ての行が証明を指す。
 pub(crate) fn proofs_listed(repo: &Repo, report: &mut Report) {
@@ -97,8 +106,16 @@ pub(crate) fn proofs_listed(repo: &Repo, report: &mut Report) {
     }
     // 証明のモジュールは cfg(kani) の中なので、二重の宣言はふつうのビルドでは見えない。
     for (path, text) in repo.under("crates/", ".rs") {
-        for (at, _) in text.lines().enumerate().filter(|(_, line)| *line == "mod proofs;").skip(1) {
+        for (at, _) in text.lines().enumerate().filter(|(_, line)| declares_proofs(line)).skip(1) {
             report.add(path, at.saturating_add(1), "`mod proofs;` が二つある (Kani のビルドが通らない)");
+        }
+    }
+    // どのファイルも宣言していない証明は、コンパイルもされず Kani が確かめない。
+    for (path, _) in repo.under("crates/", "/proofs.rs") {
+        let folder = path.trim_end_matches("/proofs.rs");
+        let parents = [format!("{folder}.rs"), format!("{folder}/mod.rs"), format!("{folder}/lib.rs"), format!("{folder}/main.rs")];
+        if !parents.iter().any(|parent| repo.text(parent).lines().any(declares_proofs)) {
+            report.add(path, 1, "`mod proofs;` で宣言するファイルが無い (Kani が確かめない)");
         }
     }
     // ゲストの C の証明 (CBMC、scripts/ci/kani.py が動かす): `/* cbmc::proof */` の次の行の `void 名前(void) {`。
@@ -227,6 +244,9 @@ pub(crate) fn golden_on_windows(repo: &Repo, report: &mut Report) {
     if !repo.text(GUESTS_SH).contains(&timed) {
         report.add(GUESTS_SH, 1, format!("timeBeginPeriod を呼ぶゲストの一覧が、実際に呼ぶものと違う: {timed}"));
     }
+    if !repo.text("guest/keyboard.c").contains(HELD_ONLY) {
+        report.add("guest/keyboard.c", 1, "Shift・Ctrl・Alt のトグルのビットを記録に入れている (前に動いたゲストの打鍵の数で変わる)");
+    }
     if IME_CALLS.iter().any(|call| !repo.text(WINDOWS_SH).contains(call)) {
         report.add(WINDOWS_SH, 1, "選んだゲストの前に IME の状態の窓を出す設定を切らない (届くはずのない WM_IME_NOTIFY が届き、前のゲストの全てを 45〜100 秒かけて動かし直す)");
     }
@@ -255,12 +275,15 @@ const TIMER_CALLS: [&str; 3] = [
     "if ! python -B scripts/ci/timer_resolution.py; then",
     "\"target/windows-$name.txt\" || python -B scripts/ci/timer_resolution.py --after; then",
 ];
-/// 一覧で spi400 より後のゲストの前に、IME の状態の窓を出す設定を切る所 (spi と spi400 の記録は、まだ出す設定の値)。
-const IME_CALLS: [&str; 3] = [
+/// 一覧で spi400 より後のゲストの前に、IME の状態の窓を出す設定を切る所と、spi と spi400 の前に出す設定にする所 (この二つの記録は出す設定の値)。
+const IME_CALLS: [&str; 4] = [
+    "    if [[ \"$1\" = spi || \"$1\" = spi400 ]]; then\n        python -B scripts/ci/ime_status.py show\n        ime=shown\n    fi\n",
     "after_spi=\" $(sed -n '1,/^name = \"spi400\"$/!s/^name = \"\\(.*\\)\"$/\\1/p' guest/guests.toml | tr '\\n' ' ')\"\n",
     "        python -B scripts/ci/ime_status.py\n        ime=hidden\n",
     "    for name in \"${listed[@]}\"; do\n        settle_ime \"$name\"\n",
 ];
+/// キーボードの状態のうち、修飾キーは押されているかだけを見る所。
+const HELD_ONLY: &str = "        if ((i >= 0x10 && i <= 0x12) || (i >= 0xA0 && i <= 0xA5)) {\n            keys[i] &= 0x80;\n        }\n";
 /// IME の状態の窓を出す設定で測った、一覧で最後のゲスト。
 const LAST_SHOWN: &str = "spi400";
 /// 記録の、IME の状態の窓を出す設定 (SPI_GETSHOWIMEUI) が 1 の行。

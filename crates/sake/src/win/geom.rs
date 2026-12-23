@@ -5,6 +5,7 @@
 
 /// 長方形 (left, top, right, bottom)。左と上の辺を含み、右と下の辺を含まない。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(kani, derive(kani::Arbitrary))]
 pub struct Rect<T> {
     /// 左。
     pub left: T,
@@ -157,6 +158,18 @@ impl Rect<i32> {
         let left = i32::try_from(left).ok()?;
         let top = i32::try_from(top).ok()?;
         Some(Rect { left, top, right: left.checked_add(i32::try_from(width).ok()?)?, bottom: top.checked_add(i32::try_from(height).ok()?)? })
+    }
+
+    /// 平行に動かす (32 ビットで回る)。
+    ///
+    /// # 契約
+    /// - 後: 四辺に (dx, dy) を足した矩形で、(-dx, -dy) だけ動かせば元に戻る @kani(user_wrapped_rect)
+    #[must_use]
+    ///
+    /// 篩型で絞らない: 座標はどの値でも (32 ビットで回して足すだけ)
+    #[flux_rs::spec(fn(Self, i32, i32) -> Rect<i32>)]
+    pub const fn wrapped(self, dx: i32, dy: i32) -> Rect<i32> {
+        Rect { left: self.left.wrapping_add(dx), top: self.top.wrapping_add(dy), right: self.right.wrapping_add(dx), bottom: self.bottom.wrapping_add(dy) }
     }
 
     /// 平行に動かす。

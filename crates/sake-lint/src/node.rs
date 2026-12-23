@@ -16,7 +16,7 @@ const ADAPTER_RS: &str = "crates/sake-wasm/src/adapter.rs";
 /// JavaScript のホスト。
 pub(crate) const SAKE_MJS: &str = "node/sake.mjs";
 /// 記憶域の失敗の番号 (`StorageError::code`)。
-const HOST_RS: &str = "crates/sake/src/host/mod.rs";
+const HOST_RS: &str = "crates/sake-core/src/host.rs";
 
 /// `StorageError::code` の腕 (`StorageError::名前 => 番号,`) の、JavaScript の定数の名前 (大文字の蛇の形) と番号。
 fn storage_codes(text: &str) -> Vec<(String, u64)> {
@@ -195,7 +195,7 @@ pub(crate) const BUDGET: &str = "docs/memory-budget.json";
 const PARTS: [(&str, &str); 6] =
     [("process", ""), ("v8_heap", "process"), ("runtime", ""), ("engine", "process"), ("guest", "runtime"), ("jit", "runtime")];
 
-/// CI が性能のゲートを走らせ、記憶の予算が全ての内訳に上限を持ち、基準が測った値を持つ。
+/// CI が性能のゲートを走らせ、記憶の予算が全ての内訳に上限を持ち、数を変更前と比べる。
 pub fn bench_gate(repo: &Repo, report: &mut Report) {
     let ci = repo.text(crate::rules::CI).replace("\r\n", "\n");
     if !ci.contains("        run: scripts/ci/bench.sh\n") {
@@ -233,10 +233,6 @@ pub fn bench_gate(repo: &Repo, report: &mut Report) {
     if !repo.text(BENCH).contains("\"ab\": {") || !mjs.contains("bench.ab.max_ratio") || !repo.text(BENCH_SH).contains("--against") {
         report.add(BENCH_SH, 1, "性能のゲートが変更前と交互に測った時間の比 (--against と bench.ab) を確かめていない");
     }
-    // 契約を確かめてから基準を書き直す (F02: 予算を破った値で基準を書いていた)。
-    if !mjs.contains("if (update) {\n  if (contracts.length > 0) {") {
-        report.add(BENCH_MJS, 1, "--update が契約 (記憶の予算・時間の比) を確かめる前に基準を書き直す");
-    }
     if !repo.text(BENCH).contains("\"speedups\": [") || !repo.text(crate::node::BENCH_MJS).contains("bench.speedups") {
         report.add(BENCH, 1, "性能のゲートに、同じ機械で測った実行時間の比 (speedups) が無い");
     }
@@ -244,8 +240,9 @@ pub fn bench_gate(repo: &Repo, report: &mut Report) {
         report.add(BUDGET, 1, "記憶の予算に全体の上限 (total_max_bytes) が無い");
     }
     let bench = repo.text(BENCH);
-    if bench.contains("\"baseline\": {}") || !bench.contains("\"helper_calls\": ") {
-        report.add(BENCH, 1, "性能のゲートの基準に測った値が無い (node node/bench.mjs --update)");
+    // 数をリポジトリに置くと、ゲートを走らせない変更が数を変えたとき、関係の無い次の変更が落ちる (PR 425 の後の PR 423)。
+    if COUNTED.iter().any(|name| bench.contains(name)) || !mjs.contains(MEASURED_BEFORE) {
+        report.add(BENCH, 1, "性能のゲートの数の基準をリポジトリに置いている。数は、同じ実行の中で動かした変更前と比べる (node/bench.mjs の --against)");
     }
     // 時間を記録した機械の時間と比べると、CI のランナーごとの揺れ (1.5 倍以上) で落ちる。時間は同じ実行の中の比だけ。
     for (path, text) in [(BENCH, bench), (crate::node::BENCH_MJS, repo.text(crate::node::BENCH_MJS))] {
@@ -287,7 +284,7 @@ fn bench_time(repo: &Repo, sh: &str, report: &mut Report) {
     }
     for (at, line) in sh.lines().enumerate() {
         let checks_gate = ["SAKE_BENCH=", "SAKE_BUDGET=", "SAKE_BENCH_SLOWDOWN="].iter().any(|word| line.contains(word));
-        if checks_gate && line.contains("node node/bench.mjs") && !line.contains("--update") && !line.contains(MEASURED) {
+        if checks_gate && line.contains("node node/bench.mjs") && !line.contains(MEASURED) {
             report.add(BENCH_SH, at.saturating_add(1), "ゲートの効き目の確認がシナリオを動かし直している。上で測った値を --measured \"$result\" で渡す");
         }
         if line.contains("SAKE_BENCH_SLOWDOWN=") && !line.contains("--ab-only ") {
@@ -336,6 +333,11 @@ pub(crate) fn counts_not_from_before(repo: &mut Repo) {
     repo.edit(BENCH_SH, |text| text.replace(AGAINST_BEFORE, "gate=(--table docs/perf-counts)"));
 }
 
+/// リポジトリに置かない数の名前。
+const COUNTED: [&str; 3] = ["\"baseline\"", "\"helper_calls\"", "\"wasm_bytes\""];
+/// 変更前を動かして数を取る行の初め。
+const MEASURED_BEFORE: &str = "before[name] = counted([await once(Before, ";
+
 /// CI の性能のゲートのスクリプト。
 const BENCH_SH: &str = "scripts/ci/bench.sh";
 
@@ -373,11 +375,6 @@ pub(crate) fn last_run_memory(repo: &mut Repo) {
 /// 自己試験: 変更前と交互に測らなくなる。
 pub(crate) fn no_ab(repo: &mut Repo) {
     repo.edit(BENCH_SH, |text| text.replace("--against", "--update"));
-}
-
-/// 自己試験: 契約を確かめずに基準を書き直す。
-pub(crate) fn update_before_contracts(repo: &mut Repo) {
-    repo.edit(BENCH_MJS, |text| text.replace("if (update) {\n  if (contracts.length > 0) {", "if (update) {\n  if (false) {"));
 }
 
 /// 自己試験: JavaScript が関数を一つ与えなくなる。
@@ -423,7 +420,7 @@ pub(crate) fn state_size(repo: &mut Repo) {
 /// 規則。
 pub(crate) const BENCH_RULE: Rule = Rule {
     id: "bench-gate", kind: crate::Kind::Structure,
-    about: "CI が性能のゲート (Node のゲートと sake-bench の数のゲート・性能契約) を走らせ、記憶の予算が測る内訳 (プロセスの RSS・V8 のヒープ・線形メモリ・実行器・guest・JIT) の全てに上限を持ち (中にある内訳は合計で二度数えない)、記憶は繰り返した回の最大と比べ、時間は変更前と同じ機械で交互に測った比で確かめ、数の表はリポジトリに置かず変更前の作業木で測った数と照らし、--update は契約を確かめてから基準を書き直す。ジョブの時間のため、Cachegrind は CPU の数だけ同時に動かし、変更前の成果物は main のコミットごとに先に作ったキャッシュから使い、ゲートの効き目の確認はシナリオを動かし直さない",
+    about: "CI が性能のゲート (Node のゲートと sake-bench の数のゲート・性能契約) を走らせ、記憶の予算が測る内訳 (プロセスの RSS・V8 のヒープ・線形メモリ・実行器・guest・JIT) の全てに上限を持ち (中にある内訳は合計で二度数えない)、記憶は繰り返した回の最大と比べ、時間は変更前と同じ機械で交互に測った比で確かめ、数はリポジトリに置かず変更前の作業木で測った数と照らす。ジョブの時間のため、Cachegrind は CPU の数だけ同時に動かし、変更前の成果物は main のコミットごとに先に作ったキャッシュから使い、ゲートの効き目の確認はシナリオを動かし直さない",
     check: bench_gate,
     breaks: &[
         no_bench_job,
@@ -432,7 +429,8 @@ pub(crate) const BENCH_RULE: Rule = Rule {
         |repo| repo.edit(BUDGET, |text| text.replace(&["\"guest\": { \"max_bytes\": 536870912, \"wit", "hin\": \"runtime\""].concat(), "\"guest\": { \"max_bytes\": 536870912")),
         last_run_memory,
         no_ab,
-        update_before_contracts,
+        |repo| repo.edit(BENCH, |text| text.replacen("\"translate\": true", "\"translate\": true,\n      \"baseline\": { \"helper_calls\": 0 }", 1)),
+        |repo| repo.edit(BENCH_MJS, |text| text.replace(MEASURED_BEFORE, "before[name] = bench.scenarios[name].counts;")),
         |repo| repo.edit(BENCH, |text| text.replace(&["\"speed", "ups\": ["].concat(), "\"ratios\": [")),
         absolute_time_gate,
         no_counts_gate,

@@ -2,14 +2,14 @@
 
 use kome::ThreadId;
 
-use super::{API, Fixed, Lent, Param, SWP_NOCLIENTMOVE, SWP_NOCLIENTSIZE, Send, Sent, WindowPos};
+use super::{API, Fixed, Lent, Param, Send, Sent, WindowPos};
 use crate::end::End;
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Hgdi;
 use crate::win::gdi32::surface::Region;
 use crate::win::user32::grow::Repaint;
-use crate::win::user32::{Family, Hwnd, Rect, User};
+use crate::win::user32::{Hwnd, Rect, User, moving};
 use crate::win::{Reply, state};
 
 /// 送る間だけのウィンドウの DC (クライアントの全体に描ける。メニューの行のメッセージの UAHMENU の DC)。
@@ -23,29 +23,7 @@ fn send_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Hgdi, End> {
     crate::win::user32::needs::window_dc(ctx, hwnd, None)
 }
 
-/// ウィンドウ `hwnd` の今の位置と大きさの WINDOWPOS。
-///
-/// # 契約
-/// - 拒む: ウィンドウか親が無ければ内部の不変条件の違反
-/// - 後: 子なら親のクライアントから、他は画面の左上から見た位置と、大きさ @test(sake::guests movewin::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 旗はどの値でも (写すだけ)
-#[flux_rs::spec(fn(&User, Hwnd, u32, u32) -> Result<WindowPos, End>)]
-fn here(user: &User, hwnd: Hwnd, after: u32, flags: u32) -> Result<WindowPos, End> {
-    let window = user.window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
-    let mut rect = window.window;
-    local(user, window.family, core::slice::from_mut(&mut rect))?;
-    Ok(WindowPos { hwnd, after, rect: position(rect), flags })
-}
-
 /// メッセージを送る。宛先が既に無ければ送らない (`None`)。
-///
-/// # 契約
-/// - 拒む: DC を作れない、または送っている列が無ければ `End`
-/// - 後: 宛先が無ければ `None`。あれば引数 (DC と WINDOWPOS は用意して) を作り、送った記録を残して手続きを呼ぶ答え
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — DC を作った後で止まる
 pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send) -> Result<Option<Reply>, End> {
     let Some(window) = ctx.dll().window(send.hwnd.0) else { return Ok(None) };
     let target = window.proc_addr;
@@ -59,7 +37,7 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
                 Arg::Block(value.bytes())
             }
             Param::Placed { hwnd, after, flags } => {
-                let value = here(ctx.dll(), hwnd, after, flags)?;
+                let value = moving::standing(ctx.dll(), hwnd, after, flags)?;
                 fixed = Some((value.bytes(), Fixed::Pos));
                 Arg::Block(value.bytes())
             }
@@ -85,11 +63,9 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
             }
             Param::CalcSize { hwnd, after, flags } => {
                 let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
-                let rect = ctx.dll().placing.get(&hwnd).copied().ok_or(state("移す先の長方形が無い"))?;
-                let mut rects = [rect, window.window, window.client];
-                local(ctx.dll(), window.family, &mut rects)?;
-                let [rect, ..] = rects;
-                let mut bytes: Vec<u8> = rects.iter().flat_map(|rect| rect.bytes()).collect();
+                let told = |rect| moving::told(ctx.dll(), window.family, rect);
+                let rect = told(ctx.dll().placing.get(&hwnd).copied().ok_or(state("移す先の長方形が無い"))?)?;
+                let mut bytes: Vec<u8> = [rect, told(window.window)?, told(window.client)?].iter().flat_map(|rect| rect.bytes()).collect();
                 bytes.extend_from_slice(&0u32.to_le_bytes());
                 bytes.extend_from_slice(&WindowPos { hwnd, after, rect: position(rect), flags }.bytes());
                 Arg::Linked { bytes, pointer: CALC_POS, target: CALC_POS.saturating_add(4) }
@@ -116,12 +92,8 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
                 lent = Some(Lent::Dc(handle));
                 Arg::Value(handle.0)
             }
-            Param::Framed { hwnd, client, after, flags } => {
-                let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
-                let flags = flags
-                    | if window.client.size() == client.size() { SWP_NOCLIENTSIZE } else { 0 }
-                    | if (window.client.left, window.client.top) == (client.left, client.top) { SWP_NOCLIENTMOVE } else { 0 };
-                let value = here(ctx.dll(), hwnd, after, flags)?;
+            Param::Reshaped { hwnd, after, flags, since } => {
+                let value = moving::standing(ctx.dll(), hwnd, after, flags | moving::unchanged(ctx.dll(), hwnd, since)?)?;
                 fixed = Some((value.bytes(), Fixed::Pos));
                 Arg::Block(value.bytes())
             }
@@ -131,6 +103,11 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
                     fixed = Some((after, Fixed::Measure));
                 }
                 Arg::Block(bytes)
+            }
+            Param::Chosen(combo) => Arg::Block(crate::win::user32::control::combo::chosen_text(ctx.dll_mut(), combo)?),
+            Param::Region(region) => {
+                lent = Some(Lent::Region(region));
+                Arg::Value(region.0)
             }
             Param::UpdateDc => {
                 let update = ctx.dll().window(send.hwnd.0).map_or_default(|window| Region::clone(&window.update));
@@ -179,35 +156,4 @@ const CALC_POS: usize = 48;
 #[flux_rs::spec(fn(Rect) -> [i32; 4])]
 pub const fn position(rect: Rect) -> [i32; 4] {
     [rect.left, rect.top, rect.right.saturating_sub(rect.left), rect.bottom.saturating_sub(rect.top)]
-}
-
-/// 画面の座標の長方形 `rects` のそれぞれを、家族の位置 `family` のウィンドウが WM_NCCALCSIZE と WM_WINDOWPOSCHANGED で受け取る座標にする。
-///
-/// # 契約
-/// - 拒む: 子の親が無いか、座標が 32 ビットを超えれば内部の不変条件の違反
-/// - 後: 子は親のクライアントの左上からの座標 (guest/qlieconf.golden の move)、他は画面の座標のまま @test(sake::guests qlieconf::the_default_host_matches_windows)
-/// - 変える: rects
-/// - 失敗: 変えうる rects — 内部の不変条件の違反で実行を終え、途中まで直した長方形は使わない
-///
-/// 篩型で絞らない: 座標はどの値でも (引くだけ)
-#[flux_rs::spec(fn(&User, Family, &mut [Rect]) -> Result<(), End>)]
-fn local(user: &User, family: Family, rects: &mut [Rect]) -> Result<(), End> {
-    let shift = crate::win::user32::family::relative(user, family, Rect::default()).ok_or(state("子の親が無い"))?;
-    for rect in rects {
-        *rect = rect.moved(shift.x, shift.y).ok_or(state("子の座標が 32 ビットを超えた"))?;
-    }
-    Ok(())
-}
-
-/// [`local`] の座標の長方形を画面の座標に戻す。
-///
-/// # 契約
-/// - 拒む: 子の親が無いか、座標が 32 ビットを超えれば内部の不変条件の違反
-/// - 後: [`local`] の逆 @test(sake::guests qlieconf::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 座標はどの値でも (足すだけ)
-#[flux_rs::spec(fn(&User, Family, Rect) -> Result<Rect, End>)]
-pub(super) fn global(user: &User, family: Family, rect: Rect) -> Result<Rect, End> {
-    let shift = crate::win::user32::family::relative(user, family, Rect::default()).ok_or(state("子の親が無い"))?;
-    rect.moved(shift.x.wrapping_neg(), shift.y.wrapping_neg()).ok_or(state("子の座標が 32 ビットを超えた"))
 }

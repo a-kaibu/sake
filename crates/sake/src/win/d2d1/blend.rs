@@ -131,11 +131,6 @@ pub(super) fn over(color: Pixel, below: Pixel) -> Pixel {
 }
 
 /// 二つの画素の、バイトごとの和。
-///
-/// # 契約
-/// - 後: 255 を超える和は 255
-///
-/// 篩型で絞らない: バイトはどの値でも
 #[flux_rs::spec(fn([u8; 4], [u8; 4]) -> [u8; 4])]
 const fn sum([a, b, c, d]: Pixel, [e, f, g, h]: Pixel) -> Pixel {
     [a.saturating_add(e), b.saturating_add(f), c.saturating_add(g), d.saturating_add(h)]

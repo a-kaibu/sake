@@ -10,11 +10,7 @@ use crate::state::{Reg, RegRef, Width, halves};
 use super::{Ctx, Done, Exit, Segment, Store, address_of, reach, segment_base};
 
 impl<B: Bus<Addr64>> Ctx<'_, B> {
-    /// # 契約
-    /// - 拒む: メモリを読めなければ [`Ctx::load_at`] と同じ
-    /// - 後: ビット検査 (BT・BTS・BTR・BTC): CF に選んだビットを入れ、書き換える形なら書き換えた値の書き込みを返す。メモリが相手でレジスタの番号なら、符号つきの番号が指す語まで進む
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 写しの上の途中の変更と、Bus が控えた失敗の理由。step は失敗した命令の写しを捨てる
+    /// ビット検査 (BT・BTS・BTR・BTC): CF に選んだビットを入れ、書き換える形なら書き換えた値の書き込みを返す。メモリが相手でレジスタの番号なら、符号つきの番号が指す語まで進む。
     pub(super) fn bit(&mut self, op: BitOp, width: Width, base: Place, index: BitIndex) -> Result<Done, Exit> {
         let index = match index {
             BitIndex::Imm(imm) => u64::from(imm) & u64::from(width.bits().wrapping_sub(1)),
@@ -40,12 +36,6 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
     }
 
     /// CMPXCHG8B・CMPXCHG16B。ZF だけを変える。
-    ///
-    /// # 契約
-    /// - 拒む: 16 バイトの形で番地が 16 の倍数でなければ `Trap(Protection)`、正準でなければ [`address_of`] の例外、読めなければ `Fault`
-    /// - 後: メモリが D:A と等しければ ZF を立てて C:B を書き、でなければ ZF を落としてメモリの値を D:A に入れ、同じ値を書き戻す
-    /// - 変える: self
-    /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい (写しは読んだ後に変える)
     pub(super) fn exchange_pair(&mut self, half: Width, mem: MemRef) -> Result<Done, Exit> {
         let low = |reg| RegRef::Low(reg);
         let mut bytes = [0; 16];
@@ -77,12 +67,6 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
     }
 
     /// 文字列命令の一回ぶん。繰り返しが残っていれば RIP を命令の先頭へ戻す。
-    ///
-    /// # 契約
-    /// - 拒む: 番地が正準でなければ `Trap(Protection)`、メモリを読めなければ `Fault`
-    /// - 後: 文字列命令の一回ぶん: 値を移す・比べる・積み、RSI・RDI (32 ビットの番地なら ESI・EDI) を DF の向きへ進め、繰り返しが残っていれば RIP を命令の先頭へ、フラグを命令の前へ戻す
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 写しの上の途中の変更と、Bus が控えた失敗の理由。step は失敗した命令の写しを捨てる
     pub(super) fn string(&mut self, op: StrOp, width: Width, rep: Rep, seg: Seg, addr: AddrSize) -> Result<Done, Exit> {
         let (si, di, cx, reach_width) = (RegRef::Low(Reg::Rsi), RegRef::Low(Reg::Rdi), RegRef::Low(Reg::Rcx), addr.width());
         let repeated = rep != Rep::None;

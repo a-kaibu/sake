@@ -220,6 +220,21 @@ pub(super) fn clipped_name(name: &[u8], room: usize) -> Vec<u8> {
     bytes
 }
 
+/// 家族の位置 `family` のウィンドウが、WM_MOVE や WINDOWPOS の座標の元にする点 (画面の座標)。
+///
+/// # 契約
+/// - 拒む: 子の親が無ければ `None`
+/// - 後: 子は親のクライアントの左上、他は画面の左上 @test(sake::guests childmove::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 整数を受け取らず、親の座標はどの値でも (写すだけ)
+#[flux_rs::spec(fn(&User, Family) -> Option<super::Point>)]
+pub(super) fn origin(user: &User, family: Family) -> Option<super::Point> {
+    match family {
+        Family::Child { parent, .. } => user.window(parent.0).map(|parent| super::Point { x: parent.client.left, y: parent.client.top }),
+        Family::Top | Family::Owned { .. } => Some(super::Point { x: 0, y: 0 }),
+    }
+}
+
 /// 画面の座標の長方形 `rect` の左上の、家族の位置 `family` のウィンドウが WM_MOVE と WINDOWPOS で使う座標。
 ///
 /// # 契約
@@ -229,11 +244,7 @@ pub(super) fn clipped_name(name: &[u8], room: usize) -> Vec<u8> {
 /// 篩型で絞らない: 座標はどの値でも (引くだけ)
 #[flux_rs::spec(fn(&User, Family, super::Rect) -> Option<super::Point>)]
 pub(super) fn relative(user: &User, family: Family, rect: super::Rect) -> Option<super::Point> {
-    let corner = super::Point { x: rect.left, y: rect.top };
-    match family {
-        Family::Child { parent, .. } => user.window(parent.0).map(|parent| parent.client.to_client(corner)),
-        Family::Top | Family::Owned { .. } => Some(corner),
-    }
+    origin(user, family).map(|origin| super::Point { x: rect.left.wrapping_sub(origin.x), y: rect.top.wrapping_sub(origin.y) })
 }
 
 /// ウィンドウ `hwnd` の子に、WS_VISIBLE のゲストのクラスのウィンドウがあるか (コントロールの描き直しは [`super::control`] が扱う)。
@@ -275,6 +286,38 @@ pub(super) fn owned(user: &User, hwnd: Hwnd) -> Option<(Hwnd, bool)> {
     first.map(|found| (found, false))
 }
 
+/// `hwnd` から親を辿った先の、親の無いウィンドウと、そこまで (`hwnd` も含む) に `wanted` を満たすものがあるか。
+///
+/// # 契約
+/// - 後: 上の組。無いウィンドウなら自分と偽 @test(sake::guests childnest::the_default_host_matches_windows)
+pub(super) fn ascend(user: &User, hwnd: Hwnd, wanted: impl Fn(Hwnd, &super::Window) -> bool) -> (Hwnd, bool) {
+    let (mut top, mut found) = (hwnd, false);
+    let mut at = Some(hwnd);
+    while let Some(hwnd) = at {
+        let Some(window) = user.window(hwnd.0) else { break };
+        top = hwnd;
+        found |= wanted(hwnd, window);
+        at = match window.family {
+            Family::Child { parent, .. } => Some(parent),
+            Family::Top | Family::Owned { .. } => None,
+        };
+    }
+    (top, found)
+}
+
+/// `hwnd` かその子孫に、そのスレッドのフォーカスがあるか。
+///
+/// # 契約
+/// - 後: ウィンドウのスレッドのフォーカスから親を辿って `hwnd` に着けば真 @test(sake::guests childnest::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[must_use]
+#[flux_rs::spec(fn(&User, Hwnd) -> bool)]
+pub(super) fn holds_focus(user: &User, hwnd: Hwnd) -> bool {
+    let focus = user.window(hwnd.0).and_then(|window| user.queues.get(&window.thread)).and_then(|queue| queue.focus.hwnd());
+    focus.is_some_and(|focus| ascend(user, focus, |at, _| at == hwnd).1)
+}
+
 /// `hwnd` の子孫 (子、その子… を Z 順の上から深さ優先に、親を子より先に)。
 ///
 /// # 契約
@@ -291,6 +334,46 @@ pub(super) fn descendants(user: &User, hwnd: Hwnd) -> Vec<Hwnd> {
     while let Some(next) = pending.pop() {
         found.push(next);
         if let Some(window) = user.windows.get(&next) {
+            push_reversed(&mut pending, &window.children);
+        }
+    }
+    found
+}
+
+/// `hwnd` の子孫のうち、`hwnd` が見えれば見えるもの (親が先)。
+///
+/// # 契約
+/// - 後: `hwnd` までの全ての親と自分が見える子孫を、[`descendants`] の順に並べたもの @test(sake::guests dxmenu::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&User, Hwnd) -> Vec<Hwnd>)]
+pub(super) fn visible_descendants(user: &User, hwnd: Hwnd) -> Vec<Hwnd> {
+    let mut seen: Vec<Hwnd> = Vec::new();
+    for child in descendants(user, hwnd) {
+        let above = user.parent_of(child).is_some_and(|parent| parent == hwnd || seen.contains(&parent));
+        if above && user.window(child.0).is_some_and(|window| window.visible) {
+            seen.push(child);
+        }
+    }
+    seen
+}
+
+/// `hwnd` の描いたものが上に載る、画面に見える子孫 (WS_CLIPCHILDREN のウィンドウの子から先は含まない) を、[`descendants`] の順に。
+///
+/// # 契約
+/// - 後: `hwnd` から WS_CLIPCHILDREN の無い見えるウィンドウだけを通って届く、見える子孫 (`hwnd` は含まない)。無いウィンドウなら空 @test(sake::guests clipchild::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&User, Hwnd) -> Vec<Hwnd>)]
+pub(super) fn overdrawn(user: &User, hwnd: Hwnd) -> Vec<Hwnd> {
+    let mut found = Vec::new();
+    let mut pending: Vec<Hwnd> = vec![hwnd];
+    while let Some(next) = pending.pop() {
+        let Some(window) = user.windows.get(&next).filter(|window| window.visible) else { continue };
+        if next != hwnd {
+            found.push(next);
+        }
+        if window.style & super::frame::WS_CLIPCHILDREN == 0 {
             push_reversed(&mut pending, &window.children);
         }
     }
@@ -384,7 +467,7 @@ pub(super) const fn shown_step(window: Option<(bool, Family)>) -> Shown {
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&User, u32) -> Option<(i32, i32)>)]
-fn origin(user: &User, hwnd: u32) -> Option<(i32, i32)> {
+fn client_corner(user: &User, hwnd: u32) -> Option<(i32, i32)> {
     if hwnd == 0 {
         return Some((0, 0));
     }
@@ -532,8 +615,8 @@ fn map_window_points(ctx: &mut Ctx<'_, '_, User>, (from, to, points, count): (u3
     if count > POINTS_LIMIT {
         return Err(unsupported("MapWindowPoints", User32Case::TooManyPoints));
     }
-    let Some(start) = origin(ctx.dll(), from) else { return super::imewnd::missing(ctx, from, 0) };
-    let Some(end) = origin(ctx.dll(), to) else { return super::imewnd::missing(ctx, to, 0) };
+    let Some(start) = client_corner(ctx.dll(), from) else { return super::imewnd::missing(ctx, from, 0) };
+    let Some(end) = client_corner(ctx.dll(), to) else { return super::imewnd::missing(ctx, to, 0) };
     let dx = start.0.wrapping_sub(end.0);
     let dy = start.1.wrapping_sub(end.1);
     let mut bytes = vec![0u8; crate::guest::host_len(count.saturating_mul(8))];
@@ -589,7 +672,7 @@ fn enable_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (u32, u32)) -> Res
         }
         vec![Step::Effect(Effect::Disabled { hwnd: handle, disabled: false }), send_either(WM_ENABLE, TRUE)]
     } else {
-        if !was_disabled && ctx.dll().queues.get(&at.thread).and_then(|queue| queue.focus) == Some(handle) {
+        if !was_disabled && ctx.dll().queues.get(&at.thread).and_then(|queue| queue.focus.hwnd()) == Some(handle) {
             return Err(unsupported(API, User32Case::DisableFocusedControl));
         }
         // WM_CANCELMODE は止まっているウィンドウにも、様式を替える前に送る (Windows 実機 guest/enabletop.golden)。

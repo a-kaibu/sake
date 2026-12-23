@@ -85,14 +85,6 @@ impl Windows {
     }
 
     /// 捕まえる枠 `catch` のヒープのブロックの番地。
-    ///
-    /// # 契約
-    /// - 拒む: 枠を読めなければ `End`
-    /// - 後: [`Windows::print`] が置いた番地
-    /// - 変える: env
-    /// - 失敗: 変えうる env — 読むために借りる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&Self, &mut Env, u32) -> Result<u32, End>)]
     fn caught_block(&self, env: &mut Env<'_>, catch: u32) -> Result<u32, End> {
         abi::read_value::<u32>(self.core.process, env, Va::new(catch.wrapping_add(CONTEXT_BYTES))).or_fault()?.map_err(|_| state("文字列の例外の枠を読めない"))

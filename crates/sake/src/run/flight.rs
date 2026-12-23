@@ -20,10 +20,7 @@ pub(super) struct InFlight {
 }
 
 impl InFlight {
-    /// # 契約
-    /// - 後: 転送全体のバイト数 (読みは求めた長さ、書きはデータの長さ、長さを変える要求は 0)
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
+    /// 転送全体のバイト数 (読みは求めた長さ、書きはデータの長さ、長さを変える要求は 0)。
     #[flux_rs::spec(fn(&Self) -> u64)]
     pub(super) fn total(&self) -> u64 {
         match &self.transfer {
@@ -34,10 +31,6 @@ impl InFlight {
     }
 
     /// 転送し終えた部分の後の続き。
-    ///
-    /// # 契約
-    /// - 拒む: 転送し終えていれば `None`
-    /// - 後: 転送し終えた部分 (`done` バイト) の後の続き
     pub(super) fn rest(&self) -> Option<Transfer> {
         self.transfer.after(self.done)
     }

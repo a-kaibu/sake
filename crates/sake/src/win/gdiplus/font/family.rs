@@ -415,7 +415,7 @@ pub(super) fn add_faces(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, colle
 /// 機械の集まりが並べる族の番号と、言語を決めない名前。
 ///
 /// # 契約
-/// - 後: 測った族のうち、機械の一覧に出す書体 ([`crate::run::FontList::shows`]) の族を、測った順に。GDI の列挙と同じ決め方 @test(sake::guests gdiplist::the_default_host_matches_windows) @test(sake::guests the_supplied_fonts_are_the_installed_families)
+/// - 後: 測った族のうち、機械の一覧に出す書体 ([`crate::run::FontList::shows`]) の族を、測った順に。GDI の列挙と同じ決め方 @test(sake::guests gdiplist::the_default_host_matches_windows) @test(sake::guests listed::the_supplied_fonts_are_the_installed_families)
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 整数を受け取らない

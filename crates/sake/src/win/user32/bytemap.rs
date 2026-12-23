@@ -179,11 +179,6 @@ pub(super) fn map(pages: CodePage, mapping: Mapping, byte: u8) -> Option<u8> {
 }
 
 /// 先が元の中 (元より後ろ) を指すか (Windows は 1 バイトずつ写すので、写した文字を元として読み直す)。
-///
-/// # 契約
-/// - 後: `from` < `to` < `from` + `len` なら真
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(u32, usize, u32) -> bool)]
 fn reads_back(from: u32, len: usize, to: u32) -> bool {
     let end = u64::from(from).saturating_add(u64::try_from(len).unwrap_or(u64::MAX));
@@ -326,12 +321,6 @@ fn char_to_oem_buff_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 3]) -> Result<Rep
 }
 
 /// 上位の語が 0 の引数 (一つの文字) の、下位の語。
-///
-/// # 契約
-/// - 拒む: 上位の語が 0 でなければ `None`
-/// - 後: 下位の語
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(u32) -> Option<u16>)]
 fn single(arg: u32) -> Option<u16> {
     u16::try_from(arg).ok()

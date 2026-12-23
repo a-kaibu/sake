@@ -47,6 +47,7 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
   olepro32 は 0xCB で、oleaut32 が先なら 0、oleaut32 と ole32 が先なら変えない。その後に読み込む上の DLL の値は、七つと一緒に読み込まれる DLL から上の規則で
   決まる通り (guest/loaddx.golden、808、2026-12-22、3 回同じ)。
 - d2d1 はいつも 0 で、一緒に読み込まれるのは msvcrt だけ。dwrite はいつも 0x7A で、一緒に読み込まれるのは bcryptprimitives・msvcp_win・rpcrt4・ucrtbase (guest/loadd2d.golden、808、2026-12-22、3 回同じ)。
+- opengl32 は combase も shell32 も先に無ければ 2 (combase の初期化)、どちらか有って user32 が無ければ 0x36B7 (user32 の初期化)、他は変えない。shell32 だけが有るときは combase が無くても変えない (combase を一緒に読み込まない comctl32 や user32 だけのときは 2)。一緒に読み込まれるのは advapi32・combase・dxcore・gdi32・gdi32full・glu32・imm32・msvcp_win・msvcrt・rpcrt4・sechost・ucrtbase・user32・win32u (guest/loadgl.golden、CI の Windows、2026-12-22)。
 - comdlg32 は 0x7E で、comctl32 が先なら 2 (combase の初期化の値)、comctl32 と combase が先なら変えない (guest/loadcdlg.golden と guest/delaymods.golden の dialog、808、2026-12-22、2 回同じ)。 CI の Windows Server 2025 は wintypes も一緒に読み込み、msvfw32 が先なら変えない (scripts/ci/windows-2025/loadcdlg.diff)。
 - d3dcompiler_47 は、ucrtbase がまだ読み込まれていなければ 0、読み込まれていれば呼ぶ前の値のまま。一緒に読み込まれるのは cryptsp・msvcp_win・rpcrt4・ucrtbase (guest/loadd3dc.golden、CI の Windows Server 2025、2026-12-22、2 回同じ)。
 - d3d12 は、先に何が読み込まれていても 0 (自分が既に読み込まれているときだけ、呼ぶ前の値のまま)。一緒に読み込まれるのは msvcp_win・ucrtbase (guest/loadd12set.golden、CI の Windows Server 2025、2026-12-22、2 回同じ)。
@@ -794,7 +795,7 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - スレッドの上限より下限が大きければ、下限の数だけ同時に動く。後から上限を下げても下限が効き、下限を 0 に戻すと上限に戻る。
 - 上限 0 は決まらない: スレッドが二つ残る置き場では二つ動き、一つに減らした後では一つも動かない。sake は扱わない。
 - 閉じた置き場では、動いている関数は続くが、閉じる前に頼んで始まっていない仕事も、後から頼んだ仕事も動かない (待つと戻らない)。
-- 組を片付けると、取り消しの関数は cancel が FALSE でも、もう動き終えた仕事や置いただけのタイマーと待ちにも呼ばれる。TrySubmitThreadpoolCallback の仕事と、先に閉じた物には呼ばれない。一つずつ、取り消しの関数、終わりの関数の順で、作った順に進む。
+- 組を片付けると、取り消しの関数は cancel が FALSE でも、もう動き終えた仕事や置いただけのタイマーと待ちにも呼ばれる。先に閉じた物には呼ばれない。まだ始まっていない TrySubmitThreadpoolCallback の仕事には、呼ばれない回と、一回呼ばれる回がある (2026-12-23 の CI)。一つずつ、取り消しの関数、終わりの関数の順で、作った順に進む。終わりの関数は最後に手放したスレッドで動くので、動いているか取り出しかけの仕事では、置き場のスレッドが後になって、そちらで並んで呼ばれることもある (2026-12-23 の 02:20Z の run)。
 - IsThreadpoolTimerSet は、一度きりのタイマーが動いた後も TRUE。SetThreadpoolTimerEx の答えは、まだ来ていない期限があったかで、動いた後は FALSE。取り消して待つと期限も外れる (取り消さずに待てば残る)。
 - タイマーの期限 0 と過ぎた時刻はすぐに動く。間隔より関数が長ければ重なって動く。
 - 待ちは一度だけ動く。期限 0 でも、合図された対象は合図 (0) として受け、合図を取る。置き直すと前の対象の合図は取られない。済んだが動いていない分が二つあれば、それぞれの答えが順に渡る。

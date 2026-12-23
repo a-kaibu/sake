@@ -9,7 +9,7 @@
 use serde::Deserialize;
 
 use crate::doc;
-use crate::{Repo, Report};
+use crate::{Repo, Report, Rule};
 
 /// 互換設定を読む所。
 pub(crate) const COMPAT_RS: &str = "crates/sake/src/compat.rs";
@@ -18,7 +18,23 @@ pub(crate) const COMPAT_DIR: &str = "compat/";
 /// 実行ファイルの SHA-256 を計ってよい所。
 const HASHING: [&str; 2] = [COMPAT_RS, "crates/sake/src/trace/"];
 
-/// コメントでない行の、`"..."` の中身。
+/// 規則 compat-titles。
+pub(crate) const RULE: Rule = Rule {
+    id: "compat-titles", kind: crate::Kind::Structure,
+    about: "製品のコードは作品で分岐しない (実行ファイルの名前・互換設定の作品の名前と SHA-256 を書かず、実行ファイルを計るのは照合と記録だけ)。互換設定は対象と、回避策ごとに設定・値・理由・条件・検証結果を持つ",
+    check: compat_titles,
+    breaks: &[
+        |repo| repo.append("crates/sake/src/win/user32/api.rs", "fn quirk(name: &str) -> bool { name == \"Game.EXE\" }"),
+        |repo| {
+            repo.append("compat/sample.toml", "[target]\ntitle = \"見本の作品\"\nsha256 = \"00\"\n");
+            repo.append("crates/sake/src/run.rs", "const TITLE: &str = \"見本の作品\";");
+        },
+        |repo| repo.append("crates/sake/src/win/api.rs", "fn id(image: &[u8]) -> [u8; 32] { sha2::Sha256::digest(image).into() }"),
+        |repo| repo.append("compat/sample.toml", "[target]\ntitle = \"t\"\nsha256 = \"00\"\n\n[[workaround]]\nsetting = \"speakers\"\nvalue = \"none\"\ncondition = \"c\"\nverified = \"v\"\n"),
+        |repo| repo.edit(COMPAT_RS, |text| text.replace("pub fn apply(", "pub fn use_on(")),
+    ],
+};
+
 /// 文字列が実行ファイルの名前 (`.exe` の前に名前の文字のあるもの) を含むか。拡張子だけ (`.exe`、CreateProcessA が足す
 /// 既定の拡張子) は名前でない。
 fn names_executable(literal: &str) -> bool {
@@ -26,6 +42,7 @@ fn names_executable(literal: &str) -> bool {
     lower.match_indices(".exe").any(|(at, _)| lower[..at].chars().next_back().is_some_and(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '$')))
 }
 
+/// コメントでない行の、`"..."` の中身。
 fn literals(line: &str) -> Vec<&str> {
     let code = line.trim_start();
     if code.starts_with("//") || code.starts_with('*') {
@@ -68,7 +85,7 @@ struct Profile {
 }
 
 /// 製品のコードは作品で分岐しない。回避策は compat/ の設定だけが持つ。
-pub(crate) fn compat_titles(repo: &Repo, report: &mut Report) {
+fn compat_titles(repo: &Repo, report: &mut Report) {
     let mut forbidden = Vec::new();
     for (_, profile) in doc::load_under::<Profile>(repo, COMPAT_DIR, report) {
         forbidden.push(profile.value.target.title);
@@ -78,7 +95,7 @@ pub(crate) fn compat_titles(repo: &Repo, report: &mut Report) {
         report.add(COMPAT_RS, 1, "互換設定を当てる所 (Profile::apply) が無い");
     }
     // 製品の crate (契約の範囲と同じ一覧) と Node のホスト。
-    for (prefix, suffix) in crate::contract::SCOPE.iter().map(|prefix| (*prefix, ".rs")).chain([("node/", ".mjs")]) {
+    for (prefix, suffix) in crate::scope::PRODUCT.iter().map(|prefix| (*prefix, ".rs")).chain([("node/", ".mjs")]) {
         for (path, text) in repo.under(prefix, suffix) {
             for (at, line) in text.lines().enumerate() {
                 let line_no = at.saturating_add(1);

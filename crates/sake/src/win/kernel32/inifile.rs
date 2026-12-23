@@ -39,7 +39,8 @@ use crate::win::error::WinError;
 use crate::win::kernel32::Kernel32;
 use crate::win::Answered;
 use crate::win::kernel32::codepage::{ansi, wide};
-use crate::win::kernel32::path::{PathError, resolve};
+use crate::win::kernel32::names::name_page;
+use crate::win::kernel32::path::{PathError, decode, resolve};
 use crate::win::kernel32::file::{Started, Unstarted, Writers, read_whole, whole_bytes};
 use crate::win::{Pending, Reply, Whole, state};
 use sake_cpu::exec::Access;
@@ -124,11 +125,6 @@ pub struct Answer {
 }
 
 /// 前後を除く空白とタブ。
-///
-/// # 契約
-/// - 後: 空白 (0x20) かタブ (0x09) か
-///
-/// 篩型で絞らない: 単位はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(u16) -> bool)]
 const fn blank(unit: u16) -> bool {
     matches!(unit, 0x20 | 0x09)
@@ -389,12 +385,6 @@ pub fn parse_int(text: &[u16]) -> Result<u32, Kernel32Case> {
 }
 
 /// 名前の文字を既定の ANSI コードページのバイトにする。
-///
-/// # 契約
-/// - 拒む: そのコードページに無い文字は `Unsupported` の種類 (ファイルから読んだ文字は必ず戻る)
-/// - 後: [`ansi`] のバイト
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (変換するだけ)
 #[flux_rs::spec(fn(&[u16], CodePage) -> Result<Vec<u8>, Kernel32Case>)]
 fn bytes_of(units: &[u16], code_page: CodePage) -> Result<Vec<u8>, Kernel32Case> {
     ansi(units, code_page).ok_or(Kernel32Case::CharNotIn1252)
@@ -462,14 +452,6 @@ fn sections_of(data: &[u8], code_page: CodePage) -> Result<Vec<Section>, Kernel3
 }
 
 /// 引数の文字列 (NULL は `None`) を読み、UTF-16 にする。
-///
-/// # 契約
-/// - 拒む: 読めない番地、長すぎる文字列、コードページで読めない列は `api` の `Unsupported`。kome の失敗は `End`
-/// - 後: NULL なら `None`、他は文字列の UTF-16
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<Option<Vec<u16>>, End>)]
 fn read_text(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, at: u32) -> Result<Option<Vec<u16>>, End> {
     if at == 0 {
@@ -481,14 +463,6 @@ fn read_text(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, at: u32) -> Res
 }
 
 /// 節や鍵の名前の引数を読み、前後の空白とタブを除く。
-///
-/// # 契約
-/// - 拒む: `read_text` の拒むもの、除いた後に空の名前 (測っていない) は `api` の `Unsupported`。kome の失敗は `End`
-/// - 後: NULL なら `None`、他は前後の空白とタブを除いた名前 (引数の空白を除くことは guest/profile.golden の padded_raw・key_spaces)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<Option<Vec<u16>>, End>)]
 fn read_label(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, at: u32) -> Result<Option<Vec<u16>>, End> {
     let Some(text) = read_text(ctx, api, at)? else { return Ok(None) };
@@ -502,7 +476,7 @@ fn read_label(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, at: u32) -> Re
 /// 初期化ファイルの名前を記憶域の道筋にする。
 ///
 /// # 契約
-/// - 拒む: NULL や読めない名前、コードページで読めない名前、ドライブだけ (`C:名前`) の名前、`resolve` の拒む名前は `api` の `Unsupported`。kome の失敗は `End`
+/// - 拒む: NULL や読めない名前、ドライブだけ (`C:名前`) の名前、`resolve` の拒む名前は `api` の `Unsupported`。kome の失敗は `End`
 /// - 後: 区切りもドライブも無い名前は Windows のディレクトリの中、他は現在のディレクトリから `resolve` した道筋 @test(sake::guests profile::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
@@ -515,8 +489,12 @@ fn file_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32) -> R
     }
     let too_long = unsupported(api, Kernel32Case::NameOverMaxPath);
     let bytes = abi::read_name(ctx.process(), ctx.env(), Va::new(name), super::path::MAX_PATH_CHARS, too_long).or_unsupported(api, Kernel32Case::ProfileArgumentUnreadable)?;
-    let code_page = ctx.core().code_page;
-    let units = wide(&bytes, code_page).ok_or_else(|| unsupported(api, Kernel32Case::NameUnreadableIn932))?;
+    let page = name_page(ctx);
+    let refused = |error: PathError| match error {
+        PathError::Guest(_) => unsupported(api, Kernel32Case::ProfileInvalidFileName),
+        PathError::Unsupported(case) => unsupported(api, case),
+    };
+    let units = decode(&bytes, page).map_err(refused)?;
     let separated = units.iter().any(|unit| matches!(*unit, 0x5C | 0x2F));
     let drive = units.contains(&0x3A);
     let current = match (separated, drive) {
@@ -524,21 +502,10 @@ fn file_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32) -> R
         (true, _) => ctx.dll().current_dir.clone(),
         (false, true) => return Err(unsupported(api, Kernel32Case::ProfileDriveRelativeName)),
     };
-    resolve(&bytes, code_page, &current).map_err(|error| match error {
-        PathError::Guest(_) => unsupported(api, Kernel32Case::ProfileInvalidFileName),
-        PathError::Unsupported(case) => unsupported(api, case),
-    })
+    resolve(&bytes, page, &current).map_err(refused)
 }
 
 /// 答えを入れ物へ書き、戻り値と最後のエラーにする。
-///
-/// # 契約
-/// - 拒む: 入れ物に書けなければ (呼び出しのときは書けた) `api` の `Unsupported`。kome の失敗は `End`
-/// - 後: `bytes` を `out` へ書いて、戻り値と最後のエラー
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Va, Answer) -> Result<Answered, End>)]
 fn deliver(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, out: Va, answer: Answer) -> Result<Answered, End> {
     if !answer.bytes.is_empty() {
@@ -627,14 +594,6 @@ pub(in crate::win) fn settled(ctx: &mut Ctx<'_, '_, Kernel32>, io: kome::IoId, f
 }
 
 /// 入れ物 `out` (大きさ `size`) を確かめる。
-///
-/// # 契約
-/// - 拒む: NULL の入れ物、大きさ 0、書けない入れ物 (どれも測っていない) は `api` の `Unsupported`。kome の失敗は `End`
-/// - 後: 入れ物の番地
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 確かめる途中で止まる (ゲストのメモリは変えない)
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを確かめるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, u32) -> Result<Va, End>)]
 fn buffer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, out: u32, size: u32) -> Result<Va, End> {
     if out == 0 {

@@ -4,6 +4,7 @@
 use super::adapter::{adapter_caps, depth_match, device_type, mode, mode_count, samples};
 use super::bind::within;
 use super::buffer::placeable;
+use super::cursor::scaled;
 use super::factory::accepts;
 use super::fixed::settled_view;
 use super::image::{Area, Manner, Shape, Span, packing, takes_flags};
@@ -296,4 +297,15 @@ fn d3d8_adapter_answers() {
             assert!(samples(kind, format, kani::any(), count) != Some(Answer::Ok) || (count <= 16 && real));
         }
     }
+}
+
+/// 大きさが 2 の冪のどの絵でも、絵の中の指す所と印の画素は、印の中と絵の中へ写る。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d3d8_cursor_spots() {
+    let side = 1u32 << (kani::any::<u32>() % 14);
+    let at: u32 = kani::any();
+    let inside = |at: u32, to: u32, from: u32| scaled(at, to, from).is_some_and(|spot| spot < to);
+    assert!(at >= side || inside(at, 32, side));
+    assert!(at >= 32 || inside(at, side, 32));
 }

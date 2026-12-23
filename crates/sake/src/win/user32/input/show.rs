@@ -124,7 +124,7 @@ pub(super) fn reveal_unpainted(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
 /// 最上位のウィンドウ `hwnd` を見えるものにする (メッセージは送らない)。
 ///
 /// # 契約
-/// - 拒む: WS_VISIBLE のゲストのクラスの子があるか、WS_CLIPCHILDREN で WS_VISIBLE の子があれば `End`。ウィンドウが無ければ内部の不変条件の違反
+/// - 拒む: WS_VISIBLE のゲストのクラスの子があるか、WS_CLIPCHILDREN で WS_VISIBLE の子があれば `End`。[`reveal_family`] の拒むもの
 /// - 後: [`reveal_family`] @test(sake::guests bootdlg::the_default_host_matches_windows) @test(sake::guests editchild::the_default_host_matches_windows)
 /// - 変える: user
 /// - 失敗: 変えうる user — WS_VISIBLE を立てた後で、更新の領域を作る先祖が無いと分かって止まる
@@ -143,11 +143,11 @@ pub(super) fn reveal(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
     reveal_family(user, hwnd)
 }
 
-/// 最上位のウィンドウ `hwnd` を、WS_VISIBLE の子も一緒に見えるものにする (メッセージは送らない)。
+/// 最上位のウィンドウ `hwnd` を、子孫のクラスを問わず、WS_VISIBLE の子も一緒に見えるものにする (メッセージは送らない)。
 ///
 /// # 契約
 /// - 拒む: ウィンドウが無ければ内部の不変条件の違反
-/// - 後: WS_VISIBLE を立て、見える子孫と共に全体を更新の領域にして消去を求める (重なりの順は呼ぶ側が決める) @test(sake::guests formshow::the_default_host_matches_windows)
+/// - 後: WS_VISIBLE を立て、見える子孫と共に全体を更新の領域にして消去を求める (重なりの順は呼ぶ側が決める) @test(sake::guests formshow::the_default_host_matches_windows) @test(the_gui_scenario_matches_windows)
 /// - 変える: user
 /// - 失敗: 変えうる user — WS_VISIBLE を立てた後で、更新の領域を作る先祖が無いと分かって止まる
 ///
@@ -162,6 +162,18 @@ pub(super) fn reveal_family(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
     Ok(())
 }
 
+/// ウィンドウ `window` を見えないものにし、描き直しを待つものを忘れる。
+///
+/// # 契約
+/// - 後: WS_VISIBLE を下ろし、更新の領域・消去の求め・枠の描き直しの求めを空にする @test(sake::guests swphide::the_default_host_matches_windows) @test(sake::guests childmove::the_default_host_matches_windows)
+/// - 変える: window
+pub(super) fn put_out(window: &mut Window) {
+    set_visible(window, false);
+    window.update.take();
+    window.erase = false;
+    window.border.painted();
+}
+
 /// 最上位のウィンドウ `hwnd` を見えないものにする (メッセージは送らない)。
 ///
 /// # 契約
@@ -173,10 +185,7 @@ pub(super) fn reveal_family(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut User, Hwnd) -> Result<(), End>)]
 pub(super) fn conceal(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
-    let window = user.windows.get_mut(&hwnd).ok_or(state("隠すウィンドウが無い"))?;
-    set_visible(window, false);
-    window.update.take();
-    window.erase = false;
+    put_out(user.windows.get_mut(&hwnd).ok_or(state("隠すウィンドウが無い"))?);
     user.style_hidden.forget(hwnd);
     Ok(())
 }

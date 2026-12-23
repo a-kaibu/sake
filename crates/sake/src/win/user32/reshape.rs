@@ -185,7 +185,7 @@ pub(super) fn reshape(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, given: [i32; 4], f
         Relocation::Sized { calc, placed: flags } => {
             steps.push(Step::Send(Send { hwnd: handle, message: WM_NCCALCSIZE, wparam: Param::Value(1), lparam: Param::CalcSize { hwnd: handle, after: 0, flags: calc }, check: Check::Resize(handle) }));
             steps.extend(repaint(handle, false));
-            steps.push(Step::Send(Send { hwnd: handle, message: WM_WINDOWPOSCHANGED, wparam: Param::Value(0), lparam: Param::Framed { hwnd: handle, client, after: HWND_TOP, flags }, check: Check::Nothing }));
+            steps.push(Step::Send(Send { hwnd: handle, message: WM_WINDOWPOSCHANGED, wparam: Param::Value(0), lparam: Param::Reshaped { hwnd: handle, after: HWND_TOP, flags, since: client }, check: Check::Nothing }));
         }
     }
     steps.push(Step::Succeed);
@@ -233,7 +233,7 @@ fn show_again(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) {
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<Vec<Step>, End>)]
 pub(super) fn carry_shown(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<Step>, End> {
     let old = ctx.dll().window(hwnd.0).ok_or(state("移すウィンドウが無い"))?.window;
-    ctx.dll_mut().place_tree(hwnd)?;
+    super::moving::slide(ctx.dll_mut(), hwnd)?;
     show_again(ctx, hwnd);
     let window = ctx.dll().window(hwnd.0).ok_or(state("移すウィンドウが無い"))?;
     if window.update.is_empty() {

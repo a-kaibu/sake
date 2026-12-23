@@ -251,11 +251,6 @@ pub(in crate::win::d3d12) struct Verified {
 
 impl Verified {
     /// 記述。
-    ///
-    /// # 契約
-    /// - 後: 検査を通った記述
-    ///
-    /// 篩型で絞らない: 欄を貸すだけ
     #[flux_rs::spec(fn(&Self) -> &Root<Body>)]
     pub(in crate::win::d3d12) const fn root(&self) -> &Root<Body> {
         &self.root

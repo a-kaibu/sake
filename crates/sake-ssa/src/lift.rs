@@ -71,9 +71,7 @@ impl Extent {
     }
 }
 
-/// # 契約
-/// - 拒む: 回転 (ROL・ROR・RCL・RCR) なら `None`
-/// - 後: SHL・SHR・SAR の持ち上げるシフト
+/// SHL・SHR・SAR の持ち上げるシフト。
 const fn shift3(op: Shift) -> Option<Shift3> {
     match op {
         Shift::Shl => Some(Shift3::Shl),
@@ -112,11 +110,7 @@ pub fn lift_bytes(start: u32, bytes: &[u8], gate: Option<Gate>, limit: BlockLimi
     })
 }
 
-/// # 契約
-/// - 前: fetch は引数の番地の命令を解読し、読めないか解読できなければ None を返す
-/// - 後: 上限 `limit`、境界、解読、持ち上げ、分岐の順で終端を判定し、命令ごとに statepoint を残す
-///
-/// 篩型で絞らない: 番地は巡回し、命令の読み出しはどの結果でも (読めなければ終端)
+/// 上限 `limit`、境界、解読、持ち上げ、分岐の順で終端を判定し、命令ごとに statepoint を残す。
 #[flux_rs::spec(fn<F>(u32, Option<Gate>, BlockLimit, F) -> Block)]
 fn lift_with<F: FnMut(u32) -> Option<Inst>>(start: u32, gate: Option<Gate>, limit: BlockLimit, mut fetch: F) -> Block {
     let mut b = Builder::default();
@@ -178,9 +172,7 @@ struct Regs {
 }
 
 impl Regs {
-    /// # 契約
-    /// - 後: レジスタ `reg` の値の置き場
-    /// - 変える: self.regs
+    /// レジスタ `reg` の値の置き場。
     const fn slot(&mut self, reg: Reg) -> &mut Value {
         match reg {
             Reg::Eax => &mut self.regs[0],
@@ -194,8 +186,7 @@ impl Regs {
         }
     }
 
-    /// # 契約
-    /// - 後: レジスタ `reg` の値
+    /// レジスタ `reg` の値。
     const fn get(mut self, reg: Reg) -> Value {
         *self.slot(reg)
     }
@@ -214,12 +205,6 @@ struct Lifter {
 
 impl Lifter {
     /// 一つの命令を足す。持ち上げない命令なら、何も足さずに `false`。
-    ///
-    /// # 契約
-    /// - 後: 命令 `op` (`len` バイト、次の命令は `next`) を写して一つの命令 (作用の範囲と命令の後の状態) を足し、`true`。持ち上げない命令か、値か作用の番号が 32 ビットに収まらなくなったなら、作った値と作用を全て戻して `false`
-    /// - 変える: self.b, self.now, self.flags, self.steps, self.lazy
-    ///
-    /// 篩型で絞らない: 長さと次の番地はどの値でも (32 ビットで巡回する)
     #[flux_rs::spec(fn(&mut Self, Op, Atomicity, u8, u32) -> bool)]
     fn instruction(&mut self, op: Op, atomicity: Atomicity, len: u8, next: u32) -> bool {
         let mark = self.b.mark();
@@ -258,35 +243,25 @@ struct Exec<'a> {
 
 
 impl Exec<'_> {
-    /// # 契約
-    /// - 後: 命令の前のレジスタの部分 `at` の値 (上位は 0)
-    /// - 変える: self.b
+    /// 命令の前のレジスタの部分 `at` の値 (上位は 0)。
     fn old_part(&mut self, at: RegRef) -> Value {
         let reg = self.old.get(at.reg);
         self.b.extract(reg, at.part)
     }
 
-    /// # 契約
-    /// - 後: 命令の後のレジスタの部分 `at` を `value` にする (他の部分はそのまま)
-    /// - 変える: self.b, self.next
+    /// 命令の後のレジスタの部分 `at` を `value` にする (他の部分はそのまま)。
     fn set_part(&mut self, at: RegRef, value: Value) {
         let reg = self.next.get(at.reg);
         let new = self.b.insert(reg, at.part, value);
         *self.next.slot(at.reg) = new;
     }
 
-    /// # 契約
-    /// - 後: 命令の後のレジスタ `reg` を `value` にする
-    /// - 変える: self.next
+    /// 命令の後のレジスタ `reg` を `value` にする。
     const fn set_reg(&mut self, reg: Reg, value: Value) {
         *self.next.slot(reg) = value;
     }
 
     /// セグメントの基底を足す前の実効アドレス (`regs` の値で)。
-    ///
-    /// # 契約
-    /// - 後: レジスタ `regs` の値での `mem` の実効アドレス (セグメントの基底を足す前、番地の幅で回す)
-    /// - 変える: self.b
     fn offset(&mut self, regs: Regs, mem: MemRef) -> Value {
         let mut sum = self.b.c(mem.disp);
         if let Some(base) = mem.base {
@@ -300,10 +275,6 @@ impl Exec<'_> {
     }
 
     /// 番地を番地の幅で回す。32 ビットならそのまま (式を足さない)。
-    ///
-    /// # 契約
-    /// - 後: 32 ビットの番地なら `value`、16 ビットなら `value & 0xFFFF`
-    /// - 変える: self.b
     fn wrap(&mut self, value: Value, addr: AddrSize) -> Value {
         match addr {
             AddrSize::A32 => value,
@@ -311,9 +282,7 @@ impl Exec<'_> {
         }
     }
 
-    /// # 契約
-    /// - 後: セグメント `seg` の基底 (平らなら 0)
-    /// - 変える: self.b
+    /// セグメント `seg` の基底 (平らなら 0)。
     fn segment(&mut self, seg: Seg) -> Value {
         match seg {
             Seg::Flat => self.b.c(0),
@@ -322,18 +291,14 @@ impl Exec<'_> {
         }
     }
 
-    /// # 契約
-    /// - 後: レジスタ `regs` の値での `mem` の番地 (セグメントの基底を足した後)
-    /// - 変える: self.b
+    /// レジスタ `regs` の値での `mem` の番地 (セグメントの基底を足した後)。
     fn address(&mut self, regs: Regs, mem: MemRef) -> Value {
         let offset = self.offset(regs, mem);
         let base = self.segment(mem.seg);
         self.b.bin(Bin::Add, base, offset)
     }
 
-    /// # 契約
-    /// - 後: 命令の前の状態から読んだ `place` の幅 `width` の値 (メモリなら読み出しの作用を足す)
-    /// - 変える: self.b
+    /// 命令の前の状態から読んだ `place` の幅 `width` の値 (メモリなら読み出しの作用を足す)。
     fn read(&mut self, width: Width, place: Place) -> Value {
         match place {
             Place::Reg(reg) => self.old_part(reg),
@@ -344,9 +309,7 @@ impl Exec<'_> {
         }
     }
 
-    /// # 契約
-    /// - 後: 相手 `operand` の値 (即値は定数)
-    /// - 変える: self.b
+    /// 相手 `operand` の値 (即値は定数)。
     fn operand(&mut self, width: Width, operand: Operand) -> Value {
         match operand {
             Operand::Place(place) => self.read(width, place),
@@ -354,9 +317,7 @@ impl Exec<'_> {
         }
     }
 
-    /// # 契約
-    /// - 後: `place` へ `value` を書く (レジスタなら命令の後の状態、メモリなら命令の書き込みを控える)
-    /// - 変える: self.b, self.next, self.store
+    /// `place` へ `value` を書く (レジスタなら命令の後の状態、メモリなら命令の書き込みを控える)。
     fn write(&mut self, width: Width, place: Place, value: Value) {
         match place {
             Place::Reg(reg) => self.set_part(reg, value),
@@ -368,26 +329,18 @@ impl Exec<'_> {
     }
 
     /// 命令の書き込みを一つ控える。
-    ///
-    /// # 契約
-    /// - 後: 命令の書き込み (幅 `width`、番地 `addr`、値 `value`) を控える (前の控えは置き換える)
-    /// - 変える: self.store
     const fn stage(&mut self, width: Width, addr: Value, value: Value) {
         self.store = Some(Effect::Store { width, addr, value });
     }
 
-    /// # 契約
-    /// - 後: ESP を 4 減らし、新しい ESP への `value` の書き込みを控える
-    /// - 変える: self.b, self.next, self.store
+    /// ESP を 4 減らし、新しい ESP への `value` の書き込みを控える。
     fn push(&mut self, value: Value) {
         let esp = self.b.bin_c(Bin::Sub, self.next.get(Reg::Esp), 4);
         self.set_reg(Reg::Esp, esp);
         self.store = Some(Effect::Store { width: Width::W32, addr: esp, value });
     }
 
-    /// # 契約
-    /// - 後: 命令の後の ESP から読んだ値。ESP を 4 進める
-    /// - 変える: self.b, self.next
+    /// 命令の後の ESP から読んだ値。ESP を 4 進める。
     fn pop(&mut self) -> Value {
         let esp = self.next.get(Reg::Esp);
         let value = self.b.load(Width::W32, esp);

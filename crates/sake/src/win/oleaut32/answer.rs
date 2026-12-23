@@ -45,23 +45,12 @@ impl From<End> for Stop {
 }
 
 /// 失敗の HRESULT `code` で終わる。
-///
-/// # 契約
-/// - 後: `code` を返す答え
-///
-/// 篩型で絞らない: 値はどの値でも (返すだけ)
 #[flux_rs::spec(fn(u32) -> Stop)]
 pub(super) const fn failed(code: u32) -> Stop {
     Stop::Answer(Reply::Return(code))
 }
 
 /// 処理の答え `done` を API の答えにする。
-///
-/// # 契約
-/// - 拒む: 実行の終わりなら `End`
-/// - 後: 値か、途中で決まった答え
-///
-/// 篩型で絞らない: 値はどの値でも (返すだけ)
 #[flux_rs::spec(fn(Result<u32, Stop>) -> Result<Reply, End>)]
 pub(super) fn settled(done: Result<u32, Stop>) -> Result<Reply, End> {
     match done {
@@ -72,11 +61,6 @@ pub(super) fn settled(done: Result<u32, Stop>) -> Result<Reply, End> {
 }
 
 /// 番地 `start` から `offset` バイト後ろ。
-///
-/// # 契約
-/// - 後: 32 ビットで回る和
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストの足し算と同じに回る)
 #[flux_rs::spec(fn(u32, u32) -> Va)]
 pub(super) const fn after(start: u32, offset: u32) -> Va {
     Va::new(start.wrapping_add(offset))

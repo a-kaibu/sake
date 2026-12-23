@@ -79,6 +79,25 @@ fn gdi_spare_written() {
     }
 }
 
+/// 書いた 32 ビットの値がそのまま読め、他の画素は変わらず、外の範囲と白黒のビットマップは何も変えずに拒むこと。
+#[kani::proof]
+#[kani::unwind(6)]
+fn gdi_raws_round_trip() {
+    let format = if kani::any() { Format::Screen } else { Format::Mono };
+    let (mut device, tops) = three(format);
+    let raws: [u32; 2] = kani::any();
+    let start: usize = kani::any();
+    let written = device.write_raws(start, &raws).is_some();
+    assert_eq!(written, format == Format::Screen && start <= 1);
+    let mut now = Vec::with_capacity(3);
+    assert!(device.raws(0..3, &mut now).is_some());
+    for index in 0..3 {
+        let inside = written && start <= index && index < start + 2;
+        assert_eq!(now[index], if inside { raws[index - start] } else { u32::from(tops[index]) << 24 });
+    }
+    assert!(device.raws(1..4, &mut now).is_none() && now.len() == 3);
+}
+
 /// 画面の大きさの番号は画面の画素の数、長さの番号は 96 DPI での mm (四捨五入)、他の番号は測った値のまま。任意の番号と値。
 #[kani::proof]
 #[kani::unwind(1)]

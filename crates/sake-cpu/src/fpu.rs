@@ -159,15 +159,11 @@ pub const fn examine(class: Option<Class>, negative: bool) -> u16 {
 }
 
 /// ST(i) から物理的な番号へ。
-///
-/// # 契約
-/// - 後: TOP が `top` のときの ST(`i`) の物理的な番号 (`top + i` の下位 3 ビット)
 const fn physical(top: RegBits, i: RegBits) -> RegBits {
     top.wrapping_add(i) % 8
 }
 
-/// # 契約
-/// - 後: 物理的な番号 `physical` (下位 3 ビット) の空きの印のビット
+/// 物理的な番号 `physical` (下位 3 ビット) の空きの印のビット。
 #[flux_rs::spec(fn(u8) -> u8{v: v == 1 || v == 2 || v == 4 || v == 8 || v == 16 || v == 32 || v == 64 || v == 128})]
 const fn bit(physical: u8) -> u8 {
     match physical % 8 {

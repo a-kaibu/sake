@@ -80,9 +80,6 @@ fn held(edges: &[(bool, Vec<usize>)], order: &[usize], at: usize) -> bool {
 }
 
 /// 読み込んだ DLL の [`unreached`] と [`detach_order`] の見る形。
-///
-/// # 契約
-/// - 後: 並びの順に、根か (起動のときからあるか、読み込んだ数が 0 でない) と、import する読み込んだ DLL の番号
 #[flux_rs::spec(fn(&[Module]) -> Vec<(bool, Vec<usize>)>)]
 fn edges(modules: &[Module]) -> Vec<(bool, Vec<usize>)> {
     let mut out = Vec::new();
@@ -104,9 +101,6 @@ pub(super) struct Leaving(Vec<String>);
 
 impl Leaving {
     /// 送る順の名前。
-    ///
-    /// # 契約
-    /// - 後: [`leaving`] の決めた順
     #[flux_rs::spec(fn(&Self) -> &[String])]
     pub(super) fn names(&self) -> &[String] {
         &self.0

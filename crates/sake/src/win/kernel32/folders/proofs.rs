@@ -36,7 +36,6 @@ fn directory_security_fields() {
     assert_eq!(super::security::plain_descriptor(bytes), bytes[0] == 0 && bytes[1] == 0 && bytes[2] == 0 && bytes[3] == 0);
 }
 
-
 /// SetCurrentDirectoryW は空の名前 (`resolve_wide` の PATH_NOT_FOUND) だけを ERROR_INVALID_NAME にし、他の名前の誤りは
 /// そのまま返す。RemoveDirectoryW は A 版と同じく、無ければ FILE_NOT_FOUND、途中が無ければ PATH_NOT_FOUND、空でなければ
 /// DIR_NOT_EMPTY、ファイルなら DIRECTORY、拒まれれば ACCESS_DENIED で、起きない失敗は止める (guest/curdirw.golden)。
@@ -109,9 +108,6 @@ fn folders_delete_file_errors() {
 }
 
 /// 任意の記憶域の失敗 (どの種類も選びうる)。
-///
-/// # 契約
-/// - 後: StorageError のどれか一つ
 fn any_storage_error() -> StorageError {
     let all = [
         StorageError::NotFound,

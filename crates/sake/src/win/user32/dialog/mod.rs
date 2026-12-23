@@ -23,6 +23,7 @@ use self::defdlg::def_dlg_proc_a;
 pub(crate) use self::defdlg::def_dlg_returned;
 pub(super) mod items;
 pub(super) mod modal;
+mod end;
 mod show;
 mod units;
 pub use self::units::{centered, to_pixels};
@@ -41,7 +42,7 @@ use crate::end::End;
 use crate::pe::Key;
 use crate::run::CodePage;
 use crate::text::Wide;
-use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, api, unsupported};
 use crate::win::callback::Then;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -51,7 +52,7 @@ use crate::win::{Reply, state};
 use kome::ThreadId;
 use super::control::{self, Control, Kind, SystemClass};
 use super::defproc::{UIS_INITIALIZE, WM_CHANGEUISTATE};
-use super::seq::{Check, Done, Effect, Param, Send, Step, WindowPos};
+use self::end::end_dialog;
 use self::owner::Opening;
 use super::{Family, Hwnd, Life, Rect, Role, Window};
 use self::template::{Name, Template};
@@ -97,11 +98,6 @@ const DWLP_DLGPROC: usize = 4;
 const WM_INITDIALOG: u32 = 0x0110;
 /// DM_GETDEFID。
 const DM_GETDEFID: u32 = 0x0400;
-/// EndDialog が隠す SetWindowPos の旗 (SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_HIDEWINDOW)。
-const SWP_END: u32 = 0x0097;
-/// 見えるダイアログを隠した WM_WINDOWPOSCHANGED の旗 (SWP_END に SWP_NOCLIENTSIZE・SWP_NOCLIENTMOVE と、隠した印。
-/// Windows 実機 guest/dxmenu.golden)。
-const SWP_ENDED: u32 = 0x2000_0000 | SWP_END | super::seq::SWP_NOCLIENTSIZE | super::seq::SWP_NOCLIENTMOVE;
 /// GetDialogBaseUnits (系の書体の 8 × 16。Windows 実機 guest/dialog.golden の base.units)。
 const SYSTEM_BASE_UNITS: u32 = 0x0010_0008;
 
@@ -152,21 +148,12 @@ pub enum DialogStep {
 }
 
 /// 追加のバイトの `offset` の語。
-///
-/// # 契約
-/// - 後: 4 バイトが追加のバイトの中ならその小さい端の語、外なら 0
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&[u8], usize) -> u32)]
 fn extra_word(extra: &[u8], offset: usize) -> u32 {
     extra.get(offset..offset.saturating_add(4)).and_then(|bytes| bytes.try_into().ok()).map_or(0, u32::from_le_bytes)
 }
 
 /// 追加のバイトの `offset` に語 `value` を書く (外なら何もしない)。
-///
-/// # 契約
-/// - 後: 4 バイトが追加のバイトの中なら `value` の小さい端
-/// - 変える: extra
 #[flux_rs::spec(fn(&mut [u8], usize, u32))]
 fn put_word(extra: &mut [u8], offset: usize, value: u32) {
     if let Some(slot) = extra.get_mut(offset..offset.saturating_add(4)) {
@@ -175,12 +162,6 @@ fn put_word(extra: &mut [u8], offset: usize, value: u32) {
 }
 
 /// ダイアログ `hwnd` の状態。
-///
-/// # 契約
-/// - 拒む: ダイアログでなければ `None`
-/// - 後: ダイアログならその状態
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&User, Hwnd) -> Option<&Modal>)]
 fn modal(user: &User, hwnd: Hwnd) -> Option<&Modal> {
     match user.windows.get(&hwnd).map(|window| &window.role) {
@@ -190,12 +171,6 @@ fn modal(user: &User, hwnd: Hwnd) -> Option<&Modal> {
 }
 
 /// ダイアログ `hwnd` の変えられる状態。
-///
-/// # 契約
-/// - 拒む: ダイアログでなければ内部の不変条件の違反
-/// - 後: その状態
-/// - 変える: user.windows
-/// - 失敗: 何も変えない
 fn modal_mut(user: &mut User, hwnd: Hwnd) -> Result<&mut Modal, End> {
     match user.windows.get_mut(&hwnd).map(|window| &mut window.role) {
         Some(Role::Dialog(modal)) => Ok(modal),
@@ -309,7 +284,7 @@ pub(in crate::win::user32) fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32,
         shutdown_reason: false,
         props: Vec::new(),
         menu: None,
-        icons: super::winicon::WindowIcons::NONE,
+        title_icons: super::title_icons::TitleIcons::default(),
         system_menu: None,
         scroll: None,
         family: shape.family,
@@ -339,11 +314,6 @@ pub(super) const fn child_edge(style: u32, ex_style: u32) -> i32 {
 }
 
 /// 長方形 `rect` を各辺から `edge` だけ縮めたもの (潰れれば幅か高さが 0)。
-///
-/// # 契約
-/// - 後: 内側の長方形 (右と下は左と上より小さくならない)
-///
-/// 篩型で絞らない: 幅はどの値でも (飽和で計算する)
 #[must_use]
 #[flux_rs::spec(fn(Rect, i32) -> Rect)]
 pub(super) fn inset(rect: Rect, edge: i32) -> Rect {
@@ -353,9 +323,9 @@ pub(super) fn inset(rect: Rect, edge: i32) -> Rect {
 }
 
 /// # 契約
-/// - 拒む: 測っていない持ち主 ([`owner::owner_of`])、NULL のモジュール、ダイアログの資源の無いモジュール、壊れたテンプレート、測っていない様式・拡張の様式・メニュー・クラス・書体の無いテンプレート、
+/// - 拒む: 測っていない持ち主 ([`owner::owner_of`])、ダイアログの資源の無いモジュール、壊れたテンプレート、測っていない様式・拡張の様式・メニュー・クラス・書体の無いテンプレート、
 ///   メモリのフォントでない書体、作業の領域より大きいダイアログなら `End`
-/// - 後: 無い名前は ERROR_RESOURCE_NAME_NOT_FOUND で -1。他は持ち主があれば止めて (WM_CANCELMODE → WS_DISABLED → WM_ENABLE)、ダイアログを隠したまま作り、WM_SETFONT を送る (続きは [`step`]) @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlgowner::the_default_host_matches_windows)
+/// - 後: NULL のモジュールは実行ファイルの資源を引く (@test(sake::guests dlgnull::the_default_host_matches_windows))。無い名前は ERROR_RESOURCE_NAME_NOT_FOUND で -1。他は持ち主があれば止めて (WM_CANCELMODE → WS_DISABLED → WM_ENABLE)、ダイアログを隠したまま作り、WM_SETFONT を送る (続きは [`step`]) @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlgowner::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読むか、フォントを作った後で止まる
 /// - 順序: 資源を引く → 持ち主を止める → フォント → ダイアログを作る → WM_SETFONT
@@ -364,9 +334,6 @@ pub(super) fn inset(rect: Rect, edge: i32) -> Rect {
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn dialog_box_param_a(ctx: &mut Ctx<'_, '_, User>, (instance, name, owner, dlgproc, param): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "DialogBoxParamA";
-    if instance == 0 {
-        return Err(unsupported(API, User32Case::NullInstanceDialog));
-    }
     let (module, key) = match super::rescursor::resource_key(ctx, API, [instance, name])? {
         Ok(found) => found,
         Err(reply) => return Ok(reply),
@@ -447,7 +414,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
     };
     let code_page = ctx.core().code_page;
     let face = ansi(&font.face, code_page).ok_or(unsupported(API, User32Case::DialogTextNotAnsi))?;
-    let handle = super::needs::dialog_font(ctx, font_height(font.points), u32::from(font.weight.unwrap_or(400)), shell_face(style, &face, code_page))?;
+    let handle = super::needs::dialog_font(ctx, font_height(font.points), font.weight, shell_face(style, &face, code_page))?;
     let (across, down) = super::needs::base_units(ctx, handle).map_err(|error| unsupported(API, font_case(error)))?;
     let units = (across, down);
     let upper = (style & 0xFFFF_0000 & !WS_VISIBLE) | super::frame::WS_CLIPSIBLINGS;
@@ -550,7 +517,7 @@ fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template)
             let shape = Shape {
                 class: SystemClass::Edit, style: control::combo_edit_style(plan.style), ex_style: 0, window: edit, client: edit, text: edit_text,
                 family: Family::Child { parent: child, id: control::COMBO_EDIT_ID },
-                role: Role::Control(Control::new(Kind::Edit { multiline: false, in_combo: true }, font)),
+                role: Role::Control(Control::new(Kind::Edit { multiline: false, in_combo: true, selection: control::edit::Selection::default() }, font)),
             };
             insert(ctx, instance, shape)?;
         }
@@ -614,44 +581,3 @@ pub(crate) fn step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, st
     }
 }
 
-/// # 契約
-/// - 拒む: ダイアログでないウィンドウか、持ち主のある見えるダイアログなら `End`
-/// - 後: 値を覚え (二度目は上書き)、開くときに止めた持ち主があれば (一度だけ) 動かして WM_ENABLE (真) を送り、(見えればフォーカスをダイアログへ戻してから) SWP_HIDEWINDOW の WM_WINDOWPOSCHANGING を送り、見えれば隠して WM_WINDOWPOSCHANGED を送って TRUE (最後のエラーは、見えるダイアログでは 0、隠れたダイアログでは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE @test(sake::guests dialog::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 値を覚えた後で列を始める途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn end_dialog(ctx: &mut Ctx<'_, '_, User>, (hwnd, result): (u32, u32)) -> Result<Reply, End> {
-    const API: &str = "EndDialog";
-    let at = ctx.at();
-    if let Err(reply) = super::api::window_or_fail(ctx, hwnd, FALSE)? {
-        return Ok(reply);
-    }
-    let handle = Hwnd(hwnd);
-    if modal(ctx.dll(), handle).is_none() {
-        return Err(unsupported(API, User32Case::EndNonDialog));
-    }
-    let shown = super::family::shown(ctx.dll(), handle);
-    let modal = modal_mut(ctx.dll_mut(), handle)?;
-    *modal = modal.ended_with(result);
-    let owner = modal.owner.take();
-    let pos = Param::Pos(WindowPos { hwnd: handle, after: 0, rect: [0; 4], flags: SWP_END });
-    let mut steps = owner::enable_steps(owner);
-    // 見えるダイアログは、フォーカスをダイアログへ戻してから隠す (Windows 実機 guest/dxmenu.golden の end)。
-    if shown {
-        if steps.is_empty() {
-            steps.push(Step::Focus(handle));
-        } else {
-            return Err(unsupported(API, User32Case::DialogShowOwned));
-        }
-    }
-    steps.push(Step::Send(Send { hwnd: handle, message: super::input::WM_WINDOWPOSCHANGING, wparam: Param::Value(0), lparam: pos, check: Check::Nothing }));
-    if shown {
-        let placed = Param::Placed { hwnd: handle, after: 0, flags: SWP_ENDED };
-        steps.push(Step::Effect(Effect::Hide(handle)));
-        steps.push(Step::Send(Send { hwnd: handle, message: super::input::WM_WINDOWPOSCHANGED, wparam: Param::Value(0), lparam: placed, check: Check::Nothing }));
-        steps.push(Step::Succeed);
-    }
-    super::seq::run(ctx, at.thread, steps, Done::Value(TRUE))
-}

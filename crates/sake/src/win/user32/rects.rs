@@ -26,14 +26,6 @@ pub static APIS: [Api; 10] = [
 ];
 
 /// 矩形を読む。
-///
-/// # 契約
-/// - 拒む: 読めない矩形なら `End`
-/// - 後: [左, 上, 右, 下]
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<[i32; 4], End>)]
 pub(super) fn read_rect_at(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr: u32) -> Result<[i32; 4], End> {
     let at = ctx.at();
@@ -44,14 +36,6 @@ pub(super) fn read_rect_at(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr:
 }
 
 /// 矩形を書く。
-///
-/// # 契約
-/// - 拒む: 書けない矩形なら `End`
-/// - 後: 4 つの語を書く
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, [i32; 4]) -> Result<(), End>)]
 pub(super) fn write_rect_at(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr: u32, [left, top, right, bottom]: [i32; 4]) -> Result<(), End> {
     let bytes = Rect { left, top, right, bottom }.bytes();
@@ -62,26 +46,12 @@ pub(super) fn write_rect_at(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr
 }
 
 /// 空か: 幅か高さが 0 か負。
-///
-/// # 契約
-/// - 拒む: なし
-/// - 後: 空なら true
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn([i32; 4]) -> bool)]
 pub(super) const fn empty([l, t, r, b]: [i32; 4]) -> bool {
     r <= l || b <= t
 }
 
-/// # 契約
-/// - 拒む: 書けない RECT なら `End`
-/// - 後: 矩形を立てて TRUE。NULL なら FALSE
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — メモリを読み書きするために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 矩形を立てて TRUE。NULL なら FALSE。
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn set_rect(ctx: &mut Ctx<'_, '_, User>, (rect, l, t, r, b): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     if rect == 0 {
@@ -91,13 +61,7 @@ fn set_rect(ctx: &mut Ctx<'_, '_, User>, (rect, l, t, r, b): (u32, u32, u32, u32
     Ok(Reply::Return(TRUE))
 }
 
-/// # 契約
-/// - 拒む: 書けない RECT なら `End`
-/// - 後: 矩形を 0 にして TRUE。NULL なら FALSE
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — メモリを読み書きするために借りる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+/// 矩形を 0 にして TRUE。NULL なら FALSE。
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn set_rect_empty(ctx: &mut Ctx<'_, '_, User>, (rect,): (u32,)) -> Result<Reply, End> {
     if rect == 0 {
@@ -107,13 +71,7 @@ fn set_rect_empty(ctx: &mut Ctx<'_, '_, User>, (rect,): (u32,)) -> Result<Reply,
     Ok(Reply::Return(TRUE))
 }
 
-/// # 契約
-/// - 拒む: 読めないか書けない RECT なら `End`
-/// - 後: 矩形を複写して TRUE。NULL なら FALSE
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — メモリを読み書きするために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 矩形を複写して TRUE。NULL なら FALSE。
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn copy_rect(ctx: &mut Ctx<'_, '_, User>, (dst, src): (u32, u32)) -> Result<Reply, End> {
     if dst == 0 || src == 0 {
@@ -124,13 +82,7 @@ fn copy_rect(ctx: &mut Ctx<'_, '_, User>, (dst, src): (u32, u32)) -> Result<Repl
     Ok(Reply::Return(TRUE))
 }
 
-/// # 契約
-/// - 拒む: 読めないか書けない RECT なら `End`
-/// - 後: 4 辺を変換して書き戻し TRUE。NULL なら FALSE
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — メモリを読み書きするために借りる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+/// 4 辺を変換して書き戻し TRUE。NULL なら FALSE。
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, [u32; 3], fn([i32; 4], i32, i32) -> [i32; 4]) -> Result<Reply, End>)]
 fn transform(ctx: &mut Ctx<'_, '_, User>, api: &'static str, [rect, dx, dy]: [u32; 3], op: fn([i32; 4], i32, i32) -> [i32; 4]) -> Result<Reply, End> {
     if rect == 0 {
@@ -160,37 +112,19 @@ pub(super) const fn offset([l, t, r, b]: [i32; 4], dx: i32, dy: i32) -> [i32; 4]
     [l.wrapping_add(dx), t.wrapping_add(dy), r.wrapping_add(dx), b.wrapping_add(dy)]
 }
 
-/// # 契約
-/// - 拒む: 読めないか書けない RECT なら `End`
-/// - 後: 左右に dx・上下に dy だけ膨らませて TRUE。NULL なら FALSE
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — メモリを読み書きするために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 左右に dx・上下に dy だけ膨らませて TRUE。NULL なら FALSE。
 #[flux_rs::spec(fn(&mut Ctx<User>, [u32; 3]) -> Result<Reply, End>)]
 fn inflate_rect(ctx: &mut Ctx<'_, '_, User>, args: [u32; 3]) -> Result<Reply, End> {
     transform(ctx, "InflateRect", args, inflate)
 }
 
-/// # 契約
-/// - 拒む: 読めないか書けない RECT なら `End`
-/// - 後: dx・dy だけずらして TRUE。NULL なら FALSE
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — メモリを読み書きするために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// dx・dy だけずらして TRUE。NULL なら FALSE。
 #[flux_rs::spec(fn(&mut Ctx<User>, [u32; 3]) -> Result<Reply, End>)]
 fn offset_rect(ctx: &mut Ctx<'_, '_, User>, args: [u32; 3]) -> Result<Reply, End> {
     transform(ctx, "OffsetRect", args, offset)
 }
 
-/// # 契約
-/// - 拒む: 読めない RECT なら `End`
-/// - 後: 幅か高さが 0 か負なら TRUE。NULL なら TRUE (実機で測った)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — メモリを読み書きするために借りる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+/// 幅か高さが 0 か負なら TRUE。NULL なら TRUE (実機で測った)。
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn is_rect_empty(ctx: &mut Ctx<'_, '_, User>, (rect,): (u32,)) -> Result<Reply, End> {
     if rect == 0 {
@@ -200,14 +134,6 @@ fn is_rect_empty(ctx: &mut Ctx<'_, '_, User>, (rect,): (u32,)) -> Result<Reply, 
 }
 
 /// 二つの矩形を両方とも読み終えてから結果を書き戻す。出力先と入力の番地が同じでもよい。
-///
-/// # 契約
-/// - 拒む: 読めないか書けない RECT なら `End`
-/// - 後: 結果を書き、空なら FALSE。NULL があれば書かずに FALSE
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — メモリを読み書きするために借りる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, [u32; 3], fn([i32; 4], [i32; 4]) -> [i32; 4]) -> Result<Reply, End>)]
 fn combine(ctx: &mut Ctx<'_, '_, User>, api: &'static str, [dst, a, b]: [u32; 3], op: fn([i32; 4], [i32; 4]) -> [i32; 4]) -> Result<Reply, End> {
     if dst == 0 || a == 0 || b == 0 {
@@ -281,49 +207,25 @@ pub(super) fn difference(a: [i32; 4], b: [i32; 4]) -> [i32; 4] {
     a
 }
 
-/// # 契約
-/// - 拒む: 読めないか書けない RECT なら `End`
-/// - 後: 空でない入力を囲む矩形を書いて TRUE。両方空なら 0 を書いて FALSE。NULL なら FALSE
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — メモリを読み書きするために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 空でない入力を囲む矩形を書いて TRUE。両方空なら 0 を書いて FALSE。NULL なら FALSE。
 #[flux_rs::spec(fn(&mut Ctx<User>, [u32; 3]) -> Result<Reply, End>)]
 fn union_rect(ctx: &mut Ctx<'_, '_, User>, args: [u32; 3]) -> Result<Reply, End> {
     combine(ctx, "UnionRect", args, union)
 }
 
-/// # 契約
-/// - 拒む: 読めないか書けない RECT なら `End`
-/// - 後: 重なりを書く。重なりが空 (接するだけも) なら 0 を書いて FALSE。NULL なら FALSE
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — メモリを読み書きするために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 重なりを書く。重なりが空 (接するだけも) なら 0 を書いて FALSE。NULL なら FALSE。
 #[flux_rs::spec(fn(&mut Ctx<User>, [u32; 3]) -> Result<Reply, End>)]
 fn intersect_rect(ctx: &mut Ctx<'_, '_, User>, args: [u32; 3]) -> Result<Reply, End> {
     combine(ctx, "IntersectRect", args, intersection)
 }
 
-/// # 契約
-/// - 拒む: 読めないか書けない RECT なら `End`
-/// - 後: a から b を引いた残りを囲む矩形を書く。初めから a が空ならそのまま FALSE。全部引かれるなら 0 を書いて FALSE。NULL なら FALSE
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — メモリを読み書きするために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// a から b を引いた残りを囲む矩形を書く。初めから a が空ならそのまま FALSE。全部引かれるなら 0 を書いて FALSE。NULL なら FALSE。
 #[flux_rs::spec(fn(&mut Ctx<User>, [u32; 3]) -> Result<Reply, End>)]
 fn subtract_rect(ctx: &mut Ctx<'_, '_, User>, args: [u32; 3]) -> Result<Reply, End> {
     combine(ctx, "SubtractRect", args, difference)
 }
 
-/// # 契約
-/// - 拒む: 読めない RECT なら `End`
-/// - 後: 4 つの欄が全て同じなら TRUE。NULL なら FALSE
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — メモリを読み書きするために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 4 つの欄が全て同じなら TRUE。NULL なら FALSE。
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn equal_rect(ctx: &mut Ctx<'_, '_, User>, (a, b): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "EqualRect";

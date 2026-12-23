@@ -92,24 +92,12 @@ pub(in crate::win) enum Header {
 }
 
 /// 中身の `at` からの 16 ビット。
-///
-/// # 契約
-/// - 拒む: 届かなければ `None`
-/// - 後: リトルエンディアンの値
-///
-/// 篩型で絞らない: 位置はどの値でも (届かなければ None)
 #[flux_rs::spec(fn(&[u8], usize) -> Option<u32>)]
 fn half(bytes: &[u8], at: usize) -> Option<u32> {
     read_le(bytes, at, 2)
 }
 
 /// 中身の `at` からの 32 ビット。
-///
-/// # 契約
-/// - 拒む: 届かなければ `None`
-/// - 後: リトルエンディアンの値
-///
-/// 篩型で絞らない: 位置はどの値でも (届かなければ None)
 #[flux_rs::spec(fn(&[u8], usize) -> Option<u32>)]
 fn word(bytes: &[u8], at: usize) -> Option<u32> {
     read_le(bytes, at, 4)
@@ -198,12 +186,6 @@ struct Fields {
 }
 
 /// BITMAPINFOHEADER の値。
-///
-/// # 契約
-/// - 拒む: 40 バイトに足りなければ `None`
-/// - 後: 幅・高さ・planes・ビット数・圧縮・biClrUsed・biSizeImage
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[u8]) -> Option<Fields>)]
 fn info_fields(head: &[u8]) -> Option<Fields> {
     Some(Fields {
@@ -218,12 +200,6 @@ fn info_fields(head: &[u8]) -> Option<Fields> {
 }
 
 /// BITMAPCOREHEADER の値 (幅と高さは符号の無い 16 ビット、圧縮は無い)。
-///
-/// # 契約
-/// - 拒む: 12 バイトに足りなければ `None`
-/// - 後: 幅・高さ・planes・ビット数、圧縮 0・色の数 0・画像の大きさ 0
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[u8]) -> Option<Fields>)]
 fn core_fields(head: &[u8]) -> Option<Fields> {
     Some(Fields {
@@ -272,12 +248,6 @@ impl Pixels {
 }
 
 /// 色表の `index` 番目の色。
-///
-/// # 契約
-/// - 拒む: 色表の外か中身に届かなければ `None`
-/// - 後: 項目の青・緑・赤
-///
-/// 篩型で絞らない: 番号はどの値でも (届かなければ None)
 #[flux_rs::spec(fn(&Layout, &[u8], u32) -> Option<Rgb>)]
 fn color(layout: &Layout, bytes: &[u8], index: u32) -> Option<Rgb> {
     if index >= layout.palette_len {
@@ -381,12 +351,6 @@ pub(in crate::win) fn unused_bits(layout: &Layout, bytes: &[u8]) -> Option<Vec<b
 }
 
 /// 行 `row` の `x` 番目の画素の色と、残すバイト (32 ビットの BI_RGB の上の 8 ビット、他は 0)。
-///
-/// # 契約
-/// - 拒む: 行に届かないか色表の外の番号は `None`
-/// - 後: `decode` の画素の規則の色
-///
-/// 篩型で絞らない: 位置はどの値でも (届かなければ None)
 #[flux_rs::spec(fn(&Layout, &[u8], &[u8], usize) -> Option<(Rgb, u8)>)]
 fn packed_pixel(layout: &Layout, bytes: &[u8], row: &[u8], x: usize) -> Option<(Rgb, u8)> {
     let channels = |masks: Masks, raw: u32| {
@@ -464,12 +428,6 @@ pub(in crate::win) fn expand_rle(code: &[u8], nibbles: bool, width: usize, heigh
 }
 
 /// 画像の中なら (`x`, `y`) に番号 `index` を書く。
-///
-/// # 契約
-/// - 後: `x` < `width` で並びの中なら書き、外なら何もしない
-/// - 変える: indexes
-///
-/// 篩型で絞らない: 位置はどの値でも (外なら書かない)
 #[flux_rs::spec(fn(&mut [Option<u8>], usize, usize, usize, u8))]
 fn put_index(indexes: &mut [Option<u8>], width: usize, x: usize, y: usize, index: u8) {
     if x >= width {

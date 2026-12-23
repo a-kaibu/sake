@@ -3,7 +3,61 @@
 use std::collections::BTreeSet;
 
 use crate::rules::{CI, CPU_MANIFEST, SAKE_MANIFEST, VM_RS};
-use crate::{Repo, Report, Rule, arch, contract, exceptions};
+use crate::{Repo, Report, Rule, arch, exceptions};
+
+/// 製品の crate の置き場。試験・検査・計測・lint の crate は外す。
+pub(crate) const PRODUCT: &[&str] = &[
+    "crates/sake/src/",
+    "crates/sake-arm64/src/",
+    "crates/sake-cli/src/",
+    "crates/sake-core/src/",
+    "crates/sake-cpu/src/",
+    "crates/sake-crt/src/",
+    "crates/sake-files/src/",
+    "crates/sake-process/src/",
+    "crates/sake-guestmem/src/",
+    "crates/sake-mem/src/",
+    "crates/sake-host-fake/src/",
+    "crates/sake-host-native/src/",
+    "crates/sake-isa/src/",
+    "crates/sake-jit/src/",
+    "crates/sake-image/src/",
+    "crates/sake-gl/src/",
+    "crates/sake-linux/src/",
+    "crates/sake-mac/src/",
+    "crates/sake-macho/src/",
+    "crates/sake-mpeg1/src/",
+    "crates/sake-node/src/",
+    "crates/sake-ssa/src/",
+    "crates/sake-wasm/src/",
+    "crates/sake-wasmi/src/",
+    "crates/sake-win16/src/",
+    "crates/sake-win64/src/",
+    "crates/sake-x64/src/",
+];
+
+/// 製品の範囲の外で Flux が確かめる crate。
+const FLUX_ONLY: [&str; 1] = ["crates/sake-meter/src/"];
+
+/// [`PRODUCT`] の中の、試験と証明でないファイル。
+pub(crate) fn product(repo: &Repo) -> Vec<(&str, &str)> {
+    PRODUCT
+        .iter()
+        .flat_map(|prefix| repo.under(prefix, ".rs"))
+        .filter(|(path, _)| !path.ends_with("/tests.rs") && !path.ends_with("/proofs.rs") && !path.contains("/proofs/"))
+        .collect()
+}
+
+/// Flux で検査する crate は全て [`PRODUCT`] にある (新しい crate を足し忘れると、篩型や互換設定の規則がどれも見ない)。
+fn listed(repo: &Repo, report: &mut Report) {
+    for (path, text) in repo.under("crates/", "/Cargo.toml") {
+        let sources = path.replacen("Cargo.toml", "src/", 1);
+        let known = PRODUCT.contains(&sources.as_str()) || FLUX_ONLY.contains(&sources.as_str());
+        if text.contains("[package.metadata.flux]") && !known {
+            report.add(path, 1, "Flux で検査する crate が製品の crate の一覧 (sake-lint の scope.rs の PRODUCT) に無い");
+        }
+    }
+}
 
 /// ワークスペースの外 (checks/) の unsafe は、docs/exceptions.toml の例外がある所だけ。
 pub fn unsafe_outside(repo: &Repo, report: &mut Report) {
@@ -40,11 +94,12 @@ const FLUX_BREAK: &str = "s/^    if count == 0 {$/    if count == 32 {/";
 
 /// 篩型の検査の範囲。
 pub fn flux_scope(repo: &Repo, report: &mut Report) {
+    listed(repo, report);
     if !repo.text(CI).contains("run: scripts/ci/flux.sh") {
         report.add(CI, 1, "CI に scripts/ci/flux.sh を走らせるジョブが無い");
     }
     // 製品の crate (契約を求める範囲と同じ) は全て Flux で確かめる。
-    for prefix in contract::SCOPE {
+    for prefix in PRODUCT {
         let manifest = prefix.replace("src/", "Cargo.toml");
         let manifest_text = repo.text(&manifest).replace("\r\n", "\n");
         if !manifest_text.contains("[package.metadata.flux]\nenabled = true") {
@@ -65,7 +120,7 @@ pub fn flux_scope(repo: &Repo, report: &mut Report) {
     }
     // 固定した版の Flux は `Box<T>` から `Box<dyn ..>` への変換を扱えず、その関数の検査が内部の誤りで
     // 止まる。trait object を持つなら借り (`&mut dyn ..`) にし、持ち主は具体的な型 (関連型) で持つ。
-    for (path, text) in contract::scope(repo) {
+    for (path, text) in product(repo) {
         for (line, code) in arch::code_lines(text) {
             if let Some(owner) = UNSIZED_OWNERS.iter().find(|owner| code.contains(*owner)) {
                 report.add(path, line, format!("`{owner} ..>` は Flux が確かめられない: 借り (`&mut dyn ..`) か具体的な型にする"));
@@ -73,7 +128,7 @@ pub fn flux_scope(repo: &Repo, report: &mut Report) {
         }
     }
     // 可変の借りを含む組への型紙 (`if let (A, Some(b)) = (x, &mut self.f)`) は、その関数の検査が内部の誤りで止まる。
-    for (path, text) in contract::scope(repo) {
+    for (path, text) in product(repo) {
         for (line, code) in arch::code_lines(text) {
             let pattern = code.contains("if let (") || code.contains("match (");
             if pattern && code.contains(", &mut ") {
@@ -84,7 +139,7 @@ pub fn flux_scope(repo: &Repo, report: &mut Report) {
     // 他の crate の `Bus` のメモリの読み (`bus.fetch(..)`・`bus.load(..)`) の結果を `.ok()`・`.is_err()`・`.is_ok()` で
     // 読むと、その関数の検査が内部の誤りで止まる (sake-cpu の中の同じ書き方は通る)。計測器の借り
     // (`meter()` の `Option<&mut dyn Meter>`) を閉包 (`and_then`・`map`) で読むのも同じ。
-    for (path, text) in contract::scope(repo).into_iter().filter(|(path, _)| !path.starts_with("crates/sake-cpu/")) {
+    for (path, text) in product(repo).into_iter().filter(|(path, _)| !path.starts_with("crates/sake-cpu/")) {
         for (line, code) in arch::code_lines(text) {
             let read = [".fetch(", ".load("].iter().any(|call| code.contains(call)) && [").ok()", ").is_err()", ").is_ok()"].iter().any(|then| code.contains(then));
             let lent = [".meter().and_then(", ".meter().map("].iter().any(|then| code.contains(then));
@@ -97,7 +152,7 @@ pub fn flux_scope(repo: &Repo, report: &mut Report) {
             }
         }
     }
-    for (path, text) in contract::scope(repo) {
+    for (path, text) in product(repo) {
         for line in tuple_clones(text) {
             report.add(path, line, "組の欄を持つ構造体の導いた `Clone` (Copy でない) は Flux が止まる: 写せる欄は写して作る `Clone` を書く");
         }
@@ -244,10 +299,13 @@ fn every_test_listed(repo: &Repo, report: &mut Report, listed: &[&str]) {
     }
 }
 
-/// crates/sake/src のファイルの、そのファイルの試験のモジュール (`<名前>/tests.rs` か、ファイルの中の `mod tests {`) の
+/// crate の src の下のファイル `relative` (src からの相対) の、そのファイルの試験のモジュール (`<名前>/tests.rs` か、ファイルの中の `mod tests {`) の
 /// モジュールのパス (`win::pixels::tests`)。試験のモジュールでなければ `None`。
-fn unit_test_module(path: &str, text: &str) -> Option<String> {
-    let relative = path.strip_prefix("crates/sake/src/")?.strip_suffix(".rs")?;
+fn unit_test_module(relative: &str, text: &str) -> Option<String> {
+    let relative = relative.strip_suffix(".rs")?;
+    if relative == "tests" {
+        return Some(String::from("tests"));
+    }
     if let Some(parent) = relative.strip_suffix("/tests") {
         return Some(format!("{}::tests", parent.replace('/', "::")));
     }
@@ -261,14 +319,23 @@ fn unit_test_module(path: &str, text: &str) -> Option<String> {
     Some(format!("{}::tests", module.replace('/', "::")))
 }
 
-/// crates/sake の単体試験 (`<名前>/tests.rs` と、ファイルの中の `mod tests {` の後の `#[test]` の関数) も、どれも
-/// docs/tests.txt にある (足し忘れを CI の試験の照合より先に見つける)。
+/// src/lib.rs の無い crate の単体試験の名前が、crate の名前の後に付ける実行ファイルの名前 (`::bin/sake`。Cargo.toml の `[[bin]]`)。
+fn binary_name(repo: &Repo, krate: &str) -> String {
+    let text = repo.text(&format!("crates/{krate}/Cargo.toml"));
+    let named = text.split_once("[[bin]]").and_then(|(_, rest)| rest.lines().find_map(|line| line.strip_prefix("name = \"")?.strip_suffix('"')));
+    format!("::bin/{}", named.unwrap_or(krate))
+}
+
+/// どの crate の単体試験も (`<名前>/tests.rs` と、ファイルの中の `mod tests {` の後の `#[test]` の関数)
+/// docs/tests.txt にある (crate を足したときも。足し忘れを CI の試験の照合より先に見つける)。
 fn unit_tests_listed(repo: &Repo, report: &mut Report, listed: &[&str]) {
-    for (path, text) in repo.under("crates/sake/src/", ".rs") {
-        let Some(module) = unit_test_module(path, text) else { continue };
+    for (path, text) in repo.under("crates/", ".rs") {
+        let Some((krate, relative)) = path.strip_prefix("crates/").and_then(|rest| rest.split_once("/src/")) else { continue };
+        let Some(module) = unit_test_module(relative, text) else { continue };
         // ファイルの中の試験のモジュールは `mod tests {` の行より後だけを見る。
         let start = if path.ends_with("/tests.rs") { 0 } else { text.lines().position(|line| line == "mod tests {").unwrap_or(0) };
-        unlisted_tests(report, listed, path, text, start, &format!("sake {module}::"));
+        let binary = if repo.has(&format!("crates/{krate}/src/lib.rs")) { String::new() } else { binary_name(repo, krate) };
+        unlisted_tests(report, listed, path, text, start, &format!("{krate}{binary} {module}::"));
     }
 }
 
@@ -307,11 +374,16 @@ fn unlisted_tests(report: &mut Report, listed: &[&str], path: &str, text: &str, 
     let lines: Vec<&str> = text.lines().collect();
     for (at, line) in lines.iter().enumerate().skip(start) {
         // ファイルの根の試験 (prefix が空白で終わる) は字下げの無いものだけ (字下げのものは macro が作るモジュールの中)。
-        if line.trim() != "#[test]" || (prefix.ends_with(' ') && line.starts_with(' ')) {
+        // `mod tests {` の中の試験は字下げしてある。字下げの無い行は、文字列に書いたソースの例。
+        if line.trim() != "#[test]" || (prefix.ends_with(' ') && line.starts_with(' ')) || (start > 0 && *line == "#[test]") {
             continue;
         }
         let next = lines.get(at.saturating_add(1)).map_or("", |next| next.trim());
         let Some(name) = next.strip_prefix("fn ").and_then(|rest| rest.split('(').next()) else { continue };
+        // 宣言マクロの型紙の名前 (`$name`) は試験の名前でない。
+        if name.starts_with('$') {
+            continue;
+        }
         let wanted = format!("{prefix}{name}");
         if !listed.contains(&wanted.as_str()) {
             report.add(path, at.saturating_add(2), format!("試験 {wanted} が {TESTS_TXT} に無い"));
@@ -321,6 +393,10 @@ fn unlisted_tests(report: &mut Report, listed: &[&str], path: &str, text: &str, 
 
 /// CI の一つの試験の上限 (手元の 30 秒の三倍)。
 const CI_LIMIT: &str = "slow-timeout = { period = \"10s\", terminate-after = 9 }";
+
+/// 全ての規則の壊し方を一つのプロセスで確かめる試験の、CI の上限 (手元の 50 秒の四倍余り。壊し方が増えるほど長くなり、90 秒では遅い
+/// 機械で時間切れになった)。
+const CI_BREAKAGES: &str = "\n[[profile.ci.overrides]]\nfilter = \"package(sake-lint) & test(=tests::every_rule_detects_each_of_its_breakages)\"\nslow-timeout = { period = \"10s\", terminate-after = 24 }\n";
 
 /// 試験の時間の予算: 一つの試験の上限、全体の予算、走る試験の一覧。
 pub fn test_budget(repo: &Repo, report: &mut Report) {
@@ -338,6 +414,9 @@ pub fn test_budget(repo: &Repo, report: &mut Report) {
         if section.contains("test-threads") {
             report.add(NEXTEST, 1, format!("{profile} が test-threads を変えている (CPU の数のまま並べる)"));
         }
+    }
+    if !nextest.contains(CI_BREAKAGES) {
+        report.add(NEXTEST, 1, "規則の壊し方を全て確かめる試験に、CI の自分の上限 (terminate-after = 24) が無い (全てを確かめ直す PR が遅い機械で時間切れになる)");
     }
     let script = repo.text(TEST_SH);
     if !script.contains("cargo nextest run \"${packages[@]}\" --locked --profile ci") {
@@ -377,8 +456,8 @@ const HOT_DEV_DEPS: [&str; 4] = ["iced-x86", "sake-lint", "syn", "proc-macro2"];
 const INTERPRETER: [&str; 3] = ["wasmi", "wasmi_core", "wasmi_ir"];
 /// 実行器の作り方: 最適化し、自己検査を外し、単位をまたぐ呼び出しを埋め込めるように一つの単位で作る。
 const INTERPRETER_PROFILE: &str = "opt-level = 2\ndebug-assertions = false\ncodegen-units = 1\n";
-/// 実行器の命令の回し方。末尾の呼び出しの最適化に頼る既定の形は、その最適化が効かないビルドでスタックがあふれる。
-const INTERPRETER_LOOP: &str = "wasmi = { version = \"2.0\", features = [\"simd\", \"portable-dispatch\"] }";
+/// 実行器の release の作り方。
+const INTERPRETER_UNIT: &str = "codegen-units = 1\n";
 /// z3 への問いの終わり (ビット列用の解き方 qfbv)。
 const SMT_CHECK: &str = "const CHECK: &str = \"(check-sat-using qfbv)\\n\";";
 /// z3 を呼ぶ試験の道具。
@@ -399,9 +478,9 @@ fn fast_tests(repo: &Repo, report: &mut Report) {
         if !workspace.contains(&format!("[profile.test.package.{name}]\n{INTERPRETER_PROFILE}")) {
             report.add(WORKSPACE_TOML, 1, format!("{name} を試験で速い形に作っていない ([profile.test.package.{name}] の opt-level = 2・debug-assertions = false・codegen-units = 1)"));
         }
-    }
-    if !workspace.contains(INTERPRETER_LOOP) {
-        report.add(WORKSPACE_TOML, 1, format!("wasmi の命令の回し方が輪に決まっていない (`{INTERPRETER_LOOP}`)"));
+        if !workspace.contains(&format!("[profile.release.package.{name}]\n{INTERPRETER_UNIT}")) {
+            report.add(WORKSPACE_TOML, 1, format!("{name} を release で一つの単位で作っていない (命令を読む関数を輪に埋め込めず、体験版と性能の数が 4 倍重くなる。[profile.release.package.{name}] の codegen-units = 1)"));
+        }
     }
     let smt = repo.text(crate::ssa::SMT_RS);
     if !smt.contains(SMT_CHECK) {
@@ -428,6 +507,7 @@ pub(crate) const TEST_BUDGET: Rule = Rule {
     breaks: &[
         |repo| repo.edit(".config/nextest.toml", |text| text.replacen("slow-timeout = { period = \"10s\", terminate-after = 3 }", "slow-timeout = \"10s\"", 1)),
         |repo| repo.edit(".config/nextest.toml", |text| text.replace("terminate-after = 9", "terminate-after = 3")),
+        |repo| repo.edit(".config/nextest.toml", |text| text.replace("terminate-after = 24", "terminate-after = 9")),
         |repo| repo.append("scripts/ci/test.sh", "if [ \"$elapsed\" -gt 60 ]; then\n    exit 1\nfi\n"),
         |repo| repo.append("scripts/ci/test.sh", "(( SECONDS > 90 )) && exit 1\n"),
         |repo| repo.edit(CI, |text| text.replace("run: scripts/ci/bench.sh", "run: echo bench")),
@@ -450,13 +530,15 @@ pub(crate) const TEST_BUDGET: Rule = Rule {
         |repo| repo.append("crates/sake/tests/exportsdm.rs", "#[test]\nfn root_test_not_listed() {}\n"),
         |repo| repo.append("crates/sake/tests/window.rs", "#[test]\nfn not_listed() {}\n"),
         |repo| repo.edit("crates/sake/src/win/pixels.rs", |text| text.replace("    fn masks_from_words_take_contiguous_fields(", "    fn masks_renamed_and_not_listed(")),
+        |repo| repo.append("crates/sake-image/src/convert/tests.rs", "#[test]\nfn not_listed() {}\n"),
+        |repo| repo.edit("crates/sake-cli/src/linux/input.rs", |text| text.replace("fn random_bytes_differ(", "fn random_bytes_not_listed(")),
         |repo| repo.edit("crates/sake/src/win/kernel32/nls/tests.rs", |text| text.replace("fn the_table_matches_the_golden(", "fn the_table_not_listed(")),
         |repo| repo.edit(WORKSPACE_TOML, |text| text.replace("[profile.test.package.iced-x86]\nopt-level = 2", "[profile.test.package.iced-x86]\nopt-level = 0")),
         |repo| repo.edit(WORKSPACE_TOML, |text| text.replace("[profile.test.package.sake-lint]\nopt-level = 2\n", "")),
         |repo| repo.edit(WORKSPACE_TOML, |text| text.replace("[profile.test.package.wasmi_ir]\nopt-level = 2\n", "[profile.test.package.wasmi_ir]\n")),
         |repo| repo.edit(WORKSPACE_TOML, |text| text.replace("[profile.test.package.wasmi_core]\nopt-level = 2\ndebug-assertions = false\n", "[profile.test.package.wasmi_core]\nopt-level = 2\n")),
         |repo| repo.edit(WORKSPACE_TOML, |text| text.replace("codegen-units = 1\n[profile.test.package.wasmi_ir]", "[profile.test.package.wasmi_ir]")),
-        |repo| repo.edit(WORKSPACE_TOML, |text| text.replace(", \"portable-dispatch\"", "")),
+        |repo| repo.edit(WORKSPACE_TOML, |text| text.replace("[profile.release.package.wasmi_ir]\ncodegen-units = 1\n", "")),
         |repo| repo.edit(crate::ssa::SMT_RS, |text| text.replace("float::asked(&out, CHECK)", "float::asked(&out, \"(check-sat)\\n\")")),
         |repo| repo.edit(SMT_HARNESS, |text| text.replace("queries.chunks(size)", "queries.chunks(queries.len().max(1))")),
     ],
@@ -473,11 +555,11 @@ pub(crate) const BREAKS: &[fn(&mut Repo)] = &[
         |repo| repo.edit("crates/sake-jit/src/lib.rs", |text| text.replace(FLUX_CORE, "")),
         |repo| repo.edit("crates/sake-cli/src/main.rs", |text| text.replace(FLUX_CORE, "")),
         |repo| repo.append(VM_RS, &["#[flux_rs::tru", "sted]\nfn unchecked() {}"].concat()),
-        |repo| repo.append("crates/sake/src/mem.rs", &["pub struct Held(Box<d", "yn sake_guestmem::region::Region>);"].concat()),
+        |repo| repo.append("crates/sake-mem/src/mem.rs", &["pub struct Held(Box<d", "yn sake_guestmem::region::Region>);"].concat()),
         |repo| repo.append("crates/sake-guestmem/src/region.rs", &["pub fn shared(r: VecRegion) -> std::rc::Rc<d", "yn Region> { std::rc::Rc::new(r) }"].concat()),
         |repo| repo.edit("crates/sake/src/win/user32/cursor.rs", |text| text.replacen("#[derive(Debug, PartialEq, Eq)]\npub struct Cursor {", "#[derive(Clone, Debug, PartialEq, Eq)]\npub struct Cursor {", 1)),
-        |repo| repo.edit("crates/sake-node/src/host.rs", |text| text.replace("if matches!(stream, Stream::Out)\n            && let Some(bench) = self.bench.as_mut()\n", &["if let (Stream::Out, Some(bench)) = (stream, &mu", "t self.bench)\n"].concat())),
+        |repo| repo.edit("crates/sake-node/src/host.rs", |text| text.replace("if matches!(stream, Stream::Out)\n            && let Device::Bench(bench) = &mut self.device\n", &["if let (Stream::Out, Device::Bench(bench)) = (stream, &mu", "t self.device)\n"].concat())),
         |repo| repo.edit("crates/sake/src/run/sample.rs", |text| text.replacen("    match bus.load(addr, &mut word) {\n        Ok(()) => Some(u32::from_le_bytes(word)),\n        Err(_) => None,\n    }", &["    bus.load(addr, &mut word)", ".ok()?;\n    Some(u32::from_le_bytes(word))"].concat(), 1)),
-        |repo| repo.edit("crates/sake/src/mem.rs", |text| text.replacen("        let placed = match region.reserve(end) {", &["        let placed = match at.checked_add(len).map(|end| reg", "ion.reserve(end)).unwrap_or(Err(RegionFull)) {"].concat(), 1)),
+        |repo| repo.edit("crates/sake-mem/src/mem.rs", |text| text.replacen("        let placed = match region.reserve(end) {", &["        let placed = match at.checked_add(len).map(|end| reg", "ion.reserve(end)).unwrap_or(Err(RegionFull)) {"].concat(), 1)),
         |repo| repo.edit("crates/sake/src/run/metered.rs", |text| text.replacen("        match self.executor.meter() {\n            Some(meter) => meter.sampling(),\n            None => None,\n        }", &["        self.executor.meter()", ".and_then(|meter| meter.sampling())"].concat(), 1)),
 ];

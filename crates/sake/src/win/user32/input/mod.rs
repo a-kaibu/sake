@@ -12,6 +12,7 @@ pub(in crate::win::user32) mod api;
 mod apply;
 pub(crate) mod cases;
 pub(crate) mod keyboard;
+pub(in crate::win::user32) mod focus;
 pub(crate) mod keynames;
 pub mod keys;
 pub(super) mod late;
@@ -25,13 +26,14 @@ pub(in crate::win::user32) mod send;
 pub(crate) mod buttons;
 pub(crate) mod capture;
 pub mod raw;
-pub(in crate::win::user32) mod focus;
 pub(in crate::win::user32) mod foreground;
 mod show;
 mod steps;
 mod target;
 pub(crate) mod track;
 mod under;
+
+pub(in crate::win) use self::late::place;
 
 use crate::run::Screen;
 use crate::win::cases::{InputCase, User32Case};
@@ -190,6 +192,8 @@ pub struct Desktop {
     /// 活性化とフォーカスのやりとりをしている相手の、別のスレッドのウィンドウ。やりとりの間の WM_SETFOCUS と
     /// WM_KILLFOCUS の wParam になる (Windows 実機 guest/mcivideo.golden: 動画の装置を閉じるとき)。
     pub partner: Option<Hwnd>,
+    /// SendInput で最後の入力を受けたプロセス。隠れたウィンドウを活性にすると前面へ来られる。
+    pub sender: Option<kome::ProcessId>,
     /// まだ積んでいないマウスの動き ([`late`])。
     pub(super) moved: Option<late::Moved>,
     serial: u64,
@@ -241,6 +245,7 @@ impl Desktop {
             capture: None,
             leaving: None,
             partner: None,
+            sender: None,
             moved: None,
             serial: 0,
         }
@@ -318,11 +323,7 @@ impl Desktop {
         mk
     }
 
-    /// # 契約
-    /// - 後: 前より一つ大きい通し番号 (入力の順を決める)
-    /// - 変える: self.serial
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    /// 前より一つ大きい通し番号 (入力の順を決める)。
     #[flux_rs::spec(fn(&mut Self) -> u64)]
     const fn take_serial(&mut self) -> u64 {
         self.serial = self.serial.wrapping_add(1);
@@ -332,18 +333,13 @@ impl Desktop {
 
 impl super::User {
     /// キーの届く先: 活性のウィンドウのスレッドと、そのフォーカス。このアプリが前面でなければ `None`。
-    ///
-    /// # 契約
-    /// - 拒む: フォーカスの無い活性のウィンドウなら `End`。活性のウィンドウが無ければ内部の不変条件の違反
-    /// - 後: このアプリが前面で活性のウィンドウがあれば、そのスレッドとフォーカス。他は `None`
-    /// - 失敗: 何も変えない
     fn keyboard(&self) -> Result<Option<(ThreadId, Hwnd)>, End> {
         if !self.desktop.activation.focused() {
             return Ok(None);
         }
         let Some(active) = self.desktop.activation.active() else { return Ok(None) };
         let thread = self.window(active.0).ok_or(state("活性のウィンドウが無い"))?.thread;
-        match self.queues.get(&thread).and_then(|queue| queue.focus) {
+        match self.queues.get(&thread).and_then(|queue| queue.focus.hwnd()) {
             Some(focus) => Ok(Some((thread, focus))),
             None => Err(unsupported(INPUT, User32Case::KeyToActiveWithoutFocus)),
         }
@@ -352,13 +348,6 @@ impl super::User {
 
 
 /// クライアントの座標の lParam。
-///
-/// # 契約
-/// - 拒む: ウィンドウが無ければ内部の不変条件の違反
-/// - 後: 画面の点をクライアントの左上からの座標にした lParam
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&User, Hwnd, Point) -> Result<u32, End>)]
 fn client_lparam(user: &User, hwnd: Hwnd, pt: Point) -> Result<u32, End> {
     let client = user.window(hwnd.0).ok_or(state("ウィンドウが無い"))?.client;
@@ -393,15 +382,6 @@ pub fn point_lparam(pt: Point) -> u32 {
 }
 
 /// `hwnd` のスレッドの入力の列へ積む。
-///
-/// # 契約
-/// - 拒む: 宛先のウィンドウが無ければ内部の不変条件の違反。kome の失敗なら `End`
-/// - 後: 宛先のスレッドの入力の列へ通し番号を付けて (WM_INPUT の lParam は番号から作る生の入力のハンドル) 積み、そのスレッドを起こす。同じウィンドウへの続く WM_MOUSEMOVE は置き換え、同じキーの続く自動の繰り返しは繰り返しの数を足す
-/// - 変える: env, user
-/// - 失敗: 変えうる env, user — 通し番号を取り、待ち行列を作った後で止まる
-/// - 順序: 列へ積んでからスレッドを起こす
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut User, &mut Env, Hwnd, (u32, u32, u32), Kind, u32) -> Result<(), End>)]
 fn queue_input(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd, (message, wparam, lparam): (u32, u32, u32), kind: Kind, extra: u32) -> Result<(), End> {
     let thread = user.window(hwnd.0).ok_or(state("入力の宛先のウィンドウが無い"))?.thread;
@@ -439,11 +419,6 @@ pub(super) fn mouse_move(user: &mut User, env: &mut Env<'_>, extra: u32) -> Resu
 }
 
 /// ボタンのメッセージの番号 (押したか離したか)。
-///
-/// # 契約
-/// - 後: ボタンの押したか離したかの WM_*BUTTONDOWN・WM_*BUTTONUP
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(Button, bool) -> u32)]
 const fn button_message(button: Button, down: bool) -> u32 {
     let base = match button {
@@ -455,9 +430,6 @@ const fn button_message(button: Button, down: bool) -> u32 {
 }
 
 /// ボタンの仮想キー。
-///
-/// # 契約
-/// - 後: ボタンの仮想キー
 const fn button_vk(button: Button) -> Vk {
     match button {
         Button::Left => VK_LBUTTON,
@@ -629,14 +601,7 @@ pub(super) fn move_to(user: &mut User, env: &mut Env<'_>, to: Point, origin: Ori
     move_cursor(user, env, to.x, to.y, origin)
 }
 
-/// # 契約
-/// - 拒む: Alt か F10 のキー、フォーカスの無い活性のウィンドウへのキーなら `End`
-/// - 後: 非同期のキーの状態を変え、`legacy` でこのアプリが前面ならフォーカスのウィンドウへ WM_KEYDOWN・WM_KEYUP を積む
-/// - 変える: env, user
-/// - 失敗: 変えうる env, user — 非同期のキーの状態を変えた後で拒む
-/// - 順序: 前の状態を読んでから非同期の状態を変え、その後でメッセージを積む
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+/// 非同期のキーの状態を変え、`legacy` でこのアプリが前面ならフォーカスのウィンドウへ WM_KEYDOWN・WM_KEYUP を積む。
 #[flux_rs::spec(fn(&mut User, &mut Env, KeyEvent, u32) -> Result<(), End>)]
 fn key(user: &mut User, env: &mut Env<'_>, KeyEvent { vk, scan, down, packet, legacy }: KeyEvent, extra: u32) -> Result<(), End> {
     let (generic, side) = keys::sides(vk, scan);
@@ -655,13 +620,6 @@ fn key(user: &mut User, env: &mut Env<'_>, KeyEvent { vk, scan, down, packet, le
 }
 
 /// ホストのウィンドウのフォーカスが変わった: 他のアプリへ移る・戻る。
-///
-/// # 契約
-/// - 拒む: 列を積む途中の失敗
-/// - 後: 変わらなければ何もしない。前面に戻れば最後に活性だった見えるウィンドウを活性にする段を、離れれば活性のウィンドウを非活性にする段を積む
-/// - 変える: env, user
-/// - 失敗: 変えうる env, user — 前面の印と活性の印を変えた後で積む途中で止まる
-/// - 順序: 活性の印を変えてから段を積む
 fn host_focus(user: &mut User, env: &mut Env<'_>, focused: bool) -> Result<(), End> {
     if user.desktop.activation.focused() == focused {
         return Ok(());

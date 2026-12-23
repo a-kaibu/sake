@@ -66,34 +66,18 @@ pub(super) struct Texture {
 
 impl Texture {
     /// `level` 段の中身。
-    ///
-    /// # 契約
-    /// - 拒む: 段が無ければ `None`
-    /// - 後: その段の中身
-    ///
-    /// 篩型で絞らない: 段の番号はどの値でも (無ければ None)
     #[flux_rs::spec(fn(&Self, usize) -> Option<&Image>)]
     pub(super) fn image(&self, level: usize) -> Option<&Image> {
         self.levels.get(level).map(|level| &level.image)
     }
 
     /// [`Texture::image`] の書き換えられる形。
-    ///
-    /// # 契約
-    /// - 拒む: 段が無ければ `None`
-    /// - 後: その段の中身 (自らは変えない)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 段の番号はどの値でも (無ければ None)
     #[flux_rs::spec(fn(&mut Self, usize) -> Option<&mut Image>)]
     pub(super) fn image_mut(&mut self, level: usize) -> Option<&mut Image> {
         self.levels.get_mut(level).map(|level| &mut level.image)
     }
 
     /// 全ての段の中身。
-    ///
-    /// # 契約
-    /// - 後: 大きい順の段の中身
     pub(super) fn images(&self) -> Vec<&Image> {
         self.levels.iter().map(|level| &level.image).collect()
     }
@@ -107,10 +91,6 @@ impl Texture {
     }
 
     /// ただ一つの段の中身。
-    ///
-    /// # 契約
-    /// - 拒む: 段が一つでなければ `None`
-    /// - 後: その段の中身
     pub(super) const fn only_level(&self) -> Option<&Image> {
         match self.levels.as_slice() {
             [level] => Some(&level.image),
@@ -119,11 +99,6 @@ impl Texture {
     }
 
     /// 作った段の面のオブジェクト。
-    ///
-    /// # 契約
-    /// - 後: 段の順の、作ったことのある面の番地
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (写すだけ)
     #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
     pub(super) fn surfaces(&self) -> Vec<u32> {
         self.levels.iter().filter_map(|level| level.surface).collect()
@@ -175,14 +150,6 @@ fn planned(api: &'static str, request: Request) -> Result<Option<Vec<Shape>>, En
 }
 
 /// 段の中身を作る。Lock できるテクスチャは一つの領域に段を大きい順に詰めて置く。
-///
-/// # 契約
-/// - 拒む: 大きさが 32 ビットに収まらないか、領域を確保できなければ `End`
-/// - 後: 領域の先頭 (Lock できないなら `None`) と、画素の全て 0 の段
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 領域を確保する途中で止まる
-///
-/// 篩型で絞らない: 形はどの値でも (収まらなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &[Shape]) -> Result<(Option<Va>, Vec<Level>), End>)]
 fn build_levels(ctx: &mut Ctx<'_, '_, D3d9>, shapes: &[Shape]) -> Result<(Option<Va>, Vec<Level>), End> {
     let hidden = shapes.iter().any(|shape| matches!((shape.usage, shape.pool), (0 | USAGE_RENDERTARGET | USAGE_AUTOGEN | AUTOGEN_TARGET, POOL_DEFAULT)));

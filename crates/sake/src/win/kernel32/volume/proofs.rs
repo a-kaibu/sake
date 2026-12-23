@@ -24,9 +24,6 @@ fn volume_values_are_consistent() {
 }
 
 /// 任意の名前の指すもの。
-///
-/// # 契約
-/// - 後: [`Target`] のどれか一つと、任意の終わり方
 fn any_place() -> Place {
     let all = [
         Target::Empty,
@@ -65,9 +62,6 @@ fn drive_root_forms() {
 }
 
 /// 空きを答えるのは、根と在るディレクトリだけ (終わり方に依らない)。形で違うのは無いディレクトリだけ。
-///
-/// # 契約
-/// - 後: 上の性質を `form` で確かめる
 fn for_form(place: Place, form: Form) {
     let answer = free_refusal(place, form);
     assert_eq!(answer.is_none(), matches!(place.target, Target::Root | Target::Directory));

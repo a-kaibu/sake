@@ -6,84 +6,26 @@
 pub mod bench;
 mod borrow;
 pub mod input;
+pub mod page;
 #[cfg(kani)]
 mod proofs;
+pub mod scenes;
+pub mod virtual_time;
 
+pub use self::page::{Browser, Page, PagePlace, PageView};
 pub use self::input::{Button, Ime, Input, InputEvent, Pending, Scan, Vk};
 
 use std::borrow::Cow;
 
-use kome::{Duration, HostError, Instant, InstanceId, IoId, IoOutcome};
+use kome::{Duration, Instant, IoId, IoOutcome};
 
 use crate::text::{CodePoint, Wtf8};
+pub use sake_core::host::{Clock, Console, Control, Runs, StorageError, Stream, WallClock, Work};
 use crate::win::drawing::Drawing;
 
 /// ホストが開いたファイルの識別。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct FileToken(pub u64);
-
-/// 記憶域の失敗。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum StorageError {
-    /// ファイルが無い (置かれるはずのディレクトリはある)。
-    NotFound,
-    /// 途中のディレクトリが無い。
-    PathNotFound,
-    /// 権限が無い。
-    AccessDenied,
-    /// ディレクトリをファイルとして開こうとした。
-    IsDirectory,
-    /// 新しく作るはずのファイルが既にある。
-    AlreadyExists,
-    /// 消すディレクトリが空でない。
-    NotEmpty,
-    /// ディレクトリとして消す先がファイル。
-    NotDirectory,
-    /// それ以外の失敗。互換層はゲストの結果へ対応づけず、実行を止める。
-    Failed,
-}
-
-impl StorageError {
-    /// 全ての失敗。
-    pub const ALL: [StorageError; 8] = [
-        StorageError::NotFound,
-        StorageError::PathNotFound,
-        StorageError::AccessDenied,
-        StorageError::IsDirectory,
-        StorageError::AlreadyExists,
-        StorageError::NotEmpty,
-        StorageError::NotDirectory,
-        StorageError::Failed,
-    ];
-
-    /// kome を通すときの番号。
-    ///
-    /// # 契約
-    /// - 後: kome を通すときの、失敗ごとに違う 1 から 8 の番号 @test(storage_errors_round_trip_their_codes)
-    #[must_use]
-    pub const fn code(self) -> HostError {
-        HostError::new(match self {
-            StorageError::NotFound => 1,
-            StorageError::PathNotFound => 2,
-            StorageError::AccessDenied => 3,
-            StorageError::IsDirectory => 4,
-            StorageError::AlreadyExists => 5,
-            StorageError::Failed => 6,
-            StorageError::NotEmpty => 7,
-            StorageError::NotDirectory => 8,
-        })
-    }
-
-    /// 番号から戻す。この境界が出していない番号なら `None`。
-    ///
-    /// # 契約
-    /// - 拒む: この境界が出していない番号なら `None` @test(unknown_codes_do_not_come_back)
-    /// - 後: `code` がその番号を返す失敗 @test(storage_errors_round_trip_their_codes)
-    #[must_use]
-    pub fn from_code(code: HostError) -> Option<StorageError> {
-        StorageError::ALL.into_iter().find(|error| error.code() == code)
-    }
-}
 
 /// ファイルが無いときの扱い。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -451,12 +393,6 @@ pub struct Finished {
 /// [`Immediate`] (名前空間と時計) としてだけ借り、読み書きは kome の I/O 要求を通す ([`Transfers`] は実行統括だけが呼ぶ)。
 pub trait Namespace {
     /// ファイルを開く。
-    ///
-    /// # 契約
-    /// - 拒む: 無い、道筋が無い、許されない、ディレクトリ、既にある、他の失敗を `StorageError` で返す
-    /// - 後: 開いたファイルの識別と長さ。求めれば作るか切り詰める
-    /// - 変える: self, 外のファイル
-    /// - 失敗: 変えうる self, 外のファイル — 記録係や台本は失敗の答えも記録し消費する。実ホストは作るか切り詰めた後で止まりうる
     fn open(&mut self, path: &HostPath, how: OpenHow) -> Result<Opened, StorageError>;
     /// ディレクトリを作るか、ディレクトリかファイルを消す。
     ///
@@ -486,48 +422,34 @@ pub trait Namespace {
     /// - 失敗: 変えうる self — 記録係や台本は失敗の答えも記録し消費する
     fn list(&mut self, path: &HostPath) -> Result<Vec<Listed>, StorageError>;
     /// ファイルを閉じる。未完了の要求が残っていてもよい。
-    ///
-    /// # 契約
-    /// - 後: ファイルを閉じる。未完了の要求が残っていてもよく、その終端は後で [`Transfers::poll`] が返す
-    /// - 変える: self
     fn close(&mut self, file: FileToken);
 }
 
 /// 記憶域の読み書き: kome の I/O 要求の転送を始め、取り消し、終端を受け取る。実行統括 ([`crate::run`]) だけが呼ぶ。
 pub trait Transfers {
     /// 要求を始める。結果は [`Transfers::poll`] で返す。
-    ///
-    /// # 契約
-    /// - 後: 要求を始める。終端は後で [`Transfers::poll`] が一度だけ返す。書き込みはホストのファイルを変えうる
-    /// - 変える: self, 外のファイル
     fn submit(&mut self, ticket: Ticket, transfer: Transfer, now: Instant);
     /// 取消を求める。取消の完了ではない。結果は [`Transfers::poll`] で返す。
-    ///
-    /// # 契約
-    /// - 後: 取消を求める。取消の完了ではなく、終端は後で [`Transfers::poll`] が返す
-    /// - 変える: self
     fn cancel(&mut self, io: IoId, now: Instant);
     /// `now` までに終端した要求を一つ取り出す。
-    ///
-    /// # 契約
-    /// - 拒む: `now` までに終端した要求が無ければ `None`
-    /// - 後: `now` までに終端した要求を一つ取り出す
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 記録係や再生係は無いという答えも記録し消費する
     fn poll(&mut self, now: Instant) -> Option<Finished>;
     /// 待っている要求がいつ終端するか。
-    ///
-    /// # 契約
-    /// - 後: 待っている要求が無ければ [`Ready::Idle`]、終端の時刻の分かる要求があればその最も早い時刻 (終端していれば過ぎた時刻) の [`Ready::At`]、待っている要求の終端の時刻がどれも分からなければ [`Ready::Pending`]
-    /// - 変える: self
     fn next_ready(&mut self) -> Ready;
     /// 待っている要求のどれかが終端するか、`until` (`None` なら限り無し) が来るまで待つ。
-    ///
-    /// # 契約
-    /// - 前: 待っている要求があるか、`until` がある
-    /// - 後: 要求のどれかが終端したか、`until` が来た (既に終端した要求があればすぐ戻る)
-    /// - 変える: self
     fn await_ready(&mut self, until: Option<Instant>);
+}
+
+/// 受けた時点で要求が終端するホストの [`Transfers::await_ready`]: 待っている終端 `ready` があればすぐ戻り、無ければ `until` まで眠る。
+///
+/// # 契約
+/// - 後: `ready` が `Idle` で `until` があれば `clock` は `until` まで眠った。他は何もしない @test(a_native_wait_without_requests_sleeps_until_the_limit)
+/// - 変える: clock
+pub fn await_settled(clock: &mut impl Clock, ready: Ready, until: Option<Instant>) {
+    if ready == Ready::Idle
+        && let Some(until) = until
+    {
+        clock.sleep_until(until);
+    }
 }
 
 /// 記憶域の全体 (名前空間と読み書き)。
@@ -569,111 +491,33 @@ pub enum Ready {
     At(Instant),
 }
 
-/// 壁時計の読み (ゲストの `GetSystemTimeAsFileTime`・`GetTimeZoneInformation` と C のランタイムの `time` が使う)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct WallClock {
-    /// 1601 年 1 月 1 日 0 時 (UTC) からの 100 ナノ秒の数 (Windows の FILETIME)。
-    pub utc: u64,
-    /// UTC から地方時を引いた分 (Windows の TIME_ZONE_INFORMATION の Bias と同じ向き。日本の標準時は -540)。
-    pub bias: i32,
-}
+/// 互換層が写して、まだホストへ知らせていない画素の数。
+#[derive(Debug, Default)]
+pub struct Drawn(u64);
 
-impl WallClock {
-    /// 1970 年 1 月 1 日 0 時 (UTC) の FILETIME。
-    pub const EPOCH_1970: u64 = 116_444_736_000_000_000;
-    /// 決まった壁時計 (偽のホストと仮想の時計の実ホストの時刻 0): 2026 年 1 月 1 日 0 時 (UTC)、日本の標準時。
-    pub const FIXED: WallClock = WallClock { utc: WallClock::EPOCH_1970 + 1_767_225_600 * 10_000_000, bias: -540 };
-}
-
-/// 単調時刻と壁時計。
-pub trait Clock {
-    /// 現在の時刻。
+impl Drawn {
+    /// 画素 `pixels` 個を足す (u64 の上限で止まる)。
     ///
     /// # 契約
-    /// - 後: 今の単調時刻 (前に返した時刻より前にならない)
-    /// - 変える: self
-    fn now(&mut self) -> Instant;
-    /// 現在の壁時計。単調時刻と違い、戻ることも飛ぶこともある。
-    ///
-    /// # 契約
-    /// - 後: 今の壁時計 (戻ることも飛ぶこともある)
-    /// - 変える: self
-    fn wall(&mut self) -> WallClock;
-    /// `at` まで待つ。
-    ///
-    /// # 契約
-    /// - 後: `at` まで待つ (既に過ぎていればすぐ戻る)
-    /// - 変える: self
-    fn sleep_until(&mut self, at: Instant);
-    /// ゲストの命令を `steps` 個実行したことを知らせる。
-    ///
-    /// # 契約
-    /// - 後: ゲストの命令を `steps` 個実行したことを受け取る
+    /// - 後: 次の [`Drawn::with`] の画素の数が `pixels` だけ増える @test(drawn_pixels_are_reported_once)
     /// - 変える: self
     ///
-    /// 篩型で絞らない: 歩数はどの値でも (記録するだけ)
+    /// 篩型で絞らない: 数はどの値でも (上限で止まる)
     #[flux_rs::spec(fn(&mut Self, u64))]
-    fn ran(&mut self, steps: u64);
-}
+    pub const fn add(&mut self, pixels: u64) {
+        self.0 = self.0.saturating_add(pixels);
+    }
 
-/// コンソールの出力先。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Stream {
-    /// 標準出力。
-    Out,
-    /// 標準エラー出力。
-    Err,
-}
-
-/// コンソール。
-pub trait Console {
-    /// `bytes` を全部書く。
+    /// 命令 `steps` 個と、溜めた画素の仕事。溜めた数は 0 に戻る。
     ///
     /// # 契約
-    /// - 拒む: 書けなければ `StorageError`
-    /// - 後: `bytes` を全て流れへ書いた
+    /// - 後: 溜めた画素は一度だけ知らせる @test(drawn_pixels_are_reported_once)
     /// - 変える: self
-    /// - 失敗: 変えうる self — 途中まで書いたか、記録係や台本が失敗の答えを記録し消費する
     ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (書くだけ)
-    #[flux_rs::spec(fn(&mut Self, Stream, &[u8]) -> Result<(), StorageError>)]
-    fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError>;
-}
-
-/// 実行の継続。
-pub trait Control {
-    /// 新しく始める実行の識別。同じホストが前に返した識別とは違う値を返す。実行統括は、この
-    /// 識別で kome の資源と I/O 要求を発行するので、前の実行が出した要求の (取消の後に遅れて
-    /// 届いた) 終端を、新しい実行の要求と取り違えない。
-    ///
-    /// # 契約
-    /// - 後: 同じホストが前に返したものとは違う、新しい実行の識別
-    /// - 変える: self
-    fn begin(&mut self) -> InstanceId;
-    /// ホストがこれ以上の実行を受け付けない (再生が記録と食い違った、など)。実行統括は
-    /// 次の判断の前に確かめ、[`crate::end::End::Halted`] で止める。
-    ///
-    /// # 契約
-    /// - 後: ホストがこれ以上の実行を受け付けないか
-    /// - 変える: self
-    fn halted(&mut self) -> bool;
-}
-
-/// 実行の識別を 1 から順に返す数え手。ホストが一つ持ち、[`Control::begin`] に使う。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Runs {
-    last: u64,
-}
-
-impl Runs {
-    /// 次の識別。
-    ///
-    /// # 契約
-    /// - 後: 前より一つ大きい識別 (1 から順、u64 の上限で止まる) @test(runs_never_repeat)
-    /// - 変える: self.last
-    pub const fn next(&mut self) -> InstanceId {
-        self.last = self.last.saturating_add(1);
-        InstanceId::new(self.last)
+    /// 篩型で絞らない: 数はどの値でも (持つだけ)
+    #[flux_rs::spec(fn(&mut Self, u64) -> Work)]
+    pub const fn with(&mut self, steps: u64) -> Work {
+        Work { steps, pixels: core::mem::replace(&mut self.0, 0) }
     }
 }
 
@@ -688,8 +532,81 @@ pub struct SoundFormat {
     pub rate: u32,
     /// チャンネル数。
     pub channels: u16,
-    /// 一サンプルのビット数 (8 か 16)。
-    pub bits: u16,
+    /// 一サンプルの表し方。
+    pub sample: SoundSample,
+}
+
+/// 一サンプルの表し方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SoundSample {
+    /// 0x80 を無音とする符号無しの 8 ビット。
+    Unsigned8,
+    /// 符号付きの 16 ビット (小さい端から)。
+    Signed16,
+    /// 1.0 を最大の振幅とする単精度の浮動小数点 (小さい端から)。範囲の外の値は、混ぜた後でホストが丸める。
+    Float32,
+}
+
+impl SoundSample {
+    /// 一サンプルのバイト数。
+    ///
+    /// # 契約
+    /// - 後: 表し方ごとの 1・2・4 @test(sake::gui gui::the_gui_scenario_matches_windows)
+    #[must_use]
+    #[flux_rs::spec(fn(Self) -> u16{v: 1 <= v && v <= 4})]
+    pub const fn bytes(self) -> u16 {
+        match self {
+            SoundSample::Unsigned8 => 1,
+            SoundSample::Signed16 => 2,
+            SoundSample::Float32 => 4,
+        }
+    }
+
+    /// 無音のバイト。
+    ///
+    /// # 契約
+    /// - 後: 符号無しの 8 ビットなら 0x80、他は 0 @test(the_fake_host_follows_the_model)
+    #[must_use]
+    ///
+    /// 篩型で絞らない: 決まった二つの値のどちらか (表を引くだけ)
+    #[flux_rs::spec(fn(Self) -> u8)]
+    pub const fn silence(self) -> u8 {
+        match self {
+            SoundSample::Unsigned8 => 0x80,
+            SoundSample::Signed16 | SoundSample::Float32 => 0,
+        }
+    }
+}
+
+/// 流れを鳴らす速さ: 形式の周波数に掛ける、有限の正の単精度の数。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SoundSpeed(u32);
+
+impl SoundSpeed {
+    /// 形式の周波数のまま。
+    pub const NORMAL: SoundSpeed = SoundSpeed(0x3F80_0000);
+
+    /// 速さ `ratio`。
+    ///
+    /// # 契約
+    /// - 拒む: 有限の正の数でなければ `None`
+    /// - 後: `ratio` をそのまま持つ速さ @test(sake::trace sound_formats_and_speeds_are_read_back)
+    ///
+    /// 篩型で絞らない: 値はどの値でも (有限の正の数でなければ拒む)
+    #[must_use]
+    #[flux_rs::spec(fn(f32) -> Option<SoundSpeed>)]
+    pub fn new(ratio: f32) -> Option<SoundSpeed> {
+        (ratio.is_finite() && ratio > 0.0).then(|| SoundSpeed(ratio.to_bits()))
+    }
+
+    /// 周波数に掛ける数。
+    ///
+    /// # 契約
+    /// - 後: 作ったときの数 @test(sake::trace sound_formats_and_speeds_are_read_back)
+    #[must_use]
+    pub const fn ratio(self) -> f32 {
+        f32::from_bits(self.0)
+    }
 }
 
 /// 互換層が鳴らした音。仮想の時計で消費した順に、消費した時刻とともに渡す。
@@ -723,6 +640,14 @@ pub enum Sound {
         /// 標準 MIDI ファイル (SMF、RMID の RIFF を含む) の全体。
         file: Vec<u8>,
     },
+    /// 流れを鳴らす速さを変えた。ホストは、これから渡すサンプルを、形式の周波数に速さを掛けた周波数で鳴らす (開いたときは
+    /// [`SoundSpeed::NORMAL`])。周波数の変換はホストの仕事。
+    Speed {
+        /// 流れ。
+        stream: SoundStream,
+        /// 速さ。
+        speed: SoundSpeed,
+    },
     /// 流れを閉じた。
     Close {
         /// 流れ。
@@ -741,10 +666,6 @@ pub enum Sound {
 /// (callback は確保せず、積まれたサンプルを取り出すだけ)。
 pub trait Speaker {
     /// 鳴らした音を受け取る。
-    ///
-    /// # 契約
-    /// - 後: 鳴らした音を受け取る
-    /// - 変える: self
     fn sound(&mut self, sound: Sound);
 }
 
@@ -828,10 +749,6 @@ impl Shown {
 /// 画面の出力先。
 pub trait Screen {
     /// 見せた画面を受け取る。
-    ///
-    /// # 契約
-    /// - 後: 見せた画面を受け取る
-    /// - 変える: self
     fn frame(&mut self, frame: Frame);
 }
 
@@ -842,22 +759,25 @@ pub enum Output {
     Sound(Sound),
     /// 画面。
     Frame(Frame),
+    /// HTML の部品。
+    Page(Page),
 }
 
 /// 出力をホストへ渡す。
 ///
 /// # 契約
-/// - 後: 音なら [`Speaker::sound`]、画面なら [`Screen::frame`] へ渡す @test(the_audio_scenario_matches_windows)
+/// - 後: 音なら [`Speaker::sound`]、画面なら [`Screen::frame`]、HTML の部品なら [`Browser::page`] へ渡す @test(the_audio_scenario_matches_windows)
 /// - 変える: host
-pub fn deliver<H: Speaker + Screen + ?Sized>(host: &mut H, output: Output) {
+pub fn deliver<H: Speaker + Screen + Browser + ?Sized>(host: &mut H, output: Output) {
     match output {
         Output::Sound(sound) => host.sound(sound),
         Output::Frame(frame) => host.frame(frame),
+        Output::Page(page) => host.page(page),
     }
 }
 
 /// 実行に要るホストの機能の組。
-pub trait Host: Storage + Clock + Console + Control + Speaker + Screen + Input {}
+pub trait Host: Storage + Clock + Console + Control + Speaker + Screen + Browser + Input {}
 
 /// 互換層が一度の処理の中で使うホストの機能: 記憶域と時計 ([`crate::win::Env`] の `host`)。
 pub trait Services: Storage + Clock {}
@@ -870,4 +790,4 @@ impl<T: Namespace + Clock + ?Sized> Immediate for T {}
 
 impl<T: Storage + Clock> Services for T {}
 
-impl<T: Storage + Clock + Console + Control + Speaker + Screen + Input> Host for T {}
+impl<T: Storage + Clock + Console + Control + Speaker + Screen + Browser + Input> Host for T {}

@@ -44,7 +44,7 @@ pub(super) fn reframe_shown(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, request: Re
         Step::SameClient { hwnd, client },
         sending(hwnd, WM_NCPAINT, Param::Repaint(hwnd), Param::Value(0), Check::Nothing),
         sending(hwnd, WM_ERASEBKGND, Param::UpdateDc, Param::Value(0), Check::Erase(hwnd)),
-        sending(hwnd, WM_WINDOWPOSCHANGED, Param::Value(0), Param::Framed { hwnd, client, after, flags: placed }, Check::Nothing),
+        sending(hwnd, WM_WINDOWPOSCHANGED, Param::Value(0), Param::Reshaped { hwnd, after, flags: placed, since: client }, Check::Nothing),
     ];
     seq::run(ctx, thread, steps, Done::Value(TRUE))
 }

@@ -113,12 +113,6 @@ enum Piece {
 }
 
 /// 書式 `format` (文字の単位の並び) の `at` の単位の ASCII の値。
-///
-/// # 契約
-/// - 拒む: 書式の外か、ASCII でない単位なら `None`
-/// - 後: その単位の [`ascii`]
-///
-/// 篩型で絞らない: 位置は書式の中の位置で、書式の長さまでの値をとる (外は `None`)
 #[flux_rs::spec(fn(&[u16], usize) -> Option<u8>)]
 fn letter(format: &[u16], at: usize) -> Option<u8> {
     format.get(at).copied().and_then(ascii)
@@ -381,11 +375,6 @@ struct Written {
 
 impl Page {
     /// あと書ける文字の数。
-    ///
-    /// # 契約
-    /// - 後: 上限までの残り
-    ///
-    /// 篩型で絞らない: 長さは上限以下 (型の外の不変条件)
     #[flux_rs::spec(fn(&Self) -> usize)]
     const fn room(&self) -> usize {
         LIMIT.saturating_sub(self.units.len())
@@ -570,14 +559,6 @@ struct Stack<'c, 'e> {
 
 impl Stack<'_, '_> {
     /// 次の引数を読む。
-    ///
-    /// # 契約
-    /// - 拒む: 止める失敗は `End`
-    /// - 後: 読めれば値で、次の引数へ進む。読めなければアクセス違反の例外の答え
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 読むときの写しの状態だけ
-    ///
-    /// 篩型で絞らない: 引数はゲストの値で、u32 の全ての値をとる
     #[flux_rs::sig(fn(&mut Self) -> Result<Result<u32, Reply>, End>)]
     fn word(&mut self) -> Result<Result<u32, Reply>, End> {
         let word = abi::read_value::<u32>(self.process, self.env, self.slot).or_raise(self.at)?;

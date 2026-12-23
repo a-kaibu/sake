@@ -40,10 +40,6 @@ pub(super) struct Exec<'a> {
 
 impl Exec<'_> {
     /// レジスタの値 `whole` の部分 (上は 0)。
-    ///
-    /// # 契約
-    /// - 後: Cpu::part と同じ部分
-    /// - 変える: self.b
     fn part_of(&mut self, whole: Value, width: Width, reg: RegRef) -> Value {
         match (reg, width) {
             (RegRef::Low(_), Width::W64) => whole,
@@ -56,10 +52,6 @@ impl Exec<'_> {
     }
 
     /// 命令の前のレジスタの部分。
-    ///
-    /// # 契約
-    /// - 後: Cpu::part と同じ部分
-    /// - 変える: self.b
     pub(super) fn part(&mut self, width: Width, reg: RegRef) -> Value {
         let whole = match reg {
             RegRef::Low(reg) => self.old.get(reg),
@@ -69,10 +61,6 @@ impl Exec<'_> {
     }
 
     /// 命令の後のレジスタの部分を `value` にする。
-    ///
-    /// # 契約
-    /// - 後: Cpu::set_part と同じ (32 ビットの書き込みは上を 0 にし、8・16 ビットの書き込みは他のビットを保つ)
-    /// - 変える: self.b, self.next
     pub(super) fn set_part(&mut self, width: Width, reg: RegRef, value: Value) {
         let owner = match reg {
             RegRef::Low(reg) => reg,
@@ -92,10 +80,6 @@ impl Exec<'_> {
     }
 
     /// 実効アドレス (セグメントの基底を足す前)。
-    ///
-    /// # 契約
-    /// - 後: 状態 `regs` での参照実行器の offset_of と同じ値
-    /// - 変える: self.b
     pub(super) fn offset(&mut self, regs: Bank<Value>, mem: MemRef) -> Value {
         let mut sum = match mem.base {
             Base::Rip => self.b.c(self.rip.wrapping_add(mem.disp)),
@@ -110,10 +94,6 @@ impl Exec<'_> {
     }
 
     /// 番地の幅に切る。
-    ///
-    /// # 契約
-    /// - 後: `value` を番地の幅 `addr` に切った値
-    /// - 変える: self.b
     pub(super) fn wrap(&mut self, value: Value, addr: AddrSize) -> Value {
         match addr {
             AddrSize::A64 => value,
@@ -122,10 +102,6 @@ impl Exec<'_> {
     }
 
     /// セグメント `seg` の基底を足した番地。
-    ///
-    /// # 契約
-    /// - 後: `offset` に `seg` の基底を足した値
-    /// - 変える: self.b
     pub(super) fn linear(&mut self, seg: Seg, offset: Value) -> Value {
         let base = match seg {
             Seg::Flat => return offset,
@@ -136,25 +112,17 @@ impl Exec<'_> {
     }
 
     /// 状態 `regs` でのメモリのオペランドの番地。
-    ///
-    /// # 契約
-    /// - 後: 参照実行器の linear と同じ値
-    /// - 変える: self.b
     pub(super) fn address(&mut self, regs: Bank<Value>, mem: MemRef) -> Value {
         let offset = self.offset(regs, mem);
         self.linear(mem.seg, offset)
     }
 
-    /// # 契約
-    /// - 後: `addr` から幅 `width` を読む作用を足し、読んだ値 (上は 0)
-    /// - 変える: self.b
+    /// `addr` から幅 `width` を読む作用を足し、読んだ値 (上は 0)。
     pub(super) fn load(&mut self, width: Width, addr: Value) -> Value {
         self.b.yielding(Effect::Load { width, addr })
     }
 
-    /// # 契約
-    /// - 後: 命令の前の `place` の値 (上は 0)
-    /// - 変える: self.b
+    /// 命令の前の `place` の値 (上は 0)。
     pub(super) fn read(&mut self, width: Width, place: Place) -> Value {
         match place {
             Place::Reg(reg) => self.part(width, reg),
@@ -165,9 +133,7 @@ impl Exec<'_> {
         }
     }
 
-    /// # 契約
-    /// - 後: オペランドの値 (上は 0)
-    /// - 変える: self.b
+    /// オペランドの値 (上は 0)。
     pub(super) fn operand(&mut self, width: Width, operand: Operand) -> Value {
         match operand {
             Operand::Place(place) => self.read(width, place),
@@ -175,17 +141,13 @@ impl Exec<'_> {
         }
     }
 
-    /// # 契約
-    /// - 後: 状態 `regs` での `mem` の番地へ `value` の下の `width` を書く作用を、命令の最後に置く
-    /// - 変える: self.b, self.store
+    /// 状態 `regs` での `mem` の番地へ `value` の下の `width` を書く作用を、命令の最後に置く。
     fn stage(&mut self, regs: Bank<Value>, width: Width, mem: MemRef, value: Value) {
         let addr = self.address(regs, mem);
         self.store = Some(Effect::Store { width, addr, value });
     }
 
-    /// # 契約
-    /// - 後: `place` へ `value` の下の `width` を書く (メモリなら命令の最後の作用として置く)
-    /// - 変える: self.b, self.next, self.store
+    /// `place` へ `value` の下の `width` を書く (メモリなら命令の最後の作用として置く)。
     pub(super) fn write(&mut self, width: Width, place: Place, value: Value) {
         match place {
             Place::Reg(reg) => self.set_part(width, reg, value),
@@ -193,18 +155,14 @@ impl Exec<'_> {
         }
     }
 
-    /// # 契約
-    /// - 後: RSP を幅だけ下げ、そこへ `value` を書く作用を命令の最後に置く
-    /// - 変える: self.b, self.next, self.store
+    /// RSP を幅だけ下げ、そこへ `value` を書く作用を命令の最後に置く。
     fn push(&mut self, width: Width, value: Value) {
         let addr = self.b.bin_c(Bin::Sub, self.next.get(Reg::Rsp), u64::from(width.bytes()));
         self.next.set(Reg::Rsp, addr);
         self.store = Some(Effect::Store { width, addr, value });
     }
 
-    /// # 契約
-    /// - 後: RSP から幅だけ読んだ値。RSP を幅だけ上げる
-    /// - 変える: self.b, self.next
+    /// RSP から幅だけ読んだ値。RSP を幅だけ上げる。
     fn pop(&mut self, width: Width) -> Value {
         let rsp = self.next.get(Reg::Rsp);
         let value = self.load(width, rsp);
@@ -214,10 +172,6 @@ impl Exec<'_> {
     }
 
     /// 実行時に決まる分岐先 `target`。正準でなければ命令は完了しない。
-    ///
-    /// # 契約
-    /// - 後: `target` が正準でなければ完了しない作用を足し、`target` を返す
-    /// - 変える: self.b
     fn checked(&mut self, target: Value) -> Value {
         // 2^47 を足すと、正準の番地はちょうど 0 から 2^48 - 1 になる。
         let moved = self.b.bin_c(Bin::Add, target, 1 << 47);
@@ -333,11 +287,6 @@ impl Exec<'_> {
     }
 
     /// 分岐・呼び出し・復帰を持ち上げ、次の命令の番地を返す。
-    ///
-    /// # 契約
-    /// - 拒む: 分岐でない命令か、直接の分岐先が正準でなければ `None` (参照実行器が例外にする)
-    /// - 後: 命令の作用と命令の後の状態を作り、次の命令の番地
-    /// - 変える: self
     fn branch(&mut self, op: Op) -> Option<Value> {
         match op {
             Op::Jmp { target } => self.target(target),
@@ -410,10 +359,7 @@ impl Exec<'_> {
         }
     }
 
-    /// # 契約
-    /// - 拒む: 直接の分岐先が正準でなければ `None`
-    /// - 後: 分岐先の番地。間接の分岐先は、正準でなければ命令を完了しない作用を足す
-    /// - 変える: self.b
+    /// 分岐先の番地。間接の分岐先は、正準でなければ命令を完了しない作用を足す。
     fn target(&mut self, target: Target) -> Option<Value> {
         match target {
             Target::Direct(addr) => canonical(addr).then(|| self.b.c(addr)),
@@ -425,10 +371,6 @@ impl Exec<'_> {
     }
 
     /// LOOP・LOOPcc・JRCXZ が分岐するか (0 か 1)。LOOP は RCX (番地の幅) を減らす。
-    ///
-    /// # 契約
-    /// - 後: 参照実行器と同じ条件 (0 か 1)
-    /// - 変える: self.b, self.next
     fn loop_taken(&mut self, kind: LoopKind, addr: AddrSize) -> Value {
         let (counter, width) = (RegRef::Low(Reg::Rcx), addr.width());
         let count = self.part(width, counter);
@@ -442,10 +384,6 @@ impl Exec<'_> {
     }
 
     /// CMOVcc。32 ビットの形は、条件が成り立たなくても上のビットを 0 にする。
-    ///
-    /// # 契約
-    /// - 後: 参照実行器の Op::Cmov と同じ
-    /// - 変える: self
     fn cmov(&mut self, cond: Cond, width: Width, dst: Reg, src: Place) {
         let dst = RegRef::Low(dst);
         let value = self.read(width, src);
@@ -456,10 +394,6 @@ impl Exec<'_> {
     }
 
     /// POP。メモリの宛先の番地は、RSP を進めた後の値で計算する。
-    ///
-    /// # 契約
-    /// - 後: 参照実行器の Op::Pop と同じ
-    /// - 変える: self
     fn pop_to(&mut self, width: Width, dst: Place) {
         let value = self.pop(width);
         match dst {
@@ -469,10 +403,6 @@ impl Exec<'_> {
     }
 
     /// CBW・CWDE・CDQE。
-    ///
-    /// # 契約
-    /// - 後: 累算器の下の半分を符号で広げる
-    /// - 変える: self
     fn extend(&mut self, width: Width) {
         let half = match width {
             Width::W8 | Width::W16 => Width::W8,
@@ -484,10 +414,6 @@ impl Exec<'_> {
     }
 
     /// XLAT。
-    ///
-    /// # 契約
-    /// - 後: 参照実行器の Op::Xlat と同じ
-    /// - 変える: self
     fn xlat(&mut self, seg: Seg, addr: AddrSize) {
         let al = self.part(Width::W8, ACC);
         let offset = self.b.bin(Bin::Add, self.old.get(Reg::Rbx), al);

@@ -58,24 +58,11 @@ pub(crate) fn ensure_queue_in(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> 
 }
 
 /// `thread` の列を貸す。
-///
-/// # 契約
-/// - 拒む: 列が無ければ `End` (先に [`ensure_queue`] で作る)
-/// - 後: `thread` のメッセージの列を貸す
-/// - 変える: user.queues
-/// - 失敗: 何も変えない
 pub(crate) fn queue(user: &mut User, thread: ThreadId) -> Result<&mut Queue, End> {
     user.queues.get_mut(&thread).ok_or(state("メッセージの列が無い"))
 }
 
 /// `thread` の列へ積み、待っている GetMessageA へ知らせる。
-///
-/// # 契約
-/// - 拒む: 列を作れない、または合図を送れなければ `End`
-/// - 後: `thread` の列の投函へ積み、待っている GetMessageA へ `thread` のプロセスから合図を送る (別のプロセスのスレッドへも、guest/childproc.golden の proc.0x00000001)
-/// - 変える: env, user
-/// - 失敗: 変えうる env, user — 積んだ後で合図を送れずに止まる
-/// - 順序: 積んでから合図を送る
 pub(crate) fn post(user: &mut User, env: &mut Env<'_>, thread: ThreadId, message: Message) -> Result<(), End> {
     ensure_queue(user, env, thread)?;
     let entry = queue(user, thread)?;
@@ -98,12 +85,6 @@ pub(crate) fn signal_from(env: &mut Env<'_>, thread: ThreadId, object: kome::Obj
 }
 
 /// GetMessageA・PeekMessageA の hwnd を選び方にする。無効なウィンドウなら `None`。
-///
-/// # 契約
-/// - 拒む: 無効なウィンドウなら `None`
-/// - 後: GetMessageA・PeekMessageA の hwnd の選び方 (0 は全て、-1 はスレッドだけ、他はそのウィンドウ)
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&Ctx<User>, u32) -> Option<Target>)]
 fn target(ctx: &Ctx<'_, '_, User>, hwnd: u32) -> Option<Target> {
     match hwnd {
@@ -113,14 +94,7 @@ fn target(ctx: &Ctx<'_, '_, User>, hwnd: u32) -> Option<Target> {
     }
 }
 
-/// # 契約
-/// - 拒む: HWND_BROADCAST なら `End`。別のスレッドのウィンドウは [`super::sent::send_to_other_thread`] の、既定の IME のウィンドウは [`super::ime::control`] の拒むもの
-/// - 後: 既定の IME のウィンドウは [`super::ime::control`]。無効なウィンドウは INVALID_WINDOW_HANDLE で 0。別のスレッドのウィンドウはそのスレッドが手続きを呼んだ答えまで待つ
-///   (guest/childproc.golden の proc.0x00000000)。そうでなければ手続きを呼び、その値を返す
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 既定の IME のウィンドウは [`super::ime::control`]。無効なウィンドウは INVALID_WINDOW_HANDLE で 0。別のスレッドのウィンドウはそのスレッドが手続きを呼んだ答えまで待つ。
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn send_message_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
     send_message(ctx, Encoding::Ansi, args)
@@ -315,13 +289,7 @@ pub(super) fn post_thread_message(ctx: &mut Ctx<'_, '_, User>, (encoding, api): 
     Ok(Reply::Return(TRUE))
 }
 
-/// # 契約
-/// - 拒む: 列を作れない、または合図を送れなければ `End`
-/// - 後: 呼んだスレッドの列に WM_QUIT の印 (`code`) を立て、合図を送って 0
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 印を立てた後で合図を送れずに止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+/// 呼んだスレッドの列に WM_QUIT の印 (`code`) を立て、合図を送って 0。
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn post_quit_message(ctx: &mut Ctx<'_, '_, User>, (code,): (u32,)) -> Result<Reply, End> {
     let at = ctx.at();
@@ -333,13 +301,7 @@ pub(super) fn post_quit_message(ctx: &mut Ctx<'_, '_, User>, (code,): (u32,)) ->
     Ok(Reply::Return(0))
 }
 
-/// # 契約
-/// - 拒む: PM_QS_* の指定、または取り出せなければ `End`
-/// - 後: 無効なウィンドウは INVALID_WINDOW_HANDLE で FALSE。そうでなければ (PM_REMOVE なら取り除いて) 取り出し、無ければ 0
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 取り出す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 無効なウィンドウは INVALID_WINDOW_HANDLE で FALSE。そうでなければ (PM_REMOVE なら取り除いて) 取り出し、無ければ 0。
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win) fn peek_message(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     peek_message_of(ctx, "PeekMessageA", args)
@@ -365,13 +327,7 @@ pub(super) fn peek_message_of(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (m
     retrieve_with(ctx, at.thread, Retrieve::new(Out::Guest(Va::new(msg)), Filter::new(target, first, last), how))
 }
 
-/// # 契約
-/// - 拒む: 取り出せなければ `End`
-/// - 後: 無効なウィンドウは INVALID_WINDOW_HANDLE で -1。そうでなければ取り出す (無ければ待つ)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 取り出す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 無効なウィンドウは INVALID_WINDOW_HANDLE で -1。そうでなければ取り出す (無ければ待つ)。
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_message_a(ctx: &mut Ctx<'_, '_, User>, (msg, hwnd, first, last): (u32, u32, u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
@@ -380,25 +336,11 @@ pub(super) fn get_message_a(ctx: &mut Ctx<'_, '_, User>, (msg, hwnd, first, last
 }
 
 /// GetMessageA の取り出し (待ちが解けた後も)。
-///
-/// # 契約
-/// - 拒む: 取り出せなければ `End`
-/// - 後: GetMessageA の取り出し (待ちが解けた後も)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 取り出す途中で止まる
 pub(crate) fn retrieve(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, out: Out, filter: Filter) -> Result<Reply, End> {
     retrieve_with(ctx, thread, Retrieve::new(out, filter, How::Get))
 }
 
 /// ゲストの番地 `msg` の MSG を読む。読めなければ、呼び出しの例外の答え。
-///
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: ゲストの番地 `msg` の MSG。読めなければ access violation の答え
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32) -> Result<Result<Message, Reply>, End>)]
 pub(super) fn read_msg(ctx: &mut Ctx<'_, '_, User>, msg: u32) -> Result<Result<Message, Reply>, End> {
     let at = ctx.at();
@@ -409,13 +351,8 @@ pub(super) fn read_msg(ctx: &mut Ctx<'_, '_, User>, msg: u32) -> Result<Result<M
     })
 }
 
-/// # 契約
-/// - 拒む: 登録していない TIMERPROC の WM_TIMER、別のスレッドのウィンドウ、W 版のウィンドウへの文字を運ぶメッセージ、または [`super::menu::set::rendering_lost`] の拒む WM_DWMNCRENDERINGCHANGED (0) なら `End`
-/// - 後: TIMERPROC のある WM_TIMER はそれを呼ぶ。hwnd が 0 なら 0。無効なウィンドウは INVALID_WINDOW_HANDLE で 0。そうでなければ手続きを呼び、その値を返す (WM_PAINT は [`super::paint::painted`] の後で、WM_DWMNCRENDERINGCHANGED (0) は枠を変えてから)。MSG を読めなければ access violation
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+/// 登録していない TIMERPROC の WM_TIMER、別のスレッドのウィンドウ、W 版のウィンドウへの文字を運ぶメッセージ、[`super::menu::set::rendering_lost`] の拒む WM_DWMNCRENDERINGCHANGED (0) は止まる。
+/// TIMERPROC のある WM_TIMER はそれを呼ぶ。キャレットの点滅は反転して 0。hwnd が 0 なら 0。無効なウィンドウは INVALID_WINDOW_HANDLE で 0。そうでなければ手続きを呼び、その値を返す (WM_PAINT は [`super::paint::painted`] の後で、WM_DWMNCRENDERINGCHANGED (0) は枠を変えてから)。MSG を読めなければ access violation。
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn dispatch_message_a(ctx: &mut Ctx<'_, '_, User>, (msg,): (u32,)) -> Result<Reply, End> {
     dispatch_message(ctx, Encoding::Ansi, msg)
@@ -492,6 +429,10 @@ pub(super) fn dispatch(ctx: &mut Ctx<'_, '_, User>, Message { hwnd, message, wpa
         // 手続きの EAX をそのまま返す (TIMERPROC は値を返さない型だが、Windows 実機はそうする)。
         return Ok(Reply::Call(Callback { target: lparam, args, then: caller.then() }));
     }
+    if super::control::caret::blinks(message, wparam, lparam) {
+        super::control::caret::blink(ctx, Hwnd(hwnd))?;
+        return Ok(Reply::Return(0));
+    }
     if hwnd == 0 {
         return Ok(Reply::Return(0));
     }
@@ -550,13 +491,7 @@ pub(super) fn set_timer(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, elapse, proc_add
     Ok(Reply::Return(timer_reply(hwnd, id)))
 }
 
-/// # 契約
-/// - 拒む: 最後のエラーを書けなければ `End`
-/// - 後: 無効なウィンドウは INVALID_WINDOW_HANDLE で FALSE。タイマがあれば消して TRUE、無ければ最後のエラーを変えずに FALSE
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 無効なウィンドウは INVALID_WINDOW_HANDLE で FALSE。タイマがあれば消して TRUE、無ければ最後のエラーを変えずに FALSE。
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn kill_timer(ctx: &mut Ctx<'_, '_, User>, (hwnd, id): (u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();

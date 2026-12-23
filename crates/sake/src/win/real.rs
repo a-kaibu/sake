@@ -37,31 +37,18 @@ impl Real {
     pub(in crate::win) const HALF: Real = Real(0x3f00_0000);
 
     /// 定数 `value` の数。
-    ///
-    /// # 契約
-    /// - 後: `value` のビット列の数
     #[flux_rs::spec(fn(f32) -> Real)]
     pub(in crate::win) const fn of(value: f32) -> Real {
         Real(value.to_bits())
     }
 
     /// ビット列から。
-    ///
-    /// # 契約
-    /// - 後: `bits` をビット列とする数
-    ///
-    /// 篩型で絞らない: 数のビット列はどの値でも
     #[flux_rs::spec(fn(u32) -> Real)]
     pub(in crate::win) const fn from_bits(bits: u32) -> Real {
         Real(bits)
     }
 
     /// ビット列。
-    ///
-    /// # 契約
-    /// - 後: [`Real::from_bits`] に渡せば同じ数になるビット列
-    ///
-    /// 篩型で絞らない: 数のビット列はどの値でも
     #[flux_rs::spec(fn(Self) -> u32)]
     pub(in crate::win) const fn bits(self) -> u32 {
         self.0
@@ -137,9 +124,6 @@ impl Real {
     }
 
     /// 絶対値。
-    ///
-    /// # 契約
-    /// - 後: 符号のビットを 0 にした数
     pub(in crate::win) const fn abs(self) -> Real {
         Real(self.0 & !SIGN)
     }
@@ -169,17 +153,11 @@ impl Real {
     }
 
     /// 符号を変えた数。
-    ///
-    /// # 契約
-    /// - 後: 符号のビットだけが違う数 (NaN でも)
     pub(in crate::win) const fn minus(self) -> Real {
         Real(self.0 ^ SIGN)
     }
 
     /// 有限か。
-    ///
-    /// # 契約
-    /// - 後: NaN でも無限大でもなければ真
     pub(in crate::win) const fn is_finite(self) -> bool {
         f32::from_bits(self.0).is_finite()
     }
@@ -287,11 +265,6 @@ impl Real {
 }
 
 /// ieee の単精度の答え (下位 32 ビット)。
-///
-/// # 契約
-/// - 後: `bits` の下位 32 ビットをビット列とする数
-///
-/// 篩型で絞らない: 数のビット列はどの値でも
 #[flux_rs::spec(fn(u64) -> Real)]
 const fn single(bits: u64) -> Real {
     let [a, b, c, d, ..] = bits.to_le_bytes();

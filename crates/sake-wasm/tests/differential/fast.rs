@@ -494,6 +494,29 @@ fn byte_and_word_accesses_take_the_fast_path_except_across_pages() {
     }
 }
 
+/// 定数番地でも表の印を毎回確かめる。頁内なら速い経路が当たり、
+/// 頁を跨ぐアクセスや番地空間の端の失敗は遅い経路で参照実行器と一致する。
+#[test]
+fn constant_page_addresses_keep_fast_path_hit_and_fault_semantics() {
+    for (addr, crosses) in [(DATA + 0x10, false), (DATA + 0xFFF, true), (u32::MAX - 1, true)] {
+        // mov ecx,32; add dword [addr],1; dec ecx; jnz add; hlt
+        let mut code = vec![0xB9, 32, 0, 0, 0, 0x83, 0x05];
+        code.extend(addr.to_le_bytes());
+        code.extend([1, 0x49, 0x75, 0xF6, 0xF4]);
+        let (reference, slow) = program(&code, 200, 2, eager);
+        if addr == u32::MAX - 1 {
+            assert!(reference > 0 && slow > 0);
+        } else {
+            assert_eq!(reference, 64);
+            if crosses {
+                assert_eq!(slow, reference);
+            } else {
+                assert!(slow <= 2);
+            }
+        }
+    }
+}
+
 /// 自分の命令のバイトを読み (表に読み出しの側が載る)、次の命令の即値を書き換える。
 const PATCH: [u8; 15] = [
     0xA0, 0x0D, 0x10, 0x00, 0x00, // mov al, [CODE + 13]

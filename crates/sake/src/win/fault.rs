@@ -56,20 +56,12 @@ pub(in crate::win) const fn access_violation(eip: u32, fault: MemFault) -> Excep
 }
 
 /// `addr` への `access` のアクセス違反 (`eip` で起きた)。
-///
-/// # 契約
-/// - 後: STATUS_ACCESS_VIOLATION で、触れたアドレスと触れ方を持つ例外
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(u32, u32, Touch) -> Exception)]
 pub(in crate::win) const fn violation(eip: u32, addr: u32, access: Touch) -> Exception {
     Exception { code: STATUS_ACCESS_VIOLATION, eip, detail: Detail::Access(Violation { addr, access }) }
 }
 
 /// 実行器の触れ方を、例外の記録の触れ方にする。
-///
-/// # 契約
-/// - 後: 読みは読み、書きは書き、命令の読みは実行
 const fn touch(access: sake_cpu::exec::Access) -> Touch {
     match access {
         sake_cpu::exec::Access::Read => Touch::Read,

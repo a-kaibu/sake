@@ -444,7 +444,7 @@ pub struct WindowMenu {
     /// メニューのハンドル。
     pub handle: u32,
     /// 最上段の項目の長方形 (ウィンドウの左上からの座標)。まだ並べていないか、位置で消して忘れたなら空。
-    pub items: Vec<Rect>,
+    pub items: Box<[Rect]>,
 }
 
 
@@ -713,9 +713,9 @@ pub(super) fn placed(ctx: &mut Ctx<'_, '_, User>, placing: Placing) -> Result<Re
     let width = placing.rect.right.saturating_sub(placing.rect.left);
     let (insets, items, height) = rect::bar_layout(ctx, placing.hwnd, width)?;
     if let Some(menu) = ctx.dll_mut().windows.get_mut(&placing.hwnd).and_then(|window| window.menu.as_mut()) {
-        menu.items = items;
+        menu.items = items.into_boxed_slice();
     }
-    let bar = super::frame::Insets { border: insets.border, top: insets.top.saturating_add(height) };
+    let bar = super::frame::Insets { border: insets.border, top: insets.top.saturating_add(height), edge: insets.edge };
     super::frame::write_rect(ctx, placing.at, placing.lparam, bar.client(placing.rect), 0)
 }
 

@@ -53,12 +53,6 @@ pub struct Wasmi<I> {
 }
 
 /// メモリと演算の import を定義する。
-///
-/// # 契約
-/// - 拒む: wasmi が import を定義できなければ失敗
-/// - 後: linker に、読み書きで中断する `env.load`・`env.store` と、[`answer`] で答える `env.compute` を定義した
-/// - 変える: linker
-/// - 失敗: 変えうる linker — 作りかけの linker は呼び出し側が捨てる
 fn define<I: Arch>(linker: &mut Linker<()>) -> Result<(), Failure> {
     for (name, load) in [("load", true), ("store", false)] {
         linker.func_wrap("env", name, move |_: Caller<'_, ()>, addr: i64, size: i32| -> Result<i32, Error> { suspend(load, Addr64::new(addr.cast_unsigned()), size) })?;

@@ -44,7 +44,7 @@ const STARTUP_INFO_LEN: u32 = 68;
 /// 親が標準のハンドルを渡した印。
 const STARTF_USESTDHANDLES: u32 = 0x100;
 /// 起動の情報のデスクトップの名前。
-const DESKTOP: &[u8] = b"WinSta0\\Default";
+const DESKTOP: [u8; 15] = *b"WinSta0\\Default";
 
 /// プロセスの名前とコマンド行。
 #[derive(Debug, Default)]
@@ -67,9 +67,6 @@ pub(in crate::win) struct Process {
 
 impl Process {
     /// 実行ファイルのファイルの名前 (パスの最後の部分)。
-    ///
-    /// # 契約
-    /// - 後: 実行ファイルのパスの最後の部分
     fn exe_file_name(&self) -> &str {
         self.exe_path.rsplit('\\').next().unwrap_or(&self.exe_path)
     }
@@ -118,7 +115,7 @@ impl Windows {
         let mut text = to_ansi(command)?;
         text.push(0);
         let desktop_at = u32::try_from(text.len()).map_err(|_| state("コマンド行の長さ"))?;
-        text.extend_from_slice(DESKTOP);
+        text.extend_from_slice(&DESKTOP);
         text.push(0);
         let title_at = u32::try_from(text.len()).map_err(|_| state("コマンド行の長さ"))?;
         text.extend_from_slice(&exe_ansi);
@@ -127,11 +124,9 @@ impl Windows {
         if text.len() % 2 != 0 {
             text.push(0);
         }
-        let desktop_wide: Vec<u16> = DESKTOP.iter().map(|&byte| u16::from(byte)).collect();
-        let title_wide: Vec<u16> = exe_path.encode_utf16().collect();
-        let desktop_wide_at = append_wide(&mut text, &desktop_wide)?;
-        let title_wide_at = append_wide(&mut text, &title_wide)?;
-        let command_wide_at = append_wide(&mut text, command)?;
+        let desktop_wide_at = append_wide(&mut text, DESKTOP.iter().copied().map(u16::from))?;
+        let title_wide_at = append_wide(&mut text, exe_units.iter().copied())?;
+        let command_wide_at = append_wide(&mut text, command.iter().copied())?;
         let len = u32::try_from(text.len()).ok().and_then(|len| align_up(len, PAGE)).ok_or(state("コマンド行の長さ"))?;
         let block = match self.system_block(env, len)? {
             Ok(block) => block,
@@ -144,17 +139,11 @@ impl Windows {
     }
 
     /// 実行ファイルの、ゲストから見えるパス。
-    ///
-    /// # 契約
-    /// - 後: `C:\` から始まるパス
     pub(in crate::win) fn exe_path(&self) -> &str {
         &self.kernel32.process_text.exe_path
     }
 
     /// 実行ファイルのファイルの名前 (パスの最後の部分)。
-    ///
-    /// # 契約
-    /// - 後: 実行ファイルのパスの最後の部分
     pub(in crate::win) fn exe_file_name(&self) -> &str {
         self.kernel32.process_text.exe_file_name()
     }
@@ -186,12 +175,6 @@ impl Windows {
     }
 
     /// 基底が `module` のモジュール (0 は実行ファイル) のパス。
-    ///
-    /// # 契約
-    /// - 拒む: 基底が `module` の読み込んだモジュールが無ければ `None`
-    /// - 後: 0 か実行ファイルの基底なら実行ファイルのパスの ANSI のバイト、そうでなければそのモジュールのパス (ASCII) のバイト
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&Self, u32) -> Option<&[u8]>)]
     pub(in crate::win) fn module_path(&self, module: u32) -> Option<&[u8]> {
         if module == 0 || module == self.core.image_base {
@@ -201,12 +184,7 @@ impl Windows {
     }
 }
 
-/// # 契約
-/// - 拒む: なし
-/// - 後: 置いたコマンド行の番地を返す
-/// - 変える: なし
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 置いたコマンド行の番地を返す。
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
 fn get_command_line_a(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(ctx.dll().process_text.command_line))
@@ -329,8 +307,8 @@ fn get_module_file_name_w(ctx: &mut Ctx<'_, '_, Kernel32>, (module, buffer, size
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: UTF-16 の単位は文字の値で、u16 の全ての値をとる
-#[flux_rs::sig(fn(&mut Vec<u8>, &[u16]) -> Result<u32, End>)]
-fn append_wide(text: &mut Vec<u8>, units: &[u16]) -> Result<u32, End> {
+#[flux_rs::sig(fn(&mut Vec<u8>, U) -> Result<u32, End>)]
+fn append_wide<U: Iterator<Item = u16>>(text: &mut Vec<u8>, units: U) -> Result<u32, End> {
     let at = u32::try_from(text.len()).map_err(|_| state("コマンド行の長さ"))?;
     for unit in units {
         text.extend_from_slice(&unit.to_le_bytes());
@@ -367,12 +345,6 @@ fn get_startup_info_w(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (Va,)) -> Result
 }
 
 /// STARTUPINFOA と STARTUPINFOW の共通の形 (名前の指し先だけが違う) を書く。
-///
-/// # 契約
-/// - 拒む: 書けなければ例外
-/// - 後: cb は 68、lpDesktop と lpTitle は `names`、dwFlags は STARTF_USESTDHANDLES、標準のハンドルは `GetStdHandle` と同じ、他は 0
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 fn write_startup_info(ctx: &mut Ctx<'_, '_, Kernel32>, info: Va, (desktop, title): (Va, Va)) -> Result<Reply, End> {
     let [input, output, error] = ctx.dll().std_handles;
     let bytes = startup_record((desktop.get(), title.get()), [input.0, output.0, error.0]);
@@ -415,12 +387,6 @@ fn startup_record((desktop, title): (u32, u32), [input, output, error]: [u32; 3]
 }
 
 /// 返り値の無い API が受け取った構造体 `bytes` をゲストの `info` に書いて 0 を返す。
-///
-/// # 契約
-/// - 拒む: 書けなければアクセス違反の例外
-/// - 後: `info` から `bytes` を書いて 0 を返す
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 #[flux_rs::sig(fn(&mut Ctx<Kernel32>, Va, &[u8]) -> Result<Reply, End>)]
 pub(super) fn write_record(ctx: &mut Ctx<'_, '_, Kernel32>, info: Va, bytes: &[u8]) -> Result<Reply, End> {
     if let Err(reply) = ctx.write_or_raise(info, bytes)? {
@@ -451,13 +417,7 @@ const fn get_current_process(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Re
     Ok(Reply::Return(CURRENT_PROCESS))
 }
 
-/// # 契約
-/// - 拒む: 終わらせる途中の失敗
-/// - 後: プロセスを `code` で終わらせる答え
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 終わらせる途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// プロセスを `code` で終わらせる答え。
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn exit_process(ctx: &mut Ctx<'_, '_, Kernel32>, (code,): (u32,)) -> Result<Reply, End> {
     needs::exit_process(ctx, ctx.thread(), code)

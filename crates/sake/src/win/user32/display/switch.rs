@@ -67,14 +67,6 @@ pub(in crate::win::user32) fn request(now: Screen, size: (u32, u32)) -> Result<R
 }
 
 /// DEVMODEA `mode` の幅と高さを読む。
-///
-/// # 契約
-/// - 拒む: dmSize が 0x9C で dmDriverExtra が 0 でないか dmFields が DM_PELSWIDTH | DM_PELSHEIGHT でないか読めなければ `End` (測っていない)
-/// - 後: dmPelsWidth と dmPelsHeight
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ゲストのメモリを借りて読んだ後で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<(u32, u32), End>)]
 fn requested_size(ctx: &mut Ctx<'_, '_, User>, api: &'static str, mode: u32) -> Result<(u32, u32), End> {
     let base = Va::new(mode);

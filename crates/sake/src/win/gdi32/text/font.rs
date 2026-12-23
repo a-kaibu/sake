@@ -189,8 +189,7 @@ impl Font {
         self.header[1].cast_signed()
     }
 
-    /// # 契約
-    /// - 後: lfEscapement か lfOrientation が 0 以外なら真
+    /// lfEscapement か lfOrientation が 0 以外なら真。
     #[must_use]
     pub(in crate::win::gdi32) const fn is_turned(&self) -> bool {
         self.header[2] != 0 || self.header[3] != 0
@@ -345,12 +344,6 @@ const AXES_AT: u32 = 352;
 const MOST_AXES: u32 = 16;
 
 /// LOGFONTW の名前の欄の UTF-16 の単位 `units` (最初の NUL まで) を既定の ANSI コードページ `code_page` の名前の欄にする。
-///
-/// # 契約
-/// - 拒む: ANSI にできない文字があれば `WideNameNotInAnsi`、ANSI で 32 バイトを超えれば `WideNameOver32AnsiBytes`
-/// - 後: ANSI のバイトを前に置き、後ろを 0 で埋めた 32 バイト (32 バイトちょうどなら NUL は無い)
-///
-/// 篩型で絞らない: 単位はどの値でも (変換するだけ)
 #[flux_rs::spec(fn(&[u16], CodePage) -> Result<[u8; _], Gdi32Case>)]
 fn wide_face(units: &[u16], code_page: CodePage) -> Result<[u8; FACE_LEN], Gdi32Case> {
     let name = units.split(|&unit| unit == 0).next().unwrap_or_default();
@@ -439,11 +432,6 @@ fn create_font_indirect_ex_w(ctx: &mut Ctx<'_, '_, Gdi>, (font,): (u32,)) -> Res
 }
 
 /// LOGFONT の名前の前の 28 バイト `head` を 7 つの語にする (足りない語は 0)。
-///
-/// # 契約
-/// - 後: 4 バイトずつ little endian で読んだ多くても 7 つの語、残りは 0
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&[u8]) -> [u32; _])]
 fn header_words(head: &[u8]) -> [u32; 7] {
     let mut header = [0u32; 7];
@@ -635,23 +623,23 @@ pub enum BaseUnitsError {
 }
 
 impl Gdi {
-    /// ダイアログのテンプレートの書体 (DS_SETFONT) のフォントを作る: CreateFontA (高さ `height`、太さ `weight`、
+    /// ダイアログのテンプレートの書体 (DS_SETFONT) のフォントを作る: CreateFontA (高さ `height`、太さ `weight` (古い DLGTEMPLATE は太さを持たず `None` で、400)、
     /// 文字集合 [`super::system::dialog_charset`]、他の欄は 0、名前 `face`) と同じ。Windows 実機 (guest/dialog.golden の font.*・guest/fontsubst.ja-golden の dialog.*)。
     ///
     /// # 契約
     /// - 拒む: オブジェクトが尽きれば `None`
-    /// - 後: 高さ `height`・太さ `weight`・名前 `face` (31 バイトまで、既定の ANSI コードページ `code_page`) の新しいフォントのハンドル。同じ名前のメモリのフォントか機械のフォントの面があればそれに結び、lfPitchAndFamily は [`super::system::dialog_pitch`]。無ければ (測っていない等幅の面も) 結ばない @test(sake::guests dialog::the_default_host_matches_windows)
+    /// - 後: 高さ `height`・太さ `weight`・名前 `face` (31 バイトまで、既定の ANSI コードページ `code_page`) の新しいフォントのハンドル。同じ名前のメモリのフォントか機械のフォントの面があればそれに結び、lfPitchAndFamily は [`super::system::dialog_pitch`]。無ければ結ばない @test(sake::guests dialog::the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 高さと太さはどの値でも (LOGFONTA の欄に写すだけ)
-    #[flux_rs::spec(fn(&mut Self, i32, u32, &[u8], CodePage) -> Option<Hgdi>)]
-    pub(in crate::win) fn dialog_font(&mut self, height: i32, weight: u32, face: &[u8], code_page: CodePage) -> Option<Hgdi> {
+    #[flux_rs::spec(fn(&mut Self, i32, Option<u16>, &[u8], CodePage) -> Option<Hgdi>)]
+    pub(in crate::win) fn dialog_font(&mut self, height: i32, weight: Option<u16>, face: &[u8], code_page: CodePage) -> Option<Hgdi> {
         let mut kept = [0u8; FACE_LEN];
         for (slot, &byte) in kept.iter_mut().take(FACE_LEN - 1).zip(face) {
             *slot = byte;
         }
-        let mut font = Font { header: [height.cast_unsigned(), 0, 0, 0, weight, u32::from_le_bytes([0, 0, 0, super::system::dialog_charset(code_page)]), 0], face: kept, bound: Bound::Nothing };
+        let mut font = Font { header: [height.cast_unsigned(), 0, 0, 0, u32::from(weight.unwrap_or(400)), u32::from_le_bytes([0, 0, 0, super::system::dialog_charset(code_page)]), 0], face: kept, bound: Bound::Nothing };
         font.bound = match bind(self, &font, code_page) {
             // 名前の無い書体のダイアログは、選んだ面ではなく System を使う (Windows 実機 guest/fontsubst.c の無い書体のダイアログ)。
             Bound::System(face) if face.choice == Choice::Mapped => Bound::Nothing,
@@ -659,12 +647,26 @@ impl Gdi {
         };
         if let Bound::System(face) = font.bound {
             let fixed = self.system.get(face.file)?.faces.get(face.face)?.fixed_pitch;
-            match super::system::dialog_pitch(face.choice, code_page, fixed) {
-                Some(pitch) => font.header[6] = u32::from_le_bytes([0, 0, 0, pitch]),
-                None => font.bound = Bound::Nothing,
-            }
+            font.header[6] = u32::from_le_bytes([0, 0, 0, super::system::dialog_pitch(face.choice, code_page, weight.is_some(), fixed)]);
         }
         self.insert(Object::Font(font, Life::Live))
+    }
+
+    /// 論理フォント `font` (0 なら DC を作ったときのフォント SYSTEM_FONT) の LOGFONTA。
+    ///
+    /// # 契約
+    /// - 拒む: 生きたフォントでなければ `None`
+    /// - 後: [`Font::logfont`] のバイト @test(sake::guests sfxpress::the_default_host_matches_windows) @test(sake::guests sfxrich_matches_japanese_windows)
+    ///
+    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(&Self, Hgdi) -> Option<[u8; 60]>)]
+    pub(in crate::win) fn logfont_of(&self, font: Hgdi) -> Option<[u8; 60]> {
+        let font = if font.0 == 0 { self.stock(crate::win::gdi32::SYSTEM_FONT)? } else { font };
+        match self.get(font) {
+            Some(Object::Font(logical, Life::Live)) => Some(logical.logfont()),
+            _ => None,
+        }
     }
 
     /// フォント `font` の基準の単位 (平均の幅, 高さ): 幅は 52 の英字の幅を 26 で割って 1 を足し 2 で割った数、高さは

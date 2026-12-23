@@ -28,11 +28,6 @@ enum Cover {
 }
 
 /// 色 `color` の不透明さ。
-///
-/// # 契約
-/// - 後: 不透明度だけで決まる
-///
-/// 篩型で絞らない: 色はどの値でも
 #[flux_rs::spec(fn(u32) -> Cover)]
 const fn cover(color: u32) -> Cover {
     match color >> 24 {

@@ -1,7 +1,7 @@
 //! メッセージを取り出す (GetMessageA・PeekMessageA)。
 //!
 //! 順は、他から送られた処理 (活性化の変化)、投函したメッセージ、WM_QUIT、入力のメッセージ、
-//! 描き直しの WM_PAINT、期限を過ぎたタイマ。マウスとホイールの入力は、見るたびにカーソルの下の
+//! 描き直しの WM_PAINT、キャレットの点滅の WM_SYSTIMER、期限を過ぎたタイマ。マウスとホイールの入力は、見るたびにカーソルの下の
 //! ウィンドウへ WM_NCHITTEST を送り、取り除くときは続けて WM_SETCURSOR を送る (ホイールは
 //! 送らない)。二度押しは取り除くときに判定する (CS_DBLCLKS のクラス、前の押下から 500 ミリ秒
 //! 以内、前の位置を中心とする 4×4 の中)。取り除いたキーとボタンのメッセージで同期のキーの状態を
@@ -120,8 +120,7 @@ impl Retrieve {
         Retrieve { out, filter, how, stage: Stage::Fresh }
     }
 
-    /// # 契約
-    /// - 後: 取り除く取り出し (GetMessage か、PM_REMOVE の PeekMessage) か
+    /// 取り除く取り出し (GetMessage か、PM_REMOVE の PeekMessage) か。
     const fn removes(self) -> bool {
         match self.how {
             How::Get => true,
@@ -129,8 +128,7 @@ impl Retrieve {
         }
     }
 
-    /// # 契約
-    /// - 後: 段階を `stage` にした取り出し
+    /// 段階を `stage` にした取り出し。
     const fn at(self, stage: Stage) -> Retrieve {
         Retrieve { stage, ..self }
     }
@@ -148,17 +146,23 @@ struct Carried {
 /// 入力でないメッセージ: 付け足しの値は 0 (guest/rawmsg.golden の extra.noremove・extra.remove・extra.timer)。
 const PLAIN: Carried = Carried { extra: 0, raw: None };
 
-/// メッセージ `message` を渡した後で、最後のエラーを 0 にするか。Windows 実機 (guest/charmsg.golden): 四つの関数のどれも、WM_CHAR を
-/// 取り除いたときだけ 0 にし、残して見たときと他のメッセージでは変えない (ウィンドウの文字種は関わらない)。
+/// RegisterWindowMessage の返す番号の最も小さいもの。
+const FIRST_REGISTERED: u32 = 0xC000;
+/// RegisterWindowMessage の返す番号の最も大きいもの。
+const LAST_REGISTERED: u32 = 0xFFFF;
+
+/// メッセージ `message` を渡した後で、最後のエラーを 0 にするか。Windows 実機 (guest/charmsg.golden・guest/takeerr.golden): 四つの関数の
+/// どれも、WM_CHAR か、RegisterWindowMessage の番号のメッセージを取り除いたときだけ 0 にし、残して見たときと他のメッセージでは変えない
+/// (ウィンドウの文字種も、ウィンドウ宛てかスレッド宛てかも関わらない)。
 ///
 /// # 契約
-/// - 後: 取り除いた WM_CHAR なら真 @kani(user_removed_char) @test(sake::guests charmsg::the_default_host_matches_windows)
+/// - 後: 取り除いた WM_CHAR か登録したメッセージなら真 @kani(user_removed_char) @test(sake::guests charmsg::the_default_host_matches_windows) @test(sake::guests takeerr::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 #[must_use]
 #[flux_rs::spec(fn(u32, bool) -> bool)]
 pub(super) const fn clears_error(message: u32, removed: bool) -> bool {
-    message == super::input::api::WM_CHAR && removed
+    removed && matches!(message, super::input::api::WM_CHAR | FIRST_REGISTERED..=LAST_REGISTERED)
 }
 
 /// 取り出したメッセージを書いて返す。書けなければ例外。
@@ -172,7 +176,11 @@ fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, me
     let queue = super::msg::queue(ctx.dll_mut(), thread)?;
     queue.last = Last::taken(message.time, message.pt, carried.extra);
     if retrieve.removes() {
-        queue.raw = carried.raw;
+        let raws = &mut ctx.dll_mut().raws;
+        match carried.raw {
+            Some(raw) => raws.insert(thread, raw),
+            None => raws.remove(&thread),
+        };
     }
     let msg = match retrieve.out {
         Out::Guest(msg) => msg,
@@ -191,13 +199,6 @@ fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, me
 }
 
 /// 手続きを呼ぶ (取り出しの続きとして)。
-///
-/// # 契約
-/// - 拒む: 送り先のウィンドウが無ければ `End`
-/// - 後: ウィンドウの手続きを、取り出しの続きとして呼ぶ答え
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&Ctx<User>, Hwnd, u32, u32, u32, Retrieve) -> Result<Reply, End>)]
 fn call(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32, then: Retrieve) -> Result<Reply, End> {
     let window = ctx.dll().window(hwnd.0).ok_or(state("送り先のウィンドウが無い"))?;
@@ -212,7 +213,7 @@ fn call(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32, lparam: 
 /// - 後: 送られた段、投函、入力、描き直し、タイマーの順に一つ取り出す。無ければ PeekMessage は 0 (番号の範囲が無ければ hwnd と共に「列が空」の印を立てる)、GetMessage は待つ @test(the_input_scenario_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — キューを作った後や待ちを始めた後で止まる @test(an_unmappable_host_failure_stops_the_run)
-/// - 順序: 送られた段、投函、入力、WM_PAINT、WM_TIMER の順 (Windows 実機の順) @test(the_input_scenario_matches_windows)
+/// - 順序: 送られた段、投函、入力、WM_PAINT、WM_SYSTIMER、WM_TIMER の順 (Windows 実機の順) @test(the_input_scenario_matches_windows)
 pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve) -> Result<Reply, End> {
     let fresh = retrieve.at(Stage::Fresh);
     for _ in 0..RETRIES {
@@ -247,6 +248,9 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
         if super::input::late::idle(user, env, thread)? {
             continue;
         }
+        if let Some(message) = super::control::caret::take_blink(ctx.dll_mut(), thread, fresh.filter, fresh.removes(), now) {
+            return deliver(ctx, thread, fresh, message, PLAIN);
+        }
         if let Some(message) = ctx.dll_mut().take_timer(thread, fresh.filter, fresh.removes(), now) {
             return deliver(ctx, thread, fresh, message, PLAIN);
         }
@@ -259,7 +263,8 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
         }
         super::msg::ensure_queue_in(ctx, thread)?;
         let wake = super::msg::queue(ctx.dll_mut(), thread)?.wake;
-        let deadline = ctx.dll().next_due(thread, fresh.filter).map_or(Deadline::Never, Deadline::At);
+        let timer = ctx.dll().next_due(thread, fresh.filter);
+        let deadline = timer.map_or(Deadline::Never, Deadline::At);
         match or_limit(ctx.env().kernel.wait(thread, &[wake], WaitMode::Any, deadline, Interruptible::No))? {
             Ok(WaitStart::Blocked) => {
                 let queue = super::msg::queue(ctx.dll_mut(), thread)?;
@@ -276,13 +281,23 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
 }
 
 /// 描き直しの要る、見えるウィンドウの WM_PAINT (取り除かない。描き直すまで作り続ける)。
+/// 二つ以上あれば、親を子より先に、兄弟を Z 順の上から見て最初のもの (Windows 実機 guest/childseen.golden・sfxpress.golden: 番号の
+/// 順ではなく、後から作って上に置いた RichEdit がコンボボックスより先)。
 ///
 /// # 契約
 /// - 拒む: 描き直しの要る見えるウィンドウが無ければ `None`
-/// - 後: そのスレッドの描き直しの要る見えるウィンドウの WM_PAINT (取り除かない)
+/// - 後: そのスレッドの描き直しの要る見えるウィンドウの WM_PAINT (取り除かない) @test(sake::guests childseen::the_default_host_matches_windows) @test(sake::guests sfxpress::the_default_host_matches_windows)
 fn paint(ctx: &Ctx<'_, '_, User>, thread: ThreadId, filter: Filter, now: Instant) -> Option<Message> {
-    let (hwnd, _) = ctx.dll().windows.iter().find(|(hwnd, window)| window.thread == thread && super::family::shown(ctx.dll(), **hwnd) && !window.update.is_empty() && filter.accepts(hwnd.0, WM_PAINT))?;
-    Some(Message { hwnd: hwnd.0, message: WM_PAINT, wparam: 0, lparam: 0, time: TickCount::at(now), pt: ctx.dll().desktop.cursor })
+    let user = ctx.dll();
+    let due = |hwnd: Hwnd| user.windows.get(&hwnd).is_some_and(|window| {
+        window.thread == thread && !window.update.is_empty() && filter.accepts(hwnd.0, WM_PAINT) && super::family::shown(user, hwnd)
+    });
+    let mut waiting = user.windows.keys().copied().filter(|hwnd| due(*hwnd));
+    let first = waiting.next()?;
+    let hwnd = if waiting.next().is_none() { first } else {
+        user.desktop.stack.front_first().iter().find_map(|top| core::iter::once(*top).chain(super::family::visible_descendants(user, *top)).find(|hwnd| due(*hwnd))).unwrap_or(first)
+    };
+    Some(Message { hwnd: hwnd.0, message: WM_PAINT, wparam: 0, lparam: 0, time: TickCount::at(now), pt: user.desktop.cursor })
 }
 
 /// 入力 `entry` の点で、マウスを通すと見なしたコントロールの手続きが、どれも差し替えられていないか。
@@ -299,13 +314,6 @@ fn through_is_own(user: &User, entry: &Queued) -> bool {
 }
 
 /// 入力のメッセージ。マウスとホイールは当たりを確かめてから。
-///
-/// # 契約
-/// - 前: `entry` はスレッドの入力の列にある @caller
-/// - 拒む: 入力を扱えなければ `End`
-/// - 後: キーと WM_INPUT と WM_MOUSELEAVE と (取り出す今か届いた時に) 捕まえたマウスはその場で取り出す。他のマウスとホイールは WM_NCHITTEST を送って当たりを確かめる答え
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 取り出す途中で止まる
 fn input(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, entry: Queued) -> Result<Reply, End> {
     // 届いた後で宛先のウィンドウが捕まえたマウスも、捕まえたものと同じ (押しで捕まえるボタンの離し。Windows 実機 guest/dxclick.golden の cancel)。
     let holds = ctx.dll().desktop.capture == Some(Hwnd(entry.message.hwnd));
@@ -445,9 +453,6 @@ fn set_cursor(ctx: &Ctx<'_, '_, User>, retrieve: Retrieve, entry: &Queued, hit: 
 }
 
 /// 当たりの確かめた入力の下 (同じ点) に、同じスレッドの別の見えるウィンドウがあるか。
-///
-/// # 契約
-/// - 後: 入力の宛先と違う、同じスレッドの見えるウィンドウで、その矩形が入力の点を含むものがあれば真
 fn thread_window_below(ctx: &Ctx<'_, '_, User>, thread: ThreadId, entry: &Queued) -> bool {
     let pt = entry.message.pt;
     ctx.dll().windows.iter().any(|(hwnd, window)| hwnd.0 != entry.message.hwnd && window.thread == thread && super::family::listed(window.family) && window.visible && window.window.contains(pt.x, pt.y))
@@ -465,10 +470,6 @@ pub(super) const fn within_double_click(first: u32, second: u32) -> bool {
 }
 
 /// 押したボタンが二度押しなら、二度押しのメッセージ。
-///
-/// # 契約
-/// - 拒む: 押したボタンでない、ウィンドウかキューか前の押しが無い、またはクライアントの当たりでクラスが二度押しを受けないか、時間か位置かボタンかウィンドウが違えば `None`
-/// - 後: 二度押しのメッセージ (押しのメッセージの番号 + 2)。クライアントの外の当たりはクラスによらない
 fn double_click(ctx: &Ctx<'_, '_, User>, thread: ThreadId, entry: &Queued, hit: Hit) -> Option<Message> {
     let Kind::Mouse { button: Some((pressed, true)), .. } = entry.kind else { return None };
     let window = ctx.dll().window(entry.message.hwnd)?;
@@ -488,14 +489,6 @@ fn double_click(ctx: &Ctx<'_, '_, User>, thread: ThreadId, entry: &Queued, hit: 
 
 /// 入力のメッセージを取り除いて返す。同期のキーの状態と二度押しの記録を変える。当たりが捨てるものなら、
 /// 取り除かない取り出しでも列から外して、次を選び直す。
-///
-/// # 契約
-/// - 拒む: キューか入力のメッセージが無い、または書けなければ `End`
-/// - 後: 取り除くか捨てるなら入力の列から外し、同期のキーの状態と二度押しの記録を変える。捨てるなら初めから選び直し、他はメッセージを書いて返す
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列から外した後で書けずに止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, Retrieve, u64, Hit) -> Result<Reply, End>)]
 fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, serial: u64, hit: Hit) -> Result<Reply, End> {
     let queue = ctx.dll().queues.get(&thread).ok_or(state("メッセージの列が無い"))?;

@@ -117,7 +117,7 @@ fn enough(alpha: f32, floor: Option<u8>) -> bool {
 /// 色 `dye` を掛けたテクセルのアルファが、下限 `floor` の試験に足りるか ([`enough`]) を、テクセルのアルファの値の番号で引く表。
 ///
 /// # 契約
-/// - 後: 番号の値をアルファに持つテクセルの [`Dye::on`] のアルファの [`enough`] @test(tested_texels_match_the_single_precision_alphas)
+/// - 後: 番号の値をアルファに持つテクセルの [`Dye::faded`] の [`enough`] @test(tested_texels_match_the_single_precision_alphas)
 ///
 /// 篩型で絞らない: 色はどの値でも (掛けて比べるだけ)
 #[flux_rs::spec(fn(Dye, u8) -> [bool; _])]
@@ -507,11 +507,6 @@ impl Piece {
     }
 
     /// 高さ `height` の面の中の、三角形の掛かりうる行。
-    ///
-    /// # 契約
-    /// - 後: 一番上の頂点から一番下の頂点までの行と面の重なり
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (範囲を狭めるだけ)
     #[flux_rs::spec(fn(&Self, i64) -> std::ops::Range<i64>)]
     fn rows(&self, height: i64) -> std::ops::Range<i64> {
         reach(self.spots.map(|Spot { at: [_, y], .. }| y), height)

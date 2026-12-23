@@ -4,8 +4,8 @@ name: weekly
 # (scripts/ci/weekly-report.sh)。sake-lint の weekly-checks が対象と段の揃いを確かめる。
 on:
   schedule:
-    # 毎週日曜 5:43 JST (他の日の同じ時刻は nightly.yml)。
-    - cron: "43 20 * * 6"
+    # 毎週日曜 1:43 JST (他の日の同じ時刻は nightly.yml。遅れて朝に始まる)。
+    - cron: "43 16 * * 6"
   workflow_dispatch:
 
 permissions:
@@ -69,6 +69,7 @@ jobs:
           scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
           scripts/ci/z3.sh
           scripts/ci/nextest.sh
+          rustup target add i686-unknown-linux-musl
           scripts/ci/cargo-mutants.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
@@ -102,6 +103,7 @@ jobs:
           scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
           scripts/ci/z3.sh
           scripts/ci/nextest.sh
+          rustup target add i686-unknown-linux-musl
           scripts/ci/cargo-mutants.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:

@@ -16,6 +16,7 @@ mod proofs;
 pub mod cp932;
 pub(crate) mod utf8;
 mod flags;
+mod oem437;
 mod western;
 pub mod valid;
 
@@ -29,6 +30,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::run::CodePage;
 use self::cp932::{Encoded, Invalid};
+pub(crate) use self::oem437::oem437_unit;
 pub(crate) use self::western::{western, western_fit, western_unit};
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
@@ -380,7 +382,7 @@ fn multi_byte_to_wide_char(
         0x10 | 0x20 | 0x40 | 0x80 | 0x100 | 0x8000_0000 => return ctx.fail(WinError::INVALID_FLAGS, 0),
         _ => return Err(unsupported(API, Kernel32Case::UnmeasuredFlagOnWindows)),
     };
-    let (bytes, capacity) = multi_byte_input(ctx, API, [text, text_len, wide, wide_len])?;
+    let (bytes, capacity) = multi_byte_input(ctx, API, [text, text_len, wide_len])?;
     let Some(written) = decode_into(&bytes, page, how, capacity) else {
         return Err(unsupported(API, Kernel32Case::CompositeAcrossBuffer));
     };
@@ -390,7 +392,7 @@ fn multi_byte_to_wide_char(
         Written::Short(units) => (units, Some(WinError::INSUFFICIENT_BUFFER)),
     };
     if capacity.is_some() {
-        write_out(ctx, API, wide, &crate::guest::le_bytes(&units))?;
+        write_text(ctx, API, (text, bytes.len()), wide, &crate::guest::le_bytes(&units))?;
     }
     match error {
         Some(error) => ctx.fail(error, 0),
@@ -420,13 +422,13 @@ fn wide_char_to_multi_byte(
     let Some(flags) = flags::read(API, flags)? else {
         return ctx.fail(WinError::INVALID_FLAGS, 0);
     };
-    let (units, capacity) = wide_input(ctx, API, [wide, wide_len, text, text_len])?;
+    let (units, capacity) = wide_input(ctx, API, [wide, wide_len, text_len])?;
     let best_fit = flags.best_fit(API, &units)?;
     let default = default_byte(API, ctx, page, default_char)?;
     let Filled { bytes, short, used } = encode_into(&units, page, best_fit, default, capacity);
     let error = short.then_some(WinError::INSUFFICIENT_BUFFER);
     if capacity.is_some() {
-        write_out(ctx, API, text, &bytes)?;
+        write_text(ctx, API, (wide, units.len().saturating_mul(2)), text, &bytes)?;
     }
     if used_default != 0 {
         write_out(ctx, API, used_default, &(if used { TRUE } else { FALSE }).to_le_bytes())?;
@@ -452,13 +454,13 @@ fn utf8_to_wide(ctx: &mut Ctx<'_, '_, Kernel32>, [flags, text, text_len, wide, w
     if flags & !UTF8_MB_FLAGS != 0 {
         return ctx.fail(WinError::INVALID_FLAGS, 0);
     }
-    let (bytes, capacity) = multi_byte_input(ctx, API, [text, text_len, wide, wide_room])?;
+    let (bytes, capacity) = multi_byte_input(ctx, API, [text, text_len, wide_room])?;
     let decoded = utf8::decode(&bytes, capacity);
     if decoded.invalid && flags & MB_ERR_INVALID_CHARS != 0 {
         return ctx.fail(WinError::NO_UNICODE_TRANSLATION, 0);
     }
     if capacity.is_some() {
-        write_out(ctx, API, wide, &crate::guest::le_bytes(&decoded.units))?;
+        write_text(ctx, API, (text, bytes.len()), wide, &crate::guest::le_bytes(&decoded.units))?;
     }
     if decoded.short {
         return ctx.fail(WinError::INSUFFICIENT_BUFFER, 0);
@@ -482,7 +484,7 @@ fn wide_to_utf8(ctx: &mut Ctx<'_, '_, Kernel32>, [flags, wide, wide_len, text, t
     if flags & !UTF8_WC_FLAGS != 0 {
         return ctx.fail(WinError::INVALID_FLAGS, 0);
     }
-    let (units, capacity) = wide_input(ctx, API, [wide, wide_len, text, text_room])?;
+    let (units, capacity) = wide_input(ctx, API, [wide, wide_len, text_room])?;
     let filled = utf8::encode(&units, capacity);
     if used != 0 {
         write_out(ctx, API, used, &(if filled.invalid { TRUE } else { FALSE }).to_le_bytes())?;
@@ -491,7 +493,7 @@ fn wide_to_utf8(ctx: &mut Ctx<'_, '_, Kernel32>, [flags, wide, wide_len, text, t
         return ctx.fail(WinError::NO_UNICODE_TRANSLATION, 0);
     }
     if capacity.is_some() {
-        write_out(ctx, API, text, &filled.bytes)?;
+        write_text(ctx, API, (wide, units.len().saturating_mul(2)), text, &filled.bytes)?;
     }
     if filled.short {
         return ctx.fail(WinError::INSUFFICIENT_BUFFER, 0);
@@ -517,39 +519,48 @@ fn room(api: &'static str, value: u32) -> Result<Option<usize>, End> {
 /// MultiByteToWideChar の入力のバイト列と、出力の入れ物の UTF-16 の単位の数 (0 で大きさを問うなら `None`)。
 ///
 /// # 契約
-/// - 拒む: `length`・`room` の拒むもの、読めない入力、入力と入れ物が重なれば `Unsupported`
+/// - 拒む: `length`・`room` の拒むもの、読めない入力は `Unsupported`
 /// - 後: 入力のバイト (-1 なら終わりの 0 を含む) と入れ物の単位の数 @test(sake::guests cp932::the_default_host_matches_windows) @test(sake::guests utf8conv::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, [u32; 4]) -> Result<(Vec<u8>, Option<usize>), End>)]
-fn multi_byte_input(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [text, text_len, wide, wide_len]: [u32; 4]) -> Result<(Vec<u8>, Option<usize>), End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, [u32; 3]) -> Result<(Vec<u8>, Option<usize>), End>)]
+fn multi_byte_input(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [text, text_len, wide_len]: [u32; 3]) -> Result<(Vec<u8>, Option<usize>), End> {
     let Some(bytes) = read_bytes(ctx.process(), ctx.env(), text, length(api, text_len)?)? else { return Err(unsupported(api, Kernel32Case::UnreadableWritableMemory)) };
-    let capacity = room(api, wide_len)?;
-    if let Some(room) = capacity {
-        overlap(api, text, bytes.len(), wide, room.saturating_mul(2))?;
-    }
-    Ok((bytes, capacity))
+    Ok((bytes, room(api, wide_len)?))
 }
 
 /// WideCharToMultiByte の入力の UTF-16 の単位と、出力の入れ物のバイトの数 (0 で大きさを問うなら `None`)。
 ///
 /// # 契約
-/// - 拒む: `length`・`room` の拒むもの、読めない入力、入力と入れ物が重なれば `Unsupported`
+/// - 拒む: `length`・`room` の拒むもの、読めない入力は `Unsupported`
 /// - 後: 入力の単位 (-1 なら終わりの 0 を含む) と入れ物のバイトの数 @test(sake::guests cp932::the_default_host_matches_windows) @test(sake::guests utf8conv::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, [u32; 4]) -> Result<(Vec<u16>, Option<usize>), End>)]
-fn wide_input(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [wide, wide_len, text, text_len]: [u32; 4]) -> Result<(Vec<u16>, Option<usize>), End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, [u32; 3]) -> Result<(Vec<u16>, Option<usize>), End>)]
+fn wide_input(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [wide, wide_len, text_len]: [u32; 3]) -> Result<(Vec<u16>, Option<usize>), End> {
     let Some(units) = read_units(ctx.process(), ctx.env(), wide, length(api, wide_len)?)? else { return Err(unsupported(api, Kernel32Case::UnreadableWritableMemory)) };
-    let capacity = room(api, text_len)?;
-    if let Some(room) = capacity {
-        overlap(api, wide, units.len().saturating_mul(2), text, room)?;
-    }
-    Ok((units, capacity))
+    Ok((units, room(api, text_len)?))
+}
+
+/// 変換した文字を、読んだ入力 `input` (番地とバイトの数) と重ならない入れ物へ書く。
+///
+/// 重なりは実際に書くバイトで調べる (入れ物の長さを大きく偽って渡すゲストがある。guest/sfxfile.golden の convert)。
+///
+/// # 契約
+/// - 拒む: 書くバイトが入力と重なるか、書けないメモリは `Unsupported`
+/// - 後: `at` から `data` を書いた @test(sake::guests sfxfile::the_default_host_matches_windows) @test(sake::guests cp932::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書けるところまで書いて止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (u32, usize), u32, &[u8]) -> Result<(), End>)]
+fn write_text(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (input, input_len): (u32, usize), at: u32, data: &[u8]) -> Result<(), End> {
+    overlap(api, input, input_len, at, data.len())?;
+    write_out(ctx, api, at, data)
 }
 
 /// 変換の出力をゲストのメモリへ書く。
@@ -636,11 +647,6 @@ pub(in crate::win) fn read_units(process: ProcessId, env: &mut Env<'_>, at: u32,
 }
 
 /// 測った CPINFO の LeadByte の範囲 (下と上の組の並び。0 と 0 の組で終わる) に `byte` が入るか。
-///
-/// # 契約
-/// - 後: 0 と 0 の組より前の、どれかの組の下から上までに `byte` が入れば真
-///
-/// 篩型で絞らない: バイトはどの値でも (範囲の表を引くだけ)
 #[flux_rs::spec(fn(&[u8; 12], u8) -> bool)]
 fn in_lead_ranges(ranges: &[u8; 12], byte: u8) -> bool {
     // 閉包で選ぶ繰り返し (`take_while`・`any`) と組の型紙は Flux が扱えないので、`for` で位置を読む。

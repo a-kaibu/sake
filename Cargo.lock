@@ -246,16 +246,6 @@ version = "0.1.0"
 source = "git+https://github.com/komodaru/kome?rev=0be5d06535e6d81711f72904e4c38da6f59ffe55#0be5d06535e6d81711f72904e4c38da6f59ffe55"
 
 [[package]]
-name = "kome-contract"
-version = "0.1.0"
-source = "git+https://github.com/komodaru/kome?rev=0be5d06535e6d81711f72904e4c38da6f59ffe55#0be5d06535e6d81711f72904e4c38da6f59ffe55"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 2.0.119",
-]
-
-[[package]]
 name = "lazy_static"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -450,13 +440,17 @@ dependencies = [
  "md-5",
  "object",
  "proptest",
+ "sake-core",
  "sake-cpu",
  "sake-crt",
+ "sake-gl",
  "sake-guestmem",
  "sake-harness",
  "sake-host-fake",
+ "sake-image",
  "sake-isa",
  "sake-jit",
+ "sake-mem",
  "sake-meter",
  "sake-mpeg1",
  "sake-runner",
@@ -469,6 +463,7 @@ dependencies = [
  "sake-x64",
  "sha1",
  "sha2",
+ "zerocopy",
 ]
 
 [[package]]
@@ -530,6 +525,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake-cpu",
+ "sake-guestmem",
+ "sake-isa",
+ "sake-mem",
+ "sake-meter",
+]
+
+[[package]]
 name = "sake-cpu"
 version = "0.1.0"
 dependencies = [
@@ -555,6 +563,14 @@ dependencies = [
  "flux-rs",
  "proptest",
  "sake-guestmem",
+]
+
+[[package]]
+name = "sake-gl"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "libm",
 ]
 
 [[package]]
@@ -609,6 +625,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-image"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "libm",
+ "proptest",
+]
+
+[[package]]
 name = "sake-isa"
 version = "0.1.0"
 dependencies = [
@@ -635,7 +660,6 @@ dependencies = [
 name = "sake-lint"
 version = "0.1.0"
 dependencies = [
- "kome-contract",
  "proc-macro2",
  "quote",
  "sake-harness",
@@ -651,8 +675,8 @@ dependencies = [
  "flux-rs",
  "kome",
  "proptest",
- "sake",
  "sake-arm64",
+ "sake-core",
  "sake-cpu",
  "sake-files",
  "sake-guestmem",
@@ -660,6 +684,7 @@ dependencies = [
  "sake-host-fake",
  "sake-isa",
  "sake-jit",
+ "sake-mem",
  "sake-process",
  "sake-runner",
  "sake-ssa",
@@ -675,13 +700,14 @@ dependencies = [
  "flux-rs",
  "kome",
  "proptest",
- "sake",
+ "sake-core",
  "sake-cpu",
  "sake-files",
  "sake-guestmem",
  "sake-host-fake",
  "sake-jit",
  "sake-macho",
+ "sake-mem",
  "sake-process",
  "sake-ssa",
  "sake-testkit",
@@ -699,6 +725,18 @@ dependencies = [
  "proptest",
  "sake-guestmem",
  "sake-testkit",
+]
+
+[[package]]
+name = "sake-mem"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake-cpu",
+ "sake-guestmem",
+ "sake-isa",
+ "sake-x64",
 ]
 
 [[package]]
@@ -727,6 +765,7 @@ dependencies = [
  "sake",
  "sake-cpu",
  "sake-guestmem",
+ "sake-host-native",
  "sake-isa",
  "sake-jit",
  "sake-linux",
@@ -744,9 +783,10 @@ dependencies = [
  "flux-rs",
  "kome",
  "proptest",
- "sake",
+ "sake-core",
  "sake-guestmem",
  "sake-isa",
+ "sake-mem",
 ]
 
 [[package]]
@@ -1159,3 +1199,23 @@ name = "winnow"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8c3b93199df0ab874cdf0c6a94f0a0dc3423fe41f1cafb62b8bd7b1deb277aef"
+
+[[package]]
+name = "zerocopy"
+version = "0.8.66"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cba8a86aee14fc8cc6c208af60854b3d4ab7185a9a369a12c648faa2716ff42a"
+dependencies = [
+ "zerocopy-derive",
+]
+
+[[package]]
+name = "zerocopy-derive"
+version = "0.8.66"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f89bca3b96ceb3cfcb4572790402f977442270d252b9a8504ebc258760c55f94"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]

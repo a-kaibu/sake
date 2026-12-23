@@ -60,24 +60,11 @@ pub(super) fn spawn_service(ctx: &mut Ctx<'_, '_, Winmm>, service: Service, para
 }
 
 /// ウィンドウ `hwnd` があるか。
-///
-/// # 契約
-/// - 拒む: なし
-/// - 後: user32 にウィンドウ `hwnd` があれば `true`
-/// - 変える: なし
 pub(super) fn window_exists(ctx: &Ctx<'_, '_, Winmm>, hwnd: Hwnd) -> bool {
     ctx.view().user32.window(hwnd.0).is_some()
 }
 
 /// ウィンドウ `hwnd` の持ち主のスレッドへ、今の時刻とカーソルの位置でメッセージを積む。無いウィンドウなら何もしない。
-///
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: ウィンドウがあれば持ち主のスレッドの列の終わりに (`hwnd`, `message`, `wparam`, `lparam`) が積まれる
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 積む途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, Hwnd, u32, u32, u32) -> Result<(), End>)]
 pub(super) fn post_to_window(ctx: &mut Ctx<'_, '_, Winmm>, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Result<(), End> {
     let (win, env) = ctx.whole();

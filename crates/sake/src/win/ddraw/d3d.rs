@@ -8,6 +8,8 @@ pub(super) mod device;
 mod draw;
 mod enumerate;
 pub(super) mod hal;
+#[cfg(kani)]
+mod proofs;
 mod render;
 mod stateblock;
 mod strided;
@@ -31,6 +33,8 @@ use crate::win::api::unsupported;
 
 pub(super) const E_INVALIDARG: u32 = 0x8007_0057;
 
+const E_NOINTERFACE: u32 = 0x8000_4002;
+
 /// 実機: HAL・T&L HAL の装置は、ビデオメモリに無い描画先では作れない (d3d7hal.golden の system、d3d7dev.golden の dev-hal・dev-tnl)。
 pub(super) const DDERR_NO3D: u32 = 0x8876_02EB;
 
@@ -38,13 +42,6 @@ pub(super) const DDERR_NO3D: u32 = 0x8876_02EB;
 pub(super) const DDERR_INVALIDSURFACETYPE: u32 = 0x8876_0064;
 
 /// RGB Emulation の IDirect3DDevice7 のオブジェクトを読む。HAL・T&L HAL で測った操作は [`any_device7`] を使う。
-///
-/// # 契約
-/// - 拒む: オブジェクトが無いか、IDirect3DDevice7 でないか、HAL・T&L HAL の装置なら `End`
-/// - 後: 装置の状態への参照
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&Ddraw, &str, u32) -> Result<&Device7State, End>)]
 pub(super) fn device7<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Device7State, End> {
     let device = any_device7(ddraw, api, this)?;
@@ -52,30 +49,16 @@ pub(super) fn device7<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Res
 }
 
 /// レンダーステートと DrawPrimitive を測った、RGB Emulation か HAL の IDirect3DDevice7 のオブジェクトを読む。
-///
-/// # 契約
-/// - 拒む: オブジェクトが無いか、IDirect3DDevice7 でないか、T&L HAL の装置なら `End`
-/// - 後: 装置の状態への参照
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&Ddraw, &str, u32) -> Result<&Device7State, End>)]
 pub(super) fn measured7<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Device7State, End> {
     let device = any_device7(ddraw, api, this)?;
     match device.rasterizer {
         Rasterizer::Rgb | Rasterizer::Hal => Ok(device),
-        Rasterizer::Tnl => Err(unsupported(api, DdrawCase::HardwareDevice)),
+        Rasterizer::Mmx | Rasterizer::Tnl => Err(unsupported(api, DdrawCase::HardwareDevice)),
     }
 }
 
 /// どの描く仕組みでも、IDirect3DDevice7 のオブジェクトを読む。
-///
-/// # 契約
-/// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`
-/// - 後: 装置の状態への参照
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&Ddraw, &str, u32) -> Result<&Device7State, End>)]
 pub(super) fn any_device7<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Device7State, End> {
     match ddraw.objects.get(&this).map(|object| &object.kind) {
@@ -86,14 +69,6 @@ pub(super) fn any_device7<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) ->
 }
 
 /// RGB Emulation の IDirect3DDevice7 のオブジェクトを書き換える。HAL・T&L HAL で測った操作は [`any_device7_mut`] を使う。
-///
-/// # 契約
-/// - 拒む: オブジェクトが無いか、IDirect3DDevice7 でないか、HAL・T&L HAL の装置なら `End`
-/// - 後: 装置の状態への可変の参照
-/// - 変える: ddraw
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&mut Ddraw, &str, u32) -> Result<&mut Device7State, End>)]
 pub(super) fn device7_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Device7State, End> {
     let device = any_device7_mut(ddraw, api, this)?;
@@ -101,14 +76,6 @@ pub(super) fn device7_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32
 }
 
 /// どの描く仕組みでも、IDirect3DDevice7 のオブジェクトを書き換える。
-///
-/// # 契約
-/// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`
-/// - 後: 装置の状態への可変の参照
-/// - 変える: ddraw
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&mut Ddraw, &str, u32) -> Result<&mut Device7State, End>)]
 pub(super) fn any_device7_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Device7State, End> {
     match ddraw.objects.get_mut(&this).map(|object| &mut object.kind) {
@@ -118,19 +85,11 @@ pub(super) fn any_device7_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this:
     }
 }
 
-/// IDirect3D7 のオブジェクトが持つ DirectDraw の装置の番号。
-///
-/// # 契約
-/// - 拒む: DirectDraw のオブジェクトでない、または IDirect3D7 のオブジェクトでないなら `End`
-/// - 後: DirectDraw の装置の番号
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+/// IDirect3D7 の持ち主の DirectDraw のインターフェイス。
 #[flux_rs::spec(fn(&Ctx<Ddraw>, &str, u32) -> Result<u32, End>)]
-pub(super) fn d3d7_device(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<u32, End> {
+pub(super) fn d3d7_owner(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<u32, End> {
     match ctx.dll().objects.get(&this).map(|object| &object.kind) {
-        Some(Kind::D3d7 { device }) => Ok(*device),
+        Some(Kind::Direct3d { owner, version: super::faces::Direct3dVersion::Seventh }) => Ok(*owner),
         Some(_) => Err(unsupported(api, DdrawCase::NotDirect3d7)),
         None => Err(unsupported(api, DdrawCase::NotDirectDrawObject)),
     }
@@ -139,14 +98,6 @@ pub(super) fn d3d7_device(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32
 /// FVF の頂点一つの大きさ (バイト)。位置は XYZ (0x2) が 12・XYZRHW (0x4) が 16、
 /// NORMAL (0x10) は 12・DIFFUSE (0x40) は 4・SPECULAR (0x80) は 4、テクスチャは組ごとに 8。
 /// 分からない位置の形は 0 とする (実機は FVF 0 のバッファも作れる — d3d7vb.golden の cvb-fvf0)。
-///
-/// # 契約
-/// - 拒む: 失敗しない
-/// - 後: その FVF の頂点の大きさ
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(u32) -> u32)]
 pub(in crate::win) fn fvf_stride(fvf: u32) -> u32 {
     let position: u32 = match fvf & 0x0e {
@@ -166,13 +117,6 @@ pub(in crate::win) fn fvf_stride(fvf: u32) -> u32 {
 }
 
 /// IDirect3DVertexBuffer7 のオブジェクトの状態。
-///
-/// # 契約
-/// - 拒む: Direct3D の頂点バッファでなければ `End`
-/// - 後: そのバッファの状態
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&Ddraw, &str, u32) -> Result<&super::VertexBuffer7, End>)]
 fn vertex_buffer<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a super::VertexBuffer7, End> {
     match ddraw.objects.get(&this).map(|object| &object.kind) {
@@ -184,14 +128,6 @@ fn vertex_buffer<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&
 
 /// 行列の積 — 引数×現在 の順で、各演算を単精度で丸めながら左から順に足す
 /// (MultiplyTransform と同じ規則 — 実機: d3d7xform.golden)。
-///
-/// # 契約
-/// - 拒む: 失敗しない
-/// - 後: a × b の 16 個のビット
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&[u32; 16], &[u32; 16]) -> [u32; 16])]
 pub(in crate::win) fn mat_mul(a: &[u32; 16], b: &[u32; 16]) -> [u32; 16] {
     let mut collected = Vec::with_capacity(16);

@@ -20,6 +20,7 @@ use std::collections::BTreeMap;
 
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::kernel32::folders::{Chars, read_name as read_file_name};
+use crate::win::kernel32::names::name_page;
 use crate::win::kernel32::path::{PathError, resolve};
 use crate::host::{Create, OpenHow, StorageError};
 use crate::win::error::WinError;
@@ -208,11 +209,6 @@ impl Windows {
 
 
 /// 表の DLL `stem` が読み込んでいないものか (import に無く数が 0、状態が無いものも) と、読み込んだ数。
-///
-/// # 契約
-/// - 後: 読み込んでいないか、読み込んだ数 (状態が無ければ真と 0)
-///
-/// 篩型で絞らない: 数は読み込みの数で、u32 のどの値もとりうる (写すだけ)
 #[flux_rs::spec(fn(&TableModules, &str) -> (bool, u32))]
 fn load_state(modules: &TableModules, stem: &str) -> (bool, u32) {
     match modules.get(stem) {
@@ -222,12 +218,11 @@ fn load_state(modules: &TableModules, stem: &str) -> (bool, u32) {
 }
 
 /// 表の DLL `stem` を読み込んだ数を一つ増やす。読み込んでいなかったなら、Windows が覚えるパスを `path` にし、[`KEPT`] の DLL
-/// なら放さないものにして一緒に読み込む DLL も読み込み、[`brings_user32`] の DLL なら user32 と gdi32 を放さないものにし、[`CLASS_DLLS`] の DLL なら合う測った組でその後に読み込まれていた DLL の数も
+/// なら放さないものにして一緒に読み込む DLL も読み込み、[`brings_user32`] の DLL なら user32 と gdi32 を放さないものにし、[`CLASS_DLLS`] の DLL ならどの組でも読み込まれる DLL と、合う測った組でその後に読み込まれていた DLL の数も
 /// 一つずつ増やす (そのパスは測っていない)。
 ///
 /// # 契約
-/// - 拒む: 数があふれるか、読み込んでいなかったのにパスが `None` (測っていない読み込み方) か、読み込む前の測っていない DLL の集まりに
-///   合う測った組の無いクラスだけの DLL なら `End` で何も変えない
+/// - 拒む: 数があふれるか、読み込んでいなかったのにパスが `None` (測っていない読み込み方) なら `End` で何も変えない
 /// - 後: 読み込んだ数を一つ増やし、読み込んでいなかったかを返す @test(sake::guests loadexw::the_default_host_matches_windows) @test(sake::guests richedit::the_default_host_matches_windows) @test(sake::guests richctl::the_default_host_matches_windows)
 /// - 変える: kernel32
 /// - 失敗: 何も変えない
@@ -238,18 +233,18 @@ fn count_load(kernel32: &mut Kernel32, api: &'static str, stem: &str, path: Opti
     if fresh && path.is_none() {
         return Err(unsupported(api, Kernel32Case::ApisetHostPathUnmeasured));
     }
-    // クラスだけの DLL を初めて読み込むなら、読み込む前の測っていない DLL の集まりと同じ import の組を使い、その組で
-    // 読み込まれていた DLL の数を一つずつ増やす。
+    // クラスだけの DLL を初めて読み込むなら、どの組でも読み込まれる DLL と、読み込む前の測っていない DLL の集まりと同じ import の
+    // 組で読み込まれていた DLL の数を一つずつ増やす。同じ組が無ければ、他に読み込まれる DLL を問われたときに断る
+    // (Kernel32::class_dll_may_load)。
     let mut companions = Vec::new();
     let mut measured_set = None;
     if fresh && let Some(class) = CLASS_DLLS.iter().find(|class| class.name == stem) {
-        let index = paths::matching_set(class, &kernel32.unmeasured_loads()).ok_or(unsupported(api, Kernel32Case::ClassDllUnmeasuredImports))?;
-        let set = index.of(class).ok_or(state("測った組が無い"))?;
-        for &companion in class.loads.iter().chain(set.extra) {
+        measured_set = paths::matching_set(class, &kernel32.unmeasured_loads());
+        let extra = measured_set.and_then(|index| index.of(class)).map_or(&[][..], |set| set.extra);
+        for &companion in class.loads.iter().chain(extra) {
             let (_, companion_loads) = load_state(&kernel32.table_modules, companion);
             companions.push((companion, companion_loads.checked_add(1).ok_or(unsupported(api, Kernel32Case::LoadCountOverflow))?));
         }
-        measured_set = Some(index);
     }
     for (companion, companion_loads) in companions {
         kernel32.table_modules.entry(companion.to_owned()).or_default().loads = companion_loads;
@@ -441,7 +436,7 @@ fn data_file(ctx: &mut Ctx<'_, '_, Kernel32>, name: u32) -> Result<Reply, End> {
         // 区切りの無い名前は DLL を探す所を順に探すので、無いことを一つのパスでは決められない。
         return Err(unsupported(API, Kernel32Case::DatafileWithoutPath));
     }
-    let path = match resolve(&text, ctx.core().code_page, &ctx.dll().current_dir) {
+    let path = match resolve(&text, name_page(ctx), &ctx.dll().current_dir) {
         Ok(path) => path,
         Err(PathError::Guest(error)) => return ctx.fail(error, 0),
         Err(PathError::Unsupported(case)) => return Err(unsupported(API, case)),
@@ -460,7 +455,7 @@ fn data_file(ctx: &mut Ctx<'_, '_, Kernel32>, name: u32) -> Result<Reply, End> {
 /// 読み込んだゲストの DLL か実行ファイルの名前なら、その基底。
 ///
 /// # 契約
-/// - 拒む: [`plug::again`]・[`plug::begin`] の拒むもの
+/// - 拒む: [`plug::again`]・[`plug::named`] の拒むもの
 /// - 後: 読み込んだゲストの DLL は数を増やしてその基底、実行ファイルはその基底、実行ファイルと同じ所の読み込んでいない DLL は読み込みを始めた答え、どれでもなければ `None` @test(sake::guests dynamic::the_default_host_matches_windows) @test(sake::guests loadexw::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読み込みの途中で止まる
@@ -475,7 +470,7 @@ fn guest_module(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, wanted: &str
         return Ok(Some(Reply::Return(ctx.core().image_base)));
     }
     if needs::beside_exe(ctx, wanted) {
-        return plug::begin(ctx, api, wanted.to_owned(), plug::Search::Standard, None).map(Some);
+        return plug::named(ctx, api, wanted).map(Some);
     }
     Ok(None)
 }

@@ -31,11 +31,6 @@ pub(super) struct Decimal {
 }
 
 /// 10 の `power` 乗。
-///
-/// # 契約
-/// - 後: 38 乗を超えれば u128 の最大
-///
-/// 篩型で絞らない: 冪は飽和するだけ (値は Flux の扱う整数より広い)
 #[flux_rs::spec(fn(u32) -> u128)]
 pub(super) const fn ten(power: u32) -> u128 {
     10u128.saturating_pow(power)
@@ -82,9 +77,6 @@ pub(super) enum Precise {
 
 impl Precise {
     /// 一番上の桁の、10 の冪。
-    ///
-    /// # 契約
-    /// - 後: 桁の数より 1 少ない @flux
     #[flux_rs::spec(fn(Self) -> i32{v: v == 6 || v == 14})]
     const fn top(self) -> i32 {
         match self {
@@ -95,12 +87,6 @@ impl Precise {
 }
 
 /// 数 `value` に 10 の `power` 乗 (負なら割る) を掛ける。
-///
-/// # 契約
-/// - 拒む: 28 を超える冪は掛けない
-/// - 後: 倍精度の一回の掛け算か割り算の答え
-///
-/// 篩型で絞らない: 冪は表を引くだけで、数は篩型に載らない
 #[flux_rs::spec(fn(f64, i32) -> f64)]
 fn scaled(value: f64, power: i32) -> f64 {
     let by = usize::try_from(power.unsigned_abs()).ok().and_then(|index| POWERS.get(index)).copied().unwrap_or(1.0);

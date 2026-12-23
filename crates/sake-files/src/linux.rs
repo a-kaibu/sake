@@ -7,10 +7,6 @@ use crate::tree::{End, Last, NodeId, WRITE};
 use crate::{Answer, Case, Failure, Files, Path, Refusal};
 
 /// 最後の区切りの名前。名前でなければ `other` で断る。長すぎる名前の理由は、その名前を探すときまで取っておく (内側の答え)。
-///
-/// # 契約
-/// - 拒む: `.`・`..`・根なら `other`
-/// - 後: 名前か、長すぎる名前を探したときの理由
 fn plain(last: Last, other: Refusal) -> Answer<Answer<Name>> {
     match last {
         Last::Named(name) => Ok(Ok(name)),
@@ -33,13 +29,6 @@ impl<S: Store> Files<S> {
     }
 
     /// `unlink` の外す名前。
-    ///
-    /// # 契約
-    /// - 拒む: 無いか、ディレクトリか、名前でないか、後ろに `/` があるか、消す権限が無ければ `Refusal`
-    /// - 後: ディレクトリと、その中の名前
-    /// - 変える: self.tree
-    /// - 失敗: 変えうる self.tree — Linux で、たどったリンクの読んだ時刻だけ
-    /// - 順序: 名前か、在るか、後ろの `/`、権限、種類の順に確かめる
     pub(crate) fn unlinked_by_linux(&mut self, path: Path<'_>) -> Answer<(NodeId, Name)> {
         let found = self.find(path, End::Parent)?;
         let name = plain(found.last, Refusal::IsDirectory)??;
@@ -53,13 +42,6 @@ impl<S: Store> Files<S> {
     }
 
     /// `rmdir` の外す名前。
-    ///
-    /// # 契約
-    /// - 拒む: 無いか、ディレクトリでないか、名前でないか、空でないか、消す権限が無ければ `Refusal`
-    /// - 後: ディレクトリと、その中の、空のディレクトリの名前
-    /// - 変える: self.tree
-    /// - 失敗: 変えうる self.tree — Linux で、たどったリンクの読んだ時刻だけ
-    /// - 順序: 名前か、在るか、権限、種類、空かの順に確かめる
     pub(crate) fn removed_by_linux(&mut self, path: Path<'_>) -> Answer<(NodeId, Name)> {
         let found = self.find(path, End::Parent)?;
         let name = match found.last {
@@ -76,13 +58,6 @@ impl<S: Store> Files<S> {
     }
 
     /// `rename` の付け替え。
-    ///
-    /// # 契約
-    /// - 拒む: 元が無いか、名前でないか、種類が合わないか、自分の下へ動かすか、置き換えるディレクトリが空でないか、権限が無ければ `Refusal`
-    /// - 後: 外す名前と付ける名前。二つが同じものなら `None`
-    /// - 変える: self.tree
-    /// - 失敗: 変えうる self.tree — Linux で、たどったリンクの読んだ時刻だけ
-    /// - 順序: 名前か、在るか、後ろの `/`、上下、権限、種類、空かの順に確かめる
     pub(crate) fn moved_by_linux(&mut self, from: Path<'_>, to: Path<'_>, replace: Replace) -> Answer<Option<Move>> {
         let source = self.find(from, End::Parent)?;
         let target = self.find(to, End::Parent)?;

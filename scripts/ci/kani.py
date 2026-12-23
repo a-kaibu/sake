@@ -1,13 +1,15 @@
 """Kani の証明 (crates/*/src/**/proofs.rs) とゲストの C の証明 (guest/crt/proofs/*.c、Kani に同梱の CBMC) を全て確かめる。
 
-- crate ごとに cargo kani を一度だけ動かし、証明を JOBS 個並べて解く。証明ごとに呼ぶと、そのたびに crate 全体を
+- crate ごとに、全ての証明を一度にコンパイルし、続けて JOBS 個並べて解く。証明ごとに呼ぶと、そのたびに crate 全体を
   コンパイルし直す (sake では一つ約 10 秒。証明が 200 を超えると、解く時間よりコンパイルの時間が長くなっていた)。
 - どの証明を走らせたかは cargo kani の記録 (--export-json) から読み、ソースにある証明と過不足なく同じで、全て成功した
   ことを確かめる。画面の文は読まない。
 - `kani.py BASE` は、BASE からの変更を通る証明だけを解く (affected.py)。どの証明がどの関数を通るかの表 (KANI_MAP) は、毎朝の
-  run が `kani.py map OUT` で、証明ごとに作った検査の対象から作る。C の証明は guest/crt を変えたときだけ解く。
+  run が `kani.py map OUT` で、証明ごとに作った検査の対象から作る。C の証明は、取り込む C のファイルのどれかを変えたときだけ解く。
 - `kani.py build` は、証明を解かずに crate ごとに一つの証明をコンパイルする。main の run がその途中結果を残し、PR は依存と変えていない
   crate を作り直さない (手元で 35 秒が 12 秒になる)。
+- 証明が PER_JOB 個を超えれば、いくつかの runner に分けて解く: affected.py jobs が組の一覧を出し、それぞれの組は KANI_SHARE (`番目/数`) の
+  証明だけを解く。
 - 証明の検証条件と範囲は docs/proofs.tsv。範囲の書かれていない証明があれば、走らせる前に落とす。
 """
 
@@ -31,8 +33,13 @@ LIMIT = 300
 # 同時に解く証明の数。CI の runner は 4 CPU・16 GB で、重い証明が重なると合わせて 10 GB ほど使う。一つで 4 GB を超える証明は
 # 同じ表を何度も引かない式に直す (日本語の一バイトの写しは、写し方ごとに表を引いて 6.9 GB 使っていた)。
 JOBS = 4
-# 一つのプロセス (コンパイラか、一つの証明を解く cbmc) のアドレス空間の上限 (バイト)。超えた証明は、runner ごと落とさずに自分の名前で失敗する。
+# 一つの証明を解く cbmc のアドレス空間の上限 (バイト)。超えた証明は、runner ごと落とさずに自分の名前で失敗する。
 ROOM = 6 << 30
+# コンパイラのアドレス空間の上限。解く前に一つだけで動く。sake の 1,500 個の証明を一度に作ると 9 GB (一つだけでも 4.5 GB) 使う。
+COMPILER_ROOM = 12 << 30
+# 一つの runner で解く証明の数の目安。sake の証明は一つで平均 2 秒 (4 つを並べて 1,500 個で 12 分)、コンパイルが約 5 分なので、全てを
+# 一つで解くとジョブの上限 (30 分) に収まらない。
+PER_JOB = 600
 PROOF = "#[kani::proof]"
 C_PROOF = "/* cbmc::proof */"
 
@@ -79,6 +86,26 @@ def c_proofs(root):
     return found
 
 
+def included(path):
+    """C のファイル `path` と、そこから辿って取り込む全てのファイル。"""
+    found, left = set(), [path.resolve()]
+    while left:
+        path = left.pop()
+        if path not in found:
+            found.add(path)
+            left += [(path.parent / name).resolve() for name in re.findall(r'^\s*#\s*include\s+"([^"]+)"', path.read_text(encoding="utf-8"), re.M)]
+    return found
+
+
+def concerned(root, files, c):
+    """C の証明 `c` のうち、変えたファイル `files` (リポジトリからの道) を取り込むもの。確かめ方を変えたら全て。"""
+    if "scripts/ci/kani.py" in files:
+        return c
+    changed = {(root / name).resolve() for name in files}
+    touched = {path for path in set(c.values()) if included(path) & changed}
+    return {name: path for name, path in c.items() if path in touched}
+
+
 def read_ledger(text):
     """証明の名前 -> (展開の上限, 範囲)。"""
     rows = {}
@@ -105,7 +132,7 @@ def verified(report, names):
     """cargo kani の記録が、`names` の全ての証明の成功だけを含むことを確かめ、証明 -> 秒 を返す。"""
     results = report["verification_results"]["results"]
     failed = sorted(row["harness_id"] for row in results if row["status"] != "Success")
-    require(not failed, f"失敗した証明 (上限 {LIMIT} 秒): {failed}")
+    require(not failed, f"失敗した証明 (上限 {LIMIT} 秒・{ROOM >> 30} GB。検査が一つも失敗していなければメモリ不足): {failed}")
     same([row["harness_id"] for row in results], names, "走った証明とソースの証明")
     summary = report["verification_results"]["summary"]
     require(summary["status"] == "completed", f"cargo kani が最後まで走らなかった: {summary['status']}")
@@ -160,14 +187,30 @@ def only(names):
     return ["--exact", *(part for name in names for part in ("--harness", name))]
 
 
-def bounded():
-    """子のプロセスのアドレス空間を ROOM までにする。"""
-    resource.setrlimit(resource.RLIMIT_AS, (ROOM, ROOM))
+def bounded(room=ROOM):
+    """子のプロセスのアドレス空間を `room` までにする。"""
+    resource.setrlimit(resource.RLIMIT_AS, (room, room))
+
+
+def shares(count, room=PER_JOB):
+    """`count` 個の証明か試験を、`room` 個までの組に分けた一覧 (`番目/数`)。"""
+    total = max(1, -(-count // room))
+    return [f"{at}/{total}" for at in range(total)]
+
+
+def shared(names, share):
+    """証明か試験 `names` のうち組 `share` のもの。重いものは同じ部品に固まっているので、並びの順に一つずつ配る。"""
+    at, total = map(int, share.split("/"))
+    require(0 <= at < total, f"組は 番目/数: {share}")
+    return sorted(names)[at::total]
 
 
 def run_rust(package, names, every):
     # 一部の証明だけなら、その名前を一度の呼び出しに並べる (証明ごとに呼ぶと、そのたびに crate 全体をコンパイルし直す)。
     picked = [] if every else only(names)
+    made = subprocess.run([*command(package), *picked, "--only-codegen"], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False,
+                          preexec_fn=lambda: bounded(COMPILER_ROOM))
+    require(made.returncode == 0, f"{package} の証明をコンパイルできない\n{made.stdout[-20000:]}")
     with tempfile.TemporaryDirectory() as scratch:
         receipt = Path(scratch) / "receipt.json"
         done = subprocess.run(
@@ -212,17 +255,19 @@ def run_c(cbmc, name, path, bound):
     return time.monotonic() - started
 
 
-def main(base):
+def main(base, share):
     rust, c = rust_proofs(ROOT), c_proofs(ROOT)
     ledger = read_ledger((ROOT / LEDGER).read_text(encoding="utf-8"))
     same([name.rsplit("::", 1)[1] for names in rust.values() for name in names] + list(c), ledger, f"ソースの証明と {LEDGER}")
     change = affected.Change(base) if base else None
     wanted = affected.select_proofs(change, affected.read_map(ROOT / affected.KANI_MAP), harnesses(ROOT)) if change else None
-    if change and not affected.matches(change, r"^(?:guest/crt/|scripts/ci/kani\.py$)"):
-        c = {}
+    if change:
+        c = concerned(ROOT, change.files, c)
+    mine = set(shared(set(harnesses(ROOT)) if wanted is None else wanted, share))
+    c = {name: c[name] for name in shared(c, share)}
     times = {}
     for package, every in sorted(rust.items()):
-        names = [name for name in every if wanted is None or f"{package} {name}" in wanted]
+        names = [name for name in every if f"{package} {name}" in mine]
         if not names:
             continue
         started = time.monotonic()
@@ -248,8 +293,8 @@ if __name__ == "__main__":
             case ["build"]:
                 build(rust_proofs(ROOT))
             case [] | [_]:
-                main("".join(sys.argv[1:]))
+                main("".join(sys.argv[1:]), os.environ.get("KANI_SHARE", "0/1"))
             case _:
                 sys.exit("使い方: kani.py [BASE] | build | map OUT")
-    except (OSError, ValueError, KeyError) as error:
+    except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
         sys.exit(f"FAILED    {error}")

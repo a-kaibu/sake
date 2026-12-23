@@ -14,13 +14,19 @@ proptest! {
     /// どの幅の読み取りの列も、全体を一つの二進数と見た続きの桁を返し、足りない読み取りは位置を動かさない。
     #[test]
     fn reads_are_the_big_endian_number(data in prop::collection::vec(any::<u8>(), 0..24), counts in prop::collection::vec(0_u32..=25, 0..24)) {
-        let digits: String = data.iter().flat_map(|byte| (0..8).rev().map(move |at| if byte >> at & 1 == 1 { '1' } else { '0' })).collect();
+        let mut digits = String::new();
+        for byte in &data {
+            for at in (0..8).rev() {
+                digits.push(if byte >> at & 1 == 1 { '1' } else { '0' });
+            }
+        }
         let mut bits = Bits::new(&data);
         let mut at = 0_usize;
         for count in counts {
             let wide = usize::try_from(count).map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
             let left = digits.len().saturating_sub(at);
             prop_assert_eq!(usize::try_from(bits.left()).ok(), Some(left));
+            prop_assert_eq!(bits.whole_bytes_left(), left / 8);
             let expected: String = digits.chars().skip(at).chain(std::iter::repeat('0')).take(wide).collect();
             let expected = u32::from_str_radix(&expected, 2).unwrap_or(0);
             prop_assert_eq!(bits.peek(count), expected);

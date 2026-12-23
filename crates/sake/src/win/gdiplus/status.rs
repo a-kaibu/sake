@@ -64,9 +64,6 @@ impl Status {
     }
 
     /// 番号を返す答え。
-    ///
-    /// # 契約
-    /// - 後: [`Status::code`] を戻り値にする答え
     pub(super) const fn reply(self) -> Reply {
         Reply::Return(self.code())
     }

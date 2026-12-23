@@ -624,9 +624,7 @@ impl Files {
         self.open.is_empty()
     }
 
-    /// # 契約
-    /// - 後: 閉じられて未完了の要求が無ければ表から外してホストで閉じ、同じ道筋が他に無ければ長さを忘れる。他は何もしない
-    /// - 変える: self.lengths, self.open, storage
+    /// 閉じられて未完了の要求が無ければ表から外してホストで閉じ、同じ道筋が他に無ければ長さを忘れる。他は何もしない。
     fn sweep<N: Namespace + ?Sized>(&mut self, key: FileKey, storage: &mut N) {
         if self.open.get(&key).is_some_and(|file| !file.held() && file.in_flight == 0)
             && let Some(file) = self.open.remove(&key)

@@ -14,6 +14,7 @@ use crate::win::gdi32::regions::{Mode, combine_scanline};
 use crate::win::gdi32::surface::{Area, Region};
 use crate::win::abi::{self, Guest};
 use crate::win::kernel32::global;
+use crate::win::ole32::flow;
 
 use super::{Hwnd, User};
 
@@ -70,7 +71,7 @@ pub(super) fn window_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, system: Option<
 ///
 /// # 契約
 /// - 拒む: ハンドルの番号が尽きれば `Limit(Objects)`
-/// - 後: 新しい領域のハンドル @test(sake::guests fullwin::the_default_host_matches_windows)
+/// - 後: 新しい領域のハンドル @test(sake::guests childseen::the_default_host_matches_windows) @test(sake::guests fullwin::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — gdi32 の状態を借りた後で止まる
 pub(super) fn region_object(ctx: &mut Ctx<'_, '_, User>, region: Region) -> Result<Hgdi, End> {
@@ -271,11 +272,11 @@ pub(super) fn release_props(ctx: &mut Ctx<'_, '_, User>, props: &[super::atoms::
     super::atoms::release_props(&mut win.kernel32.atoms, props);
 }
 
-/// gdi32 の DC `dc` でクライアント (`width` × `height`) をブラシ `brush` で塗る (WM_ERASEBKGND の既定の処理)。
+/// gdi32 の DC `dc` でクライアント (`width` × `height`) をクラスのブラシ `brush` (ハンドルか、システムの色の番号 + 1) で塗る (WM_ERASEBKGND の既定の処理)。
 ///
 /// # 契約
 /// - 拒む: [`crate::win::gdi32::erase_background`] の拒むもの
-/// - 後: [`crate::win::gdi32::erase_background`] と同じ @test(sake::guests showframed::the_default_host_matches_windows)
+/// - 後: システムの色の番号 + 1 ならその色で、他は [`crate::win::gdi32::erase_background`] と同じ @test(sake::guests showframed::the_default_host_matches_windows) @test(sake::guests dlgstart::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`crate::win::gdi32::erase_background`] に従う
 ///
@@ -384,8 +385,8 @@ pub(super) fn table_loaded(ctx: &Ctx<'_, '_, User>, stem: &str) -> bool {
 /// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる (オブジェクトの表には足さない)
 ///
 /// 篩型で絞らない: 高さと太さはどの値でも (LOGFONTA の欄に写すだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, i32, u32, &[u8]) -> Result<Hgdi, End>)]
-pub(super) fn dialog_font(ctx: &mut Ctx<'_, '_, User>, height: i32, weight: u32, face: &[u8]) -> Result<Hgdi, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, i32, Option<u16>, &[u8]) -> Result<Hgdi, End>)]
+pub(super) fn dialog_font(ctx: &mut Ctx<'_, '_, User>, height: i32, weight: Option<u16>, face: &[u8]) -> Result<Hgdi, End> {
     let code_page = ctx.core().code_page;
     let (win, _) = ctx.whole();
     win.gdi32.dialog_font(height, weight, face, code_page).ok_or(End::Limit(kome::Resource::Objects))
@@ -417,6 +418,18 @@ pub(super) fn edit_margin(ctx: &Ctx<'_, '_, User>, font: Hgdi) -> Result<i32, cr
     ctx.view().gdi32.edit_margin(font)
 }
 
+/// フォント `font` (0 なら DC を作ったときのフォント) の LOGFONTA ([`crate::win::gdi32::Gdi::logfont_of`])。
+///
+/// # 契約
+/// - 拒む: 生きたフォントでなければ `None`
+/// - 後: [`crate::win::gdi32::Gdi::logfont_of`] と同じ @test(sake::guests sfxpress::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&Ctx<User>, Hgdi) -> Option<[u8; 60]>)]
+pub(super) fn logfont(ctx: &Ctx<'_, '_, User>, font: Hgdi) -> Option<[u8; 60]> {
+    ctx.view().gdi32.logfont_of(font)
+}
+
 /// gdi32 のフォント `font` を消す (DeleteObject と同じく、消したフォントの印を残す)。
 ///
 /// # 契約
@@ -440,6 +453,22 @@ pub(super) fn delete_font(ctx: &mut Ctx<'_, '_, User>, font: Hgdi) {
 #[flux_rs::spec(fn(&Ctx<User>, Hwnd) -> bool)]
 pub(super) fn ime_detached(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> bool {
     ctx.view().imm32.detached(hwnd)
+}
+
+/// 流れ `stream` の、位置から終わりまでのバイト (ole32 の流れの表)。
+///
+/// # 契約
+/// - 拒む: ole32 の [`flow::rest`] の拒むものは `End`
+/// - 後: CreateStreamOnHGlobal の流れなら位置から終わりまでのバイトで、位置は終わりへ進む。他は None @test(sake::webpage the_page_follows_its_window)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`flow::rest`] に従う
+///
+/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<Option<Vec<u8>>, End>)]
+pub(super) fn rest_of_stream(ctx: &mut Ctx<'_, '_, User>, api: &'static str, stream: u32) -> Result<Option<Vec<u8>>, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    flow::rest(&mut Ctx::new(win, env, at), api, stream)
 }
 
 /// Global のブロック `handle` の中身の場所とバイト (kernel32 のブロックの表)。
@@ -509,7 +538,7 @@ pub(super) fn alloc_global(ctx: &mut Ctx<'_, '_, User>, api: &'static str, len: 
 pub(super) fn free_global(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: u32) -> Result<(), End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
-    global::free_moveable(&mut Ctx::new(win, env, at), api, handle)
+    global::free_block(&mut Ctx::new(win, env, at), api, handle)
 }
 
 /// システムの色の番号 `index` のブラシのハンドル。

@@ -31,10 +31,70 @@ struct Case {
 }
 
 /// C のランタイムの扱わない使い方。
-static CASES: [Case; 33] = [
+static CASES: [Case; 79] = [
+    Case {
+        api: "IWebBrowser2::Navigate",
+        case: CrtCase::PageOtherThanBlank,
+    },
+    Case {
+        api: "IWebBrowser2::Navigate",
+        case: CrtCase::NavigateBeforeActiveOrAgain,
+    },
     Case {
         api: "LeaveCriticalSection",
         case: CrtCase::LeaveByNonOwner,
+    },
+    Case {
+        api: "Shell.Explorer",
+        case: CrtCase::DocumentNotOnHglobal,
+    },
+    Case {
+        api: "Shell.Explorer",
+        case: CrtCase::SiteRefusesInPlace,
+    },
+    Case {
+        api: "Shell.Explorer",
+        case: CrtCase::SiteWithoutWindow,
+    },
+    Case {
+        api: "Shell.Explorer",
+        case: CrtCase::SiteReplaced,
+    },
+    Case {
+        api: "Shell.Explorer",
+        case: CrtCase::RectOfInactive,
+    },
+    Case {
+        api: "Shell.Explorer",
+        case: CrtCase::DeadComponentDocument,
+    },
+    Case {
+        api: "Shell.Explorer",
+        case: CrtCase::InterfaceOfSite,
+    },
+    Case {
+        api: "Shell.Explorer",
+        case: CrtCase::UncalledMethod,
+    },
+    Case {
+        api: "Shell.Explorer",
+        case: CrtCase::AskedInterface,
+    },
+    Case {
+        api: "Shell.Explorer",
+        case: CrtCase::UnmeasuredClose,
+    },
+    Case {
+        api: "Shell.Explorer",
+        case: CrtCase::UnmeasuredVerb,
+    },
+    Case {
+        api: "Shell.Explorer",
+        case: CrtCase::AmbientOwnedValue,
+    },
+    Case {
+        api: "Shell.Explorer",
+        case: CrtCase::ViewNotCreated,
     },
     Case {
         api: "__getmainargs",
@@ -164,21 +224,136 @@ static CASES: [Case; 33] = [
         api: "time",
         case: CrtCase::TimeAfter2038,
     },
+    Case {
+        api: "IBaseFilter",
+        case: CrtCase::FilterPartUse,
+    },
+    Case {
+        api: "IBasicAudio",
+        case: CrtCase::UnmeasuredMovieAudio,
+    },
+    Case {
+        api: "IEnumMediaTypes",
+        case: CrtCase::UnmeasuredMethodOrUse,
+    },
+    Case {
+        api: "IFilterGraph::AddFilter",
+        case: CrtCase::AddWhileRunning,
+    },
+    Case {
+        api: "IFilterGraph::AddFilter",
+        case: CrtCase::AddToMusicGraph,
+    },
+    Case {
+        api: "IFilterGraph::QueryInterface",
+        case: CrtCase::UnmeasuredGraphInterface,
+    },
+    Case {
+        api: "IFilterGraph::QueryInterface",
+        case: CrtCase::NullInterfaceOut,
+    },
+    Case {
+        api: "IGraphBuilder",
+        case: CrtCase::UnmeasuredMethod,
+    },
+    Case {
+        api: "IGraphBuilder::Render",
+        case: CrtCase::TooLongSingle,
+    },
+    Case {
+        api: "IGraphBuilder::Render",
+        case: CrtCase::SourceTooLongOrPartial,
+    },
+    Case {
+        api: "IGraphBuilder::Render",
+        case: CrtCase::SourceNotMpeg1System,
+    },
+    Case {
+        api: "IGraphBuilder::Render",
+        case: CrtCase::OtherPixelFormat,
+    },
+    Case {
+        api: "IGraphBuilder::Render",
+        case: CrtCase::NoAllocatorAgreed,
+    },
+    Case {
+        api: "IGraphBuilder::Render",
+        case: CrtCase::SecondRender,
+    },
+    Case {
+        api: "IGraphBuilder::Render",
+        case: CrtCase::NoPictureRenderer,
+    },
+    Case {
+        api: "IGraphBuilder::Render",
+        case: CrtCase::NoSoundDevice,
+    },
+    Case {
+        api: "IGraphBuilder::RenderFile",
+        case: CrtCase::RenderFileWithFilters,
+    },
+    Case {
+        api: "IMediaControl",
+        case: CrtCase::ReplayAfterStop,
+    },
+    Case {
+        api: "IMediaControl",
+        case: CrtCase::UnmeasuredMethod,
+    },
+    Case {
+        api: "IMediaEventEx",
+        case: CrtCase::UnmeasuredMethodOrUse,
+    },
+    Case {
+        api: "IMediaEventSink::Notify",
+        case: CrtCase::OtherNotice,
+    },
+    Case {
+        api: "IMediaFilter",
+        case: CrtCase::UnmeasuredMethodOrUse,
+    },
+    Case {
+        api: "IMediaSample",
+        case: CrtCase::SetSampleProperties,
+    },
+    Case {
+        api: "IMediaSample",
+        case: CrtCase::OpenEndedMediaTime,
+    },
+    Case {
+        api: "IMediaSeeking",
+        case: CrtCase::OtherRate,
+    },
+    Case {
+        api: "IMediaSeeking",
+        case: CrtCase::SeekPastStart,
+    },
+    Case {
+        api: "IMediaSeeking",
+        case: CrtCase::UnmeasuredMethod,
+    },
+    Case {
+        api: "IPin",
+        case: CrtCase::SplitterPinUse,
+    },
+    Case {
+        api: "IPin",
+        case: CrtCase::UnmeasuredPinInterface,
+    },
+    Case {
+        api: "IPin",
+        case: CrtCase::DecoderPinUse,
+    },
+    Case {
+        api: "IReferenceClock",
+        case: CrtCase::UnmeasuredClockInterface,
+    },
 ];
 
 /// 組の文字の長さの上限。
 const LIMIT: usize = 256;
 
 /// C のランタイムが渡した関数と使い方の組を読み、[`CASES`] の同じ組の文字で止める。
-///
-/// # 契約
-/// - 前: `api` と `case` は、ゲストのメモリの中の、終わりのある文字列の番地 @caller
-/// - 拒む: 組が [`CASES`] にあれば、その組の `Unsupported`。読めないか知らない組なら `state` の失敗。成功は返さない
-/// - 後: 成功しない
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 文字列を読むために `Env::mem` で書き換えられる形で借りる。読むだけで、ゲストの状態は変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Crt>, (u32, u32)) -> Result<Reply, End>)]
 fn crt_unsupported(ctx: &mut Ctx<'_, '_, Crt>, (api, case): (u32, u32)) -> Result<Reply, End> {
     let mut read = |addr: u32| -> Result<Vec<u8>, End> {
@@ -192,11 +367,6 @@ fn crt_unsupported(ctx: &mut Ctx<'_, '_, Crt>, (api, case): (u32, u32)) -> Resul
 }
 
 /// 読み取ったバイト列に、記録された組があるかを調べる。
-///
-/// # 契約
-/// - 後: 記録された完全一致の組だけを `Unsupported` にし、無い組は状態の誤り
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[u8], &[u8]) -> End)]
 fn unsupported_pair(api: &[u8], case: &[u8]) -> End {
     let found = CASES.iter().find(|known| known.api.as_bytes() == api && known.case.text().as_bytes() == case);

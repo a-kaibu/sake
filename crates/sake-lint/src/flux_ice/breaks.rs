@@ -1,6 +1,8 @@
 //! 規則 flux-ice の自己試験: Flux を止めた書き方を一つずつ足す。
 
-use super::{arms, calls, carried, chains, copies, guards, joins, kept, lending, loops, mapped, nested, opaque, parts, picks, slices, twice};
+use super::apart;
+use super::fielded;
+use super::{arms, calls, carried, chains, closures, copies, guards, joins, kept, lending, loops, mapped, nested, nones, opaque, parts, picked, picks, slices, twice};
 use crate::Repo;
 
 /// 自己試験: module を section に分ける閉包で、残りを進める。
@@ -67,6 +69,13 @@ fn guarded(repo: &mut Repo) {
 fn filter_then_map(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/kernel32/ctype.rs", |text| {
         format!("{text}\nfn broken(errors: &[(bool, WinError)]) -> Option<WinError> {{ errors.iter(){}holds, _)| *holds){}_, error)| error).next() }}\n", ".filter(|(", ".map(|&(")
+    });
+}
+
+/// 自己試験: 表の組を一つの行の filter と、参照でない組の形の map で選んで写す。
+fn filter_then_map_pairs(repo: &mut Repo) {
+    repo.edit("crates/sake/src/win/kernel32/ctype.rs", |text| {
+        format!("{text}\nfn broken(rows: &[(u32, bool)]) -> Option<u32> {{ rows.iter(){}_, kept)| *kept){}row, _)| *row).next() }}\n", ".filter(|(", ".map(|(")
     });
 }
 
@@ -191,6 +200,10 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     borrowed_closure,
     borrowed_loop,
     calls::function_twice,
+    picked::paired_samples,
+    picked::taken_apart,
+    picked::guarded_field,
+    picked::own_iterator,
     chains::chosen,
     chains::bound,
     chains::coloured,
@@ -213,20 +226,29 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     chains::runs,
     chains::guarded,
     chains::numbered,
+    kept::searched,
     chains::prefixed,
     chains::zipped,
     picks::lent,
     picks::repeated,
     chains::selected,
     chains::separated,
+    chains::summed,
     chains::twice,
+    super::ranges::picked_bits,
+    super::ranges::spread_bits,
+    closures::nested_variants,
+    closures::masked,
+    closures::open_answer,
     mapped::extracted,
     mapped::parted,
     closure_tuple_filter,
     collected_default,
     copies::argument,
     copies::cloned,
+    copies::copied,
     copies::folded,
+    copies::nearest,
     copies::nested,
     copies::numbered,
     copies::ranged,
@@ -240,6 +262,7 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     filter_then_all_tuple,
     filter_then_map,
     filter_then_map_lines,
+    filter_then_map_pairs,
     filter_then_map_tuple,
     loops::bound_filter_then_map,
     loops::fallible_range,
@@ -254,17 +277,22 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     guards::chained_field,
     guards::field,
     guards::guarded_literal,
-    guards::guarded_none,
-    guards::guarded_none_fields,
-    guards::guarded_none_literal,
-    guards::guarded_none_held,
-    guards::guarded_none_tuple,
-    guards::guarded_none_variant,
+    nones::guarded_none,
+    nones::guarded_none_fields,
+    nones::guarded_none_reference,
+    nones::guarded_none_literal,
+    nones::guarded_none_held,
+    nones::guarded_none_constant,
+    nones::guarded_none_tuple,
+    nones::guarded_none_variant,
     guards::guarded_beside_whole_arm,
+    guards::guarded_pair,
     guards::guarded_wild_arm,
     guards::guarded_wild_tuple,
     guards::literal_fields,
+    fielded::nested_field,
     guards::variants,
+    apart::broken,
     nested::nested_variant,
     twice::guarded,
     impl_in_spec,
@@ -332,14 +360,14 @@ fn filter_then_all_tuple(repo: &mut Repo) {
 
 /// 自己試験: 互換層のメモリアクセスの断片を、組の形の filter と組の参照の形の all で確かめる。
 fn filter_then_all(repo: &mut Repo) {
-    repo.edit("crates/sake/src/mem/through.rs", |text| {
+    repo.edit("crates/sake-mem/src/mem/through.rs", |text| {
         format!("{text}\nfn broken(pieces: &[(u64, usize, usize)]) -> bool {{ pieces.iter(){}_, _, bytes)| *bytes != 0){}position, _, _)| position != 0) }}\n", ".filter(|(", ".all(|&(")
     });
 }
 
 /// 自己試験: 篩型の注釈の参照に寿命を書く (PR #95 の flux の失敗)。
 fn lifetime_in_sig(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/ddraw/api.rs", |text| text.replace(&["#[flux_rs::sig(fn(&Ddraw, ", "&str, u32"].concat(), &["#[flux_rs::sig(fn(&Ddraw, &", "'static str, u32"].concat()));
+    repo.edit("crates/sake/src/win/ddraw/refs.rs", |text| text.replace(&["#[flux_rs::sig(fn(&Ddraw, ", "&str, u32, u32)"].concat(), &["#[flux_rs::sig(fn(&Ddraw, &", "'static str, u32, u32)"].concat()));
 }
 
 /// 自己試験: SSE の未解釈の関数の値の名前を、閉包の trait object の引数で受け取る。
@@ -382,8 +410,8 @@ fn borrowed_loop(repo: &mut Repo) {
 fn variant_write(repo: &mut Repo) {
     repo.edit("crates/sake-host-native/src/lib.rs", |text| {
         text.replacen(
-            "if let Time::Virtual(now) = self.time {\n            self.time = Time::Virtual(now.max(at));\n",
-            &["if let Time::Virtual(now) = ", "&mut self.time {\n            *now = (*now).max(at);\n"].concat(),
+            "if let Time::Virtual(time) = self.time {\n            self.time = Time::Virtual(time.slept(at));\n",
+            &["if let Time::Virtual(time) = ", "&mut self.time {\n            *time = time.slept(at);\n"].concat(),
             1,
         )
     });
@@ -448,5 +476,5 @@ fn borrowed_opaque(repo: &mut Repo) {
 
 /// 自己試験: 終わりで要る値を、閉包の filter の繰り返しで足す。
 fn extended_filter(repo: &mut Repo) {
-    repo.edit("crates/sake-wasm/src/tier/sketch.rs", |text| text.replacen("        if last.after().regs.contains(&eip) {\n            roots.push(eip);\n        }\n", &["        roots.extend(last.after().regs.into_iter()", ".filter(|value| *value == eip));\n"].concat(), 1));
+    repo.edit("crates/sake-wasm/src/tier/sketch.rs", |text| text.replacen("            .chain(last.after().regs.contains(&eip).then_some(eip))\n", &["            .chain({ let mut roots = Vec::new(); roots.extend(last.after().regs.into_iter()", ".filter(|value| *value == eip)); roots })\n"].concat(), 1));
 }

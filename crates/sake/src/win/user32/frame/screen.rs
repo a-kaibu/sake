@@ -30,7 +30,7 @@ pub(in crate::win::user32) const fn on_screen(screen: Screen, index: i32, value:
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(Screen, Insets) -> Vec<u8>)]
 pub fn min_max(screen: Screen, insets: Insets) -> Vec<u8> {
-    let border = insets.border;
+    let border = insets.border.saturating_add(insets.edge);
     let (width, height) = screen.size();
     let words = [
         0,

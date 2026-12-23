@@ -57,12 +57,6 @@ fn inside((from, extent): Region, size: [u32; 3], block: Block) -> bool {
 }
 
 /// 範囲の一行のバイト数・行の数・面の数。
-///
-/// # 契約
-/// - 拒む: 32 ビットに収まらなければ `None`
-/// - 後: 単位で数えた行の長さと数
-///
-/// 篩型で絞らない: 寸法はどの値でも (あふれは拒む)
 #[flux_rs::spec(fn(Unit, [u32; _]) -> Option<(u32, u32, u32)>)]
 fn rows(unit: Unit, [width, height, depth]: [u32; 3]) -> Option<(u32, u32, u32)> {
     Some((unit.across(width).checked_mul(unit.bytes)?, unit.down(height), depth))
@@ -94,12 +88,6 @@ pub(super) fn gather(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, unit: Unit,
 }
 
 /// 番 `part` の中の範囲の、行ごとの位置と長さ。
-///
-/// # 契約
-/// - 拒む: 32 ビットに収まらなければ内部の不変条件の違反
-/// - 後: 面・行の順の、中身の中の位置の並びと、一行のバイト数
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(Unit, Part, Region) -> Result<(Vec<u32>, u32), End>)]
 fn lines(unit: Unit, part: Part, (from, extent): Region) -> Result<(Vec<u32>, u32), End> {
     let outside = || state("資源の範囲の位置");
@@ -218,13 +206,6 @@ fn alike(to: &Resource, from: &Resource) -> bool {
 }
 
 /// 文脈 `this` の写す命令の、写し先と写し元。
-///
-/// # 契約
-/// - 拒む: 文脈と資源でないか、IMMUTABLE の写し先なら `End`
-/// - 後: 写し先と写し元の順の資源
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&Dxgi, &str, (u32, u32, u32)) -> Result<[(Id, &Resource); _], End>)]
 fn ends<'a>(dxgi: &'a Dxgi, api: &'static str, (this, to, from): (u32, u32, u32)) -> Result<[(Id, &'a Resource); 2], End> {
     dxgi.context(api, this)?;

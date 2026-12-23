@@ -80,24 +80,12 @@ impl Places {
     }
 
     /// 入口の状態の欄 `slot` の局所変数。
-    ///
-    /// # 契約
-    /// - 拒む: 局所変数に置かない欄なら `None`
-    /// - 後: 欄の局所変数
-    ///
-    /// 篩型で絞らない: 欄の番号はどの値でも (外なら拒む)
     #[flux_rs::spec(fn(&Self, u32) -> Option<u32>)]
     pub(super) fn entry(&self, slot: u32) -> Option<u32> {
         self.entries.get(usize::try_from(slot).ok()?).copied().flatten()
     }
 
     /// 値 `value` の局所変数。
-    ///
-    /// # 契約
-    /// - 拒む: 局所変数に置かない値なら `None`
-    /// - 後: 値の局所変数
-    ///
-    /// 篩型で絞らない: 局所変数の番号は割り当てで決まる
     #[flux_rs::spec(fn(&Self, Value) -> Option<u32>)]
     pub(super) fn value(&self, value: Value) -> Option<u32> {
         self.values.get(value.index()).copied().flatten()

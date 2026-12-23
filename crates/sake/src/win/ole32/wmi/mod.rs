@@ -357,7 +357,7 @@ fn next(ctx: &mut Ctx<'_, '_, Ole32>, (this, timeout, many, out, returned): (u32
     com_out(ctx.process(), ctx.env(), API, out, &made.to_le_bytes())?;
     com_out(ctx.process(), ctx.env(), API, returned, &1u32.to_le_bytes())?;
     let wmi = &mut ctx.dll_mut().wmi;
-    wmi.things.counted_set(this, Thing::Rows { class, passed: true });
+    wmi.things.counted_put(this, Thing::Rows { class, passed: true })?;
     if !core::mem::replace(&mut wmi.passed_any, true) {
         ctx.set_last_error(WinError::SXS_KEY_NOT_FOUND)?;
     }

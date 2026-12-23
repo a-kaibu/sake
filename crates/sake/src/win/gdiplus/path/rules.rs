@@ -97,11 +97,6 @@ pub(super) fn admits(types: &[u8]) -> bool {
 
 impl Path {
     /// 塗りの決まり `fill` の空の道。
-    ///
-    /// # 契約
-    /// - 後: 点の無い道
-    ///
-    /// 篩型で絞らない: 番号はゲストの値でどの値でも
     #[flux_rs::spec(fn(u32) -> Self)]
     pub(super) const fn new(fill: u32) -> Path {
         Path { fill, nodes: Vec::new() }
@@ -128,17 +123,11 @@ impl Path {
     }
 
     /// 点の位置の並び。
-    ///
-    /// # 契約
-    /// - 後: 点の順の位置
     pub(in crate::win::gdiplus) fn points(&self) -> Vec<Point> {
         self.nodes.iter().map(|node| node.at).collect()
     }
 
     /// 終わりの点が図形を閉じるか。
-    ///
-    /// # 契約
-    /// - 後: 終わりの点に閉じる印があれば真。点が無ければ偽
     pub(in crate::win::gdiplus) fn is_closed(&self) -> bool {
         self.nodes.last().is_some_and(|node| node.kind & CLOSE != 0)
     }

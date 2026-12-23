@@ -1,7 +1,7 @@
 //! 名前と記述子への操作。意味は [`sake_files`] が持ち、ここは番号・引数の並び・旗のビットを読む。
 
-use sake::guest::{host_len, len64, low_half};
-use sake::host::{Clock, Console, Control};
+use sake_mem::guest::{host_len, len64, low_half};
+use sake_core::host::{Clock, Console, Control};
 use sake_cpu::alu::low32;
 use sake_files::store::Store;
 use sake_files::{Access, Create, From, Kind, LastLink, Open, Path, Refusal, Replace, Status, Whence};
@@ -64,9 +64,6 @@ pub(super) fn status(flags: u32) -> Status {
 }
 
 /// 断る理由の番号。
-///
-/// # 契約
-/// - 後: Linux の errno
 const fn refused(refusal: Refusal) -> Errno {
     match refusal {
         Refusal::NotPermitted => Errno::NotPermitted,
@@ -94,9 +91,6 @@ const fn refused(refusal: Refusal) -> Errno {
 }
 
 /// ファイルの操作の失敗の、システムコールの失敗。
-///
-/// # 契約
-/// - 後: 断る理由は errno、確かめていない使い方は扱わない使い方、食い違いは内部の状態の誤り
 pub(super) const fn failure(failure: sake_files::Failure) -> Failure {
     match failure {
         sake_files::Failure::Refused(refusal) => Failure::Errno(refused(refusal)),
@@ -106,34 +100,18 @@ pub(super) const fn failure(failure: sake_files::Failure) -> Failure {
 }
 
 /// 名前をたどり始める所。
-///
-/// # 契約
-/// - 後: AT_FDCWD なら今のディレクトリ、他は記述子
-///
-/// 篩型で絞らない: 記述子はどの値でも (ゲストが決める)
 #[flux_rs::spec(fn(u32) -> From)]
 pub(super) const fn start(from: u32) -> From {
     if from == AT_CURRENT { From::Current } else { From::Open(from.cast_signed()) }
 }
 
 /// 記述子の番号の答え。
-///
-/// # 契約
-/// - 後: 同じ値 (開いた記述子は負にならない)
-///
-/// 篩型で絞らない: 記述子はどの値でも (そのまま渡すだけ)
 #[flux_rs::spec(fn(i32) -> u64)]
 pub(super) fn shown(fd: i32) -> u64 {
     fd.cast_unsigned().into()
 }
 
 /// 値の無い答え。
-///
-/// # 契約
-/// - 拒む: 操作が断れば、その理由
-/// - 後: 成功なら 0、失敗ならその理由
-///
-/// 篩型で絞らない: 数を受け取らない
 #[flux_rs::spec(fn(sake_files::Answer<()>) -> Result<u64, Failure>)]
 fn done(answer: sake_files::Answer<()>) -> Result<u64, Failure> {
     answer.map(|()| 0).map_err(failure)

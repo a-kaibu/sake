@@ -106,10 +106,6 @@ impl Shape {
     }
 
     /// 矢じりなら、その形。
-    ///
-    /// # 契約
-    /// - 拒む: 矢じりでなければ `None`
-    /// - 後: 矢じりの形
     pub(super) const fn arrow(self) -> Option<Arrow> {
         match self {
             Shape::Paths => None,

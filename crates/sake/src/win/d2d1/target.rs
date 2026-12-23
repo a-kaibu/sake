@@ -84,12 +84,6 @@ impl Target {
 }
 
 /// 方法 `api` を呼んだ描画先 `this`。
-///
-/// # 契約
-/// - 拒む: 描画先のポインタでなければ `NotObject`
-/// - 後: 描画先
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&D2d1, &str, u32) -> Result<&Target, End>)]
 pub(super) fn target<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<&'c Target, End> {
     match thing(dll, api, this)?.1 {
@@ -99,14 +93,6 @@ pub(super) fn target<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<
 }
 
 /// 方法 `api` を呼んだ描画先 `this` を変えるために借りる。
-///
-/// # 契約
-/// - 拒む: 描画先のポインタでなければ `NotObject`
-/// - 後: 描画先
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32) -> Result<&mut Target, End>)]
 pub(super) fn change<'c>(ctx: &'c mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) -> Result<&'c mut Target, End> {
     match ctx.dll_mut().objects.kind_mut(this) {

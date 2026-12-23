@@ -22,9 +22,11 @@ use super::font::Font;
 use super::extents::read_units;
 use super::ttf::{self, Ttf};
 use super::widths::is_no_dc;
+use super::raster::raster_of;
 use super::{memfont_of, sysfont_of, system, system_codes, system_error};
 use self::ext::{ext_text_out_a, ext_text_out_w};
-use self::laid::{Laid, Marks, Pace, arranged, memory_line};
+use self::laid::{Laid, Marks, Pace, arranged, memory_line, raster_line};
+pub(super) use self::laid::spaced;
 use crate::win::gdi32::{Brush, Hgdi, SYSTEM_FONT};
 use crate::end::End;
 use crate::win::api::{Api, api, unsupported};
@@ -44,12 +46,6 @@ mod ext;
 mod laid;
 
 /// 文字列のバイトを符号位置に (測ったのは ASCII)。
-///
-/// # 契約
-/// - 拒む: ASCII (0x20 から 0x7E) でないバイトがあれば `None`
-/// - 後: 符号位置の列
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[u8]) -> Option<Vec<u32>>)]
 fn cps_of(bytes: &[u8]) -> Option<Vec<u32>> {
     let mut out = Vec::new();
@@ -180,6 +176,9 @@ fn system_letters(api: &'static str, face: system::SystemFace, logical: &Font, t
 fn laid(gdi: &Gdi, api: &'static str, dc: u32, text: &Text, (extra, pace): (i32, &Pace), depth: Depth, smoothing: Smoothing) -> Result<Laid, End> {
     if let Some((ttf, logical)) = memfont_of(gdi, dc) {
         return memory_line(api, ttf, logical, &memory_glyphs(api, ttf, text)?, i64::from(extra), pace, smoothing);
+    }
+    if let (Some(font), Text::Ansi(bytes)) = (raster_of(gdi, dc), text) {
+        return raster_line(api, &gdi.system, font, bytes, i64::from(extra), pace);
     }
     let (face, logical) = sysfont_of(gdi, dc).ok_or(unsupported(api, Gdi32Case::DrawNonMemoryFont))?;
     let letters = system_letters(api, face, logical, text)?;
@@ -348,17 +347,9 @@ pub(in crate::win::gdi32) fn label(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str
 }
 
 /// 描く文字列のバイト。
-///
-/// # 契約
-/// - 拒む: 描けるフォント (メモリのフォントか機械のフォント) でないか、読めない文字列なら End
-/// - 後: 長さの分のバイト (長さ 0 は読まない)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, u32, u32) -> Result<Vec<u8>, End>)]
 fn drawn_bytes(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, text: u32, len: u32) -> Result<Vec<u8>, End> {
-    if memfont_of(ctx.dll(), dc).is_none() && sysfont_of(ctx.dll(), dc).is_none() {
+    if memfont_of(ctx.dll(), dc).is_none() && sysfont_of(ctx.dll(), dc).is_none() && raster_of(ctx.dll(), dc).is_none() {
         return Err(unsupported(api, Gdi32Case::DrawNonMemoryFont));
     }
     super::read_text(ctx, api, text, len)

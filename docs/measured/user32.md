@@ -623,6 +623,13 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - ウィンドウで最初の枠の変化が SetWindowPos なら、その最後に WM_GETICON (ICON_SMALL2・ICON_SMALL・ICON_BIG) を送る (DrawMenuBar・SetMenu と同じ)。プロセスで最初の枠の変化だけが最後のエラーを 0 にする (2 つめのウィンドウでは 1234 のまま)。
 - ウィンドウを 1936x1119 で作ると、画面 (808 は 2560x1440、CI は 1024x768) によって WM_GETMINMAXINFO の追う大きさで縮むかが変わるので、golden は 640x480 のウィンドウで取る。
 
+## 子のあるウィンドウの更新の領域 (guest/clipchild.golden、CI の windows-2025、2026-12-23、16 ビットの SkiFree)
+
+- WS_CLIPCHILDREN の無いウィンドウへ InvalidateRect で足すと、重なる見える子の更新の領域にも、重なった所だけを足す。bErase が 0 でも、子の WM_PAINT の処理の中で WM_NCPAINT と WM_ERASEBKGND が子へ届く。子の子へも同じように届く。
+- WS_CLIPCHILDREN のウィンドウへ足しても、減らしても、子の更新の領域は変わらない。子が WS_CLIPCHILDREN なら、子の子で止まる。
+- 更新の領域を ValidateRect で空にすると、子の WM_ERASEBKGND は求めなくなるが、次の WM_PAINT の処理の WM_NCPAINT は残る。
+- WS_CLIPCHILDREN のウィンドウの更新の領域が子の下に全て隠れていると、消去を求めてあっても BeginPaint は WM_ERASEBKGND を送らず、rcPaint は 0,0,0,0、fErase は 0 で、求めは消える。
+
 ## 子のウィンドウへの SetMenu (guest/childmenu.golden、CI の Windows、2026-12-20)
 
 - ダイアログの中の見える子と隠れた子 (Edit) への SetMenu は、何も送らずに FALSE。メニューでない値 (0x1234) なら ERROR_INVALID_MENU_HANDLE (0x579)、NULL と正しいメニューなら ERROR_CHILD_WINDOW_MENU (0x59c)。メニューの確かめが子の確かめより先。
@@ -813,6 +820,11 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - ENUM_REGISTRY_SETTINGS は ENUM_CURRENT_SETTINGS と同じ値。装置名は `\\.\DISPLAY1` (大文字と小文字は同じ) が NULL と同じ
 - 無い装置名・空の名前・`DISPLAY1`・終わりを越えた番号は FALSE で、最後のエラーを変えず、dmSize (124) と dmDriverExtra (0) だけを書く
 
+## 登録したメッセージの取り出しと最後のエラー (guest/takeerr.golden、808、2026-12-22、3 回同じ、体験版 47d8)
+
+- 番号が 0xC000 から 0xFFFF の投函を取り除く (PM_REMOVE か GetMessage。A も W も、ウィンドウ宛てもスレッド宛ても) と、最後のエラーは 0 になる。
+  覗くだけ、配るだけ、他の番号では変わらない。
+
 ## 米国の配列のキーの名前・字を打つキー・VK_PACKET (guest/keynames・keypacket.golden、CI の Windows、2026-12-22)
 
 - MapVirtualKey の A・W・Ex は同じ答え。種類 2 で文字の無いキーと、5 以上の種類は、最後のエラーを ERROR_INVALID_PARAMETER にする。種類 0・1・3・4 は対応が無くても最後のエラーを変えない。
@@ -913,6 +925,15 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - WM_NCPAINT の wParam は、クライアントの全体がまだ描き直しを待っていれば 1、描き終えていれば枠だけの領域 (クライアントの点は入らない)。
 - クライアントは描き直さない。WM_ERASEBKGND の DC は何も描けず、画素は残り、後の WM_PAINT も来ない。
 
+## 見える親の中の子を見せる・隠す・壊す順 (808、2026-12-21。sake は断る)
+
+golden には入れていない (他のプロセスに最後のエラーを書き換えられる)。測った順だけを残す。
+
+- SW_SHOW: 子へ WM_SHOWWINDOW (1)・WM_WINDOWPOSCHANGING (0x57)、親へ WM_ERASEBKGND、子へ WM_WINDOWPOSCHANGED (0x1857)。0 を返す。最初の
+  WM_PAINT の中で WM_NCPAINT (1) と WM_ERASEBKGND が来る。UpdateWindow(子) は親の更新の領域から子の下を除く。
+- 隠すとき: WM_SHOWWINDOW (0)・WM_WINDOWPOSCHANGING (0x97)、親へ WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x1897)。0x18 を返し、親に WM_PAINT が来る。
+- WS_VISIBLE の作成は WM_PARENTNOTIFY の後に見せる順、見える子の破棄は WM_PARENTNOTIFY の後に隠す順、その後に WM_DESTROY・WM_NCDESTROY。
+
 ## 見える親の中の子を見せる・隠す・壊す順 (guest/childshow・mcivideo.golden、2026-12-21)
 
 最後のエラーは他のプロセスに書き換えられることがあるので golden では書かない。
@@ -924,12 +945,32 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
   (scripts/ci/windows-2025/childshow.diff・childlate.diff。ownedform・ownedtool も同じ理由の差)。
 - WS_VISIBLE の作成は WM_PARENTNOTIFY の後に見せる順、見える子の破棄は WM_PARENTNOTIFY の後に隠す順、その後に WM_DESTROY・WM_NCDESTROY。
 
+## 送られたメッセージだけの待ちと GetQueueStatus (guest/sendwait.golden、808、2026-12-22、3 回同じ、体験版 47d8)
+
+- MsgWaitForMultipleObjects の待つ種類 QS_SENDMESSAGE (0x40) と、QS_POSTMESSAGE を足した 0x48 は、別のスレッドから送られたメッセージで解ける。投函では
+  QS_POSTMESSAGE を含むときだけ解け、待つ種類に無い描き直しとタイマでは解けない。
+- GetQueueStatus の上の語は、尋ねた種類のうち今あるもの、下の語は最後に尋ねた後に入ったもの。
+- 無いスレッドへの PostThreadMessageA は FALSE で、最後のエラーは 0x5A4。
+
 ## 道具のポップアップと有効にせずに見せる SetWindowPos (guest/toolpopup.golden、808、2026-12-21、体験版 b502)
 
 - 隠れた大きさ 0 のポップアップ (様式 0x80000000、拡張 WS_EX_TOOLWINDOW) は枠が無く、作る間に届くのは WM_NCCREATE・WM_NCCALCSIZE・WM_CREATE・WM_SIZE・WM_MOVE。読み返す様式は 0x84000000 (WS_CLIPSIBLINGS が付く)、拡張は 0x80 のまま。
 - 大きさ 0 の題名の欄のあるポップアップ (0x84CA0000) を SetWindowPos(NULL, .., NOSIZE | NOMOVE | NOZORDER | NOACTIVATE | SHOWWINDOW = 0x57) で見せると、WM_WINDOWPOSCHANGING (渡した値、旗 0x57)、WM_WINDOWPOSCHANGED (今の長方形、旗 0x10001857)、WM_GETICON (2・0・1) だけが届く。活性にもフォーカスにもならない。TRUE で最後のエラーは 0。
 - 見えているウィンドウにもう一度呼ぶと WM_WINDOWPOSCHANGING だけで、最後のエラーは前のまま。
 - 見えるポップアップを壊すと WM_UAHDESTROYWINDOW、WM_WINDOWPOSCHANGING (0x97)、WM_WINDOWPOSCHANGED (0x20001897)、WM_DESTROY、WM_NCDESTROY。活性のウィンドウを壊した後の GetActiveWindow は NULL。
+
+## 隠れたウィンドウの MoveWindow と、子の ShowWindow(SW_HIDE) (guest/topmove.golden・childmove.golden・dlgchild.golden・edgesmall.golden、808、2026-12-21、体験版 2061)
+
+- MoveWindow は、重なるウィンドウも見えない親の中の子も同じ列: WM_WINDOWPOSCHANGING (旗 0x14、bRepaint が偽なら 0x1C)、大きさが変わるときだけ
+  WM_NCCALCSIZE (wParam 1)、WM_WINDOWPOSCHANGED (隠れているので、bRepaint によらず 0x1C)。位置だけなら旗に SWP_NOSIZE と SWP_NOCLIENTSIZE (0x81D)
+  で WM_MOVE だけ、大きさだけなら SWP_NOMOVE と SWP_NOCLIENTMOVE (0x101E、WM_NCCALCSIZE には 0x181E) で WM_SIZE だけが続く
+- WM_GETMINMAXINFO は重なるウィンドウだけに来る。子の WINDOWPOS と NCCALCSIZE_PARAMS の三つの長方形は、親のクライアントの左上からの座標
+  (作るときの wParam 0 の長方形は画面の座標)。最後のエラーは変えない (重なるウィンドウの最初のアイコンの問い合わせだけが 0 にする)
+- 親を動かすと、子は親のクライアントと一緒に動き、何も受け取らない
+- 見えない親の中の WS_VISIBLE の子を SW_HIDE で隠すと WM_SHOWWINDOW (0) だけが来て 0x18。もう隠れていれば何も来ずに 0。UpdateWindow は何も送らず 1
+- WM_NCCALCSIZE の既定の処理は、枠と題名の欄を除いた後の幅と高さが、どちらも 4 以上のときだけ WS_EX_CLIENTEDGE の 2 ずつを四辺から除く。足りなければ
+  縁を除かない。枠と題名の欄は足りなくても除き、右下を左上に揃える (WS_BORDER と WS_EX_CLIENTEDGE の両方のポップアップも同じ順。golden には入れていない)
+- EndDialog の後の WM_UPDATEUISTATE は、最後の入力がキーかマウスかで来たり来なかったりする (golden には書かない)
 
 ## 隠れたウィンドウの上の一行の入力欄 (guest/editchild.golden、808 実機、2026-12-22、体験版 4025)
 
@@ -956,6 +997,12 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - 題名の欄を除いたウィンドウには WM_DWMNCRENDERINGCHANGED (0) が溜まる。DispatchMessageA はそれを手続きへ渡す前に、枠を変える列 (WM_WINDOWPOSCHANGING 0x37・WM_NCCALCSIZE・WM_WINDOWPOSCHANGED) を送る。
 - 見える、枠もメニューも無いウィンドウの DrawMenuBar は WM_WINDOWPOSCHANGED の旗が 0x1837 (SWP_NOREDRAW が付かない) の同じ列だけを送り、TRUE。最後のエラーは変えない。
 - 画面 (800x600) からはみ出す 806x606 のウィンドウの GetDC の描ける所と、BeginPaint の rcPaint は画面の中だけ。外の画素の GetPixel は CLR_INVALID。
+
+## 隠れた子の MoveWindow と、子を見せる ShowWindow の指定 (guest/clipmove.golden、CI の windows-2025、2026-12-22、16 ビットの SkiFree)
+
+- 見える親の隠れた子の MoveWindow: WM_WINDOWPOSCHANGING (旗 0x14、描き直しを求めなければ 0x1C。負の大きさは 0)。同じ長方形ならそれで終わり。大きさが変われば WM_NCCALCSIZE (1)。WM_WINDOWPOSCHANGED の旗は、位置と大きさなら 0x1C、位置だけなら 0x81D、大きさだけなら 0x101E。
+- SW_SHOWNORMAL・SW_SHOWNOACTIVATE・SW_SHOWNA・SW_RESTORE・SW_SHOWDEFAULT は、子では SW_SHOW と同じ列で 0。見えていれば何も送らず 0x18。
+- 親が WS_CLIPCHILDREN なら、子の WM_NCPAINT と WM_ERASEBKGND は ShowWindow の中で届く。無ければ (guest/childshow.golden) 子の最初の WM_PAINT の処理まで待つ。親がそれ自身も子なら (guest/sfxpress.golden の view)、親へは WM_ERASEBKGND も届かない。
 
 ## 隠れた枠つきのウィンドウの枠を変える SetWindowPos (guest/swpnoz.golden、808、2026-12-21、体験版 e155)
 

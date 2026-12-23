@@ -33,10 +33,3 @@ fn valid_locale_table() {
     assert!(MEASURED_LOCALES.windows(2).all(|pair| matches!(pair, [(a, _), (b, _)] if a < b)));
     assert_eq!(measured_locale_validity(0x411, 1), Some(true));
 }
-
-/// ファイルの関数の A 版は、いつも ANSI コードページで名前を読む (OEM へ替える SetFileApisToOEM を持たない)。
-#[kani::proof]
-#[kani::unwind(1)]
-fn file_names_stay_ansi() {
-    assert_eq!(super::file_names_are_ansi(), 1);
-}

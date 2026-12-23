@@ -50,10 +50,6 @@ impl Floats for ArmExec<'_> {
 }
 
 /// 計算する形式の大きさ。
-///
-/// # 契約
-/// - 拒む: 半精度なら `None`
-/// - 後: 同じビット数の大きさ
 const fn size_of(precision: Precision) -> Option<Size> {
     match precision {
         Precision::Half => None,
@@ -88,12 +84,6 @@ pub(super) const fn lifted(inst: Float) -> bool {
 }
 
 /// 2 の `power` 乗のビット。
-///
-/// # 契約
-/// - 前: 結果は正規化数 @caller
-/// - 後: 大きさ `size` の 2^power
-///
-/// 篩型で絞らない: ビットの並びを作るだけ
 #[flux_rs::spec(fn(Size, i32) -> u64)]
 const fn power_of_two(size: Size, power: i32) -> u64 {
     let (bias, fraction) = match size {
@@ -114,12 +104,6 @@ struct Form {
 
 impl Form {
     /// 形式 `precision` の `count` 個の要素の形。
-    ///
-    /// # 契約
-    /// - 拒む: 半精度なら `None`
-    /// - 後: 一つなら最下位の欄、他は全ての欄の形
-    ///
-    /// 篩型で絞らない: 数は解読の表の値
     #[flux_rs::spec(fn(Precision, u32) -> Option<Self>)]
     fn new(precision: Precision, count: u32) -> Option<Form> {
         let shape = Shape { lane: Lane::of(precision), count };
@@ -129,10 +113,6 @@ impl Form {
 
 impl ArmExec<'_> {
     /// FPCR が既定の丸めと非正規化数の扱いでなければ抜ける。ブロックの中で一度だけ確かめる (FPCR はブロックの中で変わらない)。
-    ///
-    /// # 契約
-    /// - 後: まだ確かめていなければ、[`UNUSUAL`] の欄のどれかが立つときに抜ける作用
-    /// - 変える: self.b, self.settled
     fn plain(&mut self) {
         if !self.settled.plain {
             self.settled.plain = true;
@@ -142,10 +122,6 @@ impl ArmExec<'_> {
     }
 
     /// 不正確の印が仮定のとおりで、FPCR が既定の形 ([`ArmExec::plain`]) でなければ抜ける。FPSR を書くまで一度だけ確かめる。
-    ///
-    /// # 契約
-    /// - 後: まだ確かめていなければ、IXC が 0 のときに抜ける作用。誤差の無い計算だけを残す持ち上げでは、IXC は見ない
-    /// - 変える: self
     fn steady(&mut self) {
         self.plain();
         if self.settled.rounding == exact::Rounding::Rounded && !self.settled.steady {
@@ -157,10 +133,6 @@ impl ArmExec<'_> {
     }
 
     /// 計算に使う値: 最下位の欄だけを使うなら元の計算の値、下の半分だけの形なら、残りの欄にも同じ値を並べる。
-    ///
-    /// # 契約
-    /// - 後: 形の要素が `value` と同じで、計算する他の欄には形の要素だけがある値
-    /// - 変える: self.b
     fn source(&mut self, form: Form, value: V128) -> V128 {
         match form.extent {
             Extent::Low => self.lowest(form.size, value),
@@ -170,12 +142,6 @@ impl ArmExec<'_> {
     }
 
     /// どちらかの値の計算する欄に NaN があれば抜ける。
-    ///
-    /// # 契約
-    /// - 後: `form` の欄の一つでも NaN なら抜ける作用
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 値の番号はどれでも
     #[flux_rs::spec(fn(&mut Self, Form, [V128; 2]))]
     fn ordered(&mut self, form: Form, [a, b]: [V128; 2]) {
         let equal = VectorBin::Float(FloatBin::Compare(Order::Equal), form.size);
@@ -188,21 +154,11 @@ impl ArmExec<'_> {
     }
 
     /// 浮動小数点の符号を変えた値。
-    ///
-    /// # 契約
-    /// - 後: 全ての欄の符号のビットを反した値
-    /// - 変える: self.b
     fn negated(&mut self, size: Size, value: V128) -> V128 {
         self.each(VectorUn::Float(FloatUn::Neg, size), value)
     }
 
     /// NaN でない二つの値の比較の覆い。
-    ///
-    /// # 契約
-    /// - 後: `a order b` が成り立つ欄が全て 1、他は 0 の値。NaN があれば抜ける作用を足す
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 値の番号はどれでも
     #[flux_rs::spec(fn(&mut Self, Form, Order, [V128; 2]) -> V128)]
     fn compared(&mut self, form: Form, order: Order, [a, b]: [V128; 2]) -> V128 {
         self.plain();
@@ -264,12 +220,6 @@ impl ArmExec<'_> {
     }
 
     /// 和・差・積・商。
-    ///
-    /// # 契約
-    /// - 後: FPCR と FPSR を確かめてからの [`Floats::arithmetic`] と [`Lossless::kept`]
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 値の番号はどれでも
     #[flux_rs::spec(fn(&mut Self, FloatBin, Form, [V128; 2]) -> V128)]
     fn computed(&mut self, op: FloatBin, form: Form, values: [V128; 2]) -> V128 {
         self.steady();
@@ -279,13 +229,6 @@ impl ArmExec<'_> {
     }
 
     /// 整数 `from` から積を引く、一度だけ丸める計算 (ニュートン法の一段)。
-    ///
-    /// # 契約
-    /// - 前: `from` は 2 か 3 @caller
-    /// - 後: `from - n × m`
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 値の番号はどれでも
     #[flux_rs::spec(fn(&mut Self, Form, u8, [V128; 2]) -> V128)]
     fn step(&mut self, form: Form, from: u8, [n, m]: [V128; 2]) -> V128 {
         self.steady();
@@ -299,12 +242,6 @@ impl ArmExec<'_> {
     }
 
     /// 大きい方か小さい方。NaN は抜けるので、数を選ぶ形も同じになる。
-    ///
-    /// # 契約
-    /// - 後: 選んだ値。+0 は -0 より大きい
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 値の番号はどれでも
     #[flux_rs::spec(fn(&mut Self, Extreme, Form, [V128; 2]) -> V128)]
     fn float_extreme(&mut self, which: Extreme, form: Form, [n, m]: [V128; 2]) -> V128 {
         let equal = self.compared(form, Order::Equal, [n, m]);
@@ -316,11 +253,6 @@ impl ArmExec<'_> {
     }
 
     /// 整数の値へ丸めた値。
-    ///
-    /// # 契約
-    /// - 拒む: 奇数への丸めなら `None`
-    /// - 後: 全ての欄を `rounding` の向きへ丸めた値 (NaN の欄は意味の無い値)
-    /// - 変える: self
     fn whole(&mut self, size: Size, rounding: Rounding, x: V128) -> Option<V128> {
         let toward = match rounding {
             Rounding::Nearest => Toward::Nearest,
@@ -346,13 +278,6 @@ impl ArmExec<'_> {
     }
 
     /// 2 の `power` 乗を掛けた値。
-    ///
-    /// # 契約
-    /// - 前: 積は正確か、上に溢れる @caller
-    /// - 後: `power` が 0 なら `x`、他は積
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 指数は -64 から 64 (解読の表の値)
     #[flux_rs::spec(fn(&mut Self, Size, V128, i32) -> V128)]
     fn scaled(&mut self, size: Size, x: V128, power: i32) -> V128 {
         if power == 0 {
@@ -363,11 +288,6 @@ impl ArmExec<'_> {
     }
 
     /// 固定小数点 `to` の整数へ丸めた、浮動小数点のままの値。
-    ///
-    /// # 契約
-    /// - 拒む: 奇数への丸めなら `None`
-    /// - 後: 丸めた値。範囲の外か NaN の欄があれば抜ける作用と、[`Lossless::kept_whole`] を足す
-    /// - 変える: self
     fn fixed(&mut self, form: Form, x: V128, to: Fixed, rounding: Rounding) -> Option<V128> {
         self.steady();
         let x = self.source(form, x);
@@ -380,10 +300,6 @@ impl ArmExec<'_> {
     }
 
     /// 倍精度の欄ごとに、一語を通す計算をする。
-    ///
-    /// # 契約
-    /// - 後: 計算する欄に、欄ごとの `by` の答えを並べた値
-    /// - 変える: self
     fn by_word<F: FnMut(&mut Self, V128) -> V128>(&mut self, form: Form, x: V128, mut by: F) -> V128 {
         let low = by(self, x);
         if form.extent == Extent::Low {
@@ -473,12 +389,6 @@ impl ArmExec<'_> {
     }
 
     /// 最下位の要素を比べた答えのフラグ。
-    ///
-    /// # 契約
-    /// - 後: 小さければ N、等しければ Z と C、大きければ C。NaN なら抜ける作用を足す
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 値の番号はどれでも
     #[flux_rs::spec(fn(&mut Self, Form, [V128; 2]))]
     fn float_flags(&mut self, form: Form, values: [V128; 2]) {
         let [n, m] = values.map(|value| self.source(form, value));
@@ -608,12 +518,6 @@ impl ArmExec<'_> {
     }
 
     /// 一度だけ丸める積和 `±ra ± rn × rm`。`negate` は、積と足す値の符号を変えるか。
-    ///
-    /// # 契約
-    /// - 後: 参照実行器の Float::Fused と同じ値
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: レジスタはどれでも
     #[flux_rs::spec(fn(&mut Self, Form, [bool; 2], [Vreg; 3]) -> V128)]
     fn fused_multiply(&mut self, form: Form, [negate_product, negate_addend]: [bool; 2], [rn, rm, ra]: [Vreg; 3]) -> V128 {
         self.steady();
@@ -631,10 +535,6 @@ impl ArmExec<'_> {
     }
 
     /// 汎用レジスタの整数か固定小数点から変える。
-    ///
-    /// # 契約
-    /// - 後: `rd` を、丸めた値にする
-    /// - 変える: self
     fn integer_to_float(&mut self, form: Form, from: Fixed, rd: Vreg, rn: Gpr) {
         let int = self.part(from.size, rn);
         let int = if from.signed { self.signed(from.size, int) } else { int };

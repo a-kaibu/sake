@@ -58,14 +58,6 @@ pub(super) const IID_IDIRECTSOUNDBUFFER: [u8; 16] = guid(0x279A_FA85, 0x4981, 0x
 pub(super) const IID_IDIRECTSOUNDNOTIFY: [u8; 16] = guid(0xB021_0783, 0x89CD, 0x11D0, [0xAF, 0x08, 0x00, 0xA0, 0xC9, 0x25, 0xCD, 0x16]);
 
 /// ゲストのメモリの `len` バイト。読めなければ扱わない使い方。
-///
-/// # 契約
-/// - 拒む: kome の失敗か、読めない場所なら `End`
-/// - 後: `addr` からの `len` バイト
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, &str, u32, u32) -> Result<Vec<u8>, End>)]
 pub(super) fn dread(ctx: &mut Ctx<'_, '_, Dsound>, api: &'static str, addr: u32, len: u32) -> Result<Vec<u8>, End> {
     let mut bytes = vec![0u8; crate::guest::host_len(len)];
@@ -76,14 +68,6 @@ pub(super) fn dread(ctx: &mut Ctx<'_, '_, Dsound>, api: &'static str, addr: u32,
 }
 
 /// ゲストのメモリへ書く。書けなければ扱わない使い方。
-///
-/// # 契約
-/// - 拒む: kome の失敗か、書けない場所なら `End`
-/// - 後: `addr` へ `bytes` を全て書いた
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, &str, u32, &[u8]) -> Result<(), End>)]
 pub(super) fn dwrite(ctx: &mut Ctx<'_, '_, Dsound>, api: &'static str, addr: u32, bytes: &[u8]) -> Result<(), End> {
     match abi::write_bytes(ctx.process(), ctx.env(), Va::new(addr), bytes).or_fault()? {
@@ -93,37 +77,18 @@ pub(super) fn dwrite(ctx: &mut Ctx<'_, '_, Dsound>, api: &'static str, addr: u32
 }
 
 /// バイト列の `at` からの小さい端の 16 ビット。足りなければ 0 (固定長の入力を読むので届かないことはない)。
-///
-/// # 契約
-/// - 後: `at` からの 2 バイト。足りなければ 0
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[u8], usize) -> u16)]
 pub(super) fn u16_at(bytes: &[u8], at: usize) -> u16 {
     bytes.get(at..).and_then(|tail| tail.first_chunk::<2>()).map_or(0, |chunk| u16::from_le_bytes(*chunk))
 }
 
 /// バイト列の `at` からの小さい端の 32 ビット。足りなければ 0 (固定長の入力を読むので届かないことはない)。
-///
-/// # 契約
-/// - 後: `at` からの 4 バイト。足りなければ 0
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[u8], usize) -> u32)]
 pub(super) fn u32_at(bytes: &[u8], at: usize) -> u32 {
     bytes.get(at..).and_then(|tail| tail.first_chunk::<4>()).map_or(0, |chunk| u32::from_le_bytes(*chunk))
 }
 
 /// 新しい COM の区画を作る。
-///
-/// # 契約
-/// - 拒む: COM の区画を作れなければ `End` (尽きれば `Limit`)
-/// - 後: `interface` の区画を作り、参照 1 の `dobject` のオブジェクトとして覚えて、その番地を返す
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を作る途中で止まる。オブジェクトは覚えない
-/// - 順序: 区画を作ってからオブジェクトを覚える
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, &Interface, Kind) -> Result<u32, End>)]
 pub(super) fn dnew_object(ctx: &mut Ctx<'_, '_, Dsound>, interface: &'static Interface, dobject: Kind) -> Result<u32, End> {
     let addr = ctx.com_object(interface)?;
@@ -132,38 +97,18 @@ pub(super) fn dnew_object(ctx: &mut Ctx<'_, '_, Dsound>, interface: &'static Int
 }
 
 /// オブジェクトの状態。DirectSound のオブジェクトでなければ扱わない使い方。
-///
-/// # 契約
-/// - 拒む: DirectSound のオブジェクトでなければ `End`
-/// - 後: そのオブジェクトの状態
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&Ctx<Dsound>, &str, u32) -> Result<&Kind, End>)]
 pub(super) fn dobject<'a>(ctx: &'a Ctx<'_, '_, Dsound>, api: &'static str, this: u32) -> Result<&'a Kind, End> {
     ctx.dll().objects.get(&this).map(|object| &object.kind).ok_or(unsupported(api, DsoundCase::NotDirectSoundObject))
 }
 
-/// # 契約
-/// - 拒む: DirectSound のオブジェクトでなければ `End`
-/// - 後: そのオブジェクトの状態を書き換えられる形で返す (自らは変えない)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+/// そのオブジェクトの状態を書き換えられる形で返す (自らは変えない)。
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, &str, u32) -> Result<&mut Kind, End>)]
 pub(super) fn dobject_mut<'a>(ctx: &'a mut Ctx<'_, '_, Dsound>, api: &'static str, this: u32) -> Result<&'a mut Kind, End> {
     ctx.dll_mut().objects.get_mut(&this).map(|object| &mut object.kind).ok_or(unsupported(api, DsoundCase::NotDirectSoundObject))
 }
 
 /// バッファのオブジェクトの番地 — IUnknown の facade なら本体に辿る。
-///
-/// # 契約
-/// - 拒む: DirectSound のオブジェクトでなければ `End`
-/// - 後: BufferUnknown なら本体の番地、他はそのままの番地
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&Ctx<Dsound>, &str, u32) -> Result<u32, End>)]
 pub(super) fn resolve_buffer(ctx: &Ctx<'_, '_, Dsound>, api: &'static str, this: u32) -> Result<u32, End> {
     match dobject(ctx, api, this)? {
@@ -173,14 +118,6 @@ pub(super) fn resolve_buffer(ctx: &Ctx<'_, '_, Dsound>, api: &'static str, this:
 }
 
 /// 参照を一つ増やす。増やした後の数を返す。
-///
-/// # 契約
-/// - 拒む: DirectSound のオブジェクトでなければ `End`。参照の数があふれれば `Limit(Objects)`
-/// - 後: 参照を一つ増やし、増やした後の数を返す
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, &str, u32) -> Result<u32, End>)]
 pub(super) fn dretain(ctx: &mut Ctx<'_, '_, Dsound>, api: &'static str, this: u32) -> Result<u32, End> {
     let object = ctx.dll_mut().objects.get_mut(&this).ok_or(unsupported(api, DsoundCase::NotDirectSoundObject))?;
@@ -189,15 +126,6 @@ pub(super) fn dretain(ctx: &mut Ctx<'_, '_, Dsound>, api: &'static str, this: u3
 }
 
 /// オブジェクトと区画を外す。バッファなら通知のスレッドを起こして終わらせる。
-///
-/// # 契約
-/// - 前: `this` は DirectSound のオブジェクト @caller
-/// - 拒む: オブジェクトが無いか、区画を空けられなければ `End`
-/// - 後: オブジェクトと区画が無い
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — オブジェクトを外した後で区画を空ける途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, u32) -> Result<(), End>)]
 fn remove_object(ctx: &mut Ctx<'_, '_, Dsound>, this: u32) -> Result<(), End> {
     if matches!(ctx.dll_mut().objects.get(&this).map(|obj| &obj.kind), Some(Kind::Buffer(_))) {
@@ -223,14 +151,6 @@ fn remove_object(ctx: &mut Ctx<'_, '_, Dsound>, this: u32) -> Result<(), End> {
 /// 参照を一つ手放す。0 になればオブジェクトと区画を外す。手放した後の数を返す。
 ///
 /// Notify が生きているバッファは、見せる参照が 0 でも Notify のために残る。
-///
-/// # 契約
-/// - 拒む: DirectSound のオブジェクトでなければ `End`
-/// - 後: 参照を一つ減らし、0 でも Notify に支えられたバッファでなければオブジェクトを忘れて区画を空ける。減らした後の数を返す
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — オブジェクトを外した後で区画を空ける途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, &str, u32) -> Result<u32, End>)]
 pub(super) fn ddrop(ctx: &mut Ctx<'_, '_, Dsound>, api: &'static str, this: u32) -> Result<u32, End> {
     let object = ctx.dll_mut().objects.get_mut(&this).ok_or(unsupported(api, DsoundCase::NotDirectSoundObject))?;
@@ -409,12 +329,6 @@ fn new_device(ctx: &mut Ctx<'_, '_, Dsound>, version: Version, stage: Stage) -> 
 }
 
 /// 終端の 0 を足したバイト列。
-///
-/// # 契約
-/// - 拒む: 失敗しない
-/// - 後: `bytes` に 0 を足した列
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[u8]) -> Vec<u8>)]
 fn nulstr(bytes: &[u8]) -> Vec<u8> {
     let mut out = bytes.to_vec();
@@ -423,15 +337,6 @@ fn nulstr(bytes: &[u8]) -> Vec<u8> {
 }
 
 /// `index` 番目の音の出力装置で列挙の呼び返しを呼ぶ。
-///
-/// # 契約
-/// - 前: `index` は ENUM_DEVICES の範囲
-/// - 拒む: `index` が範囲の外なら `End` (前を破ったときだけ)
-/// - 後: GUID・説明・モジュール・ctx で呼び返しを呼び、続きは次の装置
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(u32, u32, usize) -> Result<Reply, End>)]
 fn call_enumerate_device(target: u32, ctx: u32, index: usize) -> Result<Reply, End> {
     let device = ENUM_DEVICES.get(index).ok_or(crate::win::state("列挙の音の装置の番号"))?;
@@ -531,14 +436,6 @@ pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Dsound>, (this, iid, out): (
 }
 
 /// AddRef — 参照を一つ増やして増やした後の数を返す。
-///
-/// # 契約
-/// - 拒む: DirectSound のオブジェクトでないか参照があふれるなら `End`
-/// - 後: 参照を一つ増やして増やした後の数を返す
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, Dsound>, (this,): (u32,)) -> Result<Reply, End> {
     Ok(Reply::Return(dretain(ctx, "IDirectSound::AddRef", this)?))
@@ -558,11 +455,7 @@ pub(super) fn release(ctx: &mut Ctx<'_, '_, Dsound>, (this,): (u32,)) -> Result<
     Ok(Reply::Return(ddrop(ctx, "IDirectSound::Release", this)?))
 }
 
-/// # 契約
-/// - 前: 一次バッファ (作った装置 `primary` のあるもの) だけがメモリを持たない
-/// - 後: 新規作成・複製ともに、再生と通知を持たない先頭位置のバッファ
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+/// 新規作成・複製ともに、再生と通知を持たない先頭位置のバッファ。
 #[flux_rs::spec(fn(Version, u32, FrameLen, Wave, Option<u32>, Option<(u32, u32)>) -> Buffer)]
 const fn new_buffer(version: Version, flags: u32, bytes: FrameLen, wave: Wave, primary: Option<u32>, memory: Option<(u32, u32)>) -> Buffer {
     Buffer {

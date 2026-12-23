@@ -97,11 +97,6 @@ fn chosen(pairs: &[(u32, Real)], place: Real, gamma: bool) -> Tint {
 }
 
 /// 二つの色の成分ごとの、`mix` の答え。
-///
-/// # 契約
-/// - 後: 同じ場所の成分どうしの答え
-///
-/// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn<F>(Tint, Tint, F) -> Tint)]
 fn paired<F: Fn(Real, Real) -> Real>([blue, green, red, alpha]: Tint, [b, g, r, a]: Tint, mix: F) -> Tint {
     [mix(blue, b), mix(green, g), mix(red, r), mix(alpha, a)]

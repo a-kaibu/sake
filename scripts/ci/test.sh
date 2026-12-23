@@ -14,7 +14,8 @@
 #   揃えた測り方 (scripts/ci/bench.sh の、呼び返しの数と同じ機械での実行時間の比) で判定する。
 #
 # CHECK_BASE に変更前のコミットがあれば、変えた所に関わる試験だけを走らせる (scripts/ci/affected.py)。PR と main の push が
-# 使い、毎朝の run (.github/workflows/nightly.yml) は空のまま全てを走らせる。選んだ試験は全て走らなければならない。
+# 使い、毎朝の run (.github/workflows/nightly.yml) は空のまま全てを走らせる。選んだ試験は全て走らなければならない。多ければ、いくつかの
+# runner に分ける: TEST_SHARE (`番目/数`) の組だけを走らせる (affected.py jobs が組の一覧を出す)。
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -37,7 +38,7 @@ profile=()
 documented=("${packages[@]}")
 if [[ -n "${CHECK_BASE:-}" && "$part" == product ]]; then
     chosen="target/chosen"
-    python3 -B scripts/ci/affected.py tests "$CHECK_BASE" "$chosen"
+    python3 -B scripts/ci/affected.py tests "$CHECK_BASE" "$chosen" "${TEST_SHARE:-0/1}"
     listed="$chosen/tests.txt"
     # sake の単体試験は、sake のライブラリの中に作って一度にコンパイルする (crates/sake-unit)。
     export RUSTC_WRAPPER="$PWD/scripts/ci/rustc-parallel.sh"
@@ -74,7 +75,7 @@ if [[ "$part" != lint ]]; then
         rustup target add i686-unknown-linux-musl
     fi
     # Node のホストの試験 (crates/sake-node/tests/node.rs) が動かす sake_node.wasm。
-    if grep -q '^sake-node::node ' "$listed"; then
+    if grep -q '^sake-node::' "$listed"; then
         cargo build -p sake-node --target wasm32-unknown-unknown --release --locked
     fi
 fi

@@ -17,13 +17,12 @@ mod changed_only;
 mod checkout_bytes;
 mod ci_scripts;
 mod ci_queue;
-mod flux_sigs;
 mod arch;
 mod hot;
 mod lazy_flags;
 mod com;
 mod compat;
-mod contract;
+mod marks;
 mod cost;
 mod cpu_approximation;
 mod doc;
@@ -45,6 +44,7 @@ mod no_pie;
 mod packed_simd;
 mod nodeguests;
 mod top_family;
+mod window_rects;
 mod trials;
 mod trial_installs;
 mod trial_scenes;
@@ -57,10 +57,8 @@ mod frame_era;
 mod teb_offsets;
 mod listed;
 mod outputs;
-mod leftovers;
+mod case_owners;
 mod disk_changes;
-mod child_uses;
-mod declared_once;
 mod owned;
 mod owners;
 mod mutants;
@@ -81,6 +79,7 @@ mod nls_table;
 mod meter;
 mod codepage;
 mod guest_guarantee;
+mod guest_guids;
 mod guest_reselect;
 mod guest_text;
 mod guest_casts;
@@ -89,13 +88,15 @@ mod option_size;
 mod names;
 mod gdi_rows;
 mod gdi_selected;
+mod gl_rows;
 mod gdiplus;
 mod geom_types;
 mod oracle_tests;
 mod one_blob;
-mod one_parse;
 mod rows_apart;
 mod path_grid;
+mod image_formats;
+mod guest_call_casts;
 mod ported;
 mod root_messages;
 mod rounding;
@@ -118,14 +119,11 @@ mod arch_doc;
 mod clippy_conf;
 mod outside_locks;
 mod fallbacks;
-mod lint_classes;
 mod evict;
 mod pixel_masks;
 mod page_size;
 mod nested_locks;
-mod agents;
 mod dll_layout;
-mod doc_paths;
 mod ctx_needs;
 mod parked_swapped;
 mod windows_fields;
@@ -212,9 +210,6 @@ impl Repo {
                 // UTF-8 でないバイトを置き換えて持つ。
                 let bytes = std::fs::read(entry.path())?;
                 self.files.insert(path, String::from_utf8_lossy(&bytes).into_owned().into());
-            } else if leftovers::packaged(&path) {
-                // 中身は文字でないので読まず、置いてあることだけを規則に見せる。
-                self.files.insert(path, "".into());
             } else if artifacts::is_artifact(&std::fs::read(entry.path())?) {
                 self.artifacts.push(path);
             }
@@ -407,26 +402,6 @@ pub struct Rule {
     pub breaks: &'static [fn(&mut Repo)],
 }
 
-impl kome_contract::Source for Repo {
-    fn files(&self) -> Vec<(&str, &str)> {
-        self.under("", "").collect()
-    }
-
-    fn text(&self, path: &str) -> &str {
-        Repo::text(self, path)
-    }
-}
-
-impl kome_contract::Sink for Report {
-    fn finding(&mut self, path: &str, line: usize, message: String) {
-        self.add(path, line, message);
-    }
-
-    fn parsed(&mut self, text: &str) -> syn::Result<std::rc::Rc<syn::File>> {
-        Report::parsed(self, text)
-    }
-}
-
 /// PR が変えたファイルの一覧 (`SAKE_LINT_CHANGED` のファイルの行)。変数が無ければ `None`。
 #[cfg(test)]
 fn listed_changes() -> std::io::Result<Option<Vec<String>>> {
@@ -447,12 +422,6 @@ pub(crate) fn check_reusing(rule: &Rule, repo: &Repo, trees: &mut Trees) -> Vec<
     report.findings
 }
 
-/// `path` の関数ごとに、本体から読んだ事実 (書き込みうる場所、失敗で抜ける位置、契約の有無) を一行ずつ返す。
-#[must_use]
-pub fn facts(repo: &Repo, path: &str) -> Vec<String> {
-    contract::facts(&contract::scope(repo), path)
-}
-
 /// docs/architecture.md の依存の表を architecture.toml から作り直した全文。作れなければ `None`。
 #[must_use]
 pub fn architecture_doc(repo: &Repo) -> Option<String> {
@@ -467,25 +436,6 @@ pub fn architecture_doc(repo: &Repo) -> Option<String> {
 #[must_use]
 pub fn silent_fallback_rows(repo: &Repo) -> Vec<(String, usize)> {
     fallbacks::counted(repo)
-}
-
-/// 篩型の注釈の無い関数を docs/flux-pending.txt の形 (篩型を書く順の節の見出しと、節の中で順に並べた「ファイル<TAB>関数の名前」) で返す。
-#[must_use]
-pub fn flux_pending(repo: &Repo) -> Vec<String> {
-    let mut report = Report { rule: "flux-signed", findings: Vec::new(), trees: Trees::new() };
-    let mut rows: Vec<(flux_sigs::Priority, String)> = flux_sigs::functions(repo, &mut report)
-        .into_iter()
-        .filter(|(_, _, _, signed)| *signed == flux_sigs::Signed::No)
-        .map(|(path, name, _, _)| (flux_sigs::Priority::of(path), format!("{path}\t{name}")))
-        .collect();
-    rows.sort();
-    rows.dedup();
-    let mut out = Vec::new();
-    for priority in flux_sigs::Priority::ALL {
-        out.push(priority.heading().to_owned());
-        out.extend(rows.iter().filter(|(of, _)| *of == priority).map(|(_, row)| row.clone()));
-    }
-    out
 }
 
 /// 規則 `id` の `index` 番目の壊し方で変わるファイル (パスと壊した内容。消えたファイルは `None`)。規則か壊し方が無ければ `None`。

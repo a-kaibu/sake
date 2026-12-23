@@ -61,9 +61,9 @@ PRODUCT = re.compile(r"^(?:crates/(?!sake-lint/)[^/]+/(?:src/|build/|build\.rs$|
 SAMPLE = 8
 # 実機の一つのゲストは一秒もかからず、作り直しも要らないので、多めに選ぶ。
 NATIVE_SAMPLE = 32
-# Node のホスト。その試験は Wasm にしたコードを動かすので、表に関数が載らない。
+# Node のホスト。その crate の試験は、どの実行ファイルのものも Wasm にしたコードを動かすので、表に関数が載らない。
 NODE = re.compile(r"^(?:crates/sake-node/|node/)")
-NODE_TESTS = "sake-node::node"
+NODE_TESTS = "sake-node"
 
 
 def git(*args, root=ROOT):
@@ -587,6 +587,11 @@ def tests_of(listed, binary, function):
     return named or inside
 
 
+def node_tests(listed):
+    """Node で動かす試験 (NODE_TESTS の crate の試験の全て)。"""
+    return {row for row in listed if row.startswith((f"{NODE_TESTS} ", f"{NODE_TESTS}::"))}
+
+
 def select_tests(change, table):
     """走らせる試験 (docs/tests.txt の行)。None は全て。"""
     listed = {line for line in change.new(TESTS).splitlines() if line.strip() and not line.startswith(("sake-lint ", "sake-lint::"))}
@@ -599,7 +604,7 @@ def select_tests(change, table):
         groups.append({row for row in listed & set(table) if row.startswith("sake::")})
     own, through = changed_guests(change)
     groups.append(set().union(*guest_tests(change, through, listed).values()) & set(table))
-    beside, rest = unmeasured(change, table, listed - tests_of(listed, NODE_TESTS, None))
+    beside, rest = unmeasured(change, table, listed - node_tests(listed))
     groups.append(rest)
     chosen = beside | (change.added(TESTS) & listed)
     chosen |= set().union(*guest_tests(change, own, listed).values())
@@ -609,7 +614,7 @@ def select_tests(change, table):
         if LINUX_GUESTS.match(path):
             chosen |= set().union(*(tests_of(listed, binary, None) for binary in LINUX_TESTS))
         if NODE.match(path):
-            chosen |= tests_of(listed, NODE_TESTS, None)
+            chosen |= node_tests(listed)
         if re.match(r"crates/[^/]+/tests/", path) and not path.startswith("crates/sake-lint/"):
             for binary in binaries_using(change.root, path):
                 names, outside = change.rust(path) if path.endswith(".rs") else (set(), True)
@@ -789,6 +794,11 @@ def edited_jobs(change):
     return {name for name, body in new.items() if body != old.get(name) or any(path in change.files for path in re.findall(r"scripts/ci/[\w.-]+", body))}
 
 
+def rewritten(change, job):
+    """ジョブの本文だけを見て、変えたか (直に呼ぶ台本の変更は含まない)。"""
+    return job_bodies(change.old(CI)).get(job) != job_bodies(change.new(CI)).get(job)
+
+
 # Chrome で動かす製品 (sake-node の wasm32) に入るソース。入らない crate の名前を除くので、新しい crate は確かめる側に入る。
 WASM = (r"^(?:crates/(?!sake-(?:bench|census|cli|harness|host-fake|host-native|lint|prof|rawread-ci|runner|testkit|wasmi|win16)/)[^/]+/(?:src/|build/|build\.rs$|Cargo\.toml$)"
         r"|Cargo\.(?:toml|lock)$|\.cargo/|rust-toolchain\.toml$)")
@@ -806,6 +816,33 @@ ORACLES = {
 }
 
 
+# Windows の記録 (kikizake) との照合の、固定した版と照らし方。
+KIKIZAKE = r"^(?:docs/kikizake\.rev$|scripts/ci/(?:test_)?(?:kikizake|api_evidence)\.py$)"
+
+
+def trials(change):
+    """継続ベンチで動かす体験版: 基準・入力の台本・一覧と入れ方の行を変えたものの sha。照らす仕掛けを変えたときは SAMPLE も
+    (一番軽い数本で、仕掛けが動くことを確かめる)。全ての体験版は毎朝の run が動かす。"""
+    found = {match[1] for path in change.files if (match := re.fullmatch(r"docs/trial-(?:bench|input)/([0-9a-f]+)\.(?:tsv|txt)", path)) and change.new(path)}
+    for path in ("docs/trials.tsv", "docs/trial-installs.tsv"):
+        if path in change.files:
+            found |= {row.split("\t")[0] for row in change.added(path) if row and not row.startswith("#")} or {"SAMPLE"}
+    if rewritten(change, "trials") or matches(change, r"^scripts/ci/(?:trials\.sh|(?:test_)?(?:trial|sokoban)\w*\.py)$"):
+        found.add("SAMPLE")
+    return found
+
+
+def stages(change):
+    """題名の画面に着くかを確かめる体験版: 台本・記録・台帳・一覧・入れ方の行を変えたものの sha。着いたかを決める仕掛けを変えたときは SAMPLE も。"""
+    found = {match[1] for path in change.files if (match := re.match(r"docs/trial-scenes/([0-9a-f]+)/", path)) and change.new(path)}
+    for path in ("docs/trials.tsv", "docs/trial-installs.tsv", "docs/trial-stages.tsv"):
+        if path in change.files:
+            found |= {row.split("\t")[0] for row in change.added(path) if row and not row.startswith("#")} or {"SAMPLE"}
+    if rewritten(change, "trials") or matches(change, r"^scripts/ci/(?:trials\.sh|(?:test_)?trial_(?:scenes|stages)\.py)$|^node/(?:sake|stage)\.mjs$"):
+        found.add("SAMPLE")
+    return found
+
+
 def jobs(change, tests, proofs):
     """ジョブの名前 -> この変更で要るか。`change` が None なら全て。
 
@@ -813,18 +850,19 @@ def jobs(change, tests, proofs):
     (こた 2026-12-22「もっと！ドラスティックに」。二つが PR の run の長さと枠の大半を占めていた)。
     """
     if change is None:
-        return dict.fromkeys(("test", "windows", "sake-windows", "trials", "cross", "stages", "oracle", *ORACLES, "bench", "kani", "flux", "wasm", "shipped", "arm64"), True)
+        return dict.fromkeys(("test", "windows", "sake-windows", "trials", "kikizake", "cross", "stages", "oracle", *ORACLES, "bench", "kani", "flux", "wasm", "shipped", "arm64"), True)
     flux = flux_files(change)
     native, hosted = native_guests(change)
     wanted = {
         "test": tests is None or bool(tests),
         "windows": native != set(),
         "sake-windows": hosted != set(),
-        "trials": matches(change, r"^(?:docs/(?:trials\.tsv|trial-installs\.tsv|trial-stages\.tsv|kikizake\.rev)$|docs/trial-(?:bench|input|scenes)/|scripts/ci/(?:trial|kikizake|sokoban|test_(?:trial|kikizake|sokoban)))"),
+        "trials": trials(change) != set(),
+        "kikizake": matches(change, KIKIZAKE) or rewritten(change, "trials"),
         "cross": matches(change, r"^(?:docs/(?:trials\.tsv$|trial-input/)|scripts/ci/trials\.sh$)"),
-        "stages": matches(change, r"^(?:docs/(?:trials\.tsv|trial-installs\.tsv|trial-stages\.tsv|trial-scenes/.*)$|scripts/ci/(?:trials\.sh|trial_(?:scenes|stages)\.py)$)"),
+        "stages": stages(change) != set(),
         "oracle": any(matches(change, wanted) for wanted in ORACLES.values()),
-        "bench": matches(change, r"^(?:node/bench|crates/sake-(?:bench|census)/|docs/(?:bench|memory-budget)\.json|scripts/ci/bench)"),
+        "bench": matches(change, r"^(?:Cargo\.toml$|\.cargo/|rust-toolchain\.toml$|node/bench|crates/sake-(?:bench|census|wasmi)/|docs/(?:bench|memory-budget)\.json|scripts/ci/bench)"),
         "kani": proofs is None or bool(proofs) or matches(change, r"^guest/crt/"),
         "flux": flux is None or bool(flux),
         "wasm": matches(change, WASM),
@@ -851,18 +889,47 @@ UNIFIER = "sake-mpeg1"
 LINKED = ("sake", "sake-unit::unit", "sake-unit/linked")
 
 
-def write_tests(change, tests, folder):
+# 一つの引数の長さの目安 (バイト)。Linux は 128 KiB 以上の引数を受けない (MAX_ARG_STRLEN)。
+ARGUMENT = 100_000
+
+
+def joined(terms, limit=ARGUMENT):
+    """`terms` を順に " or " でつないだ列。どれも `limit` バイトまでに分ける (一つで超える語はそれだけの列)。nextest は、並べた --filterset の
+    どれかに合う試験を走らせる。"""
+    parts, size = [], 0
+    for term in terms:
+        length = len(term.encode())
+        if parts and size + len(" or ") + length <= limit:
+            parts[-1].append(term)
+            size += len(" or ") + length
+        else:
+            parts.append([term])
+            size = length
+    return [" or ".join(part) for part in parts]
+
+
+# 一つの runner で走らせる試験の数。sake を最適化しない PR の試験は、四つの CPU で一本に 0.5 秒かかる (PR 212 で 2,836 本が 30 分の上限を超えた)。
+TESTS_PER_JOB = 700
+
+
+def listed_tests(change):
+    """試験の一覧 (docs/tests.txt) の行。"""
+    return {line for line in change.new(TESTS).splitlines() if line}
+
+
+def write_tests(change, tests, folder, share="0/1"):
     """scripts/ci/test.sh へ、走らせる試験の行 (tests.txt) と、cargo の引数 (一行に一つ) を渡す。
 
     cargo の引数は二組に分ける: 単体試験 (lib.packages・lib.filters) と、名前のある binary (test.packages・test.filters)。`--lib` は選んだ全ての
     crate に効くので、一度に渡すと、sake の結合試験のために選んだ sake の単体試験まで作る。どちらの組も、同じ sake を使うように LINKED の
-    feature をそろえる。documented は doctest の crate。
+    feature をそろえる。documented は doctest の crate。いくつかの組に分けるときは、試験は組 `share` のものだけにし、doctest は初めの組が走らせる。
     """
+    import kani
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     everything = tests is None
-    if everything:
-        tests = {line for line in change.new(TESTS).splitlines() if line}
+    parted = not share.endswith("/1")
+    tests = set(kani.shared(listed_tests(change) if everything else tests, share))
     whole, runner, feature = LINKED
     shared = {f"--package={UNIFIER}", f"--package={runner.partition('::')[0]}", f"--features={feature}"}
     packages, filters = {"lib": set(), "test": set()}, {"lib": [], "test": []}
@@ -874,14 +941,15 @@ def write_tests(change, tests, folder):
         group = "test" if name else "lib"
         packages[group] |= {*shared, f"--package={krate}", target}
         names = sorted(row.partition(" ")[2] for row in tests if row.partition(" ")[0] == listed)
-        filters[group].append(f"--filterset=binary_id(={binary}) and ({' or '.join(f'test(={name})' for name in names)})")
+        filters[group] += [f"--filterset=binary_id(={binary}) and ({part})" for part in joined([f"test(={name})" for name in names])]
     docs = [f"--package={name}" for name in documented(change)]
     if everything:
-        packages, filters = {"lib": set(), "test": {"--workspace", "--exclude=sake-lint"}}, {"lib": [], "test": []}
-        docs = sorted(packages["test"])
+        docs = ["--exclude=sake-lint", "--workspace"]
+        if not parted:
+            packages, filters = {"lib": set(), "test": set(docs)}, {"lib": [], "test": []}
     elif f"--package={whole}" in docs:
         docs.append(f"--features={whole}/unit")
-    files = {"tests.txt": sorted(tests), "documented": docs}
+    files = {"tests.txt": sorted(tests), "documented": docs if share.startswith("0/") else []}
     for group in packages:
         files |= {f"{group}.packages": sorted(packages[group]), f"{group}.filters": filters[group]}
     for name, lines in files.items():
@@ -918,10 +986,10 @@ def lint_changed(change):
 
 def main(argv):
     match argv:
-        case ["tests", base, folder]:
+        case ["tests", base, folder, share]:
             change = Change(base)
             tests = select_tests(change, read_map(ROOT / TEST_MAP))
-            write_tests(change, tests, folder)
+            write_tests(change, tests, folder, share)
         case ["lint", base, out]:
             Path(out).parent.mkdir(parents=True, exist_ok=True)
             Path(out).write_text("".join(f"{path}\n" for path in lint_changed(Change(base))), encoding="utf-8")
@@ -935,14 +1003,22 @@ def main(argv):
         case ["jobs", base]:
             import kani
             change = Change(base) if base else None
+            every = kani.harnesses(ROOT)
             tests = select_tests(change, read_map(ROOT / TEST_MAP)) if change else None
-            proofs = select_proofs(change, read_map(ROOT / KANI_MAP), kani.harnesses(ROOT)) if change else None
+            proofs = select_proofs(change, read_map(ROOT / KANI_MAP), every) if change else None
             for name, wanted in jobs(change, tests, proofs).items():
                 print(f"{name}={'true' if wanted else 'false'}")
+            # 継続ベンチで動かす体験版 (scripts/ci/trial_bench.py chosen の <選ぶ体験版>)。
+            print(f"chosen-trials={'ALL' if change is None else ' '.join(sorted(trials(change)))}")
+            print(f"chosen-stages={'ALL' if change is None else ' '.join(sorted(stages(change)))}")
+            print(f"kani-shares={json.dumps(kani.shares(len(every if proofs is None else proofs)))}")
+            # 毎朝の run は一つの組で走らせ、docs/tests.txt に無い試験も見つける (組に分けると、一覧の試験だけを選んで走らせる)。
+            count = 0 if change is None else len(listed_tests(change) if tests is None else tests)
+            print(f"test-shares={json.dumps(kani.shares(count, TESTS_PER_JOB))}")
             shown = {"試験": tests, "証明": proofs}
             print("、".join(f"{what} {'全て' if some is None else f'{len(some)} 件'}" for what, some in shown.items()), file=sys.stderr)
         case _:
-            sys.exit("使い方: affected.py jobs BASE (BASE が空なら全て) | tests BASE DIR | lint BASE FILE | windows BASE FILE | flux BASE")
+            sys.exit("使い方: affected.py jobs BASE (BASE が空なら全て) | tests BASE DIR SHARE | lint BASE FILE | windows BASE FILE | flux BASE")
 
 
 if __name__ == "__main__":

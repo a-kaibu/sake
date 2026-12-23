@@ -194,7 +194,7 @@ pub(in crate::win) fn show_target(ctx: &mut Ctx<'_, '_, User>, target: Hwnd) -> 
 pub(in crate::win) fn close(ctx: &mut Ctx<'_, '_, User>, target: Hwnd, screen: Hwnd) -> Result<Reply, End> {
     let Standing { parent, open, visible, spot } = standing(ctx, target)?;
     let (desktop, thread) = (&ctx.dll().desktop, ctx.thread());
-    let focused = ctx.dll().queues.get(&thread).and_then(|queue| queue.focus) == Some(parent);
+    let focused = ctx.dll().queues.get(&thread).and_then(|queue| queue.focus.hwnd()) == Some(parent);
     let active = desktop.activation.foreground() == Some(parent) && focused;
     in_shown_parent(open)?;
     if !active {

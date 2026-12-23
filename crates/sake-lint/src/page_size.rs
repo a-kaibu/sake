@@ -89,7 +89,7 @@ pub(crate) const RULE: Rule = Rule {
     about: "頁の大きさは sake-guestmem の PAGE_BITS・PAGE だけが数で書く (場所ごとの 12 や 0x1000 は一つを変えると頁の境がずれる)",
     check: page_size,
     breaks: &[
-        |repo| repo.edit("crates/sake/src/copies.rs", |text| text.replacen("use sake_guestmem::{PAGE, PAGE_BITS};", "const PAGE_BITS: u32 = 12;\nconst PAGE: u32 = 1 << PAGE_BITS;", 1)),
+        |repo| repo.edit("crates/sake-mem/src/copies.rs", |text| text.replacen("use sake_guestmem::{PAGE, PAGE_BITS};", "const PAGE_BITS: u32 = 12;\nconst PAGE: u32 = 1 << PAGE_BITS;", 1)),
         |repo| repo.edit("crates/sake/src/run/sample.rs", |text| text.replacen("const PAGE_MASK: u32 = !(sake_guestmem::PAGE - 1);", "const PAGE_MASK: u32 = !0xfff;", 1)),
     ],
 };

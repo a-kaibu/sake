@@ -54,20 +54,12 @@ impl Pen {
     }
 
     /// 色 (ARGB)。
-    ///
-    /// # 契約
-    /// - 後: 作ったときの色
-    ///
-    /// 篩型で絞らない: 色はゲストの値でどの値でも
     #[flux_rs::spec(fn(&Self) -> u32)]
     pub(super) const fn color(&self) -> u32 {
         self.color
     }
 
     /// 不透明か。
-    ///
-    /// # 契約
-    /// - 後: 不透明度が 255 なら真
     pub(super) const fn is_opaque(&self) -> bool {
         self.color >> 24 == 255
     }
@@ -81,9 +73,6 @@ impl Pen {
     }
 
     /// 太さが、描く先の長さの単位に従うか。
-    ///
-    /// # 契約
-    /// - 後: UnitWorld なら真
     pub(super) const fn scales(&self) -> bool {
         self.unit == WORLD
     }

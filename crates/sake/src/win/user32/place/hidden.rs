@@ -189,7 +189,7 @@ pub(super) fn replace(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, order: Order, r
         let calc = Param::CalcSize { hwnd: handle, after: OTHER_APP_WINDOW, flags: flags | SWP_NOCLIENTSIZE | SWP_NOCLIENTMOVE };
         send(WM_NCCALCSIZE, Param::Value(1), calc, Check::CalcSize(handle))
     } else {
-        Step::Effect(Effect::Move(handle))
+        Step::Effect(Effect::Slide(handle))
     });
     match stacking {
         Stacking::Kept | Stacking::Sorted => {}

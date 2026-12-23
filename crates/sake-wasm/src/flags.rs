@@ -123,10 +123,6 @@ pub fn function() -> Function {
 
 /// 遅延したフラグの式の値 `value` を積む: 局所変数に置いた値は (`top` で計算するときを除いて) 読み、他は
 /// 式のまま書く。
-///
-/// # 契約
-/// - 後: 値 `value` を積む命令: 入口の A・B・EFLAGS は引数、他のレジスタと基底は 0、局所変数に置いた値 (top でなければ) はその局所変数、他は使う値を積んでから演算
-/// - 変える: body
 fn expression(body: &mut Function, formula: &Formula, value: Value, top: bool) {
     use sake_ssa::ir::{Input, Node, Un};
     if !top && let Some(slot) = formula.slots.get(value.index()).copied().flatten() {

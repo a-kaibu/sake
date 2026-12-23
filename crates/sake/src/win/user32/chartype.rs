@@ -59,11 +59,6 @@ fn is_kind(unit: u16, wanted: u16) -> bool {
 }
 
 /// 真偽の答え。
-///
-/// # 契約
-/// - 後: 真なら TRUE、偽なら FALSE
-///
-/// 篩型で絞らない: 真偽はどちらでも (写すだけ)
 #[flux_rs::spec(fn(bool) -> Reply)]
 const fn answer(yes: bool) -> Reply {
     Reply::Return(if yes { TRUE } else { FALSE })

@@ -65,7 +65,7 @@ pub enum Device {
     Bench,
     /// 時刻を決めた入力の台本 (`sake::trace::text::inputs` の読むテキスト)。
     Script(PathBuf),
-    /// 体験版の場面の台本 (`sake_host_native::scenes::Scenes` の読むテキスト)。着いた画面と報告を `shots` に置く。
+    /// 体験版の場面の台本 (`sake::host::scenes::Scenes` の読むテキスト)。着いた画面と報告を `shots` に置く。
     Scenes {
         /// 台本。
         program: PathBuf,
@@ -87,7 +87,7 @@ pub struct Measure {
     pub args: Option<String>,
     /// 一つの API ごとに引数を記録する回数。
     pub args_limit: u32,
-    /// 機械のフォント (Windows の Fonts) として添える .ttc・.ttf のディレクトリ (`--fonts`、無ければ添えない)。
+    /// 機械のフォント (Windows の Fonts) として添える .ttc・.ttf・.fon のディレクトリ (`--fonts`、無ければ添えない)。
     pub fonts: Option<PathBuf>,
 }
 

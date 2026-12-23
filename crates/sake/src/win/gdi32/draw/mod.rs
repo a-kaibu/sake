@@ -13,10 +13,12 @@ mod inks;
 mod line;
 mod pixel;
 mod polygon;
+mod raw;
 mod rect;
 mod region;
 mod rows;
 mod shape;
+mod strip;
 
 #[cfg(kani)]
 mod proofs;
@@ -33,8 +35,12 @@ pub(super) use self::dib_blit::*;
 pub(super) use self::line::*;
 pub(super) use self::pixel::*;
 pub(super) use self::polygon::*;
+pub(in crate::win) use self::raw::{put_raw_rows, raw_rows};
 pub(crate) use self::clip::{ClassBrush, erase_background};
 pub(crate) use self::pixel::draw_bitmap;
+pub(in crate::win) use self::strip::{Grain, Place, Share, Side, Stamp, edit_strip, holds_color, make_strip, mix_strip, stamp_strip, strip_pixels, strip_size, tint_strip};
+#[cfg(kani)]
+pub(super) use self::strip::mixed;
 pub(crate) use self::rect::{fill_rect, frame_rect, invert_rect};
 pub(super) use self::shape::*;
 
@@ -81,8 +87,7 @@ pub(super) enum Pixels {
 }
 
 impl Pixels {
-    /// # 契約
-    /// - 後: DIB かウィンドウの面の並び
+    /// DIB かウィンドウの面の並び。
     pub(super) const fn layout(&self) -> Layout {
         match self {
             Pixels::Guest(dib) => dib.layout,
@@ -90,10 +95,7 @@ impl Pixels {
         }
     }
 
-    /// # 契約
-    /// - 後: DIB の色表 (ウィンドウの面は空)
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
+    /// DIB の色表 (ウィンドウの面は空)。
     #[flux_rs::spec(fn(&Self) -> &[Quad])]
     pub(super) fn palette(&self) -> &[Quad] {
         match self {
@@ -126,16 +128,19 @@ impl Target {
 }
 
 /// DC と、その DC が描く画素。
-///
-/// # 契約
-/// - 拒む: DC でない、[`undrawable`] の設定の DC、既定の 1 ビットのビットマップを選んだ DC、画面の DC なら `End`。DC のウィンドウが無いか面の大きさが無ければ `End` (内部の不変条件の違反)
-/// - 後: DC の写し、描く画素 (DIB の写しかウィンドウと並び)、面の全体 (ウィンドウなら画面に入る所) をシステムの clip と DC の clip で切った領域
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&Ctx<Gdi>, &str, u32) -> Result<Target, End>)]
 pub(super) fn draw_target(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u32) -> Result<Target, End> {
-    let current = dc_ref_of(ctx.dll(), api, handle)?;
+    target_of(ctx, api, dc_ref_of(ctx.dll(), api, handle)?)
+}
+
+/// 状態 `current` の DC と、その DC が描く画素。
+///
+/// # 契約
+/// - 拒む: [`undrawable`] の設定の DC、既定の 1 ビットのビットマップを選んだ DC、画面の DC なら `End`。DC のウィンドウが無いか面の大きさが無ければ `End` (内部の不変条件の違反)
+/// - 後: DC の写し、描く画素 (DIB の写しかウィンドウと並び)、面の全体 (ウィンドウなら画面に入る所) をシステムの clip と DC の clip で切った領域 @test(the_gdi_scenario_matches_windows)
+/// - 失敗: 何も変えない
+#[flux_rs::spec(fn(&Ctx<Gdi>, &str, &DcState) -> Result<Target, End>)]
+fn target_of(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, current: &DcState) -> Result<Target, End> {
     if let Some(case) = undrawable(current) {
         return Err(unsupported(api, case));
     }
@@ -196,9 +201,6 @@ fn clipped(dc: &DcState, bounds: Area) -> Region {
 
 /// クリップを保存・照会するときは、切った後でつながる帯を一つにする。
 /// 描画だけなら帯をつなぎ直す必要はない。
-///
-/// # 契約
-/// - 後: 領域と矩形の重なりを正規化したもの
 fn clip_to_rect(region: &Region, rect: Area) -> Region {
     if region.areas().len() <= 1 {
         region.intersect(rect)
@@ -208,12 +210,6 @@ fn clip_to_rect(region: &Region, rect: Area) -> Region {
 }
 
 /// 面の大きさ。描画はできなくても読める (既定の 1x1 のビットマップでも)。
-///
-/// # 契約
-/// - 拒む: 画面の DC、ウィンドウの面の大きさが分からなければ `End`
-/// - 後: DC の面の範囲 (装置の座標)
-/// - 変える: なし
-/// - 失敗: 何も変えない
 fn surface_bounds(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, current: &DcState) -> Result<Area, End> {
     let bounds = match current.surface {
         Surface::Bitmap(bitmap) => match ctx.dll().bitmap(bitmap) {
@@ -249,11 +245,6 @@ fn device_point(ctx: &Ctx<'_, '_, Gdi>, handle: u32, x: u32, y: u32) -> Option<(
 }
 
 /// ROP の値の三項の番号。
-///
-/// # 契約
-/// - 後: ROP の値の 3 バイト目 (三項の番号)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(u32) -> u8)]
 const fn rop_code(rop: u32) -> u8 {
     let [_, _, code, _] = rop.to_le_bytes();
@@ -261,13 +252,6 @@ const fn rop_code(rop: u32) -> u8 {
 }
 
 /// 論理の左上と大きさを装置の矩形にする。負の幅・高さは扱わない。
-///
-/// # 契約
-/// - 拒む: 負の幅か高さなら `End`
-/// - 後: 論理の左上を装置の座標にし、その大きさの矩形
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&str, &DcState, u32, u32, u32, u32) -> Result<Area, End>)]
 fn area(api: &'static str, dc: &DcState, x: u32, y: u32, width: u32, height: u32) -> Result<Area, End> {
     let (width, height) = (width.cast_signed(), height.cast_signed());
@@ -371,11 +355,6 @@ fn cell_step(depth: Depth) -> u32 {
 }
 
 /// ブラシの色の、DIB の形式での模様。中空のブラシなら `None` (何も描かない。Windows 実機 guest/hollowfill.golden)。
-///
-/// # 契約
-/// - 拒む: 色表が空の 8 ビット以下の DIB、`device::mono_brush` と [`tile_cells`] の拒む色なら `End`
-/// - 後: ブラシの色の、画素の形式の生の値 (色表なら `solid_raw` と `hatch_raw` の番号)。白黒の装置のビットマップの一色は `device::mono_brush` の網かけ、模様は [`tile_cells`] の値
-/// - 失敗: 何も変えない
 fn pattern(gdi: &Gdi, api: &'static str, brush: Brush, target: &Target) -> Result<Option<Pattern>, End> {
     let attributes = &target.dc.attributes;
     let inks = Inks::of(&target.pixels);
@@ -407,11 +386,6 @@ fn pattern(gdi: &Gdi, api: &'static str, brush: Brush, target: &Target) -> Resul
 
 /// 矩形 `area` (面の中) を含む行の帯。
 /// 一行だけの矩形なら、その列だけの帯 (SetPixel・GetPixel が行の全体を読み書きしない)。
-///
-/// # 契約
-/// - 拒む: 面の外の行か列なら `End` (内部の不変条件の違反)
-/// - 後: 一行だけなら矩形の列だけの帯、そうでなければ矩形の行の全体の帯
-/// - 失敗: 何も変えない
 fn band_of(pixels: &Pixels, area: Area) -> Result<Band, End> {
     let row = |value: i64| u32::try_from(value).map_err(|_| state("面の外の行"));
     let (top, bottom) = (row(area.top)?, row(area.bottom)?);
@@ -421,14 +395,6 @@ fn band_of(pixels: &Pixels, area: Area) -> Result<Band, End> {
 }
 
 /// 帯を読む。
-///
-/// # 契約
-/// - 拒む: DIB の位置があふれるか、読めなければ `End` (内部の不変条件の違反)
-/// - 後: DIB ならゲストのメモリの帯、ウィンドウなら面の帯 (まだ描いていない面は 0)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &Pixels, Band) -> Result<Vec<u8>, End>)]
 fn read_target_band(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, band: Band) -> Result<Vec<u8>, End> {
     match pixels {
@@ -443,23 +409,15 @@ fn read_target_band(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, band: Band) -> 
             let Some(Bitmap::Device(device)) = ctx.dll().bitmap(*bitmap) else { return Err(state("装置のビットマップが無い")) };
             let range = band_range(band)?;
             let mut bytes = Vec::with_capacity(range.len());
-            let first = range.start / 4;
-            for (at, color) in device.pixels.get(first..range.end / 4).ok_or(state("装置のビットマップの外の帯"))?.iter().enumerate() {
-                bytes.extend_from_slice(&[color.blue, color.green, color.red, device.spare_of(first.saturating_add(at))]);
-            }
+            let mut raws = Vec::with_capacity(range.len() / 4);
+            device.raws(range.start / 4..range.end / 4, &mut raws).ok_or(state("装置のビットマップの外の帯"))?;
+            bytes.extend(raws.iter().flat_map(|raw| raw.to_le_bytes()));
             Ok(bytes)
         }
     }
 }
 
 /// 帯の面の中のバイトの範囲。
-///
-/// # 契約
-/// - 拒む: 帯の終わりがあふれれば `End`
-/// - 後: 帯の先頭から長さだけのバイトの範囲
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(Band) -> Result<core::ops::Range<usize>, End>)]
 fn band_range(band: Band) -> Result<core::ops::Range<usize>, End> {
     let start = host_len(band.offset);
@@ -467,15 +425,6 @@ fn band_range(band: Band) -> Result<core::ops::Range<usize>, End> {
 }
 
 /// 帯を書き戻す。
-///
-/// # 契約
-/// - 拒む: DIB の位置があふれるか書けない、ウィンドウが無いか面の外の帯なら `End` (内部の不変条件の違反)
-/// - 後: DIB ならゲストのメモリへ、ウィンドウなら面 (足りなければ並びの大きさへ 0 で伸ばす) へ帯を書き、描いた印を付けた
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中か、面を伸ばした後で止まる
-/// - 順序: 面を伸ばしてから帯を書き、描いた印を付ける
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &Pixels, Band, &[u8]) -> Result<(), End>)]
 fn write_band(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, band: Band, bytes: &[u8]) -> Result<(), End> {
     match pixels {
@@ -509,15 +458,6 @@ fn write_band(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, band: Band, bytes: &[
 }
 
 /// 面の中の空でない矩形 `area` の各画素を `pixel(x, y, 転送先)` の値にする。
-///
-/// # 契約
-/// - 拒む: `pixel` が拒めばそれ。帯を読み書きできなければ `End`
-/// - 後: 矩形の各画素を、行の順に `pixel(x, y, 今の値)` の値にして帯を書き戻した
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 帯を読むために借りるか、書く途中で止まる。`pixel` が拒めば書き戻さない
-/// - 順序: 帯を全て読み、全ての画素を決めてから一度に書き戻す
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn<F>(&mut Ctx<Gdi>, &Pixels, Area, F) -> Result<(), End>)]
 pub(super) fn paint<F: FnMut(u32, u32, u32) -> Result<u32, End>>(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, area: Area, mut pixel: F) -> Result<(), End> {
     let band = band_of(pixels, area)?;
@@ -536,15 +476,6 @@ pub(super) fn paint<F: FnMut(u32, u32, u32) -> Result<u32, End>>(ctx: &mut Ctx<'
 }
 
 /// ホストが持つカラー装置ビットマップの矩形を一色にする。`top` は塗った後の上の 8 ビット。
-///
-/// # 契約
-/// - 前: `pixels` と `bitmap` は同じ装置ビットマップ。 `area` は clip 後の空でない矩形
-/// - 拒む: 帯か列の範囲が面の外、またはビットマップが無ければ `End`
-/// - 後: 矩形の画素だけ `color` にし、上の 8 ビットを `top` として覚える。ゲストの DIB やウィンドウの状態には触れない
-/// - 変える: gdi
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 矩形はどの値でも (面の外は断る)
 #[flux_rs::spec(fn(&mut Gdi, &Pixels, Hgdi, Area, Rgb, u8) -> Result<(), End>)]
 fn fill_color_device(gdi: &mut Gdi, pixels: &Pixels, bitmap: Hgdi, area: Area, color: Rgb, top: u8) -> Result<(), End> {
     // 従来の読み書きと同じ帯を先に検査する。一行だけの帯は既に必要な列に切られている。
@@ -613,13 +544,6 @@ pub(super) fn fill(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Targe
 }
 
 /// 図形の中をブラシで塗る。ブラシは PatBlt ではなく DC の ROP2 で混ぜる (kikizake lines の random 系列で実機から測った規則)。
-///
-/// # 契約
-/// - 前: `area` は装置の座標。右と下は含まない
-/// - 拒む: 色表が空の 8 ビット以下の DIB、帯を読み書きできなければ `End`
-/// - 後: 切り抜きの中の矩形をブラシと ROP2 で塗る
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の矩形を書いた後で止まる
 fn fill_shape(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, area: Area, brush: Brush) -> Result<(), End> {
     let clipped = target.clip.intersect(area);
     if clipped.is_empty() {
@@ -635,24 +559,11 @@ fn fill_shape(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, ar
 }
 
 /// DC が選んでいるブラシ。
-///
-/// # 契約
-/// - 拒む: DC のブラシが無ければ `End` (内部の不変条件の違反)
-/// - 後: DC の選んでいるブラシ
-/// - 失敗: 何も変えない
 fn selected_brush(ctx: &Ctx<'_, '_, Gdi>, dc: &DcState) -> Result<Brush, End> {
     ctx.dll().brush_on(dc, dc.brush).ok_or(state("DC のブラシが無い"))
 }
 
 /// RECT を読んで 4 つの語にする。
-///
-/// # 契約
-/// - 拒む: 読めない RECT は `End`
-/// - 後: 左・上・右・下の並び
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — RECT を読むために借りる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32) -> Result<[i32; 4], End>)]
 fn read_rect(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, rect: u32) -> Result<[i32; 4], End> {
     let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(rect), 16).or_unsupported(api, Gdi32Case::UnreadableRect)?;
@@ -661,14 +572,6 @@ fn read_rect(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, rect: u32) -> Result
 }
 
 /// RECT を読んで左右・上下を正規化する。
-///
-/// # 契約
-/// - 拒む: `read_rect` の拒むものは `End`
-/// - 後: 左≦右・上≦下の並び
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — `read_rect` に従う
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32) -> Result<[i32; 4], End>)]
 fn read_rect_normalized(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, rect: u32) -> Result<[i32; 4], End> {
     let [mut left, mut top, mut right, mut bottom] = read_rect(ctx, api, rect)?;
@@ -682,15 +585,6 @@ fn read_rect_normalized(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, rect: u32
 }
 
 /// 点の列の `index` 番目を論理の座標のまま読む。
-///
-/// # 契約
-/// - 前: `points` に `index` 番目の点がある
-/// - 拒む: 読めない点なら `End`
-/// - 後: その点の論理の座標
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 点を読むために借りる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, u32) -> Result<[i32; 2], End>)]
 fn read_logical_point(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, points: u32, index: u32) -> Result<[i32; 2], End> {
     let addr = points.checked_add(index.checked_mul(8).ok_or(state("点の場所"))?).ok_or(state("点の場所"))?;
@@ -701,15 +595,6 @@ fn read_logical_point(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, points: u32
 }
 
 /// 点の列 (x・y の対が count 個) を読んで装置の座標にする。
-///
-/// # 契約
-/// - 前: `target` は選ばれた DC
-/// - 拒む: 読めない点は `End`
-/// - 後: 装置の座標の点の並び
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 点を読むために借りる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Target, u32, u32) -> Result<Vec<(i64, i64)>, End>)]
 fn read_points(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, points: u32, count: u32) -> Result<Vec<(i64, i64)>, End> {
     let mut spots = Vec::new();

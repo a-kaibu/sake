@@ -92,9 +92,6 @@ impl Index {
     }
 
     /// 番号。
-    ///
-    /// # 契約
-    /// - 後: 番号 (0 から 30) @flux
     #[flux_rs::sig(fn(Index[@n]) -> u8[n])]
     #[must_use]
     pub const fn number(self) -> u8 {

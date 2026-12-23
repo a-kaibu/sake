@@ -1,10 +1,12 @@
-// 性能のゲート: node node/bench.mjs <sake_node.wasm> <ゲストのディレクトリ> [--against <変更前のリポジトリ>] [--update]
+// 性能のゲート: node node/bench.mjs <sake_node.wasm> <ゲストのディレクトリ> [--against <変更前のリポジトリ>] [--allow-increase]
 //
 // 試験のゲストを Node のホストで、翻訳したブロック (V8) と参照実行器で何度か動かし、
-// 数 (命令・翻訳・呼び返し・記憶) を docs/bench.json の基準と比べる。
-// - 数は決まった入力から決まるので、基準と違えば落ちる (増えたら退行、減ったら基準を書き直す)。
+// 数 (命令・翻訳・呼び返し・記憶) を変更前と比べる。
+// - 数は決まった入力から決まるので、変更前のリポジトリを同じ実行の中で一度動かした数より増えれば落ちる (`--allow-increase` なら報告だけ)。
+//   減った数は報告する。数をリポジトリに置くと、性能のゲートを走らせない変更が数を変えたとき、関係の無い次の変更が落ちた (PR 425 が翻訳した
+//   ブロックを小さくし、PR 423 が落ちた)。
 // - 時間は記録した機械の時間と比べない: CI のランナーは CPU の種類も混み具合も毎回違い、記録した機械の時間との
-//   比は 1.5 倍以上揺れる (同じコードで 436〜733 ms)。基準の時間は書き直すときの参考として残す。
+//   比は 1.5 倍以上揺れる (同じコードで 436〜733 ms)。
 // - 時間の退行は、同じ機械・同じプロセスで変更の前と後を交互に測って比べる (`--against`、レビュー 4db864a F02)。
 //   変更前のリポジトリ (node/sake.mjs と、そこで作った sake_node.wasm) を交互に動かし、組ごとの
 //   「後 / 前」の比の中央値が `ab.max_ratio` を超えたら落ちる。CI のランナーは隣の仕事に CPU を取られ、
@@ -28,8 +30,6 @@
 // - 記憶は docs/memory-budget.json の内訳ごとの上限を超えたら落ちる。内訳はどれも測る (測らない内訳を予算に
 //   書かない)。process はシナリオごとに別の Node のプロセスで一度動かしたときの最大の RSS (V8 が作った機械語、
 //   Module・Instance、JavaScript のオブジェクト、GC 待ちを含む実際のプロセスの記憶)。記憶の値は繰り返した回の最大。
-// `--update` なら、記憶の予算・速度の比・前後の比較 (`--against` があれば) を確かめてから、測った値で
-// docs/bench.json の基準を書き直す (契約が破れていれば書き直さない。上限と比は変えない)。
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -113,6 +113,21 @@ async function compare(sides, { warm, pairs, runs }) {
   return ratios;
 }
 
+v8.setFlagsFromString("--expose-gc");
+const collect = vm.runInNewContext("gc");
+
+// sake を作って読み込み、読み込みのごみ (読んだ sake_node.wasm の約 20 MB のバイト列など) を片付けてから渡す。片付けずに渡すと、
+// V8 が実行の途中でそれを解放し、その時間が実行の CPU 時間に入る。解放の時間は malloc が大きさごとに選ぶ置き場で変わるので、
+// 前と後で wasm の大きさが違うだけで、いつも同じ側が 2 ms ほど遅く出る。
+async function loaded(SakeClass, guests, wasmPath) {
+  const sake = new SakeClass(guests, { quiet: true, freshBlocks: true });
+  await sake.load(wasmPath);
+  // 読み込んだ job の間は、その job で触れたものが片付かないので、次の job まで待つ。
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  collect();
+  return sake;
+}
+
 if (process.argv[2] === "--test-ab") {
   // V8 が落ち着く前の回を比べない。
   assert.ok(settled({ warm: SETTLED }));
@@ -138,8 +153,6 @@ if (process.argv[2] === "--test-ab") {
   // いることを示す)。温める回は比に入らない (遅い初めの 2 回を比べない)。
   const empty = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "sake-ab-")), "empty.wasm");
   fs.writeFileSync(empty, Uint8Array.of(0, 0x61, 0x73, 0x6d, 1, 0, 0, 0));
-  v8.setFlagsFromString("--expose-gc");
-  const collect = vm.runInNewContext("gc");
   const compile = WebAssembly.compile;
   const modules = [];
   WebAssembly.compile = async (bytes) => {
@@ -153,6 +166,11 @@ if (process.argv[2] === "--test-ab") {
     collect();
     return modules.map((module) => module.deref() !== undefined);
   };
+  // 読み込みのごみは、実行の時間を測り始める前に片付いている。読み込んだ sake 自身は残る。
+  const garbage = await loaded(class {
+    async load() { this.bytes = new WeakRef(new Uint8Array(1 << 20)); }
+  }, undefined, empty);
+  assert.ok(garbage.bytes.deref() === undefined, "読み込みのごみが残っている");
   const calls = { after: 0, before: 0 };
   const fake = (name) => async () => ({ cpuMicros: ++calls[name] <= 2 ? 1000 : { after: 150, before: 100 }[name] });
   let sides = { after: await Side.open(undefined, empty, fake("after")), before: await Side.open(undefined, empty, fake("before")) };
@@ -183,22 +201,24 @@ const option = (name) => {
   const at = args.indexOf(name);
   return at < 0 ? undefined : args[at + 1];
 };
-const VALUED = ["--against", "--measured", "--ab-only"];
+const VALUED = ["--against", "--measured", "--before", "--ab-only"];
 const positional = args.filter((arg, at) => !arg.startsWith("--") && !VALUED.includes(args[at - 1]));
 const [wasm, dir] = positional;
 const against = option("--against");
-// `--measured <result.json>`: シナリオを動かさず、前の実行が書いた target/bench/result.json の値で契約と基準を確かめる
-// (scripts/ci/bench.sh がゲートの効き目を、基準や予算を変えた写しで確かめるのに使う。測り直すと一回 7 秒かかる)。
+// `--measured <result.json>`: シナリオを動かさず、前の実行が書いた target/bench/result.json の値で契約と数を確かめる
+// (scripts/ci/bench.sh がゲートの効き目を、変更前の数や予算を変えた写しで確かめるのに使う。測り直すと一回 7 秒かかる)。
 const measuredPath = option("--measured");
+// `--before <before.json>`: 変更前を動かさず、前の実行が書いた target/bench/before.json の数と比べる (同じく効き目の確認が使う)。
+const beforePath = option("--before");
 // `--ab-only <シナリオ>`: 前後の比較をこのシナリオだけで測る (前後の比較の効き目を確かめるのに使う)。
 const abOnly = option("--ab-only");
-if (wasm === undefined || dir === undefined || VALUED.some((name) => args.includes(name) && option(name) === undefined) || (measuredPath !== undefined && args.includes("--update"))) {
-  process.stderr.write("使い方: node node/bench.mjs <sake_node.wasm> <ゲストのディレクトリ> [--against <変更前のリポジトリ> [--ab-only <シナリオ>]] [--measured <result.json> | --update]\n");
+if (wasm === undefined || dir === undefined || VALUED.some((name) => args.includes(name) && option(name) === undefined)) {
+  process.stderr.write("使い方: node node/bench.mjs <sake_node.wasm> <ゲストのディレクトリ> [--against <変更前のリポジトリ> [--ab-only <シナリオ>]] [--measured <result.json> --before <before.json>] [--allow-increase]\n");
   process.exit(2);
 }
-const update = args.includes("--update");
+const allowed = args.includes("--allow-increase");
 const repository = path.join(path.dirname(new URL(import.meta.url).pathname), "..");
-// SAKE_BENCH で基準のファイルを差し替えられる (scripts/ci/bench.sh がゲートの効き目を確かめるのに使う)。
+// SAKE_BENCH で上限と比のファイルを差し替えられる (scripts/ci/bench.sh がゲートの効き目を確かめるのに使う)。
 const benchPath = process.env.SAKE_BENCH ?? path.join(repository, "docs/bench.json");
 // SAKE_BUDGET で記憶の予算のファイルを差し替えられる (同じく予算の効き目を確かめる)。
 const budgetPath = process.env.SAKE_BUDGET ?? path.join(repository, "docs/memory-budget.json");
@@ -207,9 +227,36 @@ const slowdown = Number(process.env.SAKE_BENCH_SLOWDOWN ?? 1);
 const bench = JSON.parse(fs.readFileSync(benchPath, "utf8"));
 const budget = JSON.parse(fs.readFileSync(budgetPath, "utf8"));
 
+// ゲストのメモリの量は、差がこれ以下なら変更前と同じとみなす (scripts/ci/trial_bench.py の MEMORY_SLACK と同じ)。sake が作る DLL は全ての
+// プロセスに載り、関数を足す変更のどれでもページの単位で増える。少しずつ増え続けても、記憶の予算の上限を超えれば落ちる。
+const MEMORY_SLACK = 64 * 1024;
 const COUNTS = ["steps", "translated", "invalidated", "blocks", "wasm_bytes", "engine_bytes", "peak_guest_bytes", "memory_calls", "helper_calls", "block_calls", "modules"];
-// 基準に書き、基準に無ければ落とす値: 数と、測った全ての時間 (名前が `_ms` で終わる値。測る時間を足せば基準にも入る)。
-const recorded = (values) => [...COUNTS, ...Object.keys(values).filter((key) => key.endsWith("_ms"))];
+// 決まった入力から決まる数。同じシナリオの何回かの実行 `results` から取る。
+function counted(results) {
+  const last = results[results.length - 1];
+  const most = (pick) => Math.max(...results.map(pick));
+  return {
+    steps: Number(last.report.steps),
+    translated: Number(last.report.translated ?? 0),
+    invalidated: Number(last.report.invalidated ?? 0),
+    blocks: Number(last.report.blocks ?? 0),
+    wasm_bytes: most((result) => Number(result.report.wasm_bytes ?? 0)),
+    engine_bytes: most((result) => result.engineBytes),
+    peak_guest_bytes: most((result) => Number(result.report.peak_guest_bytes)),
+    memory_calls: last.counts.memory,
+    helper_calls: last.counts.helper,
+    block_calls: last.counts.call,
+    // V8 に読み込ませた module の数 (まとめた module は一つ。ブロックごとに読み込むと増える)。
+    modules: last.moduleCount,
+  };
+}
+
+// 変更前の数 `before` と変更後の値 `after` の、増えた数と減った数の説明。
+function moved(name, before, after) {
+  const changed = COUNTS.filter((key) => !(key === "peak_guest_bytes" && Math.abs(after[key] - before[key]) <= MEMORY_SLACK));
+  const said = (key) => `${name}.${key}: ${after[key]} (変更前 ${before[key]})`;
+  return { grown: changed.filter((key) => !(after[key] <= before[key])).map(said), shrunk: changed.filter((key) => after[key] < before[key]).map(said) };
+}
 
 const ms = (nanos) => Number(nanos) / 1e6;
 const busy = (millis) => {
@@ -222,8 +269,7 @@ const busy = (millis) => {
 // 選べた版 (既定は使い回す) でも同じ条件にするため freshBlocks を渡す (今の sake.mjs は受けずに捨てる)。
 // `cpuMicros` は実行 (と遅らせた分) のこのプロセスの CPU 時間。
 async function once(SakeClass, wasmPath, scenario, factor) {
-  const sake = new SakeClass(dir, { quiet: true, freshBlocks: true });
-  await sake.load(wasmPath);
+  const sake = await loaded(SakeClass, dir, wasmPath);
   const exe = fs.readFileSync(path.join(dir, scenario.exe));
   const cpu = process.cpuUsage();
   const result = sake.run(exe, { translate: scenario.translate });
@@ -275,22 +321,10 @@ for (const [name, results] of runs) {
   for (const result of results) {
     if (!result.report.end.startsWith("Exited")) throw new Error(`${name}: ${result.report.end}`);
   }
-  const last = results[results.length - 1];
   const most = (pick) => Math.max(...results.map(pick));
   const memory = probe(scenario);
   measured[name] = {
-    steps: Number(last.report.steps),
-    translated: Number(last.report.translated ?? 0),
-    invalidated: Number(last.report.invalidated ?? 0),
-    blocks: Number(last.report.blocks ?? 0),
-    wasm_bytes: most((result) => Number(result.report.wasm_bytes ?? 0)),
-    engine_bytes: most((result) => result.engineBytes),
-    peak_guest_bytes: most((result) => Number(result.report.peak_guest_bytes)),
-    memory_calls: last.counts.memory,
-    helper_calls: last.counts.helper,
-    block_calls: last.counts.call,
-    // V8 に読み込ませた module の数 (まとめた module は一つ。ブロックごとに読み込むと増える)。
-    modules: last.moduleCount,
+    ...counted(results),
     sake_memory_bytes: most((result) => result.memoryBytes),
     process_rss_bytes: memory.rss,
     v8_heap_bytes: memory.heap,
@@ -301,7 +335,7 @@ for (const [name, results] of runs) {
   };
 }
 
-// 契約 (記憶の予算・速度の比・前後の比較)。基準を書き直す前にも確かめる。
+// 契約 (記憶の予算・速度の比・前後の比較)。
 const contracts = [];
 for (const [name, values] of Object.entries(measured)) {
   // 記憶の予算: 内訳ごとの上限と、全体の上限。予算の内訳はどれも測った値を持つ。
@@ -353,28 +387,23 @@ if (measuredPath === undefined) {
   fs.writeFileSync(path.join(out, "result.json"), `${JSON.stringify(measured, null, 2)}\n`);
 }
 
-if (update) {
-  if (contracts.length > 0) {
-    process.stderr.write(`契約が破れているので基準を書き直さない:\n${contracts.map((failure) => `  ${failure}`).join("\n")}\n`);
-    process.exit(1);
+// 変更前の数: 変更前の sake.mjs と sake_node.wasm を、ここで一度ずつ動かす。
+let before = beforePath === undefined ? undefined : JSON.parse(fs.readFileSync(beforePath, "utf8"));
+if (before === undefined && against !== undefined && abOnly === undefined) {
+  const { Sake: Before } = await import(pathToFileURL(path.join(against, "node/sake.mjs")).href);
+  before = {};
+  for (const [name, scenario] of Object.entries(bench.scenarios)) {
+    before[name] = counted([await once(Before, path.join(against, "target/wasm32-unknown-unknown/release/sake_node.wasm"), scenario, 1)]);
   }
-  for (const [name, values] of Object.entries(measured)) {
-    bench.scenarios[name].baseline = Object.fromEntries(recorded(values).map((key) => [key, values[key]]));
-  }
-  fs.writeFileSync(benchPath, `${JSON.stringify(bench, null, 2)}\n`);
-  process.stdout.write(`基準を書き直した: ${benchPath}\n`);
-  process.exit(0);
+  fs.writeFileSync(path.join(repository, "target/bench/before.json"), `${JSON.stringify(before, null, 2)}\n`);
 }
 
 const failures = [...contracts];
 for (const [name, values] of Object.entries(measured)) {
-  const baseline = bench.scenarios[name].baseline;
-  for (const key of recorded(values)) {
-    if (typeof baseline[key] !== "number") failures.push(`${name}.${key}: 基準が無い。node node/bench.mjs --update で書く`);
-  }
-  for (const key of COUNTS) {
-    if (values[key] > baseline[key]) failures.push(`${name}.${key}: ${values[key]} (基準 ${baseline[key]}) に増えた`);
-    if (values[key] < baseline[key]) failures.push(`${name}.${key}: ${values[key]} (基準 ${baseline[key]}) に減った。node node/bench.mjs --update で基準を書き直す`);
+  if (before !== undefined) {
+    const { grown, shrunk } = moved(name, before[name], values);
+    if (!allowed) failures.push(...grown.map((what) => `${what} に増えた (認める PR にはラベル perf-increase を付ける)`));
+    for (const what of [...(allowed ? grown : []), ...shrunk]) process.stdout.write(`変わった数 ${what}\n`);
   }
   process.stdout.write(`${name}: ${JSON.stringify(values)}\n`);
 }

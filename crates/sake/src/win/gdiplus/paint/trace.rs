@@ -30,11 +30,6 @@ struct End {
 
 impl End {
     /// 位置 `spot` の端。縦に長い線 (`steep`) なら縦が長い向き。
-    ///
-    /// # 契約
-    /// - 後: 端数は 0
-    ///
-    /// 篩型で絞らない: 位置はゲストの値でどの値でも
     #[flux_rs::spec(fn(Spot, bool) -> End)]
     const fn of((x, y): Spot, steep: bool) -> End {
         let (along, aside) = if steep { (y, x) } else { (x, y) };

@@ -1,0 +1,12 @@
+// guest/dlgnull.c の資源: ボタンが一つの小さいダイアログ。書体は guest/sakedlg.h の試験の書体。
+#pragma code_page(65001)
+
+LANGUAGE 0, 0
+
+SMALLDLG DIALOG 5, 6, 100, 50
+STYLE 0x90ca08c0
+CAPTION "Sake small"
+FONT 8, "SakeDlg Probe"
+BEGIN
+    CONTROL "Accept", 1, "Button", 0x50010001, 20, 20, 60, 14
+END

@@ -69,13 +69,13 @@ pub enum SystemError {
 ///
 /// # 契約
 /// - 拒む: 読めないファイルがあれば `Unsupported::MachineFont` (ファイルの名前)
-/// - 後: 与えた順のファイルの面 @test(the_pgothic_dialog_font_has_measured_base_units)
+/// - 後: 点の文字のファイル ([`super::raster::is_raster`]) を除く、与えた順のファイルの面 @test(the_pgothic_dialog_font_has_measured_base_units)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&[MachineFont]) -> Result<Vec<FontFile>, End>)]
 pub(in crate::win) fn load(fonts: &[MachineFont<'_>]) -> Result<Vec<FontFile>, End> {
     let mut files = Vec::new();
-    for font in fonts {
+    for font in fonts.iter().filter(|font| !super::raster::is_raster(font)) {
         let file = FontFile::parse(font.bytes).ok_or_else(|| End::Unsupported(Unsupported::MachineFont(font.name.to_owned())))?;
         files.push(FontFile { machine: Some(font.name.to_owned()), ..file });
     }
@@ -105,7 +105,7 @@ pub(super) struct Asked {
 ///
 /// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
 #[flux_rs::spec(fn(&[FontFile], &[u16]) -> Option<(usize, usize)>)]
-fn named(files: &[FontFile], want: &[u16]) -> Option<(usize, usize)> {
+pub(super) fn named(files: &[FontFile], want: &[u16]) -> Option<(usize, usize)> {
     for (file, font) in files.iter().enumerate() {
         for (index, candidate) in font.faces.iter().enumerate() {
             if candidate.names.iter().any(|spelled| spelled.len() == want.len() && spelled.iter().zip(want).all(|(have, want)| upper(*have) == *want)) {
@@ -311,12 +311,6 @@ pub(in crate::win::gdi32) const fn pitch_and_family(panose: Panose, fixed: bool,
 }
 
 /// 面 `face`。
-///
-/// # 契約
-/// - 拒む: 面が無ければ `NoFace`
-/// - 後: 添字の面
-///
-/// 篩型で絞らない: 添字はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&[FontFile], SystemFace) -> Result<&Face, SystemError>)]
 pub(super) fn face_of(files: &[FontFile], face: SystemFace) -> Result<&Face, SystemError> {
     files.get(face.file).and_then(|file| file.faces.get(face.face)).ok_or(SystemError::NoFace)
@@ -912,22 +906,21 @@ pub(super) fn text_face(files: &[FontFile], face: SystemFace, logical: &Font) ->
     ansi(family, face.code_page).ok_or(SystemError::Unmeasured)
 }
 
-/// ダイアログのテンプレートの書体の論理フォントの lfPitchAndFamily: 面の名前 `choice` で選んだ、行の幅が可変の (`fixed` でない) 面。
+/// ダイアログのテンプレートの書体の論理フォントの lfPitchAndFamily: 面の名前 `choice` で選んだ、等幅か (`fixed`) の面。
 ///
-/// Windows 実機 (guest/fontsubst.ja-golden の dialog.* の pitch): 932 で面の名前そのもの (MS UI Gothic) なら 0x32 (VARIABLE_PITCH |
-/// FF_MODERN)、別名 (MS Shell Dlg) なら 0。
+/// Windows 実機 (guest/dlgpitch.ja-golden の pitch、別名は guest/fontsubst.ja-golden の dialog.*): 932 の DLGTEMPLATEEX (`extended`) で
+/// 面の名前そのもの (英語でも日本語でも) なら FF_MODERN (0x30) と FIXED_PITCH (1) か VARIABLE_PITCH (2)。古い DLGTEMPLATE と、
+/// 別名 (MS Shell Dlg) なら 0。DS_SHELLFONT の有る無しでは変わらない。
 ///
 /// # 契約
-/// - 拒む: 932 の等幅の面は測っていないので `None`
-/// - 後: 上の値。1252 は 0 (Windows guest/dxmenuja.golden) @kani(gdi_dialog_pitch) @test(sake::guests fontsubst_matches_japanese_windows)
+/// - 後: 上の値。1252 は 0 (Windows guest/dxmenuja.golden) @kani(gdi_dialog_pitch) @test(sake::guests dlgpitch_matches_japanese_windows) @test(sake::guests fontsubst_matches_japanese_windows)
 ///
-/// 篩型で絞らない: 選んだ訳と等幅かで分けるだけ
-#[flux_rs::spec(fn(Choice, CodePage, bool) -> Option<u8>)]
-pub(super) const fn dialog_pitch(choice: Choice, code_page: CodePage, fixed: bool) -> Option<u8> {
-    match (choice, code_page, fixed) {
-        (Choice::Named, CodePage::Japanese, true) => None,
-        (Choice::Named, CodePage::Japanese, false) => Some(0x32),
-        (Choice::Substituted | Choice::Shell | Choice::Mapped, CodePage::Japanese, _) | (_, CodePage::Western, _) => Some(0),
+/// 篩型で絞らない: 選んだ訳とテンプレートの形と等幅かで分けるだけ
+#[flux_rs::spec(fn(Choice, CodePage, bool, bool) -> u8)]
+pub(super) const fn dialog_pitch(choice: Choice, code_page: CodePage, extended: bool, fixed: bool) -> u8 {
+    match (choice, code_page) {
+        (Choice::Named, CodePage::Japanese) if extended => if fixed { 0x31 } else { 0x32 },
+        (Choice::Named | Choice::Substituted | Choice::Shell | Choice::Mapped, CodePage::Japanese | CodePage::Western) => 0,
     }
 }
 

@@ -95,20 +95,12 @@ impl Update {
 }
 
 /// 0 か `bit`。
-///
-/// # 契約
-/// - 後: `condition` なら `bit`、でなければ 0
 #[flux_rs::spec(fn(condition: bool, bit: u32) -> u32[if condition { bit } else { 0 }])]
 const fn when(condition: bool, bit: u32) -> u32 {
     if condition { bit } else { 0 }
 }
 
 /// 結果から決まる符号・ゼロ・パリティ。
-///
-/// # 契約
-/// - 後: 幅 `width` の `result` から決まる SF・ZF・PF のビット
-///
-/// 篩型で絞らない: フラグのビットは結果のビットを読んで決め、ビット演算の値は篩型に載らない
 #[flux_rs::spec(fn(Width, u32) -> u32)]
 const fn szp(width: Width, result: u32) -> u32 {
     let result = result & width.mask();
@@ -131,11 +123,6 @@ pub const fn low32(value: u64) -> u32 {
 }
 
 /// 32 ビットを 0 拡張する (`u64::from` は const fn で使えない)。
-///
-/// # 契約
-/// - 後: `value` を 0 拡張した 64 ビットの値
-///
-/// 篩型で絞らない: 0 拡張はバイト列の再構成で書く (const fn では u64::from が使えない) ので、値の関係は篩型に載らない
 #[flux_rs::spec(fn(u32) -> u64)]
 const fn wide(value: u32) -> u64 {
     let bytes = value.to_le_bytes();
@@ -143,11 +130,6 @@ const fn wide(value: u32) -> u64 {
 }
 
 /// 幅 `width` の符号つき整数として 64 ビットへ広げる。
-///
-/// # 契約
-/// - 後: `value` の下位を幅 `width` の符号つき整数として読んだ値
-///
-/// 篩型で絞らない: 符号の拡張はバイト列の再構成で書くので、値の関係は篩型に載らない
 #[flux_rs::spec(fn(Width, u32) -> i64)]
 const fn signed(width: Width, value: u32) -> i64 {
     let bytes = width.sign_extend(value).to_le_bytes();
@@ -156,11 +138,6 @@ const fn signed(width: Width, value: u32) -> i64 {
 }
 
 /// 64 ビットの符号つき整数の下位 32 ビット。
-///
-/// # 契約
-/// - 後: `value` の 2 の補数の下位 32 ビット
-///
-/// 篩型で絞らない: バイト列からの再構成はビット演算で、値の関係は篩型に載らない
 #[flux_rs::spec(fn(i64) -> u32)]
 const fn low32_signed(value: i64) -> u32 {
     let bytes = value.to_le_bytes();
@@ -298,22 +275,12 @@ impl Shift {
 }
 
 /// 最上位ビットが立っているか。
-///
-/// # 契約
-/// - 後: 幅 `width` の最上位のビットが立っていれば `true`
-///
-/// 篩型で絞らない: 戻り値は真偽で、読むビットの位置は幅から決まる
 #[flux_rs::spec(fn(Width, u32) -> bool)]
 const fn msb(width: Width, value: u32) -> bool {
     value & width.sign() != 0
 }
 
 /// 回数が 1 でないときに未定義になる OF を含めた、シフトの未定義ビット。
-///
-/// # 契約
-/// - 後: AF と、回数が 1 でなければ OF
-///
-/// 篩型で絞らない: フラグのビットの並びを返し、添字・長さには使わない
 #[flux_rs::spec(fn(u32) -> u32)]
 const fn shift_undefined(count: u32) -> u32 {
     Flags::AF | when(count != 1, Flags::OF)

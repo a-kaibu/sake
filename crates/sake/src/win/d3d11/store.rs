@@ -83,14 +83,6 @@ pub(in crate::win) fn layout(unit: Unit, size: [u32; 3], mips: u32, array: u32) 
 }
 
 /// 資源 `id` の中身の `offset` から `len` バイト。
-///
-/// # 契約
-/// - 拒む: 資源でないか、中身の外なら内部の不変条件の違反
-/// - 後: 中身のバイト列
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ゲストのメモリを読むために借りる
-///
-/// 篩型で絞らない: 位置はどの値でも (中身の外は拒む)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, Id, u32, u32) -> Result<Vec<u8>, End>)]
 pub(in crate::win) fn read(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id, offset: u32, len: u32) -> Result<Vec<u8>, End> {
     let base = match &ctx.dll().resource_of(id)?.memory {
@@ -101,14 +93,6 @@ pub(in crate::win) fn read(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id, offset: u32, len
 }
 
 /// 資源 `id` の中身の `offset` から `bytes` を書く。
-///
-/// # 契約
-/// - 拒む: 資源でないか、中身の外なら内部の不変条件の違反
-/// - 後: 中身の `offset` からが `bytes`
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ゲストのメモリへ書く途中で止まる
-///
-/// 篩型で絞らない: 位置はどの値でも (中身の外は拒む)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, Id, u32, &[u8]) -> Result<(), End>)]
 pub(in crate::win) fn write(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id, offset: u32, bytes: &[u8]) -> Result<(), End> {
     let base = match &mut ctx.dll_mut().resource_mut(id)?.memory {
@@ -123,20 +107,11 @@ pub(in crate::win) fn write(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id, offset: u32, by
 }
 
 /// 中身の外を触った。
-///
-/// # 契約
-/// - 後: 内部の不変条件の違反
 const fn outside() -> End {
     crate::win::state("資源の中身の外を触った")
 }
 
 /// `bytes` の `offset` から `len` バイト。
-///
-/// # 契約
-/// - 拒む: 外なら `None`
-/// - 後: その範囲
-///
-/// 篩型で絞らない: 位置はどの値でも (外は拒む)
 #[flux_rs::spec(fn(&[u8], u32, u32) -> Option<&[u8]>)]
 fn cut(bytes: &[u8], offset: u32, len: u32) -> Option<&[u8]> {
     let start = usize::try_from(offset).ok()?;

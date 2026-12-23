@@ -102,11 +102,6 @@ static MESSAGES: [Message; 17] = [
 ];
 
 /// 差し込み (`%`) の無い文か。
-///
-/// # 契約
-/// - 後: どの文も `%` を含まない (含めばコンパイルの誤り)
-///
-/// 篩型で絞らない: 文の並びはどれでも (読むだけ)
 #[flux_rs::spec(fn(&[Message]) -> bool)]
 const fn without_inserts(messages: &[Message]) -> bool {
     let mut rest = messages;
@@ -120,11 +115,6 @@ const fn without_inserts(messages: &[Message]) -> bool {
 }
 
 /// `%` のバイトを含むか (UTF-8 の続きのバイトは `%` と重ならない)。
-///
-/// # 契約
-/// - 後: どれかのバイトが `%` か
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&[u8]) -> bool)]
 const fn has_percent(text: &[u8]) -> bool {
     let mut rest = text;
@@ -309,11 +299,6 @@ fn cut_on_single(bytes: &[u8], kept: usize) -> bool {
 }
 
 /// 文と終わり。
-///
-/// # 契約
-/// - 後: `text` に CRLF か空白を足した文字列
-///
-/// 篩型で絞らない: 文字列はどの長さでも (足すだけ)
 #[flux_rs::sig(fn(&str, Ending) -> String)]
 fn ended(text: &str, ending: Ending) -> String {
     let tail = match ending {
@@ -371,12 +356,6 @@ struct Laid {
 }
 
 /// 文を要素にして、置く分を決める。
-///
-/// # 契約
-/// - 拒む: 文が 4 GiB を超えるか 932 に無い文字なら `End`、A 版で文字の途中で切るなら `End` (Windows で測っていない)
-/// - 後: 要素のバイト・長さ・[`wide_placed`] か [`narrow_placed`] の置く分 (Cut は置くバイトだけに縮める)
-///
-/// 篩型で絞らない: 大きさはゲストが渡すどの値でも (比べるだけ)
 #[flux_rs::spec(fn(&str, Width, &str, CodePage, u32) -> Result<Laid, End>)]
 fn laid(api: &'static str, width: Width, text: &str, code_page: CodePage, size: u32) -> Result<Laid, End> {
     let units: Vec<u16> = text.encode_utf16().collect();
@@ -408,14 +387,6 @@ fn laid(api: &'static str, width: Width, text: &str, code_page: CodePage, size: 
 }
 
 /// 二つの版の共通。
-///
-/// # 契約
-/// - 拒む: [`request_of`]・[`language_of`] の拒む指定、文を測っていない番号 (資源の無い言語では無いと測った番号も)、[`laid`] の拒む文、入れ物へ書けなければ `End`
-/// - 後: 資源の無い言語は、プロセスで初めてなら ERROR_MUI_FILE_NOT_FOUND、二度目からは ERROR_MUI_FILE_NOT_LOADED で 0 (入れ物は変えない)。無いと測った番号は ERROR_MR_MID_NOT_FOUND で 0 (入れ物は変えない)。ALLOCATE_BUFFER なら文と 0 を入れた LocalAlloc のブロック (大きさ `size` 要素より小さくしない) の指し先を `buffer` へ書いて長さ (取れなければ ERROR_NOT_ENOUGH_MEMORY で 0)。他は [`Placed`] の通りに置いて、全てなら長さ (最後のエラーは変えない)、他は ERROR_INSUFFICIENT_BUFFER で 0
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ブロックを取った後か入れ物の途中で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Width, u32, u32, u32, Va, u32) -> Result<Reply, End>)]
 fn message(ctx: &mut Ctx<'_, '_, Kernel32>, width: Width, flags: u32, id: u32, language: u32, buffer: Va, size: u32) -> Result<Reply, End> {
     let api = match width {

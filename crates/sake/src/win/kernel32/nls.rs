@@ -51,11 +51,6 @@ const LOCALE_NOUSEROVERRIDE: u32 = 0x8000_0000;
 const NUMBERS: [(u32, u32); 4] = [(0x0001, 16), (0x000B, 10), (0x1004, 10), (0x1011, 10)];
 
 /// 実行の設定の既定の地域。
-///
-/// # 契約
-/// - 後: 932 の設定なら日本語 (日本)、他は英語 (米国)
-///
-/// 篩型で絞らない: 整数を受け取らず、返す語はどの値でも (欄を返すだけ)
 #[flux_rs::spec(fn(&Ctx<Kernel32>) -> u32)]
 pub(super) const fn default_locale(ctx: &Ctx<'_, '_, Kernel32>) -> u32 {
     locale_of(ctx.core().code_page)

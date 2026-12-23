@@ -183,10 +183,6 @@ impl Dcs {
     }
 
     /// DC を返す。
-    ///
-    /// # 契約
-    /// - 後: `dc` は渡した DC でなく、渡していたなら最後に返した DC である
-    /// - 変える: self.given, self.released
     fn release(&mut self, dc: Hgdi) {
         if let Some(window) = self.given.remove(&dc) {
             self.released = Some((dc, window.hwnd));
@@ -194,9 +190,6 @@ impl Dcs {
     }
 
     /// `dc` がウィンドウ `hwnd` の、最後に返した DC か。
-    ///
-    /// # 契約
-    /// - 後: 最後に返したのがウィンドウ `hwnd` の `dc` なら真
     fn released(&self, dc: Hgdi, hwnd: Hwnd) -> bool {
         self.released == Some((dc, hwnd))
     }
@@ -246,12 +239,6 @@ pub(in crate::win) fn draw_over<F: FnOnce(&mut Vec<u8>) -> Result<(), End>>(user
 }
 
 /// 面 `shown` のウィンドウの画面。大きさが無ければ `None`。
-///
-/// # 契約
-/// - 拒む: 面の大きさが無ければ `None`
-/// - 後: クライアントの位置と大きさ、時刻 `now`、大きさに合わせた画素のウィンドウの画面
-///
-/// 篩型で絞らない: 画素はどの長さでも (クライアントの大きさに合わせる)
 #[flux_rs::spec(fn(&Window, Hwnd, Shown, kome::Instant) -> Option<Frame>)]
 fn frame(window: &Window, hwnd: Hwnd, shown: Shown, now: kome::Instant) -> Option<Frame> {
     let layout = window.layout()?;
@@ -453,13 +440,6 @@ pub struct Painting {
 }
 
 /// 呼んだスレッドのウィンドウ。
-///
-/// # 契約
-/// - 拒む: 無いウィンドウか、別のスレッドのウィンドウなら `End`
-/// - 後: 呼んだスレッドのウィンドウである
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&Ctx<User>, &str, u32) -> Result<(), End>)]
 pub(super) fn own(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<(), End> {
     let at = ctx.at();
@@ -472,7 +452,7 @@ pub(super) fn own(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Resu
 
 /// # 契約
 /// - 拒む: 呼んだスレッドのウィンドウでなければ `End`。DC を作れなければ `Limit(Objects)`
-/// - 後: 更新の領域を空にしてその領域 (WS_CLIPCHILDREN なら見える子の下を除く) だけへ描く DC を作り、見せてから枠を描いていない子なら WM_NCPAINT を、消去を求められていれば WM_ERASEBKGND を送ってから PAINTSTRUCT を書く列を始める @test(sake::guests childshow::the_default_host_matches_windows)
+/// - 後: 更新の領域を空にしてその領域 (WS_CLIPCHILDREN なら見える子の下を除く) だけへ描く DC を作り、見せてから枠を描いていない子なら WM_NCPAINT を、消去を求められていれば WM_ERASEBKGND を送ってから PAINTSTRUCT を書く列を始める @test(sake::guests childshow::the_default_host_matches_windows)。描く所が残らなければ消去は済んだことにして送らない @test(sake::guests clipchild::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 更新の領域を取り出した後で DC を作れずに止まる
 /// - 順序: WM_ERASEBKGND を送り終えてから PAINTSTRUCT を書く
@@ -490,11 +470,20 @@ pub(super) fn begin_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, out): (u32, u32)) 
     let update = window.update.take();
     let erase = window.erase;
     let unframed = window.border.painted();
-    let update = super::needs::uncovered(ctx.dll(), handle, ctx.dll().on_screen(handle, &update));
+    let update = super::needs::uncovered(ctx.dll(), handle, update);
+    let covered = erase && update.is_empty();
+    // 子の下に隠れて描く所の残らないウィンドウは、消去を済んだことにする (Windows 実機 guest/clipchild.golden の inside.erase)。
+    if covered {
+        let window = ctx.dll_mut().windows.get_mut(&handle).ok_or(state("ウィンドウが無い"))?;
+        window.erase = false;
+        window.unerased = false;
+    }
+    let update = ctx.dll().on_screen(handle, &update);
     let rect = update.bounds().map_or(Rect::default(), |area| {
         let side = |value: i64| i32::try_from(value).unwrap_or(0);
         Rect { left: side(area.left), top: side(area.top), right: side(area.right), bottom: side(area.bottom) }
     });
+    let frame = if unframed { Some(super::exposure::frame_region(ctx, handle, &update)?) } else { None };
     let dc = if let Some(kept) = kept_dc(ctx, "BeginPaint", handle, Some(update.clone()))? { kept } else {
         let dc = super::needs::window_dc(ctx, handle, Some(update))?;
         ctx.dll_mut().dcs.give(dc, WindowDc { hwnd: handle, kind: DcKind::Paint });
@@ -502,22 +491,16 @@ pub(super) fn begin_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, out): (u32, u32)) 
     };
     let painting = Painting { hwnd: handle, dc, out, rect, eip: at.eip };
     let mut steps = Vec::new();
-    if unframed {
-        steps.push(super::child::frame_step(handle));
+    if let Some(region) = frame {
+        steps.push(super::child::frame_step(handle, region));
     }
-    if erase {
+    if erase && !covered {
         steps.push(Step::Send(Send { hwnd: handle, message: WM_ERASEBKGND, wparam: Param::Value(dc.0), lparam: Param::Value(0), check: Check::Erase(handle) }));
     }
     seq::run(ctx, at.thread, steps, Done::BeginPaint(painting))
 }
 
 /// BeginPaint の終わり: PAINTSTRUCT を書いて DC を返す。
-///
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: PAINTSTRUCT の先頭 (DC、消していない印、更新の矩形) を書いて DC を返す。書けなければ access violation
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 pub(super) fn begin_paint_done(ctx: &mut Ctx<'_, '_, User>, painting: Painting) -> Result<Reply, End> {
     let unerased = ctx.dll().window(painting.hwnd.0).is_some_and(|window| window.unerased);
     let mut bytes = Vec::with_capacity(PAINTSTRUCT_HEAD);
@@ -608,7 +591,7 @@ pub(super) fn end_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, paint): (u32, u32)) 
 }
 
 /// # 契約
-/// - 拒む: 呼んだスレッドのでないウィンドウか、[`change`] の拒むものなら `End`
+/// - 拒む: 呼んだスレッドのでないウィンドウなら `End`
 /// - 後: ウィンドウが NULL なら何もせずに TRUE (Windows 実機 guest/invalall.golden: 呼んだプロセスのウィンドウには何も届かず、更新の領域も変わらない)。動画を映すウィンドウは何も変えず TRUE @test(sake::guests mcivideo::the_default_host_matches_windows)。見えない子は何もせず TRUE @test(sake::guests ownedtool::the_default_host_matches_windows)。他は矩形 (0 ならクライアントの全体) をクライアントに切り詰めて更新の領域に足し、`erase` で空でなければ消去を求める。矩形を読めなければ access violation @test(sake::guests invalall::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 矩形を読むために借りた後で止まる。ゲストの状態は変えない
@@ -631,7 +614,7 @@ pub(super) fn invalidate_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect, erase): 
     }
     own(ctx, API, hwnd)?;
     let area = if rect == 0 { super::seq::window_bounds(ctx, Hwnd(hwnd))? } else { upright(Rect::from_bytes(bytes)) };
-    change(ctx, API, Hwnd(hwnd), &[area], Change::Add { erase: erase != 0 })?;
+    change(ctx, Hwnd(hwnd), &[area], Change::Add { erase: erase != 0 })?;
     Ok(Reply::Return(TRUE))
 }
 

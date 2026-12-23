@@ -58,6 +58,8 @@ pub enum Xor {
     Mono(Vec<u8>),
     /// 色 (0x00RRGGBB、上の行から)。
     Color(Vec<u32>),
+    /// アルファを持つ色 (見える画素は 0xFFRRGGBB、他は 0。上の行から)。
+    Solid(Vec<u32>),
 }
 
 /// 導いた `Clone` (組の欄の `clone`) は Flux が止まるので、写せる欄は写して作る。
@@ -90,12 +92,8 @@ pub struct Cursors {
     /// LoadIconA と LoadImageA が資源のアイコンの組に振った共有のハンドル: (モジュール, 名前, 大きさ) から。カーソルと同じハンドルの並び。
     /// 像を選ぶのは像を使うとき (組の中の選び方は、像を読む関数とともに測る)。ハンドルは [`Cursors::insert_icon`] だけが振る。
     icons: BTreeMap<(u32, crate::pe::Key, IconSize), Hcursor>,
-    /// WM_SETICON の大きいアイコンからウィンドウごとに作った小さいアイコン (WM_GETICON の ICON_SMALL2)。ハンドルは同じ並び。
-    derived: BTreeMap<super::Hwnd, Hcursor>,
     /// ExtractIconA が作った、共有でない資源のアイコン: ハンドルから像の組の (モジュール, 名前)。カーソルと同じハンドルの並び。
     extracted: BTreeMap<Hcursor, (u32, crate::pe::Key)>,
-    /// [`Cursors::extracted`] のうち、題名の欄のあるウィンドウのクラスのアイコンに使ったもの。
-    captioned: BTreeSet<Hcursor>,
     next: u32,
     /// スレッドごとのカーソルの表示の数 (ShowCursor)。表に無いスレッドは [`FIRST_SHOWN`]。
     shown: BTreeMap<ThreadId, i32>,
@@ -143,12 +141,12 @@ impl Cursors {
     /// `handle` が、像を読まずに振ったアイコンのハンドルか。
     ///
     /// # 契約
-    /// - 後: 資源のアイコンの共有のハンドルか、ウィンドウのために作った小さいアイコンか、ExtractIconA のアイコンなら真 @test(undrawn_pictures_are_refused)
+    /// - 後: 資源のアイコンの共有のハンドルか、ExtractIconA のアイコンなら真 @test(undrawn_pictures_are_refused)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, Hcursor) -> bool)]
     pub(super) fn undrawn(&self, handle: Hcursor) -> bool {
-        self.is_shared_icon(handle) || self.is_extracted(handle) || self.derived.values().any(|icon| *icon == handle)
+        self.is_shared_icon(handle) || self.is_extracted(handle)
     }
 
     /// スレッド `thread` の今のカーソルを `next` に替え、前のカーソルを返す。
@@ -172,13 +170,18 @@ impl Cursors {
         previous
     }
 
-    /// スレッド `thread` のカーソルを矢印にする (ダイアログのクラスのカーソル)。
+    /// 作ったカーソル `handle` を消す。
     ///
     /// # 契約
-    /// - 後: 今のカーソルは矢印 @test(sake::guests dxclick::the_default_host_matches_windows)
-    /// - 変える: self
-    pub(super) fn show_arrow(&mut self, thread: ThreadId) {
-        self.select(thread, Some(ARROW));
+    /// - 後: どのスレッドも選んでいなければ消して真。選んでいれば、選ばれなくなったときに消える印を付けて偽 @test(the_cursor_scenario_translated_matches_windows) @test(sake::guests d3d8cursor::the_default_host_matches_windows)
+    /// - 変える: self.cursors, self.doomed
+    pub(in crate::win) fn destroy(&mut self, handle: Hcursor) -> bool {
+        if self.is_current(handle) {
+            self.doomed.insert(handle);
+            return false;
+        }
+        self.cursors.remove(&handle);
+        true
     }
 
     /// カーソルを新しいハンドルで置く。
@@ -232,35 +235,15 @@ impl Cursors {
         Some(handle)
     }
 
-    /// ウィンドウ `hwnd` の、WM_SETICON の大きいアイコンから作った小さいアイコン。まだ無ければ作る。
+    /// WM_SETICON が大きいアイコンから作る小さいアイコンに、カーソルと同じ並びの新しいハンドルを振る。
     ///
     /// # 契約
     /// - 拒む: ハンドルが尽きれば `None`
-    /// - 後: ウィンドウごとに、[`Cursors::forget_derived_icon`] まで同じハンドル @test(sake::guests qlieform::the_default_host_matches_windows)
-    /// - 変える: self.derived, self.next
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&mut Self, super::Hwnd) -> Option<Hcursor>)]
-    pub(super) fn derived_icon(&mut self, hwnd: super::Hwnd) -> Option<Hcursor> {
-        if let Some(icon) = self.derived.get(&hwnd) {
-            return Some(*icon);
-        }
-        let handle = self.take()?;
-        self.derived.insert(hwnd, handle);
-        Some(handle)
-    }
-
-    /// ウィンドウ `hwnd` の、大きいアイコンから作った小さいアイコンを消す (大きいアイコンを替えたか、ウィンドウを壊した)。
-    ///
-    /// # 契約
-    /// - 後: 次の [`Cursors::derived_icon`] は新しいハンドル
-    /// - 変える: self.derived
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&mut Self, super::Hwnd))]
-    pub(super) fn forget_derived_icon(&mut self, hwnd: super::Hwnd) {
-        self.derived.remove(&hwnd);
+    /// - 後: 次の奇数のハンドル (共有のアイコンではない) @test(sake::guests bigicon::the_default_host_matches_windows)
+    /// - 変える: self.next
+    /// - 失敗: 何も変えない @test(sake::guests bigicon::the_default_host_matches_windows)
+    pub fn make_icon(&mut self) -> Option<Hcursor> {
+        self.take()
     }
 
     /// 資源のアイコンの組から、共有でない新しいアイコンを作る。
@@ -306,7 +289,7 @@ impl Cursors {
     /// # 契約
     /// - 拒む: なし
     /// - 後: 表にあればその値、無ければ [`ARROW`] @test(the_cursor_scenario_translated_matches_windows)
-    pub(super) fn of(&self, thread: ThreadId) -> Option<Hcursor> {
+    pub(in crate::win) fn of(&self, thread: ThreadId) -> Option<Hcursor> {
         self.current.get(&thread).copied().unwrap_or(Some(ARROW))
     }
 
@@ -331,13 +314,7 @@ const fn plane_len(width: u32, height: u32) -> u32 {
     (width.saturating_add(15) / 16).saturating_mul(2).saturating_mul(height)
 }
 
-/// # 契約
-/// - 拒む: 正でない大きさ、ハンドルが尽きたなら `End`
-/// - 後: AND と XOR の面を読んでカーソルを作り、ハンドルを返す (最後のエラーは変えない)。読めなければ access violation
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 面を読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// AND と XOR の面を読んでカーソルを作り、ハンドルを返す (最後のエラーは変えない)。読めなければ access violation。
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn create_cursor(ctx: &mut Ctx<'_, '_, User>, (_instance, x, y, width, height, and, xor): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
@@ -356,13 +333,7 @@ fn create_cursor(ctx: &mut Ctx<'_, '_, User>, (_instance, x, y, width, height, a
     Ok(Reply::Return(handle.0))
 }
 
-/// # 契約
-/// - 拒む: 始めの今のカーソル ([`ARROW`])、kome の失敗なら `End`
-/// - 後: LoadCursorA の共有のカーソル (システムのものと資源のもの) は今のカーソルでも消さずに TRUE (guest/icons.golden・guest/rescursor.golden)。どのスレッドも選んでいない作ったカーソルなら消して TRUE。今のカーソルなら消さずに、選ばれなくなったときに消える印をつけて FALSE (最後のエラーは変えない)。無いカーソルか NULL は ERROR_INVALID_CURSOR_HANDLE で FALSE
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+/// LoadCursorA の共有のカーソル (システムのものと資源のもの) は今のカーソルでも消さずに TRUE (guest/icons.golden・guest/rescursor.golden)。どのスレッドも選んでいない作ったカーソルなら消して TRUE。今のカーソルなら消さずに、選ばれなくなったときに消える印をつけて FALSE (最後のエラーは変えない)。無いカーソルか NULL は ERROR_INVALID_CURSOR_HANDLE で FALSE。
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn destroy_cursor(ctx: &mut Ctx<'_, '_, User>, (cursor,): (u32,)) -> Result<Reply, End> {
     let handle = Hcursor(cursor);
@@ -376,12 +347,7 @@ fn destroy_cursor(ctx: &mut Ctx<'_, '_, User>, (cursor,): (u32,)) -> Result<Repl
     if !cursors.cursors.contains_key(&handle) {
         return ctx.fail(WinError::INVALID_CURSOR_HANDLE, FALSE);
     }
-    if cursors.is_current(handle) {
-        cursors.doomed.insert(handle);
-        return Ok(Reply::Return(FALSE));
-    }
-    cursors.cursors.remove(&handle);
-    Ok(Reply::Return(TRUE))
+    Ok(Reply::Return(if cursors.destroy(handle) { TRUE } else { FALSE }))
 }
 
 /// # 契約
@@ -399,23 +365,13 @@ fn show_cursor(ctx: &mut Ctx<'_, '_, User>, (show,): (u32,)) -> Result<Reply, En
     Ok(Reply::Return(count.cast_unsigned()))
 }
 
-/// # 契約
-/// - 拒む: なし
-/// - 後: 呼んだスレッドの今のカーソル (無ければ NULL)
-/// - 変える: なし
-/// - 失敗: 何も変えない
+/// 呼んだスレッドの今のカーソル (無ければ NULL)。
 fn get_cursor(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
     let at = ctx.at();
     Ok(Reply::Return(ctx.dll().cursors.of(at.thread).map_or(0, |cursor| cursor.0)))
 }
 
-/// # 契約
-/// - 拒む: [`select`] の拒むカーソルなら `End`
-/// - 後: 呼んだスレッドの今のカーソルを替え (NULL なら無くし)、[`select`] の答えを返す
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+/// 呼んだスレッドの今のカーソルを替え (NULL なら無くし)、[`select`] の答えを返す。
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn set_cursor(ctx: &mut Ctx<'_, '_, User>, (cursor,): (u32,)) -> Result<Reply, End> {
     select(ctx, "SetCursor", cursor).map(Reply::Return)
@@ -445,13 +401,7 @@ pub(super) fn select(ctx: &mut Ctx<'_, '_, User>, api: &'static str, cursor: u32
     Ok(previous.map_or(0, |cursor| cursor.0))
 }
 
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 点が長方形の中 (左と上の辺を含み、右と下の辺を含まない) なら TRUE、外か空の長方形か NULL なら FALSE。読めなければ access violation
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 長方形を読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 点が長方形の中 (左と上の辺を含み、右と下の辺を含まない) なら TRUE、外か空の長方形か NULL なら FALSE。読めなければ access violation。
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn pt_in_rect(ctx: &mut Ctx<'_, '_, User>, (rect, x, y): (u32, u32, u32)) -> Result<Reply, End> {
     if rect == 0 {

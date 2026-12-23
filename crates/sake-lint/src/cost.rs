@@ -86,12 +86,12 @@ fn tree_table(repo: &mut Repo) {
 
 /// 自己試験: 命令ごとに実行量を確かめて抜ける。
 fn budget_per_step(repo: &mut Repo) {
-    repo.edit(STEPS, |text| text.replacen("            for k in step.range() {", "            self.op(Instruction::LocalGet(0));\n            self.exit_if(before, index, Code::Budget);\n            for k in step.range() {", 1));
+    repo.edit(STEPS, |text| text.replacen("            for k in range {", "            self.op(Instruction::LocalGet(0));\n            self.exit_if(before, index, Code::Budget);\n            for k in range {", 1));
 }
 
 /// 自己試験: ブロックごとに module の頭を組み立てる。
 fn head_per_block(repo: &mut Repo) {
-    repo.edit(WRAP, |text| text.replacen("    let code = body.bytes();\n", "    let code = body.bytes();\n    let _types = TypeSection::new();\n", 1));
+    repo.edit(WRAP, |text| text.replacen("    let code_len = u64::try_from(code.len()).unwrap_or(u64::MAX);\n", "    let _types = TypeSection::new();\n    let code_len = u64::try_from(code.len()).unwrap_or(u64::MAX);\n", 1));
 }
 
 

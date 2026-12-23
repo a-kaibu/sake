@@ -63,13 +63,6 @@ impl<'a> Path<'a> {
 
 impl<S: Store> Files<S> {
     /// 名前をたどる。
-    ///
-    /// # 契約
-    /// - 拒む: 始める所がディレクトリでないか、たどれなければ `Refusal`、確かめていない使い方なら `Failure::Unmeasured`
-    /// - 後: 最後の区切りと、その指すもの
-    /// - 変える: self.tree
-    /// - 失敗: 変えうる self.tree — Linux で、たどったリンクの読んだ時刻だけ
-    /// - 順序: 名前の全体の長さを、始める所より先に確かめる
     pub(crate) fn find(&mut self, path: Path<'_>, end: End) -> Answer<Found> {
         whole(&self.rules, path.name)?;
         let start = match path.from {
@@ -83,23 +76,11 @@ impl<S: Store> Files<S> {
     }
 
     /// 名前の指す、在るもの。
-    ///
-    /// # 契約
-    /// - 拒む: 無ければ `Refusal::NoEntry`、たどれなければ `Failure`
-    /// - 後: 在るものの番号
-    /// - 変える: self.tree
-    /// - 失敗: 変えうる self.tree — Linux で、たどったリンクの読んだ時刻だけ
     pub(crate) fn existing(&mut self, path: Path<'_>, follow: bool) -> Answer<NodeId> {
         self.find(path, if follow { End::Follow } else { End::Keep })?.node.ok_or(Failure::Refused(Refusal::NoEntry))
     }
 
     /// 新しいものを置ける、何も無い所。
-    ///
-    /// # 契約
-    /// - 拒む: 在れば `Refusal::Exists`、根そのものなら確かめていない使い方として止める
-    /// - 後: 何も無い所
-    /// - 変える: self.tree
-    /// - 失敗: 変えうる self.tree — Linux で、たどったリンクの読んだ時刻だけ
     fn vacant(&mut self, path: Path<'_>) -> Answer<Found> {
         let found = self.find(path, match self.rules.manner {
             Manner::Xnu => End::Keep,
@@ -203,14 +184,6 @@ impl<S: Store> Files<S> {
     }
 
     /// 木の中のものの権限を変える。
-    ///
-    /// # 契約
-    /// - 拒む: 持ち主でないか、属さないグループのものに set-group-ID を頼めば (Linux はその印だけを外す) `Refusal`
-    /// - 後: 権限は `mode` の下の 12 ビット
-    /// - 変える: self.tree
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 権限はどの値でも (下の 12 ビットだけを使う)
     #[flux_rs::spec(fn(&mut Self, NodeId, u16) -> Result<(), Failure>)]
     fn change_mode(&mut self, id: NodeId, mode: u16) -> Answer<()> {
         self.tree.plain(id)?;
@@ -250,12 +223,6 @@ impl<S: Store> Files<S> {
     }
 
     /// 名前の最後に `/` の無い、何も無い所。
-    ///
-    /// # 契約
-    /// - 拒む: 在れば `Refusal::Exists`、`/` で終われば `Refusal::NoEntry`
-    /// - 後: 何も無い所
-    /// - 変える: self.tree
-    /// - 失敗: 変えうる self.tree — Linux で、たどったリンクの読んだ時刻だけ
     fn vacant_name(&mut self, path: Path<'_>) -> Answer<Found> {
         let found = self.vacant(path)?;
         if found.slash { Err(Refusal::NoEntry.into()) } else { Ok(found) }
@@ -434,10 +401,6 @@ impl<S: Store> Files<S> {
     }
 
     /// ディレクトリで置き換えるディレクトリが、空か。
-    ///
-    /// # 契約
-    /// - 拒む: 動かすものがディレクトリで、行き先のディレクトリが空でなければ `Refusal::NotEmpty`
-    /// - 後: 置き換えてよい
     fn replaceable(&self, directory: bool, over: Option<NodeId>) -> Answer<()> {
         match over {
             Some(over) if directory && !self.tree.directory(over)?.is_empty() => Err(Refusal::NotEmpty.into()),
@@ -446,13 +409,6 @@ impl<S: Store> Files<S> {
     }
 
     /// macOS の確かめ方での、名前の付け替え。
-    ///
-    /// # 契約
-    /// - 拒む: 元が無いか、種類が合わないか、自分の下へ動かすか、置き換えるディレクトリが空でないか、権限が無ければ `Refusal`
-    /// - 後: 外す名前と付ける名前。二つが同じものなら `None`
-    /// - 変える: self.tree
-    /// - 失敗: 変えうる self.tree — Linux で、たどったリンクの読んだ時刻だけ
-    /// - 順序: 種類、すぐ上の二つのディレクトリ、権限、残りの上のディレクトリ、空かの順に確かめる
     fn moved_by_xnu(&mut self, from: Path<'_>, to: Path<'_>) -> Answer<Option<Move>> {
         let source = self.find(from, End::Keep)?;
         let id = source.node.ok_or(Failure::Refused(Refusal::NoEntry))?;

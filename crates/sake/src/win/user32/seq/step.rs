@@ -57,6 +57,8 @@ pub enum Step {
     },
     /// 状態を変える。
     Effect(Effect),
+    /// コントロールの、親に色を問わない部分を描く ([`crate::win::user32::control::paint::quiet`])。
+    Quiet(Hwnd),
     /// そのスレッドの最後のエラーを ERROR_SUCCESS にする (Windows 実機で列の途中で 0 になるところ)。
     Succeed,
     /// そのスレッドの最後のエラーをこの値にする (Windows 実機で列の途中で失敗の値になるところ)。
@@ -91,6 +93,17 @@ pub enum Done {
         /// 破棄の結果。
         done: u32,
     },
+    /// 壊すウィンドウの、`index` 番目からの子孫の破棄を続ける (フォーカスを親へ移した後)。
+    Descendants {
+        /// 壊すウィンドウ。
+        hwnd: Hwnd,
+        /// 次に WM_DESTROY を送る子孫。
+        index: u32,
+        /// 破棄の結果。
+        done: u32,
+    },
+    /// 祖先を活性にした後、フォーカスを `Hwnd` へ移し、前のフォーカスを SetFocus の結果にする。
+    Refocus(Hwnd),
     /// BeginPaint を終える (PAINTSTRUCT を書いて DC を返す)。
     BeginPaint(crate::win::user32::paint::Painting),
     /// メニューの行を並べ、WM_NCCALCSIZE の長方形を書く。

@@ -18,6 +18,7 @@ use crate::win::error::WinError;
 use super::Kernel32;
 use super::folders::Chars;
 use super::lookup::read_units;
+use super::names::NamePage;
 
 /// 8.3 の名前を調べる関数。
 pub static APIS: [Api; 2] = [
@@ -115,7 +116,7 @@ fn check_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, 
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
     let code_page = ctx.core().code_page;
-    let name = match read_units(ctx, api, chars, code_page, name)? {
+    let name = match read_units(ctx, api, chars, NamePage::ansi(code_page), name)? {
         Ok(name) => name.unwrap_or_default(),
         Err(reply) => return Ok(reply),
     };

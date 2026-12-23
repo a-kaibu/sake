@@ -87,13 +87,6 @@ pub(super) const fn fitting(cpu: &Cpu) -> Shape {
 }
 
 /// `eip` から baseline の段で翻訳する (計測器の枠 [`Phase::Translate`] の中で)。
-///
-/// # 契約
-/// - 拒む: 翻訳できないか、空のセグメント `empty` に触れうる命令があれば `None` (参照実行器が #GP を起こす)
-/// - 後: translate と同じく `eip` から段の選び方 `profile` で切り出して訳したブロック。その間は計測器の翻訳の枠に入る
-/// - 変える: bus, meter
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
 #[flux_rs::spec(fn<B, R>(&mut B, u32, Option<Gate>, Empty, TargetProfile, &Head, &mut R) -> Option<Block>)]
 pub(super) fn baseline<B: Backing, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: Option<Gate>, empty: Empty, profile: TargetProfile, head: &Head, meter: &mut R) -> Option<Block> {
     let open = meter.enter(Frame::Phase(Phase::Translate));
@@ -133,13 +126,6 @@ pub(super) fn lift<B: Backing, R: Meter + ?Sized>(bus: &mut B, starts: &[u32], g
 }
 
 /// 参照実行器で一つ実行する。止まったなら、その結果。
-///
-/// # 契約
-/// - 拒む: 参照実行器が止まらなければ `None`
-/// - 後: 参照実行器で一命令実行し、完了した命令を `steps` と参照実行器の数と計測器に足し (記録を取るなら番地も記録する)、落ちた理由 `why` を一つ数える。止まったならその結果
-/// - 変える: bus, coverage, cpu.fpu, cpu.regs, meter, stats.fallbacks, stats.interpreted, steps, cpu.sse
-///
-/// 篩型で絞らない: 整数はどの値でも (実行の制御を動かすだけ)
 #[flux_rs::spec(fn<B, R>(&mut Cpu, &mut B, Fallback, &mut u64, &mut Stats, &mut Option<Coverage>, &mut R) -> Option<Ran>)]
 pub(super) fn interpret<B: Bus, R: Meter + ?Sized>(cpu: &mut Cpu, bus: &mut B, why: Fallback, steps: &mut u64, stats: &mut Stats, coverage: &mut Option<Coverage>, meter: &mut R) -> Option<Ran> {
     stats.fallbacks.add(why);
@@ -151,13 +137,6 @@ pub(super) fn interpret<B: Bus, R: Meter + ?Sized>(cpu: &mut Cpu, bus: &mut B, w
 }
 
 /// 参照実行器で、解読した命令 `decoded` を一つ実行する (枠に入らない。解読し直さない)。止まったなら、その結果。
-///
-/// # 契約
-/// - 拒む: 参照実行器が止まらなければ `None`
-/// - 後: 参照実行器で一命令 (今の EIP で解読した `decoded`) 実行し、完了した命令を `steps` と参照実行器の数と計測器の今の枠に足す (記録を取るなら、完了した命令の番地を記録する)。止まったならその結果
-/// - 変える: bus, coverage, cpu.fpu, cpu.regs, cpu.sse, meter, stats.interpreted, steps
-///
-/// 篩型で絞らない: 整数はどの値でも (実行の制御を動かすだけ)
 #[flux_rs::spec(fn<B, R>(&mut Cpu, &mut B, Decoded, &mut u64, &mut Stats, &mut Option<Coverage>, &mut R) -> Option<Ran>)]
 pub(super) fn interpret_one<B: Bus, R: Meter + ?Sized>(cpu: &mut Cpu, bus: &mut B, decoded: Decoded, steps: &mut u64, stats: &mut Stats, coverage: &mut Option<Coverage>, meter: &mut R) -> Option<Ran> {
     let eip = cpu.eip;

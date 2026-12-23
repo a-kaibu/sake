@@ -54,6 +54,8 @@ const LAST_UNIT: u32 = 6;
 const BOLD: u32 = 1;
 /// 斜体の書式 (FontStyleItalic)。
 const ITALIC: u32 = 2;
+/// 下線と打ち消し線の書式 (FontStyleUnderline と FontStyleStrikeout)。
+const LINED: u32 = 4 | 8;
 /// fsSelection の ITALIC。
 const ITALIC_FACE: u16 = 1;
 /// fsSelection の BOLD。
@@ -105,25 +107,50 @@ impl Font {
     }
 
     /// 族のポインタ。
-    ///
-    /// # 契約
-    /// - 後: 作ったときの族
-    ///
-    /// 篩型で絞らない: ポインタは渡した値でどの値でも
     #[flux_rs::spec(fn(&Self) -> u32)]
     pub(super) const fn owner(&self) -> u32 {
         self.family
     }
 
+    /// 面 `face` の字を、書式のために変えて描くか。
+    ///
+    /// # 契約
+    /// - 後: 下線か打ち消し線を引くか、太らせるか、斜体でない面を傾けるなら真 @kani(gdiplus_font_decorations)
+    pub(super) fn is_decorated(&self, face: &Face) -> bool {
+        is_restyled(self.style, face.outline.selection, face.weight)
+    }
+
     /// 面 `face` の字を太らせるか。
     ///
     /// # 契約
-    /// - 後: 書式が太字で、面が普通の太さなら真。斜体の面は、書式も斜体のときだけ @test(sake::guests gdipmeas::the_default_host_matches_windows)
+    /// - 後: 書式が太字で、面が普通の太さなら真。斜体の面は、書式も斜体のときだけ @kani(gdiplus_font_decorations) @test(sake::guests gdipmeas::the_default_host_matches_windows)
     pub(super) fn emboldens(&self, face: &Face) -> bool {
-        let selection = face.outline.selection;
-        let slanted = selection & ITALIC_FACE == 0 || self.style & ITALIC != 0;
-        self.style & BOLD != 0 && selection & BOLD_FACE == 0 && slanted && PLAIN_WEIGHTS.contains(&face.weight)
+        is_emboldened(self.style, face.outline.selection, face.weight)
     }
+}
+
+/// 書式 `style` が、fsSelection が `selection` で太さが `weight` の面を太らせるか。
+///
+/// # 契約
+/// - 後: 太字の書式で、面が普通の太さの太字でない面なら真。斜体の面は、書式も斜体のときだけ @kani(gdiplus_font_decorations)
+///
+/// 篩型で絞らない: 書式と面の旗はどの値でも
+#[flux_rs::spec(fn(u32, u16, u16) -> bool)]
+fn is_emboldened(style: u32, selection: u16, weight: u16) -> bool {
+    let slanted = selection & ITALIC_FACE == 0 || style & ITALIC != 0;
+    style & BOLD != 0 && selection & BOLD_FACE == 0 && slanted && PLAIN_WEIGHTS.contains(&weight)
+}
+
+/// 書式 `style` が、fsSelection が `selection` で太さが `weight` の面の字を変えるか。
+///
+/// # 契約
+/// - 後: 線を引くか、太らせるか、斜体でない面を傾けるなら真 @kani(gdiplus_font_decorations)
+///
+/// 篩型で絞らない: 書式と面の旗はどの値でも
+#[flux_rs::spec(fn(u32, u16, u16) -> bool)]
+fn is_restyled(style: u32, selection: u16, weight: u16) -> bool {
+    let slants = style & ITALIC != 0 && selection & ITALIC_FACE == 0;
+    style & LINED != 0 || slants || is_emboldened(style, selection, weight)
 }
 
 /// `out` へ書く関数の、フォント `handle` とその族の寸法。

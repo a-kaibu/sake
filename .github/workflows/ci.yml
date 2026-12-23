@@ -50,6 +50,9 @@ jobs:
       windows: ${{ steps.jobs.outputs.windows }}
       sake-windows: ${{ steps.jobs.outputs.sake-windows }}
       trials: ${{ steps.jobs.outputs.trials }}
+      chosen-trials: ${{ steps.jobs.outputs.chosen-trials }}
+      chosen-stages: ${{ steps.jobs.outputs.chosen-stages }}
+      kikizake: ${{ steps.jobs.outputs.kikizake }}
       cross: ${{ steps.jobs.outputs.cross }}
       stages: ${{ steps.jobs.outputs.stages }}
       oracle: ${{ steps.jobs.outputs.oracle }}
@@ -57,6 +60,8 @@ jobs:
       oracle-types: ${{ steps.jobs.outputs.oracle-types }}
       bench: ${{ steps.jobs.outputs.bench }}
       kani: ${{ steps.jobs.outputs.kani }}
+      kani-shares: ${{ steps.jobs.outputs.kani-shares }}
+      test-shares: ${{ steps.jobs.outputs.test-shares }}
       flux: ${{ steps.jobs.outputs.flux }}
       wasm: ${{ steps.jobs.outputs.wasm }}
       shipped: ${{ steps.jobs.outputs.shipped }}
@@ -202,12 +207,15 @@ jobs:
           key: target-clippy-${{ github.run_id }}
 
   test:
-    # リンター以外の全ての試験。一つのジョブで一度だけビルドする: 四つに分けていたときは、どの分割も同じ crate を作り直して
-    # 時間の半分をビルドに使い、枠を四つ塞いでいた。
-    name: test
+    # リンター以外の試験。どの組も同じ crate を作るので、多くの PR は一つのジョブで一度だけビルドする。選んだ試験が多いときだけ、いくつかの
+    # runner に分ける (scripts/ci/affected.py の TESTS_PER_JOB)。組の付いた名前 (`test (0/1)`) は GitHub が付ける。
     needs: scope
     if: github.event.action != 'closed' && needs.scope.outputs.checked == 'true' && needs.scope.outputs.test == 'true'
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        share: ${{ fromJSON(needs.scope.outputs.test-shares) }}
     timeout-minutes: 30
     permissions:
       contents: read
@@ -248,12 +256,15 @@ jobs:
       - name: Node と wasm32
         run: node --version && rustup target add wasm32-unknown-unknown
       - name: ビルドと試験
+        env:
+          TEST_SHARE: ${{ matrix.share }}
         run: scripts/ci/test.sh product
+      # どの組も同じものを作るので、初めの組だけが残す。
       - name: 残さない試験の実行ファイルを消す
-        if: "!cancelled() && github.ref == 'refs/heads/main'"
+        if: "!cancelled() && github.ref == 'refs/heads/main' && startsWith(matrix.share, '0/')"
         run: python3 -B scripts/ci/build_cache.py trim host
       - name: ビルドの途中結果を残す (main の run だけ。PR はこれを引き継ぐ)
-        if: "!cancelled() && github.ref == 'refs/heads/main'"
+        if: "!cancelled() && github.ref == 'refs/heads/main' && startsWith(matrix.share, '0/')"
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
@@ -302,19 +313,24 @@ jobs:
     # sake (release) を一度だけ作り、Windows の記録 (kikizake) との照合と体験版の両方に使う。
     # 実ゲームの体験版 (docs/trials.tsv) の継続ベンチ (仮想の時計で動かした数を docs/trial-bench と照らす) と
     # プロファイル (成果物 trials)、参照実行器と翻訳した実行 (baseline・最適化) の結果が同じこと。体験版は
-    # GitHub Packages からだけ取る (scripts/ci/trials.sh)。
+    # GitHub Packages からだけ取る (scripts/ci/trials.sh)。PR は、基準か台本を変えた体験版だけを動かし、照合は固定した版か照らし方を変えたときだけ
+    # 動かす (scripts/ci/affected.py。全ては毎朝の run)。
     name: trials
     needs: scope
-    if: github.event.action != 'closed' && needs.scope.outputs.ready == 'true' && needs.scope.outputs.trials == 'true'
+    if: github.event.action != 'closed' && needs.scope.outputs.ready == 'true' && (needs.scope.outputs.trials == 'true' || needs.scope.outputs.kikizake == 'true' || needs.scope.outputs.stages == 'true')
     runs-on: ubuntu-24.04
-    # 基準の照合に約 18 分、題名の画面に 1 本の上限 10 分と少し。
+    # 題名の画面の前までに約 15 分、題名の画面に 1 本の上限 20 分と少し。
     timeout-minutes: 45
     permissions:
       contents: read
       packages: read
+    env:
+      # crate sake の型の検査を並べ、crate の中の LTO をしない (手元の一からのビルドが 146 秒から 124 秒)。照らす数はどちらでも同じ。
+      RUSTC_WRAPPER: ${{ github.workspace }}/scripts/ci/rustc-parallel.sh
+      CARGO_PROFILE_RELEASE_LTO: "off"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: ./.github/actions/rust
       - name: LLVM の道具
         run: scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
       # 鍵が部分一致のとき、rust-cache は target/ の知らない中身を消す。target/ の下へ置く前に戻す。
@@ -324,16 +340,20 @@ jobs:
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - id: pin
+        if: needs.scope.outputs.kikizake == 'true'
         run: echo "rev=$(cat docs/kikizake.rev)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: needs.scope.outputs.kikizake == 'true'
         with:
           repository: komodaru/kikizake
           ref: ${{ steps.pin.outputs.rev }}
           path: target/kikizake-src
           persist-credentials: false
       - name: 照合と台帳の自己試験
+        if: needs.scope.outputs.kikizake == 'true'
         run: python3 -B scripts/ci/test_kikizake.py
       - name: API ごとの検証範囲
+        if: needs.scope.outputs.kikizake == 'true'
         shell: bash
         run: |
           python3 -B scripts/ci/api_evidence.py target/kikizake-src | tee -a "$GITHUB_STEP_SUMMARY"
@@ -345,6 +365,7 @@ jobs:
             echo '~~~'
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: needs.scope.outputs.kikizake == 'true'
         with:
           name: api-evidence
           path: target/kikizake/*.tsv
@@ -354,20 +375,27 @@ jobs:
         run: scripts/ci/apt.sh /usr/i686-w64-mingw32/include/windows.h clang lld mingw-w64-i686-dev
       - run: cargo build --release --locked -p sake-cli
       - name: Windows の記録と sake の照合
+        if: needs.scope.outputs.kikizake == 'true'
         run: python3 scripts/ci/kikizake.py target/kikizake-src
       - name: trials
+        if: "!cancelled() && needs.scope.outputs.chosen-trials != ''"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TRIALS_ONLY: ${{ needs.scope.outputs.chosen-trials }}
           # 実行器どうしの比較は、命令の実行を変えたときと毎朝だけ。
           TRIALS_CROSS: ${{ needs.scope.outputs.cross }}
           # PR と main の push は頭の 4 分の 1、毎朝と手で起動した run は全て。
           TRIALS_CROSS_SHARE: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && 4 || 1 }}
         run: scripts/ci/trials.sh
+      - name: 題名の画面を動かす Node の道具
+        if: "!cancelled() && needs.scope.outputs.chosen-stages != ''"
+        run: node --version && rustup target add wasm32-unknown-unknown
       - name: 題名の画面
         # 体験版ごとに Windows の記録と同じ題名の画面が出るかを、台帳 docs/trial-stages.tsv と照らす (毎朝と、台本か台帳を変えたとき)。
-        if: "!cancelled() && needs.scope.outputs.stages == 'true'"
+        if: "!cancelled() && needs.scope.outputs.chosen-stages != ''"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TRIALS_ONLY: ${{ needs.scope.outputs.chosen-stages }}
           TRIALS_STAGES: "true"
         run: scripts/ci/trials.sh
       - name: 体験版のプロファイルと数
@@ -562,11 +590,15 @@ jobs:
           key: target-kani-${{ github.run_id }}
 
   kani:
-    # 全ての証明 (docs/proofs.tsv) を crate ごとに一度のコンパイルで、並べて解く (scripts/ci/kani.py)。
-    name: kani
+    # 選んだ証明 (docs/proofs.tsv) を crate ごとに一度のコンパイルで、並べて解く (scripts/ci/kani.py)。毎朝の全ての証明は、いくつかの
+    # runner に分ける。組の付いた名前 (`kani (0/3)`) は GitHub が付ける。
     needs: scope
     if: github.event.action != 'closed' && needs.scope.outputs.ready == 'true' && needs.scope.outputs.kani == 'true'
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        share: ${{ fromJSON(needs.scope.outputs.kani-shares) }}
     timeout-minutes: 30
     permissions:
       contents: read
@@ -618,6 +650,8 @@ jobs:
           key: maps-${{ github.run_id }}
           restore-keys: maps-
       - name: kani
+        env:
+          KANI_SHARE: ${{ matrix.share }}
         run: python3 -B scripts/ci/kani.py "$CHECK_BASE"
 
   flux-main:

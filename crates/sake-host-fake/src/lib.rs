@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 
-use sake::host::{Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Output, Pending, Opened, Ready, Relocate, Relocation, Sound, SoundStream, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use sake::host::{Browser, Page, Change, Clock, WallClock, Work, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Output, Pending, Opened, Ready, Relocate, Relocation, Sound, SoundStream, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 use sake::svc::audio::Ring;
 use sake::guest::{host_len, len64};
 use sake::run::{Options, Outcome, Program, Reference, run_program};
@@ -368,11 +368,7 @@ impl FakeHost {
         self.files.keys().any(inside) || self.directories.iter().any(inside)
     }
 
-    /// # 契約
-    /// - 後: 失敗を指定していればその失敗。開いていないファイルなら Failed。読み出しは位置からの内容 (一度に `chunk` まで、終わりで短い)、書き込みは位置へ書き (一度に `chunk` まで、足りなければ 0 で伸ばす) その量、長さを変える要求は切り詰めるか 0 で伸ばして 0
-    /// - 変える: self.files
-    ///
-    /// 篩型で絞らない: 整数を受け取らず、返すバイト列はどの長さでも (記録を辿るだけ)
+    /// 失敗を指定していればその失敗。開いていないファイルなら Failed。読み出しは位置からの内容 (一度に `chunk` まで、終わりで短い)、書き込みは位置へ書き (一度に `chunk` まで、足りなければ 0 で伸ばす) その量、長さを変える要求は切り詰めるか 0 で伸ばして 0。
     #[flux_rs::spec(fn(&mut Self, &Transfer) -> (IoOutcome, Vec<u8>))]
     fn transfer(&mut self, transfer: &Transfer) -> (IoOutcome, Vec<u8>) {
         if let Some(error) = self.behavior.fail {
@@ -517,12 +513,9 @@ impl Clock for FakeHost {
     }
 
     /// # 契約
-    /// - 後: 命令の数に `steps` を足し、仮想の時刻を一つの命令の時間の `steps` 倍だけ (あふれれば進めずに) 進める @test(the_fake_host_follows_the_model)
+    /// - 後: 命令の数を足し、仮想の時刻を一つの命令の時間の命令の数倍だけ (あふれれば進めずに) 進める。画素では進めない (この時計の進み方は試験が決める) @test(the_fake_host_follows_the_model)
     /// - 変える: self.now, self.ran
-    ///
-    /// 篩型で絞らない: 歩数はどの値でも (記録するだけ)
-    #[flux_rs::spec(fn(&mut Self, u64) -> ())]
-    fn ran(&mut self, steps: u64) {
+    fn ran(&mut self, Work { steps, pixels: _ }: Work) {
         self.ran = self.ran.saturating_add(steps);
         let nanos = self.behavior.step_cost.nanos().saturating_mul(steps);
         self.now = self.now.checked_add(Duration::from_nanos(nanos)).unwrap_or(self.now);
@@ -582,6 +575,21 @@ impl FakeHost {
             }
         }
         frames
+    }
+
+    /// HTML の部品の変化 (受けた順)。
+    ///
+    /// # 契約
+    /// - 後: 受けた出力のうちの HTML の部品の変化 (受けた順) @test(the_fake_host_follows_the_model)
+    #[must_use]
+    pub fn pages(&self) -> Vec<Page> {
+        let mut pages = Vec::new();
+        for output in &self.outputs {
+            if let Output::Page(page) = output {
+                pages.push(page.clone());
+            }
+        }
+        pages
     }
 
     /// 音声の callback として、流れ `stream` の列から `out` を埋める。流れが無ければ `false`。
@@ -647,18 +655,26 @@ impl Speaker for FakeHost {
     fn sound(&mut self, sound: Sound) {
         match &sound {
             Sound::Open { stream, format } => {
-                let bytes = format.rate.saturating_mul(u32::from(format.channels)).saturating_mul(u32::from(format.bits / 8)).saturating_mul(RING_SECONDS);
-                let silence = if format.bits == 8 { 0x80 } else { 0 };
-                self.rings.insert(*stream, Ring::new(host_len(bytes), silence));
+                let bytes = format.rate.saturating_mul(u32::from(format.channels)).saturating_mul(u32::from(format.sample.bytes())).saturating_mul(RING_SECONDS);
+                self.rings.insert(*stream, Ring::new(host_len(bytes), format.sample.silence()));
             }
             Sound::Play { stream, bytes, .. } => {
                 if let Some(ring) = self.rings.get_mut(stream) {
                     ring.push(bytes);
                 }
             }
-            Sound::Music { .. } | Sound::Close { .. } | Sound::Volume { .. } => {}
+            Sound::Music { .. } | Sound::Speed { .. } | Sound::Close { .. } | Sound::Volume { .. } => {}
         }
         self.outputs.push(Output::Sound(sound));
+    }
+}
+
+impl Browser for FakeHost {
+    /// # 契約
+    /// - 後: HTML の部品の変化を受けた出力の終わりに足す @test(the_fake_host_follows_the_model)
+    /// - 変える: self.outputs
+    fn page(&mut self, page: Page) {
+        self.outputs.push(Output::Page(page));
     }
 }
 

@@ -28,13 +28,15 @@ enum Bring {
 /// 見えるか `visible`、ホストのフォーカス `focused`、活性のウィンドウ `active` とそれが前面でないか `behind` から、`hwnd` を前面にする形。
 ///
 /// # 契約
-/// - 拒む: 隠れたウィンドウ、他のアプリが前面、活性のウィンドウが無い、の順に見た最初の違い @kani(user_foreground_bring)
+/// - 拒む: 前面でない隠れたウィンドウ、他のアプリが前面、活性のウィンドウが無い、の順に見た最初の違い @kani(user_foreground_bring)
 /// - 後: `hwnd` が活性なら前面かどうかで [`Bring::Already`] か [`Bring::Foreground`]、他が活性なら [`Bring::Activate`] @test(the_sdlwindow_scenario_translated_matches_windows) @kani(user_foreground_bring)
 ///
 /// 篩型で絞らない: 状態の組はどれでも (場合を分けるだけ)
 #[flux_rs::spec(fn(bool, bool, bool, Option<Hwnd>, Hwnd) -> Result<Bring, User32Case>)]
 const fn bring_case(visible: bool, focused: bool, behind: bool, active: Option<Hwnd>, hwnd: Hwnd) -> Result<Bring, User32Case> {
-    if !visible {
+    // もう前面なら、隠れていても何も送らない (guest/dlgstart.golden)。
+    let front = !behind && matches!(active, Some(active) if active.0 == hwnd.0);
+    if !visible && !front {
         return Err(User32Case::HiddenWindow);
     }
     if !focused {
@@ -49,8 +51,8 @@ const fn bring_case(visible: bool, focused: bool, behind: bool, active: Option<H
 }
 
 /// # 契約
-/// - 拒む: 別のスレッドのウィンドウの [`crate::win::user32::across::set_foreground`] の拒むもの、隠れたウィンドウ、他のアプリが前面のとき、活性のウィンドウが無いときなら `End`
-/// - 後: もう活性なら TRUE。他は前の活性を外し、活性化の列を始めて TRUE を返す
+/// - 拒む: 別のスレッドのウィンドウの [`crate::win::user32::across::set_foreground`] の拒むもの、前面でない隠れたウィンドウ、他のアプリが前面のとき、活性のウィンドウが無いときなら `End`
+/// - 後: もう前面なら (隠れていても) TRUE @test(sake::guests dlgstart::the_default_host_matches_windows)。他は前の活性を外し、活性化の列を始めて TRUE を返す
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の活性を外した後で列を作る途中で止まる
 /// - 順序: 前の活性を外してから活性化の列を送る

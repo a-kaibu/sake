@@ -14,6 +14,7 @@ use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
+use crate::win::kernel32::names::{NamePage, name_page};
 use crate::win::kernel32::path::{BACKSLASH, Ending, MAX_PATH_CHARS, PathError, current_name, current_units, decode, encode_units, ending_of, resolve, resolve_ending, resolve_wide, terminated};
 use crate::win::{Env, Reply, Windows, access_violation, state};
 use crate::end::End;
@@ -221,7 +222,7 @@ pub(super) fn spelled(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: 
     let at = ctx.at();
     Ok(match chars {
         Chars::Ansi => match read_name(ctx.process(), ctx.env(), at, api, name)? {
-            Ok(text) => Spelled::Name(resolve_ending(&text, ctx.core().code_page, &ctx.dll().current_dir)),
+            Ok(text) => Spelled::Name(resolve_ending(&text, name_page(ctx), &ctx.dll().current_dir)),
             Err(reply) => Spelled::Raise(reply),
         },
         Chars::Wide => match read_name_units(ctx, api, name)? {
@@ -305,7 +306,7 @@ pub(crate) fn read_name_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str
 ///
 /// # 契約
 /// - 拒む: NULL の名前、MAX_PATH を超える名前、[`decode`] の扱わない名前なら `api` の `Unsupported`。kome の失敗は `End`
-/// - 後: 名前の単位 (A 版は既定の ANSI コードページから [`decode`] したもの)。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests volinfo::the_default_host_matches_windows)
+/// - 後: 名前の単位 (A 版は受け取る名前のコードページ [`name_page`] から [`decode`] したもの)。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests volinfo::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる
 ///
@@ -320,7 +321,7 @@ pub(super) fn read_text(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name
         Ok(text) => text,
         Err(reply) => return Ok(Err(reply)),
     };
-    match decode(&text, ctx.core().code_page) {
+    match decode(&text, name_page(ctx)) {
         Ok(units) => Ok(Ok(Wide::new(units))),
         Err(PathError::Unsupported(case)) => Err(unsupported(api, case)),
         Err(PathError::Guest(_)) => Err(state("名前を文字にする変換がゲストのエラーを返した")),
@@ -606,7 +607,7 @@ fn temp_name(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str) -> Result<TempName,
     match TEMP_VARIABLES.into_iter().find_map(|name| environment.value(name)) {
         Some([]) => Err(unsupported(api, Kernel32Case::TempPathEmptyValue)),
         Some(value) => {
-            let raw = decode(value, ctx.core().code_page).map_err(|error| name_error(api, error))?;
+            let raw = decode(value, NamePage::ansi(ctx.core().code_page)).map_err(|error| name_error(api, error))?;
             let full = full_units(&raw, &ctx.dll().current_dir).ok_or(unsupported(api, Kernel32Case::TempPathInvalidName))?.bytes;
             Ok(TempName { raw, full })
         }
@@ -710,7 +711,7 @@ fn set_current_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> 
     if text.is_empty() {
         return ctx.fail(WinError::INVALID_NAME, FALSE);
     }
-    let path = match resolve(&text, ctx.core().code_page, &ctx.dll().current_dir) {
+    let path = match resolve(&text, name_page(ctx), &ctx.dll().current_dir) {
         Ok(path) => path,
         Err(PathError::Guest(WinError::PATH_NOT_FOUND)) => return Err(unsupported(API, Kernel32Case::NameEmptyAsText)),
         Err(PathError::Guest(error)) => return ctx.fail(error, FALSE),

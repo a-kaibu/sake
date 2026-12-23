@@ -18,11 +18,6 @@ use crate::end::End;
 use crate::guest::{GRANULE, PageLen, Va};
 
 /// GUID の 16 バイト (Data1・Data2・Data3 は小さい桁から)。
-///
-/// # 契約
-/// - 後: Data1・Data2・Data3 を小さい桁から、Data4 をそのまま並べた 16 バイト
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(u32, u16, u16, [u8; 8]) -> [u8; 16])]
 pub(in crate::win) const fn guid(data1: u32, data2: u16, data3: u16, data4: [u8; 8]) -> [u8; 16] {
     let [a0, a1, a2, a3] = data1.to_le_bytes();
@@ -91,9 +86,18 @@ pub static INTERFACES: &[&Interface] = &[
     &crate::win::ddraw::vtables::IDIRECTDRAW4,
     &crate::win::ddraw::vtables::IDIRECTDRAW2,
     &crate::win::ddraw::vtables::IDIRECTDRAWSURFACE1,
+    &crate::win::ddraw::vtables::IDIRECTDRAWSURFACE2,
+    &crate::win::ddraw::vtables::IDIRECTDRAWSURFACE3,
+    &crate::win::ddraw::vtables::IDIRECTDRAWSURFACE4,
     &crate::win::ddraw::vtables::IDIRECTDRAWSURFACE7,
     &crate::win::ddraw::vtables::IDIRECTDRAWPALETTE,
     &crate::win::ddraw::vtables::IDIRECTDRAWCLIPPER,
+    &crate::win::ddraw::vtables::IDIRECT3D,
+    &crate::win::ddraw::vtables::IDIRECT3D2,
+    &crate::win::ddraw::vtables::IDIRECT3D3,
+    &crate::win::ddraw::vtables::IDIRECT3DTEXTURE,
+    &crate::win::ddraw::vtables::IDIRECT3DTEXTURE2,
+    &crate::win::ddraw::vtables::IDIRECTDRAWGAMMACONTROL,
     &crate::win::dxgi::vtables::IDXGIFACTORY2,
     &crate::win::dxgi::vtables::IDXGIADAPTER2,
     &crate::win::dxgi::vtables::IDXGIOUTPUT,
@@ -214,6 +218,23 @@ pub static INTERFACES: &[&Interface] = &[
     &crate::win::d3dcompiler::vtables::ID3D11SHADERREFLECTIONCONSTANTBUFFER,
     &crate::win::d3dcompiler::vtables::ID3D11SHADERREFLECTIONVARIABLE,
     &crate::win::d3dcompiler::vtables::ID3D11SHADERREFLECTIONTYPE,
+    &crate::win::windowscodecs::factory::IWICIMAGINGFACTORY,
+    &crate::win::windowscodecs::factory::IWICIMAGINGFACTORY2,
+    &crate::win::windowscodecs::factory::WIC_UNKNOWN,
+    &crate::win::windowscodecs::palette::IWICPALETTE,
+    &crate::win::windowscodecs::bitmap::IWICBITMAP,
+    &crate::win::windowscodecs::bitmap::IWICBITMAPLOCK,
+    &crate::win::windowscodecs::converter::IWICFORMATCONVERTER,
+    &crate::win::windowscodecs::transform::IWICBITMAPCLIPPER,
+    &crate::win::windowscodecs::transform::IWICBITMAPFLIPROTATOR,
+    &crate::win::windowscodecs::scaler::IWICBITMAPSCALER,
+    &crate::win::windowscodecs::stream::IWICSTREAM,
+    &crate::win::windowscodecs::decoder::IWICBITMAPDECODER,
+    &crate::win::windowscodecs::frame::IWICBITMAPFRAMEDECODE,
+    &crate::win::windowscodecs::reader::IWICMETADATAQUERYREADER,
+    &crate::win::windowscodecs::names::IENUMSTRING,
+    &crate::win::windowscodecs::info::IWICCOMPONENTINFO,
+    &crate::win::windowscodecs::info::IWICPIXELFORMATINFO2,
     &crate::win::dwrite::vtables::IDWRITEFACTORY7,
     &crate::win::dwrite::vtables::IDWRITETEXTFORMAT3,
     &crate::win::dwrite::vtables::IDWRITERENDERINGPARAMS3,
@@ -297,14 +318,6 @@ fn fits_in(cursor: Option<(u32, u32)>, len: u32) -> Option<(u32, u32, u32)> {
 
 impl Windows {
     /// COM の領域から `len` バイト (16 の倍数に切り上げる) を確保する。
-    ///
-    /// # 契約
-    /// - 拒む: 大きさがあふれる、確保の粒度より大きい、または区画の終わりを表せなければ `End`。空きが無い・確定できなければ `Ok(Err(資源))`
-    /// - 後: 今の領域に収まればそこから、収まらなければ新しい粒度の領域を確定してその先頭から、16 の倍数に切り上げた `len` バイトの番地
-    /// - 変える: env, self.ole32, self.kernel32
-    /// - 失敗: 変えうる env, self.kernel32 — 新しい領域を確定した後で止まる (領域は使われずに残る)
-    ///
-    /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, u32) -> Result<Result<u32, Resource>, End>)]
     fn com_bytes(&mut self, env: &mut Env<'_>, len: u32) -> Result<Result<u32, Resource>, End> {
         let len = len.div_ceil(OBJECT).checked_mul(OBJECT).ok_or(state("COM の区画の大きさ"))?;
@@ -325,14 +338,6 @@ impl Windows {
     }
 
     /// インターフェイスの仮想関数の表を (無ければ置いて) 返す。
-    ///
-    /// # 契約
-    /// - 拒む: 無いインターフェイス、境界の入口を作れない、大きさを表せない、または表を書けなければ `End`。区画を確保できなければ `Ok(Err(資源))`
-    /// - 後: インターフェイスの仮想関数の表の番地。無ければ各欄の入口 (実装か、無いことを知らせる入口) を並べて置き、覚える
-    /// - 変える: env, self
-    /// - 失敗: 変えうる env, self — 入口や区画を作った後で止まる
-    ///
-    /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, usize) -> Result<Result<u32, Resource>, End>)]
     fn vtable(&mut self, env: &mut Env<'_>, interface: usize) -> Result<Result<u32, Resource>, End> {
         if let Some(addr) = self.ole32.com.vtables.get(&interface) {
@@ -361,14 +366,6 @@ impl Windows {
     }
 
     /// `interface` のオブジェクトの区画を作り、その番地 (ゲストに渡すポインタ) を返す。
-    ///
-    /// # 契約
-    /// - 拒む: 表に無いインターフェイス、表を作れない、またはオブジェクトを書けなければ `End`。区画を確保できなければ `Ok(Err(資源))`
-    /// - 後: 空いた区画 (無ければ新しい区画) の先頭に仮想関数の表の番地を書き、残りを 0 にしてその番地を返す
-    /// - 変える: env, self
-    /// - 失敗: 変えうる env, self — 区画を取り出した後で書けずに止まる
-    ///
-    /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, &Interface) -> Result<Result<u32, Resource>, End>)]
     pub(crate) fn com_new(&mut self, env: &mut Env<'_>, interface: &'static Interface) -> Result<Result<u32, Resource>, End> {
         let index = index_of(interface).ok_or(state("表に無いインターフェイス"))?;
@@ -392,15 +389,6 @@ impl Windows {
     }
 
     /// オブジェクトの区画を空ける (先頭の語を 0 にして、古いポインタからの呼び出しを捕まえる)。
-    ///
-    /// # 契約
-    /// - 前: `addr` は `com_new` が返して空けていない区画 @caller
-    /// - 拒む: 区画を 0 にできなければ `End` で何も覚えない
-    /// - 後: 区画の 16 バイトを 0 にして空きに足す
-    /// - 変える: env, self.ole32
-    /// - 失敗: 変えうる env — 書く途中で止まる
-    ///
-    /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, u32) -> Result<(), End>)]
     pub(crate) fn com_free(&mut self, env: &mut Env<'_>, addr: u32) -> Result<(), End> {
         if abi::write_bytes(self.core.process, env, Va::new(addr), &[0u8; 16]).or_fault()?.is_err() {
@@ -413,6 +401,8 @@ impl Windows {
 
 /// S_OK。
 pub(in crate::win) const S_OK: u32 = 0;
+/// S_FALSE。
+pub(in crate::win) const S_FALSE: u32 = 1;
 
 /// 参照の数を数える COM のオブジェクトの表 (区画の番地から、参照の数と値へ)。区画を作る・空けるのは caller。
 #[derive(Debug)]
@@ -428,29 +418,12 @@ impl<T> Default for Counted<T> {
 
 impl<T: Copy> Counted<T> {
     /// `addr` のオブジェクトの値。
-    ///
-    /// # 契約
-    /// - 拒む: なし
-    /// - 後: 表にあればその値、無ければ None
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&Self, u32) -> Option<T>)]
     pub(in crate::win) fn counted_value(&self, addr: u32) -> Option<T> {
         self.objects.get(&addr).map(|(_, value)| *value)
     }
 
     /// 区画 `addr` の新しいオブジェクトを参照 1 で覚える。
-    ///
-    /// # 契約
-    /// - 前: `addr` は作ったばかりの区画 @caller
-    /// - 拒む: なし
-    /// - 後: `addr` の参照は 1 で値は `value`
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&mut Self, u32, T))]
     pub(in crate::win) fn counted_insert(&mut self, addr: u32, value: T) {
         self.objects.insert(addr, (1, value));
@@ -465,19 +438,20 @@ impl<T: Copy> Counted<T> {
         self.objects.is_empty()
     }
 
-    /// `addr` のオブジェクトの値を `value` にする。
+    /// `addr` のオブジェクトの値を `value` に置き換える (参照の数は変えない)。
     ///
     /// # 契約
-    /// - 拒む: 表に無ければ何も変えない
-    /// - 後: 値は `value` で、参照の数は前のまま @test(sake::guests wmi::the_default_host_matches_windows)
+    /// - 拒む: 表に無ければ `state` の失敗
+    /// - 後: `addr` の値は `value` @test(sake::guests olestream::the_default_host_matches_windows)
     /// - 変える: self
+    /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&mut Self, u32, T))]
-    pub(in crate::win) fn counted_set(&mut self, addr: u32, value: T) {
-        if let Some((_, kept)) = self.objects.get_mut(&addr) {
-            *kept = value;
-        }
+    #[flux_rs::spec(fn(&mut Self, u32, T) -> Result<(), End>)]
+    pub(in crate::win) fn counted_put(&mut self, addr: u32, value: T) -> Result<(), End> {
+        let (_, old) = self.objects.get_mut(&addr).ok_or(state("参照を数えるオブジェクトが無い"))?;
+        *old = value;
+        Ok(())
     }
 
     /// 参照を一つ増やす。
@@ -564,14 +538,6 @@ pub(in crate::win) const fn released(refs: u32) -> Option<Released> {
 }
 
 /// ゲストへ書く。書けなければ扱わない使い方。
-///
-/// # 契約
-/// - 拒む: 書けなければ `End` (Windows で測っていない)
-/// - 後: `addr` へ `bytes` を書いた
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(kome::ProcessId, &mut Env, &str, u32, &[u8]) -> Result<(), End>)]
 pub(in crate::win) fn com_out(process: kome::ProcessId, env: &mut Env<'_>, api: &'static str, addr: u32, bytes: &[u8]) -> Result<(), End> {
     if addr == 0 || abi::write_bytes(process, env, Va::new(addr), bytes).or_fault()?.is_err() {

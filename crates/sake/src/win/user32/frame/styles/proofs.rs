@@ -14,16 +14,17 @@ fn user_visible_popup_measured() {
     assert_eq!(measured, body == 0x00C0_0000 | 0x0008_0000 | 0x0002_0000 && size == (0, 0));
 }
 
-/// ポップアップの様式は、枠の無いもの (拡張の様式は 0 か WS_EX_TOOLWINDOW) と、題名の欄・システムメニュー・最小化のボタンに
-/// 最大化のボタンと大きさを変える枠を足したもの (拡張の様式は 0、足さないものだけ WS_EX_APPWINDOW も) だけを受け、題名の欄が
-/// あれば渡した拡張の様式に WS_EX_WINDOWEDGE を足し、大きさを変える枠があるときだけ WM_GETMINMAXINFO を送る。
+/// ポップアップの様式は、枠の無いもの (拡張の様式は 0 か WS_EX_TOOLWINDOW) と、題名の欄だけのもの (システムメニューはあっても
+/// なくても) と、題名の欄・システムメニュー・最小化のボタンに最大化のボタンと大きさを変える枠を足したもの (拡張の様式は 0、
+/// 足さないものだけ WS_EX_APPWINDOW も) だけを受け、題名の欄があれば渡した拡張の様式に WS_EX_WINDOWEDGE を足し、大きさを変える枠が
+/// あるときだけ WM_GETMINMAXINFO を送る。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_popup_frame() {
     let (style, ex_style): (u32, u32) = (kani::any(), kani::any());
     let body = style & !(0x8000_0000 | 0x0200_0000 | 0x0400_0000);
     let plain = 0x00C0_0000 | 0x0008_0000 | 0x0002_0000;
-    let captioned = body & !(0x0001_0000 | 0x0004_0000) == plain;
+    let captioned = body & !(0x0001_0000 | 0x0004_0000) == plain || body & !0x0008_0000 == 0x00C0_0000;
     let measured = ex_style == 0 || (body == 0 && ex_style == 0x80) || (body == plain && ex_style == 0x0004_0000);
     match crate::win::user32::frame::popup_frame(style, ex_style) {
         Ok((kept, min_max)) => {

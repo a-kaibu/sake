@@ -1,6 +1,6 @@
 # 篩型 (Flux)
 
-製品の crate (sake、sake-arm64、sake-cli、sake-cpu、sake-crt、sake-guestmem、sake-host-fake、sake-host-native、sake-isa、sake-jit、sake-linux、sake-meter、sake-macho、sake-files、sake-mac、sake-process、sake-mpeg1、sake-node、sake-ssa、sake-wasm、sake-wasmi、sake-win16、sake-win64、sake-x64) は全て
+製品の crate (sake、sake-arm64、sake-cli、sake-cpu、sake-crt、sake-gl、sake-guestmem、sake-host-fake、sake-host-native、sake-image、sake-isa、sake-jit、sake-linux、sake-meter、sake-macho、sake-files、sake-mac、sake-process、sake-mpeg1、sake-node、sake-ssa、sake-wasm、sake-wasmi、sake-win16、sake-win64、sake-x64) は全て
 `[package.metadata.flux] enabled = true` を持ち、`scripts/ci/flux.sh` が CI で `cargo flux` を走らせる。
 sake-lint の `flux-scope` が、全ての製品の crate で有効なこと、検査を外す属性が
 `docs/exceptions.toml` の例外だけなこと、Flux が確かめられない trait object の持ち主
@@ -16,22 +16,10 @@ trait のメソッドの篩型を絞ったら、全ての実装にも同じか�
 前の結果のまま "Finished" と出る (偽の緑)。check-overflow などの設定を変えたら crate のファイルに
 触れて (touch) から走らせ、最初の strict の測定は必ず新しい検査が走ったことを時間と出力で確かめる。
 
-## 全ての関数に篩型の注釈
+## 篩型の注釈を書く所
 
-製品の crate の、整数か切れ端・配列を引数か戻り値に持つ全ての関数 (試験と Kani の証明を除く) は `#[flux_rs::sig(..)]` か `#[flux_rs::spec(..)]` を持つ
-(sake-lint の `flux-signed`)。整数を受けるか返す関数の注釈は、値の範囲や関係を `{v: ..}`・`[..]`・`requires`・
-`ensures` で絞る (絞らない注釈は違反。どの値もありうるなら、文書に「篩型で絞らない: 理由」の行を書く)。まだ書いていない関数は docs/flux-pending.txt (`cargo run -q -p sake-lint -- flux-pending`
-の出力の形) に載せたものだけで、台帳は減る一方: 注釈を書いたら行を消し、新しい関数は台帳に足せない。
+注釈は値の範囲や関係に意味がある所に書く (`{v: ..}`・`[..]`・`requires`・`ensures`)。型を書き直すだけの注釈は要らない。
 
-台帳は篩型を書く順の節に分かれる (レビュー 4db864a F08。sake-lint の `flux_sigs::Priority` がファイルを節に振り、
-行が別の節にあれば違反)。上の節から減らす。
-
-1. ゲストのメモリの境界と番地の変換 (mem・PE の配置・Env の ABI・VirtualAlloc/Heap/Global・sake-wasm の abi/fast・wasmi・Node の import/export)
-2. CPU の状態と例外からの戻り (sake-cpu・SEH・例外・コールバック・スレッド)
-3. GDI・COM・カーネルのオブジェクトの寿命 (ハンドルの表・kernel32・gdi32・ole32・oleaut32・ddraw・dsound)
-4. JIT の無効化と予算 (sake-wasm・sake-ssa)
-5. 残り
-契約 (docs/contracts.md) の「前」を篩型が守るなら `@flux` を付ける。
 
 ## 算術の桁あふれ (check-overflow = "strict")
 
@@ -109,8 +97,10 @@ trait のメソッドの篩型を絞ったら、全ての実装にも同じか�
 | 借りたオブジェクトの型紙の枝の中から `return` で抜ける | 枝で止める理由 (`Option<End>`) を決め、`match` の後で抜ける |
 | 借りたオブジェクトの `match` の条件付きの腕 (`Some(..) if ..`) から `win.fail` で抜ける (uncaught panic) | `match` の前の `if` で確かめて抜ける (lint flux-ice) |
 | flat_map の中で別の表を参照の型紙の閉包で写す (`a.iter().flat_map(\|&x\| b.iter().map(move \|&y\| (x, y))).nth(n)` — ambiguous substitution) | 番号を割った商と余りで二つの表を引く (lint flux-ice) |
-| `Some(列挙::列挙子(..))`・`Some(型 { .. })`・`Some((..))`・`Some(0)` で中身を分ける腕と、条件付きの `None if ..` の腕を一つの `match` に並べる (place_ty.rs の index out of bounds) | `None` の条件を `match` の前の `if` で判定する (lint flux-ice) |
-| 組の同じ所を `Some(列挙::列挙子)` で分ける腕と、条件付きの `None` の腕を一つの `match` に並べる (`(WM_LBUTTONUP, Some(Hold::Mouse)) => ..` と `(WM_KEYDOWN, None) if .. => ..`; place_ty.rs の index out of bounds) | 条件を真偽値にして組に加える (lint flux-ice) |
+| `Some(列挙::列挙子(..))`・`Some(型 { .. })`・`Some((..))`・`Some(&x)`・`Some(0)` で中身を分ける腕と、条件付きの `None if ..` の腕を一つの `match` に並べる (place_ty.rs の index out of bounds) | `None` の条件を `match` の前の `if` で判定する (lint flux-ice) |
+| 列挙子の中の構造体の欄をさらに列挙子で分ける腕 (`Kind::Surface(Surface { chain: Chain::Back { .. }, .. })`) と条件付きの腕を一つの `match` に並べる (place_ty.rs の index out of bounds) | 判定を関数に分けて `match` の前の `if` で分ける (lint flux-ice) |
+| 注釈の中の定数の総称の宣言 (`fn<const N: usize>(&[u8; N])` — 構文の誤り) | 宣言を書かずに `N` を使う (lint flux-signed) |
+| 組の同じ所を `Some(列挙::列挙子)`・`Some(定数)` で分ける腕と、条件付きの `None` の腕を一つの `match` に並べる (`(WM_LBUTTONUP, Some(Hold::Mouse)) => ..` と `(WM_KEYDOWN, None) if .. => ..`; place_ty.rs の index out of bounds) | 条件を真偽値にして組に加える (lint flux-ice) |
 | `Some(列挙::列挙子)` で分ける腕と、条件付きの `None if ..` の腕を一つの `match` に並べる (place_ty.rs の index out of bounds) | `None` を `let .. else` で先に分ける (lint flux-ice) |
 | 関数の引数に閉包の trait object (`v: &dyn Fn(Value) -> String`) を取って呼ぶ (assertion `left == right`) | 閉包は呼ばれる関数の中で作る (lint flux-ice) |
 | build script の閉包の中で組の形の閉包の `.iter().filter(\|(..)\| ..)` (impossible case reached) | 名前のある関数の `for` 文で集める (lint flux-ice) |

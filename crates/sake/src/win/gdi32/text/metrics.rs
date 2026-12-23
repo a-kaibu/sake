@@ -234,13 +234,6 @@ const LINKED_INVALID_NEGATIVE: [u8; 256] = [
 ///
 /// 実機では置き換え文字の幅は埋め込んだフォントではなくリンク先のフォントの hinted な幅に
 /// なる。高さ 1 から 256 までを測った表を引く。太字の合成では 1 を足す (実機: target/memfont-link-sweep-256.txt)。
-///
-/// # 契約
-/// - 拒む: 257 以上の高さは `LinkedHeight`
-/// - 後: 論理フォントの高さと太さに対応する幅
-/// - 変える: なし
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&crate::win::gdi32::text::font::Font) -> Result<i64, MemfontError>)]
 fn linked_invalid_width(logical: &crate::win::gdi32::text::font::Font) -> Result<i64, MemfontError> {
     let height = logical.effective_height();
@@ -292,4 +285,3 @@ pub(super) fn measure_memfont(ttf: &crate::win::gdi32::text::ttf::Ttf, logical: 
 pub(crate) fn memfont_extra(w: i64, extra: i64) -> i64 {
     w.checked_add(extra).unwrap_or(w).max(w.min(1))
 }
-

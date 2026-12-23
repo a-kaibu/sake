@@ -18,9 +18,6 @@ const PREFIX: &str = "f_";
 const CHECK: &str = "(check-sat-using (then simplify ackermannize_bv qfbv))\n";
 
 /// 大きさのビットの数。
-///
-/// # 契約
-/// - 後: 単精度なら 32、倍精度なら 64 @flux
 #[flux_rs::spec(fn(Size) -> u32{v: v == 32 || v == 64})]
 pub(super) const fn bits(size: Size) -> u32 {
     match size {
@@ -30,9 +27,6 @@ pub(super) const fn bits(size: Size) -> u32 {
 }
 
 /// 順序の問いの関数の名前。
-///
-/// # 契約
-/// - 後: 問いと大きさごとに違う名前
 pub(super) fn order(order: Order, size: Size) -> String {
     let name = match order {
         Order::Equal => "eq",
@@ -44,9 +38,6 @@ pub(super) fn order(order: Order, size: Size) -> String {
 }
 
 /// 二項演算の関数の名前。
-///
-/// # 契約
-/// - 後: 演算と大きさごとに違う名前
 pub(super) fn bin(op: FloatBin, size: Size) -> String {
     let name = match op {
         FloatBin::Add => "add",
@@ -61,9 +52,6 @@ pub(super) fn bin(op: FloatBin, size: Size) -> String {
 }
 
 /// 丸めの向きの名前。
-///
-/// # 契約
-/// - 後: 向きごとに違う、IEEE 754 の理論の丸めの名前
 const fn rounding(toward: Toward) -> &'static str {
     match toward {
         Toward::Nearest => "RNE",
@@ -74,9 +62,6 @@ const fn rounding(toward: Toward) -> &'static str {
 }
 
 /// 単項演算の関数の名前。
-///
-/// # 契約
-/// - 後: 演算と大きさごとに違う名前
 pub(super) fn un(op: FloatUn, size: Size) -> String {
     let name = match op {
         FloatUn::Abs => "abs",
@@ -88,19 +73,11 @@ pub(super) fn un(op: FloatUn, size: Size) -> String {
 }
 
 /// 大きさ `from` の値をもう一方の大きさにする関数の名前。
-///
-/// # 契約
-/// - 後: 大きさごとに違う名前
 pub(super) fn resize(from: Size) -> String {
     format!("{PREFIX}resize{}", bits(from))
 }
 
 /// 幅 `width` の整数と大きさ `size` の値の間の変換の関数の名前。
-///
-/// # 契約
-/// - 後: 向き・符号・幅・大きさごとに違う名前
-///
-/// 篩型で絞らない: 幅はどの値でも (名前に書くだけ)
 #[flux_rs::spec(fn(bool, Sign, u32, Size) -> String)]
 pub(super) fn whole(to: bool, sign: Sign, width: u32, size: Size) -> String {
     let way = if to { "to" } else { "from" };
@@ -112,9 +89,6 @@ pub(super) fn whole(to: bool, sign: Sign, width: u32, size: Size) -> String {
 }
 
 /// 変換の関数の名前。
-///
-/// # 契約
-/// - 後: 変換ごとに違う名前
 pub(super) fn change(op: Change) -> String {
     match op {
         Change::Promote => resize(Size::Single),
@@ -138,17 +112,11 @@ struct Function {
 }
 
 /// ビット列 `x` を大きさ `size` の値と読む式。
-///
-/// # 契約
-/// - 後: IEEE 754 の理論の値の式
 fn read(size: Size, x: &str) -> String {
     format!("((_ to_fp {}) {x})", shape(size))
 }
 
 /// 指数部と仮数部 (隠れたビットを含む) のビットの数。
-///
-/// # 契約
-/// - 後: IEEE 754 の理論の型の番号
 const fn shape(size: Size) -> &'static str {
     match size {
         Size::Single => "8 24",
@@ -157,9 +125,6 @@ const fn shape(size: Size) -> &'static str {
 }
 
 /// 値の式 `r` のビット列。NaN なら決まった NaN。
-///
-/// # 契約
-/// - 後: 大きさ `size` のビット列の式
 fn written(size: Size, r: &str) -> String {
     let nan = match size {
         Size::Single => "#x7fc00000",
@@ -206,11 +171,6 @@ fn functions() -> alloc::vec::Vec<Function> {
 }
 
 /// 引数 `x` を 0 の方へ丸めた、幅 `width` の整数の式。
-///
-/// # 契約
-/// - 後: 範囲の外は近い方の端、NaN は 0 の整数の式
-///
-/// 篩型で絞らない: 幅はどの値でも (式を書くだけ)
 #[flux_rs::spec(fn(Sign, u32, Size, &str) -> String)]
 fn saturated(sign: Sign, width: u32, size: Size, convert: &str) -> String {
     let x = read(size, "x");
@@ -230,9 +190,6 @@ fn saturated(sign: Sign, width: u32, size: Size, convert: &str) -> String {
 }
 
 /// 問いの始めに置く、関数の宣言 (`defined` なら中身のある定義)。
-///
-/// # 契約
-/// - 後: 全ての関数の宣言か定義
 fn prelude(defined: bool) -> String {
     let mut out = String::new();
     for Function { name, from, two, to, body } in functions() {
@@ -248,9 +205,6 @@ fn prelude(defined: bool) -> String {
 }
 
 /// 問いの本体 `body` に、使う関数の宣言と解き方を足した問い。`check` は関数を使わない問いの解き方。
-///
-/// # 契約
-/// - 後: `body` が関数を使えば、宣言と、中身の無い関数の混じる問いの解き方を足したもの。使わなければビット列の問い
 pub(super) fn asked(body: &str, check: &str) -> String {
     if body.contains(&format!("({PREFIX}")) {
         format!("(set-logic ALL)\n{}{body}{CHECK}", prelude(false))

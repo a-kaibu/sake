@@ -40,7 +40,7 @@ const OWNERS: &[Owner] = &[
     // kome の公開の関数なので可視性では囲えない。
     Owner {
         scopes: &["crates/sake/"],
-        homes: &["crates/sake/src/mem/privatize.rs"],
+        homes: &["crates/sake-mem/src/mem/privatize.rs"],
         names: &["privatize_observed(", "prepare_privatize(", "kernel.privatize(", "kome::privatize("],
         why: "書き込み時の複製を写す kome の操作を直に呼んでいる (Backings::privatize を通し、速い経路の表と命令の見張りへ知らせる)",
     },
@@ -121,7 +121,7 @@ const OWNERS: &[Owner] = &[
             "crates/sake/src/trace/scripted.rs",
         ],
         names: &[
-            "Storage for ", "Namespace for ", "Transfers for ", "Clock for ", "Console for ", "Control for ", "Speaker for ", "Screen for ", "Input for ", "Host for ",
+            "Storage for ", "Namespace for ", "Transfers for ", "Clock for ", "Console for ", "Control for ", "Speaker for ", "Screen for ", "Browser for ", "Input for ", "Host for ",
             "Services for ", "Immediate for ",
         ],
         why: "実行時の中でホストの境界を実装している: OS のホストは sake-host-native、試験の偽のホストは sake-host-fake に置く",
@@ -154,6 +154,14 @@ const OWNERS: &[Owner] = &[
         homes: &["crates/sake/src/win/fixed3d/plane.rs"],
         names: &["& !1", "| 1)"],
         why: "足跡の画素の組を番号の下の桁から作っている (描く先に揃う組の初めは fixed3d/plane.rs の paired だけが作る)",
+    },
+    // 実機の向きの長さの逆数は区切りごとの直線で、平方根の逆数とは最後の桁が違う (docs/measured/d3d8.md の D3D8.VERTEX.UNIT)。
+    // 他のファイルは、点の大きさ・霧の隔たり・異方性の足跡の長さで、測った答えが平方根と一致する。
+    Owner {
+        scopes: &["crates/sake/src/win/fixed3d/"],
+        homes: &["crates/sake/src/win/fixed3d/length.rs", "crates/sake/src/win/fixed3d/vertex.rs", "crates/sake/src/win/fixed3d/process.rs", "crates/sake/src/win/fixed3d/aniso.rs"],
+        names: &["sqrt()"],
+        why: "向きの長さを平方根で求めている (実機は区切りごとの直線の表で逆数を作る。fixed3d/length.rs の unit か rooted を使う)",
     },
     // AddRef・Release の間に失敗すると、錠と作りかけの配列の後始末が要る。それを覚えているのは手順の積み重ねだけ。
     Owner {
@@ -191,9 +199,11 @@ fn owners(repo: &Repo, report: &mut Report) {
 pub(crate) const RULE: Rule = Rule {
     id: "owners",
     kind: crate::Kind::Structure,
-    about: "可視性で囲えない名前 (書き込みの内容の写し・書き込み時の複製・実行統括から session・段の中の解読のし直し・無いウィンドウの答え・ウィンドウが見えるか・SetWindowPos の前面・最適化の段の持ち上げ・丸めた結果の例外・実行時の中のホストの実装・932 の先頭のバイトの範囲・CPU に依らない語彙・Arm64 の札を除かないアクセス・足跡の画素の組) は、表で決めた持ち主のファイルだけが書く",
+    about: "可視性で囲えない名前 (書き込みの内容の写し・書き込み時の複製・実行統括から session・段の中の解読のし直し・無いウィンドウの答え・ウィンドウが見えるか・SetWindowPos の前面・最適化の段の持ち上げ・丸めた結果の例外・実行時の中のホストの実装・932 の先頭のバイトの範囲・CPU に依らない語彙・Arm64 の札を除かないアクセス・足跡の画素の組・向きの長さの逆数) は、表で決めた持ち主のファイルだけが書く",
     check: owners,
     breaks: &[
+        // 光への向きの長さを平方根で割る。
+        |repo| repo.append("crates/sake/src/win/fixed3d/light.rs", "fn way(square: f32) -> f32 { 1.0 / square.sqrt() }"),
         // 続きを作るときに残りを新しいバッファへ写す。
         |repo| repo.edit("crates/sake/src/host/mod.rs", |text| text.replacen("                data: data.skip(usize::try_from(done).ok()?)?,", "                data: Payload::new(data.bytes().get(usize::try_from(done).ok()?..)?.to_vec()),", 1)),
         // ホストへ渡す前に内容を写し直す。
@@ -215,7 +225,7 @@ pub(crate) const RULE: Rule = Rule {
         // 見えるかだけを替える。
         |repo| repo.append("crates/sake/src/win/user32/place/style.rs", "const fn hide(window: &mut Window) { window.visible = false; }"),
         // WS_VISIBLE だけを下ろす。
-        |repo| repo.edit("crates/sake/src/win/user32/input/apply.rs", |text| text.replacen("show::set_visible(window, false);", "window.style &= !WS_VISIBLE;", 1)),
+        |repo| repo.edit("crates/sake/src/win/user32/input/apply.rs", |text| text.replacen("Effect::Hide(hwnd) => show::conceal(user, hwnd)?,", "Effect::Hide(hwnd) => window.style &= !WS_VISIBLE,", 1)),
         // クラスだけを消し、追加のバイトを残す。
         |repo| repo.edit("crates/sake/src/win/user32/api.rs", |text| text.replacen("local.drop_class(atom)", "local.classes.remove(&atom)", 1)),
         // SetWindowPos の列で前面を取る。
@@ -231,6 +241,6 @@ pub(crate) const RULE: Rule = Rule {
         // VARIANT のオブジェクトを、手順に積まずに放す。
         |repo| repo.append("crates/sake/src/win/oleaut32/variant.rs", "const RELEASE: super::object::Method = super::object::Method::Release;"),
         // 持ち主のファイルを移して表を直さない。
-        |repo| repo.remove("crates/sake/src/mem/privatize.rs"),
+        |repo| repo.remove("crates/sake-mem/src/mem/privatize.rs"),
     ],
 };

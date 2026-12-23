@@ -166,13 +166,6 @@ pub fn resources(contents: &[u8], rva: u32, len: u32) -> Result<Resources, PeErr
 }
 
 /// ディレクトリの先頭から `at` の段の項目。
-///
-/// # 契約
-/// - 拒む: 段の見出し・項目・名前の文字列がディレクトリの外なら `Malformed(Resource)`
-/// - 後: 名前の項目と番号の項目を並んだ順に
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[u8], u32) -> Result<Vec<Entry>, PeError>)]
 fn level(dir: &[u8], at: u32) -> Result<Vec<Entry>, PeError> {
     let bad = PeError::Malformed(Defect::Resource);
@@ -192,13 +185,6 @@ fn level(dir: &[u8], at: u32) -> Result<Vec<Entry>, PeError> {
 }
 
 /// ディレクトリの先頭から `at` の `IMAGE_RESOURCE_DIR_STRING_U` (16 ビットの長さと UTF-16)。
-///
-/// # 契約
-/// - 拒む: 長さか文字がディレクトリの外なら `Malformed(Resource)`
-/// - 後: 書かれたままの UTF-16
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[u8], u32) -> Result<Vec<u16>, PeError>)]
 fn string(dir: &[u8], at: u32) -> Result<Vec<u16>, PeError> {
     let bad = PeError::Malformed(Defect::Resource);

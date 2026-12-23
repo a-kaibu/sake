@@ -22,7 +22,7 @@ mod replayer;
 pub mod scripted;
 pub mod text;
 
-pub use self::outputs::{FrameKey, SoundKey};
+pub use self::outputs::{FrameKey, PageKey, SoundKey};
 pub use self::recorder::Recorder;
 pub use self::replayer::Replayer;
 
@@ -30,7 +30,7 @@ use kome::{Instant, IoId, IoOutcome, Limits};
 use sha2::{Digest, Sha256};
 
 use crate::end::End;
-use crate::host::{Change, FileToken, Host, HostPath, WallClock, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, StorageError, Stream, Transfer};
+use crate::host::{Change, FileToken, Host, HostPath, WallClock, Work, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, StorageError, Stream, Transfer};
 use crate::run::{CodePage, Executor, Options, Outcome, Program, Screen, Speakers, run_program};
 
 /// 記録の形式の版。
@@ -184,8 +184,8 @@ pub enum Event {
     },
     /// [`crate::host::Clock::ran`]。
     Ran {
-        /// 命令の数。
-        steps: u64,
+        /// した仕事。
+        work: Work,
     },
     /// [`crate::host::Input::input`]。
     Input {
@@ -212,6 +212,8 @@ pub enum Event {
     Frame(FrameKey),
     /// [`crate::host::Speaker::sound`]。
     Sound(SoundKey),
+    /// [`crate::host::Browser::page`]。
+    Page(PageKey),
 }
 
 /// 記録した実行の形。再生の前に、いまの実行と同じであることを確かめる。

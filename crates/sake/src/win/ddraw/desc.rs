@@ -1,11 +1,14 @@
 //! ゲストと受け渡す DirectDraw の構造体: DDSURFACEDESC2 (中の DDPIXELFORMAT・DDSCAPS2・
 //! DDCOLORKEY) と DDBLTFX。
 //!
-//! 位置は書かない: 各構造体は欄を ddraw.h の順に一つずつ読み書きし ([`Reader`]・[`Writer`])、
-//! 位置は前の欄の大きさの和になる。大きさ ([`Layout::LEN`]) は const の表明で ddraw.h の sizeof
-//! と照合し、読むときは長さがちょうどであることを確かめる。
+//! 位置は書かない: 各構造体は ddraw.h の順の欄を持つ `repr(C)` の型で、zerocopy がバイト列との読み書きを
+//! 型から作る。大きさは const の表明で ddraw.h の sizeof と照合する。
 
+use zerocopy::{FromBytes, Immutable, IntoBytes};
+
+use super::query::DescForm;
 use crate::end::End;
+use crate::guest::host_len;
 use crate::win::state;
 
 /// DDSURFACEDESC2 の大きさ (sizeof)。
@@ -17,342 +20,198 @@ pub(super) const FX_LEN: u32 = <BltFx as Layout>::LEN;
 
 const _: () = assert!(DESC_LEN == 124 && FORMAT_LEN == 32 && FX_LEN == 100 && <ColorKey as Layout>::LEN == 8 && <Caps2 as Layout>::LEN == 16);
 
-/// 欄を ddraw.h の順に読む。
-pub(super) struct Reader<'a> {
-    bytes: &'a [u8],
-    at: usize,
-}
+pub(crate) use wire::{Caps2, PixelFormat};
+pub(super) use wire::{BltFx, ColorKey, SurfaceDesc, Tlvertex};
 
-impl Reader<'_> {
-    /// # 契約
-    /// - 拒む: 残りが 4 バイトに満たなければ内部の不変条件の違反
-    /// - 後: 今の位置の小さい端の語を返し、位置を 4 進める
-    /// - 変える: self.at
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&mut Self) -> Result<u32, End>)]
-    fn word(&mut self) -> Result<u32, End> {
-        let end = self.at.checked_add(4).ok_or(state("記述の位置"))?;
-        let mut four = [0u8; 4];
-        four.copy_from_slice(self.bytes.get(self.at..end).ok_or(state("記述の長さ"))?);
-        self.at = end;
-        Ok(u32::from_le_bytes(four))
+/// 受け渡す構造体の宣言だけを置く。zerocopy の derive が作る本体は Flux が解析できないので、ここは信頼済みにする
+/// (docs/exceptions.toml)。
+#[flux_rs::trusted]
+mod wire {
+    use zerocopy::{FromBytes, Immutable, IntoBytes, KnownLayout};
+
+    /// DDCOLORKEY。
+    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, FromBytes, IntoBytes, Immutable, KnownLayout)]
+    #[repr(C)]
+    pub(in crate::win::ddraw) struct ColorKey {
+        pub low: u32,
+        pub high: u32,
     }
 
-    /// # 契約
-    /// - 拒む: 残りが `N` 語に満たなければ内部の不変条件の違反
-    /// - 後: 今の位置から `N` 語を順に読み、位置を `4 * N` 進める
-    /// - 変える: self.at
-    /// - 失敗: 変えうる self.at — 読めた語の分だけ位置が進む
-    ///
-    /// 篩型で絞らない: 語はどの値でも (読んで進めるだけ)
-    #[flux_rs::spec(fn(&mut Self) -> Result<[u32; N], End>)]
-    fn words<const N: usize>(&mut self) -> Result<[u32; N], End> {
-        let mut out = [0u32; N];
-        for word in &mut out {
-            *word = self.word()?;
-        }
-        Ok(out)
+    /// DDPIXELFORMAT。
+    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, FromBytes, IntoBytes, Immutable, KnownLayout)]
+    #[repr(C)]
+    pub(crate) struct PixelFormat {
+        pub size: u32,
+        pub flags: u32,
+        pub four_cc: u32,
+        pub bits: u32,
+        /// 赤・緑・青・α の位置 (dwRBitMask・dwGBitMask・dwBBitMask・dwRGBAlphaBitMask)。
+        pub masks: [u32; 4],
+    }
+
+    /// DDSCAPS2。
+    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, FromBytes, IntoBytes, Immutable, KnownLayout)]
+    #[repr(C)]
+    pub(crate) struct Caps2 {
+        pub caps: u32,
+        pub caps2: u32,
+        pub caps3: u32,
+        pub caps4: u32,
+    }
+
+    /// DDSURFACEDESC2。共用体の欄は、sake が使う方の名前で持つ (lPitch・dwMipMapCount・
+    /// ddckCKDestOverlay・dwTextureStage)。
+    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, FromBytes, IntoBytes, Immutable, KnownLayout)]
+    #[repr(C)]
+    pub(in crate::win::ddraw) struct SurfaceDesc {
+        pub size: u32,
+        pub flags: u32,
+        pub height: u32,
+        pub width: u32,
+        pub pitch: u32,
+        pub back_buffers: u32,
+        pub mipmaps: u32,
+        pub alpha_bits: u32,
+        pub reserved: u32,
+        pub surface: u32,
+        pub dest_overlay: ColorKey,
+        pub dest_blt: ColorKey,
+        pub src_overlay: ColorKey,
+        pub src_blt: ColorKey,
+        pub format: PixelFormat,
+        pub caps: Caps2,
+        pub texture_stage: u32,
+    }
+
+    /// DDBLTFX。dwSize・dwDDFX、dwROP から dwAlphaSrcConst までの 18 語 (共用体は語として持つ) と、塗りの色・
+    /// 二つの色のキー。
+    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, FromBytes, IntoBytes, Immutable, KnownLayout)]
+    #[repr(C)]
+    pub(in crate::win::ddraw) struct BltFx {
+        pub size: u32,
+        /// dwDDFX (DDBLTFX_*)。
+        pub effects: u32,
+        /// dwROP から dwAlphaSrcConst (共用体 lpDDSAlphaSrc) まで。
+        pub rest: [u32; 18],
+        /// dwFillColor (共用体 dwFillDepth・dwFillPixel・lpDDSPattern)。
+        pub fill_color: u32,
+        pub dest_key: ColorKey,
+        pub src_key: ColorKey,
+    }
+
+    /// D3DFVF_TLVERTEX の頂点 (32 バイト): sx sy sz rhw color specular tu tv。
+    /// 浮動小数点の欄は語の並びのまま持ち、読む側で意味を付ける。
+    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, FromBytes, IntoBytes, Immutable, KnownLayout)]
+    #[repr(C)]
+    pub(in crate::win::ddraw) struct Tlvertex {
+        pub sx: u32,
+        pub sy: u32,
+        pub sz: u32,
+        pub rhw: u32,
+        pub color: u32,
+        pub specular: u32,
+        pub tu: u32,
+        pub tv: u32,
     }
 }
 
-/// 欄を ddraw.h の順に書く。
-#[derive(Default)]
-pub(super) struct Writer {
-    bytes: Vec<u8>,
-}
-
-impl Writer {
-    /// # 契約
-    /// - 後: 語を小さい端の 4 バイトで足す
-    /// - 変える: self.bytes
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&mut Self, u32))]
-    fn word(&mut self, value: u32) {
-        self.bytes.extend_from_slice(&value.to_le_bytes());
-    }
-
-    /// # 契約
-    /// - 後: 語を順に小さい端の 4 バイトずつ足す
-    /// - 変える: self.bytes
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&mut Self, &[u32]))]
-    fn words(&mut self, values: &[u32]) {
-        for value in values {
-            self.word(*value);
-        }
-    }
-}
+// ゲストは小さい端。型の欄をそのままバイト列にするので、大きい端のホストでは作らない。
+const _: () = assert!(cfg!(target_endian = "little"));
+const _: () = assert!(size_of::<SurfaceDesc>() == 124 && size_of::<PixelFormat>() == 32 && size_of::<BltFx>() == 100);
+const _: () = assert!(size_of::<ColorKey>() == 8 && size_of::<Caps2>() == 16 && size_of::<Tlvertex>() == 32);
 
 /// ゲストと受け渡す構造体。
-pub(super) trait Layout: Sized {
+pub(super) trait Layout: FromBytes + IntoBytes + Immutable {
     /// 大きさ (sizeof)。
     const LEN: u32;
-    /// 欄を順に読む。
-    ///
-    /// # 契約
-    /// - 拒む: 足りなければ内部の不変条件の違反
-    /// - 後: 構造体の欄を Windows の並びの順に読み、位置をその分進める
-    /// - 変える: from
-    /// - 失敗: 変えうる from — 読めた欄の分だけ位置が進む
-    fn take(from: &mut Reader<'_>) -> Result<Self, End>;
-    /// 欄を順に書く。
-    ///
-    /// # 契約
-    /// - 後: 構造体の欄を Windows の並びの順に足す。`take` の逆
-    /// - 変える: to
-    fn put(&self, to: &mut Writer);
 
     /// ちょうど [`Layout::LEN`] バイトの `bytes` を読む。
-    ///
-    /// # 契約
-    /// - 拒む: 長さが [`Layout::LEN`] でないか読み残しがあれば内部の不変条件の違反
-    /// - 後: `bytes` を読んだ構造体
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-    #[flux_rs::spec(fn(&[u8]) -> Result<Self, End>)]
-    fn read(bytes: &[u8]) -> Result<Self, End> {
-        let mut from = Reader { bytes, at: 0 };
-        let value = Self::take(&mut from)?;
-        if usize::try_from(Self::LEN).ok() != Some(bytes.len()) || from.at != bytes.len() {
-            return Err(state("構造体の長さ"));
-        }
-        Ok(value)
+    fn read(bytes: &[u8]) -> Result<Self, End>
+    where
+        Self: Sized,
+    {
+        Self::read_from_bytes(bytes).map_err(|_| state("構造体の長さ"))
     }
 
     /// ゲストへ書くバイト列 ([`Layout::LEN`] バイト)。
-    ///
-    /// # 契約
-    /// - 後: `put` が書く [`Layout::LEN`] バイト
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-    #[flux_rs::spec(fn(&Self) -> Vec<u8>)]
     fn bytes(&self) -> Vec<u8> {
-        let mut to = Writer::default();
-        self.put(&mut to);
-        to.bytes
+        self.as_bytes().to_vec()
     }
-}
-
-/// DDCOLORKEY。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) struct ColorKey {
-    pub low: u32,
-    pub high: u32,
 }
 
 impl Layout for ColorKey {
     const LEN: u32 = 8;
-
-    /// # 契約
-    /// - 拒む: 足りなければ内部の不変条件の違反
-    /// - 後: low, high を順に読んだ値
-    /// - 変える: from
-    /// - 失敗: 変えうる from — 読めた欄の分だけ位置が進む
-    fn take(from: &mut Reader<'_>) -> Result<ColorKey, End> {
-        Ok(ColorKey { low: from.word()?, high: from.word()? })
-    }
-
-    /// # 契約
-    /// - 後: low, high を順に足す
-    /// - 変える: to
-    fn put(&self, to: &mut Writer) {
-        to.words(&[self.low, self.high]);
-    }
 }
 
-/// DDPIXELFORMAT。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) struct PixelFormat {
-    pub size: u32,
-    pub flags: u32,
-    pub four_cc: u32,
-    pub bits: u32,
-    /// 赤・緑・青・α の位置 (dwRBitMask・dwGBitMask・dwBBitMask・dwRGBAlphaBitMask)。
-    pub masks: [u32; 4],
+impl PixelFormat {
+    /// 大きさの欄のほかが同じか。
+    #[flux_rs::spec(fn(&Self, &Self) -> bool)]
+    pub(super) fn same(&self, other: &PixelFormat) -> bool {
+        PixelFormat { size: other.size, ..*self } == *other
+    }
 }
 
 impl Layout for PixelFormat {
     const LEN: u32 = 32;
-
-    /// # 契約
-    /// - 拒む: 足りなければ内部の不変条件の違反
-    /// - 後: size, flags, four_cc, bits, masks を順に読んだ値
-    /// - 変える: from
-    /// - 失敗: 変えうる from — 読めた欄の分だけ位置が進む
-    fn take(from: &mut Reader<'_>) -> Result<PixelFormat, End> {
-        let [size, flags, four_cc, bits] = from.words()?;
-        Ok(PixelFormat { size, flags, four_cc, bits, masks: from.words()? })
-    }
-
-    /// # 契約
-    /// - 後: size, flags, four_cc, bits, masks を順に足す
-    /// - 変える: to
-    fn put(&self, to: &mut Writer) {
-        to.words(&[self.size, self.flags, self.four_cc, self.bits]);
-        to.words(&self.masks);
-    }
 }
 
-/// DDSCAPS2。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) struct Caps2 {
-    pub caps: u32,
-    pub caps2: u32,
-    pub caps3: u32,
-    pub caps4: u32,
+impl Caps2 {
+    /// 付いている面の性質 `self` が、GetAttachedSurface の求める性質 `asked` に当たるか。
+    ///
+    /// # 契約
+    /// - 後: 求めるどの語のビットも全て持てば真。求めるビットが一つも無ければ偽 @kani(ddraw_attachments_hold_every_asked_bit) @test(sake::guests ddmips::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
+    #[flux_rs::spec(fn(Self, Self) -> bool)]
+    pub(super) const fn answers(self, asked: Caps2) -> bool {
+        let missing = asked.caps & !self.caps | asked.caps2 & !self.caps2 | asked.caps3 & !self.caps3 | asked.caps4 & !self.caps4;
+        missing == 0 && asked.caps | asked.caps2 | asked.caps3 | asked.caps4 != 0
+    }
 }
 
 impl Layout for Caps2 {
     const LEN: u32 = 16;
-
-    /// # 契約
-    /// - 拒む: 足りなければ内部の不変条件の違反
-    /// - 後: caps 4 語 を順に読んだ値
-    /// - 変える: from
-    /// - 失敗: 変えうる from — 読めた欄の分だけ位置が進む
-    fn take(from: &mut Reader<'_>) -> Result<Caps2, End> {
-        let [caps, caps2, caps3, caps4] = from.words()?;
-        Ok(Caps2 { caps, caps2, caps3, caps4 })
-    }
-
-    /// # 契約
-    /// - 後: caps 4 語 を順に足す
-    /// - 変える: to
-    fn put(&self, to: &mut Writer) {
-        to.words(&[self.caps, self.caps2, self.caps3, self.caps4]);
-    }
 }
 
-/// DDSURFACEDESC2。共用体の欄は、sake が使う方の名前で持つ (lPitch・dwMipMapCount・
-/// ddckCKDestOverlay・dwTextureStage)。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) struct SurfaceDesc {
-    pub size: u32,
-    pub flags: u32,
-    pub height: u32,
-    pub width: u32,
-    pub pitch: u32,
-    pub back_buffers: u32,
-    pub mipmaps: u32,
-    pub alpha_bits: u32,
-    pub reserved: u32,
-    pub surface: u32,
-    pub dest_overlay: ColorKey,
-    pub dest_blt: ColorKey,
-    pub src_overlay: ColorKey,
-    pub src_blt: ColorKey,
-    pub format: PixelFormat,
-    pub caps: Caps2,
-    pub texture_stage: u32,
+impl SurfaceDesc {
+    /// ゲストへ渡す `form` の大きさのバイト列。
+    ///
+    /// # 契約
+    /// - 後: 欄のバイト列の先頭の `form` の大きさ (DDSURFACEDESC は DDSURFACEDESC2 の先頭と同じ並び) @test(sake::guests ddfaces::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 欄はどの値でも (並べるだけ)
+    #[flux_rs::spec(fn(&Self, DescForm) -> Vec<u8>)]
+    pub(super) fn bytes_of(&self, form: DescForm) -> Vec<u8> {
+        let mut bytes = self.bytes();
+        bytes.truncate(host_len(form.size()));
+        bytes
+    }
 }
 
 impl Layout for SurfaceDesc {
     const LEN: u32 = 10 * 4 + 4 * ColorKey::LEN + PixelFormat::LEN + Caps2::LEN + 4;
-
-    /// # 契約
-    /// - 拒む: 足りなければ内部の不変条件の違反
-    /// - 後: DDSURFACEDESC2 の全ての欄 を順に読んだ値
-    /// - 変える: from
-    /// - 失敗: 変えうる from — 読めた欄の分だけ位置が進む
-    fn take(from: &mut Reader<'_>) -> Result<SurfaceDesc, End> {
-        let [size, flags, height, width, pitch, back_buffers, mipmaps, alpha_bits, reserved, surface] = from.words()?;
-        let [dest_overlay, dest_blt, src_overlay, src_blt] = [ColorKey::take(from)?, ColorKey::take(from)?, ColorKey::take(from)?, ColorKey::take(from)?];
-        let (format, caps, texture_stage) = (PixelFormat::take(from)?, Caps2::take(from)?, from.word()?);
-        Ok(SurfaceDesc { size, flags, height, width, pitch, back_buffers, mipmaps, alpha_bits, reserved, surface, dest_overlay, dest_blt, src_overlay, src_blt, format, caps, texture_stage })
-    }
-
-    /// # 契約
-    /// - 後: DDSURFACEDESC2 の全ての欄 を順に足す
-    /// - 変える: to
-    fn put(&self, to: &mut Writer) {
-        to.words(&[self.size, self.flags, self.height, self.width, self.pitch, self.back_buffers, self.mipmaps, self.alpha_bits, self.reserved, self.surface]);
-        for key in [self.dest_overlay, self.dest_blt, self.src_overlay, self.src_blt] {
-            key.put(to);
-        }
-        self.format.put(to);
-        self.caps.put(to);
-        to.word(self.texture_stage);
-    }
 }
 
-/// DDBLTFX。dwSize から dwAlphaSrcConst までの 20 語 (共用体は語として持つ) と、塗りの色・
-/// 二つの色のキー。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) struct BltFx {
-    pub size: u32,
-    /// dwDDFX から dwAlphaSrcConst (共用体 lpDDSAlphaSrc) まで。
-    pub effects: [u32; 19],
-    /// dwFillColor (共用体 dwFillDepth・dwFillPixel・lpDDSPattern)。
-    pub fill_color: u32,
-    pub dest_key: ColorKey,
-    pub src_key: ColorKey,
+impl BltFx {
+    /// dwROP。
+    ///
+    /// # 契約
+    /// - 後: ラスター演算の番号 @test(sake::guests ddmix::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 語を返すだけ
+    #[flux_rs::spec(fn(&Self) -> u32)]
+    pub(super) const fn rop(&self) -> u32 {
+        let [rop, ..] = self.rest;
+        rop
+    }
 }
 
 impl Layout for BltFx {
     const LEN: u32 = 21 * 4 + 2 * ColorKey::LEN;
-
-    /// # 契約
-    /// - 拒む: 足りなければ内部の不変条件の違反
-    /// - 後: DDBLTFX の欄 を順に読んだ値
-    /// - 変える: from
-    /// - 失敗: 変えうる from — 読めた欄の分だけ位置が進む
-    fn take(from: &mut Reader<'_>) -> Result<BltFx, End> {
-        let size = from.word()?;
-        let effects = from.words()?;
-        let fill_color = from.word()?;
-        Ok(BltFx { size, effects, fill_color, dest_key: ColorKey::take(from)?, src_key: ColorKey::take(from)? })
-    }
-
-    /// # 契約
-    /// - 後: DDBLTFX の欄 を順に足す
-    /// - 変える: to
-    fn put(&self, to: &mut Writer) {
-        to.word(self.size);
-        to.words(&self.effects);
-        to.word(self.fill_color);
-        self.dest_key.put(to);
-        self.src_key.put(to);
-    }
-}
-
-/// D3DFVF_TLVERTEX の頂点 (32 バイト): sx sy sz rhw color specular tu tv。
-/// 浮動小数点の欄は語の並びのまま持ち、読む側で意味を付ける。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) struct Tlvertex {
-    pub sx: u32,
-    pub sy: u32,
-    pub sz: u32,
-    pub rhw: u32,
-    pub color: u32,
-    pub specular: u32,
-    pub tu: u32,
-    pub tv: u32,
 }
 
 impl Layout for Tlvertex {
     const LEN: u32 = 32;
-
-    /// # 契約
-    /// - 拒む: 足りなければ内部の不変条件の違反
-    /// - 後: sx, sy, sz, rhw, color, specular, tu, tv を順に読んだ値
-    /// - 変える: from
-    /// - 失敗: 変えうる from — 読めた欄の分だけ位置が進む
-    fn take(from: &mut Reader<'_>) -> Result<Tlvertex, End> {
-        let [sx, sy, sz, rhw, color, specular, tu, tv] = from.words::<8>()?;
-        Ok(Tlvertex { sx, sy, sz, rhw, color, specular, tu, tv })
-    }
-
-    /// # 契約
-    /// - 後: sx, sy, sz, rhw, color, specular, tu, tv を順に足す
-    /// - 変える: to
-    fn put(&self, to: &mut Writer) {
-        to.words(&[self.sx, self.sy, self.sz, self.rhw, self.color, self.specular, self.tu, self.tv]);
-    }
 }
 
 #[cfg(test)]
@@ -426,11 +285,12 @@ mod tests {
     }
 
     /// DDBLTFX の欄の位置 (ddraw.h)。
-    const FX_DOCUMENTED: [(&str, usize); 6] = [("dwSize", 0), ("dwFillColor", 80), ("ddckDestColorkey.low", 84), ("ddckDestColorkey.high", 88), ("ddckSrcColorkey.low", 92), ("ddckSrcColorkey.high", 96)];
+    const FX_DOCUMENTED: [(&str, usize); 7] = [("dwSize", 0), ("dwDDFX", 4), ("dwFillColor", 80), ("ddckDestColorkey.low", 84), ("ddckDestColorkey.high", 88), ("ddckSrcColorkey.low", 92), ("ddckSrcColorkey.high", 96)];
 
     fn fx_field(fx: &BltFx, name: &str) -> u32 {
         match name {
             "dwSize" => fx.size,
+            "dwDDFX" => fx.effects,
             "dwFillColor" => fx.fill_color,
             "ddckDestColorkey.low" => fx.dest_key.low,
             "ddckDestColorkey.high" => fx.dest_key.high,
@@ -450,8 +310,8 @@ mod tests {
                 let expected = if other == name { 0xA1B2_C3D4 } else { 0 };
                 assert_eq!(fx_field(&fx, other), expected, "{offset} に置いた値を {other} が読んだ (置いたのは {name})");
             }
-            // 名前を付けない欄 (効果) は名前の欄の間にだけある。
-            assert_eq!(fx.effects, [0; 19], "{name}");
+            // 名前を付けない欄は名前の欄の間にだけある。
+            assert_eq!(fx.rest, [0; 18], "{name}");
         }
     }
 

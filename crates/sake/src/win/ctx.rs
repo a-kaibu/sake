@@ -11,6 +11,7 @@
 //! 引数の組の長さ ([`Args::COUNT`]) から決まる。表に置けるのはこの形の関数だけ ([`Handle`])。
 //! `Windows` 全体を取る処理の関数は書けない。
 
+use crate::win::args::TypedArg;
 use core::marker::PhantomData;
 
 use kome::ThreadId;
@@ -22,6 +23,7 @@ use super::ole32::com::Interface;
 use super::user32::Hwnd;
 use super::{Core, Env, Reply, Windows};
 use crate::end::{Broken, End};
+use super::kernel32::affinity::Mask;
 use super::kernel32::vm::Origin;
 use crate::guest::{PageLen, Va};
 
@@ -31,21 +33,9 @@ pub(crate) type Settle<D> = fn(&mut Ctx<'_, '_, D>, Reply) -> Result<Reply, End>
 /// 処理の関数が自分の状態として借りられる DLL の状態。
 pub(crate) trait DllState: Sized {
     /// プロセスからこの DLL の状態と核を同時に借りる。
-    ///
-    /// # 契約
-    /// - 拒む: なし
-    /// - 後: `win` の中のこの DLL の欄と核の欄
-    /// - 変える: win
-    /// - 失敗: 何も変えない
     fn split(win: &mut Windows) -> (&mut Self, &mut Core);
 
     /// プロセスのこの DLL の状態を読む。
-    ///
-    /// # 契約
-    /// - 拒む: なし
-    /// - 後: `win` の中のこの DLL の欄
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
     fn of(win: &Windows) -> &Self;
 
     /// 処理の関数が戻った後の後始末 (無ければ答えをそのまま返す)。
@@ -66,142 +56,74 @@ pub(crate) struct Ctx<'w, 'e, D: DllState> {
 
 impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     /// プロセスと呼び出しから文脈を作る。
-    ///
-    /// # 契約
-    /// - 拒む: なし
-    /// - 後: `win` と `env` を借りた、位置 `at` の文脈 (文脈を通して変える)
-    /// - 変える: win, env
-    /// - 失敗: 何も変えない
     pub(crate) fn new(win: &'w mut Windows, env: &'w mut Env<'e>, at: At) -> Self {
         Ctx { win, env, at, dll: PhantomData }
     }
 
     /// 呼び出したスレッドと位置。
-    ///
-    /// # 契約
-    /// - 拒む: なし
-    /// - 後: 文脈を作ったときの位置
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
     pub(crate) const fn at(&self) -> At {
         self.at
     }
 
     /// 呼び出したスレッド。
-    ///
-    /// # 契約
-    /// - 拒む: なし
-    /// - 後: 文脈を作ったときのスレッド
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
     pub(crate) const fn thread(&self) -> ThreadId {
         self.at.thread
     }
 
     /// 自分の DLL の状態、プロセスの核、ゲストのメモリを同時に借りる。
-    ///
-    /// # 契約
-    /// - 拒む: なし
-    /// - 後: この DLL の状態、核、メモリの入口
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
     pub(crate) fn parts(&mut self) -> (&mut D, &mut Core, &mut Env<'e>) {
         let (dll, core) = D::split(self.win);
         (dll, core, self.env)
     }
 
     /// 自分の DLL の状態を変えるために借りる。
-    ///
-    /// # 契約
-    /// - 拒む: なし
-    /// - 後: この DLL の状態
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
     pub(crate) fn dll_mut(&mut self) -> &mut D {
         D::split(self.win).0
     }
 
     /// 自分の DLL の状態を読む。
-    ///
-    /// # 契約
-    /// - 拒む: なし
-    /// - 後: この DLL の状態
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
     pub(crate) fn dll(&self) -> &D {
         D::of(self.win)
     }
 
     /// プロセスの核を読む。
-    ///
-    /// # 契約
-    /// - 拒む: なし
-    /// - 後: プロセスの核
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
     pub(crate) const fn core(&self) -> &Core {
         &self.win.core
     }
 
     /// ゲストのメモリと kome の入口。
-    ///
-    /// # 契約
-    /// - 拒む: なし
-    /// - 後: 文脈が借りている入口
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
     pub(crate) const fn env(&mut self) -> &mut Env<'e> {
         self.env
     }
 
     /// プロセス (kome の ProcessId)。
-    ///
-    /// # 契約
-    /// - 拒む: なし
-    /// - 後: 核のプロセス
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
     pub(crate) const fn process(&self) -> kome::ProcessId {
         self.win.core.process
     }
 
     /// 子のプロセス `process` の終了コード (動いていれば `None`)。
-    ///
-    /// # 契約
-    /// - 拒む: [`Windows::process_exit_code`] の拒むもの
-    /// - 後: [`Windows::process_exit_code`] の答え
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号と終了コードはどの値でも (覚えた値を返すだけ)
     #[flux_rs::spec(fn(&Self, kome::ProcessId) -> Result<Option<u32>, End>)]
     pub(crate) fn process_exit_code(&self, process: kome::ProcessId) -> Result<Option<u32>, End> {
         self.win.process_exit_code(process)
     }
 
+    /// プロセス `process` を走らせてよい CPU。
+    pub(in crate::win) fn process_affinity(&self, process: kome::ProcessId) -> Result<Mask, End> {
+        self.win.process_affinity(process)
+    }
+
+    /// プロセス `process` を走らせてよい CPU を `mask` にする。
+    pub(in crate::win) fn confine_process(&mut self, process: kome::ProcessId, mask: Mask) -> Result<(), End> {
+        self.win.confine_process(process, mask)
+    }
+
     /// 子のプロセス `process` の最初のスレッドの終了コード (動いていれば `None`)。
-    ///
-    /// # 契約
-    /// - 拒む: [`Windows::main_thread_exit_code`] の拒むもの
-    /// - 後: [`Windows::main_thread_exit_code`] の答え
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号と終了コードはどの値でも (覚えた値を返すだけ)
     #[flux_rs::spec(fn(&Self, kome::ProcessId) -> Result<Option<u32>, End>)]
     pub(crate) fn main_thread_exit_code(&self, process: kome::ProcessId) -> Result<Option<u32>, End> {
         self.win.main_thread_exit_code(process)
     }
 
     /// スレッド `thread` (どのプロセスのものでも) のゲストに見せるプロセス ID とスレッド ID。
-    ///
-    /// # 契約
-    /// - 拒む: kome が知らないスレッドか、そのプロセスかスレッドの状態が無ければ `End`
-    /// - 後: スレッドのプロセスの ID とスレッドの ID (guest/wndthread.golden、guest/childproc.golden)
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号と終了コードはどの値でも (覚えた値を返すだけ)
     #[flux_rs::spec(fn(&Self, ThreadId) -> Result<(u32, u32), End>)]
     pub(crate) fn guest_ids(&self, thread: ThreadId) -> Result<(u32, u32), End> {
         let process = self.env.kernel.process_of(thread).map_err(End::from)?;
@@ -223,26 +145,12 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     }
 
     /// kome の資源 `object` の印を一つ立てる (イベントを知らせる・スレッドを起こす)。
-    ///
-    /// # 契約
-    /// - 拒む: kome の失敗なら `End`
-    /// - 後: `object` の印が一つ立つ
-    /// - 変える: self.env
-    /// - 失敗: 変えうる self.env — kome の失敗
     pub(crate) fn raise_signal(&mut self, object: kome::ObjectId) -> Result<(), End> {
         self.env.kernel.signal(self.win.core.process, object, kome::SignalOp::Set(1))?;
         Ok(())
     }
 
     /// ゲストのオブジェクト `object` の、仮想関数の表の `slot` 番目の方法の番地。触れられなければ、呼んだ位置の access violation の答え。
-    ///
-    /// # 契約
-    /// - 拒む: kome の失敗なら `End`
-    /// - 後: 表に書いてある番地
-    /// - 変える: self.env
-    /// - 失敗: 変えうる self.env — 読むために借りる。ゲストの状態は変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (読めなければ access violation の答え)
     #[flux_rs::spec(fn(&mut Self, u32, u32) -> Result<Result<u32, Reply>, End>)]
     pub(crate) fn method_at(&mut self, object: u32, slot: u32) -> Result<Result<u32, Reply>, End> {
         match self.read_or_raise::<u32>(Va::new(object))? {
@@ -252,25 +160,11 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     }
 
     /// ゲストの `addr` から `T` を読む。触れられなければ、呼んだ位置の access violation の答え。
-    ///
-    /// # 契約
-    /// - 拒む: kome の失敗なら `End`
-    /// - 後: 読めれば値、触れられなければ呼んだ位置の access violation の答え
-    /// - 変える: self.env
-    /// - 失敗: 変えうる self.env — 読むために借りる。ゲストの状態は変えない
     pub(crate) fn read_or_raise<T: super::abi::Layout>(&mut self, addr: Va) -> Result<Result<T, Reply>, End> {
         super::abi::Guest::or_raise(super::abi::read_value::<T>(self.win.core.process, self.env, addr), self.at)
     }
 
     /// ゲストの `addr` へ `bytes` を書く。触れられなければ、呼んだ位置の access violation の答え。
-    ///
-    /// # 契約
-    /// - 拒む: kome の失敗なら `End`
-    /// - 後: 書ければ `Ok(())`、触れられなければ呼んだ位置の access violation の答え
-    /// - 変える: self.env
-    /// - 失敗: 変えうる self.env — 書く途中で止まる
-    ///
-    /// 篩型で絞らない: 番地とバイト列はどの値でも (ゲストのメモリに書くだけ)
     #[flux_rs::spec(fn(&mut Self, Va, &[u8]) -> Result<Result<(), Reply>, End>)]
     pub(crate) fn write_or_raise(&mut self, addr: Va, bytes: &[u8]) -> Result<Result<(), Reply>, End> {
         super::abi::Guest::or_raise(super::abi::write_bytes(self.win.core.process, self.env, addr, bytes), self.at)
@@ -316,23 +210,11 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     }
 
     /// 続けた読み書き ([`super::abi::batch`]) の結果 `result` の、触れられなかった番地を、呼び出したスレッドのアクセス違反の例外の答えにする。
-    ///
-    /// # 契約
-    /// - 拒む: 触れられなかったなら、この呼び出しの access violation の答え
-    /// - 後: 触れられたなら `result` の値
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
     pub(crate) fn or_raise<T>(&self, result: Result<T, sake_cpu::exec::MemFault>) -> Result<T, Reply> {
         result.map_err(|fault| Reply::Raise(super::access_violation(self.at.eip, fault)))
     }
 
     /// kome の今の時刻。
-    ///
-    /// # 契約
-    /// - 拒む: なし
-    /// - 後: kome の時計の今の時刻
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
     pub(crate) const fn now(&self) -> kome::Instant {
         self.env.kernel.now()
     }
@@ -395,25 +277,11 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     }
 
     /// プロセス全体とメモリの入口。DLL の間の口 (`win/<DLL>/needs.rs`) だけが使う (規則 ctx-needs)。
-    ///
-    /// # 契約
-    /// - 前: `win/<DLL>/needs.rs` か、この文脈の入口から呼ぶ @caller
-    /// - 拒む: なし
-    /// - 後: 文脈が借りているプロセスとメモリの入口
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
     pub(in crate::win) const fn whole(&mut self) -> (&mut Windows, &mut Env<'e>) {
         (self.win, self.env)
     }
 
     /// プロセス全体を読む。DLL の間の口 (`win/<DLL>/needs.rs`) だけが使う (規則 ctx-needs)。
-    ///
-    /// # 契約
-    /// - 前: `win/<DLL>/needs.rs` から呼ぶ @caller
-    /// - 拒む: なし
-    /// - 後: 文脈が借りているプロセス
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
     pub(in crate::win) const fn view(&self) -> &Windows {
         self.win
     }
@@ -422,14 +290,6 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
 /// スタックの一つの語から作る引数の型。
 pub(crate) trait FromArg: Sized {
     /// 語 `raw` を型にする。
-    ///
-    /// # 契約
-    /// - 拒む: なし
-    /// - 後: `raw` のビットをそのまま持つ値
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
     #[flux_rs::spec(fn(u32) -> Self)]
     fn from_arg(raw: u32) -> Self;
 }
@@ -442,25 +302,11 @@ pub(crate) trait SetsLastError: DllState {}
 
 impl<D: SetsLastError> Ctx<'_, '_, D> {
     /// 呼び出したスレッドの最後のエラーを `error` にする (SetLastError)。
-    ///
-    /// # 契約
-    /// - 拒む: スレッドの状態が無いか、スレッド環境へ書けなければ `End`
-    /// - 後: 呼び出したスレッドの最後のエラーは `error`
-    /// - 変える: self.env
-    /// - 失敗: 変えうる self.env — 書く途中で止まる
     pub(crate) fn set_last_error(&mut self, error: WinError) -> Result<(), End> {
         self.win.set_last_error(self.env, self.at.thread, error)
     }
 
     /// 呼び出したスレッドの最後のエラーを `error` にして、`value` を返す答え。
-    ///
-    /// # 契約
-    /// - 拒む: スレッドの状態が無いか、スレッド環境へ書けなければ `End`
-    /// - 後: 呼び出したスレッドの最後のエラーは `error` で、`value` を返す答え
-    /// - 変える: self.env
-    /// - 失敗: 変えうる self.env — 書く途中で止まる
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
     #[flux_rs::spec(fn(&mut Self, WinError, u32) -> Result<Reply, End>)]
     pub(crate) fn fail(&mut self, error: WinError, value: u32) -> Result<Reply, End> {
         self.set_last_error(error)?;
@@ -477,17 +323,6 @@ impl FromArg for u32 {
     }
 }
 
-/// WORD の引数 (ATOM など)。上の 16 ビットは、呼び出し元の置いた余りで意味が無い。
-impl FromArg for u16 {
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-    #[flux_rs::spec(fn(u32) -> Self)]
-    fn from_arg(raw: u32) -> Self {
-        let [low, high, _, _] = raw.to_le_bytes();
-        u16::from_le_bytes([low, high])
-    }
-}
-
 impl FromArg for i32 {
     ///
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
@@ -496,6 +331,32 @@ impl FromArg for i32 {
         raw.cast_signed()
     }
 }
+
+impl FromArg for f32 {
+    ///
+    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+    #[flux_rs::spec(fn(u32) -> Self)]
+    fn from_arg(raw: u32) -> Self {
+        f32::from_bits(raw)
+    }
+}
+
+/// 1 バイトと 2 バイトの整数の引数。語の下の方だけを使い、上のビットは呼び出し側のごみ (stdcall)。
+macro_rules! narrow_args {
+    ($($number:ident [$($low:ident),+]),+) => {$(
+        impl FromArg for $number {
+            ///
+            /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+            #[flux_rs::spec(fn(u32) -> Self)]
+            fn from_arg(raw: u32) -> Self {
+                let [$($low,)+ ..] = raw.to_le_bytes();
+                $number::from_le_bytes([$($low),+])
+            }
+        }
+    )+};
+}
+
+narrow_args!(u8 [low], i8 [low], u16 [low, high], i16 [low, high]);
 
 impl FromArg for Va {
     ///
@@ -542,14 +403,6 @@ pub(crate) trait Args: Sized {
     const COUNT: usize;
 
     /// スタックから読んだ語の並びを組にする。
-    ///
-    /// # 契約
-    /// - 拒む: 語の数が [`Args::COUNT`] でなければ `None`
-    /// - 後: 語を順に [`FromArg`] で変えた組
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     #[flux_rs::spec(fn(&[u32]) -> Option<Self>)]
     fn from_words(words: &[u32]) -> Option<Self>;
 }
@@ -574,6 +427,20 @@ impl<const N: usize> Args for [u32; N] {
     #[flux_rs::spec(fn(&[u32]) -> Option<Self>)]
     fn from_words(words: &[u32]) -> Option<Self> {
         words.try_into().ok()
+    }
+}
+
+/// 倍精度の数の並び。一つの数に二つの語 (下の語が先)。
+impl<const N: usize> Args for [f64; N] {
+    const COUNT: usize = N * 2;
+
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+    #[flux_rs::spec(fn(&[u32]) -> Option<Self>)]
+    fn from_words(words: &[u32]) -> Option<Self> {
+        let (pairs, []) = words.as_chunks::<2>() else { return None };
+        let pairs: [[u32; 2]; N] = pairs.try_into().ok()?;
+        Some(pairs.map(|[low, high]| f64::from_bits(u64::from(high) << 32 | u64::from(low))))
     }
 }
 
@@ -611,13 +478,8 @@ tuple_args!(14; A1 w1, A2 w2, A3 w3, A4 w4, A5 w5, A6 w6, A7 w7, A8 w8, A9 w9, A
 const _: () = assert!(MAX_ARGS == 14, "tuple_args! の組の長さを MAX_ARGS に合わせる");
 
 /// 引数の数を表の行の 1 バイトにする。[`MAX_ARGS`] を超える数はコンパイルで拒む。
-///
-/// # 契約
-/// - 前: `count` は [`MAX_ARGS`] (14) 以下 (呼ぶ側は型の組から数える) @flux
-/// - 拒む: `count` が [`MAX_ARGS`] より多い (定数の評価が止まり、コンパイルの誤りになる)
-/// - 後: `count` の下位のバイト
 #[flux_rs::spec(fn(usize{v: v <= 14}) -> u8)]
-const fn arg_byte(count: usize) -> u8 {
+pub(crate) const fn arg_byte(count: usize) -> u8 {
     assert!(count <= MAX_ARGS, "引数の数が MAX_ARGS を超える");
     let [low, ..] = count.to_le_bytes();
     low
@@ -632,12 +494,6 @@ pub(crate) trait Handle<M>: Copy {
     const ARGS: u8;
 
     /// 呼び出しを処理する。
-    ///
-    /// # 契約
-    /// - 拒む: 引数の語の数が表と違えば `End`
-    /// - 後: 処理の関数の答え
-    /// - 変える: win, env
-    /// - 失敗: 変えうる win, env — 処理の関数に従う
     fn handle(self, win: &mut Windows, env: &mut Env<'_>, call: &Call<'_>) -> Result<Reply, End>;
 }
 
@@ -662,24 +518,23 @@ where
 }
 
 /// 処理の関数の引数の数 (表の行の `args`)。
-///
-/// # 契約
-/// - 拒む: 引数が [`MAX_ARGS`] より多い処理の関数 (コンパイルの誤り)
-/// - 後: 処理の関数の引数の数
-///
-/// 篩型で絞らない: 個数は型で決まる定数 (H::ARGS を返すだけ)
 #[flux_rs::spec(fn<M, H>(&H) -> u8)]
 pub(crate) const fn args_of<M, H: Handle<M>>(_: &H) -> u8 {
     H::ARGS
 }
 
 /// 表の行の処理を呼ぶ。
-///
-/// # 契約
-/// - 拒む: [`Handle::handle`] に従う
-/// - 後: [`Handle::handle`] に従う
-/// - 変える: win, env
-/// - 失敗: 変えうる win, env — 処理の関数に従う
 pub(crate) fn dispatch<M, H: Handle<M>>(handler: H, win: &mut Windows, env: &mut Env<'_>, call: &Call<'_>) -> Result<Reply, End> {
     handler.handle(win, env, call)
 }
+
+/// 引数が全て型つきの組。
+pub(crate) trait TypedArgs: Args {}
+
+impl<A: TypedArg + FromArg> TypedArgs for (A,) {}
+impl<A: TypedArg + FromArg, B: TypedArg + FromArg> TypedArgs for (A, B) {}
+impl<A: TypedArg + FromArg, B: TypedArg + FromArg, C: TypedArg + FromArg> TypedArgs for (A, B, C) {}
+
+/// `api!(.., typed f)` の行で、`f` の引数が全て型つきだとコンパイルで確かめる。
+#[flux_rs::spec(fn<D, A, F>(&F))]
+pub(crate) const fn typed_args<D: DllState, A: TypedArgs, F: Fn(&mut Ctx<'_, '_, D>, A) -> Result<Reply, End>>(_: &F) {}

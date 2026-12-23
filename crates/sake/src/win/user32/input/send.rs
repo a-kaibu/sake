@@ -82,11 +82,6 @@ enum Sent {
 /// INPUT の 7 語 (type と、28 バイトの共用体の大きい方 MOUSEINPUT の 6 語) を名前のある欄へ分ける。
 /// KEYBDINPUT は wVk・wScan・dwFlags・time・dwExtraInfo、MOUSEINPUT は dx・dy・mouseData・
 /// dwFlags・time・dwExtraInfo。
-///
-/// # 契約
-/// - 後: type で分けた KEYBDINPUT・MOUSEINPUT の欄。他の種類は `Other`
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn([u32; 7]) -> SentInput)]
 const fn sent_input(words: [u32; 7]) -> SentInput {
     let [kind, first, second, third, fourth, fifth, _extra] = words;
@@ -101,13 +96,6 @@ const fn sent_input(words: [u32; 7]) -> SentInput {
 }
 
 /// 画面 `screen` の、INPUT 一つを出来事にする。
-///
-/// # 契約
-/// - 拒む: 時刻の指定、KEYEVENTF_SCANCODE と知らない旗、仮想キーか拡張キーを伴う KEYEVENTF_UNICODE、256 以上の仮想キー、8 ビットを超える走査コード、位置への動きかボタンかホイールか、ポインタの加速を受けない 0 でない相対の動きの一つ以外の MOUSEEVENTF、0 から 65535 でない位置、16 ビットを超えるホイールの量、INPUT_HARDWARE と知らない種類なら `End`
-/// - 後: INPUT 一つの出来事 (キー、文字、ボタン、ホイール、動き)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn([u32; 7], Screen) -> Result<Sent, End>)]
 fn input_event(words: [u32; 7], screen: Screen) -> Result<Sent, End> {
     const API: &str = "SendInput";
@@ -156,14 +144,8 @@ fn input_event(words: [u32; 7], screen: Screen) -> Result<Sent, End> {
     }
 }
 
-/// # 契約
-/// - 拒む: 大きさが INPUT でないか 0 個なら ERROR_INVALID_PARAMETER で 0。1024 個を超えるか、`input_event` の拒むものなら `End`。読めなければ access violation
-/// - 後: 全ての INPUT を出来事にしてから、順に注入して個数を返す
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — INPUT を読むために借りる。注入の途中で止まれば、それまでの出来事が残る
-/// - 順序: 全ての INPUT を読んで確かめ終えてから注入する
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 全ての INPUT を出来事にしてから、順に注入し、呼んだプロセスを最後の入力を受けたもの ([`crate::win::user32::input::Desktop::sender`]) にして
+/// 個数を返す。
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::user32) fn send_input(ctx: &mut Ctx<'_, '_, User>, (count, inputs, size): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "SendInput";
@@ -200,5 +182,7 @@ pub(in crate::win::user32) fn send_input(ctx: &mut Ctx<'_, '_, User>, (count, in
             }
         }
     }
+    let process = ctx.core().process;
+    ctx.dll_mut().desktop.sender = Some(process);
     Ok(Reply::Return(count))
 }

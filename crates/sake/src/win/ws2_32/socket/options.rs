@@ -103,12 +103,6 @@ const fn got(kind: Kind, option: SocketOption, length: u32) -> Got {
 }
 
 /// 通し番号 `key` のソケットの覚え。
-///
-/// # 契約
-/// - 拒む: 無ければ `state` の失敗 ([`find`] が確かめてある)
-/// - 後: その覚え
-/// - 変える: ctx
-/// - 失敗: 何も変えない
 fn entry<'c>(ctx: &'c mut Ctx<'_, '_, Ws2_32>, key: SocketKey) -> Result<&'c mut Socket, End> {
     ctx.dll_mut().sockets.entries.get_mut(&key).ok_or(state("確かめたソケットの覚えが無い"))
 }

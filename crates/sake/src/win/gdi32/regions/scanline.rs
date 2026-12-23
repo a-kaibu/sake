@@ -22,14 +22,6 @@ pub(crate) enum Mode {
 
 impl Mode {
     /// 番号から。測っていない番号なら `None`。
-    ///
-    /// # 契約
-    /// - 拒む: なし
-    /// - 後: 1 は And、2 は Or、3 は Xor、4 は Diff、5 は Copy
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(u32) -> Option<Mode>)]
     pub(crate) const fn of(mode: u32) -> Option<Self> {
         match mode {
@@ -44,14 +36,6 @@ impl Mode {
 }
 
 /// 左の昇順に並んだ区間の列を、重なりか接するものを併合した区間の列にする。
-///
-/// # 契約
-/// - 前: `runs` は左の昇順
-/// - 後: 同じ点の組を持つ、左の昇順で重ならず接もしない区間の組
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(Vec<(i64, i64)>) -> Vec<(i64, i64)>)]
 fn coalesce_runs(runs: Vec<(i64, i64)>) -> Vec<(i64, i64)> {
     let mut merged: Vec<(i64, i64)> = Vec::with_capacity(runs.len());
@@ -68,14 +52,6 @@ fn coalesce_runs(runs: Vec<(i64, i64)>) -> Vec<(i64, i64)> {
 }
 
 /// 和。二つの並んだ区間列を一度だけ前へ読む (線形マージ)。
-///
-/// # 契約
-/// - 前: `a`・`b` は左の昇順で重ならない
-/// - 後: 和の、左の昇順で重ならない区間の組
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[(i64, i64)], &[(i64, i64)]) -> Vec<(i64, i64)>)]
 fn or_runs(a: &[(i64, i64)], b: &[(i64, i64)]) -> Vec<(i64, i64)> {
     let mut runs = Vec::with_capacity(a.len().saturating_add(b.len()));
@@ -101,14 +77,6 @@ fn or_runs(a: &[(i64, i64)], b: &[(i64, i64)]) -> Vec<(i64, i64)> {
 }
 
 /// 重なり。二つのカーソルを、終わりの早い側から前へ進める。
-///
-/// # 契約
-/// - 前: `a`・`b` は左の昇順で重ならない
-/// - 後: 重なりの、左の昇順で重ならない区間の組
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[(i64, i64)], &[(i64, i64)]) -> Vec<(i64, i64)>)]
 fn and_runs(a: &[(i64, i64)], b: &[(i64, i64)]) -> Vec<(i64, i64)> {
     let mut out = Vec::new();
@@ -130,14 +98,6 @@ fn and_runs(a: &[(i64, i64)], b: &[(i64, i64)]) -> Vec<(i64, i64)> {
 }
 
 /// 差。`b` の区間は `a` を左から右へ追い越さないので、両方の列を一度だけ読む。
-///
-/// # 契約
-/// - 前: `a`・`b` は左の昇順で重ならない
-/// - 後: 差の、左の昇順で重ならない区間の組
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[(i64, i64)], &[(i64, i64)]) -> Vec<(i64, i64)>)]
 fn diff_runs(a: &[(i64, i64)], b: &[(i64, i64)]) -> Vec<(i64, i64)> {
     let mut out = Vec::new();
@@ -206,12 +166,7 @@ struct BandCursor<'a> {
 }
 
 impl<'a> BandCursor<'a> {
-    /// # 契約
-    /// - 後: 空でない矩形を上の辺の順に持つ器
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
+    /// 空でない矩形を上の辺の順に持つ器。
     #[flux_rs::spec(fn(&[Area]) -> BandCursor)]
     fn new(rects: &'a [Area]) -> BandCursor<'a> {
         let mut rects: Vec<&Area> = rects.iter().filter(|rect| rect.right > rect.left && rect.bottom > rect.top).collect();
@@ -220,14 +175,6 @@ impl<'a> BandCursor<'a> {
     }
 
     /// 行 `y` から始まる帯の x の区間の組。
-    ///
-    /// # 契約
-    /// - 前: `y` は前の呼び出し以降だけ進む
-    /// - 後: その帯を覆う矩形の x の区間を併合した、左の昇順で重ならない区間の組
-    /// - 変える: self.next, self.active
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     #[flux_rs::spec(fn(&mut Self, i64) -> Vec<(i64, i64)>)]
     fn runs(&mut self, y: i64) -> Vec<(i64, i64)> {
         self.active.retain(|&(_, _, bottom)| bottom > y);
@@ -250,13 +197,6 @@ impl<'a> BandCursor<'a> {
 ///
 /// 全ての矩形の上下の辺の位置で帯に分け、帯ごとにモードの演算をし、同じ区間の並びが続く帯は縦に
 /// 繋げる。矩形は上から下へ、同じ上なら左から右へ (guest/gdirgn.golden の GetRegionData の並び)。
-///
-/// # 契約
-/// - 後: 演算の結果の領域を、互いに重ならない正規の並びの矩形で持つ
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
 #[flux_rs::spec(fn(&[Area], &[Area], Mode) -> Region)]
 pub(crate) fn combine_scanline(a: &[Area], b: &[Area], mode: Mode) -> Region {
     let mut ys: Vec<i64> = a.iter().chain(b.iter()).flat_map(|rect| [rect.top, rect.bottom]).collect();
@@ -288,12 +228,7 @@ struct Bands {
 }
 
 impl Bands {
-    /// # 契約
-    /// - 前: 行は昇順、各行の区間は左から重ならず並ぶ
-    /// - 後: 区間の列が変わる行で直前の帯を閉じ、新しい帯を始める
-    /// - 変える: self.areas, self.runs, self.top
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+    /// 区間の列が変わる行で直前の帯を閉じ、新しい帯を始める。
     #[flux_rs::spec(fn(&mut Self, i64, Vec<(i64, i64)>))]
     fn push(&mut self, y: i64, runs: Vec<(i64, i64)>) {
         if self.runs != runs {
@@ -302,12 +237,7 @@ impl Bands {
         }
     }
 
-    /// # 契約
-    /// - 前: 行は昇順、各行の区間は左から重ならず並ぶ
-    /// - 後: 直前の帯を矩形にして出力に加える
-    /// - 変える: self.areas, self.runs, self.top
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    /// 直前の帯を矩形にして出力に加える。
     #[flux_rs::spec(fn(&mut Self, i64))]
     fn close(&mut self, bottom: i64) {
         for (left, right) in self.runs.drain(..) {
@@ -316,12 +246,7 @@ impl Bands {
         self.top = bottom;
     }
 
-    /// # 契約
-    /// - 前: 行は昇順、各行の区間は左から重ならず並ぶ
-    /// - 後: 最後の帯まで閉じた順の矩形の列を返す
-    /// - 変える: なし
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+    /// 最後の帯まで閉じた順の矩形の列を返す。
     #[flux_rs::spec(fn(Self, i64) -> Vec<Area>)]
     fn finish(mut self, bottom: i64) -> Vec<Area> {
         self.close(bottom);
@@ -337,14 +262,6 @@ struct Crossing {
 }
 
 /// 交差を対にする (塗りの形で)。
-///
-/// # 契約
-/// - 前: `crossings` は x の昇順
-/// - 後: 塗る区間の対。交互なら単に並んで対、巻数なら深さが 0 から入って 0 に戻るまで
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
 #[flux_rs::spec(fn(&[Crossing], bool) -> Vec<(&Crossing, &Crossing)>)]
 fn pair_crossings(crossings: &[Crossing], winding: bool) -> Vec<(&Crossing, &Crossing)> {
     let mut spans = Vec::new();
@@ -383,14 +300,6 @@ struct PolyEdge {
 
 impl PolyEdge {
     /// 行 `y` での交差。
-    ///
-    /// # 契約
-    /// - 前: `yt <= y < bottom`
-    /// - 後: この辺と走査線の交差 (x = num/den)
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&Self, i64) -> Crossing)]
     fn crossing(&self, y: i64) -> Crossing {
         let dy = i128::from(self.dy);
@@ -401,13 +310,6 @@ impl PolyEdge {
 
 
 /// i128 を i64 の両端に潰す。
-///
-/// # 契約
-/// - 後: i64 の範囲に潰した値
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(i128) -> i64)]
 fn clamp64(v: i128) -> i64 {
     i64::try_from(v.clamp(i128::from(i64::MIN), i128::from(i64::MAX))).unwrap_or(0)

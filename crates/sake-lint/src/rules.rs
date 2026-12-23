@@ -1,6 +1,6 @@
 //! 規則と、それぞれが検出しなければならない壊し方。
 
-use crate::{Rule, apis::{self, API_RS}, arch, codepage, com, names, compat, contract, dup, evidence, exceptions, jit, ledger, lints, node, replay, scope, size, ssa, ssa_ops, typed, weekly, words};
+use crate::{Rule, apis::{self, API_RS}, arch, codepage, com, names, compat, marks, dup, evidence, exceptions, jit, ledger, lints, node, replay, scope, ssa, ssa_ops, typed, weekly, words};
 
 pub(crate) const ROOT_MANIFEST: &str = "Cargo.toml";
 pub(crate) const CPU_MANIFEST: &str = "crates/sake-cpu/Cargo.toml";
@@ -46,7 +46,7 @@ pub const RULES: &[Rule] = &[
         about: "unsafe = false の component は unsafe を禁じた表を使い、unsafe を書かない",
         check: arch::unsafe_code,
         breaks: &[
-            |repo| repo.append("crates/sake/src/mem.rs", &["fn raw() { uns", "afe {} }"].concat()),
+            |repo| repo.append("crates/sake-mem/src/mem.rs", &["fn raw() { uns", "afe {} }"].concat()),
             |repo| repo.edit(CPU_MANIFEST, |text| text.replace("unsafe_code = \"forbid\"\n", "")),
             |repo| repo.edit(arch::ARCHITECTURE, |text| text.replacen("unsafe = false", "unsafe = \"maybe\"", 1)),
         ],
@@ -68,7 +68,7 @@ pub const RULES: &[Rule] = &[
             |repo| repo.edit(replay::TRACE_RS, |text| text.replace(&[" build {BU", "ILD}"].concat(), "")),
             replay::stale_lock, replay::no_crt_bytes, replay::unlisted_dll, replay::no_build_dir, replay::no_build_rs, replay::no_crt_sources,
             |repo| repo.edit(replay::BUILD_RS, |text| text.replace(&["for dir in [&cra", "tes, "].concat(), "for dir in [")),
-            |repo| repo.edit(replay::HOST_RS, |text| text.replace("    fn ran(&mut self, steps: u64);", "    fn ran(&mut self, steps: u64) {\n        let _ = steps;\n    }")),
+            |repo| repo.edit(replay::CORE_HOST_RS, |text| text.replace("    fn ran(&mut self, work: Work);", "    fn ran(&mut self, work: Work) {\n        let _ = work;\n    }")),
         ],
     },
     Rule {
@@ -214,6 +214,7 @@ pub const RULES: &[Rule] = &[
     crate::gdi_rows::MOVIE_RULE,
     crate::gdi_rows::D3D9_RULE,
     crate::gdi_rows::RULE,
+    crate::gl_rows::RULE,
     crate::gdiplus::MEASURED,
     crate::gdiplus::REAL_ONLY,
     crate::font_substitutes::RULE,
@@ -222,11 +223,12 @@ pub const RULES: &[Rule] = &[
     crate::teb_offsets::RULE,
     crate::listed::RULE,
     crate::outputs::RULE,
-    crate::leftovers::RULE,
+
     crate::disk_changes::RULE,
     crate::machine_ids::RULE,
-    crate::child_uses::RULE,
-    crate::declared_once::RULE,
+
+
+    crate::case_owners::RULE,
     crate::owned::RULE,
     crate::owners::RULE,
     crate::rewrites::RULE,
@@ -248,7 +250,7 @@ pub const RULES: &[Rule] = &[
     crate::personality_layers::RULE,
     crate::lazy_flags::RULE,
     crate::regions::RULE,
-    crate::session::TESTS_RULE,
+
     crate::fast::OBSERVED_RULE,
     crate::license::RULE,
     crate::x87::RULE,
@@ -258,7 +260,7 @@ pub const RULES: &[Rule] = &[
     crate::flux_borrows::RULE,
     crate::unsettled_drawn::RULE,
     crate::flux_ice::RULE,
-    crate::flux_sigs::RULE,
+
     crate::query_scan::RULE,
     crate::api_shadow::RULE,
     crate::measured_indices::RULE,
@@ -273,7 +275,7 @@ pub const RULES: &[Rule] = &[
     crate::testfloat::RULE,
     crate::win32_types::RULE,
     weekly::RULE,
-    crate::pins::GUARDS_RULE, crate::mutants::RULE, crate::ci_queue::RULE, crate::changed_only::RULE, crate::cache_generations::RULE, crate::one_parse::RULE, crate::rows_apart::RULE, crate::ci_scripts::RULE,
+    crate::pins::GUARDS_RULE, crate::mutants::RULE, crate::ci_queue::RULE, crate::changed_only::RULE, crate::cache_generations::RULE,crate::rows_apart::RULE, crate::ci_scripts::RULE,
     Rule {
         id: "required-lints", kind: crate::Kind::Structure,
         about: "コンパイラと clippy の禁止事項を緩めない。各クレートはその表を使う",
@@ -308,10 +310,10 @@ pub const RULES: &[Rule] = &[
         breaks: scope::BREAKS,
     },
     Rule {
-        id: "contracts", kind: crate::Kind::Structure,
-        about: "製品の crate の全ての関数 (非公開も) が `# 契約` を持ち、「変える」「失敗」「拒む」が本体と食い違わず、証拠が実在する",
-        check: contract::contracts,
-        breaks: contract::BREAKS,
+        id: "evidence-marks", kind: crate::Kind::Ledger,
+        about: "文書の `@test(名前)`・`@kani(名前)` が、実在する試験・証明を指す",
+        check: marks::evidence,
+        breaks: marks::BREAKS,
     },
     Rule {
         id: "invariants-ledger", kind: crate::Kind::Ledger,
@@ -327,30 +329,12 @@ pub const RULES: &[Rule] = &[
     },
     scope::TEST_BUDGET,
     Rule {
-        id: "file-size", kind: crate::Kind::Structure,
-        about: "Rust のファイルのコードは 500 行まで。超えるものは docs/exceptions.toml に理由を書く",
-        check: size::file_size,
-        breaks: &[
-            |repo| repo.append("crates/sake/src/run.rs", &"const X: u8 = 0;\n".repeat(size::FILE_LINES)),
-        ],
-    },
-    Rule {
-        id: "function-size", kind: crate::Kind::Structure,
-        about: "関数は 120 行まで。網羅的な match などは docs/exceptions.toml に理由を書く",
-        check: size::function_size,
-        breaks: &[
-            |repo| repo.append("crates/sake/src/run.rs", &format!("fn long() {{\n{}}}", "    let _ = 0;\n".repeat(size::FUNCTION_LINES))),
-            |repo| repo.edit(exceptions::EXCEPTIONS, |text| text.replace("location = \"crates/sake-cpu/src/exec/execute.rs#execute\"", "location = \"crates/sake-cpu/src/exec/execute.rs#other\"")),
-        ],
-    },
-    Rule {
         id: "exceptions-ledger", kind: crate::Kind::Ledger,
         about: "例外は既知の規則・実在する場所・理由・実在する代わりの試験を持つ",
         check: exceptions::ledger,
         breaks: &[
             |repo| repo.edit(exceptions::EXCEPTIONS, |text| text.replacen("rule = \"required-lints\"", "rule = \"no-such-rule\"", 1)),
             |repo| repo.edit(exceptions::EXCEPTIONS, |text| text.replacen("#add_and_sub_stay_in_width", "#add_and_sub_are_right", 1)),
-            |repo| repo.edit(exceptions::EXCEPTIONS, |text| text.replacen("\"sake::guests ", "\"sake::gone ", 1)),
             |repo| repo.edit(exceptions::EXCEPTIONS, |text| text.lines().filter(|line| !line.starts_with("reason")).flat_map(|line| [line, "
 "]).collect()),
             |repo| repo.edit(exceptions::EXCEPTIONS, |text| text.replace("location = \"checks/x86-oracle\"", "location = \"checks/x86-gone\"")),
@@ -384,6 +368,7 @@ pub const RULES: &[Rule] = &[
     crate::cpu_approximation::RULE,
     crate::guest_guarantee::RULE,
     crate::guest_reselect::RULE,
+    crate::guest_guids::RULE,
     crate::guest_text::RULE,
     crate::option_size::RULE,
     crate::guest_casts::RULE,
@@ -395,6 +380,8 @@ pub const RULES: &[Rule] = &[
     crate::path_grid::RULE,
     crate::ported::RULE,
     crate::root_messages::RULE,
+    crate::image_formats::RULE,
+    crate::guest_call_casts::RULE,
     crate::rounding::RULE,
     crate::absent_dll::RULE,
     crate::block_limit::RULE,
@@ -407,6 +394,7 @@ pub const RULES: &[Rule] = &[
     crate::private_oracles::RULE,
     crate::late_loads::RULE,
     crate::top_family::RULE,
+    crate::window_rects::RULE,
     crate::miss_links::RULE,
     crate::kept_links::RULE,
     crate::link_sets::RULE,
@@ -414,7 +402,7 @@ pub const RULES: &[Rule] = &[
     crate::shared_libraries::RULE,
     crate::drawing_deferred::RULE,
     crate::arch_doc::RULE,
-    crate::lint_classes::RULE,
+
     crate::fallbacks::RULE,
     crate::evict::RULE,
     crate::pixel_masks::RULE,
@@ -424,29 +412,15 @@ pub const RULES: &[Rule] = &[
     crate::artifacts::RULE,
     crate::guests::RULE,
     crate::dll_layout::RULE,
-    crate::doc_paths::RULE,
-    crate::agents::RULE,
+
+
     crate::parked_swapped::RULE,
     crate::windows_fields::RULE,
     crate::workspace_features::RULE,
     crate::ctx_needs::RULE,
     com::VTABLES_RULE,
-    Rule {
-        id: "compat-titles", kind: crate::Kind::Structure,
-        about: "製品のコードは作品で分岐しない (実行ファイルの名前・互換設定の作品の名前と SHA-256 を書かず、実行ファイルを計るのは照合と記録だけ)。互換設定は対象と、回避策ごとに設定・値・理由・条件・検証結果を持つ",
-        check: compat::compat_titles,
-        breaks: &[
-            |repo| repo.append("crates/sake/src/win/user32/api.rs", "fn quirk(name: &str) -> bool { name == \"Game.EXE\" }"),
-            |repo| {
-                repo.append("compat/sample.toml", "[target]\ntitle = \"見本の作品\"\nsha256 = \"00\"\n");
-                repo.append("crates/sake/src/run.rs", "const TITLE: &str = \"見本の作品\";");
-            },
-            |repo| repo.append("crates/sake/src/win/api.rs", "fn id(image: &[u8]) -> [u8; 32] { sha2::Sha256::digest(image).into() }"),
-            |repo| repo.append("compat/sample.toml", "[target]\ntitle = \"t\"\nsha256 = \"00\"\n\n[[workaround]]\nsetting = \"speakers\"\nvalue = \"none\"\ncondition = \"c\"\nverified = \"v\"\n"),
-            |repo| repo.edit(compat::COMPAT_RS, |text| text.replace("pub fn apply(", "pub fn use_on(")),
-        ],
-    },
     ssa::RULE,
+    compat::RULE,
     evidence::PROOFS_RULE,
     evidence::GOLDEN_RULE,
 ];

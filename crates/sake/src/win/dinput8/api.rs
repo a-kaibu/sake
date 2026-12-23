@@ -37,9 +37,6 @@ pub(crate) const E_NOINTERFACE: u32 = 0x8000_4002;
 const DIERR_DEVICENOTREG: u32 = 0x8004_0154;
 
 /// `kind` のオブジェクトの `face` の仮想関数の表。
-///
-/// # 契約
-/// - 後: 種類と面ごとの表
 const fn interface(kind: Kind, face: Face) -> &'static Interface {
     match (kind, face) {
         (Kind::Input(Edition::Eight), Face::Ansi) => &vtables::IDIRECTINPUT8A,
@@ -99,14 +96,6 @@ pub(crate) fn refused(ctx: &mut Ctx<'_, '_, Dinput8>, out: Va, result: u32) -> R
 }
 
 /// 新しいオブジェクトを求める GUID (集約しない)。
-///
-/// # 契約
-/// - 拒む: 集約なら `End`。GUID を読めなければ access violation
-/// - 後: `at` の GUID
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, &str, Va, u32) -> Result<Result<[u8; 16], Reply>, End>)]
 fn requested(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, at: Va, outer: u32) -> Result<Result<[u8; 16], Reply>, End> {
     if outer != 0 {
@@ -371,40 +360,18 @@ pub(crate) fn enum_devices(ctx: &mut Ctx<'_, '_, Dinput8>, (this, kind, callback
 }
 
 /// 装置の状態を書き換えられる形で借りる。
-///
-/// # 契約
-/// - 拒む: 装置でないポインタなら `End`
-/// - 後: 装置の状態
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, &str, u32) -> Result<&mut Device, End>)]
 fn device<'a>(ctx: &'a mut Ctx<'_, '_, Dinput8>, api: &'static str, this: u32) -> Result<&'a mut Device, End> {
     ctx.dll_mut().objects.device(this).ok_or(unsupported(api, Dinput8Case::NotDevice))
 }
 
 /// 装置の種類。
-///
-/// # 契約
-/// - 拒む: 装置でないポインタなら `End`
-/// - 後: 装置の種類
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<Dinput8>, &str, u32) -> Result<Gear, End>)]
 fn gear(ctx: &Ctx<'_, '_, Dinput8>, api: &'static str, this: u32) -> Result<Gear, End> {
     ctx.dll().objects.kind(this).and_then(Kind::gear).ok_or(unsupported(api, Dinput8Case::NotDevice))
 }
 
 /// 装置を作った DLL の世代。
-///
-/// # 契約
-/// - 拒む: オブジェクトのポインタでなければ `End`
-/// - 後: 世代
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<Dinput8>, &str, u32) -> Result<Edition, End>)]
 fn edition(ctx: &Ctx<'_, '_, Dinput8>, api: &'static str, this: u32) -> Result<Edition, End> {
     ctx.dll().objects.kind(this).map(Kind::edition).ok_or(unsupported(api, Dinput8Case::NotDevice))

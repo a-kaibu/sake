@@ -7,19 +7,12 @@ use super::frame::start;
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use super::Dsound;
-use crate::host::{Output, Sound, SoundFormat, SoundStream};
+use crate::host::{Output, Sound, SoundStream};
 use crate::win::{Env, state};
 
 const API: &str = "IDirectSoundBuffer::Play";
 
-/// # 契約
-/// - 前: target はバッファの本体の番地
-/// - 拒む: ホストへ渡せない PCM 形式なら End
-/// - 後: 再生中の二次バッファの流れを一度だけ開き、再生の起点から出力を始める
-/// - 変える: buffer, env
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+/// 再生中の二次バッファの流れを一度だけ開き、再生の起点から出力を始める。
 #[flux_rs::spec(fn(&mut Buffer, &mut Env, u32) -> Result<(), End>)]
 pub(super) fn open(buffer: &mut Buffer, env: &mut Env<'_>, target: u32) -> Result<(), End> {
     if buffer.primary.is_some() || buffer.output.is_some() || !buffer.is_playing(env.kernel.now()) {
@@ -27,21 +20,14 @@ pub(super) fn open(buffer: &mut Buffer, env: &mut Env<'_>, target: u32) -> Resul
     }
     let rate = buffer.frequency();
     let avg = rate.saturating_mul(u32::from(buffer.wave.align));
-    if rate > 200_000 || crate::win::winmm::device::Pcm::new(1, buffer.wave.channels, rate, avg, buffer.wave.align, buffer.wave.bits).is_err() {
-        return Err(crate::win::api::unsupported(API, DsoundCase::UnplayablePcm));
-    }
-    let format = SoundFormat { rate, channels: buffer.wave.channels, bits: buffer.wave.bits };
+    let pcm = crate::win::winmm::device::Pcm::new(1, buffer.wave.channels, rate, avg, buffer.wave.align, buffer.wave.bits);
+    let format = pcm.ok().filter(|_| rate <= 200_000).ok_or(crate::win::api::unsupported(API, DsoundCase::UnplayablePcm))?.sound();
     env.outputs.push(Output::Sound(Sound::Open { stream: SoundStream(target), format }));
     buffer.output = Some(u64::from(start(buffer.pos, buffer.wave.align)));
     Ok(())
 }
 
-/// # 契約
-/// - 前: target はバッファの本体の番地
-/// - 後: 開いた出力だけを一度閉じる
-/// - 変える: buffer, env
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+/// 開いた出力だけを一度閉じる。
 #[flux_rs::spec(fn(&mut Buffer, &mut Env, u32))]
 pub(crate) fn close(buffer: &mut Buffer, env: &mut Env<'_>, target: u32) {
     if buffer.output.take().is_some() {
@@ -49,14 +35,7 @@ pub(crate) fn close(buffer: &mut Buffer, env: &mut Env<'_>, target: u32) {
     }
 }
 
-/// # 契約
-/// - 前: target はバッファの本体の番地
-/// - 拒む: バッファが無いか音のデータを読めなければ End
-/// - 後: 既に渡した区間を除き、折り返した回数も含めて順に出力する。自然終了なら流れを閉じる
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 音の読み出しや出力の途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+/// 既に渡した区間を除き、折り返した回数も含めて順に出力する。自然終了なら流れを閉じる。
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, u32) -> Result<(), End>)]
 pub(super) fn advance(ctx: &mut Ctx<'_, '_, Dsound>, target: u32) -> Result<(), End> {
     let now = ctx.now();
@@ -88,10 +67,7 @@ pub(super) fn advance(ctx: &mut Ctx<'_, '_, Dsound>, target: u32) -> Result<(), 
     Ok(())
 }
 
-/// # 契約
-/// - 前: 再生の起点を pos に移した直後
-/// - 後: 移動で飛ばした区間を鳴らさず、次の出力を移動先から始める
-/// - 変える: buffer
+/// 移動で飛ばした区間を鳴らさず、次の出力を移動先から始める。
 pub(super) fn seek(buffer: &mut Buffer) {
     if buffer.output.is_some() {
         buffer.output = Some(u64::from(start(buffer.pos, buffer.wave.align)));

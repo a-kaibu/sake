@@ -1,9 +1,10 @@
 //! ComboBox の一覧 (CB_*) と、中の Edit。
 //!
 //! Windows 実機 (guest/dxmenu.golden の combo): CBS_SORT の一覧は CB_ADDSTRING の文字を並びの順の所に入れてその位置を返す。
-//! CB_SETCURSEL は項目を選んで中の Edit の文字をそれにし、選んだ位置を返す。番号が一覧の外なら選びを解いて -1。
+//! CB_SETCURSEL は項目を選んで中の Edit へその文字の WM_SETTEXT を送り、選んだ位置を返す。番号が -1 なら選びを解いて空の文字を、
+//! 他の一覧の外の番号なら選びを変えずに今の選びの文字を送って、-1 を返す (guest/dlgfocus.golden)。
 //! CB_GETLBTEXT・CB_GETLBTEXTLEN は終わりの NUL を除いた長さで、番号が一覧の外なら -1 (受け取る場所を変えない)。
-//! 一覧の外の番号は最後のエラーを ERROR_INVALID_INDEX にし、CBS_SORT の CB_ADDSTRING と選べた CB_SETCURSEL は 0 にする。
+//! CB_GETLBTEXT・CB_GETLBTEXTLEN の一覧の外の番号は最後のエラーを ERROR_INVALID_INDEX にし、CBS_SORT の CB_ADDSTRING と選べた CB_SETCURSEL は 0 にする。
 
 use core::cmp::Ordering;
 
@@ -18,7 +19,8 @@ use crate::win::user32::User;
 use crate::win::{Reply, state};
 
 use super::super::{Hwnd, Role};
-use super::{Control, Kind, TEXT_LIMIT};
+use super::{Control, Kind, TEXT_LIMIT, WM_SETTEXT};
+use super::super::seq::{self, Check, Done, Param, Send, Step};
 
 /// CB_ADDSTRING。
 pub(in crate::win::user32) const CB_ADDSTRING: u32 = 0x0143;
@@ -125,18 +127,21 @@ impl List {
         self.items.get(self.place(index)?).map(Vec::as_slice)
     }
 
-    /// 番号 `index` の項目を選ぶ。一覧の外の番号は選びを解く。
+    /// 番号 `index` の項目を選ぶ。-1 は選びを解き、他の一覧の外の番号は選びを変えない。
     ///
     /// # 契約
-    /// - 拒む: 一覧の外の番号なら `None`
-    /// - 後: 選んだ項目の文字 @test(sake::guests dxmenu::the_default_host_matches_windows)
+    /// - 拒む: 一覧の外の番号なら偽
+    /// - 後: 項目を選んで真、-1 なら選びを解いて偽 @test(sake::guests dxmenu::the_default_host_matches_windows)
     /// - 変える: self
     ///
-    /// 篩型で絞らない: 番号はどの値でも (外なら選びを解く)
-    #[flux_rs::spec(fn(&mut Self, u32) -> Option<Vec<u8>>)]
-    pub fn select(&mut self, index: u32) -> Option<Vec<u8>> {
-        self.selected = self.place(index);
-        self.items.get(self.selected?).cloned()
+    /// 篩型で絞らない: 番号はどの値でも (外なら選ばない)
+    #[flux_rs::spec(fn(&mut Self, u32) -> bool)]
+    pub fn select(&mut self, index: u32) -> bool {
+        let place = self.place(index);
+        if place.is_some() || index == CB_ERR {
+            self.selected = place;
+        }
+        place.is_some()
     }
 
     /// 選んだ項目の番号。
@@ -154,17 +159,28 @@ impl List {
 }
 
 /// コンボボックス `hwnd` の一覧。
-///
-/// # 契約
-/// - 拒む: コンボボックスでなければ内部の不変条件の違反
-/// - 後: その一覧
-/// - 変える: user.windows
-/// - 失敗: 何も変えない
 fn list(user: &mut User, hwnd: Hwnd) -> Result<&mut List, End> {
     match user.windows.get_mut(&hwnd).map(|window| &mut window.role) {
         Some(Role::Control(Control { kind: Kind::ComboBox { list, .. }, .. })) => Ok(list),
         Some(Role::Guest | Role::Screen | Role::Dialog(_) | Role::Control(_)) | None => Err(state("一覧を持つコンボボックスが無い")),
     }
+}
+
+/// コンボボックス `hwnd` の選んだ項目の文字と終わりの NUL。選んでいなければ空の文字。
+///
+/// # 契約
+/// - 拒む: コンボボックスでなければ内部の不変条件の違反
+/// - 後: 中の Edit への WM_SETTEXT で渡す文字 @test(sake::guests dlgfocus::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut User, Hwnd) -> Result<Vec<u8>, End>)]
+pub(in crate::win::user32) fn chosen_text(user: &mut User, hwnd: Hwnd) -> Result<Vec<u8>, End> {
+    let list = list(user, hwnd)?;
+    let mut text = list.selected.and_then(|index| list.items.get(index)).cloned().unwrap_or_default();
+    text.push(0);
+    Ok(text)
 }
 
 /// コンボボックス `hwnd` の一覧のメッセージ。
@@ -216,12 +232,10 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wpa
                 return Err(unsupported(API, User32Case::VisibleControlRepaint));
             }
             let chosen = list(ctx.dll_mut(), hwnd)?.select(wparam);
-            let answer = if chosen.is_some() { wparam } else { CB_ERR };
             let edit = ctx.dll().window(hwnd.0).and_then(|window| window.children.first().copied()).ok_or(state("コンボボックスの中の Edit が無い"))?;
-            let title = super::super::wintext::title(ctx, &chosen.unwrap_or_default())?;
-            ctx.dll_mut().windows.get_mut(&edit).ok_or(state("コンボボックスの中の Edit が無い"))?.text = title;
-            ctx.set_last_error(if answer == CB_ERR { WinError::INVALID_INDEX } else { WinError::SUCCESS })?;
-            Ok(Reply::Return(answer))
+            let tell = Step::Send(Send { hwnd: edit, message: WM_SETTEXT, wparam: Param::Value(0), lparam: Param::Chosen(hwnd), check: Check::Nothing });
+            let (steps, answer) = if chosen { (vec![Step::Succeed, tell], wparam) } else { (vec![tell], CB_ERR) };
+            seq::run(ctx, at.thread, steps, Done::Value(answer))
         }
         _ => Err(unsupported(API, User32Case::UnmeasuredControlMessage)),
     }

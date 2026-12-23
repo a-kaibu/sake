@@ -8,20 +8,9 @@ use crate::win::dsound::{Version, api as dsound};
 use crate::win::kernel32::{global, heap};
 use crate::win::oleaut32::{bstr, errinfo};
 use crate::win::winmm::wasapi;
-use crate::win::quartz::graph;
+use crate::win::windowscodecs::{factory, loads};
 
 use super::Ole32;
-
-/// oleaut32.dll を読み込んでいるか。
-///
-/// # 契約
-/// - 後: import に書かれたか読み込まれたままなら真 @test(sake::guests comlast::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(&Ctx<Ole32>) -> bool)]
-pub(super) fn automation_loaded(ctx: &Ctx<'_, '_, Ole32>) -> bool {
-    ctx.view().table_loaded("oleaut32")
-}
 
 /// 呼んだスレッドの COM の状態を作ったと、エラーの情報の側に伝える (初めての SetErrorInfo が最後のエラーを変えなくなる)。
 ///
@@ -57,36 +46,85 @@ pub(super) fn abandon_error_info(ctx: &mut Ctx<'_, '_, Ole32>) -> Result<Reply, 
     }
 }
 
-/// 動かせるブロック `handle` の中身の場所と頼まれた大きさ (kernel32 のブロックの表)。
+/// oleaut32 がプロセスに読み込まれているか。
 ///
 /// # 契約
-/// - 拒む: 動かせるブロックでない手、捨てたブロックなら `End`
-/// - 後: 中身のヒープのブロックの場所と頼まれた大きさ @test(sake::guests olepicture::the_default_host_matches_windows)
+/// - 後: 表の DLL として読み込まれているか、他の DLL や動作と一緒に読み込まれていれば真 @test(sake::guests wicloaded::the_default_host_matches_windows) @test(sake::guests comlast::the_default_host_matches_windows)
+pub(super) fn automation_present(ctx: &Ctx<'_, '_, Ole32>) -> bool {
+    ctx.view().table_present("oleaut32")
+}
+
+/// プロセスの最後の CoUninitialize が、クラスで載せた windowscodecs を降ろす。
+///
+/// # 契約
+/// - 後: [`loads::apartments_ended`] に従う @test(sake::guests wicthread::the_default_host_matches_windows)
+/// - 変える: ctx
+pub(super) fn apartments_ended(ctx: &mut Ctx<'_, '_, Ole32>) {
+    loads::apartments_ended(ctx.whole().0);
+}
+
+/// 流れのブロック `handle` の今の中身 (kernel32 のブロックの表)。
+///
+/// # 契約
+/// - 拒む: Global のブロックでない手なら `End`
+/// - 後: 中身の場所・大きさ・鍵を外すと最後のエラーが 0 になるか @test(sake::guests olestream::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — kernel32 の文脈を借りるだけで、ブロックの表は変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32) -> Result<(u32, u32), End>)]
-pub(super) fn moveable_contents(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, handle: u32) -> Result<(u32, u32), End> {
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32) -> Result<global::Contents, End>)]
+pub(super) fn contents(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, handle: u32) -> Result<global::Contents, End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
-    global::moveable_contents(&Ctx::new(win, env, at), api, handle)
+    global::contents(&Ctx::new(win, env, at), api, handle)
 }
 
-/// 動かせるブロック `handle` を GlobalFree と同じく解放する (流れの Release の fDeleteOnRelease)。
+/// 流れのための空の動かせるブロック。
 ///
 /// # 契約
-/// - 拒む: 動かせるブロックでない手なら `End`
-/// - 後: ブロックを解放した。最後のエラーは変えない @test(sake::guests olepicture::the_default_host_matches_windows)
+/// - 拒む: ブロックを取れなければ `End`
+/// - 後: 大きさ 0 のブロックの手 @test(sake::guests olestream::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 確かめた後で解放の途中で止まる
+/// - 失敗: 変えうる ctx — ヒープを足す途中で止まる
+///
+/// 篩型で絞らない: 整数を受け取らず、返す手はどの値でも (載せるだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, &str) -> Result<u32, End>)]
+pub(super) fn empty_block(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str) -> Result<u32, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    global::alloc_empty(&mut Ctx::new(win, env, at), api)
+}
+
+/// 流れのブロック `handle` を `bytes` バイトにする。
+///
+/// # 契約
+/// - 拒む: Global のブロックでない手か、伸縮できなければ `End`
+/// - 後: 伸縮した後の手。伸びた所は 0 @test(sake::guests olestream::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 中身を写す途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32, u32) -> Result<u32, End>)]
+pub(super) fn resize_block(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, handle: u32, bytes: u32) -> Result<u32, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    global::resize(&mut Ctx::new(win, env, at), api, handle, bytes)
+}
+
+/// 流れのブロック `handle` を解放する。
+///
+/// # 契約
+/// - 拒む: Global のブロックでない手なら `End`
+/// - 後: ブロックを解放した @test(sake::guests olepicture::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — kernel32 の文脈を借りるだけで、解放する前の状態のまま
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32) -> Result<(), End>)]
-pub(super) fn free_moveable(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, handle: u32) -> Result<(), End> {
+pub(super) fn free_block(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, handle: u32) -> Result<(), End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
-    global::free_moveable(&mut Ctx::new(win, env, at), api, handle)
+    global::free_block(&mut Ctx::new(win, env, at), api, handle)
 }
 
 /// プロセスのヒープから `size` バイトのブロックを取る (IMalloc::Alloc)。
@@ -170,6 +208,21 @@ pub(super) fn make_sound_device(ctx: &mut Ctx<'_, '_, Ole32>, eight: bool, iid: 
     dsound::activate(&mut Ctx::new(win, env, at), version, iid)
 }
 
+/// WebBrowser の部品を作る関数 (guest/crt/sakeweb.c の `CreateWebBrowser(iid, out)`) の番地。プロセスで最初なら DLL を読み込む。
+///
+/// # 契約
+/// - 拒む: DLL を置けなければ `End`
+/// - 後: 読み込んだ DLL の関数の番地 @test(sake::guests webhost::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 置く途中で止まる
+///
+/// 篩型で絞らない: 返す番地はどの値でも (結ぶだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ole32>) -> Result<u32, End>)]
+pub(super) fn web_browser_maker(ctx: &mut Ctx<'_, '_, Ole32>) -> Result<u32, End> {
+    let (win, env) = ctx.whole();
+    win.web_browser_maker(env)
+}
+
 /// `text` の新しい BSTR (oleaut32 の SysAllocStringLen と同じ置き方)。
 ///
 /// # 契約
@@ -202,18 +255,33 @@ pub(super) fn find_sound_endpoints(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static s
     wasapi::activate(&mut Ctx::new(win, env, at), api, iid)
 }
 
-/// フィルタグラフを作り、`iid` のポインタを引く (CoCreateInstance の作り手)。
+/// ゲストの中で動く quartz.dll の export `name` の番地。読み込んでいなければ先に置く。
 ///
 /// # 契約
-/// - 拒む: フィルタグラフが答えない IID なら `None` (何も作らない)。測っていない IID と、作れない COM の区画なら `End`
-/// - 後: 参照 1 の新しいフィルタグラフの `iid` のポインタ @test(sake::guests comgraph::the_default_host_matches_windows)
+/// - 拒む: quartz.dll を置けないか、export が無ければ `End`
+/// - 後: quartz.dll は読み込んである @test(sake::guests comgraph::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 置く途中で止まる
+///
+/// 篩型で絞らない: 返す番地はどの値でも (探すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, &str) -> Result<u32, End>)]
+pub(super) fn quartz_export(ctx: &mut Ctx<'_, '_, Ole32>, name: &str) -> Result<u32, End> {
+    let (win, env) = ctx.whole();
+    win.runtime_export(env, "quartz.dll", name)
+}
+
+/// WIC の工場を作り、`iid` のポインタを引く (CoCreateInstance の作り手)。
+///
+/// # 契約
+/// - 拒む: 工場が答えない IID なら `None` (物は残らない)。測っていない IID と、作れない COM の区画なら `End`
+/// - 後: 参照 1 の新しい工場の `iid` のポインタ @test(sake::guests wicfactory::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 区画を作る途中で止まる
 ///
 /// 篩型で絞らない: IID はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, [u8; 16]) -> Result<Option<u32>, End>)]
-pub(super) fn make_filter_graph(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, iid: [u8; 16]) -> Result<Option<u32>, End> {
+pub(super) fn make_imaging_factory(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, iid: [u8; 16]) -> Result<Option<u32>, End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
-    graph::activate(&mut Ctx::new(win, env, at), api, iid)
+    factory::activate(&mut Ctx::new(win, env, at), api, iid)
 }

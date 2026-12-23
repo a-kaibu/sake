@@ -17,9 +17,6 @@ use super::moves::masked;
 use crate::exec::{Bus, Ctx, Done, Exit, Store, StoreFault, address_of};
 
 /// MMX の命令のメモリへの書き込み `store` (書けなかったときに x87 の状態に残る変化 `fault`)。
-///
-/// # 契約
-/// - 後: 書き込み `store` をし、失敗したら x87 の状態に `fault` を残す完了
 const fn stored(store: Option<Store>, fault: StoreFault) -> Done {
     Done { fault: Some(fault), ..Done::store(store) }
 }
@@ -47,14 +44,6 @@ impl<B: Bus> Ctx<'_, B> {
     }
 
     /// MM レジスタかメモリの 64 ビット (メモリは揃っていなくてよい)。
-    ///
-    /// # 契約
-    /// - 拒む: メモリを読めなければ `Fault`
-    /// - 後: 命令の前の状態での値
-    /// - 変える: self.bus
-    /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい
-    ///
-    /// 篩型で絞らない: MM の値は生のビットの並び
     #[flux_rs::spec(fn(&mut Self, Mm) -> Result<u64, Exit>)]
     fn mm(&mut self, src: Mm) -> Result<u64, Exit> {
         match src {
@@ -64,12 +53,6 @@ impl<B: Bus> Ctx<'_, B> {
     }
 
     /// 写しの MM`dst` を `value` にする (MMX の状態に移る)。
-    ///
-    /// # 契約
-    /// - 後: 写しの x87 の状態を MMX の状態に移し、MM`dst` を `value` にして、書き込みの無い完了を返す
-    /// - 変える: self.fpu
-    ///
-    /// 篩型で絞らない: MM の値は生のビットの並び
     #[flux_rs::spec(fn(&mut Self, RegBits, u64) -> Done)]
     fn write_mm(&mut self, dst: RegBits, value: u64) -> Done {
         let old = self.old.fpu;
@@ -78,14 +61,6 @@ impl<B: Bus> Ctx<'_, B> {
     }
 
     /// 二つのオペランド (一つ目は MM、二つ目は MM かメモリ) の値を、上の 64 ビットを 0 にした 128 ビットで。
-    ///
-    /// # 契約
-    /// - 拒む: メモリを読めなければ `Fault`
-    /// - 後: 命令の前の状態での (`dst` の値、`src` の値)
-    /// - 変える: self.bus
-    /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい
-    ///
-    /// 篩型で絞らない: MM の値は生のビットの並び
     #[flux_rs::spec(fn(&mut Self, RegBits, Mm) -> Result<(u128, u128), Exit>)]
     fn mm_pair(&mut self, dst: RegBits, src: Mm) -> Result<(u128, u128), Exit> {
         let b = self.mm(src)?;
@@ -93,12 +68,6 @@ impl<B: Bus> Ctx<'_, B> {
     }
 
     /// MMX の命令の、x87 の状態の移りを除いた作用。
-    ///
-    /// # 契約
-    /// - 拒む: [`Ctx::mmx`] と同じ (#MF を除く)
-    /// - 後: 命令の作用を写しに書き、メモリへの書き込みを返す
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 写しの上の途中の変更と Bus の失敗の理由
     fn mmx_effect(&mut self, op: Mmx) -> Result<Done, Exit> {
         match op {
             Mmx::MoveToMm { mm, src } => {

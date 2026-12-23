@@ -17,7 +17,7 @@ use sake_ssa::demand::{FlagsWrite, flags_write, writes_prior};
 use sake_ssa::ir::{Block, Node, Step, Value};
 use wasm_encoder::{BlockType, Instruction};
 
-use super::entry::{entry_reads, holds_entry, kept};
+use super::entry::{Untouched, entry_reads, holds_entry};
 use super::layout::Room;
 use super::sketch::{Drawn, Sketch, Style, entry_need};
 use super::{DONE, ENTRY, ENTRY_FLAGS, REG_SLOTS, Tier, at_state, x87};
@@ -28,11 +28,10 @@ use crate::head::Head;
 /// 領域の全てのブロックが共に使う局所変数と、領域について分かっていること。
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Shared {
-    /// どのブロックも入口の値のまま残すレジスタ (番号の順)。記憶の値がいつも正しい。
-    pub(super) kept: [bool; 8],
-    /// どれかのブロックが EFLAGS を書くか。書くなら、ブロックの境で EFLAGS の欄 (FLAGS・LAZY_OP・LAZY_A・LAZY_B) に
-    /// 書くべき値を ENTRY_FLAGS・lazy_op・lazy_a・lazy_b の局所変数が持つ。
-    pub(super) flags: bool,
+    /// どのブロックのどの命令の後も入口の値のまま残るレジスタと EFLAGS。どこから出ても記憶の値が正しいので、出口で書かない。
+    /// EFLAGS が残らないなら、ブロックの境で EFLAGS の欄 (FLAGS・LAZY_OP・LAZY_A・LAZY_B) に書くべき値を
+    /// ENTRY_FLAGS・lazy_op・lazy_a・lazy_b の局所変数が持つ。
+    pub(super) untouched: Untouched,
     /// 領域を出るときの次の EIP。
     next: u32,
     /// 領域を出る理由 ([`Code`] の番号。Next なら書かず 0 のまま)。
@@ -75,11 +74,6 @@ impl Way {
     }
 
     /// 分かっている行き先。
-    ///
-    /// # 契約
-    /// - 後: To と Fork の定数のアドレス。Anywhere なら空
-    ///
-    /// 篩型で絞らない: 番地はどの値でも
     #[flux_rs::spec(fn(Self) -> _)]
     pub(crate) fn targets(self) -> impl Iterator<Item = u32> {
         let both = match self {
@@ -92,13 +86,6 @@ impl Way {
 }
 
 /// `from` 番目のブロックから、先頭が `target` のブロックへ領域の中で移れるなら、その番号。
-///
-/// # 契約
-/// - 前: `blocks` は先頭のアドレスの順 @caller
-/// - 拒む: 先頭が `target` のブロックが無いか、入口でなくて `from` より後でなければ `None`
-/// - 後: 先頭が `target` のブロックの番号
-///
-/// 篩型で絞らない: 番地はどの値でも
 #[flux_rs::spec(fn(&[Block], usize, u32) -> Option<usize>)]
 fn inside(blocks: &[Block], from: usize, target: u32) -> Option<usize> {
     let at = blocks.binary_search_by_key(&target, sake_ssa::ir::Block::start).ok()?;
@@ -165,20 +152,14 @@ pub(super) fn module(head: &Head, blocks: &[Block], compact_exits: bool, native:
     let room = sketches.iter().map(Room::of).collect::<Option<Vec<_>>>()?.into_iter().reduce(Room::with)?;
     let first = room.extra();
     let at = |n: u32| first.saturating_add(n);
-    let mut shared = Shared {
-        kept: [true; 8],
-        flags: sketches.iter().any(|sketch| flags_write(sketch.block, &sketch.last) != FlagsWrite::Unchanged),
+    let shared = Shared {
+        untouched: Untouched::across(blocks),
         next: at(0),
         code: at(1),
         lazy_op: at(2),
         lazy_a: at(3),
         lazy_b: at(4),
     };
-    for sketch in &sketches {
-        for (slot, kept) in shared.kept.iter_mut().zip(kept(sketch.block)) {
-            *slot = *slot && kept;
-        }
-    }
     let style = Style { compact_exits, shared_bases: true, region: Some(shared) };
     let need = through.first()?.0;
     let mut code = Body::with_capacity(blocks.iter().map(|block| block.nodes.len()).sum::<usize>().saturating_mul(16));
@@ -189,7 +170,7 @@ pub(super) fn module(head: &Head, blocks: &[Block], compact_exits: bool, native:
         if index == 0 {
             let mut loaded = [false; 8];
             for block in blocks {
-                for (slot, read) in loaded.iter_mut().zip(entry_reads(block, shared.kept)) {
+                for (slot, read) in loaded.iter_mut().zip(entry_reads(block, shared.untouched.regs())) {
                     *slot = *slot || read;
                 }
             }
@@ -218,19 +199,13 @@ const TOP: u32 = 2;
 
 impl Tier<'_> {
     /// 領域の入口: 表と領域の先頭、速い MXCSR、遅延したフラグの欄を局所変数へ読み、`loop` と、入口でないブロックごとの `block` を開く。
-    ///
-    /// # 契約
-    /// - 後: 欄を読む命令と、深さ OUT の `block`・TOP の `loop`・`blocks` − 1 個の `block` を足す
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Shared, bool, usize) -> ())]
     fn region_entry(&mut self, shared: Shared, floats: bool, blocks: usize) {
         crate::fast::load_bases(&mut self.code, self.bases);
         if floats {
             self.load_fast_mxcsr();
         }
-        if shared.flags {
+        if !shared.untouched.flags() {
             for (offset, to) in [(abi::LAZY_OP, shared.lazy_op), (abi::LAZY_A, shared.lazy_a), (abi::LAZY_B, shared.lazy_b)] {
                 self.konst(0);
                 self.op(Instruction::I32Load(at_state(offset)));
@@ -245,12 +220,6 @@ impl Tier<'_> {
     }
 
     /// 深さ `level` の `block` の終わりか `loop` の頭への `br` の番号。
-    ///
-    /// # 契約
-    /// - 前: `level` は開いている構造の数以下 @caller
-    /// - 後: 今の深さから `level` への相対の番号
-    ///
-    /// 篩型で絞らない: 深さは書いた命令で決まる
     #[flux_rs::spec(fn(&Self, u32) -> u32)]
     const fn label(&self, level: u32) -> u32 {
         self.code.depth().saturating_sub(level)
@@ -374,12 +343,6 @@ impl Tier<'_> {
     }
 
     /// 実行した命令の数へ `count` を足す。
-    ///
-    /// # 契約
-    /// - 後: `count` が 0 でなければ DONE へ足す命令を足す
-    /// - 変える: self.code
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> ())]
     fn count_steps(&mut self, count: u32) {
         if count == 0 {
@@ -420,12 +383,6 @@ impl Tier<'_> {
     }
 
     /// アドレス `target` へ移る: 領域の中の深さ `level` があれば `br`、無ければ外へ出る。
-    ///
-    /// # 契約
-    /// - 後: `level` への br か、次の EIP を `target` にして出口への br を足す
-    /// - 変える: self.code
-    ///
-    /// 篩型で絞らない: 番地はどの値でも
     #[flux_rs::spec(fn(&mut Self, Shared, u32, Option<u32>) -> ())]
     fn go(&mut self, shared: Shared, target: u32, level: Option<u32>) {
         let level = level.unwrap_or_else(|| {
@@ -467,7 +424,7 @@ impl Tier<'_> {
     /// - 後: 領域のブロックが EFLAGS を書くなら、FLAGS・LAZY_OP・LAZY_A・LAZY_B の欄を局所変数から書く命令を足す @test(joined_programs_match_the_reference)
     /// - 変える: self.code
     fn store_carried_flags(&mut self, shared: Shared) {
-        if !shared.flags {
+        if shared.untouched.flags() {
             return;
         }
         for (offset, from) in [(abi::FLAGS, ENTRY_FLAGS), (abi::LAZY_OP, shared.lazy_op), (abi::LAZY_A, shared.lazy_a), (abi::LAZY_B, shared.lazy_b)] {

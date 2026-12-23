@@ -100,11 +100,6 @@ const fn number(grade: Grade) -> u16 {
 }
 
 /// 整数 `amount` の値。
-///
-/// # 契約
-/// - 後: 整数と真偽の値の正確な値。他の数は 0
-///
-/// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(&Amount) -> i128)]
 fn integer(amount: &Amount) -> i128 {
     match amount {

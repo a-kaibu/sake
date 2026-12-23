@@ -4,7 +4,7 @@ use super::{borders, fitted};
 use crate::win::user32::frame::{FrameEra, insets};
 
 /// 枠の幅は 8 を超えず、縁 (WS_EX_CLIENTEDGE) を含まない。最上位のウィンドウの持つ様式 (枠のある様式だけに WS_EX_WINDOWEDGE が付く) では、
-/// AdjustWindowRectEx の枠の幅から縁を除いたものと等しい。任意の様式と拡張の様式と、二つの枠の太さ。
+/// AdjustWindowRectEx の、縁を除いた枠の幅と等しく、縁は WS_EX_CLIENTEDGE のときだけ 2。任意の様式と拡張の様式と、二つの枠の太さ。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_info_borders() {
@@ -17,7 +17,8 @@ fn user_info_borders() {
     let ex_style = if raised { 0x100 } else { 0 } | (ex_style & 0x200);
     if let Ok(insets) = insets("GetWindowInfo", era, style, ex_style, false) {
         let edge = if ex_style & 0x200 == 0 { 0 } else { 2 };
-        assert_eq!(insets.border.cast_unsigned(), borders(era, style, ex_style) + edge);
+        assert_eq!(insets.border.cast_unsigned(), borders(era, style, ex_style));
+        assert_eq!(insets.edge, edge);
     }
 }
 

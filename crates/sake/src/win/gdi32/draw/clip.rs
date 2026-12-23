@@ -12,14 +12,7 @@ pub(super) enum Origin {
     Window,
 }
 
-/// # 契約
-/// - 拒む: DC でないか、書けない POINT なら `End`
-/// - 後: 前の原点を (POINT があれば) 書き、ビューポートかウィンドウの原点を (x, y) にして TRUE
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる。原点は変えない
-/// - 順序: 前の原点を書いてから原点を変える
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+/// 前の原点を (POINT があれば) 書き、ビューポートかウィンドウの原点を (x, y) にして TRUE。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Origin, [u32; 4]) -> Result<Reply, End>)]
 pub(super) fn set_origin(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, which: Origin, [dc, x, y, old]: [u32; 4]) -> Result<Reply, End> {
     let previous = {
@@ -42,25 +35,13 @@ pub(super) fn set_origin(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, which: O
     Ok(Reply::Return(TRUE))
 }
 
-/// # 契約
-/// - 拒む: `set_origin` に従う
-/// - 後: ビューポートの原点を変える (`set_origin`)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — `set_origin` に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// ビューポートの原点を変える (`set_origin`)。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn set_viewport_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, old): (u32, u32, u32, u32)) -> Result<Reply, End> {
     set_origin(ctx, "SetViewportOrgEx", Origin::Viewport, [dc, x, y, old])
 }
 
-/// # 契約
-/// - 拒む: `set_origin` に従う
-/// - 後: ウィンドウの原点を変える (`set_origin`)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — `set_origin` に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// ウィンドウの原点を変える (`set_origin`)。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn set_window_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, old): (u32, u32, u32, u32)) -> Result<Reply, End> {
     set_origin(ctx, "SetWindowOrgEx", Origin::Window, [dc, x, y, old])
@@ -97,11 +78,6 @@ pub(in crate::win::gdi32) fn get_window_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, 
 }
 
 /// クリップ用の対角の 2 点を、装置の座標で左上と右下にそろえる。
-///
-/// # 契約
-/// - 後: 2 点の順序に依らない装置上の矩形
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&DcState, [i32; 4]) -> Area)]
 pub(super) fn clip_rect(dc: &DcState, [x0, y0, x1, y1]: [i32; 4]) -> Area {
     let (x0, y0) = dc.device(x0, y0);
@@ -109,14 +85,7 @@ pub(super) fn clip_rect(dc: &DcState, [x0, y0, x1, y1]: [i32; 4]) -> Area {
     Area { left: x0.min(x1), top: y0.min(y1), right: x0.max(x1), bottom: y0.max(y1) }
 }
 
-/// # 契約
-/// - 拒む: DC でなければ `End`
-/// - 後: 矩形を装置の座標にして clip と交差する。初回は常に COMPLEXREGION。既存 clip との重なりが空で、
-///   矩形が空か既存 clip が単一矩形でなければ NULLREGION、それ以外は COMPLEXREGION
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 矩形を装置の座標にして clip と交差する。初回は常に COMPLEXREGION。既存 clip との重なりが空で、。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn intersect_clip_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     let current = dc_ref_of(ctx.dll(), "IntersectClipRect", dc)?;
@@ -134,14 +103,6 @@ pub(in crate::win::gdi32) fn intersect_clip_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc
 }
 
 /// DC `dc` の見える領域 — 面の全体をシステムの clip と DC の clip で切ったもの。
-///
-/// # 契約
-/// - 拒む: DC でない、画面の DC、面の大きさが分からなければ `End`
-/// - 後: DC の状態、面の範囲 (装置の座標)、見える領域
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<Gdi>, &str, u32) -> Result<(&DcState, Area, Region), End>)]
 fn visible<'a>(ctx: &'a Ctx<'_, '_, Gdi>, api: &'static str, dc: u32) -> Result<(&'a DcState, Area, Region), End> {
     let current = dc_ref_of(ctx.dll(), api, dc)?;
@@ -153,14 +114,6 @@ fn visible<'a>(ctx: &'a Ctx<'_, '_, Gdi>, api: &'static str, dc: u32) -> Result<
 ///
 /// 実機で測った規則 (guest/gdiclip.golden): 面の範囲と clip の重なりの中なら 1。左端・上端を含み、
 /// 右端・下端は含まない。NULL の DC は 0xffffffff (-1)。
-///
-/// # 契約
-/// - 拒む: DC でない (NULL 以外)、画面の DC、面の大きさが分からなければ `End`
-/// - 後: 点が見えるなら 1、見えなければ 0。NULL の DC は 0xffffffff
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn pt_visible(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "PtVisible";
@@ -176,14 +129,6 @@ pub(in crate::win::gdi32) fn pt_visible(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): 
 /// gdi32 の RectVisible: 矩形が少しでも見えるか。
 ///
 /// 実機で測った規則 (guest/gdiclip.golden): 重なりが少しでもあれば 1。NULL の DC は 0xffffffff、NULL の RECT なら 0。
-///
-/// # 契約
-/// - 拒む: DC でない (NULL 以外)、読めない RECT、画面の DC、面の大きさが分からなければ `End`
-/// - 後: 少しでも見えるなら 1。NULL の DC は 0xffffffff、NULL の RECT なら 0
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn rect_visible(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect): (u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
@@ -203,14 +148,6 @@ pub(in crate::win::gdi32) fn rect_visible(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect)
 /// gdi32 の OffsetClipRgn: clip をずらす。
 ///
 /// 実機で測った規則 (guest/gdiclip.golden): ずらした後の複雑さを返す。NULL の DC は 0。
-///
-/// # 契約
-/// - 拒む: DC でない (NULL 以外) なら `End`
-/// - 後: clip をずらして複雑さを返す。clip が無ければ SIMPLEREGION。NULL の DC は 0
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn offset_clip_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "OffsetClipRgn";
@@ -227,14 +164,6 @@ pub(in crate::win::gdi32) fn offset_clip_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x,
 /// gdi32 の ExcludeClipRect: clip から矩形を抜く。
 ///
 /// 実機で測った規則 (kikizake GDI.CLIP.EXRESULT): 残りが単一矩形でも COMPLEXREGION を返す。
-///
-/// # 契約
-/// - 拒む: DC でない (NULL 以外)、画面の DC、面の大きさが分からなければ `End`
-/// - 後: clip (無ければ面の全体) から矩形を抜いて、空なら NULLREGION、他は COMPLEXREGION。NULL の DC は 0
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn exclude_clip_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "ExcludeClipRect";
@@ -257,7 +186,7 @@ pub(in crate::win::gdi32) fn exclude_clip_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, 
 ///
 /// # 契約
 /// - 拒む: DC でない (NULL 以外)、書けない RECT なら `End`
-/// - 後: 重なりが空なら NULLREGION (1) で矩形は 0、1 つの矩形なら SIMPLEREGION (2)、他は COMPLEXREGION (3)。NULL の DC は 0
+/// - 後: 重なりが空なら NULLREGION (1) で矩形は 0、1 つの矩形なら SIMPLEREGION (2)、他は COMPLEXREGION (3) で、矩形は論理座標。NULL の DC は 0 @test(sake::guests bufpaint::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — RECT を書く途中で止まる
 ///
@@ -271,7 +200,9 @@ pub(in crate::win::gdi32) fn get_clip_box(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect)
     // clip の領域 (無ければ面の全体) と面の全体の重なり。
     let (_, bounds, region) = visible(ctx, API, dc)?;
     let code = if region.areas().len() > 1 { complexity(&clip_to_rect(&region, bounds)) } else { complexity(&region) };
-    let area = region.bounds().unwrap_or(Area { left: 0, top: 0, right: 0, bottom: 0 });
+    // 答えは論理座標 (ウィンドウの原点が (3, 2) のメモリ DC で測った。Windows 実機 guest/bufpaint.golden の clipbox)。
+    let (dx, dy) = ctx.dll().dc_ref(Hgdi(dc)).ok_or(state("DC が無い"))?.device(0, 0);
+    let area = region.bounds().map_or(Area { left: 0, top: 0, right: 0, bottom: 0 }, |area| area.shift(dx.saturating_neg(), dy.saturating_neg()));
     let mut bytes = Vec::new();
     for v in [area.left, area.top, area.right, area.bottom] {
         bytes.extend_from_slice(&i32::try_from(v).unwrap_or(0).to_le_bytes());
@@ -280,38 +211,20 @@ pub(in crate::win::gdi32) fn get_clip_box(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect)
     Ok(Reply::Return(code))
 }
 
-/// # 契約
-/// - 拒む: DC・領域のハンドルが不正、面の大きさが分からなければ `End`
-/// - 後: DC の clip を領域の写しにして面との重なりの複雑さを返す。NULL は clip を外して SIMPLEREGION
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// DC の clip を領域の写しにして面との重なりの複雑さを返す。NULL は clip を外して SIMPLEREGION。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn select_clip_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc, region): (u32, u32)) -> Result<Reply, End> {
     select_clip(ctx, "SelectClipRgn", dc, region, Mode::Copy)
 }
 
-/// # 契約
-/// - 拒む: DC・領域のハンドルが不正、面の大きさが分からなければ `End`
-/// - 後: clip と領域をモードで組み合わせ、面との重なりの複雑さを返す。NULL は COPY だけ clip を外し、他のモードや不正なモードは 0
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// clip と領域をモードで組み合わせ、面との重なりの複雑さを返す。NULL は COPY だけ clip を外し、他のモードや不正なモードは 0。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn ext_select_clip_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc, region, mode): (u32, u32, u32)) -> Result<Reply, End> {
     let Some(mode) = Mode::of(mode) else { return Ok(Reply::Return(0)) };
     select_clip(ctx, "ExtSelectClipRgn", dc, region, mode)
 }
 
-/// # 契約
-/// - 拒む: DC・領域のハンドルが不正、面の大きさが分からなければ `End`
-/// - 後: 領域の写しを使って clip を更新する。初回の OR・XOR・DIFF は面全体との演算
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+/// 領域の写しを使って clip を更新する。初回の OR・XOR・DIFF は面全体との演算。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, u32, Mode) -> Result<Reply, End>)]
 pub(super) fn select_clip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, region: u32, mode: Mode) -> Result<Reply, End> {
     let current = dc_ref_of(ctx.dll(), api, dc)?;
@@ -335,13 +248,7 @@ pub(super) fn select_clip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32
     Ok(Reply::Return(code))
 }
 
-/// # 契約
-/// - 拒む: DC でない、領域でないハンドルなら `End`
-/// - 後: clip を領域に写して 1。clip が無ければ 0 で領域は変えない。NULL なら 0
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// clip を領域に写して 1。clip が無ければ 0 で領域は変えない。NULL なら 0。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn get_clip_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc, region): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetClipRgn";
@@ -361,10 +268,7 @@ pub(in crate::win::gdi32) fn get_clip_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc, regio
     Ok(Reply::Return(1))
 }
 
-/// # 契約
-/// - 拒む: なし
-/// - 後: 待つものが無いので TRUE
-/// - 変える: なし
+/// 待つものが無いので TRUE。
 pub(in crate::win::gdi32) const fn gdi_flush(_: &mut Ctx<'_, '_, Gdi>, (): ()) -> Result<Reply, End> {
     // 描画は関数の中で DIB のメモリへ書き終えているので、待つものは無い。
     Ok(Reply::Return(TRUE))

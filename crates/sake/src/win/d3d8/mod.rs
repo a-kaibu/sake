@@ -12,6 +12,7 @@ pub mod cases;
 mod chain;
 mod clear;
 mod copy;
+mod cursor;
 mod device;
 mod draw;
 mod factory;
@@ -21,6 +22,7 @@ mod misc;
 mod needs;
 mod object;
 mod pipeline;
+mod process;
 #[cfg(kani)]
 mod proofs;
 mod render;

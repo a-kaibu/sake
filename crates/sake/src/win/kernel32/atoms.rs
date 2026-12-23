@@ -197,33 +197,20 @@ impl Atoms {
         Some(&entry.name)
     }
 
-    /// # 契約
-    /// - 拒む: 生きている名前のアトムでなければ `None`
-    /// - 後: その項目
-    /// - 変える: self.entries
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    /// その項目。
     #[flux_rs::spec(fn(&mut Self, u16) -> Option<&mut Entry>)]
     fn entry_mut(&mut self, atom: u16) -> Option<&mut Entry> {
         self.entries.get_mut(index_of(atom)?)?.as_mut()
     }
 }
 
-/// # 契約
-/// - 拒む: 0xFFFF を超える番号なら `None`
-/// - 後: 位置 `index` の番号
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+/// 位置 `index` の番号。
 #[flux_rs::spec(fn(usize) -> Option<u16>)]
 fn atom_of(index: usize) -> Option<u16> {
     FIRST_STRING_ATOM.checked_add(u16::try_from(index).ok()?)
 }
 
-/// # 契約
-/// - 拒む: 名前のアトムでなければ `None`
-/// - 後: 番号 `atom` の位置
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+/// 番号 `atom` の位置。
 #[flux_rs::spec(fn(u16) -> Option<usize>)]
 fn index_of(atom: u16) -> Option<usize> {
     atom.checked_sub(FIRST_STRING_ATOM).map(usize::from)

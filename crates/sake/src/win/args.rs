@@ -1,0 +1,158 @@
+//! 型つきの API の引数。ゲストの語を、使い方が型で決まる値にする。
+//!
+//! 生の `u32` は [`TypedArg`] でないので、`api!(.., typed f)` の表の行の引数にできない。
+//!
+//! ```compile_fail,E0277
+//! fn typed<T: sake::win::args::TypedArg>() {}
+//! typed::<u32>();
+//! ```
+//!
+//! A 版と W 版の文字列は別の型で、取り違えると通らない。
+//!
+//! ```compile_fail,E0308
+//! use sake::win::args::{Ansi, TextIn, Wide};
+//! fn wide(_: TextIn<Wide>) {}
+//! fn mixed(text: TextIn<Ansi>) {
+//!     wide(text);
+//! }
+//! ```
+//!
+//! 読む文字列は書き先にできない。
+//!
+//! ```compile_fail,E0308
+//! use sake::win::args::{Ansi, TextIn, TextOut};
+//! fn write(_: TextOut<Ansi>) {}
+//! fn swapped(source: TextIn<Ansi>) {
+//!     write(source);
+//! }
+//! ```
+
+use std::marker::PhantomData;
+
+use crate::guest::Va;
+use crate::win::ctx::{Capacity, FromArg};
+
+/// 表の行の引数にできる型。整数そのもの (`u32` など) には実装しない。
+pub trait TypedArg {}
+
+/// ANSI のコードページのバイトの文字列。
+#[derive(Clone, Copy, Debug)]
+pub struct Ansi;
+
+/// UTF-16 の文字列。
+#[derive(Clone, Copy, Debug)]
+pub struct Wide;
+
+/// 読む文字列の番地 (`LPCSTR`・`LPCWSTR`)。渡した時点では読まない。
+#[derive(Clone, Copy, Debug)]
+pub struct TextIn<E>(Va, PhantomData<E>);
+
+/// 書く文字列の置き場の番地 (`LPSTR`・`LPWSTR`)。
+#[derive(Clone, Copy, Debug)]
+pub struct TextOut<E>(Va, PhantomData<E>);
+
+/// 読んでから書く 32 ビットの値の置き場の番地。
+#[derive(Clone, Copy, Debug)]
+pub struct WordInOut(Va);
+
+/// AvSetMmThreadCharacteristics が渡したハンドル。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TaskHandle(u32);
+
+impl<E> TextIn<E> {
+    /// 番地。
+    ///
+    /// # 契約
+    /// - 後: 受け取った語の番地 @test(sake::guests lstr::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (持っているものを返すだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(Self) -> Va)]
+    pub const fn va(self) -> Va {
+        self.0
+    }
+}
+
+impl<E> TextOut<E> {
+    /// 番地。
+    ///
+    /// # 契約
+    /// - 後: 受け取った語の番地 @test(sake::guests lstr::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (持っているものを返すだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(Self) -> Va)]
+    pub const fn va(self) -> Va {
+        self.0
+    }
+}
+
+impl WordInOut {
+    /// 番地。
+    ///
+    /// # 契約
+    /// - 後: 受け取った語の番地 @test(sake::guests lstr::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (持っているものを返すだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(Self) -> Va)]
+    pub const fn va(self) -> Va {
+        self.0
+    }
+}
+
+impl TaskHandle {
+    /// ハンドルの値。
+    ///
+    /// # 契約
+    /// - 後: 受け取った語 @test(sake::guests avrtset::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 語はどの値でも (持っているものを返すだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(Self) -> u32)]
+    pub const fn get(self) -> u32 {
+        self.0
+    }
+}
+
+impl<E> TypedArg for TextIn<E> {}
+impl<E> TypedArg for TextOut<E> {}
+impl TypedArg for WordInOut {}
+impl TypedArg for TaskHandle {}
+impl TypedArg for Capacity {}
+
+impl<E> FromArg for TextIn<E> {
+    ///
+    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+    #[flux_rs::spec(fn(u32) -> Self)]
+    fn from_arg(raw: u32) -> Self {
+        TextIn(Va::new(raw), PhantomData)
+    }
+}
+
+impl<E> FromArg for TextOut<E> {
+    ///
+    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+    #[flux_rs::spec(fn(u32) -> Self)]
+    fn from_arg(raw: u32) -> Self {
+        TextOut(Va::new(raw), PhantomData)
+    }
+}
+
+impl FromArg for WordInOut {
+    ///
+    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+    #[flux_rs::spec(fn(u32) -> Self)]
+    fn from_arg(raw: u32) -> Self {
+        WordInOut(Va::new(raw))
+    }
+}
+
+impl FromArg for TaskHandle {
+    ///
+    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+    #[flux_rs::spec(fn(u32) -> Self)]
+    fn from_arg(raw: u32) -> Self {
+        TaskHandle(raw)
+    }
+}
