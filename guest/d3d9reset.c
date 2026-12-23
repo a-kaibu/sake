@@ -127,6 +127,7 @@ static void bound(const char *name, DWORD slot, DWORD count, DWORD a) {
 /* 装置の状態の全部の種類を一つずつ。 */
 static void state(const char *name) {
     static const DWORD STATES[] = {7, 9, 14, 15, 19, 20, 22, 23, 27, 28, 34, 60, 137, 139, 168, 174, 194};
+    static DWORD colors[256];
     DWORD i;
     put("state.");
     put(name);
@@ -145,7 +146,9 @@ static void state(const char *name) {
     got(" clip", DEVICE9_GET_CLIP_STATUS, 1, 0, 0, 2);
     got(" stage", DEVICE9_GET_TEXTURE_STAGE_STATE, 3, 0, 1, 1);
     got(" sampler", DEVICE9_GET_SAMPLER_STATE, 3, 0, 6, 1);
-    got(" palette", DEVICE9_GET_PALETTE_ENTRIES, 2, 3, 0, 4);
+    d3d_fill(colors, 256, 0xCCCCCCCCu);
+    try_line(" palette", dev, DEVICE9_GET_PALETTE_ENTRIES, 2, 3, (DWORD)colors, 0, 0); /* 決めていない色の表を読むと例外 */
+    d3d_words(" colors", 0, colors, 4);
     got(" palette.current", DEVICE9_GET_CURRENT_TEXTURE_PALETTE, 1, 0, 0, 1);
     got(" fvf", DEVICE9_GET_FVF, 1, 0, 0, 1);
     got(" frequency", DEVICE9_GET_STREAM_SOURCE_FREQ, 2, 0, 0, 1);

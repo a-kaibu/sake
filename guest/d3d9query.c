@@ -64,7 +64,7 @@ static void query(DWORD kind) {
 static const char *const DIGITS[10] = {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9"};
 
 /* 種類 `kind` の答えの中身。開いて閉じる前と、閉じた後の長さごとの、書いた所と書いた値。
- * 変わる値と、種類の大きさより後ろ (Windows の作業領域の残り) は、書いた所だけ。 */
+ * 変わる値 (メモリーの混み具合の段も機械の様子で変わる) と、種類の大きさより後ろ (Windows の作業領域の残り) は、書いた所だけ。 */
 static void contents(DWORD kind) {
     static const BYTE FILLS[2] = {0xCC, 0x33};
     static const DWORD SIZES[] = {24, 0, 1, 2, 3, 4, 5, 7, 8, 9, 16, 17, 19, 20, 21, 24, 32};
@@ -96,7 +96,7 @@ static void contents(DWORD kind) {
         for (i = 0; i < 32; i++) {
             if (bytes[0][i] == FILLS[0] && bytes[1][i] == FILLS[1]) {
                 put("-");
-            } else if (i >= size || (step != 0 && (kind == 10 || kind == 12 || (kind == 19 && i < 8)))) {
+            } else if (i >= size || (step != 0 && (kind == 10 || kind == 12 || (kind == 19 && (i < 8 || i == 16))))) {
                 put("*");
             } else if (bytes[0][i] != bytes[1][i]) {
                 put("?");
@@ -241,6 +241,7 @@ static void counts(void) {
     line("count.open.null", SLOT(CALL3, counting[0], QUERY9_GET_DATA)(counting[0], 0, 0, 1));
     try_line("count.open.null.size", counting[0], QUERY9_GET_DATA, 3, 0, 4, 1, 0);
     issue(0, 1);
+    take(counting[0], words, 4);
     try_line("count.null.wild", counting[0], QUERY9_GET_DATA, 3, 8, 0, 1, 0);
     issue(0, 2);
     clear_target(0xFF112233u);
