@@ -882,21 +882,56 @@ verified = ["d2dbrush.golden: solid, solid.properties"]
 module = "d2d1"
 name = "ID2D1BitmapRenderTarget::DrawBitmap"
 contract = "ビットマップの範囲を長方形に伸ばして描く。知らない引き方は E_INVALIDARG、描く先のビットマップは D2DERR_BITMAP_BOUND_AS_TARGET を覚える。"
-unsupported = ["D2d1Case::NotObject", "D2d1Case::SkewedDrawing", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+unsupported = ["D2d1Case::NotObject", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
 verified = ["d2dpaint.golden: bitmap.linear, bitmap.nearest, bitmap.part, bitmap.source.linear", "d2dbitmap.golden: draw.itself, draw.mode"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::DrawEllipse"
+contract = "変換した楕円の縁に、太さの半分ずつ両側へ広がる線を、書式の端と角と点線で引く。数が一つでも有限でなければ何も描かず、他の工場の書式は D2DERR_WRONG_FACTORY を覚える。"
+unsupported = ["D2d1Case::GradientPosition", "D2d1Case::LongDashes", "D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dstroke.golden: ring.place, ring.width, ring.transform", "d2ddash.golden: fault.style, fault.number", "d2dedge.golden: far.ring"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::DrawGeometry"
+contract = "変換した図形の縁に、太さの半分ずつ両側へ広がる線を、書式の端と角と点線で引く。塗らない輪郭も引き、引かない旗の線は飛ばし、角を丸める旗の線は前の線との角を丸める。他の工場の図形と書式は D2DERR_WRONG_FACTORY、誤り無く閉じていない道は D2DERR_WRONG_STATE を覚えて描かない。"
+unsupported = ["D2d1Case::GradientPosition", "D2d1Case::LongDashes", "D2d1Case::NotObject", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dstroke.golden: trace.open, trace.closed, trace.curve, style.open, style.closed, style.limit, dash.open, dash.closed, dash.curve", "d2ddash.golden: offset.path, length.curve, flag.line, flag.dash, fault.style", "d2dedge.golden: group.dots, moved.rectangle.dots, placed.path, far.trace", "d2dmark.golden: split.open, split.closed, split.back, bend, nest.group, still"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::DrawRectangle"
+contract = "変換した長方形の縁に、太さの半分ずつ両側へ広がる線を、書式の端と角と点線で引く。数が一つでも有限でなければ何も描かず、他の工場の書式は D2DERR_WRONG_FACTORY を覚える。"
+unsupported = ["D2d1Case::GradientPosition", "D2d1Case::LongDashes", "D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dstroke.golden: frame.place, frame.width, frame.transform", "d2ddash.golden: length.frame, solid.frame, fault.style, fault.number", "d2dedge.golden: far.frame, far.width"]
 
 [[api]]
 module = "d2d1"
 name = "ID2D1BitmapRenderTarget::EndDraw"
 contract = "溜めた命令を画素にし、誤りが無ければウィンドウへ見せ、覚えた誤りと、そのときの印を NULL でない出力先に書いて返す。誤りが無ければ S_OK と印の 0、この一枚で積んだ切り抜きが残っていれば D2DERR_PUSH_POP_UNBALANCED で、切り抜きは次の一枚にも残る。その前に誤りを覚えていれば、残っている切り抜きを全て捨てる。"
-unsupported = ["D2d1Case::HugeImage", "D2d1Case::LostWindow", "D2d1Case::NotObject", "D2d1Case::SkewedDrawing", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+unsupported = ["D2d1Case::HugeImage", "D2d1Case::LostWindow", "D2d1Case::NotObject", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
 verified = ["d2dbegin.golden: (描く方法の順序の全ての行)", "d2dorder.golden: left.end, two.end, two.next"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::FillEllipse"
+contract = "変換した楕円をブラシの色で塗る。数が一つでも有限でなければ何も描かない。"
+unsupported = ["D2d1Case::GradientPosition", "D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dshape.golden: ellipse.smooth, ellipse.aliased, turn.ellipse.smooth, turn.ellipse.aliased, paint.ellipse"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::FillGeometry"
+contract = "変換した図形をブラシの色で塗る。濃さのブラシがあれば D2DERR_INCOMPATIBLE_BRUSH_TYPES、他の工場の図形は D2DERR_WRONG_FACTORY、誤り無く閉じていない道は D2DERR_WRONG_STATE を覚えて描かない。"
+unsupported = ["D2d1Case::GradientPosition", "D2d1Case::NotObject", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dgeom.golden: line.triangle, line.star.alternate, line.star.winding, curve.wave, curve.arc, shape.group, shape.lean, fault.opacity, fault.foreign, fault.unclosed", "d2dedge.golden: blend, group.nested"]
 
 [[api]]
 module = "d2d1"
 name = "ID2D1BitmapRenderTarget::FillRectangle"
 contract = "変換した長方形をブラシの色で塗る。数が一つでも有限でなければ何も描かない。"
-unsupported = ["D2d1Case::GradientPosition", "D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::SkewedDrawing", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+unsupported = ["D2d1Case::GradientPosition", "D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
 verified = ["d2dpaint.golden: fill.smooth, fill.aliased, transform.smooth, transform.aliased, gradient"]
 
 [[api]]
@@ -1603,21 +1638,56 @@ verified = ["d2dbrush.golden: solid, solid.properties"]
 module = "d2d1"
 name = "ID2D1HwndRenderTarget::DrawBitmap"
 contract = "ビットマップの範囲を長方形に伸ばして描く。知らない引き方は E_INVALIDARG、描く先のビットマップは D2DERR_BITMAP_BOUND_AS_TARGET を覚える。"
-unsupported = ["D2d1Case::NotObject", "D2d1Case::SkewedDrawing", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+unsupported = ["D2d1Case::NotObject", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
 verified = ["d2dpaint.golden: bitmap.linear, bitmap.nearest, bitmap.part, bitmap.source.linear", "d2dbitmap.golden: draw.itself, draw.mode"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::DrawEllipse"
+contract = "変換した楕円の縁に、太さの半分ずつ両側へ広がる線を、書式の端と角と点線で引く。数が一つでも有限でなければ何も描かず、他の工場の書式は D2DERR_WRONG_FACTORY を覚える。"
+unsupported = ["D2d1Case::GradientPosition", "D2d1Case::LongDashes", "D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dstroke.golden: ring.place, ring.width, ring.transform", "d2ddash.golden: fault.style, fault.number", "d2dedge.golden: far.ring"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::DrawGeometry"
+contract = "変換した図形の縁に、太さの半分ずつ両側へ広がる線を、書式の端と角と点線で引く。塗らない輪郭も引き、引かない旗の線は飛ばし、角を丸める旗の線は前の線との角を丸める。他の工場の図形と書式は D2DERR_WRONG_FACTORY、誤り無く閉じていない道は D2DERR_WRONG_STATE を覚えて描かない。"
+unsupported = ["D2d1Case::GradientPosition", "D2d1Case::LongDashes", "D2d1Case::NotObject", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dstroke.golden: trace.open, trace.closed, trace.curve, style.open, style.closed, style.limit, dash.open, dash.closed, dash.curve", "d2ddash.golden: offset.path, length.curve, flag.line, flag.dash, fault.style", "d2dedge.golden: group.dots, moved.rectangle.dots, placed.path, far.trace", "d2dmark.golden: split.open, split.closed, split.back, bend, nest.group, still"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::DrawRectangle"
+contract = "変換した長方形の縁に、太さの半分ずつ両側へ広がる線を、書式の端と角と点線で引く。数が一つでも有限でなければ何も描かず、他の工場の書式は D2DERR_WRONG_FACTORY を覚える。"
+unsupported = ["D2d1Case::GradientPosition", "D2d1Case::LongDashes", "D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dstroke.golden: frame.place, frame.width, frame.transform", "d2ddash.golden: length.frame, solid.frame, fault.style, fault.number", "d2dedge.golden: far.frame, far.width"]
 
 [[api]]
 module = "d2d1"
 name = "ID2D1HwndRenderTarget::EndDraw"
 contract = "溜めた命令を画素にし、誤りが無ければウィンドウへ見せ、覚えた誤りと、そのときの印を NULL でない出力先に書いて返す。誤りが無ければ S_OK と印の 0、この一枚で積んだ切り抜きが残っていれば D2DERR_PUSH_POP_UNBALANCED で、切り抜きは次の一枚にも残る。その前に誤りを覚えていれば、残っている切り抜きを全て捨てる。"
-unsupported = ["D2d1Case::HugeImage", "D2d1Case::LostWindow", "D2d1Case::NotObject", "D2d1Case::SkewedDrawing", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+unsupported = ["D2d1Case::HugeImage", "D2d1Case::LostWindow", "D2d1Case::NotObject", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
 verified = ["d2dbegin.golden: (描く方法の順序の全ての行)", "d2dorder.golden: left.end, two.end, two.next"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::FillEllipse"
+contract = "変換した楕円をブラシの色で塗る。数が一つでも有限でなければ何も描かない。"
+unsupported = ["D2d1Case::GradientPosition", "D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dshape.golden: ellipse.smooth, ellipse.aliased, turn.ellipse.smooth, turn.ellipse.aliased, paint.ellipse"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::FillGeometry"
+contract = "変換した図形をブラシの色で塗る。濃さのブラシがあれば D2DERR_INCOMPATIBLE_BRUSH_TYPES、他の工場の図形は D2DERR_WRONG_FACTORY、誤り無く閉じていない道は D2DERR_WRONG_STATE を覚えて描かない。"
+unsupported = ["D2d1Case::GradientPosition", "D2d1Case::NotObject", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dgeom.golden: line.triangle, line.star.alternate, line.star.winding, curve.wave, curve.arc, shape.group, shape.lean, fault.opacity, fault.foreign, fault.unclosed", "d2dedge.golden: blend, group.nested"]
 
 [[api]]
 module = "d2d1"
 name = "ID2D1HwndRenderTarget::FillRectangle"
 contract = "変換した長方形をブラシの色で塗る。数が一つでも有限でなければ何も描かない。"
-unsupported = ["D2d1Case::GradientPosition", "D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::SkewedDrawing", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+unsupported = ["D2d1Case::GradientPosition", "D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
 verified = ["d2dpaint.golden: fill.smooth, fill.aliased, transform.smooth, transform.aliased, gradient"]
 
 [[api]]
