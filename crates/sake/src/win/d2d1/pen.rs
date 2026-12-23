@@ -2,7 +2,6 @@
 //!
 //! ペンは、線の太さの円を変換した円か楕円で、塗る先の画素の座標に置く。計算は倍精度 (guest/d2dstroke.golden の trace.* と ring.* の行)。
 
-use core::ops::{Add, Neg, Sub};
 
 use super::cover::moved;
 use super::figure::{Piece, Point};
@@ -24,57 +23,44 @@ const VANISHED: Double = Double::exact(0.001 * 0.001);
 /// 塗る先の画素の座標の、点か向き。
 pub(super) type Way = crate::win::geom::Point<Double>;
 
-impl Add for Way {
-    type Output = Way;
-    fn add(self, other: Way) -> Way {
-        Way { x: self.x + other.x, y: self.y + other.y }
+impl crate::win::geom::Component for Double {
+    fn plus(self, other: Double) -> Double {
+        self + other
+    }
+
+    fn minus(self, other: Double) -> Double {
+        self - other
+    }
+
+    fn product(self, other: Double) -> Double {
+        self * other
+    }
+
+    fn negated(self) -> Double {
+        -self
     }
 }
 
-impl Sub for Way {
-    type Output = Way;
-    fn sub(self, other: Way) -> Way {
-        Way { x: self.x - other.x, y: self.y - other.y }
-    }
-}
-
-impl Neg for Way {
-    type Output = Way;
-    fn neg(self) -> Way {
-        self.times(-Double::ONE)
-    }
-}
-
-impl Way {
+/// 倍精度の向きの、原点と比べ方と移し方。
+pub(super) trait Directed: Sized {
     /// 原点。
-    pub(super) const NONE: Way = Way { x: Double::ZERO, y: Double::ZERO };
+    const NONE: Self;
+    /// 同じ点か。
+    fn meets(self, other: Self) -> bool;
+    /// 単精度の点。
+    fn point(self) -> Point;
+    /// 点 `point` を行列 `matrix` で、倍精度で移した点。直線の端に使う。
+    fn straight(matrix: Matrix, point: Point) -> Self;
+    /// 点 `point` を行列 `matrix` で、単精度で移した点。曲線の点に使う。
+    fn bent(matrix: Matrix, point: Point) -> Self;
+}
 
-    /// `by` 倍。
-    ///
-    /// # 契約
-    /// - 後: 両方の向きを `by` 倍した向き @test(sake::guests d2dstroke::the_default_host_matches_windows)
-    pub(super) fn times(self, by: Double) -> Way {
-        Way { x: self.x * by, y: self.y * by }
-    }
-
-    /// 内積。
-    ///
-    /// # 契約
-    /// - 後: 横の積と縦の積の和 @test(sake::guests d2dstroke::the_default_host_matches_windows)
-    pub(super) fn along(self, other: Way) -> Double {
-        self.x * other.x + self.y * other.y
-    }
-
-    /// 外積。
-    ///
-    /// # 契約
-    /// - 後: 自身から `other` への回り方が時計回り (縦は下向き) なら正 @test(sake::guests d2dstroke::the_default_host_matches_windows)
-    pub(super) fn across(self, other: Way) -> Double {
-        self.x * other.y - self.y * other.x
-    }
+impl Directed for Way {
+    /// 原点。
+    const NONE: Way = Way { x: Double::ZERO, y: Double::ZERO };
 
     /// 同じ点か。
-    pub(super) const fn meets(self, other: Way) -> bool {
+    fn meets(self, other: Way) -> bool {
         self.x.equals(other.x) && self.y.equals(other.y)
     }
 
@@ -82,7 +68,7 @@ impl Way {
     ///
     /// # 契約
     /// - 後: 最も近い単精度の数の点 @test(sake::guests d2dstroke::the_default_host_matches_windows)
-    pub(super) fn point(self) -> Point {
+    fn point(self) -> Point {
         [self.x.real(), self.y.real()]
     }
 
@@ -93,7 +79,7 @@ impl Way {
     ///
     /// 篩型で絞らない: 数はどの値でも (計算するだけ)
     #[flux_rs::spec(fn([Real; 6], [Real; 2]) -> Way)]
-    pub(super) fn straight(matrix: Matrix, point: Point) -> Way {
+    fn straight(matrix: Matrix, point: Point) -> Way {
         let ([xx, xy, yx, yy, dx, dy], [x, y]) = (matrix.map(Double::of), point.map(Double::of));
         Way { x: (xx * x + yx * y) + dx, y: (xy * x + yy * y) + dy }
     }
@@ -105,7 +91,7 @@ impl Way {
     ///
     /// 篩型で絞らない: 数はどの値でも (計算するだけ)
     #[flux_rs::spec(fn([Real; 6], [Real; 2]) -> Way)]
-    pub(super) fn bent(matrix: Matrix, point: Point) -> Way {
+    fn bent(matrix: Matrix, point: Point) -> Way {
         let [x, y] = moved(matrix, point).map(Double::of);
         Way { x, y }
     }

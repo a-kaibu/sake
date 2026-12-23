@@ -1,7 +1,7 @@
 //! 太らせた線の左右の縁を、角と曲線の点ごとに伸ばす計算 (guest/d2dstroke.golden の style.* の行)。
 
 use super::figure::{Contour, Piece};
-use super::pen::{Cap, HALF, Pen, Stretch, TINY, Turn, Way};
+use super::pen::{Directed, Cap, HALF, Pen, Stretch, TINY, Turn, Way};
 use crate::win::real::Double;
 
 /// 向きが無いと見る長さの二乗。

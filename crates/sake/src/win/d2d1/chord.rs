@@ -4,7 +4,7 @@
 
 use super::figure::{Contour, Piece, same};
 use super::matrix::Matrix;
-use super::pen::Way;
+use super::pen::{Directed, Way};
 use super::widen::{short, stations, tangents, tiny};
 use crate::win::cases::D2d1Case;
 use crate::win::real::{Double, Real};

@@ -453,6 +453,7 @@ dependencies = [
  "sake-mem",
  "sake-meter",
  "sake-mpeg1",
+ "sake-raster",
  "sake-runner",
  "sake-testkit",
  "sake-unit-macros",
@@ -803,6 +804,17 @@ dependencies = [
  "sake-wasm",
  "sake-wasmi",
  "sha2",
+]
+
+[[package]]
+name = "sake-raster"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "libm",
+ "proptest",
+ "sake-cpu",
+ "sake-mem",
 ]
 
 [[package]]

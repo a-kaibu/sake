@@ -217,7 +217,7 @@ fn corner(edges: &[(u32, bool)], end: u32) -> Option<&(u32, bool)> {
 
 /// 自己試験: 塊のアルファのバイトを、列挙子の中の配列の型紙で分ける。
 fn borrowing(repo: &mut Repo) {
-    repo.append("crates/sake/src/win/fixed3d/block.rs", BORROWS);
+    repo.append("crates/sake-raster/src/fixed3d/block.rs", BORROWS);
 }
 
 /// 自己試験: 繰り返しの拡張かを、`matches!` の中の借りた配列の型紙で確かめる。
@@ -227,22 +227,22 @@ fn asking(repo: &mut Repo) {
 
 /// 自己試験: 変換する頂点だけの三角形を、配列の型紙で選ぶ。
 fn choosing(repo: &mut Repo) {
-    repo.append("crates/sake/src/win/fixed3d/draw.rs", CHOICE);
+    repo.append("crates/sake-raster/src/fixed3d/draw.rs", CHOICE);
 }
 
 /// 自己試験: 辺の外の頂点を探す閉包を、動的な閉包の引数で受ける。
 fn dynamic(repo: &mut Repo) {
-    repo.append("crates/sake/src/win/fixed3d/clip.rs", CLOSURE);
+    repo.append("crates/sake-raster/src/fixed3d/clip.rs", CLOSURE);
 }
 
 /// 自己試験: 段の座標の作り方を、元と行列の組の型紙で選ぶ。
 fn opening(repo: &mut Repo) {
-    repo.append("crates/sake/src/win/fixed3d/texgen.rs", OPENING);
+    repo.append("crates/sake-raster/src/fixed3d/texgen.rs", OPENING);
 }
 
 /// 自己試験: 初めの無効な段までの作り方を、take_while と map で集める。
 fn leading(repo: &mut Repo) {
-    repo.append("crates/sake/src/win/fixed3d/vertex.rs", LEADING);
+    repo.append("crates/sake-raster/src/fixed3d/vertex.rs", LEADING);
 }
 
 /// 自己試験: 位置の近くの角を、take_while と find で探す。

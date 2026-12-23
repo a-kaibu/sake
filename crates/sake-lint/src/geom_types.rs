@@ -1,4 +1,4 @@
-//! 長方形と点の型は `win/geom.rs` の一つだけ (構造レビュー 86fb192 P1-4)。
+//! 長方形と点の型は `sake-raster` の `geom.rs` の一つだけ (構造レビュー 86fb192 P1-4)。
 //!
 //! user32・ddraw・gdi32 がそれぞれ長方形を持つと、右と下の辺を含むかや幅の扱いが型ごとにずれる。
 //! 長方形は `geom::Rect<T>`、点は `geom::Point<T>` を使い、DLL の側は型の別名 (`type Area = Rect<i64>`) だけを置く。
@@ -11,7 +11,7 @@ use syn::visit::Visit;
 use crate::{Repo, Report, Rule};
 
 /// 長方形と点の型を定義する所。
-const GEOM_RS: &str = "crates/sake/src/win/geom.rs";
+const GEOM_RS: &str = "crates/sake-raster/src/geom.rs";
 
 /// 構造体の欄の名前を集める。
 struct Structs {
@@ -31,9 +31,9 @@ impl<'ast> Visit<'ast> for Structs {
     }
 }
 
-/// 長方形と点の型は win/geom.rs だけが定義する。
+/// 長方形と点の型は sake-raster の geom.rs だけが定義する。
 fn geom_types(repo: &Repo, report: &mut Report) {
-    for (path, text) in repo.under("crates/sake/src/", ".rs") {
+    for (path, text) in repo.under("crates/sake/src/", ".rs").chain(repo.under("crates/sake-raster/src/", ".rs")) {
         if path == GEOM_RS {
             continue;
         }
@@ -50,7 +50,7 @@ fn geom_types(repo: &Repo, report: &mut Report) {
 pub(crate) const RULE: Rule = Rule {
     id: "geom-types",
     kind: crate::Kind::Structure,
-    about: "長方形と点の型は win/geom.rs の一つだけ (DLL ごとの長方形は辺の含み方と幅の扱いがずれる)",
+    about: "長方形と点の型は sake-raster の geom.rs の一つだけ (DLL ごとの長方形は辺の含み方と幅の扱いがずれる)",
     check: geom_types,
     breaks: &[
         |repo| repo.append("crates/sake/src/win/ddraw/blit.rs", "\n/// 面の矩形。\npub struct Bounds {\n    pub left: i32,\n    pub top: i32,\n    pub right: i32,\n    pub bottom: i32,\n}\n"),
