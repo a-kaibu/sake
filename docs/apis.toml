@@ -417,6 +417,34 @@ unsupported = ["Comdlg32Case::LongPath", "Comdlg32Case::OtherPathForm", "Comdlg3
 verified = ["filetitlew.golden: (全ての行)", "titlefirst.golden: null.first, null.again, empty.first, empty.again, name, empty.after"]
 
 [[api]]
+module = "crypt32"
+name = "CryptBinaryToStringA"
+contract = "NULL の入れ物なら終わりの 0 を含む長さ、足りる入れ物なら文字列を書いて含まない長さを返す。書式は見出し付き (0・3・9)・BASE64 (1・6・7)・BINARY (2)・十六進 (4・5・8・A・B・C)・BASE64URI (D)。NOCR・NOCRLF は行の終わり、HASHDATA は SHA-1、PERCENTESCAPE は + / = を百分率にする。データが NULL か 0 バイト、知らない書式と旗は ERROR_INVALID_PARAMETER、十六進と PERCENTESCAPE の組は ERROR_INVALID_DATA。足りない入れ物は ERROR_MORE_DATA。触れられない番地は access violation。足りない入れ物にも、書式の部分ごとに入る所まで書く。"
+unsupported = []
+verified = ["cryptenc.golden: f0.3, f1.31, f2.3, f4.11, f5.11, fa.11, fb.31, fc.3, fd.31, f1h.3, x.data.null.ask", "cryptstep.golden: s0.11.1c, s5.11.3, s1.11.0"]
+
+[[api]]
+module = "crypt32"
+name = "CryptBinaryToStringW"
+contract = "NULL の入れ物なら終わりの 0 を含む長さ、足りる入れ物なら文字列を書いて含まない長さを返す。書式は見出し付き (0・3・9)・BASE64 (1・6・7)・BINARY (2)・十六進 (4・5・8・A・B・C)・BASE64URI (D)。NOCR・NOCRLF は行の終わり、HASHDATA は SHA-1、PERCENTESCAPE は + / = を百分率にする。データが NULL か 0 バイト、知らない書式と旗は ERROR_INVALID_PARAMETER、十六進と PERCENTESCAPE の組は ERROR_INVALID_DATA。足りない入れ物は ERROR_MORE_DATA。触れられない番地は access violation。足りない入れ物には何も書かず、大きさ 0 なら ERROR_INVALID_PARAMETER。旗の無い BINARY はデータのバイトをそのまま写す。"
+unsupported = ["Crypt32Case::BytesOutsideCodePage"]
+verified = ["cryptenc.golden: f2.3, f2h.3, r0W.3.0, r1W.3.6, r1W.3.7"]
+
+[[api]]
+module = "crypt32"
+name = "CryptStringToBinaryA"
+contract = "字数 0 なら終わりの 0 までの文字列をバイトの列にし、長さ・飛ばした字の数・使った書式を返す。BASE64 と BASE64URI は初めの印の字で選び直し (STRICT は選び直さない)、ANY の書式は決まった順に試す。読めない文字列・知らない書式と旗は ERROR_INVALID_DATA、足りない入れ物は ERROR_MORE_DATA、NULL の文字列は ERROR_INVALID_PARAMETER。触れられない番地は access violation。"
+unsupported = []
+verified = ["cryptdec.golden: s0.1, s8.1, s28.0, s22.4, s22.5, s34.a, s34.8, r4.2, x.cut.1, n.text", "cryptgrid.golden: b0, h0, t0", "cryptline.golden: p0, n0, f0, g.none, i.none", "crypthead.golden: q.none, k.none, l0, v.none"]
+
+[[api]]
+module = "crypt32"
+name = "CryptStringToBinaryW"
+contract = "字数 0 なら終わりの 0 までの文字列をバイトの列にし、長さ・飛ばした字の数・使った書式を返す。BASE64 と BASE64URI は初めの印の字で選び直し (STRICT は選び直さない)、ANY の書式は決まった順に試す。読めない文字列・知らない書式と旗は ERROR_INVALID_DATA、足りない入れ物は ERROR_MORE_DATA、NULL の文字列は ERROR_INVALID_PARAMETER。触れられない番地は access violation。文字列は既定のコードページのバイトにしてから読む。長さの無い空の文字列は ERROR_INVALID_PARAMETER、ANY の BINARY は ERROR_INVALID_USER_BUFFER。"
+unsupported = ["Crypt32Case::TextOutsideCodePage"]
+verified = ["cryptdec.golden: s0.2, s3b.7, w0.1, w1.5, x.empty.1, n.text.w"]
+
+[[api]]
 module = "d2d1"
 name = "D2D1ConvertColorSpace"
 contract = "source と destination が sRGB (1) と scRGB (2) の他なら結果は全て 0。同じなら色をそのまま、違えば赤・緑・青を 0 から 1 に収めて (NaN は 0) IEC 61966-2-1 の曲線で単精度に変換し、不透明度はそのまま。結果を先頭の引数の番地へ書いて、その番地を返す。最後のエラーは変えない。触れられない番地は access violation。"
@@ -2134,7 +2162,7 @@ verified = ["d3d11swap.golden: private, device.private"]
 [[api]]
 module = "d3d11"
 name = "ID3D11Buffer::GetType"
-contract = "バッファは 1、2D は 3、3D は 4 を書く。"
+contract = "バッファは 1、1D は 2、2D は 3、3D は 4 を書く。"
 unsupported = ["D3d11Case::NotResource", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11make.golden: texture.good, buffer.constant, volume"]
 
@@ -2430,14 +2458,8 @@ verified = ["d3d11make.golden: depth.zero, depth.default, depth.stencil, depth.b
 module = "d3d11"
 name = "ID3D11Device3::CreateDepthStencilView"
 contract = "受ける説明なら参照 1 の見え方で S_OK、誤った説明は E_INVALIDARG で NULL。"
-unsupported = [
-    "D3d11Case::BufferView",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::NotDevice",
-    "DxgiCase::NotObject",
-]
-verified = ["d3d11make.golden: dsv, given.depth"]
+unsupported = ["D3d11Case::NotResource", "DxgiCase::BadPointer", "DxgiCase::NotDevice", "DxgiCase::NotObject"]
+verified = ["d3d11make.golden: dsv, given.depth", "d3d11lines.golden: given.depth"]
 
 [[api]]
 module = "d3d11"
@@ -2564,13 +2586,13 @@ module = "d3d11"
 name = "ID3D11Device3::CreateRenderTargetView"
 contract = "受ける説明なら参照 1 の見え方で S_OK、誤った説明は E_INVALIDARG で NULL。"
 unsupported = [
-    "D3d11Case::BufferView",
     "D3d11Case::NotResource",
+    "D3d11Case::SharedExponent",
     "DxgiCase::BadPointer",
     "DxgiCase::NotDevice",
     "DxgiCase::NotObject",
 ]
-verified = ["d3d11make.golden: rtv, layers"]
+verified = ["d3d11make.golden: rtv, layers", "d3d11buffers.golden: typed.rtv, structured.rtv, raw.rtv", "d3d11lines.golden: given.colour"]
 
 [[api]]
 module = "d3d11"
@@ -2584,13 +2606,29 @@ module = "d3d11"
 name = "ID3D11Device3::CreateShaderResourceView"
 contract = "受ける説明なら参照 1 の見え方で S_OK、誤った説明は E_INVALIDARG で NULL。"
 unsupported = [
-    "D3d11Case::BufferView",
     "D3d11Case::NotResource",
+    "D3d11Case::SharedExponent",
     "DxgiCase::BadPointer",
     "DxgiCase::NotDevice",
     "DxgiCase::NotObject",
 ]
-verified = ["d3d11make.golden: srv, given.cubes, given.typeless"]
+verified = ["d3d11make.golden: srv, given.cubes, given.typeless", "d3d11buffers.golden: typed.srv, structured.srv, raw.srv", "d3d11lines.golden: given.colour"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11Device3::CreateTexture1D"
+contract = "受ける説明なら参照 1 のテクスチャで S_OK、誤った説明か NULL の説明は E_INVALIDARG で NULL。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::Format",
+    "D3d11Case::HugeTexture",
+    "D3d11Case::TextureFlags",
+    "D3d11Case::VideoFormat",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotDevice",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11lines.golden: line, null, formats, contents.full, copied"]
 
 [[api]]
 module = "d3d11"
@@ -2627,13 +2665,13 @@ module = "d3d11"
 name = "ID3D11Device3::CreateUnorderedAccessView"
 contract = "受ける説明なら参照 1 の見え方で S_OK、誤った説明は E_INVALIDARG で NULL。"
 unsupported = [
-    "D3d11Case::BufferView",
     "D3d11Case::NotResource",
+    "D3d11Case::SharedExponent",
     "DxgiCase::BadPointer",
     "DxgiCase::NotDevice",
     "DxgiCase::NotObject",
 ]
-verified = ["d3d11make.golden: uav"]
+verified = ["d3d11make.golden: uav", "d3d11buffers.golden: typed.uav, structured.uav, raw.uav", "d3d11lines.golden: given.colour"]
 
 [[api]]
 module = "d3d11"
@@ -2957,7 +2995,7 @@ unsupported = [
     "D3d11Case::NotView",
     "DxgiCase::NotObject",
 ]
-verified = ["d3d11use.golden: clear"]
+verified = ["d3d11use.golden: clear", "d3d11buffers.golden: clears.rtv", "d3d11lines.golden: cleared"]
 
 [[api]]
 module = "d3d11"
@@ -3668,7 +3706,7 @@ unsupported = [
     "DxgiCase::NotChain",
     "DxgiCase::NotObject",
 ]
-verified = ["d3d11use.golden: targets.none, targets.set, targets.clear, targets.mismatch"]
+verified = ["d3d11use.golden: targets.none, targets.set, targets.clear, targets.mismatch", "d3d11buffers.golden: targets", "d3d11lines.golden: targets"]
 
 [[api]]
 module = "d3d11"
@@ -4592,6 +4630,89 @@ verified = ["d3d11tags.golden: life.view"]
 
 [[api]]
 module = "d3d11"
+name = "ID3D11Texture1D::AddRef"
+contract = "増やした後の数。"
+unsupported = ["DxgiCase::NotObject"]
+verified = ["d3d11device.golden: immediate, context.release", "d3d11make.golden: release"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11Texture1D::GetDesc"
+contract = "作ったときの説明を、段の数は数え直した値で書く。"
+unsupported = ["D3d11Case::NotResource", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+verified = ["d3d11lines.golden: line, given.colour, given.depth"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11Texture1D::GetDevice"
+contract = "装置の主な面を書き、参照を一つ増やす。"
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
+verified = ["d3d11device.golden: immediate"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11Texture1D::GetEvictionPriority"
+contract = "最後に決めた優先度、決めていなければ DXGI_RESOURCE_PRIORITY_NORMAL (0x78000000)。"
+unsupported = ["D3d11Case::NotResource", "DxgiCase::NotObject"]
+verified = ["d3d11make.golden: texture.good, buffer.constant, volume"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11Texture1D::GetPrivateData"
+contract = "無ければ DXGI_ERROR_NOT_FOUND で大きさ 0、data が NULL なら S_OK で大きさ、足りなければ DXGI_ERROR_MORE_DATA で大きさ、足りれば写して S_OK で大きさ。"
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
+verified = ["d3d11swap.golden: private, device.private"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11Texture1D::GetType"
+contract = "バッファは 1、1D は 2、2D は 3、3D は 4 を書く。"
+unsupported = ["D3d11Case::NotResource", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+verified = ["d3d11lines.golden: line"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11Texture1D::QueryInterface"
+contract = "答える面があれば S_OK で番地を書いて参照を一つ増やし、無ければ E_NOINTERFACE で NULL を書く。最後のエラーは変えない。"
+unsupported = [
+    "D3d11Case::Format",
+    "DxgiCase::BadPointer",
+    "DxgiCase::Direct3d10Interface",
+    "DxgiCase::LaterInterface",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11lines.golden: kinds.one, kinds.many"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11Texture1D::Release"
+contract = "減らした後の数。0 なら、内の参照が無ければオブジェクトは無い。"
+unsupported = ["DxgiCase::ChainBufferBound", "DxgiCase::NotChain", "DxgiCase::NotObject"]
+verified = ["d3d11device.golden: immediate, context.release, adapter.release", "d3d11make.golden: release", "d3d11swap.golden: chain.release, released"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11Texture1D::SetEvictionPriority"
+contract = "優先度は、名前の無い値でもそのまま渡した値。"
+unsupported = ["D3d11Case::NotResource", "DxgiCase::NotObject"]
+verified = ["d3d11tags.golden: priority.plane"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11Texture1D::SetPrivateData"
+contract = "データの番地が NULL で大きさが 0 なら外し、付いていれば S_OK、無ければ S_FALSE。他は写して S_OK。"
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
+verified = ["d3d11swap.golden: private, device.private"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11Texture1D::SetPrivateDataInterface"
+contract = "S_OK で、NULL も付く。新しいオブジェクトの AddRef、置き換えた古いオブジェクトの Release の順に呼ぶ。"
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
+verified = ["d3d11tags.golden: keep.null, keep.first, keep.again, keep.second, data.over, keep.gone, data.remove, life.plane"]
+
+[[api]]
+module = "d3d11"
 name = "ID3D11Texture2D::AddRef"
 contract = "増やした後の数。"
 unsupported = ["DxgiCase::NotObject"]
@@ -4628,7 +4749,7 @@ verified = ["d3d11swap.golden: private, device.private"]
 [[api]]
 module = "d3d11"
 name = "ID3D11Texture2D::GetType"
-contract = "バッファは 1、2D は 3、3D は 4 を書く。"
+contract = "バッファは 1、1D は 2、2D は 3、3D は 4 を書く。"
 unsupported = ["D3d11Case::NotResource", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11make.golden: texture.good, buffer.constant, volume"]
 
@@ -4711,7 +4832,7 @@ verified = ["d3d11swap.golden: private, device.private"]
 [[api]]
 module = "d3d11"
 name = "ID3D11Texture3D::GetType"
-contract = "バッファは 1、2D は 3、3D は 4 を書く。"
+contract = "バッファは 1、1D は 2、2D は 3、3D は 4 を書く。"
 unsupported = ["D3d11Case::NotResource", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11make.golden: texture.good, buffer.constant, volume"]
 
@@ -12454,6 +12575,27 @@ unsupported = [
 verified = ["dinput8.golden: fresh.unacquire, nocoop.unacquire, trial.unacquire, background.unacquire, background.unacquire.again", "dinputfg.golden: held.unacquire, fourth.unacquire"]
 
 [[api]]
+module = "dnsapi"
+name = "DnsNameCompare_A"
+contract = "大文字と小文字を区別せず同じなら 1、違えば 0。長さが一つ違えば長い方の終わりの . を一つ除いて比べる。両方が NULL なら 1、片方だけなら 0。最後のエラーは変えない。触れられない番地は access violation。"
+unsupported = ["DnsapiCase::LongName", "DnsapiCase::NonAsciiName"]
+verified = ["dnsname.golden: pair.a, pair.a., pair.A.., foldA.41, null.A"]
+
+[[api]]
+module = "dnsapi"
+name = "DnsNameCompare_W"
+contract = "DnsNameCompare_A と同じ規則で、大文字の写しが同じ字は ASCII の外でも同じ。写しで同じにならず ASCII の外の字を持つ名前は止める。"
+unsupported = ["DnsapiCase::LongName", "DnsapiCase::NonAsciiName"]
+verified = ["dnsname.golden: pair.a, pair.a., foldW.041, foldW.0c0", "dnslike.golden: like.caret, like.kelvin"]
+
+[[api]]
+module = "dnsapi"
+name = "DnsValidateName_W"
+contract = "書式 0 から 6 で名前の長さ・名札・字を確かめ、0・ERROR_INVALID_NAME・DNS_ERROR_INVALID_NAME_CHAR・DNS_ERROR_NUMERIC_NAME・DNS_ERROR_NON_RFC_NAME のどれかを返す。最後のエラーは変えない。"
+unsupported = ["DnsapiCase::LongName", "DnsapiCase::UnknownFormat"]
+verified = ["dnsname.golden: long.3f.1.0, long.40.1.0, name.192.168.0.1, unit.05f-05f", "dnsmore.golden: far.0180-ffff, srv._a, error.a.b"]
+
+[[api]]
 module = "dsound"
 name = "DirectSoundCreate"
 contract = "規定の装置の IDirectSound を作る。出力先 NULL は E_INVALIDARG、集約は CLASS_E_NOAGGREGATION。二度作ると別のオブジェクト。 装置の GUID は NULL・全て 0・DSDEVID_DefaultPlayback・DSDEVID_DefaultVoicePlayback・列挙した装置のものが音を出す装置を指し、他は出力先に触れずに DSERR_NODRIVER と最後のエラー 0。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
@@ -18285,6 +18427,13 @@ unsupported = []
 verified = ["netmisc.golden: hid"]
 
 [[api]]
+module = "imagehlp"
+name = "CheckSumMappedFile"
+contract = "像の 16 ビットの語の和の桁上がりを足し戻して長さを足す。見出しがあれば検査和の欄を除き、欄の値も書いて見出しの番地を返す。見出しが無ければ NULL。長さ 0 か NULL の像は何も書かず ERROR_INVALID_PARAMETER。"
+unsupported = ["ImagehlpCase::HeaderCutShort", "ImagehlpCase::OddHeaderAndLength"]
+verified = ["checksum.golden: count.0, count.1, odd.1, head.32, head.32.odd, head.64, head.rom, head.dos"]
+
+[[api]]
 module = "imm32"
 name = "ImmAssociateContext"
 contract = "自分のスレッドのウィンドウに NULL かスレッドの既定の入力文脈を付け、前の入力文脈を返す。付ける入力文脈が前と違うときだけ最後のエラーを 0 にし、同じなら変えない。ImmAssociateContext(NULL, NULL) は NULL で最後のエラーを変えない。"
@@ -20164,6 +20313,13 @@ verified = ["semname.golden: open, open_missing", "openw.golden: semaphore.null,
 
 [[api]]
 module = "kernel32"
+name = "OutputDebugStringA"
+contract = "終わりの 0 までバイトの文字列を読んで戻る (デバッガの付いていないプロセス)。NULL も戻る。読めないアドレスに着けばアクセス違反の例外。最後のエラーは変えない。ベクタ化された例外のハンドラは 0x40010006 (終わりの 0 を含むバイトの数、渡した番地。NULL は空の文字列) を一つだけ見る。呼び出し元の連なりのハンドラは見ない。ハンドラが続けると答えれば、続ける時のハンドラを呼んで関数から戻る。"
+unsupported = ["Kernel32Case::DebugStringMemory"]
+verified = ["dbgstra.golden: escaped, caught, error, code, params, info0, info1", "dbgstrb.golden: by, code, flags, params, error, same_text, bytes, text, returned"]
+
+[[api]]
+module = "kernel32"
 name = "OutputDebugStringW"
 contract = "終わりの 0 まで文字列を読んで戻る (デバッガの付いていないプロセス)。NULL も戻る。読めないアドレスに着けばアクセス違反の例外。最後のエラーは変えない。ベクタ化された例外のハンドラは、0x4001000A (終わりの 0 を含む単位の数、渡した文字列、ANSI のバイトの数、ANSI の文字列。NULL は空の文字列) と 0x40010006 (ANSI のバイトの数、ANSI の文字列) を続けて見る。呼び出し元の連なりのハンドラは見ない。ハンドラが続けると答えれば、続ける時のハンドラを呼んで関数から戻る (一つ目に答えれば二つ目は起きない)。"
 unsupported = ["Kernel32Case::CharNotIn1252", "Kernel32Case::DebugStringMemory"]
@@ -20881,6 +21037,48 @@ unsupported = ["Msacm32Case::OwnMemory", "Msacm32Case::UnreadableArgs", "Msacm32
 verified = ["acmstream.golden: unprepare.unprepared, unprepare.less, unprepare.other, unprepare", "acmmode.golden: unprepare", "acmuser.golden: unprepare, unprepare.changed, unprepare.refused"]
 
 [[api]]
+module = "msdmo"
+name = "MoCopyMediaType"
+contract = "前の 15 語と書式の中身を写し、pUnk を NULL にして S_OK。NULL は E_POINTER、取れなければ E_OUTOFMEMORY と ERROR_NOT_ENOUGH_MEMORY。"
+unsupported = []
+verified = ["mediatype.golden: copy.null.from, copy.whole, copy.owner, copy.huge"]
+
+[[api]]
+module = "msdmo"
+name = "MoCreateMediaType"
+contract = "型のブロックと書式のブロックを取って番地を書き S_OK。NULL の出力先は E_POINTER、取れなければ NULL を書いて E_OUTOFMEMORY。"
+unsupported = ["MsdmoCase::FormatNotAllocated"]
+verified = ["mediatype.golden: create.null, create.0, create.5, create.huge"]
+
+[[api]]
+module = "msdmo"
+name = "MoDeleteMediaType"
+contract = "書式と型のブロックを放して S_OK。NULL は E_POINTER。"
+unsupported = ["MsdmoCase::FormatNotAllocated"]
+verified = ["mediatype.golden: delete.0, delete.5, delete.null"]
+
+[[api]]
+module = "msdmo"
+name = "MoDuplicateMediaType"
+contract = "新しい型のブロックへ写して番地を書き S_OK。NULL の引数は E_POINTER で出力先を変えず、取れなければ NULL を書いて E_OUTOFMEMORY。"
+unsupported = ["MsdmoCase::FormatNotAllocated"]
+verified = ["mediatype.golden: duplicate.null.from, duplicate.whole, duplicate.huge"]
+
+[[api]]
+module = "msdmo"
+name = "MoFreeMediaType"
+contract = "書式のブロックを放し、pUnk と書式の番地を NULL にして S_OK。書式の大きさは変えない。NULL は E_POINTER。"
+unsupported = ["MsdmoCase::FormatNotAllocated"]
+verified = ["mediatype.golden: free.null, free.empty, free.whole, free.block"]
+
+[[api]]
+module = "msdmo"
+name = "MoInitMediaType"
+contract = "書式のブロックを取り、書式の大きさと番地を書いて pUnk を NULL にし S_OK。他の語は変えない。NULL は E_POINTER、取れなければ E_OUTOFMEMORY。"
+unsupported = []
+verified = ["mediatype.golden: init.null, init.0, init.28, init.huge"]
+
+[[api]]
 module = "msimg32"
 name = "AlphaBlend"
 contract = "gdi32 の GdiAlphaBlend と同じ。"
@@ -21323,6 +21521,13 @@ verified = ["guidtext.golden: iid"]
 
 [[api]]
 module = "oleaut32"
+name = "GetErrorInfo"
+contract = "スレッドの情報に IErrorInfo を頼んで渡し、情報を手放して S_OK。無ければ NULL を書いて S_FALSE、断られれば NULL を書いてその答え、予約の引数が 0 でなければ NULL を書いて E_INVALIDARG。"
+unsupported = []
+verified = ["errinfo.golden: get.none, get.a, get.reserved, thread.get", "errgive.golden: get.first, nest.get, ole.get"]
+
+[[api]]
+module = "oleaut32"
 name = "IPicture::Release"
 contract = "参照を一つ減らして残りの数を返す。0 になればビットマップを消す (先に DeleteObject で消してあれば何もしない)。最後のエラーは変えない。"
 unsupported = [
@@ -21459,13 +21664,192 @@ verified = ["olepicture.golden: load, row, first, N444, G422, RST, GRAY", "olebm
 
 [[api]]
 module = "oleaut32"
+name = "SafeArrayAccessData"
+contract = "錠を一つかけて、データの番地 (無ければ NULL) を書く。NULL は E_INVALIDARG、錠が 0xFFFF 以上なら E_UNEXPECTED で何も書かない。"
+unsupported = []
+verified = ["sause.golden: l.0, l.ffff, e.nodata"]
+
+[[api]]
+module = "oleaut32"
+name = "SafeArrayAllocData"
+contract = "0 で埋めた新しいデータを持たせる。錠・旗・前のデータは見ない。NULL は E_INVALIDARG、大きさが 32 ビットを超えるか取れなければ E_OUTOFMEMORY。"
+unsupported = []
+verified = ["samake.golden: p.0, p.3, p.9, z.alloc.0"]
+
+[[api]]
+module = "oleaut32"
+name = "SafeArrayAllocDescriptor"
+contract = "型の無い、範囲が全て 0 の記述を作る。0 個か 0xFFFF を超える次元は E_INVALIDARG、NULL の出力は E_POINTER。"
+unsupported = []
+verified = ["samake.golden: d.alloc.0, d.alloc.3, d.alloc.10000"]
+
+[[api]]
+module = "oleaut32"
+name = "SafeArrayAllocDescriptorEx"
+contract = "SafeArrayAllocDescriptor に、型か IID を置く。どの型も断らず、要素の大きさは 0 のまま。"
+unsupported = []
+verified = ["samake.golden: a.0, a.3, a.9, a.d, a.ffff"]
+
+[[api]]
+module = "oleaut32"
+name = "SafeArrayCopy"
+contract = "配列と要素の写しを作って書く。NULL の配列は NULL。要素を写せなければ作りかけの配列を放して NULL とその HRESULT。出力が NULL なら E_INVALIDARG。"
+unsupported = ["Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::ArrayNotAllocated", "Oleaut32Case::RecordArray", "Oleaut32Case::RecordVariant", "Oleaut32Case::VariantClassId"]
+verified = ["saown.golden: copy.8, copy.9, copy.c, copy.plain.7, copy.null, copy.nowhere, copy.empty, bad.copy"]
+
+[[api]]
+module = "oleaut32"
+name = "SafeArrayCopyData"
+contract = "次元の数と各次元の数が同じ配列へ要素を写し、前の要素の持つものを放す。NULL と形の違う配列は E_INVALIDARG。"
+unsupported = ["Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::ArrayNotAllocated", "Oleaut32Case::RecordArray", "Oleaut32Case::RecordVariant", "Oleaut32Case::VariantClassId", "Oleaut32Case::ElementsMismatch"]
+verified = ["saown.golden: copydata.8, copydata.9, copydata.c, copydata.dims, copydata.shape, copydata.type, bad.data"]
+
+[[api]]
+module = "oleaut32"
+name = "SafeArrayCreate"
+contract = "要素が全て 0 の配列を作る。要素にならない型・0 個か 0xFFFF を超える次元・NULL の範囲は NULL で最後のエラーは変えない。大きさが 32 ビットを超えるか取れなければ NULL で最後のエラーは 0。"
+unsupported = []
+verified = ["samake.golden: c.3, c.9, c.18, d.create.0, d.create.41, n.0, z.create.0"]
+
+[[api]]
+module = "oleaut32"
+name = "SafeArrayCreateEx"
+contract = "SafeArrayCreate に、要素の IID を渡せる。"
+unsupported = ["Oleaut32Case::RecordArray"]
+verified = ["samake.golden: x.3, x.9, x.d, x.24, z.createex.9"]
+
+[[api]]
+module = "oleaut32"
+name = "SafeArrayCreateVector"
+contract = "データが記述に続く一次元の配列を作る。要素にならない型と、記述とデータで 0x7FFFFFFF バイトを超える大きさは NULL。"
+unsupported = []
+verified = ["samake.golden: v.3, v.9, nv.0, nv.9, nv.12"]
+
+[[api]]
+module = "oleaut32"
+name = "SafeArrayDestroy"
+contract = "データと記述を放す。NULL は S_OK、錠があれば DISP_E_ARRAYISLOCKED。自分のものでない記述は残し、FADF_STATIC のデータは 0 で埋める。"
+unsupported = ["Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::ArrayNotAllocated", "Oleaut32Case::RecordArray", "Oleaut32Case::RecordVariant", "Oleaut32Case::VariantClassId"]
+verified = ["sause.golden: f.all.0, f.all.1, f.all.2, f.all.2000, k.locked", "saown.golden: all.8, all.9, all.c, lent.all.d.1, bad.all"]
+
+[[api]]
+module = "oleaut32"
+name = "SafeArrayDestroyData"
+contract = "データを放す。記述と同じブロックのデータは番地と FADF_CREATEVECTOR を消すだけ、FADF_STATIC のデータは 0 で埋める。NULL は S_OK、錠があれば DISP_E_ARRAYISLOCKED。"
+unsupported = ["Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::ArrayNotAllocated", "Oleaut32Case::RecordArray", "Oleaut32Case::RecordVariant", "Oleaut32Case::VariantClassId"]
+verified = ["sause.golden: f.data.0, f.data.1, f.data.2, f.data.2000, f.data.2002", "saown.golden: data.8, data.9, data.c, static.9, lent.data.d.1"]
+
+[[api]]
+module = "oleaut32"
+name = "SafeArrayDestroyDescriptor"
+contract = "旗もデータも見ずに記述を放す。NULL は S_OK、錠があれば DISP_E_ARRAYISLOCKED。"
+unsupported = ["Oleaut32Case::ArrayNotAllocated"]
+verified = ["sause.golden: f.desc.0, f.desc.7, k.locked"]
+
+[[api]]
+module = "oleaut32"
+name = "SafeArrayGetDim"
+contract = "次元の数。NULL は 0。"
+unsupported = []
+verified = ["sause.golden: g.dim, g.null"]
+
+[[api]]
+module = "oleaut32"
+name = "SafeArrayGetElement"
+contract = "要素を写す。間だけ錠をかけ、かけられなければ E_UNEXPECTED で錠の数を一つ減らす。NULL とデータの無い配列は E_INVALIDARG、範囲の外は DISP_E_BADINDEX。"
+unsupported = ["Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::ArrayNotAllocated", "Oleaut32Case::RecordArray", "Oleaut32Case::RecordVariant", "Oleaut32Case::VariantClassId"]
+verified = ["sause.golden: i.all.3, i.null.3, l.ffff, e.nodata", "saown.golden: get.8.0, get.8.1, get.9.1, get.c.1, get.string.c, bad.get"]
+
+[[api]]
+module = "oleaut32"
+name = "SafeArrayGetElemsize"
+contract = "要素の大きさ。NULL は 0。"
+unsupported = []
+verified = ["sause.golden: g.dim, g.null"]
+
+[[api]]
+module = "oleaut32"
+name = "SafeArrayGetLBound"
+contract = "左から数えた次元の下限。無い次元は DISP_E_BADINDEX、NULL は E_INVALIDARG。"
+unsupported = []
+verified = ["sause.golden: g.0, g.1, g.4, g.null"]
+
+[[api]]
+module = "oleaut32"
+name = "SafeArrayGetUBound"
+contract = "左から数えた次元の上限。32 ビットに収まらなければ DISP_E_OVERFLOW で、数が 0x7FFFFFFF までなら -1 を書く。無い次元は DISP_E_BADINDEX、NULL は E_INVALIDARG。"
+unsupported = []
+verified = ["sause.golden: g.1, u.0.0, u.0.80000000, u.7fffffff.1, u.80000000.0"]
+
+[[api]]
+module = "oleaut32"
+name = "SafeArrayGetVartype"
+contract = "記述の旗と、記述の前の型から決める。型の分からない配列と NULL は E_INVALIDARG。"
+unsupported = []
+verified = ["sause.golden: t.0, t.20, t.40, t.80, t.440, t.null"]
+
+[[api]]
+module = "oleaut32"
+name = "SafeArrayLock"
+contract = "錠を一つかける。NULL は E_INVALIDARG、0xFFFF 以上なら E_UNEXPECTED。"
+unsupported = []
+verified = ["sause.golden: l.0, l.fffe, l.ffff, l.null"]
+
+[[api]]
+module = "oleaut32"
+name = "SafeArrayPtrOfIndex"
+contract = "要素の番地を書く。錠はかけない。NULL とデータの無い配列は E_INVALIDARG、範囲の外は DISP_E_BADINDEX。"
+unsupported = []
+verified = ["sause.golden: i.all.3, i.null.3, e.nodata"]
+
+[[api]]
+module = "oleaut32"
+name = "SafeArrayPutElement"
+contract = "要素へ写す。間だけ錠をかけ、かけられなければ E_UNEXPECTED。NULL の配列と添字、データの無い配列は E_INVALIDARG、範囲の外は DISP_E_BADINDEX。"
+unsupported = ["Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::ArrayNotAllocated", "Oleaut32Case::RecordArray", "Oleaut32Case::RecordVariant", "Oleaut32Case::VariantClassId"]
+verified = ["sause.golden: i.all.3, i.null.3, l.ffff, e.nodata", "saown.golden: put.8.1, put.9.2, put.c.2, put.null.9, bad.put"]
+
+[[api]]
+module = "oleaut32"
+name = "SafeArrayRedim"
+contract = "右端の次元の範囲を替え、要素を写す。錠か FADF_FIXEDSIZE があれば DISP_E_ARRAYISLOCKED、NULL と要素の在るはずのデータの無い配列は E_INVALIDARG、大きすぎれば E_OUTOFMEMORY。"
+unsupported = ["Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::ArrayNotAllocated", "Oleaut32Case::RecordArray", "Oleaut32Case::RecordVariant", "Oleaut32Case::VariantClassId"]
+verified = ["sause.golden: r.0, r.1, r.vector.2, r.vector.5, f.redim.10, m.nodata, m.huge", "saown.golden: less.8, less.9, less.c, more.c"]
+
+[[api]]
+module = "oleaut32"
+name = "SafeArrayUnaccessData"
+contract = "SafeArrayUnlock と同じ。"
+unsupported = []
+verified = ["sause.golden: l.0, l.1, l.null"]
+
+[[api]]
+module = "oleaut32"
+name = "SafeArrayUnlock"
+contract = "錠を一つ外す。NULL は E_INVALIDARG、錠が無ければ E_UNEXPECTED。"
+unsupported = []
+verified = ["sause.golden: l.0, l.1, l.null"]
+
+[[api]]
+module = "oleaut32"
+name = "SetErrorInfo"
+contract = "スレッドの前の情報を Release し、新しい情報を AddRef して持ち S_OK。予約の引数が 0 でなければ E_INVALIDARG。スレッドで COM の初期化も含めて初めてなら最後のエラーを 0 にする。"
+unsupported = ["Oleaut32Case::UnreadableHeldInfo"]
+verified = ["errinfo.golden: set.none, set.a, set.b, set.reserved", "errtouch.golden: nothing, init, set.init", "errorder.golden: alloc.first"]
+
+[[api]]
+module = "oleaut32"
 name = "SysAllocString"
-contract = "終わりの 0 の前までを写した新しい BSTR を返し、最後のエラーを 0 にする。NULL なら NULL で最後のエラーを変えない。序数 2 でも import できる。"
-unsupported = [
-    "Oleaut32Case::BstrUnreadable",
-    "Oleaut32Case::BstrLengthUnmeasured",
-]
-verified = ["variant.golden: alloc.null, alloc.empty, alloc.path"]
+contract = "NUL の前までの BSTR を作り、最後のエラーを 0 にする。NULL なら NULL で最後のエラーは変えない。序数 2 でも import できる。"
+unsupported = ["Oleaut32Case::BstrUnreadable"]
+verified = ["bstrmore.golden: text.null, text.empty, text", "variant.golden: alloc.null, alloc.empty, alloc.path"]
+
+[[api]]
+module = "oleaut32"
+name = "SysAllocStringByteLen"
+contract = "バイトの長さの BSTR を作る。元が NULL なら中身は書かない。0xFFFFFFEB 以上の長さは最後のエラーを変えずに NULL、入らない長さは ERROR_NOT_ENOUGH_MEMORY。"
+unsupported = ["Oleaut32Case::BstrUnreadable"]
+verified = ["bstrmore.golden: bytes.0, bytes.3, null.3, null.ffffffea, null.ffffffeb"]
 
 [[api]]
 module = "oleaut32"
@@ -21483,6 +21867,13 @@ verified = ["bstr.golden: free, free.null, free.error"]
 
 [[api]]
 module = "oleaut32"
+name = "SysReAllocString"
+contract = "NUL の前までの新しい BSTR に入れ替えて TRUE。元は前の BSTR の中を指せる。元が NULL なら前の BSTR を放して NULL を置く。"
+unsupported = ["Oleaut32Case::BstrUnreadable", "Oleaut32Case::BstrNotAllocated"]
+verified = ["bstrmore.golden: re.null, re.text, re.inside, re.none, re.none.null"]
+
+[[api]]
+module = "oleaut32"
 name = "SysReAllocStringLen"
 contract = "BSTR (NULL なら新しく) を取り直して元の中身を写し (NULL なら前の中身の短い方の長さを保つ。元は前の BSTR の中を指せる)、番地を書き、最後のエラーを 0 にして TRUE。長さが 0x80000000 以上なら何も変えずに FALSE。序数 5 でも import できる。"
 unsupported = ["Oleaut32Case::BstrLengthUnmeasured", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrResizeFailed"]
@@ -21490,33 +21881,59 @@ verified = ["bstr.golden: re.null.text, re.longer, re.grow.null, re.shrink.null,
 
 [[api]]
 module = "oleaut32"
+name = "SysStringByteLen"
+contract = "BSTR のバイトの長さ。NULL は 0。最後のエラーは変えない。"
+unsupported = []
+verified = ["bstrmore.golden: len.null, len.zero, len.odd"]
+
+[[api]]
+module = "oleaut32"
+name = "SysStringLen"
+contract = "BSTR の UTF-16 の単位の数 (奇数のバイトは切り捨て)。NULL は 0。最後のエラーは変えない。"
+unsupported = []
+verified = ["bstrmore.golden: len.null, len.zero, len.odd"]
+
+[[api]]
+module = "oleaut32"
 name = "VariantChangeType"
-contract = "同じ VARIANT の中身を VT_BSTR へ直す: 整数は 10 進の数字、VARIANT_BOOL は -1 か 0、VT_EMPTY と NULL の文字列は空、文字列は同じ中身の新しい BSTR (元は解放する)。最後のエラーを 0 にして S_OK。VT_NULL は何も変えずに DISP_E_TYPEMISMATCH。序数 12 でも import できる。"
-unsupported = [
-    "Oleaut32Case::VariantChange",
-    "Oleaut32Case::VariantType",
-    "Oleaut32Case::BstrUnreadable",
-    "Oleaut32Case::BstrLengthUnmeasured",
-    "Oleaut32Case::BstrNotAllocated",
-]
-verified = ["variant.golden: change.i4, change.i4_negative, change.i4_least, change.ui4, change.i2, change.ui1, change.true, change.false, change.empty, change.null, change.i8, change.text, change.null_text"]
+contract = "元の値 (参照ならその先) を、指した種類にして行き先へ書く。答えを作り終えてから行き先を空にするので、元と行き先は同じでもよく、失敗すれば行き先は変わらない。整数へは真ん中なら偶数へ丸め、範囲の外は DISP_E_OVERFLOW。変えられない組と読めない文字列と NULL の参照は DISP_E_TYPEMISMATCH、種類でなければ DISP_E_BADVARTYPE。IUnknown と IDispatch の間は QueryInterface。ロケールは既定のもの。序数 12 でも import できる。"
+unsupported = ["Oleaut32Case::ByteArrayShape", "Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::ArrayNotAllocated", "Oleaut32Case::ChangeFlags", "Oleaut32Case::DateMarkBeforeName", "Oleaut32Case::DateNotNumber", "Oleaut32Case::DefaultProperty", "Oleaut32Case::RecordArray", "Oleaut32Case::RecordVariant", "Oleaut32Case::VariantClassId", "Oleaut32Case::VariantInVariant"]
+verified = ["varflag.golden: object.number, object.dispatch, object.give, bad.over.fails, null.string.bool, array.bytes.8, lent.null.3, lent.array.3.same", "variant.golden: change.i4, change.i4_negative, change.i4_least, change.ui4, change.i2, change.ui1, change.true, change.false, change.empty, change.null, change.i8, change.text, change.null_text"]
+
+[[api]]
+module = "oleaut32"
+name = "VariantChangeTypeEx"
+contract = "元の値 (参照ならその先) を、指した種類にして行き先へ書く。答えを作り終えてから行き先を空にするので、元と行き先は同じでもよく、失敗すれば行き先は変わらない。整数へは真ん中なら偶数へ丸め、範囲の外は DISP_E_OVERFLOW。変えられない組と読めない文字列と NULL の参照は DISP_E_TYPEMISMATCH、種類でなければ DISP_E_BADVARTYPE。IUnknown と IDispatch の間は QueryInterface。日時の並びと通貨の印と真偽の綴りはロケールに従う。"
+unsupported = ["Oleaut32Case::ArrayNotAllocated", "Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::ByteArrayShape", "Oleaut32Case::ChangeFlags", "Oleaut32Case::ChangeLocale", "Oleaut32Case::DateMarkBeforeName", "Oleaut32Case::DateNotNumber", "Oleaut32Case::DefaultProperty", "Oleaut32Case::RecordArray", "Oleaut32Case::RecordVariant", "Oleaut32Case::VariantClassId", "Oleaut32Case::VariantInVariant"]
+verified = ["varnumber.golden: kinds.3, kinds.f, kinds.4003", "vartext.golden: 1,234.56", "vardec.golden: 4294967293.5", "vardate.golden: 1/2/2024", "varday.golden: 13/5/13", "varjapan.golden: n.True"]
 
 [[api]]
 module = "oleaut32"
 name = "VariantClear"
-contract = "VT_BSTR なら文字列を解放して最後のエラーを 0 にし (NULL なら変えない)、型を VT_EMPTY にして S_OK。他の欄は残す。VARIANT に入らない型は何も変えずに DISP_E_BADVARTYPE。序数 9 でも import できる。"
-unsupported = [
-    "Oleaut32Case::VariantType",
-    "Oleaut32Case::BstrNotAllocated",
-]
-verified = ["variant.golden: clear, clear.text, clear.null_text, clear.null_dispatch, clear.null_unknown"]
+contract = "持っている BSTR・オブジェクト・SAFEARRAY を放し、種類の語だけを 0 にする。種類でなければ DISP_E_BADVARTYPE、錠のかかった配列は DISP_E_ARRAYISLOCKED で何も変えない。序数 9 でも import できる。"
+unsupported = ["Oleaut32Case::BstrNotAllocated", "Oleaut32Case::ArrayNotAllocated", "Oleaut32Case::RecordArray", "Oleaut32Case::RecordVariant", "Oleaut32Case::VariantClassId"]
+verified = ["varhold.golden: clear.3, clear.8, clear.d, clear.2003, clear.4003, clear.f, locked.clear", "saown.golden: inside.clear", "variant.golden: clear, clear.text, clear.null_text, clear.null_dispatch, clear.null_unknown"]
+
+[[api]]
+module = "oleaut32"
+name = "VariantCopy"
+contract = "元の種類を確かめ、行き先を空にして写す。BSTR と配列は写しを作り、オブジェクトは AddRef する。同じ番地なら何もしない。種類でなければ DISP_E_BADVARTYPE。"
+unsupported = ["Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::ArrayNotAllocated", "Oleaut32Case::RecordArray", "Oleaut32Case::RecordVariant", "Oleaut32Case::VariantClassId"]
+verified = ["varhold.golden: copy.3, copy.8, copy.d, copy.2003, copy.4024, over.object, over.bad, self.copy.d, null.string, null.record, odd.copy, locked.from", "saown.golden: inside.copy"]
+
+[[api]]
+module = "oleaut32"
+name = "VariantCopyInd"
+contract = "参照なら行き先を空にして参照の先を写す (VARIANT の参照は一度だけ辿る)。参照でなければ VariantCopy と同じ。参照の先になれない種類は E_INVALIDARG。"
+unsupported = ["Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::ArrayNotAllocated", "Oleaut32Case::RecordArray", "Oleaut32Case::RecordVariant", "Oleaut32Case::VariantClassId"]
+verified = ["varhold.golden: ind.2, ind.3, ind.5, ind.8, ind.c, ind.d, ind.e, ind.f, ind.2003, self.ind.4003, nested.number, nested.twice, nested.bad"]
 
 [[api]]
 module = "oleaut32"
 name = "VariantInit"
-contract = "VARIANT の 16 バイトを全て 0 にする。最後のエラーは変えない。序数 8 でも import できる。"
+contract = "VARIANT の 16 バイトを 0 にする。序数 8 でも import できる。"
 unsupported = []
-verified = ["variant.golden: init"]
+verified = ["varhold.golden: init", "variant.golden: init"]
 
 [[api]]
 module = "psapi"
@@ -21625,6 +22042,83 @@ unsupported = ["QuartzCase::NotGraph", "QuartzCase::ChangedWhileWaiting", "Quart
 verified = ["graphmidi.golden: wait, running.poll, running.timeout, finish, finished.wait, rerun.finish, resume.finish, whole, nothing, poll, waiting, again, drained"]
 
 [[api]]
+module = "rpcrt4"
+name = "RpcStringFreeA"
+contract = "NULL でない文字列を放して変数を NULL にし、RPC_S_OK。触れられない番地は access violation。"
+unsupported = ["Rpcrt4Case::TextNotAllocated"]
+verified = ["uuid.golden: textA.0, freeA.null.0"]
+
+[[api]]
+module = "rpcrt4"
+name = "RpcStringFreeW"
+contract = "NULL でない文字列を放して変数を NULL にし、RPC_S_OK。触れられない番地は access violation。"
+unsupported = ["Rpcrt4Case::TextNotAllocated"]
+verified = ["uuid.golden: textW.0, freeW.null.0"]
+
+[[api]]
+module = "rpcrt4"
+name = "UuidCreate"
+contract = "呼ぶごとに違う版 4 の UUID を書いて RPC_S_OK。初期化しない。"
+unsupported = []
+verified = ["uuid.golden: create.random.0", "uuidnew.golden: first"]
+
+[[api]]
+module = "rpcrt4"
+name = "UuidCreateNil"
+contract = "0 の UUID を書いて RPC_S_OK。"
+unsupported = []
+verified = ["uuid.golden: create.nil.0"]
+
+[[api]]
+module = "rpcrt4"
+name = "UuidCreateSequential"
+contract = "版 1 の UUID を書く。続けて呼ぶと時刻だけが一つ増える。仮想の機械は網の番地を持たないので RPC_S_UUID_LOCAL_ONLY。初期化する。"
+unsupported = []
+verified = ["uuid.golden: create.sequential.0"]
+
+[[api]]
+module = "rpcrt4"
+name = "UuidEqual"
+contract = "二つの UUID が同じなら 1、違えば 0 で、状態に RPC_S_OK を書く。NULL は 0 の UUID。"
+unsupported = []
+verified = ["uuid.golden: equal.same.0, equal.self.0, equal.0, equal.f, equal.null.0, equal.null.3"]
+
+[[api]]
+module = "rpcrt4"
+name = "UuidFromStringA"
+contract = "NULL は 0 の UUID。`8-4-4-4-12` の 36 字の十六進 (大文字も) なら 16 バイトを書いて RPC_S_OK、他は何も書かず RPC_S_INVALID_STRING_UUID。NULL でなければ初期化する。"
+unsupported = []
+verified = ["uuid.golden: fromA.0, fromA.1, fromA.2, fromA.3, fromA.4, fromA.5, unitA.0", "uuidfirst.golden: from, from.bad"]
+
+[[api]]
+module = "rpcrt4"
+name = "UuidFromStringW"
+contract = "NULL は 0 の UUID。`8-4-4-4-12` の 36 字の十六進 (大文字も) なら 16 バイトを書いて RPC_S_OK、他は何も書かず RPC_S_INVALID_STRING_UUID。初期化しない。"
+unsupported = []
+verified = ["uuid.golden: fromW.0, fromW.1, fromW.2, fromW.3, fromW.4, fromW.5, unitW.0", "uuidunits.golden: first"]
+
+[[api]]
+module = "rpcrt4"
+name = "UuidIsNil"
+contract = "0 の UUID か NULL なら 1、他は 0 で、状態に RPC_S_OK を書く。"
+unsupported = []
+verified = ["uuid.golden: nil.0, nil.f, nil.zero.0, nil.null.0"]
+
+[[api]]
+module = "rpcrt4"
+name = "UuidToStringA"
+contract = "波括弧の無い小文字の文字列を、プロセスのヒープの丁度の大きさのブロックに置いて RPC_S_OK。初めての呼び出しは最後のエラーを ERROR_ACCESS_DENIED にする。"
+unsupported = ["Rpcrt4Case::HeapExhausted", "Rpcrt4Case::NullUuid"]
+verified = ["uuid.golden: textA.0, textA.1, textA.2"]
+
+[[api]]
+module = "rpcrt4"
+name = "UuidToStringW"
+contract = "波括弧の無い小文字の文字列を、プロセスのヒープの丁度の大きさのブロックに置いて RPC_S_OK。初めての呼び出しは最後のエラーを ERROR_ACCESS_DENIED にする。"
+unsupported = ["Rpcrt4Case::HeapExhausted", "Rpcrt4Case::NullUuid"]
+verified = ["uuid.golden: textW.0, textW.1, textW.2", "uuidwide.golden: first"]
+
+[[api]]
 module = "sake"
 name = "ComboBoxProc"
 contract = "システムのクラス ComboBox の手続き。引き継いだゲストのクラスの隠れた CBS_DROPDOWNLIST の子では、WM_NCCREATE は様式から WS_VSCROLL を外し、WM_CREATE は開く一覧 (ComboLBox、番号 1000) を作って自分へ WM_PARENTNOTIFY を送り、自分の高さをフォントの tmHeight + 8 にして 0 でない値を返す (最後のエラーは 0)。WM_SETFONT は同じ決まりで高さを変えて 1。CB_ADDSTRING は足した位置、CB_GETCOUNT は数、CB_GETCURSEL は選んだ位置 (無ければ -1)、CB_SETCURSEL は選んだ位置で範囲の外なら -1 (選びはそのまま)、CB_RESETCONTENT は 1。WM_SETTEXT と CB_LIMITTEXT は ERROR_INVALID_COMBOBOX_MESSAGE で -1。WM_GETTEXTLENGTH は選んだ項目の長さ。WM_SETREDRAW は 0 で、TRUE なら最後のエラーを 0 にする。ダイアログの ComboBox は ControlProc と同じ。"
@@ -21642,7 +22136,7 @@ verified = ["ovlstatic.golden: proc", "dialog.golden: settext, gettext, gettext.
 module = "sake"
 name = "CrtUnsupported"
 contract = "sake の C のランタイム (guest/crt/) だけが呼ぶ。渡された関数と使い方の組が crates/sake/src/win/crt/mod.rs の CASES にあれば、その組で実行を止める (End::Unsupported)。無い組は sake の誤りとして止める。"
-unsupported = ["CrtCase::UnmeasuredOverlappedStatus", "CrtCase::LeaveByNonOwner", "CrtCase::WildcardExpansion", "CrtCase::OpenModeCreateFlags", "CrtCase::ConsoleStdHandleSwap", "CrtCase::CommitStream", "CrtCase::CtrlZTextFile", "CrtCase::PrecisionOver512", "CrtCase::WideConversion", "CrtCase::LongjmpAcrossSeh", "CrtCase::JmpBufWithUnwind", "CrtCase::NonCLocale", "CrtCase::LockOutOfRange", "CrtCase::UnmeasuredRuntimeError", "CrtCase::RuntimeErrorBoxNotConsole", "CrtCase::TimeBefore1970", "CrtCase::TimeAfter2038", "CrtCase::MbCpOemOrLocale", "CrtCase::ExceptionSpecification", "CrtCase::TzVariable", "CrtCase::DaylightSavingZone", "CrtCase::TimeNearEpochOr2038End", "CrtCase::ArgAbove2Pow63", "CrtCase::NonRegularFile", "CrtCase::NullBufferOrLengthOverIntMax", "CrtCase::UnwaitableRegistration", "CrtCase::PoolActivationContext", "CrtCase::PoolWaitReserved", "CrtCase::PoolWaitExhausted", "CrtCase::PoolWithoutThreads", "CrtCase::PoolGroupNotEmpty"]
+unsupported = ["CrtCase::UnmeasuredOverlappedStatus", "CrtCase::KindOutsideTable", "CrtCase::LeaveByNonOwner", "CrtCase::WildcardExpansion", "CrtCase::OpenModeCoding", "CrtCase::ConsoleStdHandleSwap", "CrtCase::LongjmpAcrossSeh", "CrtCase::JmpBufWithUnwind", "CrtCase::NonCLocale", "CrtCase::LocaleObject", "CrtCase::LockOutOfRange", "CrtCase::UnmeasuredRuntimeError", "CrtCase::RuntimeErrorBoxNotConsole", "CrtCase::TimeBefore1970", "CrtCase::TimeAfter2038", "CrtCase::MbCpOemOrLocale", "CrtCase::TzVariable", "CrtCase::DaylightSavingZone", "CrtCase::TimeNearEpochOr2038End", "CrtCase::ArgAbove2Pow63", "CrtCase::NonRegularFile", "CrtCase::ExceptionSpecification", "CrtCase::UnwaitableRegistration", "CrtCase::PoolActivationContext", "CrtCase::PoolWaitReserved", "CrtCase::PoolWaitExhausted", "CrtCase::PoolWithoutThreads", "CrtCase::PoolGroupNotEmpty"]
 verified = ["crtstart.golden: (Windows 実機では OS の msvcrt.dll を使い、この関数は呼ばれない。組の一致は lint crt-ledger が確かめる)"]
 
 [[api]]
