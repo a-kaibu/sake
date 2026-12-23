@@ -5,6 +5,7 @@ use sake_files::store::Store;
 use sake_files::{Access, Kind, Shown, Status};
 use sake_guestmem::region::Region;
 
+use crate::abi::Abi;
 use crate::calls::Service;
 use crate::calls::files::{APPEND, ASYNC, DIRECT, NONBLOCK, NOATIME, STATUS, failure, shown, status};
 use crate::disk::Port;
@@ -16,15 +17,15 @@ use crate::mman::Failure;
 /// パイプの入れ物の大きさ (F_GETPIPE_SZ)。
 const PIPE_SIZE: u32 = 65536;
 
-/// 命令 `command` が、i386 の fcntl にあるか。
+/// 命令 `command` が、`abi` の fcntl にあるか。64 ビットの位置の鍵 (F_GETLK64 から F_SETLKW64 まで) は、32 ビットのプロセスだけにある。
 ///
 /// # 契約
 /// - 後: ファイルの鍵・持ち主・知らせ・封・書き方の見込みなどの、ある命令なら真
 ///
 /// 篩型で絞らない: 命令はどの値でも (ゲストが決める)
-#[flux_rs::spec(fn(u32) -> bool)]
-const fn known(command: u32) -> bool {
-    matches!(command, 5..=17 | 36..=38 | 1024..=1027 | 1031..=1038)
+#[flux_rs::spec(fn(Abi, u32) -> bool)]
+const fn known(abi: Abi, command: u32) -> bool {
+    matches!(abi, Abi::I386) && matches!(command, 12..=14) || matches!(command, 5..=11 | 15..=17 | 36..=38 | 1024..=1027 | 1031..=1038)
 }
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
@@ -113,10 +114,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                         flags |= bits;
                     }
                 }
-                Ok((access | flags | opened.kept).into())
+                Ok(self.abi.open_flags(access | flags | opened.kept).into())
             }
             // F_SETFL。
             4 => {
+                let value = self.abi.open_flags(value);
                 let (pipe, foreign) = match self.disk.files.stat_open(fd).map_err(failure)? {
                     Shown::Node(stat) => (false, stat.owner.user != self.thread.identity().user),
                     Shown::Pipe { .. } | Shown::Outside(_) => (true, false),
@@ -139,7 +141,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 Shown::Node(_) => Err(Errno::BadDescriptor.into()),
                 Shown::Pipe { .. } | Shown::Outside(_) => Ok(PIPE_SIZE.into()),
             },
-            other if known(other) => Err(Failure::Unsupported(Case::DescriptorControl)),
+            other if known(self.abi, other) => Err(Failure::Unsupported(Case::DescriptorControl)),
             _ => Err(Errno::Invalid.into()),
         }
     }

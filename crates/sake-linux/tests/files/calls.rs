@@ -1,281 +1,15 @@
-//! ファイルのシステムコールの照合。同じシステムコールの列を、この機械の Linux の tmpfs の空のディレクトリと、sake とで呼ぶ (guest/linux/calls.c)。
+//! ファイルのシステムコールの照合と、その行の枠。
 
-use std::collections::BTreeMap;
 use std::fmt::Write as _;
-use std::os::unix::fs::{MetadataExt as _, chown};
-use std::path::Path;
-use std::process::Command;
 
 use proptest::prelude::*;
-use sake_harness::Scratch;
+use sake_files::Reading;
+use sake_linux::abi::Abi;
 use sake_linux::stack::Identity;
-use sake_testkit::linux;
 
+use crate::bench::{Bench, HERE, sake, spoken};
 use crate::scenes::{name, operation, piping, touching, words};
-use crate::real::{Finish, LIMITS, Tried};
-use crate::{Placed, Seen, jit, place};
-
-/// 特権の無い使う人とグループ (nobody)。試験が特権で走るときに使う。
-const NOBODY: u32 = 65534;
-
-/// 答えの、状態の並びの形。機械ごとに違う欄を比べないために要る。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Shown {
-    /// そのまま比べる。
-    Whole,
-    /// stat64。
-    Wide,
-    /// stat。
-    Narrow,
-    /// statx。変えた時刻を頼んだかも持つ。
-    Extended { changes: bool },
-    /// 今のディレクトリの名前。
-    Current,
-    /// getdents64 (広い形) か getdents の、名前の並び。
-    Listing { wide: bool },
-    /// readdir の、名前一つ。
-    One,
-}
-
-/// 行 `line` のシステムコールの答えの形。
-fn shown(line: &str) -> Shown {
-    let mut words = line.split(' ');
-    match words.next().unwrap_or("") {
-        "195" | "196" | "197" | "300" => Shown::Wide,
-        "106" | "107" | "108" => Shown::Narrow,
-        "383" => Shown::Extended { changes: words.nth(3).is_some_and(|mask| mask.parse::<u32>().unwrap() & 0xC0 == 0xC0) },
-        "183" => Shown::Current,
-        "220" => Shown::Listing { wide: true },
-        "141" => Shown::Listing { wide: false },
-        "89" => Shown::One,
-        _ => Shown::Whole,
-    }
-}
-
-/// ファイルの番号を、その場面で初めて見た順の番号にする。
-#[derive(Default)]
-struct Numbers(BTreeMap<(bool, Vec<u8>), u8>);
-
-impl Numbers {
-    /// 列挙の中の、木のファイルの番号。
-    fn listed(&mut self, field: &mut [u8]) {
-        let mut number = field.to_vec();
-        number.resize(8, 0);
-        self.rename(false, &mut number);
-        field.copy_from_slice(&number[..field.len()]);
-    }
-
-    /// パイプの番号は、木のファイルの番号と別に数える (置き場所が違うので、同じ番号でも別のもの)。
-    fn rename(&mut self, pipe: bool, field: &mut [u8]) {
-        let next = u8::try_from(self.0.len() % 251).unwrap();
-        let new = *self.0.entry((pipe, field.to_vec())).or_insert(next);
-        field.fill(new);
-    }
-}
-
-fn unhex(text: &str) -> Vec<u8> {
-    text.as_bytes().chunks(2).map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap()).collect()
-}
-
-/// 場面の `~` の行の時刻。時刻の欄を、それより後の行の順にする。
-#[derive(Default)]
-struct Ticks(Vec<(u64, u32)>);
-
-impl Ticks {
-    /// 秒が `wide` バイトの、時刻の欄を、その時刻までの `~` の行の数にする。場面の始まりから一日より離れた、頼んで入れた時刻はそのまま残す。
-    fn rank(&self, field: &mut [u8], wide: usize) {
-        let (seconds, nanos) = field.split_at(wide);
-        let mut seconds = seconds.to_vec();
-        seconds.resize(8, 0);
-        let time = (u64::from_le_bytes(seconds.try_into().unwrap()), u32::from_le_bytes(nanos[..4].try_into().unwrap()));
-        if self.0.first().is_some_and(|first| first.0.abs_diff(time.0) > 86_400) {
-            return;
-        }
-        let rank = self.0.iter().filter(|tick| **tick <= time).count();
-        field.fill(u8::try_from(rank).unwrap());
-    }
-}
-
-/// 答え `line` から、機械ごとに違う欄 (置き場所の番号・ファイルの番号・時刻) を除く。時刻は、`~` の行のどれより後かだけを残す。
-fn settled(shown: Shown, line: &str, base: &str, numbers: &mut Numbers, ticks: &Ticks) -> String {
-    let Some((result, bytes)) = line.split_once(' ') else { return line.to_owned() };
-    if result.starts_with('-') && shown != Shown::Current {
-        return line.to_owned();
-    }
-    let len = match shown {
-        Shown::Whole => return line.to_owned(),
-        Shown::Current | Shown::Listing { .. } | Shown::One => bytes.len(),
-        Shown::Wide => 192,
-        Shown::Narrow => 128,
-        Shown::Extended { .. } => 512,
-    };
-    // (途中で止まった実行の、最後の行)
-    if bytes.len() != len {
-        return line.to_owned();
-    }
-    let mut bytes = unhex(bytes);
-    match shown {
-        Shown::Whole => return line.to_owned(),
-        Shown::Current => {
-            let name = String::from_utf8_lossy(bytes.split(|byte| *byte == 0).next().unwrap_or(&[])).into_owned();
-            let name = name.strip_prefix(base).unwrap_or(&name).trim_start_matches('/').to_owned();
-            return if result.starts_with('-') { result.to_owned() } else { name };
-        }
-        Shown::Listing { wide } => {
-            // (答えは、並びの長さの和。その後ろは書かれていない)
-            let mut rest = &mut bytes[..result.parse().unwrap()];
-            while !rest.is_empty() {
-                let (number, len) = if wide { (8, &rest[16..18]) } else { (4, &rest[8..10]) };
-                let len = u16::from_le_bytes(len.try_into().unwrap());
-                let (record, after) = rest.split_at_mut(len.into());
-                numbers.listed(&mut record[..number]);
-                rest = after;
-            }
-        }
-        Shown::One if result == "1" => numbers.listed(&mut bytes[..4]),
-        Shown::One => {}
-        Shown::Wide => {
-            let pipe = bytes[17] & 0xF0 == 0x10;
-            numbers.rename(pipe, &mut bytes[88..96]);
-            bytes[0..8].fill(0);
-            bytes[12..16].fill(0);
-            bytes[64..88].chunks_mut(8).for_each(|field| ticks.rank(field, 4));
-        }
-        Shown::Narrow => {
-            let mut wide = bytes[4..8].to_vec();
-            wide.resize(8, 0);
-            numbers.rename(bytes[9] & 0xF0 == 0x10, &mut wide);
-            bytes[4..8].copy_from_slice(&wide[..4]);
-            bytes[0..4].fill(0);
-            bytes[32..56].chunks_mut(8).for_each(|field| ticks.rank(field, 4));
-        }
-        Shown::Extended { changes } => {
-            let pipe = bytes[29] & 0xF0 == 0x10;
-            numbers.rename(pipe, &mut bytes[32..40]);
-            // 欄の印のうち基本の外、置き場所の性質、時刻、置き場所の番号と、その後ろの新しい欄。
-            bytes[1] &= 0xF;
-            // 6.13 からの Linux は、頼まれない mtime と ctime の印と値を落とす。それより前と sake は、いつも答える。
-            bytes[0] |= 0xC0;
-            if !changes {
-                bytes[96..128].fill(0);
-            }
-            bytes[8..16].fill(0);
-            bytes[56..64].fill(0);
-            bytes[128..256].fill(0);
-            let born = bytes[1] & 8 != 0;
-            // (二つ目は作った時刻で、答えられたときだけ)
-            bytes[64..128].chunks_mut(16).enumerate().filter(|(at, _)| *at != 1 || born).for_each(|(_, field)| ticks.rank(field, 8));
-        }
-    }
-    bytes.iter().fold(format!("{result} "), |mut text, byte| {
-        write!(text, "{byte:02x}").unwrap();
-        text
-    })
-}
-
-/// この機械と sake で照合する道具。
-pub(super) struct Bench {
-    guest: Placed,
-    /// 使う人とグループ。
-    owner: (u32, u32),
-}
-
-impl Bench {
-    pub(super) fn new() -> Tried<Bench> {
-        let own = std::fs::metadata("/proc/self")?;
-        let owner = if own.uid() == 0 { (NOBODY, NOBODY) } else { (own.uid(), own.gid()) };
-        Ok(Bench { guest: place(linux::CALLS)?, owner })
-    }
-
-    /// 列 `lines` への、この機械の Linux の tmpfs の答え。
-    fn native(&self, lines: &str) -> Tried<(Seen, Identity)> {
-        let base = Scratch::under(Path::new("/dev/shm"), "files")?;
-        std::fs::set_permissions(base.path(), std::os::unix::fs::PermissionsExt::from_mode(0o700))?;
-        chown(base.path(), Some(self.owner.0), Some(self.owner.1))?;
-        let mut command = Command::new("/usr/bin/prlimit");
-        command.args(LIMITS);
-        if self.owner.0 == NOBODY {
-            command.args(["/usr/bin/setpriv", "--reuid=65534", "--regid=65534", "--clear-groups"]);
-        }
-        command.args(["/usr/bin/setarch", "i386", "-R", &self.guest.path]).current_dir(base.path());
-        let (mut seen, identity) = Placed::watch(command, self.owner, lines.as_bytes())?;
-        seen.out = settle(lines, &seen.out, base.path().to_str().ok_or("名前が UTF-8 でない")?);
-        Ok((seen, identity))
-    }
-
-    /// `lines` の答えが、この機械の Linux と sake で同じ。
-    pub(super) fn agree(&self, lines: &str) -> Result<(), TestCaseError> {
-        let (linux, identity) = self.native(lines).map_err(|error| TestCaseError::fail(error.to_string()))?;
-        prop_assert_eq!(&linux.end, &Finish::Exited(0));
-        let mut sake = self.guest.bounded(jit().unwrap(), identity, &[], lines.as_bytes(), 4_000_000_000).unwrap();
-        sake.out = settle(lines, &sake.out, "/");
-        let wrong = Bench::differences(lines, &sake, &linux);
-        prop_assert!(wrong.is_empty(), "{} 件:\n{}", wrong.len(), wrong[..wrong.len().min(6)].join("\n\n"));
-        Ok(())
-    }
-
-    /// 二つの答えが違えば、その場面の、違う所までの列と答え。
-    fn differences(lines: &str, sake: &Seen, linux: &Seen) -> Vec<String> {
-        let mut wrong = Vec::new();
-        let mut scene: Vec<String> = Vec::new();
-        let mut skipping = false;
-        let mut answers = sake.out.lines();
-        for (line, wanted) in lines.lines().zip(linux.out.lines()) {
-            let answer = answers.next().unwrap_or("(無い)");
-            if line == "@" {
-                scene.clear();
-                skipping = false;
-            }
-            scene.push(brief(&format!("{line} = {wanted}")));
-            if answer != wanted && !skipping {
-                wrong.push(format!("{}\n  sake は {}", scene.join("\n"), brief(answer)));
-                skipping = true;
-            }
-        }
-        if (&sake.end, &sake.err) != (&linux.end, &linux.err) {
-            wrong.insert(0, format!("終わり方: sake は {:?}、Linux は {:?}", sake.end, linux.end));
-        }
-        wrong
-    }
-}
-
-/// 同じ 2 文字が 8 回より多く続く所を、回数にした行 (違いを読むため)。
-fn brief(line: &str) -> String {
-    let mut text = String::new();
-    let mut rest: Vec<char> = line.chars().collect();
-    while let [a, b, ..] = rest[..] {
-        let run = rest.chunks(2).take_while(|pair| **pair == [a, b]).count();
-        if run > 8 {
-            write!(text, "[{a}{b}×{run}]").unwrap();
-            rest.drain(..run.saturating_mul(2));
-        } else {
-            text.push(a);
-            rest.remove(0);
-        }
-    }
-    text.extend(rest);
-    text
-}
-
-/// 出力の全ての行の、機械ごとに違う欄を除く。
-fn settle(lines: &str, out: &str, base: &str) -> String {
-    let (mut numbers, mut ticks) = (Numbers::default(), Ticks::default());
-    let mut text = String::new();
-    for (line, answer) in lines.lines().zip(out.lines()) {
-        if line == "@" {
-            (numbers, ticks) = (Numbers::default(), Ticks::default());
-        }
-        if line == "~" {
-            let (seconds, nanos) = answer.split_once(' ').unwrap_or(("0", "0"));
-            ticks.0.push((seconds.parse().unwrap(), nanos.parse().unwrap()));
-            text.push_str("~\n");
-            continue;
-        }
-        text.push_str(&settled(shown(line), answer, base, &mut numbers, &ticks));
-        text.push('\n');
-    }
-    text
-}
+use crate::settle::unhex;
 
 /// macOS の列 (crates/sake-files/tests/macos) の、数の読み方。
 fn number(word: &str) -> i64 {
@@ -337,9 +71,8 @@ fn translated(operation: &str) -> Option<String> {
     })
 }
 
-/// 本物の macOS に出した操作の列の全てを、この機械の Linux にも出し、sake の答えが同じ。
-#[test]
-fn the_recorded_sequences_match_linux() {
+/// 本物の macOS に出した操作の列の、Linux の行。
+pub(super) fn suites() -> Vec<String> {
     const SUITES: [&str; 5] = [
         include_str!("../../../sake-files/tests/macos/open.txt"),
         include_str!("../../../sake-files/tests/macos/names.txt"),
@@ -347,9 +80,7 @@ fn the_recorded_sequences_match_linux() {
         include_str!("../../../sake-files/tests/macos/rights.txt"),
         include_str!("../../../sake-files/tests/macos/programs.txt"),
     ];
-    let bench = Bench::new().unwrap();
-    let mut wrong = Vec::new();
-    for suite in SUITES {
+    let lines = |suite: &str| {
         let mut lines = String::new();
         for line in suite.lines() {
             if line.starts_with("case ") {
@@ -358,17 +89,21 @@ fn the_recorded_sequences_match_linux() {
                 writeln!(lines, "{line}").unwrap();
             }
         }
-        let (linux, identity) = bench.native(&lines).unwrap();
-        assert_eq!(linux.end, Finish::Exited(0));
-        let mut sake = bench.guest.bounded(jit().unwrap(), identity, &[], lines.as_bytes(), 4_000_000_000).unwrap();
-        sake.out = settle(&lines, &sake.out, "/");
-        wrong.extend(Bench::differences(&lines, &sake, &linux));
-    }
+        lines
+    };
+    SUITES.map(lines).into()
+}
+
+/// 本物の macOS に出した操作の列の全てを、この機械の Linux にも出し、sake の答えが同じ。
+#[test]
+fn the_recorded_sequences_match_linux() {
+    let bench = Bench::new().unwrap();
+    let wrong: Vec<String> = suites().iter().flat_map(|lines| bench.wrong(lines).unwrap()).collect();
     assert!(wrong.is_empty(), "{} 件:\n{}", wrong.len(), wrong[..wrong.len().min(12)].join("\n\n"));
 }
 
 /// 場面の終わりに、残った木と記述子の全てを見る行。
-fn survey() -> String {
+pub(super) fn survey() -> String {
     let mut lines = String::new();
     for name in [".", "a", "b", "c", "a/a", "a/b", "a/c", "b/a", "b/b", "b/c", "c/a", "c/b", "c/c"] {
         writeln!(lines, "196 '{name} >96\n85 '{name} >200 200").unwrap();
@@ -385,7 +120,8 @@ pub(super) fn scenes_agree(operation: impl Strategy<Value = String>, (longest, c
     let bench = Bench::new().unwrap();
     let scenes = prop::collection::vec(prop::collection::vec(operation, 1..longest), count);
     proptest!(ProptestConfig { max_shrink_iters: 0, ..ProptestConfig::with_cases(cases) }, |(scenes in scenes)| {
-        let lines = scenes.iter().map(|scene| framed(scene)).collect::<Vec<_>>().concat();
+        // (前の場面の終わりの行と、次の場面の始まりがつながらないようにする)
+        let lines = scenes.iter().map(|scene| framed(scene).trim_end_matches('\n').to_owned() + "\n").collect::<Vec<_>>().concat();
         bench.agree(&lines)?;
     });
 }
@@ -426,7 +162,7 @@ fn resizing_a_descriptor_far_matches_linux() {
     let bench = Bench::new().unwrap();
     let scene = |flags: u32| format!("@\n5 'a {flags} 493\n194 3 2147483647 0\n195 'a >96\n194 3 2147483648 0\n195 'a >96\n194 3 705032704 1\n195 'a >96\n194 3 0 0\n");
     bench.agree(&scene(32834)).unwrap();
-    let (linux, _) = bench.native(&scene(66)).unwrap();
+    let (linux, _) = bench.native(&spoken(HERE, &scene(66))).unwrap();
     if !linux.out.lines().any(|answer| answer == "-22") {
         bench.agree(&scene(66)).unwrap();
     }
@@ -474,7 +210,7 @@ fn sending_a_directory_matches_linux() {
 }
 
 /// 場面の終わりに、残った木と開いたものの時刻を見る行。
-fn hours() -> String {
+pub(super) fn hours() -> String {
     let mut lines = String::new();
     for name in [".", "a", "b", "c", "a/a", "a/b", "b/a", "b/c", "c/a"] {
         writeln!(lines, "383 -100 '{name} 256 4095 >256").unwrap();
@@ -537,13 +273,14 @@ fn sleeping_matches_linux() {
 /// 待つと、頼んだ時間だけ時計が進む。時刻で頼めば、その時刻まで。
 #[test]
 fn sleeping_takes_the_asked_time() {
-    let bench = Bench::new().unwrap();
     // (試験のホストの壁時計は 2026 年 1 月 1 日から始まる)
     let lines = format!("162 <{} 0\n265 1 >8\n267 1 1 <{} 0\n265 1 >8\n267 0 1 <{} 0\n265 0 >8\n", [10, 5].map(words).concat(), [70, 0].map(words).concat(), [1_767_225_700u32, 9].map(words).concat());
     let identity = Identity { user: 1000, group: 1000, process: 2, parent: 1 };
-    let seen = bench.guest.bounded(jit().unwrap(), identity, &[], lines.as_bytes(), 4_000_000_000).unwrap();
-    let seconds: Vec<u32> = seen.out.lines().skip(1).step_by(2).filter_map(|line| Some(u32::from_le_bytes(unhex(line.split_once(' ')?.1)[..4].try_into().unwrap()))).collect();
-    assert_eq!(seconds, [10, 70, 1_767_225_700], "{}", seen.out);
+    for abi in [Abi::I386, Abi::Arm64] {
+        let seen = sake(abi, identity, Reading::Relative, &spoken(abi, &lines)).unwrap();
+        let seconds: Vec<u32> = seen.out.lines().skip(1).step_by(2).filter_map(|line| Some(u32::from_le_bytes(unhex(line.split_once(' ')?.1)[..4].try_into().unwrap()))).collect();
+        assert_eq!(seconds, [10, 70, 1_767_225_700], "{}", seen.out);
+    }
 }
 
 /// 触れられない番地から書くと EFAULT で、位置も大きさも変わらない。

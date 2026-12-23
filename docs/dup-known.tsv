@@ -12,7 +12,7 @@ exact	crates/sake-cpu/src/exec.rs#Ctx<'_,B>::flags crates/sake-x64/src/exec.rs#C
 fragment	crates/sake-cpu/src/exec.rs#run crates/sake-x64/src/exec.rs#run	一命令ずつ進める骨格だけが同じで、止まる理由 (Exit) と状態の型が CPU ごとに違う。意図した写し
 fragment	crates/sake-cpu/src/exec/execute.rs#Ctx<'_,B>::execute crates/sake-x64/src/exec/execute.rs#Ctx<'_,B>::execute	演算の式は sake-cpu の alu に抽出済みで、残りは命令の種類ごとに読んで書く腕の並び。値の幅と命令の型が違う。意図した写し
 shaped	crates/sake-wasm/src/helpers.rs#call crates/sake-x64/src/exec/execute.rs#Ctx<'_,B>::mul_div	掛け算と割り算の 4 つの式を選ぶ腕だけが同じ形で、片方は 32 ビットの値を Wasm の答えに並べ、片方は 64 ビットのレジスタへ書く。意図した写し
-fragment	crates/sake-files/tests/macos.rs#number crates/sake-linux/tests/native/files.rs#number crates/sake-mac/tests/macos.rs#number_of	記録された列の数の読み方。片方は符号のある値、片方はレジスタのビットの並びにする。意図した写し
+fragment	crates/sake-files/tests/macos.rs#number crates/sake-linux/tests/files/calls.rs#number crates/sake-mac/tests/macos.rs#number_of	記録された列の数の読み方。片方は符号のある値、片方はレジスタのビットの並びにする。意図した写し
 fragment	crates/sake-files/tests/macos.rs#number crates/sake-mac/tests/macos.rs#number_of	記録された列の数の読み方。片方は符号のある値、片方はレジスタのビットの並びにする。意図した写し
 fragment	crates/sake-files/tests/macos.rs#open crates/sake-mac/src/calls.rs#opening	試験は製品と独立に macOS の旗を読む。製品だけが、意味を確かめていない旗で止まる。意図した写し
 fragment	crates/sake-arm64/src/exec.rs#run crates/sake-x64/src/exec.rs#run	一命令ずつ進める骨格だけが同じで、止まる理由 (Exit) と、完了した命令を数える決まりが CPU ごとに違う。意図した写し
