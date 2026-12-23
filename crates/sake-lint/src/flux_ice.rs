@@ -134,6 +134,7 @@
 //! - for の中で `&mut` で貸した変数を、後の `if let` の中で欄へ移す (`for .. { swap(.., &mut carried); } if let Some(flip) = .. { flip.front = carried; }`):
 //!   「error jumping to join point」で止まった (裏の面の画素を回す、win/d3d9/present.rs)。`Option::take` で取り出し、条件なしに戻す。
 
+mod apart;
 mod arms;
 mod breaks;
 mod calls;
@@ -364,6 +365,7 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
 /// 一つのファイルを部分の規則へ渡す。`fluxed` は、crate を cargo flux が検査するか。
 fn parsed(path: &str, text: &str, fluxed: bool, report: &mut Report) {
     guards::check(path, text, report);
+    apart::check(path, text, report);
     nested::check(path, text, report);
     nones::check(path, text, report);
     twice::check(path, text, report);

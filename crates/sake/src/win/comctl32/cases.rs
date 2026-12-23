@@ -15,6 +15,9 @@ cases! {
         UnknownPage = "CreatePropertySheetPage の作ったページでないハンドル",
         UnreadablePage = "読めない PROPSHEETPAGE の欄か文字列",
         UnknownList = "NULL の並びの ImageList_GetImageInfo と、並びでないハンドル",
+        ListFlags = "ImageList_Create の下の 8 ビットの他の ILC_* の印",
+        FlatList = "幅か高さが 0 以下の画像の並びへ足すか描くとき",
+        ReadListGrowth = "ImageList_Read で作った画像の並びへ足すとき",
         RepeatedLaterClasses = "ICC_* のビット 8 から 13 の二度目の登録",
     }
 }

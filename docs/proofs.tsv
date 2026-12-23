@@ -68,6 +68,11 @@ background_modes	8	Settings::classify: 全ての値の二つの要求の列
 bad_pointer_spans	1	全ての番地と長さ
 bit_scan_finds_a_set_bit	1	全ての幅、全ての値、両方の向き
 bitfields_agree_with_the_model_of_arm	5	BFM・SBFM・UBFM・EXTR の W と X の代表の語 (欄が全て 0、全て 1、0011 の繰り返し) の、全てのレジスタの値と全てのフラグ
+buffered_paint_change_keeps_the_colour	1	uxtheme::buffered の Change::raw: 任意の画素と上の 8 ビット
+buffered_paint_counts	1	uxtheme::buffered の entered と left: 任意の数
+buffered_paint_form_and_size	1	uxtheme::buffered の form と dib_size: 任意の番号と四角
+buffered_paint_handles	1	uxtheme::buffered の handle: 任意の数
+buffered_paint_turned_is_not_flat	1	uxtheme::buffered の turned: 任意の四角
 calendar_request_rules	4	全ての u32 の呼び戻し・地域・暦・種類と二つのコードページ
 calendar_text_ascii	3	1252 の ASCII 一文字の文字列
 calendar_text_encoding	3	全ての文字
@@ -214,10 +219,13 @@ d3d11_level_floor	1	全ての単精度のビットの並び
 d3d11_map_kinds	1	四つの使い方と、全ての 32 ビットの CPU の触り方と写し方
 d3d11_mip_counts	1	全ての 32 ビットの寸法と段の数
 d3d11_query_sizes	1	全ての 32 ビットの種類
+d3d11_raw_keeps_low_bits	1	全ての 32 ビットの値と幅
 d3d11_sample_counts	1	標本の表の三つの値と、全ての 32 ビットの数
 d3d11_scissors	5	矩形の四つの辺の全ての値
+d3d11_sint_truncates	1	全ての 32 ビットの単精度の値を 16 ビットの符号つきの整数に
 d3d11_state_enums	1	混ぜる係数・比べる関数・標本の取り方の、全ての 32 ビットの番号
-d3d11_uint8_truncates	1	全ての 32 ビットの単精度の値
+d3d11_uint8_truncates	1	全ての 32 ビットの単精度の値を 8 ビットの整数に
+d3d11_uint_truncates	1	全ての 32 ビットの単精度の値を 16 ビットの整数に
 d3d11_units_cover	3	三つの覆う画素と、全ての 32 ビットの画素の数
 d3d11_unorm_is_nearest	1	全ての 32 ビットの単精度の値を 255 倍した整数。他の倍率は実機の出力だけ
 d3d11_usage_pairs	1	使い方・結び先・CPU の触り方の全ての 32 ビットの値
@@ -655,6 +663,7 @@ gdi_listed_glyphs	1	グリフの番号の並び: 任意の初めの番号と何�
 gdi_look_edges_do_not_overlap	5	任意の左上と点、2 以上の任意の幅と高さ
 gdi_map_mode_step	1	u32 の全ての形
 gdi_measured_font_row	30	任意の二組の七語と、4 バイトまでの任意の名前。表と DC の引き方を除く
+gdi_mixed	4	gdi32::draw::strip の mixed: 5 ビットと 8 ビットの成分の任意の二つの画素と、二つの割合
 gdi_mixed_pixel	1	白黒と色の間の画素: 任意の 32 ビットの値と二つの色
 gdi_mono_stride	1	CreateBitmap・SetBitmapBits の白黒の行のバイト数。あふれない全ての u32 の幅。ゲストのメモリと画素の書き込みを除く
 gdi_mono_white	4	白になる番号: 三つの任意の色
@@ -790,11 +799,20 @@ hid_interface_guid	9	GUID の 16 バイト
 high_products_are_floors	1	全ての 16 ビットの二つの値
 host_resize_has_no_continuation	1	u64 の全てのファイル・長さ・済んだ量
 ids_are_multiples_of_four	1	numbered: 全ての番号
+imagelist_bench_grown	1	comctl32::imagelist の bench_grown: 任意の二つの大きさ
+imagelist_blend_kept	1	comctl32::imagelist の blend_kept: 任意の覚えた色表・前の色・割合
 imagelist_cell	1	16 ビットの番号と 8 ビットの大きさ。枠が画像の大きさを持ち、違う番号の枠が重ならないこと。ゲストへの書き込みを除く
 imagelist_chunk	1	任意の残りと 4096 までの行の幅。4096 バイトも残りも超えず、行の倍数で必ず進むこと。流れの読み込みを除く
+imagelist_expanse	5	comctl32::imagelist の expanse: 8 ビットの枠の数と大きさ
+imagelist_flags	1	comctl32::imagelist の shape_of と under: 任意の 32 ビットの印と背景の色
 imagelist_handles	1	任意の 32 ビットの最も大きいハンドルと、並びの無い場合。表の探索とビットマップの寿命を除く
+imagelist_inside	1	comctl32::imagelist の inside: 0 以上の任意の位置と、任意の大きさと帯
 imagelist_opening	6	ImageList_Read の 28 バイトの見出しの全ての値。目印と版の違いは断り、測った三つの印と 0 でない大きさだけが欄の値。流れの読み込みを除く
 imagelist_order	12	三つの印と色表の有無の全て。部分の順が見出しから終わりまで一度ずつ進むこと。流れの読み込みを除く
+imagelist_places	1	comctl32::imagelist の frame: 8 ビットの番号と大きさ
+imagelist_room	1	comctl32::imagelist の room と capacities: 画像の数が持てる数以下の、任意の数
+imagelist_speckled	1	comctl32::imagelist の speckled: 任意の位置・画素・前の色
+imagelist_ways	1	comctl32::imagelist の way_of と share_of: 任意の印と背景の色
 imm_answers_default_window	1	ハンドル u32 全域と、在るか・自分のスレッドのものかの全ての組
 imm_association_changes	1	ImmAssociateContext の付け替えと既定の入力文脈の番号
 imm_held_status	1	入力文脈の番号・既定の入力文脈・書いた状態の u32 全域と、二つのコードページ

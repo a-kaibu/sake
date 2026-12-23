@@ -370,6 +370,7 @@ sake win::user32::shared::tests::topmost_windows_stay_in_front
 sake win::user32::update::tests::an_update_is_new_once_until_it_empties
 sake win::user32::wintext::tests::titles_copy_a_prefix_and_a_terminator
 sake win::userland::tests::every_userland_function_is_exported_by_kernelbase_and_not_by_the_tables
+sake win::uxtheme::buffered::rules::tests::the_pieces_cover_the_rest_once
 sake win::version::fileversion::tests::the_measured_tree_answers_the_measured_queries
 sake win::win64::apis::tests::every_row_is_whole
 sake win::winmm::mci::tests::wave_names_are_known_by_extension
@@ -693,6 +694,7 @@ sake-lint flux_arms::tests::a_guarded_catch_all_is_found_only_after_a_dropped_an
 sake-lint flux_arms::tests::loops_in_two_arms_are_found_only_for_a_variant_with_a_payload
 sake-lint flux_arms::tests::loops_over_windows_in_one_of_two_arms_are_found
 sake-lint flux_borrows::tests::each_stopping_borrow_is_found_and_its_rewrite_is_not
+sake-lint flux_ice::apart::tests::only_a_guarded_arm_over_different_places_is_found
 sake-lint flux_ice::arms::tests::each_shape_is_found_once
 sake-lint flux_ice::arms::tests::shapes_flux_accepts_are_left_alone
 sake-lint flux_ice::calls::tests::only_free_functions_passed_twice_are_found
@@ -1529,6 +1531,10 @@ sake::guests bstr::any_working_host_matches_windows
 sake::guests bstr::the_default_host_matches_windows
 sake::guests bstrmore::any_working_host_matches_windows
 sake::guests bstrmore::the_default_host_matches_windows
+sake::guests bufpaint::any_working_host_matches_windows
+sake::guests bufpaint::the_default_host_matches_windows
+sake::guests bufwindow::any_working_host_matches_windows
+sake::guests bufwindow::the_default_host_matches_windows
 sake::guests bytealign::any_working_host_matches_windows
 sake::guests bytealign::the_default_host_matches_windows
 sake::guests calendar::any_working_host_matches_windows
@@ -1810,6 +1816,8 @@ sake::guests d2dtarget::any_working_host_matches_windows
 sake::guests d2dtarget::the_default_host_matches_windows
 sake::guests d3d11buffers::any_working_host_matches_windows
 sake::guests d3d11buffers::the_default_host_matches_windows
+sake::guests d3d11clears::any_working_host_matches_windows
+sake::guests d3d11clears::the_default_host_matches_windows
 sake::guests d3d11device::any_working_host_matches_windows
 sake::guests d3d11device::the_default_host_matches_windows
 sake::guests d3d11formats::any_working_host_matches_windows
@@ -2715,8 +2723,20 @@ sake::guests idealproc::any_working_host_matches_windows
 sake::guests idealproc::the_default_host_matches_windows
 sake::guests image::any_working_host_matches_windows
 sake::guests image::the_default_host_matches_windows
+sake::guests imageextra::any_working_host_matches_windows
+sake::guests imageextra::the_default_host_matches_windows
 sake::guests imagelist::any_working_host_matches_windows
 sake::guests imagelist::the_default_host_matches_windows
+sake::guests imagemix::the_default_host_matches_windows
+sake::guests imageops::any_working_host_matches_windows
+sake::guests imageops::the_default_host_matches_windows
+sake::guests imageramp::the_default_host_matches_windows
+sake::guests imagestale::any_working_host_matches_windows
+sake::guests imagestale::the_default_host_matches_windows
+sake::guests imageveil::any_working_host_matches_windows
+sake::guests imageveil::the_default_host_matches_windows
+sake::guests imagework::any_working_host_matches_windows
+sake::guests imagework::the_default_host_matches_windows
 sake::guests imestatus_matches_japanese_windows
 sake::guests imewnd::any_working_host_matches_windows
 sake::guests imewnd::the_default_host_matches_windows

@@ -257,7 +257,7 @@ pub(in crate::win::gdi32) fn exclude_clip_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, 
 ///
 /// # 契約
 /// - 拒む: DC でない (NULL 以外)、書けない RECT なら `End`
-/// - 後: 重なりが空なら NULLREGION (1) で矩形は 0、1 つの矩形なら SIMPLEREGION (2)、他は COMPLEXREGION (3)。NULL の DC は 0
+/// - 後: 重なりが空なら NULLREGION (1) で矩形は 0、1 つの矩形なら SIMPLEREGION (2)、他は COMPLEXREGION (3) で、矩形は論理座標。NULL の DC は 0 @test(sake::guests bufpaint::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — RECT を書く途中で止まる
 ///
@@ -271,7 +271,9 @@ pub(in crate::win::gdi32) fn get_clip_box(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect)
     // clip の領域 (無ければ面の全体) と面の全体の重なり。
     let (_, bounds, region) = visible(ctx, API, dc)?;
     let code = if region.areas().len() > 1 { complexity(&clip_to_rect(&region, bounds)) } else { complexity(&region) };
-    let area = region.bounds().unwrap_or(Area { left: 0, top: 0, right: 0, bottom: 0 });
+    // 答えは論理座標 (ウィンドウの原点が (3, 2) のメモリ DC で測った。Windows 実機 guest/bufpaint.golden の clipbox)。
+    let (dx, dy) = ctx.dll().dc_ref(Hgdi(dc)).ok_or(state("DC が無い"))?.device(0, 0);
+    let area = region.bounds().map_or(Area { left: 0, top: 0, right: 0, bottom: 0 }, |area| area.shift(dx.saturating_neg(), dy.saturating_neg()));
     let mut bytes = Vec::new();
     for v in [area.left, area.top, area.right, area.bottom] {
         bytes.extend_from_slice(&i32::try_from(v).unwrap_or(0).to_le_bytes());

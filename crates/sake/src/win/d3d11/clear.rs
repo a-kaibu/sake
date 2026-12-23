@@ -1,7 +1,8 @@
-//! 描く先と深さを塗りつぶす方法 (ClearRenderTargetView・ClearDepthStencilView)。
+//! 描く先と深さを塗りつぶす方法 (ClearRenderTargetView・ClearUnorderedAccessView・ClearDepthStencilView)。
 
-use super::encode::{color, depth, depth_range};
+use super::encode::{color, depth, depth_range, raw};
 use super::store;
+use super::texel::integral;
 use super::unit::unit;
 use super::view::{Dimension, Role, View};
 use crate::end::End;
@@ -22,7 +23,7 @@ const STENCIL: u32 = 2;
 ///
 /// # 契約
 /// - 拒む: 資源か番が無ければ内部の不変条件の違反
-/// - 後: 段の面を、3D のテクスチャは奥行き、他は枚の順に並べる。バッファは見える要素の一行 @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d11buffers::the_default_host_matches_windows) @test(sake::guests d3d11swap::the_default_host_matches_windows)
+/// - 後: 段の面を、3D のテクスチャは奥行き、他は枚の順に並べる。バッファは見える要素の一行で、語の並びとして見えるものは 4 バイトを一画素と数える @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d11buffers::the_default_host_matches_windows) @test(sake::guests d3d11swap::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
@@ -32,9 +33,9 @@ fn planes(dxgi: &Dxgi, view: &View) -> Result<Vec<(u32, u32, u32, u32)>, End> {
     let resource = dxgi.resource_of(view.resource)?;
     let ((mip, _), (first, count)) = (view.range.mips, view.range.slices);
     if view.dimension == Dimension::Elements {
-        let bytes = unit(view.format).ok_or_else(gone)?.bytes;
+        let bytes = if view.format == 0 { *resource.desc.last().ok_or_else(gone)? } else { unit(view.format).ok_or_else(gone)?.bytes };
         let (start, row) = first.checked_mul(bytes).zip(count.checked_mul(bytes)).ok_or_else(gone)?;
-        return Ok(vec![(start, row, 1, count)]);
+        return Ok(vec![(start, row, 1, if view.words() { row >> 2 } else { count })]);
     }
     let mut found = Vec::new();
     for at in first..first.saturating_add(count) {
@@ -76,26 +77,104 @@ fn fill(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id, view: &[(u32, u32, u32, u32)], pixe
     Ok(())
 }
 
+/// 塗りつぶす見え方。
+struct Canvas {
+    /// 見る資源。
+    resource: Id,
+    /// 形。
+    format: u32,
+    /// 語の並びとして見えるか。
+    words: bool,
+    /// 見える面 ([`planes`])。
+    planes: Vec<(u32, u32, u32, u32)>,
+}
+
+/// 塗りつぶす方法 `api` の、種類 `role` の見え方と四つの語。
+///
+/// # 契約
+/// - 拒む: 文脈と種類の合う見え方でない、読めない番地なら `End`
+/// - 後: 見え方の写しと、渡した四つの語 @test(sake::guests d3d11clears::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (確かめて読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Role, (u32, u32, u32)) -> Result<(Canvas, [u32; _]), End>)]
+fn canvas(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, role: Role, (this, view, values): (u32, u32, u32)) -> Result<(Canvas, [u32; 4]), End> {
+    ctx.dll().context(api, this)?;
+    let (_, found) = ctx.dll().view(api, view, role)?;
+    let canvas = Canvas { resource: found.resource, format: found.format, words: found.words(), planes: planes(ctx.dll(), found)? };
+    let values = super::create::words(ctx, api, values)?.ok_or(unsupported(api, D3d11Case::BadPointer))?;
+    Ok((canvas, values))
+}
+
+/// 見え方 `canvas` の全ての画素を `pixel` にする。
+///
+/// # 契約
+/// - 拒む: 画素が無ければ測っていない形で、書けなければ `End`
+/// - 後: 見える全ての画素が `pixel` @test(sake::guests d3d11clears::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 画素はどの値でも (写すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, &Canvas, Option<Vec<u8>>) -> Result<Reply, End>)]
+fn paint(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, canvas: &Canvas, pixel: Option<Vec<u8>>) -> Result<Reply, End> {
+    let pixel = pixel.ok_or(unsupported(api, D3d11Case::ClearFormat))?;
+    let mask = vec![0xFF; pixel.len()];
+    fill(ctx, canvas.resource, &canvas.planes, &pixel, &mask)?;
+    Ok(Reply::Return(0))
+}
+
 /// ID3D11DeviceContext::ClearRenderTargetView。
 ///
 /// # 契約
 /// - 拒む: 文脈と描く先でない、測っていない形、読めない番地なら `End`
-/// - 後: 見える全ての画素が色の値 @test(sake::guests d3d11use::the_default_host_matches_windows)
+/// - 後: 見える全ての画素が色の値 @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d11clears::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn clear_render_target_view(ctx: &mut Ctx<'_, '_, Dxgi>, (this, view, rgba): (u32, u32, u32)) -> Result<Reply, End> {
+pub(super) fn clear_render_target_view(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::ClearRenderTargetView";
-    ctx.dll().context(API, this)?;
-    let (_, found) = ctx.dll().view(API, view, Role::Target)?;
-    let (resource, format, planes) = (found.resource, found.format, planes(ctx.dll(), found)?);
-    let rgba = super::create::words(ctx, API, rgba)?.ok_or(unsupported(API, D3d11Case::BadPointer))?;
-    let pixel = color(format, rgba).ok_or(unsupported(API, D3d11Case::ClearFormat))?;
-    let mask = vec![0xFF; pixel.len()];
-    fill(ctx, resource, &planes, &pixel, &mask)?;
-    Ok(Reply::Return(0))
+    let (canvas, rgba) = canvas(ctx, API, Role::Target, args)?;
+    paint(ctx, API, &canvas, color(canvas.format, rgba))
+}
+
+/// ID3D11DeviceContext::ClearUnorderedAccessViewUint。
+///
+/// # 契約
+/// - 拒む: 文脈と順番の無い見え方でない、測っていない形、読めない番地なら `End`
+/// - 後: 見える全ての画素の欄が、値の下の桁。構造の並びと生の見え方は全ての語が最初の値 @test(sake::guests d3d11clears::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn clear_unordered_access_view_uint(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32)) -> Result<Reply, End> {
+    const API: &str = "ID3D11DeviceContext::ClearUnorderedAccessViewUint";
+    let (canvas, values) = canvas(ctx, API, Role::Unordered, args)?;
+    let [first, ..] = values;
+    let pixel = if canvas.words { Some(first.to_le_bytes().to_vec()) } else { raw(canvas.format, values) };
+    paint(ctx, API, &canvas, pixel)
+}
+
+/// ID3D11DeviceContext::ClearUnorderedAccessViewFloat。
+///
+/// # 契約
+/// - 拒む: 文脈と順番の無い見え方でない、測っていない形、読めない番地なら `End`
+/// - 後: 見える全ての画素が色の値。整数の形・構造の並び・生の見え方は何も変えない @test(sake::guests d3d11clears::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn clear_unordered_access_view_float(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32)) -> Result<Reply, End> {
+    const API: &str = "ID3D11DeviceContext::ClearUnorderedAccessViewFloat";
+    let (canvas, rgba) = canvas(ctx, API, Role::Unordered, args)?;
+    if canvas.words || integral(canvas.format) {
+        return Ok(Reply::Return(0));
+    }
+    paint(ctx, API, &canvas, color(canvas.format, rgba))
 }
 
 /// ID3D11DeviceContext::ClearDepthStencilView。
