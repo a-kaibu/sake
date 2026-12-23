@@ -5,8 +5,8 @@ use std::rc::Rc;
 use proptest::prelude::{ProptestConfig, any, prop};
 use proptest::proptest;
 use sake_mpeg1::{Audio, Broken, Frame, Payload, Splitter, Streams, Ticks, Video, last_shown, sound_end};
-use sake_testkit::MPEGDEC_GOLDEN;
 
+const GOLDEN: &str = include_str!("../../../guest/mpegdec.golden");
 const CLIP: &[u8] = include_bytes!("../../../guest/mpegdec/clip.mpg");
 const COEFFICIENTS: &[u8] = include_bytes!("../../../guest/mpegdec/coefficients.mpg");
 const COLOURS: &[u8] = include_bytes!("../../../guest/mpegdec/colours.mpg");
@@ -16,8 +16,7 @@ type Sample = (usize, u32);
 
 /// golden の `name` の節の標本。
 fn measured(name: &str) -> Result<Vec<Sample>, String> {
-    let text = std::str::from_utf8(MPEGDEC_GOLDEN).map_err(|error| error.to_string())?;
-    let section = text.lines().skip_while(|line| *line != name).skip(1).take_while(|line| line.starts_with(' '));
+    let section = GOLDEN.lines().skip_while(|line| *line != name).skip(1).take_while(|line| line.starts_with(' '));
     let number = |digits: Option<&str>| digits.and_then(|digits| u32::from_str_radix(digits.strip_prefix("0x")?, 16).ok()).ok_or_else(|| format!("{name}: 読めない行"));
     let mut samples = Vec::new();
     for line in section.filter_map(|line| line.strip_prefix("  ")) {
@@ -122,7 +121,9 @@ fn in_pieces(size: usize) -> Result<(Vec<Rc<Frame>>, Vec<i16>), Broken> {
         }
         if let Some(video) = &mut video {
             for payload in std::mem::take(&mut early_video) {
+                let before = video.unread();
                 video.feed(&payload);
+                assert_eq!(video.unread(), before.saturating_add(payload.data.len()));
             }
             while let Some(frame) = video.next_frame()? {
                 frames.push(frame);
@@ -131,7 +132,9 @@ fn in_pieces(size: usize) -> Result<(Vec<Rc<Frame>>, Vec<i16>), Broken> {
             assert!(video.unread() > 0);
         }
         if let Some(audio) = &mut audio {
-            audio.feed(&joined(&std::mem::take(&mut early_audio)));
+            let (before, more) = (audio.unread(), joined(&std::mem::take(&mut early_audio)));
+            audio.feed(&more);
+            assert_eq!(audio.unread(), before.saturating_add(more.len()));
             while let Some(frame) = audio.next_frame()? {
                 samples.extend(frame);
             }

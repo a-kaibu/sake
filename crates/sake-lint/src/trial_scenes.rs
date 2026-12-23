@@ -4,7 +4,7 @@
 //!   excluded.txt だけを持つ (両方や片方だけは違反)。台帳に体験版でない行も無い。
 //! - 台本は題名の画面で終わる (本編へ進む操作を書かない)。
 //! - リポジトリと CI の成果物は公開なので、記録を撮る scripts/ci/trial_windows.py は画面の絵を書かず (最初の版は成人向けの
-//!   画面の PNG を成果物に上げた)、trials.sh は sake の画面の絵を消し、ci.yml は絵を成果物に入れない。
+//!   画面の PNG を成果物に上げた)、trials.sh は題名の画面を絵を書く口の無い node/stage.mjs で動かし、ci.yml は絵を成果物に入れない。
 //! - sake の側は 1 本ごとに実時間の上限で止める。台本の期限は仮想の時刻なので、命令が少なく描画の重い体験版は期限に届かず、
 //!   ジョブごと時間切れになって全ての体験版の結果が消える。
 //! - 記録は窓の中身から撮る。画面から写すと、重なった別の窓や画面の外の端が、題名の画面として残る。
@@ -31,11 +31,11 @@ const SCRIPT: &str = "scripts/ci/trials.sh";
 const UPLOADS: [&str; 2] = [".github/workflows/ci.yml", ".github/workflows/trial-windows.yml"];
 /// 画面の絵の印。
 const PICTURES: [&str; 5] = [".png", ".bmp", ".jpg", "b\"\\x89PNG", "b\"BM"];
-/// sake の画面の絵を消す行。
-const CLEANS: &str = "rm -f \"$place\"/*.bmp";
+/// sake の画面の絵を書かせる引数 (`sake prof run --shots`)。
+const FILMS: &str = "--shots";
 
 /// 体験版を実時間の上限の中で動かす所。
-const BOUNDED: &str = "timeout \"$stage_seconds\" \"$sake\" prof run ";
+const BOUNDED: &str = "timeout \"$stage_seconds\" node \"$root/node/stage.mjs\" ";
 
 /// 台帳と照らす CI の段。
 const STEP: &str = "          TRIALS_STAGES: \"true\"\n        run: scripts/ci/trials.sh\n";
@@ -85,8 +85,8 @@ fn trial_scenes(repo: &Repo, report: &mut Report) {
     if !repo.text(UPLOADS[0]).contains(STEP) {
         report.add(UPLOADS[0], 1, "題名の画面を台帳と照らす段が無い (毎朝の全件検査で後退が見えない)");
     }
-    if !repo.text(SCRIPT).contains(CLEANS) {
-        report.add(SCRIPT, 1, format!("sake の画面の絵を消していない ({CLEANS})"));
+    if repo.text(SCRIPT).contains(FILMS) {
+        report.add(SCRIPT, 1, format!("sake に画面の絵を書かせている ({FILMS})。題名の画面は node/stage.mjs で動かす"));
     }
     if !repo.text(SCRIPT).contains(BOUNDED) {
         report.add(SCRIPT, 1, format!("題名の画面までの実行に実時間の上限が無い ({BOUNDED})。1 本の遅い体験版がジョブを時間切れにする"));
@@ -138,14 +138,14 @@ fn not_checked(repo: &mut Repo) {
     repo.edit(".github/workflows/ci.yml", |text| text.replacen(STEP, "          TRIALS_STAGES: \"true\"\n        run: true\n", 1));
 }
 
-/// 自己試験: sake の画面の絵を残す。
+/// 自己試験: 題名の画面を、画面の絵を書く `sake prof run` で動かす。
 fn keeps(repo: &mut Repo) {
-    repo.edit(SCRIPT, |text| text.replacen(CLEANS, "true", 1));
+    repo.edit(SCRIPT, |text| text.replacen("node \"$root/node/stage.mjs\"", "\"$sake\" prof run --shots \"$place\"", 1));
 }
 
 /// 自己試験: 実時間の上限を外す (体験版 9ecf の遅い描画で、ジョブが 30 分の上限を超えた)。
 fn unbounded(repo: &mut Repo) {
-    repo.edit(SCRIPT, |text| text.replacen(BOUNDED, "\"$sake\" prof run ", 1));
+    repo.edit(SCRIPT, |text| text.replacen(BOUNDED, "node \"$root/node/stage.mjs\" ", 1));
 }
 
 /// 規則。

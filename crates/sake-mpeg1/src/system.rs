@@ -254,7 +254,7 @@ impl Unit<'_> {
             // 時刻の 5 バイトの後に、印に挟まれた 22 ビットの速さ。
             let Some((head, next)) = body.split_first_chunk::<8>() else { return Ok(if ended { Some((Unit::Other, body)) } else { None }) };
             let [_, _, _, _, _, high, middle, low] = *head;
-            return Ok(Some((Unit::Pack(u32::from(high & 0x7f) << 15 | u32::from(middle) << 7 | u32::from(low >> 1)), next)));
+            return Ok(Some((Unit::Pack(u32::from_be_bytes([0, high, middle, low]) >> 1 & 0x3f_ffff), next)));
         }
         // 詰め物・私用のストリーム・システムヘッダ (BB〜BF、F0〜FF) も長さを持つ。他は次の開始符号まで。
         if !(0xbb..=0xff).contains(&id) {
@@ -361,7 +361,7 @@ fn read_ticks(bits: &mut Bits<'_>) -> Result<Ticks, Broken> {
     let middle = u64::from(bits.take(15)?);
     bits.skip(1)?;
     let low = u64::from(bits.take(15)?);
-    Ok(Ticks(high << 30 | middle << 15 | low))
+    Ok(Ticks((high << 30).saturating_add(middle << 15).saturating_add(low)))
 }
 
 #[cfg(test)]

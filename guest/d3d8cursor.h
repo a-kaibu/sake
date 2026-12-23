@@ -57,7 +57,7 @@ static void *image(DWORD w, DWORD h, DWORD color) {
     return made;
 }
 
-/* クラスと題が `name` の窓を前面に出し、マウスを窓の中へ置いて、320x240 の装置を作る。 */
+/* クラスと題が `name` の窓を前面に出し、マウスを窓の中へ置いて、320x240 の装置を作る。今の印は初めの矢印になる。 */
 static void open_window(const char *name) {
     HINSTANCE instance = GetModuleHandleA(NULL);
     WNDCLASSA wc = {0, DefWindowProcA, 0, 0, NULL, NULL, NULL, NULL, NULL, name};
@@ -85,6 +85,8 @@ static void open_window(const char *name) {
     words[6] = (DWORD)shown;
     words[7] = 1;
     line("device", SLOT(CALL6, d3d, D3D8_CREATE_DEVICE)(d3d, 0, 1, (DWORD)shown, 0x20, (DWORD)words, (DWORD)&dev));
+    /* 起動中の印から窓のクラスの印へは、マウスの動きが届いて初めて変わる。届く時刻によらず、同じ印から始める。 */
+    SetCursor(first);
 }
 
 #endif

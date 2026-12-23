@@ -379,6 +379,9 @@ jobs:
           # PR と main の push は頭の 4 分の 1、毎朝と手で起動した run は全て。
           TRIALS_CROSS_SHARE: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && 4 || 1 }}
         run: scripts/ci/trials.sh
+      - name: 題名の画面を動かす Node の道具
+        if: "!cancelled() && needs.scope.outputs.chosen-stages != ''"
+        run: node --version && rustup target add wasm32-unknown-unknown
       - name: 題名の画面
         # 体験版ごとに Windows の記録と同じ題名の画面が出るかを、台帳 docs/trial-stages.tsv と照らす (毎朝と、台本か台帳を変えたとき)。
         if: "!cancelled() && needs.scope.outputs.chosen-stages != ''"
