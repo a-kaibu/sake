@@ -900,3 +900,16 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - 題名の欄のあるメニューの無いウィンドウへの WM_GETICON (ICON_SMALL2・ICON_SMALL・ICON_BIG) はウィンドウごとに一度だけ。枠の変化 (DrawMenuBar・SetMenu・SWP_FRAMECHANGED)、DefWindowProcA(WM_NCACTIVATE)、DefWindowProcA(WM_STYLECHANGED) のうち最初のものが送り、後のものは送らない (WM_NCACTIVATE の後の DrawMenuBar、DragAcceptFiles の後の WM_NCACTIVATE・DrawMenuBar は WM_GETICON を送らない)。
 - 最後のエラーを 0 にするのはプロセスで最初の一度だけで、どの呼び出しが尋ねたかによらない (最初のウィンドウの WM_STYLECHANGED が 0 にした後は、別のウィンドウの最初の DrawMenuBar も 1234 のまま)。
 - DefWindowProcA(WM_STYLECHANGED) は様式が変わらなければ何も送らない。拡張様式が変わった、まだ尋ねていない隠れたウィンドウで WM_GETICON を送る。
+
+## 子のあるウィンドウの更新の領域 (guest/clipchild.golden、CI の windows-2025、2026-12-23、16 ビットの SkiFree)
+
+- WS_CLIPCHILDREN の無いウィンドウへ InvalidateRect で足すと、重なる見える子の更新の領域にも、重なった所だけを足す。bErase が 0 でも、子の WM_PAINT の処理の中で WM_NCPAINT と WM_ERASEBKGND が子へ届く。子の子へも同じように届く。
+- WS_CLIPCHILDREN のウィンドウへ足しても、減らしても、子の更新の領域は変わらない。子が WS_CLIPCHILDREN なら、子の子で止まる。
+- 更新の領域を ValidateRect で空にすると、子の WM_ERASEBKGND は求めなくなるが、次の WM_PAINT の処理の WM_NCPAINT は残る。
+- WS_CLIPCHILDREN のウィンドウの更新の領域が子の下に全て隠れていると、消去を求めてあっても BeginPaint は WM_ERASEBKGND を送らず、rcPaint は 0,0,0,0、fErase は 0 で、求めは消える。
+
+## 隠れた子の MoveWindow と、子を見せる ShowWindow の指定 (guest/childmove.golden、CI の windows-2025、2026-12-22、16 ビットの SkiFree)
+
+- 見える親の隠れた子の MoveWindow: WM_WINDOWPOSCHANGING (旗 0x14、描き直しを求めなければ 0x1C。負の大きさは 0)。同じ長方形ならそれで終わり。大きさが変われば WM_NCCALCSIZE (1)。WM_WINDOWPOSCHANGED の旗は、位置と大きさなら 0x1C、位置だけなら 0x81D、大きさだけなら 0x101E。
+- SW_SHOWNORMAL・SW_SHOWNOACTIVATE・SW_SHOWNA・SW_RESTORE・SW_SHOWDEFAULT は、子では SW_SHOW と同じ列で 0。見えていれば何も送らず 0x18。
+- 親が WS_CLIPCHILDREN なら、子の WM_NCPAINT と WM_ERASEBKGND は ShowWindow の中で届く。無ければ (guest/childshow.golden) 子の最初の WM_PAINT の処理まで待つ。

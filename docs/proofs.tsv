@@ -1056,6 +1056,7 @@ user_char_kinds	1	全ての CT_CTYPE1・CT_CTYPE3 の印と求める印の組
 user_char_prev_offset	7	任意の二つの先頭のバイトの範囲と、長さ 1 から 5 の全てのバイト
 user_char_prev_units	8	長さ 1 から 6 の全ての印の並び
 user_child_climb	1	任意の番号・親・探す親と、三つの家族の位置
+user_child_drawing	1	任意の様式
 user_child_enum_reach	1	任意の番号
 user_child_insets	1	任意の様式と拡張の様式
 user_child_notify	1	任意の知らせと番号

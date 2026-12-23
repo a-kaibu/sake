@@ -169,6 +169,7 @@ pub(super) fn raster_line(api: &'static str, files: &[FontFile], font: &Raster, 
         glyphs.push(match cell {
             Cell::Own(letter) => letter.lit.clone(),
             Cell::Linked(code) => linked(files, code, ascent).ok_or(unsupported(api, Gdi32Case::LinkedFontGlyph))?,
+            Cell::Elsewhere => return Err(unsupported(api, Gdi32Case::LinkedFontGlyph)),
             Cell::Nothing => Vec::new(),
         });
     }

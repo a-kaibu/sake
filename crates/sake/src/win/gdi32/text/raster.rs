@@ -116,12 +116,17 @@ pub(super) enum Cell<'a> {
     Own(&'a Letter),
     /// つないだ MS ゴシックから描く、2 バイトの字。
     Linked(u16),
+    /// Windows がつないだ別のフォントから描く、幅だけの分かる字。
+    Elsewhere,
     /// 幅も点も無い字。
     Nothing,
 }
 
 /// つないだ MS ゴシックの字の大きさ (画素) と送り幅。
 const LINKED: u16 = 16;
+/// 日本語のフォントの 0x80 を、Windows がつないだ別のフォントから描くときの送り幅 (日本語版 Windows の実機 guest/gditext.ja-golden)。
+const ELSEWHERE: u16 = 5;
+
 /// 日本語の文字の無いバイトの代わりの字 (U+30FB)。
 const KATAKANA_MIDDLE_DOT: u16 = 0x30FB;
 
@@ -271,8 +276,8 @@ impl Raster {
     /// 1 バイトの字 `byte`。
     ///
     /// # 契約
-    /// - 拒む: Windows が測っていない別のフォントから描く字は、表に無い制御文字なら `ControlCharacter`、日本語のフォントの、既定の字の 0x80 なら `LinkedFontGlyph`
-    /// - 後: 表の字。西欧の文字集合の 1252 に文字の無いバイトは幅の無い字 @test(sake::guests stockfont::the_default_host_matches_windows) @test(sake::guests stockfont_matches_japanese_windows)
+    /// - 拒む: Windows が測っていない別のフォントから描く字のうち、表に無い制御文字なら `ControlCharacter`
+    /// - 後: 表の字。日本語のフォントの、既定の字の 0x80 は [`Cell::Elsewhere`] @test(sake::guests gditext_matches_japanese_windows)。西欧の文字集合の 1252 に文字の無いバイトは幅の無い字 @test(sake::guests stockfont::the_default_host_matches_windows) @test(sake::guests stockfont_matches_japanese_windows)
     ///
     /// 篩型で絞らない: バイトはどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, u8) -> Result<Cell, Gdi32Case>)]
@@ -282,7 +287,7 @@ impl Raster {
             return Err(Gdi32Case::ControlCharacter);
         }
         if self.doubles() && byte == 0x80 && default == byte {
-            return Err(Gdi32Case::LinkedFontGlyph);
+            return Ok(Cell::Elsewhere);
         }
         if charset == ANSI_CHARSET && matches!(byte, 0x81 | 0x8D | 0x8F | 0x90 | 0x9D) {
             return Ok(Cell::Nothing);
@@ -364,7 +369,7 @@ impl Cell<'_> {
     /// 送り幅。
     ///
     /// # 契約
-    /// - 後: 自分の字は表の幅、つないだフォントの字は [`LINKED`]、他は 0 @test(sake::guests stockfont::the_default_host_matches_windows) @test(sake::guests stockfont_matches_japanese_windows)
+    /// - 後: 自分の字は表の幅、つないだフォントの字は [`LINKED`]、0x80 は [`ELSEWHERE`]、他は 0 @test(sake::guests gditext_matches_japanese_windows) @test(sake::guests stockfont::the_default_host_matches_windows) @test(sake::guests stockfont_matches_japanese_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(Self) -> i64)]
@@ -372,6 +377,7 @@ impl Cell<'_> {
         match self {
             Cell::Own(letter) => i64::from(letter.width),
             Cell::Linked(_) => i64::from(LINKED),
+            Cell::Elsewhere => i64::from(ELSEWHERE),
             Cell::Nothing => 0,
         }
     }
@@ -415,7 +421,8 @@ impl Rasters {
 /// DC `dc` に選んだ標準のフォントの、点の文字のフォント。
 ///
 /// # 契約
-/// - 後: 点の文字の標準のフォントを選んでいて、そのファイルを添えてあればフォント、他は (DC でないハンドルも) `None` @test(sake::guests stockfont::the_default_host_matches_windows)
+/// - 拒む: DC でないハンドルか、点の文字の標準のフォントを選んでいないか、そのファイルを添えていなければ `None`
+/// - 後: 選んでいる標準のフォントのファイルのフォント @test(sake::guests stockfont::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Gdi, u32) -> Option<&Raster>)]

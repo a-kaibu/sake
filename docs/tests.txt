@@ -122,6 +122,8 @@ sake win::gdi32::text::fontlist::walk::tests::every_listed_face_is_found_by_its_
 sake win::gdi32::text::fontlist::walk::tests::the_supplied_list_shows_only_faces_with_files
 sake win::gdi32::text::glyphform::tests::overlapping_spans_light_a_column_once
 sake win::gdi32::text::glyphform::tests::the_letters_are_the_measured_ones
+sake win::gdi32::text::raster::tests::the_fonts_of_the_code_page_are_loaded
+sake win::gdi32::text::raster::tests::the_stock_raster_files_are_read
 sake win::gdi32::text::strike::tests::every_menu_letter_matches_the_other_reader
 sake win::gdi32::text::strike::tests::the_inked_columns_leave_out_the_empty_edges
 sake win::gdi32::text::strike::tests::the_strike_dots_are_read_like_the_font_tables
@@ -1483,6 +1485,8 @@ sake::guests childlate::any_working_host_matches_windows
 sake::guests childlate::the_default_host_matches_windows
 sake::guests childmenu::any_working_host_matches_windows
 sake::guests childmenu::the_default_host_matches_windows
+sake::guests childmove::any_working_host_matches_windows
+sake::guests childmove::the_default_host_matches_windows
 sake::guests childproc::any_working_host_matches_windows
 sake::guests childproc::the_default_host_matches_windows
 sake::guests childshow::any_working_host_matches_windows
@@ -1513,6 +1517,8 @@ sake::guests clipboard2::any_working_host_matches_windows
 sake::guests clipboard2::the_default_host_matches_windows
 sake::guests clipboard::any_working_host_matches_windows
 sake::guests clipboard::the_default_host_matches_windows
+sake::guests clipchild::any_working_host_matches_windows
+sake::guests clipchild::the_default_host_matches_windows
 sake::guests clock::any_working_host_matches_windows
 sake::guests clock::the_default_host_matches_windows
 sake::guests clsidole::any_working_host_matches_windows
@@ -2389,6 +2395,7 @@ sake::guests gdistretch::any_working_host_matches_windows
 sake::guests gdistretch::the_default_host_matches_windows
 sake::guests gditext::any_working_host_matches_windows
 sake::guests gditext::the_default_host_matches_windows
+sake::guests gditext_matches_japanese_windows
 sake::guests gditextzero::any_working_host_matches_windows
 sake::guests gditextzero::the_default_host_matches_windows
 sake::guests gditodev::any_working_host_matches_windows
@@ -3148,6 +3155,9 @@ sake::guests stdio::any_working_host_matches_windows
 sake::guests stdio::the_default_host_matches_windows
 sake::guests stock::any_working_host_matches_windows
 sake::guests stock::the_default_host_matches_windows
+sake::guests stockfont::any_working_host_matches_windows
+sake::guests stockfont::the_default_host_matches_windows
+sake::guests stockfont_matches_japanese_windows
 sake::guests strfirst::any_working_host_matches_windows
 sake::guests strfirst::the_default_host_matches_windows
 sake::guests strfirsta::any_working_host_matches_windows
