@@ -29,6 +29,10 @@ SUITES = {
     "ddflip": (("ddraw",), r".+", 68),
     "dd8": (("ddraw",), r".+", 67),
     "d3d8draw": (("gdi", "d3d9", "d3d9draw", "d3d8draw"), r".+", 2108),
+    # 除くのは、テクスチャ・リスト・配列・評価器・選択・字形の API を使うものと、書いていない面の値や、決まりの無い
+    # GL_NEVER の画素が記録に出るもの (accum-undefined-*・gap-copy-0・edge-blend-alpha-buffer・depth-0)。
+    "opengl": (("gdi", "opengl"), r"(?!tex-|array-more|wgl-dib-font|gap-(?:select|list|array|wgl|eval|forms|copy)|selection|feedback|list-more"
+               r"|attrib-more-(?:current|list)|raster-more-offset-(?:line|wide)-cut|accum-undefined|depth-0$|edge-blend-alpha-buffer).+", 1146),
 }
 
 # ビデオメモリの面の行の幅は表示のドライバーが決める (kikizake の DDRAW.VID: 計測機は 4 か 8 の倍数、RTX 2080 Ti の
@@ -107,6 +111,16 @@ def compare(work, suite, modules, files, body, expected, exit_code):
         # CRT 起動をリンクしないので、Windows の strtod を明示的に呼ぶ。
         "__declspec(dllimport) double strtod(const char *, char **);\n"
         "double __strtod(const char *s, char **end) { return strtod(s, end); }\n"
+        # snprintf (glTexParameteriv などの名前を作る) も __ms_vsnprintf へ振り替わる。CRT の
+        # _vsnprintf と同じく、収まらないときは入るだけ書いて -1 を返す。
+        "typedef __builtin_va_list args;\n"
+        "__declspec(dllimport) int vsprintf(char *, const char *, args);\n"
+        "int __ms_vsnprintf(char *to, unsigned size, const char *format, args a) {\n"
+        "    static char whole[4096];\n"
+        "    int n = vsprintf(whole, format, a);\n"
+        "    for (int i = 0; i <= n && i < (int)size; i++) to[i] = whole[i];\n"
+        "    return n <= (int)size ? n : -1;\n"
+        "}\n"
         "extern int kz_main(int, char **);\n"
         "__declspec(dllimport) void __stdcall ExitProcess(unsigned);\n"
         "void start(void) { ExitProcess(kz_main(0, 0)); }\n"
@@ -124,16 +138,17 @@ def compare(work, suite, modules, files, body, expected, exit_code):
         "-o", "runner.exe",
     ], cwd=work, check=True)
     sake = ROOT / "target/release" / ("sake.exe" if os.name == "nt" else "sake")
-    run = subprocess.run([sake, "run", "runner.exe", "--steps", "2000000000"],
-                         cwd=work, stdout=subprocess.PIPE, timeout=600)
-    actual = run.stdout.replace(b"\r\n", b"\n")
+    # 翻訳した実行 (参照実行器より数倍速く、同じ出力になることは trials.sh が確かめる)。
+    ran = subprocess.run([sake, "prof", "run", "runner.exe", "-o", "run.sakeprof", "--engine", "optimizing", "--no-guest", "--steps", "20000000000"],
+                         cwd=work, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=600)
+    actual = ran.stdout.replace(b"\r\n", b"\n")
     (work / "actual.txt").write_bytes(actual)
     (work / "expected.txt").write_bytes(expected)
     actual, expected = comparable(actual), comparable(expected)
-    if actual != expected or run.returncode != exit_code:
-        found = [f"{work}: 出力または終了コードが不一致 ({run.returncode} / {exit_code})"]
-        return found + list(islice(difflib.unified_diff(expected.decode().splitlines(), actual.decode().splitlines(), lineterm=""), 36))
-    return []
+    if actual == expected and ran.returncode == exit_code:
+        return []
+    lines = difflib.unified_diff(expected.decode().splitlines(), actual.decode().splitlines(), lineterm="")
+    return [ran.stderr.decode(errors="replace")[-4000:], *islice(lines, 36), f"{work}: 出力または終了コードが不一致 ({ran.returncode} / {exit_code})"]
 
 
 if __name__ == "__main__":

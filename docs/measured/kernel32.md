@@ -47,6 +47,7 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
   olepro32 は 0xCB で、oleaut32 が先なら 0、oleaut32 と ole32 が先なら変えない。その後に読み込む上の DLL の値は、七つと一緒に読み込まれる DLL から上の規則で
   決まる通り (guest/loaddx.golden、808、2026-12-22、3 回同じ)。
 - d2d1 はいつも 0 で、一緒に読み込まれるのは msvcrt だけ。dwrite はいつも 0x7A で、一緒に読み込まれるのは bcryptprimitives・msvcp_win・rpcrt4・ucrtbase (guest/loadd2d.golden、808、2026-12-22、3 回同じ)。
+- opengl32 は combase も shell32 も先に無ければ 2 (combase の初期化)、どちらか有って user32 が無ければ 0x36B7 (user32 の初期化)、他は変えない。shell32 だけが有るときは combase が無くても変えない (combase を一緒に読み込まない comctl32 や user32 だけのときは 2)。一緒に読み込まれるのは advapi32・combase・dxcore・gdi32・gdi32full・glu32・imm32・msvcp_win・msvcrt・rpcrt4・sechost・ucrtbase・user32・win32u (guest/loadgl.golden、CI の Windows、2026-12-22)。
 - comdlg32 は 0x7E で、comctl32 が先なら 2 (combase の初期化の値)、comctl32 と combase が先なら変えない (guest/loadcdlg.golden と guest/delaymods.golden の dialog、808、2026-12-22、2 回同じ)。 CI の Windows Server 2025 は wintypes も一緒に読み込み、msvfw32 が先なら変えない (scripts/ci/windows-2025/loadcdlg.diff)。
 - d3dcompiler_47 は、ucrtbase がまだ読み込まれていなければ 0、読み込まれていれば呼ぶ前の値のまま。一緒に読み込まれるのは cryptsp・msvcp_win・rpcrt4・ucrtbase (guest/loadd3dc.golden、CI の Windows Server 2025、2026-12-22、2 回同じ)。
 - d3d12 は、先に何が読み込まれていても 0 (自分が既に読み込まれているときだけ、呼ぶ前の値のまま)。一緒に読み込まれるのは msvcp_win・ucrtbase (guest/loadd12set.golden、CI の Windows Server 2025、2026-12-22、2 回同じ)。

@@ -1,0 +1,124 @@
+//! 滑らかな形の、成分の倍率を掛けてある色の書き方 (kikizake の opengl の raster-mode-*・raster-open-*・line-smooth-blend-*、
+//! Windows 実機)。
+
+use crate::frame::blend::{byte, factors};
+use crate::frame::cells::largest;
+use crate::names::{DestFactor, SourceFactor};
+use crate::number::{narrow, octet, whole, wide, word};
+
+/// 成分の倍率を掛けてある値 `value` の、`bits` ビットの成分。
+///
+/// # 契約
+/// - 後: 切り捨てた整数の下位 `bits` ビット (0 より小さい値と、最も大きい値を超える値は回る) @test(thick_colors_wrap_around)
+///
+/// 篩型で絞らない: ビット数は形式の表が決める
+#[flux_rs::spec(fn(f32, u8) -> u8)]
+fn low_bits(value: f32, bits: u8) -> u8 {
+    let [low, ..] = whole(f64::from(value)).to_le_bytes();
+    low & largest(bits)
+}
+
+/// 混ぜない色 `color` の成分。`threshold` はディザの値。
+///
+/// # 契約
+/// - 後: ディザの値か、8 ビットより少ない成分には半分を足して切り捨てた値 @test(thick_colors_wrap_around)
+///
+/// 篩型で絞らない: ビット数は形式の表が決める
+#[must_use]
+#[flux_rs::spec(fn([f32; 4], [u8; 4], Option<f32>) -> [u8; 4])]
+pub fn stored_thick([red, green, blue, alpha]: [f32; 4], [red_bits, green_bits, blue_bits, alpha_bits]: [u8; 4], threshold: Option<f32>) -> [u8; 4] {
+    let one = |value: f32, bits: u8| low_bits(value + threshold.unwrap_or(if bits < 8 { 0.5 } else { 0.0 }), bits);
+    [one(red, red_bits), one(green, green_bits), one(blue, blue_bits), one(alpha, alpha_bits)]
+}
+
+/// 混ぜる二つの色。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Thick {
+    /// 描く色。成分の倍率を掛けてある。
+    pub source: [f32; 4],
+    /// 面の成分。
+    pub held: [u8; 4],
+    /// 成分の倍率。
+    pub scales: [f32; 4],
+    /// 成分のビット数。
+    pub bits: [u8; 4],
+}
+
+/// 混ぜた色。`add` は切り捨てる前に足す値。
+///
+/// # 契約
+/// - 後: 単精度で混ぜて切り捨てた値。(SRC_ALPHA, ONE_MINUS_SRC_ALPHA) は回り、他は最も大きい値に止まる @test(thick_colors_are_blended_in_single_precision)
+///
+/// 篩型で絞らない: ビット数は形式の表が決める
+#[must_use]
+#[flux_rs::spec(fn((SourceFactor, DestFactor), Thick, f32) -> [u8; 4])]
+pub fn blended_thick(blend: (SourceFactor, DestFactor), pair: Thick, add: f32) -> [u8; 4] {
+    let ([red, green, blue, alpha], [held_red, held_green, held_blue, held_alpha]) = (pair.source, pair.held);
+    let ([red_scale, green_scale, blue_scale, alpha_scale], [red_bits, green_bits, blue_bits, alpha_bits]) = (pair.scales, pair.bits);
+    if blend == (SourceFactor::SrcAlpha, DestFactor::OneMinusSrcAlpha) {
+        let share = alpha * (1.0 / alpha_scale);
+        let over = |source: f32, held: u8, bits: u8, add: f32| low_bits(f32::from(held) * (1.0 - share) + source * share + add, bits);
+        return [over(red, held_red, red_bits, add), over(green, held_green, green_bits, add), over(blue, held_blue, blue_bits, add), over(alpha, held_alpha, alpha_bits, 0.0)];
+    }
+    let unit = |value: f32, scale: f32| f64::from(value / scale);
+    let (share, held_share) = (unit(alpha, alpha_scale), unit(f32::from(held_alpha), alpha_scale));
+    let mix = |source: f32, held: u8, scale: f32, bits: u8| {
+        let held = f32::from(held);
+        let [first, second] = factors(blend, [unit(source, scale), share], [unit(held, scale), held_share]).map(narrow);
+        let sum = (held * second + source * first + add).trunc();
+        byte(sum.min(scale)) & largest(bits)
+    };
+    [mix(red, held_red, red_scale, red_bits), mix(green, held_green, green_scale, green_bits), mix(blue, held_blue, blue_scale, blue_bits), mix(alpha, held_alpha, alpha_scale, alpha_bits)]
+}
+
+/// 重み `weight` で混ぜた色。色 `source` は成分の値。
+///
+/// # 契約
+/// - 後: 8 ビットに広げて、重みを掛けた色と、残りの重みを掛けた面の色の和。(SRC_ALPHA, ONE) では面の色はそのままで、255 に止まる @test(weights_share_the_pixel)
+///
+/// 篩型で絞らない: ビット数は形式の表が決める
+#[must_use]
+#[flux_rs::spec(fn((SourceFactor, DestFactor), [f32; 4], [u8; 3], u8, [u8; 3]) -> [u8; 4])]
+pub fn weighted((_, dest): (SourceFactor, DestFactor), [red, green, blue, _]: [f32; 4], [held_red, held_green, held_blue]: [u8; 3], weight: u8, [red_bits, green_bits, blue_bits]: [u8; 3]) -> [u8; 4] {
+    let times = |weight: u8, value: u32| u32::from(weight).saturating_mul(value) >> 8;
+    let one = |source: f32, held: u8, bits: u8| {
+        let up = 8u32.saturating_sub(u32::from(bits));
+        let source = times(weight, word(wide(f64::from(source * f32::from(1u16 << (up & 7))))));
+        let held = u32::from(held) << (up & 7);
+        let sum = if dest == DestFactor::One { held.saturating_add(source).min(255) } else { times(!weight, held).saturating_add(source) };
+        octet(sum >> (up & 7))
+    };
+    [one(red, held_red, red_bits), one(green, held_green, green_bits), one(blue, held_blue, blue_bits), 0]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Thick, blended_thick, stored_thick, weighted};
+    use crate::names::{DestFactor, SourceFactor};
+
+    const EIGHT: [u8; 4] = [8, 8, 8, 0];
+
+    #[test]
+    fn thick_colors_wrap_around() {
+        assert_eq!(stored_thick([255.9, 256.0, 1.6, 9.0], EIGHT, None), [255, 0, 1, 0]);
+        assert_eq!(stored_thick([-6.5, -0.5, 0.0, 0.0], EIGHT, None), [250, 0, 0, 0]);
+        assert_eq!(stored_thick([30.5, 1.4, 1.6, 9.0], [5, 5, 5, 8], None), [31, 1, 2, 9]);
+        assert_eq!(stored_thick([1.0, 1.4, 1.6, 9.0], [5, 5, 5, 0], Some(0.125)), [1, 1, 1, 0]);
+    }
+
+    #[test]
+    fn thick_colors_are_blended_in_single_precision() {
+        let pair = Thick { source: [200.0, 100.0, 0.0, 127.5], held: [100, 200, 50, 0], scales: [255.0; 4], bits: EIGHT };
+        assert_eq!(blended_thick((SourceFactor::SrcAlpha, DestFactor::OneMinusSrcAlpha), pair, 0.0), [150, 150, 25, 0]);
+        assert_eq!(blended_thick((SourceFactor::One, DestFactor::One), pair, 0.0), [255, 255, 50, 0]);
+        assert_eq!(blended_thick((SourceFactor::SrcAlpha, DestFactor::Zero), Thick { bits: [8; 4], ..pair }, 0.0), [100, 50, 0, 63]);
+    }
+
+    #[test]
+    fn weights_share_the_pixel() {
+        let blend = (SourceFactor::SrcAlpha, DestFactor::OneMinusSrcAlpha);
+        assert_eq!(weighted(blend, [255.0, 0.0, 128.0, 0.0], [0, 255, 128], 64, [8, 8, 8]), [63, 190, 127, 0]);
+        assert_eq!(weighted((SourceFactor::SrcAlpha, DestFactor::One), [255.0; 4], [250, 0, 0], 64, [8, 8, 8]), [255, 63, 63, 0]);
+        assert_eq!(weighted(blend, [31.0, 0.0, 0.0, 0.0], [0, 31, 0], 255, [5, 5, 5]), [30, 0, 0, 0]);
+    }
+}

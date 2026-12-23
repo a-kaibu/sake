@@ -12,6 +12,8 @@
 //!   (字の点を並べる、gdi32/text/draw.rs。成分の入れ替え、d3d9/validator/rules.rs)。for 文と if で書く。
 //! - 整数の範囲を閉包の filter で絞り、閉包の fold で畳む (`(0u16..4).filter(|rc| ..).fold(0, |up, rc| ..)`): 同じく projections.rs で
 //!   止まった (丸めの方向のビット、sake-wasm の effect/x87/extended.rs)。for 文と if で書く。
+//! - 閉包の filter の後か次の行に閉包の min_by_key か max_by_key を続ける: 同じく projections.rs で止まった (最も近い画素の形式、
+//!   sake-gl の format.rs)。for 文と if で書く。
 //! - 配列を返す閉包の flat_map の後に閉包の filter を続ける (`(0..N).flat_map(|n| [A(n), B(n)]).filter(|key| ..)`): 同じく
 //!   projections.rs で止まった (状態のブロックの覚える番号、d3d9/block.rs)。for 文と if で書く。
 //! - 組の中で借りた切れ端を配列の型紙で分ける (`let Some((tail, [0xCC, 0xCC])) = bytes.split_first_chunk::<9>()`、
@@ -37,6 +39,9 @@ pub(super) fn check(path: &str, text: &str, report: &mut Report) {
         }
         if folded_range(line) {
             report.add(path, number, "整数の範囲を閉包の filter で絞って fold で畳むと Flux が ICE で止まる (impossible case reached。for 文と if で書く)");
+        }
+        if filtered_extreme(line, lines.get(number)) {
+            report.add(path, number, "閉包の filter の後に閉包の min_by_key か max_by_key を続けると Flux が ICE で止まる (impossible case reached。for 文と if で書く)");
         }
         if spread_then_filtered(line) {
             report.add(path, number, "配列を返す閉包の flat_map の後に閉包の filter を続けると Flux が ICE で止まる (impossible case reached。for 文と if で書く)");
@@ -69,6 +74,12 @@ fn filtered_tuples(line: &str) -> bool {
 /// 整数の範囲を閉包の filter で絞り、同じ行で fold で畳む行か。
 fn folded_range(line: &str) -> bool {
     line.split_once(").filter(|").is_some_and(|(from, rest)| from.rsplit_once('(').is_some_and(|(_, range)| range.contains("..")) && rest.contains(".fold("))
+}
+
+/// 閉包の filter の後、同じ行か次の行 `next` で、閉包の min_by_key か max_by_key を続ける行か。
+fn filtered_extreme(line: &str, next: Option<&&str>) -> bool {
+    let extreme = |rest: &str| rest.contains(".min_by_key(|") || rest.contains(".max_by_key(|");
+    line.split_once(".filter(|").is_some_and(|(_, rest)| extreme(rest) || next.is_some_and(|next| extreme(next)))
 }
 
 /// 配列を返す閉包の flat_map の後に、閉包の filter を続ける行か。
@@ -177,6 +188,7 @@ const CLONED: &str = "\n#[derive(Clone, Debug)]\nenum Broken {\n    Text((i64, i
 const SKIPPED: &str = "\nfn broken(text: &str) -> Vec<&str> { text.lines().skip_while(|line| *line != \"a\").skip(1).collect() }\n";
 const FOLDED: &str = "\nfn broken(rows: &[(u32, u32)]) -> u32 { rows.iter().filter(|(a, _)| *a != 0).fold(0, |sum, (_, b)| sum | b) }\n";
 const RANGED: &str = "\nfn broken(set: u8) -> u8 { (0u8..8).filter(|mm| set & bit(*mm) != 0).fold(0, |sum, mm| sum | mm) }\n";
+const NEAREST: &str = "\nfn broken(numbers: &[u32]) -> Option<&u32> {\n    numbers.iter()\n        .filter(|number| **number != 0)\n        .min_by_key(|number| number.count_ones())\n}\n";
 const SPREAD: &str = "\nfn broken() -> Vec<Key> { (0..FLOATS).flat_map(|at| [Key::VertexFloat(at), Key::PixelFloat(at)]).filter(|key| key.known()).collect() }\n";
 const SLICED: &str = "\nfn broken(bytes: &[u8]) -> bool {\n    let Some((_, [0xCC, 0xCC])) = bytes.split_first_chunk::<9>() else { return false };\n    true\n}\n";
 const NUMBERED: &str = "\n#[flux_rs::spec(fn(u32) -> Option<[u32; 76]>)]\nfn broken(at: u32) -> Option<[u32; CAPS]> { None }\n";
@@ -219,6 +231,11 @@ pub(super) fn nested(repo: &mut crate::Repo) {
 /// 自己試験: 能力の表の注釈の長さを数字で書く。
 pub(super) fn numbered(repo: &mut crate::Repo) {
     repo.append("crates/sake/src/win/d3d9/adapter.rs", NUMBERED);
+}
+
+/// 自己試験: 画素の形式に、選り分けて最も近い番号を選ぶ関数を足す。
+pub(super) fn nearest(repo: &mut crate::Repo) {
+    repo.append("crates/sake-gl/src/format.rs", NEAREST);
 }
 
 #[cfg(test)]

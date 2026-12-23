@@ -477,17 +477,6 @@ impl FromArg for u32 {
     }
 }
 
-/// WORD の引数 (ATOM など)。上の 16 ビットは、呼び出し元の置いた余りで意味が無い。
-impl FromArg for u16 {
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-    #[flux_rs::spec(fn(u32) -> Self)]
-    fn from_arg(raw: u32) -> Self {
-        let [low, high, _, _] = raw.to_le_bytes();
-        u16::from_le_bytes([low, high])
-    }
-}
-
 impl FromArg for i32 {
     ///
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
@@ -496,6 +485,32 @@ impl FromArg for i32 {
         raw.cast_signed()
     }
 }
+
+impl FromArg for f32 {
+    ///
+    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+    #[flux_rs::spec(fn(u32) -> Self)]
+    fn from_arg(raw: u32) -> Self {
+        f32::from_bits(raw)
+    }
+}
+
+/// 1 バイトと 2 バイトの整数の引数。語の下の方だけを使い、上のビットは呼び出し側のごみ (stdcall)。
+macro_rules! narrow_args {
+    ($($number:ident [$($low:ident),+]),+) => {$(
+        impl FromArg for $number {
+            ///
+            /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+            #[flux_rs::spec(fn(u32) -> Self)]
+            fn from_arg(raw: u32) -> Self {
+                let [$($low,)+ ..] = raw.to_le_bytes();
+                $number::from_le_bytes([$($low),+])
+            }
+        }
+    )+};
+}
+
+narrow_args!(u8 [low], i8 [low], u16 [low, high], i16 [low, high]);
 
 impl FromArg for Va {
     ///
@@ -577,6 +592,20 @@ impl<const N: usize> Args for [u32; N] {
     }
 }
 
+/// 倍精度の数の並び。一つの数に二つの語 (下の語が先)。
+impl<const N: usize> Args for [f64; N] {
+    const COUNT: usize = N * 2;
+
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+    #[flux_rs::spec(fn(&[u32]) -> Option<Self>)]
+    fn from_words(words: &[u32]) -> Option<Self> {
+        let (pairs, []) = words.as_chunks::<2>() else { return None };
+        let pairs: [[u32; 2]; N] = pairs.try_into().ok()?;
+        Some(pairs.map(|[low, high]| f64::from_bits(u64::from(high) << 32 | u64::from(low))))
+    }
+}
+
 /// 長さ 1 から [`MAX_ARGS`] の組の [`Args`]。
 macro_rules! tuple_args {
     ($count:literal; $($name:ident $word:ident),+) => {
@@ -617,7 +646,7 @@ const _: () = assert!(MAX_ARGS == 14, "tuple_args! の組の長さを MAX_ARGS �
 /// - 拒む: `count` が [`MAX_ARGS`] より多い (定数の評価が止まり、コンパイルの誤りになる)
 /// - 後: `count` の下位のバイト
 #[flux_rs::spec(fn(usize{v: v <= 14}) -> u8)]
-const fn arg_byte(count: usize) -> u8 {
+pub(crate) const fn arg_byte(count: usize) -> u8 {
     assert!(count <= MAX_ARGS, "引数の数が MAX_ARGS を超える");
     let [low, ..] = count.to_le_bytes();
     low
