@@ -57,17 +57,29 @@ pub(super) struct Drawn<'a> {
     pub(super) size: Size,
 }
 
-/// 入口の EFLAGS の要るビット: 作用と、どの statepoint を書くのにも要るもの (途中の出口も含む)。`full` なら最後の
+/// 入口の EFLAGS の要るビット: 作用と、書く可能性のある statepoint に要るもの (作用の前後と終端)。`full` なら最後の
 /// statepoint の EFLAGS の値の全てのビットにも要るもの。
 ///
 /// # 契約
-/// - 後: 入口の EFLAGS の値を使わなければ 0、使えば需要解析 ([`demand`]) の求めた要るビット @test(joined_programs_match_the_reference)
+/// - 後: 実際に使う EFLAGS のビットを含む需要解析 ([`demand`]) の見積もり @test(joined_programs_match_the_reference)
 ///
 /// 篩型で絞らない: ビットの需要は上からの見積もりで、篩型には書けない
 #[flux_rs::spec(fn(&Block, bool) -> u32)]
 pub(super) fn entry_need(block: &Block, full: bool) -> u32 {
     let effects = block.effects.iter().flat_map(|effect| effect.operands()).map(|value| (value, ALL));
-    let exits = block.steps.iter().flat_map(|step| state_uses(block, step).into_iter().flatten());
+    // 周の実行量は入口で確かめる。途中の出口は作用からだけ開く:
+    // 失敗なら作用のある命令の前、コードへの書き込みならその命令の後。
+    // それ以外の途中の状態は、上書きされれば入口で必要な値ではない。
+    let boundaries = block.steps.windows(2).filter_map(|pair| {
+        let step = pair.first()?;
+        let next = pair.get(1)?;
+        if step.range().is_empty() && next.range().is_empty() {
+            None
+        } else {
+            Some(step)
+        }
+    });
+    let exits = boundaries.chain(block.steps.last()).flat_map(|step| state_uses(block, step).into_iter().flatten());
     let value = block.steps.last().filter(|_| full).map(|last| (last.after().flags, ALL));
     let need = demand(block, effects.chain(exits).chain(value));
     block.nodes.iter().position(|node| *node == Node::Input(Input::Flags)).and_then(|at| need.get(at).copied()).unwrap_or(0)
