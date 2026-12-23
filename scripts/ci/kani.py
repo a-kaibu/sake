@@ -132,7 +132,7 @@ def verified(report, names):
     """cargo kani の記録が、`names` の全ての証明の成功だけを含むことを確かめ、証明 -> 秒 を返す。"""
     results = report["verification_results"]["results"]
     failed = sorted(row["harness_id"] for row in results if row["status"] != "Success")
-    require(not failed, f"失敗した証明 (上限 {LIMIT} 秒): {failed}")
+    require(not failed, f"失敗した証明 (上限 {LIMIT} 秒・{ROOM >> 30} GB。検査が一つも失敗していなければメモリ不足): {failed}")
     same([row["harness_id"] for row in results], names, "走った証明とソースの証明")
     summary = report["verification_results"]["summary"]
     require(summary["status"] == "completed", f"cargo kani が最後まで走らなかった: {summary['status']}")

@@ -16,13 +16,21 @@ macro_rules! for_each_name_byte {
 }
 
 /// 区切りの有無と全ての番号で、名前は区切り一つ・接頭辞の 3 バイト・0 を詰めない 16 進の大文字・`.tmp` で終わる。
+///
+/// 区切りの有無は別々に確かめる: 長さの決まらない名前にすると、並びを足すたびに式が膨らみ、上限のメモリを超える。
 #[kani::proof]
 #[kani::unwind(8)]
 fn temp_name_shape() {
-    let number: u16 = kani::any();
-    let slash: bool = kani::any();
     let dir = [0x43, 0x3A, 0x5C, 0x54, 0x5C];
-    let name = temp_name(if slash { &dir } else { &dir[..4] }, &[0x61, 0x62, 0x63, 0x64], number);
+    let number: u16 = kani::any();
+    named(&dir, number);
+    named(&dir[..4], number);
+    assert_eq!(usable_number(number), if number == 0 { 1 } else { number });
+}
+
+/// ディレクトリ `dir` と番号 `number` の名前が、決まった形であること。
+fn named(dir: &[u16], number: u16) {
+    let name = temp_name(dir, &[0x61, 0x62, 0x63, 0x64], number);
     let [lo, hi] = number.to_le_bytes();
     let [a, b, c, d] = [hi >> 4, hi & 15, lo >> 4, lo & 15].map(hex_digit);
     // 桁数ごとに長さを固定し、可変添字のループで値を読み戻さず全バイトを比べる。
@@ -40,5 +48,4 @@ fn temp_name_shape() {
     assert_eq!(name.len(), expected.len());
     assert!(name.len() <= 16);
     for_each_name_byte!(name, expected; 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15);
-    assert_eq!(usable_number(number), if number == 0 { 1 } else { number });
 }
