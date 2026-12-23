@@ -3303,7 +3303,7 @@ unsupported = [
     "D3d11Case::NotView",
     "DxgiCase::NotObject",
 ]
-verified = ["d3d11use.golden: clear", "d3d11buffers.golden: clears.rtv", "d3d11lines.golden: cleared"]
+verified = ["d3d11use.golden: clear", "d3d11clears.golden: rtv", "d3d11buffers.golden: clears.rtv", "d3d11lines.golden: cleared"]
 
 [[api]]
 module = "d3d11"
@@ -3311,6 +3311,32 @@ name = "ID3D11DeviceContext2::ClearState"
 contract = "全ての口が空で、描く範囲と切り抜きが無く、混ぜる係数が 1・覆いが全てのビット・ステンシルの基準が 0。"
 unsupported = ["D3d11Case::NotContext", "DxgiCase::ChainBufferBound", "DxgiCase::NotChain", "DxgiCase::NotObject"]
 verified = ["d3d11use.golden: clear_state.target"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::ClearUnorderedAccessViewFloat"
+contract = "見える全ての画素が色の値。整数の形・構造の並び・生の見え方は何も変えない。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::ClearFormat",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotView",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11clears.golden: float, structured float, raw float"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::ClearUnorderedAccessViewUint"
+contract = "見える全ての画素の欄が、値の下の桁。構造の並びと生の見え方は全ての語が最初の値。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::ClearFormat",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotView",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11clears.golden: uint"]
 
 [[api]]
 module = "d3d11"
@@ -18148,9 +18174,9 @@ verified = ["textwide.golden: 0x00000041 0x00000045 abc.w, 0x00000020 0x00000020
 [[api]]
 module = "gdi32"
 name = "GetCharWidth32A"
-contract = "first から last までの文字の幅を DWORD の列に書く (1 バイトはそのバイトの幅、cp932 の対は 16)。メモリフォントでは 1 バイトの番号を測り、SHIFTJIS_CHARSET では 0x82a0 のような 16 bit の cp932 の番号も測る。cp932 として正しくない番号は U+30FB の幅 (メモリのフォントに無ければ 0 番のグリフの幅)。逆の範囲と、両端の上のバイトの違う範囲は ERROR_INVALID_PARAMETER で FALSE。NULL の DC は ERROR_INVALID_HANDLE で 0。 機械のフォントは 0x20-0x7E の各々の hmtx の送り幅を (値 × 大きさ + em / 2) / em にした値。"
+contract = "first から last までの文字の幅を DWORD の列に書く (1 バイトはそのバイトの幅、cp932 の対は 16)。メモリフォントでは 1 バイトの番号を測り、SHIFTJIS_CHARSET では 0x82a0 のような 16 bit の cp932 の番号も測る。cp932 として正しくない番号は U+30FB の幅 (メモリのフォントに無ければ 0 番のグリフの幅)。逆の範囲と、両端の上のバイトの違う範囲は ERROR_INVALID_PARAMETER で FALSE。NULL の DC は ERROR_INVALID_HANDLE で 0。 機械のフォントは 0x20-0x7E の各々の hmtx の送り幅を (値 × 大きさ + em / 2) / em にした値。点の文字の標準のフォント (OEM_FIXED_FONT・SYSTEM_FONT・SYSTEM_FIXED_FONT) は、言語ごとの .fon のファイルから読む。"
 unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::UnwritableOut", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::NonAsciiCharacter", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::ControlCharacter", "Gdi32Case::GlyphNotScanConvertible", "Gdi32Case::UnreadableStrike", "Gdi32Case::LinkedFontGlyph", "Gdi32Case::TooWide"]
-verified = ["gditext.golden: cw.ABC, cw.kana, cw.dbl, cw.null", "gdifont.golden: a16w.be.fail, a16w.le.fail, a16w.kana, j16w.lead, j16w.invalid80, j16w.invalida0, j16w.fwA, j16w.kanji, j16w.over.fail, j16w.be, j16w.le, j16w.kana, j16w.ascii", "sysfont.golden: pn10.widths, pn13.widths, gn10.widths, uin20.widths", "textwide.golden: 0x00000041 0x00000045 width32.a, 0x00000020 0x00000020 width32.a, 0x00000045 0x00000041 width32.a"]
+verified = ["stockfont.golden: (全ての行)", "stockfont.ja-golden: (全ての行)", "gditext.golden: cw.ABC, cw.kana, cw.dbl, cw.null", "gdifont.golden: a16w.be.fail, a16w.le.fail, a16w.kana, j16w.lead, j16w.invalid80, j16w.invalida0, j16w.fwA, j16w.kanji, j16w.over.fail, j16w.be, j16w.le, j16w.kana, j16w.ascii", "sysfont.golden: pn10.widths, pn13.widths, gn10.widths, uin20.widths", "textwide.golden: 0x00000041 0x00000045 width32.a, 0x00000020 0x00000020 width32.a, 0x00000045 0x00000041 width32.a"]
 
 [[api]]
 module = "gdi32"
@@ -18538,9 +18564,9 @@ verified = ["gdiget.golden: textcolor.def, textcolor.set"]
 [[api]]
 module = "gdi32"
 name = "GetTextExtentExPointA"
-contract = "最大の幅に収まる文字の数 (2 バイト文字は 1 文字) を fit に、各文字までの累積の幅を収まる分だけ partial に、文字列全体の幅と高さを size に書く。fit と partial は NULL でもよい。size が NULL なら 0。メモリフォントでは ASCII に加え、SHIFTJIS_CHARSET の cp932 も測る。不正な cp932 の単位は置き換え文字になり、幅は埋め込んだフォントではなく font linking 側の高さごとの hinted な幅 (1 から 256 は実測表、太字は +1) にする。累積幅はバイトの番号ごとで、2 バイト文字の両方のバイトに同じ値を書く。NULL の DC は ERROR_INVALID_HANDLE で 0。"
+contract = "最大の幅に収まる文字の数 (2 バイト文字は 1 文字) を fit に、各文字までの累積の幅を収まる分だけ partial に、文字列全体の幅と高さを size に書く。fit と partial は NULL でもよい。size が NULL なら 0。メモリフォントでは ASCII に加え、SHIFTJIS_CHARSET の cp932 も測る。不正な cp932 の単位は置き換え文字になり、幅は埋め込んだフォントではなく font linking 側の高さごとの hinted な幅 (1 から 256 は実測表、太字は +1) にする。累積幅はバイトの番号ごとで、2 バイト文字の両方のバイトに同じ値を書く。NULL の DC は ERROR_INVALID_HANDLE で 0。点の文字の標準のフォント (OEM_FIXED_FONT・SYSTEM_FONT・SYSTEM_FIXED_FONT) は、言語ごとの .fon のファイルから読む。"
 unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::NegativeLength", "Gdi32Case::UnreadableString", "Gdi32Case::ControlCharacter", "Gdi32Case::UnwritableOut", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::NonAsciiCharacter"]
-verified = ["gditext.golden: ex.40, ex.40fit, ex.40sz, ex.40szh, ex.wide, ex.widefit, ex.zero, ex.zerofit, ex.nullfit, ex.nullpart, ex.nullsize, ex.nulldc", "gdifont.golden: a16x.9.fit, a16x.18.fit, a16x.27.fit, a16x.99.fit, j16x.cp9.fit, j16x.cp13.fit, j16x.cp18.fit, j16x.cp27.fit, j16x.cp99.fit"]
+verified = ["stockfont.golden: (全ての行)", "stockfont.ja-golden: (全ての行)", "gditext.golden: ex.40, ex.40fit, ex.40sz, ex.40szh, ex.wide, ex.widefit, ex.zero, ex.zerofit, ex.nullfit, ex.nullpart, ex.nullsize, ex.nulldc", "gdifont.golden: a16x.9.fit, a16x.18.fit, a16x.27.fit, a16x.99.fit, j16x.cp9.fit, j16x.cp13.fit, j16x.cp18.fit, j16x.cp27.fit, j16x.cp99.fit"]
 
 [[api]]
 module = "gdi32"
@@ -18552,9 +18578,9 @@ verified = ["textspan.golden: 0x00000000 ex, 0x00000001 ex, 0x00000014 ex, 0x000
 [[api]]
 module = "gdi32"
 name = "GetTextExtentPoint32A"
-contract = "文字列の幅 (ASCII の幅の表の和。cp932 の lead byte と続くバイトの対は一律 16、0x80-0xFF の単バイトは測った表) と高さ (空でなければ 18、空なら 0) を SIZE に書く。メモリフォントでは cmap の advance を使い、SHIFTJIS_CHARSET の cp932 の対や半角カナも測る。不正な cp932 の単位は置き換え文字になり、幅は埋め込んだフォントではなく font linking 側の高さごとの hinted な幅 (正負の高さ 1 から 256 は実測表、高さ 0 は -18、太字は +1) にする。長さは len の文字まで。NULL の DC は ERROR_INVALID_HANDLE で 0。 機械のフォントは各々の文字の hmtx の送り幅を (値 × 大きさ + em / 2) / em にした値の和と、空でなければ em の画素の数 (ASCII の印字できる文字だけ、文字の間隔は 0 だけ測った)。 機械のフォントの LTSH の値より小さい大きさのグリフの幅は、比ではなく埋め込みのビットマップか字形の命令で決まり、等幅の面の全角は半角の二つ分。"
+contract = "文字列の幅 (ASCII の幅の表の和。cp932 の lead byte と続くバイトの対は一律 16、0x80-0xFF の単バイトは測った表) と高さ (空でなければ 18、空なら 0) を SIZE に書く。メモリフォントでは cmap の advance を使い、SHIFTJIS_CHARSET の cp932 の対や半角カナも測る。不正な cp932 の単位は置き換え文字になり、幅は埋め込んだフォントではなく font linking 側の高さごとの hinted な幅 (正負の高さ 1 から 256 は実測表、高さ 0 は -18、太字は +1) にする。長さは len の文字まで。NULL の DC は ERROR_INVALID_HANDLE で 0。 機械のフォントは各々の文字の hmtx の送り幅を (値 × 大きさ + em / 2) / em にした値の和と、空でなければ em の画素の数 (ASCII の印字できる文字だけ、文字の間隔は 0 だけ測った)。 機械のフォントの LTSH の値より小さい大きさのグリフの幅は、比ではなく埋め込みのビットマップか字形の命令で決まり、等幅の面の全角は半角の二つ分。点の文字の標準のフォント (OEM_FIXED_FONT・SYSTEM_FONT・SYSTEM_FIXED_FONT) は、言語ごとの .fon のファイルから読む。"
 unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::NegativeLength", "Gdi32Case::UnreadableString", "Gdi32Case::ControlCharacter", "Gdi32Case::UnwritableOut", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::NonAsciiCharacter", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::TooWide"]
-verified = ["gditext.golden: ext.A, ext.i, ext.W, ext.space, ext.AAA, ext.hello, ext.num, ext.all, ext.empty, ext.len, ext.null", "gdifont.golden: j16cp.ascii.x, j16cp.jp.x, j16cp.kana.x, j16cp.lead.x, j16cp.badtrail.x, j16cp.mix.x, j16cp.kmix.x, lh8b.x, lh12b.x, lh16n.x, lh16b.x, lh20b.x, lh24b.x, lh32n.x, lh48b.x, ln16n.x, ln16b.x, ln32n.x, ln32b.x, lz16n.x, lz16b.x", "sysfont.golden: pn10.letters, pn12.letters, gn11.letters, uin24.letters", "widedbcs.golden: (全ての行)"]
+verified = ["stockfont.golden: (全ての行)", "stockfont.ja-golden: (全ての行)", "gditext.golden: ext.A, ext.i, ext.W, ext.space, ext.AAA, ext.hello, ext.num, ext.all, ext.empty, ext.len, ext.null", "gdifont.golden: j16cp.ascii.x, j16cp.jp.x, j16cp.kana.x, j16cp.lead.x, j16cp.badtrail.x, j16cp.mix.x, j16cp.kmix.x, lh8b.x, lh12b.x, lh16n.x, lh16b.x, lh20b.x, lh24b.x, lh32n.x, lh48b.x, ln16n.x, ln16b.x, ln32n.x, ln32b.x, lz16n.x, lz16b.x", "sysfont.golden: pn10.letters, pn12.letters, gn11.letters, uin24.letters", "widedbcs.golden: (全ての行)"]
 
 [[api]]
 module = "gdi32"
@@ -18573,9 +18599,9 @@ verified = ["textspan.golden: point.w, point.w.kana, point.w.none, extra.point.w
 [[api]]
 module = "gdi32"
 name = "GetTextFaceA"
-contract = "フォントの名前 (既定は System、メモリのフォントの論理のフォントはその書体の名前) を大きさ -1 までの長さで NUL 終わりで書いて、書いた長さ (NUL は数えない) を返す。NULL の DC は ERROR_INVALID_HANDLE で 0。 機械のフォントは選んだ名前が面の名前 1 の綴り (英語の MS PGothic・MS Gothic・MS UI Gothic、日本語の ＭＳ ゴシック など) と同じとき、その名前のバイトのまま。 日本語の Windows で機械に無い書体の名前と空の名前に SHIFTJIS_CHARSET を頼むと、FIXED_PITCH か幅を決めない FF_MODERN なら ＭＳ ゴシック、FF_ROMAN なら ＭＳ Ｐ明朝、他は ＭＳ Ｐゴシックを選ぶ。"
+contract = "フォントの名前 (既定は System、メモリのフォントの論理のフォントはその書体の名前) を大きさ -1 までの長さで NUL 終わりで書いて、書いた長さ (NUL は数えない) を返す。NULL の DC は ERROR_INVALID_HANDLE で 0。 機械のフォントは選んだ名前が面の名前 1 の綴り (英語の MS PGothic・MS Gothic・MS UI Gothic、日本語の ＭＳ ゴシック など) と同じとき、その名前のバイトのまま。 日本語の Windows で機械に無い書体の名前と空の名前に SHIFTJIS_CHARSET を頼むと、FIXED_PITCH か幅を決めない FF_MODERN なら ＭＳ ゴシック、FF_ROMAN なら ＭＳ Ｐ明朝、他は ＭＳ Ｐゴシックを選ぶ。点の文字の標準のフォント (OEM_FIXED_FONT・SYSTEM_FONT・SYSTEM_FIXED_FONT) は、言語ごとの .fon のファイルから読む。"
 unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::ZeroSize", "Gdi32Case::UnwritableOut", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::NonAsciiCharacter"]
-verified = ["gditext.golden: face.len, face.short, face.null", "sysfont.golden: pn10.face, gn10.face, uin10.face", "fontw.ja-golden: trial", "facefall.ja-golden: (全ての行)"]
+verified = ["stockfont.golden: (全ての行)", "stockfont.ja-golden: (全ての行)", "gditext.golden: face.len, face.short, face.null", "sysfont.golden: pn10.face, gn10.face, uin10.face", "fontw.ja-golden: trial", "facefall.ja-golden: (全ての行)"]
 
 [[api]]
 module = "gdi32"
@@ -18587,16 +18613,16 @@ verified = ["texttable.golden: face, face.negative, face.null, face.one, face.sh
 [[api]]
 module = "gdi32"
 name = "GetTextMetricsA"
-contract = "TEXTMETRICA の 60 バイトを書く: 高さ 18・上がり 16・下がり 2・内の行間 0・外の行間 2・平均の幅 8・最大の幅 16・太さ 400、残りは 0 (残りは測っていない)。NULL の DC は ERROR_INVALID_HANDLE で 0。 機械のフォント (msgothic.ttc の面) は tmHeight = em の画素の数、tmAscent・tmAveCharWidth・tmMaxCharWidth は usWinAscent・xAvgCharWidth・head の xMax - xMin を (値 × 大きさ + em / 2) / em にした値、tmDescent は残り、行間と overhang は 0、太さは usWeightClass、縦横比 96、文字は 0・0xFF・1・2、tmPitchAndFamily は等幅 0x36・可変 0x27、tmCharSet は頼んだ文字集合。 日本語の Windows で機械に無い書体の名前と空の名前に SHIFTJIS_CHARSET を頼むと、FIXED_PITCH か幅を決めない FF_MODERN なら ＭＳ ゴシック、FF_ROMAN なら ＭＳ Ｐ明朝、他は ＭＳ Ｐゴシックを選ぶ。"
+contract = "TEXTMETRICA の 60 バイトを書く。NULL の DC は ERROR_INVALID_HANDLE で 0。 機械のフォント (msgothic.ttc の面) は tmHeight = em の画素の数、tmAscent・tmAveCharWidth・tmMaxCharWidth は usWinAscent・xAvgCharWidth・head の xMax - xMin を (値 × 大きさ + em / 2) / em にした値、tmDescent は残り、行間と overhang は 0、太さは usWeightClass、縦横比 96、文字は 0・0xFF・1・2、tmPitchAndFamily は等幅 0x36・可変 0x27、tmCharSet は頼んだ文字集合。 日本語の Windows で機械に無い書体の名前と空の名前に SHIFTJIS_CHARSET を頼むと、FIXED_PITCH か幅を決めない FF_MODERN なら ＭＳ ゴシック、FF_ROMAN なら ＭＳ Ｐ明朝、他は ＭＳ Ｐゴシックを選ぶ。点の文字の標準のフォント (OEM_FIXED_FONT・SYSTEM_FONT・SYSTEM_FIXED_FONT) は、言語ごとの .fon のファイルから読む。"
 unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::UnwritableOut", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined"]
-verified = ["gditext.golden: tm.default, tm.null", "gdifont0.golden: u16.h, u16.asc, u16.int, u256.h, u500.asc, u1000.desc, u1024.h, u2000.h, u2048.h, u4096.h, u4096.int, u16.ave, u256.max, u16.x, u256.y", "sysfont.golden: pn10.tm, pn12.tm, pn24.tm, ph12.tm, gn10.tm, uin12.tm, uih16.tm, pn12sj.tm", "fontw.ja-golden: trial", "facefall.ja-golden: (全ての行)"]
+verified = ["stockfont.golden: (全ての行)", "stockfont.ja-golden: (全ての行)", "gditext.golden: tm.default, tm.null", "gdifont0.golden: u16.h, u16.asc, u16.int, u256.h, u500.asc, u1000.desc, u1024.h, u2000.h, u2048.h, u4096.h, u4096.int, u16.ave, u256.max, u16.x, u256.y", "sysfont.golden: pn10.tm, pn12.tm, pn24.tm, ph12.tm, gn10.tm, uin12.tm, uih16.tm, pn12sj.tm", "fontw.ja-golden: trial", "facefall.ja-golden: (全ての行)"]
 
 [[api]]
 module = "gdi32"
 name = "GetTextMetricsW"
-contract = "TEXTMETRICW の 60 バイト (padding は 0) を書いて TRUE。LONG は GetTextMetricsA と同じ (登録したフォントの太さ 0 は OS/2 の usWeightClass)。文字は OS/2 の最初と最後、既定の文字 U+FF65、区切りの文字は最初が 0 なら 2・0x20 なら 0x20 (SHIFTJIS_CHARSET を頼んだときだけ測った)。形は PANOSE (2, 11) の ＭＳ ゴシック 0x36、等幅の (2, 0) は 0x06。文字集合は頼んだもの。NULL の DC は ERROR_INVALID_HANDLE で FALSE。最後のエラーは変えない。"
+contract = "TEXTMETRICW の 60 バイト (padding は 0) を書いて TRUE。LONG は GetTextMetricsA と同じ (登録したフォントの太さ 0 は OS/2 の usWeightClass)。文字は OS/2 の最初と最後、既定の文字 U+FF65、区切りの文字は最初が 0 なら 2・0x20 なら 0x20 (SHIFTJIS_CHARSET を頼んだときだけ測った)。形は PANOSE (2, 11) の ＭＳ ゴシック 0x36、等幅の (2, 0) は 0x06。文字集合は頼んだもの。NULL の DC は ERROR_INVALID_HANDLE で FALSE。最後のエラーは変えない。点の文字の標準のフォント (OEM_FIXED_FONT・SYSTEM_FONT・SYSTEM_FIXED_FONT) は、言語ごとの .fon のファイルから読む。"
 unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::UnwritableOut", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::UnmeasuredWideMetrics"]
-verified = ["fontfilew.ja-golden: gothic, kz"]
+verified = ["stockfont.golden: (全ての行)", "stockfont.ja-golden: (全ての行)", "fontfilew.ja-golden: gothic, kz"]
 
 [[api]]
 module = "gdi32"
@@ -19082,9 +19108,9 @@ verified = ["gdistretch.golden: copy, expand, shrink, part, topdown, hshrink, he
 [[api]]
 module = "gdi32"
 name = "TextOutA"
-contract = "文字列を描いて TRUE: メモリのフォントのグリフのアウトラインの走査変換の画素を文字の色で、揃え (TA_RIGHT・TA_CENTER は幅を、TA_BOTTOM・TA_BASELINE は高さ・上がりを引く) とクリップで。不透明なら文字の範囲を先に背景の色で塗る。NULL の DC は ERROR_INVALID_HANDLE で FALSE。長さ 0 は、メモリのフォントを選んだ DC か、ビットマップを選んだメモリ DC で SYSTEM_FONT・DEFAULT_GUI_FONT を選んだときだけ、文字列も画素も読まずに TRUE (位置・フォント・最後のエラーを変えない)。機械のフォント (MS ゴシック) は ClearType の規則で描く: 23 画素から (太字の合成は 100、そのままは 200 画素まで)、輪郭を横 6・縦 5 倍の標本に走査変換し、三色の窓の濃さで文字の色と下の色をガンマ 1.2 の空間で混ぜる。不透明の箱は文字の範囲の左右 1 画素と文字の像の列まで広がる。それ以外のフォントは長さ 0 でも DrawNonMemoryFont で止める。TA_UPDATECP なら左揃えは右端・右揃えは左端へ横の位置だけ移し、無ければ位置は進まない。最後のエラーは、空でない文字列を描けば 0、他は変えない。 SHIFTJIS_CHARSET の機械のフォント (msgothic.ttc) で、縦横の画素の数に埋め込みビットマップのあるもの (7 から 22) は、932 の文字の像の点を文字の色で置く (濃淡は無い。文字の無い組は U+30FB)。"
+contract = "文字列を描いて TRUE: メモリのフォントのグリフのアウトラインの走査変換の画素を文字の色で、揃え (TA_RIGHT・TA_CENTER は幅を、TA_BOTTOM・TA_BASELINE は高さ・上がりを引く) とクリップで。不透明なら文字の範囲を先に背景の色で塗る。NULL の DC は ERROR_INVALID_HANDLE で FALSE。長さ 0 は、メモリのフォントを選んだ DC か、ビットマップを選んだメモリ DC で SYSTEM_FONT・DEFAULT_GUI_FONT を選んだときだけ、文字列も画素も読まずに TRUE (位置・フォント・最後のエラーを変えない)。機械のフォント (MS ゴシック) は ClearType の規則で描く: 23 画素から (太字の合成は 100、そのままは 200 画素まで)、輪郭を横 6・縦 5 倍の標本に走査変換し、三色の窓の濃さで文字の色と下の色をガンマ 1.2 の空間で混ぜる。不透明の箱は文字の範囲の左右 1 画素と文字の像の列まで広がる。それ以外のフォントは長さ 0 でも DrawNonMemoryFont で止める。TA_UPDATECP なら左揃えは右端・右揃えは左端へ横の位置だけ移し、無ければ位置は進まない。最後のエラーは、空でない文字列を描けば 0、他は変えない。 SHIFTJIS_CHARSET の機械のフォント (msgothic.ttc) で、縦横の画素の数に埋め込みビットマップのあるもの (7 から 22) は、932 の文字の像の点を文字の色で置く (濃淡は無い。文字の無い組は U+30FB)。点の文字の標準のフォント (OEM_FIXED_FONT・SYSTEM_FONT・SYSTEM_FIXED_FONT) は、言語ごとの .fon のファイルから読む。"
 unsupported = ["Gdi32Case::DrawNonMemoryFont", "Gdi32Case::NonAsciiChar", "Gdi32Case::NegativeLength", "Gdi32Case::UnreadableString", "Gdi32Case::TextToScaledDevice", "Gdi32Case::GlyphNotScanConvertible", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::TooWide", "Gdi32Case::SystemTextDepth", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::GlyphWithoutStrike", "Gdi32Case::MissingStrikeGlyph", "Gdi32Case::UnreadableStrike", "Gdi32Case::LinkedFontGlyph"]
-verified = ["textsys.golden: letters.0x00000028.0x00000000, letters.0x00000028.0x00000064, letters.0x00000028.0x00000190, letters.0x00000028.0x00000226, letters.0x00000028.0x00000258, letters.0x00000028.0x000002bc, letters.0x00000028.0x00000384, letters.0x00000017.0x00000190, letters.0x00000017.0x000002bc, letters.0x00000018.0x00000190, letters.0x00000018.0x000002bc, letters.0x0000001f.0x00000190, letters.0x0000001f.0x000002bc, letters.0x00000020.0x00000190, letters.0x00000020.0x000002bc, letters.0x00000030.0x00000190, letters.0x00000030.0x000002bc, letters.0x00000032.0x00000190, letters.0x00000032.0x000002bc, letters.0x00000033.0x00000190, letters.0x00000033.0x000002bc, letters.0x0000003c.0x00000190, letters.0x0000003c.0x000002bc, letters.0x00000040.0x00000190, letters.0x00000040.0x000002bc, letters.0x00000041.0x00000190, letters.0x00000041.0x000002bc, letters.0x00000042.0x00000190, letters.0x00000042.0x000002bc, letters.0x00000048.0x00000190, letters.0x00000048.0x000002bc, letters.0x00000060.0x00000190, letters.0x00000060.0x000002bc, letters.0x00000064.0x00000190, letters.0x00000064.0x000002bc, kanji.0x0000003c.0x000002bc, kanji.0x0000003c.0x00000190, kanji.0x00000018.0x000002bc, kanji.0x00000018.0x00000190, opaque.0x00000018.0x00000190, opaque.0x00000018.0x000002bc, clear.0x00000018.0x00000190, clear.0x00000018.0x000002bc, opaque.0x0000003c.0x00000190, opaque.0x0000003c.0x000002bc, clear.0x0000003c.0x000002bc, clear.0x0000003c.0x00000190, clear.0x00000020.0x000002bc, opaque.0x00000017.0x00000190, opaque.0x00000020.0x00000190, errors, picture.0x00000017.0x00000190, picture.0x00000018.0x000002bc", "gdidraw.golden: t.basic, t.opaque, t.base, t.bottom, t.center, t.right, t.neg, t.normal, t.extra, x.nulltext, x.len0, x.nulldc", "gdifont0.golden: u16.font, u256.font, u4096.font", "gditextzero.golden: system.text.ret, system.text.error, system.text.changed_pixels, system.text.same_position, system.text.same_font, gui.text.ret, gui.text.error, gui.text.changed_pixels, gui.text.same_position, gui.text.same_font, deleted.text.ret, deleted.text.error, deleted.text.changed_pixels, deleted.text.same_position, deleted.text.same_font, system.null.ret, system.null.error, deleted.select_null, deleted.select_error", "strikes.golden: size"]
+verified = ["stockfont.golden: (全ての行)", "stockfont.ja-golden: (全ての行)", "textsys.golden: letters.0x00000028.0x00000000, letters.0x00000028.0x00000064, letters.0x00000028.0x00000190, letters.0x00000028.0x00000226, letters.0x00000028.0x00000258, letters.0x00000028.0x000002bc, letters.0x00000028.0x00000384, letters.0x00000017.0x00000190, letters.0x00000017.0x000002bc, letters.0x00000018.0x00000190, letters.0x00000018.0x000002bc, letters.0x0000001f.0x00000190, letters.0x0000001f.0x000002bc, letters.0x00000020.0x00000190, letters.0x00000020.0x000002bc, letters.0x00000030.0x00000190, letters.0x00000030.0x000002bc, letters.0x00000032.0x00000190, letters.0x00000032.0x000002bc, letters.0x00000033.0x00000190, letters.0x00000033.0x000002bc, letters.0x0000003c.0x00000190, letters.0x0000003c.0x000002bc, letters.0x00000040.0x00000190, letters.0x00000040.0x000002bc, letters.0x00000041.0x00000190, letters.0x00000041.0x000002bc, letters.0x00000042.0x00000190, letters.0x00000042.0x000002bc, letters.0x00000048.0x00000190, letters.0x00000048.0x000002bc, letters.0x00000060.0x00000190, letters.0x00000060.0x000002bc, letters.0x00000064.0x00000190, letters.0x00000064.0x000002bc, kanji.0x0000003c.0x000002bc, kanji.0x0000003c.0x00000190, kanji.0x00000018.0x000002bc, kanji.0x00000018.0x00000190, opaque.0x00000018.0x00000190, opaque.0x00000018.0x000002bc, clear.0x00000018.0x00000190, clear.0x00000018.0x000002bc, opaque.0x0000003c.0x00000190, opaque.0x0000003c.0x000002bc, clear.0x0000003c.0x000002bc, clear.0x0000003c.0x00000190, clear.0x00000020.0x000002bc, opaque.0x00000017.0x00000190, opaque.0x00000020.0x00000190, errors, picture.0x00000017.0x00000190, picture.0x00000018.0x000002bc", "gdidraw.golden: t.basic, t.opaque, t.base, t.bottom, t.center, t.right, t.neg, t.normal, t.extra, x.nulltext, x.len0, x.nulldc", "gdifont0.golden: u16.font, u256.font, u4096.font", "gditextzero.golden: system.text.ret, system.text.error, system.text.changed_pixels, system.text.same_position, system.text.same_font, gui.text.ret, gui.text.error, gui.text.changed_pixels, gui.text.same_position, gui.text.same_font, deleted.text.ret, deleted.text.error, deleted.text.changed_pixels, deleted.text.same_position, deleted.text.same_font, system.null.ret, system.null.error, deleted.select_null, deleted.select_error", "strikes.golden: size"]
 
 [[api]]
 module = "gdi32"
@@ -27867,15 +27893,15 @@ verified = ["gdirect.golden: intersect, intersect.touch, intersect.apart, xr, xt
 [[api]]
 module = "user32"
 name = "InvalidateRect"
-contract = "hWnd が NULL なら何も起こさずに TRUE (呼んだプロセスのウィンドウには何も届かず、更新の領域も変わらない)。他は矩形 (NULL ならクライアントの全体) をクライアントと重ねて更新の領域へ足し、TRUE を返す。bErase なら次の BeginPaint が WM_ERASEBKGND を送る。更新の領域があれば、取り出す他のメッセージが無いときに WM_PAINT を作る。見えない子と、動画を映す別のスレッドの子は何もせず TRUE。"
-unsupported = ["User32Case::MissingWindow", "User32Case::OtherThreadsWindow", "User32Case::HiddenWindow", "User32Case::InvalidateParentOfChildren"]
-verified = ["gui.golden: click.invalidate, green.invalidate, update.invalidate, apart.first, apart.second", "invalall.golden: result, window, late", "ownedtool.golden: invalidate result", "qlieform.golden: invalidate, invalidate.again"]
+contract = "hWnd が NULL なら何も起こさずに TRUE (呼んだプロセスのウィンドウには何も届かず、更新の領域も変わらない)。他は矩形 (NULL ならクライアントの全体) をクライアントと重ねて更新の領域へ足し、TRUE を返す。bErase なら次の BeginPaint が WM_ERASEBKGND を送る。更新の領域があれば、取り出す他のメッセージが無いときに WM_PAINT を作る。見えない子と、動画を映す別のスレッドの子は何もせず TRUE。WS_CLIPCHILDREN の無いウィンドウへ足すと、重なる見える子にも足し、子は bErase が無くても WM_PAINT の処理で WM_NCPAINT と WM_ERASEBKGND を受ける。WS_CLIPCHILDREN のウィンドウは子を変えない。"
+unsupported = ["User32Case::MissingWindow", "User32Case::OtherThreadsWindow", "User32Case::HiddenWindow"]
+verified = ["clipchild.golden: all, all.erase, part, part.erase, inside, inside.erase, cover, cover.erase, aside.erase, again, deep, deep.clip", "gui.golden: click.invalidate, green.invalidate, update.invalidate, apart.first, apart.second", "invalall.golden: result, window, late", "ownedtool.golden: invalidate result", "qlieform.golden: invalidate, invalidate.again"]
 
 [[api]]
 module = "user32"
 name = "InvalidateRgn"
 contract = "領域 (NULL はクライアントの全体) をクライアントと重ねて更新の領域へ足し、TRUE。領域でなければ何も足さずに TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。覆われた見える子にも足す。"
-unsupported = ["User32Case::OtherThreadsWindow", "User32Case::InvalidateParentOfChildren"]
+unsupported = ["User32Case::OtherThreadsWindow"]
 verified = ["validate.golden: region.add, region.null_add, region.bad_add, gone.region, null.region", "validatemore.golden: tree.add, tree.win, tree.child"]
 
 [[api]]
@@ -28249,7 +28275,7 @@ verified = ["monitors.golden: window.inside.0, window.outside.0, window.outside.
 [[api]]
 module = "user32"
 name = "MoveWindow"
-contract = "隠れた、題名の欄があり親の無い重なるウィンドウを動かす (SetWindowPos(SWP_NOZORDER|SWP_NOACTIVATE) と同じ処理)。負の幅と高さは 0 にする。WM_WINDOWPOSCHANGING (その位置と大きさ、SWP_NOZORDER|SWP_NOACTIVATE、描き直しを求めなければ SWP_NOREDRAW も、後ろの窓 NULL。既定の処理が WM_GETMINMAXINFO を送り、手続きの答えの範囲と SM_CXMINTRACK・SM_CYMINTRACK に大きさを収める) を送り、収めた長方形がその時の長方形と同じならそれで TRUE。位置と大きさが共に違えば WM_NCCALCSIZE (wParam 1、WINDOWPOS の旗 0x181C)、WM_WINDOWPOSCHANGED (旗 0x1C。既定の処理が WM_MOVE と WM_SIZE を送る)、大きさだけなら同じ二つを旗 0x181E と 0x101E で (WM_SIZE だけ)、位置だけなら WM_WINDOWPOSCHANGED (旗 0x81D) だけを (WM_MOVE だけ) 送り、まだならウィンドウの題名の欄のアイコンを尋ねて (プロセスで最初なら最後のエラーを 0 にして WM_GETICON を三つ) TRUE。他の段は最後のエラーを変えない。後の旗は描き直しを求めなくても同じ。WM_SIZE の中で同じウィンドウを動かしてもよい。見えて活性の、メニューの行の無い重なるウィンドウは、収めた長方形が今と同じときだけ扱い、WM_WINDOWPOSCHANGING だけを送って TRUE。見えて活性の、題名の欄とメニューのあるポップアップは、今と同じ長方形か、クライアントの左上が動いて広がる長方形へ動かす: WM_WINDOWPOSCHANGING (旗 0x14)、WM_NCCALCSIZE (wParam 1)、WM_NCPAINT (wParam は枠とクライアントの広がった所の、画面に見える領域)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (旗 0x14)、WM_UAHINITMENU の順に送って TRUE、最後のエラーは 0。前のクライアントの画素は新しいクライアントの左上に残る。同じ長方形なら WM_WINDOWPOSCHANGING だけで最後のエラーは変えない。"
+contract = "隠れた、題名の欄があり親の無い重なるウィンドウを動かす (SetWindowPos(SWP_NOZORDER|SWP_NOACTIVATE) と同じ処理)。負の幅と高さは 0 にする。WM_WINDOWPOSCHANGING (その位置と大きさ、SWP_NOZORDER|SWP_NOACTIVATE、描き直しを求めなければ SWP_NOREDRAW も、後ろの窓 NULL。既定の処理が WM_GETMINMAXINFO を送り、手続きの答えの範囲と SM_CXMINTRACK・SM_CYMINTRACK に大きさを収める) を送り、収めた長方形がその時の長方形と同じならそれで TRUE。位置と大きさが共に違えば WM_NCCALCSIZE (wParam 1、WINDOWPOS の旗 0x181C)、WM_WINDOWPOSCHANGED (旗 0x1C。既定の処理が WM_MOVE と WM_SIZE を送る)、大きさだけなら同じ二つを旗 0x181E と 0x101E で (WM_SIZE だけ)、位置だけなら WM_WINDOWPOSCHANGED (旗 0x81D) だけを (WM_MOVE だけ) 送り、まだならウィンドウの題名の欄のアイコンを尋ねて (プロセスで最初なら最後のエラーを 0 にして WM_GETICON を三つ) TRUE。他の段は最後のエラーを変えない。後の旗は描き直しを求めなくても同じ。WM_SIZE の中で同じウィンドウを動かしてもよい。見えて活性の、メニューの行の無い重なるウィンドウは、収めた長方形が今と同じときだけ扱い、WM_WINDOWPOSCHANGING だけを送って TRUE。見えて活性の、題名の欄とメニューのあるポップアップは、今と同じ長方形か、クライアントの左上が動いて広がる長方形へ動かす: WM_WINDOWPOSCHANGING (旗 0x14)、WM_NCCALCSIZE (wParam 1)、WM_NCPAINT (wParam は枠とクライアントの広がった所の、画面に見える領域)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (旗 0x14)、WM_UAHINITMENU の順に送って TRUE、最後のエラーは 0。前のクライアントの画素は新しいクライアントの左上に残る。同じ長方形なら WM_WINDOWPOSCHANGING だけで最後のエラーは変えない。ゲストのクラスの隠れた子は、WM_WINDOWPOSCHANGING (親のクライアントの左上からの位置、旗 0x14、描き直しを求めなければ 0x1C) を送り、今と同じ長方形ならそれで TRUE。違えば、大きさが変わるときだけ WM_NCCALCSIZE (wParam 1)、続けて WM_WINDOWPOSCHANGED を送り、その既定の処理が WM_MOVE と WM_SIZE を送る。最後のエラーは変えない。"
 unsupported = [
     "User32Case::MissingWindow",
     "User32Case::OtherThreadsWindow",
@@ -28261,6 +28287,7 @@ unsupported = [
     "User32Case::WindowPosRewritten",
 ]
 verified = [
+    "childmove.golden: move, move.same, move.quiet",
     "movewin.golden: move, move.again, move.other, rects",
     "fullwin.golden: widen, again, wide",
     "movequiet.golden: hidden.quiet result, hidden.quiet.same result, hidden.same result, hidden.quiet.moved result, hidden.moved result, hidden.over result, hidden.under result, hidden.negative result, limits.over result, limits.flat result, limits.tiny result, limits.low result, nested.changed result, visible.quiet.same result, visible.same result",
@@ -28895,7 +28922,7 @@ verified = ["showcursor.golden: hide, hide.again, show, show.again, show.more, h
 [[api]]
 module = "user32"
 name = "ShowWindow"
-contract = "メニューの行の無い、WM_SIZE と WM_MOVE をまだ送っていない枠つきの隠れたウィンドウへの SW_SHOWDEFAULT は、メニューの行のあるウィンドウの列から WM_UAHINITMENU を除いた列を送って 0。隠れたウィンドウへの SW_HIDE は何も送らず 0。隠れたポップアップへの SW_SHOW・SW_SHOWNORMAL は、WM_SHOWWINDOW、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW|SWP_NOSIZE|SWP_NOMOVE)、Z 順の WM_WINDOWPOSCHANGING、活性化 (WM_ACTIVATEAPP (前に活性だったスレッド)・WM_NCACTIVATE・WM_ACTIVATE・フォーカス)、WM_NCPAINT (1)、WM_ERASEBKGND (送る間だけの DC)、WM_WINDOWPOSCHANGED (0x10001843) の順に送り、0 を返す。別のスレッドのウィンドウが活性なら、そのスレッドへ非活性化を積む。大きさのある枠つきの隠れたポップアップと、WM_SIZE と WM_MOVE をまだ送っていないメニューの行の無い枠つきの隠れたウィンドウ (隠れている間に MoveWindow で動かしていても同じ) への SW_SHOW (後のウィンドウへの SW_SHOWNORMAL も同じ) は、同じ列を前面の活性化で送り、後のウィンドウには WM_SIZE と WM_MOVE も続けて送る。見えるウィンドウへの SW_SHOW と、WM_SIZE と WM_MOVE を送ったメニューの行の無い見えるウィンドウへの SW_SHOWNORMAL は何も送らず 0x18。メニューの行を持ち WM_SIZE と WM_MOVE を送っていない隠れた枠つきのウィンドウへの SW_SHOWDEFAULT (他のアプリが前面のとき) は、WM_DWMNCRENDERINGCHANGED (1) を積み、WM_SHOWWINDOW の後で最後のエラーを 0 にして、WM_WINDOWPOSCHANGING (0x43)・Z 順の WM_WINDOWPOSCHANGING・前面の後ろの活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0 で、メニューの行を活性でない色で描く)・WM_ACTIVATE・フォーカス)・WM_NCPAINT (1、メニューの行を描く)・WM_ERASEBKGND (クラスのブラシで消す)・WM_WINDOWPOSCHANGED (0x10001843)・WM_UAHINITMENU・WM_SIZE・WM_MOVE の順に送って 0。メニューの行の無い大きさ 0 の枠つきのポップアップ (WM_SIZE と WM_MOVE は作ったときに送ってある) への SW_SHOWDEFAULT は、WM_SHOWWINDOW、(最後のエラーを 0 に)、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW)、Z 順の WM_WINDOWPOSCHANGING、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE・フォーカス)、WM_WINDOWPOSCHANGED を送り (WM_NCPAINT・WM_ERASEBKGND は送らない)、WM_DWMNCRENDERINGCHANGED を投函して 0。見えない親の中のコントロールは WM_SHOWWINDOW だけを送って見えるかの印を替え、前の印 (0x18 か 0) を返す。子のある重なるウィンドウへの SW_SHOW は、他のアプリが前面なら前面にせず、WM_SHOWWINDOW、(最後のエラーを 0 に) WM_WINDOWPOSCHANGING (0x43)、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x10001847)、WM_SIZE、WM_MOVE の順に送って 0 を返し、子は一緒に見える。見えない親の中のゲストのクラスの子への SW_SHOW は WM_SHOWWINDOW (1) だけを送って 0、もう WS_VISIBLE なら何も送らず 0x18。見える親の中のゲストのクラスの子への SW_SHOW は、WM_SHOWWINDOW (1)・WM_WINDOWPOSCHANGING (0x57)、親へ WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x1857) を送って 0、見える子への SW_HIDE は WM_SHOWWINDOW (0)・WM_WINDOWPOSCHANGING (0x97)、親へ WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x1897) を送って 0x18。隠れた持ち主の題名の欄のあるウィンドウへの SW_SHOWNORMAL は、活性にして前面で見せる。メニューの行の無い大きさ 0 の枠つきのポップアップへの SW_SHOW も SW_SHOWDEFAULT と同じ列で 0 (guest/createvis.golden の shown)。最小化していない見えるそのポップアップへの SW_RESTORE と SW_SHOW は何も送らず最後のエラーを変えず 0x18 (guest/showrestore.golden、guest/showagain.golden)。見える子を隠せば親の下になっていた所が親の更新の領域になる。もう活性の、メニューの行のある隠れたポップアップへの SW_SHOW は、WM_SHOWWINDOW、(最後のエラーを 0 に)、WM_WINDOWPOSCHANGING (0x43)、WM_NCPAINT (1)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x10001847。前面なら 0x50001847)、WM_UAHINITMENU の順に送って 0。もう活性の、メニューの行の無い隠れたウィンドウへの SW_SHOW は、その列から Z 順の WM_WINDOWPOSCHANGING と活性化を除いた列を送って 0。活性の見える枠つきのウィンドウへの SW_SHOWNORMAL は、他のアプリが前面でも前面にせず、何も送らず 0x18 で、最後のエラーも変えない。 無いウィンドウ (NULL も) は、どの指定でも FALSE と ERROR_INVALID_WINDOW_HANDLE。様式から WS_VISIBLE を外して隠した活性のウィンドウへの SW_SHOWDEFAULT は、活性化も WM_SIZE と WM_MOVE も送らずに見せる。"
+contract = "メニューの行の無い、WM_SIZE と WM_MOVE をまだ送っていない枠つきの隠れたウィンドウへの SW_SHOWDEFAULT は、メニューの行のあるウィンドウの列から WM_UAHINITMENU を除いた列を送って 0。隠れたウィンドウへの SW_HIDE は何も送らず 0。隠れたポップアップへの SW_SHOW・SW_SHOWNORMAL は、WM_SHOWWINDOW、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW|SWP_NOSIZE|SWP_NOMOVE)、Z 順の WM_WINDOWPOSCHANGING、活性化 (WM_ACTIVATEAPP (前に活性だったスレッド)・WM_NCACTIVATE・WM_ACTIVATE・フォーカス)、WM_NCPAINT (1)、WM_ERASEBKGND (送る間だけの DC)、WM_WINDOWPOSCHANGED (0x10001843) の順に送り、0 を返す。別のスレッドのウィンドウが活性なら、そのスレッドへ非活性化を積む。大きさのある枠つきの隠れたポップアップと、WM_SIZE と WM_MOVE をまだ送っていないメニューの行の無い枠つきの隠れたウィンドウ (隠れている間に MoveWindow で動かしていても同じ) への SW_SHOW (後のウィンドウへの SW_SHOWNORMAL も同じ) は、同じ列を前面の活性化で送り、後のウィンドウには WM_SIZE と WM_MOVE も続けて送る。見えるウィンドウへの SW_SHOW と、WM_SIZE と WM_MOVE を送ったメニューの行の無い見えるウィンドウへの SW_SHOWNORMAL は何も送らず 0x18。メニューの行を持ち WM_SIZE と WM_MOVE を送っていない隠れた枠つきのウィンドウへの SW_SHOWDEFAULT (他のアプリが前面のとき) は、WM_DWMNCRENDERINGCHANGED (1) を積み、WM_SHOWWINDOW の後で最後のエラーを 0 にして、WM_WINDOWPOSCHANGING (0x43)・Z 順の WM_WINDOWPOSCHANGING・前面の後ろの活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0 で、メニューの行を活性でない色で描く)・WM_ACTIVATE・フォーカス)・WM_NCPAINT (1、メニューの行を描く)・WM_ERASEBKGND (クラスのブラシで消す)・WM_WINDOWPOSCHANGED (0x10001843)・WM_UAHINITMENU・WM_SIZE・WM_MOVE の順に送って 0。メニューの行の無い大きさ 0 の枠つきのポップアップ (WM_SIZE と WM_MOVE は作ったときに送ってある) への SW_SHOWDEFAULT は、WM_SHOWWINDOW、(最後のエラーを 0 に)、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW)、Z 順の WM_WINDOWPOSCHANGING、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE・フォーカス)、WM_WINDOWPOSCHANGED を送り (WM_NCPAINT・WM_ERASEBKGND は送らない)、WM_DWMNCRENDERINGCHANGED を投函して 0。見えない親の中のコントロールは WM_SHOWWINDOW だけを送って見えるかの印を替え、前の印 (0x18 か 0) を返す。子のある重なるウィンドウへの SW_SHOW は、他のアプリが前面なら前面にせず、WM_SHOWWINDOW、(最後のエラーを 0 に) WM_WINDOWPOSCHANGING (0x43)、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x10001847)、WM_SIZE、WM_MOVE の順に送って 0 を返し、子は一緒に見える。見えない親の中のゲストのクラスの子への SW_SHOW は WM_SHOWWINDOW (1) だけを送って 0、もう WS_VISIBLE なら何も送らず 0x18。見える親の中のゲストのクラスの子への SW_SHOW は、WM_SHOWWINDOW (1)・WM_WINDOWPOSCHANGING (0x57)、親へ WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x1857) を送って 0、見える子への SW_HIDE は WM_SHOWWINDOW (0)・WM_WINDOWPOSCHANGING (0x97)、親へ WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x1897) を送って 0x18。隠れた持ち主の題名の欄のあるウィンドウへの SW_SHOWNORMAL は、活性にして前面で見せる。メニューの行の無い大きさ 0 の枠つきのポップアップへの SW_SHOW も SW_SHOWDEFAULT と同じ列で 0 (guest/createvis.golden の shown)。最小化していない見えるそのポップアップへの SW_RESTORE と SW_SHOW は何も送らず最後のエラーを変えず 0x18 (guest/showrestore.golden、guest/showagain.golden)。見える子を隠せば親の下になっていた所が親の更新の領域になる。もう活性の、メニューの行のある隠れたポップアップへの SW_SHOW は、WM_SHOWWINDOW、(最後のエラーを 0 に)、WM_WINDOWPOSCHANGING (0x43)、WM_NCPAINT (1)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x10001847。前面なら 0x50001847)、WM_UAHINITMENU の順に送って 0。もう活性の、メニューの行の無い隠れたウィンドウへの SW_SHOW は、その列から Z 順の WM_WINDOWPOSCHANGING と活性化を除いた列を送って 0。活性の見える枠つきのウィンドウへの SW_SHOWNORMAL は、他のアプリが前面でも前面にせず、何も送らず 0x18 で、最後のエラーも変えない。 無いウィンドウ (NULL も) は、どの指定でも FALSE と ERROR_INVALID_WINDOW_HANDLE。様式から WS_VISIBLE を外して隠した活性のウィンドウへの SW_SHOWDEFAULT は、活性化も WM_SIZE と WM_MOVE も送らずに見せる。ゲストのクラスの子への SW_SHOWNORMAL・SW_SHOWNOACTIVATE・SW_SHOWNA・SW_RESTORE・SW_SHOWDEFAULT は SW_SHOW と同じ。WS_CLIPCHILDREN の見える親の中では、親への WM_ERASEBKGND の後に、子へ WM_NCPAINT と WM_ERASEBKGND も送る。"
 unsupported = [
     "User32Case::ClippedChildren",
     "User32Case::OtherThreadsWindow",
@@ -28922,6 +28949,7 @@ unsupported = [
     "User32Case::ShowOwnedOtherStyle",
 ]
 verified = [
+    "childmove.golden: (全ての行)",
     "input.golden: show, show.again",
     "sdlwindow.golden: hide",
     "showframed.golden: show, update, peek, rects",
@@ -29093,13 +29121,13 @@ verified = ["gui.golden: update, update.again, apart.update", "bootdlg.golden: u
 [[api]]
 module = "user32"
 name = "ValidateRect"
-contract = "矩形 (NULL はクライアントの全体、逆さの辺は入れ替える) を更新の領域から減らして TRUE で、最後のエラーは変えない。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。"
+contract = "矩形 (NULL はクライアントの全体、逆さの辺は入れ替える) を更新の領域から減らして TRUE で、最後のエラーは変えない。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。見える子からも減らし、WS_CLIPCHILDREN のウィンドウは子を変えない。"
 unsupported = [
     "User32Case::OtherThreadsWindow",
     "User32Case::ValidateEveryWindow",
-    "User32Case::InvalidateParentOfChildren",
 ]
 verified = [
+    "clipchild.golden: cut.all, cut.part, cut.inside, cut.aside",
     "validate.golden: hidden.validate, empty.validate, middle, outside, upside, edge, all, gone.rect",
     "validatemore.golden: flat, bad.add, empty.add, child.parent_cut, child.cut",
     "rawinput.golden: validate.hidden, validate.clean, validate.part, validate.all, validate.bad",
@@ -29109,7 +29137,7 @@ verified = [
 module = "user32"
 name = "ValidateRgn"
 contract = "領域 (NULL はクライアントの全体) を更新の領域から減らして TRUE。領域でなければ何も減らさず ERROR_INVALID_HANDLE で TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。"
-unsupported = ["User32Case::OtherThreadsWindow", "User32Case::InvalidateParentOfChildren"]
+unsupported = ["User32Case::OtherThreadsWindow"]
 verified = ["validate.golden: region.cut, region.null_cut, region.bad_cut, gone.region, null.region", "validatemore.golden: tree.cut, child.region_cut"]
 
 [[api]]

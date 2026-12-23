@@ -623,6 +623,13 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - ウィンドウで最初の枠の変化が SetWindowPos なら、その最後に WM_GETICON (ICON_SMALL2・ICON_SMALL・ICON_BIG) を送る (DrawMenuBar・SetMenu と同じ)。プロセスで最初の枠の変化だけが最後のエラーを 0 にする (2 つめのウィンドウでは 1234 のまま)。
 - ウィンドウを 1936x1119 で作ると、画面 (808 は 2560x1440、CI は 1024x768) によって WM_GETMINMAXINFO の追う大きさで縮むかが変わるので、golden は 640x480 のウィンドウで取る。
 
+## 子のあるウィンドウの更新の領域 (guest/clipchild.golden、CI の windows-2025、2026-12-23、16 ビットの SkiFree)
+
+- WS_CLIPCHILDREN の無いウィンドウへ InvalidateRect で足すと、重なる見える子の更新の領域にも、重なった所だけを足す。bErase が 0 でも、子の WM_PAINT の処理の中で WM_NCPAINT と WM_ERASEBKGND が子へ届く。子の子へも同じように届く。
+- WS_CLIPCHILDREN のウィンドウへ足しても、減らしても、子の更新の領域は変わらない。子が WS_CLIPCHILDREN なら、子の子で止まる。
+- 更新の領域を ValidateRect で空にすると、子の WM_ERASEBKGND は求めなくなるが、次の WM_PAINT の処理の WM_NCPAINT は残る。
+- WS_CLIPCHILDREN のウィンドウの更新の領域が子の下に全て隠れていると、消去を求めてあっても BeginPaint は WM_ERASEBKGND を送らず、rcPaint は 0,0,0,0、fErase は 0 で、求めは消える。
+
 ## 子のウィンドウへの SetMenu (guest/childmenu.golden、CI の Windows、2026-12-20)
 
 - ダイアログの中の見える子と隠れた子 (Edit) への SetMenu は、何も送らずに FALSE。メニューでない値 (0x1234) なら ERROR_INVALID_MENU_HANDLE (0x579)、NULL と正しいメニューなら ERROR_CHILD_WINDOW_MENU (0x59c)。メニューの確かめが子の確かめより先。
@@ -934,6 +941,12 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - DefWindowProcA の WM_SETFONT と WM_GETFONT は 0 (書体を覚えない)。
 - 隠れたウィンドウの SetWindowPos (NOZORDER | NOACTIVATE = 0x14) は WM_WINDOWPOSCHANGING (0x14。太い枠なら既定の処理が WM_GETMINMAXINFO) の後、今の長方形と同じなら終わる。位置だけ変われば WM_NCCALCSIZE は無く WM_WINDOWPOSCHANGED (0x81D) と WM_MOVE、大きさだけなら WM_NCCALCSIZE (0x181E)・WM_WINDOWPOSCHANGED (0x101E)・WM_SIZE、両方なら WM_NCCALCSIZE (0x181C)・WM_WINDOWPOSCHANGED (0x1C)・WM_MOVE・WM_SIZE。どれも TRUE で最後のエラーは変えない。
 - GetScrollInfo は、スクロールバーの情報の無いウィンドウでは FALSE と ERROR_NO_SCROLLBARS (0x5A7)、受け手には何も書かない。平らなスクロールバーとの関わりは [comctl32.md](comctl32.md)。
+
+## 隠れた子の MoveWindow と、子を見せる ShowWindow の指定 (guest/childmove.golden、CI の windows-2025、2026-12-22、16 ビットの SkiFree)
+
+- 見える親の隠れた子の MoveWindow: WM_WINDOWPOSCHANGING (旗 0x14、描き直しを求めなければ 0x1C。負の大きさは 0)。同じ長方形ならそれで終わり。大きさが変われば WM_NCCALCSIZE (1)。WM_WINDOWPOSCHANGED の旗は、位置と大きさなら 0x1C、位置だけなら 0x81D、大きさだけなら 0x101E。
+- SW_SHOWNORMAL・SW_SHOWNOACTIVATE・SW_SHOWNA・SW_RESTORE・SW_SHOWDEFAULT は、子では SW_SHOW と同じ列で 0。見えていれば何も送らず 0x18。
+- 親が WS_CLIPCHILDREN なら、子の WM_NCPAINT と WM_ERASEBKGND は ShowWindow の中で届く。無ければ (guest/childshow.golden) 子の最初の WM_PAINT の処理まで待つ。
 
 ## 隠れた枠つきのウィンドウの枠を変える SetWindowPos (guest/swpnoz.golden、808、2026-12-21、体験版 e155)
 

@@ -67,6 +67,29 @@ pub(in crate::win::user32) fn set_pos(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, p
     seq::run(ctx, thread, steps, Done::Value(TRUE))
 }
 
+/// MoveWindow で、親 `parent` の隠れた子 `hwnd` を `given` (親のクライアントの左上からの左、上と、負でない幅、高さ) へ旗 `flags` で動かす。
+///
+/// # 契約
+/// - 拒む: コントロールか、位置が CW_USEDEFAULT なら `End`。親が無ければ内部の不変条件の違反
+/// - 後: 動かす列を始めて TRUE。最後のエラーは変えない @test(sake::guests childmove::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 移す先を覚えた後で列を始める途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Hwnd, [i32; 4], u32) -> Result<Reply, End>)]
+pub(in crate::win::user32) fn move_hidden(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, given: [i32; 4], flags: u32) -> Result<Reply, End> {
+    const API: &str = "MoveWindow";
+    let user = ctx.dll();
+    if user.window(hwnd.0).ok_or(state("動かす子が無い"))?.role != Role::Guest {
+        return Err(unsupported(API, User32Case::ChildWindowPos));
+    }
+    let above = user.window(parent.0).ok_or(state("子の親が無い"))?.client;
+    let target = placed((above.left, above.top), given.map(i32::cast_unsigned)).map_err(|case| unsupported(API, case))?;
+    let steps = moving(ctx, hwnd, given, flags, target);
+    let thread = ctx.thread();
+    seq::run(ctx, thread, steps, Done::Value(TRUE))
+}
+
 /// 見えない親の子を [`SHOW_QUIET`] で見せた WM_WINDOWPOSCHANGED の旗 (SWP_NOREDRAW・SWP_NOCLIENTSIZE・SWP_NOCLIENTMOVE を足す。guest/formmenu.golden)。
 const SHOWN_HIDDEN: u32 = SHOW_QUIET | SWP_NOREDRAW | super::PLACED_FLAGS;
 
