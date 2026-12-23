@@ -103,7 +103,7 @@ pub fn silent_fallbacks(repo: &Repo, report: &mut Report) {
 
 /// 自己試験: 新しい読み替えを書く。
 fn new_fallback(repo: &mut Repo) {
-    repo.append("crates/sake/src/guest.rs", &["fn broken(value: u64) -> u32 {\n    u32::try_", "from(value).unwrap_or(0)\n}\n"].concat());
+    repo.append("crates/sake-mem/src/guest.rs", &["fn broken(value: u64) -> u32 {\n    u32::try_", "from(value).unwrap_or(0)\n}\n"].concat());
 }
 
 /// 自己試験: 台帳の最初の行の数を一つ多くしたまま (直した後に台帳を減らさない)。

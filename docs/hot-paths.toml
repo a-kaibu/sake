@@ -53,7 +53,7 @@ functions = ["run", "begin", "resume", "answer", "writing", "suspend", "copy_tab
 why = "wasmi の実行器の土台: ブロックの呼び出しと、メモリの import の呼び出しごとに走る"
 
 [[path]]
-file = "crates/sake/src/mem/table.rs"
+file = "crates/sake-mem/src/mem/table.rs"
 why = "速い経路の表: ブロックの呼び出しと外れたアクセスごとに引き、写す"
 
 [[path]]

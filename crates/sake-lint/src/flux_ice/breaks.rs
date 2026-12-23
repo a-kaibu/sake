@@ -360,7 +360,7 @@ fn filter_then_all_tuple(repo: &mut Repo) {
 
 /// 自己試験: 互換層のメモリアクセスの断片を、組の形の filter と組の参照の形の all で確かめる。
 fn filter_then_all(repo: &mut Repo) {
-    repo.edit("crates/sake/src/mem/through.rs", |text| {
+    repo.edit("crates/sake-mem/src/mem/through.rs", |text| {
         format!("{text}\nfn broken(pieces: &[(u64, usize, usize)]) -> bool {{ pieces.iter(){}_, _, bytes)| *bytes != 0){}position, _, _)| position != 0) }}\n", ".filter(|(", ".all(|&(")
     });
 }

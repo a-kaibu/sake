@@ -459,6 +459,7 @@ dependencies = [
  "sake-image",
  "sake-isa",
  "sake-jit",
+ "sake-mem",
  "sake-meter",
  "sake-mpeg1",
  "sake-runner",
@@ -718,6 +719,18 @@ dependencies = [
  "proptest",
  "sake-guestmem",
  "sake-testkit",
+]
+
+[[package]]
+name = "sake-mem"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake-cpu",
+ "sake-guestmem",
+ "sake-isa",
+ "sake-x64",
 ]
 
 [[package]]

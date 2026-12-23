@@ -37,6 +37,8 @@ mod quartz {
         let outcome = host.run(sake_testkit::GRAPHMIDI, Options::default());
         assert_eq!(outcome.end, End::Exited { code: sake_testkit::GRAPHMIDI_EXIT, exception: None });
         let expected = [
+            // 測る前の、音源を読み込ませる再生。
+            "0 31",
             // [playing]: 終わりまで。後の二度の再生は終わりから。
             "0 31",
             // [middle]: 止めて初めから、一時停止して続きから、鳴らしたままの解放。

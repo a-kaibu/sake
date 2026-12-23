@@ -27,12 +27,9 @@ extern crate flux_core;
 extern crate sake_unit_macros;
 
 pub mod compat;
-pub mod copies;
 pub mod end;
-pub mod guest;
 pub mod host;
 pub mod load;
-pub mod mem;
 pub mod pe;
 pub mod run;
 pub mod session;
@@ -42,3 +39,5 @@ pub mod trace;
 #[cfg(feature = "unit")]
 pub mod unit;
 pub mod win;
+
+pub use sake_mem::{copies, guest, mem};
