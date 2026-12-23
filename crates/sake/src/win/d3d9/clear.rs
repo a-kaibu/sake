@@ -58,17 +58,23 @@ pub(super) fn clear(ctx: &mut Ctx<'_, '_, D3d9>, (this, count, rects, flags, col
     const API: &str = "IDirect3DDevice9::Clear";
     let device = ctx.dll().device(API, this)?;
     let (target, viewport, depth) = (device.target, Viewport::of(&device.state)?, device.depth);
-    let depth = match depth {
-        Some(depth) => Some(DepthFormat::from_word(ctx.dll().image(API, depth)?.shape.format).ok_or(state("自動の深度の面の形式でない深度の面"))?),
-        None => None,
+    let shape = ctx.dll().image(API, target)?.shape;
+    let (format, covered) = match depth {
+        Some(depth) => {
+            let image = ctx.dll().image(API, depth)?;
+            (Some(DepthFormat::from_word(image.shape.format).ok_or(state("深度の形式でない深度の面"))?), image.covers(shape))
+        }
+        None => (None, true),
     };
-    let Some(read) = clear_flags(flags, depth) else {
+    let Some(read) = clear_flags(flags, format) else {
         return Ok(Reply::Return(INVALIDCALL));
     };
     if !read.target {
         return Ok(Reply::Return(D3D_OK));
     }
-    let shape = ctx.dll().image(API, target)?.shape;
+    if !covered {
+        return Err(unsupported(API, D3d9Case::DepthFit));
+    }
     let all = viewport.area(shape);
     if rects == 0 {
         fill(ctx.dll_mut(), API, target, all, color)?;

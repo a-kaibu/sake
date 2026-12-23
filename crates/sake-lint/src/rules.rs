@@ -254,6 +254,7 @@ pub const RULES: &[Rule] = &[
     crate::proof_vtables::RULE,
     crate::flux_arms::RULE,
     crate::flux_views::RULE,
+    crate::flux_borrows::RULE,
     crate::unsettled_drawn::RULE,
     crate::flux_ice::RULE,
     crate::flux_sigs::RULE,
