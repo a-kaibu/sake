@@ -133,7 +133,7 @@ impl<M: Machine> Process<M> {
     /// # 契約
     /// - 拒む: 扱わないもの、ホストか kome の失敗なら `End`
     /// - 後: プロセスが終わっていればその終わり方、続くなら `None`
-    /// - 変える: host, self
+    /// - 変える: host, input, self
     /// - 失敗: 変えうる host, self — 進める途中で止まる
     fn advance<H: Clock + Console + Control, I: Input, S: Store>(&mut self, host: &mut H, input: &mut I, disk: &mut Disk<S>, options: Options) -> Result<Option<End>, End> {
         let left = remaining(host, self.steps, options.step_limit)?;

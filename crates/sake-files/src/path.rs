@@ -300,7 +300,7 @@ impl<S: Store> Files<S> {
         }
         match &self.tree.node(id)?.body {
             Body::Link(to) => Ok(Cow::Borrowed(to)),
-            Body::Program => self.tree.program_path().map(Cow::Owned),
+            Body::Program => Ok(Cow::Owned(self.tree.program_path()?)),
             Body::File | Body::Directory(_) => Err(Refusal::Invalid.into()),
         }
     }

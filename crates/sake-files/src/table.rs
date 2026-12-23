@@ -608,7 +608,13 @@ impl Table {
     /// 篩型で絞らない: 数を受け取らない
     #[flux_rs::spec(fn(&Self) -> Vec<i32>)]
     pub(crate) fn closing(&self) -> Vec<i32> {
-        self.descriptors.iter().filter(|(_, descriptor)| descriptor.close_on_exec).map(|(fd, _)| *fd).collect()
+        let mut closing = Vec::new();
+        for (fd, descriptor) in &self.descriptors {
+            if descriptor.close_on_exec {
+                closing.push(*fd);
+            }
+        }
+        closing
     }
 
     /// 表が互いに合っているかを確かめ、木の中の使っているものを返す。

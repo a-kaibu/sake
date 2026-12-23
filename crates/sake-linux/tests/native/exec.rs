@@ -3,7 +3,7 @@
 use proptest::prelude::*;
 
 use crate::files::{Bench, scenes_agree};
-use crate::scenes::operation;
+use crate::scenes::{operation, words};
 
 /// 始めのディレクトリに、まだ無ければ、動いているプログラムの写しを `p` に置く行。
 const FIRST: &str = "@\n5 '/proc/self/exe 32768 0\n5 '../p 193 493\n187 4 3 0 1000000\n";
@@ -18,9 +18,9 @@ fn agree(lines: &[String]) {
 /// 実行ファイルの内容を変えない操作か (内容の切れた実行ファイルは、動いてからページを読むところで終わる)。
 fn keeps_contents(line: &str) -> bool {
     const TRUNCATE: u32 = 0o1000;
-    let words: Vec<&str> = line.split(' ').collect();
-    let flags = |at: usize| words.get(at).is_some_and(|flags| flags.parse::<u32>().unwrap() & TRUNCATE == 0);
-    match words[0] {
+    let parts: Vec<&str> = line.split(' ').collect();
+    let flags = |at: usize| parts.get(at).is_some_and(|flags| flags.parse::<u32>().unwrap() & TRUNCATE == 0);
+    match parts[0] {
         "4" | "8" | "181" | "187" | "193" | "194" | "239" => false,
         "5" => flags(2),
         "295" => flags(3),
@@ -30,14 +30,14 @@ fn keeps_contents(line: &str) -> bool {
 
 /// 内容 `text` のファイルを、名前 `name` に置く行。
 fn written(name: &str, text: &str) -> String {
-    let hex: String = text.bytes().map(|byte| format!("{byte:02x}")).collect();
+    let hex = text.bytes().fold(String::new(), |hex, byte| hex + &words(u32::from(byte))[..2]);
     format!("5 '{name} 577 493\n4 3 <{hex} {}\n6 3", text.len())
 }
 
 /// 引数・環境・記述子・シグナル・別のスタック・止めるシグナル・スレッドの領域・動いているプログラムの名前と、断る理由が Linux の通り。
 #[test]
 fn running_programs_match_linux() {
-    let act = |signal: u32, handler: u32| format!("174 {signal} <{} 0 8", [handler, 0x0800_0004, 0, 0x202, 0].map(|word: u32| word.to_le_bytes().map(|byte| format!("{byte:02x}")).concat()).concat());
+    let act = |signal: u32, handler: u32| format!("174 {signal} <{} 0 8", [handler, 0x0800_0004, 0, 0x202, 0].map(words).concat());
     let scenes: Vec<String> = [
         // 引数と環境。無い並び、空の並び、空の文字列、長い文字列。
         "11 'a {x,y,,z {A=b,C 0", "11 'a 0 0 0", "11 'a {,x {,", "11 './a {#5000,= {#131071", "11 '/proc/self/exe {cat {B=c",

@@ -52,21 +52,21 @@ fn reader(code: &[u8]) -> Option<Reader> {
     let mut head = code.get(..HEAD).unwrap_or(code).to_vec();
     head.resize(HEAD, 0);
     let from = head.strip_prefix(b"#!").map(|_| 2_usize)?;
-    let blank = |byte: u8| matches!(byte, b' ' | b'\t');
-    // `at` から `last` までの、`wanted` に合う初めの所。
-    let next = |at: usize, last: usize, wanted: &dyn Fn(u8) -> bool| head.iter().take(last.saturating_add(1)).skip(at).position(|byte| wanted(*byte)).map(|found| found.saturating_add(at));
-    let stops = |byte: u8| blank(byte) || byte == 0;
+    let blank = |at: usize| matches!(head.get(at), Some(b' ' | b'\t'));
+    // `at` から `last` までの、初めの空白でない所と、初めの空白か 0。
+    let text = |at: usize, last: usize| (at..=last).find(|at| !blank(*at));
+    let stop = |at: usize, last: usize| (at..=last).find(|at| blank(*at) || head.get(*at) == Some(&0));
     let mut end = match head.iter().position(|byte| matches!(byte, b'\n' | 0)).filter(|at| head.get(*at) == Some(&b'\n')) {
         Some(end) => end,
         // (行の終わりが無ければ、名前の終わりが見えるときだけ読む)
-        None => next(next(from, HEAD - 1, &|byte| !blank(byte))?, HEAD - 1, &stops).map(|_| HEAD - 1)?,
+        None => stop(text(from, HEAD - 1)?, HEAD - 1).map(|_| HEAD - 1)?,
     };
-    while end > from && head.get(end.saturating_sub(1)).is_some_and(|byte| blank(*byte)) {
+    while end > from && blank(end.saturating_sub(1)) {
         end = end.saturating_sub(1);
     }
-    let name = next(from, end, &|byte| !blank(byte)).filter(|at| *at != end)?;
-    let stop = next(name, end, &stops);
-    let argument = stop.filter(|at| head.get(*at).is_some_and(|byte| blank(*byte))).and_then(|at| next(at, end, &|byte| !blank(byte)));
+    let name = text(from, end).filter(|at| *at != end)?;
+    let stop = stop(name, end);
+    let argument = stop.filter(|at| blank(*at)).and_then(|at| text(at, end));
     let argument = argument.and_then(|at| head.get(at..end)?.split(|byte| *byte == 0).next());
     Some((head.get(name..stop.unwrap_or(end))?.to_vec(), argument.map(<[u8]>::to_vec)))
 }
@@ -77,6 +77,9 @@ fn reader(code: &[u8]) -> Option<Reader> {
 /// - 前: 途中に 0 は無い @caller
 /// - 拒む: 途中に 0 があれば内部の状態の誤り
 /// - 後: 同じ文字列
+///
+/// 篩型で絞らない: どの文字列でも
+#[flux_rs::spec(fn(Vec<u8>) -> Result<CString, Failure>)]
 fn owned(text: Vec<u8>) -> Result<CString, Failure> {
     CString::new(text).map_err(|_| state("0 までを読んだ文字列の途中に 0 がある").into())
 }
@@ -100,13 +103,14 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if at == 0 {
             return Ok(found);
         }
+        let abi = self.abi;
         let mut from = at;
         loop {
-            let mut word = vec![0; self.abi.word()];
+            let mut word = vec![0; abi.word()];
             if self.memory.copy_in(from, &mut word)? < word.len() {
                 return Err(Errno::BadAddress.into());
             }
-            match self.abi.decode(&word).first() {
+            match abi.decode(&word).first() {
                 Some(0) | None => return Ok(found),
                 Some(address) => found.push(*address),
             }
@@ -176,7 +180,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
 
         let mut called = path.clone();
-        let mut readers = 0;
+        let mut readers = 0_u32;
         let code = loop {
             let code = self.disk.files.code(&program).map_err(failure)?;
             let Some((name, argument)) = reader(&code) else { break code };
@@ -193,13 +197,15 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             added.push(called);
             // (先頭の引数を、読み手の名前と引数と、読ませるファイルの名前に替える)
             let first = arguments.splice(..1, added.iter().cloned()).next();
-            first.iter().for_each(|text| room.give_back(text));
+            if let Some(first) = first {
+                room.give_back(&first);
+            }
             for text in added.iter().rev() {
                 room.take(text).ok_or(TOO_LONG)?;
             }
             program = self.disk.files.executable(Path::here(name.as_bytes()), LastLink::Follow).map_err(failure)?;
             called = name;
-            readers += 1;
+            readers = readers.saturating_add(1);
             if readers > READERS {
                 return Err(Errno::TooManyLinks.into());
             }

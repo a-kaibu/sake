@@ -34,6 +34,9 @@ impl Program {
     ///
     /// # 契約
     /// - 後: ファイルと、名前のあるディレクトリ
+    ///
+    /// 篩型で絞らない: 数を受け取らない
+    #[flux_rs::spec(fn(&Self) -> [NodeId; 2])]
     pub(crate) const fn uses(&self) -> [NodeId; 2] {
         [self.node, self.parent]
     }
@@ -46,7 +49,7 @@ impl<S: Store> Files<S> {
     /// - 拒む: 途中がディレクトリでないか、もう在れば `Refusal`
     /// - 後: 今のディレクトリは、新しい空のディレクトリ @test(sake-linux disk::tests::a_program_starts_in_an_empty_directory)
     /// - 変える: self
-    /// - 失敗: 変えうる self — 途中のディレクトリを作った後で断る
+    /// - 失敗: 変えうる self — 途中のディレクトリを作った後で断る @test(a_failed_program_leaves_the_tables_whole)
     ///
     /// 篩型で絞らない: 権限はどの値でも
     #[flux_rs::spec(fn(&mut Self, &[u8], Identity, Identity, u16) -> Result<(), Failure>)]
@@ -64,7 +67,7 @@ impl<S: Store> Files<S> {
     /// - 拒む: 途中がディレクトリでないか、もう在るか、置き場所が足りなければ `Refusal`
     /// - 後: 動いているプログラムは `path` のファイル @test(running_programs_match_linux)
     /// - 変える: self
-    /// - 失敗: 変えうる self — 名前を作った後で断る
+    /// - 失敗: 変えうる self — 名前を作った後で断る @test(a_failed_program_leaves_the_tables_whole)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
     #[flux_rs::spec(fn(&mut Self, &[u8], Identity, &[u8]) -> Result<(), Failure>)]
@@ -82,7 +85,7 @@ impl<S: Store> Files<S> {
     /// - 拒む: もう在れば `Refusal`
     /// - 後: `/proc/self` は `/proc/<番号>` を、`/proc/<番号>/exe` は動いているプログラムを指す @test(running_programs_match_linux)
     /// - 変える: self.tree
-    /// - 失敗: 変えうる self.tree — 前の名前を置いた後で断る
+    /// - 失敗: 変えうる self.tree — 前の名前を置いた後で断る @test(a_failed_program_leaves_the_tables_whole)
     ///
     /// 篩型で絞らない: 番号はどの値でも
     #[flux_rs::spec(fn(&mut Self, u32, Identity) -> Result<(), Failure>)]
@@ -109,7 +112,7 @@ impl<S: Store> Files<S> {
     /// - 拒む: 無いか、たどれなければその理由、普通のファイルでないか実行する権限が無ければ `Refusal::Denied`、`link` が断るリンクなら `Refusal::TooManyLinks`、書けるように開いたものがあれば `Refusal::Running`
     /// - 後: ファイルと、それを引いた名前 @test(running_programs_match_linux)
     /// - 変える: self.tree
-    /// - 失敗: 変えうる self.tree — たどったリンクの読んだ時刻だけ
+    /// - 失敗: 変えうる self.tree — たどったリンクの読んだ時刻だけ @test(a_failed_program_leaves_the_tables_whole)
     pub fn executable(&mut self, path: Path<'_>, link: LastLink) -> Answer<Program> {
         let found = self.find(path, match link {
             LastLink::Follow => End::Follow,
@@ -136,7 +139,7 @@ impl<S: Store> Files<S> {
     ///
     /// # 契約
     /// - 拒む: まだ始めていなければ `None`
-    /// - 後: 最後に [`Files::run`] したもの
+    /// - 後: 最後に [`Files::run`] したもの @test(a_failed_program_leaves_the_tables_whole)
     #[must_use]
     pub fn program(&self) -> Option<Program> {
         self.tree.program().cloned()
@@ -148,7 +151,7 @@ impl<S: Store> Files<S> {
     /// - 拒む: 置き場所の失敗なら `Refusal`、大きすぎれば `Refusal::Overflow`
     /// - 後: 始めから終わりまでの内容。読んだ時刻を残す @test(running_programs_match_linux)
     /// - 変える: self.store, self.tree
-    /// - 失敗: 変えうる self.store — 読む途中で失敗する
+    /// - 失敗: 変えうる self.store — 読む途中で失敗する @test(a_failed_program_leaves_the_tables_whole)
     ///
     /// 篩型で絞らない: 数を受け取らない
     #[flux_rs::spec(fn(&mut Self, &Program) -> Result<Vec<u8>, Failure>)]
@@ -169,7 +172,7 @@ impl<S: Store> Files<S> {
     /// - 拒む: 前のプログラムか閉じたファイルの内容を捨てられなければ `Refusal::Io`
     /// - 後: 動いているプログラムは `program` で、印のある記述子は開いていない @test(running_programs_match_linux)
     /// - 変える: self
-    /// - 失敗: 変えうる self — 内容を捨てる前まで変えた後で断る
+    /// - 失敗: 変えうる self — 内容を捨てる前まで変えた後で断る @test(a_failed_program_leaves_the_tables_whole)
     pub fn run(&mut self, program: Program) -> Answer<()> {
         let freed = self.tree.run(program)?;
         self.discard(freed)?;

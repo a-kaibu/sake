@@ -573,6 +573,7 @@ sake-cpu::stack all_registers_push_and_pop_as_words
 sake-cpu::update an_update_keeps_its_bits_inside_the_mask
 sake-files times::tests::reading_leaves_the_time_as_mounted
 sake-files::macos macos::a_directory_is_entered_through_its_descriptor
+sake-files::macos macos::a_failed_program_leaves_the_tables_whole
 sake-files::macos macos::a_failed_store_leaves_the_tables_whole
 sake-files::macos macos::a_refused_call_changes_nothing
 sake-files::macos macos::contents_are_kept_as_written
@@ -675,6 +676,7 @@ sake-lint::weekly_report a_complete_clean_week_reports_nothing
 sake-lint::weekly_report missing_empty_or_failed_results_are_reported
 sake-linux abi::tests::ranges_past_the_end_are_out_of_reach
 sake-linux abi::tests::words_read_back
+sake-linux calls::execute::tests::the_first_line_names_its_reader
 sake-linux calls::sleep::tests::spans_are_checked_and_saturate
 sake-linux calls::tests::errors_come_back_as_negative_numbers
 sake-linux calls::tests::transfers_are_cut_at_the_limit
@@ -682,6 +684,7 @@ sake-linux calls::tests::wide_identities_overflow_in_the_old_calls
 sake-linux calls::time::tests::moments_split_at_the_second
 sake-linux calls::time::tests::pairs_are_read_at_the_width_of_the_process
 sake-linux calls::time::tests::the_wall_clock_counts_from_1970
+sake-linux disk::tests::a_program_is_at_the_name_it_was_called_by
 sake-linux disk::tests::a_program_starts_in_an_empty_directory
 sake-linux disk::tests::files_keep_the_time_of_the_last_tick
 sake-linux elf::tests::a_segment_shows_whole_file_pages
@@ -708,6 +711,11 @@ sake-linux::native an_unwritable_section_ends_like_an_older_linux
 sake-linux::native cat_copies_like_linux
 sake-linux::native echo_writes_like_linux
 sake-linux::native empty_selectors_are_cleared_like_an_intel_cpu
+sake-linux::native exec::broken_programs_match_linux
+sake-linux::native exec::random_runs_match_linux
+sake-linux::native exec::running_programs_match_linux
+sake-linux::native exec::scripts_run_as_on_linux
+sake-linux::native exec::the_longest_arguments_match_linux
 sake-linux::native faults_end_with_the_same_signal_as_linux
 sake-linux::native faults_of_unmarked_programs_end_with_the_same_signal_as_linux
 sake-linux::native files::files_match_linux
