@@ -263,7 +263,7 @@ pub fn module<M: Target>(head: &head::Head, block: &Block<M>) -> Option<Vec<u8>>
     let places = Places::new(block, &used, needs)?;
     let entries: Vec<M::Input> = M::Input::all().filter(|input| needs(*input)).collect();
     let counts = places.counts;
-    let mut writer = Writer { block, places, code: Body::with_capacity(block.nodes.len().saturating_mul(16)), done: alloc_flags(block.nodes.len()), order: order(&main, &times), next: 0, inline, loaded, kept, loops, closing };
+    let mut writer = Writer { block, places, code: Body::with_capacity(block.nodes.len().saturating_mul(16)), done: alloc_flags(block.nodes.len()), order: order(&main, &times), next: 0, need: Vec::new(), pending: Vec::new(), inline, loaded, kept, loops, closing };
     writer.begin(&entries, reads_flags);
     writer.op(Instruction::Block(BlockType::Empty));
     if loops {
