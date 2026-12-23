@@ -139,6 +139,19 @@ class Driver(Sources):
         self.assertEqual(calls, ["kani -p a build", "kani -p a"])
         self.assertIn("4 個の証明が成功した", done.stdout)
 
+    def test_the_shares_solve_every_proof_once(self):
+        solved = []
+        for share in ("0/2", "1/2"):
+            with mock.patch.dict(os.environ, KANI_SHARE=share):
+                done, calls = self.drive(self.LEDGER)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            solved += [word for call in calls if not call.endswith(" build") for word in call.split()[3:]]
+            solved += ["in_c"] * ("ok        in_c " in done.stdout)
+        self.assertEqual(sorted(solved), sorted([*NAMES, "in_c"]))
+        with mock.patch.dict(os.environ, KANI_SHARE="2/2"):
+            self.assertNotEqual(self.drive(self.LEDGER)[0].returncode, 0)
+        self.assertEqual([kani.shares(count) for count in (0, 600, 601)], [["0/1"], ["0/1"], ["0/2", "1/2"]])
+
     def test_the_build_compiles_one_proof_of_each_crate_and_solves_nothing(self):
         self.write("crates/b/src/proofs.rs", "#[kani::proof]\nfn fourth() {}\n")
         done, calls = self.drive(self.LEDGER, "build")

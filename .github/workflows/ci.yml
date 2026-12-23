@@ -60,6 +60,7 @@ jobs:
       oracle-types: ${{ steps.jobs.outputs.oracle-types }}
       bench: ${{ steps.jobs.outputs.bench }}
       kani: ${{ steps.jobs.outputs.kani }}
+      kani-shares: ${{ steps.jobs.outputs.kani-shares }}
       flux: ${{ steps.jobs.outputs.flux }}
       wasm: ${{ steps.jobs.outputs.wasm }}
       shipped: ${{ steps.jobs.outputs.shipped }}
@@ -582,11 +583,15 @@ jobs:
           key: target-kani-${{ github.run_id }}
 
   kani:
-    # 全ての証明 (docs/proofs.tsv) を crate ごとに一度のコンパイルで、並べて解く (scripts/ci/kani.py)。
-    name: kani
+    # 選んだ証明 (docs/proofs.tsv) を crate ごとに一度のコンパイルで、並べて解く (scripts/ci/kani.py)。毎朝の全ての証明は、いくつかの
+    # runner に分ける。組の付いた名前 (`kani (0/3)`) は GitHub が付ける。
     needs: scope
     if: github.event.action != 'closed' && needs.scope.outputs.ready == 'true' && needs.scope.outputs.kani == 'true'
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        share: ${{ fromJSON(needs.scope.outputs.kani-shares) }}
     timeout-minutes: 30
     permissions:
       contents: read
@@ -638,6 +643,8 @@ jobs:
           key: maps-${{ github.run_id }}
           restore-keys: maps-
       - name: kani
+        env:
+          KANI_SHARE: ${{ matrix.share }}
         run: python3 -B scripts/ci/kani.py "$CHECK_BASE"
 
   flux-main:
