@@ -109,6 +109,21 @@ static void surfaces(const char *name, void *texture, DWORD usage) {
     SLOT(COUNT, surface, RELEASE)(surface);
 }
 
+/* 標本の多い面と、区画の形の面。 */
+static void shapes(void) {
+    static const DWORD many[] = {6, 5, 1, 1, 28, 4, 0, USAGE_DEFAULT, BIND_RTV, 0, 0};
+    static const DWORD block[] = {8, 8, 1, 1, 71, 1, 0, USAGE_STAGING, 0, CPU_READ, 0};
+    void *made = NULL, *surface = NULL;
+    line("many", SLOT(MAKE_DATA, device, DEVICE3_CREATE_TEXTURE_2D)(device, many, NULL, &made));
+    line("many.query", SLOT(QUERY, made, QUERY_INTERFACE)(made, &IID_SURFACE, &surface));
+    described("many.desc", surface);
+    mapped("many.map", surface, 1, 0);
+    line("block", SLOT(MAKE_DATA, device, DEVICE3_CREATE_TEXTURE_2D)(device, block, NULL, &made));
+    line("block.query", SLOT(QUERY, made, QUERY_INTERFACE)(made, &IID_SURFACE, &surface));
+    described("block.desc", surface);
+    mapped("block.map", surface, 1, 2);
+}
+
 /* テクスチャでない資源と、シェーダの見え方の面。 */
 static void others(void) {
     static const DWORD buffer[] = {64, USAGE_DEFAULT, BIND_SRV, 0, 0, 0}, line1[] = {8, 1, 1, 28, USAGE_STAGING, 0, CPU_READ, 0};
@@ -141,6 +156,7 @@ void entry(void) {
     surfaces("dynamic", plane(4, 4, 1, 87, USAGE_DYNAMIC, BIND_SRV, CPU_WRITE), USAGE_DYNAMIC);
     surfaces("default", plane(5, 3, 1, 28, USAGE_DEFAULT, BIND_SRV, 0), USAGE_DEFAULT);
     surfaces("immutable", plane(4, 4, 1, 28, USAGE_IMMUTABLE, BIND_SRV, 0), USAGE_IMMUTABLE);
+    shapes();
     others();
     ExitProcess(42);
 }
