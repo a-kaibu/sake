@@ -13,6 +13,8 @@ repository = "https://github.com/a-kaibu/sake"
 # 超越関数 (exp・cos・powf・atan2 など) をホストの libm に任せず、どの目標 (native・wasm) でも同じビットを返す
 # ソフトウェアの実装で計算する (clippy.toml の disallowed-methods が標準の f32/f64 の超越関数を禁じる)。
 libm = "0.2.16"
+# 固定の配置の構造体とバイト列の読み書きを、型から作る (unsafe は zerocopy の中だけ)。
+zerocopy = { version = "0.8", features = ["derive"] }
 # kome は revision を固定して使う。更新するときは scripts/ci/test.sh (縦断シナリオを含む) を通す。
 # sake-lint の kome-pinned が、ここ以外で kome を指定していないことを確かめる。
 kome = { git = "https://github.com/komodaru/kome", rev = "0be5d06535e6d81711f72904e4c38da6f59ffe55" }
@@ -90,6 +92,8 @@ missing_docs = "deny"
 unused_must_use = "deny"
 
 [workspace.lints.clippy]
+# zerocopy の derive が中に変種の無い列挙型を作る。
+empty_enums = "allow"
 pedantic = { level = "deny", priority = -1 }
 nursery = { level = "deny", priority = -1 }
 all = { level = "deny", priority = -1 }

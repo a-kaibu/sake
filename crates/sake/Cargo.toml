@@ -27,6 +27,7 @@ sha2.workspace = true
 md-5.workspace = true
 sake-meter.workspace = true
 libm.workspace = true
+zerocopy.workspace = true
 # 単体試験をライブラリの中に作るとき (feature unit) だけ使う。
 linkme = { workspace = true, optional = true }
 proptest = { workspace = true, optional = true }
@@ -40,6 +41,7 @@ unit = ["dep:linkme", "dep:proptest", "dep:sake-testkit", "dep:sake-unit-macros"
 # ビルドの識別 (build.rs) のハッシュ。
 [build-dependencies]
 libm.workspace = true
+zerocopy.workspace = true
 sha2.workspace = true
 
 [dev-dependencies]
