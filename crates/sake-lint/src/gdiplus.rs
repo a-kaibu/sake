@@ -28,9 +28,11 @@ const DIRECT2D: Measured = Measured { home: "crates/sake/src/win/d2d1/", table: 
 /// 規則が見る DLL の全て。
 const MEASURED_DLLS: [&Measured; 2] = [&GDIPLUS, &DIRECT2D];
 /// 数を `Real` でだけ計算する DLL の置き場。
-const REAL_HOMES: [&str; 2] = [GDIPLUS.home, DIRECT2D.home];
+const REAL_HOMES: [&str; 3] = [GDIPLUS.home, DIRECT2D.home, "crates/sake-vector/src/"];
 /// `Real` の置き場。
-const REAL: &str = "crates/sake/src/win/real.rs";
+const REAL: &str = "crates/sake-vector/src/real.rs";
+/// `Real` の置き場の、ホストの数と行き来するファイル。
+const REAL_FILES: [&str; 4] = [REAL, "crates/sake-vector/src/real/double.rs", "crates/sake-vector/src/real/proofs.rs", "crates/sake-vector/src/real/tests.rs"];
 
 /// `text` に、英数字と `_` に挟まれていない語 `word` があるか。
 fn has_word(text: &str, word: &str) -> bool {
@@ -71,9 +73,9 @@ fn only_real(repo: &Repo, report: &mut Report) {
         report.add(REAL, 1, "`Real` の置き場が無い");
     }
     for home in REAL_HOMES {
-        for (path, at, line) in repo.code_lines(home, &[]) {
+        for (path, at, line) in repo.code_lines(home, &REAL_FILES) {
             if has_word(line, "f32") || has_word(line, "f64") {
-                report.add(path, at, "GDI+・Direct2D の数を `f32`・`f64` で計算する (NaN の内容がホストで変わる。win/real.rs の `Real` を使う)");
+                report.add(path, at, "GDI+・Direct2D の数を `f32`・`f64` で計算する (NaN の内容がホストで変わる。sake-vector の `Real` を使う)");
             }
         }
     }
@@ -111,7 +113,7 @@ fn raw_float(repo: &mut Repo) {
 
 /// 自己試験: Direct2D の長さを `f32` で書く。
 fn raw_direct2d_float(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/d2d1/matrix.rs", |text| text.replace("(x * x + y * y + z * z).root()", "Real::of(f32::from_bits(x.bits()).hypot(f32::from_bits(y.bits()))) + z"));
+    repo.edit("crates/sake-vector/src/matrix.rs", |text| text.replace("(x * x + y * y + z * z).root()", "Real::of(f32::from_bits(x.bits()).hypot(f32::from_bits(y.bits()))) + z"));
 }
 
 /// GDI+ と Direct2D の関数のオラクルの規則。
@@ -127,7 +129,7 @@ pub(crate) const MEASURED: Rule = Rule {
 pub(crate) const REAL_ONLY: Rule = Rule {
     id: "real-only",
     kind: crate::Kind::Ledger,
-    about: "win/gdiplus/ と win/d2d1/ は f32・f64 を使わず、NaN の内容まで SSE と同じ win/real.rs の Real で計算する",
+    about: "win/gdiplus/、win/d2d1/、sake-vector は f32・f64 を使わず、NaN の内容まで SSE と同じ sake-vector の Real で計算する",
     check: only_real,
     breaks: &[raw_float, raw_direct2d_float],
 };

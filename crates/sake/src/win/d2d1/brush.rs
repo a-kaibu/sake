@@ -12,6 +12,7 @@ use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::ctx::Ctx;
 use crate::win::real::Real;
+pub(super) use sake_vector::brush::Look;
 
 /// 色の並びの一つの色 (D2D1_GRADIENT_STOP) の語の数。
 const STOP_WORDS: usize = 5;
@@ -21,15 +22,6 @@ const STOP_BYTES: u32 = 20;
 const LAST_GAMMA: u32 = 1;
 /// 最後の外の塗り方 (D2D1_EXTEND_MODE_MIRROR)。
 const LAST_EXTEND: u32 = 2;
-
-/// どのブラシにもある値 (D2D1_BRUSH_PROPERTIES)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Look {
-    /// 濃さ。
-    pub(super) opacity: Real,
-    /// 変換。
-    pub(super) matrix: [Real; 6],
-}
 
 /// 単色のブラシ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -62,11 +54,6 @@ pub(super) struct Stops {
     pub(super) gamma: u32,
     /// 範囲の外の塗り方 (D2D1_EXTEND_MODE)。
     pub(super) extend: u32,
-}
-
-impl Look {
-    /// 記述を渡さないブラシの値。
-    const PLAIN: Look = Look { opacity: Real::ONE, matrix: [Real::ONE, Real::ZERO, Real::ZERO, Real::ONE, Real::ZERO, Real::ZERO] };
 }
 
 impl Stops {

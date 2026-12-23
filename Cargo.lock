@@ -460,6 +460,7 @@ dependencies = [
  "sake-shader",
  "sake-testkit",
  "sake-unit-macros",
+ "sake-vector",
  "sake-wasm",
  "sake-wasmi",
  "sake-win16",
@@ -904,6 +905,18 @@ dependencies = [
 [[package]]
 name = "sake-unit-macros"
 version = "0.1.0"
+
+[[package]]
+name = "sake-vector"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "libm",
+ "proptest",
+ "sake-cpu",
+ "sake-mem",
+ "sake-raster",
+]
 
 [[package]]
 name = "sake-wasm"

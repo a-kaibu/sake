@@ -35,7 +35,7 @@ fn raised(line: &str) -> Vec<(Option<&str>, String)> {
             let end = rest.find(|c: char| !c.is_ascii_alphanumeric() && c != '_' && c != ':').unwrap_or(rest.len());
             let mut parts = rest.get(..end)?.rsplit("::");
             let (variant, cases) = (parts.next()?, parts.next()?);
-            cases.ends_with("Case").then(|| (name, format!("{cases}::{variant}")))
+            (cases.ends_with("Case") && variant.starts_with(|c: char| c.is_ascii_uppercase())).then(|| (name, format!("{cases}::{variant}")))
         })
         .collect()
 }

@@ -9,51 +9,23 @@
 //! ウィンドウから読み戻した guest/d2dpaint.golden と全ての画素で照らす。
 
 mod api;
-mod arc;
+use sake_vector::{blend, color, cover, figure, form, image, marks, matrix, paint, path, picture, queue, ramp, scene, stroke};
 mod bitmap;
-mod blend;
 mod brush;
 pub mod cases;
-mod color;
-mod chord;
-mod cover;
-mod dash;
-mod dashed;
 mod draw;
 mod drawn;
 mod factory;
-mod figure;
-mod fine;
-mod flat;
-mod form;
-mod frame;
 mod geometry;
 mod ids;
-mod image;
-mod marks;
-mod matrix;
 mod needs;
 mod object;
-mod paint;
-mod path;
-mod pen;
-mod picture;
 #[cfg(kani)]
 mod proofs;
-mod queue;
-mod rail;
-mod ramp;
-mod scan;
-mod smooth;
-mod strip;
-mod scene;
 mod sink;
 mod state;
-mod stroke;
 mod style;
 mod target;
-mod tile;
-mod widen;
 pub mod vtables;
 
 use crate::win::ctx::DllState;
@@ -88,3 +60,16 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 2] = [
     &api::APIS,
     &factory::APIS,
 ];
+
+impl From<sake_vector::Refusal> for cases::D2d1Case {
+    fn from(refusal: sake_vector::Refusal) -> Self {
+        match refusal {
+            sake_vector::Refusal::GradientPosition => cases::D2d1Case::GradientPosition,
+            sake_vector::Refusal::LongDashes => cases::D2d1Case::LongDashes,
+            sake_vector::Refusal::UnmeasuredFormat => cases::D2d1Case::UnmeasuredFormat,
+            sake_vector::Refusal::UnpaintedFormat => cases::D2d1Case::UnpaintedFormat,
+            sake_vector::Refusal::WideDrawing => cases::D2d1Case::WideDrawing,
+            sake_vector::Refusal::WideSampling => cases::D2d1Case::WideSampling,
+        }
+    }
+}

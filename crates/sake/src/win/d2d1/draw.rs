@@ -146,7 +146,7 @@ fn ink(dll: &D2d1, api: &'static str, brush: u32, placed: (&Canvas, &Placed)) ->
                 let [at, red, green, blue, alpha] = reals(*stop);
                 Stop { at, color: [red, green, blue, alpha] }
             });
-            Ramp::new((colors.collect(), held.gamma, held.extend), (*start, *end), look, placed).map(Source::Ramp).map_err(|case| unsupported(api, case))
+            Ramp::new((colors.collect(), held.gamma, held.extend), (*start, *end), look, placed).map(Source::Ramp).map_err(|case| unsupported(api, D2d1Case::from(case)))
         }
         Thing::Target(_) | Thing::Bitmap(_) | Thing::Stops(_) => Err(stranger(api)),
     }
@@ -204,7 +204,7 @@ pub(super) fn inked<P: IntoIterator<Item = Placed>>(dll: &D2d1, api: &'static st
 pub(super) fn fill_rectangle(ctx: &mut Ctx<'_, '_, D2d1>, (this, rect, brush): (u32, Va, u32)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::FillRectangle";
     drawn_rect(ctx, API, (this, rect), Some(brush), |ctx, rect| {
-        paint(ctx, API, this, |dll, canvas| inked(dll, API, brush, (&canvas, canvas.place(rect))))
+        paint(ctx, API, this, |dll, canvas| inked(dll, API, brush, (&canvas, canvas.place(rect).map_err(D2d1Case::from))))
     })
 }
 
@@ -219,7 +219,7 @@ pub(super) fn fill_rectangle(ctx: &mut Ctx<'_, '_, D2d1>, (this, rect, brush): (
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, (u32, u32), &Figure) -> Result<Reply, End>)]
 fn fill(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, (this, brush): (u32, u32), figure: &Figure) -> Result<Reply, End> {
-    paint(ctx, api, this, |dll, canvas| inked(dll, api, brush, (&canvas, canvas.shape(figure))))
+    paint(ctx, api, this, |dll, canvas| inked(dll, api, brush, (&canvas, canvas.shape(figure).map_err(D2d1Case::from))))
 }
 
 /// ID2D1RenderTarget::FillEllipse。
@@ -388,7 +388,7 @@ pub(super) fn push_axis_aligned_clip(ctx: &mut Ctx<'_, '_, D2d1>, (this, rect, m
             return Ok(Reply::Return(0));
         }
         let canvas = Canvas { smooth: mode == 0, ..held.canvas() };
-        let clip = Clip::new(&canvas, rect).map_err(|case| unsupported(API, case))?;
+        let clip = Clip::new(&canvas, rect).map_err(|case| unsupported(API, D2d1Case::from(case)))?;
         held.scene.push();
         held.queue.add(Step::Push(clip));
         Ok(Reply::Return(0))

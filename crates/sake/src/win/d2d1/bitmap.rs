@@ -71,7 +71,7 @@ pub(super) fn create_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, width, height, f
     let Some(dots) = form::dots(reals([across, down]), default) else {
         return refuse(ctx, API, out, E_INVALIDARG);
     };
-    let format = match form::bitmap_format(pixels, code, alpha).map_err(|case| unsupported(API, case))? {
+    let format = match form::bitmap_format(pixels, code, alpha).map_err(|case| unsupported(API, D2d1Case::from(case)))? {
         Ok(format) => format,
         Err(failure) => return refuse(ctx, API, out, failure),
     };
