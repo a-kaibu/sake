@@ -37,6 +37,7 @@ pub(super) mod desktop;
 pub(crate) mod cursor;
 pub(crate) mod curfile;
 mod setcursor;
+mod iconinfo;
 pub(crate) mod icons;
 pub(crate) mod ime;
 pub(crate) mod imewnd;
@@ -601,7 +602,7 @@ impl crate::win::ctx::DllState for User {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::User32`] の [`crate::win::api::Dll::tables`])。win/user32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 68] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 69] = [
     &accel::APIS,
     &ancestry::APIS,
     &childpoint::APIS,
@@ -628,6 +629,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 68] = [
     &family::APIS,
     &frompoint::APIS,
     &cursor::APIS,
+    &iconinfo::APIS,
     &curfile::APIS,
     &desktop::APIS,
     &display::APIS,

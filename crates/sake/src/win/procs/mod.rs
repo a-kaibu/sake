@@ -409,6 +409,14 @@ impl Windows {
         }
     }
 
+    /// 全てのプロセスの核 (動いているもの、休んでいるもの)。
+    ///
+    /// # 契約
+    /// - 後: 動いているプロセスの核、続いて休んでいるプロセスの核 @test(sake::guests enumthread::the_default_host_matches_windows)
+    pub(crate) fn cores(&self) -> impl Iterator<Item = &Core> {
+        core::iter::once(&self.core).chain(self.procs.parked.values().map(|parked| &parked.core))
+    }
+
     /// `process` の核 (動いていても休んでいても)。
     ///
     /// # 契約

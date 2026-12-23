@@ -46,8 +46,15 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
             user.cursors.select(thread, Some(cursor));
         }
         Effect::Reorder { hwnd, end } => child::place(user, hwnd, end)?,
-        Effect::Show(hwnd) => show::reveal(user, hwnd)?,
-        Effect::ShowFamily(hwnd) => show::reveal_family(user, hwnd)?,
+        Effect::Show(hwnd) => {
+            show::reveal(user, hwnd)?;
+            user.raise(hwnd);
+        }
+        Effect::ShowInPlace(hwnd) => show::reveal(user, hwnd)?,
+        Effect::ShowFamily(hwnd) => {
+            show::reveal_family(user, hwnd)?;
+            user.raise(hwnd);
+        }
         Effect::Reveal(hwnd) => show::reveal_unpainted(user, hwnd)?,
         Effect::Hide(hwnd) => show::conceal(user, hwnd)?,
         Effect::HideByStyle(hwnd) => show::conceal_by_style(user, hwnd)?,

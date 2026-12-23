@@ -3,6 +3,7 @@
 //! 作る方法は、誤りのとき出力先に NULL を書く (guest/d2dfact.golden の *=0x8… out= の行)。
 
 use super::D2d1;
+use super::figure::Outline;
 use super::object::{Body, Group, Object, answering, create, given, hand_over, made, maker, release, stranger};
 use super::path::Path;
 use super::stroke::{Stroke, acceptable};
@@ -21,7 +22,7 @@ pub(super) const E_INVALIDARG: u32 = 0x8007_0057;
 /// E_NOINTERFACE。
 const E_NOINTERFACE: u32 = 0x8000_4002;
 /// D2DERR_WRONG_FACTORY。
-const D2DERR_WRONG_FACTORY: u32 = 0x8899_0012;
+pub(super) const WRONG_FACTORY: u32 = 0x8899_0012;
 /// 最後の工場の種類 (D2D1_FACTORY_TYPE_MULTI_THREADED)。
 const LAST_TYPE: u32 = 1;
 /// 最後の調べる度合い (D2D1_DEBUG_LEVEL_INFORMATION)。
@@ -353,7 +354,7 @@ pub(super) fn create_geometry_group(ctx: &mut Ctx<'_, '_, D2d1>, (this, mode, li
     };
     for source in &sources {
         if !own(ctx.dll(), API, this, *source)? {
-            return refuse(ctx, API, out, D2DERR_WRONG_FACTORY);
+            return refuse(ctx, API, out, WRONG_FACTORY);
         }
     }
     produce(ctx, API, this, Body::Group(Group { mode, sources }), out)
@@ -377,7 +378,7 @@ pub(super) fn create_transformed_geometry(ctx: &mut Ctx<'_, '_, D2d1>, (this, so
         Err(raised) => return Ok(raised),
     };
     if !own(ctx.dll(), API, this, source)? {
-        return refuse(ctx, API, out, D2DERR_WRONG_FACTORY);
+        return refuse(ctx, API, out, WRONG_FACTORY);
     }
     produce(ctx, API, this, Body::Transformed(source, matrix), out)
 }
@@ -393,7 +394,7 @@ pub(super) fn create_transformed_geometry(ctx: &mut Ctx<'_, '_, D2d1>, (this, so
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
 pub(super) fn create_path_geometry(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    produce(ctx, "ID2D1Factory2::CreatePathGeometry", this, Body::Path(Path::New), out)
+    produce(ctx, "ID2D1Factory2::CreatePathGeometry", this, Body::Path(Path::New, Outline::empty()), out)
 }
 
 /// ID2D1Factory::CreateStrokeStyle。
