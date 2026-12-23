@@ -25,6 +25,8 @@ mod proofs;
 const PROT_READ: u32 = 1;
 const PROT_WRITE: u32 = 2;
 const PROT_EXECUTE: u32 = 4;
+/// 三つの権限の全て。
+const PROT_ANY: u32 = 7;
 /// mprotect が断る旗。
 const PROT_REFUSED: u32 = 0x80;
 /// 今あるページにコードの署名を付ける旗。ページごとの署名と、触れたかに依る。
@@ -39,9 +41,9 @@ const MAP_LOW: u32 = 0x8000;
 const MAP_TPRO: u32 = 0x8_0000;
 /// 断らない旗の全て。ファイルの無い対応づけでは、`MAP_OF_FILES` も断る。
 const MAP_TAKEN: u32 = 0xE_F7F3;
-const MAP_OF_FILES: u32 = 0x2000 | 0x4000;
-/// ファイルの無い対応づけの記述子は、-1 か、この中のビット (VM_MAKE_TAG の印と二つの旗)。
-const TAGS: u32 = 0xFF00_0006;
+const MAP_OF_FILES: u32 = 0x6000;
+/// ファイルの無い対応づけの記述子は、-1 か、この中のビット (VM_MAKE_TAG の印と、[`TAG_LARGE`] を含む三つの旗)。
+const TAGS: u32 = 0xFF01_0006;
 /// 大きなページで置く。この範囲では置けない。
 const TAG_LARGE: u32 = 0x1_0000;
 const NO_FILE: u32 = u32::MAX;
@@ -426,14 +428,14 @@ impl<R: Region> ProcessMemory<R> {
         }
         let tag = low32(u64::from(fd.cast_unsigned()));
         let file = if anonymous {
-            if tag != NO_FILE && tag & !(TAGS | TAG_LARGE) != 0 {
+            if tag != NO_FILE && tag & !TAGS != 0 {
                 return Err(Refusal::Invalid.into());
             }
             None
         } else {
             let file = files.file(fd)?.ok_or(Refusal::Invalid)?;
             let (access, shared) = (files.opened(fd)?.access, flags & MAP_SHARED != 0);
-            let bits = bits & (PROT_READ | PROT_WRITE | PROT_EXECUTE);
+            let bits = bits & PROT_ANY;
             if shared && !access.writes() && bits & PROT_WRITE != 0 || bits != 0 && !access.reads() {
                 return Err(Refusal::Denied.into());
             }
@@ -529,4 +531,39 @@ pub(crate) fn room(data: &mut Vec<u8>, size: usize) -> Result<(), Abort> {
     data.try_reserve(size.saturating_sub(data.len())).map_err(|_| Abort::Limit(kome::Resource::HostMemory))?;
     data.resize(size, 0);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use kome::{AddrWidth, InstanceId, Kernel, Limits};
+    use sake_files::store::InMemory;
+    use sake_files::{Access, Create, Identity, LastLink, Open, Path, Rules, Start, Status, Time};
+    use sake_guestmem::region::VecRegion;
+
+    use super::*;
+
+    /// 内容を待つページが全て無くなった対応づけの出どころは、残らない。
+    #[test]
+    fn sources_last_as_long_as_their_pages() {
+        let identity = Identity { user: 501, group: 20 };
+        let mut files = Files::new(Rules::MACOS, Start { identity, root: identity, mode: 0o700, mask: 0, descriptors: 8, now: Time::default() }, InMemory::new(1 << 20));
+        let how = Open { access: Access::ReadWrite, status: Status::NONE, create: Create::New(0o600), link: LastLink::Follow, truncate: false, directory: false, largest: None, close_on_exec: false, kept: 0 };
+        let fd = files.open(Path::here(b"f"), how).unwrap();
+        let space = Space::new(Kernel::new(InstanceId::new(1), Limits::DEFAULT).unwrap().0, AddrWidth::Bits64, VecRegion::default()).unwrap();
+        let mut memory = ProcessMemory { space, areas: Areas::default(), lowest: SEARCH_LOWEST, sources: Vec::new() };
+        let request = Request { at: 0, size: 2 * PAGE_BYTES, protection: PROT_READ, flags: 2, fd, offset: 0 };
+        let (first, second) = (memory.map(&mut files, request).unwrap(), memory.map(&mut files, request).unwrap());
+        let numbers = |memory: &ProcessMemory<VecRegion>| memory.sources.iter().map(|source| source.number).collect::<Vec<_>>();
+        assert_eq!(numbers(&memory), [0, 1]);
+        // 半分だけ外しても、残りのページが内容を待つ
+        memory.unmap(first, PAGE_BYTES).unwrap();
+        assert_eq!(numbers(&memory), [0, 1]);
+        memory.unmap(first + PAGE_BYTES, PAGE_BYTES).unwrap();
+        assert_eq!(numbers(&memory), [1]);
+        // 空いた番号から使う
+        assert_eq!(memory.map(&mut files, request), Ok(first));
+        assert_eq!(numbers(&memory), [1, 0]);
+        memory.unmap(first, second + 2 * PAGE_BYTES - first).unwrap();
+        assert_eq!(numbers(&memory), []);
+    }
 }

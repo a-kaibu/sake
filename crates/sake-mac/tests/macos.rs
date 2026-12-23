@@ -214,6 +214,12 @@ mod macos {
         // スタックに実行の権限を足す: mprotect(rsp のページ, 0x1000, 7) (mov rdi, rsp; and rdi, -0x1000; syscall)
         let file = program(&[0x48, 0x89, 0xE7, 0x48, 0x81, 0xE7, 0, 0xF0, 0xFF, 0xFF, 0x0F, 5], &[(0, 0x200_004A), (5, 0x1000), (3, 7)]);
         assert_eq!(execute(&file).0, End::Unsupported(Unsupported::Use(74, Case::MaximumProtection)));
+        // スタックの上端に何も無ければ、引数を置けずに終わる
+        assert_eq!(execute(&program(&EXIT, &[(7, 0x7000_0000_0000)])).0, End::Signaled(Signal::Kill));
+        // 権限を減らすのは、上限を知らなくてもできる: mprotect(rsp のページ, 0x1000, PROT_READ); al = [rsp]; [rsp] = al
+        let code = [0x48, 0x89, 0xE7, 0x48, 0x81, 0xE7, 0, 0xF0, 0xFF, 0xFF, 0x0F, 5, 0x8A, 4, 0x24, 0x88, 4, 0x24];
+        let file = program(&code, &[(0, 0x200_004A), (5, 0x1000), (3, 1)]);
+        assert_eq!(execute(&file).0, End::Signaled(Signal::Bus));
     }
 
     #[test]

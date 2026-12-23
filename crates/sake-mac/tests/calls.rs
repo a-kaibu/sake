@@ -326,7 +326,11 @@ mod calls {
         guest.put(DATA + 0x10, &vec![0; data.len()]);
         assert_eq!(guest.call(153, &[3, DATA + 0x10, 0x7FFF_FFFF, 0]), Ok(Ok((length, 0))));
         assert_eq!(guest.get(DATA + 0x10, data.len()), data);
+        // 書けない番地へ読むと何が残るかは、本物で確かめていない
+        assert_eq!(guest.call(199, &[3, 0, 0]), Ok(Ok((0, 0))));
+        assert_eq!(guest.call(3, &[3, DATA + SIZE, 1]), Err(End::Unsupported(Unsupported::Use(3, Case::Address))));
         // 終わりでは 0
+        assert_eq!(guest.call(199, &[3, 0, 2]), Ok(Ok((length, 0))));
         assert_eq!(guest.call(3, &[3, DATA, 0x7FFF_FFFF]), Ok(Ok((0, 0))));
         // 一切れ (64 KiB) より長い書き込み
         assert_eq!(guest.call(197, &[DATA + SIZE, 2 * SIZE, 3, 0x1012, u64::MAX, 0]), Ok(Ok((DATA + SIZE, 0))));
@@ -361,6 +365,15 @@ mod calls {
             // 外せなければ、内容はそのまま
             assert_eq!(guest.get(DATA, 2), b"f\0");
         }
+    }
+
+    /// `MAP_TPRO` の対応づけは、書く権限を求めても読めるだけ。
+    #[test]
+    fn a_protected_mapping_only_reads() {
+        let mut guest = Guest::new();
+        assert_eq!(guest.call(197, &[REGION, 0x1000, 3, 0x8_1012, u64::MAX, 0]), Ok(Ok((REGION, 0))));
+        assert_eq!(guest.memory.copy_out(REGION, b"x"), Ok(0));
+        assert_eq!(guest.get(REGION, 1), [0]);
     }
 
     /// 本物で確かめていない使い方は、答えを作らずに止まる。

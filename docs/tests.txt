@@ -738,6 +738,8 @@ sake-linux::run reading_consumes_the_input_in_order
 sake-linux::run the_step_limit_stops_an_endless_program
 sake-linux::run unknown_calls_stop_with_their_number
 sake-linux::run uses_without_an_answer_stop_with_their_name
+sake-mac mman::tests::sources_last_as_long_as_their_pages
+sake-mac::calls calls::a_protected_mapping_only_reads
 sake-mac::calls calls::a_transfer_takes_only_what_is_there
 sake-mac::calls calls::answers_reach_the_right_registers_and_outlets
 sake-mac::calls calls::every_call_answers_as_macos_did
