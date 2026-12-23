@@ -73,7 +73,8 @@ pub struct Interface {
 }
 
 /// 実装しているインターフェイス。[`crate::win::GateTarget::Method`] はここの番号を持つ。
-pub static INTERFACES: [&Interface; 154] = [
+/// 数を書かない: 表を足す PR どうしが、いつも同じ行でぶつかる。
+pub static INTERFACES: &[&Interface] = &[
     &crate::win::dsound::vtables::IDIRECTSOUND,
     &crate::win::dsound::vtables::IDIRECTSOUND_UNKNOWN,
     &crate::win::dsound::vtables::IDIRECTSOUNDBUFFER,
@@ -151,6 +152,7 @@ pub static INTERFACES: [&Interface; 154] = [
     &crate::win::d3d9::vtables::IDIRECT3DTEXTURE9,
     &crate::win::d3d9::vtables::IDIRECT3DSURFACE9,
     &crate::win::d3d9::vtables::IDIRECT3DVERTEXBUFFER9,
+    &crate::win::d3d9::vtables::IDIRECT3DINDEXBUFFER9,
     &crate::win::d3d9::vtables::IDIRECT3DVERTEXDECLARATION9,
     &crate::win::d3d9::vtables::IDIRECT3DPIXELSHADER9,
     &crate::win::d3d9::vtables::IDIRECT3DVERTEXSHADER9,
