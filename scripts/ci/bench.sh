@@ -71,6 +71,7 @@ refused() {
 for change in \
     'bench.scenarios.headless_v8.baseline.helper_calls -= 1|headless_v8.helper_calls' \
     'bench.scenarios.compute_v8.baseline.modules -= 1|compute_v8.modules' \
+    'bench.scenarios.headless_v8.baseline.peak_guest_bytes -= 68 * 1024|headless_v8.peak_guest_bytes' \
     'bench.speedups[0].min = 1000|下限 1000' \
     'bench.scenarios.headless_v8.baseline.engine_bytes += 1|headless_v8.engine_bytes'; do
     node -e '
