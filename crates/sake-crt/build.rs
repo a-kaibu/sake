@@ -9,7 +9,7 @@ use sake_guestbuild::{compile, import_library, link_dll, DllEntry, Language, Lib
 /// kernelbase と quartz は初期化する状態を持たないので、初期化の関数を置かない (読み込みで何も呼ばない)。
 const RUNTIMES: [(&str, &str, &[&str], &[&str], DllEntry); 3] = [
     ("msvcrt", "/base:0x77000000", &["msvcrt"], &["kernel32"], DllEntry::DllMain),
-    ("kernelbase", "/base:0x76F00000", &["kernelbase", "overlapped", "pool"], &["kernel32"], DllEntry::Absent),
+    ("kernelbase", "/base:0x76F00000", &["kernelbase", "overlapped", "lane", "pool", "threadpool"], &["kernel32"], DllEntry::Absent),
     ("quartz", "/base:0x6F000000", &["quartz"], &["kernel32", "user32", "ole32", "dsound"], DllEntry::Absent),
 ];
 /// どれかが import する DLL の、import の一覧 (guest/<名前>.def)。sake は、sake だけが持つ関数 (扱わない使い方で止める CrtUnsupported など)。

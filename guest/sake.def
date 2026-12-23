@@ -25,3 +25,4 @@ MpegDecode@8
 MpegBitRate@8
 MpegDraw@12
 MpegSound@16
+WaitRefusal@4

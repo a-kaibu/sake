@@ -3462,6 +3462,37 @@ about = "Direct3D 9 の状態の最初の値と設定の答え、場面の規則
 golden = true
 
 [[guest]]
+name = "d3d9param"
+about = "Direct3D 9 の装置が覚える値 (材質・灯り・切る面・切り抜く矩形・色の表・行列の積・シェーダーの定数) の始めの値と設定の答えのゲスト (`guest/d3d9param.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d9own"
+about = "Direct3D 9 の資源に共通の方法・頂点の宣言・インデックスのバッファのゲスト (`guest/d3d9own.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d9block"
+about = "Direct3D 9 の状態のブロックが覚える値のゲスト (`guest/d3d9block.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d9copy"
+about = "Direct3D 9 の UpdateSurface・ColorFill とインデックスを使う描画のゲスト (`guest/d3d9copy.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d9bind"
+about = "Direct3D 9 のシェーダーを据えることと読み戻しの答えと、参照の数のゲスト (`guest/d3d9bind.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "d3d9stretch"
+about = "Direct3D 9 の StretchRect の大きさと形式を変える写しのゲスト (`guest/d3d9stretch.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d9tex"
 about = "Direct3D 9 の面の DC (GetDC・ReleaseDC) とテクスチャの更新 (AddDirtyRect・UpdateTexture)のゲスト (`guest/d3d9tex.c`、体験版 47d8)。"
 golden = true
@@ -4409,6 +4440,53 @@ about = "MAX_PATH と 255 字の部分の前後の長さの無い名前を、Get
 golden = true
 
 [[guest]]
+name = "filetitle"
+about = "comdlg32 の GetFileTitleA を、短い道筋の全てと手で選んだ道筋・大きさ・字に通す格子のゲスト (`guest/filetitle.c`、中身は `guest/filetitle.h`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "filetitlew"
+about = "comdlg32 の GetFileTitleW を、短い道筋の全てと手で選んだ道筋・大きさ・全ての UTF-16 の単位に通す格子のゲスト (`guest/filetitlew.c`、中身は `guest/filetitle.h`)。一度の実行が重いので振る舞いの性質試験は作らず、同じ本体の filetitle が確かめる。"
+golden = true
+behaviors = false
+
+[[guest]]
+name = "titlefirst"
+about = "プロセスで初めの GetFileTitleW が NULL か空の道筋のときの最後のエラーを問うゲスト (`guest/titlefirst.c`)。"
+golden = true
+
+[[guest]]
+name = "proppage"
+about = "comctl32 の CreatePropertySheetPageA と DestroyPropertySheetPage に、全ての大きさ・旗の一つずつと二つずつ・文字列の欄の形・呼び返しの書き換えを通すゲスト (`guest/proppage.c`、中身は `guest/proppage.h`)。"
+golden = true
+
+[[guest]]
+name = "proppagew"
+about = "comctl32 の CreatePropertySheetPageW と DestroyPropertySheetPage に、proppage と同じ問いを通すゲスト (`guest/proppagew.c`、中身は `guest/proppage.h`)。"
+golden = true
+
+[[guest]]
+name = "proppagen"
+about = "終わりに A も W も付かない CreatePropertySheetPage が、A と同じ働きの別の関数かを問うゲスト (`guest/proppagen.c`)。"
+golden = true
+
+[[guest]]
+name = "memstream"
+about = "shlwapi の SHCreateMemStream と、その流れの IStream の全ての関数を問うゲスト (`guest/memstream.c`)。"
+golden = true
+
+[[guest]]
+name = "loadcdlg"
+about = "comdlg32.dll を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadcdlg.c`)。"
+golden = true
+
+[[guest]]
+name = "delaymods"
+about = "遅れて DLL を読み込む関数 (SHCreateMemStream・PathRemoveFileSpecA・GetFileTitleW・CreatePropertySheetPageA) を初めて呼んだ後の、最後のエラーと読み込まれている DLL のゲスト (`guest/delaymods.c`)。"
+golden = true
+
+[[guest]]
 name = "dinputwheel"
 about = "DINPUT.dll のマウスに軸を一つだけ読む自作の形式を据え、持ち主のあるウィンドウの前面で回転・動きを読むゲスト (`guest/dinputwheel.c`、体験版 9ecf)。"
 golden = true
@@ -4525,6 +4603,11 @@ about = "Direct3D 11 の文脈の、定数・標本・頂点・番号・流し�
 golden = true
 
 [[guest]]
+name = "d3d11tags"
+about = "Direct3D 11 の物に付ける札 (ゲストのオブジェクト・優先度・段の下限・例外の旗・印) のゲスト (`guest/d3d11tags.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11use"
 about = "Direct3D 11 の文脈で資源を写し、塗り、結び付けるゲスト (`guest/d3d11use.c`、体験版 35b2 の Unity)。"
 golden = true
@@ -4532,6 +4615,11 @@ golden = true
 [[guest]]
 name = "d3d11views"
 about = "Direct3D 11 の書く口、計算の段の順番の無い見え方と、描く先と並べる見え方のゲスト (`guest/d3d11views.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11stages"
+about = "Direct3D 11 の形・外殻・領域・計算の段のシェーダのゲスト (`guest/d3d11stages.c`)。"
 golden = true
 
 [[guest]]
@@ -5478,6 +5566,24 @@ codepage = 1252
 name = "pool"
 about = "スレッドの置き場の縦断シナリオのゲスト (`guest/pool.c`): QueueUserWorkItem、タイマーの列、待ちの登録 (RegisterWaitForSingleObject) の、動くスレッド・引数・消し方・最後のエラー。"
 golden = true
+
+[[guest]]
+name = "tpwork"
+about = "新しい形のスレッドの置き場の仕事と自分の置き場の縦断シナリオのゲスト (`guest/tpwork.c`): 環境の版、重なり、待つ・取り消す・閉じる、スレッドの数、優先の順。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "tpgroup"
+about = "新しい形のスレッドの置き場の、まとめて片付ける組・一度きりの仕事・動いている関数の中から使う関数の縦断シナリオのゲスト (`guest/tpgroup.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "tptimer"
+about = "新しい形のスレッドの置き場のタイマーと待ちの縦断シナリオのゲスト (`guest/tptimer.c`): 期限の書き方、間隔、置き直し、取り消し、閉じること、組での片付け。"
+golden = true
+safeseh = false
 
 [[guest]]
 name = "acmleft"
