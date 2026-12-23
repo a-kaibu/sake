@@ -60,12 +60,9 @@ fn carries(pat: &Pat) -> bool {
 /// 列挙子の型紙の道と、中身を一つ捨てる (`_`) か名前に束ねるか。
 fn payload(pat: &Pat) -> Option<(String, bool)> {
     let Pat::TupleStruct(tuple) = pat else { return None };
-    let bound = match tuple.elems.first()? {
-        Pat::Wild(_) => false,
-        Pat::Ident(_) => true,
-        _ => return None,
-    };
-    Some((tuple.path.to_token_stream().to_string(), bound))
+    let first = tuple.elems.first()?;
+    let bound = matches!(first, Pat::Ident(_));
+    (bound || matches!(first, Pat::Wild(_))).then(|| (tuple.path.to_token_stream().to_string(), bound))
 }
 
 /// 中身を捨てる条件付きの腕、同じ列挙子の中身を束ねる腕、何でも受ける条件付きの腕の順に並ぶ match か。
