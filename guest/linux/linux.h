@@ -12,7 +12,9 @@ typedef long sword;
 #ifdef __aarch64__
 
 enum {
-    SYS_ioctl = 29, SYS_read = 63, SYS_write = 64, SYS_readv = 65, SYS_writev = 66, SYS_sendfile64 = 71, SYS_ppoll = 73,
+    SYS_dup3 = 24, SYS_fcntl = 25, SYS_mkdirat = 34, SYS_unlinkat = 35, SYS_chdir = 49, SYS_fchdir = 50, SYS_openat = 56, SYS_close = 57, SYS_nanosleep = 101, SYS_umask = 166,
+    SYS_close_range = 436, SYS_ioctl = 29, SYS_read = 63, SYS_write = 64, SYS_readv = 65, SYS_writev = 66, SYS_sendfile64 = 71, SYS_ppoll = 73, SYS_lseek = 62, SYS_pread64 = 67, SYS_pwrite64 = 68, SYS_readlinkat = 78,
+    SYS_execve = 221, SYS_execveat = 281,
     SYS_exit = 93, SYS_exit_group = 94, SYS_set_tid_address = 96, SYS_set_robust_list = 99, SYS_clock_gettime = 113,
     SYS_sigaltstack = 132, SYS_rt_sigaction = 134, SYS_rt_sigprocmask = 135, SYS_setgid32 = 144, SYS_setuid32 = 146,
     SYS_uname = 160, SYS_ugetrlimit = 163, SYS_prctl = 167, SYS_gettimeofday = 169, SYS_getpid = 172, SYS_getppid = 173,

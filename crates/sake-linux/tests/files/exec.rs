@@ -2,7 +2,10 @@
 
 use proptest::prelude::*;
 
-use crate::files::{Bench, scenes_agree};
+use sake_linux::abi::Abi;
+
+use crate::bench::{Bench, HERE};
+use crate::calls::scenes_agree;
 use crate::scenes::{operation, words};
 
 /// 始めのディレクトリに、まだ無ければ、動いているプログラムの写しを `p` に置く行。
@@ -40,7 +43,7 @@ fn running_programs_match_linux() {
     let act = |signal: u32, handler: u32| format!("174 {signal} <{} 0 8", [handler, 0x0800_0004, 0, 0x202, 0].map(words).concat());
     let scenes: Vec<String> = [
         // 引数と環境。無い並び、空の並び、空の文字列、長い文字列。
-        "11 'a {x,y,,z {A=b,C 0", "11 'a 0 0 0", "11 'a {,x {,", "11 './a {#5000,= {#131071", "11 '/proc/self/exe {cat {B=c",
+        "11 'a {x,y,,z {A=b,C", "11 'a 0 0", "11 'a {,x {,", "11 './a {#5000,= {#131071", "11 '/proc/self/exe {cat {B=c",
         "11 '/proc/self/exe {cat 0\n11 'a {b 0\n11 '/proc/self/exe {c 0\n11 'a/ {c 0",
         // 触れられない番地と、その順。
         "11 1 {a 0\n11 'zz * *\n11 'a 1 0\n11 'a {a 1\n11 'a {a,* {b\n11 'a {b {a,*\n11 'a {#131072 {a,*\n11 'a {*,#131072 {b\n11 'a {#131072,* {b",
@@ -58,7 +61,7 @@ fn running_programs_match_linux() {
         "39 'd 493\n9 'a 'd/p\n11 'd/p {a 0\n10 'd/p\n38 'd 'e\n11 '/proc/self/exe {b 0\n40 'e\n11 '/proc/self/exe {c 0\n195 '/proc/self/exe >96\n11 'a {d 0\n195 '. >96",
         "9 'a 'b\n11 'a {a 0\n38 'a 'b\n11 '/proc/self/exe {b 0\n83 'a 'l\n11 'l {c 0\n9 'b 'a\n11 'l {d 0\n38 'l 'a\n11 '/proc/self/exe {e 0",
         // 動いている間は書けず、書けるように開いている間は動かせない。
-        "11 'a {a 0\n5 'a 1 0\n5 'a 2 0\n5 'a 512 0\n92 'a 0\n5 '/proc/self/exe 1 0\n5 '/proc/self/exe 131072 0\n5 '/proc/self/exe 65 420\n5 '/proc/self/exe 193 420\n15 'a 292\n5 'a 1 0",
+        "11 'a {a 0\n5 'a 1 0\n5 'a 2 0\n5 'a 512 0\n92 'a 0 0\n5 '/proc/self/exe 1 0\n5 '/proc/self/exe 131072 0\n5 '/proc/self/exe 65 420\n5 '/proc/self/exe 193 420\n15 'a 292\n5 'a 1 0",
         "5 'a 1 0\n11 'a {a 0\n41 3\n6 3\n11 'a {a 0\n6 4\n11 'a {a 0\n5 'a 1025 0",
         "9 'a 'b\n11 'a {a 0\n5 'b 1 0\n10 'a\n5 'b 1 0\n11 '/proc/self/exe {b 0",
         // 読んだ時刻。
@@ -107,7 +110,11 @@ fn scripts_run_as_on_linux() {
 #[test]
 fn broken_programs_match_linux() {
     // 始めの 64 バイトまでの一か所ずつを替える: 種類、CPU、版、表の位置、表の一つの長さと数。
-    let places = [(0, "00"), (4, "00"), (16, "0100"), (16, "0400"), (18, "2800"), (18, "b700"), (28, "00000100"), (28, "ffffff7f"), (42, "2100"), (42, "0000"), (44, "0000"), (44, "ffff"), (44, "0108")];
+    let mut places = vec![(0, "00"), (4, "00"), (16, "0100"), (16, "0400")];
+    places.extend(match HERE {
+        Abi::I386 => [(18, "2800"), (18, "b700"), (28, "00000100"), (28, "ffffff7f"), (42, "2100"), (42, "0000"), (44, "0000"), (44, "ffff"), (44, "0108")],
+        Abi::Arm64 => [(18, "0300"), (18, "3e00"), (32, "00000100"), (32, "ffffff7f"), (54, "3900"), (54, "0000"), (56, "0000"), (56, "ffff"), (56, "0104")],
+    });
     let lines: Vec<String> = places.iter().map(|(at, bytes)| format!("{COPY}\n5 'a 1 0\n19 3 {at} 0\n4 3 <{bytes} {}\n6 3\n11 'a {{x 0\n", bytes.len() / 2)).collect();
     agree(&lines);
 }
