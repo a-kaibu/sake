@@ -266,7 +266,7 @@ d3d9_address_component	1	任意の 32 ビットの語
 d3d9_address_stays_inside	6	任意の 32 ビットの番号と、2 の冪の長さ 1・2・1024・2048・16384
 d3d9_address_stays_inside_uneven	4	任意の 16 ビットの番号と、2 の冪でない長さ 240・720・1280
 d3d9_block_sources	9	任意の 32 ビットの番号と、浮動小数点の定数の二つの種類と他の八つの種類
-d3d9_clear_flags	1	任意の旗と、深度の面の四つの場合
+d3d9_clear_flags	1	任意の旗と、深度の面の六つの場合
 d3d9_clear_rects	1	任意の 32 ビットの座標と大きさと点
 d3d9_copies_stay_inside	3	任意の 32 ビットの矩形の座標と左上と面の大きさ
 d3d9_depth_formats	1	任意の 32 ビットの形式

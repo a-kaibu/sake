@@ -3,9 +3,10 @@
 //! 実機 (guest/d3d9own.golden): SetFVF は同じ並びの宣言を据え、GetVertexDeclaration はその宣言を見せる参照 0 のオブジェクトから渡す。0 の
 //! SetFVF は、最後に据えたのが宣言 (NULL も) なら何も変えず、他は要素の無い宣言を据える ([`Layout`])。NULL の SetVertexDeclaration は宣言も形も無くす。
 
+use super::object::counts::{pin, retain};
 use super::form::{END, Element, elements_of, form_of};
 use super::image::{get_words, put_words};
-use super::object::{Kind, give_child, new_object, pin, retain};
+use super::object::{Kind, give_child, new_object};
 use super::state::{Key, Layout, set_value};
 use super::{D3D_OK, D3d9};
 use crate::end::End;

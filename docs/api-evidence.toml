@@ -886,6 +886,7 @@ apis = [
     "d3d9!IDirect3DVertexBuffer9::AddRef", "d3d9!IDirect3DVertexBuffer9::Release", "d3d9!IDirect3DVertexDeclaration9::AddRef", "d3d9!IDirect3DVertexDeclaration9::Release",
     "d3d9!IDirect3DPixelShader9::AddRef", "d3d9!IDirect3DPixelShader9::Release", "d3d9!IDirect3DVertexShader9::AddRef", "d3d9!IDirect3DVertexShader9::Release",
     "d3d9!IDirect3DIndexBuffer9::AddRef", "d3d9!IDirect3DIndexBuffer9::Release",
+    "d3d9!IDirect3DSwapChain9::AddRef", "d3d9!IDirect3DSwapChain9::Release",
 ]
 clauses = []
 kani = "d3d9_reference_counts"
@@ -938,6 +939,9 @@ apis = [
     "d3d9!IDirect3DVertexBuffer9::GetDevice", "d3d9!IDirect3DVertexBuffer9::GetPriority", "d3d9!IDirect3DVertexBuffer9::GetPrivateData", "d3d9!IDirect3DVertexBuffer9::PreLoad",
     "d3d9!IDirect3DVertexBuffer9::QueryInterface", "d3d9!IDirect3DVertexBuffer9::SetPriority", "d3d9!IDirect3DVertexBuffer9::SetPrivateData", "d3d9!IDirect3DVertexDeclaration9::GetDeclaration",
     "d3d9!IDirect3DVertexDeclaration9::GetDevice", "d3d9!IDirect3DVertexDeclaration9::QueryInterface",
+    "d3d9!IDirect3DDevice9::CreateAdditionalSwapChain", "d3d9!IDirect3DDevice9::CreateDepthStencilSurface", "d3d9!IDirect3DDevice9::GetSwapChain", "d3d9!IDirect3DDevice9::SetDepthStencilSurface",
+    "d3d9!IDirect3DSwapChain9::GetBackBuffer", "d3d9!IDirect3DSwapChain9::GetDevice", "d3d9!IDirect3DSwapChain9::GetDisplayMode", "d3d9!IDirect3DSwapChain9::GetPresentParameters",
+    "d3d9!IDirect3DSwapChain9::GetRasterStatus", "d3d9!IDirect3DSwapChain9::Present", "d3d9!IDirect3DSwapChain9::QueryInterface",
 ]
 clauses = []
 kani = "d3d9_kind_interfaces"
