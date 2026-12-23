@@ -83,6 +83,8 @@ const RARE: [&str; 2] = [
 ];
 /// 途中結果を残す段は main の run だけ (PR が残すと、他の PR から見えないものが置き場を埋める)。
 const SAVED: &str = "if: \"!cancelled() && github.ref == 'refs/heads/main'\"\n        uses: actions/cache/save@";
+/// 多くの試験を分けて走らせるジョブは、初めの組だけが残す (どの組も同じものを作る)。
+const SAVED_ONCE: &str = "if: \"!cancelled() && github.ref == 'refs/heads/main' && startsWith(matrix.share, '0/')\"\n        uses: actions/cache/save@";
 /// 試験のジョブは、ほとんどの PR が使わない wasm32 の途中結果を持ち運ばない。
 const TRIMMED_HOST: &str = " -B scripts/ci/build_cache.py trim host\n";
 /// 残す前に、試験の実行ファイルを消す。
@@ -298,7 +300,8 @@ pub fn changed_only(repo: &Repo, report: &mut Report) {
         let save = format!("          key: target-{name}-${{{{ github.run_id }}}}\n");
         // 配る設定で作るジョブには、機械語の分け方を変える増分ビルドの設定を渡さない。
         let fresh = if name == "wasm" { SHIPPED } else { " -B scripts/ci/build_cache.py fresh\n" };
-        let steps = ["run: scripts/ci/check-base.sh\n", restore, &key, fresh, TRIMMED, SAVED, &save];
+        let saved = if name == "test" { SAVED_ONCE } else { SAVED };
+        let steps = ["run: scripts/ci/check-base.sh\n", restore, &key, fresh, TRIMMED, saved, &save];
         if !in_order(job(ci, name), &steps) {
             report.add(CI, 1, format!("ジョブ {name} の途中結果の引き継ぎが、起点・戻す・時刻を直す (fresh)・試験の実行ファイルを消す (trim)・main の run だけが残す の順でない"));
         }
@@ -456,7 +459,8 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.edit(AFFECTED, |text| text.replace("sake-(?:cpu|x64|isa|harness)/", "sake-(?:cpu|harness)/")),
         |repo| in_job(repo, "test", TRIMMED_HOST, " -B scripts/ci/build_cache.py trim\n"),
         |repo| in_job(repo, "test", " && needs.scope.outputs.test == 'true'", ""),
-        |repo| in_job(repo, "test", SAVED, "if: \"!cancelled()\"\n        uses: actions/cache/save@"),
+        |repo| in_job(repo, "test", SAVED_ONCE, "if: \"!cancelled()\"\n        uses: actions/cache/save@"),
+        |repo| in_job(repo, "test", SAVED_ONCE, SAVED),
         |repo| in_job(repo, "lint", SAVED, "if: \"!cancelled() && env.CHECK_BASE == ''\"\n        uses: actions/cache/save@"),
         |repo| repo.edit(BUILD_CACHE, |text| text.replace("else before[path][0] for", "else 0 for")),
         |repo| repo.edit(BUILD_CACHE, |text| text.replace("if key[0] not in ours or ", "if ")),
