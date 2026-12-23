@@ -336,12 +336,15 @@ fn word(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, index): (u32, u32
         }
     } else {
         let Some((class, extra)) = class_of(ctx, api, hwnd)? else { return imewnd::missing(ctx, hwnd, 0) };
-        match field {
-            Field::Extra(_) if class.instance == 0 => return Err(unsupported(api, User32Case::OtherClassIndex)),
-            Field::Extra(offset) => extra.and_then(|extra| extra.word(offset, new)).ok_or(WinError::INVALID_INDEX),
-            _ if reads_atom => Ok(u32::from(class.atom)),
-            Field::MenuName | Field::Background | Field::Cursor | Field::Icon | Field::SmallIcon | Field::Module | Field::WindowExtra | Field::ClassExtra
-            | Field::Proc | Field::Style | Field::Atom | Field::Unnamed | Field::Internal | Field::Outside => Err(WinError::INVALID_INDEX),
+        if let Field::Extra(offset) = field {
+            if class.instance == 0 {
+                return Err(unsupported(api, User32Case::OtherClassIndex));
+            }
+            extra.and_then(|extra| extra.word(offset, new)).ok_or(WinError::INVALID_INDEX)
+        } else if reads_atom {
+            Ok(u32::from(class.atom))
+        } else {
+            Err(WinError::INVALID_INDEX)
         }
     };
     reply(ctx, answer)
