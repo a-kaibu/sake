@@ -3133,6 +3133,12 @@ kani = "ddraw_stage_defaults"
 domain = "段とステートの番号からの既定の値"
 
 [[check]]
+apis = ["ddraw!IDirect3DDevice7::QueryInterface", "ddraw!IDirect3DVertexBuffer7::QueryInterface"]
+clauses = []
+kani = "ddraw_child_answers_its_own_iid"
+domain = "任意の頂点バッファと、版ごとのインターフェイス・テクスチャ・明るさの表の、自らの IID"
+
+[[check]]
 apis = ["ddraw!IDirect3DDevice7::SetTextureStageState"]
 clauses = []
 kani = "ddraw_stage_writes"

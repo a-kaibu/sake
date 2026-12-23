@@ -14,7 +14,7 @@ pub(super) fn any_draw() -> DrawVersion {
 }
 
 /// 任意の面の版。
-fn any_surface() -> SurfaceVersion {
+pub(super) fn any_surface() -> SurfaceVersion {
     match kani::any::<u8>() {
         0 => SurfaceVersion::First,
         1 => SurfaceVersion::Second,

@@ -351,6 +351,7 @@ ddraw_attached_kinds	1	Shape::takes・role: 任意の種類・大きさの二つ
 ddraw_attachments_hold_every_asked_bit	33	Caps2::answers: 任意の性質 4 語の二つの組
 ddraw_blt_plan	1	Blt の plan: 全ての 32 ビットの旗、任意の DDBLTFX、転送元の有無と面のキー、色の全ての形式と深度の面。矩形・画素の読み書きを除く
 ddraw_callback_depth	1	記述の二つの形
+ddraw_child_answers_its_own_iid	1	own_iid: 任意の持ち主・形・数・番地の頂点バッファと、面と DirectDraw の全ての版・テクスチャ・明るさの表。問い合わせの IID の読み取りと書き込みを除く
 ddraw_clipper_refusals	1	clipper_refusal: 全ての 32 ビットの旗・出力先・集約。クリッパの作成とゲストへの書き込みを除く
 ddraw_color_key_flags	1	key_flags: 全ての 32 ビットの旗
 ddraw_copies_hold_nothing	1	Owner::borrowed と dropped: 全ての 32 ビットの番地と参照の数

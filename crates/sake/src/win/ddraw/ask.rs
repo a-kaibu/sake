@@ -134,6 +134,20 @@ pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, out): (u
     Ok(Reply::Return(DD_OK))
 }
 
+/// 自分のインターフェイスだけを持つ物の IID。
+///
+/// # 契約
+/// - 拒む: IDirect3DDevice7 と IDirect3DVertexBuffer7 の他の物は `None`
+/// - 後: 物のインターフェイスの IID @kani(ddraw_child_answers_its_own_iid) @test(sake::guests d3d7misc::the_default_host_matches_windows) @test(sake::guests d3d7load::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&Kind) -> Option<[u8; 16]>)]
+pub(super) const fn own_iid(kind: &Kind) -> Option<[u8; 16]> {
+    match kind {
+        Kind::Device7(_) => Some(IID_IDIRECT3DDEVICE7),
+        Kind::VertexBuffer7(_) => Some(IID_IDIRECT3DVERTEXBUFFER7),
+        Kind::Texture { .. } | Kind::Gamma { .. } | Kind::Direct3d { .. } | Kind::Device(_) | Kind::DrawFace { .. } | Kind::Surface(_) | Kind::SurfaceFace { .. } | Kind::Palette(_) | Kind::Clipper(_) => None,
+    }
+}
+
 /// 自分のインターフェイスだけを持つ物の QueryInterface: IDirect3DDevice7 と IDirect3DVertexBuffer7。
 ///
 /// # 契約
@@ -146,11 +160,7 @@ pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, out): (u
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn query_interface_child(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, out): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::QueryInterface";
-    let own = match super::api::kind(ctx.dll(), API, this)? {
-        Kind::Device7(_) => IID_IDIRECT3DDEVICE7,
-        Kind::VertexBuffer7(_) => IID_IDIRECT3DVERTEXBUFFER7,
-        Kind::Texture { .. } | Kind::Gamma { .. } | Kind::Direct3d { .. } | Kind::Device(_) | Kind::DrawFace { .. } | Kind::Surface(_) | Kind::SurfaceFace { .. } | Kind::Palette(_) | Kind::Clipper(_) => return Err(unsupported(API, DdrawCase::OtherDirectDrawKind)),
-    };
+    let own = own_iid(super::api::kind(ctx.dll(), API, this)?).ok_or(unsupported(API, DdrawCase::OtherDirectDrawKind))?;
     if read_iid(ctx, API, iid)? != own {
         return Ok(Reply::Return(E_NOINTERFACE));
     }
@@ -187,3 +197,6 @@ pub(super) fn query_interface_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, 
     lend(ctx, API, out, face)?;
     Ok(Reply::Return(DD_OK))
 }
+
+#[cfg(kani)]
+mod proofs;
