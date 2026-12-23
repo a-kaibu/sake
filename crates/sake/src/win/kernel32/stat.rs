@@ -174,8 +174,10 @@ fn opened(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, no_de
     let key = match target(ctx, api, handle)? {
         Target::File(key) => key,
         Target::Pipe(end) => {
-            let (_, len) = ctx.dll().pipes.extent(end).ok_or(state("ハンドルの指すパイプが無い"))?;
-            return Ok(Ok(Opened { fields: pipe_information(len, end.key.number()), times: [0; 3] }));
+            let pipes = &ctx.dll().pipes;
+            let (_, len) = pipes.extent(end).ok_or(state("ハンドルの指すパイプが無い"))?;
+            let number = pipes.number(end).ok_or(state("ハンドルの指すパイプが無い"))?;
+            return Ok(Ok(Opened { fields: pipe_information(len, number), times: [0; 3] }));
         }
         Target::Null => return Ok(Err(no_device)),
         Target::Fail(error) => return Ok(Err(error)),

@@ -1003,6 +1003,9 @@ msvfw32_draw_flags	1	旗の全ての 32 ビットの値
 msvfw32_next_handle	1	前の番号の全ての 32 ビットの値
 msvfw32_own_size	1	大きさの全ての 32 ビットの組
 multiplications_never_panic_and_stay_in_width	3	全ての幅、全ての 32 ビットの値
+named_pipe_arguments	1	開き方・作り・数の全ての u32
+named_pipe_modes	1	読み方の全ての u32 と、端・区切り・計算機の全ての組
+named_pipe_rights	1	向きの全ての組と、求める権利・開き方の全ての u32
 narrow_arguments_survive_both_ways	1	全ての 16 ビットの番号と wParam と 32 ビットの lParam
 narrow_products_agree_with_the_model_of_arm	5	W の MADD・MSUB の、全てのレジスタの値と全てのフラグ
 narrowing_rounds_to_even	1	0 と、単精度の正規化数の範囲の任意の倍精度
@@ -1062,7 +1065,7 @@ overlapped_notification_modes	1	全ての 32 ビットの旗と、前に消し�
 overlapped_offsets	1	全ての 64 ビットの位置・今の位置・長さと、読むか書くか、FILE_FLAG_OVERLAPPED のファイルか
 overlapped_ranges_fit	1	全ての 64 ビットの位置と 32 ビットの長さ
 overlapped_result	12	GetOverlappedResult と GetOverlappedResultEx (CBMC)。OVERLAPPED の全ての欄・ハンドル・時間と、待ちの全ての答えと待つ間に変わる欄。並行に動く他のスレッドを除く
-overlapped_statuses	1	十一の結果の NTSTATUS と最後のエラー
+overlapped_statuses	1	二十の結果の NTSTATUS と最後のエラー
 packed_header_rules	1	52 バイトの全ての見出し
 packed_offsets_are_below_a_step	1	任意の画素と順位
 packed_rle_rules	5	6 バイトの全ての符号と二つの符号の幅 (3×2 の画像)
@@ -1108,6 +1111,8 @@ performance_frequency_is_one_second_of_ticks	1	定数。周波数 × 1 刻みの
 picture_lines_are_apart	1	8 行までと任意の 16 ビットの間隔・幅・始まり
 pipe_file_numbers	1	識別の全ての u32 の組
 pipe_numbers	1	大きさと見たバイト数の全ての u32
+pipe_placement	1	置いてある量・書く長さ・置ける量の全ての usize
+pipe_rights	1	二つの権利と調べる権利の全ての u32
 placed_pixels_leave_the_rest	9	16 バイトの全ての行と、1 から 64 ビットの画素の全ての番目 (行の外を含む)。それより長い行を除く
 plain_values_survive_both_ways	1	全ての 16 ビットの値と全ての 32 ビットの値
 plug_counts	1	全ての 32 ビットの読み込んだ数と印と三つの数え方。錠と、DLL の並びの検索を除く
@@ -1337,6 +1342,7 @@ user_char_kinds	1	全ての CT_CTYPE1・CT_CTYPE3 の印と求める印の組
 user_char_prev_offset	7	任意の二つの先頭のバイトの範囲と、長さ 1 から 5 の全てのバイト
 user_char_prev_units	8	長さ 1 から 6 の全ての印の並び
 user_child_climb	1	任意の番号・親・探す親と、三つの家族の位置
+user_child_drawing	1	任意の様式
 user_child_enum_reach	1	任意の番号
 user_child_insets	1	任意の様式と拡張の様式
 user_child_notify	1	任意の知らせと番号
@@ -1346,15 +1352,17 @@ user_child_reorder_edge	1	任意の後ろの窓と旗
 user_child_tells	1	任意の番号と拡張の様式、家族の三つの位置
 user_child_window_menu	1	任意の様式とメニューの正しさ。WS_POPUP の無い WS_CHILD だけが ERROR_CHILD_WINDOW_MENU か ERROR_INVALID_MENU_HANDLE を持つこと。ウィンドウの表の探索を除く
 user_class_brush	1	任意の 32 ビットのクラスのブラシの値
-user_class_fields	1	GetClassLongA・SetClassLongA の番号と様式の全ての 32 ビットの値
+user_class_fields	1	番号の全ての 32 ビットの値が指すクラスの値
+user_class_icon_replaced	3	任意の新旧の大きいアイコンと小さいアイコン、アイコンの三つの種類
 user_class_name_clipped	5	任意の 3 バイトの名前と 0 から 4 の余地。先頭の min(長さ, 余地) バイトと NUL。ゲストへの書き込みを除く
-user_class_small_icon	1	任意の 32 ビットの hIconSm と、アイコンの種類・小さいアイコンの状態・題名の欄・使ったことがあるかの全ての組
+user_class_small_icon	1	任意の 32 ビットの hIconSm と、アイコンの種類・小さいアイコンの状態・使ったことがあるかの全ての組
 user_class_usage	1	任意の数
 user_client_coordinates	1	任意の i32 の RECT と点。原点の加減算を 32 ビットで折り返し、二方向の往復と各軸の変位を検査。ウィンドウ検索とゲストの読み書きを除く
 user_client_edges	1	任意の i32 の四辺と枠幅について窓への拡張とクライアントへの縮小の合成が逆転を補正した元の矩形。様式選択・メニュー・ゲストメモリを除く
 user_client_grows	5	client_grows: 画面の座標の全ての長方形の組
 user_clip_release	1	任意の 32 ビットの番地
 user_colors_are_in_the_table	1	user32 が描くのに使う全ての色
+user_combo_arrow	1	任意の 32 ビットの高さ
 user_combo_choose	1	全ての項目の数・選び・位置
 user_control_dialog_codes	1	全てのコントロールの種類と押しボタンの既定の有無。WM_GETDLGCODE の値の DLGC_BUTTON と既定の印。メッセージの送り先を除く
 user_control_etched_size	1	全ての Static の種類と任意の i32 の幅と高さ。刻んだ線の細い向きが 2、長い向きが 2 減ること。様式の解釈を除く
@@ -1391,6 +1399,7 @@ user_drawn_window	1	任意のウィンドウの値と、ハンドルの種類の
 user_encoding_words	3	二つの文字種。関数の名前・終わりの 0 の長さ・IsWindowUnicode の値。文字列の読み書きは試験。
 user_end_paint	1	EndPaint の DC の全ての 32 ビットの値・出どころ・ウィンドウの一致・返した印
 user_ex_style_rewrite	5	ex_style_rewrite: u32 の全ての拡張様式の組
+user_extra_word_exchange	7	6 バイトの追加のバイトと、任意の位置と値
 user_extra_word_fits	1	6 バイトまでの追加のバイトと任意の位置
 user_family_get_parent	1	任意の番号の子・持ち主のあるウィンドウ・親の無いウィンドウと全ての様式。GetParent と GW_OWNER の答え。ウィンドウの表の探索を除く
 user_family_long_words	1	任意の親の番号と子の番号の子、持ち主のある・無いウィンドウ。GWL_HWNDPARENT・GetParent と GWL_ID・GetDlgCtrlID の語、列挙に現れるか。ウィンドウの表の探索を除く
@@ -1410,7 +1419,7 @@ user_from_point_frame	1	全ての様式・大きさ・点
 user_full_menu_item_shape	1	Item::new: 受ける全ての種類と状態、他の欄の全ての u32 の値、名前の有無
 user_get_menu_field	1	任意の子の番号と付けたメニュー。子のウィンドウは子の番号、上のウィンドウは付けたメニュー (無ければ 0)。ウィンドウの表の探索を除く
 user_hidden_move	1	位置と大きさが変わるかの全ての組。ゲストのメモリとメッセージの列を除く
-user_hidden_place_case	1	任意の 32 ビットの様式と、見えるか・メニュー・クライアントの大きさ・活性かの全ての組
+user_hidden_place_case	1	任意の 32 ビットの様式と、見えるか・メニューかの全ての組
 user_hidden_shape	1	任意の 32 ビットの旗
 user_hide_case	2	任意の (子の無いトップレベルか・見えるか・前面でない活性か)
 user_hit_results	1	全 u32 の WM_NCHITTEST の答え

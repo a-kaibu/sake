@@ -12,6 +12,9 @@ mod arm64;
 mod bench;
 #[cfg(test)]
 mod calls;
+/// プログラムの入れ替えの照合。
+#[cfg(test)]
+mod exec;
 /// 列挙の照合。
 #[cfg(test)]
 mod lists;

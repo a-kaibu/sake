@@ -3,7 +3,7 @@
 use sake::host::{StorageError, WallClock};
 use sake::run::Reference;
 use sake_host_fake::{Behavior, FakeHost};
-use sake_linux::disk::home;
+use sake_linux::disk::{Executable, home};
 use sake_process::abort::Abort;
 use sake_linux::end::{Case, End, Signal, Unsupported};
 use sake_linux::input::{Arrival, Input, Span, Whole};
@@ -18,7 +18,7 @@ fn start(exe: &[u8], input: &mut impl Input, options: Options) -> (Outcome, Vec<
     let mut host = FakeHost::new(Behavior::default());
     let identity = Identity { user: 1000, group: 1000, process: 2, parent: 1 };
     let contents = Contents { path: c"guest", arguments: &[c"guest"], environment: &[], identity };
-    let outcome = run(&mut host, input, &mut home(identity, WallClock::FIXED).unwrap(), I386::new(&mut Reference), exe, contents, options);
+    let outcome = run(&mut host, input, &mut home(identity, WallClock::FIXED, Executable { name: c"guest", contents: exe }).unwrap(), I386::new(&mut Reference), contents, options);
     (outcome, host.stdout().to_vec())
 }
 

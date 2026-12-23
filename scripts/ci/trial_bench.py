@@ -6,7 +6,10 @@
 互換が進んだら `--update` で基準を書き直し、差分を PR に残す。前に通っていた所より
 手前の別の API で止まるなら後退なので、`--update` でも書き直さずに落ちる)。実時間 (time.*・*_wall*) と、取り込み表のうちまだ無い関数の
 数 (missing.count) は照らさず、表に出すだけ。missing.count は動きによらず API の一覧だけで決まり、関数を一つ足す度に全ての
-体験版の基準が変わって、開いている全ての PR と衝突していた。
+体験版の基準が変わって、開いている全ての PR と衝突していた。ゲストのメモリの量 (*guest_bytes) は、差が MEMORY_SLACK 以下なら
+同じとみなす。どのプロセスにも読み込む sake 自身の DLL (kernelbase.dll) に関数を足すと、体験版の動きが同じでも全ての体験版で
+ページの単位で動くため。照らす相手はいつも基準の数なので、少しずつ増えても合わせて MEMORY_SLACK を超えれば落ちる
+(`--update` も、差がそれ以下の数は前の基準のまま残す)。
 
   trial_bench.py check <docs/trials.tsv> <基準のディレクトリ> <出力のディレクトリ> [--update]
       出力のディレクトリの <sha>.summary (summary の出力) と <sha>.seconds (実時間) を読み、基準と照らす。
@@ -19,9 +22,25 @@
 import os
 import sys
 
+# ゲストのメモリの量の、同じとみなす差 (バイト)。一番小さい体験版の最大 (約 6.7 MB) の 1 %。
+MEMORY_SLACK = 64 * 1024
+
+
 def shown_only(key):
     """照らさない数 (実時間は機械で変わり、まだ無い関数の数は API の一覧だけで決まる)。"""
     return key.startswith("time.") or "_wall" in key or key == "missing.count"
+
+
+def same(key, expected, got):
+    """基準の数と測った数が同じか。ゲストのメモリの量だけは MEMORY_SLACK までの差を同じとみなす。"""
+    if key.endswith("guest_bytes") and expected.isdigit() and got.isdigit():
+        return abs(int(expected) - int(got)) <= MEMORY_SLACK
+    return expected == got
+
+
+def settled(before, got):
+    """書き直す基準。前の基準と同じとみなす数は前のまま残す。"""
+    return {key: before[key] if key in before and same(key, before[key], value) else value for key, value in got.items()}
 
 
 def parse_summary(text):
@@ -66,7 +85,7 @@ def compare(expected, got):
             problems.append(f"{key}: 基準 {expected[key]}、測った数に無い")
         elif key not in expected:
             problems.append(f"{key}: 基準に無い (測った数 {got[key]})")
-        elif expected[key] != got[key]:
+        elif not same(key, expected[key], got[key]):
             problems.append(f"{key}: 基準 {expected[key]} → {got[key]}")
     return problems
 
@@ -144,7 +163,7 @@ def check(trials, baselines, outputs, update):
             failed = True
             continue
         if update:
-            write_table(baseline, got)
+            write_table(baseline, settled(before, got))
             print(f"updated   {baseline}")
             continue
         if not os.path.exists(baseline):
