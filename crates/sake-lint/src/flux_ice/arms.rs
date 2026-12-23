@@ -126,12 +126,10 @@ pub(super) fn summed(repo: &mut Repo) {
 #[cfg(test)]
 mod tests {
     use super::{DOTTED, HEADED, SUMMED, check};
-    use crate::Report;
+    use super::super::found_in;
 
     fn count(text: &str) -> usize {
-        let mut report = Report::new("flux-ice");
-        check("sample.rs", &text.lines().collect::<Vec<_>>(), &mut report);
-        report.findings.len()
+        found_in(check, text)
     }
 
     #[test]

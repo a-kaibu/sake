@@ -13,15 +13,27 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "target/kikizake"
 REV = (ROOT / "docs/kikizake.rev").read_text().strip()
-# スイート、gdi.c 以外のモジュール (空白で区切る)、採用するケース名の正規表現、固定件数
+# スイート、runner のモジュール、採用するケース名の正規表現、固定件数
 SUITES = {
     # 16/24/32 ビットと 8 ビットの間の変換は色表の環境差があり、別途照合する。
-    "pixel": ("", r"pixel-\d+|dibits-(?!(?:8-(?:16|16565|24|32)|(?:16|16565|24|32)-8)$)\d+-\d+", 48),
-    "lines": ("gdiline", r".+", 673),
-    "region": ("gdirgn", r"(?:combine|draw|query|clip|selclip)-.+", 421),
-    "stretch": ("", r"scale-[xy]", 2),
-    "d3d8draw": ("d3d9 d3d9draw d3d8draw", r".+", 2108),
+    "pixel": (("gdi",), r"pixel-\d+|dibits-(?!(?:8-(?:16|16565|24|32)|(?:16|16565|24|32)-8)$)\d+-\d+", 48),
+    "lines": (("gdi", "gdiline"), r".+", 673),
+    "region": (("gdi", "gdirgn"), r"(?:combine|draw|query|clip|selclip)-.+", 421),
+    "stretch": (("gdi",), r"scale-[xy]", 2),
+    # DirectDraw の面・クリッパ・色表・DC・Lock・Flip・8 ビットの転送の、全てのケース。
+    "ddraw": (("ddraw",), r".+", 354),
+    "ddclip": (("ddraw",), r".+", 251),
+    "ddpal": (("ddraw",), r".+", 98),
+    "dddc": (("ddraw",), r".+", 48),
+    "ddlock": (("ddraw",), r".+", 95),
+    "ddflip": (("ddraw",), r".+", 68),
+    "dd8": (("ddraw",), r".+", 67),
+    "d3d8draw": (("gdi", "d3d9", "d3d9draw", "d3d8draw"), r".+", 2108),
 }
+
+# ビデオメモリの面の行の幅は表示のドライバーが決める (kikizake の DDRAW.VID: 計測機は 4 か 8 の倍数、RTX 2080 Ti の
+# Windows は 128 の倍数)。sake は 128 の倍数の方 (guest/ddver.golden) に合わせるので、記述とその直後の Lock のこの欄だけを比べない。
+VIDEO_DESC = re.compile(rb"(?m)^(desc [0-9a-f]{8} \d+ \d+ )\d+( [0-9a-f]{4}[4-7c-f][0-9a-f]{3} .*)(\nlock )?(?(3)\d+)")
 
 
 def source(repo, path):
@@ -42,6 +54,11 @@ def select(data, pattern, count):
     return names, b"".join(block for _, block in selected)
 
 
+def comparable(output):
+    """表示のドライバーで変わる欄を除いた出力。"""
+    return VIDEO_DESC.sub(lambda row: row[1] + b"driver" + row[2] + (row[3] + b"driver" if row[3] else b""), output)
+
+
 # 一つの実行ファイルに入れるケースの数。ケースは互いに独立なので、分けて並べて動かす (一つの組が他の全ての組より長い)。
 CHUNK = 64
 
@@ -54,7 +71,7 @@ def chunks(names, body, expected):
     return [(b"".join(inputs[at:at + CHUNK]), b"".join(answers[at:at + CHUNK])) for at in range(0, len(names), CHUNK)]
 
 
-def prepare(repo, suite, module, pattern, count):
+def prepare(repo, suite, modules, pattern, count):
     """組を分けた一つずつの照合 (呼ぶと、違いの行の一覧を返す)。"""
     cases = source(repo, f"cases/{suite}.txt")
     golden = f"golden/{suite}-32"
@@ -67,9 +84,9 @@ def prepare(repo, suite, module, pattern, count):
     if names != recorded:
         raise ValueError(f"{suite}: 入力と記録のケースが異なる")
     exit_code = int(source(repo, f"{golden}/exit"))
-    modules = ["gdi", *module.split()]
     sources = [m + ".c" for m in modules]
-    files = {name: source(repo, "runner/" + name) for name in ("main.c", "core.h", "gdi.h", *sources)}
+    headers = ["core.h", "gdi.h"] if "gdi" in modules else ["core.h"]
+    files = {name: source(repo, "runner/" + name) for name in ("main.c", *headers, *sources)}
     parts = chunks(names, body, expected)
     return [lambda at=at, part=part: compare(OUT / suite / str(at), suite, modules, files, part[0], header + part[1] + b"done\n", exit_code)
             for at, part in enumerate(parts)]
@@ -112,6 +129,7 @@ def compare(work, suite, modules, files, body, expected, exit_code):
     actual = run.stdout.replace(b"\r\n", b"\n")
     (work / "actual.txt").write_bytes(actual)
     (work / "expected.txt").write_bytes(expected)
+    actual, expected = comparable(actual), comparable(expected)
     if actual != expected or run.returncode != exit_code:
         found = [f"{work}: 出力または終了コードが不一致 ({run.returncode} / {exit_code})"]
         return found + list(islice(difflib.unified_diff(expected.decode().splitlines(), actual.decode().splitlines(), lineterm=""), 36))
