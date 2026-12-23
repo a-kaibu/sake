@@ -662,15 +662,15 @@ apis = [
     "d3d8!IDirect3DCubeTexture8::GetPriority", "d3d8!IDirect3DCubeTexture8::GetPrivateData", "d3d8!IDirect3DCubeTexture8::GetType",
     "d3d8!IDirect3DCubeTexture8::PreLoad", "d3d8!IDirect3DCubeTexture8::QueryInterface", "d3d8!IDirect3DCubeTexture8::SetLOD",
     "d3d8!IDirect3DCubeTexture8::SetPriority", "d3d8!IDirect3DCubeTexture8::SetPrivateData", "d3d8!IDirect3DCubeTexture8::UnlockRect",
-    "d3d8!IDirect3DDevice8::BeginScene", "d3d8!IDirect3DDevice8::DeletePatch", "d3d8!IDirect3DDevice8::DeletePixelShader",
+    "d3d8!IDirect3DDevice8::BeginScene", "d3d8!IDirect3DDevice8::DeletePatch", "d3d8!IDirect3DDevice8::DrawRectPatch", "d3d8!IDirect3DDevice8::DrawTriPatch", "d3d8!IDirect3DDevice8::DeletePixelShader",
     "d3d8!IDirect3DDevice8::DeleteVertexShader", "d3d8!IDirect3DDevice8::EndScene", "d3d8!IDirect3DDevice8::GetAvailableTextureMem",
     "d3d8!IDirect3DDevice8::GetBackBuffer", "d3d8!IDirect3DDevice8::GetClipStatus", "d3d8!IDirect3DDevice8::GetCreationParameters",
     "d3d8!IDirect3DDevice8::GetDepthStencilSurface", "d3d8!IDirect3DDevice8::GetDirect3D", "d3d8!IDirect3DDevice8::GetGammaRamp",
     "d3d8!IDirect3DDevice8::GetInfo", "d3d8!IDirect3DDevice8::GetPaletteEntries", "d3d8!IDirect3DDevice8::GetPixelShaderFunction",
     "d3d8!IDirect3DDevice8::GetRenderTarget", "d3d8!IDirect3DDevice8::GetVertexShaderDeclaration", "d3d8!IDirect3DDevice8::GetVertexShaderFunction",
     "d3d8!IDirect3DDevice8::Present", "d3d8!IDirect3DDevice8::QueryInterface", "d3d8!IDirect3DDevice8::ResourceManagerDiscardBytes",
-    "d3d8!IDirect3DDevice8::SetClipStatus", "d3d8!IDirect3DDevice8::SetCursorProperties", "d3d8!IDirect3DDevice8::SetGammaRamp",
-    "d3d8!IDirect3DDevice8::SetPaletteEntries", "d3d8!IDirect3DDevice8::SetRenderTarget", "d3d8!IDirect3DDevice8::ShowCursor",
+    "d3d8!IDirect3DDevice8::SetClipStatus", "d3d8!IDirect3DDevice8::SetGammaRamp",
+    "d3d8!IDirect3DDevice8::SetPaletteEntries", "d3d8!IDirect3DDevice8::SetRenderTarget", "d3d8!IDirect3DDevice8::SetCursorPosition", "d3d8!IDirect3DDevice8::SetCursorProperties", "d3d8!IDirect3DDevice8::GetFrontBuffer", "d3d8!IDirect3DDevice8::ShowCursor",
     "d3d8!IDirect3DDevice8::TestCooperativeLevel", "d3d8!IDirect3DDevice8::ValidateDevice", "d3d8!IDirect3DIndexBuffer8::FreePrivateData",
     "d3d8!IDirect3DIndexBuffer8::GetDevice", "d3d8!IDirect3DIndexBuffer8::GetPriority", "d3d8!IDirect3DIndexBuffer8::GetPrivateData",
     "d3d8!IDirect3DIndexBuffer8::GetType", "d3d8!IDirect3DIndexBuffer8::Lock", "d3d8!IDirect3DIndexBuffer8::PreLoad",
@@ -2671,6 +2671,24 @@ kani = "d3d12_places_follow_the_version"
 domain = "任意の三つの番地・塊の版・頼む版"
 
 [[check]]
+apis = ["d3d8!IDirect3DDevice8::GetRasterStatus", "d3d9!IDirect3DDevice9::GetRasterStatus"]
+clauses = []
+kani = "d3d9_raster_wraps"
+domain = "毎秒 64 枚の走査線の位置。無い鎖と書き込みは guest/d3d9state.c の縦断試験"
+
+[[check]]
+apis = ["d3d8!IDirect3DDevice8::ProcessVertices"]
+clauses = []
+kani = "fixed3d_layouts"
+domain = "全ての頂点の形の、欄の数とバイト数。変換した値は guest/d3d8process.c の縦断試験"
+
+[[check]]
+apis = ["d3d8!IDirect3DDevice8::SetCursorProperties"]
+clauses = []
+kani = "d3d8_cursor_spots"
+domain = "絵の中の指す所と画素が、写した後も中にあること。絵と答えは guest/d3d8cursor.c の縦断試験"
+
+[[check]]
 apis = ["d3d9!Direct3DCreate9"]
 clauses = []
 kani = "d3d9_versions"
@@ -2795,12 +2813,6 @@ apis = ["d3d9!IDirect3DDevice9::GetFVF", "d3d9!IDirect3DDevice9::GetVertexDeclar
 clauses = []
 kani = "d3d9_layout_round_trip"
 domain = "据えた頂点の並びを覚える三語の往復。据え方ごとの答えは guest/d3d9own.c の縦断試験"
-
-[[check]]
-apis = ["d3d9!IDirect3DDevice9::GetRasterStatus"]
-clauses = []
-kani = "d3d9_raster_wraps"
-domain = "毎秒 64 枚の走査線の位置。無い鎖と書き込みは guest/d3d9state.c の縦断試験"
 
 [[check]]
 apis = ["d3d9!IDirect3DDevice9::SetDialogBoxMode"]
@@ -3629,6 +3641,11 @@ test = "sake::gdi gdi::exhaustive_rop3_truth_table"
 domain = "ROP3 全 256 番号 × P,S,D 各 1 bit の全 8 入力。出力ビットと S,P への依存性。転送・クリップを除く"
 
 [[check]]
+apis = ["gdi32!ChoosePixelFormat", "opengl32!wglChoosePixelFormat"]
+clauses = []
+kani = "gl_format_chosen"
+
+[[check]]
 apis = ["gdi32!CombineRgn"]
 clauses = ["GDI.RGN.COMBINE", "GDI.RGN.COPY"]
 test = "sake win::gdi32::regions::scanline::tests::exhaustive_region_boolean_algebra"
@@ -3711,6 +3728,11 @@ apis = ["gdi32!CreateICA"]
 clauses = []
 kani = "gdi_display_transitions"
 domain = "ReleaseDC と DeleteDC の、DC の三つの段階の全ての遷移"
+
+[[check]]
+apis = ["gdi32!DescribePixelFormat", "opengl32!wglDescribePixelFormat"]
+clauses = []
+kani = "gl_format_answers"
 
 [[check]]
 apis = ["gdi32!EnumFontFamiliesA", "gdi32!EnumFontFamiliesExA", "gdi32!EnumFontFamiliesW", "gdi32!EnumFontsA", "gdi32!EnumFontsW"]
@@ -3997,6 +4019,11 @@ kani = "gdi_device_pixels_spare"
 domain = "装置のビットマップへ描く前の判定: 上の 8 ビットを残したビットマップ (LoadBitmapA の 32 ビット BI_RGB) は KeptSpareBytes で断る"
 
 [[check]]
+apis = ["gdi32!GetPixelFormat", "opengl32!wglGetPixelFormat"]
+clauses = []
+kani = "gl_format_numbers"
+
+[[check]]
 apis = ["gdi32!GetTextCharset", "gdi32!GetTextCharsetInfo"]
 clauses = []
 kani = "gdi_font_signature"
@@ -4106,6 +4133,16 @@ apis = ["gdi32!SetMapMode", "gdi32!GetMapMode"]
 clauses = []
 kani = "gdi_map_mode_step"
 domain = "全ての形"
+
+[[check]]
+apis = ["gdi32!SetPixelFormat", "opengl32!wglSetPixelFormat"]
+clauses = []
+kani = "gl_format_kept"
+
+[[check]]
+apis = ["gdi32!SwapBuffers", "opengl32!wglSwapBuffers", "opengl32!wglSwapLayerBuffers", "opengl32!wglSwapMultipleBuffers"]
+clauses = []
+kani = "gl_format_swaps"
 
 [[check]]
 apis = ["gdi32!TextOutA"]
@@ -7604,6 +7641,191 @@ apis = ["oleaut32!VariantInit"]
 clauses = []
 kani = "oleaut_variant_clearing"
 domain = "VariantInit の書く種類 0 を含む、全ての 16 ビットの種類の持つもの。書く 16 バイトは guest/varhold.c の縦断試験。"
+
+[[check]]
+apis = ["opengl32!glAccum"]
+clauses = []
+kani = "gl_accum_values"
+
+[[check]]
+apis = ["opengl32!glAlphaFunc", "opengl32!glLineStipple", "opengl32!glLineWidth", "opengl32!glPointSize", "opengl32!glScissor", "opengl32!glViewport"]
+clauses = []
+kani = "gl_command_ranges"
+
+[[check]]
+apis = ["opengl32!glBegin", "opengl32!glCullFace", "opengl32!glDepthFunc", "opengl32!glFrontFace", "opengl32!glLogicOp", "opengl32!glMatrixMode", "opengl32!glShadeModel"]
+clauses = []
+kani = "gl_command_words"
+
+[[check]]
+apis = ["opengl32!glBitmap"]
+clauses = []
+kani = "gl_image_rows"
+
+[[check]]
+apis = ["opengl32!glBlendFunc", "opengl32!glPolygonMode"]
+clauses = []
+kani = "gl_command_pairs"
+
+[[check]]
+apis = ["opengl32!glClear"]
+clauses = []
+kani = "gl_clear_buffers"
+
+[[check]]
+apis = ["opengl32!glClearAccum", "opengl32!glClearColor", "opengl32!glClearDepth", "opengl32!glClearIndex", "opengl32!glClearStencil", "opengl32!glColorMask", "opengl32!glDepthMask", "opengl32!glDepthRange", "opengl32!glIndexMask", "opengl32!glStencilMask"]
+clauses = []
+kani = "gl_command_buffers"
+
+[[check]]
+apis = ["opengl32!glClipPlane"]
+clauses = []
+kani = "gl_command_planes"
+
+[[check]]
+apis = ["opengl32!glColor3b", "opengl32!glColor3bv", "opengl32!glColor3s", "opengl32!glColor3sv", "opengl32!glColor3ub", "opengl32!glColor3ubv", "opengl32!glColor3us", "opengl32!glColor3usv", "opengl32!glColor4b", "opengl32!glColor4bv", "opengl32!glColor4s", "opengl32!glColor4sv", "opengl32!glColor4ub", "opengl32!glColor4ubv", "opengl32!glColor4us", "opengl32!glColor4usv", "opengl32!glIndexs", "opengl32!glIndexsv", "opengl32!glIndexub", "opengl32!glIndexubv", "opengl32!glNormal3b", "opengl32!glNormal3bv", "opengl32!glNormal3s", "opengl32!glNormal3sv"]
+clauses = []
+kani = "gl_component_integers"
+
+[[check]]
+apis = ["opengl32!glColor3d", "opengl32!glColor3dv", "opengl32!glColor3f", "opengl32!glColor3fv", "opengl32!glColor3i", "opengl32!glColor3iv", "opengl32!glColor3ui", "opengl32!glColor3uiv", "opengl32!glColor4d", "opengl32!glColor4dv", "opengl32!glColor4f", "opengl32!glColor4fv", "opengl32!glColor4i", "opengl32!glColor4iv", "opengl32!glColor4ui", "opengl32!glColor4uiv", "opengl32!glIndexd", "opengl32!glIndexdv", "opengl32!glIndexf", "opengl32!glIndexfv", "opengl32!glIndexi", "opengl32!glIndexiv", "opengl32!glNormal3d", "opengl32!glNormal3dv", "opengl32!glNormal3f", "opengl32!glNormal3fv", "opengl32!glNormal3i", "opengl32!glNormal3iv"]
+clauses = []
+kani = "gl_component_words"
+
+[[check]]
+apis = ["opengl32!glColorMaterial", "opengl32!glStencilFunc", "opengl32!glStencilOp"]
+clauses = []
+kani = "gl_command_triples"
+
+[[check]]
+apis = ["opengl32!glCopyPixels"]
+clauses = []
+kani = "gl_copy_args"
+
+[[check]]
+apis = ["opengl32!glDisable", "opengl32!glEnable", "opengl32!glIsEnabled"]
+clauses = []
+kani = "gl_command_enable"
+
+[[check]]
+apis = ["opengl32!glDrawBuffer", "opengl32!glReadBuffer"]
+clauses = []
+kani = "gl_command_sides"
+
+[[check]]
+apis = ["opengl32!glEdgeFlag", "opengl32!glEdgeFlagv", "opengl32!glPixelZoom", "opengl32!glPolygonOffset"]
+clauses = []
+kani = "gl_command_current"
+
+[[check]]
+apis = ["opengl32!glEnd", "opengl32!glFinish", "opengl32!glFlush"]
+clauses = []
+kani = "gl_command_between"
+
+[[check]]
+apis = ["opengl32!glFogf", "opengl32!glFogfv", "opengl32!glFogi", "opengl32!glFogiv", "opengl32!glLightModelf", "opengl32!glLightModelfv", "opengl32!glLightModeli", "opengl32!glLightModeliv", "opengl32!glLightf", "opengl32!glLightfv", "opengl32!glLighti", "opengl32!glLightiv", "opengl32!glMaterialf", "opengl32!glMaterialfv", "opengl32!glMateriali", "opengl32!glMaterialiv"]
+clauses = []
+kani = "gl_command_lighting"
+
+[[check]]
+apis = ["opengl32!glFrustum", "opengl32!glOrtho"]
+clauses = []
+kani = "gl_matrix_projections"
+
+[[check]]
+apis = ["opengl32!glGetBooleanv", "opengl32!glGetDoublev", "opengl32!glGetFloatv", "opengl32!glGetIntegerv"]
+clauses = []
+kani = "gl_value_forms"
+
+[[check]]
+apis = ["opengl32!glGetClipPlane", "opengl32!glGetLightfv", "opengl32!glGetLightiv", "opengl32!glGetMaterialfv", "opengl32!glGetMaterialiv", "opengl32!glGetString"]
+clauses = []
+kani = "gl_query_lengths"
+
+[[check]]
+apis = ["opengl32!glGetError"]
+clauses = []
+kani = "gl_first_error"
+
+[[check]]
+apis = ["opengl32!glGetPixelMapfv", "opengl32!glGetPixelMapuiv", "opengl32!glGetPixelMapusv"]
+clauses = []
+kani = "gl_map_entries"
+
+[[check]]
+apis = ["opengl32!glGetPolygonStipple", "opengl32!glPolygonStipple"]
+clauses = []
+kani = "gl_image_rows"
+
+[[check]]
+apis = ["opengl32!glHint"]
+clauses = []
+kani = "gl_command_hint"
+
+[[check]]
+apis = ["opengl32!glLoadIdentity", "opengl32!glLoadMatrixd", "opengl32!glLoadMatrixf", "opengl32!glPopMatrix", "opengl32!glPushMatrix"]
+clauses = []
+kani = "gl_matrix_stacks"
+
+[[check]]
+apis = ["opengl32!glMultMatrixd", "opengl32!glMultMatrixf", "opengl32!glScaled", "opengl32!glScalef", "opengl32!glTranslated", "opengl32!glTranslatef"]
+clauses = []
+kani = "gl_matrix_products"
+
+[[check]]
+apis = ["opengl32!glPixelMapfv", "opengl32!glPixelMapuiv", "opengl32!glPixelMapusv"]
+clauses = []
+kani = "gl_map_sizes"
+
+[[check]]
+apis = ["opengl32!glPixelStoref", "opengl32!glPixelStorei", "opengl32!glPixelTransferf", "opengl32!glPixelTransferi"]
+clauses = []
+kani = "gl_command_pixels"
+
+[[check]]
+apis = ["opengl32!glPopAttrib", "opengl32!glPushAttrib"]
+clauses = []
+kani = "gl_attributes"
+
+[[check]]
+apis = ["opengl32!glRasterPos2d", "opengl32!glRasterPos2dv", "opengl32!glRasterPos2f", "opengl32!glRasterPos2fv", "opengl32!glRasterPos2i", "opengl32!glRasterPos2iv", "opengl32!glRasterPos3d", "opengl32!glRasterPos3dv", "opengl32!glRasterPos3f", "opengl32!glRasterPos3fv", "opengl32!glRasterPos3i", "opengl32!glRasterPos3iv", "opengl32!glRasterPos4d", "opengl32!glRasterPos4dv", "opengl32!glRasterPos4f", "opengl32!glRasterPos4fv", "opengl32!glRasterPos4i", "opengl32!glRasterPos4iv", "opengl32!glRectd", "opengl32!glRectdv", "opengl32!glRectf", "opengl32!glRectfv", "opengl32!glRecti", "opengl32!glRectiv", "opengl32!glVertex2d", "opengl32!glVertex2dv", "opengl32!glVertex2f", "opengl32!glVertex2fv", "opengl32!glVertex2i", "opengl32!glVertex2iv", "opengl32!glVertex3d", "opengl32!glVertex3dv", "opengl32!glVertex3f", "opengl32!glVertex3fv", "opengl32!glVertex3i", "opengl32!glVertex3iv", "opengl32!glVertex4d", "opengl32!glVertex4dv", "opengl32!glVertex4f", "opengl32!glVertex4fv", "opengl32!glVertex4i", "opengl32!glVertex4iv"]
+clauses = []
+kani = "gl_component_words"
+
+[[check]]
+apis = ["opengl32!glRasterPos2s", "opengl32!glRasterPos2sv", "opengl32!glRasterPos3s", "opengl32!glRasterPos3sv", "opengl32!glRasterPos4s", "opengl32!glRasterPos4sv", "opengl32!glRects", "opengl32!glRectsv", "opengl32!glVertex2s", "opengl32!glVertex2sv", "opengl32!glVertex3s", "opengl32!glVertex3sv", "opengl32!glVertex4s", "opengl32!glVertex4sv"]
+clauses = []
+kani = "gl_component_integers"
+
+[[check]]
+apis = ["opengl32!glReadPixels", "opengl32!glDrawPixels"]
+clauses = []
+kani = "gl_image_args"
+
+[[check]]
+apis = ["opengl32!glRotated", "opengl32!glRotatef"]
+clauses = []
+kani = "gl_matrix_rotation"
+
+[[check]]
+apis = ["opengl32!wglCopyContext", "opengl32!wglDeleteContext", "opengl32!wglShareLists"]
+clauses = []
+kani = "gl_context_ends"
+
+[[check]]
+apis = ["opengl32!wglCreateContext"]
+clauses = []
+kani = "gl_context_starts"
+
+[[check]]
+apis = ["opengl32!wglCreateLayerContext", "opengl32!wglDescribeLayerPlane", "opengl32!wglGetLayerPaletteEntries", "opengl32!wglRealizeLayerPalette", "opengl32!wglSetLayerPaletteEntries"]
+clauses = []
+kani = "gl_layer_planes"
+
+[[check]]
+apis = ["opengl32!wglGetCurrentContext", "opengl32!wglGetCurrentDC", "opengl32!wglMakeCurrent"]
+clauses = []
+kani = "gl_context_links"
 
 [[check]]
 apis = ["psapi!EnumProcessModules"]

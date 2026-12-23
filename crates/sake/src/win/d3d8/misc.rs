@@ -1,5 +1,6 @@
-//! 装置の、描く状態に関わらない方法: マウスの印、ガンマの表、GetInfo、ValidateDevice、残りの資源。
+//! 装置の、描く状態に関わらない方法: ガンマの表、GetInfo、ValidateDevice、残りの資源。
 
+use super::adapter::DISPLAY_MODE;
 use super::image::put_words;
 use super::{D3D_OK, D3d8, INVALIDCALL};
 use crate::end::End;
@@ -9,6 +10,7 @@ use crate::win::abi::{self, Guest};
 use crate::win::api::unsupported;
 use crate::win::cases::D3d8Case;
 use crate::win::ctx::Ctx;
+use crate::win::d3d::beam::raster_status;
 
 /// E_FAIL。
 const FAIL: u32 = 0x8000_4005;
@@ -51,38 +53,6 @@ pub(super) fn resource_manager_discard_bytes(ctx: &mut Ctx<'_, '_, D3d8>, (this,
     const API: &str = "IDirect3DDevice8::ResourceManagerDiscardBytes";
     ctx.dll().device(API, this)?;
     Ok(Reply::Return(D3D_OK))
-}
-
-/// IDirect3DDevice8::SetCursorProperties。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でないか、絵を渡せば `End`
-/// - 後: 絵が NULL なら INVALIDCALL @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_cursor_properties(ctx: &mut Ctx<'_, '_, D3d8>, (this, _x, _y, image): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::SetCursorProperties";
-    ctx.dll().device(API, this)?;
-    if image == 0 { Ok(Reply::Return(INVALIDCALL)) } else { Err(unsupported(API, D3d8Case::CursorImage)) }
-}
-
-/// IDirect3DDevice8::ShowCursor — 絵を据えた印は無い。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でなければ `End`
-/// - 後: 前に見えていたか (いつも 0) @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn show_cursor(ctx: &mut Ctx<'_, '_, D3d8>, (this, _show): (u32, u32)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::ShowCursor";
-    ctx.dll().device(API, this)?;
-    Ok(Reply::Return(0))
 }
 
 /// 据えていない D3DGAMMARAMP。
@@ -193,4 +163,52 @@ pub(super) fn delete_patch(ctx: &mut Ctx<'_, '_, D3d8>, (this, _handle): (u32, u
     const API: &str = "IDirect3DDevice8::DeletePatch";
     ctx.dll().device(API, this)?;
     Ok(Reply::Return(INVALIDCALL))
+}
+
+/// IDirect3DDevice8::DrawRectPatch — 描画装置は曲面を描けない (D3DCAPS8 の DevCaps に曲面の旗が無い)。
+///
+/// # 契約
+/// - 拒む: IDirect3DDevice8 でなければ `End`
+/// - 後: E_FAIL @test(sake::guests d3d8draw::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn draw_rect_patch(ctx: &mut Ctx<'_, '_, D3d8>, (this, _handle, _segments, _info): (u32, u32, u32, u32)) -> Result<Reply, End> {
+    ctx.dll().device("IDirect3DDevice8::DrawRectPatch", this)?;
+    Ok(Reply::Return(FAIL))
+}
+
+/// IDirect3DDevice8::DrawTriPatch — [`draw_rect_patch`] と同じく描けない。
+///
+/// # 契約
+/// - 拒む: IDirect3DDevice8 でなければ `End`
+/// - 後: E_FAIL @test(sake::guests d3d8draw::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn draw_tri_patch(ctx: &mut Ctx<'_, '_, D3d8>, (this, _handle, _segments, _info): (u32, u32, u32, u32)) -> Result<Reply, End> {
+    ctx.dll().device("IDirect3DDevice8::DrawTriPatch", this)?;
+    Ok(Reply::Return(FAIL))
+}
+
+/// IDirect3DDevice8::GetRasterStatus。
+///
+/// # 契約
+/// - 拒む: IDirect3DDevice8 でないか、書けない出力先なら `End`
+/// - 後: `out` に今の時刻の [`raster_status`] を書いて D3D_OK @test(sake::guests d3d8draw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Result<Reply, End>)]
+pub(super) fn get_raster_status(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (u32, u32)) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice8::GetRasterStatus";
+    ctx.dll().device(API, this)?;
+    let words = raster_status(ctx.now().nanos(), DISPLAY_MODE)?;
+    put_words(ctx, API, out, &words)?;
+    Ok(Reply::Return(D3D_OK))
 }

@@ -6028,6 +6028,20 @@ verified = ["d3d8draw.golden: kind.up, after.up", "d3d8scene.golden: scene"]
 
 [[api]]
 module = "d3d8"
+name = "IDirect3DDevice8::DrawRectPatch"
+contract = "曲面は描けず、いつも E_FAIL。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8draw.golden: rect.outside, rect, rect.1"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::DrawTriPatch"
+contract = "曲面は描けず、いつも E_FAIL。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8draw.golden: tri.outside, tri, tri.1"]
+
+[[api]]
+module = "d3d8"
 name = "IDirect3DDevice8::EndScene"
 contract = "描き終えて D3D_OK。描いていなければ INVALIDCALL。"
 unsupported = ["D3d8Case::NotDirect3dObject"]
@@ -6112,6 +6126,13 @@ verified = ["d3d8init.golden: mode"]
 
 [[api]]
 module = "d3d8"
+name = "IDirect3DDevice8::GetFrontBuffer"
+contract = "画面の全体をアルファ 0xFF で面の左上へ写して D3D_OK。外の画素は変わらない。面が NULL か、D3DPOOL_SYSTEMMEM と D3DPOOL_SCRATCH でないか、A8R8G8B8 でないか、画面より小さければ INVALIDCALL。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8cursor.golden: front, front.pixels, front.target.got, front.texture.got"]
+
+[[api]]
+module = "d3d8"
 name = "IDirect3DDevice8::GetGammaRamp"
 contract = "覚えた表か、番号そのものの表を書いて 0。"
 unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
@@ -6179,6 +6200,13 @@ name = "IDirect3DDevice8::GetPixelShaderFunction"
 contract = "コードの語とバイト数を書いて D3D_OK。"
 unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::ShaderHandle", "D3d8Case::ShaderSize", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
 verified = ["d3d8state.golden: ps.function"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::GetRasterStatus"
+contract = "帰線の間か (帰線の間は走査線 0) と今の走査線の 8 バイトを書いて D3D_OK。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8draw.golden: raster"]
 
 [[api]]
 module = "d3d8"
@@ -6280,6 +6308,13 @@ verified = ["d3d8init.golden: scene.present, present, present.rect, present.dest
 
 [[api]]
 module = "d3d8"
+name = "IDirect3DDevice8::ProcessVertices"
+contract = "流れ 0 の頂点を今の行列・光・霧・座標の作り方で変換し、行き先のバッファの形で書いて D3D_OK。行き先が変換した位置を持たないか、書く座標が収まらないか、混ぜる重みが足りなければ、何も書かずに INVALIDCALL。書く順とはみ出す語は docs/measured/d3d8.md。"
+unsupported = ["D3d8Case::DrawShader", "D3d8Case::DrawState", "D3d8Case::DrawVertex", "D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8process.golden: shape, coordinates, stream, haze, overrun"]
+
+[[api]]
+module = "d3d8"
 name = "IDirect3DDevice8::QueryInterface"
 contract = "identify の答え。"
 unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
@@ -6329,10 +6364,17 @@ verified = ["d3d8state.golden: palette.current, palette.current.unset"]
 
 [[api]]
 module = "d3d8"
+name = "IDirect3DDevice8::SetCursorPosition"
+contract = "装置の印があれば、見せていなくても SetCursorPos と同じにカーソルを動かす。印が無ければ何もしない。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8cursor.golden: rest.moved, rest.moved.hidden"]
+
+[[api]]
+module = "d3d8"
 name = "IDirect3DDevice8::SetCursorProperties"
-contract = "絵が NULL なら INVALIDCALL。"
-unsupported = ["D3d8Case::CursorImage", "D3d8Case::NotDirect3dObject"]
-verified = ["d3d8state.golden: cursor.none"]
+contract = "絵を一番近いテクセルで 32x32 に写し、アルファが 0xFF の画素だけが見える印を作って D3D_OK。前の印が今のカーソルなら新しい印に替わる。絵が NULL なら前の印のまま INVALIDCALL。A8R8G8B8 でないか、大きさが 2 の冪でないか、指す所が絵の外なら、前の印を消して INVALIDCALL。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8state.golden: cursor.none", "d3d8cursor.golden: set, shades", "d3d8curfail.golden: size, fail.null, fail.good, spot, form.set"]
 
 [[api]]
 module = "d3d8"
@@ -6449,9 +6491,9 @@ verified = ["d3d8init.golden: view.set", "d3d8state.golden: viewport.set"]
 [[api]]
 module = "d3d8"
 name = "IDirect3DDevice8::ShowCursor"
-contract = "前に見えていたか (いつも 0)。"
+contract = "印を今のカーソルに据えるか (0 でなければ)、今のカーソルを NULL にして、前に印が今のカーソルだったかを返す。印が無ければ何もせず 0。"
 unsupported = ["D3d8Case::NotDirect3dObject"]
-verified = ["d3d8state.golden: cursor.show"]
+verified = ["d3d8state.golden: cursor.show", "d3d8cursor.golden: show, hide, show.again, hide.again"]
 
 [[api]]
 module = "d3d8"
@@ -17693,6 +17735,13 @@ verified = ["gdi.golden: srccopy.row, srcinvert.row, dspdxax.row, overlap.right,
 
 [[api]]
 module = "gdi32"
+name = "ChoosePixelFormat"
+contract = "求めに最も近い画素の形式の番号。DC でなければ 0 と ERROR_INVALID_HANDLE。読めない求めは access violation。"
+unsupported = ["Opengl32Case::EndedDc"]
+verified = ["pixfmt.golden: choose.null.0x00000000, choose.not_dc.0x00000000, choose.base.0x00000000, choose.size.0x00000000, choose.version.0x00000000, choose.size.0x00000001", "pixopen.golden: open.choose.null, open.choose.screen, open.choose.memory, open.choose.window, open.choose.dib, open.choose.double"]
+
+[[api]]
+module = "gdi32"
 name = "Chord"
 contract = "楕円の弧と弦で囲んだ中をブラシで塗り、輪郭をペンで引く。弧は Arc と同じ単精度の逆正接表・3 次ベジェ・28.4 の平坦化で、中は平坦化した形の走査線で塗る。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE。"
 unsupported = ["Gdi32Case::DashedPenFrame", "Gdi32Case::WidePen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc"]
@@ -17976,6 +18025,13 @@ unsupported = [
     "Gdi32Case::PaletteSelectedInDc",
 ]
 verified = ["gdi.golden: delete.second, delete.dib32, delete.brush, delete.again, delete.stock", "palette.golden: delete, delete.again, delete.default, default.count.after", "stock.golden: delete.selected, type.selected, delete.unselected, type.deleted, delete.again, delete.stock, type.stock.after", "fonts.golden: delete, delete.again", "fontselect.golden: delete.selected, delete.selected.type, delete.after.type, second.delete"]
+
+[[api]]
+module = "gdi32"
+name = "DescribePixelFormat"
+contract = "形式の数を返し、40 バイト以上の受け取り先があれば番号の形式を書く。番号が範囲の外なら 0 と ERROR_INVALID_PARAMETER、DC でなければ 0 と ERROR_INVALID_HANDLE。"
+unsupported = ["Opengl32Case::EndedDc"]
+verified = ["pixfmt.golden: describe.count, describe.zero, describe.minus, describe.past, describe.last, describe.null", "pixopen.golden: open.describe.null, open.describe.screen, open.describe.memory, open.describe.window, open.describe.dib, open.describe.zero"]
 
 [[api]]
 module = "gdi32"
@@ -18520,6 +18576,13 @@ unsupported = [
     "Gdi32Case::PixelOutsideColorTable",
 ]
 verified = ["gdi.golden: getpixel, getpixel.outside, direct.getpixel, direct.alpha.getpixel, clip.getpixel.outside, dib16.getpixel, dib8.getpixel.recolored", "devbitmap.golden: first.pixel, wide.first, wide.other"]
+
+[[api]]
+module = "gdi32"
+name = "GetPixelFormat"
+contract = "DC に決めた形式の番号。決めていなければ 0。"
+unsupported = ["Opengl32Case::EndedDc"]
+verified = ["pixfmt.golden: get.window, get.null, get.not_dc, get.screen, get.memory, get.dib", "pixopen.golden: open.get.null, open.get.screen, open.get.memory, open.get.window, open.get.dib, open.get.zero"]
 
 [[api]]
 module = "gdi32"
@@ -19081,6 +19144,13 @@ verified = ["gdi.golden: setpixel, setpixel.raw, setpixel.outside, clip.setpixel
 
 [[api]]
 module = "gdi32"
+name = "SetPixelFormat"
+contract = "DC の画素の形式を一度だけ決めて TRUE (同じ番号なら二度目も TRUE)。FALSE になるのは、番号の外 (ERROR_INVALID_PARAMETER)、違う形式への変更 (ERROR_INVALID_PIXEL_FORMAT)、ウィンドウに描けない形式 (ERROR_INVALID_FLAGS)、色のビット数の違うビットマップ (ERROR_INVALID_FUNCTION)、DC でないハンドル (ERROR_INVALID_HANDLE)。"
+unsupported = ["Opengl32Case::EndedDc"]
+verified = ["pixfmt.golden: set.null, set.not_dc, set.window_zero, set.window_minus, set.window_past, set.window_bitmap_only", "pixopen.golden: open.set.null, open.set.zero, open.set.past, open.set.bitmap_only, open.set.double, open.set.double_again"]
+
+[[api]]
+module = "gdi32"
 name = "SetPixelV"
 contract = "点を色 (PALETTEINDEX は DC の論理パレットの項目) にして TRUE。NULL の DC は ERROR_INVALID_HANDLE で FALSE、面か clip の外は最後のエラーを変えずに FALSE。"
 unsupported = ["Gdi32Case::DrawDefaultMonoBitmap", "Gdi32Case::DrawToScreenDc", "Gdi32Case::NotDc", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NonGrayColorToMono"]
@@ -19175,6 +19245,13 @@ name = "StretchDIBits"
 contract = "メモリの DIB を伸縮して DC に写す。写像は StretchBlt と同じ (拡大は真ん中にいちばん近い 1 つ、縮小は伸縮のモードで畳む — 既定の BLACKONWHITE は AND)。走査線は画像の下から数え、転送元のメモリの並びは高さの符号に従う。成功なら転送元の画像の高さ (絶対値) を返す。DC が NULL なら 0。幅か高さが 0 か負なら何もせず成功。色表のある面の番号は、描き方で選び方が違う: 直の色の画素から 8 ビットの面へは、上の 5 ビットずつが同じ色のうち、その真ん中に最も近い色 (同じ色が無ければ止まる)。他は最も近い色。"
 unsupported = ["Gdi32Case::RopWithHollowBrush", "Gdi32Case::NotDc", "Gdi32Case::UnreadableBitmapInfo", "Gdi32Case::OtherInfoHeader", "Gdi32Case::Other32BitCompression", "Gdi32Case::DibPalColors", "Gdi32Case::UnreadablePixels", "Gdi32Case::StretchModeAbove4", "Gdi32Case::MixedMonoAndColorBlt", "Gdi32Case::DirectColorOffTable"]
 verified = ["gdistretch.golden: copy, expand, shrink, part, topdown, hshrink, hexpand, vshrink, ret.sh2, null.dc, zero.dw, neg.dw", "dibnear.golden: stretch.dibits:"]
+
+[[api]]
+module = "gdi32"
+name = "SwapBuffers"
+contract = "二枚の面の形式で文脈を使ったことのあるウィンドウは裏の面を表へ出して TRUE、裏の面の無いウィンドウは最後のエラーを変えずに FALSE、メモリ DC は TRUE。DC でないハンドルと形式を決めていないウィンドウは FALSE と ERROR_INVALID_HANDLE。"
+unsupported = ["Opengl32Case::EndedDc"]
+verified = ["pixfmt.golden: swap.window, swap.null, swap.not_dc, swap.double, swap.single, swap.dib", "pixopen.golden: open.swap.null, open.swap.screen, open.swap.memory, open.swap.window, open.swap.dib, open.swap.double"]
 
 [[api]]
 module = "gdi32"
@@ -23989,6 +24066,7 @@ module = "kernel32"
 name = "VirtualQuery"
 contract = "問うたアドレスのページから、状態 (MEM_COMMIT・MEM_RESERVE) と権限が同じページの並びを MEMORY_BASIC_INFORMATION (28 バイト) に書いて 28 を返す。確保の先頭と確保の時の権限 (VirtualAlloc の指定、イメージは PAGE_EXECUTE_WRITECOPY) と種類 (MEM_PRIVATE・MEM_IMAGE)。予約だけのページの権限は 0。イメージの書き込める節のページは書くまで PAGE_WRITECOPY (実行できれば PAGE_EXECUTE_WRITECOPY) で、ゲストの命令か関数が一度でも書けば (同じ値でも) PAGE_READWRITE になり、並びはその境で切れる。確保の無い所は MEM_FREE・PAGE_NOACCESS で、確保の先頭・確保の時の権限・種類は 0。スタックは確保の先頭から SizeOfStackReserve の後が StackBase。長さが 28 より短ければ ERROR_BAD_LENGTH、0x7FFF1000 から 0xFFFEFFFF は WOW64 の上の半分の予約 (確保の先頭 0x7FFF0000、PAGE_READONLY、MEM_RESERVE、MEM_PRIVATE)、他の利用者の範囲 (0x7FFEFFFF まで) の外は ERROR_INVALID_PARAMETER。空きは 64 KiB より下も含め、上の最初の確保まで続く。NULL の受け取り先は何も書かずに 28、書けない受け取り先は ERROR_NOACCESS で 0。成功しても最後のエラーは変えない。ヒープ・環境の写し・TLS・COM の物・DIB の画素と TEB・PEB は読み書きできる MEM_PRIVATE、互換層の関数の入口は実行できる MEM_IMAGE、0x7FFE0000 の共有のページは 1 ページだけの PAGE_READONLY の MEM_PRIVATE。0 から答えの長さだけ進めば隙間なく 0x7FFF0000 に着いて ERROR_INVALID_PARAMETER になる。再配置で書き換わるイメージのページも書くまで PAGE_WRITECOPY。見張りのページの権限は PAGE_GUARD を足した値で、見張りの続くページは一つの並び。受け取り先が見張りのページなら 0 で最後のエラーは STATUS_GUARD_PAGE_VIOLATION、見張りは外れる。写像の見え方は MEM_MAPPED で、確保の時の権限は見え方の権限 (FILE_MAP_COPY は PAGE_WRITECOPY)、書くまで共有のページは PAGE_WRITECOPY、書いて写したページは PAGE_READWRITE。SEC_RESERVE の写像のまだ確定していないページは MEM_RESERVE。"
 unsupported = [
+    "Kernel32Case::AddressInGlTexts",
     "Kernel32Case::AddressInSurfacePixels",
     "Kernel32Case::AddressInScriptTables",
     "Kernel32Case::RelocatedWritablePage",
@@ -25313,6 +25391,1623 @@ name = "VariantInit"
 contract = "VARIANT の 16 バイトを 0 にする。序数 8 でも import できる。"
 unsupported = []
 verified = ["varhold.golden: init", "variant.golden: init"]
+
+[[api]]
+module = "opengl32"
+name = "glAccum"
+contract = "累積の面の演算を、はさみの内側の画素に行う。知らない演算は GL_INVALID_ENUM、累積の無い形式は GL_INVALID_OPERATION。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glshare.golden: share.accum"]
+
+[[api]]
+module = "opengl32"
+name = "glAlphaFunc"
+contract = "アルファの比べ方と 0..1 に収めた基準を覚える。知らない語は GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glAlphaFunc(0x204,, glAlphaFunc(0x205,, glAlphaFunc(0x208,"]
+
+[[api]]
+module = "opengl32"
+name = "glBegin"
+contract = "図形を始める。知らない図形は GL_INVALID_ENUM、始めている間の二度目は GL_INVALID_OPERATION。今の文脈が無ければ何もしない。"
+unsupported = []
+verified = ["glset.golden: begin"]
+
+[[api]]
+module = "opengl32"
+name = "glBitmap"
+contract = "立っているビットの画素をラスタの色で描き、ラスタの位置を動かす。負の大きさは GL_INVALID_VALUE。位置が使えなければ何もしない。描く所の無い画像は読まずに動かすだけ。読めない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldib.golden: bitmap", "glfault.golden: bitmap.null.escaped, bitmap.edge.escaped, bitmap.low.escaped"]
+
+[[api]]
+module = "opengl32"
+name = "glBlendFunc"
+contract = "混ぜる係数の組を覚える。その側で使えない係数は GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glBlendFunc(0x302,, glBlendFunc(0x308,, glBlendFunc(0x300,, glBlendFunc(1,"]
+
+[[api]]
+module = "opengl32"
+name = "glClear"
+contract = "ビットの選ぶ面を、はさみの内側だけ、書いてよいビットだけ消す。成分が 8 ビットより少ない面は、ディザを掛けて消す。知らないビットは GL_INVALID_VALUE。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldib.golden: clear, masked, clipped, dithered", "gldither.golden: clear.off, clear.on, mask.on, masked"]
+
+[[api]]
+module = "opengl32"
+name = "glClearAccum"
+contract = "累積バッファを消す値を -1..1 に収めて覚える。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glClearAccum(0.1f,"]
+
+[[api]]
+module = "opengl32"
+name = "glClearColor"
+contract = "消す色を 0..1 に収めて覚える。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glClearColor(0.1f,"]
+
+[[api]]
+module = "opengl32"
+name = "glClearDepth"
+contract = "消す奥行きを 0..1 に収めて覚える。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glClearDepth(0.3), glClearDepth(0.3).0x00000b73, glClearDepth(-3.0), glClearDepth(-3.0).0x00000b73"]
+
+[[api]]
+module = "opengl32"
+name = "glClearIndex"
+contract = "消す色の番号を、1/16 までの固定小数点にし、画素の形式の番号のビットだけにして覚える。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glClearIndex(3.7f), glClearIndex(3.7f).0x00000c20, glClearIndex(-300.0f), glClearIndex(-300.0f).0x00000c20"]
+
+[[api]]
+module = "opengl32"
+name = "glClearStencil"
+contract = "消すステンシルの値を、ステンシルのビットだけにして覚える。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glClearStencil(0x1FF), glClearStencil(0x1FF).0x00000b91, glClearStencil(-2), glClearStencil(-2).0x00000b91"]
+
+[[api]]
+module = "opengl32"
+name = "glClipPlane"
+contract = "切り取る面の式を単精度にし、今のモデルビュー行列の逆行列で目の座標の式にして覚える。面でない語は GL_INVALID_ENUM。読めない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: plane"]
+
+[[api]]
+module = "opengl32"
+name = "glColor3b"
+contract = "今の色を3 つの i8 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。アルファは 1。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glColor3b(0,, glColor3b(-128,"]
+
+[[api]]
+module = "opengl32"
+name = "glColor3bv"
+contract = "今の色を番地の指す 3 つの i8 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。アルファは 1。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glColor3bv(b1), glColor3bv(b1).0x00000b00"]
+
+[[api]]
+module = "opengl32"
+name = "glColor3d"
+contract = "今の色を3 つの f64 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。アルファは 1。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glColor3d(0.1,, glColor3d(1e300,"]
+
+[[api]]
+module = "opengl32"
+name = "glColor3dv"
+contract = "今の色を番地の指す 3 つの f64 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。アルファは 1。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glColor3dv(d1), glColor3dv(d1).0x00000b00"]
+
+[[api]]
+module = "opengl32"
+name = "glColor3f"
+contract = "今の色を3 つの f32 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。アルファは 1。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glColor3f(0.1f,, glColor3f(1e30f,"]
+
+[[api]]
+module = "opengl32"
+name = "glColor3fv"
+contract = "今の色を番地の指す 3 つの f32 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。アルファは 1。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glColor3fv(f1), glColor3fv(f1).0x00000b00"]
+
+[[api]]
+module = "opengl32"
+name = "glColor3i"
+contract = "今の色を3 つの i32 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。アルファは 1。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glColor3i(0,, glColor3i((int)0x80000000,"]
+
+[[api]]
+module = "opengl32"
+name = "glColor3iv"
+contract = "今の色を番地の指す 3 つの i32 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。アルファは 1。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glColor3iv(i1), glColor3iv(i1).0x00000b00"]
+
+[[api]]
+module = "opengl32"
+name = "glColor3s"
+contract = "今の色を3 つの i16 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。アルファは 1。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glColor3s(0,, glColor3s(-32768,"]
+
+[[api]]
+module = "opengl32"
+name = "glColor3sv"
+contract = "今の色を番地の指す 3 つの i16 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。アルファは 1。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glColor3sv(s1), glColor3sv(s1).0x00000b00"]
+
+[[api]]
+module = "opengl32"
+name = "glColor3ub"
+contract = "今の色を3 つの u8 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。アルファは 1。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glColor3ub(0,, glColor3ub(128,"]
+
+[[api]]
+module = "opengl32"
+name = "glColor3ubv"
+contract = "今の色を番地の指す 3 つの u8 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。アルファは 1。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glColor3ubv(ub1), glColor3ubv(ub1).0x00000b00"]
+
+[[api]]
+module = "opengl32"
+name = "glColor3ui"
+contract = "今の色を3 つの u32 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。アルファは 1。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glColor3ui(0,, glColor3ui(0x80000000u,"]
+
+[[api]]
+module = "opengl32"
+name = "glColor3uiv"
+contract = "今の色を番地の指す 3 つの u32 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。アルファは 1。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glColor3uiv(ui1), glColor3uiv(ui1).0x00000b00"]
+
+[[api]]
+module = "opengl32"
+name = "glColor3us"
+contract = "今の色を3 つの u16 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。アルファは 1。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glColor3us(0,, glColor3us(32768,"]
+
+[[api]]
+module = "opengl32"
+name = "glColor3usv"
+contract = "今の色を番地の指す 3 つの u16 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。アルファは 1。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glColor3usv(us1), glColor3usv(us1).0x00000b00"]
+
+[[api]]
+module = "opengl32"
+name = "glColor4b"
+contract = "今の色を4 つの i8 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glColor4b(0,, glColor4b(-128,"]
+
+[[api]]
+module = "opengl32"
+name = "glColor4bv"
+contract = "今の色を番地の指す 4 つの i8 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glColor4bv(b1), glColor4bv(b1).0x00000b00"]
+
+[[api]]
+module = "opengl32"
+name = "glColor4d"
+contract = "今の色を4 つの f64 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glColor4d(0.1,, glColor4d(1e300,"]
+
+[[api]]
+module = "opengl32"
+name = "glColor4dv"
+contract = "今の色を番地の指す 4 つの f64 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glColor4dv(d1), glColor4dv(d1).0x00000b00"]
+
+[[api]]
+module = "opengl32"
+name = "glColor4f"
+contract = "今の色を4 つの f32 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glColor4f(0.1f,, glColor4f(1e30f,"]
+
+[[api]]
+module = "opengl32"
+name = "glColor4fv"
+contract = "今の色を番地の指す 4 つの f32 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glColor4fv(f1), glColor4fv(f1).0x00000b00"]
+
+[[api]]
+module = "opengl32"
+name = "glColor4i"
+contract = "今の色を4 つの i32 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glColor4i(0,, glColor4i((int)0x80000000,"]
+
+[[api]]
+module = "opengl32"
+name = "glColor4iv"
+contract = "今の色を番地の指す 4 つの i32 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glColor4iv(i1), glColor4iv(i1).0x00000b00"]
+
+[[api]]
+module = "opengl32"
+name = "glColor4s"
+contract = "今の色を4 つの i16 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glColor4s(0,, glColor4s(-32768,"]
+
+[[api]]
+module = "opengl32"
+name = "glColor4sv"
+contract = "今の色を番地の指す 4 つの i16 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glColor4sv(s1), glColor4sv(s1).0x00000b00"]
+
+[[api]]
+module = "opengl32"
+name = "glColor4ub"
+contract = "今の色を4 つの u8 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glColor4ub(0,, glColor4ub(128,"]
+
+[[api]]
+module = "opengl32"
+name = "glColor4ubv"
+contract = "今の色を番地の指す 4 つの u8 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glColor4ubv(ub1), glColor4ubv(ub1).0x00000b00"]
+
+[[api]]
+module = "opengl32"
+name = "glColor4ui"
+contract = "今の色を4 つの u32 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glColor4ui(0,, glColor4ui(0x80000000u,"]
+
+[[api]]
+module = "opengl32"
+name = "glColor4uiv"
+contract = "今の色を番地の指す 4 つの u32 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glColor4uiv(ui1), glColor4uiv(ui1).0x00000b00"]
+
+[[api]]
+module = "opengl32"
+name = "glColor4us"
+contract = "今の色を4 つの u16 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glColor4us(0,, glColor4us(32768,"]
+
+[[api]]
+module = "opengl32"
+name = "glColor4usv"
+contract = "今の色を番地の指す 4 つの u16 から作る (整数は符号の無い型なら 0..1、符号の有る型なら -1..1 へ写す)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glColor4usv(us1), glColor4usv(us1).0x00000b00"]
+
+[[api]]
+module = "opengl32"
+name = "glColorMask"
+contract = "色ごとに書くかを覚える (0 でなければ書く)。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glColorMask(0,"]
+
+[[api]]
+module = "opengl32"
+name = "glColorMaterial"
+contract = "今の色に従う材質の面と色を選ぶ。働いていれば、その場で今の色を写す。知らない語は GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glColorMaterial(0x404,, glColorMaterial(0x405,, glColorMaterial(0x406,"]
+
+[[api]]
+module = "opengl32"
+name = "glCopyPixels"
+contract = "面の矩形をラスタの位置へ写す。負の大きさは GL_INVALID_VALUE、知らない面は GL_INVALID_ENUM。位置が使えなければ何もしない。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldib.golden: copied"]
+
+[[api]]
+module = "opengl32"
+name = "glCullFace"
+contract = "捨てる面を覚える。知らない語は GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glCullFace(0x404), glCullFace(0x404).0x00000b45, glCullFace(0x408), glCullFace(0x408).0x00000b45"]
+
+[[api]]
+module = "opengl32"
+name = "glDepthFunc"
+contract = "奥行きの比べ方を覚える。知らない語は GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glDepthFunc(0x203), glDepthFunc(0x203).0x00000b74, glDepthFunc(0x1FF), glDepthFunc(0x1FF).0x00000b74"]
+
+[[api]]
+module = "opengl32"
+name = "glDepthMask"
+contract = "奥行きを書くかを、渡されたバイトのまま覚える。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glDepthMask(0), glDepthMask(0).0x00000b72, glDepthMask(2), glDepthMask(2).0x00000b72"]
+
+[[api]]
+module = "opengl32"
+name = "glDepthRange"
+contract = "奥行きの近くと遠くを 0..1 に収めて覚える。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glDepthRange(0.25,, glDepthRange(3.0,"]
+
+[[api]]
+module = "opengl32"
+name = "glDisable"
+contract = "働きを入れるか切る。知らない語は GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: cap"]
+
+[[api]]
+module = "opengl32"
+name = "glDrawBuffer"
+contract = "描く (読む) 側を選ぶ。知らない語は GL_INVALID_ENUM、形式に無い側は GL_INVALID_OPERATION。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: selected"]
+
+[[api]]
+module = "opengl32"
+name = "glDrawPixels"
+contract = "画像をラスタの位置に描く。知らない並びと型は GL_INVALID_ENUM、負の大きさは GL_INVALID_VALUE。位置が使えなければ何もしない。描く所の無い行と列は読まない。読めない番地は、その前の画素までを描いて access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldib.golden: drawn", "glfault.golden: draw.null.escaped, draw.edge.escaped, draw.split.escaped"]
+
+[[api]]
+module = "opengl32"
+name = "glEdgeFlag"
+contract = "辺の旗を、渡されたバイトのまま覚える。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glEdgeFlag(0), glEdgeFlag(0).0x00000b43, glEdgeFlag(2), glEdgeFlag(2).0x00000b43"]
+
+[[api]]
+module = "opengl32"
+name = "glEdgeFlagv"
+contract = "辺の旗を、渡されたバイトのまま覚える。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glEdgeFlagv(ub0), glEdgeFlagv(ub0).0x00000b43, glEdgeFlagv(ub1), glEdgeFlagv(ub1).0x00000b43"]
+
+[[api]]
+module = "opengl32"
+name = "glEnable"
+contract = "働きを入れるか切る。知らない語は GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: cap"]
+
+[[api]]
+module = "opengl32"
+name = "glEnd"
+contract = "図形を終え、渡された頂点の点・線・多角形を今の状態で描く。始めていなければ GL_INVALID_OPERATION。今の文脈が無ければ何もしない。"
+unsupported = []
+verified = ["glset.golden: begin", "gldraw.golden: inside.end, many.strip, many.polygon"]
+
+[[api]]
+module = "opengl32"
+name = "glFinish"
+contract = "描き終わるのを待つ。sake の描画は呼び出しの中で終わるので状態は変わらない。glBegin と glEnd の間でもエラーにしない。"
+unsupported = []
+verified = ["glset.golden: begin"]
+
+[[api]]
+module = "opengl32"
+name = "glFlush"
+contract = "描き終わるのを待つ。sake の描画は呼び出しの中で終わるので状態は変わらない。glBegin と glEnd の間でもエラーにしない。"
+unsupported = []
+verified = ["glset.golden: begin"]
+
+[[api]]
+module = "opengl32"
+name = "glFogf"
+contract = "霧の値を変える。知らない名前と式は GL_INVALID_ENUM、負の濃さは GL_INVALID_VALUE。一つの値の形で並びの名前を渡すと GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glFogf(0xB65,, glFogf(0xB62,, glFogf(0xB64,, glFogf(0xB61,"]
+
+[[api]]
+module = "opengl32"
+name = "glFogfv"
+contract = "霧の値を変える。知らない名前と式は GL_INVALID_ENUM、負の濃さは GL_INVALID_VALUE。読めない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glFogfv(0xB66,, glFogfv(0xB62,"]
+
+[[api]]
+module = "opengl32"
+name = "glFogi"
+contract = "霧の値を変える。知らない名前と式は GL_INVALID_ENUM、負の濃さは GL_INVALID_VALUE。一つの値の形で並びの名前を渡すと GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glFogi(0xB65,, glFogi(0xB63,, glFogi(0xB67,"]
+
+[[api]]
+module = "opengl32"
+name = "glFogiv"
+contract = "霧の値を変える。知らない名前と式は GL_INVALID_ENUM、負の濃さは GL_INVALID_VALUE。読めない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glFogiv(0xB66,, glFogiv(0xB64,"]
+
+[[api]]
+module = "opengl32"
+name = "glFrontFace"
+contract = "表とする巻きを覚える。知らない語は GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glFrontFace(0x900), glFrontFace(0x900).0x00000b46, glFrontFace(0x902), glFrontFace(0x902).0x00000b46"]
+
+[[api]]
+module = "opengl32"
+name = "glFrustum"
+contract = "今の行列に右から射影を掛ける。幅・高さ・奥行きのどれかが 0 か、glFrustum の面までの距離が正でなければ GL_INVALID_VALUE。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glFrustum(-0.3,, glFrustum(0.4,"]
+
+[[api]]
+module = "opengl32"
+name = "glGetBooleanv"
+contract = "状態の値を0 でなければ 1 のバイトで書く。知らない名前は GL_INVALID_ENUM で書かない。書けない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glstate.golden: get.0x00000b00, get.0x00000b01, get.0x00000b02, get.0x00000b03, get.0x00000b04, get.0x00000b05"]
+
+[[api]]
+module = "opengl32"
+name = "glGetClipPlane"
+contract = "目の座標で覚えた面の式を倍精度で書く。面でない語は GL_INVALID_ENUM。書けない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: plane"]
+
+[[api]]
+module = "opengl32"
+name = "glGetDoublev"
+contract = "状態の値を倍精度で書く。知らない名前は GL_INVALID_ENUM で書かない。書けない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glstate.golden: get.0x00000b00, get.0x00000b01, get.0x00000b02, get.0x00000b03, get.0x00000b04, get.0x00000b05"]
+
+[[api]]
+module = "opengl32"
+name = "glGetError"
+contract = "最も古いエラーを返して GL_NO_ERROR に戻す。今の文脈が無いか glBegin と glEnd の間なら GL_INVALID_OPERATION。"
+unsupported = []
+verified = ["glstate.golden: none.error"]
+
+[[api]]
+module = "opengl32"
+name = "glGetFloatv"
+contract = "状態の値を単精度で書く。ラスタの位置の縦は、面の高さが変わっても面の上からの所を保つ。知らない名前は GL_INVALID_ENUM で書かない。書けない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glstate.golden: get.0x00000b00, get.0x00000b01, get.0x00000b02, get.0x00000b03, get.0x00000b04, get.0x00000b05", "glshare.golden: raster.before.raster, raster.after.raster, rebind.moved, rebind.shrunk"]
+
+[[api]]
+module = "opengl32"
+name = "glGetIntegerv"
+contract = "状態の値 (色のビット数は描く先の画素のもの) を整数 (色と法線と奥行きは 32 ビットの整数の全体へ写し、他は四捨五入)で書く。知らない名前は GL_INVALID_ENUM で書かない。書けない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glstate.golden: get.0x00000b00, get.0x00000b01, get.0x00000b02, get.0x00000b03, get.0x00000b04, get.0x00000b05", "gldib.golden: green"]
+
+[[api]]
+module = "opengl32"
+name = "glGetLightfv"
+contract = "光の値を書く。知らない光と名前は GL_INVALID_ENUM。書けない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glstate.golden: light.single.a.0x00001200, light.integer.a.0x00001200, light.single.a.0x00001201, light.integer.a.0x00001201, light.single.a.0x00001202, light.integer.a.0x00001202"]
+
+[[api]]
+module = "opengl32"
+name = "glGetLightiv"
+contract = "光の値を書く。知らない光と名前は GL_INVALID_ENUM。書けない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glstate.golden: light.single.a.0x00001200, light.integer.a.0x00001200, light.single.a.0x00001201, light.integer.a.0x00001201, light.single.a.0x00001202, light.integer.a.0x00001202"]
+
+[[api]]
+module = "opengl32"
+name = "glGetMaterialfv"
+contract = "面の材質の値を書く。表と裏のどちらでもない面と知らない名前は GL_INVALID_ENUM。書けない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: material"]
+
+[[api]]
+module = "opengl32"
+name = "glGetMaterialiv"
+contract = "面の材質の値を書く。表と裏のどちらでもない面と知らない名前は GL_INVALID_ENUM。書けない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: material"]
+
+[[api]]
+module = "opengl32"
+name = "glGetPixelMapfv"
+contract = "画素の表の全ての値を単精度で書く。知らない名前は GL_INVALID_ENUM。書けない番地は、その前の値までを書いて access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glfault.golden: get.null.escaped, get.edge.escaped"]
+
+[[api]]
+module = "opengl32"
+name = "glGetPixelMapuiv"
+contract = "画素の表の全ての値を符号の無い 32 ビットで書く。知らない名前は GL_INVALID_ENUM。書けない番地は、その前の値までを書いて access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glshare.golden: maps.longs"]
+
+[[api]]
+module = "opengl32"
+name = "glGetPixelMapusv"
+contract = "画素の表の全ての値を符号の無い 16 ビットで書く。知らない名前は GL_INVALID_ENUM。書けない番地は、その前の値までを書いて access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glshare.golden: maps.shorts"]
+
+[[api]]
+module = "opengl32"
+name = "glGetPolygonStipple"
+contract = "多角形の模様の 32x32 のビットを glPixelStore の並びで書き、模様の外のビットは残す。今の文脈が無ければ何もしない。書けない番地は access violation。glBegin と glEnd の間は GL_INVALID_OPERATION で何も書かない。"
+unsupported = []
+verified = ["gldraw.golden: pattern.stored", "glfault.golden: stipple.null.escaped, stipple.split.escaped"]
+
+[[api]]
+module = "opengl32"
+name = "glGetString"
+contract = "会社・描画器・版・拡張の名前の文字列の番地。今の文脈が無ければ NULL、知らない名前は NULL と GL_INVALID_ENUM。"
+unsupported = []
+verified = ["glstate.golden: string.window.0x00001eff, string.window.0x00001f00, string.window.0x00001f01, string.window.0x00001f02, string.window.0x00001f03, string.window.0x00001f04"]
+
+[[api]]
+module = "opengl32"
+name = "glHint"
+contract = "対象の望みを覚える。知らない対象と望みは GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glHint(0xC50,, glHint(0xC54,, glHint(0xC55,"]
+
+[[api]]
+module = "opengl32"
+name = "glIndexMask"
+contract = "色の番号の書くビットを、画素の形式の番号のビットだけにして覚える。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glIndexMask(0xF0F0F0F0u), glIndexMask(0xF0F0F0F0u).0x00000c21"]
+
+[[api]]
+module = "opengl32"
+name = "glIndexd"
+contract = "今の色の番号を f64 から作る (小数はそのまま持つ)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glIndexd(-0.5), glIndexd(-0.5).0x00000b01, glIndexd(0.3333333333333333), glIndexd(0.3333333333333333).0x00000b01"]
+
+[[api]]
+module = "opengl32"
+name = "glIndexdv"
+contract = "今の色の番号を番地の指す f64 から作る (小数はそのまま持つ)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glIndexdv(d1), glIndexdv(d1).0x00000b01"]
+
+[[api]]
+module = "opengl32"
+name = "glIndexf"
+contract = "今の色の番号を f32 から作る (小数はそのまま持つ)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glIndexf(-0.5f), glIndexf(-0.5f).0x00000b01, glIndexf(0.0f), glIndexf(0.0f).0x00000b01"]
+
+[[api]]
+module = "opengl32"
+name = "glIndexfv"
+contract = "今の色の番号を番地の指す f32 から作る (小数はそのまま持つ)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glIndexfv(f1), glIndexfv(f1).0x00000b01"]
+
+[[api]]
+module = "opengl32"
+name = "glIndexi"
+contract = "今の色の番号を i32 から作る (小数はそのまま持つ)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glIndexi(1), glIndexi(1).0x00000b01, glIndexi(300000), glIndexi(300000).0x00000b01"]
+
+[[api]]
+module = "opengl32"
+name = "glIndexiv"
+contract = "今の色の番号を番地の指す i32 から作る (小数はそのまま持つ)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glIndexiv(i1), glIndexiv(i1).0x00000b01"]
+
+[[api]]
+module = "opengl32"
+name = "glIndexs"
+contract = "今の色の番号を i16 から作る (小数はそのまま持つ)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glIndexs(1), glIndexs(1).0x00000b01, glIndexs(300), glIndexs(300).0x00000b01"]
+
+[[api]]
+module = "opengl32"
+name = "glIndexsv"
+contract = "今の色の番号を番地の指す i16 から作る (小数はそのまま持つ)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glIndexsv(s1), glIndexsv(s1).0x00000b01"]
+
+[[api]]
+module = "opengl32"
+name = "glIndexub"
+contract = "今の色の番号を u8 から作る (小数はそのまま持つ)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glIndexub(1), glIndexub(1).0x00000b01, glIndexub(254), glIndexub(254).0x00000b01"]
+
+[[api]]
+module = "opengl32"
+name = "glIndexubv"
+contract = "今の色の番号を番地の指す u8 から作る (小数はそのまま持つ)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glIndexubv(ub1), glIndexubv(ub1).0x00000b01"]
+
+[[api]]
+module = "opengl32"
+name = "glIsEnabled"
+contract = "働きが入っているか。知らない語は 0 と GL_INVALID_ENUM。今の文脈が無ければ 0。"
+unsupported = []
+verified = ["glset.golden: cap"]
+
+[[api]]
+module = "opengl32"
+name = "glLightModelf"
+contract = "場面の光の値を変える (環境の色は倍率を掛けて戻した値で持つ)。知らない名前は GL_INVALID_ENUM。一つの値の形で並びの名前を渡すと GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glLightModelf(0xB51,, glLightModelf(0xB53,, glLightModelf(0xB54,"]
+
+[[api]]
+module = "opengl32"
+name = "glLightModelfv"
+contract = "場面の光の値を変える (環境の色は倍率を掛けて戻した値で持つ)。知らない名前は GL_INVALID_ENUM。読めない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glstate.golden: scene.single.0x00000b51, scene.single.0x00000b52, scene.single.0x00000b53"]
+
+[[api]]
+module = "opengl32"
+name = "glLightModeli"
+contract = "場面の光の値を変える (環境の色は倍率を掛けて戻した値で持つ)。知らない名前は GL_INVALID_ENUM。一つの値の形で並びの名前を渡すと GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glLightModeli(0xB52,, glLightModeli(0xB53,"]
+
+[[api]]
+module = "opengl32"
+name = "glLightModeliv"
+contract = "場面の光の値を変える (環境の色は倍率を掛けて戻した値で持つ)。知らない名前は GL_INVALID_ENUM。読めない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glstate.golden: scene.integer.0x00000b51, scene.integer.0x00000b52, scene.integer.0x00000b53"]
+
+[[api]]
+module = "opengl32"
+name = "glLightf"
+contract = "光の値を変える (位置と向きは今のモデルビュー行列で目の座標にする)。知らない光と名前は GL_INVALID_ENUM、範囲の外の値は GL_INVALID_VALUE。一つの値の形で並びの名前を渡すと GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: light"]
+
+[[api]]
+module = "opengl32"
+name = "glLightfv"
+contract = "光の値を変える (位置と向きは今のモデルビュー行列で目の座標にする)。知らない光と名前は GL_INVALID_ENUM、範囲の外の値は GL_INVALID_VALUE。読めない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glstate.golden: light.single.a.0x00001200, light.single.a.0x00001201, light.single.a.0x00001202, light.single.a.0x00001203, light.single.a.0x00001204, light.single.a.0x00001205"]
+
+[[api]]
+module = "opengl32"
+name = "glLighti"
+contract = "光の値を変える (位置と向きは今のモデルビュー行列で目の座標にする)。知らない光と名前は GL_INVALID_ENUM、範囲の外の値は GL_INVALID_VALUE。一つの値の形で並びの名前を渡すと GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: light"]
+
+[[api]]
+module = "opengl32"
+name = "glLightiv"
+contract = "光の値を変える (位置と向きは今のモデルビュー行列で目の座標にする)。知らない光と名前は GL_INVALID_ENUM、範囲の外の値は GL_INVALID_VALUE。読めない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glstate.golden: light.integer.a.0x00001200, light.integer.a.0x00001201, light.integer.a.0x00001202, light.integer.a.0x00001203, light.integer.a.0x00001204, light.integer.a.0x00001205"]
+
+[[api]]
+module = "opengl32"
+name = "glLineStipple"
+contract = "線の模様と、1..255 に収めた倍率を覚える。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glLineStipple(3,, glLineStipple(0,, glLineStipple(256,"]
+
+[[api]]
+module = "opengl32"
+name = "glLineWidth"
+contract = "線の太さを覚える。0 以下は GL_INVALID_VALUE。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glLineWidth(2.25f), glLineWidth(2.25f).0x00000b21, glLineWidth(0.0f), glLineWidth(0.0f).0x00000b21"]
+
+[[api]]
+module = "opengl32"
+name = "glLoadIdentity"
+contract = "今の行列を単位行列にする。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glLoadIdentity(), glLoadIdentity().0x00000ba6, glLoadIdentity().0x00000ba7, glLoadIdentity().0x00000ba8"]
+
+[[api]]
+module = "opengl32"
+name = "glLoadMatrixd"
+contract = "今の行列を番地の指す 16 個 (列の順、単精度にして覚える) にする。読めない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glLoadMatrixd(doubles), glLoadMatrixd(doubles).0x00000ba6"]
+
+[[api]]
+module = "opengl32"
+name = "glLoadMatrixf"
+contract = "今の行列を番地の指す 16 個 (列の順、単精度にして覚える) にする。読めない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glLoadMatrixf(singles), glLoadMatrixf(singles).0x00000ba6, glLoadMatrixf(singles).0x00000ba7, glLoadMatrixf(singles).0x00000ba8"]
+
+[[api]]
+module = "opengl32"
+name = "glLogicOp"
+contract = "論理演算を覚える。知らない語は GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glLogicOp(0x1506), glLogicOp(0x1506).0x00000bf0, glLogicOp(0x1510), glLogicOp(0x1510).0x00000bf0"]
+
+[[api]]
+module = "opengl32"
+name = "glMaterialf"
+contract = "面の材質の値を変える。知らない面と名前は GL_INVALID_ENUM、0..128 の外の輝きは GL_INVALID_VALUE。一つの値の形で並びの名前を渡すと GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: material"]
+
+[[api]]
+module = "opengl32"
+name = "glMaterialfv"
+contract = "面の材質の値を変える。知らない面と名前は GL_INVALID_ENUM、0..128 の外の輝きは GL_INVALID_VALUE。読めない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: material"]
+
+[[api]]
+module = "opengl32"
+name = "glMateriali"
+contract = "面の材質の値を変える。知らない面と名前は GL_INVALID_ENUM、0..128 の外の輝きは GL_INVALID_VALUE。一つの値の形で並びの名前を渡すと GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: material"]
+
+[[api]]
+module = "opengl32"
+name = "glMaterialiv"
+contract = "面の材質の値を変える。知らない面と名前は GL_INVALID_ENUM、0..128 の外の輝きは GL_INVALID_VALUE。読めない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: material"]
+
+[[api]]
+module = "opengl32"
+name = "glMatrixMode"
+contract = "変える行列の積み場を選ぶ。知らない語は GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glMatrixMode(0x1703), glMatrixMode(0x1703).0x00000ba0, glMatrixMode(modes[m]), glMatrixMode(modes[m]).0x00000ba0"]
+
+[[api]]
+module = "opengl32"
+name = "glMultMatrixd"
+contract = "今の行列に右から番地の指す 16 個 (列の順) の行列を掛ける。読めない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glMultMatrixd(doubles), glMultMatrixd(doubles).0x00000ba6"]
+
+[[api]]
+module = "opengl32"
+name = "glMultMatrixf"
+contract = "今の行列に右から番地の指す 16 個 (列の順) の行列を掛ける。読めない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glMultMatrixf(singles), glMultMatrixf(singles).0x00000ba6, glMultMatrixf(singles).0x00000ba7, glMultMatrixf(singles).0x00000ba8"]
+
+[[api]]
+module = "opengl32"
+name = "glNormal3b"
+contract = "今の法線を3 つの i8 から作る (整数は -1..1 へ写す。長さは変えない)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glNormal3b(0,, glNormal3b(-128,"]
+
+[[api]]
+module = "opengl32"
+name = "glNormal3bv"
+contract = "今の法線を番地の指す 3 つの i8 から作る (整数は -1..1 へ写す。長さは変えない)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glNormal3bv(b1), glNormal3bv(b1).0x00000b02"]
+
+[[api]]
+module = "opengl32"
+name = "glNormal3d"
+contract = "今の法線を3 つの f64 から作る (整数は -1..1 へ写す。長さは変えない)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glNormal3d(0.1,, glNormal3d(1e300,"]
+
+[[api]]
+module = "opengl32"
+name = "glNormal3dv"
+contract = "今の法線を番地の指す 3 つの f64 から作る (整数は -1..1 へ写す。長さは変えない)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glNormal3dv(d1), glNormal3dv(d1).0x00000b02"]
+
+[[api]]
+module = "opengl32"
+name = "glNormal3f"
+contract = "今の法線を3 つの f32 から作る (整数は -1..1 へ写す。長さは変えない)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glNormal3f(0.1f,, glNormal3f(1e30f,"]
+
+[[api]]
+module = "opengl32"
+name = "glNormal3fv"
+contract = "今の法線を番地の指す 3 つの f32 から作る (整数は -1..1 へ写す。長さは変えない)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glNormal3fv(f1), glNormal3fv(f1).0x00000b02"]
+
+[[api]]
+module = "opengl32"
+name = "glNormal3i"
+contract = "今の法線を3 つの i32 から作る (整数は -1..1 へ写す。長さは変えない)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glNormal3i(0,, glNormal3i((int)0x80000000,"]
+
+[[api]]
+module = "opengl32"
+name = "glNormal3iv"
+contract = "今の法線を番地の指す 3 つの i32 から作る (整数は -1..1 へ写す。長さは変えない)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glNormal3iv(i1), glNormal3iv(i1).0x00000b02"]
+
+[[api]]
+module = "opengl32"
+name = "glNormal3s"
+contract = "今の法線を3 つの i16 から作る (整数は -1..1 へ写す。長さは変えない)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。"
+unsupported = []
+verified = ["glset.golden: glNormal3s(0,, glNormal3s(-32768,"]
+
+[[api]]
+module = "opengl32"
+name = "glNormal3sv"
+contract = "今の法線を番地の指す 3 つの i16 から作る (整数は -1..1 へ写す。長さは変えない)。今の文脈が無ければ何もしない。glBegin と glEnd の間でも効く。読めない番地は access violation。"
+unsupported = []
+verified = ["glset.golden: glNormal3sv(s1), glNormal3sv(s1).0x00000b02"]
+
+[[api]]
+module = "opengl32"
+name = "glOrtho"
+contract = "今の行列に右から射影を掛ける。幅・高さ・奥行きのどれかが 0 か、glFrustum の面までの距離が正でなければ GL_INVALID_VALUE。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glOrtho(0.0,, glOrtho(1.0,"]
+
+[[api]]
+module = "opengl32"
+name = "glPixelMapfv"
+contract = "名前と数を確かめ、画素の表を単精度の並びの値にする。知らない名前は GL_INVALID_ENUM、0 から 65536 の外の数と、番号で引く表の 2 の累乗でない数は GL_INVALID_VALUE。数が 0 なら 0 一つの表。終わりの値から読み、読めない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glfault.golden: set.null.escaped, set.edge.escaped, set.empty.escaped"]
+
+[[api]]
+module = "opengl32"
+name = "glPixelMapuiv"
+contract = "名前と数を確かめ、画素の表を符号の無い 32 ビットの並びの値にする。知らない名前は GL_INVALID_ENUM、0 から 65536 の外の数と、番号で引く表の 2 の累乗でない数は GL_INVALID_VALUE。数が 0 なら 0 一つの表。終わりの値から読み、読めない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glshare.golden: maps.longs"]
+
+[[api]]
+module = "opengl32"
+name = "glPixelMapusv"
+contract = "名前と数を確かめ、画素の表を符号の無い 16 ビットの並びの値にする。知らない名前は GL_INVALID_ENUM、0 から 65536 の外の数と、番号で引く表の 2 の累乗でない数は GL_INVALID_VALUE。数が 0 なら 0 一つの表。終わりの値から読み、読めない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glshare.golden: maps.shorts"]
+
+[[api]]
+module = "opengl32"
+name = "glPixelStoref"
+contract = "ゲストの画像の並びの値を覚える (glPixelStoref は四捨五入した整数)。知らない名前は GL_INVALID_ENUM、負の大きさと 1・2・4・8 でない揃えは GL_INVALID_VALUE。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glPixelStoref(0xCF2,, glPixelStoref(0xCF3,, glPixelStoref(0xCF0,, glPixelStoref(0xCF1,"]
+
+[[api]]
+module = "opengl32"
+name = "glPixelStorei"
+contract = "ゲストの画像の並びの値を覚える (glPixelStoref は四捨五入した整数)。知らない名前は GL_INVALID_ENUM、負の大きさと 1・2・4・8 でない揃えは GL_INVALID_VALUE。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glPixelStorei(0xCF4,, glPixelStorei(0xCF5,, glPixelStorei(0xCF6,, glPixelStorei(0xD00,"]
+
+[[api]]
+module = "opengl32"
+name = "glPixelTransferf"
+contract = "画素を移すときの倍率とずらしを覚える (番号のずらしは四捨五入した整数)。知らない名前は GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glPixelTransferf(0xD10,, glPixelTransferf(0xD12,, glPixelTransferf(0xD13,, glPixelTransferf(0xD14,"]
+
+[[api]]
+module = "opengl32"
+name = "glPixelTransferi"
+contract = "画素を移すときの倍率とずらしを覚える (番号のずらしは四捨五入した整数)。知らない名前は GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glPixelTransferi(0xD11,, glPixelTransferi(0xD13,, glPixelTransferi(0xD18,"]
+
+[[api]]
+module = "opengl32"
+name = "glPixelZoom"
+contract = "画素の拡大率を覚える。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glPixelZoom(2.5f,"]
+
+[[api]]
+module = "opengl32"
+name = "glPointSize"
+contract = "点の大きさを覚える。0 以下は GL_INVALID_VALUE。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glPointSize(2.25f), glPointSize(2.25f).0x00000b11, glPointSize(0.0f), glPointSize(0.0f).0x00000b11"]
+
+[[api]]
+module = "opengl32"
+name = "glPolygonMode"
+contract = "面ごとの描き方を覚える。知らない語は GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glPolygonMode(0x404,, glPolygonMode(0x405,, glPolygonMode(0x408,, glPolygonMode(0x409,"]
+
+[[api]]
+module = "opengl32"
+name = "glPolygonOffset"
+contract = "奥行きのずらしの係数と単位を覚える。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glPolygonOffset(1.5f,"]
+
+[[api]]
+module = "opengl32"
+name = "glPolygonStipple"
+contract = "32x32 のビットを glPixelStore の並びで読み、多角形の模様にする。今の文脈が無ければ何もしない。読めない番地は access violation で、模様は変えない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: pattern, pattern.drawn, pattern.plain", "glfault.golden: pattern.null.escaped, pattern.split.escaped"]
+
+[[api]]
+module = "opengl32"
+name = "glPopAttrib"
+contract = "最後に積んだ状態の組を戻す。積んでいなければ GL_STACK_UNDERFLOW。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glPopAttrib(), glPopAttrib().0x00000bb0"]
+
+[[api]]
+module = "opengl32"
+name = "glPopMatrix"
+contract = "今の積み場の行列を一つ下ろす。底なら GL_STACK_UNDERFLOW。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glPopMatrix(), glPopMatrix().0x00000ba6, glPopMatrix().0x00000ba7, glPopMatrix().0x00000ba8"]
+
+[[api]]
+module = "opengl32"
+name = "glPushAttrib"
+contract = "マスクの選ぶ状態の組を積む。16 段を超えれば GL_STACK_OVERFLOW。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glPushAttrib(1), glPushAttrib(1).0x00000bb0"]
+
+[[api]]
+module = "opengl32"
+name = "glPushMatrix"
+contract = "今の積み場に今の行列の写しを積む。限り (モデルビュー 32、他は glGet の答え) を超えれば GL_STACK_OVERFLOW。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glPushMatrix(), glPushMatrix().0x00000ba3, glPushMatrix().0x00000ba4, glPushMatrix().0x00000ba5"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos2d"
+contract = "ラスタの位置を、2 つの f64 の座標 (z は 0、w は 1。整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos2d"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos2dv"
+contract = "ラスタの位置を、番地の指す 2 つの f64 の座標 (z は 0、w は 1。整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。読めない番地は access violation。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos2dv"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos2f"
+contract = "ラスタの位置を、2 つの f32 の座標 (z は 0、w は 1。整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos2f"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos2fv"
+contract = "ラスタの位置を、番地の指す 2 つの f32 の座標 (z は 0、w は 1。整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。読めない番地は access violation。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos2fv"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos2i"
+contract = "ラスタの位置を、2 つの i32 の座標 (z は 0、w は 1。整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos2i"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos2iv"
+contract = "ラスタの位置を、番地の指す 2 つの i32 の座標 (z は 0、w は 1。整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。読めない番地は access violation。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos2iv"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos2s"
+contract = "ラスタの位置を、2 つの i16 の座標 (z は 0、w は 1。整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos2s"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos2sv"
+contract = "ラスタの位置を、番地の指す 2 つの i16 の座標 (z は 0、w は 1。整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。読めない番地は access violation。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos2sv"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos3d"
+contract = "ラスタの位置を、3 つの f64 の座標 (w は 1。整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos3d"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos3dv"
+contract = "ラスタの位置を、番地の指す 3 つの f64 の座標 (w は 1。整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。読めない番地は access violation。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos3dv"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos3f"
+contract = "ラスタの位置を、3 つの f32 の座標 (w は 1。整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos3f"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos3fv"
+contract = "ラスタの位置を、番地の指す 3 つの f32 の座標 (w は 1。整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。読めない番地は access violation。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos3fv"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos3i"
+contract = "ラスタの位置を、3 つの i32 の座標 (w は 1。整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos3i"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos3iv"
+contract = "ラスタの位置を、番地の指す 3 つの i32 の座標 (w は 1。整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。読めない番地は access violation。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos3iv"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos3s"
+contract = "ラスタの位置を、3 つの i16 の座標 (w は 1。整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos3s"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos3sv"
+contract = "ラスタの位置を、番地の指す 3 つの i16 の座標 (w は 1。整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。読めない番地は access violation。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos3sv"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos4d"
+contract = "ラスタの位置を、4 つの f64 の座標 (整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos4d"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos4dv"
+contract = "ラスタの位置を、番地の指す 4 つの f64 の座標 (整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。読めない番地は access violation。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos4dv"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos4f"
+contract = "ラスタの位置を、4 つの f32 の座標 (整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos4f"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos4fv"
+contract = "ラスタの位置を、番地の指す 4 つの f32 の座標 (整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。読めない番地は access violation。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos4fv", "glfault.golden: raster.null.escaped, raster.split.escaped"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos4i"
+contract = "ラスタの位置を、4 つの i32 の座標 (整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos4i"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos4iv"
+contract = "ラスタの位置を、番地の指す 4 つの i32 の座標 (整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。読めない番地は access violation。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos4iv"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos4s"
+contract = "ラスタの位置を、4 つの i16 の座標 (整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos4s"]
+
+[[api]]
+module = "opengl32"
+name = "glRasterPos4sv"
+contract = "ラスタの位置を、番地の指す 4 つの i16 の座標 (整数は大きさのまま) を今の行列で写した窓の座標にし、色・番号・テクスチャの座標・距離も一緒に決める。見える範囲か切り取る面の外なら使えない位置になる。今の文脈が無ければ何もしない。読めない番地は access violation。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldraw.golden: glRasterPos4sv"]
+
+[[api]]
+module = "opengl32"
+name = "glReadBuffer"
+contract = "描く (読む) 側を選ぶ。知らない語は GL_INVALID_ENUM、形式に無い側は GL_INVALID_OPERATION。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: selected"]
+
+[[api]]
+module = "opengl32"
+name = "glReadPixels"
+contract = "面の画素を画像の並びで書く。窓の外の画素は書かない。知らない並びと型は GL_INVALID_ENUM、負の大きさは GL_INVALID_VALUE、色の形式から番号を読むのは GL_INVALID_OPERATION。書けない番地は、その前の画素までを書いて access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["gldib.golden: read", "glfault.golden: read.null.escaped, read.edge.escaped, read.nothing.escaped, read.split.escaped"]
+
+[[api]]
+module = "opengl32"
+name = "glRectd"
+contract = "f64 の組 を向かい合う角とする、z が 0 の矩形を、今の状態の多角形として描く。表と裏は角の順で決まり、縁の旗は使わず変えない。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も描かない。"
+unsupported = []
+verified = ["gldraw.golden: glRectd"]
+
+[[api]]
+module = "opengl32"
+name = "glRectdv"
+contract = "二つの番地の指す f64 の組 を向かい合う角とする、z が 0 の矩形を、今の状態の多角形として描く。表と裏は角の順で決まり、縁の旗は使わず変えない。今の文脈が無ければ何もしない。読めない番地は access violation。glBegin と glEnd の間は GL_INVALID_OPERATION で何も描かない。"
+unsupported = []
+verified = ["gldraw.golden: glRectdv"]
+
+[[api]]
+module = "opengl32"
+name = "glRectf"
+contract = "f32 の組 を向かい合う角とする、z が 0 の矩形を、今の状態の多角形として描く。表と裏は角の順で決まり、縁の旗は使わず変えない。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も描かない。"
+unsupported = []
+verified = ["gldraw.golden: glRectf"]
+
+[[api]]
+module = "opengl32"
+name = "glRectfv"
+contract = "二つの番地の指す f32 の組 を向かい合う角とする、z が 0 の矩形を、今の状態の多角形として描く。表と裏は角の順で決まり、縁の旗は使わず変えない。今の文脈が無ければ何もしない。読めない番地は access violation。glBegin と glEnd の間は GL_INVALID_OPERATION で何も描かない。"
+unsupported = []
+verified = ["gldraw.golden: glRectfv", "glfault.golden: rect.from.escaped, rect.to.escaped"]
+
+[[api]]
+module = "opengl32"
+name = "glRecti"
+contract = "i32 の組 を向かい合う角とする、z が 0 の矩形を、今の状態の多角形として描く。表と裏は角の順で決まり、縁の旗は使わず変えない。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も描かない。"
+unsupported = []
+verified = ["gldraw.golden: glRecti"]
+
+[[api]]
+module = "opengl32"
+name = "glRectiv"
+contract = "二つの番地の指す i32 の組 を向かい合う角とする、z が 0 の矩形を、今の状態の多角形として描く。表と裏は角の順で決まり、縁の旗は使わず変えない。今の文脈が無ければ何もしない。読めない番地は access violation。glBegin と glEnd の間は GL_INVALID_OPERATION で何も描かない。"
+unsupported = []
+verified = ["gldraw.golden: glRectiv"]
+
+[[api]]
+module = "opengl32"
+name = "glRects"
+contract = "i16 の組 を向かい合う角とする、z が 0 の矩形を、今の状態の多角形として描く。表と裏は角の順で決まり、縁の旗は使わず変えない。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も描かない。"
+unsupported = []
+verified = ["gldraw.golden: glRects"]
+
+[[api]]
+module = "opengl32"
+name = "glRectsv"
+contract = "二つの番地の指す i16 の組 を向かい合う角とする、z が 0 の矩形を、今の状態の多角形として描く。表と裏は角の順で決まり、縁の旗は使わず変えない。今の文脈が無ければ何もしない。読めない番地は access violation。glBegin と glEnd の間は GL_INVALID_OPERATION で何も描かない。"
+unsupported = []
+verified = ["gldraw.golden: glRectsv"]
+
+[[api]]
+module = "opengl32"
+name = "glRotated"
+contract = "今の行列に右から軸の周りの回転を掛ける (軸の長さは 1 に縮める。長さ 0 の軸は縮めずに使う)。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glRotated(-45.5,, glRotated(1000.25,"]
+
+[[api]]
+module = "opengl32"
+name = "glRotatef"
+contract = "今の行列に右から軸の周りの回転を掛ける (軸の長さは 1 に縮める。長さ 0 の軸は縮めずに使う)。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glRotatef(30.0f,, glRotatef(90.0f,"]
+
+[[api]]
+module = "opengl32"
+name = "glScaled"
+contract = "今の行列に右から拡大を掛ける。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glScaled(0.1,"]
+
+[[api]]
+module = "opengl32"
+name = "glScalef"
+contract = "今の行列に右から拡大を掛ける。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glScalef(0.1f,"]
+
+[[api]]
+module = "opengl32"
+name = "glScissor"
+contract = "切り取りの範囲を覚える。負の大きさは GL_INVALID_VALUE。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glScissor(-3,, glScissor(1,, glScissor(0,"]
+
+[[api]]
+module = "opengl32"
+name = "glShadeModel"
+contract = "塗り方を覚える。知らない語は GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glShadeModel(0x1D00), glShadeModel(0x1D00).0x00000b54, glShadeModel(0x1D02), glShadeModel(0x1D02).0x00000b54"]
+
+[[api]]
+module = "opengl32"
+name = "glStencilFunc"
+contract = "ステンシルの比べ方と、0..255 に収めた基準と、マスクを覚える。知らない語は GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glStencilFunc(0x202,, glStencilFunc(0x201,, glStencilFunc(0x208,"]
+
+[[api]]
+module = "opengl32"
+name = "glStencilMask"
+contract = "ステンシルの書くビットを覚える。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glStencilMask(0x1F5), glStencilMask(0x1F5).0x00000b98"]
+
+[[api]]
+module = "opengl32"
+name = "glStencilOp"
+contract = "ステンシルの三つの場合の操作を覚える。知らない語は GL_INVALID_ENUM。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glStencilOp(0x1E01,, glStencilOp(0,"]
+
+[[api]]
+module = "opengl32"
+name = "glTranslated"
+contract = "今の行列に右から平行移動を掛ける。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glTranslated(0.1,"]
+
+[[api]]
+module = "opengl32"
+name = "glTranslatef"
+contract = "今の行列に右から平行移動を掛ける。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glTranslatef(0.1f,"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex2d"
+contract = "今の色・法線・番号・縁の旗の頂点を、2 つの f64 の座標 (z は 0、w は 1。整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。"
+unsupported = []
+verified = ["gldraw.golden: glVertex2d"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex2dv"
+contract = "今の色・法線・番号・縁の旗の頂点を、番地の指す 2 つの f64 の座標 (z は 0、w は 1。整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。読めない番地は access violation。"
+unsupported = []
+verified = ["gldraw.golden: glVertex2dv"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex2f"
+contract = "今の色・法線・番号・縁の旗の頂点を、2 つの f32 の座標 (z は 0、w は 1。整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。"
+unsupported = []
+verified = ["gldraw.golden: glVertex2f"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex2fv"
+contract = "今の色・法線・番号・縁の旗の頂点を、番地の指す 2 つの f32 の座標 (z は 0、w は 1。整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。読めない番地は access violation。"
+unsupported = []
+verified = ["gldraw.golden: glVertex2fv"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex2i"
+contract = "今の色・法線・番号・縁の旗の頂点を、2 つの i32 の座標 (z は 0、w は 1。整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。"
+unsupported = []
+verified = ["gldraw.golden: glVertex2i"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex2iv"
+contract = "今の色・法線・番号・縁の旗の頂点を、番地の指す 2 つの i32 の座標 (z は 0、w は 1。整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。読めない番地は access violation。"
+unsupported = []
+verified = ["gldraw.golden: glVertex2iv"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex2s"
+contract = "今の色・法線・番号・縁の旗の頂点を、2 つの i16 の座標 (z は 0、w は 1。整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。"
+unsupported = []
+verified = ["gldraw.golden: glVertex2s"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex2sv"
+contract = "今の色・法線・番号・縁の旗の頂点を、番地の指す 2 つの i16 の座標 (z は 0、w は 1。整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。読めない番地は access violation。"
+unsupported = []
+verified = ["gldraw.golden: glVertex2sv"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex3d"
+contract = "今の色・法線・番号・縁の旗の頂点を、3 つの f64 の座標 (w は 1。整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。"
+unsupported = []
+verified = ["gldraw.golden: glVertex3d"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex3dv"
+contract = "今の色・法線・番号・縁の旗の頂点を、番地の指す 3 つの f64 の座標 (w は 1。整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。読めない番地は access violation。"
+unsupported = []
+verified = ["gldraw.golden: glVertex3dv"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex3f"
+contract = "今の色・法線・番号・縁の旗の頂点を、3 つの f32 の座標 (w は 1。整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。"
+unsupported = []
+verified = ["gldraw.golden: glVertex3f"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex3fv"
+contract = "今の色・法線・番号・縁の旗の頂点を、番地の指す 3 つの f32 の座標 (w は 1。整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。読めない番地は access violation。"
+unsupported = []
+verified = ["gldraw.golden: glVertex3fv"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex3i"
+contract = "今の色・法線・番号・縁の旗の頂点を、3 つの i32 の座標 (w は 1。整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。"
+unsupported = []
+verified = ["gldraw.golden: glVertex3i"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex3iv"
+contract = "今の色・法線・番号・縁の旗の頂点を、番地の指す 3 つの i32 の座標 (w は 1。整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。読めない番地は access violation。"
+unsupported = []
+verified = ["gldraw.golden: glVertex3iv"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex3s"
+contract = "今の色・法線・番号・縁の旗の頂点を、3 つの i16 の座標 (w は 1。整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。"
+unsupported = []
+verified = ["gldraw.golden: glVertex3s"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex3sv"
+contract = "今の色・法線・番号・縁の旗の頂点を、番地の指す 3 つの i16 の座標 (w は 1。整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。読めない番地は access violation。"
+unsupported = []
+verified = ["gldraw.golden: glVertex3sv"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex4d"
+contract = "今の色・法線・番号・縁の旗の頂点を、4 つの f64 の座標 (整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。"
+unsupported = []
+verified = ["gldraw.golden: glVertex4d"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex4dv"
+contract = "今の色・法線・番号・縁の旗の頂点を、番地の指す 4 つの f64 の座標 (整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。読めない番地は access violation。"
+unsupported = []
+verified = ["gldraw.golden: glVertex4dv"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex4f"
+contract = "今の色・法線・番号・縁の旗の頂点を、4 つの f32 の座標 (整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。"
+unsupported = []
+verified = ["gldraw.golden: glVertex4f"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex4fv"
+contract = "今の色・法線・番号・縁の旗の頂点を、番地の指す 4 つの f32 の座標 (整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。読めない番地は access violation。"
+unsupported = []
+verified = ["gldraw.golden: glVertex4fv", "glfault.golden: vertex.null.escaped, vertex.split.escaped"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex4i"
+contract = "今の色・法線・番号・縁の旗の頂点を、4 つの i32 の座標 (整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。"
+unsupported = []
+verified = ["gldraw.golden: glVertex4i"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex4iv"
+contract = "今の色・法線・番号・縁の旗の頂点を、番地の指す 4 つの i32 の座標 (整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。読めない番地は access violation。"
+unsupported = []
+verified = ["gldraw.golden: glVertex4iv"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex4s"
+contract = "今の色・法線・番号・縁の旗の頂点を、4 つの i16 の座標 (整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。"
+unsupported = []
+verified = ["gldraw.golden: glVertex4s"]
+
+[[api]]
+module = "opengl32"
+name = "glVertex4sv"
+contract = "今の色・法線・番号・縁の旗の頂点を、番地の指す 4 つの i16 の座標 (整数は大きさのまま) に足す。glBegin と glEnd の間でなければ何も描かない。今の文脈が無ければ何もしない。読めない番地は access violation。"
+unsupported = []
+verified = ["gldraw.golden: glVertex4sv"]
+
+[[api]]
+module = "opengl32"
+name = "glViewport"
+contract = "表示の範囲を覚える (大きさは限りに収める)。負の大きさは GL_INVALID_VALUE。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+unsupported = []
+verified = ["glset.golden: glViewport(-3,, glViewport(1,, glViewport(0,"]
+
+[[api]]
+module = "opengl32"
+name = "wglChoosePixelFormat"
+contract = "求めに最も近い画素の形式の番号。DC でなければ 0 と ERROR_INVALID_HANDLE。読めない求めは access violation。"
+unsupported = ["Opengl32Case::EndedDc"]
+verified = ["pixfmt.golden: choose.null.0x00000000, choose.not_dc.0x00000000, choose.base.0x00000000, choose.size.0x00000000, choose.version.0x00000000, choose.size.0x00000001", "pixopen.golden: open.choose.null, open.choose.screen, open.choose.memory, open.choose.window, open.choose.dib, open.choose.double"]
+
+[[api]]
+module = "opengl32"
+name = "wglCopyContext"
+contract = "マスクの選ぶ状態の組を、もう一つの文脈へ写して TRUE。無い文脈と、どれかのスレッドの今の文脈の写し先は FALSE と ERROR_INVALID_HANDLE。"
+unsupported = ["Opengl32Case::CopyFromOtherThread", "Opengl32Case::CopyFromUnusedContext"]
+verified = ["wglctx.golden: copy.null, copy.bad, copy.to_null, copy.from_null, copy.self, copy.other_format"]
+
+[[api]]
+module = "opengl32"
+name = "wglCreateContext"
+contract = "画素の形式を決めた DC で文脈を作る。DC でなければ ERROR_INVALID_HANDLE、形式が無ければ ERROR_INVALID_PIXEL_FORMAT で NULL。"
+unsupported = ["Opengl32Case::EndedDc"]
+verified = ["wglctx.golden: create.null, create.not_dc, create.no_format, create.dib_no_format, create.window, create.window_second"]
+
+[[api]]
+module = "opengl32"
+name = "wglCreateLayerContext"
+contract = "層 0 なら wglCreateContext と同じ。画素の形式に重ねる層が無いので、上の層は ERROR_INVALID_PARAMETER、下の層は最後のエラーを変えずに NULL。"
+unsupported = ["Opengl32Case::EndedDc"]
+verified = ["wglctx.golden: layer.create.before, layer.create.null, layer.create.after, layer.create.dib"]
+
+[[api]]
+module = "opengl32"
+name = "wglDeleteContext"
+contract = "文脈を消して TRUE。自分のスレッドの今の文脈なら外してから消し、別のスレッドの今の文脈は ERROR_BUSY、無い文脈は ERROR_INVALID_HANDLE。"
+unsupported = []
+verified = ["wglctx.golden: delete.layer, delete.busy, delete.null, delete.bad, delete.current, delete.again"]
+
+[[api]]
+module = "opengl32"
+name = "wglDescribeLayerPlane"
+contract = "画素の形式に重ねる層が無いのでいつも FALSE。DC でなければ ERROR_INVALID_HANDLE、番号の外と主の面でない層は ERROR_INVALID_PARAMETER、主の面なら最後のエラーは変えない。"
+unsupported = []
+verified = ["wglctx.golden: layer.describe.before, layer.describe.null, layer.describe.after, layer.describe.dib, layer.describe.format_0"]
+
+[[api]]
+module = "opengl32"
+name = "wglDescribePixelFormat"
+contract = "形式の数を返し、40 バイト以上の受け取り先があれば番号の形式を書く。番号が範囲の外なら 0 と ERROR_INVALID_PARAMETER、DC でなければ 0 と ERROR_INVALID_HANDLE。"
+unsupported = ["Opengl32Case::EndedDc"]
+verified = ["pixfmt.golden: describe.count, describe.zero, describe.minus, describe.past, describe.last, describe.null", "pixopen.golden: open.describe.null, open.describe.screen, open.describe.memory, open.describe.window, open.describe.dib, open.describe.zero"]
+
+[[api]]
+module = "opengl32"
+name = "wglGetCurrentContext"
+contract = "呼び出したスレッドの今の文脈。無ければ NULL。最後のエラーは変えない。"
+unsupported = []
+verified = ["wglctx.golden: now.start, now.none_at_start, now.dc_only, now.context_only, now.not_dc, now.not_context"]
+
+[[api]]
+module = "opengl32"
+name = "wglGetCurrentDC"
+contract = "呼び出したスレッドの今の文脈の DC。無ければ NULL。最後のエラーは変えない。"
+unsupported = []
+verified = ["wglctx.golden: now.start, now.none_at_start, now.dc_only, now.context_only, now.not_dc, now.not_context"]
+
+[[api]]
+module = "opengl32"
+name = "wglGetLayerPaletteEntries"
+contract = "層のパレットは無いので 0。形式を決めた DC の主の面でない層だけ ERROR_INVALID_PARAMETER、他は最後のエラーを変えない。"
+unsupported = []
+verified = ["wglctx.golden: palette.get.before, palette.get.null, palette.get.after, palette.get.dib"]
+
+[[api]]
+module = "opengl32"
+name = "wglGetPixelFormat"
+contract = "DC に決めた形式の番号。決めていなければ 0。"
+unsupported = ["Opengl32Case::EndedDc"]
+verified = ["pixfmt.golden: get.window, get.null, get.not_dc, get.screen, get.memory, get.dib", "pixopen.golden: open.get.null, open.get.screen, open.get.memory, open.get.window, open.get.dib, open.get.zero"]
+
+[[api]]
+module = "opengl32"
+name = "wglMakeCurrent"
+contract = "DC と文脈を呼び出したスレッドの今のものにし、ラスタの位置の縦を面の一番下へ戻す。NULL の文脈は今のものを外す。失敗は (消した DC を除いて) 今のものを外してから答える: 別のスレッドで使用中は ERROR_BUSY、形式の違いは ERROR_INVALID_PIXEL_FORMAT。"
+unsupported = ["Opengl32Case::ContextOfOtherSurface"]
+verified = ["glshare.golden: rebind.same, rebind.high, rebind.twice", "wglctx.golden: current.none_at_start, current.dc_only, current.context_only, current.not_dc, current.not_context, current.window"]
+
+[[api]]
+module = "opengl32"
+name = "wglRealizeLayerPalette"
+contract = "層のパレットは無いので FALSE。形式を決めた DC の主の面でない層だけ ERROR_INVALID_PARAMETER、他は最後のエラーを変えない。"
+unsupported = []
+verified = ["wglctx.golden: palette.realize.before, palette.realize.null, palette.realize.after, palette.realize.dib"]
+
+[[api]]
+module = "opengl32"
+name = "wglSetLayerPaletteEntries"
+contract = "層のパレットは無いので 0。形式を決めた DC の主の面でない層だけ ERROR_INVALID_PARAMETER、他は最後のエラーを変えない。"
+unsupported = []
+verified = ["wglctx.golden: palette.set.before, palette.set.null, palette.set.after, palette.set.dib"]
+
+[[api]]
+module = "opengl32"
+name = "wglSetPixelFormat"
+contract = "DC の画素の形式を一度だけ決めて TRUE (同じ番号なら二度目も TRUE)。FALSE になるのは、番号の外 (ERROR_INVALID_PARAMETER)、違う形式への変更 (ERROR_INVALID_PIXEL_FORMAT)、ウィンドウに描けない形式 (ERROR_INVALID_FLAGS)、色のビット数の違うビットマップ (ERROR_INVALID_FUNCTION)、DC でないハンドル (ERROR_INVALID_HANDLE)。"
+unsupported = ["Opengl32Case::EndedDc"]
+verified = ["pixfmt.golden: set.null, set.not_dc, set.window_zero, set.window_minus, set.window_past, set.window_bitmap_only", "pixopen.golden: open.set.null, open.set.zero, open.set.past, open.set.bitmap_only, open.set.double, open.set.double_again"]
+
+[[api]]
+module = "opengl32"
+name = "wglShareLists"
+contract = "二つ目の文脈が一つ目の表示リストを使うようにして TRUE。無い文脈は ERROR_INVALID_HANDLE、もう他の文脈と組になっている二つ目は ERROR_INVALID_PARAMETER で FALSE。"
+unsupported = ["Opengl32Case::ShareWithItself"]
+verified = ["wglctx.golden: share.null, share.bad, share.to_null, share.from_null, share.other_format, share.second"]
+
+[[api]]
+module = "opengl32"
+name = "wglSwapBuffers"
+contract = "二枚の面の形式で文脈を使ったことのあるウィンドウは裏の面を表へ出して TRUE、裏の面の無いウィンドウは最後のエラーを変えずに FALSE、メモリ DC は TRUE。DC でないハンドルと形式を決めていないウィンドウは FALSE と ERROR_INVALID_HANDLE。"
+unsupported = ["Opengl32Case::EndedDc"]
+verified = ["pixfmt.golden: swap.window, swap.null, swap.not_dc, swap.double, swap.single, swap.dib", "pixopen.golden: open.swap.null, open.swap.screen, open.swap.memory, open.swap.window, open.swap.dib, open.swap.double"]
+
+[[api]]
+module = "opengl32"
+name = "wglSwapLayerBuffers"
+contract = "主の面を求めれば SwapBuffers と同じ、求めなければ TRUE (重ねる層は無い)。形式を決めていない DC と DC でないハンドルは、最後のエラーを変えずに FALSE。"
+unsupported = ["Opengl32Case::EndedDc"]
+verified = ["wglctx.golden: planes"]
+
+[[api]]
+module = "opengl32"
+name = "wglSwapMultipleBuffers"
+contract = "渡した組の DC と層を順に入れ替え、成功した組のビットを返す。"
+unsupported = ["Opengl32Case::EndedDc"]
+verified = ["wglctx.golden: count"]
 
 [[api]]
 module = "psapi"
@@ -27250,7 +28945,7 @@ module = "user32"
 name = "GetIconInfo"
 contract = "カーソルの印 (0)、熱点、新しいビットマップの hbmMask と hbmColor を書いて TRUE。白黒のカーソルは AND の面の下に XOR の面を続けた高さ二倍の hbmMask と NULL の hbmColor、色のカーソルは 1 ビットの AND の面と、上の 8 ビットが 0 の 32 ビットの色の面。最後のエラーは変えない。無いか壊したカーソルは何も書かず FALSE と ERROR_INVALID_CURSOR_HANDLE。"
 unsupported = ["User32Case::SystemCursorPlanes", "User32Case::UncreatedOrDyingCursor", "User32Case::UnwritableOut"]
-verified = ["iconinfo.golden: (全ての行)"]
+verified = ["iconinfo.golden: (全ての行)", "d3d8cursor.golden: rest.info.null, rest.info.null.error, rest.info.bad, rest.info.bad.error, rest.info.parts"]
 
 [[api]]
 module = "user32"

@@ -73,6 +73,11 @@ pub(crate) const PROOFS_RULE: Rule = Rule {
     ],
 };
 
+/// 証明のモジュールの宣言か (見える範囲は `mod proofs;`・`pub(super) mod proofs;`・`pub(crate) mod proofs;` のどれでもよい)。
+fn declares_proofs(line: &str) -> bool {
+    line == "mod proofs;" || line.starts_with("pub(") && line.ends_with(") mod proofs;")
+}
+
 /// 全ての証明が表にあり、表の全ての行が証明を指す。
 pub(crate) fn proofs_listed(repo: &Repo, report: &mut Report) {
     let mut proofs = BTreeSet::new();
@@ -99,7 +104,7 @@ pub(crate) fn proofs_listed(repo: &Repo, report: &mut Report) {
     }
     // 証明のモジュールは cfg(kani) の中なので、二重の宣言はふつうのビルドでは見えない。
     for (path, text) in repo.under("crates/", ".rs") {
-        for (at, _) in text.lines().enumerate().filter(|(_, line)| *line == "mod proofs;").skip(1) {
+        for (at, _) in text.lines().enumerate().filter(|(_, line)| declares_proofs(line)).skip(1) {
             report.add(path, at.saturating_add(1), "`mod proofs;` が二つある (Kani のビルドが通らない)");
         }
     }
@@ -107,7 +112,7 @@ pub(crate) fn proofs_listed(repo: &Repo, report: &mut Report) {
     for (path, _) in repo.under("crates/", "/proofs.rs") {
         let folder = path.trim_end_matches("/proofs.rs");
         let parents = [format!("{folder}.rs"), format!("{folder}/mod.rs"), format!("{folder}/lib.rs"), format!("{folder}/main.rs")];
-        if !parents.iter().any(|parent| repo.text(parent).lines().any(|line| line == "mod proofs;")) {
+        if !parents.iter().any(|parent| repo.text(parent).lines().any(declares_proofs)) {
             report.add(path, 1, "`mod proofs;` で宣言するファイルが無い (Kani が確かめない)");
         }
     }

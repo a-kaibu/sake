@@ -97,6 +97,9 @@ fn chained(line: &str) -> Option<&'static str> {
     if kept.is_some_and(|(_, rest)| rest.bytes().next().is_some_and(|byte| byte.is_ascii_uppercase()) && rest.contains(" { ") && rest.contains(")?")) {
         return Some("`?` で抜ける欄を持つ構造体を Some にして変数へ入れ直すと Flux が ICE で止まる (impossible case reached。見つけた所で返す関数に分ける)");
     }
+    if let Some(why) = super::ranges::chained(line) {
+        return Some(why);
+    }
     if filtered_twice(line) {
         return Some("繰り返しを filter で二度続けて絞ると Flux が ICE で止まる (impossible case reached。for 文と if で書く)");
     }
@@ -140,17 +143,7 @@ fn after_arguments(rest: &str) -> Option<&str> {
 fn filtered_twice(line: &str) -> bool {
     let Some((_, chain)) = line.split_once(".iter()") else { return false };
     chain.match_indices(".filter(").any(|(at, mark)| {
-        let mut open = 1_usize;
-        let rest = chain.get(at.saturating_add(mark.len())..).unwrap_or("");
-        let closing = rest.char_indices().find_map(|(at, letter)| {
-            match letter {
-                '(' => open = open.saturating_add(1),
-                ')' => open = open.saturating_sub(1),
-                _ => {}
-            }
-            (open == 0).then_some(at)
-        });
-        closing.and_then(|at| rest.get(at..)).is_some_and(|after| after.starts_with(").filter("))
+        chain.get(at.saturating_add(mark.len())..).and_then(after_arguments).is_some_and(|after| after.starts_with(".filter("))
     })
 }
 

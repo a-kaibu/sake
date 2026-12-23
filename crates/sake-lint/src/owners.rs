@@ -155,6 +155,14 @@ const OWNERS: &[Owner] = &[
         names: &["& !1", "| 1)"],
         why: "足跡の画素の組を番号の下の桁から作っている (描く先に揃う組の初めは fixed3d/plane.rs の paired だけが作る)",
     },
+    // 実機の向きの長さの逆数は区切りごとの直線で、平方根の逆数とは最後の桁が違う (docs/measured/d3d8.md の D3D8.VERTEX.UNIT)。
+    // 他のファイルは、点の大きさ・霧の隔たり・異方性の足跡の長さで、測った答えが平方根と一致する。
+    Owner {
+        scopes: &["crates/sake/src/win/fixed3d/"],
+        homes: &["crates/sake/src/win/fixed3d/length.rs", "crates/sake/src/win/fixed3d/vertex.rs", "crates/sake/src/win/fixed3d/process.rs", "crates/sake/src/win/fixed3d/aniso.rs"],
+        names: &["sqrt()"],
+        why: "向きの長さを平方根で求めている (実機は区切りごとの直線の表で逆数を作る。fixed3d/length.rs の unit か rooted を使う)",
+    },
     // AddRef・Release の間に失敗すると、錠と作りかけの配列の後始末が要る。それを覚えているのは手順の積み重ねだけ。
     Owner {
         scopes: &["crates/sake/src/win/oleaut32/"],
@@ -191,9 +199,11 @@ fn owners(repo: &Repo, report: &mut Report) {
 pub(crate) const RULE: Rule = Rule {
     id: "owners",
     kind: crate::Kind::Structure,
-    about: "可視性で囲えない名前 (書き込みの内容の写し・書き込み時の複製・実行統括から session・段の中の解読のし直し・無いウィンドウの答え・ウィンドウが見えるか・SetWindowPos の前面・最適化の段の持ち上げ・丸めた結果の例外・実行時の中のホストの実装・932 の先頭のバイトの範囲・CPU に依らない語彙・Arm64 の札を除かないアクセス・足跡の画素の組) は、表で決めた持ち主のファイルだけが書く",
+    about: "可視性で囲えない名前 (書き込みの内容の写し・書き込み時の複製・実行統括から session・段の中の解読のし直し・無いウィンドウの答え・ウィンドウが見えるか・SetWindowPos の前面・最適化の段の持ち上げ・丸めた結果の例外・実行時の中のホストの実装・932 の先頭のバイトの範囲・CPU に依らない語彙・Arm64 の札を除かないアクセス・足跡の画素の組・向きの長さの逆数) は、表で決めた持ち主のファイルだけが書く",
     check: owners,
     breaks: &[
+        // 光への向きの長さを平方根で割る。
+        |repo| repo.append("crates/sake/src/win/fixed3d/light.rs", "fn way(square: f32) -> f32 { 1.0 / square.sqrt() }"),
         // 続きを作るときに残りを新しいバッファへ写す。
         |repo| repo.edit("crates/sake/src/host/mod.rs", |text| text.replacen("                data: data.skip(usize::try_from(done).ok()?)?,", "                data: Payload::new(data.bytes().get(usize::try_from(done).ok()?..)?.to_vec()),", 1)),
         // ホストへ渡す前に内容を写し直す。

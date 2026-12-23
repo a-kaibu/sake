@@ -7,6 +7,7 @@ AnimatePalette@16
 Arc@36
 ArcTo@36
 BitBlt@36
+ChoosePixelFormat@8
 Chord@36
 CombineRgn@16
 CreateBitmap@20
@@ -44,6 +45,7 @@ CreateSolidBrush@4
 DeleteColorSpace@4
 DeleteDC@4
 DeleteObject@4
+DescribePixelFormat@16
 Ellipse@20
 EnumFontFamiliesA@16
 EnumFontFamiliesExA@20
@@ -116,6 +118,7 @@ GetOutlineTextMetricsA@12
 GetOutlineTextMetricsW@12
 GetPaletteEntries@16
 GetPixel@12
+GetPixelFormat@4
 GetPolyFillMode@4
 GetROP2@4
 GetRegionData@12
@@ -191,6 +194,7 @@ SetLayout@8
 SetMapMode@8
 SetPaletteEntries@16
 SetPixel@16
+SetPixelFormat@12
 SetPixelV@16
 SetPolyFillMode@8
 SetROP2@8
@@ -203,6 +207,7 @@ SetViewportOrgEx@16
 SetWindowOrgEx@16
 StretchBlt@44
 StretchDIBits@52
+SwapBuffers@4
 TextOutA@20
 TextOutW@20
 TranslateCharsetInfo@12

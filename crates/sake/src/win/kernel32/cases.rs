@@ -4,6 +4,7 @@ cases! {
     /// kernel32 の、扱わない使い方。
     Kernel32Case, Kernel32 {
         AddressInForeignAllocation = "VirtualAlloc で取っていない確保の中のアドレス",
+        AddressInGlTexts = "glGetString の文字列の中のアドレス",
         AddressInScriptTables = "usp10 の文字の種類の表の中のアドレス",
         AddressInSurfacePixels = "DirectDraw の面の画素の中のアドレス",
         AddressOutsideUserRange = "利用者の範囲の外のアドレス",

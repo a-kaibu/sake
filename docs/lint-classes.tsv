@@ -65,6 +65,7 @@ function-size	体裁	関数の長さ
 gdi-rows	番人	面の帯 Band の read_row・write_row。規則は描画が画素ごとの get・put で行の位置を計算し直すことを止める (get・put は性質試験が参照に使う)
 gdi-selected	番人	描画が DC の状態と一緒に読む口 (Gdi::brush_on・Gdi::pen_on)。中身だけを返す Gdi::brush・Gdi::pen は dcattr.rs の中だけに見え、規則はそれを外へ見せることを止める
 geom-types	番人	win/geom.rs の長方形の型。規則は他の長方形の型を作ることを止める
+gl-rows	意味	
 golden-on-windows	意味	
 guards-tested	方針	Pin を試験へ移した約束
 guest-casts	番人	ゲストの C の関数の型。clang の旗 -Wcast-function-type-strict が合わない型への変換を断り、規則は旗を外す変更を止める

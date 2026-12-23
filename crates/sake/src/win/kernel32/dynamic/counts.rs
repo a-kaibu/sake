@@ -70,6 +70,7 @@ pub(super) fn release_table(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, 
     let gone = loads == 0 && !module.imported;
     if gone {
         module.resolved = false;
+        needs::unload_table(ctx, &stem);
     }
     let own = RELEASED.iter().find(|(dll, _)| *dll == stem).map(|(_, error)| *error);
     if gone && let Some(error) = named_dll(&stem).and_then(|dll| dll.released).or(own) {
