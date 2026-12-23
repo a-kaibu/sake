@@ -28,7 +28,7 @@ use crate::win::kernel32::objects::{self, Closed, Name, ObjectName, Shared};
 use crate::win::state;
 
 /// 関数の表。
-pub static APIS: [Api; 7] = [
+pub static APIS: [Api; 8] = [
     api!(Kernel32, "CreateFileMappingA", create_file_mapping_a),
     api!(Kernel32, "CreateFileMappingW", create_file_mapping_w),
     api!(Kernel32, "OpenFileMappingA", open_file_mapping_a),
@@ -36,6 +36,7 @@ pub static APIS: [Api; 7] = [
     api!(Kernel32, "MapViewOfFile", map_view_of_file),
     api!(Kernel32, "MapViewOfFileEx", map_view_of_file_ex),
     api!(Kernel32, "UnmapViewOfFile", unmap_view_of_file),
+    api!(Kernel32, "FlushViewOfFile", flush_view_of_file),
 ];
 
 /// INVALID_HANDLE_VALUE (ページファイルの写像)。
@@ -653,6 +654,18 @@ fn unmap_view_of_file(ctx: &mut Ctx<'_, '_, Kernel32>, (base,): (u32,)) -> Resul
         Ok(()) => Ok(Reply::Return(TRUE)),
         Err(error) => ctx.fail(error, FALSE),
     }
+}
+
+/// # 契約
+/// - 拒む: 最後のエラーを書けなければ `End`
+/// - 後: 見え方かイメージの中の、終わりを越えない範囲 (大きさ 0 も) なら TRUE で最後のエラーは変えない。他は ERROR_INVALID_ADDRESS で FALSE @test(sake::guests flushview::the_default_host_matches_windows) @test(sake::guests kernmisc::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
+fn flush_view_of_file(ctx: &mut Ctx<'_, '_, Kernel32>, (base, size): (u32, u32)) -> Result<Reply, End> {
+    if needs::view_flushes(ctx, base, size) { Ok(Reply::Return(TRUE)) } else { ctx.fail(WinError::INVALID_ADDRESS, FALSE) }
 }
 
 /// 写像のハンドルを閉じた (CloseHandle) ことを数え、最後のハンドルなら名前を消す。見え方も無ければ写像の実体を放す。

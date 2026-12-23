@@ -60,6 +60,7 @@ use std::collections::{BTreeMap, VecDeque};
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::{INVALID_HANDLE_VALUE, WinError};
 use crate::win::kernel32::folders::{Chars, directory_bits, file_bits, read_name, read_name_units};
+use crate::win::kernel32::names::name_page;
 use crate::win::kernel32::path::{PathError, encode_name, matches, ntfs_order, search, search_units};
 use crate::run::CodePage;
 use crate::text::Wtf8;
@@ -231,7 +232,7 @@ fn matching(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, na
     let at = ctx.at();
     let wanted = match chars {
         Chars::Ansi => match read_name(ctx.process(), ctx.env(), at, api, name)? {
-            Ok(text) => search(&text, ctx.core().code_page, &ctx.dll().current_dir),
+            Ok(text) => search(&text, name_page(ctx), &ctx.dll().current_dir),
             Err(reply) => return Ok(Err(Err(reply))),
         },
         Chars::Wide => match read_name_units(ctx, api, name)? {

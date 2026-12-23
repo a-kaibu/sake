@@ -28,6 +28,7 @@ use super::Kernel32;
 use super::codepage::{cp932_bytes, drawn_japanese, western_fit, wide};
 use super::folders::Chars;
 use super::lookup::{read_name_bytes, read_units};
+use super::names::NamePage;
 use super::path::terminated;
 
 /// 日付と時刻の文字列の関数。
@@ -205,7 +206,7 @@ fn format(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, what: What, chars:
     let Some(plan) = plan else {
         return ctx.fail(WinError::INVALID_FLAGS, 0);
     };
-    let pattern = match read_units(ctx, api, Chars::Wide, code_page, wide_at)? {
+    let pattern = match read_units(ctx, api, Chars::Wide, NamePage::ansi(code_page), wide_at)? {
         Ok(pattern) => pattern.or(narrow),
         Err(reply) => return Ok(reply),
     };
