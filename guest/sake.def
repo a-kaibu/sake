@@ -3,7 +3,7 @@ EXPORTS
 CrtUnsupported@8
 SectionWait@4
 SectionWake@4
-TlsExpand@8
+TlsExpand@0
 PeekMessageHost@20
 ControlProc@16
 ParkEnter@16

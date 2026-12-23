@@ -1,6 +1,6 @@
 //! 規則 flux-ice の自己試験: Flux を止めた書き方を一つずつ足す。
 
-use super::{arms, calls, carried, chains, copies, guards, joins, kept, lending, loops, nested, opaque, parts, picks, slices, twice};
+use super::{arms, calls, carried, chains, copies, fielded, guards, joins, kept, lending, loops, nested, opaque, parts, picks, slices, twice};
 use crate::Repo;
 
 /// 自己試験: module を section に分ける閉包で、残りを進める。
@@ -262,8 +262,9 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     guards::guarded_wild_arm,
     guards::guarded_wild_tuple,
     guards::literal_fields,
-    nested::nested_field,
+    fielded::nested_field,
     guards::variants,
+    nested::nested_variant,
     twice::guarded,
     impl_in_spec,
     inclusive_get,

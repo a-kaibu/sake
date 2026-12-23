@@ -677,6 +677,7 @@ sake-lint flux_ice::carried::tests::only_a_lent_local_moved_under_a_condition_is
 sake-lint flux_ice::chains::tests::each_shape_is_found_once
 sake-lint flux_ice::chains::tests::shapes_flux_accepts_are_left_alone
 sake-lint flux_ice::copies::tests::only_the_shapes_flux_stops_on_are_reported
+sake-lint flux_ice::fielded::tests::a_nested_field_beside_a_guard_is_found
 sake-lint flux_ice::guards::tests::guards_are_local_to_one_match_and_receiver
 sake-lint flux_ice::joins::tests::joins_that_stop_flux_are_found
 sake-lint flux_ice::kept::tests::a_fallible_search_kept_only_the_first_time_is_found
@@ -684,7 +685,7 @@ sake-lint flux_ice::kept::tests::a_pair_kept_only_the_first_time_is_found
 sake-lint flux_ice::lending::tests::only_a_read_in_a_lending_call_before_a_write_is_found
 sake-lint flux_ice::loops::tests::an_all_inside_the_filter_is_not_found
 sake-lint flux_ice::loops::tests::only_a_refill_inside_a_fallible_range_is_found
-sake-lint flux_ice::nested::tests::a_nested_field_beside_a_guard_is_found
+sake-lint flux_ice::nested::tests::a_guard_on_a_variant_inside_a_variant_is_found
 sake-lint flux_ice::opaque::tests::only_an_inferred_opaque_output_of_a_borrow_is_found
 sake-lint flux_ice::parts::tests::a_variant_is_found_only_inside_a_slice_pattern
 sake-lint flux_ice::picks::tests::a_picked_pair_is_found
@@ -3813,6 +3814,8 @@ sake::guests x3dscene::any_working_host_matches_windows
 sake::guests x3dscene::the_default_host_matches_windows
 sake::guests x64call::any_working_host_matches_windows
 sake::guests x64call::the_default_host_matches_windows
+sake::guests x64locks::any_working_host_matches_windows
+sake::guests x64locks::the_default_host_matches_windows
 sake::guests x87::any_working_host_matches_windows
 sake::guests x87::the_default_host_matches_windows
 sake::guests x87wrap::any_working_host_matches_windows
