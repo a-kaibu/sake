@@ -285,7 +285,10 @@ void entry(void) {
                     fill(pixels, 0xcc, 256u * (DWORD)rect.h);
                     CALL4(made, COPY_PIXELS, &rect, 256, 256u * (DWORD)rect.h, pixels);
                     short_form = 0;
-                    {
+                    if (!able && mode == 3 && rect.x > 0 && (DWORD)(rect.x + rect.w) == w && WIDE > 5 * w) {
+                        /* Windows の面積の平均は、ここで書いていない置き場を読み、答えが実行ごとに違う。 */
+                        put(" unsettled");
+                    } else {
                         DWORD hash = 2166136261u, j;
                         for (j = 0; j < 256u * (DWORD)rect.h; j++) {
                             hash = (hash ^ pixels[j]) * 16777619u;

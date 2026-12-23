@@ -46,7 +46,8 @@ fn errors_are_handed_on_whole() {
     let error: [i16; 3] = kani::any();
     let error = error.map(i32::from);
     let [ahead, behind, under, far] = shares(error);
-    assert!(sum(sum(ahead, behind), sum(under, far)) == error.map(|e| e * 16));
+    let ([red, green, blue], [r, g, b]) = (sum(sum(ahead, behind), sum(under, far)), error);
+    assert!(red == r * 16 && green == g * 16 && blue == b * 16);
 }
 
 /// 誤差を足した値は 1 バイトに収まり、誤差が無ければ変わらない。差は選んだ値へ足すと元に戻る。

@@ -12,11 +12,22 @@ fn rect(text: &str) -> Rect {
     Rect { x, y, size: Size { width, height } }
 }
 
-/// 補間・大きさ・縮める源の有無ごとに 22 回続けて写したときの、全ての要求が Windows と同じ。
+/// ゲストの源の行 `read` の画素。
+fn painted(read: &Rect) -> Vec<u8> {
+    (read.x..read.x + read.size.width).map(|x| u8::try_from((x * 7 + read.y * 13) & 0xff).unwrap()).collect()
+}
+
+/// 1 行を 256 バイトに置き、残りを 0xCC にした答えの、ゲストと同じ FNV-1a のハッシュ。
+fn answer_hash(pixels: &[u8], size: Size) -> u32 {
+    let width = usize::try_from(size.width).unwrap();
+    pixels.chunks(width).flat_map(|row| row.iter().copied().chain(std::iter::repeat_n(0xcc, 256 - width))).fold(0x811c_9dc5, |hash, byte| (hash ^ u32::from(byte)).wrapping_mul(0x0100_0193))
+}
+
+/// 補間・大きさ・縮める源の有無ごとに 22 回続けて写したときの、全ての要求と答えの画素が Windows と同じ (`unsettled` は Windows の答えが実行ごとに違う矩形)。
 #[test]
 fn rows_are_read_in_the_order_of_windows() {
     let golden = include_str!("../../../../../guest/wicorder.golden");
-    let mut blocks = 0;
+    let (mut blocks, mut unsettled) = (0, 0);
     for block in golden.split("scaler ").skip(1) {
         let mut lines = block.lines();
         let head: Vec<u32> = lines.next().unwrap().split([' ', ',']).map(|word| word.parse().unwrap()).collect();
@@ -44,12 +55,17 @@ fn rows_are_read_in_the_order_of_windows() {
             }
             let part = scaler.part(shown, &held).unwrap();
             assert_eq!(part.reads(), reads, "{head:?} {line}");
-            let read = part.reads().iter().map(|read| vec![0; usize::try_from(read.size.width).unwrap()]).collect();
-            assert_eq!(part.pixels(&mut held, read).len(), usize::try_from(shown.size.width * shown.size.height).unwrap());
+            let read = part.reads().iter().map(painted).collect();
+            let shown_pixels = part.pixels(&mut held, read);
+            assert_eq!(shown_pixels.len(), usize::try_from(shown.size.width * shown.size.height).unwrap());
+            match asked.rsplit_once(' ').unwrap().1 {
+                "unsettled" => unsettled += 1,
+                hash => assert_eq!(format!("0x{:08x}", answer_hash(&shown_pixels, shown.size)), hash, "{head:?} {line}"),
+            }
         }
         blocks += 1;
     }
-    assert_eq!(blocks, 180);
+    assert_eq!((blocks, unsettled), (180, 16));
 }
 
 /// 残る行は前の画素のままで、読んだ行だけが新しい。
