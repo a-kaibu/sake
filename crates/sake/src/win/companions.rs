@@ -104,7 +104,7 @@ static CLOSURES: &[(&str, &[&str])] = &[
         "user32", "win32u",
     ]),
     ("opengl32", &[
-        "advapi32", "combase", "crypt32", "dxcore", "gdi32", "gdi32full", "glu32", "imm32", "msvcp_win", "msvcrt", "rpcrt4", "sechost",
+        "advapi32", "combase", "dxcore", "gdi32", "gdi32full", "glu32", "imm32", "msvcp_win", "msvcrt", "rpcrt4", "sechost",
         "ucrtbase", "user32", "win32u",
     ]),
     ("psapi", &[]),

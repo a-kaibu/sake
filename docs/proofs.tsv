@@ -816,6 +816,60 @@ gdiplus_trace_diamond	1	全ての i32 の差の組 (in_diamond)。
 gdiplus_trace_steps	1	16 ビットの全ての位置と終わり、32 ビットの全ての誤差 (Walk::step)。
 gdiplus_wide_channels	9	8 ビットと 16 ビットの全ての値 (widened・narrowed)。
 given_spin_bits	1	given_spin の全 u32。下位 24 ビットと 0 のときの既定値。
+gl_accum_values	6	全ての 32 ビットの語と整数、0 から 16 の全てのビット数、-1 から 1 の全ての単精度。累積の成分の回し方と消す値
+gl_attributes	66	全ての 32 ビットのマスクと、正の全ての太さと大きさ。状態を積んで六つの値を変えて下ろすと、マスクの組だけが戻る
+gl_cell_colors	4	36 個の形式と 5-6-5 の面と、画素の全ての 32 ビットの値。成分に分けて置き直すと色のビットが戻る
+gl_clear_buffers	6	全ての 32 ビットのマスク。glClear の受け付け方と消す面
+gl_command_between	33	全ての 32 ビットの語と単精度の全てのビット列。glBegin と glEnd の間で断る呼び出しと読む呼び出し
+gl_command_buffers	33	全ての 32 ビットのマスクと値、単精度・倍精度の全てのビット列。面を消す値とマスクの残り方
+gl_command_current	33	単精度の全てのビット列と全てのバイト。今の色・法線・色の番号・縁の旗と、奥行きのずれ・画素の拡大
+gl_command_enable	33	全ての 32 ビットの語と入り切り。知っている機能だけを変え、他の機能は元のまま
+gl_command_hint	33	二つの語の全ての 32 ビットの値。知っている対象と望みだけを受け付け、他の対象は元のまま
+gl_command_lighting	33	光・面・名前の全ての 32 ビットの値と単精度の全てのビット列。glLight・glLightModel・glMaterial・glFog の受け付け方
+gl_command_pairs	33	二つの語の全ての 32 ビットの値。glBlendFunc と glPolygonMode の受け付け方と残る語
+gl_command_pixels	33	名前と整数の全ての 32 ビットの値、単精度の全てのビット列。glPixelStore と glPixelTransfer
+gl_command_planes	33	全ての 32 ビットの語と、有限の単精度の全ての四つの係数。glClipPlane の受け付け方と残る式
+gl_command_ranges	33	矩形の全ての 32 ビットの値と単精度の全てのビット列。窓・切り抜き・太さ・破線・アルファの比べる値
+gl_command_sides	33	全ての 32 ビットの語と、一枚の面と二枚の面の形式。描く面と読む面の受け付け方
+gl_command_triples	33	三つの語の全ての 32 ビットの値。glStencilOp・glStencilFunc・glColorMaterial の受け付け方と残る語
+gl_command_words	33	全ての 32 ビットの語。語を一つ受け取る七つの呼び出しの受け付け方と残る語
+gl_component_integers	1	8 ビットと 16 ビットの整数の全ての二つの値。色と法線の範囲と大きさの順、数の値
+gl_component_words	13	32 ビットの整数の全ての値と、単精度・倍精度の全てのビット列。色と法線と数への変え方
+gl_context_ends	1	文脈の使われ方の全ての組。wglDeleteContext・wglCopyContext・wglShareLists の答え
+gl_context_links	1	描く先の全ての種類とハンドルと大きさ、二つの形式の番号の全ての 32 ビットの値。wglMakeCurrent のつなぎ方
+gl_context_starts	1	描く先の全ての様子。wglCreateContext の作れる条件と文脈の形式
+gl_copy_args	4	矩形と面の全ての 32 ビットの値。glCopyPixels の受け付け方と誤りの順
+gl_dither_halves	1	0x8000 までの全ての範囲と列。右の画素と次の左の画素は同じ列で、始めの左の画素だけが表を使わない
+gl_first_error	33	五つの誤りの全ての二つの組と、glBegin と glEnd の間か否か。glGetError の答え
+gl_format_answers	42	描く先の全ての種類、番号と大きさの全ての 32 ビットの値。DescribePixelFormat の答え
+gl_format_choice	1	求めの欄と形式の番号の全ての 32 ビットの値。離れ方が 17 以下で、奥行きの足りない形式は同じ残りの欄の足りる形式より遠い
+gl_format_chosen	42	描く先の全ての種類と、求めの全ての欄の値。ChoosePixelFormat の答えは 1 から 36
+gl_format_kept	1	描く先の全ての様子と、番号の全ての 32 ビットの値。SetPixelFormat の答えと残る形式
+gl_format_numbers	1	二つの番号の全ての 32 ビットの値。1..36 だけが番号になり、違う番号は違う形式
+gl_format_swaps	1	描く先の全ての様子と、面のビットの全ての 32 ビットの値。SwapBuffers・wglSwapLayerBuffers・wglSwapMultipleBuffers の答え
+gl_image_args	14	大きさ・並び・型の全ての 32 ビットの値と、三つの画素の型。glReadPixels と glDrawPixels の受け付け方と誤りの順
+gl_image_rows	6	1024 より狭い全ての幅と列の続き、四つの要素と三つの並び。画像の行は 4 バイトの境に並び、次の行に重ならない
+gl_index_word	1	倍精度の全てのビット列。範囲の中は処理系の変換と同じ、外と NaN は 0x80000000
+gl_layer_planes	1	描く先の全ての様子と、番号と面の全ての 32 ビットの値。重ねの面の関数の答え
+gl_map_entries	1	32 ビットと 16 ビットの全ての整数、0 から 1 の全ての単精度。画素の表に書いた値の読み戻し
+gl_map_sizes	11	名前と数の全ての 32 ビットの値。glPixelMap の受け付け方と誤りの順
+gl_matrix_products	33	三つの有限の単精度の全ての値。単位行列への移動と拡大の掛け算
+gl_matrix_projections	33	六つの倍精度の全てのビット列。glOrtho と glFrustum の断り方
+gl_matrix_rotation	5	-1 から 1 の全てのサインとコサインと、長さ 0 の軸と三つの座標の軸。glRotate の行列
+gl_matrix_stacks	33	行列の十六の数の全てのビット列と、三つの積み場。選んだ積み場の一番上だけが変わり、下ろすと戻る
+gl_narrow	1	倍精度の全てのビット列。処理系の単精度への変換と同じ (NaN どうしは同じとみなす)
+gl_overlaps	1	位置・大きさ・面の大きさの全ての 32 ビットの値。画像と面の重なりは両方の中で、漏れが無い
+gl_query_lengths	33	光・面・名前の全ての 32 ビットの値。glGetLight・glGetMaterial・glGetClipPlane・glGetString の受け付け方と値の数
+gl_query_values	33	単精度の全てのビット列と全ての 32 ビットの整数。書いた値が glGet と glGetLight で同じビットで読める
+gl_shape_biased	1	面の全ての列の組と全ての整数。足した数が元の列に戻り、外の列は戻らない
+gl_shape_cells	1	全ての画素の番号と座標。中心は画素に含まれ、座標は含まれる画素の両端の間
+gl_shape_fixed	1	-1 から 1 の全ての単精度と全ての 64 ビットの整数。奥行きの固定小数点と下位の語
+gl_shape_held	1	両端の全ての整数と面の範囲。描く範囲は両方に入る番号だけ
+gl_shape_sorted	1	NaN を除く全ての単精度の三つの行。角は一度ずつ、上の行から並ぶ
+gl_shape_steps	1	両端と見える範囲の全ての 32 ビットの値と二つの向き。歩みは見える範囲の線の画素の全て
+gl_truncated	1	単精度の全てのビット列。範囲の中は処理系の変換と同じ、外と NaN は 0x80000000
+gl_value_forms	3	全ての 32 ビットの整数・真偽・単精度の全てのビット列。glGet の型ごとの変え方
+gl_wide	1	倍精度の全てのビット列。処理系の符号の無い 64 ビットへの変換と同じ
 guest_ranges_overlap	1	任意の番地と 32 ビットの長さの二つの範囲
 handle_information_flags	1	information の継ぐハンドルと継がないハンドル。
 handle_rights	1	granted: 全ての権利の組
