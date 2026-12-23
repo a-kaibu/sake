@@ -5,7 +5,7 @@
 //! n = 0 でも 1 ms / 100 ns = 10000 以上 (0 にならない)。周波数 × 1 刻みのナノ秒 = 1 秒なので、c の増え方を
 //! 周波数で割った秒は kome の時刻の秒と 100 ns の切り捨ての差しか違わない。
 
-use super::{PERFORMANCE_FREQUENCY, PERFORMANCE_TICK_NANOS, order_of, performance_count, to_local, to_utc};
+use super::{PERFORMANCE_FREQUENCY, PERFORMANCE_TICK_NANOS, file_time, order_of, performance_count, to_local, to_utc};
 use kome::Instant;
 
 #[kani::proof]
@@ -61,4 +61,14 @@ fn file_time_order_is_unsigned_and_antisymmetric() {
     let swapped = order_of(second, first).cast_signed();
     assert_eq!(order, match first.cmp(&second) { core::cmp::Ordering::Less => -1, core::cmp::Ordering::Equal => 0, core::cmp::Ordering::Greater => 1 });
     assert_eq!(order, -swapped);
+}
+
+/// 書く FILETIME は、下の 32 ビットが先、上の 32 ビットが後。
+#[kani::proof]
+#[kani::unwind(1)]
+fn file_time_is_low_then_high() {
+    let ticks: u64 = kani::any();
+    let [a, b, c, d, e, f, g, h] = file_time(ticks);
+    assert!(u64::from(u32::from_le_bytes([a, b, c, d])) == ticks & 0xFFFF_FFFF);
+    assert!(u64::from(u32::from_le_bytes([e, f, g, h])) == ticks >> 32);
 }
