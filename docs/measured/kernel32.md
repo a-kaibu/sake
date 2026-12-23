@@ -386,6 +386,17 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
 - DLL の頭は PAGE_READONLY、関数は PAGE_EXECUTE_READ の MEM_IMAGE で、確保の時の権限は PAGE_EXECUTE_WRITECOPY。
 - DYNAMIC_BASE の実行ファイルの再配置で書き換わるデータのページも、書くまで PAGE_WRITECOPY (再配置の無いページと同じ並び)。読んでも変わらず、書いたページだけが PAGE_READWRITE になる。
 
+## イベント・mutex・セマフォ・待機可能タイマの権利と旗と名前 (guest/syncex.golden・timershare.golden、CI の Windows (windows-2025)、2026-12-23)
+
+- 全ての権利は 0x1F0003 で、mutex だけ 0x1F0001。GENERIC_READ は 0x20001、GENERIC_WRITE は 0x20002 (mutex は 0x20000)、GENERIC_EXECUTE は 0x120000、GENERIC_ALL と MAXIMUM_ALLOWED は全て。
+- 新しく作るときはどの権利でも作れ、知らないビットは落ちる。在るものを開くか作り直すときは、写した権利が空か、種類の外のビットがあれば 5、監査の権利 (0x01000000) なら 1314。名前のある新しいものへの監査の権利も 1314。
+- 待ちは SYNCHRONIZE が無ければ 5。SetEvent・ResetEvent・PulseEvent・ReleaseSemaphore は、種類違いの 6 が変える権利の 5 より先。SetWaitableTimer・CancelWaitableTimer は逆で、変える権利の無いイベントにも 5 を返す。ReleaseMutex は権利を見ず、持ち主でなければ 288。
+- Ex 版の旗は、イベントが 1 (手動) と 2 (初めから合図)、mutex が 1 (持つ)、タイマが 1 (手動) と 2 (高い分解能) で、セマフォには無い。他は 87。
+- 名前は `\` で始まれば 161、`Local\` と `Global\` の後が空なら 123、他の `\` があれば 3。頭の綴りは大文字と小文字を区別する (`local\X` は 3)。NULL の名前を開くと 87、空の名前を開くと 6。
+- 開くときの断る順は、名前の誤り、無い (2)、種類違い (6)、権利 (5)。開けても最後のエラーは変えない。
+- PulseEvent は合図してすぐ戻すので、待つスレッドがいなければ何も残らない。
+- 別のプロセスが作ったタイマは、作ったプロセスが終わっても、開いたハンドルがあれば一度きりの合図と周期が続く。持ったまま終わったプロセスの mutex の待ちは WAIT_ABANDONED (0x80)。
+
 ## コンソールのコードページ (guest/concode.golden・guest/nocon.golden、808、2026-12-22、体験版 35b2)
 
 - 新しいコンソールの入力と出力のコードページは GetOEMCP と同じ (808 は ACP も OEM も 932)。親のコンソールを受け継ぐと、親が chcp した値になる (65001 のシェルから動かすと 65001) ので、golden は CREATE_NO_WINDOW の新しいコンソールで取る。
@@ -767,17 +778,6 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - 自動のタイマは待ちが一つ成立すると合図を解く。手動のタイマは合図したまま。
 - WaitForSingleObjectEx は APC が無ければ警告可能でも WaitForSingleObject と同じ答え (NULL は WAIT_FAILED と ERROR_INVALID_HANDLE)。
 - 通知の時刻 (診断 waitgrid、QPC 10 MHz で 10 回ずつ。golden にはしない): timeBeginPeriod(1) の間、割り込みの直後からの 0.5 ミリ秒は約 1 ミリ秒、1.5 ミリ秒は約 2 ミリ秒、1 ミリ秒は 1 か 2 ミリ秒、10 ミリ秒は約 10 ミリ秒で解ける (Sleep(1) は 2 ミリ秒が多い)。期限以後 (同じ時刻を含む) の最初の割り込みで通知し、Sleep の「後の最初の割り込み」とは違う。timeEndPeriod の後は 15.625 ミリ秒の格子 (1 ミリ秒は約 14.6 ミリ秒、16 ミリ秒は約 30 ミリ秒)。
-
-## イベント・mutex・セマフォ・待機可能タイマの権利と旗と名前 (guest/syncex.golden・timershare.golden、CI の Windows (windows-2025)、2026-12-23)
-
-- 全ての権利は 0x1F0003 で、mutex だけ 0x1F0001。GENERIC_READ は 0x20001、GENERIC_WRITE は 0x20002 (mutex は 0x20000)、GENERIC_EXECUTE は 0x120000、GENERIC_ALL と MAXIMUM_ALLOWED は全て。
-- 新しく作るときはどの権利でも作れ、知らないビットは落ちる。在るものを開くか作り直すときは、写した権利が空か、種類の外のビットがあれば 5、監査の権利 (0x01000000) なら 1314。名前のある新しいものへの監査の権利も 1314。
-- 待ちは SYNCHRONIZE が無ければ 5。SetEvent・ResetEvent・PulseEvent・ReleaseSemaphore は、種類違いの 6 が変える権利の 5 より先。SetWaitableTimer・CancelWaitableTimer は逆で、変える権利の無いイベントにも 5 を返す。ReleaseMutex は権利を見ず、持ち主でなければ 288。
-- Ex 版の旗は、イベントが 1 (手動) と 2 (初めから合図)、mutex が 1 (持つ)、タイマが 1 (手動) と 2 (高い分解能) で、セマフォには無い。他は 87。
-- 名前は `\` で始まれば 161、`Local\` と `Global\` の後が空なら 123、他の `\` があれば 3。頭の綴りは大文字と小文字を区別する (`local\X` は 3)。NULL の名前を開くと 87、空の名前を開くと 6。
-- 開くときの断る順は、名前の誤り、無い (2)、種類違い (6)、権利 (5)。開けても最後のエラーは変えない。
-- PulseEvent は合図してすぐ戻すので、待つスレッドがいなければ何も残らない。
-- 別のプロセスが作ったタイマは、作ったプロセスが終わっても、開いたハンドルがあれば一度きりの合図と周期が続く。持ったまま終わったプロセスの mutex の待ちは WAIT_ABANDONED (0x80)。
 
 ## 新しい形のスレッドの置き場 (guest/tpwork.golden・tpgroup.golden・tptimer.golden、CI の Windows (windows-2025)、2026-12-22)
 
