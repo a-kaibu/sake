@@ -363,6 +363,7 @@ dsound_playback_cursor	1	再生中のバイト位置。非ループは任意の 
 dsound_primary_access	1	primary_access: 全ての 32 ビットの協調レベル
 dsound_primary_flags	33	旗 u32 全域・記述の形 2 通り
 dsound_stage	1	装置の段 2 通り
+dsound_wave_verdicts	1	値の三つの意味・任意の続きと有効なビット・255 までのチャンネルとビット・任意の周波数と平均とフレーム
 duplicate_options	1	options_of の全ての u32 の旗。
 duplicate_sizes	1	blocks の duplicate_size: 任意の長さ。終わりの 0 まで入る大きさで、32 ビットに収まらなければ拒む
 dwrite_choice_steps	3	九つの性質と任意の 32 ビットの値の、二つの続く設定

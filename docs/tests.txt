@@ -59,6 +59,8 @@ sake win::dsound::cursor_tests::exhaustive_playback_cursors
 sake win::dsound::gain::tests::attenuation_matches_decibels
 sake win::dsound::gain::tests::mono_preserves_silence_and_ignores_pan
 sake win::dsound::gain::tests::stereo_applies_volume_and_pan
+sake win::dsound::wave::tests::waves_are_judged_by_their_guid
+sake win::dsound::wave::tests::waves_are_kept_as_windows_reports_them
 sake win::dwrite::file::tests::a_key_names_its_file
 sake win::dwrite::locale::tests::an_accepted_name_is_remembered_with_either_joint
 sake win::dwrite::locale::tests::native_digits_follow_the_language
