@@ -2,6 +2,7 @@
 
 use super::{Colors, Planes, copied, expanded, planes_of};
 use crate::win::cases::User32Case;
+use crate::win::gdi32::packed::Pixels;
 use crate::win::gdi32::surface::Rgb;
 use crate::win::user32::User;
 use crate::win::user32::cursor::{ARROW, Cursor, Hcursor, IconSize, Xor};
@@ -25,7 +26,9 @@ fn a_mono_cursor_stacks_its_planes() {
     assert_eq!(mono, Planes { hot: (1, 2), size: (3, 1), mask: vec![W, W, B, B, W, W], colors: Colors::None });
     let colored = planes_of(&cursor(vec![0b1100_0000, 0], Xor::Color(vec![0x0001_0203, 0x00FF_FFFF, 0])));
     assert_eq!(colored.mask, [W, W, B]);
-    assert_eq!(colored.colors, Colors::Drawn(vec![Rgb { red: 1, green: 2, blue: 3 }, W, B]));
+    assert_eq!(colored.colors, Colors::Drawn(Pixels { colors: vec![Rgb { red: 1, green: 2, blue: 3 }, W, B], spare: None }));
+    let solid = planes_of(&cursor(vec![0b0100_0000, 0], Xor::Solid(vec![0xFF01_0203, 0, 0x80FF_FFFF])));
+    assert_eq!(solid.colors, Colors::Drawn(Pixels { colors: vec![Rgb { red: 1, green: 2, blue: 3 }, B, W], spare: Some(vec![0xFF, 0, 0x80]) }));
 }
 
 #[test]

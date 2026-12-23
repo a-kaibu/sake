@@ -6028,6 +6028,20 @@ verified = ["d3d8draw.golden: kind.up, after.up", "d3d8scene.golden: scene"]
 
 [[api]]
 module = "d3d8"
+name = "IDirect3DDevice8::DrawRectPatch"
+contract = "曲面は描けず、いつも E_FAIL。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8draw.golden: rect.outside, rect, rect.1"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::DrawTriPatch"
+contract = "曲面は描けず、いつも E_FAIL。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8draw.golden: tri.outside, tri, tri.1"]
+
+[[api]]
+module = "d3d8"
 name = "IDirect3DDevice8::EndScene"
 contract = "描き終えて D3D_OK。描いていなければ INVALIDCALL。"
 unsupported = ["D3d8Case::NotDirect3dObject"]
@@ -6112,6 +6126,13 @@ verified = ["d3d8init.golden: mode"]
 
 [[api]]
 module = "d3d8"
+name = "IDirect3DDevice8::GetFrontBuffer"
+contract = "画面の全体をアルファ 0xFF で面の左上へ写して D3D_OK。外の画素は変わらない。面が NULL か、D3DPOOL_SYSTEMMEM と D3DPOOL_SCRATCH でないか、A8R8G8B8 でないか、画面より小さければ INVALIDCALL。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8cursor.golden: front, front.pixels, front.target.got, front.texture.got"]
+
+[[api]]
+module = "d3d8"
 name = "IDirect3DDevice8::GetGammaRamp"
 contract = "覚えた表か、番号そのものの表を書いて 0。"
 unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
@@ -6179,6 +6200,13 @@ name = "IDirect3DDevice8::GetPixelShaderFunction"
 contract = "コードの語とバイト数を書いて D3D_OK。"
 unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::ShaderHandle", "D3d8Case::ShaderSize", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
 verified = ["d3d8state.golden: ps.function"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::GetRasterStatus"
+contract = "帰線の間か (帰線の間は走査線 0) と今の走査線の 8 バイトを書いて D3D_OK。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8draw.golden: raster"]
 
 [[api]]
 module = "d3d8"
@@ -6280,6 +6308,13 @@ verified = ["d3d8init.golden: scene.present, present, present.rect, present.dest
 
 [[api]]
 module = "d3d8"
+name = "IDirect3DDevice8::ProcessVertices"
+contract = "流れ 0 の頂点を今の行列・光・霧・座標の作り方で変換し、行き先のバッファの形で書いて D3D_OK。行き先が変換した位置を持たないか、書く座標が収まらないか、混ぜる重みが足りなければ、何も書かずに INVALIDCALL。書く順とはみ出す語は docs/measured/d3d8.md。"
+unsupported = ["D3d8Case::DrawShader", "D3d8Case::DrawState", "D3d8Case::DrawVertex", "D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8process.golden: shape, coordinates, stream, haze, overrun"]
+
+[[api]]
+module = "d3d8"
 name = "IDirect3DDevice8::QueryInterface"
 contract = "identify の答え。"
 unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
@@ -6329,10 +6364,17 @@ verified = ["d3d8state.golden: palette.current, palette.current.unset"]
 
 [[api]]
 module = "d3d8"
+name = "IDirect3DDevice8::SetCursorPosition"
+contract = "装置の印があれば、見せていなくても SetCursorPos と同じにカーソルを動かす。印が無ければ何もしない。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8cursor.golden: rest.moved, rest.moved.hidden"]
+
+[[api]]
+module = "d3d8"
 name = "IDirect3DDevice8::SetCursorProperties"
-contract = "絵が NULL なら INVALIDCALL。"
-unsupported = ["D3d8Case::CursorImage", "D3d8Case::NotDirect3dObject"]
-verified = ["d3d8state.golden: cursor.none"]
+contract = "絵を一番近いテクセルで 32x32 に写し、アルファが 0xFF の画素だけが見える印を作って D3D_OK。前の印が今のカーソルなら新しい印に替わる。絵が NULL なら前の印のまま INVALIDCALL。A8R8G8B8 でないか、大きさが 2 の冪でないか、指す所が絵の外なら、前の印を消して INVALIDCALL。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8state.golden: cursor.none", "d3d8cursor.golden: set, shades", "d3d8curfail.golden: size, fail.null, fail.good, spot, form.set"]
 
 [[api]]
 module = "d3d8"
@@ -6449,9 +6491,9 @@ verified = ["d3d8init.golden: view.set", "d3d8state.golden: viewport.set"]
 [[api]]
 module = "d3d8"
 name = "IDirect3DDevice8::ShowCursor"
-contract = "前に見えていたか (いつも 0)。"
+contract = "印を今のカーソルに据えるか (0 でなければ)、今のカーソルを NULL にして、前に印が今のカーソルだったかを返す。印が無ければ何もせず 0。"
 unsupported = ["D3d8Case::NotDirect3dObject"]
-verified = ["d3d8state.golden: cursor.show"]
+verified = ["d3d8state.golden: cursor.show", "d3d8cursor.golden: show, hide, show.again, hide.again"]
 
 [[api]]
 module = "d3d8"
@@ -29100,7 +29142,7 @@ module = "user32"
 name = "GetIconInfo"
 contract = "カーソルの印 (0)、熱点、新しいビットマップの hbmMask と hbmColor を書いて TRUE。白黒のカーソルは AND の面の下に XOR の面を続けた高さ二倍の hbmMask と NULL の hbmColor、色のカーソルは 1 ビットの AND の面と、上の 8 ビットが 0 の 32 ビットの色の面。最後のエラーは変えない。無いか壊したカーソルは何も書かず FALSE と ERROR_INVALID_CURSOR_HANDLE。"
 unsupported = ["User32Case::SystemCursorPlanes", "User32Case::UncreatedOrDyingCursor", "User32Case::UnwritableOut"]
-verified = ["iconinfo.golden: (全ての行)"]
+verified = ["iconinfo.golden: (全ての行)", "d3d8cursor.golden: rest.info.null, rest.info.null.error, rest.info.bad, rest.info.bad.error, rest.info.parts"]
 
 [[api]]
 module = "user32"
