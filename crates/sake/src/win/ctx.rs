@@ -25,6 +25,9 @@ use crate::end::{Broken, End};
 use super::kernel32::vm::Origin;
 use crate::guest::{PageLen, Va};
 
+/// 処理の関数の答えを受けて、DLL の後始末をする関数。
+pub(crate) type Settle<D> = fn(&mut Ctx<'_, '_, D>, Reply) -> Result<Reply, End>;
+
 /// 処理の関数が自分の状態として借りられる DLL の状態。
 pub(crate) trait DllState: Sized {
     /// プロセスからこの DLL の状態と核を同時に借りる。
@@ -44,6 +47,9 @@ pub(crate) trait DllState: Sized {
     /// - 変える: なし
     /// - 失敗: 何も変えない
     fn of(win: &Windows) -> &Self;
+
+    /// 処理の関数が戻った後の後始末 (無ければ答えをそのまま返す)。
+    const SETTLE: Option<Settle<Self>> = None;
 }
 
 /// 処理の関数の文脈: 自分の DLL の状態、プロセスの核、ゲストのメモリ、呼び出した位置。
@@ -239,6 +245,45 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     #[flux_rs::spec(fn(&mut Self, Va, &[u8]) -> Result<Result<(), Reply>, End>)]
     pub(crate) fn write_or_raise(&mut self, addr: Va, bytes: &[u8]) -> Result<Result<(), Reply>, End> {
         super::abi::Guest::or_raise(super::abi::write_bytes(self.win.core.process, self.env, addr, bytes), self.at)
+    }
+
+    /// 呼び出し元が引数を捨てる (cdecl の) 関数の、スタックに積まれた `N` 語の引数。
+    ///
+    /// # 契約
+    /// - 拒む: スレッドの状態が無ければ `End`
+    /// - 後: 戻り番地の次からの語。触れられなければ呼んだ位置の access violation の答え @test(sake::guests trialmisc::the_default_host_matches_windows)
+    /// - 変える: self.env
+    /// - 失敗: 変えうる self.env — 読むために借りる。ゲストの状態は変えない
+    ///
+    /// 篩型で絞らない: 語の数と積まれた語はどの値でも (読むだけ)
+    #[flux_rs::spec(fn(&mut Self) -> Result<Result<[u32; N], Reply>, End>)]
+    pub(crate) fn stacked<const N: usize>(&mut self) -> Result<Result<[u32; N], Reply>, End> {
+        let first = self.stack_args()?;
+        self.read_or_raise(first)
+    }
+
+    /// 呼び出し元が積んだ一つ目の引数の番地。
+    ///
+    /// # 契約
+    /// - 拒む: スレッドの状態が無ければ `End`
+    /// - 後: 戻り番地の次の番地 @test(sake::guests trialmisc::the_default_host_matches_windows)
+    pub(crate) fn stack_args(&self) -> Result<Va, End> {
+        let thread = self.win.core.threads.get(&self.at.thread).ok_or(super::state("スレッドの状態が無い"))?;
+        Ok(Va::new(thread.cpu.reg(sake_cpu::Reg::Esp)).wrapping_add(4))
+    }
+
+    /// ゲストの `addr` の 32 ビットの値を `change` で書き換えて前の値を返す。触れられなければ、呼んだ位置の書く access violation の答え。
+    ///
+    /// # 契約
+    /// - 拒む: kome の失敗なら `End`
+    /// - 後: `change(前の値)` を書いて前の値、書けなければ呼んだ位置の書く access violation の答え (読めない所でも書く触れ方) @test(sake::guests intercmp::the_default_host_matches_windows)
+    /// - 変える: self.env
+    /// - 失敗: 変えうる self.env — 書く途中で止まる
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読んで書くだけ)
+    #[flux_rs::spec(fn<F>(&mut Self, Va, F) -> Result<Result<u32, Reply>, End>)]
+    pub(crate) fn modify_or_raise<F: Fn(u32) -> u32>(&mut self, addr: Va, change: F) -> Result<Result<u32, Reply>, End> {
+        super::abi::Guest::or_raise(super::abi::modify_u32(self.win.core.process, self.env, addr, change), self.at)
     }
 
     /// 続けた読み書き ([`super::abi::batch`]) の結果 `result` の、触れられなかった番地を、呼び出したスレッドのアクセス違反の例外の答えにする。
@@ -567,7 +612,12 @@ where
 
     fn handle(self, win: &mut Windows, env: &mut Env<'_>, call: &Call<'_>) -> Result<Reply, End> {
         let args = A::from_words(call.args).ok_or(WRONG_COUNT)?;
-        self(&mut Ctx::new(win, env, At { thread: call.thread, eip: call.eip }), args)
+        let mut ctx = Ctx::new(win, env, At { thread: call.thread, eip: call.eip });
+        let reply = self(&mut ctx, args)?;
+        match D::SETTLE {
+            Some(settle) => settle(&mut ctx, reply),
+            None => Ok(reply),
+        }
     }
 }
 

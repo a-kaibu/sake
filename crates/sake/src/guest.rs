@@ -197,6 +197,19 @@ impl PageLen {
     }
 }
 
+/// 語の下の 16 ビット (WORD の引数。上の語は呼ぶ側の残り)。
+///
+/// # 契約
+/// - 後: 下の 16 ビット @test(sake::guests charlower::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (上のビットを捨てるだけ)
+#[flux_rs::spec(fn(u32) -> u16)]
+#[must_use]
+pub const fn low_half(value: u32) -> u16 {
+    let [low, high, ..] = value.to_le_bytes();
+    u16::from_le_bytes([low, high])
+}
+
 /// `usize` の長さを 64 ビットにする。
 ///
 /// # 契約
@@ -250,6 +263,18 @@ const _: () = assert!(usize::BITS >= u32::BITS, "ホストの usize が 32 ビ�
 #[flux_rs::spec(fn(u32) -> usize)]
 pub fn host_len(len: u32) -> usize {
     usize::try_from(len).unwrap_or(usize::MAX)
+}
+
+/// 32 ビットの数を 64 ビットにする (const の関数で使えるように、バイトで写す)。
+///
+/// # 契約
+/// - 後: 同じ値 @kani(acm_pcm_sizes)
+///
+/// 篩型で絞らない: 数はどの値でも (写すだけ)
+#[flux_rs::spec(fn(u32) -> u64)]
+pub(crate) const fn long(value: u32) -> u64 {
+    let [a, b, c, d] = value.to_le_bytes();
+    u64::from_le_bytes([a, b, c, d, 0, 0, 0, 0])
 }
 
 /// ゲストのメモリに小さい端のバイトで並べる整数。

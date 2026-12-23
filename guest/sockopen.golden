@@ -1,0 +1,69 @@
+sockopen: start
+htons=0x00003412
+ntohs=0x0000cdab
+cold=0x00000000 error=0x0000276d
+cold.close=0xffffffff error=0x0000276d
+startup=0x00000000
+udp6=0x00000001 error=0x00000000
+udp6.close=0x00000000 error=0x00000000
+udp4=0x00000001 error=0x00000000
+udp4.close=0x00000000 error=0x00000000
+udp4.named=0x00000001 error=0x00000000
+udp4.named.close=0x00000000 error=0x00000000
+tcp4.named=0x00000001 error=0x00000000
+tcp4.named.close=0x00000000 error=0x00000000
+bad.family=0x00000000 error=0x0000273f
+bad.kind=0x00000000 error=0x0000273c
+bad.protocol=0x00000000 error=0x0000273b
+unspecified=0x00000000 error=0x00002726
+unspecified.stream=0x00000000 error=0x00002726
+bad.close=0xffffffff error=0x00002736
+tcp4:
+  open=0x00000001 error=0x00000000
+  type=0x00000000 error=0x00000000
+  value=0x00000001
+  length=0x00000004
+  error=0x00000000 error=0x00000000
+  value=0x00000000
+  length=0x00000004
+  nodelay=0x00000000 error=0x00000000
+  value=0xcccccc00
+  length=0x00000001
+  set_nodelay=0x00000000 error=0x00000000
+  nodelay.after=0x00000000 error=0x00000000
+  value=0xcccccc01
+  length=0x00000001
+  nonblocking=0x00000000 error=0x00000000
+  name=0xffffffff error=0x00002726
+  length=0x0000001c
+  first=0xcccccccc
+  peer=0xffffffff error=0x00002749
+  close=0x00000000 error=0x00000000
+  close.again=0xffffffff error=0x00002736
+tcp6:
+  open=0x00000001 error=0x00000000
+  type=0x00000000 error=0x00000000
+  value=0x00000001
+  length=0x00000004
+  error=0x00000000 error=0x00000000
+  value=0x00000000
+  length=0x00000004
+  nodelay=0x00000000 error=0x00000000
+  value=0xcccccc00
+  length=0x00000001
+  set_nodelay=0x00000000 error=0x00000000
+  nodelay.after=0x00000000 error=0x00000000
+  value=0xcccccc01
+  length=0x00000001
+  nonblocking=0x00000000 error=0x00000000
+  name=0xffffffff error=0x00002726
+  length=0x0000001c
+  first=0xcccccccc
+  peer=0xffffffff error=0x00002749
+  close=0x00000000 error=0x00000000
+  close.again=0xffffffff error=0x00002736
+wsa.set=0x00002733
+wsa.get=0x00002733
+cleanup=0x00000000
+after=0x00000000 error=0x0000276d
+sockopen: end

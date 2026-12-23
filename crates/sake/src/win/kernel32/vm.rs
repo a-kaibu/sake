@@ -22,7 +22,7 @@ use crate::win::USER_LAST;
 use crate::win::error::WinError;
 use crate::copies::{Shown, copy_protect};
 use crate::load::Placed;
-use crate::pe::Image;
+use crate::pe::{Image, Import, Width};
 use kome::{ProcessId, ProcessPhase};
 
 /// 両端を含む範囲 `first..=last` のバイト数 (`u64::from` は定数の中では呼べないので u32 で数え、使う所で広げる)。
@@ -36,8 +36,6 @@ const fn span(first: u32, last: u32) -> u32 {
     last.wrapping_sub(first).wrapping_add(1)
 }
 
-/// ゲートの範囲の大きさ。
-const GATE_SPAN: u32 = span(GATE_FIRST, GATE_LAST);
 /// 利用者の範囲の大きさ。
 const USER_SPAN: u32 = span(USER_FIRST, USER_LAST);
 /// システムの範囲の大きさ。
@@ -78,27 +76,6 @@ const GATE_CODE: [u8; 16] = {
     [0x8B, 0xFF, 0x55, 0x8B, 0xEC, 0x5D, 0xFF, 0x25, a, b, c, d, 0xCC, 0xCC, 0xCC, 0xCC]
 };
 const _: () = assert!(GATE_SLOT == 16, "入口のバイトは枠の大きさ");
-
-/// 境界の入口のページ `page` への VirtualQuery の答え: 入口の範囲の全体が一つのイメージの、読んで実行できるコードのページ
-/// (kernel32 の関数の入口のページの Windows 実機の答え、guest/apistub.golden)。
-///
-/// # 契約
-/// - 前: `page` は境界の入口の範囲のページの先頭 @caller
-/// - 後: MEM_COMMIT・PAGE_EXECUTE_READ・MEM_IMAGE、確保は範囲の先頭からの PAGE_EXECUTE_WRITECOPY、大きさは範囲の終わりまで @test(sake::guests apistub::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (範囲の中かは呼び出し側が見る)
-#[flux_rs::spec(fn(u32) -> BasicInfo)]
-const fn gate_info(page: u32) -> BasicInfo {
-    BasicInfo {
-        base: page,
-        allocation: GATE_FIRST,
-        allocation_protect: PAGE_EXECUTE_WRITECOPY,
-        size: GATE_FIRST.wrapping_add(GATE_SPAN).wrapping_sub(page),
-        state: MEM_COMMIT,
-        protect: PageProtect::ExecuteRead.value(),
-        kind: MEM_IMAGE,
-    }
-}
 
 /// 境界の入口の番地か。
 ///
@@ -445,17 +422,20 @@ impl Origin {
     ///
     /// # 契約
     /// - 拒む: Windows と形の違う確保なら、扱わない場合の名前
-    /// - 後: VirtualAlloc、音のバッファとスタックは MEM_PRIVATE、イメージは MEM_IMAGE、写像の見え方は MEM_MAPPED (guest/filemap.golden の view.write.query) @test(sake::guests vquery::the_default_host_matches_windows)
+    /// - 後: VirtualAlloc・音のバッファ・スタックと、ヒープ・環境の写し・TLS・COM の物・DIB の画素 (guest/vwalk.golden) は MEM_PRIVATE、イメージは MEM_IMAGE、写像の見え方は MEM_MAPPED (guest/filemap.golden の view.write.query) @test(sake::guests vquery::the_default_host_matches_windows) @test(sake::guests vwalk::the_default_host_matches_windows)
     const fn query_type(self) -> Shape {
         match self {
-            Origin::Virtual | Origin::SoundBuffer | Origin::Stack | Origin::CreatedHeap => Shape::Same(MEM_PRIVATE),
+            Origin::Virtual
+            | Origin::SoundBuffer
+            | Origin::Stack
+            | Origin::Heap
+            | Origin::CreatedHeap
+            | Origin::Environment
+            | Origin::ThreadTls
+            | Origin::Com
+            | Origin::DibBits => Shape::Same(MEM_PRIVATE),
             Origin::Image => Shape::Same(MEM_IMAGE),
             Origin::View(_) => Shape::Same(MEM_MAPPED),
-            Origin::Heap => Shape::Unsupported(Kernel32Case::AddressInHeap),
-            Origin::Environment => Shape::Unsupported(Kernel32Case::AddressInEnvironmentCopy),
-            Origin::ThreadTls => Shape::Unsupported(Kernel32Case::AddressInTls),
-            Origin::Com => Shape::Unsupported(Kernel32Case::AddressInComObject),
-            Origin::DibBits => Shape::Unsupported(Kernel32Case::AddressInDibPixels),
             Origin::Surface => Shape::Unsupported(Kernel32Case::AddressInSurfacePixels),
             Origin::ScriptTables => Shape::Unsupported(Kernel32Case::AddressInScriptTables),
         }
@@ -730,12 +710,45 @@ impl Windows {
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, PageLen, Origin) -> Result<Result<Va, Resource>, End>)]
     pub(in crate::win) fn allocate(&mut self, env: &mut Env<'_>, len: PageLen, origin: Origin) -> Result<Result<Va, Resource>, End> {
+        self.allocate_as(env, len, origin, PageProtect::ReadWrite)
+    }
+
+    /// [`Windows::allocate`] と同じ確保を、ページの権利 `protect` で取る。
+    ///
+    /// # 契約
+    /// - 拒む: kome の失敗なら `End`。場所か資源が無ければ `Ok(Err(資源))` (何も記録しない)
+    /// - 後: 利用者の範囲の最も低い空きに権利 `protect` の確保を置き、記録してその先頭を返す
+    /// - 変える: env, self.kernel32
+    /// - 失敗: 変えうる env — 確定の途中で止まる
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, PageLen, Origin, PageProtect) -> Result<Result<Va, Resource>, End>)]
+    pub(in crate::win) fn allocate_as(&mut self, env: &mut Env<'_>, len: PageLen, origin: Origin, protect: PageProtect) -> Result<Result<Va, Resource>, End> {
         let len = len.get();
         let Some(base) = self.find_user(env, len)? else { return Ok(Err(Resource::Mappings)) };
-        if let Err(resource) = env.commit(&RECORDING, self.core.process, base, len, Prot::READ_WRITE)? {
+        if let Err(resource) = env.commit(&RECORDING, self.core.process, base, len, protect.prot())? {
             return Ok(Err(resource));
         }
-        self.kernel32.allocations.insert(base.get(), Allocation { len, protect: PageProtect::ReadWrite.value(), origin });
+        self.kernel32.allocations.insert(base.get(), Allocation { len, protect: protect.value(), origin });
+        Ok(Ok(base))
+    }
+
+    /// 利用者の範囲に、互換層が関数の表で作る DLL の頭のページ (0 で埋めた、読むだけの 1 ページのイメージ) を置き、記録する。
+    ///
+    /// # 契約
+    /// - 拒む: kome の失敗なら `End`。場所か資源が無ければ `Ok(Err(資源))` (何も記録しない)
+    /// - 後: 利用者の範囲の最も低い空きに置いた頭のページの先頭 (VirtualQuery はイメージの頭と答える) @test(sake::guests vwalk::the_default_host_matches_windows)
+    /// - 変える: env, self.kernel32
+    /// - 失敗: 変えうる env — 確定の途中で止まる
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&mut Self, &mut Env) -> Result<Result<Va, Resource>, End>)]
+    pub(in crate::win) fn place_table_header(&mut self, env: &mut Env<'_>) -> Result<Result<Va, Resource>, End> {
+        let Some(base) = self.find_user(env, PAGE)? else { return Ok(Err(Resource::Mappings)) };
+        if let Err(resource) = env.commit(&RECORDING, self.core.process, base, PAGE, Prot::READ)? {
+            return Ok(Err(resource));
+        }
+        self.kernel32.allocations.insert(base.get(), Allocation { len: PAGE, protect: PAGE_EXECUTE_WRITECOPY, origin: Origin::Image });
         Ok(Ok(base))
     }
 
@@ -869,10 +882,13 @@ impl Windows {
     /// - 後: イメージを置いて確保として記録し、置いた結果を返す @test(sake::guests vquery::the_default_host_matches_windows) @test(sake::dll dll::the_default_host_matches_windows)
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 置く途中で止まりうる。止めた実行は再開しない @test(any_damaged_library_keeps_the_runtime_whole)
-    pub(in crate::win) fn place_image(&mut self, env: &mut Env<'_>, image: Image) -> Result<Placed, End> {
+    ///
+    /// 篩型で絞らない: 整数を受け取らない (イメージはファイルのまま)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, Image<A>, fn(&mut Windows, &Import) -> Result<u32, End>) -> Result<Placed, End>)]
+    pub(in crate::win) fn place_image<A: Width>(&mut self, env: &mut Env<'_>, image: Image<A>, bind: fn(&mut Windows, &Import) -> Result<u32, End>) -> Result<Placed, End> {
         let size = image.size();
         let process = self.core.process;
-        let placed = crate::load::place(env, &RECORDING, process, image, |import| self.bind(import))?;
+        let placed = crate::load::place(env, &RECORDING, process, image, |import| bind(self, import))?;
         self.record_image(&placed, size)?;
         Ok(placed)
     }
@@ -899,10 +915,10 @@ impl Windows {
     /// `VirtualQuery`。`addr` のページから、状態と権限が同じページの並びを答える。
     ///
     /// # 契約
-    /// - 拒む: Windows と形の違う確保 (ヒープなど)、イメージの書き込めるページ、
-    ///   システムの範囲、または並びを読めなければ `End`
-    /// - 後: 0x7FFF_1000 から 0xFFFE_FFFF は WOW64 の上の半分の予約 (確保の先頭 0x7FFF_0000)。利用者の範囲の外の他は INVALID_PARAMETER。sake の境界の入口は [`gate_info`]。確保の中なら、そのページからの状態 (確定・予約) と
-    ///   権限が同じ並び。どの確保にも無ければ、次のマッピングまでの空き (MEM_FREE、PAGE_NOACCESS) @test(sake::guests vquery::the_default_host_matches_windows)
+    /// - 拒む: Windows と形の違う確保 (DirectDraw の面の画素)、DYNAMIC_BASE の印の無いイメージを動かして書き換えた書き込めるページ、
+    ///   または並びを読めなければ `End`
+    /// - 後: 0x7FFF_1000 から 0xFFFE_FFFF は WOW64 の上の半分の予約 (確保の先頭 0x7FFF_0000)。利用者の範囲の外の他は INVALID_PARAMETER。確保の中なら、そのページからの状態 (確定・予約) と
+    ///   権限が同じ並び。互換層の入口・スレッドとプロセスの環境・共有のページは [`fixed`] の答え。どの確保にも無ければ、次のマッピングまでの空き (MEM_FREE、PAGE_NOACCESS) @test(sake::guests vquery::the_default_host_matches_windows) @test(sake::guests vwalk::the_default_host_matches_windows)
     /// - 失敗: 何も変えない @test(sake::guests vquery::any_working_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
@@ -917,23 +933,23 @@ impl Windows {
         if addr > USER_LIMIT {
             return Ok(Err(WinError::INVALID_PARAMETER));
         }
-        if (GATE_FIRST..=GATE_LAST).contains(&addr) {
-            return Ok(Ok(gate_info(page)));
+        if let Some(area) = Fixed::at(addr) {
+            return self.fixed_query(env, page, area).map(Ok);
         }
         let Some((allocation_base, allocation)) = self.allocation_of(addr) else {
+            let fixed = next_fixed(page);
+            // 利用者の範囲より上の、決まった範囲の間には何も置かない (共有のページから上は予約で塞いである)。
+            if page > USER_LAST {
+                return Ok(Ok(free(page, fixed)));
+            }
             // sake は 64 KiB より下を予約で塞ぐ。Windows ではそこも空きで、空きは上の最初の確保まで続く
             // (guest/vquery.golden の free.zero)。
             let next = env.kernel.next_mapping(self.core.process, Va::new(page.max(USER_FIRST)).kome())?;
-            let end = match next {
-                Some(mapping) => {
-                    let start = u32::try_from(mapping.range().start().get()).map_err(|_| state("32 ビットに収まらないマッピング"))?;
-                    if start <= page {
-                        return Err(unsupported(Kernel32Case::AddressInSystem));
-                    }
-                    start.min(USER_LIMIT.wrapping_add(1))
-                }
-                None => USER_LIMIT.wrapping_add(1),
-            };
+            let start = next.map(|mapping| u32::try_from(mapping.range().start().get())).transpose().map_err(|_| state("32 ビットに収まらないマッピング"))?;
+            let end = start.map_or(fixed, |start| start.min(fixed));
+            if end <= page {
+                return Err(state("利用者の範囲に記録の無いマッピングがある"));
+            }
             return Ok(Ok(free(page, end)));
         };
         let kind = match allocation.origin.query_type() {
@@ -944,8 +960,9 @@ impl Windows {
         let (state_of, size) = self.same_run(env, Pages { first: page, end })?;
         let next = page.wrapping_add(size);
         if allocation.origin == Origin::Image && self.core.patched_pages.range(page..next).next().is_some() {
-            // 置くときに再配置で書き換えた書き込めるページを Windows がどう答えるかは測っていない (import の表へ書いた
-            // ページは書いたページと同じ PAGE_READWRITE。guest/imgiat.golden)。
+            // DYNAMIC_BASE の印の無いイメージを動かしたときの、書き換えた書き込めるページを Windows がどう答えるかは測っていない
+            // (印のあるイメージは書くまでの写しのまま。guest/vwalk.golden の moved。import の表へ書いたページは書いたページと同じ
+            // PAGE_READWRITE。guest/imgiat.golden)。
             return Err(unsupported(Kernel32Case::RelocatedWritablePage));
         }
         let (mem_state, protect) = match state_of {
@@ -1335,6 +1352,8 @@ const fn free(page: u32, end: u32) -> BasicInfo {
 
 #[cfg(kani)]
 mod proofs;
+mod fixed;
+use self::fixed::{Fixed, next_fixed};
 mod view;
 pub use self::view::View;
 
@@ -1390,7 +1409,6 @@ mod tests {
     fn spans_count_both_ends() {
         assert_eq!(span(5, 5), 1);
         assert_eq!(span(0, u32::MAX - 1), u32::MAX);
-        assert_eq!(GATE_SPAN, 0x1_0000);
         assert_eq!(USER_SPAN, 0x7FEF_0000);
         assert_eq!(SYSTEM_SPAN, 0x4_0000);
     }

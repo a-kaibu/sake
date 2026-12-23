@@ -3,30 +3,28 @@
 //! どの作る方法も、出力先へまず NULL を書いてから引数を確かめる (Windows 実機 guest/dwfactory.golden・dwparams.golden の null out は、
 //! 引数が誤っていても access violation)。
 
-use super::cases::DwriteCase;
 use super::first::Work;
 use super::ids::{face_of, factory_face};
-use super::object::{Face, Kind, interface};
+use super::held::{dropped, kind_at, referenced};
+use super::object::{Face, Factory, Kind, interface};
 use super::Dwrite;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
-use crate::win::api::{Api, api, unsupported};
+use crate::win::api::{Api, api};
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
-use crate::win::ole32::com::S_OK;
-use crate::win::ole32::shared::Dropped;
-use crate::win::state;
+use crate::win::ole32::com::{S_OK, wanted_iid};
 
 /// 実装している dwrite の関数。
 pub static APIS: [Api; 1] = [
-    api!(Dwrite, "DWriteCreateFactory", dwrite_create_factory),
+    api!(Dwrite, "DWriteCreateFactory", dwrite_create_factory, loads Unmeasured),
 ];
 
 /// E_INVALIDARG。
 pub(super) const E_INVALIDARG: u32 = 0x8007_0057;
 /// E_NOINTERFACE。
-const E_NOINTERFACE: u32 = 0x8000_4002;
+pub(super) const E_NOINTERFACE: u32 = 0x8000_4002;
 /// DWRITE_FACTORY_TYPE_SHARED。
 const SHARED: u32 = 0;
 /// DWRITE_FACTORY_TYPE_ISOLATED。
@@ -70,7 +68,7 @@ pub(super) fn thrown(ctx: &mut Ctx<'_, '_, Dwrite>) -> Result<Reply, End> {
 ///
 /// 篩型で絞らない: 返す番地はどの値でも (載せるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, Face, Kind) -> Result<u32, End>)]
-fn created(ctx: &mut Ctx<'_, '_, Dwrite>, face: Face, kind: Kind) -> Result<u32, End> {
+pub(super) fn created(ctx: &mut Ctx<'_, '_, Dwrite>, face: Face, kind: Kind) -> Result<u32, End> {
     let addr = ctx.com_object(interface(&kind, face))?;
     ctx.dll_mut().objects.insert(face, addr, kind);
     Ok(addr)
@@ -101,7 +99,7 @@ pub(super) fn made(ctx: &mut Ctx<'_, '_, Dwrite>, out: Va, kind: Kind) -> Result
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, Va, u32) -> Result<Reply, End>)]
-fn answered(ctx: &mut Ctx<'_, '_, Dwrite>, out: Va, addr: u32) -> Result<Reply, End> {
+pub(super) fn answered(ctx: &mut Ctx<'_, '_, Dwrite>, out: Va, addr: u32) -> Result<Reply, End> {
     Ok(match ctx.write_or_raise(out, &addr.to_le_bytes())? {
         Ok(()) => Reply::Return(S_OK),
         Err(reply) => reply,
@@ -132,13 +130,13 @@ fn dwrite_create_factory(ctx: &mut Ctx<'_, '_, Dwrite>, (kind, iid, out): (u32, 
     };
     let Some(face) = factory_face(wanted) else { return Ok(Reply::Return(E_NOINTERFACE)) };
     if kind == ISOLATED {
-        let addr = created(ctx, face, Kind::Factory { formats: 0 })?;
+        let addr = created(ctx, face, Kind::Factory(Factory::default()))?;
         return answered(ctx, out, addr);
     }
     let shared = if let Some(shared) = ctx.dll().shared {
         shared
     } else {
-        let shared = created(ctx, Face::Main, Kind::Factory { formats: 0 })?;
+        let shared = created(ctx, Face::Main, Kind::Factory(Factory::default()))?;
         ctx.dll_mut().shared = Some(shared);
         shared
     };
@@ -156,16 +154,16 @@ fn dwrite_create_factory(ctx: &mut Ctx<'_, '_, Dwrite>, (kind, iid, out): (u32, 
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, u32, Face) -> Result<u32, End>)]
-fn asked(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32, face: Face) -> Result<u32, End> {
+pub(super) fn asked(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32, face: Face) -> Result<u32, End> {
     let addr = if let Some(addr) = ctx.dll().objects.face(this, face) {
         addr
     } else {
-        let table = interface(ctx.dll().objects.kind_ref(this).ok_or(unsupported(api, DwriteCase::NotObject))?, face);
+        let table = interface(kind_at(ctx, api, this)?, face);
         let addr = ctx.com_object(table)?;
         ctx.dll_mut().objects.add_face(this, face, addr)?;
         addr
     };
-    ctx.dll_mut().objects.add_ref(this, unsupported(api, DwriteCase::NotObject))?;
+    referenced(ctx, api, this)?;
     Ok(addr)
 }
 
@@ -181,15 +179,14 @@ fn asked(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32, face: Face
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Dwrite>, (this, iid, out): (u32, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteFactory::QueryInterface";
-    if let Err(reply) = ctx.write_or_raise(out, &[0; 4])? {
-        return Ok(reply);
-    }
-    let wanted = match ctx.read_or_raise::<[u8; 16]>(iid)? {
+    let wanted = match wanted_iid(ctx, iid, out)? {
         Ok(wanted) => wanted,
         Err(reply) => return Ok(reply),
     };
-    let found = face_of(ctx.dll().objects.kind_ref(this).ok_or(unsupported(API, DwriteCase::NotObject))?, wanted);
-    let Some(face) = found else { return Ok(Reply::Return(E_NOINTERFACE)) };
+    let face = match face_of(kind_at(ctx, API, this)?, wanted) {
+        Ok(face) => face,
+        Err(refused) => return Ok(Reply::Return(refused)),
+    };
     let addr = asked(ctx, API, this, face)?;
     answered(ctx, out, addr)
 }
@@ -205,71 +202,19 @@ pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Dwrite>, (this, iid, out): (
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    ctx.dll_mut().objects.add_ref(this, unsupported("IDWriteFactory::AddRef", DwriteCase::NotObject)).map(Reply::Return)
-}
-
-/// オブジェクト `this` の参照を一つ減らし、最後なら全てのポインタを空ける。
-///
-/// # 契約
-/// - 拒む: DirectWrite のオブジェクトでないポインタなら `End`
-/// - 後: 残りの参照の数 (最後だったなら 0)。最後だった共有の工場は、次の共有の工場を新しく作るように忘れる @test(sake::guests dwowner::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — オブジェクトを忘れた後で区画を空ける途中で止まる
-///
-/// 篩型で絞らない: ポインタはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, u32) -> Result<u32, End>)]
-fn dropped(ctx: &mut Ctx<'_, '_, Dwrite>, this: u32) -> Result<u32, End> {
-    match ctx.dll_mut().objects.release(this).ok_or(unsupported("IDWriteFactory::Release", DwriteCase::NotObject))? {
-        Dropped::Left(left) => Ok(left),
-        Dropped::Last(faces) => {
-            for face in faces {
-                if ctx.dll().shared == Some(face) {
-                    ctx.dll_mut().shared = None;
-                }
-                ctx.free_com_object(face)?;
-            }
-            Ok(0)
-        }
-    }
-}
-
-/// 工場 `factory` の形式を一つ減らし、最後の形式なら、形式が持っていた工場の参照を放す。
-///
-/// # 契約
-/// - 拒む: 工場をゲストが多く放して忘れていれば `End`
-/// - 後: 形式の数が一つ減り、0 になれば参照も一つ減る @test(sake::guests dwowner::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 工場を忘れた後で区画を空ける途中で止まる
-///
-/// 篩型で絞らない: ポインタはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, u32) -> Result<(), End>)]
-fn unheld(ctx: &mut Ctx<'_, '_, Dwrite>, factory: u32) -> Result<(), End> {
-    let Some(Kind::Factory { formats }) = ctx.dll_mut().objects.kind_mut(factory) else { return Err(unsupported("IDWriteTextFormat::Release", DwriteCase::NotObject)) };
-    *formats = formats.checked_sub(1).ok_or(state("DirectWrite の工場の形式の数"))?;
-    if *formats == 0 {
-        dropped(ctx, factory)?;
-    }
-    Ok(())
+    referenced(ctx, "IDWriteFactory::AddRef", this).map(Reply::Return)
 }
 
 /// IUnknown::Release。
 ///
 /// # 契約
 /// - 拒む: DirectWrite のオブジェクトでないポインタなら `End`
-/// - 後: 参照を一つ減らし、減らした後の数。0 なら全てのポインタを空ける。工場の最後の形式なら、形式が持っていた工場の参照も放す @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwowner::the_default_host_matches_windows)
+/// - 後: 参照を一つ減らし、減らした後の数。0 なら全てのポインタを空け、持っていたものも放す @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwowner::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — オブジェクトを忘れた後で区画を空ける途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn release(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    let owner = match ctx.dll().objects.kind_ref(this) {
-        Some(Kind::Format(format)) => Some(format.factory),
-        Some(Kind::Factory { .. } | Kind::Params(_) | Kind::Substitution) | None => None,
-    };
-    let left = dropped(ctx, this)?;
-    if left == 0 && let Some(factory) = owner {
-        unheld(ctx, factory)?;
-    }
-    Ok(Reply::Return(left))
+    dropped(ctx, "IDWriteFactory::Release", this).map(Reply::Return)
 }

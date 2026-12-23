@@ -38,6 +38,7 @@ pub(crate) const SCOPE: &[&str] = &[
     "crates/sake-wasm/src/",
     "crates/sake-wasmi/src/",
     "crates/sake-win16/src/",
+    "crates/sake-win64/src/",
     "crates/sake-x64/src/",
 ];
 
@@ -184,11 +185,11 @@ pub const BREAKS: &[fn(&mut Repo)] = &[
     // ホストのファイルを書く (`std::fs::write`) のに、「変える」から `外のファイル` を外す。
     |repo| repo.edit("crates/sake-cli/src/main.rs", |text| text.replacen("/// - 変える: 外のファイル\n/// - 失敗: 変えうる 外のファイル — 書く途中で", "/// - 失敗: 何も変えない — 書く途中で", 1)),
     // 標準の入れ物の `remove` の前に書いてから、何も消さずに `None` で抜ける。
-    |repo| repo.edit("crates/sake/src/win/gdi32/mod.rs", |text| text.replacen("        self.objects.remove(&handle)\n", "        self.objects.retain(|_, _| true);\n        self.objects.remove(&handle)\n", 1)),
+    |repo| repo.edit("crates/sake/src/win/gdi32/mod.rs", |text| text.replacen("        let object = self.objects.remove(&handle)?;\n", "        self.objects.retain(|_, _| true);\n        let object = self.objects.remove(&handle)?;\n", 1)),
     // 欄へ代入してから失敗で抜ける (ローカル変数への書き込みを数えないことが、欄への代入を見逃さない)。
     |repo| repo.edit("crates/sake/src/win/handles.rs", |text| text.replacen("        let index = Handles::index(handle)?;\n        // 開いている", "        self.free = Vec::new();\n        let index = Handles::index(handle)?;\n        // 開いている", 1)),
-    // 開いたファイル (`File`) を持つ欄から取り出して書く (`write_all`) のに、「変える」から `外のファイル` を外す。
-    |repo| repo.edit("crates/sake-host-native/src/lib.rs", |text| text.replacen("    /// - 変える: self.open, 外のファイル\n    /// - 失敗: 変えうる self.open, 外のファイル", "    /// - 変える: self.open\n    /// - 失敗: 変えうる self.open", 1)),
+    // 開いたファイル (`File`) を持つ欄から取り出して書く (`write_all`) のに、「変える」に `外のファイル` が無い。
+    |repo| repo.edit("crates/sake-host-native/src/lib.rs", |text| text.replacen("BTreeMap<FileToken, disk::Disk>", "BTreeMap<FileToken, std::fs::File>", 1).replacen(".write(*offset, data.bytes())?", ".write_all(data.bytes())?", 1)),
     // 開き方 (`OpenOptions`) の `open` で作る・切り詰めるのに、「変える」から `外のファイル` を外す。
     |repo| repo.edit("crates/sake-host-native/src/lib.rs", |text| text.replacen("    /// - 変える: self.next_token, self.open, 外のファイル\n    /// - 失敗: 変えうる 外のファイル — 作るか", "    /// - 変える: self.next_token, self.open\n    /// - 失敗: 何も変えない — 作るか", 1)),
     // 範囲の中の trait の実装が自分の契約を書いたなら、それも確かめる (宣言の「変える」の内でも、実装の「変える」から外せば誤り)。
@@ -198,7 +199,7 @@ pub const BREAKS: &[fn(&mut Repo)] = &[
     // 必ず `return` で抜けない枝の書き込みは、その後の失敗の経路へ続く。
     |repo| repo.edit("crates/sake/src/win/user32/mod.rs", |text| text.replacen("        let code = queue.quit()?;\n", "        if remove {\n            queue.changes = Changes::new();\n        }\n        let code = queue.quit()?;\n", 1)),
     // `iter_mut()` から取り出した要素 (`min_by_key`) のメソッドは、入れ物の欄を書く。
-    |repo| repo.edit("crates/sake/src/win/user32/timers.rs", |text| text.replacen("`remove` なら期限を進める @test(taking_follows_the_windows_order) @test(sake::guests timerorder::the_default_host_matches_windows)\n    /// - 変える: self.timers\n", "`remove` なら期限を進める @test(taking_follows_the_windows_order) @test(sake::guests timerorder::the_default_host_matches_windows)\n", 1)),
+    |repo| repo.edit("crates/sake/src/win/user32/timers.rs", |text| text.replacen("`remove` なら期限を進め、他は見た時刻を覚える @test(taking_follows_the_windows_order) @test(sake::guests timerorder::the_default_host_matches_windows)\n    /// - 変える: self.timers\n", "`remove` なら期限を進め、他は見た時刻を覚える @test(taking_follows_the_windows_order) @test(sake::guests timerorder::the_default_host_matches_windows)\n", 1)),
     // 書いてから、標準の入れ物の `remove` の結果 (無ければ `None`) をそのまま返す。
     |repo| repo.edit("crates/sake/src/win/user32/mod.rs", |text| text.replacen("                return queue.remove_posted(at);\n", "                queue.posted.make_contiguous();\n                return queue.remove_posted(at);\n", 1)),
     // 書いてから `a.or_else(|| b)` の失敗で抜ける。

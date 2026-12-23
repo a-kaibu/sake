@@ -33,8 +33,8 @@ mod proofs;
 
 /// 実装しているミキサーの関数。
 pub static APIS: [Api; 8] = [
-    api!(Winmm, "mixerGetNumDevs", mixer_get_num_devs),
-    api!(Winmm, "mixerOpen", mixer_open),
+    api!(Winmm, "mixerGetNumDevs", mixer_get_num_devs, loads WaveDevices),
+    api!(Winmm, "mixerOpen", mixer_open, loads Unmeasured),
     api!(Winmm, "mixerClose", mixer_close),
     api!(Winmm, "mixerGetDevCapsA", mixer_get_dev_caps_a),
     api!(Winmm, "mixerGetLineInfoA", mixer_get_line_info_a),

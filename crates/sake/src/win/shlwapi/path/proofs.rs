@@ -1,11 +1,10 @@
-//! パスの関数の規則 ([`super::rules`]) と初めの呼び出しの状態 ([`super::first_call`]) の性質。Windows 実機との照合は
+//! パスの関数の規則 ([`super::rules`]) と初めの呼び出しの状態 ([`super::walks`]) の性質。Windows 実機との照合は
 //! guest/pathgrid.h の格子 (rules/tests.rs と guest の縦断試験)。
 
+use super::rules::join::{Part, appended, bare_root, below, joined, part_end, part_of, step_back};
 use super::rules::{Buffer, Form};
-use super::{Answer, Family, FirstCall, Op, apply, first_call};
+use super::{Answer, Op, apply, walks};
 use crate::run::CodePage;
-use crate::win::cases::ShlwapiCase;
-use crate::win::error::WinError;
 
 /// 全ての働き (並びは [`Op`] の列挙子の順)。
 const OPS: [Op; 24] = [
@@ -40,22 +39,11 @@ const OPS: [Op; 24] = [
 /// 文字列の後ろへ書くのは拡張子と `\`・`"` と終わりの 0 の分 (長さ + 拡張子の長さ + 2) まで。証明は働きごとに分ける
 /// (全ての働きを一つにすると CI の 300 秒で終わらない)。
 fn never_panics(op: Op) {
-    let form = match kani::any::<u8>() % 3 {
-        0 => Form::Wide,
-        1 => Form::Ansi(CodePage::Western),
-        _ => Form::Ansi(CodePage::Japanese),
-    };
-    let wide = matches!(form, Form::Wide);
-    let unit = || {
-        let raw: u16 = kani::any_where(|&u: &u16| u != 0);
-        kani::assume(wide || raw <= 0xFF);
-        raw
-    };
     // 単位は配列に一度だけ選び、長さごとにその先頭を見る (どの長さの性質も先頭の単位だけで決まるので、範囲は長さごとに
     // 選ぶのと同じ)。長さは決まった値ごとに確かめる。`Vec` に集めた列や記号の長さでは、長さが定数として伝わらず、
     // 繰り返しが展開の上限まで広がる。
-    let units: [u16; 3] = [unit(), unit(), unit()];
-    let ext_units: [u16; 2] = [unit(), unit()];
+    let (form, units) = any_text::<3>();
+    let ext_units = [any_unit(form), any_unit(form)];
     for len in 0..=3usize {
         // 拡張子を読むのは PathAddExtension と PathRenameExtension だけ (他の働きは空の拡張子で同じ)。
         let longest_ext = if matches!(op, Op::AddExtension | Op::RenameExtension) { 2 } else { 0 };
@@ -244,30 +232,116 @@ fn path_rename_extension_never_panics() {
     never_panics(Op::RenameExtension);
 }
 
-/// 初めの呼び出し: 測った PathRemoveFileSpecA だけが一度だけ ERROR_SXS_KEY_NOT_FOUND にし、W は最後のエラーを変えず、済んだ後は
-/// 何も変えず、測っていない初めの A の呼び出しは拒む。
+/// 字を歩くか: 長さ 3 までの任意の文字列で、空の文字列と、根の形だけを
+/// 見る四つの働きは歩かず、書き換える働きのうち必ず歩くものは空でなければ歩く。
 #[kani::proof]
-#[kani::unwind(1)]
+#[kani::unwind(5)]
 fn path_first_call() {
-    let first = match kani::any::<u8>() % 3 {
-        0 => FirstCall::Fresh,
-        1 => FirstCall::WideOnly,
-        _ => FirstCall::Done,
-    };
-    let family = if kani::any() { Family::Ansi } else { Family::Wide };
+    let (form, units) = any_text::<3>();
     let op = OPS[usize::from(kani::any::<u8>()) % OPS.len()];
-    match first_call(first, family, op) {
-        Ok((Some(error), next)) => {
-            assert!(error == WinError::SXS_KEY_NOT_FOUND && first == FirstCall::Fresh && family == Family::Ansi && op == Op::RemoveFileSpec);
-            assert!(next == FirstCall::Done);
+    assert!(!walks(form, op, &[]));
+    for len in 1..=3usize {
+        let walked = walks(form, op, &units[..len]);
+        if matches!(op, Op::IsRelative | Op::IsUnc | Op::GetDriveNumber | Op::UnquoteSpaces) {
+            assert!(!walked);
         }
-        Ok((None, next)) => {
-            assert!(first == FirstCall::Done || family == Family::Wide);
-            assert!(next == if first == FirstCall::Done { FirstCall::Done } else { FirstCall::WideOnly });
-        }
-        Err(case) => {
-            assert!(case == ShlwapiCase::UnmeasuredFirstAnsiPathCall && family == Family::Ansi && first != FirstCall::Done);
-            assert!(first == FirstCall::WideOnly || op != Op::RemoveFileSpec);
+        if matches!(op, Op::RemoveFileSpec | Op::FindFileName | Op::RemoveBlanks | Op::RenameExtension) {
+            assert!(walked);
         }
     }
+}
+
+/// 長さ 4 の任意の道筋と任意の始めの位置で、部分の終わりが `\` か道筋の終わりで、戻らないこと。部分の種類が `.` の数だけで決まること。
+#[kani::proof]
+#[kani::unwind(6)]
+fn path_part_bounds() {
+    let (form, units) = any_text::<4>();
+    let from = kani::any_where(|&from: &usize| from <= 4);
+    let end = part_end(form, &units, from);
+    assert!(end >= from && end <= 4);
+    assert!(end == 4 || units[end] == 0x5C);
+    let part = &units[..end];
+    let dots = part.iter().all(|&unit| unit == 0x2E);
+    let kind = part_of(part);
+    assert_eq!(kind == Part::Here, dots && end == 1);
+    assert_eq!(kind == Part::Up, dots && end == 2);
+}
+
+/// 長さ 4 の任意の書いた道筋から戻る位置が、`.` では元か一つ前、`..` ではそれより後ろに行かず、0 か `\` の位置であること。
+#[kani::proof]
+#[kani::unwind(6)]
+fn path_step_back_bounds() {
+    let (form, units) = any_text::<4>();
+    let buffer = Buffer::new(&units);
+    let n = kani::any_where(|&n: &usize| n <= 4);
+    let kept = step_back(form, &buffer, n, false);
+    assert!(kept == n || (kept + 1 == n && units[kept] == 0x5C));
+    let up = step_back(form, &buffer, n, true);
+    assert!(up <= kept && (up == 0 || units[up] == 0x5C));
+}
+
+/// 長さ 3 までの任意の書いた道筋で、戻らない根が `\`・`\\`・根のドライブの文字の `X:\` だけであること。
+#[kani::proof]
+#[kani::unwind(5)]
+fn path_bare_root_forms() {
+    let (form, units) = any_text::<3>();
+    assert!(!bare_root(form, &[]));
+    assert_eq!(bare_root(form, &units[..1]), units[0] == 0x5C);
+    assert_eq!(bare_root(form, &units[..2]), units[0] == 0x5C && units[1] == 0x5C);
+    let disk = bare_root(form, &units);
+    assert!(!disk || (units[1] == 0x3A && units[2] == 0x5C));
+    let latin = u8::try_from(units[0]).is_ok_and(|unit| unit.is_ascii_alphabetic());
+    assert!(disk || !latin || units[1] != 0x3A || units[2] != 0x5C);
+}
+
+/// 長さ 2 の任意の二つの道筋をつなぐと、左、多くても一つの `\`、右の順に並び、`\` を足さないのは左が `\` で終わるときだけであること。
+/// 相対と見る道筋が `\` で始まらないこと。
+#[kani::proof]
+#[kani::unwind(6)]
+fn path_combine_joins() {
+    let (form, units) = any_text::<4>();
+    let (left, right) = units.split_at(2);
+    let whole = joined(form, left, right);
+    let added = whole.len() - 4;
+    assert!(added <= 1 && whole[0] == left[0] && whole[1] == left[1]);
+    assert!(if added == 0 { left[1] == 0x5C } else { whole[2] == 0x5C });
+    assert!(whole[2 + added] == right[0] && whole[3 + added] == right[1]);
+    assert!(!below(form, right) || right[0] != 0x5C);
+}
+
+/// 長さ 3 の任意の足す道筋から外すのが初めの `\` だけで、外したら残りが `\` で始まらないこと。
+#[kani::proof]
+#[kani::unwind(6)]
+fn path_append_names() {
+    let (form, units) = any_text::<3>();
+    let kept = appended(form, &units);
+    let cut = 3 - kept.len();
+    assert!(units[..cut].iter().all(|&unit| unit == 0x5C));
+    assert!(kept.first() != Some(&0x5C) || (cut == 0 && units[1] == 0x5C));
+}
+
+/// 任意の形と、終わりの 0 を含まない任意の `N` 単位 (A は 0xFF まで)。
+fn any_text<const N: usize>() -> (Form, [u16; N]) {
+    let form = match kani::any::<u8>() % 3 {
+        0 => Form::Wide,
+        1 => Form::Ansi(CodePage::Western),
+        _ => Form::Ansi(CodePage::Japanese),
+    };
+    (form, core::array::from_fn(|_| any_unit(form)))
+}
+
+/// 形 `form` の、終わりの 0 でない任意の単位。
+fn any_unit(form: Form) -> u16 {
+    let wide = matches!(form, Form::Wide);
+    kani::any_where(|&unit: &u16| unit != 0 && (wide || unit <= 0xFF))
+}
+
+/// 任意の属性で、PathIsDirectory の答えが FILE_ATTRIBUTE_DIRECTORY のビットだけで、PathFileExists の答えがいつも TRUE であること。
+#[kani::proof]
+#[kani::unwind(1)]
+fn path_look_answers() {
+    let bits: u32 = kani::any();
+    let answer = super::join::directory_answer(bits);
+    assert!(answer & !0x10 == 0 && answer == bits & 0x10);
+    assert_eq!(super::join::exists_answer(bits), 1);
 }

@@ -5,9 +5,11 @@ use std::io;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use sake::host::Clock as _;
 use sake::run::Reference;
 use sake_host_native::NativeHost;
 use sake_linux::abi::Abi;
+use sake_linux::disk::home;
 use sake_linux::elf::machine;
 use sake_linux::end::End;
 use sake_linux::machine::{Arm64, I386};
@@ -107,9 +109,16 @@ pub(crate) fn main(args: impl Iterator<Item = String>) -> ExitCode {
     if let Some(steps) = invocation.steps {
         options.step_limit = steps;
     }
+    let mut disk = match home(identity, host.wall()) {
+        Ok(disk) => disk,
+        Err(failure) => {
+            eprintln!("sake: ファイルの木を作れない: {failure:?}");
+            return ExitCode::from(crate::NOT_EXITED);
+        }
+    };
     let mut input = StandardInput::new(io::stdin());
     finish(&match machine(&exe) {
-        Some(Abi::Arm64) => run(&mut host, &mut input, Arm64::default(), &exe, contents, options),
-        Some(Abi::I386) | None => run(&mut host, &mut input, I386::new(&mut Reference), &exe, contents, options),
+        Some(Abi::Arm64) => run(&mut host, &mut input, &mut disk, Arm64::new(&mut Reference), &exe, contents, options),
+        Some(Abi::I386) | None => run(&mut host, &mut input, &mut disk, I386::new(&mut Reference), &exe, contents, options),
     })
 }

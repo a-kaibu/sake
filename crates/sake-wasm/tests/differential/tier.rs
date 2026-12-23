@@ -542,6 +542,27 @@ fn the_fast_path_bases_are_read_once_per_block() {
     }
 }
 
+/// 読み書きの速い経路は、頁に載っているかと頁を跨がないかを一度の比較で確かめる (アクセスごとの分岐は一つ)。
+#[test]
+fn an_access_compares_its_page_once() {
+    let count = |code: &[u8]| {
+        let wasm = tier_module(code);
+        let mut branches = 0u32;
+        for payload in wasmparser::Parser::new(0).parse_all(&wasm) {
+            let wasmparser::Payload::CodeSectionEntry(entry) = payload.unwrap() else { continue };
+            for op in entry.get_operators_reader().unwrap() {
+                branches += u32::from(matches!(op.unwrap(), wasmparser::Operator::BrIf { .. }));
+            }
+        }
+        branches
+    };
+    // jmp だけ; mov eax, [esi+8]; mov ax, [esi+8]; mov al, [esi+8]; mov [edi+4], eax; movsd [edi], xmm0
+    let none = count(&[0xEB, 0x10]);
+    for access in [&[0x8Bu8, 0x46, 0x08][..], &[0x66, 0x8B, 0x46, 0x08], &[0x8A, 0x46, 0x08], &[0x89, 0x47, 0x04], &[0xF2, 0x0F, 0x11, 0x07]] {
+        assert_eq!(count(&[access, &[0xEB, 0x10]].concat()), none + 1, "{access:x?}");
+    }
+}
+
 /// In both scalar widths, the small origin fact keeps sign, signed zero, rounding, exits and MXCSR behavior.
 #[test]
 fn integer_derived_products_and_unknown_inputs_match_the_reference() {

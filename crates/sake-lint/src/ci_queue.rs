@@ -44,7 +44,7 @@ const LEDGER_ORDER: &str = "        run: python3 -B scripts/ci/test_ledgers.py &
 /// crate ごとに一度の `cargo kani` の呼び方。
 const KANI_CALL: &str = "[\"cargo\", \"kani\", \"-p\", package,";
 /// 選んだ証明を一度の呼び出しに並べる所。
-const KANI_PICKED: &str = "picked = [] if every else [\"--exact\", *(part for name in names for part in (\"--harness\", name))]";
+const KANI_PICKED: &str = "return [\"--exact\", *(part for name in names for part in (\"--harness\", name))]";
 /// 台帳の照合。変異試験の道具のうち PR の CI が使うのはこれだけ。
 const MUTANTS_CHECK: &str = "mutants.py check";
 
@@ -405,7 +405,7 @@ fn mutants_debug(repo: &mut Repo) {
 
 /// 自己試験: 証明ごとに cargo kani を呼ぶ (毎回コンパイルし直す)。
 fn kani_per_proof(repo: &mut Repo) {
-    repo.edit(KANI_PY, |text| text.replace(KANI_PICKED, "picked = [\"--harness\", names]"));
+    repo.edit(KANI_PY, |text| text.replace(KANI_PICKED, "return [\"--harness\", names]"));
 }
 
 /// 自己試験: 証明を解く段が CI から消える。

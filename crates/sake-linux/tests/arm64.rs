@@ -13,15 +13,25 @@ mod arm64 {
     use proptest::prelude::*;
     use proptest::strategy::ValueTree as _;
     use proptest::test_runner::TestRunner;
+    use sake::host::Clock as _;
     use sake_host_fake::{Behavior, FakeHost};
+    use sake_linux::disk::home;
     use sake_linux::end::{End, Unsupported};
     use sake_linux::input::Whole;
+    use sake::run::{Reference, WideExecutor};
+    use sake_arm64::Cpu;
+    use sake_arm64::exec::Exit;
+    use sake_jit::WideJit;
     use sake_linux::machine::Arm64;
     use sake_linux::run::{Options, run};
     use sake_linux::signals::number;
     use sake_linux::stack::{Contents, Identity};
     use sake_process::space::PAGE_BYTES;
+    use sake_ssa::arm64::Arm64 as Isa;
     use sake_testkit::linux::arm64 as guests;
+    use sake_wasm::dispatch::Limits as Blocks;
+    use sake_wasm::wide::dispatch::{Profile, WideTranslator};
+    use sake_wasmi::wide::Wasmi;
 
     /// 本物の Arm の Linux での結果。
     const RECORD: &str = include_str!("arm64/native.txt");
@@ -61,8 +71,19 @@ mod arm64 {
         format!("case {name}\nidentity {user} {group} {process} {parent}\nend {end}\nout {}\nerr {}\n", shown(out, limit), shown(err, limit))
     }
 
-    /// sake で動かした終わり方と、標準出力と標準エラー。
+    /// 参照実行器で動かした終わり方と、標準出力と標準エラー。
     fn sake(case: &Case, identity: Identity) -> (End, Vec<u8>, Vec<u8>) {
+        let (end, _, out, err) = on(&mut Reference, case, identity);
+        (end, out, err)
+    }
+
+    /// 冷たい入口へ `cold` 回入るまで訳さない、wasmi で動かす翻訳。
+    fn translated(cold: u32) -> WideJit<Isa, Wasmi<Isa>> {
+        WideJit(WideTranslator::new(Wasmi::new().unwrap(), Profile { translate_after: cold, ..Profile::OPTIMIZING }, Blocks::DEFAULT))
+    }
+
+    /// `executor` で動かした終わり方と、命令の数と、標準出力と標準エラー。
+    fn on<X: WideExecutor<Cpu, Exit = Exit>>(executor: &mut X, case: &Case, identity: Identity) -> (End, u64, Vec<u8>, Vec<u8>) {
         let owned = |text: &str| CString::new(text).unwrap();
         let words: Vec<CString> = std::iter::once(owned(&case.path)).chain(case.arguments.iter().map(|text| owned(text))).collect();
         let words: Vec<&CStr> = words.iter().map(CString::as_c_str).collect();
@@ -70,8 +91,9 @@ mod arm64 {
         let environment = environment.each_ref().map(CString::as_c_str);
         let contents = Contents { path: words[0], arguments: &words, environment: &environment, identity };
         let mut host = FakeHost::new(Behavior::default());
-        let outcome = run(&mut host, &mut Whole(&case.input), Arm64::default(), case.exe, contents, Options { step_limit: STEPS, ..Options::default() });
-        (outcome.end, host.stdout().to_vec(), host.stderr().to_vec())
+        let mut disk = home(identity, host.wall()).unwrap();
+        let outcome = run(&mut host, &mut Whole(&case.input), &mut disk, Arm64::new(executor), case.exe, contents, Options { step_limit: STEPS, ..Options::default() });
+        (outcome.end, outcome.steps, host.stdout().to_vec(), host.stderr().to_vec())
     }
 
     /// 終わり方の見せ方。
@@ -246,6 +268,24 @@ mod arm64 {
         }
         assert!(wrong.is_empty(), "{wrong}");
         assert!(handled < 20, "ゲストの関数が処理する失敗が多すぎる: {handled}");
+    }
+
+    /// 記録にある実行の全てを、全てのブロックを訳した翻訳と、冷たい所を参照実行器に任せる製品の形の翻訳で動かしても、終わり方・命令の数・
+    /// 出力は参照実行器と同じ (参照実行器の答えは Linux の記録と同じ)。
+    #[test]
+    fn translated_arm64_programs_end_as_the_reference() {
+        let identity = Identity { user: 1000, group: 1000, process: 7, parent: 1 };
+        let mut runs = [translated(0), translated(Profile::OPTIMIZING.translate_after)];
+        for case in cases() {
+            let expected = on(&mut Reference, &case, identity);
+            for run in &mut runs {
+                assert_eq!(on(run, &case, identity), expected, "{}", case.name);
+            }
+        }
+        for run in runs {
+            let stats = run.0.stats();
+            eprintln!("{stats:?}");
+        }
     }
 
     /// この機械の Arm の Linux で動かす。

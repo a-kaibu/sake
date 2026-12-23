@@ -15,7 +15,7 @@
 //! 番号・フラグ・引数・CONTEXT の欄は Windows 実機の値 (guest/seh*.golden)。
 
 mod bottom;
-mod context;
+pub(super) mod context;
 mod dispatch;
 pub(in crate::win) mod print;
 #[cfg(kani)]
@@ -28,7 +28,8 @@ pub(in crate::win) mod vectored;
 pub use self::unwind::Request;
 
 use crate::win::*;
-use crate::win::error::{STATUS_BREAKPOINT, STATUS_FLOAT_DENORMAL_OPERAND, STATUS_FLOAT_MULTIPLE_FAULTS, STATUS_FLOAT_MULTIPLE_TRAPS, STATUS_FLOAT_UNDERFLOW};
+use crate::end::Violation;
+use crate::win::error::{STATUS_ACCESS_VIOLATION, STATUS_BREAKPOINT, STATUS_FLOAT_DENORMAL_OPERAND, STATUS_FLOAT_MULTIPLE_FAULTS, STATUS_FLOAT_MULTIPLE_TRAPS, STATUS_FLOAT_UNDERFLOW};
 
 /// 例外の記録 (EXCEPTION_RECORD) のバイト数。
 const RECORD_BYTES: u32 = 80;

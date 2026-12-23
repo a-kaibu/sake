@@ -22,8 +22,9 @@ Windows の側は scripts/ci/trial_windows.py が動かして記録し、sake �
 画面は CELLS_X x CELLS_Y の升の平均の色で比べる。絵そのものは置かない (リポジトリに入れるのは升の色だけ)。
 
   trial_scenes.py check <docs/trials.tsv> <docs/trial-scenes>    台本と記録の形を確かめる
-  trial_scenes.py stale <docs/trial-scenes>                      記録が台本と合わない (撮り直す) 体験版を出す
-  trial_scenes.py program <docs/trial-scenes/sha>                台本と記録から、sake の動かす台本 (sake-host-native の scenes.rs) を出す
+  trial_scenes.py stale <docs/trials.tsv> <docs/trial-scenes>    記録が台本か画面の大きさと合わない (撮り直す) 体験版を出す
+  trial_scenes.py program <docs/trials.tsv> <docs/trial-scenes/sha>
+                                 台本と記録から、sake の動かす台本 (sake-host-native の scenes.rs) を出す
 """
 
 import hashlib
@@ -108,10 +109,16 @@ def parse(text):
     return steps
 
 
-def digest(text):
-    """台本の手順だけのダイジェスト (注釈と空白の違いでは撮り直さない)。"""
-    lines = (" ".join(raw.split("#", 1)[0].split()) for raw in text.splitlines())
-    return hashlib.sha256("\n".join(line for line in lines if line).encode()).hexdigest()[:16]
+def digest(text, desktop):
+    """台本の手順と、動かす画面の大きさ (docs/trials.tsv の screen) のダイジェスト。注釈と空白の違いでは撮り直さない。
+
+    within (着くまでの期限) も入れない: 着いた画面の記録は期限では変わらず、sake の仮想の時刻は Windows より遅く進むことがあるので、
+    期限だけを延ばせる。
+
+    ウィンドウを画面に合わせて縮めるゲームがあるので、Windows と sake は同じ大きさの画面で動かす。
+    """
+    lines = (" ".join(word for word in raw.split("#", 1)[0].split() if not word.startswith("within=")) for raw in text.splitlines())
+    return hashlib.sha256("\n".join([desktop, *(line for line in lines if line)]).encode()).hexdigest()[:16]
 
 
 def cells(width, height, pixels, size=4):
@@ -154,9 +161,9 @@ def blank(grid):
     return all(abs(value - grid[i % 3]) <= CELL_TOL // 4 for i, value in enumerate(grid))
 
 
-def write_record(plan_text, screens):
-    """記録のテキスト。screens は (名前, 幅, 高さ, 升)。"""
-    out = ["# Windows 実機の画面 (scripts/ci/trial_windows.py が書く): screen <名前> <幅>x<高さ> の後に、升の行ごとの色 (青・緑・赤の 16 進)", f"plan {digest(plan_text)}"]
+def write_record(plan_text, desktop, screens):
+    """記録のテキスト。desktop は動かした画面の大きさ、screens は (名前, 幅, 高さ, 升)。"""
+    out = ["# Windows 実機の画面 (scripts/ci/trial_windows.py が書く): screen <名前> <幅>x<高さ> の後に、升の行ごとの色 (青・緑・赤の 16 進)", f"plan {digest(plan_text, desktop)}"]
     for name, width, height, grid in screens:
         out.append(f"screen {name} {width}x{height}")
         row = CELLS_X * 3
@@ -207,8 +214,8 @@ def excluded(directory):
     return os.path.isfile(os.path.join(directory, "excluded.txt"))
 
 
-def problem_of(directory):
-    """体験版一つの台本と記録の誤り (無ければ None)。"""
+def problem_of(directory, desktop):
+    """体験版一つの台本と記録の誤り (無ければ None)。desktop は sake の動かす画面の大きさ。"""
     if excluded(directory):
         extra = sorted(set(os.listdir(directory)) - {"excluded.txt"})
         return f"判定しない体験版に台本か記録がある: {'、'.join(extra)}" if extra else None
@@ -219,8 +226,8 @@ def problem_of(directory):
         plan_digest, screens = read_record(read(os.path.join(directory, "windows.txt")))
     except (OSError, PlanError) as error:
         return str(error)
-    if plan_digest != digest(plan):
-        return "記録が今の台本のものでない (Windows で撮り直す)"
+    if plan_digest != digest(plan, desktop):
+        return f"記録が今の台本を {desktop} の画面で動かしたものでない (Windows で撮り直す)"
     if set(screens) != names:
         return f"記録の画面が台本と違う: {'、'.join(sorted(set(screens) ^ names))}"
     order = [step["name"] for step in steps if "name" in step]
@@ -231,28 +238,33 @@ def problem_of(directory):
     return f"一色の画面は場面を見分けられない: {'、'.join(dark)}" if dark else None
 
 
-def stale(scenes):
-    """記録が無いか、今の台本のものでない体験版。"""
+def desktops(trials):
+    """体験版ごとの画面の大きさ (docs/trials.tsv の screen)。"""
+    import trial_bench
+
+    return {trial["sha"]: trial["screen"] for trial in trial_bench.read_trials(trials)}
+
+
+def stale(trials, scenes):
+    """記録が無いか、今の台本と画面の大きさのものでない体験版。"""
     found = []
-    for sha in sorted(os.listdir(scenes)):
+    for sha, desktop in sorted(desktops(trials).items()):
         if excluded(os.path.join(scenes, sha)):
             continue
         try:
             recorded = read_record(read(os.path.join(scenes, sha, "windows.txt")))[0]
         except (OSError, PlanError):
             recorded = None
-        if recorded != digest(read(os.path.join(scenes, sha, "plan.txt"))):
+        if recorded != digest(read(os.path.join(scenes, sha, "plan.txt")), desktop):
             found.append(sha)
     return found
 
 
 def check(trials, scenes):
     """どの体験版にも形の正しい台本と、その台本の Windows の記録があり、体験版でない場面が無いか。"""
-    import trial_bench
-
-    shas = [trial["sha"] for trial in trial_bench.read_trials(trials)]
-    problems = [(sha, problem_of(os.path.join(scenes, sha))) for sha in shas]
-    problems += [(name, "docs/trials.tsv に無い体験版の場面") for name in sorted(set(os.listdir(scenes)) - set(shas))]
+    screens = desktops(trials)
+    problems = [(sha, problem_of(os.path.join(scenes, sha), desktop)) for sha, desktop in screens.items()]
+    problems += [(name, "docs/trials.tsv に無い体験版の場面") for name in sorted(set(os.listdir(scenes)) - set(screens))]
     failed = [(sha, why) for sha, why in problems if why]
     for sha, why in failed:
         print(f"FAIL      {sha}: {why}", file=sys.stderr)
@@ -262,15 +274,15 @@ def check(trials, scenes):
 def main(argv):
     if len(argv) == 3 and argv[0] == "check":
         return check(argv[1], argv[2])
-    if len(argv) == 2 and argv[0] == "stale":
-        print(" ".join(stale(argv[1])))
+    if len(argv) == 3 and argv[0] == "stale":
+        print(" ".join(stale(argv[1], argv[2])))
         return 0
-    if len(argv) == 2 and argv[0] == "program":
-        why = problem_of(argv[1])
+    if len(argv) == 3 and argv[0] == "program":
+        why = problem_of(argv[2], desktops(argv[1])[os.path.basename(os.path.normpath(argv[2]))])
         if why:
-            print(f"{argv[1]}: {why}", file=sys.stderr)
+            print(f"{argv[2]}: {why}", file=sys.stderr)
             return 1
-        print(program(*(read(os.path.join(argv[1], name)) for name in ("plan.txt", "windows.txt"))), end="")
+        print(program(*(read(os.path.join(argv[2], name)) for name in ("plan.txt", "windows.txt"))), end="")
         return 0
     print(__doc__, file=sys.stderr)
     return 2

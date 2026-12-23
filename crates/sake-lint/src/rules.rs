@@ -103,13 +103,13 @@ pub const RULES: &[Rule] = &[
         id: "own-procedures", kind: crate::Kind::Ledger,
         about: "sake の手続きのままのコントロールとダイアログへ送るメッセージは、ControlProc と DefDlgProcA の既定の処理が扱う",
         check: crate::user::own_procedures_handle_sent,
-        breaks: &[crate::user::unhandled_cancel_mode, crate::user::unhandled_any_control, crate::user::hidden_any_control, crate::user::unhandled_init_dialog],
+        breaks: &[crate::user::unhandled_cancel_mode, crate::user::unhandled_either, crate::user::hidden_either, crate::user::unhandled_init_dialog],
     },
     Rule {
         id: "guest-stdout", kind: crate::Kind::Structure,
         about: "縦断シナリオのゲストの入口は戻れない型で、書く前に標準出力のハンドルを取る",
         check: crate::guest::entries,
-        breaks: &[crate::guest::missing_stdout, crate::guest::missing_stdout_naked, crate::guest::returning_entry],
+        breaks: &[crate::guest::missing_stdout, crate::guest::missing_stdout_naked, crate::guest::missing_stdout_jump, crate::guest::returning_entry],
     },
     Rule {
         id: "guest-width-error", kind: crate::Kind::Structure,
@@ -160,12 +160,7 @@ pub const RULES: &[Rule] = &[
         check: jit::jit_store,
         breaks: &[jit::direct_store, jit::own_status],
     },
-    Rule {
-        id: "ddraw-layout", kind: crate::Kind::Structure,
-        about: "DirectDraw の構造体は desc.rs の型で欄を宣言の順に読み書きし、位置を数で書かない (大きさは sizeof と照合する)",
-        check: com::ddraw_layout,
-        breaks: &[com::offset_reader, |repo| repo.append("crates/sake/src/win/ddraw/api.rs", &["const DESC", "_CAPS: usize = 104;"].concat()), |repo| repo.edit(com::DESC_RS, |text| text.replace("DESC_LEN == 124 && ", ""))],
-    },
+    com::DDRAW_LAYOUT_RULE,
     Rule {
         id: "no-bulk-copies", kind: crate::Kind::Structure,
         about: "Window と Image は Clone を実装せず (借りるか受け取る)、一行の矩形は列の帯だけを読み書きする",
@@ -174,8 +169,8 @@ pub const RULES: &[Rule] = &[
             |repo| repo.edit(crate::user::WINDOW_RS, |text| text.replace("#[derive(Debug, PartialEq, Eq)]\npub struct Window {", "#[derive(Clone, Debug, PartialEq, Eq)]\npub struct Window {")),
             |repo| repo.append("crates/sake/src/win/user32/api.rs", &["fn f(win: &Windows) { let _ = win.user32.window(1)", ".cloned(); }"].concat()),
             |repo| repo.edit(crate::user::DRAW_RS, |text| text.replace(&["layout", ".span("].concat(), "layout.band_span(")),
-            |repo| repo.edit(crate::user::PE_RS, |text| text.replace("#[derive(Debug, PartialEq, Eq)]\npub struct Image {", "#[derive(Clone, Debug, PartialEq, Eq)]\npub struct Image {")),
-            |repo| repo.edit(crate::user::LOAD_RS, |text| text.replace("    image: Image,\n", "    image: &Image,\n")),
+            |repo| repo.edit(crate::user::PE_RS, |text| text.replace("#[derive(Debug, PartialEq, Eq)]\npub struct Image<", "#[derive(Clone, Debug, PartialEq, Eq)]\npub struct Image<")),
+            |repo| repo.edit(crate::user::LOAD_RS, |text| text.replace("    image: Image<A>,\n", "    image: &Image<A>,\n")),
         ],
     },
     Rule {
@@ -213,18 +208,24 @@ pub const RULES: &[Rule] = &[
         breaks: &jit::TIER_BREAKS,
     },
     crate::link::RULE,
+    crate::ship::RULE,
     crate::deadlines::RULE,
     crate::quiet::RULE,
+    crate::gdi_rows::COPY_RULE,
     crate::gdi_rows::MOVIE_RULE,
     crate::gdi_rows::D3D9_RULE,
     crate::gdi_rows::RULE,
     crate::gdiplus::MEASURED,
     crate::gdiplus::REAL_ONLY,
+    crate::font_substitutes::RULE,
+    crate::frame_era::RULE,
+    crate::gdi_selected::RULE,
     crate::teb_offsets::RULE,
     crate::listed::RULE,
     crate::outputs::RULE,
     crate::leftovers::RULE,
     crate::disk_changes::RULE,
+    crate::machine_ids::RULE,
     crate::child_uses::RULE,
     crate::declared_once::RULE,
     crate::owned::RULE,
@@ -269,8 +270,9 @@ pub const RULES: &[Rule] = &[
     crate::hot::RULE,
     crate::sst::RULE,
     crate::testfloat::RULE,
+    crate::win32_types::RULE,
     weekly::RULE,
-    crate::pins::GUARDS_RULE, crate::mutants::RULE, crate::ci_queue::RULE, crate::changed_only::RULE, crate::ci_scripts::RULE,
+    crate::pins::GUARDS_RULE, crate::mutants::RULE, crate::ci_queue::RULE, crate::changed_only::RULE, crate::cache_generations::RULE, crate::one_parse::RULE, crate::ci_scripts::RULE,
     Rule {
         id: "required-lints", kind: crate::Kind::Structure,
         about: "コンパイラと clippy の禁止事項を緩めない。各クレートはその表を使う",
@@ -377,28 +379,39 @@ pub const RULES: &[Rule] = &[
     apis::RULE,
     typed::RULE,
     codepage::RULE,
+    crate::win16::RULE,
     crate::cpu_approximation::RULE,
+    crate::guest_reselect::RULE,
     crate::guest_guids::RULE,
     crate::guest_text::RULE,
+    crate::option_size::RULE,
+    crate::guest_casts::RULE,
+    crate::guest_window_values::RULE,
     names::RULE,
     crate::geom_types::RULE,
     crate::oracle_tests::RULE,
+    crate::one_blob::RULE,
     crate::path_grid::RULE,
     crate::ported::RULE,
+    crate::root_messages::RULE,
     crate::rounding::RULE,
     crate::absent_dll::RULE,
     crate::block_limit::RULE,
     crate::apc_free::RULE,
     crate::lent_objects::RULE,
     crate::last_input::RULE,
+    crate::once_position::RULE,
     crate::printf_letters::RULE,
     crate::masked_oracles::RULE,
+    crate::private_oracles::RULE,
+    crate::late_loads::RULE,
     crate::top_family::RULE,
     crate::miss_links::RULE,
     crate::kept_links::RULE,
     crate::link_sets::RULE,
     crate::then_snapshots::RULE,
     crate::shared_libraries::RULE,
+    crate::drawing_deferred::RULE,
     crate::arch_doc::RULE,
     crate::lint_classes::RULE,
     crate::fallbacks::RULE,
@@ -422,26 +435,3 @@ pub const RULES: &[Rule] = &[
     evidence::PROOFS_RULE,
     evidence::GOLDEN_RULE,
 ];
-
-/// マニフェストの `[section]` の中の項目の名前と、`[section.NAME]` の表の名前。
-pub(crate) fn entries(manifest: &str, section: &str) -> Vec<(usize, String)> {
-    let header = format!("[{section}]");
-    let table = format!("[{section}.");
-    let mut inside = false;
-    let mut out = Vec::new();
-    for (at, line) in manifest.lines().enumerate() {
-        let line = line.trim();
-        if line.starts_with('[') {
-            inside = line == header;
-            if let Some(name) = line.strip_prefix(table.as_str()).and_then(|rest| rest.strip_suffix(']')) {
-                out.push((at.saturating_add(1), name.trim().trim_matches('"').to_owned()));
-            }
-            continue;
-        }
-        if inside && !line.is_empty() && !line.starts_with('#') {
-            let name = line.split(['=', '.']).next().unwrap_or("").trim().to_owned();
-            out.push((at.saturating_add(1), name));
-        }
-    }
-    out
-}

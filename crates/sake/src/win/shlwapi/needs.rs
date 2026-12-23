@@ -4,7 +4,11 @@
 use kome::ThreadId;
 
 use crate::end::End;
+use crate::win::companions::Deed;
+use crate::win::error::WinError;
 use crate::win::ctx::Ctx;
+use crate::win::kernel32::folders::Chars;
+use crate::win::kernel32::look::{Looked, look};
 use crate::win::kernel32::{compare, heap};
 use crate::win::user32::Hwnd;
 
@@ -77,4 +81,48 @@ pub(super) fn heap_free(ctx: &mut Ctx<'_, '_, Shlwapi>, start: u32) -> bool {
     let at = ctx.at();
     let (win, env) = ctx.whole();
     heap::free_bytes(&mut Ctx::new(win, env, at), start)
+}
+
+/// 名前 `name` の属性 (`wide` なら UTF-16 の名前。kernel32 の GetFileAttributes と同じ見方)。
+///
+/// # 契約
+/// - 拒む: [`look`] の拒むもの
+/// - 後: [`look`] の答え @test(sake::guests pathjoin::the_default_host_matches_windows) @test(sake::guests pathjoinw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 記憶域を見る途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, u32, bool) -> Result<Looked, End>)]
+pub(super) fn file_look(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, name: u32, wide: bool) -> Result<Looked, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    look(&mut Ctx::new(win, env, at), api, name, if wide { Chars::Wide } else { Chars::Ansi })
+}
+
+/// A の関数 `api` が文字列の字を歩くために、user32 を遅れて読み込む。
+///
+/// # 契約
+/// - 拒む: [`crate::win::Windows::load_late`] の拒むもの
+/// - 後: user32 が先に読み込まれていれば `None`、他は user32 の初期化が最後のエラーに書く値 @test(sake::guests delaymods::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`crate::win::Windows::load_late`] の失敗
+///
+/// 篩型で絞らない: 整数を受け取らず返さない
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str) -> Result<Option<WinError>, End>)]
+pub(super) fn walk_characters(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str) -> Result<Option<WinError>, End> {
+    ctx.whole().0.load_late(api, "user32", Deed::CharacterWalk)
+}
+
+/// 関数 `api` がメモリの上の流れを作るために、shcore と combase を遅れて読み込む。
+///
+/// # 契約
+/// - 拒む: [`crate::win::Windows::load_late`] の拒むもの
+/// - 後: combase が先に読み込まれていれば `None`、他は combase の初期化が最後のエラーに書く値 @test(sake::guests delaymods::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`crate::win::Windows::load_late`] の失敗
+///
+/// 篩型で絞らない: 整数を受け取らず返さない
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str) -> Result<Option<WinError>, End>)]
+pub(super) fn load_streams(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str) -> Result<Option<WinError>, End> {
+    ctx.whole().0.load_late(api, "combase", Deed::MemoryStream)
 }

@@ -6,6 +6,7 @@ pub(super) mod affinity;
 pub mod atoms;
 pub(super) mod calendar;
 pub(in crate::win) mod child;
+mod cancelio;
 pub(super) mod text_calls;
 pub(super) mod clock;
 pub(super) mod close;
@@ -23,19 +24,24 @@ pub(super) mod file;
 pub(super) mod find;
 pub(super) mod findres;
 pub(super) mod folders;
+pub(super) mod look;
+pub mod fullpath;
+mod duplicate;
 pub(super) mod global;
 pub(super) mod heap;
 pub(super) mod interlocked;
 pub(super) mod library;
 pub(super) mod localename;
 mod lock;
+pub(in crate::win) mod notice;
 pub(super) mod lstr;
+mod machine;
 pub(in crate::win) mod mapping;
 mod relocate;
 mod marks;
 mod volume;
 pub(super) mod memory;
-pub(super) mod memstatus;
+pub(in crate::win) mod memstatus;
 pub(super) mod message;
 pub mod muldiv;
 pub mod inifile;
@@ -44,14 +50,18 @@ pub(super) mod nls;
 pub(super) mod nls_table;
 pub(super) mod objects;
 pub(super) mod open;
+pub(in crate::win) mod overlapped;
+pub(in crate::win) mod ports;
 pub(in crate::win) mod lookup;
 pub mod path;
 pub(super) mod pointer;
 pub(super) mod priority;
+mod suspend;
 pub(super) mod processor;
 pub(super) mod process;
 pub(super) mod profile;
 pub(super) mod seek;
+mod stat;
 pub(super) mod tempname;
 pub(super) mod semaphore;
 pub(in crate::win) mod slots;
@@ -61,11 +71,14 @@ pub mod sync;
 pub(super) mod thread;
 pub(in crate::win) mod toolhelp;
 pub(super) mod threading;
+pub(in crate::win) mod lockex;
 pub(in crate::win) mod park;
+pub mod pipe;
 pub(super) mod verify;
 pub(super) mod version;
 pub mod vm;
 pub(in crate::win) mod wait;
+pub(in crate::win) mod cycles;
 pub(in crate::win) mod waitable;
 pub(in crate::win) mod notify;
 pub(in crate::win) mod waitmany;
@@ -96,12 +109,22 @@ pub struct Kernel32 {
     pub(in crate::win) section_records: sync::Records,
     /// 錠・条件変数・一度だけの初期化で待つスレッドの列。
     pub(in crate::win) parking: park::Parking,
+    /// 名前の無いパイプ。
+    pub(in crate::win) pipes: pipe::Pipes,
+    /// NUL の装置を指す標準入力の位置 (SetFilePointer が動かすだけで、読み書きは見ない)。
+    pub(in crate::win) null_position: u64,
+    /// ファイルの範囲の錠が外れるのを待つスレッドの列。
+    pub(in crate::win) lock_waits: lockex::LockWaits,
     /// イベントと mutex の名前空間とハンドルの数。
     pub(in crate::win) objects: objects::Objects,
     /// mutex。
     pub(in crate::win) mutexes: mutex::Mutexes,
     /// WaitForMultipleObjects で待っているスレッドの続き。
     pub(in crate::win) many_waits: BTreeMap<kome::ThreadId, waitmany::ManyWait>,
+    /// 完了ポート。
+    pub(in crate::win) ports: ports::Ports,
+    /// 進んでいる位置を渡す読み書き (kome の要求から)。
+    pub(in crate::win) overlaps: BTreeMap<kome::IoId, overlapped::Overlap>,
     /// 写像 (CreateFileMappingA)。
     pub(in crate::win) mappings: mapping::Mappings,
     /// プロセスの一覧の写し (CreateToolhelp32Snapshot)。
@@ -163,9 +186,14 @@ impl Kernel32 {
             sections: BTreeMap::new(),
             section_records: sync::Records::default(),
             parking: park::Parking::default(),
+            pipes: pipe::Pipes::default(),
+            null_position: 0,
+            lock_waits: lockex::LockWaits::default(),
             objects: objects::Objects::default(),
             mutexes: mutex::Mutexes::default(),
             many_waits: BTreeMap::new(),
+            ports: ports::Ports::default(),
+            overlaps: BTreeMap::new(),
             mappings: mapping::Mappings::default(),
             snapshots: toolhelp::Snapshots::default(),
             table_modules: dynamic::resident_modules(),
@@ -201,7 +229,7 @@ impl crate::win::ctx::DllState for Kernel32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Kernel32`] の [`crate::win::api::Dll::tables`])。win/kernel32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 62] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 77] = [
     &tempname::APIS,
     &affinity::APIS,
     &child::APIS,
@@ -216,21 +244,31 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 62] = [
     &ctype::APIS,
     &debug::APIS,
     &dostime::APIS,
+    &duplicate::APIS,
     &dynamic::APIS,
     &environ::APIS,
     &environ::expand::APIS,
+    &environ::wide::APIS,
+    &interlocked::slist::APIS,
+    &machine::APIS,
+    &folders::wide::APIS,
     &event::APIS,
     &exception::APIS,
     &file::APIS,
     &find::APIS,
     &findres::APIS,
     &folders::APIS,
+    &look::APIS,
+    &fullpath::APIS,
     &global::APIS,
     &heap::APIS,
     &interlocked::APIS,
     &library::APIS,
+    &cancelio::APIS,
     &localename::APIS,
     &lock::APIS,
+    &lockex::APIS,
+    &pipe::APIS,
     &lstr::APIS,
     &mapping::APIS,
     &memory::APIS,
@@ -242,9 +280,13 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 62] = [
     &nls::APIS,
     &notify::APIS,
     &open::APIS,
+    &overlapped::APIS,
+    &ports::APIS,
     &pointer::APIS,
     &priority::APIS,
+    &suspend::APIS,
     &processor::APIS,
+    &processor::topology::APIS,
     &relocate::APIS,
     &marks::APIS,
     &volume::APIS,
@@ -253,6 +295,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 62] = [
     &seh::unwind::APIS,
     &semaphore::APIS,
     &slots::APIS,
+    &stat::APIS,
     &fiber::APIS,
     &fls::APIS,
     &sync::APIS,

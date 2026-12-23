@@ -128,14 +128,6 @@ covered_by = ["sake::guests d3d7zbuf::the_default_host_matches_windows"]
 
 [[exception]]
 rule = "file-size"
-location = "crates/sake/src/win/user32/cases.rs"
-reason = "扱わない使い方の一つの列挙の名前と文の表で、処理を持たない。列挙は一つの型なので、ファイルを分けると型も分かれ、台帳 docs/apis.toml の名前の照合が跨る"
-covered_by = [
-    "sake::guests widewin::the_default_host_matches_windows",
-]
-
-[[exception]]
-rule = "file-size"
 location = "crates/sake/src/win/kernel32/vm.rs"
 reason = "仮想メモリの確保・解放・問合せ・保護は同じ領域の表とページの並びを使う。分けると不変条件が複数の場所に散る"
 covered_by = [

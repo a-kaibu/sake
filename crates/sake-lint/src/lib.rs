@@ -12,6 +12,7 @@
 //! 構文木の構造の規則、または試験そのもの (docs/guards.toml、規則 `guards-tested`) で守る。
 
 mod apis;
+mod cache_generations;
 mod changed_only;
 mod ci_scripts;
 mod ci_queue;
@@ -25,6 +26,7 @@ mod contract;
 mod cost;
 mod cpu_approximation;
 mod doc;
+mod drawing_deferred;
 mod dup;
 mod evidence;
 mod exceptions;
@@ -36,6 +38,7 @@ mod jit;
 mod ledger;
 mod lifetime;
 mod link;
+mod manifest;
 mod divisions;
 mod no_pie;
 mod packed_simd;
@@ -48,6 +51,8 @@ mod trials_store;
 mod rewrites;
 mod deadlines;
 mod quiet;
+mod font_substitutes;
+mod frame_era;
 mod teb_offsets;
 mod listed;
 mod outputs;
@@ -67,27 +72,39 @@ mod flux_arms;
 mod flux_views;
 mod flux_ice;
 mod api_shadow;
+mod machine_ids;
 mod measured_indices;
 mod query_scan;
 mod nls_table;
 mod meter;
 mod codepage;
 mod guest_guids;
+mod guest_reselect;
 mod guest_text;
+mod guest_casts;
+mod guest_window_values;
+mod option_size;
 mod names;
 mod gdi_rows;
+mod gdi_selected;
 mod gdiplus;
 mod geom_types;
 mod oracle_tests;
+mod one_blob;
+mod one_parse;
 mod path_grid;
 mod ported;
+mod root_messages;
 mod rounding;
 mod absent_dll;
 mod block_limit;
 mod apc_free;
 mod last_input;
+mod once_position;
 mod printf_letters;
 mod masked_oracles;
+mod late_loads;
+mod private_oracles;
 mod lent_objects;
 mod miss_links;
 mod simd_tier;
@@ -127,6 +144,7 @@ mod shared_libraries;
 mod surface_caps;
 mod session;
 mod size;
+mod ship;
 mod ssa;
 mod ssa_ops;
 #[cfg(test)]
@@ -136,6 +154,8 @@ mod unsettled_drawn;
 mod user;
 mod verified;
 mod weekly;
+mod win16;
+mod win32_types;
 mod words;
 mod workspace_features;
 mod x87_tier;
@@ -332,13 +352,11 @@ impl Report {
     }
 
     fn tree(&mut self, text: &str) -> syn::Result<&Tree> {
-        match self.trees.by_text.entry(text.to_owned()) {
-            std::collections::btree_map::Entry::Occupied(known) => Ok(known.into_mut()),
-            std::collections::btree_map::Entry::Vacant(place) => {
-                let file = std::rc::Rc::new(syn::parse_file(text)?);
-                Ok(place.insert(Tree { file, facts: std::cell::OnceCell::new() }))
-            }
+        if !self.trees.by_text.contains_key(text) {
+            let file = std::rc::Rc::new(syn::parse_file(text)?);
+            self.trees.by_text.insert(text.to_owned(), Tree { file, facts: std::cell::OnceCell::new() });
         }
+        self.trees.by_text.get(text).ok_or_else(|| syn::Error::new(proc_macro2::Span::call_site(), "読んだ構文木が無い"))
     }
 
     /// 一つのファイル (と、crate の印 `marked`) だけで決まる違反を `check` に書かせる。中身の同じファイルは調べ直さない。`check` は関数の

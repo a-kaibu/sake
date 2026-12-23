@@ -9,6 +9,14 @@ PathAddBackslashA@4
 PathAddBackslashW@4
 PathAddExtensionA@8
 PathAddExtensionW@8
+PathAppendA@8
+PathAppendW@8
+PathCanonicalizeA@8
+PathCanonicalizeW@8
+PathCombineA@12
+PathCombineW@12
+PathFileExistsA@4
+PathFileExistsW@4
 PathFindExtensionA@4
 PathFindExtensionW@4
 PathFindFileNameA@4
@@ -19,6 +27,8 @@ PathGetArgsA@4
 PathGetArgsW@4
 PathGetDriveNumberA@4
 PathGetDriveNumberW@4
+PathIsDirectoryA@4
+PathIsDirectoryW@4
 PathIsFileSpecA@4
 PathIsFileSpecW@4
 PathIsRelativeA@4
@@ -55,6 +65,7 @@ PathUnquoteSpacesA@4
 PathUnquoteSpacesW@4
 SHAllocShared@12
 SHAutoComplete@8
+SHCreateMemStream@8
 SHFreeShared@8
 SHLockShared@8
 SHSearchMapInt@16 @198 NONAME

@@ -7,6 +7,8 @@ use kome::{HostError, Instant, InstanceId, IoId, IoOutcome};
 use sake::text::Wtf8;
 use sake::host::{Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 
+use sake_linux::input;
+
 use crate::imports;
 
 /// JavaScript の上のホスト。
@@ -16,6 +18,51 @@ pub struct JsHost {
     runs: Runs,
     /// ベンチの台本の駆動 (node/run.mjs の --bench)。無ければ入力の機器が無い。
     bench: Option<sake::host::bench::Driver>,
+}
+
+/// 初めに全て届いている標準入力 (まだ読んでいない残りは `at` から後ろ) と、JavaScript の乱数。
+#[derive(Debug)]
+pub struct JsInput {
+    bytes: Vec<u8>,
+    at: usize,
+}
+
+impl JsInput {
+    /// # 契約
+    /// - 後: `bytes` の始めから読む標準入力 @test(a_sort_on_node_reads_the_standard_input)
+    ///
+    /// 篩型で絞らない: 長さはどの値でも (JavaScript が決める)
+    #[flux_rs::spec(fn(Vec<u8>) -> JsInput)]
+    pub const fn new(bytes: Vec<u8>) -> JsInput {
+        JsInput { bytes, at: 0 }
+    }
+}
+
+impl input::Input for JsInput {
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (届いた分を渡すだけ)
+    #[flux_rs::spec(fn(&mut Self) -> Result<&[u8], StorageError>)]
+    fn arrived(&mut self) -> Result<&[u8], StorageError> {
+        Ok(self.bytes.get(self.at..).unwrap_or(&[]))
+    }
+
+    fn wait(&mut self, _limit: Option<input::Span>) -> Result<input::Arrival, StorageError> {
+        Ok(if self.at < self.bytes.len() { input::Arrival::Bytes } else { input::Arrival::Ended })
+    }
+
+    ///
+    /// 篩型で絞らない: 長さの上限は届いた分で決まり、型の上では見えない
+    #[flux_rs::spec(fn(&mut Self, usize))]
+    fn consume(&mut self, count: usize) {
+        self.at = self.at.saturating_add(count);
+    }
+
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (埋めるだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut [u8]) -> Result<(), StorageError>)]
+    fn random(&mut self, out: &mut [u8]) -> Result<(), StorageError> {
+        if imports::random(out) == 0 { Ok(()) } else { Err(StorageError::Failed) }
+    }
 }
 
 /// JavaScript の単調な時計 (ナノ秒)。プロファイラーの記録器が枠の時間を計る。

@@ -317,10 +317,10 @@ impl Work<'_> {
                 let line = self.line(plane, y)?;
                 let out = self.span(dst, plane, Point { x: left, y }, count)?;
                 match (self.source.plane.format().bytes(), plane.format().bytes(), plain) {
-                    (1, _, true) => pick::<1>(out.as_chunks_mut().0, line, columns, key)?,
-                    (2, _, true) => pick::<2>(out.as_chunks_mut().0, line, columns, key)?,
-                    (3, _, true) => pick::<3>(out.as_chunks_mut().0, line, columns, key)?,
-                    (_, _, true) => pick::<4>(out.as_chunks_mut().0, line, columns, key)?,
+                    (1, _, true) => pick_line::<1>(out.as_chunks_mut().0, line, columns, key)?,
+                    (2, _, true) => pick_line::<2>(out.as_chunks_mut().0, line, columns, key)?,
+                    (3, _, true) => pick_line::<3>(out.as_chunks_mut().0, line, columns, key)?,
+                    (_, _, true) => pick_line::<4>(out.as_chunks_mut().0, line, columns, key)?,
                     (1, 2, false) => dye::<1, 2>(out.as_chunks_mut().0, line, columns, self.transfer)?,
                     (1, _, false) => dye::<1, 4>(out.as_chunks_mut().0, line, columns, self.transfer)?,
                     (2, 2, false) => dye::<2, 2>(out.as_chunks_mut().0, line, columns, self.transfer)?,
@@ -482,7 +482,7 @@ fn sift<const N: usize>(out: &mut [[u8; N]], line: &[[u8; N]], key: u32) -> Opti
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&mut [[u8; N]], &[u8], &[usize], Option<Key>) -> Option<()>)]
-fn pick<const N: usize>(out: &mut [[u8; N]], line: &[u8], columns: &[usize], key: Option<Key>) -> Option<()> {
+fn pick_line<const N: usize>(out: &mut [[u8; N]], line: &[u8], columns: &[usize], key: Option<Key>) -> Option<()> {
     let word = key.and_then(|key| match key {
         Key::Whole(key) => Some(key.to_le_bytes()),
         Key::Color { .. } => None,

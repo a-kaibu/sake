@@ -1,4 +1,4 @@
-//! W の文字の関数: 輪郭の書体の寸法 (GetOutlineTextMetricsW) と文字の幅 (GetCharABCWidthsFloatW)。
+//! W の文字の関数: 輪郭の書体の寸法 (GetOutlineTextMetricsW)。
 //!
 //! 日本語の Windows (808 の PC、guest/widefont.ja-golden) で、体験版 47d8 と同じ高さ 64・幅 32・太さ 100・文字集合
 //! DEFAULT_CHARSET・品質 PROOF の「ＭＳ ゴシック」を 8 ビットの DIB の DC に選んで測った。測った形
@@ -8,48 +8,21 @@ use super::outlinetm::wide_whole;
 use super::system::{self, SHIFTJIS_CHARSET, SystemError};
 use super::{sysfont_of, system_error, system_longs, wire, written_true};
 use crate::end::End;
-use crate::guest::Va;
 use crate::run::CodePage;
 use crate::win::Reply;
-use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
 use crate::win::cases::Gdi32Case;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
 use crate::win::gdi32::api::dc_ref_of;
-use crate::win::gdi32::draw::draw_target;
-use crate::win::gdi32::surface::Depth;
 
-/// 輪郭の書体の寸法と文字の幅の W の関数。
-pub static APIS: [Api; 2] = [
+/// 輪郭の書体の寸法の W の関数。
+pub static APIS: [Api; 1] = [
     api!(Gdi32, "GetOutlineTextMetricsW", get_outline_text_metrics_w),
-    api!(Gdi32, "GetCharABCWidthsFloatW", get_char_abc_widths_float_w),
 ];
 
 /// 大きさの足りない出力先の、測った大きさ。
 const TRUNCATED: u32 = 212;
-
-/// W の関数の文字列の単位。
-///
-/// # 契約
-/// - 拒む: 負の長さは `NegativeLength`、空の文字列は `UnmeasuredWideFont`、読めない文字列は `UnreadableString`
-/// - 後: 長さの分の UTF-16 の単位 @test(sake::guests widefont_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, u32) -> Result<Vec<u16>, End>)]
-pub(super) fn wide_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, text: u32, len: u32) -> Result<Vec<u16>, End> {
-    if len & 0x8000_0000 != 0 {
-        return Err(unsupported(api, Gdi32Case::NegativeLength));
-    }
-    if len == 0 {
-        return Err(unsupported(api, Gdi32Case::UnmeasuredWideFont));
-    }
-    let bytes = usize::try_from(len).ok().and_then(|len| len.checked_mul(2)).ok_or(unsupported(api, Gdi32Case::TooWide))?;
-    let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(text), bytes).or_unsupported(api, Gdi32Case::UnreadableString)?;
-    Ok(bytes.as_chunks::<2>().0.iter().map(|unit| u16::from_le_bytes(*unit)).collect())
-}
 
 /// GetOutlineTextMetricsW: 輪郭の書体の寸法と名前。
 ///
@@ -75,7 +48,7 @@ fn get_outline_text_metrics_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, size, out): (u32,
     if m.charset != SHIFTJIS_CHARSET || code_page != CodePage::Japanese {
         return Err(unmeasured());
     }
-    let chars = system::wide_chars(m.char_range, m.charset, code_page).ok_or_else(unmeasured)?;
+    let chars = m.chars.wide(m.charset, code_page).ok_or_else(unmeasured)?;
     let text = wire::textmetricw_bytes(system_longs(&m), chars, [0, 0, 0, m.pitch_and_family, m.charset]);
     let bytes = wide_whole(found.face, found.size.square().ok_or_else(unmeasured)?, found.bold, &text, code_page).map_err(refuse)?;
     let whole = u32::try_from(bytes.len()).map_err(|_| unmeasured())?;
@@ -90,45 +63,3 @@ fn get_outline_text_metrics_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, size, out): (u32,
         _ => Err(unmeasured()),
     }
 }
-
-/// 32 ビットの浮動小数点の値にした画素の数。
-///
-/// # 契約
-/// - 拒む: 16 ビットに収まらなければ `None`
-/// - 後: 同じ値の IEEE 754 の 4 バイト @kani(gdi_pixels_as_float)
-///
-/// 篩型で絞らない: 値はどの値でも (範囲の外は断る)
-#[flux_rs::spec(fn(i32) -> Option<[u8; 4]>)]
-fn float_bytes(pixels: i32) -> Option<[u8; 4]> {
-    i16::try_from(pixels).ok().map(|pixels| f32::from(pixels).to_le_bytes())
-}
-
-/// GetCharABCWidthsFloatW: 文字の前の隙間・字の幅・後ろの隙間 (FLOAT)。
-///
-/// # 契約
-/// - 拒む: DC でないハンドル、8 ビットの DIB の他の面、機械のフォントでないか測った形でないフォント、二つ以上か逆の範囲、
-///   面に無いか輪郭の無い文字、書けない出力先なら `End`
-/// - 後: [`system::bilevel::abc`] の三つを ABCFLOAT に書いて TRUE。最後のエラーは変えない @test(sake::guests widefont_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_char_abc_widths_float_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "GetCharABCWidthsFloatW";
-    let unmeasured = || unsupported(API, Gdi32Case::UnmeasuredWideFont);
-    dc_ref_of(ctx.dll(), API, dc)?;
-    let (at, logical) = sysfont_of(ctx.dll(), dc).ok_or_else(unmeasured)?;
-    if first != last || draw_target(ctx, API, dc)?.pixels.layout().depth() != Depth::Indexed8 {
-        return Err(unmeasured());
-    }
-    let (before, width, after) = system::bilevel::abc(&ctx.dll().system, at, logical, first).map_err(|error| system_error(API, error))?;
-    let mut bytes = Vec::with_capacity(12);
-    for pixels in [before, width, after] {
-        bytes.extend_from_slice(&float_bytes(pixels).ok_or(unsupported(API, Gdi32Case::TooWide))?);
-    }
-    written_true(ctx, API, out, &bytes)
-}
-
-#[cfg(kani)]
-mod proofs;

@@ -33,7 +33,7 @@ pub fn functions(text: &str) -> Vec<(String, usize, usize)> {
         if let Some(rest) = declaration
             && !trimmed.trim_end().ends_with(';')
         {
-            let name: String = rest.chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
+            let name: String = rest.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
             // 本体が同じ行で閉じる関数 (`fn f() {}`) は一行。次の同じ字下げの `}` まで数えると、後ろの
             // 関数まで一つに数えてしまう。
             if trimmed.trim_end().ends_with("{}") {

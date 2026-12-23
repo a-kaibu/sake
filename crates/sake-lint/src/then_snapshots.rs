@@ -29,7 +29,7 @@ fn raw_lists(path: &str, name: &str, fields: &syn::Fields, report: &mut Report) 
 
 fn then_snapshots(repo: &Repo, report: &mut Report) {
     for (path, wanted) in [(CALLBACK, "Then"), (WALK, "Walk")] {
-        let Ok(file) = syn::parse_file(repo.text(path)) else {
+        let Ok(file) = report.parsed(repo.text(path)) else {
             report.add(path, 1, "読めない");
             continue;
         };

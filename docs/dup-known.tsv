@@ -1,7 +1,5 @@
 # 意図した写し: 種類<TAB>場所 (パス#名前、空白で区切る)<TAB>理由。sake-lint の dup が照合する。
-fragment	crates/sake/src/win/gdi32/api.rs#create_dib_pattern_brush_pt crates/sake/src/win/gdi32/api.rs#create_dib_section	DIB の見出しの検査は同じ規則だが、片方はビットマップを作り、片方は見出しの後ろに続く画素を読んでブラシを作る。使う値 (色表の扱い・大きさの検査) が違うので、共通にすると分岐が増えて読めない。意図した写し
 fragment	crates/sake/src/win/gdi32/draw/blit.rs#bit_blt crates/sake/src/win/gdi32/draw/blit.rs#stretch_blt	共通の入り口は blit_entry に抽出済みで、残りの形は ROP を転送先に写す骨格が転送ごとに並行するだけ (写す中身は伸縮の写像で別)
-fragment	crates/sake/src/win/gdi32/blend.rs#gdi_alpha_blend crates/sake/src/win/gdi32/blend.rs#gdi_transparent_blt	画素の並びは blend_spots に抽出済みで、残りの形は画素ごとに書く骨格が転送ごとに並行するだけ (合成と鍵の規則は別)。意図した写し
 fragment	crates/sake/src/win/gdi32/draw/shape.rs#fill_fixed_rows_pattern crates/sake/src/win/gdi32/draw/polygon.rs#scan_fill	行や区間の両端の間を模様で塗る骨格は共通だが、fill_fixed_rows_pattern は 28.4 の走査の区間を一度に塗り、scan_fill は多角形の辺との有理数の交点を画素ごとに塗る。意図した写し
 fragment	crates/sake/src/win/gdi32/regions/scanline.rs#polygon_rows crates/sake/src/win/gdi32/regions/scanline/tests.rs#naive_crossings_at	試験の参照実装は本実装とは独立に全ての辺を毎行調べる。AET の最適化を参照へ共通化するとオラクルが実装の間違いをそのまま受け継ぐので、意図した写し
 fragment	crates/sake/src/win/gdi32/regions/scanline.rs#polygon_rows crates/sake/src/win/gdi32/regions/scanline/tests.rs#naive_polygon_rows	試験の参照実装は本実装とは独立に全ての辺を毎行調べ、行を縦に繋げない。AET と行の併合を参照へ共通化するとオラクルが実装の間違いをそのまま受け継ぐので、意図した写し
@@ -10,7 +8,7 @@ exact	crates/sake-cpu/src/exec.rs#Ctx<'_,B>::flags crates/sake-x64/src/exec.rs#C
 fragment	crates/sake-cpu/src/exec.rs#run crates/sake-x64/src/exec.rs#run	一命令ずつ進める骨格だけが同じで、止まる理由 (Exit) と状態の型が CPU ごとに違う。意図した写し
 fragment	crates/sake-cpu/src/exec/execute.rs#Ctx<'_,B>::execute crates/sake-x64/src/exec/execute.rs#Ctx<'_,B>::execute	演算の式は sake-cpu の alu に抽出済みで、残りは命令の種類ごとに読んで書く腕の並び。値の幅と命令の型が違う。意図した写し
 shaped	crates/sake-wasm/src/helpers.rs#call crates/sake-x64/src/exec/execute.rs#Ctx<'_,B>::mul_div	掛け算と割り算の 4 つの式を選ぶ腕だけが同じ形で、片方は 32 ビットの値を Wasm の答えに並べ、片方は 64 ビットのレジスタへ書く。意図した写し
-fragment	crates/sake-files/tests/macos.rs#errno crates/sake-mac/src/calls.rs#errno	試験は製品と独立に macOS の番号を書き、ファイルの層だけを確かめる。共通にすると番号の誤りを両方が受け継ぐ。意図した写し
+fragment	crates/sake-files/tests/macos.rs#number crates/sake-linux/tests/native/files.rs#number crates/sake-mac/tests/macos.rs#number_of	記録された列の数の読み方。片方は符号のある値、片方はレジスタのビットの並びにする。意図した写し
 fragment	crates/sake-files/tests/macos.rs#number crates/sake-mac/tests/macos.rs#number_of	記録された列の数の読み方。片方は符号のある値、片方はレジスタのビットの並びにする。意図した写し
 fragment	crates/sake-files/tests/macos.rs#open crates/sake-mac/src/calls.rs#opening	試験は製品と独立に macOS の旗を読む。製品だけが、意味を確かめていない旗で止まる。意図した写し
 fragment	crates/sake-arm64/src/exec.rs#run crates/sake-x64/src/exec.rs#run	一命令ずつ進める骨格だけが同じで、止まる理由 (Exit) と、完了した命令を数える決まりが CPU ごとに違う。意図した写し
@@ -21,9 +19,10 @@ shaped	crates/sake/build/d3d8.rs#generate crates/sake/build/d3d9.rs#generate	表
 exact	crates/sake-harness/src/flat.rs#Flat::fetch crates/sake-wasm/tests/differential/wide_ram.rs#Paged<R>::fetch checks/x86-oracle/src/x64.rs#Model::fetch	Bus の約束の関数を、そのメモリの read へ渡す一行だけが同じ。領域の持ち方 (一つの続いた領域と、実 CPU の頁ごとの許可) は別。意図した写し
 exact	crates/sake-harness/src/flat.rs#Flat::load checks/x86-oracle/src/x64.rs#Model::load	Bus の約束の関数を、そのメモリの read へ渡す一行だけが同じ。領域の持ち方 (一つの続いた領域と、実 CPU の頁ごとの許可) は別。意図した写し
 fragment	crates/sake-wasm/src/dispatch.rs#Translator<E,M>::run_metered crates/sake-wasm/src/wide/dispatch.rs#WideTranslator<I,E,M>::run_metered	始まりの確かめと実行量・境界の順だけが同じで、ブロックの置き場・つなぎ・数えは Shelf と Cold に抽出済み。32 ビットは段が二つで失敗とトラップを記憶から読み、64 ビットは段が一つで参照実行器が理由を作る。意図した写し
-shaped	crates/sake-ssa/tests/ssa/arm64.rs#arm64_blocks_and_their_rewrites_match_the_reference crates/sake-ssa/tests/ssa/lift.rs#lifted_blocks_and_their_rewrites_match_the_reference	場合を作って照合し数える骨格は 64 ビットどうしで wide::sweep に抽出済み。残りは CPU ごとの、確かめる偏りと命令の種類の表。32 ビットは場合・メモリ・止まり方の型が別。意図した写し
 shaped	crates/sake-ssa/tests/ssa/arm64.rs#arm64_blocks_and_their_rewrites_match_the_reference crates/sake-ssa/tests/ssa/x64.rs#x64_blocks_and_their_rewrites_match_the_reference	場合を作って照合し数える骨格は wide::sweep に抽出済み。残りは CPU ごとの、確かめる偏りと命令の種類の表。意図した写し
 exact	crates/sake-wasm/src/wide/arm64.rs#Arm64::decode crates/sake-wasm/src/wide/x64.rs#X64::decode	trait Arch の約束の関数を、その CPU の crate の fetch_decode へ渡す一行だけが同じ。呼ぶ関数も型も別。意図した写し
 exact	crates/sake-wasm/tests/differential/wide_run.rs#X64::run crates/sake-wasm/tests/differential/wide_run_arm64.rs#Arm64::run	trait Subject の約束の関数を、その CPU の参照実行器の run へ渡す二行だけが同じ。呼ぶ関数も型も別。意図した写し
 shaped	crates/sake-wasm/tests/differential/wide.rs#an_x64_loop_runs_many_rounds_in_one_call crates/sake-wasm/tests/differential/wide_arm64.rs#an_arm64_loop_runs_many_rounds_in_one_call	module を作って照合する手順は wide_module に抽出済み。残りは CPU ごとの周のプログラムの表と、それを回す骨格。意図した写し
 shaped	crates/sake-wasm/tests/differential/wide_run.rs#x64_blocks_chain_without_returning_to_the_host crates/sake-wasm/tests/differential/wide_run_arm64.rs#arm64_blocks_chain_without_returning_to_the_host	統括と参照を動かして照合する手順は wide_pair に抽出済み。残りは CPU ごとのプログラムと期待する数。意図した写し
+exact	crates/sake-arm64/src/exec.rs#Cpu::interpret crates/sake-x64/src/exec.rs#Cpu::interpret	CPU の型ごとに、自分の crate の参照実行器 run を呼ぶだけの入口。孤児の規則で実装は CPU の crate に一つずつ要る
+exact	crates/sake-wasm/src/wide/arm64.rs#Arm64::lift crates/sake-wasm/src/wide/x64.rs#X64::lift	CPU ごとの持ち上げ (sake_ssa::arm64 と sake_ssa::x64) を呼ぶだけの入口。ブロックの型が違う

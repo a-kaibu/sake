@@ -10,11 +10,12 @@ use std::collections::BTreeMap;
 use super::defproc::WM_ERASEBKGND;
 use super::msg::Dispatcher;
 use super::retrieve::WM_PAINT;
+use super::validate::{Change, change, upright};
 use super::seq::{self, Check, Done, Param, Send, Step};
 use super::{Hwnd, Rect, Window};
 use crate::end::End;
 use crate::guest::Va;
-use crate::host::{Frame, Output};
+use crate::host::{Frame, Output, Shown};
 use crate::win::api::{FALSE, TRUE, unsupported};
 use crate::win::callback::{Arg, Then};
 use crate::win::gdi32::Hgdi;
@@ -221,17 +222,17 @@ impl Dcs {
 pub fn present(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd) {
     let now = env.kernel.now();
     let Some(hwnd) = user.root(hwnd) else { return };
-    let Some(pixels) = user.take_drawn(hwnd) else { return };
-    if let Some(frame) = user.window(hwnd.0).filter(|_| !user.style_hidden.hidden(hwnd)).and_then(|window| frame(window, hwnd, pixels, now)) {
+    let Some(shown) = user.take_drawn(hwnd) else { return };
+    if let Some(frame) = user.window(hwnd.0).filter(|_| !user.style_hidden.hidden(hwnd)).and_then(|window| frame(window, hwnd, shown, now)) {
         env.outputs.push(Output::Frame(frame));
     }
 }
 
-/// 他の DLL の面 (DirectDraw の主面、Direct3D 9 の裏の面) を写すために、ウィンドウの面を `draw` で書き換えてホストへ見せる。
+/// 他の DLL の面 (DirectDraw の主面、Direct3D 9 と DXGI の裏の面) を写すために、ウィンドウの面を `draw` で書き換えてホストへ見せる。
 ///
 /// # 契約
 /// - 拒む: ウィンドウが無いか、`draw` が拒めば `End`
-/// - 後: `draw` が書いたウィンドウの面をホストへの出力に足した @test(sake::guests ddclip::the_default_host_matches_windows)
+/// - 後: `draw` が書いたウィンドウの面をホストへの出力に足した @test(sake::guests ddclip::the_default_host_matches_windows) @test(sake::guests d3d11swap::the_default_host_matches_windows)
 /// - 変える: user, env
 /// - 失敗: 変えうる user — `draw` が書く途中で止まる
 /// - 順序: 書いてから描いた印を付け、最後にホストへ見せる
@@ -244,18 +245,18 @@ pub(in crate::win) fn draw_over<F: FnOnce(&mut Vec<u8>) -> Result<(), End>>(user
     Ok(())
 }
 
-/// 面の画素 `pixels` のウィンドウの画面。大きさが無ければ `None`。
+/// 面 `shown` のウィンドウの画面。大きさが無ければ `None`。
 ///
 /// # 契約
 /// - 拒む: 面の大きさが無ければ `None`
 /// - 後: クライアントの位置と大きさ、時刻 `now`、大きさに合わせた画素のウィンドウの画面
 ///
 /// 篩型で絞らない: 画素はどの長さでも (クライアントの大きさに合わせる)
-#[flux_rs::spec(fn(&Window, Hwnd, Vec<u8>, kome::Instant) -> Option<Frame>)]
-fn frame(window: &Window, hwnd: Hwnd, mut pixels: Vec<u8>, now: kome::Instant) -> Option<Frame> {
+#[flux_rs::spec(fn(&Window, Hwnd, Shown, kome::Instant) -> Option<Frame>)]
+fn frame(window: &Window, hwnd: Hwnd, shown: Shown, now: kome::Instant) -> Option<Frame> {
     let layout = window.layout()?;
-    pixels.resize(crate::guest::host_len(layout.bytes()), 0);
-    Some(Frame { window: hwnd.0, left: window.client.left, top: window.client.top, width: layout.width(), height: layout.height(), at: now, pixels })
+    let shown = shown.sized(crate::guest::host_len(layout.bytes()));
+    Some(Frame { window: hwnd.0, left: window.client.left, top: window.client.top, width: layout.width(), height: layout.height(), at: now, shown })
 }
 
 /// GetDC・ReleaseDC で画面の DC を指すウィンドウか: NULL とデスクトップのウィンドウ (Windows 実機 guest/deskdc.golden:
@@ -486,7 +487,7 @@ pub(super) fn begin_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, out): (u32, u32)) 
     let window = ctx.dll_mut().windows.get_mut(&handle).ok_or(state("ウィンドウが無い"))?;
     // 更新の領域は BeginPaint で空になり、DC はその領域だけへ描く (Windows 実機: 離れた二つの
     // 矩形の間は描かれない)。
-    let update = core::mem::take(&mut window.update);
+    let update = window.update.take();
     let erase = window.erase;
     let unframed = window.border.painted();
     let update = super::needs::uncovered(ctx.dll(), handle, update);
@@ -607,7 +608,7 @@ pub(super) fn end_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, paint): (u32, u32)) 
 }
 
 /// # 契約
-/// - 拒む: 呼んだスレッドのでない、隠れた親の無い、または見える子のあるウィンドウなら `End`
+/// - 拒む: 呼んだスレッドのでないウィンドウか、[`change`] の拒むものなら `End`
 /// - 後: ウィンドウが NULL なら何もせずに TRUE (Windows 実機 guest/invalall.golden: 呼んだプロセスのウィンドウには何も届かず、更新の領域も変わらない)。動画を映すウィンドウは何も変えず TRUE @test(sake::guests mcivideo::the_default_host_matches_windows)。見えない子は何もせず TRUE @test(sake::guests ownedtool::the_default_host_matches_windows)。他は矩形 (0 ならクライアントの全体) をクライアントに切り詰めて更新の領域に足し、`erase` で空でなければ消去を求める。矩形を読めなければ access violation @test(sake::guests invalall::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 矩形を読むために借りた後で止まる。ゲストの状態は変えない
@@ -629,26 +630,8 @@ pub(super) fn invalidate_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect, erase): 
         return Ok(Reply::Return(TRUE));
     }
     own(ctx, API, hwnd)?;
-    let bounds = super::seq::window_bounds(ctx, Hwnd(hwnd))?;
-    let area = if rect == 0 { bounds } else {
-        let given = Rect::from_bytes(bytes);
-        Area { left: i64::from(given.left), top: i64::from(given.top), right: i64::from(given.right), bottom: i64::from(given.bottom) }.intersect(bounds)
-    };
-    let children_shown = super::family::descendants(ctx.dll(), Hwnd(hwnd)).into_iter().any(|child| super::family::shown(ctx.dll(), child));
-    let shown = super::family::shown(ctx.dll(), Hwnd(hwnd));
-    let window = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)).ok_or(state("ウィンドウが無い"))?;
-    if !shown {
-        // 見えないウィンドウは、子も親の無いものも更新の領域を持たない (Windows 実機 guest/ownedtool.golden・vclform.golden の invalidate: TRUE を
-        // 返し、WM_PAINT は来ない)。
-        return Ok(Reply::Return(TRUE));
-    }
-    if children_shown {
-        return Err(unsupported(API, User32Case::InvalidateParentOfChildren));
-    }
-    window.update.add(area);
-    if erase != 0 && !area.is_empty() {
-        window.erase = true;
-    }
+    let area = if rect == 0 { super::seq::window_bounds(ctx, Hwnd(hwnd))? } else { upright(Rect::from_bytes(bytes)) };
+    change(ctx, API, Hwnd(hwnd), &[area], Change::Add { erase: erase != 0 })?;
     Ok(Reply::Return(TRUE))
 }
 

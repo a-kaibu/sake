@@ -31,7 +31,7 @@ struct Case {
 }
 
 /// C のランタイムの扱わない使い方。
-static CASES: [Case; 35] = [
+static CASES: [Case; 41] = [
     Case {
         api: "LeaveCriticalSection",
         case: CrtCase::LeaveByNonOwner,
@@ -47,6 +47,30 @@ static CASES: [Case; 35] = [
     Case {
         api: "RegisterWaitForSingleObject",
         case: CrtCase::UnwaitableRegistration,
+    },
+    Case {
+        api: "CreateThreadpoolWork",
+        case: CrtCase::PoolActivationContext,
+    },
+    Case {
+        api: "SetThreadpoolWaitEx",
+        case: CrtCase::PoolWaitReserved,
+    },
+    Case {
+        api: "SetThreadpoolWait",
+        case: CrtCase::PoolWaitExhausted,
+    },
+    Case {
+        api: "SetThreadpoolThreadMaximum",
+        case: CrtCase::PoolWithoutThreads,
+    },
+    Case {
+        api: "CloseThreadpoolCleanupGroup",
+        case: CrtCase::PoolGroupNotEmpty,
+    },
+    Case {
+        api: "GetOverlappedResult",
+        case: CrtCase::UnmeasuredOverlappedStatus,
     },
     Case {
         api: "_amsg_exit",

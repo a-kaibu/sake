@@ -1,7 +1,11 @@
 //! DirectWrite のインターフェイスの IID と、オブジェクトが照会に答える面。IID は dwrite.h から dwrite_3.h の値。
 
+use super::api::E_NOINTERFACE;
 use super::object::{Face, Kind};
 use crate::win::ole32::com::{IID_IUNKNOWN, guid};
+
+/// E_NOTIMPL。
+const E_NOTIMPL: u32 = 0x8000_4001;
 
 /// IDWriteFactory から IDWriteFactory7。
 pub(super) const FACTORY: [[u8; 16]; 8] = [
@@ -34,6 +38,68 @@ pub(super) const RENDERING_PARAMS: [[u8; 16]; 4] = [
 /// IDWriteNumberSubstitution。
 pub(super) const NUMBER_SUBSTITUTION: [[u8; 16]; 1] = [
     guid(0x1488_5CC9, 0xBAB0, 0x4F90, [0xB6, 0xED, 0x5C, 0x36, 0x6A, 0x2C, 0xD0, 0x3D]),
+];
+
+/// IDWriteFontCollection から IDWriteFontCollection3。
+pub(super) const FONT_COLLECTION: [[u8; 16]; 4] = [
+    guid(0xA84C_EE02, 0x3EEA, 0x4EEE, [0xA8, 0x27, 0x87, 0xC1, 0xA0, 0x2A, 0x0F, 0xCC]),
+    guid(0x5358_5141, 0xD9F8, 0x4095, [0x83, 0x21, 0xD7, 0x3C, 0xF6, 0xBD, 0x11, 0x6C]),
+    guid(0x5140_39C6, 0x4617, 0x4064, [0xBF, 0x8B, 0x92, 0xEA, 0x83, 0xE5, 0x06, 0xE0]),
+    guid(0xA4D0_55A6, 0xF9E3, 0x4E25, [0x93, 0xB7, 0x9E, 0x30, 0x9F, 0x3A, 0xF8, 0xE9]),
+];
+
+/// IDWriteFontList から IDWriteFontList2。
+pub(super) const FONT_LIST: [[u8; 16]; 3] = [
+    guid(0x1A0D_8438, 0x1D97, 0x4EC1, [0xAE, 0xF9, 0xA2, 0xFB, 0x86, 0xED, 0x6A, 0xCB]),
+    guid(0xDA20_D8EF, 0x812A, 0x4C43, [0x98, 0x02, 0x62, 0xEC, 0x4A, 0xBD, 0x7A, 0xDE]),
+    guid(0xC076_3A34, 0x77AF, 0x445A, [0xB7, 0x35, 0x08, 0xC3, 0x7B, 0x0A, 0x5B, 0xF5]),
+];
+
+/// IDWriteFontFamily から IDWriteFontFamily2。
+pub(super) const FONT_FAMILY: [[u8; 16]; 3] = [
+    guid(0xDA20_D8EF, 0x812A, 0x4C43, [0x98, 0x02, 0x62, 0xEC, 0x4A, 0xBD, 0x7A, 0xDD]),
+    guid(0xDA20_D8EF, 0x812A, 0x4C43, [0x98, 0x02, 0x62, 0xEC, 0x4A, 0xBD, 0x7A, 0xDF]),
+    guid(0x3ED4_9E77, 0xA398, 0x4261, [0xB9, 0xCF, 0xC1, 0x26, 0xC2, 0x13, 0x1E, 0xF3]),
+];
+
+/// IDWriteFont から IDWriteFont3 (IDWriteFont3 は IDWriteFont2 と同じ IID)。
+pub(super) const FONT: [[u8; 16]; 3] = [
+    guid(0xACD1_6696, 0x8C14, 0x4F5D, [0x87, 0x7E, 0xFE, 0x3F, 0xC1, 0xD3, 0x27, 0x37]),
+    guid(0xACD1_6696, 0x8C14, 0x4F5D, [0x87, 0x7E, 0xFE, 0x3F, 0xC1, 0xD3, 0x27, 0x38]),
+    guid(0x2974_8ED6, 0x8C9C, 0x4A6A, [0xBE, 0x0B, 0xD9, 0x12, 0xE8, 0x53, 0x89, 0x44]),
+];
+
+/// IDWriteFontFace から IDWriteFontFace7。
+pub(super) const FONT_FACE: [[u8; 16]; 8] = [
+    guid(0x5F49_804D, 0x7024, 0x4D43, [0xBF, 0xA9, 0xD2, 0x59, 0x84, 0xF5, 0x38, 0x49]),
+    guid(0xA71E_FDB4, 0x9FDB, 0x4838, [0xAD, 0x90, 0xCF, 0xC3, 0xBE, 0x8C, 0x3D, 0xAF]),
+    guid(0xD8B7_68FF, 0x64BC, 0x4E66, [0x98, 0x2B, 0xEC, 0x8E, 0x87, 0xF6, 0x93, 0xF7]),
+    guid(0xD37D_7598, 0x09BE, 0x4222, [0xA2, 0x36, 0x20, 0x81, 0x34, 0x1C, 0xC1, 0xF2]),
+    guid(0x27F2_A904, 0x4EB8, 0x441D, [0x96, 0x78, 0x05, 0x63, 0xF5, 0x3E, 0x3E, 0x2F]),
+    guid(0x98EF_F3A5, 0xB667, 0x479A, [0xB1, 0x45, 0xE2, 0xFA, 0x5B, 0x9F, 0xDC, 0x29]),
+    guid(0xC4B1_FE1B, 0x6E84, 0x47D5, [0xB5, 0x4C, 0xA5, 0x97, 0x98, 0x1B, 0x06, 0xAD]),
+    guid(0x3945_B85B, 0xBC95, 0x40F7, [0xB7, 0x2C, 0x8B, 0x73, 0xBF, 0xC7, 0xE1, 0x3B]),
+];
+
+/// IDWriteFontFaceReference。
+pub(super) const FONT_FACE_REFERENCE: [[u8; 16]; 1] = [
+    guid(0x5E7F_A7CA, 0xDDE3, 0x424C, [0x89, 0xF0, 0x9F, 0xCD, 0x6F, 0xED, 0x58, 0xCD]),
+];
+
+/// IDWriteFontFile。
+pub(super) const FONT_FILE: [[u8; 16]; 1] = [
+    guid(0x739D_886A, 0xCEF5, 0x47DC, [0x87, 0x69, 0x1A, 0x8B, 0x41, 0xBE, 0xBB, 0xB0]),
+];
+
+/// IDWriteFontFileLoader と IDWriteLocalFontFileLoader。
+pub(super) const FONT_FILE_LOADER: [[u8; 16]; 2] = [
+    guid(0x727C_AD4E, 0xD6AF, 0x4C9E, [0x8A, 0x08, 0xD6, 0x95, 0xB1, 0x1C, 0xAA, 0x49]),
+    guid(0xB2D9_F3EC, 0xC9FE, 0x4A11, [0xA2, 0xEC, 0xD8, 0x62, 0x08, 0xF7, 0xC0, 0xA2]),
+];
+
+/// IDWriteLocalizedStrings。
+pub(super) const LOCALIZED_STRINGS: [[u8; 16]; 1] = [
+    guid(0x0825_6209, 0x099A, 0x4B34, [0xB8, 0x6D, 0xC2, 0x2B, 0x11, 0x0E, 0x77, 0x71]),
 ];
 
 /// `ids` のどれかか。
@@ -82,20 +148,64 @@ pub(super) fn factory_face(wanted: [u8; 16]) -> Option<Face> {
     face_in(&FACTORY, Face::Unknown, wanted)
 }
 
+/// 答える面が無ければ E_NOINTERFACE。
+///
+/// # 契約
+/// - 拒む: 面が無ければ E_NOINTERFACE
+/// - 後: 在る面 @kani(dwrite_family_ids)
+///
+/// 篩型で絞らない: 失敗は HRESULT で、呼び出し側は答えるだけ
+#[flux_rs::spec(fn(Option<Face>) -> Result<Face, u32>)]
+fn or_none(face: Option<Face>) -> Result<Face, u32> {
+    face.ok_or(E_NOINTERFACE)
+}
+
+/// 家族の照会に答える面。
+///
+/// # 契約
+/// - 拒む: 答えるインターフェイスの他なら `None`
+/// - 後: 家族のどの版も主な面、一覧のどの版も一覧の面、IUnknown は自分だけの面 @kani(dwrite_family_ids) @test(sake::guests dwobj::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ID はどの並びでも (比べるだけ)
+#[flux_rs::spec(fn([u8; 16]) -> Option<Face>)]
+pub(super) fn family_face(wanted: [u8; 16]) -> Option<Face> {
+    if listed(&FONT_LIST, wanted) { Some(Face::List) } else { face_in(&FONT_FAMILY, Face::Unknown, wanted) }
+}
+
+/// 書体の実体の照会に答える面。
+///
+/// # 契約
+/// - 拒む: 答えるインターフェイスの他なら `None`
+/// - 後: 実体のどの版も IUnknown も主な面、IDWriteFontFaceReference は自分だけの面 @kani(dwrite_face_ids) @test(sake::guests dwobj::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ID はどの並びでも (比べるだけ)
+#[flux_rs::spec(fn([u8; 16]) -> Option<Face>)]
+pub(super) fn font_face_face(wanted: [u8; 16]) -> Option<Face> {
+    if listed(&FONT_FACE_REFERENCE, wanted) { Some(Face::Reference) } else { face_in(&FONT_FACE, Face::Main, wanted) }
+}
+
 /// オブジェクト `kind` の照会に答える面。
 ///
 /// # 契約
-/// - 拒む: IUnknown と自分のインターフェイスの IID の他なら `None`
-/// - 後: 工場と形式の IUnknown は自分だけの面、描画の設定と数字の置き換えの IUnknown は主な面。自分のインターフェイスはどの版も主な面 @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwparams::the_default_host_matches_windows)
+/// - 拒む: 答えるインターフェイスの他なら、書体の実体は E_NOTIMPL、他の種類は E_NOINTERFACE
+/// - 後: 自分のインターフェイスはどの版も主な面。工場・形式・家族・文字列・ファイルの読み手の IUnknown は自分だけの面、他の種類の IUnknown は主な面。家族の IDWriteFontList と、書体の実体の IDWriteFontFaceReference は自分だけの面 @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwparams::the_default_host_matches_windows) @test(sake::guests dwobj::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ID はどの並びでも (比べるだけ)
-#[flux_rs::spec(fn(&Kind, [u8; 16]) -> Option<Face>)]
-pub(super) fn face_of(kind: &Kind, wanted: [u8; 16]) -> Option<Face> {
+#[flux_rs::spec(fn(&Kind, [u8; 16]) -> Result<Face, u32>)]
+pub(super) fn face_of(kind: &Kind, wanted: [u8; 16]) -> Result<Face, u32> {
     let (ids, unknown): (&[[u8; 16]], Face) = match kind {
-        Kind::Factory { .. } => return factory_face(wanted),
+        Kind::Factory(_) => return or_none(factory_face(wanted)),
+        Kind::Family { .. } => return or_none(family_face(wanted)),
+        Kind::FontFace { .. } => return font_face_face(wanted).ok_or(E_NOTIMPL),
         Kind::Format(_) => (&TEXT_FORMAT, Face::Unknown),
         Kind::Params(_) => (&RENDERING_PARAMS, Face::Main),
         Kind::Substitution => (&NUMBER_SUBSTITUTION, Face::Main),
+        Kind::Collection { .. } => (&FONT_COLLECTION, Face::Main),
+        Kind::List { .. } => (&FONT_LIST, Face::Main),
+        Kind::Font { .. } => (&FONT, Face::Main),
+        Kind::File { .. } => (&FONT_FILE, Face::Main),
+        Kind::Loader => (&FONT_FILE_LOADER, Face::Unknown),
+        Kind::Strings(_) => (&LOCALIZED_STRINGS, Face::Unknown),
     };
-    face_in(ids, unknown, wanted)
+    or_none(face_in(ids, unknown, wanted))
 }

@@ -25,9 +25,9 @@ use super::query::surface_from_dc;
 /// 実装している ddraw の関数。
 pub static APIS: [Api; 5] = [
     api!(Ddraw, "DirectDrawEnumerateA", direct_draw_enumerate_a),
-    api!(Ddraw, "DirectDrawCreate", direct_draw_create),
-    api!(Ddraw, "DirectDrawCreateClipper", direct_draw_create_clipper),
-    api!(Ddraw, "DirectDrawCreateEx", direct_draw_create_ex),
+    api!(Ddraw, "DirectDrawCreate", direct_draw_create, loads Unmeasured),
+    api!(Ddraw, "DirectDrawCreateClipper", direct_draw_create_clipper, loads Unmeasured),
+    api!(Ddraw, "DirectDrawCreateEx", direct_draw_create_ex, loads Unmeasured),
     api!(Ddraw, "GetSurfaceFromDC", surface_from_dc),
 ];
 

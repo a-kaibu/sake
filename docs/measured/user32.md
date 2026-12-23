@@ -59,6 +59,13 @@
 
 - 二度続けて呼んでも、どちらも最後のエラーを変えない (呼ぶ前の 1234 のまま)。3 回とも同じ (sha256 2B219D1D…、78 バイト)。
 
+## GetQueueStatus と付け足しの値 (guest/rawinput.golden、808、2026-12-22、体験版 35b2)
+
+- GetQueueStatus の上の 16 ビットは今列にある種類、下は前に確かめた後で入った種類で、尋ねた種類の下の印は消える。
+  知らない旗は ERROR_INVALID_FLAGS で 0。
+- 付け足しの値はスレッドの列ごと。投函・タイマのメッセージを取り出すと 0、入力なら SendInput の dwExtraInfo になる。何も
+  取り出せない PeekMessage と、SendMessage は変えない。
+
 ## InvalidateRect の hWnd が NULL (guest/invalall.golden、808、2026-12-21、体験版 0b71)
 
 - TRUE を返して最後のエラーを変えない。呼んでいる間も、後の UpdateWindow でも、200 ミリ秒の間メッセージを取り出しても、呼んだプロセスの見えるウィンドウに WM_PAINT・WM_ERASEBKGND は来ない (文書の「全てのウィンドウを無効にする」とは違う)。
@@ -77,8 +84,22 @@
 - 別のスレッドから送られて手続きへまだ渡していないメッセージは、待つ種類が QS_SENDMESSAGE を含めば WAIT_OBJECT_0 + nCount で、PeekMessageA が手続きへ渡すまで続く (sent.first・sent.again・sent.peek)。QS_POSTMESSAGE だけの sent.postonly も同じ答えなのは、前の all.message の残した合図のため (「全てを待つ MsgWaitForMultipleObjects」の節)。
 - Inno Setup の起動役の待つ種類 0xFF (QS_ALLINPUT から QS_ALLPOSTMESSAGE と QS_RAWINPUT を除く) でも、投函・覗いた後・タイマは QS_ALLINPUT と同じ (ff.*)。KillTimer はまだ取り出していない WM_TIMER も消す (ff.timer の後の drain に WM_TIMER が無い)。
 - タイマの期限が来ると WAIT_OBJECT_0 + nCount (timer.fire)。NULL のハンドルは ERROR_INVALID_HANDLE で WAIT_FAILED。他は最後のエラーを変えない。
-- 測っていないもの (sake は断る): 他の待つ種類、選び方のある PeekMessageA・GetMessageA の後に残る入力、描き直しの要るウィンドウのある QS_PAINT、mutex。
+- 測っていないもの (sake は断る): mutex。他の待つ種類・選び方のある取り出しの後の印・描き直しの印は「列の状態の印」(guest/queuestat・inputstate・inputscan.golden)。
 - 1 回目の版 (送り手のスレッドの準備を待たずに 5 秒待つ) は、スレッドを作った直後に新しい入力の無いまま 1 で解けた。golden は、送り手が準備の合図を立ててから 200 ミリ秒置いて待つ。
+
+## RegisterDeviceNotificationW (guest/rawinput.golden・guest/frompt.golden、808、2026-12-22、体験版 35b2)
+
+- 受け手のウィンドウと、絞り込みの大きさ (dbch_size) は確かめない。種類 (dbch_devicetype) が 0 から 4 なら ERROR_INVALID_DATA。
+- 旗の下の 2 ビットが 3 なら ERROR_INVALID_FLAGS。2 は同じ入れ物でも走らせるたびに成功か 0x42A に変わる (拒む)。NULL の絞り込みは ERROR_INVALID_PARAMETER。
+- 成功は、登録ごとに違うハンドルを返して最後のエラーを 0 にする。
+
+sake の機械の装置は起動の後に変わらないので、登録への WM_DEVICECHANGE は出ない。
+
+## RegisterTouchWindow (guest/rawinput.golden、808、2026-12-22、体験版 35b2)
+
+旗はウィンドウに残り、登録し直すと置き換わる。登録していない
+ウィンドウの IsTouchWindow は FALSE で旗に触れず、UnregisterTouchWindow は TRUE。知らない旗は ERROR_INVALID_FLAGS、無い
+ウィンドウは ERROR_INVALID_WINDOW_HANDLE。成功は最後のエラーを変えない。
 
 ## RichEdit 1.0 (riched32) のコントロール (guest/richedit.golden、808、2026-12-20)
 
@@ -121,6 +142,12 @@
 - NULL と壊したウィンドウ: どちらも FALSE と ERROR_INVALID_WINDOW_HANDLE (1400)。TRUE の時は最後のエラーを変えない。3 回とも同じ (sha256 D3978FF7…、520 バイト)。
 - 測っていない: NULL・空・256 語以上の理由、別のスレッドのウィンドウ (sake は `Unsupported`)。
 
+## ValidateRect・GetUpdateRect (guest/rawinput.golden、808、2026-12-22、体験版 35b2)
+
+隠れたウィンドウでも更新の領域が無くても TRUE で、最後の
+エラーは変えない。GetUpdateRect は更新の領域を囲む矩形を書いて TRUE、無ければ 0 の矩形を書いて FALSE。無いウィンドウの
+ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
+
 ## W 版のウィンドウ・CS_CLASSDC の DC・WindowFromDC・隠れたウィンドウの SetWindowPos (guest/widewin・classdc・loadiconw.golden、CI の Windows と 808、2026-12-21、体験版 9e38)
 
 - LoadIconW・LoadCursorW は名前の読み方だけが LoadIconA・LoadCursorA と違う。番号・無い番号・無い名前の答えと最後のエラーは同じ。
@@ -145,6 +172,12 @@
 - 大きさを変える当たり (HTLEFT から HTBOTTOMRIGHT) は、枠の無いウィンドウと大きさを変える枠のあるウィンドウなら向きの矢印にして 1。題名の欄だけのウィンドウなら IDC_ARROW で 0。
 - マウスのメッセージ (lParam の上位) のある HTCLIENT は、クラスのカーソルがあればそれにして 0、無ければ替えずに 0。他は全て IDC_ARROW にして 0。
 
+## WM_SYSCOMMAND の既定の処理 (guest/sysclose.golden、CI、2026-12-22)
+
+- SC_CLOSE は、システムメニューの無いウィンドウ・システムメニューの項目を灰色にした後や消した後でも WM_CLOSE (0, 0) を送って 0。CS_NOCLOSE のクラスのウィンドウでも同じ (同じ日の CI の実行 1 回。sake はこの様式のクラスを拒むので golden には無い)。
+  下位の 4 ビットは見ないが、上位の語のある番号 (0x1F060) は何もしない。
+- 止まっているウィンドウと、マウスを捕まえたウィンドウのある間 (他のウィンドウでも) は何も送らない。
+
 ## WS_VISIBLE で作るポップアップ (guest/createvis.golden、808 と CI の Windows、2026-12-21、体験版 c02c)
 
 - Delphi の TApplication と同じ様式 0x94CA0000 (WS_POPUP | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX)、位置 (512, 384)、大きさ 0: 作る列 (WM_NCCREATE・WM_NCCALCSIZE・WM_CREATE・WM_SIZE・WM_MOVE) の後に、隠れて作ってから ShowWindow(SW_SHOW) を呼ぶのと同じ列 (WM_SHOWWINDOW から WM_WINDOWPOSCHANGED まで。大きさの無いポップアップの SW_SHOWDEFAULT とも同じ) を CreateWindowExA の中で送る。最後のエラーは 0 のまま返る。
@@ -157,6 +190,13 @@
   続けて呼んでも戻り (post.again)、取り除かない PeekMessageA の後は次の投函まで待つ (post.peeked)。
 - 別のスレッドから送られたメッセージで戻るが、手続きは呼ばない。次の PeekMessageA の中で呼ばれる (sent)。PostQuitMessage でも戻る (quit.new)。
 - タイマの期限で戻る (timer.fire)。その後の KillTimer は、まだ取り出していない WM_TIMER も消す。
+
+## WindowFromPoint (guest/frompt.golden、808、2026-12-22、体験版 35b2)
+
+- 点の下の、見えて使えるウィンドウを前から、子を親より先に探す。隠れた子と使えない子は飛ばす。
+- 見つけたウィンドウが呼んだスレッドのものなら、画面の点を lParam にした WM_NCHITTEST を送る。答えが HTTRANSPARENT なら次の
+  ウィンドウへ移り、他の答え (HTNOWHERE・HTERROR も) ならそのウィンドウを返す。別のスレッドのウィンドウには何も送らずに返す。
+- 最後のエラーは変えない。
 
 ## wsprintfA・wsprintfW・wvsprintfA の書式の全体 (guest/printfint.golden・printfend.golden・printfset.ja-golden、808、2026-12-22、体験版 0b71)
 
@@ -178,10 +218,48 @@
 
 - 書式は wsprintfA と同じで、引数を渡した番地から 4 バイトずつ読む。最後のエラーは変えない。
 
+## アクセラレータの合い方と知らせ (guest/accelkeys.golden・accelansi.golden・accelinit.golden、CI と 808、2026-12-22、masu からの移植)
+
+- 引数の確かめの順は、メッセージの種類、NULL のウィンドウ、無いウィンドウ (1400)、表 (1403)。
+- 仮想キーの行は Shift・Ctrl・Alt の全てを比べ、文字の行は Alt だけを FALT と比べる。CapsLock と左右の Shift の片方だけの状態は見ない。
+- TranslateAcceleratorA は wParam の下位の二バイトを文字の列として読む。日本語版の WM_CHAR は上位のバイトが 0 でなければ上位から読み、WM_SYSCHAR は
+  いつも下位から読む。日本語版の WM_CHAR だけは最上位のビットが立つとどの行とも合わない。先頭のバイトに合わない次のバイトは U+30FB。
+- 番号 0 はメニューに番号 0 の区切りがあっても探さない。ウィンドウのメニューを先に、次にシステムメニューを探す。
+- 選べるかは項目と最上段の項目だけで決まり、間のポップアップの灰色は見ない。
+- WM_INITMENU を送る前に覚えるのは最上段の位置で、送った後のメニューの同じ位置の項目がポップアップなら WM_INITMENUPOPUP を送る。
+  番号の項目が消えていても WM_COMMAND は送り、WM_COMMAND を送る直前に番号の項目が無ければ WM_UNINITMENUPOPUP を送らない。
+- GetSystemMenu を呼んでいないウィンドウは、どれも同じシステムメニューを使う。GetSystemMenu はそのウィンドウだけの別のメニューを作る。
+- どの関数もプロセスで最初の GetSystemMetrics の準備をしない (guest/onceaccel.golden)。
+
+## アクセラレータの表 (guest/accelmake.golden・accelmake.ja-golden・bestfit.golden、CI と 808、2026-12-22、masu からの移植)
+
+- 作る関数が残す fVirt は下位の 7 ビットで、次の詰め物のバイトは 0 になる。W の負の数は NULL と 87 で、A の負の数は行を読む途中で落ちる。
+  読めない行は A が access violation、W が NULL (最後のエラーは変わらない)。
+- A で作る文字の行のキーは下位のバイトだけを読む。日本語版では先頭のバイトは 0、A0 は F8F0、FD から FF は F8F1 から F8F3 になる。
+- A で写す文字の行のキーは、一バイトの文字なら下位のバイトだけが替わり、UTF-16 の上位のバイトがそのまま残る。1252 は似た文字
+  (guest/bestfit.golden の 580 個) に替え、無ければ `?`。
+- 入れ物が NULL の写す関数は、数が負でも行の数を返す。
+- 資源の表の DestroyAcceleratorTable は、読んだ回数に達するまで FALSE を返して最後のエラーを変えない。
+
 ## ウィンドウのタイマの番号 0 (guest/timerzero.golden、808、2026-12-21)
 
 - SetTimer(ウィンドウ, 0, ..) は成功して 1 を返す (番号 7 なら 7)。タイマは番号 0 のまま置かれ、WM_TIMER の wParam は 0、lParam は TIMERPROC (無ければ 0)、hwnd はそのウィンドウ。
 - 番号 0 で 2 度置くと置き直し (どちらも 1、期限の後の WM_TIMER は一つ)。KillTimer(ウィンドウ, 0) は 1 度目 TRUE、2 度目 FALSE。どれも最後のエラーを変えない。
+
+## ウィンドウの木と問い合わせ (guest/wintree・winpoint・realpoint・dlgpoint・wininfo・infostyle・guiinfo・threadinfo・lastpopup・hungwin・childstyle.golden、CI の Windows、2026-12-22)
+
+- GetAncestor の GA_ROOTOWNER は WS_POPUP の持ち主だけを辿り、重なるウィンドウの持ち主へは進まない。GetLastActivePopup の覚える一番上は、重なるウィンドウの持ち主も辿る。
+- EnumChildWindows は子孫を親が先の深さ優先で渡し、終われば最後の呼び返しの答えを返す。親が NULL なら最上位のウィンドウだけ、デスクトップなら最上位のウィンドウごとにその子孫も渡す。
+- ChildWindowFromPoint は子へ何も送らず、HTTRANSPARENT を返す子も答える。RealChildWindowFromPoint だけが枠のボタン (BS_GROUPBOX) を後回しにし、重なれば Z 順の一番下のものを答える。同じ様式のゲストのクラスは後回しにしない。
+- GetWindowInfo は cbSize が違っても全ての欄を書き、最後のエラーだけを ERROR_INVALID_PARAMETER にする。wCreatorVersion は版 4.0 の実行ファイルでも 0x0500。
+- 見えるウィンドウの dwExStyle には 0x800 が、最上位なら 0x20000000 も足される。
+- GetGUIThreadInfo の挿入点の長方形は、作り直しても前の位置から始まり、0 の幅と高さは 1。
+- 最後に活性だった持たれるウィンドウは、隠れても変わらず、壊れればその持ち主に替わる。
+- IsHungAppWindow は、列を最後に読んでから 5 秒を過ぎたかだけで決まる。隠れたウィンドウでも、メッセージが残っていなくても TRUE になる。SendMessageA・PostMessageA・DefWindowProcA は読んだことにならない。
+- GetGUIThreadInfo は、メッセージの列をまだ持たない別のスレッドなら ERROR_INVALID_PARAMETER (guest/threadinfo.golden の other.plain)。
+- SetWindowWord の GWL_STYLE は様式の下の語を替え、WM_STYLECHANGING も WM_STYLECHANGED も送らない。GetWindowWord の GWL_STYLE と、両方の GWL_EXSTYLE・GWL_ID は ERROR_INVALID_INDEX (guest/styleword.golden)。
+- デスクトップ (guest/deskinfo.golden): GetWindowInfo の拡張の様式は 0xE0000800、クラスは #32769 (アトム 0x8001)、語は 0 で書き換えは ERROR_ACCESS_DENIED、GetAncestor は全て NULL、IsHungAppWindow は FALSE、GetLastActivePopup は自分。
+- 子の作成と破棄の WM_PARENTNOTIFY は直の親だけに届く (親の手続きが DefWindowProcA へ渡しても、その親へは届かない)。WS_EX_NOPARENTNOTIFY の子は知らせない。
 
 ## カーソルの表示の数・隠れたウィンドウの MoveWindow・メニューの無いウィンドウの ShowWindow (guest/showcursor.golden・movewin.golden・showplain.golden、808、2026-12-20)
 
@@ -239,6 +317,11 @@
   送る。
 - WS_EX_CLIENTEDGE のクライアントは四辺で 2 だけ内。
 
+## コントロールでないウィンドウの EnableWindow (guest/enabletop.golden、CI、2026-12-22)
+
+- 止めるときは、もう止まっていても WM_CANCELMODE を送る。WM_CANCELMODE の間はまだ WS_DISABLED が替わっておらず、WM_ENABLE の前に替わる。
+- 動いているウィンドウを動かしても何も送らない。子のウィンドウでも同じ。
+
 ## システムのクラスの登録の中身と、引き継いだウィンドウ (guest/sysclass・qlieconf.golden、808、2026-12-22、体験版 b502)
 
 - user32 のクラスはいつも在り、comctl32 のクラスは InitCommonControlsEx で種類を登録した後に在る。どのモジュール (NULL も) で問うても見つかり、WNDCLASSA のモジュールは問うたもの、名前は問うた番地。名前は大文字と小文字を区別しない。アイコン・メニュー・クラスの追加のバイトは無く、最後のエラーは変えない。
@@ -290,6 +373,21 @@
 
 - GetDC(GetDesktopWindow()) は画面の DC (GetDeviceCaps の PLANES 1、TECHNOLOGY DT_RASDISPLAY) を返す。ReleaseDC(デスクトップ, DC) は 1、同じ DC をもう一度返すと 0。ReleaseDC(NULL, デスクトップの DC) も 1。どれも最後のエラーを変えない。BITSPIXEL は画面の色の深さ (808 は 32)。
 
+## デスクトップ・画面の装置 (guest/deskname.golden、808)
+
+- GetThreadDesktop と GetProcessWindowStation は何度呼んでも同じハンドルで、最後のエラーを変えない。スレッドの番号 0 は NULL。
+- 名前は Default と WinSta0、種類は Desktop と WindowStation。入らなければ ERROR_INSUFFICIENT_BUFFER (122) で、要る大きさは A 版でも UTF-16 の大きさ。
+  足りるときの大きさは A 版なら ANSI の大きさ。
+- EnumDisplayDevicesA のモニターの StateFlags は 808 が 2、CI の仮想機 (windows-2025) が 3。golden の monitor の二行は CI の値で、808 では違う。
+- shcore の GetDpiForMonitor (MDT_EFFECTIVE_DPI): DPI を知らないプロセスは 96・96。画面でない値は 0x80070006 で何も書かない。
+
+## プロセスで最初の GetSystemMetrics の番号ごとの準備 (guest/oncemetricall.golden、808、2026-12-22、体験版 35b2)
+
+- 番号 -1 から 0x61 と 0x1000・0x2000 から 0x2006 を、それぞれ新しいプロセスの最初の呼び出しにした。ほとんどの番号は一般の準備を済ませて最後のエラーを 0 にし、
+  SM_CXSIZE の準備は残す。
+- 0x1E と 0x34 は両方の準備を済ませる。0x5A と 0x2000 は何も済ませず、最後のエラーも変えない。
+- -1・0x57・0x61 は自分のエラーのまま一般の準備を済ませる。
+
 ## メッセージの W 版の関数 (guest/msgwide・charmsg.golden、808、2026-12-21、体験版 47d8)
 
 - GetMessage・PeekMessage で WM_CHAR を取り除くと最後のエラーが 0 になる (A 版も W 版も)。PM_NOREMOVE と他のメッセージでは変わらない。
@@ -302,6 +400,12 @@
 - 項目の無いメニューは行を作らない。SetMenu で付けるとクライアントは題名の欄のすぐ下から始まり、WM_UAHINITMENU も来ない。
 - ウィンドウのメニューを DestroyMenu で壊すと、GetMenu は壊れたハンドルを返し、行はそのまま残る。DrawMenuBar の WM_UAHINITMENU の答えは 0 になり、最後のエラーが 0 になる。別のメニューに替えると行が消える。
 - WM_NCCREATE の中で SetMenu を呼ぶと、題名の欄の枠の用意が初めに最後のエラーを 0 にする。題名の欄にアイコンの無い WS_EX_TOOLWINDOW のウィンドウには WM_GETICON が来ない。
+
+## メニューの既定の項目とメニュー全体の欄 (guest/menudefault.golden、CI の Windows、2026-12-22)
+
+- 既定の項目は一つのメニューに一つ。SetMenuDefaultItem は区切りと無い項目を拒み (最後のエラーは変えない)、-1 は外す。灰色の項目も既定にできる。
+- GetMenuDefaultItem は灰色の既定を GMDI_USEDISABLED が無ければ答えない (-1)。GMDI_GOINTOPOPUPS はサブメニューの既定へ下り、その中に答えるものが無ければ手前の項目を答える (deep.none・deeper・deepest)。
+- GetMenuInfo・SetMenuInfo は cbSize が 28 で旗が 0x8000001F の中のときだけ通る。SetMenuInfo の様式は上の 6 ビットだけ。確かめる順は、NULL の構造体、頭、メニューのハンドル。
 
 ## メニューの行のある隠れたポップアップを動かす SetWindowPos(HWND_NOTOPMOST, 旗 0) と、活性の隠れたウィンドウの SW_SHOW (guest/swpmenu.golden、CI、2026-12-21、体験版 4025)
 
@@ -316,6 +420,27 @@
 - 1252 (CI) は `Te`・`AV`・`LT` などが 1 狭く、`AJ`・`KJ`・`LJ`・`XJ` は 1 広い。932 (808) は `T.`・`Te`・`P.` (3 狭い) などと、かなの組 (`ブム`・`ごあ` など) が狭く、広くなる組は無い。漢字を含む組 (漢字と 765 文字、符号の順に隣り合う漢字) には無い。
 - 間の下線の印は組を分けない (`T&ext` は `Text` と同じ)。`&&` の描く `&` は組を分け、タブも分ける。
 - 932 の ff・fi・fl は一つの字形になる: `ff` は 1、`fff` は 1、`ffff` は 2、`ffi` は 1、`fffi` は 2 狭く、`ff.` は `f.` の字詰めを受けずに 1 だけ狭い。
+
+## メニューの項目の全ての形 (guest/menufields・menuchange・menuquery・menuwide・menuodd・menuflag・menuload・menuradio.golden、CI の Windows Server 2025、2026-12-22)
+
+- 項目は種類 (fType)・状態 (fState)・番号・サブメニュー・印の絵 2 枚・データ・名前・ビットマップの組。名前もビットマップも無く、持ち主が描くのでもない項目は
+  区切りになり、区切りはいつも灰色で選べない。
+- MENUITEMINFO の検査 (cbSize は 44 か 48、知らない旗・種類・状態、MIIM_TYPE と新しい三つの欄の組) は、メニューのハンドルの検査より先に
+  ERROR_INVALID_PARAMETER。
+- 種類の組では、ビットマップがあれば値はビットマップ、持ち主が描くならデータは名前の欄の値。
+- ModifyMenu の MF_POPUP にメニューでない値を渡すと、サブメニューが外れて番号だけが付き、TRUE なのに最後のエラーは 0x579。
+- 旗の上位 16 ビット: GetMenuState は -1 と 87、CheckMenuItem・EnableMenuItem は状態が変わるときだけ -1 と 1004 (ERROR_INVALID_FLAGS)、
+  RemoveMenu・DeleteMenu はメニューを見る前に FALSE と 1004。CheckMenuRadioItem・SetMenuItemBitmaps・GetMenuString は 0x400 の他を見ない。
+- RemoveMenu は番号でも入れ子の項目を外し、サブメニューを残す。
+- CheckMenuRadioItem の番号の範囲は、在る番号のうち最も小さい項目 (区切りを除く) のあるメニューの中だけに働く。
+- GetMenuItemInfo の MIIM_TYPE は、名前を写さなかったとき dwTypeData を 0 にする。メニューでないハンドルは GetMenuString と同じく 87。
+- GetMenuStringW の大きさ -1 は名前を写さず、初めの単位と名前の長さの所の単位だけを 0 にする。GetMenuStringA の -1 は全てを写す。
+- 雛形: 版は 0 と 1 だけ。種類の 0x4 は 0x4000 (右寄せ) になる。持ち主が描く項目のデータは名前の番地で、古い形では名前が付かない。
+  拡張の形の境は雛形の初めから数え、雛形の番地が 4 の倍数でなくても読める。
+- 日本語版 (808、932) でも同じ形で、名前だけがコードページで変わる: CP932 に無い é は e、€ は ?、サロゲートは単位ごとに ?。入れ物に入り切らない 2 バイトの文字は丸ごと書かない (guest/menuquery.ja-golden・menuwide.ja-golden)。
+- 拡張の形の、持ち主が描く項目の名前は、Windows Server 2025 では GetMenuItemInfo で読め、808 (10.0.26300) では空になる。sake は golden の Windows Server 2025 に合わせる。
+- GetMenuCheckMarkDimensions は 96 dpi で 0x000F000F。
+- どの関数も、プロセスで最初の GetSystemMetrics の準備をしない (guest/oncemenuitems・oncemark.golden)。
 
 ## メニューを作って変える (guest/menuedit.golden、808、2026-12-21、体験版 2199)
 
@@ -381,6 +506,17 @@
 - 新しい入力があって対象の揃わないまま期限が切れると、列の合図が立ったまま残る。PeekMessageA で列を空にしても消えず、後の fWaitAll の待ちを、入力の無いまま対象だけで一度解く (late.signal)。一つを待つ待ちも一度だけ WAIT_OBJECT_0 + nCount で解き (stale.any)、シグナルの対象が先に選ばれれば合図は残る (stale.object)。新しい入力でその場で答える待ちは合図を使わない (stale.post・stale.ready)。
 - 0x4BF (QS_ALLINPUT から QS_SENDMESSAGE を除いたもの) は、別のスレッドの SendMessageA を数えない (sent.all・sent.any)。
 
+## 列の状態の印: GetQueueStatus・GetInputState・MsgWaitForMultipleObjects (guest/queuestat・inputstate・inputscan・msgstate.golden、CI の Windows、2026-12-22)
+
+- GetQueueStatus は上位の語に列にある種類、下位の語に最後に尋ねてから入った種類を、尋ねた種類だけ答え、尋ねた種類の新しい印を降ろす (posted・posted.more)。知らない種類の旗は ERROR_INVALID_FLAGS で 0、何も降ろさない (bad・bad.high)。GetInputState は QS_KEY と QS_MOUSEBUTTON だけを見て降ろす。
+- 取り出しは、選んだ番号の範囲が及ぶ種類の印だけを降ろす。QS_POSTMESSAGE はいつも降りる。QS_ALLPOSTMESSAGE は範囲が無いか 0 から 0xFFFFFFFF のときだけ (posted)。
+- キー (0x100 から 0x109) とボタン (0xA1 から 0xA9、0x201 から 0x20E) は範囲どうしの重なりで決まる。最初の番号が最後より大きい範囲は、最初が並びの頭より後で最後が並びの尾より前のときだけ及ぶ (edge)。マウスの動き (0xA0・0x200)、タイマ (0x113・0x118)、描き直し (0x0F) は番号の一つずつが範囲に入るかで決まり、逆さの範囲は何も含まない (scan・turned)。最後が 0 なら上限が無い。
+- WM_QUEUESYNC (0x23) だけの範囲は、キー・マウスの動き・ボタンの印を全て降ろす。
+- 装置から届いたマウスの動きの印は、及ぶ取り出しを二度しないと降りない (raw)。一度目は動きを列へ移すだけ。
+- 期限の来たタイマは、読まずに尋ねても印が立ち直らない。覗くと、次の周期でまた立つ (unread・peek)。
+- MsgWaitForMultipleObjects は待つ種類のどのビットも受け、知らないビットでも最後のエラーを変えない (mask)。QS_PAINT の印は、更新の領域が空から空でなくなったときに立つ (paint.new・paint.peeked・paint.valid)。
+- ボタンの取り出しの間は他の口が最後のエラーを書くことがあるので、ゲストは取り出しの後の最後のエラーを出さない。見せたウィンドウへは他のプロセスが遅れてメッセージを投函するので、列が静まるまで待ってから測る。
+
 ## 別のスレッドのウィンドウの SetWindowPos・SetForegroundWindow・SetWindowTextA・GetDC (guest/otherwin.golden・othershow.golden、808、2026-12-21・22、体験版 a3fd)
 
 - 隠れた重なるウィンドウへの SetWindowPos(HWND_NOTOPMOST, 0x43): 呼んだスレッドが WM_WINDOWPOSCHANGING (0x43)・WM_SYNCPAINT (wParam 4)・WM_WINDOWPOSCHANGED (0x10001843) を持ち主へ一つずつ送り、全ての答えの後に TRUE。後ろの窓はほかのアプリのウィンドウ。活性にも前面にもしない。見えて前面のウィンドウへは WM_WINDOWPOSCHANGING だけ。
@@ -400,6 +536,10 @@
 ## 別のプロセスのウィンドウへの SendMessageA・PostMessageA と InSendMessage (guest/childproc.golden、808、2026-12-21、3 回同じ)
 
 - 子のプロセスが親のウィンドウへ SendMessageA(WM_APP+1) で送ってから PostMessageA(WM_APP) で投函すると、親の PeekMessageA の繰り返しでは送ったものが先に手続きへ渡り (InSendMessage は TRUE)、手続きの戻り値 (0x55) が子の SendMessageA の答え。投函したものはその後で DispatchMessageA から手続きへ渡り、InSendMessage は FALSE。
+
+## 前面のスレッドを問う測定 (guest/threadinfo.golden、CI の Windows、2026-12-22、3 回同じ)
+
+- 前のゲストが最後の入力を受けていると、見せたウィンドウは前面にならず GetGUIThreadInfo(0) は他のプロセスのスレッドを答える。入力を送ってから SetForegroundWindow を呼ぶと、呼んだスレッドになる。リンターの規則 golden-on-windows がこの順を見る。
 
 ## 動かした隠れたウィンドウの ShowWindow(SW_SHOW) (guest/showmoved.golden、808、2026-12-21、体験版 e155)
 
@@ -483,6 +623,14 @@
 - 挿入点はスレッドに一つで、位置は壊しても、別のウィンドウへ替えても、大きさが 0 か負でも残る。無いときの SetCaretPos と DestroyCaret は ERROR_ACCESS_DENIED。
 - CreateCaret の NULL のウィンドウは ERROR_INVALID_WINDOW_HANDLE で、前の挿入点は残る。持つウィンドウを壊すと挿入点も無くなり、位置は残る。
 
+## 文字の種類と、文字を進む・戻る関数 (guest/chartype・charpages・charedge.golden と ja-golden、CI の Windows と 808、2026-12-22)
+
+- IsCharAlphaA・IsCharAlphaW は CT_CTYPE1 の C1_ALPHA から仮名 (CT_CTYPE3 の C3_KATAKANA・C3_HIRAGANA の 262 単位) を除いたもの。日本語版の A の関数が真になるのは ASCII だけ。
+- CharNextW・CharPrevW が飛ばす印は、CT_CTYPE3 が C3_NONSPACING か C3_HIGHSURROGATE で C3_ALPHA でない単位。上位のサロゲートも印なので、CharNextW は上位のサロゲートを前の字と一緒に飛ばす。
+- CharPrevW は今が初め以前なら今を返す。初めまで全て印なら一つ前。間が 1 バイトのときは初めより前を返す。
+- CharNextExA・CharPrevExA が使えないコードページは、最後のエラーを ERROR_INVALID_PARAMETER にして 1 バイトずつ動く。CharPrevExA は今が初めから 1 バイトなら調べずに戻り、最後のエラーを変えない。コードページの表は 1252 と 932 で、既定の名前 (0 から 3) の他は同じ。
+- 文字とキーの 24 個の関数はどれも、プロセスで最初の GetSystemMetrics の準備を済ませない (guest/oncekeys.golden)。
+
 ## 日本語版 Windows のメニューの行の文字の幅 (guest/menuchars.ja-golden・menu.ja-golden、808、2026-12-21、体験版 4025・2199)
 
 - 808 のメニューの書体は Yu Gothic UI の 12 ピクセル (SPI_GETNONCLIENTMETRICS の lfMenuFont -12、太さ 400、96 dpi)。CI の Windows の書体と幅が違う文字がある (C・T・m・x・仮名など)。
@@ -491,10 +639,35 @@
 - `&` は次の文字の下線の印で幅が無い (`&A` は 8、`A&B` は `AB` と同じ 15、終わりの `&` と `&` だけの名前は 0)。`&&` は `&` を一つ描く (幅 10)。`A&&&B` は A・&・B の 25、`A& B` は空白だけを足した 18。
 - タブには幅が無い (`A` タブ `B` は 15)。
 
+## 更新の領域の関数 (guest/validate・validatemore.golden、CI の Windows、2026-12-22)
+
+- 隠れたウィンドウの更新の領域は変わらず、GetUpdateRgn は空 (hidden)。逆さの矩形は辺を入れ替えて扱い (upside)、面積の無い矩形は何も変えない (flat)。
+- 領域でないハンドルは、InvalidateRgn では何も足さずに最後のエラーも変えず TRUE、ValidateRgn では ERROR_INVALID_HANDLE で TRUE、GetUpdateRgn では NULLREGION (region.bad_*)。
+- GetUpdateRgn の bErase は、更新の領域が空でなく消去の印があるときだけ WM_ERASEBKGND を送る (erase)。更新の領域を全て減らすと消去の印も降りる (erased)。
+- 親の更新の領域を変えると、覆われた見える子の更新の領域も変わる (tree・child.parent_cut)。子を変えても親は変わらない (child.add・child.cut)。
+
+## 最後に取り出したメッセージの値と、送り手への先の答え (guest/msgstate・inputextra・queuestat.golden、CI の Windows、2026-12-22)
+
+- GetMessageTime・GetMessagePos・GetMessageExtraInfo は、このスレッドが最後に取り出したメッセージの値。取り除かない PeekMessageA でも替わり、何も取り出せなければ前のまま (take.none)。一度も取り出していなければ 0 (early)。
+- SetMessageExtraInfo は前の値を返し、次に取り出したメッセージが上書きする (extra)。投函したメッセージの追加の語は 0、SendInput の入力は渡した dwExtraInfo (inputextra)。
+- ReplyMessage は送り手をすぐに起こし、手続きの戻り値は使われない。二度目と、送られた手続きの外では FALSE (sent・outside.reply)。InSendMessageEx は ISMEX_SEND (1)、答えた後は ISMEX_REPLIED (8) も立つ。
+- PostThreadMessageA と PostThreadMessageW (threadw) は、列をまだ持たないスレッドと終わったスレッドに ERROR_INVALID_THREAD_ID (thread.without・thread.ended)。番地を持つメッセージは ERROR_MESSAGE_SYNC_ONLY。捨てる番号はスレッドを確かめる前に ERROR_INVALID_WINDOW_HANDLE で TRUE (thread.listbox)。
+
 ## 枠のあるウィンドウの SW_SHOWNORMAL (guest/shownormal.golden、体験版 2037)
 
 - 隠れたメニューの行の無い枠のあるウィンドウへの SW_SHOWNORMAL は、SW_SHOW と同じ列を送って前面に出す。見えるウィンドウへの SW_SHOWNORMAL は WM_SHOWWINDOW を送らない。
 - CI の実機 (Windows Server 2025) は前面を取れない: 見せる前に Shift を送って最後の入力を受けても同じで、WM_NCACTIVATE は 0、GetForegroundWindow は自分のウィンドウでなく、壊すときの非活性化の四つのメッセージが来ない。他の行は同じ (scripts/ci/windows-2025/shownormal.diff)。808 (Windows 11 26300) の前面を取れた回は golden と同じで、カーソルがウィンドウの中にあった分の WM_NCHITTEST・WM_SETCURSOR・WM_MOUSEMOVE だけが多く、前面を取れない回は CI と同じ列。
+
+## 枠の太さと実行ファイルの版 (guest/framever・framever400・spi400・delphiapp400・movewin400・infostyle400・formmove400・formedge・formedge400.golden、CI と 808、2026-12-22、体験版 0e23・2037)
+
+- 枠の太さは、プロセスの実行ファイルのサブシステムの版で決まる (ウィンドウのクラスの hInstance の版は使わない)。4.0・4.10・5.0・5.01・5.02・
+  5.10 は互いに同じ、6.0・6.1・6.2 も互いに同じ。コンソールと GUI の違いは無い。3.10 はどちらとも違うので断る。
+- 6.0 より古い版: 太い枠の無い題名つきの枠は 3 (上は 26)、SM_CXFRAME・SM_CYFRAME は 8、SM_CXPADDEDBORDER は 0、NONCLIENTMETRICS の
+  iBorderWidth は 5 で iPaddedBorderWidth は 0、WM_GETMINMAXINFO の枠は 3。
+- 6.0 から: 同じ枠は 8 (上は 31)、SM_CXFRAME・SM_CYFRAME・SM_CXPADDEDBORDER は 4。
+- GetWindowInfo の cxWindowBorders・cyWindowBorders は枠の太さと同じ値で、6.0 より古い版の太い枠の無い題名つきのウィンドウは 3 (guest/infostyle400.golden)。
+- WindowFromPoint が手続きに尋ねない範囲と WM_NCHITTEST の既定の答えの境は、縁の幅と題名の欄までの高さで決まり、決まり方は版によらない (guest/formedge・
+  formedge400.golden)。外側の 2 画素の HTBORDER も同じ。
 
 ## 様式 0 の重なるウィンドウ・親の無い STATIC・CallWindowProcA・CharPrevA (guest/ovlzero・ovlstatic・oncecharprev.golden、808、2026-12-21)
 
@@ -522,6 +695,24 @@
 - GetSystemMenu(FALSE) は WS_SYSMENU の有無だけで決まる: 題名の欄のある重なるウィンドウとポップアップの、WS_THICKFRAME・WS_MINIMIZEBOX・WS_MAXIMIZEBOX の 8 通りのどれでも同じ 7 つの項目と状態。WS_SYSMENU が無ければ NULL。最後のエラーは変えない。
 - GetMonitorInfoW は cbSize 40 と 104 だけを受ける。A 版の 72 は ERROR_INVALID_PARAMETER。104 の装置名は NUL まで書き、後ろは変えない。
 - SetWindowPos で活性になった隠れたウィンドウの ShowWindow(SW_SHOWDEFAULT) は SW_SHOW と同じ列で、活性化のメッセージは来ない。
+
+## 灰色と無効の最上段の項目 (guest/graybar.golden、CI、2026-12-22)
+
+- 資源の GRAYED は 1、INACTIVE は 2、両方は 3 として GetMenuState に現れる。WM_UAHMEASUREMENUITEM の語と並べた長方形は、印の無い項目と同じ。
+
+## 生の入力の配達 (guest/rawmsg.golden、808、2026-12-22、体験版 35b2)
+
+- 登録したプロセスのウィンドウが前面なら、機器の出来事ごとに WM_INPUT が、同じ出来事の普通のメッセージの前に入る。受け手は登録の
+  ウィンドウ、NULL ならフォーカスのウィンドウ。カーソルがウィンドウの外でも届く。旗 RIDEV_NOLEGACY なら普通のメッセージは入らない。
+- メッセージの位置は動く前のカーソル。続く動きの WM_MOUSEMOVE は一つに重なるが、WM_INPUT は重ならない。
+- SetCursorPos と、KEYEVENTF_UNICODE の文字は WM_INPUT にならない。SendInput の入力の機器のハンドルは 0。
+
+## 生の入力の関数 (guest/rawinput.golden、808、2026-12-22、体験版 35b2)
+
+- 成功は最後のエラーを変えない。失敗した登録は何も変えない。
+- WM_INPUT のハンドルは、取り除いてから次のメッセージを取り除くまで使える。使えないハンドルは ERROR_INVALID_HANDLE で、入れ物の
+  ある問い合わせでは大きさに 8 (64 ビットの見出しとの差) を足す。足りない大きさは ERROR_INSUFFICIENT_BUFFER で、要る大きさに
+  8 を足した値を書く。
 
 ## 画面いっぱいに広げる (guest/fullwin.golden、CI の Windows、2026-12-22、体験版 2199)
 
@@ -572,6 +763,14 @@
 - ENUM_REGISTRY_SETTINGS は ENUM_CURRENT_SETTINGS と同じ値。装置名は `\\.\DISPLAY1` (大文字と小文字は同じ) が NULL と同じ
 - 無い装置名・空の名前・`DISPLAY1`・終わりを越えた番号は FALSE で、最後のエラーを変えず、dmSize (124) と dmDriverExtra (0) だけを書く
 
+## 米国の配列のキーの名前・字を打つキー・VK_PACKET (guest/keynames・keypacket.golden、CI の Windows、2026-12-22)
+
+- MapVirtualKey の A・W・Ex は同じ答え。種類 2 で文字の無いキーと、5 以上の種類は、最後のエラーを ERROR_INVALID_PARAMETER にする。種類 0・1・3・4 は対応が無くても最後のエラーを変えない。
+- 種類 0 は前置きの無い走査コードだが、Pause (E1 1D) だけは 0。種類 4 は 0xE11D。
+- ToUnicode・ToAscii は仮想キーの下位のバイトと走査コードの 0x8000 だけを見る。仮想キーの下位の語が VK_PACKET のときは、走査コードの下位のバイトが 0 なら文字 0 で 1 を返し (Ctrl と Alt を押していても)、他は 0 を返す。仮想キーの上位の語の文字は使わない。
+- GetKeyNameTextA は名前が無くても大きさが 0 でも終わりの 0 を書き、GetKeyNameTextW は書かない。負の大きさの最後のエラーも違う (A の -1 は 8、W は 998)。
+- ActivateKeyboardLayout は、入れてある配列が一つなら焦点のあるウィンドウにも WM_INPUTLANGCHANGE を送らない。入れていない配列 (日本語の 0x04110411 など) は最後のエラーを変えずに 0。
+
 ## 自分のクラスのダイアログの上のコントロール (guest/bootdlg.golden・ctlpaint.golden、CI の Windows、2026-12-21、体験版 2037)
 
 - 作成: STATIC と BUTTON の子は渡した様式のまま (拡張の様式 0)。プロセスでそのクラスの最初のウィンドウなら最後のエラーが 0 になり、他は変わらない。できた後で親へ WM_PARENTNOTIFY (下位 WM_CREATE、上位は番号)。壊すときも忘れる前に WM_PARENTNOTIFY (WM_DESTROY)。
@@ -597,6 +796,14 @@
   - 押したコントロールへ既定の押しボタンを移してから WM_LBUTTONDOWN を配る。移し方は、移す先と元の WM_GETDLGCODE を聞き、どちらかが押しボタンなら、移す先から子を一周して既定のものを BM_SETSTYLE で既定でなくする。移す先が既定でない押しボタンなら BM_SETSTYLE で既定にし、他は DM_GETDEFID を送る。
   - キーは、フォーカスのコントロールへ WM_GETDLGCODE に仮想キーと MSG を渡して聞く。Tab と Shift + Tab は WS_TABSTOP のコントロールへ、並びの端で折り返す。矢印は WS_GROUP で区切った組の中を回り (並びの端も越える)、移す間だけ押しボタンに BM_SETDONTCLICK を立てる。移す先の候補が静的なコントロールなら移さない。
   - Enter は、フォーカスが既定の押しボタンならその WM_COMMAND、他は DM_GETDEFID の番号 (無ければ IDOK) の WM_COMMAND。
+
+## 装置名と登録の設定の EnumDisplaySettingsA (guest/screendev.golden、808、2026-12-22、3 回同じ、体験版 35b2)
+
+- 答えに依らず、まず dmSize を 124、dmDriverExtra を 0 にする (渡した 156 と 4 が、番号の無いときも装置の無いときも変わる)。
+- 装置名は NULL と `\\.\DISPLAY1` (大文字と小文字は区別しない) だけが通る。空・`DISPLAY1`・後ろに空白・モニターの名前・無い番号は FALSE。
+- ENUM_REGISTRY_SETTINGS は (画面を切り替えていなければ) 今の設定と同じ。0xFFFFFFFD は名前・版・ビット数が無く、大きさと 64 Hz だけの設定 (dmFields 0x580000)。
+- dmDeviceName は今の設定が CDD、番号の順の設定が cdd で、終端の後ろは書かない。dmSpecVersion と dmDriverVersion は 0x0401。dmPosition から dmFormName の
+  先頭の一バイトまでは 0。dmLogPixels は書かない。
 
 ## 見える VCL のフォームのメニューの行・子・点の下のウィンドウ (guest/formshow・formstay・formbare・flatform.golden、CI の Windows Server 2025、2026-12-22、体験版 9ecf)
 
@@ -625,7 +832,7 @@
 - 大きさが変われば WM_NCCALCSIZE (1)・WM_NCPAINT (領域)・WM_ERASEBKGND・WM_WINDOWPOSCHANGED。描いてある画素はクライアントの左上をそろえて運ばれ、描き直さない。広がった所と、待っていた領域が新しい更新の領域。WM_NCPAINT の領域は、前と後のウィンドウの和から描いてある所を除いたもの (画面の座標)。
 - 位置だけなら WM_NCCALCSIZE は無い。待つ領域があるときだけ WM_NCPAINT と WM_ERASEBKGND を送る。WM_ERASEBKGND の DC は更新の領域だけに描ける。
 - WindowFromPoint は点の下のウィンドウへ WM_NCHITTEST (wParam 0) を送り、HTTRANSPARENT なら下のウィンドウ、他はどの答えでもそのウィンドウ。題名の欄の内側 (左右と上から 8 より内) では尋ねない。最後のエラーは変えない。
-- CI の実機 (Windows Server 2025) は前面を取れない: GetForegroundWindow と WindowFromPoint が自分のウィンドウでなく、WM_NCACTIVATE は 0 で、壊すときの非活性化のメッセージが来ない。他の行は 808 と同じ (scripts/ci/windows-2025/formmove.diff・qlieform.diff・qliebars.diff)。
+- CI の実機 (Windows Server 2025) は前面を取れない: GetForegroundWindow と WindowFromPoint が自分のウィンドウでなく、WM_NCACTIVATE は 0 で、壊すときの非活性化のメッセージが来ない。他の行は 808 と同じ (scripts/ci/windows-2025/qlieform.diff・qliebars.diff)。点の下のウィンドウを尋ねるゲスト (formmove・formedge・formstay) は、最前面のフォームを作って測るので、CI の実機でも 808 と全ての行が同じ。
 
 ## 見えるポップアップの SetWindowPos (SWP_NOZORDER) (guest/swpmove.golden、808、2026-12-21、体験版 f5b8)
 

@@ -78,13 +78,17 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: rustup show active-toolchain || rustup toolchain install
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - id: tool
+        run: scripts/ci/kani-install.sh key >> "$GITHUB_OUTPUT"
+      - name: Kani (ci.yml の kani-main が残す)
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
-          # ci.yml の kani と同じキャッシュ (Kani の道具)。
-          shared-key: kani
-          cache-on-failure: true
-          save-if: false
-          cache-directories: ~/.kani
+          path: |
+            ~/.kani
+            ~/.rustup/toolchains/nightly-*
+            ~/.cargo/bin/kani
+            ~/.cargo/bin/cargo-kani
+          key: ${{ steps.tool.outputs.key }}
       - name: Kani を入れる
         run: scripts/ci/kani-install.sh
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
@@ -211,9 +215,24 @@ jobs:
       - name: 模型との比較
         run: scripts/ci/sail-x86.sh
 
+  ship:
+    # 配る sake_node.wasm を作り、大きさと、release と同じに動くことを確かめる (scripts/ci/ship.sh)。
+    name: ship
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      SAKE_LLVM_BIN: /usr/lib/llvm-18/bin
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - name: LLVM の道具
+        run: scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
+      - name: 配る wasm
+        run: scripts/ci/ship.sh
+
   report:
     name: report
-    needs: [checks, map, maps, plan, mutants_diff, records, sail]
+    needs: [checks, map, maps, plan, mutants_diff, records, sail, ship]
     if: "!cancelled()"
     runs-on: ubuntu-24.04
     timeout-minutes: 5

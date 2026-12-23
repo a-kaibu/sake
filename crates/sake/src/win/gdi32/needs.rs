@@ -8,6 +8,7 @@ use crate::guest::{PageLen, Va};
 use crate::host::HostPath;
 use crate::run::Screen;
 use crate::win::ctx::Ctx;
+use crate::win::kernel32::global;
 use crate::win::kernel32::folders::{Chars, Named};
 use crate::win::kernel32::vm::Origin;
 use crate::win::state;
@@ -63,19 +64,66 @@ pub(super) fn window_layout(ctx: &Ctx<'_, '_, Gdi>, hwnd: Hwnd) -> Result<Layout
     Ok(if user.style_hidden.drawable(hwnd) || crate::win::user32::family::shown(user, hwnd) { window.layout().unwrap_or(Layout::EMPTY) } else { Layout::EMPTY })
 }
 
+/// DC のウィンドウ `hwnd` のクライアントの左上の画面の座標 (user32 のウィンドウの表)。
+///
+/// # 契約
+/// - 拒む: ウィンドウが無ければ `End` (内部の不変条件の違反)
+/// - 後: クライアントの左上の (x, y) @test(sake::guests dcattr::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 座標はどの値でも (画面の外のウィンドウもある)
+#[flux_rs::spec(fn(&Ctx<Gdi>, Hwnd) -> Result<(i32, i32), End>)]
+pub(super) fn client_origin(ctx: &Ctx<'_, '_, Gdi>, hwnd: Hwnd) -> Result<(i32, i32), End> {
+    let window = ctx.view().user32.window(hwnd.0).ok_or(state("DC のウィンドウが無い"))?;
+    Ok((window.client.left, window.client.top))
+}
+
+/// 動かせるメモリ `handle` を kernel32 の GlobalLock で固定する。
+///
+/// # 契約
+/// - 拒む: GlobalLock の拒む手なら `End`
+/// - 後: 中身の場所 (捨てたブロックは 0) @test(sake::guests bmpmake::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — GlobalLock に従う
+///
+/// 篩型で絞らない: ハンドルはどの値でも (kernel32 が確かめる)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, u32) -> Result<u32, End>)]
+pub(super) fn lock_global(ctx: &mut Ctx<'_, '_, Gdi>, handle: u32) -> Result<u32, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    global::locked(&mut Ctx::new(win, env, at), handle)
+}
+
+/// 動かせるメモリ `handle` を kernel32 の GlobalUnlock で放す。
+///
+/// # 契約
+/// - 拒む: GlobalUnlock の拒む手なら `End`
+/// - 後: 鍵を一つ外し、最後のエラーは GlobalUnlock のとおり @test(sake::guests bmpmake::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — GlobalUnlock に従う
+///
+/// 篩型で絞らない: ハンドルはどの値でも (kernel32 が確かめる)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, u32) -> Result<(), End>)]
+pub(super) fn unlock_global(ctx: &mut Ctx<'_, '_, Gdi>, handle: u32) -> Result<(), End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    global::unlocked(&mut Ctx::new(win, env, at), handle)
+}
+
 /// ウィンドウ `hwnd` の面の `range` のバイト。まだ描いていない面は 0。子のウィンドウの面は一番上の親の面の一部。
 ///
 /// # 契約
 /// - 拒む: ウィンドウが無ければ `End` (内部の不変条件の違反)
 /// - 後: 面の範囲のバイトの写し (面の外は 0)。子はいちばん上の親の面の中の写し @test(sake::gui gui::the_gui_scenario_matches_windows) @test(sake::guests ctlpaint::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 溜めた描く命令を塗るために書き換えられる形で借りる。見える画素は変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&Ctx<Gdi>, Hwnd, Range<usize>) -> Result<Vec<u8>, End>)]
-pub(super) fn read_window(ctx: &Ctx<'_, '_, Gdi>, hwnd: Hwnd, range: Range<usize>) -> Result<Vec<u8>, End> {
-    let pixels = ctx.view().user32.pixels(hwnd).ok_or(state("DC のウィンドウが無い"))?;
-    Ok(pixels.get(range.clone()).map_or_else(|| vec![0; range.len()], <[u8]>::to_vec))
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, Hwnd, Range<usize>) -> Result<Vec<u8>, End>)]
+pub(super) fn read_window(ctx: &mut Ctx<'_, '_, Gdi>, hwnd: Hwnd, range: Range<usize>) -> Result<Vec<u8>, End> {
+    let (win, _) = ctx.whole();
+    win.user32.pixels_in(hwnd, range).ok_or(state("DC のウィンドウが無い"))
 }
 
 /// ウィンドウ `hwnd` の面をクライアントの大きさにして、`draw` で書き、書けたら描いた印を付ける。
@@ -94,17 +142,19 @@ pub(super) fn draw_window<F: FnOnce(&mut Vec<u8>) -> Result<(), End>>(ctx: &mut 
     win.user32.draw(hwnd, draw).ok_or(state("DC のウィンドウが無い"))?
 }
 
-/// ウィンドウ `hwnd` の面を `draw` で書き換え、書けた (真を返した) ときだけ描いた印を付ける。
+/// ウィンドウ `hwnd` のクライアントの行ごとに、面の画素を `draw` に直に書かせ、描いた印を付ける (子の写しを作って戻さない)。
 ///
 /// # 契約
-/// - 後: ウィンドウがあり `draw` が真なら描いた印を付けて真、それ以外は偽 (画素は変えず、面をクライアントの大きさにするだけ)。子はいちばん上の親の面の中の写しに書いて戻す @test(sake::guests gdistretch::the_default_host_matches_windows)
+/// - 拒む: ウィンドウが無ければ `End` (内部の不変条件の違反)
+/// - 後: 面の中に見えるクライアントの行ごとに、行・初めの列・画素の並びで `draw` を呼び、描いた印を付けた @test(sake::guests gdistretch::the_default_host_matches_windows) @test(sake::guests ctlpaint::the_default_host_matches_windows)
 /// - 変える: ctx
+/// - 失敗: 変えうる ctx — ウィンドウの表を借りるだけで、面は変えない
 ///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn<F>(&mut Ctx<Gdi>, Hwnd, F) -> bool)]
-pub(super) fn try_draw_window<F: FnOnce(&mut Vec<u8>) -> bool>(ctx: &mut Ctx<'_, '_, Gdi>, hwnd: Hwnd, draw: F) -> bool {
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn<F>(&mut Ctx<Gdi>, Hwnd, F) -> Result<(), End>)]
+pub(super) fn cover_window<F: FnMut(usize, usize, &mut [u8])>(ctx: &mut Ctx<'_, '_, Gdi>, hwnd: Hwnd, draw: F) -> Result<(), End> {
     let (win, _) = ctx.whole();
-    win.user32.draw(hwnd, |pixels| if draw(pixels) { Ok(()) } else { Err(()) }) == Some(Ok(()))
+    win.user32.cover(hwnd, draw).ok_or(state("DC のウィンドウが無い"))
 }
 
 /// ファイルのフォントの関数 `api` の名前の引数 `name` (`chars` の文字) を読み、kernel32 の今のディレクトリから記憶域の道筋にする。
