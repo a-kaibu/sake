@@ -106,8 +106,9 @@ pub(crate) fn guests_listed(repo: &Repo, report: &mut Report) {
             report.add(GUESTS_TOML, *at, format!("own なのに {file} が {}_GOLDEN と比べない", name.to_ascii_uppercase()));
         }
     }
+    // 手で書いた試験の部品 (tests/common/) のモジュールは、ゲストの名前でも macro の作る試験の名前でもない。
     for (at, line) in listed.iter().enumerate() {
-        let generated = line.strip_prefix(&format!("{SCENARIO_BINARY} ")).is_some_and(|name| name.contains("::"));
+        let generated = line.strip_prefix(&format!("{SCENARIO_BINARY} ")).and_then(|name| name.split_once("::")).is_some_and(|(module, test)| seen.contains(&module) || SCENARIO_TESTS.contains(&test));
         if generated && !wanted.iter().any(|id| id == line) {
             report.add(crate::scope::TESTS_TXT, at.saturating_add(1), format!("{GUESTS_TOML} の golden のゲスト (own でない) の試験でない"));
         }

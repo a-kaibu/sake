@@ -2162,6 +2162,11 @@ sake::guests dinputscan::any_working_host_matches_windows
 sake::guests dinputscan::the_default_host_matches_windows
 sake::guests dinputwheel::any_working_host_matches_windows
 sake::guests dinputwheel::the_default_host_matches_windows
+sake::guests directshow::dsalloc_matches_japanese_windows
+sake::guests directshow::dsgone_matches_japanese_windows
+sake::guests directshow::dsmovie_matches_japanese_windows
+sake::guests directshow::dspins_matches_japanese_windows
+sake::guests directshow::dstimes_matches_japanese_windows
 sake::guests dlgcombo::any_working_host_matches_windows
 sake::guests dlgcombo::the_default_host_matches_windows
 sake::guests dlgfirst::any_working_host_matches_windows
@@ -2188,7 +2193,6 @@ sake::guests drawtext::any_working_host_matches_windows
 sake::guests drawtext::the_default_host_matches_windows
 sake::guests drivestr::any_working_host_matches_windows
 sake::guests drivestr::the_default_host_matches_windows
-sake::guests dsalloc_matches_japanese_windows
 sake::guests dsdesc7::any_working_host_matches_windows
 sake::guests dsdesc7::the_default_host_matches_windows
 sake::guests dsdesc::any_working_host_matches_windows
@@ -2197,12 +2201,10 @@ sake::guests dsdup8::any_working_host_matches_windows
 sake::guests dsdup8::the_default_host_matches_windows
 sake::guests dsformat::any_working_host_matches_windows
 sake::guests dsformat::the_default_host_matches_windows
-sake::guests dsgone_matches_japanese_windows
 sake::guests dsguid::any_working_host_matches_windows
 sake::guests dsguid::the_default_host_matches_windows
 sake::guests dslock::any_working_host_matches_windows
 sake::guests dslock::the_default_host_matches_windows
-sake::guests dsmovie_matches_japanese_windows
 sake::guests dsodd::any_working_host_matches_windows
 sake::guests dsodd::the_default_host_matches_windows
 sake::guests dsound8::any_working_host_matches_windows
@@ -2213,10 +2215,8 @@ sake::guests dsoundord::any_working_host_matches_windows
 sake::guests dsoundord::the_default_host_matches_windows
 sake::guests dsoundseven::any_working_host_matches_windows
 sake::guests dsoundseven::the_default_host_matches_windows
-sake::guests dspins_matches_japanese_windows
 sake::guests dsprimary::any_working_host_matches_windows
 sake::guests dsprimary::the_default_host_matches_windows
-sake::guests dstimes_matches_japanese_windows
 sake::guests dupself::any_working_host_matches_windows
 sake::guests dupself::the_default_host_matches_windows
 sake::guests dupstd::any_working_host_matches_windows
