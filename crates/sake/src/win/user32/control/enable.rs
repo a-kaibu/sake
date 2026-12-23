@@ -1,7 +1,7 @@
 //! 使えるか (WS_DISABLED) を替えられたコントロールの動き。
 //!
 //! Windows 実機 (CI の Windows Server 2025、guest/sfxpress.golden の browse・combo・install):
-//! - 使えなくした見える押しボタンは、すぐに二度描く。WM_PAINT は求めない。
+//! - 使えなくした見える押しボタンは、すぐに二度描く。WM_PAINT は求めない。最後のエラーを 0 にするのは二度目を描いた後だけ (guest/ctlinput.golden の stopping.up)。
 //! - 使えなくした見えるコンボボックスは、中の Edit と一緒に、後の WM_PAINT で描く。
 
 use crate::end::End;
@@ -18,7 +18,7 @@ use super::{Kind, paint};
 ///
 /// # 契約
 /// - 拒む: 見えるもののうち、使えるようになったものと、押しボタンとコンボボックスの他 (Windows で測っていない) は `VisibleControlRepaint`。中の Edit の無いコンボボックスは内部の不変条件の違反
-/// - 後: コンボボックスは中の Edit の WS_DISABLED も同じにし (Windows 実機 guest/dxmenu.golden: 止めたコンボボックスの Edit は WM_CTLCOLORSTATIC を送る)、見えればモジュールの説明のとおりに描き直して 0 @test(sake::guests sfxpress::the_default_host_matches_windows) @test(sake::guests dxmenu::the_default_host_matches_windows)
+/// - 後: コンボボックスは中の Edit の WS_DISABLED も同じにし (Windows 実機 guest/dxmenu.golden: 止めたコンボボックスの Edit は WM_CTLCOLORSTATIC を送る)、見えればモジュールの説明のとおりに描き直して 0 @test(sake::guests sfxpress::the_default_host_matches_windows) @test(sake::guests ctlinput::the_default_host_matches_windows) @test(sake::guests dxmenu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 中の Edit を替えた後の描き直しの途中で止まる
 pub(super) fn changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, kind: &Kind, enabled: bool) -> Result<Reply, End> {
@@ -35,8 +35,8 @@ pub(super) fn changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, kind: &Kind, enab
             steps.extend([Step::Effect(Effect::Invalidate(hwnd)), Step::Effect(Effect::Invalidate(edit))]);
         }
     } else if shown {
-        steps = paint::repaint_steps(ctx.dll(), hwnd)?;
-        steps.extend(steps.clone());
+        steps = paint::color_steps(ctx.dll(), hwnd, false)?;
+        steps.extend(paint::repaint_steps(ctx.dll(), hwnd)?);
     }
     let thread = ctx.thread();
     seq::run(ctx, thread, steps, Done::Value(0))

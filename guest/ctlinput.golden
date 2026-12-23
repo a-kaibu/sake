@@ -196,7 +196,7 @@ stopping.up:
       msg=0x00000135 error=0x00000000 lparam=ok
       msg=0x00000138 error=0x00000000 lparam=check
       msg=0x00000135 error=0x000004d2 lparam=ok
-      msg=0x00000135 error=0x00000000 lparam=ok
+      msg=0x00000135 error=0x000004d2 lparam=ok
       stop=0x00000000 error=0x00000000
     ret=0x00000111 result=0x00000000 error=0x00000000
   isdialog=0x00000001 error=0x00000000
