@@ -20,8 +20,8 @@ block-limit	番人	BlockLimit の型を全段へ渡す (F01)。規則は既定�
 cache-evicts-unused	意味	
 cache-generations	方針	途中結果の置き場 (10 GB) には、組ごとに main の最も新しい一つだけを残す (2026-12-22)
 changed-only	方針	PR と push は変えた所に関わる検査だけ、main の全ての検査は毎朝 (こた 2026-12-22)
-child-uses	体裁	同じファイルで宣言した子の module からの use は self:: から書く
 checkout-bytes	意味	
+child-uses	体裁	同じファイルで宣言した子の module からの use は self:: から書く
 ci-queue	方針	CI の待ち行列 (取り消し・下書きの PR は早い検査だけ・変異試験は毎朝・増分ビルド・Kani は crate ごとに一度のコンパイル)
 ci-scripts-run	意味	
 clippy-disallowed	方針	型と関数の禁止を clippy の設定で当てる (旧 ARCH007・kome-observe を移した)
