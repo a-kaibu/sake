@@ -2162,7 +2162,7 @@ verified = ["d3d11swap.golden: private, device.private"]
 [[api]]
 module = "d3d11"
 name = "ID3D11Buffer::GetType"
-contract = "バッファは 1、2D は 3、3D は 4 を書く。"
+contract = "バッファは 1、1D は 2、2D は 3、3D は 4 を書く。"
 unsupported = ["D3d11Case::NotResource", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11make.golden: texture.good, buffer.constant, volume"]
 
@@ -2458,14 +2458,8 @@ verified = ["d3d11make.golden: depth.zero, depth.default, depth.stencil, depth.b
 module = "d3d11"
 name = "ID3D11Device3::CreateDepthStencilView"
 contract = "受ける説明なら参照 1 の見え方で S_OK、誤った説明は E_INVALIDARG で NULL。"
-unsupported = [
-    "D3d11Case::BufferView",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::NotDevice",
-    "DxgiCase::NotObject",
-]
-verified = ["d3d11make.golden: dsv, given.depth"]
+unsupported = ["D3d11Case::NotResource", "DxgiCase::BadPointer", "DxgiCase::NotDevice", "DxgiCase::NotObject"]
+verified = ["d3d11make.golden: dsv, given.depth", "d3d11lines.golden: given.depth"]
 
 [[api]]
 module = "d3d11"
@@ -2592,13 +2586,13 @@ module = "d3d11"
 name = "ID3D11Device3::CreateRenderTargetView"
 contract = "受ける説明なら参照 1 の見え方で S_OK、誤った説明は E_INVALIDARG で NULL。"
 unsupported = [
-    "D3d11Case::BufferView",
     "D3d11Case::NotResource",
+    "D3d11Case::SharedExponent",
     "DxgiCase::BadPointer",
     "DxgiCase::NotDevice",
     "DxgiCase::NotObject",
 ]
-verified = ["d3d11make.golden: rtv, layers"]
+verified = ["d3d11make.golden: rtv, layers", "d3d11buffers.golden: typed.rtv, structured.rtv, raw.rtv", "d3d11lines.golden: given.colour"]
 
 [[api]]
 module = "d3d11"
@@ -2612,13 +2606,29 @@ module = "d3d11"
 name = "ID3D11Device3::CreateShaderResourceView"
 contract = "受ける説明なら参照 1 の見え方で S_OK、誤った説明は E_INVALIDARG で NULL。"
 unsupported = [
-    "D3d11Case::BufferView",
     "D3d11Case::NotResource",
+    "D3d11Case::SharedExponent",
     "DxgiCase::BadPointer",
     "DxgiCase::NotDevice",
     "DxgiCase::NotObject",
 ]
-verified = ["d3d11make.golden: srv, given.cubes, given.typeless"]
+verified = ["d3d11make.golden: srv, given.cubes, given.typeless", "d3d11buffers.golden: typed.srv, structured.srv, raw.srv", "d3d11lines.golden: given.colour"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11Device3::CreateTexture1D"
+contract = "受ける説明なら参照 1 のテクスチャで S_OK、誤った説明か NULL の説明は E_INVALIDARG で NULL。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::Format",
+    "D3d11Case::HugeTexture",
+    "D3d11Case::TextureFlags",
+    "D3d11Case::VideoFormat",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotDevice",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11lines.golden: line, null, formats, contents.full, copied"]
 
 [[api]]
 module = "d3d11"
@@ -2655,13 +2665,13 @@ module = "d3d11"
 name = "ID3D11Device3::CreateUnorderedAccessView"
 contract = "受ける説明なら参照 1 の見え方で S_OK、誤った説明は E_INVALIDARG で NULL。"
 unsupported = [
-    "D3d11Case::BufferView",
     "D3d11Case::NotResource",
+    "D3d11Case::SharedExponent",
     "DxgiCase::BadPointer",
     "DxgiCase::NotDevice",
     "DxgiCase::NotObject",
 ]
-verified = ["d3d11make.golden: uav"]
+verified = ["d3d11make.golden: uav", "d3d11buffers.golden: typed.uav, structured.uav, raw.uav", "d3d11lines.golden: given.colour"]
 
 [[api]]
 module = "d3d11"
@@ -2985,7 +2995,7 @@ unsupported = [
     "D3d11Case::NotView",
     "DxgiCase::NotObject",
 ]
-verified = ["d3d11use.golden: clear"]
+verified = ["d3d11use.golden: clear", "d3d11buffers.golden: clears.rtv", "d3d11lines.golden: cleared"]
 
 [[api]]
 module = "d3d11"
@@ -3696,7 +3706,7 @@ unsupported = [
     "DxgiCase::NotChain",
     "DxgiCase::NotObject",
 ]
-verified = ["d3d11use.golden: targets.none, targets.set, targets.clear, targets.mismatch"]
+verified = ["d3d11use.golden: targets.none, targets.set, targets.clear, targets.mismatch", "d3d11buffers.golden: targets", "d3d11lines.golden: targets"]
 
 [[api]]
 module = "d3d11"
@@ -4620,6 +4630,89 @@ verified = ["d3d11tags.golden: life.view"]
 
 [[api]]
 module = "d3d11"
+name = "ID3D11Texture1D::AddRef"
+contract = "増やした後の数。"
+unsupported = ["DxgiCase::NotObject"]
+verified = ["d3d11device.golden: immediate, context.release", "d3d11make.golden: release"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11Texture1D::GetDesc"
+contract = "作ったときの説明を、段の数は数え直した値で書く。"
+unsupported = ["D3d11Case::NotResource", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+verified = ["d3d11lines.golden: line, given.colour, given.depth"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11Texture1D::GetDevice"
+contract = "装置の主な面を書き、参照を一つ増やす。"
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
+verified = ["d3d11device.golden: immediate"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11Texture1D::GetEvictionPriority"
+contract = "最後に決めた優先度、決めていなければ DXGI_RESOURCE_PRIORITY_NORMAL (0x78000000)。"
+unsupported = ["D3d11Case::NotResource", "DxgiCase::NotObject"]
+verified = ["d3d11make.golden: texture.good, buffer.constant, volume"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11Texture1D::GetPrivateData"
+contract = "無ければ DXGI_ERROR_NOT_FOUND で大きさ 0、data が NULL なら S_OK で大きさ、足りなければ DXGI_ERROR_MORE_DATA で大きさ、足りれば写して S_OK で大きさ。"
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
+verified = ["d3d11swap.golden: private, device.private"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11Texture1D::GetType"
+contract = "バッファは 1、1D は 2、2D は 3、3D は 4 を書く。"
+unsupported = ["D3d11Case::NotResource", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+verified = ["d3d11lines.golden: line"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11Texture1D::QueryInterface"
+contract = "答える面があれば S_OK で番地を書いて参照を一つ増やし、無ければ E_NOINTERFACE で NULL を書く。最後のエラーは変えない。"
+unsupported = [
+    "D3d11Case::Format",
+    "DxgiCase::BadPointer",
+    "DxgiCase::Direct3d10Interface",
+    "DxgiCase::LaterInterface",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11lines.golden: kinds.one, kinds.many"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11Texture1D::Release"
+contract = "減らした後の数。0 なら、内の参照が無ければオブジェクトは無い。"
+unsupported = ["DxgiCase::ChainBufferBound", "DxgiCase::NotChain", "DxgiCase::NotObject"]
+verified = ["d3d11device.golden: immediate, context.release, adapter.release", "d3d11make.golden: release", "d3d11swap.golden: chain.release, released"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11Texture1D::SetEvictionPriority"
+contract = "優先度は、名前の無い値でもそのまま渡した値。"
+unsupported = ["D3d11Case::NotResource", "DxgiCase::NotObject"]
+verified = ["d3d11tags.golden: priority.plane"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11Texture1D::SetPrivateData"
+contract = "データの番地が NULL で大きさが 0 なら外し、付いていれば S_OK、無ければ S_FALSE。他は写して S_OK。"
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
+verified = ["d3d11swap.golden: private, device.private"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11Texture1D::SetPrivateDataInterface"
+contract = "S_OK で、NULL も付く。新しいオブジェクトの AddRef、置き換えた古いオブジェクトの Release の順に呼ぶ。"
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
+verified = ["d3d11tags.golden: keep.null, keep.first, keep.again, keep.second, data.over, keep.gone, data.remove, life.plane"]
+
+[[api]]
+module = "d3d11"
 name = "ID3D11Texture2D::AddRef"
 contract = "増やした後の数。"
 unsupported = ["DxgiCase::NotObject"]
@@ -4656,7 +4749,7 @@ verified = ["d3d11swap.golden: private, device.private"]
 [[api]]
 module = "d3d11"
 name = "ID3D11Texture2D::GetType"
-contract = "バッファは 1、2D は 3、3D は 4 を書く。"
+contract = "バッファは 1、1D は 2、2D は 3、3D は 4 を書く。"
 unsupported = ["D3d11Case::NotResource", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11make.golden: texture.good, buffer.constant, volume"]
 
@@ -4739,7 +4832,7 @@ verified = ["d3d11swap.golden: private, device.private"]
 [[api]]
 module = "d3d11"
 name = "ID3D11Texture3D::GetType"
-contract = "バッファは 1、2D は 3、3D は 4 を書く。"
+contract = "バッファは 1、1D は 2、2D は 3、3D は 4 を書く。"
 unsupported = ["D3d11Case::NotResource", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11make.golden: texture.good, buffer.constant, volume"]
 

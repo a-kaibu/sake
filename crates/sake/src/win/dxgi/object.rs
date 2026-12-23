@@ -98,6 +98,10 @@ pub(in crate::win) enum Shape {
     Context,
     /// バッファ。
     Buffer,
+    /// 番が一つの 1D のテクスチャ。
+    Line,
+    /// 番が二つ以上の 1D のテクスチャ。
+    Lines,
     /// 番が一つの 2D のテクスチャ。
     Plane,
     /// 番が二つ以上の 2D のテクスチャ。
@@ -154,7 +158,7 @@ impl Shape {
             (Shape::Context, Iid::Annotation) => Some(Face::Annotation),
             (Shape::Factory | Shape::Factory1 | Shape::Adapter | Shape::Output | Shape::SwapChain | Shape::Device | Shape::Context, _) => None,
             (_, Iid::DeviceChild) => Some(Face::Main),
-            (Shape::Buffer | Shape::Plane | Shape::Planes | Shape::Volume, _) => self.resource_answer(iid),
+            (Shape::Buffer | Shape::Line | Shape::Lines | Shape::Plane | Shape::Planes | Shape::Volume, _) => self.resource_answer(iid),
             (Shape::View(role), _) => match (role, iid) {
                 (_, Iid::View)
                 | (Role::Shader, Iid::ShaderResourceView)
@@ -180,15 +184,16 @@ impl Shape {
     /// # 契約
     /// - 前: 自分は資源の形 @caller
     /// - 拒む: 答えないインターフェイスは `None`
-    /// - 後: DXGI の面は資源の面、番が一つの 2D のテクスチャとバッファは IDXGISurface2 までの面も持つ @test(sake::guests d3d11make::the_default_host_matches_windows)
+    /// - 後: DXGI の面は資源の面、番が一つの 1D と 2D のテクスチャとバッファは IDXGISurface2 までの面も持つ @test(sake::guests d3d11make::the_default_host_matches_windows) @test(sake::guests d3d11lines::the_default_host_matches_windows)
     const fn resource_answer(self, iid: Iid) -> Option<Face> {
         match (self, iid) {
             (_, Iid::Resource)
             | (Shape::Buffer, Iid::Buffer)
+            | (Shape::Line | Shape::Lines, Iid::Texture1D)
             | (Shape::Plane | Shape::Planes, Iid::Texture2D)
             | (Shape::Volume, Iid::Texture3D) => Some(Face::Main),
             (_, Iid::DxgiObject | Iid::DxgiDeviceSubObject | Iid::DxgiResource | Iid::DxgiResource1) => Some(Face::DxgiResource),
-            (Shape::Buffer | Shape::Plane, Iid::DxgiSurface | Iid::DxgiSurface1 | Iid::DxgiSurface2) => Some(Face::DxgiSurface),
+            (Shape::Buffer | Shape::Line | Shape::Plane, Iid::DxgiSurface | Iid::DxgiSurface1 | Iid::DxgiSurface2) => Some(Face::DxgiSurface),
             (Shape::Buffer, Iid::D3d10Buffer) => Some(Face::D3d10Buffer),
             _ => None,
         }
