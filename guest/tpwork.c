@@ -11,6 +11,8 @@
  */
 #include "tp.h"
 
+IMPORT BOOL WINAPI ReleaseSemaphore(HANDLE semaphore, LONG count, LONG *previous);
+
 static HANDLE pool;
 static LPVOID seen_context;
 static HANDLE seen_work;
@@ -26,13 +28,20 @@ static void WINAPI notes(HANDLE instance, LPVOID parameter, HANDLE work) {
     }
 }
 
+/* 始まった数だけ entered を増やす (イベントだと、続けて始まった二つが一つに数えられる)。 */
 static void WINAPI blocks(HANDLE instance, LPVOID parameter, HANDLE work) {
     (void)instance;
     (void)parameter;
     (void)work;
-    SetEvent(entered);
+    ReleaseSemaphore(entered, 1, NULL);
     WaitForSingleObject(gate, 4 * SOON);
     __sync_add_and_fetch(&count, 1);
+}
+
+/* 数えていない分の entered を捨てる。 */
+static void forgets(void) {
+    while (WaitForSingleObject(entered, 0) == 0) {
+    }
 }
 
 static HANDLE made(const char *name, Worker function, Environ *environ_at) {
@@ -176,7 +185,7 @@ static void cancelling(void) {
     SetEvent(gate);
     WaitForThreadpoolWorkCallbacks(work, TRUE);
     put(count <= 3 ? "cancel.bounded\r\n" : "cancel.unbounded\r\n");
-    WaitForSingleObject(entered, 0);
+    forgets();
     /* 動いている間に閉じる: 頼んだ分は全て動く。 */
     ResetEvent(gate);
     count = 0;
@@ -195,24 +204,10 @@ static void cancelling(void) {
     SetEvent(gate);
     waited("close.done", done, SOON);
     line("close.count.after", (DWORD)count);
-    WaitForSingleObject(entered, 0);
+    forgets();
 }
 
 static char order[16];
-
-IMPORT BOOL WINAPI ReleaseSemaphore(HANDLE semaphore, LONG count, LONG *previous);
-
-/* The arrival signals in the sizing measurement must be counted, not
- * coalesced like signals to an already-set auto-reset event. */
-static void WINAPI counted_blocks(HANDLE instance, LPVOID parameter, HANDLE work) {
-    (void)instance;
-    (void)work;
-    if (!ReleaseSemaphore((HANDLE)parameter, 1, NULL)) {
-        ExitProcess(43);
-    }
-    WaitForSingleObject(gate, 4 * SOON);
-    __sync_add_and_fetch(&count, 1);
-}
 
 static void WINAPI writes(HANDLE instance, LPVOID parameter, HANDLE work) {
     (void)instance;
@@ -289,28 +284,22 @@ static void sizing(void) {
  * 短く待って確かめる。 */
 static void together(const char *name, DWORD expected) {
     Environ given = in_pool();
-    HANDLE arrivals = CreateSemaphoreA(NULL, 0, 4, NULL);
-    HANDLE work = CreateThreadpoolWork(counted_blocks, (LPVOID)arrivals, &given);
+    HANDLE work = CreateThreadpoolWork(blocks, NULL, &given);
     DWORD i;
     DWORD ran = 0;
-    if (!arrivals || !work) {
-        ExitProcess(44);
-    }
     ResetEvent(gate);
     count = 0;
     for (i = 0; i < 4; i++) {
         SubmitThreadpoolWork(work);
     }
-    while (WaitForSingleObject(arrivals, ran < expected ? SOON : QUIET) == 0) {
+    while (WaitForSingleObject(entered, ran < expected ? SOON : QUIET) == 0) {
         ran++;
     }
     line(name, ran);
     SetEvent(gate);
     WaitForThreadpoolWorkCallbacks(work, FALSE);
-    while (WaitForSingleObject(entered, 0) == 0) {
-    }
+    forgets();
     CloseThreadpoolWork(work);
-    CloseHandle(arrivals);
 }
 
 /* 下限と上限が食い違うとき。 */
@@ -430,6 +419,7 @@ static void null_least(void) {
 __declspec(noreturn) void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     start();
+    entered = CreateSemaphoreA(NULL, 0, 1000, NULL);
     creating();
     repeating();
     SetLastError(MARK);
