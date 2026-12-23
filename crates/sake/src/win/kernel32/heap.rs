@@ -2,11 +2,11 @@
 //! `HeapDestroy`・`HeapSetInformation`・`HeapCompact`)。
 //!
 //! ブロックの覚えはホストに置き、ゲストのメモリには中身だけを置く。領域は 1 MiB ずつ (それより
-//! 大きい要求はその大きさで) 取り、ブロックは 8 バイトの境に揃える (Windows 実機の 32 ビットの
-//! ヒープと同じ揃え。guest/heap.golden)。FreeType の Windows の ftsystem.c は、プロセスのヒープに
+//! 大きい要求はその大きさで) 取り、ブロックは 8 バイト (x64 のプログラムは 16 バイト) の境に揃える (Windows 実機の
+//! ヒープと同じ揃え。guest/heap.golden・guest/x64locks.golden)。FreeType の Windows の ftsystem.c は、プロセスのヒープに
 //! 確保・伸縮・解放を頼む。
 //!
-//! ブロックごとに、ゲストが頼んだ大きさ ([`Requested`]、`HeapSize` が返す数) と、内部で 8 の倍数に
+//! ブロックごとに、ゲストが頼んだ大きさ ([`Requested`]、`HeapSize` が返す数) と、内部で [`align`] の倍数に
 //! 揃えた確保容量 ([`Capacity`]) を別の型で覚える。HEAP_ZERO_MEMORY の伸長が 0 にする範囲は
 //! 頼んだ大きさで決まり、容量が変わらない伸長でも `[前の大きさ, 新しい大きさ)` を 0 にする。
 //!
@@ -14,7 +14,7 @@
 //! 先頭のページはヒープの見出しとしてブロックに使わない。区画は予約し、確定するのは初めの大きさ (ページに
 //! 切り上げ、少なくとも 1 ページ) だけ。区画の長さは、伸びるヒープ (最大の大きさが 0) なら初めの大きさを
 //! 64 KiB に切り上げて 64 KiB 足した長さ、伸びないヒープなら最大の大きさ (と初めの大きさの大きい方)。空いた
-//! 範囲が足りなければ、確定した範囲の後ろに「容量 + 8 バイト」をページに切り上げた分を確定して足す
+//! 範囲が足りなければ、確定した範囲の後ろに「容量 + 見出し」をページに切り上げた分を確定して足す
 //! (Windows 実機の区画の確定と予約の長さ: guest/heapcommit.golden)。予約の残りでも足りなければ、伸びるヒープは
 //! プロセスのヒープと同じく領域を足し、伸びないヒープは NULL と ERROR_NOT_ENOUGH_MEMORY (fixed.over)。
 //! `HeapDestroy` は全ての領域を返す。
@@ -31,6 +31,7 @@ use crate::guest::{PAGE, PageLen, Va, align_up, host_len};
 use crate::win::ctx::{Ctx, FromArg};
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::needs;
+use crate::win::word::Word;
 
 /// ヒープの関数。
 pub static APIS: [Api; 9] = [
@@ -54,8 +55,15 @@ const HEAP_GENERATE_EXCEPTIONS: u32 = 0x0000_0004;
 const HEAP_ZERO_MEMORY: u32 = 0x0000_0008;
 /// `HeapCompact` の答えを変えないと測った旗 (guest/heapcompact.golden の flags.*)。
 const COMPACT_FLAGS: u32 = 0x8004_001F;
-/// ブロックの揃え。
-const ALIGN: u32 = 8;
+/// ブロックの揃えと、Windows がブロックの前に置く見出しの長さ: 二つの語 (32 ビットのプログラムは 8 バイト、x64 は 16 バイト)。
+///
+/// # 契約
+/// - 後: 語の長さの 2 倍 @kani(heap_block_rules) @test(sake::guests x64locks::the_default_host_matches_windows)
+#[flux_rs::spec(fn(Word) -> u32{align: align == 8 || align == 16})]
+const fn align(word: Word) -> u32 {
+    word.len().saturating_mul(2)
+}
+
 /// 一度に取る領域の大きさ。
 const CHUNK: u32 = 1024 * 1024;
 /// HeapCreate のヒープの見出し (区画の先頭のページ、ブロックに使わない)。
@@ -69,18 +77,18 @@ const GRANULE: u32 = 0x1_0000;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 struct Requested(u32);
 
-/// ブロックの確保容量 (8 の倍数、1 以上)。値は [`Capacity::of`] からだけ作る。
+/// ブロックの確保容量 ([`align`] の倍数、1 以上)。値は [`Capacity::of`] からだけ作る。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 struct Capacity(u32);
 
 impl Capacity {
-    /// 頼まれた大きさを入れる最も小さい容量 (0 バイトの要求も 8)。32 ビットを超えれば `None`。
+    /// 頼まれた大きさを入れる最も小さい容量 (0 バイトの要求も一つ分)。32 ビットを超えれば `None`。
     ///
     /// # 契約
     /// - 拒む: 揃えると 32 ビットを超えれば `None`
-    /// - 後: `size` 以上の最も小さい 8 の倍数 (0 なら 8) @test(the_heap_scenario_translated_matches_windows) @kani(heap_block_rules)
-    fn of(size: Requested) -> Option<Capacity> {
-        align_up(size.0.max(1), ALIGN).map(Capacity)
+    /// - 後: `size` 以上の最も小さい [`align`] の倍数 (0 なら一つ分) @test(the_heap_scenario_translated_matches_windows) @kani(heap_block_rules)
+    fn of(size: Requested, word: Word) -> Option<Capacity> {
+        align_up(size.0.max(1), align(word)).map(Capacity)
     }
 
     /// 容量のバイト数。
@@ -340,7 +348,7 @@ fn allocate_in(ctx: &mut Ctx<'_, '_, Kernel32>, which: Which, block: Block) -> R
     Ok(heap.take(block))
 }
 
-/// 作ったヒープ `handle` の初めの区画で、確定した範囲の後ろに「容量 + 8 バイト」をページに切り上げた分を確定して
+/// 作ったヒープ `handle` の初めの区画で、確定した範囲の後ろに「容量 + 見出し」をページに切り上げた分を確定して
 /// 空いた範囲に足し、ブロック `block` を取る。予約の残りが足りないか、確定できなければ `None`。
 ///
 /// # 契約
@@ -353,7 +361,7 @@ fn allocate_in(ctx: &mut Ctx<'_, '_, Kernel32>, which: Which, block: Block) -> R
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, Block) -> Result<Option<u32>, End>)]
 fn commit_more(ctx: &mut Ctx<'_, '_, Kernel32>, handle: u32, block: Block) -> Result<Option<u32>, End> {
     let reserved = ctx.dll().heaps.made.get(&handle).ok_or(crate::win::state("作ったヒープでない"))?.reserved;
-    let Some(len) = block.capacity.get().checked_add(ALIGN).and_then(|need| align_up(need, PAGE)) else { return Ok(None) };
+    let Some(len) = block.capacity.get().checked_add(align(needs::word(ctx))).and_then(|need| align_up(need, PAGE)) else { return Ok(None) };
     if reserved.end.saturating_sub(reserved.committed) < len {
         return Ok(None);
     }
@@ -393,7 +401,7 @@ fn zero(ctx: &mut Ctx<'_, '_, Kernel32>, start: u32, len: u32) -> Result<(), End
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Which, u32, bool) -> Result<Option<u32>, End>)]
 fn alloc_in(ctx: &mut Ctx<'_, '_, Kernel32>, which: Which, size: u32, zeroed: bool) -> Result<Option<u32>, End> {
     let size = Requested(size);
-    let Some(capacity) = Capacity::of(size) else { return Ok(None) };
+    let Some(capacity) = Capacity::of(size, needs::word(ctx)) else { return Ok(None) };
     let Some(start) = allocate_in(ctx, which, Block { size, capacity })? else { return Ok(None) };
     if zeroed {
         zero(ctx, start, size.0)?;
@@ -502,10 +510,11 @@ pub(in crate::win) fn return_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, start: u32, 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Which, u32, u32, bool, bool) -> Result<Option<u32>, End>)]
 fn resize_in(ctx: &mut Ctx<'_, '_, Kernel32>, which: Which, start: u32, size: u32, zeroed: bool, may_move: bool) -> Result<Option<u32>, End> {
+    let word = needs::word(ctx);
     let (heap, _) = ctx.dll_mut().heaps.get(which)?;
     let old = *heap.used.get(&start).ok_or(crate::win::state("ヒープのブロックでない"))?;
     let size = Requested(size);
-    let Some(capacity) = Capacity::of(size) else { return Ok(None) };
+    let Some(capacity) = Capacity::of(size, word) else { return Ok(None) };
     let new = Block { size, capacity };
     let target = if capacity <= old.capacity {
         heap.shrink_in_place(start, old.capacity, new);
@@ -912,5 +921,5 @@ mod proofs;
 #[cfg(test)]
 pub(in crate::win) fn one_process_block(kernel32: &mut Kernel32, start: u32, size: u32) {
     let size = Requested(size);
-    kernel32.heaps.process.used.insert(start, Block { size, capacity: Capacity::of(size).unwrap() });
+    kernel32.heaps.process.used.insert(start, Block { size, capacity: Capacity::of(size, Word::Narrow).unwrap() });
 }

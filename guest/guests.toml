@@ -6204,6 +6204,12 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "x64locks"
+about = "x64 のヒープ・錠・スレッドごとの記憶域・スレッドの縦断シナリオのゲスト (`guest/x64locks.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "x64stop"
 about = "x64 から、32 ビットの関数へ写せない使い方と例外を一つだけ行うゲスト (`guest/x64stop.c`)。"
 machine = "x64"

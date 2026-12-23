@@ -11,6 +11,7 @@ use crate::win::kernel32::vm::Origin;
 use crate::pe::Symbol;
 use crate::win::error::WinError;
 use crate::win::kernel32::vm::BasicInfo;
+use crate::win::word::Word;
 use crate::win::{GateTarget, Reply, Start, TlsReason};
 
 use super::Kernel32;
@@ -27,6 +28,16 @@ use super::dynamic::TablePath;
 pub(super) fn release_exit(ctx: &mut Ctx<'_, '_, Kernel32>, last: Option<ObjectId>) -> Result<(), End> {
     let (win, env) = ctx.whole();
     win.release_exit(env, last)
+}
+
+/// 動いているプログラムの番地の幅。
+///
+/// # 契約
+/// - 後: [`crate::win::Windows::word`] の幅 @test(sake::guests x64locks::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn word(ctx: &Ctx<'_, '_, Kernel32>) -> Word {
+    ctx.view().word()
 }
 
 /// 実行ファイルのファイルの名前 (パスの最後の部分)。
@@ -451,31 +462,32 @@ pub(super) fn exit_process(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, co
     win.exit_process(env, thread, code)
 }
 
-/// スレッドの環境と、追加の欄 (まだ無ければ `None`)。
+/// スレッド `thread` の TLS の追加の欄を取り、スレッド環境から指す。取れなければ `Err(資源)`。
 ///
 /// # 契約
-/// - 拒む: スレッドの状態が無ければ `End`
-/// - 後: スレッドの環境の番地と、追加の欄の番地 (まだ無ければ `None`)
-/// - 失敗: 何も変えない
-/// - 変える: なし
-pub(super) fn slot_area(ctx: &Ctx<'_, '_, Kernel32>, thread: ThreadId) -> Result<(Va, Option<Va>), End> {
-    ctx.view().slot_area(thread)
+/// - 前: まだ追加の欄が無い @caller
+/// - 拒む: スレッドの状態が無いか、スレッド環境へ書けなければ `End`。追加の欄を取れなければ `Ok(Err(資源))` で何も変えない
+/// - 後: スレッド環境の TlsExpansionSlots が新しい欄を指す
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 追加の欄を取った後で止まる
+pub(super) fn expand_slots(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId) -> Result<Result<(), Resource>, End> {
+    let (win, env) = ctx.whole();
+    win.expand_slots(env, thread)
 }
 
-/// スレッド `thread` の番号 `index` へ書く。追加の欄が要れば取る。取れなければ `Err(資源)`。
+/// スレッド `thread` の TLS の番号 `index` の値を 0 にする。
 ///
 /// # 契約
-/// - 拒む: スレッドの状態が無い、番号が範囲の外、またはスレッド環境や欄へ書けなければ `End`。追加の欄を取れなければ `Ok(Err(資源))` で何も変えない
-/// - 後: スレッド `thread` の番号 `index` へ `value` を書く。追加の欄が要れば取ってスレッド環境から指す
+/// - 拒む: スレッドの状態が無い、番号が範囲の外、または欄へ書けなければ `End`
+/// - 後: そのスレッドの番号の値は 0
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 追加の欄を取ってスレッド環境へ書いた後で止まる
-/// - 順序: 追加の欄を取り、スレッド環境から指し、覚えてから値を書く
+/// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
-/// 篩型で絞らない: 添字と語はどの値でも (書くだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, ThreadId, u32, u32) -> Result<Result<(), Resource>, End>)]
-pub(super) fn write_slot(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, index: u32, value: u32) -> Result<Result<(), Resource>, End> {
+/// 篩型で絞らない: 番号はどの値でも (範囲の外は断る)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, ThreadId, u32) -> Result<(), End>)]
+pub(super) fn clear_slot(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, index: u32) -> Result<(), End> {
     let (win, env) = ctx.whole();
-    win.write_slot(env, thread, index, value)
+    win.clear_slot(env, thread, index)
 }
 
 /// スレッドを作り、`start(parameter)` から実行できる状態にする。スレッド ID を返す。実行ファイルに
@@ -493,7 +505,7 @@ pub(super) fn write_slot(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, inde
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Va, u32, PageLen, TlsReason, Start) -> Result<Result<u32, Resource>, End>)]
 pub(super) fn spawn(ctx: &mut Ctx<'_, '_, Kernel32>, start: Va, parameter: u32, stack: PageLen, reason: TlsReason, begin: Start) -> Result<Result<u32, Resource>, End> {
     let (win, env) = ctx.whole();
-    win.spawn(env, start, parameter, stack, reason, begin)
+    if win.is_wide() { win.spawn_wide(env, (start, Va::new(parameter)), stack, begin) } else { win.spawn(env, start, parameter, stack, reason, begin) }
 }
 
 /// スレッドを `code` で終える。知らせる関数があれば DLL_THREAD_DETACH で呼んでから終わる。

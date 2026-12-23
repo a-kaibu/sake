@@ -118,7 +118,7 @@ pub fn lower(function: &Function, values: &[u64]) -> Result<Vec<Arg>, Lost> {
 ///
 /// # 契約
 /// - 拒む: 答えが無いか、小数か、形の変わる値を指す番地なら `None` @test(sake-win64::call tests::answers_are_widened)
-/// - 後: 4 バイトまでの整数は上を 0 にし、8 バイトの値は EDX が上、他は [`widen_word`] @test(sake-win64::call tests::answers_are_widened)
+/// - 後: 4 バイトまでの整数は上を 0 にし、8 バイトの値は EDX が上、大きさの -1 は幅いっぱいの -1、他は [`widen_word`] @test(sake-win64::call tests::answers_are_widened)
 ///
 /// 篩型で絞らない: 値はどれでも (幅を広げるだけ)
 #[flux_rs::spec(fn(Option<Value>, u32, u32) -> Option<u64>)]
@@ -127,6 +127,8 @@ pub fn answer(value: Option<Value>, eax: u32, edx: u32) -> Option<u64> {
     match value? {
         Value::Word => Some(u64::from(eax)),
         Value::Plain(Kind::Same(8)) => Some(u64::from(edx) << 32 | u64::from(eax)),
+        // 大きさの答えの -1 は失敗の印 (HeapSize)。32 ビットの大きさには無い値なので、幅いっぱいの -1 にする。
+        Value::Plain(Kind::Unsigned) if eax == u32::MAX => Some(u64::MAX),
         Value::Plain(kind) => Some(widen_word(kind, eax)),
         Value::Single | Value::Double | Value::Pointed(_) => None,
     }

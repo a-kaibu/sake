@@ -3400,6 +3400,8 @@ sake::guests x3dscene::any_working_host_matches_windows
 sake::guests x3dscene::the_default_host_matches_windows
 sake::guests x64call::any_working_host_matches_windows
 sake::guests x64call::the_default_host_matches_windows
+sake::guests x64locks::any_working_host_matches_windows
+sake::guests x64locks::the_default_host_matches_windows
 sake::guests x87::any_working_host_matches_windows
 sake::guests x87::the_default_host_matches_windows
 sake::guests x87wrap::any_working_host_matches_windows

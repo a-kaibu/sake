@@ -359,6 +359,13 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
 - x64 の最初のスレッドは、RCX が PEB、RDX が入口の番地、RSP が 16 の倍数より 8 小さく、フラグ 0x246、x87 の制御語 0x27F、MXCSR 0x1F80 で入口に着く (guest/x64call.golden の entry.*)。
 - TLS のディレクトリの SizeOfZeroFill の分は 0 にならない (Windows Server 2025 の x64。初めの内容の直後の 0x20 バイトが 0 でなかった)。中身は実行ごとに変わるヒープの残りなので、golden には書かない。
 
+## x64 のヒープ・錠・スレッド (guest/x64locks.golden)
+
+- ヒープの番地はどの大きさでも 16 の倍数。
+- CRITICAL_SECTION は 40 バイト。DebugInfo は 64 ビットの -1、SpinCount は 32 ビットと同じ 0x020007D0 (渡した回数があればその値) で、上の半分は 0。
+- SRWLOCK・CONDITION_VARIABLE・INIT_ONCE は 8 バイトの一語で、下のビットの使い方は 32 ビットと同じ。INIT_ONCE は渡した 64 ビットの値の上の半分も返す。
+- 新しいスレッドは、RCX に引数を持ち、RSP が 16 の倍数より 8 小さく、x87 の制御語 0x27F、MXCSR 0x1F80 で開始関数に着く。
+
 ## アドレスの全体を辿る VirtualQuery (guest/vwalk.golden、808、2026-12-21、3 回同じ、体験版 35b2 の mono.dll)
 
 - 0 から答えの長さだけ進むと、隙間なく 0x7FFF0000 に着き、そこで ERROR_INVALID_PARAMETER。空きの確保の先頭・確保の時の権限・種類は 0、権限は PAGE_NOACCESS。
