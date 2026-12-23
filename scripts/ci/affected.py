@@ -494,12 +494,43 @@ def module_of(path):
     return f"{crate} {'::'.join(parts)}".rstrip()
 
 
-def unmeasured(change, table, names):
-    """表に無いものの (変えたファイルに書いたもの, 残りの組)。残りは製品もゲストも変えなければ空。"""
+def linked(change, kinds):
+    """crate の名前 -> 直に依存するワークスペースの crate の名前 (Cargo.toml の表 `kinds` のもの。機械ごとの表も含む)。"""
+    folders = {path.name for path in (change.root / "crates").iterdir()}
+    found = {}
+    for name in folders:
+        manifest = change.root / "crates" / name / "Cargo.toml"
+        table = tomllib.loads(manifest.read_text(encoding="utf-8")) if manifest.is_file() else {}
+        found[name] = {used for part in (table, *table.get("target", {}).values()) for kind in kinds for used in part.get(kind, {})} & folders
+    return found
+
+
+def dependents(change, tests):
+    """変えた製品のソースが結果を変えうる crate の名前: 変えた crate と、それに間接にでも依存するもの。None は全て (ゲストは多くの crate が埋め込む)。
+
+    試験 (`tests`) は、その crate の dev-dependencies からも届く。証明は dev-dependencies を使わない。
+    """
+    touched = [path.split("/") for path in change.files if PRODUCT.match(path)]
+    if any(parts[0] != "crates" for parts in touched):
+        return None
+    reached = {parts[1] for parts in touched}
+    uses = linked(change, ("dependencies", "build-dependencies"))
+    while more := {name for name, used in uses.items() if name not in reached and used & reached}:
+        reached |= more
+    return reached | {name for name, used in linked(change, ("dev-dependencies",)).items() if tests and used & reached}
+
+
+def unmeasured(change, table, names, tests=True):
+    """表に無いものの (変えたファイルに書いたもの, 残りの組)。残りは、変えた製品のソースが届く crate のものだけ。
+
+    表は毎朝作るので、証明を別の crate へ移した日は、その全てが夕方まで表に無い。届かない crate のものも選ぶと、翻訳器だけを変えた PR が、依存しない sake と
+    sake-raster の証明を毎回解き、そのために sake を 50 秒かけて作っていた (2026-12-23)。
+    """
     missing = names - set(table)
     changed = {module_of(path) for path in change.files if re.match(r"crates/(?!sake-lint/)[^/]+/src/.*\.rs$", path)}
     beside = {name for name in missing if re.sub(r"(?:(?:::| )(?:tests|proofs))*$", "", name.rpartition("::")[0]) in changed}
-    rest = missing - beside if any(PRODUCT.match(path) for path in change.files) else set()
+    near = dependents(change, tests)
+    rest = {name for name in missing - beside if near is None or re.split("::| ", name)[0] in near}
     return beside, rest
 
 
@@ -783,7 +814,7 @@ def select_proofs(change, table, proofs):
     if table is None or matches(change, TOOLCHAIN):
         return None
     proofs = set(proofs)
-    beside, rest = unmeasured(change, table, proofs)
+    beside, rest = unmeasured(change, table, proofs, tests=False)
     # 台帳の行は証明の関数の名前だけで始まる。
     added = {row.partition("\t")[0] for row in change.added(PROOFS)}
     new = {name for name in proofs if name.rpartition("::")[2] in added}

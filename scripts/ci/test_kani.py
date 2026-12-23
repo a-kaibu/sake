@@ -107,7 +107,7 @@ class Sources(unittest.TestCase):
 
 @unittest.skipUnless(sys.platform.startswith("linux"), "偽の cargo と cbmc は Linux で動かす")
 class Driver(Sources):
-    def drive(self, ledger, *base, dropped="", cbmc="VERIFICATION SUCCESSFUL", spied=""):
+    def drive(self, ledger, *base, dropped="", cbmc="VERIFICATION SUCCESSFUL", spied="", after=""):
         """偽の cargo・cbmc で kani.py を動かし、結果と cargo の呼び出しを返す。"""
         self.write("docs/proofs.tsv", ledger)
         (self.root / "scripts/ci").mkdir(parents=True, exist_ok=True)
@@ -119,6 +119,10 @@ class Driver(Sources):
                    "open(os.environ['SPY'], 'a').write(' '.join(args[:3] + picked + ['build'] * ('--only-codegen' in args)) + '\\n')\n"
                    f"names = [n for n in picked or {NAMES!r} if n != {dropped!r}]\ncount = len(names)\n"
                    "if '--only-codegen' in args: sys.exit()\n"
+                   "print('Thread 0: Checking harness x...', flush=True)\n"
+                   # `after` の crate は、`a` のコンパイルが始まるまで解き終わらない。
+                   f"import time\nuntil = time.monotonic() + 10\nwhile args[2] == {after!r} and 'kani -p a' not in open(os.environ['SPY']).read():\n"
+                   "    assert time.monotonic() < until\n    time.sleep(0.01)\n"
                    "json.dump({'verification_results': {'summary': {'total_harnesses': count, 'executed': count, 'successful': count, 'failed': 0,"
                    " 'status': 'completed'}, 'results': [{'harness_id': n, 'status': 'Success', 'duration_ms': 1} for n in names]}},"
                    " open(args[args.index('--export-json') + 1], 'w'))\n")
@@ -186,6 +190,26 @@ class Driver(Sources):
         (self.root / affected.KANI_MAP).unlink()
         done, calls = self.drive(self.LEDGER, "HEAD^")
         self.assertEqual(calls, ["kani -p a build", "kani -p a"])
+
+    def test_the_large_crate_is_compiled_while_the_small_one_is_solved(self):
+        def git(*args):
+            subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args], cwd=self.root, check=True, capture_output=True)
+        git("init", "-q")
+        for name, text in {"a": "fn f() {}\n" * 100, "b": "fn f() {}\n"}.items():
+            self.write(f"crates/{name}/src/lib.rs", text)
+        self.write("crates/b/src/proofs.rs", "#[kani::proof]\nfn fourth() {}\n#[kani::proof]\nfn fifth() {}\n")
+        git("add", ".")
+        git("commit", "-qm", "前")
+        for name in ("a", "b"):
+            self.write(f"crates/{name}/src/lib.rs", f"fn f() {{\n    {name};\n}}\n" * 100 if name == "a" else "fn f() { 1; }\n")
+        git("commit", "-qam", "後")
+        # 表にあって変更を通らない証明は解かない。残りは表に無いので解く。
+        affected.write_map(self.root / affected.KANI_MAP, dict.fromkeys((f"a {NAMES[1]}", f"a {NAMES[2]}", "b proofs::fifth"), {"crates/a/src/lib.rs|far"}), "x")
+        ledger = self.LEDGER + "fourth\t1\t全て\nfifth\t1\t全て\n"
+        done, calls = self.drive(ledger, "HEAD^", after="b")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(calls, ["kani -p b proofs::fourth build", "kani -p b proofs::fourth", f"kani -p a {NAMES[0]} build", f"kani -p a {NAMES[0]}"])
+        self.assertIn("2 個の証明が成功した", done.stdout)
 
     def test_a_c_proof_runs_only_when_a_file_it_includes_changed(self):
         self.write("guest/crt/proofs/one.c", '#include "../deep/a.c"\n/* cbmc::proof */\nvoid one(void) {\n')
