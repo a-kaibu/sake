@@ -1,0 +1,95 @@
+//! 逆アセンブルの文: 色の印を付けるかどうかを決めて書く。
+
+/// 命令の名前の色。
+pub const OPCODE: &str = "#ffff40";
+/// 1 つの即値の色。
+pub const LITERAL: &str = "#00ffff";
+/// 注釈の色。
+pub const NOTE: &str = "#a0a0a0";
+/// 本文の色。
+pub const BODY: &str = "#e0e0e0";
+
+/// 書いている文。
+#[derive(Debug)]
+pub struct Text {
+    /// 書いた文。
+    out: Vec<u8>,
+    /// 色の印 (HTML) を付けるか。
+    colored: bool,
+}
+
+impl Text {
+    /// 空の文。
+    #[flux_rs::spec(fn(bool) -> Self)]
+    pub const fn new(colored: bool) -> Self {
+        Self { out: Vec::new(), colored }
+    }
+
+    /// 色の印を付けるか。
+    #[flux_rs::spec(fn(&Self) -> bool)]
+    pub const fn colored(&self) -> bool {
+        self.colored
+    }
+
+    /// `text` をそのまま書く。
+    #[flux_rs::spec(fn(&mut Self, &str))]
+    pub fn push(&mut self, text: &str) {
+        self.out.extend_from_slice(text.as_bytes());
+    }
+
+    /// 入れ物の中の文字 `bytes` をそのまま書く。
+    #[flux_rs::spec(fn(&mut Self, &[u8]))]
+    pub fn bytes(&mut self, bytes: &[u8]) {
+        self.out.extend_from_slice(bytes);
+    }
+
+    /// 色 `color` を始める。
+    ///
+    /// # 契約
+    /// - 変える: self
+    /// - 後: 色の印を付ける文だけ、始まりの印が付く @test(sake::guests d3dasmflags::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 色はどの値でも
+    #[flux_rs::spec(fn(&mut Self, &str))]
+    pub fn open(&mut self, color: &str) {
+        if self.colored {
+            self.push("<font color = \"");
+            self.push(color);
+            self.push("\">");
+        }
+    }
+
+    /// 色を終える。
+    ///
+    /// # 契約
+    /// - 変える: self
+    /// - 後: 色の印を付ける文だけ、終わりの印が付く @test(sake::guests d3dasmflags::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 引数はどの値でも
+    #[flux_rs::spec(fn(&mut Self))]
+    pub fn close(&mut self) {
+        if self.colored {
+            self.push("</font>");
+        }
+    }
+
+    /// `text` を色 `color` で書く。
+    ///
+    /// # 契約
+    /// - 変える: self
+    /// - 後: 色の印を付けない文なら `text` だけが付く @test(sake::guests d3dasmflags::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 文も色もどの値でも
+    #[flux_rs::spec(fn(&mut Self, &str, &str))]
+    pub fn mark(&mut self, color: &str, text: &str) {
+        self.open(color);
+        self.push(text);
+        self.close();
+    }
+
+    /// 書いた文。
+    #[flux_rs::spec(fn(Self) -> Vec<u8>)]
+    pub fn finish(self) -> Vec<u8> {
+        self.out
+    }
+}

@@ -142,7 +142,7 @@ impl Preprocessing {
     /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(Self, &mut Ctx<D3dcompiler>) -> Result<Reply, End>)]
     fn start(self, ctx: &mut Ctx<'_, '_, D3dcompiler>) -> Result<Reply, End> {
-        let outcome = run(&self.input, &self.given).map_err(|case| unsupported(PREPROCESS, case))?;
+        let outcome = run(&self.input, &self.given).map_err(|refusal| unsupported(PREPROCESS, super::cases::D3dcompilerCase::from(refusal)))?;
         self.advance(ctx, outcome)
     }
 
@@ -335,4 +335,16 @@ fn d3d_preprocess(ctx: &mut Ctx<'_, '_, D3dcompiler>, (source, size, name, defin
     let task = Preprocessing { input, handler, code, errors, given: Vec::new(), places: Vec::new(), closed: 0, stage: Stage::Naming };
     let args = vec![Arg::Block([name.as_slice(), b"\0"].concat()), Arg::Value(NAME_ROOM), Arg::Block(vec![0; host_len(NAME_ROOM)]), Arg::Value(0)];
     call(ctx, Target::Kernel("GetFullPathNameA"), args, Task::Preprocess(Box::new(task)))
+}
+
+impl From<sake_shader::preprocess::Refusal> for super::cases::D3dcompilerCase {
+    fn from(refusal: sake_shader::preprocess::Refusal) -> Self {
+        match refusal {
+            sake_shader::preprocess::Refusal::DeepDirective => super::cases::D3dcompilerCase::DeepDirective,
+            sake_shader::preprocess::Refusal::DeepMacro => super::cases::D3dcompilerCase::DeepMacro,
+            sake_shader::preprocess::Refusal::EndlessMacro => super::cases::D3dcompilerCase::EndlessMacro,
+            sake_shader::preprocess::Refusal::RedefinedCall => super::cases::D3dcompilerCase::RedefinedCall,
+            sake_shader::preprocess::Refusal::TornString => super::cases::D3dcompilerCase::TornString,
+        }
+    }
 }

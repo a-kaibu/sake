@@ -520,7 +520,7 @@ pub(super) fn filtered_flat_map(repo: &mut Repo) {
 
 /// 自己試験: 式を続けられない位置を、分けた後に欄へ入れる (PR #242 の flux の失敗)。
 pub(super) fn fatal(repo: &mut Repo) {
-    repo.append("crates/sake/src/win/d3dcompiler/preprocess/condition.rs", FATAL);
+    repo.append("crates/sake-shader/src/preprocess/condition.rs", FATAL);
 }
 
 /// 自己試験: 残す区画を、filter の写しで選ぶ (PR #242 の flux の失敗)。
@@ -535,7 +535,7 @@ pub(super) fn looked_up(repo: &mut Repo) {
 
 /// 自己試験: 立っているビットの要素を、ビットの番号と組にして選ぶ。
 pub(super) fn zipped(repo: &mut Repo) {
-    repo.append("crates/sake/src/win/d3dcompiler/disassemble/instruction.rs", ZIPPED);
+    repo.append("crates/sake-shader/src/disassemble/instruction.rs", ZIPPED);
 }
 
 /// 自己試験: 辿る DLL を、平らにして写して積む。
