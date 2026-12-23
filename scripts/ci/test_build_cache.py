@@ -147,7 +147,7 @@ class Trimmed(unittest.TestCase):
             debug = root / "target/debug"
             for name in ("sake-cpu", "sake-cli", "sake-crt", "sake-ssa", "sake-gl"):
                 (root / "crates" / name).mkdir(parents=True)
-            library = {"features": "[]", "profile": 1, "rustc": 1, "deps": [], "local": []}
+            library = {"features": "[]", "profile": 1, "declared_features": "[]", "target": 1, "rustc": 1, "deps": [], "local": []}
 
             def uses(at):
                 return [0, "name", False, at]
@@ -167,9 +167,11 @@ class Trimmed(unittest.TestCase):
 
             compiled(100, "sake-cpu/old", "lib-sake_cpu", library | {"deps": [uses(1)], "rustc": 2}, "sake_cpu-old")
             compiled(200, "sake-cpu/new", "lib-sake_cpu", library | {"deps": [uses(2)]}, "sake_cpu-new")
-            # feature か設定の違うもの、試験として作ったもの、build.rs を走らせた結果は、どれも別のもの。
+            # 最適化の段か lint の表を変える前に作ったものと、feature の一覧を変える前に作ったものは、もう使わない。
+            compiled(80, "sake-cpu/linted", "lib-sake_cpu", library | {"profile": 2}, "sake_cpu-linted")
+            compiled(81, "sake-cpu/declared", "lib-sake_cpu", library | {"declared_features": "[\"unit\"]", "target": 2}, "sake_cpu-declared")
+            # feature の違うもの、試験として作ったもの、build.rs を走らせた結果は、どれも別のもの。
             compiled(90, "sake-cpu/unit", "lib-sake_cpu", library | {"features": "[\"unit\"]"}, "sake_cpu-unit")
-            compiled(80, "sake-cpu/fast", "lib-sake_cpu", library | {"profile": 2}, "sake_cpu-fast")
             compiled(70, "sake-cpu/tests", "test-lib-sake_cpu", library, "sake_cpu-tests")
             compiled(60, "sake-cpu/run", "run-build-script-build-script-build", library)
             # 他の crate の同じ名前の binary。
@@ -185,7 +187,7 @@ class Trimmed(unittest.TestCase):
             hours = build_cache.RETIRED // 1_000_000_000
             compiled(1000 + hours, "sake-gl/now", "lib-sake_gl", library, "sake_gl-now")
             compiled(1001, "sake-gl/beside", "lib-sake_gl", library | {"features": "[\"unit\"]"}, "sake_gl-beside")
-            compiled(1000, "sake-gl/retired", "lib-sake_gl", library | {"profile": 2}, "sake_gl-retired")
+            compiled(1000, "sake-gl/retired", "lib-sake_gl", library | {"features": "[\"old\"]"}, "sake_gl-retired")
             compiled(999, "sake-gl/host", "lib-sake_gl", library | {"profile": 3}, "sake_gl-host")
             compiled(41, "sake-crt/lib", "lib-sake_crt", library | {"deps": [uses(999)]}, "sake_crt-lib")
             # 外の crate の写しは、どれも消さない。
@@ -194,9 +196,9 @@ class Trimmed(unittest.TestCase):
             before = build_cache.size(debug)
             freed = build_cache.trim(root)
             self.assertEqual(before - freed, build_cache.size(debug))
-            self.assertEqual({path.name for path in debug.glob("build/*/*")}, {"new", "unit", "fast", "tests", "run", "link", "used", "newest", "lib", "test", "one", "two", "now", "beside", "host"})
+            self.assertEqual({path.name for path in debug.glob("build/*/*")}, {"new", "unit", "tests", "run", "link", "used", "newest", "lib", "test", "one", "two", "now", "beside", "host"})
             self.assertEqual(sorted(path.name for path in debug.glob("incremental/*")),
-                             ["link-cli", "link-crt", "sake_cli-lib", "sake_cli-test", "sake_cpu-fast", "sake_cpu-new", "sake_cpu-tests", "sake_cpu-unit", "sake_crt-lib", "sake_gl-beside", "sake_gl-host", "sake_gl-now", "sake_ssa-newest", "sake_ssa-used"])
+                             ["link-cli", "link-crt", "sake_cli-lib", "sake_cli-test", "sake_cpu-new", "sake_cpu-tests", "sake_cpu-unit", "sake_crt-lib", "sake_gl-beside", "sake_gl-host", "sake_gl-now", "sake_ssa-newest", "sake_ssa-used"])
 
 
 if __name__ == "__main__":
