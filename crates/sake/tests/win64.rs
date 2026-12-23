@@ -1,4 +1,5 @@
-//! x64 のプログラム (PE32+): 縦断シナリオ (`guest/x64call.c`) が表の全ての関数を呼ぶことと、32 ビットの関数へ写せない使い方・表に無い関数・
+//! x64 のプログラム (PE32+): 縦断シナリオ (`guest/x64call.c`) とヒープ・錠・スレッドのシナリオ
+//! (`guest/x64locks.c`、tests/guests.rs が動かす) が表の全ての関数を呼ぶことと、32 ビットの関数へ写せない使い方・表に無い関数・
 //! 誰も受けない例外 (`guest/x64stop.c`) が、名前のある理由で止まること。
 
 use sake::end::{Detail, End, Exception, Touch, Unsupported, Violation};
@@ -30,10 +31,13 @@ fn unknown(what: &str) -> Option<Vec<u8>> {
 #[test]
 fn every_listed_function_is_called() {
     assert_eq!(scenario::matches_windows(X64CALL, X64CALL_GOLDEN, X64CALL_EXIT, Behavior::default()), Ok(()));
+    let sources = [include_str!("../../../guest/x64call.c"), include_str!("../../../guest/x64locks.c"), include_str!("../../../guest/out.h")];
     for line in include_str!("../src/win/win64/apis.tsv").lines() {
-        let name = line.split('\t').nth(1).unwrap();
-        let called = [include_str!("../../../guest/x64call.c"), include_str!("../../../guest/out.h")].iter().any(|text| text.lines().any(|line| !line.starts_with("IMPORT") && line.contains(&format!("{name}("))));
-        assert!(called, "guest/x64call.c が {name} を呼ばない");
+        let mut columns = line.split('\t');
+        let (module, name) = (columns.next().unwrap(), columns.next().unwrap());
+        // sake の口は、x64 の kernelbase.dll だけが呼ぶ。
+        let called = module == "sake" || sources.iter().any(|text| text.lines().any(|line| !line.starts_with("IMPORT") && line.contains(&format!("{name}("))));
+        assert!(called, "guest/x64call.c も guest/x64locks.c も {name} を呼ばない");
     }
 }
 

@@ -9,7 +9,7 @@ use sake_x64::inst::Trap;
 use sake_x64::{Cpu, Reg, XmmReg};
 
 use super::apis::{Wide, Written};
-use super::load::LAST_ERROR;
+use super::threads::TEB64_LAST_ERROR;
 use super::WideTask;
 use crate::end::{End, Touch, Unsupported};
 use crate::guest::Va;
@@ -245,7 +245,7 @@ impl Windows {
         let narrow = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?;
         let (esp, narrow_teb) = (narrow.cpu.reg(sake_cpu::Reg::Esp), narrow.teb);
         // アプリはスレッド環境の最後のエラーを直に書ける。
-        copy_word(process, env, teb.wrapping_add(LAST_ERROR), narrow_teb.wrapping_add(TEB_LAST_ERROR))?;
+        copy_word(process, env, teb.wrapping_add(TEB64_LAST_ERROR), narrow_teb.wrapping_add(TEB_LAST_ERROR))?;
 
         let mut top = esp;
         let mut copies = Vec::new();
@@ -291,7 +291,7 @@ impl Windows {
         let narrow_teb = narrow.teb;
         let WideTask { cpu, teb, .. } = self.task_wide(thread)?;
         let (rip, rsp, teb) = (near(cpu.rip, cpu.rip)?, cpu.reg(Reg::Rsp), *teb);
-        copy_word(process, env, narrow_teb.wrapping_add(TEB_LAST_ERROR), teb.wrapping_add(LAST_ERROR))?;
+        copy_word(process, env, narrow_teb.wrapping_add(TEB_LAST_ERROR), teb.wrapping_add(TEB64_LAST_ERROR))?;
         let After::Api { wide, copies } = after else { return Ok(env.kernel.continue_thread(thread)?) };
 
         let written = match wide.written {
