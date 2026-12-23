@@ -1,16 +1,14 @@
 /*
- * IDXGISurface2: 説明 (GetDesc)・写し (Map・Unmap)・元の資源 (GetResource)・切り出した面 (IDXGIResource1::CreateSubresourceSurface)。
+ * IDXGISurface2: 説明 (GetDesc)・写し (Map・Unmap)・元の資源 (GetResource)。
  */
 #include "d3d11.h"
 
 static const IID IID_SURFACE = {0xcafcb56c, 0x6ac3, 0x4889, {0xbf, 0x47, 0x9e, 0x23, 0xbb, 0xd2, 0x60, 0xec}};
 static const IID IID_SURFACE2 = {0xaba496dd, 0xb617, 0x4cb8, {0xa8, 0x66, 0xbc, 0x44, 0xd7, 0xeb, 0x1f, 0xa2}};
-static const IID IID_RESOURCE1 = {0x30961379, 0x4609, 0x4a41, {0x99, 0x8e, 0x54, 0xfe, 0x56, 0x7e, 0xe0, 0xc1}};
 static const IID IID_TEXTURE2D = {0x6f15aaf2, 0xd208, 0x4e89, {0x9a, 0xb4, 0x48, 0x95, 0x35, 0xd3, 0x4f, 0x9c}};
 static const IID IID_D3D11_RESOURCE = {0xdc8e63f3, 0xd12b, 0x4952, {0xb4, 0x7b, 0x5e, 0x45, 0x02, 0x6a, 0x86, 0x2d}};
 
 typedef DWORD(WINAPI *MAP2)(void *object, void *out, DWORD flags);
-typedef DWORD(WINAPI *CUT)(void *object, DWORD index, void **out);
 typedef DWORD(WINAPI *WHOLE)(void *object, const IID *iid, void **out, DWORD *index);
 
 static unsigned char bytes[4096];
@@ -53,8 +51,7 @@ static void mapped(const char *name, void *surface, DWORD flags, DWORD height) {
     put_value("hr", answer);
     put_value("error", GetLastError());
     if (answer != 0) {
-        put_value("pitch", got.data == NULL ? 0 : 0);
-        put_value("row", (DWORD)got.data);
+        put_value("pitch", (DWORD)got.data);
         put_value("bits", got.row);
         done();
         return;
@@ -102,7 +99,7 @@ static void surfaces(const char *name, void *texture, DWORD usage) {
         return;
     }
     described("desc", surface);
-    for (flags = 0; flags < 10; flags++) {
+    for (flags = 0; flags < 16; flags++) {
         mapped("map", surface, flags, 2);
     }
     whole("resource", surface, &IID_TEXTURE2D, texture);
@@ -112,48 +109,26 @@ static void surfaces(const char *name, void *texture, DWORD usage) {
     SLOT(COUNT, surface, RELEASE)(surface);
 }
 
-static void cut(void *texture, DWORD slices) {
-    void *resource = NULL;
-    DWORD i, before;
-    SLOT(QUERY, texture, QUERY_INTERFACE)(texture, &IID_RESOURCE1, &resource);
-    before = count(texture);
-    for (i = 0; i <= slices; i++) {
-        void *surface = (void *)0x11, *again = NULL;
-        DWORD answer;
-        SetLastError(1234u);
-        answer = SLOT(CUT, resource, DXGI_RESOURCE1_CREATE_SUBRESOURCE_SURFACE)(resource, i, &surface);
-        put("cut");
-        put_value("index", i);
-        put_value("hr", answer);
-        put_value("null", surface == NULL);
-        put_value("error", GetLastError());
-        if (answer != 0) {
-            done();
-            continue;
-        }
-        put_value("count", count(surface));
-        put_value("texture", count(texture) - before);
-        SLOT(CUT, resource, DXGI_RESOURCE1_CREATE_SUBRESOURCE_SURFACE)(resource, i, &again);
-        put_value("same", again == surface);
-        SLOT(COUNT, again, RELEASE)(again);
-        done();
-        described("cut.desc", surface);
-        whole("cut.resource", surface, &IID_TEXTURE2D, texture);
-        ask("surface", surface, &IID_SURFACE);
-        ask("resource1", surface, &IID_RESOURCE1);
-        ask("texture2d", surface, &IID_TEXTURE2D);
-        ask("base", surface, &IID_D3D11_RESOURCE);
-        ask("unknown", surface, &IID_UNKNOWN);
-        put("cut.release");
-        put_value("left", SLOT(COUNT, surface, RELEASE)(surface));
-        put_value("texture", count(texture) - before);
-        done();
-    }
-    SLOT(COUNT, resource, RELEASE)(resource);
+/* テクスチャでない資源と、シェーダの見え方の面。 */
+static void others(void) {
+    static const DWORD buffer[] = {64, USAGE_DEFAULT, BIND_SRV, 0, 0, 0}, line1[] = {8, 1, 1, 28, USAGE_STAGING, 0, CPU_READ, 0};
+    void *made = NULL, *surface = NULL, *texture = plane(4, 4, 1, 28, USAGE_DEFAULT, BIND_SRV, 0);
+    SLOT(MAKE_DATA, device, DEVICE3_CREATE_BUFFER)(device, buffer, NULL, &made);
+    line("buffer", SLOT(QUERY, made, QUERY_INTERFACE)(made, &IID_SURFACE2, &surface));
+    described("buffer.desc", surface);
+    mapped("buffer.map", surface, 1, 0);
+    whole("buffer.resource", surface, &IID_D3D11_RESOURCE, made);
+    SLOT(MAKE_DATA, device, DEVICE3_CREATE_TEXTURE_1D)(device, line1, NULL, &made);
+    line("line", SLOT(QUERY, made, QUERY_INTERFACE)(made, &IID_SURFACE2, &surface));
+    described("line.desc", surface);
+    mapped("line.map", surface, 1, 1);
+    whole("line.resource", surface, &IID_D3D11_RESOURCE, made);
+    SLOT(MAKE_VIEW, device, DEVICE3_CREATE_SHADER_RESOURCE_VIEW)(device, texture, NULL, &made);
+    line("view", SLOT(QUERY, made, QUERY_INTERFACE)(made, &IID_SURFACE, &surface));
+    described("view.desc", surface);
 }
 
 void entry(void) {
-    void *texture;
     DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     for (i = 0; i < sizeof bytes; i++) {
@@ -166,10 +141,6 @@ void entry(void) {
     surfaces("dynamic", plane(4, 4, 1, 87, USAGE_DYNAMIC, BIND_SRV, CPU_WRITE), USAGE_DYNAMIC);
     surfaces("default", plane(5, 3, 1, 28, USAGE_DEFAULT, BIND_SRV, 0), USAGE_DEFAULT);
     surfaces("immutable", plane(4, 4, 1, 28, USAGE_IMMUTABLE, BIND_SRV, 0), USAGE_IMMUTABLE);
-    texture = plane(4, 4, 3, 28, USAGE_DEFAULT, BIND_SRV, 0);
-    cut(texture, 3);
-    texture = plane(4, 4, 1, 28, USAGE_DEFAULT, BIND_SRV, 0);
-    cut(texture, 1);
-
+    others();
     ExitProcess(42);
 }
