@@ -10,7 +10,7 @@ mod macos {
 
     use proptest::prelude::*;
     use sake_files::store::{InMemory, Side, Store, StoreError};
-    use sake_files::{Access, Answer, Create, Failure, Files, From, Identity, Kind, LastLink, Open, Path, Refusal, Replace, Rules, Shown, Start, Stat, Status, Time, Whence};
+    use sake_files::{Access, Case, Answer, Create, Failure, Files, From, Identity, Kind, LastLink, Open, Path, Refusal, Replace, Rules, Shown, Start, Stat, Status, Time, Whence};
 
     const SUITES: [&str; 5] = [
         include_str!("macos/open.txt"),
@@ -291,6 +291,29 @@ mod macos {
         assert_eq!((store.read(1, 8, &mut out), out, store.held(1)), (Ok(12), [0; 12], Ok(4096)));
         store.resize(1, 0).unwrap();
         assert_eq!(store.held(1), Ok(0));
+    }
+
+    /// 内容は、書くだけの記述子からも、閉じた後も、名前だけで見える。無くなれば空。
+    #[test]
+    fn a_file_shows_its_contents_without_a_descriptor() {
+        let mut files = system(room());
+        let fd = open(&mut files, "a", 0x201, 0o644).unwrap();
+        files.write(fd, b"hello").unwrap();
+        let file = files.file(fd).unwrap().unwrap();
+        files.close(fd).unwrap();
+        let mut out = [9; 4];
+        assert_eq!((files.length(file), files.contents(file, 2, &mut out)), (Ok(5), Ok(3)));
+        assert_eq!(&out, b"llo\x09");
+        assert_eq!(files.contents(file, 5, &mut out), Ok(0));
+        files.unlink(Path::here(b"a")).unwrap();
+        assert_eq!((files.length(file), files.contents(file, 0, &mut out)), (Ok(0), Ok(0)));
+        // 普通のファイルでないもの
+        files.make_directory(Path::here(b"b"), 0o755).unwrap();
+        let directory = open(&mut files, "b", 0, 0).unwrap();
+        let (read, _) = files.pipe().unwrap();
+        assert_eq!((files.file(directory), files.file(read), files.file(40)), (Ok(None), Ok(None), Err(Refusal::BadDescriptor.into())));
+        files.attach(50, 7, Access::Read).unwrap();
+        assert_eq!(files.file(50), Err(Failure::Unmeasured(Case::Outside)));
     }
 
     /// 名前も使うものも無くなった内容は残らない。

@@ -895,6 +895,7 @@ logical_immediates_are_never_zero_or_all_ones	7	両方の幅、N・immr・imms �
 logical_processor_entries	20	GetLogicalProcessorInformation の全ての項目 (entry・laid)。コアのマスクが重ならずに全ての CPU を覆う
 lstrcat_backward_writes	5	backward_write の任意の書き先の終わり、長さ 0..3 の列、任意の順番。番地とバイトと範囲の外。
 lstrcpy_unit_ends	3	二つの文字種の全ての 2 バイトと、任意の 32 ビットの番地
+mac_range_is_its_pages	1	全ての 64 ビットの番地と長さ
 mapped_files_are_not_cut	1	任意の写像の大きさ (無しも) と 64 ビットのファイルの前後の大きさ
 mapped_writes_stay_inside_the_backing	1	任意の 64 ビットの実体の大きさと位置、8 バイトまでの任意の中身
 mci_capabilities	1	全ての 32 ビットの項目
@@ -1120,6 +1121,7 @@ printf_units	1	任意の 16 ビットの単位と 32 ビットの引数、全て
 priority_classes	8	Class::of・bit・base: 全ての 32 ビットの値
 proc_lookup_decision	1	lookup の export の有無 (3 通り) と任意の互換層の関数の有無。
 process_error_modes	1	combined: 全ての前の値と渡した値
+process_page_protection	1	読み・書き・実行を許すかの全ての組
 processor_feature_rules	2	present の全 u32 の番号と bit の全ての語と位置。CPU に依らない番号 9・11・12・23 と 64 以上の答え。
 processor_level_revision	1	level_and_revision の全 u32 の CPUID 署名。系列とモデル・ステッピングの組み立て。
 processor_view_fields	1	GetSystemInfo と GetNativeSystemInfo の見る側で変わる欄

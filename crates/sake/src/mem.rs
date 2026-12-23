@@ -22,7 +22,7 @@ mod fetch;
 mod untouched;
 mod table;
 mod through;
-use self::through::wanted;
+pub use self::through::wanted;
 mod strings;
 mod tlbs;
 mod pieces;
