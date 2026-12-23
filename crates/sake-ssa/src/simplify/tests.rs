@@ -7,7 +7,7 @@ use crate::ir::{Input, NoVector};
 use super::{Node, Seen, Table, Value};
 
 fn empty_table(room: usize) -> Table<u32, Input, NoVector> {
-    Table { nodes: Vec::new(), reached: Vec::new(), seen: Seen::with_room(room), full: false }
+    Table { nodes: Vec::new(), reached: Vec::new(), seen: Seen::with_room(room), small: [None; 2], full: false }
 }
 
 fn table_with_input() -> (Table<u32, Input, NoVector>, Value) {
@@ -30,6 +30,24 @@ fn collisions_keep_their_values_when_the_table_grows() {
         assert!(table.seen.slots.len() >= 256);
         assert_eq!(table.nodes.len(), nodes.len());
     }
+}
+
+/// The frequently used constants keep their first number even while the
+/// general table grows, without occupying its hash slots.
+#[test]
+fn small_constants_keep_their_numbers_across_growth() {
+    let mut table = empty_table(0);
+    let zero = table.add(Node::Const(0));
+    let one = table.add(Node::Const(1));
+    for k in 2..=256 {
+        table.add(Node::Const(k));
+    }
+    assert_eq!(table.add(Node::Const(0)), zero);
+    assert_eq!(table.add(Node::Const(1)), one);
+    assert_eq!(table.reach(zero), 0);
+    assert_eq!(table.reach(one), 1);
+    assert_eq!(table.nodes.len(), 257);
+    assert_eq!(table.seen.len, 255);
 }
 
 proptest::proptest! {

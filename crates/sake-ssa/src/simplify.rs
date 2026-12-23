@@ -52,6 +52,8 @@ struct Table<W, I, V> {
     // 値ごとの立てうるビット。既に作った節は不変なので一度だけ計算する。
     reached: Vec<W>,
     seen: Seen,
+    // 0 と 1 は頻繁に現れるので、共有表を引かずに番号を覚える。
+    small: [Option<Value>; 2],
     /// 値の番号が 32 ビットに収まらなくなった (畳み込みをやめ、ブロックを変えない)。
     full: bool,
 }
@@ -242,6 +244,18 @@ impl<W: Word, I: Entry, V: Lanes> Table<W, I, V> {
         if matches!(node, Node::Load(_)) {
             self.nodes.push(node);
             self.reached.push(W::MAX);
+            return value;
+        }
+        if let Node::Const(k) = node
+            && let Some(slot) = if k == W::from(0) { Some(0) } else if k == W::from(1) { Some(1) } else { None }
+            && let Some(entry) = self.small.get_mut(slot)
+        {
+            if let Some(found) = *entry {
+                return found;
+            }
+            self.nodes.push(node);
+            self.reached.push(k);
+            *entry = Some(value);
             return value;
         }
         let vacant = match self.seen.entry(&self.nodes, node) {
@@ -494,7 +508,7 @@ fn mapped(map: &[Value], value: Value) -> Value {
 
 /// 前から一度だけ見て、畳み込み・恒等式・共有を行う。
 fn fold<M: Isa>(block: &Block<M>) -> Option<(Vec<NodeOf<M>>, Vec<Value>)> {
-    let mut table = Table { nodes: Vec::with_capacity(block.nodes.len()), reached: Vec::with_capacity(block.nodes.len()), seen: Seen::with_room(block.nodes.len()), full: false };
+    let mut table = Table { nodes: Vec::with_capacity(block.nodes.len()), reached: Vec::with_capacity(block.nodes.len()), seen: Seen::with_room(block.nodes.len()), small: [None; 2], full: false };
     let mut map: Vec<Value> = Vec::with_capacity(block.nodes.len());
     for node in &block.nodes {
         let value = match *node {
