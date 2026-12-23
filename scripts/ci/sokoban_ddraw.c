@@ -1,10 +1,12 @@
-/* sake の通常ウィンドウに、盤面を DirectDraw 7 の Blt 一回で表示する。 */
+/* sake の通常ウィンドウに、盤面を DirectDraw 7 の Blt で表示する。
+ * 主面へのキー付きの Blt は Windows が断る (guest/ddprimary.golden の key) ので、裏の面で重ねてから主面へ写す。 */
 #include "sokoban_board.h"
 #include "ddraw.h"
 
 static DD *dd;
 static SURFACE *primary;
 static SURFACE *board;
+static SURFACE *back;
 static CLIPPER *clipper;
 
 void board_open(HWND window) {
@@ -28,7 +30,8 @@ void board_open(HWND window) {
     if (dd->vtbl->create_clipper(dd, 0, &clipper, NULL) != DD_OK || !clipper ||
         clipper->vtbl->set_hwnd(clipper, 0, window) != DD_OK ||
         primary->vtbl->set_clipper(primary, clipper) != DD_OK) ExitProcess(113);
-    if (dd->vtbl->create_surface(dd, &image, &board, NULL) != DD_OK || !board) ExitProcess(114);
+    if (dd->vtbl->create_surface(dd, &image, &board, NULL) != DD_OK || !board ||
+        dd->vtbl->create_surface(dd, &image, &back, NULL) != DD_OK || !back) ExitProcess(114);
 }
 
 void board_present(const DWORD *pixels) {
@@ -52,13 +55,15 @@ void board_present(const DWORD *pixels) {
     }
     if (board->vtbl->unlock(board, NULL) != DD_OK) ExitProcess(117);
     DWORD flags = DDBLT_WAIT | (keep_corner ? DDBLT_KEYSRC : 0);
-    if (primary->vtbl->blt(primary, &dest, board, NULL, flags, NULL) != DD_OK) ExitProcess(118);
+    if (back->vtbl->blt(back, NULL, board, NULL, flags, NULL) != DD_OK) ExitProcess(121);
+    if (primary->vtbl->blt(primary, &dest, back, NULL, DDBLT_WAIT, NULL) != DD_OK) ExitProcess(118);
     previous = pixels[0];
     drawn = 1;
 }
 
 void board_close(void) {
     DWORD refs = board->vtbl->release(board);
+    refs |= back->vtbl->release(back);
     refs |= primary->vtbl->release(primary);
     refs |= clipper->vtbl->release(clipper);
     refs |= dd->vtbl->release(dd);
