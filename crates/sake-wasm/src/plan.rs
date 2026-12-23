@@ -122,35 +122,36 @@ pub(crate) fn inlined<M: Isa, I: Iterator<Item = Value>>(block: &Block<M>, main:
 
 /// 最後に式のまま読める根も一つの使用として数える。作用の局所変数と周の根は従来通り forced に置く。
 pub(crate) fn inlined_with_uses<M: Isa, I: Iterator<Item = Value>, U: Iterator<Item = Value>>(block: &Block<M>, main: &[bool], forced: I, consumed: U) -> Vec<bool> {
+    // 0, 1, 2 (two or more uses), or 3 (forced into a local).
+    // A count above one never affects the decision.
+    const FORCED: u8 = 3;
     let mut uses = vec![0u8; block.nodes.len()];
     for (node, _) in block.nodes.iter().zip(main).filter(|(_, main)| **main) {
         for operand in operands(*node).into_iter().flatten() {
             if let Some(slot) = uses.get_mut(operand.index()) {
-                *slot = slot.saturating_add(1);
+                *slot = slot.saturating_add(1).min(2);
             }
         }
     }
     for value in consumed {
         if let Some(slot) = uses.get_mut(value.index()) {
-            *slot = slot.saturating_add(1);
+            *slot = slot.saturating_add(1).min(2);
         }
     }
-    let mut placed = alloc_flags(block.nodes.len());
     for value in forced {
-        if let Some(slot) = placed.get_mut(value.index()) {
-            *slot = true;
+        if let Some(slot) = uses.get_mut(value.index()) {
+            *slot = FORCED;
         }
     }
-    // 各欄の決定が元の placed のその欄だけを読むので、結果の表に使い回す。
-    for (node, (uses, inline)) in block.nodes.iter().zip(uses.iter().zip(&mut placed)) {
-        *inline = !*inline
-            && match node {
-                Node::Const(_) => true,
-                Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..) | Node::Packed(_) => *uses == 1,
-                Node::Input(_) | Node::Load(_) => false,
-            };
-    }
-    placed
+    // Vec<u8> and Vec<bool> have the same element layout. The consuming
+    // iterator can reuse the table for the resulting decisions.
+    uses.into_iter().zip(&block.nodes).map(|(uses, node)| {
+        uses != FORCED && match node {
+            Node::Const(_) => true,
+            Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..) | Node::Packed(_) => uses == 1,
+            Node::Input(_) | Node::Load(_) => false,
+        }
+    }).collect()
 }
 
 /// 本筋で計算する値の番号を、決まる時の順 (同じ時なら番号の順) に並べたもの。
@@ -272,6 +273,10 @@ mod tests {
         assert_eq!(inlined_with_uses(&block, &main, core::iter::empty(), [Value(3)].into_iter()), [true, false, true, true]);
         assert_eq!(inlined_with_uses(&block, &main, [Value(0), Value(2)].into_iter(), [Value(3), Value(3)].into_iter()), [false, false, false, false]);
         assert_eq!(inlined_with_uses(&block, &main, core::iter::empty(), [Value(2), Value(3)].into_iter()), [true, false, false, true]);
+        // Many uses must not alias the forced marker, even for a constant.
+        assert_eq!(inlined_with_uses(&block, &main, core::iter::empty(), core::iter::repeat_n(Value(0), 300)), [true, false, true, false]);
+        assert_eq!(inlined_with_uses(&block, &main, [Value(0)].into_iter(), core::iter::repeat_n(Value(0), 300)), [false, false, true, false]);
+        assert_eq!(inlined_with_uses(&block, &main, core::iter::empty(), core::iter::repeat_n(Value(2), 300)), [true, false, false, false]);
     }
 
     #[test]
