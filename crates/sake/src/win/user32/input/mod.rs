@@ -12,6 +12,7 @@ pub(in crate::win::user32) mod api;
 mod apply;
 pub(crate) mod cases;
 pub(crate) mod keyboard;
+pub(in crate::win::user32) mod focus;
 pub(crate) mod keynames;
 pub mod keys;
 pub(super) mod late;
@@ -25,7 +26,6 @@ pub(in crate::win::user32) mod send;
 pub(crate) mod buttons;
 pub(crate) mod capture;
 pub mod raw;
-pub(in crate::win::user32) mod focus;
 pub(in crate::win::user32) mod foreground;
 mod show;
 mod steps;
@@ -195,6 +195,8 @@ pub struct Desktop {
     /// 活性化とフォーカスのやりとりをしている相手の、別のスレッドのウィンドウ。やりとりの間の WM_SETFOCUS と
     /// WM_KILLFOCUS の wParam になる (Windows 実機 guest/mcivideo.golden: 動画の装置を閉じるとき)。
     pub partner: Option<Hwnd>,
+    /// SendInput で最後の入力を受けたプロセス。隠れたウィンドウを活性にすると前面へ来られる。
+    pub sender: Option<kome::ProcessId>,
     /// まだ積んでいないマウスの動き ([`late`])。
     pub(super) moved: Option<late::Moved>,
     serial: u64,
@@ -247,6 +249,7 @@ impl Desktop {
             capture: None,
             leaving: None,
             partner: None,
+            sender: None,
             moved: None,
             serial: 0,
         }
@@ -341,7 +344,7 @@ impl super::User {
         }
         let Some(active) = self.desktop.activation.active() else { return Ok(None) };
         let thread = self.window(active.0).ok_or(state("活性のウィンドウが無い"))?.thread;
-        match self.queues.get(&thread).and_then(|queue| queue.focus) {
+        match self.queues.get(&thread).and_then(|queue| queue.focus.hwnd()) {
             Some(focus) => Ok(Some((thread, focus))),
             None => Err(unsupported(INPUT, User32Case::KeyToActiveWithoutFocus)),
         }

@@ -1,0 +1,13 @@
+// guest/dlgchild.c の資源: 押しボタンと複数行の Edit のダイアログ (子のウィンドウは手続きが作る)。書体は guest/sakedlg.h の試験の書体。
+#pragma code_page(65001)
+
+LANGUAGE 0, 0
+
+CHILDDLG DIALOG 27, 47, 347, 224
+STYLE 0x90ca08c0
+CAPTION "Sake child"
+FONT 8, "SakeDlg Probe"
+BEGIN
+    CONTROL "", 101, "Edit", 0x50810844, 73, 9, 260, 120
+    CONTROL "OK", 1, "Button", 0x50010001, 211, 207, 60, 14
+END

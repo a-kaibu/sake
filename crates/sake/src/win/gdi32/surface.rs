@@ -380,6 +380,15 @@ impl Region {
         Region(self.0.iter().map(|part| part.intersect(area)).filter(|part| !part.is_empty()).collect())
     }
 
+    /// `area` を除いた残り。
+    ///
+    /// # 契約
+    /// - 後: 領域に含まれ `area` に含まれない点の領域 @test(regions_hold_exactly_their_points)
+    #[must_use]
+    pub fn without(&self, area: Area) -> Region {
+        Region(self.0.iter().flat_map(|part| part.subtract(area)).collect())
+    }
+
     /// 二つの領域の重なり。
     ///
     /// # 契約

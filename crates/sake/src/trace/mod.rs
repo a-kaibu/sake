@@ -22,7 +22,7 @@ mod replayer;
 pub mod scripted;
 pub mod text;
 
-pub use self::outputs::{FrameKey, SoundKey};
+pub use self::outputs::{FrameKey, PageKey, SoundKey};
 pub use self::recorder::Recorder;
 pub use self::replayer::Replayer;
 
@@ -212,6 +212,8 @@ pub enum Event {
     Frame(FrameKey),
     /// [`crate::host::Speaker::sound`]。
     Sound(SoundKey),
+    /// [`crate::host::Browser::page`]。
+    Page(PageKey),
 }
 
 /// 記録した実行の形。再生の前に、いまの実行と同じであることを確かめる。

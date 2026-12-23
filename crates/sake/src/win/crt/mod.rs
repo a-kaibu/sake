@@ -31,10 +31,70 @@ struct Case {
 }
 
 /// C のランタイムの扱わない使い方。
-static CASES: [Case; 64] = [
+static CASES: [Case; 79] = [
+    Case {
+        api: "IWebBrowser2::Navigate",
+        case: CrtCase::PageOtherThanBlank,
+    },
+    Case {
+        api: "IWebBrowser2::Navigate",
+        case: CrtCase::NavigateBeforeActiveOrAgain,
+    },
     Case {
         api: "LeaveCriticalSection",
         case: CrtCase::LeaveByNonOwner,
+    },
+    Case {
+        api: "Shell.Explorer",
+        case: CrtCase::DocumentNotOnHglobal,
+    },
+    Case {
+        api: "Shell.Explorer",
+        case: CrtCase::SiteRefusesInPlace,
+    },
+    Case {
+        api: "Shell.Explorer",
+        case: CrtCase::SiteWithoutWindow,
+    },
+    Case {
+        api: "Shell.Explorer",
+        case: CrtCase::SiteReplaced,
+    },
+    Case {
+        api: "Shell.Explorer",
+        case: CrtCase::RectOfInactive,
+    },
+    Case {
+        api: "Shell.Explorer",
+        case: CrtCase::DeadComponentDocument,
+    },
+    Case {
+        api: "Shell.Explorer",
+        case: CrtCase::InterfaceOfSite,
+    },
+    Case {
+        api: "Shell.Explorer",
+        case: CrtCase::UncalledMethod,
+    },
+    Case {
+        api: "Shell.Explorer",
+        case: CrtCase::AskedInterface,
+    },
+    Case {
+        api: "Shell.Explorer",
+        case: CrtCase::UnmeasuredClose,
+    },
+    Case {
+        api: "Shell.Explorer",
+        case: CrtCase::UnmeasuredVerb,
+    },
+    Case {
+        api: "Shell.Explorer",
+        case: CrtCase::AmbientOwnedValue,
+    },
+    Case {
+        api: "Shell.Explorer",
+        case: CrtCase::ViewNotCreated,
     },
     Case {
         api: "__getmainargs",

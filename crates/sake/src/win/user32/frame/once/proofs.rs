@@ -144,3 +144,22 @@ fn user_frame_era_metrics() {
     let [border, rest] = FrameEra::Padded.nonclient(words);
     assert_eq!((border, rest), (words[0], words[1]));
 }
+
+/// フォーカスを当てると最初のダイアログの準備だけが済む。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_metrics_focused() {
+    let initial = MetricsOnce { called: history(kani::any()), sized: history(kani::any()), dialog: kani::any() };
+    let mut after = initial;
+    after.focused();
+    assert_eq!(after, MetricsOnce { dialog: true, ..initial });
+    assert!(!after.first_dialog(kani::any()));
+}
+
+/// 題名の欄のある様式: WS_BORDER と WS_DLGFRAME が共に立つ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_captioned_style() {
+    let style: u32 = kani::any();
+    assert_eq!(crate::win::user32::frame::captioned(style), style & 0x0080_0000 != 0 && style & 0x0040_0000 != 0);
+}

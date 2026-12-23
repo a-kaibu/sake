@@ -92,12 +92,8 @@ pub struct Cursors {
     /// LoadIconA と LoadImageA が資源のアイコンの組に振った共有のハンドル: (モジュール, 名前, 大きさ) から。カーソルと同じハンドルの並び。
     /// 像を選ぶのは像を使うとき (組の中の選び方は、像を読む関数とともに測る)。ハンドルは [`Cursors::insert_icon`] だけが振る。
     icons: BTreeMap<(u32, crate::pe::Key, IconSize), Hcursor>,
-    /// WM_SETICON の大きいアイコンからウィンドウごとに作った小さいアイコン (WM_GETICON の ICON_SMALL2)。ハンドルは同じ並び。
-    derived: BTreeMap<super::Hwnd, Hcursor>,
     /// ExtractIconA が作った、共有でない資源のアイコン: ハンドルから像の組の (モジュール, 名前)。カーソルと同じハンドルの並び。
     extracted: BTreeMap<Hcursor, (u32, crate::pe::Key)>,
-    /// [`Cursors::extracted`] のうち、題名の欄のあるウィンドウのクラスのアイコンに使ったもの。
-    captioned: BTreeSet<Hcursor>,
     next: u32,
     /// スレッドごとのカーソルの表示の数 (ShowCursor)。表に無いスレッドは [`FIRST_SHOWN`]。
     shown: BTreeMap<ThreadId, i32>,
@@ -145,12 +141,12 @@ impl Cursors {
     /// `handle` が、像を読まずに振ったアイコンのハンドルか。
     ///
     /// # 契約
-    /// - 後: 資源のアイコンの共有のハンドルか、ウィンドウのために作った小さいアイコンか、ExtractIconA のアイコンなら真 @test(undrawn_pictures_are_refused)
+    /// - 後: 資源のアイコンの共有のハンドルか、ExtractIconA のアイコンなら真 @test(undrawn_pictures_are_refused)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, Hcursor) -> bool)]
     pub(super) fn undrawn(&self, handle: Hcursor) -> bool {
-        self.is_shared_icon(handle) || self.is_extracted(handle) || self.derived.values().any(|icon| *icon == handle)
+        self.is_shared_icon(handle) || self.is_extracted(handle)
     }
 
     /// スレッド `thread` の今のカーソルを `next` に替え、前のカーソルを返す。
@@ -186,15 +182,6 @@ impl Cursors {
         }
         self.cursors.remove(&handle);
         true
-    }
-
-    /// スレッド `thread` のカーソルを矢印にする (ダイアログのクラスのカーソル)。
-    ///
-    /// # 契約
-    /// - 後: 今のカーソルは矢印 @test(sake::guests dxclick::the_default_host_matches_windows)
-    /// - 変える: self
-    pub(super) fn show_arrow(&mut self, thread: ThreadId) {
-        self.select(thread, Some(ARROW));
     }
 
     /// カーソルを新しいハンドルで置く。
@@ -248,29 +235,15 @@ impl Cursors {
         Some(handle)
     }
 
-    /// ウィンドウ `hwnd` の、WM_SETICON の大きいアイコンから作った小さいアイコン。まだ無ければ作る。
+    /// WM_SETICON が大きいアイコンから作る小さいアイコンに、カーソルと同じ並びの新しいハンドルを振る。
     ///
     /// # 契約
     /// - 拒む: ハンドルが尽きれば `None`
-    /// - 後: ウィンドウごとに、[`Cursors::forget_derived_icon`] まで同じハンドル @test(sake::guests qlieform::the_default_host_matches_windows)
-    /// - 変える: self.derived, self.next
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&mut Self, super::Hwnd) -> Option<Hcursor>)]
-    pub(super) fn derived_icon(&mut self, hwnd: super::Hwnd) -> Option<Hcursor> {
-        if let Some(icon) = self.derived.get(&hwnd) {
-            return Some(*icon);
-        }
-        let handle = self.take()?;
-        self.derived.insert(hwnd, handle);
-        Some(handle)
-    }
-
-    /// ウィンドウ `hwnd` の、大きいアイコンから作った小さいアイコンを消す (大きいアイコンを替えたか、ウィンドウを壊した)。
-    #[flux_rs::spec(fn(&mut Self, super::Hwnd))]
-    pub(super) fn forget_derived_icon(&mut self, hwnd: super::Hwnd) {
-        self.derived.remove(&hwnd);
+    /// - 後: 次の奇数のハンドル (共有のアイコンではない) @test(sake::guests bigicon::the_default_host_matches_windows)
+    /// - 変える: self.next
+    /// - 失敗: 何も変えない @test(sake::guests bigicon::the_default_host_matches_windows)
+    pub fn make_icon(&mut self) -> Option<Hcursor> {
+        self.take()
     }
 
     /// 資源のアイコンの組から、共有でない新しいアイコンを作る。

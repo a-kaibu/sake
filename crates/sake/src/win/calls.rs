@@ -542,14 +542,15 @@ impl Windows {
         Ok(())
     }
 
-    /// ホストの資源を返す: 開いたファイルを全て閉じ、閉じていない音の流れを閉じる。終わり方に
+    /// ホストの資源を返す: 開いたファイルを全て閉じ、閉じていない音の流れと、開いたままの HTML の部品を閉じる。終わり方に
     /// 依らず、実行を終えるときに必ず通る ([`crate::run`] の `stop`)。二度目は何もしない。
     ///
     /// # 契約
     /// - 後: 開いたファイルを全て閉じ、閉じていない音の流れを閉じる知らせを出す。二度目は何もしない @test(a_step_limit_anywhere_returns_every_host_file)
-    /// - 変える: env, self.core, self.winmm, self.dsound
+    /// - 変える: env, self
     pub fn release_host(&mut self, env: &mut Env<'_>) {
         self.core.files.close_all(env.host);
+        self.pages_closed(env);
         for (target, object) in &mut self.dsound.objects {
             if let dsound::Kind::Buffer(buffer) = &mut object.kind {
                 dsound::playback::close(buffer, env, *target);

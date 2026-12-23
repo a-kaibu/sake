@@ -1,0 +1,31 @@
+//! 題名の欄の様式の証明 (cargo kani)。
+
+/// WM_STYLECHANGED の既定の処理が送るもの: 様式と拡張様式では、題名の欄とメニューがあるウィンドウはアイコンを尋ねた後ならいつもメニューの行の
+/// 知らせ (尋ねる前は拒む)、題名の欄だけのウィンドウはまだ尋ねていなければアイコンを尋ねる。題名の欄の無いウィンドウは、値が変わらないか、
+/// メニューも無くて拡張様式が変わるなら何も送らず、他の番号は値が変わらなければ何も送らない。任意の番号・様式・ウィンドウの形。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_style_change_asks() {
+    use crate::win::cases::User32Case;
+    use crate::win::user32::caption::{GWL_EXSTYLE, GWL_STYLE, StyleAnswer, style_change_answer};
+    let (index, old, new): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
+    let (captioned, menu, asked): (bool, bool, bool) = (kani::any(), kani::any(), kani::any());
+    let measured = index == GWL_EXSTYLE || index == GWL_STYLE;
+    let silent = old == new || (index == GWL_EXSTYLE && !menu);
+    match style_change_answer(index, [old, new], captioned, menu, asked) {
+        Ok(StyleAnswer::InitMenu) => assert!(measured && captioned && menu && asked),
+        Ok(StyleAnswer::AskIcons) => assert!(measured && captioned && !menu && !asked),
+        Ok(StyleAnswer::Nothing) => assert!((measured && captioned && !menu && asked) || (silent && !(measured && captioned))),
+        Err(User32Case::StyleChangedOtherIndex) => assert!(!measured && old != new),
+        Err(User32Case::StyleChangedOtherWindow) => assert!(measured && ((captioned && menu && !asked) || (!captioned && !silent))),
+        Err(_) => panic!("他の拒む形は無い"),
+    }
+}
+
+/// 題名の欄のアイコンの場所は、WS_CAPTION の二つのビットと WS_SYSMENU の全てがあるときだけ。任意の様式。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_shows_icon() {
+    let style: u32 = kani::any();
+    assert_eq!(crate::win::user32::caption::shows_icon(style), style & 0x00C8_0000 == 0x00C8_0000);
+}

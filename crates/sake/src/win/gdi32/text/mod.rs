@@ -39,7 +39,7 @@ use crate::win::kernel32::codepage::drawn_japanese;
 mod wire;
 mod encoding;
 pub(in crate::win) mod measured;
-mod metrics;
+pub(super) mod metrics;
 
 use self::raster::raster_of;
 use self::measured::{get_font_language_info, measured_of};
@@ -482,8 +482,6 @@ fn get_text_extent_ex_point_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, maxwid
     };
     let fitted = if fit == 0 {
         len
-    } else if maxwidth.cast_signed() < 0 {
-        0
     } else {
         u32::try_from(extents::fitting(&widths, maxwidth.cast_signed())).map_err(|_| unsupported(API, Gdi32Case::TooWide))?
     };

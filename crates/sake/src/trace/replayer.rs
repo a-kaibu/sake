@@ -12,8 +12,8 @@
 use kome::{Instant, InstanceId, IoId};
 
 use super::recorder::ticket_key;
-use super::{Divergence, Event, FrameKey, IoKey, Polled, SoundKey};
-use crate::host::{Change, Clock, WallClock, Work, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use super::{Divergence, Event, FrameKey, IoKey, PageKey, Polled, SoundKey};
+use crate::host::{Browser, Page, Change, Clock, WallClock, Work, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 
 /// 記録を再生するホスト。
 #[derive(Debug)]
@@ -282,6 +282,18 @@ impl Speaker for Replayer {
     /// - 失敗: 変えうる self.divergence — 最初の食い違いを覚える
     fn sound(&mut self, sound: Sound) {
         let key = Event::Sound(SoundKey::of(&sound));
+        self.take(|| format!("{key:?}"), |event| *event == key);
+    }
+}
+
+impl Browser for Replayer {
+    /// # 契約
+    /// - 拒む: 次の記録が同じ HTML の部品の変化 (部品・場所・時刻・文書の SHA-256) の `Page` でなければ、食い違いを覚える @test(a_changed_page_is_found)
+    /// - 後: 次の記録が同じ変化なら位置を進める @test(a_changed_page_is_found)
+    /// - 変える: self.at, self.divergence
+    /// - 失敗: 変えうる self.divergence — 最初の食い違いを覚える
+    fn page(&mut self, page: Page) {
+        let key = Event::Page(PageKey::of(&page));
         self.take(|| format!("{key:?}"), |event| *event == key);
     }
 }

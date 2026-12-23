@@ -64,7 +64,7 @@ fn row(ops: &[Op], width: i64, y: i64) -> String {
                         letter = '#';
                     }
                 }
-                Op::Brush(..) | Op::Fill(..) | Op::Text(..) => {}
+                Op::Brush(..) | Op::Fill(..) | Op::Text(..) | Op::Invert(_) | Op::Bitmap(..) => {}
             }
         }
         letter
@@ -78,7 +78,7 @@ fn text_at(look: Look, size: (u32, u32), text: i64) -> (i64, i64) {
 }
 
 const fn push(default: bool, pressed: bool, focused: bool) -> Look {
-    Look::Push { default, pressed, focused }
+    Look::Push { default, shown: Shown { checked: None, pressed, focused }, enabled: true }
 }
 
 const fn check(focused: bool) -> Look {

@@ -18,11 +18,13 @@ mod focus;
 mod outgoing;
 mod step;
 
+pub(super) use self::focus::refocus;
 pub use self::effect::{Effect, Hold};
+pub use self::focus::Focus;
 pub use self::step::{Done, Step};
 use self::focus::{drop_focus, focus, focus_if_none, settle, settled, unfocus};
 pub use self::outgoing::position;
-use self::outgoing::{global, send_now};
+use self::outgoing::send_now;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
@@ -92,6 +94,8 @@ pub enum Param {
     Pos(WindowPos),
     /// 送る間だけのウィンドウの DC (描ける範囲は更新の領域、無ければクライアントの全体)。
     Dc,
+    /// 送る間だけの領域のハンドル (クライアントの一部だけを描き直す WM_NCPAINT。[`super::exposure::frame_region`] が作る)。
+    Region(Hgdi),
     /// 送る間だけの、更新の領域だけに描けるウィンドウの DC (更新の領域が空ならどこにも描けない。Windows 実機 guest/formmove.golden)。
     UpdateDc,
     /// 送る間だけの、覚えた枠の描き直しの領域 ([`super::User::exposed`]) の HRGN (見えるまま動かしたウィンドウの WM_NCPAINT)。
@@ -110,8 +114,7 @@ pub enum Param {
         /// SWP_* の組。
         flags: u32,
     },
-    /// 送るときのウィンドウの位置と大きさの WINDOWPOS (後ろの窓 `after`、`flags`)。手続きが中身を
-    /// 変えたら扱わない。
+    /// 送るときのウィンドウの位置と大きさの WINDOWPOS ([`super::moving::standing`])。手続きが中身を変えたら扱わない。
     Placed {
         /// ウィンドウ。
         hwnd: Hwnd,
@@ -119,6 +122,17 @@ pub enum Param {
         after: u32,
         /// SWP_* の組。
         flags: u32,
+    },
+    /// [`Param::Placed`] に、動かすか枠を変える前のクライアントから変わらないもの (大きさ・左上) の旗も立てたもの。
+    Reshaped {
+        /// ウィンドウ。
+        hwnd: Hwnd,
+        /// Z 順で前に置くウィンドウ。
+        after: u32,
+        /// SWP_* の組。
+        flags: u32,
+        /// 動かすか枠を変える前のクライアントの長方形 (画面の座標)。
+        since: super::Rect,
     },
     /// WM_STYLECHANGING・WM_STYLECHANGED の STYLESTRUCT (前と後の様式)。手続きが中身を変えたら扱わない。
     Style([u32; 2]),
@@ -129,6 +143,8 @@ pub enum Param {
     MenuInit(Hwnd),
     /// 送るときのウィンドウのメニューと、送る間だけのウィンドウの DC の WM_UAHDRAWMENU の中身 ([`super::menu::draw_menu_bytes`])。
     MenuDraw(Hwnd),
+    /// 送るときに ComboBox の選んでいる項目の文字と終わりの NUL (選んでいなければ空の文字)。
+    Chosen(Hwnd),
     /// 送る間だけのウィンドウの DC で描く、メニューの行の項目の WM_UAHDRAWMENUITEM の中身 ([`super::menu::draw_item_bytes`])。
     MenuItem {
         /// ウィンドウ。
@@ -143,20 +159,10 @@ pub enum Param {
         /// 更新の領域を取り出してそこだけに描くか (偽ならクライアントの全体)。
         update: bool,
     },
-    /// 枠を変えた (SWP_FRAMECHANGED) 後の WM_WINDOWPOSCHANGED の WINDOWPOS: 送るときのウィンドウの位置と大きさと、
-    /// `flags` に、`client` (枠を変える前のクライアントの長方形) から大きさが変わらなければ SWP_NOCLIENTSIZE、左上が
-    /// 変わらなければ SWP_NOCLIENTMOVE を足したもの。手続きが中身を変えたら扱わない。
-    Framed {
-        /// ウィンドウ。
-        hwnd: Hwnd,
-        /// 枠を変える前のクライアントの長方形 (画面の座標)。
-        client: super::Rect,
-        /// 後ろの窓 (WINDOWPOS の hwndInsertAfter)。
-        after: u32,
-        /// SWP_* の組。
-        flags: u32,
-    },
 }
+
+// 列の段はどれも二つの引数を持ち、列を作るたびに確保される。一番大きい形 (WINDOWPOS の中身) より大きい形を足さない。
+const _: () = assert!(size_of::<Param>() <= 32);
 
 /// 結果の確かめ方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -322,9 +328,8 @@ pub(crate) fn run(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, steps: Vec<Step
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Option<&[u8]>) -> Result<(super::Rect, super::Rect), End>)]
 fn calculated(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, first: Option<&[u8]>) -> Result<(super::Rect, super::Rect), End> {
     let rect = ctx.dll_mut().placing.remove(&hwnd).ok_or(state("移す先の長方形が無い"))?;
-    let answer = super::Rect::from_bytes(calc_client(first)?);
     let family = ctx.dll().window(hwnd.0).ok_or(state("移すウィンドウが無い"))?.family;
-    Ok((rect, global(ctx.dll(), family, answer)?))
+    Ok((rect, super::moving::heard(ctx.dll(), family, super::Rect::from_bytes(calc_client(first)?))?))
 }
 
 /// 送ったメッセージの手続きが戻った。
@@ -516,6 +521,10 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                 input::apply(user, env, effect)?;
                 Vec::new()
             }
+            Step::Quiet(hwnd) => {
+                super::control::paint::quiet(ctx, hwnd)?;
+                Vec::new()
+            }
             Step::Succeed => {
                 ctx.set_last_error(crate::win::error::WinError::SUCCESS)?;
                 Vec::new()
@@ -574,6 +583,8 @@ fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, done: Done) -> Result<R
         Done::Value(value) => Ok(Reply::Return(value)),
         Done::Retrieve(retrieve) => super::retrieve::resumed(ctx, thread, retrieve),
         Done::Destroy { hwnd, done } => super::destroy::destroy_hidden(ctx, hwnd, done),
+        Done::Descendants { hwnd, index, done } => super::destroy::destroy_child(ctx, hwnd, index, done),
+        Done::Refocus(hwnd) => refocus(ctx, thread, hwnd),
         Done::BeginPaint(painting) => super::paint::begin_paint_done(ctx, painting),
         Done::MenuBar(placing) => super::menu::placed(ctx, placing),
         Done::ModalBegin(hwnd) => super::dialog::modal::begin(ctx, thread, hwnd),

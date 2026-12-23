@@ -165,7 +165,7 @@ fn gdi_system_doubles() {
     assert_eq!(doubles(code, Some(double), CodePage::Western), Some(outside));
 }
 
-/// 任意の訳とコードページと幅で、932 の名前そのものの可変の面だけが 0x32、等幅は断り、他は 0 であること。
+/// 任意の訳とコードページと幅で、テンプレートの形で、932 の DLGTEMPLATEEX の名前そのものの面だけが可変の 0x32 か等幅の 0x31、他は 0 であること。
 #[kani::proof]
 #[kani::unwind(1)]
 fn gdi_dialog_pitch() {
@@ -177,9 +177,10 @@ fn gdi_dialog_pitch() {
     };
     let page = any_code_page();
     let fixed: bool = kani::any();
-    let named = choice == Choice::Named && matches!(page, CodePage::Japanese);
-    let want = if !named { Some(0) } else if fixed { None } else { Some(0x32) };
-    assert_eq!(super::dialog_pitch(choice, page, fixed), want);
+    let extended: bool = kani::any();
+    let named = extended && choice == Choice::Named && matches!(page, CodePage::Japanese);
+    let want = if !named { 0 } else if fixed { 0x31 } else { 0x32 };
+    assert_eq!(super::dialog_pitch(choice, page, extended, fixed), want);
 }
 
 /// 任意の 32 ビットの文字の引数と文字集合で、上の 16 ビットは答えを変えず、SHIFTJIS_CHARSET の先のバイトを持つ値だけが

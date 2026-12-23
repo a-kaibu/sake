@@ -90,7 +90,8 @@
 //!   (DeleteObject の答え、gdi32/deletion.rs)。`let Some` で `None` を先に片付け、列挙子を一度だけ分けて腕の中で if を使う。
 //! - 何にも合う条件付きの腕と条件付きの Some の腕を一つの match に並べる (`match length { _ if !existed => .., Some(n) if how == X => .., .. }`):
 //!   flux-refineck の type_env.rs が内部の誤りで止まった (CreateFileA、kernel32/open.rs)。組の中の Some の腕
-//!   (`(Some(axis), place) if ..`、dinput8/mouse.rs) でも止まった。条件を match の前の if で判定する。
+//!   (`(Some(axis), place) if ..`、dinput8/mouse.rs) と、何にも合う組の腕 (`(a, b) if a == b`、user32/dialog/show.rs) でも
+//!   止まった。条件を match の前の if で判定する。
 //! - self の欄を写す if let に && で条件を続け、中で self のメソッドを呼ぶ (`if let Some(c) = self.coming && c.0 == h.0 { self.replace(..); }`):
 //!   合流で E0999 で止まった (user32/input/activation.rs)。欄を先に写し、真偽値を作ってから分ける。
 //! - 逆にした繰り返しを写して集める (`w.children.iter().rev().copied().collect()` と `pending.extend(w.children.iter().rev().copied())`):

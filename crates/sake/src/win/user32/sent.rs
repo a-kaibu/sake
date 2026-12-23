@@ -238,7 +238,7 @@ pub(crate) fn thread_exited(user: &mut User, env: &mut Env<'_>, thread: ThreadId
     for step in queue.incoming() {
         match step {
             Step::Send(Send { check: Check::Reply(sender), .. }) => senders.push(*sender),
-            Step::Send(_) | Step::Focus(_) | Step::FocusIfNone(_) | Step::FocusActivated(_) | Step::FocusBeforePaint(_) | Step::Unfocus | Step::DropFocus | Step::CarryShown(_) | Step::SameClient { .. } | Step::AskIcons(_) | Step::LoadIcons | Step::Accelerate(_, _) | Step::Dialog { .. } | Step::Repaint(_) | Step::Paint(_) | Step::Painted(_) | Step::Effect(_) | Step::Succeed | Step::Error(_) => {}
+            Step::Send(_) | Step::Focus(_) | Step::FocusIfNone(_) | Step::FocusActivated(_) | Step::FocusBeforePaint(_) | Step::Unfocus | Step::DropFocus | Step::CarryShown(_) | Step::SameClient { .. } | Step::AskIcons(_) | Step::LoadIcons | Step::Accelerate(_, _) | Step::Repaint(_) | Step::Paint(_) | Step::Painted(_) | Step::Dialog { .. } | Step::Effect(_) | Step::Quiet(_) | Step::Succeed | Step::Error(_) => {}
         }
     }
     for sender in senders {

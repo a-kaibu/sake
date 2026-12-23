@@ -89,6 +89,14 @@ fn user_hide_case() {
     }
 }
 
+/// IsIconic: 様式の WS_MINIMIZE だけで決まる。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_iconic_style() {
+    let style: u32 = kani::any();
+    assert_eq!(super::iconic_answer(style), (style >> 29) & 1);
+}
+
 /// 重なるウィンドウの様式は WS_CLIPSIBLINGS だけが足され、子の様式はそのまま。二度書いても同じ。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -247,14 +255,22 @@ fn user_style_rewrite() {
     assert_eq!(style_rewrite_case(old, new, visible, menu, children), expected);
 }
 
-/// SetWindowLongA の GWL_EXSTYLE は今と同じ値か WS_EX_TOPMOST だけを足す値を受け、拡張様式を変えない。任意の様式。
+/// SetWindowLongA の GWL_EXSTYLE は、WS_EX_ACCEPTFILES (0x10) と WS_EX_WINDOWEDGE (0x100、外す向きだけ) だけの変化か、WS_EX_TOPMOST (8) だけを
+/// 足す値を受ける。ウィンドウの拡張様式で変わるのは WS_EX_ACCEPTFILES だけで、知らせる値は足せない WS_EX_TOPMOST の他は渡した値。任意の様式。
 #[kani::proof]
 #[kani::unwind(5)]
 fn user_ex_style_rewrite() {
     let [old, value]: [u32; 2] = kani::any();
+    let topmost = value ^ old == 8 && old & 8 == 0;
+    let written = (old ^ value) & !0x110 == 0 && (old & 0x100 != 0 || value & 0x100 == 0);
     match crate::win::user32::place::style::ex_style_rewrite(old, value) {
-        Ok(new) => assert!(new == old && (value == old || (old ^ value == 8 && value & 8 == 8))),
-        Err(_) => assert!(value != old && (old & 8 == 8 || value != old + 8)),
+        Ok(styles) => {
+            assert!(topmost || written);
+            assert_eq!(styles.stored & !0x10, old & !0x10);
+            assert_eq!(styles.stored & 0x10, value & 0x10);
+            assert_eq!(styles.told, if topmost { old } else { value });
+        }
+        Err(_) => assert!(!topmost && !written),
     }
 }
 

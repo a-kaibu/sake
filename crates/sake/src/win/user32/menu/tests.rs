@@ -63,7 +63,7 @@ fn destroying_a_system_menu_or_a_submenu_is_refused() {
     assert_eq!([first, linked].map(|menu| ending_of(&user, menu)), [Err(User32Case::DestroySubmenu); 2]);
     assert_eq!(ending_of(&user, holder), Ok(Ending::Gone));
     if let Some(window) = user.windows.get_mut(&Hwnd(2)) {
-        window.menu = Some(WindowMenu { handle: holder, items: Vec::new() });
+        window.menu = Some(WindowMenu { handle: holder, items: Box::default() });
     }
     assert_eq!(ending_of(&user, holder), Ok(Ending::KeepsRow));
 }

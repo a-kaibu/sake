@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 
-use sake::host::{fold_name, await_settled, Change, Clock, WallClock, Work, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use sake::host::{fold_name, await_settled, Change, Clock, WallClock, Work, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 use sake::guest::len64;
 use sake::host::virtual_time::VirtualTime;
 use sake::text::Wtf8;
@@ -21,6 +21,7 @@ use sake::text::Wtf8;
 mod disk;
 mod device;
 mod errors;
+mod sinks;
 mod program;
 
 use self::device::Device;
@@ -468,15 +469,6 @@ impl Screen for NativeHost {
             Device::Absent | Device::Script(_) => {}
         }
     }
-}
-
-impl Speaker for NativeHost {
-    // コマンドの実ホストは音の装置を持たない。鳴らした音はゲストへ何も返さないので、捨てても
-    // ゲストの振る舞いは変わらない (音を受け取るのは公開の接続 sake::session::Session の出力)。
-    /// # 契約
-    /// - 後: 何もしない (端末の実ホストには音の出力が無い) @test(the_command_records_replays_and_minimizes_a_native_run)
-    /// - 変える: なし
-    fn sound(&mut self, _sound: Sound) {}
 }
 
 impl Input for NativeHost {

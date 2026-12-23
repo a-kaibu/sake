@@ -3,7 +3,7 @@
 
 use kome::{Instant, InstanceId, IoId};
 
-use super::{Change, Clock, Console, Control, FileToken, Finished, Frame, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, Screen, Sound, Speaker, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use super::{Browser, Page, Change, Clock, Console, Control, FileToken, Finished, Frame, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, Screen, Sound, Speaker, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 
 impl<T: Namespace + ?Sized> Namespace for &mut T {
     fn open(&mut self, path: &HostPath, how: OpenHow) -> Result<Opened, StorageError> {
@@ -98,6 +98,12 @@ impl<T: Speaker + ?Sized> Speaker for &mut T {
 impl<T: Screen + ?Sized> Screen for &mut T {
     fn frame(&mut self, frame: Frame) {
         (**self).frame(frame);
+    }
+}
+
+impl<T: Browser + ?Sized> Browser for &mut T {
+    fn page(&mut self, page: Page) {
+        (**self).page(page);
     }
 }
 

@@ -14,10 +14,12 @@ use crate::win::user32::control::control_proc;
 use crate::win::user32::derived::combo::combo_proc;
 use crate::win::user32::derived::tab::tab_proc;
 use crate::win::user32::msg::peek_message;
+use crate::win::user32::page::{page_close, page_load, page_open};
 
 /// kernelbase.dll と quartz.dll だけが呼ぶ関数と、システムのコントロール (Static・Button など) のウィンドウの手続きの入口 (ControlProc、引き継いだクラスの
-/// ウィンドウも受ける ComboBoxProc・TabProc と、一行の Edit の手続きを GetWindowLongA で読んだときの EditProcA)、comctl32 の平らなスクロールバーがウィンドウの手続きに差し替える入口 (FlatProc)。
-pub static APIS: [Api; 29] = [
+/// ウィンドウも受ける ComboBoxProc・TabProc と、一行の Edit の手続きを GetWindowLongA で読んだときの EditProcA)、comctl32 の平らなスクロールバーがウィンドウの手続きに差し替える入口 (FlatProc) と、WebBrowser の部品
+/// (guest/crt/sakeweb.c) が HTML の描画をランタイムの側へ任せる口 (PageOpen・PageLoad・PageClose)。
+pub static APIS: [Api; 32] = [
     api!(Sake, "SectionWait", section_wait),
     api!(Sake, "SectionWake", section_wake),
     api!(Sake, "ParkEnter", park_enter),
@@ -34,6 +36,9 @@ pub static APIS: [Api; 29] = [
     api!(Sake, "FlatProc", flat_proc, crate::win::api::FirstUse::UNMEASURED),
     api!(Sake, "TabProc", tab_proc, crate::win::api::FirstUse::BOTH),
     api!(Sake, "EditProcA", control_proc, crate::win::api::FirstUse::UNMEASURED),
+    api!(Sake, "PageOpen", page_open),
+    api!(Sake, "PageLoad", page_load),
+    api!(Sake, "PageClose", page_close),
     api!(Sake, "MusicGraph", music_graph),
     api!(Sake, "MpegOpen", mpeg_open),
     api!(Sake, "MpegClose", mpeg_close),

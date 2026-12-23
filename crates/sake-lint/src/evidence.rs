@@ -69,9 +69,16 @@ pub(crate) const PROOFS_RULE: Rule = Rule {
         |repo| repo.edit(PROOFS_TSV, |text| text.lines().skip(1).flat_map(|line| [line, "
 "]).collect()),
         // マージで両方の宣言を残したもの (Kani のときだけコンパイルが通らない)。
-        |repo| repo.append("crates/sake/src/win/user32/place.rs", "#[cfg(kani)]\nmod proofs;"),
+        |repo| repo.append("crates/sake/src/win/user32/moving.rs", "#[cfg(kani)]\nmod proofs;"),
+        // マージで宣言を落としたもの (Kani が証明を一つも見ない)。
+        |repo| repo.edit("crates/sake/src/win/user32/place.rs", |text| text.replace("mod proofs;", "")),
     ],
 };
+
+/// 証明のモジュールの宣言か (見える範囲は `mod proofs;`・`pub(super) mod proofs;`・`pub(crate) mod proofs;` のどれでもよい)。
+fn declares_proofs(line: &str) -> bool {
+    line == "mod proofs;" || line.starts_with("pub(") && line.ends_with(") mod proofs;")
+}
 
 /// 全ての証明が表にあり、表の全ての行が証明を指す。
 pub(crate) fn proofs_listed(repo: &Repo, report: &mut Report) {
@@ -99,8 +106,16 @@ pub(crate) fn proofs_listed(repo: &Repo, report: &mut Report) {
     }
     // 証明のモジュールは cfg(kani) の中なので、二重の宣言はふつうのビルドでは見えない。
     for (path, text) in repo.under("crates/", ".rs") {
-        for (at, _) in text.lines().enumerate().filter(|(_, line)| *line == "mod proofs;").skip(1) {
+        for (at, _) in text.lines().enumerate().filter(|(_, line)| declares_proofs(line)).skip(1) {
             report.add(path, at.saturating_add(1), "`mod proofs;` が二つある (Kani のビルドが通らない)");
+        }
+    }
+    // どのファイルも宣言していない証明は、コンパイルもされず Kani が確かめない。
+    for (path, _) in repo.under("crates/", "/proofs.rs") {
+        let folder = path.trim_end_matches("/proofs.rs");
+        let parents = [format!("{folder}.rs"), format!("{folder}/mod.rs"), format!("{folder}/lib.rs"), format!("{folder}/main.rs")];
+        if !parents.iter().any(|parent| repo.text(parent).lines().any(declares_proofs)) {
+            report.add(path, 1, "`mod proofs;` で宣言するファイルが無い (Kani が確かめない)");
         }
     }
     // ゲストの C の証明 (CBMC、scripts/ci/kani.py が動かす): `/* cbmc::proof */` の次の行の `void 名前(void) {`。

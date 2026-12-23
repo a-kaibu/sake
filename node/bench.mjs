@@ -113,6 +113,21 @@ async function compare(sides, { warm, pairs, runs }) {
   return ratios;
 }
 
+v8.setFlagsFromString("--expose-gc");
+const collect = vm.runInNewContext("gc");
+
+// sake を作って読み込み、読み込みのごみ (読んだ sake_node.wasm の約 20 MB のバイト列など) を片付けてから渡す。片付けずに渡すと、
+// V8 が実行の途中でそれを解放し、その時間が実行の CPU 時間に入る。解放の時間は malloc が大きさごとに選ぶ置き場で変わるので、
+// 前と後で wasm の大きさが違うだけで、いつも同じ側が 2 ms ほど遅く出る。
+async function loaded(SakeClass, guests, wasmPath) {
+  const sake = new SakeClass(guests, { quiet: true, freshBlocks: true });
+  await sake.load(wasmPath);
+  // 読み込んだ job の間は、その job で触れたものが片付かないので、次の job まで待つ。
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  collect();
+  return sake;
+}
+
 if (process.argv[2] === "--test-ab") {
   // V8 が落ち着く前の回を比べない。
   assert.ok(settled({ warm: SETTLED }));
@@ -138,8 +153,6 @@ if (process.argv[2] === "--test-ab") {
   // いることを示す)。温める回は比に入らない (遅い初めの 2 回を比べない)。
   const empty = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "sake-ab-")), "empty.wasm");
   fs.writeFileSync(empty, Uint8Array.of(0, 0x61, 0x73, 0x6d, 1, 0, 0, 0));
-  v8.setFlagsFromString("--expose-gc");
-  const collect = vm.runInNewContext("gc");
   const compile = WebAssembly.compile;
   const modules = [];
   WebAssembly.compile = async (bytes) => {
@@ -153,6 +166,11 @@ if (process.argv[2] === "--test-ab") {
     collect();
     return modules.map((module) => module.deref() !== undefined);
   };
+  // 読み込みのごみは、実行の時間を測り始める前に片付いている。読み込んだ sake 自身は残る。
+  const garbage = await loaded(class {
+    async load() { this.bytes = new WeakRef(new Uint8Array(1 << 20)); }
+  }, undefined, empty);
+  assert.ok(garbage.bytes.deref() === undefined, "読み込みのごみが残っている");
   const calls = { after: 0, before: 0 };
   const fake = (name) => async () => ({ cpuMicros: ++calls[name] <= 2 ? 1000 : { after: 150, before: 100 }[name] });
   let sides = { after: await Side.open(undefined, empty, fake("after")), before: await Side.open(undefined, empty, fake("before")) };
@@ -225,8 +243,7 @@ const busy = (millis) => {
 // 選べた版 (既定は使い回す) でも同じ条件にするため freshBlocks を渡す (今の sake.mjs は受けずに捨てる)。
 // `cpuMicros` は実行 (と遅らせた分) のこのプロセスの CPU 時間。
 async function once(SakeClass, wasmPath, scenario, factor) {
-  const sake = new SakeClass(dir, { quiet: true, freshBlocks: true });
-  await sake.load(wasmPath);
+  const sake = await loaded(SakeClass, dir, wasmPath);
   const exe = fs.readFileSync(path.join(dir, scenario.exe));
   const cpu = process.cpuUsage();
   const result = sake.run(exe, { translate: scenario.translate });

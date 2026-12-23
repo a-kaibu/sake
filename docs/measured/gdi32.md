@@ -137,6 +137,8 @@ guest/gdiround.golden の 3 ケースは三者一致。さらに角 1..40 x 1..4
 
 - MS Shell Dlg 2 は Tahoma に置き換わる (8 ポイントは高さ 13・上 11、ダイアログの基準の単位 6x13)。機械に無い書体は、文字集合 0 なら
   Arial になる。Tahoma に無い文字の繋ぎの先の最初は MS UI Gothic
+- 日本語版 (932、guest/dlgpitch.ja-golden、808、2026-12-22、体験版 2061): 論理フォントの lfPitchAndFamily は、DIALOGEX で面の名前を
+  書けば等幅 0x31・可変 0x32、古い DIALOG は 0。DS_SHELLFONT は関わらない。名前は書いた綴り (英語か日本語) のまま
 - 無い書体を名指すダイアログは System の書体で作る (ダイアログの基準の単位は 8x18)
 
 ## テキスト計測 (gditext.golden で確定)

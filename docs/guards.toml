@@ -1032,7 +1032,7 @@ functions = [
     "crates/sake/src/win/user32/frame.rs placement",
     "crates/sake/src/win/user32/api.rs get_class_info_a",
     "crates/sake/src/win/user32/menu/system.rs get_system_menu",
-    "crates/sake/src/win/user32/winicon.rs icon_message",
+    "crates/sake/src/win/user32/title_icons.rs set",
     "crates/sake/src/win/kernel32/dynamic.rs Windows::imported_table",
 ]
 

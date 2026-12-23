@@ -144,7 +144,8 @@ fn input_event(words: [u32; 7], screen: Screen) -> Result<Sent, End> {
     }
 }
 
-/// 全ての INPUT を出来事にしてから、順に注入して個数を返す。
+/// 全ての INPUT を出来事にしてから、順に注入し、呼んだプロセスを最後の入力を受けたもの ([`crate::win::user32::input::Desktop::sender`]) にして
+/// 個数を返す。
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::user32) fn send_input(ctx: &mut Ctx<'_, '_, User>, (count, inputs, size): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "SendInput";
@@ -181,5 +182,7 @@ pub(in crate::win::user32) fn send_input(ctx: &mut Ctx<'_, '_, User>, (count, in
             }
         }
     }
+    let process = ctx.core().process;
+    ctx.dll_mut().desktop.sender = Some(process);
     Ok(Reply::Return(count))
 }
