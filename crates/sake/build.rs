@@ -29,6 +29,9 @@
 //! ミキサーの能力・線・コントロールの表 (`OUT_DIR/mixer_table.rs`) も guest/mixer.golden から作る (build/mixer.rs)。
 //! EnumSystemLocalesEx の地域と GetLocaleInfoEx の値の表 (`OUT_DIR/locale_names_table.rs`) も guest/localesex.golden から
 //! 作る (build/localenames.rs)。
+//! 地域の番号と名前の表 (`OUT_DIR/locale_ids_table.rs`) は guest/localetab.golden から、8.3 の名前の OEM の大文字の表
+//! (`OUT_DIR/oem_upper_table.rs`) は guest/localeids.golden から、番号の表に無い書き方の表
+//! (`OUT_DIR/locale_alias_table.rs`) は guest/localeform.golden から作る (build/localeids.rs)。
 //!
 //! 音の圧縮の駆動部の表 (`OUT_DIR/acm_table.rs`) は guest/dxsound.golden から作る (build/acm.rs)。
 //! usp10 の文字の種類の表 (`OUT_DIR/scripts_table.rs`) と、寸法を全て測ったフォントの表 (`OUT_DIR/measured_fonts_table.rs`) も
@@ -79,6 +82,8 @@ mod halftone;
 mod firstcalls;
 #[path = "build/indexed.rs"]
 mod indexed;
+#[path = "build/localeids.rs"]
+mod localeids;
 #[path = "build/localenames.rs"]
 mod localenames;
 #[path = "build/menu.rs"]
@@ -108,7 +113,7 @@ use std::{
 };
 
 /// golden `golden` を `generate` で表にして `OUT_DIR/<name>` に書き、golden が変われば作り直すよう cargo に伝える。
-fn emit(out: &Path, golden: &Path, name: &str, generate: fn(&str) -> Result<String, String>) -> Result<(), Box<dyn Error>> {
+fn emit(out: &Path, golden: &Path, name: &str, generate: impl Fn(&str) -> Result<String, String>) -> Result<(), Box<dyn Error>> {
     println!("cargo:rerun-if-changed={}", golden.display());
     let table = generate(&fs::read_to_string(golden)?).map_err(|error| format!("{}: {error}", golden.display()))?;
     fs::write(out.join(name), literal::readable(&table))?;
@@ -258,6 +263,24 @@ fn spi_table(guest: &Path, out: &Path, parameters: &Path) -> Result<(), Box<dyn 
     Ok(())
 }
 
+/// 地域の名前・並べ方の違う地域・既定の地域・番号・別の書き方・OEM の大文字の表を作り、読んだ goldens を返す。
+fn locale_tables(guest: &Path, out: &Path) -> Result<[PathBuf; 6], Box<dyn Error>> {
+    let localesex = guest.join("localesex.golden");
+    emit(out, &localesex, "locale_names_table.rs", localenames::generate)?;
+    let localealt = guest.join("localealt.golden");
+    emit(out, &localealt, "locale_alternates_table.rs", localenames::alternates)?;
+    let localedef = guest.join("localedef.golden");
+    emit(out, &localedef, "locale_defaults_table.rs", localenames::defaults)?;
+    let numbered = guest.join("localetab.golden");
+    emit(out, &numbered, "locale_ids_table.rs", localeids::generate)?;
+    let ids = guest.join("localeids.golden");
+    emit(out, &ids, "oem_upper_table.rs", localeids::oem_upper)?;
+    let numbers = fs::read_to_string(&numbered)?;
+    let forms = guest.join("localeform.golden");
+    emit(out, &forms, "locale_alias_table.rs", |golden| localeids::aliases(golden, &numbers))?;
+    Ok([localesex, localealt, localedef, numbered, ids, forms])
+}
+
 /// Direct3D 9 の能力の表と、状態のブロックの覚える番号の表。読んだ golden を返す
 fn d3d9_tables(guest: &Path, out: &Path) -> Result<Vec<PathBuf>, Box<dyn Error>> {
     let blocks = guest.join("d3d9block.golden");
@@ -403,21 +426,6 @@ fn keyboard_tables(guest: &Path, out: &Path) -> Result<[PathBuf; 3], Box<dyn Err
     emit(out, dxutwin, "access_keys_table.rs", spi::access_keys)?;
     emit(out, keynames, "keys_table.rs", keys::generate)?;
     emit(out, charpages, "charpages_table.rs", charpages::generate)?;
-    Ok(files)
-}
-
-/// 地域の名前・別の名前・既定の地域の表。
-///
-/// # 契約
-/// - 拒む: ファイルを読み書きできないか、出力の形が違えば `Err`
-/// - 後: 三つの表を書き、読んだファイル
-/// - 失敗: 外の世界 (前の表を書いている)
-fn locale_tables(guest: &Path, out: &Path) -> Result<[PathBuf; 3], Box<dyn Error>> {
-    let files = ["localesex.golden", "localealt.golden", "localedef.golden"].map(|name| guest.join(name));
-    let [names, alternates, defaults] = &files;
-    emit(out, names, "locale_names_table.rs", localenames::generate)?;
-    emit(out, alternates, "locale_alternates_table.rs", localenames::alternates)?;
-    emit(out, defaults, "locale_defaults_table.rs", localenames::defaults)?;
     Ok(files)
 }
 

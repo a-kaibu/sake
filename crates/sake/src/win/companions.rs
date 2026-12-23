@@ -17,7 +17,7 @@ const FIRST: [&str; 3] = ["ntdll", "kernel32", "kernelbase"];
 
 /// 表の DLL と、それを読み込むと一緒に読み込まれる DLL (どちらも ".dll" を外した小文字。名前の順。どのプロセスにもある ntdll・kernel32・
 /// kernelbase は書かない)。
-static CLOSURES: [(&str, &[&str]); 80] = [
+static CLOSURES: &[(&str, &[&str])] = &[
     ("advapi32", &["msvcrt", "rpcrt4", "sechost"]),
     ("amstream", &[
         "advapi32", "combase", "crypt32", "dciman32", "ddraw", "dxcore", "dxgi", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt",
@@ -554,7 +554,7 @@ mod tests {
     #[test]
     fn the_closures_are_sorted_and_name_real_modules() {
         assert!(CLOSURES.windows(2).all(|pair| matches!(pair, [(before, _), (after, _)] if before < after)));
-        for (name, loads) in CLOSURES {
+        for &(name, loads) in CLOSURES {
             assert!(loads.windows(2).all(|pair| matches!(pair, [before, after] if before < after)), "{name}");
             assert_eq!(closure(name), Some(loads));
         }

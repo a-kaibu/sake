@@ -133,6 +133,7 @@
 //! - for の中で `&mut` で貸した変数を、後の `if let` の中で欄へ移す (`for .. { swap(.., &mut carried); } if let Some(flip) = .. { flip.front = carried; }`):
 //!   「error jumping to join point」で止まった (裏の面の画素を回す、win/d3d9/present.rs)。`Option::take` で取り出し、条件なしに戻す。
 
+mod arms;
 mod breaks;
 mod calls;
 mod carried;
@@ -383,6 +384,7 @@ fn one_file(path: &str, text: &str, fluxed: bool, report: &mut Report) {
     let lines: Vec<&str> = text.lines().collect();
     calls::check(path, text, report);
     chains::check(path, &lines, report);
+    arms::check(path, &lines, report);
     kept::check(path, &lines, report);
     loops::check(path, &lines, report);
     for (at, _) in lines.iter().enumerate().filter(|(_, line)| paired_tables(line)) {
@@ -426,6 +428,9 @@ fn one_file(path: &str, text: &str, fluxed: bool, report: &mut Report) {
         }
         if line.contains(".split(|") && line.contains(".peekable()") {
             report.add(path, at.saturating_add(1), "閉包で分けたスライスの繰り返しを peekable にすると Flux が ICE で止まる (projections.rs の impossible case reached。collect した Vec を添字つきで回す)");
+        }
+        if line.contains(".split(|") && line.contains(").skip(") {
+            report.add(path, at.saturating_add(1), "閉包で分けたスライスの繰り返しに skip を続けると Flux が ICE で止まる (projections.rs の impossible case reached。for 文で部分を数える)");
         }
         if self_field_argument(line) {
             report.add(path, at.saturating_add(1), "self のメソッドに self の欄の欄をそのまま渡して ? で抜けると Flux が ICE で止まる (place_ty.rs。先に let で写してから渡す)");

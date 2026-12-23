@@ -162,7 +162,7 @@ fn indent(line: &str) -> usize {
 }
 
 /// 関数の始まりの行か。
-fn starts_function(line: &str) -> bool {
+pub(super) fn starts_function(line: &str) -> bool {
     let body = line.trim_start();
     !body.starts_with("//") && (body.starts_with("fn ") || body.contains(" fn "))
 }
@@ -170,6 +170,31 @@ fn starts_function(line: &str) -> bool {
 /// 小文字の変数の名前か。
 pub(super) fn variable(name: &str) -> bool {
     !name.is_empty() && name.bytes().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
+}
+
+/// 行 `at` を包む行の頭の並び (内側から、関数の始まりの手前まで)。
+///
+/// # 契約
+/// - 後: `at` より上の、字下げが順に浅くなる行の、字下げを除いた中身
+pub(super) fn enclosing<'a>(lines: &[&'a str], at: usize) -> Vec<&'a str> {
+    let mut depth = lines.get(at).map_or(0, |line| indent(line));
+    let mut found = Vec::new();
+    for outer in lines.iter().take(at).rev().filter(|outer| !outer.trim().is_empty()) {
+        if indent(outer) >= depth {
+            continue;
+        }
+        depth = indent(outer);
+        if starts_function(outer) {
+            break;
+        }
+        found.push(outer.trim_start());
+    }
+    found
+}
+
+/// 繰り返しの始まりの行か。
+pub(super) fn starts_loop(body: &str) -> bool {
+    ["for ", "while ", "loop {"].iter().any(|word| body.starts_with(word))
 }
 
 /// 二重より深い繰り返しの中で、`?` で抜けるメソッドの答えを変数へ入れ直す行の番号。
@@ -180,24 +205,7 @@ fn reassigned_in_nested_loop(lines: &[&str]) -> Vec<usize> {
     let mut found = Vec::new();
     for (at, line) in lines.iter().enumerate() {
         let Some((name, rest)) = line.trim().split_once(" = self.") else { continue };
-        if !variable(name) || !rest.ends_with(")?;") {
-            continue;
-        }
-        let (mut depth, mut loops) = (indent(line), 0_usize);
-        for outer in lines.iter().take(at).rev().filter(|outer| !outer.trim().is_empty()) {
-            if indent(outer) >= depth {
-                continue;
-            }
-            depth = indent(outer);
-            if starts_function(outer) {
-                break;
-            }
-            let body = outer.trim_start();
-            if ["for ", "while ", "loop {"].iter().any(|word| body.starts_with(word)) {
-                loops = loops.saturating_add(1);
-            }
-        }
-        if loops >= 2 {
+        if variable(name) && rest.ends_with(")?;") && enclosing(lines, at).into_iter().filter(|body| starts_loop(body)).count() >= 2 {
             found.push(at);
         }
     }
@@ -490,41 +498,6 @@ fn broken(rest: &[u8], lacking: usize) -> bool {
 }
 ";
 
-const RUNS: &str = "
-fn broken(colors: &[u32]) -> usize {
-    let mut count = 0;
-    for run in colors.chunk_by(|a, b| a == b) {
-        count += run.len();
-    }
-    count
-}
-";
-
-const GUARDED: &str = "
-impl Broken {
-    fn over(&mut self, value: u64) -> u64 {
-        if let Some((key, answer)) = self.last
-            && key == value
-        {
-            return answer;
-        }
-        self.last = Some((value, value));
-        value
-    }
-}
-";
-
-const TWICE: &str = "
-fn broken(window: &Window, visible: impl Fn(&&Hwnd) -> bool) -> usize {
-    window.children.iter().filter(visible).filter(|child| child.0 != 0).count()
-}
-";
-
-/// 自己試験: 見える子を、二度続けて絞る。
-pub(super) fn twice(repo: &mut Repo) {
-    repo.append("crates/sake/src/win/user32/form.rs", TWICE);
-}
-
 /// 自己試験: 根の DLL を、組の形の filter と map で選ぶ。
 pub(super) fn selected(repo: &mut Repo) {
     repo.append("crates/sake/src/win/kernel32/dynamic/leave.rs", SELECTED);
@@ -625,6 +598,41 @@ pub(super) fn deep(repo: &mut Repo) {
 /// 自己試験: 覚えた画素の色を、分けた match の腕の中で入れ直す (PR #225 の flux の失敗)。
 pub(super) fn remembered(repo: &mut Repo) {
     repo.append("crates/sake/src/win/gdi32/draw/pixel.rs", REMEMBERED);
+}
+
+const RUNS: &str = "
+fn broken(colors: &[u32]) -> usize {
+    let mut count = 0;
+    for run in colors.chunk_by(|a, b| a == b) {
+        count += run.len();
+    }
+    count
+}
+";
+
+const GUARDED: &str = "
+impl Broken {
+    fn over(&mut self, value: u64) -> u64 {
+        if let Some((key, answer)) = self.last
+            && key == value
+        {
+            return answer;
+        }
+        self.last = Some((value, value));
+        value
+    }
+}
+";
+
+const TWICE: &str = "
+fn broken(window: &Window, visible: impl Fn(&&Hwnd) -> bool) -> usize {
+    window.children.iter().filter(visible).filter(|child| child.0 != 0).count()
+}
+";
+
+/// 自己試験: 見える子を、二度続けて絞る。
+pub(super) fn twice(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/user32/form.rs", TWICE);
 }
 
 /// 自己試験: 続く同じ色を、閉包で分ける。
