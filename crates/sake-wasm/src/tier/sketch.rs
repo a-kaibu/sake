@@ -157,7 +157,7 @@ impl<'a> Sketch<'a> {
             status: at(0),
             chain: head.chain(),
             entry: at(1),
-            kept: style.region.map_or([false; 8], |region| region.kept),
+            kept: style.region.map_or([false; 8], |region| region.untouched.regs()),
             flags: head.flags(),
             loop_full: full,
             loops,

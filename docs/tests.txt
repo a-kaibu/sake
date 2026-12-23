@@ -1160,12 +1160,15 @@ sake-wasm::differential packed::packed_chains_keep_the_vectors_and_the_halves_in
 sake-wasm::differential packed::packed_lanes_match_the_reference
 sake-wasm::differential packed::packed_sse_runs_the_same_as_the_reference_in_the_optimizing_tier
 sake-wasm::differential packed::whole_xmm_moves_are_not_split_into_lanes
+sake-wasm::differential region::a_fault_between_two_carry_flips_leaves_the_flipped_flags
+sake-wasm::differential region::a_fault_between_two_swaps_leaves_the_swapped_registers
 sake-wasm::differential region::a_loop_of_many_blocks_is_one_region
 sake-wasm::differential region::a_region_holds_only_blocks_the_tier_can_join
 sake-wasm::differential region::a_region_stops_at_every_budget
 sake-wasm::differential region::a_region_that_rewrites_its_later_block_runs_the_new_code
 sake-wasm::differential region::coverage_keeps_blocks_apart
 sake-wasm::differential region::joined_programs_match_the_reference
+sake-wasm::differential region::registers_restored_by_their_block_are_right_at_every_fault
 sake-wasm::differential rewrite::a_block_that_rewrites_its_own_next_instruction_runs_the_new_instruction
 sake-wasm::differential rewrite::a_full_cache_is_emptied_and_a_block_larger_than_the_cache_is_interpreted
 sake-wasm::differential rewrite::a_host_write_between_runs_retranslates_the_block
