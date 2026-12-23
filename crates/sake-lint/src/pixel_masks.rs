@@ -1,4 +1,4 @@
-//! 画素の色マスクとチャンネルの詰め方は `win/pixels.rs` の一つだけ (構造レビュー 86fb192 P1-4)。
+//! 画素の色マスクとチャンネルの詰め方は `sake-raster` の `pixels.rs` の一つだけ (構造レビュー 86fb192 P1-4)。
 //!
 //! GDI と DirectDraw がそれぞれ 5-6-5 や 5-5-5 のマスクとビットのずらし方を書くと、切り捨てと広げ方
 //! (下の桁を繰り返すか 0 にするか) が場所ごとにずれる。マスクは `pixels::Masks`、詰めるのは
@@ -12,7 +12,7 @@ use syn::visit::Visit;
 use crate::{Repo, Report, Rule};
 
 /// 色マスクと詰め方を置く所。
-const PIXELS_RS: &str = "crates/sake/src/win/pixels.rs";
+const PIXELS_RS: &str = "crates/sake-raster/src/pixels.rs";
 
 /// 16 ビットの色マスクの値 (5-6-5 の赤・緑、5-5-5 の赤・緑)。
 const MASKS: [u128; 4] = [0xF800, 0x07E0, 0x7C00, 0x03E0];
@@ -55,9 +55,9 @@ impl<'ast> Visit<'ast> for Finds {
     }
 }
 
-/// 画素の色マスクとチャンネルの詰め方は win/pixels.rs だけが書く。
+/// 画素の色マスクとチャンネルの詰め方は sake-raster の pixels.rs だけが書く。
 fn pixel_masks(repo: &Repo, report: &mut Report) {
-    for (path, text) in repo.under("crates/sake/src/", ".rs") {
+    for (path, text) in repo.under("crates/sake/src/", ".rs").chain(repo.under("crates/sake-raster/src/", ".rs")) {
         if path == PIXELS_RS {
             continue;
         }
@@ -74,7 +74,7 @@ fn pixel_masks(repo: &Repo, report: &mut Report) {
 pub(crate) const RULE: Rule = Rule {
     id: "pixel-masks",
     kind: crate::Kind::Structure,
-    about: "画素の色マスクとチャンネルの詰め方は win/pixels.rs の Masks だけ (場所ごとの詰め方は切り捨てと広げ方がずれる)",
+    about: "画素の色マスクとチャンネルの詰め方は sake-raster の pixels.rs の Masks だけ (場所ごとの詰め方は切り捨てと広げ方がずれる)",
     check: pixel_masks,
     breaks: &[
         |repo| repo.edit("crates/sake/src/win/ddraw/raster.rs", |text| text.replacen("Some(format.masks()?.pack(r, g, b))", "Some(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3))", 1)),

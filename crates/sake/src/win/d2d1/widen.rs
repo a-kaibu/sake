@@ -2,7 +2,7 @@
 
 use super::figure::{Contour, Kind, Outline, Piece, same};
 use super::matrix::Matrix;
-use super::pen::{Cap, LOOSE, Pen, Stretch, Way};
+use super::pen::{Directed, Cap, LOOSE, Pen, Stretch, Way};
 use super::rail::{Join, Rails, spot};
 use super::smooth::divided;
 use super::stroke::Stroke;

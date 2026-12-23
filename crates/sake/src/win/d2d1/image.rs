@@ -18,8 +18,6 @@ pub(super) type Pixel = [u8; 4];
 /// 画素の範囲。右と下の端は入らない。
 pub(super) type Area = Rect<u32>;
 
-/// 一つの画素の位置 (横、縦)。
-pub(super) type Spot = (u32, u32);
 
 /// 画素の並び。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -30,36 +28,6 @@ pub(super) struct Image {
     format: Format,
     /// 上の行から順の画素のバイト。写しは書くまで同じ並びを分け合う。
     data: Rc<Vec<u8>>,
-}
-
-impl Area {
-    /// 幅と高さが `pixels` の画素の全て。
-    ///
-    /// # 契約
-    /// - 後: 左上から `pixels` の範囲 @kani(d2d_areas_meet)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (写すだけ)
-    #[flux_rs::spec(fn([u32; 2]) -> Area)]
-    pub(super) const fn whole([right, bottom]: [u32; 2]) -> Area {
-        Area { left: 0, top: 0, right, bottom }
-    }
-
-    /// 幅と高さ。
-    ///
-    /// # 契約
-    /// - 後: 幅と高さ。逆さまの向きは 0 @kani(d2d_areas_meet)
-    ///
-    /// 篩型で絞らない: 範囲はどの値でも (引くだけ)
-    #[flux_rs::spec(fn(Self) -> [u32; 2])]
-    pub(super) const fn sides(self) -> [u32; 2] {
-        [self.right.saturating_sub(self.left), self.bottom.saturating_sub(self.top)]
-    }
-
-    /// 全ての画素の位置 (上の行から、左から)。
-    pub(super) fn places(&self) -> impl Iterator<Item = Spot> {
-        let Area { left, top, right, bottom } = *self;
-        (top..bottom).flat_map(move |y| (left..right).map(move |x| (x, y)))
-    }
 }
 
 impl Image {

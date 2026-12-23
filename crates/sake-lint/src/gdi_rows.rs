@@ -133,11 +133,11 @@ pub(crate) const MOVIE_RULE: Rule = Rule {
 };
 
 /// Direct3D 9 の三角形の画素を塗るファイル。
-const RASTER: &str = "crates/sake/src/win/drawing/raster.rs";
+const RASTER: &str = "crates/sake-raster/src/drawing/raster.rs";
 /// 並びをまとめて混ぜるファイル。
-const WHOLE: &str = "crates/sake/src/win/drawing/raster/whole.rs";
+const WHOLE: &str = "crates/sake-raster/src/drawing/raster/whole.rs";
 /// 命令を塗り、窓へ見せる画素の四つ目を消すファイル。
-const PAINT: &str = "crates/sake/src/win/drawing.rs";
+const PAINT: &str = "crates/sake-raster/src/drawing.rs";
 /// 端数の無いテクセルの並びをまとめて混ぜる呼び出し (アルファの試験の無いときと、するとき)。
 const WHOLE_ROWS: [&str; 2] = ["whole::row(self.dye, blend, alpha, texels, rest)", "whole::tested(self.dye, blend, alpha, drawn, texels, rest)"];
 /// 長さの決まった並びの上で混ぜる周。長さの分からない並びを一つずつつなぐと、コンパイラは SIMD の命令にしない。

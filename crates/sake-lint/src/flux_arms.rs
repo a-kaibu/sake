@@ -231,7 +231,7 @@ fn lending(repo: &mut Repo) {
 
 /// 自己試験: 線の形ごとの頂点の組を、腕の中で回す。
 fn sliding(repo: &mut Repo) {
-    repo.append("crates/sake/src/win/fixed3d/draw.rs", SLID);
+    repo.append("crates/sake-raster/src/fixed3d/draw.rs", SLID);
 }
 
 /// 自己試験: クラスの語の番号を、中身を捨てる腕・束ねる腕・何でも受ける条件付きの腕で分ける。

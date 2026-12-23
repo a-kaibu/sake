@@ -150,16 +150,16 @@ const OWNERS: &[Owner] = &[
     },
     // 足跡の 2 × 2 画素は、番号を数え始める所ではなく描く先の偶数番目から始まる (docs/measured/d3d8.md の D3D8.TEX.QUAD)。
     Owner {
-        scopes: &["crates/sake/src/win/fixed3d/"],
-        homes: &["crates/sake/src/win/fixed3d/plane.rs"],
+        scopes: &["crates/sake-raster/src/fixed3d/"],
+        homes: &["crates/sake-raster/src/fixed3d/plane.rs"],
         names: &["& !1", "| 1)"],
         why: "足跡の画素の組を番号の下の桁から作っている (描く先に揃う組の初めは fixed3d/plane.rs の paired だけが作る)",
     },
     // 実機の向きの長さの逆数は区切りごとの直線で、平方根の逆数とは最後の桁が違う (docs/measured/d3d8.md の D3D8.VERTEX.UNIT)。
     // 他のファイルは、点の大きさ・霧の隔たり・異方性の足跡の長さで、測った答えが平方根と一致する。
     Owner {
-        scopes: &["crates/sake/src/win/fixed3d/"],
-        homes: &["crates/sake/src/win/fixed3d/length.rs", "crates/sake/src/win/fixed3d/vertex.rs", "crates/sake/src/win/fixed3d/process.rs", "crates/sake/src/win/fixed3d/aniso.rs"],
+        scopes: &["crates/sake-raster/src/fixed3d/"],
+        homes: &["crates/sake-raster/src/fixed3d/length.rs", "crates/sake-raster/src/fixed3d/vertex.rs", "crates/sake-raster/src/fixed3d/process.rs", "crates/sake-raster/src/fixed3d/aniso.rs"],
         names: &["sqrt()"],
         why: "向きの長さを平方根で求めている (実機は区切りごとの直線の表で逆数を作る。fixed3d/length.rs の unit か rooted を使う)",
     },
@@ -203,7 +203,7 @@ pub(crate) const RULE: Rule = Rule {
     check: owners,
     breaks: &[
         // 光への向きの長さを平方根で割る。
-        |repo| repo.append("crates/sake/src/win/fixed3d/light.rs", "fn way(square: f32) -> f32 { 1.0 / square.sqrt() }"),
+        |repo| repo.append("crates/sake-raster/src/fixed3d/light.rs", "fn way(square: f32) -> f32 { 1.0 / square.sqrt() }"),
         // 続きを作るときに残りを新しいバッファへ写す。
         |repo| repo.edit("crates/sake/src/host/mod.rs", |text| text.replacen("                data: data.skip(usize::try_from(done).ok()?)?,", "                data: Payload::new(data.bytes().get(usize::try_from(done).ok()?..)?.to_vec()),", 1)),
         // ホストへ渡す前に内容を写し直す。
@@ -237,7 +237,7 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.append("crates/sake-cpu/src/exec.rs", "pub trait Bus64 { fn load(&mut self, addr: u64, out: &mut [u8]) -> bool; }"),
         |repo| repo.edit("crates/sake-arm64/src/exec/memory.rs", |text| text.replacen("load_data(bus, at, &mut out)", "bus.load(at, &mut out)", 1)),
         // 足跡の画素の組を、ビューポートから数えた番号で揃える。
-        |repo| repo.edit("crates/sake/src/win/fixed3d/segment.rs", |text| text.replacen("let first = paired(at, base);", "let first = f32::from(at & !1) + 0.5;", 1)),
+        |repo| repo.edit("crates/sake-raster/src/fixed3d/segment.rs", |text| text.replacen("let first = paired(at, base);", "let first = f32::from(at & !1) + 0.5;", 1)),
         // VARIANT のオブジェクトを、手順に積まずに放す。
         |repo| repo.append("crates/sake/src/win/oleaut32/variant.rs", "const RELEASE: super::object::Method = super::object::Method::Release;"),
         // 持ち主のファイルを移して表を直さない。

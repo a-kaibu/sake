@@ -83,8 +83,17 @@ pub(crate) trait Layout: Sized {
 // ゲストは小さい端。ホストの値のバイトをそのまま読み書きするので、大きい端のホストでは作らない。
 const _: () = assert!(cfg!(target_endian = "little"));
 
+/// バイト列との対応を zerocopy が型から決める値。
+pub(crate) trait Plain: FromBytes + IntoBytes {}
+
+macro_rules! plain {
+    ($($t:ty),*) => { $(impl Plain for $t {})* };
+}
+plain!(u8, u16, u32, u64, i8, i16, i32, i64, f32, f64);
+impl<T: Plain, const N: usize> Plain for [T; N] where [T; N]: FromBytes + IntoBytes {}
+
 /// 整数・浮動小数とその配列は、zerocopy がバイト列との対応を型から決める。
-impl<T: FromBytes + IntoBytes> Layout for T {
+impl<T: Plain> Layout for T {
     fn read_with<F: FnOnce(&mut [u8]) -> Result<(), GuestError>>(fill: F) -> Result<T, GuestError> {
         let mut value = T::new_zeroed();
         fill(value.as_mut_bytes())?;

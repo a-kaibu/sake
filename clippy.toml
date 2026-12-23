@@ -13,7 +13,8 @@ arithmetic-side-effects-allowed = [
     "win::float::Single",
     "win::float::Wide",
     "win::float::double::Double",
-    "win::geom::Point",
+    "geom::Point",
+    "sake_raster::geom::Point",
     "win::real::Real",
     "win::real::double::Double",
 ]

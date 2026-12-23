@@ -6,7 +6,7 @@ use super::dash::{Ruler, Span, phase};
 use super::figure::{Contour, Kind, Outline};
 use super::marks::{Rim, Run};
 use super::matrix::Matrix;
-use super::pen::{Cap, Pen, Stretch, Way};
+use super::pen::{Directed, Cap, Pen, Stretch, Way};
 use super::rail::{Join, Rails, spot};
 use super::stroke::Stroke;
 use super::widen::Look;
