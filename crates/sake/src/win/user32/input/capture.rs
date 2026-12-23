@@ -53,13 +53,7 @@ fn change(ctx: &mut Ctx<'_, '_, User>, next: Option<Hwnd>, value: u32) -> Result
     }
 }
 
-/// # 契約
-/// - 拒む: 無いか別のスレッドのウィンドウ、NULL、kome の失敗なら `End`
-/// - 後: マウスをウィンドウに捕まえ、前に捕まえていたウィンドウ (無ければ NULL) を返す。前のウィンドウがあれば (同じウィンドウでも)、それに WM_CAPTURECHANGED を送る
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`change`] の失敗
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+/// マウスをウィンドウに捕まえ、前に捕まえていたウィンドウ (無ければ NULL) を返す。前のウィンドウがあれば (同じウィンドウでも)、それに WM_CAPTURECHANGED を送る。
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn set_capture(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
     let at = ctx.at();
@@ -70,20 +64,12 @@ fn set_capture(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, En
     change(ctx, Some(Hwnd(hwnd)), previous)
 }
 
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 捕まえを外して TRUE。捕まえていたウィンドウには WM_CAPTURECHANGED (0、NULL) を送る。捕まえていなければ何もせず TRUE
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`change`] の失敗
+/// 捕まえを外して TRUE。捕まえていたウィンドウには WM_CAPTURECHANGED (0、NULL) を送る。捕まえていなければ何もせず TRUE。
 fn release_capture(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
     change(ctx, None, TRUE)
 }
 
-/// # 契約
-/// - 拒む: なし
-/// - 後: 捕まえているウィンドウ (無ければ NULL)
-/// - 変える: なし
-/// - 失敗: 何も変えない
+/// 捕まえているウィンドウ (無ければ NULL)。
 fn get_capture(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(ctx.dll().desktop.capture.map_or(0, |hwnd| hwnd.0)))
 }

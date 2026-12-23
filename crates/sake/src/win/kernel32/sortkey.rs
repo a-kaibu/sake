@@ -299,12 +299,6 @@ pub(super) fn sort_key(text: &[u8], ignore_case: bool, code_page: CodePage) -> O
 }
 
 /// 一バイトのキーは途中のバッファを作らず、一度だけ確保する。
-///
-/// # 契約
-/// - 拒む: 重みが未測定なら None
-/// - 後: 主・大文字小文字・特別の重みを所定の順で組み立てて 00 で終える
-///
-/// 篩型で絞らない: 全ての u8 が入力になり、未測定の値は None で返す
 #[flux_rs::sig(fn(u8, bool, CodePage) -> Option<Vec<u8>>)]
 fn single_byte_key(byte: u8, ignore_case: bool, code_page: CodePage) -> Option<Vec<u8>> {
     const S: u8 = SEPARATOR;
@@ -319,10 +313,6 @@ fn single_byte_key(byte: u8, ignore_case: bool, code_page: CodePage) -> Option<V
 }
 
 /// 任意の長さのバイト列から従来の手順でキーを作る。
-///
-/// # 契約
-/// - 拒む: 未測定のバイトを含めば None
-/// - 後: 測定済みの各重みを 01 で区切り、00 で終えたキー
 #[flux_rs::sig(fn(&[u8], bool, CodePage) -> Option<Vec<u8>>)]
 fn sort_key_general(text: &[u8], ignore_case: bool, code_page: CodePage) -> Option<Vec<u8>> {
     let mut primary = Vec::new();

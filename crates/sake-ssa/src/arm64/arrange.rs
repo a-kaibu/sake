@@ -103,12 +103,6 @@ impl ArmExec<'_> {
     }
 
     /// `value` の `index` 番目の要素を、0 で広げた一語。
-    ///
-    /// # 契約
-    /// - 後: 要素の値
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (形ごとに上限が違う)
     #[flux_rs::spec(fn(&mut Self, Lane, u32, V128) -> Value)]
     pub(super) fn element(&mut self, lane: Lane, index: u32, value: V128) -> Value {
         let at = index.wrapping_mul(lane.bits());
@@ -118,12 +112,6 @@ impl ArmExec<'_> {
     }
 
     /// `rd` の `index` 番目の要素を `element` の下位にする。
-    ///
-    /// # 契約
-    /// - 後: 他の要素は前のまま
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (形ごとに上限が違う)
     #[flux_rs::spec(fn(&mut Self, Lane, u32, Vreg, Value))]
     pub(super) fn insert(&mut self, lane: Lane, index: u32, rd: Vreg, element: Value) {
         let all = self.packed(Packed::Splat(width(lane), element));
@@ -133,12 +121,6 @@ impl ArmExec<'_> {
     }
 
     /// 続くレジスタを一つの表として引く。`keep` があれば、表の外を指す所はそのレジスタの値のまま、無ければ 0。
-    ///
-    /// # 契約
-    /// - 後: 参照実行器の表引きと同じバイト
-    /// - 変える: self.b
-    ///
-    /// 篩型で絞らない: 数は 1 から 4 (解読の表の値)
     #[flux_rs::spec(fn(&mut Self, u32, Option<Vreg>, Vreg, Vreg) -> V128)]
     fn table(&mut self, registers: u32, keep: Option<Vreg>, rn: Vreg, rm: Vreg) -> V128 {
         let wanted = self.v(rm);

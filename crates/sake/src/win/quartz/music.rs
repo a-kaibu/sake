@@ -146,24 +146,12 @@ impl Songs {
 
 impl Quartz {
     /// 待っていたスレッドの終わった読み込みを忘れる。
-    ///
-    /// # 契約
-    /// - 後: 要求 `io` を覚えていない
-    /// - 変える: self.songs
     pub(in crate::win) fn forget_read(&mut self, io: IoId) {
         self.songs.reads.remove(&io);
     }
 }
 
 /// `this` のフィルタグラフの音楽の状態を借りる。
-///
-/// # 契約
-/// - 拒む: フィルタグラフのポインタでなければ `Unsupported`
-/// - 後: そのフィルタグラフの状態を貸す
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, &str, u32) -> Result<&mut Graph, End>)]
 fn graph<'c>(ctx: &'c mut Ctx<'_, '_, Quartz>, api: &'static str, this: u32) -> Result<&'c mut Graph, End> {
     ctx.dll_mut().graphs.kind_mut(this).ok_or(unsupported(api, QuartzCase::NotGraph))
@@ -193,14 +181,6 @@ fn silence(ctx: &mut Ctx<'_, '_, Quartz>, stream: SoundStream, left: Left) {
 }
 
 /// 最後のエラーを 0 にして `answer` を返す。
-///
-/// # 契約
-/// - 拒む: スレッド環境に書けなければ `End`
-/// - 後: 最後のエラーは 0
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 答えはどの値でも (返すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, u32) -> Result<Reply, End>)]
 fn cleared(ctx: &mut Ctx<'_, '_, Quartz>, answer: u32) -> Result<Reply, End> {
     ctx.set_last_error(WinError::SUCCESS)?;

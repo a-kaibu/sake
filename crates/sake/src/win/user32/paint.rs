@@ -183,10 +183,6 @@ impl Dcs {
     }
 
     /// DC を返す。
-    ///
-    /// # 契約
-    /// - 後: `dc` は渡した DC でなく、渡していたなら最後に返した DC である
-    /// - 変える: self.given, self.released
     fn release(&mut self, dc: Hgdi) {
         if let Some(window) = self.given.remove(&dc) {
             self.released = Some((dc, window.hwnd));
@@ -194,9 +190,6 @@ impl Dcs {
     }
 
     /// `dc` がウィンドウ `hwnd` の、最後に返した DC か。
-    ///
-    /// # 契約
-    /// - 後: 最後に返したのがウィンドウ `hwnd` の `dc` なら真
     fn released(&self, dc: Hgdi, hwnd: Hwnd) -> bool {
         self.released == Some((dc, hwnd))
     }
@@ -246,12 +239,6 @@ pub(in crate::win) fn draw_over<F: FnOnce(&mut Vec<u8>) -> Result<(), End>>(user
 }
 
 /// 面 `shown` のウィンドウの画面。大きさが無ければ `None`。
-///
-/// # 契約
-/// - 拒む: 面の大きさが無ければ `None`
-/// - 後: クライアントの位置と大きさ、時刻 `now`、大きさに合わせた画素のウィンドウの画面
-///
-/// 篩型で絞らない: 画素はどの長さでも (クライアントの大きさに合わせる)
 #[flux_rs::spec(fn(&Window, Hwnd, Shown, kome::Instant) -> Option<Frame>)]
 fn frame(window: &Window, hwnd: Hwnd, shown: Shown, now: kome::Instant) -> Option<Frame> {
     let layout = window.layout()?;
@@ -453,13 +440,6 @@ pub struct Painting {
 }
 
 /// 呼んだスレッドのウィンドウ。
-///
-/// # 契約
-/// - 拒む: 無いウィンドウか、別のスレッドのウィンドウなら `End`
-/// - 後: 呼んだスレッドのウィンドウである
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&Ctx<User>, &str, u32) -> Result<(), End>)]
 pub(super) fn own(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<(), End> {
     let at = ctx.at();
@@ -519,12 +499,6 @@ pub(super) fn begin_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, out): (u32, u32)) 
 }
 
 /// BeginPaint の終わり: PAINTSTRUCT を書いて DC を返す。
-///
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: PAINTSTRUCT の先頭 (DC、消していない印、更新の矩形) を書いて DC を返す。書けなければ access violation
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 pub(super) fn begin_paint_done(ctx: &mut Ctx<'_, '_, User>, painting: Painting) -> Result<Reply, End> {
     let unerased = ctx.dll().window(painting.hwnd.0).is_some_and(|window| window.unerased);
     let mut bytes = Vec::with_capacity(PAINTSTRUCT_HEAD);

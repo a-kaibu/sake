@@ -22,7 +22,7 @@ mod hot;
 mod lazy_flags;
 mod com;
 mod compat;
-mod contract;
+mod marks;
 mod cost;
 mod cpu_approximation;
 mod doc;
@@ -400,26 +400,6 @@ pub struct Rule {
     pub breaks: &'static [fn(&mut Repo)],
 }
 
-impl kome_contract::Source for Repo {
-    fn files(&self) -> Vec<(&str, &str)> {
-        self.under("", "").collect()
-    }
-
-    fn text(&self, path: &str) -> &str {
-        Repo::text(self, path)
-    }
-}
-
-impl kome_contract::Sink for Report {
-    fn finding(&mut self, path: &str, line: usize, message: String) {
-        self.add(path, line, message);
-    }
-
-    fn parsed(&mut self, text: &str) -> syn::Result<std::rc::Rc<syn::File>> {
-        Report::parsed(self, text)
-    }
-}
-
 /// PR が変えたファイルの一覧 (`SAKE_LINT_CHANGED` のファイルの行)。変数が無ければ `None`。
 #[cfg(test)]
 fn listed_changes() -> std::io::Result<Option<Vec<String>>> {
@@ -438,12 +418,6 @@ pub(crate) fn check_reusing(rule: &Rule, repo: &Repo, trees: &mut Trees) -> Vec<
     (rule.check)(repo, &mut report);
     *trees = report.trees;
     report.findings
-}
-
-/// `path` の関数ごとに、本体から読んだ事実 (書き込みうる場所、失敗で抜ける位置、契約の有無) を一行ずつ返す。
-#[must_use]
-pub fn facts(repo: &Repo, path: &str) -> Vec<String> {
-    contract::facts(&contract::scope(repo), path)
 }
 
 /// docs/architecture.md の依存の表を architecture.toml から作り直した全文。作れなければ `None`。

@@ -80,9 +80,6 @@ impl Target for Arm64 {
 }
 
 /// 大きさ。
-///
-/// # 契約
-/// - 後: 同じバイト数の [`Size`]
 const fn size(size: MemSize) -> Size {
     match size {
         MemSize::B1 => Size::B1,

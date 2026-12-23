@@ -195,11 +195,6 @@ fn set_console_ctrl_handler(ctx: &mut Ctx<'_, '_, Kernel32>, (handler, add): (u3
 }
 
 /// 呼んだプロセスのコンソールのコードページ。
-///
-/// # 契約
-/// - 拒む: コンソールが無ければ `None`
-/// - 後: プロセスに付いているコンソールの欄
-/// - 変える: ctx
 fn attached_pages<'c>(ctx: &'c mut Ctx<'_, '_, Kernel32>) -> Option<&'c mut ConsolePages> {
     let kernel32 = ctx.dll_mut();
     let ConsoleId(at) = kernel32.console.attached?;

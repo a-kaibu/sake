@@ -501,20 +501,12 @@ impl Surface {
     }
 
     /// 性質の最初の語に `bits` のどれかがあるか。
-    ///
-    /// # 契約
-    /// - 後: 一つでもあれば真
-    ///
-    /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
     #[flux_rs::spec(fn(&Self, u32) -> bool)]
     pub(crate) const fn is(&self, bits: u32) -> bool {
         self.caps.caps & bits != 0
     }
 
     /// 画素の形式。
-    ///
-    /// # 契約
-    /// - 後: 面の画素の形式
     pub(crate) const fn format(&self) -> Format {
         self.plane.format()
     }
@@ -566,13 +558,6 @@ impl Palette {
     }
 
     /// 深さのフラグに応じた色数。
-    ///
-    /// # 契約
-    /// - 前: `caps` は深さのフラグを 1 つだけ持つ
-    /// - 拒む: 失敗しない
-    /// - 後: 色数 (1 ビットなら 2、2 ビットなら 4、4 ビットなら 16、8 ビットなら 256)
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(u32) -> u32)]
     pub(crate) const fn colors(caps: u32) -> u32 {
         if caps & 0x100 != 0 { 2 } else if caps & 0x200 != 0 { 4 } else if caps & 0x1 != 0 { 16 } else { 256 }

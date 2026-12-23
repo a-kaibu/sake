@@ -67,12 +67,6 @@ impl Setting {
     }
 
     /// 実行の設定へ当てる。
-    ///
-    /// # 契約
-    /// - 後: 実行の設定のその欄を設定の値にする
-    /// - 変える: options.speakers
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
     #[flux_rs::spec(fn(Self, &mut Options))]
     const fn apply(self, options: &mut Options) {
         match self {
@@ -137,10 +131,6 @@ struct Fields {
 }
 
 /// `"..."` の中身 (`\"` と `\\` だけを戻す)。
-///
-/// # 契約
-/// - 拒む: `"` で囲まれていない、中に裸の `"` がある、または `\"` と `\\` の他の `\` があれば `None`
-/// - 後: `"..."` の中身 (`\"` と `\\` を戻す)
 fn string(text: &str) -> Option<String> {
     let inner = text.strip_prefix('"')?.strip_suffix('"')?;
     let mut out = String::new();
@@ -159,9 +149,6 @@ fn string(text: &str) -> Option<String> {
 }
 
 /// 文字列を形の `"..."` にする。
-///
-/// # 契約
-/// - 後: `"` と `\` の前に `\` を置いて `"` で囲んだ形 (`string` で戻る)
 fn quote(text: &str) -> String {
     let mut out = String::from("\"");
     for c in text.chars() {
@@ -174,11 +161,7 @@ fn quote(text: &str) -> String {
     out
 }
 
-/// # 契約
-/// - 拒む: 小文字の 16 進の 64 文字でなければ `None`
-/// - 後: 32 バイトの値
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
+/// 32 バイトの値。
 #[flux_rs::spec(fn(&str) -> Option<[u8; 32]>)]
 fn hex(text: &str) -> Option<[u8; 32]> {
     let bytes = text.as_bytes();
@@ -193,10 +176,7 @@ fn hex(text: &str) -> Option<[u8; 32]> {
 }
 
 impl Fields {
-    /// # 契約
-    /// - 拒む: 欄が足りない、または知らない設定か値なら、その行と理由
-    /// - 後: 回避策
-    /// - 失敗: 何も変えない
+    /// 回避策。
     fn finish(self) -> Result<Workaround, CompatError> {
         let missing = CompatError { line: self.line, reason: "回避策に setting・value・reason・condition・verified の全てが要る" };
         let (Some(setting), Some(value), Some(reason), Some(condition), Some(verified)) = (self.setting, self.value, self.reason, self.condition, self.verified) else {

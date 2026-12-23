@@ -63,11 +63,6 @@ impl TextFormat {
     }
 
     /// 一字のバイト数。
-    ///
-    /// # 契約
-    /// - 後: CF_UNICODETEXT は 2、他は 1
-    ///
-    /// 篩型で絞らない: 値は二つだけ (呼ぶ側は数えに使うだけ)
     #[flux_rs::spec(fn(Self) -> usize)]
     pub(super) const fn unit(self) -> usize {
         match self {

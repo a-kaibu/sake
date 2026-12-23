@@ -150,14 +150,6 @@ pub(super) use super::desc::FX_LEN;
 
 
 /// ゲストのメモリの `len` バイト。読めなければ扱わない使い方。
-///
-/// # 契約
-/// - 拒む: kome の失敗か、読めない場所なら `End`
-/// - 後: `addr` からの `len` バイト
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, u32) -> Result<Vec<u8>, End>)]
 pub(super) fn read_in(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, addr: u32, len: u32) -> Result<Vec<u8>, End> {
     let mut bytes = vec![0u8; host_len(len)];
@@ -168,14 +160,6 @@ pub(super) fn read_in(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, addr: u32
 }
 
 /// ゲストのメモリの `N` 個の 32 ビットの語 (小さい端)。読めなければ扱わない使い方。
-///
-/// # 契約
-/// - 拒む: kome の失敗か、読めない場所なら `End`
-/// - 後: `addr` からの `N` 個の語
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32) -> Result<[u32; N], End>)]
 pub(super) fn read_words<const N: usize>(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, addr: u32) -> Result<[u32; N], End> {
     match abi::read_value::<[u32; N]>(ctx.core().process, ctx.env(), Va::new(addr)).or_fault()? {
@@ -185,13 +169,6 @@ pub(super) fn read_words<const N: usize>(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'st
 }
 
 /// `N` バイトの構造を零で作り、`fields` の (バイトの位置, 語) を小さい端で置く。
-///
-/// # 契約
-/// - 拒む: はみ出す位置は内部の不変条件の違反 (`End`)
-/// - 後: 各位置に語を置いた構造。他のバイトは零
-/// - 変える: なし
-///
-/// 篩型で絞らない: 位置と語は定数の表から (呼ぶ側で決まる)
 #[flux_rs::spec(fn(&[(usize, u32)]) -> Result<[u8; N], End>)]
 pub(super) fn laid_out<const N: usize>(fields: &[(usize, u32)]) -> Result<[u8; N], End> {
     let mut out = [0u8; N];
@@ -202,14 +179,6 @@ pub(super) fn laid_out<const N: usize>(fields: &[(usize, u32)]) -> Result<[u8; N
 }
 
 /// ゲストのメモリへ 32 ビットの語 `words` を小さい端で並べて書く。書けなければ扱わない使い方。
-///
-/// # 契約
-/// - 拒む: kome の失敗か、書けない場所なら `End`
-/// - 後: `addr` へ `words` を全て書いた
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, &[u32]) -> Result<(), End>)]
 pub(super) fn write_words(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, addr: u32, words: &[u32]) -> Result<(), End> {
     let bytes: Vec<u8> = crate::guest::le_bytes(words);
@@ -217,14 +186,6 @@ pub(super) fn write_words(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, addr:
 }
 
 /// ゲストのメモリへ書く。書けなければ扱わない使い方。
-///
-/// # 契約
-/// - 拒む: kome の失敗か、書けない場所なら `End`
-/// - 後: `addr` へ `bytes` を全て書いた
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, &[u8]) -> Result<(), End>)]
 pub(super) fn write_out(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, addr: u32, bytes: &[u8]) -> Result<(), End> {
     match abi::write_bytes(ctx.core().process, ctx.env(), Va::new(addr), bytes).or_fault()? {
@@ -234,14 +195,6 @@ pub(super) fn write_out(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, addr: u
 }
 
 /// ゲストの 32 ビットの語を読む。
-///
-/// # 契約
-/// - 拒む: 読めない場所なら `End`
-/// - 後: `addr` の小さい端の 32 ビットの語
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32) -> Result<u32, End>)]
 pub(super) fn read_word(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, addr: u32) -> Result<u32, End> {
     let bytes = read_in(ctx, api, addr, 4)?;
@@ -251,14 +204,6 @@ pub(super) fn read_word(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, addr: u
 }
 
 /// RECT を読む (NULL なら `None`)。
-///
-/// # 契約
-/// - 拒む: 読めない場所なら `End`
-/// - 後: NULL なら `None`、そうでなければ `addr` の RECT
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32) -> Result<Option<Rect>, End>)]
 pub(super) fn read_rect(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, addr: u32) -> Result<Option<Rect>, End> {
     if addr == 0 {
@@ -271,36 +216,18 @@ pub(super) fn read_rect(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, addr: u
 }
 
 /// オブジェクトの状態。DirectDraw のオブジェクトでなければ扱わない使い方。
-///
-/// # 契約
-/// - 拒む: DirectDraw のオブジェクトでなければ `End`
-/// - 後: そのオブジェクトの状態
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&Ddraw, &str, u32) -> Result<&Kind, End>)]
 pub(super) fn kind<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Kind, End> {
     ddraw.objects.get(&this).map(|object| &object.kind).ok_or(unsupported(api, DdrawCase::NotDirectDrawObject))
 }
 
-/// # 契約
-/// - 拒む: DirectDraw のオブジェクトでなければ `End`
-/// - 後: そのオブジェクトの状態を書き換えられる形で返す (自らは変えない)
-/// - 変える: ddraw
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+/// そのオブジェクトの状態を書き換えられる形で返す (自らは変えない)。
 #[flux_rs::spec(fn(&mut Ddraw, &str, u32) -> Result<&mut Kind, End>)]
 pub(super) fn kind_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Kind, End> {
     ddraw.objects.get_mut(&this).map(|object| &mut object.kind).ok_or(unsupported(api, DdrawCase::NotDirectDrawObject))
 }
 
-/// # 契約
-/// - 拒む: DirectDraw のオブジェクトでないか、DirectDraw のインターフェイスでなければ `End`
-/// - 後: その DirectDraw の本体の状態
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+/// その DirectDraw の本体の状態。
 #[flux_rs::spec(fn(&Ddraw, &str, u32) -> Result<&Device, End>)]
 pub(super) fn device<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Device, End> {
     let core = core_of(ddraw, this);
@@ -308,13 +235,7 @@ pub(super) fn device<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Resu
     Ok(device)
 }
 
-/// # 契約
-/// - 拒む: DirectDraw のオブジェクトでないか、DirectDraw のインターフェイスでなければ `End`
-/// - 後: その DirectDraw の本体の状態を書き換えられる形で返す (自らは変えない)
-/// - 変える: ddraw
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+/// その DirectDraw の本体の状態を書き換えられる形で返す (自らは変えない)。
 #[flux_rs::spec(fn(&mut Ddraw, &str, u32) -> Result<&mut Device, End>)]
 pub(super) fn device_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Device, End> {
     let core = core_of(ddraw, this);
@@ -322,12 +243,7 @@ pub(super) fn device_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32)
     Ok(device)
 }
 
-/// # 契約
-/// - 拒む: DirectDraw のオブジェクトでないか、面でなければ `End`
-/// - 後: その面の状態
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+/// その面の状態。
 #[flux_rs::spec(fn(&Ddraw, &str, u32) -> Result<&Surface, End>)]
 pub(super) fn surface<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Surface, End> {
     let core = core_of(ddraw, this);
@@ -335,13 +251,7 @@ pub(super) fn surface<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Res
     Ok(surface)
 }
 
-/// # 契約
-/// - 拒む: DirectDraw のオブジェクトでないか、面でなければ `End`
-/// - 後: その面の状態を書き換えられる形で返す (自らは変えない)
-/// - 変える: ddraw
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+/// その面の状態を書き換えられる形で返す (自らは変えない)。
 #[flux_rs::spec(fn(&mut Ddraw, &str, u32) -> Result<&mut Surface, End>)]
 pub(super) fn surface_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Surface, End> {
     let core = core_of(ddraw, this);
@@ -349,39 +259,21 @@ pub(super) fn surface_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32
     Ok(surface)
 }
 
-/// # 契約
-/// - 拒む: DirectDraw のオブジェクトでないか、色表でなければ `End`
-/// - 後: その色表の状態を書き換えられる形で返す (自らは変えない)
-/// - 変える: ddraw
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+/// その色表の状態を書き換えられる形で返す (自らは変えない)。
 #[flux_rs::spec(fn(&mut Ddraw, &str, u32) -> Result<&mut Palette, End>)]
 pub(super) fn palette_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Palette, End> {
     let Kind::Palette(palette) = kind_mut(ddraw, api, this)? else { return Err(unsupported(api, DdrawCase::OtherDirectDrawKind)) };
     Ok(palette)
 }
 
-/// # 契約
-/// - 拒む: DirectDraw のオブジェクトでないか、クリッパでなければ `End`
-/// - 後: そのクリッパの状態を書き換えられる形で返す (自らは変えない)
-/// - 変える: ddraw
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+/// そのクリッパの状態を書き換えられる形で返す (自らは変えない)。
 #[flux_rs::spec(fn(&mut Ddraw, &str, u32) -> Result<&mut Clipper, End>)]
 pub(super) fn clipper_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Clipper, End> {
     let Kind::Clipper(clipper) = kind_mut(ddraw, api, this)? else { return Err(unsupported(api, DdrawCase::OtherDirectDrawKind)) };
     Ok(clipper)
 }
 
-/// # 契約
-/// - 拒む: DDSCL_NORMAL 以外、ウィンドウでない hWnd、DirectDraw 本体でなければ `End`
-/// - 後: 本体の協調レベルのウィンドウを覚えて DD_OK
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 本体の協調レベルのウィンドウを覚えて DD_OK。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn set_cooperative_level(ctx: &mut Ctx<'_, '_, Ddraw>, (this, hwnd, flags): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::SetCooperativeLevel";
@@ -404,13 +296,7 @@ pub(super) fn set_cooperative_level(ctx: &mut Ctx<'_, '_, Ddraw>, (this, hwnd, f
     Ok(Reply::Return(DD_OK))
 }
 
-/// # 契約
-/// - 拒む: DirectDraw 本体でなければ `End`
-/// - 後: 面は失われないので DD_OK
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+/// 面は失われないので DD_OK。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn restore_all_surfaces(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<Reply, End> {
     device(ctx.dll(), "IDirectDraw7::RestoreAllSurfaces", this)?;
@@ -418,13 +304,7 @@ pub(super) fn restore_all_surfaces(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)
     Ok(Reply::Return(DD_OK))
 }
 
-/// # 契約
-/// - 拒む: DirectDraw 本体でないか、協調レベルを決める前なら `End`
-/// - 後: DD_OK
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+/// DD_OK。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn test_cooperative_level(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::TestCooperativeLevel";
@@ -434,14 +314,7 @@ pub(super) fn test_cooperative_level(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32
     Ok(Reply::Return(DD_OK))
 }
 
-/// # 契約
-/// - 拒む: DirectDraw 本体でない、0 以外のフラグか集約、書けない出力先なら `End`。区画が尽きれば `Limit`
-/// - 後: ウィンドウを決めていないクリッパを作ったインターフェイスのものにし ([`owned_by`])、その番地を書いて DD_OK
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-/// - 順序: 作ったインターフェイスの参照を増やしてから作り、番地を書く
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// ウィンドウを決めていないクリッパを作ったインターフェイスのものにし ([`owned_by`])、その番地を書いて DD_OK。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn create_clipper(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, out, outer): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::CreateClipper";
@@ -505,16 +378,7 @@ fn direct_draw_create_clipper(ctx: &mut Ctx<'_, '_, Ddraw>, (flags, out, outer):
     Ok(Reply::Return(DD_OK))
 }
 
-/// # 契約
-/// - 拒む: DirectDraw 本体でない、知らないフラグか集約、読めない色、書けない出力先なら `End`。区画が尽きれば `Limit`。
-///   深さが 1 つでない、PRIMARY、8 ビット以外の ALLOW256、8 ビットの 8BITENTRIES なら DDERR_INVALIDPARAMS
-/// - 後: 深さに応じた色数を読んだ色表を作ったインターフェイスのものにし ([`owned_by`])、その番地を書いて DD_OK。
-///   8 ビットで ALLOW256 でなければ最初は黒・最後は白に強制される
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 色を読むために借りるか、作った後で書けずに止まる
-/// - 順序: 色を読んでから作り、子に数えて番地を書く
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 深さに応じた色数を読んだ色表を作ったインターフェイスのものにし ([`owned_by`])、その番地を書いて DD_OK。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn create_palette(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, entries, out, outer): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::CreatePalette";

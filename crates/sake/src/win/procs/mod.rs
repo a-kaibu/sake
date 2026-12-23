@@ -157,9 +157,6 @@ pub(super) struct Parked {
 
 impl Parked {
     /// 新しいプロセスの、何も読み込んでいない状態。
-    ///
-    /// # 契約
-    /// - 後: 核が `core` で、各 DLL の状態が始めの状態
     pub(super) fn fresh(core: Core, speakers: crate::run::Speakers) -> Parked {
         Parked {
             core,
@@ -316,12 +313,6 @@ impl Windows {
     }
 
     /// `process` を動いているプロセスにする。
-    ///
-    /// # 契約
-    /// - 拒む: 動いてもいず休んでもいないプロセスなら内部の不変条件の違反 (何も変えない)
-    /// - 後: `process` の状態が欄にあり、前に動いていたプロセスの状態は休んでいる
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     pub(crate) fn switch_to(&mut self, process: ProcessId) -> Result<(), End> {
         if self.core.process == process {
             return Ok(());
@@ -334,12 +325,6 @@ impl Windows {
     }
 
     /// `thread` のプロセスを動いているプロセスにする。
-    ///
-    /// # 契約
-    /// - 拒む: kome が知らないスレッドか、そのプロセスの状態が無ければ `End` (何も変えない)
-    /// - 後: `thread` のプロセスの状態が欄にある
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     pub(crate) fn enter_thread(&mut self, kernel: &Kernel, thread: ThreadId) -> Result<(), End> {
         let process = kernel.process_of(thread).map_err(End::from)?;
         self.switch_to(process)
@@ -419,10 +404,6 @@ impl Windows {
     }
 
     /// 最初のプロセス (実行ファイルから始めたもの) の核。
-    ///
-    /// # 契約
-    /// - 拒む: 最初のプロセスの状態が無ければ `None`
-    /// - 後: 最初のプロセスの核
     pub(crate) fn root_core(&self) -> Option<&Core> {
         if self.core.process == self.procs.root {
             Some(&self.core)
@@ -440,10 +421,6 @@ impl Windows {
     }
 
     /// `process` の核 (動いていても休んでいても)。
-    ///
-    /// # 契約
-    /// - 拒む: 状態が無ければ `None`
-    /// - 後: `process` の核
     pub(crate) fn core_of(&self, process: ProcessId) -> Option<&Core> {
         if self.core.process == process {
             Some(&self.core)

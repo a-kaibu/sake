@@ -80,12 +80,6 @@ fn state_of(user: &mut User, holder: Holder) -> Result<&mut Combo, End> {
 }
 
 /// 一覧の項目の数。
-///
-/// # 契約
-/// - 拒む: 32 ビットを超えれば内部の不変条件の違反
-/// - 後: 項目の数
-///
-/// 篩型で絞らない: 項目の並びはどの長さでも (数を取るだけ)
 #[flux_rs::spec(fn(&Combo) -> Result<u32, End>)]
 fn count(combo: &Combo) -> Result<u32, End> {
     u32::try_from(combo.items.len()).map_err(|_| crate::win::state("コンボボックスの項目の数が 32 ビットを超えた"))

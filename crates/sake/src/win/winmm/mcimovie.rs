@@ -646,13 +646,6 @@ fn serve(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Reply, End> {
 }
 
 /// 映像のスレッドの一回分 ([`serve`])。文脈の位置は waveOut の通知のスレッドと同じ入口。
-///
-/// # 契約
-/// - 前: `thread` は映像のスレッド @caller
-/// - 拒む: [`serve`] の拒むもの
-/// - 後: [`serve`] と同じ
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 動画を進めた後で止まる
 pub(in crate::win) fn service(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId) -> Result<Reply, End> {
     let eip = Windows::wave_service_gate();
     serve(&mut Ctx::new(win, env, At { thread, eip }))

@@ -209,11 +209,6 @@ impl Windows {
 
 
 /// 表の DLL `stem` が読み込んでいないものか (import に無く数が 0、状態が無いものも) と、読み込んだ数。
-///
-/// # 契約
-/// - 後: 読み込んでいないか、読み込んだ数 (状態が無ければ真と 0)
-///
-/// 篩型で絞らない: 数は読み込みの数で、u32 のどの値もとりうる (写すだけ)
 #[flux_rs::spec(fn(&TableModules, &str) -> (bool, u32))]
 fn load_state(modules: &TableModules, stem: &str) -> (bool, u32) {
     match modules.get(stem) {

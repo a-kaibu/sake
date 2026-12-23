@@ -55,12 +55,6 @@ fn scaled(value: u8, scale: u8) -> u32 {
 }
 
 /// 値の下の 8 ビット。
-///
-/// # 契約
-/// - 後: 256 で割った余り
-/// - 変える: なし
-///
-/// 篩型で絞らない: 値はどれでも (下の 8 ビットを取るだけ)
 #[flux_rs::spec(fn(u32) -> u8)]
 const fn low(value: u32) -> u8 {
     let [byte, ..] = value.to_le_bytes();
@@ -100,11 +94,6 @@ fn covered(source: [u8; 4], target: [u8; 4], constant: u8) -> [u8; 4] {
 }
 
 /// 面の画素が、測った形式 (32・24 ビット、16 ビットの 5-5-5、画面と互換のビットマップ、ウィンドウ) か。
-///
-/// # 契約
-/// - 拒む: 白黒・色表・5-6-5 の面 (Windows で測っていない) なら `End`
-/// - 後: 上の 8 ビットのある 32 ビットの面なら真
-/// - 失敗: 何も変えない
 fn has_top(api: &'static str, pixels: &Pixels) -> Result<bool, End> {
     if matches!(pixels, Pixels::Device { format: Format::Mono, .. }) {
         return Err(unsupported(api, Gdi32Case::BlendSurface));
@@ -117,14 +106,6 @@ fn has_top(api: &'static str, pixels: &Pixels) -> Result<bool, End> {
 }
 
 /// 転送先の DC `dc` と転送元の DC `source_dc` の、測った形式の面。
-///
-/// # 契約
-/// - 拒む: `draw_target` か [`has_top`] の拒むもの
-/// - 後: 転送先と転送元の面と、転送元に上の 8 ビットがあるか
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ハンドルはどの値でも (`draw_target` が確かめる)
 #[flux_rs::spec(fn(&Ctx<Gdi>, &str, u32, u32) -> Result<(Target, Target, bool), End>)]
 fn surfaces(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, source_dc: u32) -> Result<(Target, Target, bool), End> {
     let target = draw_target(ctx, api, dc)?;
@@ -135,12 +116,6 @@ fn surfaces(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, source_dc: u32) 
 }
 
 /// 形式 `depth` の生の値の、青・緑・赤・上の 8 ビット (上の 8 ビットの無い形式は 0xFF)。
-///
-/// # 契約
-/// - 拒む: 色表の形式なら `End` (内部の不変条件の違反)
-/// - 後: 8 ビットへ広げた色と、32 ビットなら上の 8 ビット、他は 0xFF
-///
-/// 篩型で絞らない: 値はどれでも (写すだけ)
 #[flux_rs::spec(fn(u32, Depth) -> Result<[u8; 4], End>)]
 fn channels(raw: u32, depth: Depth) -> Result<[u8; 4], End> {
     if depth == Depth::Rgb32 {
@@ -151,12 +126,6 @@ fn channels(raw: u32, depth: Depth) -> Result<[u8; 4], End> {
 }
 
 /// 青・緑・赤・上の 8 ビットの、形式 `depth` の生の値。
-///
-/// # 契約
-/// - 拒む: 色表の形式なら `End` (内部の不変条件の違反)
-/// - 後: 32 ビットなら 4 バイトのまま、他は色を切り捨てた値
-///
-/// 篩型で絞らない: 値はどれでも (写すだけ)
 #[flux_rs::spec(fn([u8; 4], Depth) -> Result<u32, End>)]
 fn packed([blue, green, red, top]: [u8; 4], depth: Depth) -> Result<u32, End> {
     if depth == Depth::Rgb32 {

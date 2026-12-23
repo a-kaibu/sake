@@ -78,13 +78,7 @@ const fn disposition(value: u32) -> Option<(Create, bool)> {
     }
 }
 
-/// # 契約
-/// - 拒む: `create_file` の拒むもの
-/// - 後: `create_file` の答え (名前は既定の ANSI コードページ)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — `create_file` の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// `create_file` の答え (名前は既定の ANSI コードページ)。
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, [u32; 7]) -> Result<Reply, End>)]
 fn create_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: [u32; 7]) -> Result<Reply, End> {
     create_file(ctx, "CreateFileA", Chars::Ansi, args)

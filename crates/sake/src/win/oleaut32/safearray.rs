@@ -102,22 +102,12 @@ impl Array {
     }
 
     /// 旗 `flag` のどれかが立っているか。
-    ///
-    /// # 契約
-    /// - 後: 共に立つビットが在れば真
-    ///
-    /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
     #[flux_rs::spec(fn(Self, u16) -> bool)]
     const fn has(self, flag: u16) -> bool {
         self.features & flag != 0
     }
 
     /// 範囲の置き場所。
-    ///
-    /// # 契約
-    /// - 後: 記述の [`HEAD`] バイト後ろ
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(Self) -> Va)]
     const fn bounds(self) -> Va {
         after(self.at, HEAD)

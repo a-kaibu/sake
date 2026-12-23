@@ -10,12 +10,6 @@ use crate::win::state;
 use super::{Floats, Raised};
 
 /// 呼んだスレッドの CPU の状態。
-///
-/// # 契約
-/// - 拒む: スレッドの状態が無ければ `End`
-/// - 後: 呼んだスレッドの x86 の状態
-/// - 変える: ctx
-/// - 失敗: 何も変えない
 pub(in crate::win) fn cpu<'a, D: DllState>(ctx: &'a mut Ctx<'_, '_, D>) -> Result<&'a mut sake_cpu::Cpu, End> {
     let thread = ctx.thread();
     let (_, core, _) = ctx.parts();

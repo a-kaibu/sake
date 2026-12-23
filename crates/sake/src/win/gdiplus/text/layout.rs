@@ -157,18 +157,11 @@ struct Paragraph<'a> {
 
 impl Letter {
     /// 行の終わりで幅に数えない空白か。
-    ///
-    /// # 契約
-    /// - 後: 役が [`Role::Space`] なら真
     fn blank(&self) -> bool {
         self.role == Role::Space
     }
 
     /// 字の種類。
-    ///
-    /// # 契約
-    /// - 拒む: 役が [`Role::Ink`] でなければ `None`
-    /// - 後: その種類
     const fn kind(&self) -> Option<Kind> {
         match self.role {
             Role::Ink(kind) => Some(kind),
@@ -177,9 +170,6 @@ impl Letter {
     }
 
     /// 折り返しの所を探すときに読み飛ばす字か。
-    ///
-    /// # 契約
-    /// - 後: 見えない字とアクセス キーの印なら真
     const fn passed(&self) -> bool {
         matches!(self.role, Role::Hidden | Role::Mark)
     }
@@ -217,11 +207,6 @@ impl Tabs {
 
 impl Paragraph<'_> {
     /// 改行を含めた終わり。
-    ///
-    /// # 契約
-    /// - 後: 改行があれば字の数に 1 を足した数、無ければ字の数
-    ///
-    /// 篩型で絞らない: 字の数はどの値でも
     #[flux_rs::spec(fn(&Self) -> usize)]
     fn end(&self) -> usize {
         self.letters.len().saturating_add(usize::from(self.feed))
@@ -348,9 +333,6 @@ impl Paragraph<'_> {
     }
 
     /// タブかアクセス キーの印があるか。
-    ///
-    /// # 契約
-    /// - 後: 役がタブか印の字があれば真
     fn marked(&self) -> bool {
         self.letters.iter().any(|letter| matches!(letter.role, Role::Tab | Role::Mark))
     }

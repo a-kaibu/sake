@@ -167,12 +167,6 @@ impl InMemory {
 }
 
 /// 塊の数を 64 ビットの数にする。
-///
-/// # 契約
-/// - 拒む: 収まらなければ `StoreError::Failed`
-/// - 後: 同じ数
-///
-/// 篩型で絞らない: 数はどの値でも
 #[flux_rs::spec(fn(usize) -> Result<u64, StoreError>)]
 fn wide(count: usize) -> Result<u64, StoreError> {
     u64::try_from(count).map_err(|_| StoreError::Failed)

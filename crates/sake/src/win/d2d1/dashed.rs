@@ -178,17 +178,11 @@ impl Tracer<'_> {
     }
 
     /// 長さの無い閉じた輪郭を、一周する点か。
-    ///
-    /// # 契約
-    /// - 後: 閉じた輪郭の長さが 0 で、始めの点を越える点なら `true`
     const fn seam(&self, span: &Span, end: &Edge) -> bool {
         self.closed && end.to.equals(Double::ZERO) && span.joins
     }
 
     /// 前の線を飛ばした角の形。
-    ///
-    /// # 契約
-    /// - 後: 旗で丸めない角は [`Look::after`] の角
     fn joint(&self, edge: &Edge) -> Join {
         Look::after(self.join.rounded(edge.round), edge.skipped)
     }

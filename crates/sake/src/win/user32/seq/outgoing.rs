@@ -39,12 +39,6 @@ fn here(user: &User, hwnd: Hwnd, after: u32, flags: u32) -> Result<WindowPos, En
 }
 
 /// メッセージを送る。宛先が既に無ければ送らない (`None`)。
-///
-/// # 契約
-/// - 拒む: DC を作れない、または送っている列が無ければ `End`
-/// - 後: 宛先が無ければ `None`。あれば引数 (DC と WINDOWPOS は用意して) を作り、送った記録を残して手続きを呼ぶ答え
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — DC を作った後で止まる
 pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send) -> Result<Option<Reply>, End> {
     let Some(window) = ctx.dll().window(send.hwnd.0) else { return Ok(None) };
     let target = window.proc_addr;

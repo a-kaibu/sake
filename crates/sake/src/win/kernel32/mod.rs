@@ -200,12 +200,6 @@ pub struct Kernel32 {
 
 impl Kernel32 {
     /// 始めの状態。
-    ///
-    /// # 契約
-    /// - 拒む: なし
-    /// - 後: 表の DLL は初めから読み込まれている ntdll・kernel32・kernelbase だけで、他の表は空で、標準のハンドルは 0、並べ方は未準備
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
     pub(in crate::win) fn new() -> Self {
         Self {
             allocations: BTreeMap::new(),

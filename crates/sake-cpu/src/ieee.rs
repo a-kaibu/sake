@@ -83,11 +83,6 @@ pub(crate) const DOUBLE: Format = Format {
 
 /// 形の定数が、仮数と指数 (`width` ビット) のビット数から決まる値と合う (コンパイルのときにだけ
 /// 評価する。桁あふれは比べる値を変え、比べ方が失敗する)。
-///
-/// # 契約
-/// - 後: 形 `format` の定数が、仮数と指数 (`width` ビット) のビット数から決まる値と全て合うとき `true`
-///
-/// 篩型で絞らない: 戻り値は真偽で、形の定数の照合はビット演算を含む
 #[flux_rs::spec(fn(&Format, u32) -> bool)]
 const fn consistent(format: &Format, width: u32) -> bool {
     format.sign == format.fraction.wrapping_add(width)
@@ -119,9 +114,6 @@ pub enum Size {
 
 impl Size {
     /// もう一方の大きさ。
-    ///
-    /// # 契約
-    /// - 後: 単精度なら倍精度、倍精度なら単精度 @flux
     #[must_use]
     #[flux_rs::spec(fn(Size[@s]) -> Size[if s == Size::Single { Size::Double } else { Size::Single }])]
     pub const fn other(self) -> Size {
@@ -310,11 +302,6 @@ const fn indefinite(format: &Format) -> u64 {
 }
 
 /// 形式 `format` の、符号 `negative` の無限大。
-///
-/// # 契約
-/// - 後: 符号 `negative`、指数が全て 1、仮数が 0 のビット
-///
-/// 篩型で絞らない: 無限大は決まったビットの並びで、添字・長さには使わない
 #[flux_rs::spec(fn(&Format, bool) -> u64)]
 const fn infinity(format: &Format, negative: bool) -> u64 {
     (if negative { 1u64 << format.sign } else { 0 }) | (format.top << format.fraction)
@@ -366,9 +353,6 @@ const fn nans(format: &Format, a: u64, x: Unpacked, b: u64, y: Unpacked) -> Opti
 }
 
 /// 二つのオペランドのどちらかを非正規化数として読んだら DE。
-///
-/// # 契約
-/// - 後: どちらかを非正規化数として読んだなら DE、そうでなければ例外なし
 const fn denormals(x: Unpacked, y: Unpacked) -> Exceptions {
     if x.denormal || y.denormal { Exceptions::DENORMAL } else { Exceptions::NONE }
 }
@@ -395,9 +379,6 @@ fn pair<F: FnOnce(&Format, Unpacked, Unpacked) -> Ieee>(size: Size, a: u64, b: u
 }
 
 /// 結果に DE を足す (無効な演算と 0 による除算なら足さない)。
-///
-/// # 契約
-/// - 後: `result` が無効な演算か 0 による除算を含めば `result`、そうでなければ例外に `denormal` を足したもの
 const fn with_denormals(result: Ieee, denormal: Exceptions) -> Ieee {
     if result.raised.contains(Exceptions::INVALID) || result.raised.contains(Exceptions::ZERO_DIVIDE) {
         result
@@ -446,11 +427,6 @@ pub fn add(size: Size, a: u64, b: u64, subtract: bool, mode: Mode) -> Ieee {
 }
 
 /// `value >> count` で、外へ出たビットを最下位へ寄せる (128 ビット)。
-///
-/// # 契約
-/// - 後: `value >> count` に、外へ出たビットが一つでも 1 なら最下位を 1 にした値。`count` が 128 以上なら `value` が 0 でないかだけ
-///
-/// 篩型で絞らない: ずらしはビット演算で、値は篩型に載らない。回数は全ての値を受け付ける
 #[flux_rs::spec(fn(u128, u32) -> u128)]
 const fn jam128(value: u128, count: u32) -> u128 {
     if count == 0 {

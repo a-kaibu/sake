@@ -32,22 +32,12 @@ pub(super) struct Opcode {
 }
 
 /// 引数を持つ命令 `name`。
-///
-/// # 契約
-/// - 後: 渡されたとおりの命令
-///
-/// 篩型で絞らない: 表を書くためのもので、値はどれでも
 #[flux_rs::spec(fn(&str, u32, Numbers, u32) -> Opcode)]
 const fn op(name: &'static str, operands: u32, numbers: Numbers, converts: u32) -> Opcode {
     Opcode { name, plain: Some(Plain { operands, numbers, converts }) }
 }
 
 /// 宣言か付録の資料 `name`。
-///
-/// # 契約
-/// - 後: 引数の形の無い命令
-///
-/// 篩型で絞らない: 表を書くためのもので、名前はどれでも
 #[flux_rs::spec(fn(&str) -> Opcode)]
 const fn dcl(name: &'static str) -> Opcode {
     Opcode { name, plain: None }

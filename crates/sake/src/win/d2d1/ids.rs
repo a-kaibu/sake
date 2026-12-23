@@ -7,11 +7,6 @@ use crate::win::cases::D2d1Case;
 use crate::win::ole32::com::{IID_IUNKNOWN, guid};
 
 /// IID の 16 バイトを下の桁から並べた数。数で比べれば、バイトを一つずつ比べない。
-///
-/// # 契約
-/// - 後: `guid` のバイトの並びの数
-///
-/// 篩型で絞らない: 語はどの値でも (並べるだけ)
 #[flux_rs::spec(fn(u32, u16, u16, [u8; 8]) -> u128)]
 const fn known(data1: u32, data2: u16, data3: u16, data4: [u8; 8]) -> u128 {
     u128::from_le_bytes(guid(data1, data2, data3, data4))
@@ -21,11 +16,6 @@ const fn known(data1: u32, data2: u16, data3: u16, data4: [u8; 8]) -> u128 {
 pub(super) const UNKNOWN: u128 = u128::from_le_bytes(IID_IUNKNOWN);
 
 /// Direct2D 1.0 の IID の、初めの語の他の 12 バイト。
-///
-/// # 契約
-/// - 後: `data1` で始まる IID
-///
-/// 篩型で絞らない: 語はどの値でも (並べるだけ)
 #[flux_rs::spec(fn(u32) -> u128)]
 const fn first(data1: u32) -> u128 {
     known(data1, 0x12E2, 0x11DC, [0x9F, 0xED, 0x00, 0x11, 0x43, 0xA0, 0x55, 0xF9])

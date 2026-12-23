@@ -83,14 +83,6 @@ fn tables(ctx: &mut Ctx<'_, '_, Usp10>) -> Result<u32, End> {
 }
 
 /// `words` を `out` へ書く。
-///
-/// # 契約
-/// - 拒む: 書けなければ `Unsupported` (測っていない)
-/// - 後: `out` からの語が `words`
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Usp10>, &str, u32, &[u32]) -> Result<(), End>)]
 fn put(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, out: u32, words: &[u32]) -> Result<(), End> {
     let bytes = crate::guest::le_bytes(words);
@@ -98,14 +90,6 @@ fn put(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, out: u32, words: &[u32])
 }
 
 /// `addr` の一語。
-///
-/// # 契約
-/// - 拒む: 読めなければ `Unsupported` (測っていない)
-/// - 後: `addr` の一語
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Usp10>, &str, u32) -> Result<u32, End>)]
 fn word(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, addr: u32) -> Result<u32, End> {
     let mut bytes = [0u8; 4];

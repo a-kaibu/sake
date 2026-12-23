@@ -107,11 +107,6 @@ impl Font {
     }
 
     /// 族のポインタ。
-    ///
-    /// # 契約
-    /// - 後: 作ったときの族
-    ///
-    /// 篩型で絞らない: ポインタは渡した値でどの値でも
     #[flux_rs::spec(fn(&Self) -> u32)]
     pub(super) const fn owner(&self) -> u32 {
         self.family

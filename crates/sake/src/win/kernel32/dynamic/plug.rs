@@ -114,33 +114,16 @@ pub(in crate::win) struct Loader {
 
 impl Loader {
     /// 終わったスレッド `thread` の途中の仕事を忘れる。
-    ///
-    /// # 契約
-    /// - 後: `thread` の途中の仕事は無い
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     pub(in crate::win) fn forget(&mut self, thread: ThreadId) {
         self.works.remove(&thread);
     }
 
     /// `thread` の一番内側の仕事。
-    ///
-    /// # 契約
-    /// - 拒む: 無ければ内部の不変条件の違反
-    /// - 後: `thread` の最後に積んだ仕事
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     fn top(&mut self, thread: ThreadId) -> Result<&mut Work, End> {
         self.works.get_mut(&thread).and_then(|works| works.last_mut()).ok_or(state("途中の読み込みが無い"))
     }
 
     /// `thread` の一番内側の仕事を外す。
-    ///
-    /// # 契約
-    /// - 拒む: 無ければ内部の不変条件の違反
-    /// - 後: `thread` の最後に積んだ仕事を外して返す (無くなればスレッドの欄も消す)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     fn pop(&mut self, thread: ThreadId) -> Result<Work, End> {
         let works = self.works.get_mut(&thread).ok_or(state("途中の読み込みが無い"))?;
         let work = works.pop().ok_or(state("途中の読み込みが無い"))?;
@@ -162,10 +145,6 @@ fn shown(path: &HostPath) -> Option<String> {
 }
 
 /// 道筋 `path` のディレクトリと最後の部分。
-///
-/// # 契約
-/// - 拒む: 根か、最後の部分が ASCII でなければ `None`
-/// - 後: 最後の部分を除いた道筋と、拡張子を補った ([`with_extension`]) 最後の部分
 fn split_file(path: &HostPath) -> Option<(HostPath, String)> {
     let (last, parents) = path.parts().split_last()?;
     let file = last.as_str().filter(|text| text.is_ascii())?;
@@ -173,9 +152,6 @@ fn split_file(path: &HostPath) -> Option<(HostPath, String)> {
 }
 
 /// ディレクトリ `dir` のファイル `file` の道筋。
-///
-/// # 契約
-/// - 後: `dir` の部分の後に `file` を足した道筋
 fn inside(dir: &HostPath, file: &str) -> HostPath {
     let mut parts = dir.parts().to_vec();
     parts.push(Wtf8::from(file));
@@ -233,14 +209,6 @@ pub(super) const fn counted(loads: u32, pinned: bool, counting: Counting) -> Opt
 }
 
 /// 見つけたゲストの DLL `base` を GetModuleHandleExW が数える。
-///
-/// # 契約
-/// - 拒む: 読み込んでいなければ内部の不変条件の違反、数があふれれば `Unsupported`
-/// - 後: [`counted`] の数と印。数えないなら錠を待たない。錠を待つならスレッドを止める答え
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 錠に入った後で数があふれて止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (探すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Counting) -> Result<Option<Reply>, End>)]
 pub(super) fn count(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, base: u32, counting: Counting) -> Result<Option<Reply>, End> {
     if counting == Counting::Unchanged {
@@ -256,14 +224,6 @@ pub(super) fn count(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, base: u3
 }
 
 /// 終わるスレッドが放すゲストの DLL `base` の数を一つ減らす (FreeLibraryAndExitThread)。
-///
-/// # 契約
-/// - 拒む: 外れる DLL が出る手放し (終わりの知らせと、スレッドの終わりの知らせの順を測っていない) は `Unsupported`、読み込んでいなければ内部の不変条件の違反
-/// - 後: 外れない DLL と、依存だけで読み込んだ DLL は何も変えず、他は数を一つ減らす。錠を待つならスレッドを止める答え
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 数を減らした後で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (探すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<Option<Reply>, End>)]
 pub(super) fn release(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, base: u32) -> Result<Option<Reply>, End> {
     if let Some(reply) = needs::loader_enter(ctx)? {
@@ -313,12 +273,6 @@ pub(super) fn named(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, wanted: 
 }
 
 /// 名前 `wanted` (小文字、拡張子つき) のゲストの DLL の読み込みを始める。`path` は決まった道筋 (無ければ探す)。
-///
-/// # 契約
-/// - 拒む: [`advance`] の拒むものなら `End`
-/// - 後: [`advance`] の答え
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読み込みの途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, String, Search, Option<HostPath>) -> Result<Reply, End>)]
 fn begin(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, wanted: String, search: Search, path: Option<HostPath>) -> Result<Reply, End> {
     let thread = ctx.thread();
@@ -337,12 +291,6 @@ fn begin(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, wanted: String, sea
 }
 
 /// 道筋 `path` の DLL `name` を読むために開き、読み込みを出す。
-///
-/// # 契約
-/// - 拒む: 開けない・共有できない・4 GiB を超える・要求を作れないファイル (測っていない) は `Unsupported`
-/// - 後: 在れば読み込みを出してスレッドを止める答え。空のファイルは断る理由を覚えて `None`。無ければ `None`
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 開いた後で止まる
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, &str, &HostPath) -> Result<Option<Reply>, End>)]
 fn open(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: &str, path: &HostPath) -> Result<Option<Reply>, End> {
     let thread = ctx.thread();
@@ -361,12 +309,6 @@ fn open(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: &str, path: &H
 }
 
 /// スレッドの一番内側の、ファイルを読む段。
-///
-/// # 契約
-/// - 拒む: ファイルを読む段でなければ内部の不変条件の違反
-/// - 後: その段の状態
-/// - 変える: ctx
-/// - 失敗: 何も変えない
 fn fetching<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>, thread: ThreadId) -> Result<&'a mut Fetch, End> {
     match &mut ctx.dll_mut().loader.top(thread)?.phase {
         Phase::Fetch(fetch) => Ok(fetch),
@@ -515,22 +457,12 @@ fn advance(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<Reply, End> {
 }
 
 /// ファイルの読み込みの待ちが解けた。
-///
-/// # 契約
-/// - 拒む: [`advance`] の拒むもの
-/// - 後: [`advance`] の答え
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`advance`] の失敗
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>) -> Result<Reply, End>)]
 pub(in crate::win) fn resumed(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<Reply, End> {
     advance(ctx)
 }
 
 /// `names` の `next` 番目から後で、初期化の関数を持つ最初の DLL の番号・関数・基底。
-///
-/// # 契約
-/// - 拒む: 無ければ `None`
-/// - 後: 読み込んである DLL の中で、上のとおり
 #[flux_rs::spec(fn(&Ctx<Kernel32>, &[String], usize) -> Option<(usize, u32, u32)>)]
 fn next_entry(ctx: &Ctx<'_, '_, Kernel32>, names: &[String], next: usize) -> Option<(usize, u32, u32)> {
     names.iter().enumerate().skip(next).find_map(|(index, name)| {
@@ -540,11 +472,6 @@ fn next_entry(ctx: &Ctx<'_, '_, Kernel32>, names: &[String], next: usize) -> Opt
 }
 
 /// 初期化の関数 `entry` を `reason` で呼ぶ答え (実行中の読み込みと解放は、三つ目の引数が NULL)。
-///
-/// # 契約
-/// - 後: 基底・理由・NULL を渡して呼び、戻れば [`returned`] へ続く
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(u32, u32, TlsReason) -> Reply)]
 fn call(entry: u32, base: u32, reason: TlsReason) -> Reply {
     Reply::Call(Callback { target: entry, args: vec![Arg::Value(base), Arg::Value(reason.value()), Arg::Value(0)], then: Then::Library })

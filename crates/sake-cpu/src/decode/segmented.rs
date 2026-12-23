@@ -44,12 +44,6 @@ pub fn decode(bytes: &[u8], eip: u32, code: AddrSize) -> Result<SegInst, DecodeE
 }
 
 /// 接頭辞を読み、セグメントの指定と、最初の接頭辞でないバイトを返す。
-///
-/// # 契約
-/// - 拒む: 接頭辞の後を読めなければ `u8` と同じ誤り
-/// - 後: 接頭辞 (後に書いたものが勝つ。0x66・0x67 は何度書いても既定と逆の幅)、セグメントの指定、最初の接頭辞でないバイトを返し、そこまで読み進める
-/// - 変える: cur.at
-/// - 失敗: 変えうる cur.at — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
 #[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], code: AddrSize) -> Result<(Prefixes, Option<SegReg>, u8), DecodeError>[#ok]
     ensures cur: Cursor[len, #out], at <= out, ok => at < out)]
 fn read_prefixes(cur: &mut Cursor<'_>, code: AddrSize) -> Result<(Prefixes, Option<SegReg>, u8), DecodeError> {
@@ -80,12 +74,6 @@ fn read_prefixes(cur: &mut Cursor<'_>, code: AddrSize) -> Result<(Prefixes, Opti
 }
 
 /// 命令の中の遠いポインタ (位置、セレクターの順) を読む。
-///
-/// # 契約
-/// - 拒む: 位置とセレクターを読めなければ `u8` と同じ誤り
-/// - 後: オペランドの幅の位置と、その後の 16 ビットのセレクターを返し、その分だけ読み進める
-/// - 変える: cur.at
-/// - 失敗: 変えうる cur.at — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
 #[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefixes: &Prefixes) -> Result<FarTarget, DecodeError>
     ensures cur: Cursor[len, #out], at <= out)]
 fn far_target(cur: &mut Cursor<'_>, prefixes: &Prefixes) -> Result<FarTarget, DecodeError> {
@@ -95,12 +83,6 @@ fn far_target(cur: &mut Cursor<'_>, prefixes: &Prefixes) -> Result<FarTarget, De
 }
 
 /// ModRM の遠いポインタの読み込み (LDS など)。
-///
-/// # 契約
-/// - 拒む: ModRM を読めなければ `u8` と同じ誤り、レジスタの形なら `Invalid`
-/// - 後: `reg` と ModRM の汎用レジスタへ読み込む命令を返し、読んだ分だけ進める
-/// - 変える: cur.at, cur.stack_based
-/// - 失敗: 変えうる cur.at, cur.stack_based — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
 #[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefixes: &Prefixes, reg: SegReg) -> Result<SegOp, DecodeError>
     ensures cur: Cursor[len, #out], at <= out)]
 fn load_far(cur: &mut Cursor<'_>, prefixes: &Prefixes, reg: SegReg) -> Result<SegOp, DecodeError> {
@@ -110,13 +92,6 @@ fn load_far(cur: &mut Cursor<'_>, prefixes: &Prefixes, reg: SegReg) -> Result<Se
 }
 
 /// 幅やセグメントで形の変わる命令を読む。
-///
-/// # 契約
-/// - 前: `cur` は接頭辞と番号 `opcode` を読み終えた位置 @caller
-/// - 拒む: 続きを読めなければ `u8` と同じ誤り、扱わない命令は `Unsupported`、定義されていない命令は `Invalid`
-/// - 後: 形の変わる命令ならその意味を返して読み進め、平らなコードと同じ命令なら `None` で読み進めない
-/// - 変える: cur.at, cur.stack_based
-/// - 失敗: 変えうる cur.at, cur.stack_based — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
 #[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefixes: &Prefixes, opcode: u8, eip: u32) -> Result<Option<SegOp>, DecodeError>
     ensures cur: Cursor[len, #out], at <= out)]
 fn shaped(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, eip: u32) -> Result<Option<SegOp>, DecodeError> {
@@ -231,13 +206,6 @@ fn shaped(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, eip: u32) -> Re
 }
 
 /// 0x0F で始まる、幅やセグメントで形の変わる命令を読む。
-///
-/// # 契約
-/// - 前: `cur` は 0x0F を読み終えた位置 @caller
-/// - 拒む: 続きを読めなければ `u8` と同じ誤り、定義されていない命令は `Invalid`
-/// - 後: 形の変わる命令ならその意味を返して読み進め、平らなコードと同じ命令なら `None` で読み進めない
-/// - 変える: cur.at, cur.stack_based
-/// - 失敗: 変えうる cur.at, cur.stack_based — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
 #[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefixes: &Prefixes, eip: u32) -> Result<Option<SegOp>, DecodeError>
     ensures cur: Cursor[len, #out], at <= out)]
 fn shaped_two_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, eip: u32) -> Result<Option<SegOp>, DecodeError> {

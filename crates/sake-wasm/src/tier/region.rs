@@ -74,11 +74,6 @@ impl Way {
     }
 
     /// 分かっている行き先。
-    ///
-    /// # 契約
-    /// - 後: To と Fork の定数のアドレス。Anywhere なら空
-    ///
-    /// 篩型で絞らない: 番地はどの値でも
     #[flux_rs::spec(fn(Self) -> _)]
     pub(crate) fn targets(self) -> impl Iterator<Item = u32> {
         let both = match self {
@@ -91,13 +86,6 @@ impl Way {
 }
 
 /// `from` 番目のブロックから、先頭が `target` のブロックへ領域の中で移れるなら、その番号。
-///
-/// # 契約
-/// - 前: `blocks` は先頭のアドレスの順 @caller
-/// - 拒む: 先頭が `target` のブロックが無いか、入口でなくて `from` より後でなければ `None`
-/// - 後: 先頭が `target` のブロックの番号
-///
-/// 篩型で絞らない: 番地はどの値でも
 #[flux_rs::spec(fn(&[Block], usize, u32) -> Option<usize>)]
 fn inside(blocks: &[Block], from: usize, target: u32) -> Option<usize> {
     let at = blocks.binary_search_by_key(&target, sake_ssa::ir::Block::start).ok()?;
@@ -211,12 +199,6 @@ const TOP: u32 = 2;
 
 impl Tier<'_> {
     /// 領域の入口: 表と領域の先頭、速い MXCSR、遅延したフラグの欄を局所変数へ読み、`loop` と、入口でないブロックごとの `block` を開く。
-    ///
-    /// # 契約
-    /// - 後: 欄を読む命令と、深さ OUT の `block`・TOP の `loop`・`blocks` − 1 個の `block` を足す
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Shared, bool, usize) -> ())]
     fn region_entry(&mut self, shared: Shared, floats: bool, blocks: usize) {
         crate::fast::load_bases(&mut self.code, self.bases);
@@ -238,12 +220,6 @@ impl Tier<'_> {
     }
 
     /// 深さ `level` の `block` の終わりか `loop` の頭への `br` の番号。
-    ///
-    /// # 契約
-    /// - 前: `level` は開いている構造の数以下 @caller
-    /// - 後: 今の深さから `level` への相対の番号
-    ///
-    /// 篩型で絞らない: 深さは書いた命令で決まる
     #[flux_rs::spec(fn(&Self, u32) -> u32)]
     const fn label(&self, level: u32) -> u32 {
         self.code.depth().saturating_sub(level)
@@ -367,12 +343,6 @@ impl Tier<'_> {
     }
 
     /// 実行した命令の数へ `count` を足す。
-    ///
-    /// # 契約
-    /// - 後: `count` が 0 でなければ DONE へ足す命令を足す
-    /// - 変える: self.code
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> ())]
     fn count_steps(&mut self, count: u32) {
         if count == 0 {
@@ -413,12 +383,6 @@ impl Tier<'_> {
     }
 
     /// アドレス `target` へ移る: 領域の中の深さ `level` があれば `br`、無ければ外へ出る。
-    ///
-    /// # 契約
-    /// - 後: `level` への br か、次の EIP を `target` にして出口への br を足す
-    /// - 変える: self.code
-    ///
-    /// 篩型で絞らない: 番地はどの値でも
     #[flux_rs::spec(fn(&mut Self, Shared, u32, Option<u32>) -> ())]
     fn go(&mut self, shared: Shared, target: u32, level: Option<u32>) {
         let level = level.unwrap_or_else(|| {

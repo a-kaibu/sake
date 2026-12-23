@@ -73,11 +73,6 @@ pub(super) struct Field {
 
 impl Field {
     /// 色 `channel` を、書き方 `coding` の `width` ビットで持つ欄。
-    ///
-    /// # 契約
-    /// - 後: 渡した値を持つ欄
-    ///
-    /// 篩型で絞らない: ビット数はどの値でも (持つだけ)
     #[flux_rs::spec(fn(Channel, Coding, u32) -> Self)]
     const fn new(channel: Channel, coding: Coding, width: u32) -> Self {
         Self { channel, coding, width }

@@ -136,14 +136,6 @@ fn remove_vectored_continue_handler(ctx: &mut Ctx<'_, '_, Kernel32>, (number,): 
 }
 
 /// 一覧 `list` へ `handler` を足し、番号を返す。
-///
-/// # 契約
-/// - 拒む: 登録の番号が尽きれば `End`
-/// - 後: `first` が 0 なら末尾、他は先頭へ足し、番号 (0 でない) を返す
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, List, u32, u32) -> Result<Reply, End>)]
 fn add(ctx: &mut Ctx<'_, '_, Kernel32>, list: List, first: u32, handler: u32) -> Result<Reply, End> {
     let place = if first == 0 { Place::Last } else { Place::First };
@@ -152,12 +144,6 @@ fn add(ctx: &mut Ctx<'_, '_, Kernel32>, list: List, first: u32, handler: u32) ->
 }
 
 /// 一覧 `list` から番号 `number` の登録を外す。
-///
-/// # 契約
-/// - 後: 一覧にあれば外して TRUE、無ければ FALSE
-/// - 変える: ctx
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, List, u32) -> Reply)]
 fn remove(ctx: &mut Ctx<'_, '_, Kernel32>, list: List, number: u32) -> Reply {
     Reply::Return(if ctx.dll_mut().vectored.remove(list, number) { TRUE } else { FALSE })

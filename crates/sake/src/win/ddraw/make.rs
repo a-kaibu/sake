@@ -108,14 +108,6 @@ pub(super) fn root_plane(ctx: &Ctx<'_, '_, Ddraw>, plan: &Plan) -> Result<Plane,
 }
 
 /// 並び `plane` の画素のメモリを確保する。
-///
-/// # 契約
-/// - 拒む: 大きすぎるなら `End`。場所が尽きれば `Limit`
-/// - 後: ページへ揃えた、読み書きできるメモリ
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 確保する途中で止まる
-///
-/// 篩型で絞らない: 並びはどの値でも (溢れを調べる)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, Plane) -> Result<Backing, End>)]
 fn backing(ctx: &mut Ctx<'_, '_, Ddraw>, plane: Plane) -> Result<Backing, End> {
     let reserved = PageLen::covering(plane.bytes()).ok_or(unsupported(API, DdrawCase::SurfaceTooLarge))?;
@@ -145,14 +137,6 @@ fn root(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, surface: Surface) -> Result<u32
 }
 
 /// 面 `surface` を、作った版のインターフェイスで表に入れる。
-///
-/// # 契約
-/// - 拒む: 区画が尽きれば `Limit`
-/// - 後: 参照 1 の面の番地
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を作る途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, Surface) -> Result<u32, End>)]
 fn insert(ctx: &mut Ctx<'_, '_, Ddraw>, surface: Surface) -> Result<u32, End> {
     let version: SurfaceVersion = surface.faces.made();

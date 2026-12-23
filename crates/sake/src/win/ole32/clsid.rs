@@ -217,14 +217,6 @@ fn clsid_from_string(ctx: &mut Ctx<'_, '_, Ole32>, (text, out): (u32, u32)) -> R
 }
 
 /// `bytes` を出力先 `out` へ書いて `answer` を返す。
-///
-/// # 契約
-/// - 拒む: 書けなければ `Unsupported` (測っていない)
-/// - 後: `out` へ `bytes` を書いた答え `answer`
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリへ書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32, &[u8], u32) -> Result<Reply, End>)]
 pub(super) fn write(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, out: u32, bytes: &[u8], answer: u32) -> Result<Reply, End> {
     if abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), bytes).or_fault()?.is_err() {

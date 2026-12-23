@@ -60,12 +60,6 @@ struct Lines(BTreeMap<i64, Crossings>);
 
 impl Lines {
     /// 番号 `line` の行か列の、番号 `at` の交わりを足す。
-    ///
-    /// # 契約
-    /// - 後: `on` なら灯り始め、そうでなければ灯り終えに足した
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号は写すだけ
     #[flux_rs::spec(fn(&mut Self, i64, i64, bool))]
     fn cross(&mut self, line: i64, at: i64, on: bool) {
         let crossings = self.0.entry(line).or_default();
@@ -73,11 +67,6 @@ impl Lines {
     }
 
     /// 番号 `line` の行か列の、番号 `at` の交わりの数。
-    ///
-    /// # 契約
-    /// - 後: 灯り始めと灯り終えのうち `at` のものの数
-    ///
-    /// 篩型で絞らない: 番号は比べるだけ
     #[flux_rs::spec(fn(&Self, i64, i64) -> usize)]
     fn count(&self, line: i64, at: i64) -> usize {
         self.0.get(&line).map_or(0, |crossings| crossings.on.iter().chain(&crossings.off).filter(|found| **found == at).count())
@@ -101,12 +90,6 @@ impl Lines {
     }
 
     /// 並べた交わりの組。
-    ///
-    /// # 契約
-    /// - 拒む: 灯り始めと灯り終えの数が合わない番号があれば `None`
-    /// - 後: 番号ごとに、並べた灯り始めと灯り終えを順に組にしたもの (空や逆の組も)
-    ///
-    /// 篩型で絞らない: 番号は写すだけ
     #[flux_rs::spec(fn(&Self) -> Option<Vec<(i64, Vec<(i64, i64)>)>>)]
     fn pairs(&self) -> Option<Vec<(i64, Vec<Span>)>> {
         let pair = |(line, crossings): (&i64, &Crossings)| {
@@ -202,40 +185,22 @@ impl Axis {
     }
 
     /// 次の真ん中へ進む。
-    ///
-    /// # 契約
-    /// - 後: 番号を向きに一つ進めた
-    /// - 変える: self
     const fn advance(&mut self) {
         self.at = self.at.wrapping_add(self.step);
     }
 
     /// 終わったか。
-    ///
-    /// # 契約
-    /// - 後: 残る真ん中が無ければ真
     const fn done(&self) -> bool {
         self.at == self.end
     }
 
     /// 交わりの番号。
-    ///
-    /// # 契約
-    /// - 後: 次の真ん中の番号に向きのずれを足した番号
-    ///
-    /// 篩型で絞らない: 番号は足すだけ
     #[flux_rs::spec(fn(&Self) -> i64)]
     const fn crossing(&self) -> i64 {
         self.at.wrapping_add(self.shift)
     }
 
     /// 長さを 2^`by` 分の 1 に丸める。
-    ///
-    /// # 契約
-    /// - 後: 三つの長さを (値 + 2^(`by` - 1)) >> `by` にした。`by` が 0 なら変えない
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 桁はずらすだけ
     #[flux_rs::spec(fn(&mut Self, usize))]
     fn shrink(&mut self, by: usize) {
         if by == 0 {
@@ -249,11 +214,6 @@ impl Axis {
 }
 
 /// 列か行 `k` の真ん中の座標。
-///
-/// # 契約
-/// - 後: 64 `k` + 32
-///
-/// 篩型で絞らない: 番号は掛けるだけ
 #[flux_rs::spec(fn(i64) -> Units)]
 fn center(k: i64) -> Units {
     Wrapping(k) * Wrapping(64) + Wrapping(32)
@@ -344,9 +304,6 @@ impl Walk {
     }
 
     /// 次に横へ進むか (偽なら縦へ進んで行の交わりを出す)。
-    ///
-    /// # 契約
-    /// - 後: 値の符号と、放物線の反対側の枝へ移らないための傾きの比べから決めた向き
     fn sideways(&self) -> bool {
         let zero = Wrapping(0);
         if self.turn > zero { self.value < zero || self.up > self.up2 } else { self.value >= zero && self.along <= self.along2 }
@@ -406,10 +363,6 @@ struct Vertices {
 
 impl Scan {
     /// 頂点 `next` へ進む: 今の頂点が行の真ん中に乗っていれば、前後の向きから交わりを足す。
-    ///
-    /// # 契約
-    /// - 後: `next` が今の頂点と同じ位置なら何もしない。他は今の頂点の交わり ([`corner`]) を足して `next` を今の頂点にした
-    /// - 変える: self, vertices
     fn vertex(&mut self, vertices: &mut Vertices, next: At) {
         if next == vertices.now {
             return;
@@ -425,11 +378,6 @@ impl Scan {
     }
 
     /// 頂点 `at` (前は `before`、次は `after`) の行と列の交わり。
-    ///
-    /// # 契約
-    /// - 後: `at` の縦か横が真ん中なら、[`corner`] の交わりを、灯り始めは `at` 以上の最初の真ん中、灯り終えは `at` を超える最初の真ん中の番号に足した。
-    ///   列では右向きが下り、左向きが上りの代わりをする
-    /// - 変える: self
     fn turn(&mut self, before: At, at: At, after: At) {
         let toward = |from: At, to: At| ((to.0 - from.0).0.signum(), (to.1 - from.1).0.signum());
         let (arrive, leave) = (toward(before, at), toward(at, after));
@@ -631,18 +579,12 @@ fn bare(pairs: &[(i64, Vec<Span>)]) -> BTreeMap<i64, Vec<Span>> {
 }
 
 /// 続く二つの制御点の間の曲線の上の点。
-///
-/// # 契約
-/// - 後: 座標ごとの (p + q + 1) >> 1
 fn middle(p: At, q: At) -> At {
     let one = Wrapping(1);
     ((p.0 + q.0 + one) >> 1, (p.1 + q.1 + one) >> 1)
 }
 
 /// 二つの差の符号が反対か (どちらも 0 でない)。
-///
-/// # 契約
-/// - 後: 積が負なら真
 const fn opposite(p: Units, q: Units) -> bool {
     p.0.signum().wrapping_mul(q.0.signum()) < 0
 }

@@ -61,10 +61,6 @@ fn font(golden: &str, (name, header, face): (&str, [u32; 7], &str)) -> Result<St
 }
 
 /// guest/dxfont.golden から文字の種類の表 `SCRIPTS`。
-///
-/// # 契約
-/// - 拒む: 数の行が無いか、行の数が違えば `Err`
-/// - 後: SCRIPT_PROPERTIES の二語の並びの Rust のソース
 pub fn scripts(golden: &str) -> Result<String, String> {
     let mut lines = golden.lines().skip_while(|line| !line.starts_with("scripts.count="));
     let count = hex(lines.next().and_then(|line| line.strip_prefix("scripts.count=")).ok_or("scripts.count の行が無い")?)?;
@@ -80,10 +76,6 @@ pub fn scripts(golden: &str) -> Result<String, String> {
 }
 
 /// guest/dxfont.golden (1252) と guest/dxfont.ja-golden (932) からフォントの表 `WESTERN_FONTS` と `JAPANESE_FONTS`。
-///
-/// # 契約
-/// - 拒む: 節か行が欠けるか、書き方が違えば `Err`
-/// - 後: 測ったフォントごとの値の並びの Rust のソース
 pub fn fonts(western: &str, japanese: &str) -> Result<String, String> {
     let mut out = String::new();
     for (doc, name, golden) in [("英語版 Windows (1252) で測ったフォント。", "WESTERN_FONTS", western), ("日本語版 Windows (932) で測ったフォント。", "JAPANESE_FONTS", japanese)] {

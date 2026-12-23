@@ -83,14 +83,6 @@ const fn measured_style(style: u32, own: u32) -> bool {
 }
 
 /// ゲストの文字列を終わりの 0 の前まで読む。
-///
-/// # 契約
-/// - 拒む: NULL か、32767 バイトを超える文字列なら `End`
-/// - 後: 文字列のバイト。読めなければ access violation の答え
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<Result<Vec<u8>, Reply>, End>)]
 fn text_at(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr: u32) -> Result<Result<Vec<u8>, Reply>, End> {
     const LIMIT: usize = 0x7FFF;

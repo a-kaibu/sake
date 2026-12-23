@@ -123,19 +123,12 @@ pub(in crate::win::gdiplus) struct Sheets {
 
 impl Sheets {
     /// 全て捨てる (GDI+ が終わるとき)。
-    ///
-    /// # 契約
-    /// - 後: 中身は無く、番号の数えはそのまま
-    /// - 変える: self
     pub(in crate::win::gdiplus) fn clear(&mut self) {
         self.held.clear();
     }
 }
 
 /// 番号 `key` の画素が表に無いときの失敗。
-///
-/// # 契約
-/// - 後: 内部の不変条件の違反
 pub(in crate::win::gdiplus) const fn lost() -> End {
     End::Broken(Broken::State("絵の画素が表に無い"))
 }

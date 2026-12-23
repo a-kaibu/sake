@@ -136,11 +136,7 @@ pub(super) fn thread_id(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: 
     })
 }
 
-/// # 契約
-/// - 拒む: なし
-/// - 後: 呼んだスレッドの疑似ハンドル 0xFFFFFFFE
-/// - 変える: なし
-/// - 失敗: 何も変えない
+/// 呼んだスレッドの疑似ハンドル 0xFFFFFFFE。
 const fn get_current_thread(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(CURRENT_THREAD))
 }
@@ -221,13 +217,7 @@ fn switch_to_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, En
     Ok(Reply::Return(switched(ctx.env().kernel.ready_count())))
 }
 
-/// # 契約
-/// - 拒む: [`rest`] と同じ
-/// - 後: [`rest`] と同じ待ち (戻る値は無い)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`rest`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// [`rest`] と同じ待ち (戻る値は無い)。
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn sleep(ctx: &mut Ctx<'_, '_, Kernel32>, (millis,): (u32,)) -> Result<Reply, End> {
     rest(ctx, millis, Interruptible::No)
@@ -259,13 +249,6 @@ pub(in crate::win) enum Aimed {
 }
 
 /// `right` の権利の全てが要るスレッドの関数に渡されたハンドルの指す先を引く。
-///
-/// # 契約
-/// - 拒む: 現在のプロセスの疑似ハンドルかレジストリのキーのハンドルなら `Unsupported`
-/// - 後: 現在のスレッドの疑似ハンドルは呼んだスレッド、スレッドのハンドルは記録のスレッド (終わっていれば `Exited`、`right` の全てを持たなければ `Forbidden`)、他は `NotThread`
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32, u32) -> Result<Aimed, End>)]
 pub(in crate::win) fn aimed(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, right: u32) -> Result<Aimed, End> {
     if handle == CURRENT_THREAD {

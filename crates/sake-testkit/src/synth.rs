@@ -221,9 +221,6 @@ pub fn program_repeated(calls: &[Call], data: &[u8], times: core::num::NonZeroU3
 
 /// [`program_repeated`] と同じく繰り返す実行ファイルで、`calls` の初めの `once` 個は繰り返しの前に一度だけ行う
 /// (繰り返す呼び出しが使うものを用意する。結果の表の番号は `calls` の並びのまま)。
-///
-/// # 契約
-/// - 後: 初めの `once` 個の呼び出しを一度行い、残りを `times` 回繰り返して、最後の EAX で ExitProcess を呼ぶ実行ファイル
 #[must_use]
 pub fn program_prepared(once: usize, calls: &[Call], data: &[u8], times: core::num::NonZeroU32) -> Vec<u8> {
     build(&[], calls, data, Some(times), once, CodeSection::ReadExecute)
@@ -353,10 +350,6 @@ fn build(code: &[u8], calls: &[Call], data: &[u8], times: Option<core::num::NonZ
 }
 
 /// 繰り返すなら回数を EDI に置く `mov edi, imm32` を足す。繰り返しの頭 (その後の位置) を返す。
-///
-/// # 契約
-/// - 後: 繰り返すなら `mov edi, times` を足し、足した後の長さ (繰り返しの頭) を返す
-/// - 変える: code
 fn mark_loop(code: &mut Vec<u8>, times: Option<core::num::NonZeroU32>) -> usize {
     if let Some(times) = times {
         code.push(0xBF);

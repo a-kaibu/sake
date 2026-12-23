@@ -104,12 +104,6 @@ fn look(ctx: &mut Ctx<'_, '_, D2d1>, from: Va) -> Result<Result<Look, Reply>, En
 }
 
 /// 方法 `api` を呼んだブラシ `this` の、濃さと変換。
-///
-/// # 契約
-/// - 拒む: ブラシのポインタでなければ `NotObject`
-/// - 後: ブラシの濃さと変換
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&D2d1, &str, u32) -> Result<Look, End>)]
 fn look_of(dll: &D2d1, api: &'static str, this: u32) -> Result<Look, End> {
     match thing(dll, api, this)?.1 {
@@ -120,14 +114,6 @@ fn look_of(dll: &D2d1, api: &'static str, this: u32) -> Result<Look, End> {
 }
 
 /// 方法 `api` を呼んだブラシ `this` の濃さと変換を `change` で変える。
-///
-/// # 契約
-/// - 拒む: ブラシのポインタでなければ `NotObject`
-/// - 後: `change` の変えた値を持つ
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn<F>(&mut Ctx<D2d1>, &str, u32, F) -> Result<Reply, End>)]
 fn set_look<F: FnOnce(&mut Look)>(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, change: F) -> Result<Reply, End> {
     match ctx.dll_mut().objects.kind_mut(this) {
@@ -140,14 +126,6 @@ fn set_look<F: FnOnce(&mut Look)>(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str
 }
 
 /// 方法 `api` を呼んだ単色のブラシ `this`。
-///
-/// # 契約
-/// - 拒む: 単色のブラシのポインタでなければ `NotObject`
-/// - 後: ブラシ
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32) -> Result<&mut Solid, End>)]
 fn solid<'c>(ctx: &'c mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) -> Result<&'c mut Solid, End> {
     match ctx.dll_mut().objects.kind_mut(this) {
@@ -157,14 +135,6 @@ fn solid<'c>(ctx: &'c mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) -> Re
 }
 
 /// 方法 `api` を呼んだ線形グラデーションのブラシ `this`。
-///
-/// # 契約
-/// - 拒む: 線形グラデーションのブラシのポインタでなければ `NotObject`
-/// - 後: ブラシ
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32) -> Result<&mut Linear, End>)]
 fn linear<'c>(ctx: &'c mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) -> Result<&'c mut Linear, End> {
     match ctx.dll_mut().objects.kind_mut(this) {
@@ -174,12 +144,6 @@ fn linear<'c>(ctx: &'c mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) -> R
 }
 
 /// 方法 `api` を呼んだ色の並び `this`。
-///
-/// # 契約
-/// - 拒む: 色の並びのポインタでなければ `NotObject`
-/// - 後: 色の並び
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&D2d1, &str, u32) -> Result<&Stops, End>)]
 pub(super) fn stops<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<&'c Stops, End> {
     match thing(dll, api, this)?.1 {

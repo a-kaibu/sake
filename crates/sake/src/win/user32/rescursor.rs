@@ -369,19 +369,13 @@ fn bytes_of(core: &Core, env: &mut Env<'_>, api: &'static str, module: u32, data
     Ok(bytes)
 }
 
-/// # 契約
-/// - 後: `bytes` の `at` からの little endian の 16 ビット (外なら 0)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+/// `bytes` の `at` からの little endian の 16 ビット (外なら 0)。
 #[flux_rs::spec(fn(&[u8], usize) -> u16)]
 pub(super) fn word(bytes: &[u8], at: usize) -> u16 {
     bytes.get(at..at.saturating_add(2)).and_then(|pair| pair.try_into().ok()).map_or(0, u16::from_le_bytes)
 }
 
-/// # 契約
-/// - 後: `bytes` の `at` からの little endian の 32 ビット (外なら 0)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+/// `bytes` の `at` からの little endian の 32 ビット (外なら 0)。
 #[flux_rs::spec(fn(&[u8], usize) -> u32)]
 pub(super) fn dword(bytes: &[u8], at: usize) -> u32 {
     bytes.get(at..at.saturating_add(4)).and_then(|quad| quad.try_into().ok()).map_or(0, u32::from_le_bytes)

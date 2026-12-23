@@ -57,9 +57,6 @@ impl WinError {
     }
 
     /// 任意の番号 (証明が全ての番号を渡すときだけ)。
-    ///
-    /// # 契約
-    /// - 後: 番号が `code`
     #[cfg(kani)]
     pub(crate) const fn any(code: u32) -> WinError {
         WinError(code)

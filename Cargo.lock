@@ -246,16 +246,6 @@ version = "0.1.0"
 source = "git+https://github.com/komodaru/kome?rev=0be5d06535e6d81711f72904e4c38da6f59ffe55#0be5d06535e6d81711f72904e4c38da6f59ffe55"
 
 [[package]]
-name = "kome-contract"
-version = "0.1.0"
-source = "git+https://github.com/komodaru/kome?rev=0be5d06535e6d81711f72904e4c38da6f59ffe55#0be5d06535e6d81711f72904e4c38da6f59ffe55"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 2.0.119",
-]
-
-[[package]]
 name = "lazy_static"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -655,7 +645,6 @@ dependencies = [
 name = "sake-lint"
 version = "0.1.0"
 dependencies = [
- "kome-contract",
  "proc-macro2",
  "quote",
  "sake-harness",

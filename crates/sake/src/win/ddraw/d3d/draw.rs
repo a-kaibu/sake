@@ -125,13 +125,6 @@ struct TlDrawArgs {
 
 /// TLVERTEX の頂点を読み、必要なら索引で並べ替えて描く —
 /// DrawPrimitive と DrawIndexedPrimitive で共有。
-///
-/// # 契約
-/// - 前: this は IDirect3DDevice7 のオブジェクトとして API 層で確かめられる
-/// - 拒む: 0 でないフラグ、読めない頂点か索引、頂点の数を超える索引なら `End`
-/// - 後: 未知の primitive の種類は何もせず DD_OK。それ以外は画面座標の頂点を描く
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 頂点か索引か帯の読み書きの途中で止まる
 fn draw_tl_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, args: TlDrawArgs) -> Result<Reply, End> {
     const D3DPT_LINELIST: u32 = 2;
     const D3DPT_LINESTRIP: u32 = 3;
@@ -152,17 +145,7 @@ fn draw_tl_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, args: TlDrawArgs) -> Result<R
     render(ctx, api, this, primtype, &verts, None)
 }
 
-/// # 契約
-/// - 拒む: IDirect3DDevice7 のオブジェクトでない、D3DFVF_TLVERTEX でない FVF (0 は E_FAIL を返す)、
-///   0 でないフラグ、読めない頂点、主面の描画先なら `End`
-/// - 後: 三角形リスト (4) とストリップ (5) は頂点を読んで描画先へ三角形を塗る — 画素の中心は整数で、
-///   中か境界の上なら灯る。カリング (ステート 22) は既定の 3 なら時計回りを描かない。
-///   それ以外の種類 (未知の 99 を含む) は何もせず DD_OK。頂点の数が足りなければ描ける分だけ。
-///   シーンの外でも描く (d3d7tri.golden)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 頂点か帯の読み書きの途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 三角形リスト (4) とストリップ (5) は頂点を読んで描画先へ三角形を塗る — 画素の中心は整数で、。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn draw_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, (this, primtype, fvf, vertices, count, flags): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::DrawPrimitive";

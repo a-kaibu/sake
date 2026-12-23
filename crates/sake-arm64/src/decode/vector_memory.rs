@@ -8,12 +8,6 @@ use crate::inst::{Address, Inst, Lane, Layout, Shape, VectorMemory, Writeback};
 use crate::state::Span;
 
 /// SIMD のレジスタの読み書き。
-///
-/// # 契約
-/// - 拒む: この CPU に無いか、結果が一つに決まらない組なら `None`
-/// - 後: 語が表す命令
-///
-/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
 #[flux_rs::spec(fn(u32) -> Option<Inst>)]
 pub(super) const fn decode(word: u32) -> Option<Inst> {
     let memory = match (field(word, 27, 3), flag(word, 24)) {
@@ -36,12 +30,6 @@ pub(super) const fn decode(word: u32) -> Option<Inst> {
 }
 
 /// 組と PC からの読み出しの、大きさの番号。
-///
-/// # 契約
-/// - 拒む: 3 は無いので `None`
-/// - 後: 0 から順に 4・8・16 バイトと、その対数
-///
-/// 篩型で絞らない: 欄の値で、どの値も受け取る
 #[flux_rs::spec(fn(u32) -> Option<(Span, u32)>)]
 const fn scaled(bits: u32) -> Option<(Span, u32)> {
     match bits {
@@ -53,12 +41,6 @@ const fn scaled(bits: u32) -> Option<(Span, u32)> {
 }
 
 /// 続く二つの読み書き (LDP・STP・LDNP・STNP)。
-///
-/// # 契約
-/// - 拒む: 無い組か、同じレジスタへ二つ読む形なら `None`
-/// - 後: 語が表す命令
-///
-/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
 #[flux_rs::spec(fn(u32) -> Option<VectorMemory>)]
 const fn pair(word: u32) -> Option<VectorMemory> {
     let Some((size, scale)) = scaled(field(word, 30, 2)) else { return None };
@@ -70,12 +52,6 @@ const fn pair(word: u32) -> Option<VectorMemory> {
 }
 
 /// 一つのレジスタの読み書き。
-///
-/// # 契約
-/// - 拒む: 無い組なら `None`
-/// - 後: 語が表す命令
-///
-/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
 #[flux_rs::spec(fn(u32) -> Option<VectorMemory>)]
 const fn single(word: u32) -> Option<VectorMemory> {
     // 16 バイトは、大きさの番号が 0 で、ビット 23 が 1 の組だけが表す。
@@ -101,12 +77,6 @@ const fn single(word: u32) -> Option<VectorMemory> {
 }
 
 /// 構造体の読み書き (LD1 から LD4、ST1 から ST4、LD1R から LD4R)。
-///
-/// # 契約
-/// - 拒む: 無い組か、使わない欄が埋まっていれば `None`
-/// - 後: 語が表す命令
-///
-/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
 #[flux_rs::spec(fn(u32, bool) -> Option<VectorMemory>)]
 const fn structure(word: u32, one: bool) -> Option<VectorMemory> {
     let (after, load) = (flag(word, 23), flag(word, 22));
@@ -128,11 +98,6 @@ const fn structure(word: u32, one: bool) -> Option<VectorMemory> {
 }
 
 /// 要素の幅の番号 (下位 2 ビット) が表す幅と、128 ビットに入る数。
-///
-/// # 契約
-/// - 後: 0 から順に B・H・S・D
-///
-/// 篩型で絞らない: 欄の値で、下位 2 ビットだけを読む
 #[flux_rs::spec(fn(u32) -> (Lane, u32))]
 const fn lanes(bits: u32) -> (Lane, u32) {
     match bits % 4 {
@@ -144,12 +109,6 @@ const fn lanes(bits: u32) -> (Lane, u32) {
 }
 
 /// レジスタ全体を読み書きする形。
-///
-/// # 契約
-/// - 拒む: 無い組なら `None`
-/// - 後: 語が表す対応
-///
-/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
 #[flux_rs::spec(fn(u32) -> Option<Layout>)]
 const fn whole(word: u32) -> Option<Layout> {
     let full = flag(word, 30);
@@ -172,12 +131,6 @@ const fn whole(word: u32) -> Option<Layout> {
 }
 
 /// 一つの要素を読み書きする形と、全ての要素へ写す形。
-///
-/// # 契約
-/// - 拒む: 無い組なら `None`
-/// - 後: 語が表す対応
-///
-/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
 #[flux_rs::spec(fn(u32) -> Option<Layout>)]
 const fn one_element(word: u32) -> Option<Layout> {
     let members = field(word, 13, 1).wrapping_mul(2).wrapping_add(field(word, 21, 1)).wrapping_add(1);

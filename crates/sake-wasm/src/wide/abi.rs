@@ -42,12 +42,6 @@ pub const fn slot(index: u32) -> u32 {
 }
 
 /// 状態の記憶の `offset` から 8 バイトの整数。
-///
-/// # 契約
-/// - 拒む: 範囲が記憶の外なら `None`
-/// - 後: リトルエンディアンの 8 バイト
-///
-/// 篩型で絞らない: 位置はどの値でも (外なら拒む)
 #[flux_rs::spec(fn(&[u8], u32) -> Option<u64>)]
 pub(super) fn word(bytes: &[u8], offset: u32) -> Option<u64> {
     let at = usize::try_from(offset).ok()?;
@@ -55,12 +49,6 @@ pub(super) fn word(bytes: &[u8], offset: u32) -> Option<u64> {
 }
 
 /// 状態の記憶の `offset` から 16 バイトの整数。
-///
-/// # 契約
-/// - 拒む: 範囲が記憶の外なら `None`
-/// - 後: リトルエンディアンの 16 バイト
-///
-/// 篩型で絞らない: 位置はどの値でも (外なら拒む)
 #[flux_rs::spec(fn(&[u8], u32) -> Option<u128>)]
 pub(super) fn vector(bytes: &[u8], offset: u32) -> Option<u128> {
     let at = usize::try_from(offset).ok()?;
@@ -68,12 +56,6 @@ pub(super) fn vector(bytes: &[u8], offset: u32) -> Option<u128> {
 }
 
 /// 状態の記憶の `offset` へ `data` を書く。
-///
-/// # 契約
-/// - 後: 範囲が記憶の中なら `data` を書く。外なら何もしない
-/// - 変える: bytes
-///
-/// 篩型で絞らない: 位置はどの値でも (外なら何もしない)
 #[flux_rs::spec(fn(&mut [u8], u32, &[u8]) -> ())]
 pub(super) fn put(bytes: &mut [u8], offset: u32, data: &[u8]) {
     let range = usize::try_from(offset).ok().and_then(|at| at.checked_add(data.len()).map(|end| at..end));
@@ -83,12 +65,6 @@ pub(super) fn put(bytes: &mut [u8], offset: u32, data: &[u8]) {
 }
 
 /// 全て 0 の状態の記憶の、どの CPU でも同じ部分を書く。
-///
-/// # 契約
-/// - 後: 次の命令の番地と、速い経路の表と領域の先頭を書く
-/// - 変える: bytes
-///
-/// 篩型で絞らない: 番地はどの値でも
 #[flux_rs::spec(fn(&mut [u8], u64, Bases) -> ())]
 pub(super) fn begin(bytes: &mut [u8], next: u64, bases: Bases) {
     put(bytes, NEXT, &next.to_le_bytes());

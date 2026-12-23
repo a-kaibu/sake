@@ -16,26 +16,15 @@ use crate::isa::{Isa, Word, X86};
 /// 命令の幅。値は幅の中に収まり、上は 0。
 pub(crate) trait Breadth: Copy {
     /// ビットの数。
-    ///
-    /// # 契約
-    /// - 後: 一語のビットの数以下の、0 でないビットの数
-    ///
-    /// 篩型で絞らない: 上限の一語のビットの数は CPU の種類ごとの定数
     #[flux_rs::spec(fn(Self) -> u32)]
     fn bits(self) -> u32;
 
     /// 覆い (幅の中のビットが全て 1)。
-    ///
-    /// # 契約
-    /// - 後: 幅の中のビットだけが 1 の一語
     fn cover<W: Word>(self) -> W {
         W::MAX.wrapping_shr(W::BITS.wrapping_sub(self.bits()))
     }
 
     /// 一語の全てか。
-    ///
-    /// # 契約
-    /// - 後: ビットの数が一語のビットの数と等しいか
     fn fills<W: Word>(self) -> bool {
         self.bits() == W::BITS
     }
@@ -93,9 +82,6 @@ pub(crate) struct Mark {
 }
 
 /// フラグのビットの位置。
-///
-/// # 契約
-/// - 後: フラグの一つのビット `flag` の位置 (最下位から数えた番号) @flux
 #[flux_rs::spec(fn(u32) -> u32{v: v <= 32})]
 const fn position(flag: u32) -> u32 {
     flag.trailing_zeros()
@@ -108,9 +94,7 @@ impl<M: Isa> Default for Builder<M> {
 }
 
 impl<M: Isa> Builder<M> {
-    /// # 契約
-    /// - 後: `node` を末尾に足し、その値の番号を返す。番号が 32 ビットに収まらなければ `full` を立て、最後の番号を返す (持ち上げる側が命令を戻す)
-    /// - 変える: self.full, self.nodes
+    /// `node` を末尾に足し、その値の番号を返す。番号が 32 ビットに収まらなければ `full` を立て、最後の番号を返す (持ち上げる側が命令を戻す)。
     pub(crate) fn push(&mut self, node: NodeOf<M>) -> Value {
         let value = Value::at(self.nodes.len());
         self.full |= value.is_none();
@@ -119,10 +103,6 @@ impl<M: Isa> Builder<M> {
     }
 
     /// 値 `value` を作った、一まとまりの値の演算。
-    ///
-    /// # 契約
-    /// - 拒む: 他の節の値なら `None`
-    /// - 後: `value` を作った演算
     pub(crate) fn packed(&self, value: Value) -> Option<M::Lanes> {
         match self.nodes.get(value.index()) {
             Some(Node::Packed(op)) => Some(*op),
@@ -131,12 +111,6 @@ impl<M: Isa> Builder<M> {
     }
 
     /// `value` の `cover` のビットが全て 1 でなければ抜ける作用を足す。`leave` は、0 でなければ抜ける作用。
-    ///
-    /// # 契約
-    /// - 後: 覆いのビットの一つでも 0 なら抜ける作用
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 覆いはどの値でも
     #[flux_rs::spec(fn<F>(&mut Self, Value, _, F) -> ())]
     pub(crate) fn leave_unless<F: FnOnce(Value) -> M::Effect>(&mut self, value: Value, cover: M::Word, leave: F) {
         let held = self.bin_c(Bin::And, value, cover);
@@ -144,71 +118,41 @@ impl<M: Isa> Builder<M> {
         self.effect(leave(when));
     }
 
-    /// # 契約
-    /// - 後: 定数 `value` の値
-    /// - 変える: self.full, self.nodes
-    ///
-    /// 篩型で絞らない: 定数はどの値でもグラフに載る
+    /// 定数 `value` の値。
     #[flux_rs::spec(fn(&mut Self, _) -> Value)]
     pub(crate) fn c(&mut self, value: M::Word) -> Value {
         self.push(Node::Const(value))
     }
 
-    /// # 契約
-    /// - 後: `a op b` の値
-    /// - 変える: self.full, self.nodes
+    /// `a op b` の値。
     pub(crate) fn bin(&mut self, op: Bin, a: Value, b: Value) -> Value {
         self.push(Node::Bin(op, a, b))
     }
 
     /// 32 ビットの定数 (上は 0) との演算。
-    ///
-    /// # 契約
-    /// - 後: `a op b` (b は 0 で広げた定数) の値
-    /// - 変える: self.full, self.nodes
-    ///
-    /// 篩型で絞らない: 定数はどの値でもグラフに載る
     #[flux_rs::spec(fn(&mut Self, Bin, Value, u32) -> Value)]
     pub(crate) fn bin_n(&mut self, op: Bin, a: Value, b: u32) -> Value {
         self.bin_c(op, a, M::Word::from(b))
     }
 
     /// 定数との演算。
-    ///
-    /// # 契約
-    /// - 後: `a op b` (b は定数) の値
-    /// - 変える: self.full, self.nodes
-    ///
-    /// 篩型で絞らない: 定数はどの値でもグラフに載る
     #[flux_rs::spec(fn(&mut Self, Bin, Value, _) -> Value)]
     pub(crate) fn bin_c(&mut self, op: Bin, a: Value, b: M::Word) -> Value {
         let b = self.c(b);
         self.bin(op, a, b)
     }
 
-    /// # 契約
-    /// - 後: `condition` が 0 でなければ `then`、0 なら `otherwise` の値
-    /// - 変える: self.full, self.nodes
+    /// `condition` が 0 でなければ `then`、0 なら `otherwise` の値。
     pub(crate) fn select(&mut self, condition: Value, then: Value, otherwise: Value) -> Value {
         self.push(Node::Select(condition, then, otherwise))
     }
 
     /// 0 か 1 の値の否定。
-    ///
-    /// # 契約
-    /// - 後: 0 か 1 の値 `a` の否定 (`a ^ 1`)
-    /// - 変える: self.full, self.nodes
     pub(crate) fn not1(&mut self, a: Value) -> Value {
         self.bin_n(Bin::Xor, a, 1)
     }
 
     /// ビット `at` (0 か 1)。
-    ///
-    /// # 契約
-    /// - 後: `a` のビット `at` (0 か 1)
-    /// - 変える: self.full, self.nodes
-    ///
-    /// 篩型で絞らない: ビットの位置はどの値でも (シフトは巡回し、31 を越えると 0 か 1 の値は変わるが意味は保つ)
     #[flux_rs::spec(fn(&mut Self, Value, u32) -> Value)]
     pub(crate) fn bit(&mut self, a: Value, at: u32) -> Value {
         let shifted = self.bin_n(Bin::Shr, a, at);
@@ -216,31 +160,17 @@ impl<M: Isa> Builder<M> {
     }
 
     /// EFLAGS のビット `flag` (0 か 1)。
-    ///
-    /// # 契約
-    /// - 後: EFLAGS の値 `flags` のビット `flag` (0 か 1)
-    /// - 変える: self.full, self.nodes
-    ///
-    /// 篩型で絞らない: ビットの位置はどの値でも (シフトは巡回する)
     #[flux_rs::spec(fn(&mut Self, Value, u32) -> Value)]
     pub(crate) fn flag(&mut self, flags: Value, flag: u32) -> Value {
         self.bit(flags, position(flag))
     }
 
     /// 幅の最上位ビット (0 か 1)。
-    ///
-    /// # 契約
-    /// - 後: `a` の幅 `width` の最上位ビット (0 か 1)
-    /// - 変える: self.full, self.nodes
     pub(crate) fn msb(&mut self, width: impl Breadth, a: Value) -> Value {
         self.bit(a, width.bits().saturating_sub(1))
     }
 
     /// 幅 `width` の値を 32 ビットへ符号拡張する。
-    ///
-    /// # 契約
-    /// - 後: 幅 `width` の `a` を 32 ビットへ符号拡張した値
-    /// - 変える: self.full, self.nodes
     pub(crate) fn sign_extend(&mut self, width: impl Breadth, a: Value) -> Value {
         let by = M::Word::BITS.saturating_sub(width.bits());
         let up = self.bin_n(Bin::Shl, a, by);
@@ -248,12 +178,6 @@ impl<M: Isa> Builder<M> {
     }
 
     /// `(old & !mask) | (value & mask)`。
-    ///
-    /// # 契約
-    /// - 後: `(old & !mask) | (value & mask)` の値
-    /// - 変える: self.full, self.nodes
-    ///
-    /// 篩型で絞らない: 覆うビットはどの並びでも (立たないビットは元のまま)
     #[flux_rs::spec(fn(&mut Self, Value, _, Value) -> Value)]
     pub(crate) fn with(&mut self, old: Value, mask: M::Word, value: Value) -> Value {
         let kept = self.bin_c(Bin::And, old, !mask);
@@ -261,11 +185,7 @@ impl<M: Isa> Builder<M> {
         self.bin(Bin::Or, kept, new)
     }
 
-    /// # 契約
-    /// - 後: `(a >> at) & mask` の値
-    /// - 変える: self.full, self.nodes
-    ///
-    /// 篩型で絞らない: 位置と覆うビットはどの値でも (シフトは巡回する)
+    /// `(a >> at) & mask` の値。
     #[flux_rs::spec(fn(&mut Self, Value, u32, _) -> Value)]
     fn bit_field(&mut self, a: Value, at: u32, mask: M::Word) -> Value {
         let shifted = self.bin_n(Bin::Shr, a, at);
@@ -273,33 +193,18 @@ impl<M: Isa> Builder<M> {
     }
 
     /// 値を返す作用 `effect` を末尾に足し、その値を返す。
-    ///
-    /// # 契約
-    /// - 前: `effect` は値を返す作用 (Effect::yields) @caller
-    /// - 後: 作用 `effect` を末尾に足し、その値 (`Node::Load(作用の番号)`) を返す
-    /// - 変える: self.effects, self.full, self.nodes
     pub(crate) fn yielding(&mut self, effect: M::Effect) -> Value {
         let at = self.effect(effect);
         self.push(Node::Load(at))
     }
 
     /// 今の終わり。命令を写す前に取り、[`Builder::close`] へ渡す。
-    ///
-    /// # 契約
-    /// - 後: 値と作用の数
     pub(crate) const fn mark(&self) -> Mark {
         Mark { nodes: self.nodes.len(), effects: self.effects.len() }
     }
 
     /// 終わりが `mark` だった時から写した命令を閉じる: 最後の作用 `last` (書き込み) を足し、次の命令の番地 `next` と、
     /// 足した作用の番号の範囲 (始めと、含まない終わり) を返す。
-    ///
-    /// # 契約
-    /// - 拒む: `next` が無い (持ち上げない命令) か、値か作用の番号が 32 ビットに収まらなくなっていれば `None`
-    /// - 後: `next` と、`mark` の時の作用の数と、`last` を足した後の作用の数。`None` なら `mark` の時から足した値と作用を捨てる
-    /// - 変える: self.effects, self.full, self.nodes
-    ///
-    /// 篩型で絞らない: 番号は作用の列の長さを数えるだけ
     #[flux_rs::spec(fn(&mut Self, Mark, Option<Value>, Option<M::Effect>) -> Option<(Value, u32, u32)>)]
     pub(crate) fn close(&mut self, mark: Mark, next: Option<Value>, last: Option<M::Effect>) -> Option<(Value, u32, u32)> {
         if let Some(last) = last {
@@ -317,12 +222,6 @@ impl<M: Isa> Builder<M> {
     }
 
     /// 作用 `effect` を末尾に足し、その番号を返す (広い読み出しの欄の読み出しが番号で指す)。
-    ///
-    /// # 契約
-    /// - 後: 作用 `effect` を末尾に足し、その番号を返す。番号が 32 ビットに収まらなければ `full` を立て、最後の番号を返す (持ち上げる側が命令を戻す)
-    /// - 変える: self.effects, self.full
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (作用の列の長さを数えるだけ)
     #[flux_rs::spec(fn(&mut Self, _) -> EffectId)]
     pub(crate) fn effect(&mut self, effect: M::Effect) -> EffectId {
         let at = EffectId::at(self.effects.len());
@@ -332,24 +231,12 @@ impl<M: Isa> Builder<M> {
     }
 
     /// 0 か 1 の値をビット `flag` へ置いた値。
-    ///
-    /// # 契約
-    /// - 後: 0 か 1 の値 `one` をビット `flag` へ置いた値
-    /// - 変える: self.full, self.nodes
-    ///
-    /// 篩型で絞らない: ビットの位置はどの値でも (シフトは巡回する)
     #[flux_rs::spec(fn(&mut Self, Value, u32) -> Value)]
     fn place(&mut self, one: Value, flag: u32) -> Value {
         self.bin_n(Bin::Shl, one, position(flag))
     }
 
     /// 0 か 1 の値の組から、フラグのビットの値を作る。
-    ///
-    /// # 契約
-    /// - 後: 0 か 1 の値とビットの組 `bits` を、それぞれのビットへ置いて合わせた値
-    /// - 変える: self.full, self.nodes
-    ///
-    /// 篩型で絞らない: 組の並びはどの長さでも (順に置いて合わせる)
     #[flux_rs::spec(fn(&mut Self, &[(Value, u32)]) -> Value)]
     pub(crate) fn compose(&mut self, bits: &[(Value, u32)]) -> Value {
         let mut out = self.c(M::Word::from(0));
@@ -361,12 +248,6 @@ impl<M: Isa> Builder<M> {
     }
 
     /// 結果 (幅の中) から決まる SF・ZF・PF。
-    ///
-    /// # 契約
-    /// - 後: 幅 `width` の結果 `result` の SF・ZF・PF (0 か 1 の値と、そのビット)
-    /// - 変える: self.full, self.nodes
-    ///
-    /// 篩型で絞らない: 値はグラフのノードの番号で、一つの値の篩型には書けない
     #[flux_rs::spec(fn(&mut Self, _, Value) -> [(Value, u32); 3])]
     pub(crate) fn szp(&mut self, width: impl Breadth, result: Value) -> [(Value, u32); 3] {
         let sf = self.msb(width, result);
@@ -532,10 +413,6 @@ impl<M: Isa> Builder<M> {
     }
 
     /// `width` に切った `a`・`b` と、`(a op b) op carry` を `width` に切った結果。
-    ///
-    /// # 契約
-    /// - 後: 幅 `width` に切った (`a`, `b`, `(a op b) op carry`)
-    /// - 変える: self.full, self.nodes
     fn carried(&mut self, op: Bin, width: impl Breadth, a: Value, b: Value, carry: Value) -> (Value, Value, Value) {
         let a = self.bin_c(Bin::And, a, width.cover());
         let b = self.bin_c(Bin::And, b, width.cover());
@@ -545,10 +422,6 @@ impl<M: Isa> Builder<M> {
     }
 
     /// `x < y`、または `x = y` で `carry` が 1 (足し算の繰り上がりと引き算の借り)。
-    ///
-    /// # 契約
-    /// - 後: `x < y`、または `x = y` で `carry` が 1 (0 か 1)
-    /// - 変える: self.full, self.nodes
     pub(crate) fn below_or_same(&mut self, x: Value, y: Value, carry: Value) -> Value {
         let below = self.bin(Bin::Ult, x, y);
         let same = self.bin(Bin::Eq, x, y);
@@ -557,10 +430,6 @@ impl<M: Isa> Builder<M> {
     }
 
     /// 足し算・引き算のフラグ: AF は `ab ^ r` の 4 ビット目、OF は `both` の最上位のビット。
-    ///
-    /// # 契約
-    /// - 後: (`r`, 足し算・引き算の STATUS のフラグの値: CF は `cf`、AF は `ab ^ r` のビット 4、OF は `both` の最上位、SF・ZF・PF は `r` から)
-    /// - 変える: self.full, self.nodes
     fn arith_flags(&mut self, width: impl Breadth, r: Value, cf: Value, ab: Value, both: Value) -> (Value, Value) {
         let abr = self.bin(Bin::Xor, ab, r);
         let af = self.bit(abr, 4);
@@ -701,11 +570,7 @@ impl<M: Isa> Builder<M> {
         }
     }
 
-    /// # 契約
-    /// - 後: EFLAGS の値 `flags` のビット `flag` が 0 か (0 か 1)
-    /// - 変える: self.full, self.nodes
-    ///
-    /// 篩型で絞らない: ビットの位置はどの値でも (シフトは巡回する)
+    /// EFLAGS の値 `flags` のビット `flag` が 0 か (0 か 1)。
     #[flux_rs::spec(fn(&mut Self, Value, u32) -> Value)]
     fn flag_clear(&mut self, flags: Value, flag: u32) -> Value {
         let one = self.flag(flags, flag);
@@ -713,10 +578,6 @@ impl<M: Isa> Builder<M> {
     }
 
     /// CF = 1 または ZF = 1。
-    ///
-    /// # 契約
-    /// - 後: CF = 1 または ZF = 1 (0 か 1)
-    /// - 変える: self.full, self.nodes
     fn below_or_equal(&mut self, flags: Value) -> Value {
         let cf = self.flag(flags, Flags::CF);
         let zf = self.flag(flags, Flags::ZF);
@@ -724,10 +585,6 @@ impl<M: Isa> Builder<M> {
     }
 
     /// SF ≠ OF。
-    ///
-    /// # 契約
-    /// - 後: SF ≠ OF (0 か 1)
-    /// - 変える: self.full, self.nodes
     fn less(&mut self, flags: Value) -> Value {
         let sf = self.flag(flags, Flags::SF);
         let of = self.flag(flags, Flags::OF);
@@ -735,10 +592,6 @@ impl<M: Isa> Builder<M> {
     }
 
     /// ZF = 1 または SF ≠ OF。
-    ///
-    /// # 契約
-    /// - 後: ZF = 1 または SF ≠ OF (0 か 1)
-    /// - 変える: self.full, self.nodes
     fn less_or_equal(&mut self, flags: Value) -> Value {
         let zf = self.flag(flags, Flags::ZF);
         let less = self.less(flags);
@@ -748,12 +601,6 @@ impl<M: Isa> Builder<M> {
 
 impl Builder {
     /// ブロックの入口のレジスタと EFLAGS の値。
-    ///
-    /// # 契約
-    /// - 後: Reg::ALL の順のレジスタの入力の値と、EFLAGS の入力の値 (この順に足す)
-    /// - 変える: self.full, self.nodes
-    ///
-    /// 篩型で絞らない: 値の番号はグラフの長さで決まり、どの値もありうる
     #[flux_rs::spec(fn(&mut Self) -> ([Value; 8], Value))]
     pub(crate) fn entry(&mut self) -> ([Value; 8], Value) {
         let regs = Reg::ALL.map(|reg| self.push(Node::Input(Input::Reg(reg))));
@@ -761,10 +608,6 @@ impl Builder {
     }
 
     /// レジスタの一部 (上位は 0)。
-    ///
-    /// # 契約
-    /// - 後: レジスタの値 `reg` の部分 `part` (上位は 0)
-    /// - 変える: self.full, self.nodes
     pub(crate) fn extract(&mut self, reg: Value, part: Part) -> Value {
         match part {
             Part::Low8 => self.bin_c(Bin::And, reg, 0xFF),
@@ -775,10 +618,6 @@ impl Builder {
     }
 
     /// レジスタの一部を書いた値。他の部分は変えない。
-    ///
-    /// # 契約
-    /// - 後: レジスタの値 `reg` の部分 `part` を `value` にした値 (他の部分はそのまま)
-    /// - 変える: self.full, self.nodes
     pub(crate) fn insert(&mut self, reg: Value, part: Part, value: Value) -> Value {
         match part {
             Part::Low8 => self.with(reg, 0xFF, value),
@@ -793,19 +632,11 @@ impl Builder {
     }
 
     /// 読み出しの作用と、その値。
-    ///
-    /// # 契約
-    /// - 後: 幅 `width`・番地 `addr` の読み出しの作用を末尾に足し、読んだ値を返す
-    /// - 変える: self.effects, self.full, self.nodes
     pub(crate) fn load(&mut self, width: Width, addr: Value) -> Value {
         self.yielding(Effect::Load { width, addr })
     }
 
     /// 条件 `when` が 0 でなければ命令が例外 `trap` になる作用を足す。
-    ///
-    /// # 契約
-    /// - 後: 作用の表の末尾に、`when` が 0 でなければ例外 `trap` になる作用を足す
-    /// - 変える: self.effects, self.full
     pub(crate) fn trap(&mut self, when: Value, trap: Trap) {
         self.effect(Effect::Trap { when, trap });
     }

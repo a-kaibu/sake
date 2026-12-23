@@ -114,8 +114,7 @@ struct Node {
 }
 
 impl Node {
-    /// # 契約
-    /// - 後: 親が `parent` の、何も数えていない枠 `frame` の節
+    /// 親が `parent` の、何も数えていない枠 `frame` の節。
     const fn new(frame: Option<Frame>, parent: NodeId) -> Node {
         Node { frame, parent, children: BTreeMap::new(), total_ns: 0, calls: 0, steps: 0, allocated: Allocated { count: 0, bytes: 0 } }
     }
@@ -251,20 +250,11 @@ impl<C: Clock, A: Allocs> Recorder<C, A> {
     }
 
     /// 今いる節 (開いている一番内側の枠、無ければ根)。
-    ///
-    /// # 契約
-    /// - 後: 開いている一番内側の枠の節、無ければ根
     fn current(&self) -> NodeId {
         self.stack.last().map_or(ROOT, |opened| opened.node)
     }
 
     /// 時計を読む (読んだ回数に数える)。
-    ///
-    /// # 契約
-    /// - 後: 時計の今の時刻。読んだ回数を一つ増やす
-    /// - 変える: self.clock, self.reads
-    ///
-    /// 篩型で絞らない: 時計の読みは任意の値
     #[flux_rs::spec(fn(&mut Self) -> u64)]
     fn now(&mut self) -> u64 {
         self.reads = self.reads.saturating_add(1);
@@ -272,10 +262,6 @@ impl<C: Clock, A: Allocs> Recorder<C, A> {
     }
 
     /// 節 `parent` の子の枠 `frame` の節 (無ければ作る)。
-    ///
-    /// # 契約
-    /// - 後: 節 `parent` の子で枠が `frame` の節。無ければ作って親に結ぶ。`parent` が無ければ根
-    /// - 変える: self.nodes
     fn child(&mut self, parent: NodeId, frame: Frame) -> NodeId {
         if let Some(found) = self.nodes.get(parent.0).and_then(|node| node.children.get(&frame)) {
             return *found;
@@ -288,10 +274,6 @@ impl<C: Clock, A: Allocs> Recorder<C, A> {
     }
 
     /// 一番内側の開いている枠を閉じ、時間と確保を足す。
-    ///
-    /// # 契約
-    /// - 後: 開いている枠があれば一番内側を閉じ、開いてからの時間と確保をその節に足して `true`。無ければ `false`
-    /// - 変える: self.clock, self.nodes, self.reads, self.stack
     fn close(&mut self) -> bool {
         let Some(opened) = self.stack.pop() else { return false };
         let now = self.now();
@@ -352,9 +334,6 @@ impl<C: Clock, A: Allocs> Recorder<C, A> {
     }
 
     /// 出来事を、名前を引いた形にする。
-    ///
-    /// # 契約
-    /// - 後: 出来事の値はそのままに、API は `モジュール!名前`、呼び出し元と停止の呼び出しの連なりは名前にした形
     fn mark(&self, event: &Event) -> Mark {
         match event {
             Event::Frame { window, width, height } => Mark::Frame { window: *window, width: *width, height: *height },
@@ -369,9 +348,6 @@ impl<C: Clock, A: Allocs> Recorder<C, A> {
     }
 
     /// 根から節 `id` までの枠の名前。
-    ///
-    /// # 契約
-    /// - 後: 根から節 `id` までの枠の名前 (根は空)
     fn path(&self, id: NodeId) -> Vec<String> {
         let mut frames = Vec::new();
         let mut at = id;

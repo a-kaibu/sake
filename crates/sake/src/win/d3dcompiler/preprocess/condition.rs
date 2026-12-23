@@ -162,12 +162,6 @@ impl Pair {
 
 impl Single {
     /// 記号 `mark` の演算子。
-    ///
-    /// # 契約
-    /// - 拒む: 他の記号なら `None`
-    /// - 後: 記号ごとの演算子
-    ///
-    /// 篩型で絞らない: 中身はどの値でも
     #[flux_rs::spec(fn(&[u8]) -> Option<Self>)]
     const fn new(mark: &[u8]) -> Option<Self> {
         match mark {
@@ -315,12 +309,6 @@ impl Parser {
     }
 
     /// 上の `count` 個の記号を値 `value` に置き換える。
-    ///
-    /// # 契約
-    /// - 後: 一番上が値
-    /// - 変える: self.stack
-    ///
-    /// 篩型で絞らない: 数は積んだ数まで
     #[flux_rs::spec(fn(&mut Self, usize, u32))]
     fn replace(&mut self, count: usize, value: u32) {
         self.stack.truncate(self.stack.len().saturating_sub(count));

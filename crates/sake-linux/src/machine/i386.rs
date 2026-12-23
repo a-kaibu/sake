@@ -64,12 +64,6 @@ const fn signal(trap: Trap) -> Signal {
 }
 
 /// i386 の番地。
-///
-/// # 契約
-/// - 拒む: 32 ビットに収まらなければ内部の状態の誤り (i386 の実行ファイルの番地は全て収まる)
-/// - 後: 同じ番地
-///
-/// 篩型で絞らない: 番地はどの値でも (収まるかを確かめる)
 #[flux_rs::spec(fn(u64) -> Result<u32, End>)]
 fn narrow(at: u64) -> Result<u32, End> {
     u32::try_from(at).map_err(|_| state("32 ビットに収まらない番地"))

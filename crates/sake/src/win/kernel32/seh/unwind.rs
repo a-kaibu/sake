@@ -50,14 +50,6 @@ pub enum Request {
 pub struct RaisedRecord(ExceptionRecord);
 
 /// `arguments` から `count` 個の語。
-///
-/// # 契約
-/// - 拒む: 読めなければ、その fault
-/// - 後: `arguments` から順に `count` 個 (15 まで) の語
-/// - 変える: mem
-/// - 失敗: 変えうる mem — 読めない理由を覚える
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut abi::Batch, u32, u32) -> Result<[u32; 15], MemFault>)]
 fn read_arguments(mem: &mut abi::Batch<'_, '_>, arguments: u32, count: u32) -> Result<[u32; 15], MemFault> {
     let mut out = [0u32; 15];
@@ -68,14 +60,6 @@ fn read_arguments(mem: &mut abi::Batch<'_, '_>, arguments: u32, count: u32) -> R
 }
 
 /// `at` の例外の記録。
-///
-/// # 契約
-/// - 拒む: 読めなければ、その fault
-/// - 後: `at` からの 80 バイトの記録
-/// - 変える: mem
-/// - 失敗: 変えうる mem — 読めない理由を覚える
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut abi::Batch, u32) -> Result<ExceptionRecord, MemFault>)]
 fn read_record(mem: &mut abi::Batch<'_, '_>, at: u32) -> Result<ExceptionRecord, MemFault> {
     let mut bytes = [0u8; 80];
@@ -277,14 +261,6 @@ impl Windows {
     }
 
     /// 登録 `done` を連なりから外し (先頭をその次にし)、その次を返す。
-    ///
-    /// # 契約
-    /// - 拒む: スレッド環境へ書けなければ `End`
-    /// - 後: 連なりの先頭が `done` の次の登録 (読めなければ連なりの終わり) で、それを返す
-    /// - 変える: env
-    /// - 失敗: 変えうる env — 書いた後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&Self, &mut Env, ThreadId, u32, (u32, u32)) -> Result<u32, End>)]
     fn unlink(&self, env: &mut Env<'_>, thread: ThreadId, done: u32, limits: (u32, u32)) -> Result<u32, End> {
         let next = self.registration(env, done, limits)?.map_or(NO_HANDLER, |[next, _, _]| next);

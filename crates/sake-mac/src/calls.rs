@@ -167,11 +167,6 @@ const fn int(value: u64) -> i32 {
 }
 
 /// 引数の下の 16 ビット (権限)。
-///
-/// # 契約
-/// - 後: 下の 16 ビットの値
-///
-/// 篩型で絞らない: 引数はどの値でも (上は捨てる)
 #[flux_rs::spec(fn(u64) -> u16)]
 const fn mode(value: u64) -> u16 {
     let [a, b, ..] = value.to_le_bytes();
@@ -288,14 +283,6 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
     }
 
     /// 番号 `number` のシステムコールの答え。
-    ///
-    /// # 契約
-    /// - 拒む: 失敗なら errno、実装していないか確かめていなければ `Stop`
-    /// - 後: RAX と RDX の答え
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 処理の途中で止まる
-    ///
-    /// 篩型で絞らない: 番号と引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32, [u64; 6]) -> Result<(u64, u64), Stop>)]
     fn answer(&mut self, number: u32, [a, b, c, d, e, f]: [u64; 6]) -> Answer {
         match number {
@@ -347,14 +334,6 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
     }
 
     /// ゲストの `at` から、0 で終わる名前を読む。終わりの 0 は含めない。
-    ///
-    /// # 契約
-    /// - 拒む: 触れられない番地か、長すぎる名前なら確かめていない使い方
-    /// - 後: 名前のバイト列
-    /// - 変える: self.memory
-    /// - 失敗: 変えうる self.memory — 読む途中で経路が壊れる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも
     #[flux_rs::spec(fn(&mut Self, u64) -> Result<Vec<u8>, Stop>)]
     fn text(&mut self, at: u64) -> Result<Vec<u8>, Stop> {
         let mut text = Vec::new();
@@ -372,14 +351,6 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
     }
 
     /// 名前を一つ取る操作。
-    ///
-    /// # 契約
-    /// - 拒む: 名前が読めないか、操作が断れば `Stop`
-    /// - 後: 操作を行い、答えは 0
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 操作の途中で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも
     #[flux_rs::spec(fn<F>(&mut Self, u64, F) -> Result<(u64, u64), Stop>)]
     fn named<F: FnOnce(&mut Files<S>, Path<'_>) -> Result<(), Failure>>(&mut self, at: u64, act: F) -> Answer {
         let path = self.text(at)?;
@@ -388,14 +359,6 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
     }
 
     /// 名前を二つ取る操作。
-    ///
-    /// # 契約
-    /// - 拒む: 名前が読めないか、操作が断れば `Stop`
-    /// - 後: 操作を行い、答えは 0
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 操作の途中で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも
     #[flux_rs::spec(fn<F>(&mut Self, u64, u64, F) -> Result<(u64, u64), Stop>)]
     fn pair<F: FnOnce(&mut Files<S>, &[u8], &[u8]) -> Result<(), Failure>>(&mut self, first: u64, second: u64, act: F) -> Answer {
         let (first, second) = (self.text(first)?, self.text(second)?);
@@ -404,14 +367,6 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
     }
 
     /// `data` をゲストの `at` へ書き、長さを答える。
-    ///
-    /// # 契約
-    /// - 拒む: 触れられない番地なら確かめていない使い方
-    /// - 後: 答えは書いた長さ
-    /// - 変える: self.memory
-    /// - 失敗: 変えうる self.memory — 書く途中で経路が壊れる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも
     #[flux_rs::spec(fn(&mut Self, u64, &[u8]) -> Result<(u64, u64), Stop>)]
     fn give(&mut self, at: u64, data: &[u8]) -> Answer {
         if self.memory.copy_out(at, data)? < data.len() {
@@ -421,14 +376,6 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
     }
 
     /// ゲストの `at` から `size` バイト。触れられない番地に当たれば、その前まで。
-    ///
-    /// # 契約
-    /// - 拒む: メモリの経路の障害か、ホストのメモリに置けなければ `Stop`
-    /// - 後: 内容。用意するホストのメモリは、ゲストに本当にある長さと一切れまで
-    /// - 変える: self.memory
-    /// - 失敗: 変えうる self.memory — 読む途中で経路が壊れる
-    ///
-    /// 篩型で絞らない: 番地と長さはどの値でも (無ければ短い)
     #[flux_rs::spec(fn(&mut Self, u64, usize) -> Result<Vec<u8>, Stop>)]
     fn take(&mut self, at: u64, size: usize) -> Result<Vec<u8>, Stop> {
         let mut data = Vec::new();
@@ -447,12 +394,6 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
     }
 
     /// 記述子が指す外の口。
-    ///
-    /// # 契約
-    /// - 拒む: 開いていなければ EBADF
-    /// - 後: 外の口ならその番号、他のものなら `None`
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (開いていなければ拒む)
     #[flux_rs::spec(fn(&Self, i32) -> Result<Option<u32>, Stop>)]
     fn outside(&self, fd: i32) -> Result<Option<u32>, Stop> {
         Ok(match self.files.stat_open(fd)? {
@@ -462,14 +403,6 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
     }
 
     /// 読む (`read`・`pread`)。
-    ///
-    /// # 契約
-    /// - 拒む: 長すぎるか、記述子から読めなければ errno。触れられない番地なら、`pread` はその前まで写して EFAULT、`read` は確かめていない使い方。標準入力も確かめていない使い方
-    /// - 後: 答えは読んだ長さで、内容はゲストの `at` から
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 読んだ後でゲストへ書けずに止まる
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, u64, u64, Option<i64>) -> Result<(u64, u64), Stop>)]
     fn read(&mut self, fd: i32, at: u64, count: u64, offset: Option<i64>) -> Answer {
         length(count)?;
@@ -496,14 +429,6 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
     }
 
     /// 書く (`write`・`pwrite`)。
-    ///
-    /// # 契約
-    /// - 拒む: 長すぎるか、記述子へ書けなければ errno、外の口への触れられない番地なら EFAULT、`pwrite` はその前まで書いて EFAULT、`write` のファイルとパイプへは確かめていない使い方
-    /// - 後: 答えは `count` で、ゲストの `at` からの内容を全て書いた
-    /// - 変える: self
-    /// - 失敗: 変えうる self — ホストかファイルの層が途中で止まる
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, u64, u64, Option<i64>) -> Result<(u64, u64), Stop>)]
     fn write(&mut self, fd: i32, at: u64, count: u64, offset: Option<i64>) -> Answer {
         let size = length(count)?;
@@ -535,14 +460,6 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
     }
 
     /// 位置を動かす (`lseek`)。
-    ///
-    /// # 契約
-    /// - 拒む: 位置を持たないものか、行けない所なら errno。知らない数え始めは、位置を持つものだと確かめてから EINVAL
-    /// - 後: 答えは新しい位置
-    /// - 変える: self.files
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, i64, i32) -> Result<(u64, u64), Stop>)]
     fn seek(&mut self, fd: i32, offset: i64, whence: i32) -> Answer {
         let whence = match whence {
@@ -558,14 +475,6 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
     }
 
     /// 記述子の操作 (`fcntl`)。
-    ///
-    /// # 契約
-    /// - 拒む: 開いていなければ EBADF。どの版にも無い命令は、ファイルなら ENOTTY、パイプなら EBADF
-    /// - 後: 命令の答え
-    /// - 変える: self.files
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, i32, u64) -> Result<(u64, u64), Stop>)]
     fn fcntl(&mut self, fd: i32, command: i32, value: u64) -> Answer {
         match command {

@@ -179,9 +179,6 @@ impl Rounding {
     }
 
     /// 符号 `negative` の値を、0 から遠ざかる方向へ丸めるか (方向つきの丸め)。
-    ///
-    /// # 契約
-    /// - 後: 符号 `negative` の値の絶対値を大きくする方向の丸め (負の値の Down、正の値の Up) なら `true`
     pub(crate) const fn away(self, negative: bool) -> bool {
         match self {
             Rounding::Down => negative,
@@ -205,11 +202,6 @@ pub enum Integer {
 
 impl Integer {
     /// (整数の不定値 = 最小の値、絶対値の上限 = 最小の値の絶対値)。
-    ///
-    /// # 契約
-    /// - 後: (幅の最小の値 = 整数の不定値、その絶対値)
-    ///
-    /// 篩型で絞らない: 両端は幅の冪 (2^63 など) で、冪は篩型の整数には書けない
     #[flux_rs::spec(fn(Self) -> (i64, u64))]
     const fn range(self) -> (i64, u64) {
         match self {
@@ -262,20 +254,17 @@ pub struct Wrapped {
 }
 
 impl Rounded {
-    /// # 契約
-    /// - 後: 値 `value`、例外なし、切り上げていない
+    /// 値 `value`、例外なし、切り上げていない。
     const fn exact(value: F80) -> Rounded {
         Rounded { value, raised: Exceptions::NONE, up: false, wrapped: None }
     }
 
-    /// # 契約
-    /// - 後: 不定値 (負の静かな NaN) と無効な演算、切り上げていない
+    /// 不定値 (負の静かな NaN) と無効な演算、切り上げていない。
     const fn invalid() -> Rounded {
         Rounded { value: F80::INDEFINITE, raised: Exceptions::INVALID, up: false, wrapped: None }
     }
 
-    /// # 契約
-    /// - 後: 値・切り上げ・ずらした値は同じで、例外に `raised` を加えたもの
+    /// 値・切り上げ・ずらした値は同じで、例外に `raised` を加えたもの。
     const fn also(self, raised: Exceptions) -> Rounded {
         Rounded { value: self.value, raised: self.raised.with(raised), up: self.up, wrapped: self.wrapped }
     }
@@ -414,11 +403,6 @@ impl F80 {
     }
 
     /// 符号・偏った指数・仮数から。
-    ///
-    /// # 契約
-    /// - 後: 符号 `negative`、指数 `exponent` の下位 15 ビット、仮数 `significand` の値
-    ///
-    /// 篩型で絞らない: 指数は下位 15 ビットだけを読むので全ての値を受け付け、詰め込みはビット演算
     #[flux_rs::spec(fn(bool, u16, u64) -> F80)]
     const fn pack(negative: bool, exponent: u16, significand: u64) -> F80 {
         let sign: u16 = if negative { 0x8000 } else { 0 };
@@ -426,26 +410,16 @@ impl F80 {
     }
 
     /// 無限大。
-    ///
-    /// # 契約
-    /// - 後: 符号 `negative` の無限大 (指数 0x7FFF、整数ビットだけの仮数)
     const fn infinity(negative: bool) -> F80 {
         F80::pack(negative, 0x7FFF, INTEGER)
     }
 
     /// 0。
-    ///
-    /// # 契約
-    /// - 後: 符号 `negative` の 0
     const fn zero(negative: bool) -> F80 {
         F80::pack(negative, 0, 0)
     }
 
     /// 0 でない有限の値の (偏った指数、整数ビットの立った仮数)。非正規化数の指数は 1 より小さくなる。
-    ///
-    /// # 契約
-    /// - 前: 値は 0 でない有限の値 @caller
-    /// - 後: (偏った指数、整数ビットの立った仮数)。非正規化数は仮数を左へ寄せ、指数を寄せた分だけ 1 より小さくする
     #[flux_rs::spec(fn(Self) -> (i32{v: -63 <= v && v <= 32767}, u64))]
     fn unpack(self) -> (i32, u64) {
         if self.exponent() == 0 {
@@ -457,9 +431,6 @@ impl F80 {
     }
 
     /// 静かにした NaN。
-    ///
-    /// # 契約
-    /// - 後: 仮数の静かな印 (ビット 62) を立てた値
     const fn quieted(self) -> F80 {
         F80 { significand: self.significand | QUIET, sign_exponent: self.sign_exponent }
     }
@@ -574,22 +545,12 @@ impl F80 {
 }
 
 /// 上位 64 ビット。
-///
-/// # 契約
-/// - 後: `value` の上位 64 ビット
-///
-/// 篩型で絞らない: 上位の取り出しはビット演算で、値は篩型に載らない
 #[flux_rs::spec(fn(u128) -> u64)]
 const fn high(value: u128) -> u64 {
     low(value >> 64)
 }
 
 /// 下位 64 ビット。
-///
-/// # 契約
-/// - 後: `value` の下位 64 ビット
-///
-/// 篩型で絞らない: 下位の取り出しはバイト列の再構成で、値は篩型に載らない
 #[flux_rs::spec(fn(u128) -> u64)]
 pub(crate) const fn low(value: u128) -> u64 {
     let [a, b, c, d, e, f, g, h, ..] = value.to_le_bytes();
@@ -600,11 +561,6 @@ pub(crate) const fn low(value: u128) -> u64 {
 /// 128 ビットの割り算 (商、余り)。除数は整数ビットの立った仮数で 0 にならない (0 なら (0, 0))。
 /// Kani の証明では、どんな (商、余り) でも止まらないことを確かめるため、任意の値に置き換える
 /// (u128 の割り算は Kani では解けない大きさになる)。
-///
-/// # 契約
-/// - 後: (`dividend / divisor`、`dividend % divisor`)。`divisor` が 0 なら (0, 0)
-///
-/// 篩型で絞らない: 商と余りの関係は掛け算を含む (割り算の定義) ので篩型の整数には書けない
 #[flux_rs::spec(fn(u128, u128) -> (u128, u128))]
 fn wide_divide(dividend: u128, divisor: u128) -> (u128, u128) {
     (dividend.checked_div(divisor).unwrap_or(0), dividend.checked_rem(divisor).unwrap_or(0))
@@ -639,18 +595,11 @@ const fn isqrt(n: u128) -> u128 {
 }
 
 /// 非正規化数のオペランドがあれば DE。
-///
-/// # 契約
-/// - 後: `a` か `b` が非正規化数なら DE、それ以外は例外なし
 fn denormal_operands(a: F80, b: F80) -> Exceptions {
     if a.class() == Class::Denormal || b.class() == Class::Denormal { Exceptions::DENORMAL } else { Exceptions::NONE }
 }
 
 /// 二つのオペランドの NaN の規則。どちらも数なら `None`。受け付けない形は無効な演算。
-///
-/// # 契約
-/// - 拒む: どちらも NaN でも受け付けない形でもなければ `None`
-/// - 後: 受け付けない形があれば無効な演算と不定値。NaN があれば 8086 以降の規則で選んだ NaN を静かにした値と、SNaN があれば無効な演算
 fn nan_operands(a: F80, b: F80) -> Option<Rounded> {
     let (ca, cb) = (a.class(), b.class());
     if ca == Class::Unsupported || cb == Class::Unsupported {
@@ -677,8 +626,7 @@ fn nan_operands(a: F80, b: F80) -> Option<Rounded> {
     Some(Rounded { value: chosen.quieted(), raised, up: false, wrapped: None })
 }
 
-/// # 契約
-/// - 後: `a + b` (`subtract` なら `a - b`) を精度と方向で正しく丸めた値、起きた例外、切り上げたか。厳密な 0 の和の符号は、負の方向の丸めのときだけ負
+/// `a + b` (`subtract` なら `a - b`) を精度と方向で正しく丸めた値、起きた例外、切り上げたか。厳密な 0 の和の符号は、負の方向の丸めのときだけ負。
 fn add_sub(a: F80, b: F80, subtract: bool, precision: Precision, rounding: Rounding) -> Rounded {
     if let Some(special) = nan_operands(a, b) {
         return special;

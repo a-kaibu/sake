@@ -6,11 +6,6 @@ use crate::win::api::TRUE;
 use crate::win::callback::{Arg, Callback, Then};
 
 /// 文字列だけを渡す呼び出しの引数 (文字列は終わりの 0 を含むバイト)。
-///
-/// # 契約
-/// - 後: 文字列ごとに、その中身をスタックに置く一つの引数
-///
-/// 篩型で絞らない: 文字列はどの長さでも (包むだけ)
 #[flux_rs::sig(fn(Vec<Vec<u8>>) -> Vec<Vec<Arg>>)]
 pub(in crate::win) fn texts_only(texts: Vec<Vec<u8>>) -> Vec<Vec<Arg>> {
     texts.into_iter().map(|text| vec![Arg::Block(text)]).collect()

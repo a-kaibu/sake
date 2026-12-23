@@ -404,18 +404,12 @@ pub(in crate::win) struct Rights {
 }
 
 /// プロセス ID `pid` のプロセスの最初のスレッド (実行ファイルの入口から始まる) の ID。
-///
-/// # 契約
-/// - 後: `pid` の 4 後
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(u32) -> u32)]
 const fn main_thread_id(pid: u32) -> u32 {
     pid.wrapping_add(4)
 }
 
-/// # 契約
-/// - 後: 内部の不変条件の違反 `what` での終わり
+/// 内部の不変条件の違反 `what` での終わり。
 const fn state(what: &'static str) -> End {
     End::Broken(Broken::State(what))
 }

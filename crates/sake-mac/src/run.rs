@@ -106,14 +106,6 @@ fn start(registers: Registers, entry: u64, pointer: u64) -> Cpu {
 }
 
 /// 実行ファイルを置き、最初のスレッドを実行待ちにする。
-///
-/// # 契約
-/// - 拒む: macOS が始めない実行ファイル、動的リンカの要る実行ファイル、大きすぎる引数、kome の失敗と資源の上限なら `End`
-/// - 後: セグメントと始めのスタックを置き、入口から始まるスレッドを持つプロセス
-/// - 変える: host
-/// - 失敗: 変えうる host — 実行の識別を取った後で止まる
-///
-/// 篩型で絞らない: ずらす量はどの値でも (置けなければ kome が拒む)
 #[flux_rs::spec(fn<H, R>(&mut H, R, &[u8], Contents, Options) -> Result<Process<R>, End>)]
 fn load<H: Control, R: Region>(host: &mut H, region: R, exe: &[u8], contents: Contents<'_>, options: Options) -> Result<Process<R>, End> {
     let image = sake_macho::load(exe, options.slide).map_err(|refusal| match refusal {
@@ -153,12 +145,6 @@ const fn trapped(trap: Trap) -> End {
 
 impl<R: Region> Process<R> {
     /// kome の知らせを処理し、実行権を一度借りて進める。
-    ///
-    /// # 契約
-    /// - 拒む: 扱わないもの、ホストか kome の失敗なら `End`
-    /// - 後: プロセスが終わっていればその終わり方、続くなら `None`
-    /// - 変える: executor, files, host, self
-    /// - 失敗: 変えうる executor, files, host, self — 進める途中で止まる
     fn step<H: Clock + Console + Control, X: WideExecutor<Cpu, Region = R, Exit = Exit>, S: Store>(&mut self, host: &mut H, executor: &mut X, files: &mut Files<S>, options: Options) -> Result<Option<End>, End> {
         let left = remaining(host, self.steps, options.step_limit)?;
         let exit = self.execute(host, executor, left)?;
@@ -193,14 +179,6 @@ impl<R: Region> Process<R> {
     }
 
     /// `left` 個までの命令を実行し、数える。
-    ///
-    /// # 契約
-    /// - 拒む: 実行器かメモリの経路の障害、kome の失敗なら `End`
-    /// - 後: 止まった理由
-    /// - 変える: executor, host, self
-    /// - 失敗: 変えうる executor, host, self — 実行した後で止まる
-    ///
-    /// 篩型で絞らない: 実行量はどの値でも (そのまま渡すだけ)
     #[flux_rs::spec(fn<H, X>(&mut Self, &mut H, &mut X, u64) -> Result<Exit, End>)]
     fn execute<H: Clock, X: WideExecutor<Cpu, Region = R, Exit = Exit>>(&mut self, host: &mut H, executor: &mut X, left: u64) -> Result<Exit, End> {
         let cpu = &mut self.cpu;
@@ -219,12 +197,6 @@ impl<R: Region> Process<R> {
     }
 
     /// 処理を終えたスレッドを実行待ちへ戻す。
-    ///
-    /// # 契約
-    /// - 拒む: kome が拒めば `End`
-    /// - 後: スレッドは実行待ち
-    /// - 変える: self.memory
-    /// - 失敗: 何も変えない
     fn resume(&mut self) -> Result<Option<End>, End> {
         self.memory.space().resume(self.thread)?;
         Ok(None)

@@ -172,24 +172,12 @@ impl Owned {
     }
 
     /// `index` 番目の定数バッファの番地。
-    ///
-    /// # 契約
-    /// - 拒む: 無い番号なら `None`
-    /// - 後: 作った番地
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (無い番号は拒む)
     #[flux_rs::spec(fn(&Self, usize) -> Option<u32>)]
     pub(super) fn buffer(&self, index: usize) -> Option<u32> {
         self.buffers.get(index).copied()
     }
 
     /// `index` 番目の変数の番地。
-    ///
-    /// # 契約
-    /// - 拒む: 無い番号なら `None`
-    /// - 後: 作った番地
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (無い番号は拒む)
     #[flux_rs::spec(fn(&Self, usize) -> Option<u32>)]
     pub(super) fn variable(&self, index: usize) -> Option<u32> {
         self.variables.get(index).copied()
@@ -210,13 +198,6 @@ fn piece(ctx: &Ctx<'_, '_, D3dcompiler>, api: &'static str, this: u32) -> Result
 }
 
 /// 反映の中の `part` を、反映と共に取る。
-///
-/// # 契約
-/// - 拒む: 反映が無ければ内部の不変条件の違反
-/// - 後: `pick` の選んだもの
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号はどの値でも (無ければ止まる)
 #[flux_rs::spec(fn(&Ctx<D3dcompiler>, Part, _) -> Result<(&Held, &Resources, &T), End>)]
 fn part<'c, T>(ctx: &'c Ctx<'_, '_, D3dcompiler>, part: Part, pick: impl Fn(&'c Resources) -> &'c Vec<T>) -> Result<(&'c Held, &'c Resources, &'c T), End> {
     let held = ctx.dll().reflections.held(part.owner).ok_or(state("オブジェクトの元の反映"))?;
@@ -548,11 +529,6 @@ pub(super) fn type_get_base_class(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (
 }
 
 /// 反映 `held` の、番号 `number` の型の番地。
-///
-/// # 契約
-/// - 後: 番号が無ければ NULL
-///
-/// 篩型で絞らない: 番号はどの値でも (無ければ NULL)
 #[flux_rs::spec(fn(&Held, Option<usize>) -> u32)]
 fn related(held: &Held, number: Option<usize>) -> u32 {
     match number.and_then(|number| held.owned.types.get(number)) {

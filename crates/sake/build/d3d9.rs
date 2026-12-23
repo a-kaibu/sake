@@ -235,12 +235,6 @@ pub fn devices(init: &str) -> Result<Vec<String>, String> {
 }
 
 /// 今の表示モードと、検査した対象 `subjects` (表示の形式、深度の形式、使い道と資源の種類) の表を `out` へ書く。
-///
-/// # 契約
-/// - 拒む: 表示モードの行が無いか、書き方が違えば `Err`
-/// - 後: `DISPLAY_MODE`・`DISPLAY_FORMATS`・`DEPTH_FORMATS`・`USES` の Rust のソースが `out` の後ろに続く
-/// - 変える: out
-/// - 失敗: 何も変えない
 pub fn put_subjects(out: &mut String, golden: &str, subjects: (&[u32], &[u32], &[(u32, u32)])) -> Result<(), String> {
     out.put(format_args!("{}", debug_table("今の表示モード (D3DDISPLAYMODE の幅・高さ・更新の速さ・形式)。", "pub(super) const DISPLAY_MODE", "u32", &display(golden)?)));
     out.put(format_args!("{}", debug_table("検査した表示の形式。", "const DISPLAY_FORMATS", "u32", subjects.0)));
@@ -250,12 +244,6 @@ pub fn put_subjects(out: &mut String, golden: &str, subjects: (&[u32], &[u32], &
 }
 
 /// 表 `tables` (説明、前置き、行の型、行) を `out` へ続けて書く。
-///
-/// # 契約
-/// - 拒む: 行の無い表があれば `Err`
-/// - 後: 全ての表の Rust のソースが `out` の後ろに続く
-/// - 変える: out
-/// - 失敗: 変えうる out — 途中の表まで書いて止まる
 pub fn put_tables<'a>(out: &mut String, tables: impl IntoIterator<Item = (&'a str, &'a str, String, Vec<String>)>) -> Result<(), String> {
     for (doc, head, ty, items) in tables {
         if items.is_empty() {
@@ -267,10 +255,6 @@ pub fn put_tables<'a>(out: &mut String, tables: impl IntoIterator<Item = (&'a st
 }
 
 /// guest/d3d9caps.golden (`golden`) と guest/d3d9init.golden (`init`) から表を作る。
-///
-/// # 契約
-/// - 拒む: 書き方の違う行、欠けた行、番号の分からない答えなら `Err`
-/// - 後: `DISPLAY_MODE`・`IDENTIFIERS`・`CONVERSIONS`・`DISPLAY_FORMATS`・`DEPTH_FORMATS`・`USES`・`MODES`・`ADAPTER_CAPS`・`TYPES`・`FORMATS`・`DEPTHS`・`SAMPLES`・`DEVICE_CAPS` の Rust のソース
 pub fn generate(golden: &str, init: &str) -> Result<String, String> {
     let mut out = String::new();
     put_subjects(&mut out, golden, (&DISPLAY, &DEPTHS, &USES))?;
@@ -300,10 +284,6 @@ fn first_value(text: &str) -> Result<String, String> {
 }
 
 /// 番号 (16 進) と `mark` で始まる行 `line` の、番号が `next` のときの残り。
-///
-/// # 契約
-/// - 拒む: `mark` が無いか、番号が `next` でなければ `Err`
-/// - 後: `mark` の後ろ
 pub fn numbered(line: &str, mark: char, next: usize) -> Result<&str, String> {
     let (index, rest) = line.split_once(mark).ok_or_else(|| format!("{mark:?} の無い状態の行: {line}"))?;
     if usize::try_from(hex(index)?).ok() == Some(next) { Ok(rest) } else { Err(format!("番号の順に並ばない状態の行: {line}")) }
@@ -319,10 +299,6 @@ fn first_values(golden: &str, prefix: &str) -> Result<Vec<String>, String> {
 }
 
 /// guest/d3d9block.golden (`golden`) の、種類 1・2・3 のブロックが戻した `name` の番号の範囲。一つの組の番号は `width` 個で、どの組も同じ。
-///
-/// # 契約
-/// - 拒む: 種類ごとの行が三つ無いか、書き方が違うか、組ごとに違えば `Err`
-/// - 後: 種類の順の、0 番の組の範囲の並びの字句
 fn blocks(golden: &str, name: &str, count: u32, width: u32) -> Result<Vec<String>, String> {
     let mut found = Vec::new();
     // 初めは何も覆わない種類 0、四つ目からは記録したブロックの答え。
@@ -357,10 +333,6 @@ fn blocks(golden: &str, name: &str, count: u32, width: u32) -> Result<Vec<String
 }
 
 /// guest/d3d9block.golden (`golden`) から、状態のブロックの種類ごとに戻す番号の表 (`OUT_DIR/d3d9_blocks.rs`) を作る。
-///
-/// # 契約
-/// - 拒む: 書き方の違う行か、欠けた行があれば `Err`
-/// - 後: `RENDER_BLOCKS`・`STAGE_BLOCKS`・`SAMPLER_BLOCKS` の Rust のソース
 pub fn state_blocks(golden: &str) -> Result<String, String> {
     let mut out = String::new();
     let ty = "&[(u32, u32)]".to_owned();
@@ -373,10 +345,6 @@ pub fn state_blocks(golden: &str) -> Result<String, String> {
 }
 
 /// guest/d3d9state.golden (`golden`) から、作ったばかりの装置の状態の表 (`OUT_DIR/d3d9_state.rs`) を作る。
-///
-/// # 契約
-/// - 拒む: 書き方の違う行、欠けた行、番号の順でない行、標本の番号で違う最初の値なら `Err`
-/// - 後: `RENDER_STATES`・`TEXTURE_STAGES`・`SAMPLER_STATE` の Rust のソース
 pub fn states(golden: &str) -> Result<String, String> {
     let stages = (0..8u32).map(|stage| Ok(format!("[{}]", first_values(golden, &format!("stage.{stage:#010x}."))?.join(", ")))).collect::<Result<Vec<_>, String>>()?;
     let samplers = (0..16u32).map(|sampler| first_values(golden, &format!("sampler.{sampler:#010x}."))).collect::<Result<Vec<_>, String>>()?;

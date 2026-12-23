@@ -159,9 +159,6 @@ fn views_of(allocations: &BTreeMap<u32, Allocation>, section: SectionKey) -> Vec
 }
 
 /// 扱わない場合の名前を `api` の止まり方にする。
-///
-/// # 契約
-/// - 後: `api` の `case` の `Unsupported`
 fn unsupported(api: &'static str, case: Kernel32Case) -> End {
     End::Unsupported(Unsupported::Api { api, case: case.into() })
 }

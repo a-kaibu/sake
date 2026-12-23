@@ -413,12 +413,6 @@ impl Path {
 }
 
 /// 32 ビットの整数に直せる数。
-///
-/// # 契約
-/// - 拒む: NaN か、32 ビットに入らなければ `WideSampling`
-/// - 後: 同じ数
-///
-/// 篩型で絞らない: 数はどの値でも (入らなければ断る)
 #[flux_rs::spec(fn(Real) -> Result<Real, D2d1Case>)]
 const fn fixed(value: Real) -> Result<Real, D2d1Case> {
     if value.abs().below(OVERFLOW) { Ok(value) } else { Err(D2d1Case::WideSampling) }

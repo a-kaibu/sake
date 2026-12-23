@@ -331,7 +331,7 @@ process_globals = []
 
 [component.sake-lint]
 about = "設計上の規則の検査"
-dependencies = ["kome-contract", "proc-macro2", "quote", "serde", "syn", "toml"]
+dependencies = ["proc-macro2", "quote", "serde", "syn", "toml"]
 unsafe = false
 host_io = ["src/lib.rs", "src/main.rs"]
 io_paths = []

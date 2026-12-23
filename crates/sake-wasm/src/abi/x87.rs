@@ -5,12 +5,6 @@ use sake_cpu::f80::F80;
 use super::{X87, X87_C1, X87_C1_A, X87_C1_B, X87_CONTROL, X87_EMPTY, X87_F64, X87_IP, X87_LEN, X87_STATUS, X87_TOP, long_at, word_at};
 
 /// x87 の部分の中の位置。
-///
-/// # 契約
-/// - 拒む: `offset` が x87 の部分より前なら `None`
-/// - 後: 状態の記憶の `offset` の、x87 の部分の初めからの位置
-///
-/// 篩型で絞らない: 位置はどの値でも (前なら None)
 #[flux_rs::spec(fn(u32) -> Option<usize>)]
 fn x87_at(offset: u32) -> Option<usize> {
     usize::try_from(offset.checked_sub(X87)?).ok()

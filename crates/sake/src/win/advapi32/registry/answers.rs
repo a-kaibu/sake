@@ -119,12 +119,6 @@ pub(super) const fn delivery(size: u32, data: u32, capacity: u32, needed: u32) -
 }
 
 /// REG_SZ の値を A 版で読むときの ANSI のバイト (0 で終わっていなければ 0 を足す)。
-///
-/// # 契約
-/// - 拒む: ASCII でない文字があれば `End`
-/// - 後: 各単位を 1 バイトにした列 (終わりが 0 でなければ 0 を足す)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&str, &[u16]) -> Result<Vec<u8>, End>)]
 fn ansi_of(api: &'static str, units: &[u16]) -> Result<Vec<u8>, End> {
     let mut bytes = Vec::with_capacity(units.len().saturating_add(1));

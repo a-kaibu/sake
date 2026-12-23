@@ -41,12 +41,6 @@ pub(crate) fn unsigned(out: &mut Vec<u8>, value: u64) {
 }
 
 /// `value` を符号つきの LEB128 で `out` へ足す。
-///
-/// # 契約
-/// - 後: `value` の符号つきの LEB128 (最も短い形) を `out` の末尾へ足す
-/// - 変える: out
-///
-/// 篩型で絞らない: 整数はどの値でも (符号へ写すだけ)
 #[flux_rs::spec(fn(&mut Vec<u8>, i64) -> ())]
 fn signed(out: &mut Vec<u8>, value: i64) {
     let mut rest = value;
@@ -63,11 +57,6 @@ fn signed(out: &mut Vec<u8>, value: i64) {
 }
 
 /// `value` の符号なしの LEB128 のバイト数。
-///
-/// # 契約
-/// - 後: `value` の符号なしの LEB128 のバイト数 (1 から 10)
-///
-/// 篩型で絞らない: 1 から 10 の収まりは繰り返しの回数で決まり、Flux は繰り返しの中身を追えない
 #[flux_rs::spec(fn(u64) -> u64)]
 pub(crate) const fn unsigned_len(value: u64) -> u64 {
     let mut rest = value.wrapping_shr(7);
@@ -80,12 +69,6 @@ pub(crate) const fn unsigned_len(value: u64) -> u64 {
 }
 
 /// 局所変数の命令の命令の番号と局所変数の番号。
-///
-/// # 契約
-/// - 拒む: 局所変数の命令でなければ `None`
-/// - 後: LocalGet・LocalSet・LocalTee の (命令の番号, 局所変数の番号)
-///
-/// 篩型で絞らない: 整数を受け取らず返さない (命令の番号と即値を読むだけ)
 #[flux_rs::spec(fn(&Instruction) -> Option<(u8, u32)>)]
 const fn local_op(instruction: &Instruction<'_>) -> Option<(u8, u32)> {
     if let Instruction::LocalGet(index) = instruction {
@@ -101,12 +84,6 @@ const fn local_op(instruction: &Instruction<'_>) -> Option<(u8, u32)> {
 }
 
 /// メモリの読み書きの命令の命令の番号と即値。
-///
-/// # 契約
-/// - 拒む: 直に符号にする i32 の読み書きの命令でなければ `None`
-/// - 後: (命令の番号, 即値)
-///
-/// 篩型で絞らない: 整数を受け取らず返さない (命令の番号と即値を読むだけ)
 #[flux_rs::spec(fn(&Instruction) -> Option<(u8, MemArg)>)]
 const fn memory_op(instruction: &Instruction<'_>) -> Option<(u8, MemArg)> {
     if let Instruction::I32Load(memarg) = instruction {
@@ -192,12 +169,6 @@ impl Body {
 
     /// メモリの読み書きの命令 `opcode` を、即値 `memarg` (順序の指定の無い、記憶の読み書き) で足す。
     /// 他の即値なら足さずに偽。
-    ///
-    /// # 契約
-    /// - 後: 順序の指定の無い記憶の読み書きなら命令 `opcode` と即値 `memarg` の符号を足して真、他は何も足さずに偽
-    /// - 変える: self.bytes
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (合わなければ足さず偽)
     #[flux_rs::spec(fn(&mut Self, u8, MemArg) -> bool)]
     fn memory(&mut self, opcode: u8, memarg: MemArg) -> bool {
         let MemArgTarget::Memory(index) = memarg.target else { return false };
@@ -216,21 +187,12 @@ impl Body {
     }
 
     /// 開いている構造の数 (関数の本体そのものは数えない)。
-    ///
-    /// # 契約
-    /// - 後: 開いている構造の数 (関数の本体そのものは数えない)
-    ///
-    /// 篩型で絞らない: 構造の数はどの値でも (書いた命令で決まる)
     #[flux_rs::spec(fn(&Self) -> u32)]
     pub(crate) const fn depth(&self) -> u32 {
         self.depth
     }
 
     /// 命令を順に足す。
-    ///
-    /// # 契約
-    /// - 後: 命令を順に push する
-    /// - 変える: self.bytes, self.depth
     pub(crate) fn extend<'a>(&mut self, instructions: impl IntoIterator<Item = Instruction<'a>>) {
         for instruction in instructions {
             self.push(instruction);
@@ -238,10 +200,6 @@ impl Body {
     }
 
     /// 別の本体の命令を、その後に足す。
-    ///
-    /// # 契約
-    /// - 後: 別の本体 `other` の符号を末尾へ足し、その開いている構造の数を足す
-    /// - 変える: self.bytes, self.depth
     pub(crate) fn append(&mut self, other: &Body) {
         self.bytes.extend_from_slice(&other.bytes);
         self.depth = self.depth.saturating_add(other.depth);

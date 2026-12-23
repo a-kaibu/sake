@@ -37,10 +37,6 @@ const NONCLIENT: u32 = 0x29;
 pub const FIRST_ACTIONS: [(u32, &str); 2] = [(0x68, "spifirst"), (0x30, "spiwork")];
 
 /// guest/spifirst.golden の `NAME.error=E` の E。
-///
-/// # 契約
-/// - 拒む: 行が無いか 16 進でなければ `Err`
-/// - 後: その最後のエラー
 fn first_error(golden: &str, name: &str) -> Result<u32, String> {
     let prefix = format!("{name}.error=");
     let line = golden.lines().find_map(|line| line.strip_prefix(prefix.as_str())).ok_or_else(|| format!("{prefix} の行が無い"))?;
@@ -55,9 +51,7 @@ struct Line {
     words: Vec<u32>,
 }
 
-/// # 契約
-/// - 拒む: 書き方の違う行なら `Err`
-/// - 後: 名前と、操作・答え・最後のエラー・書いた語
+/// 名前と、操作・答え・最後のエラー・書いた語。
 fn parse(line: &str) -> Result<(String, Line), String> {
     let (head, words) = line.split_once(" words:").ok_or_else(|| format!("words の無い行: {line}"))?;
     let (head, error) = head.split_once(" error=").ok_or_else(|| format!("error の無い行: {line}"))?;
@@ -67,31 +61,22 @@ fn parse(line: &str) -> Result<(String, Line), String> {
     Ok((name.to_owned(), Line { action: hex(action)?, result: hex(result)?, error: hex(error)?, words }))
 }
 
-/// # 契約
-/// - 後: 1234 なら "None"、他は `Some(WinError::code::<E>())`
+/// 1234 なら "None"、他は `Some(WinError::code::<E>())`。
 fn effect(error: u32) -> String {
     if error == MARK { "None".to_owned() } else { format!("Some(WinError::code::<{error:#x}>())") }
 }
 
 /// NULL の出力先の最後のエラーの Rust の式。ERROR_NOACCESS は名前の付いた値だけで書ける。
-///
-/// # 契約
-/// - 後: 998 なら `WinError::NULL_OUTPUT`、他は番号から作る式
 fn null_error(error: u32) -> String {
     if error == 998 { "WinError::NULL_OUTPUT".to_owned() } else { format!("WinError::code::<{error:#x}>()") }
 }
 
-/// # 契約
-/// - 後: 語の並びの Rust の配列の要素 (16 進)
+/// 語の並びの Rust の配列の要素 (16 進)。
 fn hexes(words: &[u32]) -> Vec<String> {
     words.iter().map(|word| format!("{word:#x}")).collect()
 }
 
 /// guest/spi.golden から表を作る。
-///
-/// # 契約
-/// - 拒む: 行の書き方の違い、モジュールの説明の確かめに合わない行、欠けた行なら `Err`
-/// - 後: `SPI_SIMPLE`・`SPI_FIRST`・`SPI_PARAMS`・`SPI_FLAGS`・`SPI_NULLS` と構造の中身の定数の Rust のソース
 pub fn system_parameters(golden: &str, first_goldens: &[(u32, String)]) -> Result<String, String> {
     let mut lines = BTreeMap::new();
     let mut order = Vec::new();
@@ -183,10 +168,6 @@ pub fn system_parameters(golden: &str, first_goldens: &[(u32, String)]) -> Resul
 }
 
 /// NONCLIENTMETRICSA の行を確かめ、344 バイトの中身の行を返す。
-///
-/// # 契約
-/// - 拒む: モジュールの説明の nonclient の行の確かめに合わなければ `Err`
-/// - 後: nonclient.344 の行
 fn nonclient<'a>(lines: &'a BTreeMap<String, Line>, order: &[String]) -> Result<&'a Line, String> {
     let line = |name: &str| lines.get(name).ok_or_else(|| format!("{name} の行が無い"));
     let full = line("nonclient.344")?;
@@ -225,10 +206,6 @@ fn nonclient<'a>(lines: &'a BTreeMap<String, Line>, order: &[String]) -> Result<
 
 /// guest/dxutwin.golden の `sticky`・`toggle`・`filter` の行から、補助の設定の始めの値の表を作る。`sticky` はプロセスで最初の
 /// user32 の関数なので最後のエラーを 0 にし、他は変えない。
-///
-/// # 契約
-/// - 拒む: 行が無いか、答えが TRUE でないか、構造の大きさか最後のエラーが違えば `Err`
-/// - 後: 構造の cbSize の後の語の定数と、最初の呼び出しに測った操作の Rust のソース
 pub fn access_keys(golden: &str) -> Result<String, String> {
     let mut out = String::new();
     for (name, constant, doc, count, expected) in [("sticky", "STICKY_KEYS", "STICKYKEYS", 1, 0), ("toggle", "TOGGLE_KEYS", "TOGGLEKEYS", 1, MARK), ("filter", "FILTER_KEYS", "FILTERKEYS", 5, MARK)] {

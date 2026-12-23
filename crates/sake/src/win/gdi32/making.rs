@@ -93,12 +93,6 @@ const fn format_of(planes: u32, bits: u32) -> Result<Option<Format>, Gdi32Case> 
 }
 
 /// 形式 `format` の、行の画素に要るバイト数 (16 ビットへ揃えた長さ)。
-///
-/// # 契約
-/// - 後: 白黒は 16 ビットへ揃えたビットの長さ、32 ビットは幅の 4 倍 (あふれは飽和)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 幅はどの値でも (あふれは飽和)
 #[flux_rs::spec(fn(Format, u32) -> u32)]
 const fn row_bytes(format: Format, width: u32) -> u32 {
     match format {
@@ -108,25 +102,12 @@ const fn row_bytes(format: Format, width: u32) -> u32 {
 }
 
 /// 装置のビットマップを登録してハンドルを返す。
-///
-/// # 契約
-/// - 拒む: オブジェクトが尽きれば `Limit(Objects)`
-/// - 後: ハンドルの返り値
-/// - 変える: ctx
-/// - 失敗: 何も変えない
 fn insert(ctx: &mut Ctx<'_, '_, Gdi>, bitmap: Device) -> Result<Reply, End> {
     let handle = ctx.dll_mut().insert(Object::Bitmap(Bitmap::Device(bitmap), None)).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
 }
 
 /// 全ての画素が 0 の装置のビットマップ。
-///
-/// # 契約
-/// - 拒む: 画素が多すぎれば `Unsupported`
-/// - 後: 幅 × 高さの、上の 8 ビットまで 0 の画素
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 大きさはどの値でも (多すぎれば断る)
 #[flux_rs::spec(fn(&str, Format, u32, u32) -> Result<Device, End>)]
 fn blank(api: &'static str, format: Format, width: u32, height: u32) -> Result<Device, End> {
     let count = width.saturating_mul(height);

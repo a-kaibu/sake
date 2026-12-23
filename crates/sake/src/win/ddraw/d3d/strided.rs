@@ -16,14 +16,6 @@ use crate::win::state;
 /// (96 バイト)。位置は DrawPrimitiveStrided でも ProcessVerticesStrided でも 3 個の float で、
 /// FVF に位置の形が無ければ XYZ を足したものとして並べる。`read_normal` が偽なら法線の配列は
 /// 読まず 0 のままにする (ライティングの切れた描画では実機も NULL を読まない)。
-///
-/// # 契約
-/// - 拒む: 読めない構造や頂点なら `End`
-/// - 後: count 個の頂点を FVF の平らな並びにしたバイト列
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, u32, u32, bool) -> Result<(Vec<u8>, u32), End>)]
 pub(super) fn read_strided_vertices(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, data: u32, count: u32, fvf: u32, read_normal: bool) -> Result<(Vec<u8>, u32), End> {
     let desc = read_in(ctx, api, data, 96)?;

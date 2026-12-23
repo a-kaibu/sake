@@ -3,7 +3,60 @@
 use std::collections::BTreeSet;
 
 use crate::rules::{CI, CPU_MANIFEST, SAKE_MANIFEST, VM_RS};
-use crate::{Repo, Report, Rule, arch, contract, exceptions};
+use crate::{Repo, Report, Rule, arch, exceptions};
+
+/// 製品の crate の置き場。試験・検査・計測・lint の crate は外す。
+pub(crate) const PRODUCT: &[&str] = &[
+    "crates/sake/src/",
+    "crates/sake-arm64/src/",
+    "crates/sake-cli/src/",
+    "crates/sake-cpu/src/",
+    "crates/sake-crt/src/",
+    "crates/sake-files/src/",
+    "crates/sake-process/src/",
+    "crates/sake-guestmem/src/",
+    "crates/sake-mem/src/",
+    "crates/sake-host-fake/src/",
+    "crates/sake-host-native/src/",
+    "crates/sake-isa/src/",
+    "crates/sake-jit/src/",
+    "crates/sake-image/src/",
+    "crates/sake-gl/src/",
+    "crates/sake-linux/src/",
+    "crates/sake-mac/src/",
+    "crates/sake-macho/src/",
+    "crates/sake-mpeg1/src/",
+    "crates/sake-node/src/",
+    "crates/sake-ssa/src/",
+    "crates/sake-wasm/src/",
+    "crates/sake-wasmi/src/",
+    "crates/sake-win16/src/",
+    "crates/sake-win64/src/",
+    "crates/sake-x64/src/",
+];
+
+/// 製品の範囲の外で Flux が確かめる crate。
+const FLUX_ONLY: [&str; 1] = ["crates/sake-meter/src/"];
+
+/// [`PRODUCT`] の中の、試験と証明でないファイル。
+pub(crate) fn product(repo: &Repo) -> Vec<(&str, &str)> {
+    PRODUCT
+        .iter()
+        .flat_map(|prefix| repo.under(prefix, ".rs"))
+        .filter(|(path, _)| !path.ends_with("/tests.rs") && !path.ends_with("/proofs.rs") && !path.contains("/proofs/"))
+        .collect()
+}
+
+/// Flux で検査する crate は全て [`PRODUCT`] にある (新しい crate を足し忘れると、篩型や互換設定の規則がどれも見ない)。
+fn listed(repo: &Repo, report: &mut Report) {
+    for (path, text) in repo.under("crates/", "/Cargo.toml") {
+        let sources = path.replacen("Cargo.toml", "src/", 1);
+        let known = PRODUCT.contains(&sources.as_str()) || FLUX_ONLY.contains(&sources.as_str());
+        if text.contains("[package.metadata.flux]") && !known {
+            report.add(path, 1, "Flux で検査する crate が製品の crate の一覧 (sake-lint の scope.rs の PRODUCT) に無い");
+        }
+    }
+}
 
 /// ワークスペースの外 (checks/) の unsafe は、docs/exceptions.toml の例外がある所だけ。
 pub fn unsafe_outside(repo: &Repo, report: &mut Report) {
@@ -40,11 +93,12 @@ const FLUX_BREAK: &str = "s/^    if count == 0 {$/    if count == 32 {/";
 
 /// 篩型の検査の範囲。
 pub fn flux_scope(repo: &Repo, report: &mut Report) {
+    listed(repo, report);
     if !repo.text(CI).contains("run: scripts/ci/flux.sh") {
         report.add(CI, 1, "CI に scripts/ci/flux.sh を走らせるジョブが無い");
     }
     // 製品の crate (契約を求める範囲と同じ) は全て Flux で確かめる。
-    for prefix in contract::SCOPE {
+    for prefix in PRODUCT {
         let manifest = prefix.replace("src/", "Cargo.toml");
         let manifest_text = repo.text(&manifest).replace("\r\n", "\n");
         if !manifest_text.contains("[package.metadata.flux]\nenabled = true") {
@@ -65,7 +119,7 @@ pub fn flux_scope(repo: &Repo, report: &mut Report) {
     }
     // 固定した版の Flux は `Box<T>` から `Box<dyn ..>` への変換を扱えず、その関数の検査が内部の誤りで
     // 止まる。trait object を持つなら借り (`&mut dyn ..`) にし、持ち主は具体的な型 (関連型) で持つ。
-    for (path, text) in contract::scope(repo) {
+    for (path, text) in product(repo) {
         for (line, code) in arch::code_lines(text) {
             if let Some(owner) = UNSIZED_OWNERS.iter().find(|owner| code.contains(*owner)) {
                 report.add(path, line, format!("`{owner} ..>` は Flux が確かめられない: 借り (`&mut dyn ..`) か具体的な型にする"));
@@ -73,7 +127,7 @@ pub fn flux_scope(repo: &Repo, report: &mut Report) {
         }
     }
     // 可変の借りを含む組への型紙 (`if let (A, Some(b)) = (x, &mut self.f)`) は、その関数の検査が内部の誤りで止まる。
-    for (path, text) in contract::scope(repo) {
+    for (path, text) in product(repo) {
         for (line, code) in arch::code_lines(text) {
             let pattern = code.contains("if let (") || code.contains("match (");
             if pattern && code.contains(", &mut ") {
@@ -84,7 +138,7 @@ pub fn flux_scope(repo: &Repo, report: &mut Report) {
     // 他の crate の `Bus` のメモリの読み (`bus.fetch(..)`・`bus.load(..)`) の結果を `.ok()`・`.is_err()`・`.is_ok()` で
     // 読むと、その関数の検査が内部の誤りで止まる (sake-cpu の中の同じ書き方は通る)。計測器の借り
     // (`meter()` の `Option<&mut dyn Meter>`) を閉包 (`and_then`・`map`) で読むのも同じ。
-    for (path, text) in contract::scope(repo).into_iter().filter(|(path, _)| !path.starts_with("crates/sake-cpu/")) {
+    for (path, text) in product(repo).into_iter().filter(|(path, _)| !path.starts_with("crates/sake-cpu/")) {
         for (line, code) in arch::code_lines(text) {
             let read = [".fetch(", ".load("].iter().any(|call| code.contains(call)) && [").ok()", ").is_err()", ").is_ok()"].iter().any(|then| code.contains(then));
             let lent = [".meter().and_then(", ".meter().map("].iter().any(|then| code.contains(then));
@@ -97,7 +151,7 @@ pub fn flux_scope(repo: &Repo, report: &mut Report) {
             }
         }
     }
-    for (path, text) in contract::scope(repo) {
+    for (path, text) in product(repo) {
         for line in tuple_clones(text) {
             report.add(path, line, "組の欄を持つ構造体の導いた `Clone` (Copy でない) は Flux が止まる: 写せる欄は写して作る `Clone` を書く");
         }

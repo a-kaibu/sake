@@ -95,7 +95,7 @@ fn compat_titles(repo: &Repo, report: &mut Report) {
         report.add(COMPAT_RS, 1, "互換設定を当てる所 (Profile::apply) が無い");
     }
     // 製品の crate (契約の範囲と同じ一覧) と Node のホスト。
-    for (prefix, suffix) in crate::contract::SCOPE.iter().map(|prefix| (*prefix, ".rs")).chain([("node/", ".mjs")]) {
+    for (prefix, suffix) in crate::scope::PRODUCT.iter().map(|prefix| (*prefix, ".rs")).chain([("node/", ".mjs")]) {
         for (path, text) in repo.under(prefix, suffix) {
             for (at, line) in text.lines().enumerate() {
                 let line_no = at.saturating_add(1);

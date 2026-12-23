@@ -66,9 +66,6 @@ impl<A, P: Copy, M, T: Placed<A>> Entry<A, P, M, T> {
 }
 
 /// `span` の命令が占める頁と、今の世代。
-///
-/// # 契約
-/// - 後: 命令が占める頁 (最初から最後まで、頁の番号はアドレス空間の端で回る) と今の世代
 fn pages_of<A: Address, P: PageOf<A>, B: Backing<A, P>>(bus: &B, span: Span<A>) -> Vec<(P, Generation)> {
     let first = P::holding(span.start);
     let last = P::holding(span.start.plus(u64::from(span.bytes.saturating_sub(1))));
@@ -83,11 +80,6 @@ fn pages_of<A: Address, P: PageOf<A>, B: Backing<A, P>>(bus: &B, span: Span<A>) 
 
 /// `span` の命令が占める頁をコードの頁にし (速い経路で書かせない: 以後の書き込みは全て遅い経路を通り、世代を進める。保護は
 /// 世代を変えない)、置くブロックの命令とする。
-///
-/// # 契約
-/// - 拒む: コードの頁にできない頁があるか、三頁以上を占めるなら `None`
-/// - 後: `span` の命令と、その頁の今の世代
-/// - 変える: bus
 pub(crate) fn guarded<A: Address, P: PageOf<A>, B: Backing<A, P>>(bus: &mut B, span: Span<A>) -> Option<Running<A, P>> {
     let pages = pages_of(bus, span);
     let protected = pages.iter().all(|(page, _)| bus.protect_code(*page));

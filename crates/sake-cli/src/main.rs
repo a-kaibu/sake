@@ -88,10 +88,7 @@ struct Exe {
     arguments: Vec<String>,
 }
 
-/// # 契約
-/// - 拒む: コマンドが無い、値の無い選択肢、読めない値、一緒に使えない選択肢、知らないコマンド、足りないか余分な引数なら、その理由
-/// - 後: コマンドと、その引数と選択肢
-/// - 失敗: 何も変えない
+/// コマンドと、その引数と選択肢。
 fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
     let command = args.next().ok_or("コマンドがありません")?;
     let mut positional = Vec::new();
@@ -165,12 +162,7 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
     }
 }
 
-/// # 契約
-/// - 拒む: 読めなければ理由を標準エラーへ書き、使い方の誤りの終了コード
-/// - 後: ファイルの中身
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: バイト列はどの長さでも (ファイルを読むだけ)
+/// ファイルの中身。
 #[flux_rs::spec(fn(&Path) -> Result<Vec<u8>, ExitCode>)]
 fn read(path: &Path) -> Result<Vec<u8>, ExitCode> {
     std::fs::read(path).map_err(|error| {
@@ -179,10 +171,7 @@ fn read(path: &Path) -> Result<Vec<u8>, ExitCode> {
     })
 }
 
-/// # 契約
-/// - 拒む: 読めない、UTF-8 でない、または記録の形でなければ理由を標準エラーへ書き、使い方の誤りの終了コード
-/// - 後: 読んだ記録
-/// - 失敗: 何も変えない
+/// 読んだ記録。
 fn read_trace(path: &Path) -> Result<trace::Trace, ExitCode> {
     let bytes = read(path)?;
     let parsed = String::from_utf8(bytes).map_err(|_| ReplayError::Format { line: 0, reason: "UTF-8 でない" }).and_then(|text| text::parse(&text));
@@ -192,11 +181,7 @@ fn read_trace(path: &Path) -> Result<trace::Trace, ExitCode> {
     })
 }
 
-/// # 契約
-/// - 拒む: 書けなければ理由を標準エラーへ書き、使い方の誤りの終了コード
-/// - 後: ファイルの中身を `contents` にする
-/// - 変える: 外のファイル
-/// - 失敗: 変えうる 外のファイル — 書く途中で失敗すれば中身は書きかけ
+/// ファイルの中身を `contents` にする。
 fn write(path: &Path, contents: &str) -> Result<(), ExitCode> {
     std::fs::write(path, contents).map_err(|error| {
         eprintln!("sake: {}: {error}", path.display());
@@ -205,13 +190,6 @@ fn write(path: &Path, contents: &str) -> Result<(), ExitCode> {
 }
 
 /// 互換設定を読んで実行の設定へ当てる。
-///
-/// # 契約
-/// - 拒む: 読めない、UTF-8 でない、互換設定の形でない、または実行ファイルが対象と違えば理由を標準エラーへ書き、使い方の誤りの終了コード
-/// - 後: 互換設定を当てた実行の設定
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま返すだけ)
 #[flux_rs::spec(fn(&Path, &[u8], Options) -> Result<Options, ExitCode>)]
 fn with_compat(path: &Path, image: &[u8], options: Options) -> Result<Options, ExitCode> {
     let bytes = read(path)?;
@@ -225,9 +203,6 @@ fn with_compat(path: &Path, image: &[u8], options: Options) -> Result<Options, E
 }
 
 /// 実行の終わり方を、このコマンドの終了コードにする。
-///
-/// # 契約
-/// - 後: 終了したなら終了コードの下位 8 ビット (処理されなかった例外は標準エラーへ書く)、そうでなければ終わり方を標準エラーへ書いて NOT_EXITED
 fn finish(outcome: &Outcome) -> ExitCode {
     match &outcome.end {
         End::Exited { code, exception } => {
@@ -253,13 +228,6 @@ fn finish(outcome: &Outcome) -> ExitCode {
 }
 
 /// 標準入力の中身を、ファイルか、`-` ならこのコマンドの標準入力の終わりまで読む。
-///
-/// # 契約
-/// - 拒む: 読めなければ理由を標準エラーへ書き、使い方の誤りの終了コード
-/// - 後: 終わりまでの中身
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 中身のバイトはどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&Path) -> Result<Vec<u8>, ExitCode>)]
 fn read_stdin(path: &Path) -> Result<Vec<u8>, ExitCode> {
     if path != Path::new("-") {
@@ -277,11 +245,6 @@ fn read_stdin(path: &Path) -> Result<Vec<u8>, ExitCode> {
 }
 
 /// 実行ファイル `exe` と同じディレクトリの DLL (と `--fonts` の機械のフォント、`--stdin` の標準入力、`--` の後の引数) を読み、実行するもの ([`Program`]) として `use_it` へ渡す。
-///
-/// # 契約
-/// - 拒む: 読めない、フォントのファイルが無い、または実行ファイルの名前か引数が使えなければ理由を標準エラーへ書き、使い方の誤りの終了コード。`use_it` の失敗はそのまま
-/// - 後: 実行ファイルと同じディレクトリの DLL と、`--fonts` のディレクトリの機械のフォント、標準入力と引数を添え、書体の一覧を選んだ実行するものを `use_it` へ渡した結果
-/// - 失敗: 何も変えない
 fn with_program<R>(exe: &Exe, use_it: impl FnOnce(Program<'_>) -> Result<R, ExitCode>) -> Result<R, ExitCode> {
     let usage = |message: String| {
         eprintln!("sake: {message}");
@@ -298,12 +261,7 @@ fn with_program<R>(exe: &Exe, use_it: impl FnOnce(Program<'_>) -> Result<R, Exit
     files.with(|program| use_it(program.listing(exe.font_list).with_arguments(arguments).with_stdin(stdin))).map_err(usage)?
 }
 
-/// # 契約
-/// - 拒む: ファイルを読み書きできなければ使い方の誤りの終了コード
-/// - 後: run は実行して終わり方の終了コード、record は記録も書く。replay と minimize は記録と同じなら成功、違えば MISMATCH
-/// - 変える: 外のファイル
-/// - 失敗: 変えうる 外のファイル — record と minimize は実行の後で書けずに失敗しうる
-/// - 順序: 記録は実行し終えてから書く
+/// run は実行して終わり方の終了コード、record は記録も書く。replay と minimize は記録と同じなら成功、違えば MISMATCH。
 fn execute(command: Command) -> Result<ExitCode, ExitCode> {
     match command {
         Command::Run { exe, root, steps, speakers, code_page, screen, compat, record, bench } => with_program(&exe, |program| {
@@ -373,9 +331,7 @@ fn execute(command: Command) -> Result<ExitCode, ExitCode> {
     }
 }
 
-/// # 契約
-/// - 後: 最初の引数が `linux`・`mac`・`prof`・`bench` なら残りの引数でそのコマンドを実行した終了コード。他は、引数を読めなければ使い方を標準エラーへ書いて使い方の誤り。読めればコマンドを実行した終了コード
-/// - 変える: 外のファイル
+/// 最初の引数が `linux`・`mac`・`prof`・`bench` なら残りの引数でそのコマンドを実行した終了コード。他は、引数を読めなければ使い方を標準エラーへ書いて使い方の誤り。読めればコマンドを実行した終了コード。
 fn main() -> ExitCode {
     // `std::env::args` は UTF-8 でない引数 (CP932 の名前の実行ファイルなど) で panic する
     // (clippy.toml の disallowed-methods)。読めない引数は使い方の誤りにする。

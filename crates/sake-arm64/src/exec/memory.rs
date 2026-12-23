@@ -8,12 +8,6 @@ use crate::state::{Cpu, Gpr, Reservation, Size, Span};
 use sake_isa::{Addr64, Bus};
 
 /// メモリに触れる命令を実行する (PC は変えない)。
-///
-/// # 契約
-/// - 拒む: 読み書きできなければ `Fault`、番地が整列していなければ `Trap`
-/// - 後: 命令の状態の変化
-/// - 変える: cpu, bus
-/// - 失敗: 変えうる bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリと CPU の状態は変えない)
 #[flux_rs::spec(fn(&mut Cpu, &mut B, Memory) -> Result<(), Exit>)]
 pub(super) fn execute<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B, inst: Memory) -> Result<(), Exit> {
     match inst {
@@ -97,10 +91,6 @@ pub(super) struct Resolved {
 
 impl Resolved {
     /// 書き戻す形なら、基底のレジスタを変える。
-    ///
-    /// # 契約
-    /// - 後: 書き戻す形なら基底がずらした番地
-    /// - 変える: cpu
     pub(super) fn write_back(self, cpu: &mut Cpu) {
         if let Some((rn, value)) = self.base {
             cpu.set(rn, Size::X, value);
@@ -109,10 +99,6 @@ impl Resolved {
 }
 
 /// 番地を求める。
-///
-/// # 契約
-/// - 拒む: 基底が SP で 16 の倍数でなければ `StackAlignment`
-/// - 後: 触れる番地 (2^64 で回る) と、書き戻す値
 #[flux_rs::spec(fn(&Cpu, Address) -> Result<Resolved, Exit>)]
 pub(super) fn resolve(cpu: &Cpu, at: Address) -> Result<Resolved, Exit> {
     match at {
@@ -138,10 +124,6 @@ pub(super) fn resolve(cpu: &Cpu, at: Address) -> Result<Resolved, Exit> {
 }
 
 /// 基底のレジスタの番地。
-///
-/// # 契約
-/// - 拒む: SP で 16 の倍数でなければ `StackAlignment`
-/// - 後: レジスタの値の番地
 #[flux_rs::spec(fn(&Cpu, Gpr) -> Result<Addr64, Exit>)]
 fn base(cpu: &Cpu, rn: Gpr) -> Result<Addr64, Exit> {
     let at = cpu.get(rn);
@@ -152,10 +134,6 @@ fn base(cpu: &Cpu, rn: Gpr) -> Result<Addr64, Exit> {
 }
 
 /// 大きさの倍数でなければならないアクセスの番地。
-///
-/// # 契約
-/// - 拒む: SP で 16 の倍数でなければ `StackAlignment`、`span` の倍数でなければ `DataAlignment`
-/// - 後: レジスタの値の番地
 #[flux_rs::spec(fn(&Cpu, Gpr, Span) -> Result<Addr64, Exit>)]
 fn aligned(cpu: &Cpu, rn: Gpr, span: Span) -> Result<Addr64, Exit> {
     let at = base(cpu, rn)?;
@@ -166,14 +144,6 @@ fn aligned(cpu: &Cpu, rn: Gpr, span: Span) -> Result<Addr64, Exit> {
 }
 
 /// `N` バイトを読む。
-///
-/// # 契約
-/// - 拒む: 読めなければ `Fault`
-/// - 後: `at` からの `N` バイト
-/// - 変える: bus
-/// - 失敗: 変えうる bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリは変えない)
-///
-/// 篩型で絞らない: バイト数は型の引数 N が決め、番地は全ての値
 #[flux_rs::spec(fn(&mut B, Addr64) -> Result<[u8; N], Exit>)]
 fn load_array<B: Bus<Addr64>, const N: usize>(bus: &mut B, at: Addr64) -> Result<[u8; N], Exit> {
     let mut out = [0; N];
@@ -182,14 +152,6 @@ fn load_array<B: Bus<Addr64>, const N: usize>(bus: &mut B, at: Addr64) -> Result
 }
 
 /// 読む (小さい順)。
-///
-/// # 契約
-/// - 拒む: 読めなければ `Fault`
-/// - 後: `at` からの値。上は 0
-/// - 変える: bus
-/// - 失敗: 変えうる bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリは変えない)
-///
-/// 篩型で絞らない: 値はビットの並びで、番地は全ての値
 #[flux_rs::spec(fn(&mut B, Addr64, Span) -> Result<u128, Exit>)]
 pub(super) fn load<B: Bus<Addr64>>(bus: &mut B, at: Addr64, span: Span) -> Result<u128, Exit> {
     Ok(match span {
@@ -202,14 +164,6 @@ pub(super) fn load<B: Bus<Addr64>>(bus: &mut B, at: Addr64, span: Span) -> Resul
 }
 
 /// 書く (小さい順)。
-///
-/// # 契約
-/// - 拒む: 書けなければ `Fault`
-/// - 後: `at` から `value` の下位を書いた
-/// - 変える: bus
-/// - 失敗: 変えうる bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリは変えない)
-///
-/// 篩型で絞らない: 値はビットの並びで、番地は全ての値
 #[flux_rs::spec(fn(&mut B, Addr64, Span, u128) -> Result<(), Exit>)]
 pub(super) fn store<B: Bus<Addr64>>(bus: &mut B, at: Addr64, span: Span, value: u128) -> Result<(), Exit> {
     let [b0, b1, b2, b3, ..] = value.to_le_bytes();
@@ -224,9 +178,6 @@ pub(super) fn store<B: Bus<Addr64>>(bus: &mut B, at: Addr64, span: Span, value: 
 }
 
 /// 一つのレジスタの幅の大きさ。
-///
-/// # 契約
-/// - 後: W なら 4 バイト、X なら 8 バイト
 #[flux_rs::spec(fn(Size) -> Span)]
 const fn one_span(size: Size) -> Span {
     match size {
@@ -236,9 +187,6 @@ const fn one_span(size: Size) -> Span {
 }
 
 /// 二つのレジスタの幅の大きさ。
-///
-/// # 契約
-/// - 後: W なら 8 バイト、X なら 16 バイト
 #[flux_rs::spec(fn(Size) -> Span)]
 const fn pair_span(size: Size) -> Span {
     match size {
@@ -248,44 +196,24 @@ const fn pair_span(size: Size) -> Span {
 }
 
 /// 続く二つの値を一つにつなぐ。
-///
-/// # 契約
-/// - 後: 下が `low`、上が `high` の、幅 `size` の二つ分の値
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値もありうる
 #[flux_rs::spec(fn(Size, u64, u64) -> u128)]
 const fn join(size: Size, low: u64, high: u64) -> u128 {
     wide128(size.cut(low)) | wide128(size.cut(high)).wrapping_shl(size.bits())
 }
 
 /// つないだ値を二つに分ける。
-///
-/// # 契約
-/// - 後: 下と上の、幅 `size` の値
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値もありうる
 #[flux_rs::spec(fn(Size, u128) -> (u64, u64))]
 const fn split(size: Size, value: u128) -> (u64, u64) {
     (size.cut(low64(value)), size.cut(low64(value.wrapping_shr(size.bits()))))
 }
 
 /// 組のレジスタの値をつなぐ。
-///
-/// # 契約
-/// - 後: 番地の小さい側が下の値
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値もありうる
 #[flux_rs::spec(fn(&Cpu, Size, Pair) -> u128)]
 fn pair_value(cpu: &Cpu, size: Size, pair: Pair) -> u128 {
     join(size, cpu.get(pair.low), cpu.get(pair.high))
 }
 
 /// 読んだ値をレジスタの幅へ広げる。
-///
-/// # 契約
-/// - 後: 下位の `span` を `widen` の仕方で広げた値
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値もありうる
 #[flux_rs::spec(fn(Widen, Span, u64) -> u64)]
 const fn widened(widen: Widen, span: Span, value: u64) -> u64 {
     match widen {
@@ -300,11 +228,6 @@ const fn widened(widen: Widen, span: Span, value: u64) -> u64 {
 }
 
 /// 一つの単位としての演算の、書く値。
-///
-/// # 契約
-/// - 後: メモリの値 `old` と `operand` を幅 `size` で演算した値 (幅の外のビットは決めない)
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値もありうる
 #[flux_rs::spec(fn(AtomicOp, MemSize, u64, u64) -> u64)]
 const fn combine(op: AtomicOp, size: MemSize, old: u64, operand: u64) -> u64 {
     // 大小は、値を 64 ビットの一番上へ寄せて比べる。
@@ -332,14 +255,6 @@ const fn combine(op: AtomicOp, size: MemSize, old: u64, operand: u64) -> u64 {
 /// 値が `expected` と等しければ `new` を書き、元の値を返す。
 ///
 /// 等しくなくても元の値を書き戻す。実機は、値を比べる前に書く権限を確かめるからである。
-///
-/// # 契約
-/// - 拒む: 読み書きできなければ `Fault`
-/// - 後: 元の値。`expected` の下位の `span` と等しければ、メモリは `new`
-/// - 変える: bus
-/// - 失敗: 変えうる bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリは変えない)
-///
-/// 篩型で絞らない: 値と番地はビットの並びで、どの値もありうる
 #[flux_rs::spec(fn(&mut B, Addr64, Span, u128, u128) -> Result<u128, Exit>)]
 fn compare_swap<B: Bus<Addr64>>(bus: &mut B, at: Addr64, span: Span, expected: u128, new: u128) -> Result<u128, Exit> {
     let old = load(bus, at, span)?;
@@ -348,14 +263,6 @@ fn compare_swap<B: Bus<Addr64>>(bus: &mut B, at: Addr64, span: Span, expected: u
 }
 
 /// 読んで、排他の印をつける。
-///
-/// # 契約
-/// - 拒む: 整列していなければ `Trap`、読めなければ `Fault`
-/// - 後: 読んだ値。印は、読んだ番地と大きさ
-/// - 変える: cpu, bus
-/// - 失敗: 変えうる bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリと CPU の状態は変えない)
-///
-/// 篩型で絞らない: 値と番地はビットの並びで、どの値もありうる
 #[flux_rs::spec(fn(&mut Cpu, &mut B, Gpr, Span) -> Result<u128, Exit>)]
 fn load_exclusive<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B, rn: Gpr, span: Span) -> Result<u128, Exit> {
     let at = aligned(cpu, rn, span)?;
@@ -365,14 +272,6 @@ fn load_exclusive<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B, rn: Gpr, span: Spa
 }
 
 /// 同じ番地と大きさの排他の印が残っていれば書く。
-///
-/// # 契約
-/// - 拒む: 整列していなければ `Trap`、印が残っていて書けなければ `Fault`
-/// - 後: 書いたら `rs` が 0、印が無くて書かなければ 1。印は消える
-/// - 変える: cpu, bus
-/// - 失敗: 変えうる bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリと CPU の状態は変えない)
-///
-/// 篩型で絞らない: 値と番地はビットの並びで、どの値もありうる
 #[flux_rs::spec(fn(&mut Cpu, &mut B, Gpr, Gpr, Span, u128) -> Result<(), Exit>)]
 fn store_exclusive<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B, rs: Gpr, rn: Gpr, span: Span, value: u128) -> Result<(), Exit> {
     let at = aligned(cpu, rn, span)?;

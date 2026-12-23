@@ -43,20 +43,11 @@ struct Rail {
 
 impl Rail {
     /// 終わりの点。
-    ///
-    /// # 契約
-    /// - 後: 最後の線の終わりの点。線が無ければ始めの点
     fn end(&self) -> Way {
         self.lines.last().map_or(self.start, Stretch::end)
     }
 
     /// 点の並び `points` への直線を足す。
-    ///
-    /// # 契約
-    /// - 後: 直線が点の数だけ増える
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 数はどの値でも (計算するだけ)
     #[flux_rs::spec(fn(&mut Self, &[Way]))]
     fn line(&mut self, points: &[Way]) {
         self.lines.extend(points.iter().copied().map(Stretch::Line));
@@ -116,22 +107,12 @@ impl Rails {
     }
 
     /// 始めの右と左の点。
-    ///
-    /// # 契約
-    /// - 後: 作ったときの点
-    ///
-    /// 篩型で絞らない: 数はどの値でも (計算するだけ)
     #[flux_rs::spec(fn(&Self) -> [Way; 2])]
     pub(super) const fn starts(&self) -> [Way; 2] {
         [self.right.start, self.left.start]
     }
 
     /// 終わりの左と右の点。
-    ///
-    /// # 契約
-    /// - 後: 縁の最後の点
-    ///
-    /// 篩型で絞らない: 数はどの値でも (計算するだけ)
     #[flux_rs::spec(fn(&Self) -> [Way; 2])]
     pub(super) fn ends(&self) -> [Way; 2] {
         [self.left.end(), self.right.end()]

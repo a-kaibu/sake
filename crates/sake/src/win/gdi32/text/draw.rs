@@ -46,12 +46,6 @@ mod ext;
 mod laid;
 
 /// 文字列のバイトを符号位置に (測ったのは ASCII)。
-///
-/// # 契約
-/// - 拒む: ASCII (0x20 から 0x7E) でないバイトがあれば `None`
-/// - 後: 符号位置の列
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[u8]) -> Option<Vec<u32>>)]
 fn cps_of(bytes: &[u8]) -> Option<Vec<u32>> {
     let mut out = Vec::new();
@@ -353,14 +347,6 @@ pub(in crate::win::gdi32) fn label(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str
 }
 
 /// 描く文字列のバイト。
-///
-/// # 契約
-/// - 拒む: 描けるフォント (メモリのフォントか機械のフォント) でないか、読めない文字列なら End
-/// - 後: 長さの分のバイト (長さ 0 は読まない)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, u32, u32) -> Result<Vec<u8>, End>)]
 fn drawn_bytes(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, text: u32, len: u32) -> Result<Vec<u8>, End> {
     if memfont_of(ctx.dll(), dc).is_none() && sysfont_of(ctx.dll(), dc).is_none() && raster_of(ctx.dll(), dc).is_none() {

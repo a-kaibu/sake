@@ -109,9 +109,6 @@ fn folders_delete_file_errors() {
 }
 
 /// 任意の記憶域の失敗 (どの種類も選びうる)。
-///
-/// # 契約
-/// - 後: StorageError のどれか一つ
 fn any_storage_error() -> StorageError {
     let all = [
         StorageError::NotFound,

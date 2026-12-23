@@ -36,9 +36,6 @@ const FTZ: u16 = 1 << 15;
 const BEFORE: Exceptions = Exceptions::INVALID.with(Exceptions::DENORMAL).with(Exceptions::ZERO_DIVIDE);
 
 /// 欄の大きさ `size` の欄のビット。
-///
-/// # 契約
-/// - 後: 単精度は下位 32 ビット、倍精度は下位 64 ビットが全て 1 @flux
 #[flux_rs::spec(fn(Size[@s]) -> u64[if s == Size::Single { 4294967295 } else { 18446744073709551615 }])]
 const fn lane_mask(size: Size) -> u64 {
     match size {

@@ -53,17 +53,11 @@ impl Six {
     }
 
     /// 両方の標本。
-    ///
-    /// # 契約
-    /// - 後: どちらかで灯る標本
     pub(super) const fn or(self, other: Six) -> Six {
         Six(self.0 | other.0)
     }
 
     /// 灯る標本があるか。
-    ///
-    /// # 契約
-    /// - 後: 一つも灯っていなければ真
     pub(super) const fn is_empty(self) -> bool {
         self.0 == 0
     }

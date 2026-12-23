@@ -105,11 +105,6 @@ pub const STATE_USES: usize = 12;
 
 /// 最上位の要るビットから下の全てのビット (足し算・引き算・掛け算の結果の下位のビットは、引数の同じ桁から
 /// 下だけで決まる)。
-///
-/// # 契約
-/// - 後: `bits` の最上位の 1 のビットから下を全て 1 にした値 (0 なら 0)
-///
-/// 篩型で絞らない: ビットの並びはどの値でも (最上位から下へ広げる写像は全ての値で定義できる)
 #[flux_rs::spec(fn(W) -> W)]
 fn below<W: Word>(bits: W) -> W {
     if bits == W::from(0) { bits } else { W::MAX.wrapping_shr(bits.leading_zeros()) }

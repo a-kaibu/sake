@@ -34,11 +34,6 @@ const IID_REST: [u8; 12] = [0, 0, 0, 0, 0xC0, 0, 0, 0, 0, 0, 0, 0x46];
 const VECTOR_MOST: u32 = 0x7FFF_FFFF;
 
 /// 型の引数 `vartype` の、使われる下位の 16 ビット。
-///
-/// # 契約
-/// - 後: 下位の 16 ビット
-///
-/// 篩型で絞らない: 値はどの値でも (切るだけ)
 #[flux_rs::spec(fn(u32) -> u16)]
 const fn kind(vartype: u32) -> u16 {
     let [low, high, ..] = vartype.to_le_bytes();

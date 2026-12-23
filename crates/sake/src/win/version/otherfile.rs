@@ -66,11 +66,6 @@ fn info_of(api: &'static str, file: &[u8]) -> Result<Result<Vec<u8>, WinError>, 
 }
 
 /// PE の印 (先頭の "MZ" と、位置 0x3C の指す "PE\0\0") があるか。
-///
-/// # 契約
-/// - 後: 先頭が "MZ" で、0x3C の 32 ビットの位置に "PE\0\0" があれば真
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&[u8]) -> bool)]
 fn signed(file: &[u8]) -> bool {
     if !file.starts_with(b"MZ") {

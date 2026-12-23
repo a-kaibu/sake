@@ -137,14 +137,6 @@ const fn told(tracked: Option<Hwnd>) -> [u32; 4] {
 }
 
 /// `TrackMouseEvent(event)`。comctl32 の `_TrackMouseEvent` も同じ (guest/trackcc.golden)。
-///
-/// # 契約
-/// - 拒む: TME_LEAVE と TME_QUERY 以外の旗、無いか別のスレッドのウィンドウの TME_LEAVE、kome の失敗なら `End`
-/// - 後: 大きさが 16 でなければ ERROR_INVALID_PARAMETER で FALSE。TME_QUERY は大きさ 16、追跡していれば TME_LEAVE とそのウィンドウ (していなければ 0 と NULL)、hover 0 を書いて TRUE。TME_LEAVE はウィンドウを追跡し、ポインタがそのウィンドウの上に無ければ直ぐに WM_MOUSELEAVE を積んで追跡を終え、TRUE (最後のエラーは変えない)。読み書きできなければ access violation
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 追跡を替えた後で WM_MOUSELEAVE を積む途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 pub(in crate::win) fn track_mouse_event(ctx: &mut Ctx<'_, '_, User>, (event,): (u32,)) -> Result<Reply, End> {
     let at = ctx.at();

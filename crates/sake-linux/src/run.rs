@@ -84,12 +84,6 @@ pub fn run<H: Clock + Console + Control, I: Input, S: Store, M: Machine>(host: &
 }
 
 /// 動いているプログラムを置き、最初のスレッドを実行待ちにする。
-///
-/// # 契約
-/// - 拒む: 読めないか扱わない実行ファイル、大きすぎる引数、乱数を作れないホスト、kome の失敗と資源の上限なら `End`
-/// - 後: 区画と最初のスタックを置き、入口から始まるスレッドを持つプロセス
-/// - 変える: disk, host, input
-/// - 失敗: 変えうる disk, host, input — 乱数か実行の識別を取った後で止まる
 fn load<H: Control, I: Input, S: Store, M: Machine>(host: &mut H, input: &mut I, disk: &mut Disk<S>, mut machine: M, contents: Contents<'_>, options: Options) -> Result<Process<M>, End> {
     let program = disk.files.program().ok_or(state("動かすプログラムが無い"))?;
     let exe = disk.files.code(&program).map_err(|_| state("動かすプログラムの内容を読めない"))?;
@@ -129,12 +123,6 @@ fn place<H: Control, I: Input, M: Machine>(host: &mut H, input: &mut I, machine:
 
 impl<M: Machine> Process<M> {
     /// kome の知らせを処理し、実行権を一度借りて進める。
-    ///
-    /// # 契約
-    /// - 拒む: 扱わないもの、ホストか kome の失敗なら `End`
-    /// - 後: プロセスが終わっていればその終わり方、続くなら `None`
-    /// - 変える: host, input, self
-    /// - 失敗: 変えうる host, self — 進める途中で止まる
     fn advance<H: Clock + Console + Control, I: Input, S: Store>(&mut self, host: &mut H, input: &mut I, disk: &mut Disk<S>, options: Options) -> Result<Option<End>, End> {
         let left = remaining(host, self.steps, options.step_limit)?;
         let (stop, steps) = self.machine.turn(&mut self.memory, host, left)?;
@@ -207,12 +195,6 @@ impl<M: Machine> Process<M> {
     }
 
     /// 処理を終えたスレッドを実行待ちへ戻す。
-    ///
-    /// # 契約
-    /// - 拒む: kome が拒めば `End`
-    /// - 後: スレッドは実行待ち
-    /// - 変える: self.memory
-    /// - 失敗: 変えうる self.memory — kome が拒めば何も変えない
     fn resume(&mut self) -> Result<Option<End>, End> {
         self.memory.space.resume(self.thread)?;
         Ok(None)

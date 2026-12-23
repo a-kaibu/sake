@@ -97,11 +97,6 @@ impl Capacity {
     }
 
     /// 容量のバイト数。
-    ///
-    /// # 契約
-    /// - 後: 8 の倍数のバイト数
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
     #[flux_rs::spec(fn(Self) -> u32)]
     const fn get(self) -> u32 {
         self.0
@@ -380,14 +375,6 @@ fn commit_more(ctx: &mut Ctx<'_, '_, Kernel32>, handle: u32, block: Block) -> Re
 }
 
 /// ゲストのメモリの範囲を 0 にする。
-///
-/// # 契約
-/// - 拒む: 書けなければ `End` (ヒープの領域は読み書きできるので内部の不変条件の違反)
-/// - 後: `[start, start + len)` が 0
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, u32) -> Result<(), End>)]
 fn zero(ctx: &mut Ctx<'_, '_, Kernel32>, start: u32, len: u32) -> Result<(), End> {
     let bytes = vec![0u8; host_len(len)];
@@ -593,11 +580,7 @@ const fn accepted_flags(flags: u32) -> bool {
     flags & !(HEAP_NO_SERIALIZE | HEAP_ZERO_MEMORY) == 0
 }
 
-/// # 契約
-/// - 拒む: なし
-/// - 後: プロセスのヒープのハンドル (いつも同じ)
-/// - 変える: なし
-/// - 失敗: 何も変えない
+/// プロセスのヒープのハンドル (いつも同じ)。
 const fn get_process_heap(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(PROCESS_HEAP))
 }
@@ -693,10 +676,6 @@ fn heap_validate(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, block): (u32, u3
 
 /// 確保に失敗したヒープが HEAP_GENERATE_EXCEPTIONS で作ったものなら、その例外 (記録の中身を Windows で
 /// 測っていない) を扱わない使い方として止める。
-///
-/// # 契約
-/// - 拒む: HEAP_GENERATE_EXCEPTIONS で作ったヒープなら `Unsupported`
-/// - 後: 他のヒープなら何もしない
 fn refuse_raising(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, which: Which) -> Result<(), End> {
     match which {
         Which::Made(handle) if ctx.dll().heaps.made.get(&handle).is_some_and(|made| made.raises) => Err(unsupported(api, Kernel32Case::HeapFailureException)),

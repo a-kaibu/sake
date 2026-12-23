@@ -18,12 +18,6 @@ pub(in crate::win::gdi32) struct Tones {
 
 impl Tones {
     /// 画素の明るさ。`lit` は明るい方の画素か。
-    ///
-    /// # 契約
-    /// - 後: 真なら明るい方、偽なら暗い方
-    /// - 変える: なし
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(Self, bool) -> u8)]
     const fn of(self, lit: bool) -> u8 {
         if lit { self.light } else { self.dark }
@@ -72,24 +66,12 @@ struct Weave<'a> {
 
 impl Weave<'_> {
     /// 位置 (`x`, `y`) の画素の番号。
-    ///
-    /// # 契約
-    /// - 後: 上の行からの番号
-    /// - 変える: なし
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (番号を求めるだけ)
     #[flux_rs::spec(fn(&Self, usize, usize) -> usize)]
     const fn index(&self, x: usize, y: usize) -> usize {
         y.wrapping_mul(self.width).wrapping_add(x)
     }
 
     /// 位置 (`x`, `y`) の画素が明るい方か。
-    ///
-    /// # 契約
-    /// - 後: 模様の中ならその画素、外なら偽
-    /// - 変える: なし
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (無ければ偽)
     #[flux_rs::spec(fn(&Self, usize, usize) -> bool)]
     fn at(&self, x: usize, y: usize) -> bool {
         self.lit.get(self.index(x, y)).copied().unwrap_or(false)
@@ -176,12 +158,6 @@ fn smooth_square(weave: &Weave<'_>, tones: Tones, corner: (usize, usize), levels
 }
 
 /// `levels` の `at` 番目を `level` にする。
-///
-/// # 契約
-/// - 後: 中の番号なら置き換え、外なら何も変えない
-/// - 変える: levels
-///
-/// 篩型で絞らない: 番号はどの値でも (外なら書かない)
 #[flux_rs::spec(fn(&mut [u8], usize, u8))]
 fn put(levels: &mut [u8], at: usize, level: u8) {
     if let Some(slot) = levels.get_mut(at) {

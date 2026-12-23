@@ -82,14 +82,12 @@ impl Thread {
         *self = Thread::new(path, self.identity);
     }
 
-    /// # 契約
-    /// - 後: 使う人
+    /// 使う人。
     pub(crate) const fn identity(&self) -> Identity {
         self.identity
     }
 
-    /// # 契約
-    /// - 後: 名前と、残りの 0
+    /// 名前と、残りの 0。
     #[flux_rs::spec(fn(&Self) -> [u8; _])]
     pub(crate) const fn name(&self) -> [u8; NAME] {
         self.name

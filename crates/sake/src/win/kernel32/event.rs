@@ -143,12 +143,6 @@ fn held_handle(ctx: &mut Ctx<'_, '_, Kernel32>, object: kome::ObjectId, wrap: fn
 }
 
 /// kome の合図を作り、`wrap` で包んだハンドルを返す (イベントとセマフォ)。
-///
-/// # 契約
-/// - 拒む: ハンドルが尽きれば `Limit`
-/// - 後: 合図を作ってハンドルを返し、最後のエラーを 0 にする。合図を作れなければ ERROR_NO_SYSTEM_RESOURCES で NULL
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ハンドルが尽きれば作った合図を放してから止まる
 fn signal_handle(ctx: &mut Ctx<'_, '_, Kernel32>, spec: SignalSpec, wrap: fn(kome::ObjectId) -> Object) -> Result<Reply, End> {
     let process = ctx.process();
     let Ok(object) = or_limit(ctx.env().kernel.create_object(process, spec))? else { return ctx.fail(WinError::NO_SYSTEM_RESOURCES, 0) };
@@ -192,11 +186,6 @@ enum Mark {
 
 impl Mark {
     /// kome の合図に置く数。
-    ///
-    /// # 契約
-    /// - 後: 立てるなら 1、下ろすなら 0
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(Self) -> u64)]
     const fn count(self) -> u64 {
         match self {
@@ -207,14 +196,6 @@ impl Mark {
 }
 
 /// イベント `handle` の印を `how` にする (SetEvent と ResetEvent)。
-///
-/// # 契約
-/// - 拒む: 疑似ハンドルか、レジストリのキーのハンドルか、kome の失敗なら `End`
-/// - 後: イベントなら印を `how` の数にして TRUE (最後のエラーは変えない)。他は ERROR_INVALID_HANDLE で FALSE
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 印を変えるか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&str, &mut Ctx<Kernel32>, u32, Mark) -> Result<Reply, End>)]
 fn mark(api: &'static str, ctx: &mut Ctx<'_, '_, Kernel32>, handle: u32, how: Mark) -> Result<Reply, End> {
     let process = ctx.process();

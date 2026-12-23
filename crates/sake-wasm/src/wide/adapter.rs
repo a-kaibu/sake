@@ -32,23 +32,12 @@ const LANE: u32 = 16;
 const _: () = assert!(SCRATCH_BYTES == 2 * LANE, "受け渡しの領域は 128 ビットの値二つ");
 
 /// 記憶 `env.guest` の `offset` からの 128 ビット。
-///
-/// # 契約
-/// - 後: 記憶 1 の `offset` の、揃えを仮定しない番地
-///
-/// 篩型で絞らない: 位置はどの値でも (即値へ写すだけ)
 #[flux_rs::spec(fn(u32) -> MemArg)]
 fn guest(offset: u32) -> MemArg {
     MemArg { target: wasm_encoder::MemArgTarget::Memory(1), ..at(offset, 0) }
 }
 
 /// 二つの受け渡しの領域の間を写す命令 (`to_state` ならホストの `host_at` から状態の記憶へ、でなければ逆)。
-///
-/// # 契約
-/// - 後: SCRATCH_BYTES バイトを写す命令を書く
-/// - 変える: body
-///
-/// 篩型で絞らない: 位置はどの値でも (即値へ写すだけ)
 #[flux_rs::spec(fn(&mut Function, u32, bool) -> ())]
 fn copy(body: &mut Function, host_at: u32, to_state: bool) {
     for lane in [0, LANE] {
@@ -62,11 +51,6 @@ fn copy(body: &mut Function, host_at: u32, to_state: bool) {
 }
 
 /// ブロックの `load` (`load` が真) か `store` の本体。
-///
-/// # 契約
-/// - 後: 書き込みなら値をホストの領域へ写してからホストを呼び、読み出しなら呼んだ後に値を写し、答えを返す。答えが負なら trap する本体
-///
-/// 篩型で絞らない: 位置はどの値でも (即値へ写すだけ)
 #[flux_rs::spec(fn(bool, u32) -> Function)]
 fn access(load: bool, host_at: u32) -> Function {
     let mut body = Function::new([(1, ValType::I32)]);

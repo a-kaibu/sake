@@ -76,12 +76,6 @@ pub(super) const fn known_fill(mode: u32) -> bool {
 }
 
 /// 並びの長さ `len` の語。
-///
-/// # 契約
-/// - 拒む: 32 ビットに収まらなければ `Broken` (並びは 32 ビットの数だけ読んで作る)
-/// - 後: 同じ数
-///
-/// 篩型で絞らない: 長さはどの値でも (変えるだけ)
 #[flux_rs::spec(fn(usize) -> Result<u32, End>)]
 pub(super) fn length(len: usize) -> Result<u32, End> {
     u32::try_from(len).map_err(|_| End::Broken(Broken::State("Direct2D の並びが 32 ビットの数より長い")))
@@ -188,12 +182,6 @@ fn create_factory(ctx: &mut Ctx<'_, '_, D2d1>, (kind, iid, options, out): (u32, 
 }
 
 /// 方法 `api` を呼んだ `this` が工場であることを確かめる。
-///
-/// # 契約
-/// - 拒む: 工場のポインタでなければ `NotObject`
-/// - 後: `this` は工場のポインタ
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&D2d1, &str, u32) -> Result<(), End>)]
 pub(super) fn factory(dll: &D2d1, api: &'static str, this: u32) -> Result<(), End> {
     match dll.objects.kind_ref(this) {

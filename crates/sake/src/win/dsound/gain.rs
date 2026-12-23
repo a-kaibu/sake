@@ -5,11 +5,7 @@ const ONE: i64 = 1 << 31;
 /// 0.01 dB の減衰。round(2^31 × 10^(-1/2000))。
 const STEP: i64 = 2_145_012_689;
 
-/// # 契約
-/// - 前: 0 ≦ value, gain ≦ ONE
-/// - 後: value × gain / ONE を最も近い整数に丸める。積と丸めの和は i64 に収まる
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+/// value × gain / ONE を最も近い整数に丸める。積と丸めの和は i64 に収まる。
 #[flux_rs::spec(fn(i64, i64) -> i64)]
 const fn multiply(value: i64, gain: i64) -> i64 {
     value.saturating_mul(gain).saturating_add(ONE / 2) >> 31
@@ -38,11 +34,7 @@ const fn gain(db: i32) -> i64 {
     result
 }
 
-/// # 契約
-/// - 前: 0 ≦ gain ≦ ONE
-/// - 後: 正負を対称に丸めて減衰させた標本。-32768 も絶対値を広げてから符号を戻す
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+/// 正負を対称に丸めて減衰させた標本。-32768 も絶対値を広げてから符号を戻す。
 #[flux_rs::spec(fn(i16, i64) -> i16)]
 fn scale(sample: i16, gain: i64) -> i16 {
     let magnitude = multiply(i64::from(sample.unsigned_abs()), gain);

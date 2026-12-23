@@ -33,22 +33,12 @@ impl Double {
     pub(in crate::win) const ONE: Double = Double(0x3ff0_0000_0000_0000);
 
     /// ビット列 `bits` の数。
-    ///
-    /// # 契約
-    /// - 後: `bits` をビット列とする数
-    ///
-    /// 篩型で絞らない: 数のビット列はどの値でも
     #[flux_rs::spec(fn(u64) -> Double)]
     pub(in crate::win) const fn from_bits(bits: u64) -> Double {
         Double(bits)
     }
 
     /// 倍精度の定数 `value`。
-    ///
-    /// # 契約
-    /// - 後: `value` のビット列の数
-    ///
-    /// 篩型で絞らない: 数はどの値でも (写すだけ)
     #[flux_rs::spec(fn(f64) -> Double)]
     pub(in crate::win) const fn exact(value: f64) -> Double {
         Double(value.to_bits())

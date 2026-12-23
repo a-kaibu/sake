@@ -85,11 +85,6 @@ enum Refused {
 
 impl Refused {
     /// API `api` の途中の答え。
-    ///
-    /// # 契約
-    /// - 後: 失敗の HRESULT か、測っていない使い方の `End`
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(Self, &str) -> Stop)]
     fn stop(self, api: &'static str) -> Stop {
         match self {
@@ -172,11 +167,6 @@ fn content(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, from: Reference, 
 }
 
 /// 番地 `at` の VARIANT `value` の中身を指す参照。元から参照なら、その参照。
-///
-/// # 契約
-/// - 後: DECIMAL は VARIANT の先頭から、他は中身の位置を指す
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットで回る和)
 #[flux_rs::spec(fn(Stored, u32) -> Reference)]
 const fn own(value: Stored, at: u32) -> Reference {
     if value.kind & BYREF != 0 {
@@ -199,11 +189,6 @@ fn deliver(work: &mut Errand, to: u32, words: [u32; 4]) {
 }
 
 /// 種類 `kind` と中身の 8 バイト `bits` の、VARIANT の四語。
-///
-/// # 契約
-/// - 後: 予約の語は 0
-///
-/// 篩型で絞らない: 値はどの値でも (語に分けるだけ)
 #[flux_rs::spec(fn(u16, u64) -> [u32; 4])]
 fn words(kind: u16, bits: u64) -> [u32; 4] {
     [u32::from(kind), 0, sake_cpu::alu::low32(bits), sake_cpu::alu::low32(bits >> 32)]
@@ -309,11 +294,6 @@ fn plain(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, content: Content, k
 }
 
 /// 種類 `kind` が、オブジェクトの既定の値を要るか。
-///
-/// # 契約
-/// - 後: 数か文字列なら真
-///
-/// 篩型で絞らない: 種類はどの値でも (決まった表を引くだけ)
 #[flux_rs::spec(fn(u16) -> bool)]
 const fn wants_value(kind: u16) -> bool {
     Kind::of(kind).is_some() || kind == TEXT

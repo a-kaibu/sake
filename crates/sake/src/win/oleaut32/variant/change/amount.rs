@@ -58,9 +58,6 @@ pub(super) enum Whole {
 
 impl Whole {
     /// ビットの数。
-    ///
-    /// # 契約
-    /// - 後: 8・16・32・64 のどれか @flux
     #[flux_rs::spec(fn(Self) -> u32{v: v == 8 || v == 16 || v == 32 || v == 64})]
     const fn width(self) -> u32 {
         match self {
@@ -72,11 +69,6 @@ impl Whole {
     }
 
     /// 符号つきか。
-    ///
-    /// # 契約
-    /// - 後: 名前の通り
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(Self) -> bool)]
     const fn signed(self) -> bool {
         matches!(self, Whole::Tiny | Whole::Short | Whole::Long | Whole::Huge | Whole::Int)
@@ -279,11 +271,6 @@ pub(super) enum Amount {
 }
 
 /// 大きさ `size` と符号から作る整数。
-///
-/// # 契約
-/// - 後: i128 に入らない大きさは飽和する
-///
-/// 篩型で絞らない: 大きさはどの値でも (飽和するだけ)
 #[flux_rs::spec(fn(bool, u128) -> i128)]
 const fn signed(negative: bool, size: u128) -> i128 {
     if negative { 0i128.saturating_sub_unsigned(size) } else { 0i128.saturating_add_unsigned(size) }

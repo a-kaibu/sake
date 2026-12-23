@@ -6,13 +6,6 @@ use super::PAGE_LAST;
 
 /// `process` の、先頭が `first` の頁に見えている実体の部分を (実体、実体の中の位置、バイト数) で順に `each` へ渡す
 /// ([`Memory`] の借りと別に呼べるように、kome とプロセスだけを借りる)。
-///
-/// # 契約
-/// - 拒む: kome がこのプロセスを知らなければそれ
-/// - 後: 頁に見えている実体の部分を、アドレスの順に (実体、実体の中の位置、バイト数) で `each` へ渡した
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を辿るだけ)
 #[flux_rs::spec(fn<F>(&Kernel, ProcessId, u64, F) -> Result<(), kome::Error>)]
 pub(super) fn pieces_of<F: FnMut(BackingId, u64, u64)>(kernel: &Kernel, process: ProcessId, first: u64, mut each: F) -> Result<(), kome::Error> {
     let last = first.saturating_add(PAGE_LAST);

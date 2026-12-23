@@ -334,12 +334,6 @@ pub(super) fn bind(ctx: &mut Ctx<'_, '_, Kernel32>, key: FileKey, binding: Bindi
 }
 
 /// 合図 `signal` を立てる (`up`) か下ろす。
-///
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 合図の数は、立てれば 1、下ろせば 0
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 合図の途中で止まる
 fn set(ctx: &mut Ctx<'_, '_, Kernel32>, signal: ObjectId, up: bool) -> Result<(), End> {
     let process = ctx.process();
     ctx.env().kernel.signal(process, signal, SignalOp::Set(u64::from(up)))?;

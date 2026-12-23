@@ -118,12 +118,6 @@ pub(super) fn items(units: &[u16], locale: Locale) -> Result<Vec<Item>, Refused>
 
 impl Scanner<'_> {
     /// 区切りの一文字を読む。
-    ///
-    /// # 契約
-    /// - 後: 一文字進んで `item` を足す
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&mut Self, Item))]
     fn separator(&mut self, item: Item) {
         self.cursor.step();
@@ -152,13 +146,6 @@ impl Scanner<'_> {
     }
 
     /// 空白の後の、年月日時分秒の字を読む。
-    ///
-    /// # 契約
-    /// - 拒む: 次がどの字でもなければ `None` で、進めない
-    /// - 後: その字
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&mut Self) -> Option<Part>)]
     fn part(&mut self) -> Option<Part> {
         let mut ahead = self.cursor.clone();

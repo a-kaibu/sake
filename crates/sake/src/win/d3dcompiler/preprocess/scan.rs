@@ -51,11 +51,6 @@ const fn inner(byte: u8) -> bool {
 }
 
 /// `bytes` の `from` から続く、`wanted` に合うバイトの終わり。
-///
-/// # 契約
-/// - 後: 合わない最初の位置か、終わり
-///
-/// 篩型で絞らない: 位置はどの値でも (外なら `from` のまま)
 #[flux_rs::spec(fn(&[u8], usize, fn(u8) -> bool) -> usize)]
 fn run(bytes: &[u8], from: usize, wanted: fn(u8) -> bool) -> usize {
     let rest = bytes.get(from..).unwrap_or_default();
@@ -197,11 +192,6 @@ pub(super) fn escape(bytes: &[u8]) -> Option<(u8, usize)> {
 }
 
 /// 整数の字句 `bytes` が `'a'` の形か。
-///
-/// # 契約
-/// - 後: 引用符で始まれば真
-///
-/// 篩型で絞らない: 中身はどの値でも
 #[flux_rs::spec(fn(&[u8]) -> bool)]
 pub(super) fn quoted(bytes: &[u8]) -> bool {
     bytes.first() == Some(&b'\'')

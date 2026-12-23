@@ -452,11 +452,6 @@ fn scaled(value: u8, zero: i16, whole: i16, part: i16) -> i16 {
 }
 
 /// 成分の値 `value` を詰めた語の中の成分の桁。
-///
-/// # 契約
-/// - 後: 下位 10 ビット
-///
-/// 篩型で絞らない: どの値でも (下位 10 ビットだけを使う)
 #[flux_rs::spec(fn(i16) -> i16)]
 const fn field(value: i16) -> i16 {
     value & 0x3ff

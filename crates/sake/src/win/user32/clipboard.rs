@@ -133,23 +133,12 @@ pub enum Announced {
 }
 
 /// 窓の番号 (0 は無し)。
-///
-/// # 契約
-/// - 拒む: 0 なら `None`
-/// - 後: その番号の窓
-///
-/// 篩型で絞らない: 番号はどの値でも (写すだけ)
 #[flux_rs::spec(fn(u32) -> Option<Hwnd>)]
 const fn named_window(hwnd: u32) -> Option<Hwnd> {
     if hwnd == 0 { None } else { Some(Hwnd(hwnd)) }
 }
 
 /// 窓を語にする (無ければ 0)。
-///
-/// # 契約
-/// - 後: [`named_window`] の逆
-///
-/// 篩型で絞らない: 番号はどの値でも (写すだけ)
 #[flux_rs::spec(fn(Option<Hwnd>) -> u32)]
 fn window_number(hwnd: Option<Hwnd>) -> u32 {
     hwnd.map_or(0, |hwnd| hwnd.0)
@@ -331,11 +320,6 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, User>, step: ClipStep) -> Result<Re
 
 /// GDI の手か、Global のメモリの手でない中身を置く形式 (CF_BITMAP・CF_METAFILEPICT・CF_DIB・CF_PALETTE・CF_ENHMETAFILE・CF_DIBV5、
 /// CF_OWNERDISPLAY から CF_DSPENHMETAFILE、CF_GDIOBJFIRST から CF_GDIOBJLAST)。
-///
-/// # 契約
-/// - 後: 画像の形式 (互いに作り合う) か、表示用か、GDI の手の形式なら真
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(u32) -> bool)]
 const fn drawn_format(format: u32) -> bool {
     matches!(format, 2 | 3 | 8 | 9 | 14 | 17 | 0x80..=0x8E | 0x300..=0x3FF)

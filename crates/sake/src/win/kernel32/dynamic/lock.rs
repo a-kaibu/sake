@@ -106,12 +106,6 @@ impl Windows {
     }
 
     /// 空いた錠を待つスレッドがあれば、一つを起こす。
-    ///
-    /// # 契約
-    /// - 拒む: 合図を送れなければ `End`
-    /// - 後: 錠が空いていて待つスレッドがあれば合図を一つ置く (既に置いてあれば同じ)
-    /// - 変える: env
-    /// - 失敗: 変えうる env — 合図を送れないと分かった所で止まる
     #[flux_rs::spec(fn(&Self, &mut Env) -> Result<(), End>)]
     fn loader_pass(&self, env: &mut Env<'_>) -> Result<(), End> {
         let lock = &self.kernel32.loader.lock;
@@ -125,12 +119,6 @@ impl Windows {
     }
 
     /// 錠を待っていたスレッドが、起こされたか終わったので、待つ数から外す。
-    ///
-    /// # 契約
-    /// - 拒む: 待つスレッドが無ければ内部の不変条件の違反
-    /// - 後: 待つ数を一つ減らす
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     #[flux_rs::spec(fn(&mut Self) -> Result<(), End>)]
     pub(in crate::win) fn loader_waited(&mut self) -> Result<(), End> {
         let lock = &mut self.kernel32.loader.lock;
@@ -140,12 +128,6 @@ impl Windows {
 
     /// スレッド `thread` が終わった。プロセスが生きていて (`alive`) 錠が空いていれば、待つスレッドを起こす (起こされたスレッドが錠に入る前に
     /// 終わったかもしれない)。
-    ///
-    /// # 契約
-    /// - 拒む: 生きているプロセスで錠を持ったまま終わったスレッドは `Unsupported` (Windows では錠が空かない)
-    /// - 後: 錠が空いていて待つスレッドがあれば合図を一つ置く
-    /// - 変える: env
-    /// - 失敗: 変えうる env — 合図を送れないと分かった所で止まる
     #[flux_rs::spec(fn(&Self, &mut Env, ThreadId, bool) -> Result<(), End>)]
     pub(in crate::win) fn loader_thread_exited(&self, env: &mut Env<'_>, thread: ThreadId, alive: bool) -> Result<(), End> {
         if !alive {

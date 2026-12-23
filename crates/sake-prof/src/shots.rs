@@ -53,9 +53,6 @@ pub(crate) fn report(scenes: &Scenes, end: &End, steps: u64) -> String {
 }
 
 /// 置くファイルの名前と中身。
-///
-/// # 契約
-/// - 後: 報告と、着いた画面 (`<順>-<名前>.bmp`) と最後の画面 (`last.bmp`)
 pub(crate) fn files(scenes: &Scenes, end: &End, steps: u64) -> Vec<(String, Vec<u8>)> {
     let mut files = vec![("report.txt".to_owned(), report(scenes, end, steps).into_bytes())];
     let arrivals = scenes.arrivals().iter().zip(1..).map(|(arrival, at): (_, u32)| (format!("{at}-{}.bmp", arrival.name), &arrival.frame));

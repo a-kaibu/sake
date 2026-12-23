@@ -252,11 +252,6 @@ const fn single(bits: u32) -> u32 {
 }
 
 /// 幅 `width` ビットずつ、下から詰めた画素のバイト列。
-///
-/// # 契約
-/// - 後: 欄を下から並べた `bytes` バイト
-///
-/// 篩型で絞らない: 欄はどの値でも (桁をずらして重ねるだけ)
 #[flux_rs::spec(fn(&[(u32, u32)], usize) -> Vec<u8>)]
 pub(super) fn packed(fields: &[(u32, u32)], bytes: usize) -> Vec<u8> {
     let (mut word, mut at) = (0u128, 0u32);

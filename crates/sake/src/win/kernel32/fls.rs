@@ -94,19 +94,11 @@ pub(in crate::win) struct Fls {
 
 impl Fls {
     /// スレッド `thread` の欄を外す (後始末を呼ばずに終わったスレッド)。
-    ///
-    /// # 契約
-    /// - 後: スレッドの欄は無い
-    /// - 変える: self
     pub(in crate::win) fn forget(&mut self, thread: ThreadId) {
         self.values.remove(&thread);
     }
 
     /// スレッド `thread` が終わるときに呼ぶ後始末 (番号の順の、関数と値)。スレッドの欄を外す。
-    ///
-    /// # 契約
-    /// - 後: 使っている番号のうち後始末の関数があり 0 でない値の、関数と値を番号の順に。スレッドの欄は無くなる
-    /// - 変える: self
     pub(in crate::win) fn thread_ends(&mut self, thread: ThreadId) -> Vec<FlsCleanup> {
         self.values.remove(&thread).map_or(Vec::new(), |slots| self.cleanups_of(slots.values))
     }
@@ -184,10 +176,6 @@ impl Fls {
 }
 
 /// 後始末の関数を順に呼ぶ答え。全て呼んだら `done` へ進む。
-///
-/// # 契約
-/// - 拒む: なし
-/// - 後: 残りがあれば最初を呼び、その後に残りを呼ぶ答え。無ければ `None`
 pub(in crate::win) fn cleanups(mut pending: Vec<FlsCleanup>, done: FlsDone) -> Option<Reply> {
     if pending.is_empty() {
         return None;
