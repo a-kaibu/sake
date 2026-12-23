@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: |
           mkdir -p out; touch out/d3dshaders.h
-          for name in cu2; do
+          for name in western d3dcompilehole dxgiresource dxgisurface; do
             SAKE_LLVM_BIN='/c/Program Files/LLVM/bin' probe/mk.sh "$name" out
             k=0; : > out/$name.txt
             for try in $(seq 1 400); do
