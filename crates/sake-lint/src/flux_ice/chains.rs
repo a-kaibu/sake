@@ -52,6 +52,10 @@
 //!   「impossible case reached」で止まった (フォームと一緒に見える子、user32/form.rs)。for 文と if で書く。
 //! - 閉包の take_while の後に last を続ける (`stops.iter().skip(next).take_while(|stop| near(stop.at, one)).last()`): 同じ所で
 //!   止まった (同じ位置に続く最後の色、d2d1/ramp.rs、PR #315)。`count` なら止まらない。次の一つを見る while let で進める。
+//! - 表から取り除いた組 (`askers.extract_if(.., |_, asker| ..)`) に組の形の閉包の map を続ける: projections.rs が
+//!   「impossible case reached」で止まった (終わったスレッドの呼び出し、kernel32/pipe.rs、PR #377)。for 文で集めて retain で除く。
+//! - スライスを閉包で分けた部分を map で写す (`text.split(|unit| ..).map(<[u16]>::to_vec)`): 同じ所で止まった
+//!   (パイプの名前の部分、kernel32/pipe/names.rs、PR #377)。部分を積む for 文で分ける。
 
 use crate::{Repo, Report};
 
@@ -80,8 +84,14 @@ fn chained(line: &str) -> Option<&'static str> {
     if line.split_once(".split(|").is_some_and(|(_, rest)| rest.contains(").enumerate()")) {
         return Some("閉包で分けたスライスの部分に番号を付けると Flux が ICE で止まる (impossible case reached。初めかどうかの印を変数で持つ)");
     }
+    if line.split_once(".split(|").is_some_and(|(_, rest)| rest.contains(").map(")) {
+        return Some("閉包で分けたスライスの部分を map で写すと Flux が ICE で止まる (impossible case reached。部分を積む for 文で分ける)");
+    }
     if line.trim_start().starts_with("for ") && line.contains(".chunk_by(|") {
         return Some("スライスを閉包で続く並びに分けて回すと Flux が ICE で止まる (impossible case reached。先頭と続く数から残りのスライスを進める)");
+    }
+    if line.split_once(".extract_if(").is_some_and(|(_, rest)| rest.contains(").map(|(")) {
+        return Some("表から取り除いた組に組の形の閉包の map を続けると Flux が ICE で止まる (impossible case reached。for 文で集めて retain で除く)");
     }
     if line.contains(".split_inclusive(|") {
         return Some("スライスを閉包で区切りごとに分けると Flux が ICE で止まる (impossible case reached。位置を進める while で切り出す)");
@@ -359,6 +369,18 @@ fn broken(tags: &[u32], tag: u32) -> Vec<u32> {
 }
 ";
 
+const PARTED: &str = "
+fn broken(text: &[u16]) -> Vec<Vec<u16>> {
+    text.split(|unit| *unit == 47).map(<[u16]>::to_vec).collect()
+}
+";
+
+const EXTRACTED: &str = "
+fn broken(askers: &mut BTreeMap<u32, u32>, thread: u32) -> Vec<u32> {
+    askers.extract_if(.., |_, asker| *asker == thread).map(|(ticket, _)| ticket).collect()
+}
+";
+
 const LOOKED_UP: &str = "
 fn broken(container: &Container, tag: u32) -> Vec<Chunk> {
     container.chunks.iter().filter(|chunk| chunk.tag != tag).filter_map(|chunk| container.find(&[chunk.tag])).collect()
@@ -527,6 +549,16 @@ pub(super) fn picked(repo: &mut Repo) {
     repo.append("crates/sake/src/win/d3dcompiler/api.rs", PICKED);
 }
 
+/// 自己試験: 名前を区切りで分けて写す (PR #377 の flux の失敗)。
+pub(super) fn parted(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/d3dcompiler/api.rs", PARTED);
+}
+
+/// 自己試験: 終わったスレッドの呼び出しを、表から取り除いて写す (PR #377 の flux の失敗)。
+pub(super) fn extracted(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/d3dcompiler/api.rs", EXTRACTED);
+}
+
 /// 自己試験: 残す区画を、filter の後の filter_map で引き直す (PR #242 の flux の失敗)。
 pub(super) fn looked_up(repo: &mut Repo) {
     repo.append("crates/sake/src/win/d3dcompiler/api.rs", LOOKED_UP);
@@ -644,7 +676,7 @@ pub(super) fn guarded(repo: &mut Repo) {
 
 #[cfg(test)]
 mod tests {
-    use super::{BOUND, CHOSEN, COLOURED, COMBINED, COUNTED, DEEP, DIVIDED, EMPTIED, FATAL, FLATTENED, GUARDED, JOINED, LOOKED_UP, NUMBERED, PICKED, PREFIXED, REMEMBERED, RUNS, SELECTED, TWICE, ZIPPED, check, chosen_then_mapped};
+    use super::{BOUND, CHOSEN, COLOURED, COMBINED, COUNTED, DEEP, DIVIDED, EMPTIED, EXTRACTED, FATAL, FLATTENED, GUARDED, JOINED, LOOKED_UP, NUMBERED, PARTED, PICKED, PREFIXED, REMEMBERED, RUNS, SELECTED, TWICE, ZIPPED, check, chosen_then_mapped};
     use crate::Report;
 
     fn count(text: &str) -> usize {
@@ -657,7 +689,7 @@ mod tests {
 
     #[test]
     fn each_shape_is_found_once() {
-        for text in [SELECTED, CHOSEN, BOUND, FATAL, PICKED, LOOKED_UP, FLATTENED, COLOURED, COMBINED, EMPTIED, COUNTED, NUMBERED, JOINED, DEEP, REMEMBERED, DIVIDED, PREFIXED, RUNS, GUARDED, TWICE, ZIPPED] {
+        for text in [SELECTED, CHOSEN, BOUND, FATAL, PICKED, PARTED, EXTRACTED, LOOKED_UP, FLATTENED, COLOURED, COMBINED, EMPTIED, COUNTED, NUMBERED, JOINED, DEEP, REMEMBERED, DIVIDED, PREFIXED, RUNS, GUARDED, TWICE, ZIPPED] {
             assert_eq!(count(text), 1, "{text}");
         }
     }

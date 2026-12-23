@@ -66,7 +66,17 @@ pub(super) fn place(text: &[u16]) -> Result<Place, PathError> {
 /// 篩型で絞らない: 名前はどの単位の列でも (分けて比べるだけ)
 #[flux_rs::spec(fn(&[u16], bool) -> Vec<Vec<u16>>)]
 fn spread(text: &[u16], exact: bool) -> Vec<Vec<u16>> {
-    text.split(|unit| if exact { *unit == BACKSLASH } else { separator(*unit) }).map(<[u16]>::to_vec).collect()
+    let mut parts = Vec::new();
+    let mut part = Vec::new();
+    for unit in text {
+        if *unit == BACKSLASH || !exact && separator(*unit) {
+            parts.push(core::mem::take(&mut part));
+        } else {
+            part.push(*unit);
+        }
+    }
+    parts.push(part);
+    parts
 }
 
 /// `text` の部分。

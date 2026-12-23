@@ -261,7 +261,7 @@ const MEASURED_FLAGS: u32 = 0x0200_0000 | 0x001F_0000 | 0x80;
 ///
 /// # 契約
 /// - 拒む: FILE_FLAG_OVERLAPPED と、測っていない旗と権利は `Unsupported`。ハンドルが尽きれば `End`
-/// - 後: 相手を待っている最初のパイプにつながった端のハンドル (共有は見ない)。開き方が合わなければ ERROR_INVALID_PARAMETER、他は [`Pipes::enter`] のエラーで INVALID_HANDLE_VALUE @test(sake::guests npstate::the_default_host_matches_windows) @test(sake::guests npname::the_default_host_matches_windows)
+/// - 後: 相手を待っている最初のパイプにつながった端のハンドル (共有は見ない)。開き方が合わなければ ERROR_INVALID_PARAMETER、他は [`Pipes::free`] のエラーで INVALID_HANDLE_VALUE @test(sake::guests npstate::the_default_host_matches_windows) @test(sake::guests npname::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — つながった後でハンドルが尽きるか、待っているスレッドを起こす途中で止まる
 ///

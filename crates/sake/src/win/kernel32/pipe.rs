@@ -469,7 +469,13 @@ impl Pipes {
     /// - 変える: self
     fn forget(&mut self, thread: ThreadId) -> Vec<LinkKey> {
         self.done.remove(&thread);
-        let gone: Vec<Ticket> = self.askers.extract_if(.., |_, asker| asker.thread == thread).map(|(ticket, _)| ticket).collect();
+        let mut gone = Vec::new();
+        for (ticket, asker) in &self.askers {
+            if asker.thread == thread {
+                gone.push(*ticket);
+            }
+        }
+        self.askers.retain(|_, asker| asker.thread != thread);
         let mut keys = Vec::new();
         for (key, pipe) in &mut self.links {
             // 前のものが消えると、並んでいた呼び出しが進む。

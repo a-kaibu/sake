@@ -38,7 +38,9 @@ const READ_MESSAGE: u32 = 2;
 ///
 /// # 契約
 /// - 後: PIPE_SERVER_END (1)・PIPE_TYPE_MESSAGE (4)・PIPE_REJECT_REMOTE_CLIENTS (8) @kani(named_pipe_modes) @test(sake::guests npname::the_default_host_matches_windows)
-#[flux_rs::spec(fn(Side, Family) -> u32{bits: bits <= 13})]
+///
+/// 篩型で絞らない: ビットの和は Flux の篩型に無い
+#[flux_rs::spec(fn(Side, Family) -> u32)]
 pub(super) const fn kind(side: Side, family: Family) -> u32 {
     let server = if matches!(side, Side::Server) { 1 } else { 0 };
     server | if family.message { 4 } else { 0 } | if family.local { 8 } else { 0 }
@@ -48,7 +50,9 @@ pub(super) const fn kind(side: Side, family: Family) -> u32 {
 ///
 /// # 契約
 /// - 後: PIPE_NOWAIT (1)・PIPE_READMODE_MESSAGE (2) @kani(named_pipe_modes) @test(sake::guests npmessage::the_default_host_matches_windows)
-#[flux_rs::spec(fn(Mode) -> u32{bits: bits <= 3})]
+///
+/// 篩型で絞らない: ビットの和は Flux の篩型に無い
+#[flux_rs::spec(fn(Mode) -> u32)]
 pub(super) const fn way(mode: Mode) -> u32 {
     (if mode.nowait { NOWAIT } else { 0 }) | if mode.message { READ_MESSAGE } else { 0 }
 }
