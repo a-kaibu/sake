@@ -6,6 +6,8 @@
 
 use crate::win::abi;
 use crate::win::api::{Api, api};
+use crate::win::args::{Ansi, TextIn, TextOut, Wide};
+use crate::win::ctx::Capacity;
 use crate::win::Reply;
 use crate::end::End;
 use crate::guest::Va;
@@ -16,12 +18,12 @@ use crate::win::kernel32::Kernel32;
 
 /// 文字列の関数。
 pub static APIS: [Api; 6] = [
-    api!(Kernel32, "lstrcpyA", lstrcpy_a),
-    api!(Kernel32, "lstrcpyW", lstrcpy_w),
-    api!(Kernel32, "lstrcatA", lstrcat_a),
-    api!(Kernel32, "lstrcpynA", lstrcpyn_a),
-    api!(Kernel32, "lstrlenA", lstrlen_a),
-    api!(Kernel32, "lstrlenW", lstrlen_w),
+    api!(Kernel32, "lstrcpyA", typed lstrcpy_a),
+    api!(Kernel32, "lstrcpyW", typed lstrcpy_w),
+    api!(Kernel32, "lstrcatA", typed lstrcat_a),
+    api!(Kernel32, "lstrcpynA", typed lstrcpyn_a),
+    api!(Kernel32, "lstrlenA", typed lstrlen_a),
+    api!(Kernel32, "lstrlenW", typed lstrlen_w),
 ];
 
 /// 一バイト読む。
@@ -41,7 +43,21 @@ fn byte_at(mem: &mut abi::Batch<'_, '_>, at: u32) -> Result<u8, MemFault> {
     Ok(byte)
 }
 
-/// 0 で終わる `encoding` の列を、終わりの 0 まで一単位ずつ読んでは書く。
+/// 型の文字種の値。
+trait Encoded: Copy {
+    /// 文字種。
+    const ENCODING: Encoding;
+}
+
+impl Encoded for Ansi {
+    const ENCODING: Encoding = Encoding::Ansi;
+}
+
+impl Encoded for Wide {
+    const ENCODING: Encoding = Encoding::Wide;
+}
+
+/// 0 で終わる型の文字種の列を、終わりの 0 まで一単位ずつ読んでは書く。
 ///
 /// # 契約
 /// - 拒む: 読めない・書けないアドレスに着いたら、そこまでを書いて fault
@@ -51,10 +67,11 @@ fn byte_at(mem: &mut abi::Batch<'_, '_>, at: u32) -> Result<u8, MemFault> {
 /// - 順序: 一単位読んでは書く
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&mut abi::Batch, Encoding, u32, u32) -> Result<(), MemFault>)]
-fn copy_all(mem: &mut abi::Batch<'_, '_>, encoding: Encoding, to: u32, from: u32) -> Result<(), MemFault> {
-    let mut from = Va::new(from);
-    let mut to = Va::new(to);
+#[flux_rs::spec(fn(&mut abi::Batch, TextOut<E>, TextIn<E>) -> Result<(), MemFault>)]
+fn copy_all<E: Encoded>(mem: &mut abi::Batch<'_, '_>, to: TextOut<E>, from: TextIn<E>) -> Result<(), MemFault> {
+    let encoding = E::ENCODING;
+    let mut from = from.va();
+    let mut to = to.va();
     loop {
         let mut one = [0u8; 2];
         let Some(part) = one.get_mut(..encoding.unit_len()) else { return Ok(()) };
@@ -80,11 +97,12 @@ fn copy_all(mem: &mut abi::Batch<'_, '_>, encoding: Encoding, to: u32, from: u32
 /// - 順序: 一バイト読んでから、0 か残りが 1 以下かを確かめ、そうでなければ書く
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&mut abi::Batch, u32, u32, u32) -> Result<(), MemFault>)]
-fn copy_counted(mem: &mut abi::Batch<'_, '_>, to: u32, from: u32, count: u32) -> Result<(), MemFault> {
+#[flux_rs::spec(fn(&mut abi::Batch, TextOut<Ansi>, TextIn<Ansi>, Capacity) -> Result<(), MemFault>)]
+fn copy_counted(mem: &mut abi::Batch<'_, '_>, to: TextOut<Ansi>, from: TextIn<Ansi>, Capacity(count): Capacity) -> Result<(), MemFault> {
     if count == 0 {
         return Ok(());
     }
+    let (to, from) = (to.va().get(), from.va().get());
     let mut left = count;
     let mut offset = 0u32;
     loop {
@@ -138,6 +156,23 @@ pub(super) fn length_of(mem: &mut abi::Batch<'_, '_>, encoding: Encoding, text: 
     }
 }
 
+/// lstrcpyA と lstrcpyW の答え。
+///
+/// # 契約
+/// - 拒む: メモリの経路の障害なら `End`
+/// - 後: 写し終えれば `to`、読めない・書けないアドレスに着けば 0 @test(sake::guests lstr::the_default_host_matches_windows) @test(sake::guests lstrw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 写す途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, TextOut<E>, TextIn<E>) -> Result<Reply, End>)]
+fn copy_to<E: Encoded>(ctx: &mut Ctx<'_, '_, Kernel32>, to: TextOut<E>, from: TextIn<E>) -> Result<Reply, End> {
+    match abi::batch(ctx.process(), ctx.env(), |mem| copy_all(mem, to, from))? {
+        Ok(()) => Ok(Reply::Return(to.va().get())),
+        Err(_) => Ok(Reply::Return(0)),
+    }
+}
+
 /// # 契約
 /// - 拒む: メモリの経路の障害なら `End`
 /// - 後: 写し終えれば `to`。読めない・書けないアドレスに着けば、そこまでを書いて 0 (最後のエラーは変えない) @test(sake::guests lstr::the_default_host_matches_windows)
@@ -145,12 +180,9 @@ pub(super) fn length_of(mem: &mut abi::Batch<'_, '_>, encoding: Encoding, text: 
 /// - 失敗: 変えうる ctx — 写す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn lstrcpy_a(ctx: &mut Ctx<'_, '_, Kernel32>, (to, from): (u32, u32)) -> Result<Reply, End> {
-    match abi::batch(ctx.process(), ctx.env(), |mem| copy_all(mem, Encoding::Ansi, to, from))? {
-        Ok(()) => Ok(Reply::Return(to)),
-        Err(_) => Ok(Reply::Return(0)),
-    }
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (TextOut<Ansi>, TextIn<Ansi>)) -> Result<Reply, End>)]
+fn lstrcpy_a(ctx: &mut Ctx<'_, '_, Kernel32>, (to, from): (TextOut<Ansi>, TextIn<Ansi>)) -> Result<Reply, End> {
+    copy_to(ctx, to, from)
 }
 
 /// # 契約
@@ -160,12 +192,9 @@ fn lstrcpy_a(ctx: &mut Ctx<'_, '_, Kernel32>, (to, from): (u32, u32)) -> Result<
 /// - 失敗: 変えうる ctx — 写す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn lstrcpy_w(ctx: &mut Ctx<'_, '_, Kernel32>, (to, from): (u32, u32)) -> Result<Reply, End> {
-    match abi::batch(ctx.process(), ctx.env(), |mem| copy_all(mem, Encoding::Wide, to, from))? {
-        Ok(()) => Ok(Reply::Return(to)),
-        Err(_) => Ok(Reply::Return(0)),
-    }
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (TextOut<Wide>, TextIn<Wide>)) -> Result<Reply, End>)]
+fn lstrcpy_w(ctx: &mut Ctx<'_, '_, Kernel32>, (to, from): (TextOut<Wide>, TextIn<Wide>)) -> Result<Reply, End> {
+    copy_to(ctx, to, from)
 }
 
 /// # 契約
@@ -175,10 +204,10 @@ fn lstrcpy_w(ctx: &mut Ctx<'_, '_, Kernel32>, (to, from): (u32, u32)) -> Result<
 /// - 失敗: 変えうる ctx — 写す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn lstrcpyn_a(ctx: &mut Ctx<'_, '_, Kernel32>, (to, from, count): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (TextOut<Ansi>, TextIn<Ansi>, Capacity)) -> Result<Reply, End>)]
+fn lstrcpyn_a(ctx: &mut Ctx<'_, '_, Kernel32>, (to, from, count): (TextOut<Ansi>, TextIn<Ansi>, Capacity)) -> Result<Reply, End> {
     match abi::batch(ctx.process(), ctx.env(), |mem| copy_counted(mem, to, from, count))? {
-        Ok(()) => Ok(Reply::Return(to)),
+        Ok(()) => Ok(Reply::Return(to.va().get())),
         Err(_) => Ok(Reply::Return(0)),
     }
 }
@@ -190,9 +219,9 @@ fn lstrcpyn_a(ctx: &mut Ctx<'_, '_, Kernel32>, (to, from, count): (u32, u32, u32
 /// - 失敗: 変えうる ctx — 読むために書き換えられる形で借りる。ゲストの状態は変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn lstrlen_a(ctx: &mut Ctx<'_, '_, Kernel32>, (text,): (u32,)) -> Result<Reply, End> {
-    let counted = abi::batch(ctx.process(), ctx.env(), |mem| length_of(mem, Encoding::Ansi, text))?;
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (TextIn<Ansi>,)) -> Result<Reply, End>)]
+fn lstrlen_a(ctx: &mut Ctx<'_, '_, Kernel32>, (text,): (TextIn<Ansi>,)) -> Result<Reply, End> {
+    let counted = abi::batch(ctx.process(), ctx.env(), |mem| length_of(mem, Encoding::Ansi, text.va().get()))?;
     Ok(Reply::Return(counted.unwrap_or(0)))
 }
 
@@ -203,9 +232,9 @@ fn lstrlen_a(ctx: &mut Ctx<'_, '_, Kernel32>, (text,): (u32,)) -> Result<Reply, 
 /// - 失敗: 変えうる ctx — 読むために書き換えられる形で借りる。ゲストの状態は変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn lstrlen_w(ctx: &mut Ctx<'_, '_, Kernel32>, (text,): (u32,)) -> Result<Reply, End> {
-    let counted = abi::batch(ctx.process(), ctx.env(), |mem| length_of(mem, Encoding::Wide, text))?;
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (TextIn<Wide>,)) -> Result<Reply, End>)]
+fn lstrlen_w(ctx: &mut Ctx<'_, '_, Kernel32>, (text,): (TextIn<Wide>,)) -> Result<Reply, End> {
+    let counted = abi::batch(ctx.process(), ctx.env(), |mem| length_of(mem, Encoding::Wide, text.va().get()))?;
     Ok(Reply::Return(counted.unwrap_or(0)))
 }
 
@@ -219,7 +248,8 @@ fn lstrlen_w(ctx: &mut Ctx<'_, '_, Kernel32>, (text,): (u32,)) -> Result<Reply, 
 /// - 変える: mem
 /// - 失敗: 変えうる mem — 書けない所より後ろのバイトは書いてある
 /// - 順序: 書き先の終わりを数え、読み元を読み切ってから、後ろから一バイトずつ書く
-fn append(mem: &mut abi::Batch<'_, '_>, to: Va, from: Va) -> Result<(), MemFault> {
+fn append(mem: &mut abi::Batch<'_, '_>, to: TextOut<Ansi>, from: TextIn<Ansi>) -> Result<(), MemFault> {
+    let (to, from) = (to.va(), from.va());
     let end = to.get().wrapping_add(length_of(mem, Encoding::Ansi, to.get())?);
     let tail = terminated(mem, from)?;
     for order in 0..tail.len() {
@@ -274,9 +304,9 @@ fn terminated(mem: &mut abi::Batch<'_, '_>, text: Va) -> Result<Vec<u8>, MemFaul
 /// - 後: 書き先の終わりに読み元を写し終えれば `to`。読めない・書けないアドレスに着けば 0 (読み元が読めなければ何も書かない) (最後のエラーは変えない) @test(sake::guests lstr::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写す途中で止まる
-fn lstrcat_a(ctx: &mut Ctx<'_, '_, Kernel32>, (to, from): (Va, Va)) -> Result<Reply, End> {
+fn lstrcat_a(ctx: &mut Ctx<'_, '_, Kernel32>, (to, from): (TextOut<Ansi>, TextIn<Ansi>)) -> Result<Reply, End> {
     match abi::batch(ctx.process(), ctx.env(), |mem| append(mem, to, from))? {
-        Ok(()) => Ok(Reply::Return(to.get())),
+        Ok(()) => Ok(Reply::Return(to.va().get())),
         Err(_) => Ok(Reply::Return(0)),
     }
 }
