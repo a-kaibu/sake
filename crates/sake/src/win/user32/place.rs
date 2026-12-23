@@ -44,7 +44,7 @@ use super::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use super::input::api::OTHER_APP_WINDOW;
 use super::menu::set::{Reframe, SWP_FRAME};
 use super::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
-use super::stacking::Standing;
+use super::stacking::{Lift, Standing};
 use super::{Hwnd, Rect};
 use self::framed::{PLACE_FRAMED, place_framed};
 use self::moving::move_window;
@@ -146,6 +146,11 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
     const API: &str = "SetWindowPos";
     let thread = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?.thread;
     if thread != at.thread {
+        // 子を同じ親の中で並べ替えるだけなら、メッセージの行き先の他は自分のスレッドの子と同じ (Windows 実機 guest/childback.golden)。
+        if let (super::Family::Child { parent, .. }, Some(_)) = (ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?.family, super::child::reorder_edge(after, flags)) {
+            super::across::same_process(ctx, API, thread)?;
+            return super::child::shift::set_pos(ctx, Hwnd(hwnd), parent, [after, x, y, cx, cy, flags]);
+        }
         return super::across::set_window_pos(ctx, thread, Hwnd(hwnd), after, [x, y, cx, cy].map(u32::cast_signed), flags);
     }
     // 見えないダイアログの中のコントロールの重ね順だけを替える (Windows 実機 guest/richedit.golden の order)。
@@ -163,12 +168,12 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
         if ctx.dll().window(hwnd).is_some_and(|window| window.visible) {
             if after == HWND_TOP {
                 ctx.dll_mut().raise(Hwnd(hwnd));
-                ctx.dll_mut().fronted(Hwnd(hwnd), true);
+                ctx.dll_mut().fronted(Hwnd(hwnd), Lift::Alone);
             }
             return reframe::reframe_shown(ctx, Hwnd(hwnd), request);
         }
         if after == HWND_TOP && flags != SWP_FRAME {
-            ctx.dll_mut().fronted(Hwnd(hwnd), flags == REFRAME_KEEP_OWNER);
+            ctx.dll_mut().lifted(Hwnd(hwnd), if flags == REFRAME_KEEP_OWNER { Lift::Alone } else { Lift::Group });
         }
         return super::menu::set::reframe(ctx, API, hwnd, request);
     }
@@ -647,7 +652,7 @@ fn show_quiet(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, given: [i32; 4]) -> Res
     let visible = window.visible;
     let mut steps = vec![positioning(handle, HWND_TOP, given, SHOW_QUIET)];
     if !visible {
-        steps.push(Step::Effect(Effect::Show(handle)));
+        steps.push(Step::Effect(Effect::ShowInPlace(handle)));
         steps.push(placed(handle, SHOWN_QUIET));
         steps.push(Step::AskIcons(handle));
     }

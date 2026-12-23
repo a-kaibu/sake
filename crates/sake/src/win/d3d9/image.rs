@@ -43,8 +43,8 @@ pub(super) enum Pixels {
     Guest(Va),
     /// CPU が Lock できない色の面。描く命令は、画素を読むまで溜める。
     Host(Drawing),
-    /// CPU が Lock できない深度の面 (値を読む方法は無い)。
-    Depth,
+    /// 深度の面 (値を読む方法は無い) の標本の数と質。
+    Depth([u32; 2]),
 }
 
 impl Pixels {
@@ -60,7 +60,7 @@ impl Pixels {
     pub(super) const fn host_mut(&mut self) -> Option<&mut Drawing> {
         match self {
             Pixels::Host(drawing) => Some(drawing),
-            Pixels::Guest(_) | Pixels::Depth => None,
+            Pixels::Guest(_) | Pixels::Depth(_) => None,
         }
     }
 }
@@ -81,15 +81,16 @@ pub(super) struct Shape {
 }
 
 impl Shape {
-    /// D3DSURFACE_DESC の八語。
+    /// 標本の数と質が `samples` の D3DSURFACE_DESC の八語。
     ///
     /// # 契約
-    /// - 後: 形式、D3DRTYPE_SURFACE、使い道、置き場所、標本の数 0、質 0、幅、高さ @test(sake::guests d3d9init::the_default_host_matches_windows)
+    /// - 後: 形式、D3DRTYPE_SURFACE、使い道、置き場所、標本の数、質、幅、高さ @test(sake::guests d3d9init::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 語はどの値でも (並べるだけ)
-    #[flux_rs::spec(fn(Self) -> [u32; 8])]
-    pub(super) const fn desc(self) -> [u32; 8] {
-        [self.format, 1, self.usage, self.pool, 0, 0, self.width, self.height]
+    #[flux_rs::spec(fn(Self, [u32; 2]) -> [u32; 8])]
+    pub(super) const fn desc(self, samples: [u32; 2]) -> [u32; 8] {
+        let [count, quality] = samples;
+        [self.format, 1, self.usage, self.pool, count, quality, self.width, self.height]
     }
 
     /// 面の全体の矩形。
@@ -169,6 +170,39 @@ impl Image {
         Image { shape, pixels, hold: Hold::Free, sent: None, lockable: false }
     }
 
+    /// D3DSURFACE_DESC の八語。
+    ///
+    /// # 契約
+    /// - 後: 深度の面なら作ったときの標本の数と質、他は 0 の [`Shape::desc`] @test(sake::guests d3d9chain::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&Self) -> [u32; 8])]
+    pub(super) const fn desc(&self) -> [u32; 8] {
+        self.shape.desc(self.samples())
+    }
+
+    /// 標本の数と質。
+    ///
+    /// # 契約
+    /// - 後: 深度の面なら作ったときの組、他は 0 @test(sake::guests d3d9chain::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&Self) -> [u32; 2])]
+    const fn samples(&self) -> [u32; 2] {
+        match self.pixels {
+            Pixels::Depth(samples) => samples,
+            Pixels::Guest(_) | Pixels::Host(_) => [0, 0],
+        }
+    }
+
+    /// 深度の面が、大きさ `target` の標本を重ねない描く先を覆うか。
+    ///
+    /// # 契約
+    /// - 後: 標本を重ねず、幅も高さも `target` 以上なら真 @test(sake::guests d3d9chain::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
+    #[flux_rs::spec(fn(&Self, Shape) -> bool)]
+    pub(super) const fn covers(&self, target: Shape) -> bool {
+        let [count, _] = self.samples();
+        count == 0 && self.shape.width >= target.width && self.shape.height >= target.height
+    }
+
     /// CPU が Lock できない色の面 (画素は 0)。
     ///
     /// # 契約
@@ -193,7 +227,7 @@ impl Image {
     pub(super) const fn memory(&self) -> Option<Va> {
         match self.pixels {
             Pixels::Guest(base) => Some(base),
-            Pixels::Host(_) | Pixels::Depth => None,
+            Pixels::Host(_) | Pixels::Depth(_) => None,
         }
     }
 
@@ -445,6 +479,21 @@ pub(super) fn put_or_raise(ctx: &mut Ctx<'_, '_, D3d9>, out: u32, words: &[u32])
     let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
     let at = ctx.at();
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &bytes).or_raise(at)
+}
+
+/// 番地 `from` の `N` 語。読めなければ、実機と同じアクセス違反の例外にする。
+///
+/// # 契約
+/// - 拒む: ホストが止めれば `End`
+/// - 後: `from` からの `N` 語。読めない番地なら呼び出したスレッドの例外の答え @test(sake::guests d3d9chain::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, u32) -> Result<Result<[u32; N], Reply>, End>)]
+pub(super) fn get_or_raise<const N: usize>(ctx: &mut Ctx<'_, '_, D3d9>, from: u32) -> Result<Result<[u32; N], Reply>, End> {
+    let at = ctx.at();
+    abi::read_value(ctx.process(), ctx.env(), Va::new(from)).or_raise(at)
 }
 
 /// 番地 `from` の `N` 語。

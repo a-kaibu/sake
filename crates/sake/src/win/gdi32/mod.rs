@@ -12,6 +12,7 @@ mod brushorigin;
 mod charset;
 mod colorspace;
 mod dc;
+pub(in crate::win) mod artwork;
 mod dcattr;
 mod deletion;
 mod family;
@@ -137,6 +138,9 @@ pub enum Bitmap {
     Dib(Dib),
     /// 装置のビットマップ (CreateCompatibleBitmap)。画素は sake の中に持つ。
     Device(Device),
+    /// Windows の絵 (システムのカーソル) の色の面の写し。絵は Windows のもので、大きさだけを持つ。
+    /// 画素に触れる関数は、この形を必ず見分けて止まる。
+    Artwork(artwork::Artwork),
 }
 
 impl Bitmap {
@@ -152,7 +156,7 @@ impl Bitmap {
         match self {
             Self::Default => (1, 1),
             Self::Dib(dib) => (dib.layout.width(), dib.layout.height()),
-            Self::Device(device) => (device.width, device.height),
+            Self::Device(Device { width, height, .. }) | Self::Artwork(artwork::Artwork { width, height }) => (*width, *height),
         }
     }
 }
@@ -396,6 +400,8 @@ pub struct Gdi {
     pub(crate) font_reads: BTreeMap<kome::IoId, text::fontfile::FontRead>,
     /// 機械のフォントのファイル (プロセスの初めに [`text::system::load`] で読む。システムのフォントを名前で選ぶ)。
     pub(crate) system: Vec<text::sysface::FontFile>,
+    /// 点の文字の標準のフォント (プロセスの初めに [`text::raster::Rasters::load`] で読む)。
+    pub(in crate::win) rasters: text::raster::Rasters,
     /// スレッドの束ねる数 (GdiSetBatchLimit で替えたスレッドだけ)。
     batches: BTreeMap<ThreadId, u32>,
     /// ビットマップの覚え書きの大きさ (SetBitmapDimensionEx で覚えたものだけ)。
@@ -417,7 +423,7 @@ impl Default for Gdi {
         for (index, object) in stock_objects() {
             objects.insert(stock(index), object);
         }
-        Gdi { objects, handles: Handles::FIRST, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), displays: BTreeMap::new(), memfonts: Vec::new(), next_memfont: 1, font_reads: BTreeMap::new(), system: Vec::new(), batches: BTreeMap::new(), dimensions: BTreeMap::new(), profile_named: false, managed: BTreeSet::new(), tiles: BTreeMap::new(), font_list: crate::run::FontList::default() }
+        Gdi { objects, handles: Handles::FIRST, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), displays: BTreeMap::new(), memfonts: Vec::new(), next_memfont: 1, font_reads: BTreeMap::new(), system: Vec::new(), rasters: text::raster::Rasters::default(), batches: BTreeMap::new(), dimensions: BTreeMap::new(), profile_named: false, managed: BTreeSet::new(), tiles: BTreeMap::new(), font_list: crate::run::FontList::default() }
     }
 }
 
@@ -818,7 +824,7 @@ impl Gdi {
     pub fn device_mut(&mut self, handle: Hgdi) -> Option<&mut Device> {
         match self.objects.get_mut(&handle) {
             Some(Object::Bitmap(Bitmap::Device(device), _)) => Some(device),
-            Some(Object::Bitmap(Bitmap::Default | Bitmap::Dib(_), _) | Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
+            Some(Object::Bitmap(Bitmap::Default | Bitmap::Dib(_) | Bitmap::Artwork(_), _) | Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
         }
     }
 
@@ -831,7 +837,7 @@ impl Gdi {
     pub fn dib_of(&self, dc: &DcState) -> Option<&Dib> {
         match self.bitmap(dc.bitmap()?)? {
             Bitmap::Dib(dib) => Some(dib),
-            Bitmap::Default | Bitmap::Device(_) => None,
+            Bitmap::Default | Bitmap::Device(_) | Bitmap::Artwork(_) => None,
         }
     }
 
@@ -844,7 +850,7 @@ impl Gdi {
     pub fn palette_mut(&mut self, handle: Hgdi) -> Option<&mut Vec<Quad>> {
         match self.objects.get_mut(&handle) {
             Some(Object::Bitmap(Bitmap::Dib(dib), _)) => Some(&mut dib.palette),
-            Some(Object::Bitmap(Bitmap::Default | Bitmap::Device(_), _) | Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
+            Some(Object::Bitmap(Bitmap::Default | Bitmap::Device(_) | Bitmap::Artwork(_), _) | Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
         }
     }
 

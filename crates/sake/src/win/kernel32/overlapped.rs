@@ -64,13 +64,31 @@ pub(in crate::win) enum Status {
     PipeBroken,
     /// 64 ビットをあふれる錠の範囲。
     InvalidLockRange,
+    /// その端ではできない頼み。
+    InvalidRequest,
+    /// サーバーが切ったパイプ。
+    PipeDisconnected,
+    /// もうつながっているパイプ。
+    PipeConnected,
+    /// 相手の端が閉じたパイプ。
+    PipeClosing,
+    /// 相手を待っているパイプ。
+    PipeListening,
+    /// 読むものの無い、待たない端。
+    PipeEmpty,
+    /// 済んでいない読み書きのあるパイプ。
+    PipeBusy,
+    /// 頼みに合わない段階か読み方のパイプ。
+    InvalidPipeState,
+    /// 読み残しのあるメッセージ。
+    MoreData,
 }
 
 impl Status {
     /// NTSTATUS の番号。
     ///
     /// # 契約
-    /// - 後: STATUS_SUCCESS・STATUS_END_OF_FILE・STATUS_FILE_LOCK_CONFLICT・STATUS_ACCESS_DENIED・STATUS_CANCELLED・STATUS_ACCESS_VIOLATION・STATUS_INVALID_PARAMETER・STATUS_LOCK_NOT_GRANTED・STATUS_RANGE_NOT_LOCKED・STATUS_PIPE_BROKEN・STATUS_INVALID_LOCK_RANGE @kani(overlapped_statuses) @test(sake::guests asyncio::the_default_host_matches_windows)
+    /// - 後: STATUS_SUCCESS・STATUS_END_OF_FILE・STATUS_FILE_LOCK_CONFLICT・STATUS_ACCESS_DENIED・STATUS_CANCELLED・STATUS_ACCESS_VIOLATION・STATUS_INVALID_PARAMETER・STATUS_LOCK_NOT_GRANTED・STATUS_RANGE_NOT_LOCKED・STATUS_PIPE_BROKEN・STATUS_INVALID_LOCK_RANGE・STATUS_INVALID_DEVICE_REQUEST・STATUS_PIPE_DISCONNECTED・STATUS_PIPE_CONNECTED・STATUS_PIPE_CLOSING・STATUS_PIPE_LISTENING・STATUS_PIPE_EMPTY・STATUS_PIPE_BUSY・STATUS_INVALID_PIPE_STATE・STATUS_BUFFER_OVERFLOW @kani(overlapped_statuses) @test(sake::guests asyncio::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号は変種ごとの定数で、範囲に意味が無い
     #[flux_rs::spec(fn(Status) -> u32)]
@@ -87,6 +105,15 @@ impl Status {
             Status::RangeNotLocked => 0xC000_007E,
             Status::PipeBroken => 0xC000_014B,
             Status::InvalidLockRange => 0xC000_01A1,
+            Status::InvalidRequest => 0xC000_0010,
+            Status::PipeDisconnected => 0xC000_00B0,
+            Status::PipeConnected => 0xC000_00B2,
+            Status::PipeClosing => 0xC000_00B1,
+            Status::PipeListening => 0xC000_00B3,
+            Status::PipeEmpty => 0xC000_00D9,
+            Status::PipeBusy => 0xC000_00AE,
+            Status::InvalidPipeState => 0xC000_00AD,
+            Status::MoreData => 0x8000_0005,
         }
     }
 
@@ -94,7 +121,7 @@ impl Status {
     ///
     /// # 契約
     /// - 拒む: 済んだなら `None`
-    /// - 後: ERROR_HANDLE_EOF・ERROR_LOCK_VIOLATION・ERROR_ACCESS_DENIED・ERROR_OPERATION_ABORTED・ERROR_NOACCESS・ERROR_INVALID_PARAMETER・ERROR_NOT_LOCKED・ERROR_BROKEN_PIPE・ERROR_INVALID_LOCK_RANGE (掛けられない錠も ERROR_LOCK_VIOLATION) @kani(overlapped_statuses) @test(sake::guests asyncio::the_default_host_matches_windows)
+    /// - 後: ERROR_HANDLE_EOF・ERROR_LOCK_VIOLATION・ERROR_ACCESS_DENIED・ERROR_OPERATION_ABORTED・ERROR_NOACCESS・ERROR_INVALID_PARAMETER・ERROR_NOT_LOCKED・ERROR_BROKEN_PIPE・ERROR_INVALID_LOCK_RANGE・ERROR_INVALID_FUNCTION・ERROR_PIPE_NOT_CONNECTED・ERROR_PIPE_CONNECTED・ERROR_NO_DATA・ERROR_PIPE_LISTENING・ERROR_PIPE_BUSY・ERROR_BAD_PIPE・ERROR_MORE_DATA (掛けられない錠も ERROR_LOCK_VIOLATION) @kani(overlapped_statuses) @test(sake::guests asyncio::the_default_host_matches_windows)
     pub(in crate::win) const fn error(self) -> Option<WinError> {
         match self {
             Status::Success => None,
@@ -105,8 +132,16 @@ impl Status {
             Status::BadBuffer => Some(WinError::BUFFER_LOST),
             Status::InvalidParameter => Some(WinError::INVALID_PARAMETER),
             Status::RangeNotLocked => Some(WinError::NOT_LOCKED),
-            Status::PipeBroken => Some(super::pipe::duct::BROKEN_PIPE),
+            Status::PipeBroken => Some(super::pipe::BROKEN_PIPE),
             Status::InvalidLockRange => Some(WinError::INVALID_LOCK_RANGE),
+            Status::InvalidRequest => Some(WinError::INVALID_FUNCTION),
+            Status::PipeDisconnected => Some(super::pipe::PIPE_NOT_CONNECTED),
+            Status::PipeConnected => Some(super::pipe::PIPE_CONNECTED),
+            Status::PipeClosing | Status::PipeEmpty => Some(super::pipe::NO_DATA),
+            Status::PipeListening => Some(super::pipe::PIPE_LISTENING),
+            Status::PipeBusy => Some(super::pipe::PIPE_BUSY),
+            Status::InvalidPipeState => Some(super::pipe::BAD_PIPE),
+            Status::MoreData => Some(super::pipe::MORE_DATA),
         }
     }
 }

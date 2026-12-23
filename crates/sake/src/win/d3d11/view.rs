@@ -336,7 +336,7 @@ impl View {
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
-    fn words(&self) -> Vec<u32> {
+    fn described(&self) -> Vec<u32> {
         let Range { mips: (mip, mips), slices: (slice, slices) } = self.range;
         let mut words = vec![self.format, self.role.number(self.dimension).unwrap_or(0)];
         if self.role == Role::Depth {
@@ -354,6 +354,15 @@ impl View {
             Dimension::Lines | Dimension::Planes | Dimension::Volume => words.extend([mip, slice, slices]),
         }
         words
+    }
+
+    /// 語の並びとして見えるバッファ (構造の並びか、生の見え方) か。
+    ///
+    /// # 契約
+    /// - 後: 要素の見え方で、形が 0 か生の旗があるときだけ真 @test(sake::guests d3d11clears::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&Self) -> bool)]
+    pub(super) fn words(&self) -> bool {
+        self.dimension == Dimension::Elements && (self.format == 0 || self.flags & RAW_VIEW != 0)
     }
 
     /// 深さかステンシルを書かない見え方 (D3D11_DSV_READ_ONLY_DEPTH・READ_ONLY_STENCIL) か。
@@ -525,7 +534,7 @@ pub(super) fn get_resource(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32))
 pub(super) fn view_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "ID3D11View::GetDesc";
     let id = ctx.dll().id(API, this)?;
-    let words = ctx.dll().view_of(id).ok_or(unsupported(API, D3d11Case::NotView))?.words();
+    let words = ctx.dll().view_of(id).ok_or(unsupported(API, D3d11Case::NotView))?.described();
     let bytes: Vec<u8> = words.into_iter().flat_map(u32::to_le_bytes).collect();
     put(ctx, API, out, &bytes)?;
     Ok(Reply::Return(S_OK))

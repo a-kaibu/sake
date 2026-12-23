@@ -23,7 +23,7 @@ use crate::win::kernel32::cycles::{Cycle, Cycles, Grid, Pace};
 use crate::win::kernel32::folders::Chars;
 use crate::win::kernel32::mapping::SectionRights;
 use crate::win::kernel32::named::{self, Recipe, mode};
-use crate::win::kernel32::pipe::Side;
+use crate::win::kernel32::pipe;
 use crate::win::kernel32::rights::Kind;
 use crate::win::winmm::timer::expiry_nanos;
 use crate::win::{Reply, state};
@@ -335,7 +335,7 @@ fn timer_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Resu
         Some(Object::Key(..) | Object::Desktop | Object::Station) => return Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
         Some(Object::Thread(ThreadRef { access, .. }) | Object::Process(access) | Object::Token(access)) => Err(other_kind(access & MODIFY_STATE != 0)),
         Some(Object::File(key)) => Err(other_kind(ctx.core().files.get(key).ok_or(state("ハンドルの指すファイルが無い"))?.writable())),
-        Some(Object::Pipe(end)) => Err(other_kind(end.side == Side::Write)),
+        Some(Object::Pipe(end)) => Err(other_kind(ctx.dll().pipes.rights(end)?.has(pipe::Rights::WRITE))),
         Some(Object::Section(_, rights)) => Err(other_kind(rights != SectionRights::Read)),
         // FILE_LIST_DIRECTORY と SYNCHRONIZE で開いたディレクトリ。
         Some(Object::Change(_)) => Err(other_kind(false)),

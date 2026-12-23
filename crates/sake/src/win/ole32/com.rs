@@ -158,6 +158,7 @@ pub static INTERFACES: &[&Interface] = &[
     &crate::win::d3d9::vtables::IDIRECT3DPIXELSHADER9,
     &crate::win::d3d9::vtables::IDIRECT3DVERTEXSHADER9,
     &crate::win::d3d9::vtables::IDIRECT3DSTATEBLOCK9,
+    &crate::win::d3d9::vtables::IDIRECT3DSWAPCHAIN9,
     &crate::win::d3d9::vtables::IDIRECT3DSHADERVALIDATOR9,
     &crate::win::d2d1::vtables::ID2D1FACTORY2,
     &crate::win::d2d1::vtables::ID2D1MULTITHREAD,
@@ -231,6 +232,10 @@ pub static INTERFACES: &[&Interface] = &[
     &crate::win::dwrite::fontvtables::IDWRITEFONTFAMILY_UNKNOWN,
     &crate::win::dwrite::fontvtables::IDWRITELOCALIZEDSTRINGS_UNKNOWN,
     &crate::win::dwrite::fontvtables::IDWRITELOCALFONTFILELOADER_UNKNOWN,
+    &crate::win::dwrite::layoutvtables::IDWRITETEXTLAYOUT4,
+    &crate::win::dwrite::layoutvtables::IDWRITETEXTLAYOUT_UNKNOWN,
+    &crate::win::dwrite::fontvtables::IDWRITEFONTFALLBACK1,
+    &crate::win::dwrite::fontvtables::IDWRITEFONTFALLBACK_UNKNOWN,
 ];
 
 /// インターフェイスの番号。
