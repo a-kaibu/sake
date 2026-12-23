@@ -9,7 +9,7 @@ use super::layout::{Layout, Room, SCRATCH, Size};
 use super::{REG_SLOTS, Tier, at_state, input_offset, mmx, placed, region, x87, xmm, ENTRY, ENTRY_FLAGS};
 use crate::body::Body;
 use crate::head::Head;
-use crate::plan::{alloc_flags, inlined, loaded_nodes, order, reach, repeats};
+use crate::plan::{alloc_flags, inlined, inlined_with_uses, loaded_nodes, order, reach, repeats};
 
 /// 局所変数を置く前の、XMM・x87・MMX の見通し。
 pub(super) struct Plans {
@@ -127,7 +127,13 @@ impl<'a> Sketch<'a> {
         let x87 = x87::plan(block, loops, mmx.any, form);
         let loops = x87.loopable;
         // XMM の欄の書き込みの値は使う所で積む (局所変数を受け取らない)。
-        let inline = inlined(block, &main, roots.iter().copied().chain(block.effects.iter().flat_map(placed)));
+        let inline = if !loops && block.effects.is_empty() {
+            // 純粋な非循環ブロックには途中の抜け道がなく、終端は value() で値を読む。
+            // 終端の根を使う回数にも数え、1 回だけ使う式は状態の書き込みに直接積む。
+            inlined_with_uses(block, &main, core::iter::empty(), roots.iter().copied())
+        } else {
+            inlined(block, &main, roots.iter().copied().chain(block.effects.iter().flat_map(placed)))
+        };
         let order = order(&main, &times);
         let loaded = loaded_nodes(block);
         let xmm = xmm::plan(block, &loaded);

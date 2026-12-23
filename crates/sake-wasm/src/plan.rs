@@ -117,12 +117,22 @@ fn mark_pending(value: Value, done: &[bool], marks: &mut [bool], order: &mut Vec
 /// 篩型で絞らない: 切れ端はどの長さでも (調べるだけ)
 #[flux_rs::spec(fn<M, I>(&Block<M>, &[bool], I) -> Vec<bool>)]
 pub(crate) fn inlined<M: Isa, I: Iterator<Item = Value>>(block: &Block<M>, main: &[bool], forced: I) -> Vec<bool> {
+    inlined_with_uses(block, main, forced, core::iter::empty())
+}
+
+/// 最後に式のまま読める根も一つの使用として数える。作用の局所変数と周の根は従来通り forced に置く。
+pub(crate) fn inlined_with_uses<M: Isa, I: Iterator<Item = Value>, U: Iterator<Item = Value>>(block: &Block<M>, main: &[bool], forced: I, consumed: U) -> Vec<bool> {
     let mut uses = vec![0u8; block.nodes.len()];
     for (node, _) in block.nodes.iter().zip(main).filter(|(_, main)| **main) {
         for operand in operands(*node).into_iter().flatten() {
             if let Some(slot) = uses.get_mut(operand.index()) {
                 *slot = slot.saturating_add(1);
             }
+        }
+    }
+    for value in consumed {
+        if let Some(slot) = uses.get_mut(value.index()) {
+            *slot = slot.saturating_add(1);
         }
     }
     let mut placed = alloc_flags(block.nodes.len());

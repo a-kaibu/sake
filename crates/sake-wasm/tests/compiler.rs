@@ -78,6 +78,35 @@ fn compact_exits_are_enabled_by_default_and_change_only_the_emission() {
     assert_eq!(compiler.with_compact_exits(true).compile(START, &bytes, None).unwrap(), default);
 }
 
+/// 後ろへ戻らない純粋なブロックでは、周の構造を作らず、最後に一度だけ使う値を状態へ直接書く。
+#[test]
+fn terminal_pure_values_are_inlined_and_acyclic_blocks_have_no_loop() {
+    // lea eax, [ecx+4]; jmp +0
+    let acyclic = Compiler::default().compile(START, &[0x8D, 0x41, 4, 0xEB, 0], None).unwrap();
+    // inc eax; jmp start
+    let cyclic = Compiler::default().compile(START, &[0x40, 0xEB, 0xFD], None).unwrap();
+    for (compiled, looping) in [(&acyclic, false), (&cyclic, true)] {
+        wasmparser::Validator::new().validate_all(&compiled.block.wasm).unwrap();
+        let mut has_loop = false;
+        let mut direct = false;
+        for payload in wasmparser::Parser::new(0).parse_all(&compiled.block.wasm) {
+            let wasmparser::Payload::CodeSectionEntry(body) = payload.unwrap() else { continue };
+            let mut reader = body.get_operators_reader().unwrap();
+            let mut add = false;
+            while !reader.eof() {
+                let op = reader.read().unwrap();
+                has_loop |= matches!(op, wasmparser::Operator::Loop { .. });
+                direct |= add && matches!(op, wasmparser::Operator::I32Store { memarg } if memarg.offset == u64::from(sake_wasm::abi::REGS));
+                add = matches!(op, wasmparser::Operator::I32Add);
+            }
+        }
+        assert_eq!(has_loop, looping);
+        if !looping {
+            assert!(direct);
+        }
+    }
+}
+
 /// Convert both factors within this block. Removing the result guard is intentionally limited to matching scalar widths + MUL.
 #[test]
 fn only_products_of_two_same_width_integer_conversions_skip_the_scalar_guard() {

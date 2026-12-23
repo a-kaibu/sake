@@ -491,7 +491,9 @@ pub(crate) fn module_with_exits(head: &Head, block: &Block, compact_exits: bool,
     }
     // $short: 周の入口へ戻して返る (Code::Short)。関数の一番外のブロック。
     tier.op(Instruction::Block(wasm_encoder::BlockType::Empty));
-    tier.op(Instruction::Loop(wasm_encoder::BlockType::Empty));
+    if loops {
+        tier.op(Instruction::Loop(wasm_encoder::BlockType::Empty));
+    }
     // 周の全ての命令を実行するだけの実行量が無ければ、何もせずに周の入口で返る。
     crate::plan::short_of(&mut tier, count);
     tier.short_if();
@@ -500,7 +502,9 @@ pub(crate) fn module_with_exits(head: &Head, block: &Block, compact_exits: bool,
         tier.again(last, count);
     }
     tier.exit(Some(last), count, Code::Next);
-    tier.op(Instruction::End);
+    if loops {
+        tier.op(Instruction::End);
+    }
     tier.op(Instruction::End);
     tier.exit(None, 0, Code::Short);
     tier.op(Instruction::End);
