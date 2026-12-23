@@ -378,7 +378,7 @@ fn the_text_format_is_refused_line_by_line() {
     assert!(matches!(text::parse(&written.replacen("\nimage ", "\nimage 00", 1)), Err(ReplayError::Format { line: 3, .. })));
     assert!(matches!(text::parse(&format!("{written}extra\n")), Err(ReplayError::Format { .. })));
     assert!(matches!(text::event("poll 5 1.1.1 0 done 3 abc", 9), Err(ReplayError::Format { line: 9, .. })));
-    for refused in ["ran 1 2", "open . r-- never err nope", "change . mkdir maybe", "change . move ok"] {
+    for refused in ["ran 1", "ran 1 2 3", "open . r-- never err nope", "change . mkdir maybe", "change . move ok"] {
         assert!(matches!(text::event(refused, 1), Err(ReplayError::Format { .. })), "{refused}");
     }
     assert!(matches!(text::event("change 61 rmdir err not-empty", 1), Ok(Event::Change { result: Err(StorageError::NotEmpty), .. })));

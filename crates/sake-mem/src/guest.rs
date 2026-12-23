@@ -13,7 +13,7 @@ pub const GRANULE: u32 = 0x1_0000;
 ///
 /// ```compile_fail
 /// let bytes = [0u8; 4];
-/// let _ = bytes[sake::guest::Va::new(0)];
+/// let _ = bytes[sake_mem::guest::Va::new(0)];
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Va(u32);
@@ -141,7 +141,7 @@ pub const fn align_down(value: u32, align: u32) -> u32 {
 ///
 /// ```compile_fail
 /// let raw: u32 = 0x1001;
-/// let _: sake::guest::PageLen = raw;
+/// let _: sake_mem::guest::PageLen = raw;
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PageLen(u32);
@@ -272,7 +272,8 @@ pub fn host_len(len: u32) -> usize {
 ///
 /// 篩型で絞らない: 数はどの値でも (写すだけ)
 #[flux_rs::spec(fn(u32) -> u64)]
-pub(crate) const fn long(value: u32) -> u64 {
+#[must_use]
+pub const fn long(value: u32) -> u64 {
     let [a, b, c, d] = value.to_le_bytes();
     u64::from_le_bytes([a, b, c, d, 0, 0, 0, 0])
 }

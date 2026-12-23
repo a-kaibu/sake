@@ -32,7 +32,7 @@
 //! | await | `await none`、`await <時刻>` |
 //! | now・sleep | `now <時刻>`、`sleep <時刻>` |
 //! | wall | `wall <1601 年からの 100 ナノ秒> <UTC から地方時を引いた分>` |
-//! | ran | `ran <命令の数>` |
+//! | ran | `ran <命令の数> <写した画素の数>` |
 //! | write | `write <out\|err> <内容> ok`、`write … err <失敗>` |
 //! | input | `input <時刻> none`、`input <時刻> <入力>` |
 //! | next-input | `next-input none`、`next-input <時刻>` |
@@ -54,7 +54,7 @@ use self::hex::{hex, unhex};
 use kome::{HostError, Instant, IoOutcome};
 
 use super::{Event, FORMAT, Header, IoKey, Polled, ReplayError, TicketKey, Trace};
-use crate::host::{Button, Change, Create, WallClock, FileToken, HostPath, Ime, InputEvent, OpenHow, Opened, Pending, Ready, Scan, StorageError, Stream, Transfer, Vk};
+use crate::host::{Button, Change, Create, WallClock, Work, FileToken, HostPath, Ime, InputEvent, OpenHow, Opened, Pending, Ready, Scan, StorageError, Stream, Transfer, Vk};
 use crate::run::{CodePage, Screen, Speakers};
 use crate::text::Wtf8;
 
@@ -227,7 +227,7 @@ pub fn line(event: &Event) -> String {
         Event::Now { at } => format!("now {}", at.nanos()),
         Event::Wall { at } => format!("wall {} {}", at.utc, at.bias),
         Event::Sleep { at } => format!("sleep {}", at.nanos()),
-        Event::Ran { steps } => format!("ran {steps}"),
+        Event::Ran { work } => format!("ran {} {}", work.steps, work.pixels),
         Event::Input { now, event: None } => format!("input {} none", now.nanos()),
         Event::Input { now, event: Some(event) } => format!("input {} {}", now.nanos(), input(event)),
         Event::NextInput { at: None } => "next-input none".to_owned(),
@@ -623,7 +623,7 @@ pub fn event(text: &str, line: usize) -> Result<Event, ReplayError> {
         "now" => Event::Now { at: words.instant()? },
         "wall" => Event::Wall { at: WallClock { utc: words.u64()?, bias: words.i32()? } },
         "sleep" => Event::Sleep { at: words.instant()? },
-        "ran" => Event::Ran { steps: words.u64()? },
+        "ran" => Event::Ran { work: Work { steps: words.u64()?, pixels: words.u64()? } },
         "write" => {
             let stream = match words.word()? {
                 "out" => Stream::Out,

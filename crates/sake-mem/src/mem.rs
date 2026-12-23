@@ -300,13 +300,13 @@ impl Backings {
     /// `backing` の `offset` から `data` を領域 `region` へ書いて数える。実体の外へ出るなら `false`。
     ///
     /// # 契約
-    /// - 後: 実体の中なら `data` を書いて頁の書き込みを数え真、外へ出るか領域へ書けなければ何もせず偽
+    /// - 後: 実体の中なら `data` を書いて頁の書き込みを数え真、外へ出るか領域へ書けなければ何もせず偽 @test(sake::guests filemapro::the_default_host_matches_windows)
     /// - 変える: region, self.watch_epoch, self.writes, self.writes_changed
-    /// - 順序: 書いてから数える
+    /// - 順序: 書いてから数える @test(sake::guests filemapro::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     #[flux_rs::spec(fn<R>(&mut Self, &mut R, BackingId, u64, &[u8]) -> bool)]
-    pub(crate) fn write<R: Region + ?Sized>(&mut self, region: &mut R, backing: BackingId, offset: u64, data: &[u8]) -> bool {
+    pub fn write<R: Region + ?Sized>(&mut self, region: &mut R, backing: BackingId, offset: u64, data: &[u8]) -> bool {
         let Some(at) = self.position(backing, offset, data.len()) else { return false };
         if !region.write(at, data) {
             return false;

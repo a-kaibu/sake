@@ -1,3 +1,4 @@
+#!/usr/bin/env -S python3 -B
 """どの試験 (nextest) がどの関数を通るかの表を、カバレッジの計測で作る (毎朝の .github/workflows/nightly.yml)。
 
 表は affected.py が PR の変更から走らせる試験を選ぶのに使う。計測を入れてビルドし、試験ごとに一つの処理で走らせて、
@@ -7,6 +8,7 @@
 - `test_map.py join OUT DIR...`: 記録を集めて表 OUT を書く。落ちた試験の記録は無い。docs/tests.txt の試験の記録が MOST_MISSING 件より
   多く欠けていれば (計測が効いていないか、組が丸ごと無い) 失敗する。欠けた試験は表に無い試験として affected.py が選ぶ。
 - `test_map.py trace EXE ARGS...`: nextest が試験の実行ファイルの代わりに起動する。
+- `test_map.py RUSTC ARGS...`: cargo が、このリポジトリの crate の rustc の代わりに起動する。
 """
 
 import hashlib
@@ -52,7 +54,7 @@ def run(part, where):
     config.write_text(CONFIG, encoding="utf-8")
     env = {
         **os.environ,
-        "RUSTFLAGS": "-C instrument-coverage",
+        "RUSTC_WORKSPACE_WRAPPER": str(Path(__file__).resolve()),
         "LLVM_PROFILE_FILE": "/dev/null",
         "CARGO_PROFILE_TEST_DEBUG": "0",
         "CARGO_TARGET_DIR": os.environ.get("SAKE_MAP_TARGET", str(ROOT / "target/map")),
@@ -86,6 +88,12 @@ def trace(command):
     sys.exit(done.returncode if done.returncode >= 0 else 128 - done.returncode)
 
 
+def compiled(rustc, args):
+    """このリポジトリの crate だけに計測を入れてコンパイルする (cargo が rustc の代わりに起動する)。表に要るのはその関数だけで、依存の wasmi にも
+    入れると、sake-linux の照合の試験が 10 秒から 10 分を超えた。"""
+    os.execvp(rustc, [rustc, *args, "-C", "instrument-coverage"])
+
+
 def join(out, folders):
     sources = affected.Sources()
     keys, reached = {}, {}
@@ -116,6 +124,8 @@ def main(argv):
             trace(command)
         case ["join", out, *folders] if folders:
             join(out, folders)
+        case [rustc, *args] if Path(rustc).stem == "rustc":
+            compiled(rustc, args)
         case _:
             sys.exit("使い方: test_map.py run PART/PARTS DIR | join OUT DIR...")
 

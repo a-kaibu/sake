@@ -603,8 +603,8 @@ tests = [
     "sake::translated_api translated_api::the_imgwrite_scenario_translated_matches_windows",
 ]
 functions = [
-    "crates/sake/src/mem/copied.rs Backings::defer_copies",
-    "crates/sake/src/mem.rs Backings::wrote",
+    "crates/sake-mem/src/mem/copied.rs Backings::defer_copies",
+    "crates/sake-mem/src/mem.rs Backings::wrote",
 ]
 
 [[guard]]
@@ -782,7 +782,7 @@ tests = [
     "sake::classexw wide_query_checks_descriptor_bounds_and_class_scope",
 ]
 functions = [
-    "crates/sake/src/mem/backing.rs Memory::protect_code",
+    "crates/sake-mem/src/mem/backing.rs Memory::protect_code",
     "crates/sake/src/run/metered.rs Runtime::run_once",
 ]
 
@@ -861,8 +861,8 @@ tests = [
     "sake::guests vmfail::the_default_host_matches_windows",
 ]
 functions = [
-    "crates/sake/src/mem.rs Backings::insert",
-    "crates/sake/src/mem.rs Backings::remove",
+    "crates/sake-mem/src/mem.rs Backings::insert",
+    "crates/sake-mem/src/mem.rs Backings::remove",
     "crates/sake/src/run/drain.rs Runtime::drain",
     "crates/sake/src/run.rs Runtime::finish",
     "crates/sake/src/run/drain.rs Runtime::reclaimed",
@@ -979,7 +979,7 @@ tests = [
 ]
 functions = [
     "crates/sake-wasmi/src/machine.rs Machine::missed",
-    "crates/sake/src/mem/table.rs Table::fill",
+    "crates/sake-mem/src/mem/table.rs Table::fill",
 ]
 
 [[guard]]
@@ -1300,7 +1300,7 @@ tests = [
     "sake::codeset codeset::a_table_left_behind_by_another_process_never_writes_to_code_after_a_full_discard",
 ]
 functions = [
-    "crates/sake/src/mem/backing.rs Memory::release_code",
+    "crates/sake-mem/src/mem/backing.rs Memory::release_code",
 ]
 
 [[guard]]
