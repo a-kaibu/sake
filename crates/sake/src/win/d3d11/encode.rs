@@ -111,7 +111,7 @@ const fn snorm(bits: u32, width: u32) -> u32 {
 ///
 /// # 契約
 /// - 前: `width` は 1 から 32 @caller
-/// - 後: 数でない値と負の値は 0、入らない値は最大の値、他は小数を捨てた値 @test(sake::guests d3d11clears::the_default_host_matches_windows) @kani(d3d11_uint_truncates)
+/// - 後: 数でない値と負の値は 0、入らない値は最大の値、他は小数を捨てた値 @test(sake::guests d3d11clears::the_default_host_matches_windows) @kani(d3d11_uint_truncates) @kani(d3d11_uint8_truncates)
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
 #[flux_rs::spec(fn(u32, u32) -> u32)]
@@ -147,7 +147,7 @@ pub(super) const fn sint(bits: u32, width: u32) -> u32 {
 /// 下の `width` ビットが 1 の語。
 ///
 /// # 契約
-/// - 後: 32 以上なら全てのビットが 1
+/// - 後: 32 以上なら全てのビットが 1 @kani(d3d11_raw_keeps_low_bits)
 ///
 /// 篩型で絞らない: 幅はどの値でも
 #[flux_rs::spec(fn(u32) -> u32)]

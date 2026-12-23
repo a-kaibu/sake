@@ -214,10 +214,12 @@ d3d11_level_floor	1	全ての単精度のビットの並び
 d3d11_map_kinds	1	四つの使い方と、全ての 32 ビットの CPU の触り方と写し方
 d3d11_mip_counts	1	全ての 32 ビットの寸法と段の数
 d3d11_query_sizes	1	全ての 32 ビットの種類
+d3d11_raw_keeps_low_bits	1	全ての 32 ビットの値と幅
 d3d11_sample_counts	1	標本の表の三つの値と、全ての 32 ビットの数
 d3d11_scissors	5	矩形の四つの辺の全ての値
 d3d11_sint_truncates	1	全ての 32 ビットの単精度の値を 16 ビットの符号つきの整数に
 d3d11_state_enums	1	混ぜる係数・比べる関数・標本の取り方の、全ての 32 ビットの番号
+d3d11_uint8_truncates	1	全ての 32 ビットの単精度の値を 8 ビットの整数に
 d3d11_uint_truncates	1	全ての 32 ビットの単精度の値を 16 ビットの整数に
 d3d11_units_cover	3	三つの覆う画素と、全ての 32 ビットの画素の数
 d3d11_unorm_is_nearest	1	全ての 32 ビットの単精度の値を 255 倍した整数。他の倍率は実機の出力だけ
@@ -424,13 +426,22 @@ dsound_stage	1	装置の段 2 通り
 dsound_wave_verdicts	1	値の三つの意味・任意の続きと有効なビット・255 までのチャンネルとビット・任意の周波数と平均とフレーム
 duplicate_options	1	options_of の全ての u32 の旗。
 duplicate_sizes	1	blocks の duplicate_size: 任意の長さ。終わりの 0 まで入る大きさで、32 ビットに収まらなければ拒む
+dwrite_break_mandatory	2	二つの任意の行分けの分類と、間の空白の前後
 dwrite_choice_steps	3	九つの性質と任意の 32 ビットの値の、二つの続く設定
+dwrite_cluster_flags	6	六つの役目と全ての 16 ビットの長さ
+dwrite_color_tables	5	四つの表の有無の全ての組
+dwrite_compositions	5	任意の三つの組の表と、任意の字と記号
 dwrite_design_metrics	5	全ての 16 ビットの箱・送り・高さ
 dwrite_design_ranges	1	四つの値の全ての 32 ビットの語
 dwrite_design_words	11	全ての 16 ビットの 10 語
 dwrite_face_ids	17	全ての 128 ビットの IID
 dwrite_face_keys	4	四つの行と三つの模倣
 dwrite_factory_ids	17	全ての 128 ビットの IID
+dwrite_fallback_characters	4	全ての二つの 16 ビットの単位
+dwrite_fallback_groups	5	文字の順の三つの範囲と全ての 32 ビットの文字
+dwrite_fallback_ids	17	全ての 128 ビットの IID
+dwrite_fallback_lacks	6	文字の順の二つの範囲と全ての 32 ビットの文字
+dwrite_fallback_links	7	五つの文字の範囲の三つの任意の文字
 dwrite_family_ids	17	全ての 128 ビットの IID
 dwrite_family_models	1	全ての 32 ビットの番号
 dwrite_file_keys	19	12 バイトまでの全ての鍵
@@ -443,7 +454,14 @@ dwrite_format_words	21	全ての 32 ビットの語の並び
 dwrite_four_times	3	全ての正の単精度の語
 dwrite_information_ids	5	全ての 32 ビットの番号
 dwrite_known_glyphs	1	全ての 16 ビットの番号と 32 ビットの字の数
+dwrite_layout_extents	1	全ての 32 ビットの初めと長さ
+dwrite_layout_grips	5	二つずつの任意の参照の並び
+dwrite_layout_ids	17	全ての 128 ビットの IID
+dwrite_layout_spans	1	任意の二つの範囲と任意の位置。値の並びの置き直しは単体試験 (平らな配列との突き合わせ) が確かめる
+dwrite_layout_wrapping	1	五つの折り返しの方法と全ての 32 ビットの文字
 dwrite_lent_tables	4	任意の三つの表と名前
+dwrite_levels_sides	1	全ての 32 ビットの文字と、任意の役割
+dwrite_line_roles	6	六つの役目
 dwrite_locale_shapes	9	5 種の単位の 7 単位までの全ての名前
 dwrite_locale_stages	1	五つの所と、任意の区切りと数え方
 dwrite_locale_tags	9	5 種の単位の 7 単位までの全ての名前
@@ -464,12 +482,14 @@ dwrite_params_ranges	1	七つの値の全ての 32 ビットの語と二つの�
 dwrite_recommended_modes	6	全ての 32 ビットの設定・測り方と、分かれ目の両側と数でない値の画素の数
 dwrite_rounding	1	全ての有限の単精度の値
 dwrite_row_index	1	三つの要素と全ての 32 ビットの番号
+dwrite_scripts_part	1	決まった用字系と決まらない用字系の全ての組
 dwrite_single_ids	17	五つの種類と全ての 128 ビットの IID
 dwrite_spacing_ranges	1	五つの値の全ての 32 ビットの語
 dwrite_substitution_ids	17	全ての 128 ビットの IID
 dwrite_substitution_methods	1	全ての 32 ビットの番号
 dwrite_table_texts	4	ASCII の二文字の全ての文字列
 dwrite_trimming_ranges	1	三つの値の全ての 32 ビットの語
+dwrite_typeset_characters	1	全ての 32 ビットの文字
 dwrite_written_keys	19	全ての時刻と置き場所の外の道筋一つ
 dxbc_parts_stand_where_the_header_says	17	4 バイトと 3 バイトの二つの部分の、任意の名前と中身
 dxbc_words_keep_the_bytes	17	任意の 7 バイト
@@ -964,6 +984,9 @@ msvfw32_draw_flags	1	旗の全ての 32 ビットの値
 msvfw32_next_handle	1	前の番号の全ての 32 ビットの値
 msvfw32_own_size	1	大きさの全ての 32 ビットの組
 multiplications_never_panic_and_stay_in_width	3	全ての幅、全ての 32 ビットの値
+named_pipe_arguments	1	開き方・作り・数の全ての u32
+named_pipe_modes	1	読み方の全ての u32 と、端・区切り・計算機の全ての組
+named_pipe_rights	1	向きの全ての組と、求める権利・開き方の全ての u32
 narrow_arguments_survive_both_ways	1	全ての 16 ビットの番号と wParam と 32 ビットの lParam
 narrow_products_agree_with_the_model_of_arm	5	W の MADD・MSUB の、全てのレジスタの値と全てのフラグ
 null_names_become_separators	1	settled: 受ける全ての種類と状態、名前か絵の有無
@@ -1019,7 +1042,7 @@ overlapped_notification_modes	1	全ての 32 ビットの旗と、前に消し�
 overlapped_offsets	1	全ての 64 ビットの位置・今の位置・長さと、読むか書くか、FILE_FLAG_OVERLAPPED のファイルか
 overlapped_ranges_fit	1	全ての 64 ビットの位置と 32 ビットの長さ
 overlapped_result	12	GetOverlappedResult と GetOverlappedResultEx (CBMC)。OVERLAPPED の全ての欄・ハンドル・時間と、待ちの全ての答えと待つ間に変わる欄。並行に動く他のスレッドを除く
-overlapped_statuses	1	十一の結果の NTSTATUS と最後のエラー
+overlapped_statuses	1	二十の結果の NTSTATUS と最後のエラー
 packed_header_rules	1	52 バイトの全ての見出し
 packed_rle_rules	5	6 バイトの全ての符号と二つの符号の幅 (3×2 の画像)
 page_boundaries_are_the_nearest	1	全ての 64 ビットの番地
@@ -1062,6 +1085,8 @@ performance_count_tracks_the_clock	1	飽和しない全ての u64 ナノ秒。�
 performance_frequency_is_one_second_of_ticks	1	定数。周波数 × 1 刻みのナノ秒が 1 秒で、書くバイト列が 10000000 であること
 pipe_file_numbers	1	識別の全ての u32 の組
 pipe_numbers	1	大きさと見たバイト数の全ての u32
+pipe_placement	1	置いてある量・書く長さ・置ける量の全ての usize
+pipe_rights	1	二つの権利と調べる権利の全ての u32
 plain_values_survive_both_ways	1	全ての 16 ビットの値と全ての 32 ビットの値
 plug_counts	1	全ての 32 ビットの読み込んだ数と印と三つの数え方。錠と、DLL の並びの検索を除く
 pointer_encoding_round_trip	1	encode・decode の全 u32。互いに逆で、測った回し方と cookie の形。

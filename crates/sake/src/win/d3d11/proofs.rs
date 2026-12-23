@@ -3,7 +3,7 @@
 use super::constants::fits;
 use super::create::{Access, mips};
 use super::device::{Accepted, accepted, known_level};
-use super::encode::{Tie, half, sint, uint, unorm};
+use super::encode::{Tie, half, ones, sint, uint, unorm};
 use super::features::answer;
 use super::formats::{NoLevels, Samples, quality};
 use super::map::allowed;
@@ -239,20 +239,46 @@ fn d3d11_unorm_is_nearest() {
     nearest(255, 255.0);
 }
 
-/// 整数の形の色は、負でない値の小数を捨てた値を 65535 で止める。
+/// 整数の形の色 `found` は、`bits` の負でない値の小数を捨てた値を `most` (`top`) で止めたもの。
+fn whole(bits: u32, found: u32, (most, top): (u16, f32)) {
+    let value = f32::from_bits(bits);
+    let kept = f32::from(found as u16);
+    if bits >= 0x8000_0000 || value.is_nan() {
+        assert_eq!(found, 0);
+    } else if value >= top {
+        assert_eq!(found, u32::from(most));
+    } else {
+        assert!(found < u32::from(most) && kept <= value && value < kept + 1.0);
+    }
+}
+
+/// 8 ビットの整数の形の色。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d3d11_uint8_truncates() {
+    let bits: u32 = kani::any();
+    whole(bits, uint(bits, 8), (255, 255.0));
+}
+
+/// 16 ビットの整数の形の色。
 #[kani::proof]
 #[kani::unwind(1)]
 fn d3d11_uint_truncates() {
     let bits: u32 = kani::any();
-    let value = f32::from_bits(bits);
-    let found = uint(bits, 16);
-    let whole = f32::from(found as u16);
-    if bits >= 0x8000_0000 || value.is_nan() {
-        assert_eq!(found, 0);
-    } else if value >= 65535.0 {
-        assert_eq!(found, 65535);
+    whole(bits, uint(bits, 16), (65535, 65535.0));
+}
+
+/// 生の値の塗りつぶしは、欄の幅の下の桁だけを残す。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d3d11_raw_keeps_low_bits() {
+    let (value, width): (u32, u32) = (kani::any(), kani::any());
+    let kept = value & ones(width);
+    if width >= 32 {
+        assert_eq!(kept, value);
     } else {
-        assert!(found < 65535 && whole <= value && value < whole + 1.0);
+        assert!(kept >> width == 0 && (value ^ kept) << (31 - width) << 1 == 0);
+        assert_eq!((value ^ kept) >> width, value >> width);
     }
 }
 

@@ -222,12 +222,13 @@ impl<S: Store> Files<S> {
         let write = how.access.writes() || how.truncate;
         match self.tree.node(id)?.body {
             Body::Directory(_) if write || (self.rules.manner == Manner::Linux && how.create != Create::No) => return Err(Refusal::IsDirectory.into()),
-            Body::File | Body::Link(_) if how.directory => return Err(Refusal::NotDirectory.into()),
-            Body::Link(_) if how.link == LastLink::Refuse => return Err(Refusal::TooManyLinks.into()),
-            Body::Directory(_) | Body::File | Body::Link(_) => {}
+            Body::File | Body::Link(_) | Body::Program if how.directory => return Err(Refusal::NotDirectory.into()),
+            Body::Link(_) | Body::Program if how.link == LastLink::Refuse => return Err(Refusal::TooManyLinks.into()),
+            Body::Directory(_) | Body::File | Body::Link(_) | Body::Program => {}
         }
         let read = if how.access.reads() { READ } else { 0 };
-        self.tree.permit(id, self.identity, if write { read | WRITE } else { read })
+        self.tree.permit(id, self.identity, if write { read | WRITE } else { read })?;
+        if write { self.idle(id) } else { Ok(()) }
     }
 
     /// 内容の変わるファイルから、実行すると持ち主やグループになる印を外す (Linux)。
@@ -315,7 +316,7 @@ impl<S: Store> Files<S> {
         match self.tree.node(id)?.body {
             Body::File => Ok(id.get()),
             Body::Directory(_) => Err(Refusal::IsDirectory.into()),
-            Body::Link(_) => Err(Refusal::NotPermitted.into()),
+            Body::Link(_) | Body::Program => Err(Refusal::NotPermitted.into()),
         }
     }
 
@@ -570,7 +571,7 @@ impl<S: Store> Files<S> {
     pub(crate) fn show(&self, id: NodeId) -> Answer<Stat> {
         let (size, held) = match self.tree.node(id)?.body {
             Body::File => (self.store.size(id.get()).map_err(stored)?, self.store.held(id.get()).map_err(stored)?),
-            Body::Directory(_) | Body::Link(_) => (0, 0),
+            Body::Directory(_) | Body::Link(_) | Body::Program => (0, 0),
         };
         self.tree.stat(&self.rules, id, size, held)
     }

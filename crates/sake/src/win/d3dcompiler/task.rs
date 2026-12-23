@@ -1,7 +1,6 @@
 //! ゲストの関数を呼びながら進む d3dcompiler_47 の仕事: ファイルの読み書きは kernel32 の関数で、取り込みは呼び手の手続きで行う。
 
 use crate::end::End;
-use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::ctx::Ctx;
@@ -46,23 +45,6 @@ pub(super) fn call(ctx: &mut Ctx<'_, '_, D3dcompiler>, target: Target, args: Vec
         Target::At(at) => at,
     };
     Ok(Reply::Call(Callback { target, args, then: Then::Shader(task) }))
-}
-
-/// ゲストのオブジェクト `object` の、表の `slot` 番目の方法の番地。
-///
-/// # 契約
-/// - 拒む: 読めなければ access violation の答え
-/// - 後: 表に書いてある番地 @test(sake::guests d3dpreinc::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (読めなければ拒む)
-#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, u32, u32) -> Result<Result<u32, Reply>, End>)]
-pub(super) fn method(ctx: &mut Ctx<'_, '_, D3dcompiler>, object: u32, slot: u32) -> Result<Result<u32, Reply>, End> {
-    match ctx.read_or_raise::<u32>(Va::new(object))? {
-        Ok(table) => ctx.read_or_raise::<u32>(Va::new(table.wrapping_add(slot.wrapping_mul(4)))),
-        Err(reply) => Ok(Err(reply)),
-    }
 }
 
 /// 待っていた関数が `result` で戻った、仕事 `task` の続き。`contents` は渡した中身を読み戻したもの。

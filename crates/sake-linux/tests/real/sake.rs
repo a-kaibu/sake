@@ -7,7 +7,7 @@ use sake::host::Clock as _;
 use sake_files::Reading;
 use sake_files::store::InMemory;
 use sake_host_fake::{Behavior, FakeHost};
-use sake_linux::disk::Disk;
+use sake_linux::disk::{Disk, Executable};
 use sake_linux::end::End;
 use sake_linux::input::Whole;
 use sake_linux::machine::Machine;
@@ -75,8 +75,8 @@ pub(crate) fn on<M: Machine>(machine: M, start: &Start<'_>, reading: Reading, st
     // この機械の、置ける最も低い番地。
     let lowest = std::fs::read_to_string("/proc/sys/vm/mmap_min_addr")?.trim().parse().map(Some)?;
     let mut host = FakeHost::new(Behavior { step_cost: Duration::from_nanos(10), ..Behavior::default() });
-    let mut disk = Disk::new(start.identity, 0o700, reading, InMemory::new(1 << 28), host.wall()).map_err(|failure| format!("{failure:?}"))?;
-    let outcome = run(&mut host, &mut Whole(start.input), &mut disk, machine, start.exe, contents, Options { lowest, step_limit, ..Options::default() });
+    let mut disk = Disk::new(start.identity, 0o700, reading, InMemory::new(1 << 28), host.wall(), Executable { name: &path, contents: start.exe }).map_err(|failure| format!("{failure:?}"))?;
+    let outcome = run(&mut host, &mut Whole(start.input), &mut disk, machine, contents, Options { lowest, step_limit, ..Options::default() });
     let end = match outcome.end {
         End::Exited(code) => Finish::Exited(i32::from(code)),
         End::Signaled(signal) => Finish::Signaled(i32::from(number(signal))),
