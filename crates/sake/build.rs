@@ -14,6 +14,7 @@
 //! Windows の DLL の export の名前の表 (`OUT_DIR/exports_table.rs`) も guest/exports*.golden から作る (build/exports.rs)。
 //! ASCII の文字の並べ方の重みの表 (`OUT_DIR/sortkey_table.rs`) も guest/sortkey.golden から作り、日本語の 2 バイトの文字の重みの表
 //! (`OUT_DIR/sortkey_japanese_table.rs`) は guest/sortkeyja.ja-golden から作る (build/sortkey.rs)。
+//! 932 の一つだけのバイトのキーの表 (`OUT_DIR/sortkey_lone_table.rs`) は guest/lonebyte.ja-golden から作る。
 //! 932 の ASCII でない文字の主の重みの表 (`OUT_DIR/sortkey932_table.rs`) は guest/sortkey932.txt (808 の日本語の Windows) から作る。
 //! 部分文字列を探す関数の比べ方の表 (`OUT_DIR/fold_table.rs`) は guest/strfold0.golden から strfold7.golden・strsame.golden・strkind.golden と
 //! guest/strfoldja.txt・strsameja.txt・strkindja.txt から作る (build/fold.rs)。
@@ -212,13 +213,18 @@ fn exports_table(guest: &Path, out: &Path) -> Result<Vec<PathBuf>, Box<dyn Error
     Ok(goldens)
 }
 
-/// 並べ方の重みの表を guest/sortkey.golden (ASCII) と guest/sortkeyja.ja-golden (日本語の 2 バイトの文字) から書き、二つの golden のパスを返す。
-fn sortkey_tables(guest: &Path, out: &Path) -> Result<(PathBuf, PathBuf), Box<dyn Error>> {
+/// 並べ方の重みの表を guest/sortkey.golden (ASCII)・guest/sortkeyja.ja-golden (日本語の 2 バイトの文字)・guest/lonebyte.ja-golden
+/// (932 の一つだけのバイト)・guest/sortkey932.txt (932 の主の重み) から書き、四つのパスを返す。
+fn sortkey_tables(guest: &Path, out: &Path) -> Result<[PathBuf; 4], Box<dyn Error>> {
     let ascii = guest.join("sortkey.golden");
     emit(out, &ascii, "sortkey_table.rs", sortkey::generate)?;
     let japanese = guest.join("sortkeyja.ja-golden");
     emit(out, &japanese, "sortkey_japanese_table.rs", sortkey::japanese)?;
-    Ok((ascii, japanese))
+    let lone = guest.join("lonebyte.ja-golden");
+    emit(out, &lone, "sortkey_lone_table.rs", sortkey::lone)?;
+    let primaries = guest.join("sortkey932.txt");
+    emit(out, &primaries, "sortkey932_table.rs", sortkey::generate_932)?;
+    Ok([ascii, japanese, lone, primaries])
 }
 
 /// 部分文字列を探す関数の比べ方の表を、英語版の guest/strfold0.golden から strfold7.golden・strsame.golden・strkind.golden と、
@@ -394,9 +400,6 @@ fn main() -> Result<(), Box<dyn Error>> {
     let table = ctype::generate(&fs::read_to_string(&ctype)?, &fs::read_to_string(&casemap)?).map_err(|error| format!("{}: {error}", ctype.display()))?;
     fs::write(out.join("ctype_table.rs"), literal::readable(&table))?;
     let exports_goldens = exports_table(&guest, &out)?;
-    let (sortkey_golden, sortkey_japanese) = sortkey_tables(&guest, &out)?;
-    let sortkey_932 = guest.join("sortkey932.txt");
-    emit(&out, &sortkey_932, "sortkey932_table.rs", sortkey::generate_932)?;
     let oemchar = guest.join("oemchar.golden");
     emit(&out, &oemchar, "oem_table.rs", oem::generate)?;
     let dcstate = guest.join("dcstate.golden");
@@ -417,13 +420,14 @@ fn main() -> Result<(), Box<dyn Error>> {
     emit(&out, &d3d8state, "d3d8_state.rs", d3d8::generate_state)?;
     let d3d9state = guest.join("d3d9state.golden");
     emit(&out, &d3d9state, "d3d9_state.rs", d3d9::states)?;
-    let mut files = vec![d3d8state, d3d9state, dxsound, root.join("Cargo.toml"), root.join("Cargo.lock"), golden, metrics, first, devcaps, dibcaps, palette, stock, icons, ctype, casemap, oemchar, sortkey_golden, sortkey_932, mixer_golden, dcstate, fontenum, fontenum_932, fontfam, widefont, meiryow, fontfamw, gdiplist, parameters, guest.join("kernel32.def"), guest.join("sake.def"), sortkey_japanese, guest.join("bestfit.golden")];
+    let mut files = vec![d3d8state, d3d9state, dxsound, root.join("Cargo.toml"), root.join("Cargo.lock"), golden, metrics, first, devcaps, dibcaps, palette, stock, icons, ctype, casemap, oemchar, mixer_golden, dcstate, fontenum, fontenum_932, fontfam, widefont, meiryow, fontfamw, gdiplist, parameters, guest.join("kernel32.def"), guest.join("sake.def"), guest.join("bestfit.golden")];
     files.extend(menu_files);
     files.extend(keyboard_tables(&guest, &out)?);
     files.extend(locale_tables(&guest, &out)?);
     files.extend(exports_goldens);
     files.extend(dwfonts);
     files.extend(dxfont);
+    files.extend(sortkey_tables(&guest, &out)?);
     files.extend(pair_table(&guest, &out, ["wicinfo.golden", "wiccomponents.golden"], "wic_table.rs", wic::components)?);
     files.extend(shell_font);
     files.extend(fold_tables(&guest, &out)?);

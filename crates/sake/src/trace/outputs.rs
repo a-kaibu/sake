@@ -1,12 +1,12 @@
-//! 論理出力 (画面と音) の記録の形。
+//! 論理出力 (画面・音・HTML の部品) の記録の形。
 //!
-//! 画面と音はゲストへ何も返さないが、記録は順序・時刻・大きさと、画素や PCM の SHA-256 を持つ。
+//! 画面と音と HTML の部品はゲストへ何も返さないが、記録は順序・時刻・大きさと、画素や PCM や文書の SHA-256 を持つ。
 //! 再生はそれを実行が出した出力と比べ、最初に食い違った出力の位置を [`super::Divergence`] として返す。
 
 use kome::{Duration, Instant};
 use sha2::{Digest, Sha256};
 
-use crate::host::{Frame, Sound, SoundFormat, SoundSpeed, SoundStream};
+use crate::host::{Frame, Page, PagePlace, PageView, Sound, SoundFormat, SoundSpeed, SoundStream};
 
 /// 見せた画面の記録の形。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -110,6 +110,57 @@ impl SoundKey {
             Sound::Speed { stream, speed } => SoundKey::Speed { stream: *stream, speed: *speed },
             Sound::Close { stream } => SoundKey::Close { stream: *stream },
             Sound::Volume { left, right } => SoundKey::Volume { left: *left, right: *right },
+        }
+    }
+}
+
+/// HTML の部品の変化の記録の形。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PageKey {
+    /// 部品を開いた。
+    Open {
+        /// 部品。
+        view: PageView,
+        /// 場所。
+        place: PagePlace,
+    },
+    /// 部品の場所か、見えるかが変わった。
+    Place {
+        /// 部品。
+        view: PageView,
+        /// 新しい場所。
+        place: PagePlace,
+    },
+    /// 部品の文書を替えた。
+    Load {
+        /// 部品。
+        view: PageView,
+        /// 替えた時刻。
+        at: Instant,
+        /// 文書のバイト数。
+        len: u64,
+        /// 文書の SHA-256。
+        html: [u8; 32],
+    },
+    /// 部品を閉じた。
+    Close {
+        /// 部品。
+        view: PageView,
+    },
+}
+
+impl PageKey {
+    /// `page` の記録の形。
+    ///
+    /// # 契約
+    /// - 後: 開く・動かす・閉じるはそのまま、替えた文書は部品・時刻と文書のバイト数と SHA-256 @test(a_changed_page_is_found)
+    #[must_use]
+    pub fn of(page: &Page) -> PageKey {
+        match page {
+            Page::Open { view, place } => PageKey::Open { view: *view, place: *place },
+            Page::Place { view, place } => PageKey::Place { view: *view, place: *place },
+            Page::Load { view, at, html } => PageKey::Load { view: *view, at: *at, len: len(html), html: digest(html) },
+            Page::Close { view } => PageKey::Close { view: *view },
         }
     }
 }

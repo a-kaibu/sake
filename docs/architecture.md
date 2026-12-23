@@ -64,7 +64,7 @@ sake は、32 ビットの Windows の実行ファイルを、kome (komodaru/kom
   ARCH002 ホストの I/O、ARCH003 実時間、ARCH004 可変な大域の状態、ARCH005 unsafe) が、
   実際の依存とコードを表に照合する。新しい crate は表へ足してから作る。
 - 副作用は注入する。ファイル・時計・コンソール・入力・音・画面は `sake::host` の trait
-  (Storage・Clock・Console・Control・Speaker・Screen・Input) で渡し、他のコードは状態を値として
+  (Storage・Clock・Console・Control・Speaker・Screen・Browser・Input) で渡し、他のコードは状態を値として
   引数で受ける。実ホスト (`host/native.rs`、sake-node の `host.rs`) だけが OS や JavaScript に触れ、
   試験は偽のホスト (sake-host-fake) を渡すので、同じ実行を何本でも並べて走らせられる。
   ARCH002 は Path の問い合わせ (exists・metadata など)、外の関数の宣言、panic の hook も I/O と

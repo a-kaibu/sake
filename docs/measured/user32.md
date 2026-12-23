@@ -912,6 +912,15 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - WS_VISIBLE で作った大きさ 0 の題名つきポップアップ (0x94CA0000) に SW_RESTORE を 1 回呼んだ後の SW_SHOW: 2 回とも何も送らず、取り出すメッセージも無く、最後のエラーを変えず 0x18。
 - 808 の出力 (sha256 424FE81E…、3982 バイト) を CI の形 (WM_IME_NOTIFY の行・WM_SETFOCUS の入りのエラー 0) に直したものが golden。windows-2025 の差分は showrestore と同じ形。
 
+## 見える親の中の子を見せる・隠す・壊す順 (808、2026-12-21。sake は断る)
+
+golden には入れていない (他のプロセスに最後のエラーを書き換えられる)。測った順だけを残す。
+
+- SW_SHOW: 子へ WM_SHOWWINDOW (1)・WM_WINDOWPOSCHANGING (0x57)、親へ WM_ERASEBKGND、子へ WM_WINDOWPOSCHANGED (0x1857)。0 を返す。最初の
+  WM_PAINT の中で WM_NCPAINT (1) と WM_ERASEBKGND が来る。UpdateWindow(子) は親の更新の領域から子の下を除く。
+- 隠すとき: WM_SHOWWINDOW (0)・WM_WINDOWPOSCHANGING (0x97)、親へ WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x1897)。0x18 を返し、親に WM_PAINT が来る。
+- WS_VISIBLE の作成は WM_PARENTNOTIFY の後に見せる順、見える子の破棄は WM_PARENTNOTIFY の後に隠す順、その後に WM_DESTROY・WM_NCDESTROY。
+
 ## 見える親の中の子を見せる・隠す・壊す順 (guest/childshow・mcivideo.golden、2026-12-21)
 
 最後のエラーは他のプロセスに書き換えられることがあるので golden では書かない。
@@ -937,6 +946,19 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - 見えているウィンドウにもう一度呼ぶと WM_WINDOWPOSCHANGING だけで、最後のエラーは前のまま。
 - 見えるポップアップを壊すと WM_UAHDESTROYWINDOW、WM_WINDOWPOSCHANGING (0x97)、WM_WINDOWPOSCHANGED (0x20001897)、WM_DESTROY、WM_NCDESTROY。活性のウィンドウを壊した後の GetActiveWindow は NULL。
 
+## 隠れたウィンドウの MoveWindow と、子の ShowWindow(SW_HIDE) (guest/topmove.golden・childmove.golden・dlgchild.golden・edgesmall.golden、808、2026-12-21、体験版 2061)
+
+- MoveWindow は、重なるウィンドウも見えない親の中の子も同じ列: WM_WINDOWPOSCHANGING (旗 0x14、bRepaint が偽なら 0x1C)、大きさが変わるときだけ
+  WM_NCCALCSIZE (wParam 1)、WM_WINDOWPOSCHANGED (隠れているので、bRepaint によらず 0x1C)。位置だけなら旗に SWP_NOSIZE と SWP_NOCLIENTSIZE (0x81D)
+  で WM_MOVE だけ、大きさだけなら SWP_NOMOVE と SWP_NOCLIENTMOVE (0x101E、WM_NCCALCSIZE には 0x181E) で WM_SIZE だけが続く
+- WM_GETMINMAXINFO は重なるウィンドウだけに来る。子の WINDOWPOS と NCCALCSIZE_PARAMS の三つの長方形は、親のクライアントの左上からの座標
+  (作るときの wParam 0 の長方形は画面の座標)。最後のエラーは変えない (重なるウィンドウの最初のアイコンの問い合わせだけが 0 にする)
+- 親を動かすと、子は親のクライアントと一緒に動き、何も受け取らない
+- 見えない親の中の WS_VISIBLE の子を SW_HIDE で隠すと WM_SHOWWINDOW (0) だけが来て 0x18。もう隠れていれば何も来ずに 0。UpdateWindow は何も送らず 1
+- WM_NCCALCSIZE の既定の処理は、枠と題名の欄を除いた後の幅と高さが、どちらも 4 以上のときだけ WS_EX_CLIENTEDGE の 2 ずつを四辺から除く。足りなければ
+  縁を除かない。枠と題名の欄は足りなくても除き、右下を左上に揃える (WS_BORDER と WS_EX_CLIENTEDGE の両方のポップアップも同じ順。golden には入れていない)
+- EndDialog の後の WM_UPDATEUISTATE は、最後の入力がキーかマウスかで来たり来なかったりする (golden には書かない)
+
 ## 隠れたウィンドウの上の一行の入力欄 (guest/editchild.golden、808 実機、2026-12-22、体験版 4025)
 
 - WS_CLIPCHILDREN の隠れたポップアップへの CreateWindowExA("edit") は、WS_VISIBLE を渡さなければ親へ WM_PARENTNOTIFY だけを送る。
@@ -954,11 +976,11 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - 隠れたウィンドウの SetWindowPos (NOZORDER | NOACTIVATE = 0x14) は WM_WINDOWPOSCHANGING (0x14。太い枠なら既定の処理が WM_GETMINMAXINFO) の後、今の長方形と同じなら終わる。位置だけ変われば WM_NCCALCSIZE は無く WM_WINDOWPOSCHANGED (0x81D) と WM_MOVE、大きさだけなら WM_NCCALCSIZE (0x181E)・WM_WINDOWPOSCHANGED (0x101E)・WM_SIZE、両方なら WM_NCCALCSIZE (0x181C)・WM_WINDOWPOSCHANGED (0x1C)・WM_MOVE・WM_SIZE。どれも TRUE で最後のエラーは変えない。
 - GetScrollInfo は、スクロールバーの情報の無いウィンドウでは FALSE と ERROR_NO_SCROLLBARS (0x5A7)、受け手には何も書かない。平らなスクロールバーとの関わりは [comctl32.md](comctl32.md)。
 
-## 隠れた子の MoveWindow と、子を見せる ShowWindow の指定 (guest/childmove.golden、CI の windows-2025、2026-12-22、16 ビットの SkiFree)
+## 隠れた子の MoveWindow と、子を見せる ShowWindow の指定 (guest/clipmove.golden、CI の windows-2025、2026-12-22、16 ビットの SkiFree)
 
 - 見える親の隠れた子の MoveWindow: WM_WINDOWPOSCHANGING (旗 0x14、描き直しを求めなければ 0x1C。負の大きさは 0)。同じ長方形ならそれで終わり。大きさが変われば WM_NCCALCSIZE (1)。WM_WINDOWPOSCHANGED の旗は、位置と大きさなら 0x1C、位置だけなら 0x81D、大きさだけなら 0x101E。
 - SW_SHOWNORMAL・SW_SHOWNOACTIVATE・SW_SHOWNA・SW_RESTORE・SW_SHOWDEFAULT は、子では SW_SHOW と同じ列で 0。見えていれば何も送らず 0x18。
-- 親が WS_CLIPCHILDREN なら、子の WM_NCPAINT と WM_ERASEBKGND は ShowWindow の中で届く。無ければ (guest/childshow.golden) 子の最初の WM_PAINT の処理まで待つ。
+- 親が WS_CLIPCHILDREN なら、子の WM_NCPAINT と WM_ERASEBKGND は ShowWindow の中で届く。無ければ (guest/childshow.golden) 子の最初の WM_PAINT の処理まで待つ。親がそれ自身も子なら (guest/sfxpress.golden の view)、親へは WM_ERASEBKGND も届かない。
 
 ## 隠れた枠つきのウィンドウの枠を変える SetWindowPos (guest/swpnoz.golden、808、2026-12-21、体験版 e155)
 

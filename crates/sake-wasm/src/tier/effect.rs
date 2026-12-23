@@ -8,7 +8,7 @@ mod packed;
 mod vector;
 mod x87;
 
-use sake_ssa::ir::{Effect, EffectId, Node, Step, Unit, Value};
+use sake_ssa::ir::{Effect, Step, Unit, Value};
 use wasm_encoder::Instruction;
 
 use super::{FIRST_VALUE, Tier, local};
@@ -25,7 +25,7 @@ impl Tier<'_> {
         match effect {
             Effect::Load { addr, width } => {
                 let len = width.bytes();
-                crate::fast::open(&mut self.code, crate::fast::Access::Load(width), local(self.block, addr), self.entry, self.bases);
+                crate::fast::open_known(&mut self.code, crate::fast::Access::Load(width), local(self.block, addr), self.entry, self.bases, self.block.constant(addr));
                 self.op(Instruction::LocalGet(local(self.block, addr)));
                 self.konst(len);
                 self.op(Instruction::Call(Import::Load.index()));
@@ -41,7 +41,7 @@ impl Tier<'_> {
             }
             // 受け渡しの領域へ写す (欄の読み出しがすぐ後に続く: Block::well_formed)。
             Effect::LoadWide { addr, span } => {
-                crate::fast::open(&mut self.code, crate::fast::Access::LoadWide(span), local(self.block, addr), self.entry, self.bases);
+                crate::fast::open_known(&mut self.code, crate::fast::Access::LoadWide(span), local(self.block, addr), self.entry, self.bases, self.block.constant(addr));
                 self.op(Instruction::LocalGet(local(self.block, addr)));
                 self.konst(span.bytes());
                 self.op(Instruction::Call(Import::Load.index()));
@@ -68,7 +68,7 @@ impl Tier<'_> {
                     }
                     crate::fast::Wide::Lanes(lanes)
                 };
-                crate::fast::open(&mut self.code, crate::fast::Access::StoreWide(span, wide), local(self.block, addr), self.entry, self.bases);
+                crate::fast::open_known(&mut self.code, crate::fast::Access::StoreWide(span, wide), local(self.block, addr), self.entry, self.bases, self.block.constant(addr));
                 match halves {
                     Some(halves) => {
                         for (at, half) in (0..span.bytes()).step_by(8).zip(halves) {
@@ -106,7 +106,7 @@ impl Tier<'_> {
             },
             Effect::Store { addr, value, width } => {
                 let len = width.bytes();
-                crate::fast::open(&mut self.code, crate::fast::Access::Store(width, local(self.block, value)), local(self.block, addr), self.entry, self.bases);
+                crate::fast::open_known(&mut self.code, crate::fast::Access::Store(width, local(self.block, value)), local(self.block, addr), self.entry, self.bases, self.block.constant(addr));
                 self.konst(0);
                 self.op(Instruction::LocalGet(local(self.block, value)));
                 self.op(match width {
@@ -131,7 +131,7 @@ impl Tier<'_> {
     /// スタックの上の i32 を作用 `k` の値の局所変数へ置く (値を使わなければ捨てる)。
     #[flux_rs::spec(fn(&mut Self, u32) -> ())]
     pub(in crate::tier) fn yielded(&mut self, k: u32) {
-        if let Some(at_node) = self.block.nodes.iter().position(|node| *node == Node::Load(EffectId(k))) {
+        if let Some(at_node) = usize::try_from(k).ok().and_then(|at| self.loaded.get(at)).copied().flatten() {
             self.op(Instruction::LocalSet(FIRST_VALUE.saturating_add(u32::try_from(at_node).unwrap_or(u32::MAX))));
             if let Some(slot) = self.done.get_mut(at_node) {
                 *slot = true;
@@ -156,8 +156,7 @@ impl Tier<'_> {
         self.op(Instruction::LocalGet(local(self.block, addr)));
         self.konst(len);
         self.op(Instruction::Call(Import::Store.index()));
-        self.op(Instruction::LocalSet(self.status));
-        self.op(Instruction::LocalGet(self.status));
+        self.op(Instruction::LocalTee(self.status));
         self.op(Instruction::I32Const(Stored::Fault.number()));
         self.op(Instruction::I32Eq);
         self.exit_if(before, step, Code::Fault);

@@ -17,14 +17,15 @@ struct Runtime {
     machine: Machine,
 }
 
-/// kernelbase は kernel32 の関数を結びつける先で、自分の中のスレッドの置き場も kernel32 を使う。kernelbase と quartz は初期化する状態を
+/// kernelbase は kernel32 の関数を結びつける先で、自分の中のスレッドの置き場も kernel32 を使う。kernelbase・quartz・sakeweb は初期化する状態を
 /// 持たないので、初期化の関数を置かない (読み込みで何も呼ばない)。kernelbase64 は x64 のプログラムに置く kernelbase.dll で、同じ源から作り、
-/// x64 の置き場に同じ名前で置く。
-const RUNTIMES: [Runtime; 4] = [
+/// x64 の置き場に同じ名前で置く。sakeweb は IE の WebBrowser の部品で、ole32 の CoCreateInstance が使う間だけ読み込む。
+const RUNTIMES: [Runtime; 5] = [
     Runtime { name: "msvcrt", base: "/base:0x77000000", sources: &["msvcrt"], imports: &["kernel32"], entry: DllEntry::DllMain, machine: Machine::X86 },
     Runtime { name: "kernelbase", base: "/base:0x76F00000", sources: &["kernelbase", "overlapped", "lane", "pool", "threadpool"], imports: &["kernel32"], entry: DllEntry::Absent, machine: Machine::X86 },
     Runtime { name: "quartz", base: "/base:0x6F000000", sources: &["quartz"], imports: &["kernel32", "user32", "ole32", "dsound"], entry: DllEntry::Absent, machine: Machine::X86 },
     Runtime { name: "kernelbase64", base: "/base:0x76E00000", sources: &["kernelbase"], imports: &["kernel32"], entry: DllEntry::Absent, machine: Machine::X64 },
+    Runtime { name: "sakeweb", base: "/base:0x76E00000", sources: &["sakeweb"], imports: &["kernel32", "user32"], entry: DllEntry::Absent, machine: Machine::X86 },
 ];
 
 fn build() -> Result<(), String> {

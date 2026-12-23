@@ -198,12 +198,12 @@ fn get_raw_input_data(ctx: &mut Ctx<'_, '_, User>, (handle, command, data, size,
     }
     let thread = ctx.thread();
     let mut found: Option<Raw> = None;
-    for (owner, queue) in ctx.dll().queues.slots() {
-        if let Some((_, raw)) = queue.raw.filter(|(given, _)| *given == handle) {
+    for (owner, (given, raw)) in &ctx.dll().raws {
+        if *given == handle {
             if *owner != thread {
                 return Err(unsupported(API, InputCase::OtherThreadsRawInput));
             }
-            found = Some(raw);
+            found = Some(*raw);
         }
     }
     let room = abi::read_value::<u32>(ctx.process(), ctx.env(), Va::new(size)).or_unsupported(API, User32Case::UnwritableOut)?;

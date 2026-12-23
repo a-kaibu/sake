@@ -132,7 +132,7 @@ def verified(report, names):
     """cargo kani の記録が、`names` の全ての証明の成功だけを含むことを確かめ、証明 -> 秒 を返す。"""
     results = report["verification_results"]["results"]
     failed = sorted(row["harness_id"] for row in results if row["status"] != "Success")
-    require(not failed, f"失敗した証明 (上限 {LIMIT} 秒): {failed}")
+    require(not failed, f"失敗した証明 (上限 {LIMIT} 秒・{ROOM >> 30} GB。検査が一つも失敗していなければメモリ不足): {failed}")
     same([row["harness_id"] for row in results], names, "走った証明とソースの証明")
     summary = report["verification_results"]["summary"]
     require(summary["status"] == "completed", f"cargo kani が最後まで走らなかった: {summary['status']}")
@@ -192,16 +192,16 @@ def bounded(room=ROOM):
     resource.setrlimit(resource.RLIMIT_AS, (room, room))
 
 
-def shares(count):
-    """`count` 個の証明を解く組の一覧 (`番目/数`)。"""
-    total = max(1, -(-count // PER_JOB))
+def shares(count, room=PER_JOB):
+    """`count` 個の証明か試験を、`room` 個までの組に分けた一覧 (`番目/数`)。"""
+    total = max(1, -(-count // room))
     return [f"{at}/{total}" for at in range(total)]
 
 
 def shared(names, share):
-    """証明 `names` のうち組 `share` のもの。重い証明は同じ部品に固まっているので、並びの順に一つずつ配る。"""
+    """証明か試験 `names` のうち組 `share` のもの。重いものは同じ部品に固まっているので、並びの順に一つずつ配る。"""
     at, total = map(int, share.split("/"))
-    require(0 <= at < total, f"KANI_SHARE は 番目/数: {share}")
+    require(0 <= at < total, f"組は 番目/数: {share}")
     return sorted(names)[at::total]
 
 

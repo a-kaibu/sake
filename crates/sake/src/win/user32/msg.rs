@@ -351,7 +351,7 @@ pub(super) fn read_msg(ctx: &mut Ctx<'_, '_, User>, msg: u32) -> Result<Result<M
     })
 }
 
-/// TIMERPROC のある WM_TIMER はそれを呼ぶ。hwnd が 0 なら 0。無効なウィンドウは INVALID_WINDOW_HANDLE で 0。そうでなければ手続きを呼び、その値を返す (WM_PAINT は [`super::paint::painted`] の後で)。MSG を読めなければ access violation。
+/// TIMERPROC のある WM_TIMER はそれを呼ぶ。キャレットの点滅は反転して 0。hwnd が 0 なら 0。無効なウィンドウは INVALID_WINDOW_HANDLE で 0。そうでなければ手続きを呼び、その値を返す (WM_PAINT は [`super::paint::painted`] の後で)。MSG を読めなければ access violation。
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn dispatch_message_a(ctx: &mut Ctx<'_, '_, User>, (msg,): (u32,)) -> Result<Reply, End> {
     dispatch_message(ctx, Encoding::Ansi, msg)
@@ -427,6 +427,10 @@ pub(super) fn dispatch(ctx: &mut Ctx<'_, '_, User>, Message { hwnd, message, wpa
         let args = [hwnd, WM_TIMER, wparam, now].map(Arg::Value).to_vec();
         // 手続きの EAX をそのまま返す (TIMERPROC は値を返さない型だが、Windows 実機はそうする)。
         return Ok(Reply::Call(Callback { target: lparam, args, then: caller.then() }));
+    }
+    if super::control::caret::blinks(message, wparam, lparam) {
+        super::control::caret::blink(ctx, Hwnd(hwnd))?;
+        return Ok(Reply::Return(0));
     }
     if hwnd == 0 {
         return Ok(Reply::Return(0));

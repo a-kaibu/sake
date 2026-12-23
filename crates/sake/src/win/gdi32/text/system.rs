@@ -906,22 +906,21 @@ pub(super) fn text_face(files: &[FontFile], face: SystemFace, logical: &Font) ->
     ansi(family, face.code_page).ok_or(SystemError::Unmeasured)
 }
 
-/// ダイアログのテンプレートの書体の論理フォントの lfPitchAndFamily: 面の名前 `choice` で選んだ、行の幅が可変の (`fixed` でない) 面。
+/// ダイアログのテンプレートの書体の論理フォントの lfPitchAndFamily: 面の名前 `choice` で選んだ、等幅か (`fixed`) の面。
 ///
-/// Windows 実機 (guest/fontsubst.ja-golden の dialog.* の pitch): 932 で面の名前そのもの (MS UI Gothic) なら 0x32 (VARIABLE_PITCH |
-/// FF_MODERN)、別名 (MS Shell Dlg) なら 0。
+/// Windows 実機 (guest/dlgpitch.ja-golden の pitch、別名は guest/fontsubst.ja-golden の dialog.*): 932 の DLGTEMPLATEEX (`extended`) で
+/// 面の名前そのもの (英語でも日本語でも) なら FF_MODERN (0x30) と FIXED_PITCH (1) か VARIABLE_PITCH (2)。古い DLGTEMPLATE と、
+/// 別名 (MS Shell Dlg) なら 0。DS_SHELLFONT の有る無しでは変わらない。
 ///
 /// # 契約
-/// - 拒む: 932 の等幅の面は測っていないので `None`
-/// - 後: 上の値。1252 は 0 (Windows guest/dxmenuja.golden) @kani(gdi_dialog_pitch) @test(sake::guests fontsubst_matches_japanese_windows)
+/// - 後: 上の値。1252 は 0 (Windows guest/dxmenuja.golden) @kani(gdi_dialog_pitch) @test(sake::guests dlgpitch_matches_japanese_windows) @test(sake::guests fontsubst_matches_japanese_windows)
 ///
-/// 篩型で絞らない: 選んだ訳と等幅かで分けるだけ
-#[flux_rs::spec(fn(Choice, CodePage, bool) -> Option<u8>)]
-pub(super) const fn dialog_pitch(choice: Choice, code_page: CodePage, fixed: bool) -> Option<u8> {
-    match (choice, code_page, fixed) {
-        (Choice::Named, CodePage::Japanese, true) => None,
-        (Choice::Named, CodePage::Japanese, false) => Some(0x32),
-        (Choice::Substituted | Choice::Shell | Choice::Mapped, CodePage::Japanese, _) | (_, CodePage::Western, _) => Some(0),
+/// 篩型で絞らない: 選んだ訳とテンプレートの形と等幅かで分けるだけ
+#[flux_rs::spec(fn(Choice, CodePage, bool, bool) -> u8)]
+pub(super) const fn dialog_pitch(choice: Choice, code_page: CodePage, extended: bool, fixed: bool) -> u8 {
+    match (choice, code_page) {
+        (Choice::Named, CodePage::Japanese) if extended => if fixed { 0x31 } else { 0x32 },
+        (Choice::Named | Choice::Substituted | Choice::Shell | Choice::Mapped, CodePage::Japanese | CodePage::Western) => 0,
     }
 }
 

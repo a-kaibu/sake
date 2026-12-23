@@ -160,6 +160,18 @@ impl Rect<i32> {
         Some(Rect { left, top, right: left.checked_add(i32::try_from(width).ok()?)?, bottom: top.checked_add(i32::try_from(height).ok()?)? })
     }
 
+    /// 平行に動かす (32 ビットで回る)。
+    ///
+    /// # 契約
+    /// - 後: 四辺に (dx, dy) を足した矩形で、(-dx, -dy) だけ動かせば元に戻る @kani(user_wrapped_rect)
+    #[must_use]
+    ///
+    /// 篩型で絞らない: 座標はどの値でも (32 ビットで回して足すだけ)
+    #[flux_rs::spec(fn(Self, i32, i32) -> Rect<i32>)]
+    pub const fn wrapped(self, dx: i32, dy: i32) -> Rect<i32> {
+        Rect { left: self.left.wrapping_add(dx), top: self.top.wrapping_add(dy), right: self.right.wrapping_add(dx), bottom: self.bottom.wrapping_add(dy) }
+    }
+
     /// 平行に動かす。
     ///
     /// # 契約

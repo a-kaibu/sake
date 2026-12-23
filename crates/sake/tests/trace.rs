@@ -7,7 +7,7 @@ use kome::{Budget, Duration, Limits};
 use proptest::prelude::*;
 use sake::end::End;
 use sake_host_fake::{Behavior, CancelPolicy, FakeHost, Timing};
-use sake::host::{SoundFormat, SoundSample, SoundSpeed, SoundStream, StorageError};
+use sake::host::{Browser, Page, PagePlace, PageView, SoundFormat, SoundSample, SoundSpeed, SoundStream, StorageError};
 use sake::run::{Options, Outcome, Reference};
 use sake::trace::{self, Event, Keep, ReplayError, SoundKey, Trace, text};
 use sake_testkit::{AUDIO, CLOCK, CLOCK_GOLDEN, EXIT_DURING_READ, FINDFILE, FINDFILE_EXIT, FOLDERS, FOLDERS_EXIT, GUI, MOVECOPY, MOVECOPY_EXIT, HEADLESS, HEADLESS_DATA, HEADLESS_GOLDEN};
@@ -285,6 +285,51 @@ fn a_changed_frame_or_sound_is_found() {
     }
 }
 
+/// HTML の部品の変化は、記録のテキストを通しても同じに再生され、一つでも変えるとちょうどその位置で食い違う。
+#[test]
+fn a_changed_page_is_found() {
+    let view = PageView(0x1_0002);
+    let place = PagePlace { left: -3, top: 14, width: 461, height: 198, shown: false };
+    let pages = [
+        Page::Open { view, place },
+        Page::Load { view, at: kome::Instant::from_nanos(5), html: b"<html></html>".to_vec() },
+        Page::Place { view, place: PagePlace { shown: true, ..place } },
+        Page::Close { view },
+    ];
+    let mut recorder = trace::Recorder::new(FakeHost::new(Behavior::default()));
+    for page in &pages {
+        recorder.page(page.clone());
+    }
+    let (host, events) = recorder.into_parts();
+    assert_eq!(host.pages(), pages);
+    let read: Vec<Event> = events.iter().map(|event| text::event(&text::line(event), 1).unwrap()).collect();
+    assert_eq!(read, events);
+    let replayed = |shown: &[Page]| {
+        let mut replayer = trace::Replayer::new(events.clone());
+        for page in shown {
+            replayer.page(page.clone());
+        }
+        replayer.finish().map_err(|divergence| divergence.index)
+    };
+    assert_eq!(replayed(&pages), Ok(()));
+    let other = PageView(1);
+    let changes = [
+        (0, Page::Open { view: other, place }),
+        (0, Page::Open { view, place: PagePlace { width: 460, ..place } }),
+        (0, Page::Place { view, place }),
+        (1, Page::Load { view, at: kome::Instant::from_nanos(6), html: b"<html></html>".to_vec() }),
+        (1, Page::Load { view, at: kome::Instant::from_nanos(5), html: b"<html><html>".to_vec() }),
+        (1, Page::Load { view, at: kome::Instant::from_nanos(5), html: b"<html></htmL>".to_vec() }),
+        (2, Page::Place { view, place }),
+        (3, Page::Close { view: other }),
+    ];
+    for (at, change) in changes {
+        let mut shown = pages.clone();
+        shown[at] = change;
+        assert_eq!(replayed(&shown), Err(at), "{:?}", shown[at]);
+    }
+}
+
 #[test]
 fn another_image_or_setting_or_runtime_is_refused() {
     let (_, trace) = record(HEADLESS, Behavior::default(), Options::default());
@@ -391,6 +436,9 @@ fn the_text_format_is_refused_line_by_line() {
     for refused in ["relocate 61 62 rename keep ok 1", "relocate 61 62 move maybe ok 1", "relocate 61 62 copy keep fine", "relocate 61 62 copy keep ok"] {
         assert!(matches!(text::event(refused, 1), Err(ReplayError::Format { .. })), "{refused}");
     }
+    for refused in ["page paint 1", "page open 1 0 0 4 4 seen", "page open 1 0 0 -4 4 shown", "page place 1 0 0 4 4", "page load 1 0 3 abc", "page close 1 2"] {
+        assert!(matches!(text::event(refused, 1), Err(ReplayError::Format { .. })), "{refused}");
+    }
     assert!(matches!(text::event("list . err not-found", 1), Ok(Event::List { result: Err(StorageError::NotFound), .. })));
 }
 
@@ -486,18 +534,21 @@ proptest! {
 
     /// 組み込んだ C のランタイムの DLL のどのバイトが変わっても、ランタイムの識別が変わる (ソースのハッシュが同じでも、組み込みの DLL だけが違うランタイムを見分ける。レビュー c874c9f §1.4)。
     #[test]
-    fn the_runtime_identity_changes_with_any_byte_of_the_embedded_crt(at in any::<prop::sample::Index>(), flip in 1u8..=255) {
+    fn the_runtime_identity_changes_with_any_byte_of_the_embedded_crt(which in any::<prop::sample::Index>(), at in any::<prop::sample::Index>(), flip in 1u8..=255) {
         let ours = trace::embedded(&sake_crt::EMBEDDED);
         let named = format!(" crt {ours} ");
         prop_assert!(trace::runtime().contains(&named));
-        let (name, bytes) = sake_crt::EMBEDDED[0];
+        let slot = which.index(sake_crt::EMBEDDED.len());
+        let (name, bytes) = sake_crt::EMBEDDED[slot];
         let mut changed = bytes.to_vec();
         let position = at.index(changed.len());
         changed[position] ^= flip;
-        let theirs = trace::embedded(&[(name, &changed)]);
-        prop_assert_ne!(&theirs, &ours);
+        let mut others = sake_crt::EMBEDDED.to_vec();
+        others[slot] = (name, &changed);
+        prop_assert_ne!(&trace::embedded(&others), &ours);
         // 名前だけが違っても違う。
-        prop_assert_ne!(trace::embedded(&[("msvcr71.dll", bytes)]), ours);
+        others[slot] = ("msvcr71.dll", bytes);
+        prop_assert_ne!(trace::embedded(&others), ours);
     }
 }
 
@@ -505,10 +556,11 @@ proptest! {
 #[test]
 fn a_trace_of_another_embedded_crt_is_refused() {
     let ours = trace::embedded(&sake_crt::EMBEDDED);
-    let (name, bytes) = sake_crt::EMBEDDED[0];
-    let mut changed = bytes.to_vec();
+    let mut changed = sake_crt::WEB_BROWSER.to_vec();
     changed[0] ^= 1;
-    let theirs = trace::embedded(&[(name, &changed)]);
+    let mut others = sake_crt::EMBEDDED.to_vec();
+    others[3].1 = &changed;
+    let theirs = trace::embedded(&others);
     let (_, recorded) = record(HEADLESS, Behavior::default(), Options::default());
     let mut other = recorded;
     other.header.runtime = trace::runtime().replace(&ours, &theirs);

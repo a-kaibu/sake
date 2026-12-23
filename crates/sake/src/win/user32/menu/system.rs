@@ -285,7 +285,7 @@ fn remove_menu(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -> Result<Rep
 fn forget_layout(ctx: &mut Ctx<'_, '_, User>, menu: u32) {
     for window in ctx.dll_mut().windows.values_mut() {
         if let Some(placed) = window.menu.as_mut().filter(|placed| placed.handle == menu) {
-            placed.items.clear();
+            placed.items = Box::default();
         }
     }
 }

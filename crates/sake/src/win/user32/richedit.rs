@@ -27,7 +27,7 @@ use crate::win::{Reply, state};
 use super::child::WM_PARENTNOTIFY;
 use super::control::{self, Control, Kind, SystemClass};
 use super::family::Family;
-use super::{Hwnd, Role, class_key};
+use super::{Encoding, Hwnd, Role, class_key};
 
 /// RichEdit のクラスの様式 (CS_GLOBALCLASS | CS_PARENTDC | CS_DBLCLKS、guest/richedit.golden の style)。
 pub(super) const CLASS_STYLE: u32 = 0x4000 | 0x0080 | 0x0008;
@@ -53,6 +53,24 @@ const WM_DESTROY: u32 = 0x0002;
 const WM_NCDESTROY: u32 = 0x0082;
 /// EM_GETLIMITTEXT。
 const EM_GETLIMITTEXT: u32 = 0x00D5;
+/// EM_GETLINECOUNT。
+const EM_GETLINECOUNT: u32 = 0x00BA;
+/// EM_LINEINDEX。
+const EM_LINEINDEX: u32 = 0x00BB;
+/// EM_REPLACESEL。
+const EM_REPLACESEL: u32 = 0x00C2;
+/// EM_GETFIRSTVISIBLELINE。
+const EM_GETFIRSTVISIBLELINE: u32 = 0x00CE;
+/// EM_POSFROMCHAR。
+const EM_POSFROMCHAR: u32 = 0x00D6;
+/// WM_PRINTCLIENT。
+const WM_PRINTCLIENT: u32 = 0x0318;
+/// EM_GETCHARFORMAT。
+const EM_GETCHARFORMAT: u32 = 0x043A;
+/// EM_GETEVENTMASK。
+const EM_GETEVENTMASK: u32 = 0x043B;
+/// EM_SETCHARFORMAT。
+const EM_SETCHARFORMAT: u32 = 0x0444;
 /// EM_EXLIMITTEXT。
 pub(super) const EM_EXLIMITTEXT: u32 = 0x0435;
 
@@ -196,12 +214,12 @@ pub(super) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], class: 
     }
     let origin = ctx.dll().window(parent).map(|window| (window.client.left, window.client.top)).ok_or(state("ダイアログが無い"))?;
     let window = super::control::child::child_rect(origin, [x, y, cx, cy]);
-    let style = style & !WS_VSCROLL;
     let ex_style = control::WS_EX_CLIENTEDGE;
     let client = super::dialog::inset(window, super::dialog::child_edge(style, ex_style));
-    let kind = Kind::RichEdit { limit: DEFAULT_LIMIT };
+    let kind = Kind::RichEdit { limit: DEFAULT_LIMIT, whole: false };
     let created_error = kind.created_error();
     let prepares = kind.prepares(style);
+    let style = style & !WS_VSCROLL;
     let shape = super::dialog::Shape {
         class, style, ex_style, window, client, text: crate::text::Wide::default(),
         family: Family::Child { parent: dialog.hwnd(), id: menu }, role: Role::Control(Control::new(kind, 0)),
@@ -229,32 +247,49 @@ pub(super) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], class: 
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32, u32) -> Result<Reply, End>)]
 pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Result<Reply, End> {
     const API: &str = "ControlProc";
-    let Some(Role::Control(Control { kind: Kind::RichEdit { limit }, .. })) = ctx.dll().window(hwnd.0).map(|window| &window.role) else {
+    let Some(Role::Control(Control { kind: Kind::RichEdit { limit, .. }, .. })) = ctx.dll().window(hwnd.0).map(|window| &window.role) else {
         return Err(state("RICHEDIT でない"));
     };
     let limit = *limit;
     match message {
-        control::WM_GETFONT | WM_DESTROY | WM_NCDESTROY => Ok(Reply::Return(0)),
         WM_GETTEXTLENGTH => super::wintext::default_text_length(ctx, super::Encoding::Ansi, hwnd).map(Reply::Return),
         EM_GETLIMITTEXT => Ok(Reply::Return(limit)),
         control::WM_SETFONT => {
             if super::family::shown(ctx.dll(), hwnd) {
                 return Err(unsupported(API, User32Case::VisibleControlRepaint));
             }
+            // WM_GETFONT は 0 のまま、書体だけを替える (guest/sfxrich.ja-golden の fonted)。
+            control::set_font(ctx, hwnd, wparam)?;
             ctx.fail(WinError::INVALID_HANDLE, 1)
         }
         EM_EXLIMITTEXT => {
             if wparam != 0 || lparam == 0 {
                 return Err(unsupported(API, User32Case::UnmeasuredRichEditMessage));
             }
-            if let Some(Role::Control(Control { kind: Kind::RichEdit { limit }, .. })) = ctx.dll_mut().windows.get_mut(&hwnd).map(|window| &mut window.role) {
+            if let Some(Role::Control(Control { kind: Kind::RichEdit { limit, .. }, .. })) = ctx.dll_mut().windows.get_mut(&hwnd).map(|window| &mut window.role) {
                 *limit = lparam;
             }
             Ok(Reply::Return(0))
         }
+        control::edit::EM_GETSEL => text::selected(ctx, hwnd, (wparam, lparam)),
+        control::focus::EM_SETSEL => text::select(ctx, hwnd, wparam, lparam),
+        EM_REPLACESEL => text::append(ctx, hwnd, wparam, lparam),
+        EM_GETCHARFORMAT => text::format(ctx, hwnd, lparam),
+        EM_SETCHARFORMAT => text::set_format(ctx, hwnd, wparam, lparam),
+        EM_GETLINECOUNT => text::line_count(ctx, hwnd),
+        EM_LINEINDEX => text::line_index(ctx, hwnd, wparam),
+        EM_GETFIRSTVISIBLELINE => text::first_line(ctx, hwnd),
+        EM_POSFROMCHAR => text::position(ctx, hwnd, wparam, lparam),
+        super::wintext::WM_GETTEXT => super::wintext::default_get_text(ctx, Encoding::Ansi, hwnd, wparam, lparam),
+        // 知らせの印は初めから 0、WM_PRINTCLIENT は何も描かない (guest/sfxrich.ja-golden の events・one)。
+        control::WM_GETFONT | WM_DESTROY | WM_NCDESTROY | EM_GETEVENTMASK | WM_PRINTCLIENT | super::seq::WM_IME_SETCONTEXT => Ok(Reply::Return(0)),
+        super::seq::WM_SETFOCUS | super::seq::WM_KILLFOCUS => control::focus::edit(ctx, hwnd, message),
+        super::retrieve::WM_PAINT => control::paint::paint_message(ctx, hwnd),
         _ => Err(unsupported(API, User32Case::UnmeasuredRichEditMessage)),
     }
 }
+
+pub(super) mod text;
 
 #[cfg(test)]
 mod tests {

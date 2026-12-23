@@ -44,7 +44,7 @@ const STARTUP_INFO_LEN: u32 = 68;
 /// 親が標準のハンドルを渡した印。
 const STARTF_USESTDHANDLES: u32 = 0x100;
 /// 起動の情報のデスクトップの名前。
-const DESKTOP: &[u8] = b"WinSta0\\Default";
+const DESKTOP: [u8; 15] = *b"WinSta0\\Default";
 
 /// プロセスの名前とコマンド行。
 #[derive(Debug, Default)]
@@ -115,7 +115,7 @@ impl Windows {
         let mut text = to_ansi(command)?;
         text.push(0);
         let desktop_at = u32::try_from(text.len()).map_err(|_| state("コマンド行の長さ"))?;
-        text.extend_from_slice(DESKTOP);
+        text.extend_from_slice(&DESKTOP);
         text.push(0);
         let title_at = u32::try_from(text.len()).map_err(|_| state("コマンド行の長さ"))?;
         text.extend_from_slice(&exe_ansi);

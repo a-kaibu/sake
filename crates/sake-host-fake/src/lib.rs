@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 
-use sake::host::{Change, Clock, WallClock, Work, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Output, Pending, Opened, Ready, Relocate, Relocation, Sound, SoundStream, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use sake::host::{Browser, Page, Change, Clock, WallClock, Work, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Output, Pending, Opened, Ready, Relocate, Relocation, Sound, SoundStream, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 use sake::svc::audio::Ring;
 use sake::guest::{host_len, len64};
 use sake::run::{Options, Outcome, Program, Reference, run_program};
@@ -577,6 +577,21 @@ impl FakeHost {
         frames
     }
 
+    /// HTML の部品の変化 (受けた順)。
+    ///
+    /// # 契約
+    /// - 後: 受けた出力のうちの HTML の部品の変化 (受けた順) @test(the_fake_host_follows_the_model)
+    #[must_use]
+    pub fn pages(&self) -> Vec<Page> {
+        let mut pages = Vec::new();
+        for output in &self.outputs {
+            if let Output::Page(page) = output {
+                pages.push(page.clone());
+            }
+        }
+        pages
+    }
+
     /// 音声の callback として、流れ `stream` の列から `out` を埋める。流れが無ければ `false`。
     ///
     /// # 契約
@@ -651,6 +666,15 @@ impl Speaker for FakeHost {
             Sound::Music { .. } | Sound::Speed { .. } | Sound::Close { .. } | Sound::Volume { .. } => {}
         }
         self.outputs.push(Output::Sound(sound));
+    }
+}
+
+impl Browser for FakeHost {
+    /// # 契約
+    /// - 後: HTML の部品の変化を受けた出力の終わりに足す @test(the_fake_host_follows_the_model)
+    /// - 変える: self.outputs
+    fn page(&mut self, page: Page) {
+        self.outputs.push(Output::Page(page));
     }
 }
 

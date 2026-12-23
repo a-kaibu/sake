@@ -13,6 +13,10 @@ pub const MSVCRT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/msvcrt.dll")
 /// kernelbase.dll (`guest/crt/kernelbase.c`): ユーザーモードだけで済む kernel32 の関数。
 pub const KERNELBASE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/kernelbase.dll"));
 
+/// IE の WebBrowser の部品 (`guest/crt/sakeweb.c`)。ゲストが名前で読み込む DLL ではなく、ole32 の CoCreateInstance が
+/// Shell.Explorer を作るときに読み込む。
+pub const WEB_BROWSER: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/sakeweb.dll"));
+
 /// quartz.dll (`guest/crt/quartz.c`): DirectShow のフィルタグラフと標本の入れ物。
 pub const QUARTZ: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/quartz.dll"));
 
@@ -23,4 +27,4 @@ pub const KERNELBASE64: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/x64/ke
 pub const RUNTIMES: [(&str, &[u8]); 3] = [("msvcrt.dll", MSVCRT), ("kernelbase.dll", KERNELBASE), ("quartz.dll", QUARTZ)];
 
 /// 組み込んだ DLL の全て (x64 のものを含む)。記録の再生が、同じランタイムかをこの中身で見分ける。
-pub const EMBEDDED: [(&str, &[u8]); 4] = [("msvcrt.dll", MSVCRT), ("kernelbase.dll", KERNELBASE), ("quartz.dll", QUARTZ), ("x64/kernelbase.dll", KERNELBASE64)];
+pub const EMBEDDED: [(&str, &[u8]); 5] = [("msvcrt.dll", MSVCRT), ("kernelbase.dll", KERNELBASE), ("quartz.dll", QUARTZ), ("x64/kernelbase.dll", KERNELBASE64), ("sakeweb.dll", WEB_BROWSER)];

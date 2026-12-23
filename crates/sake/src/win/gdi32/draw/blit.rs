@@ -181,6 +181,23 @@ pub(in crate::win::gdi32) fn mask_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, wid
 }
 
 
+/// 伸縮する転送 (StretchBlt・PlgBlt) が何もしないで返す答え。DC が NULL なら FALSE、幅か高さが 0 か負なら
+/// 何もせず TRUE (実機で測った — guest/gdistr.golden の zero.width・neg.width)。
+///
+/// # 契約
+/// - 拒む: 失敗しない
+/// - 後: 何もしないならその答え、転送するなら `None` @kani(gdi_nothing_to_stretch)
+/// - 変える: なし
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (確かめるだけ)
+#[flux_rs::spec(fn(u32, u32, u32) -> Option<Reply>)]
+pub(super) fn nothing_to_stretch(dc: u32, width: u32, height: u32) -> Option<Reply> {
+    if dc == 0 {
+        return Some(Reply::Return(FALSE));
+    }
+    (width.cast_signed() <= 0 || height.cast_signed() <= 0).then_some(Reply::Return(TRUE))
+}
+
 /// GDI の PlgBlt: 転送元の矩形を平行四辺形に写す。
 ///
 /// 実機で測った規則 (guest/gdiplg.golden):
@@ -189,17 +206,6 @@ pub(in crate::win::gdi32) fn mask_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, wid
 ///   逆の位置が転送元の矩形の内側の画素だけが写る。
 /// - DC が NULL なら FALSE。幅か高さが 0 か負でも TRUE。
 ///
-/// 伸縮する転送 (StretchBlt・PlgBlt) が何もしないで返す答え。DC が NULL なら FALSE、幅か高さが 0 か負なら
-/// 何もせず TRUE (実機で測った — guest/gdistr.golden の zero.width・neg.width)。
-#[flux_rs::spec(fn(u32, u32, u32) -> Option<Reply>)]
-fn nothing_to_stretch(dc: u32, width: u32, height: u32) -> Option<Reply> {
-    if dc == 0 {
-        return Some(Reply::Return(FALSE));
-    }
-    (width.cast_signed() <= 0 || height.cast_signed() <= 0).then_some(Reply::Return(TRUE))
-}
-
-/// 測った規則で写して TRUE。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn plg_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, source_dc, sx, sy, swidth, sheight, mask, _mx, _my): (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "PlgBlt";

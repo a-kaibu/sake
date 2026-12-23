@@ -285,4 +285,3 @@ pub(super) fn measure_memfont(ttf: &crate::win::gdi32::text::ttf::Ttf, logical: 
 pub(crate) fn memfont_extra(w: i64, extra: i64) -> i64 {
     w.checked_add(extra).unwrap_or(w).max(w.min(1))
 }
-

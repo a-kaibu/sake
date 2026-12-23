@@ -1575,6 +1575,12 @@ contract = "user32 の PeekMessageA。hwnd がスレッド環境に覚えた hwn
 verified = ["peekquiet.golden: self.empty, self.got, filter.empty, filter.range.got, filter.window.got, thread.empty, thread.got, timer.empty, timer.got, window.empty, window.other.empty, window.other.got, window.other.again.got, window.thread.empty, window.thread.got, window.timer.empty, window.timer.got", "window.golden: peek.empty, timer.none"]
 
 [[function]]
+module = "sakeweb"
+name = "CreateWebBrowser"
+contract = "WebBrowser の部品を一つ作り、頼まれたインターフェイスを返す (ole32 の CoCreateInstance が CLSID の Shell.Explorer で呼ぶ)。サイトの呼び出しの順・部品のウィンドウ・答えは Windows の部品と同じで、文書は互換層の PageOpen・PageLoad・PageClose へ渡す。サイトがインターフェイスを持つと答える道は止まる。"
+verified = ["webhost.golden: create, set.site, verb.inplace, verb.uiactivate, navigate, document.load", "webleft.golden: create, moved"]
+
+[[function]]
 module = "kernelbase"
 name = "InitializeSRWLock"
 contract = "錠の 4 バイトを 0 (空き) にする。最後のエラーは変えない。"

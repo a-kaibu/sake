@@ -9,7 +9,7 @@ use crate::head::Head;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) struct Size {
     /// i32 の局所変数の数 (ENTRY から)。
-    i32s: u32,
+    pub(super) i32s: u32,
     /// SSE の浮動小数点の局所変数を持つか。
     pub(super) floats: bool,
     /// XMM の半分の i64 の局所変数の数。

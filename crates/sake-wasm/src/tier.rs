@@ -29,7 +29,7 @@ use crate::body::Body;
 use crate::compiler::Passes;
 use crate::head::Head;
 use crate::emit::at;
-use crate::plan::{DONE, reach};
+use crate::plan::DONE;
 use self::layout::Room;
 use self::sketch::{Drawn, Sketch, Style};
 
@@ -68,8 +68,12 @@ struct Tier<'a> {
     /// 出口の命令列を詰めるか。翻訳時だけ用い、実行器には渡さない。
     compact_exits: bool,
     code: Body,
+    /// 同じ整数命令内の失敗が共通に抜ける block の深さ。
+    fault_exit: Option<u32>,
     /// 本筋で計算した値。
     done: Vec<bool>,
+    /// 作用ごとの読み出しの値。
+    loaded: Vec<Option<usize>>,
     /// 本筋で計算する値 (作用と最後の statepoint から辿れる値) の番号を、決まる時の順に (同じ時なら番号の順) 並べたもの。使う値は使う値より
     /// 前に来る (値の時は使う値の時の最大)。
     order: Vec<usize>,
@@ -77,6 +81,8 @@ struct Tier<'a> {
     next: usize,
     /// 抜け道で要る値 (抜け道ごとに使い直す)。
     need: Vec<bool>,
+    /// 抜け道で計算する値の順 (再利用する作業表)。
+    pending: Vec<usize>,
     /// 局所変数に置かず、使う所で式のまま書く値 ([`inlined`])。
     inline: Vec<bool>,
     /// 作業用の局所変数。
@@ -336,6 +342,12 @@ impl Tier<'_> {
     /// スタックの上の i32 が 0 でなければ抜ける。
     #[flux_rs::spec(fn(&mut Self, Option<Step>, u32, Code) -> ())]
     fn exit_if(&mut self, step: Option<Step>, steps: u32, code: Code) {
+        if code == Code::Fault
+            && let Some(depth) = self.fault_exit
+        {
+            self.op(Instruction::BrIf(self.code.depth().saturating_sub(depth)));
+            return;
+        }
         self.op(Instruction::If(wasm_encoder::BlockType::Empty));
         self.exit(step, steps, code);
         self.op(Instruction::End);
@@ -487,7 +499,9 @@ pub(crate) fn module_with_exits(head: &Head, block: &Block, compact_exits: bool,
     }
     // $short: 周の入口へ戻して返る (Code::Short)。関数の一番外のブロック。
     tier.op(Instruction::Block(wasm_encoder::BlockType::Empty));
-    tier.op(Instruction::Loop(wasm_encoder::BlockType::Empty));
+    if loops {
+        tier.op(Instruction::Loop(wasm_encoder::BlockType::Empty));
+    }
     // 周の全ての命令を実行するだけの実行量が無ければ、何もせずに周の入口で返る。
     crate::plan::short_of(&mut tier, count);
     tier.short_if();
@@ -496,7 +510,9 @@ pub(crate) fn module_with_exits(head: &Head, block: &Block, compact_exits: bool,
         tier.again(last, count);
     }
     tier.exit(Some(last), count, Code::Next);
-    tier.op(Instruction::End);
+    if loops {
+        tier.op(Instruction::End);
+    }
     tier.op(Instruction::End);
     tier.exit(None, 0, Code::Short);
     tier.op(Instruction::End);

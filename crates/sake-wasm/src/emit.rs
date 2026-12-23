@@ -570,6 +570,18 @@ impl TargetProfile {
 pub(crate) fn module(head: &Head, insts: &[(u32, Inst)], end: u32) -> Vec<u8> {
     let mut emit = Emit::new();
     let start = insts.first().map_or(end, |(eip, _)| *eip);
+    let body = &mut emit.code;
+    enter(body, start);
+    // 記憶からレジスタとフラグを読む。
+    for index in 0..8u32 {
+        body.push(Instruction::I32Const(0));
+        body.push(Instruction::I32Load(at(abi::REGS.saturating_add(index.saturating_mul(4)), 2)));
+        body.push(Instruction::LocalSet(FIRST_REG.saturating_add(index)));
+    }
+    body.push(Instruction::I32Const(0));
+    body.push(Instruction::I32Load(at(abi::FLAGS, 2)));
+    body.push(Instruction::LocalSet(FLAGS));
+    crate::chain::materialize(body, FLAGS, head.flags());
     emit.op(Instruction::Block(BlockType::Empty));
     emit.old_flag(Flags::TF);
     emit.exit_if(Code::Interpret, start);
@@ -581,19 +593,7 @@ pub(crate) fn module(head: &Head, insts: &[(u32, Inst)], end: u32) -> Vec<u8> {
     emit.exit(Code::Next, end);
     emit.op(Instruction::End);
 
-    let mut body = Body::default();
-    enter(&mut body, start);
-    // 記憶からレジスタとフラグを読む。
-    for index in 0..8u32 {
-        body.push(Instruction::I32Const(0));
-        body.push(Instruction::I32Load(at(abi::REGS.saturating_add(index.saturating_mul(4)), 2)));
-        body.push(Instruction::LocalSet(FIRST_REG.saturating_add(index)));
-    }
-    body.push(Instruction::I32Const(0));
-    body.push(Instruction::I32Load(at(abi::FLAGS, 2)));
-    body.push(Instruction::LocalSet(FLAGS));
-    crate::chain::materialize(&mut body, FLAGS, head.flags());
-    body.append(&emit.code);
+    let mut body = emit.code;
     for index in 0..8u32 {
         body.push(Instruction::I32Const(0));
         body.push(Instruction::LocalGet(FIRST_REG.saturating_add(index)));

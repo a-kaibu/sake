@@ -1,41 +1,93 @@
-//! フォーカスを移す段と外す段。
+//! フォーカスを移す・外す段。
 
 use kome::ThreadId;
 
-use super::{API, ISC_SHOWUIALL, Send, Step, WM_IME_SETCONTEXT, WM_KILLFOCUS, WM_SETFOCUS};
 use crate::end::End;
+use crate::win::Reply;
 use crate::win::api::unsupported;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
-use crate::win::user32::{Hwnd, User};
+use crate::win::error::WinError;
+use crate::win::user32::{Hwnd, Role, User};
+
+use super::{API, Done, ISC_SHOWUIALL, Send, Step, WM_IME_SETCONTEXT, WM_KILLFOCUS, WM_SETFOCUS, run};
+
+/// スレッドのキーボードのフォーカス。
+///
+/// フォーカスを得るウィンドウには WM_IME_SETCONTEXT と WM_SETFOCUS が要るので、ウィンドウを入れられるのは、その段を作る
+/// このファイルだけ (欄を外へ見せない)。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Focus(Option<Hwnd>);
+
+impl Focus {
+    /// フォーカスのあるウィンドウ。
+    ///
+    /// # 契約
+    /// - 拒む: なし
+    /// - 後: 持つウィンドウ。無ければ `None` @test(sake::guests childnest::the_default_host_matches_windows)
+    #[must_use]
+    #[flux_rs::spec(fn(Self) -> Option<Hwnd>)]
+    pub const fn hwnd(self) -> Option<Hwnd> {
+        self.0
+    }
+
+    /// 段を送らずにフォーカスを外し (壊したウィンドウと、送り終えたウィンドウ)、持っていたウィンドウを返す。
+    ///
+    /// # 契約
+    /// - 拒む: なし
+    /// - 後: フォーカスは無い。返すのは前のウィンドウ @test(sake::guests childnest::the_default_host_matches_windows)
+    /// - 変える: self
+    #[flux_rs::spec(fn(&mut Self) -> Option<Hwnd>)]
+    pub const fn take(&mut self) -> Option<Hwnd> {
+        self.0.take()
+    }
+}
 
 /// フォーカスを `hwnd` へ移す段。
 ///
 /// # 契約
-/// - 拒む: 別の一番上の親の下のウィンドウからの移動、またはキューを作れなければ `End`
-/// - 後: 既にそのウィンドウなら何もしない。同じ一番上の親の下のウィンドウからは [`switch_focus`]。無ければ焦点を移し、見えていれば入力文脈の状態の窓を開いたことにし ([`crate::win::user32::Window::ime_status_open`])、WM_IME_SETCONTEXT と WM_SETFOCUS (wParam は [`crate::win::user32::input::Desktop::partner`]) を送る段。imm32 で入力文脈を外したウィンドウは、WM_IME_SETCONTEXT の後で最後のエラーを ERROR_INVALID_HANDLE にし、WM_SETFOCUS の後で 0 にする (Windows 実機 guest/showpopcap.golden: WM_SETFOCUS に入ったときの最後のエラーが 6、次の WM_WINDOWPOSCHANGED では 0) @test(sake::guests showpopcap::the_default_host_matches_windows)
+/// - 拒む: 入力文脈を外したウィンドウへの別のウィンドウからの移動、またはキューを作れなければ `End`
+/// - 後: 既にそのウィンドウなら何もしない。別のウィンドウにあれば、前のウィンドウへ WM_KILLFOCUS と WM_IME_SETCONTEXT (最後のエラーは、このアプリが前面なら WM_KILLFOCUS の前、他のアプリが前面なら後に 0 にする。guest/childnest.ja-golden・dlgspy.golden と childnest.golden・ctlpaint.golden)、次のウィンドウへ WM_IME_SETCONTEXT と WM_SETFOCUS を送る段 (Windows 実機 guest/childnest.golden の focus.inner)。無ければ焦点を移し、見えていれば入力文脈の状態の窓を開いたことにし ([`crate::win::user32::Window::ime_status_open`])、最初のダイアログの準備を済ませ ([`crate::win::user32::frame::MetricsOnce::focused`])、WM_IME_SETCONTEXT と WM_SETFOCUS (wParam は [`crate::win::user32::input::Desktop::partner`]) を送る段。imm32 で入力文脈を外したウィンドウは、WM_IME_SETCONTEXT の後で最後のエラーを ERROR_INVALID_HANDLE にし、WM_SETFOCUS の後で 0 にする (Windows 実機 guest/showpopcap.golden: WM_SETFOCUS に入ったときの最後のエラーが 6、次の WM_WINDOWPOSCHANGED では 0) @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests childnest::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — キューを作った後で止まる
 pub(super) fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Vec<Step>, End> {
-    crate::win::user32::msg::ensure_queue_in(ctx, thread)?;
+    super::super::msg::ensure_queue_in(ctx, thread)?;
     // 借りた欄を読みながら同じ欄へ書くと Flux が止まるので、先に写す。
-    let focused = crate::win::user32::msg::queue(ctx.dll_mut(), thread)?.focus;
+    let focused = super::super::msg::queue(ctx.dll_mut(), thread)?.focus.hwnd();
     match focused {
         Some(current) if current == hwnd => Ok(Vec::new()),
-        Some(current) if ctx.dll().root(current) == ctx.dll().root(hwnd) => switch_focus(ctx, thread, current, hwnd),
-        Some(_) => Err(unsupported(API, User32Case::FocusFromOtherWindow)),
+        Some(current) => {
+            if super::super::needs::ime_detached(ctx, hwnd) || super::super::needs::ime_detached(ctx, current) {
+                return Err(unsupported(API, User32Case::FocusDetached));
+            }
+            super::super::msg::queue(ctx.dll_mut(), thread)?.focus = Focus(Some(hwnd));
+            if let Some(window) = ctx.dll_mut().windows.get_mut(&hwnd) {
+                window.ime_status_open = false;
+            }
+            let left = Step::Send(Send::values(current, WM_KILLFOCUS, hwnd.0, 0));
+            // 最後のエラーは、このアプリが前面なら WM_KILLFOCUS の前に、他のアプリが前面なら後に 0 になる。
+            let [first, second] = if ctx.dll().desktop.activation.behind() { [left, Step::Succeed] } else { [Step::Succeed, left] };
+            Ok(vec![
+                first,
+                second,
+                Step::Send(Send::values(current, WM_IME_SETCONTEXT, 0, ISC_SHOWUIALL)),
+                Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 1, ISC_SHOWUIALL)),
+                Step::Send(Send::values(hwnd, WM_SETFOCUS, current.0, 0)),
+            ])
+        }
         None => {
-            let queue = crate::win::user32::msg::queue(ctx.dll_mut(), thread)?;
-            queue.focus = Some(hwnd);
+            let queue = super::super::msg::queue(ctx.dll_mut(), thread)?;
+            queue.focus = Focus(Some(hwnd));
             queue.ime_started = true;
+            ctx.dll_mut().local.metrics.focused();
             if let Some(window) = ctx.dll_mut().windows.get_mut(&hwnd) {
                 window.ime_status_open = window.visible;
             }
             let partner = ctx.dll().desktop.partner_word();
             let context = Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 1, ISC_SHOWUIALL));
             let set_focus = Step::Send(Send::values(hwnd, WM_SETFOCUS, partner, 0));
-            if crate::win::user32::needs::ime_detached(ctx, hwnd) {
-                return Ok(vec![context, Step::Error(crate::win::error::WinError::INVALID_HANDLE), set_focus]);
+            if super::super::needs::ime_detached(ctx, hwnd) {
+                return Ok(vec![context, Step::Error(WinError::INVALID_HANDLE), set_focus]);
             }
             Ok(vec![context, set_focus])
         }
@@ -51,7 +103,7 @@ pub(super) fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
 /// - 失敗: 変えうる ctx — キューを作った後で止まる
 pub(super) fn focus_if_none(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Vec<Step>, End> {
     let active = ctx.dll().desktop.activation.active() == Some(hwnd);
-    let none = ctx.dll().queues.get(&thread).is_none_or(|queue| queue.focus.is_none());
+    let none = ctx.dll().queues.get(&thread).is_none_or(|queue| queue.focus.hwnd().is_none());
     if active && none { focus(ctx, thread, hwnd) } else { Ok(Vec::new()) }
 }
 
@@ -63,8 +115,8 @@ pub(super) fn focus_if_none(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd:
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 pub(super) fn settle(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> {
-    if crate::win::user32::needs::ime_detached(ctx, hwnd) {
-        ctx.set_last_error(crate::win::error::WinError::SUCCESS)?;
+    if super::super::needs::ime_detached(ctx, hwnd) {
+        ctx.set_last_error(WinError::SUCCESS)?;
     }
     Ok(())
 }
@@ -74,41 +126,28 @@ pub(super) fn settle(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End>
 /// # 契約
 /// - 後: 入力文脈を外したウィンドウなら `steps` の後に [`Step::Succeed`]、他は `steps` のまま @test(sake::guests showpopcap::the_default_host_matches_windows)
 pub(super) fn settled(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, mut steps: Vec<Step>) -> Vec<Step> {
-    if crate::win::user32::needs::ime_detached(ctx, hwnd) {
+    if super::super::needs::ime_detached(ctx, hwnd) {
         steps.push(Step::Succeed);
     }
     steps
 }
 
-/// 同じ一番上の親の下で、フォーカスを `current` から `hwnd` へ移す段。
-///
-/// Windows 実機 (guest/dxmenu.golden): ダイアログとその子の間では、WM_KILLFOCUS (移る先)・WM_IME_SETCONTEXT (0) を元へ、
-/// WM_IME_SETCONTEXT (1)・WM_SETFOCUS (元) を先へ送る。先の WM_IME_SETCONTEXT の既定の処理は WM_IME_NOTIFY を送らない。
-/// このアプリが前面なら、初めに最後のエラーが 0 になる (guest/dlgspy.golden)。他のアプリが前面なら、失う側の描き直しは最後のエラーを変えず、
-/// 得る側の描き直しでは 0 (guest/ctlpaint.golden)。
+/// 活性のウィンドウの中の `hwnd` へフォーカスを移し、前のフォーカスを答える (SetFocus)。
 ///
 /// # 契約
-/// - 拒む: 待ち行列が無ければ内部の不変条件の違反。imm32 で入力文脈を外したウィンドウなら `End` (測っていない)
-/// - 後: フォーカスを替え、上の四つを送る段と、間に最後のエラーを 0 にする段 @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests ctlpaint::the_default_host_matches_windows)
+/// - 拒む: 移す段の拒むもの
+/// - 後: 前のフォーカス (無ければ 0) を返す、フォーカスを移す列を始める。フォーカスの無いところから隠れたボタンへ移すと、終わりの最後のエラーは ERROR_INVALID_HANDLE (guest/bootdlg.golden の setfocus.null・guest/ctlpaint.golden の focus.first) @test(sake::guests childnest::the_default_host_matches_windows) @test(sake::guests bootdlg::the_default_host_matches_windows) @test(sake::guests ctlpaint::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 待ち行列を引く途中で止まる
-fn switch_focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, current: Hwnd, hwnd: Hwnd) -> Result<Vec<Step>, End> {
-    if crate::win::user32::needs::ime_detached(ctx, hwnd) || crate::win::user32::needs::ime_detached(ctx, current) {
-        return Err(unsupported(API, User32Case::FocusFromOtherWindow));
+/// - 失敗: 変えうる ctx — キューを作った後で止まる
+pub(in crate::win::user32) fn refocus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Reply, End> {
+    let before = ctx.dll().queues.get(&thread).and_then(|queue| queue.focus.hwnd());
+    let mut steps = vec![Step::Focus(hwnd)];
+    let user = ctx.dll();
+    let button = user.window(hwnd.0).is_some_and(|window| matches!(&window.role, Role::Control(control) if control.kind.presses()));
+    if before.is_none() && button && !super::super::family::shown(user, hwnd) {
+        steps.push(Step::Error(WinError::INVALID_HANDLE));
     }
-    crate::win::user32::msg::queue(ctx.dll_mut(), thread)?.focus = Some(hwnd);
-    if let Some(window) = ctx.dll_mut().windows.get_mut(&hwnd) {
-        window.ime_status_open = false;
-    }
-    let mut steps = if ctx.dll().desktop.activation.behind() { Vec::new() } else { vec![Step::Succeed] };
-    steps.extend([
-        Step::Send(Send::values(current, WM_KILLFOCUS, hwnd.0, 0)),
-        Step::Send(Send::values(current, WM_IME_SETCONTEXT, 0, ISC_SHOWUIALL)),
-        Step::Succeed,
-        Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 1, ISC_SHOWUIALL)),
-        Step::Send(Send::values(hwnd, WM_SETFOCUS, current.0, 0)),
-    ]);
-    Ok(steps)
+    run(ctx, thread, steps, Done::Value(before.map_or(0, |before| before.0)))
 }
 
 /// フォーカスを外す段 (新しいフォーカスはこのスレッドに無い)。

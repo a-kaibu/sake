@@ -290,6 +290,53 @@ fn a_fault_between_two_carry_flips_leaves_the_flipped_flags() {
     assert_ne!(after.flags, before.flags);
 }
 
+/// head: add eax,ecx; jmp b
+/// b: lahf; [mov edx,[esi]]; mov eax,0; sub ecx,1; jnz head; hlt
+fn intermediate_flags_loop(effect: bool) -> (Ram, sake_cpu::Cpu) {
+    let mut second = vec![0x9F];
+    if effect {
+        second.extend([0x8B, 0x16]);
+    }
+    second.extend([0xB8, 0, 0, 0, 0, 0x83, 0xE9, 1]);
+    let code = assemble(&[
+        (vec![0x01, 0xC8], Jump::Always(1)),
+        (second, Jump::If { cond: 5, to: 0 }),
+    ]);
+    let (ram, mut cpu) = program(&code);
+    cpu.set_reg(Reg::Eax, 0x7FFF_FFFE);
+    cpu.set_reg(Reg::Ecx, 4);
+    (ram, cpu)
+}
+
+/// 純粋なブロックの途中だけで読むフラグは、その結果を上書きすれば終端で要らない。
+/// 足りない実行量でブロックへ入れない場合も、直前のブロックが作った遅延フラグを正しく返す。
+#[test]
+fn overwritten_intermediate_flags_in_a_pure_region_are_unneeded() {
+    let (ram, cpu) = intermediate_flags_loop(false);
+    for budget in 1..=32 {
+        let mut translator = direct();
+        let _ = same_for(&mut translator, &ram, cpu, None, budget);
+        if budget == 32 {
+            assert!(!translator.block(CODE).unwrap().joined.is_empty());
+            assert!(translator.stats().optimized_steps > 0);
+        }
+    }
+}
+
+/// すぐ後の作用が失敗するなら、終端では上書きされる LAHF の結果も必要になる。
+/// 領域を抜ける時点における EAX と EFLAGS を参照実行器と照合する。
+#[test]
+fn intermediate_flags_before_an_effect_are_still_needed() {
+    let (ram, mut cpu) = intermediate_flags_loop(true);
+    for (address, faults) in [(DATA, false), (0xF000_0000, true)] {
+        cpu.set_reg(Reg::Esi, address);
+        let mut translator = direct();
+        let (ran, _) = same_for(&mut translator, &ram, cpu, None, 100);
+        assert_eq!(matches!(ran.exit, Exit::Fault(_)), faults);
+        assert!(!translator.block(CODE).unwrap().joined.is_empty());
+    }
+}
+
 /// 記録を取る間は、走った命令をブロックごとに数えるので、まとめない。
 #[test]
 fn coverage_keeps_blocks_apart() {

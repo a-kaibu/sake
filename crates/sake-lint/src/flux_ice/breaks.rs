@@ -72,6 +72,13 @@ fn filter_then_map(repo: &mut Repo) {
     });
 }
 
+/// 自己試験: 表の組を一つの行の filter と、参照でない組の形の map で選んで写す。
+fn filter_then_map_pairs(repo: &mut Repo) {
+    repo.edit("crates/sake/src/win/kernel32/ctype.rs", |text| {
+        format!("{text}\nfn broken(rows: &[(u32, bool)]) -> Option<u32> {{ rows.iter(){}_, kept)| *kept){}row, _)| *row).next() }}\n", ".filter(|(", ".map(|(")
+    });
+}
+
 /// 自己試験: 表の組を filter と map の行に分けて選んで写す。
 fn filter_then_map_lines(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/kernel32/ctype.rs", |text| {
@@ -239,6 +246,7 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     collected_default,
     copies::argument,
     copies::cloned,
+    copies::copied,
     copies::folded,
     copies::nearest,
     copies::nested,
@@ -254,6 +262,7 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     filter_then_all_tuple,
     filter_then_map,
     filter_then_map_lines,
+    filter_then_map_pairs,
     filter_then_map_tuple,
     loops::bound_filter_then_map,
     loops::fallible_range,
@@ -277,6 +286,7 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     nones::guarded_none_tuple,
     nones::guarded_none_variant,
     guards::guarded_beside_whole_arm,
+    guards::guarded_pair,
     guards::guarded_wild_arm,
     guards::guarded_wild_tuple,
     guards::literal_fields,

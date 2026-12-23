@@ -108,14 +108,39 @@ pub struct Guest {
     /// own の試験が表として使う)。own のゲストだけが持てる。
     #[serde(default)]
     pub measured_only: bool,
-    /// 偽のホストの様々な振る舞いでも比べる (既定)。false は一度の実行が重いゲスト。
-    #[serde(default = "behaviors_default")]
-    pub behaviors: bool,
+    /// 偽のホストの様々な振る舞いで比べる試験の作り方。
+    #[serde(default)]
+    pub behaviors: Behaviors,
     /// ゲストのコマンド行の引数 (実行ファイルの名前の後)。
     #[serde(default)]
     pub arguments: Vec<String>,
     /// ゲストの標準入力のパイプの中身 (無ければ標準入力は NUL)。
     pub stdin: Option<String>,
+}
+
+/// 偽のホストの様々な振る舞いで比べる試験の作り方 (guest/guests.toml の behaviors)。
+#[derive(Clone, Copy, Default, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Behaviors {
+    /// 全ての振る舞い。
+    #[default]
+    Any,
+    /// 命令の速さだけは既定のまま (画素にキャレットの点滅が写るゲスト)。
+    Paced,
+    /// 作らない (一度の実行が重いゲスト)。
+    None,
+}
+
+impl Behaviors {
+    /// `scenarios!` が分ける語。
+    #[must_use]
+    pub const fn word(self) -> &'static str {
+        match self {
+            Behaviors::Any => "any",
+            Behaviors::Paced => "paced",
+            Behaviors::None => "none",
+        }
+    }
 }
 
 /// lld-link の既定の /SAFESEH で作る。SEH のハンドラを置くゲストは表を持たない像として作る: lld-link は
@@ -142,11 +167,6 @@ impl Guest {
 /// 既定では、CI の Windows のコードページで比べる。
 const fn codepage_default() -> u16 {
     1252
-}
-
-/// 既定では、偽のホストの様々な振る舞いでも比べる。
-const fn behaviors_default() -> bool {
-    true
 }
 
 /// Windows 実機の既定の終了コード (ゲストの `return 42`)。

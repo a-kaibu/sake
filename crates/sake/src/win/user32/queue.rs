@@ -5,7 +5,6 @@ use std::collections::VecDeque;
 use kome::{Instant, ObjectId, ThreadId};
 
 use super::changes::{Changes, QS_ALLPOSTMESSAGE, QS_KEY, QS_MOUSEBUTTON, QS_MOUSEMOVE, QS_POSTMESSAGE, QS_RAWINPUT, QS_SENDMESSAGE};
-use super::input::raw::Raw;
 use super::input::{Kind, Queued, WM_KEYDOWN, WM_MOUSEMOVE};
 use super::message::TickCount;
 use super::{Hwnd, Message, Point, input, seq};
@@ -74,16 +73,17 @@ pub struct Queue {
     /// 同期のキーの状態。
     pub keys: input::keys::Keys,
     /// キーボードのフォーカス。
-    pub focus: Option<Hwnd>,
+    pub focus: seq::Focus,
     /// このスレッドのウィンドウが、フォーカスか WINNLSEnableIME で WM_IME_SETCONTEXT を受けたことがあるか ([`super::ime`])。
     pub ime_started: bool,
     /// 最後に取り出した VK_PACKET の文字 (TranslateMessageA が WM_CHAR にする)。
     pub packet: u16,
     /// 二度押しの判定に使う、最後に取り出したボタンを押したメッセージ。
     pub click: Option<input::Click>,
-    /// 最後に取り除いたメッセージが WM_INPUT なら、そのハンドルと中身 (GetRawInputData)。
-    pub raw: Option<(u32, Raw)>,
 }
+
+// スレッドの列はまとめて確保される (空きの分も)。一部のスレッドだけが持つものは User の表に置く。
+const _: () = assert!(size_of::<Queue>() <= 488);
 
 impl Queue {
     /// 時刻 `now` に作る空の列。
@@ -108,11 +108,10 @@ impl Queue {
             incoming: VecDeque::new(),
             replying: Replies::new(),
             keys: input::keys::Keys::default(),
-            focus: None,
+            focus: seq::Focus::default(),
             ime_started: false,
             packet: 0,
             click: None,
-            raw: None,
         }
     }
 
@@ -346,7 +345,7 @@ impl Queue {
     /// 篩型で絞らない: 整数を受け取らず返さない
     #[flux_rs::spec(fn(&mut Queue))]
     pub(super) fn aim_keys(&mut self) {
-        let Some(focus) = self.focus else { return };
+        let Some(focus) = self.focus.hwnd() else { return };
         for queued in &mut self.input {
             if let Kind::Key { .. } = queued.kind {
                 queued.message.hwnd = focus.0;
@@ -558,8 +557,8 @@ impl Queues {
     pub fn forget_window(&mut self, hwnd: Hwnd) {
         for (_, queue) in &mut self.slots {
             queue.forget_window(hwnd.0);
-            if queue.focus == Some(hwnd) {
-                queue.focus = None;
+            if queue.focus.hwnd() == Some(hwnd) {
+                queue.focus.take();
             }
             if queue.click.is_some_and(|click| click.hwnd == hwnd) {
                 queue.click = None;

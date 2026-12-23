@@ -889,18 +889,47 @@ UNIFIER = "sake-mpeg1"
 LINKED = ("sake", "sake-unit::unit", "sake-unit/linked")
 
 
-def write_tests(change, tests, folder):
+# 一つの引数の長さの目安 (バイト)。Linux は 128 KiB 以上の引数を受けない (MAX_ARG_STRLEN)。
+ARGUMENT = 100_000
+
+
+def joined(terms, limit=ARGUMENT):
+    """`terms` を順に " or " でつないだ列。どれも `limit` バイトまでに分ける (一つで超える語はそれだけの列)。nextest は、並べた --filterset の
+    どれかに合う試験を走らせる。"""
+    parts, size = [], 0
+    for term in terms:
+        length = len(term.encode())
+        if parts and size + len(" or ") + length <= limit:
+            parts[-1].append(term)
+            size += len(" or ") + length
+        else:
+            parts.append([term])
+            size = length
+    return [" or ".join(part) for part in parts]
+
+
+# 一つの runner で走らせる試験の数。sake を最適化しない PR の試験は、四つの CPU で一本に 0.5 秒かかる (PR 212 で 2,836 本が 30 分の上限を超えた)。
+TESTS_PER_JOB = 700
+
+
+def listed_tests(change):
+    """試験の一覧 (docs/tests.txt) の行。"""
+    return {line for line in change.new(TESTS).splitlines() if line}
+
+
+def write_tests(change, tests, folder, share="0/1"):
     """scripts/ci/test.sh へ、走らせる試験の行 (tests.txt) と、cargo の引数 (一行に一つ) を渡す。
 
     cargo の引数は二組に分ける: 単体試験 (lib.packages・lib.filters) と、名前のある binary (test.packages・test.filters)。`--lib` は選んだ全ての
     crate に効くので、一度に渡すと、sake の結合試験のために選んだ sake の単体試験まで作る。どちらの組も、同じ sake を使うように LINKED の
-    feature をそろえる。documented は doctest の crate。
+    feature をそろえる。documented は doctest の crate。いくつかの組に分けるときは、試験は組 `share` のものだけにし、doctest は初めの組が走らせる。
     """
+    import kani
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     everything = tests is None
-    if everything:
-        tests = {line for line in change.new(TESTS).splitlines() if line}
+    parted = not share.endswith("/1")
+    tests = set(kani.shared(listed_tests(change) if everything else tests, share))
     whole, runner, feature = LINKED
     shared = {f"--package={UNIFIER}", f"--package={runner.partition('::')[0]}", f"--features={feature}"}
     packages, filters = {"lib": set(), "test": set()}, {"lib": [], "test": []}
@@ -912,14 +941,15 @@ def write_tests(change, tests, folder):
         group = "test" if name else "lib"
         packages[group] |= {*shared, f"--package={krate}", target}
         names = sorted(row.partition(" ")[2] for row in tests if row.partition(" ")[0] == listed)
-        filters[group].append(f"--filterset=binary_id(={binary}) and ({' or '.join(f'test(={name})' for name in names)})")
+        filters[group] += [f"--filterset=binary_id(={binary}) and ({part})" for part in joined([f"test(={name})" for name in names])]
     docs = [f"--package={name}" for name in documented(change)]
     if everything:
-        packages, filters = {"lib": set(), "test": {"--workspace", "--exclude=sake-lint"}}, {"lib": [], "test": []}
-        docs = sorted(packages["test"])
+        docs = ["--exclude=sake-lint", "--workspace"]
+        if not parted:
+            packages, filters = {"lib": set(), "test": set(docs)}, {"lib": [], "test": []}
     elif f"--package={whole}" in docs:
         docs.append(f"--features={whole}/unit")
-    files = {"tests.txt": sorted(tests), "documented": docs}
+    files = {"tests.txt": sorted(tests), "documented": docs if share.startswith("0/") else []}
     for group in packages:
         files |= {f"{group}.packages": sorted(packages[group]), f"{group}.filters": filters[group]}
     for name, lines in files.items():
@@ -956,10 +986,10 @@ def lint_changed(change):
 
 def main(argv):
     match argv:
-        case ["tests", base, folder]:
+        case ["tests", base, folder, share]:
             change = Change(base)
             tests = select_tests(change, read_map(ROOT / TEST_MAP))
-            write_tests(change, tests, folder)
+            write_tests(change, tests, folder, share)
         case ["lint", base, out]:
             Path(out).parent.mkdir(parents=True, exist_ok=True)
             Path(out).write_text("".join(f"{path}\n" for path in lint_changed(Change(base))), encoding="utf-8")
@@ -982,10 +1012,13 @@ def main(argv):
             print(f"chosen-trials={'ALL' if change is None else ' '.join(sorted(trials(change)))}")
             print(f"chosen-stages={'ALL' if change is None else ' '.join(sorted(stages(change)))}")
             print(f"kani-shares={json.dumps(kani.shares(len(every if proofs is None else proofs)))}")
+            # 毎朝の run は一つの組で走らせ、docs/tests.txt に無い試験も見つける (組に分けると、一覧の試験だけを選んで走らせる)。
+            count = 0 if change is None else len(listed_tests(change) if tests is None else tests)
+            print(f"test-shares={json.dumps(kani.shares(count, TESTS_PER_JOB))}")
             shown = {"試験": tests, "証明": proofs}
             print("、".join(f"{what} {'全て' if some is None else f'{len(some)} 件'}" for what, some in shown.items()), file=sys.stderr)
         case _:
-            sys.exit("使い方: affected.py jobs BASE (BASE が空なら全て) | tests BASE DIR | lint BASE FILE | windows BASE FILE | flux BASE")
+            sys.exit("使い方: affected.py jobs BASE (BASE が空なら全て) | tests BASE DIR SHARE | lint BASE FILE | windows BASE FILE | flux BASE")
 
 
 if __name__ == "__main__":

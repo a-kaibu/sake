@@ -17,6 +17,23 @@ pub(crate) fn alloc_flags(len: usize) -> Vec<bool> {
     vec![false; len]
 }
 
+/// 作用の番号から、その読み出しの値の番号を一度で索引にする。
+/// 検査を通ったブロックは同じ作用の値を二つ持たないが、最初の値を採る規則は保つ。
+pub(crate) fn loaded_nodes<M: Isa>(block: &Block<M>) -> Vec<Option<usize>> {
+    let mut loaded = vec![None; block.effects.len()];
+    if !loaded.is_empty() {
+        for (at, node) in block.nodes.iter().enumerate() {
+            if let Node::Load(k) = node
+                && let Some(slot) = loaded.get_mut(k.index())
+                && slot.is_none()
+            {
+                *slot = Some(at);
+            }
+        }
+    }
+    loaded
+}
+
 /// `roots` から辿れる値。辿れる値の番号の上限 (根の番号の最大、根が無ければ 0) を返す。
 #[flux_rs::spec(fn<M, I>(&Block<M>, I, &mut [bool]) -> usize)]
 pub(crate) fn reach<M: Isa, I: Iterator<Item = Value>>(block: &Block<M>, roots: I, into: &mut [bool]) -> usize {
@@ -52,6 +69,44 @@ pub(crate) fn pending(need: &[bool], done: &[bool], at: usize) -> bool {
     need.get(at) == Some(&true) && done.get(at) == Some(&false)
 }
 
+/// 本筋で計算していない値だけを辿り、番号の順 (使う値が先) に並べる。
+/// 本筋は時と番号の順で計算するので、done の値のオペランドも done。
+/// 作用が作った読み出しの値にはオペランドがない。抜け道で計算した値は done に入れない。
+pub(crate) fn pending_order<M: Isa, I: Iterator<Item = Value>>(block: &Block<M>, roots: I, done: &[bool], marks: &mut Vec<bool>, order: &mut Vec<usize>) {
+    order.clear();
+    marks.resize(block.nodes.len(), false);
+    for root in roots {
+        mark_pending(root, done, marks, order);
+    }
+    let mut next = 0usize;
+    while let Some(at) = order.get(next).copied() {
+        if let Some(node) = block.node_at(at) {
+            for operand in operands(node).into_iter().flatten() {
+                mark_pending(operand, done, marks, order);
+            }
+        }
+        next = next.saturating_add(1);
+    }
+    // 番号は前の値しか使わない。次の抜け道に印を残さない。
+    order.sort_unstable();
+    for at in order.iter().copied() {
+        if let Some(mark) = marks.get_mut(at) {
+            *mark = false;
+        }
+    }
+}
+
+fn mark_pending(value: Value, done: &[bool], marks: &mut [bool], order: &mut Vec<usize>) {
+    let at = value.index();
+    if done.get(at) == Some(&false)
+        && let Some(mark) = marks.get_mut(at)
+        && !*mark
+    {
+        *mark = true;
+        order.push(at);
+    }
+}
+
 /// 使う所で式のまま書く値: 定数と、本筋で一度だけ使う演算。`forced` の値 (作用が局所変数の番号で受け取る値、最後の
 /// statepoint を書くのに要る値) は局所変数に置く。入口の値と読み出しの値はいつも局所変数にある。
 ///
@@ -62,12 +117,22 @@ pub(crate) fn pending(need: &[bool], done: &[bool], at: usize) -> bool {
 /// 篩型で絞らない: 切れ端はどの長さでも (調べるだけ)
 #[flux_rs::spec(fn<M, I>(&Block<M>, &[bool], I) -> Vec<bool>)]
 pub(crate) fn inlined<M: Isa, I: Iterator<Item = Value>>(block: &Block<M>, main: &[bool], forced: I) -> Vec<bool> {
+    inlined_with_uses(block, main, forced, core::iter::empty())
+}
+
+/// 最後に式のまま読める根も一つの使用として数える。作用の局所変数と周の根は従来通り forced に置く。
+pub(crate) fn inlined_with_uses<M: Isa, I: Iterator<Item = Value>, U: Iterator<Item = Value>>(block: &Block<M>, main: &[bool], forced: I, consumed: U) -> Vec<bool> {
     let mut uses = vec![0u8; block.nodes.len()];
     for (node, _) in block.nodes.iter().zip(main).filter(|(_, main)| **main) {
         for operand in operands(*node).into_iter().flatten() {
             if let Some(slot) = uses.get_mut(operand.index()) {
                 *slot = slot.saturating_add(1);
             }
+        }
+    }
+    for value in consumed {
+        if let Some(slot) = uses.get_mut(value.index()) {
+            *slot = slot.saturating_add(1);
         }
     }
     let mut placed = alloc_flags(block.nodes.len());
@@ -169,4 +234,59 @@ pub(crate) fn next_round<S: Stack>(stack: &mut S, count: u32) {
     // If の中から外の loop へ。
     stack.op(Instruction::Br(1));
     stack.op(Instruction::End);
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sake_ssa::ir::{Effect, EffectId, Stop};
+
+    #[test]
+    fn load_index_matches_the_first_node_for_each_effect() {
+        let block: Block = Block {
+            start: 0,
+            end: 0,
+            nodes: vec![Node::Const(0), Node::Load(EffectId(2)), Node::Load(EffectId(0)), Node::Load(EffectId(2))],
+            effects: vec![Effect::Load { addr: Value(0), width: sake_cpu::Width::W32 }; 4],
+            steps: vec![],
+            stop: Stop::Undecodable,
+        };
+        let index = loaded_nodes(&block);
+        assert_eq!(index, [Some(2), None, Some(1), None]);
+        assert_eq!(loaded_nodes(&Block { effects: vec![], ..block }), []);
+    }
+
+    #[test]
+    fn pending_order_matches_reach_for_closed_done_sets() {
+        use sake_ssa::ir::Un;
+        let block: Block = Block {
+            start: 0,
+            end: 0,
+            nodes: vec![Node::Const(0), Node::Un(Un::Ctz, Value(0)), Node::Un(Un::Clz, Value(0)),
+                Node::Select(Value(0), Value(1), Value(2))],
+            effects: vec![],
+            steps: vec![],
+            stop: Stop::Undecodable,
+        };
+        let mut marks = Vec::new();
+        let mut order = Vec::new();
+        for mask in 0..16u32 {
+            let done: Vec<_> = (0..4).map(|at| mask & (1 << at) != 0).collect();
+            if block.nodes.iter().zip(&done).any(|(node, is_done)| *is_done &&
+                operands(*node).into_iter().flatten().any(|v| !done.get(v.index()).copied().unwrap_or(false))) {
+                continue;
+            }
+            for roots in 0..16u32 {
+                let roots = || (0..4u32).filter(|at| roots & (1 << at) != 0).map(Value);
+                let mut need = alloc_flags(block.nodes.len());
+                reach(&block, roots(), &mut need);
+                let expected: Vec<_> = (0..block.nodes.len()).filter(|at| pending(&need, &done, *at)).collect();
+                pending_order(&block, roots(), &done, &mut marks, &mut order);
+                assert_eq!(order, expected);
+                assert!(marks.iter().all(|mark| !mark));
+            }
+        }
+    }
+
 }

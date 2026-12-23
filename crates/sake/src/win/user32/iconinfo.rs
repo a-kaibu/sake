@@ -172,7 +172,7 @@ fn copied(user: &User, handle: Hcursor) -> Result<Option<Planes>, User32Case> {
     if handle.0 == super::icons::system_cursor(IDC_ARROW) {
         return Ok(Some(arrow()));
     }
-    if handle == ARROW || super::icons::is_shared(handle) || user.cursors.undrawn(handle) {
+    if handle == ARROW || super::icons::is_shared(handle) || user.cursors.undrawn(handle) || super::title_icons::made(user, handle) {
         return Err(User32Case::SystemCursorPlanes);
     }
     Ok(None)

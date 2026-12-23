@@ -87,7 +87,7 @@ pub(in crate::win::user32) fn relaid(ctx: &mut Ctx<'_, '_, User>, relaying: Rela
     let width = window.window.right.saturating_sub(window.window.left);
     let (_, items, _) = bar_layout(ctx, relaying.hwnd, width)?;
     if let Some(placed) = ctx.dll_mut().windows.get_mut(&relaying.hwnd).and_then(|window| window.menu.as_mut()) {
-        placed.items = items;
+        placed.items = items.into_boxed_slice();
     }
     item_rect(ctx, relaying)
 }

@@ -23,7 +23,7 @@ use wasm_encoder::{BlockType, Instruction};
 
 use crate::abi::Code;
 use crate::body::Body;
-use crate::plan::{alloc_flags, inlined, order, reach, repeats, short_of};
+use crate::plan::{alloc_flags, inlined, loaded_nodes, order, reach, repeats, short_of};
 
 pub mod abi;
 pub mod adapter;
@@ -254,14 +254,7 @@ pub fn module<M: Target>(head: &head::Head, block: &Block<M>) -> Option<Vec<u8>>
     // 割り算は引数を二度以上使うので、引数を式のまま書くと、続く割り算のたびに式が増えていく。
     let divided = block.nodes.iter().flat_map(|node| if let Node::Wide(_, hi, lo, divisor) = *node { [Some(hi), Some(lo), Some(divisor)] } else { [None; 3] }).flatten();
     let inline = inlined(block, &main, operands().chain(roots.iter().copied()).chain(divided));
-    let mut loaded = vec![None; block.effects.len()];
-    for (at, node) in block.nodes.iter().enumerate() {
-        if let Node::Load(k) = node
-            && let Some(slot) = loaded.get_mut(k.index())
-        {
-            *slot = Some(at);
-        }
-    }
+    let loaded = loaded_nodes(block);
     for (slot, main) in reached.iter_mut().zip(&main) {
         *slot |= *main;
     }
@@ -273,9 +266,11 @@ pub fn module<M: Target>(head: &head::Head, block: &Block<M>) -> Option<Vec<u8>>
     let mut writer = Writer { block, places, code: Body::with_capacity(block.nodes.len().saturating_mul(16)), done: alloc_flags(block.nodes.len()), order: order(&main, &times), next: 0, inline, loaded, kept, loops, closing };
     writer.begin(&entries, reads_flags);
     writer.op(Instruction::Block(BlockType::Empty));
-    writer.op(Instruction::Loop(BlockType::Empty));
+    if loops {
+        writer.op(Instruction::Loop(BlockType::Empty));
+    }
     short_of(&mut writer, count);
-    writer.op(Instruction::BrIf(1));
+    writer.op(Instruction::BrIf(u32::from(loops)));
     let mut before: Option<Step<M>> = None;
     for (index, step) in (0u32..).zip(&block.steps) {
         for k in step.range() {
@@ -289,7 +284,9 @@ pub fn module<M: Target>(head: &head::Head, block: &Block<M>) -> Option<Vec<u8>>
         writer.again(&last, count);
     }
     writer.depart(&last, count);
-    writer.op(Instruction::End);
+    if loops {
+        writer.op(Instruction::End);
+    }
     writer.op(Instruction::End);
     writer.exit(None, 0, Code::Short);
     writer.op(Instruction::End);

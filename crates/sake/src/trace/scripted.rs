@@ -12,7 +12,7 @@ use kome::{Instant, InstanceId, IoId, IoOutcome};
 use super::recorder::ticket_key;
 use super::{Event, IoKey, Polled};
 use crate::guest::host_len;
-use crate::host::{Change, Clock, WallClock, Work, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Pending, Opened, Ready, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use crate::host::{Browser, Page, Change, Clock, WallClock, Work, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Pending, Opened, Ready, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 
 /// 縮め方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -119,7 +119,8 @@ impl Scripted {
                 | Event::Now { .. }
                 | Event::Sleep { .. }
                 | Event::Frame(_)
-                | Event::Sound(_) => {}
+                | Event::Sound(_)
+                | Event::Page(_) => {}
                 Event::Wall { at } => walls.push_back(*at),
             }
         }
@@ -382,6 +383,14 @@ impl Speaker for Scripted {
     /// - 後: 何もしない (音は再生の入力ではない) @test(any_recorded_run_replays_the_same)
     /// - 変える: なし
     fn sound(&mut self, _sound: Sound) {}
+}
+
+impl Browser for Scripted {
+    // HTML の部品はゲストへ何も返さないので、縮小の台本では捨てる。
+    /// # 契約
+    /// - 後: 何もしない (HTML の部品は再生の入力ではない) @test(any_recorded_run_replays_the_same)
+    /// - 変える: なし
+    fn page(&mut self, _page: Page) {}
 }
 
 impl Console for Scripted {

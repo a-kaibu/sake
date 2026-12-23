@@ -448,7 +448,7 @@ impl Source {
 /// 篩型で絞らない: 欄はどの値でも (合わなければ拒む)
 #[flux_rs::spec(fn(&Source, &Wish) -> Result<Vec<u8>, Refusal>)]
 fn search(source: &Source, wish: &Wish) -> Result<Vec<u8>, Refusal> {
-    let Some(size) = every().into_iter().filter_map(|(_, driver)| driver.size(wish.tag.map(u32::from))).max() else { return Err(Refusal::new(NOTPOSSIBLE)) };
+    let Some(size) = Place::largest(wish.tag.map(u32::from)) else { return Err(Refusal::new(NOTPOSSIBLE)) };
     if wish.tag.is_some() && wish.room < size {
         return Err(Refusal::new(INVALPARAM));
     }

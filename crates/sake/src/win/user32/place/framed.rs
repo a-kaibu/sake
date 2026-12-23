@@ -101,7 +101,7 @@ pub(super) fn place_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32
         steps.push(Step::Succeed);
         steps.extend(activated_steps(handle, Place::Hidden, Focused::Settled));
     }
-    steps.push(send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Framed { hwnd: handle, client, after: HWND_TOP, flags: flags.placed }, Check::Nothing));
+    steps.push(send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Reshaped { hwnd: handle, after: HWND_TOP, flags: flags.placed, since: client }, Check::Nothing));
     if moved || sized {
         steps.push(Step::Succeed);
     }

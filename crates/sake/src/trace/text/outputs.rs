@@ -1,15 +1,16 @@
-//! 論理出力 (画面と音) の行。
+//! 論理出力 (画面・音・HTML の部品) の行。
 //!
 //! | やり取り | 形 |
 //! | --- | --- |
 //! | frame | `frame <ウィンドウ> <左> <上> <幅> <高さ> <時刻> <画素のバイト数> <画素の SHA-256>` |
 //! | sound | `sound open <流れ> <周波数> <チャンネル数> <8・16・float32>`、`sound play <流れ> <時刻> <PCM のバイト数> <PCM の SHA-256>`、`sound music <流れ> <時刻> <始める所> <ファイルのバイト数> <ファイルの SHA-256>`、`sound speed <流れ> <単精度の速さのビット>`、`sound close <流れ>`、`sound volume <左> <右>` |
+//! | page | `page open <部品> <左> <上> <幅> <高さ> <shown か hidden>`、`page place ...` (同じ形)、`page load <部品> <時刻> <文書のバイト数> <文書の SHA-256>`、`page close <部品>` |
 
 use kome::Duration;
 
 use super::{Words, hex};
-use crate::host::{SoundFormat, SoundSample, SoundSpeed, SoundStream};
-use crate::trace::{FrameKey, ReplayError, SoundKey};
+use crate::host::{PagePlace, PageView, SoundFormat, SoundSample, SoundSpeed, SoundStream};
+use crate::trace::{FrameKey, PageKey, ReplayError, SoundKey};
 
 /// 画面の行 (`frame` の後ろ)。
 ///
@@ -31,6 +32,28 @@ pub(super) fn sound(key: &SoundKey) -> String {
         SoundKey::Speed { stream, speed } => format!("sound speed {} {}", stream.0, speed.ratio().to_bits()),
         SoundKey::Close { stream } => format!("sound close {}", stream.0),
         SoundKey::Volume { left, right } => format!("sound volume {left} {right}"),
+    }
+}
+
+/// 部品の場所の語。
+///
+/// # 契約
+/// - 後: 左・上・幅・高さと、見えるかの語 (shown か hidden) を空白で区切った列 @test(any_text_is_read_or_refused)
+fn place_words(place: &PagePlace) -> String {
+    let shown = if place.shown { "shown" } else { "hidden" };
+    format!("{} {} {} {} {shown}", place.left, place.top, place.width, place.height)
+}
+
+/// HTML の部品の行 (`page` の後ろ)。
+///
+/// # 契約
+/// - 後: 変化の種類 (open, place, load, close) と中身を空白で区切った語の列。`read_page` で読むと同じ形に戻る @test(any_text_is_read_or_refused)
+pub(super) fn page(key: &PageKey) -> String {
+    match key {
+        PageKey::Open { view, place } => format!("page open {} {}", view.0, place_words(place)),
+        PageKey::Place { view, place } => format!("page place {} {}", view.0, place_words(place)),
+        PageKey::Load { view, at, len, html } => format!("page load {} {} {len} {}", view.0, at.nanos(), hex(html)),
+        PageKey::Close { view } => format!("page close {}", view.0),
     }
 }
 
@@ -106,5 +129,39 @@ pub(super) fn read_sound(words: &mut Words<'_>) -> Result<SoundKey, ReplayError>
         "close" => Ok(SoundKey::Close { stream: SoundStream(words.u32()?) }),
         "volume" => Ok(SoundKey::Volume { left: words.u16()?, right: words.u16()? }),
         _ => Err(words.bad("open か play か music か speed か close か volume")),
+    }
+}
+
+/// 部品の場所の語を読む。
+///
+/// # 契約
+/// - 拒む: 数の読めない語か、shown でも hidden でもない語は誤り @test(the_text_format_is_refused_line_by_line)
+/// - 後: `place_words` の書いた語の列を読んだ場所 @test(any_text_is_read_or_refused)
+/// - 変える: words
+/// - 失敗: 変えうる words — 誤りの語までを読み進めたまま
+fn read_place(words: &mut Words<'_>) -> Result<PagePlace, ReplayError> {
+    let (left, top, width, height) = (words.i32()?, words.i32()?, words.u32()?, words.u32()?);
+    let shown = match words.word()? {
+        "shown" => true,
+        "hidden" => false,
+        _ => return Err(words.bad("shown か hidden")),
+    };
+    Ok(PagePlace { left, top, width, height, shown })
+}
+
+/// `page` の後ろの語を読む。
+///
+/// # 契約
+/// - 拒む: 知らない変化の種類、数か場所か SHA-256 の読めない語は誤り @test(the_text_format_is_refused_line_by_line)
+/// - 後: `page` の書いた語の列を読んだ変化の形 @test(any_text_is_read_or_refused)
+/// - 変える: words
+/// - 失敗: 変えうる words — 誤りの語までを読み進めたまま
+pub(super) fn read_page(words: &mut Words<'_>) -> Result<PageKey, ReplayError> {
+    match words.word()? {
+        "open" => Ok(PageKey::Open { view: PageView(words.u32()?), place: read_place(words)? }),
+        "place" => Ok(PageKey::Place { view: PageView(words.u32()?), place: read_place(words)? }),
+        "load" => Ok(PageKey::Load { view: PageView(words.u32()?), at: words.instant()?, len: words.u64()?, html: words.digest()? }),
+        "close" => Ok(PageKey::Close { view: PageView(words.u32()?) }),
+        _ => Err(words.bad("open か place か load か close")),
     }
 }

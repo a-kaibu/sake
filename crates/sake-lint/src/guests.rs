@@ -33,10 +33,25 @@ pub(crate) struct Guest {
     /// golden を crates/sake/tests/<name>.rs が自分で比べる。
     #[serde(default)]
     pub(crate) own: bool,
-    /// guests.rs が振る舞いの性質試験も作る。
-    #[serde(default = "safeseh_default")]
-    pub(crate) behaviors: bool,
+    #[serde(default)]
+    pub(crate) behaviors: Behaviors,
 }
+
+/// guests.rs が偽のホストの様々な振る舞いで比べる試験の作り方。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum Behaviors {
+    /// 全ての振る舞い。
+    #[default]
+    Any,
+    /// 命令の速さだけは既定のまま。
+    Paced,
+    /// 作らない。
+    None,
+}
+
+/// 資源の宣言の、プロセスの ANSI コードページを日本語にする項目の終わり。
+const JAPANESE_MANIFEST: &str = ">ja-JP</activeCodePage>";
 
 /// golden のゲストごとに crates/sake/tests/guests.rs が作る試験。
 const SCENARIO_TESTS: [&str; 2] = ["the_default_host_matches_windows", "any_working_host_matches_windows"];
@@ -87,13 +102,19 @@ pub(crate) fn guests_listed(repo: &Repo, report: &mut Report) {
             report.add(path, 1, format!("{GUESTS_TOML} に無く、ビルドも Windows 実機との比較もされない"));
         }
     }
+    // プロセスのコードページを日本語にする宣言 (activeCodePage) を持つ実行ファイルは、Windows では CI でも 932 で動く。
+    for (at, guest) in &guests {
+        if repo.text(&format!("guest/{}.rc", guest.name)).contains(JAPANESE_MANIFEST) && guest.codepage != Some(932) {
+            report.add(GUESTS_TOML, *at, format!("guest/{}.rc がプロセスのコードページを日本語にするのに codepage = 932 でない (Windows と違うコードページで比べる)", guest.name));
+        }
+    }
     // guests.rs の試験は macro が作るので、ソースからは数えられない。一覧の golden のゲストごとに docs/tests.txt にある。
     let listed: Vec<&str> = repo.text(crate::scope::TESTS_TXT).lines().collect();
     let mut wanted = Vec::new();
     for (at, guest) in &guests {
         let name = &guest.name;
         if guest.golden && !guest.own {
-            for test in SCENARIO_TESTS.iter().take(if guest.behaviors { 2 } else { 1 }) {
+            for test in SCENARIO_TESTS.iter().take(if guest.behaviors == Behaviors::None { 1 } else { 2 }) {
                 let id = format!("{SCENARIO_BINARY} {name}::{test}");
                 if !listed.contains(&id.as_str()) {
                     report.add(GUESTS_TOML, *at, format!("試験 {id} が {} に無い", crate::scope::TESTS_TXT));
@@ -131,7 +152,7 @@ pub(crate) fn guests_listed(repo: &Repo, report: &mut Report) {
 pub(crate) const RULE: Rule = Rule {
     id: "guests-listed",
     kind: crate::Kind::Ledger,
-    about: "guest/ のゲストの源はどれも guest/guests.toml にあり (ビルドと Windows 実機の比較の唯一の出所)、golden のゲストの試験 (guests.rs が作る、own なら自分の試験) が docs/tests.txt にあり、golden の改行はゲストの書いたままで、sake-testkit は実行ファイルの定数を手で書かない",
+    about: "guest/ のゲストの源はどれも guest/guests.toml にあり (ビルドと Windows 実機の比較の唯一の出所)、golden のゲストの試験 (guests.rs が作る、own なら自分の試験) が docs/tests.txt にあり、プロセスのコードページを日本語にするゲストは codepage = 932 で、golden の改行はゲストの書いたままで、sake-testkit は実行ファイルの定数を手で書かない",
     check: guests_listed,
     breaks: &[
         |repo| repo.append("guest/unlisted.c", "void entry(void) {}"),
@@ -141,6 +162,7 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.edit(GUESTS_TOML, |text| text.replacen("name = \"accel\"\n", "name = \"accel\"\nown = true\n", 1)),
         |repo| repo.edit("crates/sake/tests/strfold.rs", |text| text.replace("STRFOLD3_GOLDEN", "STRFOLD2_GOLDEN")),
         |repo| repo.edit(crate::scope::TESTS_TXT, |text| text.replacen("sake::guests accel::the_default_host_matches_windows\n", "sake::guests accel::the_default_host_matches_windows\nsake::guests accel::other\n", 1)),
+        |repo| repo.edit(GUESTS_TOML, |text| text.replacen("codepage = 932\n", "", 1)),
         |repo| repo.edit("guest/d3d8fill.golden", |text| text.replace("\r\n", "\n")),
         |repo| repo.append(TESTKIT_RS, "pub const OTHER: &[u8] = include_bytes!(concat!(env!(\"OUT_DIR\"), \"/other.exe\"));"),
     ],

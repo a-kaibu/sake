@@ -12,7 +12,7 @@ use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::user32::input::WM_LBUTTONDOWN;
-use crate::win::user32::control::{Control, Kind};
+use crate::win::user32::control::{Control, Kind, WM_GETDLGCODE};
 use crate::win::user32::defproc::WM_DWMNCRENDERINGCHANGED;
 use crate::win::user32::msg::Dispatcher;
 use crate::win::user32::retrieve::{How, Out, Retrieve, retrieve_with};
@@ -45,16 +45,13 @@ pub(in crate::win::user32) fn begin(ctx: &mut Ctx<'_, '_, User>, thread: ThreadI
 ///
 /// # 契約
 /// - 拒む: 手続きの中で壊されたダイアログ、取り出しの拒むもの
-/// - 後: EndDialog が済んでいればダイアログを活性から外して (知らせは送らない) 壊し、その値、他は次のメッセージを [`deliver`] へ渡す答え @test(sake::guests dxmenu::the_default_host_matches_windows)
+/// - 後: EndDialog が済んでいればダイアログ (EndDialog が何も送らずに活性から外してある) を壊してその値、他は次のメッセージを [`deliver`] へ渡す答え @test(sake::guests dxmenu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 壊すか取り出す途中で止まる
 pub(in crate::win::user32) fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Reply, End> {
     let ended = modal(ctx.dll(), hwnd).ok_or(unsupported(API, User32Case::DialogDestroyedWhileCreating))?.ended;
     if let Some(value) = ended {
         ctx.dll_mut().dialogs.remove(&hwnd);
-        // EndDialog が隠したダイアログは、前面でもそうでなくても、壊すときに非活性化もフォーカスを外す知らせも受けない
-        // (Windows 実機 guest/dxclick.golden・guest/dxmenu.golden)。
-        ctx.dll_mut().desktop.lose_active(hwnd);
         return crate::win::user32::destroy::begin_destroy(ctx, hwnd.0, value);
     }
     retrieve_with(ctx, thread, Retrieve::new(Out::Dialog(hwnd), Filter { target: Target::Any, range: None }, How::Get))
@@ -107,9 +104,19 @@ fn press(user: &User, hwnd: Hwnd, target: Hwnd, message: Message) -> Result<Vec<
                 steps.extend(become_default(child, false));
             }
         }
-        if !already {
-            steps.extend(become_default(target, true));
+        // 押しボタンの既定を外して回るとき、子ごとに WM_GETDLGCODE を送る (コントロールの手続きの答えは同じなので、ゲストの子だけに見える)。
+        for child in user.window(hwnd.0).map_or(&[][..], |window| &window.children) {
+            if user.window(child.0).is_some_and(|window| window.role == Role::Guest) {
+                steps.push(Step::Send(Send::values(*child, WM_GETDLGCODE, 0, 0)));
+            }
         }
+        // 既に既定のボタンは、外してから DM_GETDEFID の答えの既定として付け直す。
+        if already {
+            steps.push(Step::Send(Send::values(hwnd, DM_GETDEFID, 0, 0)));
+        }
+        steps.extend(become_default(target, true));
+    } else if family::has_shown_guest_child(user, hwnd) {
+        return Err(User32Case::PushButtonDefaultChange);
     } else {
         let id = modal(user, hwnd).map_or(0, |modal| modal.def_id);
         if child_by_id(user, hwnd, id).and_then(default_of) == Some(false) {

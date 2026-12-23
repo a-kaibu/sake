@@ -2,14 +2,14 @@
 //! XMM・x87・MMX の見通し。
 
 use sake_ssa::demand::{ALL, FlagsWrite, STATE_USES, demand, flags_write, state_uses};
-use sake_ssa::ir::{Block, Input, Node, Step, Value};
+use sake_ssa::ir::{Block, Effect, Input, Node, Step, Value};
 use wasm_encoder::Instruction;
 
 use super::layout::{Layout, Room, SCRATCH, Size};
 use super::{REG_SLOTS, Tier, at_state, input_offset, mmx, placed, region, x87, xmm, ENTRY, ENTRY_FLAGS};
 use crate::body::Body;
 use crate::head::Head;
-use crate::plan::{alloc_flags, inlined, order, reach, repeats};
+use crate::plan::{alloc_flags, inlined, inlined_with_uses, loaded_nodes, order, reach, repeats};
 
 /// 局所変数を置く前の、XMM・x87・MMX の見通し。
 pub(super) struct Plans {
@@ -37,6 +37,7 @@ pub(super) struct Sketch<'a> {
     order: Vec<usize>,
     /// 式のまま書く値。
     inline: Vec<bool>,
+    loaded: Vec<Option<usize>>,
     pub(super) plans: Plans,
 }
 
@@ -56,17 +57,29 @@ pub(super) struct Drawn<'a> {
     pub(super) size: Size,
 }
 
-/// 入口の EFLAGS の要るビット: 作用と、どの statepoint を書くのにも要るもの (途中の出口も含む)。`full` なら最後の
+/// 入口の EFLAGS の要るビット: 作用と、書く可能性のある statepoint に要るもの (作用の前後と終端)。`full` なら最後の
 /// statepoint の EFLAGS の値の全てのビットにも要るもの。
 ///
 /// # 契約
-/// - 後: 入口の EFLAGS の値を使わなければ 0、使えば需要解析 ([`demand`]) の求めた要るビット @test(joined_programs_match_the_reference)
+/// - 後: 実際に使う EFLAGS のビットを含む需要解析 ([`demand`]) の見積もり @test(joined_programs_match_the_reference)
 ///
 /// 篩型で絞らない: ビットの需要は上からの見積もりで、篩型には書けない
 #[flux_rs::spec(fn(&Block, bool) -> u32)]
 pub(super) fn entry_need(block: &Block, full: bool) -> u32 {
     let effects = block.effects.iter().flat_map(|effect| effect.operands()).map(|value| (value, ALL));
-    let exits = block.steps.iter().flat_map(|step| state_uses(block, step).into_iter().flatten());
+    // 周の実行量は入口で確かめる。途中の出口は作用からだけ開く:
+    // 失敗なら作用のある命令の前、コードへの書き込みならその命令の後。
+    // それ以外の途中の状態は、上書きされれば入口で必要な値ではない。
+    let boundaries = block.steps.windows(2).filter_map(|pair| {
+        let step = pair.first()?;
+        let next = pair.get(1)?;
+        if step.range().is_empty() && next.range().is_empty() {
+            None
+        } else {
+            Some(step)
+        }
+    });
+    let exits = boundaries.chain(block.steps.last()).flat_map(|step| state_uses(block, step).into_iter().flatten());
     let value = block.steps.last().filter(|_| full).map(|last| (last.after().flags, ALL));
     let need = demand(block, effects.chain(exits).chain(value));
     block.nodes.iter().position(|node| *node == Node::Input(Input::Flags)).and_then(|at| need.get(at).copied()).unwrap_or(0)
@@ -126,25 +139,37 @@ impl<'a> Sketch<'a> {
         let x87 = x87::plan(block, loops, mmx.any, form);
         let loops = x87.loopable;
         // XMM の欄の書き込みの値は使う所で積む (局所変数を受け取らない)。
-        let inline = inlined(block, &main, roots.iter().copied().chain(block.effects.iter().flat_map(placed)));
+        let inline = if !loops && block.effects.is_empty() {
+            // 純粋な非循環ブロックには途中の抜け道がなく、終端は value() で値を読む。
+            // 終端の根を使う回数にも数え、1 回だけ使う式は状態の書き込みに直接積む。
+            inlined_with_uses(block, &main, core::iter::empty(), roots.iter().copied())
+        } else {
+            inlined(block, &main, roots.iter().copied().chain(block.effects.iter().flat_map(placed)))
+        };
         let order = order(&main, &times);
-        Some(Sketch { block, times, last, count, need, full, loops, order, inline, plans: Plans { xmm: xmm::plan(block), x87, mmx } })
+        let loaded = loaded_nodes(block);
+        let xmm = xmm::plan(block, &loaded);
+        Some(Sketch { block, times, last, count, need, full, loops, order, inline, loaded, plans: Plans { xmm, x87, mmx } })
     }
 
     /// 広さ `room` の局所変数を置いて、`code` の続きに命令を書き始める。
-    pub(super) fn draw(self, head: &Head, room: Room, code: Body, style: Style) -> Drawn<'a> {
-        let Sketch { block, times, last, count: _, need: _, full, loops, order, inline, plans } = self;
+    pub(super) fn draw(self, head: &Head, room: Room, mut code: Body, style: Style) -> Drawn<'a> {
+        let Sketch { block, times, last, count: _, need: _, full, loops, order, inline, loaded, plans } = self;
         let Layout { scratch, floats, fast_mxcsr, xmm, x87, mmx, size } = Layout::new(room, style.region.map_or(0, |_| region::LOCALS), plans);
+        code.compact_locals(size.i32s);
         let at = |n: u32| scratch.saturating_add(n);
         const { assert!(SCRATCH == 6, "作業用の局所変数は 6 つ") };
         let tier = Tier {
             block,
             compact_exits: style.compact_exits,
             code,
+            fault_exit: None,
             done: alloc_flags(block.nodes.len()),
+            loaded,
             order,
             next: 0,
             need: Vec::new(),
+            pending: Vec::new(),
             inline,
             status: at(0),
             chain: head.chain(),
@@ -195,9 +220,8 @@ impl Tier<'_> {
         }
         self.konst(0);
         self.op(Instruction::I32Load(at_state(input_offset(Input::Flags))));
-        self.op(Instruction::LocalSet(ENTRY_FLAGS));
         // 実行量は 1 以上で呼ばれる。
-        self.op(Instruction::LocalGet(ENTRY_FLAGS));
+        self.op(Instruction::LocalTee(ENTRY_FLAGS));
         self.konst(sake_cpu::Flags::TF);
         self.op(Instruction::I32And);
         self.trap_flag_exit();
@@ -216,10 +240,29 @@ impl Tier<'_> {
         let block = self.block;
         let mut before: Option<Step> = None;
         for (index, step) in (0u32..).zip(&block.steps) {
-            for k in step.range() {
+            // 整数の読み書きは同じ命令の前の状態へ抜ける。コードへの書き込みは
+            // 命令の後の状態へ別に抜ける。ベクトル・x87・MMX の状態が変わる場合はまとめない。
+            let range = step.range();
+            let shared = self.compact_exits && self.xmm.count == 0 && self.xmm.vector_count == 0
+                && !self.x87.plan.any && !self.mmx.plan.any && range.len() > 1
+                && range.clone().all(|k| usize::try_from(k).ok().and_then(|k| block.effects.get(k))
+                    .is_some_and(|effect| matches!(effect, Effect::Load { .. } | Effect::Store { .. })));
+            if shared {
+                self.op(Instruction::Block(wasm_encoder::BlockType::Empty));
+                self.op(Instruction::Block(wasm_encoder::BlockType::Empty));
+                self.fault_exit = Some(self.code.depth());
+            }
+            for k in range {
                 self.advance(times, k);
                 let effect = block.effects.get(usize::try_from(k).ok()?).copied()?;
                 self.effect(k, effect, before, index, *step);
+            }
+            if shared {
+                self.op(Instruction::Br(1));
+                self.op(Instruction::End);
+                self.fault_exit = None;
+                self.exit(before, index, crate::abi::Code::Fault);
+                self.op(Instruction::End);
             }
             before = Some(*step);
         }

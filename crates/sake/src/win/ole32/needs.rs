@@ -208,6 +208,21 @@ pub(super) fn make_sound_device(ctx: &mut Ctx<'_, '_, Ole32>, eight: bool, iid: 
     dsound::activate(&mut Ctx::new(win, env, at), version, iid)
 }
 
+/// WebBrowser の部品を作る関数 (guest/crt/sakeweb.c の `CreateWebBrowser(iid, out)`) の番地。プロセスで最初なら DLL を読み込む。
+///
+/// # 契約
+/// - 拒む: DLL を置けなければ `End`
+/// - 後: 読み込んだ DLL の関数の番地 @test(sake::guests webhost::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 置く途中で止まる
+///
+/// 篩型で絞らない: 返す番地はどの値でも (結ぶだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ole32>) -> Result<u32, End>)]
+pub(super) fn web_browser_maker(ctx: &mut Ctx<'_, '_, Ole32>) -> Result<u32, End> {
+    let (win, env) = ctx.whole();
+    win.web_browser_maker(env)
+}
+
 /// `text` の新しい BSTR (oleaut32 の SysAllocStringLen と同じ置き方)。
 ///
 /// # 契約

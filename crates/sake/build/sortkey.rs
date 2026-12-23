@@ -123,6 +123,36 @@ pub fn japanese(golden: &str) -> Result<String, String> {
     Ok(out)
 }
 
+/// guest/lonebyte.ja-golden の `byte 0x000000NN .. key= 0x.. 0x..` の行から、932 の一つだけのバイト 0x80 から 0xFF のキー
+/// `LONE_KEYS` を作る。行が欠けるか、キーが 00 で終わらなければビルドを失敗させる。
+pub fn lone(golden: &str) -> Result<String, String> {
+    let mut entries: Vec<Vec<u8>> = Vec::new();
+    for line in golden.lines() {
+        let line = line.strip_suffix('\r').unwrap_or(line);
+        let Some(rest) = line.strip_prefix("byte ") else { continue };
+        let (code, rest) = rest.split_once(' ').ok_or_else(|| format!("バイトの後が無い: {line}"))?;
+        if usize::try_from(number(code)?) != Ok(entries.len().saturating_add(0x80)) {
+            return Err(format!("バイトの順に隙間か重なりがある: {line}"));
+        }
+        let (_, key) = rest.split_once(" key= ").ok_or_else(|| format!("キーが無い: {line}"))?;
+        let key: Vec<u8> = key.split(' ').map(|word| number(word).and_then(|value| u8::try_from(value).map_err(|error| format!("{word}: {error}")))).collect::<Result<_, _>>()?;
+        if key.last() != Some(&0) {
+            return Err(format!("00 で終わらないキー: {line}"));
+        }
+        entries.push(key);
+    }
+    if entries.len() != 0x80 {
+        return Err(format!("0x80 から 0xFF の行が揃っていない ({} 行)", entries.len()));
+    }
+    let mut out = String::new();
+    out.item("guest/lonebyte.ja-golden の byte の行 (932 の一つだけのバイト 0x80 からの LCMAP_SORTKEY のキー)。", format_args!("pub(super) static LONE_KEYS: [&[u8]; 128] = ["));
+    for key in entries {
+        out.line(format_args!("    &{key:#04x?},"));
+    }
+    out.push_str("];\n");
+    Ok(out)
+}
+
 /// 932 の ASCII でない文字の数 (1 バイトの 0x80・0xA0-0xDF・0xFD-0xFF と、先頭 0x81-0x9F・0xE0-0xFC × 後 0x40-0x7E・0x80-0xFC)。
 const CODES_932: usize = 68 + 60 * 188;
 

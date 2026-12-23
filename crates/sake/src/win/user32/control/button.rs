@@ -218,7 +218,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, (wp
             }
         }
         BM_GETSTATE => {
-            let focus = ctx.dll().queues.get(&thread).is_some_and(|queue| queue.focus == Some(hwnd));
+            let focus = ctx.dll().queues.get(&thread).is_some_and(|queue| queue.focus.hwnd() == Some(hwnd));
             return Ok(Reply::Return(state_word(checked == Some(true), pressed, focus, hold)));
         }
         BM_SETSTATE => {
