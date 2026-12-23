@@ -1759,8 +1759,6 @@ sake::guests d3d9chain::the_default_host_matches_windows
 sake::guests d3d9coord::the_default_host_matches_windows
 sake::guests d3d9copy::any_working_host_matches_windows
 sake::guests d3d9copy::the_default_host_matches_windows
-sake::guests d3d9cube::any_working_host_matches_windows
-sake::guests d3d9cube::the_default_host_matches_windows
 sake::guests d3d9draw::the_default_host_matches_windows
 sake::guests d3d9flip::any_working_host_matches_windows
 sake::guests d3d9flip::the_default_host_matches_windows
@@ -1779,10 +1777,6 @@ sake::guests d3d9perf::the_default_host_matches_windows
 sake::guests d3d9point::the_default_host_matches_windows
 sake::guests d3d9pure::any_working_host_matches_windows
 sake::guests d3d9pure::the_default_host_matches_windows
-sake::guests d3d9query::any_working_host_matches_windows
-sake::guests d3d9query::the_default_host_matches_windows
-sake::guests d3d9reset::any_working_host_matches_windows
-sake::guests d3d9reset::the_default_host_matches_windows
 sake::guests d3d9rule::any_working_host_matches_windows
 sake::guests d3d9rule::the_default_host_matches_windows
 sake::guests d3d9shade::the_default_host_matches_windows
@@ -1795,8 +1789,6 @@ sake::guests d3d9tex::the_default_host_matches_windows
 sake::guests d3d9turn::the_default_host_matches_windows
 sake::guests d3d9view::any_working_host_matches_windows
 sake::guests d3d9view::the_default_host_matches_windows
-sake::guests d3d9volume::any_working_host_matches_windows
-sake::guests d3d9volume::the_default_host_matches_windows
 sake::guests d3dasm::any_working_host_matches_windows
 sake::guests d3dasm::the_default_host_matches_windows
 sake::guests d3dasmargs::any_working_host_matches_windows
