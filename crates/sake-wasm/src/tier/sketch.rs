@@ -2,14 +2,14 @@
 //! XMM・x87・MMX の見通し。
 
 use sake_ssa::demand::{ALL, FlagsWrite, STATE_USES, demand, flags_write, state_uses};
-use sake_ssa::ir::{Block, Input, Node, Step, Value};
+use sake_ssa::ir::{Block, Effect, Input, Node, Step, Value};
 use wasm_encoder::Instruction;
 
 use super::layout::{Layout, Room, SCRATCH, Size};
 use super::{REG_SLOTS, Tier, at_state, input_offset, mmx, placed, region, x87, xmm, ENTRY, ENTRY_FLAGS};
 use crate::body::Body;
 use crate::head::Head;
-use crate::plan::{alloc_flags, inlined, loaded_nodes, order, reach, repeats};
+use crate::plan::{alloc_flags, inlined, inlined_with_uses, loaded_nodes, order, reach, repeats};
 
 /// 局所変数を置く前の、XMM・x87・MMX の見通し。
 pub(super) struct Plans {
@@ -127,7 +127,13 @@ impl<'a> Sketch<'a> {
         let x87 = x87::plan(block, loops, mmx.any, form);
         let loops = x87.loopable;
         // XMM の欄の書き込みの値は使う所で積む (局所変数を受け取らない)。
-        let inline = inlined(block, &main, roots.iter().copied().chain(block.effects.iter().flat_map(placed)));
+        let inline = if !loops && block.effects.is_empty() {
+            // 純粋な非循環ブロックには途中の抜け道がなく、終端は value() で値を読む。
+            // 終端の根を使う回数にも数え、1 回だけ使う式は状態の書き込みに直接積む。
+            inlined_with_uses(block, &main, core::iter::empty(), roots.iter().copied())
+        } else {
+            inlined(block, &main, roots.iter().copied().chain(block.effects.iter().flat_map(placed)))
+        };
         let order = order(&main, &times);
         let loaded = loaded_nodes(block);
         let xmm = xmm::plan(block, &loaded);
@@ -145,6 +151,7 @@ impl<'a> Sketch<'a> {
             block,
             compact_exits: style.compact_exits,
             code,
+            fault_exit: None,
             done: alloc_flags(block.nodes.len()),
             loaded,
             order,
@@ -222,10 +229,29 @@ impl Tier<'_> {
         let block = self.block;
         let mut before: Option<Step> = None;
         for (index, step) in (0u32..).zip(&block.steps) {
-            for k in step.range() {
+            // 整数の読み書きは同じ命令の前の状態へ抜ける。コードへの書き込みは
+            // 命令の後の状態へ別に抜ける。ベクトル・x87・MMX の状態が変わる場合はまとめない。
+            let range = step.range();
+            let shared = self.compact_exits && self.xmm.count == 0 && self.xmm.vector_count == 0
+                && !self.x87.plan.any && !self.mmx.plan.any && range.len() > 1
+                && range.clone().all(|k| usize::try_from(k).ok().and_then(|k| block.effects.get(k))
+                    .is_some_and(|effect| matches!(effect, Effect::Load { .. } | Effect::Store { .. })));
+            if shared {
+                self.op(Instruction::Block(wasm_encoder::BlockType::Empty));
+                self.op(Instruction::Block(wasm_encoder::BlockType::Empty));
+                self.fault_exit = Some(self.code.depth());
+            }
+            for k in range {
                 self.advance(times, k);
                 let effect = block.effects.get(usize::try_from(k).ok()?).copied()?;
                 self.effect(k, effect, before, index, *step);
+            }
+            if shared {
+                self.op(Instruction::Br(1));
+                self.op(Instruction::End);
+                self.fault_exit = None;
+                self.exit(before, index, crate::abi::Code::Fault);
+                self.op(Instruction::End);
             }
             before = Some(*step);
         }
