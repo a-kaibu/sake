@@ -113,6 +113,7 @@ trait のメソッドの篩型を絞ったら、全ての実装にも同じか�
 | 列挙子の中の構造体の欄をさらに列挙子で分ける腕 (`Kind::Surface(Surface { chain: Chain::Back { .. }, .. })`) と条件付きの腕を一つの `match` に並べる (place_ty.rs の index out of bounds) | 判定を関数に分けて `match` の前の `if` で分ける (lint flux-ice) |
 | 注釈の中の定数の総称の宣言 (`fn<const N: usize>(&[u8; N])` — 構文の誤り) | 宣言を書かずに `N` を使う (lint flux-signed) |
 | 組の同じ所を `Some(列挙::列挙子)` で分ける腕と、条件付きの `None` の腕を一つの `match` に並べる (`(WM_LBUTTONUP, Some(Hold::Mouse)) => ..` と `(WM_KEYDOWN, None) if .. => ..`; place_ty.rs の index out of bounds) | 条件を真偽値にして組に加える (lint flux-ice) |
+| `Some(列挙::列挙子)` で分ける腕と、条件付きの `None if ..` の腕を一つの `match` に並べる (place_ty.rs の index out of bounds) | `None` を `let .. else` で先に分ける (lint flux-ice) |
 | 関数の引数に閉包の trait object (`v: &dyn Fn(Value) -> String`) を取って呼ぶ (assertion `left == right`) | 閉包は呼ばれる関数の中で作る (lint flux-ice) |
 | build script の閉包の中で組の形の閉包の `.iter().filter(\|(..)\| ..)` (impossible case reached) | 名前のある関数の `for` 文で集める (lint flux-ice) |
 | 注釈の中に `impl Trait` (`#[flux_rs::spec(fn(.., impl Fn(..) -> ..) -> ..)]` — flux-desugar の desugar.rs が unwrap で止まる) | 総称の引数にする (`fn f<F: Fn(..) -> ..>(..)`、注釈には `F` と書く) (lint flux-ice) |

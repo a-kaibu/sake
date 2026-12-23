@@ -33,6 +33,7 @@ cpu-approximation	番人	d3dx9 の計算の近似は型 Single の reciprocal・
 crt-extended	意味	
 crt-handlers	意味	
 crt-ledger	意味	
+crt-quiet-errno	意味	
 ctx-needs	番人	Ctx::whole・view は pub(in crate::win)。規則は needs.rs の外で呼ぶことを止める (Rust の可視性はファイルを選べない)
 d3d9-rows	意味	
 ddraw-layout	番人	desc.rs の型が欄を持つ。規則は位置を数で書くことを止める

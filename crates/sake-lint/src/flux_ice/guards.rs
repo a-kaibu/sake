@@ -49,11 +49,11 @@ impl<'ast> Visit<'ast> for Guards<'_> {
         if parted_then_guarded_none(node) {
             self.report.add(self.path, line, "Some(列挙::列挙子(..))・Some(型 { .. })・Some((..))・Some(0) で中身を分ける腕と、条件付きの None の腕を一つの match に並べると Flux が止まる (place_ty.rs の index out of bounds。None の条件を match の前に判定する)");
         }
-        if nested_beside_guard(node) {
-            self.report.add(self.path, line, "列挙子の中の構造体の欄をさらに列挙子で分ける型紙 (`E::V(T { field: F::W { .. }, .. })`) と条件付きの腕を一つの match に並べると Flux が止まる (place_ty.rs の index out of bounds。欄の判定を別の関数にして match の前の if で分ける)");
+        if guarded_literal_some(node) {
+            self.report.add(self.path, line, "組の中の Some を値と比べる型紙を、他の型紙と `|` でまとめて条件を付けると Flux が止まる (place_ty.rs の index out of bounds。条件を match の前に判定する)");
         }
         if held_then_guarded_none(node) {
-            self.report.add(self.path, line, "組の同じ所を Some(列挙::列挙子) で分ける腕と、条件付きの None の腕を一つの match に並べると Flux が止まる (place_ty.rs の index out of bounds。条件を真偽値にして組に加える)");
+            self.report.add(self.path, line, "Some(列挙::列挙子) で分ける腕と、条件付きの None の腕を (組なら同じ所に) 一つの match に並べると Flux が止まる (place_ty.rs の index out of bounds。None を let else で先に分けるか、条件を真偽値にして組に加える)");
         }
         if guarded_beside_whole(node) {
             self.report.add(self.path, line, "欄の Option の match で、中身の欄を条件にした Some の腕と、残りをまとめた条件なしの腕 (`Some(_) | None`) を並べると Flux が合流で止まる (E0999。Option::filter で条件を先に当て、Some と None だけに分ける)");
@@ -80,6 +80,26 @@ fn guarded_wild(node: &ExprMatch) -> bool {
     let guarded = |arm: &&Arm| arm.guard.is_some();
     node.arms.iter().filter(guarded).any(|arm| matches!(arm.pat, Pat::Wild(_)))
         && node.arms.iter().filter(guarded).any(|arm| parts_some(&arm.pat))
+}
+
+// match (mark, requested) { (Some(b'-' | b'_'), _) | (None, Alphabet::Url) if !strict => .., .. }
+// (Base64 の字の選び方、crypt32/decode.rs)
+fn guarded_literal_some(node: &ExprMatch) -> bool {
+    node.arms.iter().filter(|arm| arm.guard.is_some()).any(|arm| {
+        let Pat::Or(or) = &arm.pat else { return false };
+        or.cases.iter().any(|case| {
+            let Pat::Tuple(tuple) = case else { return false };
+            tuple.elems.iter().any(|elem| matches!(elem, Pat::TupleStruct(some) if some.path.is_ident("Some") && some.elems.iter().any(literal)))
+        })
+    })
+}
+
+/// 値と比べる型紙か (`|` でまとめたものも)。
+fn literal(pat: &Pat) -> bool {
+    if let Pat::Or(or) = pat {
+        return or.cases.iter().any(literal);
+    }
+    matches!(pat, Pat::Lit(_))
 }
 
 // 欄を写した Option を、その中身の欄の真偽で分ける: match job.asked { Some(asked) if !asked.wide => .., Some(_) | None => .. }
@@ -155,28 +175,14 @@ fn parted_then_guarded_none(node: &ExprMatch) -> bool {
     parts && guarded_none
 }
 
-// match &object.kind { Kind::Device(device) if .. => .., Kind::Surface(Surface { chain: Chain::Back { .. }, .. }) => .., .. }
-// (連鎖の裏の面の Release、ddraw/api.rs の drop_ref)
-fn nested_beside_guard(node: &ExprMatch) -> bool {
-    node.arms.iter().any(|arm| arm.guard.is_some()) && node.arms.iter().any(|arm| parts_inner_field(&arm.pat))
-}
-
-/// 列挙子の中の構造体の型紙が、欄をさらに列挙子で分けるか。
-fn parts_inner_field(pat: &Pat) -> bool {
-    let Pat::TupleStruct(outer) = pat else { return false };
-    let two_step = |path: &Path| path.segments.len() == 2;
-    two_step(&outer.path)
-        && outer.elems.iter().any(|elem| {
-            let Pat::Struct(inner) = elem else { return false };
-            inner.fields.iter().any(|field| {
-                matches!(&*field.pat, Pat::Struct(variant) if two_step(&variant.path)) || matches!(&*field.pat, Pat::TupleStruct(variant) if two_step(&variant.path))
-            })
-        })
-}
-
 // match (message, hold) { (WM_LBUTTONUP, Some(Hold::Mouse)) => .., (WM_KEYDOWN, None) if wparam == VK_SPACE => .., .. }
 // (ボタンの入力の列、user32/control/button.rs。PR #222 で手元の Flux が止まった)
+// match held(kind) { None if quiet => .., Some(Held::Plain) => .., Some(Held::Array) if .. => .., .. }
+// (VARIANT を空にする手順、oleaut32/variant.rs。PR #269 で手元の Flux が止まった)
 fn held_then_guarded_none(node: &ExprMatch) -> bool {
+    if node.arms.iter().any(|arm| some_variant(&arm.pat)) && node.arms.iter().any(|arm| arm.guard.is_some() && none(&arm.pat)) {
+        return true;
+    }
     let places = |arm: &Arm, wanted: fn(&Pat) -> bool| -> Vec<usize> {
         let Pat::Tuple(tuple) = &arm.pat else { return Vec::new() };
         tuple.elems.iter().enumerate().filter(|(_, elem)| wanted(elem)).map(|(place, _)| place).collect()
@@ -393,16 +399,6 @@ fn sample(given: Option<(bool, DcKind)>, released: bool) -> u32 {
 }
 ";
 
-const NESTED_FIELD: &str = "
-fn sample(kind: &Kind) -> u32 {
-    match kind {
-        Kind::Device(device) if device.children > 0 => 1,
-        Kind::Surface(Surface { chain: Chain::Back { .. }, .. }) => 2,
-        Kind::Device(_) | Kind::Surface(_) => 3,
-    }
-}
-";
-
 const BORROWED_OPTION: &str = "
 fn sample(handed: &mut Handed, kept: fn(&mut Handed) -> &mut Option<Handle>, made: Handle) -> Handle {
     let kept = kept(handed);
@@ -438,6 +434,20 @@ impl Sample {
     }
 }
 ";
+
+const GUARDED_LITERAL: &str = "
+fn sample(mark: Option<u8>, requested: Alphabet, strict: bool) -> u32 {
+    match (mark, requested) {
+        (Some(b'-' | b'_'), _) | (None, Alphabet::Url) if !strict => 1,
+        (_, Alphabet::Url) => 2,
+        (_, Alphabet::Standard) => 3,
+    }
+}
+";
+
+pub(super) fn guarded_literal(repo: &mut crate::Repo) {
+    repo.append("crates/sake/src/win/crypt32/decode.rs", GUARDED_LITERAL);
+}
 
 /// 自己試験: 手続きに渡す名前を、条件付きの Some の腕と残りをまとめた腕で分ける (PR #244 の flux の失敗)。
 pub(super) fn guarded_beside_whole_arm(repo: &mut crate::Repo) {
@@ -489,12 +499,22 @@ pub(super) fn guarded_none_held(repo: &mut crate::Repo) {
     repo.append("crates/sake/src/win/user32/control/button.rs", GUARDED_NONE_HELD);
 }
 
-pub(super) fn guarded_none_tuple(repo: &mut crate::Repo) {
-    repo.append("crates/sake/src/win/user32/paint.rs", GUARDED_NONE_TUPLE);
+const GUARDED_NONE_VARIANT: &str = "
+fn sample(held: Option<Held>, quiet: bool) -> bool {
+    match held {
+        None if quiet => true,
+        Some(Held::Plain) => true,
+        _ => false,
+    }
+}
+";
+
+pub(super) fn guarded_none_variant(repo: &mut crate::Repo) {
+    repo.append("crates/sake/src/win/oleaut32/variant.rs", GUARDED_NONE_VARIANT);
 }
 
-pub(super) fn nested_field(repo: &mut crate::Repo) {
-    repo.append("crates/sake/src/win/ddraw/api.rs", NESTED_FIELD);
+pub(super) fn guarded_none_tuple(repo: &mut crate::Repo) {
+    repo.append("crates/sake/src/win/user32/paint.rs", GUARDED_NONE_TUPLE);
 }
 
 pub(super) fn guarded_none(repo: &mut crate::Repo) {
@@ -519,7 +539,7 @@ pub(super) fn braced_variants(repo: &mut crate::Repo) {
 
 #[cfg(test)]
 mod tests {
-    use super::{BORROWED_OPTION, BRACED, CHAINED_FIELD, FIELD, GUARDED_NONE, GUARDED_NONE_FIELDS, GUARDED_NONE_LITERAL, GUARDED_NONE_TUPLE, GUARDED_WILD, LITERALS, NESTED_FIELD, VARIANTS, check};
+    use super::{BORROWED_OPTION, BRACED, CHAINED_FIELD, FIELD, GUARDED_LITERAL, GUARDED_NONE, GUARDED_NONE_FIELDS, GUARDED_NONE_LITERAL, GUARDED_NONE_TUPLE, GUARDED_WILD, LITERALS, VARIANTS, check};
     use crate::Report;
 
     #[test]
@@ -544,6 +564,9 @@ mod tests {
         assert_eq!(count(&BORROWED_OPTION.replace("&mut Option<Handle>", "&Option<Handle>")), 0);
         assert_eq!(count("fn ok(handed: &mut Handed) -> &mut Option<Handle> { &mut handed.desktop }"), 0);
         assert_eq!(count(VARIANTS), 1);
+        assert_eq!(count(GUARDED_LITERAL), 1);
+        assert_eq!(count(&GUARDED_LITERAL.replace(" if !strict", "")), 0);
+        assert_eq!(count(&GUARDED_LITERAL.replace("b'-' | b'_'", "mark")), 0);
         assert_eq!(count(&FIELD.replace("b.active", "other.active")), 0);
         assert_eq!(count(&FIELD.replace("b.advance", "other.advance")), 0);
         assert_eq!(count(&VARIANTS.replace("Dib(..) if mono", "Dib(..) if flag")), 0);
@@ -561,10 +584,6 @@ mod tests {
         assert_eq!(count(&CHAINED_FIELD.replace(" && coming.0 == hwnd.0", "")), 0);
         assert_eq!(count(&CHAINED_FIELD.replace("= self.coming", "= coming")), 0);
         assert_eq!(count(&CHAINED_FIELD.replace("self.replace(self.focused, None)", "replace(coming)")), 0);
-        assert_eq!(count(NESTED_FIELD), 1);
-        assert_eq!(count(&NESTED_FIELD.replace(" if device.children > 0", "")), 0);
-        assert_eq!(count(&NESTED_FIELD.replace("Surface { chain: Chain::Back { .. }, .. }", "surface")), 0);
-        assert_eq!(count(&NESTED_FIELD.replace("chain: Chain::Back { .. }", "chain")), 0);
         assert_eq!(count(BRACED), 1);
         assert_eq!(count(&BRACED.replace("Effect::XmmLoad { .. } | ", "")), 0);
         assert_eq!(count("fn bad() { match (k, r) { (K::A { .. } | K::B { .. }, true) if f() => 1, (K::A { .. } | K::B { .. }, true) => 2 } }"), 1);
