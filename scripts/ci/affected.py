@@ -44,8 +44,8 @@ IDLE = re.compile(r"^\s*(?://.*|#!?\[.*\]|(?:pub(?:\([^)]*\))?\s+)?mod \w+;|[\s{
 
 # 変えたら全ての検査を走らせるもの。
 TOOLCHAIN = r"^rust-toolchain\.toml$"
-# 取り出したファイルのバイトが Windows でだけ変わりうるもの。Windows のジョブが全てを確かめる。
-CHECKOUT = r"^\.gitattributes$"
+# 取り出したファイルのバイトや、前のビルドを使うかどうかが変わるもの。Windows のジョブが全てを確かめる。
+CHECKOUT = r"^(?:\.gitattributes|scripts/ci/build_cache\.py)$"
 # 全ての試験と証明に効くもの (ビルドの設定、試験を走らせる仕掛け)。標本を走らせる。選び方だけを変えても製品と試験の結果は
 # 変わらないので、このファイルは入れない (選び方は test_affected.py が確かめる)。
 BUILD = r"^Cargo\.(?:toml|lock)$"

@@ -265,6 +265,11 @@ class Others(Case):
         self.assertEqual(affected.native_guests(self.change({"Cargo.toml": "x = 1"})), (set(), set()))
         self.assertEqual(affected.native_guests(self.change({"rust-toolchain.toml": "x"})), (None, None))
         self.assertEqual(affected.native_guests(self.change({".gitattributes": "x"})), (None, None))
+        # キャッシュの変更は、ソースを変えずに実行ファイルを変えうる。ビルドが通るだけでは実ホストの検査にならない。
+        cache = self.change({"scripts/ci/build_cache.py": "x"})
+        self.assertEqual(affected.native_guests(cache), (None, None))
+        jobs = affected.jobs(cache, set(), set())
+        self.assertTrue(jobs["windows"] and jobs["sake-windows"])
         with mock.patch.object(affected, "SLOW", frozenset({"alpha"})):
             # 時間のかかるゲストは標本に入れず、変えたときは動かす。
             self.assertEqual(affected.native_guests(self.change({"scripts/ci/windows.sh": "slow"})), ({"beta"}, set()))
