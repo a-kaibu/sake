@@ -20,6 +20,14 @@ sysroot="${FLUX_HOME:-$HOME/.flux}/sysroot"
 # cargo flux の実行ファイルは、flux-main の残したキャッシュ (~/.flux) の中のものを使う。インストールが ~/.cargo/bin にも置く写しは、
 # キャッシュを戻した CI には無い。
 export PATH="$sysroot/bin:$PATH"
+# 途中結果 (target/flux) は、作った検査器とその標準ライブラリの篩型 (-L で渡す) でしか読めない。同じ revision でも作り直すとライブラリの番号が
+# 変わり、cargo はそれを知らないので、前の途中結果を使って「crate が見つからない」で止まる。検査器の中身が違えば途中結果を捨てる。
+tool="$(cat "$sysroot/bin/flux-driver" "$sysroot"/lib/* | sha256sum | cut -d ' ' -f 1)"
+if [ "$(cat target/flux/tool 2>/dev/null)" != "$tool" ]; then
+    rm -rf target/flux
+    mkdir -p target/flux
+    echo "$tool" > target/flux/tool
+fi
 
 crates=()
 for manifest in crates/*/Cargo.toml; do
