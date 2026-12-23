@@ -15,6 +15,7 @@ sake win::api::tests::every_dll_is_named_back
 sake win::api::tests::every_ordinal_names_an_api
 sake win::api::tests::names_are_unique_within_a_module
 sake win::avrt::tasks::tests::groups_follow_windows
+sake win::avrt::tasks::tests::handles_follow_a_model
 sake win::avrt::tasks::tests::task_names_are_told_apart
 sake win::comctl32::flat::tests::manifests_name_the_common_controls
 sake win::companions::left::tests::every_named_dll_has_a_rule_and_a_closure
