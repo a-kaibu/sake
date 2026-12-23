@@ -2,7 +2,7 @@
 
 cases! {
     /// ws2_32 の、扱わない使い方。
-    Ws2_32Case, Ws2_32 {
+    Ws2_32Case {
         HeapExhausted = "inet_ntoa の入れ物を取れないヒープ",
         LongAddressText = "4096 バイトを超える住所の文字列",
         NullWsaData = "NULL の WSADATA",

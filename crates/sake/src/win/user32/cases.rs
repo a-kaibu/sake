@@ -2,7 +2,7 @@
 
 cases! {
     /// user32 の、扱わない使い方。
-    User32Case, User32 {
+    User32Case {
         AcceleratorHandlesExhausted = "尽きたアクセラレータの表のハンドル",
         AcrossOtherForeground = "他のアプリが前面でこのアプリに活性のウィンドウが無いときの他の、別のスレッドのウィンドウの表示か前面化",
         AcrossOtherStyle = "題名の欄のあるメニューの無い重なるウィンドウの他の、別のスレッドのウィンドウの SetWindowPos",

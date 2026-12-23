@@ -136,13 +136,13 @@ struct Listed<'a> {
 
 /// 扱わない使い方の列挙子の、宣言・実装での使用・台帳 (docs/apis.toml と docs/win16-apis.toml) の三つが一致する。
 fn cases_listed(sources: &[(&str, &str)], entries: &[Listed<'_>], report: &mut Report) {
-    // 宣言: `cases! { …  XCase, X {` の後の `名前 = "説明",` の行。
+    // 宣言: `cases! { …  XCase {` の後の `名前 = "説明",` の行。
     let mut declared = Vec::new();
     for (path, text) in sources.iter().filter(|(path, _)| declares_cases(path)) {
         let mut current: Option<&str> = None;
         for (at, line) in text.lines().enumerate() {
             let line = line.trim();
-            if let Some((ty, _)) = line.split_once("Case, ").filter(|(_, rest)| rest.ends_with('{')) {
+            if let Some((ty, _)) = line.split_once("Case {") {
                 current = Some(ty);
             } else if line == "}" {
                 current = None;
@@ -215,7 +215,7 @@ fn calls(sources: &[(&str, &str)], module: &str, owner: &str) -> bool {
 
 /// 列挙 `<owner>Case` を宣言する cases.rs のフォルダーの名前 (DLL の名前。x3daudio1_7 の列挙は `X3daudioCase`)。
 fn declaring<'a>(sources: &[(&'a str, &'a str)], owner: &str) -> Option<&'a str> {
-    let head = format!("{owner}Case, ");
+    let head = format!("{owner}Case {{");
     let (path, _) = sources.iter().find(|(path, text)| declares_cases(path) && text.lines().any(|line| line.trim().starts_with(&head)))?;
     Some(path.strip_prefix(WIN_DIR)?.split_once('/')?.0)
 }

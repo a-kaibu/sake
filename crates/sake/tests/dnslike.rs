@@ -2,7 +2,7 @@
 
 use sake::end::{End, Unsupported};
 use sake::run::Options;
-use sake::win::cases::{Case, DnsapiCase};
+use sake::win::cases::DnsapiCase;
 use sake_host_fake::{Behavior, FakeHost};
 use sake_testkit::{DNSLIKE, DNSLIKE_GOLDEN};
 
@@ -15,6 +15,6 @@ fn the_guest_stops_where_windows_weighs_characters() -> Result<(), String> {
         return Err(format!("Windows が同じと答えた組が {same:?}"));
     }
     let outcome = FakeHost::new(Behavior::default()).run(DNSLIKE, Options::default());
-    let expected = End::Unsupported(Unsupported::Api { api: "DnsNameCompare_W", case: Case::Dnsapi(DnsapiCase::NonAsciiName) });
+    let expected = End::Unsupported(Unsupported::Api { api: "DnsNameCompare_W", case: DnsapiCase::NonAsciiName.into() });
     if outcome.end == expected { Ok(()) } else { Err(format!("止まり方が {:?}", outcome.end)) }
 }

@@ -2,7 +2,7 @@
 
 cases! {
     /// opengl32 の、扱わない使い方。
-    Opengl32Case, Opengl32 {
+    Opengl32Case {
         ContextOfOtherSurface = "ウィンドウの DC で作った文脈をメモリ DC で、またはメモリ DC で作った文脈をウィンドウの DC で使う",
         CopyFromUnusedContext = "一度も今のものにしていない文脈からの wglCopyContext",
         CopyFromOtherThread = "別のスレッドの今の文脈からの wglCopyContext",

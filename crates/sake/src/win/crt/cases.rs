@@ -2,7 +2,7 @@
 
 cases! {
     /// crt の、扱わない使い方。
-    CrtCase, Crt {
+    CrtCase {
         AddToMusicGraph = "音楽を鳴らすグラフへ足すフィルタ",
         AddWhileRunning = "止まっていないか、一度流したグラフへ足すフィルタ",
         AmbientOwnedValue = "解放の要る値で答えた周りの性質",

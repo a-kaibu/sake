@@ -2,7 +2,7 @@
 
 cases! {
     /// kernel.appcore の、扱わない使い方。
-    AppcoreCase, Appcore {
+    AppcoreCase {
         OpenedToken = "NULL と疑似トークン (-4・-5・-6) の他のトークン",
     }
 }

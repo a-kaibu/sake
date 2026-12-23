@@ -2,7 +2,7 @@
 
 cases! {
     /// d3dcompiler_47 の、扱わない使い方。
-    D3dcompilerCase, D3dcompiler {
+    D3dcompilerCase {
         NotBlob = "ID3DBlob でないポインタ",
         NotReflection = "反映か、その中のオブジェクトでないポインタ",
         BrokenReflection = "区画の外を指す位置か、無い番号の命令か、長さ 0 の宣言のある入れ物の反映 (Windows は確かめずに隣のメモリを読むか、止まらない)",

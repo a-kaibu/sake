@@ -2,7 +2,7 @@
 
 cases! {
     /// shell32 の、扱わない使い方。
-    Shell32Case, Shell32 {
+    Shell32Case {
         CreateFlag = "作る指定",
         ForeignItemList = "sake が作っていない ITEMIDLIST",
         DragNoWindow = "ウィンドウでないハンドルへの DragAcceptFiles (Windows で測っていない)",

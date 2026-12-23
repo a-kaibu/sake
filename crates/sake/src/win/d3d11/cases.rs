@@ -2,7 +2,7 @@
 
 cases! {
     /// d3d11 の、扱わない使い方。
-    D3d11Case, D3d11 {
+    D3d11Case {
         BadPointer = "読み書きできない番地",
         BufferBind = "口の種類の旗の無いバッファ",
         BufferFlags = "測っていないバッファの旗",

@@ -2,7 +2,7 @@
 
 cases! {
     /// avrt の、扱わない使い方。
-    AvrtCase, Avrt {
+    AvrtCase {
         EmptiedGroup = "全てのスレッドが抜けた組の番号",
         GroupOfOtherTask = "別の仕事の組の番号",
         GroupsRunOut = "仕事の組かハンドルを使い切った",

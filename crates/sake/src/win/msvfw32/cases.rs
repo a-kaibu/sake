@@ -2,7 +2,7 @@
 
 cases! {
     /// msvfw32 の、扱わない使い方。
-    Msvfw32Case, Msvfw32 {
+    Msvfw32Case {
         OtherDrawFlags = "DrawDibDraw の 0 の他の旗",
         OtherDrawForm = "測っていない形の DrawDibDraw (32 ビットの等倍の他)",
         UnreadableHeader = "読めない BITMAPINFOHEADER",

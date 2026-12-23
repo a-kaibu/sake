@@ -2,7 +2,7 @@
 
 cases! {
     /// winmm の、扱わない使い方。
-    WinmmCase, Winmm {
+    WinmmCase {
         AudioActivation = "CLSCTX_INPROC_SERVER・CLSCTX_LOCAL_SERVER・CLSCTX_ALL の他の文脈か、引数の付いた IMMDevice::Activate",
         AudioEndpointName = "終端の番号の形でない、波括弧で始まる名前",
         AudioEvent = "音の流れの知らせのイベント",

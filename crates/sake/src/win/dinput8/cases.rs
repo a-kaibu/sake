@@ -2,7 +2,7 @@
 
 cases! {
     /// dinput8 の、扱わない使い方。
-    Dinput8Case, Dinput8 {
+    Dinput8Case {
         Aggregated = "集約 (NULL でない外側の IUnknown)",
         MissingWindow = "無いウィンドウの協調レベル",
         NotDevice = "DirectInput の装置でないポインタ",

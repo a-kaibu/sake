@@ -2,7 +2,7 @@
 
 cases! {
     /// 入力の機器の、扱わない使い方。
-    InputCase, Input {
+    InputCase {
         FineTouch = "TWF_FINETOUCH の RegisterTouchWindow (Windows で測っていない)",
         ForeignNotice = "渡していないか除いた装置の知らせのハンドル (Windows で測っていない)",
         ImeInput = "IME の入力",
