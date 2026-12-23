@@ -10,6 +10,7 @@ use crate::svc::files::FileKey;
 use crate::win::Reply;
 use crate::win::error::WinError;
 use crate::win::abi::{self, Guest as _};
+use crate::win::companions::Deed;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::codepage::{ansi, western_fit};
 use crate::win::kernel32::file::{self, Started, Unstarted, Writers};

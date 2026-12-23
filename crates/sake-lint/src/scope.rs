@@ -264,6 +264,13 @@ fn unit_test_module(relative: &str, text: &str) -> Option<String> {
     Some(format!("{}::tests", module.replace('/', "::")))
 }
 
+/// src/lib.rs の無い crate の単体試験の名前が、crate の名前の後に付ける実行ファイルの名前 (`::bin/sake`。Cargo.toml の `[[bin]]`)。
+fn binary_name(repo: &Repo, krate: &str) -> String {
+    let text = repo.text(&format!("crates/{krate}/Cargo.toml"));
+    let named = text.split_once("[[bin]]").and_then(|(_, rest)| rest.lines().find_map(|line| line.strip_prefix("name = \"")?.strip_suffix('"')));
+    format!("::bin/{}", named.unwrap_or(krate))
+}
+
 /// どの crate の単体試験も (`<名前>/tests.rs` と、ファイルの中の `mod tests {` の後の `#[test]` の関数)
 /// docs/tests.txt にある (crate を足したときも。足し忘れを CI の試験の照合より先に見つける)。
 fn unit_tests_listed(repo: &Repo, report: &mut Report, listed: &[&str]) {
@@ -272,7 +279,8 @@ fn unit_tests_listed(repo: &Repo, report: &mut Report, listed: &[&str]) {
         let Some(module) = unit_test_module(relative, text) else { continue };
         // ファイルの中の試験のモジュールは `mod tests {` の行より後だけを見る。
         let start = if path.ends_with("/tests.rs") { 0 } else { text.lines().position(|line| line == "mod tests {").unwrap_or(0) };
-        unlisted_tests(report, listed, path, text, start, &format!("{krate} {module}::"));
+        let binary = if repo.has(&format!("crates/{krate}/src/lib.rs")) { String::new() } else { binary_name(repo, krate) };
+        unlisted_tests(report, listed, path, text, start, &format!("{krate}{binary} {module}::"));
     }
 }
 
@@ -459,6 +467,7 @@ pub(crate) const TEST_BUDGET: Rule = Rule {
         |repo| repo.append("crates/sake/tests/window.rs", "#[test]\nfn not_listed() {}\n"),
         |repo| repo.edit("crates/sake/src/win/pixels.rs", |text| text.replace("    fn masks_from_words_take_contiguous_fields(", "    fn masks_renamed_and_not_listed(")),
         |repo| repo.append("crates/sake-image/src/convert/tests.rs", "#[test]\nfn not_listed() {}\n"),
+        |repo| repo.edit("crates/sake-cli/src/linux/input.rs", |text| text.replace("fn random_bytes_differ(", "fn random_bytes_not_listed(")),
         |repo| repo.edit("crates/sake/src/win/kernel32/nls/tests.rs", |text| text.replace("fn the_table_matches_the_golden(", "fn the_table_not_listed(")),
         |repo| repo.edit(WORKSPACE_TOML, |text| text.replace("[profile.test.package.iced-x86]\nopt-level = 2", "[profile.test.package.iced-x86]\nopt-level = 0")),
         |repo| repo.edit(WORKSPACE_TOML, |text| text.replace("[profile.test.package.sake-lint]\nopt-level = 2\n", "")),

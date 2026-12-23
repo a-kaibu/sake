@@ -47,7 +47,7 @@ impl<'ast> Visit<'ast> for Guards<'_> {
             self.report.add(self.path, line, "欄の値を比べる型紙 (`E::V { a: true, b: false }`) と条件付きの腕を一つの match に並べると Flux が止まる (place_ty.rs の index out of bounds。欄を名前で受けて腕の中で if を使う)");
         }
         if parted_then_guarded_none(node) {
-            self.report.add(self.path, line, "Some(列挙::列挙子(..))・Some(型 { .. })・Some((..))・Some(&x)・Some(0)・Some([..]) で中身を分ける腕と、条件付きの None の腕を一つの match に並べると Flux が止まる (place_ty.rs の index out of bounds。None の条件を match の前に判定する)");
+            self.report.add(self.path, line, "Some(列挙::列挙子(..))・Some(型 { .. })・Some((..))・Some(&x)・Some(0) で中身を分ける腕と、条件付きの None の腕を一つの match に並べると Flux が止まる (place_ty.rs の index out of bounds。None の条件を match の前に判定する)");
         }
         if guarded_literal_some(node) {
             self.report.add(self.path, line, "組の中の Some を値と比べる型紙を、他の型紙と `|` でまとめて条件を付けると Flux が止まる (place_ty.rs の index out of bounds。条件を match の前に判定する)");
@@ -159,7 +159,7 @@ fn borrowed_option(ty: &Type) -> bool {
 // match given { Some((true, DcKind::Own)) => .., None if released => .., .. }
 // (ReleaseDC・EndPaint の DC、user32/paint.rs)
 // match data.get(at) { Some(&byte) => .., None if first => .., None => .. }
-// (GIF の塊の印、sake-image/src/file/gif.rs。Some(0x21)・Some([a, ..]) も同じ)
+// (GIF の塊の印、sake-image/src/file/gif.rs。Some(0x21) も同じ)
 // match table.get(at).copied() { None if named => .., Some(0) => .., .. } (シェーダーの宣言、d3d9/code/pixel.rs)
 fn parted_then_guarded_none(node: &ExprMatch) -> bool {
     let parts = node.arms.iter().any(|arm| {
@@ -169,7 +169,7 @@ fn parted_then_guarded_none(node: &ExprMatch) -> bool {
                 Some(Pat::TupleStruct(inner)) => inner.path.segments.len() == 2 && !inner.elems.is_empty(),
                 Some(Pat::Struct(inner)) => !inner.fields.is_empty(),
                 Some(Pat::Tuple(inner)) => !inner.elems.is_empty(),
-                Some(Pat::Reference(_) | Pat::Lit(_) | Pat::Range(_) | Pat::Slice(_)) => true,
+                Some(Pat::Reference(_) | Pat::Lit(_) | Pat::Range(_)) => true,
                 _ => false,
             }
     });
@@ -391,14 +391,7 @@ fn sample(dcs: &Dcs, dc: Hgdi, hwnd: Hwnd, released: bool) -> u32 {
 }
 ";
 
-const GUARDED_NONE_REFERENCE: &str = "fn broken(given: Option<&u8>, first: bool) -> u8 {
-    match given {
-        Some(&byte) => byte,
-        None if first => 1,
-        None => 2,
-    }
-}
-";
+const GUARDED_NONE_REFERENCE: &str = "fn broken(given: Option<&u8>, first: bool) -> u8 {\n    match given { Some(&byte) => byte, None if first => 1, None => 2 }\n}\n";
 const GUARDED_NONE_TUPLE: &str = "
 fn sample(given: Option<(bool, DcKind)>, released: bool) -> u32 {
     match given {
@@ -574,11 +567,9 @@ mod tests {
         assert_eq!(count(&GUARDED_NONE_LITERAL.replace("Some(0) => 2,", "")), 0);
         assert_eq!(count(GUARDED_NONE_TUPLE), 1);
         assert_eq!(count(&GUARDED_NONE_TUPLE.replace("Some((true, DcKind::Own))", "Some(given)")), 0);
-        for parted in ["Some(&byte) => byte", "Some(0x21) => 3", "Some(1..=9) => 3", "Some([byte, ..]) => *byte"] {
-            assert_eq!(count(&GUARDED_NONE_REFERENCE.replace("Some(&byte) => byte", parted)), 1);
-        }
-        assert_eq!(count(&GUARDED_NONE_REFERENCE.replace("&byte", "byte")), 0);
-        assert_eq!(count(&GUARDED_NONE_REFERENCE.replace("None if first => 1,", "")), 0);
+        let parted = ["Some(&byte) => byte", "Some(0x21) => 3", "Some(1..=9) => 3"];
+        assert!(parted.iter().all(|arm| count(&GUARDED_NONE_REFERENCE.replace("Some(&byte) => byte", arm)) == 1));
+        assert!([("&byte", "byte"), ("None if first => 1,", "")].iter().all(|(from, to)| count(&GUARDED_NONE_REFERENCE.replace(from, to)) == 0));
         assert_eq!(count(BORROWED_OPTION), 1);
         assert_eq!(count(&BORROWED_OPTION.replace("&mut Option<Handle>", "&Option<Handle>")), 0);
         assert_eq!(count("fn ok(handed: &mut Handed) -> &mut Option<Handle> { &mut handed.desktop }"), 0);
