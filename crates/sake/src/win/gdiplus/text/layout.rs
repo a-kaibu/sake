@@ -34,6 +34,8 @@ pub(super) struct Letter {
     pub(super) role: Role,
     /// 送り幅。役が [`Role::Ink`]・[`Role::Space`]・[`Role::Held`] の他なら 0。
     pub(super) advance: i64,
+    /// 字の間を広げない送り幅。
+    pub(super) untracked: i64,
     /// 道の区切り (`\`) か。
     pub(super) separator: bool,
 }
@@ -107,6 +109,19 @@ pub(super) struct Fit {
     pub(super) lines: usize,
 }
 
+/// 入った一行。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Shown {
+    /// 始めの字の、文章の中の番号。
+    pub(super) start: usize,
+    /// 終わりの次の字の、文章の中の番号。
+    pub(super) end: usize,
+    /// 幅。
+    pub(super) width: i64,
+    /// 削った所に点を置くか。
+    pub(super) dotted: bool,
+}
+
 /// 測っていない組み合わせ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Untold {
@@ -130,6 +145,8 @@ struct Line {
 
 /// 一つの段落。
 struct Paragraph<'a> {
+    /// 始めの字の、文章の中の番号。
+    first: usize,
     /// 改行を除いた字。
     letters: &'a [Letter],
     /// 改行で終わるか。
@@ -185,6 +202,17 @@ impl Tabs {
             None => at.saturating_add(1),
         }
     }
+
+    /// 位置 `x` から字 `letter` を置いた後ろの位置。
+    ///
+    /// # 契約
+    /// - 後: タブは [`Tabs::after`]、他は送り幅だけ後ろ @test(sake::guests gdiplay::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 位置はどの値でも
+    #[flux_rs::spec(fn(&Self, i64, &Letter) -> i64)]
+    pub(super) fn step(&self, x: i64, letter: &Letter) -> i64 {
+        if letter.role == Role::Tab { self.after(x) } else { x.saturating_add(letter.advance) }
+    }
 }
 
 impl Paragraph<'_> {
@@ -197,17 +225,6 @@ impl Paragraph<'_> {
     #[flux_rs::spec(fn(&Self) -> usize)]
     fn end(&self) -> usize {
         self.letters.len().saturating_add(usize::from(self.feed))
-    }
-
-    /// 位置 `x` から字 `letter` を置いた後ろの位置。
-    ///
-    /// # 契約
-    /// - 後: タブは [`Tabs::after`]、他は送り幅だけ後ろ @test(sake::guests gdiplay::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
-    #[flux_rs::spec(fn(&Self, i64, &Letter) -> i64)]
-    fn step(&self, x: i64, letter: &Letter) -> i64 {
-        if letter.role == Role::Tab { self.asked.tabs.after(x) } else { x.saturating_add(letter.advance) }
     }
 
     /// `start` から `end` までの字の幅。`trailing` なら終わりの空白と改行も数える。
@@ -227,7 +244,7 @@ impl Paragraph<'_> {
         let mut x = 0_i64;
         let mut seen = 0;
         for letter in letters {
-            x = self.step(x, letter);
+            x = self.asked.tabs.step(x, letter);
             if trailing || !(letter.blank() || letter.role == Role::Hidden) {
                 seen = x;
             }
@@ -302,7 +319,7 @@ impl Paragraph<'_> {
         let mut seen = false;
         let mut taken = 0_usize;
         for letter in rest {
-            x = self.step(x, letter);
+            x = self.asked.tabs.step(x, letter);
             if x > room && seen {
                 break;
             }
@@ -358,7 +375,7 @@ impl Paragraph<'_> {
             if at > start && self.opens(start, at) {
                 last = Some(at);
             }
-            x = self.step(x, letter);
+            x = self.asked.tabs.step(x, letter);
             if letter.kind().is_some() {
                 ink = x;
             }
@@ -432,7 +449,7 @@ impl Paragraph<'_> {
             if words && at > start && self.opens(start, at) {
                 last = Some(at);
             }
-            x = self.step(x, letter);
+            x = self.asked.tabs.step(x, letter);
             if letter.kind().is_some() {
                 ink = x;
             }
@@ -528,11 +545,13 @@ impl Paragraph<'_> {
 fn paragraphs<'a>(letters: &'a [Letter], asked: &'a Asked) -> Vec<Paragraph<'a>> {
     let mut found = Vec::new();
     let mut rest = letters;
+    let mut first = 0_usize;
     while !rest.is_empty() {
         let feed = rest.iter().position(|letter| letter.role == Role::Feed);
         let count = feed.unwrap_or(rest.len());
-        found.push(Paragraph { letters: rest.get(..count).unwrap_or(&[]), feed: feed.is_some(), asked });
+        found.push(Paragraph { first, letters: rest.get(..count).unwrap_or(&[]), feed: feed.is_some(), asked });
         rest = rest.get(count.saturating_add(1)..).unwrap_or(&[]);
+        first = first.saturating_add(count).saturating_add(1);
     }
     found
 }
@@ -541,11 +560,11 @@ fn paragraphs<'a>(letters: &'a [Letter], asked: &'a Asked) -> Vec<Paragraph<'a>>
 ///
 /// # 契約
 /// - 拒む: 測っていない組み合わせなら [`Untold`]
-/// - 後: 入った行の数と字の数と、最も広い行の幅 @test(every_short_text_is_laid_out) @test(sake::guests gdiplay::the_default_host_matches_windows) @test(sake::guests gdipmeas::the_default_host_matches_windows)
+/// - 後: 入った行の数と字の数と最も広い行の幅、入った行の並び @test(every_short_text_is_laid_out) @test(sake::guests gdiplay::the_default_host_matches_windows) @test(sake::guests gdipmeas::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 長さはどの値でも
-#[flux_rs::spec(fn(&[Letter], &Asked) -> Result<Fit, Untold>)]
-pub(super) fn arrange(letters: &[Letter], asked: &Asked) -> Result<Fit, Untold> {
+#[flux_rs::spec(fn(&[Letter], &Asked) -> Result<(Fit, Vec<Shown>), Untold>)]
+pub(super) fn arrange(letters: &[Letter], asked: &Asked) -> Result<(Fit, Vec<Shown>), Untold> {
     let least = match asked.trimming {
         Trimming::None | Trimming::Character | Trimming::Word => None,
         Trimming::EllipsisCharacter | Trimming::EllipsisWord => Some(asked.dots.plain.saturating_mul(2)),
@@ -569,6 +588,7 @@ pub(super) fn arrange(letters: &[Letter], asked: &Asked) -> Result<Fit, Untold> 
     }
     let rows = asked.rows.unwrap_or(lines.len()).min(lines.len());
     let mut fit = Fit { width: 0, letters: 0, lines: rows };
+    let mut shown = Vec::with_capacity(rows);
     for (row, line) in lines.iter().take(rows).enumerate() {
         let Some(paragraph) = paragraphs.get(line.paragraph) else { continue };
         let more = row.saturating_add(1) == rows && rows < lines.len();
@@ -583,8 +603,11 @@ pub(super) fn arrange(letters: &[Letter], asked: &Asked) -> Result<Fit, Untold> 
         } else {
             paragraph.trim(line.start, false)?
         };
+        let start = paragraph.first.saturating_add(line.start);
+        let dotted = least.is_some() && (end, width) != (line.end, natural);
+        shown.push(Shown { start, end: paragraph.first.saturating_add(end), width, dotted });
         fit.width = fit.width.max(width);
         fit.letters = fit.letters.saturating_add(end.saturating_sub(line.start));
     }
-    Ok(fit)
+    Ok((fit, shown))
 }
