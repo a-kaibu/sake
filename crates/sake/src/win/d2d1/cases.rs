@@ -2,7 +2,7 @@
 
 cases! {
     /// d2d1 の、扱わない使い方。
-    D2d1Case, D2d1 {
+    D2d1Case {
         NotObject = "その方法を持つ Direct2D のオブジェクトでないポインタ",
         GradientPosition = "NaN の位置の色で塗るグラデーション",
         HiddenWindow = "見えないウィンドウの CheckWindowState",

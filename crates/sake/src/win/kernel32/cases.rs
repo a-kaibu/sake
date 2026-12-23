@@ -2,7 +2,7 @@
 
 cases! {
     /// kernel32 の、扱わない使い方。
-    Kernel32Case, Kernel32 {
+    Kernel32Case {
         AddressInForeignAllocation = "VirtualAlloc で取っていない確保の中のアドレス",
         AddressInGlTexts = "glGetString の文字列の中のアドレス",
         AddressInScriptTables = "usp10 の文字の種類の表の中のアドレス",

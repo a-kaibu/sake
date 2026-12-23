@@ -2,7 +2,7 @@
 
 cases! {
     /// windowscodecs の、扱わない使い方。
-    WindowscodecsCase, Windowscodecs {
+    WindowscodecsCase {
         NotWicObject = "このインターフェイスの WIC の物でないポインタ",
         ForeignSource = "ゲストが自分で作った IWICBitmapSource",
         UnmeasuredInterface = "答えるか測っていない IID",

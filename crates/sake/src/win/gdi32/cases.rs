@@ -2,7 +2,7 @@
 
 cases! {
     /// gdi32 の、扱わない使い方。
-    Gdi32Case, Gdi32 {
+    Gdi32Case {
         AdvancedGraphics = "世界の変換のある描画の形 (GM_ADVANCED)",
         ArtworkPixels = "システムのカーソルの絵の画素 (絵は Windows のもので、sake は持たない)",
         BitmapIntoWindowDc = "ウィンドウの DC へのビットマップ",

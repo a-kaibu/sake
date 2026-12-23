@@ -2,7 +2,7 @@
 
 cases! {
     /// oleaut32 の、扱わない使い方。
-    Oleaut32Case, Oleaut32 {
+    Oleaut32Case {
         AcPositionOver63 = "63 を超える AC の位置",
         ArithmeticTable = "算術符号の表 (DAC)",
         ArrayNotAllocated = "割り当て器のブロックでない SAFEARRAY を放す",

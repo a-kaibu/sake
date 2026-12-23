@@ -801,11 +801,11 @@ def rewritten(change, job):
 
 # Chrome で動かす製品 (sake-node の wasm32) に入るソース。入らない crate の名前を除くので、新しい crate は確かめる側に入る。
 WASM = (r"^(?:crates/(?!sake-(?:bench|census|cli|harness|host-fake|host-native|lint|prof|rawread-ci|runner|testkit|wasmi|win16)/)[^/]+/(?:src/|build/|build\.rs$|Cargo\.toml$)"
-        r"|Cargo\.(?:toml|lock)$|\.cargo/|rust-toolchain\.toml$)")
+        r"|Cargo\.(?:toml|lock)$|\.cargo/config\.toml$|rust-toolchain\.toml$)")
 
 
 # 配る wasm の作り方。crate のソースを変えただけの PR は wasm32 の検査だけをし、最適化した wasm は main の run が作る。
-SHIPPED = r"^(?:Cargo\.toml$|\.cargo/|rust-toolchain\.toml$)"
+SHIPPED = r"^(?:Cargo\.toml$|\.cargo/config\.toml$|rust-toolchain\.toml$)"
 
 
 # oracle の二つの組: この CPU・TestFloat・80386 の記録との比較 (checks/ の三つが使う crate) と、Win32 の型の表。片方だけを変えた PR が、もう片方の
@@ -862,7 +862,7 @@ def jobs(change, tests, proofs):
         "cross": matches(change, r"^(?:docs/(?:trials\.tsv$|trial-input/)|scripts/ci/trials\.sh$)"),
         "stages": stages(change) != set(),
         "oracle": any(matches(change, wanted) for wanted in ORACLES.values()),
-        "bench": matches(change, r"^(?:Cargo\.toml$|\.cargo/|rust-toolchain\.toml$|node/bench|crates/sake-(?:bench|census|wasmi)/|docs/(?:bench|memory-budget)\.json|scripts/ci/bench)"),
+        "bench": matches(change, r"^(?:Cargo\.toml$|\.cargo/config\.toml$|rust-toolchain\.toml$|node/bench|crates/sake-(?:bench|census|wasmi)/|docs/(?:bench|memory-budget)\.json|scripts/ci/bench)"),
         "kani": proofs is None or bool(proofs) or matches(change, r"^guest/crt/"),
         "flux": flux is None or bool(flux),
         "wasm": matches(change, WASM),

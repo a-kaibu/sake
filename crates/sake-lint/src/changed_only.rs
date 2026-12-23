@@ -79,7 +79,7 @@ const KEPT: [&str; 7] = ["lint", "clippy", "test", "windows", "sake-windows", "w
 /// 性能のゲートと体験版を走らせる変更 (製品のソースは入らない)。
 const RARE: [&str; 2] = [
     "        \"trials\": trials(change) != set(),\n",
-    "        \"bench\": matches(change, r\"^(?:Cargo\\.toml$|\\.cargo/|rust-toolchain\\.toml$|node/bench|crates/sake-(?:bench|census|wasmi)/|docs/(?:bench|memory-budget)\\.json|scripts/ci/bench)\"),\n",
+    "        \"bench\": matches(change, r\"^(?:Cargo\\.toml$|\\.cargo/config\\.toml$|rust-toolchain\\.toml$|node/bench|crates/sake-(?:bench|census|wasmi)/|docs/(?:bench|memory-budget)\\.json|scripts/ci/bench)\"),\n",
 ];
 /// 途中結果を残す段は main の run だけ (PR が残すと、他の PR から見えないものが置き場を埋める)。
 const SAVED: &str = "if: \"!cancelled() && github.ref == 'refs/heads/main'\"\n        uses: actions/cache/save@";

@@ -5,7 +5,7 @@
 #[cfg(test)]
 mod onceadjust {
     use sake::end::{End, Unsupported};
-    use sake::win::cases::{Case, User32Case};
+    use sake::win::cases::User32Case;
     use sake_host_fake::{Behavior, FakeHost};
     use sake::run::Options;
     use sake_testkit::synth::{Arg, Call, Dll, program};
@@ -25,7 +25,7 @@ mod onceadjust {
     #[test]
     fn only_measured_user32_calls_may_come_before_the_first_preparation() {
         assert_eq!(adjust_after("GetKeyboardType", &[Arg::Value(0)]), End::Exited { code: 1, exception: None });
-        let unmeasured = Unsupported::Api { api: "AdjustWindowRect", case: Case::User32(User32Case::FirstSharedMetricsCall) };
+        let unmeasured = Unsupported::Api { api: "AdjustWindowRect", case: User32Case::FirstSharedMetricsCall.into() };
         assert_eq!(adjust_after("GetCursorPos", &[Arg::Data(0)]), End::Unsupported(unmeasured));
     }
 }

@@ -277,6 +277,11 @@ jobs:
   bench:
     # 性能のゲート (docs/bench.json の基準と docs/memory-budget.json の記憶の予算)。
     name: bench
+    # Node のホストの部と数のゲートの部は、どちらも変更前と変更後の二つを作る。別の機械で並べる。
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [node, counts]
     needs: scope
     if: github.event.action != 'closed' && needs.scope.outputs.ready == 'true' && needs.scope.outputs.bench == 'true'
     runs-on: ubuntu-24.04
@@ -296,7 +301,7 @@ jobs:
         run: scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          key: bench
+          key: bench-${{ matrix.part }}
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Node と wasm32
@@ -307,6 +312,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          BENCH_PART: ${{ matrix.part }}
         run: scripts/ci/bench.sh
 
   trials:

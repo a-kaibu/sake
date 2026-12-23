@@ -2,7 +2,7 @@
 
 cases! {
     /// ddraw の、扱わない使い方。
-    DdrawCase, Ddraw {
+    DdrawCase {
         Aggregation = "集約 (pUnkOuter)",
         BlockFormatTransfer = "DXT の、圧縮し直すか展開する転送",
         ChangedGamma = "画面の明るさを変える表 (IDirectDrawGammaControl::SetGammaRamp)",

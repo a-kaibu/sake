@@ -2,7 +2,7 @@
 
 cases! {
     /// quartz の、扱わない使い方。
-    QuartzCase, Quartz {
+    QuartzCase {
         NotGraph = "フィルタグラフでないポインタ",
         NullInterfaceOut = "照会の出力先か IID が NULL",
         NotMidi = "MIDI でないファイルの RenderFile (他の種類のファイルのフィルタは持たない)",

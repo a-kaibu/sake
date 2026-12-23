@@ -2,7 +2,7 @@
 
 cases! {
     /// gdiplus の、扱わない使い方。
-    GdiplusCase, Gdiplus {
+    GdiplusCase {
         DebugCallback = "DebugEventCallback を渡した起動",
         OwnThread = "裏のスレッドを作らせず、呼び元に回させる起動",
         UnmeasuredVersion = "起動できない版に、呼び戻しか裏のスレッドの抑えを付けた起動",

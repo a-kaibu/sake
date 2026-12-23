@@ -2,7 +2,7 @@
 
 cases! {
     /// advapi32 の、扱わない使い方。
-    Advapi32Case, Advapi32 {
+    Advapi32Case {
         AceWithData = "SID の後に 0 でない条件か属性のある項目",
         AclRevisionOver255 = "255 を超える一覧の版",
         ClassName = "クラスの名前",

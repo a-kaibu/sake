@@ -2,7 +2,7 @@
 
 cases! {
     /// combase の、扱わない使い方。
-    CombaseCase, Combase {
+    CombaseCase {
         BadKindOnInitializedThread = "初期化してあるスレッドへの、一本でも複数でもない種類",
     }
 }

@@ -2,7 +2,7 @@
 
 cases! {
     /// ole32 の、扱わない使い方。
-    Ole32Case, Ole32 {
+    Ole32Case {
         AdriftStream = "絵の読み手が読み終えた所からの、今の位置を使う方法 (どこまで読むかを測っていない)",
         HeapExhausted = "GUID の文字列を置けないヒープ",
         InitCountExhausted = "尽きた初期化の回数",
