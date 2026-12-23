@@ -172,7 +172,7 @@ pub(super) const fn refused(object: &Object) -> Option<Kernel32Case> {
 ///
 /// # 契約
 /// - 拒む: スレッドのハンドルに記録が無ければ内部の不変条件の違反
-/// - 後: イベント・セマフォ・待機可能タイマ・ディレクトリの変化の通知・スレッド (終わりの合図)・子のプロセスとそのスレッドは合図、mutex はその鍵、ファイルとコンソールとレジストリのキーと自分のプロセスとトークンは扱わない場合、写像と無いハンドルは待てないもの @test(sake::guests waittimer::the_default_host_matches_windows) @test(sake::guests msgwait::the_default_host_matches_windows) @test(sake::guests waitmany::the_default_host_matches_windows)
+/// - 後: イベント・セマフォ・待機可能タイマ・ディレクトリの変化の通知・スレッド (終わりの合図)・子のプロセスとそのスレッドは合図、mutex はその鍵、ファイルとコンソールとレジストリのキーと自分のプロセスとトークンは扱わない場合、写像と、待つ権利の無いスレッドのハンドルと、無いハンドルは待てないもの @test(sake::guests waittimer::the_default_host_matches_windows) @test(sake::guests msgwait::the_default_host_matches_windows) @test(sake::guests waitmany::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Core, u32) -> Result<Waitable, End>)]
@@ -181,7 +181,8 @@ pub(in crate::win) fn waitable(core: &Core, handle: u32) -> Result<Waitable, End
         Some(Object::Event(object) | Object::Semaphore(object)) => Waitable::Object(object),
         Some(Object::Timer(timer)) => Waitable::Object(timer.object),
         Some(Object::Change(watch)) => Waitable::Object(watch.signal),
-        Some(Object::Thread(id)) => Waitable::Object(core.records.exit(id).ok_or(state("スレッドのハンドルに記録が無い"))?),
+        Some(Object::Thread(thread)) if thread.access & SYNCHRONIZE == 0 => Waitable::Failed(Unwaitable::Forbidden),
+        Some(Object::Thread(thread)) => Waitable::Object(core.records.exit(thread.id).ok_or(state("スレッドのハンドルに記録が無い"))?),
         Some(Object::ChildProcess(child)) => Waitable::Object(child.exit),
         Some(Object::ChildThread(child)) => Waitable::Object(child.exit),
         Some(Object::Mutex(key)) => Waitable::Mutex(key),
@@ -205,24 +206,26 @@ pub(in crate::win) enum Unwaitable {
     Missing,
     /// 写像かプロセスの一覧の写しのハンドル。
     Section,
+    /// SYNCHRONIZE の権利の無いスレッドのハンドル。
+    Forbidden,
 }
 
 /// 待てないハンドルの最後のエラー (どちらも WAIT_FAILED を返す)。
 ///
 /// # 契約
-/// - 後: 無いハンドルは ERROR_INVALID_HANDLE、写像のハンドルは ERROR_ACCESS_DENIED (guest/filemap2.golden の wait.*) @kani(unwaitable_handles_fail_apart) @test(sake::guests filemap2::the_default_host_matches_windows)
+/// - 後: 無いハンドルは ERROR_INVALID_HANDLE、写像と、待つ権利の無いスレッドのハンドルは ERROR_ACCESS_DENIED (guest/filemap2.golden の wait.*、guest/procthr.golden の ids open_thread) @kani(unwaitable_handles_fail_apart) @test(sake::guests filemap2::the_default_host_matches_windows)
 #[flux_rs::sig(fn(Unwaitable) -> WinError)]
 pub(in crate::win) const fn unwaitable(handle: Unwaitable) -> WinError {
     match handle {
         Unwaitable::Missing => WinError::INVALID_HANDLE,
-        Unwaitable::Section => WinError::ACCESS_DENIED,
+        Unwaitable::Section | Unwaitable::Forbidden => WinError::ACCESS_DENIED,
     }
 }
 
 /// スレッドの置き場の待ち (SetThreadpoolWait) が断るときの例外に入る、無いハンドルの状態 (STATUS_INVALID_HANDLE)。
 const STATUS_INVALID_HANDLE: u32 = 0xC000_0008;
 
-/// 写像のハンドルの状態 (STATUS_ACCESS_DENIED)。
+/// 写像と、待つ権利の無いスレッドのハンドルの状態 (STATUS_ACCESS_DENIED)。
 const STATUS_ACCESS_DENIED: u32 = 0xC000_0022;
 
 /// ミューテックスのハンドルの状態 (guest/tptimer.golden の wait.mutex)。
@@ -232,7 +235,7 @@ const STATUS_MUTANT_REFUSED: u32 = 0xC000_00F1;
 ///
 /// # 契約
 /// - 拒む: [`Waitable::Refused`] なら、その使い方の `Err`
-/// - 後: 合図は 0、mutex は 0xC00000F1、無いハンドルは STATUS_INVALID_HANDLE、写像は STATUS_ACCESS_DENIED @kani(pool_wait_refusals) @test(sake::guests tptimer::the_default_host_matches_windows)
+/// - 後: 合図は 0、mutex は 0xC00000F1、無いハンドルは STATUS_INVALID_HANDLE、写像と、待つ権利の無いスレッドのハンドルは STATUS_ACCESS_DENIED @kani(pool_wait_refusals) @test(sake::guests tptimer::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 識別はどの値でも (種類を見るだけ)
 #[flux_rs::spec(fn(&Waitable) -> Result<u32, Kernel32Case>)]
@@ -241,7 +244,7 @@ const fn refusal(target: &Waitable) -> Result<u32, Kernel32Case> {
         Waitable::Object(_) => Ok(0),
         Waitable::Mutex(_) => Ok(STATUS_MUTANT_REFUSED),
         Waitable::Failed(Unwaitable::Missing) => Ok(STATUS_INVALID_HANDLE),
-        Waitable::Failed(Unwaitable::Section) => Ok(STATUS_ACCESS_DENIED),
+        Waitable::Failed(Unwaitable::Section | Unwaitable::Forbidden) => Ok(STATUS_ACCESS_DENIED),
         Waitable::Refused(case) => Err(*case),
     }
 }

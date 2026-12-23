@@ -33,6 +33,7 @@ cpu-approximation	番人	d3dx9 の計算の近似は型 Single の reciprocal・
 crt-extended	意味	
 crt-handlers	意味	
 crt-ledger	意味	
+crt-quiet-errno	意味	
 ctx-needs	番人	Ctx::whole・view は pub(in crate::win)。規則は needs.rs の外で呼ぶことを止める (Rust の可視性はファイルを選べない)
 d3d9-rows	意味	
 ddraw-layout	番人	desc.rs の型が欄を持つ。規則は位置を数で書くことを止める
@@ -64,6 +65,7 @@ geom-types	番人	win/geom.rs の長方形の型。規則は他の長方形の�
 golden-on-windows	意味	
 guards-tested	方針	Pin を試験へ移した約束
 guest-casts	番人	ゲストの C の関数の型。clang の旗 -Wcast-function-type-strict が合わない型への変換を断り、規則は旗を外す変更を止める
+guest-guarantee	番人	実機のスタックの使われ方は Windows が決め、sake の型は及ばない。規則は、スタックの保証を増やすゲストが、そのスレッドから ExitProcess を呼ぶことを止める
 guest-option-size	番人	ゲストの getsockopt は guest/sock.h の ask_option だけが呼び、置き場より長い長さは clang の diagnose_if が翻訳の誤りにする (試験 an_option_longer_than_its_buffer_does_not_compile)。規則はその口を通らない呼び出しと、検査を外すことを止める
 guest-reselect	番人	実機のハンドルの値は Windows が決め、sake の型は及ばない。規則は、選んである画像か色空間を選び直すゲストが LOW_HANDLE で作らないことを止める
 guest-seh	意味	
@@ -135,6 +137,7 @@ required-lints	方針	コンパイラと clippy の禁止を緩めない
 rewrites-proved	意味	
 root-messages	意味	
 rounding-division	番人	win/division.rs の floor_div・ceil_div。規則は場所ごとの除算を止める
+rows-apart	方針	DLL を足す PR どうしを衝突させない (2026-12-23)
 run-lifetime	意味	
 session-outputs	体裁	接続の試験の比べ方
 session-surface	番人	sake::session の公開の型。規則は内部の型を見せることを止める

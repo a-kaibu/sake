@@ -15,6 +15,10 @@
 //!   駆動部の最も大きい形式、msacm32/own.rs)。一つの filter_map で書く。
 //! - `Option` の並びを平らにして写す (`edges.get(at).into_iter().flatten().copied()`): 同じく projections.rs が止まった
 //!   (import を幅優先で辿る、modules.rs)。`if let` と for 文で積む。
+//! - 借りた繰り返しの初めの幾つかを filter して続ける (`units.by_ref().take(lacking).filter(|unit| ..).count()`): 同じく projections.rs
+//!   が止まった (Base64 の詰め物を数える、crypt32/base64.rs)。残りの数を持つ for 文で数える。
+//! - 閉包で分けたスライスの部分に番号を付ける (`inner.split(|unit| ..).enumerate()`): 同じく projections.rs が止まった (名札の順、
+//!   dnsapi/names.rs)。番号を付けずに、初めかどうかの印を変数で持つ。
 //! - 二重の繰り返しの中で、`?` で抜けるメソッドの答えを変数へ入れ直す (`last = self.number_after(needed, last)?;`):
 //!   flux-infer の infer.rs が「impossible case reached」で止まった (DLL に番号をつける、modules.rs)。一重の繰り返しなら
 //!   止まらない (seh/unwind.rs)。次の対象を探す関数と、つける一重の繰り返しに分ける。
@@ -73,6 +77,12 @@ fn chained(line: &str) -> Option<&'static str> {
     }
     if line.contains(".into_iter().flatten().copied()") {
         return Some("Option の並びを平らにして写すと Flux が ICE で止まる (impossible case reached。if let と for 文で積む)");
+    }
+    if line.split_once(".by_ref().take(").is_some_and(|(_, rest)| rest.contains(".filter(|")) {
+        return Some("借りた繰り返しの take の後に閉包の filter を続けると Flux が ICE で止まる (impossible case reached。残りの数を持つ for 文で数える)");
+    }
+    if line.split_once(".split(|").is_some_and(|(_, rest)| rest.contains(").enumerate()")) {
+        return Some("閉包で分けたスライスの部分に番号を付けると Flux が ICE で止まる (impossible case reached。初めかどうかの印を変数で持つ)");
     }
     if line.trim_start().starts_with("for ") && line.contains(".chunk_by(|") {
         return Some("スライスを閉包で続く並びに分けて回すと Flux が ICE で止まる (impossible case reached。先頭と続く数から残りのスライスを進める)");
@@ -153,7 +163,7 @@ fn indent(line: &str) -> usize {
 }
 
 /// 関数の始まりの行か。
-fn starts_function(line: &str) -> bool {
+pub(super) fn starts_function(line: &str) -> bool {
     let body = line.trim_start();
     !body.starts_with("//") && (body.starts_with("fn ") || body.contains(" fn "))
 }
@@ -161,6 +171,31 @@ fn starts_function(line: &str) -> bool {
 /// 小文字の変数の名前か。
 pub(super) fn variable(name: &str) -> bool {
     !name.is_empty() && name.bytes().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
+}
+
+/// 行 `at` を包む行の頭の並び (内側から、関数の始まりの手前まで)。
+///
+/// # 契約
+/// - 後: `at` より上の、字下げが順に浅くなる行の、字下げを除いた中身
+pub(super) fn enclosing<'a>(lines: &[&'a str], at: usize) -> Vec<&'a str> {
+    let mut depth = lines.get(at).map_or(0, |line| indent(line));
+    let mut found = Vec::new();
+    for outer in lines.iter().take(at).rev().filter(|outer| !outer.trim().is_empty()) {
+        if indent(outer) >= depth {
+            continue;
+        }
+        depth = indent(outer);
+        if starts_function(outer) {
+            break;
+        }
+        found.push(outer.trim_start());
+    }
+    found
+}
+
+/// 繰り返しの始まりの行か。
+pub(super) fn starts_loop(body: &str) -> bool {
+    ["for ", "while ", "loop {"].iter().any(|word| body.starts_with(word))
 }
 
 /// 二重より深い繰り返しの中で、`?` で抜けるメソッドの答えを変数へ入れ直す行の番号。
@@ -171,24 +206,7 @@ fn reassigned_in_nested_loop(lines: &[&str]) -> Vec<usize> {
     let mut found = Vec::new();
     for (at, line) in lines.iter().enumerate() {
         let Some((name, rest)) = line.trim().split_once(" = self.") else { continue };
-        if !variable(name) || !rest.ends_with(")?;") {
-            continue;
-        }
-        let (mut depth, mut loops) = (indent(line), 0_usize);
-        for outer in lines.iter().take(at).rev().filter(|outer| !outer.trim().is_empty()) {
-            if indent(outer) >= depth {
-                continue;
-            }
-            depth = indent(outer);
-            if starts_function(outer) {
-                break;
-            }
-            let body = outer.trim_start();
-            if ["for ", "while ", "loop {"].iter().any(|word| body.starts_with(word)) {
-                loops = loops.saturating_add(1);
-            }
-        }
-        if loops >= 2 {
+        if variable(name) && rest.ends_with(")?;") && enclosing(lines, at).into_iter().filter(|body| starts_loop(body)).count() >= 2 {
             found.push(at);
         }
     }
@@ -471,27 +489,13 @@ fn broken(slot: &mut Option<(u32, u32)>, raw: u32) -> u32 {
 }
 ";
 
-const RUNS: &str = "
-fn broken(colors: &[u32]) -> usize {
-    let mut count = 0;
-    for run in colors.chunk_by(|a, b| a == b) {
-        count += run.len();
-    }
-    count
-}
-";
-
-const GUARDED: &str = "
-impl Broken {
-    fn over(&mut self, value: u64) -> u64 {
-        if let Some((key, answer)) = self.last
-            && key == value
-        {
-            return answer;
-        }
-        self.last = Some((value, value));
-        value
-    }
+/// 閉包で分けた名札に番号を付ける形。
+const SEPARATED: &str = "fn broken(name: &[u16]) -> usize {\n    let mut last = 0;\n    for (index, _) in name.split(|unit| *unit == DOT).enumerate() {\n        last = index;\n    }\n    last\n}\n";
+/// 詰め物を数える形 (crypt32/base64.rs で止まった形)。
+const COUNTED: &str = "
+fn broken(rest: &[u8], lacking: usize) -> bool {
+    let mut units = rest.iter();
+    units.by_ref().take(lacking).filter(|unit| **unit == PADDING).count() == lacking
 }
 ";
 
@@ -500,17 +504,6 @@ fn broken(cells: &[Cell]) -> i64 {
     cells.iter().take_while(|cell| cell.blank).fold(0_i64, |sum, cell| sum.saturating_add(cell.width))
 }
 ";
-
-const TWICE: &str = "
-fn broken(window: &Window, visible: impl Fn(&&Hwnd) -> bool) -> usize {
-    window.children.iter().filter(visible).filter(|child| child.0 != 0).count()
-}
-";
-
-/// 自己試験: 見える子を、二度続けて絞る。
-pub(super) fn twice(repo: &mut Repo) {
-    repo.append("crates/sake/src/win/user32/form.rs", TWICE);
-}
 
 /// 自己試験: 始めの空白の幅を、take_while と fold で足す。
 pub(super) fn summed(repo: &mut Repo) {
@@ -564,6 +557,16 @@ pub(super) fn flattened(repo: &mut Repo) {
     repo.append("crates/sake/src/win/modules.rs", FLATTENED);
 }
 
+/// 自己試験: 借りた繰り返しの初めの幾つかを、filter で選んで数える。
+pub(super) fn counted(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/crypt32/base64.rs", COUNTED);
+}
+
+/// 自己試験: 閉包で分けた名札に番号を付ける。
+pub(super) fn separated(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/dnsapi/names.rs", SEPARATED);
+}
+
 /// 自己試験: 道筋を、閉包で区切りごとに分ける (PR #237 の flux の失敗)。
 pub(super) fn divided(repo: &mut Repo) {
     repo.append("crates/sake/src/win/shlwapi/url/rules.rs", DIVIDED);
@@ -609,6 +612,41 @@ pub(super) fn remembered(repo: &mut Repo) {
     repo.append("crates/sake/src/win/gdi32/draw/pixel.rs", REMEMBERED);
 }
 
+const RUNS: &str = "
+fn broken(colors: &[u32]) -> usize {
+    let mut count = 0;
+    for run in colors.chunk_by(|a, b| a == b) {
+        count += run.len();
+    }
+    count
+}
+";
+
+const GUARDED: &str = "
+impl Broken {
+    fn over(&mut self, value: u64) -> u64 {
+        if let Some((key, answer)) = self.last
+            && key == value
+        {
+            return answer;
+        }
+        self.last = Some((value, value));
+        value
+    }
+}
+";
+
+const TWICE: &str = "
+fn broken(window: &Window, visible: impl Fn(&&Hwnd) -> bool) -> usize {
+    window.children.iter().filter(visible).filter(|child| child.0 != 0).count()
+}
+";
+
+/// 自己試験: 見える子を、二度続けて絞る。
+pub(super) fn twice(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/user32/form.rs", TWICE);
+}
+
 /// 自己試験: 続く同じ色を、閉包で分ける。
 pub(super) fn runs(repo: &mut Repo) {
     repo.append("crates/sake/src/win/gdiplus/paint/sixteen.rs", RUNS);
@@ -621,7 +659,7 @@ pub(super) fn guarded(repo: &mut Repo) {
 
 #[cfg(test)]
 mod tests {
-    use super::{BOUND, CHOSEN, COLOURED, COMBINED, DEEP, DIVIDED, EMPTIED, FATAL, FLATTENED, GUARDED, JOINED, LOOKED_UP, NUMBERED, PICKED, PREFIXED, REMEMBERED, RUNS, SELECTED, SUMMED, TWICE, ZIPPED, check, chosen_then_mapped};
+    use super::{BOUND, CHOSEN, COLOURED, COMBINED, COUNTED, DEEP, DIVIDED, EMPTIED, FATAL, FLATTENED, GUARDED, JOINED, LOOKED_UP, NUMBERED, PICKED, PREFIXED, REMEMBERED, RUNS, SELECTED, SUMMED, TWICE, ZIPPED, check, chosen_then_mapped};
     use crate::Report;
 
     fn count(text: &str) -> usize {
@@ -634,7 +672,7 @@ mod tests {
 
     #[test]
     fn each_shape_is_found_once() {
-        for text in [SELECTED, CHOSEN, BOUND, FATAL, PICKED, LOOKED_UP, FLATTENED, DIVIDED, PREFIXED, COLOURED, COMBINED, EMPTIED, NUMBERED, JOINED, DEEP, REMEMBERED, RUNS, GUARDED, SUMMED, TWICE, ZIPPED] {
+        for text in [SELECTED, CHOSEN, BOUND, FATAL, PICKED, LOOKED_UP, FLATTENED, COLOURED, COMBINED, EMPTIED, COUNTED, NUMBERED, JOINED, DEEP, REMEMBERED, DIVIDED, PREFIXED, RUNS, GUARDED, SUMMED, TWICE, ZIPPED] {
             assert_eq!(count(text), 1, "{text}");
         }
     }

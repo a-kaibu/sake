@@ -3,7 +3,7 @@
 use crate::guest::PageLen;
 use crate::win::abi::{self, Guest};
 use super::*;
-use crate::win::callback::{After, Arg, Callback, Ending, FlsDone, Then};
+use crate::win::callback::{After, Arg, Callback, Ending, FlsCleanup, FlsDone, Then};
 
 #[cfg(kani)]
 mod proofs;
@@ -172,7 +172,7 @@ impl Windows {
         cpu.fpu.set_control(THREAD_CONTROL);
         cpu.fs_base = teb.get();
         self.core.threads.insert(thread, ThreadState { cpu, id, start: start.get(), teb, stack: stack_base, tls, expansion: None, attach, io_done, pending: None, callbacks: Vec::new() });
-        self.core.records.open(id, thread, exit);
+        self.core.records.open(id, thread, exit, self.kernel32.settings.habits(), env.host.wall().utc);
         Ok(Ok(id))
     }
 
@@ -309,7 +309,7 @@ impl Windows {
     /// # 契約
     /// - 前: `thread` は動いているスレッド @caller
     /// - 拒む: 知らせる関数の表を読めないか、カーネルがスレッドを終えられなければ失敗
-    /// - 後: 他にスレッドが無ければプロセスを `code` で終える @test(sake::guests entryret::the_default_host_matches_windows)。あればスレッドの FLS の欄を外す。後始末があれば最初を呼ぶ `Reply::Call`。無ければ [`Windows::end_cleaned`] @test(sake::guests loaderlock::the_default_host_matches_windows) @test(sake::guests flsexit::the_default_host_matches_windows) @test(sake::guests threadexit::the_default_host_matches_windows)
+    /// - 後: 他にスレッドが無ければプロセスを `code` で終える @test(sake::guests entryret::the_default_host_matches_windows)。あればスレッドの FLS の欄とエラーの情報を外す。後始末 (FLS の次に情報の Release) があれば最初を呼ぶ `Reply::Call`。無ければ [`Windows::end_cleaned`] @test(sake::guests loaderlock::the_default_host_matches_windows) @test(sake::guests flsexit::the_default_host_matches_windows) @test(sake::guests threadexit::the_default_host_matches_windows)
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — FLS の欄を外した後で止まる
     ///
@@ -319,11 +319,32 @@ impl Windows {
         if self.core.threads.len() <= 1 {
             return self.exit_process(env, thread, code);
         }
-        let pending = self.kernel32.fls.thread_ends(thread);
+        let mut pending = self.kernel32.fls.thread_ends(thread);
+        pending.extend(self.held_error_info(env, thread)?);
         if let Some(reply) = super::kernel32::fls::cleanups(pending, FlsDone::End(Ending::Thread(code))) {
             return Ok(reply);
         }
         self.end_cleaned(env, thread, code)
+    }
+
+    /// 終わるスレッド `thread` が持つエラーの情報 (oleaut32 の SetErrorInfo) の Release。COM を初期化していないスレッドの情報は、Release せずに
+    /// 忘れる (guest/errgive.golden)。
+    ///
+    /// # 契約
+    /// - 拒む: 情報の関数の表を読めなければ `End`
+    /// - 後: 情報の覚えは無い。Release する情報があれば、その関数と情報 @test(sake::guests errgive::the_default_host_matches_windows) @test(sake::guests errorder::the_default_host_matches_windows)
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — 情報の覚えを消した後で止まる
+    ///
+    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも
+    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId) -> Result<Option<FlsCleanup>, End>)]
+    fn held_error_info(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<Option<FlsCleanup>, End> {
+        let Some(object) = self.oleaut32.errors.thread_ends(thread) else { return Ok(None) };
+        if !self.ole32.co_init.initialized(thread) {
+            return Ok(None);
+        }
+        let function = super::oleaut32::errinfo::releaser(self.core.process, env, object)?;
+        Ok(Some(FlsCleanup { function, value: object }))
     }
 
     /// FLS の後始末を終えたスレッドを `code` で終える: ローダの錠に入ってから [`Windows::detach`]。
