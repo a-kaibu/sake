@@ -8,6 +8,7 @@
  *   after の行は二つめの DLL で、列は「無し」と NAMES の順の一つめの DLL。before の行は一つめの DLL で、列は NAMES の順の二つめの DLL。
  * - modules: 子は DLL を読み込み、BESIDE の一つが読み込まれているかを終了コードにする。count は、読み込まれている DLL の全ての数
  *   (実機でも走らせるたびに有ったり無かったりする apphelp は数えない)。
+ * AFTER_ONLY を決めた側は after の行だけを書き、BESIDE を持たない。
  */
 typedef struct {
     DWORD size;
@@ -46,6 +47,7 @@ static void pair(char first, char second) {
     ExitProcess(GetLastError() + marks);
 }
 
+#ifndef AFTER_ONLY
 static void beside(char loaded, char asked) {
     static HANDLE modules[400];
     DWORD needed = 0;
@@ -58,6 +60,7 @@ static void beside(char loaded, char asked) {
     EnumProcessModules(GetCurrentProcess(), modules, sizeof modules, &needed);
     ExitProcess(needed / 4u - (GetModuleHandleA("apphelp.dll") != NULL));
 }
+#endif
 
 static DWORD run(char kind, char first, char second) {
     static char command[0x400];
@@ -98,6 +101,7 @@ static void put_short(DWORD value) {
     put(digits + at);
 }
 
+#ifndef AFTER_ONLY
 static void modules(char loaded, const char *name) {
     DWORD i;
     put("modules ");
@@ -113,6 +117,7 @@ static void modules(char loaded, const char *name) {
     put_short(run('$', loaded, '@'));
     put("\r\n");
 }
+#endif
 
 void entry(void) {
     const char *at = GetCommandLineA();
@@ -121,9 +126,11 @@ void entry(void) {
         if (at[0] == ' ' && at[1] == '#') {
             pair(at[2], at[3]);
         }
+#ifndef AFTER_ONLY
         if (at[0] == ' ' && at[1] == '$') {
             beside(at[2], at[3]);
         }
+#endif
     }
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     for (measured = 0; measured < MEASURED; measured++) {
@@ -133,18 +140,23 @@ void entry(void) {
         for (other = 0; other <= COUNT_OF(NAMES); other++) {
             put_short(run('#', (char)('@' + other), (char)('A' + measured)));
         }
-        put("\r\nbefore ");
+        put("\r\n");
+#ifndef AFTER_ONLY
+        put("before ");
         put(NAMES[measured]);
         put("=");
         for (other = 0; other < COUNT_OF(NAMES); other++) {
             put_short(run('#', (char)('A' + measured), (char)('A' + other)));
         }
         put("\r\n");
+#endif
     }
+#ifndef AFTER_ONLY
     modules('@', "none");
     for (measured = 0; measured < MEASURED; measured++) {
         modules((char)('A' + measured), NAMES[measured]);
     }
+#endif
     put(ENDING);
     ExitProcess(42);
 }

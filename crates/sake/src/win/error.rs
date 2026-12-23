@@ -204,7 +204,7 @@ impl WinError {
         }
     }
     /// ERROR_INVALID_USER_BUFFER (ファイルへ書く中身を読めない、guest/filelock.golden の nobuffer.free)
-    const INVALID_USER_BUFFER: WinError = WinError(1784);
+    pub const INVALID_USER_BUFFER: WinError = WinError(1784);
 
     /// ファイルへ書く中身を読めなかった WriteFile の最後のエラー: 見張りのページなら
     /// [`WinError::GUARD_PAGE_VIOLATION`]、他は [`WinError::INVALID_USER_BUFFER`] (ファイルシステムが中身を写す途中で気付くので、
