@@ -5,7 +5,7 @@ use crate::host::Stream;
 use crate::svc::files::FileKey;
 use crate::win::cases::Kernel32Case;
 use crate::win::error::WinError;
-use crate::win::handles::Object;
+use crate::win::handles::{Object, ThreadRef};
 
 /// 装置の読み書きは 1、ファイルから読むのは 87、他は無いハンドルも 6。他の DLL のものは断る。
 #[kani::proof]
@@ -18,7 +18,7 @@ fn console_refusals() {
         assert_eq!(refusal(Some(Object::ConsoleOutput(Stream::Out)), asked), Ok(device));
         let file = if asked == Asked::Read { WinError::INVALID_PARAMETER } else { WinError::INVALID_HANDLE };
         assert_eq!(refusal(Some(Object::File(FileKey::proof(value))), asked), Ok(file));
-        assert_eq!(refusal(Some(Object::Thread(value)), asked), Ok(WinError::INVALID_HANDLE));
+        assert_eq!(refusal(Some(Object::Thread(ThreadRef { id: value, access: value })), asked), Ok(WinError::INVALID_HANDLE));
         assert_eq!(refusal(None, asked), Ok(WinError::INVALID_HANDLE));
         assert_eq!(refusal(Some(Object::Station), asked), Err(Kernel32Case::RegistryKeyHandle));
     }

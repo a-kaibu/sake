@@ -4,12 +4,12 @@ use super::{Right, Target, target};
 use crate::host::Stream;
 use crate::win::cases::Kernel32Case;
 use crate::win::error::WinError;
-use crate::win::handles::Object;
+use crate::win::handles::{Object, ThreadRef};
 
 /// プロセスでないものは、どの権利を求めても 6 か、他の DLL のものとして断る。
 fn others(right: Right) {
     let value: u32 = kani::any();
-    for other in [None, Some(Object::Null), Some(Object::ConsoleOutput(Stream::Out)), Some(Object::Thread(value))] {
+    for other in [None, Some(Object::Null), Some(Object::ConsoleOutput(Stream::Out)), Some(Object::Thread(ThreadRef { id: value, access: value }))] {
         assert_eq!(target(other, right), Ok(Err(WinError::INVALID_HANDLE)));
     }
     for foreign in [Object::Desktop, Object::Station] {

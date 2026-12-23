@@ -306,7 +306,7 @@ pub const CONTRACTS: [Contract; 11] = [
         about: "互換層を通る API、状態を読むだけの API、競合しないクリティカルセクションの出入り、空の列を覗く PeekMessageA は、一回の呼び出しをホストの命令の上限 (API_CALL_INSTRUCTIONS) 以内で済ませる",
         scenarios: &["gateloop.1x.optimizing", "gateloop.2x.optimizing", "apiloop.1x.optimizing", "apiloop.2x.optimizing", "sectionloop.1x.optimizing", "sectionloop.2x.optimizing", "peekloop.1x.optimizing", "peekloop.2x.optimizing"],
         check: |table| API_CALL_INSTRUCTIONS.iter().map(|&(once, twice, limit)| Check { name: format!("{once}: 一回の呼び出しのホストの命令"), observed: per_call(table, once, twice), expect: Expect::AtMost(limit) }).collect(),
-        breaks: &[|table| nudge(table, "gateloop.2x.optimizing", crate::table::INSTRUCTIONS, 1_100_000), |table| nudge(table, "apiloop.2x.optimizing", crate::table::INSTRUCTIONS, 400_000), |table| nudge(table, "sectionloop.2x.optimizing", crate::table::INSTRUCTIONS, 800_000), |table| nudge(table, "peekloop.2x.optimizing", crate::table::INSTRUCTIONS, 800_000)],
+        breaks: &[|table| nudge(table, "gateloop.2x.optimizing", crate::table::INSTRUCTIONS, 1_400_000), |table| nudge(table, "apiloop.2x.optimizing", crate::table::INSTRUCTIONS, 800_000), |table| nudge(table, "sectionloop.2x.optimizing", crate::table::INSTRUCTIONS, 1_400_000), |table| nudge(table, "peekloop.2x.optimizing", crate::table::INSTRUCTIONS, 1_400_000)],
     },
     Contract {
         rule: "api-cost",
