@@ -492,11 +492,11 @@ pub(crate) const BREAKS: &[fn(&mut Repo)] = &[
         |repo| repo.edit("crates/sake-jit/src/lib.rs", |text| text.replace(FLUX_CORE, "")),
         |repo| repo.edit("crates/sake-cli/src/main.rs", |text| text.replace(FLUX_CORE, "")),
         |repo| repo.append(VM_RS, &["#[flux_rs::tru", "sted]\nfn unchecked() {}"].concat()),
-        |repo| repo.append("crates/sake/src/mem.rs", &["pub struct Held(Box<d", "yn sake_guestmem::region::Region>);"].concat()),
+        |repo| repo.append("crates/sake-mem/src/mem.rs", &["pub struct Held(Box<d", "yn sake_guestmem::region::Region>);"].concat()),
         |repo| repo.append("crates/sake-guestmem/src/region.rs", &["pub fn shared(r: VecRegion) -> std::rc::Rc<d", "yn Region> { std::rc::Rc::new(r) }"].concat()),
         |repo| repo.edit("crates/sake/src/win/user32/cursor.rs", |text| text.replacen("#[derive(Debug, PartialEq, Eq)]\npub struct Cursor {", "#[derive(Clone, Debug, PartialEq, Eq)]\npub struct Cursor {", 1)),
         |repo| repo.edit("crates/sake-node/src/host.rs", |text| text.replace("if matches!(stream, Stream::Out)\n            && let Some(bench) = self.bench.as_mut()\n", &["if let (Stream::Out, Some(bench)) = (stream, &mu", "t self.bench)\n"].concat())),
         |repo| repo.edit("crates/sake/src/run/sample.rs", |text| text.replacen("    match bus.load(addr, &mut word) {\n        Ok(()) => Some(u32::from_le_bytes(word)),\n        Err(_) => None,\n    }", &["    bus.load(addr, &mut word)", ".ok()?;\n    Some(u32::from_le_bytes(word))"].concat(), 1)),
-        |repo| repo.edit("crates/sake/src/mem.rs", |text| text.replacen("        let placed = match region.reserve(end) {", &["        let placed = match at.checked_add(len).map(|end| reg", "ion.reserve(end)).unwrap_or(Err(RegionFull)) {"].concat(), 1)),
+        |repo| repo.edit("crates/sake-mem/src/mem.rs", |text| text.replacen("        let placed = match region.reserve(end) {", &["        let placed = match at.checked_add(len).map(|end| reg", "ion.reserve(end)).unwrap_or(Err(RegionFull)) {"].concat(), 1)),
         |repo| repo.edit("crates/sake/src/run/metered.rs", |text| text.replacen("        match self.executor.meter() {\n            Some(meter) => meter.sampling(),\n            None => None,\n        }", &["        self.executor.meter()", ".and_then(|meter| meter.sampling())"].concat(), 1)),
 ];

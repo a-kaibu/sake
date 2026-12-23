@@ -3,7 +3,7 @@
 use kome::{RunPermit, Stop, ThreadFate};
 use sake_isa::{Addr64, Gate};
 use sake_x64::Cpu;
-use sake_x64::exec::{self, Exit};
+use sake_x64::exec::Exit;
 
 use super::{Executor, Runtime};
 use crate::end::{Broken, End};
@@ -27,7 +27,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         let budget = permit.budget().get().min(self.options.step_limit.saturating_sub(self.steps));
         let mut memory = Memory::new(&self.kernel, win.process(), &mut self.backings, &mut self.region).in_run(&permit);
         let gate = Gate { first: Addr64::new(u64::from(GATE_FIRST)), last: Addr64::new(u64::from(GATE_LAST)) };
-        let ran = exec::run(&mut cpu, &mut memory, Some(gate), budget);
+        let ran = sake_mem::run::wide(&mut cpu, &mut memory, Some(gate), budget);
         if let Some(broken) = memory.broken() {
             return Err(End::Broken(Broken::Memory(broken)));
         }

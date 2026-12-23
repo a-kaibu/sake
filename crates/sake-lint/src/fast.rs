@@ -15,16 +15,16 @@
 use crate::{Repo, Report, Rule};
 
 /// sake の製品のコード。
-const SAKE_SRC: &str = "crates/sake/src/";
+const SOURCES: [&str; 2] = ["crates/sake/src/", "crates/sake-mem/src/"];
 /// 通知つきの口を持つ所。
-const MEM_RS: &str = "crates/sake/src/mem.rs";
+const MEM_RS: &str = "crates/sake-mem/src/mem.rs";
 /// 通知の無い対応・保護の変更。
 const UNOBSERVED: [&str; 3] = ["kernel.map(", "kernel.unmap(", "kernel.protect("];
 
 /// sake の対応・保護の変更は `Backings` の通知つきの口を通し、翻訳したコードの頁の集まりは mem.rs で一度だけ
 /// 発行する。
 pub fn fast_path_observed(repo: &Repo, report: &mut Report) {
-    for (path, text) in repo.under(SAKE_SRC, ".rs") {
+    for (path, text) in SOURCES.iter().flat_map(|prefix| repo.under(prefix, ".rs")) {
         let code = text.lines().enumerate().filter(|(_, line)| !line.trim_start().starts_with("//"));
         let mut issued = usize::from(path != MEM_RS);
         for (at, line) in code {
@@ -62,7 +62,7 @@ fn issued_elsewhere(repo: &mut Repo) {
 
 /// 自己試験: 全てのコードを捨てるときに集まりを発行し直す。
 fn reissued(repo: &mut Repo) {
-    repo.edit("crates/sake/src/mem/backing.rs", |text| text.replace("        self.backings.code.clear();\n", "        if let Ok(code) = self.kernel.code_pages(PAGE) {\n            self.backings.code = code;\n        }\n"));
+    repo.edit("crates/sake-mem/src/mem/backing.rs", |text| text.replace("        self.backings.code.clear();\n", "        if let Ok(code) = self.kernel.code_pages(PAGE) {\n            self.backings.code = code;\n        }\n"));
 }
 
 /// 規則: sake の対応・保護の変更は、速い経路の表へ知らせる Backings の口を通す。
