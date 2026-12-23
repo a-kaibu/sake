@@ -1,6 +1,6 @@
 """Kani の証明 (crates/*/src/**/proofs.rs) とゲストの C の証明 (guest/crt/proofs/*.c、Kani に同梱の CBMC) を全て確かめる。
 
-- crate ごとに、全ての証明を一度にコンパイルし、続けて JOBS 個並べて解く。証明ごとに呼ぶと、そのたびに crate 全体を
+- crate ごとに、証明を一度にコンパイルし、続けて JOBS 個並べて解く。変えた所の証明だけなら、解く間に次の crate をコンパイルする。証明ごとに呼ぶと、そのたびに crate 全体を
   コンパイルし直す (sake では一つ約 10 秒。証明が 200 を超えると、解く時間よりコンパイルの時間が長くなっていた)。
 - どの証明を走らせたかは cargo kani の記録 (--export-json) から読み、ソースにある証明と過不足なく同じで、全て成功した
   ことを確かめる。画面の文は読まない。
@@ -40,6 +40,10 @@ COMPILER_ROOM = 12 << 30
 # 一つの runner で解く証明の数の目安。sake の証明は一つで平均 2 秒 (4 つを並べて 1,500 個で 12 分)、コンパイルが約 5 分なので、全てを
 # 一つで解くとジョブの上限 (30 分) に収まらない。
 PER_JOB = 600
+# 変えた所の証明がこの数までなら、crate を重ねて解く。全ての証明を作るコンパイラ (9 GB) と、重い証明 (合わせて 10 GB) は同時には動かせない。
+TOGETHER = 100
+# cargo kani が、コンパイルを終えて (target の錠を放して) 証明を解き始めたときに書く語。
+SOLVING = "Checking harness "
 PROOF = "#[kani::proof]"
 C_PROOF = "/* cbmc::proof */"
 
@@ -205,26 +209,66 @@ def shared(names, share):
     return sorted(names)[at::total]
 
 
-def run_rust(package, names, every):
+def start_rust(package, names, every, jobs, pool):
+    """crate の証明をコンパイルし、解き始めたら、結果 (証明 -> 秒) を待つ印を返す。
+
+    cargo は解き始めるまで target の錠を持つので、次の crate の cargo は、この関数が返ってから呼ぶ。
+    """
     # 一部の証明だけなら、その名前を一度の呼び出しに並べる (証明ごとに呼ぶと、そのたびに crate 全体をコンパイルし直す)。
     picked = [] if every else only(names)
     made = subprocess.run([*command(package), *picked, "--only-codegen"], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False,
                           preexec_fn=lambda: bounded(COMPILER_ROOM))
     require(made.returncode == 0, f"{package} の証明をコンパイルできない\n{made.stdout[-20000:]}")
-    with tempfile.TemporaryDirectory() as scratch:
-        receipt = Path(scratch) / "receipt.json"
-        done = subprocess.run(
-            [*command(package), *picked, "--jobs", str(JOBS),
-             "--output-format", "terse", "--harness-timeout", str(LIMIT), "--export-json", str(receipt)],
-            cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False, preexec_fn=bounded)
-        try:
-            require(receipt.is_file(), f"cargo kani -p {package} が記録を残さなかった")
-            times = verified(json.loads(receipt.read_text(encoding="utf-8")), names)
-            require(done.returncode == 0, f"cargo kani -p {package} が {done.returncode} で終わった")
-        except ValueError:
-            print(done.stdout, file=sys.stderr)
-            raise
-        return times
+    scratch = tempfile.TemporaryDirectory()
+    receipt = Path(scratch.name) / "receipt.json"
+    solving = subprocess.Popen(
+        [*command(package), *picked, "--jobs", str(jobs),
+         "--output-format", "terse", "--harness-timeout", str(LIMIT), "--export-json", str(receipt)],
+        cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, preexec_fn=bounded)
+    said = []
+    for line in solving.stdout:
+        said.append(line)
+        if SOLVING in line:
+            break
+
+    def finish():
+        with scratch:
+            said.append(solving.stdout.read())
+            code = solving.wait()
+            try:
+                require(receipt.is_file(), f"cargo kani -p {package} が記録を残さなかった")
+                times = verified(json.loads(receipt.read_text(encoding="utf-8")), names)
+                require(code == 0, f"cargo kani -p {package} が {code} で終わった")
+            except ValueError:
+                print("".join(said), file=sys.stderr)
+                raise
+            return times
+    return pool.submit(finish)
+
+
+def run_rust(chosen, together):
+    """crate ごとに選んだ証明 `chosen` (crate -> (証明, 全てか)) を解く。
+
+    `together` なら、ソースの小さい crate から順に解き始め、解く間に次の crate をコンパイルする。一番大きい crate (sake) のコンパイルは 45 秒から
+    60 秒かかり、先に終わらせてから他を解くと、分けた crate の重い証明がその後に並んでいた (PR 460 で 264 秒)。
+    """
+    def size(package):
+        return sum(path.stat().st_size for path in (ROOT / "crates" / package / "src").rglob("*.rs"))
+    times, running = {}, []
+    order = sorted(chosen, key=lambda package: (size(package), package))
+    with concurrent.futures.ThreadPoolExecutor(max(1, len(order))) as pool:
+        for package in order:
+            names, every = chosen[package]
+            started = time.monotonic()
+            # 重ねて解く間は、最後の (一番大きい) crate だけが CPU の数まで並べる。
+            result = start_rust(package, names, every, JOBS if not together or package == order[-1] else JOBS // 2, pool)
+            print(f"{package}: {len(names)} 個の証明を {time.monotonic() - started:.0f} 秒でコンパイルした", flush=True)
+            running.append(result)
+            if not together:
+                times.update(result.result())
+        for result in running:
+            times.update(result.result())
+    return times
 
 
 def build(proofs):
@@ -265,14 +309,11 @@ def main(base, share):
         c = concerned(ROOT, change.files, c)
     mine = set(shared(set(harnesses(ROOT)) if wanted is None else wanted, share))
     c = {name: c[name] for name in shared(c, share)}
-    times = {}
-    for package, every in sorted(rust.items()):
-        names = [name for name in every if f"{package} {name}" in mine]
-        if not names:
-            continue
-        started = time.monotonic()
-        times.update(run_rust(package, names, len(names) == len(every)))
-        print(f"{package}: {len(names)} 個の証明 {time.monotonic() - started:.0f} 秒 (コンパイルを含む)", flush=True)
+    chosen = {}
+    for package, every in rust.items():
+        if names := [name for name in every if f"{package} {name}" in mine]:
+            chosen[package] = (names, len(names) == len(every))
+    times = run_rust(chosen, wanted is not None and len(mine) <= TOGETHER)
     with concurrent.futures.ThreadPoolExecutor(JOBS) as pool:
         running = {name: pool.submit(run_c, str(bundled("cbmc")), name, path, ledger[name][0]) for name, path in c.items()}
         times.update({name: job.result() for name, job in running.items()})

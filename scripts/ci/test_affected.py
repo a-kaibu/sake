@@ -149,7 +149,7 @@ class Tests(Case):
     def test_a_build_script_and_a_manifest_select_the_whole_crate(self):
         for path in ("crates/sake/build.rs", "crates/sake/build/table.rs", "crates/sake/Cargo.toml"):
             with self.subTest(path):
-                self.assertEqual(self.picked({path: "x"}), set(TABLE))
+                self.assertEqual(self.picked({path: "x = 1"}), set(TABLE))
 
     def test_a_test_added_by_the_change_runs(self):
         added = "sake::menu menu::draws_again"
@@ -164,6 +164,20 @@ class Tests(Case):
         chosen = self.picked({MENU: SOURCE + "\nfn more() {\n    1;\n}\n"})
         self.assertLessEqual(beside, chosen)
         self.assertEqual(len(chosen & far), affected.SAMPLE)
+
+    def test_unmeasured_ones_of_crates_the_change_cannot_reach_do_not_run(self):
+        crates = {"base": "", "far": "", "user": '[dependencies]\nbase = "1"\n', "built": '[build-dependencies]\nuser = "1"\n',
+                  "there": '[target."cfg(windows)".dependencies]\nbase = "1"\n', "tested": '[dev-dependencies]\nuser = "1"\n', "over": '[dependencies]\ntested = "1"\n'}
+        self.commit({f"crates/{name}/Cargo.toml": f'[package]\nname = "{name}"\n{uses}' for name, uses in crates.items()} | {"crates/base/src/lib.rs": "fn one() {}\n"})
+        change = self.change({"crates/base/src/lib.rs": "fn one() { 1; }\n"})
+        proofs = {f"{name} proofs::p" for name in crates}
+        built = {f"{name} proofs::p" for name in ("base", "user", "built", "there")}
+        self.assertEqual(affected.select_proofs(change, {}, proofs), built)
+        # 試験は、その crate の dev-dependencies からも届く (その先の crate へは届かない)。
+        self.assertEqual(affected.unmeasured(change, {}, proofs)[1] | affected.unmeasured(change, {}, proofs)[0], built | {"tested proofs::p"})
+        # ゲストは多くの crate が埋め込む。
+        change = self.change({"guest/alpha.c": "int main(void);\n"})
+        self.assertEqual(affected.unmeasured(change, {}, proofs), (set(), proofs))
 
     def test_a_source_names_its_module(self):
         for path, name in ((LIB, "sake"), (MENU, "sake win::menu"), ("crates/sake/src/win/mod.rs", "sake win"), ("crates/sake-cli/src/main.rs", "sake-cli")):
