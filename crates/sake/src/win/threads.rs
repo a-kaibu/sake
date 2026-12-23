@@ -173,7 +173,7 @@ impl Windows {
         cpu.fpu.set_control(THREAD_CONTROL);
         cpu.fs_base = teb.get();
         self.core.threads.insert(thread, ThreadState { cpu, id, start: start.get(), teb, stack: stack_base, tls, expansion: None, attach, io_done, pending: None, callbacks: Vec::new() });
-        self.core.records.open(id, thread, exit);
+        self.core.records.open(id, thread, exit, self.kernel32.settings.habits(), env.host.wall().utc);
         Ok(Ok(id))
     }
 

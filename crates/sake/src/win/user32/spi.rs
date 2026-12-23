@@ -33,7 +33,7 @@ use super::accesskeys::{self, Access};
 use super::frame::Once;
 use crate::end::End;
 use crate::win::api::{Api, api, unsupported};
-use crate::win::error::WinError;
+use crate::win::error::{Side, WinError};
 use crate::win::{Reply, state};
 
 /// SystemParametersInfoA。
@@ -259,7 +259,7 @@ fn saver_answer(ctx: &mut Ctx<'_, '_, User>, saver: Saver) -> Result<Answer, End
         }
         Saver::NoPlace => {
             let written = abi::write_bytes(ctx.core().process, ctx.env(), Va::new(0), &[0; 4]).or_fault()?;
-            Ok(quiet(false, written.err().map(WinError::of_buffer)))
+            Ok(quiet(false, written.err().map(|fault| WinError::of_buffer(fault, Side::Out))))
         }
         Saver::Accepted => Ok(quiet(true, None)),
         Saver::Refused => Ok(quiet(false, None)),

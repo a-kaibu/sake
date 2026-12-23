@@ -2,7 +2,7 @@
 //!
 //! Windows 実機との照合は guest/affinity.c・guest/idealproc.c・guest/idealmove.c の縦断試験。
 
-use super::{Kernel32Case, MAXIMUM_PROCESSORS, Object, PROCESSORS, Placement, queried};
+use super::{Kernel32Case, MAXIMUM_PROCESSORS, Object, PROCESSORS, Placement, ThreadRef, queried};
 use crate::host::Stream;
 
 /// 0x400 の権利のあるプロセスだけが問え、権利の無いプロセスと他の DLL のものは断り、残りはプロセスでない。
@@ -15,7 +15,7 @@ fn queried_processes() {
     for other in [Object::Desktop, Object::Station] {
         assert_eq!(queried(Some(other)), Err(Kernel32Case::RegistryKeyHandle));
     }
-    for own in [None, Some(Object::Null), Some(Object::ConsoleOutput(Stream::Out)), Some(Object::Thread(value))] {
+    for own in [None, Some(Object::Null), Some(Object::ConsoleOutput(Stream::Out)), Some(Object::Thread(ThreadRef { id: value, access: value }))] {
         assert_eq!(queried(own), Ok(false));
     }
 }
