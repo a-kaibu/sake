@@ -109,7 +109,8 @@ impl AcmDriver {
     /// 篩型で絞らない: 実機の語はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&Self, Option<u32>) -> Option<u32>)]
     pub(super) fn size(&self, tag: Option<u32>) -> Option<u32> {
-        self.tags.iter().filter_map(|([known, size, ..], _)| tag.is_none_or(|tag| *known == tag).then_some(*size)).max()
+        // 合う形式を探してから畳むと、畳み始める位置が `tag` で変わり、証明の式が百倍になる (上限のメモリを超える)。
+        self.tags.iter().map(|([known, size, ..], _)| tag.is_none_or(|tag| *known == tag).then_some(*size)).max().flatten()
     }
 
     /// 扱う形式の最も大きいバイト数。
@@ -231,7 +232,7 @@ impl Place {
     /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(Option<u32>) -> Option<u32>)]
     pub(super) fn largest(tag: Option<u32>) -> Option<u32> {
-        every().into_iter().filter_map(|(_, driver)| driver.size(tag)).max()
+        DRIVERS.iter().map(|driver| driver.size(tag)).max().flatten()
     }
 
     /// 優先の順位。
