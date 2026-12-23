@@ -7,6 +7,7 @@
 
 typedef void(WINAPI *COPY1)(void *context, void *to, DWORD to_sub, DWORD x, DWORD y, DWORD z, void *from, DWORD from_sub, const DWORD *box, DWORD flags);
 typedef void(WINAPI *UPDATE1)(void *context, void *to, DWORD sub, const DWORD *box, const void *data, DWORD row, DWORD slice, DWORD flags);
+typedef void(WINAPI *UPDATE)(void *context, void *to, DWORD sub, const DWORD *box, const void *data, DWORD row, DWORD slice);
 typedef void(WINAPI *COPY_ALL)(void *context, void *to, void *from);
 typedef DWORD(WINAPI *MAP)(void *context, void *resource, DWORD sub, DWORD kind, DWORD flags, MAPPED *out);
 typedef void(WINAPI *UNMAP)(void *context, void *resource, DWORD sub);
@@ -42,7 +43,7 @@ static void show(void *resource, BOOL flat) {
 }
 
 static void copies(const char *name, BOOL flat, DWORD usage, DWORD bind, DWORD cpu) {
-    static const DWORD FLAGS[] = {0, 1, 2, 3, 4, 8, 0x80000000};
+    static const DWORD FLAGS[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 16, 0x80000000};
     static const DWORD PART[6] = {1, 1, 0, 3, 3, 1}, BYTES[6] = {16, 0, 0, 32, 1, 1};
     DWORD i, whole;
     for (i = 0; i < sizeof FLAGS / sizeof FLAGS[0]; i++) {
@@ -63,7 +64,7 @@ static void copies(const char *name, BOOL flat, DWORD usage, DWORD bind, DWORD c
 }
 
 static void updates(const char *name, BOOL flat, DWORD bind) {
-    static const DWORD FLAGS[] = {0, 1, 2, 3, 4, 8, 0x80000000};
+    static const DWORD FLAGS[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 16, 0x80000000};
     static const DWORD PART[6] = {1, 1, 0, 3, 3, 1}, BYTES[6] = {16, 0, 0, 32, 1, 1}, EMPTY[6] = {1, 1, 0, 1, 3, 1};
     DWORD i, turn;
     for (i = 0; i < sizeof FLAGS / sizeof FLAGS[0]; i++) {
@@ -75,6 +76,29 @@ static void updates(const char *name, BOOL flat, DWORD bind) {
             put_value("box", turn);
             CTX(UPDATE1, CONTEXT2_UPDATE_SUBRESOURCE1)(context, to, 0, box, fresh, 16, 64, FLAGS[i]);
             show(to, flat);
+            put_value("removed", SLOT(COUNT, device, DEVICE3_GET_DEVICE_REMOVED_REASON)(device));
+            done();
+            SLOT(COUNT, to, RELEASE)(to);
+        }
+    }
+}
+
+/* 定数のバッファの、16 バイトに揃わない箱と、旗の無い古い方法。 */
+static void odd(void) {
+    static const DWORD BOXES[][6] = {{4, 0, 0, 20, 1, 1}, {16, 0, 0, 24, 1, 1}, {8, 0, 0, 32, 1, 1}, {0, 0, 0, 64, 1, 1}, {16, 0, 0, 32, 1, 1}};
+    DWORD i, flags;
+    for (i = 0; i < sizeof BOXES / sizeof BOXES[0]; i++) {
+        for (flags = 0; flags < 3; flags++) {
+            void *to = make(FALSE, USAGE_DEFAULT, BIND_CB, 0, noise);
+            put("odd");
+            put_value("box", i);
+            put_value("flags", flags);
+            if (flags == 2) {
+                CTX(UPDATE, CONTEXT2_UPDATE_SUBRESOURCE)(context, to, 0, BOXES[i], fresh, 16, 64);
+            } else {
+                CTX(UPDATE1, CONTEXT2_UPDATE_SUBRESOURCE1)(context, to, 0, BOXES[i], fresh, 16, 64, flags);
+            }
+            show(to, FALSE);
             put_value("removed", SLOT(COUNT, device, DEVICE3_GET_DEVICE_REMOVED_REASON)(device));
             done();
             SLOT(COUNT, to, RELEASE)(to);
@@ -127,6 +151,7 @@ void entry(void) {
     updates("update.texture", TRUE, BIND_SRV);
     updates("update.buffer", FALSE, BIND_VB);
     updates("update.constants", FALSE, BIND_CB);
+    odd();
     discards();
     ExitProcess(42);
 }
