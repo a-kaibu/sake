@@ -38,13 +38,10 @@ fn recorded() -> Vec<String> {
 /// 行 `lines` への答え `out` の、[`TOGETHER`] 個の場面ごとの値。
 fn hashes(lines: &str, out: &str) -> Vec<String> {
     let mut hashes: Vec<u64> = Vec::new();
-    let mut scenes = 0usize;
+    let mut starts = (0..TOGETHER).cycle();
     for (line, answer) in lines.lines().zip(out.lines()) {
-        if line == "@" {
-            if scenes.is_multiple_of(TOGETHER) {
-                hashes.push(0xCBF2_9CE4_8422_2325);
-            }
-            scenes += 1;
+        if line == "@" && starts.next() == Some(0) {
+            hashes.push(0xCBF2_9CE4_8422_2325);
         }
         let hash = hashes.last_mut().unwrap();
         *hash = answer.bytes().chain(*b"\n").fold(*hash, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100_0000_01B3));
