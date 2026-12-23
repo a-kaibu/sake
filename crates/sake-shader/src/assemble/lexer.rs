@@ -1,11 +1,11 @@
 //! シェーダーの文を語に分ける: 空白と改行は区切りで、注釈 (`;`・`//` の行末まで、`/* */`) は読み飛ばす。改行は命令を
 //! 終えず、知らせの行番号だけに効く (Windows 実機 guest/asmps10.golden)。
 
-use crate::win::cases::D3dx9Case;
+use crate::assemble::Refusal;
 
 /// 一つの語。
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) enum Token<'a> {
+pub enum Token<'a> {
     /// 英字か `_` で始まる語 (版・命令・登録。`.` の後ろの書き込みの印も含む)。
     Word(&'a str),
     /// 数。
@@ -18,16 +18,16 @@ pub(super) enum Token<'a> {
 
 /// 語とその行。
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct Placed<'a> {
+pub struct Placed<'a> {
     /// 語。
-    pub(super) token: Token<'a>,
+    pub token: Token<'a>,
     /// 行 (1 から)。
-    pub(super) line: u32,
+    pub line: u32,
 }
 
 /// 文の読みかけの場所。
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Lexer<'a> {
+pub struct Lexer<'a> {
     rest: &'a [u8],
     line: u32,
 }
@@ -40,7 +40,7 @@ impl<'a> Lexer<'a> {
     ///
     /// 篩型で絞らない: 文はどのバイト列でも (読むだけ)
     #[flux_rs::spec(fn(&[u8]) -> Self)]
-    pub(super) fn new(source: &'a [u8]) -> Lexer<'a> {
+    pub fn new(source: &'a [u8]) -> Lexer<'a> {
         Lexer { rest: source.strip_suffix(&[0]).unwrap_or(source), line: 1 }
     }
 
@@ -51,7 +51,7 @@ impl<'a> Lexer<'a> {
     /// - 後: 区切りと注釈の後の一つの語とその行。終わりなら何度でも `End` @test(tokens_follow_the_measured_forms)
     /// - 変える: self
     /// - 失敗: 変えうる self — 区切りを読み飛ばした後で止まる
-    pub(super) fn next(&mut self) -> Result<Placed<'a>, D3dx9Case> {
+    pub fn next(&mut self) -> Result<Placed<'a>, Refusal> {
         self.skip()?;
         let line = self.line;
         let Some((&first, after)) = self.rest.split_first() else { return Ok(Placed { token: Token::End, line }) };
@@ -62,7 +62,7 @@ impl<'a> Lexer<'a> {
             }
             b'a'..=b'z' | b'A'..=b'Z' | b'_' => Token::Word(self.take(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'.')?),
             b'0'..=b'9' | b'.' | b'+' | b'-' => self.number()?,
-            _ => return Err(D3dx9Case::UnmeasuredSource),
+            _ => return Err(Refusal::UnmeasuredSource),
         };
         Ok(Placed { token, line })
     }
@@ -74,14 +74,14 @@ impl<'a> Lexer<'a> {
     /// - 後: 残りは語の先頭か終わり。行番号は越えた改行の数だけ進む @test(tokens_follow_the_measured_forms)
     /// - 変える: self
     /// - 失敗: 変えうる self — 前の区切りを読み飛ばした後で止まる
-    fn skip(&mut self) -> Result<(), D3dx9Case> {
+    fn skip(&mut self) -> Result<(), Refusal> {
         loop {
             let len = match self.rest {
                 [b' ' | b'\t' | b'\r' | b'\n', ..] => 1,
                 [b';', ..] | [b'/', b'/', ..] => self.rest.iter().position(|&byte| byte == b'\n').unwrap_or(self.rest.len()),
                 [b'/', b'*', ..] => {
-                    let body = self.rest.get(2..).ok_or(D3dx9Case::UnmeasuredSource)?;
-                    let close = body.windows(2).position(|pair| pair == b"*/").ok_or(D3dx9Case::UnmeasuredSource)?;
+                    let body = self.rest.get(2..).ok_or(Refusal::UnmeasuredSource)?;
+                    let close = body.windows(2).position(|pair| pair == b"*/").ok_or(Refusal::UnmeasuredSource)?;
                     close.saturating_add(4)
                 }
                 _ => return Ok(()),
@@ -99,9 +99,9 @@ impl<'a> Lexer<'a> {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 長さはどの値でも (確かめて切るだけ)
-    #[flux_rs::spec(fn(&mut Self, usize) -> Result<&[u8], D3dx9Case>)]
-    fn advance(&mut self, len: usize) -> Result<&'a [u8], D3dx9Case> {
-        let (passed, rest) = self.rest.split_at_checked(len).ok_or(D3dx9Case::UnmeasuredSource)?;
+    #[flux_rs::spec(fn(&mut Self, usize) -> Result<&[u8], Refusal>)]
+    fn advance(&mut self, len: usize) -> Result<&'a [u8], Refusal> {
+        let (passed, rest) = self.rest.split_at_checked(len).ok_or(Refusal::UnmeasuredSource)?;
         for _ in passed.iter().filter(|&&byte| byte == b'\n') {
             self.line = self.line.saturating_add(1);
         }
@@ -118,10 +118,10 @@ impl<'a> Lexer<'a> {
     /// - 失敗: 変えうる self — 読み進めた後で止まる
     ///
     /// 篩型で絞らない: 長さは内側で残りの中に収まる (整数を受け取らず返さない)
-    #[flux_rs::spec(fn(&mut Self, F) -> Result<&str, D3dx9Case>)]
-    fn take<F: Fn(u8) -> bool>(&mut self, wanted: F) -> Result<&'a str, D3dx9Case> {
+    #[flux_rs::spec(fn(&mut Self, F) -> Result<&str, Refusal>)]
+    fn take<F: Fn(u8) -> bool>(&mut self, wanted: F) -> Result<&'a str, Refusal> {
         let len = self.rest.iter().position(|&byte| !wanted(byte)).unwrap_or(self.rest.len());
-        core::str::from_utf8(self.advance(len)?).map_err(|_| D3dx9Case::UnmeasuredSource)
+        core::str::from_utf8(self.advance(len)?).map_err(|_| Refusal::UnmeasuredSource)
     }
 
     /// 数: 符号、整数部、小数部、指数、`f` の印。`f` は小数部の数字があるときだけ数に含む (`1.f` の `f` は次の語)。
@@ -131,7 +131,7 @@ impl<'a> Lexer<'a> {
     /// - 後: 最も近い単精度の数 @test(tokens_follow_the_measured_forms)
     /// - 変える: self
     /// - 失敗: 変えうる self — 読み進めた後で止まる
-    fn number(&mut self) -> Result<Token<'a>, D3dx9Case> {
+    fn number(&mut self) -> Result<Token<'a>, Refusal> {
         let start = *self;
         if matches!(self.rest.first(), Some(b'+' | b'-')) {
             self.advance(1)?;
@@ -145,7 +145,7 @@ impl<'a> Lexer<'a> {
             ""
         };
         if whole.is_empty() && fraction.is_empty() {
-            return Err(D3dx9Case::UnmeasuredSource);
+            return Err(Refusal::UnmeasuredSource);
         }
         if self.rest.first() == Some(&b'e') {
             self.advance(1)?;
@@ -153,28 +153,28 @@ impl<'a> Lexer<'a> {
                 self.advance(1)?;
             }
             if self.take(|byte| byte.is_ascii_digit())?.is_empty() {
-                return Err(D3dx9Case::UnmeasuredSource);
+                return Err(Refusal::UnmeasuredSource);
             }
         }
         let len = start.rest.len().saturating_sub(self.rest.len());
-        let text = start.rest.get(..len).and_then(|text| core::str::from_utf8(text).ok()).ok_or(D3dx9Case::UnmeasuredSource)?;
-        let value = text.parse::<f32>().map_err(|_| D3dx9Case::UnmeasuredSource)?;
+        let text = start.rest.get(..len).and_then(|text| core::str::from_utf8(text).ok()).ok_or(Refusal::UnmeasuredSource)?;
+        let value = text.parse::<f32>().map_err(|_| Refusal::UnmeasuredSource)?;
         if !fraction.is_empty() && self.rest.first() == Some(&b'f') {
             self.advance(1)?;
         } else if point && fraction.is_empty() && self.rest.first() == Some(&b'f') {
             return Ok(Token::Number(value));
         }
         let joined = self.rest.first().is_some_and(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'.' | b'+' | b'-'));
-        if joined || value.is_infinite() { Err(D3dx9Case::UnmeasuredSource) } else { Ok(Token::Number(value)) }
+        if joined || value.is_infinite() { Err(Refusal::UnmeasuredSource) } else { Ok(Token::Number(value)) }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{D3dx9Case, Lexer, Token};
+    use super::{Refusal, Lexer, Token};
 
     /// 文の全ての語と行。
-    fn tokens(source: &[u8]) -> Result<Vec<(Token<'_>, u32)>, D3dx9Case> {
+    fn tokens(source: &[u8]) -> Result<Vec<(Token<'_>, u32)>, Refusal> {
         let mut lexer = Lexer::new(source);
         let mut all = Vec::new();
         loop {
@@ -200,7 +200,7 @@ mod tests {
         }
         assert_eq!(tokens(b"1.f"), Ok(vec![(Token::Number(1.0), 1), (Token::Word("f"), 1), (Token::End, 1)]));
         for text in ["2f", "/* open", "#define", "1e", "-", ".", "1.2.3", "1e99", "r0\0r1"] {
-            assert_eq!(tokens(text.as_bytes()), Err(D3dx9Case::UnmeasuredSource), "{text}");
+            assert_eq!(tokens(text.as_bytes()), Err(Refusal::UnmeasuredSource), "{text}");
         }
     }
 }

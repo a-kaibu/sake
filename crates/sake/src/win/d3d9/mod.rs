@@ -12,7 +12,7 @@ mod buffer;
 pub mod cases;
 mod chain;
 mod clear;
-mod code;
+use sake_shader::validate as code;
 mod constants;
 mod copy;
 mod declaration;

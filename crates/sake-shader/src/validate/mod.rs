@@ -17,7 +17,7 @@ use self::registers::{File, Register, Source, Target};
 
 /// シェーダーの段。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Stage {
+pub enum Stage {
     /// 頂点。
     Vertex,
     /// ピクセル。
@@ -33,7 +33,8 @@ impl Stage {
     ///
     /// 篩型で絞らない: 語はどの値でも (分けるだけ)
     #[flux_rs::spec(fn(u32) -> Option<Self>)]
-    pub(super) const fn from_word(word: u32) -> Option<Stage> {
+    #[must_use]
+    pub const fn from_word(word: u32) -> Option<Stage> {
         match word >> 16 {
             0xFFFE => Some(Stage::Vertex),
             0xFFFF => Some(Stage::Pixel),
@@ -44,7 +45,7 @@ impl Stage {
 
 /// 規則を持つシェーダーの版。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Model {
+pub enum Model {
     /// vs_1_1。
     Vertex11,
     /// vs_2_0。
@@ -57,7 +58,7 @@ pub(super) enum Model {
 
 /// 版の語の分け方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Version {
+pub enum Version {
     /// 規則を持つ版。
     Known(Model),
     /// Direct3D 9 に無いピクセルシェーダーの版。
@@ -77,7 +78,8 @@ pub(super) enum Version {
 ///
 /// 篩型で絞らない: 語はどの値でも (分けるだけ)
 #[flux_rs::spec(fn(u32) -> Option<Version>)]
-pub(super) const fn version(word: u32) -> Option<Version> {
+#[must_use]
+pub const fn version(word: u32) -> Option<Version> {
     match word {
         0xFFFE_0101 => Some(Version::Known(Model::Vertex11)),
         0xFFFE_0200 => Some(Version::Known(Model::Vertex20)),
@@ -96,7 +98,8 @@ pub(super) const fn version(word: u32) -> Option<Version> {
 ///
 /// 篩型で絞らない: 語はどの値でも (分けるだけ)
 #[flux_rs::spec(fn(Model, u32) -> Option<u32>)]
-pub(super) const fn operands(model: Model, head: u32) -> Option<u32> {
+#[must_use]
+pub const fn operands(model: Model, head: u32) -> Option<u32> {
     if head & 0x8000_FFFF == COMMENT {
         return Some(head >> 16);
     }
@@ -131,7 +134,7 @@ const DEF: u32 = 0x51;
 
 /// 報告の指す場所。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Place {
+pub enum Place {
     /// 命令。
     Instruction,
     /// 命令の語の中 (命令のファイルの名前と行は渡らない)。
@@ -142,15 +145,15 @@ pub(super) enum Place {
 
 /// 一つの誤りの報告。
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct Fault {
+pub struct Fault {
     /// 場所。
-    pub(super) place: Place,
+    pub place: Place,
     /// 版の限りを超えた誤りか。
-    pub(super) limit: bool,
+    pub limit: bool,
     /// 誤りの番号。
-    pub(super) id: u32,
+    pub id: u32,
     /// 文。
-    pub(super) text: String,
+    pub text: String,
 }
 
 impl Fault {
@@ -190,7 +193,7 @@ impl Fault {
 
 /// 一つの命令か終わりの答え。
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) enum Step {
+pub enum Step {
     /// 検査を続ける。誤りがあれば報告する (順に)。
     Go(Vec<Fault>),
     /// 誤りを報告して検査をやめる。
@@ -389,7 +392,7 @@ fn distinct<F: Fn(File) -> bool>(sources: &[Source], picked: F) -> usize {
 
 /// 検査している一つのシェーダー。
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) enum Program {
+pub enum Program {
     /// 頂点シェーダー。
     Vertex(vertex::Vertex),
     /// ps_1_1。
@@ -406,7 +409,8 @@ impl Program {
     ///
     /// 篩型で絞らない: 整数を受け取らない (版だけ)
     #[flux_rs::spec(fn(Model) -> Self)]
-    pub(super) fn new(model: Model) -> Program {
+    #[must_use]
+    pub fn new(model: Model) -> Program {
         match model {
             Model::Vertex11 => Program::Vertex(vertex::Vertex::new(vertex::Edition::One)),
             Model::Vertex20 => Program::Vertex(vertex::Vertex::new(vertex::Edition::Two)),
@@ -439,7 +443,7 @@ impl Program {
     ///
     /// 篩型で絞らない: ゲストの語はどの値でも (検査するだけ)
     #[flux_rs::spec(fn(&mut Self, &[u32]) -> Step)]
-    pub(super) fn instruction(&mut self, words: &[u32]) -> Step {
+    pub fn instruction(&mut self, words: &[u32]) -> Step {
         let Some((&head, given)) = words.split_first() else {
             return Step::Unmeasured;
         };
@@ -462,7 +466,8 @@ impl Program {
     /// # 契約
     /// - 後: c255 を超える定数を、相対の番地でなく読む頂点シェーダーなら真 @test(sake::guests d3d9make::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&Self) -> bool)]
-    pub(super) const fn beyond_device(&self) -> bool {
+    #[must_use]
+    pub const fn beyond_device(&self) -> bool {
         match self {
             Program::Vertex(vertex) => vertex.beyond,
             Program::Pixel11(_) | Program::Pixel20(_) => false,
@@ -476,7 +481,8 @@ impl Program {
     ///
     /// 篩型で絞らない: 整数を受け取らない (覚えたことを見るだけ)
     #[flux_rs::spec(fn(&Self) -> Step)]
-    pub(super) fn finish(&self) -> Step {
+    #[must_use]
+    pub fn finish(&self) -> Step {
         match self {
             Program::Vertex(vertex) => vertex.finish(),
             Program::Pixel11(pixel) => pixel.finish(),

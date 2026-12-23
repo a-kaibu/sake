@@ -6,7 +6,7 @@ use super::operand::{Channels, Register};
 
 /// 誤り。
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) enum Fault {
+pub enum Fault {
     /// 文法に合わない語。
     UnexpectedToken(String),
     /// 命令の途中の文の終わり。
