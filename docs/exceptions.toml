@@ -96,12 +96,11 @@ covered_by = [
 
 [[exception]]
 rule = "file-size"
-location = "crates/sake/src/win/ddraw/api.rs"
-reason = "DirectDraw の本体の方法 (作成・協調レベル・面と色表とクリッパを作る入口) を 1 か所に集めている。分けると入口と検査が離れて読めない"
+location = "crates/sake/src/win/ddraw/vtables.rs"
+reason = "DirectDraw の全部の版の方法の表だけがある。方法の並びは版の間で続き番号なので、分けると版どうしの対応を1か所で読めない"
 covered_by = [
-    "crates/sake/tests/ddraw.rs#the_ddraw_scenario_matches_windows",
-    "sake::guests ddflip::the_default_host_matches_windows",
-    "sake::guests ddpal::the_default_host_matches_windows",
+    "sake::guests ddslots::the_default_host_matches_windows",
+    "sake::guests ddver::the_default_host_matches_windows",
 ]
 
 [[exception]]

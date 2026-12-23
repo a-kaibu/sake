@@ -2,11 +2,11 @@
 
 use sake::end::Broken;
 use sake::host::Clock;
+use sake::mem::wanted;
 use sake::run::WideExecutor;
 use sake_arm64::exec::{COUNTER_HZ, Exit, Trap};
 use sake_arm64::{Cpu, Gpr, Index, Size};
 use sake_cpu::alu::low32;
-use sake_isa::Access;
 use sake_process::space::{Ran, Why};
 
 use crate::abi::Abi;
@@ -60,18 +60,6 @@ fn signal(trap: Trap, pc: u64) -> Result<Signal, End> {
     }
 }
 
-/// CPU のアクセスの種類の、kome での種類。
-///
-/// # 契約
-/// - 後: 同じ種類
-const fn access(access: Access) -> kome::Access {
-    match access {
-        Access::Read => kome::Access::Read,
-        Access::Write => kome::Access::Write,
-        Access::Execute => kome::Access::Execute,
-    }
-}
-
 impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for Arm64<'_, X> {
     const ABI: Abi = Abi::Arm64;
     type Region = X::Region;
@@ -108,7 +96,7 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for Arm64<'_, X> {
     #[flux_rs::spec(fn<H>(&mut Self, &mut ProcessMemory<X::Region>, &mut H, u64) -> Result<(Stop, u64), End>)]
     fn turn<H: Clock>(&mut self, memory: &mut ProcessMemory<X::Region>, host: &mut H, left: u64) -> Result<(Stop, u64), End> {
         let Arm64 { executor, cpu } = self;
-        let (ran, _) = memory.space.turn(left, X::base, |memory, budget| {
+        let ran = memory.space.turn(left, X::base, |memory, budget| {
             let (exit, steps) = executor.advance(cpu, memory, budget).map_err(Broken::Executor)?;
             let why = match exit {
                 Exit::Budget => Why::Budget,
@@ -124,7 +112,7 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for Arm64<'_, X> {
                 let [x0, x1, x2, x3, x4, x5, _, _, number] = cpu.first_nine();
                 Stop::Call(Request { number: low32(number), arguments: [x0, x1, x2, x3, x4, x5], pointer: cpu.sp })
             }
-            Exit::Fault(at) => Stop::Fault { at: at.addr.get(), access: access(at.access) },
+            Exit::Fault(at) => Stop::Fault { at: at.addr.get(), access: wanted(at.access) },
             Exit::Counter(rt) => {
                 cpu.answer_counter(rt, host.now().nanos());
                 Stop::Resume

@@ -343,6 +343,18 @@ fn fontfilew_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("fontfilew"), Ok(()));
 }
 
+/// `guest/gditext.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn gditext_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("gditext"), Ok(()));
+}
+
+/// `guest/stockfont.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn stockfont_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("stockfont"), Ok(()));
+}
+
 /// `guest/fontsubst.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
 #[test]
 fn fontsubst_matches_japanese_windows() {

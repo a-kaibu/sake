@@ -25,6 +25,7 @@ pub(in crate::win) mod resource;
 mod shader;
 pub(in crate::win) mod states;
 pub(in crate::win) mod store;
+mod texel;
 mod unit;
 pub(in crate::win) mod view;
 pub mod vtables;

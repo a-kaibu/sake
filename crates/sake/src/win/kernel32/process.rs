@@ -127,11 +127,9 @@ impl Windows {
         if text.len() % 2 != 0 {
             text.push(0);
         }
-        let desktop_wide: Vec<u16> = DESKTOP.iter().map(|&byte| u16::from(byte)).collect();
-        let title_wide: Vec<u16> = exe_path.encode_utf16().collect();
-        let desktop_wide_at = append_wide(&mut text, &desktop_wide)?;
-        let title_wide_at = append_wide(&mut text, &title_wide)?;
-        let command_wide_at = append_wide(&mut text, command)?;
+        let desktop_wide_at = append_wide(&mut text, DESKTOP.iter().copied().map(u16::from))?;
+        let title_wide_at = append_wide(&mut text, exe_units.iter().copied())?;
+        let command_wide_at = append_wide(&mut text, command.iter().copied())?;
         let len = u32::try_from(text.len()).ok().and_then(|len| align_up(len, PAGE)).ok_or(state("コマンド行の長さ"))?;
         let block = match self.system_block(env, len)? {
             Ok(block) => block,
@@ -329,8 +327,8 @@ fn get_module_file_name_w(ctx: &mut Ctx<'_, '_, Kernel32>, (module, buffer, size
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: UTF-16 の単位は文字の値で、u16 の全ての値をとる
-#[flux_rs::sig(fn(&mut Vec<u8>, &[u16]) -> Result<u32, End>)]
-fn append_wide(text: &mut Vec<u8>, units: &[u16]) -> Result<u32, End> {
+#[flux_rs::sig(fn(&mut Vec<u8>, U) -> Result<u32, End>)]
+fn append_wide<U: Iterator<Item = u16>>(text: &mut Vec<u8>, units: U) -> Result<u32, End> {
     let at = u32::try_from(text.len()).map_err(|_| state("コマンド行の長さ"))?;
     for unit in units {
         text.extend_from_slice(&unit.to_le_bytes());

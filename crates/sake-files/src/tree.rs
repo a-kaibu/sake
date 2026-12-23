@@ -161,6 +161,14 @@ impl Tree {
         self.nodes.get(&id).ok_or(Failure::Broken("番号のものが木に無い"))
     }
 
+    /// 番号のものがまだ在るか。
+    ///
+    /// # 契約
+    /// - 後: 名前か使う者が残っていれば真
+    pub(crate) fn has(&self, id: NodeId) -> bool {
+        self.nodes.contains_key(&id)
+    }
+
     /// 番号のものを変えるために借りる。
     ///
     /// # 契約

@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 
 import api_evidence
-from kikizake import parts, select
+from kikizake import comparable, parts, select
 
 
 class Cases(unittest.TestCase):
@@ -22,6 +22,16 @@ class Cases(unittest.TestCase):
         self.assertEqual(parts(names, body, 2), [(["a", "c"], b"case a\n1\ncase c\n3\n"), (["b"], b"case b\n2\n")])
         self.assertEqual(parts(names, body, 1), [(names, body)])
         self.assertEqual(len(parts(names, body, 9)), 3)
+
+    def test_only_the_driver_pitch_is_free(self):
+        desc = b"desc 0000100f 17 3 %d %s 00000040 16 0000f800\nlock %d 0\nlock %d 0\n"
+        video, system = b"10004040", b"00000840"
+        row = lambda caps, *pitches: comparable(desc % (pitches[0], caps, *pitches[1:]))
+        self.assertEqual(row(video, 36, 36, 1), row(video, 128, 128, 1))
+        self.assertNotEqual(row(video, 36, 36, 1), row(video, 36, 36, 2))
+        self.assertNotEqual(row(system, 36, 36, 1), row(system, 128, 36, 1))
+        self.assertNotEqual(row(system, 36, 36, 1), row(system, 36, 128, 1))
+        self.assertNotEqual(row(video, 36, 36, 1), row(video, 36, 36, 1).replace(b"17 3", b"17 4"))
 
 
 class Evidence(unittest.TestCase):

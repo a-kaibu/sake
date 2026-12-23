@@ -13,19 +13,31 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "target/kikizake"
 REV = (ROOT / "docs/kikizake.rev").read_text().strip()
-# スイート、gdi.c 以外のモジュール (空白で区切る)、採用するケース名の正規表現、固定件数
+# スイート、runner のモジュール、採用するケース名の正規表現、固定件数
 SUITES = {
     # 16/24/32 ビットと 8 ビットの間の変換は色表の環境差があり、別途照合する。
-    "pixel": ("", r"pixel-\d+|dibits-(?!(?:8-(?:16|16565|24|32)|(?:16|16565|24|32)-8)$)\d+-\d+", 48),
-    "lines": ("gdiline", r".+", 673),
-    "region": ("gdirgn", r"(?:combine|draw|query|clip|selclip)-.+", 421),
-    "stretch": ("", r"scale-[xy]", 2),
-    "d3d8draw": ("d3d9 d3d9draw d3d8draw", r".+", 2108),
+    "pixel": (("gdi",), r"pixel-\d+|dibits-(?!(?:8-(?:16|16565|24|32)|(?:16|16565|24|32)-8)$)\d+-\d+", 48),
+    "lines": (("gdi", "gdiline"), r".+", 673),
+    "region": (("gdi", "gdirgn"), r"(?:combine|draw|query|clip|selclip)-.+", 421),
+    "stretch": (("gdi",), r"scale-[xy]", 2),
+    # DirectDraw の面・クリッパ・色表・DC・Lock・Flip・8 ビットの転送の、全てのケース。
+    "ddraw": (("ddraw",), r".+", 354),
+    "ddclip": (("ddraw",), r".+", 251),
+    "ddpal": (("ddraw",), r".+", 98),
+    "dddc": (("ddraw",), r".+", 48),
+    "ddlock": (("ddraw",), r".+", 95),
+    "ddflip": (("ddraw",), r".+", 68),
+    "dd8": (("ddraw",), r".+", 67),
+    "d3d8draw": (("gdi", "d3d9", "d3d9draw", "d3d8draw"), r".+", 2108),
     # 除くのは、テクスチャ・リスト・配列・評価器・選択・字形の API を使うものと、書いていない面の値や、決まりの無い
     # GL_NEVER の画素が記録に出るもの (accum-undefined-*・gap-copy-0・edge-blend-alpha-buffer・depth-0)。
-    "opengl": ("opengl", r"(?!tex-|array-more|wgl-dib-font|gap-(?:select|list|array|wgl|eval|forms|copy)|selection|feedback|list-more"
+    "opengl": (("gdi", "opengl"), r"(?!tex-|array-more|wgl-dib-font|gap-(?:select|list|array|wgl|eval|forms|copy)|selection|feedback|list-more"
                r"|attrib-more-(?:current|list)|raster-more-offset-(?:line|wide)-cut|accum-undefined|depth-0$|edge-blend-alpha-buffer).+", 1146),
 }
+
+# ビデオメモリの面の行の幅は表示のドライバーが決める (kikizake の DDRAW.VID: 計測機は 4 か 8 の倍数、RTX 2080 Ti の
+# Windows は 128 の倍数)。sake は 128 の倍数の方 (guest/ddver.golden) に合わせるので、記述とその直後の Lock のこの欄だけを比べない。
+VIDEO_DESC = re.compile(rb"(?m)^(desc [0-9a-f]{8} \d+ \d+ )\d+( [0-9a-f]{4}[4-7c-f][0-9a-f]{3} .*)(\nlock )?(?(3)\d+)")
 
 
 def source(repo, path):
@@ -53,7 +65,12 @@ def parts(names, body, ways):
     return [(names[at::ways], b"".join(blocks[at::ways])) for at in range(ways)]
 
 
-def compare(repo, suite, module, pattern, count):
+def comparable(output):
+    """表示のドライバーで変わる欄を除いた出力。"""
+    return VIDEO_DESC.sub(lambda row: row[1] + b"driver" + row[2] + (row[3] + b"driver" if row[3] else b""), output)
+
+
+def compare(repo, suite, modules, pattern, count):
     # 一つの実行に 250 件まで。ゲストの出力の作り込みが時間の殆どなので、分けて並べるだけ速くなる。
     ways = min(os.cpu_count() or 1, -(-count // 250))
     cases = source(repo, f"cases/{suite}.txt")
@@ -71,20 +88,20 @@ def compare(repo, suite, module, pattern, count):
     jobs = [(f"{suite}-{at}" if ways > 1 else suite, part, header + answer + b"done\n")
             for at, ((_, part), answer) in enumerate(zip(parts(names, body, ways), answers))]
     with ThreadPoolExecutor(ways) as pool:
-        problems = [found for found in pool.map(lambda job: run(repo, suite, module, exit_code, *job), jobs) if found]
+        problems = [found for found in pool.map(lambda job: run(repo, suite, modules, exit_code, *job), jobs) if found]
     if problems:
         raise SystemExit("\n".join(problems))
     print(f"{suite}-32: {count} 件一致", flush=True)
 
 
-def run(repo, suite, module, exit_code, name, body, expected):
+def run(repo, suite, modules, exit_code, name, body, expected):
     """ケース `body` を走らせる。答えは、記録との違い (同じなら空)。"""
     work = OUT / name
     work.mkdir(parents=True, exist_ok=True)
-    modules = ["gdi", *module.split()]
     sources = [m + ".c" for m in modules]
-    for name in ("main.c", "core.h", "gdi.h", *sources):
-        (work / name).write_bytes(source(repo, "runner/" + name))
+    headers = ["core.h", "gdi.h"] if "gdi" in modules else ["core.h"]
+    for file in ("main.c", *headers, *sources):
+        (work / file).write_bytes(source(repo, "runner/" + file))
     (work / "apis.h").write_text("".join(f"API({m})\n" for m in modules))
     (work / "cases.h").write_text(
         "static const char kikizake_cases[] = {" + ",".join(map(str, body)) + ",0};"
@@ -128,6 +145,7 @@ def run(repo, suite, module, exit_code, name, body, expected):
     actual = ran.stdout.replace(b"\r\n", b"\n")
     (work / "actual.txt").write_bytes(actual)
     (work / "expected.txt").write_bytes(expected)
+    actual, expected = comparable(actual), comparable(expected)
     if actual == expected and ran.returncode == exit_code:
         return ""
     lines = difflib.unified_diff(expected.decode().splitlines(), actual.decode().splitlines(), lineterm="")
