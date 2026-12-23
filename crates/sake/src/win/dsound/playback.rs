@@ -26,13 +26,13 @@ pub(super) fn open(buffer: &mut Buffer, env: &mut Env<'_>, target: u32) -> Resul
         return Ok(());
     }
     let rate = buffer.frequency();
-    let avg = rate.saturating_mul(u32::from(buffer.align));
-    if rate > 200_000 || crate::win::winmm::device::Pcm::new(1, buffer.channels, rate, avg, buffer.align, buffer.bits).is_err() {
+    let avg = rate.saturating_mul(u32::from(buffer.wave.align));
+    if rate > 200_000 || crate::win::winmm::device::Pcm::new(1, buffer.wave.channels, rate, avg, buffer.wave.align, buffer.wave.bits).is_err() {
         return Err(crate::win::api::unsupported(API, DsoundCase::UnplayablePcm));
     }
-    let format = SoundFormat { rate, channels: buffer.channels, bits: buffer.bits };
+    let format = SoundFormat { rate, channels: buffer.wave.channels, bits: buffer.wave.bits };
     env.outputs.push(Output::Sound(Sound::Open { stream: SoundStream(target), format }));
-    buffer.output = Some(u64::from(start(buffer.pos, buffer.align)));
+    buffer.output = Some(u64::from(start(buffer.pos, buffer.wave.align)));
     Ok(())
 }
 
@@ -65,7 +65,7 @@ pub(super) fn advance(ctx: &mut Ctx<'_, '_, Dsound>, target: u32) -> Result<(), 
     let play = buffer.playing.ok_or(state("音の再生の起点が無い"))?;
     let (base, len) = buffer.memory.ok_or(state("音のメモリが無い"))?;
     let total = u64::from(play.base).saturating_add(buffer.advanced(play, now));
-    let (bits, channels, volume, pan, align) = (buffer.bits, buffer.channels, buffer.volume, buffer.pan, buffer.align);
+    let (bits, channels, volume, pan, align) = (buffer.wave.bits, buffer.wave.channels, buffer.volume, buffer.pan, buffer.wave.align);
     let size = u64::from(len);
     let ended = !play.looping && total >= size;
     let until = if ended { size } else { total.saturating_sub(total.checked_rem(u64::from(align)).unwrap_or(0)) };
@@ -94,6 +94,6 @@ pub(super) fn advance(ctx: &mut Ctx<'_, '_, Dsound>, target: u32) -> Result<(), 
 /// - 変える: buffer
 pub(super) fn seek(buffer: &mut Buffer) {
     if buffer.output.is_some() {
-        buffer.output = Some(u64::from(start(buffer.pos, buffer.align)));
+        buffer.output = Some(u64::from(start(buffer.pos, buffer.wave.align)));
     }
 }

@@ -882,21 +882,56 @@ verified = ["d2dbrush.golden: solid, solid.properties"]
 module = "d2d1"
 name = "ID2D1BitmapRenderTarget::DrawBitmap"
 contract = "ビットマップの範囲を長方形に伸ばして描く。知らない引き方は E_INVALIDARG、描く先のビットマップは D2DERR_BITMAP_BOUND_AS_TARGET を覚える。"
-unsupported = ["D2d1Case::NotObject", "D2d1Case::SkewedDrawing", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+unsupported = ["D2d1Case::NotObject", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
 verified = ["d2dpaint.golden: bitmap.linear, bitmap.nearest, bitmap.part, bitmap.source.linear", "d2dbitmap.golden: draw.itself, draw.mode"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::DrawEllipse"
+contract = "変換した楕円の縁に、太さの半分ずつ両側へ広がる線を、書式の端と角と点線で引く。数が一つでも有限でなければ何も描かず、他の工場の書式は D2DERR_WRONG_FACTORY を覚える。"
+unsupported = ["D2d1Case::GradientPosition", "D2d1Case::LongDashes", "D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dstroke.golden: ring.place, ring.width, ring.transform", "d2ddash.golden: fault.style, fault.number", "d2dedge.golden: far.ring"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::DrawGeometry"
+contract = "変換した図形の縁に、太さの半分ずつ両側へ広がる線を、書式の端と角と点線で引く。塗らない輪郭も引き、引かない旗の線は飛ばし、角を丸める旗の線は前の線との角を丸める。他の工場の図形と書式は D2DERR_WRONG_FACTORY、誤り無く閉じていない道は D2DERR_WRONG_STATE を覚えて描かない。"
+unsupported = ["D2d1Case::GradientPosition", "D2d1Case::LongDashes", "D2d1Case::NotObject", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dstroke.golden: trace.open, trace.closed, trace.curve, style.open, style.closed, style.limit, dash.open, dash.closed, dash.curve", "d2ddash.golden: offset.path, length.curve, flag.line, flag.dash, fault.style", "d2dedge.golden: group.dots, moved.rectangle.dots, placed.path, far.trace", "d2dmark.golden: split.open, split.closed, split.back, bend, nest.group, still"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::DrawRectangle"
+contract = "変換した長方形の縁に、太さの半分ずつ両側へ広がる線を、書式の端と角と点線で引く。数が一つでも有限でなければ何も描かず、他の工場の書式は D2DERR_WRONG_FACTORY を覚える。"
+unsupported = ["D2d1Case::GradientPosition", "D2d1Case::LongDashes", "D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dstroke.golden: frame.place, frame.width, frame.transform", "d2ddash.golden: length.frame, solid.frame, fault.style, fault.number", "d2dedge.golden: far.frame, far.width"]
 
 [[api]]
 module = "d2d1"
 name = "ID2D1BitmapRenderTarget::EndDraw"
 contract = "溜めた命令を画素にし、誤りが無ければウィンドウへ見せ、覚えた誤りと、そのときの印を NULL でない出力先に書いて返す。誤りが無ければ S_OK と印の 0、この一枚で積んだ切り抜きが残っていれば D2DERR_PUSH_POP_UNBALANCED で、切り抜きは次の一枚にも残る。その前に誤りを覚えていれば、残っている切り抜きを全て捨てる。"
-unsupported = ["D2d1Case::HugeImage", "D2d1Case::LostWindow", "D2d1Case::NotObject", "D2d1Case::SkewedDrawing", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+unsupported = ["D2d1Case::HugeImage", "D2d1Case::LostWindow", "D2d1Case::NotObject", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
 verified = ["d2dbegin.golden: (描く方法の順序の全ての行)", "d2dorder.golden: left.end, two.end, two.next"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::FillEllipse"
+contract = "変換した楕円をブラシの色で塗る。数が一つでも有限でなければ何も描かない。"
+unsupported = ["D2d1Case::GradientPosition", "D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dshape.golden: ellipse.smooth, ellipse.aliased, turn.ellipse.smooth, turn.ellipse.aliased, paint.ellipse"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1BitmapRenderTarget::FillGeometry"
+contract = "変換した図形をブラシの色で塗る。濃さのブラシがあれば D2DERR_INCOMPATIBLE_BRUSH_TYPES、他の工場の図形は D2DERR_WRONG_FACTORY、誤り無く閉じていない道は D2DERR_WRONG_STATE を覚えて描かない。"
+unsupported = ["D2d1Case::GradientPosition", "D2d1Case::NotObject", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dgeom.golden: line.triangle, line.star.alternate, line.star.winding, curve.wave, curve.arc, shape.group, shape.lean, fault.opacity, fault.foreign, fault.unclosed", "d2dedge.golden: blend, group.nested"]
 
 [[api]]
 module = "d2d1"
 name = "ID2D1BitmapRenderTarget::FillRectangle"
 contract = "変換した長方形をブラシの色で塗る。数が一つでも有限でなければ何も描かない。"
-unsupported = ["D2d1Case::GradientPosition", "D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::SkewedDrawing", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+unsupported = ["D2d1Case::GradientPosition", "D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
 verified = ["d2dpaint.golden: fill.smooth, fill.aliased, transform.smooth, transform.aliased, gradient"]
 
 [[api]]
@@ -1603,21 +1638,56 @@ verified = ["d2dbrush.golden: solid, solid.properties"]
 module = "d2d1"
 name = "ID2D1HwndRenderTarget::DrawBitmap"
 contract = "ビットマップの範囲を長方形に伸ばして描く。知らない引き方は E_INVALIDARG、描く先のビットマップは D2DERR_BITMAP_BOUND_AS_TARGET を覚える。"
-unsupported = ["D2d1Case::NotObject", "D2d1Case::SkewedDrawing", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+unsupported = ["D2d1Case::NotObject", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
 verified = ["d2dpaint.golden: bitmap.linear, bitmap.nearest, bitmap.part, bitmap.source.linear", "d2dbitmap.golden: draw.itself, draw.mode"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::DrawEllipse"
+contract = "変換した楕円の縁に、太さの半分ずつ両側へ広がる線を、書式の端と角と点線で引く。数が一つでも有限でなければ何も描かず、他の工場の書式は D2DERR_WRONG_FACTORY を覚える。"
+unsupported = ["D2d1Case::GradientPosition", "D2d1Case::LongDashes", "D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dstroke.golden: ring.place, ring.width, ring.transform", "d2ddash.golden: fault.style, fault.number", "d2dedge.golden: far.ring"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::DrawGeometry"
+contract = "変換した図形の縁に、太さの半分ずつ両側へ広がる線を、書式の端と角と点線で引く。塗らない輪郭も引き、引かない旗の線は飛ばし、角を丸める旗の線は前の線との角を丸める。他の工場の図形と書式は D2DERR_WRONG_FACTORY、誤り無く閉じていない道は D2DERR_WRONG_STATE を覚えて描かない。"
+unsupported = ["D2d1Case::GradientPosition", "D2d1Case::LongDashes", "D2d1Case::NotObject", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dstroke.golden: trace.open, trace.closed, trace.curve, style.open, style.closed, style.limit, dash.open, dash.closed, dash.curve", "d2ddash.golden: offset.path, length.curve, flag.line, flag.dash, fault.style", "d2dedge.golden: group.dots, moved.rectangle.dots, placed.path, far.trace", "d2dmark.golden: split.open, split.closed, split.back, bend, nest.group, still"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::DrawRectangle"
+contract = "変換した長方形の縁に、太さの半分ずつ両側へ広がる線を、書式の端と角と点線で引く。数が一つでも有限でなければ何も描かず、他の工場の書式は D2DERR_WRONG_FACTORY を覚える。"
+unsupported = ["D2d1Case::GradientPosition", "D2d1Case::LongDashes", "D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dstroke.golden: frame.place, frame.width, frame.transform", "d2ddash.golden: length.frame, solid.frame, fault.style, fault.number", "d2dedge.golden: far.frame, far.width"]
 
 [[api]]
 module = "d2d1"
 name = "ID2D1HwndRenderTarget::EndDraw"
 contract = "溜めた命令を画素にし、誤りが無ければウィンドウへ見せ、覚えた誤りと、そのときの印を NULL でない出力先に書いて返す。誤りが無ければ S_OK と印の 0、この一枚で積んだ切り抜きが残っていれば D2DERR_PUSH_POP_UNBALANCED で、切り抜きは次の一枚にも残る。その前に誤りを覚えていれば、残っている切り抜きを全て捨てる。"
-unsupported = ["D2d1Case::HugeImage", "D2d1Case::LostWindow", "D2d1Case::NotObject", "D2d1Case::SkewedDrawing", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+unsupported = ["D2d1Case::HugeImage", "D2d1Case::LostWindow", "D2d1Case::NotObject", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
 verified = ["d2dbegin.golden: (描く方法の順序の全ての行)", "d2dorder.golden: left.end, two.end, two.next"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::FillEllipse"
+contract = "変換した楕円をブラシの色で塗る。数が一つでも有限でなければ何も描かない。"
+unsupported = ["D2d1Case::GradientPosition", "D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dshape.golden: ellipse.smooth, ellipse.aliased, turn.ellipse.smooth, turn.ellipse.aliased, paint.ellipse"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1HwndRenderTarget::FillGeometry"
+contract = "変換した図形をブラシの色で塗る。濃さのブラシがあれば D2DERR_INCOMPATIBLE_BRUSH_TYPES、他の工場の図形は D2DERR_WRONG_FACTORY、誤り無く閉じていない道は D2DERR_WRONG_STATE を覚えて描かない。"
+unsupported = ["D2d1Case::GradientPosition", "D2d1Case::NotObject", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+verified = ["d2dgeom.golden: line.triangle, line.star.alternate, line.star.winding, curve.wave, curve.arc, shape.group, shape.lean, fault.opacity, fault.foreign, fault.unclosed", "d2dedge.golden: blend, group.nested"]
 
 [[api]]
 module = "d2d1"
 name = "ID2D1HwndRenderTarget::FillRectangle"
 contract = "変換した長方形をブラシの色で塗る。数が一つでも有限でなければ何も描かない。"
-unsupported = ["D2d1Case::GradientPosition", "D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::SkewedDrawing", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
+unsupported = ["D2d1Case::GradientPosition", "D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnpaintedFormat", "D2d1Case::WideDrawing", "D2d1Case::WideSampling"]
 verified = ["d2dpaint.golden: fill.smooth, fill.aliased, transform.smooth, transform.aliased, gradient"]
 
 [[api]]
@@ -12895,8 +12965,8 @@ verified = ["dsound.golden: compact", "comdsound.golden: seven.compact, eight.co
 module = "dsound"
 name = "IDirectSound::CreateSoundBuffer"
 contract = "Initialize の前の装置は DSERR_UNINITIALIZED。実機の行列どおり一次・二次バッファを作る。一次は bytes 0・形式 NULL で、CTRLFREQUENCY・STATIC・CTRLPOSITIONNOTIFY・CTRLFX・GLOBALFOCUS を付けない (付けると出力に触れずに E_INVALIDARG)。DSBUFFERDESC は 0x14 と 0x24 バイト (IDirectSound の装置の 0x20 と 0x28 は出力に触れずに E_INVALIDARG)。0x24 の guid3DAlgorithm は、DirectSoundCreate の装置では知られていない GUID を読み捨て、DS3DALG_NO_VIRTUALIZATION は DSBCAPS_CTRL3D が無ければ E_INVALIDARG。DirectSoundCreate8 の装置では DSBCAPS_CTRL3D の無い 0 でない GUID は E_INVALIDARG。二次は形式と大きさが要り、長さはフレームの倍数に伸ばす。不正な組合せは NULL と E_INVALIDARG。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
-unsupported = ["DsoundCase::NotDirectSoundObject", "DsoundCase::UnreadableArgs", "DsoundCase::UnwritableOut", "DsoundCase::BufferDescSize", "DsoundCase::PrimaryBufferFlags", "DsoundCase::NonPcmFormat", "DsoundCase::SoundBufferTooLarge", "DsoundCase::NotDevice", "DsoundCase::UnmeasuredAlgorithm"]
-verified = ["dsound.golden: csb-primary, csb-sec, csb-sec-nowfx, csb-sec-zero, csb-sec-freq, csb-sec-allctl, csb-primary-wfx, csb-primary-bytes, csb-both, csb-nocoop", "dsound8.golden: primary-24, primary-14, primary-alg, second-24, second-14, second-alg", "dsdesc.golden: uncoop.primary, uncoop.second, primary, eight.primary, kept", "dsdesc7.golden: primary.24, primary.24.globalfocus, primary.14.globalfocus, primary.24.volume, primary.24.sticky, second.24, second.14, second.20, second.28", "comdsound.golden: seven.create_buffer, seven.create_buffer.null, seven.create_buffer.kept, seven.create_buffer24, eight.create_buffer, eight.create_buffer.null, eight.create_buffer.kept, eight.create_buffer24", "dsoundseven.golden: primary, primary.novirt, primary.junk, second.short, second.zero, second.novirt, second.junk, voice.junk, ctrl3d.zero, ctrl3d.novirt, ctrl3d.junk", "dsodd.golden: channels, caps, lock.whole, lock.one_more, lock.last.wrap, lock.end"]
+unsupported = ["DsoundCase::NotDirectSoundObject", "DsoundCase::UnreadableArgs", "DsoundCase::UnwritableOut", "DsoundCase::BufferDescSize", "DsoundCase::PrimaryBufferFlags", "DsoundCase::UnmeasuredFormat", "DsoundCase::SoundBufferTooLarge", "DsoundCase::NotDevice", "DsoundCase::UnmeasuredAlgorithm"]
+verified = ["dsformat.golden: (全ての行)", "dsound.golden: csb-primary, csb-sec, csb-sec-nowfx, csb-sec-zero, csb-sec-freq, csb-sec-allctl, csb-primary-wfx, csb-primary-bytes, csb-both, csb-nocoop", "dsound8.golden: primary-24, primary-14, primary-alg, second-24, second-14, second-alg", "dsdesc.golden: uncoop.primary, uncoop.second, primary, eight.primary, kept", "dsdesc7.golden: primary.24, primary.24.globalfocus, primary.14.globalfocus, primary.24.volume, primary.24.sticky, second.24, second.14, second.20, second.28", "comdsound.golden: seven.create_buffer, seven.create_buffer.null, seven.create_buffer.kept, seven.create_buffer24, eight.create_buffer, eight.create_buffer.null, eight.create_buffer.kept, eight.create_buffer24", "dsoundseven.golden: primary, primary.novirt, primary.junk, second.short, second.zero, second.novirt, second.junk, voice.junk, ctrl3d.zero, ctrl3d.novirt, ctrl3d.junk", "dsodd.golden: channels, caps, lock.whole, lock.one_more, lock.last.wrap, lock.end"]
 
 [[api]]
 module = "dsound"
@@ -13020,13 +13090,13 @@ verified = ["dsound.golden: buf-pos0-hr, buf-pos0-play, buf-pos0-write, pos-adva
 [[api]]
 module = "dsound"
 name = "IDirectSoundBuffer::GetFormat"
-contract = "作ったときの PCM 形式を size の分だけ書き、written に 18 を書いて DS_OK。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "今の形式の全てのバイト (PCM は 18、他は 18 + cbSize) を書き、その数を written に書いて DS_OK。NULL の出力には書かない。size が足りなければ何も書かずに E_INVALIDARG。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
     "DsoundCase::NotDirectSoundObject",
     "DsoundCase::NotSoundBuffer",
     "DsoundCase::UnwritableOut",
 ]
-verified = ["dsound.golden: buf-getfmt-hr, buf-fmt-ch, buf-fmt-rate, buf-fmt-bits", "dsound8.golden: primary-format, primary-format-set, second-format"]
+verified = ["dsformat.golden: (全ての行)", "dsound.golden: buf-getfmt-hr, buf-fmt-ch, buf-fmt-rate, buf-fmt-bits", "dsound8.golden: primary-format, primary-format-set, second-format"]
 
 [[api]]
 module = "dsound"
@@ -13152,15 +13222,15 @@ verified = ["dsound.golden: setpos0-hr, setpos-outside, jump-setpos, jump-wait, 
 [[api]]
 module = "dsound"
 name = "IDirectSoundBuffer::SetFormat"
-contract = "NULL は E_INVALIDARG。二次バッファでは DSERR_INVALIDCALL。一次バッファでは、協調レベルが 2 か 3 の装置なら PCM 形式を覚えて DS_OK、据えていないか 1 なら DSERR_PRIOLEVELNEEDED。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "NULL は E_INVALIDARG。二次バッファでは DSERR_INVALIDCALL。一次バッファでは、値の合わない PCM・浮動小数・WAVEFORMATEXTENSIBLE は E_INVALIDARG、協調レベルを据えていないか 1 なら DSERR_PRIOLEVELNEEDED、WAVEFORMATEXTENSIBLE でない 3 チャンネル以上の PCM は DSERR_ALLOCATED、他は形式を覚えて DS_OK (16 ビットの器の 8 ビットの PCM は 8 ビットの PCM として)。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
     "DsoundCase::NotDirectSoundObject",
     "DsoundCase::UnreadableArgs",
-    "DsoundCase::NonPcmFormat",
+    "DsoundCase::UnmeasuredFormat",
     "DsoundCase::PrimaryAtWriteLevel",
     "DsoundCase::PrimaryOutlivesDevice",
 ]
-verified = ["dsound.golden: buf-setfmt-null, buf-setfmt-same, buf-setfmt-diff, prim-setfmt", "dsprimary.golden: level0x00000000.setformat, level0x00000001.setformat, level0x00000002.setformat, level0x00000003.setformat"]
+verified = ["dsformat.golden: (全ての行)", "dsound.golden: buf-setfmt-null, buf-setfmt-same, buf-setfmt-diff, prim-setfmt", "dsprimary.golden: level0x00000000.setformat, level0x00000001.setformat, level0x00000002.setformat, level0x00000003.setformat"]
 
 [[api]]
 module = "dsound"
@@ -15556,7 +15626,7 @@ verified = ["palette.golden: create.16, create.version0, create.version200, crea
 module = "gdi32"
 name = "CreatePatternBrush"
 contract = "ビットマップの今の画素を写した、大きさのままの模様のブラシを作る (DC に選んであるビットマップでも)。白黒の装置のビットマップの模様は、塗るときの DC の文字の色 (0) と背景の色 (1) になる。ビットマップでなければ NULL。最後のエラーは変えない。"
-unsupported = ["Gdi32Case::PixelOutsideColorTable"]
+unsupported = ["Gdi32Case::ArtworkPixels", "Gdi32Case::PixelOutsideColorTable"]
 verified = ["bmpmake.golden: pattern.mono8, pattern.mono3, pattern.mono8x10, pattern.selected, pattern.color9x5, pattern.changed, pattern.dib32, pattern.dib1, pattern.null, pattern.notbitmap, pattern.stock, pattern.deleted"]
 
 [[api]]
@@ -16011,7 +16081,7 @@ verified = ["gdi.golden: dib8.table, dib8.table.3"]
 module = "gdi32"
 name = "GetDIBits"
 contract = "画素を読まない (lpvBits が NULL) 呼び出し: ビット数 0 の見出しには BITMAPINFOHEADER (幅、高さ、planes 1、32 ビット、BI_BITFIELDS、画素の長さ、他は 0) を書き、32 ビットの BI_BITFIELDS の見出しには続く赤・緑・青のマスク (0xFF0000・0xFF00・0xFF) を書く。最後のエラーは変えず、行の数 (高さまで) を返す。画素を読む呼び出し (lpvBits あり): 同じ幅の 1/4/8/16 (555, 565)/24/32 ビット間で各走査線の画素を変換する (16/24/32 から 8 への変換は除く)。16 ビットの BI_BITFIELDS は元が 565 の場合だけ 565、他は 555 でマスクも返す。走査線は画像の下から数え、写す行は詰めて並ぶ (下向きならメモリの行 j は走査線 start+j、上向きなら写す範囲の上から j 番目)。画像全体のバイト数を biSizeImage に書き、biClrUsed と biClrImportant を 0 にする。戻り値は写した行数 (0 行でも 1)。DC かビットマップが NULL なら 0。 画面と互換のビットマップは 32・24・16 ビットで (32 ビットは上の 8 ビットまで: WHITENESS で塗った画素は 0xFF、BLACKNESS と作ったままは 0)、白黒のビットマップは 32 ビットで、同じ形の DIB と同じ規則で読む。 行の末尾の余白は 0 にし、最後のバイトの使わないビットも 0 にする。"
-unsupported = ["Gdi32Case::NotDc", "Gdi32Case::OtherDeviceBitmap", "Gdi32Case::DibBadSize", "Gdi32Case::NonzeroStartScan", "Gdi32Case::DibPalColors", "Gdi32Case::UnreadableBitmapInfo", "Gdi32Case::OtherInfoHeader", "Gdi32Case::OtherBitfieldsLayout", "Gdi32Case::UnwritableBitmapInfo", "Gdi32Case::ReadPixelsNotDibSection", "Gdi32Case::FormMismatch", "Gdi32Case::ZeroHeightForm", "Gdi32Case::UnreadablePixelMemory", "Gdi32Case::UnwritablePixelMemory", "Gdi32Case::PixelOutsideColorTable", "Gdi32Case::ColorsBeyondBitCount", "Gdi32Case::TrueColorTo8BitPalette"]
+unsupported = ["Gdi32Case::ArtworkPixels", "Gdi32Case::NotDc", "Gdi32Case::OtherDeviceBitmap", "Gdi32Case::DibBadSize", "Gdi32Case::NonzeroStartScan", "Gdi32Case::DibPalColors", "Gdi32Case::UnreadableBitmapInfo", "Gdi32Case::OtherInfoHeader", "Gdi32Case::OtherBitfieldsLayout", "Gdi32Case::UnwritableBitmapInfo", "Gdi32Case::ReadPixelsNotDibSection", "Gdi32Case::FormMismatch", "Gdi32Case::ZeroHeightForm", "Gdi32Case::UnreadablePixelMemory", "Gdi32Case::UnwritablePixelMemory", "Gdi32Case::PixelOutsideColorTable", "Gdi32Case::ColorsBeyondBitCount", "Gdi32Case::TrueColorTo8BitPalette"]
 verified = ["compatbits.golden: white, white.screen, white.top_down, white.24, fresh, up, down, part, over, beyond", "screen.golden: dibits.first, dibits.first.error, info.first, dibits.second, dibits.second.error, info.second", "gdibits.golden: get.all, get.part, get.over, get.top, nulldc.get, nullbmp.get", "dibpad.golden: (全ての行)"]
 
 [[api]]
@@ -16594,6 +16664,7 @@ module = "gdi32"
 name = "SelectObject"
 contract = "ビットマップ・ブラシ・ペン・論理フォントを DC に選び、同じ種類の前のオブジェクトを返す (DC の作成時のペンは BLACK_PEN、フォントはメモリ DC も画面の DC も SYSTEM_FONT)。別の DC に選んである (保存中を含む) ビットマップと消したフォントは選ばずに NULL。最後のエラーは変えない。標準のパレットは ERROR_INVALID_FUNCTION、フォントを NULL の DC に選べば ERROR_INVALID_HANDLE、DeleteDC で消した DC は ERROR_INVALID_PARAMETER で NULL。NULL のオブジェクトは何も選ばずに NULL (最後のエラーは変えない)。"
 unsupported = [
+    "Gdi32Case::ArtworkPixels",
     "Gdi32Case::NotDc",
     "Gdi32Case::UnselectableHandle",
     "Gdi32Case::SelectedPalette",
@@ -20934,7 +21005,7 @@ verified = ["muldiv.golden: muldiv.0x00000001.0x00000001:, muldiv.0x80000000.0x0
 [[api]]
 module = "kernel32"
 name = "MultiByteToWideChar"
-contract = "コードページ 932 と 65001 (UTF-8) を変換する。65001 (guest/utf8conv.golden): 先頭のバイトが C2..F4 でなければそのバイトだけが U+FFFD、2 バイト目が続きのバイトでないか無ければ先頭のバイトだけが U+FFFD、2 バイト目が先頭のバイトとの組で許されない (E0 の 80..9F・ED の A0..BF・F0 の 80..8F・F4 の 90..BF) ならその 2 バイトが一つの U+FFFD、3・4 バイト目が続きのバイトでないか無ければそこまでが一つの U+FFFD。受ける旗は 0x1・0x2・0x4・0x8 の組で、MB_ERR_INVALID_CHARS (0x8) の他は何も変えない。他の旗は 0 と ERROR_INVALID_FLAGS。MB_ERR_INVALID_CHARS で変換できない列があれば 0 と ERROR_NO_UNICODE_TRANSLATION。足りない入れ物は入る単位まで (代用の組の前半だけでも) 書いて 0 と ERROR_INSUFFICIENT_BUFFER。932: 表 (1 バイト、先頭のバイト 81..9F・E0..FC と続きのバイトの全ての組) と変換できない列の扱いは Windows 実機の出力 guest/cp932.golden から作る: フラグ無しでは変換できない 1 バイト A0・FD・FE・FF は U+F8F0..U+F8F3、変換できない組は U+30FB (続きのバイトが 00 なら先頭のバイトだけを U+30FB にして 00 から読み直す)、先頭のバイトだけで終わる列は U+30FB。MB_ERR_INVALID_CHARS では変換できない列で 0 と ERROR_NO_UNICODE_TRANSLATION (それまでの文字は書いてある)。MB_PRECOMPOSED・MB_USEGLYPHCHARS は 932 の列を変えず、MB_COMPOSITE は実機の表の通りに濁点・半濁点などを分ける (列の最後の文字が入れ物の境目にかかれば入る方だけを書いて成功)。長さ -1 は終わりの 0 まで (0 を含めて数える)。出力の長さ 0 は要る数を返す。足りない入れ物は書ける分を書いて 0 と ERROR_INSUFFICIENT_BUFFER (入れ物が埋まって列が残れば、次の文字が変換できなくても先に足りない)。実機に無いと測ったコードページ・NULL の列・長さ 0・負の出力の長さ・NULL の出力先は 0 と ERROR_INVALID_PARAMETER で、フラグより先に調べる。実機で測った誤ったフラグ (0x10・0x20・0x40・0x80・0x100・0x80000000) は 0 と ERROR_INVALID_FLAGS。成功では最後のエラーを変えない。"
+contract = "コードページ 932・1252・65001 (UTF-8) を変換する。1252 (guest/western.golden): 一バイトを一文字にし、表に文字の無い 81・8D・8F・90・9D は同じ値の単位 (MB_ERR_INVALID_CHARS でも)。MB_COMPOSITE は記号の付いた 60 個の文字を基底の文字と記号に分け、入れ物の境目では入る方だけを書いて、列が残っていれば ERROR_INSUFFICIENT_BUFFER。65001 (guest/utf8conv.golden): 先頭のバイトが C2..F4 でなければそのバイトだけが U+FFFD、2 バイト目が続きのバイトでないか無ければ先頭のバイトだけが U+FFFD、2 バイト目が先頭のバイトとの組で許されない (E0 の 80..9F・ED の A0..BF・F0 の 80..8F・F4 の 90..BF) ならその 2 バイトが一つの U+FFFD、3・4 バイト目が続きのバイトでないか無ければそこまでが一つの U+FFFD。受ける旗は 0x1・0x2・0x4・0x8 の組で、MB_ERR_INVALID_CHARS (0x8) の他は何も変えない。他の旗は 0 と ERROR_INVALID_FLAGS。MB_ERR_INVALID_CHARS で変換できない列があれば 0 と ERROR_NO_UNICODE_TRANSLATION。足りない入れ物は入る単位まで (代用の組の前半だけでも) 書いて 0 と ERROR_INSUFFICIENT_BUFFER。932: 表 (1 バイト、先頭のバイト 81..9F・E0..FC と続きのバイトの全ての組) と変換できない列の扱いは Windows 実機の出力 guest/cp932.golden から作る: フラグ無しでは変換できない 1 バイト A0・FD・FE・FF は U+F8F0..U+F8F3、変換できない組は U+30FB (続きのバイトが 00 なら先頭のバイトだけを U+30FB にして 00 から読み直す)、先頭のバイトだけで終わる列は U+30FB。MB_ERR_INVALID_CHARS では変換できない列で 0 と ERROR_NO_UNICODE_TRANSLATION (それまでの文字は書いてある)。MB_PRECOMPOSED・MB_USEGLYPHCHARS は 932 の列を変えず、MB_COMPOSITE は実機の表の通りに濁点・半濁点などを分ける (列の最後の文字が入れ物の境目にかかれば入る方だけを書いて成功)。長さ -1 は終わりの 0 まで (0 を含めて数える)。出力の長さ 0 は要る数を返す。足りない入れ物は書ける分を書いて 0 と ERROR_INSUFFICIENT_BUFFER (入れ物が埋まって列が残れば、次の文字が変換できなくても先に足りない)。実機に無いと測ったコードページ・NULL の列・長さ 0・負の出力の長さ・NULL の出力先は 0 と ERROR_INVALID_PARAMETER で、フラグより先に調べる。実機で測った誤ったフラグ (0x10・0x20・0x40・0x80・0x100・0x80000000) は 0 と ERROR_INVALID_FLAGS。成功では最後のエラーを変えない。"
 unsupported = [
     "Kernel32Case::OemOrMacCodePage",
     "Kernel32Case::UnmeasuredCodePage",
@@ -20946,7 +21017,7 @@ unsupported = [
     "Kernel32Case::CompositeAcrossBuffer",
     "Kernel32Case::ConversionOver4GiB",
 ]
-verified = ["cp932.golden: single.00, single.80, single.a0, single.f0, single.loose, dbcs.81, loose.81, alone.81, dbcs.fc, loose.fc, alone.fc, flag.mb.02.82aa, seq.810041, seq.81fd41, seq.a081, api.mb.size, api.mb.whole, api.mb.short, api.mb.counted, api.mb.split_pair, api.mb.split_pair_strict, api.mb.zero_length, api.mb.null_text, api.mb.negative_out, api.mb.bad_flags, api.mb.bad_code_page, api.mb.null_out, api.mb.flags_and_page, api.mb.flags_and_zero, api.mb.null_and_flags, api.mb.strict_partial, api.mb.strict_and_short, api.mb.full_then_invalid, api.mb.composite_split, api.mb.composite_size, api.mb.strict_size, api.mb.loose_size, api.mb.flags.00000004", "utf8conv.golden: m.four.out, m.over_e0.out, m.over_f0.out, m.surrogate.out, m.f5.out, m.cut3.out, m.cut4_mid3.out, m.cut4_mid2.out, m.lead_lead.out, m.max.out, m.over_c0.strict, mflag.0x00000010, mflag2.0x00000002, mflag2.0x00000009, mshort.3, mshort.4"]
+verified = ["western.golden: every, text, text.size, text.hole, text.short, text.torn, text.null", "cp932.golden: single.00, single.80, single.a0, single.f0, single.loose, dbcs.81, loose.81, alone.81, dbcs.fc, loose.fc, alone.fc, flag.mb.02.82aa, seq.810041, seq.81fd41, seq.a081, api.mb.size, api.mb.whole, api.mb.short, api.mb.counted, api.mb.split_pair, api.mb.split_pair_strict, api.mb.zero_length, api.mb.null_text, api.mb.negative_out, api.mb.bad_flags, api.mb.bad_code_page, api.mb.null_out, api.mb.flags_and_page, api.mb.flags_and_zero, api.mb.null_and_flags, api.mb.strict_partial, api.mb.strict_and_short, api.mb.full_then_invalid, api.mb.composite_split, api.mb.composite_size, api.mb.strict_size, api.mb.loose_size, api.mb.flags.00000004", "utf8conv.golden: m.four.out, m.over_e0.out, m.over_f0.out, m.surrogate.out, m.f5.out, m.cut3.out, m.cut4_mid3.out, m.cut4_mid2.out, m.lead_lead.out, m.max.out, m.over_c0.strict, mflag.0x00000010, mflag2.0x00000002, mflag2.0x00000009, mshort.3, mshort.4"]
 
 [[api]]
 module = "kernel32"
@@ -21631,7 +21702,7 @@ verified = ["waittimer.golden: ex_alertable_10, ex_alertable_half, auto_ex_plain
 [[api]]
 module = "kernel32"
 name = "WideCharToMultiByte"
-contract = "コードページ 932 と 65001 (UTF-8) を変換する。65001 (guest/utf8conv.golden): 組になった代用は 4 バイト、組にならない代用の単位は一つずつ EF BF BD。受ける旗は 0x10・0x20・0x40・0x80・0x200・0x400 の組で、WC_ERR_INVALID_CHARS (0x80) の他は何も変えない。他の旗は 0 と ERROR_INVALID_FLAGS。lpDefaultChar は読まず、lpUsedDefaultChar には列に組にならない代用があったかを書く。WC_ERR_INVALID_CHARS で組にならない代用があれば 0 と ERROR_NO_UNICODE_TRANSLATION。足りない入れ物は入る文字まで書いて 0 と ERROR_INSUFFICIENT_BUFFER。932: UTF-16 を一単位ずつ (サロゲートの組も一つずつ) 実機の表で変換し、表に無い文字は既定の文字 (lpDefaultChar の最初のバイト、NULL なら '?') にする。フラグ無しと WC_DEFAULTCHAR は似た文字に置き換え (例 U+00E9 → 'e')、WC_NO_BEST_FIT_CHARS は置き換えない。lpUsedDefaultChar には、書いた (大きさを問うなら数えた) 文字に既定の文字があったかを書く (足りずに書かなかった文字は数えない)。長さ -1 は終わりの 0 まで。出力の長さ 0 は要るバイト数を返す。足りない入れ物は入る文字まで書いて (2 バイトの文字を分けない) 0 と ERROR_INSUFFICIENT_BUFFER。実機に無いと測ったコードページ・NULL の列・長さ 0・負の出力の長さ・NULL の出力先は 0 と ERROR_INVALID_PARAMETER で、フラグより先に調べる。WC_COMPOSITECHECK (0x200・0x220 の WC_SEPCHARS 付き・0x600 の WC_NO_BEST_FIT_CHARS 付き) は、前に文字のある結合する記号 (CT_CTYPE3 が C3_NONSPACING で C3_ALPHA でない単位) の無い列ではフラグ無しと同じ (合成済みの文字 U+00E9 なども同じ)。実機で測った誤ったフラグ (0x8・0x10・0x20・0x40・0x80・0x100・0x480・0x800・0x2A0・0x80000000) は 0 と ERROR_INVALID_FLAGS。"
+contract = "コードページ 932・1252・65001 (UTF-8) を変換する。1252 (guest/western.golden): 旗と lpUsedDefaultChar の決まりは 932 と同じで、似た文字は guest/bestfit.golden の表、代用の単位と U+0080 から U+009F の文字のある所の制御文字は既定の文字になる。既定の文字はどのバイトでもよい。65001 (guest/utf8conv.golden): 組になった代用は 4 バイト、組にならない代用の単位は一つずつ EF BF BD。受ける旗は 0x10・0x20・0x40・0x80・0x200・0x400 の組で、WC_ERR_INVALID_CHARS (0x80) の他は何も変えない。他の旗は 0 と ERROR_INVALID_FLAGS。lpDefaultChar は読まず、lpUsedDefaultChar には列に組にならない代用があったかを書く。WC_ERR_INVALID_CHARS で組にならない代用があれば 0 と ERROR_NO_UNICODE_TRANSLATION。足りない入れ物は入る文字まで書いて 0 と ERROR_INSUFFICIENT_BUFFER。932: UTF-16 を一単位ずつ (サロゲートの組も一つずつ) 実機の表で変換し、表に無い文字は既定の文字 (lpDefaultChar の最初のバイト、NULL なら '?') にする。フラグ無しと WC_DEFAULTCHAR は似た文字に置き換え (例 U+00E9 → 'e')、WC_NO_BEST_FIT_CHARS は置き換えない。lpUsedDefaultChar には、書いた (大きさを問うなら数えた) 文字に既定の文字があったかを書く (足りずに書かなかった文字は数えない)。長さ -1 は終わりの 0 まで。出力の長さ 0 は要るバイト数を返す。足りない入れ物は入る文字まで書いて (2 バイトの文字を分けない) 0 と ERROR_INSUFFICIENT_BUFFER。実機に無いと測ったコードページ・NULL の列・長さ 0・負の出力の長さ・NULL の出力先は 0 と ERROR_INVALID_PARAMETER で、フラグより先に調べる。WC_COMPOSITECHECK (0x200・0x220 の WC_SEPCHARS 付き・0x600 の WC_NO_BEST_FIT_CHARS 付き) は、前に文字のある結合する記号 (CT_CTYPE3 が C3_NONSPACING で C3_ALPHA でない単位) の無い列ではフラグ無しと同じ (合成済みの文字 U+00E9 なども同じ)。実機で測った誤ったフラグ (0x8・0x10・0x20・0x40・0x80・0x100・0x480・0x800・0x2A0・0x80000000) は 0 と ERROR_INVALID_FLAGS。"
 unsupported = [
     "Kernel32Case::OemOrMacCodePage",
     "Kernel32Case::UnmeasuredCodePage",
@@ -21644,7 +21715,7 @@ unsupported = [
     "Kernel32Case::ConversionOver4GiB",
     "Kernel32Case::CompositeCheckCombining",
 ]
-verified = ["cp932.golden: enc.00a1, enc.2170, api.wc.size, api.wc.whole, api.wc.short, api.wc.odd, api.wc.odd_default, api.wc.odd_no_best_fit, api.wc.surrogate_pair, api.wc.zero_length, api.wc.null_wide, api.wc.bad_flags, api.wc.bad_code_page, api.wc.null_out, api.wc.flags_and_page, api.wc.flags_and_zero, api.wc.size_used, api.wc.short_used, api.wc.short_before_default, api.wc.short_at_default, api.wc.default_long, api.wc.surrogate_size, api.wc.flags.00000200, api.wc.flags.00000400", "compcheck.golden: flags.200, flags.220, flags.2a0, nonspacing.0300", "utf8conv.golden: w.kana.out, w.pair.out, w.high.out, w.high.strict, w.swapped.out, w.pair_half.out, wflag.0x00000001, wflag.0x00000400, wflag2.0x00000040, wflag2.0x00000480, wdef.high, wdef.high_strict, wdef.used, wshort.4, wshort.8"]
+verified = ["western.golden: mixed, plain, near, mixed.size, mixed.unasked, fallback, pair, counted, short, null, nothing, negative, control", "cp932.golden: enc.00a1, enc.2170, api.wc.size, api.wc.whole, api.wc.short, api.wc.odd, api.wc.odd_default, api.wc.odd_no_best_fit, api.wc.surrogate_pair, api.wc.zero_length, api.wc.null_wide, api.wc.bad_flags, api.wc.bad_code_page, api.wc.null_out, api.wc.flags_and_page, api.wc.flags_and_zero, api.wc.size_used, api.wc.short_used, api.wc.short_before_default, api.wc.short_at_default, api.wc.default_long, api.wc.surrogate_size, api.wc.flags.00000200, api.wc.flags.00000400", "compcheck.golden: flags.200, flags.220, flags.2a0, nonspacing.0300", "utf8conv.golden: w.kana.out, w.pair.out, w.high.out, w.high.strict, w.swapped.out, w.pair_half.out, wflag.0x00000001, wflag.0x00000400, wflag2.0x00000040, wflag2.0x00000480, wdef.high, wdef.high_strict, wdef.used, wshort.4, wshort.8"]
 
 [[api]]
 module = "kernel32"
@@ -22822,6 +22893,55 @@ name = "SysStringLen"
 contract = "BSTR の UTF-16 の単位の数 (奇数のバイトは切り捨て)。NULL は 0。最後のエラーは変えない。"
 unsupported = []
 verified = ["bstrmore.golden: len.null, len.zero, len.odd"]
+
+[[api]]
+module = "oleaut32"
+name = "VarAdd"
+contract = "二つの VARIANT の和。整数は入る種類まで広げ、VT_NULL とは VT_NULL、VT_EMPTY とはもう一方の写し、文字列どうしは繋いだ文字列。答えの置き場所に前に入っていた値は放さず、書くのは種類の語と値の幅だけ。失敗は種類の語を 0 にする。序数 141 でも import できる。"
+unsupported = ["Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::DefaultProperty"]
+verified = ["varadd.golden: varadd.0.0, varadd.3e.30", "vardecs.golden: 0", "varspot.golden: 0.0, 14.0, 17.0"]
+
+[[api]]
+module = "oleaut32"
+name = "VarDiv"
+contract = "二つの VARIANT の商。VT_DECIMAL が在れば VT_DECIMAL、単精度と 2 バイトまでの整数なら VT_R4、他は VT_R8。0 での商は、VT_DECIMAL なら DISP_E_DIVBYZERO、他は DISP_E_OVERFLOW。答えの置き場所に前に入っていた値は放さず、書くのは種類の語と値の幅だけ。失敗は種類の語を 0 にする。序数 143 でも import できる。"
+unsupported = ["Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::DefaultProperty"]
+verified = ["vardiv.golden: vardiv.0.0, vardiv.3e.30", "vardecs.golden: 1f, 5b, 11c", "varspot.golden: 0.3, 27.3"]
+
+[[api]]
+module = "oleaut32"
+name = "VarIdiv"
+contract = "二つの VARIANT を左から順に VT_I4 (どちらかが VT_I8 なら VT_I8) へ変えた整数の商。0 の向きへ切り捨て、0 での商は DISP_E_DIVBYZERO。真偽の値の綴りの文字列も読む。答えの置き場所に前に入っていた値は放さず、書くのは種類の語と値の幅だけ。失敗は種類の語を 0 にする。序数 153 でも import できる。"
+unsupported = ["Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::DefaultProperty", "Oleaut32Case::VariantInVariant"]
+verified = ["varidiv.golden: varidiv.0.0, varidiv.3e.30", "varkinds.golden: k.10.2, t.5.2", "varspot.golden: 0.4, 2e.4, 6d.4"]
+
+[[api]]
+module = "oleaut32"
+name = "VarMod"
+contract = "二つの VARIANT を左から順に VT_I4 (どちらかが VT_I8 なら VT_I8) へ変えた整数の商の余り。符号は左の値と同じ。0 での余りは DISP_E_DIVBYZERO。答えの置き場所に前に入っていた値は放さず、書くのは種類の語と値の幅だけ。失敗は種類の語を 0 にする。序数 155 でも import できる。"
+unsupported = ["Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::DefaultProperty", "Oleaut32Case::VariantInVariant"]
+verified = ["varmod.golden: varmod.0.0, varmod.3e.30", "varkinds.golden: k.10.2, t.5.2", "varspot.golden: 0.5, 2e.5, 6d.5"]
+
+[[api]]
+module = "oleaut32"
+name = "VarMul"
+contract = "二つの VARIANT の積。整数は入る種類まで広げ、VT_NULL とは VT_NULL、VT_EMPTY とはいつも正の 0。通貨どうしは一番近い値へ丸める。答えの置き場所に前に入っていた値は放さず、書くのは種類の語と値の幅だけ。失敗は種類の語を 0 にする。序数 156 でも import できる。"
+unsupported = ["Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::DefaultProperty"]
+verified = ["varmul.golden: varmul.0.0, varmul.3e.30", "vardecs.golden: 5", "varspot.golden: 0.2, 4e.2, 50.2, 76.2"]
+
+[[api]]
+module = "oleaut32"
+name = "VarNeg"
+contract = "符号を返した VARIANT。整数は VT_I2 から入る種類まで広げ、浮動小数点の数は NaN でも符号のビットだけを返し、文字列は VT_R8。VT_ERROR と VT_UNKNOWN は答えの置き場所に触れずに DISP_E_TYPEMISMATCH。答えの置き場所に前に入っていた値は放さず、書くのは種類の語と値の幅だけ。失敗は種類の語を 0 にする。序数 173 でも import できる。"
+unsupported = ["Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::DefaultProperty"]
+verified = ["varkinds.golden: n.a, n.e", "varspot.golden: 16.6, 2a.6, 2e.6"]
+
+[[api]]
+module = "oleaut32"
+name = "VarSub"
+contract = "二つの VARIANT の差。整数は入る種類まで広げ、VT_NULL とは VT_NULL、右が VT_EMPTY なら左の写し、日時どうしは VT_R8。答えの置き場所に前に入っていた値は放さず、書くのは種類の語と値の幅だけ。失敗は種類の語を 0 にする。序数 159 でも import できる。"
+unsupported = ["Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::DefaultProperty"]
+verified = ["varsub.golden: varsub.0.0, varsub.3e.30", "vardecs.golden: 1", "varspot.golden: 0.1, 18.1"]
 
 [[api]]
 module = "oleaut32"
@@ -26341,6 +26461,13 @@ verified = ["screen.golden: current, mode, mode.end, registry, named.registry, n
 
 [[api]]
 module = "user32"
+name = "EnumThreadWindows"
+contract = "スレッドの最上位のウィンドウ (隠れたもの、持ち主のあるものも) を重なりの順に、既定の IME のウィンドウを終わりに、呼び返しへ (ウィンドウ、データ) で渡す。始めの並びのうち壊したものは飛ばす。呼び返しが 0 を返せば止めて 0、他は最後の呼び返しの答え。ウィンドウの無い呼んだスレッドは TRUE。無い番号と、ウィンドウもメッセージの列も持たない他のスレッドは ERROR_INVALID_PARAMETER で TRUE。他は最後のエラーを変えない。"
+unsupported = ["User32Case::EnumThreadZero", "User32Case::EnumWithDyingWindow", "User32Case::ComboListWindow"]
+verified = ["enumthread.golden: (全ての行)"]
+
+[[api]]
+module = "user32"
 name = "EnumWindows"
 contract = "このプロセスのウィンドウ (sake にプロセスの外のウィンドウは無い) を新しく作った順 (Z 順) に、呼び返しへ (ウィンドウ、データ) で渡す。呼び返しが 0 を返せば止めて FALSE、全て呼べば最後の呼び返しの答え (ウィンドウが無ければ TRUE)。壊したウィンドウは来ない (呼び返しの中で壊したものも)。最後のエラーは変えない。"
 unsupported = ["User32Case::EnumWithVisible", "User32Case::EnumWithDyingWindow", "User32Case::ComboListWindow"]
@@ -26608,6 +26735,13 @@ name = "GetGUIThreadInfo"
 contract = "番号のスレッド (0 は前面のウィンドウのスレッド) の活性・フォーカス・捕まえ・挿入点のウィンドウと、挿入点の長方形 (最後に置いた位置からの大きさ、0 の幅と高さは 1) を cbSize の後ろへ書いて TRUE。印とメニューと動かし中のウィンドウは 0。cbSize が 48 でないか、番号のスレッドが無いか、メッセージの列をまだ持たない別のスレッドなら、何も書かずに ERROR_INVALID_PARAMETER で FALSE。"
 unsupported = ["User32Case::ForegroundComing", "User32Case::OtherAppWindowForeground"]
 verified = ["wininfo.golden: thread.self, thread.none", "guiinfo.golden: hidden, top_shown, left_focus, top_capture, caret_made, caret_placed, caret_again, caret_gone", "threadinfo.golden: caret.gray, caret.bitmap, caret.deleted, caret.negative, caret.thin, other.plain, other.window, other.gone, self.shown, zero"]
+
+[[api]]
+module = "user32"
+name = "GetIconInfo"
+contract = "カーソルの印 (0)、熱点、新しいビットマップの hbmMask と hbmColor を書いて TRUE。白黒のカーソルは AND の面の下に XOR の面を続けた高さ二倍の hbmMask と NULL の hbmColor、色のカーソルは 1 ビットの AND の面と、上の 8 ビットが 0 の 32 ビットの色の面。最後のエラーは変えない。無いか壊したカーソルは何も書かず FALSE と ERROR_INVALID_CURSOR_HANDLE。"
+unsupported = ["User32Case::SystemCursorPlanes", "User32Case::UncreatedOrDyingCursor", "User32Case::UnwritableOut"]
+verified = ["iconinfo.golden: (全ての行)"]
 
 [[api]]
 module = "user32"

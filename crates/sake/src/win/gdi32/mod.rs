@@ -12,6 +12,7 @@ mod brushorigin;
 mod charset;
 mod colorspace;
 mod dc;
+pub(in crate::win) mod artwork;
 mod dcattr;
 mod deletion;
 mod family;
@@ -138,6 +139,9 @@ pub enum Bitmap {
     Dib(Dib),
     /// 装置のビットマップ (CreateCompatibleBitmap)。画素は sake の中に持つ。
     Device(Device),
+    /// Windows の絵 (システムのカーソル) の色の面の写し。絵は Windows のもので、大きさだけを持つ。
+    /// 画素に触れる関数は、この形を必ず見分けて止まる。
+    Artwork(artwork::Artwork),
 }
 
 impl Bitmap {
@@ -153,7 +157,7 @@ impl Bitmap {
         match self {
             Self::Default => (1, 1),
             Self::Dib(dib) => (dib.layout.width(), dib.layout.height()),
-            Self::Device(device) => (device.width, device.height),
+            Self::Device(Device { width, height, .. }) | Self::Artwork(artwork::Artwork { width, height }) => (*width, *height),
         }
     }
 }
@@ -803,7 +807,7 @@ impl Gdi {
     pub fn device_mut(&mut self, handle: Hgdi) -> Option<&mut Device> {
         match self.objects.get_mut(&handle) {
             Some(Object::Bitmap(Bitmap::Device(device), _)) => Some(device),
-            Some(Object::Bitmap(Bitmap::Default | Bitmap::Dib(_), _) | Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
+            Some(Object::Bitmap(Bitmap::Default | Bitmap::Dib(_) | Bitmap::Artwork(_), _) | Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
         }
     }
 
@@ -816,7 +820,7 @@ impl Gdi {
     pub fn dib_of(&self, dc: &DcState) -> Option<&Dib> {
         match self.bitmap(dc.bitmap()?)? {
             Bitmap::Dib(dib) => Some(dib),
-            Bitmap::Default | Bitmap::Device(_) => None,
+            Bitmap::Default | Bitmap::Device(_) | Bitmap::Artwork(_) => None,
         }
     }
 

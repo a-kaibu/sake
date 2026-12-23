@@ -3,6 +3,9 @@
 //! とも比べ、無作為な操作の並びも確かめる (scripts/ci/arm64-linux.sh)。
 
 #[cfg(all(target_os = "linux", target_arch = "aarch64"))]
+#[path = "real/program.rs"]
+mod program;
+#[cfg(all(target_os = "linux", target_arch = "aarch64"))]
 mod real;
 
 #[cfg(test)]
@@ -295,7 +298,8 @@ mod arm64 {
         use std::path::Path;
 
         use super::*;
-        use crate::real::{Ended, Finish, Tried, compile, ended};
+        use crate::program::{compile, ended};
+        use crate::real::{Ended, Finish, Tried};
 
         /// `case` を、どの機械でも同じ条件の Linux で動かした記録の形と、そのときの識別。
         fn native(case: &Case, limit: usize) -> Tried<(String, Identity)> {

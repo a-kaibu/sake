@@ -87,6 +87,8 @@ mod tests {
         assert_eq!(answer(Some(Value::Plain(Kind::Same(8))), eax, edx), Some(0x9000_0002_8000_0001));
         assert_eq!(answer(Some(Value::Plain(Kind::Handle)), eax, edx), Some(0xFFFF_FFFF_8000_0001));
         assert_eq!(answer(Some(Value::Plain(Kind::Pointer)), eax, edx), Some(0x8000_0001));
+        assert_eq!(answer(Some(Value::Plain(Kind::Unsigned)), eax, edx), Some(0x8000_0001));
+        assert_eq!(answer(Some(Value::Plain(Kind::Unsigned)), u32::MAX, edx), Some(u64::MAX));
         for none in [None, Some(Value::Single), Some(Value::Double), Some(pointed(Direction::Both, Kind::Handle, Count::One))] {
             assert_eq!(answer(none, eax, edx), None);
         }

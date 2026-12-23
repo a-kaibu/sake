@@ -210,6 +210,18 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
         Ok((core.pid, id))
     }
 
+    /// 番号が `id` のスレッド (動いているプロセスのものも、休んでいるプロセスのものも)。
+    ///
+    /// # 契約
+    /// - 拒む: 番号のスレッドが無いか、終わっていれば `None`
+    /// - 後: `guest_ids` がその番号を答えるスレッド @test(sake::guests enumthread::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> Option<ThreadId>)]
+    pub(crate) fn thread_numbered(&self, id: u32) -> Option<ThreadId> {
+        self.win.cores().find_map(|core| core.threads.iter().find(|(_, state)| state.id == id).map(|(&thread, _)| thread))
+    }
+
     /// kome の資源 `object` の印を一つ立てる (イベントを知らせる・スレッドを起こす)。
     ///
     /// # 契約
