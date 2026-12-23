@@ -30,7 +30,7 @@ pub mod compat;
 pub mod end;
 pub mod host;
 pub mod load;
-pub mod pe;
+pub use sake_pe as pe;
 pub mod run;
 pub mod session;
 pub mod svc;

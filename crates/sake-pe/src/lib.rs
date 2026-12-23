@@ -2,14 +2,18 @@
 //! 読み、違いは番地の幅の型 ([`Width`]) が持つ。
 //!
 //! ここはバイト列だけを見る。アドレス空間への配置、再配置の適用、import の解決は
-//! [`crate::load`] が行う。壊れたファイル ([`PeError::Malformed`]・[`PeError::Truncated`]) と、
+//! sake のローダ が行う。壊れたファイル ([`PeError::Malformed`]・[`PeError::Truncated`]) と、
 //! 正しいがこのローダの対応範囲に無いファイル ([`PeError::Unsupported`]) を区別する。
+
+// Flux の標準ライブラリの篩型 (理由は crates/sake/src/lib.rs)。
+#[cfg(flux)]
+extern crate flux_core;
 
 use std::rc::Rc;
 
 use kome::{Access, Prot};
 
-use crate::guest::{GRANULE, PAGE, align_up, host_len, len64};
+use sake_mem::guest::{GRANULE, PAGE, align_up, host_len, len64};
 
 mod exports;
 mod resources;
@@ -252,7 +256,8 @@ fn u16_at(bytes: &[u8], at: usize) -> Option<u16> {
 
 /// 中身の `at` からの 32 ビット。
 #[flux_rs::spec(fn(&[u8], usize) -> Option<u32>)]
-pub(crate) fn u32_at(bytes: &[u8], at: usize) -> Option<u32> {
+#[must_use]
+pub fn u32_at(bytes: &[u8], at: usize) -> Option<u32> {
     let end = at.checked_add(4)?;
     Some(u32::from_le_bytes(bytes.get(at..end)?.try_into().ok()?))
 }

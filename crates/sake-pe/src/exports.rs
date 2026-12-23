@@ -5,7 +5,7 @@
 //! 名前の順に並び、序数の表がアドレスの表の位置を引く。
 
 use super::{Defect, MAX_IMPORTS, PeError, name_at, name_str_at, rva_u32};
-use crate::guest::host_len;
+use sake_mem::guest::host_len;
 
 /// 一つの export。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -165,7 +165,7 @@ fn forward(contents: &[u8], rva: u32) -> Result<String, PeError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pe::parse_dll;
+    use crate::parse_dll;
 
     /// 組み込みの DLL の名前は、表の順にそのまま読めて、それぞれの名前で引ける。
     #[test]
