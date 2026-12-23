@@ -10,7 +10,7 @@ mod proofs;
 /// 二つの値の計算。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
-pub(super) enum Sum {
+pub enum Sum {
     /// 和。
     Add,
     /// 差。
@@ -28,7 +28,7 @@ pub(super) enum Sum {
 /// 値と計算の種類。後の種類ほど、組になったときに勝つ。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
-pub(super) enum Grade {
+pub enum Grade {
     /// VT_EMPTY。0 の値で、計算の種類にはならない。
     Empty,
     /// VT_UI1。
@@ -60,7 +60,8 @@ impl Grade {
     ///
     /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(Kind) -> Option<Grade>)]
-    pub(super) const fn of(kind: Kind) -> Option<Grade> {
+    #[must_use]
+    pub const fn of(kind: Kind) -> Option<Grade> {
         Some(match kind {
             Kind::Whole(Whole::Byte) => Grade::Byte,
             Kind::Whole(Whole::Short) | Kind::Truth => Grade::Short,
@@ -85,7 +86,8 @@ impl Grade {
     ///
     /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(Self, Sum, Grade) -> Grade)]
-    pub(super) fn with(self, sum: Sum, right: Grade) -> Grade {
+    #[must_use]
+    pub fn with(self, sum: Sum, right: Grade) -> Grade {
         let (low, high) = (self.min(right), self.max(right));
         match (sum, high) {
             (Sum::Whole | Sum::Rest, _) if self == Grade::Huge || right == Grade::Huge => Grade::Huge,

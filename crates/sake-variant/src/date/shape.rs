@@ -8,7 +8,7 @@
 //! - 時刻より前の印は、間に付く字の無い二つの部分の日が在れば忘れられる。英語の印は始めか時刻のすぐ後だけで、後のものが勝つ。日本語の印はどこにも置けるが一つだけ。
 //! - 年月日時分秒の付いた数は、付かない数と混ぜられない。時分秒は日の後だけで、付かない日なら三つの部分が要る。
 
-use super::super::Refused;
+use crate::Refused;
 use super::super::locale::Locale;
 use super::text::{Half, Item, Part};
 use super::day;
@@ -41,11 +41,11 @@ struct Piece {
 
 /// 組み立てた日と時刻。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct Moment {
+pub struct Moment {
     /// 1899 年 12 月 30 日からの日の数。日が無ければ 0。
-    pub(super) days: i64,
+    pub days: i64,
     /// 0 時からの秒。
-    pub(super) seconds: u32,
+    pub seconds: u32,
 }
 
 /// 組み立てる途中。
@@ -93,7 +93,7 @@ enum Before {
 ///
 /// 篩型で絞らない: 年は暦の計算が範囲を確かめる
 #[flux_rs::spec(fn(&[Item], Locale, u32) -> Result<Moment, Refused>)]
-pub(super) fn moment(items: &[Item], locale: Locale, today: u32) -> Result<Moment, Refused> {
+pub fn moment(items: &[Item], locale: Locale, today: u32) -> Result<Moment, Refused> {
     let mut shape = Shape { locale, pieces: Vec::new(), parts: [None; 3], clock: [None; 3], time: None, half: None, half_inside: false, era: None, closed: false };
     let mut before = Before::Start;
     let mut rest = items;

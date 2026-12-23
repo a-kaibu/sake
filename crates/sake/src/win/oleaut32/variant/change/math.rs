@@ -23,13 +23,10 @@ use crate::win::oleaut32::bstr;
 use super::super::kind::{ARRAY, held};
 use super::amount::{Amount, Kind, Whole};
 use super::decimal::Decimal;
-use super::{Asked, Content, DATA, DISPATCH, EMPTY, ERROR, NULL, Refused, Stored, TEXT, UNKNOWN, amount, locale, number, plain, reached};
+use super::{Asked, Content, DATA, DISPATCH, EMPTY, ERROR, NULL, Refused, Stops, Stored, TEXT, UNKNOWN, amount, locale, number, plain, reached};
 
-mod compute;
-mod decimals;
-mod grade;
-mod made;
 
+use sake_variant::math::{compute, grade, made};
 use self::compute::{Operand, computed, divided, negated};
 use self::grade::{Grade, Sum};
 use self::made::Made;

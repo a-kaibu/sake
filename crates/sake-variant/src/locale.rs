@@ -12,7 +12,7 @@ const JAPANESE: u32 = 0x411;
 
 /// 測ったロケール。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Locale {
+pub enum Locale {
     /// 米国の英語 (0x409)。
     English,
     /// 日本の日本語 (0x411)。
@@ -28,7 +28,8 @@ impl Locale {
     ///
     /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(u32, Locale) -> Option<Locale>)]
-    pub(super) fn of(id: u32, default: Locale) -> Option<Locale> {
+    #[must_use]
+    pub fn of(id: u32, default: Locale) -> Option<Locale> {
         match id {
             ENGLISH => Some(Locale::English),
             JAPANESE => Some(Locale::Japanese),
@@ -78,7 +79,7 @@ const fn blank(unit: u16) -> bool {
 
 /// 文字列を前から読む。
 #[derive(Debug, Clone)]
-pub(super) struct Cursor<'a> {
+pub struct Cursor<'a> {
     /// 残りの文字 (NUL の前まで)。
     left: &'a [u16],
     /// ロケール。
@@ -93,37 +94,41 @@ impl<'a> Cursor<'a> {
     ///
     /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&[u16], Locale) -> Cursor)]
-    pub(super) fn new(units: &'a [u16], locale: Locale) -> Cursor<'a> {
+    #[must_use]
+    pub fn new(units: &'a [u16], locale: Locale) -> Cursor<'a> {
         Cursor { left: units.split(|&unit| unit == 0).next().unwrap_or(&[]), locale }
     }
 
     /// 次の文字 (揃えた後)。
     #[flux_rs::spec(fn(&Self) -> Option<u16>)]
-    pub(super) fn peek(&self) -> Option<u16> {
+    #[must_use]
+    pub fn peek(&self) -> Option<u16> {
         self.left.first().map(|&unit| self.locale.folded(unit))
     }
 
     /// 次の ASCII の文字。他の文字は 0。
     #[flux_rs::spec(fn(&Self) -> Option<u8>)]
-    pub(super) fn ascii(&self) -> Option<u8> {
+    #[must_use]
+    pub fn ascii(&self) -> Option<u8> {
         self.peek().map(|unit| u8::try_from(unit).ok().filter(u8::is_ascii).unwrap_or(0))
     }
 
     /// 次の文字へ進む。
     #[flux_rs::spec(fn(&mut Self))]
-    pub(super) fn step(&mut self) {
+    pub fn step(&mut self) {
         self.left = self.left.split_first().map_or(&[], |(_, rest)| rest);
     }
 
     /// 終わりまで読んだか。
     #[flux_rs::spec(fn(&Self) -> bool)]
-    pub(super) const fn done(&self) -> bool {
+    #[must_use]
+    pub const fn done(&self) -> bool {
         self.left.is_empty()
     }
 
     /// 空白を読み飛ばす。
     #[flux_rs::spec(fn(&mut Self) -> bool)]
-    pub(super) fn blanks(&mut self) -> bool {
+    pub fn blanks(&mut self) -> bool {
         let before = self.left.len();
         while self.left.first().is_some_and(|&unit| blank(unit)) {
             self.step();
@@ -133,7 +138,7 @@ impl<'a> Cursor<'a> {
 
     /// 通貨の印を一つ読む。
     #[flux_rs::spec(fn(&mut Self) -> bool)]
-    pub(super) fn currency(&mut self) -> bool {
+    pub fn currency(&mut self) -> bool {
         let found = self.left.first().is_some_and(|&unit| self.locale.currency(unit));
         if found {
             self.step();
@@ -143,7 +148,7 @@ impl<'a> Cursor<'a> {
 
     /// 次に続く `radix` 進の数字の列を読む。
     #[flux_rs::spec(fn(&mut Self, u32{v: 2 <= v && v <= 36}) -> Vec<u8>)]
-    pub(super) fn digits(&mut self, radix: u32) -> Vec<u8> {
+    pub fn digits(&mut self, radix: u32) -> Vec<u8> {
         let mut digits = Vec::new();
         while let Some(digit) = self.ascii().and_then(|unit| char::from(unit).to_digit(radix)).and_then(|digit| u8::try_from(digit).ok()) {
             digits.push(digit);
@@ -154,7 +159,7 @@ impl<'a> Cursor<'a> {
 
     /// 次に続く英字の列を、小文字で読む。
     #[flux_rs::spec(fn(&mut Self) -> String)]
-    pub(super) fn letters(&mut self) -> String {
+    pub fn letters(&mut self) -> String {
         let mut letters = String::new();
         while let Some(unit) = self.ascii().filter(u8::is_ascii_alphabetic) {
             letters.push(char::from(unit.to_ascii_lowercase()));
@@ -165,7 +170,7 @@ impl<'a> Cursor<'a> {
 
     /// 次が `word` なら読む。
     #[flux_rs::spec(fn(&mut Self, &str) -> bool)]
-    pub(super) fn word(&mut self, word: &str) -> bool {
+    pub fn word(&mut self, word: &str) -> bool {
         let mut ahead = self.clone();
         for unit in word.encode_utf16() {
             if ahead.peek() != Some(unit) {
@@ -179,7 +184,8 @@ impl<'a> Cursor<'a> {
 
     /// ロケール。
     #[flux_rs::spec(fn(&Self) -> Locale)]
-    pub(super) const fn locale(&self) -> Locale {
+    #[must_use]
+    pub const fn locale(&self) -> Locale {
         self.locale
     }
 }

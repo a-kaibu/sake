@@ -7,7 +7,7 @@ use sake_cpu::ieee::{self, IntWidth, Mode, Size};
 mod proofs;
 
 /// 桁の数の最大。
-pub(super) const PLACES: u32 = 28;
+pub const PLACES: u32 = 28;
 /// 整数が入る値の上限 (2 の 96 乗)。
 const LIMIT: u128 = 1 << 96;
 /// 負の印。
@@ -21,18 +21,19 @@ const POWERS: [f64; 29] = [
 
 /// DECIMAL の値。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct Decimal {
+pub struct Decimal {
     /// 負か (0 にも付く)。
-    pub(super) negative: bool,
+    pub negative: bool,
     /// 小数点の下の桁の数。
-    pub(super) scale: u32,
+    pub scale: u32,
     /// 小数点を除いた整数。
-    pub(super) value: u128,
+    pub value: u128,
 }
 
 /// 10 の `power` 乗。
 #[flux_rs::spec(fn(u32) -> u128)]
-pub(super) const fn ten(power: u32) -> u128 {
+#[must_use]
+pub const fn ten(power: u32) -> u128 {
     10u128.saturating_pow(power)
 }
 
@@ -43,7 +44,8 @@ pub(super) const fn ten(power: u32) -> u128 {
 ///
 /// 篩型で絞らない: 128 以上のずらしは 0 (値は Flux の扱う整数より広い)
 #[flux_rs::spec(fn(u128, u32) -> u32)]
-pub(super) const fn word(value: u128, shift: u32) -> u32 {
+#[must_use]
+pub const fn word(value: u128, shift: u32) -> u32 {
     let Some(value) = value.checked_shr(shift) else { return 0 };
     let [a, b, c, d, ..] = value.to_le_bytes();
     u32::from_le_bytes([a, b, c, d])
@@ -57,7 +59,8 @@ pub(super) const fn word(value: u128, shift: u32) -> u32 {
 ///
 /// 篩型で絞らない: 値はどの値でも (除算の後の大小で決めるだけ)
 #[flux_rs::spec(fn(u128, u128) -> u128)]
-pub(super) const fn nearest(value: u128, by: u128) -> u128 {
+#[must_use]
+pub const fn nearest(value: u128, by: u128) -> u128 {
     let (Some(quotient), Some(rest)) = (value.checked_div(by), value.checked_rem(by)) else {
         return 0;
     };
@@ -68,7 +71,7 @@ pub(super) const fn nearest(value: u128, by: u128) -> u128 {
 
 /// 倍精度の数の形ごとの、有効な桁の数。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Precise {
+pub enum Precise {
     /// 単精度の 7 桁。
     Seven,
     /// 倍精度の 15 桁。
@@ -122,7 +125,8 @@ impl Decimal {
     ///
     /// 篩型で絞らない: 語はどの値でも (欄を読むだけ)
     #[flux_rs::spec(fn([u32; 4]) -> Option<Decimal>)]
-    pub(super) fn read(words: [u32; 4]) -> Option<Decimal> {
+    #[must_use]
+    pub fn read(words: [u32; 4]) -> Option<Decimal> {
         let [head, high, low, middle] = words;
         let [_, _, scale, sign] = head.to_le_bytes();
         let (scale, sign) = (u32::from(scale), u32::from(sign));
@@ -139,7 +143,8 @@ impl Decimal {
     ///
     /// 篩型で絞らない: 種類はどの値でも (欄へ置くだけ)
     #[flux_rs::spec(fn(Self, u16) -> [u32; 4])]
-    pub(super) fn words(self, kind: u16) -> [u32; 4] {
+    #[must_use]
+    pub fn words(self, kind: u16) -> [u32; 4] {
         let sign = if self.negative { NEGATIVE } else { 0 };
         [u32::from(kind) | ((self.scale & 0xFF) << 16) | (sign << 24), word(self.value, 64), word(self.value, 0), word(self.value, 32)]
     }
@@ -152,7 +157,8 @@ impl Decimal {
     ///
     /// 篩型で絞らない: 値の幅は比べて決める
     #[flux_rs::spec(fn(bool, u32, u128) -> Option<Decimal>)]
-    pub(super) fn of(negative: bool, scale: u32, value: u128) -> Option<Decimal> {
+    #[must_use]
+    pub fn of(negative: bool, scale: u32, value: u128) -> Option<Decimal> {
         (value < LIMIT).then_some(Decimal { negative, scale, value })
     }
 
@@ -163,7 +169,8 @@ impl Decimal {
     ///
     /// 篩型で絞らない: 冪は飽和するだけ
     #[flux_rs::spec(fn(Self, u32) -> u128)]
-    pub(super) const fn rounded(self, places: u32) -> u128 {
+    #[must_use]
+    pub const fn rounded(self, places: u32) -> u128 {
         if self.scale >= places {
             nearest(self.value, ten(self.scale.saturating_sub(places)))
         } else {
@@ -178,7 +185,8 @@ impl Decimal {
     ///
     /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(Self) -> f64)]
-    pub(super) fn real(self) -> f64 {
+    #[must_use]
+    pub fn real(self) -> f64 {
         let part = |shift: u32| f64::from(word(self.value, shift));
         let whole = part(64) * WORD * WORD + (part(32) * WORD + part(0));
         let size = scaled(whole, 0i32.saturating_sub_unsigned(self.scale));
@@ -193,7 +201,8 @@ impl Decimal {
     ///
     /// 篩型で絞らない: 数は篩型に載らない (指数の計算は飽和)
     #[flux_rs::spec(fn(f64, Precise) -> Option<Decimal>)]
-    pub(super) fn from_real(value: f64, precise: Precise) -> Option<Decimal> {
+    #[must_use]
+    pub fn from_real(value: f64, precise: Precise) -> Option<Decimal> {
         const ZERO: Decimal = Decimal { negative: false, scale: 0, value: 0 };
         let field = low32((value.to_bits() >> 52) & 0x7FF).cast_signed();
         let exponent = field.saturating_sub(1022);

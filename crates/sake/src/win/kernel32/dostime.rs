@@ -207,7 +207,7 @@ mod proofs;
 
 #[cfg(test)]
 mod tests {
-    use super::super::clock::leap;
+    use sake_variant::calendar::leap;
     use super::{from_dos, to_dos};
 
     /// DOS へ変えて戻すと、2 秒の境目へ切り上げた時刻になる (1980 年から 2107 年の全ての年の 3 月 1 日)。

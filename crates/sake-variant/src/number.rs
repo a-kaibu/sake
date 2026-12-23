@@ -7,14 +7,14 @@
 
 use super::digits::{Digits, Radix, length};
 use super::locale::{Cursor, Locale};
-use super::Refused;
+use crate::Refused;
 
 /// 指数の、先頭の 0 を除いた桁の数の最大。
 const EXPONENT_DIGITS: usize = 9;
 
 /// 数の文字列。
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) enum Number {
+pub enum Number {
     /// 十進の数。
     Digits(Digits),
     /// 十六進か八進の数。
@@ -29,7 +29,8 @@ pub(super) enum Number {
 ///
 /// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(&[u16], Locale) -> Option<bool>)]
-pub(super) fn truth(units: &[u16], locale: Locale) -> Option<bool> {
+#[must_use]
+pub fn truth(units: &[u16], locale: Locale) -> Option<bool> {
     let mut cursor = Cursor::new(units, locale);
     let value = if cursor.word("#TRUE#") {
         true
@@ -52,7 +53,8 @@ pub(super) fn truth(units: &[u16], locale: Locale) -> Option<bool> {
 ///
 /// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(&[u16], bool) -> bool)]
-pub(super) fn bare(units: &[u16], truths: bool) -> bool {
+#[must_use]
+pub fn bare(units: &[u16], truths: bool) -> bool {
     let mut cursor = Cursor::new(units, Locale::English);
     cursor.blanks();
     units.iter().all(|unit| *unit < 0x80) && (cursor.word("&") || (truths && truth(units, Locale::English).is_some()))
@@ -66,7 +68,7 @@ pub(super) fn bare(units: &[u16], truths: bool) -> bool {
 ///
 /// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(&[u16], Locale) -> Result<Number, Refused>)]
-pub(super) fn read(units: &[u16], locale: Locale) -> Result<Number, Refused> {
+pub fn read(units: &[u16], locale: Locale) -> Result<Number, Refused> {
     let mut cursor = Cursor::new(units, locale);
     cursor.blanks();
     if cursor.word("&") {

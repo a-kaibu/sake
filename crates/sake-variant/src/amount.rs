@@ -8,7 +8,7 @@
 use sake_cpu::alu::low32;
 use sake_cpu::ieee::{self, Mode, Size};
 
-use super::Refused;
+use crate::Refused;
 use super::decimal::{Decimal, Precise, nearest, word};
 use super::digits::Radix;
 use super::number::Number;
@@ -17,7 +17,7 @@ use super::number::Number;
 mod proofs;
 
 /// 通貨の 1 の値。
-pub(super) const UNIT: u128 = 10_000;
+pub const UNIT: u128 = 10_000;
 /// 符号の無い 32 ビットの上の半分 (最上位のビットの立つ値) の両端。
 const HIGH_HALF_32: (u128, u128) = (0x8000_0000, 0xFFFF_FFFF);
 /// 符号の無い 64 ビットの上の半分の両端。
@@ -29,11 +29,11 @@ const HUGE_REAL: i128 = 1 << 62;
 /// 日時の下限 (この値は入らない)。
 const DATE_BELOW: f64 = -657_435.0;
 /// 日時の上限 (この値は入らない)。
-pub(super) const DATE_ABOVE: f64 = 2_958_466.0;
+pub const DATE_ABOVE: f64 = 2_958_466.0;
 
 /// VARIANT の整数の種類。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Whole {
+pub enum Whole {
     /// VT_I1。
     Tiny,
     /// VT_UI1。
@@ -81,7 +81,8 @@ impl Whole {
     ///
     /// 篩型で絞らない: ビットはどの値でも (幅で切るだけ)
     #[flux_rs::spec(fn(Self, u64) -> i128)]
-    pub(super) fn value(self, bits: u64) -> i128 {
+    #[must_use]
+    pub fn value(self, bits: u64) -> i128 {
         let above = 64u32.saturating_sub(self.width());
         let top = bits << above;
         if self.signed() { i128::from(top.cast_signed() >> above) } else { i128::from(top >> above) }
@@ -195,7 +196,7 @@ fn radix_value(radix: Radix, most: usize) -> Result<i128, Refused> {
 
 /// VARIANT の数の種類。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Kind {
+pub enum Kind {
     /// 整数。
     Whole(Whole),
     /// VT_R4。
@@ -221,7 +222,8 @@ impl Kind {
     ///
     /// 篩型で絞らない: 番号はどの値でも (決まった表を引くだけ)
     #[flux_rs::spec(fn(u16) -> Option<Kind>)]
-    pub(super) const fn of(kind: u16) -> Option<Kind> {
+    #[must_use]
+    pub const fn of(kind: u16) -> Option<Kind> {
         Some(match kind {
             2 => Kind::Whole(Whole::Short),
             3 => Kind::Whole(Whole::Long),
@@ -246,7 +248,7 @@ impl Kind {
 
 /// VARIANT へ書く数。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Stored {
+pub enum Stored {
     /// 中身の 8 バイト。
     Bits(u64),
     /// DECIMAL。
@@ -255,7 +257,7 @@ pub(super) enum Stored {
 
 /// 変換の元の数。
 #[derive(Debug, Clone, PartialEq)]
-pub(super) enum Amount {
+pub enum Amount {
     /// 整数。
     Whole(Whole, i128),
     /// VT_BOOL の 16 ビット。
@@ -336,7 +338,7 @@ impl Amount {
     ///
     /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&Self, Kind) -> Result<Stored, Refused>)]
-    pub(super) fn to(&self, to: Kind) -> Result<Stored, Refused> {
+    pub fn to(&self, to: Kind) -> Result<Stored, Refused> {
         Ok(Stored::Bits(match to {
             Kind::Whole(to) => self.whole(to)?,
             Kind::Single => u64::from(self.single()?),
@@ -402,7 +404,7 @@ impl Amount {
     ///
     /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&Self) -> Result<f64, Refused>)]
-    pub(super) fn double(&self) -> Result<f64, Refused> {
+    pub fn double(&self) -> Result<f64, Refused> {
         Ok(match self {
             Amount::Whole(_, value) => double(*value),
             Amount::Truth(value) => f64::from(*value),
@@ -485,7 +487,7 @@ impl Amount {
     ///
     /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&Self) -> Result<Decimal, Refused>)]
-    pub(super) fn decimal(&self) -> Result<Decimal, Refused> {
+    pub fn decimal(&self) -> Result<Decimal, Refused> {
         let whole = |value: i128| Decimal { negative: value < 0, scale: 0, value: value.unsigned_abs() };
         Ok(match self {
             Amount::Whole(_, value) => whole(*value),

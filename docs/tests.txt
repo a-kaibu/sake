@@ -221,7 +221,6 @@ sake win::oleaut32::picture::jpeg::bits::tests::extend_matches_the_jpeg_rule
 sake win::oleaut32::picture::jpeg::idct::tests::range_limit_wraps_like_libjpeg
 sake win::oleaut32::picture::jpeg::tests::broken_jpegs_are_refused_or_decoded
 sake win::oleaut32::picture::jpeg::tests::every_measured_jpeg_decodes
-sake win::oleaut32::variant::change::date::tests::every_day_goes_and_comes_back
 sake win::quartz::playback::tests::a_playback_follows_the_measured_steps
 sake win::quartz::score::tests::broken_files_are_refused
 sake win::quartz::score::tests::lengths_follow_the_measured_rules
@@ -1318,6 +1317,7 @@ sake-ssa::ssa x87::outcome_finds_a_wrong_x87_transformation
 sake-ssa::ssa x87::simplify_and_dedupe_are_equivalent_on_x87_blocks
 sake-ssa::ssa x87::x87_moves_match_the_reference
 sake-testkit tests::the_first_inputs_are_compared_window_guests
+sake-variant date::tests::every_day_goes_and_comes_back
 sake-vector real::tests::double_arithmetic_matches_the_host
 sake-vector real::tests::huge_angles_come_into_range
 sake-vector real::tests::products_and_sums_are_rounded_once

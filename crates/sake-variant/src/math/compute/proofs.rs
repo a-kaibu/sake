@@ -2,7 +2,7 @@
 
 use super::{BYTE, HUGE, LONG, Made, SHORT, Sum, divided, whole};
 use super::super::grade::Grade;
-use crate::win::oleaut32::variant::change::Refused;
+use crate::Refused;
 
 /// 任意の整数の種類。
 fn grade() -> Grade {

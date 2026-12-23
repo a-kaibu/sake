@@ -5,7 +5,7 @@
 //! - 倍精度は始めの 19 桁、単精度は 12 桁だけを使い、その値に一番近い数にする。
 //! - DECIMAL は始めの 30 桁を残し、96 ビットに入る一番多い桁へ丸める。
 
-use super::Refused;
+use crate::Refused;
 use super::decimal::{Decimal, PLACES};
 
 #[cfg(kani)]
@@ -24,7 +24,7 @@ const DECIMAL_LEAST: i32 = -28;
 
 /// 十進の数。値は `digits` を並べた整数に 10 の `exponent` 乗を掛けたもの。
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Digits {
+pub struct Digits {
     /// 負か (0 にも付く)。
     negative: bool,
     /// 先頭と終わりの 0 を除いた数字 (0 なら 0 一つ)。
@@ -35,16 +35,17 @@ pub(super) struct Digits {
 
 /// 十六進か八進の数。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct Radix {
+pub struct Radix {
     /// 値。64 ビットに入らなければ `None`。
-    pub(super) bits: Option<u64>,
+    pub bits: Option<u64>,
     /// 先頭の 0 を除いた数字の数。
-    pub(super) count: usize,
+    pub count: usize,
 }
 
 /// 桁の数。
 #[flux_rs::spec(fn(&[u8]) -> i32)]
-pub(super) fn length(digits: &[u8]) -> i32 {
+#[must_use]
+pub fn length(digits: &[u8]) -> i32 {
     let mut count = 0i32;
     for _ in digits {
         count = count.saturating_add(1);
@@ -71,7 +72,8 @@ impl Digits {
     ///
     /// 篩型で絞らない: 冪は飽和の足し算をするだけ
     #[flux_rs::spec(fn(bool, &[u8], i32) -> Digits)]
-    pub(super) fn new(negative: bool, digits: &[u8], exponent: i32) -> Digits {
+    #[must_use]
+    pub fn new(negative: bool, digits: &[u8], exponent: i32) -> Digits {
         let mut digits: Vec<u8> = digits.iter().copied().skip_while(|&digit| digit == 0).collect();
         if digits.is_empty() {
             return Digits { negative, digits: vec![0], exponent };
@@ -86,13 +88,15 @@ impl Digits {
 
     /// 負か。
     #[flux_rs::spec(fn(&Self) -> bool)]
-    pub(super) const fn negative(&self) -> bool {
+    #[must_use]
+    pub const fn negative(&self) -> bool {
         self.negative
     }
 
     /// 整数の部分の桁の数 (負なら、小数点と始めの数字の間の 0 の数)。
     #[flux_rs::spec(fn(&Self) -> i32)]
-    pub(super) fn point(&self) -> i32 {
+    #[must_use]
+    pub fn point(&self) -> i32 {
         length(&self.digits).saturating_add(self.exponent)
     }
 
@@ -130,7 +134,7 @@ impl Digits {
     ///
     /// 篩型で絞らない: 桁の数は比べるだけ
     #[flux_rs::spec(fn(&Self, i32, i32) -> Result<u128, Refused>)]
-    pub(super) fn rounded(&self, places: i32, most: i32) -> Result<u128, Refused> {
+    pub fn rounded(&self, places: i32, most: i32) -> Result<u128, Refused> {
         self.kept(places, most, &[])
     }
 
@@ -142,7 +146,7 @@ impl Digits {
     ///
     /// 篩型で絞らない: 桁の数は比べるだけ
     #[flux_rs::spec(fn(&Self, i32, i32, &[(u128, u128)]) -> Result<u128, Refused>)]
-    pub(super) fn kept(&self, places: i32, most: i32, down: &[(u128, u128)]) -> Result<u128, Refused> {
+    pub fn kept(&self, places: i32, most: i32, down: &[(u128, u128)]) -> Result<u128, Refused> {
         if self.point() > most {
             return Err(Refused::Overflow);
         }
@@ -172,7 +176,7 @@ impl Digits {
     ///
     /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&Self) -> Result<f64, Refused>)]
-    pub(super) fn double(&self) -> Result<f64, Refused> {
+    pub fn double(&self) -> Result<f64, Refused> {
         self.spelled(DOUBLE_DIGITS).parse::<f64>().ok().filter(|value| value.is_finite()).ok_or(Refused::Overflow)
     }
 
@@ -184,7 +188,7 @@ impl Digits {
     ///
     /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&Self) -> Result<f32, Refused>)]
-    pub(super) fn single(&self) -> Result<f32, Refused> {
+    pub fn single(&self) -> Result<f32, Refused> {
         self.spelled(SINGLE_DIGITS).parse::<f32>().ok().filter(|value| value.is_finite()).ok_or(Refused::Overflow)
     }
 
@@ -196,7 +200,7 @@ impl Digits {
     ///
     /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&Self) -> Result<Decimal, Refused>)]
-    pub(super) fn decimal(&self) -> Result<Decimal, Refused> {
+    pub fn decimal(&self) -> Result<Decimal, Refused> {
         let dropped = length(self.digits.get(DECIMAL_DIGITS..).unwrap_or_default());
         let kept: Vec<u8> = self.digits.iter().copied().take(DECIMAL_DIGITS).collect();
         let short = Digits::new(self.negative, &kept, self.exponent.saturating_add(dropped));

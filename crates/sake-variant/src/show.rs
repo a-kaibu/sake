@@ -3,7 +3,7 @@
 //! 全て Windows 実機 (guest/varnumber.golden・guest/vardec.golden) で測った。有効な桁は倍精度なら 15、単精度なら 7 で、終わりの 0 は除く。値がその桁の数以上か、
 //! 小数点の後の桁がその数を超えるなら、二桁以上の指数を付ける。通貨と DECIMAL は指数を付けない。
 
-use crate::guest::host_len;
+use sake_mem::guest::host_len;
 
 use super::decimal::{Decimal, Precise};
 use super::digits::length;
@@ -15,7 +15,8 @@ use super::digits::length;
 ///
 /// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(f64, Precise) -> String)]
-pub(super) fn real(value: f64, precise: Precise) -> String {
+#[must_use]
+pub fn real(value: f64, precise: Precise) -> String {
     let sign = if value.is_sign_negative() { "-" } else { "" };
     if value.is_nan() {
         return format!("{sign}1.#{}", if value.is_sign_negative() { "IND" } else { "QNAN" });
@@ -69,7 +70,8 @@ fn pointed(digits: &str, places: i32) -> String {
 ///
 /// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(Decimal) -> String)]
-pub(super) fn decimal(value: Decimal) -> String {
+#[must_use]
+pub fn decimal(value: Decimal) -> String {
     let mut text = pointed(&value.value.to_string(), value.scale.cast_signed());
     if value.scale != 0 {
         text.truncate(text.trim_end_matches('0').trim_end_matches('.').len());

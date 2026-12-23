@@ -5,9 +5,9 @@
 //! - 午前と午後の印は am・pm・a・p (大文字と小文字は同じ)。始めに置いた英語の印と、日本語での一文字の印は、後の数字と離して書く。
 //! - 日本語では、数の後の年月日時分秒と、午前・午後、元号 (名前・始めの一文字・英字) も読む。
 
-use crate::win::cases::Oleaut32Case;
+use crate::Unmeasured;
 
-use super::super::Refused;
+use crate::Refused;
 use super::super::locale::{Cursor, Locale};
 
 /// 月の名前。
@@ -19,7 +19,7 @@ const ERAS: [(&str, &str, &str, u32); 5] = [("m", "明", "治", 1867), ("t", "�
 
 /// 数の後に付く字。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Part {
+pub enum Part {
     /// 年。
     Year,
     /// 月。
@@ -39,7 +39,7 @@ const PARTS: [(&str, Part); 6] = [("年", Part::Year), ("月", Part::Month), ("�
 
 /// 午前か午後。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Half {
+pub enum Half {
     /// 午前。
     Morning,
     /// 午後。
@@ -48,7 +48,7 @@ pub(super) enum Half {
 
 /// 文字列の一つの部分。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Item {
+pub enum Item {
     /// 数。
     Number(u32),
     /// 年月日時分秒の付いた数。
@@ -96,7 +96,7 @@ struct Scanner<'a> {
 ///
 /// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(&[u16], Locale) -> Result<Vec<Item>, Refused>)]
-pub(super) fn items(units: &[u16], locale: Locale) -> Result<Vec<Item>, Refused> {
+pub fn items(units: &[u16], locale: Locale) -> Result<Vec<Item>, Refused> {
     let mut scanner = Scanner { cursor: Cursor::new(units, locale), items: Vec::new(), apart: false };
     loop {
         let spaced = scanner.cursor.blanks();
@@ -189,7 +189,7 @@ impl Scanner<'_> {
             return Ok(());
         }
         if english && first {
-            return Err(Refused::Case(Oleaut32Case::DateMarkBeforeName));
+            return Err(Refused::Unmeasured(Unmeasured::DateMarkBeforeName));
         }
         self.month(month(rest).ok_or(Refused::Mismatch)?)
     }

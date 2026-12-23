@@ -25,6 +25,7 @@ sake-raster.workspace = true
 sake-shader.workspace = true
 sake-font.workspace = true
 sake-vector.workspace = true
+sake-variant.workspace = true
 sake-cpu.workspace = true
 sake-win16.workspace = true
 sake-x64.workspace = true
