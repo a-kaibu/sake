@@ -297,6 +297,28 @@ pub(super) fn descendants(user: &User, hwnd: Hwnd) -> Vec<Hwnd> {
     found
 }
 
+/// `hwnd` の描いたものが上に載る、画面に見える子孫 (WS_CLIPCHILDREN のウィンドウの子から先は含まない) を、[`descendants`] の順に。
+///
+/// # 契約
+/// - 後: `hwnd` から WS_CLIPCHILDREN の無い見えるウィンドウだけを通って届く、見える子孫 (`hwnd` は含まない)。無いウィンドウなら空 @test(sake::guests clipchild::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&User, Hwnd) -> Vec<Hwnd>)]
+pub(super) fn overdrawn(user: &User, hwnd: Hwnd) -> Vec<Hwnd> {
+    let mut found = Vec::new();
+    let mut pending: Vec<Hwnd> = vec![hwnd];
+    while let Some(next) = pending.pop() {
+        let Some(window) = user.windows.get(&next).filter(|window| window.visible) else { continue };
+        if next != hwnd {
+            found.push(next);
+        }
+        if window.style & super::frame::WS_CLIPCHILDREN == 0 {
+            push_reversed(&mut pending, &window.children);
+        }
+    }
+    found
+}
+
 /// 子の並び `children` を後ろから `pending` に積む (積んだ山から取り出すと前の子から出る)。
 ///
 /// # 契約
