@@ -843,7 +843,7 @@ def rewritten(change, job):
 
 # Chrome で動かす製品 (sake-node の wasm32) に入るソース。入らない crate の名前を除くので、新しい crate は確かめる側に入る。
 WASM = (r"^(?:crates/(?!sake-(?:bench|census|cli|harness|host-fake|host-native|lint|prof|rawread-ci|runner|testkit|wasmi|win16)/)[^/]+/(?:src/|build/|build\.rs$|Cargo\.toml$)"
-        r"|Cargo\.(?:toml|lock)$|\.cargo/config\.toml$|rust-toolchain\.toml$)")
+        r"|Cargo\.(?:toml|lock)$|\.cargo/config\.toml$|rust-toolchain\.toml$|clippy\.toml$)")
 
 
 # 配る wasm の作り方。crate のソースを変えただけの PR は wasm32 の検査だけをし、最適化した wasm は main の run が作る。
