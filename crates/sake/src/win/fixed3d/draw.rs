@@ -2,13 +2,16 @@
 //!
 //! 節: D3D9.DRAW.ASSEMBLY (帯の奇数番目は後ろの二つを入れ替え、扇は一つ目の頂点を最後に置く)。線は [`super::segment`]、三角形は [`super::triangle`] が描く。
 
-use super::clip::SIDES;
+use super::clip::{SIDES, Side};
 use super::color::color;
 use super::cover::point;
 use super::pixel::{Output, Target};
 use super::plane::Even;
 use super::stage::{Chain, STAGES, Stage};
-use super::vertex::{Layout, Placer, PointRule, Space, Vertex, View};
+use super::layout::Layout;
+use super::space::Space;
+use crate::guest::host_len;
+use super::vertex::{Placer, PointRule, Vertex, View};
 
 /// 描く形 (D3DPRIMITIVETYPE)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -160,6 +163,36 @@ impl Cull {
     }
 }
 
+/// 三角形の塗り方 (D3DFILLMODE)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win) enum Fill {
+    /// 頂点に点を描く。
+    Dots,
+    /// 辺に線を描く。
+    Wires,
+    /// 中を塗る。
+    Solid,
+}
+
+impl Fill {
+    /// 番号 `code` (D3DFILLMODE) の塗り方。
+    ///
+    /// # 契約
+    /// - 拒む: 1 から 3 でなければ `None`
+    /// - 後: 番号の塗り方 @test(sake::guests d3d8fill::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(u32) -> Option<Self>)]
+    pub(in crate::win) const fn of(code: u32) -> Option<Self> {
+        match code {
+            1 => Some(Fill::Dots),
+            2 => Some(Fill::Wires),
+            3 => Some(Fill::Solid),
+            _ => None,
+        }
+    }
+}
+
 /// 一回の描画の状態。
 #[derive(Clone, Debug)]
 pub(in crate::win) struct Pipeline<'a> {
@@ -171,6 +204,10 @@ pub(in crate::win) struct Pipeline<'a> {
     pub(in crate::win) flat: bool,
     /// 描かない向き。
     pub(in crate::win) cull: Cull,
+    /// 段ごとの、座標の巻く向きの印 (D3DRS_WRAP0)。
+    pub(in crate::win) wraps: [u32; STAGES],
+    /// 三角形の塗り方。
+    pub(in crate::win) fill: Fill,
     /// ビューポート。
     pub(in crate::win) view: View,
     /// 変換する頂点の空間。
@@ -187,6 +224,8 @@ pub(super) struct Brush<'a> {
     pub(super) pipeline: &'a Pipeline<'a>,
     /// 段の手順。
     chain: Chain<'a>,
+    /// 左右と上下より先に切る面。
+    pub(super) bounds: Vec<Side>,
     /// 頂点の位置の元の画素。変換した頂点ならビューポートの左上、変換する頂点なら描く先の左上。
     pub(super) base: [u16; 2],
     /// 描く画素の、`base` からの横と縦の範囲 (ビューポートの中)。
@@ -194,15 +233,27 @@ pub(super) struct Brush<'a> {
 }
 
 impl Pipeline<'_> {
+    /// どれかの段の座標を巻くか (D3DRS_WRAP0)。
+    ///
+    /// # 契約
+    /// - 後: 巻く向きの印があれば真 @test(sake::guests d3d8light::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&Self) -> bool)]
+    pub(super) fn winds(&self) -> bool {
+        self.wraps.iter().any(|wrap| *wrap != 0)
+    }
+
     /// 形 `layout` の頂点のバイト `vertices` を、番号の並び `order` の順に `shape` へ組んで描く。
     ///
     /// # 契約
     /// - 拒む: 頂点のバイトが足りないか、番号の頂点が無ければ、何も描かず `None`
-    /// - 後: 描く先が、覆った画素だけ変わった @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    /// - 後: 描く先が、覆った画素だけ変わった。混ぜる重みが頂点に足りなければ何も描かず `Some(false)` @test(sake::guests d3d8scene::the_default_host_matches_windows)
     /// - 変える: target
     /// - 失敗: 何も変えない
-    #[flux_rs::spec(fn(&Self, &mut Target, Layout, Shape, (&[&[u8]], &[usize])) -> Option<()>)]
-    pub(in crate::win) fn draw(&self, target: &mut Target<'_>, layout: Layout, shape: Shape, (vertices, order): (&[&[u8]], &[usize])) -> Option<()> {
+    #[flux_rs::spec(fn(&Self, &mut Target, Layout, Shape, (&[&[u8]], &[usize])) -> Option<bool>)]
+    pub(in crate::win) fn draw(&self, target: &mut Target<'_>, layout: Layout, shape: Shape, (vertices, order): (&[&[u8]], &[usize])) -> Option<bool> {
+        if !layout.is_placed() && self.space.worlds.len().saturating_sub(1) > host_len(layout.weights()) {
+            return Some(false);
+        }
         let placer = Placer::new(layout, &self.space, self.view, self.points, &self.stages);
         let mut placed = Vec::with_capacity(vertices.len());
         for raw in vertices {
@@ -213,7 +264,7 @@ impl Pipeline<'_> {
         }
         let View { x, y, width, height, .. } = self.view;
         let (base, window) = if layout.is_placed() { ([x, y], [0..width, 0..height]) } else { ([0, 0], [x..x.saturating_add(width), y..y.saturating_add(height)]) };
-        let brush = Brush { pipeline: self, chain: Chain::new(&self.stages, color(self.factor), layout.shines(), self.output.specular), base, window };
+        let brush = Brush { pipeline: self, chain: Chain::new(&self.stages, color(self.factor), layout.shines(), self.output.specular), bounds: self.space.bounds(), base, window };
         for vertex in shape.points(order).iter().filter_map(|index| placed.get(*index)) {
             brush.point(target, vertex);
         }
@@ -223,29 +274,30 @@ impl Pipeline<'_> {
         for corners in shape.faces(order) {
             brush.face(target, &mut placed, corners);
         }
-        Some(())
-    }
-}
-
-/// 頂点の並び `vertices` の `order` の頂点に、切った形の印を付ける。
-///
-/// # 契約
-/// - 後: `order` のどれかがビューポート `view` の外で、どれもが同じ辺の外ではないなら、どれもが切った形の頂点 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-/// - 変える: vertices
-#[flux_rs::spec(fn(&mut [Vertex], &View, &[usize]))]
-fn mark(vertices: &mut [Vertex], view: &View, order: &[usize]) {
-    let corners = || order.iter().filter_map(|index| vertices.get(*index));
-    let hidden = SIDES.into_iter().any(|side| corners().all(|vertex| vertex.passes(side, view)));
-    if !hidden && corners().any(|vertex| vertex.leaves(view)) {
-        for index in order {
-            if let Some(vertex) = vertices.get_mut(*index) {
-                vertex.cut = true;
-            }
-        }
+        Some(true)
     }
 }
 
 impl Brush<'_> {
+    /// 頂点の並び `placed` の `order` の頂点に、切った形の印を付ける。
+    ///
+    /// # 契約
+    /// - 後: `order` のどれかがビューポートの外で、どれもが同じ辺の外ではないなら、どれもが切った形の頂点。座標を巻くなら、形ごとに写した頂点を切るので印は残らない @test(sake::guests d3d8scene::the_default_host_matches_windows) @test(sake::guests d3d8light::the_default_host_matches_windows)
+    /// - 変える: placed
+    #[flux_rs::spec(fn(&Self, &mut [Vertex], &[usize]))]
+    fn mark(&self, placed: &mut [Vertex], order: &[usize]) {
+        let view = &self.pipeline.view;
+        let corners = || order.iter().filter_map(|index| placed.get(*index));
+        let hidden = SIDES.into_iter().any(|side| corners().all(|vertex| vertex.passes(side, view)));
+        if !self.pipeline.winds() && !hidden && corners().any(|vertex| vertex.leaves(view)) {
+            for index in order {
+                if let Some(vertex) = placed.get_mut(*index) {
+                    vertex.cut = true;
+                }
+            }
+        }
+    }
+
     /// 画素 `pixel` に値 `input` の色を描く。
     ///
     /// # 契約
@@ -260,10 +312,13 @@ impl Brush<'_> {
     /// 点を描く。
     ///
     /// # 契約
-    /// - 後: 点の四角の中の画素が、頂点の値の色 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    /// - 後: 点の四角の中の画素が、頂点の値の色。手前と奥の面か足した面の外の頂点は描かない @test(sake::guests d3d8scene::the_default_host_matches_windows)
     /// - 変える: target
     #[flux_rs::spec(fn(&Self, &mut Target, &Vertex))]
-    fn point(&self, target: &mut Target<'_>, vertex: &Vertex) {
+    pub(super) fn point(&self, target: &mut Target<'_>, vertex: &Vertex) {
+        if vertex.clip.is_some_and(|place| self.bounds.iter().any(|side| side.beyond(place) < 0.0)) {
+            return;
+        }
         let [x, y] = vertex.place;
         let [across, down] = self.window.clone();
         let (columns, rows) = (point(x, vertex.size, across), point(y, vertex.size, down));
@@ -286,9 +341,10 @@ impl Brush<'_> {
     fn edge(&self, target: &mut Target<'_>, placed: &mut [Vertex], order: [usize; 2]) {
         let [a, b] = order.map(|index| placed.get(index).copied());
         if let Some((a, b)) = a.zip(b) {
-            self.line(target, &a, &b);
+            let b = Vertex { values: b.values.wound(&a.values, &self.pipeline.wraps), ..b };
+            self.line(target, &a, &b, self.pipeline.flat.then(|| a.values.diffuse()));
         }
-        mark(placed, &self.pipeline.view, &order);
+        self.mark(placed, &order);
     }
 
     /// 頂点の並び `placed` の、番号 `order` の三角形を描く。
@@ -300,8 +356,9 @@ impl Brush<'_> {
     fn face(&self, target: &mut Target<'_>, placed: &mut [Vertex], order: [usize; 3]) {
         let [a, b, c] = order.map(|index| placed.get(index).copied());
         if let Some(((a, b), c)) = a.zip(b).zip(c) {
-            self.triangle(target, &[a, b, c]);
+            let near = |vertex: Vertex| Vertex { values: vertex.values.wound(&a.values, &self.pipeline.wraps), ..vertex };
+            self.triangle(target, &[a, near(b), near(c)]);
         }
-        mark(placed, &self.pipeline.view, &order);
+        self.mark(placed, &order);
     }
 }

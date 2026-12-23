@@ -523,7 +523,6 @@ fn user_tool_window() {
     assert_eq!(crate::win::user32::frame::tool_window(style, ex_style), form && tool);
 }
 
-
 /// 既定の画面の長方形。
 const SCREEN: Rect = desktop::desktop_rect(Screen::Xga);
 

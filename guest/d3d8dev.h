@@ -72,12 +72,24 @@ static inline void stage(DWORD index, DWORD state, DWORD value) {
     call3(DEVICE8_SET_TEXTURE_STAGE_STATE, index, state, value);
 }
 
+/* FNV-1a の初めの値。 */
+#define FNV_BASIS 0x811C9DC5u
+
+/* `count` 個の語 `words` を、`hash` に続けて掛けた語ごとの FNV-1a。 */
+static inline DWORD digest(DWORD hash, const DWORD *words, DWORD count) {
+    DWORD i;
+    for (i = 0; i < count; i++) {
+        hash = (hash ^ words[i]) * 0x01000193u;
+    }
+    return hash;
+}
+
 /* 描く先の語ごとの FNV-1a と、0 でない語の数。 */
 static inline void picture(const char *name, DWORD number, DWORD hr) {
     DWORD locked[2] = {0, 0};
     DWORD form[8];
     DWORD got[3];
-    DWORD hash = 0x811C9DC5u;
+    DWORD hash = FNV_BASIS;
     DWORD y, x, bytes;
     DWORD lit = 0;
     SLOT(CALL1, target, SURFACE8_GET_DESC)(target, (DWORD)form);
@@ -92,9 +104,9 @@ static inline void picture(const char *name, DWORD number, DWORD hr) {
         d3d_words(" row", y, row, SIDE * bytes / 4);
 #endif
         for (x = 0; x < SIDE * bytes / 4; x++) {
-            hash = (hash ^ row[x]) * 0x01000193u;
             lit += row[x] != 0;
         }
+        hash = digest(hash, row, SIDE * bytes / 4);
     }
     SLOT(CALL0, target, SURFACE8_UNLOCK_RECT)(target);
     got[0] = number;

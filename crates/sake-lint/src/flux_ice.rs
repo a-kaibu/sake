@@ -155,6 +155,7 @@ mod kept;
 mod lending;
 mod parts;
 mod picks;
+mod ranges;
 mod slices;
 mod lines;
 mod picked;

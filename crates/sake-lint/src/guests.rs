@@ -101,6 +101,11 @@ pub(crate) fn guests_listed(repo: &Repo, report: &mut Report) {
                 wanted.push(id);
             }
         }
+        // 改行を写し損ねた golden は、同じ文字でも実機の出力と合わない。
+        let golden = format!("guest/{name}.golden");
+        if guest.golden && repo.text(&format!("guest/{name}.c")).contains(&format!("put(\"{name}: end\\r\\n\")")) && !repo.text(&golden).ends_with("\r\n") {
+            report.add(&golden, 1, "終わりの行の改行が、ゲストの書く CR LF でない (実機の出力のバイトのまま置く)");
+        }
         let file = format!("crates/sake/tests/{}.rs", guest.tests.as_ref().unwrap_or(name));
         if guest.own && !repo.text(&file).contains(&format!("{}_GOLDEN", name.to_ascii_uppercase())) {
             report.add(GUESTS_TOML, *at, format!("own なのに {file} が {}_GOLDEN と比べない", name.to_ascii_uppercase()));
@@ -124,7 +129,7 @@ pub(crate) fn guests_listed(repo: &Repo, report: &mut Report) {
 pub(crate) const RULE: Rule = Rule {
     id: "guests-listed",
     kind: crate::Kind::Ledger,
-    about: "guest/ のゲストの源はどれも guest/guests.toml にあり (ビルドと Windows 実機の比較の唯一の出所)、golden のゲストの試験 (guests.rs が作る、own なら自分の試験) が docs/tests.txt にあり、sake-testkit は実行ファイルの定数を手で書かない",
+    about: "guest/ のゲストの源はどれも guest/guests.toml にあり (ビルドと Windows 実機の比較の唯一の出所)、golden のゲストの試験 (guests.rs が作る、own なら自分の試験) が docs/tests.txt にあり、golden の改行はゲストの書いたままで、sake-testkit は実行ファイルの定数を手で書かない",
     check: guests_listed,
     breaks: &[
         |repo| repo.append("guest/unlisted.c", "void entry(void) {}"),
@@ -134,6 +139,7 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.edit(GUESTS_TOML, |text| text.replacen("name = \"accel\"\n", "name = \"accel\"\nown = true\n", 1)),
         |repo| repo.edit("crates/sake/tests/strfold.rs", |text| text.replace("STRFOLD3_GOLDEN", "STRFOLD2_GOLDEN")),
         |repo| repo.edit(crate::scope::TESTS_TXT, |text| text.replacen("sake::guests accel::the_default_host_matches_windows\n", "sake::guests accel::the_default_host_matches_windows\nsake::guests accel::other\n", 1)),
+        |repo| repo.edit("guest/d3d8fill.golden", |text| text.replace("\r\n", "\n")),
         |repo| repo.append(TESTKIT_RS, "pub const OTHER: &[u8] = include_bytes!(concat!(env!(\"OUT_DIR\"), \"/other.exe\"));"),
     ],
 };
