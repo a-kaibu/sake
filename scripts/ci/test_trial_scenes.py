@@ -202,17 +202,39 @@ class StageTest(unittest.TestCase):
             os.makedirs(os.path.join(root, "bench"))
             os.makedirs(os.path.join(paths[1], "abc"))
             os.makedirs(os.path.join(paths[2], "abc"))
+            report = self.REPORTS.get(level, level)
             for path, text in (
                 (paths[0], "abc\t932\t100\tTest\t2006\tgame.exe\tsha256:00\t50\t1280x720\tテスト\n" + more),
                 (os.path.join(paths[1], "abc", "plan.txt"), PLAN),
-                (os.path.join(paths[2], "abc", "report.txt"), self.REPORTS[level]),
+                (os.path.join(paths[2], "abc", "report.txt"), report),
                 (paths[3], ledger),
             ):
-                with open(path, "w", encoding="utf-8") as file:
-                    file.write(text)
+                if text is not None:
+                    with open(path, "w", encoding="utf-8") as file:
+                        file.write(text)
             with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
                 code = stages.main(["check", *paths, os.path.join(root, "bench"), only, *update])
             return code, stages.read_ledger(paths[3])
+
+    def test_missing_or_truncated_reports_are_not_measurements(self):
+        for report in (None, "", "arrive title 9\n", "waiting arrive menu\n",
+                       "late 実時間の上限 0 秒で止めた\n", "late 実時間の上限 600 秒\n"):
+            with self.subTest(report=report):
+                self.assertEqual(self.run_check("abc\tnone\n", report), (1, {"abc": "none"}))
+                self.assertEqual(self.run_check("abc\ttitle\n", report, "--update"), (1, {"abc": "title"}))
+        self.assertEqual(self.run_check("abc\tnone\n", "waiting arrive menu\nexited\n"), (0, {"abc": "none"}))
+
+    def test_explicit_wall_clock_timeout_is_a_measured_nonarrival(self):
+        report = "late 実時間の上限 600 秒で止めた\n"
+        self.assertEqual(self.run_check("abc\tnone\n", report), (0, {"abc": "none"}))
+        self.assertEqual(self.run_check("abc\ttitle\n", report), (1, {"abc": "title"}))
+
+    def test_missing_selected_measurement_does_not_replace_any_row(self):
+        more = "xyz\t932\t100\tTest\t2006\tgame.exe\tsha256:00\t50\t1280x720\tテスト\n"
+        ledger = "abc\ttitle\nxyz\ttitle\n"
+        for report in (None, "", "arrive title 9\n"):
+            self.assertEqual(self.run_check(ledger, report, "--update", only="abc", more=more),
+                             (1, {"abc": "title", "xyz": "title"}))
 
     def test_only_a_step_back_fails(self):
         for ledger, level, code in [("abc\ttitle\n", "title", 0), ("abc\tnone\n", "title", 0), ("abc\tnone\n", "none", 0), ("abc\ttitle\n", "none", 1), ("", "title", 1), ("abc\tnone\nold\tnone\n", "none", 1)]:

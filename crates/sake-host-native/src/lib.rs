@@ -13,8 +13,9 @@ use std::path::{Path, PathBuf};
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 
-use sake::host::{fold_name, Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use sake::host::{fold_name, Change, Clock, WallClock, Work, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 use sake::guest::len64;
+use sake::host::virtual_time::VirtualTime;
 use sake::text::Wtf8;
 
 mod disk;
@@ -47,15 +48,9 @@ pub struct NativeHost {
 enum Time {
     /// 実時間: この時からの経過。
     Real(std::time::Instant),
-    /// 仮想の時刻 (今の値): 命令一つで [`VIRTUAL_STEP`] 進み、眠ればその時刻へ飛ぶ。壁時計は
-    /// [`WallClock::FIXED`] に仮想の時刻を足したもの。同じファイルからは毎回同じ実行になる (継続ベンチ)。
-    Virtual(Instant),
+    /// 仮想の時刻。同じファイルからは毎回同じ実行になる (継続ベンチ)。
+    Virtual(VirtualTime),
 }
-
-/// 仮想の時刻で、ゲストの命令一つにつき進める時間。sake の翻訳した実行が実ホストで一秒に進める命令の数
-/// (NScripter の体験版で約 1 億) に合わせ、時刻で待つ繰り返し (フェード・ウェイト) の命令の数を実時間の実行と
-/// 同じ程度にする。
-pub const VIRTUAL_STEP: Duration = Duration::from_nanos(10);
 
 /// 記憶域の名前 (WTF-8) の OS の名前。バイトの名前の OS (Unix) は WTF-8 のバイトそのまま、Windows は UTF-16 の
 /// 単位の並び (対になっていないサロゲートも損なわない)。
@@ -130,7 +125,7 @@ impl NativeHost {
     fn elapsed(&self) -> Instant {
         match self.time {
             Time::Real(start) => Instant::from_nanos(u64::try_from(start.elapsed().as_nanos()).unwrap_or(u64::MAX)),
-            Time::Virtual(now) => now,
+            Time::Virtual(time) => time.now(),
         }
     }
 
@@ -151,15 +146,15 @@ impl NativeHost {
         }
     }
 
-    /// 時計を仮想の時刻にする: 時刻 0 から始まり、命令一つで [`VIRTUAL_STEP`] 進み、眠ればその時刻へ飛び、
-    /// 壁時計は [`WallClock::FIXED`] に仮想の時刻を足したもの。入力が無ければ同じファイルから毎回同じ実行になる。
+    /// 時計を仮想の時刻にする: 時刻 0 から始まり、した仕事と眠りでだけ進む ([`VirtualTime`])。
+    /// 入力が無ければ同じファイルから毎回同じ実行になる。
     ///
     /// # 契約
     /// - 後: 時刻を仮想の 0 にしたホスト @test(the_virtual_clock_moves_only_with_steps_and_sleeps)
     /// - 変える: なし
     #[must_use]
     pub const fn with_virtual_clock(mut self) -> NativeHost {
-        self.time = Time::Virtual(Instant::ZERO);
+        self.time = Time::Virtual(VirtualTime::ZERO);
         self
     }
 
@@ -446,8 +441,8 @@ impl Clock for NativeHost {
     /// - 後: 仮想の時刻なら [`WallClock::FIXED`] に仮想の時刻を 100 ナノ秒の単位で足した壁時計。実時間なら今の UTC の FILETIME (1970 年より前と表せないほど先は端に寄せる) と、ホストの時間帯の Bias (UTC - 地方時の分) @test(the_virtual_clock_moves_only_with_steps_and_sleeps) @test(the_command_records_replays_and_minimizes_a_native_run)
     /// - 変える: なし
     fn wall(&mut self) -> WallClock {
-        if let Time::Virtual(now) = self.time {
-            return WallClock { utc: WallClock::FIXED.utc.saturating_add(now.nanos() / 100), bias: WallClock::FIXED.bias };
+        if let Time::Virtual(time) = self.time {
+            return time.wall();
         }
         // 1970 年より前の時計と、2^64 * 100 ナノ秒を超える時計は、表せる端に寄せる。
         let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |since| since.as_nanos() / 100);
@@ -461,8 +456,8 @@ impl Clock for NativeHost {
     /// - 後: 仮想の時刻なら、時刻を `at` と今の遅くない方にする (待たない)。実時間なら、`at` が今より先ならその時刻まで実時間で眠る @test(the_virtual_clock_moves_only_with_steps_and_sleeps) @test(each_open_gets_its_own_token_and_each_run_its_own_identity)
     /// - 変える: self.time
     fn sleep_until(&mut self, at: Instant) {
-        if let Time::Virtual(now) = self.time {
-            self.time = Time::Virtual(now.max(at));
+        if let Time::Virtual(time) = self.time {
+            self.time = Time::Virtual(time.slept(at));
             return;
         }
         let now = self.elapsed();
@@ -472,14 +467,11 @@ impl Clock for NativeHost {
     }
 
     /// # 契約
-    /// - 後: 仮想の時刻なら [`VIRTUAL_STEP`] の `steps` 倍だけ進める (あふれれば進めない)。実時間なら何もしない (実ホストは命令の数で止めない) @test(the_virtual_clock_moves_only_with_steps_and_sleeps) @test(the_command_records_replays_and_minimizes_a_native_run)
+    /// - 後: 仮想の時刻なら [`VirtualTime::worked`] だけ進める。実時間なら何もしない (実ホストは命令の数で止めない) @test(the_virtual_clock_moves_only_with_steps_and_sleeps) @test(the_command_records_replays_and_minimizes_a_native_run)
     /// - 変える: self.time
-    ///
-    /// 篩型で絞らない: 歩数はどの値でも (あふれる時刻は進めない)
-    #[flux_rs::spec(fn(&mut Self, u64) -> ())]
-    fn ran(&mut self, steps: u64) {
-        if let Time::Virtual(now) = self.time {
-            self.time = Time::Virtual(now.checked_add(Duration::from_nanos(VIRTUAL_STEP.nanos().saturating_mul(steps))).unwrap_or(now));
+    fn ran(&mut self, work: Work) {
+        if let Time::Virtual(time) = self.time {
+            self.time = Time::Virtual(time.worked(work));
         }
     }
 }

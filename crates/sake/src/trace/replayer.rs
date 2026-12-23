@@ -13,7 +13,7 @@ use kome::{Instant, InstanceId, IoId};
 
 use super::recorder::ticket_key;
 use super::{Divergence, Event, FrameKey, IoKey, PageKey, Polled, SoundKey};
-use crate::host::{Browser, Page, Change, Clock, WallClock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use crate::host::{Browser, Page, Change, Clock, WallClock, Work, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 
 /// 記録を再生するホスト。
 #[derive(Debug)]
@@ -245,13 +245,10 @@ impl Clock for Replayer {
     }
 
     /// # 契約
-    /// - 後: 次の記録が同じ命令の数の `Ran` なら位置を進め、何も返さない。違えば食い違いを覚えて何もしない @test(any_recorded_run_replays_the_same)
+    /// - 後: 次の記録が同じ仕事の `Ran` なら位置を進め、何も返さない。違えば食い違いを覚えて何もしない @test(any_recorded_run_replays_the_same)
     /// - 変える: self.at, self.divergence
-    ///
-    /// 篩型で絞らない: 歩数はどの値でも (記録するだけ)
-    #[flux_rs::spec(fn(&mut Self, u64))]
-    fn ran(&mut self, steps: u64) {
-        self.take(|| format!("ran {steps}"), |event| matches!(event, Event::Ran { steps: s } if *s == steps));
+    fn ran(&mut self, work: Work) {
+        self.take(|| format!("ran {} {}", work.steps, work.pixels), |event| matches!(event, Event::Ran { work: recorded } if *recorded == work));
     }
 }
 

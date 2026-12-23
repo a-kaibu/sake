@@ -5,7 +5,7 @@ use std::collections::VecDeque;
 
 use kome::{HostError, Instant, InstanceId, IoId, IoOutcome};
 use sake::text::Wtf8;
-use sake::host::{Browser, Page, Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use sake::host::{Browser, Page, Change, Clock, WallClock, Work, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 
 use sake_linux::input;
 
@@ -225,10 +225,7 @@ impl Clock for JsHost {
         imports::sleep_until(at.nanos());
     }
 
-    ///
-    /// 篩型で絞らない: 歩数はどの値でも (受け流すだけ)
-    #[flux_rs::spec(fn(&mut Self, u64) -> ())]
-    fn ran(&mut self, _steps: u64) {}
+    fn ran(&mut self, _work: Work) {}
 }
 
 impl Screen for JsHost {

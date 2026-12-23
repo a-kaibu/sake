@@ -12,7 +12,7 @@ use kome::{Instant, InstanceId, IoId, IoOutcome};
 use super::recorder::ticket_key;
 use super::{Event, IoKey, Polled};
 use crate::guest::host_len;
-use crate::host::{Browser, Page, Change, Clock, WallClock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Pending, Opened, Ready, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use crate::host::{Browser, Page, Change, Clock, WallClock, Work, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Pending, Opened, Ready, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 
 /// 縮め方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -91,7 +91,7 @@ impl Scripted {
                 Event::Halted => {
                     halt_after.get_or_insert(ran);
                 }
-                Event::Ran { steps } => ran = ran.saturating_add(*steps),
+                Event::Ran { work } => ran = ran.saturating_add(work.steps),
                 Event::Open { path, how, result } => opens.push((path.clone(), *how, *result)),
                 Event::Change { path, change, result } => changes.push((path.clone(), *change, *result)),
                 Event::Relocate { from, to, how, result } => relocations.push((from.clone(), to.clone(), *how, *result)),
@@ -351,11 +351,8 @@ impl Clock for Scripted {
     /// # 契約
     /// - 後: 実行した命令の数を足す (u64 の上限で止まる) @test(a_halting_host_is_recorded_and_replayed)
     /// - 変える: self.ran
-    ///
-    /// 篩型で絞らない: 歩数はどの値でも (記録するだけ)
-    #[flux_rs::spec(fn(&mut Self, u64))]
-    fn ran(&mut self, steps: u64) {
-        self.ran = self.ran.saturating_add(steps);
+    fn ran(&mut self, work: Work) {
+        self.ran = self.ran.saturating_add(work.steps);
     }
 }
 

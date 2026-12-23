@@ -30,7 +30,7 @@ use kome::{Instant, IoId, IoOutcome, Limits};
 use sha2::{Digest, Sha256};
 
 use crate::end::End;
-use crate::host::{Change, FileToken, Host, HostPath, WallClock, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, StorageError, Stream, Transfer};
+use crate::host::{Change, FileToken, Host, HostPath, WallClock, Work, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, StorageError, Stream, Transfer};
 use crate::run::{CodePage, Executor, Options, Outcome, Program, Screen, Speakers, run_program};
 
 /// 記録の形式の版。
@@ -184,8 +184,8 @@ pub enum Event {
     },
     /// [`crate::host::Clock::ran`]。
     Ran {
-        /// 命令の数。
-        steps: u64,
+        /// した仕事。
+        work: Work,
     },
     /// [`crate::host::Input::input`]。
     Input {

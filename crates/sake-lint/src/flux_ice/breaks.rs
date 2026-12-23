@@ -410,8 +410,8 @@ fn borrowed_loop(repo: &mut Repo) {
 fn variant_write(repo: &mut Repo) {
     repo.edit("crates/sake-host-native/src/lib.rs", |text| {
         text.replacen(
-            "if let Time::Virtual(now) = self.time {\n            self.time = Time::Virtual(now.max(at));\n",
-            &["if let Time::Virtual(now) = ", "&mut self.time {\n            *now = (*now).max(at);\n"].concat(),
+            "if let Time::Virtual(time) = self.time {\n            self.time = Time::Virtual(time.slept(at));\n",
+            &["if let Time::Virtual(time) = ", "&mut self.time {\n            *time = time.slept(at);\n"].concat(),
             1,
         )
     });

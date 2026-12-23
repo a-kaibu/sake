@@ -169,6 +169,7 @@ static void cancelling(BOOL with_function) {
     for (i = 0; i < 4; i++) {
         cancel_context[i] = NULL;
         cancel_cleanup[i] = NULL;
+        cancel_count[i] = 0;
         final_calls[i] = 0;
         final_instance[i] = FALSE;
     }

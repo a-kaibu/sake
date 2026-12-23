@@ -5,7 +5,7 @@
 
 use kome::{Instant, InstanceId, IoId};
 use sake::host::input::{Input, InputEvent};
-use sake::host::{Browser, Page, Change, Clock, Console, Control, FileToken, Finished, Frame, HostPath, Listed, OpenHow, Opened, Ready, Relocation, Sound, Speaker, Screen, Namespace, Transfers, StorageError, Stream, Ticket, Transfer, WallClock};
+use sake::host::{Browser, Page, Change, Clock, Console, Control, FileToken, Finished, Frame, HostPath, Listed, OpenHow, Opened, Ready, Relocation, Sound, Speaker, Screen, Namespace, Transfers, StorageError, Stream, Ticket, Transfer, WallClock, Work};
 
 /// ホストの境界の数。欄を足したら [`Crossings::rows`] にも並べる (分けて読むので、並べ忘れるとビルドが通らない)。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -228,9 +228,9 @@ impl<H: Clock> Clock for Tally<H> {
         self.inner.sleep_until(at);
     }
 
-    fn ran(&mut self, steps: u64) {
+    fn ran(&mut self, work: Work) {
         bump(&mut self.crossings.ran);
-        self.inner.ran(steps);
+        self.inner.ran(work);
     }
 }
 

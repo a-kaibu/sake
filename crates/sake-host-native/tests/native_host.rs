@@ -304,8 +304,8 @@ mod native_host {
         let mut host = NativeHost::new(dir.path().to_path_buf()).with_virtual_clock();
         assert_eq!(host.now(), kome::Instant::ZERO);
         assert_eq!(host.wall(), sake::host::WallClock::FIXED);
-        host.ran(1_500);
-        assert_eq!(host.now().nanos(), 1_500 * sake_host_native::VIRTUAL_STEP.nanos());
+        host.ran(sake::host::Work { steps: 1_500, pixels: 640 });
+        assert_eq!(host.now().nanos(), 15_640);
         let started = std::time::Instant::now();
         host.sleep_until(kome::Instant::from_nanos(10_000_000_000));
         assert!(started.elapsed() < std::time::Duration::from_secs(1), "仮想の時計の眠りは実時間で待たない");

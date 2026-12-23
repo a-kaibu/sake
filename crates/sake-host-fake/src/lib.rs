@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 
-use sake::host::{Browser, Page, Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Output, Pending, Opened, Ready, Relocate, Relocation, Sound, SoundStream, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use sake::host::{Browser, Page, Change, Clock, WallClock, Work, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Output, Pending, Opened, Ready, Relocate, Relocation, Sound, SoundStream, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 use sake::svc::audio::Ring;
 use sake::guest::{host_len, len64};
 use sake::run::{Options, Outcome, Program, Reference, run_program};
@@ -517,12 +517,9 @@ impl Clock for FakeHost {
     }
 
     /// # 契約
-    /// - 後: 命令の数に `steps` を足し、仮想の時刻を一つの命令の時間の `steps` 倍だけ (あふれれば進めずに) 進める @test(the_fake_host_follows_the_model)
+    /// - 後: 命令の数を足し、仮想の時刻を一つの命令の時間の命令の数倍だけ (あふれれば進めずに) 進める。画素では進めない (この時計の進み方は試験が決める) @test(the_fake_host_follows_the_model)
     /// - 変える: self.now, self.ran
-    ///
-    /// 篩型で絞らない: 歩数はどの値でも (記録するだけ)
-    #[flux_rs::spec(fn(&mut Self, u64) -> ())]
-    fn ran(&mut self, steps: u64) {
+    fn ran(&mut self, Work { steps, pixels: _ }: Work) {
         self.ran = self.ran.saturating_add(steps);
         let nanos = self.behavior.step_cost.nanos().saturating_mul(steps);
         self.now = self.now.checked_add(Duration::from_nanos(nanos)).unwrap_or(self.now);

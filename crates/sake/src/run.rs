@@ -14,7 +14,7 @@ use sake_cpu::fpu::FloatPending;
 use sake_cpu::inst::Trap;
 
 use crate::end::{Broken, Detail, End, Exception, Touch, Unsupported, Violation};
-use crate::host::{Host, InputEvent, Output, Ready};
+use crate::host::{Drawn, Host, InputEvent, Output, Ready};
 use crate::mem::Backings;
 use crate::pe;
 use crate::win::error::{
@@ -81,6 +81,8 @@ pub(crate) struct Runtime<H: Host, X: Executor> {
     host: H,
     executor: X,
     outgoing: BTreeMap<IoId, Outgoing>,
+    /// 互換層が写して、まだホストへ知らせていない画素の数。
+    drawn: Drawn,
     /// 互換層が出し、まだ渡し先へ移していない出力。
     outputs: Vec<Output>,
     /// 渡し方が [`Delivery::Hold`] のとき、取り出されるのを待つ出力。
@@ -286,6 +288,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             host,
             executor,
             outgoing: BTreeMap::new(),
+            drawn: Drawn::default(),
             outputs: Vec::new(),
             held: VecDeque::new(),
             inputs: VecDeque::new(),
@@ -431,9 +434,9 @@ impl<H: Host, X: Executor> Runtime<H, X> {
 
     /// # 契約
     /// - 後: kome・実体・ホスト・出す要求・出力を互換層へ貸す環境
-    /// - 変える: self.backings, self.host, self.kernel, self.outgoing, self.outputs, self.region
+    /// - 変える: self.backings, self.drawn, self.host, self.kernel, self.outgoing, self.outputs, self.region
     fn env(&mut self) -> Env<'_> {
-        Env::new(&mut self.kernel, &mut self.backings, &mut self.region, &mut self.host, &mut self.outgoing, &mut self.outputs)
+        Env::new(&mut self.kernel, &mut self.backings, &mut self.region, &mut self.host, &mut self.outgoing, &mut self.drawn, &mut self.outputs)
     }
 
     /// kome の時刻をホストの時刻まで進め、その時刻までの期限を全て処理し終える。
@@ -646,7 +649,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             return Err(End::Broken(Broken::Memory(broken)));
         }
         self.steps = self.steps.saturating_add(ran.steps);
-        self.host.ran(ran.steps);
+        self.host.ran(self.drawn.with(ran.steps));
         win.set_cpu(thread, cpu)?;
         let stop = match ran.exit {
             // 貸した量を使い切った。手前で止めたのは実行の手数の上限 (Options::step_limit) で、

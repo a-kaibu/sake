@@ -1,3 +1,5 @@
+sake host::virtual_time::tests::drawn_pixels_are_reported_once
+sake host::virtual_time::tests::virtual_time_moves_only_with_work_and_sleeps
 sake pe::exports::tests::malformed_names_and_ordinals_are_refused
 sake pe::exports::tests::names_share_one_buffer_and_find_their_exports
 sake pe::seh::tests::safe_handlers_follow_the_image_marks

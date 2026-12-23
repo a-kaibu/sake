@@ -65,11 +65,8 @@ impl<T: Clock + ?Sized> Clock for &mut T {
         (**self).sleep_until(at);
     }
 
-    ///
-    /// 篩型で絞らない: 歩数はどの値でも (記録するだけ)
-    #[flux_rs::spec(fn(&mut Self, u64))]
-    fn ran(&mut self, steps: u64) {
-        (**self).ran(steps);
+    fn ran(&mut self, work: super::Work) {
+        (**self).ran(work);
     }
 }
 
