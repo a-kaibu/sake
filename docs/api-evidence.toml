@@ -726,6 +726,7 @@ apis = [
     "d3d9!IDirect3DSurface9::AddRef", "d3d9!IDirect3DSurface9::Release", "d3d9!IDirect3DTexture9::AddRef", "d3d9!IDirect3DTexture9::Release",
     "d3d9!IDirect3DVertexBuffer9::AddRef", "d3d9!IDirect3DVertexBuffer9::Release", "d3d9!IDirect3DVertexDeclaration9::AddRef", "d3d9!IDirect3DVertexDeclaration9::Release",
     "d3d9!IDirect3DPixelShader9::AddRef", "d3d9!IDirect3DPixelShader9::Release", "d3d9!IDirect3DVertexShader9::AddRef", "d3d9!IDirect3DVertexShader9::Release",
+    "d3d9!IDirect3DIndexBuffer9::AddRef", "d3d9!IDirect3DIndexBuffer9::Release",
 ]
 clauses = []
 kani = "d3d9_reference_counts"
@@ -753,10 +754,35 @@ apis = [
     "d3d9!IDirect3DVertexBuffer9::Lock", "d3d9!IDirect3DVertexBuffer9::Unlock", "d3d9!IDirect3DDevice9::CreateRenderTarget", "d3d9!IDirect3DDevice9::GetAvailableTextureMem",
     "d3d9!IDirect3DDevice9::StretchRect", "d3d9!IDirect3DPixelShader9::GetDevice", "d3d9!IDirect3DPixelShader9::GetFunction", "d3d9!IDirect3DVertexShader9::GetDevice",
     "d3d9!IDirect3DVertexShader9::GetFunction",
+    "d3d9!IDirect3D9::QueryInterface", "d3d9!IDirect3DDevice9::BeginStateBlock", "d3d9!IDirect3DDevice9::ColorFill", "d3d9!IDirect3DDevice9::EndStateBlock",
+    "d3d9!IDirect3DDevice9::GetClipPlane", "d3d9!IDirect3DDevice9::GetClipStatus", "d3d9!IDirect3DDevice9::GetCurrentTexturePalette", "d3d9!IDirect3DDevice9::GetGammaRamp",
+    "d3d9!IDirect3DDevice9::GetIndices", "d3d9!IDirect3DDevice9::GetLight", "d3d9!IDirect3DDevice9::GetLightEnable", "d3d9!IDirect3DDevice9::GetMaterial",
+    "d3d9!IDirect3DDevice9::GetNPatchMode", "d3d9!IDirect3DDevice9::GetPaletteEntries", "d3d9!IDirect3DDevice9::GetPixelShader", "d3d9!IDirect3DDevice9::GetPixelShaderConstantB",
+    "d3d9!IDirect3DDevice9::GetPixelShaderConstantF", "d3d9!IDirect3DDevice9::GetPixelShaderConstantI", "d3d9!IDirect3DDevice9::GetScissorRect", "d3d9!IDirect3DDevice9::GetSoftwareVertexProcessing",
+    "d3d9!IDirect3DDevice9::GetStreamSourceFreq", "d3d9!IDirect3DDevice9::GetVertexDeclaration", "d3d9!IDirect3DDevice9::GetVertexShader", "d3d9!IDirect3DDevice9::GetVertexShaderConstantB",
+    "d3d9!IDirect3DDevice9::GetVertexShaderConstantF", "d3d9!IDirect3DDevice9::GetVertexShaderConstantI", "d3d9!IDirect3DDevice9::LightEnable", "d3d9!IDirect3DDevice9::MultiplyTransform",
+    "d3d9!IDirect3DDevice9::QueryInterface", "d3d9!IDirect3DDevice9::SetClipPlane", "d3d9!IDirect3DDevice9::SetClipStatus", "d3d9!IDirect3DDevice9::SetCurrentTexturePalette",
+    "d3d9!IDirect3DDevice9::SetGammaRamp", "d3d9!IDirect3DDevice9::SetIndices", "d3d9!IDirect3DDevice9::SetLight", "d3d9!IDirect3DDevice9::SetMaterial",
+    "d3d9!IDirect3DDevice9::SetNPatchMode", "d3d9!IDirect3DDevice9::SetPaletteEntries", "d3d9!IDirect3DDevice9::SetPixelShader", "d3d9!IDirect3DDevice9::SetPixelShaderConstantB",
+    "d3d9!IDirect3DDevice9::SetPixelShaderConstantF", "d3d9!IDirect3DDevice9::SetPixelShaderConstantI", "d3d9!IDirect3DDevice9::SetScissorRect", "d3d9!IDirect3DDevice9::SetSoftwareVertexProcessing",
+    "d3d9!IDirect3DDevice9::SetVertexDeclaration", "d3d9!IDirect3DDevice9::SetVertexShader", "d3d9!IDirect3DDevice9::SetVertexShaderConstantB", "d3d9!IDirect3DDevice9::SetVertexShaderConstantF",
+    "d3d9!IDirect3DDevice9::SetVertexShaderConstantI", "d3d9!IDirect3DDevice9::ShowCursor", "d3d9!IDirect3DIndexBuffer9::FreePrivateData", "d3d9!IDirect3DIndexBuffer9::GetDesc",
+    "d3d9!IDirect3DIndexBuffer9::GetDevice", "d3d9!IDirect3DIndexBuffer9::GetPriority", "d3d9!IDirect3DIndexBuffer9::GetPrivateData", "d3d9!IDirect3DIndexBuffer9::GetType",
+    "d3d9!IDirect3DIndexBuffer9::Lock", "d3d9!IDirect3DIndexBuffer9::PreLoad", "d3d9!IDirect3DIndexBuffer9::QueryInterface", "d3d9!IDirect3DIndexBuffer9::SetPriority",
+    "d3d9!IDirect3DIndexBuffer9::SetPrivateData", "d3d9!IDirect3DIndexBuffer9::Unlock", "d3d9!IDirect3DStateBlock9::Apply", "d3d9!IDirect3DStateBlock9::Capture",
+    "d3d9!IDirect3DStateBlock9::GetDevice", "d3d9!IDirect3DSurface9::FreePrivateData", "d3d9!IDirect3DSurface9::GetContainer", "d3d9!IDirect3DSurface9::GetDevice",
+    "d3d9!IDirect3DSurface9::GetPriority", "d3d9!IDirect3DSurface9::GetPrivateData", "d3d9!IDirect3DSurface9::PreLoad", "d3d9!IDirect3DSurface9::QueryInterface",
+    "d3d9!IDirect3DSurface9::SetPriority", "d3d9!IDirect3DSurface9::SetPrivateData", "d3d9!IDirect3DTexture9::FreePrivateData", "d3d9!IDirect3DTexture9::GenerateMipSubLevels",
+    "d3d9!IDirect3DTexture9::GetAutoGenFilterType", "d3d9!IDirect3DTexture9::GetDevice", "d3d9!IDirect3DTexture9::GetLOD", "d3d9!IDirect3DTexture9::GetPriority",
+    "d3d9!IDirect3DTexture9::GetPrivateData", "d3d9!IDirect3DTexture9::PreLoad", "d3d9!IDirect3DTexture9::QueryInterface", "d3d9!IDirect3DTexture9::SetAutoGenFilterType",
+    "d3d9!IDirect3DTexture9::SetLOD", "d3d9!IDirect3DTexture9::SetPriority", "d3d9!IDirect3DTexture9::SetPrivateData", "d3d9!IDirect3DVertexBuffer9::FreePrivateData",
+    "d3d9!IDirect3DVertexBuffer9::GetDevice", "d3d9!IDirect3DVertexBuffer9::GetPriority", "d3d9!IDirect3DVertexBuffer9::GetPrivateData", "d3d9!IDirect3DVertexBuffer9::PreLoad",
+    "d3d9!IDirect3DVertexBuffer9::QueryInterface", "d3d9!IDirect3DVertexBuffer9::SetPriority", "d3d9!IDirect3DVertexBuffer9::SetPrivateData", "d3d9!IDirect3DVertexDeclaration9::GetDeclaration",
+    "d3d9!IDirect3DVertexDeclaration9::GetDevice", "d3d9!IDirect3DVertexDeclaration9::QueryInterface",
 ]
 clauses = []
 kani = "d3d9_kind_interfaces"
-domain = "オブジェクトの種類が呼べる方法の表を決めること。方法ごとの答えは guest/d3d9init.c・d3d9caps.c・d3d9pure.c・d3d9perf.c・d3d9state.c・d3d9tex.c・d3d9draw.c・d3d9coord.c・d3d9frame.c・d3d9view.c の縦断試験"
+domain = "オブジェクトの種類が呼べる方法の表を決めること。方法ごとの答えは guest/d3d9init.c・d3d9caps.c・d3d9pure.c・d3d9perf.c・d3d9state.c・d3d9tex.c・d3d9draw.c・d3d9coord.c・d3d9frame.c・d3d9view.c・d3d9param.c・d3d9own.c・d3d9block.c・d3d9copy.c・d3d9bind.c の縦断試験"
 
 [[check]]
 apis = [
@@ -2146,6 +2172,12 @@ kani = "d3d9_clear_rects"
 domain = "矩形と描く先の重なり"
 
 [[check]]
+apis = ["d3d9!IDirect3DDevice9::CreateIndexBuffer", "d3d9!IDirect3DDevice9::DrawIndexedPrimitiveUP"]
+clauses = []
+kani = "d3d9_index_widths"
+domain = "受けるインデックスの形式と幅。引いた頂点は guest/d3d9copy.c の縦断試験"
+
+[[check]]
 apis = ["d3d9!IDirect3DDevice9::CreatePixelShader", "d3d9!IDirect3DDevice9::CreateVertexShader", "d3d9!IDirect3DShaderValidator9::Instruction"]
 clauses = []
 kani = "d3d9_operand_counts"
@@ -2164,10 +2196,22 @@ kani = "d3d9_shader_registers"
 domain = "任意の 32 ビットの元の語と、書いた成分・標本したテクスチャの全ての組で、ps_1_1 が読めるレジスタだけを受けること。命令の順と作ったオブジェクトは試験 only_sound_shaders_are_taken と guest/d3d9shade.c の縦断試験"
 
 [[check]]
+apis = ["d3d9!IDirect3DDevice9::CreateStateBlock"]
+clauses = []
+kani = "d3d9_block_sources"
+domain = "種類を渡して作るブロックが値を写す元の番号。写した値と適用は guest/d3d9block.c の縦断試験"
+
+[[check]]
 apis = ["d3d9!IDirect3DDevice9::CreateVertexDeclaration"]
 clauses = []
 kani = "d3d9_plain_elements"
 domain = "受ける頂点の要素"
+
+[[check]]
+apis = ["d3d9!IDirect3DDevice9::DrawIndexedPrimitive", "d3d9!IDirect3DDevice9::DrawPrimitive"]
+clauses = []
+kani = "d3d9_vertex_counts"
+domain = "図形の頂点の数。描いた画素は guest/d3d9draw.c と guest/d3d9copy.c の縦断試験"
 
 [[check]]
 apis = ["d3d9!IDirect3DDevice9::DrawPrimitive", "d3d9!IDirect3DDevice9::DrawPrimitiveUP"]
@@ -2212,6 +2256,12 @@ kani = "d3d9_texture_memory"
 domain = "任意の 64 ビットの使った量の答え。使った量の数え方は guest/d3d9view.c の縦断試験"
 
 [[check]]
+apis = ["d3d9!IDirect3DDevice9::GetFVF", "d3d9!IDirect3DDevice9::GetVertexDeclaration", "d3d9!IDirect3DDevice9::SetFVF", "d3d9!IDirect3DDevice9::SetVertexDeclaration"]
+clauses = []
+kani = "d3d9_layout_round_trip"
+domain = "据えた頂点の並びを覚える三語の往復。据え方ごとの答えは guest/d3d9own.c の縦断試験"
+
+[[check]]
 apis = ["d3d9!IDirect3DDevice9::GetRasterStatus"]
 clauses = []
 kani = "d3d9_raster_wraps"
@@ -2222,6 +2272,30 @@ apis = ["d3d9!IDirect3DDevice9::SetDialogBoxMode"]
 clauses = []
 kani = "d3d9_dialog_answers"
 domain = "場面の中と外。装置を引く所は guest/d3d9pal.c の縦断試験"
+
+[[check]]
+apis = ["d3d9!IDirect3DDevice9::SetStreamSourceFreq"]
+clauses = []
+kani = "d3d9_stream_frequencies"
+domain = "受ける割合。覚えた値は guest/d3d9param.c の縦断試験"
+
+[[check]]
+apis = ["d3d9!IDirect3DDevice9::StretchRect"]
+clauses = []
+kani = "d3d9_scaled_blend_stays_between"
+domain = "混ぜた値が二つの値の間にあること。画素の値は guest/d3d9stretch.c の縦断試験"
+
+[[check]]
+apis = ["d3d9!IDirect3DDevice9::StretchRect"]
+clauses = []
+kani = "d3d9_scaled_reach_stays_inside"
+domain = "読む画素が面の中で、重みが全て以下であること。画素の値は guest/d3d9stretch.c の縦断試験"
+
+[[check]]
+apis = ["d3d9!IDirect3DDevice9::UpdateSurface"]
+clauses = []
+kani = "d3d9_copies_stay_inside"
+domain = "受ける写した先の左上と、写す矩形の幅と高さ。写した画素は guest/d3d9copy.c の縦断試験"
 
 [[check]]
 apis = ["d3d9!IDirect3DShaderValidator9::Instruction"]
