@@ -64,6 +64,7 @@ pub(crate) fn reach<M: Isa, I: Iterator<Item = Value>>(block: &Block<M>, roots: 
 /// - 後: `need` の `at` 番が真で、`done` の `at` 番が偽なら真 (範囲の外は偽) @test(optimized_blocks_run_the_same_as_the_reference) @test(x64_modules_run_the_same_as_the_reference)
 ///
 /// 篩型で絞らない: 位置はどの値でも (外なら偽)
+#[cfg(test)]
 #[flux_rs::spec(fn(&[bool], &[bool], usize) -> bool)]
 pub(crate) fn pending(need: &[bool], done: &[bool], at: usize) -> bool {
     need.get(at) == Some(&true) && done.get(at) == Some(&false)

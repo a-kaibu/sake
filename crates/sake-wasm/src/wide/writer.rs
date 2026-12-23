@@ -11,7 +11,7 @@ use crate::abi::{Code, Stored};
 use crate::body::Body;
 use crate::divide::Stack;
 use crate::emit::at;
-use crate::plan::{DONE, alloc_flags, if_repeating, next_round, pending, reach};
+use crate::plan::{DONE, if_repeating, next_round, pending_order};
 
 /// 関数の番号 (import の順)。
 pub(super) const LOAD: u32 = 0;
@@ -42,6 +42,9 @@ pub(super) struct Writer<'a, M: Target> {
     pub(super) order: Vec<usize>,
     /// [`Writer::order`] のうち、次に見る位置。
     pub(super) next: usize,
+    /// 抜け道で使い回す値の印と順番。
+    pub(super) need: Vec<bool>,
+    pub(super) pending: Vec<usize>,
     /// 使う所で式のまま書く値。
     pub(super) inline: Vec<bool>,
     /// 作用の番号ごとの、その値の番号。
@@ -500,13 +503,14 @@ impl<M: Target> Writer<'_, M> {
 
     /// 命令 `step` の後の状態を記憶へ書く。
     fn store_state(&mut self, step: &Step<M>) {
-        let mut need = alloc_flags(self.block.nodes.len());
-        let top = reach(self.block, uses(self.block, &self.kept, step).into_iter(), &mut need);
-        for at in 0..=top {
-            if pending(&need, &self.done, at) {
-                self.compute(at);
-            }
+        let mut need = core::mem::take(&mut self.need);
+        let mut pending = core::mem::take(&mut self.pending);
+        pending_order(self.block, uses(self.block, &self.kept, step).into_iter(), &self.done, &mut need, &mut pending);
+        for at in pending.iter().copied() {
+            self.compute(at);
         }
+        self.need = need;
+        self.pending = pending;
         for (input, value) in M::outs(step.after()) {
             if !stays(self.block, &self.kept, input, value) {
                 self.op(Instruction::I32Const(0));
