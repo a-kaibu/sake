@@ -61,11 +61,8 @@ use crate::{Repo, Report};
 /// # 契約
 /// - 後: 止まる形の行なら、その理由
 fn chained(line: &str) -> Option<&'static str> {
-    if line.split_once(".take_while(|").is_some_and(|(_, rest)| rest.contains(").last()")) {
-        return Some("閉包の take_while の後に last を続けると Flux が ICE で止まる (projections.rs の impossible case reached。次の一つを見る while let で進める)");
-    }
-    if line.split_once(".take_while(|").is_some_and(|(_, rest)| rest.contains(").fold(")) {
-        return Some("閉包の take_while の後に fold を続けると Flux が ICE で止まる (projections.rs の impossible case reached。for 文と break で足す)");
+    if line.split_once(".take_while(|").is_some_and(|(_, rest)| rest.contains(").last()") || rest.contains(").fold(")) {
+        return Some("閉包の take_while の後に last か fold を続けると Flux が ICE で止まる (projections.rs の impossible case reached。次の一つを見る while let か、for 文と break で進める)");
     }
     let filtered = [".iter().filter(|(", ".enumerate().filter(|(", ").filter(|&("].iter().find_map(|mark| line.split_once(mark));
     if filtered.is_some_and(|(_, rest)| rest.contains(".map(|(")) {
@@ -499,11 +496,7 @@ fn broken(rest: &[u8], lacking: usize) -> bool {
 }
 ";
 
-const SUMMED: &str = "
-fn broken(cells: &[Cell]) -> i64 {
-    cells.iter().take_while(|cell| cell.blank).fold(0_i64, |sum, cell| sum.saturating_add(cell.width))
-}
-";
+const SUMMED: &str = "fn broken(cells: &[Cell]) -> i64 { cells.iter().take_while(|cell| cell.blank).fold(0_i64, |sum, cell| sum.saturating_add(cell.width)) }\n";
 
 /// 自己試験: 始めの空白の幅を、take_while と fold で足す。
 pub(super) fn summed(repo: &mut Repo) {
