@@ -20,21 +20,13 @@ git worktree remove --force "$before" 2>/dev/null || rm -rf "$before"
 git worktree prune
 git worktree add --detach "$before" "$base"
 
-# 変更前と変更後を同じ作り方で作る (作り方が違うと、前後の比較が設定の差を測る)。置き場が別なので、二つの木を並べて作る。
-build() {
-    cd "$1"
-    export CARGO_TARGET_DIR="$PWD/target"
-    cargo build -p sake-node --target wasm32-unknown-unknown --release --locked
-    cargo build -p sake-cli --release --locked
-}
-mkdir -p target/bench
-(build "$before") > target/bench/before.log 2>&1 &
-building=$!
-(build .)
-if ! wait "$building"; then
-    cat target/bench/before.log >&2
-    exit 1
-fi
+# 変更前と変更後を同じ作り方で作る (作り方が違うと、前後の比較が設定の差を測る)。順に作る: 機械語を作る段は一つでも CPU を使い切り、
+# 二つを並べると CI で 592 秒が 780 秒になった。型の検査の段は一つのスレッドだけなので、rustc-parallel.sh で並べる。
+export RUSTC_WRAPPER="$PWD/scripts/ci/rustc-parallel.sh"
+for tree in "$before" .; do
+    (cd "$tree" && CARGO_TARGET_DIR="$PWD/target" cargo build -p sake-node --target wasm32-unknown-unknown --release --locked)
+    (cd "$tree" && CARGO_TARGET_DIR="$PWD/target" cargo build -p sake-cli --release --locked)
+done
 
 node node/bench.mjs "$wasm" "$guests" --against "$before"
 
