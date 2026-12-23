@@ -45,6 +45,26 @@ fn one_block_batches_to_its_own_module() {
     let mut longer = block.wasm.clone();
     longer.push(0);
     assert_eq!(Batch::of(&[&longer]), None);
+
+    // The element count itself takes two LEB128 bytes at 128.
+    // Check that the direct code-section encoding retains each body.
+    let repeated = vec![block.wasm.as_slice(); 128];
+    let batch = Batch::of(&repeated).unwrap();
+    assert_eq!(batch.count(), repeated.len());
+    wasmparser::Validator::new().validate_all(batch.bytes()).unwrap();
+    let expected = wasmparser::Parser::new(0)
+        .parse_all(&block.wasm)
+        .find_map(|payload| {
+            let wasmparser::Payload::CodeSectionEntry(body) = payload.unwrap() else { return None };
+            Some(body.as_bytes())
+        }).unwrap();
+    let bodies: Vec<_> = wasmparser::Parser::new(0)
+        .parse_all(batch.bytes())
+        .filter_map(|payload| {
+            let wasmparser::Payload::CodeSectionEntry(body) = payload.unwrap() else { return None };
+            Some(body.as_bytes())
+        }).collect();
+    assert_eq!(bodies, vec![expected; 128]);
 }
 
 #[test]
