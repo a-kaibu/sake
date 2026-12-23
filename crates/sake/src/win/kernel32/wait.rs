@@ -225,7 +225,7 @@ pub(in crate::win) const fn unwaitable(handle: Unwaitable) -> WinError {
 /// スレッドの置き場の待ち (SetThreadpoolWait) が断るときの例外に入る、無いハンドルの状態 (STATUS_INVALID_HANDLE)。
 const STATUS_INVALID_HANDLE: u32 = 0xC000_0008;
 
-/// 写像のハンドルの状態 (STATUS_ACCESS_DENIED)。
+/// 写像と、待つ権利の無いスレッドのハンドルの状態 (STATUS_ACCESS_DENIED)。
 const STATUS_ACCESS_DENIED: u32 = 0xC000_0022;
 
 /// ミューテックスのハンドルの状態 (guest/tptimer.golden の wait.mutex)。
@@ -235,7 +235,7 @@ const STATUS_MUTANT_REFUSED: u32 = 0xC000_00F1;
 ///
 /// # 契約
 /// - 拒む: [`Waitable::Refused`] なら、その使い方の `Err`
-/// - 後: 合図は 0、mutex は 0xC00000F1、無いハンドルは STATUS_INVALID_HANDLE、写像は STATUS_ACCESS_DENIED @kani(pool_wait_refusals) @test(sake::guests tptimer::the_default_host_matches_windows)
+/// - 後: 合図は 0、mutex は 0xC00000F1、無いハンドルは STATUS_INVALID_HANDLE、写像と、待つ権利の無いスレッドのハンドルは STATUS_ACCESS_DENIED @kani(pool_wait_refusals) @test(sake::guests tptimer::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 識別はどの値でも (種類を見るだけ)
 #[flux_rs::spec(fn(&Waitable) -> Result<u32, Kernel32Case>)]
@@ -244,7 +244,7 @@ const fn refusal(target: &Waitable) -> Result<u32, Kernel32Case> {
         Waitable::Object(_) => Ok(0),
         Waitable::Mutex(_) => Ok(STATUS_MUTANT_REFUSED),
         Waitable::Failed(Unwaitable::Missing) => Ok(STATUS_INVALID_HANDLE),
-        Waitable::Failed(Unwaitable::Section) => Ok(STATUS_ACCESS_DENIED),
+        Waitable::Failed(Unwaitable::Section | Unwaitable::Forbidden) => Ok(STATUS_ACCESS_DENIED),
         Waitable::Refused(case) => Err(*case),
     }
 }
