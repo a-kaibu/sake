@@ -4272,6 +4272,55 @@ test = "sake::guests gdipdraw::the_default_host_matches_windows"
 domain = "16 ビットの全ての位置と終わり、32 ビットの全ての誤差 (Walk::step)"
 
 [[check]]
+apis = ["gdiplus!GdipDrawString"]
+clauses = []
+kani = "gdiplus_font_decorations"
+test = "sake::guests gdipstr::the_default_host_matches_windows"
+domain = "書式と面の旗と太さの全ての値 (is_restyled・is_emboldened)"
+
+[[check]]
+apis = ["gdiplus!GdipDrawString"]
+clauses = []
+kani = "gdiplus_printed_inks"
+test = "sake::guests gdipink::the_default_host_matches_windows"
+domain = "筆の色と薄める濃さの全ての値 (Pigment)"
+
+[[check]]
+apis = ["gdiplus!GdipDrawString"]
+clauses = []
+kani = "gdiplus_printed_spans"
+test = "sake::guests gdipover::the_default_host_matches_windows"
+domain = "描く位置・切る範囲・絵の幅の全ての値 (within)"
+
+[[check]]
+apis = ["gdiplus!GdipDrawString"]
+clauses = []
+kani = "gdiplus_text_even_shares"
+test = "sake::guests gdippace::the_default_host_matches_windows"
+domain = "8 ビットの全ての長さと、三つまでの数 (nearest・share)"
+
+[[check]]
+apis = ["gdiplus!GdipDrawString"]
+clauses = []
+kani = "gdiplus_text_hints"
+test = "sake::guests gdipauto::the_default_host_matches_windows"
+domain = "滑らかさの全 u32 (Hint::given・Hint::system)"
+
+[[check]]
+apis = ["gdiplus!GdipDrawString"]
+clauses = []
+kani = "gdiplus_text_inner_cells"
+test = "sake::guests gdippace::the_default_host_matches_windows"
+domain = "四つの字の、空白かの全ての組 (inner)"
+
+[[check]]
+apis = ["gdiplus!GdipDrawString"]
+clauses = []
+kani = "gdiplus_text_scripts"
+test = "sake::guests gdiprun::the_default_host_matches_windows"
+domain = "全ての種類の組と、区切らない字 (Script::starts)"
+
+[[check]]
 apis = ["gdiplus!GdipFillRectangle", "gdiplus!GdipFillRectangleI"]
 clauses = []
 kani = "gdiplus_covered_samples"
@@ -4382,6 +4431,13 @@ clauses = []
 kani = "gdiplus_page_units"
 test = "sake::guests gdipgfx::the_default_host_matches_windows"
 domain = "単位の番号の全 u32"
+
+[[check]]
+apis = ["gdiplus!GdipGetTextContrast", "gdiplus!GdipSetTextContrast"]
+clauses = []
+kani = "gdiplus_matrix_handles_differ"
+test = "sake::guests gdipink::the_default_host_matches_windows"
+domain = "渡した数の全 u32 の組"
 
 [[check]]
 apis = ["gdiplus!GdipIsEmptyRegion"]

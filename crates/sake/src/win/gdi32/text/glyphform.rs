@@ -13,7 +13,7 @@
 //!   GLYPHMETRICS だけを書く。大きいバッファは渡した大きさの全体を書く (形の後ろは 0)。最後のエラーは変えない。
 
 use super::bytecode::Ppem;
-use super::cleartype::{Point, Scan};
+use super::cleartype::{Dropout, Point, Scan};
 use super::sysface::Hinted;
 use super::{default_font, memfont_of, sysfont_of, system, system_error, wire};
 use crate::end::End;
@@ -157,7 +157,7 @@ fn covered(low: i64, high: i64) -> (i64, i64) {
 ///
 /// 篩型で絞らない: 番号はどの値でも (割るだけ)
 #[flux_rs::spec(fn((i64, i64), i64) -> (i64, i64))]
-fn pixels(covered: (i64, i64), samples: i64) -> (i64, i64) {
+pub(super) fn pixels(covered: (i64, i64), samples: i64) -> (i64, i64) {
     (floor_div(covered.0, samples), ceil_div(covered.1, samples))
 }
 
@@ -191,6 +191,45 @@ pub(super) struct Form {
     pub(super) rows: Vec<Vec<u8>>,
 }
 
+/// 輪郭を走査した標本。
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct Raster {
+    /// 黒い箱の標本の列 [始まり, 終わり)。
+    pub(super) columns: (i64, i64),
+    /// 黒い箱の標本の行 (上向き) [始まり, 終わり)。
+    pub(super) rows: (i64, i64),
+    /// 灯る標本の行 (下から) と、その小さい順の列。どれも黒い箱の中。
+    pub(super) lit: Vec<(i64, Vec<i64>)>,
+}
+
+/// 点が 1/64 画素の輪郭 `contours` を、一画素に横 `across`、縦 `down` の標本で走査する。細い所は `dropout` で補う。
+///
+/// # 契約
+/// - 拒む: 点の無い輪郭と、走査変換できない輪郭 ([`Scan::contour`]・[`Scan::spans`]) なら `None`
+/// - 後: 黒い箱は点の範囲の標本 ([`covered`])。箱の外に補う標本は、箱の端で灯る @test(the_letters_are_the_measured_ones)
+///
+/// 篩型で絞らない: 輪郭はどの形でも (走査するだけ)
+#[flux_rs::spec(fn(&[Vec<Point>], (i64, i64), Dropout) -> Option<Raster>)]
+pub(super) fn raster(contours: &[Vec<Point>], (across, down): (i64, i64), dropout: Dropout) -> Option<Raster> {
+    let placed: Vec<Vec<Point>> = contours.iter().map(|contour| contour.iter().map(|point| Point { x: sampled(point.x, across), y: sampled(point.y, down), on: point.on }).collect()).collect();
+    let range = |of: fn(&Point) -> i64| {
+        let all = || placed.iter().flatten().map(of);
+        all().min().zip(all().max())
+    };
+    let ((left, right), (bottom, top)) = (range(|point| point.x)?, range(|point| point.y)?);
+    let (columns, rows) = (covered(left, right), covered(bottom, top));
+    let mut scan = Scan::default();
+    for contour in &placed {
+        scan.contour(contour)?;
+    }
+    let mut by_row: BTreeMap<i64, Vec<(i64, i64)>> = BTreeMap::new();
+    for (row, spans) in scan.spans(dropout)? {
+        let (row, _) = clamped((row, row.saturating_add(1)), rows);
+        by_row.entry(row).or_default().extend(spans.into_iter().map(|span| clamped(span, columns)));
+    }
+    Some(Raster { columns, rows, lit: by_row.into_iter().map(|(row, spans)| (row, lit(spans))).collect() })
+}
+
 /// 命令を実行した輪郭の座標 `units` (1/64 画素) の、1 画素を `samples` に分けた標本の座標 (1/64 の標本)。
 ///
 /// # 契約
@@ -213,31 +252,16 @@ const fn sampled(units: i64, samples: i64) -> i64 {
 #[flux_rs::spec(fn(&Hinted, Shade, bool, (i64, i64)) -> Option<Form>)]
 pub(super) fn form(glyph: &Hinted, shade: Shade, bold: bool, lines: (i64, i64)) -> Option<Form> {
     let samples = shade.samples();
-    let placed: Vec<Vec<Point>> = glyph.contours.iter().map(|contour| contour.iter().map(|point| Point { x: sampled(point.x, samples), y: sampled(point.y, samples), on: point.on }).collect()).collect();
-    let range = |of: fn(&Point) -> i64| {
-        let all = || placed.iter().flatten().map(of);
-        all().min().zip(all().max())
-    };
-    let ((left, right), (bottom, top)) = (range(|point| point.x)?, range(|point| point.y)?);
-    let (columns, lit_rows) = (covered(left, right), covered(bottom, top));
-    let ((left, right), (bottom, top)) = (pixels(columns, samples), pixels(lit_rows, samples));
+    let raster = raster(&glyph.contours, (samples, samples), glyph.dropout)?;
+    let ((left, right), (bottom, top)) = (pixels(raster.columns, samples), pixels(raster.rows, samples));
     let (floor, ceiling) = (bottom.max(lines.0), top.min(lines.1));
     let width = right.checked_sub(left)?.checked_add(i64::from(bold))?;
-    let mut scan = Scan::default();
-    for contour in &placed {
-        scan.contour(contour)?;
-    }
     let height = ceiling.checked_sub(floor).filter(|height| *height > 0)?;
     let mut rows = vec![vec![0u8; usize::try_from(width).ok()?]; usize::try_from(top.checked_sub(bottom)?).ok()?];
-    let mut by_row: BTreeMap<i64, Vec<(i64, i64)>> = BTreeMap::new();
-    for (row, spans) in scan.spans(glyph.dropout)? {
-        let (row, _) = clamped((row, row.saturating_add(1)), lit_rows);
-        by_row.entry(row).or_default().extend(spans.into_iter().map(|span| clamped(span, columns)));
-    }
-    for (row, spans) in by_row {
+    for (row, columns) in raster.lit {
         let down = top.checked_sub(1)?.checked_sub(floor_div(row, samples))?;
         let line = rows.get_mut(usize::try_from(down).ok()?)?;
-        for column in lit(spans) {
+        for column in columns {
             let across = usize::try_from(floor_div(column, samples).checked_sub(left)?).ok()?;
             let cell = line.get_mut(across)?;
             *cell = cell.saturating_add(1);

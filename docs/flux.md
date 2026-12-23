@@ -109,8 +109,8 @@ trait のメソッドの篩型を絞ったら、全ての実装にも同じか�
 | 借りたオブジェクトの型紙の枝の中から `return` で抜ける | 枝で止める理由 (`Option<End>`) を決め、`match` の後で抜ける |
 | 借りたオブジェクトの `match` の条件付きの腕 (`Some(..) if ..`) から `win.fail` で抜ける (uncaught panic) | `match` の前の `if` で確かめて抜ける (lint flux-ice) |
 | flat_map の中で別の表を参照の型紙の閉包で写す (`a.iter().flat_map(\|&x\| b.iter().map(move \|&y\| (x, y))).nth(n)` — ambiguous substitution) | 番号を割った商と余りで二つの表を引く (lint flux-ice) |
-| `Some(列挙::列挙子(..))`・`Some(型 { .. })`・`Some((..))`・`Some(&x)`・`Some(0x21)`・`Some([a, ..])` で中身を分ける腕と、条件付きの `None if ..` の腕を一つの `match` に並べる (place_ty.rs の index out of bounds) | `None` の条件を `match` の前の `if` で判定する (lint flux-ice) |
-| 組の同じ所を `Some(列挙::列挙子)` で分ける腕と、条件付きの `None` の腕を一つの `match` に並べる (`(WM_LBUTTONUP, Some(Hold::Mouse)) => ..` と `(WM_KEYDOWN, None) if .. => ..`; place_ty.rs の index out of bounds) | 条件を真偽値にして組に加える (lint flux-ice) |
+| `Some(列挙::列挙子(..))`・`Some(型 { .. })`・`Some((..))`・`Some(&x)`・`Some(0)` で中身を分ける腕と、条件付きの `None if ..` の腕を一つの `match` に並べる (place_ty.rs の index out of bounds) | `None` の条件を `match` の前の `if` で判定する (lint flux-ice) |
+| 組の同じ所を `Some(列挙::列挙子)`・`Some(定数)` で分ける腕と、条件付きの `None` の腕を一つの `match` に並べる (`(WM_LBUTTONUP, Some(Hold::Mouse)) => ..` と `(WM_KEYDOWN, None) if .. => ..`; place_ty.rs の index out of bounds) | 条件を真偽値にして組に加える (lint flux-ice) |
 | `Some(列挙::列挙子)` で分ける腕と、条件付きの `None if ..` の腕を一つの `match` に並べる (place_ty.rs の index out of bounds) | `None` を `let .. else` で先に分ける (lint flux-ice) |
 | 関数の引数に閉包の trait object (`v: &dyn Fn(Value) -> String`) を取って呼ぶ (assertion `left == right`) | 閉包は呼ばれる関数の中で作る (lint flux-ice) |
 | build script の閉包の中で組の形の閉包の `.iter().filter(\|(..)\| ..)` (impossible case reached) | 名前のある関数の `for` 文で集める (lint flux-ice) |

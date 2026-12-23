@@ -4,6 +4,7 @@ mod area;
 mod cover;
 mod ink;
 mod mix;
+pub(super) mod print;
 mod ramp;
 mod shape;
 mod sixteen;
@@ -178,15 +179,10 @@ fn paint(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, canvas: &Canvas, bru
     let Canvas { held, image, .. } = *canvas;
     let gamma = matches!(held.quality, 2 | 3);
     let ink = Ink::of(ctx, api, brush, (held.origin, gamma, held.page.dots()))?;
-    let key = match sheet::sole_sheet(ctx, api, image)? {
-        Ok(key) => key,
+    let (plane, palette) = match sheet::open_sheet(ctx, api, image)? {
+        Ok(open) => open,
         Err(reply) => return Ok(reply),
     };
-    let sheet = sheet::sheet_at(ctx, key)?;
-    if sheet.loan.is_some() {
-        return Ok(Status::GenericError.reply());
-    }
-    let (plane, palette) = (sheet.plane, sheet.palette.clone());
     let flat = matches!(ink, Ink::Even(_)) && !matches!(cover, Some(Cover::Shape(_)));
     let scatter = if flat { [0, 0] } else { held.origin };
     let (cover, done) = if matches!(ink, Ink::Void) { (None, Status::GenericError) } else { (cover, Status::Ok) };

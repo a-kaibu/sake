@@ -79,7 +79,8 @@
 //!   (`match handles.get(h) { Some(Object::Section(key, rights)) => .., None if h == 0 => .., .. }`): flux-refineck の
 //!   place_ty.rs が「index out of bounds: the len is 0」で止まった (MapViewOfFile、kernel32/mapping.rs。ReleaseDC と EndPaint、user32/paint.rs。
 //!   メニューの字詰めの行、build/menu.rs)。
-//!   `None` の腕の `| None` を分けても止まった。条件を match の前に判定する。
+//!   `None` の腕の `| None` を分けても止まった。組の中の `Some(定数)` (`(Some(ERROR), _)` と `(None, None) if cut`、write の行き先、
+//!   sake-mac/src/calls.rs) でも止まった。条件を match の前に判定する。
 //! - `Some` の中の複数の列挙子を、同じ条件の腕と条件なしの腕で二度分ける (`Some(Object::Brush(_)) if in_use => .., Some(Object::Palette(_)) if in_use => ..,
 //!   Some(Object::Brush(_) | Object::Palette(_)) => ..`): flux-refineck の place_ty.rs が「index out of bounds: the len is 1」で止まった
 //!   (DeleteObject の答え、gdi32/deletion.rs)。`let Some` で `None` を先に片付け、列挙子を一度だけ分けて腕の中で if を使う。
@@ -151,6 +152,7 @@ mod picks;
 mod slices;
 mod lines;
 mod nested;
+mod nones;
 mod opaque;
 mod twice;
 
@@ -365,6 +367,7 @@ fn parsed(path: &str, text: &str, fluxed: bool, report: &mut Report) {
     guards::check(path, text, report);
     apart::check(path, text, report);
     nested::check(path, text, report);
+    nones::check(path, text, report);
     twice::check(path, text, report);
     // cargo flux が見るのは印のある crate の、試験でない所だけ。
     if fluxed && !path.ends_with("/tests.rs") {

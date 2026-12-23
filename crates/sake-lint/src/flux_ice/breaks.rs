@@ -1,7 +1,7 @@
 //! 規則 flux-ice の自己試験: Flux を止めた書き方を一つずつ足す。
 
 use super::apart;
-use super::{arms, calls, carried, chains, copies, guards, joins, kept, lending, loops, mapped, nested, opaque, parts, picks, slices, twice};
+use super::{arms, calls, carried, chains, copies, guards, joins, kept, lending, loops, mapped, nested, nones, opaque, parts, picks, slices, twice};
 use crate::Repo;
 
 /// 自己試験: module を section に分ける閉包で、残りを進める。
@@ -220,6 +220,7 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     picks::repeated,
     chains::selected,
     chains::separated,
+    chains::summed,
     chains::twice,
     mapped::extracted,
     mapped::parted,
@@ -255,13 +256,14 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     guards::chained_field,
     guards::field,
     guards::guarded_literal,
-    guards::guarded_none,
-    guards::guarded_none_fields,
-    guards::guarded_none_reference,
-    guards::guarded_none_literal,
-    guards::guarded_none_held,
-    guards::guarded_none_tuple,
-    guards::guarded_none_variant,
+    nones::guarded_none,
+    nones::guarded_none_fields,
+    nones::guarded_none_reference,
+    nones::guarded_none_literal,
+    nones::guarded_none_held,
+    nones::guarded_none_constant,
+    nones::guarded_none_tuple,
+    nones::guarded_none_variant,
     guards::guarded_beside_whole_arm,
     guards::guarded_wild_arm,
     guards::guarded_wild_tuple,

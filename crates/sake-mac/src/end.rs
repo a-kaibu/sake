@@ -54,6 +54,18 @@ pub enum Case {
     Command,
     /// 標準入力から読む。
     StandardInput,
+    /// 引数で番号を渡す形 (syscall) の、レジスタに入らない六つめの引数。
+    SixthArgument,
+    /// 使えない最初の番地 (page zero) への操作。
+    PageZero,
+    /// 4 GiB より下の番地の対応づけ。
+    LowAddress,
+    /// ファイルと内容を共有する対応づけ。
+    SharedFile,
+    /// ページにコードの署名を付ける権限の旗。
+    Signing,
+    /// 実行ファイルとスタックの、ファイルの決めた上限に依る権限の変更。
+    MaximumProtection,
 }
 
 /// このランタイムの対応範囲に無いもの。ゲストの誤りではない。
@@ -69,6 +81,8 @@ pub enum Unsupported {
     Interrupt(u8),
     /// 動的リンカで始まる実行ファイル。
     Linker,
+    /// スタックの場所に範囲を持つ実行ファイル。
+    StackTaken,
 }
 
 /// 実行の終わり方。

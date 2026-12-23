@@ -37,6 +37,7 @@ unit = ["dep:linkme", "dep:proptest", "dep:sake-testkit", "dep:sake-unit-macros"
 
 # ビルドの識別 (build.rs) のハッシュ。
 [build-dependencies]
+libm.workspace = true
 sha2.workspace = true
 
 [dev-dependencies]
