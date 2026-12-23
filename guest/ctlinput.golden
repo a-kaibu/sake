@@ -200,9 +200,6 @@ stopping.up:
       stop=0x00000000 error=0x00000000
     ret=0x00000111 result=0x00000000 error=0x00000000
   isdialog=0x00000001 error=0x00000000
-  peek=0x0000000f to=ok wparam=0x00000000 lparam=0x00000000
-    msg=0x00000135 error=0x000004d2 lparam=ok
-  isdialog=0x00000001 error=0x00000000
   msg=0x00000084 error=0x000004d2 wparam=0x00000000 lparam=0x00a1009e
   ret=0x00000084 result=0x00000001 error=0x000004d2
   msg=0x00000020 error=0x000004d2 wparam=win lparam=0x02000001
@@ -210,6 +207,9 @@ stopping.up:
   peek=0x00000200 to=win wparam=0x00000000 lparam=0x005a006e
     msg=0x00000200 error=0x000004d2 wparam=0x00000000 lparam=0x005a006e
     ret=0x00000200 result=0x00000000 error=0x000004d2
+  peek=0x0000000f to=ok wparam=0x00000000 lparam=0x00000000
+    msg=0x00000135 error=0x000004d2 lparam=ok
+  isdialog=0x00000001 error=0x00000000
   now check=0x00000000 check_state=0x00000008 ok_state=0x00000000 focus=check active=win foreground=win capture=null
 over.stopped:
   msg=0x00000084 error=0x000004d2 wparam=0x00000000 lparam=0x00a300a0
