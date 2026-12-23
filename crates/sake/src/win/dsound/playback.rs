@@ -7,7 +7,7 @@ use super::frame::start;
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use super::Dsound;
-use crate::host::{Output, Sound, SoundFormat, SoundStream};
+use crate::host::{Output, Sound, SoundStream};
 use crate::win::{Env, state};
 
 const API: &str = "IDirectSoundBuffer::Play";
@@ -27,10 +27,8 @@ pub(super) fn open(buffer: &mut Buffer, env: &mut Env<'_>, target: u32) -> Resul
     }
     let rate = buffer.frequency();
     let avg = rate.saturating_mul(u32::from(buffer.wave.align));
-    if rate > 200_000 || crate::win::winmm::device::Pcm::new(1, buffer.wave.channels, rate, avg, buffer.wave.align, buffer.wave.bits).is_err() {
-        return Err(crate::win::api::unsupported(API, DsoundCase::UnplayablePcm));
-    }
-    let format = SoundFormat { rate, channels: buffer.wave.channels, bits: buffer.wave.bits };
+    let pcm = crate::win::winmm::device::Pcm::new(1, buffer.wave.channels, rate, avg, buffer.wave.align, buffer.wave.bits);
+    let format = pcm.ok().filter(|_| rate <= 200_000).ok_or(crate::win::api::unsupported(API, DsoundCase::UnplayablePcm))?.sound();
     env.outputs.push(Output::Sound(Sound::Open { stream: SoundStream(target), format }));
     buffer.output = Some(u64::from(start(buffer.pos, buffer.wave.align)));
     Ok(())

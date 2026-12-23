@@ -6,7 +6,7 @@
 use kome::{Duration, Instant};
 use sha2::{Digest, Sha256};
 
-use crate::host::{Frame, Sound, SoundFormat, SoundStream};
+use crate::host::{Frame, Sound, SoundFormat, SoundSpeed, SoundStream};
 
 /// 見せた画面の記録の形。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -75,6 +75,13 @@ pub enum SoundKey {
         /// ファイルの SHA-256。
         file: [u8; 32],
     },
+    /// 流れを鳴らす速さを変えた。
+    Speed {
+        /// 流れ。
+        stream: SoundStream,
+        /// 速さ。
+        speed: SoundSpeed,
+    },
     /// 流れを閉じた。
     Close {
         /// 流れ。
@@ -93,13 +100,14 @@ impl SoundKey {
     /// `sound` の記録の形。
     ///
     /// # 契約
-    /// - 後: 開く・閉じる・大きさはそのまま、鳴らした音は流れ・時刻と PCM のバイト数と SHA-256、音楽は流れ・時刻・始める所とファイルのバイト数と SHA-256 @test(a_changed_frame_or_sound_is_found)
+    /// - 後: 開く・速さ・閉じる・大きさはそのまま、鳴らした音は流れ・時刻と PCM のバイト数と SHA-256、音楽は流れ・時刻・始める所とファイルのバイト数と SHA-256 @test(a_changed_frame_or_sound_is_found)
     #[must_use]
     pub fn of(sound: &Sound) -> SoundKey {
         match sound {
             Sound::Open { stream, format } => SoundKey::Open { stream: *stream, format: *format },
             Sound::Play { stream, at, bytes } => SoundKey::Play { stream: *stream, at: *at, len: len(bytes), pcm: digest(bytes) },
             Sound::Music { stream, at, from, file } => SoundKey::Music { stream: *stream, at: *at, from: *from, len: len(file), file: digest(file) },
+            Sound::Speed { stream, speed } => SoundKey::Speed { stream: *stream, speed: *speed },
             Sound::Close { stream } => SoundKey::Close { stream: *stream },
             Sound::Volume { left, right } => SoundKey::Volume { left: *left, right: *right },
         }
