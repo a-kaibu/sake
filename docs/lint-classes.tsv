@@ -83,6 +83,7 @@ jit-store	番人	Stored::of でだけ作る。規則は書き換えの検出を�
 jit-tier	意味	
 kome-pinned	意味	
 last-input	意味	
+late-loads	意味	
 lent-objects	意味	
 libraries-shared	番人	run::Library の中身 Rc<[u8]> と互換層の Contents::Beside (実行ファイルの横の DLL を写さずに分け持つ)
 link-sets	意味	
@@ -139,6 +140,7 @@ run-lifetime	意味
 session-outputs	体裁	接続の試験の比べ方
 session-surface	番人	sake::session の公開の型。規則は内部の型を見せることを止める
 shared-api-names	意味	
+ship-wasm	意味	
 silent-fallbacks	方針	型やアーキテクチャで誤りを書けなくする (こた 2026-12-19)。変換の失敗を別の値で黙って読み替える所を増やさず、減らす一方
 simd-exact	意味	
 simd-in-tier	意味	

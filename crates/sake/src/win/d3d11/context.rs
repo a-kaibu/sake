@@ -77,3 +77,93 @@ pub(super) fn get_device(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)) -
     put(ctx, API, out, &addr.to_le_bytes())?;
     Ok(Reply::Return(0))
 }
+
+/// ID3DUserDefinedAnnotation::EndEvent — 印を読む道具が無い。
+///
+/// # 契約
+/// - 拒む: 面でなければ `End`
+/// - 後: -1 @test(sake::guests d3d11tags::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32,)) -> Result<Reply, End>)]
+pub(super) fn annotation_end(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (u32,)) -> Result<Reply, End> {
+    ctx.dll().id("ID3DUserDefinedAnnotation::EndEvent", this)?;
+    Ok(Reply::Return(u32::MAX))
+}
+
+/// ID3DUserDefinedAnnotation::BeginEvent — 印を読む道具が無い。
+///
+/// # 契約
+/// - 拒む: 面でなければ `End`
+/// - 後: 名前を読まずに -1 @test(sake::guests d3d11tags::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]
+pub(super) fn annotation_begin(ctx: &mut Ctx<'_, '_, Dxgi>, (this, _name): (u32, u32)) -> Result<Reply, End> {
+    ctx.dll().id("ID3DUserDefinedAnnotation::BeginEvent", this)?;
+    Ok(Reply::Return(u32::MAX))
+}
+
+/// ID3DUserDefinedAnnotation::SetMarker — 印を読む道具が無い。
+///
+/// # 契約
+/// - 拒む: 面でなければ `End`
+/// - 後: 名前を読まずに戻る @test(sake::guests d3d11tags::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]
+pub(super) fn annotation_mark(ctx: &mut Ctx<'_, '_, Dxgi>, (this, _name): (u32, u32)) -> Result<Reply, End> {
+    ctx.dll().id("ID3DUserDefinedAnnotation::SetMarker", this)?;
+    Ok(Reply::Return(0))
+}
+
+/// 印を読む道具があるか (ID3DUserDefinedAnnotation::GetStatus と ID3D11DeviceContext2::IsAnnotationEnabled)。
+///
+/// # 契約
+/// - 拒む: 面でなければ `End`
+/// - 後: 道具が無いので 0 @test(sake::guests d3d11tags::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32,)) -> Result<Reply, End>)]
+pub(super) fn annotation_status(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (u32,)) -> Result<Reply, End> {
+    ctx.dll().id("ID3DUserDefinedAnnotation::GetStatus", this)?;
+    Ok(Reply::Return(0))
+}
+
+/// 文脈の、名前と数の印 (SetMarkerInt と BeginEventInt) — 印を読む道具が無い。
+///
+/// # 契約
+/// - 拒む: 文脈でなければ `End`
+/// - 後: 名前を読まずに戻る @test(sake::guests d3d11tags::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn mark_with_number(ctx: &mut Ctx<'_, '_, Dxgi>, (this, _name, _number): (u32, u32, u32)) -> Result<Reply, End> {
+    ctx.dll().context("ID3D11DeviceContext2::SetMarkerInt", this)?;
+    Ok(Reply::Return(0))
+}
+
+/// ID3D11DeviceContext2::EndEvent — 印を読む道具が無い。
+///
+/// # 契約
+/// - 拒む: 文脈でなければ `End`
+/// - 後: 何もせずに戻る @test(sake::guests d3d11tags::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32,)) -> Result<Reply, End>)]
+pub(super) fn context_end_event(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (u32,)) -> Result<Reply, End> {
+    ctx.dll().context("ID3D11DeviceContext2::EndEvent", this)?;
+    Ok(Reply::Return(0))
+}

@@ -287,41 +287,55 @@ domain = "データと置き場の有無と全ての大きさ。写しは除く"
 [[check]]
 apis = [
     "d3d11!ID3D10Buffer::QueryInterface", "d3d11!ID3D11BlendState1::GetDevice", "d3d11!ID3D11BlendState1::QueryInterface",
-    "d3d11!ID3D11Buffer::GetDevice", "d3d11!ID3D11Buffer::QueryInterface", "d3d11!ID3D11DepthStencilState::GetDevice",
-    "d3d11!ID3D11DepthStencilState::QueryInterface", "d3d11!ID3D11DepthStencilView::GetDevice", "d3d11!ID3D11DepthStencilView::QueryInterface",
-    "d3d11!ID3D11Device3::CreateComputeShader", "d3d11!ID3D11Device3::CreateDomainShader", "d3d11!ID3D11Device3::CreateGeometryShader",
-    "d3d11!ID3D11Device3::CreateHullShader", "d3d11!ID3D11Device3::CreateInputLayout", "d3d11!ID3D11Device3::CreatePixelShader",
-    "d3d11!ID3D11Device3::CreatePredicate", "d3d11!ID3D11Device3::CreateVertexShader", "d3d11!ID3D11Device3::QueryInterface",
-    "d3d11!ID3D11DeviceContext2::CSGetSamplers", "d3d11!ID3D11DeviceContext2::CSGetShaderResources",
-    "d3d11!ID3D11DeviceContext2::CSGetUnorderedAccessViews", "d3d11!ID3D11DeviceContext2::CSSetSamplers",
-    "d3d11!ID3D11DeviceContext2::CSSetShaderResources", "d3d11!ID3D11DeviceContext2::CSSetUnorderedAccessViews",
-    "d3d11!ID3D11DeviceContext2::DSGetSamplers", "d3d11!ID3D11DeviceContext2::DSSetSamplers", "d3d11!ID3D11DeviceContext2::DSSetShader",
-    "d3d11!ID3D11DeviceContext2::GSGetSamplers", "d3d11!ID3D11DeviceContext2::GSSetSamplers", "d3d11!ID3D11DeviceContext2::GSSetShader",
-    "d3d11!ID3D11DeviceContext2::GetDevice", "d3d11!ID3D11DeviceContext2::GetPredication", "d3d11!ID3D11DeviceContext2::HSGetSamplers",
-    "d3d11!ID3D11DeviceContext2::HSSetSamplers", "d3d11!ID3D11DeviceContext2::HSSetShader", "d3d11!ID3D11DeviceContext2::IAGetIndexBuffer",
-    "d3d11!ID3D11DeviceContext2::IAGetInputLayout", "d3d11!ID3D11DeviceContext2::IAGetPrimitiveTopology",
-    "d3d11!ID3D11DeviceContext2::IAGetVertexBuffers", "d3d11!ID3D11DeviceContext2::IASetIndexBuffer", "d3d11!ID3D11DeviceContext2::IASetInputLayout",
+    "d3d11!ID3D11BlendState1::SetPrivateDataInterface", "d3d11!ID3D11Buffer::GetDevice", "d3d11!ID3D11Buffer::QueryInterface",
+    "d3d11!ID3D11Buffer::SetEvictionPriority", "d3d11!ID3D11Buffer::SetPrivateDataInterface", "d3d11!ID3D11DepthStencilState::GetDevice",
+    "d3d11!ID3D11DepthStencilState::QueryInterface", "d3d11!ID3D11DepthStencilState::SetPrivateDataInterface",
+    "d3d11!ID3D11DepthStencilView::GetDevice", "d3d11!ID3D11DepthStencilView::QueryInterface",
+    "d3d11!ID3D11DepthStencilView::SetPrivateDataInterface", "d3d11!ID3D11Device3::CheckCounter", "d3d11!ID3D11Device3::CheckCounterInfo",
+    "d3d11!ID3D11Device3::CreateComputeShader", "d3d11!ID3D11Device3::CreateCounter", "d3d11!ID3D11Device3::CreateDomainShader",
+    "d3d11!ID3D11Device3::CreateGeometryShader", "d3d11!ID3D11Device3::CreateHullShader", "d3d11!ID3D11Device3::CreateInputLayout",
+    "d3d11!ID3D11Device3::CreatePixelShader", "d3d11!ID3D11Device3::CreatePredicate", "d3d11!ID3D11Device3::CreateVertexShader",
+    "d3d11!ID3D11Device3::QueryInterface", "d3d11!ID3D11Device3::SetExceptionMode", "d3d11!ID3D11Device3::SetPrivateDataInterface",
+    "d3d11!ID3D11DeviceContext2::BeginEventInt", "d3d11!ID3D11DeviceContext2::CSGetSamplers", "d3d11!ID3D11DeviceContext2::CSGetShader",
+    "d3d11!ID3D11DeviceContext2::CSGetShaderResources", "d3d11!ID3D11DeviceContext2::CSGetUnorderedAccessViews",
+    "d3d11!ID3D11DeviceContext2::CSSetSamplers", "d3d11!ID3D11DeviceContext2::CSSetShader", "d3d11!ID3D11DeviceContext2::CSSetShaderResources",
+    "d3d11!ID3D11DeviceContext2::CSSetUnorderedAccessViews", "d3d11!ID3D11DeviceContext2::DSGetSamplers", "d3d11!ID3D11DeviceContext2::DSGetShader",
+    "d3d11!ID3D11DeviceContext2::DSSetSamplers", "d3d11!ID3D11DeviceContext2::DSSetShader", "d3d11!ID3D11DeviceContext2::EndEvent",
+    "d3d11!ID3D11DeviceContext2::GSGetSamplers", "d3d11!ID3D11DeviceContext2::GSGetShader", "d3d11!ID3D11DeviceContext2::GSSetSamplers",
+    "d3d11!ID3D11DeviceContext2::GSSetShader", "d3d11!ID3D11DeviceContext2::GetDevice", "d3d11!ID3D11DeviceContext2::GetPredication",
+    "d3d11!ID3D11DeviceContext2::HSGetSamplers", "d3d11!ID3D11DeviceContext2::HSGetShader", "d3d11!ID3D11DeviceContext2::HSSetSamplers",
+    "d3d11!ID3D11DeviceContext2::HSSetShader", "d3d11!ID3D11DeviceContext2::IAGetIndexBuffer", "d3d11!ID3D11DeviceContext2::IAGetInputLayout",
+    "d3d11!ID3D11DeviceContext2::IAGetPrimitiveTopology", "d3d11!ID3D11DeviceContext2::IAGetVertexBuffers",
+    "d3d11!ID3D11DeviceContext2::IASetIndexBuffer", "d3d11!ID3D11DeviceContext2::IASetInputLayout",
     "d3d11!ID3D11DeviceContext2::IASetPrimitiveTopology", "d3d11!ID3D11DeviceContext2::IASetVertexBuffers",
-    "d3d11!ID3D11DeviceContext2::OMGetRenderTargetsAndUnorderedAccessViews", "d3d11!ID3D11DeviceContext2::OMSetRenderTargetsAndUnorderedAccessViews",
-    "d3d11!ID3D11DeviceContext2::PSGetSamplers", "d3d11!ID3D11DeviceContext2::PSGetShader", "d3d11!ID3D11DeviceContext2::PSSetSamplers",
-    "d3d11!ID3D11DeviceContext2::PSSetShader", "d3d11!ID3D11DeviceContext2::QueryInterface", "d3d11!ID3D11DeviceContext2::RSGetState",
-    "d3d11!ID3D11DeviceContext2::RSSetState", "d3d11!ID3D11DeviceContext2::SOGetTargets", "d3d11!ID3D11DeviceContext2::SOSetTargets",
-    "d3d11!ID3D11DeviceContext2::SetPredication", "d3d11!ID3D11DeviceContext2::VSGetSamplers", "d3d11!ID3D11DeviceContext2::VSGetShader",
-    "d3d11!ID3D11DeviceContext2::VSSetSamplers", "d3d11!ID3D11DeviceContext2::VSSetShader", "d3d11!ID3D11InputLayout::GetDevice",
-    "d3d11!ID3D11InputLayout::QueryInterface", "d3d11!ID3D11PixelShader::GetDevice", "d3d11!ID3D11PixelShader::QueryInterface",
-    "d3d11!ID3D11Query::GetDevice", "d3d11!ID3D11Query::QueryInterface", "d3d11!ID3D11RasterizerState1::GetDevice",
-    "d3d11!ID3D11RasterizerState1::QueryInterface", "d3d11!ID3D11RenderTargetView::GetDevice", "d3d11!ID3D11RenderTargetView::QueryInterface",
-    "d3d11!ID3D11SamplerState::GetDevice", "d3d11!ID3D11SamplerState::QueryInterface", "d3d11!ID3D11ShaderResourceView::GetDevice",
-    "d3d11!ID3D11ShaderResourceView::QueryInterface", "d3d11!ID3D11Texture2D::GetDevice", "d3d11!ID3D11Texture2D::QueryInterface",
-    "d3d11!ID3D11Texture3D::GetDevice", "d3d11!ID3D11Texture3D::QueryInterface", "d3d11!ID3D11UnorderedAccessView::GetDevice",
-    "d3d11!ID3D11UnorderedAccessView::QueryInterface", "d3d11!ID3D11VertexShader::GetDevice", "d3d11!ID3D11VertexShader::QueryInterface",
-    "d3d11!ID3DUserDefinedAnnotation::QueryInterface", "d3d11!IUnknown::QueryInterface", "dxgi!CreateDXGIFactory", "dxgi!CreateDXGIFactory1",
-    "dxgi!IDXGIAdapter2::EnumOutputs", "dxgi!IDXGIAdapter2::GetDesc", "dxgi!IDXGIAdapter2::GetDesc1", "dxgi!IDXGIAdapter2::GetParent",
-    "dxgi!IDXGIAdapter2::QueryInterface", "dxgi!IDXGIDevice3::GetAdapter", "dxgi!IDXGIDevice3::GetParent", "dxgi!IDXGIDevice3::QueryInterface",
-    "dxgi!IDXGIFactory2::EnumAdapters", "dxgi!IDXGIFactory2::EnumAdapters1", "dxgi!IDXGIFactory2::QueryInterface", "dxgi!IDXGIOutput::GetDesc",
-    "dxgi!IDXGIOutput::GetParent", "dxgi!IDXGIOutput::QueryInterface", "dxgi!IDXGIResource1::GetDevice", "dxgi!IDXGIResource1::GetParent",
-    "dxgi!IDXGIResource1::QueryInterface", "dxgi!IDXGISurface2::GetDevice", "dxgi!IDXGISurface2::GetParent", "dxgi!IDXGISurface2::QueryInterface",
-    "dxgi!IDXGISwapChain3::GetBuffer", "dxgi!IDXGISwapChain3::GetDevice", "dxgi!IDXGISwapChain3::GetParent", "dxgi!IDXGISwapChain3::QueryInterface",
+    "d3d11!ID3D11DeviceContext2::IsAnnotationEnabled", "d3d11!ID3D11DeviceContext2::OMGetRenderTargetsAndUnorderedAccessViews",
+    "d3d11!ID3D11DeviceContext2::OMSetRenderTargetsAndUnorderedAccessViews", "d3d11!ID3D11DeviceContext2::PSGetSamplers",
+    "d3d11!ID3D11DeviceContext2::PSGetShader", "d3d11!ID3D11DeviceContext2::PSSetSamplers", "d3d11!ID3D11DeviceContext2::PSSetShader",
+    "d3d11!ID3D11DeviceContext2::QueryInterface", "d3d11!ID3D11DeviceContext2::RSGetState", "d3d11!ID3D11DeviceContext2::RSSetState",
+    "d3d11!ID3D11DeviceContext2::SOGetTargets", "d3d11!ID3D11DeviceContext2::SOSetTargets", "d3d11!ID3D11DeviceContext2::SetMarkerInt",
+    "d3d11!ID3D11DeviceContext2::SetPredication", "d3d11!ID3D11DeviceContext2::SetPrivateDataInterface", "d3d11!ID3D11DeviceContext2::VSGetSamplers",
+    "d3d11!ID3D11DeviceContext2::VSGetShader", "d3d11!ID3D11DeviceContext2::VSSetSamplers", "d3d11!ID3D11DeviceContext2::VSSetShader",
+    "d3d11!ID3D11InputLayout::GetDevice", "d3d11!ID3D11InputLayout::QueryInterface", "d3d11!ID3D11InputLayout::SetPrivateDataInterface",
+    "d3d11!ID3D11PixelShader::GetDevice", "d3d11!ID3D11PixelShader::QueryInterface", "d3d11!ID3D11PixelShader::SetPrivateDataInterface",
+    "d3d11!ID3D11Query::GetDevice", "d3d11!ID3D11Query::QueryInterface", "d3d11!ID3D11Query::SetPrivateDataInterface",
+    "d3d11!ID3D11RasterizerState1::GetDevice", "d3d11!ID3D11RasterizerState1::QueryInterface",
+    "d3d11!ID3D11RasterizerState1::SetPrivateDataInterface", "d3d11!ID3D11RenderTargetView::GetDevice",
+    "d3d11!ID3D11RenderTargetView::QueryInterface", "d3d11!ID3D11RenderTargetView::SetPrivateDataInterface", "d3d11!ID3D11SamplerState::GetDevice",
+    "d3d11!ID3D11SamplerState::QueryInterface", "d3d11!ID3D11SamplerState::SetPrivateDataInterface", "d3d11!ID3D11ShaderResourceView::GetDevice",
+    "d3d11!ID3D11ShaderResourceView::QueryInterface", "d3d11!ID3D11ShaderResourceView::SetPrivateDataInterface", "d3d11!ID3D11Texture2D::GetDevice",
+    "d3d11!ID3D11Texture2D::QueryInterface", "d3d11!ID3D11Texture2D::SetEvictionPriority", "d3d11!ID3D11Texture2D::SetPrivateDataInterface",
+    "d3d11!ID3D11Texture3D::GetDevice", "d3d11!ID3D11Texture3D::QueryInterface", "d3d11!ID3D11Texture3D::SetEvictionPriority",
+    "d3d11!ID3D11Texture3D::SetPrivateDataInterface", "d3d11!ID3D11UnorderedAccessView::GetDevice", "d3d11!ID3D11UnorderedAccessView::QueryInterface",
+    "d3d11!ID3D11UnorderedAccessView::SetPrivateDataInterface", "d3d11!ID3D11VertexShader::GetDevice", "d3d11!ID3D11VertexShader::QueryInterface",
+    "d3d11!ID3D11VertexShader::SetPrivateDataInterface", "d3d11!ID3DUserDefinedAnnotation::BeginEvent", "d3d11!ID3DUserDefinedAnnotation::EndEvent",
+    "d3d11!ID3DUserDefinedAnnotation::GetStatus", "d3d11!ID3DUserDefinedAnnotation::QueryInterface", "d3d11!ID3DUserDefinedAnnotation::SetMarker",
+    "d3d11!IUnknown::QueryInterface", "dxgi!CreateDXGIFactory", "dxgi!CreateDXGIFactory1", "dxgi!IDXGIAdapter2::EnumOutputs",
+    "dxgi!IDXGIAdapter2::GetDesc", "dxgi!IDXGIAdapter2::GetDesc1", "dxgi!IDXGIAdapter2::GetParent", "dxgi!IDXGIAdapter2::QueryInterface",
+    "dxgi!IDXGIDevice3::GetAdapter", "dxgi!IDXGIDevice3::GetParent", "dxgi!IDXGIDevice3::QueryInterface", "dxgi!IDXGIFactory2::EnumAdapters",
+    "dxgi!IDXGIFactory2::EnumAdapters1", "dxgi!IDXGIFactory2::QueryInterface", "dxgi!IDXGIOutput::GetDesc", "dxgi!IDXGIOutput::GetParent",
+    "dxgi!IDXGIOutput::QueryInterface", "dxgi!IDXGIResource1::GetDevice", "dxgi!IDXGIResource1::GetParent", "dxgi!IDXGIResource1::QueryInterface",
+    "dxgi!IDXGISurface2::GetDevice", "dxgi!IDXGISurface2::GetParent", "dxgi!IDXGISurface2::QueryInterface", "dxgi!IDXGISwapChain3::GetBuffer",
+    "dxgi!IDXGISwapChain3::GetDevice", "dxgi!IDXGISwapChain3::GetParent", "dxgi!IDXGISwapChain3::QueryInterface",
 ]
 clauses = []
 kani = "dxgi_every_object_is_an_unknown"
@@ -430,6 +444,14 @@ apis = [
 clauses = []
 kani = "d3d11_boxes"
 domain = "箱の六つの辺の全ての値。画素の写しは除く"
+
+[[check]]
+apis = [
+    "d3d11!ID3D11DeviceContext2::GetResourceMinLOD", "d3d11!ID3D11DeviceContext2::SetResourceMinLOD",
+]
+clauses = []
+kani = "d3d11_level_floor"
+domain = "全ての単精度のビットの並び"
 
 [[check]]
 apis = [
@@ -1854,6 +1876,18 @@ kani = "release_step_rule"
 domain = "スレッドの種類と全ての u32 の回数。スレッドの表は guest/winrtinit.c の縦断試験。"
 
 [[check]]
+apis = ["comctl32!CreatePropertySheetPage", "comctl32!CreatePropertySheetPageA", "comctl32!CreatePropertySheetPageW", "comctl32!DestroyPropertySheetPage"]
+clauses = []
+kani = "sheet_page_calls"
+domain = "任意の旗と番地の、呼び返しを呼ぶかと親の数を変えるか"
+
+[[check]]
+apis = ["comctl32!CreatePropertySheetPage", "comctl32!CreatePropertySheetPageA", "comctl32!CreatePropertySheetPageW"]
+clauses = []
+kani = "sheet_page_shape"
+domain = "任意の大きさと旗の、受け取るかと、写す文字列の欄の位置"
+
+[[check]]
 apis = ["comctl32!DllGetVersion", "shlwapi!DllGetVersion"]
 clauses = []
 kani = "dll_version_words"
@@ -1912,6 +1946,18 @@ apis = ["comctl32!InitializeFlatSB", "comctl32!FlatSB_SetScrollProp"]
 clauses = []
 kani = "comctl_flat_idle"
 domain = "版 6 か否か、性質の番号の全ての値、差し替えたウィンドウか否かの全ての組"
+
+[[check]]
+apis = ["comdlg32!GetFileTitleA", "comdlg32!GetFileTitleW"]
+clauses = []
+kani = "file_title_hidden"
+domain = "見せない拡張子の見分け: 4 単位の任意の列"
+
+[[check]]
+apis = ["comdlg32!GetFileTitleA", "comdlg32!GetFileTitleW"]
+clauses = []
+kani = "file_title_parts"
+domain = "最後の部分の名前と拡張子の位置: 6 単位の任意の道筋"
 
 [[check]]
 apis = ["d2d1!D2D1ConvertColorSpace"]
@@ -2925,6 +2971,12 @@ kani = "gdi_font_stand_in"
 domain = "機械に無い名前の代わりの面。全ての lfPitchAndFamily"
 
 [[check]]
+apis = ["gdi32!CreateFontIndirectExW"]
+clauses = []
+kani = "gdi_font_axes"
+domain = "任意の軸の数の受け取り。面の結び方を除く"
+
+[[check]]
 apis = ["gdi32!CreateFontIndirectW"]
 clauses = []
 kani = "gdi_font_padded"
@@ -2949,7 +3001,7 @@ kani = "gdi_display_transitions"
 domain = "ReleaseDC と DeleteDC の、DC の三つの段階の全ての遷移"
 
 [[check]]
-apis = ["gdi32!EnumFontFamiliesA", "gdi32!EnumFontFamiliesExA", "gdi32!EnumFontsA"]
+apis = ["gdi32!EnumFontFamiliesA", "gdi32!EnumFontFamiliesExA", "gdi32!EnumFontFamiliesW", "gdi32!EnumFontsA", "gdi32!EnumFontsW"]
 clauses = []
 kani = "gdi_font_name_matches"
 domain = "書体の列挙の名前の照合"
@@ -2960,6 +3012,12 @@ clauses = []
 kani = "gdi_wide_name_field"
 test = "sake::guests widefont_matches_japanese_windows"
 domain = "名前の欄の埋め方"
+
+[[check]]
+apis = ["gdi32!ExtTextOutA", "gdi32!ExtTextOutW", "gdi32!TextOutA", "gdi32!TextOutW"]
+clauses = []
+kani = "gdi_spaced_advance"
+domain = "字の幅と文字の間隔から決まる進み"
 
 [[check]]
 apis = ["gdi32!ExtTextOutA", "gdi32!TextOutA"]
@@ -2979,6 +3037,12 @@ kani = "gdi_screen_bits_spare"
 domain = "GetBitmapBits の 32 ビットの並び (青・緑・赤・残した上の 8 ビット)"
 
 [[check]]
+apis = ["gdi32!GetCharABCWidthsA", "gdi32!GetCharABCWidthsFloatA", "gdi32!GetCharABCWidthsFloatW", "gdi32!GetCharABCWidthsW", "gdi32!GetCharWidth32A", "gdi32!GetCharWidth32W", "gdi32!GetCharWidthA", "gdi32!GetCharWidthFloatA", "gdi32!GetCharWidthFloatW", "gdi32!GetCharWidthW"]
+clauses = []
+kani = "gdi_width_ranges"
+domain = "任意の 32 ビットの範囲の両端の受け取りと、DC の無いときのエラー。フォントの幅を除く"
+
+[[check]]
 apis = ["gdi32!GetCharABCWidthsFloatW"]
 clauses = []
 kani = "gdi_glyph_edges"
@@ -2993,9 +3057,21 @@ test = "sake::guests widefont_matches_japanese_windows"
 domain = "32 ビットの全ての画素の数"
 
 [[check]]
+apis = ["gdi32!GetCharABCWidthsI", "gdi32!GetCharWidthI"]
+clauses = []
+kani = "gdi_listed_glyphs"
+domain = "グリフの番号の並び: 任意の初めの番号と何番目か、0 個の答え。フォントの幅を除く"
+
+[[check]]
 apis = ["gdi32!GetCharWidth32A", "gdi32!GetTextExtentPoint32A", "gdi32!GetTextExtentPoint32W", "gdi32!GetTextMetricsA"]
 clauses = []
 kani = "gdi_system_scaled"
+
+[[check]]
+apis = ["gdi32!GetCharWidthFloatA", "gdi32!GetCharWidthFloatW"]
+clauses = []
+kani = "gdi_pixels_as_sixteenth"
+domain = "送り幅を float の 16 分の 1 にする変換"
 
 [[check]]
 apis = ["gdi32!GetDIBColorTable", "gdi32!SetDIBColorTable"]
@@ -3020,6 +3096,24 @@ apis = ["gdi32!GetDeviceCaps"]
 clauses = []
 kani = "gdi_caps_follow_the_screen"
 domain = "画面に付いて動く番号。全ての番号と値。測った表を除く"
+
+[[check]]
+apis = ["gdi32!GetFontData"]
+clauses = []
+kani = "gdi_font_data_share"
+domain = "表の長さ・位置・大きさから決まる書く長さ。フォントの読み方を除く"
+
+[[check]]
+apis = ["gdi32!GetFontUnicodeRanges"]
+clauses = []
+kani = "gdi_glyph_set"
+domain = "GLYPHSET の前の 4 語: 2 つまでの任意の範囲。文字対応表の読み方を除く"
+
+[[check]]
+apis = ["gdi32!GetGlyphIndicesW"]
+clauses = []
+kani = "gdi_told_glyph"
+domain = "字のグリフの番号の答え: 任意の番号と旗。文字対応表の引き方を除く"
 
 [[check]]
 apis = ["gdi32!GetGlyphOutlineA", "gdi32!GetGlyphOutlineW"]
@@ -3137,6 +3231,12 @@ kani = "gdi_scan_nearest"
 domain = "任意の 16 ビットの分子と 8 ビットの分母"
 
 [[check]]
+apis = ["gdi32!GetKerningPairsA", "gdi32!GetKerningPairsW"]
+clauses = []
+kani = "gdi_kerning_room"
+domain = "任意の数と出力先の番地の受け取り。詰め幅の表を除く"
+
+[[check]]
 apis = ["gdi32!GetObjectA"]
 clauses = []
 kani = "gdi_deleted_font_object"
@@ -3185,6 +3285,24 @@ kani = "gdi_device_pixels_spare"
 domain = "装置のビットマップへ描く前の判定: 上の 8 ビットを残したビットマップ (LoadBitmapA の 32 ビット BI_RGB) は KeptSpareBytes で断る"
 
 [[check]]
+apis = ["gdi32!GetTextCharset", "gdi32!GetTextCharsetInfo"]
+clauses = []
+kani = "gdi_font_signature"
+domain = "任意の 90 バイトまでの OS/2 の表から読む印の六つの語。文字集合の選び方を除く"
+
+[[check]]
+apis = ["gdi32!GetTextExtentExPointW", "gdi32!GetTextExtentPoint32W", "gdi32!GetTextExtentPointW"]
+clauses = []
+kani = "gdi_text_steps"
+domain = "字ごとの終わりの幅の足し方"
+
+[[check]]
+apis = ["gdi32!GetTextExtentExPointW"]
+clauses = []
+kani = "gdi_text_fit"
+domain = "3 字までの終わりの幅と最大の幅から決まる収まる数"
+
+[[check]]
 apis = ["gdi32!GetTextExtentPoint32W"]
 clauses = []
 kani = "gdi_system_scaled"
@@ -3195,6 +3313,12 @@ domain = "送り幅の拡大"
 apis = ["gdi32!GetTextFaceA"]
 clauses = []
 kani = "gdi_face_ascii"
+
+[[check]]
+apis = ["gdi32!GetTextFaceW"]
+clauses = []
+kani = "gdi_face_name_ended"
+domain = "任意の 3 単位の名前と置ける数での切り方。名前の決め方を除く"
 
 [[check]]
 apis = ["gdi32!GetTextMetricsA", "gdi32!TextOutA"]
@@ -5471,6 +5595,46 @@ clauses = []
 kani = "kernelbase_srw_acquire"
 
 [[check]]
+apis = ["kernelbase!CallbackMayRunLong", "kernelbase!DisassociateCurrentThreadFromCallback", "kernelbase!SetEventWhenCallbackReturns", "kernelbase!ReleaseSemaphoreWhenCallbackReturns", "kernelbase!ReleaseMutexWhenCallbackReturns", "kernelbase!LeaveCriticalSectionWhenCallbackReturns", "kernelbase!FreeLibraryWhenCallbackReturns"]
+clauses = []
+kani = "threadpool_instance"
+
+[[check]]
+apis = ["kernelbase!CloseThreadpoolCleanupGroupMembers"]
+clauses = []
+kani = "threadpool_group_busy"
+
+[[check]]
+apis = ["kernelbase!CloseThreadpoolWork"]
+clauses = []
+kani = "threadpool_work_close"
+
+[[check]]
+apis = ["kernelbase!CreateThreadpool", "kernelbase!CloseThreadpool", "kernelbase!SetThreadpoolThreadMaximum", "kernelbase!SetThreadpoolThreadMinimum"]
+clauses = []
+kani = "threadpool_pool_life"
+
+[[check]]
+apis = ["kernelbase!CreateThreadpoolCleanupGroup", "kernelbase!CloseThreadpoolCleanupGroup"]
+clauses = []
+kani = "threadpool_group_life"
+
+[[check]]
+apis = ["kernelbase!CreateThreadpoolTimer", "kernelbase!SetThreadpoolTimer", "kernelbase!SetThreadpoolTimerEx", "kernelbase!IsThreadpoolTimerSet", "kernelbase!WaitForThreadpoolTimerCallbacks", "kernelbase!CloseThreadpoolTimer"]
+clauses = []
+kani = "threadpool_timer_life"
+
+[[check]]
+apis = ["kernelbase!CreateThreadpoolWait", "kernelbase!SetThreadpoolWait", "kernelbase!SetThreadpoolWaitEx", "kernelbase!WaitForThreadpoolWaitCallbacks", "kernelbase!CloseThreadpoolWait"]
+clauses = []
+kani = "threadpool_wait_life"
+
+[[check]]
+apis = ["kernelbase!CreateThreadpoolWork"]
+clauses = []
+kani = "threadpool_work_made"
+
+[[check]]
 apis = ["kernelbase!CreateTimerQueue", "kernelbase!DeleteTimerQueue", "kernelbase!DeleteTimerQueueEx"]
 clauses = []
 kani = "pool_queue_delete"
@@ -5556,6 +5720,11 @@ clauses = []
 kani = "kernelbase_condition_sleep"
 
 [[check]]
+apis = ["kernelbase!SubmitThreadpoolWork", "kernelbase!WaitForThreadpoolWorkCallbacks"]
+clauses = []
+kani = "threadpool_work_cancel"
+
+[[check]]
 apis = ["kernelbase!TlsGetValue"]
 clauses = []
 kani = "kernelbase_tls_get_value"
@@ -5574,6 +5743,11 @@ kani = "kernelbase_srw_try"
 apis = ["kernelbase!TryEnterCriticalSection"]
 clauses = []
 kani = "kernelbase_critsec_try_enter"
+
+[[check]]
+apis = ["kernelbase!TrySubmitThreadpoolCallback"]
+clauses = []
+kani = "threadpool_simple"
 
 [[check]]
 apis = ["kernelbase!WaitOnAddress"]
@@ -6143,6 +6317,12 @@ clauses = []
 kani = "tls_expansion_cells"
 
 [[check]]
+apis = ["sake!WaitRefusal"]
+clauses = []
+kani = "pool_wait_refusals"
+domain = "待てない二つのハンドルの状態と、扱わない使い方の知らせ方。合図と mutex は guest/tptimer.c の縦断試験"
+
+[[check]]
 apis = ["shcore!GetDpiForMonitor"]
 clauses = []
 kani = "dpi_of_monitors"
@@ -6243,6 +6423,48 @@ apis = ["shlwapi!FDSA_InsertItem"]
 clauses = []
 kani = "fdsa_inserts"
 domain = "任意の構造体と番号の、入れる番号と持てる数。位置の比べは数が 12 ビットの範囲"
+
+[[check]]
+apis = ["shlwapi!IStream::AddRef"]
+clauses = []
+kani = "ole_reference_added"
+domain = "参照の数の全ての u32"
+
+[[check]]
+apis = ["shlwapi!IStream::Clone", "shlwapi!IStream::CopyTo", "shlwapi!IStream::Read", "shlwapi!IStream::SetSize", "shlwapi!IStream::Stat", "shlwapi!IStream::Write", "shlwapi!SHCreateMemStream"]
+clauses = []
+kani = "mem_stream_spans"
+domain = "任意の位置・長さ・数の、読む範囲と、書いた後の位置と長さ"
+
+[[check]]
+apis = ["shlwapi!IStream::Commit", "shlwapi!IStream::LockRegion", "shlwapi!IStream::Revert", "shlwapi!IStream::UnlockRegion"]
+clauses = []
+kani = "mem_stream_plain"
+domain = "四つの関数の決まった答え"
+
+[[check]]
+apis = ["shlwapi!IStream::CopyTo"]
+clauses = []
+kani = "mem_stream_copies"
+domain = "任意の位置・長さと 64 ビットの数の、写す数と断り"
+
+[[check]]
+apis = ["shlwapi!IStream::QueryInterface"]
+clauses = []
+kani = "mem_stream_faces"
+domain = "任意の IID の答え方"
+
+[[check]]
+apis = ["shlwapi!IStream::Release"]
+clauses = []
+kani = "ole_release_count"
+domain = "参照の数の全ての u32"
+
+[[check]]
+apis = ["shlwapi!IStream::Seek"]
+clauses = []
+kani = "mem_stream_seek"
+domain = "任意の位置・長さ・移動・起点の、動いた先と断り"
 
 [[check]]
 apis = ["shlwapi!IsOS"]

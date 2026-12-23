@@ -25,6 +25,9 @@ use crate::end::{Broken, End};
 use super::kernel32::vm::Origin;
 use crate::guest::{PageLen, Va};
 
+/// 処理の関数の答えを受けて、DLL の後始末をする関数。
+pub(crate) type Settle<D> = fn(&mut Ctx<'_, '_, D>, Reply) -> Result<Reply, End>;
+
 /// 処理の関数が自分の状態として借りられる DLL の状態。
 pub(crate) trait DllState: Sized {
     /// プロセスからこの DLL の状態と核を同時に借りる。
@@ -44,6 +47,9 @@ pub(crate) trait DllState: Sized {
     /// - 変える: なし
     /// - 失敗: 何も変えない
     fn of(win: &Windows) -> &Self;
+
+    /// 処理の関数が戻った後の後始末 (無ければ答えをそのまま返す)。
+    const SETTLE: Option<Settle<Self>> = None;
 }
 
 /// 処理の関数の文脈: 自分の DLL の状態、プロセスの核、ゲストのメモリ、呼び出した位置。
@@ -617,7 +623,12 @@ where
 
     fn handle(self, win: &mut Windows, env: &mut Env<'_>, call: &Call<'_>) -> Result<Reply, End> {
         let args = A::from_words(call.args).ok_or(WRONG_COUNT)?;
-        self(&mut Ctx::new(win, env, At { thread: call.thread, eip: call.eip }), args)
+        let mut ctx = Ctx::new(win, env, At { thread: call.thread, eip: call.eip });
+        let reply = self(&mut ctx, args)?;
+        match D::SETTLE {
+            Some(settle) => settle(&mut ctx, reply),
+            None => Ok(reply),
+        }
     }
 }
 
