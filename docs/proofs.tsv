@@ -650,6 +650,7 @@ gdi_palette_resized	9	任意の 2 項目、断る任意の数、数 1・2・4
 gdi_pixels_as_float	5	全ての 32 ビットの画素の数
 gdi_pixels_as_sixteenth	5	全ての 32 ビットの画素の数。16 分の 1 の値の float になること
 gdi_point_counts	4	任意の 3 つの数
+gdi_raws_round_trip	6	3 画素の Screen・Mono の装置のビットマップと、任意の位置と 2 画素の任意の 32 ビットの値、残したかどうか
 gdi_rect_membership	6	GDI.RGN.RECT: 任意の i32 の対角二点と判定点。正規化後の半開区間と空判定。ハンドル操作を除く
 gdi_region_remove	5	端点が全 i32 の矩形二つと点
 gdi_restore_index	1	RestoreDC の添字計算。任意の usize 深さと i32 引数。オブジェクト寿命と状態の書き換えを除く

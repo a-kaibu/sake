@@ -3203,6 +3203,13 @@ test = "sake::gdi gdi::exhaustive_rop3_truth_table"
 domain = "ROP3 全 256 番号 × P,S,D 各 1 bit の全 8 入力。出力ビットと S,P への依存性。転送・クリップを除く"
 
 [[check]]
+apis = ["gdi32!BitBlt", "gdi32!StretchDIBits"]
+clauses = []
+kani = "gdi_raws_round_trip"
+test = "sake::guests ddbtops::the_default_host_matches_windows"
+domain = "装置のビットマップの行の読み書き。3 画素の任意の値と位置"
+
+[[check]]
 apis = ["gdi32!CombineRgn"]
 clauses = ["GDI.RGN.COMBINE", "GDI.RGN.COPY"]
 test = "sake win::gdi32::regions::scanline::tests::exhaustive_region_boolean_algebra"

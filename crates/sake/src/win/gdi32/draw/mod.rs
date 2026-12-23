@@ -441,10 +441,9 @@ fn read_target_band(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, band: Band) -> 
             let Some(Bitmap::Device(device)) = ctx.dll().bitmap(*bitmap) else { return Err(state("装置のビットマップが無い")) };
             let range = band_range(band)?;
             let mut bytes = Vec::with_capacity(range.len());
-            let first = range.start / 4;
-            for (at, color) in device.pixels.get(first..range.end / 4).ok_or(state("装置のビットマップの外の帯"))?.iter().enumerate() {
-                bytes.extend_from_slice(&[color.blue, color.green, color.red, device.spare_of(first.saturating_add(at))]);
-            }
+            let mut raws = Vec::with_capacity(range.len() / 4);
+            device.raws(range.start / 4..range.end / 4, &mut raws).ok_or(state("装置のビットマップの外の帯"))?;
+            bytes.extend(raws.iter().flat_map(|raw| raw.to_le_bytes()));
             Ok(bytes)
         }
     }
