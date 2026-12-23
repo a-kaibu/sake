@@ -903,6 +903,7 @@ hfile_open_modes	1	任意の 32 ビットの開き方
 hid_interface_guid	9	GUID の 16 バイト
 high_products_are_floors	1	全ての 16 ビットの二つの値
 host_resize_has_no_continuation	1	u64 の全てのファイル・長さ・済んだ量
+host_virtual_time_never_goes_back	1	u64 の全ての時刻と眠りの先、u32 の全ての命令と画素の数
 ids_are_multiples_of_four	1	numbered: 全ての番号
 imagelist_bench_grown	1	comctl32::imagelist の bench_grown: 任意の二つの大きさ
 imagelist_blend_kept	1	comctl32::imagelist の blend_kept: 任意の覚えた色表・前の色・割合

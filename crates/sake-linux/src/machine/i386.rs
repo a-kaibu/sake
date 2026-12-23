@@ -1,7 +1,7 @@
 //! i386: `int 0x80` の EAX の番号と、EBX・ECX・EDX・ESI・EDI・EBP の引数。答えは EAX に戻る。
 
 use sake::end::Broken;
-use sake::host::Clock;
+use sake::host::{Clock, Work};
 use sake::mem::wanted;
 use sake::run::Executor;
 use sake_cpu::alu::low32;
@@ -124,7 +124,7 @@ impl<X: Executor> Machine for I386<'_, X> {
             };
             Ok(Ran { exit: ran.exit, why, steps: ran.steps })
         })?;
-        host.ran(ran.steps);
+        host.ran(Work::steps(ran.steps));
         let stop = match ran.exit {
             Exit::Budget => Stop::Budget,
             Exit::Trap(Trap::Interrupt(VECTOR)) => Stop::Call(Request {

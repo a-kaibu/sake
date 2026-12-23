@@ -33,7 +33,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         }
         let fault = memory.fault();
         self.steps = self.steps.saturating_add(ran.steps);
-        self.host.ran(ran.steps);
+        self.host.ran(self.drawn.with(ran.steps));
         win.set_task64(thread, cpu)?;
         let stop = match ran.exit {
             Exit::Budget if ran.steps >= permit.budget().get() => Stop::BudgetExhausted,

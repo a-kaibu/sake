@@ -8,6 +8,7 @@ mod borrow;
 pub mod input;
 #[cfg(kani)]
 mod proofs;
+pub mod virtual_time;
 
 pub use self::input::{Button, Ime, Input, InputEvent, Pending, Scan, Vk};
 
@@ -585,6 +586,59 @@ impl WallClock {
     pub const FIXED: WallClock = WallClock { utc: WallClock::EPOCH_1970 + 1_767_225_600 * 10_000_000, bias: -540 };
 }
 
+/// 前に知らせた後にした仕事 ([`Clock::ran`])。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Work {
+    /// 実行したゲストの命令の数。
+    pub steps: u64,
+    /// 互換層がゲストの代わりに写した画素の数。
+    pub pixels: u64,
+}
+
+impl Work {
+    /// 命令だけの仕事。
+    ///
+    /// # 契約
+    /// - 後: 命令 `steps` 個と画素 0 個 @test(drawn_pixels_are_reported_once)
+    ///
+    /// 篩型で絞らない: 数はどの値でも (持つだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(u64) -> Work)]
+    pub const fn steps(steps: u64) -> Work {
+        Work { steps, pixels: 0 }
+    }
+}
+
+/// 互換層が写して、まだホストへ知らせていない画素の数。
+#[derive(Debug, Default)]
+pub struct Drawn(u64);
+
+impl Drawn {
+    /// 画素 `pixels` 個を足す (u64 の上限で止まる)。
+    ///
+    /// # 契約
+    /// - 後: 次の [`Drawn::with`] の画素の数が `pixels` だけ増える @test(drawn_pixels_are_reported_once)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 数はどの値でも (上限で止まる)
+    #[flux_rs::spec(fn(&mut Self, u64))]
+    pub const fn add(&mut self, pixels: u64) {
+        self.0 = self.0.saturating_add(pixels);
+    }
+
+    /// 命令 `steps` 個と、溜めた画素の仕事。溜めた数は 0 に戻る。
+    ///
+    /// # 契約
+    /// - 後: 溜めた画素は一度だけ知らせる @test(drawn_pixels_are_reported_once)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 数はどの値でも (持つだけ)
+    #[flux_rs::spec(fn(&mut Self, u64) -> Work)]
+    pub const fn with(&mut self, steps: u64) -> Work {
+        Work { steps, pixels: core::mem::replace(&mut self.0, 0) }
+    }
+}
+
 /// 単調時刻と壁時計。
 pub trait Clock {
     /// 現在の時刻。
@@ -605,15 +659,12 @@ pub trait Clock {
     /// - 後: `at` まで待つ (既に過ぎていればすぐ戻る)
     /// - 変える: self
     fn sleep_until(&mut self, at: Instant);
-    /// ゲストの命令を `steps` 個実行したことを知らせる。
+    /// ゲストの命令を実行したことと、その前に互換層がゲストの代わりに画素を写したことを知らせる。
     ///
     /// # 契約
-    /// - 後: ゲストの命令を `steps` 個実行したことを受け取る
+    /// - 後: 前に知らせた後の仕事 `work` を受け取る
     /// - 変える: self
-    ///
-    /// 篩型で絞らない: 歩数はどの値でも (記録するだけ)
-    #[flux_rs::spec(fn(&mut Self, u64))]
-    fn ran(&mut self, steps: u64);
+    fn ran(&mut self, work: Work);
 }
 
 /// コンソールの出力先。

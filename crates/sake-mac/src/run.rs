@@ -4,7 +4,7 @@
 
 use kome::{AddrWidth, Kernel, Limits, ThreadId};
 use sake::end::Broken;
-use sake::host::{Clock, Console, Control};
+use sake::host::{Clock, Console, Control, Work};
 use sake::mem::wanted;
 use sake::run::WideExecutor;
 use sake_cpu::Flags;
@@ -213,7 +213,7 @@ impl<R: Region> Process<R> {
             };
             Ok(Ran { exit, why, steps })
         })?;
-        host.ran(ran.steps);
+        host.ran(Work::steps(ran.steps));
         self.steps = self.steps.saturating_add(ran.steps);
         Ok(ran.exit)
     }
