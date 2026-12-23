@@ -57,6 +57,7 @@ jobs:
           rustup component add llvm-tools
           scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
           scripts/ci/nextest.sh
+          rustup target add i686-unknown-linux-musl
           scripts/ci/z3.sh
           scripts/ci/fonts.sh
       - name: 試験ごとに通った関数
@@ -179,6 +180,7 @@ jobs:
           scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
           scripts/ci/z3.sh
           scripts/ci/nextest.sh
+          rustup target add i686-unknown-linux-musl
           scripts/ci/cargo-mutants.sh
       - name: 差分の変異
         env:
