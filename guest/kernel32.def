@@ -5,6 +5,8 @@ AcquireSRWLockShared@4
 AddVectoredContinueHandler@8
 AddVectoredExceptionHandler@8
 AreFileApisANSI@0
+CallNamedPipeA@28
+CallNamedPipeW@28
 CallbackMayRunLong@4
 CancelIo@4
 CancelIoEx@8
@@ -19,6 +21,7 @@ CloseThreadpoolWait@4
 CloseThreadpoolWork@4
 CompareFileTime@8
 CompareStringA@24
+ConnectNamedPipe@8
 ConvertFiberToThread@0
 ConvertThreadToFiber@4
 ConvertThreadToFiberEx@8
@@ -36,6 +39,8 @@ CreateFileW@28
 CreateIoCompletionPort@16
 CreateMutexA@12
 CreateMutexW@12
+CreateNamedPipeA@32
+CreateNamedPipeW@32
 CreatePipe@16
 CreateProcessA@40
 CreateSemaphoreA@16
@@ -60,6 +65,7 @@ DeleteTimerQueueEx@8
 DeleteTimerQueueTimer@12
 DisableThreadLibraryCalls@4
 DisassociateCurrentThreadFromCallback@4
+DisconnectNamedPipe@4
 DosDateTimeToFileTime@12
 DuplicateHandle@28
 EncodePointer@4
@@ -147,6 +153,9 @@ GetModuleFileNameW@12
 GetModuleHandleA@4
 GetModuleHandleExW@12
 GetModuleHandleW@4
+GetNamedPipeHandleStateA@28
+GetNamedPipeHandleStateW@28
+GetNamedPipeInfo@20
 GetNativeSystemInfo@4
 GetOEMCP@0
 GetOverlappedResult@16
@@ -313,6 +322,7 @@ SetFilePointer@16
 SetFilePointerEx@20
 SetHandleCount@4
 SetLastError@4
+SetNamedPipeHandleState@16
 SetStdHandle@8
 SetThreadAffinityMask@8
 SetThreadIdealProcessor@8
@@ -338,6 +348,7 @@ TlsAlloc@0
 TlsFree@4
 TlsGetValue@4
 TlsSetValue@8
+TransactNamedPipe@28
 TryAcquireSRWLockExclusive@4
 TryAcquireSRWLockShared@4
 TryEnterCriticalSection@4
@@ -360,6 +371,8 @@ WaitForSingleObjectEx@12
 WaitForThreadpoolTimerCallbacks@8
 WaitForThreadpoolWaitCallbacks@8
 WaitForThreadpoolWorkCallbacks@8
+WaitNamedPipeA@8
+WaitNamedPipeW@8
 WakeAllConditionVariable@4
 WakeConditionVariable@4
 WideCharToMultiByte@32
