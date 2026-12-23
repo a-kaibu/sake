@@ -1,7 +1,7 @@
 //! MS ゴシックの字の濃さの像を CI の Windows の画素 (24 画素の「あ」) と比べる。
 
 use super::{image, placed};
-use crate::win::gdi32::text::sysface::FontFile;
+use crate::sysface::FontFile;
 
 #[test]
 fn the_coordinates_round_halves_up() {

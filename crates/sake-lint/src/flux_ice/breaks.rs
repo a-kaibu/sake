@@ -456,7 +456,7 @@ fn flattened_twice(repo: &mut Repo) {
 
 /// 自己試験: cmap の表を、繰り返しの中で変数へ入れ直して探す (PR #316 の flux の失敗)。
 fn found_struct(repo: &mut Repo) {
-    repo.append("crates/sake/src/win/gdi32/text/design.rs", FOUND_STRUCT);
+    repo.append("crates/sake-font/src/design.rs", FOUND_STRUCT);
 }
 
 const FOUND_STRUCT: &str = "

@@ -7,15 +7,15 @@ use super::ttf::{OutlinePoint, Reader, Tables, glyph_offset, tables_at};
 
 /// グリフの設計の寸法 (em の単位)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) struct Extent {
+pub struct Extent {
     /// 送り幅 (hmtx の advanceWidth)。
-    pub(in crate::win) width: u16,
+    pub width: u16,
     /// 輪郭の箱 (xMin・yMin・xMax・yMax)。輪郭の無いグリフは左の余白の位置の空の箱。
-    pub(in crate::win) bounds: [i16; 4],
+    pub bounds: [i16; 4],
     /// 縦の送り (vmtx の advanceHeight)。
-    pub(in crate::win) height: u16,
+    pub height: u16,
     /// 上の余白 (vmtx の topSideBearing)。
-    pub(in crate::win) top: i16,
+    pub top: i16,
 }
 
 /// 長い欄 (送りと余白) が `whole` 個、残りは余白だけの表の、`index` 番目の送りと余白。
@@ -26,7 +26,8 @@ pub(in crate::win) struct Extent {
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(Reader, usize, usize) -> Option<(u16, i16)>)]
-pub(super) fn long_metric(table: Reader<'_>, whole: usize, index: usize) -> Option<(u16, i16)> {
+#[must_use]
+pub fn long_metric(table: Reader<'_>, whole: usize, index: usize) -> Option<(u16, i16)> {
     let last = whole.checked_sub(1)?;
     let advance = table.u16(index.min(last).checked_mul(4)?)?;
     let bearing = match index.checked_sub(whole) {
@@ -89,7 +90,8 @@ fn grouped(cmap: Reader<'_>, point: u32) -> Option<u16> {
 ///
 /// 篩型で絞らない: 表はどの並びでも (確かめて読む)
 #[flux_rs::spec(fn(&[u8], u16) -> Option<u16>)]
-pub(in crate::win) fn behavior(table: &[u8], pixels: u16) -> Option<u16> {
+#[must_use]
+pub fn behavior(table: &[u8], pixels: u16) -> Option<u16> {
     let table = Reader { bytes: table };
     for index in 0..usize::from(table.u16(2)?) {
         let at = index.checked_mul(4)?.checked_add(4)?;
@@ -101,7 +103,7 @@ pub(in crate::win) fn behavior(table: &[u8], pixels: u16) -> Option<u16> {
 }
 
 /// 表の言語ごとの文字列。
-pub(in crate::win) type Localized = Vec<(u16, Vec<u16>)>;
+pub type Localized = Vec<(u16, Vec<u16>)>;
 
 impl FontFile {
     /// `face` 番目の面の目録。
@@ -125,7 +127,8 @@ impl FontFile {
     ///
     /// 篩型で絞らない: 名前はどの並びでも (目録を引くだけ)
     #[flux_rs::spec(fn(&Self, usize, [u8; 4]) -> Option<&[u8]>)]
-    pub(in crate::win) fn table(&self, face: usize, tag: [u8; 4]) -> Option<&[u8]> {
+    #[must_use]
+    pub fn table(&self, face: usize, tag: [u8; 4]) -> Option<&[u8]> {
         Some(self.face_tables(face)?.1.get(tag)?.bytes)
     }
 
@@ -137,7 +140,8 @@ impl FontFile {
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, usize, u16) -> Option<Extent>)]
-    pub(in crate::win) fn extent(&self, face: usize, glyph: u16) -> Option<Extent> {
+    #[must_use]
+    pub fn extent(&self, face: usize, glyph: u16) -> Option<Extent> {
         let (face, tables) = self.face_tables(face)?;
         let index = usize::from(glyph);
         let (width, left) = long_metric(tables.get(*b"hmtx")?, usize::from(tables.get(*b"hhea")?.u16(34)?), index)?;
@@ -158,7 +162,8 @@ impl FontFile {
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, usize, u16) -> Option<Vec<Vec<OutlinePoint>>>)]
-    pub(in crate::win) fn design_contours(&self, face: usize, glyph: u16) -> Option<Vec<Vec<OutlinePoint>>> {
+    #[must_use]
+    pub fn design_contours(&self, face: usize, glyph: u16) -> Option<Vec<Vec<OutlinePoint>>> {
         self.contours(self.faces.get(face)?, glyph)
     }
 
@@ -170,7 +175,8 @@ impl FontFile {
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, usize, u16) -> Option<Localized>)]
-    pub(in crate::win) fn strings(&self, face: usize, id: u16) -> Option<Localized> {
+    #[must_use]
+    pub fn strings(&self, face: usize, id: u16) -> Option<Localized> {
         let names = self.face_tables(face)?.1.get(*b"name")?;
         Some(spellings(names, id..=id)?.into_iter().map(|spelling| (spelling.language, spelling.units)).collect())
     }
@@ -183,7 +189,8 @@ impl FontFile {
     ///
     /// 篩型で絞らない: 符号位置はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, usize, u32) -> Option<u16>)]
-    pub(in crate::win) fn glyph(&self, face: usize, point: u32) -> Option<u16> {
+    #[must_use]
+    pub fn glyph(&self, face: usize, point: u32) -> Option<u16> {
         let (face, tables) = self.face_tables(face)?;
         if let Some(found) = tables.get(*b"cmap").and_then(|cmap| grouped(cmap, point)) {
             return Some(found);
@@ -199,7 +206,8 @@ impl FontFile {
     ///
     /// 篩型で絞らない: 時刻はファイルの値で、範囲を持たない
     #[flux_rs::spec(fn(&Self) -> Option<u64>)]
-    pub(in crate::win) fn modified(&self) -> Option<u64> {
+    #[must_use]
+    pub fn modified(&self) -> Option<u64> {
         /// 1601 年から 1904 年までの秒。
         const EPOCHS: u64 = 9_561_628_800;
         let head = self.face_tables(0)?.1.get(*b"head")?;
@@ -215,7 +223,8 @@ impl FontFile {
     ///
     /// 篩型で絞らない: 名前はどの並びでも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, usize, [u8; 4]) -> Option<Vec<String>>)]
-    pub(in crate::win) fn script_tags(&self, face: usize, tag: [u8; 4]) -> Option<Vec<String>> {
+    #[must_use]
+    pub fn script_tags(&self, face: usize, tag: [u8; 4]) -> Option<Vec<String>> {
         let Some(meta) = self.face_tables(face)?.1.get(*b"meta") else { return Some(Vec::new()) };
         for index in 0..usize::try_from(meta.u32(12)?).ok()? {
             let at = index.checked_mul(12)?.checked_add(16)?;

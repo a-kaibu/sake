@@ -108,7 +108,7 @@ pub struct Face {
     /// グリフの送り幅 (hmtx の advanceWidth、hhea の numberOfHMetrics の数。後ろのグリフは最後の値)。
     pub advances: Vec<u16>,
     /// グリフの数 (maxp の numGlyphs)。
-    pub(super) glyph_count: u16,
+    pub glyph_count: u16,
     /// 埋め込みビットマップの表 ([`FontFile::strikes`]) の添字。無い面は `None`。
     pub bitmaps: Option<usize>,
     /// GetOutlineTextMetricsA の寸法の欄。
@@ -116,22 +116,22 @@ pub struct Face {
     /// 名前表の (3, 1) の番号 1 から 4 の綴り。
     pub spellings: Vec<Spelling>,
     /// 目録の位置 (ファイルの頭から)。
-    pub(super) directory: usize,
+    pub directory: usize,
     /// グリフの位置の表 (loca) が 4 バイトの形 (head の indexToLocFormat が 1) か。
-    pub(super) long_offsets: bool,
+    pub long_offsets: bool,
     /// 大きさごとの描き方 (gasp の (rangeMaxPPEM, rangeGaspBehavior)、表の順)。無ければ空。
-    pub(super) behaviors: Vec<(u16, u16)>,
+    pub behaviors: Vec<(u16, u16)>,
     /// 埋め込みのビットマップの em の画素の数 (EBLC の ppemY)。無ければ空。
-    pub(super) strikes: Vec<u8>,
+    pub strikes: Vec<u8>,
     /// 送り幅が大きさに比例し始める大きさの表 (LTSH) の、ファイルの頭からの位置。無い面は `None`。
-    pub(super) linear: Option<usize>,
+    pub linear: Option<usize>,
     /// 細い所の標本の補い方の決まり (prep の頭)。測った形の prep でなければ `None`。
-    pub(super) scan_control: Option<ScanControl>,
+    pub scan_control: Option<ScanControl>,
 }
 
 /// 大きさごとの標本の補い方の決まり: prep の頭の命令が SCANCTRL と SCANTYPE に渡す値。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct ScanControl {
+pub struct ScanControl {
     /// 補う大きさの上限 (em の画素の数)。
     filled: u16,
     /// そのうち、輪郭の先端も補う (SCANTYPE 0) 大きさの上限。
@@ -213,7 +213,8 @@ impl Face {
     ///
     /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&Self, u32) -> Option<Dropout>)]
-    pub(super) fn dropout(&self, ppem: u32) -> Option<Dropout> {
+    #[must_use]
+    pub fn dropout(&self, ppem: u32) -> Option<Dropout> {
         let control = self.scan_control?;
         if ppem > u32::from(control.filled) {
             Some(Dropout::Off)
@@ -231,7 +232,8 @@ impl Face {
     ///
     /// 篩型で絞らない: 大きさはどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, u32) -> bool)]
-    pub(super) fn draws_plain_outlines(&self, ppem: u32) -> bool {
+    #[must_use]
+    pub fn draws_plain_outlines(&self, ppem: u32) -> bool {
         self.behavior(ppem) == Some(SMOOTH_OUTLINE) && !self.has_strike(ppem)
     }
 
@@ -243,7 +245,8 @@ impl Face {
     ///
     /// 篩型で絞らない: 大きさはどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, u32) -> Option<u16>)]
-    pub(in crate::win) fn behavior(&self, ppem: u32) -> Option<u16> {
+    #[must_use]
+    pub fn behavior(&self, ppem: u32) -> Option<u16> {
         self.behaviors.iter().find(|(most, _)| u32::from(*most) >= ppem).map(|(_, behavior)| *behavior)
     }
 
@@ -255,7 +258,8 @@ impl Face {
     ///
     /// 篩型で絞らない: 大きさはどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, u32) -> Option<bool>)]
-    pub(super) fn grays(&self, ppem: u32) -> Option<bool> {
+    #[must_use]
+    pub fn grays(&self, ppem: u32) -> Option<bool> {
         self.behavior(ppem).map(|behavior| behavior & GASP_DOGRAY != 0)
     }
 
@@ -266,7 +270,8 @@ impl Face {
     ///
     /// 篩型で絞らない: 大きさはどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, u32) -> bool)]
-    pub(super) fn has_strike(&self, ppem: u32) -> bool {
+    #[must_use]
+    pub fn has_strike(&self, ppem: u32) -> bool {
         self.strikes.iter().any(|strike| u32::from(*strike) == ppem)
     }
 }
@@ -308,13 +313,13 @@ fn strikes(eblc: Reader<'_>) -> Option<Vec<u8>> {
 
 /// 命令を実行したグリフ。
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct Hinted {
+pub struct Hinted {
     /// 輪郭ごとの点 (1/64 画素、y は上向き)。
-    pub(super) contours: Vec<Vec<Point>>,
+    pub contours: Vec<Vec<Point>>,
     /// 細い所の標本の補い方。
-    pub(super) dropout: Dropout,
+    pub dropout: Dropout,
     /// 命令の決めた送り幅の画素の数。
-    pub(super) advance: i32,
+    pub advance: i32,
 }
 
 /// グリフの、命令を実行する前の輪郭。
@@ -337,7 +342,7 @@ pub struct FontFile {
     /// 埋め込みビットマップの表 (同じ表を指す面は一つを分け合う)。
     pub strikes: Vec<Strikes>,
     /// 中身 (グリフの輪郭は使うときに読む)。
-    pub(super) bytes: Rc<[u8]>,
+    pub bytes: Rc<[u8]>,
 }
 
 /// 横に書く字の形も幅も、頼まれなければ替えない特徴 (GSUB・GPOS の FeatureTag)。
@@ -386,7 +391,8 @@ fn directories(bytes: &[u8]) -> Option<Vec<usize>> {
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(Reader, RangeInclusive<u16>) -> Option<Vec<Spelling>>)]
-pub(super) fn spellings(name: Reader<'_>, wanted: RangeInclusive<u16>) -> Option<Vec<Spelling>> {
+#[must_use]
+pub fn spellings(name: Reader<'_>, wanted: RangeInclusive<u16>) -> Option<Vec<Spelling>> {
     let count = usize::from(name.u16(2)?);
     let storage = usize::from(name.u16(4)?);
     let mut found = Vec::new();
@@ -410,13 +416,13 @@ pub(super) fn spellings(name: Reader<'_>, wanted: RangeInclusive<u16>) -> Option
 
 /// 名前表の名前 1 の (3, 1) の綴り。
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct Families {
+pub struct Families {
     /// 全ての言語の綴り (名前表の順、重なりは一つ)。
-    pub(super) every: Vec<Vec<u16>>,
+    pub every: Vec<Vec<u16>>,
     /// 英語 (0x409)。無ければ空。
-    pub(super) english: Vec<u16>,
+    pub english: Vec<u16>,
     /// 日本語 (0x411)。無ければ英語と同じ。
-    pub(super) japanese: Vec<u16>,
+    pub japanese: Vec<u16>,
 }
 
 /// 名前表の名前 1 の (3, 1) の綴り: 全ての言語と英語 (0x409) と日本語 (0x411)。
@@ -427,7 +433,8 @@ pub(super) struct Families {
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(Reader) -> Option<Families>)]
-pub(super) fn family_names(name: Reader<'_>) -> Option<Families> {
+#[must_use]
+pub fn family_names(name: Reader<'_>) -> Option<Families> {
     let mut every: Vec<Vec<u16>> = Vec::new();
     let mut english = Vec::new();
     let mut japanese = None;
@@ -572,7 +579,8 @@ impl FontFile {
     ///
     /// # 契約
     /// - 後: kern の表があるか、GSUB か GPOS に [`SETTLED`] の他の特徴があるか、表を読めなければ真 @test(the_gothic_faces_do_not_reshape) @test(sake::guests gdipmeas::the_default_host_matches_windows)
-    pub(in crate::win) fn reshapes(&self, face: &Face) -> bool {
+    #[must_use]
+    pub fn reshapes(&self, face: &Face) -> bool {
         let Some(tables) = tables_at(&self.bytes, face.directory) else { return true };
         let changes = |tag| tables.get(tag).is_some_and(|table| !settled(&table));
         tables.get(*b"kern").is_some() || changes(*b"GSUB") || changes(*b"GPOS")
@@ -586,7 +594,8 @@ impl FontFile {
     ///
     /// 篩型で絞らない: グリフの番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, &Face, u16) -> Option<u8>)]
-    pub(super) fn linear_from(&self, face: &Face, glyph: u16) -> Option<u8> {
+    #[must_use]
+    pub fn linear_from(&self, face: &Face, glyph: u16) -> Option<u8> {
         let table = face.linear?;
         if glyph >= (Reader { bytes: &self.bytes }).u16(table.checked_add(2)?)? {
             return None;
@@ -619,7 +628,8 @@ impl FontFile {
     ///
     /// 篩型で絞らない: グリフの番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, &Face, u16) -> Option<bool>)]
-    pub(in crate::win) fn has_outline(&self, face: &Face, glyph: u16) -> Option<bool> {
+    #[must_use]
+    pub fn has_outline(&self, face: &Face, glyph: u16) -> Option<bool> {
         self.record(face, glyph).map(|record| !record.is_empty())
     }
 
@@ -663,7 +673,8 @@ impl FontFile {
     ///
     /// 篩型で絞らない: グリフの番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, &Face, u16) -> Option<Vec<Vec<OutlinePoint>>>)]
-    pub(super) fn contours(&self, face: &Face, glyph: u16) -> Option<Vec<Vec<OutlinePoint>>> {
+    #[must_use]
+    pub fn contours(&self, face: &Face, glyph: u16) -> Option<Vec<Vec<OutlinePoint>>> {
         self.program(face, glyph).map(|written| written.contours)
     }
 
@@ -672,7 +683,8 @@ impl FontFile {
     /// # 契約
     /// - 拒む: 目録を読めなければ `None`
     /// - 後: fpgm か prep の表があれば真 @test(sake::guests gdipstr::the_default_host_matches_windows)
-    pub(super) fn is_instructed(&self, face: &Face) -> Option<bool> {
+    #[must_use]
+    pub fn is_instructed(&self, face: &Face) -> Option<bool> {
         let tables = tables_at(&self.bytes, face.directory)?;
         Some(tables.get(*b"fpgm").is_some() || tables.get(*b"prep").is_some())
     }
@@ -685,7 +697,8 @@ impl FontFile {
     ///
     /// 篩型で絞らない: グリフの番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, &Face, u16, Ppem) -> Option<Hinted>)]
-    pub(super) fn hinted(&self, face: &Face, glyph: u16, size: Ppem) -> Option<Hinted> {
+    #[must_use]
+    pub fn hinted(&self, face: &Face, glyph: u16, size: Ppem) -> Option<Hinted> {
         let tables = tables_at(&self.bytes, face.directory)?;
         // 命令と CVT の表は無くてもよく、無ければ空と同じ (OpenType の仕様の Optional Tables)。
         let part = |tag| tables.get(tag).map_or(&[][..], |table| table.bytes);
@@ -699,4 +712,4 @@ impl FontFile {
 }
 
 #[cfg(test)]
-pub(super) mod tests;
+pub mod tests;

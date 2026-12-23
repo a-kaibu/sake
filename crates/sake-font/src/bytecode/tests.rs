@@ -1,9 +1,9 @@
 //! 命令の実行を、FreeType の輪郭と、手で追える短い命令の列と比べる。
 
 use super::{Axis, Code, Knot, Machine, Pair, Ppem, Program, between};
-use crate::win::gdi32::text::cleartype::{Dropout, Point};
-use crate::win::gdi32::text::sysface::FontFile;
-use crate::win::gdi32::text::ttf::OutlinePoint;
+use crate::cleartype::{Dropout, Point};
+use crate::sysface::FontFile;
+use crate::ttf::OutlinePoint;
 use sake_testkit::machine_font;
 
 /// msgothic.ttc。

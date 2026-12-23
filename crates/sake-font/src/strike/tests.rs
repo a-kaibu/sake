@@ -1,7 +1,7 @@
 //! 埋め込みビットマップの表の読み方を、msgothic.ttc の像で確かめる。
 
 use super::{Dots, StrikeError, Strikes};
-use crate::win::gdi32::text::sysface::tests::gothic;
+use crate::sysface::tests::gothic;
 
 #[test]
 fn the_strike_dots_are_read_like_the_font_tables() {
