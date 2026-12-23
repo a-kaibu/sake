@@ -3474,6 +3474,37 @@ about = "Direct3D 9 の状態の最初の値と設定の答え、場面の規則
 golden = true
 
 [[guest]]
+name = "d3d9param"
+about = "Direct3D 9 の装置が覚える値 (材質・灯り・切る面・切り抜く矩形・色の表・行列の積・シェーダーの定数) の始めの値と設定の答えのゲスト (`guest/d3d9param.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d9own"
+about = "Direct3D 9 の資源に共通の方法・頂点の宣言・インデックスのバッファのゲスト (`guest/d3d9own.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d9block"
+about = "Direct3D 9 の状態のブロックが覚える値のゲスト (`guest/d3d9block.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d9copy"
+about = "Direct3D 9 の UpdateSurface・ColorFill とインデックスを使う描画のゲスト (`guest/d3d9copy.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d9bind"
+about = "Direct3D 9 のシェーダーを据えることと読み戻しの答えと、参照の数のゲスト (`guest/d3d9bind.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "d3d9stretch"
+about = "Direct3D 9 の StretchRect の大きさと形式を変える写しのゲスト (`guest/d3d9stretch.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d9tex"
 about = "Direct3D 9 の面の DC (GetDC・ReleaseDC) とテクスチャの更新 (AddDirtyRect・UpdateTexture)のゲスト (`guest/d3d9tex.c`、体験版 47d8)。"
 golden = true
@@ -4418,6 +4449,53 @@ codepage = 1252
 [[guest]]
 name = "attrlong"
 about = "MAX_PATH と 255 字の部分の前後の長さの無い名前を、GetFileAttributes・PathFileExistsA・FindFirstFileA に渡すゲスト (`guest/attrlong.c`)。"
+golden = true
+
+[[guest]]
+name = "filetitle"
+about = "comdlg32 の GetFileTitleA を、短い道筋の全てと手で選んだ道筋・大きさ・字に通す格子のゲスト (`guest/filetitle.c`、中身は `guest/filetitle.h`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "filetitlew"
+about = "comdlg32 の GetFileTitleW を、短い道筋の全てと手で選んだ道筋・大きさ・全ての UTF-16 の単位に通す格子のゲスト (`guest/filetitlew.c`、中身は `guest/filetitle.h`)。一度の実行が重いので振る舞いの性質試験は作らず、同じ本体の filetitle が確かめる。"
+golden = true
+behaviors = false
+
+[[guest]]
+name = "titlefirst"
+about = "プロセスで初めの GetFileTitleW が NULL か空の道筋のときの最後のエラーを問うゲスト (`guest/titlefirst.c`)。"
+golden = true
+
+[[guest]]
+name = "proppage"
+about = "comctl32 の CreatePropertySheetPageA と DestroyPropertySheetPage に、全ての大きさ・旗の一つずつと二つずつ・文字列の欄の形・呼び返しの書き換えを通すゲスト (`guest/proppage.c`、中身は `guest/proppage.h`)。"
+golden = true
+
+[[guest]]
+name = "proppagew"
+about = "comctl32 の CreatePropertySheetPageW と DestroyPropertySheetPage に、proppage と同じ問いを通すゲスト (`guest/proppagew.c`、中身は `guest/proppage.h`)。"
+golden = true
+
+[[guest]]
+name = "proppagen"
+about = "終わりに A も W も付かない CreatePropertySheetPage が、A と同じ働きの別の関数かを問うゲスト (`guest/proppagen.c`)。"
+golden = true
+
+[[guest]]
+name = "memstream"
+about = "shlwapi の SHCreateMemStream と、その流れの IStream の全ての関数を問うゲスト (`guest/memstream.c`)。"
+golden = true
+
+[[guest]]
+name = "loadcdlg"
+about = "comdlg32.dll を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadcdlg.c`)。"
+golden = true
+
+[[guest]]
+name = "delaymods"
+about = "遅れて DLL を読み込む関数 (SHCreateMemStream・PathRemoveFileSpecA・GetFileTitleW・CreatePropertySheetPageA) を初めて呼んだ後の、最後のエラーと読み込まれている DLL のゲスト (`guest/delaymods.c`)。"
 golden = true
 
 [[guest]]

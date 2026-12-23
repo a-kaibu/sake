@@ -413,6 +413,12 @@ fn pathpfx_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("pathpfx"), Ok(()));
 }
 
+/// `guest/filetitle.c` (道筋の見せる名前) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn filetitle_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("filetitle"), Ok(()));
+}
+
 /// `guest/pathwarm.c` (パスの A の関数の初めの呼び出し) は日本語版 Windows 実機 (932、808 の PC) と同じ。
 #[test]
 fn pathwarm_matches_japanese_windows() {

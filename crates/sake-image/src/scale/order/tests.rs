@@ -14,13 +14,13 @@ fn rect(text: &str) -> Rect {
 
 /// ゲストの源の行 `read` の画素。
 fn painted(read: &Rect) -> Vec<u8> {
-    (read.x..read.x + read.size.width).map(|x| u8::try_from((x * 7 + read.y * 13) & 0xff).unwrap()).collect()
+    (read.x..).zip(0..read.size.width).map(|(x, _)| u8::try_from(x.wrapping_mul(7).wrapping_add(read.y.wrapping_mul(13)) & 0xff).unwrap()).collect()
 }
 
 /// 1 行を 256 バイトに置き、残りを 0xCC にした答えの、ゲストと同じ FNV-1a のハッシュ。
 fn answer_hash(pixels: &[u8], size: Size) -> u32 {
     let width = usize::try_from(size.width).unwrap();
-    pixels.chunks(width).flat_map(|row| row.iter().copied().chain(std::iter::repeat_n(0xcc, 256 - width))).fold(0x811c_9dc5, |hash, byte| (hash ^ u32::from(byte)).wrapping_mul(0x0100_0193))
+    pixels.chunks(width).flat_map(|row| row.iter().copied().chain(std::iter::repeat_n(0xcc, 256_usize.strict_sub(width)))).fold(0x811c_9dc5, |hash, byte| (hash ^ u32::from(byte)).wrapping_mul(0x0100_0193))
 }
 
 /// 補間・大きさ・縮める源の有無ごとに 22 回続けて写したときの、全ての要求と答えの画素が Windows と同じ (`unsettled` は Windows の答えが実行ごとに違う矩形)。

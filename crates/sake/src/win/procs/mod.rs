@@ -19,6 +19,7 @@ use super::handles::Object;
 use super::kernel32::mapping;
 use super::kernel32::objects::Shared;
 use super::Env;
+use super::comdlg32;
 
 /// 複数のプロセスの、システム全体の覚え。
 #[derive(Debug)]
@@ -75,6 +76,8 @@ pub(super) struct Parked {
     pub(super) quartz: quartz::Quartz,
     pub(super) ws2_32: ws2_32::Ws2_32,
     pub(super) comctl32: comctl32::Comctl32,
+    /// comdlg32 の状態。
+    pub(super) comdlg32: comdlg32::Comdlg32,
     pub(super) usp10: usp10::Usp10,
     pub(super) uxtheme: uxtheme::Uxtheme,
     pub(super) windowscodecs: windowscodecs::Windowscodecs,
@@ -118,6 +121,7 @@ impl Parked {
             quartz: quartz::Quartz::default(),
             ws2_32: ws2_32::Ws2_32::default(),
             comctl32: comctl32::Comctl32::default(),
+            comdlg32: comdlg32::Comdlg32::default(),
             usp10: usp10::Usp10::default(),
             uxtheme: uxtheme::Uxtheme::default(),
             windowscodecs: windowscodecs::Windowscodecs::default(),
@@ -142,6 +146,7 @@ impl Windows {
         let Windows {
             // 下で入れ替える、プロセスごとのもの (user32 は `local` だけ)。
             core: _, kernel32: _, winmm: _, ddraw: _, dsound: _, dwrite: _, ole32: _, oleaut32: _, shell32: _, dxgi: _, avrt: _, gdiplus: _, msacm32: _, msvfw32: _, d2d1: _, d3d12: _, d3d8: _, d3d9: _, d3dcompiler: _, d3dx9: _, dinput8: _, quartz: _, ws2_32: _, comctl32: _, usp10: _, uxtheme: _, win16: _, win64: _, windowscodecs: _, xinput1_4: _, shlwapi: _, user32: _,
+            comdlg32: _,
             // システム全体のもの。
             gdi32: _, advapi32: _, imm32: _, wtsapi32: _, version: _, procs: _,
             // 状態の無いもの。空の型の値で並べるので、状態 (欄) を足すとコンパイルが通らず、上のどちらかへ移すことになる。
@@ -177,6 +182,7 @@ impl Windows {
         core::mem::swap(&mut self.quartz, &mut parked.quartz);
         core::mem::swap(&mut self.ws2_32, &mut parked.ws2_32);
         core::mem::swap(&mut self.comctl32, &mut parked.comctl32);
+        core::mem::swap(&mut self.comdlg32, &mut parked.comdlg32);
         core::mem::swap(&mut self.usp10, &mut parked.usp10);
         core::mem::swap(&mut self.uxtheme, &mut parked.uxtheme);
         core::mem::swap(&mut self.windowscodecs, &mut parked.windowscodecs);

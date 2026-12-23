@@ -28,6 +28,7 @@ pub use super::crt::cases::CrtCase;
 pub use super::version::cases::VersionCase;
 pub use super::shell32::cases::Shell32Case;
 pub use super::mpr::cases::MprCase;
+pub use super::comdlg32::cases::Comdlg32Case;
 pub use super::msvfw32::cases::Msvfw32Case;
 pub use super::ws2_32::cases::Ws2_32Case;
 pub use super::imm32::cases::Imm32Case;
@@ -153,6 +154,8 @@ pub enum Case {
     Version(VersionCase),
     /// shell32 の使い方。
     Shell32(Shell32Case),
+    /// comdlg32 の使い方。
+    Comdlg32(Comdlg32Case),
     /// mpr の使い方。
     Mpr(MprCase),
     /// combase の使い方。
