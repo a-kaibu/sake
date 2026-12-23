@@ -157,6 +157,8 @@ pub enum Then {
         /// 報告し終えたときの関数の結果。
         value: u32,
     },
+    /// Direct3D 11 のオブジェクトに付けたゲストのオブジェクトの、次の AddRef か Release ([`crate::win::dxgi::private`])。
+    Visits(crate::win::dxgi::private::Visits),
     /// EnumFontFamiliesExA の次の書体 ([`crate::win::gdi32::text::fontlist`])。
     Fonts,
     /// ImageList_Read が IStream::Read を呼んだ続き ([`crate::win::comctl32::imagelist::read_returned`])。

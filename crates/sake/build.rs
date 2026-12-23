@@ -23,7 +23,7 @@
 //! コードページごとの先頭のバイトの表 (`OUT_DIR/charpages_table.rs`) も guest/charpages.golden から作る (build/charpages.rs)。
 //! GetSysColor の表 (`OUT_DIR/syscolor_table.rs`) も guest/dcstate.golden から作る (build/indexed.rs)。
 //! 書体の列挙の表 (`OUT_DIR/fontlist_table.rs`) も guest/fontenum.golden (CI の 1252 の Windows) と guest/fontenum.932.txt
-//! (932 の日本語の Windows の PC で測った出力)、家族の列挙の表は guest/fontfam.ja-golden (932 の 808 の PC)、W の列挙の表は guest/widefont.ja-golden と guest/meiryow.ja-golden (同じ PC) から作る (build/fontlist.rs)。
+//! (932 の日本語の Windows の PC で測った出力)、家族の列挙の表は guest/fontfam.ja-golden (932 の 808 の PC)、W の列挙の表は guest/widefont.ja-golden と guest/meiryow.ja-golden (同じ PC) と guest/fontfamw.golden (CI) から作る (build/fontlist.rs)。
 //! GDI+ の機械の書体の族の表 (`OUT_DIR/families_table.rs`) も guest/gdiplist.golden から、日本語版のものは guest/gdiplist.ja-golden から `OUT_DIR/families_932_table.rs` に作る (build/families.rs)。
 //! GDI+ の文章の折り返しの字の種類の表 (`OUT_DIR/breaks_table.rs`) も guest/gdipbrk.golden から作る (build/breaks.rs)。
 //! メニューの文字の幅と項目の大きさの表 (`OUT_DIR/menu_table.rs`) も guest/menu.golden・guest/menu.ja-golden・guest/menuchars.ja-golden と guest/menu.rc から作る (build/menu.rs)。
@@ -198,9 +198,9 @@ fn gdiplus_tables(guest: &Path, out: &Path) -> Result<[PathBuf; 2], Box<dyn Erro
     Ok([gdipbrk, gdiplist_932])
 }
 
-/// 書体の列挙の表を guest/fontenum.golden (1252)・guest/fontenum.932.txt (932)・guest/fontfam.ja-golden (932 の家族の列挙)・guest/widefont.ja-golden と guest/meiryow.ja-golden (932 の W の列挙) から
-/// `OUT_DIR/fontlist_table.rs` に書き、読んだ五つのファイルを返す。
-fn fontlist_tables(guest: &Path, out: &Path) -> Result<[PathBuf; 5], Box<dyn Error>> {
+/// 書体の列挙の表を guest/fontenum.golden (1252)・guest/fontenum.932.txt (932)・guest/fontfam.ja-golden (932 の家族の列挙)・guest/widefont.ja-golden と guest/meiryow.ja-golden (932 の W の列挙)・guest/fontfamw.golden (1252 の W の家族の列挙) から
+/// `OUT_DIR/fontlist_table.rs` に書き、読んだ六つのファイルを返す。
+fn fontlist_tables(guest: &Path, out: &Path) -> Result<[PathBuf; 6], Box<dyn Error>> {
     let fontenum = guest.join("fontenum.golden");
     let mut table = fontlist::generate(&fs::read(&fontenum)?, 1252, "").map_err(|error| format!("{}: {error}", fontenum.display()))?;
     let fontenum_932 = guest.join("fontenum.932.txt");
@@ -211,9 +211,11 @@ fn fontlist_tables(guest: &Path, out: &Path) -> Result<[PathBuf; 5], Box<dyn Err
     let [(gothic, widefont), (meiryo, meiryow)] = &wide;
     let (gothic_walks, meiryo_walks) = (fs::read_to_string(widefont)?, fs::read_to_string(meiryow)?);
     table.push_str(&fontlist::wide::generate(&[(gothic, &gothic_walks), (meiryo, &meiryo_walks)]).map_err(|error| format!("W の書体の列挙: {error}"))?);
+    let fontfamw = guest.join("fontfamw.golden");
+    table.push_str(&fontlist::wide::generate_families(&fs::read(&fontfamw)?).map_err(|error| format!("{}: {error}", fontfamw.display()))?);
     fs::write(out.join("fontlist_table.rs"), literal::readable(&table))?;
     let [(_, widefont), (_, meiryow)] = wide;
-    Ok([fontenum, fontenum_932, fontfam, widefont, meiryow])
+    Ok([fontenum, fontenum_932, fontfam, widefont, meiryow, fontfamw])
 }
 
 /// Direct3D `version` のアダプターと装置の答えの表を、guest の `caps` と `init` の golden から `generate` で作って `OUT_DIR/<name>` に書き、二つの golden のパスを返す。
@@ -314,7 +316,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let dcstate = guest.join("dcstate.golden");
     let table = indexed::system_colors(&fs::read_to_string(&dcstate)?).map_err(|error| format!("{}: {error}", dcstate.display()))?;
     fs::write(out.join("syscolor_table.rs"), literal::readable(&table))?;
-    let [fontenum, fontenum_932, fontfam, widefont, meiryow] = fontlist_tables(&guest, &out)?;
+    let [fontenum, fontenum_932, fontfam, widefont, meiryow, fontfamw] = fontlist_tables(&guest, &out)?;
     let gdiplist = guest.join("gdiplist.golden");
     emit(&out, &gdiplist, "families_table.rs", |golden| families::generate(golden, &families::WESTERN))?;
     let menu_files = menu_tables(&guest, &out, &measured)?;
@@ -329,7 +331,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     emit(&out, &d3d8state, "d3d8_state.rs", d3d8::generate_state)?;
     let d3d9state = guest.join("d3d9state.golden");
     emit(&out, &d3d9state, "d3d9_state.rs", d3d9::states)?;
-    let mut files = vec![d3d8state, d3d9state, dxsound, root.join("Cargo.toml"), root.join("Cargo.lock"), golden, metrics, first, devcaps, dibcaps, palette, stock, icons, ctype, casemap, oemchar, mixer_golden, dcstate, fontenum, fontenum_932, fontfam, widefont, meiryow, gdiplist, parameters, guest.join("kernel32.def"), guest.join("sake.def"), guest.join("bestfit.golden")];
+    let mut files = vec![d3d8state, d3d9state, dxsound, root.join("Cargo.toml"), root.join("Cargo.lock"), golden, metrics, first, devcaps, dibcaps, palette, stock, icons, ctype, casemap, oemchar, mixer_golden, dcstate, fontenum, fontenum_932, fontfam, widefont, meiryow, fontfamw, gdiplist, parameters, guest.join("kernel32.def"), guest.join("sake.def"), guest.join("bestfit.golden")];
     files.extend(menu_files);
     files.extend(keyboard_tables(&guest, &out)?);
     files.extend(locale_tables(&guest, &out)?);

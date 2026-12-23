@@ -8,9 +8,14 @@ use std::ffi::{CStr, CString};
 use std::process::Command;
 
 use proptest::prelude::*;
+use kome::Duration;
+use sake::host::Clock as _;
 use sake::run::{Executor, Reference};
 use sake_harness::Scratch;
 use sake_host_fake::{Behavior, FakeHost};
+use sake_files::Reading;
+use sake_files::store::InMemory;
+use sake_linux::disk::Disk;
 use sake_linux::end::End;
 use sake_linux::input::Whole;
 use sake_linux::machine::I386;
@@ -21,7 +26,16 @@ use sake_testkit::linux;
 use sake_wasm::{TargetProfile, dispatch::{Limits, Translator}};
 use sake_wasmi::Wasmi;
 
+#[cfg(test)]
+mod files;
+/// 列挙の照合。
+#[cfg(test)]
+mod lists;
+#[path = "../real/mod.rs"]
 mod real;
+/// 乱数の場面。
+#[cfg(test)]
+mod scenes;
 
 use self::real::{Ended, Finish, Tried, fixed};
 
@@ -31,6 +45,14 @@ struct Seen {
     end: Finish,
     out: String,
     err: Vec<u8>,
+}
+
+impl Seen {
+    /// 動かした結果 `ended` の、比べるものと識別。
+    fn of(ended: Ended) -> (Seen, Identity) {
+        let Ended { end, out, err, identity } = ended;
+        (Seen { end, out: String::from_utf8_lossy(&out).into_owned(), err }, identity)
+    }
 }
 
 /// 命令の数の上限。終わらないゲストを、試験の時間切れより先に、上限で止まったと分かる形で落とす。
@@ -69,15 +91,37 @@ fn compile(name: &str) -> Tried<Placed> {
     Ok(Placed { path, exe, _scratch: scratch })
 }
 
+/// 照合に使う /dev/shm の、読んだ時刻の残し方。
+#[cfg(test)]
+fn reading() -> Tried<Reading> {
+    let mounts = std::fs::read_to_string("/proc/self/mounts")?;
+    // (後の行ほど新しく付けたもので、上に重なる)
+    let options = mounts.lines().rev().map(|line| line.split(' ')).find_map(|mut words| (words.nth(1) == Some("/dev/shm")).then(|| words.nth(1))).flatten();
+    let options: Vec<&str> = options.ok_or("/dev/shm が無い")?.split(',').collect();
+    if options.contains(&"noatime") {
+        return Err("/dev/shm が読んだ時刻を残さない".into());
+    }
+    Ok(if options.contains(&"relatime") { Reading::Relative } else { Reading::Always })
+}
+
 impl Placed {
     /// この機械の Linux で動かした結果と、そのときの識別。
     fn native(&self, arguments: &[&str], input: &[u8]) -> Tried<(Seen, Identity)> {
-        let Ended { end, out, err, identity } = real::ended(CPU, &self.path, arguments, &ENVIRONMENT, input)?;
-        Ok((Seen { end, out: String::from_utf8_lossy(&out).into_owned(), err }, identity))
+        real::ended(CPU, &self.path, arguments, &ENVIRONMENT, input).map(Seen::of)
+    }
+
+    /// 使う人とグループ `owner` で走る命令 `command` の結果と、そのときの識別。
+    fn watch(command: Command, owner: (u32, u32), input: &[u8]) -> Tried<(Seen, Identity)> {
+        real::watch(command, owner, &ENVIRONMENT, input).map(Seen::of)
     }
 
     /// sake で動かした結果。
-    fn sake<X: Executor>(&self, mut executor: X, identity: Identity, arguments: &[&str], input: &[u8]) -> Tried<Seen> {
+    fn sake<X: Executor>(&self, executor: X, identity: Identity, arguments: &[&str], input: &[u8]) -> Tried<Seen> {
+        self.bounded(executor, identity, arguments, input, STEPS)
+    }
+
+    /// sake で、`step_limit` 個までの命令で動かした結果。
+    fn bounded<X: Executor>(&self, mut executor: X, identity: Identity, arguments: &[&str], input: &[u8], step_limit: u64) -> Tried<Seen> {
         let path = CString::new(self.path.as_str())?;
         let arguments: Vec<CString> = arguments.iter().map(|text| CString::new(*text)).collect::<Result<_, _>>()?;
         let mut words: Vec<&CStr> = vec![&path];
@@ -87,8 +131,9 @@ impl Placed {
         let contents = Contents { path: &path, arguments: &words, environment: &environment, identity };
         // この機械の、置ける最も低い番地。
         let lowest = std::fs::read_to_string("/proc/sys/vm/mmap_min_addr")?.trim().parse().map(Some)?;
-        let mut host = FakeHost::new(Behavior::default());
-        let outcome = run(&mut host, &mut Whole(input), I386::new(&mut executor), &self.exe, contents, Options { lowest, step_limit: STEPS, ..Options::default() });
+        let mut host = FakeHost::new(Behavior { step_cost: Duration::from_nanos(10), ..Behavior::default() });
+        let mut disk = Disk::new(identity, 0o700, reading()?, InMemory::new(1 << 28), host.wall()).map_err(|failure| format!("{failure:?}"))?;
+        let outcome = run(&mut host, &mut Whole(input), &mut disk, I386::new(&mut executor), &self.exe, contents, Options { lowest, step_limit, ..Options::default() });
         let end = match outcome.end {
             End::Exited(code) => Finish::Exited(i32::from(code)),
             End::Signaled(signal) => Finish::Signaled(i32::from(number(signal))),

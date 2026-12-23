@@ -1,3 +1,4 @@
+a_position_is_a_page_and_a_place_in_it	9	全ての 64 ビットの位置
 a_right_needs_both_masks_and_reading	1	頼む権限と上限の全ての 32 ビットの値
 a_sought_place_is_never_negative	1	今の位置・大きさ・動かす量の全ての 64 ビットの値、五つの数え始め (大きさと隙間は 0 以上)。答えが整数の足し算と同じで、断るのは負か桁あふれか探す所に無いときだけ
 absent_device_names	16	9 バイトまでの全てのバイト列の名前
@@ -7,6 +8,7 @@ acm_adpcm_narrow	1	全ての 32 ビットの値と全てのバイト
 acm_adpcm_prompt	3	二つの圧縮、二つのチャンネルの数、全ての 0 でない周波数
 acm_details_sizes	1	値を持たない (二つの構造体の大きさは決まっている)
 acm_filled_over	1	二つの駆動部の書く欄の全ての値と有無
+acm_foreign_source	8	求めの全ての欄と有無、写す先の全ての大きさ
 acm_handle_ordinals	1	任意の番号と任意の 32 ビットのハンドルと、三つの種類の組。表の引き方とゲストの読み書きを除く
 acm_ima_pack	4	全ての頭と全ての標本
 acm_ima_steps	1	全ての頭と、差分を渡す全てのバイト
@@ -171,6 +173,7 @@ d3d11_feature_levels	1	全ての 32 ビットの段
 d3d11_feature_sizes	1	全ての 32 ビットの番号と大きさ。形の答えとゲストへの書き込みを除く
 d3d11_half_truncates	1	全ての 32 ビットの単精度の値
 d3d11_layout_rounds	1	全ての 32 ビットの値と、歩幅 4 と 16
+d3d11_level_floor	1	全ての単精度のビットの並び
 d3d11_map_kinds	1	四つの使い方と、全ての 32 ビットの CPU の触り方と写し方
 d3d11_mip_counts	1	全ての 32 ビットの寸法と段の数
 d3d11_query_sizes	1	全ての 32 ビットの種類
@@ -184,6 +187,23 @@ d3d11_usage_pairs	1	使い方・結び先・CPU の触り方の全ての 32 ビ�
 d3d11_view_dimensions	7	四つの種類・六つの次元と、全ての 32 ビットの番号
 d3d11_view_ranges	1	全ての 32 ビットの数・先頭・個数
 d3d11_viewports	7	範囲の六つの単精度の値の全て
+d3d12_classes_make_their_kinds	17	任意の二つのクラス
+d3d12_debug_kinds_answer	17	任意の IID
+d3d12_descriptor_flags_take_one_data_flag	1	全ての 32 ビットの旗
+d3d12_descriptors_round_trip	1	全ての 32 ビットの番号
+d3d12_filters_are_the_thirty_six	1	全ての 32 ビットのフィルター
+d3d12_increments_are_the_four	1	全ての 32 ビットの種類
+d3d12_interfaces_answer_with_a_face	17	8 種類と任意の IID
+d3d12_levels_are_the_six	7	全ての 32 ビットの水準
+d3d12_one_feature_is_enableable	17	任意の IID
+d3d12_only_the_device_has_device_methods	17	8 種類
+d3d12_overlap_is_symmetric	1	任意の空間・段・両端の二つの登録の範囲 (族は二つ)
+d3d12_places_follow_the_version	1	任意の三つの番地・塊の版・頼む版
+d3d12_range_flags_follow_the_kind	1	全ての 32 ビットの種類と旗
+d3d12_ranges_stay_in_the_registers	1	全ての 32 ビットの数・初めの登録・位置と、2 の 32 乗までの全ての続きの位置
+d3d12_root_flags_follow_the_masks	1	全ての 32 ビットの旗
+d3d12_sampler_words_round_trip	53	全ての 13 語と旗
+d3d12_versions_round_trip	1	全ての 32 ビットの番号
 d3d8_adapter_answers	90	任意の 32 ビットの装置の種類・形式・標本の数
 d3d8_back_counts	1	任意の数と任意の表への出し方
 d3d8_behaviors	1	任意の 32 ビットの旗
@@ -425,6 +445,7 @@ fields_do_not_carry	7	6 バイトの全ての内容、全ての位置・番地�
 fields_never_pass_the_end	8	6 バイトまでの全てのバイト列と全ての位置
 file_attribute_bits_of_files	1	一時ファイルかの両方
 file_flush_refusal	1	ファイルでないものと、書けるか否か
+file_holds_refuse	1	二つの掛け方と、同じハンドルかの全ての組
 file_lock_words	1	位置と長さの四つの語の全ての u32
 file_names_stay_ansi	1	AreFileApisANSI の引数の無い一つの値
 file_read_completion_selects_only_reported_prefix	1	ReadFile の終端処理に渡った 0..32 バイト、任意の転送量と成否。失敗時は書かず、成功時は転送量の長さの同じ先頭を選ぶ。ゲストメモリの書込み、カーネルの要求量、C のバッファ変換を除く。
@@ -520,12 +541,16 @@ gdi_display_transitions	1	表示の装置の DC の三つの段階の全て
 gdi_emboldening	1	65535 までの全ての em の画素の数
 gdi_extent_ends	1	図形の箱の端: 二つの箱の種類と、任意の 32 ビットの左右の端
 gdi_face_ascii	5	任意の 3 字の UTF-16 の族の名前。NUL の前の ASCII の字が 1 バイトずつになり、ASCII でない字があれば拒むこと。メモリのフォントの探索とゲストへの書き込みを除く
+gdi_face_name_ended	5	任意の 3 単位の名前と置ける数での切り方。名前の決め方を除く
 gdi_fitted_count	5	任意の 3 つの累積の幅と 32 ビットの最大の幅。字の幅の測り方を除く
-gdi_folded_levels	5	0 から 6 の全ての三色の濃さの組
+gdi_folded_levels	8	5 桁の三進の全ての番号と、0 から 6 の全ての三色の濃さの二つの組。近い方を選ぶ一歩だけで、くり返しは 343 通りの全数の試験
+gdi_font_axes	1	任意の軸の数の受け取り。面の結び方を除く
+gdi_font_data_share	1	任意の 64 ビットの表の長さ・位置・頼んだ大きさと、全体を頼むかの両方
 gdi_font_file_flags	1	u32 の全ての旗と予約
 gdi_font_header	5	全ての 32 ビットの引数の組
 gdi_font_name_matches	4	2 バイトまでの名前の全組・NULL
 gdi_font_padded	34	GDI のフォントの名前の欄
+gdi_font_signature	1	任意の 90 バイトまでの OS/2 の表から読む印の六つの語。文字集合の選び方を除く
 gdi_font_stand_in	1	全ての lfPitchAndFamily
 gdi_form_clamped	1	任意の 32 ビットの空でない二つの範囲。答えは箱の中の空でない範囲
 gdi_form_covered	1	任意の 32 ビットの両端。真ん中が両端の間にある標本の範囲
@@ -536,6 +561,7 @@ gdi_form_sizes	1	四つの形と任意の 32 ビットの横と縦の大きさ�
 gdi_form_smear	5	任意の濃さの 4 画素と四つの形。元の自分と左の和を上限で止めた値
 gdi_form_stride	1	四つの形と 2^20 までの幅。画素の全てを入れる最も少ない DWORD
 gdi_glyph_edges	1	全ての 32 ビットの輪郭の両端
+gdi_glyph_set	3	GLYPHSET の前の 4 語: 2 つまでの任意の範囲。文字対応表の読み方を除く
 gdi_glyphmetrics_bytes	5	任意の 31 ビットの大きさ・32 ビットの原点・16 ビットの進み。字の形とゲストへの書き込みを除く
 gdi_gradient_channel	1	グラデーションの一つの色: 任意の 16 ビットの二つの色と、255 までの長さの全ての位置
 gdi_halftone_ends	1	網かけの端: 任意の 32 ビットの位置と任意の色、16 ビットの二つの形式と 32 ビット
@@ -546,6 +572,8 @@ gdi_hatch_in_two_colors	4	2 色の面の網かけ: 任意の二色の色表と�
 gdi_hinted_units	1	任意の 32 ビットの 1/64 画素の座標と四つの形。標本の座標へ端数なく移ること。命令の実行を除く
 gdi_icm_step	1	SetICMMode: 三つの状態、DC の様子の全て、任意の 32 ビットの形
 gdi_kept_attributes	1	任意の値の属性 4 つと、置く属性と読む属性の全ての組
+gdi_kerning_room	1	任意の数と出力先の番地の受け取り。詰め幅の表を除く
+gdi_listed_glyphs	1	グリフの番号の並び: 任意の初めの番号と何番目か、0 個の答え。フォントの幅を除く
 gdi_look_edges_do_not_overlap	5	任意の左上と点、2 以上の任意の幅と高さ
 gdi_map_mode_step	1	u32 の全ての形
 gdi_measured_font_row	30	任意の二組の七語と、4 バイトまでの任意の名前。表と DC の引き方を除く
@@ -562,6 +590,7 @@ gdi_outline_scaled	1	任意の符号付き 16 ビットの値・8 ビットの�
 gdi_palette_animated	5	任意の 4 項目と 2 つの色、0 から 5 の始まり
 gdi_palette_resized	9	任意の 2 項目、断る任意の数、数 1・2・4
 gdi_pixels_as_float	5	全ての 32 ビットの画素の数
+gdi_pixels_as_sixteenth	5	全ての 32 ビットの画素の数。16 分の 1 の値の float になること
 gdi_point_counts	4	任意の 3 つの数
 gdi_rect_membership	6	GDI.RGN.RECT: 任意の i32 の対角二点と判定点。正規化後の半開区間と空判定。ハンドル操作を除く
 gdi_region_remove	5	端点が全 i32 の矩形二つと点
@@ -582,6 +611,7 @@ gdi_smooth_around	1	任意の長さと、その中の任意の隣り合う二つ
 gdi_smooth_between	4	任意の二つの明るさと、その間の任意の今の明るさと、任意の先の画素
 gdi_smooth_small	10	3x3 の全ての模様と、一組の明るさ (33 と 178)
 gdi_solid_in_two_colors	4	2 色の面の一色: 任意の二色の色表と任意の色
+gdi_spaced_advance	1	任意の 32 ビットの幅と文字の間隔
 gdi_spare_painted	6	3 画素の Screen・Mono の装置のビットマップと、塗る範囲・測っていない描画の範囲・値の全て。画素の色とゲストへの書き込みを除く
 gdi_spare_written	6	書いた画素の上の 8 ビット: 3 画素の装置のビットマップと、任意の範囲とバイト
 gdi_strike_bit_place	4	全ての幅と、その中の全ての位置
@@ -601,14 +631,18 @@ gdi_system_spelled	1	任意の 32 ビットの文字の引数と文字集合。�
 gdi_system_undrawn	1	任意の 32 ビットの文字。既定の文字のグリフで描くのは、空白のグリフを持つ字を除く制御文字と U+F8F0 から U+F8F3 だけ
 gdi_system_wide_chars	9	全ての文字の範囲と文字集合
 gdi_text_aligned	1	全ての揃えの値と、32 ビットの位置・幅・高さ・上がり
+gdi_text_fit	4	3 字までの任意の終わりの幅と、任意の 32 ビットの最大の幅
 gdi_text_length	1	TextOutA の長さの道 (負の長さ・既定のフォントのメモリ DC の長さ 0・描く)。全ての u32 の長さと既定のフォントか否か。DC の状態の読み出しと描画を除く
+gdi_text_steps	1	任意の 32 ビットの終わり・幅・文字の間隔
 gdi_tile_lead	1	模様の行の始まり: 任意の 8 ビットの座標と原点、255 以下の幅、4 以下のバイト数、二つの読み方
 gdi_tile_pixel	4	模様の画素: 任意の 24 ビットの三画素の行と、255 までのバイトの位置
 gdi_tile_readings	1	模様の読み方: 任意の 32 ビットの ROP2 の形と、同じ混ぜ方の三項の ROP の番号
 gdi_tile_wrap	1	模様の中の位置: 任意の 8 ビットの座標・原点・大きさ
+gdi_told_glyph	1	字のグリフの番号の答え: 任意の番号と旗。文字対応表の引き方を除く
 gdi_undrawable	1	描画を止める設定: 任意の 32 ビットの向き・色の管理・色空間
 gdi_upright_header	15	長さ 13 までの全てのバイト列の見出し
 gdi_wide_name_field	6	4 単位の欄と、5 単位までの全ての名前
+gdi_width_ranges	3	任意の 32 ビットの範囲の両端、A と W、送り幅と ABC
 gdiplus_admission	1	GdiplusStartup の起動の構造の版・呼び戻し・裏のスレッドの抑えと、出力の構造の有無の全ての組 (admit)。ゲストのメモリの読み書きと裏のスレッドを除く
 gdiplus_arrow_parts	5	矢じりの四つの値と替える値の全てのビット列 (Arrow::with)。替えたときの底の引っ込みを除く
 gdiplus_brush_answers	1	一色と網かけの筆の、全ての色と形の種類・答え・写し (Brush::kind・color・hatch・copied)。
@@ -730,6 +764,7 @@ locale_id_names	6	u32 の全ての地域の番号
 locale_info_requests	11	GetLocaleInfoEx の種類の問いは表の種類・数の組・誤りと測っていないものに分かれる
 locale_kind_flags	1	EnumSystemLocalesEx の地域の種類の旗は 0x11 と 0x21
 locale_listing_flags	6	listing: 全ての u32 の旗
+lock_flags_choose_the_hold	1	全ての旗 (任意の 32 ビット)
 logic_agree_with_the_model_of_arm	5	AND・BIC・EOR・EON・ORR・ORN の W と X の代表の語 (欄が全て 0、全て 1、0011 の繰り返し) の、全てのレジスタの値と全てのフラグ
 logic_with_flags_agree_with_the_model_of_arm	5	ANDS・BICS の W と X の代表の語 (欄が全て 0、全て 1、0011 の繰り返し) の、全てのレジスタの値と全てのフラグ
 logical_immediates_are_never_zero_or_all_ones	7	両方の幅、N・immr・imms の全ての 32 ビットの値
@@ -805,11 +840,12 @@ oleaut_variant_clearing	1	全ての型と値の語。文字列の解放とゲス
 oleaut_variant_number	1	全ての型と値の二つの語。数字への直しを除く
 only_minus_one_continues	1	任意の 32 ビットの答え
 os_kinds	1	identity の os_answer: 任意の種類と、一度だけの準備をしたかの全ての組
-overlapped_answers	1	読むか書くか、FILE_FLAG_OVERLAPPED のファイルか、知らせを省くかと、六つの結果の全ての組
+overlapped_answers	1	読むか書くか、FILE_FLAG_OVERLAPPED のファイルか、知らせを省くかと、十一の結果の全ての組
 overlapped_notification_modes	1	全ての 32 ビットの旗と、前に消した知らせの全ての組
 overlapped_offsets	1	全ての 64 ビットの位置・今の位置・長さと、読むか書くか、FILE_FLAG_OVERLAPPED のファイルか
+overlapped_ranges_fit	1	全ての 64 ビットの位置と 32 ビットの長さ
 overlapped_result	12	GetOverlappedResult と GetOverlappedResultEx (CBMC)。OVERLAPPED の全ての欄・ハンドル・時間と、待ちの全ての答えと待つ間に変わる欄。並行に動く他のスレッドを除く
-overlapped_statuses	1	六つの結果の NTSTATUS と最後のエラー
+overlapped_statuses	1	十一の結果の NTSTATUS と最後のエラー
 packed_header_rules	1	52 バイトの全ての見出し
 packed_rle_rules	5	6 バイトの全ての符号と二つの符号の幅 (3×2 の画像)
 page_boundaries_are_the_nearest	1	全ての 64 ビットの番地
@@ -850,16 +886,19 @@ peek_is_the_bits	1	残り 0〜5 バイトの全ての内容、全ての位置、
 performance_count_is_monotonic_and_never_zero	1	任意の順序のある二つの u64 ナノ秒。高分解能の時計の値の単調性と 0 にならないこと (10000 以上)
 performance_count_tracks_the_clock	1	飽和しない全ての u64 ナノ秒。値 × 100 ns が時刻 + 1 ms を 100 ns に切り捨てた値であること
 performance_frequency_is_one_second_of_ticks	1	定数。周波数 × 1 刻みのナノ秒が 1 秒で、書くバイト列が 10000000 であること
+pipe_file_numbers	1	識別の全ての u32 の組
+pipe_numbers	1	大きさと見たバイト数の全ての u32
 plain_values_survive_both_ways	1	全ての 16 ビットの値と全ての 32 ビットの値
 plug_counts	1	全ての 32 ビットの読み込んだ数と印と三つの数え方。錠と、DLL の並びの検索を除く
 pointer_encoding_round_trip	1	encode・decode の全 u32。互いに逆で、測った回し方と cookie の形。
 policy_answers_by_token	1	AppPolicyGet* のトークンの引数の全ての 32 ビットの値 (token・answer)。ゲストのメモリへ書くことを除く
-pool_clock	1	pool.c の時計の伸ばし方・眠る長さ・次の期限 (CBMC)。2^62 未満の全ての時刻と全ての時計・間隔
-pool_queue_delete	3	タイマー一つの列を消す (CBMC)。任意の completion と、関数が動いているかの全ての場合。並行に動く他のスレッドを除く
-pool_queue_work	3	QueueUserWorkItem (CBMC)。任意のフラグ・引数・最後のエラー、記憶とスレッドが取れない全ての場合。並行に動く他のスレッドを除く
-pool_timer_life	3	既定の列のタイマー一つを作る・変える・消す (CBMC)。任意の期限・間隔・フラグ・completion、関数が動いているかの全ての場合。並行に動く他のスレッドを除く
-pool_timer_order	5	pool.c のタイマーの列 (CBMC)。任意の期限の三つを並べて任意の一つを外した後の順
-pool_wait_life	3	待ちの登録一つを作って外す (CBMC)。任意の対象・時間・フラグ・completion、関数が動いているかの全ての場合。並行に動く他のスレッドを除く
+pool_clock	1	lane.c の時計の伸ばし方・眠る長さ・次の期限 (CBMC)。2^62 未満の全ての時刻と全ての時計・間隔
+pool_queue_delete	4	タイマー一つの列を消す (CBMC)。任意の completion と、関数が動いているかの全ての場合。並行に動く他のスレッドを除く
+pool_queue_work	4	QueueUserWorkItem (CBMC)。任意のフラグ・引数・最後のエラー、記憶とスレッドが取れない全ての場合。並行に動く他のスレッドを除く
+pool_timer_life	4	既定の列のタイマー一つを作る・変える・消す (CBMC)。任意の期限・間隔・フラグ・completion、関数が動いているかの全ての場合。並行に動く他のスレッドを除く
+pool_timer_order	5	lane.c の期限の列 (CBMC)。任意の期限の三つを並べて任意の一つを外した後の順
+pool_wait_life	4	待ちの登録一つを作って外す (CBMC)。任意の対象・時間・フラグ・completion、関数が動いているかの全ての場合。並行に動く他のスレッドを除く
+pool_wait_refusals	1	待てない二つのハンドルと、扱わない使い方一つ
 port_releases	1	全ての知らせ・待つスレッド・動いているスレッドの数と、作る時の全ての上限。列の操作は試験で確かめる
 prefixes_64_never_panic	17	15 バイトの全ての列 (接頭辞と番号の読み取り)
 printf_fill_and_refusal	1	任意の 32 ビットの幅と精度、1 桁から 20 桁、符号の有無と、拒む組。書式の読み方と書いた文字は試験。
@@ -945,8 +984,9 @@ stack_asked	1	任意の大きさとフラグ。0x10000 のビットだけが予�
 stack_reservation	1	任意のヘッダの予約と確定、頼まれた大きさと種類。64 ビットで求めた大きさと等しく、入らない大きさのエラーが 0x7FFE0000・0x7FFF0000 の境の通りであること
 stamp_access_time	1	全ての u64 の書いた時刻と今の時刻。
 stamp_tunnel	1	全ての u64 の消した時刻と作り直す時刻。
+standard_handles_are_kept_apart	1	二つの番号の全ての u32
 startup_record_layout	18	startup_record の任意の名前の番地とハンドル。17 語の各欄の値。
-stat_fields	53	times・attribute_data・handle_information の全ての属性・時刻・番号・長さ。
+stat_fields	53	times・attribute_data・handle_information・pipe_information の全ての属性・時刻・番号・長さ。
 string_sort_tails	8	長さ 0 から 2 の、重みの列の尾の任意の組
 string_sort_weights	3	ASCII の全ての文字、大文字小文字の無視、二つのコードページ
 sums_agree_with_the_model_of_arm	5	ADD・SUB の W と X の代表の語 (欄が全て 0、全て 1、0011 の繰り返し) の、全てのレジスタの値と全てのフラグ
@@ -963,6 +1003,17 @@ the_first_class_that_fits_decides	1	全ての 16 ビットの権限と、全て�
 thread_calls_decision	1	thread_calls_answer のハンドルの種類の 5 つの印の全 32 通り。
 thread_objects	6	thread_id の、任意の番号のスレッド・プロセスと、コンソール・デスクトップ・ウィンドウステーション・無いハンドル。
 thread_priorities_round_trip	1	Priority: 七つの優先度と全ての 32 ビットの語
+threadpool_group_busy	3	動いていて残りもある仕事の組を取り消して片付ける (CBMC)。先に閉じたかの全ての場合
+threadpool_group_life	3	仕事二つの組を片付ける (CBMC)。任意の cleanup、取り消すかの全ての場合
+threadpool_instance	3	動いている関数の中から使う関数 (CBMC)。任意のスレッドの数と上限、一度目・二度目・NULL
+threadpool_millis	5	100 ナノ秒の数をミリ秒へ切り上げる割り算 (CBMC)。一つの桁は全ての余りと桁、桁の続け方は代表の値
+threadpool_pool_life	4	自分の置き場を作る・上限と下限を変える・閉じる (CBMC)。0 でない任意の上限と 2 までの下限、スレッドが取れない全ての場合、仕事があるかどうか
+threadpool_simple	4	TrySubmitThreadpoolCallback を頼んで一度動かす (CBMC)。任意の版・フラグ・優先の環境、記憶とスレッドが取れない全ての場合
+threadpool_timer_life	5	タイマー一つを作る・置く・動かす・閉じる (CBMC)。任意の間隔、過ぎた全ての時刻と 10001 単位の長さ
+threadpool_wait_life	5	待ち一つを作る・置く・済ませる・閉じる (CBMC)。任意の対象と断る状態、合図と時間切れ、取り消すかの全ての場合
+threadpool_work_cancel	4	二回までの仕事を頼み、取り消して待ち、閉じる (CBMC)。関数が動いているかの全ての場合
+threadpool_work_close	4	二回頼んだ仕事を閉じ、残りが動いてから放す (CBMC)。関数が動いているかの全ての場合
+threadpool_work_made	4	CreateThreadpoolWork (CBMC)。任意の版・フラグ・優先の環境、記憶とスレッドが取れない全ての場合。並行に動く他のスレッドを除く
 tick_clock_euclidean_order	1	任意の正の u64 の除数と余り。商が逆順なら入力も逆順になることを、共通の積を引いた余りの式で検査
 tick_clock_grid_boundaries	1	製品の時計関数で初回・2 回目の割り込みと u64 の飽和区間の端。全域の単調性と範囲は他の補題の合成
 tick_clock_phase_is_monotonic	1	任意の順序のある二つの u64 ナノ秒。飽和する位相の単調性と位相差の範囲

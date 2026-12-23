@@ -12,7 +12,10 @@ pub fn steps_matching_windows(index: usize, behavior: sake_host_fake::Behavior) 
     let golden = guest.golden.ok_or("golden が無い")?;
     let name = sake::run::ExeName::new(guest.file).ok_or("実行ファイルの名前")?;
     with_machine_fonts(|fonts| {
-        let program = sake::run::Program::exe(guest.exe).named(name).with_fonts(fonts);
+        let line = sake::run::join_arguments(&guest.arguments.iter().map(|&argument| argument.to_owned()).collect::<Vec<_>>());
+        let arguments = sake::run::Arguments::new(&line).ok_or("コマンド行の引数")?;
+        let stdin = guest.stdin.map_or(sake::run::Stdin::Nul, |text| sake::run::Stdin::Pipe(text.as_bytes()));
+        let program = sake::run::Program::exe(guest.exe).named(name).with_fonts(fonts).with_arguments(arguments).with_stdin(stdin);
         // Windows 実機 (CI) と同じく、実行ファイルは記憶域の根 (sake の C:\) にある (guest/childproc.c は自分を子として起こす)。
         let beside = [(guest.file, guest.exe)];
         let code_page = if guest.codepage == 932 { sake::run::CodePage::Japanese } else { sake::run::CodePage::Western };

@@ -31,25 +31,26 @@ build_timed() {
 
 out="target/guest"
 # 実機と比べるゲストとその設定は guest/guests.toml だけに書く (native-guest が golden のあるゲストを
-# 一覧の順に、名前・実行ファイルの名前・終了コード・sake のコードページ・標準エラーを比べるかの表で出す)。
+# 一覧の順に、名前・実行ファイルの名前・終了コード・sake のコードページ・標準エラーを比べるか・引数の表で出す)。
 # CI の Windows の ANSI コードページは 1252 なので、guests.toml が 932 と書かない全てのゲストで sake も 1252 で
 # 動かす (cargo test の翻訳した実行も同じ設定)。順は意味を持つ (前のゲストの
 # 入力が後のゲストの前面の判定に効く)。
-declare -A files=() exits=() options=() on_sake=()
+declare -A files=() exits=() options=() on_sake=() given=()
 # 選んだゲスト $1 と、前に動かすゲストだけを作り、動かす順の一覧を listed に入れて、その設定を覚える。窓のゲストの前には、$2 が --list なら
 # 一覧でその前にある窓のゲストの全てを、--near なら初めて入力を送る二つのゲストだけを入れ、--only なら何も入れない。
 list_guests() {
-    local names name file exit codepage _stderr sake
+    local names name file exit codepage _stderr sake arguments
     local table="target/native-guests.tsv"
     listed=()
     read -ra names <<< "$1"
     "$native_guest" "$2" "$out" "${names[@]}" > "$table"
-    while IFS=$'\t' read -r name file exit codepage _stderr sake; do
+    while IFS=$'\t' read -r name file exit codepage _stderr sake arguments; do
         listed+=("$name")
         on_sake[$name]="$sake"
         files[$name]="$file"
         exits[$name]="$exit"
         options[$name]="--codepage $codepage"
+        given[$name]="$arguments"
     done < "$table"
 }
 

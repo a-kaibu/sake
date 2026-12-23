@@ -9,7 +9,7 @@ use sake_guestbuild::{compile, import_library, link_dll, DllEntry, Language, Lib
 /// 三つ目の欄はビルドする C のファイル、四つ目は (sake の他に) import する DLL。
 const RUNTIMES: [(&str, &str, &[&str], &[&str], DllEntry); 3] = [
     ("msvcrt", "/base:0x77000000", &["msvcrt"], &["kernel32"], DllEntry::DllMain),
-    ("kernelbase", "/base:0x76F00000", &["kernelbase", "overlapped", "pool"], &["kernel32"], DllEntry::Absent),
+    ("kernelbase", "/base:0x76F00000", &["kernelbase", "overlapped", "lane", "pool", "threadpool"], &["kernel32"], DllEntry::Absent),
     ("sakeweb", "/base:0x76E00000", &["sakeweb"], &["kernel32", "user32"], DllEntry::Absent),
 ];
 
