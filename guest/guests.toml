@@ -6213,6 +6213,11 @@ about = "別のプロセスとつなぐ名前付きのパイプのゲスト (`gu
 golden = true
 
 [[guest]]
+name = "npmore"
+about = "名前付きのパイプの、置ける量 0・取り消し・頼んだスレッドの終わり・切られて残った端と、名前の無いパイプへの名前付きの関数のゲスト (`guest/npmore.c`)。"
+golden = true
+
+[[guest]]
 name = "stdinpipe"
 about = "パイプの標準入力と、空白と引用のある引数のゲスト (`guest/stdinpipe.c`)。"
 golden = true
