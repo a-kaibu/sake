@@ -4,7 +4,7 @@
 //! 位置は書かない: 各構造体は ddraw.h の順の欄を持つ `repr(C)` の型で、zerocopy がバイト列との読み書きを
 //! 型から作る。大きさは const の表明で ddraw.h の sizeof と照合する。
 
-use zerocopy::{FromBytes, Immutable, IntoBytes, KnownLayout};
+use zerocopy::{FromBytes, Immutable, IntoBytes};
 
 use super::query::DescForm;
 use crate::end::End;
@@ -19,6 +19,101 @@ pub(super) const FORMAT_LEN: u32 = <PixelFormat as Layout>::LEN;
 pub(super) const FX_LEN: u32 = <BltFx as Layout>::LEN;
 
 const _: () = assert!(DESC_LEN == 124 && FORMAT_LEN == 32 && FX_LEN == 100 && <ColorKey as Layout>::LEN == 8 && <Caps2 as Layout>::LEN == 16);
+
+pub(crate) use wire::{Caps2, PixelFormat};
+pub(super) use wire::{BltFx, ColorKey, SurfaceDesc, Tlvertex};
+
+/// 受け渡す構造体の宣言だけを置く。zerocopy の derive が作る本体は Flux が解析できないので、ここは信頼済みにする
+/// (docs/exceptions.toml)。
+#[flux_rs::trusted]
+mod wire {
+    use zerocopy::{FromBytes, Immutable, IntoBytes, KnownLayout};
+
+    /// DDCOLORKEY。
+    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, FromBytes, IntoBytes, Immutable, KnownLayout)]
+    #[repr(C)]
+    pub(in crate::win::ddraw) struct ColorKey {
+        pub low: u32,
+        pub high: u32,
+    }
+
+    /// DDPIXELFORMAT。
+    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, FromBytes, IntoBytes, Immutable, KnownLayout)]
+    #[repr(C)]
+    pub(crate) struct PixelFormat {
+        pub size: u32,
+        pub flags: u32,
+        pub four_cc: u32,
+        pub bits: u32,
+        /// 赤・緑・青・α の位置 (dwRBitMask・dwGBitMask・dwBBitMask・dwRGBAlphaBitMask)。
+        pub masks: [u32; 4],
+    }
+
+    /// DDSCAPS2。
+    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, FromBytes, IntoBytes, Immutable, KnownLayout)]
+    #[repr(C)]
+    pub(crate) struct Caps2 {
+        pub caps: u32,
+        pub caps2: u32,
+        pub caps3: u32,
+        pub caps4: u32,
+    }
+
+    /// DDSURFACEDESC2。共用体の欄は、sake が使う方の名前で持つ (lPitch・dwMipMapCount・
+    /// ddckCKDestOverlay・dwTextureStage)。
+    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, FromBytes, IntoBytes, Immutable, KnownLayout)]
+    #[repr(C)]
+    pub(in crate::win::ddraw) struct SurfaceDesc {
+        pub size: u32,
+        pub flags: u32,
+        pub height: u32,
+        pub width: u32,
+        pub pitch: u32,
+        pub back_buffers: u32,
+        pub mipmaps: u32,
+        pub alpha_bits: u32,
+        pub reserved: u32,
+        pub surface: u32,
+        pub dest_overlay: ColorKey,
+        pub dest_blt: ColorKey,
+        pub src_overlay: ColorKey,
+        pub src_blt: ColorKey,
+        pub format: PixelFormat,
+        pub caps: Caps2,
+        pub texture_stage: u32,
+    }
+
+    /// DDBLTFX。dwSize・dwDDFX、dwROP から dwAlphaSrcConst までの 18 語 (共用体は語として持つ) と、塗りの色・
+    /// 二つの色のキー。
+    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, FromBytes, IntoBytes, Immutable, KnownLayout)]
+    #[repr(C)]
+    pub(in crate::win::ddraw) struct BltFx {
+        pub size: u32,
+        /// dwDDFX (DDBLTFX_*)。
+        pub effects: u32,
+        /// dwROP から dwAlphaSrcConst (共用体 lpDDSAlphaSrc) まで。
+        pub rest: [u32; 18],
+        /// dwFillColor (共用体 dwFillDepth・dwFillPixel・lpDDSPattern)。
+        pub fill_color: u32,
+        pub dest_key: ColorKey,
+        pub src_key: ColorKey,
+    }
+
+    /// D3DFVF_TLVERTEX の頂点 (32 バイト): sx sy sz rhw color specular tu tv。
+    /// 浮動小数点の欄は語の並びのまま持ち、読む側で意味を付ける。
+    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, FromBytes, IntoBytes, Immutable, KnownLayout)]
+    #[repr(C)]
+    pub(in crate::win::ddraw) struct Tlvertex {
+        pub sx: u32,
+        pub sy: u32,
+        pub sz: u32,
+        pub rhw: u32,
+        pub color: u32,
+        pub specular: u32,
+        pub tu: u32,
+        pub tv: u32,
+    }
+}
 
 // ゲストは小さい端。型の欄をそのままバイト列にするので、大きい端のホストでは作らない。
 const _: () = assert!(cfg!(target_endian = "little"));
@@ -44,28 +139,8 @@ pub(super) trait Layout: FromBytes + IntoBytes + Immutable {
     }
 }
 
-/// DDCOLORKEY。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, FromBytes, IntoBytes, Immutable, KnownLayout)]
-#[repr(C)]
-pub(super) struct ColorKey {
-    pub low: u32,
-    pub high: u32,
-}
-
 impl Layout for ColorKey {
     const LEN: u32 = 8;
-}
-
-/// DDPIXELFORMAT。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, FromBytes, IntoBytes, Immutable, KnownLayout)]
-#[repr(C)]
-pub(crate) struct PixelFormat {
-    pub size: u32,
-    pub flags: u32,
-    pub four_cc: u32,
-    pub bits: u32,
-    /// 赤・緑・青・α の位置 (dwRBitMask・dwGBitMask・dwBBitMask・dwRGBAlphaBitMask)。
-    pub masks: [u32; 4],
 }
 
 impl PixelFormat {
@@ -78,16 +153,6 @@ impl PixelFormat {
 
 impl Layout for PixelFormat {
     const LEN: u32 = 32;
-}
-
-/// DDSCAPS2。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, FromBytes, IntoBytes, Immutable, KnownLayout)]
-#[repr(C)]
-pub(crate) struct Caps2 {
-    pub caps: u32,
-    pub caps2: u32,
-    pub caps3: u32,
-    pub caps4: u32,
 }
 
 impl Caps2 {
@@ -106,30 +171,6 @@ impl Caps2 {
 
 impl Layout for Caps2 {
     const LEN: u32 = 16;
-}
-
-/// DDSURFACEDESC2。共用体の欄は、sake が使う方の名前で持つ (lPitch・dwMipMapCount・
-/// ddckCKDestOverlay・dwTextureStage)。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, FromBytes, IntoBytes, Immutable, KnownLayout)]
-#[repr(C)]
-pub(super) struct SurfaceDesc {
-    pub size: u32,
-    pub flags: u32,
-    pub height: u32,
-    pub width: u32,
-    pub pitch: u32,
-    pub back_buffers: u32,
-    pub mipmaps: u32,
-    pub alpha_bits: u32,
-    pub reserved: u32,
-    pub surface: u32,
-    pub dest_overlay: ColorKey,
-    pub dest_blt: ColorKey,
-    pub src_overlay: ColorKey,
-    pub src_blt: ColorKey,
-    pub format: PixelFormat,
-    pub caps: Caps2,
-    pub texture_stage: u32,
 }
 
 impl SurfaceDesc {
@@ -151,22 +192,6 @@ impl Layout for SurfaceDesc {
     const LEN: u32 = 10 * 4 + 4 * ColorKey::LEN + PixelFormat::LEN + Caps2::LEN + 4;
 }
 
-/// DDBLTFX。dwSize・dwDDFX、dwROP から dwAlphaSrcConst までの 18 語 (共用体は語として持つ) と、塗りの色・
-/// 二つの色のキー。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, FromBytes, IntoBytes, Immutable, KnownLayout)]
-#[repr(C)]
-pub(super) struct BltFx {
-    pub size: u32,
-    /// dwDDFX (DDBLTFX_*)。
-    pub effects: u32,
-    /// dwROP から dwAlphaSrcConst (共用体 lpDDSAlphaSrc) まで。
-    pub rest: [u32; 18],
-    /// dwFillColor (共用体 dwFillDepth・dwFillPixel・lpDDSPattern)。
-    pub fill_color: u32,
-    pub dest_key: ColorKey,
-    pub src_key: ColorKey,
-}
-
 impl BltFx {
     /// dwROP。
     ///
@@ -183,21 +208,6 @@ impl BltFx {
 
 impl Layout for BltFx {
     const LEN: u32 = 21 * 4 + 2 * ColorKey::LEN;
-}
-
-/// D3DFVF_TLVERTEX の頂点 (32 バイト): sx sy sz rhw color specular tu tv。
-/// 浮動小数点の欄は語の並びのまま持ち、読む側で意味を付ける。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, FromBytes, IntoBytes, Immutable, KnownLayout)]
-#[repr(C)]
-pub(super) struct Tlvertex {
-    pub sx: u32,
-    pub sy: u32,
-    pub sz: u32,
-    pub rhw: u32,
-    pub color: u32,
-    pub specular: u32,
-    pub tu: u32,
-    pub tv: u32,
 }
 
 impl Layout for Tlvertex {

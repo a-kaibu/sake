@@ -58,3 +58,8 @@ location = "crates/sake-cpu/src/lib.rs"
 reason = "Flux は `From` の整数の広げ方を透過に見られず、機械整数の上限 (u8 は 256 未満) も篩型に入らない。この自明な変換 3 つだけを信頼済みとし、本体は `From` そのもの"
 covered_by = ["crates/sake-cpu/src/lib.rs#widening_helpers_cover_the_whole_input_range"]
 
+[[exception]]
+rule = "flux-scope"
+location = "crates/sake/src/win/ddraw/desc.rs"
+reason = "zerocopy の derive が作る本体 (ptr::addr_of_mut) を Flux が解析できない (E0999)。信頼済みにするのは構造体の宣言だけのモジュール wire で、読み書きの論理は持たない"
+covered_by = ["crates/sake/src/win/ddraw/desc.rs#any_ddraw_struct_round_trips"]
