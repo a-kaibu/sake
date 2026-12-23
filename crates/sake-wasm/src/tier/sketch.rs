@@ -220,9 +220,8 @@ impl Tier<'_> {
         }
         self.konst(0);
         self.op(Instruction::I32Load(at_state(input_offset(Input::Flags))));
-        self.op(Instruction::LocalSet(ENTRY_FLAGS));
         // 実行量は 1 以上で呼ばれる。
-        self.op(Instruction::LocalGet(ENTRY_FLAGS));
+        self.op(Instruction::LocalTee(ENTRY_FLAGS));
         self.konst(sake_cpu::Flags::TF);
         self.op(Instruction::I32And);
         self.trap_flag_exit();
