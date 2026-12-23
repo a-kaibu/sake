@@ -92,7 +92,7 @@ const TRIMMED: &str = " -B scripts/ci/build_cache.py trim";
 /// 実機で一つに 7〜18 秒かかるゲストは、標本に選ばない。
 const QUICK: &str = "spread([name for name in shared if name not in SLOW])";
 /// 途中結果の古い写しを消すとき、残すライブラリが使うものと、外の crate のものは残す (消すと、それに依存する全てを run ごとに作り直す)。
-const NEWEST: &str = "            if key[0] not in ours or key not in newest and latest[key[:2]] - changed_at(record) < RETIRED:\n";
+const NEWEST: &str = "            if key[0] not in ours or key not in newest and latest[compiled] - changed_at(record) < RETIRED:\n";
 /// 試験の build.rs の依存を、試験の使う同じ crate と別に作る設定と、それより後の cargo。
 const HOST_APART: [&str; 4] = ["\nexport CARGO_PROFILE_TEST_BUILD_OVERRIDE_CODEGEN_UNITS=255\n", "\n    cargo nextest run \"${packages[@]}\" --locked --no-run \"${profile[@]}\"\n", "\n    cargo nextest run \"${packages[@]}\" --locked --profile ci \"${profile[@]}\" \"${filters[@]}\" ", "\n    cargo test \"${documented[@]}\" --locked --doc \"${profile[@]}\"\n"];
 const USED: &str = "                if (used := named.get(wanted)) and used not in live:\n";

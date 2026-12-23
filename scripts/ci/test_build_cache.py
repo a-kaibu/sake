@@ -188,6 +188,7 @@ class Trimmed(unittest.TestCase):
             compiled(1000 + hours, "sake-gl/now", "lib-sake_gl", library, "sake_gl-now")
             compiled(1001, "sake-gl/beside", "lib-sake_gl", library | {"features": "[\"unit\"]"}, "sake_gl-beside")
             compiled(1000, "sake-gl/retired", "lib-sake_gl", library | {"features": "[\"old\"]"}, "sake_gl-retired")
+            compiled(998, "sake-gl/retired-tests", "test-lib-sake_gl", library, "sake_gl-retired_tests")
             compiled(999, "sake-gl/host", "lib-sake_gl", library | {"profile": 3}, "sake_gl-host")
             compiled(41, "sake-crt/lib", "lib-sake_crt", library | {"deps": [uses(999)]}, "sake_crt-lib")
             # 外の crate の写しは、どれも消さない。
