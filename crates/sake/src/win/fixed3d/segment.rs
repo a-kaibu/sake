@@ -3,7 +3,8 @@
 //! 節: D3D9.DRAW.LINES・LINECLIP、D3D8.LINE.VALUES (値は、切って 1/256 画素へ置いた両端の間で、長い向きだけに補間する)、D3D8.LINE.NEAR (遠近の値は同次の
 //! 座標の逆数を掛けて補間し、画素で戻す)、D3D8.LINE.FOOT (足跡は長い向きの 2 画素の差だけ)。
 
-use super::clip::{Corner, DEPTHS, SIDES, Side, along, between, shifted};
+use super::clip::{Corner, SIDES, Side, along, between, shifted};
+use super::color::Rgba;
 use super::cover::{places, snap};
 use super::draw::Brush;
 use super::line::Line;
@@ -14,13 +15,13 @@ use crate::win::geom::Point;
 
 /// 切った線。
 #[derive(Clone, Copy, Debug)]
-struct Segment {
+pub(super) struct Segment {
     /// 両端の 1/256 画素の位置。
-    ends: [Point<i32>; 2],
+    pub(super) ends: [Point<i32>; 2],
     /// 両端の値。
-    values: [Values; 2],
+    pub(super) values: [Values; 2],
     /// 遠近の値の戻し方。
-    near: Near,
+    pub(super) near: Near,
 }
 
 /// 切り取りの空間の線 `ends` を辺 `side` で切った両端。
@@ -70,24 +71,25 @@ fn inside([ax, ay]: [f32; 2], [bx, by]: [f32; 2], [width, height]: [f32; 2]) -> 
     (start <= end).then_some([start, end])
 }
 
-/// 切り取りの空間の線 `ends` の、画面 `view` の中の部分と、[`shifted`] の位置で切ったか。
+/// 切り取りの空間の線 `ends` の、画面 `view` の中の部分の両端と、それぞれが [`shifted`] の位置か。
 ///
 /// # 契約
 /// - 拒む: 両端が同じ辺の外にあれば `None`
-/// - 後: 手前と奥の面 (作った端の色は 8 ビットへ丸める)、外に端のある辺の順に切った線 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+/// - 後: 手前と奥の面 (作った端の色は 8 ビットへ丸める)、外に端のある辺の順に切った線。切った線の両端と、前に切った線の頂点 (`cuts`) の横と縦は、同次の座標の外へ出ない @test(sake::guests d3d8scene::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はどの値でも
-#[flux_rs::spec(fn([Corner<[f32; _]>; _], &View) -> Option<([Corner<[f32; _]>; _], bool)>)]
-fn in_space(mut ends: [Corner<[f32; 4]>; 2], view: &View) -> Option<([Corner<[f32; 4]>; 2], bool)> {
-    for side in DEPTHS {
-        ends = trimmed(ends, side, |Corner { place, values }| Corner { place, values: values.rounded() })?;
+#[flux_rs::spec(fn([Corner<[f32; _]>; _], [bool; _], &View, &[Side]) -> Option<[(Corner<[f32; _]>, bool); _]>)]
+fn in_space(mut ends: [Corner<[f32; 4]>; 2], cuts: [bool; 2], view: &View, bounds: &[Side]) -> Option<[(Corner<[f32; 4]>, bool); 2]> {
+    for side in bounds {
+        ends = trimmed(ends, *side, |made| Corner { values: made.values.rounded(), ..made })?;
     }
     let outside = SIDES.map(|side| ends.map(|end| side.beyond(end.place) < 0.0));
     if outside.contains(&[true; 2]) {
         return None;
     }
     if outside == [[false; 2]; 4] {
-        return Some((ends, false));
+        let ([a, b], [one, two]) = (ends, cuts);
+        return Some([(a, one), (b, two)].map(|(end, is_cut)| if is_cut { (shifted(end, view).held(), true) } else { (end, false) }));
     }
     ends = ends.map(|end| shifted(end, view));
     for (side, outside) in SIDES.into_iter().zip(outside) {
@@ -95,7 +97,7 @@ fn in_space(mut ends: [Corner<[f32; 4]>; 2], view: &View) -> Option<([Corner<[f3
             ends = trimmed(ends, side, |made| made)?;
         }
     }
-    Some((ends, true))
+    Some(ends.map(|end| (end.held(), true)))
 }
 
 impl Segment {
@@ -106,11 +108,10 @@ impl Segment {
     /// - 後: 切った線の両端 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも
-    #[flux_rs::spec(fn([Corner<[f32; _]>; _], &View) -> Option<Self>)]
-    fn spatial(ends: [Corner<[f32; 4]>; 2], view: &View) -> Option<Self> {
-        let (ends, moved) = in_space(ends, view)?;
-        let shift = if moved { -0.5 } else { 0.0 };
-        let [(from, one), (to, two)] = ends.map(|Corner { place, values }| {
+    #[flux_rs::spec(fn([Corner<[f32; _]>; _], [bool; _], &View, &[Side]) -> Option<Self>)]
+    fn spatial(ends: [Corner<[f32; 4]>; 2], cuts: [bool; 2], view: &View, bounds: &[Side]) -> Option<Self> {
+        let [(from, one), (to, two)] = in_space(ends, cuts, view, bounds)?.map(|(Corner { place, values, .. }, moved)| {
+            let shift = if moved { -0.5 } else { 0.0 };
             let [_, _, z, w] = place;
             let rhw = 1.0 / w;
             (snap(view.screen(place, rhw, shift)), values.set_at(view.depth(z, rhw), rhw).weighed(rhw))
@@ -159,14 +160,25 @@ impl Brush<'_> {
     /// # 契約
     /// - 後: 光らせる画素が、長い向きに補間した値の色。平らな塗りなら、切る前の始まりの色 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     /// - 変える: target
-    #[flux_rs::spec(fn(&Self, &mut Target, &Vertex, &Vertex))]
-    pub(super) fn line(&self, target: &mut Target<'_>, a: &Vertex, b: &Vertex) {
+    #[flux_rs::spec(fn(&Self, &mut Target, &Vertex, &Vertex, Option<[f32; _]>))]
+    pub(super) fn line(&self, target: &mut Target<'_>, a: &Vertex, b: &Vertex, hue: Option<Rgba>) {
         let view = &self.pipeline.view;
         let made = match a.clip.zip(b.clip) {
-            Some((from, to)) => Segment::spatial([Corner { place: from, values: a.values }, Corner { place: to, values: b.values }], view),
+            Some((from, to)) => Segment::spatial([Corner { place: from, values: a.values, edge: true }, Corner { place: to, values: b.values, edge: true }], [a.cut, b.cut], view, &self.bounds),
             None => Segment::placed(a, b, view),
         };
-        let Some(Segment { ends: [from, to], values: [one, two], near }) = made else { return };
+        if let Some(segment) = made {
+            self.stroke(target, segment, hue);
+        }
+    }
+
+    /// 切った線 `segment` を描く。`hue` は平らな塗りの色。
+    ///
+    /// # 契約
+    /// - 後: 光らせる画素が、長い向きに補間した値の色 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    /// - 変える: target
+    #[flux_rs::spec(fn(&Self, &mut Target, Segment, Option<[f32; _]>))]
+    pub(super) fn stroke(&self, target: &mut Target<'_>, Segment { ends: [from, to], values: [one, two], near }: Segment, hue: Option<Rgba>) {
         let Some(line) = Line::new(from, to) else { return };
         let tall = to.y.abs_diff(from.y) > to.x.abs_diff(from.x);
         let [start, end] = [from, to].map(|end| {
@@ -181,7 +193,6 @@ impl Brush<'_> {
             }))
         };
         let [left, top] = self.base;
-        let hue = self.pipeline.flat.then(|| a.values.diffuse());
         let [across, down] = self.window.clone();
         let [columns, rows] = line.reach(across.end, down.end);
         for row in rows.filter(|row| down.contains(row)) {

@@ -41,9 +41,9 @@ class Cases(unittest.TestCase):
 class Evidence(unittest.TestCase):
     def setUp(self):
         self.files = {
-            "src/spec.rs": b'include_str!("../spec/gdi.txt")',
-            "spec/gdi.txt": b"A doc | x | a\nB measured | x | b\nC open | x | c\n",
-            "spec/laws.txt": b"probe native A\nrandom pbt A\nlemma lean B\n",
+            "src/clause_files.rs": b'    file!("gdi"),\n',
+            "spec/gdi.txt": b"A doc | x | a\xe2\x80\xa8c d e\nB measured | x | b\nC open | x | c\n",
+            "spec/laws.txt": b"probe native A\nrandom pbt A\nlemma lean B | every size\n",
             "spec/sampled.txt": b"B spec-only\n",
             "spec/unproven.txt": b"A\n",
         }
@@ -60,6 +60,11 @@ class Evidence(unittest.TestCase):
 
     def test_cannot_hide_missing_law(self):
         self.files["spec/unproven.txt"] = b""
+        with self.assertRaises(ValueError):
+            self.model()
+
+    def test_unread_registry_rows_are_refused(self):
+        self.files["src/clause_files.rs"] += b"    file!(OTHER),\n"
         with self.assertRaises(ValueError):
             self.model()
 
@@ -141,6 +146,19 @@ class ApiCoverage(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "first"):
             after["win!A"].checks.pop(0)
             api_evidence.lint(after, self.before)
+
+    def test_same_named_guest_checks_cannot_replace_each_other(self):
+        one = "sake::guests gdipconv::the_default_host_matches_windows"
+        two = "sake::guests gdipdeep::the_default_host_matches_windows"
+        replacement = "sake::guests renamed::the_default_host_matches_windows"
+        api = "gdiplus!GdipBitmapGetPixel"
+        old = {api: api_evidence.Api(("contract",), checks=[{"test": one, "clauses": []}, {"test": two, "clauses": []}])}
+        for kept in ([one], [replacement]):
+            new = {api: api_evidence.Api(("contract",), checks=[{"test": name, "clauses": []} for name in kept])}
+            with self.assertRaisesRegex(ValueError, "test の登録が消えた"):
+                api_evidence.lint(new, old)
+        renamed = {api: api_evidence.Api(("contract",), checks=[{"test": one, "clauses": []}, {"test": replacement, "clauses": []}])}
+        api_evidence.lint(renamed, old)
 
     def test_invalid_evidence_fails_before_comparison(self):
         original = self.docs["api-evidence.toml"]

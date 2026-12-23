@@ -228,6 +228,8 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     chains::separated,
     chains::summed,
     chains::twice,
+    super::ranges::picked_bits,
+    super::ranges::spread_bits,
     closures::nested_variants,
     closures::masked,
     closures::open_answer,

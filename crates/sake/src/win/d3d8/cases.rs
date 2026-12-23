@@ -9,7 +9,6 @@ cases! {
         ConstantIndex = "定数の数を超えるシェーダーの定数",
         CopyHeld = "Lock している面の写し",
         CopyShape = "写し先より大きい元、または圧縮の塊か深度の面の一部の写し",
-        CursorImage = "マウスの印の絵",
         DeviceBehavior = "測っていない装置の振る舞いの旗",
         DrawShader = "頂点シェーダーか画素シェーダーの描画",
         DrawState = "画素を測っていない状態の描画",
