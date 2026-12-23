@@ -3303,7 +3303,7 @@ unsupported = [
     "D3d11Case::NotView",
     "DxgiCase::NotObject",
 ]
-verified = ["d3d11use.golden: clear", "d3d11buffers.golden: clears.rtv", "d3d11lines.golden: cleared"]
+verified = ["d3d11use.golden: clear", "d3d11clears.golden: rtv", "d3d11buffers.golden: clears.rtv", "d3d11lines.golden: cleared"]
 
 [[api]]
 module = "d3d11"
@@ -3311,6 +3311,32 @@ name = "ID3D11DeviceContext2::ClearState"
 contract = "全ての口が空で、描く範囲と切り抜きが無く、混ぜる係数が 1・覆いが全てのビット・ステンシルの基準が 0。"
 unsupported = ["D3d11Case::NotContext", "DxgiCase::ChainBufferBound", "DxgiCase::NotChain", "DxgiCase::NotObject"]
 verified = ["d3d11use.golden: clear_state.target"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::ClearUnorderedAccessViewFloat"
+contract = "見える全ての画素が色の値。整数の形・構造の並び・生の見え方は何も変えない。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::ClearFormat",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotView",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11clears.golden: float, structured float, raw float"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::ClearUnorderedAccessViewUint"
+contract = "見える全ての画素の欄が、値の下の桁。構造の並びと生の見え方は全ての語が最初の値。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::ClearFormat",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotView",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11clears.golden: uint"]
 
 [[api]]
 module = "d3d11"

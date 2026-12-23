@@ -214,10 +214,13 @@ d3d11_level_floor	1	全ての単精度のビットの並び
 d3d11_map_kinds	1	四つの使い方と、全ての 32 ビットの CPU の触り方と写し方
 d3d11_mip_counts	1	全ての 32 ビットの寸法と段の数
 d3d11_query_sizes	1	全ての 32 ビットの種類
+d3d11_raw_keeps_low_bits	1	全ての 32 ビットの値と幅
 d3d11_sample_counts	1	標本の表の三つの値と、全ての 32 ビットの数
 d3d11_scissors	5	矩形の四つの辺の全ての値
+d3d11_sint_truncates	1	全ての 32 ビットの単精度の値を 16 ビットの符号つきの整数に
 d3d11_state_enums	1	混ぜる係数・比べる関数・標本の取り方の、全ての 32 ビットの番号
-d3d11_uint8_truncates	1	全ての 32 ビットの単精度の値
+d3d11_uint8_truncates	1	全ての 32 ビットの単精度の値を 8 ビットの整数に
+d3d11_uint_truncates	1	全ての 32 ビットの単精度の値を 16 ビットの整数に
 d3d11_units_cover	3	三つの覆う画素と、全ての 32 ビットの画素の数
 d3d11_unorm_is_nearest	1	全ての 32 ビットの単精度の値を 255 倍した整数。他の倍率は実機の出力だけ
 d3d11_usage_pairs	1	使い方・結び先・CPU の触り方の全ての 32 ビットの値

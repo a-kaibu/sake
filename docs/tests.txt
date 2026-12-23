@@ -1799,6 +1799,8 @@ sake::guests d2dtarget::any_working_host_matches_windows
 sake::guests d2dtarget::the_default_host_matches_windows
 sake::guests d3d11buffers::any_working_host_matches_windows
 sake::guests d3d11buffers::the_default_host_matches_windows
+sake::guests d3d11clears::any_working_host_matches_windows
+sake::guests d3d11clears::the_default_host_matches_windows
 sake::guests d3d11device::any_working_host_matches_windows
 sake::guests d3d11device::the_default_host_matches_windows
 sake::guests d3d11formats::any_working_host_matches_windows

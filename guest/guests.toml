@@ -4761,6 +4761,11 @@ about = "Direct3D 11 のバッファの見え方 (型のある並び・構造の
 golden = true
 
 [[guest]]
+name = "d3d11clears"
+about = "Direct3D 11 の全ての形の塗りつぶし (ClearRenderTargetView・ClearUnorderedAccessViewUint・ClearUnorderedAccessViewFloat) のゲスト (`guest/d3d11clears.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11device"
 about = "Direct3D 11 の装置を作って能力を調べる縦断シナリオのゲスト (`guest/d3d11device.c`、体験版 35b2 の Unity)。"
 golden = true
