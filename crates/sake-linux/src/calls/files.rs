@@ -30,7 +30,7 @@ const AT_REMOVE_DIRECTORY: u32 = 0x200;
 /// linkat で、元の名前の最後のリンクをたどる。
 const AT_FOLLOW: u32 = 0x400;
 
-/// 開くときの旗 (i386 の fcntl.h)。
+/// 開くときの旗 (i386 の fcntl.h)。他の CPU の値は、[`crate::abi::Abi::open_flags`] で読み替える。
 const CREATE: u32 = 0o100;
 const EXCLUSIVE: u32 = 0o200;
 const TRUNCATE: u32 = 0o1000;
@@ -115,30 +115,6 @@ pub(super) const fn start(from: u32) -> From {
     if from == AT_CURRENT { From::Current } else { From::Open(from.cast_signed()) }
 }
 
-/// 二つの 32 ビットの引数で渡された 64 ビットの位置。
-///
-/// # 契約
-/// - 後: 下の半分が `low`、上の半分が `high`
-///
-/// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-#[flux_rs::spec(fn(u32, u32) -> i64)]
-const fn joined(low: u32, high: u32) -> i64 {
-    let [a, b, c, d] = low.to_le_bytes();
-    let [e, f, g, h] = high.to_le_bytes();
-    i64::from_le_bytes([a, b, c, d, e, f, g, h])
-}
-
-/// 符号つきの 32 ビットの引数の位置。
-///
-/// # 契約
-/// - 後: 同じ値
-///
-/// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-#[flux_rs::spec(fn(u32) -> i64)]
-fn signed(value: u32) -> i64 {
-    i64::from(value.cast_signed())
-}
-
 /// 記述子の番号の答え。
 ///
 /// # 契約
@@ -209,9 +185,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             FileCall::Mode => self.set_mode(AT_CURRENT, first, second32),
             FileCall::ModeAt => self.set_mode(first32, second, third32),
             FileCall::ModeOpen => done(self.disk.files.set_mode_open(fd, low_half(second32))),
-            FileCall::Seek => self.seek(fd, signed(second32), third32).map(i64::cast_unsigned),
+            FileCall::Seek => self.seek(fd, self.abi.signed(second), third32).map(i64::cast_unsigned),
             FileCall::SeekWide => {
-                let to = self.seek(fd, joined(third32, second32), fifth32)?;
+                let to = self.seek(fd, self.abi.position([third, second]), fifth32)?;
                 if self.memory.copy_out(fourth, &to.to_le_bytes())? < 8 { Err(Errno::BadAddress.into()) } else { Ok(0) }
             }
             FileCall::Access => self.access(AT_CURRENT, first, second32, 0),
@@ -240,20 +216,20 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             FileCall::MakeLinkAt => self.make_link(first, second32, third),
             FileCall::ReadLink => self.link_target(AT_CURRENT, first, second, third32),
             FileCall::ReadLinkAt => self.link_target(first32, second, third, fourth32),
-            FileCall::Resize => self.resize(first, signed(second32)),
-            FileCall::ResizeWide => self.resize(first, joined(second32, third32)),
-            FileCall::ResizeOpen => self.resize_open(fd, signed(second32)),
-            FileCall::ResizeOpenWide => self.resize_open(fd, joined(second32, third32)),
+            FileCall::Resize => self.resize(first, self.abi.signed(second)),
+            FileCall::ResizeWide => self.resize(first, self.abi.position([second, third])),
+            FileCall::ResizeOpen => self.resize_open(fd, self.abi.signed(second)),
+            FileCall::ResizeOpenWide => self.resize_open(fd, self.abi.position([second, third])),
             FileCall::Stat => self.stat(AT_CURRENT, first, second, 0, Layout::Narrow),
             FileCall::StatLink => self.stat(AT_CURRENT, first, second, NO_FOLLOW, Layout::Narrow),
             FileCall::StatOpen => self.stat_open(fd, second, Layout::Narrow),
-            FileCall::StatWide => self.stat(AT_CURRENT, first, second, 0, Layout::Wide),
-            FileCall::StatLinkWide => self.stat(AT_CURRENT, first, second, NO_FOLLOW, Layout::Wide),
-            FileCall::StatOpenWide => self.stat_open(fd, second, Layout::Wide),
-            FileCall::StatAt => self.stat(first32, second, third, fourth32, Layout::Wide),
+            FileCall::StatWide => self.stat(AT_CURRENT, first, second, 0, Layout::whole(self.abi)),
+            FileCall::StatLinkWide => self.stat(AT_CURRENT, first, second, NO_FOLLOW, Layout::whole(self.abi)),
+            FileCall::StatOpenWide => self.stat_open(fd, second, Layout::whole(self.abi)),
+            FileCall::StatAt => self.stat(first32, second, third, fourth32, Layout::whole(self.abi)),
             FileCall::StatExtended => self.stat_extended(first32, second, third32, fourth32, fifth),
-            FileCall::ReadAt => self.read_at(fd, (second, third), joined(fourth32, fifth32)),
-            FileCall::WriteAt => self.write_at(fd, (second, third), joined(fourth32, fifth32)),
+            FileCall::ReadAt => self.read_at(fd, (second, third), self.abi.position([fourth, fifth])),
+            FileCall::WriteAt => self.write_at(fd, (second, third), self.abi.position([fourth, fifth])),
             FileCall::Touch => self.touch(AT_CURRENT, first, second, 0, touch::Layout::Seconds),
             FileCall::TouchMicros => self.touch(AT_CURRENT, first, second, 0, touch::Layout::Micros),
             FileCall::TouchMicrosAt => self.touch(first32, second, third, 0, touch::Layout::Micros),
@@ -324,6 +300,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32, Address, u32, u32) -> Result<u64, Failure>)]
     fn open(&mut self, from: u32, name: Address, flags: u32, permissions: u32) -> Result<u64, Failure> {
+        let flags = self.abi.open_flags(flags) | self.abi.opens_large();
         let access = match flags & 3 {
             0 => Access::Read,
             1 => Access::Write,
