@@ -26,9 +26,10 @@ fn table_for_access<W: Word>(backings: &Backings, process: ProcessId) -> Option<
 /// CPU のアクセスの種類を kome のアクセスの種類にする。
 ///
 /// # 契約
-/// - 後: 同じ種類の kome のアクセス
+/// - 後: 同じ種類の kome のアクセス @test(faults_end_with_the_same_signal_as_linux)
 #[flux_rs::sig(fn(exec::Access) -> Access)]
-pub(super) const fn wanted(access: exec::Access) -> Access {
+#[must_use]
+pub const fn wanted(access: exec::Access) -> Access {
     match access {
         exec::Access::Read => Access::Read,
         exec::Access::Write => Access::Write,

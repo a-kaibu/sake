@@ -13,7 +13,7 @@ fn every_short_text_is_laid_out() {
         let letters = [(0, 2), (1, 3), (2, 2)].map(|(place, width)| {
             let role = role(place);
             let advance = if matches!(role, Role::Ink(_) | Role::Space | Role::Held) { width } else { 0 };
-            Letter { role, advance, separator: false }
+            Letter { role, advance, untracked: advance, separator: false }
         });
         for case in 0..trimmings.len() * 9 * 3 * 4 {
             let (trimming, rest) = (trimmings[case % 6], case / 6);
@@ -21,9 +21,13 @@ fn every_short_text_is_laid_out() {
             let rows = [None, Some(1), Some(2)][rest / 9 % 3];
             let (wraps, trailing) = (rest / 27 % 2 == 0, rest / 54 == 0);
             let asked = Asked { limit, wraps, rows, trimming, trailing, newline: 1, dots: Dots { pieces: 1, plain: 1, tracked: 1 }, tabs: Tabs::default() };
-            let Ok(fit) = arrange(&letters, &asked) else { continue };
+            let Ok((fit, shown)) = arrange(&letters, &asked) else { continue };
             settled += 1;
             assert!(fit.lines <= 3 && fit.letters <= 3 && fit.width >= 0, "{letters:?} {asked:?} {fit:?}");
+            assert_eq!(shown.len(), fit.lines, "{letters:?} {asked:?} {shown:?}");
+            assert_eq!(shown.iter().map(|line| line.end - line.start).sum::<usize>(), fit.letters, "{letters:?} {asked:?} {shown:?}");
+            assert_eq!(shown.iter().map(|line| line.width).max().unwrap_or(0), fit.width, "{letters:?} {asked:?} {shown:?}");
+            assert!(shown.is_sorted_by(|above, below| above.end <= below.start), "{letters:?} {asked:?} {shown:?}");
             if trimming == Trimming::None && rows.is_none() {
                 assert_eq!(fit.letters, 3, "{letters:?} {asked:?} {fit:?}");
                 let widest = letters.iter().map(|letter| letter.advance).max().unwrap();
