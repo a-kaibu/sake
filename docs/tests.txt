@@ -1222,6 +1222,7 @@ sake-prof tests_page::the_report_holds_every_section_and_no_raw_markup
 sake-prof tests_page::the_summary_names_every_measure_once
 sake-prof tests_page::the_triage_names_the_stop_and_what_to_do_next
 sake-ssa dedupe::tests::every_small_removal_mask_has_the_same_ranks_as_a_prefix_scan
+sake-ssa dedupe::tests::preflight_only_skips_impossible_repeats
 sake-ssa simplify::tests::cached_reach_matches_recursive_walk
 sake-ssa simplify::tests::collisions_keep_their_values_when_the_table_grows
 sake-ssa simplify::tests::shared_reach_stays_bounded
