@@ -19,6 +19,9 @@ static void target_of(const VARIANT *value, HRESULT got, DWORD other) {
         if (value->type != 5) {
             shown.data[1] = 0;
         }
+        if (value->type == 0 || value->type == 1) {
+            shown.data[0] = 0;
+        }
     }
     add_variant(&shown, other);
 }
