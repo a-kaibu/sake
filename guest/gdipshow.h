@@ -147,10 +147,9 @@ static inline GPOBJ named(const U16 *name) {
     return family;
 }
 
-/* 答えを書く先を開き、GDI+ と黒い筆を作る。 */
+/* GDI+ を始め、黒い筆を作る。 */
 static inline DWORD show_start(void) {
     DWORD token;
-    out = GetStdHandle(STD_OUTPUT_HANDLE);
     token = gp_start();
     GdipCreateSolidFill(BLACK, &black);
     return token;

@@ -83,6 +83,7 @@ static void advances(DWORD face, GPOBJ family, GPOBJ format) {
 }
 
 void entry(void) {
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     DWORD token = show_start();
     GPOBJ format = new_format(FALSE, 0);
     view(80, 48);

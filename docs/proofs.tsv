@@ -659,6 +659,7 @@ gdiplus_deep_products	5	0 から 8192 の全ての値と割合 (scaled)。
 gdiplus_drawn_pairs	1	5 画素の全ての色と位置、番地の全ての余り (drawn)。
 gdiplus_edge_crossings	1	両端の位置と行の全ての i8 (Edge::between・crossing)。
 gdiplus_font_cells	4	表の寸法の全ての値 (Cells::of)。
+gdiplus_font_decorations	1	書式と面の旗と太さの全ての値 (is_restyled・is_emboldened)。
 gdiplus_font_sizes	1	全ての大きさの bit・形・単位の u32 (Font::of)。
 gdiplus_format_numbers	1	番号とその最大の全 u32 の組 (numbered)。
 gdiplus_format_stops	4	始めの幅と二つの位置の全てのビット列と、空の並び (Format::set_stops)。
@@ -690,6 +691,8 @@ gdiplus_pixel_formats	17	16 個の並びと、番号の全 u32 (PixelFormat)。
 gdiplus_pixel_places	1	16 個の並び・行の幅の全 u32・2^25 より小さい位置 (Plane::place・span・packed_size)。
 gdiplus_pixels_stay_apart	9	16 個の並び・16 バイトの行・位置と値の全てのビット列 (pixel・set_pixel)。
 gdiplus_premultiplied	1	8 ビットの色と不透明度の全ての組 (premultiplied・unmultiplied)。
+gdiplus_printed_inks	1	筆の色と薄める濃さの全ての値 (Pigment)。
+gdiplus_printed_spans	1	描く位置・切る範囲・絵の幅の全ての値 (within)。
 gdiplus_ramp_lanes	1	四つの成分の全ての 32 ビットの値 (packed)。
 gdiplus_ramp_steps	1	8 ビットの全ての二つの色と全ての重み (stepped)。
 gdiplus_same_format_keeps_pixels	1	16 個の並びと画素の全ての値を、読む向きと書く向きに (turned)。
@@ -697,7 +700,11 @@ gdiplus_scattered_runs	1	全ての長さと位置と始めの列 (run_column)。
 gdiplus_shared_color	5	一つの成分の全ての値と、32 か 64 までの全ての標本の数 (shared_color)。
 gdiplus_spread_steps	1	成分の全ての値と八つの段 (spread・laid_coarse)。
 gdiplus_text_breaks	1	全ての種類の組と、空白の有無 (Kind::splits)。
+gdiplus_text_even_shares	4	8 ビットの全ての長さと、三つまでの数 (nearest・share)。
+gdiplus_text_hints	1	滑らかさの全 u32 (Hint::given・Hint::system)。
+gdiplus_text_inner_cells	5	四つの字の、空白かの全ての組 (inner)。
 gdiplus_text_rooms	1	幅の全てのビット列と、書体の全ての高さ (Ruler::room、em と大きさは 2048)。
+gdiplus_text_scripts	1	全ての種類の組と、区切らない字 (Script::starts)。
 gdiplus_text_tabs	4	二つのタブの位置と最後の間隔と今の位置の、256 までの全ての組 (Tabs::after)。
 gdiplus_texture_parts	1	絵の幅・高さと長方形の四つの値の全 u32 (inside)。
 gdiplus_tiled_places	1	-128 から 127 の位置と、7 画素までの絵 (laid_at)。

@@ -134,7 +134,8 @@ impl Hint {
     /// 番号 `value` の滑らかさ。
     ///
     /// # 契約
-    /// - 後: 既定 (0) と、無い番号は `None` @kani(gdiplus_text_hints)
+    /// - 拒む: 既定 (0) と、無い番号は `None`
+    /// - 後: 1 から 5 の順の滑らかさ @kani(gdiplus_text_hints)
     ///
     /// 篩型で絞らない: 番号はどの値でも (場合を分けるだけ)
     #[flux_rs::spec(fn(u32) -> Option<Hint>)]
@@ -240,6 +241,8 @@ impl Text<'_> {
     /// # 契約
     /// - 拒む: 面に無い字があれば `AbsentGlyph`、印の他に字が無ければ `MarkedLine`。行に割り付ける文章なら `Ok(None)`
     /// - 後: [`Ruler::sum`] の答えと、字ごとの [`Ruler::summed`] の幅 @test(sake::guests gdipsize::the_default_host_matches_windows) @test(sake::guests gdiplay::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 幅は書体の値でどの値でも
     #[flux_rs::spec(fn(&Self) -> Result<Option<(Size, Vec<i32>)>, GdiplusCase>)]
     fn summed(&self) -> Result<Option<(Size, Vec<i32>)>, GdiplusCase> {
         let simple = |sign: &Sign| match sign {
@@ -425,15 +428,15 @@ enum Setting {
 }
 
 /// 置く文章の頼み。
-struct Order<'a> {
+struct Order {
     /// 文章。
-    units: &'a [u16],
+    units: Vec<u16>,
     /// 描く先の文字の滑らかさ (`TextRenderingHint`)。
     hint: u32,
     /// フォント。
     font: Font,
     /// 並べ方。
-    format: &'a Format,
+    format: Format,
     /// 描く先の長さ 1 の画素の数。
     dots: Real,
     /// 長方形。
@@ -449,8 +452,8 @@ struct Order<'a> {
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 滑らかさの既定を決めた後で断るか、最後のエラーを書く途中で止まる
 #[flux_rs::spec(fn<T, F>(&mut Ctx<Gdiplus>, &str, &Order, F) -> Result<Result<Option<T>, Status>, End>)]
-fn set_text<T, F: FnOnce(&Text<'_>, Size, Setting) -> Result<T, GdiplusCase>>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, order: &Order<'_>, take: F) -> Result<Result<Option<T>, Status>, End> {
-    let Order { units, hint, font, format, dots, rect } = *order;
+fn set_text<T, F: FnOnce(&Text<'_>, Size, Setting) -> Result<T, GdiplusCase>>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, order: &Order, take: F) -> Result<Result<Option<T>, Status>, End> {
+    let Order { ref units, hint, font, ref format, dots, rect } = *order;
     let cells = match use_cells(ctx, api, font.owner())? {
         Ok(cells) => cells,
         Err(status) => return Ok(Err(status)),
@@ -472,16 +475,47 @@ fn set_text<T, F: FnOnce(&Text<'_>, Size, Setting) -> Result<T, GdiplusCase>>(ct
     let signs = signs(units, format.hotkey != 0);
     let text = Text { hint: given.unwrap_or(system), signs: &signs, font: (file, face), ruler, bold: font.emboldens(face), format, place };
     let summed = if ruler.sums(dots) { text.summed().map_err(|case| unsupported(api, case))? } else { None };
-    let (size, setting) = match summed {
-        Some((size, widths)) => (size, Setting::Summed(widths)),
-        None if file.reshapes(face) => return Err(unsupported(api, GdiplusCase::ReshapingFace)),
-        None if !ruler.is_measurable() => return Err(unsupported(api, GdiplusCase::OversizedText)),
-        None => {
-            let (size, laid) = text.arranged().map_err(|case| unsupported(api, case))?;
-            (size, Setting::Laid(laid))
+    let (size, setting) = if let Some((size, widths)) = summed {
+        (size, Setting::Summed(widths))
+    } else {
+        if file.reshapes(face) {
+            return Err(unsupported(api, GdiplusCase::ReshapingFace));
         }
+        if !ruler.is_measurable() {
+            return Err(unsupported(api, GdiplusCase::OversizedText));
+        }
+        let (size, laid) = text.arranged().map_err(|case| unsupported(api, case))?;
+        (size, Setting::Laid(laid))
     };
     take(&text, size, setting).map(|taken| Ok(Some(taken))).map_err(|case| unsupported(api, case))
+}
+
+/// ゲストの引数 (描く先, 文章, 長さ, フォント, 長方形, 並べ方) の、描く先と文章の頼み。
+///
+/// # 契約
+/// - 拒む: [`objects::held_object`] と [`objects::read_rows`] と [`read_text`] の拒むもの
+/// - 後: 描く先かフォントが NULL なら InvalidParameter、長さが -1 より小さければ OutOfMemory の答え。並べ方が NULL なら既定の並べ方 @test(sake::guests gdipmeas::the_default_host_matches_windows) @test(sake::guests gdipstr::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (u32, Va, i32, u32, Va, u32)) -> Result<Result<(Graphics, Order), Reply>, End>)]
+fn order_of(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, text, length, font, rect, format): (u32, Va, i32, u32, Va, u32)) -> Result<Result<(Graphics, Order), Reply>, End> {
+    let Ok(graphics) = objects::held_object::<Graphics>(ctx, api, graphics)? else { return Ok(Err(Status::InvalidParameter.reply())) };
+    let Ok(font) = objects::held_object::<Font>(ctx, api, font)? else { return Ok(Err(Status::InvalidParameter.reply())) };
+    let format = objects::held_object::<Format>(ctx, api, format)?.unwrap_or_else(|_| Format::shared(Generic::Default));
+    if length < TO_THE_END {
+        return Ok(Err(Status::OutOfMemory.reply()));
+    }
+    let rect = match objects::read_rows::<4>(ctx, api, (rect, 1))? {
+        Ok(rows) => rows.first().copied().unwrap_or([0; 4]).map(Real::from_bits),
+        Err(reply) => return Ok(Err(reply)),
+    };
+    let units = match read_text(ctx, api, text, length)? {
+        Ok(units) => units,
+        Err(reply) => return Ok(Err(reply)),
+    };
+    Ok(Ok((graphics, Order { units, hint: graphics.hint, font, format, dots: graphics.page.dots(), rect })))
 }
 
 /// `GdipMeasureString(描く先, 文章, 長さ, フォント, 長方形, 並べ方, 大きさの出力先, 字の数の出力先, 行の数の出力先)`。
@@ -500,21 +534,10 @@ fn measure_string(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, text, length, font,
     if let Some(status) = objects::refused_pointers(ctx, &[out, text, rect]) {
         return Ok(status.reply());
     }
-    let Ok(graphics) = objects::held_object::<Graphics>(ctx, API, graphics)? else { return Ok(Status::InvalidParameter.reply()) };
-    let Ok(font) = objects::held_object::<Font>(ctx, API, font)? else { return Ok(Status::InvalidParameter.reply()) };
-    let format = objects::held_object::<Format>(ctx, API, format)?.unwrap_or_else(|_| Format::shared(Generic::Default));
-    if length < TO_THE_END {
-        return Ok(Status::OutOfMemory.reply());
-    }
-    let place = match objects::read_rows::<4>(ctx, API, (rect, 1))? {
-        Ok(rows) => rows.first().copied().unwrap_or([0; 4]).map(Real::from_bits),
+    let (_, order) = match order_of(ctx, API, (graphics, text, length, font, rect, format))? {
+        Ok(read) => read,
         Err(reply) => return Ok(reply),
     };
-    let units = match read_text(ctx, API, text, length)? {
-        Ok(units) => units,
-        Err(reply) => return Ok(reply),
-    };
-    let order = Order { units: &units, hint: graphics.hint, font, format: &format, dots: graphics.page.dots(), rect: place };
     let size = match set_text(ctx, API, &order, |_, size, _| Ok(size))? {
         Ok(size) => size.unwrap_or(Size::NONE),
         Err(status) => return Ok(status.reply()),

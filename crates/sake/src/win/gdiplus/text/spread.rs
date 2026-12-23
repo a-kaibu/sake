@@ -38,6 +38,7 @@ pub(super) struct Cell {
 ///
 /// # 契約
 /// - 後: 空白だけの並びなら空の範囲。他は、空白でない初めの字から終わりの字まで @kani(gdiplus_text_inner_cells)
+#[flux_rs::spec(fn(&[Cell]) -> Range<usize>)]
 pub(super) fn inner(cells: &[Cell]) -> Range<usize> {
     let leading = cells.iter().take_while(|cell| cell.blank).count();
     let trailing = cells.iter().skip(leading).rev().take_while(|cell| cell.blank).count();
@@ -52,7 +53,13 @@ pub(super) fn inner(cells: &[Cell]) -> Range<usize> {
 /// 篩型で絞らない: 範囲はどれでも (外は読まない)
 #[flux_rs::spec(fn(&[Cell], Range<usize>) -> Vec<usize>)]
 fn blanks(cells: &[Cell], inside: Range<usize>) -> Vec<usize> {
-    cells.iter().enumerate().take(inside.end).skip(inside.start).filter(|(_, cell)| cell.blank).map(|(at, _)| at).collect()
+    let mut found = Vec::new();
+    for (at, cell) in cells.iter().enumerate().take(inside.end).skip(inside.start) {
+        if cell.blank {
+            found.push(at);
+        }
+    }
+    found
 }
 
 /// 範囲 `inside` の、次も空白でない字の場所。
@@ -64,7 +71,13 @@ fn blanks(cells: &[Cell], inside: Range<usize>) -> Vec<usize> {
 #[flux_rs::spec(fn(&[Cell], Range<usize>) -> Vec<usize>)]
 fn joints(cells: &[Cell], inside: Range<usize>) -> Vec<usize> {
     let followers = cells.iter().take(inside.end).skip(1);
-    cells.iter().zip(followers).enumerate().skip(inside.start).filter(|(_, (cell, next))| !cell.blank && !next.blank).map(|(at, _)| at).collect()
+    let mut found = Vec::new();
+    for (at, (cell, next)) in cells.iter().zip(followers).enumerate().skip(inside.start) {
+        if !cell.blank && !next.blank {
+            found.push(at);
+        }
+    }
+    found
 }
 
 /// `value` を `by` で割って、一番近い整数に丸めた数。ちょうど半分は大きい方。
@@ -128,6 +141,7 @@ struct Gaps {
 ///
 /// # 契約
 /// - 後: 始めと終わりの空白の他 @test(sake::guests gdippace::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&[Cell]) -> Gaps)]
 fn gaps(cells: &[Cell]) -> Gaps {
     let inside = inner(cells);
     let places = blanks(cells, inside.clone());
@@ -209,8 +223,8 @@ impl Scale {
     /// - 後: 一番近い整数 @test(sake::guests gdippace::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも
-    #[flux_rs::spec(fn(&Self, Real) -> i64)]
-    pub(super) fn units(&self, pixels: Real) -> i64 {
+    #[flux_rs::spec(fn(Scale, Real) -> i64)]
+    pub(super) fn units(self, pixels: Real) -> i64 {
         i64::from(whole(pixels * GRID / self.em))
     }
 
@@ -221,8 +235,8 @@ impl Scale {
     /// - 後: 一番近い整数 @test(sake::guests gdippace::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 長さはどの値でも
-    #[flux_rs::spec(fn(&Self, i64, i32) -> Option<i64>)]
-    pub(super) fn parts(&self, units: i64, parts: i32) -> Option<i64> {
+    #[flux_rs::spec(fn(Scale, i64, i32) -> Option<i64>)]
+    pub(super) fn parts(self, units: i64, parts: i32) -> Option<i64> {
         i32::try_from(units).ok().map(|units| i64::from(whole(Real::from_int(units) * self.em / GRID * Real::from_int(parts))))
     }
 
@@ -230,8 +244,8 @@ impl Scale {
     ///
     /// # 契約
     /// - 後: 測った幅の和から、命令の決めた幅の和を引いた長さ @test(sake::guests gdippace::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self, &[Cell]) -> i64)]
-    pub(super) fn missing(&self, cells: &[Cell]) -> i64 {
+    #[flux_rs::spec(fn(Scale, &[Cell]) -> i64)]
+    pub(super) fn missing(self, cells: &[Cell]) -> i64 {
         let inside = inner(cells);
         let within = cells.iter().take(inside.end).skip(inside.start);
         within.fold(0_i64, |sum, cell| sum.saturating_add(cell.nominal).saturating_sub(self.hinted(cell)))
@@ -241,7 +255,10 @@ impl Scale {
     ///
     /// # 契約
     /// - 後: 32 ビットに入らない幅は 0 @test(sake::guests gdippace::the_default_host_matches_windows)
-    fn hinted(&self, cell: &Cell) -> i64 {
+    ///
+    /// 篩型で絞らない: 送り幅は書体の値でどの値でも
+    #[flux_rs::spec(fn(Scale, &Cell) -> i64)]
+    fn hinted(self, cell: &Cell) -> i64 {
         i32::try_from(cell.step).map_or(0, |step| self.units(Real::from_int(step)))
     }
 
@@ -252,8 +269,8 @@ impl Scale {
     ///   変えなければ、間の字はどれも命令の決めた幅 @test(sake::guests gdippace::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 幅はどの値でも (溢れは止める)
-    #[flux_rs::spec(fn(&Self, &[Cell], i64) -> Vec<i64>)]
-    pub(super) fn fit_laid(&self, cells: &[Cell], change: i64) -> Vec<i64> {
+    #[flux_rs::spec(fn(Scale, &[Cell], i64) -> Vec<i64>)]
+    pub(super) fn fit_laid(self, cells: &[Cell], change: i64) -> Vec<i64> {
         let mut widths: Vec<i64> = cells.iter().map(|cell| self.hinted(cell)).collect();
         let gaps = gaps(cells);
         for (width, cell) in widths.iter_mut().zip(cells).take(gaps.inside.start) {
@@ -308,6 +325,7 @@ pub(super) struct Slack {
 ///
 /// # 契約
 /// - 後: 空白だけの並びなら全ての幅 @test(sake::guests gdippace::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&[Cell]) -> i64)]
 pub(super) fn leading(cells: &[Cell]) -> i64 {
     cells.iter().take_while(|cell| cell.blank).fold(0_i64, |sum, cell| sum.saturating_add(cell.untracked))
 }

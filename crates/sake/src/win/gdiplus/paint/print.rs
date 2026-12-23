@@ -229,15 +229,10 @@ pub(in crate::win::gdiplus) fn print(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'stat
         Ok(canvas) => canvas,
         Err(status) => return Ok(status.reply()),
     };
-    let key = match sheet::sole_sheet(ctx, api, canvas.image)? {
-        Ok(key) => key,
+    let (plane, palette) = match sheet::open_sheet(ctx, api, canvas.image)? {
+        Ok(open) => open,
         Err(reply) => return Ok(reply),
     };
-    let sheet = sheet::sheet_at(ctx, key)?;
-    if sheet.loan.is_some() {
-        return Ok(Status::GenericError.reply());
-    }
-    let (plane, palette) = (sheet.plane, sheet.palette.clone());
     if !matches!(plane.format, PixelFormat::Rgb32 | PixelFormat::Argb32 | PixelFormat::Pargb32) {
         return Err(unsupported(api, GdiplusCase::PrintedFormat));
     }

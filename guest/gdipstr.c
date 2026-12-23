@@ -129,6 +129,7 @@ static void refusals(GPOBJ gothic) {
 }
 
 void entry(void) {
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     DWORD token = show_start();
     GPOBJ gothic = named(u"MS Gothic");
     GPOBJ proportional;

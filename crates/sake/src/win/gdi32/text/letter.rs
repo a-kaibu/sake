@@ -108,6 +108,10 @@ pub(in crate::win) struct Sized<'a> {
     pub(in crate::win) ppem: u32,
 }
 
+/// 書体のファイルの読めない字。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Unreadable;
+
 /// 黒い箱の画素。
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Grid {
@@ -222,17 +226,17 @@ impl Sized<'_> {
     /// グリフ `glyph` の、埋め込みのビットマップの像。
     ///
     /// # 契約
-    /// - 拒む: グリフの像があるのに読めなければ `None`
-    /// - 後: その大きさのビットマップか、グリフの像が無ければ `Some(None)` @test(sake::guests gdipstr::the_default_host_matches_windows)
+    /// - 拒む: グリフの像があるのに読めなければ [`Unreadable`]
+    /// - 後: その大きさのビットマップか、グリフの像が無ければ `None` @test(sake::guests gdipstr::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u16) -> Option<Option<Dots>>)]
-    fn strike(&self, glyph: u16) -> Option<Option<Dots>> {
-        let Some(strikes) = self.face.bitmaps.and_then(|index| self.file.strikes.get(index)) else { return Some(None) };
+    #[flux_rs::spec(fn(&Self, u16) -> Result<Option<Dots>, Unreadable>)]
+    fn strike(&self, glyph: u16) -> Result<Option<Dots>, Unreadable> {
+        let Some(strikes) = self.face.bitmaps.and_then(|index| self.file.strikes.get(index)) else { return Ok(None) };
         match strikes.dots(self.ppem, glyph) {
-            Ok(dots) => Some(Some(dots)),
-            Err(StrikeError::NoStrike | StrikeError::NoGlyph) => Some(None),
-            Err(StrikeError::Unreadable) => None,
+            Ok(dots) => Ok(Some(dots)),
+            Err(StrikeError::NoStrike | StrikeError::NoGlyph) => Ok(None),
+            Err(StrikeError::Unreadable) => Err(Unreadable),
         }
     }
 
@@ -291,7 +295,7 @@ impl Sized<'_> {
         if self.file.linear_from(self.face, glyph).is_some_and(|from| self.ppem >= u32::from(from)) {
             return i32::try_from(plain).ok();
         }
-        if let Some(dots) = self.strike(glyph)? {
+        if let Some(dots) = self.strike(glyph).ok()? {
             return Some(i32::from(dots.advance));
         }
         match outline {
@@ -323,11 +327,11 @@ impl Sized<'_> {
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, u16) -> Option<Stamp>)]
     pub(in crate::win) fn solid(&self, glyph: u16) -> Option<Stamp> {
-        if let Some(dots) = self.strike(glyph)? {
+        if let Some(dots) = self.strike(glyph).ok()? {
             return self.mounted(glyph, &dots);
         }
         let hinted = self.file.hinted(self.face, glyph, self.square())?;
-        let rows = whole_rows(drawn(&hinted, (1, 1))?)?;
+        let rows = whole_rows(drawn(&hinted, (1, 1)).ok()?)?;
         if rows.is_empty() && !hinted.contours.is_empty() {
             return None;
         }
@@ -380,7 +384,7 @@ impl Sized<'_> {
         let hinted = self.file.hinted(self.face, glyph, self.square())?;
         let plain = floor_div(self.plain(glyph, POINT)?.saturating_add(NUDGE), POINT);
         let step = self.step(glyph, (Some(&hinted), plain))?;
-        let Some(raster) = drawn(&hinted, (ACROSS, 1))? else { return Some(Stamp { step, edge: 0, rows: Vec::new() }) };
+        let Some(raster) = drawn(&hinted, (ACROSS, 1)).ok()? else { return Some(Stamp { step, edge: 0, rows: Vec::new() }) };
         let (from, to) = raster.columns;
         let (from, to) = (from.saturating_add(right), to.saturating_add(right));
         let columns = pixels((from.saturating_sub(LEAN), to.saturating_add(LEAN)), ACROSS);
@@ -425,11 +429,13 @@ const fn downward((from, to): (i64, i64)) -> (i64, i64) {
 /// 命令を実行した輪郭 `hinted` の、一画素に (横, 縦) `samples` の標本。
 ///
 /// # 契約
-/// - 拒む: [`raster`] の拒む輪郭なら `None`
-/// - 後: 輪郭が無ければ `Some(None)`
-#[flux_rs::spec(fn(&Hinted, (i64, i64)) -> Option<Option<Raster>>)]
-fn drawn(hinted: &Hinted, samples: (i64, i64)) -> Option<Option<Raster>> {
-    if hinted.contours.is_empty() { Some(None) } else { raster(&hinted.contours, samples, hinted.dropout).map(Some) }
+/// - 拒む: [`raster`] の拒む輪郭なら [`Unreadable`]
+/// - 後: 輪郭が無ければ `None`
+///
+/// 篩型で絞らない: 標本の数はどの値でも (走査するだけ)
+#[flux_rs::spec(fn(&Hinted, (i64, i64)) -> Result<Option<Raster>, Unreadable>)]
+fn drawn(hinted: &Hinted, samples: (i64, i64)) -> Result<Option<Raster>, Unreadable> {
+    if hinted.contours.is_empty() { Ok(None) } else { raster(&hinted.contours, samples, hinted.dropout).map(Some).ok_or(Unreadable) }
 }
 
 /// 命令を実行した輪郭 `hinted` の 16 の標本の形。基準の点は、(0, 0) の画素の左上から画素の 1/[`FINE`] の `right` と `down` だけ右下。
@@ -442,7 +448,7 @@ fn drawn(hinted: &Hinted, samples: (i64, i64)) -> Option<Option<Raster>> {
 #[flux_rs::spec(fn(&Hinted, (i64, i64)) -> Option<Vec<Row>>)]
 fn sixteenths(hinted: &Hinted, (right, down): (i64, i64)) -> Option<Vec<Row>> {
     let side = i64::from(FINE);
-    let Some(raster) = drawn(hinted, (side, side))? else { return Some(Vec::new()) };
+    let Some(raster) = drawn(hinted, (side, side)).ok()? else { return Some(Vec::new()) };
     let moved = |(from, to): (i64, i64), by: i64| pixels((from.saturating_add(by), to.saturating_add(by)), side);
     let mut grid = Grid::filled(moved(raster.columns, right), moved(downward(raster.rows), down), Depth::Of16(0))?;
     for (row, lit) in &raster.lit {
@@ -460,8 +466,11 @@ fn sixteenths(hinted: &Hinted, (right, down): (i64, i64)) -> Option<Vec<Row>> {
 ///
 /// # 契約
 /// - 後: 最も右の点の位置。輪郭が無ければ 0 @test(sake::guests gdippace::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 点は書体の値でどの値でも
+#[flux_rs::spec(fn(&Hinted) -> i64)]
 fn edge(hinted: &Hinted) -> i64 {
-    hinted.contours.iter().flatten().map(|point| i64::from(point.x)).max().unwrap_or(0)
+    hinted.contours.iter().flatten().map(|point| point.x).max().unwrap_or(0)
 }
 
 /// 一画素に一つの標本 `raster` の形。

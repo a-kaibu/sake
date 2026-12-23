@@ -60,6 +60,7 @@ static int configured(void) {
 
 void entry(void) {
     static const U16 *const TEXT[] = {u"a", u" ", u""};
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     DWORD token = show_start();
     int system = configured();
     DWORD text;

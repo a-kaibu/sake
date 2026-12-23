@@ -12,7 +12,7 @@ const NARROW: f64 = 1e-9;
 
 /// 255 × (`value` / 255) の `power` 乗に最も近い整数。
 fn shade(value: f64, power: f64) -> Result<u8, String> {
-    let exact = 255.0 * (value / 255.0).powf(power);
+    let exact = 255.0 * libm::pow(value / 255.0, power);
     let whole = exact.round();
     if (exact - whole).abs() > 0.5 - NARROW {
         return Err(format!("丸めの向きの決まらない値: {value} の {power} 乗"));
@@ -26,7 +26,7 @@ pub fn generate() -> Result<String, String> {
     for contrast in 0..=LAST {
         let gamma = 1.0 + f64::from(contrast) / 10.0;
         // 標本の数 n の覆いは min(n, 15) × 17。
-        let ink = |count: u8| shade(255.0 - f64::from(count.min(15)) * 17.0, 1.0 / gamma).map(|left| u8::MAX - left);
+        let ink = |count: u8| shade(255.0 - f64::from(count.min(15)) * 17.0, 1.0 / gamma).map(|left| u8::MAX.saturating_sub(left));
         inks.push((0..=16).map(ink).collect::<Result<Vec<u8>, String>>()?);
         linear.push((0..=u8::MAX).map(|value| shade(f64::from(value), gamma)).collect::<Result<Vec<u8>, String>>()?);
         curved.push((0..=u8::MAX).map(|value| shade(f64::from(value), 1.0 / gamma)).collect::<Result<Vec<u8>, String>>()?);

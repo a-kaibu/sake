@@ -42,6 +42,7 @@ static void lines(GPOBJ gothic) {
 }
 
 void entry(void) {
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     DWORD token = show_start();
     lines(named(u"MS Gothic"));
     GdiplusShutdown(token);

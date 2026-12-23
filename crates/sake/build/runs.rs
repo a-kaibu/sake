@@ -6,7 +6,7 @@
 //!
 //! 代わりの字が別の種類と続くか、範囲の両端がその種類の答えと違うか、範囲が順に並んでいなければ、ビルドを失敗させる。
 
-use crate::emit::Lines;
+use crate::emit::{Lines, number};
 
 /// 種類の名前 (guest/gdiprun.c の KINDS の順)。
 const NAMES: [&str; 22] = [
@@ -21,10 +21,6 @@ struct Range {
     first: u16,
     last: u16,
     kind: Option<&'static str>,
-}
-
-fn number<T: std::str::FromStr>(text: &str) -> Result<T, String> {
-    text.parse().map_err(|_| format!("数でない: {text}"))
 }
 
 /// `at` 番目の種類だけと続く答えか。

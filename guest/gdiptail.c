@@ -93,6 +93,7 @@ void entry(void) {
     static const int EM[] = {64, 60, 50, 33};
     static const REAL AT[4] = {0x41200000, 0x41200000, 0, 0};
     static const REAL FAR[4] = {0x42a00000, 0x41200000, 0, 0};
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     DWORD token = show_start();
     GPOBJ summed = new_format(TRUE, NO_CLIP | NO_WRAP);
     GPOBJ laid = new_format(FALSE, ALWAYS_LAID | NO_CLIP);

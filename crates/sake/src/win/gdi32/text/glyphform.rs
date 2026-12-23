@@ -192,7 +192,7 @@ pub(super) struct Form {
 }
 
 /// 輪郭を走査した標本。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub(super) struct Raster {
     /// 黒い箱の標本の列 [始まり, 終わり)。
     pub(super) columns: (i64, i64),

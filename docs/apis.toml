@@ -16865,6 +16865,13 @@ verified = ["gdipdraw.golden: thin, wide, page, form, long, touch, null_graphics
 
 [[api]]
 module = "gdiplus"
+name = "GdipDrawString"
+contract = "始める前なら GdiplusNotInitialized、描く先・文章・フォント・長方形・筆のどれかが NULL なら InvalidParameter、長さが -1 より小さければ OutOfMemory で、何も描かない。長さ -1 は 0 の前まで。空の文章は描かずに Ok。並べ方が NULL なら既定の並べ方。GdipMeasureString と同じ割り付けの字を、文字の滑らかさ・コントラスト・混ぜ方の質で決まる濃さで、32 ビットの色の並びの絵に一色の筆で描いて Ok。滑らかさの既定は、起動してから初めて置く文章も既定なら画面の設定の ClearType、他は白黒。最後のエラーは変えない (Windows は中の表を作るか広げるときだけ 0 にする)。"
+unsupported = ["GdiplusCase::AbsentGlyph", "GdiplusCase::DecoratedText", "GdiplusCase::DottedLine", "GdiplusCase::MarkedLine", "GdiplusCase::NarrowTrim", "GdiplusCase::OversizedText", "GdiplusCase::PathTrim", "GdiplusCase::PatternedText", "GdiplusCase::PrintedFormat", "GdiplusCase::ReshapingFace", "GdiplusCase::SubstitutedDigits", "GdiplusCase::TrailingTrim", "GdiplusCase::TurnedText", "GdiplusCase::UnderlinedHotkey", "GdiplusCase::UndrawableLetter", "GdiplusCase::UnknownObject", "GdiplusCase::UnloadedFace", "GdiplusCase::UnmeasuredLetter", "GdiplusCase::UnmeasuredLetterSize"]
+verified = ["gdipstr.golden: mono, prop, tight, at, fine, unit, point, graphics, text, font, rect, brush, nobrush, empty, none, negative, two", "gdiplin.golden: line", "gdipink.golden: color, contrast, quality", "gdipover.golden: over, touch, edge", "gdipauto.golden: first", "gdipkana.golden: (仮名の送り幅の全ての行)", "gdiptail.golden: (行の終わりの全ての行)", "gdiphalf.golden: (端数の大きさの全ての行)", "gdippace.golden: (詰め方と広げ方の全ての行)", "gdiprun.golden: (字の種類の全ての行)"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipFillRectangle"
 contract = "描く先か筆が NULL なら InvalidParameter。長方形は、長さの単位と倍率の画素の数を掛けて画素に直す。幅と高さが正で、縁を滑らかにするときは幅か高さ、しないときは四つの値のどれかの大きさが 2^30 を超えれば ValueOverflow で塗らない。空か負の大きさか NaN か絵の外の長方形は Ok で何もしない。絵に触れて、絵を貸し出していれば GenericError で塗らない。線のグラデーションの筆の行列を裏返せなければ、塗る画素が無いときと同じ書き直しをして GenericError。他は、端を 1/16 画素へ直して塗り、Ok。画素は、色の混ぜ方の質が 2 か 3 なら光の強さに比例する値で、他は 8 ビットの値のまま重ねる。"
 unsupported = ["GdiplusCase::HugeImage", "GdiplusCase::ObjectsRunOut", "GdiplusCase::PaintedDevice", "GdiplusCase::PathGradientFill", "GdiplusCase::TurnedTexture", "GdiplusCase::UnknownObject"]
@@ -17530,6 +17537,13 @@ verified = ["gdipfmt.golden: made, set, trim.null_out, trim.nulls"]
 
 [[api]]
 module = "gdiplus"
+name = "GdipGetTextContrast"
+contract = "描く先か出力先が NULL なら InvalidParameter、他は文字のコントラストを書いて Ok。初めは 4。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipstr.golden: get, out", "gdipink.golden: contrast"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipGetTextRenderingHint"
 contract = "描く先か出力先が NULL なら InvalidParameter、他は文字の滑らかさを書いて Ok。"
 unsupported = ["GdiplusCase::UnknownObject"]
@@ -18073,6 +18087,13 @@ name = "GdipSetStringFormatTrimming"
 contract = "番号が 5 より大きければ、並べ方が NULL でも InvalidParameter で何も変えない。他は替えて Ok。番号が正しくて並べ方が NULL なら扱わない (Windows は落ちる)。"
 unsupported = ["GdiplusCase::NullFormat", "GdiplusCase::UnknownObject"]
 verified = ["gdipfmt.golden: set.trim, set, trim.set_null_wrong"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipSetTextContrast"
+contract = "描く先が NULL か、値が 12 より大きければ InvalidParameter で変えない。他は持って Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipstr.golden: set", "gdipink.golden: contrast"]
 
 [[api]]
 module = "gdiplus"

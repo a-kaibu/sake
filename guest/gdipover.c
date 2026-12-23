@@ -119,6 +119,7 @@ static void edges(GPOBJ gothic) {
 }
 
 void entry(void) {
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     DWORD token = show_start();
     GPOBJ gothic = named(u"MS Gothic");
     overlaps(new_format(TRUE, NO_CLIP | NO_WRAP));

@@ -81,6 +81,7 @@ static void colors(GPOBJ gothic, GPOBJ drawn) {
 }
 
 void entry(void) {
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     DWORD token = show_start();
     colors(named(u"MS Gothic"), family_of(DRAWFONT, sizeof DRAWFONT));
     GdiplusShutdown(token);

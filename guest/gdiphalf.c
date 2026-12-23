@@ -39,6 +39,7 @@ static void sixteenths(GPOBJ family, GPOBJ plain) {
 }
 
 void entry(void) {
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     DWORD token = show_start();
     GPOBJ typographic = new_format(TRUE, NO_CLIP | NO_WRAP);
     GPOBJ plain = new_format(FALSE, 0);
