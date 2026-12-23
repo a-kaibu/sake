@@ -21711,6 +21711,55 @@ verified = ["bstrmore.golden: len.null, len.zero, len.odd"]
 
 [[api]]
 module = "oleaut32"
+name = "VarAdd"
+contract = "二つの VARIANT の和。整数は入る種類まで広げ、VT_NULL とは VT_NULL、VT_EMPTY とはもう一方の写し、文字列どうしは繋いだ文字列。答えの置き場所に前に入っていた値は放さず、書くのは種類の語と値の幅だけ。失敗は種類の語を 0 にする。序数 141 でも import できる。"
+unsupported = ["Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::DefaultProperty"]
+verified = ["varadd.golden: varadd.0.0, varadd.3e.30", "vardecs.golden: 0", "varspot.golden: 0.0, 14.0, 17.0"]
+
+[[api]]
+module = "oleaut32"
+name = "VarDiv"
+contract = "二つの VARIANT の商。VT_DECIMAL が在れば VT_DECIMAL、単精度と 2 バイトまでの整数なら VT_R4、他は VT_R8。0 での商は、VT_DECIMAL なら DISP_E_DIVBYZERO、他は DISP_E_OVERFLOW。答えの置き場所に前に入っていた値は放さず、書くのは種類の語と値の幅だけ。失敗は種類の語を 0 にする。序数 143 でも import できる。"
+unsupported = ["Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::DefaultProperty"]
+verified = ["vardiv.golden: vardiv.0.0, vardiv.3e.30", "vardecs.golden: 1f, 5b, 11c", "varspot.golden: 0.3, 27.3"]
+
+[[api]]
+module = "oleaut32"
+name = "VarIdiv"
+contract = "二つの VARIANT を左から順に VT_I4 (どちらかが VT_I8 なら VT_I8) へ変えた整数の商。0 の向きへ切り捨て、0 での商は DISP_E_DIVBYZERO。真偽の値の綴りの文字列も読む。答えの置き場所に前に入っていた値は放さず、書くのは種類の語と値の幅だけ。失敗は種類の語を 0 にする。序数 153 でも import できる。"
+unsupported = ["Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::DefaultProperty", "Oleaut32Case::VariantInVariant"]
+verified = ["varidiv.golden: varidiv.0.0, varidiv.3e.30", "varkinds.golden: k.10.2, t.5.2", "varspot.golden: 0.4, 2e.4, 6d.4"]
+
+[[api]]
+module = "oleaut32"
+name = "VarMod"
+contract = "二つの VARIANT を左から順に VT_I4 (どちらかが VT_I8 なら VT_I8) へ変えた整数の商の余り。符号は左の値と同じ。0 での余りは DISP_E_DIVBYZERO。答えの置き場所に前に入っていた値は放さず、書くのは種類の語と値の幅だけ。失敗は種類の語を 0 にする。序数 155 でも import できる。"
+unsupported = ["Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::DefaultProperty", "Oleaut32Case::VariantInVariant"]
+verified = ["varmod.golden: varmod.0.0, varmod.3e.30", "varkinds.golden: k.10.2, t.5.2", "varspot.golden: 0.5, 2e.5, 6d.5"]
+
+[[api]]
+module = "oleaut32"
+name = "VarMul"
+contract = "二つの VARIANT の積。整数は入る種類まで広げ、VT_NULL とは VT_NULL、VT_EMPTY とはいつも正の 0。通貨どうしは一番近い値へ丸める。答えの置き場所に前に入っていた値は放さず、書くのは種類の語と値の幅だけ。失敗は種類の語を 0 にする。序数 156 でも import できる。"
+unsupported = ["Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::DefaultProperty"]
+verified = ["varmul.golden: varmul.0.0, varmul.3e.30", "vardecs.golden: 5", "varspot.golden: 0.2, 4e.2, 50.2, 76.2"]
+
+[[api]]
+module = "oleaut32"
+name = "VarNeg"
+contract = "符号を返した VARIANT。整数は VT_I2 から入る種類まで広げ、浮動小数点の数は NaN でも符号のビットだけを返し、文字列は VT_R8。VT_ERROR と VT_UNKNOWN は答えの置き場所に触れずに DISP_E_TYPEMISMATCH。答えの置き場所に前に入っていた値は放さず、書くのは種類の語と値の幅だけ。失敗は種類の語を 0 にする。序数 173 でも import できる。"
+unsupported = ["Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::DefaultProperty"]
+verified = ["varkinds.golden: n.a, n.e", "varspot.golden: 16.6, 2a.6, 2e.6"]
+
+[[api]]
+module = "oleaut32"
+name = "VarSub"
+contract = "二つの VARIANT の差。整数は入る種類まで広げ、VT_NULL とは VT_NULL、右が VT_EMPTY なら左の写し、日時どうしは VT_R8。答えの置き場所に前に入っていた値は放さず、書くのは種類の語と値の幅だけ。失敗は種類の語を 0 にする。序数 159 でも import できる。"
+unsupported = ["Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::DefaultProperty"]
+verified = ["varsub.golden: varsub.0.0, varsub.3e.30", "vardecs.golden: 1", "varspot.golden: 0.1, 18.1"]
+
+[[api]]
+module = "oleaut32"
 name = "VariantChangeType"
 contract = "元の値 (参照ならその先) を、指した種類にして行き先へ書く。答えを作り終えてから行き先を空にするので、元と行き先は同じでもよく、失敗すれば行き先は変わらない。整数へは真ん中なら偶数へ丸め、範囲の外は DISP_E_OVERFLOW。変えられない組と読めない文字列と NULL の参照は DISP_E_TYPEMISMATCH、種類でなければ DISP_E_BADVARTYPE。IUnknown と IDispatch の間は QueryInterface。ロケールは既定のもの。序数 12 でも import できる。"
 unsupported = ["Oleaut32Case::ByteArrayShape", "Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::ArrayNotAllocated", "Oleaut32Case::ChangeFlags", "Oleaut32Case::DateMarkBeforeName", "Oleaut32Case::DateNotNumber", "Oleaut32Case::DefaultProperty", "Oleaut32Case::RecordArray", "Oleaut32Case::RecordVariant", "Oleaut32Case::VariantClassId", "Oleaut32Case::VariantInVariant"]
