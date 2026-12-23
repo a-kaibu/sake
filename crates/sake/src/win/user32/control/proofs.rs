@@ -145,7 +145,7 @@ use super::super::dialog::template::ItemClass;
 use super::super::frame::dialog::Prepares;
 use super::{Kind, SystemClass, clamp, created_size, plan};
 
-/// どの高さのコンボボックスでも、描く三角はボタン (幅 17、高さは 4 低い) の縁の内に収まり、21 からは上下の余りの差が 1 以下。
+/// どの高さのコンボボックスでも、描く三角はボタン (幅 17、高さは 4 低い) の縁の内に収まり、21 からは上の余りが下と同じか 1 広い。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_combo_arrow() {
@@ -159,7 +159,7 @@ fn user_combo_arrow() {
     let (right, below) = (17 - left - (arrow.rows * 2 - 1), button - top - arrow.rows);
     assert!(left >= 2 && top >= 2 && right >= 2 && below >= 2);
     if height >= 21 {
-        assert!((below - top - 1).abs() <= 1 && below >= top - 1);
+        assert!(top - below == 0 || top - below == 1);
     }
 }
 
