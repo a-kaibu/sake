@@ -103,7 +103,7 @@ fn canonicalize(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Famil
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
     let text = read_any(ctx, api, family, path)?;
-    let first = begin(ctx, family, !text.is_empty());
+    let first = begin(ctx, api, family, !text.is_empty())?;
     let mut out = Buffer::blank();
     let done = rules::canonicalize(form_of(ctx, family), &text, &mut out);
     write_out(ctx, api, family, to, &out)?;
@@ -129,7 +129,7 @@ fn combine(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, to
         return Ok(Reply::Return(0));
     }
     let [left, right] = [read_or_empty(ctx, api, family, left)?, read_or_empty(ctx, api, family, right)?];
-    let first = begin(ctx, family, !(left.is_empty() && right.is_empty()));
+    let first = begin(ctx, api, family, !(left.is_empty() && right.is_empty()))?;
     let mut out = Buffer::blank();
     let done = rules::combine(form_of(ctx, family), &left, &right, &mut out);
     write_out(ctx, api, family, to, &out)?;
@@ -165,7 +165,7 @@ fn append(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, pat
         return Ok(Reply::Return(FALSE));
     }
     let [left, right] = [read_any(ctx, api, family, path)?, read_any(ctx, api, family, more)?];
-    let first = begin(ctx, family, !(left.is_empty() && right.is_empty()));
+    let first = begin(ctx, api, family, !(left.is_empty() && right.is_empty()))?;
     let mut out = Buffer::new(&left);
     let done = rules::append(form_of(ctx, family), &left, &right, &mut out);
     write_out(ctx, api, family, path, &out)?;

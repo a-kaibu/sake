@@ -4,6 +4,10 @@
 //! プロセスで順に読み込んで測った (guest/loadpairs.golden)。後から足した七つも、その 35 個との組を同じに測った
 //! (guest/loaddx.golden)。d2d1 と dwrite も同じ (guest/loadd2d.golden)、opengl32 も同じ (guest/loadgl.golden)。d3dcompiler_47 は CI の Windows で
 //! 同じに測った (guest/loadd3dc.golden)。d3d12 も同じ (guest/loadd12set.golden)。x3daudio1_7 と xaudio2_8 と xaudio2_9 と msimg32 も同じ (guest/loadaudio.golden・guest/loadimg.golden)。
+//! comdlg32 も同じ (guest/loadcdlg.golden)。
+//!
+//! 遅れて読み込む関数の「初めての呼び出しだけが変える最後のエラー」も、この値で決まる (guest/delaymods.golden): 要る DLL が先に
+//! 読み込まれていれば変わらない ([`Windows::load_late`])。
 
 use crate::end::End;
 use crate::win::api::{Dll, unsupported};
@@ -29,6 +33,8 @@ enum Left {
     Olepro,
     /// opengl32 の三通り: combase も shell32 も先に無ければ combase の初期化の値、どちらか有って user32 が無ければ user32 の初期化の値、他は変えない。
     Opengl,
+    /// comdlg32 の三通り: comctl32 が先に無ければその初期化の値、有って combase が無ければ combase の初期化の値、どちらも有れば変えない。
+    Dialog,
     /// 測っていない。
     Unmeasured,
 }
@@ -41,6 +47,8 @@ enum Witness {
     Advapi32,
     /// COM の土台。
     Combase,
+    /// コモンコントロール。
+    Comctl32,
     /// 古い DirectInput。
     Dinput,
     /// DirectInput 8。
@@ -70,6 +78,7 @@ impl Witness {
         match self {
             Witness::Advapi32 => "advapi32",
             Witness::Combase => "combase",
+            Witness::Comctl32 => "comctl32",
             Witness::Dinput => "dinput",
             Witness::Dinput8 => "dinput8",
             Witness::Dxgi => "dxgi",
@@ -86,7 +95,7 @@ impl Witness {
 /// `dll` を読み込んだ後の最後のエラーの決まり方。
 ///
 /// # 契約
-/// - 後: 808 で測った決まり方。kernel32 はどのプロセスにもあるので変えない @test(sake::guests loadpairs::the_default_host_matches_windows) @test(sake::guests loadd2d::the_default_host_matches_windows) @test(sake::guests loadd3dc::the_default_host_matches_windows) @test(sake::guests loadd12set::the_default_host_matches_windows) @test(sake::guests loadimg::the_default_host_matches_windows) @test(sake::guests loadaudio::the_default_host_matches_windows) @test(sake::guests xinput::the_default_host_matches_windows) @test(sake::guests xinputoff::the_default_host_matches_windows) @test(sake::guests loadgl::the_default_host_matches_windows)
+/// - 後: 808 で測った決まり方。kernel32 はどのプロセスにもあるので変えない @test(sake::guests loadpairs::the_default_host_matches_windows) @test(sake::guests loadd2d::the_default_host_matches_windows) @test(sake::guests loadcdlg::the_default_host_matches_windows) @test(sake::guests loadd3dc::the_default_host_matches_windows) @test(sake::guests loadd12set::the_default_host_matches_windows) @test(sake::guests loadimg::the_default_host_matches_windows) @test(sake::guests loadaudio::the_default_host_matches_windows) @test(sake::guests xinput::the_default_host_matches_windows) @test(sake::guests xinputoff::the_default_host_matches_windows) @test(sake::guests loadgl::the_default_host_matches_windows)
 const fn rule(dll: Dll) -> Left {
     match dll {
         Dll::Advapi32 | Dll::Appcore | Dll::Avrt | Dll::Hid | Dll::Kernel32 | Dll::Psapi | Dll::Usp10 | Dll::Version | Dll::Xaudio2_8 | Dll::Xinput9_1_0 => Left::Kept,
@@ -105,6 +114,7 @@ const fn rule(dll: Dll) -> Left {
         Dll::Gdiplus => Left::Gdiplus,
         Dll::Opengl32 => Left::Opengl,
         Dll::Wtsapi32 => Left::Without(Witness::Combase, WinError::FILE_NOT_FOUND, None),
+        Dll::Comdlg32 => Left::Dialog,
         // sake の表は互換層だけの関数。
         Dll::Sake => Left::Unmeasured,
     }
@@ -156,6 +166,11 @@ fn answer(left: Left, loaded: impl Fn(Witness) -> Option<bool>) -> Result<Option
             (true, false) => Some(WinError::SXS_KEY_NOT_FOUND),
             (true, true) => None,
         }),
+        Left::Dialog => Ok(match (known(Witness::Comctl32)?, known(Witness::Combase)?) {
+            (false, _) => Some(WinError::MOD_NOT_FOUND),
+            (true, false) => Some(WinError::FILE_NOT_FOUND),
+            (true, true) => None,
+        }),
         Left::Unmeasured => Err(Kernel32Case::ModuleSetUnmeasured),
     }
 }
@@ -179,6 +194,20 @@ impl Windows {
             false => Some(false),
         };
         answer(rule, loaded).map_err(|case| unsupported(api, case))
+    }
+
+    /// 関数 `api` が動作 `deed` で遅れて DLL を読み込む。答えは、そのうち `stem` の初期化が最後のエラーに書く値。
+    ///
+    /// # 契約
+    /// - 拒む: [`Windows::left_by_load`] の拒むもの
+    /// - 後: `stem` が先に読み込まれていれば `None`、他は [`Windows::left_by_load`] の値。`deed` をしたことになり、次からは `None` @test(sake::guests delaymods::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    #[flux_rs::spec(fn(&mut Self, &str, &str, Deed) -> Result<Option<WinError>, End>)]
+    pub(in crate::win) fn load_late(&mut self, api: &'static str, stem: &str, deed: Deed) -> Result<Option<WinError>, End> {
+        let left = self.left_by_load(api, stem)?;
+        self.core.deeds.mark(deed);
+        Ok(left)
     }
 }
 

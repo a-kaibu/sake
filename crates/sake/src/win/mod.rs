@@ -49,6 +49,7 @@ pub mod pixels;
 mod fixed3d;
 mod gdiplus;
 mod mpr;
+mod comdlg32;
 mod msimg32;
 mod msvfw32;
 mod ws2_32;
@@ -275,6 +276,8 @@ pub struct Windows {
     appcore: appcore::Appcore,
     /// gdiplus の状態 (起動の印)。
     gdiplus: gdiplus::Gdiplus,
+    /// comdlg32 の状態 (初めの呼び出しを済ませたか)。
+    comdlg32: comdlg32::Comdlg32,
     /// mpr の状態 (無い)。
     mpr: mpr::Mpr,
     /// msimg32 の状態 (自分の物は無い)。
@@ -447,6 +450,7 @@ impl Windows {
             combase: combase::Combase,
             shcore: shcore::Shcore,
             gdiplus: gdiplus::Gdiplus::default(),
+            comdlg32: comdlg32::Comdlg32::default(),
             mpr: mpr::Mpr,
             appcore: appcore::Appcore,
             msimg32: msimg32::Msimg32,
