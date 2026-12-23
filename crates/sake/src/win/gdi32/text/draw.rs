@@ -184,7 +184,7 @@ fn laid(gdi: &Gdi, api: &'static str, dc: u32, text: &Text, (extra, pace): (i32,
         return memory_line(api, ttf, logical, &memory_glyphs(api, ttf, text)?, i64::from(extra), pace, smoothing);
     }
     if let (Some(font), Text::Ansi(bytes)) = (raster_of(gdi, dc), text) {
-        return raster_line(api, font, bytes, i64::from(extra), pace);
+        return raster_line(api, &gdi.system, font, bytes, i64::from(extra), pace);
     }
     let (face, logical) = sysfont_of(gdi, dc).ok_or(unsupported(api, Gdi32Case::DrawNonMemoryFont))?;
     let letters = system_letters(api, face, logical, text)?;

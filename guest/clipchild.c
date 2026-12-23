@@ -19,11 +19,12 @@ IMPORT DWORD WINAPI GetRegionData(HANDLE region, DWORD size, void *data);
 static HANDLE region;
 static HWND win;
 static HWND child;
+static HWND inner;
 static BOOL silent;
 
 static LRESULT WINAPI heard(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     if (!silent && (msg == 0x0F || msg == 0x14 || msg == 0x85 || msg == 0x88)) {
-        put(hwnd == child ? "  got child " : "  got win ");
+        put(hwnd == inner ? "  got inner " : hwnd == child ? "  got child " : "  got win ");
         put_hex(msg);
         put("\r\n");
     }
@@ -99,6 +100,41 @@ static void added(const char *name, const RECT *rect, BOOL erase) {
     drained();
 }
 
+/* 子の中に (clips なら、子の子の無い所だけに描く子の中に) 子を作り、親の全体を無効にして、三つの更新の領域と描き直しで届くものを書く。 */
+static void deep(const char *name, DWORD clips) {
+    silent = 1;
+    DestroyWindow(child);
+    child = planted(0, WS_CHILD | WS_VISIBLE | clips, 30, 30, 40, 40, win);
+    SetWindowLongA(child, -4, (LONG)heard);
+    inner = planted(0, WS_CHILD | WS_VISIBLE, 5, 5, 10, 10, child);
+    SetWindowLongA(inner, -4, (LONG)heard);
+    drained();
+    InvalidateRect(win, NULL, 0);
+    silent = 0;
+    put(name);
+    put("\r\n");
+    pieces("  win", win);
+    pieces("  child", child);
+    pieces("  inner", inner);
+    drained();
+    InvalidateRect(win, NULL, 0);
+    InvalidateRect(child, NULL, 0);
+    ValidateRect(win, NULL);
+    pieces("  cut.child", child);
+    pieces("  cut.inner", inner);
+    drained();
+}
+
+/* 親と一緒に描き直しを求められた子が、親から除かれて空になった後、自分だけ消去を求めずに無効になったときに届くものを書く。 */
+static void again(void) {
+    put("again\r\n");
+    InvalidateRect(win, NULL, 0);
+    ValidateRect(win, NULL);
+    pieces("  child", child);
+    InvalidateRect(child, NULL, 0);
+    drained();
+}
+
 /* 両方を無効にした後で、rect を親から除く。 */
 static void cut(const char *name, const RECT *rect) {
     silent = 1;
@@ -147,6 +183,9 @@ void entry(void) {
         cut("cut.part", &part);
         cut("cut.inside", &inside);
         cut("cut.aside", &aside);
+        again();
+        deep("deep", 0);
+        deep("deep.clip", WS_CLIPCHILDREN);
         silent = 1;
         DestroyWindow(win);
         drained();

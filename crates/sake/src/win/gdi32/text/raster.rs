@@ -2,14 +2,25 @@
 //!
 //! .fon は 16 ビットの Windows の実行ファイル (NE) で、RT_FONT の資源が一つの大きさのフォント (FNT)。形は Microsoft の「Font-File Format」
 //! (Windows 3.x の版 0x200) に従う: 118 バイトの見出し、文字ごとの幅と像の位置の表、像。像は 8 画素の幅の列ごとに、上の行から並ぶ。
+//!
+//! Windows 実機 (guest/stockfont.golden と日本語版の guest/stockfont.ja-golden) で測った、フォントの持たない字の決まり:
+//!
+//! - 日本語の文字集合のフォントは、2 バイトの字を、つないだ MS ゴシックの 16 画素の像で、上の高さを揃えて幅 16 に描く。字の無い組と、続くバイトの
+//!   無い先のバイトは U+30FB。
+//! - 1252 に文字の無いバイト (0x81・0x8D・0x8F・0x90・0x9D) は、描くと幅も点も無いが、GetCharWidth32A は表の幅を答える。
+//! - 日本語の SYSTEM_FONT と SYSTEM_FIXED_FONT の 0 と 0x0D は、GetCharWidth32A も 0。
 
 use sake_win16::ne::{Id, parse as parse_module};
 
 use super::encoding::{Unit, units};
-use super::system::SHIFTJIS_CHARSET;
+use super::sysface::FontFile;
+use super::system::{SHIFTJIS_CHARSET, named};
 use crate::end::{End, Unsupported};
 use crate::run::{CodePage, MachineFont};
+use crate::win::cases::Gdi32Case;
 use crate::win::gdi32::{Gdi, Hgdi};
+use crate::win::kernel32::codepage::cp932::is_lead;
+use crate::win::kernel32::codepage::{drawn_japanese, wide};
 
 /// 資源の種類 RT_FONT。
 const FONT: u16 = 8;
@@ -20,6 +31,10 @@ const TABLE: usize = 118;
 /// 文字の表の一行のバイト数 (幅と像の位置)。
 const ROW: usize = 4;
 
+/// ANSI_CHARSET。
+const ANSI_CHARSET: u8 = 0;
+/// OEM_CHARSET。
+const OEM_CHARSET: u8 = 255;
 /// 像の列の幅 (画素)。
 const COLUMN: usize = 8;
 
@@ -99,8 +114,46 @@ pub(in crate::win) struct Raster {
 pub(super) enum Cell<'a> {
     /// フォントが自分で持つ字。
     Own(&'a Letter),
-    /// 2 バイトの字。フォントは持たず、Windows は機械につないだ別のフォントの字を、半分の字二つの幅で描く。
-    Double,
+    /// つないだ MS ゴシックから描く、2 バイトの字。
+    Linked(u16),
+    /// 幅も点も無い字。
+    Nothing,
+}
+
+/// つないだ MS ゴシックの字の大きさ (画素) と送り幅。
+const LINKED: u16 = 16;
+/// 日本語の文字の無いバイトの代わりの字 (U+30FB)。
+const KATAKANA_MIDDLE_DOT: u16 = 0x30FB;
+
+/// GDI が 932 の 0xA0 に当てる私用の字。
+const NO_BREAK_SPACE_932: u16 = 0xF8F0;
+
+/// つないだ MS ゴシックの字 `code` の灯った点の (左からの列, 上からの行)。`ascent` は行の上の高さ。
+///
+/// # 契約
+/// - 拒む: MS ゴシックを添えていないか、その面に像の無い字 (Windows は次につないだフォントから描く) なら `None`
+/// - 後: 16 画素の像の点 @test(sake::guests stockfont_matches_japanese_windows)
+///
+/// 篩型で絞らない: 字と高さはどの値でも (表を引いて足すだけ)
+#[flux_rs::spec(fn(&[FontFile], u16, i64) -> Option<Vec<(i64, i64)>>)]
+pub(super) fn linked(files: &[FontFile], code: u16, ascent: i64) -> Option<Vec<(i64, i64)>> {
+    let name: Vec<u16> = "MS GOTHIC".encode_utf16().collect();
+    let (file, face) = named(files, &name)?;
+    let font = files.get(file)?;
+    let face = font.faces.get(face)?;
+    let at = face.cmap.binary_search_by_key(&u32::from(code), |(code, _)| *code).ok()?;
+    let (_, glyph) = face.cmap.get(at)?;
+    let dots = font.strikes.get(face.bitmaps?)?.dots(u32::from(LINKED), *glyph).ok()?;
+    let top = ascent.checked_sub(i64::from(dots.top))?;
+    let mut lit = Vec::new();
+    for (y, row) in (top..).zip(0..dots.height) {
+        for (x, column) in (i64::from(dots.left)..).zip(0..dots.width) {
+            if dots.lit(column, row) {
+                lit.push((x, y));
+            }
+        }
+    }
+    Some(lit)
 }
 
 /// FNT の見出しの欄を読むもの。
@@ -201,7 +254,7 @@ impl Raster {
         Some(Raster { face, longs, tail, letters })
     }
 
-    /// バイト `byte` の字。
+    /// バイト `byte` の表の字。
     ///
     /// # 契約
     /// - 拒む: 既定の字がフォントに無ければ `None`
@@ -215,6 +268,46 @@ impl Raster {
         own(byte).or_else(|| own(default))
     }
 
+    /// 1 バイトの字 `byte`。
+    ///
+    /// # 契約
+    /// - 拒む: Windows が測っていない別のフォントから描く字は、表に無い制御文字なら `ControlCharacter`、日本語のフォントの、既定の字の 0x80 なら `LinkedFontGlyph`
+    /// - 後: 表の字。西欧の文字集合の 1252 に文字の無いバイトは幅の無い字 @test(sake::guests stockfont::the_default_host_matches_windows) @test(sake::guests stockfont_matches_japanese_windows)
+    ///
+    /// 篩型で絞らない: バイトはどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, u8) -> Result<Cell, Gdi32Case>)]
+    fn single(&self, byte: u8) -> Result<Cell<'_>, Gdi32Case> {
+        let [first, _, default, .., charset] = self.tail;
+        if byte.is_ascii_control() && byte < first && charset != OEM_CHARSET {
+            return Err(Gdi32Case::ControlCharacter);
+        }
+        if self.doubles() && byte == 0x80 && default == byte {
+            return Err(Gdi32Case::LinkedFontGlyph);
+        }
+        if charset == ANSI_CHARSET && matches!(byte, 0x81 | 0x8D | 0x8F | 0x90 | 0x9D) {
+            return Ok(Cell::Nothing);
+        }
+        self.letter(byte).map(Cell::Own).ok_or(Gdi32Case::UnmeasuredCharacter)
+    }
+
+    /// TEXTMETRICW の最初・最後・既定・区切りの字。
+    ///
+    /// # 契約
+    /// - 拒む: `code_page` で変換できなければ `None`
+    /// - 後: TEXTMETRICA の字を UTF-16 にしたもの。最後の字は、日本語の文字集合なら 0xFFFF、他は表の字の中の一番大きいもの @test(sake::guests stockfont::the_default_host_matches_windows) @test(sake::guests stockfont_matches_japanese_windows)
+    ///
+    /// 篩型で絞らない: 整数を受け取らない
+    #[flux_rs::spec(fn(&Self, CodePage) -> Option<[u16; 4]>)]
+    pub(super) fn wide_chars(&self, code_page: CodePage) -> Option<[u16; 4]> {
+        let [first, last, default, space, ..] = self.tail;
+        let unit = |byte: u8| match (self.doubles(), byte) {
+            (true, 0xA0) => Some(NO_BREAK_SPACE_932),
+            (_, byte) => wide(&[byte], code_page)?.first().copied(),
+        };
+        let greatest = if self.doubles() { 0xFFFF } else { (first..=last).map(unit).max()?? };
+        Some([unit(first)?, greatest, unit(default)?, unit(space)?])
+    }
+
     /// 932 の 2 バイトの字を持つ文字集合か。
     ///
     /// # 契約
@@ -224,50 +317,62 @@ impl Raster {
         charset == SHIFTJIS_CHARSET
     }
 
-    /// 文字集合の番号 `code` (0xFF を超えれば 2 バイトの字) の送り幅。
+    /// 文字集合の番号 `code` (0xFF を超えれば 2 バイトの字) の、GetCharWidth32A の答える送り幅。
     ///
     /// # 契約
     /// - 拒む: 既定の字がフォントに無ければ `None`
-    /// - 後: [`step`](Self::step) の幅 @test(sake::guests stockfont::the_default_host_matches_windows) @test(sake::guests stockfont_matches_japanese_windows)
+    /// - 後: 表の字の幅。日本語のフォントの表に無い 0 と 0x0D は 0、2 バイトの字は [`LINKED`] @test(sake::guests stockfont::the_default_host_matches_windows) @test(sake::guests stockfont_matches_japanese_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<i64>)]
-    pub(super) fn code_step(&self, code: u32) -> Option<i64> {
+    #[flux_rs::spec(fn(&Self, u32) -> Option<u16>)]
+    pub(super) fn code_step(&self, code: u32) -> Option<u16> {
+        let [first, ..] = self.tail;
         match u8::try_from(code) {
-            Ok(byte) => Some(self.step(Cell::Own(self.letter(byte)?))),
-            Err(_) => Some(self.step(Cell::Double)),
+            Ok(byte @ (0 | 0x0D)) if self.doubles() && byte < first => Some(0),
+            Ok(byte) => self.letter(byte).map(|letter| letter.width),
+            Err(_) => Some(LINKED),
         }
     }
 
     /// 文字列 `text` の字。日本語の文字集合のフォントなら 932 の先のバイトと続くバイトの対を一つの字にする。
     ///
     /// # 契約
-    /// - 拒む: 既定の字がフォントに無ければ `None`
+    /// - 拒む: [`single`](Self::single) の拒む字なら、その場合
     /// - 後: 字ごとの (字、バイト数) @test(sake::guests stockfont::the_default_host_matches_windows) @test(sake::guests stockfont_matches_japanese_windows)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (分けるだけ)
-    #[flux_rs::spec(fn(&Self, &[u8]) -> Option<Vec<(Cell, usize)>>)]
-    pub(super) fn cells(&self, text: &[u8]) -> Option<Vec<(Cell<'_>, usize)>> {
+    #[flux_rs::spec(fn(&Self, &[u8]) -> Result<Vec<(Cell, usize)>, Gdi32Case>)]
+    pub(super) fn cells(&self, text: &[u8]) -> Result<Vec<(Cell<'_>, usize)>, Gdi32Case> {
         if !self.doubles() {
-            return text.iter().map(|byte| Some((Cell::Own(self.letter(*byte)?), 1))).collect();
+            return text.iter().map(|byte| Ok((self.single(*byte)?, 1))).collect();
         }
-        let cell = |unit: Unit| Some((if unit.is_double() { Cell::Double } else { Cell::Own(self.letter(unit.first())?) }, unit.byte_len()));
+        let cell = |unit: Unit| match unit.trail() {
+            Some(trail) => {
+                let units = drawn_japanese(&[unit.first(), trail]).unwrap_or_default();
+                let [code] = units[..] else { return Err(Gdi32Case::UnmeasuredCharacter) };
+                Ok((Cell::Linked(code), 2))
+            }
+            None if is_lead(unit.first()) => Ok((Cell::Linked(KATAKANA_MIDDLE_DOT), 1)),
+            None => Ok((self.single(unit.first())?, 1)),
+        };
         let mut units = units(text);
         core::iter::from_fn(|| units.read()).map(cell).collect()
     }
+}
 
-    /// 字 `cell` の送り幅。
+impl Cell<'_> {
+    /// 送り幅。
     ///
     /// # 契約
-    /// - 後: 自分の字は表の幅、2 バイトの字は一番広い幅 (日本語のフォントの半分の字二つ) @test(sake::guests stockfont_matches_japanese_windows)
+    /// - 後: 自分の字は表の幅、つないだフォントの字は [`LINKED`]、他は 0 @test(sake::guests stockfont::the_default_host_matches_windows) @test(sake::guests stockfont_matches_japanese_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(&Self, Cell) -> i64)]
-    pub(super) fn step(&self, cell: Cell<'_>) -> i64 {
-        let [_, _, _, _, _, _, widest, ..] = self.longs;
-        match cell {
+    #[flux_rs::spec(fn(Self) -> i64)]
+    pub(super) fn step(self) -> i64 {
+        match self {
             Cell::Own(letter) => i64::from(letter.width),
-            Cell::Double => widest,
+            Cell::Linked(_) => i64::from(LINKED),
+            Cell::Nothing => 0,
         }
     }
 }

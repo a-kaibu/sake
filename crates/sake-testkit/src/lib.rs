@@ -104,6 +104,7 @@ pub const JAPANESE_GOLDENS: &[(&str, JapaneseGolden)] = &[
     ("shelldlg", JapaneseGolden(include_bytes!("../../../guest/shelldlg.ja-golden"))),
     ("shlmisc", JapaneseGolden(include_bytes!("../../../guest/shlmisc.ja-golden"))),
     ("sortkeyja", JapaneseGolden(include_bytes!("../../../guest/sortkeyja.ja-golden"))),
+    ("stockfont", JapaneseGolden(include_bytes!("../../../guest/stockfont.ja-golden"))),
     ("strfirsta", JapaneseGolden(include_bytes!("../../../guest/strfirsta.ja-golden"))),
     ("strfirste", JapaneseGolden(include_bytes!("../../../guest/strfirste.ja-golden"))),
     ("strfirsti", JapaneseGolden(include_bytes!("../../../guest/strfirsti.ja-golden"))),

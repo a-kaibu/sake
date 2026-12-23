@@ -290,7 +290,7 @@ fn raster_values(api: &'static str, raster: &Raster, code: u32, reading: Reading
         return Err(unmeasured());
     }
     let step = raster.code_step(code).ok_or_else(unmeasured)?;
-    Ok([0, i32::try_from(step).map_err(|_| unmeasured())?, 0])
+    Ok([0, i32::from(step), 0])
 }
 
 /// メモリのフォントのグリフ `glyph` の値。

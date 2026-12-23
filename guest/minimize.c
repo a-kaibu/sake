@@ -2,8 +2,8 @@
  * 枠つきの重なるウィンドウを最小化して戻す縦断シナリオ (user32 の ShowWindow の SW_MINIMIZE・SW_SHOWMINIMIZED・SW_SHOWMINNOACTIVE・
  * SW_RESTORE と、OpenIcon・CloseWindow)。16 ビットの SkiFree は、Esc で SW_MINIMIZE を呼び、戻すと続きから遊べる。
  *
- * 子のある WS_OVERLAPPEDWINDOW のウィンドウを見せ、前面にしてから、一つずつ呼んで、届くメッセージを入れ子の深さをつけて全て書く
- * (guest/winlog.h)。最後のエラーは、他のプロセスが題名を読みに来る度に変わるので書かない。
+ * 子のある WS_OVERLAPPEDWINDOW のウィンドウを見せ、一度最小化して戻して前面にしてから (見せただけでは、起動した側の都合で前面にならないことが
+ * ある)、一つずつ呼んで、届くメッセージを入れ子の深さをつけて全て書く (guest/winlog.h)。最後のエラーは、他のプロセスが題名を読みに来る度に変わるので書かない。
  */
 #include "winlog.h"
 
@@ -84,6 +84,9 @@ void entry(void) {
     child = CreateWindowExA(0, "SakeMinimized", NULL, 0x50000000u, 250, 0, 90, 60, win, (HMENU)7, module, NULL);
     watch(1, child, "child");
     ShowWindow(win, SW_SHOW);
+    UpdateWindow(win);
+    ShowWindow(win, SW_MINIMIZE);
+    ShowWindow(win, SW_RESTORE);
     UpdateWindow(win);
     drain();
     logging = 1;

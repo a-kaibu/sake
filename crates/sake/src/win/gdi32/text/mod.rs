@@ -338,6 +338,12 @@ fn get_text_metrics_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (u32, u32)) -> Resu
     if let Some(reply) = refuse_null_dc(ctx, dc)? {
         return Ok(reply);
     }
+    if let Some(font) = raster_of(ctx.dll(), dc) {
+        let [_, _, _, _, italic, underline, strike, pitch, charset] = font.tail;
+        let chars = font.wide_chars(ctx.core().code_page).ok_or_else(unmeasured)?;
+        let bytes = wire::textmetricw_bytes(font.longs, chars, [italic, underline, strike, pitch, charset]);
+        return written_true(ctx, API, out, &bytes);
+    }
     default_font(ctx.dll(), API, dc)?;
     Err(unmeasured())
 }
@@ -415,7 +421,7 @@ pub(in crate::win) fn text_extent(gdi: &Gdi, api: &'static str, dc: u32, bytes: 
 /// 点の文字のフォントで並べた文字列の、バイトごとの終わりの位置 (2 バイトの字は両方のバイトに同じ値)。
 ///
 /// # 契約
-/// - 拒む: 位置が溢れれば `TooWide`、既定の字が無ければ内部の不変条件の違反
+/// - 拒む: 位置が溢れれば `TooWide`、[`raster::Raster::cells`] の拒む字なら、その場合
 /// - 後: 字ごとの [`draw::laid::spaced`] の進みの和 @test(sake::guests stockfont::the_default_host_matches_windows) @test(sake::guests stockfont_matches_japanese_windows)
 /// - 失敗: 何も変えない
 ///
@@ -424,8 +430,8 @@ pub(in crate::win) fn text_extent(gdi: &Gdi, api: &'static str, dc: u32, bytes: 
 fn raster_ends(font: &raster::Raster, api: &'static str, text: &[u8], extra: i32) -> Result<Vec<i64>, End> {
     let mut ends = Vec::with_capacity(text.len());
     let mut end = 0i64;
-    for (cell, bytes) in font.cells(text).ok_or(crate::win::state("点の文字の既定の字が無い"))? {
-        end = end.checked_add(draw::spaced(font.step(cell), i64::from(extra))).ok_or(unsupported(api, Gdi32Case::TooWide))?;
+    for (cell, bytes) in font.cells(text).map_err(|case| unsupported(api, case))? {
+        end = end.checked_add(draw::spaced(cell.step(), i64::from(extra))).ok_or(unsupported(api, Gdi32Case::TooWide))?;
         ends.extend(core::iter::repeat_n(end, bytes));
     }
     Ok(ends)

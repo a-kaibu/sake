@@ -93,15 +93,21 @@ static void widths(const CANVAS *c) {
     put("\r\n");
 }
 
-/* 文字を一つずつ同じ位置に描いた画素の値と、その文字の幅。 */
-static void letters(const CANVAS *c) {
+/*
+ * 文字を一つずつ同じ位置に描いた画素の値と、その文字の幅。フォントに無い制御文字と 0x80 は、機械にあるフォントの中から Windows が選んだ別の
+ * フォントの字になるので除く。
+ */
+static void letters(const CANVAS *c, int first) {
     int i;
     put("letters");
     SetTextColor(c->dc, RGB(255, 255, 255));
     SetBkMode(c->dc, TRANSPARENT);
-    for (i = 0; i < 256; i++) {
+    for (i = first; i < 256; i++) {
         char text = (char)i;
         LONG size[2] = {0, 0};
+        if (i == 0x80) {
+            continue;
+        }
         wash(c, 0);
         TextOutA(c->dc, 3, 2, &text, 1);
         GetTextExtentPoint32A(c->dc, &text, 1, size);
@@ -200,19 +206,22 @@ static void strings(const CANVAS *c) {
 void entry(void) {
     static const int STOCK[] = {10, 13, 16};
     CANVAS c;
+    CANVAS small;
     unsigned int i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("stockfont: start\r\n");
     c = canvas(128, 28, 32);
+    small = canvas(20, 24, 32);
     for (i = 0; i < sizeof STOCK / sizeof STOCK[0]; i++) {
         put("font ");
         put_hex((DWORD)STOCK[i]);
         put("\r\n");
         SelectObject(c.dc, GetStockObject(STOCK[i]));
+        SelectObject(small.dc, GetStockObject(STOCK[i]));
         metrics(&c);
         widths(&c);
-        letters(&c);
-        pairs(&c);
+        letters(&small, STOCK[i] == 10 ? 0 : 32);
+        pairs(&small);
         strings(&c);
     }
     put("stockfont: end\r\n");

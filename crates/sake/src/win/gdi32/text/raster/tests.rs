@@ -23,7 +23,7 @@ fn the_stock_raster_files_are_read() {
     // 日本語のフォントは先のバイトと続くバイトを一つの字にし、幅は半分の字二つ。
     let japanese = read(CodePage::Japanese, StockRaster::Oem);
     let cells = japanese.cells(b"a\x82\xa0\xb1").unwrap();
-    assert_eq!(cells.iter().map(|(cell, bytes)| (japanese.step(*cell), *bytes)).collect::<Vec<_>>(), [(8, 1), (16, 2), (8, 1)]);
+    assert_eq!(cells.iter().map(|(cell, bytes)| (cell.step(), *bytes)).collect::<Vec<_>>(), [(8, 1), (16, 2), (8, 1)]);
     // どこで切れたファイルも読めないか、同じに読める。
     let file = sake_testkit::machine_font("vgaoem.fon").unwrap();
     for len in (0..file.len()).step_by(7) {

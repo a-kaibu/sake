@@ -7,9 +7,10 @@
 
 use super::super::cleartype::{self, Levels};
 use super::super::font::Font;
-use super::super::raster::{Cell, Raster};
+use super::super::raster::{Cell, Raster, linked};
 use super::super::strike::Dots;
 use super::super::ttf::Ttf;
+use super::super::sysface::FontFile;
 use super::super::{system, truetype};
 use super::Smoothing;
 use crate::end::End;
@@ -154,21 +155,24 @@ pub(super) fn memory_line(api: &'static str, ttf: &Ttf, logical: &Font, glyphs: 
 /// 点の文字のフォントの文字列 `text` を並べる。
 ///
 /// # 契約
-/// - 拒む: 2 バイトの字 (つないだ別のフォントの字) は `LinkedFontGlyph`、進みの列が短いか和の溢れなら `TooWide`、既定の字が無ければ内部の不変条件の違反
+/// - 拒む: [`Raster::cells`] の拒む字、[`linked`] の読めない字は `LinkedFontGlyph`、進みの列が短いか和の溢れなら `TooWide`
 /// - 後: 文字ごとの進みで並べた字の点と、文字の範囲の背景 @test(sake::guests stockfont::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
-#[flux_rs::spec(fn(&str, &Raster, &[u8], i64, &Pace) -> Result<Laid, End>)]
-pub(super) fn raster_line(api: &'static str, font: &Raster, text: &[u8], extra: i64, pace: &Pace) -> Result<Laid, End> {
+#[flux_rs::spec(fn(&str, &[FontFile], &Raster, &[u8], i64, &Pace) -> Result<Laid, End>)]
+pub(super) fn raster_line(api: &'static str, files: &[FontFile], font: &Raster, text: &[u8], extra: i64, pace: &Pace) -> Result<Laid, End> {
     let (mut widths, mut glyphs) = (Vec::new(), Vec::new());
-    for (cell, _) in font.cells(text).ok_or(crate::win::state("点の文字の既定の字が無い"))? {
-        let Cell::Own(letter) = cell else { return Err(unsupported(api, Gdi32Case::LinkedFontGlyph)) };
-        widths.push(font.step(cell));
-        glyphs.push(letter.lit.clone());
+    let [height, ascent, ..] = font.longs;
+    for (cell, _) in font.cells(text).map_err(|case| unsupported(api, case))? {
+        widths.push(cell.step());
+        glyphs.push(match cell {
+            Cell::Own(letter) => letter.lit.clone(),
+            Cell::Linked(code) => linked(files, code, ascent).ok_or(unsupported(api, Gdi32Case::LinkedFontGlyph))?,
+            Cell::Nothing => Vec::new(),
+        });
     }
     let pens = pace.pens(&widths, extra).ok_or(unsupported(api, Gdi32Case::TooWide))?;
-    let [height, ascent, ..] = font.longs;
     Ok(Laid { ascent, ..lit_line(&glyphs, &pens, 0, height) })
 }
 

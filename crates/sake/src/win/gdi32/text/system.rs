@@ -105,7 +105,7 @@ pub(super) struct Asked {
 ///
 /// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
 #[flux_rs::spec(fn(&[FontFile], &[u16]) -> Option<(usize, usize)>)]
-fn named(files: &[FontFile], want: &[u16]) -> Option<(usize, usize)> {
+pub(super) fn named(files: &[FontFile], want: &[u16]) -> Option<(usize, usize)> {
     for (file, font) in files.iter().enumerate() {
         for (index, candidate) in font.faces.iter().enumerate() {
             if candidate.names.iter().any(|spelled| spelled.len() == want.len() && spelled.iter().zip(want).all(|(have, want)| upper(*have) == *want)) {
