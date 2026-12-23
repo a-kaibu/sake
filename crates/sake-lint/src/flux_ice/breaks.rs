@@ -1,6 +1,6 @@
 //! 規則 flux-ice の自己試験: Flux を止めた書き方を一つずつ足す。
 
-use super::{arms, calls, carried, chains, copies, guards, joins, kept, lending, loops, opaque, parts, picks, slices, twice};
+use super::{arms, calls, carried, chains, copies, guards, joins, kept, lending, loops, mapped, nested, opaque, parts, picks, slices, twice};
 use crate::Repo;
 
 /// 自己試験: module を section に分ける閉包で、残りを進める。
@@ -186,6 +186,7 @@ fn collected_default(repo: &mut Repo) {
 }
 
 pub(super) const BREAKS: &[fn(&mut Repo)] = &[
+    |repo| repo.edit("crates/sake-files/src/path.rs", |text| text.replacen("Ok(Cow::Owned(self.tree.program_path()?))", &["self.tree.program_path().map(", "Cow::Owned)"].concat(), 1)),
     advancing,
     borrowed_closure,
     borrowed_loop,
@@ -220,6 +221,8 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     chains::separated,
     chains::summed,
     chains::twice,
+    mapped::extracted,
+    mapped::parted,
     closure_tuple_filter,
     collected_default,
     copies::argument,
@@ -263,6 +266,7 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     guards::guarded_wild_tuple,
     guards::literal_fields,
     guards::variants,
+    nested::nested_variant,
     twice::guarded,
     impl_in_spec,
     inclusive_get,

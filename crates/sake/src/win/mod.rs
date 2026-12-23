@@ -106,6 +106,7 @@ mod userland;
 pub mod winmm;
 pub(crate) mod win16;
 mod win64;
+mod word;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -484,6 +485,7 @@ impl Windows {
             procs: procs::Procs::new(process, PROCESS_ID.wrapping_add(PROCESS_ID_STRIDE), options.speakers),
         };
         win.gdi32.system = gdi32::text::system::load(program.fonts)?;
+        win.gdi32.rasters = gdi32::text::raster::Rasters::load(program.fonts, options.code_page)?;
         win.gdi32.font_list = program.font_list;
         kernel32::folders::system_directories(env)?;
         let command: Vec<u16> = program.command_line().encode_utf16().collect();

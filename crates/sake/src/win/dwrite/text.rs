@@ -19,7 +19,7 @@ use crate::win::ole32::com::S_OK;
 /// 入れ物が足りない失敗 (HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER))。
 pub(super) const SHORT_BUFFER: u32 = 0x8007_007A;
 
-/// ポインタ `this` の形式。
+/// ポインタ `this` の形式。レイアウトは自分の全体の形式。
 ///
 /// # 契約
 /// - 拒む: 形式のポインタでなければ `End`
@@ -29,11 +29,15 @@ pub(super) const SHORT_BUFFER: u32 = 0x8007_007A;
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<Dwrite>, &str, u32) -> Result<&Format, End>)]
 fn format<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<&'a Format, End> {
-    let Kind::Format(format) = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
-    Ok(format)
+    let kind = kind_at(ctx, api, this)?;
+    if let Kind::Format(format) = kind {
+        return Ok(format);
+    }
+    let Kind::Layout(layout) = kind else { return Err(unsupported(api, DwriteCase::NotObject)) };
+    Ok(&layout.format)
 }
 
-/// ポインタ `this` の形式を、書き換えられる形で借りる。
+/// ポインタ `this` の形式 (レイアウトは自分の全体の形式) を、書き換えられる形で借りる。
 ///
 /// # 契約
 /// - 拒む: 形式のポインタでなければ `End`
@@ -44,8 +48,11 @@ fn format<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Res
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, u32) -> Result<&mut Format, End>)]
 fn format_mut<'a>(ctx: &'a mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<&'a mut Format, End> {
-    let Some(Kind::Format(format)) = ctx.dll_mut().objects.kind_mut(this) else { return Err(unsupported(api, DwriteCase::NotObject)) };
-    Ok(format)
+    match ctx.dll_mut().objects.kind_mut(this) {
+        Some(Kind::Format(format)) => Ok(format),
+        Some(Kind::Layout(layout)) => Ok(&mut layout.format),
+        _ => Err(unsupported(api, DwriteCase::NotObject)),
+    }
 }
 
 /// 受けたかの答え。
@@ -53,7 +60,7 @@ fn format_mut<'a>(ctx: &'a mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32
 /// # 契約
 /// - 後: 受けたなら S_OK、他は E_INVALIDARG。最後のエラーは変えない @test(sake::guests dwformat::the_default_host_matches_windows)
 #[flux_rs::spec(fn(bool) -> Reply)]
-const fn taken(accepted: bool) -> Reply {
+pub(super) const fn taken(accepted: bool) -> Reply {
     Reply::Return(if accepted { S_OK } else { E_INVALIDARG })
 }
 

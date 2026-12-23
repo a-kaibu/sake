@@ -73,10 +73,13 @@ domain = "長さと画素の数の全ての値"
 
 [[check]]
 apis = [
-    "d2d1!ID2D1BitmapRenderTarget::BeginDraw", "d2d1!ID2D1BitmapRenderTarget::Clear", "d2d1!ID2D1BitmapRenderTarget::DrawBitmap", "d2d1!ID2D1BitmapRenderTarget::EndDraw",
-    "d2d1!ID2D1BitmapRenderTarget::FillRectangle", "d2d1!ID2D1BitmapRenderTarget::Flush", "d2d1!ID2D1BitmapRenderTarget::PopAxisAlignedClip", "d2d1!ID2D1BitmapRenderTarget::PushAxisAlignedClip",
-    "d2d1!ID2D1HwndRenderTarget::BeginDraw", "d2d1!ID2D1HwndRenderTarget::Clear", "d2d1!ID2D1HwndRenderTarget::DrawBitmap", "d2d1!ID2D1HwndRenderTarget::EndDraw",
-    "d2d1!ID2D1HwndRenderTarget::FillRectangle", "d2d1!ID2D1HwndRenderTarget::Flush", "d2d1!ID2D1HwndRenderTarget::PopAxisAlignedClip", "d2d1!ID2D1HwndRenderTarget::PushAxisAlignedClip",
+    "d2d1!ID2D1BitmapRenderTarget::BeginDraw", "d2d1!ID2D1BitmapRenderTarget::Clear", "d2d1!ID2D1BitmapRenderTarget::DrawBitmap", "d2d1!ID2D1BitmapRenderTarget::DrawEllipse",
+    "d2d1!ID2D1BitmapRenderTarget::DrawGeometry", "d2d1!ID2D1BitmapRenderTarget::DrawRectangle", "d2d1!ID2D1BitmapRenderTarget::EndDraw", "d2d1!ID2D1BitmapRenderTarget::FillEllipse",
+    "d2d1!ID2D1BitmapRenderTarget::FillGeometry", "d2d1!ID2D1BitmapRenderTarget::FillRectangle", "d2d1!ID2D1BitmapRenderTarget::Flush", "d2d1!ID2D1BitmapRenderTarget::PopAxisAlignedClip",
+    "d2d1!ID2D1BitmapRenderTarget::PushAxisAlignedClip", "d2d1!ID2D1HwndRenderTarget::BeginDraw", "d2d1!ID2D1HwndRenderTarget::Clear", "d2d1!ID2D1HwndRenderTarget::DrawBitmap",
+    "d2d1!ID2D1HwndRenderTarget::DrawEllipse", "d2d1!ID2D1HwndRenderTarget::DrawGeometry", "d2d1!ID2D1HwndRenderTarget::DrawRectangle", "d2d1!ID2D1HwndRenderTarget::EndDraw",
+    "d2d1!ID2D1HwndRenderTarget::FillEllipse", "d2d1!ID2D1HwndRenderTarget::FillGeometry", "d2d1!ID2D1HwndRenderTarget::FillRectangle", "d2d1!ID2D1HwndRenderTarget::Flush",
+    "d2d1!ID2D1HwndRenderTarget::PopAxisAlignedClip", "d2d1!ID2D1HwndRenderTarget::PushAxisAlignedClip",
 ]
 clauses = []
 kani = "d2d_first_error_ends_the_frame"
@@ -148,6 +151,148 @@ apis = [
 clauses = []
 kani = "d2d_weighted_bytes"
 domain = "全てのバイトと重み"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::DrawEllipse", "d2d1!ID2D1BitmapRenderTarget::DrawGeometry", "d2d1!ID2D1BitmapRenderTarget::DrawRectangle", "d2d1!ID2D1BitmapRenderTarget::FillEllipse",
+    "d2d1!ID2D1BitmapRenderTarget::FillGeometry", "d2d1!ID2D1HwndRenderTarget::DrawEllipse", "d2d1!ID2D1HwndRenderTarget::DrawGeometry", "d2d1!ID2D1HwndRenderTarget::DrawRectangle",
+    "d2d1!ID2D1HwndRenderTarget::FillEllipse", "d2d1!ID2D1HwndRenderTarget::FillGeometry",
+]
+clauses = []
+kani = "d2d_bytes_soften"
+domain = "全てのバイトと濃さ"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::DrawEllipse", "d2d1!ID2D1BitmapRenderTarget::DrawGeometry", "d2d1!ID2D1BitmapRenderTarget::DrawRectangle", "d2d1!ID2D1BitmapRenderTarget::FillEllipse",
+    "d2d1!ID2D1BitmapRenderTarget::FillGeometry", "d2d1!ID2D1HwndRenderTarget::DrawEllipse", "d2d1!ID2D1HwndRenderTarget::DrawGeometry", "d2d1!ID2D1HwndRenderTarget::DrawRectangle",
+    "d2d1!ID2D1HwndRenderTarget::FillEllipse", "d2d1!ID2D1HwndRenderTarget::FillGeometry",
+]
+clauses = []
+kani = "d2d_edges_cover_rows"
+domain = "四画素の中の全ての縁"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::DrawEllipse", "d2d1!ID2D1BitmapRenderTarget::DrawGeometry", "d2d1!ID2D1BitmapRenderTarget::DrawRectangle", "d2d1!ID2D1BitmapRenderTarget::FillEllipse",
+    "d2d1!ID2D1BitmapRenderTarget::FillGeometry", "d2d1!ID2D1HwndRenderTarget::DrawEllipse", "d2d1!ID2D1HwndRenderTarget::DrawGeometry", "d2d1!ID2D1HwndRenderTarget::DrawRectangle",
+    "d2d1!ID2D1HwndRenderTarget::FillEllipse", "d2d1!ID2D1HwndRenderTarget::FillGeometry",
+]
+clauses = []
+kani = "d2d_grid_points"
+domain = "-128 から 127 の 1/16 画素の点と、その間の点"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::DrawEllipse", "d2d1!ID2D1BitmapRenderTarget::DrawGeometry", "d2d1!ID2D1BitmapRenderTarget::DrawRectangle", "d2d1!ID2D1BitmapRenderTarget::FillEllipse",
+    "d2d1!ID2D1BitmapRenderTarget::FillGeometry", "d2d1!ID2D1HwndRenderTarget::DrawEllipse", "d2d1!ID2D1HwndRenderTarget::DrawGeometry", "d2d1!ID2D1HwndRenderTarget::DrawRectangle",
+    "d2d1!ID2D1HwndRenderTarget::FillEllipse", "d2d1!ID2D1HwndRenderTarget::FillGeometry",
+]
+clauses = []
+kani = "d2d_masks_fill_squares"
+domain = "画素の境目の長方形"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::DrawEllipse", "d2d1!ID2D1BitmapRenderTarget::DrawGeometry", "d2d1!ID2D1BitmapRenderTarget::DrawRectangle", "d2d1!ID2D1BitmapRenderTarget::FillEllipse",
+    "d2d1!ID2D1BitmapRenderTarget::FillGeometry", "d2d1!ID2D1HwndRenderTarget::DrawEllipse", "d2d1!ID2D1HwndRenderTarget::DrawGeometry", "d2d1!ID2D1HwndRenderTarget::DrawRectangle",
+    "d2d1!ID2D1HwndRenderTarget::FillEllipse", "d2d1!ID2D1HwndRenderTarget::FillGeometry",
+]
+clauses = []
+kani = "d2d_rows_count_samples"
+domain = "三画素の行と全ての範囲"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::DrawEllipse", "d2d1!ID2D1BitmapRenderTarget::DrawGeometry", "d2d1!ID2D1BitmapRenderTarget::DrawRectangle", "d2d1!ID2D1BitmapRenderTarget::FillEllipse",
+    "d2d1!ID2D1BitmapRenderTarget::FillGeometry", "d2d1!ID2D1HwndRenderTarget::DrawEllipse", "d2d1!ID2D1HwndRenderTarget::DrawGeometry", "d2d1!ID2D1HwndRenderTarget::DrawRectangle",
+    "d2d1!ID2D1HwndRenderTarget::FillEllipse", "d2d1!ID2D1HwndRenderTarget::FillGeometry",
+]
+clauses = []
+kani = "d2d_sample_levels"
+domain = "全ての数"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::DrawEllipse", "d2d1!ID2D1BitmapRenderTarget::DrawGeometry", "d2d1!ID2D1BitmapRenderTarget::FillEllipse", "d2d1!ID2D1BitmapRenderTarget::FillGeometry",
+    "d2d1!ID2D1HwndRenderTarget::DrawEllipse", "d2d1!ID2D1HwndRenderTarget::DrawGeometry", "d2d1!ID2D1HwndRenderTarget::FillEllipse", "d2d1!ID2D1HwndRenderTarget::FillGeometry",
+]
+clauses = []
+kani = "d2d_fine_narrows"
+domain = "全ての 128 ビットの数"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::DrawEllipse", "d2d1!ID2D1BitmapRenderTarget::FillEllipse", "d2d1!ID2D1BitmapRenderTarget::FillGeometry", "d2d1!ID2D1HwndRenderTarget::DrawEllipse",
+    "d2d1!ID2D1HwndRenderTarget::FillEllipse", "d2d1!ID2D1HwndRenderTarget::FillGeometry",
+]
+clauses = []
+kani = "d2d_radii_fit_sides"
+domain = "整数の縁の長方形と全ての半径"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::DrawGeometry", "d2d1!ID2D1BitmapRenderTarget::DrawRectangle", "d2d1!ID2D1HwndRenderTarget::DrawGeometry", "d2d1!ID2D1HwndRenderTarget::DrawRectangle",
+]
+clauses = []
+kani = "d2d_ordered_rectangles"
+domain = "NaN の無い全ての長方形"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::DrawGeometry", "d2d1!ID2D1BitmapRenderTarget::FillGeometry", "d2d1!ID2D1HwndRenderTarget::DrawGeometry", "d2d1!ID2D1HwndRenderTarget::FillGeometry",
+]
+clauses = []
+kani = "d2d_pieces_change_every_point"
+domain = "全ての点の直線と曲線"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::DrawGeometry", "d2d1!ID2D1BitmapRenderTarget::FillGeometry", "d2d1!ID2D1HwndRenderTarget::DrawGeometry", "d2d1!ID2D1HwndRenderTarget::FillGeometry",
+]
+clauses = []
+kani = "d2d_strips_hold_points"
+domain = "全ての点の一つと二つの並び"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::DrawGeometry", "d2d1!ID2D1HwndRenderTarget::DrawGeometry",
+]
+clauses = []
+kani = "d2d_marks_read_flags"
+domain = "旗の語の全ての値"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::DrawGeometry", "d2d1!ID2D1HwndRenderTarget::DrawGeometry",
+]
+clauses = []
+kani = "d2d_marks_split_runs"
+domain = "四本の線の、引かない旗の全ての組と全ての始めの番号"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::DrawRectangle", "d2d1!ID2D1BitmapRenderTarget::FillRectangle", "d2d1!ID2D1HwndRenderTarget::DrawRectangle", "d2d1!ID2D1HwndRenderTarget::FillRectangle",
+]
+clauses = []
+kani = "d2d_tile_turns"
+domain = "16 ビットの全ての三点"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::DrawRectangle", "d2d1!ID2D1HwndRenderTarget::DrawRectangle",
+]
+clauses = []
+kani = "d2d_frame_tiles"
+domain = "整数の縁の長方形と偶数の太さ"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::FillEllipse", "d2d1!ID2D1BitmapRenderTarget::FillGeometry", "d2d1!ID2D1HwndRenderTarget::FillEllipse", "d2d1!ID2D1HwndRenderTarget::FillGeometry",
+]
+clauses = []
+kani = "d2d_weighted_sums"
+domain = "全てのバイトの二つの色と、選んだ重み"
 
 [[check]]
 apis = [
@@ -450,6 +595,15 @@ apis = [
 clauses = []
 kani = "d3d11_constant_ranges"
 domain = "最初の定数と数の全ての 32 ビットの値"
+
+[[check]]
+apis = [
+    "d3d11!ID3D11DeviceContext2::ClearDepthStencilView", "d3d11!ID3D11DeviceContext2::ClearRenderTargetView",
+    "d3d11!ID3D11DeviceContext2::ClearUnorderedAccessViewFloat",
+]
+clauses = []
+kani = "d3d11_unorm_is_nearest"
+domain = "全ての 32 ビットの単精度の値を 255 倍した整数。他の倍率は実機の出力だけ"
 
 [[check]]
 apis = [
@@ -849,6 +1003,7 @@ apis = [
     "dwrite!IDWriteFactory::CreateRenderingParams",
     "dwrite!IDWriteFactory::CreateTextFormat",
     "dwrite!IDWriteFactory::GetSystemFontCollection",
+    "dwrite!IDWriteFactory::GetSystemFontFallback",
     "dwrite!IDWriteFontFace::GetDesignGlyphMetrics",
     "dwrite!IDWriteFontFace::GetGlyphRunOutline",
     "dwrite!IDWriteFontFace::TryGetFontTable",
@@ -868,19 +1023,31 @@ domain = "IID と面の対応。ゲストの読み書きは guest/dw*.c の縦�
 
 [[check]]
 apis = [
+    "dwrite!IDWriteFactory1::CreateCustomRenderingParams",
+    "dwrite!IDWriteFactory2::CreateCustomRenderingParams",
+    "dwrite!IDWriteFactory3::CreateCustomRenderingParams",
+    "dwrite!IDWriteFactory::CreateCustomRenderingParams",
+    "dwrite!IDWriteFactory::CreateGdiCompatibleTextLayout",
+    "dwrite!IDWriteFactory::CreateTextLayout",
+    "dwrite!IDWriteTextFormat::SetIncrementalTabStop",
+    "dwrite!IDWriteTextLayout1::SetCharacterSpacing",
+    "dwrite!IDWriteTextLayout::GetMaxHeight",
+    "dwrite!IDWriteTextLayout::GetMaxWidth",
+    "dwrite!IDWriteTextLayout::SetFontSize",
+    "dwrite!IDWriteTextLayout::SetMaxHeight",
+    "dwrite!IDWriteTextLayout::SetMaxWidth",
+]
+clauses = []
+kani = "dwrite_float_ranges"
+domain = "小数の引数の範囲と単精度の比較の一致。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
     "dwrite!IDWriteFactory1::CreateCustomRenderingParams", "dwrite!IDWriteFactory2::CreateCustomRenderingParams", "dwrite!IDWriteFactory3::CreateCustomRenderingParams", "dwrite!IDWriteFactory::CreateCustomRenderingParams", "dwrite!IDWriteRenderingParams::GetRenderingMode",
 ]
 clauses = []
 kani = "dwrite_params_ranges"
 domain = "受ける値の組と、古い並びの描画の方法。ゲストの読み書きは guest/dw*.c の縦断試験"
-
-[[check]]
-apis = [
-    "dwrite!IDWriteFactory1::CreateCustomRenderingParams", "dwrite!IDWriteFactory2::CreateCustomRenderingParams", "dwrite!IDWriteFactory3::CreateCustomRenderingParams", "dwrite!IDWriteFactory::CreateCustomRenderingParams", "dwrite!IDWriteTextFormat::SetIncrementalTabStop",
-]
-clauses = []
-kani = "dwrite_float_ranges"
-domain = "小数の引数の範囲と単精度の比較の一致。ゲストの読み書きは guest/dw*.c の縦断試験"
 
 [[check]]
 apis = [
@@ -896,6 +1063,15 @@ domain = "家族の分け方の番号。ゲストの読み書きは guest/dw*.c 
 
 [[check]]
 apis = [
+    "dwrite!IDWriteFactory4::TranslateColorGlyphRun",
+    "dwrite!IDWriteFactory::TranslateColorGlyphRun",
+]
+clauses = []
+kani = "dwrite_color_tables"
+domain = "色の表の有無と答え。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
     "dwrite!IDWriteFactory::AddRef",
     "dwrite!IDWriteFont::AddRef",
     "dwrite!IDWriteFont::CreateFontFace",
@@ -904,6 +1080,7 @@ apis = [
     "dwrite!IDWriteFontFace::AddRef",
     "dwrite!IDWriteFontFace::GetFiles",
     "dwrite!IDWriteFontFaceReference::AddRef",
+    "dwrite!IDWriteFontFallback::AddRef",
     "dwrite!IDWriteFontFamily::AddRef",
     "dwrite!IDWriteFontFamily::GetFontCollection",
     "dwrite!IDWriteFontFile::AddRef",
@@ -984,6 +1161,7 @@ apis = [
     "dwrite!IDWriteFontCollection::Release",
     "dwrite!IDWriteFontFace::Release",
     "dwrite!IDWriteFontFaceReference::Release",
+    "dwrite!IDWriteFontFallback::Release",
     "dwrite!IDWriteFontFamily::Release",
     "dwrite!IDWriteFontFile::Release",
     "dwrite!IDWriteFontList::Release",
@@ -1107,6 +1285,8 @@ apis = [
     "dwrite!IDWriteLocalizedStrings::GetStringLength",
     "dwrite!IDWriteTextFormat::GetFontFamilyNameLength",
     "dwrite!IDWriteTextFormat::GetLocaleNameLength",
+    "dwrite!IDWriteTextLayout::GetFontFamilyNameLength",
+    "dwrite!IDWriteTextLayout::GetLocaleNameLength",
 ]
 clauses = []
 kani = "dwrite_name_lengths"
@@ -1162,6 +1342,46 @@ apis = [
 clauses = []
 kani = "dwrite_lent_tables"
 domain = "渡した表の探し方。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFallback::MapCharacters",
+]
+clauses = []
+kani = "dwrite_fallback_characters"
+domain = "16 ビットの単位からの文字。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFallback::MapCharacters",
+]
+clauses = []
+kani = "dwrite_fallback_groups"
+domain = "文字の範囲の組の引き方。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFallback::MapCharacters",
+]
+clauses = []
+kani = "dwrite_fallback_lacks"
+domain = "書体の持たない文字の引き方。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFallback::MapCharacters",
+]
+clauses = []
+kani = "dwrite_fallback_links"
+domain = "続く文字のつながり方。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFallback::QueryInterface",
+]
+clauses = []
+kani = "dwrite_fallback_ids"
+domain = "IID と面の対応。ゲストの読み書きは guest/dw*.c の縦断試験"
 
 [[check]]
 apis = [
@@ -1251,6 +1471,8 @@ apis = [
     "dwrite!IDWriteLocalizedStrings::GetString",
     "dwrite!IDWriteTextFormat::GetFontFamilyName",
     "dwrite!IDWriteTextFormat::GetLocaleName",
+    "dwrite!IDWriteTextLayout::GetFontFamilyName",
+    "dwrite!IDWriteTextLayout::GetLocaleName",
 ]
 clauses = []
 kani = "dwrite_name_copy"
@@ -1341,11 +1563,132 @@ domain = "読む値と返すレジスタ。ゲストの読み書きは guest/dw*
 
 [[check]]
 apis = [
+    "dwrite!IDWriteTextFormat::QueryInterface",
+]
+clauses = []
+kani = "dwrite_layout_ids"
+domain = "IID と面の対応。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
     "dwrite!IDWriteTextFormat::SetTrimming",
 ]
 clauses = []
 kani = "dwrite_trimming_ranges"
 domain = "受ける切り方の組。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextLayout1::GetCharacterSpacing",
+    "dwrite!IDWriteTextLayout1::SetCharacterSpacing",
+    "dwrite!IDWriteTextLayout::GetDrawingEffect",
+    "dwrite!IDWriteTextLayout::GetFontCollection",
+    "dwrite!IDWriteTextLayout::GetFontFamilyName",
+    "dwrite!IDWriteTextLayout::GetFontFamilyNameLength",
+    "dwrite!IDWriteTextLayout::GetFontSize",
+    "dwrite!IDWriteTextLayout::GetFontStretch",
+    "dwrite!IDWriteTextLayout::GetFontStyle",
+    "dwrite!IDWriteTextLayout::GetFontWeight",
+    "dwrite!IDWriteTextLayout::GetInlineObject",
+    "dwrite!IDWriteTextLayout::GetLocaleName",
+    "dwrite!IDWriteTextLayout::GetLocaleNameLength",
+    "dwrite!IDWriteTextLayout::GetStrikethrough",
+    "dwrite!IDWriteTextLayout::GetTypography",
+    "dwrite!IDWriteTextLayout::GetUnderline",
+    "dwrite!IDWriteTextLayout::SetDrawingEffect",
+    "dwrite!IDWriteTextLayout::SetFontCollection",
+    "dwrite!IDWriteTextLayout::SetFontFamilyName",
+    "dwrite!IDWriteTextLayout::SetFontSize",
+    "dwrite!IDWriteTextLayout::SetFontStretch",
+    "dwrite!IDWriteTextLayout::SetFontStyle",
+    "dwrite!IDWriteTextLayout::SetFontWeight",
+    "dwrite!IDWriteTextLayout::SetInlineObject",
+    "dwrite!IDWriteTextLayout::SetLocaleName",
+    "dwrite!IDWriteTextLayout::SetStrikethrough",
+    "dwrite!IDWriteTextLayout::SetUnderline",
+]
+clauses = []
+kani = "dwrite_layout_spans"
+domain = "範囲の値の変更と、位置の値と範囲。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextLayout1::SetCharacterSpacing",
+    "dwrite!IDWriteTextLayout::SetDrawingEffect",
+    "dwrite!IDWriteTextLayout::SetFontCollection",
+    "dwrite!IDWriteTextLayout::SetFontFamilyName",
+    "dwrite!IDWriteTextLayout::SetFontSize",
+    "dwrite!IDWriteTextLayout::SetFontStretch",
+    "dwrite!IDWriteTextLayout::SetFontStyle",
+    "dwrite!IDWriteTextLayout::SetFontWeight",
+    "dwrite!IDWriteTextLayout::SetInlineObject",
+    "dwrite!IDWriteTextLayout::SetLocaleName",
+    "dwrite!IDWriteTextLayout::SetStrikethrough",
+    "dwrite!IDWriteTextLayout::SetTypography",
+    "dwrite!IDWriteTextLayout::SetUnderline",
+]
+clauses = []
+kani = "dwrite_layout_extents"
+domain = "受ける範囲。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextLayout2::GetMetrics",
+    "dwrite!IDWriteTextLayout3::GetLineMetrics",
+    "dwrite!IDWriteTextLayout::GetClusterMetrics",
+    "dwrite!IDWriteTextLayout::GetLineMetrics",
+    "dwrite!IDWriteTextLayout::GetMetrics",
+]
+clauses = []
+kani = "dwrite_layout_wrapping"
+domain = "折り返しの方法と切り詰め、右から読む文字。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextLayout3::GetLineMetrics",
+    "dwrite!IDWriteTextLayout::GetClusterMetrics",
+    "dwrite!IDWriteTextLayout::GetLineMetrics",
+]
+clauses = []
+kani = "dwrite_break_mandatory"
+domain = "必ず折り返す分類と、付く文字。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextLayout3::GetLineMetrics",
+    "dwrite!IDWriteTextLayout::GetClusterMetrics",
+    "dwrite!IDWriteTextLayout::GetLineMetrics",
+]
+clauses = []
+kani = "dwrite_line_roles"
+domain = "空白のまとまりの役目。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextLayout::GetClusterMetrics",
+    "dwrite!IDWriteTextLayout::GetMetrics",
+]
+clauses = []
+kani = "dwrite_typeset_characters"
+domain = "字を描かない文字と異体字の選択。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextLayout::GetClusterMetrics",
+]
+clauses = []
+kani = "dwrite_cluster_flags"
+domain = "まとまりの長さと印の語。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextLayout::SetDrawingEffect",
+    "dwrite!IDWriteTextLayout::SetFontCollection",
+    "dwrite!IDWriteTextLayout::SetInlineObject",
+]
+clauses = []
+kani = "dwrite_layout_grips"
+domain = "範囲の持つ参照の差。ゲストの読み書きは guest/dw*.c の縦断試験"
 
 [[check]]
 apis = [
@@ -2106,13 +2449,7 @@ kani = "d3d11_sample_counts"
 domain = "標本の表の三つの値と、全ての 32 ビットの数"
 
 [[check]]
-apis = ["d3d11!ID3D11DeviceContext2::ClearDepthStencilView", "d3d11!ID3D11DeviceContext2::ClearRenderTargetView"]
-clauses = []
-kani = "d3d11_unorm_is_nearest"
-domain = "全ての 32 ビットの単精度の値を 255 倍した整数。他の倍率は実機の出力だけ"
-
-[[check]]
-apis = ["d3d11!ID3D11DeviceContext2::ClearRenderTargetView"]
+apis = ["d3d11!ID3D11DeviceContext2::ClearRenderTargetView", "d3d11!ID3D11DeviceContext2::ClearUnorderedAccessViewFloat"]
 clauses = []
 kani = "d3d11_half_truncates"
 domain = "全ての 32 ビットの単精度の値"
@@ -2120,8 +2457,26 @@ domain = "全ての 32 ビットの単精度の値"
 [[check]]
 apis = ["d3d11!ID3D11DeviceContext2::ClearRenderTargetView"]
 clauses = []
+kani = "d3d11_sint_truncates"
+domain = "全ての 32 ビットの単精度の値を 16 ビットの符号つきの整数に"
+
+[[check]]
+apis = ["d3d11!ID3D11DeviceContext2::ClearRenderTargetView"]
+clauses = []
 kani = "d3d11_uint8_truncates"
-domain = "全ての 32 ビットの単精度の値"
+domain = "全ての 32 ビットの単精度の値を 8 ビットの整数に"
+
+[[check]]
+apis = ["d3d11!ID3D11DeviceContext2::ClearRenderTargetView"]
+clauses = []
+kani = "d3d11_uint_truncates"
+domain = "全ての 32 ビットの単精度の値を 16 ビットの整数に"
+
+[[check]]
+apis = ["d3d11!ID3D11DeviceContext2::ClearUnorderedAccessViewUint"]
+clauses = []
+kani = "d3d11_raw_keeps_low_bits"
+domain = "全ての 32 ビットの値と幅"
 
 [[check]]
 apis = ["d3d11!ID3D11DeviceContext2::Map", "d3d11!ID3D11DeviceContext2::Unmap"]
@@ -3008,6 +3363,13 @@ test = "sake win::dsound::cursor_tests::exhaustive_notification_ranges"
 domain = "長さ 1..16 の全バッファ内位置・通知位置・移動先 × ループの有無。次の通知までの距離と指定位置までの通過。開始時・停止時の通知、登録の可否、時計、イベント操作は除く"
 
 [[check]]
+apis = ["dsound!IDirectSoundBuffer::SetFormat", "dsound!IDirectSoundBuffer::GetFormat", "dsound!IDirectSound::CreateSoundBuffer"]
+clauses = []
+kani = "dsound_wave_verdicts"
+test = "sake::guests dsformat::the_default_host_matches_windows"
+domain = "形式の扱い。255 までのチャンネルとビット、任意の他の値。答えと覚える形は guest/dsformat.c の 31 通り"
+
+[[check]]
 apis = ["dsound!IDirectSoundBuffer::SetFormat", "dsound!IDirectSoundBuffer::Lock"]
 clauses = []
 kani = "dsound_primary_access"
@@ -3425,16 +3787,16 @@ kani = "gdi_font_signature"
 domain = "任意の 90 バイトまでの OS/2 の表から読む印の六つの語。文字集合の選び方を除く"
 
 [[check]]
+apis = ["gdi32!GetTextExtentExPointA", "gdi32!GetTextExtentExPointW"]
+clauses = []
+kani = "gdi_text_fit"
+domain = "3 字までの終わりの幅と最大の幅から決まる収まる数"
+
+[[check]]
 apis = ["gdi32!GetTextExtentExPointW", "gdi32!GetTextExtentPoint32W", "gdi32!GetTextExtentPointW"]
 clauses = []
 kani = "gdi_text_steps"
 domain = "字ごとの終わりの幅の足し方"
-
-[[check]]
-apis = ["gdi32!GetTextExtentExPointW"]
-clauses = []
-kani = "gdi_text_fit"
-domain = "3 字までの終わりの幅と最大の幅から決まる収まる数"
 
 [[check]]
 apis = ["gdi32!GetTextExtentPoint32W"]
@@ -4329,6 +4691,12 @@ kani = "ordinal_order"
 domain = "3 単位までの全ての組の順"
 
 [[check]]
+apis = ["kernel32!ConnectNamedPipe", "kernel32!DisconnectNamedPipe", "kernel32!FlushFileBuffers", "kernel32!ReadFile"]
+clauses = []
+kani = "pipe_rights"
+domain = "二つの権利と調べる権利の全ての u32"
+
+[[check]]
 apis = ["kernel32!ConvertDefaultLocale", "kernel32!GetSystemDefaultLocaleName", "kernel32!LCIDToLocaleName"]
 clauses = []
 kani = "default_locale_ids"
@@ -4401,6 +4769,12 @@ kani = "create_file_rights"
 domain = "全ての u32 のアクセスの権利。"
 
 [[check]]
+apis = ["kernel32!CreateFileA", "kernel32!CreateNamedPipeA"]
+clauses = []
+kani = "named_pipe_rights"
+domain = "向きの全ての組と、求める権利・開き方の全ての u32"
+
+[[check]]
 apis = ["kernel32!CreateFileA"]
 clauses = []
 kani = "absent_device_names"
@@ -4429,6 +4803,12 @@ domain = "CreateFileMappingA の保護の指定の全ての 32 ビットの値�
 apis = ["kernel32!CreateIoCompletionPort", "kernel32!GetQueuedCompletionStatus", "kernel32!GetQueuedCompletionStatusEx", "kernel32!PostQueuedCompletionStatus"]
 clauses = []
 kani = "port_releases"
+
+[[check]]
+apis = ["kernel32!CreateNamedPipeA"]
+clauses = []
+kani = "named_pipe_arguments"
+domain = "開き方・作り・数の全ての u32"
 
 [[check]]
 apis = ["kernel32!CreatePipe", "kernel32!PeekNamedPipe"]
@@ -4911,6 +5291,12 @@ apis = ["kernel32!GetModuleHandleExW"]
 clauses = []
 kani = "plug_counts"
 domain = "実行中に読み込んだゲストの DLL の、全ての 32 ビットの数と印の数え方"
+
+[[check]]
+apis = ["kernel32!GetNamedPipeHandleStateA", "kernel32!GetNamedPipeInfo", "kernel32!SetNamedPipeHandleState"]
+clauses = []
+kani = "named_pipe_modes"
+domain = "読み方の全ての u32 と、端・区切り・計算機の全ての組"
 
 [[check]]
 apis = ["kernel32!GetNativeSystemInfo"]
@@ -5616,6 +6002,12 @@ apis = ["kernel32!SystemTimeToTzSpecificLocalTime", "kernel32!TzSpecificLocalTim
 clauses = []
 kani = "summer_lies_between_the_cuts"
 domain = "全ての切り替えと時刻"
+
+[[check]]
+apis = ["kernel32!TransactNamedPipe", "kernel32!WriteFile"]
+clauses = []
+kani = "pipe_placement"
+domain = "置いてある量・書く長さ・置ける量の全ての usize"
 
 [[check]]
 apis = ["kernel32!UnhandledExceptionFilter"]
@@ -6830,6 +7222,60 @@ kani = "oleaut_bstr_block"
 domain = "8 の倍数の全ての番地"
 
 [[check]]
+apis = ["oleaut32!VarAdd", "oleaut32!VarDiv", "oleaut32!VarIdiv", "oleaut32!VarMod", "oleaut32!VarMul", "oleaut32!VarNeg", "oleaut32!VarSub"]
+clauses = []
+kani = "oleaut_whole_widens"
+domain = "全ての整数の種類と任意の 128 ビットの値"
+
+[[check]]
+apis = ["oleaut32!VarAdd", "oleaut32!VarDiv", "oleaut32!VarIdiv", "oleaut32!VarMod", "oleaut32!VarMul", "oleaut32!VarSub"]
+clauses = []
+kani = "oleaut_grades"
+domain = "計算と二つの種類の全ての組"
+
+[[check]]
+apis = ["oleaut32!VarAdd", "oleaut32!VarDiv", "oleaut32!VarMul", "oleaut32!VarSub"]
+clauses = []
+kani = "oleaut_decimal_fits"
+domain = "任意の 16 ビットの値の 29 桁目の丸めと、96 ビットの境"
+
+[[check]]
+apis = ["oleaut32!VarAdd", "oleaut32!VarDiv", "oleaut32!VarMul", "oleaut32!VarSub"]
+clauses = []
+kani = "oleaut_made_words"
+domain = "任意の四語"
+
+[[check]]
+apis = ["oleaut32!VarAdd", "oleaut32!VarDiv", "oleaut32!VarMul", "oleaut32!VarSub"]
+clauses = []
+kani = "oleaut_wide_steps"
+domain = "全ての 128 ビットの値と、任意の 16 ビットの値の一桁"
+
+[[check]]
+apis = ["oleaut32!VarAdd", "oleaut32!VarDiv", "oleaut32!VarMul", "oleaut32!VarSub"]
+clauses = []
+kani = "oleaut_wide_sums"
+domain = "任意の二つの 192 ビットの整数"
+
+[[check]]
+apis = ["oleaut32!VarDiv"]
+clauses = []
+kani = "oleaut_decimal_strips"
+domain = "任意の 16 ビットの値と 4 桁まで"
+
+[[check]]
+apis = ["oleaut32!VarDiv"]
+clauses = []
+kani = "oleaut_quotient_reach"
+domain = "任意の 96 ビットの商と -28 から 28 までの桁の数"
+
+[[check]]
+apis = ["oleaut32!VarIdiv", "oleaut32!VarMod"]
+clauses = []
+kani = "oleaut_whole_quotients"
+domain = "任意の 8 ビットの二つの値と、64 ビットの両端"
+
+[[check]]
 apis = ["oleaut32!VariantChangeType", "oleaut32!VariantChangeTypeEx"]
 clauses = []
 kani = "oleaut_date_century"
@@ -7959,6 +8405,13 @@ kani = "user_display_settings"
 domain = "全ての番号について、設定の有無と dmFields・ビット数・大きさ。Windows の値は縦断試験 (guest/screen.golden・guest/screendev.golden)。"
 
 [[check]]
+apis = ["user32!EnumThreadWindows", "user32!EnumWindows"]
+clauses = []
+kani = "user_stack_layers"
+test = "sake::guests enumthread::the_default_host_matches_windows"
+domain = "重なりの順の段。最前面か否かと間柄の全ての組"
+
+[[check]]
 apis = ["user32!FindWindowA"]
 clauses = []
 kani = "findwin_title_fold"
@@ -8029,10 +8482,10 @@ test = "sake::classexw wide_query_checks_descriptor_bounds_and_class_scope"
 domain = "Sake 内部テストのみ。アトム・NULL の所有者・A クラス・該当クラス無し・cbSize 44 の拒否と、対応する成功時の全欄と前後のカナリアを確認。Windows の拒否を意味しない。"
 
 [[check]]
-apis = ["user32!GetClassLongA", "user32!SetClassLongA"]
+apis = ["user32!GetClassLongA", "user32!GetClassLongW", "user32!SetClassLongA", "user32!SetClassLongW"]
 clauses = []
 kani = "user_class_fields"
-domain = "クラスの欄の番号と、扱う様式の印"
+domain = "番号の全ての 32 ビットの値が指すクラスの値"
 
 [[check]]
 apis = ["user32!GetClassNameA"]
@@ -8049,6 +8502,12 @@ apis = ["user32!GetClassNameW"]
 clauses = []
 kani = "user_class_name_clipped"
 domain = "入れ物の大きさで切ったクラスの名前"
+
+[[check]]
+apis = ["user32!GetClassWord", "user32!SetClassWord"]
+clauses = []
+kani = "user_extra_word_exchange"
+domain = "6 バイトの追加のバイトの、任意の位置の語の読み書き"
 
 [[check]]
 apis = ["user32!GetClipboardData", "user32!SetClipboardData"]
@@ -8114,6 +8573,13 @@ domain = "前面と活性の変え方の任意の三つの並びと任意のハ�
 apis = ["user32!GetGUIThreadInfo"]
 clauses = []
 kani = "user_caret_bounds"
+
+[[check]]
+apis = ["user32!GetIconInfo"]
+clauses = []
+kani = "user_icon_plane_bit"
+test = "sake::guests iconinfo::the_default_host_matches_windows"
+domain = "256 までの任意の幅と高さの面の、任意の二つの画素の読む所"
 
 [[check]]
 apis = ["user32!GetInputState"]
@@ -8766,6 +9232,12 @@ clauses = []
 kani = "user_text_messages"
 test = "sake::guests msgwide::the_default_host_matches_windows"
 domain = "別の文字種のウィンドウへ渡せない、文字を運ぶメッセージの全ての番号"
+
+[[check]]
+apis = ["user32!SetClassLongA", "user32!SetClassLongW"]
+clauses = []
+kani = "user_class_icon_replaced"
+domain = "大きいアイコンか小さいアイコンを替えた後の、小さいアイコンの状態と最後のエラー"
 
 [[check]]
 apis = ["user32!SetClipboardData", "user32!CountClipboardFormats", "user32!EnumClipboardFormats", "user32!IsClipboardFormatAvailable", "user32!GetPriorityClipboardFormat", "user32!GetClipboardSequenceNumber"]

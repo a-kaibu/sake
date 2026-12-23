@@ -42,6 +42,7 @@
 //!
 //! DirectWrite のシステムの書体の集まりの表 (`OUT_DIR/dwfonts_table.rs`) は guest/dwfonts・dwfresh・dwtypo・dwtypofresh の
 //! .golden と .ja-golden から作る (build/dwfonts.rs)。
+//! DirectWrite の代わりの書体の表 (`OUT_DIR/dwfall_table.rs`) は guest/dwfallmap.golden と .ja-golden から作る (build/dwfall.rs)。
 //!
 //! ハッシュの形: パスの順 (バイト列の順) に、ワークスペースからの相対パス、0、内容の長さ
 //! (u64 の little endian)、内容。
@@ -68,6 +69,8 @@ mod ctype;
 mod d3d8;
 #[path = "build/d3d9.rs"]
 mod d3d9;
+#[path = "build/dwfall.rs"]
+mod dwfall;
 #[path = "build/dwfonts.rs"]
 mod dwfonts;
 #[path = "build/dxfont.rs"]
@@ -88,6 +91,10 @@ mod indexed;
 mod localeids;
 #[path = "build/localenames.rs"]
 mod localenames;
+#[path = "build/linebreak.rs"]
+mod linebreak;
+#[path = "build/compositions.rs"]
+mod compositions;
 #[path = "build/menu.rs"]
 mod menu;
 #[path = "build/acm.rs"]
@@ -96,6 +103,8 @@ mod acm;
 mod mixer;
 #[path = "build/oem.rs"]
 mod oem;
+#[path = "build/scripts.rs"]
+mod scripts;
 #[path = "build/sortkey.rs"]
 mod sortkey;
 #[path = "build/runs.rs"]
@@ -106,6 +115,10 @@ mod joined;
 mod shading;
 #[path = "build/spi.rs"]
 mod spi;
+#[path = "build/stretch.rs"]
+mod stretch;
+#[path = "build/ucd.rs"]
+mod ucd;
 #[path = "build/keys.rs"]
 mod keys;
 #[path = "build/charpages.rs"]
@@ -128,7 +141,7 @@ fn emit(out: &Path, golden: &Path, name: &str, generate: impl Fn(&str) -> Result
     Ok(())
 }
 
-/// DirectWrite の書体の集まりの表を、機械ごとの、二つの方式の、更新を確かめる前と後の出力から書き、それらの golden のパスを返す。
+/// DirectWrite の書体の集まりの表を、機械ごとの、二つの方式の、更新を確かめる前と後の出力から、レイアウトの表 ([`dwfall_table`]) と一緒に書き、読んだ golden のパスを返す。
 fn dwfonts_table(guest: &Path, out: &Path) -> Result<Vec<PathBuf>, Box<dyn Error>> {
     let mut texts = dwfonts::MACHINES.map(|_| [const { String::new() }; 4]);
     let mut goldens = Vec::new();
@@ -141,6 +154,42 @@ fn dwfonts_table(guest: &Path, out: &Path) -> Result<Vec<PathBuf>, Box<dyn Error
         }
     }
     fs::write(out.join("dwfonts_table.rs"), literal::readable(&dwfonts::generate(&texts)?))?;
+    goldens.extend(dwfall_table(guest, out)?);
+    Ok(goldens)
+}
+
+/// DirectWrite の代わりの書体の表 (機械ごと) と両端揃えの広がり方の表を全ての文字の測った出力から、行分割と合成と用字系の表を Unicode のデータから作り、読んだ出力の並びを返す。
+fn dwfall_table(guest: &Path, out: &Path) -> Result<Vec<PathBuf>, Box<dyn Error>> {
+    let (mut source, mut goldens) = (String::new(), Vec::new());
+    for machine in &dwfonts::MACHINES {
+        let golden = guest.join(format!("dwfallmap.{}", machine.extension));
+        println!("cargo:rerun-if-changed={}", golden.display());
+        let (table, files) = dwfall::generate(machine.name, &fs::read_to_string(&golden)?).map_err(|error| format!("{}: {error}", golden.display()))?;
+        source.push_str(&table);
+        for (name, bytes) in files {
+            fs::write(out.join(name), bytes)?;
+        }
+        goldens.push(golden);
+    }
+    fs::write(out.join("dwfall_table.rs"), literal::readable(&source))?;
+    for machine in &dwfonts::MACHINES {
+        let golden = guest.join(format!("dwjustset.{}", machine.extension));
+        println!("cargo:rerun-if-changed={}", golden.display());
+        let stretches = stretch::generate(&fs::read_to_string(&golden)?).map_err(|error| format!("{}: {error}", golden.display()))?;
+        fs::write(out.join(format!("dwstretch_{}.bin", machine.name)), stretches)?;
+        goldens.push(golden);
+    }
+    let linebreak = guest.join("ucd/LineBreak.txt");
+    emit(out, &linebreak, "linebreak_table.rs", linebreak::generate)?;
+    goldens.push(linebreak);
+    let pairs = guest.join("ucd/Compositions.txt");
+    println!("cargo:rerun-if-changed={}", pairs.display());
+    fs::write(out.join("dwcompositions.bin"), compositions::generate(&fs::read_to_string(&pairs)?)?)?;
+    goldens.push(pairs);
+    let systems = guest.join("ucd/Scripts.txt");
+    println!("cargo:rerun-if-changed={}", systems.display());
+    fs::write(out.join("dwscripts.bin"), scripts::generate(&fs::read_to_string(&systems)?)?)?;
+    goldens.push(systems);
     Ok(goldens)
 }
 

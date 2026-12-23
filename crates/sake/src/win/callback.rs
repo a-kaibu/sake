@@ -54,6 +54,10 @@ pub enum Then {
     },
     /// IDWriteFontFace::GetGlyphRunOutline の受け手の方法の続き ([`crate::win::dwrite::outline`])。
     Sink(Box<crate::win::dwrite::outline::Sink>),
+    /// IDWriteTextLayout の持つゲストのオブジェクトの参照の数を変える続き ([`crate::win::dwrite::grips`])。
+    Turning(crate::win::dwrite::grips::Turns),
+    /// IDWriteFontFallback::MapCharacters が文字列を渡す側を呼んだ続き ([`crate::win::dwrite::mapchars::source_answered`])。
+    Mapping(Box<crate::win::dwrite::mapchars::Mapping>),
     /// 音の出力装置の通知のスレッドの続き (次の通知か待ち)。
     Wave,
     /// マルチメディアの時計のスレッドの続き (次の手続きか待ち)。

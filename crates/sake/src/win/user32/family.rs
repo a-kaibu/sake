@@ -297,6 +297,28 @@ pub(super) fn descendants(user: &User, hwnd: Hwnd) -> Vec<Hwnd> {
     found
 }
 
+/// `hwnd` の描いたものが上に載る、画面に見える子孫 (WS_CLIPCHILDREN のウィンドウの子から先は含まない) を、[`descendants`] の順に。
+///
+/// # 契約
+/// - 後: `hwnd` から WS_CLIPCHILDREN の無い見えるウィンドウだけを通って届く、見える子孫 (`hwnd` は含まない)。無いウィンドウなら空 @test(sake::guests clipchild::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&User, Hwnd) -> Vec<Hwnd>)]
+pub(super) fn overdrawn(user: &User, hwnd: Hwnd) -> Vec<Hwnd> {
+    let mut found = Vec::new();
+    let mut pending: Vec<Hwnd> = vec![hwnd];
+    while let Some(next) = pending.pop() {
+        let Some(window) = user.windows.get(&next).filter(|window| window.visible) else { continue };
+        if next != hwnd {
+            found.push(next);
+        }
+        if window.style & super::frame::WS_CLIPCHILDREN == 0 {
+            push_reversed(&mut pending, &window.children);
+        }
+    }
+    found
+}
+
 /// 子の並び `children` を後ろから `pending` に積む (積んだ山から取り出すと前の子から出る)。
 ///
 /// # 契約
@@ -470,7 +492,7 @@ fn get_class_name_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -> Resul
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, (u32, u32, u32)) -> Result<Reply, End>)]
 fn get_class_name(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, (hwnd, buffer, size): (u32, u32, u32)) -> Result<Reply, End> {
-    let full = if encoding == Encoding::Wide && super::imewnd::is_own(ctx, hwnd)? {
+    let full = if ctx.dll().ime_windows.owner(hwnd).is_some() {
         super::imewnd::CLASS
     } else {
         let window = match super::api::window_or_fail(ctx, hwnd, 0)? {

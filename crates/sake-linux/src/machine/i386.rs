@@ -110,6 +110,7 @@ impl<X: Executor> Machine for I386<'_, X> {
         cpu.set_reg(Reg::Esp, narrow(pointer)?);
         cpu.selectors = Selectors::LINUX;
         self.cpu = cpu;
+        self.segments = Segments::default();
         Ok(())
     }
 

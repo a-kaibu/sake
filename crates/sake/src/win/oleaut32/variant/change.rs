@@ -17,7 +17,7 @@ use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::run::CodePage;
 use crate::win::oleaut32::Oleaut32;
-use crate::win::oleaut32::answer::{DISP_E_BADVARTYPE, DISP_E_OVERFLOW, DISP_E_TYPEMISMATCH, E_INVALIDARG, Stop, after, bytes_at, failed, word_at};
+use crate::win::oleaut32::answer::{DISP_E_BADVARTYPE, DISP_E_DIVBYZERO, DISP_E_OVERFLOW, DISP_E_TYPEMISMATCH, E_INVALIDARG, Stop, after, bytes_at, failed, word_at};
 use crate::win::oleaut32::bstr;
 use crate::win::oleaut32::safearray::{bytes, copy};
 use crate::win::oleaut32::work::{Op, Errand, start};
@@ -31,6 +31,7 @@ mod date;
 mod decimal;
 mod digits;
 mod locale;
+pub(in crate::win::oleaut32) mod math;
 mod number;
 mod show;
 
@@ -74,6 +75,8 @@ enum Refused {
     Mismatch,
     /// 範囲の外 (DISP_E_OVERFLOW)。
     Overflow,
+    /// 0 で割った (DISP_E_DIVBYZERO)。
+    DivideByZero,
     /// 正しくない値 (E_INVALIDARG)。
     Invalid,
     /// 測っていない使い方。
@@ -92,6 +95,7 @@ impl Refused {
         match self {
             Refused::Mismatch => failed(DISP_E_TYPEMISMATCH),
             Refused::Overflow => failed(DISP_E_OVERFLOW),
+            Refused::DivideByZero => failed(DISP_E_DIVBYZERO),
             Refused::Invalid => failed(E_INVALIDARG),
             Refused::Case(case) => unsupported(api, case).into(),
         }
@@ -232,11 +236,7 @@ fn change(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, to: u32, from: u32
     if !wanted {
         return Err(failed(DISP_E_TYPEMISMATCH));
     }
-    let own = own(source, from);
-    if own.at == 0 {
-        return Err(failed(DISP_E_TYPEMISMATCH));
-    }
-    let (kind, content) = content(ctx, api, own, false)?;
+    let (kind, content) = reached(ctx, api, source, from)?;
     let mismatch = || Err(failed(DISP_E_TYPEMISMATCH));
     let made = match (content, asked.kind) {
         (Content::Nothing, NULL) => words(NULL, 0),
@@ -268,14 +268,44 @@ fn change(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, to: u32, from: u32
             }
             return Ok(());
         }
-        (Content::Object(object), _) if kind == DISPATCH && object != 0 && wants_value(asked.kind) => {
-            return Err(unsupported(api, Oleaut32Case::DefaultProperty).into());
-        }
-        (Content::Array(_) | Content::Error(_) | Content::Object(_) | Content::Other, _) | (_, DISPATCH | ERROR | UNKNOWN | BYTES) => return mismatch(),
-        (content, _) => value(ctx, api, content, kind, asked)?,
+        (_, DISPATCH | ERROR | UNKNOWN | BYTES) => return mismatch(),
+        (content, _) => plain(ctx, api, content, kind, asked)?,
     };
     deliver(work, to, made);
     Ok(())
+}
+
+/// 番地 `from` の VARIANT `source` の、参照なら先の、(種類, 中身)。
+///
+/// # 契約
+/// - 拒む: NULL の参照は DISP_E_TYPEMISMATCH、[`content`] の拒むもの
+/// - 後: [`content`] @test(sake::guests varflag::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, Stored, u32) -> Result<(u16, Content), Stop>)]
+fn reached(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, source: Stored, from: u32) -> Result<(u16, Content), Stop> {
+    let own = own(source, from);
+    if own.at == 0 { Err(failed(DISP_E_TYPEMISMATCH)) } else { content(ctx, api, own, false) }
+}
+
+/// 種類 `kind` の中身 `content` を、数か文字列にした VARIANT の四語。
+///
+/// # 契約
+/// - 拒む: 配列・VT_ERROR・オブジェクトは DISP_E_TYPEMISMATCH、[`value`] の拒むもの。既定の値の要る IDispatch は `Unsupported`、kome の失敗なら `End`
+/// - 後: [`value`] @test(sake::guests varflag::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを 0 にした後で止まる
+///
+/// 篩型で絞らない: 整数を受け取らない
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, Content, u16, Asked) -> Result<[u32; 4], Stop>)]
+fn plain(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, content: Content, kind: u16, asked: Asked) -> Result<[u32; 4], Stop> {
+    match content {
+        Content::Object(object) if kind == DISPATCH && object != 0 && wants_value(asked.kind) => Err(unsupported(api, Oleaut32Case::DefaultProperty).into()),
+        Content::Array(_) | Content::Error(_) | Content::Object(_) | Content::Other => Err(failed(DISP_E_TYPEMISMATCH)),
+        Content::Nothing | Content::Bits(..) | Content::Decimal(_) | Content::Text(_) => value(ctx, api, content, kind, asked),
+    }
 }
 
 /// 種類 `kind` が、オブジェクトの既定の値を要るか。

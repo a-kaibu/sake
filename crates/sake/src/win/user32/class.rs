@@ -30,7 +30,9 @@ use crate::win::{Reply, access_violation};
 /// CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC・CS_CLASSDC・CS_SAVEBITS・CS_BYTEALIGNCLIENT・CS_BYTEALIGNWINDOW。二つのバイトの境に
 /// 揃える様式は、Windows 実機 (guest/bytealign.golden) でポップアップと題名の欄のあるウィンドウの長方形を変えない。CS_SAVEBITS は、
 /// Windows 実機 (guest/savebits.golden) で作る間と壊す間のメッセージと長方形を変えない。
-const CS_KNOWN: u32 = 0x0001 | 0x0002 | 0x0008 | super::paint::CS_OWNDC | super::paint::CS_CLASSDC | CS_SAVEBITS | CS_BYTEALIGNCLIENT | CS_BYTEALIGNWINDOW;
+const CS_KNOWN: u32 = STYLES_WITHOUT_DC | super::paint::CS_OWNDC | super::paint::CS_CLASSDC;
+/// [`CS_KNOWN`] から DC の持ち方を決める CS_OWNDC・CS_CLASSDC を除いた様式。登録した後も SetClassLong で替えられる (guest/classlong.golden)。
+pub(super) const STYLES_WITHOUT_DC: u32 = 0x0001 | 0x0002 | 0x0008 | CS_SAVEBITS | CS_BYTEALIGNCLIENT | CS_BYTEALIGNWINDOW;
 /// CS_SAVEBITS。
 const CS_SAVEBITS: u32 = 0x0800;
 /// CS_BYTEALIGNCLIENT・CS_BYTEALIGNWINDOW。
@@ -43,7 +45,9 @@ const WNDCLASSEX_LEN: u32 = 48;
 /// ERROR_INVALID_PARAMETER になると測った、hIconSm の無い WNDCLASSEXW の大きさ。
 const WNDCLASSEX_SHORT: u32 = 44;
 /// ウィンドウごとの追加のバイト数の上限。
-const EXTRA_LIMIT: u32 = 1024;
+pub(super) const EXTRA_LIMIT: u32 = 1024;
+/// 登録を測ったクラスの追加のバイト数の上限 (guest/classlong.golden の limit)。
+const CLASS_EXTRA_LIMIT: u32 = 0x1_0000;
 
 /// # 契約
 /// - 拒む: [`register_class`] と同じ。読めなければ access violation
@@ -134,8 +138,8 @@ const fn class_ex_fields(encoding: Encoding, fields: [u32; 12]) -> Result<Option
 }
 
 /// # 契約
-/// - 拒む: CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC・CS_CLASSDC・CS_SAVEBITS・CS_BYTEALIGNCLIENT・CS_BYTEALIGNWINDOW 以外の様式、CS_OWNDC と CS_CLASSDC の両方、クラスの追加のバイト、1024 バイトを超えるウィンドウの追加のバイト、[`super::rescursor::menu_name`]・[`super::rescursor::wide_menu_name`] の拒むメニューの名前、アトムで指定した名前、[`class_name`] の拒む名前、W 版の空の名前とシステムのクラスの名前なら `End`。アトムが尽きれば `Limit`。読めなければ access violation
-/// - 後: A 版の空の名前なら ERROR_INVALID_NAME で 0 (Windows 実機 guest/ownedpop.golden)。同じモジュールに同じ名前 (大文字と小文字を区別しない) があれば ERROR_CLASS_ALREADY_EXISTS で 0。他は新しいアトムでクラスを登録してアトムを返す (バイトの境に揃える様式はウィンドウの長方形を、CS_SAVEBITS は作る間と壊す間のメッセージも変えない。メニューの名前は資源の名前か ASCII でない名前のバイトとして覚える) @test(sake::classexw measured_registration_rows_match_windows) @test(sake::guests bytealign::the_default_host_matches_windows) @test(sake::guests savebits::the_default_host_matches_windows) @test(sake::guests classmenu::the_default_host_matches_windows)
+/// - 拒む: CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC・CS_CLASSDC・CS_SAVEBITS・CS_BYTEALIGNCLIENT・CS_BYTEALIGNWINDOW 以外の様式、CS_OWNDC と CS_CLASSDC の両方、65536 バイトを超えるクラスの追加のバイト、1024 バイトを超えるウィンドウの追加のバイト、[`super::rescursor::menu_name`]・[`super::rescursor::wide_menu_name`] の拒むメニューの名前、アトムで指定した名前、[`class_name`] の拒む名前、W 版の空の名前とシステムのクラスの名前なら `End`。アトムが尽きれば `Limit`。読めなければ access violation
+/// - 後: クラスの追加のバイト数が負なら ERROR_INVALID_PARAMETER で 0 (guest/classlong.golden)。A 版の空の名前なら ERROR_INVALID_NAME で 0 (Windows 実機 guest/ownedpop.golden)。同じモジュールに同じ名前 (大文字と小文字を区別しない) があれば ERROR_CLASS_ALREADY_EXISTS で 0。他は新しいアトムでクラスを登録してアトムを返す (バイトの境に揃える様式はウィンドウの長方形を、CS_SAVEBITS は作る間と壊す間のメッセージも変えない。メニューの名前は資源の名前か ASCII でない名前のバイトとして覚える) @test(sake::classexw measured_registration_rows_match_windows) @test(sake::guests bytealign::the_default_host_matches_windows) @test(sake::guests savebits::the_default_host_matches_windows) @test(sake::guests classmenu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — メニューの名前・名前を読むか最後のエラーを書く途中で止まる。アトムや登録済みのクラスは変えない
 /// - 順序: メニューの名前と名前を確かめてからアトムを取り、クラスを登録する
@@ -150,8 +154,11 @@ fn register_class(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Enco
     if style & (super::paint::CS_OWNDC | super::paint::CS_CLASSDC) == super::paint::CS_OWNDC | super::paint::CS_CLASSDC {
         return Err(unsupported(api, User32Case::OwnAndClassDc));
     }
-    if class_extra != 0 {
-        return Err(unsupported(api, User32Case::ClassExtraBytes));
+    if class_extra.cast_signed() < 0 {
+        return ctx.fail(WinError::INVALID_PARAMETER, 0);
+    }
+    if class_extra > CLASS_EXTRA_LIMIT {
+        return Err(unsupported(api, User32Case::ClassExtraOver65536));
     }
     if window_extra > EXTRA_LIMIT {
         return Err(unsupported(api, User32Case::WindowExtraOver1024));
@@ -182,10 +189,10 @@ fn register_class(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Enco
         return Err(unsupported(api, User32Case::EmptyNameOrSystemClass));
     }
     let class = Class {
-        encoding, key, name: text, atom: 0, instance, proc_addr, style, window_extra,
+        encoding, key: key.into_boxed_slice(), name: text, atom: 0, instance, proc_addr, style, window_extra,
         icon, icon_small: SmallIcon::registered(icon_small), icon_replaced: false, background, cursor, menu_name, windows: Usage::default(),
     };
-    register(ctx, api, class)
+    register(ctx, api, class, class_extra)
 }
 
 /// 関数の文字種 `encoding` のクラスの名前の引数 (綴りのままの ASCII か ANSI のバイト)。HIWORD が 0 ならアトムとして `Err(atom)`。
@@ -230,13 +237,13 @@ pub(super) fn register_class_ex_w(ctx: &mut Ctx<'_, '_, User>, (wc,): (u32,)) ->
 
 /// # 契約
 /// - 前: class は同じ実行ファイルが登録した、通常の W のクラス。name は照会した名前のポインタ
-/// - 後: i386 の WNDCLASSEXW の 12 語。元の W の手続きと所有者、照会した名前を返し、クラス追加・メニュー・小アイコンは 0 @test(sake::classexw measured_registration_rows_match_windows)
+/// - 後: i386 の WNDCLASSEXW の 12 語。元の W の手続きと所有者、クラスの追加のバイト数 `extra`、照会した名前を返し、メニュー・小アイコンは 0 @test(sake::classexw measured_registration_rows_match_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&Class, u32) -> [u32; 12])]
-const fn wide_info(class: &Class, name: u32) -> [u32; 12] {
+#[flux_rs::spec(fn(&Class, u32, u32) -> [u32; 12])]
+const fn wide_info(class: &Class, extra: u32, name: u32) -> [u32; 12] {
     [
-        WNDCLASSEX_LEN, class.style, class.proc_addr, 0, class.window_extra, class.instance,
+        WNDCLASSEX_LEN, class.style, class.proc_addr, extra, class.window_extra, class.instance,
         class.icon, class.cursor, class.background, 0, name, 0,
     ]
 }
@@ -274,7 +281,7 @@ pub(super) fn get_class_info_ex_w(ctx: &mut Ctx<'_, '_, User>, (instance, class_
     let atom = ctx.dll().find_class(&key, instance).ok_or(unsupported(API, User32Case::OtherClassForm))?;
     let class = ctx.dll().local.classes.get(&atom).filter(|class| wide_info_measured(class))
         .ok_or(unsupported(API, User32Case::OtherClassForm))?;
-    let fields = wide_info(class, class_name);
+    let fields = wide_info(class, ctx.dll().local.class_extra(atom), class_name);
     if !matches!(abi::read_value::<[u32; 1]>(ctx.core().process, ctx.env(), Va::new(wc)).or_fault()?, Ok([WNDCLASSEX_LEN])) {
         return Err(unsupported(API, User32Case::UnreadableOrWrongCbSize));
     }
@@ -300,7 +307,7 @@ pub(super) fn get_class_info_ex_w(ctx: &mut Ctx<'_, '_, User>, (instance, class_
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&mut User, &str, Class) -> Result<Option<u16>, End>)]
 fn install(user: &mut User, api: &'static str, mut class: Class) -> Result<Option<u16>, End> {
-    if user.messages.contains_key(&class.key) {
+    if user.messages.contains_key(&*class.key) {
         return Err(unsupported(api, User32Case::NameOfRegisteredMessage));
     }
     if user.find_class(&class.key, class.instance).is_some() {
@@ -315,12 +322,20 @@ fn install(user: &mut User, api: &'static str, mut class: Class) -> Result<Optio
 /// # 契約
 /// - 前: install の前提
 /// - 拒む: install の拒否か最後のエラーを書けないときは End
-/// - 後: 新規ならアトムを返す。重複なら 0 と ERROR_CLASS_ALREADY_EXISTS @test(sake::classexw measured_registration_rows_match_windows)
+/// - 後: 新規なら 0 の追加のバイト `extra` を付けてアトムを返す。重複なら 0 と ERROR_CLASS_ALREADY_EXISTS @test(sake::classexw measured_registration_rows_match_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる。クラスの表は変えない
-fn register(ctx: &mut Ctx<'_, '_, User>, api: &'static str, class: Class) -> Result<Reply, End> {
+///
+/// 篩型で絞らない: 追加のバイト数は呼び手が確かめる (写すだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Class, u32) -> Result<Reply, End>)]
+fn register(ctx: &mut Ctx<'_, '_, User>, api: &'static str, class: Class, extra: u32) -> Result<Reply, End> {
     match install(ctx.dll_mut(), api, class)? {
-        Some(atom) => Ok(Reply::Return(u32::from(atom))),
+        Some(atom) => {
+            if extra != 0 {
+                ctx.dll_mut().local.class_bytes.insert(atom, ClassExtra::zeroed(extra));
+            }
+            Ok(Reply::Return(u32::from(atom)))
+        }
         None => ctx.fail(WinError::CLASS_ALREADY_EXISTS, 0),
     }
 }
@@ -338,6 +353,104 @@ pub(super) fn require_encoding(api: &'static str, encoding: Encoding, class: Enc
     }
 }
 
+/// クラスの追加のバイト (cbClsExtra)。長さは登録したときの数のまま。
+#[derive(Clone, Debug, Default)]
+pub struct ClassExtra {
+    /// 登録した数。
+    length: u32,
+    /// 中身。
+    bytes: Box<[u8]>,
+}
+
+impl ClassExtra {
+    /// 0 の `length` バイト。
+    ///
+    /// # 契約
+    /// - 後: 長さが `length` で、中身は 0 @test(sake::guests classlong::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 長さは登録が確かめる (確保するだけ)
+    #[flux_rs::spec(fn(u32) -> ClassExtra)]
+    fn zeroed(length: u32) -> ClassExtra {
+        ClassExtra { length, bytes: vec![0; crate::guest::host_len(length)].into() }
+    }
+
+    /// 登録した数。
+    ///
+    /// # 契約
+    /// - 後: 登録した数 @test(sake::guests classlong::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 長さはどの値でも (写すだけ)
+    #[flux_rs::spec(fn(&Self) -> u32)]
+    pub(super) const fn length(&self) -> u32 {
+        self.length
+    }
+
+    /// `offset` からの 4 バイトを `value` にする。
+    ///
+    /// # 契約
+    /// - 後: 4 バイトが収まればその値になり、収まらなければ何も変えない @test(sake::guests classlong::the_default_host_matches_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 位置はどの値でも (範囲の外は何も変えない)
+    #[flux_rs::spec(fn(&mut Self, u32, u32))]
+    pub(super) fn set_long(&mut self, offset: u32, value: u32) {
+        if let Some(bytes) = super::words::piece_at(&mut self.bytes, offset) {
+            *bytes = value.to_le_bytes();
+        }
+    }
+
+    /// `offset` からの 2 バイトを読み、`new` があれば替える ([`super::words::exchanged`])。
+    ///
+    /// # 契約
+    /// - 拒む: 2 バイトが中身の外なら `None`
+    /// - 後: 前の値 @test(sake::guests classlong::the_default_host_matches_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 位置はどの値でも (範囲の外は `None`)
+    #[flux_rs::spec(fn(&mut Self, u32, Option<u16>) -> Option<u32>)]
+    pub(super) fn word(&mut self, offset: u32, new: Option<u16>) -> Option<u32> {
+        super::words::exchanged(&mut self.bytes, offset, new)
+    }
+
+    /// `offset` からの 4 バイト。
+    ///
+    /// # 契約
+    /// - 拒む: 4 バイトが中身の外なら `None`
+    /// - 後: その 4 バイト @test(sake::guests classlong::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 位置はどの値でも (範囲の外は `None`)
+    #[flux_rs::spec(fn(&Self, u32) -> Option<[u8; 4]>)]
+    pub(super) fn long(&self, offset: u32) -> Option<[u8; 4]> {
+        self.bytes.get(usize::try_from(offset).ok()?..)?.first_chunk().copied()
+    }
+}
+
+impl super::Local {
+    /// クラス `atom` の追加のバイト数。
+    ///
+    /// # 契約
+    /// - 後: 登録した追加のバイト数 (無ければ 0) @test(sake::guests classlong::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: アトムはどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, u16) -> u32)]
+    pub(super) fn class_extra(&self, atom: u16) -> u32 {
+        self.class_bytes.get(&atom).map_or(0, ClassExtra::length)
+    }
+
+    /// クラス `atom` を追加のバイトと共に消す。
+    ///
+    /// # 契約
+    /// - 後: クラスも追加のバイトも無い @test(sake::guests classlong::the_default_host_matches_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: アトムはどの値でも (表から消すだけ)
+    #[flux_rs::spec(fn(&mut Self, u16))]
+    pub(super) fn drop_class(&mut self, atom: u16) {
+        self.classes.remove(&atom);
+        self.class_bytes.remove(&atom);
+    }
+}
+
 impl User {
     /// 名前とモジュールでクラスを探す。
     ///
@@ -349,7 +462,7 @@ impl User {
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     #[flux_rs::spec(fn(&Self, &[u8], u32) -> Option<u16>)]
     pub fn find_class(&self, key: &[u8], instance: u32) -> Option<u16> {
-        self.local.classes.values().find(|class| class.key == key && class.instance == instance).map(|class| class.atom)
+        self.local.classes.values().find(|class| *class.key == *key && class.instance == instance).map(|class| class.atom)
     }
 }
 
@@ -367,7 +480,7 @@ mod tests {
         let proc_addr = 0x0040_1040;
         let key = class_key(b"SakeObserveWideClass".to_vec());
         let class = |encoding, proc_addr| Class {
-            encoding, key: key.clone(), name: b"SakeObserveWideClass".to_vec(), atom: 0, instance: owner, proc_addr,
+            encoding, key: key.clone().into_boxed_slice(), name: b"SakeObserveWideClass".to_vec(), atom: 0, instance: owner, proc_addr,
             style: 0, window_extra: 0, icon: 0, icon_small: SmallIcon::Absent, icon_replaced: false, background: 0, cursor: 0, menu_name: None, windows: Usage::default(),
         };
         let atom = install(&mut user, "RegisterClassExW", class(Encoding::Wide, proc_addr)).unwrap().unwrap();
