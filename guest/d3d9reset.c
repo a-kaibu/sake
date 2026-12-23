@@ -410,6 +410,11 @@ void entry(void) {
     texture = texture_of(16, 16, 0, D3DFMT_A8R8G8B8, MANAGED);
     line("vertices", SLOT(CALL6, dev, DEVICE9_CREATE_VERTEX_BUFFER)(dev, 256, 0, CORNER_FVF, MANAGED, (DWORD)&vertices, 0));
     line("indices", SLOT(CALL6, dev, DEVICE9_CREATE_INDEX_BUFFER)(dev, 64, 0, 101, MANAGED, (DWORD)&indices, 0));
+    /* 決めていない色の表の GetPaletteEntries は Windows がアクセス違反で落ちる。 */
+    {
+        static const DWORD COLORS[256];
+        line("palette", SLOT(CALL2, dev, DEVICE9_SET_PALETTE_ENTRIES)(dev, 3, (DWORD)COLORS));
+    }
     state("fresh");
     disturb();
     state("disturbed");
