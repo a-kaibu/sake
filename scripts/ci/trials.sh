@@ -113,7 +113,7 @@ if [ "${TRIALS_STAGES:-}" = true ]; then
     | xargs -d '\n' -n 1 -P "$(nproc)" bash -c 'IFS=$'"'"'\t'"'"' read -r sha codepage screen exe <<< "$1"; stage_one "$sha" "$codepage" "$screen" "$exe"' _
   update=()
   [ -n "${TRIAL_STAGES_UPDATE:-}" ] && update=(--update)
-  python3 -B scripts/ci/trial_stages.py check docs/trials.tsv docs/trial-scenes "$out/stages" docs/trial-stages.tsv "${update[@]}"
+  python3 -B scripts/ci/trial_stages.py check docs/trials.tsv docs/trial-scenes "$out/stages" docs/trial-stages.tsv docs/trial-bench "${TRIALS_ONLY:-}" "${update[@]}"
   exit
 fi
 

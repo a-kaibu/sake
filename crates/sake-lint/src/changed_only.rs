@@ -79,7 +79,7 @@ const KEPT: [&str; 7] = ["lint", "clippy", "test", "windows", "sake-windows", "w
 /// 性能のゲートと体験版を走らせる変更 (製品のソースは入らない)。
 const RARE: [&str; 2] = [
     "        \"trials\": trials(change) != set(),\n",
-    "        \"bench\": matches(change, r\"^(?:node/bench|crates/sake-(?:bench|census)/|docs/(?:bench|memory-budget)\\.json|scripts/ci/bench)\"),\n",
+    "        \"bench\": matches(change, r\"^(?:Cargo\\.toml$|\\.cargo/|rust-toolchain\\.toml$|node/bench|crates/sake-(?:bench|census|wasmi)/|docs/(?:bench|memory-budget)\\.json|scripts/ci/bench)\"),\n",
 ];
 /// 途中結果を残す段は main の run だけ (PR が残すと、他の PR から見えないものが置き場を埋める)。
 const SAVED: &str = "if: \"!cancelled() && github.ref == 'refs/heads/main'\"\n        uses: actions/cache/save@";
@@ -197,7 +197,8 @@ const WINDOWS_HOME: &str = "crates/sake-host-native/";
 const UTF8: &str = "      PYTHONUTF8: \"1\"\n";
 
 /// 台本に要る行: (台本, 行, 無いと起きること)。
-const LINES: [(&str, &str, &str); 12] = [
+const LINES: [(&str, &str, &str); 13] = [
+    (CI, "          TRIALS_ONLY: ${{ needs.scope.outputs.chosen-stages }}\n", "PR が変えていない体験版の題名の画面も確かめる (一本に 10 分まで)"),
     (CI, "      RUSTC_WRAPPER: ${{ github.workspace }}/scripts/ci/rustc-parallel.sh\n      CARGO_PROFILE_RELEASE_LTO: \"off\"\n", "体験版の sake を一つのスレッドの型の検査で作る (20 秒長い)"),
     (AFFECTED, "re.fullmatch(r\"docs/trial-(?:bench|input)/([0-9a-f]+)\\.(?:tsv|txt)\", path)) and change.new(path)}\n", "PR が変えていない体験版の基準も動かす (19 本で 5 分半)"),
     (CI, "        if: \"!cancelled() && needs.scope.outputs.chosen-trials != ''\"\n", "動かす体験版が無くても継続ベンチの段を走らせる"),
@@ -406,6 +407,7 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.edit(AFFECTED, |text| text.replace("trials(change) != set()", "True")),
         |repo| repo.edit(AFFECTED, |text| text.replace("docs/trial-(?:bench|input)/([0-9a-f]+)", "docs/trial-(?:bench)/([0-9a-f]+)")),
         |repo| in_job(repo, "trials", "      RUSTC_WRAPPER: ${{ github.workspace }}/scripts/ci/rustc-parallel.sh\n", ""),
+        |repo| in_job(repo, "trials", "${{ needs.scope.outputs.chosen-stages }}", "ALL"),
         |repo| in_job(repo, "trials", "chosen-trials != ''", "trials != ''"),
         |repo| in_job(repo, "trials", "${{ needs.scope.outputs.chosen-trials }}", "ALL"),
         |repo| in_job(repo, "trials", "        if: needs.scope.outputs.kikizake == 'true'\n        run: python3 scripts/ci/kikizake.py", "        run: python3 scripts/ci/kikizake.py"),

@@ -157,6 +157,15 @@ needless_pass_by_value = "allow"
 # 試験は CPU の始めの状態を走らせるごとに写して渡す (走らせた後の状態と比べるため)。
 large_types_passed_by_value = "allow"
 
+# 体験版・性能の数・Windows の記録との照合で翻訳したブロックを動かす実行器。輪で回す形 (portable-dispatch) は、命令を読む小さい関数を輪に
+# 埋め込めないと一命令ごとに何度も呼ぶ。単位を分けた release では埋め込めず、API の一回の呼び出しが 1073 でなく 4742 命令になっていた (2026-12-23)。
+[profile.release.package.wasmi]
+codegen-units = 1
+[profile.release.package.wasmi_core]
+codegen-units = 1
+[profile.release.package.wasmi_ir]
+codegen-units = 1
+
 # 配る sake_node.wasm の作り方 (scripts/ci/ship.sh)。全ての crate を一つに最適化し、関数の名前と標準ライブラリのデバッグ情報を
 # 外す。release は名前を残す (node/prof.mjs と --cpu-prof が関数の名前を引く)。速さは同じ (docs/measurements.md「配る wasm の大きさ」)。
 [profile.ship]

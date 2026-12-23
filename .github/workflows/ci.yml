@@ -51,6 +51,7 @@ jobs:
       sake-windows: ${{ steps.jobs.outputs.sake-windows }}
       trials: ${{ steps.jobs.outputs.trials }}
       chosen-trials: ${{ steps.jobs.outputs.chosen-trials }}
+      chosen-stages: ${{ steps.jobs.outputs.chosen-stages }}
       kikizake: ${{ steps.jobs.outputs.kikizake }}
       cross: ${{ steps.jobs.outputs.cross }}
       stages: ${{ steps.jobs.outputs.stages }}
@@ -380,9 +381,10 @@ jobs:
         run: scripts/ci/trials.sh
       - name: 題名の画面
         # 体験版ごとに Windows の記録と同じ題名の画面が出るかを、台帳 docs/trial-stages.tsv と照らす (毎朝と、台本か台帳を変えたとき)。
-        if: "!cancelled() && needs.scope.outputs.stages == 'true'"
+        if: "!cancelled() && needs.scope.outputs.chosen-stages != ''"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TRIALS_ONLY: ${{ needs.scope.outputs.chosen-stages }}
           TRIALS_STAGES: "true"
         run: scripts/ci/trials.sh
       - name: 体験版のプロファイルと数

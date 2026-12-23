@@ -399,8 +399,8 @@ fn main() {
         for files, wanted in (({"README.md": "x"}, set()), ({MENU: "x"}, {"test", "kani", "flux", "wasm"}),
                               ({"crates/sake-cpu/src/lib.rs": "x"}, {"oracle", "oracle-cpu", "kani", "flux", "wasm"}), ({"crates/sake-x64/src/new.rs": "x"}, {"oracle", "oracle-cpu", "flux", "wasm"}),
                               ({"crates/sake-win64/src/types/win32.tsv": "x"}, {"oracle", "oracle-types", "wasm"}), ({"checks/sst/build.sh": "x"}, {"oracle", "oracle-cpu"}), ({"checks/sail-x86/a.py": "x"}, set()),
-                              ({"crates/sake-new/build.rs": "x"}, {"flux", "wasm"}), ({"crates/sake-lint/src/new.rs": "x"}, set()), ({"crates/sake/tests/menu.rs": "x"}, {"test"}), ({"rust-toolchain.toml": "x"}, {"test", "windows", "sake-windows", "oracle", "oracle-cpu", "oracle-types", "kani", "flux", "wasm", "shipped"}),
-                              ({"docs/api-evidence.toml": "y"}, set()), ({"docs/trial-bench/a.tsv": "x"}, {"trials"}), ({"scripts/ci/trial_bench.py": "x"}, {"trials"}), ({"docs/trials.tsv": "x"}, {"trials", "cross", "stages"}), ({"docs/trial-scenes/a/plan.txt": "x"}, {"stages"}), ({"docs/trial-stages.tsv": "x"}, {"stages"}), ({"docs/bench.json": "x"}, {"bench"}),
+                              ({"crates/sake-new/build.rs": "x"}, {"flux", "wasm"}), ({"crates/sake-lint/src/new.rs": "x"}, set()), ({"crates/sake/tests/menu.rs": "x"}, {"test"}), ({"Cargo.toml": "y"}, {"bench", "test", "kani", "wasm", "shipped"}), ({"rust-toolchain.toml": "x"}, {"bench", "test", "windows", "sake-windows", "oracle", "oracle-cpu", "oracle-types", "kani", "flux", "wasm", "shipped"}),
+                              ({"docs/api-evidence.toml": "y"}, set()), ({"docs/trial-bench/a.tsv": "x"}, {"trials"}), ({"scripts/ci/trial_bench.py": "x"}, {"trials"}), ({"docs/trials.tsv": "x"}, {"trials", "cross", "stages"}), ({"docs/trial-scenes/ab/plan.txt": "x"}, {"stages"}), ({"docs/trial-stages.tsv": "x"}, {"stages"}), ({"docs/bench.json": "x"}, {"bench"}),
                               ({"crates/sake-linux/tests/arm64.rs": "x"}, {"arm64"}), ({"guest/linux/cat.c": "x"}, {"arm64"}),
                               ({"guest/alpha.c": "x"}, {"test", "windows"}), ({"crates/sake-host-native/src/lib.rs": "x"}, {"sake-windows", "flux"})):
             with self.subTest(files):
@@ -430,6 +430,14 @@ fn main() {
                               ({affected.CI: "name: CI\njobs:\n  trials:\n    name: trials\n"}, {"SAMPLE"})):
             with self.subTest(files):
                 self.assertEqual(affected.trials(self.change(files)), wanted)
+
+    def test_a_pull_request_judges_only_the_title_screens_it_changes(self):
+        ledger = "# 段\naa11\tnone\nbb22\tnone\n"
+        self.commit({"docs/trial-stages.tsv": ledger})
+        for files, wanted in (({"docs/trial-scenes/aa11/plan.txt": "x"}, {"aa11"}), ({"docs/trial-stages.tsv": ledger.replace("bb22\tnone", "bb22\ttitle")}, {"bb22"}),
+                              ({"scripts/ci/trial_stages.py": "y"}, {"SAMPLE"}), ({"docs/trial-bench/aa11.tsv": "y"}, set()), ({"scripts/ci/trial_bench.py": "y"}, set())):
+            with self.subTest(files):
+                self.assertEqual(affected.stages(self.change(files)), wanted)
 
     def test_wasm_build_includes_linux_personality(self):
         for path in ("crates/sake-linux/src/lib.rs", "crates/sake-linux/Cargo.toml"):

@@ -832,6 +832,17 @@ def trials(change):
     return found
 
 
+def stages(change):
+    """題名の画面に着くかを確かめる体験版: 台本・記録・台帳・一覧・入れ方の行を変えたものの sha。着いたかを決める仕掛けを変えたときは SAMPLE も。"""
+    found = {match[1] for path in change.files if (match := re.match(r"docs/trial-scenes/([0-9a-f]+)/", path)) and change.new(path)}
+    for path in ("docs/trials.tsv", "docs/trial-installs.tsv", "docs/trial-stages.tsv"):
+        if path in change.files:
+            found |= {row.split("\t")[0] for row in change.added(path) if row and not row.startswith("#")} or {"SAMPLE"}
+    if rewritten(change, "trials") or matches(change, r"^scripts/ci/(?:trials\.sh|(?:test_)?trial_(?:scenes|stages)\.py)$"):
+        found.add("SAMPLE")
+    return found
+
+
 def jobs(change, tests, proofs):
     """ジョブの名前 -> この変更で要るか。`change` が None なら全て。
 
@@ -849,9 +860,9 @@ def jobs(change, tests, proofs):
         "trials": trials(change) != set(),
         "kikizake": matches(change, KIKIZAKE) or rewritten(change, "trials"),
         "cross": matches(change, r"^(?:docs/(?:trials\.tsv$|trial-input/)|scripts/ci/trials\.sh$)"),
-        "stages": matches(change, r"^(?:docs/(?:trials\.tsv|trial-installs\.tsv|trial-stages\.tsv|trial-scenes/.*)$|scripts/ci/(?:trials\.sh|trial_(?:scenes|stages)\.py)$)"),
+        "stages": stages(change) != set(),
         "oracle": any(matches(change, wanted) for wanted in ORACLES.values()),
-        "bench": matches(change, r"^(?:node/bench|crates/sake-(?:bench|census)/|docs/(?:bench|memory-budget)\.json|scripts/ci/bench)"),
+        "bench": matches(change, r"^(?:Cargo\.toml$|\.cargo/|rust-toolchain\.toml$|node/bench|crates/sake-(?:bench|census|wasmi)/|docs/(?:bench|memory-budget)\.json|scripts/ci/bench)"),
         "kani": proofs is None or bool(proofs) or matches(change, r"^guest/crt/"),
         "flux": flux is None or bool(flux),
         "wasm": matches(change, WASM),
@@ -968,6 +979,7 @@ def main(argv):
                 print(f"{name}={'true' if wanted else 'false'}")
             # 継続ベンチで動かす体験版 (scripts/ci/trial_bench.py chosen の <選ぶ体験版>)。
             print(f"chosen-trials={'ALL' if change is None else ' '.join(sorted(trials(change)))}")
+            print(f"chosen-stages={'ALL' if change is None else ' '.join(sorted(stages(change)))}")
             shown = {"試験": tests, "証明": proofs}
             print("、".join(f"{what} {'全て' if some is None else f'{len(some)} 件'}" for what, some in shown.items()), file=sys.stderr)
         case _:
