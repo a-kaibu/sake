@@ -16,7 +16,7 @@ use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
+use crate::win::error::{Side, WinError};
 use crate::win::handles::{Handle, Object};
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::file::{issue, writing};
@@ -380,7 +380,7 @@ pub(super) fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [hand
         Err(error) => return ctx.fail(error, FALSE),
     };
     if reading && let Err(fault) = abi::probe(ctx.process(), ctx.env(), buffer, host_len(len), access).or_fault()? {
-        return ctx.fail(WinError::of_buffer(fault), FALSE);
+        return ctx.fail(WinError::of_buffer(fault, Side::Out), FALSE);
     }
     let event = match event_of(ctx, signal) {
         Ok(event) => event,
@@ -420,7 +420,7 @@ pub(super) fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [hand
     }
     let mut data = vec![0u8; if reading { 0 } else { host_len(len) }];
     if let Err(fault) = abi::read_into(ctx.process(), ctx.env(), buffer, &mut data).or_fault()? {
-        return ctx.fail(WinError::of_written(fault), FALSE);
+        return ctx.fail(WinError::of_buffer(fault, Side::In), FALSE);
     }
     if len == 0 {
         return finish(ctx, &overlap, Status::Success, 0);

@@ -1,26 +1,34 @@
 /*
- * 名前を探す縦断シナリオ (kernel32 の SearchPathA/W・NeedCurrentDirectoryForExePathA/W)。体験版 9ecf (吉里吉里2) は、DirectSound の装置の
- * 駆動部の名前を SearchPathA で探し、ファイルの版を調べる。
+ * 道筋の長い名前と短い名前、名前を探す縦断シナリオ (kernel32 の GetLongPathNameA/W・GetShortPathNameA/W・SearchPathA/W・
+ * GetTempFileNameW・NeedCurrentDirectoryForExePathA/W)。
  *
- * 作業用のディレクトリ sp.dir を作って現在のディレクトリにし、その下にファイルとディレクトリを置く。現在のディレクトリの名前は
- * 実行する場所で変わるので、答えの始まりがそれなら <here> と書き、長さはその分を引いて書く。
+ * 作業用のディレクトリ sp.dir を作って現在のディレクトリにし、その下に短い名前と長い名前のファイルとディレクトリを置く。現在の
+ * ディレクトリの名前は実行する場所で変わるので、答えの始まりがそれなら <here> と書き、長さはその分を引いて書く。
  *
- * - 置き場所を渡す (一つ・二つ・無いもの・空) と渡さない、拡張子 (NULL・.tmp・点の無いもの、名前に拡張子があるとき)、
+ * - 長い名前・短い名前: 相対・完全な名前、大文字と小文字の違い、区切りの重なりと / と . と ..、終わりの区切り、無い名前、空、NULL、
+ *   入れ物の大きさ (0・1・ちょうど・一つ足りない)、入力と同じ入れ物。
+ * - 探す: 置き場所を渡す (一つ・二つ・無いもの・空) と渡さない、拡張子 (NULL・.tmp・点の無いもの、名前に拡張子があるとき)、
  *   ディレクトリ、道筋のある名前、完全な名前、入れ物の大きさ、最後の部分の指す所。
- * - 現在のディレクトリを探すか。環境変数で探さないと決めたとき。
  *
  * 各呼び出しの前に最後のエラーを 1234 にする。
  */
 #include "out.h"
 
 typedef unsigned short WCHAR;
+typedef unsigned int UINT;
 
+IMPORT DWORD WINAPI GetLongPathNameA(LPCSTR name, char *out, DWORD size);
+IMPORT DWORD WINAPI GetLongPathNameW(const WCHAR *name, WCHAR *out, DWORD size);
+IMPORT DWORD WINAPI GetShortPathNameA(LPCSTR name, char *out, DWORD size);
+IMPORT DWORD WINAPI GetShortPathNameW(const WCHAR *name, WCHAR *out, DWORD size);
 IMPORT DWORD WINAPI SearchPathA(LPCSTR places, LPCSTR name, LPCSTR extension, DWORD size, char *out, char **part);
 IMPORT DWORD WINAPI SearchPathW(const WCHAR *places, const WCHAR *name, const WCHAR *extension, DWORD size, WCHAR *out, WCHAR **part);
+IMPORT UINT WINAPI GetTempFileNameW(const WCHAR *directory, const WCHAR *prefix, UINT unique, WCHAR *out);
 IMPORT BOOL WINAPI NeedCurrentDirectoryForExePathA(LPCSTR name);
 IMPORT BOOL WINAPI NeedCurrentDirectoryForExePathW(const WCHAR *name);
 IMPORT DWORD WINAPI GetCurrentDirectoryA(DWORD size, char *out);
 IMPORT BOOL WINAPI SetCurrentDirectoryA(LPCSTR name);
+IMPORT DWORD WINAPI GetFileAttributesA(LPCSTR name);
 IMPORT BOOL WINAPI SetEnvironmentVariableA(LPCSTR name, LPCSTR value);
 
 #define MARK 1234u
@@ -105,6 +113,36 @@ static void show(DWORD result, DWORD error) {
     }
 }
 
+typedef enum { LONG_NAME, SHORT_NAME } KIND;
+
+static void ask(KIND kind, LPCSTR name, DWORD size) {
+    DWORD result;
+    DWORD error;
+    const WCHAR *wide = widened(wide_one, name);
+    put(kind == LONG_NAME ? "long [" : "short [");
+    if (name == NULL) {
+        put("NULL");
+    } else {
+        put_path(name);
+    }
+    put("]");
+    put_value(" size", size);
+    fill();
+    SetLastError(MARK);
+    result = kind == LONG_NAME ? GetLongPathNameA(name, text_a, size) : GetShortPathNameA(name, text_a, size);
+    error = GetLastError();
+    put(" a:");
+    show(result, error);
+    fill();
+    SetLastError(MARK);
+    result = kind == LONG_NAME ? GetLongPathNameW(wide, text_w, size) : GetShortPathNameW(wide, text_w, size);
+    error = GetLastError();
+    narrowed();
+    put(" w:");
+    show(result, error);
+    put("\r\n");
+}
+
 static void full(char *out, LPCSTR tail) {
     DWORD i;
     DWORD j;
@@ -116,8 +154,81 @@ static void full(char *out, LPCSTR tail) {
     }
 }
 
+static void names(void) {
+    static const char *const NAMES[] = {
+        "ab.tmp", "AB.TMP", "Mixed Case Name.text", "mixed case name.TEXT", "Long Directory", "long directory\\inner file.text", "LONG DIRECTORY\\", "Long Directory\\\\inner file.text",
+        "Long Directory/inner file.text", ".\\ab.tmp", "Long Directory\\..\\ab.tmp", ".", "..\\sp.dir", "missing.tmp", "missing.dir\\ab.tmp", "", "a|b", "ab.tmp\\", "\\", "C:\\", "c:\\windows\\SYSTEM32",
+        "C:\\WINDOWS", "Q:\\x", NULL,
+    };
+    static const DWORD SIZES[] = {0, 1, 6, 7, 8};
+    DWORD i;
+    DWORD kind;
+    for (kind = 0; kind < 2; kind++) {
+        for (i = 0; i < sizeof NAMES / sizeof NAMES[0]; i++) {
+            ask((KIND)kind, NAMES[i], ROOM - 1);
+        }
+        full(other_a, "\\MIXED case NAME.text");
+        ask((KIND)kind, other_a, ROOM - 1);
+        for (i = 0; i < sizeof SIZES / sizeof SIZES[0]; i++) {
+            ask((KIND)kind, "AB.TMP", SIZES[i]);
+        }
+        fill();
+        full(text_a, "\\long directory");
+        SetLastError(MARK);
+        i = kind == 0 ? GetLongPathNameA(text_a, text_a, ROOM) : GetShortPathNameA(text_a, text_a, ROOM);
+        put("same_buffer");
+        show(i, GetLastError());
+        SetLastError(MARK);
+        i = kind == 0 ? GetLongPathNameA("ab.tmp", NULL, 0) : GetShortPathNameA("ab.tmp", NULL, 0);
+        put_value(" null", i);
+        put_value(" error", GetLastError());
+        put("\r\n");
+    }
+}
+
 static void make(LPCSTR name) {
     CloseHandle(CreateFileA(name, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0x80u, NULL));
+}
+
+/* 8.3 の形かどうかの境目: 名前の大文字と小文字を変えて尋ね、本当の綴りに直るかを見る。 */
+static void shapes(void) {
+    static const char *const NAMES[] = {
+        "Abcdefgh.Txt", "Abcdefghi.Txt", "Abcdefgh.Text", "Abc", "Abc.D", "A.b.c", "Ab c.Txt", "Ab+c.Txt", "Ab,c.Txt", "Ab;c.Txt", "Ab=c.Txt", "Ab[c.Txt", "Ab]c.Txt", "Ab~c.Txt", "Ab~1.Txt", "Ab-c.Txt",
+        "Ab_c.Txt", "Ab!c.Txt", "Ab#c.Txt", "Ab$c.Txt", "Ab%c.Txt", "Ab&c.Txt", "Ab'c.Txt", "Ab(c).Txt", "Ab@c.Txt", "Ab^c.Txt", "Ab`c.Txt", "Ab{c}.Txt", ".Abc", ".Abcdefghij", "Abcdefgh1", "Ab.T+t",
+        "Ab.T t", "Ab~.Txt", "Abcdef~1.Txt", "Abcdefg~1.Txt", "Ab\xE9.Txt", "\xC9.Txt",
+    };
+    char lower[32];
+    char nested[64];
+    DWORD i;
+    DWORD k;
+    for (i = 0; i < sizeof NAMES / sizeof NAMES[0]; i++) {
+        make(NAMES[i]);
+        for (k = 0; k == 0 || NAMES[i][k - 1] != 0; k++) {
+            lower[k] = NAMES[i][k] >= 'A' && NAMES[i][k] <= 'Z' ? (char)(NAMES[i][k] + 32) : NAMES[i][k];
+        }
+        ask(LONG_NAME, lower, ROOM - 1);
+        ask(SHORT_NAME, lower, ROOM - 1);
+        for (k = 0; k == 0 || NAMES[i][k - 1] != 0; k++) {
+            nested[k] = NAMES[i][k];
+        }
+        DeleteFileA(NAMES[i]);
+        /* 途中の部分でも同じか。 */
+        if (i < 8) {
+            DWORD at = k - 1;
+            static const char TAIL[] = "\\In.Txt";
+            CreateDirectoryA(NAMES[i], NULL);
+            for (k = 0; k < sizeof TAIL; k++) {
+                nested[at + k] = TAIL[k];
+            }
+            make(nested);
+            for (k = 0; nested[k] != 0; k++) {
+                nested[k] = nested[k] >= 'A' && nested[k] <= 'Z' ? (char)(nested[k] + 32) : nested[k];
+            }
+            ask(LONG_NAME, nested, ROOM - 1);
+            DeleteFileA(nested);
+            RemoveDirectoryA(NAMES[i]);
+        }
+    }
 }
 
 static void search(LPCSTR places, LPCSTR name, LPCSTR extension, DWORD size) {
@@ -240,6 +351,34 @@ static void searches(void) {
     }
 }
 
+static void temporary(LPCSTR directory, LPCSTR prefix, UINT unique) {
+    DWORD result;
+    DWORD error;
+    fill();
+    SetLastError(MARK);
+    result = GetTempFileNameW(widened(wide_one, directory), widened(wide_two, prefix), unique, text_w);
+    error = GetLastError();
+    narrowed();
+    put("temporary [");
+    put_path(directory);
+    put("] [");
+    put(prefix);
+    put("]");
+    put_value(" unique", unique);
+    if ((unique & 0xFFFF) == 0) {
+        put_value(" made", result != 0);
+        put_value(" exists", GetFileAttributesA(text_a) != 0xFFFFFFFFu);
+        DeleteFileA(text_a);
+    } else {
+        /* 答えは番号なので、名前の長さとして引かない。 */
+        put_value(" number", result);
+        put_value(" error", error);
+        put(" text=");
+        put_path(text_a[0] == '~' ? "~" : text_a);
+    }
+    put("\r\n");
+}
+
 static void executables(void) {
     static const char *const NAMES[] = {"ab.exe", ".\\ab.exe", "C:\\ab.exe", "x/y", "C:ab", ""};
     DWORD i;
@@ -259,14 +398,29 @@ static void executables(void) {
 
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
-    put("searchname: start\r\n");
+    put("searchpath: start\r\n");
     CreateDirectoryA("sp.dir", NULL);
     SetCurrentDirectoryA("sp.dir");
     here_length = GetCurrentDirectoryA(sizeof here, here);
     make("ab.tmp");
+    make("Mixed Case Name.text");
     CreateDirectoryA("Long Directory", NULL);
     make("Long Directory\\inner file.text");
+    names();
+    shapes();
     searches();
+    temporary(".", "pre", 0x1234);
+    temporary(here, "prefix", 0x12345678u);
+    temporary("Long Directory\\", "", 1);
+    temporary("missing", "pre", 7);
+    temporary(".", "pre", 0);
+    temporary("missing", "pre", 0);
+    temporary("ab.tmp", "pre", 9);
+    temporary("ab.tmp", "pre", 0);
+    temporary("a|b", "pre", 9);
+    temporary("", "pre", 9);
+    temporary(".\\\\", "a|b", 9);
+    temporary(".", "a.b", 0xFFFF0000u);
     executables();
     /* 現在のディレクトリを探さないと決めた環境 (値は問わないかも見る)。 */
     SetEnvironmentVariableA("NoDefaultCurrentDirectoryInExePath", "1");
@@ -276,9 +430,10 @@ void entry(void) {
     SetEnvironmentVariableA("NoDefaultCurrentDirectoryInExePath", NULL);
     DeleteFileA("Long Directory\\inner file.text");
     RemoveDirectoryA("Long Directory");
+    DeleteFileA("Mixed Case Name.text");
     DeleteFileA("ab.tmp");
     SetCurrentDirectoryA("..");
     RemoveDirectoryA("sp.dir");
-    put("searchname: end\r\n");
+    put("searchpath: end\r\n");
     ExitProcess(42);
 }

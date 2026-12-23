@@ -1,7 +1,7 @@
 //! 在るファイルを名前で探す (kernel32 の `SearchPathA`・`SearchPathW`・`NeedCurrentDirectoryForExePathA`・`NeedCurrentDirectoryForExePathW`)。
 //! winmm の mmioOpen も使う。
 //!
-//! Windows 実機 (guest/searchname.golden の search、guest/mmioname.golden の search.*) で測った:
+//! Windows 実機 (guest/searchpath.golden の search、guest/mmioname.golden の search.*) で測った:
 //! - 所を書いていない名前は、中にディレクトリを含んでも、渡した所を順に (`;` で分ける) 探す。所を渡さなければ実行ファイルの
 //!   ディレクトリから順に。ドライブの根か区切りで始まる名前と、始めの部分が `.`・`..` で後に区切りの続く名前は、現在のディレクトリからだけ。
 //!   `C:ab` のようにドライブだけを書いた名前は見つからない。
@@ -117,7 +117,7 @@ fn dots_only(name: &[u16]) -> bool {
 ///
 /// # 契約
 /// - 拒む: 最後の部分が空白で終わるか、点を一つ捨てても点か空白で終われば `None` (その名前のディレクトリは無い)
-/// - 後: 最後の部分が `.` か `..` か、点で終わらなければそのまま、他は終わりの点を一つ除いたもの @test(listed_places_lose_one_dot) @test(sake::guests searchname::the_default_host_matches_windows)
+/// - 後: 最後の部分が `.` か `..` か、点で終わらなければそのまま、他は終わりの点を一つ除いたもの @test(listed_places_lose_one_dot) @test(sake::guests searchpath::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&[u16]) -> Option<&[u16]>)]
@@ -133,7 +133,7 @@ fn place_dir(place: &[u16]) -> Option<&[u16]> {
 ///
 /// # 契約
 /// - 拒む: [`resolve_wide`] の扱わない所なら `api` の `Unsupported`
-/// - 後: 並びが空なら空。他は `;` で分けた各々の所 (空の所は現在のディレクトリ、使えない名前と [`place_dir`] の断るものは飛ばす) @test(sake::guests searchname::the_default_host_matches_windows)
+/// - 後: 並びが空なら空。他は `;` で分けた各々の所 (空の所は現在のディレクトリ、使えない名前と [`place_dir`] の断るものは飛ばす) @test(sake::guests searchpath::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (道筋を作るだけ)
 #[flux_rs::spec(fn(&Ctx<Kernel32>, &str, &[u16]) -> Result<Vec<HostPath>, End>)]
@@ -172,7 +172,7 @@ struct Located {
 ///
 /// # 契約
 /// - 拒む: 扱わない名前か、記憶域の失敗なら `End`
-/// - 後: 初めに在ったファイルかディレクトリの完全な名前。使えない名前と、どこにも無い名前は `None` @test(sake::guests searchname::the_default_host_matches_windows) @test(sake::guests mmioname::the_default_host_matches_windows)
+/// - 後: 初めに在ったファイルかディレクトリの完全な名前。使えない名前と、どこにも無い名前は `None` @test(sake::guests searchpath::the_default_host_matches_windows) @test(sake::guests mmioname::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 探す途中で止まる
 ///
@@ -252,7 +252,7 @@ pub(in crate::win) fn find(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, n
 ///
 /// # 契約
 /// - 拒む: [`MAX_TEXT`] を超える長さか、[`decode`] の扱わない文字なら `api` の `Unsupported`。kome の失敗は `End`
-/// - 後: 単位の並び (A 版は `code_page` から)。NULL は `None`。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::guests searchname::the_default_host_matches_windows)
+/// - 後: 単位の並び (A 版は `code_page` から)。NULL は `None`。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::guests searchpath::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読む途中で止まる
 ///
@@ -283,7 +283,7 @@ pub(super) fn read_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, cha
 ///
 /// # 契約
 /// - 拒む: [`MAX_TEXT`] を超える長さなら `api` の `Unsupported`。kome の失敗は `End`
-/// - 後: 終わりの 0 の前のバイトの並び。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::guests searchname::the_default_host_matches_windows)
+/// - 後: 終わりの 0 の前のバイトの並び。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::guests searchpath::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 ///
@@ -314,7 +314,7 @@ struct Search {
 ///
 /// # 契約
 /// - 拒む: [`read_units`] と [`locate`] の拒むもの、答えの文字がコードページに無ければ `Unsupported`
-/// - 後: 名前が NULL か、空か、空白だけなら 0 と ERROR_INVALID_PARAMETER、見つからなければ 0 と ERROR_FILE_NOT_FOUND。見つかれば、入れ物に収まるなら名前と終わりの 0 を書いて名前の部分の番地を `part` に書き長さを返し、収まらなければ終わりの 0 を含めた長さを返す (最後のエラーは変えない)。W 版の失敗と不足は `part` を NULL にし、不足 (大きさ 0 を除く) と既定の並びを探した失敗は空の名前を書く @test(sake::guests searchname::the_default_host_matches_windows)
+/// - 後: 名前が NULL か、空か、空白だけなら 0 と ERROR_INVALID_PARAMETER、見つからなければ 0 と ERROR_FILE_NOT_FOUND。見つかれば、入れ物に収まるなら名前と終わりの 0 を書いて名前の部分の番地を `part` に書き長さを返し、収まらなければ終わりの 0 を含めた長さを返す (最後のエラーは変えない)。W 版の失敗と不足は `part` を NULL にし、不足 (大きさ 0 を除く) と既定の並びを探した失敗は空の名前を書く @test(sake::guests searchpath::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -379,7 +379,7 @@ struct Written {
 ///
 /// # 契約
 /// - 拒む: 答えの文字がコードページに無ければ `api` の `Unsupported`
-/// - 後: 名前と終わりの 0 のバイト、その長さ、名前の部分の始まり @test(sake::guests searchname::the_default_host_matches_windows)
+/// - 後: 名前と終わりの 0 のバイト、その長さ、名前の部分の始まり @test(sake::guests searchpath::the_default_host_matches_windows)
 fn written(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, found: &Located) -> Result<Written, End> {
     let counted = |count: usize| u32::try_from(count).map_err(|_| unsupported(api, Kernel32Case::TextTooLong));
     let head = found.text.get(..found.part).unwrap_or_default();
@@ -404,7 +404,7 @@ fn written(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, found: 
 ///
 /// # 契約
 /// - 拒む: コードページに無い文字なら `api` の `Unsupported`
-/// - 後: [`encode_units`] のバイトと終わりの 0 @test(sake::guests searchname::the_default_host_matches_windows)
+/// - 後: [`encode_units`] のバイトと終わりの 0 @test(sake::guests searchpath::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
 #[flux_rs::spec(fn(&Ctx<Kernel32>, &str, &[u16]) -> Result<Vec<u8>, End>)]
@@ -423,7 +423,7 @@ pub(super) fn ansi(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, text: &[u16])
 ///
 /// # 契約
 /// - 拒む: [`search_path`] の拒むもの
-/// - 後: [`search_path`] の答え @test(sake::guests searchname::the_default_host_matches_windows)
+/// - 後: [`search_path`] の答え @test(sake::guests searchpath::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -437,7 +437,7 @@ fn search_path_a(ctx: &mut Ctx<'_, '_, Kernel32>, (places, name, extension, size
 ///
 /// # 契約
 /// - 拒む: [`search_path`] の拒むもの
-/// - 後: [`search_path`] の答え @test(sake::guests searchname::the_default_host_matches_windows)
+/// - 後: [`search_path`] の答え @test(sake::guests searchpath::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -451,7 +451,7 @@ fn search_path_w(ctx: &mut Ctx<'_, '_, Kernel32>, (places, name, extension, size
 ///
 /// # 契約
 /// - 拒む: 環境変数 `NoDefaultCurrentDirectoryInExePath` があるとき、[`read_text`] の拒むもの
-/// - 後: その環境変数が無ければ TRUE、あれば名前が `\` を含むか。最後のエラーは変えない @test(sake::guests searchname::the_default_host_matches_windows)
+/// - 後: その環境変数が無ければ TRUE、あれば名前が `\` を含むか。最後のエラーは変えない @test(sake::guests searchpath::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる
 ///
@@ -470,7 +470,7 @@ fn need_current_directory(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, ch
 ///
 /// # 契約
 /// - 拒む: [`need_current_directory`] の拒むもの
-/// - 後: [`need_current_directory`] の答え @test(sake::guests searchname::the_default_host_matches_windows)
+/// - 後: [`need_current_directory`] の答え @test(sake::guests searchpath::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる
 ///
@@ -484,7 +484,7 @@ fn need_current_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) ->
 ///
 /// # 契約
 /// - 拒む: [`need_current_directory`] の拒むもの
-/// - 後: [`need_current_directory`] の答え @test(sake::guests searchname::the_default_host_matches_windows)
+/// - 後: [`need_current_directory`] の答え @test(sake::guests searchpath::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる
 ///

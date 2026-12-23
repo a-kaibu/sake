@@ -460,6 +460,17 @@ impl FromArg for u32 {
     }
 }
 
+/// WORD の引数 (ATOM など)。上の 16 ビットは、呼び出し元の置いた余りで意味が無い。
+impl FromArg for u16 {
+    ///
+    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+    #[flux_rs::spec(fn(u32) -> Self)]
+    fn from_arg(raw: u32) -> Self {
+        let [low, high, _, _] = raw.to_le_bytes();
+        u16::from_le_bytes([low, high])
+    }
+}
+
 impl FromArg for i32 {
     ///
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
