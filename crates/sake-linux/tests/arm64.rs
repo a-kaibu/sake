@@ -3,6 +3,9 @@
 //! とも比べ、無作為な操作の並びも確かめる (scripts/ci/arm64-linux.sh)。
 
 #[cfg(all(target_os = "linux", target_arch = "aarch64"))]
+#[path = "real/program.rs"]
+mod program;
+#[cfg(all(target_os = "linux", target_arch = "aarch64"))]
 mod real;
 
 #[cfg(test)]
@@ -13,7 +16,9 @@ mod arm64 {
     use proptest::prelude::*;
     use proptest::strategy::ValueTree as _;
     use proptest::test_runner::TestRunner;
+    use sake::host::Clock as _;
     use sake_host_fake::{Behavior, FakeHost};
+    use sake_linux::disk::home;
     use sake_linux::end::{End, Unsupported};
     use sake_linux::input::Whole;
     use sake::run::{Reference, WideExecutor};
@@ -89,7 +94,8 @@ mod arm64 {
         let environment = environment.each_ref().map(CString::as_c_str);
         let contents = Contents { path: words[0], arguments: &words, environment: &environment, identity };
         let mut host = FakeHost::new(Behavior::default());
-        let outcome = run(&mut host, &mut Whole(&case.input), Arm64::new(executor), case.exe, contents, Options { step_limit: STEPS, ..Options::default() });
+        let mut disk = home(identity, host.wall()).unwrap();
+        let outcome = run(&mut host, &mut Whole(&case.input), &mut disk, Arm64::new(executor), case.exe, contents, Options { step_limit: STEPS, ..Options::default() });
         (outcome.end, outcome.steps, host.stdout().to_vec(), host.stderr().to_vec())
     }
 
@@ -292,7 +298,8 @@ mod arm64 {
         use std::path::Path;
 
         use super::*;
-        use crate::real::{Ended, Finish, Tried, compile, ended};
+        use crate::program::{compile, ended};
+        use crate::real::{Ended, Finish, Tried};
 
         /// `case` を、どの機械でも同じ条件の Linux で動かした記録の形と、そのときの識別。
         fn native(case: &Case, limit: usize) -> Tried<(String, Identity)> {

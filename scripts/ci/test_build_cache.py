@@ -61,11 +61,27 @@ class Times(unittest.TestCase):
         # 配る設定で作るジョブには、作るものを変える設定を渡さない。
         self.assertEqual(build_cache.settings(root, shipped=True, posix=True), {"RUSTC_WRAPPER": wrapper})
         unit = ("--cfg", 'feature="unit"')
-        for crate, given, wanted in (("sake", (), "-Zthreads=4 sake"), ("sake", unit, "--cfg feature=\"unit\" -Zthreads=4 --cfg test --cap-lints allow sake"),
+        for crate, given, wanted in (("sake", (), "-Zthreads=4 sake"), ("sake", unit, "--cfg feature=\"unit\" -Zthreads=4 -Zinline-mir=yes -Zmir-opt-level=2 --cfg test --cap-lints allow sake"),
                                      ("sake_cpu", (), " "), ("serde", unit, "--cfg feature=\"unit\" ")):
             with self.subTest(crate, given=given):
                 # rustc の代わりに、渡された旗と RUSTC_BOOTSTRAP を書く。
                 made = subprocess.run([wrapper, "bash", "-c", 'echo "${@:3} ${RUSTC_BOOTSTRAP:-}"', "rustc", "--crate-name", crate, *given], check=True, capture_output=True, text=True)
+                self.assertEqual(made.stdout, f"{wanted}\n")
+
+    def test_the_library_is_linted_once(self):
+        wrapper = build_cache.settings(Path(build_cache.__file__).parents[2], posix=True)["RUSTC_WRAPPER"]
+        tools = {name: self.root / name for name in ("clippy-driver", "rustc")}
+        for name, tool in tools.items():
+            tool.write_text(f'#!/usr/bin/env bash\necho "{name} $*"\n', encoding="utf-8")
+            tool.chmod(0o755)
+        library = ("--crate-name", "sake", "crates/sake/src/lib.rs", "--edition=2024")
+        # ライブラリの形は、clippy の代わりに、続けて渡される rustc で検査する。
+        for given, wanted in ((library, f"rustc {' '.join(library)} -Zthreads=4 -D warnings"),
+                              ((*library, "--test", "-C"), f"clippy-driver {tools['rustc']} {' '.join(library)} --test -C -Zthreads=4"),
+                              (("--crate-name", "sake", "crates/sake-cli/src/main.rs"), f"clippy-driver {tools['rustc']} --crate-name sake crates/sake-cli/src/main.rs -Zthreads=4"),
+                              (("--crate-name", "sake_cpu", "x.rs"), f"clippy-driver {tools['rustc']} --crate-name sake_cpu x.rs")):
+            with self.subTest(given):
+                made = subprocess.run([wrapper, tools["clippy-driver"], tools["rustc"], *given], check=True, capture_output=True, text=True)
                 self.assertEqual(made.stdout, f"{wanted}\n")
 
     def test_unchanged_sources_keep_every_time(self):
@@ -88,6 +104,17 @@ class Trimmed(unittest.TestCase):
             self.assertEqual(build_cache.trim(root), 10)
             left = {path.relative_to(build).as_posix() for path in build.rglob("*") if path.is_file()}
             self.assertEqual(files - left, {"1/out/abort-1", "2/out/sake-2.exe"})
+
+    def test_other_targets_are_kept_only_where_they_are_shipped(self):
+        for host, wanted in ((False, {"wasm32-unknown-unknown", "release", "debug"}), (True, {"debug"})):
+            with self.subTest(host=host), tempfile.TemporaryDirectory() as scratch:
+                root = Path(scratch)
+                (root / "crates").mkdir()
+                for name in ("wasm32-unknown-unknown/release", "release", "debug"):
+                    (root / "target" / name / "build/sake").mkdir(parents=True)
+                    (root / "target" / name / "build/sake/made").write_text("12345", encoding="utf-8")
+                self.assertEqual(build_cache.trim(root, host=host), 10 if host else 0)
+                self.assertEqual({path.name for path in (root / "target").iterdir()}, wanted)
 
     def test_only_the_newest_copy_of_each_compilation_is_kept(self):
         with tempfile.TemporaryDirectory() as scratch:

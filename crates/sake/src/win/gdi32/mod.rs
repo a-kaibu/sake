@@ -8,21 +8,33 @@ pub mod cases;
 pub mod colorref;
 pub mod api;
 mod arc;
+mod brushorigin;
+mod charset;
+mod colorspace;
 mod dc;
+pub(in crate::win) mod artwork;
+mod dcattr;
+mod deletion;
 mod family;
 pub mod display;
-pub mod blend;
 pub(crate) mod attrs;
 pub mod device;
+mod entry;
+mod halftone;
 pub(crate) mod control;
 pub(in crate::win) mod draw;
 pub(crate) use self::draw::{ClassBrush, erase_background};
+mod making;
 pub mod object;
 pub(in crate::win) mod packed;
 pub mod palette;
 pub mod pen;
 pub mod regions;
+mod spare;
+pub use self::spare::Spare;
 pub mod surface;
+mod syspalette;
+mod tile;
 pub(crate) mod text;
 pub(crate) mod wide;
 pub(in crate::win) mod look;
@@ -38,10 +50,11 @@ use kome::ThreadId;
 
 use crate::guest::Va;
 use crate::win::user32::Hwnd;
+use self::brushorigin::BrushOrigin;
 use self::text::font::Font;
-use self::family::{Family, HANDLE_STEP};
+use self::family::{Family, Handles};
 use self::pen::Pen;
-use self::surface::{Layout, Quad, Region, Rgb};
+use self::surface::{Layout, Quad, Region};
 
 include!(concat!(env!("OUT_DIR"), "/stock_table.rs"));
 
@@ -77,8 +90,8 @@ pub enum Brush {
     Hollow,
     /// 網かけ (CreateHatchBrush)。形は 0..=5 (HS_HORIZONTAL..HS_DIAGCROSS)。
     Hatch(ColorRef, u32),
-    /// ビットマップの模様 (CreateDIBPatternBrushPt): 作ったときに写した上から下の行順の 8x8 の色。
-    Dib([Rgb; 64]),
+    /// ビットマップの模様 (CreatePatternBrush など)。模様はこのハンドルで引く ([`tile`])。
+    Tile(Hgdi),
 }
 
 /// DIB セクション。
@@ -125,6 +138,9 @@ pub enum Bitmap {
     Dib(Dib),
     /// 装置のビットマップ (CreateCompatibleBitmap)。画素は sake の中に持つ。
     Device(Device),
+    /// Windows の絵 (システムのカーソル) の色の面の写し。絵は Windows のもので、大きさだけを持つ。
+    /// 画素に触れる関数は、この形を必ず見分けて止まる。
+    Artwork(artwork::Artwork),
 }
 
 impl Bitmap {
@@ -140,7 +156,7 @@ impl Bitmap {
         match self {
             Self::Default => (1, 1),
             Self::Dib(dib) => (dib.layout.width(), dib.layout.height()),
-            Self::Device(device) => (device.width, device.height),
+            Self::Device(Device { width, height, .. }) | Self::Artwork(artwork::Artwork { width, height }) => (*width, *height),
         }
     }
 }
@@ -167,84 +183,6 @@ pub struct Device {
     pub pixels: Vec<surface::Rgb>,
     /// 画素の上の 8 ビット。
     pub spare: Spare,
-}
-
-/// 装置のビットマップの画素の、色に使わない上の 8 ビット。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Spare {
-    /// 全て 0。
-    Zero,
-    /// 32 ビットの BI_RGB の画素から読んだもの (LoadBitmapA と ImageList_Read)。残したビットマップへの描画は
-    /// 上の 8 ビットの扱いを測っていないので断る。
-    Kept(Vec<u8>),
-    /// WHITENESS で塗ったことのあるビットマップの画素ごとの値。`None` は、塗った後に値を測っていない描画で書いた画素。
-    Painted(Vec<Option<u8>>),
-}
-
-impl Device {
-    /// 画素の範囲 `range` を WHITENESS (`top` が 0xFF) か BLACKNESS (`top` が 0) で塗ったときの上の 8 ビットを覚える。
-    ///
-    /// Windows 実機 (guest/compatbits.golden の white と black): 塗った画素の 32 ビットは 0xFFFFFFFF と 0x00000000。
-    ///
-    /// # 契約
-    /// - 後: 32 ビットの形式で `top` が 0 でないか塗ったことがあれば、範囲の画素の値が `top` @test(sake::guests compatbits::the_default_host_matches_windows) @kani(gdi_spare_painted)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 範囲はどの値でも (ビットマップの外は書かない)
-    #[flux_rs::spec(fn(&mut Self, core::ops::Range<usize>, u8))]
-    fn paint_spare(&mut self, range: core::ops::Range<usize>, top: u8) {
-        if self.format == Format::Mono {
-            return;
-        }
-        if self.spare == Spare::Zero && top != 0 {
-            self.spare = Spare::Painted(vec![Some(0); self.pixels.len()]);
-        }
-        self.set_spare(range, Some(top));
-    }
-
-    /// 画素の範囲 `range` を、上の 8 ビットの値を測っていない描画で書いたことを覚える。
-    ///
-    /// # 契約
-    /// - 後: 塗ったことのあるビットマップなら範囲の画素の値は分からない。他は変えない @kani(gdi_spare_painted)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 範囲はどの値でも (ビットマップの外は書かない)
-    #[flux_rs::spec(fn(&mut Self, core::ops::Range<usize>))]
-    fn forget_spare(&mut self, range: core::ops::Range<usize>) {
-        self.set_spare(range, None);
-    }
-
-    /// 塗ったことのあるビットマップの画素の範囲 `range` の値を `value` にする。
-    ///
-    /// # 契約
-    /// - 後: `Painted` なら範囲の画素の値が `value`。他は変えない @kani(gdi_spare_painted)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 範囲はどの値でも (ビットマップの外は書かない)
-    #[flux_rs::spec(fn(&mut Self, core::ops::Range<usize>, Option<u8>))]
-    fn set_spare(&mut self, range: core::ops::Range<usize>, value: Option<u8>) {
-        if let Spare::Painted(tops) = &mut self.spare
-            && let Some(slots) = tops.get_mut(range)
-        {
-            slots.fill(value);
-        }
-    }
-
-    /// `index` 番目の画素の上の 8 ビット。
-    ///
-    /// # 契約
-    /// - 拒む: 塗った後に値を測っていない描画で書いた画素なら `None`
-    /// - 後: 残した値か塗った値。他は 0 @test(sake::guests loadbitmap::the_default_host_matches_windows) @kani(gdi_spare_painted)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (ビットマップの外は 0)
-    #[flux_rs::spec(fn(&Self, usize) -> Option<u8>)]
-    fn spare_of(&self, index: usize) -> Option<u8> {
-        match &self.spare {
-            Spare::Zero => Some(0),
-            Spare::Kept(tops) => Some(tops.get(index).copied().unwrap_or(0)),
-            Spare::Painted(tops) => tops.get(index).copied().unwrap_or(Some(0)),
-        }
-    }
 }
 
 /// DC が描く先。
@@ -293,7 +231,7 @@ pub struct Attributes {
     /// 文字の色 (SetTextColor の値そのまま)。
     pub text: ColorRef,
     /// ブラシの原点。
-    pub brush_origin: [i32; 2],
+    pub brush_origin: BrushOrigin,
     /// ペンの位置。
     pub position: [i32; 2],
     /// 伸縮の形 (SetStretchBltMode の値そのまま。作ったときは BLACKONWHITE = 1)。
@@ -310,6 +248,16 @@ pub struct Attributes {
     pub extra: i32,
     /// 円弧の向き (SetArcDirection の 1 か 2。作ったときは反時計回りの 1。guest/gditext.golden)。
     pub arc_direction: u32,
+    /// DC_BRUSH の色 (SetDCBrushColor の値そのまま。作ったときは白。guest/dcattr.golden)。
+    pub brush_color: ColorRef,
+    /// DC_PEN の色 (SetDCPenColor の値そのまま。作ったときは黒。guest/dcattr.golden)。
+    pub pen_color: ColorRef,
+    /// 向き (SetLayout の値そのまま。作ったときは 0。guest/dcattr.golden)。
+    pub layout: u32,
+    /// 色の管理の状態 (SetICMMode の 1 か 2 か 4。作ったときは OFF の 1。guest/dcattr.golden)。
+    pub icm: u32,
+    /// 選んでいる色空間 (作ったときは標準の色空間。guest/colorsp.golden)。
+    pub color_space: Hgdi,
 }
 
 /// OPAQUE。
@@ -317,7 +265,7 @@ const OPAQUE: u32 = 2;
 
 impl Attributes {
     /// 作ったときの属性。
-    pub const INITIAL: Attributes = Attributes { background: ColorRef(0x00FF_FFFF), mode: OPAQUE, text: ColorRef(0), brush_origin: [0, 0], position: [0, 0], stretch: 1, polyfill: 1, rop2: 13, dash: 0, align: 0, extra: 0, arc_direction: 1 };
+    pub const INITIAL: Attributes = Attributes { background: ColorRef(0x00FF_FFFF), mode: OPAQUE, text: ColorRef(0), brush_origin: BrushOrigin::INITIAL, position: [0, 0], stretch: 1, polyfill: 1, rop2: 13, dash: 0, align: 0, extra: 0, arc_direction: 1, brush_color: ColorRef(0x00FF_FFFF), pen_color: ColorRef(0), layout: 0, icm: dcattr::ICM_OFF, color_space: dcattr::default_color_space() };
 }
 
 /// 導いた `Clone` (組の欄 `(i32, i32)` の `clone`) は Flux が止まるので、写せる欄は写して作る。
@@ -413,17 +361,18 @@ pub enum Object {
     /// 論理フォント。
     /// 論理フォント。消したフォントも GetObjectType は OBJ_FONT のまま残る (guest/fontselect.golden)。
     Font(Font, Life),
-    /// 既定の色空間 (標準のオブジェクトの番号 20)。
-    ColorSpace,
+    /// 論理的な色空間 (標準のオブジェクトの番号 20 と CreateColorSpaceA・CreateColorSpaceW)。
+    ColorSpace(colorspace::ColorSpace, Life),
     /// 領域。常に正規の形 (走査線の分解) で持つ。
     Region(Region),
 }
 
-/// ペンかフォントが消されたか。
+/// ペンかフォントか色空間が消されたか。
 ///
 /// DC に選んだまま DeleteObject したペンは、Windows では TRUE を返した後もペンのまま残り
 /// (GetObjectType は 1)、もう一度の DeleteObject は FALSE (選ぶのをやめた後も同じ)。DeleteObject したフォントは選んで
-/// いてもいなくても GetObjectType が 6 のまま残り、選べない (guest/fontselect.golden)。
+/// いてもいなくても GetObjectType が 6 のまま残り、選べない (guest/fontselect.golden)。消した色空間も GetObjectType が 14 のまま残る
+/// (guest/colorsp.golden)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Life {
     /// 使える。
@@ -436,7 +385,7 @@ pub enum Life {
 #[derive(Debug)]
 pub struct Gdi {
     objects: BTreeMap<Hgdi, Object>,
-    next: u32,
+    handles: Handles,
     /// スレッドごとの途中の書体の列挙 (EnumFontFamiliesExA、呼び戻しの中の列挙は後ろに積む)。
     pub(crate) fonts_walking: BTreeMap<ThreadId, Vec<text::fontlist::FontWalk>>,
     /// DeleteDC で消したメモリ DC のハンドル (ハンドルは使い回さない。SelectObject は ERROR_INVALID_PARAMETER で断る)。
@@ -451,6 +400,16 @@ pub struct Gdi {
     pub(crate) font_reads: BTreeMap<kome::IoId, text::fontfile::FontRead>,
     /// 機械のフォントのファイル (プロセスの初めに [`text::system::load`] で読む。システムのフォントを名前で選ぶ)。
     pub(crate) system: Vec<text::sysface::FontFile>,
+    /// スレッドの束ねる数 (GdiSetBatchLimit で替えたスレッドだけ)。
+    batches: BTreeMap<ThreadId, u32>,
+    /// ビットマップの覚え書きの大きさ (SetBitmapDimensionEx で覚えたものだけ)。
+    dimensions: BTreeMap<Hgdi, [i32; 2]>,
+    /// sRGB のプロファイルの名前を求めたことがあるか (初めてのときだけ最後のエラーが変わる)。
+    profile_named: bool,
+    /// 色の管理を一度でも ON にできた DC。
+    managed: BTreeSet<Hgdi>,
+    /// ビットマップの模様のブラシの模様 (ブラシのハンドルごと)。
+    tiles: BTreeMap<Hgdi, tile::Tile>,
     /// 書体の列挙が一覧に出す書体。
     pub(crate) font_list: crate::run::FontList,
 }
@@ -462,7 +421,7 @@ impl Default for Gdi {
         for (index, object) in stock_objects() {
             objects.insert(stock(index), object);
         }
-        Gdi { objects, next: FIRST_HANDLE, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), displays: BTreeMap::new(), memfonts: Vec::new(), next_memfont: 1, font_reads: BTreeMap::new(), system: Vec::new(), font_list: crate::run::FontList::default() }
+        Gdi { objects, handles: Handles::FIRST, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), displays: BTreeMap::new(), memfonts: Vec::new(), next_memfont: 1, font_reads: BTreeMap::new(), system: Vec::new(), batches: BTreeMap::new(), dimensions: BTreeMap::new(), profile_named: false, managed: BTreeSet::new(), tiles: BTreeMap::new(), font_list: crate::run::FontList::default() }
     }
 }
 
@@ -518,13 +477,14 @@ impl Gdi {
     ///
     /// # 契約
     /// - 後: `handle` のオブジェクトを除き、消した DC のハンドルに加える @test(sake::guests fontselect::the_default_host_matches_windows)
-    /// - 変える: self.objects, self.dead_dcs
+    /// - 変える: self.objects, self.managed, self.dead_dcs
     pub fn retire_dc(&mut self, handle: Hgdi) {
         if let Some(Object::Dc(dc)) = self.objects.remove(&handle) {
             for bitmap in dc.states().filter_map(DcState::bitmap) {
                 self.set_owner(bitmap, None);
             }
         }
+        self.managed.remove(&handle);
         self.dead_dcs.insert(handle);
     }
 
@@ -552,7 +512,7 @@ impl Gdi {
     /// - 後: ペンかフォントなら、消したもの (Life::Deleted) にする。他は何もしない @test(the_stock_scenario_translated_matches_windows) @test(sake::guests fontselect::the_default_host_matches_windows)
     /// - 変える: self.objects
     pub fn keep_deleted(&mut self, handle: Hgdi) {
-        if let Some(Object::Pen(_, life) | Object::Font(_, life)) = self.objects.get_mut(&handle) {
+        if let Some(Object::Pen(_, life) | Object::Font(_, life) | Object::ColorSpace(_, life)) = self.objects.get_mut(&handle) {
             *life = Life::Deleted;
         }
     }
@@ -578,7 +538,7 @@ impl Gdi {
     pub fn palette(&self, handle: Hgdi) -> Option<&[u32]> {
         match self.objects.get(&handle) {
             Some(Object::Palette(entries)) => Some(entries),
-            Some(Object::Dc(_) | Object::Bitmap(..) | Object::Brush(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace | Object::Region(_)) | None => None,
+            Some(Object::Dc(_) | Object::Bitmap(..) | Object::Brush(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
         }
     }
 
@@ -624,7 +584,7 @@ impl Gdi {
     /// # 契約
     /// - 拒む: DC のビットマップが選べないか番号が尽きたら `None` で何も変えない
     /// - 後: 原点 0、白のブラシ、描ける範囲 `system` の、ウィンドウのクライアントへ描く DC を登録してハンドルを返す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.next, self.objects
+    /// - 変える: self.handles, self.objects
     /// - 失敗: 何も変えない @test(the_gdi_scenario_matches_windows)
     pub fn window_dc(&mut self, hwnd: Hwnd, system: Option<Region>) -> Option<Hgdi> {
         let dc = self.new_dc(Surface::Window(hwnd), system);
@@ -636,7 +596,7 @@ impl Gdi {
     /// # 契約
     /// - 拒む: DC のビットマップが選べないか番号が尽きたら `None` で何も変えない
     /// - 後: 原点 0、白のブラシの、画面の DC を登録してハンドルを返す @test(the_screen_scenario_translated_matches_windows)
-    /// - 変える: self.next, self.objects
+    /// - 変える: self.handles, self.objects
     /// - 失敗: 何も変えない @test(the_screen_scenario_translated_matches_windows)
     pub fn screen_dc(&mut self) -> Option<Hgdi> {
         let dc = self.new_dc(Surface::Screen, None);
@@ -725,18 +685,18 @@ impl Gdi {
     /// # 契約
     /// - 拒む: DC のビットマップが選べないか番号が尽きたら `None` で何も変えない
     /// - 後: 次の番号に種類の番号を足したハンドルで登録し、そのハンドルを返す。前に返したハンドルは二度と返さない @test(the_gdi_scenario_matches_windows) @kani(gdi_handle_families)
-    /// - 変える: self.next, self.objects
+    /// - 変える: self.handles, self.objects
     /// - 失敗: 何も変えない @test(the_gdi_scenario_matches_windows)
     pub fn insert(&mut self, object: Object) -> Option<Hgdi> {
-        let handle = Hgdi(self.next.checked_add(Family::of(&object).bits())?);
-        let next = self.next.checked_add(HANDLE_STEP)?;
+        let handle = self.handles.coming(Family::of(&object))?;
+        let next = self.handles.advanced()?;
         if let Object::Dc(dc) = &object && let Some(bitmap) = dc.state.bitmap() {
             if !self.available_bitmap(bitmap, handle) {
                 return None;
             }
             self.set_owner(bitmap, Some(handle));
         }
-        self.next = next;
+        self.handles = next;
         self.objects.insert(handle, object);
         Some(handle)
     }
@@ -766,10 +726,13 @@ impl Gdi {
     /// # 契約
     /// - 拒む: 無ければ `None` で何も変えない
     /// - 後: 消して、そのオブジェクトを返す @test(the_gdi_scenario_matches_windows)
-    /// - 変える: self.objects
+    /// - 変える: self.objects, self.dimensions, self.tiles
     /// - 失敗: 何も変えない @test(the_gdi_scenario_matches_windows)
     pub fn remove(&mut self, handle: Hgdi) -> Option<Object> {
-        self.objects.remove(&handle)
+        let object = self.objects.remove(&handle)?;
+        self.dimensions.remove(&handle);
+        self.tiles.remove(&handle);
+        Some(object)
     }
 
     /// DC の状態。
@@ -792,7 +755,7 @@ impl Gdi {
     pub fn dc_ref(&self, handle: Hgdi) -> Option<&DcState> {
         match self.objects.get(&handle) {
             Some(Object::Dc(dc)) => Some(&dc.state),
-            Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace | Object::Region(_)) | None => None,
+            Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
         }
     }
 
@@ -805,7 +768,7 @@ impl Gdi {
     fn dc_object_mut(&mut self, handle: Hgdi) -> Option<&mut Dc> {
         match self.objects.get_mut(&handle) {
             Some(Object::Dc(dc)) => Some(dc),
-            Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace | Object::Region(_)) | None => None,
+            Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
         }
     }
 
@@ -818,20 +781,7 @@ impl Gdi {
     pub fn dc_state_mut(&mut self, handle: Hgdi) -> Option<&mut DcState> {
         match self.objects.get_mut(&handle) {
             Some(Object::Dc(dc)) => Some(&mut dc.state),
-            Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace | Object::Region(_)) | None => None,
-        }
-    }
-
-    /// ブラシ。
-    ///
-    /// # 契約
-    /// - 拒む: ブラシでなければ `None`
-    /// - 後: ブラシ @test(the_gdi_scenario_matches_windows)
-    #[must_use]
-    pub fn brush(&self, handle: Hgdi) -> Option<Brush> {
-        match self.objects.get(&handle) {
-            Some(Object::Brush(brush)) => Some(*brush),
-            Some(Object::Bitmap(..) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace | Object::Region(_)) | None => None,
+            Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
         }
     }
 
@@ -850,19 +800,6 @@ impl Gdi {
         }
     }
 
-    /// ハンドルのペン。
-    ///
-    /// # 契約
-    /// - 拒む: なし
-    /// - 後: ペンなら中身。違うものか無ければ `None` @test(sake::guests gdiline::the_default_host_matches_windows)
-    #[must_use]
-    pub fn pen(&self, handle: Hgdi) -> Option<Pen> {
-        match self.objects.get(&handle) {
-            Some(Object::Pen(pen, _)) => Some(*pen),
-            _ => None,
-        }
-    }
-
     /// ビットマップ。
     ///
     /// # 契約
@@ -872,7 +809,7 @@ impl Gdi {
     pub fn bitmap(&self, handle: Hgdi) -> Option<&Bitmap> {
         match self.objects.get(&handle) {
             Some(Object::Bitmap(bitmap, _)) => Some(bitmap),
-            Some(Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace | Object::Region(_)) | None => None,
+            Some(Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
         }
     }
 
@@ -885,7 +822,7 @@ impl Gdi {
     pub fn device_mut(&mut self, handle: Hgdi) -> Option<&mut Device> {
         match self.objects.get_mut(&handle) {
             Some(Object::Bitmap(Bitmap::Device(device), _)) => Some(device),
-            Some(Object::Bitmap(Bitmap::Default | Bitmap::Dib(_), _) | Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace | Object::Region(_)) | None => None,
+            Some(Object::Bitmap(Bitmap::Default | Bitmap::Dib(_) | Bitmap::Artwork(_), _) | Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
         }
     }
 
@@ -898,7 +835,7 @@ impl Gdi {
     pub fn dib_of(&self, dc: &DcState) -> Option<&Dib> {
         match self.bitmap(dc.bitmap()?)? {
             Bitmap::Dib(dib) => Some(dib),
-            Bitmap::Default | Bitmap::Device(_) => None,
+            Bitmap::Default | Bitmap::Device(_) | Bitmap::Artwork(_) => None,
         }
     }
 
@@ -911,7 +848,7 @@ impl Gdi {
     pub fn palette_mut(&mut self, handle: Hgdi) -> Option<&mut Vec<Quad>> {
         match self.objects.get_mut(&handle) {
             Some(Object::Bitmap(Bitmap::Dib(dib), _)) => Some(&mut dib.palette),
-            Some(Object::Bitmap(Bitmap::Default | Bitmap::Device(_), _) | Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace | Object::Region(_)) | None => None,
+            Some(Object::Bitmap(Bitmap::Default | Bitmap::Device(_) | Bitmap::Artwork(_), _) | Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
         }
     }
 
@@ -942,20 +879,28 @@ impl crate::win::ctx::DllState for Gdi {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Gdi32`] の [`crate::win::api::Dll::tables`])。win/gdi32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 17] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 25] = [
     &api::APIS,
     &attrs::APIS,
+    &charset::APIS,
+    &colorspace::APIS,
+    &dcattr::APIS,
     &device::APIS,
-    &device::create::APIS,
     &display::APIS,
+    &making::APIS,
     &object::APIS,
     &palette::APIS,
     &pen::APIS,
     &regions::APIS,
+    &syspalette::APIS,
+    &tile::APIS,
     &text::APIS,
     &text::draw::APIS,
     &text::font::APIS,
     &text::outline::APIS,
+    &text::widths::APIS,
+    &text::extents::APIS,
+    &text::tables::APIS,
     &text::fontlist::APIS,
     &text::outlinetm::APIS,
     &text::glyphform::APIS,

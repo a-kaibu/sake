@@ -45,7 +45,7 @@ const LCMAP_SORTKEY: u32 = 0x400;
 ///
 /// 篩型で絞らない: 順の三つの値は列挙で決まる
 #[flux_rs::sig(fn(Ordering) -> u32{v: 1 <= v && v <= 3})]
-const fn cstr(order: Ordering) -> u32 {
+pub(super) const fn cstr(order: Ordering) -> u32 {
     match order {
         Ordering::Less => 1,
         Ordering::Equal => 2,
@@ -263,8 +263,8 @@ fn exact_ansi(units: &[u16], code_page: CodePage) -> Option<Vec<u8>> {
 /// # 契約
 /// - 拒む: 読めない文字列は `api` の `Unsupported`
 /// - 後: 終わりの 0 の前までの単位 @test(sake::guests cmpw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
+/// - 変える: なし
+/// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はゲストの値で、u32 の全ての値をとる
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<Vec<u16>, End>)]

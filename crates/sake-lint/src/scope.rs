@@ -158,7 +158,7 @@ const TEST_PARTS: [(&str, &str); 2] = [("lint", "-p sake-lint"), ("product", "--
 pub(crate) const TESTS_TXT: &str = "docs/tests.txt";
 /// 本物の Arm の Linux だけにある試験の一覧と、その名前の始まり、照合する台本とその行。
 const TESTS_ARM64: &str = "docs/tests-arm64.txt";
-const ARM64_ONLY: &str = "sake-linux::arm64 arm64::native::";
+const ARM64_ONLY: [&str; 2] = ["sake-linux::arm64 arm64::native::", "sake-linux::files record::native::"];
 const ARM64_SH: &str = "scripts/ci/arm64-linux.sh";
 const ARM64_LISTED: &str = "| LC_ALL=C sort | diff docs/tests-arm64.txt -\n";
 
@@ -187,8 +187,8 @@ fn listed_tests(repo: &Repo, report: &mut Report) {
     }
     for (list, here) in [(TESTS_TXT, false), (TESTS_ARM64, true)] {
         for (at, line) in repo.text(list).lines().enumerate() {
-            if line.starts_with(ARM64_ONLY) != here {
-                report.add(list, at.saturating_add(1), format!("Arm の機械だけの試験 (`{ARM64_ONLY}`) は {TESTS_ARM64} に、他の試験は {TESTS_TXT} に置く"));
+            if ARM64_ONLY.iter().any(|only| line.starts_with(only)) != here {
+                report.add(list, at.saturating_add(1), format!("Arm の機械だけの試験 ({ARM64_ONLY:?}) は {TESTS_ARM64} に、他の試験は {TESTS_TXT} に置く"));
             }
         }
     }
@@ -372,6 +372,13 @@ pub(crate) const WORKSPACE_TOML: &str = "Cargo.toml";
 /// 試験が何千万回も呼ぶ、突き合わせの相手の crate と、壊し方ごとにリポジトリ全体を解き直すリンター
 /// (試験でも最適化する。リンターを外すと壊し方の試験が CI で 30 秒を超える)。
 const HOT_DEV_DEPS: [&str; 4] = ["iced-x86", "sake-lint", "syn", "proc-macro2"];
+/// 翻訳したブロックを動かす実行器の crate (命令ごとに互いを呼ぶ)。一つでも [`INTERPRETER_PROFILE`] から漏れると、翻訳した試験が
+/// 数倍遅くなり、遅い CI の機械で一つの試験の上限を超える。
+const INTERPRETER: [&str; 3] = ["wasmi", "wasmi_core", "wasmi_ir"];
+/// 実行器の作り方: 最適化し、自己検査を外し、単位をまたぐ呼び出しを埋め込めるように一つの単位で作る。
+const INTERPRETER_PROFILE: &str = "opt-level = 2\ndebug-assertions = false\ncodegen-units = 1\n";
+/// 実行器の命令の回し方。末尾の呼び出しの最適化に頼る既定の形は、その最適化が効かないビルドでスタックがあふれる。
+const INTERPRETER_LOOP: &str = "wasmi = { version = \"2.0\", features = [\"simd\", \"portable-dispatch\"] }";
 /// z3 への問いの終わり (ビット列用の解き方 qfbv)。
 const SMT_CHECK: &str = "const CHECK: &str = \"(check-sat-using qfbv)\\n\";";
 /// z3 を呼ぶ試験の道具。
@@ -387,6 +394,14 @@ fn fast_tests(repo: &Repo, report: &mut Report) {
         if !workspace.contains(&format!("[profile.test.package.{name}]\nopt-level = 2")) {
             report.add(WORKSPACE_TOML, 1, format!("{name} を試験で最適化していない ([profile.test.package.{name}] の opt-level = 2)"));
         }
+    }
+    for name in INTERPRETER {
+        if !workspace.contains(&format!("[profile.test.package.{name}]\n{INTERPRETER_PROFILE}")) {
+            report.add(WORKSPACE_TOML, 1, format!("{name} を試験で速い形に作っていない ([profile.test.package.{name}] の opt-level = 2・debug-assertions = false・codegen-units = 1)"));
+        }
+    }
+    if !workspace.contains(INTERPRETER_LOOP) {
+        report.add(WORKSPACE_TOML, 1, format!("wasmi の命令の回し方が輪に決まっていない (`{INTERPRETER_LOOP}`)"));
     }
     let smt = repo.text(crate::ssa::SMT_RS);
     if !smt.contains(SMT_CHECK) {
@@ -408,7 +423,7 @@ fn fast_tests(repo: &Repo, report: &mut Report) {
 pub(crate) const TEST_BUDGET: Rule = Rule {
     id: "test-budget",
     kind: crate::Kind::Ledger,
-    about: "試験は一つずつの上限の下で動き (正しさの試験を全体の時間で落とさず、速さは性能のゲートが測る)、docs/tests.txt の試験が全て実在し (結合試験は書いた binary のファイルに)、どの crate の #[test] も docs/tests.txt にある (走った試験の集まりとの照合は scripts/ci/test.sh)。突き合わせの相手の crate とリンターは試験でも最適化し、z3 の問いはビット列用の解き方 (qfbv) で CPU の数に分けて解かせる",
+    about: "試験は一つずつの上限の下で動き (正しさの試験を全体の時間で落とさず、速さは性能のゲートが測る)、docs/tests.txt の試験が全て実在し (結合試験は書いた binary のファイルに)、どの crate の #[test] も docs/tests.txt にある (走った試験の集まりとの照合は scripts/ci/test.sh)。突き合わせの相手の crate とリンターと、翻訳を動かす wasmi の crate は試験でも最適化し、z3 の問いはビット列用の解き方 (qfbv) で CPU の数に分けて解かせる",
     check: test_budget,
     breaks: &[
         |repo| repo.edit(".config/nextest.toml", |text| text.replacen("slow-timeout = { period = \"10s\", terminate-after = 3 }", "slow-timeout = \"10s\"", 1)),
@@ -425,6 +440,7 @@ pub(crate) const TEST_BUDGET: Rule = Rule {
         |repo| repo.edit(TESTS_ARM64, |_| String::new()),
         |repo| repo.edit(ARM64_SH, |text| text.replace("diff docs/tests-arm64.txt -", "cat")),
         |repo| repo.append(TESTS_TXT, "sake-linux::arm64 arm64::native::this_machine_answers_like_sake\n"),
+        |repo| repo.append(TESTS_TXT, "sake-linux::files record::native::this_arm_machine_is_recorded\n"),
         |repo| repo.edit("crates/sake/tests/reclaim.rs", |text| text.replace(&["fn a_reused_host", "_does_not_give_an_old_completion_to_a_new_run("].concat(), "fn renamed(")),
         |repo| repo.edit(TESTS_TXT, |text| format!("zzz last\n{text}")),
         |repo| repo.edit(TESTS_TXT, |text| text.replace("sake::translated_api translated_api::the_muldiv_scenario", "sake::translated translated_api::the_muldiv_scenario")),
@@ -437,6 +453,10 @@ pub(crate) const TEST_BUDGET: Rule = Rule {
         |repo| repo.edit("crates/sake/src/win/kernel32/nls/tests.rs", |text| text.replace("fn the_table_matches_the_golden(", "fn the_table_not_listed(")),
         |repo| repo.edit(WORKSPACE_TOML, |text| text.replace("[profile.test.package.iced-x86]\nopt-level = 2", "[profile.test.package.iced-x86]\nopt-level = 0")),
         |repo| repo.edit(WORKSPACE_TOML, |text| text.replace("[profile.test.package.sake-lint]\nopt-level = 2\n", "")),
+        |repo| repo.edit(WORKSPACE_TOML, |text| text.replace("[profile.test.package.wasmi_ir]\nopt-level = 2\n", "[profile.test.package.wasmi_ir]\n")),
+        |repo| repo.edit(WORKSPACE_TOML, |text| text.replace("[profile.test.package.wasmi_core]\nopt-level = 2\ndebug-assertions = false\n", "[profile.test.package.wasmi_core]\nopt-level = 2\n")),
+        |repo| repo.edit(WORKSPACE_TOML, |text| text.replace("codegen-units = 1\n[profile.test.package.wasmi_ir]", "[profile.test.package.wasmi_ir]")),
+        |repo| repo.edit(WORKSPACE_TOML, |text| text.replace(", \"portable-dispatch\"", "")),
         |repo| repo.edit(crate::ssa::SMT_RS, |text| text.replace("float::asked(&out, CHECK)", "float::asked(&out, \"(check-sat)\\n\")")),
         |repo| repo.edit(SMT_HARNESS, |text| text.replace("queries.chunks(size)", "queries.chunks(queries.len().max(1))")),
     ],

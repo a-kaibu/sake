@@ -3,12 +3,12 @@
 use super::constants::fits;
 use super::create::{Access, mips};
 use super::device::{Accepted, accepted, known_level};
-use super::encode::{half, uint8, unorm};
+use super::encode::{Tie, half, sint, uint, unorm};
 use super::features::answer;
 use super::formats::{NoLevels, Samples, quality};
 use super::map::allowed;
 use super::raster::{scissor, viewport};
-use super::resource::Usage;
+use super::resource::{Usage, level_floor};
 use super::states::{comparison, factor, filter};
 use super::unit::{Unit, family, typeless, unit};
 use super::view::{Dimension, Role, part};
@@ -166,7 +166,7 @@ fn d3d11_map_kinds() {
 
 /// 番号の次元は次元の番号の逆。
 #[kani::proof]
-#[kani::unwind(7)]
+#[kani::unwind(11)]
 fn d3d11_view_dimensions() {
     let (role, number, dimension): (Role, u32, Dimension) = kani::any();
     if let Some(found) = role.dimension(number) {
@@ -223,7 +223,7 @@ fn nearest(most: u32, scale: f32) {
     const ONES: f32 = 8_388_608.0;
     let bits: u32 = kani::any();
     let value = f32::from_bits(bits);
-    let found = unorm(bits, most);
+    let found = unorm(bits, most, Tie::Even);
     if value >= 0.0 && value < 1.0 && bits < 0x8000_0000 {
         let expected = (value * scale + ONES).to_bits() & 0x7F_FFFF;
         assert_eq!(found, expected);
@@ -239,20 +239,36 @@ fn d3d11_unorm_is_nearest() {
     nearest(255, 255.0);
 }
 
-/// 整数の形の色は、負でない値の小数を捨てた値を 255 で止める。
+/// 整数の形の色は、負でない値の小数を捨てた値を 65535 で止める。
 #[kani::proof]
 #[kani::unwind(1)]
-fn d3d11_uint8_truncates() {
+fn d3d11_uint_truncates() {
     let bits: u32 = kani::any();
     let value = f32::from_bits(bits);
-    let found = uint8(bits);
-    let whole = f32::from(found as u8);
+    let found = uint(bits, 16);
+    let whole = f32::from(found as u16);
     if bits >= 0x8000_0000 || value.is_nan() {
         assert_eq!(found, 0);
-    } else if value >= 255.0 {
-        assert_eq!(found, 255);
+    } else if value >= 65535.0 {
+        assert_eq!(found, 65535);
     } else {
-        assert!(found < 255 && whole <= value && value < whole + 1.0);
+        assert!(found < 65535 && whole <= value && value < whole + 1.0);
+    }
+}
+
+/// 符号つきの整数の形の色は、小数を捨てた値を端で止める。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d3d11_sint_truncates() {
+    let bits: u32 = kani::any();
+    let value = f32::from_bits(bits);
+    let found = f32::from(sint(bits, 16) as u16 as i16);
+    if value.is_nan() {
+        assert!(found == 0.0);
+    } else if value.abs() < 32767.0 {
+        assert!(found.abs() <= value.abs() && value.abs() < found.abs() + 1.0 && found * value >= 0.0);
+    } else {
+        assert!(found == if value > 0.0 { 32767.0 } else if value > -32768.0 { -32767.0 } else { -32768.0 });
     }
 }
 
@@ -266,7 +282,7 @@ fn d3d11_half_truncates() {
     let (sign, kept) = (found & 0x8000, found & 0x7FFF);
     assert_eq!(sign << 16, bits & 0x8000_0000);
     if size > 0x7F80_0000 {
-        assert_eq!(kept, 0x7E00);
+        assert_eq!(kept, 0x7E00 | ((size >> 13) & 0x3FF));
     } else if size == 0x7F80_0000 {
         assert_eq!(kept, 0x7C00);
     } else {
@@ -308,4 +324,17 @@ fn d3d11_constant_ranges() {
     let [first, count]: [u32; 2] = kani::any();
     let aligned = first & 0xF == 0 && count & 0xF == 0;
     assert_eq!(fits([first, count]), aligned && u64::from(count) * 16 <= 0x1_0000);
+}
+
+/// 段の下限は、受ければいつも正の無限大より小さい数で、指数の無い数は残らない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d3d11_level_floor() {
+    let bits: u32 = kani::any();
+    let (exponent, fraction) = (bits >> 23 & 0xFF, bits & 0x7F_FFFF);
+    match level_floor(bits) {
+        None => assert!(exponent == 0xFF && (fraction != 0 || bits >> 31 == 0)),
+        Some(kept) if exponent == 0 => assert_eq!(kept, bits & 0x8000_0000),
+        Some(kept) => assert!(kept == bits && (exponent != 0xFF || bits == 0xFF80_0000)),
+    }
 }

@@ -17,11 +17,17 @@ fn protect_values_round_trip() {
             assert_eq!(protection.value(), value);
             assert_eq!(protection.guard, guard);
             assert!(!guard || protection.page != PageProtect::NoAccess);
-            assert_eq!(Protection::from_prot(protection.prot()), Some(protection));
+            let page = if protection.page == PageProtect::Execute { PageProtect::ExecuteRead } else { protection.page };
+            assert_eq!(Protection::from_prot(protection.prot()), Some(Protection { page, guard }));
             assert_eq!(protection.prot().is_guarded(), guard);
         }
-        // 四つの権限は見張りの有無によらず扱える。
-        Protect::Invalid | Protect::Unsupported(_) => assert!(![0x02, 0x04, 0x20, 0x40].contains(&(value & !PAGE_GUARD))),
+        Protect::WriteCopy(written) => {
+            let page = if value & 0x08 != 0 { PageProtect::ReadWrite } else { PageProtect::ExecuteReadWrite };
+            assert!([0x08, 0x80].contains(&(value & !PAGE_GUARD)));
+            assert_eq!(written, Protection { page, guard });
+        }
+        // 五つの権限は見張りの有無によらず扱える。
+        Protect::Invalid | Protect::Unsupported(_) => assert!(![0x02, 0x04, 0x10, 0x20, 0x40].contains(&(value & !PAGE_GUARD))),
     }
     if guard && value & PAGE_NOCACHE != 0 {
         assert_eq!(protect(value), Protect::Invalid);

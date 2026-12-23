@@ -23,6 +23,7 @@
 //! 測っていない使い方 (見えるウィンドウのある列挙: 活性化で Z 順が変わる、作成か破棄の途中のウィンドウ、
 //! 呼び返しの中で壊されて次に来るはずのウィンドウ) は `Unsupported`。
 
+use crate::win::WinError;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
@@ -42,8 +43,9 @@ use crate::win::{Reply, state};
 mod proofs;
 
 /// 最上位のウィンドウの列挙の関数。
-pub static APIS: [Api; 6] = [
+pub static APIS: [Api; 7] = [
     api!(User32, "EnumWindows", enum_windows),
+    api!(User32, "EnumThreadWindows", enum_thread_windows),
     api!(User32, "FindWindowA", find_window_a, crate::win::api::FirstUse::CALLED),
     api!(User32, "FindWindowW", find_window_w),
     api!(User32, "FindWindowExA", find_window_ex_a),
@@ -69,7 +71,7 @@ pub struct Enumeration {
 #[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, Enumeration, u32) -> Reply)]
 fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, mut enumeration: Enumeration, answer: u32) -> Reply {
     while let Some(hwnd) = enumeration.rest.pop() {
-        if !ctx.dll().windows.contains_key(&hwnd) {
+        if !ctx.dll().windows.contains_key(&hwnd) && ctx.dll().ime_windows.owner(hwnd.0).is_none() {
             continue;
         }
         let args = vec![Arg::Value(hwnd.0), Arg::Value(enumeration.data)];
@@ -115,6 +117,18 @@ fn listed_top(window: &Window, api: &'static str, dying: User32Case) -> Result<b
     Ok(true)
 }
 
+/// 開く一覧のウィンドウ (ComboLBox) が無いか。
+///
+/// # 契約
+/// - 拒む: 引き継いだコンボボックスの開く一覧があれば `api` の `Unsupported`
+/// - 後: 無ければ `Ok(())` @test(sake::guests krkrmisc::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 整数を受け取らず返さない
+#[flux_rs::spec(fn(&User, &str) -> Result<(), End>)]
+fn refuse_lists(user: &User, api: &'static str) -> Result<(), End> {
+    if super::derived::has_list(user) { Err(unsupported(api, User32Case::ComboListWindow)) } else { Ok(()) }
+}
+
 /// 最上位のウィンドウの列挙が渡すもの。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Reach {
@@ -137,9 +151,7 @@ pub(super) enum Reach {
 pub(super) fn every(ctx: &mut Ctx<'_, '_, User>, api: &'static str, asked: (u32, u32), reach: Reach) -> Result<Reply, End> {
     // ハンドルは作った順に大きくなるので、小さい順に並べて後ろから取ると新しい順。
     let mut rest = Vec::with_capacity(ctx.dll().windows.len());
-    if super::derived::has_list(ctx.dll()) {
-        return Err(unsupported(api, User32Case::ComboListWindow));
-    }
+    refuse_lists(ctx.dll(), api)?;
     for (hwnd, window) in &ctx.dll().windows {
         if !listed_top(window, api, User32Case::EnumWithDyingWindow)? {
             continue;
@@ -168,6 +180,44 @@ pub(super) fn every(ctx: &mut Ctx<'_, '_, User>, api: &'static str, asked: (u32,
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn enum_windows(ctx: &mut Ctx<'_, '_, User>, asked: (u32, u32)) -> Result<Reply, End> {
     every(ctx, "EnumWindows", asked, Reach::Tops)
+}
+
+/// `EnumThreadWindows(スレッドの番号, 呼び返し, データ)`。
+///
+/// Windows 実機 (guest/enumthread.golden) で測った規則:
+/// - スレッドの最上位のウィンドウ (隠れたもの、持ち主のあるものも) を重なりの順 ([`super::stacking`]) に渡し、既定の IME のウィンドウを終わりに渡す。
+/// - 始めの並びのうち、呼び返しが壊したものは飛ばす。呼び返しが 0 を返せばそこで止めて 0、他は最後の呼び返しの答えのまま。
+/// - ウィンドウの無いスレッドは呼ばずに TRUE。無い番号と終わったスレッドと、ウィンドウもメッセージの列も持たないスレッドは
+///   ERROR_INVALID_PARAMETER を立てて TRUE。他は最後のエラーを変えない。
+///
+/// # 契約
+/// - 拒む: スレッドの番号 0 (Windows で測っていない)、[`listed_top`] と [`refuse_lists`] の拒むもの。ハンドルが尽きれば `Limit`
+/// - 後: 上の規則 @test(sake::guests enumthread::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 既定の IME のウィンドウのハンドルを取る途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
+fn enum_thread_windows(ctx: &mut Ctx<'_, '_, User>, (id, proc_addr, data): (u32, u32, u32)) -> Result<Reply, End> {
+    const API: &str = "EnumThreadWindows";
+    if id == 0 {
+        return Err(unsupported(API, User32Case::EnumThreadZero));
+    }
+    let Some(thread) = ctx.thread_numbered(id).filter(|thread| *thread == ctx.thread() || ctx.dll().queues.contains(thread) || ctx.dll().windows.values().any(|window| window.thread == *thread)) else {
+        return ctx.fail(WinError::INVALID_PARAMETER, TRUE);
+    };
+    let user = ctx.dll();
+    refuse_lists(user, API)?;
+    let mut order = Vec::with_capacity(user.desktop.stack.front_first().len().saturating_add(1));
+    for hwnd in user.desktop.stack.front_first() {
+        let window = user.window(hwnd.0).ok_or(state("重なりの順のウィンドウが無い"))?;
+        if window.thread == thread && listed_top(window, API, User32Case::EnumWithDyingWindow)? {
+            order.push(*hwnd);
+        }
+    }
+    order.extend(super::imewnd::default_window(ctx.dll_mut(), thread)?);
+    order.reverse();
+    Ok(begin(ctx, (proc_addr, data), order, TRUE))
 }
 
 /// 呼び返しが戻った後。

@@ -1,11 +1,12 @@
 //! 資源の見え方 (ID3D11ShaderResourceView・RenderTargetView・DepthStencilView・UnorderedAccessView)。
 //!
-//! 受ける組と拒む組、説明を渡さないときの見え方は実機 (guest/d3d11make.golden) の答え。
+//! 受ける組と拒む組、説明を渡さないときの見え方は実機 (guest/d3d11make.golden・d3d11buffers.golden・d3d11lines.golden) の答え。
 
 use super::Kind as Child;
 use super::create::{BAD, DEPTH, Refused, SHADER, TARGET, UNORDERED, failed, words};
-use super::resource::{BIND_DEPTH, BIND_SHADER, BIND_TARGET, BIND_UNORDERED, MISC_CUBE, Resource, Shape};
-use super::unit::{family, serves, typeless};
+use super::resource::{BIND_DEPTH, BIND_SHADER, BIND_TARGET, BIND_UNORDERED, MISC_CUBE, MISC_RAW, MISC_STRUCTURED, Resource, Shape};
+use super::formats::support;
+use super::unit::{family, serves, typeless, unit};
 use crate::end::End;
 use crate::win::Reply;
 use crate::win::api::unsupported;
@@ -33,6 +34,14 @@ pub(in crate::win) enum Role {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub(in crate::win) enum Dimension {
+    /// バッファの要素。
+    Elements,
+    /// 旗を持つバッファの要素 (D3D11_SRV_DIMENSION_BUFFEREX)。
+    Extended,
+    /// 1D のテクスチャの一枚目。
+    Line,
+    /// 1D のテクスチャの枚の並び。
+    Lines,
     /// 2D のテクスチャの一枚目。
     Plane,
     /// 2D のテクスチャの枚の並び。
@@ -74,16 +83,22 @@ impl Role {
     #[flux_rs::spec(fn(Self, Dimension) -> Option<u32>)]
     pub(super) const fn number(self, dimension: Dimension) -> Option<u32> {
         match (self, dimension) {
+            (Role::Depth, Dimension::Line) => Some(1),
+            (Role::Depth, Dimension::Lines) => Some(2),
             (Role::Depth, Dimension::Plane) => Some(3),
             (Role::Depth, Dimension::Planes) => Some(4),
             (Role::Depth, Dimension::Sampled) => Some(5),
-            (Role::Depth, _) | (Role::Target | Role::Unordered, Dimension::Cube | Dimension::Cubes) | (Role::Unordered, Dimension::Sampled) => None,
+            (Role::Depth, _) | (Role::Target | Role::Unordered, Dimension::Cube | Dimension::Cubes | Dimension::Extended) | (Role::Unordered, Dimension::Sampled) => None,
+            (_, Dimension::Elements) => Some(1),
+            (_, Dimension::Line) => Some(2),
+            (_, Dimension::Lines) => Some(3),
             (_, Dimension::Plane) => Some(4),
             (_, Dimension::Planes) => Some(5),
             (_, Dimension::Sampled) => Some(6),
             (_, Dimension::Volume) => Some(8),
             (_, Dimension::Cube) => Some(9),
             (_, Dimension::Cubes) => Some(10),
+            (_, Dimension::Extended) => Some(11),
         }
     }
 
@@ -96,11 +111,48 @@ impl Role {
     /// 篩型で絞らない: 番号はどの値でも (全ての語で定まる)
     #[flux_rs::spec(fn(Self, u32) -> Option<Dimension>)]
     pub(super) fn dimension(self, number: u32) -> Option<Dimension> {
-        [Dimension::Plane, Dimension::Planes, Dimension::Sampled, Dimension::Volume, Dimension::Cube, Dimension::Cubes]
+        [
+            Dimension::Elements, Dimension::Line, Dimension::Lines, Dimension::Plane, Dimension::Planes, Dimension::Sampled, Dimension::Volume, Dimension::Cube,
+            Dimension::Cubes, Dimension::Extended,
+        ]
             .into_iter()
             .find(|dimension| self.number(*dimension) == Some(number))
     }
 }
+
+impl Dimension {
+    /// この次元で見る資源の次元。
+    ///
+    /// # 契約
+    /// - 後: バッファ・1D・2D・3D のどれか @test(sake::guests d3d11lines::the_default_host_matches_windows)
+    const fn shape(self) -> Shape {
+        match self {
+            Dimension::Elements | Dimension::Extended => Shape::Buffer,
+            Dimension::Line | Dimension::Lines => Shape::Line,
+            Dimension::Plane | Dimension::Planes | Dimension::Sampled | Dimension::Cube | Dimension::Cubes => Shape::Plane,
+            Dimension::Volume => Shape::Volume,
+        }
+    }
+}
+
+/// D3D11_FORMAT_SUPPORT_BUFFER。
+const BUFFER: u32 = 1;
+/// D3D11_BUFFEREX_SRV_FLAG_RAW・D3D11_BUFFER_UAV_FLAG_RAW。
+const RAW_VIEW: u32 = 1;
+/// DXGI_FORMAT_R32_FLOAT。
+const R32_FLOAT: u32 = 0x29;
+/// DXGI_FORMAT_R32_UINT。
+const R32_UINT: u32 = 0x2A;
+/// DXGI_FORMAT_R32_SINT。
+const R32_SINT: u32 = 0x2B;
+/// 順番の無い見え方が R32 の形で見られる、仲間でない型の無い形 (R10G10B10A2・R8G8B8A8・R16G16・B8G8R8A8・B8G8R8X8)。
+const WORDS: [u32; 5] = [0x17, 0x1B, 0x21, 0x5A, 0x5C];
+/// D3D11_BUFFER_UAV_FLAG_APPEND と D3D11_BUFFER_UAV_FLAG_COUNTER (構造の並びの順番の無い見え方は、どちらか一つまで)。
+const COUNTED: u32 = 6;
+/// DXGI_FORMAT_R32_TYPELESS。
+const R32_TYPELESS: u32 = 39;
+/// DXGI_FORMAT_R9G9B9E5_SHAREDEXP。
+const SHARED_EXPONENT: u32 = 67;
 
 /// 見える番の範囲。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -108,7 +160,7 @@ impl Role {
 pub(in crate::win) struct Range {
     /// 最初の段と段の数。
     pub(in crate::win) mips: (u32, u32),
-    /// 最初の枚と枚の数 (3D のテクスチャの描く先は奥行き)。
+    /// 最初の枚と枚の数 (3D のテクスチャの描く先は奥行き、バッファは要素)。
     pub(in crate::win) slices: (u32, u32),
 }
 
@@ -125,7 +177,7 @@ pub(in crate::win) struct View {
     pub(in crate::win) dimension: Dimension,
     /// 見える番。
     pub(in crate::win) range: Range,
-    /// 深さの見え方の旗 (D3D11_DSV_FLAG)。
+    /// 深さの見え方・順番の無いバッファの見え方・旗を持つバッファの見え方の旗 (D3D11_DSV_FLAG・D3D11_BUFFER_UAV_FLAG・D3D11_BUFFEREX_SRV_FLAG)。
     flags: u32,
 }
 
@@ -162,16 +214,17 @@ fn cubes(array: u32, first: u32, count: u32) -> Option<(u32, u32)> {
 /// 資源 `resource` の、説明を渡さないときの次元。
 ///
 /// # 契約
-/// - 拒む: バッファは `None`
-/// - 後: 3D は奥行き、標本が二つ以上なら標本の次元、シェーダから見る立方体は枚が 6 なら立方体で他はその並び、枚が二つ以上なら並び、他は一枚 @test(sake::guests d3d11make::the_default_host_matches_windows)
-fn natural(role: Role, resource: &Resource) -> Option<Dimension> {
+/// - 後: バッファは要素、3D は奥行き、標本が二つ以上なら標本の次元、シェーダから見る立方体は枚が 6 なら立方体で他はその並び、枚が二つ以上なら並び、他は一枚 @test(sake::guests d3d11make::the_default_host_matches_windows) @test(sake::guests d3d11lines::the_default_host_matches_windows)
+const fn natural(role: Role, resource: &Resource) -> Dimension {
     match resource.shape {
-        Shape::Buffer => None,
-        Shape::Volume => Some(Dimension::Volume),
-        Shape::Plane if resource.samples > 1 => Some(Dimension::Sampled),
-        Shape::Plane if role == Role::Shader && resource.misc & MISC_CUBE != 0 => Some(if resource.array == 6 { Dimension::Cube } else { Dimension::Cubes }),
-        Shape::Plane if resource.array > 1 => Some(Dimension::Planes),
-        Shape::Plane => Some(Dimension::Plane),
+        Shape::Buffer => Dimension::Elements,
+        Shape::Line if resource.array > 1 => Dimension::Lines,
+        Shape::Line => Dimension::Line,
+        Shape::Volume => Dimension::Volume,
+        Shape::Plane if resource.samples > 1 => Dimension::Sampled,
+        Shape::Plane if matches!(role, Role::Shader) && resource.misc & MISC_CUBE != 0 => if resource.array == 6 { Dimension::Cube } else { Dimension::Cubes },
+        Shape::Plane if resource.array > 1 => Dimension::Planes,
+        Shape::Plane => Dimension::Plane,
     }
 }
 
@@ -187,13 +240,13 @@ fn range(role: Role, resource: &Resource, dimension: Dimension, asked: [u32; 4])
     let [a, b, c, d] = asked;
     let shader = role == Role::Shader;
     let mips = if dimension == Dimension::Sampled { (0, 1) } else { part(resource.mips, a, if shader { b } else { 1 })? };
-    let volume = resource.shape == Shape::Volume;
-    if volume != (dimension == Dimension::Volume) || (resource.samples > 1) != (dimension == Dimension::Sampled) {
+    if resource.shape != dimension.shape() || (resource.samples > 1) != (dimension == Dimension::Sampled) {
         return None;
     }
     let slices = match dimension {
-        Dimension::Plane | Dimension::Sampled => (0, 1),
-        Dimension::Planes => if shader { part(resource.array, c, d)? } else { part(resource.array, b, c)? },
+        Dimension::Elements | Dimension::Extended => return None,
+        Dimension::Line | Dimension::Plane | Dimension::Sampled => (0, 1),
+        Dimension::Lines | Dimension::Planes => if shader { part(resource.array, c, d)? } else { part(resource.array, b, c)? },
         Dimension::Volume if shader => (0, 1),
         Dimension::Volume => part(resource.at(mips.0, 0)?.level.size[2], b, c)?,
         Dimension::Cube | Dimension::Cubes if resource.misc & MISC_CUBE == 0 => return None,
@@ -203,26 +256,70 @@ fn range(role: Role, resource: &Resource, dimension: Dimension, asked: [u32; 4])
     Some(Range { mips, slices })
 }
 
+/// バッファ `resource` の見え方の説明 `desc` を確かめる。
+///
+/// # 契約
+/// - 前: `resource` はバッファ @caller
+/// - 拒む: 実機の拒む組は E_INVALIDARG、R9G9B9E5_SHAREDEXP は `Unmeasured`
+/// - 後: 説明を渡さないのは、構造の並びのバッファの全ての要素だけ。構造の並びは形 0 で、順番の無い見え方の旗は末尾に足すか数えるかのどちらかまで。生の見え方は R32_TYPELESS で 4 語の倍数から、他は型のある形。1 つ以上の要素がバッファに収まる @test(sake::guests d3d11buffers::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
+#[flux_rs::spec(fn(Role, Id, &Resource, Option<[u32; _]>) -> Result<View, Refused>)]
+fn elements(role: Role, id: Id, resource: &Resource, desc: Option<[u32; 6]>) -> Result<View, Refused> {
+    let [size, .., stride] = resource.desc[..] else {
+        return Err(BAD);
+    };
+    let structured = resource.misc & MISC_STRUCTURED != 0;
+    let (format, dimension, first, count, flags) = match desc {
+        None if structured => (0, Dimension::Elements, 0, size.checked_div(stride).unwrap_or(0), 0),
+        None => return Err(BAD),
+        Some([format, number, first, count, flags, _]) => (format, role.dimension(number).ok_or(BAD)?, first, count, flags),
+    };
+    let flags = if role == Role::Unordered || dimension == Dimension::Extended { flags } else { 0 };
+    let raw = flags & RAW_VIEW != 0;
+    let bytes = if structured {
+        (format == 0 && !raw && (role != Role::Unordered || flags & COUNTED != COUNTED)).then_some(stride)
+    } else if raw {
+        let apt = resource.misc & MISC_RAW != 0 && format == R32_TYPELESS && first.is_multiple_of(4) && (role == Role::Shader || flags == RAW_VIEW);
+        apt.then_some(4)
+    } else {
+        let apt = format != 0 && support(format) & BUFFER != 0 && (role != Role::Unordered || (flags == 0 && support(format) & UNORDERED != 0));
+        apt.then(|| unit(format)).flatten().map(|unit| unit.bytes)
+    };
+    let (Some(bytes), Dimension::Elements | Dimension::Extended) = (bytes, dimension) else {
+        return Err(BAD);
+    };
+    let fits = first.checked_add(count).and_then(|end| end.checked_mul(bytes)).is_some_and(|end| end <= size);
+    if resource.bind & role.needs().0 == 0 || count == 0 || !fits {
+        return Err(BAD);
+    }
+    if format == SHARED_EXPONENT {
+        return Err(Refused::Unmeasured(D3d11Case::SharedExponent));
+    }
+    Ok(View { role, resource: id, format, dimension, range: Range { mips: (0, 1), slices: (first, count) }, flags })
+}
+
 /// 見え方の説明 `desc` を確かめる。
 ///
 /// # 契約
 /// - 拒む: 実機の拒む組は E_INVALIDARG、測っていない組は `Unmeasured`
-/// - 後: 説明が無ければ資源の全体、形 0 は資源の形。型の無い資源は仲間の型のある形だけ、他は同じ形だけを受ける @test(sake::guests d3d11make::the_default_host_matches_windows)
+/// - 後: 説明が無ければ資源の全体、形 0 は資源の形。型の無い資源は仲間の型のある形だけ (32 ビットの形の順番の無い見え方は R32 の形も)、他は同じ形だけを受ける @test(sake::guests d3d11lines::the_default_host_matches_windows) @test(sake::guests d3d11make::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
 #[flux_rs::spec(fn(Role, Id, &Resource, Option<[u32; _]>) -> Result<View, Refused>)]
 fn check(role: Role, id: Id, resource: &Resource, desc: Option<[u32; 6]>) -> Result<View, Refused> {
     let (bind, bits) = role.needs();
     if resource.shape == Shape::Buffer {
-        return Err(Refused::Unmeasured(D3d11Case::BufferView));
+        return elements(role, id, resource, desc);
     }
     // 深さの見え方の説明は、次元の後に旗がある。
     let [format, number, w0, w1, w2, w3] = desc.unwrap_or([0; 6]);
     let (flags, asked) = if role == Role::Depth { (w0, [w1, w2, w3, 0]) } else { (0, [w0, w1, w2, w3]) };
-    let dimension = if desc.is_some() { role.dimension(number) } else { natural(role, resource) };
+    let dimension = if desc.is_some() { role.dimension(number) } else { Some(natural(role, resource)) };
     let asked = if desc.is_some() { asked } else if role == Role::Shader { [0, u32::MAX, 0, u32::MAX] } else { [0, 0, u32::MAX, 0] };
     let format = if format == 0 { resource.format } else { format };
-    let cast = if typeless(resource.format) { family(format) == resource.format && !typeless(format) } else { format == resource.format };
+    let word = role == Role::Unordered && matches!(format, R32_FLOAT | R32_UINT | R32_SINT) && WORDS.contains(&resource.format);
+    let cast = if typeless(resource.format) { word || (family(format) == resource.format && !typeless(format)) } else { format == resource.format };
     if resource.bind & bind == 0 || !cast || !serves(format, bits) || flags & !3 != 0 {
         return Err(BAD);
     }
@@ -239,7 +336,7 @@ impl View {
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
-    fn words(&self) -> Vec<u32> {
+    fn described(&self) -> Vec<u32> {
         let Range { mips: (mip, mips), slices: (slice, slices) } = self.range;
         let mut words = vec![self.format, self.role.number(self.dimension).unwrap_or(0)];
         if self.role == Role::Depth {
@@ -248,31 +345,42 @@ impl View {
         let shader = self.role == Role::Shader;
         match self.dimension {
             Dimension::Sampled => {}
-            Dimension::Planes if shader => words.extend([mip, mips, slice, slices]),
+            Dimension::Elements if self.role != Role::Unordered => words.extend([slice, slices]),
+            Dimension::Elements | Dimension::Extended => words.extend([slice, slices, self.flags]),
+            Dimension::Lines | Dimension::Planes if shader => words.extend([mip, mips, slice, slices]),
             Dimension::Cubes => words.extend([mip, mips, slice, slices.checked_div(6).unwrap_or(0)]),
-            Dimension::Plane | Dimension::Volume | Dimension::Cube if shader => words.extend([mip, mips]),
-            Dimension::Plane | Dimension::Cube => words.push(mip),
-            Dimension::Planes | Dimension::Volume => words.extend([mip, slice, slices]),
+            Dimension::Line | Dimension::Plane | Dimension::Volume | Dimension::Cube if shader => words.extend([mip, mips]),
+            Dimension::Line | Dimension::Plane | Dimension::Cube => words.push(mip),
+            Dimension::Lines | Dimension::Planes | Dimension::Volume => words.extend([mip, slice, slices]),
         }
         words
+    }
+
+    /// 語の並びとして見えるバッファ (構造の並びか、生の見え方) か。
+    ///
+    /// # 契約
+    /// - 後: 要素の見え方で、形が 0 か生の旗があるときだけ真 @test(sake::guests d3d11clears::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&Self) -> bool)]
+    pub(super) fn words(&self) -> bool {
+        self.dimension == Dimension::Elements && (self.format == 0 || self.flags & RAW_VIEW != 0)
     }
 
     /// 深さかステンシルを書かない見え方 (D3D11_DSV_READ_ONLY_DEPTH・READ_ONLY_STENCIL) か。
     ///
     /// # 契約
-    /// - 後: 旗のどれかがあれば真 @test(sake::guests d3d11make::the_default_host_matches_windows)
+    /// - 後: 深さの見え方で、旗のどれかがあれば真 @test(sake::guests d3d11make::the_default_host_matches_windows)
     pub(super) const fn read_only(&self) -> bool {
-        self.flags != 0
+        matches!(self.role, Role::Depth) && self.flags != 0
     }
 
     /// 同じ資源の重なる番を見るか。
     ///
     /// # 契約
-    /// - 後: 資源が同じで、段と枚の範囲がどちらも重なるなら真 (3D のテクスチャのシェーダの見え方は奥行きの全て) @test(sake::guests d3d11use::the_default_host_matches_windows)
+    /// - 後: 資源が同じで、段と枚の範囲がどちらも重なるなら真 (3D のテクスチャのシェーダの見え方は奥行きの全て、バッファは範囲が離れていても重なる) @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d11buffers::the_default_host_matches_windows)
     pub(super) fn overlaps(&self, other: &View) -> bool {
         let meet = |(a, m): (u32, u32), (b, n): (u32, u32)| a < b.saturating_add(n) && b < a.saturating_add(m);
-        let volume = self.dimension == Dimension::Volume;
-        self.resource == other.resource && meet(self.range.mips, other.range.mips) && (volume || meet(self.range.slices, other.range.slices))
+        let whole = matches!(self.dimension.shape(), Shape::Buffer | Shape::Volume);
+        self.resource == other.resource && meet(self.range.mips, other.range.mips) && (whole || meet(self.range.slices, other.range.slices))
     }
 }
 
@@ -426,7 +534,7 @@ pub(super) fn get_resource(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32))
 pub(super) fn view_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "ID3D11View::GetDesc";
     let id = ctx.dll().id(API, this)?;
-    let words = ctx.dll().view_of(id).ok_or(unsupported(API, D3d11Case::NotView))?.words();
+    let words = ctx.dll().view_of(id).ok_or(unsupported(API, D3d11Case::NotView))?.described();
     let bytes: Vec<u8> = words.into_iter().flat_map(u32::to_le_bytes).collect();
     put(ctx, API, out, &bytes)?;
     Ok(Reply::Return(S_OK))

@@ -1,8 +1,9 @@
-//! 表示の装置の DC (gdi32 の `CreateDCA`・`CreateICA` の "DISPLAY")。
+//! 表示の装置の DC (gdi32 の `CreateDCA`・`CreateDCW`・`CreateICA`・`CreateICW` の "DISPLAY")。
 //!
-//! 全て Windows 実機 (guest/createdc.golden) で測った。
+//! 全て Windows 実機 (guest/createdc.golden と guest/dcattr.golden) で測った。CreateIC の DC も CreateDC の DC と同じに答える。
 //! - CreateDCA("DISPLAY" か "display", NULL, NULL, NULL): 画面と同じ能力の、GetDC(NULL) と別の DC を作る。最後の
 //!   エラーは変えない。GetObjectType は OBJ_DC (3)。知らない装置の名前 ("SAKEDRV") は NULL で、最後のエラーは変えない。
+//!   "DISPLAY" のときの二つ目の引数 (装置の名前) は見ない。
 //! - ReleaseDC(NULL, その DC): TRUE を返すが DC は残る (GetObjectType は 3 のまま)。その後の DeleteDC は何度でも
 //!   FALSE で、最後のエラーは変えない。
 //! - DeleteDC(その DC) (ReleaseDC の前): TRUE で、最後のエラーは変えない。消した後も GetObjectType は 3 を返し、
@@ -26,9 +27,11 @@ use crate::guest::Va;
 use kome::Resource;
 
 /// 表示の装置の DC の関数。
-pub static APIS: [Api; 2] = [
+pub static APIS: [Api; 4] = [
     api!(Gdi32, "CreateDCA", create_dc_a),
+    api!(Gdi32, "CreateDCW", create_dc_w),
     api!(Gdi32, "CreateICA", create_ic_a),
+    api!(Gdi32, "CreateICW", create_ic_w),
 ];
 
 /// 装置の名前の長さの上限 (読む名前は "DISPLAY" と比べるだけなので、それより長ければ別の名前)。
@@ -119,7 +122,7 @@ impl Gdi {
     /// # 契約
     /// - 拒む: オブジェクトが尽きれば `None`
     /// - 後: 画面へ描く新しい DC を作り、段階 `display` で覚えてハンドルを返す @test(sake::guests createdc::the_default_host_matches_windows)
-    /// - 変える: self.objects, self.next, self.displays
+    /// - 変える: self.objects, self.handles, self.displays
     /// - 失敗: 何も変えない @test(sake::guests createdc::the_default_host_matches_windows)
     pub fn create_display_dc(&mut self, display: Display) -> Option<Hgdi> {
         let handle = self.screen_dc()?;
@@ -162,57 +165,148 @@ impl Gdi {
     }
 }
 
-/// 装置の名前から DC を作る (CreateDCA と CreateICA)。
+/// 装置の名前の引数の読んだ結果。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Named {
+    /// NULL。
+    Null,
+    /// "DISPLAY" (大文字と小文字を区別しない)。
+    Display,
+    /// 他の名前。
+    Other,
+}
+
+/// ドライバーと装置の名前で決まる、DC を作る関数の答え。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Opened {
+    /// 表示の装置の DC を作る。
+    Display,
+    /// NULL を返し、最後のエラーを変えない。
+    Nothing,
+    /// ERROR_INVALID_PRINTER_NAME で NULL を返す。
+    NoPrinter,
+    /// Windows で測っていない組。
+    Unmeasured,
+}
+
+/// ドライバーの名前 `driver` と装置の名前 `device` の答え。
 ///
 /// # 契約
-/// - 拒む: NULL の装置の名前、装置・ポート・DEVMODE の指定、読めない名前 (Windows で測っていない) なら `End`。オブジェクトが尽きれば `Limit`
-/// - 後: "DISPLAY" (大文字と小文字を区別しない) なら画面へ描く新しい DC を段階 `made` で作ってハンドルを返す。他の名前は NULL。最後のエラーは変えない @test(sake::guests createdc::the_default_host_matches_windows) @test(sake::guests createic::the_default_host_matches_windows)
+/// - 後: ドライバーが "DISPLAY" なら装置の名前によらず `Display`。装置の名前が無ければ `Nothing`。ドライバーが NULL で装置が "DISPLAY" なら `NoPrinter`。他は `Unmeasured` @kani(gdi_display_opened) @test(sake::guests dcattr::the_default_host_matches_windows)
+/// - 変える: なし
+const fn opened(driver: Named, device: Named) -> Opened {
+    match (driver, device) {
+        (Named::Display, Named::Null | Named::Display | Named::Other) => Opened::Display,
+        (Named::Null | Named::Other, Named::Null) => Opened::Nothing,
+        (Named::Null, Named::Display) => Opened::NoPrinter,
+        (Named::Null, Named::Other) | (Named::Other, Named::Display | Named::Other) => Opened::Unmeasured,
+    }
+}
+
+/// 装置の名前の引数 `name` を読む (`wide` なら UTF-16)。
+///
+/// # 契約
+/// - 拒む: 読めない名前 (Windows で測っていない) なら `End`
+/// - 後: NULL か、"DISPLAY" か、他か @test(sake::guests dcattr::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読むために借りる
 ///
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Display, [u32; 4]) -> Result<Reply, End>)]
-fn create_named(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, made: Display, [driver, device, port, devmode]: [u32; 4]) -> Result<Reply, End> {
-    if driver == 0 {
-        return Err(unsupported(api, Gdi32Case::NullDriverName));
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, bool) -> Result<Named, End>)]
+fn read_name(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, name: u32, wide: bool) -> Result<Named, End> {
+    if name == 0 {
+        return Ok(Named::Null);
     }
-    if device != 0 || port != 0 || devmode != 0 {
-        return Err(unsupported(api, Gdi32Case::DeviceOrPortOrDevmode));
-    }
-    let name = abi::read_c_string(ctx.core().process, ctx.env(), Va::new(driver), DRIVER_LIMIT).or_fault()?;
-    let Ok(name) = name else {
-        return Err(unsupported(api, Gdi32Case::UnreadableDriverName));
+    let process = ctx.core().process;
+    let found = if wide {
+        let text = abi::read_wide(process, ctx.env(), Va::new(name), DRIVER_LIMIT).or_unsupported(api, Gdi32Case::UnreadableDriverName)?;
+        text.map(|text| {
+            let mut bytes = Vec::new();
+            for unit in text.units() {
+                // ASCII でない単位は、名前に無いバイトにする。
+                let [low, high] = unit.to_le_bytes();
+                bytes.push(if high == 0 { low } else { 0xFF });
+            }
+            bytes
+        })
+    } else {
+        abi::read_c_string(process, ctx.env(), Va::new(name), DRIVER_LIMIT).or_unsupported(api, Gdi32Case::UnreadableDriverName)?
     };
-    let Some(name) = name else {
-        return Ok(Reply::Return(0));
-    };
-    if !is_display_driver(&name) {
-        return Ok(Reply::Return(0));
+    let display = found.is_some_and(|found| is_display_driver(&found));
+    Ok(if display { Named::Display } else { Named::Other })
+}
+
+/// CreateDCA・CreateDCW・CreateICA・CreateICW。
+///
+/// # 契約
+/// - 拒む: ポート・DEVMODE の指定、読めない名前、`opened` の測っていない組なら `End`。オブジェクトが尽きれば `Limit`
+/// - 後: [`opened`] のとおりに、画面へ描く新しい DC を段階 `made` で作ってハンドルを返すか、NULL を返す。最後のエラーは NULL のドライバーに "DISPLAY" の装置のときだけ ERROR_INVALID_PRINTER_NAME にする @test(sake::guests createdc::the_default_host_matches_windows) @test(sake::guests dcattr::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読むために借りる
+///
+/// 篩型で絞らない: 引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (u32, u32, u32, u32), bool, Display) -> Result<Reply, End>)]
+fn open_device(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (driver, device, port, devmode): (u32, u32, u32, u32), wide: bool, made: Display) -> Result<Reply, End> {
+    if port != 0 || devmode != 0 {
+        return Err(unsupported(api, Gdi32Case::PortOrDevmode));
     }
-    let handle = ctx.dll_mut().create_display_dc(made).ok_or(End::Limit(Resource::Objects))?;
-    Ok(Reply::Return(handle.0))
+    let driver = read_name(ctx, api, driver, wide)?;
+    let device = read_name(ctx, api, device, wide)?;
+    match opened(driver, device) {
+        Opened::Display => {
+            let handle = ctx.dll_mut().create_display_dc(made).ok_or(End::Limit(Resource::Objects))?;
+            Ok(Reply::Return(handle.0))
+        }
+        Opened::Nothing => Ok(Reply::Return(0)),
+        Opened::NoPrinter => ctx.fail(WinError::code::<1801>(), 0),
+        Opened::Unmeasured => Err(unsupported(api, Gdi32Case::PrinterName)),
+    }
 }
 
 /// # 契約
-/// - 拒む: [`create_named`] の拒むもの
-/// - 後: [`create_named`] の DC @test(sake::guests createdc::the_default_host_matches_windows)
+/// - 拒む: [`open_device`] の拒むもの
+/// - 後: [`open_device`] の答え @test(sake::guests createdc::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`create_named`] に従う
+/// - 失敗: 変えうる ctx — 名前を読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn create_dc_a(ctx: &mut Ctx<'_, '_, Gdi>, (driver, device, port, devmode): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    create_named(ctx, "CreateDCA", Display::Live, [driver, device, port, devmode])
+fn create_dc_a(ctx: &mut Ctx<'_, '_, Gdi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+    open_device(ctx, "CreateDCA", args, false, Display::Live)
 }
 
 /// # 契約
-/// - 拒む: [`create_named`] の拒むもの
-/// - 後: [`create_named`] の DC (段階は `Information`) @test(sake::guests createic::the_default_host_matches_windows)
+/// - 拒む: [`open_device`] の拒むもの
+/// - 後: [`open_device`] の答え @test(sake::guests dcattr::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`create_named`] に従う
+/// - 失敗: 変えうる ctx — 名前を読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn create_ic_a(ctx: &mut Ctx<'_, '_, Gdi>, (driver, device, port, devmode): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    create_named(ctx, "CreateICA", Display::Information, [driver, device, port, devmode])
+fn create_dc_w(ctx: &mut Ctx<'_, '_, Gdi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+    open_device(ctx, "CreateDCW", args, true, Display::Live)
+}
+
+/// # 契約
+/// - 拒む: [`open_device`] の拒むもの
+/// - 後: [`open_device`] の答え @test(sake::guests dcattr::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読むために借りる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+fn create_ic_a(ctx: &mut Ctx<'_, '_, Gdi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+    open_device(ctx, "CreateICA", args, false, Display::Information)
+}
+
+/// # 契約
+/// - 拒む: [`open_device`] の拒むもの
+/// - 後: [`open_device`] の答え @test(sake::guests dcattr::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読むために借りる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+fn create_ic_w(ctx: &mut Ctx<'_, '_, Gdi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+    open_device(ctx, "CreateICW", args, true, Display::Information)
 }

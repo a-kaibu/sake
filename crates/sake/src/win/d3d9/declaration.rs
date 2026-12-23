@@ -1,29 +1,41 @@
-//! 頂点の宣言 (IDirect3DVertexDeclaration9) と状態のブロック (IDirect3DStateBlock9) を作ること。
+//! 頂点の宣言 (IDirect3DVertexDeclaration9) と頂点の形 (SetFVF・GetFVF)。
+//!
+//! 実機 (guest/d3d9own.golden): SetFVF は同じ並びの宣言を据え、GetVertexDeclaration はその宣言を見せる参照 0 のオブジェクトから渡す。0 の
+//! SetFVF は、最後に据えたのが宣言 (NULL も) なら何も変えず、他は要素の無い宣言を据える ([`Layout`])。NULL の SetVertexDeclaration は宣言も形も無くす。
 
-use super::image::get_words;
-use super::object::{Kind, give_child};
-use super::D3d9;
+use super::object::counts::{pin, retain};
+use super::form::{END, Element, elements_of, form_of};
+use super::image::{get_words, put_words};
+use super::object::{Kind, give_child, new_object};
+use super::state::{Key, Layout, set_value};
+use super::{D3D_OK, D3d9};
 use crate::end::End;
 use crate::win::Reply;
 use crate::win::api::unsupported;
 use crate::win::cases::D3d9Case;
 use crate::win::ctx::Ctx;
+use crate::win::state;
 
-/// 一つの頂点の宣言の要素の数の最大 (終わりを含まない、MAXD3DDECLLENGTH)。
-const MOST_ELEMENTS: u32 = 64;
-/// D3DDECL_END の二語。
-const END: [u32; 2] = [0xFF, 0x11];
-/// D3DSBT_ALL。
-const BLOCK_ALL: u32 = 1;
+/// 頂点の宣言の要素の限り (D3DMAXDECLLENGTH)。
+const MOST_ELEMENTS: usize = 64;
 
-/// D3DVERTEXELEMENT9 の二語が、位置・法線・テクスチャの座標などの、流れ 0 の普通の要素か。
+/// IDirect3DVertexDeclaration9 の状態。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Declaration {
+    /// 装置のオブジェクト。
+    pub(super) device: u32,
+    /// 要素 (終わりを含まない)。
+    pub(super) elements: Vec<Element>,
+}
+
+/// 頂点の宣言の要素 `element` を、確かめずに受けてよいか。
 ///
 /// # 契約
-/// - 後: 流れが 0、位置が 4 の倍数、型が D3DDECLTYPE_FLOAT1 から FLOAT4 か D3DCOLOR、方法が DEFAULT、使い道が D3DDECLUSAGE の範囲なら真 @kani(d3d9_plain_elements)
+/// - 後: 流れ 0 の四の倍数の位置の、単精度か色の、普通の使い道の要素なら真 @test(sake::guests d3d9init::the_default_host_matches_windows) @kani(d3d9_plain_elements)
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
 #[flux_rs::spec(fn([u32; 2]) -> bool)]
-pub(super) fn plain_element([place, form]: [u32; 2]) -> bool {
+pub(super) fn plain_element([place, form]: Element) -> bool {
     let [stream_low, stream_high, offset_low, _] = place.to_le_bytes();
     let [kind, method, usage, _] = form.to_le_bytes();
     (stream_low, stream_high) == (0, 0) && offset_low.is_multiple_of(4) && kind <= 4 && method == 0 && usage <= 13
@@ -32,49 +44,147 @@ pub(super) fn plain_element([place, form]: [u32; 2]) -> bool {
 /// IDirect3DDevice9::CreateVertexDeclaration。
 ///
 /// # 契約
-/// - 拒む: 装置でない、測っていない要素、終わりの無い宣言、書けない出力先、尽きた資源なら `End`
-/// - 後: 参照 1 の新しい頂点の宣言 (同じ要素でも別のオブジェクト) @test(sake::guests d3d9init::the_default_host_matches_windows)
+/// - 拒む: 装置でない、測っていない要素か要素の数、読めない要素、書けない出力先、尽きた資源なら `End`
+/// - 後: 参照 1 の、渡した要素を持つ新しい頂点の宣言 @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d9own::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — オブジェクトを作った後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn create_vertex_declaration(ctx: &mut Ctx<'_, '_, D3d9>, (this, elements, out): (u32, u32, u32)) -> Result<Reply, End> {
+pub(super) fn create_vertex_declaration(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, out): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::CreateVertexDeclaration";
     ctx.dll().device(API, this)?;
-    let mut ended = false;
-    for index in 0..=MOST_ELEMENTS {
-        let at = index.checked_mul(8).and_then(|skip| elements.checked_add(skip)).ok_or(unsupported(API, D3d9Case::UnreadableArgs))?;
-        let element: [u32; 2] = get_words(ctx, API, at)?;
+    let mut elements = Vec::new();
+    let mut at = from;
+    loop {
+        let element: Element = get_words(ctx, API, at)?;
         if element == END {
-            ended = true;
             break;
         }
-        if !plain_element(element) {
+        if !plain_element(element) || elements.len() >= MOST_ELEMENTS {
             return Err(unsupported(API, D3d9Case::DeclarationElement));
         }
+        elements.push(element);
+        at = at.checked_add(8).ok_or(unsupported(API, D3d9Case::UnreadableArgs))?;
     }
-    if !ended {
-        return Err(unsupported(API, D3d9Case::DeclarationElement));
-    }
-    give_child(ctx, API, this, Kind::Declaration { device: this }, out)
+    give_child(ctx, API, this, Kind::Declaration(Declaration { device: this, elements }), out)
 }
 
-/// IDirect3DDevice9::CreateStateBlock。
+/// IDirect3DVertexDeclaration9::GetDeclaration。
 ///
 /// # 契約
-/// - 拒む: 装置でない、D3DSBT_ALL でない種類、書けない出力先、尽きた資源なら `End`
-/// - 後: 参照 1 の新しい状態のブロック @test(sake::guests d3d9init::the_default_host_matches_windows)
+/// - 拒む: 頂点の宣言でないか、書けない出力先なら `End`
+/// - 後: `count` に終わりを含む要素の数、`out` が NULL でなければそこに終わりまでの要素を書く @test(sake::guests d3d9own::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — オブジェクトを作った後で止まる
+/// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn create_state_block(ctx: &mut Ctx<'_, '_, D3d9>, (this, kind, out): (u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice9::CreateStateBlock";
-    ctx.dll().device(API, this)?;
-    if kind != BLOCK_ALL {
-        return Err(unsupported(API, D3d9Case::BlockType));
+pub(super) fn get_declaration(ctx: &mut Ctx<'_, '_, D3d9>, (this, out, count): (u32, u32, u32)) -> Result<Reply, End> {
+    const API: &str = "IDirect3DVertexDeclaration9::GetDeclaration";
+    let mut words = ctx.dll().declaration(API, this)?.elements.as_flattened().to_vec();
+    words.extend(END);
+    let found = u32::try_from(words.len() / 2).map_err(|_| state("頂点の宣言の要素の数"))?;
+    if out != 0 {
+        put_words(ctx, API, out, &words)?;
     }
-    give_child(ctx, API, this, Kind::StateBlock { device: this }, out)
+    put_words(ctx, API, count, &[found])?;
+    Ok(Reply::Return(D3D_OK))
+}
+
+/// IDirect3DDevice9::SetVertexDeclaration。
+///
+/// # 契約
+/// - 拒む: 装置でないか、NULL でも頂点の宣言でもないものなら `End`
+/// - 後: 宣言が据わり、GetFVF の形は同じ並びの形 (無ければ 0)。NULL なら宣言も形も無い @test(sake::guests d3d9own::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 据え替えた後で前の宣言を消す途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
+pub(super) fn set_vertex_declaration(ctx: &mut Ctx<'_, '_, D3d9>, (this, declaration): (u32, u32)) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice9::SetVertexDeclaration";
+    let form = if declaration == 0 { 0 } else { form_of(&ctx.dll().declaration(API, declaration)?.elements) };
+    set_value(ctx, API, this, Key::Layout, Layout::Declared { declaration, form }.words().as_slice().into())?;
+    Ok(Reply::Return(D3D_OK))
+}
+
+/// 装置 `this` の、頂点の形 `fvf` と同じ並びの宣言のオブジェクト。無ければ作る。
+///
+/// # 契約
+/// - 拒む: 装置でない、並びを測っていない形、尽きた資源なら `api` の `End`
+/// - 後: 装置が留めている、`fvf` の要素を持つ宣言 @test(sake::guests d3d9own::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 区画を作った後で止まる
+///
+/// 篩型で絞らない: 形はどの値でも (並びの無い形は拒む)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, u32) -> Result<u32, End>)]
+fn implied(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, fvf: u32) -> Result<u32, End> {
+    if let Some(known) = ctx.dll().device(api, this)?.implied.get(&fvf) {
+        return Ok(*known);
+    }
+    let elements = elements_of(fvf).ok_or(unsupported(api, D3d9Case::VertexForm))?;
+    let made = new_object(ctx, 0, Kind::Declaration(Declaration { device: this, elements }))?;
+    pin(ctx.dll_mut(), api, made)?;
+    ctx.dll_mut().device_mut(api, this)?.implied.insert(fvf, made);
+    Ok(made)
+}
+
+/// IDirect3DDevice9::GetVertexDeclaration。
+///
+/// # 契約
+/// - 拒む: 装置でない、並びを測っていない形、書けない出力先、尽きた資源なら `End`
+/// - 後: 据えた宣言か、SetFVF の形の宣言か、どちらも無ければ NULL を書き、その参照が一つ増える @test(sake::guests d3d9own::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
+pub(super) fn get_vertex_declaration(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (u32, u32)) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice9::GetVertexDeclaration";
+    let shown = match ctx.dll().device(API, this)?.state.layout()? {
+        Layout::Unset => 0,
+        Layout::Declared { declaration, .. } => declaration,
+        Layout::Form(form) => implied(ctx, API, this, form)?,
+    };
+    if shown != 0 {
+        retain(ctx.dll_mut(), API, shown)?;
+    }
+    put_words(ctx, API, out, &[shown])?;
+    Ok(Reply::Return(D3D_OK))
+}
+
+/// IDirect3DDevice9::SetFVF。
+///
+/// # 契約
+/// - 拒む: 装置でなければ `End`
+/// - 後: 頂点の形が `fvf` で、据えた宣言は無くなる。0 なら、最後に据えたのが宣言 (NULL も) ならそのまま、他は要素の無い宣言。D3D_OK @test(sake::guests d3d9state::the_default_host_matches_windows) @test(sake::guests d3d9own::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 据え替えた後で前の宣言を消す途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
+pub(super) fn set_fvf(ctx: &mut Ctx<'_, '_, D3d9>, (this, fvf): (u32, u32)) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice9::SetFVF";
+    if fvf != 0 || !matches!(ctx.dll().device(API, this)?.state.layout()?, Layout::Declared { .. }) {
+        set_value(ctx, API, this, Key::Layout, Layout::Form(fvf).words().as_slice().into())?;
+    }
+    Ok(Reply::Return(D3D_OK))
+}
+
+/// IDirect3DDevice9::GetFVF。
+///
+/// # 契約
+/// - 拒む: 装置でないか、書けない出力先なら `End`
+/// - 後: 今の頂点の形 (宣言と同じ形が無ければ 0) @test(sake::guests d3d9state::the_default_host_matches_windows) @test(sake::guests d3d9own::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
+pub(super) fn get_fvf(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (u32, u32)) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice9::GetFVF";
+    let form = ctx.dll().device(API, this)?.state.layout()?.form();
+    put_words(ctx, API, out, &[form])?;
+    Ok(Reply::Return(D3D_OK))
 }
