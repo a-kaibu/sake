@@ -482,6 +482,23 @@ fn an_sse_loop_over_data_takes_the_fast_path() {
     let (reference, slow) = program(&SSE_COPY, 4000, 2, eager);
     assert_eq!(reference, 512);
     assert!(slow <= 4, "参照実行器の読み書き {reference} 回のうち、遅い経路へ {slow} 回");
+
+    // 128 iterations of a 16-byte MOVUPS copy. Source and destination
+    // cover distinct halves of the same page, so the fast path
+    // must transfer exactly the same bytes as the reference.
+    let vector_copy = [
+        0xBE, 0x00, 0x30, 0x00, 0x00, // mov esi, DATA
+        0xB9, 0x80, 0x00, 0x00, 0x00, // mov ecx, 128
+        0x0F, 0x10, 0x06, // movups xmm0, [esi]
+        0x0F, 0x11, 0x86, 0x00, 0x08, 0x00, 0x00, // movups [esi+2048], xmm0
+        0x83, 0xC6, 0x10, // add esi, 16
+        0x49, // dec ecx
+        0x75, 0xF0, // jnz
+        0xF4,
+    ];
+    let (reference, slow) = program(&vector_copy, 4000, 2, eager);
+    assert_eq!(reference, 256);
+    assert!(slow <= 4, "参照実行器の読み書き {reference} 回のうち、遅い経路へ {slow} 回");
 }
 
 /// 1・2 バイトの読み書きも当たり、頁を跨ぐ 2 バイトのアクセスは遅い経路で正しく答える。
