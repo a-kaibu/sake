@@ -312,6 +312,7 @@ static void unordered(void) {
 
 /* 仲間に順番の無い見え方の旗の無い形の 2D のテクスチャの、形 0 から 99 までの、順番の無い見え方と並べる見え方を作れるかの並び。 */
 static void recast(void) {
+    static const DWORD LONE[] = {0x17, 0x1B, 0x21, 0x27, 0x5A, 0x5C};
     static const DWORD FORMATS[] = {0x01, 0x05, 0x09, 0x0F, 0x13, 0x17, 0x1B, 0x1C, 0x1D, 0x21, 0x27, 0x2C, 0x30, 0x35, 0x3C, 0x57, 0x58, 0x59, 0x5A, 0x5B, 0x5C};
     DWORD i, role, format;
     for (i = 0; i < sizeof FORMATS / sizeof FORMATS[0]; i++) {
@@ -329,6 +330,26 @@ static void recast(void) {
                 put(SLOT(MAKE_VIEW, device, role == 0 ? DEVICE3_CREATE_UNORDERED_ACCESS_VIEW : DEVICE3_CREATE_SHADER_RESOURCE_VIEW)(device, made, view, &seen) == 0 ? "1" : "0");
                 drop(seen);
             }
+        }
+        done();
+        drop(made);
+    }
+    for (i = 0; i < 2 * (sizeof LONE / sizeof LONE[0]); i++) {
+        DWORD line[8] = {8, 1, 1, 0, 0, BIND_UAV, 0, 0}, deep[9] = {8, 8, 8, 1, 0, 0, BIND_UAV, 0, 0}, kind = i & 1;
+        void *made = NULL;
+        line[3] = LONE[i >> 1];
+        deep[4] = LONE[i >> 1];
+        put_value("recast", LONE[i >> 1]);
+        put_value("deep", kind);
+        put_value("made", SLOT(MAKE_DATA, device, kind == 0 ? DEVICE3_CREATE_TEXTURE_1D : DEVICE3_CREATE_TEXTURE_3D)(device, kind == 0 ? line : deep, NULL, &made));
+        put(" ");
+        for (format = 0; made != NULL && format < 100; format++) {
+            DWORD view[5] = {0, 0, 0, 0, 1};
+            void *seen = NULL;
+            view[0] = format;
+            view[1] = kind == 0 ? 2 : 8;
+            put(SLOT(MAKE_VIEW, device, DEVICE3_CREATE_UNORDERED_ACCESS_VIEW)(device, made, view, &seen) == 0 ? "1" : "0");
+            drop(seen);
         }
         done();
         drop(made);
