@@ -7,9 +7,6 @@
 //! - スライスの繰り返しに、閉包の filter と、閉包の filter_map か写し (copied・cloned) を一つの行で続ける
 //!   (`chunks.iter().filter(|chunk| chunk.tag != tag).filter_map(|chunk| ..)`、`.filter(|chunk| ..).copied().collect()`): 同じく
 //!   projections.rs が止まった (シェーダーの入れ物に残す区画を選ぶ、d3dcompiler/api.rs)。for 文と if で集める。
-//! - 二つの並びを組にして、組の形の閉包の filter と組の組の閉包の for_each を続ける
-//!   (`new.iter_mut().zip(old).zip(written).filter(|(_, written)| !written).for_each(|((new, old), _)| *new = old)`): 同じく
-//!   projections.rs が止まった (書いてよい成分だけを書く、sake-gl の frame/pen.rs)。for 文と if で書く。
 //! - 組の形の閉包の filter で束ねた繰り返しに、組の形の閉包の map を続ける (`let sizes = ...filter(|([known, ..], _)| ..);` と
 //!   `sizes.map(|([_, size, ..], _)| *size).max()`): 同じく projections.rs が止まった (形式の大きさ、msacm32/suggest.rs)。
 //!   一つの filter_map で書く。
@@ -18,6 +15,10 @@
 //!   駆動部の最も大きい形式、msacm32/own.rs)。一つの filter_map で書く。
 //! - `Option` の並びを平らにして写す (`edges.get(at).into_iter().flatten().copied()`): 同じく projections.rs が止まった
 //!   (import を幅優先で辿る、modules.rs)。`if let` と for 文で積む。
+//! - 借りた繰り返しの初めの幾つかを filter して続ける (`units.by_ref().take(lacking).filter(|unit| ..).count()`): 同じく projections.rs
+//!   が止まった (Base64 の詰め物を数える、crypt32/base64.rs)。残りの数を持つ for 文で数える。
+//! - 閉包で分けたスライスの部分に番号を付ける (`inner.split(|unit| ..).enumerate()`): 同じく projections.rs が止まった (名札の順、
+//!   dnsapi/names.rs)。番号を付けずに、初めかどうかの印を変数で持つ。
 //! - 二重の繰り返しの中で、`?` で抜けるメソッドの答えを変数へ入れ直す (`last = self.number_after(needed, last)?;`):
 //!   flux-infer の infer.rs が「impossible case reached」で止まった (DLL に番号をつける、modules.rs)。一重の繰り返しなら
 //!   止まらない (seh/unwind.rs)。次の対象を探す関数と、つける一重の繰り返しに分ける。
@@ -66,15 +67,18 @@ fn chained(line: &str) -> Option<&'static str> {
     if filtered.is_some_and(|(_, rest)| rest.contains(".map(|(")) {
         return Some("組の形の閉包の filter の後に組の形の閉包の map を続けると Flux が ICE で止まる (impossible case reached。for 文と if で集める)");
     }
-    if line.split_once(".filter(|(").is_some_and(|(_, rest)| rest.contains(".for_each(|((")) {
-        return Some("組の形の閉包の filter の後に組の組の閉包の for_each を続けると Flux が ICE で止まる (impossible case reached。for 文と if で書く)");
-    }
     let kept = line.split_once(".iter().filter(|").map(|(_, rest)| rest);
     if kept.is_some_and(|rest| [").filter_map(|", ").copied()", ").cloned()"].iter().any(|mark| rest.contains(mark))) {
         return Some("スライスの閉包の filter の後に閉包の filter_map か写しを続けると Flux が ICE で止まる (impossible case reached。for 文と if で集める)");
     }
     if line.contains(".into_iter().flatten().copied()") {
         return Some("Option の並びを平らにして写すと Flux が ICE で止まる (impossible case reached。if let と for 文で積む)");
+    }
+    if line.split_once(".by_ref().take(").is_some_and(|(_, rest)| rest.contains(".filter(|")) {
+        return Some("借りた繰り返しの take の後に閉包の filter を続けると Flux が ICE で止まる (impossible case reached。残りの数を持つ for 文で数える)");
+    }
+    if line.split_once(".split(|").is_some_and(|(_, rest)| rest.contains(").enumerate()")) {
+        return Some("閉包で分けたスライスの部分に番号を付けると Flux が ICE で止まる (impossible case reached。初めかどうかの印を変数で持つ)");
     }
     if line.trim_start().starts_with("for ") && line.contains(".chunk_by(|") {
         return Some("スライスを閉包で続く並びに分けて回すと Flux が ICE で止まる (impossible case reached。先頭と続く数から残りのスライスを進める)");
@@ -425,12 +429,6 @@ impl Broken {
 }
 ";
 
-const MASKED: &str = "
-fn broken(new: &mut [u8], old: [u8; 4], written: [bool; 4]) {
-    new.iter_mut().zip(old).zip(written).filter(|(_, written)| !written).for_each(|((new, old), _)| *new = old);
-}
-";
-
 const JOINED: &str = "
 fn broken(lock: &mut Lock, made: ObjectId) -> ObjectId {
     let wake = if let Some(wake) = lock.wake {
@@ -476,6 +474,16 @@ fn broken(slot: &mut Option<(u32, u32)>, raw: u32) -> u32 {
             raw
         }
     }
+}
+";
+
+/// 閉包で分けた名札に番号を付ける形。
+const SEPARATED: &str = "fn broken(name: &[u16]) -> usize {\n    let mut last = 0;\n    for (index, _) in name.split(|unit| *unit == DOT).enumerate() {\n        last = index;\n    }\n    last\n}\n";
+/// 詰め物を数える形 (crypt32/base64.rs で止まった形)。
+const COUNTED: &str = "
+fn broken(rest: &[u8], lacking: usize) -> bool {
+    let mut units = rest.iter();
+    units.by_ref().take(lacking).filter(|unit| **unit == PADDING).count() == lacking
 }
 ";
 
@@ -561,6 +569,16 @@ pub(super) fn flattened(repo: &mut Repo) {
     repo.append("crates/sake/src/win/modules.rs", FLATTENED);
 }
 
+/// 自己試験: 借りた繰り返しの初めの幾つかを、filter で選んで数える。
+pub(super) fn counted(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/crypt32/base64.rs", COUNTED);
+}
+
+/// 自己試験: 閉包で分けた名札に番号を付ける。
+pub(super) fn separated(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/dnsapi/names.rs", SEPARATED);
+}
+
 /// 自己試験: 道筋を、閉包で区切りごとに分ける (PR #237 の flux の失敗)。
 pub(super) fn divided(repo: &mut Repo) {
     repo.append("crates/sake/src/win/shlwapi/url/rules.rs", DIVIDED);
@@ -574,11 +592,6 @@ pub(super) fn prefixed(repo: &mut Repo) {
 /// 自己試験: 点の色を総称の閉包で受け取る。
 pub(super) fn coloured(repo: &mut Repo) {
     repo.append("crates/sake/src/win/gdi32/control.rs", COLOURED);
-}
-
-/// 自己試験: 書いてよい成分だけを、filter と for_each の続きで書く (PR #234 の flux の失敗)。
-pub(super) fn masked(repo: &mut Repo) {
-    repo.append("crates/sake-gl/src/frame/pen.rs", MASKED);
 }
 
 /// 自己試験: 画素の合わせ方を総称の閉包で受け取る。
@@ -623,7 +636,7 @@ pub(super) fn guarded(repo: &mut Repo) {
 
 #[cfg(test)]
 mod tests {
-    use super::{BOUND, CHOSEN, COLOURED, COMBINED, DEEP, DIVIDED, EMPTIED, FATAL, FLATTENED, GUARDED, JOINED, LOOKED_UP, MASKED, NUMBERED, PICKED, PREFIXED, REMEMBERED, RUNS, SELECTED, TWICE, ZIPPED, check, chosen_then_mapped};
+    use super::{BOUND, CHOSEN, COLOURED, COMBINED, COUNTED, DEEP, DIVIDED, EMPTIED, FATAL, FLATTENED, GUARDED, JOINED, LOOKED_UP, NUMBERED, PICKED, PREFIXED, REMEMBERED, RUNS, SELECTED, TWICE, ZIPPED, check, chosen_then_mapped};
     use crate::Report;
 
     fn count(text: &str) -> usize {
@@ -636,7 +649,7 @@ mod tests {
 
     #[test]
     fn each_shape_is_found_once() {
-        for text in [MASKED, SELECTED, CHOSEN, BOUND, FATAL, PICKED, LOOKED_UP, FLATTENED, DIVIDED, PREFIXED, COLOURED, COMBINED, EMPTIED, NUMBERED, JOINED, DEEP, REMEMBERED, RUNS, GUARDED, TWICE, ZIPPED] {
+        for text in [SELECTED, CHOSEN, BOUND, FATAL, PICKED, LOOKED_UP, FLATTENED, COLOURED, COMBINED, EMPTIED, COUNTED, NUMBERED, JOINED, DEEP, REMEMBERED, DIVIDED, PREFIXED, RUNS, GUARDED, TWICE, ZIPPED] {
             assert_eq!(count(text), 1, "{text}");
         }
     }
@@ -652,7 +665,6 @@ mod tests {
         assert_eq!(count(&BOUND.replace("rows.iter()", "front")), 0);
         assert_eq!(count(&BOUND.replace("    sizes.map", "}\nfn after(sizes: Option<(u32, u32)>) {\n    sizes.map")), 0);
         assert_eq!(count(&COLOURED.replace("-> Rgb>", "-> u64>")), 0);
-        assert_eq!(count("new.iter_mut().zip(old).for_each(|(new, old)| *new = old);"), 0);
         // 整数の Option を返す閉包、中身を束ねる型紙。
         assert_eq!(count(&COMBINED.replace("-> Option<[u8; 4]>", "-> Option<u32>")), 0);
         // 配列の Option を答えるのは関数で、閉包は配列を答える形 (fixed3d/segment.rs)。

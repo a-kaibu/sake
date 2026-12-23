@@ -7,16 +7,20 @@
 //! - 引数を借りる繰り返しを返す関数の篩型の答えを `_` にする (`#[flux_rs::spec(fn(&[u8]) -> _)]` と
 //!   `-> impl Iterator<Item = Word> + '_`): flux-fhir-analysis の struct_compat.rs が「index out of bounds: the len is 2」で
 //!   止まった (画像の一行の要素、sake-gl の image.rs)。集めた並びを返す。
+//! - 二つの並びを組にして、組の形の閉包の filter と組の組の閉包の for_each を続ける
+//!   (`new.iter_mut().zip(old).zip(written).filter(|(_, written)| !written).for_each(|((new, old), _)| *new = old)`):
+//!   projections.rs が「impossible case reached」で止まった (書いてよい成分だけを書く、sake-gl の frame/pen.rs)。for 文と if で書く。
 
 use proc_macro2::Span;
 use syn::spanned::Spanned;
 use syn::visit::Visit;
-use syn::{Arm, Attribute, ExprClosure, ImplItemFn, ItemFn, Lifetime, PatTupleStruct, ReturnType, Signature, Type};
+use syn::{Arm, Attribute, Expr, ExprClosure, ExprMethodCall, ImplItemFn, ItemFn, Lifetime, Pat, PatTupleStruct, ReturnType, Signature, Type};
 
 use crate::{Repo, Report};
 
 const NESTED: &str = "閉包の中の match の腕で、列挙の中の列挙まで分けると Flux が ICE で止まる (place_ty.rs の index out of bounds。外を分けてから中を分ける)";
 const LEFT_OPEN: &str = "引数を借りる繰り返しを返す関数の篩型の答えを _ にすると Flux が ICE で止まる (struct_compat.rs の index out of bounds。集めた並びを返す)";
+const SIFTED: &str = "組の形の閉包の filter の後に組の組の閉包の for_each を続けると Flux が ICE で止まる (impossible case reached。for 文と if で書く)";
 
 pub(super) fn check(path: &str, text: &str, report: &mut Report) {
     if !text.contains("flux_rs") {
@@ -85,7 +89,25 @@ impl Shapes {
     }
 }
 
+/// 閉包を一つだけ受け取る呼び出しの、その閉包の引数が組なら、組の中身。
+fn paired(call: &ExprMethodCall) -> Option<&syn::PatTuple> {
+    let Some(Expr::Closure(closure)) = call.args.first() else { return None };
+    match closure.inputs.first() {
+        Some(Pat::Tuple(pair)) => Some(pair),
+        _ => None,
+    }
+}
+
 impl<'ast> Visit<'ast> for Shapes {
+    fn visit_expr_method_call(&mut self, node: &'ast ExprMethodCall) {
+        let sifted = matches!(&*node.receiver, Expr::MethodCall(before) if before.method == "filter" && paired(before).is_some());
+        let nested = paired(node).is_some_and(|pair| matches!(pair.elems.first(), Some(Pat::Tuple(_))));
+        if node.method == "for_each" && sifted && nested {
+            self.lines.push((node.method.span(), SIFTED));
+        }
+        syn::visit::visit_expr_method_call(self, node);
+    }
+
     fn visit_expr_closure(&mut self, node: &'ast ExprClosure) {
         self.closures = self.closures.saturating_add(1);
         syn::visit::visit_expr_closure(self, node);
@@ -131,6 +153,18 @@ fn broken(bytes: &[u8]) -> impl Iterator<Item = u8> + '_ {
 }
 ";
 
+const MASKED: &str = "
+#[flux_rs::spec(fn(&mut [u8], [u8; 4], [bool; 4]))]
+fn broken(new: &mut [u8], old: [u8; 4], written: [bool; 4]) {
+    new.iter_mut().zip(old).zip(written).filter(|(_, written)| !written).for_each(|((new, old), _)| *new = old);
+}
+";
+
+/// 自己試験: 書いてよい成分だけを、filter と for_each の続きで書く (PR #234 の flux の失敗)。
+pub(super) fn masked(repo: &mut Repo) {
+    repo.append("crates/sake-gl/src/frame/pen.rs", MASKED);
+}
+
 /// 自己試験: 混ぜる係数を、閉包の中で列挙の中の列挙まで分ける (PR #234 の flux の失敗)。
 pub(super) fn nested_variants(repo: &mut Repo) {
     repo.append("crates/sake-gl/src/frame/blend.rs", TIMES);
@@ -143,7 +177,7 @@ pub(super) fn open_answer(repo: &mut Repo) {
 
 #[cfg(test)]
 mod tests {
-    use super::{TIMES, WORDS, check};
+    use super::{MASKED, TIMES, WORDS, check};
     use crate::Report;
 
     #[test]
@@ -154,6 +188,10 @@ mod tests {
             (TIMES, "which @ (Of::Source | Of::Held)", "which", 0),
             (TIMES, "which @ (Of::Source | Of::Held)", "Of::Lane { .. } | Of::Step(_)", 0),
             (TIMES, "let term = |factor: Factor| match", "let term = match", 0),
+            (MASKED, "", "", 1),
+            (MASKED, ".zip(written).filter(|(_, written)| !written)", ".zip(written)", 0),
+            (MASKED, "|((new, old), _)| *new = old", "|(pair, _)| copy(pair)", 0),
+            (MASKED, "for_each", "map", 0),
             (WORDS, "", "", 1),
             (WORDS, " + '_", "", 0),
             (WORDS, "-> _)", "-> Vec<u8>)", 0),

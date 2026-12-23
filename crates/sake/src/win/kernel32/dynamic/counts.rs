@@ -14,6 +14,11 @@ use crate::win::{Reply, state};
 /// 関数を作る DLL のうち、(回送の DLL と一緒でも) 読み込まれていないものになると最後のエラーが変わる DLL と、その値 (guest/loadfwd.golden の free の行)。
 const UNLOADED: [(&str, WinError); 1] = [("xaudio2_9", WinError::SUCCESS)];
 
+/// 関数を作る DLL のうち、自分の読み込みを全て放したときに最後のエラーが変わる DLL と、その値 (crypt32 は guest/cryptload.golden の
+/// free.last、imagehlp と msdmo は guest/smallload.golden)。他の DLL と一緒に放されるときは変えない (guest/dynamic.golden の ddraw の行)。
+const RELEASED: [(&str, WinError); 3] =
+    [("crypt32", WinError::INVALID_HANDLE), ("imagehlp", WinError::SUCCESS), ("msdmo", WinError::SUCCESS)];
+
 /// 終わるスレッドが放すモジュール `handle` の読み込んだ数を一つ減らす (FreeLibraryAndExitThread)。
 ///
 /// # 契約
@@ -35,7 +40,7 @@ pub(in crate::win::kernel32) fn release(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'
 ///
 /// # 契約
 /// - 拒む: 測っていないクラスだけの DLL の手放しと、他の DLL が一緒に読み込んだだけの DLL の手放しは `api` の `Unsupported`、表の DLL の状態が無ければ `state` の失敗
-/// - 後: 読み込んだ表の DLL なら数を一つ減らして真 (名前だけの DLL は、0 になり import にも無ければ最後のエラーを [`super::NamedDll::released`] にし、[`UNLOADED`] の DLL が読み込まれていないものになればその最後のエラーにし、名前を引き当てた印も消す)。読み込んでいないハンドルは偽で何も変えない @test(sake::guests dynamic::the_default_host_matches_windows) @test(sake::guests crtthread::the_default_host_matches_windows) @test(sake::guests loaddmo::the_default_host_matches_windows) @test(sake::guests loadfwd::the_default_host_matches_windows)
+/// - 後: 読み込んだ表の DLL なら数を一つ減らして真 (名前だけの DLL は、0 になり import にも無ければ最後のエラーを [`super::NamedDll::released`] に、[`RELEASED`] の DLL はその最後のエラーにし、[`UNLOADED`] の DLL が読み込まれていないものになればその最後のエラーにし、名前を引き当てた印も消す)。読み込んでいないハンドルは偽で何も変えない @test(sake::guests dynamic::the_default_host_matches_windows) @test(sake::guests crtthread::the_default_host_matches_windows) @test(sake::guests loaddmo::the_default_host_matches_windows) @test(sake::guests loadfwd::the_default_host_matches_windows) @test(sake::guests cryptload::the_default_host_matches_windows) @test(sake::guests smallload::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 数を減らした後、最後のエラーを書く途中で止まる
 ///
@@ -67,7 +72,8 @@ pub(super) fn release_table(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, 
         module.resolved = false;
         needs::unload_table(ctx, &stem);
     }
-    if gone && let Some(error) = named_dll(&stem).and_then(|dll| dll.released) {
+    let own = RELEASED.iter().find(|(dll, _)| *dll == stem).map(|(_, error)| *error);
+    if gone && let Some(error) = named_dll(&stem).and_then(|dll| dll.released).or(own) {
         ctx.set_last_error(error)?;
     }
     for (dll, error) in watched {

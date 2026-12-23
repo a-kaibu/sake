@@ -74,6 +74,11 @@ pub mod shell32;
 pub mod version;
 pub mod combase;
 pub mod shcore;
+pub mod crypt32;
+pub mod dnsapi;
+pub mod imagehlp;
+pub mod msdmo;
+pub mod rpcrt4;
 mod comctl32;
 pub mod oleaut32;
 pub mod ole32;
@@ -92,6 +97,7 @@ mod records;
 mod security;
 mod single;
 mod stack;
+mod teb;
 mod threads;
 mod tls;
 pub use self::tls::{MAX_TLS_CALLBACKS, TlsReason};
@@ -117,6 +123,7 @@ use crate::pe::{Import, Symbol};
 use crate::svc::files::Files;
 use self::error::WinError;
 use self::handles::Handles;
+use self::teb::*;
 
 /// 利用者の領域の最初のアドレス (それより下は、無効なポインタを捕まえるために空けておく)。
 pub const USER_FIRST: u32 = 0x0001_0000;
@@ -136,17 +143,6 @@ const SHARED_FIRST: u32 = 0x7FFE_0000;
 const SHARED_LAST: u32 = 0x7FFE_0FFF;
 /// 例外ハンドラの列の終わり。
 const NO_HANDLER: u32 = 0xFFFF_FFFF;
-/// スレッド環境の中の位置。
-const TEB_EXCEPTION_LIST: u32 = 0x00;
-const TEB_STACK_BASE: u32 = 0x04;
-const TEB_STACK_LIMIT: u32 = 0x08;
-const TEB_SELF: u32 = 0x18;
-const TEB_PROCESS_ID: u32 = 0x20;
-const TEB_THREAD_ID: u32 = 0x24;
-const TEB_PEB: u32 = 0x30;
-const TEB_LAST_ERROR: u32 = 0x34;
-/// スレッド環境の、TLS の内容への指し先の表 (ThreadLocalStoragePointer) の場所。
-const TEB_TLS_POINTER: u32 = 0x2C;
 /// ゲストに見せるプロセス ID。
 const PROCESS_ID: u32 = 0x1000;
 /// 最初のプロセスを起こしたプロセスのプロセス ID ([`PROCESS_ID`] より前に作られた)。
@@ -314,6 +310,16 @@ pub struct Windows {
     version: version::Version,
     /// comctl32 の状態。
     comctl32: comctl32::Comctl32,
+    /// crypt32 の状態。
+    crypt32: crypt32::Crypt32,
+    /// dnsapi の状態。
+    dnsapi: dnsapi::Dnsapi,
+    /// imagehlp の状態。
+    imagehlp: imagehlp::Imagehlp,
+    /// msdmo の状態。
+    msdmo: msdmo::Msdmo,
+    /// rpcrt4 の状態。
+    rpcrt4: rpcrt4::Rpcrt4,
     /// sake の C のランタイムの口の状態 (無い)。
     crt: crt::Crt,
     /// 16 ビットのプログラムの状態。
@@ -470,6 +476,11 @@ impl Windows {
             shell32: shell32::Shell32::default(),
             version: version::Version::default(),
             comctl32: comctl32::Comctl32::default(),
+            crypt32: crypt32::Crypt32,
+            dnsapi: dnsapi::Dnsapi,
+            imagehlp: imagehlp::Imagehlp,
+            msdmo: msdmo::Msdmo,
+            rpcrt4: rpcrt4::Rpcrt4::default(),
             crt: crt::Crt,
             win16: win16::Win16::default(),
             win64: win64::Win64::default(),
