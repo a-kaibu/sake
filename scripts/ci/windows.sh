@@ -33,11 +33,12 @@ sample_native_sleepgrid() {
 }
 
 run_native() {
-    local name="$1"
+    local name="$1" started=$SECONDS
     set +e
     code=$(timeout 120 "$native_guest" --run "$name" "$(exe_of "$name" "$out")" "target/windows-$name.txt" "target/windows-$name.err")
     set -e
     code="${code:-時間切れか動かせない}"
+    printf 'windows comparison: native guest=%s took %ss (exit %s)\n' "$name" "$((SECONDS - started))" "$code" >&2
 }
 
 # 既定の分解能を測るゲスト。測る前に既定の間隔へ落ち着くのを待つ。出力が記録と違い、測った直後の間隔が既定でなければ、
@@ -126,7 +127,9 @@ finish_first_inputs() {
 # 前に動いていたものは、それを全て動かした後で確かめ直す (前のゲストの残した状態が出力に出る)。前に動くゲストが同じなら、
 # 確かめ直さずに失敗にする。
 if [ "$native" = ALL ]; then
+    started=$SECONDS
     list_guests ALL --list
+    printf 'windows comparison: native-guest-prepare took %ss\n' "$((SECONDS - started))" >&2
     compare_native ALL
 else
     start_first_inputs

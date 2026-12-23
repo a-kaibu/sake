@@ -200,6 +200,20 @@ static void cancelling(void) {
 
 static char order[16];
 
+IMPORT BOOL WINAPI ReleaseSemaphore(HANDLE semaphore, LONG count, LONG *previous);
+
+/* The arrival signals in the sizing measurement must be counted, not
+ * coalesced like signals to an already-set auto-reset event. */
+static void WINAPI counted_blocks(HANDLE instance, LPVOID parameter, HANDLE work) {
+    (void)instance;
+    (void)work;
+    if (!ReleaseSemaphore((HANDLE)parameter, 1, NULL)) {
+        ExitProcess(43);
+    }
+    WaitForSingleObject(gate, 4 * SOON);
+    __sync_add_and_fetch(&count, 1);
+}
+
 static void WINAPI writes(HANDLE instance, LPVOID parameter, HANDLE work) {
     (void)instance;
     (void)work;
@@ -275,15 +289,19 @@ static void sizing(void) {
  * 短く待って確かめる。 */
 static void together(const char *name, DWORD expected) {
     Environ given = in_pool();
-    HANDLE work = CreateThreadpoolWork(blocks, NULL, &given);
+    HANDLE arrivals = CreateSemaphoreA(NULL, 0, 4, NULL);
+    HANDLE work = CreateThreadpoolWork(counted_blocks, (LPVOID)arrivals, &given);
     DWORD i;
     DWORD ran = 0;
+    if (!arrivals || !work) {
+        ExitProcess(44);
+    }
     ResetEvent(gate);
     count = 0;
     for (i = 0; i < 4; i++) {
         SubmitThreadpoolWork(work);
     }
-    while (WaitForSingleObject(entered, ran < expected ? SOON : QUIET) == 0) {
+    while (WaitForSingleObject(arrivals, ran < expected ? SOON : QUIET) == 0) {
         ran++;
     }
     line(name, ran);
@@ -292,6 +310,7 @@ static void together(const char *name, DWORD expected) {
     while (WaitForSingleObject(entered, 0) == 0) {
     }
     CloseThreadpoolWork(work);
+    CloseHandle(arrivals);
 }
 
 /* 下限と上限が食い違うとき。 */

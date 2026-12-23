@@ -16,7 +16,9 @@ if [ -z "$hosted" ]; then
     echo "sake の実ホストは変えていないので動かさない"
     exit 0
 fi
+guest_build_started=$SECONDS
 list_guests "$hosted" --only
+printf 'windows comparison: hosted-guest-prepare took %ss\n' "$((SECONDS - guest_build_started))" >&2
 sake_guests=("${listed[@]}")
 failed=0
 if [[ " ${sake_guests[*]} " == *" rawread "* ]] && ! python -B scripts/ci/rawread_replay.py "$(exe_of rawread "$out")" --host target/release/examples/rawread-host.exe; then failed=1; fi
@@ -24,11 +26,12 @@ if [[ " ${sake_guests[*]} " == *" rawread "* ]] && ! python -B scripts/ci/rawrea
 # 三つ目からの引数のゲストを `workers` 本に分けた `worker` 番目を sake (実ホスト) で動かす。C:\ は実行ファイルのディレクトリなので、
 # 並べて動かすゲストが互いのファイルを見ないように、組ごとに自分の写しで動かす。
 run_on_sake() {
-    local worker="$1" workers="$2" at name code
+    local worker="$1" workers="$2" at name code started worker_started=$SECONDS
     local guests=("${@:3}")
     local root="target/sake-guest-$worker"
     rm -rf "$root"
     cp -r "$out" "$root"
+    printf 'windows comparison: host-worker-%s prepare took %ss\n' "$worker" "$((SECONDS - worker_started))" >&2
     for ((at = worker; at < ${#guests[@]}; at += workers)); do
         name="${guests[$at]}"
         # rawread は上で比べた。実機で測った表だけのゲスト (guest/guests.toml の measured_only) は sake が同じ出力を作らない。
@@ -40,6 +43,7 @@ run_on_sake() {
             IFS=$'\x1f' read -ra arguments <<< "${given[$name]}"
             program+=(-- "${arguments[@]}")
         fi
+        started=$SECONDS
         set +e
         # 機械のフォントは Windows 実機の C:\Windows\Fonts と同じファイル (試験の guests.rs と同じく添える)。書体の一覧は、
         # 比べる記録と同じく実機で測った全て。
@@ -47,8 +51,10 @@ run_on_sake() {
         timeout 120 target/release/sake run "$(exe_of "$name" "$root")" --fonts target/fonts --measured-font-list ${options[$name]} "${program[@]}" > "target/sake-$name.txt" 2> "target/sake-$name.err"
         code=$?
         set -e
+        printf 'windows comparison: host guest=%s worker=%s took %ss (exit %s)\n' "$name" "$worker" "$((SECONDS - started))" "$code" >&2
         check "sake (実ホスト)" "$name" "target/sake-$name.txt" "$code" "target/sake-$name.err" || failed=1
     done
+    printf 'windows comparison: host-worker-%s total took %ss\n' "$worker" "$((SECONDS - worker_started))" >&2
     return "$failed"
 }
 # 組の中は 0 から数える。
