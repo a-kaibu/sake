@@ -11,8 +11,9 @@ name: nightly
 # - report: 落ちたら Issue にし、直ったら閉じる。
 on:
   schedule:
-    # 5:43 JST (日曜は同じ時刻に weekly.yml)。GitHub の予定の実行は毎時 0 分に混み合い、何時間も遅れることがあるので外す。
-    - cron: "43 20 * * 0-5"
+    # 1:43 JST (日曜は同じ時刻に weekly.yml)。朝 6 時ごろに走らせるための時刻: GitHub の予定の実行は 3 時間から 6 時間
+    # 遅れて始まる (5:43 JST に置いた 12-23 は 9:45 に始まり、昼の PR と枠を取り合った)。混み合う毎時 0 分も外す。
+    - cron: "43 16 * * 0-5"
   workflow_dispatch:
 
 permissions:
@@ -44,6 +45,8 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
+      # PR の検査と枠を取り合わないように、二つずつ。
+      max-parallel: 2
       matrix:
         part: ["1/4", "2/4", "3/4", "4/4"]
     steps:
@@ -144,7 +147,7 @@ jobs:
     # 差分の行の変異だけを当て、台帳 docs/mutants-missed.txt に無い生き残りと、台帳にあるのに捕まった変異を拒む
     # (scripts/ci/mutants.py diff)。shard の数は plan が変異の数から決める。
     name: mutants diff ${{ matrix.shard }}/${{ needs.plan.outputs.count }}
-    # 表と全件の検査の後に、枠の半分より少ない数ずつ走らせる: 同時に全てを出すと、20 個の枠を何十分も塞ぎ、PR の検査と
+    # 表と全件の検査の後に、四つずつ走らせる: 同時に全てを出すと、20 個の枠を何十分も塞ぎ、PR の検査と
     # 表を待たせる。
     needs: [plan, checks, maps]
     if: "!cancelled() && needs.plan.result == 'success' && needs.plan.outputs.count != '0'"
@@ -152,7 +155,7 @@ jobs:
     timeout-minutes: 120
     strategy:
       fail-fast: false
-      max-parallel: 8
+      max-parallel: 4
       matrix:
         shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:

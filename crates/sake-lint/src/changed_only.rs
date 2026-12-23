@@ -166,19 +166,20 @@ const FIRST_DURING_BUILD: [(&str, &str); 3] = [
 ];
 /// 選び方の自己試験の段。
 const SELF_TESTS: &str = "        run: python3 -B scripts/ci/test_affected.py && python3 -B scripts/ci/test_build_cache.py && python3 -B scripts/ci/test_cache_store.py\n";
-/// 毎朝 5:43 JST (日曜は週次)。
-const MORNING: &str = "    - cron: \"43 20 * * 0-5\"\n";
+/// 1:43 JST (日曜は週次)。GitHub が 3 時間から 6 時間遅らせて始めるので、朝 6 時ごろに走る。
+const MORNING: &str = "    - cron: \"43 16 * * 0-5\"\n";
 /// 変異試験は表と全件の検査の後 (どれが落ちても走る)。
 const AFTER_MAPS: &str = "    needs: [plan, checks, maps]\n    if: \"!cancelled() && needs.plan.result == 'success' && needs.plan.outputs.count != '0'\"\n";
 /// 毎朝の run の繋がり: (行, 切れると起きること)。
-const NIGHTLY_LINES: [(&str, &str); 8] = [
-    (MORNING, "毎朝 5:43 JST に走らない"),
+const NIGHTLY_LINES: [(&str, &str); 9] = [
+    (MORNING, "1:43 JST (遅れて朝 6 時ごろに始まる時刻) に置いていない"),
     ("    uses: ./.github/workflows/ci.yml\n", "ci.yml の全てのジョブを走らせない"),
     ("        run: python3 -B scripts/ci/test_map.py run \"$PART\" target/reached", "試験ごとに通った関数を記録しない"),
     ("          python3 -B scripts/ci/test_map.py join target/maps/tests.json.gz reached\n", "試験の表を作らない"),
     ("        run: python3 -B scripts/ci/kani.py map target/maps/proofs.json.gz\n", "証明の表を作らない"),
+    ("      max-parallel: 2\n      matrix:\n        part: [\"1/4\", \"2/4\", \"3/4\", \"4/4\"]\n", "表の四つの組を同時に出す (遅れて昼に始まると、PR の検査が待つ)"),
     (AFTER_MAPS, "変異試験を表と全件の検査より先に出す (枠を塞ぎ、表が待つ)"),
-    ("      fail-fast: false\n      max-parallel: 8\n      matrix:\n        shard: ${{ fromJSON(needs.plan.outputs.shards) }}\n", "変異試験の全ての shard を同時に出す (20 個の枠を塞ぎ、PR の検査が待つ)"),
+    ("      fail-fast: false\n      max-parallel: 4\n      matrix:\n        shard: ${{ fromJSON(needs.plan.outputs.shards) }}\n", "変異試験の全ての shard を同時に出す (20 個の枠を塞ぎ、PR の検査が待つ)"),
     ("    needs: [checks, map, maps, plan, mutants_diff, records, sail, ship]\n    if: \"!cancelled()\"\n", "落ちたジョブを Issue にしない"),
 ];
 /// PR の起点は、試す合流のコミットの main の側の親。
@@ -465,7 +466,8 @@ pub(crate) const RULE: Rule = Rule {
         |repo| in_job(repo, "test", "          PUSH_BEFORE: ", "          PR_BASE: ${{ github.event.pull_request.base.sha }}\n          PUSH_BEFORE: "),
         |repo| repo.edit(NIGHTLY, |text| text.replace(MORNING, "    - cron: \"0 18 * * 1-6\"\n")),
         |repo| repo.edit(NIGHTLY, |text| text.replace("    uses: ./.github/workflows/ci.yml\n", "    uses: ./.github/workflows/weekly.yml\n")),
-        |repo| repo.edit(NIGHTLY, |text| text.replace("      max-parallel: 8\n", "")),
+        |repo| repo.edit(NIGHTLY, |text| text.replace("      max-parallel: 4\n", "")),
+        |repo| repo.edit(NIGHTLY, |text| text.replace("      max-parallel: 2\n", "")),
         |repo| repo.edit(NIGHTLY, |text| text.replace("    needs: [plan, checks, maps]\n", "    needs: plan\n")),
         |repo| repo.edit(NIGHTLY, |text| text.replace("kani.py map ", "kani.py ")),
         |repo| repo.edit(NIGHTLY, |text| text.replace("    needs: [checks, map, maps,", "    needs: [map, maps,")),
