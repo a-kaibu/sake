@@ -4311,10 +4311,40 @@ kani = "object_name_namespaces"
 domain = "イベント・mutex・セマフォの名前の名前空間の扱い (長さ 0..9 の全 UTF-16 単位の列)。名前の表、ハンドル、既にある名前の答え、名前の読み込みは guest/trialmisc.c・guest/namedmutex.c・guest/mutex.c・guest/mutexw.c・guest/eventw.c・guest/semname.c の縦断試験。"
 
 [[check]]
-apis = ["kernel32!CreateEventW", "kernel32!CreateSemaphoreW"]
+apis = ["kernel32!CreateEventA", "kernel32!CreateEventW", "kernel32!CreateSemaphoreA", "kernel32!CreateSemaphoreW", "kernel32!CreateMutexA", "kernel32!CreateMutexW", "kernel32!CreateWaitableTimerA", "kernel32!CreateWaitableTimerW", "kernel32!CreateEventExA", "kernel32!CreateEventExW", "kernel32!CreateSemaphoreExA", "kernel32!CreateSemaphoreExW", "kernel32!CreateMutexExA", "kernel32!CreateMutexExW", "kernel32!CreateWaitableTimerExA", "kernel32!CreateWaitableTimerExW", "kernel32!OpenEventA", "kernel32!OpenEventW", "kernel32!OpenSemaphoreA", "kernel32!OpenSemaphoreW", "kernel32!OpenMutexA", "kernel32!OpenMutexW", "kernel32!OpenWaitableTimerA", "kernel32!OpenWaitableTimerW", "kernel32!CreateFileMappingA", "kernel32!CreateFileMappingW", "kernel32!OpenFileMappingA"]
 clauses = []
 kani = "object_name_directories"
-domain = "長さ 0..9 の全ての UTF-16 の単位の名前の、無いディレクトリの下の名前の見分け。名前の表は guest/syncw.c の縦断試験。"
+domain = "長さ 0..9 の全ての UTF-16 の単位の名前の、拒む名前の三つの最後のエラーの分かれ方。名前の表は guest/syncex.c・guest/syncw.c の縦断試験。"
+
+[[check]]
+apis = ["kernel32!CreateEventA", "kernel32!CreateEventW", "kernel32!CreateSemaphoreA", "kernel32!CreateSemaphoreW", "kernel32!CreateMutexA", "kernel32!CreateMutexW", "kernel32!CreateWaitableTimerA", "kernel32!CreateWaitableTimerW", "kernel32!CreateEventExA", "kernel32!CreateEventExW", "kernel32!CreateSemaphoreExA", "kernel32!CreateSemaphoreExW", "kernel32!CreateMutexExA", "kernel32!CreateMutexExW", "kernel32!CreateWaitableTimerExA", "kernel32!CreateWaitableTimerExW", "kernel32!OpenEventA", "kernel32!OpenEventW", "kernel32!OpenSemaphoreA", "kernel32!OpenSemaphoreW", "kernel32!OpenMutexA", "kernel32!OpenMutexW", "kernel32!OpenWaitableTimerA", "kernel32!OpenWaitableTimerW", "kernel32!CreateFileMappingA", "kernel32!CreateFileMappingW", "kernel32!OpenFileMappingA"]
+clauses = []
+kani = "object_name_namespaces"
+domain = "長さ 0..9 の全ての UTF-16 の単位の名前の、Local と Global の印の扱い。名前の表、ハンドル、既にある名前の答え、名前の読み込みは guest/syncex.c・guest/namedmutex.c・guest/syncw.c の縦断試験。"
+
+[[check]]
+apis = ["kernel32!CreateEventA", "kernel32!CreateEventW", "kernel32!CreateWaitableTimerA", "kernel32!CreateWaitableTimerW"]
+clauses = []
+kani = "waitable_signal_mode"
+domain = "手動か自動かの合図の種類"
+
+[[check]]
+apis = ["kernel32!CreateEventExA", "kernel32!CreateEventExW", "kernel32!CreateSemaphoreExA", "kernel32!CreateSemaphoreExW", "kernel32!CreateMutexExA", "kernel32!CreateMutexExW", "kernel32!CreateWaitableTimerExA", "kernel32!CreateWaitableTimerExW", "kernel32!OpenEventA", "kernel32!OpenEventW", "kernel32!OpenSemaphoreA", "kernel32!OpenSemaphoreW", "kernel32!OpenMutexA", "kernel32!OpenMutexW", "kernel32!OpenWaitableTimerA", "kernel32!OpenWaitableTimerW", "kernel32!SetEvent", "kernel32!ResetEvent", "kernel32!PulseEvent", "kernel32!ReleaseSemaphore", "kernel32!SetWaitableTimer", "kernel32!CancelWaitableTimer"]
+clauses = []
+kani = "sync_rights_opened"
+domain = "四つの種類と、全ての 32 ビットの求めた権利と、待つ・変える使い方。使い方ごとの答えは guest/syncex.c の縦断試験。"
+
+[[check]]
+apis = ["kernel32!CreateEventExA", "kernel32!CreateEventExW", "kernel32!CreateSemaphoreExA", "kernel32!CreateSemaphoreExW", "kernel32!CreateMutexExA", "kernel32!CreateMutexExW", "kernel32!CreateWaitableTimerExA", "kernel32!CreateWaitableTimerExW"]
+clauses = []
+kani = "sync_rights_created"
+domain = "四つの種類と、全ての 32 ビットの求めた権利。使い方ごとの答えは guest/syncex.c の縦断試験。"
+
+[[check]]
+apis = ["kernel32!CreateEventExA", "kernel32!CreateEventExW"]
+clauses = []
+kani = "event_flags"
+domain = "全ての 32 ビットの旗"
 
 [[check]]
 apis = ["kernel32!CreateFiber", "kernel32!CreateFiberEx"]
@@ -4371,6 +4401,12 @@ clauses = []
 kani = "port_releases"
 
 [[check]]
+apis = ["kernel32!CreateMutexExA", "kernel32!CreateMutexExW"]
+clauses = []
+kani = "mutex_flags"
+domain = "全ての 32 ビットの旗"
+
+[[check]]
 apis = ["kernel32!CreatePipe", "kernel32!PeekNamedPipe"]
 clauses = []
 kani = "pipe_numbers"
@@ -4401,7 +4437,7 @@ kani = "child_with_extension"
 domain = "既定の拡張子"
 
 [[check]]
-apis = ["kernel32!CreateSemaphoreA", "kernel32!CreateSemaphoreW"]
+apis = ["kernel32!CreateSemaphoreA", "kernel32!CreateSemaphoreW", "kernel32!CreateSemaphoreExA", "kernel32!CreateSemaphoreExW"]
 clauses = []
 kani = "semaphore_counts"
 domain = "全ての u32 の始めの数と最大の数。"
@@ -4427,10 +4463,10 @@ kani = "toolhelp_flags"
 domain = "写しを作る旗。一覧の中身を除く"
 
 [[check]]
-apis = ["kernel32!CreateWaitableTimerA"]
+apis = ["kernel32!CreateWaitableTimerExA", "kernel32!CreateWaitableTimerExW"]
 clauses = []
-kani = "waitable_signal_mode"
-domain = "手動か自動かの合図の種類"
+kani = "waitable_flags"
+domain = "全ての 32 ビットの旗"
 
 [[check]]
 apis = ["kernel32!DeleteFiber", "kernel32!SwitchToFiber"]
@@ -5386,16 +5422,16 @@ kani = "copy_steps_and_whole_copies"
 domain = "全ての残りの長さと、36 バイトの重ならない写しの全ての内容 (写す先の端数 0 と 5)"
 
 [[check]]
+apis = ["kernel32!ReleaseMutex"]
+clauses = []
+kani = "mutex_released"
+domain = "持ち主・持った数・スレッドの全ての 32 ビットの値。待っているスレッドを起こすことは guest/mutex.c の縦断試験。"
+
+[[check]]
 apis = ["kernel32!RemoveVectoredExceptionHandler", "kernel32!RemoveVectoredContinueHandler", "kernel32!AddVectoredExceptionHandler", "kernel32!AddVectoredContinueHandler"]
 clauses = []
 kani = "vectored_numbers_are_fresh"
 domain = "任意の使った範囲 (0 を含まない) と先頭・末尾"
-
-[[check]]
-apis = ["kernel32!ResetEvent", "kernel32!SetEvent"]
-clauses = []
-kani = "event_mark_counts"
-domain = "SetEvent と ResetEvent の置く数 (2 つの変え方)。ハンドルの見分けと待ちは guest/resetevent.c の縦断試験。"
 
 [[check]]
 apis = ["kernel32!SearchPathA", "kernel32!SearchPathW", "kernel32!NeedCurrentDirectoryForExePathA", "kernel32!NeedCurrentDirectoryForExePathW"]
@@ -5426,6 +5462,12 @@ apis = ["kernel32!SetErrorMode", "kernel32!GetErrorMode"]
 clauses = []
 kani = "process_error_modes"
 domain = "エラーモードの足し方"
+
+[[check]]
+apis = ["kernel32!SetEvent", "kernel32!ResetEvent", "kernel32!PulseEvent"]
+clauses = []
+kani = "event_mark_counts"
+domain = "SetEvent・ResetEvent・PulseEvent の置く数 (3 つの変え方)。ハンドルの見分けと待ちは guest/resetevent.c・guest/syncex.c の縦断試験。"
 
 [[check]]
 apis = ["kernel32!SetFileAttributesA", "kernel32!SetFileAttributesW", "kernel32!GetFileAttributesA"]

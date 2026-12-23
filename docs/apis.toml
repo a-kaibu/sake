@@ -18695,9 +18695,9 @@ verified = ["asyncio.golden: cancel.none, cancel.done, cancel.bad, cancel.event"
 [[api]]
 module = "kernel32"
 name = "CancelWaitableTimer"
-contract = "待機可能タイマを止めて TRUE (合図した状態はそのまま、止まったタイマも TRUE)。最後のエラーは変えない。タイマでないハンドル・NULL・閉じたハンドルは FALSE と ERROR_INVALID_HANDLE。"
+contract = "待機可能タイマを止めて TRUE (合図した状態はそのまま、止まったタイマも TRUE)。最後のエラーは変えない。タイマでないハンドル・NULL・閉じたハンドルは FALSE と ERROR_INVALID_HANDLE。 状態を変える権利の無いハンドルは (種類より先に) FALSE と ERROR_ACCESS_DENIED。"
 unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::RegistryKeyHandle"]
-verified = ["waittimer.golden: cancel_armed, cancel_again, cancel_wait0, cancel_signaled, signaled_after_cancel, cancel_event, cancel_null, cancel_closed"]
+verified = ["waittimer.golden: cancel_armed, cancel_again, cancel_wait0, cancel_signaled, signaled_after_cancel, cancel_event, cancel_null, cancel_closed", "syncex.golden: timer create, other"]
 
 [[api]]
 module = "kernel32"
@@ -18811,16 +18811,30 @@ verified = ["widefiles.golden: mkdir.new, mkdir.again, mkdir.over_file, mkdir.mi
 [[api]]
 module = "kernel32"
 name = "CreateEventA"
-contract = "イベント。同じ名前があればそのイベントの新しいハンドルで最後のエラーは ERROR_ALREADY_EXISTS (手動か自動と初めの状態は見ない)。無ければ手動か自動の、初めの状態のイベントを作って最後のエラーを 0 にする。手動リセットは通知が残り、自動リセットは待機が一つ満たされると戻る。資源の不足は NULL と ERROR_NO_SYSTEM_RESOURCES。"
-unsupported = ["Kernel32Case::SecurityAttributesGiven", "Kernel32Case::UnreadableName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::NameWithBackslash"]
-verified = ["headless.golden: event.ok, wait.event, wait.event.again", "dsound.golden: clv-againerr, clv-againwait, clv-reopenerr"]
+contract = "イベント。同じ名前があればそのイベントの新しいハンドルで最後のエラーは ERROR_ALREADY_EXISTS (手動か自動と初めの状態は見ない)。無ければ手動か自動の、初めの状態のイベントを作って最後のエラーを 0 にする。手動リセットは通知が残り、自動リセットは待機が一つ満たされると戻る。資源の不足は NULL と ERROR_NO_SYSTEM_RESOURCES。 名前の誤りは、バックスラッシュで始まれば ERROR_BAD_PATHNAME、Local\\ か Global\\ だけなら ERROR_INVALID_NAME、他のバックスラッシュがあれば ERROR_PATH_NOT_FOUND。属性の継承の印をハンドルに付ける。"
+unsupported = ["Kernel32Case::UnreadableName", "Kernel32Case::ObjectNameTooLong", "Kernel32Case::UndecodableObjectName", "CoreCase::UnreadableSecurityAttributes", "CoreCase::SecurityDescriptorGiven", "CoreCase::InheritFlagNotZeroOrOne"]
+verified = ["headless.golden: event.ok, wait.event, wait.event.again", "dsound.golden: clv-againerr, clv-againwait, clv-reopenerr", "syncex.golden: ansi long"]
+
+[[api]]
+module = "kernel32"
+name = "CreateEventExA"
+contract = "旗と権利を渡してイベントを作るか開く (名前は既定の ANSI コードページ)。旗の誤りは NULL と ERROR_INVALID_PARAMETER。新しく作れば、求めた権利のうち種類の持つものだけのハンドルで最後のエラーは 0。名前のある新しいものへの監査の権利は ERROR_PRIVILEGE_NOT_HELD。同じ名前の同じ種類のものがあれば、写した権利が空か種類の外なら ERROR_ACCESS_DENIED、監査の権利なら ERROR_PRIVILEGE_NOT_HELD、他は新しいハンドルで ERROR_ALREADY_EXISTS。"
+unsupported = ["Kernel32Case::UnreadableName", "Kernel32Case::ObjectNameTooLong", "Kernel32Case::UndecodableObjectName", "CoreCase::UnreadableSecurityAttributes", "CoreCase::SecurityDescriptorGiven", "CoreCase::InheritFlagNotZeroOrOne"]
+verified = ["syncex.golden: state ansi"]
+
+[[api]]
+module = "kernel32"
+name = "CreateEventExW"
+contract = "旗と権利を渡してイベントを作るか開く (名前は UTF-16)。旗の誤りは NULL と ERROR_INVALID_PARAMETER。新しく作れば、求めた権利のうち種類の持つものだけのハンドルで最後のエラーは 0。名前のある新しいものへの監査の権利は ERROR_PRIVILEGE_NOT_HELD。同じ名前の同じ種類のものがあれば、写した権利が空か種類の外なら ERROR_ACCESS_DENIED、監査の権利なら ERROR_PRIVILEGE_NOT_HELD、他は新しいハンドルで ERROR_ALREADY_EXISTS。"
+unsupported = ["Kernel32Case::UnreadableName", "Kernel32Case::ObjectNameTooLong", "CoreCase::UnreadableSecurityAttributes", "CoreCase::SecurityDescriptorGiven", "CoreCase::InheritFlagNotZeroOrOne"]
+verified = ["syncex.golden: event flags, event create, event again, event name [SakeSyncName] open, order flags"]
 
 [[api]]
 module = "kernel32"
 name = "CreateEventW"
 contract = "CreateEventA と同じ (名前は UTF-16 で、A 版と同じ名前空間)。"
-unsupported = ["Kernel32Case::SecurityAttributesGiven", "Kernel32Case::UnreadableName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::NameWithBackslash"]
-verified = ["eventw.golden: first, again, plain, ansi, shared, mutex, empty, auto, manual, unset, nonzero", "syncw.golden: event.named, event.named.again, event.named.a, event.named.upper, event.named.local, event.wide, event.wide.again, event.slash, event.empty, event.empty.again, event.manual.set, event.manual.unset, event.auto.set, event.auto.unset"]
+unsupported = ["Kernel32Case::UnreadableName", "Kernel32Case::ObjectNameTooLong", "CoreCase::UnreadableSecurityAttributes", "CoreCase::SecurityDescriptorGiven", "CoreCase::InheritFlagNotZeroOrOne"]
+verified = ["eventw.golden: first, again, plain, ansi, shared, mutex, empty, auto, manual, unset, nonzero", "syncw.golden: event.named, event.named.again, event.named.a, event.named.upper, event.named.local, event.wide, event.wide.again, event.slash, event.empty, event.empty.again, event.manual.set, event.manual.unset, event.auto.set, event.auto.unset", "syncex.golden: state event"]
 
 [[api]]
 module = "kernel32"
@@ -18864,14 +18878,14 @@ verified = ["filemapro.golden: always:, truncate:, named.exclusive:", "devshare.
 [[api]]
 module = "kernel32"
 name = "CreateFileMappingA"
-contract = "ページファイル (INVALID_HANDLE_VALUE か NULL) の、0 で埋めた写像を作ってハンドルを返し、最後のエラーは 0。保護は PAGE_READONLY・PAGE_READWRITE・PAGE_WRITECOPY・PAGE_EXECUTE_READ・PAGE_EXECUTE_READWRITE に SEC_COMMIT か SEC_RESERVE (ページを予約だけで始める) を組める。PAGE_NOACCESS・0・大きさ 0・SEC_RESERVE|SEC_COMMIT・SEC_NOCACHE・PAGE_GUARD は ERROR_INVALID_PARAMETER、SEC_IMAGE は ERROR_BAD_EXE_FORMAT で NULL。大きさはページへ切り上げて使える。同じ名前の写像があれば大きさと保護を見ずにその新しいハンドルで ERROR_ALREADY_EXISTS、同じ名前のイベント・mutex・セマフォがあれば ERROR_INVALID_HANDLE で NULL。名前は最後のハンドルが閉じると消え、写像は見え方が残る間は生きる。ファイルのハンドルなら、読めるハンドルの PAGE_READONLY・PAGE_WRITECOPY で、ファイルの先頭から指定の大きさ (0 は全体) を見せる写像を作る。最後のページの残りはファイルの続きか 0。WriteFile で書いた内容も見える。空のファイルの全体は ERROR_FILE_INVALID、ファイルより大きければ ERROR_NOT_ENOUGH_MEMORY、読めないハンドルと実行する保護は ERROR_ACCESS_DENIED、無いハンドルとイベントは ERROR_INVALID_HANDLE で NULL。"
+contract = "ページファイル (INVALID_HANDLE_VALUE か NULL) の、0 で埋めた写像を作ってハンドルを返し、最後のエラーは 0。保護は PAGE_READONLY・PAGE_READWRITE・PAGE_WRITECOPY・PAGE_EXECUTE_READ・PAGE_EXECUTE_READWRITE に SEC_COMMIT か SEC_RESERVE (ページを予約だけで始める) を組める。PAGE_NOACCESS・0・大きさ 0・SEC_RESERVE|SEC_COMMIT・SEC_NOCACHE・PAGE_GUARD は ERROR_INVALID_PARAMETER、SEC_IMAGE は ERROR_BAD_EXE_FORMAT で NULL。大きさはページへ切り上げて使える。同じ名前の写像があれば大きさと保護を見ずにその新しいハンドルで ERROR_ALREADY_EXISTS、同じ名前のイベント・mutex・セマフォがあれば ERROR_INVALID_HANDLE で NULL。名前は最後のハンドルが閉じると消え、写像は見え方が残る間は生きる。ファイルのハンドルなら、読めるハンドルの PAGE_READONLY・PAGE_WRITECOPY で、ファイルの先頭から指定の大きさ (0 は全体) を見せる写像を作る。最後のページの残りはファイルの続きか 0。WriteFile で書いた内容も見える。空のファイルの全体は ERROR_FILE_INVALID、ファイルより大きければ ERROR_NOT_ENOUGH_MEMORY、読めないハンドルと実行する保護は ERROR_ACCESS_DENIED、無いハンドルとイベントは ERROR_INVALID_HANDLE で NULL。 名前の誤りの最後のエラーは CreateEventA と同じ。"
 unsupported = ["Kernel32Case::SecurityAttributesGiven", "Kernel32Case::FileBackedMapping", "Kernel32Case::MappingOfOtherHandle", "Kernel32Case::FileMappingReadFailed", "Kernel32Case::FileMappingOutOfResources", "Kernel32Case::MappingOver4GiB", "Kernel32Case::UnmeasuredSectionProtect", "Kernel32Case::RefusedSpecForExistingName"]
-verified = ["filemapro.golden: empty.whole:, empty.sized:, empty.copy:, whole:, smaller:, equal:, larger:, larger.copy:, larger.high:, reserve:, commit:, noaccess:, execute_read:, writer.readonly:, writer.writecopy:, reader.readonly:, reader.writecopy:, reader.readwrite:, reader.execute:, closed.readonly:, event.readonly:, named.create:, named.again:, named.pagefile:", "filemap.golden: create.rw:, create.zero:, create.readonly:, create.writecopy:, create.exec_rw:, create.exec_read:, create.noaccess:, create.zero_protect:, create.commit:, create.unaligned:, create.null_file:, named.first:, named.again:, named.again_readonly:, named.event_clash:, reserve.create:", "filemap2.golden: flags.image:, flags.nocache:, flags.guard:, flags.reserve_commit:, flags.reserve_readonly:, views_only.create.ok"]
+verified = ["filemapro.golden: empty.whole:, empty.sized:, empty.copy:, whole:, smaller:, equal:, larger:, larger.copy:, larger.high:, reserve:, commit:, noaccess:, execute_read:, writer.readonly:, writer.writecopy:, reader.readonly:, reader.writecopy:, reader.readwrite:, reader.execute:, closed.readonly:, event.readonly:, named.create:, named.again:, named.pagefile:", "filemap.golden: create.rw:, create.zero:, create.readonly:, create.writecopy:, create.exec_rw:, create.exec_read:, create.noaccess:, create.zero_protect:, create.commit:, create.unaligned:, create.null_file:, named.first:, named.again:, named.again_readonly:, named.event_clash:, reserve.create:", "filemap2.golden: flags.image:, flags.nocache:, flags.guard:, flags.reserve_commit:, flags.reserve_readonly:, views_only.create.ok", "syncex.golden: mapping"]
 
 [[api]]
 module = "kernel32"
 name = "CreateFileMappingW"
-contract = "名前が UTF-16 の CreateFileMappingA。"
+contract = "名前が UTF-16 の CreateFileMappingA。 名前の誤りの最後のエラーは CreateEventA と同じ。"
 unsupported = ["Kernel32Case::SecurityAttributesGiven", "Kernel32Case::FileBackedMapping", "Kernel32Case::MappingOfOtherHandle", "Kernel32Case::FileMappingReadFailed", "Kernel32Case::FileMappingOutOfResources", "Kernel32Case::MappingOver4GiB", "Kernel32Case::UnmeasuredSectionProtect", "Kernel32Case::RefusedSpecForExistingName"]
 verified = ["filemapro.golden: wide.create:, wide.view:, wide.last"]
 
@@ -18892,15 +18906,29 @@ verified = ["iocp.golden: create, create.existing, bind, bind.twice, bind.sync, 
 [[api]]
 module = "kernel32"
 name = "CreateMutexA"
-contract = "NULL と空の名前は名前の無い mutex。Local\\ の名前は印の無い名前と同じ、Global\\ の名前は別の名前。同じ名前 (大文字と小文字を区別する) の mutex があればその新しいハンドルを返し、最後のエラーを ERROR_ALREADY_EXISTS にする (owned は見ない)。無ければ作り、owned なら呼び出したスレッドが一度持つ。作ったら最後のエラーを 0 にする。資源の不足は NULL と ERROR_NO_SYSTEM_RESOURCES。最後のハンドルを閉じると名前も消える。"
-unsupported = ["Kernel32Case::SecurityAttributesGiven", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnreadableName", "Kernel32Case::UndecodableObjectName", "Kernel32Case::NameWithBackslash"]
+contract = "NULL と空の名前は名前の無い mutex。Local\\ の名前は印の無い名前と同じ、Global\\ の名前は別の名前。同じ名前 (大文字と小文字を区別する) の mutex があればその新しいハンドルを返し、最後のエラーを ERROR_ALREADY_EXISTS にする (owned は見ない)。無ければ作り、owned なら呼び出したスレッドが一度持つ。作ったら最後のエラーを 0 にする。資源の不足は NULL と ERROR_NO_SYSTEM_RESOURCES。最後のハンドルを閉じると名前も消える。 名前の誤りは、バックスラッシュで始まれば ERROR_BAD_PATHNAME、Local\\ か Global\\ だけなら ERROR_INVALID_NAME、他のバックスラッシュがあれば ERROR_PATH_NOT_FOUND。属性の継承の印をハンドルに付ける。"
+unsupported = ["Kernel32Case::UnreadableName", "Kernel32Case::ObjectNameTooLong", "Kernel32Case::UndecodableObjectName", "CoreCase::UnreadableSecurityAttributes", "CoreCase::SecurityDescriptorGiven", "CoreCase::InheritFlagNotZeroOrOne"]
 verified = ["mutex.golden: create.made, create.owned, contend.blocked", "namedmutex.golden: create.first, create.again, create.again.same, create.again.release, create.empty, create.empty.again, close.first, open.one_left, open.all_closed, owned.create, owned.release.again", "trialmisc.golden: mutex.create_local", "semname.golden: mutex_name"]
+
+[[api]]
+module = "kernel32"
+name = "CreateMutexExA"
+contract = "旗と権利を渡してmutexを作るか開く (名前は既定の ANSI コードページ)。旗の誤りは NULL と ERROR_INVALID_PARAMETER。新しく作れば、求めた権利のうち種類の持つものだけのハンドルで最後のエラーは 0。名前のある新しいものへの監査の権利は ERROR_PRIVILEGE_NOT_HELD。同じ名前の同じ種類のものがあれば、写した権利が空か種類の外なら ERROR_ACCESS_DENIED、監査の権利なら ERROR_PRIVILEGE_NOT_HELD、他は新しいハンドルで ERROR_ALREADY_EXISTS。"
+unsupported = ["Kernel32Case::UnreadableName", "Kernel32Case::ObjectNameTooLong", "Kernel32Case::UndecodableObjectName", "CoreCase::UnreadableSecurityAttributes", "CoreCase::SecurityDescriptorGiven", "CoreCase::InheritFlagNotZeroOrOne"]
+verified = ["syncex.golden: state ansi"]
+
+[[api]]
+module = "kernel32"
+name = "CreateMutexExW"
+contract = "旗と権利を渡してmutexを作るか開く (名前は UTF-16)。旗の誤りは NULL と ERROR_INVALID_PARAMETER。新しく作れば、求めた権利のうち種類の持つものだけのハンドルで最後のエラーは 0。名前のある新しいものへの監査の権利は ERROR_PRIVILEGE_NOT_HELD。同じ名前の同じ種類のものがあれば、写した権利が空か種類の外なら ERROR_ACCESS_DENIED、監査の権利なら ERROR_PRIVILEGE_NOT_HELD、他は新しいハンドルで ERROR_ALREADY_EXISTS。"
+unsupported = ["Kernel32Case::UnreadableName", "Kernel32Case::ObjectNameTooLong", "CoreCase::UnreadableSecurityAttributes", "CoreCase::SecurityDescriptorGiven", "CoreCase::InheritFlagNotZeroOrOne"]
+verified = ["syncex.golden: mutex flags, mutex create, mutex again, mutex name [SakeSyncName] open, order flags"]
 
 [[api]]
 module = "kernel32"
 name = "CreateMutexW"
 contract = "CreateMutexA と同じ (名前は UTF-16)。A 版の同じ名前とは同じ mutex。"
-unsupported = ["Kernel32Case::SecurityAttributesGiven", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnreadableName", "Kernel32Case::NameWithBackslash"]
+unsupported = ["Kernel32Case::UnreadableName", "Kernel32Case::ObjectNameTooLong", "CoreCase::UnreadableSecurityAttributes", "CoreCase::SecurityDescriptorGiven", "CoreCase::InheritFlagNotZeroOrOne"]
 verified = ["mutexw.golden: first, again, ansi, owned, null_name"]
 
 [[api]]
@@ -18920,16 +18948,30 @@ verified = ["childproc.golden: create, create.process, create.thread, create.pro
 [[api]]
 module = "kernel32"
 name = "CreateSemaphoreA"
-contract = "最大の数が正で、始めの数が 0 から最大の数までなら: 同じ名前のセマフォがあればその新しいハンドルを返して最後のエラーは ERROR_ALREADY_EXISTS (数は見ない)、同じ名前のイベントか mutex があれば NULL と ERROR_INVALID_HANDLE、無ければその数のセマフォのハンドルを返す (最後のエラーは 0、NULL と空の名前は名前の無いセマフォ)。名前はイベント・mutex と同じ名前空間で、最後のハンドルを閉じると消える。他は NULL と ERROR_INVALID_PARAMETER。資源の不足は NULL と ERROR_NO_SYSTEM_RESOURCES。"
-unsupported = ["Kernel32Case::SecurityAttributesGiven", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnreadableName", "Kernel32Case::UndecodableObjectName", "Kernel32Case::NameWithBackslash"]
+contract = "最大の数が正で、始めの数が 0 から最大の数までなら: 同じ名前のセマフォがあればその新しいハンドルを返して最後のエラーは ERROR_ALREADY_EXISTS (数は見ない)、同じ名前のイベントか mutex があれば NULL と ERROR_INVALID_HANDLE、無ければその数のセマフォのハンドルを返す (最後のエラーは 0、NULL と空の名前は名前の無いセマフォ)。名前はイベント・mutex と同じ名前空間で、最後のハンドルを閉じると消える。他は NULL と ERROR_INVALID_PARAMETER。資源の不足は NULL と ERROR_NO_SYSTEM_RESOURCES。 名前の誤りは、バックスラッシュで始まれば ERROR_BAD_PATHNAME、Local\\ か Global\\ だけなら ERROR_INVALID_NAME、他のバックスラッシュがあれば ERROR_PATH_NOT_FOUND。属性の継承の印をハンドルに付ける。"
+unsupported = ["Kernel32Case::UnreadableName", "Kernel32Case::ObjectNameTooLong", "Kernel32Case::UndecodableObjectName", "CoreCase::UnreadableSecurityAttributes", "CoreCase::SecurityDescriptorGiven", "CoreCase::InheritFlagNotZeroOrOne"]
 verified = ["semaphore.golden: create, create.error, create.zero_max, create.over, create.negative, create.empty", "semname.golden: first, again, release_first, release_again, release_opened, reborn, release_reborn"]
+
+[[api]]
+module = "kernel32"
+name = "CreateSemaphoreExA"
+contract = "旗と権利を渡してセマフォを作るか開く (名前は既定の ANSI コードページ)。旗の誤りは NULL と ERROR_INVALID_PARAMETER。新しく作れば、求めた権利のうち種類の持つものだけのハンドルで最後のエラーは 0。名前のある新しいものへの監査の権利は ERROR_PRIVILEGE_NOT_HELD。同じ名前の同じ種類のものがあれば、写した権利が空か種類の外なら ERROR_ACCESS_DENIED、監査の権利なら ERROR_PRIVILEGE_NOT_HELD、他は新しいハンドルで ERROR_ALREADY_EXISTS。"
+unsupported = ["Kernel32Case::UnreadableName", "Kernel32Case::ObjectNameTooLong", "Kernel32Case::UndecodableObjectName", "CoreCase::UnreadableSecurityAttributes", "CoreCase::SecurityDescriptorGiven", "CoreCase::InheritFlagNotZeroOrOne"]
+verified = ["syncex.golden: state semaphore"]
+
+[[api]]
+module = "kernel32"
+name = "CreateSemaphoreExW"
+contract = "旗と権利を渡してセマフォを作るか開く (名前は UTF-16)。旗の誤りは NULL と ERROR_INVALID_PARAMETER。新しく作れば、求めた権利のうち種類の持つものだけのハンドルで最後のエラーは 0。名前のある新しいものへの監査の権利は ERROR_PRIVILEGE_NOT_HELD。同じ名前の同じ種類のものがあれば、写した権利が空か種類の外なら ERROR_ACCESS_DENIED、監査の権利なら ERROR_PRIVILEGE_NOT_HELD、他は新しいハンドルで ERROR_ALREADY_EXISTS。"
+unsupported = ["Kernel32Case::UnreadableName", "Kernel32Case::ObjectNameTooLong", "CoreCase::UnreadableSecurityAttributes", "CoreCase::SecurityDescriptorGiven", "CoreCase::InheritFlagNotZeroOrOne"]
+verified = ["syncex.golden: semaphore flags, semaphore create, semaphore again, semaphore name [SakeSyncName] open, order flags"]
 
 [[api]]
 module = "kernel32"
 name = "CreateSemaphoreW"
 contract = "CreateSemaphoreA と同じ (名前は UTF-16 で、A 版と同じ名前空間)。"
-unsupported = ["Kernel32Case::SecurityAttributesGiven", "Kernel32Case::UnreadableName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::NameWithBackslash"]
-verified = ["syncw.golden: semaphore.mono, semaphore.unity, semaphore.named, semaphore.named.empty, semaphore.on_event, semaphore.zero, semaphore.over, semaphore.negative, semaphore.one"]
+unsupported = ["Kernel32Case::UnreadableName", "Kernel32Case::ObjectNameTooLong", "CoreCase::UnreadableSecurityAttributes", "CoreCase::SecurityDescriptorGiven", "CoreCase::InheritFlagNotZeroOrOne"]
+verified = ["syncw.golden: semaphore.mono, semaphore.unity, semaphore.named, semaphore.named.empty, semaphore.on_event, semaphore.zero, semaphore.over, semaphore.negative, semaphore.one", "syncex.golden: state semaphore, order semaphore, inherit semaphore made"]
 
 [[api]]
 module = "kernel32"
@@ -18948,9 +18990,30 @@ verified = ["toolhelp.golden: create, frozen.threads, frozen.total, later.more_t
 [[api]]
 module = "kernel32"
 name = "CreateWaitableTimerA"
-contract = "名前の無い手動か自動の待機可能タイマ (止まって合図の無い状態) を作ってハンドルを返し、最後のエラーを 0 にする。資源の不足は NULL と ERROR_NO_SYSTEM_RESOURCES。"
-unsupported = ["Kernel32Case::SecurityAttributesGiven", "Kernel32Case::WaitableTimerName"]
-verified = ["waittimer.golden: create_manual, fresh_wait0, create_auto"]
+contract = "手動か自動の待機可能タイマ (止まって合図の無い状態) を作ってハンドルを返し、最後のエラーを 0 にする。同じ名前のタイマがあればその新しいハンドルで ERROR_ALREADY_EXISTS。名前はイベント・mutex と同じ名前空間。子のプロセスが作ったタイマは、他のプロセスがハンドルを持つ間、子の終わりの後も動く。資源の不足は NULL と ERROR_NO_SYSTEM_RESOURCES。 名前の誤りは、バックスラッシュで始まれば ERROR_BAD_PATHNAME、Local\\ か Global\\ だけなら ERROR_INVALID_NAME、他のバックスラッシュがあれば ERROR_PATH_NOT_FOUND。属性の継承の印をハンドルに付ける。"
+unsupported = ["Kernel32Case::UnreadableName", "Kernel32Case::ObjectNameTooLong", "Kernel32Case::UndecodableObjectName", "CoreCase::UnreadableSecurityAttributes", "CoreCase::SecurityDescriptorGiven", "CoreCase::InheritFlagNotZeroOrOne"]
+verified = ["waittimer.golden: create_manual, fresh_wait0, create_auto", "timershare.golden: once open, once wait, cycle wait, cycle next, ours wait, gone"]
+
+[[api]]
+module = "kernel32"
+name = "CreateWaitableTimerExA"
+contract = "旗と権利を渡して待機可能タイマを作るか開く (名前は既定の ANSI コードページ)。旗の誤りは NULL と ERROR_INVALID_PARAMETER。新しく作れば、求めた権利のうち種類の持つものだけのハンドルで最後のエラーは 0。名前のある新しいものへの監査の権利は ERROR_PRIVILEGE_NOT_HELD。同じ名前の同じ種類のものがあれば、写した権利が空か種類の外なら ERROR_ACCESS_DENIED、監査の権利なら ERROR_PRIVILEGE_NOT_HELD、他は新しいハンドルで ERROR_ALREADY_EXISTS。"
+unsupported = ["Kernel32Case::UnreadableName", "Kernel32Case::ObjectNameTooLong", "Kernel32Case::UndecodableObjectName", "CoreCase::UnreadableSecurityAttributes", "CoreCase::SecurityDescriptorGiven", "CoreCase::InheritFlagNotZeroOrOne"]
+verified = ["syncex.golden: state ansi"]
+
+[[api]]
+module = "kernel32"
+name = "CreateWaitableTimerExW"
+contract = "旗と権利を渡して待機可能タイマを作るか開く (名前は UTF-16)。旗の誤りは NULL と ERROR_INVALID_PARAMETER。新しく作れば、求めた権利のうち種類の持つものだけのハンドルで最後のエラーは 0。名前のある新しいものへの監査の権利は ERROR_PRIVILEGE_NOT_HELD。同じ名前の同じ種類のものがあれば、写した権利が空か種類の外なら ERROR_ACCESS_DENIED、監査の権利なら ERROR_PRIVILEGE_NOT_HELD、他は新しいハンドルで ERROR_ALREADY_EXISTS。"
+unsupported = ["Kernel32Case::UnreadableName", "Kernel32Case::ObjectNameTooLong", "CoreCase::UnreadableSecurityAttributes", "CoreCase::SecurityDescriptorGiven", "CoreCase::InheritFlagNotZeroOrOne"]
+verified = ["syncex.golden: timer flags, timer create, timer again, timer name [SakeSyncName] open, order flags"]
+
+[[api]]
+module = "kernel32"
+name = "CreateWaitableTimerW"
+contract = "CreateWaitableTimerA と同じ (名前は UTF-16)。"
+unsupported = ["Kernel32Case::UnreadableName", "Kernel32Case::ObjectNameTooLong", "CoreCase::UnreadableSecurityAttributes", "CoreCase::SecurityDescriptorGiven", "CoreCase::InheritFlagNotZeroOrOne"]
+verified = ["syncex.golden: state timer, inherit timer made"]
 
 [[api]]
 module = "kernel32"
@@ -20839,44 +20902,44 @@ verified = ["searchpath.golden: need"]
 [[api]]
 module = "kernel32"
 name = "OpenEventA"
-contract = "EVENT_ALL_ACCESS で、名前のイベント (別のプロセスが作ったものも) の新しいハンドルを返し、最後のエラーは変えない。無い名前は NULL と ERROR_FILE_NOT_FOUND、NULL の名前は ERROR_INVALID_PARAMETER、空の名前と別の種類の名前は ERROR_INVALID_HANDLE (OpenSemaphoreA と同じ)。"
-unsupported = ["Kernel32Case::UnmeasuredRights", "Kernel32Case::UnmeasuredInherit", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnreadableName", "Kernel32Case::UndecodableObjectName", "Kernel32Case::NameWithBackslash"]
+contract = "名前のイベントの、求めた権利の新しいハンドルを返し、最後のエラーは変えない。NULL の名前は ERROR_INVALID_PARAMETER、空の名前と別の種類の名前は ERROR_INVALID_HANDLE、無い名前は ERROR_FILE_NOT_FOUND、写した権利が空か種類の外なら ERROR_ACCESS_DENIED、監査の権利なら ERROR_PRIVILEGE_NOT_HELD で NULL。"
+unsupported = ["Kernel32Case::UnreadableName", "Kernel32Case::ObjectNameTooLong", "Kernel32Case::UndecodableObjectName"]
 verified = ["childproc.golden: proc.0x00000001", "openw.golden: event.null, event.empty, event.kind"]
 
 [[api]]
 module = "kernel32"
 name = "OpenEventW"
-contract = "名前が UTF-16 の OpenEventA (同じ名前は同じイベント)。"
-unsupported = ["Kernel32Case::UnmeasuredRights", "Kernel32Case::UnmeasuredInherit", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnreadableName", "Kernel32Case::NameWithBackslash"]
-verified = ["openw.golden: event.missing, event.open, event.same, event.null, event.empty, event.case, event.local, event.kind, event.semaphore, event.mutex"]
+contract = "名前のイベントの、求めた権利の新しいハンドルを返し、最後のエラーは変えない。NULL の名前は ERROR_INVALID_PARAMETER、空の名前と別の種類の名前は ERROR_INVALID_HANDLE、無い名前は ERROR_FILE_NOT_FOUND、写した権利が空か種類の外なら ERROR_ACCESS_DENIED、監査の権利なら ERROR_PRIVILEGE_NOT_HELD で NULL。"
+unsupported = ["Kernel32Case::UnreadableName", "Kernel32Case::ObjectNameTooLong"]
+verified = ["syncex.golden: event open, event name [SakeSyncName] open", "openw.golden: event.missing, event.open, event.same, event.null, event.empty, event.case, event.local, event.kind, event.semaphore, event.mutex"]
 
 [[api]]
 module = "kernel32"
 name = "OpenFileMappingA"
-contract = "名前の写像の新しいハンドルを返し、最後のエラーは変えない。FILE_MAP_ALL_ACCESS のハンドルはどの見え方も、FILE_MAP_READ と FILE_MAP_COPY のハンドルは読む見え方と書くまで共有の見え方だけ、FILE_MAP_WRITE のハンドルは読み書きの見え方だけ、FILE_MAP_READ | FILE_MAP_WRITE のハンドルはその三つを許す。他のプロセスの作った写像も開け、写像はどのプロセスのハンドルも見え方も無くなるまで生きる。名前が NULL なら ERROR_INVALID_PARAMETER、無い名前 (最後のハンドルが閉じた名前も) は ERROR_FILE_NOT_FOUND、空の名前とイベント・mutex・セマフォの名前は ERROR_INVALID_HANDLE で NULL。"
-unsupported = ["Kernel32Case::UnmeasuredRights", "Kernel32Case::InheritedMapping"]
-verified = ["sharemap.golden: open.write:, open.read_write:, kept.open:, kept.gone:, view.child_alive:, view.open:, parent.held_by_child:, parent.open:", "filemap.golden: named.open.ok, named.gone.ok, named.open_event.ok, named.open_null.ok", "filemap2.golden: open.read.ok, open.copy.ok, views_only.open.ok, unmapped.open.ok"]
+contract = "名前の写像の新しいハンドルを返し、最後のエラーは変えない。FILE_MAP_ALL_ACCESS のハンドルはどの見え方も、FILE_MAP_READ と FILE_MAP_COPY のハンドルは読む見え方と書くまで共有の見え方だけ、FILE_MAP_WRITE のハンドルは読み書きの見え方だけ、FILE_MAP_READ | FILE_MAP_WRITE のハンドルはその三つを許す。他のプロセスの作った写像も開け、写像はどのプロセスのハンドルも見え方も無くなるまで生きる。名前が NULL なら ERROR_INVALID_PARAMETER、無い名前 (最後のハンドルが閉じた名前も) は ERROR_FILE_NOT_FOUND、イベント・mutex・セマフォの名前は ERROR_INVALID_HANDLE で NULL。 空の名前は ERROR_INVALID_HANDLE。"
+unsupported = ["Kernel32Case::UnmeasuredRights", "Kernel32Case::InheritedMapping", "Kernel32Case::UnreadableName", "Kernel32Case::ObjectNameTooLong", "Kernel32Case::UndecodableObjectName"]
+verified = ["sharemap.golden: open.write:, open.read_write:, kept.open:, kept.gone:, view.child_alive:, view.open:, parent.held_by_child:, parent.open:", "filemap.golden: named.open.ok, named.gone.ok, named.open_event.ok, named.open_null.ok", "filemap2.golden: open.read.ok, open.copy.ok, views_only.open.ok, unmapped.open.ok", "syncex.golden: mapping"]
 
 [[api]]
 module = "kernel32"
 name = "OpenFileMappingW"
 contract = "名前が UTF-16 の OpenFileMappingA (同じ名前は同じ写像)。"
-unsupported = ["Kernel32Case::UnmeasuredRights", "Kernel32Case::InheritedMapping", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnreadableName", "Kernel32Case::NameWithBackslash"]
+unsupported = ["Kernel32Case::UnmeasuredRights", "Kernel32Case::InheritedMapping", "Kernel32Case::UnreadableName", "Kernel32Case::ObjectNameTooLong"]
 verified = ["openw.golden: section.kind, section.missing, section.open, section.null, section.empty, section.shared, section.refused, section.semaphore, section.mutex"]
 
 [[api]]
 module = "kernel32"
 name = "OpenMutexA"
-contract = "名前の mutex の新しいハンドルを返し、最後のエラーは変えない。開く権利 (MUTEX_ALL_ACCESS・SYNCHRONIZE・SYNCHRONIZE|MUTEX_MODIFY_STATE) と継承する印はハンドルの使い方を変えない。在る mutex に権利 0 は NULL と ERROR_ACCESS_DENIED、無い名前は (権利 0 でも継承する印でも) ERROR_FILE_NOT_FOUND、NULL の名前は (継承する印でも) ERROR_INVALID_PARAMETER、空の名前は ERROR_INVALID_HANDLE。Local\\ の名前は印の無い名前と同じ、Global\\ の名前は別の名前。"
-unsupported = ["Kernel32Case::UnmeasuredRights", "Kernel32Case::InheritFlagNotZeroOrOne", "Kernel32Case::ZeroRightsAndInherit", "Kernel32Case::ZeroRightsOrInheritWithEmptyOrEvent", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnreadableName", "Kernel32Case::UndecodableObjectName", "Kernel32Case::NameWithBackslash"]
+contract = "名前のmutexの、求めた権利の新しいハンドルを返し、最後のエラーは変えない。NULL の名前は ERROR_INVALID_PARAMETER、空の名前と別の種類の名前は ERROR_INVALID_HANDLE、無い名前は ERROR_FILE_NOT_FOUND、写した権利が空か種類の外なら ERROR_ACCESS_DENIED、監査の権利なら ERROR_PRIVILEGE_NOT_HELD で NULL。"
+unsupported = ["Kernel32Case::UnreadableName", "Kernel32Case::ObjectNameTooLong", "Kernel32Case::UndecodableObjectName"]
 verified = ["namedmutex.golden: open.missing, open.existing, open.existing.same, open.wait.first, open.release.opened, open.release.again, open.case, open.sync, sync.wait, sync.release, sync.release.first, open.modify, modify.wait, modify.release, open.none, open.inherit, inherit.wait, inherit.release, open.null, open.empty, owned.open, owned.release, open.missing_inherit, open.missing_none, open.missing_sync_inherit, open.null_inherit", "trialmisc.golden: mutex.local, mutex.plain, mutex.global, mutex.global_absent, mutex.local_absent"]
 
 [[api]]
 module = "kernel32"
 name = "OpenMutexW"
 contract = "OpenMutexA と同じ (名前は UTF-16)。"
-unsupported = ["Kernel32Case::UnmeasuredRights", "Kernel32Case::InheritFlagNotZeroOrOne", "Kernel32Case::ZeroRightsAndInherit", "Kernel32Case::ZeroRightsOrInheritWithEmptyOrEvent", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnreadableName", "Kernel32Case::NameWithBackslash"]
-verified = ["mutexw.golden: open, open_missing"]
+unsupported = ["Kernel32Case::UnreadableName", "Kernel32Case::ObjectNameTooLong"]
+verified = ["mutexw.golden: open, open_missing", "syncex.golden: mutex open, mutex name [SakeSyncName] open"]
 
 [[api]]
 module = "kernel32"
@@ -20888,9 +20951,16 @@ verified = ["affinity.golden: open.self, open.self.error, open.zero, open.missin
 [[api]]
 module = "kernel32"
 name = "OpenSemaphoreA"
-contract = "SEMAPHORE_ALL_ACCESS で、名前のセマフォの新しいハンドルを返し、最後のエラーは変えない。無い名前は NULL と ERROR_FILE_NOT_FOUND、NULL の名前は ERROR_INVALID_PARAMETER、空の名前と別の種類の名前は ERROR_INVALID_HANDLE。"
-unsupported = ["Kernel32Case::UnmeasuredRights", "Kernel32Case::UnmeasuredInherit", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnreadableName", "Kernel32Case::UndecodableObjectName", "Kernel32Case::NameWithBackslash"]
+contract = "名前のセマフォの、求めた権利の新しいハンドルを返し、最後のエラーは変えない。NULL の名前は ERROR_INVALID_PARAMETER、空の名前と別の種類の名前は ERROR_INVALID_HANDLE、無い名前は ERROR_FILE_NOT_FOUND、写した権利が空か種類の外なら ERROR_ACCESS_DENIED、監査の権利なら ERROR_PRIVILEGE_NOT_HELD で NULL。"
+unsupported = ["Kernel32Case::UnreadableName", "Kernel32Case::ObjectNameTooLong", "Kernel32Case::UndecodableObjectName"]
 verified = ["semname.golden: open, open_missing", "openw.golden: semaphore.null, semaphore.empty, semaphore.event, semaphore.mutex, semaphore.section"]
+
+[[api]]
+module = "kernel32"
+name = "OpenSemaphoreW"
+contract = "名前のセマフォの、求めた権利の新しいハンドルを返し、最後のエラーは変えない。NULL の名前は ERROR_INVALID_PARAMETER、空の名前と別の種類の名前は ERROR_INVALID_HANDLE、無い名前は ERROR_FILE_NOT_FOUND、写した権利が空か種類の外なら ERROR_ACCESS_DENIED、監査の権利なら ERROR_PRIVILEGE_NOT_HELD で NULL。"
+unsupported = ["Kernel32Case::UnreadableName", "Kernel32Case::ObjectNameTooLong"]
+verified = ["syncex.golden: semaphore open, semaphore name [SakeSyncName] open"]
 
 [[api]]
 module = "kernel32"
@@ -20898,6 +20968,20 @@ name = "OpenThread"
 contract = "自分のプロセスのスレッドの番号 (終わっていてもハンドルが残っていれば。下位 2 ビットは見ない) なら、求めた権利だけを持つハンドル。他の番号は ERROR_INVALID_PARAMETER で NULL。"
 unsupported = ["Kernel32Case::RightsBeyondAllAccess", "Kernel32Case::ThreadId"]
 verified = ["procthr.golden: ids"]
+
+[[api]]
+module = "kernel32"
+name = "OpenWaitableTimerA"
+contract = "名前の待機可能タイマの、求めた権利の新しいハンドルを返し、最後のエラーは変えない。NULL の名前は ERROR_INVALID_PARAMETER、空の名前と別の種類の名前は ERROR_INVALID_HANDLE、無い名前は ERROR_FILE_NOT_FOUND、写した権利が空か種類の外なら ERROR_ACCESS_DENIED、監査の権利なら ERROR_PRIVILEGE_NOT_HELD で NULL。"
+unsupported = ["Kernel32Case::UnreadableName", "Kernel32Case::ObjectNameTooLong", "Kernel32Case::UndecodableObjectName"]
+verified = ["timershare.golden: once open, cycle open, once closed", "syncex.golden: state timer"]
+
+[[api]]
+module = "kernel32"
+name = "OpenWaitableTimerW"
+contract = "名前の待機可能タイマの、求めた権利の新しいハンドルを返し、最後のエラーは変えない。NULL の名前は ERROR_INVALID_PARAMETER、空の名前と別の種類の名前は ERROR_INVALID_HANDLE、無い名前は ERROR_FILE_NOT_FOUND、写した権利が空か種類の外なら ERROR_ACCESS_DENIED、監査の権利なら ERROR_PRIVILEGE_NOT_HELD で NULL。"
+unsupported = ["Kernel32Case::UnreadableName", "Kernel32Case::ObjectNameTooLong"]
+verified = ["syncex.golden: timer open, timer name [SakeSyncName] open"]
 
 [[api]]
 module = "kernel32"
@@ -20940,6 +21024,13 @@ name = "Process32Next"
 contract = "写しの次の項目 (まだ読んでいない写しなら最初の項目) を Process32First と同じように書いて TRUE。終わりは ERROR_NO_MORE_FILES で FALSE。大きさの誤りは位置を進めない。"
 unsupported = ["Kernel32Case::SnapshotSizeAndHandle"]
 verified = ["toolhelp.golden: second, second.entry, second.process, self.found, self.entry, self.parent, self.name, end, end.size, end.again, end.small, rewind.next, size.next, size.next.process, apart.process, fresh.next, fresh.next.process"]
+
+[[api]]
+module = "kernel32"
+name = "PulseEvent"
+contract = "イベントを、今待っているスレッドを (手動なら全て、自動なら一つ) 起こしてから非通知状態にして TRUE (最後のエラーは変えない)。イベント以外のハンドルと無効なハンドルは FALSE と ERROR_INVALID_HANDLE、状態を変える権利の無いハンドルは FALSE と ERROR_ACCESS_DENIED。"
+unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::RegistryKeyHandle"]
+verified = ["syncex.golden: pulse, event create, state event"]
 
 [[api]]
 module = "kernel32"
@@ -20986,16 +21077,16 @@ verified = ["othermem.golden: handle, read, page protection, both unreadable, la
 [[api]]
 module = "kernel32"
 name = "ReleaseMutex"
-contract = "持ち主なら持った数を一つ減らして TRUE (0 になれば他のスレッドが持てる)。最後のエラーは変えない。持ち主でなければ FALSE と ERROR_NOT_OWNER、mutex でないハンドルは FALSE と ERROR_INVALID_HANDLE。"
+contract = "持ち主なら持った数を一つ減らして TRUE (0 になれば他のスレッドが持てる)。最後のエラーは変えない。持ち主でなければ FALSE と ERROR_NOT_OWNER、mutex でないハンドルは FALSE と ERROR_INVALID_HANDLE。 ハンドルの権利は見ない。"
 unsupported = ["CoreCase::PseudoHandle"]
-verified = ["mutex.golden: release.first, release.second, release.unowned, contend.release, contend.release_error, contend.release.main, abandon.release.unowned, wrong.release_event, wrong.release_closed"]
+verified = ["mutex.golden: release.first, release.second, release.unowned, contend.release, contend.release_error, contend.release.main, abandon.release.unowned, wrong.release_event, wrong.release_closed", "syncex.golden: mutex create"]
 
 [[api]]
 module = "kernel32"
 name = "ReleaseSemaphore"
-contract = "数を増やして前の数を書き (NULL なら書かず) TRUE。正でない数は ERROR_INVALID_PARAMETER、最大を超えるなら数を変えずに ERROR_TOO_MANY_POSTS、セマフォでないハンドルは ERROR_INVALID_HANDLE で FALSE (前の数は書かない)。待っているスレッドを起こす。"
+contract = "数を増やして前の数を書き (NULL なら書かず) TRUE。正でない数は ERROR_INVALID_PARAMETER、最大を超えるなら数を変えずに ERROR_TOO_MANY_POSTS、セマフォでないハンドルは ERROR_INVALID_HANDLE で FALSE (前の数は書かない)。待っているスレッドを起こす。 状態を変える権利の無いハンドルは FALSE と ERROR_ACCESS_DENIED。"
 unsupported = ["CoreCase::PseudoHandle"]
-verified = ["semaphore.golden: release, release.full, release.over, release.zero, release.negative, release.event, release.thread"]
+verified = ["semaphore.golden: release, release.full, release.over, release.zero, release.negative, release.event, release.thread", "syncex.golden: semaphore create, semaphore open"]
 
 [[api]]
 module = "kernel32"
@@ -21043,9 +21134,9 @@ verified = ["vectored.golden: order.b_again.removed, order.null.removed, order.w
 [[api]]
 module = "kernel32"
 name = "ResetEvent"
-contract = "イベントを非通知状態にして TRUE (最後のエラーは変えない、既に非通知でも TRUE)。イベント以外のハンドルと閉じたハンドルは FALSE と ERROR_INVALID_HANDLE。"
+contract = "イベントを非通知状態にして TRUE (最後のエラーは変えない、既に非通知でも TRUE)。イベント以外のハンドルと閉じたハンドルは FALSE と ERROR_INVALID_HANDLE。 状態を変える権利の無いハンドルは FALSE と ERROR_ACCESS_DENIED。"
 unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::RegistryKeyHandle"]
-verified = ["resetevent.golden: manual.reset, manual.wait.reset, manual.reset.again, auto.reset, auto.wait, closed.reset, mutex.reset"]
+verified = ["resetevent.golden: manual.reset, manual.wait.reset, manual.reset.again, auto.reset, auto.wait, closed.reset, mutex.reset", "syncex.golden: event create, event open"]
 
 [[api]]
 module = "kernel32"
@@ -21139,9 +21230,9 @@ verified = ["kmisc.golden: errmode.after_zero, errmode.after_one, errmode.after_
 [[api]]
 module = "kernel32"
 name = "SetEvent"
-contract = "イベントを通知状態にして TRUE (最後のエラーは変えない)。イベント以外のハンドルと無効なハンドルは FALSE と ERROR_INVALID_HANDLE。"
+contract = "イベントを通知状態にして TRUE (最後のエラーは変えない)。イベント以外のハンドルと無効なハンドルは FALSE と ERROR_INVALID_HANDLE。 状態を変える権利の無いハンドルは FALSE と ERROR_ACCESS_DENIED。"
 unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::RegistryKeyHandle"]
-verified = ["headless.golden: worker.set", "mutex.golden: wrong.set_mutex", "resetevent.golden: manual.set, auto.set, auto.set.again"]
+verified = ["headless.golden: worker.set", "mutex.golden: wrong.set_mutex", "resetevent.golden: manual.set, auto.set, auto.set.again", "syncex.golden: event create, event open"]
 
 [[api]]
 module = "kernel32"
@@ -21283,9 +21374,9 @@ verified = ["modules.golden: filter.first, filter.second, filter.cleared, filter
 [[api]]
 module = "kernel32"
 name = "SetWaitableTimer"
-contract = "待機可能タイマを期限 (100 ナノ秒単位、負は今からの相対、0 以上は 1601 年からの UTC の絶対で過ぎていれば今) 以後の最初の時計の割り込みに合わせ (前の設定は外す)、合図を解いて TRUE、最後のエラーを 0 にする。期限で手動のタイマは合図したまま、自動のタイマは待ちが一つ成立するまで合図する。タイマでないハンドル・NULL・閉じたハンドルは FALSE と ERROR_INVALID_HANDLE。 周期 (ミリ秒) が正なら、期限に周期を足していった期限ごとに、その以後の最初の割り込みで合図を立てる (溜まる合図は一つ。割り込みの間隔は timeBeginPeriod の要求に従う)。負の周期は ERROR_INVALID_PARAMETER で FALSE。"
+contract = "待機可能タイマを期限 (100 ナノ秒単位、負は今からの相対、0 以上は 1601 年からの UTC の絶対で過ぎていれば今) 以後の最初の時計の割り込みに合わせ (前の設定は外す)、合図を解いて TRUE、最後のエラーを 0 にする。期限で手動のタイマは合図したまま、自動のタイマは待ちが一つ成立するまで合図する。タイマでないハンドル・NULL・閉じたハンドルは FALSE と ERROR_INVALID_HANDLE。 周期 (ミリ秒) が正なら、期限に周期を足していった期限ごとに、その以後の最初の割り込みで合図を立てる (溜まる合図は一つ。割り込みの間隔は timeBeginPeriod の要求に従う)。負の周期は ERROR_INVALID_PARAMETER で FALSE。 状態を変える権利の無いハンドルは (種類より先に) FALSE と ERROR_ACCESS_DENIED。"
 unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::WaitableTimerResume", "Kernel32Case::WaitableTimerRoutine"]
-verified = ["waittimer.golden: set_1ms, wait_infinite, wait_again, set_10s, reset_wait0, set_zero, zero_wait, set_half, auto_set_1ms, auto_wait0, auto_set_replace, auto_replaced, set_event, set_null, set_closed", "waitcycle.golden: auto ok, manual ok, zero ok, far ok, once ok, negative ok, negative.none, default.1, default.15, default.20, default.25, default.40, fine.1, fine.10, fine.20, late.first, late.second, late.third, late.soon, regrid.before, regrid.fine, regrid.after"]
+verified = ["waittimer.golden: set_1ms, wait_infinite, wait_again, set_10s, reset_wait0, set_zero, zero_wait, set_half, auto_set_1ms, auto_wait0, auto_set_replace, auto_replaced, set_event, set_null, set_closed", "waitcycle.golden: auto ok, manual ok, zero ok, far ok, once ok, negative ok, negative.none, default.1, default.15, default.20, default.25, default.40, fine.1, fine.10, fine.20, late.first, late.second, late.third, late.soon, regrid.before, regrid.fine, regrid.after", "syncex.golden: timer create, other", "timershare.golden: ours wait, cycle third"]
 
 [[api]]
 module = "kernel32"

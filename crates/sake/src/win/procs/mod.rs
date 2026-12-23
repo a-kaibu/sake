@@ -258,6 +258,7 @@ impl Windows {
         core::mem::swap(&mut self.kernel32, &mut parked.kernel32);
         core::mem::swap(&mut self.kernel32.objects, &mut parked.kernel32.objects);
         core::mem::swap(&mut self.kernel32.mutexes, &mut parked.kernel32.mutexes);
+        core::mem::swap(&mut self.kernel32.waitables, &mut parked.kernel32.waitables);
         core::mem::swap(&mut self.kernel32.mappings, &mut parked.kernel32.mappings);
         core::mem::swap(&mut self.kernel32.section_reads, &mut parked.kernel32.section_reads);
         core::mem::swap(&mut self.winmm, &mut parked.winmm);
@@ -446,18 +447,17 @@ impl Windows {
 }
 
 impl Windows {
-    /// 終わるプロセスのハンドルのうち、システム全体の名前空間に数えたもの (イベント・セマフォ・mutex・写像) を閉じたと数え、写像の見え方を外したと数え、
+    /// 終わるプロセスのハンドルのうち、システム全体の名前空間に数えたもの (イベント・セマフォ・mutex・待機可能タイマ・写像) を閉じたと数え、写像の見え方を外したと数え、
     /// 見張っていたディレクトリの変化の通知と、動いている周期のタイマを表から消す。保持は kome がプロセスの終わりに放す。
     ///
     /// # 契約
     /// - 拒む: 名前空間に登録の無いハンドルなら内部の不変条件の違反
-    /// - 後: 各ハンドルの数を一つずつ減らし、最後のハンドルなら名前を消す (mutex は状態も消す)。写像は、ハンドルも見え方もどのプロセスにも無くなれば表から外して実体の参照を放す (guest/sharemap.golden の kept.*・view.*・orphan.*)。他のプロセスが開いたものは残る。このプロセスの変化の通知と周期のタイマは表に無い @test(sake::guests childproc::the_default_host_matches_windows) @test(sake::guests chgchild::the_default_host_matches_windows)
+    /// - 後: 各ハンドルの数を一つずつ減らし、最後のハンドルなら名前を消す (mutex は状態も消す)。写像は、ハンドルも見え方もどのプロセスにも無くなれば表から外して実体の参照を放す (guest/sharemap.golden の kept.*・view.*・orphan.*)。他のプロセスが開いたものは残る。待機可能タイマは他のプロセスで動き続け、終わったスレッドの持っていた mutex は捨てられたものとして他のプロセスの待ちを解く @test(sake::guests timershare::the_default_host_matches_windows)。このプロセスの変化の通知は表に無い @test(sake::guests childproc::the_default_host_matches_windows) @test(sake::guests chgchild::the_default_host_matches_windows)
     /// - 変える: env, self.core, self.kernel32
     /// - 失敗: 変えうる env, self.core, self.kernel32 — 途中まで数えて止まる
     pub(super) fn close_shared_at_exit(&mut self, env: &mut Env<'_>) -> Result<(), End> {
         use super::kernel32::objects::Closed;
         self.core.watches.forget(self.core.process);
-        self.core.cycles.forget(self.core.process);
         for index in 0..self.core.handles.slot_count() {
             let Some(object) = self.core.handles.slot(index) else { continue };
             match exit_count(&object) {
@@ -473,10 +473,18 @@ impl Windows {
                         }
                     }
                 },
+                Some(Shared::Timer(object)) => match self.kernel32.objects.closed(Shared::Timer(object))? {
+                    Closed::Open => {}
+                    Closed::Last => self.kernel32.waitables.forget(&mut self.core.cycles, env.kernel, object, Some(self.core.process))?,
+                },
                 Some(shared @ (Shared::Event(_) | Shared::Semaphore(_))) => drop(self.kernel32.objects.closed(shared)?),
                 None => {}
             }
         }
+        let parked = &self.procs.parked;
+        let holder = |shared: Shared| parked.iter().find(|(_, other)| other.core.handles.holds(|object| exit_count(object) == Some(shared))).map(|(process, _)| *process);
+        self.kernel32.waitables.owner_ended(&mut self.core.cycles, env.kernel, self.core.process, |object| holder(Shared::Timer(object)))?;
+        self.kernel32.mutexes.owner_ended(env.kernel, |key| holder(Shared::Mutex(key)))?;
         for view in self.kernel32.allocations.values().filter_map(|allocation| allocation.mapped_view()) {
             if let Some(unused) = self.kernel32.mappings.view_removed(view.section)? {
                 mapping::release(env, unused)?;
@@ -522,15 +530,16 @@ impl Windows {
 ///
 /// # 契約
 /// - 拒む: 名前空間に数えないものは `None` @kani(procs_exit_count)
-/// - 後: イベント・セマフォ・mutex・写像はその名前空間の項目 @kani(procs_exit_count) @test(sake::guests childproc::the_default_host_matches_windows)
+/// - 後: イベント・セマフォ・mutex・待機可能タイマ・写像はその名前空間の項目 @kani(procs_exit_count) @test(sake::guests childproc::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 中身はどの値でも (種類を見るだけ)
 #[flux_rs::spec(fn(&Object) -> Option<Shared>)]
 pub(super) const fn exit_count(object: &Object) -> Option<Shared> {
     match *object {
-        Object::Event(signal) => Some(Shared::Event(signal)),
-        Object::Semaphore(signal) => Some(Shared::Semaphore(signal)),
-        Object::Mutex(key) => Some(Shared::Mutex(key)),
+        Object::Event(event) => Some(Shared::Event(event.object)),
+        Object::Semaphore(semaphore) => Some(Shared::Semaphore(semaphore.object)),
+        Object::Timer(timer) => Some(Shared::Timer(timer.object)),
+        Object::Mutex(mutex) => Some(Shared::Mutex(mutex.key)),
         Object::Section(key, _) => Some(Shared::Section(key)),
         Object::Null
         | Object::Pipe(_)
@@ -541,7 +550,6 @@ pub(super) const fn exit_count(object: &Object) -> Option<Shared> {
         | Object::Desktop
         | Object::Station
         | Object::Process(_)
-        | Object::Timer(_)
         | Object::Change(_) | Object::Port(_)
         | Object::ChildProcess(_)
         | Object::ChildThread(_)

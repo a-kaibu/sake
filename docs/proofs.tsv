@@ -460,7 +460,8 @@ dxgi_private_data_fits	1	データと置き場の有無と全ての大きさ。�
 dxgi_released_references	1	二つの参照の数の全ての 32 ビットの値
 dxgi_window_pixels	5	二つの並びと、画素の四つのバイトの全ての値
 environ_wide_answer	1	GetEnvironmentVariableW の書くもの (answer)。全 u32 の値の長さと入れ物の大きさ。入れ物を超えて書かず、返す値から収まったかが分かる
-event_mark_counts	1	2 つの変え方
+event_flags	1	全ての 32 ビットの旗
+event_mark_counts	3	3 つの変え方
 execution_states	1	Habits::request: 全ての要求の二つの並び
 expand_fit_rule	1	expand::fit: 任意の UTF-16 の単位の数・バイトの数・書き先の大きさ。三つの答えと 32 ビットの終わり
 f80_add_never_panics	1	全ての 80 ビットの値の組、全ての精度と丸めの方向
@@ -925,11 +926,13 @@ msvfw32_draw_flags	1	旗の全ての 32 ビットの値
 msvfw32_next_handle	1	前の番号の全ての 32 ビットの値
 msvfw32_own_size	1	大きさの全ての 32 ビットの組
 multiplications_never_panic_and_stay_in_width	3	全ての幅、全ての 32 ビットの値
+mutex_flags	1	全ての 32 ビットの旗
+mutex_released	1	持ち主・持った数・スレッドの全ての 32 ビットの値
 narrow_arguments_survive_both_ways	1	全ての 16 ビットの番号と wParam と 32 ビットの lParam
 narrow_products_agree_with_the_model_of_arm	5	W の MADD・MSUB の、全てのレジスタの値と全てのフラグ
 null_names_become_separators	1	settled: 受ける全ての種類と状態、名前か絵の有無
-object_name_directories	11	missing_directory の長さ 0..9 の全ての UTF-16 の単位の列。dropped_prefix の受け取る名前と重ならないこと。
-object_name_namespaces	16	dropped_prefix の長さ 0..9 の全ての UTF-16 の単位の列。Local\\ を外し Global\\ を残す鍵と他のバックスラッシュの拒否。
+object_name_directories	16	place の長さ 0..9 の全ての UTF-16 の単位の列。拒む名前の三つの最後のエラーの分かれ方。
+object_name_namespaces	16	place の長さ 0..9 の全ての UTF-16 の単位の列。Local\\ を外し Global\\ を残す鍵。
 ole32_activation	1	初期化の有無・出力先の NULL・全ての文脈・集約
 ole32_class_rules	4	表の三つのクラスの全て
 ole32_malloc_answers	1	全ての番地とブロックかどうか
@@ -1094,7 +1097,7 @@ segment_ranges_stay_inside_the_limits	1	全ての権利・幅・基底・上限�
 seh_block_round_trip	29	配送の状態の全ての欄と、置く番地の全ての 32 ビットの値
 seh_print_records	17	text_record: 任意の番号・番地・単位の数
 selectors_name_their_place	1	全ての位置と、セグメントレジスタの全ての値
-semaphore_counts	1	counts の全ての u32 の始めの数と最大の数。
+semaphore_counts	1	countable の全ての u32 の始めの数と最大の数。
 set_attributes_by_kind	1	任意の 32 ビットの属性の値とファイル・ディレクトリ
 shared_locks	1	blocks の、共有ブロックの番地とハンドルの行き来
 shared_owners	1	blocks の owner_of: 任意のプロセスの番号
@@ -1143,6 +1146,8 @@ sums_with_carry_agree_with_the_model_of_arm	5	ADC・ADCS・SBC・SBCS の W と 
 sums_with_flags_agree_with_the_model_of_arm	5	ADDS・SUBS (CMP・CMN) の W と X の代表の語 (欄が全て 0、全て 1、0011 の繰り返し) の、全てのレジスタの値と全てのフラグ
 suspend_limit	1	SuspendThread の停止の数の上限 (below_limit)。全 u32 の数
 switch_answers	1	switched: 全ての実行待ちの数
+sync_rights_created	1	四つの種類と、全ての 32 ビットの求めた権利の二つの組
+sync_rights_opened	1	四つの種類と、全ての 32 ビットの求めた権利
 system32_file_names	24	paths::system32_shaped: C:\Windows\system32\ と任意の 2 バイトの名前、区切りと大文字小文字、前の部分の一文字の書き換え
 system_time_fields	13	time_fields の全 u64 の 8 欄と 7 欄。範囲の確かめ。決まった 4 つの日時の FILETIME。
 tags_are_not_part_of_an_address	1	全ての 64 ビットの番地と全てのビットの位置
@@ -1469,6 +1474,7 @@ wait_values_keep_the_place	1	at: 1 から 64 の数の全ての位置と、捨�
 waitable_cancel_reply	1	動いていたかの両方
 waitable_due_nanos	1	全ての壁時計と期限
 waitable_expiry_on_the_grid	1	1 ミリ秒と 15.625 ミリ秒の間隔と 2^32 ナノ秒未満の期限
+waitable_flags	1	全ての 32 ビットの旗
 waitable_periods	1	全ての 32 ビットの周期
 waitable_signal_mode	1	全ての BOOL
 wasapi_asked	1	全ての 32 ビットの向きと状態

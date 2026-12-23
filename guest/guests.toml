@@ -3209,6 +3209,17 @@ about = "SetFilePointerEx の始まり・負の位置・64 ビットの位置・
 golden = true
 
 [[guest]]
+name = "syncex"
+about = "合図の W 版と Ex 版 (CreateEventExW・CreateSemaphoreExW・CreateMutexExW・CreateWaitableTimerExW と Open* など) の旗・権利・名前と、ハンドルの権利で変わる操作の答えを確かめるゲスト (`guest/syncex.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "timershare"
+about = "子のプロセスが作って動かした名前つきの待機可能タイマと、持ったままの mutex が、子の終わった後も親で使えるかを確かめるゲスト (`guest/timershare.c`)。"
+golden = true
+
+[[guest]]
 name = "waitmany"
 about = "WaitForMultipleObjects のどれか・全て、セキュリティ属性つきの CreateThread、GetThreadPriority を確かめるゲスト (`guest/waitmany.c`、体験版 2199)。"
 golden = true

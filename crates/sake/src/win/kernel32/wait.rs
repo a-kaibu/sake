@@ -10,7 +10,7 @@ use kome::{Deadline, Instant, Interruptible, ObjectId, ThreadId, WaitMode, WaitO
 use crate::win::winmm::timer::Periods;
 
 use crate::win::error::{INFINITE, WAIT_FAILED, WAIT_OBJECT_0, WAIT_TIMEOUT, WinError};
-use crate::win::handles::{Handle, Object};
+use crate::win::handles::{Handle, MutexRef, Object, Signal};
 use crate::win::api::{Api, api, pseudo, unsupported};
 use crate::win::{Core, Pending, Reply, state};
 use crate::end::{End, or_limit};
@@ -178,14 +178,14 @@ pub(super) const fn refused(object: &Object) -> Option<Kernel32Case> {
 #[flux_rs::spec(fn(&Core, u32) -> Result<Waitable, End>)]
 pub(in crate::win) fn waitable(core: &Core, handle: u32) -> Result<Waitable, End> {
     Ok(match core.handles.get(Handle(handle)) {
-        Some(Object::Event(object) | Object::Semaphore(object)) => Waitable::Object(object),
-        Some(Object::Timer(timer)) => Waitable::Object(timer.object),
+        Some(Object::Event(Signal { rights, .. }) | Object::Semaphore(Signal { rights, .. }) | Object::Timer(Signal { rights, .. }) | Object::Mutex(MutexRef { rights, .. })) if rights.waits().is_err() => Waitable::Failed(Unwaitable::Forbidden),
+        Some(Object::Event(signal) | Object::Semaphore(signal) | Object::Timer(signal)) => Waitable::Object(signal.object),
         Some(Object::Change(watch)) => Waitable::Object(watch.signal),
         Some(Object::Thread(thread)) if thread.access & SYNCHRONIZE == 0 => Waitable::Failed(Unwaitable::Forbidden),
         Some(Object::Thread(thread)) => Waitable::Object(core.records.exit(thread.id).ok_or(state("スレッドのハンドルに記録が無い"))?),
         Some(Object::ChildProcess(child)) => Waitable::Object(child.exit),
         Some(Object::ChildThread(child)) => Waitable::Object(child.exit),
-        Some(Object::Mutex(key)) => Waitable::Mutex(key),
+        Some(Object::Mutex(mutex)) => Waitable::Mutex(mutex.key),
         Some(Object::Port(port)) => Waitable::Object(port.ready),
         Some(object @ Object::File(key)) => match core.asyncs.get(&key) {
             Some(file) => Waitable::Object(file.signal),
@@ -206,14 +206,14 @@ pub(in crate::win) enum Unwaitable {
     Missing,
     /// 写像かプロセスの一覧の写しのハンドル。
     Section,
-    /// SYNCHRONIZE の権利の無いスレッドのハンドル。
+    /// SYNCHRONIZE の権利の無い、待ち合わせのオブジェクトかスレッドのハンドル。
     Forbidden,
 }
 
 /// 待てないハンドルの最後のエラー (どちらも WAIT_FAILED を返す)。
 ///
 /// # 契約
-/// - 後: 無いハンドルは ERROR_INVALID_HANDLE、写像と、待つ権利の無いスレッドのハンドルは ERROR_ACCESS_DENIED (guest/filemap2.golden の wait.*、guest/procthr.golden の ids open_thread) @kani(unwaitable_handles_fail_apart) @test(sake::guests filemap2::the_default_host_matches_windows)
+/// - 後: 無いハンドルは ERROR_INVALID_HANDLE、写像と、待つ権利の無いハンドルは ERROR_ACCESS_DENIED (guest/filemap2.golden の wait.*、guest/procthr.golden の ids open_thread) @kani(unwaitable_handles_fail_apart) @test(sake::guests filemap2::the_default_host_matches_windows)
 #[flux_rs::sig(fn(Unwaitable) -> WinError)]
 pub(in crate::win) const fn unwaitable(handle: Unwaitable) -> WinError {
     match handle {

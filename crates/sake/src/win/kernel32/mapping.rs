@@ -387,7 +387,10 @@ fn create_mapping(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [file, sec
     if security != 0 {
         return Err(unsupported(api, Kernel32Case::SecurityAttributesGiven));
     }
-    let name = name.given(api)?;
+    let name = match name.into_creation() {
+        Ok(name) => name,
+        Err(error) => return ctx.fail(error, 0),
+    };
     let existing = name.as_ref().and_then(|name| ctx.dll().objects.find(name));
     let spec = match section_spec(protect) {
         SectionSpec::Unsupported(case) => return Err(unsupported(api, case)),
@@ -431,7 +434,7 @@ fn create_mapping(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [file, sec
 fn existing_name(ctx: &mut Ctx<'_, '_, Kernel32>, shared: Shared) -> Result<Answered, End> {
     match shared {
         Shared::Section(key) => Ok(Answered { value: section_handle(ctx, key, SectionRights::All)?.0, error: WinError::ALREADY_EXISTS }),
-        Shared::Event(_) | Shared::Mutex(_) | Shared::Semaphore(_) => Ok(Answered { value: 0, error: WinError::INVALID_HANDLE }),
+        Shared::Event(_) | Shared::Mutex(_) | Shared::Semaphore(_) | Shared::Timer(_) => Ok(Answered { value: 0, error: WinError::INVALID_HANDLE }),
     }
 }
 
@@ -522,15 +525,14 @@ fn open_mapping(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (access, inh
     if inherit != 0 {
         return Err(unsupported(api, Kernel32Case::InheritedMapping));
     }
-    match name {
-        Name::Null => ctx.fail(WinError::INVALID_PARAMETER, 0),
-        Name::Empty => ctx.fail(WinError::INVALID_HANDLE, 0),
-        Name::MissingDirectory => Err(unsupported(api, Kernel32Case::NameWithBackslash)),
-        Name::Text(text) => match ctx.dll().objects.find(&text) {
-            None => ctx.fail(WinError::FILE_NOT_FOUND, 0),
-            Some(Shared::Event(_) | Shared::Mutex(_) | Shared::Semaphore(_)) => ctx.fail(WinError::INVALID_HANDLE, 0),
-            Some(Shared::Section(key)) => Ok(Reply::Return(section_handle(ctx, key, rights)?.0)),
-        },
+    let name = match name.into_opening() {
+        Ok(name) => name,
+        Err(error) => return ctx.fail(error, 0),
+    };
+    match ctx.dll().objects.find(&name) {
+        None => ctx.fail(WinError::FILE_NOT_FOUND, 0),
+        Some(Shared::Event(_) | Shared::Mutex(_) | Shared::Semaphore(_) | Shared::Timer(_)) => ctx.fail(WinError::INVALID_HANDLE, 0),
+        Some(Shared::Section(key)) => Ok(Reply::Return(section_handle(ctx, key, rights)?.0)),
     }
 }
 

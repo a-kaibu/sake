@@ -3396,6 +3396,8 @@ sake::guests swpmove::any_working_host_matches_windows
 sake::guests swpmove::the_default_host_matches_windows
 sake::guests swpnoz::any_working_host_matches_windows
 sake::guests swpnoz::the_default_host_matches_windows
+sake::guests syncex::any_working_host_matches_windows
+sake::guests syncex::the_default_host_matches_windows
 sake::guests syncw::any_working_host_matches_windows
 sake::guests syncw::the_default_host_matches_windows
 sake::guests sysclass::any_working_host_matches_windows
@@ -3457,6 +3459,8 @@ sake::guests timecaps::any_working_host_matches_windows
 sake::guests timecaps::the_default_host_matches_windows
 sake::guests timerorder::any_working_host_matches_windows
 sake::guests timerorder::the_default_host_matches_windows
+sake::guests timershare::any_working_host_matches_windows
+sake::guests timershare::the_default_host_matches_windows
 sake::guests timerzero::any_working_host_matches_windows
 sake::guests timerzero::the_default_host_matches_windows
 sake::guests titlefirst::any_working_host_matches_windows

@@ -324,7 +324,7 @@ pub(super) fn event_of(ctx: &Ctx<'_, '_, Kernel32>, handle: u32) -> Result<Optio
         return Ok(None);
     }
     match ctx.core().handles.get(Handle(handle)) {
-        Some(Object::Event(event)) => Ok(Some(event)),
+        Some(Object::Event(event)) => Ok(Some(event.object)),
         Some(_) | None => Err(WinError::INVALID_HANDLE),
     }
 }
