@@ -1,4 +1,4 @@
-//! 規則 `flux-signed` の、注釈の字面と関数の型の形を比べる部分 (道・配列の長さ)。
+//! 規則 `flux-signed` の、注釈の字面と関数の型の形を比べる部分 (道・配列の長さ・引数の数・名前の無い総称)。
 
 use std::collections::BTreeSet;
 
@@ -56,4 +56,62 @@ pub(super) fn unqualified(sig: &syn::Signature, written: &str) -> bool {
         let tail = format!("::{word}");
         !paths.0.contains(word) && paths.0.iter().any(|path| path.ends_with(&tail))
     })
+}
+
+/// `impl Trait` の引数を、注釈 (空白を除いた字句) が `_` で書いていないか、字面の同じ `impl Trait` の引数が二つあるか。
+pub(super) fn opaque(sig: &syn::Signature, compact: &str) -> bool {
+    let mut seen = BTreeSet::new();
+    let mut count = 0_usize;
+    for input in &sig.inputs {
+        let syn::FnArg::Typed(typed) = input else { continue };
+        let written = quote::ToTokens::to_token_stream(&typed.ty).to_string();
+        if written.split(' ').any(|word| word == "impl") {
+            count = count.saturating_add(1);
+            if !seen.insert(written) {
+                return true;
+            }
+        }
+    }
+    // 引数の `_` は括弧か `,` に挟まれ、配列の長さの `_` は `;` の後に来る。
+    let blanks = compact.split(['(', ',', ')']).filter(|word| *word == "_").count();
+    blanks < count
+}
+
+/// 注釈の中身 (`fn(a, (b, c)) -> d` か `fn[n: int](..)` の字句の列) の、最初の深さ 0 の括弧の中の引数の数。
+/// 括弧・角括弧・波括弧・山括弧 (`->` の `>` は除く) の中の `,` は数えない。括弧が無ければ `None`。
+pub(super) fn written_arity(written: &str) -> Option<usize> {
+    let (_, after) = written.split_once("fn")?;
+    let mut depth = 0usize;
+    let mut started = false;
+    let mut count = 0usize;
+    let mut filled = false;
+    let mut previous = ' ';
+    for c in after.chars() {
+        let arrow = c == '>' && previous == '-';
+        previous = c;
+        match c {
+            '(' | '[' | '{' | '<' => {
+                if started && depth == 1 {
+                    filled = true;
+                }
+                if c == '(' && depth == 0 {
+                    started = true;
+                }
+                depth = depth.saturating_add(1);
+            }
+            ')' | ']' | '}' | '>' if !arrow => {
+                depth = depth.saturating_sub(1);
+                if started && depth == 0 {
+                    return Some(count.saturating_add(usize::from(filled)));
+                }
+            }
+            ',' if started && depth == 1 => {
+                count = count.saturating_add(usize::from(filled));
+                filled = false;
+            }
+            _ if started && depth == 1 && !c.is_whitespace() => filled = true,
+            _ => {}
+        }
+    }
+    None
 }

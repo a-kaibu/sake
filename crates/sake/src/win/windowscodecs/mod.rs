@@ -1,0 +1,99 @@
+//! WIC (Windows Imaging Component): windowscodecs.dll。
+//!
+//! 工場 ([`factory`])・パレット ([`palette`])・ビットマップと据え付け ([`bitmap`])・画素の形式の変換 ([`converter`])・切り抜きと
+//! 向きの変換 ([`transform`])・絵のファイルのデコーダー ([`decoder`])。作るのは ole32 の `CoCreateInstance` で、画素の計算は sake-image が持つ。返す値は Windows 実機の出力
+//! (guest/wic*.golden) で確かめる。絵の源 (IWICBitmapSource) は互いを指し、画素は CopyPixels のときに源をたどって読む ([`source`])。
+
+pub mod bitmap;
+pub mod cases;
+pub mod converter;
+pub mod decoder;
+pub mod factory;
+pub(in crate::win) mod file;
+pub mod flat;
+mod flow;
+mod format;
+pub(in crate::win) mod loads;
+pub mod frame;
+pub mod info;
+pub mod names;
+pub mod palette;
+mod needs;
+pub(in crate::win) mod objects;
+pub mod proxies;
+pub mod reader;
+mod rules;
+pub mod scaler;
+mod source;
+pub mod shorts;
+pub mod stream;
+pub mod transform;
+
+use std::collections::BTreeMap;
+
+use kome::IoId;
+
+use crate::win::ctx::DllState;
+use crate::win::ole32::com::Counted;
+use crate::win::ole32::shared::SharedObjects;
+use crate::win::{Core, Windows};
+
+/// windowscodecs.dll の状態。
+#[derive(Debug, Default)]
+pub struct Windowscodecs {
+    /// 作った物。
+    objects: SharedObjects<objects::Face, objects::Object>,
+    /// 流れ (番号から)。参照の数は、流れを持つ IWICStream とデコーダーの数。
+    flows: Counted<flow::Flow>,
+    /// 次の流れの番号。
+    next_flow: u32,
+    /// ファイルの流れの中身 (流れの番号から)。
+    held: BTreeMap<u32, flow::Held>,
+    /// 読んでいるファイル (要求から)。
+    pub(in crate::win) reads: BTreeMap<IoId, file::Reading>,
+    /// これまでに探したデコーダー。
+    sought: decoder::Sought,
+    /// メタデータの塊を読むか、塊の名前を探したことがあるか (windowscodecs が降りても忘れない)。初めては最後のエラーを 0 にする。
+    stirred: bool,
+    /// 初めて使うときに読み込むものを、もう使ったか。
+    once: loads::Once,
+    /// COM を初期化してから、覚え書きの塊のどのクラスを作ったか。
+    readers: loads::Readers,
+    /// 次のデコーダーの、読み終えた所を表す番号。
+    next_reader: u32,
+    /// PNG の画素を広げる置き場の数。
+    rooms: decoder::Rooms,
+    /// 作った画素の形式の情報 (GUID から)。参照を一つずつ持ち続ける。
+    infos: BTreeMap<[u8; 16], u32>,
+    /// 部品の表のどこまでを読んだか。初めて読む呼び出しは最後のエラーを 0 にする。
+    listed: Listed,
+    /// WICCreateImagingFactory_Proxy で工場を作ったことがあるか。あれば、WICConvertBitmapSource はいつも最後のエラーを 0 にする。
+    greeted: bool,
+}
+
+/// 読んだ部品の表。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+enum Listed {
+    /// まだ読んでいない。
+    #[default]
+    Nothing,
+    /// CanConvert が、知っている形式の間の変換器を探した。
+    Converters,
+    /// 知らない形式を探して、全てを読んだ。
+    Everything,
+}
+
+impl DllState for Windowscodecs {
+    fn split(win: &mut Windows) -> (&mut Self, &mut Core) {
+        (&mut win.windowscodecs, &mut win.core)
+    }
+
+    fn of(win: &Windows) -> &Self {
+        &win.windowscodecs
+    }
+}
+
+/// この DLL の関数の表 ([`crate::win::api::Dll::Windowscodecs`] の [`crate::win::api::Dll::tables`])。win/windowscodecs/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 3] = [&flat::APIS, &proxies::APIS, &shorts::APIS];
+
+impl crate::win::ctx::SetsLastError for Windowscodecs {}

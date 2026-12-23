@@ -13,6 +13,14 @@ const NAMED: [&str; 3] = ["IID_", "GUID_", "CLSID_"];
 /// でたらめの値の名前に入れる語。
 const MADE_UP: &str = "BOGUS";
 
+/// 先頭の 32 ビットが同じでも、どちらも Windows の本物の GUID の組。
+/// IWICBitmapFrameDecode (guest/wicdecoder.golden で frame の問い合わせに成功する) と、IWICBitmapSourceTransform (Windows の
+/// 拡大縮小と回転が、ゲストの作った画像元へこの値を尋ねる。guest/wicorder.golden)。
+const ALIKE: [[u32; 11]; 2] = [
+    [0x3b16_811b, 0x6a43, 0x4ec9, 0xa8, 0x13, 0x3d, 0x93, 0x0c, 0x13, 0xb9, 0x40],
+    [0x3b16_811b, 0x6a43, 0x4ec9, 0xb7, 0x13, 0x3d, 0x5a, 0x0c, 0x13, 0xb9, 0x40],
+];
+
 /// 宣言 1 つの名前と、11 個の数。
 struct Declared {
     line: usize,
@@ -46,7 +54,7 @@ fn guest_guids(repo: &Repo, report: &mut Report) {
             for Declared { line, name, value } in text.lines().enumerate().filter_map(|(at, text)| declared(at.saturating_add(1), text)) {
                 // 全てが 0 の GUID (GUID_NULL) の先頭は IID_IUnknown と同じ 0 だが、書き誤りではない。
                 let null = value.iter().all(|&word| word == 0);
-                if !null && *heads.entry(value.first().copied()).or_insert_with(|| value.clone()) != value {
+                if !null && *heads.entry(value.first().copied()).or_insert_with(|| value.clone()) != value && !ALIKE.iter().any(|known| value == known) {
                     report.add(path, line, format!("{name} は、先頭の 32 ビットの同じほかのゲストの GUID と残りが違う: どちらかの書き誤り (でたらめの値なら名前に {MADE_UP} を入れる)"));
                 }
                 if *names.entry(name.clone()).or_insert_with(|| value.clone()) != value {
@@ -66,6 +74,7 @@ pub(crate) const RULE: Rule = Rule {
     breaks: &[
         |repo| repo.edit("guest/d3dver.c", |text| text.replace("IID_DD7 = {0x15e65ec0,", "IID_DD7 = {0x15e65ec1,")),
         |repo| repo.edit("guest/d3dver.c", |text| text.replace("IID_DD7 = {0x15e65ec0, 0x3b9c, 0x11d2, {0xb9, 0x2f, 0x00, 0x60, 0x97, 0x97, 0xea, 0x5b}}", "IID_LAST = {0x15e65ec0, 0x3b9c, 0x11d2, {0xb9, 0x2f, 0x00, 0x60, 0x97, 0x97, 0xea, 0x5c}}")),
+        |repo| repo.edit("guest/wicdecoder.c", |text| text.replace("{0xb7, 0x13, 0x3d, 0x5a, 0x0c", "{0xb7, 0x13, 0x3d, 0x5b, 0x0c")),
         |repo| repo.append("guest/ddroots.h", "static const GUID GUID_RGB = {0xa4665c60, 0x2673, 0x11cf, {0xa3, 0x1a, 0x00, 0xaa, 0x00, 0xb9, 0x33, 0x65}};\n"),
     ],
 };

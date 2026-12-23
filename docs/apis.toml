@@ -24530,7 +24530,7 @@ verified = ["krkrmisc.golden: guid.first, guid.second, guid.differ, guid.null, g
 [[api]]
 module = "ole32"
 name = "CoCreateInstance"
-contract = "sake の表のクラス (CLSID_DirectSound・CLSID_DirectSound8・CLSID_FilterGraph・CLSID_WbemLocator) のオブジェクトを作って IID のポインタを書き、S_OK。COM を初期化していないスレッドは CO_E_NOTINITIALIZED、進程内のサーバを含まない文脈は REGDB_E_CLASSNOTREG、集約は CLASS_E_NOAGGREGATION、答えない IID は E_NOINTERFACE で、どれも出力先は NULL。出力先の NULL は E_INVALIDARG。初期化したスレッドで出力先を書く答えの最後のエラーは、CLSID_FilterGraph の作り手の後は 0、他は ERROR_SXS_KEY_NOT_FOUND (CLSCTX_LOCAL_SERVER だけなら ERROR_INVALID_PARAMETER)。"
+contract = "sake の表のクラス (CLSID_DirectSound・CLSID_DirectSound8・CLSID_FilterGraph・CLSID_WbemLocator・CLSID_MMDeviceEnumerator・CLSID_WICImagingFactory1・CLSID_WICImagingFactory2) のオブジェクトを作って IID のポインタを書き、S_OK。COM を初期化していないスレッドは CO_E_NOTINITIALIZED、進程内のサーバを含まない文脈は REGDB_E_CLASSNOTREG、DirectSound の集約は CLASS_E_NOAGGREGATION (WIC の工場は集約しない物を作る)、答えない IID は E_NOINTERFACE で、どれも出力先は NULL。出力先の NULL は E_INVALIDARG。初期化したスレッドで出力先を書く答えの最後のエラーは、CLSID_FilterGraph の作り手の後は 0、他は ERROR_SXS_KEY_NOT_FOUND (CLSCTX_LOCAL_SERVER だけなら ERROR_INVALID_PARAMETER)。"
 unsupported = [
     "Ole32Case::UnknownClass",
     "Ole32Case::WmiInterface",
@@ -24538,7 +24538,7 @@ unsupported = [
     "Ole32Case::UnreadableGuid",
     "Ole32Case::NullOrUnwritableOut",
 ]
-verified = ["comdsound.golden: cold, cold_again, first, second, all, handler, local, context0, outer, unknown, ds8, buffer, eight, eight_ds, null.out, seven, after", "comgraph.golden: uninitialized, builder, builder.again, graph, control, unknown, other, local_server, any", "wmi.golden: cold, inprocess, all"]
+verified = ["comdsound.golden: cold, cold_again, first, second, all, handler, local, context0, outer, unknown, ds8, buffer, eight, eight_ds, null.out, seven, after", "comgraph.golden: uninitialized, builder, builder.again, graph, control, unknown, other, local_server, any", "wicfactory.golden: uninitialized, again, first.factory2, first.unknown, first.source, second, second.factory2, second.source, local_server, any, aggregate, aggregate.unknown", "wmi.golden: cold, inprocess, all"]
 
 [[api]]
 module = "ole32"
@@ -24594,24 +24594,23 @@ verified = ["guidtext.golden: realloc.null error, realloc.grow error, realloc.sh
 [[api]]
 module = "ole32"
 name = "CoUninitialize"
-contract = "呼んだスレッドの初期化の回数を一つ減らす。最後の一回は最後のエラーを ERROR_MOD_NOT_FOUND にする。初期化していないスレッドは何もしない (最後のエラーも変えない)。"
+contract = "呼んだスレッドの初期化の回数を一つ減らす。最後の一回は、クラスで載せたサーバを降ろし、最後のエラーを ERROR_MOD_NOT_FOUND (降ろした後も oleaut32 が読み込まれていれば 0) にする。初期化していないスレッドは何もしない (最後のエラーも変えない)。"
 unsupported = []
-verified = ["coinit.golden: uninit.before, uninit.first, uninit.second, uninit.again, uninit.extra"]
+verified = ["coinit.golden: uninit.before, uninit.first, uninit.second, uninit.again, uninit.extra", "wicloaded.golden: uninitialized", "wicthread.golden: uninitialized"]
 
 [[api]]
 module = "ole32"
 name = "CreateStreamOnHGlobal"
-contract = "動かせるブロックの HGLOBAL の上の流れ (IStream) を参照 1 で作り、*ppstm に書いて S_OK。最後のエラーを 0 にする。流れは Release で参照が 0 になると HGLOBAL を解放する (fDeleteOnRelease が TRUE)。HGLOBAL の鍵の数は変えない。"
-unsupported = [
-    "Ole32Case::NullHglobal",
-    "Ole32Case::KeepOnRelease",
-    "Kernel32Case::DiscardedMoveableBlock",
-    "Kernel32Case::FixedBlock",
-    "Kernel32Case::NotGlobalBlock",
-    "Kernel32Case::MoveablePointerAsHandle",
-    "Ole32Case::NullOrUnwritableOut",
-]
-verified = ["olepicture.golden: stream"]
+contract = "HGLOBAL の上の流れ (IStream) を参照 1 で作り、*ppstm に書いて S_OK。最後のエラーを 0 にする。HGLOBAL が NULL なら空の動かせるブロック (DDE の共有の印) を作る。固定のブロックも使える。流れの大きさは GlobalSize。HGLOBAL の鍵の数は変えない。出力先が NULL なら E_INVALIDARG。"
+unsupported = ["Kernel32Case::NotGlobalBlock", "Kernel32Case::MoveablePointerAsHandle", "Kernel32Case::StreamBlockUnavailable", "Ole32Case::NullOrUnwritableOut"]
+verified = ["olepicture.golden: stream", "olestream.golden: create, create null out"]
+
+[[api]]
+module = "ole32"
+name = "GetHGlobalFromStream"
+contract = "流れの今の HGLOBAL を書いて S_OK。固定のブロックの流れは伸びた後の手になる。流れか出力先が NULL なら E_INVALIDARG。最後のエラーは変えない。"
+unsupported = ["Ole32Case::NotStream", "Ole32Case::NullOrUnwritableOut"]
+verified = ["olestream.golden: block, same block, block null, block null out"]
 
 [[api]]
 module = "ole32"
@@ -24719,12 +24718,101 @@ verified = ["shmalloc.golden: ref.release, ref.release2, ref.release3"]
 
 [[api]]
 module = "ole32"
+name = "IStream::AddRef"
+contract = "参照を一つ増やして、増やした後の数を返す。最後のエラーは変えない。"
+unsupported = ["Ole32Case::NotStream"]
+verified = ["olestream.golden: add"]
+
+[[api]]
+module = "ole32"
+name = "IStream::Clone"
+contract = "中身を分け合い、同じ位置から始まる別の流れを参照 1 で作って S_OK。位置は別々に動く。出力先が NULL なら E_INVALIDARG。最後のエラーは変えない。"
+unsupported = ["Ole32Case::NotStream", "Ole32Case::NullOrUnwritableOut", "Ole32Case::AdriftStream"]
+verified = ["olestream.golden: clone, same, clone null"]
+
+[[api]]
+module = "ole32"
+name = "IStream::Commit"
+contract = "旗によらず何もしないで S_OK。最後のエラーは変えない。"
+unsupported = ["Ole32Case::NotStream"]
+verified = ["olestream.golden: commit"]
+
+[[api]]
+module = "ole32"
+name = "IStream::CopyTo"
+contract = "位置から終わりまでの cb (64 ビット) バイトまでを、写す先の位置へ書いて S_OK。元の位置は書いた後で進む (同じ流れなら二度進む)。位置が終わりより先なら STG_E_SEEKERROR で 0 バイト。読んだ数と書いた数の出力先は NULL でもよい。"
+unsupported = ["Ole32Case::NotStream", "Ole32Case::NullOrUnwritableOut", "Kernel32Case::NotGlobalBlock", "Kernel32Case::MoveablePointerAsHandle", "Ole32Case::StreamBlockShrunk", "Ole32Case::StreamOver4GiB", "Kernel32Case::StreamBlockUnavailable", "Ole32Case::AdriftStream"]
+verified = ["olestream.golden: copy 5, copy 100, copy end, copy high, copy self, copy past, copy without counts, copy twin"]
+
+[[api]]
+module = "ole32"
+name = "IStream::LockRegion"
+contract = "引数によらず STG_E_INVALIDFUNCTION。最後のエラーは変えない。"
+unsupported = ["Ole32Case::NotStream"]
+verified = ["olestream.golden: lock, lock 0"]
+
+[[api]]
+module = "ole32"
+name = "IStream::QueryInterface"
+contract = "IUnknown・ISequentialStream・IStream は同じポインタで参照を一つ増やして S_OK。IMarshal・IAgileObject・IPersist・IPersistStream・IStorage・ILockBytes・IDispatch・WIC の面は NULL を書いて E_NOINTERFACE。出力先が NULL なら E_INVALIDARG。最後のエラーは変えない。"
+unsupported = ["Ole32Case::NotStream", "Ole32Case::NullOrUnwritableOut", "Ole32Case::UnmeasuredStreamInterface", "Ole32Case::UnreadableGuid"]
+verified = ["olestream.golden: query, same, query null"]
+
+[[api]]
+module = "ole32"
+name = "IStream::Read"
+contract = "位置から終わりまでの cb バイトまでを写し、位置を進めて S_OK。終わりから先なら 0 バイト。読んだ数の出力先は NULL でもよい。触れるときだけ、鍵の無い動かせるブロックなら最後のエラーを 0 にする。"
+unsupported = ["Ole32Case::NotStream", "Ole32Case::NullOrUnwritableOut", "Kernel32Case::NotGlobalBlock", "Kernel32Case::MoveablePointerAsHandle", "Ole32Case::StreamBlockShrunk", "Ole32Case::StreamOver4GiB", "Ole32Case::AdriftStream"]
+verified = ["olestream.golden: read, done, got, read without count, read null 0"]
+
+[[api]]
+module = "ole32"
 name = "IStream::Release"
-contract = "参照を一つ減らして残りの数を返す。0 になれば HGLOBAL を GlobalFree と同じく解放し (後の GlobalSize は 0 と ERROR_INVALID_HANDLE)、最後のエラーを 0 にする。"
-unsupported = [
-    "Ole32Case::NotStream",
-]
-verified = ["olepicture.golden: picture.release", "olebmp.golden: picture.release"]
+contract = "参照を一つ減らして残りの数を返す。0 になれば流れを消し、中身を分け合う流れ (Clone) が残っていなければ、fDeleteOnRelease の HGLOBAL を GlobalFree と同じく解放して、最後のエラーを (解放しなくても) 0 にする。"
+unsupported = ["Ole32Case::NotStream", "Kernel32Case::NotGlobalBlock", "Kernel32Case::MoveablePointerAsHandle"]
+verified = ["olepicture.golden: picture.release", "olebmp.golden: picture.release", "olestream.golden: release, error"]
+
+[[api]]
+module = "ole32"
+name = "IStream::Revert"
+contract = "何もしないで S_OK。最後のエラーは変えない。"
+unsupported = ["Ole32Case::NotStream"]
+verified = ["olestream.golden: revert"]
+
+[[api]]
+module = "ole32"
+name = "IStream::Seek"
+contract = "移動量の下の 32 ビットだけを符号付きで見る。先頭・位置・終わりから動かし、0 を下回るか 2^32 以上になる位置と、知らない起点は STG_E_SEEKERROR で動かない。どちらも今の位置を書く (出力先は NULL でもよい)。最後のエラーは変えない。"
+unsupported = ["Ole32Case::NotStream", "Ole32Case::NullOrUnwritableOut", "Ole32Case::AdriftStream"]
+verified = ["olestream.golden: seek, at, seek without answer"]
+
+[[api]]
+module = "ole32"
+name = "IStream::SetSize"
+contract = "大きさの下の 32 ビットだけを見る。HGLOBAL をちょうどその大きさ (0 なら 1 バイト) にして S_OK。伸びた所は 0。位置と最後のエラーは変えない。"
+unsupported = ["Ole32Case::NotStream", "Kernel32Case::NotGlobalBlock", "Kernel32Case::MoveablePointerAsHandle", "Kernel32Case::StreamBlockUnavailable"]
+verified = ["olestream.golden: set, size, data"]
+
+[[api]]
+module = "ole32"
+name = "IStream::Stat"
+contract = "旗によらず、種類 STGTY_STREAM と流れの大きさの他は全て 0 の STATSTG を書いて S_OK (名前は NULL)。出力先が NULL なら E_INVALIDARG。最後のエラーは変えない。"
+unsupported = ["Ole32Case::NotStream", "Ole32Case::NullOrUnwritableOut"]
+verified = ["olestream.golden: stat, name, info, stat null"]
+
+[[api]]
+module = "ole32"
+name = "IStream::UnlockRegion"
+contract = "引数によらず STG_E_INVALIDFUNCTION。最後のエラーは変えない。"
+unsupported = ["Ole32Case::NotStream"]
+verified = ["olestream.golden: unlock"]
+
+[[api]]
+module = "ole32"
+name = "IStream::Write"
+contract = "位置へ書いて S_OK。終わりを越えれば HGLOBAL を書いた後の終わりにちょうど伸ばし、間は 0。0 バイトの書き込みも、位置が終わりより先なら位置まで伸ばす。書いた数の出力先は NULL でもよい。触れるときだけ、鍵の無い動かせるブロックなら最後のエラーを 0 にする。"
+unsupported = ["Ole32Case::NotStream", "Ole32Case::NullOrUnwritableOut", "Kernel32Case::NotGlobalBlock", "Kernel32Case::MoveablePointerAsHandle", "Ole32Case::StreamBlockShrunk", "Ole32Case::StreamOver4GiB", "Kernel32Case::StreamBlockUnavailable", "Ole32Case::UnreadableBytes", "Ole32Case::AdriftStream"]
+verified = ["olestream.golden: write, size, data, write without count, write null 0"]
 
 [[api]]
 module = "ole32"
@@ -24985,7 +25073,7 @@ verified = ["olepicture.golden: type.hr"]
 [[api]]
 module = "oleaut32"
 name = "OleLoadPicture"
-contract = "CreateStreamOnHGlobal の流れの HGLOBAL の全てを baseline の JPEG として読み (libjpeg の整数の精密な逆 DCT・滑らかな色差の拡大・YCbCr の表と全ての画素が同じ)、または 24 ビットか 32 ビットの BI_RGB の BMP として読み (lSize は 0 か流れの大きさ、fRunmode はどちらでもよい)、下から上の DIB のビットマップ (JPEG は灰色も B=G=R の 24 ビット、BMP は元のビットの数) の IPicture を参照 1 で作って *ppvObj に書き、S_OK。最後のエラーを 0 にする。流れの参照は増やさない。HIMETRIC の大きさは MulDiv(画素, 2540, 96)。oleaut32 の序数 418 でも import できる。"
+contract = "CreateStreamOnHGlobal の流れの位置から終わりまでを baseline の JPEG として読み (libjpeg の整数の精密な逆 DCT・滑らかな色差の拡大・YCbCr の表と全ての画素が同じ)、または 24 ビットか 32 ビットの BI_RGB の BMP として読み (lSize は 0 か読むバイトの数、fRunmode はどちらでもよい)、下から上の DIB のビットマップ (JPEG は灰色も B=G=R の 24 ビット、BMP は元のビットの数) の IPicture を参照 1 で作って *ppvObj に書き、S_OK。最後のエラーを 0 にし、流れの位置は終わりへ進む。流れの参照は増やさない。HIMETRIC の大きさは MulDiv(画素, 2540, 96)。oleaut32 の序数 418 でも import できる。"
 unsupported = [
     "Oleaut32Case::StreamNotFromHglobal",
     "Oleaut32Case::BmpShape",
@@ -24993,11 +25081,11 @@ unsupported = [
     "Oleaut32Case::RunMode",
     "Oleaut32Case::UnreadableIid",
     "Oleaut32Case::OtherPictureIid",
-    "Kernel32Case::DiscardedMoveableBlock",
-    "Kernel32Case::FixedBlock",
     "Kernel32Case::NotGlobalBlock",
     "Kernel32Case::MoveablePointerAsHandle",
     "Oleaut32Case::PictureTooLarge",
+    "Ole32Case::StreamBlockShrunk",
+    "Ole32Case::StreamOver4GiB",
     "Ole32Case::NullOrUnwritableOut",
     "Oleaut32Case::HuffmanCodeBeyondLength",
     "Oleaut32Case::HuffmanCountMismatch",
@@ -25048,7 +25136,7 @@ unsupported = [
     "Oleaut32Case::DcDiffOver15Bits",
     "Oleaut32Case::AcPositionOver63",
 ]
-verified = ["olepicture.golden: load, row, first, N444, G422, RST, GRAY", "olebmp.golden: load, type.hr, object, bits, row"]
+verified = ["olepicture.golden: load, row, first, N444, G422, RST, GRAY", "olepicpos.golden: load, at, wide", "olebmp.golden: load, type.hr, object, bits, row"]
 
 [[api]]
 module = "oleaut32"
@@ -31250,6 +31338,1624 @@ name = "VerQueryValueW"
 contract = "道筋 (UTF-16、ASCII の文字) を `\\` で区切り、子の名前を大文字と小文字を区別せずに辿る。二進の値は木の中の値の位置と wValueLength (バイト)、文字の値は木の中の UTF-16 の値の位置と wValueLength (終わりの 0 を含む文字数) を出力に書き (入れ物には何も書かない)、TRUE と最後のエラー 0。無い名前は長さの出力に 0 を書いて FALSE と ERROR_RESOURCE_TYPE_NOT_FOUND。"
 unsupported = ["VersionCase::NullBuffer", "Kernel32Case::NullName", "VersionCase::LongOrNonAsciiPath", "VersionCase::UnreadableBuffer", "VersionCase::BufferWithoutFe2x", "VersionCase::BrokenVersionInfo", "VersionCase::UnwritableLengthOut", "VersionCase::ValuePosition", "VersionCase::UnwritableValueOut"]
 verified = ["verinfow.golden: root.ok, translation.ok, file_version.ok, product_lower.ok, missing.ok, after_query.same_as_a"]
+
+[[api]]
+module = "windowscodecs"
+name = "IEnumString::Clone"
+contract = "出力先の NULL は E_INVALIDARG。同じ番目に居る、参照 1 の新しい並びを書いて S_OK。増やした出どころの参照は、写しを放しても減らない @test(sake::guests wicmeta::the_default_host_matches_windows) @test(sake::guests wicclear::the_default_host_matches_windows)"
+unsupported = ["WindowscodecsCase::NotWicObject"]
+verified = ["wicmeta.golden: clone"]
+
+[[api]]
+module = "windowscodecs"
+name = "IEnumString::Next"
+contract = "名前の出力先の NULL は数に 0 を書いて E_INVALIDARG。出力先を全て NULL にしてから、名前を新しいブロックに置いて数を書く。一つでもあれば (頼んだ数が 0 でも) S_OK、一つも無ければ S_FALSE @test(sake::guests wicmeta::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::AdriftStream",
+    "WindowscodecsCase::ChangedFile",
+    "WindowscodecsCase::Metadata",
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicmeta.golden: next"]
+
+[[api]]
+module = "windowscodecs"
+name = "IEnumString::Reset"
+contract = "次の名前は初めの名前。S_OK @test(sake::guests wicmeta::the_default_host_matches_windows)"
+unsupported = ["WindowscodecsCase::NotWicObject"]
+verified = ["wicmeta.golden: reset"]
+
+[[api]]
+module = "windowscodecs"
+name = "IEnumString::Skip"
+contract = "数だけ飛ばして S_OK @test(sake::guests wicmeta::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::Metadata",
+    "WindowscodecsCase::NotWicObject",
+    "WindowscodecsCase::SkippedPast",
+]
+verified = ["wicmeta.golden: skip"]
+
+[[api]]
+module = "windowscodecs"
+name = "IPropertyBag2_Write_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IPropertyBag2_Write_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmap::Lock"
+contract = "出力先の NULL と読み書きの旗の無い語は E_INVALIDARG、矩形は CopyPixels と同じ規則、書く据え付けか書こうとする据え付けがあれば WINCODEC_ERR_ALREADYLOCKED。他は据え付けの物を書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicwrap::the_default_host_matches_windows) @kani(wic_locks_exclude_writers)"
+unsupported = [
+    "WindowscodecsCase::AdriftStream",
+    "WindowscodecsCase::ChangedFile",
+    "WindowscodecsCase::EmbeddedJpeg",
+    "WindowscodecsCase::NotWicObject",
+    "WindowscodecsCase::ReadCount",
+]
+verified = ["wicbitmap.golden: bw.byte, bw.bit, bw.end, first, then"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmap::SetPalette"
+contract = "NULL は E_INVALIDARG。他はパレットの写しを持って S_OK (据え付けの間でもよい) @test(sake::guests wicpalette::the_default_host_matches_windows) @test(sake::guests wicwrap::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::AdriftStream",
+    "WindowscodecsCase::ChangedFile",
+    "WindowscodecsCase::EmbeddedJpeg",
+    "WindowscodecsCase::NotWicObject",
+    "WindowscodecsCase::ReadCount",
+]
+verified = ["wicwrap.golden: set, count"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmap::SetResolution"
+contract = "どの値でも横と縦の解像度にして S_OK (据え付けの間でもよい) @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicwrap::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::AdriftStream",
+    "WindowscodecsCase::ChangedFile",
+    "WindowscodecsCase::EmbeddedJpeg",
+    "WindowscodecsCase::NotWicObject",
+    "WindowscodecsCase::ReadCount",
+]
+verified = ["wicbitmap.golden: resolution.set, resolution.negative"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapClipper::Initialize"
+contract = "初期化した後は WINCODEC_ERR_WRONGSTATE、源か矩形の NULL・空の矩形・はみ出す矩形は E_INVALIDARG。他は源の参照を一つ持って S_OK @test(sake::guests wicconvert::the_default_host_matches_windows) @kani(wic_rectangles_are_checked)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+    "WindowscodecsCase::ForeignSource",
+]
+verified = ["wicconvert.golden: clip, clip.null.source, clip.null.rect, clip.outside, clip.empty, clip.negative"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapClipper_Initialize_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmapClipper_Initialize_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapCodecInfo_DoesSupportAnimation_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmapCodecInfo_DoesSupportAnimation_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapCodecInfo_DoesSupportLossless_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmapCodecInfo_DoesSupportLossless_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapCodecInfo_DoesSupportMultiframe_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmapCodecInfo_DoesSupportMultiframe_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapCodecInfo_GetContainerFormat_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmapCodecInfo_GetContainerFormat_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapCodecInfo_GetDeviceManufacturer_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmapCodecInfo_GetDeviceManufacturer_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapCodecInfo_GetDeviceModels_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmapCodecInfo_GetDeviceModels_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapCodecInfo_GetFileExtensions_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmapCodecInfo_GetFileExtensions_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapCodecInfo_GetMimeTypes_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmapCodecInfo_GetMimeTypes_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapDecoder::CopyPalette"
+contract = "GIF のほかは引数を見ずに PALETTEUNAVAILABLE。GIF はパレットの NULL が E_INVALIDARG で、他はパレットの中身をファイルのパレットにして S_OK @test(sake::guests wicdecoder::the_default_host_matches_windows) @test(sake::guests wicframe::the_default_host_matches_windows)"
+unsupported = ["WindowscodecsCase::NotWicObject"]
+verified = ["wicdecoder.golden: palette"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapDecoder::GetColorContexts"
+contract = "どの入れ物も持たないので、引数を見ずに UNSUPPORTEDOPERATION @test(sake::guests wicdecoder::the_default_host_matches_windows)"
+unsupported = ["WindowscodecsCase::NotWicObject"]
+verified = ["wicdecoder.golden: contexts"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapDecoder::GetContainerFormat"
+contract = "出力先の NULL は E_INVALIDARG。他は入れ物の形式の GUID を書いて S_OK @test(sake::guests wicdecoder::the_default_host_matches_windows) @kani(wic_containers_have_their_guids)"
+unsupported = ["WindowscodecsCase::NotWicObject"]
+verified = ["wicdecoder.golden: container"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapDecoder::GetFrame"
+contract = "出力先の NULL は E_INVALIDARG、無い番目は FRAMEMISSING (出力先は触らない)。他は番目ごとに決まった一つのポインタを書き、参照を一つ増やして S_OK @test(sake::guests wicdecoder::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::AdriftStream",
+    "WindowscodecsCase::ChangedFile",
+    "WindowscodecsCase::EmptyFrame",
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicdecoder.golden: frame"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapDecoder::GetFrameCount"
+contract = "出力先の NULL は E_INVALIDARG。他は絵の数を書いて S_OK。GIF は終わりまで流れを読み進める @test(sake::guests wicdecoder::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::AdriftStream",
+    "WindowscodecsCase::ChangedFile",
+    "WindowscodecsCase::EmptyFrame",
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicdecoder.golden: count"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapDecoder::GetMetadataQueryReader"
+contract = "出力先の NULL は E_INVALIDARG、GIF のほかは UNSUPPORTEDOPERATION @test(sake::guests wicdecoder::the_default_host_matches_windows)"
+unsupported = ["WindowscodecsCase::NotWicObject"]
+verified = ["wicdecoder.golden: metadata"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapDecoder::GetPreview"
+contract = "どの入れ物も持たないので、引数を見ずに UNSUPPORTEDOPERATION @test(sake::guests wicdecoder::the_default_host_matches_windows)"
+unsupported = ["WindowscodecsCase::NotWicObject"]
+verified = ["wicdecoder.golden: preview"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapDecoder::GetThumbnail"
+contract = "どの入れ物も持たないので、引数を見ずに CODECNOTHUMBNAIL @test(sake::guests wicdecoder::the_default_host_matches_windows)"
+unsupported = ["WindowscodecsCase::NotWicObject"]
+verified = ["wicdecoder.golden: thumbnail"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapDecoder_CopyPalette_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmapDecoder_CopyPalette_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapDecoder_GetColorContexts_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmapDecoder_GetColorContexts_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapDecoder_GetDecoderInfo_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmapDecoder_GetDecoderInfo_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapDecoder_GetFrameCount_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmapDecoder_GetFrameCount_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapDecoder_GetFrame_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmapDecoder_GetFrame_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapDecoder_GetMetadataQueryReader_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmapDecoder_GetMetadataQueryReader_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapDecoder_GetPreview_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmapDecoder_GetPreview_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapDecoder_GetThumbnail_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmapDecoder_GetThumbnail_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapEncoder_Commit_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmapEncoder_Commit_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapEncoder_CreateNewFrame_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmapEncoder_CreateNewFrame_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapEncoder_GetEncoderInfo_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmapEncoder_GetEncoderInfo_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapEncoder_GetMetadataQueryWriter_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmapEncoder_GetMetadataQueryWriter_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapEncoder_Initialize_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmapEncoder_Initialize_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapEncoder_SetPalette_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmapEncoder_SetPalette_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapEncoder_SetThumbnail_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmapEncoder_SetThumbnail_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapFlipRotator::Initialize"
+contract = "初期化した後は WINCODEC_ERR_WRONGSTATE、源の NULL は E_INVALIDARG、初期化していない源はその源の答え (切り抜きの他は、その源の参照を一つ持つ。もう一度初期化でき、そのとき古い参照は減らさない)。他は源の参照を持って S_OK @test(sake::guests wicconvert::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows) @test(sake::guests wicscaler::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+    "WindowscodecsCase::ForeignSource",
+]
+verified = ["wicconvert.golden: flip, flip.null"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapFlipRotator_Initialize_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmapFlipRotator_Initialize_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapFrameDecode::GetColorContexts"
+contract = "BMP と GIF は引数を見ずに UNSUPPORTEDOPERATION。PNG と JPEG は数の出力先の NULL が E_INVALIDARG で、他は 0 を書いて S_OK (渡した物は触らない)。JPEG は初めて答えるときに最後のエラーを 0 にする @test(sake::guests wicdecoder::the_default_host_matches_windows) @test(sake::guests wicjpeg::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::ColorProfile",
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicdecoder.golden: contexts"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapFrameDecode::GetMetadataQueryReader"
+contract = "出力先の NULL は E_INVALIDARG、BMP は UNSUPPORTEDOPERATION @test(sake::guests wicdecoder::the_default_host_matches_windows)"
+unsupported = ["WindowscodecsCase::NotWicObject"]
+verified = ["wicdecoder.golden: metadata"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapFrameDecode::GetThumbnail"
+contract = "CODECNOTHUMBNAIL。JPEG だけは出力先の NULL を E_INVALIDARG で断り、NULL を書く @test(sake::guests wicdecoder::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::FileThumbnail",
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicdecoder.golden: thumbnail"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapFrameDecode_GetColorContexts_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmapFrameDecode_GetColorContexts_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapFrameDecode_GetMetadataQueryReader_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmapFrameDecode_GetMetadataQueryReader_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapFrameDecode_GetThumbnail_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmapFrameDecode_GetThumbnail_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapFrameEncode_Commit_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmapFrameEncode_Commit_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapFrameEncode_GetMetadataQueryWriter_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmapFrameEncode_GetMetadataQueryWriter_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapFrameEncode_Initialize_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmapFrameEncode_Initialize_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapFrameEncode_SetColorContexts_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmapFrameEncode_SetColorContexts_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapFrameEncode_SetResolution_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmapFrameEncode_SetResolution_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapFrameEncode_SetSize_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmapFrameEncode_SetSize_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapFrameEncode_SetThumbnail_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmapFrameEncode_SetThumbnail_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapFrameEncode_WriteSource_Proxy"
+contract = "メソッドの答え。空の矩形は NULL にして渡す @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmapFrameEncode_WriteSource_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapLock::GetDataPointer"
+contract = "NULL は E_INVALIDARG。他は置き場のバイト数と先頭を書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows) @kani(wic_buffers_hold_the_rows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicbitmap.golden: data, bytes, offset"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapLock::GetPixelFormat"
+contract = "NULL は E_INVALIDARG。他は形式の GUID を書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicwrap.golden: format.null"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapLock::GetSize"
+contract = "NULL は E_INVALIDARG。他は矩形の幅と高さを書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicbitmap.golden: w, h"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapLock::GetStride"
+contract = "NULL は E_INVALIDARG。他は行の幅を書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicbitmap.golden: stride, value"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapLock_GetDataPointer_STA_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmapLock_GetDataPointer_STA_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapLock_GetStride_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmapLock_GetStride_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapScaler::Initialize"
+contract = "源の NULL は E_INVALIDARG、初期化していない源はその源の答え (大きさの変換なら WINCODEC_ERR_COMPONENTNOTFOUND)、0 の大きさは E_INVALIDARG、初期化した後は WINCODEC_ERR_WRONGSTATE、大きすぎれば桁あふれ、パレットの無い索引の源は WINCODEC_ERR_PALETTEUNAVAILABLE、知らない補間は E_INVALIDARG の順に断る。他は源の参照を持って S_OK @test(sake::guests wicscaler::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::AdriftStream",
+    "WindowscodecsCase::ChangedFile",
+    "WindowscodecsCase::EmbeddedJpeg",
+    "WindowscodecsCase::FloatScaler",
+    "WindowscodecsCase::ForeignSource",
+    "WindowscodecsCase::HugeScaler",
+    "WindowscodecsCase::NotWicObject",
+    "WindowscodecsCase::ReadCount",
+]
+verified = ["wicscaler.golden: init, again, third, null, zero, mode, large, held"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapScaler_Initialize_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmapScaler_Initialize_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapSource::CopyPalette"
+contract = "パレットの NULL は E_INVALIDARG、源がパレットを持たなければ PALETTEUNAVAILABLE、初期化していない物は palette の答え。他はパレットの中身を源のパレットにして S_OK @test(sake::guests wicpalette::the_default_host_matches_windows) @test(sake::guests wicwrap::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::AdriftStream",
+    "WindowscodecsCase::ChangedFile",
+    "WindowscodecsCase::EmbeddedJpeg",
+    "WindowscodecsCase::NotWicObject",
+    "WindowscodecsCase::ReadCount",
+]
+verified = ["wicwrap.golden: palette, count"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapSource::CopyPixels"
+contract = "引数の拒みは asked の順。他は矩形の画素を stride おきに書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows) @test(sake::guests wicconvert::the_default_host_matches_windows) @test(sake::guests wicscaler::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::AdriftStream",
+    "WindowscodecsCase::ChangedFile",
+    "WindowscodecsCase::EmbeddedJpeg",
+    "WindowscodecsCase::NotWicObject",
+    "WindowscodecsCase::ReadCount",
+]
+verified = ["wicedge.golden: across, down, short", "wicscaler.golden: pixels"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapSource::GetPixelFormat"
+contract = "出力先の NULL は E_INVALIDARG、初期化していない物は facts の答え (大きさの変換だけは GUID_WICPixelFormatDontCare か、補間を断ったときの形式で S_OK)。他は形式の GUID を書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicfactory::the_default_host_matches_windows) @test(sake::guests wicscaler::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicbitmap.golden: format, is, format.get.null", "wicscaler.golden: is"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapSource::GetResolution"
+contract = "出力先の NULL は E_INVALIDARG、初期化していない物は facts の答え。他は横と縦の解像度 (double) を書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicconvert::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicbitmap.golden: resolution, x.high, y.high, resolution.get.null"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapSource::GetSize"
+contract = "出力先の NULL は E_INVALIDARG、初期化していない物は facts の答え。他は幅と高さを書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicfactory::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicbitmap.golden: size, size.null.w, size.null.h"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapSource_CopyPalette_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmapSource_CopyPalette_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapSource_CopyPixels_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmapSource_CopyPixels_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapSource_GetPixelFormat_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmapSource_GetPixelFormat_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapSource_GetResolution_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmapSource_GetResolution_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapSource_GetSize_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmapSource_GetSize_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmap_Lock_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmap_Lock_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmap_SetPalette_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmap_SetPalette_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmap_SetResolution_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICBitmap_SetResolution_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICColorContext_InitializeFromMemory_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICColorContext_InitializeFromMemory_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICComponentFactory_CreateMetadataWriterFromReader_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICComponentFactory_CreateMetadataWriterFromReader_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICComponentFactory_CreateQueryWriterFromBlockWriter_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICComponentFactory_CreateQueryWriterFromBlockWriter_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICComponentInfo::GetAuthor"
+contract = "作者を info_text の決まりで写す @test(sake::guests wicinfo::the_default_host_matches_windows)"
+unsupported = ["WindowscodecsCase::NotWicObject"]
+verified = ["wicinfo.golden: author"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICComponentInfo::GetCLSID"
+contract = "形式の GUID を info_guid で書く @test(sake::guests wicinfo::the_default_host_matches_windows)"
+unsupported = ["WindowscodecsCase::NotWicObject"]
+verified = ["wicinfo.golden: clsid"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICComponentInfo::GetComponentType"
+contract = "出力先の NULL は E_INVALIDARG。他は部品の種類を書いて S_OK @test(sake::guests wicinfo::the_default_host_matches_windows)"
+unsupported = ["WindowscodecsCase::NotWicObject"]
+verified = ["wicinfo.golden: type"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICComponentInfo::GetFriendlyName"
+contract = "名前を info_text の決まりで写す @test(sake::guests wicinfo::the_default_host_matches_windows)"
+unsupported = ["WindowscodecsCase::NotWicObject"]
+verified = ["wicinfo.golden: name"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICComponentInfo::GetSigningStatus"
+contract = "出力先の NULL は E_INVALIDARG。他は署名の状態を書いて S_OK @test(sake::guests wicinfo::the_default_host_matches_windows)"
+unsupported = ["WindowscodecsCase::NotWicObject"]
+verified = ["wicinfo.golden: signing"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICComponentInfo::GetSpecVersion"
+contract = "空の仕様の版を info_text の決まりで写す @test(sake::guests wicinfo::the_default_host_matches_windows)"
+unsupported = ["WindowscodecsCase::NotWicObject"]
+verified = ["wicinfo.golden: spec"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICComponentInfo::GetVendorGUID"
+contract = "作り手の GUID を info_guid で書く @test(sake::guests wicinfo::the_default_host_matches_windows)"
+unsupported = ["WindowscodecsCase::NotWicObject"]
+verified = ["wicinfo.golden: vendor"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICComponentInfo::GetVersion"
+contract = "空の版を info_text の決まりで写す @test(sake::guests wicinfo::the_default_host_matches_windows)"
+unsupported = ["WindowscodecsCase::NotWicObject"]
+verified = ["wicinfo.golden: version"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICComponentInfo_GetAuthor_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICComponentInfo_GetAuthor_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICComponentInfo_GetCLSID_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICComponentInfo_GetCLSID_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICComponentInfo_GetFriendlyName_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICComponentInfo_GetFriendlyName_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICComponentInfo_GetSpecVersion_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICComponentInfo_GetSpecVersion_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICComponentInfo_GetVersion_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICComponentInfo_GetVersion_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICFastMetadataEncoder_Commit_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICFastMetadataEncoder_Commit_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICFastMetadataEncoder_GetMetadataQueryWriter_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICFastMetadataEncoder_GetMetadataQueryWriter_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICFormatConverter::CanConvert"
+contract = "出力先の NULL は E_INVALIDARG。他は、二つとも知っている形式なら 1、そうでなければ 0 を書いて S_OK (初期化の前でもよい) @test(sake::guests wicconvert::the_default_host_matches_windows) @test(sake::guests wicfactory::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+    "WindowscodecsCase::UnmeasuredFormat",
+]
+verified = ["wicconvert.golden: can.other, can.to.other, can.null.out"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICFormatConverter::Initialize"
+contract = "初期化した後は WINCODEC_ERR_WRONGSTATE、源の NULL と 0〜100 でないしきい値は E_INVALIDARG で、変換器は前のまま。初期化していない源はその源の答えで、その源の参照を一つ持つが、もう一度初期化できる (前に断った源の参照は減らさない)。その後の拒み (知らない形式・範囲の外のディザかパレットの種類・要るパレットが無い) は変換器を使えなくする。他は源の参照を持って S_OK @test(sake::guests wicconvert::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows) @test(sake::guests wicscaler::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::AdriftStream",
+    "WindowscodecsCase::ChangedFile",
+    "WindowscodecsCase::EmbeddedJpeg",
+    "WindowscodecsCase::ForeignSource",
+    "WindowscodecsCase::NotWicObject",
+    "WindowscodecsCase::ReadCount",
+    "WindowscodecsCase::UnmeasuredFormat",
+]
+verified = ["wicconvert.golden: init, again, null.source, other.format, type.13, index.none, failed"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICFormatConverter_Initialize_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICFormatConverter_Initialize_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICImagingFactory::CreateBitmap"
+contract = "拒みは出力先の NULL、cached、0 の幅か高さ、知らない形式、2^32 バイト以上の画素の順で、出力先は触らない。他は 0 の画素・0 の解像度のビットマップを作り、索引の形式は色の無いパレットを持つ @test(sake::guests wicbitmap::the_default_host_matches_windows) @kani(wic_cache_options)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+    "WindowscodecsCase::UnmeasuredFormat",
+]
+verified = ["wicbitmap.golden: option0, option1, option2, option3, format.other, format.any"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICImagingFactory::CreateBitmapClipper"
+contract = "初期化の前の切り抜きを作る @test(sake::guests wicfactory::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicfactory.golden: clipper"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICImagingFactory::CreateBitmapFlipRotator"
+contract = "初期化の前の向きの変換を作る @test(sake::guests wicfactory::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicfactory.golden: flip"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICImagingFactory::CreateBitmapFromMemory"
+contract = "断るときは出力先に NULL を書く。画素の NULL・0 の幅か高さ・一行に足りない行の幅は E_INVALIDARG、足りない大きさは WINCODEC_ERR_INSUFFICIENTBUFFER。他は渡した行の幅のままの写しを持つビットマップを作る (索引の形式もパレットは持たない) @test(sake::guests wicbitmap::the_default_host_matches_windows) @kani(wic_buffers_hold_the_rows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+    "WindowscodecsCase::UnmeasuredFormat",
+]
+verified = ["wicbitmap.golden: memory.bw, memory.bw.stride1"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICImagingFactory::CreateBitmapFromSource"
+contract = "源か出力先の NULL と 3 以上の `option` は E_INVALIDARG。0 はビットマップの源ならその物に参照を足して返し、他の源なら毎回源を読むビットマップ、1 は初めて使うときに全て写すビットマップ、2 は今写したビットマップを作る @test(sake::guests wicwrap::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::AdriftStream",
+    "WindowscodecsCase::ChangedFile",
+    "WindowscodecsCase::EmbeddedJpeg",
+    "WindowscodecsCase::ForeignSource",
+    "WindowscodecsCase::NotWicObject",
+    "WindowscodecsCase::ReadCount",
+]
+verified = ["wicwrap.golden: made, again"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICImagingFactory::CreateBitmapFromSourceRect"
+contract = "源か出力先の NULL は E_INVALIDARG、範囲の拒みは cut。他は源に切り詰めた矩形を今写したビットマップを作る @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows) @kani(wic_ranges_are_cut)"
+unsupported = [
+    "WindowscodecsCase::AdriftStream",
+    "WindowscodecsCase::ChangedFile",
+    "WindowscodecsCase::EmbeddedJpeg",
+    "WindowscodecsCase::ForeignSource",
+    "WindowscodecsCase::NotWicObject",
+    "WindowscodecsCase::ReadCount",
+]
+verified = ["wicedge.golden: converted.rect, converted.beyond"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICImagingFactory::CreateBitmapScaler"
+contract = "初期化の前の大きさの変換を作る @test(sake::guests wicfactory::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicfactory.golden: scaler"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICImagingFactory::CreateComponentInfo"
+contract = "GUID か出力先の NULL は E_INVALIDARG、登録されていない GUID は WINCODEC_ERR_COMPONENTNOTFOUND で出力先は触らない。他は形式ごとに一つの情報を、参照を一つ増やして書く @test(sake::guests wicinfo::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+    "WindowscodecsCase::UnmeasuredComponent",
+]
+verified = ["wicinfo.golden: info"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICImagingFactory::CreateDecoderFromFilename"
+contract = "名前か出力先の NULL は E_INVALIDARG、開けないファイルは opened の答え。他は CreateDecoderFromStream と同じに読み、ファイルはデコーダーを離すまで開いたまま (ほかの読み手だけを許す) @test(sake::guests wicdecoder::the_default_host_matches_windows) @kani(wic_faults_are_failures)"
+unsupported = [
+    "WindowscodecsCase::FileAccess",
+    "WindowscodecsCase::NotWicObject",
+    "WindowscodecsCase::UnopenableFile",
+    "WindowscodecsCase::UnwritableOut",
+]
+verified = ["wicdecoder.golden: named, missing, null name, null out, delete held"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICImagingFactory::CreateDecoderFromStream"
+contract = "流れか出力先の NULL は E_INVALIDARG。流れの今の位置から始まるファイルを読めれば、流れの参照を一つ持つデコーダーを書いて S_OK。読めなければ faulted の答えで、出力先と位置は変えない。作り手の好みと読む時期はどの値でも同じ @test(sake::guests wicdecoder::the_default_host_matches_windows) @test(sake::guests wicheld::the_default_host_matches_windows) @kani(wic_faults_are_failures)"
+unsupported = [
+    "WindowscodecsCase::AdriftStream",
+    "WindowscodecsCase::ForeignStream",
+    "WindowscodecsCase::NotWicObject",
+    "WindowscodecsCase::UnmeasuredFile",
+]
+verified = ["wicdecoder.golden: create"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICImagingFactory::CreateFormatConverter"
+contract = "初期化の前の変換器を作る @test(sake::guests wicfactory::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicfactory.golden: converter"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICImagingFactory::CreatePalette"
+contract = "色の無いパレットを作る @test(sake::guests wicfactory::the_default_host_matches_windows) @test(sake::guests wicpalette::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicfactory.golden: palette"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICImagingFactory::CreateStream"
+contract = "出力先の NULL は E_INVALIDARG。他は初期化の前の IWICStream を参照 1 で作って S_OK @test(sake::guests wicstream::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicstream.golden: again, factory"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICImagingFactory_CreateBitmapClipper_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICImagingFactory_CreateBitmapClipper_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICImagingFactory_CreateBitmapFlipRotator_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICImagingFactory_CreateBitmapFlipRotator_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICImagingFactory_CreateBitmapFromHBITMAP_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICImagingFactory_CreateBitmapFromHBITMAP_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICImagingFactory_CreateBitmapFromHICON_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICImagingFactory_CreateBitmapFromHICON_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICImagingFactory_CreateBitmapFromMemory_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICImagingFactory_CreateBitmapFromMemory_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICImagingFactory_CreateBitmapFromSource_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICImagingFactory_CreateBitmapFromSource_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICImagingFactory_CreateBitmapScaler_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICImagingFactory_CreateBitmapScaler_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICImagingFactory_CreateBitmap_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICImagingFactory_CreateBitmap_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICImagingFactory_CreateComponentInfo_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICImagingFactory_CreateComponentInfo_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICImagingFactory_CreateDecoderFromFileHandle_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICImagingFactory_CreateDecoderFromFileHandle_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICImagingFactory_CreateDecoderFromFilename_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICImagingFactory_CreateDecoderFromFilename_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICImagingFactory_CreateDecoderFromStream_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICImagingFactory_CreateDecoderFromStream_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICImagingFactory_CreateEncoder_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICImagingFactory_CreateEncoder_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICImagingFactory_CreateFastMetadataEncoderFromDecoder_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICImagingFactory_CreateFastMetadataEncoderFromDecoder_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICImagingFactory_CreateFastMetadataEncoderFromFrameDecode_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICImagingFactory_CreateFastMetadataEncoderFromFrameDecode_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICImagingFactory_CreateFormatConverter_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICImagingFactory_CreateFormatConverter_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICImagingFactory_CreatePalette_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICImagingFactory_CreatePalette_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICImagingFactory_CreateQueryWriterFromReader_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICImagingFactory_CreateQueryWriterFromReader_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICImagingFactory_CreateQueryWriter_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICImagingFactory_CreateQueryWriter_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICImagingFactory_CreateStream_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICImagingFactory_CreateStream_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICMetadataBlockReader_GetCount_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICMetadataBlockReader_GetCount_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICMetadataBlockReader_GetReaderByIndex_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICMetadataBlockReader_GetReaderByIndex_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICMetadataQueryReader::GetContainerFormat"
+contract = "出力先の NULL は E_INVALIDARG。全体なら入れ物の、塊なら塊の種類の GUID を書いて S_OK @test(sake::guests wicmeta::the_default_host_matches_windows)"
+unsupported = ["WindowscodecsCase::NotWicObject"]
+verified = ["wicmeta.golden: container"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICMetadataQueryReader::GetEnumerator"
+contract = "出力先の NULL は E_INVALIDARG。名前を初めから並べる、参照 1 の IEnumString を書いて S_OK @test(sake::guests wicmeta::the_default_host_matches_windows)"
+unsupported = ["WindowscodecsCase::NotWicObject"]
+verified = ["wicmeta.golden: names"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICMetadataQueryReader::GetLocation"
+contract = "数の出力先の NULL は E_INVALIDARG。書く所の NULL は、終わりの 0 を含む数だけを書いて S_OK。足りない所は何も書かずに INSUFFICIENTBUFFER。足りれば居場所と数を書いて S_OK @test(sake::guests wicmeta::the_default_host_matches_windows)"
+unsupported = ["WindowscodecsCase::NotWicObject"]
+verified = ["wicmeta.golden: location"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICMetadataQueryReader::GetMetadataByName"
+contract = "名前の NULL は E_INVALIDARG。見つかれば値を書いて S_OK (書く所の NULL は書かないだけ)、無ければその訳の答え @test(sake::guests wicnames::the_default_host_matches_windows) @test(sake::guests wicnumbers::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::AdriftStream",
+    "WindowscodecsCase::ChangedFile",
+    "WindowscodecsCase::Metadata",
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicmeta.golden: /tEXt"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICMetadataQueryReader_GetContainerFormat_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICMetadataQueryReader_GetContainerFormat_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICMetadataQueryReader_GetEnumerator_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICMetadataQueryReader_GetEnumerator_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICMetadataQueryReader_GetLocation_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICMetadataQueryReader_GetLocation_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICMetadataQueryReader_GetMetadataByName_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICMetadataQueryReader_GetMetadataByName_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICMetadataQueryWriter_RemoveMetadataByName_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICMetadataQueryWriter_RemoveMetadataByName_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICMetadataQueryWriter_SetMetadataByName_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICMetadataQueryWriter_SetMetadataByName_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICPalette::GetColorCount"
+contract = "NULL は E_INVALIDARG。他は色の数を書いて S_OK @test(sake::guests wicpalette::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicpalette.golden: count"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICPalette::GetColors"
+contract = "並びか数の出力先の NULL は E_INVALIDARG。他は `count` 色までを書き、書いた数を書いて S_OK @test(sake::guests wicpalette::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicpalette.golden: colors, actual"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICPalette::GetType"
+contract = "NULL は E_INVALIDARG。他は WICBitmapPaletteType を書いて S_OK @test(sake::guests wicpalette::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicpalette.golden: type"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICPalette::HasAlpha"
+contract = "NULL は E_INVALIDARG。他は不透明でない色があるかを書いて S_OK @test(sake::guests wicpalette::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicpalette.golden: alpha"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICPalette::InitializeCustom"
+contract = "257 色以上と、色があるのに NULL の並びは E_INVALIDARG。他は中身を渡した色にして S_OK @test(sake::guests wicpalette::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicpalette.golden: one, many, many+1, null0, null"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICPalette::InitializeFromBitmap"
+contract = "源の NULL と、2〜256 でない色の数は E_INVALIDARG。絵の拒みは sampled で、パレットの中身は前のまま。他はパレットの中身を絵の色から選んで S_OK @test(sake::guests wicpalette::the_default_host_matches_windows) @test(sake::guests wicoptimal::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::AdriftStream",
+    "WindowscodecsCase::ChangedFile",
+    "WindowscodecsCase::EmbeddedJpeg",
+    "WindowscodecsCase::ForeignSource",
+    "WindowscodecsCase::NotWicObject",
+    "WindowscodecsCase::ReadCount",
+]
+verified = ["wicpalette.golden: bitmap.count0, bitmap.count1, bitmap.count257, bitmap.null"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICPalette::InitializeFromPalette"
+contract = "NULL は E_INVALIDARG。他は中身を渡したパレットの写しにして S_OK @test(sake::guests wicpalette::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicpalette.golden: from.new, other.from"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICPalette::InitializePredefined"
+contract = "決まったパレットの番号でなければ E_INVALIDARG。他は中身をそのパレットにして S_OK (0 でない `transparent` なら透明な色を足す) @test(sake::guests wicpalette::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicpalette.golden: bw, gray, color.again, failed"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICPalette::IsBlackWhite"
+contract = "NULL は E_INVALIDARG。他は黒と白の 2 色だけかを書いて S_OK @test(sake::guests wicpalette::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicpalette.golden: bw"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICPalette::IsGrayscale"
+contract = "NULL は E_INVALIDARG。他は不透明な灰色だけかを書いて S_OK @test(sake::guests wicpalette::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicpalette.golden: gray"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICPalette_GetColorCount_Proxy"
+contract = "メソッドに自分の場所 (初めは 0) を渡し、メソッドの成否に関わらず、その値を出力先へ書いて、メソッドの答えを返す @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICPalette_GetColorCount_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICPalette_GetColors_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICPalette_GetColors_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICPalette_GetType_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICPalette_GetType_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICPalette_HasAlpha_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICPalette_HasAlpha_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICPalette_InitializeCustom_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICPalette_InitializeCustom_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICPalette_InitializeFromBitmap_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICPalette_InitializeFromBitmap_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICPalette_InitializeFromPalette_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICPalette_InitializeFromPalette_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICPalette_InitializePredefined_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICPalette_InitializePredefined_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICPixelFormatInfo2::GetNumericRepresentation"
+contract = "出力先の NULL は E_INVALIDARG。他は数の書き方を書いて S_OK @test(sake::guests wicinfo::the_default_host_matches_windows)"
+unsupported = ["WindowscodecsCase::NotWicObject"]
+verified = ["wicinfo.golden: numeric"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICPixelFormatInfo2::SupportsTransparency"
+contract = "出力先の NULL は E_INVALIDARG。他は透明度を持てるかを書いて S_OK @test(sake::guests wicinfo::the_default_host_matches_windows)"
+unsupported = ["WindowscodecsCase::NotWicObject"]
+verified = ["wicinfo.golden: clear"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICPixelFormatInfo::GetBitsPerPixel"
+contract = "出力先の NULL は E_INVALIDARG。他は1 画素のビット数を書いて S_OK @test(sake::guests wicinfo::the_default_host_matches_windows)"
+unsupported = ["WindowscodecsCase::NotWicObject"]
+verified = ["wicinfo.golden: bits"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICPixelFormatInfo::GetChannelCount"
+contract = "出力先の NULL は E_INVALIDARG。他は色の成分の数を書いて S_OK @test(sake::guests wicinfo::the_default_host_matches_windows)"
+unsupported = ["WindowscodecsCase::NotWicObject"]
+verified = ["wicinfo.golden: channels"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICPixelFormatInfo::GetChannelMask"
+contract = "数の出力先の NULL と、無い成分は E_INVALIDARG。他は 1 画素のバイト数を書く。置き場が NULL ならそこで S_OK、足りない大きさは E_INVALIDARG、足りれば成分の覆いを写して S_OK @test(sake::guests wicinfo::the_default_host_matches_windows)"
+unsupported = ["WindowscodecsCase::NotWicObject"]
+verified = ["wicinfo.golden: mask"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICPixelFormatInfo::GetColorContext"
+contract = "出力先の NULL は E_INVALIDARG、色の文脈を持たない形式は WINCODEC_ERR_UNSUPPORTEDOPERATION で出力先は触らない @test(sake::guests wicinfo::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::ColorProfile",
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicinfo.golden: context"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICPixelFormatInfo::GetFormatGUID"
+contract = "形式の GUID を info_guid で書く @test(sake::guests wicinfo::the_default_host_matches_windows)"
+unsupported = ["WindowscodecsCase::NotWicObject"]
+verified = ["wicinfo.golden: format"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICPixelFormatInfo_GetBitsPerPixel_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICPixelFormatInfo_GetBitsPerPixel_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICPixelFormatInfo_GetChannelCount_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICPixelFormatInfo_GetChannelCount_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICPixelFormatInfo_GetChannelMask_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICPixelFormatInfo_GetChannelMask_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICStream::Clone"
+contract = "出力先によらず E_NOTIMPL。何も変えない @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_refusals_are_failures)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicstream.golden: clone"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICStream::Commit"
+contract = "初期化の前は WINCODEC_ERR_NOTINITIALIZED、他は旗によらず S_OK。何も変えない @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_refusals_are_failures)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicstream.golden: commit"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICStream::CopyTo"
+contract = "引数によらず E_NOTIMPL。何も変えない @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_refusals_are_failures)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicstream.golden: copy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICStream::InitializeFromFilename"
+contract = "名前の NULL は E_INVALIDARG、二度目は WINCODEC_ERR_WRONGSTATE。他は opened の答えで、ファイルを読み終えたらその上の流れにして S_OK @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_refusals_are_failures)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+    "WindowscodecsCase::FileAccess",
+    "WindowscodecsCase::UnopenableFile",
+    "WindowscodecsCase::StreamSetTwice",
+]
+verified = ["wicstream.golden: missing, access, share, second file null"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICStream::InitializeFromIStream"
+contract = "二度目は WINCODEC_ERR_WRONGSTATE、流れの NULL は E_INVALIDARG。他は流れに参照を足し、位置を分け合う流れにして S_OK @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_refusals_are_failures)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+    "WindowscodecsCase::ForeignStream",
+]
+verified = ["wicstream.golden: stream null, second stream null, under references"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICStream::InitializeFromIStreamRegion"
+contract = "流れの NULL は ERROR_INVALID_HANDLE の HRESULT、二度目は WINCODEC_ERR_WRONGSTATE。他は流れに参照を足し、`start` からの `size` バイト (64 ビット) の、自分の位置を持つ流れにして S_OK。元の流れに在るかは見ない @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_stream_moves)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+    "WindowscodecsCase::ForeignStream",
+]
+verified = ["wicstream.golden: region null, second region null, region past, region huge"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICStream::InitializeFromMemory"
+contract = "番地の NULL は大きさが 0 でも E_INVALIDARG、二度目は WINCODEC_ERR_WRONGSTATE。他は番地からの `size` バイトの流れにして S_OK (写さない) @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_refusals_are_failures)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicstream.golden: memory, memory null, memory null 0, second null"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICStream::LockRegion"
+contract = "引数によらず E_NOTIMPL。何も変えない @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_refusals_are_failures)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicstream.golden: lock"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICStream::Read"
+contract = "置き場の NULL は 0 バイトでも E_INVALIDARG、初期化の前は WINCODEC_ERR_NOTINITIALIZED (読んだ数は書かない)。他は終わりまでの `count` バイトまでを写し、読んだ数を (出力先が NULL でなければ) 書いて S_OK @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_stream_moves)"
+unsupported = [
+    "WindowscodecsCase::AdriftStream",
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicstream.golden: read, done, got, read null, read null 0, new read null"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICStream::Revert"
+contract = "E_NOTIMPL。何も変えない @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_refusals_are_failures)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicstream.golden: revert"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICStream::Seek"
+contract = "初期化の前は WINCODEC_ERR_NOTINITIALIZED、知らない起点は E_INVALIDARG、動けない位置は go の答え (ole32 の流れの上なら、断るときも今の位置を書く)。他は動いた後の位置を (出力先が NULL でなければ) 64 ビットで書いて S_OK @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_stream_moves)"
+unsupported = [
+    "WindowscodecsCase::AdriftStream",
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicstream.golden: seek, to, at, new seek 3"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICStream::SetSize"
+contract = "大きさによらず E_NOTIMPL。何も変えない @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_refusals_are_failures)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicstream.golden: room"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICStream::Stat"
+contract = "出力先の NULL は E_INVALIDARG、断りは extent。他は旗によらず、種類と大きさの他が 0 の STATSTG を書いて S_OK @test(sake::guests wicstream::the_default_host_matches_windows) @kani(ole_stream_status)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+    "WindowscodecsCase::FileStreamTimes",
+]
+verified = ["wicstream.golden: stat, type, size, stat null"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICStream::UnlockRegion"
+contract = "引数によらず E_NOTIMPL。何も変えない @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_refusals_are_failures)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicstream.golden: unlock"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICStream::Write"
+contract = "入れ物の NULL は 0 バイトでも E_INVALIDARG、断りは push (書いた数は書かない)。他は書いた数を (出力先が NULL でなければ) 書いて S_OK @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_stream_moves)"
+unsupported = [
+    "WindowscodecsCase::AdriftStream",
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicstream.golden: write, count, write null, write null 0, new write null"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICStream_InitializeFromIStream_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICStream_InitializeFromIStream_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICStream_InitializeFromMemory_Proxy"
+contract = "メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicproxy.golden: IWICStream_InitializeFromMemory_Proxy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICUnknown::AddRef"
+contract = "参照を一つ増やし、増やした後の数 @test(sake::guests wicfactory::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicfactory.golden: references"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICUnknown::QueryInterface"
+contract = "出力先の NULL は E_INVALIDARG。答える IID なら面ごとに決まった一つのポインタを書き、参照を一つ増やして S_OK。答えない IID は NULL を書いて E_NOINTERFACE @test(sake::guests wicfactory::the_default_host_matches_windows) @test(sake::guests wicwrap::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+    "WindowscodecsCase::UnmeasuredInterface",
+]
+verified = ["wicfactory.golden: unknown, factory, factory2, components, source"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICUnknown::Release"
+contract = "参照を一つ減らし、減らした後の数。0 なら物を消す @test(sake::guests wicfactory::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicfactory.golden: release, palette.last, wic.last"]
+
+[[api]]
+module = "windowscodecs"
+name = "WICConvertBitmapSource"
+contract = "WICCreateImagingFactory_Proxy が工場を作った後なら、いつも最後のエラーを 0 にする。源の NULL は E_INVALIDARG。他は、同じ形式でも新しい変換器を参照 1 で作り、ディザ無しで初期化した答え。索引の形式へは絵の色から選んだパレットを使う。断れば出力先は触らない @test(sake::guests wicflat::the_default_host_matches_windows) @test(sake::guests wicflaterr::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::AdriftStream",
+    "WindowscodecsCase::ChangedFile",
+    "WindowscodecsCase::EmbeddedJpeg",
+    "WindowscodecsCase::ForeignSource",
+    "WindowscodecsCase::NotWicObject",
+    "WindowscodecsCase::ReadCount",
+    "WindowscodecsCase::UnmeasuredFormat",
+]
+verified = ["wicflat.golden: to"]
+
+[[api]]
+module = "windowscodecs"
+name = "WICCreateBitmapFromSection"
+contract = "出力先の NULL・INVALID_HANDLE_VALUE の共有メモリ・0 の幅か高さ、知らない形式、読むでないアクセス、画素の範囲の桁あふれ、見え方を置けない訳 (最後のエラーもその訳) の順に断り、出力先は触らない。他は最後のエラーを 0 にし、共有メモリの画素をそのまま読む 96 dpi のビットマップを書いて S_OK。行の幅は確かめない @test(sake::guests wicsection::the_default_host_matches_windows)"
+unsupported = ["WindowscodecsCase::UnmeasuredFormat"]
+verified = ["wicsection.golden: answer"]
+
+[[api]]
+module = "windowscodecs"
+name = "WICCreateBitmapFromSectionEx"
+contract = "出力先の NULL・INVALID_HANDLE_VALUE の共有メモリ・0 の幅か高さ、知らない形式、読むでないアクセス、画素の範囲の桁あふれ、見え方を置けない訳 (最後のエラーもその訳) の順に断り、出力先は触らない。他は最後のエラーを 0 にし、共有メモリの画素をそのまま読む 96 dpi のビットマップを書いて S_OK。行の幅は確かめない @test(sake::guests wicsection::the_default_host_matches_windows)"
+unsupported = ["WindowscodecsCase::UnmeasuredFormat"]
+verified = ["wicsection.golden: wanted"]
+
+[[api]]
+module = "windowscodecs"
+name = "WICCreateImagingFactory_Proxy"
+contract = "出力先の NULL は E_INVALIDARG、二つの版の番号でなければ WINCODEC_ERR_UNSUPPORTEDVERSION で出力先は触らない。他は参照 1 の新しい工場の IWICImagingFactory を書いて S_OK @test(sake::guests wicflat::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicflat.golden: factory"]
+
+[[api]]
+module = "windowscodecs"
+name = "WICMapGuidToShortName"
+contract = "GUID の NULL は E_INVALIDARG、名前の無い GUID は WINCODEC_ERR_PROPERTYNOTFOUND。他は spell の答え。名前のある GUID なら部品の表を読む @test(sake::guests wicflat::the_default_host_matches_windows) @test(sake::guests wicflaterr::the_default_host_matches_windows) @test(sake::guests wicnameone::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicflat.golden: name"]
+
+[[api]]
+module = "windowscodecs"
+name = "WICMapSchemaToName"
+contract = "形式・名前空間・長さの出力先の NULL は E_INVALIDARG、XMP でない形式と知らない名前空間は WINCODEC_ERR_PROPERTYNOTFOUND。他は spell の答え @test(sake::guests wicflat::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicflat.golden: schema"]
+
+[[api]]
+module = "windowscodecs"
+name = "WICMapShortNameToGuid"
+contract = "名前か出力先の NULL は E_INVALIDARG、知らない名前は WINCODEC_ERR_PROPERTYNOTFOUND で出力先は触らない。大文字と小文字は区別しない @test(sake::guests wicflat::the_default_host_matches_windows)"
+unsupported = ["WindowscodecsCase::UnmeasuredName"]
+verified = ["wicflat.golden: guid"]
 
 [[api]]
 module = "winhttp"

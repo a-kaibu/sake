@@ -456,6 +456,7 @@ dependencies = [
  "sake-guestmem",
  "sake-harness",
  "sake-host-fake",
+ "sake-image",
  "sake-isa",
  "sake-jit",
  "sake-meter",
@@ -615,6 +616,15 @@ dependencies = [
  "sake-harness",
  "sake-host-fake",
  "sake-meter",
+]
+
+[[package]]
+name = "sake-image"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "libm",
+ "proptest",
 ]
 
 [[package]]

@@ -3,9 +3,8 @@
 //! 全て Windows 実機 (guest/coinit.golden) で測った。スレッドごとに初期化の回数を数える。
 //! - CoInitialize(NULL): 初めて (回数 0) なら S_OK で最後のエラーを 0 にする。二度目からは S_FALSE で最後のエラーを変えない。
 //! - 予約の引数が NULL でなければ E_INVALIDARG で最後のエラーを 0 にする (初期化した後で測った)。
-//! - CoUninitialize: 最後の一回 (回数 1 → 0) は最後のエラーを ERROR_MOD_NOT_FOUND (CoCreateInstance がサーバを
-//!   載せていれば 0) にする。他の回と、初期化していない
-//!   スレッドの呼び出しは最後のエラーを変えない。
+//! - CoUninitialize: 最後の一回 (回数 1 → 0) は最後のエラーを ERROR_MOD_NOT_FOUND (サーバを降ろした後も
+//!   oleaut32 が読み込まれているか、読み込まれている間に終わらせたことがあれば 0、guest/wicloaded.golden・guest/comlast.golden) にする。他の回と、初期化していないスレッドの呼び出しは最後のエラーを変えない。
 //! - OleInitialize(NULL) と OleUninitialize (guest/oleinit.golden): COM の初期化の回数を CoInitialize と同じく足し引きし
 //!   (答えと最後のエラーも同じ: 初めては S_OK と 0、二度目からは S_FALSE で変えない、最後の一回の解放は ERROR_MOD_NOT_FOUND)、
 //!   OLE の初期化の回数を別に数える。OLE の初期化の後の CoInitialize は S_FALSE。OLE の回数が 0 で COM も初期化していない
@@ -24,7 +23,7 @@ use std::collections::BTreeMap;
 use kome::ThreadId;
 
 use crate::win::api::{Api, api, unsupported};
-use crate::win::ole32::com::S_OK;
+use crate::win::ole32::com::{S_FALSE, S_OK};
 use crate::win::error::WinError;
 use crate::win::Reply;
 use crate::win::companions::Deed;
@@ -43,8 +42,6 @@ pub static APIS: [Api; 6] = [
     api!(Ole32, "CoCreateGuid", co_create_guid, loads Guid),
 ];
 
-/// S_FALSE (既に初期化してある)。
-const S_FALSE: u32 = 1;
 /// E_INVALIDARG。
 pub(in crate::win) const E_INVALIDARG: u32 = 0x8007_0057;
 
@@ -80,8 +77,8 @@ pub struct Com {
     guids: u64,
     /// CoCreateInstance を呼んだことがあるか。
     activated: bool,
-    /// CoCreateInstance がクラスのサーバを載せたことがあるか。
-    served: bool,
+    /// oleaut32 が読み込まれている間に、スレッドの最後の CoUninitialize をしたことがあるか。
+    automated: bool,
 }
 
 impl Com {
@@ -128,21 +125,14 @@ impl Com {
         !core::mem::replace(&mut self.activated, true)
     }
 
-    /// CoCreateInstance がクラスのサーバの DLL を載せたと覚える。
+    /// スレッドの最後の CoUninitialize が残す最後のエラー。`present` は、サーバを降ろした後に oleaut32 が読み込まれているか。
     ///
     /// # 契約
-    /// - 後: 最後の CoUninitialize がサーバを降ろし、最後のエラーを 0 にする @test(sake::guests comdsound::the_default_host_matches_windows)
+    /// - 後: 一度でも `present` で呼ばれていれば 0、いなければ ERROR_MOD_NOT_FOUND @test(sake::guests comlast::the_default_host_matches_windows) @test(sake::guests coinit::the_default_host_matches_windows)
     /// - 変える: self
-    pub(super) const fn loaded_server(&mut self) {
-        self.served = true;
-    }
-
-    /// スレッドの最後の CoUninitialize の後の最後のエラー。
-    ///
-    /// # 契約
-    /// - 後: サーバを載せていれば 0 (guest/comdsound.golden の uninit)、いなければ ERROR_MOD_NOT_FOUND (guest/coinit.golden) @test(sake::guests comdsound::the_default_host_matches_windows) @test(sake::guests coinit::the_default_host_matches_windows)
-    const fn uninitialized_error(&self) -> WinError {
-        if self.served { WinError::SUCCESS } else { WinError::MOD_NOT_FOUND }
+    const fn uninitialized_error(&mut self, present: bool) -> WinError {
+        self.automated |= present;
+        if self.automated { WinError::SUCCESS } else { WinError::MOD_NOT_FOUND }
     }
 }
 
@@ -350,7 +340,7 @@ fn co_uninitialize(ctx: &mut Ctx<'_, '_, Ole32>, (): ()) -> Result<Reply, End> {
 ///
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
-/// - 後: 回数を一つ減らして 0 を返す。最後の一回なら載せたサーバを降ろし、種類を忘れて最後のエラーを ERROR_MOD_NOT_FOUND ([`Com::uninitialized_error`]) か 0 にし、エラーの情報を手放す。初期化していないスレッドは何もしない @test(sake::guests coinit::the_default_host_matches_windows) @test(sake::guests oleinit::the_default_host_matches_windows) @test(sake::guests winrtinit::the_default_host_matches_windows) @test(sake::guests comlast::the_default_host_matches_windows) @test(sake::guests errgive::the_default_host_matches_windows)
+/// - 後: 回数を一つ減らして 0 を返す。最後の一回なら載せたサーバを降ろし、種類を忘れて最後のエラーを ERROR_MOD_NOT_FOUND ([`Com::uninitialized_error`]) か 0 にし、エラーの情報を手放す。初期化していないスレッドは何もしない @test(sake::guests coinit::the_default_host_matches_windows) @test(sake::guests oleinit::the_default_host_matches_windows) @test(sake::guests winrtinit::the_default_host_matches_windows) @test(sake::guests comlast::the_default_host_matches_windows) @test(sake::guests errgive::the_default_host_matches_windows) @test(sake::guests comdsound::the_default_host_matches_windows) @test(sake::guests wicloaded::the_default_host_matches_windows) @test(sake::guests wicthread::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 回数を減らした後で最後のエラーを書く途中で止まる
 ///
@@ -362,12 +352,14 @@ pub(in crate::win) fn uninitialize(ctx: &mut Ctx<'_, '_, Ole32>) -> Result<Reply
         None => Ok(Reply::Return(0)),
         Some(None) => {
             ctx.dll_mut().co_init.entered.remove(&thread);
-            let alone = ctx.dll().co_init.entered.is_empty() && ctx.dll().wmi.is_empty();
+            let last = ctx.dll().co_init.entered.is_empty();
+            let alone = last && ctx.dll().wmi.is_empty();
             ctx.parts().1.deeds.unload_servers(alone);
-            if needs::automation_loaded(ctx) {
-                ctx.dll_mut().co_init.loaded_server();
+            if last {
+                needs::apartments_ended(ctx);
             }
-            let error = ctx.dll().co_init.uninitialized_error();
+            let present = needs::automation_present(ctx);
+            let error = ctx.dll_mut().co_init.uninitialized_error(present);
             ctx.set_last_error(error)?;
             needs::abandon_error_info(ctx)
         }
