@@ -183,6 +183,17 @@ pub(super) fn lifted<I: Arch<Word = u64, Cpu: Guest>>(case: &Case<I::Cpu>) -> Bl
     I::lift(&mut case.ram.clone(), Addr64::new(CODE), None, BlockLimit::MAX, Rounding::Rounded)
 }
 
+/// 単独の二命令を、実行量不足と完了の両方で参照実行器と照合する。
+pub(super) fn check_standalone_budget<I: Arch<Word = u64, Cpu: Guest>>(case: &Case<I::Cpu>) {
+    let block = simplify(&lifted::<I>(case));
+    assert_eq!(block.steps.len(), 2);
+    let (engine, head) = (Engine::default(), Head::new());
+    for (budget, expected, steps) in [(1, Code::Short, 0), (2, Code::Next, 2)] {
+        let mut loaded = Loaded::new(&engine, &head, &block, case, Table::Full);
+        assert_eq!(compare("単独", &mut loaded, &block, case, budget), (expected, steps));
+    }
+}
+
 /// 1500 個の種の場合 `case` の module が、持ち上げたままでも最適化した後でも、表が空でも載っていても、どの実行量でも、参照実行器と
 /// 同じに動く。
 pub(super) fn modules_match<I: Arch<Word = u64, Cpu: Guest>>(case: impl Fn(u64) -> Case<I::Cpu>) {

@@ -187,6 +187,20 @@ fn check_trap_flag_exit_preserves_reused_backing_state(compact_exits: bool) {
 fn compiled_exit_eip_and_steps_match_each_exit_kind() {
     for compact_exits in [false, true] {
         check_compiled_exit_eip_and_steps(compact_exits);
+        // inc eax; jmp +0: a non-repeating two-instruction module must
+        // reject a budget of one without changing the guest or counting.
+        let mut raw = Raw::new(&[0x40, 0xEB, 0], compact_exits);
+        raw.set(sake_wasm::abi::OPTIMIZED_STEPS, &42u64.to_le_bytes());
+        raw.set(sake_wasm::abi::EIP, &0xAABB_CCDD_u32.to_le_bytes());
+        raw.set(sake_wasm::abi::REGS, &17u32.to_le_bytes());
+        assert_eq!(raw.call(1), Code::Short.number());
+        let got = raw.snapshot();
+        let eip = usize::try_from(sake_wasm::abi::EIP).unwrap();
+        let steps = usize::try_from(sake_wasm::abi::OPTIMIZED_STEPS).unwrap();
+        assert_eq!(&got[..4], &17u32.to_le_bytes());
+        assert_eq!(&got[eip..][..4], &CODE.to_le_bytes());
+        assert_eq!(&got[steps..][..8], &42u64.to_le_bytes());
+        assert_eq!(*raw.store.data(), (0, None));
     }
 }
 

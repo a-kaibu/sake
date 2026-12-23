@@ -503,7 +503,7 @@ pub(crate) fn module_with_exits(head: &Head, block: &Block, compact_exits: bool,
         tier.op(Instruction::Loop(wasm_encoder::BlockType::Empty));
     }
     // 周の全ての命令を実行するだけの実行量が無ければ、何もせずに周の入口で返る。
-    crate::plan::short_of(&mut tier, count);
+    crate::plan::short_of(&mut tier, count, loops);
     tier.short_if();
     tier.steps(&times)?;
     if loops {
