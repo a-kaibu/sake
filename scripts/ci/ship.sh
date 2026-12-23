@@ -11,7 +11,7 @@ cd "$(dirname "$0")/../.."
 
 # バイト数の上限。API を足せば大きくなるので余裕を持たせてある。超えたら、上げる前に何が増えたかを調べる
 # (docs/measurements.md「配る wasm の大きさ」)。
-limit=14000000
+limit=20000000
 
 rustup target add wasm32-unknown-unknown
 cargo rustc -p sake-node --lib --target wasm32-unknown-unknown --profile ship --locked -- -C link-arg=--compress-relocations

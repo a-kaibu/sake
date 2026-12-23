@@ -275,8 +275,8 @@ const PARALLEL_COUNTS: [&str; 2] = ["fn instructions(names: &[&str]) -> Result<V
 const BENCH_COMMAND: &str = "crates/sake-bench/src/command.rs";
 /// ゲートの効き目を確かめる実行が、測り直さずに上で測った値を使う引数。
 const MEASURED: &str = "--measured \"$result\"";
-/// 変更前と変更後を同じ作り方で作る輪。
-const BUILT_SAME: &str = "for tree in \"$before\" .; do\n    (cd \"$tree\" && CARGO_TARGET_DIR=\"$PWD/target\" cargo build -p sake-node --target wasm32-unknown-unknown --release --locked)\n    (cd \"$tree\" && CARGO_TARGET_DIR=\"$PWD/target\" cargo build -p sake-cli --release --locked)\ndone\n";
+/// 変更前と変更後を同じ作り方で、並べて作る所。
+const BUILT_SAME: &str = "(build \"$before\") > target/bench/before.log 2>&1 &\nbuilding=$!\n(build .)\nif ! wait \"$building\"; then\n";
 
 /// bench のジョブの時間 (2026-12-20 こた「今後はbenchがネックに」): Cachegrind を同時に動かし、ゲートの効き目の確認は
 /// シナリオを動かし直さない。
@@ -294,7 +294,7 @@ fn bench_time(repo: &Repo, sh: &str, report: &mut Report) {
             report.add(BENCH_SH, at.saturating_add(1), "前後の比較の効き目の確認が全てのシナリオを測り直している。--ab-only で一つにする");
         }
     }
-    if !sh.contains(BUILT_SAME) {
+    if !sh.contains(BUILT_SAME) || sh.matches("cargo build ").count() != 2 {
         report.add(BENCH_SH, 1, "変更前と変更後の sake_node.wasm と sake を同じ作り方で作っていない (作り方が違うと、前後の比較が設定の差を測る)");
     }
 }
@@ -316,7 +316,7 @@ pub(crate) fn every_ab_slowed(repo: &mut Repo) {
 
 /// 自己試験: 変更後を、変更前と違う作り方で作る。
 pub(crate) fn built_differently(repo: &mut Repo) {
-    repo.edit(BENCH_SH, |text| text.replace("for tree in \"$before\" .; do", "for tree in \"$before\"; do"));
+    repo.edit(BENCH_SH, |text| text.replace("\n(build .)\n", "\ncargo build -p sake-cli --release --locked\n"));
 }
 
 /// リポジトリに置かない数の表 (以前の置き場所)。
