@@ -53,7 +53,7 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM l
         }
         if (msg == WM_DESTROY || msg == WM_NCDESTROY || msg == WM_DRAWCLIPBOARD) {
             put(" opened=");
-            put_hex(window_name(GetOpenClipboardWindow()));
+            put_hex(window_name(open_clipboard_window()));
             put(" count=");
             put_hex((DWORD)CountClipboardFormats());
         }
