@@ -431,6 +431,34 @@ fn a_fault_after_a_lazy_statepoint_writes_the_flags_the_loop_made() {
     }
 }
 
+/// 整数の読み書き一回ずつを含む命令で、読み出しの失敗、書き込みの失敗、
+/// 成功、コードへの書き込みのいずれも、共有された抜け道が参照実行器と同じ状態を返す。
+#[test]
+fn shared_memory_fault_exit_preserves_the_state_before_the_instruction() {
+    use sake_cpu::{Cpu, Flags, Reg};
+    use sake_cpu::exec::{Exit, run};
+    use super::harness::{CODE, Ram};
+    // inc eax; add [edi], eax; jmp $
+    let code = [0x40u8, 0x01, 0x07, 0xEB, 0xFE];
+    for (address, writable, faults) in [
+        (0u32, false, true), (CODE + 0x800, false, true),
+        (DATA, false, false), (CODE + 0x800, true, false),
+    ] {
+        let mut ram = Ram::new(writable);
+        ram.bytes[..code.len()].copy_from_slice(&code);
+        let mut cpu = Cpu::new(CODE);
+        cpu.set_reg(Reg::Eax, 7);
+        cpu.set_reg(Reg::Edi, address);
+        cpu.flags = Flags::from_bits(Flags::CF | Flags::OF | Flags::ZF);
+        let (mut reference_cpu, mut reference_ram) = (cpu, ram.clone());
+        let reference = run(&mut reference_cpu, &mut reference_ram, None, 8);
+        assert_eq!(matches!(reference.exit, Exit::Fault(_)), faults);
+        assert_eq!(reference.steps, if faults { 1 } else { 8 });
+        let translator = ram_matches(&ram, cpu, 8);
+        assert!(translator.stats().optimized_steps > 0, "{:?}", translator.stats());
+    }
+}
+
 /// 周を繰り返さないブロック (`cmp eax, ecx; jb`、`mov eax, ebx; jmp`) は、値を使うレジスタだけを入口で
 /// 読み、他のレジスタは読まず、変えないレジスタは書かない。周を繰り返すブロック (`nop; inc eax; dec ecx; jnz 先頭`) は、変える
 /// レジスタ (EAX・ECX) を読み、入口の値のまま残るレジスタは読まない。
