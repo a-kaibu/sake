@@ -87,6 +87,7 @@ mod procs;
 mod real;
 mod records;
 mod security;
+mod shading;
 mod single;
 mod stack;
 mod threads;

@@ -1,7 +1,8 @@
 //! 頂点シェーダーの答えから、塗る三角形 ([`Face`]) を作る。
 //!
 //! CI の Windows の描画装置 (Microsoft Basic Render Driver) の規則 (guest/d3d11draw.golden):
-//! - 三角形は、同次の座標で範囲の端 (左・右・上・下・手前・奥) を越える頂点があるときだけ、越えた端で順に切る。切った点の値は、内の頂点から
+//! - 三角形の頂点は、面の上で一番左 (同じなら一番下) のものから数える。平面の元と、切った多角形を分ける扇の要は、この順の初めの頂点。
+//! - 三角形は、同次の座標で範囲の端 (手前・奥・左・右・上・下) を越える頂点があるときだけ、越えた端で順に切る。切った点の値は、内の頂点から
 //!   外の頂点へ向けて補間する。
 //! - 頂点の位置は w で割って描く範囲へ写し、1/256 画素へ、半分は偶数へ丸める。画素の値の平面は丸めた位置から求める。
 //! - 頂点の値は 1/w を掛けて平面にし、画素ごとに 1/w の平面で割る。
@@ -59,12 +60,12 @@ impl Point {
     /// 頂点 `corner`。
     ///
     /// # 契約
-    /// - 後: 左・右・上・下・手前・奥の順の隔たりを持つ @test(cut_faces_cover_the_same_pixels)
+    /// - 後: 手前・奥・左・右・上・下の順の隔たりを持つ @test(cut_faces_cover_the_same_pixels)
     ///
     /// 篩型で絞らない: 値はどの値でも
     fn of(corner: &Corner<'_>) -> Self {
         let position @ [x, y, z, w] = corner.position;
-        Point { position, depths: [w + x, w - x, w - y, w + y, z, w - z], values: corner.values.to_vec() }
+        Point { position, depths: [z, w - z, w + x, w - x, w - y, w + y], values: corner.values.to_vec() }
     }
 
     /// 自らと、`side` 番の端の外の `outer` を結ぶ辺の、端の上の点。
@@ -199,6 +200,16 @@ impl Face {
     }
 }
 
+/// 面の上の `next` が `best` より先の頂点か。
+///
+/// # 契約
+/// - 後: 左か、同じ左で下なら `true` @test(cut_faces_cover_the_same_pixels) @test(sake::guests d3d11draw::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 位置はどの値でも (比べるだけ)
+fn leads([x, y]: [f32; 2], [left, bottom]: [f32; 2]) -> bool {
+    x < left || (x == left && y > bottom)
+}
+
 /// 頂点 `corners` の三角形を、範囲 `view` で切って塗る三角形に分けたもの。`clips` は手前と奥でも切るか。
 ///
 /// # 契約
@@ -206,12 +217,15 @@ impl Face {
 ///
 /// 篩型で絞らない: 値はどの値でも
 pub(super) fn faces(corners: &[Corner<'_>; 3], view: &Viewport, cull: Cull, clips: bool) -> Vec<Face> {
-    let sides = if clips { 6 } else { 4 };
+    let first = if clips { 0 } else { 2 };
     let mut points: Vec<Point> = corners.iter().map(Point::of).collect();
     if points.iter().flat_map(|point| point.depths).any(f32::is_nan) {
         return Vec::new();
     }
-    for side in 0..sides {
+    let places: Vec<[f32; 2]> = points.iter().map(|point| Spot::of(point, view).grid).collect();
+    let leftmost = places.iter().enumerate().reduce(|best, next| if leads(*next.1, *best.1) { next } else { best });
+    points.rotate_left(leftmost.map_or(0, |(at, _)| at));
+    for side in first..6 {
         let outside = |point: &&Point| point.depths.get(side).is_some_and(|depth| *depth < 0.0);
         match points.iter().filter(outside).count() {
             0 => {}
@@ -219,16 +233,7 @@ pub(super) fn faces(corners: &[Corner<'_>; 3], view: &Viewport, cull: Cull, clip
             _ => points = within(&points, side),
         }
     }
-    let mut spots: Vec<Spot> = points.iter().filter(|point| point.position.last().is_some_and(|w| *w > 0.0)).map(|point| Spot::of(point, view)).collect();
-    if points.len() == 3 {
-        // 切らない三角形の平面の元は、一番左 (同じなら一番上) の頂点。
-        let rank = |spot: &Spot| spot.grid;
-        let first = (0..spots.len()).reduce(|best, at| {
-            let [here, there] = [at, best].map(|at| spots.get(at).map(rank));
-            if here < there { at } else { best }
-        });
-        spots.rotate_left(first.unwrap_or(0));
-    }
+    let spots: Vec<Spot> = points.iter().filter(|point| point.position.last().is_some_and(|w| *w > 0.0)).map(|point| Spot::of(point, view)).collect();
     let Some((base, rest)) = spots.split_first() else { return Vec::new() };
     rest.windows(2).filter_map(|pair| if let [here, next] = pair { Face::new([base, here, next], cull) } else { None }).collect()
 }

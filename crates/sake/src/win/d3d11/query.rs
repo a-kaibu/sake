@@ -184,8 +184,12 @@ pub(super) fn query_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)) -
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, (u32, u32), Progress) -> Result<Reply, End>)]
 fn advance(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (this, query): (u32, u32), progress: Progress) -> Result<Reply, End> {
-    ctx.dll().context(api, this)?;
-    let (id, _) = ctx.dll().query(api, query)?;
+    let context = ctx.dll().context(api, this)?;
+    let (id, found) = ctx.dll().query(api, query)?;
+    if !matches!(found.kind, 0 | 2 | 3) {
+        let counting = &mut ctx.dll_mut().pipeline_mut(context)?.counting;
+        if progress == Progress::Open { counting.insert(id) } else { counting.remove(&id) };
+    }
     if let Kind::Child(Child::Query(query)) = &mut ctx.dll_mut().object_mut(id)?.kind {
         query.progress = progress;
     }

@@ -193,7 +193,7 @@ fn floor(value: f32) -> i32 {
 ///
 /// 篩型で絞らない: 大きい値も 1 を超える割合になるだけ
 #[flux_rs::spec(fn(u16) -> f32)]
-fn mixed_share(value: u16) -> f32 {
+pub(in crate::win) fn mixed_share(value: u16) -> f32 {
     let value = f32::from(value);
     (value + value * (1.0 / 255.0)) / 32_768.0
 }

@@ -3,9 +3,12 @@
 //! CI の Windows の描画装置 (Microsoft Basic Render Driver) の規則 (guest/d3d11draw.golden):
 //! - 四つの 8 ビットの描く先は、色を先に 8 ビットへ (最も近い値、半分は偶数へ) 丸め、値を 256 倍、係数を 257 倍した 16 ビットどうしの
 //!   積の上の 16 ビットを足して、256 分の 1 へ四捨五入する。係数が 1 の値はそのまま 256 倍。
+//!   色とアルファの係数か演算が (アルファの要素で見て) 違うときと、飽和の係数を使うときは、丸めずに 0 と 1 の間に収めた色を単精度で混ぜ、
+//!   最後に 8 ビットへ丸める。
 //! - 深さは描く範囲の手前と奥の間に収め、単精度のまま比べて書く。
 
 use super::math::unit;
+use super::paint::Pixels;
 
 /// 四つの値 (赤・緑・青・アルファ)。
 type Four<T> = [T; 4];
@@ -173,6 +176,14 @@ pub(in crate::win) struct Test {
 pub(super) type Deep = [u8; 8];
 
 impl Test {
+    /// どの画素も描いてよいか。
+    ///
+    /// # 契約
+    /// - 後: 深さもステンシルも常に通るなら真 @test(blend_words_are_the_measured_ones)
+    pub(in crate::win) fn always(&self) -> bool {
+        self.depth.is_none_or(|(compare, _)| compare == Compare::Always) && self.stencil.is_none_or(|stencil| stencil.sides.iter().all(|side| side.compare == Compare::Always))
+    }
+
     /// 深さ `depth` の、表なら `front` の画素を、在る画素 `pixel` と試して書く。
     ///
     /// # 契約
@@ -181,7 +192,7 @@ impl Test {
     ///
     /// 篩型で絞らない: 値はどの値でも
     pub(super) fn draw(&self, depth: f32, front: bool, pixel: &mut Deep) -> bool {
-        let [a, b, c, d, stencil, spare @ ..] = *pixel;
+        let [a, b, c, d, stencil, e, f, g] = *pixel;
         let old = f32::from_le_bytes([a, b, c, d]);
         let near = self.depth.is_none_or(|(compare, _)| compare.holds(depth, old));
         let (seen, made) = match &self.stencil {
@@ -200,7 +211,6 @@ impl Test {
         let drawn = seen && near;
         let kept = if drawn && self.depth.is_some_and(|(_, writes)| writes) { depth } else { old };
         let [a, b, c, d] = kept.to_le_bytes();
-        let [e, f, g] = spare;
         *pixel = [a, b, c, d, made, e, f, g];
         drawn
     }
@@ -253,6 +263,40 @@ impl Weight {
             15 => Weight::Given(true),
             _ => return None,
         })
+    }
+
+    /// アルファの要素での係数。
+    ///
+    /// # 契約
+    /// - 後: 色の係数はアルファの係数、他はそのまま @test(uneven_mixes_keep_the_fraction)
+    const fn alone(self) -> Self {
+        match self {
+            Weight::Source(rest) => Weight::SourceAlpha(rest),
+            Weight::Target(rest) => Weight::TargetAlpha(rest),
+            other => other,
+        }
+    }
+
+    /// 要素 `part` の、1 を全てとする係数。
+    ///
+    /// # 契約
+    /// - 後: Direct3D の係数の式の値 @test(uneven_mixes_keep_the_fraction) @test(sake::guests d3d11draw::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (外は 0)
+    fn share(self, part: usize, source: &Four<f32>, target: &Four<f32>, given: &Four<f32>) -> f32 {
+        let pick = |of: &Four<f32>, part: usize| of.get(part).copied().unwrap_or(0.0);
+        let (share, rest) = match self {
+            Weight::Zero => (0.0, false),
+            Weight::One => (1.0, false),
+            Weight::Source(rest) => (pick(source, part), rest),
+            Weight::SourceAlpha(rest) => (pick(source, 3), rest),
+            Weight::TargetAlpha(rest) => (pick(target, 3), rest),
+            Weight::Target(rest) => (pick(target, part), rest),
+            Weight::Saturated if part == 3 => (1.0, false),
+            Weight::Saturated => (pick(source, 3).min(1.0 - pick(target, 3)), false),
+            Weight::Given(rest) => (pick(given, part), rest),
+        };
+        if rest { 1.0 - share } else { share }
     }
 
     /// 要素 `part` の値 `value` に、係数を掛けたもの (値の 1 が 256)。
@@ -328,6 +372,17 @@ pub(in crate::win) struct Mix {
     pub(in crate::win) join: Join,
 }
 
+impl Mix {
+    /// 色のこの混ぜ方とアルファの `alpha` が一つの式で、飽和の係数が無いか。
+    ///
+    /// # 契約
+    /// - 後: アルファの要素での係数と演算が同じで、飽和の係数を使わなければ `true` @test(uneven_mixes_keep_the_fraction)
+    fn even(&self, alpha: &Mix) -> bool {
+        let sides = [self.source, self.target];
+        self.join == alpha.join && sides.map(Weight::alone) == [alpha.source, alpha.target].map(Weight::alone) && !sides.contains(&Weight::Saturated)
+    }
+}
+
 /// 描く先への書き方。
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(in crate::win) struct Merge {
@@ -360,6 +415,56 @@ impl Merge {
         self.mixes.is_none() && matches!(self.mask, [true, true, true, true])
     }
 
+    /// 元の色の語 `source` を、並び `pixels` の画素 `line` に混ぜる。
+    ///
+    /// # 契約
+    /// - 後: 8 ビットの並びは [`Merge::bytes`]、単精度の並びは書く要素の語がそのまま @test(blend_words_are_the_measured_ones) @test(sake::guests d3d11draw::the_default_host_matches_windows)
+    /// - 変える: line
+    ///
+    /// 篩型で絞らない: 値はどの値でも
+    pub(super) fn pixel(&self, pixels: Pixels, source: Four<u32>, line: &mut [u8]) {
+        match (pixels, line.first_chunk_mut::<4>()) {
+            (Pixels::Rgba, Some(pixel)) => self.bytes(source.map(f32::from_bits), pixel),
+            (Pixels::Bgra, Some(pixel)) => {
+                let [blue, green, red, alpha] = *pixel;
+                let mut made = [red, green, blue, alpha];
+                self.bytes(source.map(f32::from_bits), &mut made);
+                let [red, green, blue, alpha] = made;
+                *pixel = [blue, green, red, alpha];
+            }
+            (Pixels::Singles | Pixels::Single, _) => {
+                for ((old, new), wanted) in line.as_chunks_mut::<4>().0.iter_mut().zip(source).zip(self.mask) {
+                    if wanted {
+                        *old = new.to_le_bytes();
+                    }
+                }
+            }
+            (_, None) => {}
+        }
+    }
+
+    /// 単精度で混ぜた色。
+    ///
+    /// # 契約
+    /// - 後: 0 と 1 の間に収めて 8 ビットへ丸めた値 @test(uneven_mixes_keep_the_fraction) @test(sake::guests d3d11draw::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 値はどの値でも
+    fn fine([color, alpha]: [&Mix; 2], source: &Four<f32>, target: &Four<f32>, given: &Four<f32>) -> Four<u8> {
+        let mut made = [0; 4];
+        for (part, ((made, new), old)) in made.iter_mut().zip(source).zip(target).enumerate() {
+            let mix = if part == 3 { alpha } else { color };
+            let (fresh, kept) = (new * mix.source.share(part, source, target, given), old * mix.target.share(part, source, target, given));
+            *made = byte(match mix.join {
+                Join::Add => fresh + kept,
+                Join::Subtract => fresh - kept,
+                Join::Reverse => kept - fresh,
+                Join::Min => new.min(*old),
+                Join::Max => new.max(*old),
+            });
+        }
+        made
+    }
+
     /// 元の色 `source` を、赤・緑・青・アルファの順の画素 `pixel` に混ぜる。
     ///
     /// # 契約
@@ -368,9 +473,11 @@ impl Merge {
     ///
     /// 篩型で絞らない: 値はどの値でも
     pub(super) fn bytes(&self, source: Four<f32>, pixel: &mut Four<u8>) {
-        let (source, under) = (source.map(byte), *pixel);
+        let (exact, source, under) = (source, source.map(byte), *pixel);
         let mut made = source;
-        if let Some([color, alpha]) = &self.mixes {
+        if let Some([color, alpha]) = &self.mixes && !color.even(alpha) {
+            made = Merge::fine([color, alpha], &exact.map(unit), &under.map(|part| f32::from(part) / 255.0), &self.factor);
+        } else if let Some([color, alpha]) = &self.mixes {
             let given = self.factor.map(byte);
             for (part, (made, old)) in made.iter_mut().zip(under).enumerate() {
                 let mix = if part == 3 { alpha } else { color };
@@ -412,6 +519,22 @@ mod tests {
     use super::{Join, Merge, Mix, Weight, byte};
 
     /// よく使う混ぜ方の、透けない色と透明な色。
+    #[test]
+    fn uneven_mixes_keep_the_fraction() {
+        let mix = |source: u32, target: u32| Mix { source: Weight::of(source).unwrap(), target: Weight::of(target).unwrap(), join: Join::Add };
+        assert!(mix(9, 10).even(&mix(7, 8)) && mix(3, 4).even(&mix(5, 6)));
+        assert!(!mix(5, 1).even(&mix(1, 2)) && !mix(11, 2).even(&mix(11, 2)));
+        let paint = |color: Mix, alpha: Mix, source: [f32; 4]| {
+            let mut pixel = [10, 20, 30, 40];
+            Merge { mixes: Some([color, alpha]), factor: [0.5; 4], mask: [true; 4] }.bytes(source, &mut pixel);
+            pixel
+        };
+        // 0.3 の色は 8 ビットに丸めると 76 だが、丸めずに 0.5 を掛けると 38.25、0.302 なら 38.505 になる。
+        assert_eq!(paint(mix(5, 1), mix(1, 2), [0.3, 0.302, 2.0, 0.5]), [38, 39, 128, 40]);
+        assert_eq!(paint(mix(11, 2), mix(11, 2), [1.0, 0.0, 0.5, 0.9]), [225, 20, 138, 255]);
+        assert_eq!(paint(mix(7, 8), mix(14, 15), [1.0, 0.0, 0.0, 1.0]), [48, 17, 25, 148]);
+    }
+
     #[test]
     fn blend_words_are_the_measured_ones() {
         let mix = |source: u32, target: u32| Mix { source: Weight::of(source).unwrap(), target: Weight::of(target).unwrap(), join: Join::of(1).unwrap() };

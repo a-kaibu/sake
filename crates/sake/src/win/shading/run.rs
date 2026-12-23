@@ -38,8 +38,6 @@ pub(super) enum Level<'a> {
     Slopes,
     /// 渡した段。
     Given(&'a Lane),
-    /// 0 番の段で、値と比べる。
-    Compared(&'a Lane),
 }
 
 /// 一つの要素ずつ `act` で求めた並び。
@@ -69,9 +67,9 @@ fn pair<F: Fn(u32, u32) -> u32>(a: &Lane, b: &Lane, act: F) -> Lane {
 /// 単精度の二つの並びから一つずつ `act` で求めた並び。
 ///
 /// # 契約
-/// - 後: どの番号も `act` の答えの語
+/// - 後: どの番号も `act` の答えの語。小さすぎる値は前も後も 0
 fn floats<F: Fn(f32, f32) -> f32>(a: &Lane, b: &Lane, act: F) -> Lane {
-    pair(a, b, |a, b| act(f32::from_bits(a), f32::from_bits(b)).to_bits())
+    pair(a, b, |a, b| math::flushed(act(math::real(a), math::real(b))))
 }
 
 /// 単精度の二つの並びを比べた真偽の並び。
@@ -79,7 +77,7 @@ fn floats<F: Fn(f32, f32) -> f32>(a: &Lane, b: &Lane, act: F) -> Lane {
 /// # 契約
 /// - 後: 真の番号は全てのビットが 1、偽は 0
 fn compared<F: Fn(f32, f32) -> bool>(a: &Lane, b: &Lane, act: F) -> Lane {
-    pair(a, b, |a, b| truth(act(f32::from_bits(a), f32::from_bits(b))))
+    pair(a, b, |a, b| truth(act(math::real(a), math::real(b))))
 }
 
 /// 真偽の語。
@@ -109,7 +107,7 @@ fn select(mask: &Lane, new: &Lane, old: &Lane) -> Lane {
 /// # 契約
 /// - 後: 並びの一つずつの答え @test(sake::guests d3d11draw::the_default_host_matches_windows)
 fn unary(op: Unary, a: &Lane) -> Lane {
-    let of = |act: fn(f32) -> f32| each(a, |a| act(f32::from_bits(a)).to_bits());
+    let of = |act: fn(f32) -> f32| each(a, |a| math::flushed(act(math::real(a))));
     match op {
         Unary::Move => *a,
         Unary::Exp => of(math::exp2),
@@ -150,6 +148,7 @@ fn binary(op: Binary, a: &Lane, b: &Lane) -> Lane {
         Binary::Or => pair(a, b, |a, b| a | b),
         Binary::Xor => pair(a, b, |a, b| a ^ b),
         Binary::AddInt => pair(a, b, u32::wrapping_add),
+        Binary::SubtractInt => pair(a, b, u32::wrapping_sub),
         Binary::EqualInt => pair(a, b, |a, b| truth(a == b)),
         Binary::UnequalInt => pair(a, b, |a, b| truth(a != b)),
         Binary::LessInt => signed(|a, b| a < b),
@@ -265,11 +264,12 @@ impl<'a> Machine<'a> {
                 }
             }
         };
+        // 印の無い値は、正規の数より小さくてもそのまま写る。
         match (read.absolute, read.negative) {
             (false, false) => value,
-            (false, true) => each(&value, |word| word ^ 0x8000_0000),
-            (true, false) => each(&value, |word| word & 0x7FFF_FFFF),
-            (true, true) => each(&value, |word| word | 0x8000_0000),
+            (false, true) => each(&value, |word| math::real(word).to_bits() ^ 0x8000_0000),
+            (true, false) => each(&value, |word| math::real(word).to_bits() & 0x7FFF_FFFF),
+            (true, true) => each(&value, |word| math::real(word).to_bits() | 0x8000_0000),
         }
     }
 
@@ -293,8 +293,8 @@ impl<'a> Machine<'a> {
             if !wanted {
                 continue;
             }
-            let value = if to.saturate { each(value, |word| math::unit(f32::from_bits(word)).to_bits()) } else { *value };
-            let mut put = |machine: &mut Self, more: usize, live: &Lane| {
+            let value = if to.saturate { each(value, |word| math::unit(math::real(word)).to_bits()) } else { *value };
+            let put = |machine: &mut Self, more: usize, live: &Lane| {
                 let register = match place {
                     Place::Temp(at) => machine.temps.get_mut(at.wrapping_add(more)),
                     Place::Output(at) => machine.outputs.get_mut(at.wrapping_add(more)),
@@ -357,7 +357,6 @@ impl<'a> Machine<'a> {
         let found = match &sample.lod {
             Lod::Slopes => from.sample(sample.view, sample.sampler, &at, Level::Slopes),
             Lod::Given(level) => from.sample(sample.view, sample.sampler, &at, Level::Given(&self.read(level, 0))),
-            Lod::Compared(value) => from.sample(sample.view, sample.sampler, &at, Level::Compared(&self.read(value, 0))),
         };
         let made = sample.parts.map(|part| found.get(part).copied().unwrap_or(NONE));
         self.write(&sample.to, &made, live);

@@ -11,6 +11,7 @@ mod context;
 mod copy;
 pub(in crate::win) mod create;
 pub(in crate::win) mod device;
+mod draw;
 pub(in crate::win) mod dxbc;
 mod encode;
 mod features;
@@ -29,10 +30,13 @@ mod unit;
 pub(in crate::win) mod view;
 pub mod vtables;
 
+use std::rc::Rc;
+
 use self::bind::Pipeline;
 use self::dxbc::Stage;
 use self::query::Query;
 use self::resource::Resource;
+use self::shader::{Place, Shader};
 use self::states::{Class, State};
 use self::view::{Role, View};
 
@@ -53,9 +57,9 @@ pub(in crate::win) enum Kind {
     /// ID3D11Query・ID3D11Predicate。
     Query(Query),
     /// ID3D11VertexShader・ID3D11PixelShader。
-    Shader(Stage),
+    Shader(Shader),
     /// ID3D11InputLayout。
-    Layout,
+    Layout(Rc<Vec<Place>>),
 }
 
 impl Kind {
@@ -75,8 +79,8 @@ impl Kind {
             Kind::View(view) => Shape::View(view.role),
             Kind::State(state) => Shape::State(state.class),
             Kind::Query(query) => Shape::Query { predicate: query.predicate() },
-            Kind::Shader(stage) => Shape::Shader(*stage),
-            Kind::Layout => Shape::Layout,
+            Kind::Shader(shader) => Shape::Shader(shader.stage),
+            Kind::Layout(_) => Shape::Layout,
         }
     }
 
@@ -106,9 +110,9 @@ impl Kind {
             },
             Kind::Query(_) => &vtables::ID3D11QUERY,
             // どの段のシェーダも、表は ID3D11DeviceChild の並び。
-            Kind::Shader(Stage::Vertex) => &vtables::ID3D11VERTEXSHADER,
+            Kind::Shader(Shader { stage: Stage::Vertex, .. }) => &vtables::ID3D11VERTEXSHADER,
             Kind::Shader(_) => &vtables::ID3D11PIXELSHADER,
-            Kind::Layout => &vtables::ID3D11INPUTLAYOUT,
+            Kind::Layout(_) => &vtables::ID3D11INPUTLAYOUT,
         }
     }
 
@@ -119,7 +123,7 @@ impl Kind {
     pub(in crate::win) fn holding(&self) -> Vec<Id> {
         match self {
             Kind::Context(pipeline) => pipeline.all(),
-            Kind::Resource(_) | Kind::View(_) | Kind::State(_) | Kind::Query(_) | Kind::Shader(_) | Kind::Layout => Vec::new(),
+            Kind::Resource(_) | Kind::View(_) | Kind::State(_) | Kind::Query(_) | Kind::Shader(_) | Kind::Layout(_) => Vec::new(),
         }
     }
 }

@@ -18,6 +18,7 @@ use crate::win::dxgi::needs;
 use crate::win::dxgi::object::{Id, Kind, make, put};
 use crate::win::dxgi::{Dxgi, E_INVALIDARG, E_OUTOFMEMORY, S_FALSE};
 use crate::win::ole32::com::S_OK;
+use crate::win::shading::contents::Contents;
 
 /// D3D11_FORMAT_SUPPORT_TEXTURE2D。
 const TEXTURE_2D: u32 = 0x20;
@@ -134,7 +135,7 @@ fn buffer(desc: [u32; 6]) -> Result<Resource, Refused> {
     let level = super::store::Level { offset: 0, row: size, slice: size, size: [size, 1, 1] };
     Ok(Resource {
         shape: Shape::Buffer, desc: vec![size, desc[1], bind, cpu, misc, stride], format: 0, unit, mips: 1, array: 1, samples: 1,
-        usage, bind, cpu, misc, levels: vec![level], memory: Memory::Host(Vec::new()),
+        usage, bind, cpu, misc, levels: vec![level], memory: Memory::Host(Contents::default()),
     })
 }
 
@@ -227,7 +228,7 @@ fn texture(shape: Shape, texels: Texels, room: u32) -> Result<Resource, Refused>
         return Err(BAD);
     }
     let (levels, _) = layout(unit, size, count, array).ok_or(Refused::Answer(E_OUTOFMEMORY))?;
-    Ok(Resource { shape, desc: Vec::new(), format, unit, mips: count, array, samples, usage, bind, cpu, misc, levels, memory: Memory::Host(Vec::new()) })
+    Ok(Resource { shape, desc: Vec::new(), format, unit, mips: count, array, samples, usage, bind, cpu, misc, levels, memory: Memory::Host(Contents::default()) })
 }
 
 /// D3D11_TEXTURE2D_DESC から資源を組む。
@@ -265,7 +266,7 @@ pub(in crate::win) fn back_buffer([width, height]: [u32; 2], format: u32) -> Res
     let resource = plane([width, height, 1, 1, format, 1, 0, 0, BIND_SHADER | BIND_TARGET, 0, 0])?;
     let len = total(&resource).filter(|len| *len <= i32::MAX.unsigned_abs()).and_then(|len| usize::try_from(len).ok());
     let len = len.ok_or(Refused::Answer(E_OUTOFMEMORY))?;
-    Ok(Resource { memory: Memory::Host(vec![0; len]), ..resource })
+    Ok(Resource { memory: Memory::Host(Contents::of(vec![0; len])), ..resource })
 }
 
 /// D3D11_TEXTURE3D_DESC から資源を組む。
@@ -294,7 +295,7 @@ fn volume(desc: [u32; 9]) -> Result<Resource, Refused> {
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&Resource) -> Option<u32>)]
-fn total(resource: &Resource) -> Option<u32> {
+pub(super) fn total(resource: &Resource) -> Option<u32> {
     if resource.shape == Shape::Buffer {
         return resource.levels.first().map(|level| level.slice);
     }
@@ -323,7 +324,7 @@ fn settle(ctx: &mut Ctx<'_, '_, Dxgi>, device: Id, mut resource: Resource) -> Re
         Memory::Guest(base)
     } else {
         let len = usize::try_from(len).map_err(|_| crate::win::state("資源の中身の長さ"))?;
-        Memory::Host(vec![0; len])
+        Memory::Host(Contents::of(vec![0; len]))
     };
     make(ctx, Kind::Child(Child::Resource(Box::new(resource))), vec![device], Vec::new()).map(Some)
 }

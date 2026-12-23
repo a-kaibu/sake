@@ -4,8 +4,8 @@ use crate::win::single::{narrow, nearest_f32, trunc_i32};
 
 /// 2 の自然対数。
 const LN_2: f64 = core::f64::consts::LN_2;
-/// 指数の級数の項の数 (小数の部分の半分までなら、倍精度の桁に届く)。
-const EXP_TERMS: u32 = 14;
+/// 指数の級数の係数 (階乗の逆数)。
+const SHARES: [f32; 8] = [1.0, 1.0, 1.0 / 2.0, 1.0 / 6.0, 1.0 / 24.0, 1.0 / 120.0, 1.0 / 720.0, 1.0 / 5040.0];
 /// 対数の級数の、一番高い次数。
 const LOG_DEGREE: u32 = 21;
 /// 2^31。
@@ -18,7 +18,7 @@ const HIGH: f32 = 2_147_483_648.0;
 ///
 /// 篩型で絞らない: 値はどの値でも
 pub(super) const fn unit(value: f32) -> f32 {
-    value.max(0.0).min(1.0)
+    if value > 0.0 { value.min(1.0) } else { 0.0 }
 }
 
 /// 小数を捨てた、符号のある整数。
@@ -75,10 +75,32 @@ pub(super) fn from_uint(value: u32) -> f32 {
     nearest_f32(i64::from(value))
 }
 
-/// 2 の `value` 乗。
+/// 語 `word` の単精度の値。
 ///
 /// # 契約
-/// - 後: 最も近い単精度の値。大きすぎれば無限、小さすぎれば 0、NaN は NaN @test(powers_and_logarithms_meet)
+/// - 後: 正規の数より小さい値は、符号を保った 0 @test(small_values_are_zero)
+///
+/// 篩型で絞らない: 語はどの値でも
+pub(super) const fn real(word: u32) -> f32 {
+    f32::from_bits(if word & 0x7F80_0000 == 0 { word & 0x8000_0000 } else { word })
+}
+
+/// 計算の答え `value` の語。
+///
+/// # 契約
+/// - 後: 正規の数より小さい値は、符号を保った 0 @test(small_values_are_zero)
+///
+/// 篩型で絞らない: 値はどの値でも
+pub(super) const fn flushed(value: f32) -> u32 {
+    real(value.to_bits()).to_bits()
+}
+
+/// 2 の `value` 乗。
+///
+/// CI の Windows の描画装置と同じ計算: 半分を足した床を整数の部分とし、残りの自然対数の底の冪を 7 次まで単精度で求める。
+///
+/// # 契約
+/// - 後: 大きすぎれば無限、小さすぎれば 0、NaN は NaN @test(powers_and_logarithms_meet)
 ///
 /// 篩型で絞らない: 値はどの値でも
 pub(super) fn exp2(value: f32) -> f32 {
@@ -88,17 +110,42 @@ pub(super) fn exp2(value: f32) -> f32 {
     if value >= 128.0 {
         return f32::INFINITY;
     }
-    if value < -150.0 {
+    if value < -127.0 {
         return 0.0;
     }
-    let whole = value.round_ties_even();
-    let rest = f64::from(value - whole) * LN_2;
-    let mut sum = 1.0;
-    for term in (1..EXP_TERMS).rev() {
-        sum = 1.0 + sum * rest / f64::from(term);
+    let whole = (value + 0.5).floor();
+    let rest = (value - whole) * core::f32::consts::LN_2;
+    let mut sum = SHARES.iter().rev().fold(0.0f32, |sum, share| sum * rest + share);
+    // 2^128 は一つの単精度の値に無いので、半分ずつ掛ける。
+    let whole = trunc_i32(whole);
+    for power in [whole >> 1, whole.saturating_sub(whole >> 1)] {
+        sum *= f32::from_bits(power.saturating_add(127).unsigned_abs() << 23);
     }
-    let power = u64::from(trunc_i32(whole).saturating_add(1023).unsigned_abs());
-    narrow(sum * f64::from_bits(power << 52))
+    sum
+}
+
+/// 長さの二乗 `square` から、標本する段を求める。
+///
+/// CI の Windows の描画装置の計算: 二乗の仮数 m の対数を 2 (y + y³/3) / ln 2 (y = (m - 1) / (m + 1)) とし、半分を 1/256 へ四捨五入する。
+///
+/// # 契約
+/// - 前: `square` は負でない @caller
+/// - 後: 1/256 の段。0 は最も小さい段 @test(levels_follow_the_length)
+///
+/// 篩型で絞らない: 値はどの値でも
+pub(super) fn level(square: f32) -> f32 {
+    if square < f32::MIN_POSITIVE {
+        return f32::MIN;
+    }
+    if square.is_nan() || square == f32::INFINITY {
+        return f32::MAX;
+    }
+    let bits = square.to_bits();
+    let power = f64::from((bits >> 23).cast_signed().saturating_sub(127));
+    let mantissa = f64::from(f32::from_bits((bits & 0x007F_FFFF) | 0x3F80_0000));
+    let share = (mantissa - 1.0) / (mantissa + 1.0);
+    let whole = power + (share + share * share * share / 3.0) * (2.0 / LN_2);
+    narrow((whole * 128.0 + 0.5).floor() / 256.0)
 }
 
 /// 2 を底とする `value` の対数。
@@ -112,7 +159,7 @@ pub(super) fn log2(value: f32) -> f32 {
         return f32::NEG_INFINITY;
     }
     if value.is_nan() || value < 0.0 {
-        return f32::NAN;
+        return f32::from_bits(u32::MAX);
     }
     if value == f32::INFINITY {
         return value;
@@ -134,7 +181,15 @@ pub(super) fn log2(value: f32) -> f32 {
 
 #[cfg(test)]
 mod tests {
-    use super::{exp2, from_int, from_uint, int, log2, uint, unit};
+    use super::{exp2, flushed, from_int, from_uint, int, level, log2, real, uint, unit};
+
+    /// 正規の数より小さい値だけが、符号を保った 0 になる。
+    #[test]
+    fn small_values_are_zero() {
+        let words = [1, 0x807F_FFFF, 0x0080_0000, 0x7F80_0001, 0x8000_0000];
+        assert_eq!(words.map(|word| real(word).to_bits()), [0, 0x8000_0000, 0x0080_0000, 0x7F80_0001, 0x8000_0000]);
+        assert_eq!(flushed(f32::MIN_POSITIVE / 2.0), 0);
+    }
 
     /// 整数との写しは端で止まる。
     #[test]
@@ -143,6 +198,14 @@ mod tests {
         assert_eq!([f32::NAN, -1.0, 1.9, 3e9, 5e9, 2_147_483_648.0].map(uint), [0, 0, 1, 3_000_000_000, u32::MAX, 0x8000_0000]);
         assert_eq!([f32::NAN, -1.0, 0.25, 7.0].map(unit), [0.0, 0.0, 0.25, 1.0]);
         assert_eq!((from_int(-7), from_uint(u32::MAX)), (-7.0, 4_294_967_296.0));
+    }
+
+    /// 段は長さの対数で、仮数が 2 に近いほど対数より小さい。
+    #[test]
+    fn levels_follow_the_length() {
+        assert_eq!([0.0, 1.0, 4.0, 65536.0].map(level), [f32::MIN, 0.0, 1.0, 8.0]);
+        // 二乗の対数の 128 倍は 509.546 と 1529.705。
+        assert_eq!([2.0f32.powf(509.546 / 128.0), 2.0f32.powf(1529.705 / 128.0)].map(level), [509.0 / 256.0, 1529.0 / 256.0]);
     }
 
     /// 2 の冪は整数で正確で、対数はその逆。

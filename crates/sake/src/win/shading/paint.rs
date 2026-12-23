@@ -5,12 +5,11 @@
 use std::ops::Range;
 use std::rc::Rc;
 
-use super::contents::Contents;
-use super::math;
+use super::contents::Painter;
 use super::mesh::{Corner, Cull, Face, Viewport, faces};
-use super::output::{Merge, Test};
+use super::output::{Deep, Merge, Test};
 use super::program::{Code, PARTS, System};
-use super::run::{ACROSS, LANES, Lane, Level, Machine, NONE, Register, Sampling};
+use super::run::{ACROSS, LANES, Level, Machine, NONE, Register, Sampling};
 use super::texture::{Sampler, Texture};
 use crate::guest::host_len;
 
@@ -86,6 +85,8 @@ pub(in crate::win) enum Pixels {
     Bgra,
     /// 赤・緑・青・アルファの単精度。
     Singles,
+    /// 赤だけの単精度。
+    Single,
 }
 
 impl Pixels {
@@ -95,7 +96,7 @@ impl Pixels {
     /// - 後: 並びの一画素の大きさ
     const fn size(self) -> usize {
         match self {
-            Pixels::Rgba | Pixels::Bgra => 4,
+            Pixels::Rgba | Pixels::Bgra | Pixels::Single => 4,
             Pixels::Singles => 16,
         }
     }
@@ -136,9 +137,37 @@ pub(in crate::win) struct Stream {
 #[derive(Clone, Debug)]
 pub(in crate::win) struct Program {
     /// 命令。
-    pub(in crate::win) code: Rc<Code>,
+    code: Rc<Code>,
     /// 定数のバッファの口ごとの中身。
-    pub(in crate::win) constants: Vec<Vec<[u32; PARTS]>>,
+    constants: Vec<Vec<[u32; PARTS]>>,
+}
+
+impl Program {
+    /// 命令 `code` と、番号と中身の組 `constants`。
+    ///
+    /// # 契約
+    /// - 後: 組の無い口は 0 を読む @test(a_drawn_square_samples_an_unpainted_target)
+    pub(in crate::win) fn new(code: Rc<Code>, constants: Vec<(u32, Vec<[u32; PARTS]>)>) -> Self {
+        Program { code, constants: placed(constants) }
+    }
+}
+
+/// 番号と値の組を、番号の位置に置いた並び。
+///
+/// # 契約
+/// - 後: 組の無い番号は既定の値 @test(a_drawn_square_samples_an_unpainted_target)
+fn placed<T: Default>(pairs: Vec<(u32, T)>) -> Vec<T> {
+    let mut made = Vec::new();
+    for (slot, value) in pairs {
+        let slot = host_len(slot);
+        if made.len() <= slot {
+            made.resize_with(slot.saturating_add(1), T::default);
+        }
+        if let Some(place) = made.get_mut(slot) {
+            *place = value;
+        }
+    }
+    made
 }
 
 /// 三角形を描く命令。
@@ -148,18 +177,16 @@ pub(in crate::win) struct Draw {
     pub(in crate::win) vertex: Program,
     /// 画素シェーダー。
     pub(in crate::win) pixel: Program,
-    /// 資源の口ごとのテクスチャ。
-    pub(in crate::win) textures: Vec<Option<Texture>>,
-    /// 取り方の口ごとの取り方。
-    pub(in crate::win) samplers: Vec<Sampler>,
+    /// 資源の口の番号とテクスチャ。
+    pub(in crate::win) textures: Vec<(u32, Texture)>,
+    /// 取り方の口の番号と取り方。
+    pub(in crate::win) samplers: Vec<(u32, Sampler)>,
     /// 頂点の要素。
     pub(in crate::win) elements: Vec<Element>,
     /// 頂点のバイト。
     pub(in crate::win) streams: Vec<Stream>,
     /// 三つずつ三角形になる、頂点の番号 (列の始まりから)。
     pub(in crate::win) indices: Vec<u32>,
-    /// 列の始まりの頂点の番号。
-    pub(in crate::win) base: u32,
     /// 描く範囲。
     pub(in crate::win) view: Viewport,
     /// 塗ってよい列と行。
@@ -195,16 +222,16 @@ impl Action {
     pub(super) fn depth(&self) -> usize {
         match self {
             Action::Fill(..) => 0,
-            Action::Draw(draw) => draw.textures.iter().flatten().map(|texture| texture.memory.depth()).max().unwrap_or(0),
+            Action::Draw(draw) => draw.textures.iter().map(|(_, texture)| texture.memory.depth()).max().unwrap_or(0),
         }
     }
 
-    /// 描く先のバイト `planes` に塗る。
+    /// 描く先のバイト `planes` に塗る。標本する中身は `painter` が塗る。
     ///
     /// # 契約
     /// - 後: 命令の画素だけが変わる @test(fills_keep_the_masked_bits) @test(a_drawn_square_samples_an_unpainted_target)
-    /// - 変える: planes
-    pub(super) fn paint(&self, planes: &mut [Vec<u8>]) {
+    /// - 変える: painter, planes
+    pub(super) fn paint(&self, painter: &mut Painter, planes: &mut [Vec<u8>]) {
         match self {
             Action::Fill(at, fill) => {
                 if let Some(plane) = planes.get_mut(*at) {
@@ -212,8 +239,8 @@ impl Action {
                 }
             }
             Action::Draw(draw) => {
-                if let [color, rest @ ..] = planes {
-                    draw.paint(color, rest.first_mut().map_or(&mut [], |deep| deep.as_mut_slice()));
+                if let Some((color, rest)) = planes.split_first_mut() {
+                    draw.paint(painter, color, rest.first_mut().map_or(&mut [], |deep| deep.as_mut_slice()));
                 }
             }
         }
@@ -268,7 +295,7 @@ struct Sheets<'a> {
     /// 資源の口ごとの、テクスチャと今のバイト。
     textures: Vec<Option<(&'a Texture, Rc<Vec<u8>>)>>,
     /// 取り方の口ごとの取り方。
-    samplers: &'a [Sampler],
+    samplers: Vec<Option<&'a Sampler>>,
 }
 
 impl Sampling for Sheets<'_> {
@@ -277,7 +304,7 @@ impl Sampling for Sheets<'_> {
     /// # 契約
     /// - 後: 結び付けていない口は 0 @test(a_drawn_square_samples_an_unpainted_target)
     fn sample(&self, view: usize, sampler: usize, at: &Register, level: Level<'_>) -> Register {
-        let (Some(Some((texture, bytes))), Some(sampler)) = (self.textures.get(view), self.samplers.get(sampler)) else { return [NONE; PARTS] };
+        let (Some(Some((texture, bytes))), Some(Some(sampler))) = (self.textures.get(view), self.samplers.get(sampler)) else { return [NONE; PARTS] };
         texture.sample(bytes, sampler, at, level)
     }
 }
@@ -327,13 +354,6 @@ impl Draw {
                     }
                 }
             }
-            for (register, system) in &self.vertex.code.systems {
-                if let (System::Vertex, Some([number, ..])) = (system, machine.inputs.get_mut(*register)) {
-                    for (number, lane) in number.iter_mut().zip(0..) {
-                        *number = self.base.wrapping_add(u32::try_from(start).unwrap_or(u32::MAX)).wrapping_add(lane);
-                    }
-                }
-            }
             machine.run(&Nothing);
             let word = |register: usize, part: usize, lane: usize| {
                 let lanes = machine.outputs.get(register).and_then(|register| register.get(part));
@@ -373,24 +393,30 @@ impl Draw {
         if self.indices.len() > FEW || !self.merge.replaces() || self.pixel.code.discards || tested || *across != (0..surface.width) || *down != (0..surface.height) {
             return false;
         }
-        let mut left = vec![surface.width; usize::from(surface.height)];
+        let mut spans = vec![Vec::new(); usize::from(surface.height)];
         self.each(|face| {
-            for (left, y) in left.iter_mut().zip(0i64..) {
+            for (spans, y) in spans.iter_mut().zip(0i64..) {
                 let span = face.outline.span(y, i64::from(surface.width));
-                *left = left.saturating_sub(u16::try_from(span.end.saturating_sub(span.start)).unwrap_or(0));
+                spans.push((span.start, span.end));
             }
         });
-        // 一つの命令の、向かい合う辺を分け合う三角形は、同じ画素を二度覆わない。二つより多いなら重なりうるので、数えない。
-        self.indices.len() <= FEW && left.iter().all(|left| *left == 0)
+        spans.into_iter().all(|mut spans| {
+            spans.sort_unstable();
+            // 左から続けて塗れた所の端。
+            spans.into_iter().fold(0, |reached, (start, end)| if start <= reached { reached.max(end) } else { reached }) >= i64::from(surface.width)
+        })
     }
 
     /// 色の面 `color` と深さの面 `deep` に描く。
     ///
     /// # 契約
     /// - 後: 覆った画素だけを、三角形の順に、深さの試しと画素シェーダーと混ぜを通して塗る @test(a_drawn_square_samples_an_unpainted_target) @test(sake::guests d3d11draw::the_default_host_matches_windows)
-    /// - 変える: color, deep
-    fn paint(&self, color: &mut [u8], deep: &mut [u8]) {
-        let sheets = Sheets { textures: self.textures.iter().map(|texture| texture.as_ref().map(|texture| (texture, texture.memory.bytes()))).collect(), samplers: &self.samplers };
+    /// - 変える: painter, color, deep
+    fn paint(&self, painter: &mut Painter, color: &mut [u8], deep: &mut [u8]) {
+        let sheets = Sheets {
+            textures: placed(self.textures.iter().map(|(slot, texture)| (*slot, Some((texture, painter.bytes(&texture.memory))))).collect()),
+            samplers: placed(self.samplers.iter().map(|(slot, sampler)| (*slot, Some(sampler))).collect()),
+        };
         let mut machine = Machine::new(&self.pixel.code, &self.pixel.constants);
         let [across, down] = &self.bounds;
         self.each(|face| {
@@ -409,9 +435,109 @@ impl Draw {
                 let starts = spans.iter().filter(|span| !span.is_empty()).map(|span| span.start).min();
                 let (Some(start), Some(end)) = (starts, spans.iter().filter(|span| !span.is_empty()).map(|span| span.end).max()) else { continue };
                 for left in (start & !7..end).step_by(ACROSS) {
-                    self.block(face, front, [left, top], &spans, &mut machine, &sheets, (color, deep));
+                    self.block((face, front), [left, top], &spans, (&mut machine, &sheets), (color, deep));
                 }
             }
         });
+    }
+
+    /// 左上が `corner` の、横 [`ACROSS`] 縦 2 の画素の組を塗る。`spans` は二つの行の覆う列。
+    ///
+    /// # 契約
+    /// - 後: 覆って、試しを通り、捨てられない画素だけを塗る @test(a_drawn_square_samples_an_unpainted_target) @test(sake::guests d3d11draw::the_default_host_matches_windows)
+    /// - 変える: machine, color, deep
+    ///
+    /// 篩型で絞らない: 位置はどの値でも (面の外は塗らない)
+    fn block(&self, (face, front): (&Face, bool), corner: [u16; 2], spans: &[Range<u16>; 2], (machine, sheets): (&mut Machine<'_>, &Sheets<'_>), (color, deep): (&mut [u8], &mut [u8])) {
+        let places = Block(corner);
+        let mut wanted = [false; LANES];
+        for ((wanted, [x, y]), row) in wanted.iter_mut().zip(places.each()).zip(Block::ROWS) {
+            *wanted = spans.get(row).is_some_and(|span| span.contains(&x)) && y >= corner[1];
+        }
+        let code = &self.pixel.code;
+        let [near, far] = self.view.depths;
+        let depth = |[x, y]: [u16; 2]| face.depth.at(x, y).max(near.min(far)).min(far.max(near));
+        // 画素シェーダーが捨てもせず深さも書かないなら、試しは先にする。
+        let early = !code.discards && !code.depth;
+        let mut test = |wanted: &mut [bool; LANES], depths: &dyn Fn(usize, [u16; 2]) -> f32| {
+            let Some((surface, test)) = &self.deep else { return };
+            for ((lane, wanted), [x, y]) in wanted.iter_mut().enumerate().zip(places.each()) {
+                if *wanted {
+                    let column = usize::from(x);
+                    let line = surface.line(deep, usize::from(y), column..column.saturating_add(1), size_of::<Deep>());
+                    *wanted = line.first_chunk_mut().is_some_and(|pixel| test.draw(depths(lane, [x, y]), front, pixel));
+                }
+            }
+        };
+        if early {
+            test(&mut wanted, &|_, place| depth(place));
+        }
+        if wanted == [false; LANES] {
+            return;
+        }
+        let mut inverse = [1.0; LANES];
+        if let Some(plane) = &face.inverse {
+            inverse = places.each().map(|[x, y]| 1.0 / plane.at(x, y));
+        }
+        for ((register, part), plane) in code.reads.iter().zip(&face.values) {
+            if let Some(input) = machine.inputs.get_mut(*register).and_then(|register| register.get_mut(*part)) {
+                for ((input, [x, y]), inverse) in input.iter_mut().zip(places.each()).zip(inverse) {
+                    *input = (plane.at(x, y) * inverse).to_bits();
+                }
+            }
+        }
+        for (register, system) in &code.systems {
+            let System::Position = system;
+            if let Some([across, down, deep, w]) = machine.inputs.get_mut(*register) {
+                let into = across.iter_mut().zip(down).zip(deep.iter_mut().zip(w));
+                for ((((across, down), (deep, w)), [x, y]), inverse) in into.zip(places.each()).zip(inverse) {
+                    [*across, *down, *deep, *w] = [f32::from(x) + 0.5, f32::from(y) + 0.5, face.depth.at(x, y), inverse].map(f32::to_bits);
+                }
+            }
+        }
+        machine.run(sheets);
+        for (wanted, kept) in wanted.iter_mut().zip(machine.kept) {
+            *wanted &= kept != 0;
+        }
+        if !early {
+            let written = code.depth.then_some(machine.depth);
+            test(&mut wanted, &|lane, place| {
+                written.and_then(|written| written.get(lane).copied()).map_or_else(|| depth(place), |word| f32::from_bits(word).max(near.min(far)).min(far.max(near)))
+            });
+        }
+        let Some([red, green, blue, alpha]) = machine.outputs.first() else { return };
+        let (surface, pixels) = &self.color;
+        let sources = red.iter().zip(green).zip(blue.iter().zip(alpha));
+        for ((wanted, [x, y]), ((red, green), (blue, alpha))) in wanted.into_iter().zip(places.each()).zip(sources) {
+            if wanted {
+                let column = usize::from(x);
+                let line = surface.line(color, usize::from(y), column..column.saturating_add(1), pixels.size());
+                self.merge.pixel(*pixels, [*red, *green, *blue, *alpha], line);
+            }
+        }
+    }
+}
+
+/// 一度に進める画素の組の、左上の画素。
+#[derive(Clone, Copy, Debug)]
+struct Block([u16; 2]);
+
+impl Block {
+    /// 並びの番号ごとの、組の中の行。
+    const ROWS: [usize; LANES] = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1];
+
+    /// 並びの番号ごとの画素。
+    ///
+    /// # 契約
+    /// - 後: 上の行の左から [`ACROSS`] 個、下の行の左から [`ACROSS`] 個 @test(a_drawn_square_samples_an_unpainted_target)
+    fn each(self) -> [[u16; 2]; LANES] {
+        let Block([left, top]) = self;
+        let mut made = [[left, top]; LANES];
+        for (row, y) in made.chunks_mut(ACROSS).zip([top, top.saturating_add(1)]) {
+            for (place, more) in row.iter_mut().zip(0..) {
+                *place = [left.saturating_add(more), y];
+            }
+        }
+        made
     }
 }

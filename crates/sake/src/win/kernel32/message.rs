@@ -513,7 +513,7 @@ fn laid(api: &'static str, width: Width, units: &[u16], code_page: CodePage, siz
 ///
 /// # 契約
 /// - 拒む: [`request_of`]・[`language_of`] の拒む指定、文を測っていない番号 (資源の無い言語では無いと測った番号も)、[`laid`] の拒む文、入れ物へ書けなければ `End`
-/// - 後: 資源の無い言語は、プロセスで初めてなら ERROR_MUI_FILE_NOT_FOUND、二度目からは ERROR_MUI_FILE_NOT_LOADED で 0 (入れ物は変えない)。無いと測った番号は ERROR_MR_MID_NOT_FOUND で 0 (入れ物は変えない)。ALLOCATE_BUFFER なら文と 0 を入れた LocalAlloc のブロック (大きさ `size` 要素より小さくしない) の指し先を `buffer` へ書いて長さ (取れなければ ERROR_NOT_ENOUGH_MEMORY で 0)。他は [`Placed`] の通りに置いて、全てなら長さ (最後のエラーは変えない)、他は ERROR_INSUFFICIENT_BUFFER で 0
+/// - 後: 資源の無い言語は、プロセスで初めてなら ERROR_MUI_FILE_NOT_FOUND、二度目からは ERROR_MUI_FILE_NOT_LOADED で 0 (入れ物は変えない)。無いと測った番号は ERROR_MR_MID_NOT_FOUND で 0 (入れ物は変えない)。ALLOCATE_BUFFER なら文と 0 を入れた LocalAlloc のブロック (大きさ `size` 要素より小さくしない) の指し先を `buffer` へ書いて長さ (空の文は NULL を書いて ERROR_NO_WORK_DONE で 0、取れなければ ERROR_NOT_ENOUGH_MEMORY で 0)。他は [`Placed`] の通りに置いて、全てなら長さ (最後のエラーは変えない)、他は ERROR_INSUFFICIENT_BUFFER で 0
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ブロックを取った後か入れ物の途中で書けずに止まる
 ///
@@ -549,7 +549,7 @@ fn message(ctx: &mut Ctx<'_, '_, Kernel32>, width: Width, flags: u32, id: u32, l
 ///
 /// # 契約
 /// - 拒む: [`laid`] の拒む文か、入れ物へ書けなければ `End`
-/// - 後: `allocate` なら文と 0 を入れた LocalAlloc のブロック (大きさ `size` 要素より小さくしない) の指し先を `buffer` へ書いて長さ (取れなければ ERROR_NOT_ENOUGH_MEMORY で 0)。他は [`Placed`] の通りに置いて、全てなら長さ (最後のエラーは変えないが、空の文は ERROR_NO_WORK_DONE)、他は ERROR_INSUFFICIENT_BUFFER で 0 @test(sake::guests formatmsg::the_default_host_matches_windows) @test(sake::guests fmtinsert::the_default_host_matches_windows)
+/// - 後: `allocate` なら文と 0 を入れた LocalAlloc のブロック (大きさ `size` 要素より小さくしない) の指し先を `buffer` へ書いて長さ (空の文は NULL を書いて ERROR_NO_WORK_DONE で 0、取れなければ ERROR_NOT_ENOUGH_MEMORY で 0)。他は [`Placed`] の通りに置いて、全てなら長さ (最後のエラーは変えないが、空の文は ERROR_NO_WORK_DONE)、他は ERROR_INSUFFICIENT_BUFFER で 0 @test(sake::guests formatmsg::the_default_host_matches_windows) @test(sake::guests fmtinsert::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ブロックを取った後か入れ物の途中で書けずに止まる
 ///
@@ -564,6 +564,9 @@ fn lay(ctx: &mut Ctx<'_, '_, Kernel32>, width: Width, text: &[u16], allocate: bo
     };
     if allocate {
         let Laid { mut bytes, len, .. } = laid(api, width, text, code_page, u32::MAX)?;
+        if len == 0 {
+            return if abi::write_u32(ctx.process(), ctx.env(), buffer, 0).or_fault()?.is_err() { Err(unsupported(api, Kernel32Case::MessageBufferUnwritable)) } else { ctx.fail(WinError::NO_WORK_DONE, 0) };
+        }
         bytes.extend_from_slice(nul);
         let wanted = len.checked_add(1).map(|count| count.max(size)).and_then(|count| count.checked_mul(per)).ok_or(unsupported(api, Kernel32Case::ConversionOver4GiB))?;
         let Some(block) = heap::alloc_bytes(ctx, wanted, false)? else {

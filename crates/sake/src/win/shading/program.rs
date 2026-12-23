@@ -143,6 +143,8 @@ pub(super) enum Binary {
     Xor,
     /// 整数の和。
     AddInt,
+    /// 整数の差 (符号の印のある和)。
+    SubtractInt,
     /// 整数が等しい。
     EqualInt,
     /// 整数が等しくない。
@@ -167,6 +169,16 @@ pub(super) enum Binary {
     RightUint,
 }
 
+impl Binary {
+    /// 整数の命令か。
+    ///
+    /// # 契約
+    /// - 後: 引数を単精度でない語として読む命令なら真 @test(the_used_shaders_are_read)
+    const fn whole(self) -> bool {
+        !matches!(self, Binary::Add | Binary::Mul | Binary::Div | Binary::Min | Binary::Max | Binary::Equal | Binary::Unequal | Binary::Less | Binary::AtLeast)
+    }
+}
+
 /// 標本する段の決め方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Lod {
@@ -174,8 +186,6 @@ pub(super) enum Lod {
     Slopes,
     /// 渡した段。
     Given(Read),
-    /// 0 番の段で、深さと比べる。
-    Compared(Read),
 }
 
 /// 標本する命令。
@@ -228,26 +238,11 @@ pub(super) enum Step {
     Return,
 }
 
-/// 資源の次元。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) enum Shape {
-    /// 2D のテクスチャ。
-    Plane,
-    /// 2D のテクスチャの並び。
-    Planes,
-    /// 3D のテクスチャ。
-    Volume,
-    /// 六つの面。
-    Cube,
-}
-
 /// システムの作る入力の値。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum System {
     /// 画素の位置 (SV_Position)。
     Position,
-    /// 頂点の番号 (SV_VertexID)。
-    Vertex,
 }
 
 /// 読んだシェーダー。
@@ -265,18 +260,58 @@ pub(in crate::win) struct Code {
     pub(super) inputs: usize,
     /// 出力のレジスタの数。
     pub(super) outputs: usize,
+    /// 画素シェーダーの読む、頂点から来る入力のレジスタと要素。
+    pub(super) reads: Vec<(usize, usize)>,
     /// システムの作る入力のレジスタ。
     pub(super) systems: Vec<(usize, System)>,
     /// 位置の出力のレジスタ (頂点)。
     pub(super) position: Option<usize>,
     /// シェーダーの持つ定数の並び。
     pub(super) table: Vec<[u32; PARTS]>,
-    /// 資源の口と次元。
-    pub(super) views: Vec<(usize, Shape)>,
+    /// 定数のバッファの口と、読む数。
+    pub(super) buffers: Vec<(u32, u32)>,
+    /// 取り方の口。
+    pub(super) pickers: Vec<u32>,
+    /// 2D の資源の口。
+    pub(super) views: Vec<u32>,
     /// 深さを書くか。
     pub(super) depth: bool,
     /// 画素を捨てるか。
     pub(super) discards: bool,
+}
+
+impl Code {
+    /// 読む定数のバッファの口と、読む数。
+    ///
+    /// # 契約
+    /// - 後: 宣言の順 @test(the_used_shaders_are_read)
+    pub(in crate::win) fn constants(&self) -> Vec<(u32, u32)> {
+        self.buffers.clone()
+    }
+
+    /// 標本する 2D の資源の口。
+    ///
+    /// # 契約
+    /// - 後: 宣言の順 @test(the_used_shaders_are_read)
+    pub(in crate::win) fn views(&self) -> impl Iterator<Item = u32> {
+        self.views.iter().copied()
+    }
+
+    /// 使う取り方の口。
+    ///
+    /// # 契約
+    /// - 後: 宣言の順 @test(the_used_shaders_are_read)
+    pub(in crate::win) fn samplers(&self) -> impl Iterator<Item = u32> {
+        self.pickers.iter().copied()
+    }
+
+    /// 頂点バッファから来る入力があるか。
+    ///
+    /// # 契約
+    /// - 後: 入力のレジスタを読めば真 @test(the_used_shaders_are_read)
+    pub(in crate::win) const fn fed(&self) -> bool {
+        self.inputs != 0
+    }
 }
 
 /// 語を前から読む。
@@ -588,28 +623,39 @@ impl Reader {
         match token & 0x7FF {
             // 資源と、取り方と、定数のバッファと、全体の旗。
             88 => {
-                let shape = match bits(token, 11, 5) {
-                    3 => Shape::Plane,
-                    5 => Shape::Volume,
-                    6 => Shape::Cube,
-                    8 => Shape::Planes,
-                    _ => return None,
-                };
+                // 2D だけ。
+                if bits(token, 11, 5) != 3 {
+                    return None;
+                }
                 let operand = Operand::read(words)?;
                 let [(slot, None)] = operand.indexes.as_slice() else { return None };
                 // 四つの要素とも、標本は小数。
                 if words.next()? != 0x5555 {
                     return None;
                 }
-                code.views.push((*slot, shape));
+                code.views.push(u32::try_from(*slot).ok()?);
             }
-            89 | 90 | 106 => {}
+            89 => {
+                let operand = Operand::read(words)?;
+                let [(slot, None), (count, None)] = operand.indexes.as_slice() else { return None };
+                code.buffers.push((u32::try_from(*slot).ok()?, u32::try_from(*count).ok()?));
+            }
+            90 => {
+                let operand = Operand::read(words)?;
+                let [(slot, None)] = operand.indexes.as_slice() else { return None };
+                code.pickers.push(u32::try_from(*slot).ok()?);
+            }
+            106 => {}
             // 入力。
             95 | 98 => {
-                let Place::Input(at) = Operand::read(words)?.place()? else { return None };
+                let operand = Operand::read(words)?;
+                let Place::Input(at) = operand.place()? else { return None };
                 // 画素の入力は、遠近を直した平面だけ。
-                if token & 0x7FF == 98 && bits(token, 11, 4) != 2 {
-                    return None;
+                if token & 0x7FF == 98 {
+                    if bits(token, 11, 4) != 2 {
+                        return None;
+                    }
+                    code.reads.extend((0..PARTS).zip([4, 5, 6, 7]).filter(|(_, bit)| bits(operand.token, *bit, 1) == 1).map(|(part, _)| (at, part)));
                 }
                 code.inputs = code.inputs.max(after(at));
             }
@@ -617,7 +663,6 @@ impl Reader {
                 let Place::Input(at) = Operand::read(words)?.place()? else { return None };
                 let system = match (words.next()?, code.stage) {
                     (1, Stage::Pixel) => System::Position,
-                    (6, Stage::Vertex) => System::Vertex,
                     _ => return None,
                 };
                 code.systems.push((at, system));
@@ -678,9 +723,23 @@ impl Reader {
         let (opcode, saturate, wanted) = (token & 0x7FF, bits(token, 13, 1) == 1, bits(token, 18, 1) == 1);
         let here = self.code.steps.len();
         let step = if let Some(op) = unary(opcode) {
-            Step::One(op, write(words, saturate)?, read(words)?)
+            let (to, from) = (write(words, saturate)?, read(words)?);
+            // 整数を読む命令の符号の印は、値を読むときの印とは別の計算になる。
+            if matches!(op, Unary::FromInt | Unary::FromUint | Unary::Not | Unary::Negate) && (from.negative || from.absolute) {
+                return None;
+            }
+            Step::One(op, to, from)
         } else if let Some(op) = binary(opcode) {
-            Step::Two(op, write(words, saturate)?, read(words)?, read(words)?)
+            let step = (write(words, saturate)?, read(words)?, read(words)?);
+            // 整数の命令の符号の印は 2 の補数で、値を読むときの印とは別の計算になる。
+            if op.whole() && (step.1.negative || step.1.absolute || step.2.absolute || (step.2.negative && op != Binary::AddInt)) {
+                return None;
+            }
+            if op == Binary::AddInt && step.2.negative {
+                Step::Two(Binary::SubtractInt, step.0, step.1, Read { negative: false, ..step.2 })
+            } else {
+                Step::Two(op, step.0, step.1, step.2)
+            }
         } else {
             match opcode {
                 13 => {
@@ -728,7 +787,7 @@ impl Reader {
                 }
                 62 if self.open.is_empty() => Step::Return,
                 58 => return Some(()),
-                69 | 71 | 72 => {
+                69 | 72 => {
                     let to = write(words, saturate)?;
                     let at = read(words)?;
                     let resource = Operand::read(words)?;
@@ -736,7 +795,6 @@ impl Reader {
                     let ([(view, None)], [(slot, None)]) = (resource.indexes.as_slice(), sampler.indexes.as_slice()) else { return None };
                     let lod = match opcode {
                         69 => Lod::Slopes,
-                        71 => Lod::Compared(read(words)?),
                         _ => Lod::Given(read(words)?),
                     };
                     Step::Sample(Sample { to, at, view: *view, parts: resource.parts()?, sampler: *slot, lod })
@@ -762,7 +820,7 @@ pub(in crate::win) fn parse(stage: Stage, words: &[u32]) -> Option<Code> {
         return None;
     }
     let code = Code {
-        stage, steps: Vec::new(), temps: 0, arrays: Vec::new(), inputs: 0, outputs: 0, systems: Vec::new(), position: None, table: Vec::new(), views: Vec::new(),
+        stage, steps: Vec::new(), temps: 0, arrays: Vec::new(), inputs: 0, outputs: 0, reads: Vec::new(), systems: Vec::new(), position: None, table: Vec::new(), buffers: Vec::new(), pickers: Vec::new(), views: Vec::new(),
         depth: false, discards: false,
     };
     let mut reader = Reader { code, open: Vec::new() };

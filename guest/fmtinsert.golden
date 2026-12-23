@@ -37,7 +37,7 @@ allocated.n=0x0000001e
 allocated.moved=0x00000006
 allocated [Windows 10  (10.0.19045) 64bit<0x00000000>]
 allocated.free=0x00000000
-hollow.error=0x000004d2
+hollow.error=0x000000eb
 hollow.n=0x00000000
-hollow.made=0x00000001
+hollow.made=0x00000000
 fmtinsert: end

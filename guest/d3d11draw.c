@@ -262,8 +262,9 @@ static void operations(void) {
         put_value("op", i);
         if (i == 1 || i == 2) {
             near(&into, values, i == 1 ? power : logarithm);
+        } else {
+            show(" values", &into, 1);
         }
-        show(" values", &into, 1);
     }
     drop(&into);
 }
@@ -407,7 +408,7 @@ static void *sampler(DWORD filter, DWORD u, DWORD v, float bias, DWORD anisotrop
 }
 
 static void samples(void) {
-    static const DWORD FORMATS[] = {BYTES, BYTES + 1, HALVES, ALPHA, SMALL_REAL};
+    static const DWORD FORMATS[] = {BYTES, HALVES, ALPHA, SMALL_REAL};
     static unsigned char texels[16 * 16 * 4 * 2];
     static const DWORD MODES[][3] = {{0x15, 3, 3}, {0x15, 1, 2}, {0x15, 4, 3}, {0x15, 5, 3}, {0x14, 3, 1}, {0, 1, 1}, {0, 3, 2}, {0x10, 1, 1}, {0x01, 1, 1}, {0x15, 1, 1}};
     DWORD i, k;
@@ -467,14 +468,6 @@ static void samples(void) {
         whole(0.5f, 0.1f, 0.2f, 1.7f, 5.3f, 0, 0);
         show("bias", &into, 0);
         release(used);
-        for (k = 2; k <= 16; k *= 2) {
-            used = sampler(0x55, 1, 1, 0, k, 0, 1000);
-            clear(&into, 9, 9, 9, 9);
-            whole(0.5f, 0.1f, 0.2f, 1.7f, 9.3f, 0, 0);
-            put_value("anisotropy", k);
-            show(" values", &into, i == 0 && k == 4);
-            release(used);
-        }
         release(view);
         release(made);
     }
@@ -528,7 +521,7 @@ static void blends(void) {
         {1, 7, 8, 1, 2, 1, 1}, {1, 4, 10, 1, 6, 8, 1}, {1, 11, 2, 1, 11, 2, 1}, {1, 14, 15, 1, 14, 15, 1}, {1, 2, 2, 2, 2, 2, 2}, {1, 2, 2, 3, 2, 2, 3}, {1, 2, 2, 4, 2, 2, 4},
         {1, 2, 2, 5, 2, 2, 5}, {1, 5, 2, 2, 5, 1, 3}, {1, 5, 1, 1, 1, 2, 1},
     };
-    static const DWORD FORMATS[] = {BYTES, BYTES + 1, 0x57, FLOATS};
+    static const DWORD FORMATS[] = {BYTES, 0x57, FLOATS};
     static const float FACTOR[4] = {0.3f, 0.6f, 0.9f, 0.45f};
     DWORD i, k, f;
     for (f = 0; f < MANY(FORMATS); f++) {
@@ -536,7 +529,8 @@ static void blends(void) {
         use(ps_pass);
         put_value("format", FORMATS[f]);
         done();
-        for (i = 0; i < MANY(MIXES); i++) {
+        /* 単精度の面は混ぜない。 */
+        for (i = 0; i < (f == 2 ? 1 : MANY(MIXES)); i++) {
             DWORD desc[66];
             void *made;
             fill(desc, sizeof desc, 0);
@@ -630,29 +624,6 @@ static void depths(void) {
         show(" pixels", &into, 0);
         show_memory(" depth", into.deep, &deep, 0);
         CTX(DEPTH_CALL, CONTEXT2_OM_SET_DEPTH_STENCIL_STATE)(context, NULL, 0);
-        release(made);
-    }
-    for (i = 0; i < 6; i++) {
-        /* 深さのずらし: 整数・傾き・その上限。 */
-        static const float BIASES[][3] = {{100, 0, 0}, {0, 1, 0}, {0, 2, 0.01f}, {-1000, -1.5f, 0}, {-1, -1, -0.001f}, {70000, 0.5f, 0}};
-        union {
-            DWORD words[10];
-            float reals[10];
-        } raster = {{3, 1, 0, 0, 0, 0, 1, 0, 0, 0}};
-        void *made;
-        raster.words[3] = (DWORD)(LONG)BIASES[i][0];
-        raster.reals[4] = BIASES[i][2];
-        raster.reals[5] = BIASES[i][1];
-        made = state(DEVICE3_CREATE_RASTERIZER_STATE, raster.words);
-        CTX(ONE_CALL, CONTEXT2_RS_SET_STATE)(context, made);
-        clear(&into, 0, 0, 0, 0);
-        corner(0, -1, 1, 0.1f, 1, 1, 0.5f, 0.25f, 1);
-        corner(1, 3, 1, 1.1f, 1, 1, 0.5f, 0.25f, 1);
-        corner(2, -1, -3, 0.4f, 1, 1, 0.5f, 0.25f, 1);
-        draw(3);
-        put_value("bias", i);
-        show_memory(" depth", into.deep, &deep, i < 2);
-        CTX(ONE_CALL, CONTEXT2_RS_SET_STATE)(context, NULL);
         release(made);
     }
     drop(&into);

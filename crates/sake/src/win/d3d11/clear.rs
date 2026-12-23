@@ -1,7 +1,9 @@
 //! 描く先と深さを塗りつぶす方法 (ClearRenderTargetView・ClearDepthStencilView)。
 
+use std::rc::Rc;
+
 use super::encode::{color, depth, depth_range};
-use super::store;
+use super::store::Memory;
 use super::view::{Dimension, Role, View};
 use crate::end::End;
 use crate::win::Reply;
@@ -10,6 +12,8 @@ use crate::win::cases::D3d11Case;
 use crate::win::ctx::Ctx;
 use crate::win::dxgi::Dxgi;
 use crate::win::dxgi::object::Id;
+use crate::win::shading::contents::Contents;
+use crate::win::shading::paint::{Action, Fill, Surface};
 use crate::win::state;
 
 /// 塗る面を選ぶ旗: 深さとステンシル (D3D11_CLEAR_DEPTH・D3D11_CLEAR_STENCIL)。
@@ -41,32 +45,33 @@ fn planes(dxgi: &Dxgi, view: &View) -> Result<Vec<(u32, u32, u32, u32)>, End> {
     Ok(found)
 }
 
-/// 見え方の見る全ての画素を、覆い `mask` のビットだけ `pixel` にする。
+/// 面 `view` を一画素 `pixel` で、覆い `mask` のビットだけ塗りつぶす命令を、資源 `id` の中身へ溜める。
 ///
 /// # 契約
-/// - 拒む: 資源か番が無いか、中身へ書けなければ `End`
-/// - 後: 覆いが 1 のビットは `pixel`、他は元のまま @test(sake::guests d3d11use::the_default_host_matches_windows)
+/// - 拒む: 面が 16 ビットの幅か高さに収まらないか、中身がゲストのメモリにあれば内部の不変条件の違反
+/// - 後: 読むと、面の全ての画素が塗られている @test(sake::guests d3d11use::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
+/// - 失敗: 何も変えない
 ///
-/// 篩型で絞らない: 画素はどの値でも (写すだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, Id, &[(u32, u32, u32, u32)], &[u8], &[u8]) -> Result<(), End>)]
-fn fill(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id, view: &[(u32, u32, u32, u32)], pixel: &[u8], mask: &[u8]) -> Result<(), End> {
-    let whole = mask.iter().all(|bits| *bits == 0xFF);
+/// 篩型で絞らない: 位置はどの値でも (資源の外は塗らない)
+#[flux_rs::spec(fn(&mut Dxgi, Id, &[(u32, u32, u32, u32)], Vec<u8>, Vec<u8>) -> Result<(), End>)]
+fn fill(dxgi: &mut Dxgi, id: Id, view: &[(u32, u32, u32, u32)], pixel: Vec<u8>, mask: Vec<u8>) -> Result<(), End> {
+    let odd = || state("塗りつぶす面");
+    let mut surfaces = Vec::new();
     for (start, pitch, height, width) in view {
-        let row = pixel.repeat(usize::try_from(*width).map_err(|_| state("塗りつぶす幅"))?);
-        let len = u32::try_from(row.len()).map_err(|_| state("塗りつぶす幅"))?;
-        for y in 0..*height {
-            let at = y.checked_mul(*pitch).and_then(|y| start.checked_add(y)).ok_or(state("塗りつぶす行の位置"))?;
-            if whole {
-                store::write(ctx, id, at, &row)?;
-                continue;
-            }
-            let old = store::read(ctx, id, at, len)?;
-            let new: Vec<u8> = old.iter().zip(&row).zip(mask.iter().cycle()).map(|((old, new), mask)| (old & !mask) | (new & mask)).collect();
-            store::write(ctx, id, at, &new)?;
-        }
+        surfaces.push(Surface {
+            offset: usize::try_from(*start).map_err(|_| odd())?,
+            row: usize::try_from(*pitch).map_err(|_| odd())?,
+            width: u16::try_from(*width).map_err(|_| odd())?,
+            height: u16::try_from(*height).map_err(|_| odd())?,
+        });
     }
+    let resource = dxgi.resource_of(id)?;
+    let deep = resource.levels.first().map_or(1, |level| level.size[2]);
+    let covers = mask.iter().all(|bits| *bits == 0xFF) && resource.subs() == 1 && deep == 1;
+    let Memory::Host(old) = &mut dxgi.resource_mut(id)?.memory else { return Err(odd()) };
+    let painted = Contents::painted(vec![core::mem::take(old)], &[covers], Action::Fill(0, Rc::new(Fill { surfaces, pixel, mask })));
+    *old = painted.into_iter().next().unwrap_or_default();
     Ok(())
 }
 
@@ -88,7 +93,7 @@ pub(super) fn clear_render_target_view(ctx: &mut Ctx<'_, '_, Dxgi>, (this, view,
     let rgba = super::create::words(ctx, API, rgba)?.ok_or(unsupported(API, D3d11Case::BadPointer))?;
     let pixel = color(format, rgba).ok_or(unsupported(API, D3d11Case::ClearFormat))?;
     let mask = vec![0xFF; pixel.len()];
-    fill(ctx, resource, &planes, &pixel, &mask)?;
+    fill(ctx.dll_mut(), resource, &planes, pixel, mask)?;
     Ok(Reply::Return(0))
 }
 
@@ -114,6 +119,6 @@ pub(super) fn clear_depth_stencil_view(ctx: &mut Ctx<'_, '_, Dxgi>, (this, view,
         return Ok(Reply::Return(0));
     }
     let (pixel, mask) = depth(format, flags, value, stencil).ok_or(unsupported(API, D3d11Case::ClearFormat))?;
-    fill(ctx, resource, &planes, &pixel, &mask)?;
+    fill(ctx.dll_mut(), resource, &planes, pixel, mask)?;
     Ok(Reply::Return(0))
 }
