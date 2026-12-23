@@ -1,7 +1,8 @@
-use super::{Block, INTRA, Matrices, ZIGZAG, basis, level, read_difference, read_long};
+use super::{Block, Kind, INTRA, Matrices, ZIGZAG, basis, cosine, level, read_difference, read_long};
 use crate::Broken;
 use crate::bits::Bits;
 use crate::bits::tests::pack;
+use crate::codes::Tables;
 
 #[test]
 fn matrices_default_or_follow_the_stream() -> Result<(), Broken> {
@@ -12,6 +13,34 @@ fn matrices_default_or_follow_the_stream() -> Result<(), Broken> {
     assert_eq!(Matrices::read(&mut Bits::new(&pack(&format!("1{list}0"))))?, Matrices { intra: rising, difference: [16; 64] });
     assert_eq!(Matrices::read(&mut Bits::new(&pack(&format!("01{list}"))))?, Matrices { intra: INTRA, difference: rising });
     assert_eq!(Matrices::read(&mut Bits::new(pack(&format!("1{list}")).get(..64).unwrap_or_default())), Err(Broken::Cut));
+    Ok(())
+}
+
+/// 1 次元の基底は、8 画素のどこでも倍精度の余弦の 2^30 倍を丸めたもの。
+#[test]
+fn cosines_cover_the_whole_block() {
+    for frequency in 0_u8..8 {
+        for at in 0_u8..8 {
+            let angle = if frequency == 0 { 4.0 } else { f64::from(2 * at + 1) * f64::from(frequency) };
+            let exact = libm::round(libm::cos(angle * std::f64::consts::PI / 16.0) * 536_870_912.0);
+            let measured = i32::try_from(cosine(usize::from(frequency), usize::from(at))).map(f64::from);
+            assert_eq!(measured, Ok(exact), "周波数 {frequency} の {at}");
+        }
+    }
+}
+
+/// 逃げの符号の大きさ 0 は、向きが無いので正の側の係数として足す。
+#[test]
+fn an_escaped_zero_counts_as_positive() -> Result<(), Broken> {
+    let tables = Tables::new();
+    let mut read = Block::flat(0);
+    // 逃げ・走り 0・大きさ 0 (0x00 0x00) と、ブロックの終わり。
+    read.coefficients(&mut Bits::new(&pack("000001 000000 00000000 00000000 10")), &tables, &[16; 64], 8, Kind::Difference)?;
+    let mut added = Block::flat(0);
+    let (fold, basis) = tables.bases.0.first().ok_or(Broken::Code)?;
+    added.add(*fold, basis, level(1, 8, 16));
+    assert_eq!(read, added);
+    assert_ne!(read, Block::flat(0));
     Ok(())
 }
 

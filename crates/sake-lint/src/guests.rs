@@ -106,9 +106,11 @@ pub(crate) fn guests_listed(repo: &Repo, report: &mut Report) {
         if guest.golden && repo.text(&format!("guest/{name}.c")).contains(&format!("put(\"{name}: end\\r\\n\")")) && !repo.text(&golden).ends_with("\r\n") {
             report.add(&golden, 1, "終わりの行の改行が、ゲストの書く CR LF でない (実機の出力のバイトのまま置く)");
         }
-        let file = format!("crates/sake/tests/{}.rs", guest.tests.as_ref().unwrap_or(name));
-        if guest.own && !repo.text(&file).contains(&format!("{}_GOLDEN", name.to_ascii_uppercase())) {
-            report.add(GUESTS_TOML, *at, format!("own なのに {file} が {}_GOLDEN と比べない", name.to_ascii_uppercase()));
+        // 部品の crate だけで確かめられる golden は、その crate の試験が読む (変異試験がその crate の試験だけで守りを確かめる)。
+        let file = format!("/tests/{}.rs", guest.tests.as_ref().unwrap_or(name));
+        let needles = [format!("{}_GOLDEN", name.to_ascii_uppercase()), format!("{golden}\"")];
+        if guest.own && !repo.under("crates/", ".rs").any(|(path, text)| path.ends_with(&file) && needles.iter().any(|needle| text.contains(needle))) {
+            report.add(GUESTS_TOML, *at, format!("own なのに、どの crate の{file} も golden と比べない"));
         }
     }
     // 手で書いた試験の部品 (tests/common/) のモジュールは、ゲストの名前でも macro の作る試験の名前でもない。
