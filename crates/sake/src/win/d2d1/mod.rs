@@ -9,7 +9,7 @@
 //! ウィンドウから読み戻した guest/d2dpaint.golden と全ての画素で照らす。
 
 mod api;
-use sake_vector::{arc, blend, chord, color, cover, dash, dashed, figure, fine, flat, form, frame, image, marks, matrix, paint, path, pen, picture, queue, rail, ramp, scan, scene, smooth, strip, stroke, tile, widen};
+use sake_vector::{blend, color, cover, figure, form, image, marks, matrix, paint, path, picture, queue, ramp, scene, stroke};
 mod bitmap;
 mod brush;
 pub mod cases;

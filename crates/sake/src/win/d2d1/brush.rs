@@ -12,7 +12,7 @@ use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::ctx::Ctx;
 use crate::win::real::Real;
-use sake_vector::brush::Look;
+pub(super) use sake_vector::brush::Look;
 
 /// 色の並びの一つの色 (D2D1_GRADIENT_STOP) の語の数。
 const STOP_WORDS: usize = 5;
