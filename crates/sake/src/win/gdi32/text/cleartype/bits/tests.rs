@@ -56,16 +56,36 @@ fn the_bold_rows_take_the_larger_number() {
 #[test]
 fn a_full_pixel_colors_its_neighbours() {
     let full = ["...... ...... ###### ...... ......"; 5];
-    let image = samples(5, &full).levels().unwrap();
+    let image = samples(5, &full).levels();
     // 赤と青の窓は左右へ 2 標本ずつずれるので、左の画素の青と右の画素の赤に 2/6 が乗り、この画素の赤と青は 4/6。
     assert_eq!(image.lit(), [((1, 0), [0, 0, 2]), ((2, 0), [4, 6, 4]), ((3, 0), [2, 0, 0])]);
     assert_eq!(image.columns(), (0, 5));
 }
 
+/// CI の Windows で測った、重なる文字の濃さの和 (前の 3 桁) が表に無くて変わった組 (後の 3 桁)。測った 211 通りの和の、他は和のまま。
+const FOLDED: &str = "\
+    003002 004013 014013 015024 025024 026135 033023 034024 035135 036135 044134 046135 103102 104113 114113 \
+    115124 125124 126135 136135 144134 145135 146246 156246 203202 204213 214213 215224 225224 226235 236235 \
+    255245 256246 266356 300200 301201 302202 303313 304313 314313 315324 325324 326335 330320 336335 365355 \
+    366356 400310 401311 402312 403313 404313 410310 411311 412312 413313 414424 415424 425424 426435 430420 \
+    436435 440431 441431 510420 511421 512422 513423 514424 520420 521421 522422 523423 524424 525424 530531 \
+    535435 536435 541531 546446 552542 620531 621531 622532 623533 624534 625534 630531 631531 632532 633533 \
+    634534 635534 636545 640531 641642 645545 646545 651642 652642 656556 662653 663653";
+
 #[test]
-fn levels_without_a_measurement_are_refused() {
-    // 緑だけが 2 と赤と青の片側が 1 の組 (0, 2, 1): 右寄りの標本が中の組と右の組に分かれる。
-    assert_eq!(super::folded([0, 2, 1]), None);
-    assert_eq!(super::folded([5, 4, 6]), Some([4, 4, 6]));
-    assert_eq!(super::folded([3, 3, 3]), Some([3, 3, 3]));
+fn every_level_goes_to_the_nearest_shade() {
+    let shades: sake_ordered::BTreeSet<[u8; 3]> = (0..super::PAIRED).map(super::shade).collect();
+    assert_eq!(shades.len(), 115);
+    let digits = |text: &str| <[u8; 3]>::try_from(text.bytes().map(|digit| digit - b'0').collect::<Vec<u8>>()).unwrap();
+    for pair in FOLDED.split_whitespace() {
+        let (sum, folded) = pair.split_at(3);
+        assert_eq!(super::folded(digits(sum)), digits(folded), "{sum}");
+    }
+    for at in 0..343_u16 {
+        let levels = [at / 49, at / 7 % 7, at % 7].map(|level| u8::try_from(level).unwrap());
+        let distance = |shade: &[u8; 3]| shade.iter().zip(levels).map(|(one, other)| i32::from(*one).abs_diff(i32::from(other)).pow(2)).sum::<u32>();
+        let nearest = shades.iter().min_by_key(|shade| (distance(shade), **shade)).unwrap();
+        assert_eq!(super::folded(levels), *nearest);
+        assert_eq!(super::listed(levels), shades.contains(&levels));
+    }
 }

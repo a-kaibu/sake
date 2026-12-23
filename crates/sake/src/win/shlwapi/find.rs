@@ -421,21 +421,20 @@ enum Op {
     Last(u32),
 }
 
-/// 初めての準備の後の最後のエラー。準備は二つあり、どちらもプロセスで一度だけ行う: A の文字列の準備 (`converted`、パスの関数と
-/// 共有し、ERROR_SXS_KEY_NOT_FOUND にする) と、並べ方の準備 (`sorted`、CompareString と共有し、0 にする)。
+/// 初めての準備の後の最後のエラー。準備は二つあり、どちらもプロセスで一度だけ行う: A の文字列の字を歩くための user32 の読み込み
+/// (`converted` はその値、パスの関数と共有する) と、並べ方の準備 (`sorted`、CompareString と共有し、0 にする)。
 ///
 /// # 契約
 /// - 拒む: 今どちらの準備もしなければ `None` (変えない)
-/// - 後: 両方なら、932 の StrStrA (`sorts_last`) は並べ方の準備が後で 0、他は A の準備が後で ERROR_SXS_KEY_NOT_FOUND @kani(find_first_errors) @test(sake::guests strfirsts_matches_japanese_windows) @test(sake::guests strfirsti_matches_japanese_windows)
+/// - 後: 両方なら、932 の StrStrA (`sorts_last`) は並べ方の準備が後で 0、他は A の準備が後で `converted` の値 @kani(find_first_errors) @test(sake::guests strfirsts_matches_japanese_windows) @test(sake::guests strfirsti_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 真偽を写すだけ
-#[flux_rs::spec(fn(bool, bool, bool) -> Option<WinError>)]
-const fn prepared(converted: bool, sorted: bool, sorts_last: bool) -> Option<WinError> {
-    match (converted, sorted) {
-        (false, false) => None,
-        (true, false) => Some(WinError::SXS_KEY_NOT_FOUND),
-        (false, true) => Some(WinError::SUCCESS),
-        (true, true) => Some(if sorts_last { WinError::SUCCESS } else { WinError::SXS_KEY_NOT_FOUND }),
+#[flux_rs::spec(fn(Option<WinError>, bool, bool) -> Option<WinError>)]
+const fn prepared(converted: Option<WinError>, sorted: bool, sorts_last: bool) -> Option<WinError> {
+    match converted {
+        Some(_) if sorted && sorts_last => Some(WinError::SUCCESS),
+        None if sorted => Some(WinError::SUCCESS),
+        Some(_) | None => converted,
     }
 }
 
@@ -478,7 +477,7 @@ fn run(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, op: Op
             (find_last(&pieces, end, &sought, locale), compared, compared)
         }
     };
-    let converted = family == Family::Ansi && converts && ctx.dll_mut().first.begin_ansi();
+    let converted = if family == Family::Ansi && converts { needs::walk_characters(ctx, api)? } else { None };
     let sorted = sorts && needs::first_compare(ctx)?;
     if let Some(error) = prepared(converted, sorted, splits && op == Op::Alone) {
         ctx.set_last_error(error)?;

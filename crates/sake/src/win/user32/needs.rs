@@ -227,8 +227,8 @@ pub(super) fn aim_dc(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, hwnd: Hwnd, system: 
 /// - 変える: ctx
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &[u8]) -> Option<u16>)]
-pub(super) fn add_atom(ctx: &mut Ctx<'_, '_, User>, name: &[u8]) -> Option<u16> {
+#[flux_rs::spec(fn(&mut Ctx<User>, &[u16]) -> Option<u16>)]
+pub(super) fn add_atom(ctx: &mut Ctx<'_, '_, User>, name: &[u16]) -> Option<u16> {
     let (win, _) = ctx.whole();
     win.kernel32.atoms.add(name)
 }
@@ -240,8 +240,8 @@ pub(super) fn add_atom(ctx: &mut Ctx<'_, '_, User>, name: &[u8]) -> Option<u16> 
 /// - 後: 名前のアトム @test(the_atoms_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&Ctx<User>, &[u8]) -> Option<u16>)]
-pub(super) fn find_atom(ctx: &Ctx<'_, '_, User>, name: &[u8]) -> Option<u16> {
+#[flux_rs::spec(fn(&Ctx<User>, &[u16]) -> Option<u16>)]
+pub(super) fn find_atom(ctx: &Ctx<'_, '_, User>, name: &[u16]) -> Option<u16> {
     ctx.view().kernel32.atoms.find(name)
 }
 
@@ -285,6 +285,38 @@ pub(super) fn erase_background(ctx: &mut Ctx<'_, '_, User>, dc: u32, brush: crat
     let at = ctx.at();
     let (win, env) = ctx.whole();
     crate::win::gdi32::erase_background(&mut Ctx::new(win, env, at), dc, brush, width, height)
+}
+
+/// 色 `colors` (白か黒) の白黒の装置のビットマップを gdi32 に作る (GetIconInfo)。
+///
+/// # 契約
+/// - 拒む: [`crate::win::gdi32::device::insert_mono`] の拒むもの
+/// - 後: 新しいビットマップのハンドル @test(sake::guests iconinfo::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる
+///
+/// 篩型で絞らない: 大きさはカーソルを作ったときに確かめた値を写すだけ
+#[flux_rs::spec(fn(&mut Ctx<User>, u32, u32, Vec<crate::win::gdi32::surface::Rgb>) -> Result<u32, End>)]
+pub(super) fn mono_bitmap(ctx: &mut Ctx<'_, '_, User>, width: u32, height: u32, colors: Vec<crate::win::gdi32::surface::Rgb>) -> Result<u32, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    crate::win::gdi32::device::insert_mono(&mut Ctx::new(win, env, at), width, height, colors)
+}
+
+/// システムのカーソルの色の面の写しのビットマップを gdi32 に作る (GetIconInfo)。
+///
+/// # 契約
+/// - 拒む: [`crate::win::gdi32::artwork::insert_artwork`] の拒むもの
+/// - 後: 新しいビットマップのハンドル @test(sake::guests iconinfo::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる
+///
+/// 篩型で絞らない: 大きさは呼ぶ側の表の値 (写すだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, u32, u32) -> Result<u32, End>)]
+pub(super) fn artwork_bitmap(ctx: &mut Ctx<'_, '_, User>, width: u32, height: u32) -> Result<u32, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    crate::win::gdi32::artwork::insert_artwork(&mut Ctx::new(win, env, at), width, height)
 }
 
 /// 詰めた DIB から読んだ画素 `pixels` の 32 ビットの装置のビットマップを gdi32 に作る (LoadBitmapA)。

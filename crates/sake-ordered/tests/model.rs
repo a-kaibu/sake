@@ -212,6 +212,11 @@ proptest! {
         ours.retain(|key| key % 3 == 0);
         model.retain(|key| key % 3 == 0);
         prop_assert!(ours.iter().eq(model.iter()) && (&ours).into_iter().rev().eq(model.iter().rev()));
+        let (mut rest, expected) = (ours.split_off(&from), model.split_off(&from));
+        prop_assert!(rest.iter().eq(expected.iter()) && ours.iter().eq(model.iter()));
+        ours.append(&mut rest);
+        prop_assert!(rest.is_empty() && ours.len() == model.len().strict_add(expected.len()));
+        model.extend(expected);
         prop_assert!(ours.clone().into_iter().eq(model));
         ours.clear();
         prop_assert!(ours.is_empty());

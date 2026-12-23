@@ -22,6 +22,7 @@ mod cursor_tests;
 mod stage;
 pub mod vtables;
 mod version;
+mod wave;
 
 use sake_ordered::BTreeMap;
 
@@ -127,14 +128,8 @@ pub(crate) struct Buffer {
     pub(crate) flags: u32,
     /// バイト数。
     pub(crate) bytes: frame::FrameLen,
-    /// 形式 — 一秒のバイト数・チャンネル数・ビット・ブロックの大きさ。
-    pub(crate) rate: u32,
-    /// チャンネル数。
-    pub(crate) channels: u16,
-    /// 一つの値のビット数。
-    pub(crate) bits: u16,
-    /// ブロックの大きさ (一つのフレームのバイト数)。
-    pub(crate) align: u16,
+    /// 形式。
+    wave: wave::Wave,
     /// データの番地と確保した長さ。一次バッファは持たない。
     pub(crate) memory: Option<(u32, u32)>,
     /// 音量 (100 分の 1 デシベル、0 から -10000)。
@@ -198,7 +193,7 @@ impl Buffer {
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&Self) -> u32)]
     pub(crate) const fn frequency(&self) -> u32 {
-        if self.freq == 0 { self.rate } else { self.freq }
+        if self.freq == 0 { self.wave.rate } else { self.freq }
     }
 
     /// 一秒のバイト数 — 周波数 × ブロックの大きさ。
@@ -210,7 +205,7 @@ impl Buffer {
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&Self) -> u64)]
     pub(crate) fn bytes_per_second(&self) -> u64 {
-        u64::from(self.frequency()).saturating_mul(u64::from(self.align))
+        u64::from(self.frequency()).saturating_mul(u64::from(self.wave.align))
     }
 
     /// 錨から時刻 `now` までに進んだバイト数。
@@ -258,7 +253,7 @@ impl Buffer {
         if self.playing.is_some() && !self.is_playing(now) {
             return 0;
         }
-        frame::start(self.position(now), self.align)
+        frame::start(self.position(now), self.wave.align)
     }
 
     /// 再生しているか — ループでなければ終わりに着くと止まる。

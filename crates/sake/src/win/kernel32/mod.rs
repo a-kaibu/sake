@@ -4,10 +4,12 @@ pub mod cases;
 mod needs;
 pub(super) mod affinity;
 pub mod atoms;
+mod badptr;
 pub(super) mod calendar;
 pub(in crate::win) mod child;
 mod cancelio;
 pub(super) mod text_calls;
+pub(super) mod class;
 pub(super) mod clock;
 pub(super) mod close;
 pub(super) mod compare;
@@ -28,10 +30,16 @@ pub(super) mod look;
 pub mod fullpath;
 mod duplicate;
 pub(super) mod global;
+mod hfile;
 pub(super) mod heap;
+mod identity;
 pub(super) mod interlocked;
 pub(super) mod library;
+mod localeid;
 pub(super) mod localename;
+mod ordinal;
+mod othermem;
+mod dosname;
 mod lock;
 pub(in crate::win) mod notice;
 pub(super) mod lstr;
@@ -50,6 +58,8 @@ pub(super) mod nls;
 pub(super) mod nls_table;
 pub(super) mod objects;
 pub(super) mod open;
+pub(super) mod dateform;
+mod longname;
 pub(in crate::win) mod overlapped;
 pub(in crate::win) mod ports;
 pub(in crate::win) mod lookup;
@@ -61,6 +71,7 @@ pub(super) mod processor;
 pub(super) mod process;
 pub(super) mod profile;
 pub(super) mod seek;
+pub(in crate::win) mod settings;
 mod stat;
 pub(super) mod tempname;
 pub(super) mod semaphore;
@@ -71,6 +82,7 @@ pub mod sync;
 pub(super) mod thread;
 pub(in crate::win) mod toolhelp;
 pub(super) mod threading;
+mod times;
 pub(in crate::win) mod lockex;
 pub(in crate::win) mod park;
 pub mod pipe;
@@ -82,6 +94,7 @@ pub(in crate::win) mod cycles;
 pub(in crate::win) mod waitable;
 pub(in crate::win) mod notify;
 pub(in crate::win) mod waitmany;
+mod zone;
 pub mod codepage;
 pub(super) mod seh;
 
@@ -94,13 +107,15 @@ use crate::win::handles::Handle;
 pub struct Kernel32 {
     /// 利用者の範囲の確保 (VirtualAlloc の領域、イメージ、スタック、ヒープなど): 先頭から確保へ。
     pub(in crate::win) allocations: BTreeMap<u32, vm::Allocation>,
+    /// 確定したページの、kome の権限で表せない印 (実行だけの権限・留めたページ)。
+    pub(in crate::win) page_marks: vm::pagemarks::Marks,
     pub(in crate::win) std_handles: [Handle; 3],
     /// 並べ方の準備 (CompareStringA の最初の呼び出し)。
     pub(in crate::win) sorting: compare::Sorting,
     /// 現在のディレクトリ (記憶域の根からの道筋。始めは根 `C:\`)。
     pub(in crate::win) current_dir: crate::host::HostPath,
-    /// プロセスのエラーモード (SetErrorMode)。
-    pub(in crate::win) error_mode: u32,
+    /// プロセスの、覚えて答えるだけの設定 (エラーモード・優先度の種類)。
+    pub(in crate::win) settings: settings::Settings,
     /// ファイルの検索のハンドル。
     pub(in crate::win) finds: find::Finds,
     /// クリティカルセクション: ゲストの構造のアドレスから、所有の状態へ。
@@ -141,8 +156,14 @@ pub struct Kernel32 {
     pub(in crate::win) fibers: fiber::Fibers,
     /// FormatMessage が一度引いた、Windows に資源の無い言語。
     pub(in crate::win) missing_languages: message::MissingLanguages,
+    /// LocaleNameToLCID が正しいと答えた、番号の無い地域の名前。
+    pub(in crate::win) accepted_names: localeid::Accepted,
     /// EnumCalendarInfoA が和暦の元号を読んだ (初めて読む問い合わせは最後のエラーを 0 にする)。
     pub(in crate::win) eras_read: bool,
+    /// 時差の決まりを渡した変換が成功した (初めての成功は最後のエラーを 0 にする)。
+    pub(in crate::win) zones_used: bool,
+    /// GetTimeZoneInformationForYear が最後に読んだ地域の鍵の名前 (同じ地域は読み直さない)。
+    pub(in crate::win) last_zone: Option<&'static str>,
     /// 実行ファイルのパスとコマンド行。
     pub(in crate::win) process_text: process::Process,
     /// 環境変数。
@@ -159,6 +180,8 @@ pub struct Kernel32 {
     pub(in crate::win) globals: global::Globals,
     /// グローバルのアトムの表。
     pub(in crate::win) atoms: atoms::Atoms,
+    /// プロセスのアトムの表。
+    pub(in crate::win) local_atoms: atoms::Atoms,
     /// 読み込み中の初期化ファイルの問い合わせ (kome の要求から)。
     pub(in crate::win) profile_reads: BTreeMap<kome::IoId, inifile::Query>,
     /// 中身を読んでいるファイルの写像 (kome の要求から)。
@@ -178,10 +201,11 @@ impl Kernel32 {
     pub(in crate::win) fn new() -> Self {
         Self {
             allocations: BTreeMap::new(),
+            page_marks: vm::pagemarks::Marks::default(),
             std_handles: [Handle(0); 3],
             sorting: compare::Sorting::Unready,
             current_dir: crate::host::HostPath::new(Vec::new()),
-            error_mode: 0,
+            settings: settings::Settings::START,
             finds: find::Finds::default(),
             sections: BTreeMap::new(),
             section_records: sync::Records::default(),
@@ -202,7 +226,10 @@ impl Kernel32 {
             fls: fls::Fls::default(),
             fibers: fiber::Fibers::default(),
             missing_languages: message::MissingLanguages::default(),
+            accepted_names: localeid::Accepted::default(),
             eras_read: false,
+            zones_used: false,
+            last_zone: None,
             process_text: process::Process::default(),
             environment: environ::Environment::default(),
             console: console::Console::default(),
@@ -211,6 +238,7 @@ impl Kernel32 {
             heaps: heap::Heaps::default(),
             globals: global::Globals::default(),
             atoms: atoms::Atoms::default(),
+            local_atoms: atoms::Atoms::default(),
             profile_reads: BTreeMap::new(),
             section_reads: mapping::SectionReads::new(),
             launches: BTreeMap::new(),
@@ -229,12 +257,17 @@ impl crate::win::ctx::DllState for Kernel32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Kernel32`] の [`crate::win::api::Dll::tables`])。win/kernel32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 77] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 94] = [
+    &dateform::APIS,
+    &longname::APIS,
+    &lookup::APIS,
     &tempname::APIS,
     &affinity::APIS,
     &child::APIS,
     &atoms::APIS,
+    &badptr::APIS,
     &calendar::APIS,
+    &class::APIS,
     &clock::APIS,
     &close::APIS,
     &codepage::APIS,
@@ -258,14 +291,21 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 77] = [
     &find::APIS,
     &findres::APIS,
     &folders::APIS,
+    &folders::system::APIS,
+    &hfile::APIS,
     &look::APIS,
     &fullpath::APIS,
     &global::APIS,
     &heap::APIS,
+    &identity::APIS,
     &interlocked::APIS,
     &library::APIS,
+    &localeid::APIS,
     &cancelio::APIS,
     &localename::APIS,
+    &ordinal::APIS,
+    &othermem::APIS,
+    &dosname::APIS,
     &lock::APIS,
     &lockex::APIS,
     &pipe::APIS,
@@ -290,8 +330,11 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 77] = [
     &relocate::APIS,
     &marks::APIS,
     &volume::APIS,
+    &volume::drivetype::APIS,
+    &volume::information::APIS,
     &process::APIS,
     &seek::APIS,
+    &settings::APIS,
     &seh::unwind::APIS,
     &semaphore::APIS,
     &slots::APIS,
@@ -302,11 +345,13 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 77] = [
     &thread::APIS,
     &toolhelp::APIS,
     &threading::APIS,
+    &times::APIS,
     &verify::APIS,
     &version::APIS,
     &wait::APIS,
     &waitable::APIS,
     &waitmany::APIS,
+    &zone::APIS,
 ];
 
 impl crate::win::ctx::SetsLastError for Kernel32 {}

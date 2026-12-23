@@ -45,6 +45,30 @@ class LedgersTest(unittest.TestCase):
         text, clean = ledgers.merged("guest/guests.toml", *("\n".join(map(guest, names)) for names in ("zb", "zbo", "ztb")))
         self.assertEqual((text, clean), ("\n".join(map(guest, "ztbo")), True))
 
+    def test_guests_of_the_other_side_never_move(self):
+        guest = lambda name: f'[[guest]]\nname = "{name}"\n'
+        # 手元 (前の取り込みで c と d が入れ替わっている) が足した x だけが、相手の並びに入る。
+        text, clean = ledgers.merged("guest/guests.toml", *("\n".join(map(guest, names)) for names in ("abcd", "abdxc", "abcde")))
+        self.assertEqual((text, clean), ("\n".join(map(guest, "abcdex")), True))
+
+    def test_rows_added_at_the_same_place_by_both_sides_are_kept(self):
+        path = "crates/sake/src/win/api.rs"
+        base, ours, theirs = ("enum Dll {\n" + "".join(f"    /// {name}。\n    {name},\n" for name in names) + "}\n" for names in (("A", "Z"), ("A", "Our", "Z"), ("A", "Main", "New", "Z")))
+        text, clean = ledgers.merged(path, base, ours, theirs)
+        self.assertTrue(clean)
+        self.assertEqual([line.strip(" ,") for line in text.splitlines() if line.endswith(",")], ["A", "Main", "New", "Our", "Z"])
+
+    def test_a_row_changed_by_both_sides_is_left_to_the_author(self):
+        path = "crates/sake/src/win/api.rs"
+        base = "a\nb = 1\nc\n"
+        text, clean = ledgers.merged(path, base, base.replace("1", "2"), base.replace("1", "3"))
+        self.assertFalse(clean)
+        self.assertIn("<<<<<<< ours\nb = 2\n=======\nb = 3\n>>>>>>> theirs\n", text)
+
+    def test_guest_libraries_keep_the_link_order(self):
+        base, ours, theirs = ("# 見出し\n" + "".join(f"{name}\n" for name in names) for names in ("zb", "zbo", "zbt"))
+        self.assertEqual(ledgers.merged("guest/libraries.txt", base, ours, theirs), ("# 見出し\nz\nb\nt\no\n", True))
+
     def test_proofs_added_at_the_end_by_both_sides_are_kept(self):
         proof = lambda name, body="    a();\n\n    b();": f"/// {name}\n#[kani::proof]\nfn {name}() {{\n{body}\n}}\n"
         base, ours, theirs = ("//! 証明。\n\n" + "\n".join(map(proof, names)) for names in ("a", "ab", "ac"))

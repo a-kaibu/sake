@@ -2,6 +2,7 @@
 //!
 //! - `native-guest --list <ディレクトリ> <名前>...`: そのゲスト (`ALL` は全て) を確かめるために動かすゲストを作って `<ディレクトリ>` へ書き、その表を
 //!   標準出力へ書く。`--near` は、前に動かすゲストを初めに入力を送る二つだけにし、`--only` は前に何も動かさない。
+//! - `native-guest --first <ディレクトリ>`: 初めに入力を送る二つのゲストだけを作り、同じ表を書く。
 //! - `native-guest --run <名前> <実行ファイル> <標準出力のファイル> <標準エラーのファイル>`: その名前のゲストの引数と標準入力を渡して、実行ファイルのディレクトリで動かし、終了コードを 32 ビットの
 //!   符号なしの十進で標準出力へ書く (bash の `$?` は下位 8 ビットしか持たず、処理されなかった例外の番号 STATUS_* を比べられない)。
 //!
@@ -14,7 +15,7 @@ use std::process::{Command, ExitCode, ExitStatus, Stdio};
 
 use sake_guestbuild::each;
 use sake_guestbuild::guests::{self, Guest};
-use sake_guestbuild::native::{Before, Candidate, native_run, needed, uses_the_desktop};
+use sake_guestbuild::native::{Before, Candidate, FIRST_INPUTS, native_run, needed, uses_the_desktop};
 
 /// ゲストの源。
 const SOURCES: &str = "guest";
@@ -23,7 +24,7 @@ const BUILT: &str = "target/guest-build";
 /// ゲストが読む DLL とデータ。
 const BESIDE: [(&str, &str); 4] = [(BUILT, "dllbase.dll"), (BUILT, "capture_owner_image.dll"), (BUILT, "dllmod.dll"), (SOURCES, "data.txt")];
 
-const USAGE: &str = "使い方: native-guest --list <ディレクトリ> ALL | (--list | --near | --only) <ディレクトリ> <名前>... | native-guest --run <名前> <実行ファイル> <標準出力のファイル> <標準エラーのファイル>";
+const USAGE: &str = "使い方: native-guest --list <ディレクトリ> ALL | (--list | --near | --only) <ディレクトリ> <名前>... | native-guest --first <ディレクトリ> | native-guest --run <名前> <実行ファイル> <標準出力のファイル> <標準エラーのファイル>";
 
 /// `from/<name>` を `dir` へ写す。
 fn put(from: &str, name: &str, dir: &Path) -> Result<(), String> {
@@ -111,6 +112,9 @@ fn run(name: &str, exe: &str, stdout: &str, stderr: &str) -> Result<u32, String>
 fn answer(args: &[&str]) -> Result<String, String> {
     if let ["--run", name, exe, stdout, stderr] = args {
         return run(name, exe, stdout, stderr).map(|code| format!("{code}\n"));
+    }
+    if let ["--first", dir] = args {
+        return list(Path::new(dir), &FIRST_INPUTS, Before::Nothing);
     }
     let before = match args.first() {
         Some(&"--list") => Before::All,

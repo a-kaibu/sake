@@ -96,7 +96,7 @@ impl Snapshots {
 ///
 /// # 契約
 /// - 拒む: 実行ファイルの名前を ANSI にできなければ `Unsupported`
-/// - 後: `[System Process]`・`System`・`Registry` と、終わっていない各々のプロセス (スレッドの数は今あるもの、親は起こしたプロセス) @test(sake::guests childsnap::the_default_host_matches_windows)
+/// - 後: `[System Process]`・`System`・`Registry` と、終わっていない各々のプロセス (スレッドの数は今あるもの、優先度は種類のもの、親は起こしたプロセス) @test(sake::guests childsnap::the_default_host_matches_windows)
 /// - 変える: なし
 fn running(ctx: &Ctx<'_, '_, Kernel32>) -> Result<Vec<Running>, End> {
     let mut processes = vec![
@@ -109,7 +109,7 @@ fn running(ctx: &Ctx<'_, '_, Kernel32>) -> Result<Vec<Running>, End> {
         let units: Vec<u16> = member.name.encode_utf16().collect();
         let name = ansi(&units, ctx.core().code_page).ok_or(unsupported("CreateToolhelp32Snapshot", Kernel32Case::ExeNameNotInAnsiTable))?;
         let threads = u32::try_from(member.threads).map_err(|_| state("スレッドの数"))?;
-        processes.push(Running { id: member.pid, threads, parent: member.parent, priority: NORMAL_PRIORITY, name });
+        processes.push(Running { id: member.pid, threads, parent: member.parent, priority: member.priority, name });
     }
     Ok(processes)
 }

@@ -53,4 +53,6 @@ pub mod arm64 {
     pub const SIGNAL: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-arm64-signal.elf"));
     /// [`super::RUNTIME`] と同じもの。
     pub const RUNTIME: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-arm64-runtime.elf"));
+    /// [`super::CALLS`] と同じもの (システムコールの番号と引数は Arm64 のもの)。
+    pub const CALLS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-arm64-calls.elf"));
 }

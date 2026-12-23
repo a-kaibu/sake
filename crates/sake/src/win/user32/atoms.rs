@@ -20,6 +20,7 @@ use super::{Encoding, Hwnd, class_key};
 use crate::end::End;
 use crate::win::api::{Api, At, TRUE, api, unsupported};
 use crate::win::kernel32::atoms::{Named, read_atom_name};
+use crate::win::kernel32::folders::Chars;
 use crate::win::error::WinError;
 use crate::win::{Reply, access_violation};
 
@@ -79,7 +80,7 @@ enum Key {
     /// MAKEINTATOM で渡したアトム。
     Atom(u16),
     /// 名前。
-    Text(Vec<u8>),
+    Text(Vec<u16>),
     /// 名前を読めなかったときの access violation の答え。
     Raise(Reply),
 }
@@ -100,10 +101,11 @@ fn key(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr: u32) -> Result<Key,
         return Ok(Key::Atom(atom));
     }
     let at = ctx.at();
-    match read_atom_name(ctx.process(), ctx.env(), at, api, addr)? {
-        Named::Text(text) => Ok(Key::Text(text)),
-        Named::Raise(reply) => Ok(Key::Raise(reply)),
-        Named::Null | Named::Integer(_) | Named::Fail(_) => Err(unsupported(api, User32Case::IntAtomOrInvalidPropName)),
+    let code_page = ctx.core().code_page;
+    match read_atom_name(ctx.process(), ctx.env(), api, addr, (Chars::Ansi, code_page))? {
+        Err(fault) => Ok(Key::Raise(Reply::Raise(access_violation(at.eip, fault)))),
+        Ok(Named::Text(text)) => Ok(Key::Text(text)),
+        Ok(Named::Null | Named::Integer(_) | Named::Reserved | Named::ReservedText | Named::Empty | Named::Long) => Err(unsupported(api, User32Case::IntAtomOrInvalidPropName)),
     }
 }
 

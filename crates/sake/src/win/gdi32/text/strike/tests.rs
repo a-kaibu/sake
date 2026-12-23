@@ -1,6 +1,6 @@
 //! 埋め込みビットマップの表の読み方を、msgothic.ttc の像で確かめる。
 
-use super::{StrikeError, Strikes};
+use super::{Dots, StrikeError, Strikes};
 use crate::win::gdi32::text::sysface::tests::gothic;
 
 #[test]
@@ -51,4 +51,14 @@ fn every_menu_letter_matches_the_other_reader() {
             assert_eq!(hash, digest, "{ppem}");
         }
     }
+}
+
+#[test]
+fn the_inked_columns_leave_out_the_empty_edges() {
+    // 5 × 2 の像: 上の行の 1 列目と、下の行の 3 列目だけが灯る。
+    let dots = Dots { width: 5, height: 2, left: -2, top: 0, advance: 5, bits: vec![0b0100_0000, 0b1000_0000] };
+    assert_eq!(dots.inked(), (-1, 3));
+    let blank = Dots { bits: vec![0, 0], ..dots };
+    assert_eq!(blank.inked(), (-2, 5));
+    assert_eq!(Dots::default().inked(), (0, 0));
 }

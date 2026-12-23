@@ -16,7 +16,7 @@ use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::env::Env;
-use crate::win::error::WinError;
+use crate::win::error::{Side as Touch, WinError};
 use crate::win::handles::{Handle, Object};
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::notice::{self, Area, Notice};
@@ -316,7 +316,7 @@ fn answer(ctx: &mut Ctx<'_, '_, Kernel32>, done: Done, outs: Outs, notice: Optio
         return Ok(reply);
     }
     match fault {
-        Some(fault) => ctx.fail(WinError::of_buffer(fault), FALSE),
+        Some(fault) => ctx.fail(WinError::of_buffer(fault, Touch::Out), FALSE),
         None => Ok(Reply::Return(TRUE)),
     }
 }
@@ -421,7 +421,7 @@ pub(super) fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, end: PipeEnd, reading: b
         return ctx.fail(WinError::ACCESS_DENIED, FALSE);
     }
     if reading && let Err(fault) = abi::probe(ctx.process(), ctx.env(), buffer, host_len(len), Access::Write).or_fault()? {
-        return ctx.fail(WinError::of_buffer(fault), FALSE);
+        return ctx.fail(WinError::of_buffer(fault, Touch::Out), FALSE);
     }
     let notice = match notice::placed(ctx, area, reading)? {
         Ok(notice) => notice,
@@ -435,7 +435,7 @@ pub(super) fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, end: PipeEnd, reading: b
     }
     let mut bytes = vec![0; host_len(len)];
     if let Err(fault) = abi::read_into(ctx.process(), ctx.env(), buffer, &mut bytes).or_fault()? {
-        return ctx.fail(WinError::of_buffer(fault), FALSE);
+        return ctx.fail(WinError::of_buffer(fault, Touch::Caught), FALSE);
     }
     start(ctx, end, Work::Write(bytes), Outs::Write { count }, notice)
 }

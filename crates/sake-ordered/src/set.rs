@@ -160,6 +160,24 @@ impl<T: Ord> BTreeSet<T> {
     }
 
     /// # 契約
+    /// - 後: `key` 以上の要素を外して別の集合にし、それを返す @test(random_operations_match_the_standard_set)
+    /// - 変える: self
+    #[must_use]
+    pub fn split_off<Q: Ord + ?Sized>(&mut self, key: &Q) -> Self
+    where
+        T: Borrow<Q>,
+    {
+        Self { rows: self.rows.split_off(key) }
+    }
+
+    /// # 契約
+    /// - 後: `other` の要素を全て移し、`other` を空にする @test(random_operations_match_the_standard_set)
+    /// - 変える: self, other
+    pub fn append(&mut self, other: &mut Self) {
+        self.rows.append(&mut other.rows);
+    }
+
+    /// # 契約
     /// - 後: 範囲に入る要素を順に巡る @test(random_operations_match_the_standard_set)
     pub fn range<Q: Ord + ?Sized>(&self, range: impl RangeBounds<Q>) -> Keys<Iter<'_, T, ()>>
     where

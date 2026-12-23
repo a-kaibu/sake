@@ -174,8 +174,11 @@ pub struct Desktop {
     pub popups: crate::win::user32::threadinfo::Popups,
     /// 他のアプリへ移る前に活性だったウィンドウ。
     pub last_active: Option<Hwnd>,
-    /// 見えるウィンドウの Z 順 (前から)。
-    pub zorder: Vec<Hwnd>,
+    /// 最上位のウィンドウの全ての重なりの順。
+    pub(in crate::win::user32) stack: super::stacking::Stack,
+    /// 見せたか活性にしたときに、見えるウィンドウの先頭へ動かしたウィンドウ (隠すと外れる)。見せるときに重なりの順がもう
+    /// 変わらないかを決める ([`super::input::show`])。書くのは [`super::stacking`] と [`Desktop::forget`]。
+    pub lifted: sake_ordered::BTreeSet<Hwnd>,
     /// 最前面でないウィンドウの重なりの先頭のウィンドウ (隠れたものも含む。先頭が既定の IME のウィンドウか、分からなければ無い。
     /// [`super::stacking`])。
     pub front: Option<Hwnd>,
@@ -235,7 +238,8 @@ impl Desktop {
             activation: Activation::default(),
             popups: crate::win::user32::threadinfo::Popups::default(),
             last_active: None,
-            zorder: Vec::new(),
+            stack: super::stacking::Stack::default(),
+            lifted: sake_ordered::BTreeSet::new(),
             front: None,
             tracking: None,
             capture: None,
@@ -263,9 +267,10 @@ impl Desktop {
     ///
     /// # 契約
     /// - 後: Z 順と重なりの先頭から外し、前面へ来る途中か活性か最後に活性だった印か離れの追跡か届けていない離れかマウスの捕まえがそのウィンドウなら消す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.activation, self.last_active, self.zorder, self.front, self.tracking, self.leaving, self.capture
+    /// - 変える: self.activation, self.last_active, self.stack, self.lifted, self.front, self.tracking, self.leaving, self.capture
     pub fn forget(&mut self, hwnd: Hwnd) {
-        self.zorder.retain(|entry| *entry != hwnd);
+        self.stack.remove(hwnd);
+        self.lifted.remove(&hwnd);
         if self.front == Some(hwnd) {
             self.front = None;
         }

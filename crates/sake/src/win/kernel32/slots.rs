@@ -17,6 +17,7 @@ use kome::{Resource, ThreadId};
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::needs;
+use crate::win::word::Word;
 
 /// スレッドごとの記憶域の関数。
 pub static APIS: [Api; 2] = [
@@ -28,6 +29,9 @@ pub static APIS: [Api; 2] = [
 const TEB_TLS_SLOTS: u32 = 0xE10;
 /// スレッド環境の TlsExpansionSlots (指し先) の位置。
 const TEB_TLS_EXPANSION: u32 = 0xF94;
+/// x64 のスレッド環境 (TEB64) の同じ欄。
+const TEB64_TLS_SLOTS: u32 = 0x1480;
+const TEB64_TLS_EXPANSION: u32 = 0x1780;
 /// スレッド環境に直接置く番号の数。
 const DIRECT: u32 = 64;
 /// 番号の全体の数 (直接の 64 と追加の 1024)。
@@ -49,66 +53,100 @@ enum Cell {
     Expansion(u32),
 }
 
-/// 番号 `index` の値の置き場。範囲の外なら `None`。
+/// スレッドの TLS の置き場。
+#[derive(Clone, Copy, Debug)]
+pub(in crate::win) struct SlotArea {
+    /// アプリの見るスレッド環境。
+    pub(in crate::win) teb: Va,
+    /// 追加の欄 (まだ無ければ `None`)。
+    pub(in crate::win) expansion: Option<Va>,
+    /// 一つの欄の幅。
+    pub(in crate::win) word: Word,
+}
+
+/// 番号 `index` の値の置き場。
 ///
 /// # 契約
 /// - 拒む: 番号が TLS の範囲 (ALL) の外なら `None`
 /// - 後: 直接の欄 (スレッド環境の中の番地) か、追加の欄の中の位置
 ///
 /// 篩型で絞らない: 添字はどの値でも (届かなければ None)
-#[flux_rs::spec(fn(Va, u32) -> Option<Cell>)]
-const fn cell(teb: Va, index: u32) -> Option<Cell> {
+#[flux_rs::spec(fn(Word, Va, u32) -> Option<Cell>)]
+const fn cell(word: Word, teb: Va, index: u32) -> Option<Cell> {
+    let slots = match word {
+        Word::Narrow => TEB_TLS_SLOTS,
+        Word::Wide => TEB64_TLS_SLOTS,
+    };
     if index < DIRECT {
-        Some(Cell::Direct(teb.wrapping_add(TEB_TLS_SLOTS.wrapping_add(index.wrapping_mul(4)))))
+        Some(Cell::Direct(teb.wrapping_add(slots.wrapping_add(index.wrapping_mul(word.len())))))
     } else if index < ALL {
-        Some(Cell::Expansion(index.wrapping_sub(DIRECT).wrapping_mul(4)))
+        Some(Cell::Expansion(index.wrapping_sub(DIRECT).wrapping_mul(word.len())))
     } else {
         None
     }
 }
 
 impl Windows {
-    /// スレッドの環境と、追加の欄 (まだ無ければ `None`)。
+    /// スレッドの TLS の置き場。
     ///
     /// # 契約
     /// - 拒む: スレッドの状態が無ければ `End`
-    /// - 後: スレッドの環境の番地と、追加の欄の番地 (まだ無ければ `None`)
+    /// - 後: x64 の形のスレッドなら TEB64 と 8 バイトの欄、他は 32 ビットのスレッド環境と 4 バイトの欄 @test(sake::guests slots::the_default_host_matches_windows) @test(sake::guests x64locks::the_default_host_matches_windows)
     /// - 失敗: 何も変えない
-    pub(in crate::win) fn slot_area(&self, thread: ThreadId) -> Result<(Va, Option<Va>), End> {
+    pub(in crate::win) fn slot_area(&self, thread: ThreadId) -> Result<SlotArea, End> {
+        if let Some((teb, expansion)) = self.win64.slot_area(thread) {
+            return Ok(SlotArea { teb, expansion, word: Word::Wide });
+        }
         let entry = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?;
-        Ok((entry.teb, entry.expansion))
+        Ok(SlotArea { teb: entry.teb, expansion: entry.expansion, word: Word::Narrow })
     }
 
-    /// スレッド `thread` の番号 `index` へ書く。追加の欄が要れば取る。取れなければ `Err(資源)`。
+    /// スレッド `thread` の追加の欄 (全て 0) を取り、スレッド環境から指す。取れなければ `Err(資源)`。
     ///
     /// # 契約
-    /// - 拒む: スレッドの状態が無い、番号が範囲の外、またはスレッド環境や欄へ書けなければ `End`。追加の欄を取れなければ `Ok(Err(資源))` で何も変えない
-    /// - 後: スレッド `thread` の番号 `index` へ `value` を書く。追加の欄が要れば取ってスレッド環境から指す
+    /// - 前: まだ追加の欄が無い @caller
+    /// - 拒む: スレッドの状態が無いか、スレッド環境へ書けなければ `End`。追加の欄を取れなければ `Ok(Err(資源))` で何も変えない
+    /// - 後: スレッド環境の TlsExpansionSlots が新しい欄を指す @test(sake::guests slots::the_default_host_matches_windows) @test(sake::guests x64locks::the_default_host_matches_windows)
     /// - 変える: env, self
-    /// - 失敗: 変えうる env, self — 追加の欄を取ってスレッド環境へ書いた後で止まる
-    /// - 順序: 追加の欄を取り、スレッド環境から指し、覚えてから値を書く
+    /// - 失敗: 変えうる env, self — 追加の欄を取った後で止まる
+    /// - 順序: 追加の欄を取り、スレッド環境から指してから覚える
+    pub(in crate::win) fn expand_slots(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<Result<(), Resource>, End> {
+        let area = self.slot_area(thread)?;
+        let (base, at) = match area.word {
+            // x64 のスレッドの追加の欄は、スレッド環境と一緒に取ってある。
+            Word::Wide => (area.teb.wrapping_add(crate::win::win64::EXPANSION_AT), TEB64_TLS_EXPANSION),
+            Word::Narrow => match self.system_page(env)? {
+                Ok(base) => (base, TEB_TLS_EXPANSION),
+                Err(resource) => return Ok(Err(resource)),
+            },
+        };
+        abi::write_u32(self.core.process, env, area.teb.wrapping_add(at), base.get()).or_fault()?.map_err(|_| state("スレッド環境へ書けない"))?;
+        match area.word {
+            Word::Wide => self.win64.expanded(thread, base),
+            Word::Narrow => self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.expansion = Some(base),
+        }
+        Ok(Ok(()))
+    }
+
+    /// スレッド `thread` の番号 `index` の値を 0 にする。追加の欄の無いスレッドの追加の番号は既に 0 なので、欄を取らない。
     ///
-    /// 篩型で絞らない: 添字と語はどの値でも (書くだけ)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, u32) -> Result<Result<(), Resource>, End>)]
-    pub(in crate::win) fn write_slot(&mut self, env: &mut Env<'_>, thread: ThreadId, index: u32, value: u32) -> Result<Result<(), Resource>, End> {
-        let (teb, expansion) = self.slot_area(thread)?;
-        let at = match (cell(teb, index), expansion) {
+    /// # 契約
+    /// - 拒む: スレッドの状態が無い、番号が範囲の外、または欄へ書けなければ `End`
+    /// - 後: そのスレッドの番号の値は 0 @test(sake::guests slots::the_default_host_matches_windows) @test(sake::guests x64locks::the_default_host_matches_windows)
+    /// - 変える: env
+    /// - 失敗: 変えうる env — 書く途中で止まる
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (範囲の外は断る)
+    #[flux_rs::spec(fn(&Self, &mut Env, ThreadId, u32) -> Result<(), End>)]
+    pub(in crate::win) fn clear_slot(&self, env: &mut Env<'_>, thread: ThreadId, index: u32) -> Result<(), End> {
+        let area = self.slot_area(thread)?;
+        let at = match (cell(area.word, area.teb, index), area.expansion) {
             (Some(Cell::Direct(at)), _) => at,
             (Some(Cell::Expansion(offset)), Some(base)) => base.wrapping_add(offset),
-            (Some(Cell::Expansion(offset)), None) => {
-                let base = match self.system_page(env)? {
-                    Ok(base) => base,
-                    Err(resource) => return Ok(Err(resource)),
-                };
-                abi::write_u32(self.core.process, env, teb.wrapping_add(TEB_TLS_EXPANSION), base.get()).or_fault()?
-                    .map_err(|_| state("スレッド環境へ書けない"))?;
-                self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.expansion = Some(base);
-                base.wrapping_add(offset)
-            }
+            (Some(Cell::Expansion(_)), None) => return Ok(()),
             (None, _) => return Err(state("TLS の番号の範囲")),
         };
-        abi::write_u32(self.core.process, env, at, value).or_fault()?.map_err(|_| state("TLS の値へ書けない"))?;
-        Ok(Ok(()))
+        abi::batch(self.core.process, env, |memory| area.word.write(memory, at, 0))?.map_err(|_| state("TLS の値へ書けない"))
     }
 }
 
@@ -143,31 +181,22 @@ fn tls_free(ctx: &mut Ctx<'_, '_, Kernel32>, (index,): (u32,)) -> Result<Reply, 
     }
     let threads: Vec<ThreadId> = ctx.core().threads.keys().copied().collect();
     for thread in threads {
-        // 追加の欄の無いスレッドの値は既に 0 (欄を取らない)。
-        let (_, expansion) = needs::slot_area(ctx, thread)?;
-        if index < DIRECT || expansion.is_some() {
-            needs::write_slot(ctx, thread, index, 0)?.map_err(|_| state("既にある TLS の欄へ書けない"))?;
-        }
+        needs::clear_slot(ctx, thread, index)?;
     }
     Ok(Reply::Return(TRUE))
 }
 
-/// `TlsExpand(index, value)`: ゲストの TlsSetValue (sake の kernelbase.dll) が、このスレッドでまだ追加の欄が無い
-/// 番号 (64 から 1087) へ初めて書くときに呼ぶ。欄を取ってスレッド環境の TlsExpansionSlots から指し、値を書く。
-///
-/// 篩型で絞らない: ゲストが渡す番号と値はどれでもありうる (範囲の外は本体が拒む)。
+/// `TlsExpand()`: ゲストの TlsSetValue (sake の kernelbase.dll) が、このスレッドで初めて追加の番号 (64 から 1087) へ
+/// 書く前に呼ぶ。欄を取ってスレッド環境の TlsExpansionSlots から指す (値はゲストが書く)。
 ///
 /// # 契約
-/// - 拒む: 番号が追加の欄の範囲 (64 から 1087) の外、または欄へ書けなければ `End`
-/// - 後: 呼んだスレッドの番号の値を書いて TRUE。追加の欄を取れなければ NOT_ENOUGH_MEMORY で FALSE
+/// - 拒む: スレッド環境へ書けなければ `End`
+/// - 後: 呼んだスレッドの追加の欄を取って TRUE。取れなければ NOT_ENOUGH_MEMORY で FALSE @test(sake::guests slots::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 追加の欄を取った後で止まる
-#[flux_rs::sig(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win) fn tls_expand(ctx: &mut Ctx<'_, '_, Kernel32>, (index, value): (u32, u32)) -> Result<Reply, End> {
-    if !matches!(cell(Va::new(0), index), Some(Cell::Expansion(_))) {
-        return Err(state("TlsExpand の番号は追加の欄の範囲"));
-    }
-    match needs::write_slot(ctx, ctx.thread(), index, value)? {
+#[flux_rs::sig(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
+pub(in crate::win) fn tls_expand(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
+    match needs::expand_slots(ctx, ctx.thread())? {
         Ok(()) => Ok(Reply::Return(TRUE)),
         Err(_) => ctx.fail(WinError::NOT_ENOUGH_MEMORY, FALSE),
     }
