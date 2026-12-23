@@ -223,11 +223,7 @@ pub(in crate::win) fn next_stroke(ctx: &mut Ctx<'_, '_, Dwrite>, mut sink: Box<S
         Stroke::Curve(curve) => (7, vec![points(&curve), Arg::Value(1)]),
         Stroke::End => (8, vec![Arg::Value(1)]),
     };
-    let table = match ctx.read_or_raise::<u32>(Va::new(sink.sink))? {
-        Ok(table) => table,
-        Err(reply) => return Ok(reply),
-    };
-    let target = match ctx.read_or_raise::<u32>(Va::new(table.wrapping_add(slot.wrapping_mul(4))))? {
+    let target = match ctx.method_at(sink.sink, slot)? {
         Ok(target) => target,
         Err(reply) => return Ok(reply),
     };

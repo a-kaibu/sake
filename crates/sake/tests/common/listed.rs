@@ -49,3 +49,16 @@ fn japanese(name: &str, compare: impl Fn(sake::run::Program<'_>, sake_testkit::J
     let file = sake::run::ExeName::new(guest.file).ok_or("実行ファイルの名前")?;
     with_machine_fonts(|fonts| compare(sake::run::Program::exe(guest.exe).named(file).with_fonts(fonts), *golden, guest))
 }
+
+/// [`matches_japanese_windows`] を、書体を割り当てて最後のエラーが 0 になった行のエラーを、変わらない値 (0x1234) に直した出力で確かめる。
+pub fn cached_matches_japanese_windows(name: &str) -> Result<(), String> {
+    japanese(name, |program, sake_testkit::JapaneseGolden(measured), guest| {
+        let (loaded, kept) = (" error=0 covered=", " error=4660 covered=");
+        let text = str::from_utf8(measured).map_err(|error| error.to_string())?;
+        if text.matches(loaded).count() != 7 {
+            return Err("最後のエラーが 0 になった行の数".to_owned());
+        }
+        let golden = sake_testkit::JapaneseGolden(text.replace(loaded, kept).into_bytes().leak());
+        super::scenario::matches_windows(program, golden, guest.exit, sake_host_fake::Behavior::default())
+    })
+}

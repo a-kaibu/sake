@@ -1,0 +1,175 @@
+dwlayheld: start
+factory=0x00000000
+collection=0x00000000
+collection=0x00000001
+with format=0x00000002
+with layout=0x00000003
+made=0x00000001
+null iid raised=0xc0000005
+after null iid=0x00000001
+null got raised=0xc0000005
+after null got=0x00000002
+null unknown raised=0xc0000005
+after null unknown=0x00000003
+after get=0x00000003
+release=0x00000002
+layout lost=0x00000003
+with another=0x00000004
+effect first 1 4=0x00000000 error=0x00001234
+  held 2 1 1
+effect first 1 4 again=0x00000000 error=0x00001234
+  held 2 1 1
+effect first 2 1 again=0x00000000 error=0x00001234
+  held 2 1 1
+effect second 2 1=0x00000000 error=0x00001234
+  held 3 2 1
+effect third 0 3=0x00000000 error=0x00001234
+  held 2 1 2
+effect second 1 1=0x00000000 error=0x00001234
+  held 2 2 3
+effect first 0 0=0x00000000 error=0x00001234
+  held 2 2 3
+effect first far=0x80070057 error=0x00001234
+  held 2 2 3
+inline second 0 6=0x00000000 error=0x00001234
+  held 2 7 3
+inline first 3 1=0x00000000 error=0x00001234
+  held 4 7 3
+effect null 0 6=0x00000000 error=0x00001234
+  held 2 3 1
+inline null 0 3=0x00000000 error=0x00001234
+  held 2 2 1
+effect first 2 3=0x00000000 error=0x00001234
+  held 5 3 1
+weight=0x00000000 error=0x00001234
+weight=0x00000000 error=0x00001234
+weight=0x00000000 error=0x00001234
+  held 5 3 1
+effect at 2=0x00000000 error=0x00001234
+inline at 3=0x00000000 error=0x00001234
+  held 7 3 1
+divided=0x0000000a
+release=0x00000000
+  held 3 1 1
+released=0x00000003
+clear=0x00000000 error=0x00001234
+  whole typographic=1
+get=0x00000000 error=0x00001234
+  at 0 null=0 typographic=1 usual=0 range=0+1
+get=0x00000000 error=0x00001234
+  at 1 null=1 typographic=0 usual=0 range=1+2
+get=0x00000000 error=0x00001234
+  at 2 null=1 typographic=0 usual=0 range=1+2
+get=0x00000000 error=0x00001234
+  at 3 null=0 typographic=1 usual=0 range=3+4294967292
+asked=0x00000003
+release=0x00000000
+released=0x00000003
+grasps=0x00000003
+  made=0x00000004
+choose=0x00000000 error=0x00001234
+  after choose=0x00000006
+get=0x00000000 error=0x00001234
+  after get=0x00000006
+get=0x00000000 error=0x00001234
+  after get=0x00000006
+get=0x00000000 error=0x00001234
+  after get=0x00000006
+choose=0x00000000 error=0x00001234
+  after choose=0x00000005
+get=0x00000000 error=0x00001234
+  after get=0x00000005
+choose=0x00000000 error=0x00001234
+  after choose=0x00000005
+choose=0x00000000 error=0x00001234
+  after choose=0x00000006
+choose=0x00000000 error=0x00001234
+  after choose=0x00000005
+choose=0x00000000 error=0x00001234
+  after choose=0x00000005
+choose=0x00000000 error=0x00001234
+  after choose=0x00000004
+get=0x00000000 error=0x00001234
+  after get=0x00000004
+choose=0x00000000 error=0x00001234
+  after choose=0x00000005
+weight=0x00000000 error=0x00001234
+  after weight=0x00000007
+weight=0x00000000 error=0x00001234
+  after weight=0x00000005
+release=0x00000000
+  gone=0x00000003
+grasps=0x00000004
+  made=0x00000005
+choose=0x00000000 error=0x00001234
+  after choose=0x00000007
+get=0x00000000 error=0x00001234
+  after get=0x00000007
+get=0x00000000 error=0x00001234
+  after get=0x00000007
+get=0x00000000 error=0x00001234
+  after get=0x00000007
+choose=0x00000000 error=0x00001234
+  after choose=0x00000006
+get=0x00000000 error=0x00001234
+  after get=0x00000006
+choose=0x00000000 error=0x00001234
+  after choose=0x00000006
+choose=0x00000000 error=0x00001234
+  after choose=0x00000007
+choose=0x00000000 error=0x00001234
+  after choose=0x00000006
+choose=0x00000000 error=0x00001234
+  after choose=0x00000006
+choose=0x00000000 error=0x00001234
+  after choose=0x00000005
+get=0x00000000 error=0x00001234
+  after get=0x00000005
+choose=0x00000000 error=0x00001234
+  after choose=0x00000006
+weight=0x00000000 error=0x00001234
+  after weight=0x00000008
+weight=0x00000000 error=0x00001234
+  after weight=0x00000006
+release=0x00000000
+  gone=0x00000004
+weight same=0x00000000 error=0x00001234
+  after=0x00000006
+  release=0x00000000
+weight empty=0x00000000 error=0x00001234
+  after=0x00000005
+  release=0x00000000
+weight far=0x80070057 error=0x00001234
+  after=0x00000005
+  release=0x00000000
+weight bad=0x80070057 error=0x00001234
+  after=0x00000005
+  release=0x00000000
+weight past=0x00000000 error=0x00001234
+  after=0x00000008
+  release=0x00000000
+typography=0x00000000 error=0x00001234
+  after=0x00000006
+  release=0x00000000
+effect null=0x00000000 error=0x00001234
+  after=0x00000006
+  release=0x00000000
+inline null=0x00000000 error=0x00001234
+  after=0x00000006
+  release=0x00000000
+choose same=0x00000000 error=0x00001234
+  after=0x00000006
+  release=0x00000000
+size same=0x00000000 error=0x00001234
+  after=0x00000006
+  release=0x00000000
+max width=0x00000000 error=0x00001234
+  after=0x00000005
+  release=0x00000000
+get weight=0x00000000 error=0x00001234
+  after=0x00000005
+  release=0x00000000
+get collection=0x00000000 error=0x00001234
+  after=0x00000005
+  release=0x00000000
+dwlayheld: done

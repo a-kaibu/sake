@@ -259,6 +259,7 @@ impl Windows {
         core::mem::swap(&mut self.kernel32.objects, &mut parked.kernel32.objects);
         core::mem::swap(&mut self.kernel32.mutexes, &mut parked.kernel32.mutexes);
         core::mem::swap(&mut self.kernel32.mappings, &mut parked.kernel32.mappings);
+        core::mem::swap(&mut self.kernel32.pipes, &mut parked.kernel32.pipes);
         core::mem::swap(&mut self.kernel32.section_reads, &mut parked.kernel32.section_reads);
         core::mem::swap(&mut self.winmm, &mut parked.winmm);
         core::mem::swap(&mut self.avrt, &mut parked.avrt);
@@ -454,7 +455,7 @@ impl Windows {
 }
 
 impl Windows {
-    /// 終わるプロセスのハンドルのうち、システム全体の名前空間に数えたもの (イベント・セマフォ・mutex・写像) を閉じたと数え、写像の見え方を外したと数え、
+    /// 終わるプロセスのハンドルのうち、システム全体の名前空間に数えたもの (イベント・セマフォ・mutex・写像) を閉じたと数え、パイプの端を閉じ、写像の見え方を外したと数え、
     /// 見張っていたディレクトリの変化の通知と、動いている周期のタイマを表から消す。保持は kome がプロセスの終わりに放す。
     ///
     /// # 契約
@@ -468,6 +469,9 @@ impl Windows {
         self.core.cycles.forget(self.core.process);
         for index in 0..self.core.handles.slot_count() {
             let Some(object) = self.core.handles.slot(index) else { continue };
+            if let Object::Pipe(end) = object {
+                super::kernel32::pipe::close(&mut self.kernel32, env, end)?;
+            }
             match exit_count(&object) {
                 Some(Shared::Mutex(key)) => match self.kernel32.objects.closed(Shared::Mutex(key))? {
                     Closed::Open => {}

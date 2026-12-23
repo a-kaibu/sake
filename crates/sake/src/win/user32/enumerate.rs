@@ -276,7 +276,7 @@ fn find_window_ex_a(ctx: &mut Ctx<'_, '_, User>, (parent, after, class_name, win
         Err(reply) => return Ok(reply),
     };
     if let ClassWanted::Key(key) = &class
-        && !ctx.dll().local.classes.values().any(|registered| registered.key == *key)
+        && !ctx.dll().local.classes.values().any(|registered| *registered.key == **key)
         && !super::api::SYSTEM_CLASSES.contains(&key.as_slice())
     {
         return Err(unsupported(FIND, User32Case::FindUnregisteredClass));
@@ -414,7 +414,7 @@ impl ClassWanted {
         match self {
             Self::Any => true,
             Self::Atom(atom) => window.atom == *atom,
-            Self::Key(key) => user.local.classes.get(&window.atom).is_some_and(|registered| registered.key == *key),
+            Self::Key(key) => user.local.classes.get(&window.atom).is_some_and(|registered| *registered.key == **key),
         }
     }
 }

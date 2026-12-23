@@ -87,7 +87,7 @@ pub struct Measure {
     pub args: Option<String>,
     /// 一つの API ごとに引数を記録する回数。
     pub args_limit: u32,
-    /// 機械のフォント (Windows の Fonts) として添える .ttc・.ttf のディレクトリ (`--fonts`、無ければ添えない)。
+    /// 機械のフォント (Windows の Fonts) として添える .ttc・.ttf・.fon のディレクトリ (`--fonts`、無ければ添えない)。
     pub fonts: Option<PathBuf>,
 }
 

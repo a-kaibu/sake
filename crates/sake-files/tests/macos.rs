@@ -50,6 +50,7 @@ mod macos {
             Refusal::IsDirectory => 21,
             Refusal::Invalid => 22,
             Refusal::TooManyOpen => 24,
+            Refusal::Running => 26,
             Refusal::NoSpace => 28,
             Refusal::NotSeekable => 29,
             Refusal::NoReader => 32,
@@ -437,6 +438,26 @@ mod macos {
                     return Err(TestCaseError::fail(format!("{words:?}: {what}")));
                 }
                 prop_assert_eq!(files.audit(), Ok(()), "{:?}", words);
+            }
+        }
+
+        /// プログラムを置き、引き、読み、入れ替える間に、置き場所がどこで失敗しても、内部の表は合っている。
+        #[test]
+        fn a_failed_program_leaves_the_tables_whole(left in 0..40_usize, turns in prop::collection::vec((operation(), prop::option::of(prop::sample::select(vec!["a", "b", "a/b", "/bin/a", "/proc/self/exe"]))), 0..60)) {
+            let mut files = system(Failing { inner: room(), left });
+            let ready = files.show_process(2, USER).and_then(|()| files.install(b"/bin/a", USER, b"hello")).and_then(|()| files.settle(b"/home/a", USER, USER, 0o755));
+            prop_assert_eq!(files.audit(), Ok(()), "{:?}", ready);
+            for (words, name) in turns.into_iter().filter(|_| ready.is_ok()) {
+                let words: Vec<&str> = words.iter().map(String::as_str).collect();
+                let changed = call(&mut files, &words).map(|_| ());
+                let run = name.map_or(Ok(()), |name| {
+                    let program = files.executable(here(name), LastLink::Follow)?;
+                    files.code(&program)?;
+                    files.run(program.clone())?;
+                    if files.program() == Some(program) { Ok(()) } else { Err(Failure::Broken("動いているプログラムが違う")) }
+                });
+                prop_assert!(!matches!(changed, Err(Failure::Broken(_))) && !matches!(run, Err(Failure::Broken(_))), "{:?} {:?}: {:?} {:?}", words, name, changed, run);
+                prop_assert_eq!(files.audit(), Ok(()), "{:?} {:?}", words, name);
             }
         }
     }

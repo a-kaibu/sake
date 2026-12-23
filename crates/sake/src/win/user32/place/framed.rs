@@ -40,37 +40,23 @@ pub(super) const fn framed_flags(moved: bool, sized: bool) -> FramedFlags {
     FramedFlags { calc: placed | seq::SWP_NOCLIENTSIZE | seq::SWP_NOCLIENTMOVE, placed }
 }
 
-/// 置く前の隠れたウィンドウ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win::user32) enum Before {
-    /// クライアントの大きさが 0。
-    Unplaced,
-    /// 大きさがあり、もう活性。
-    Active,
-    /// 大きさがあり、活性でない。
-    Inactive,
-}
-
 /// SetWindowPos の SWP_NOZORDER | SWP_FRAMECHANGED で置けると測ったウィンドウか: 隠れた、題名の欄がありメニューの無い、
-/// 親の無い重なるウィンドウを、クライアントの大きさが 0 のまま初めて置くか、もう活性のまま置き直す形 (`before`)。
+/// 親の無い重なるウィンドウ。クライアントの大きさが 0 かによらない (0 の形は guest/widewin.golden、0 でない形は guest/widewin400.golden)。
 ///
 /// # 契約
-/// - 拒む: 見える、題名の欄の無いか重なるウィンドウでないかメニューのある、活性でなくクライアントの大きさが 0 でないなら、その場合 @kani(user_hidden_place_case)
+/// - 拒む: 見える、題名の欄の無いか、重なるウィンドウでないか、メニューのあるなら、その場合 @kani(user_hidden_place_case)
 /// - 後: 測った形なら `Ok(())`
 ///
 /// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
-#[flux_rs::spec(fn(bool, u32, bool, Before) -> Result<(), User32Case>)]
-pub(in crate::win::user32) const fn hidden_place_case(visible: bool, style: u32, menu: bool, before: Before) -> Result<(), User32Case> {
+#[flux_rs::spec(fn(bool, u32, bool) -> Result<(), User32Case>)]
+pub(in crate::win::user32) const fn hidden_place_case(visible: bool, style: u32, menu: bool) -> Result<(), User32Case> {
     if visible {
         return Err(User32Case::PosFrameVisible);
     }
     if style & WS_CAPTION != WS_CAPTION || style & (WS_POPUP | WS_CHILD) != 0 || menu {
         return Err(User32Case::PosFrameOtherStyle);
     }
-    match before {
-        Before::Unplaced | Before::Active => Ok(()),
-        Before::Inactive => Err(User32Case::PosFrameSizedClient),
-    }
+    Ok(())
 }
 
 /// SetWindowPos(ウィンドウ, 後ろの窓は見ない, x, y, cx, cy, SWP_NOZORDER | SWP_FRAMECHANGED) で隠れたウィンドウを `rect` (左、上、
@@ -85,7 +71,7 @@ pub(in crate::win::user32) const fn hidden_place_case(visible: bool, style: u32,
 ///
 /// # 契約
 /// - 拒む: [`hidden_place_case`] の拒む形、活性でなく、他のアプリが前面でないか活性のウィンドウがあるときなら `End`
-/// - 後: 移す先を覚えて上の列を始め、TRUE @test(sake::guests widewin::the_default_host_matches_windows) @test(sake::guests restyle::the_default_host_matches_windows)
+/// - 後: 移す先を覚えて上の列を始め、TRUE @test(sake::guests widewin::the_default_host_matches_windows) @test(sake::guests widewin400::the_default_host_matches_windows) @test(sake::guests restyle::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 移す先を覚えた後で列を始める途中で止まる
 /// - 順序: 移す先を覚えてから列を始める
@@ -97,12 +83,7 @@ pub(super) fn place_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32
     let at = ctx.at();
     let active = ctx.dll().desktop.activation.active() == Some(handle);
     let window = ctx.dll().window(handle.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
-    let before = match (window.client.is_empty(), active) {
-        (true, _) => Before::Unplaced,
-        (false, true) => Before::Active,
-        (false, false) => Before::Inactive,
-    };
-    hidden_place_case(window.visible, window.style, window.menu.is_some(), before).map_err(|case| unsupported(API, case))?;
+    hidden_place_case(window.visible, window.style, window.menu.is_some()).map_err(|case| unsupported(API, case))?;
     let to = spanned(rect);
     let (from, client) = (window.window, window.client);
     let (moved, sized) = ((from.left, from.top) != (to.left, to.top), from.size() != to.size());
