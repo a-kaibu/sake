@@ -210,32 +210,32 @@ fn closing(edges: &[Edge], span: &Span) -> usize {
 
 /// 自己試験: つぶれた長方形の辺を、今の向きを読みながら足す。
 fn reading(repo: &mut Repo) {
-    repo.append("crates/sake/src/win/d2d1/dashed.rs", READS);
+    repo.append("crates/sake-vector/src/dashed.rs", READS);
 }
 
 /// 自己試験: 縁を、初めの線で入れて借りる。
 fn inserting(repo: &mut Repo) {
-    repo.append("crates/sake/src/win/d2d1/widen.rs", INSERTS);
+    repo.append("crates/sake-vector/src/widen.rs", INSERTS);
 }
 
 /// 自己試験: 遠い点の残りを、束ねた繰り返しの all で比べる。
 fn resuming(repo: &mut Repo) {
-    repo.append("crates/sake/src/win/d2d1/strip.rs", RESUMES);
+    repo.append("crates/sake-vector/src/strip.rs", RESUMES);
 }
 
 /// 自己試験: 続けて引く線の並びを、successors と map で作る。
 fn succeeding(repo: &mut Repo) {
-    repo.append("crates/sake/src/win/d2d1/marks.rs", SUCCEEDS);
+    repo.append("crates/sake-vector/src/marks.rs", SUCCEEDS);
 }
 
 /// 自己試験: 塗る輪郭の並びを、filter のまま返す。
 fn returning(repo: &mut Repo) {
-    repo.append("crates/sake/src/win/d2d1/figure.rs", RETURNS);
+    repo.append("crates/sake-vector/src/figure.rs", RETURNS);
 }
 
 /// 自己試験: 輪郭の端の長さの無い線を、点の二つの欄を読む閉包で数える。
 fn capturing(repo: &mut Repo) {
-    repo.append("crates/sake/src/win/d2d1/dashed.rs", CAPTURES);
+    repo.append("crates/sake-vector/src/dashed.rs", CAPTURES);
 }
 
 /// 規則。

@@ -25,7 +25,6 @@ sake win::crypt32::decode::tests::the_first_mark_chooses_the_alphabet
 sake win::crypt32::decode::tests::two_dashes_before_a_header_belong_to_it
 sake win::crypt32::encode::tests::every_layout_reads_back
 sake win::crypt32::hex::tests::the_plain_reading_takes_any_separators
-sake win::d2d1::scan::tests::masks_match_a_count_of_every_sample
 sake win::d3d11::dxbc::tests::a_truncated_container_is_refused
 sake win::d3d9::code::tests::every_broken_rule_is_not_valid
 sake win::d3d9::code::tests::one_instruction_reports_one_rule
@@ -236,10 +235,6 @@ sake win::quartz::stream::tests::the_length_is_the_measured_one
 sake win::quartz::stream::tests::the_sound_waits_for_its_time
 sake win::quartz::stream::tests::times_are_the_measured_ones
 sake win::quartz::stream::tests::what_windows_was_not_asked_is_refused
-sake win::real::tests::double_arithmetic_matches_the_host
-sake win::real::tests::huge_angles_come_into_range
-sake win::real::tests::products_and_sums_are_rounded_once
-sake win::real::tests::real_arithmetic_matches_the_cpu
 sake win::records::tests::the_records_follow_a_model_of_threads_and_handles
 sake win::shlwapi::find::tests::marks_follow_the_measured_previous_letters
 sake win::shlwapi::find::tests::the_kinds_are_the_measured_ones
@@ -1322,6 +1317,11 @@ sake-ssa::ssa x87::outcome_finds_a_wrong_x87_transformation
 sake-ssa::ssa x87::simplify_and_dedupe_are_equivalent_on_x87_blocks
 sake-ssa::ssa x87::x87_moves_match_the_reference
 sake-testkit tests::the_first_inputs_are_compared_window_guests
+sake-vector real::tests::double_arithmetic_matches_the_host
+sake-vector real::tests::huge_angles_come_into_range
+sake-vector real::tests::products_and_sums_are_rounded_once
+sake-vector real::tests::real_arithmetic_matches_the_cpu
+sake-vector scan::tests::masks_match_a_count_of_every_sample
 sake-wasm body::tests::compaction_reuses_the_same_slots_across_region_parts
 sake-wasm body::tests::unused_i32_locals_are_removed_without_changing_other_operands
 sake-wasm plan::tests::inline_placement_reuses_only_its_own_mark

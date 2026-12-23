@@ -17,6 +17,8 @@ use crate::win::error::WinError;
 use crate::win::ole32::com::S_OK;
 use crate::win::real::Real;
 
+pub(super) use sake_vector::form::DPI;
+
 /// E_INVALIDARG。
 pub(super) const E_INVALIDARG: u32 = 0x8007_0057;
 /// E_NOINTERFACE。
@@ -29,8 +31,6 @@ const LAST_TYPE: u32 = 1;
 const LAST_LEVEL: u32 = 3;
 /// 最後の塗り方 (D2D1_FILL_MODE_WINDING)。
 const LAST_FILL: u32 = 1;
-/// 画面の 1 インチの点の数。
-pub(super) const DPI: Real = Real::of(96.0);
 /// 描画の状態の記述を渡さないときの状態: 滑らかさと印は 0、変換は単位行列。
 pub(super) const PLAIN_STATE: [u32; 12] = {
     let one = Real::ONE.bits();

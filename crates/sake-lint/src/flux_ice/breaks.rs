@@ -38,7 +38,7 @@ fn map_then_filter_tuple(repo: &mut Repo) {
 
 /// 自己試験: 同じ位置に続く最後の色を take_while と last で探す。
 fn take_while_then_last(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/d2d1/ramp.rs", |text| format!("{text}\nfn broken(places: &[Real]) -> Option<&Real> {{ places.iter(){}place| place.is_zero()).last() }}\n", ".take_while(|"));
+    repo.edit("crates/sake-vector/src/ramp.rs", |text| format!("{text}\nfn broken(places: &[Real]) -> Option<&Real> {{ places.iter(){}place| place.is_zero()).last() }}\n", ".take_while(|"));
 }
 
 /// 自己試験: パスの前の字の頭を take_while と last で探す。

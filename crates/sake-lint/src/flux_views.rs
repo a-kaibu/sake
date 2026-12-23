@@ -247,12 +247,12 @@ fn leading(repo: &mut Repo) {
 
 /// 自己試験: 位置の近くの角を、take_while と find で探す。
 fn seeking(repo: &mut Repo) {
-    repo.append("crates/sake/src/win/d2d1/dash.rs", SEEKING);
+    repo.append("crates/sake-vector/src/dash.rs", SEEKING);
 }
 
 /// 自己試験: 変換の無い長方形だけの図形を、組の配列の型紙で選ぶ。
 fn pairing(repo: &mut Repo) {
-    repo.append("crates/sake/src/win/d2d1/paint.rs", PAIRED);
+    repo.append("crates/sake-vector/src/paint.rs", PAIRED);
 }
 
 /// 規則。

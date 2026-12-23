@@ -9,14 +9,22 @@ type-complexity-threshold = 400
 # Wide は SSE と x87 の丸めの規則で計算し、桁あふれも 0 での割り算も値と旗になる。Direct2D の Fine は 128 ビットの固定小数点で、32 ビットの点から作るので
 # あふれない。geom の Point は、成分が Double のときだけ四則を持つ。
 arithmetic-side-effects-allowed = [
-    "win::d2d1::fine::Fine",
+    "real::Double",
+    "win::real::Double",
+    "sake_vector::real::Double",
+    "win::real::Real",
+    "win::real::double::Double",
+    "fine::Fine",
+    "real::Real",
+    "real::double::Double",
+    "sake_vector::fine::Fine",
     "win::float::Single",
     "win::float::Wide",
     "win::float::double::Double",
     "geom::Point",
     "sake_raster::geom::Point",
-    "win::real::Real",
-    "win::real::double::Double",
+    "sake_vector::real::Real",
+    "sake_vector::real::double::Double",
 ]
 # 型・API の禁止は clippy で書く (lint の文字列の検査ではなく、名前の解決で当てる)。sake-lint の
 # clippy-disallowed が、ここに全ての欄があることを確かめる。

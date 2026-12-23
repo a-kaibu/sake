@@ -210,6 +210,7 @@ dependencies = [
  "sake-pe",
  "sake-raster",
  "sake-shader",
+ "sake-vector",
  "sake-win16",
  "sake-win64",
  "sake-x64",
@@ -374,6 +375,17 @@ version = "0.1.0"
 dependencies = [
  "sake-guestbuild",
  "sha2",
+]
+
+[[package]]
+name = "sake-vector"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "libm",
+ "sake-cpu",
+ "sake-mem",
+ "sake-raster",
 ]
 
 [[package]]

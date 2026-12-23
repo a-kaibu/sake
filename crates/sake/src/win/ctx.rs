@@ -332,6 +332,15 @@ impl FromArg for i32 {
     }
 }
 
+impl FromArg for sake_vector::real::Real {
+    ///
+    /// 篩型で絞らない: 数のビット列はどの値でも
+    #[flux_rs::spec(fn(u32) -> Self)]
+    fn from_arg(raw: u32) -> Self {
+        Self::from_bits(raw)
+    }
+}
+
 impl FromArg for f32 {
     ///
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
