@@ -1709,10 +1709,14 @@ sake::guests d2dpaint::any_working_host_matches_windows
 sake::guests d2dpaint::the_default_host_matches_windows
 sake::guests d2dtarget::any_working_host_matches_windows
 sake::guests d2dtarget::the_default_host_matches_windows
+sake::guests d3d11buffers::any_working_host_matches_windows
+sake::guests d3d11buffers::the_default_host_matches_windows
 sake::guests d3d11device::any_working_host_matches_windows
 sake::guests d3d11device::the_default_host_matches_windows
 sake::guests d3d11formats::any_working_host_matches_windows
 sake::guests d3d11formats::the_default_host_matches_windows
+sake::guests d3d11lines::any_working_host_matches_windows
+sake::guests d3d11lines::the_default_host_matches_windows
 sake::guests d3d11make::any_working_host_matches_windows
 sake::guests d3d11make::the_default_host_matches_windows
 sake::guests d3d11output::any_working_host_matches_windows

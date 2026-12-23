@@ -395,7 +395,7 @@ fn main() {
         for files, wanted in (({"README.md": "x"}, set()), ({MENU: "x"}, {"test", "kani", "flux", "wasm"}),
                               ({"crates/sake-cpu/src/lib.rs": "x"}, {"oracle", "oracle-cpu", "kani", "flux", "wasm"}), ({"crates/sake-x64/src/new.rs": "x"}, {"oracle", "oracle-cpu", "flux", "wasm"}),
                               ({"crates/sake-win64/src/types/win32.tsv": "x"}, {"oracle", "oracle-types", "wasm"}), ({"checks/sst/build.sh": "x"}, {"oracle", "oracle-cpu"}), ({"checks/sail-x86/a.py": "x"}, set()),
-                              ({"crates/sake-new/build.rs": "x"}, {"flux", "wasm"}), ({"crates/sake-lint/src/new.rs": "x"}, set()), ({"crates/sake/tests/menu.rs": "x"}, {"test"}), ({"rust-toolchain.toml": "x"}, {"test", "windows", "sake-windows", "oracle", "oracle-cpu", "oracle-types", "kani", "flux", "wasm"}),
+                              ({"crates/sake-new/build.rs": "x"}, {"flux", "wasm"}), ({"crates/sake-lint/src/new.rs": "x"}, set()), ({"crates/sake/tests/menu.rs": "x"}, {"test"}), ({"rust-toolchain.toml": "x"}, {"test", "windows", "sake-windows", "oracle", "oracle-cpu", "oracle-types", "kani", "flux", "wasm", "shipped"}),
                               ({"docs/api-evidence.toml": "y"}, set()), ({"docs/trial-bench/a.tsv": "x"}, {"trials"}), ({"scripts/ci/trial_bench.py": "x"}, {"trials"}), ({"docs/trials.tsv": "x"}, {"trials", "cross", "stages"}), ({"docs/trial-scenes/a/plan.txt": "x"}, {"trials", "stages"}), ({"docs/trial-stages.tsv": "x"}, {"trials", "stages"}), ({"docs/bench.json": "x"}, {"bench"}),
                               ({"crates/sake-linux/tests/arm64.rs": "x"}, {"arm64"}), ({"guest/linux/cat.c": "x"}, {"arm64"}),
                               ({"guest/alpha.c": "x"}, {"test", "windows"}), ({"crates/sake-host-native/src/lib.rs": "x"}, {"sake-windows", "flux"})):
@@ -422,6 +422,13 @@ fn main() {
                 found = affected.jobs(change, set(), set())
                 self.assertTrue(found["wasm"])
                 self.assertTrue(found["arm64"])
+
+    def test_only_a_change_of_how_it_is_built_builds_the_shipped_wasm(self):
+        self.commit({affected.CI: "on: push\n\njobs:\n  wasm:\n    steps:\n      - run: a\n"})
+        for files, wanted in (({"crates/sake-linux/src/lib.rs": "x"}, False), ({"Cargo.toml": "x"}, True), ({".cargo/config.toml": "x"}, True),
+                              ({affected.CI: "on: push\n\njobs:\n  wasm:\n    steps:\n      - run: b\n"}, True)):
+            with self.subTest(files):
+                self.assertEqual(affected.jobs(self.change(files), set(), set())["shipped"], wanted)
 
     def test_a_job_whose_steps_or_scripts_changed_runs(self):
         steps = "jobs:\n  bench:\n    steps:\n      - run: scripts/ci/apt.sh valgrind\n\n  oracle:\n    steps:\n      - run: scripts/ci/oracle.sh\n\n  flux:\n    steps:\n      - run: scripts/ci/flux.sh\n"
