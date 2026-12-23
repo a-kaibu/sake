@@ -4,7 +4,7 @@
 //! 混ぜる重みは 1024 分のいくつか。三色とも全て灯る画素は表を通さず文字の色のまま。
 
 use super::bits::{FULL, Levels};
-use crate::win::gdi32::surface::Rgb;
+use sake_raster::color::Rgb;
 
 /// 濃さ 0 から 6 の、文字の色の重み (1024 分のいくつか)。
 const SHARES: [i32; 7] = [0, 171, 341, 512, 682, 853, 1024];
@@ -79,7 +79,8 @@ fn mixed(ink: u8, under: u8, level: u8) -> u8 {
 ///
 /// 篩型で絞らない: 濃さは表を引くだけ
 #[flux_rs::spec(fn(Rgb, Rgb, [u8; 3]) -> Rgb)]
-pub(in crate::win::gdi32::text) fn mix(ink: Rgb, under: Rgb, levels: Levels) -> Rgb {
+#[must_use]
+pub fn mix(ink: Rgb, under: Rgb, levels: Levels) -> Rgb {
     match levels {
         [FULL, FULL, FULL] => ink,
         [0, 0, 0] => under,

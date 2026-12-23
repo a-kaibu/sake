@@ -11,11 +11,11 @@ mod op;
 use self::op::Op;
 use super::cleartype::{Dropout, Point, nearest};
 use super::ttf::OutlinePoint;
-use crate::win::division::floor_div;
+use sake_raster::division::floor_div;
 use std::collections::BTreeMap;
 
 /// 1 画素の座標の数 (26.6 の固定小数点)。
-pub(super) const PIXEL: i64 = 64;
+pub const PIXEL: i64 = 64;
 /// 大きさの比の 1 (16.16 の固定小数点)。
 const ONE: i64 = 1 << 16;
 /// 呼び出しの深さの上限。
@@ -25,17 +25,18 @@ const LONGEST: u32 = 1 << 20;
 
 /// em の画素の数 (横と縦)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Ppem {
+pub struct Ppem {
     /// 横。
-    pub(super) wide: u32,
+    pub wide: u32,
     /// 縦。
-    pub(super) tall: u32,
+    pub tall: u32,
 }
 
 impl Ppem {
     /// 横と縦が同じ大きさの、画素の数。
     #[flux_rs::spec(fn(Self) -> Option<u32>)]
-    pub(super) const fn square(self) -> Option<u32> {
+    #[must_use]
+    pub const fn square(self) -> Option<u32> {
         if self.wide == self.tall { Some(self.tall) } else { None }
     }
 }
@@ -106,17 +107,17 @@ struct Knot {
 
 /// フォントの命令の表。
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Program<'a> {
+pub struct Program<'a> {
     /// fpgm: 関数の定義。
-    pub(super) functions: &'a [u8],
+    pub functions: &'a [u8],
     /// prep: 大きさごとの準備。
-    pub(super) prepare: &'a [u8],
+    pub prepare: &'a [u8],
     /// cvt の FWORD の並び。
-    pub(super) controls: &'a [u8],
+    pub controls: &'a [u8],
 }
 
 /// 一つの大きさの命令の実行の状態。
-pub(super) struct Machine<'a> {
+pub struct Machine<'a> {
     /// em の画素の数。
     ppem: Pair<i64>,
     /// 大きい方の em の画素の数に対する比 (16.16)。
@@ -255,7 +256,8 @@ impl<'a> Machine<'a> {
     ///
     /// 篩型で絞らない: 表はどの長さでも (読むだけ)
     #[flux_rs::spec(fn(Program, u16, Ppem) -> Option<Self>)]
-    pub(super) fn prepared(program: Program<'a>, upm: u16, size: Ppem) -> Option<Machine<'a>> {
+    #[must_use]
+    pub fn prepared(program: Program<'a>, upm: u16, size: Ppem) -> Option<Machine<'a>> {
         let ppem = Pair { wide: i64::from(size.wide), tall: i64::from(size.tall) };
         let (largest, upm) = (ppem.wide.max(ppem.tall), i64::from(upm));
         let ratio = Pair { wide: scaled(ppem.wide, ONE, largest)?, tall: scaled(ppem.tall, ONE, largest)? };
@@ -300,7 +302,8 @@ impl<'a> Machine<'a> {
     ///
     /// 篩型で絞らない: 決まりはどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&Self) -> Option<Dropout>)]
-    pub(super) const fn dropout(&self) -> Option<Dropout> {
+    #[must_use]
+    pub const fn dropout(&self) -> Option<Dropout> {
         let (most, conditions) = (self.scan_control & 0xFF, self.scan_control >> 8);
         let on = match conditions {
             0 => false,
@@ -326,7 +329,7 @@ impl<'a> Machine<'a> {
     ///
     /// 篩型で絞らない: 輪郭はどの形でも (溢れは断る)
     #[flux_rs::spec(fn(&mut Self, &[Vec<OutlinePoint>], [i64; 2], &[u8]) -> Option<Vec<Vec<Point>>>)]
-    pub(super) fn fit(&mut self, contours: &[Vec<OutlinePoint>], sides: [i64; 2], code: &'a [u8]) -> Option<Vec<Vec<Point>>> {
+    pub fn fit(&mut self, contours: &[Vec<OutlinePoint>], sides: [i64; 2], code: &'a [u8]) -> Option<Vec<Vec<Point>>> {
         let per_pixel = Pair { wide: self.ppem.wide.checked_mul(PIXEL)?, tall: self.ppem.tall.checked_mul(PIXEL)? };
         self.knots.clear();
         self.ends.clear();
@@ -368,7 +371,8 @@ impl<'a> Machine<'a> {
     ///
     /// 篩型で絞らない: 引数が無い (点を引くだけ)
     #[flux_rs::spec(fn(&Self) -> Option<i32>)]
-    pub(super) fn advance(&self) -> Option<i32> {
+    #[must_use]
+    pub fn advance(&self) -> Option<i32> {
         let [.., start, end] = self.knots.as_slice() else { return None };
         i32::try_from(scaled(end.now.wide.checked_sub(start.now.wide)?, 1, PIXEL)?).ok()
     }

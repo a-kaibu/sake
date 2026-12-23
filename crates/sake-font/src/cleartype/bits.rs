@@ -4,20 +4,20 @@
 //! ずらした横 6 標本の窓で数え、縦の 5 行を 4・9・10・9・4 で重み付けして 0 から 6 に丸める。
 
 use super::scan::Span;
-use crate::win::division::{ceil_div, floor_div};
+use sake_raster::division::{ceil_div, floor_div};
 
 /// 横の標本の数。
-pub(super) const ACROSS: i64 = 6;
+pub const ACROSS: i64 = 6;
 /// 縦の標本の数。
-pub(super) const DOWN: i64 = 5;
+pub const DOWN: i64 = 5;
 /// 画素の縦の標本の重み。
 const WEIGHTS: [u32; 5] = [4, 9, 10, 9, 4];
 /// 濃さの最大。
-pub(in crate::win::gdi32::text) const FULL: u8 = 6;
+pub const FULL: u8 = 6;
 
 /// 一つの行の一つの画素の横 6 標本 (左が下のビット)。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) struct Six(u8);
+pub struct Six(u8);
 
 impl Six {
     /// 全ての標本。
@@ -30,7 +30,7 @@ impl Six {
     ///
     /// 篩型で絞らない: 番号は切ってから使う
     #[flux_rs::spec(fn(i64, i64) -> Six)]
-    pub(super) const fn span(start: i64, end: i64) -> Six {
+    pub const fn span(start: i64, end: i64) -> Six {
         /// 左から `n` 個の標本。
         ///
         /// # 契約
@@ -53,12 +53,12 @@ impl Six {
     }
 
     /// 両方の標本。
-    pub(super) const fn or(self, other: Six) -> Six {
+    pub const fn or(self, other: Six) -> Six {
         Six(self.0 | other.0)
     }
 
     /// 灯る標本があるか。
-    pub(super) const fn is_empty(self) -> bool {
+    pub const fn is_empty(self) -> bool {
         self.0 == 0
     }
 }
@@ -87,7 +87,7 @@ impl Six {
     ///
     /// 篩型で絞らない: 標本はどの値でも (数えるだけ)
     #[flux_rs::spec(fn(Six, Six, Six) -> [u32; 3])]
-    pub(super) const fn windows(before: Six, now: Six, after: Six) -> [u32; 3] {
+    pub const fn windows(before: Six, now: Six, after: Six) -> [u32; 3] {
         let red = (before.0 >> 4).count_ones().wrapping_add((now.0 & 0b1111).count_ones());
         let blue = (now.0 >> 2).count_ones().wrapping_add((after.0 & 0b11).count_ones());
         [red, now.0.count_ones(), blue]
@@ -100,7 +100,7 @@ impl Six {
     ///
     /// 篩型で絞らない: 標本はどの値でも (数えるだけ)
     #[flux_rs::spec(fn(Six) -> u32)]
-    pub(super) const fn pairs(self) -> u32 {
+    pub const fn pairs(self) -> u32 {
         let middle = (self.0 & 0b1100).count_ones().wrapping_mul(3);
         (self.0 & 0b11).count_ones().wrapping_mul(9).wrapping_add(middle).wrapping_add((self.0 >> 4).count_ones())
     }
@@ -112,7 +112,7 @@ impl Six {
     ///
     /// 篩型で絞らない: 標本はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(Six, Six) -> Six)]
-    pub(super) const fn raised(self, under: Six) -> Six {
+    pub const fn raised(self, under: Six) -> Six {
         if self.pairs() < under.pairs() { under } else { self }
     }
 }
@@ -124,7 +124,7 @@ impl Six {
 ///
 /// 篩型で絞らない: 数はどの値でも (割るだけ)
 #[flux_rs::spec(fn(u32) -> u8)]
-pub(super) const fn level(sum: u32) -> u8 {
+pub const fn level(sum: u32) -> u8 {
     match sum.saturating_add(18).wrapping_div(36) {
         0 => 0,
         1 => 1,
@@ -242,7 +242,8 @@ fn nearer(levels: Levels, one: Levels, other: Levels) -> Levels {
 ///
 /// 篩型で絞らない: 濃さはどの値でも (比べるだけ)
 #[flux_rs::spec(fn([u8; 3]) -> [u8; 3])]
-pub(in crate::win::gdi32::text) fn folded(levels: Levels) -> Levels {
+#[must_use]
+pub fn folded(levels: Levels) -> Levels {
     if listed(levels) {
         return levels;
     }
@@ -254,11 +255,11 @@ pub(in crate::win::gdi32::text) fn folded(levels: Levels) -> Levels {
 }
 
 /// 画素の三色の濃さ (赤, 緑, 青)。
-pub(in crate::win::gdi32::text) type Levels = [u8; 3];
+pub type Levels = [u8; 3];
 
 /// 標本の像: 画素の升目に切った標本の行 (上から)。画素の位置はペンと基線から数える (右と下が正)。
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct Samples {
+pub struct Samples {
     /// 左端の画素の列。
     left: i64,
     /// 右端の次の画素の列。
@@ -281,7 +282,7 @@ impl Samples {
     ///
     /// 篩型で絞らない: 番号は割って写すだけ
     #[flux_rs::spec(fn(&[(i64, Vec<(i64, i64)>)], i64) -> Option<Samples>)]
-    pub(super) fn of(rows: &[(i64, Vec<Span>)], spread: i64) -> Option<Samples> {
+    pub fn of(rows: &[(i64, Vec<Span>)], spread: i64) -> Option<Samples> {
         let mut spans = rows.iter().flat_map(|(_, spans)| spans);
         let first = *spans.next()?;
         let mut ends = first;
@@ -321,7 +322,7 @@ impl Samples {
     ///
     /// 篩型で絞らない: 数はどの値でも (くり返すだけ)
     #[flux_rs::spec(fn(Samples, usize, usize) -> Samples)]
-    pub(super) fn bold(mut self, right: usize, up: usize) -> Samples {
+    pub fn bold(mut self, right: usize, up: usize) -> Samples {
         let mut cells = Vec::with_capacity(self.cells.len());
         for row in self.cells.chunks(self.width.max(1)) {
             for (at, cell) in row.iter().enumerate() {
@@ -346,7 +347,7 @@ impl Samples {
     ///
     /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&Samples) -> Image)]
-    pub(super) fn levels(&self) -> Image {
+    pub fn levels(&self) -> Image {
         let width = self.width.max(1);
         let mut levels = Vec::with_capacity(self.cells.len().div_ceil(WEIGHTS.len()));
         for rows in self.cells.chunks(width.saturating_mul(WEIGHTS.len())) {
@@ -368,7 +369,7 @@ impl Samples {
 
 /// 濃さの像: 画素ごとの三色の濃さ (行は上から)。画素の位置はペンと基線から数える (右と下が正)。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(in crate::win::gdi32::text) struct Image {
+pub struct Image {
     /// 左端の画素の列。
     left: i64,
     /// 背景に入る初めの列。
@@ -391,7 +392,8 @@ impl Image {
     ///
     /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&Image) -> (i64, i64))]
-    pub(in crate::win::gdi32::text) const fn columns(&self) -> (i64, i64) {
+    #[must_use]
+    pub const fn columns(&self) -> (i64, i64) {
         (self.start, self.end)
     }
 
@@ -402,7 +404,8 @@ impl Image {
     ///
     /// 篩型で絞らない: 列はどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(Image, i64, i64) -> Image)]
-    pub(super) const fn spanning(mut self, start: i64, end: i64) -> Image {
+    #[must_use]
+    pub const fn spanning(mut self, start: i64, end: i64) -> Image {
         self.start = start;
         self.end = end;
         self
@@ -415,7 +418,8 @@ impl Image {
     ///
     /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&Image) -> Vec<((i64, i64), [u8; 3])>)]
-    pub(in crate::win::gdi32::text) fn lit(&self) -> Vec<((i64, i64), Levels)> {
+    #[must_use]
+    pub fn lit(&self) -> Vec<((i64, i64), Levels)> {
         let mut out = Vec::new();
         for (row, levels) in (self.top..).zip(self.levels.chunks(self.width.max(1))) {
             for (column, levels) in (self.left..).zip(levels) {

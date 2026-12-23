@@ -1,11 +1,11 @@
 //! 命令の番号と、値の計算の命令。
 
 use super::{Axis, PIXEL};
-use crate::win::division::floor_div;
+use sake_raster::division::floor_div;
 
 /// 命令。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Op {
+pub enum Op {
     /// SVTCA: 射影と自由の向きを軸にする。
     Vectors(Axis),
     /// SRP0・SRP1・SRP2: 基準の点。
@@ -73,7 +73,7 @@ pub(super) enum Op {
 
 /// 二つの値の計算。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Binary {
+pub enum Binary {
     /// LTEQ。
     AtMost,
     /// GTEQ。
@@ -90,7 +90,7 @@ pub(super) enum Binary {
 
 /// 一つの値の計算。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Unary {
+pub enum Unary {
     /// NEG。
     Negate,
     /// FLOOR。
@@ -108,7 +108,7 @@ impl Op {
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(u8) -> Option<Self>)]
-    pub(super) const fn of(byte: u8) -> Option<Op> {
+    pub const fn of(byte: u8) -> Option<Op> {
         Some(match byte {
             0x00 => Op::Vectors(Axis::Y),
             0x01 => Op::Vectors(Axis::X),
@@ -167,7 +167,7 @@ impl Binary {
     ///
     /// 篩型で絞らない: 値はどの値でも (溢れは断る)
     #[flux_rs::spec(fn(Self, i64, i64) -> Option<i64>)]
-    pub(super) const fn of(self, a: i64, b: i64) -> Option<i64> {
+    pub const fn of(self, a: i64, b: i64) -> Option<i64> {
         let truth = match self {
             Binary::AtMost => a <= b,
             Binary::AtLeast => a >= b,
@@ -189,7 +189,7 @@ impl Unary {
     ///
     /// 篩型で絞らない: 値はどの値でも (溢れは断る)
     #[flux_rs::spec(fn(Self, i64) -> Option<i64>)]
-    pub(super) fn of(self, a: i64) -> Option<i64> {
+    pub fn of(self, a: i64) -> Option<i64> {
         match self {
             Unary::Negate => a.checked_neg(),
             Unary::Floor => floor_div(a, PIXEL).checked_mul(PIXEL),

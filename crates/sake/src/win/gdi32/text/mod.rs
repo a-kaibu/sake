@@ -6,21 +6,17 @@
 //! tmHeight の 18 (空なら 0)。制御文字 (0x00-0x1F・0x7F) と既定でないフォントは測っていないので拒む。
 
 pub mod font;
+pub use sake_font::{design, sysface, ttf};
+use sake_font::{bytecode, cleartype, strike};
 pub mod fontlist;
 pub mod fontfile;
 pub(crate) mod outlinetm;
 pub(crate) mod draw;
 pub(crate) mod truetype;
-pub mod ttf;
-mod strike;
 mod substitute;
-pub mod sysface;
 pub mod system;
-mod cleartype;
 pub(in crate::win) mod raster;
 pub(crate) mod outline;
-mod bytecode;
-pub mod design;
 pub(crate) mod widths;
 pub(crate) mod extents;
 pub(crate) mod tables;

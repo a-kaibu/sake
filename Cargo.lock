@@ -443,6 +443,7 @@ dependencies = [
  "sake-core",
  "sake-cpu",
  "sake-crt",
+ "sake-font",
  "sake-gl",
  "sake-guestmem",
  "sake-harness",
@@ -566,6 +567,17 @@ dependencies = [
  "flux-rs",
  "proptest",
  "sake-guestmem",
+]
+
+[[package]]
+name = "sake-font"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "libm",
+ "proptest",
+ "sake-raster",
+ "sake-testkit",
 ]
 
 [[package]]

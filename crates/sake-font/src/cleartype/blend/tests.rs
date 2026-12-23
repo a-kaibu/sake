@@ -1,7 +1,7 @@
 //! 色の混ぜ方の表と、測った値。
 
 use super::{CURVED, LINEAR, mix, mixed};
-use crate::win::gdi32::surface::Rgb;
+use sake_raster::color::Rgb;
 
 #[test]
 fn the_tables_are_the_rounded_powers() {

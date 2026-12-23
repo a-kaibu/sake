@@ -12,13 +12,13 @@ mod bits;
 mod blend;
 mod scan;
 
-pub(super) use self::bits::{folded, FULL, Image, Levels};
-pub(super) use self::blend::mix;
+pub use self::bits::{folded, FULL, Image, Levels};
+pub use self::blend::mix;
 
 use super::ttf::OutlinePoint;
-use crate::win::division::{ceil_div, floor_div};
+use sake_raster::division::{ceil_div, floor_div};
 use self::bits::{ACROSS, DOWN, Samples};
-pub(super) use self::scan::{Dropout, Point, Scan, nearest};
+pub use self::scan::{Dropout, Point, Scan, nearest};
 
 /// 太字の合成の大きさ (画素): em の画素の数 `ppem` の (右へ重ねる画素, 縮めて上へ重ねる標本の行)。
 ///
@@ -27,7 +27,8 @@ pub(super) use self::scan::{Dropout, Point, Scan, nearest};
 ///
 /// 篩型で絞らない: 大きさはどの値でも (溢れは止める)
 #[flux_rs::spec(fn(u32) -> (u32, u32))]
-pub(super) const fn emboldening(ppem: u32) -> (u32, u32) {
+#[must_use]
+pub const fn emboldening(ppem: u32) -> (u32, u32) {
     let up = ppem.saturating_mul(20).saturating_sub(10).wrapping_div(1000);
     (up.saturating_add(1), up)
 }
@@ -40,7 +41,8 @@ pub(super) const fn emboldening(ppem: u32) -> (u32, u32) {
 ///
 /// 篩型で絞らない: 座標はどの値でも (掛けて割るだけ)
 #[flux_rs::spec(fn(i16, u32, u16) -> i64)]
-pub(super) fn placed(units: i16, ppem: u32, upm: u16) -> i64 {
+#[must_use]
+pub fn placed(units: i16, ppem: u32, upm: u16) -> i64 {
     let upm = i64::from(upm);
     let doubled = i64::from(units).saturating_mul(i64::from(ppem)).saturating_mul(128);
     floor_div(doubled.saturating_add(upm), upm.saturating_mul(2))
@@ -55,7 +57,7 @@ pub(super) fn placed(units: i16, ppem: u32, upm: u16) -> i64 {
 ///
 /// 篩型で絞らない: 大きさはどの値でも (溢れは止める)
 #[flux_rs::spec(fn<D>(&[Vec<OutlinePoint>], u16, D, u32, bool) -> Option<Image>)]
-pub(super) fn image<D: Fn(u32) -> Option<Dropout>>(contours: &[Vec<OutlinePoint>], upm: u16, dropout: D, ppem: u32, bold: bool) -> Option<Image> {
+pub fn image<D: Fn(u32) -> Option<Dropout>>(contours: &[Vec<OutlinePoint>], upm: u16, dropout: D, ppem: u32, bold: bool) -> Option<Image> {
     let (right, up) = if bold { emboldening(ppem) } else { (0, 0) };
     let size = ppem.checked_sub(up)?;
     let mut scan = Scan::default();
@@ -86,7 +88,8 @@ pub(super) fn image<D: Fn(u32) -> Option<Dropout>>(contours: &[Vec<OutlinePoint>
 ///
 /// 篩型で絞らない: 点はどの値でも (溢れは断る)
 #[flux_rs::spec(fn(&[Vec<Point>], Dropout) -> Option<Vec<(i64, i64)>>)]
-pub(super) fn solid(contours: &[Vec<Point>], dropout: Dropout) -> Option<Vec<(i64, i64)>> {
+#[must_use]
+pub fn solid(contours: &[Vec<Point>], dropout: Dropout) -> Option<Vec<(i64, i64)>> {
     let mut scan = Scan::default();
     for contour in contours {
         scan.contour(contour)?;

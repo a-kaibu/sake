@@ -1,11 +1,12 @@
 //! 機械のフォント (msgothic.ttc) の面の読み出しを、別の読み手 (fontTools 4.69) で読んだ値と比べる。
 
 use super::{CharRange, FontFile, OutlineUnits, Panose, ScanControl};
-use crate::win::gdi32::text::bytecode::Ppem;
-use crate::win::gdi32::text::cleartype::Dropout;
+use crate::bytecode::Ppem;
+use crate::cleartype::Dropout;
 
 /// msgothic.ttc を読む (scripts/ci/fonts.sh が target/fonts に置く)。
-pub(in crate::win::gdi32::text) fn gothic() -> FontFile {
+#[must_use]
+pub(crate) fn gothic() -> FontFile {
     FontFile::parse(&sake_testkit::machine_font("msgothic.ttc").unwrap()).unwrap()
 }
 

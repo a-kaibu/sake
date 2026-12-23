@@ -5,7 +5,7 @@
 //! 細くて標本の真ん中に当たらない所は、[`Dropout`] があれば標本を一つ補う。そのために列の交わりも行と同じように持つ。
 //! 規則の出どころは project の測定の覚え (曲線の走査変換) で、CI の Windows の画素 (guest/textsys.golden) と合う。
 
-use crate::win::division::{ceil_div, floor_div};
+use sake_raster::division::{ceil_div, floor_div};
 use std::collections::BTreeMap;
 use std::num::Wrapping;
 
@@ -21,7 +21,7 @@ const CROSS_BITS: u32 = 25;
 
 /// 輪郭の点。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win::gdi32::text) struct Point {
+pub struct Point {
     /// 横 (右向き)。
     pub x: i64,
     /// 縦 (上向き)。
@@ -34,11 +34,11 @@ pub(in crate::win::gdi32::text) struct Point {
 type At = (Units, Units);
 
 /// 灯りの範囲: 列 `start` から `end` の前まで。
-pub(in crate::win::gdi32::text) type Span = (i64, i64);
+pub type Span = (i64, i64);
 
 /// 細い所で欠ける標本の補い方 (SCANCTRL と SCANTYPE)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win::gdi32::text) enum Dropout {
+pub enum Dropout {
     /// 補わない (SCANCTRL が切っている大きさ)。
     Off,
     /// SCANTYPE 0: 輪郭の先端も補う。
@@ -110,7 +110,8 @@ impl Lines {
 ///
 /// 篩型で絞らない: 整数は割るだけ
 #[flux_rs::spec(fn(i64, i64) -> i64)]
-pub(in crate::win::gdi32::text) const fn nearest(n: i64, d: i64) -> i64 {
+#[must_use]
+pub const fn nearest(n: i64, d: i64) -> i64 {
     let (Some(half), whole) = (d.unsigned_abs().checked_div(2), n.unsigned_abs()) else { return 0 };
     let Some(size) = whole.wrapping_add(half).checked_div(d.unsigned_abs()) else { return 0 };
     if (n < 0) == (d < 0) { size.cast_signed() } else { size.cast_signed().wrapping_neg() }
@@ -135,7 +136,7 @@ const fn over(n: Units, d: Units) -> Units {
 ///
 /// 篩型で絞らない: 符号は比べるだけ
 #[flux_rs::spec(fn((i64, i64), (i64, i64)) -> (bool, bool))]
-pub(super) const fn corner(before: (i64, i64), after: (i64, i64)) -> (bool, bool) {
+pub const fn corner(before: (i64, i64), after: (i64, i64)) -> (bool, bool) {
     let up_in = before.1 > 0 || before.1 == 0 && before.0 < 0;
     let up_out = after.1 > 0 || after.1 == 0 && after.0 > 0;
     if up_in == up_out {
@@ -344,7 +345,7 @@ impl Walk {
 
 /// 走査変換の途中: 行ごとの交わりと、歩いている輪郭の頂点。
 #[derive(Default)]
-pub(in crate::win::gdi32::text) struct Scan {
+pub struct Scan {
     /// 行ごとの列の交わり。
     rows: Lines,
     /// 列ごとの行の交わり。
@@ -459,7 +460,7 @@ impl Scan {
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (たどるだけ)
     #[flux_rs::spec(fn(&mut Self, &[Point]) -> Option<()>)]
-    pub(in crate::win::gdi32::text) fn contour(&mut self, points: &[Point]) -> Option<()> {
+    pub fn contour(&mut self, points: &[Point]) -> Option<()> {
         let at = |point: &Point| (Wrapping(point.x), Wrapping(point.y));
         let (Some((last, fore)), true) = (points.split_last(), points.len() > 1) else { return Some(()) };
         let before = fore.last()?;
@@ -507,7 +508,8 @@ impl Scan {
     ///
     /// 篩型で絞らない: 交わりはどの形でも (並べるだけ)
     #[flux_rs::spec(fn(&Self, Dropout) -> Option<Vec<(i64, Vec<Span>)>>)]
-    pub(in crate::win::gdi32::text) fn spans(&self, dropout: Dropout) -> Option<Vec<(i64, Vec<Span>)>> {
+    #[must_use]
+    pub fn spans(&self, dropout: Dropout) -> Option<Vec<(i64, Vec<Span>)>> {
         let pairs = self.rows.pairs()?;
         let mut lit = bare(&pairs);
         match dropout {

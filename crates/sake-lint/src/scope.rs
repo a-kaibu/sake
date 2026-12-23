@@ -20,6 +20,7 @@ pub(crate) const PRODUCT: &[&str] = &[
     "crates/sake-raster/src/",
     "crates/sake-pe/src/",
     "crates/sake-shader/src/",
+    "crates/sake-font/src/",
     "crates/sake-host-fake/src/",
     "crates/sake-host-native/src/",
     "crates/sake-isa/src/",

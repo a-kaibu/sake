@@ -75,35 +75,38 @@ impl Clone for Ttf {
 
 /// ビッグエンディアンの読み出し。
 #[derive(Clone, Copy)]
-pub(super) struct Reader<'a> {
+pub struct Reader<'a> {
     /// 読むバイト列。
-    pub(super) bytes: &'a [u8],
+    pub bytes: &'a [u8],
 }
 
 impl Reader<'_> {
     /// ビッグエンディアンの u16 を読む。
     #[flux_rs::spec(fn(&Self, usize) -> Option<u16>)]
-    pub(super) fn u16(&self, at: usize) -> Option<u16> {
+    #[must_use]
+    pub fn u16(&self, at: usize) -> Option<u16> {
         let pair: [u8; 2] = self.bytes.get(at..at.checked_add(2)?)?.try_into().ok()?;
         Some(u16::from_be_bytes(pair))
     }
 
     /// ビッグエンディアンの i16 を読む。
     #[flux_rs::spec(fn(&Self, usize) -> Option<i16>)]
-    pub(super) fn i16(&self, at: usize) -> Option<i16> {
+    #[must_use]
+    pub fn i16(&self, at: usize) -> Option<i16> {
         Some(i16::from_be_bytes(self.u16(at)?.to_be_bytes()))
     }
 
     /// ビッグエンディアンの u32 を読む。
     #[flux_rs::spec(fn(&Self, usize) -> Option<u32>)]
-    pub(super) fn u32(&self, at: usize) -> Option<u32> {
+    #[must_use]
+    pub fn u32(&self, at: usize) -> Option<u32> {
         let quad: [u8; 4] = self.bytes.get(at..at.checked_add(4)?)?.try_into().ok()?;
         Some(u32::from_be_bytes(quad))
     }
 }
 
 /// 表のバイト列はフォント本体から借りる。一覧の順序は重複したタグの選択に使う。
-pub(super) struct Tables<'a> {
+pub struct Tables<'a> {
     entries: Vec<([u8; 4], usize, &'a [u8])>,
 }
 
@@ -114,7 +117,8 @@ impl<'a> Tables<'a> {
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&Self, [u8; 4]) -> Option<Reader>)]
-    pub(super) fn get(&self, tag: [u8; 4]) -> Option<Reader<'a>> {
+    #[must_use]
+    pub fn get(&self, tag: [u8; 4]) -> Option<Reader<'a>> {
         for &(key, _, bytes) in &self.entries {
             if key == tag {
                 return Some(Reader { bytes });
@@ -131,7 +135,8 @@ impl<'a> Tables<'a> {
     ///
     /// 篩型で絞らない: タグはどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&Self, [u8; 4]) -> Option<usize>)]
-    pub(super) fn position(&self, tag: [u8; 4]) -> Option<usize> {
+    #[must_use]
+    pub fn position(&self, tag: [u8; 4]) -> Option<usize> {
         self.entries.iter().find(|entry| entry.0 == tag).map(|entry| entry.1)
     }
 }
@@ -150,7 +155,8 @@ fn tables(bytes: &[u8]) -> Option<Tables<'_>> {
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも、位置はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&[u8], usize) -> Option<Tables>)]
-pub(super) fn tables_at(bytes: &[u8], dir: usize) -> Option<Tables<'_>> {
+#[must_use]
+pub fn tables_at(bytes: &[u8], dir: usize) -> Option<Tables<'_>> {
     let r = Reader { bytes };
     if r.u32(dir)? != 0x0001_0000 {
         return None;
@@ -217,13 +223,13 @@ fn cmap4(bytes: &[u8]) -> Option<Vec<(u32, u16)>> {
 
 /// 輪郭の点 (em の単位、y は上向き)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) struct OutlinePoint {
+pub struct OutlinePoint {
     /// 横。
-    pub(in crate::win) x: i16,
+    pub x: i16,
     /// 縦。
-    pub(in crate::win) y: i16,
+    pub y: i16,
     /// 曲線の上の点か (偽なら制御点)。
-    pub(in crate::win) on: bool,
+    pub on: bool,
 }
 
 /// 単純なグリフの外枠 (xMin, yMin, xMax, yMax) と輪郭。
@@ -285,7 +291,8 @@ fn coordinates(r: &Reader<'_>, mut at: usize, flags: &[u8], marks: (u8, u8)) -> 
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&[u8]) -> Option<Outline>)]
-pub(super) fn outline(bytes: &[u8]) -> Option<Outline> {
+#[must_use]
+pub fn outline(bytes: &[u8]) -> Option<Outline> {
     let r = Reader { bytes };
     let contours = r.i16(0)?;
     if contours < 0 {
@@ -349,7 +356,8 @@ pub(super) fn outline(bytes: &[u8]) -> Option<Outline> {
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&[u8]) -> Option<&[u8]>)]
-pub(super) fn instructions(bytes: &[u8]) -> Option<&[u8]> {
+#[must_use]
+pub fn instructions(bytes: &[u8]) -> Option<&[u8]> {
     let r = Reader { bytes };
     let at = usize::try_from(r.i16(0)?).ok()?.checked_mul(2)?.checked_add(10)?;
     let from = at.checked_add(2)?;
@@ -371,7 +379,8 @@ fn horizontal_advances(hhea: &Reader<'_>, hmtx: Reader<'_>, count: u16) -> Optio
 
 /// 長形式はバイト単位、短形式は 2 バイト単位で格納された位置をバイト単位にそろえる。
 #[flux_rs::spec(fn(&Reader, usize, bool) -> Option<usize>)]
-pub(super) fn glyph_offset(loca: &Reader<'_>, index: usize, long: bool) -> Option<usize> {
+#[must_use]
+pub fn glyph_offset(loca: &Reader<'_>, index: usize, long: bool) -> Option<usize> {
     if long {
         usize::try_from(loca.u32(index.checked_mul(4)?)?).ok()
     } else {
@@ -409,6 +418,7 @@ fn outlines(list: &Tables<'_>, count: u16, long: bool) -> Option<Vec<Option<Glyp
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[u8]) -> Option<Ttf>)]
+#[must_use]
 pub fn parse(bytes: &[u8]) -> Option<Ttf> {
     let list = tables(bytes)?;
     let head = list.get(*b"head")?;
@@ -490,7 +500,8 @@ fn unicode_map(cmap: Reader<'_>) -> Option<(&[u8], Vec<(u32, u16)>)> {
 
 /// [`unicode_map`] の対応。無ければ空。
 #[flux_rs::spec(fn(Reader) -> Option<Vec<(u32, u16)>>)]
-pub(super) fn character_map(cmap: Reader<'_>) -> Option<Vec<(u32, u16)>> {
+#[must_use]
+pub fn character_map(cmap: Reader<'_>) -> Option<Vec<(u32, u16)>> {
     Some(unicode_map(cmap)?.1)
 }
 
@@ -502,7 +513,8 @@ pub(super) fn character_map(cmap: Reader<'_>) -> Option<Vec<(u32, u16)>> {
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(Reader) -> Option<Vec<(u16, u16)>>)]
-pub(super) fn segments(cmap: Reader<'_>) -> Option<Vec<(u16, u16)>> {
+#[must_use]
+pub fn segments(cmap: Reader<'_>) -> Option<Vec<(u16, u16)>> {
     let (subtable, pairs) = unicode_map(cmap)?;
     let r = Reader { bytes: subtable };
     let doubled = usize::from(r.u16(6)?);
@@ -528,6 +540,7 @@ pub(super) fn segments(cmap: Reader<'_>) -> Option<Vec<(u16, u16)>> {
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&Ttf, u32) -> u16)]
+#[must_use]
 pub fn glyph_of(font: &Ttf, cp: u32) -> u16 {
     font.cmap.iter().find(|(c, _)| *c == cp).map_or(0, |(_, g)| *g)
 }
