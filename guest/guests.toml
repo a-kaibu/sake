@@ -6450,6 +6450,21 @@ about = "名前の無いパイプ (CreatePipe) の読み書き・覗き見・閉
 golden = true
 
 [[guest]]
+name = "npname"
+about = "名前付きのパイプの作り方のゲスト (`guest/npname.c`): 名前の綴り、引数、同じ名前の二つ目以降。"
+golden = true
+
+[[guest]]
+name = "npstate"
+about = "名前付きのパイプのつながりの段階ごとの答え、待つ読み書き、待たない設定、向きのゲスト (`guest/npstate.c`)。"
+golden = true
+
+[[guest]]
+name = "npmessage"
+about = "名前付きのパイプのメッセージの区切り・読み方・往復のゲスト (`guest/npmessage.c`)。"
+golden = true
+
+[[guest]]
 name = "stdinpipe"
 about = "パイプの標準入力と、空白と引用のある引数のゲスト (`guest/stdinpipe.c`)。"
 golden = true

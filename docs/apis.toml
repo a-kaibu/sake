@@ -19375,7 +19375,7 @@ verified = ["localeids.golden: legal"]
 module = "kernel32"
 name = "CloseHandle"
 contract = "ハンドルを閉じて TRUE。閉じたファイルは未完了の要求が終わってからホストでも閉じる。無効なハンドルは FALSE と ERROR_INVALID_HANDLE。現在のプロセスとスレッドの疑似ハンドルは何もせずに TRUE (最後のエラーは変えない)。写像のハンドルを閉じても見え方は残り、最後のハンドルで名前が消える。ファイルを閉じて外れた錠は、待つスレッドに並んだ順に掛ける。パイプの読む端を閉じると中身を捨て、待っている書き込みは空いた分に収まれば済み、収まらなければ ERROR_BROKEN_PIPE になる。完了ポートを閉じると、待つスレッドは ERROR_ABANDONED_WAIT_0 で解ける。FILE_FLAG_OVERLAPPED のファイルを閉じても、済んだ読み書きの知らせは完了ポートに残る。"
-unsupported = ["Kernel32Case::CloseWaitedMutex", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::CloseWaitedLock"]
+unsupported = ["Kernel32Case::CloseWaitedMutex", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::CloseWaitedLock", "Kernel32Case::CloseWaitedPipe"]
 verified = ["headless.golden: close.thread, close.event, close.file, close.again, close.again.error", "mutex.golden: close", "semaphore.golden: close", "dsound.golden: clv-close", "sysmisc.golden: close.current_process, close.current_thread", "filemap2.golden: close.first:, close.again:", "overlap.golden: wait.closing, wait.closed.answer", "pipe.golden: close.woken, noreader.woken", "nuldevice.golden: null.close"]
 
 [[api]]
@@ -19398,6 +19398,13 @@ name = "CompareStringOrdinal"
 contract = "UTF-16 の単位の番号の順 (区別しなければ大文字にしてから) を 1・2・3 で返す。違う所より後ろは読まない。NULL・-1 より小さい長さ・0 と 1 の他の旗は ERROR_INVALID_PARAMETER で 0。"
 unsupported = ["Kernel32Case::TextTooLong"]
 verified = ["localeids.golden: ordinal"]
+
+[[api]]
+module = "kernel32"
+name = "ConnectNamedPipe"
+contract = "サーバーの端で相手がつながるまで待って TRUE。もうつながっていれば ERROR_PIPE_CONNECTED、相手が閉じていれば ERROR_NO_DATA、PIPE_NOWAIT の端は ERROR_PIPE_LISTENING、クライアントの端とファイルは ERROR_INVALID_FUNCTION、他のハンドルは ERROR_INVALID_HANDLE で FALSE。"
+unsupported = ["Kernel32Case::OverlappedPipe", "Kernel32Case::ConsoleHandle", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
+verified = ["npstate.golden: connected.connect:, connected.client, closing.connect:, again.connect:, again.connected:, nowait.connect:", "npmessage.golden: order.disconnect:, wrong.disconnect:"]
 
 [[api]]
 module = "kernel32"
@@ -19497,8 +19504,9 @@ verified = ["fiber.golden: inside.parameter, inside.stack, size.0.0, size.1000.2
 [[api]]
 module = "kernel32"
 name = "CreateFileA"
-contract = "FILE_FLAG_OVERLAPPED のファイルは今の位置を持たず、読み書きに OVERLAPPED が要り、ハンドルを待てる (開いた時は合図が立っている)。属性は READONLY・HIDDEN・SYSTEM・DIRECTORY・ARCHIVE・DEVICE・NORMAL・TEMPORARY・COMPRESSED・OFFLINE・NOT_CONTENT_INDEXED を受け、新しく作ったファイルは渡した READONLY・HIDDEN・SYSTEM・TEMPORARY・OFFLINE と ARCHIVE を持ち、CREATE_ALWAYS で置き換えたファイルは前の属性にそれを足し、TRUNCATE_EXISTING で切り詰めたファイルは ARCHIVE を足す。読み取り専用のファイルを書くか CREATE_ALWAYS・TRUNCATE_EXISTING で開く、隠しかシステムのファイルをその属性を渡さずに CREATE_ALWAYS で開くなら ERROR_ACCESS_DENIED。C:\\ を記憶域の根とする名前。名前は既定の ANSI コードページで読む: 932 は Shift_JIS (2 バイト目の 0x5C は区切りでない、変換できない組は U+30FB、終わりの先頭のバイトだけの文字は捨てる)、1252 は ASCII だけ。大文字と小文字 (全角の英字・ギリシャ文字・キリル文字・ローマ数字も) を区別しない。CREATE_NEW・CREATE_ALWAYS・OPEN_EXISTING・OPEN_ALWAYS・TRUNCATE_EXISTING。無いファイルは ERROR_FILE_NOT_FOUND、無いディレクトリは ERROR_PATH_NOT_FOUND、ディレクトリは ERROR_ACCESS_DENIED、CREATE_NEW で既にあれば ERROR_FILE_EXISTS、共有の条件が衝突すれば ERROR_SHARING_VIOLATION、他の開き方は ERROR_INVALID_PARAMETER。成功したら最後のエラーを 0 (CREATE_ALWAYS・OPEN_ALWAYS で既にあれば ERROR_ALREADY_EXISTS) にする。名前を読めなければアクセス違反の例外。記述子が NULL の SECURITY_ATTRIBUTES は nLength と bInheritHandle に関わらず NULL と同じ (継承の印を見る子のプロセスとハンドルの情報の関数は扱わない)。旗は読み方の手掛かり (FILE_FLAG_SEQUENTIAL_SCAN・FILE_FLAG_RANDOM_ACCESS、答えを変えない)。ファイルを裏にする写像が残るファイルの CREATE_ALWAYS と TRUNCATE_EXISTING は ERROR_USER_MAPPED_FILE で INVALID_HANDLE_VALUE。"
+contract = "`\\\\.\\pipe\\` の下の名前は、相手を待っている最初のパイプにつなぐ (無ければ ERROR_FILE_NOT_FOUND、待っているものが無ければ ERROR_PIPE_BUSY、流れない向きは ERROR_ACCESS_DENIED)。FILE_FLAG_OVERLAPPED のファイルは今の位置を持たず、読み書きに OVERLAPPED が要り、ハンドルを待てる (開いた時は合図が立っている)。属性は READONLY・HIDDEN・SYSTEM・DIRECTORY・ARCHIVE・DEVICE・NORMAL・TEMPORARY・COMPRESSED・OFFLINE・NOT_CONTENT_INDEXED を受け、新しく作ったファイルは渡した READONLY・HIDDEN・SYSTEM・TEMPORARY・OFFLINE と ARCHIVE を持ち、CREATE_ALWAYS で置き換えたファイルは前の属性にそれを足し、TRUNCATE_EXISTING で切り詰めたファイルは ARCHIVE を足す。読み取り専用のファイルを書くか CREATE_ALWAYS・TRUNCATE_EXISTING で開く、隠しかシステムのファイルをその属性を渡さずに CREATE_ALWAYS で開くなら ERROR_ACCESS_DENIED。C:\\ を記憶域の根とする名前。名前は既定の ANSI コードページで読む: 932 は Shift_JIS (2 バイト目の 0x5C は区切りでない、変換できない組は U+30FB、終わりの先頭のバイトだけの文字は捨てる)、1252 は ASCII だけ。大文字と小文字 (全角の英字・ギリシャ文字・キリル文字・ローマ数字も) を区別しない。CREATE_NEW・CREATE_ALWAYS・OPEN_EXISTING・OPEN_ALWAYS・TRUNCATE_EXISTING。無いファイルは ERROR_FILE_NOT_FOUND、無いディレクトリは ERROR_PATH_NOT_FOUND、ディレクトリは ERROR_ACCESS_DENIED、CREATE_NEW で既にあれば ERROR_FILE_EXISTS、共有の条件が衝突すれば ERROR_SHARING_VIOLATION、他の開き方は ERROR_INVALID_PARAMETER。成功したら最後のエラーを 0 (CREATE_ALWAYS・OPEN_ALWAYS で既にあれば ERROR_ALREADY_EXISTS) にする。名前を読めなければアクセス違反の例外。記述子が NULL の SECURITY_ATTRIBUTES は nLength と bInheritHandle に関わらず NULL と同じ (継承の印を見る子のプロセスとハンドルの情報の関数は扱わない)。旗は読み方の手掛かり (FILE_FLAG_SEQUENTIAL_SCAN・FILE_FLAG_RANDOM_ACCESS、答えを変えない)。ファイルを裏にする写像が残るファイルの CREATE_ALWAYS と TRUNCATE_EXISTING は ERROR_USER_MAPPED_FILE で INVALID_HANDLE_VALUE。"
 unsupported = [
+    "Kernel32Case::OverlappedPipe",
     "CoreCase::UnreadableSecurityAttributes",
     "CoreCase::SecurityDescriptorGiven",
     "CoreCase::InheritFlagNotZeroOrOne",
@@ -19560,6 +19568,13 @@ name = "CreateMutexW"
 contract = "CreateMutexA と同じ (名前は UTF-16)。A 版の同じ名前とは同じ mutex。"
 unsupported = ["Kernel32Case::SecurityAttributesGiven", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnreadableName", "Kernel32Case::NameWithBackslash"]
 verified = ["mutexw.golden: first, again, ansi, owned, null_name"]
+
+[[api]]
+module = "kernel32"
+name = "CreateNamedPipeA"
+contract = "`\\\\.\\pipe\\` の下の名前に、相手を待つパイプを作ってサーバーの端のハンドルを返す。名前は `.` と `..` と空の部分を畳み、終わりの点と空白を捨て、大文字と小文字を区別しない (`\\\\?\\` の名前は書いたまま)。最後のエラーは新しい名前なら 0、もうある名前なら ERROR_ALREADY_EXISTS で、区切りと数は最初のパイプのまま。数を使いきれば ERROR_PIPE_BUSY、向きが違うか FILE_FLAG_FIRST_PIPE_INSTANCE なら ERROR_ACCESS_DENIED。引数の誤りは ERROR_INVALID_PARAMETER、パイプでない名前は ERROR_INVALID_NAME・ERROR_PATH_NOT_FOUND・ERROR_FILE_NOT_FOUND で INVALID_HANDLE_VALUE。"
+unsupported = ["Kernel32Case::NameOverMaxPath", "Kernel32Case::OverlappedPipe", "Kernel32Case::MessagePipeAfterBytes", "CoreCase::UnreadableSecurityAttributes", "CoreCase::SecurityDescriptorGiven", "CoreCase::InheritFlagNotZeroOrOne"]
+verified = ["npname.golden: name.plain:, name.host:, name.empty, name.file:, name.other, name.odd:, spelled.slash:, spelled.dots:, two.first:, two.first, two.other, two.fourth:, two.client, order.first:"]
 
 [[api]]
 module = "kernel32"
@@ -19673,6 +19688,13 @@ name = "DisableThreadLibraryCalls"
 contract = "実行ファイルの基底 (TLS の関数が無いとき) と読み込んだ表の DLL は TRUE、読み込んだゲストの DLL は以後 DLL_THREAD_ATTACH・DLL_THREAD_DETACH を知らせずに TRUE、どれでもないハンドル (NULL を含む) は ERROR_MOD_NOT_FOUND で FALSE。成功は最後のエラーを変えない。"
 unsupported = ["Kernel32Case::ExeWithTlsCallbacks"]
 verified = ["sysmisc.golden: disable.exe, disable.kernel32, disable.null, disable.bogus"]
+
+[[api]]
+module = "kernel32"
+name = "DisconnectNamedPipe"
+contract = "サーバーの端で相手を切って TRUE。読まれていないものは捨て、両方の端で待つ呼び出しは ERROR_PIPE_NOT_CONNECTED で済む。もう切れていれば ERROR_PIPE_NOT_CONNECTED、クライアントの端とファイルは ERROR_INVALID_FUNCTION、他のハンドルは ERROR_INVALID_HANDLE で FALSE。"
+unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
+verified = ["npstate.golden: connected.client, closed.disconnect:, disconnected.disconnect:, cut.disconnect:, client, behind.disconnect:"]
 
 [[api]]
 module = "kernel32"
@@ -20226,14 +20248,14 @@ verified = ["fileinfo.golden: info.empty, info.written, info.again, info.other, 
 module = "kernel32"
 name = "GetFileSize"
 contract = "ファイルの長さの下の 32 ビットを返し、上の半分の指し先があれば上の 32 ビットを書く (成功は最後のエラーを変えない)。長さは同じファイルを開いた全てのハンドルで共有し、終わりの先に書けばそこまで伸びる。パイプの読む端は読まれていないバイトの数、書く端と NUL は 0。他のハンドルは INVALID_FILE_SIZE と ERROR_INVALID_HANDLE。"
-unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
+unsupported = ["Kernel32Case::CutPipe", "Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
 verified = ["seek.golden: size.low, size.high, size.error, size.null_high", "pipe.golden: size, size.writer", "nuldevice.golden: null.size, pipe.held"]
 
 [[api]]
 module = "kernel32"
 name = "GetFileSizeEx"
 contract = "ファイルの長さを 64 ビットで書いて TRUE を返す (最後のエラーは変えない)。パイプの読む端は読まれていないバイトの数、書く端と NUL は 0。他のハンドルは FALSE と ERROR_INVALID_HANDLE。"
-unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
+unsupported = ["Kernel32Case::CutPipe", "Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
 verified = ["seek.golden: size_ex.ok, size_ex.low, size_ex.high, size_ex.error, event.size_ex", "pipe.golden: sizeex", "nuldevice.golden: null.sizeex"]
 
 [[api]]
@@ -20382,6 +20404,20 @@ name = "GetModuleHandleW"
 contract = "GetModuleHandleA と同じく、名前を UTF-16 で受ける。NULL は実行ファイルの基底。"
 unsupported = ["Kernel32Case::NameOver260Chars", "Kernel32Case::NonAsciiName", "Kernel32Case::NameWithPath", "Kernel32Case::BuiltinDllName", "Kernel32Case::UnloadedBuiltinDll"]
 verified = ["modules.golden: module.null_wide, module.wide_exe, module.wide_upper, module.wide_missing"]
+
+[[api]]
+module = "kernel32"
+name = "GetNamedPipeHandleStateA"
+contract = "端の読み方と待ち方と、開いているサーバーの端の数を書いて TRUE。集める数か時間を求めれば ERROR_INVALID_PARAMETER、読む権利の無いサーバーの端は ERROR_ACCESS_DENIED、切られた端は ERROR_PIPE_NOT_CONNECTED で FALSE。"
+unsupported = ["Kernel32Case::PipeUserName", "Kernel32Case::CollectOnLimitedPipe", "Kernel32Case::ConsoleHandle", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
+verified = ["npmessage.golden: get.local, get.nothing:, server.timeout:"]
+
+[[api]]
+module = "kernel32"
+name = "GetNamedPipeInfo"
+contract = "端の種類・区切り、作ったときの書く側と読む側の大きさ、作れる数を書いて TRUE。読む権利の無いサーバーの端は ERROR_ACCESS_DENIED、切られた端は ERROR_PIPE_NOT_CONNECTED、ファイルは ERROR_INVALID_PARAMETER、他のハンドルは ERROR_INVALID_HANDLE で FALSE。"
+unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
+verified = ["npstate.golden: listening.state:, closing.state:, cut.client, server, way.server:, way.client:", "npmessage.golden: info.nothing:, made.server:, made.client:"]
 
 [[api]]
 module = "kernel32"
@@ -21844,14 +21880,14 @@ verified = ["asyncio.golden: modes.zero, modes.bad, modes.event_only, modes.back
 module = "kernel32"
 name = "SetFilePointer"
 contract = "ファイルの位置を始め・今の位置・終わりから動かし、新しい位置の下の 32 ビットを返す (成功は最後のエラーを変えない。ただし下の 32 ビットが INVALID_SET_FILE_POINTER と同じ値なら 0 にする)。上の半分の指し先があれば 64 ビットの距離として読み、新しい位置の上の半分を書く。無ければ距離は符号つきの 32 ビットで、新しい位置が 4 GiB 以上なら INVALID_SET_FILE_POINTER と ERROR_INVALID_PARAMETER。負の位置は ERROR_NEGATIVE_SEEK、知らない動かし方は ERROR_INVALID_PARAMETER で、失敗では位置を動かさない。終わりより先へも動かせる。パイプの端と NUL は、読み書きの見ない位置をハンドルごとに動かす (長さは、読む端は読まれていないバイトの数、他は 0)。他のハンドルは ERROR_INVALID_HANDLE。"
-unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
+unsupported = ["Kernel32Case::CutPipe", "Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
 verified = ["seek.golden: begin.2, end.minus_1, current.minus_3, negative, negative.kept, method.3, method.kept, past_end, high.low, high.no_room, high.kept.low, high.one.low, high.negative.low, high.sign.low, event.seek", "pipe.golden: seek.current, seek.begin, seek.end", "nuldevice.golden: null.current, pipe.current"]
 
 [[api]]
 module = "kernel32"
 name = "SetFilePointerEx"
 contract = "ファイルの位置を始め・今の位置・終わりから符号つきの 64 ビットの距離だけ動かし、出力先があれば新しい位置を書いて TRUE (最後のエラーは変えない)。負の位置と 63 ビットに収まらない位置は ERROR_NEGATIVE_SEEK、知らない動かし方は ERROR_INVALID_PARAMETER、パイプの端と NUL は、読み書きの見ない位置をハンドルごとに動かす (長さは、読む端は読まれていないバイトの数、他は 0)。他のハンドルは ERROR_INVALID_HANDLE で、失敗では位置を動かさない。"
-unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryKeyHandle"]
+unsupported = ["Kernel32Case::CutPipe", "Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryKeyHandle"]
 verified = ["seekex.golden: open, write, begin, current, current.back, end, end.over, negative, negative.current, large, large.current, low.ones, most, most.over, least, null, null.negative, method, method.negative, shared, event, closed, close, delete", "pipe.golden: seekex", "nuldevice.golden: null.seekex"]
 
 [[api]]
@@ -21860,6 +21896,13 @@ name = "SetHandleCount"
 contract = "渡した数をそのまま返す (Win32 ではハンドルの数に上限が無い)。最後のエラーは変えない。"
 unsupported = []
 verified = ["process.golden: handles.0, handles.1, handles.20, handles.255, handles.max"]
+
+[[api]]
+module = "kernel32"
+name = "SetNamedPipeHandleState"
+contract = "端の読み方と待ち方を変えて TRUE (NULL ならハンドルも見ずに TRUE)。NUL は ERROR_INVALID_FUNCTION。知らないビットと、バイトのパイプのメッセージの読み方と、集める数か時間は ERROR_INVALID_PARAMETER、書く権利の無い端は ERROR_ACCESS_DENIED、書いたものが読まれていない端を待たなくすれば ERROR_PIPE_BUSY で FALSE。"
+unsupported = ["Kernel32Case::CollectOnLimitedPipe", "Kernel32Case::ConsoleHandle", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
+verified = ["npmessage.golden: set.nothing:, set.local, order.unknown, order.message, order.rights, busy.nowait:, busy.read, server.collect:"]
 
 [[api]]
 module = "kernel32"
@@ -22014,6 +22057,13 @@ name = "TlsFree"
 contract = "番号を空きに戻し、全てのスレッドのその番号の値を 0 にする (取り直した番号の値は 0)。使っていない番号と 1088 以上の番号は FALSE と ERROR_INVALID_PARAMETER。"
 unsupported = []
 verified = ["slots.golden: free.ok, free.again, free.again.error, reuse.same, reuse.value, free.out_of_range, free.out_of_range.error, high.free, high.reuse.same, high.reuse.value"]
+
+[[api]]
+module = "kernel32"
+name = "TransactNamedPipe"
+contract = "メッセージを読む端で、書いてから返事を一つ読んで TRUE。返事に読み残しがあれば ERROR_MORE_DATA、読んでいないものがあれば ERROR_PIPE_BUSY、バイトを読む端とつながっていない端は ERROR_BAD_PIPE、読み書きの片方だけの端は ERROR_ACCESS_DENIED で FALSE。書いたものは置ける量を超えても置き、待たない端でも返事を待つ。"
+unsupported = ["Kernel32Case::OverlappedPipe", "Kernel32Case::ConsoleHandle", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
+verified = ["npmessage.golden: trade:, trade.done:, trade, trade.with, trade.nowait", "npstate.golden: way.transact:"]
 
 [[api]]
 module = "kernel32"
