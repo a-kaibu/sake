@@ -28,6 +28,18 @@ struct Place {
     row: usize,
 }
 
+/// 並んだ行 `rows` の中で鍵 `key` の行を探す。
+///
+/// # 契約
+/// - 拒む: 無ければ、入れるべき行の番号の `Err`
+/// - 後: 鍵が `key` の行の番号 @test(random_operations_match_the_standard_map)
+///
+/// 篩型で絞らない: 番号の上限は `rows` の長さ (標準の二分探索の答えで、読む側は `get` で確かめる)
+#[flux_rs::spec(fn(&[(K, V)], &Q) -> Result<usize, usize>)]
+fn find<K: Borrow<Q>, V, Q: Ord + ?Sized>(rows: &[(K, V)], key: &Q) -> Result<usize, usize> {
+    rows.binary_search_by(|(known, _)| known.borrow().cmp(key))
+}
+
 impl<K, V> BTreeMap<K, V> {
     /// # 契約
     /// - 後: 空の表 (確保しない) @test(random_operations_match_the_standard_map)
@@ -69,7 +81,10 @@ impl<K, V> BTreeMap<K, V> {
     /// 篩型で絞らない: 区切りの外の番号も受ける (`head` を答える)
     #[flux_rs::spec(fn(&Self, usize) -> &Vec<(K, V)>)]
     fn chunk(&self, chunk: usize) -> &Vec<(K, V)> {
-        chunk.checked_sub(1).and_then(|at| self.more.get(at)).unwrap_or(&self.head)
+        if chunk == 0 {
+            return &self.head;
+        }
+        self.more.get(chunk.saturating_sub(1)).unwrap_or(&self.head)
     }
 
     /// 番号 `chunk` の区切り。
@@ -81,10 +96,10 @@ impl<K, V> BTreeMap<K, V> {
     /// 篩型で絞らない: 区切りの外の番号も受ける (`head` を答える)
     #[flux_rs::spec(fn(&mut Self, usize) -> &mut Vec<(K, V)>)]
     fn chunk_mut(&mut self, chunk: usize) -> &mut Vec<(K, V)> {
-        match chunk.checked_sub(1).and_then(|at| self.more.get_mut(at)) {
-            Some(rows) => rows,
-            None => &mut self.head,
+        if chunk == 0 {
+            return &mut self.head;
         }
+        self.more.get_mut(chunk.saturating_sub(1)).unwrap_or(&mut self.head)
     }
 
     /// 位置 `place` の行を外し、空になった区切りを捨てる。
@@ -216,6 +231,24 @@ impl<K: Ord, V> BTreeMap<K, V> {
         Place { chunk, row }
     }
 
+    /// 鍵 `key` の行が有るならそれを持ち、無いなら入れるべき区切りの番号。
+    ///
+    /// # 契約
+    /// - 後: 初めの鍵が `key` 以下の最後の区切り。無ければ `head` @test(random_operations_match_the_standard_map)
+    ///
+    /// 篩型で絞らない: 番号の上限は `more` の長さ (読む側は外の番号でも `head` を読む)
+    #[flux_rs::spec(fn(&Self, &Q) -> usize)]
+    fn chunk_of<Q: Ord + ?Sized>(&self, key: &Q) -> usize
+    where
+        K: Borrow<Q>,
+    {
+        // 小さい表はほとんど区切りが一つだけなので、探す前に答える。
+        if self.more.is_empty() {
+            return 0;
+        }
+        self.more.partition_point(|rows| rows.first().is_some_and(|(first, _)| first.borrow() <= key))
+    }
+
     /// 鍵 `key` の行の位置と、有るか。無ければ、入れるべき位置。
     ///
     /// # 契約
@@ -224,8 +257,8 @@ impl<K: Ord, V> BTreeMap<K, V> {
     where
         K: Borrow<Q>,
     {
-        let chunk = self.more.partition_point(|rows| rows.first().is_some_and(|(first, _)| first.borrow() <= key));
-        let (row, found) = match self.chunk(chunk).binary_search_by(|(known, _)| known.borrow().cmp(key)) {
+        let chunk = self.chunk_of(key);
+        let (row, found) = match find(self.chunk(chunk), key) {
             Ok(row) => (row, true),
             Err(row) => (row, false),
         };
@@ -272,8 +305,9 @@ impl<K: Ord, V> BTreeMap<K, V> {
     where
         K: Borrow<Q>,
     {
-        let (place, found) = self.seek(key);
-        self.chunk(place.chunk).get(place.row).filter(|_| found).map(|(key, value)| (key, value))
+        let rows = self.chunk(self.chunk_of(key));
+        let (key, value) = rows.get(find(rows, key).ok()?)?;
+        Some((key, value))
     }
 
     /// # 契約
@@ -284,11 +318,10 @@ impl<K: Ord, V> BTreeMap<K, V> {
     where
         K: Borrow<Q>,
     {
-        let (place, found) = self.seek(key);
-        if !found {
-            return None;
-        }
-        let row = self.chunk_mut(place.chunk).get_mut(place.row)?;
+        let chunk = self.chunk_of(key);
+        let rows = self.chunk_mut(chunk);
+        let row = find(rows, key).ok()?;
+        let row = rows.get_mut(row)?;
         Some(&mut row.1)
     }
 
