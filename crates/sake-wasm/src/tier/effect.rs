@@ -8,7 +8,7 @@ mod packed;
 mod vector;
 mod x87;
 
-use sake_ssa::ir::{Effect, EffectId, Node, Step, Unit, Value};
+use sake_ssa::ir::{Effect, Step, Unit, Value};
 use wasm_encoder::Instruction;
 
 use super::{FIRST_VALUE, Tier, local};
@@ -131,7 +131,7 @@ impl Tier<'_> {
     /// スタックの上の i32 を作用 `k` の値の局所変数へ置く (値を使わなければ捨てる)。
     #[flux_rs::spec(fn(&mut Self, u32) -> ())]
     pub(in crate::tier) fn yielded(&mut self, k: u32) {
-        if let Some(at_node) = self.block.nodes.iter().position(|node| *node == Node::Load(EffectId(k))) {
+        if let Some(at_node) = usize::try_from(k).ok().and_then(|at| self.loaded.get(at)).copied().flatten() {
             self.op(Instruction::LocalSet(FIRST_VALUE.saturating_add(u32::try_from(at_node).unwrap_or(u32::MAX))));
             if let Some(slot) = self.done.get_mut(at_node) {
                 *slot = true;

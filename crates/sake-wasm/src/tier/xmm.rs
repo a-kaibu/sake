@@ -10,7 +10,7 @@
 //! ([`Plan::silent`])。
 
 use sake_cpu::ieee::Size;
-use sake_ssa::ir::{Block, Effect, EffectId, Float, Node, Span, Unit, Value};
+use sake_ssa::ir::{Block, Effect, Float, Node, Span, Unit, Value};
 use sake_ssa::isa::Statepoint;
 
 /// 半分の下位にある、入力の番人を通ることが分かったスカラー値。確かな欄の型は `size` に限る。
@@ -266,8 +266,8 @@ fn in_pair<T: Copy>(list: &[Option<T>], k: usize) -> bool {
 }
 
 /// ブロック `block` の XMM の局所変数を、半分と v128 のそれぞれで 0 から割り当てる ([`Plan::place`] が置く)。
-#[flux_rs::spec(fn(&Block) -> Plan)]
-pub(crate) fn plan(block: &Block) -> Plan {
+#[flux_rs::spec(fn(&Block, &[Option<usize>]) -> Plan)]
+pub(crate) fn plan(block: &Block, loaded: &[Option<usize>]) -> Plan {
     let effects = &block.effects;
     // XMM も MM レジスタも触らないブロック (ほとんど全て) は何も割り当てず、作用ごとの並びも作らない (確保しない)。
     if !effects.iter().any(|effect| effect.touches_xmm() || super::mmx::step_of(*effect).is_some()) {
@@ -373,7 +373,7 @@ pub(crate) fn plan(block: &Block) -> Plan {
         .enumerate()
         .map(|(k, effect)| {
             matches!(effect, Effect::XmmLoad { .. } | Effect::LoadLane { .. })
-                && EffectId::at(k).and_then(|k| block.nodes.iter().position(|node| *node == Node::Load(k))).is_none_or(|at| uses.get(at).copied().unwrap_or(0) == 0)
+                && loaded.get(k).copied().flatten().is_none_or(|at| uses.get(at).copied().unwrap_or(0) == 0)
         })
         .collect();
     Plan { locals, written, direct, silent, paired, wide, store_halves, copy, vector, vectors, work, count, vector_count }
