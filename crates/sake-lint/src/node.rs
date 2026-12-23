@@ -201,6 +201,9 @@ pub fn bench_gate(repo: &Repo, report: &mut Report) {
     if !ci.contains("        run: scripts/ci/bench.sh\n") {
         report.add(crate::rules::CI, 1, "CI が性能のゲート (scripts/ci/bench.sh) を走らせていない");
     }
+    if ci.contains("BENCH_PART:") && !ci.contains(BENCH_PARTS) {
+        report.add(crate::rules::CI, 1, "CI が性能のゲートの二つの部 (scripts/ci/bench.sh の node と counts) の片方しか走らせていない");
+    }
     let budget = repo.text(BUDGET);
     for (part, within) in PARTS {
         let line = budget.lines().find(|line| line.trim_start().starts_with(&format!("\"{part}\": {{ \"max_bytes\": ")));
@@ -273,7 +276,11 @@ const BENCH_COMMAND: &str = "crates/sake-bench/src/command.rs";
 /// ゲートの効き目を確かめる実行が、測り直さずに上で測った値を使う引数。
 const MEASURED: &str = "--measured \"$result\"";
 /// 変更前と変更後を同じ作り方で作る輪。
-const BUILT_SAME: &str = "for tree in \"$before\" .; do\n    (cd \"$tree\" && CARGO_TARGET_DIR=\"$PWD/target\" cargo build -p sake-node --target wasm32-unknown-unknown --release --locked)\n    (cd \"$tree\" && CARGO_TARGET_DIR=\"$PWD/target\" cargo build -p sake-cli --release --locked)\ndone\n";
+const BUILT_SAME: [&str; 3] = [
+    "for tree in \"$before\" .; do\n        (cd \"$tree\" && CARGO_TARGET_DIR=\"$PWD/target\" cargo build \"$@\" --release --locked)\n    done\n",
+    "\n    built -p sake-node --target wasm32-unknown-unknown\n",
+    "\nbuilt -p sake-cli\n",
+];
 
 /// bench のジョブの時間 (2026-12-20 こた「今後はbenchがネックに」): Cachegrind を同時に動かし、ゲートの効き目の確認は
 /// シナリオを動かし直さない。
@@ -291,7 +298,7 @@ fn bench_time(repo: &Repo, sh: &str, report: &mut Report) {
             report.add(BENCH_SH, at.saturating_add(1), "前後の比較の効き目の確認が全てのシナリオを測り直している。--ab-only で一つにする");
         }
     }
-    if !sh.contains(BUILT_SAME) {
+    if BUILT_SAME.iter().any(|needle| !sh.contains(needle)) {
         report.add(BENCH_SH, 1, "変更前と変更後の sake_node.wasm と sake を同じ作り方で作っていない (作り方が違うと、前後の比較が設定の差を測る)");
     }
 }
@@ -338,6 +345,9 @@ const COUNTED: [&str; 3] = ["\"baseline\"", "\"helper_calls\"", "\"wasm_bytes\""
 /// 変更前を動かして数を取る行の初め。
 const MEASURED_BEFORE: &str = "before[name] = counted([await once(Before, ";
 
+/// 性能のゲートの全ての部を並べる行。
+const BENCH_PARTS: &str = "        part: [node, counts]\n";
+
 /// CI の性能のゲートのスクリプト。
 const BENCH_SH: &str = "scripts/ci/bench.sh";
 
@@ -354,6 +364,11 @@ pub(crate) fn no_counts_gate(repo: &mut Repo) {
 /// 自己試験: CI が性能のゲートを走らせなくなる。
 pub(crate) fn no_bench_job(repo: &mut Repo) {
     repo.edit(crate::rules::CI, |text| text.replace("        run: scripts/ci/bench.sh\n", "        run: true\n"));
+}
+
+/// 自己試験: CI が性能のゲートの片方の部だけを走らせる。
+pub(crate) fn half_bench_job(repo: &mut Repo) {
+    repo.edit(crate::rules::CI, |text| text.replace(BENCH_PARTS, "        part: [node]\n"));
 }
 
 /// 自己試験: jit_call を JavaScript の関数で与える。
@@ -424,6 +439,7 @@ pub(crate) const BENCH_RULE: Rule = Rule {
     check: bench_gate,
     breaks: &[
         no_bench_job,
+        half_bench_job,
         no_jit_budget,
         |repo| repo.edit(BUDGET, |text| text.replace("\"runtime\": { \"max_bytes\": 1073741824,", "\"runtime\": { \"max_bytes\": 1073741824, \"within\": \"process\",")),
         |repo| repo.edit(BUDGET, |text| text.replace(&["\"guest\": { \"max_bytes\": 536870912, \"wit", "hin\": \"runtime\""].concat(), "\"guest\": { \"max_bytes\": 536870912")),
