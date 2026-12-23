@@ -99,6 +99,7 @@ static void surfaces(const char *name, void *texture, DWORD usage) {
         return;
     }
     described("desc", surface);
+    line("unmap", SLOT(COUNT, surface, DXGI_SURFACE2_UNMAP)(surface));
     for (flags = 0; flags < 16; flags++) {
         mapped("map", surface, flags, 2);
     }
