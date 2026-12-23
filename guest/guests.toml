@@ -7043,6 +7043,12 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "x64files"
+about = "x64 からファイルと時刻の関数を呼ぶ縦断シナリオのゲスト (`guest/x64files.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "x64locks"
 about = "x64 のヒープ・錠・スレッドごとの記憶域・スレッドの縦断シナリオのゲスト (`guest/x64locks.c`)。"
 golden = true
