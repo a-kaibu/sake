@@ -47,6 +47,7 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
   olepro32 は 0xCB で、oleaut32 が先なら 0、oleaut32 と ole32 が先なら変えない。その後に読み込む上の DLL の値は、七つと一緒に読み込まれる DLL から上の規則で
   決まる通り (guest/loaddx.golden、808、2026-12-22、3 回同じ)。
 - d2d1 はいつも 0 で、一緒に読み込まれるのは msvcrt だけ。dwrite はいつも 0x7A で、一緒に読み込まれるのは bcryptprimitives・msvcp_win・rpcrt4・ucrtbase (guest/loadd2d.golden、808、2026-12-22、3 回同じ)。
+- comdlg32 は 0x7E で、comctl32 が先なら 2 (combase の初期化の値)、comctl32 と combase が先なら変えない (guest/loadcdlg.golden と guest/delaymods.golden の dialog、808、2026-12-22、2 回同じ)。 CI の Windows Server 2025 は wintypes も一緒に読み込み、msvfw32 が先なら変えない (scripts/ci/windows-2025/loadcdlg.diff)。
 - d3dcompiler_47 は、ucrtbase がまだ読み込まれていなければ 0、読み込まれていれば呼ぶ前の値のまま。一緒に読み込まれるのは cryptsp・msvcp_win・rpcrt4・ucrtbase (guest/loadd3dc.golden、CI の Windows Server 2025、2026-12-22、2 回同じ)。
 - d3d12 は、先に何が読み込まれていても 0 (自分が既に読み込まれているときだけ、呼ぶ前の値のまま)。一緒に読み込まれるのは msvcp_win・ucrtbase (guest/loadd12set.golden、CI の Windows Server 2025、2026-12-22、2 回同じ)。
 
@@ -241,6 +242,11 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
   は FALSE なら 32、TRUE なら 80。元を排他で開いていれば 32 で先は作らない。元を読みだけ共有 (書き手でも) なら写せる。先を読み書き共有で
   開いていれば (書き手でも) 上書きできる。FILE_ATTRIBUTE_TEMPORARY は元から先へ移り、在った先のものも残る。
 - 808 の Remote Control から guest を動かすのは auto mode が止めた (2026-12-21)。第二回・第三回は PR の windows ジョブ (windows-2025) の出力。
+
+## OutputDebugStringA (guest/dbgstra.golden・dbgstrb.golden、CI の windows-2025、2026-12-22、masu の移植)
+
+- OutputDebugStringW と同じく、普通の文字列・空の文字列・NULL・4 KiB より長い文字列で戻り、最後のエラーは変わらない。終わりの 0 まで読めない文字列は呼び出し元の連なりのハンドラが 0xC0000005 を見る。
+- ベクタ化されたハンドラが見る例外は 0x40010006 の一つだけで、番地は渡した文字列そのもの (写しではない)。NULL は長さ 1 の空の文字列で、番地は NULL でない。続けると答えると続ける時のハンドラが呼ばれて関数が戻る。
 
 ## OutputDebugStringW (guest/dbgstrw.golden・dbgstrv.golden、808、2026-12-21、体験版 9e38)
 
