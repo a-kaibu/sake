@@ -229,12 +229,16 @@ d3d8_views	1	任意の 6 語と描く先の大きさ
 d3d9_address_component	1	任意の 32 ビットの語
 d3d9_address_stays_inside	6	任意の 32 ビットの番号と、2 の冪の長さ 1・2・1024・2048・16384
 d3d9_address_stays_inside_uneven	4	任意の 16 ビットの番号と、2 の冪でない長さ 240・720・1280
+d3d9_block_sources	9	任意の 32 ビットの番号と、浮動小数点の定数の二つの種類と他の八つの種類
 d3d9_clear_flags	1	任意の旗と、深度の面の四つの場合
 d3d9_clear_rects	1	任意の 32 ビットの座標と大きさと点
+d3d9_copies_stay_inside	3	任意の 32 ビットの矩形の座標と左上と面の大きさ
 d3d9_depth_formats	1	任意の 32 ビットの形式
 d3d9_dialog_answers	1	dialog_answer: 場面の中と外
+d3d9_index_widths	1	任意の 32 ビットの形式
 d3d9_kind_interfaces	1	段の面と、中身の要らない四つの種類。方法の中身を除く
 d3d9_layered_values	1	layer: 任意の 8 ビットの二つの値と、アルファ 0・255、二つの混ぜ方
+d3d9_layout_round_trip	4	任意の三語と、三つの種類の全ての並び
 d3d9_level_sizes	1	任意の幅と高さ、段は 0 から 31
 d3d9_lock_rects	1	任意の 32 ビットの座標と大きさ
 d3d9_marker_answers	1	全ての計測の関数の種類と、道具を探したかの両方。最後のエラーの書き込みを除く
@@ -246,12 +250,16 @@ d3d9_primitive_corners	1	numbers: 任意の種類と、2 の 30 乗より小さ�
 d3d9_raster_wraps	1	毎秒 64 枚の、一枚の中の任意の二つの時刻
 d3d9_reference_counts	1	段の面と中身の要らない四つの種類の、任意の参照の数。装置の持つ面と、壊すときの連なりを除く
 d3d9_register_words	1	任意の 32 ビットの語
+d3d9_scaled_blend_stays_between	3	任意の 8 ビットの二つの値と 256 までの重み
+d3d9_scaled_reach_stays_inside	3	16384 までの面の中の任意の始まりと長さ、7 個の画素への写しの任意の番号、二つの取り方
 d3d9_shader_registers	1	reads: 任意の元の語と、書いた成分・標本の全ての組、読む成分 3 通り
 d3d9_shader_versions	1	任意の 32 ビットの語
 d3d9_single_control	1	任意の 16 ビットの制御語
+d3d9_stream_frequencies	1	任意の 32 ビットの番号と割合
 d3d9_texture_memory	1	texture_memory_left: 任意の 64 ビットの使った量
 d3d9_transform_states	1	任意の 32 ビットの番号
 d3d9_versions	1	任意の 32 ビットの番号
+d3d9_vertex_counts	1	任意の 32 ビットの個数と三つの図形
 d3d9_viewport_areas	1	area・whole: 任意の 32 ビットの視野と面の大きさと画素
 d3d9_whole_rounding	1	nearest: 255 × 255 までの全ての分子
 d3dcompiler_bindings	29	割り当ての記録の任意の 8 語
