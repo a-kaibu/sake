@@ -264,6 +264,7 @@ class Others(Case):
         self.assertEqual(affected.native_guests(self.change({"crates/sake-cli/src/main.rs": "x"})), (set(), set()))
         self.assertEqual(affected.native_guests(self.change({"Cargo.toml": "x = 1"})), (set(), set()))
         self.assertEqual(affected.native_guests(self.change({"rust-toolchain.toml": "x"})), (None, None))
+        self.assertEqual(affected.native_guests(self.change({".gitattributes": "x"})), (None, None))
         with mock.patch.object(affected, "SLOW", frozenset({"alpha"})):
             # 時間のかかるゲストは標本に入れず、変えたときは動かす。
             self.assertEqual(affected.native_guests(self.change({"scripts/ci/windows.sh": "slow"})), ({"beta"}, set()))

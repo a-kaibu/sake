@@ -104,7 +104,7 @@ pub(super) struct Narrowed {
 pub(super) fn narrowed(units: &[u16], code_page: CodePage, room: Option<usize>) -> Option<Narrowed> {
     match code_page {
         CodePage::Japanese => {
-            let filled = encode_into(units, true, DEFAULT_CHAR, room);
+            let filled = encode_into(units, CodePage::Japanese, true, DEFAULT_CHAR, room);
             Some(Narrowed { bytes: filled.bytes, short: filled.short })
         }
         CodePage::Western => {

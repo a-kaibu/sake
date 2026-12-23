@@ -1,2 +1,3 @@
-*.golden -text whitespace=cr-at-eol
-guest/data.txt -text
+# どの OS でも、リポジトリのバイトのまま取り出す。Windows の git が LF を CRLF に変えると、ソースへ埋め込む表 (include_str!) の行の終わりに CR が残る。
+* -text
+*.golden whitespace=cr-at-eol
