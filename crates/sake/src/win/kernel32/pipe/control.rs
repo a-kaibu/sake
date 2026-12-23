@@ -1,0 +1,261 @@
+//! 名前付きのパイプの端への頼みと問い合わせ (kernel32 の ConnectNamedPipe・DisconnectNamedPipe・TransactNamedPipe・
+//! SetNamedPipeHandleState・GetNamedPipeHandleStateA・GetNamedPipeInfo)。
+//!
+//! 段階ごとの答えは [`super::link`] が決める
+//! (Windows 実機 guest/npstate.golden・guest/npmessage.golden)。
+
+use sake_cpu::exec::Access;
+
+use super::link::{Mode, Side, Work};
+use super::{Asked, Family, Outs, Rights, end_of, start};
+use crate::end::End;
+use crate::guest::{Va, host_len};
+use crate::win::Reply;
+use crate::win::abi::{self, Guest};
+use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::cases::Kernel32Case;
+use crate::win::ctx::Ctx;
+use crate::win::error::{Side as Touch, WinError};
+use crate::win::handles::{Handle, Object};
+use crate::win::kernel32::Kernel32;
+
+/// 関数の表。
+pub static APIS: [Api; 6] = [
+    api!(Kernel32, "ConnectNamedPipe", connect_named_pipe),
+    api!(Kernel32, "DisconnectNamedPipe", disconnect_named_pipe),
+    api!(Kernel32, "GetNamedPipeHandleStateA", get_named_pipe_handle_state_a),
+    api!(Kernel32, "GetNamedPipeInfo", get_named_pipe_info),
+    api!(Kernel32, "SetNamedPipeHandleState", set_named_pipe_handle_state),
+    api!(Kernel32, "TransactNamedPipe", transact_named_pipe),
+];
+
+/// PIPE_NOWAIT。
+const NOWAIT: u32 = 1;
+/// PIPE_READMODE_MESSAGE。
+const READ_MESSAGE: u32 = 2;
+
+/// GetNamedPipeInfo の作りのビット。
+///
+/// # 契約
+/// - 後: PIPE_SERVER_END (1)・PIPE_TYPE_MESSAGE (4)・PIPE_REJECT_REMOTE_CLIENTS (8) @kani(named_pipe_modes) @test(sake::guests npname::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ビットの和は Flux の篩型に無い
+#[flux_rs::spec(fn(Side, Family) -> u32)]
+pub(super) const fn kind(side: Side, family: Family) -> u32 {
+    let server = if matches!(side, Side::Server) { 1 } else { 0 };
+    server | if family.message { 4 } else { 0 } | if family.local { 8 } else { 0 }
+}
+
+/// 読み方と待ち方 `mode` のビット。
+///
+/// # 契約
+/// - 後: PIPE_NOWAIT (1)・PIPE_READMODE_MESSAGE (2) @kani(named_pipe_modes) @test(sake::guests npmessage::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ビットの和は Flux の篩型に無い
+#[flux_rs::spec(fn(Mode) -> u32)]
+pub(super) const fn way(mode: Mode) -> u32 {
+    (if mode.nowait { NOWAIT } else { 0 }) | if mode.message { READ_MESSAGE } else { 0 }
+}
+
+/// 読み方と待ち方のビット `value` の設定。
+///
+/// # 契約
+/// - 拒む: 知らないビットがあれば `None`
+/// - 後: [`way`] で `value` に戻る設定 @kani(named_pipe_modes) @test(sake::guests npmessage::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 値はどれでも (ビットを見るだけ)
+#[flux_rs::spec(fn(u32) -> Option<Mode>)]
+const fn mode_of(value: u32) -> Option<Mode> {
+    if value & !(NOWAIT | READ_MESSAGE) != 0 { None } else { Some(Mode { message: value & READ_MESSAGE != 0, nowait: value & NOWAIT != 0 }) }
+}
+
+/// `ConnectNamedPipe(端, OVERLAPPED)`。
+///
+/// # 契約
+/// - 拒む: OVERLAPPED のある呼び出しと、[`end_of`]・[`start`] の拒むもの
+/// - 後: 相手がつながるまで待って TRUE。ファイルと NUL は ERROR_INVALID_FUNCTION、他のハンドルは ERROR_INVALID_HANDLE、段階の合わない端は [`super::link`] のエラーで FALSE @test(sake::guests npstate::the_default_host_matches_windows) @test(sake::guests npmessage::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`start`] に従う
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
+fn connect_named_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, overlapped): (u32, u32)) -> Result<Reply, End> {
+    const API: &str = "ConnectNamedPipe";
+    if overlapped != 0 {
+        return Err(unsupported(API, Kernel32Case::OverlappedPipe));
+    }
+    match end_of(ctx, API, handle, WinError::INVALID_FUNCTION)? {
+        Ok(end) => start(ctx, end, Work::Connect, Outs::Nothing, None),
+        Err(error) => ctx.fail(error, FALSE),
+    }
+}
+
+/// `DisconnectNamedPipe(端)`。
+///
+/// # 契約
+/// - 拒む: [`end_of`]・[`start`] の拒むもの
+/// - 後: 読まれていないものを捨てて相手を切って TRUE。ファイルと NUL は ERROR_INVALID_FUNCTION、他のハンドルは ERROR_INVALID_HANDLE、段階の合わない端は [`super::link`] のエラーで FALSE @test(sake::guests npstate::the_default_host_matches_windows) @test(sake::guests npmessage::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`start`] に従う
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
+fn disconnect_named_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
+    match end_of(ctx, "DisconnectNamedPipe", handle, WinError::INVALID_FUNCTION)? {
+        Ok(end) => start(ctx, end, Work::Disconnect, Outs::Nothing, None),
+        Err(error) => ctx.fail(error, FALSE),
+    }
+}
+
+/// `GetNamedPipeInfo(端, 作り, 書く側の大きさ, 読む側の大きさ, 作れる数)`。
+///
+/// # 契約
+/// - 拒む: [`end_of`]・[`start`] の拒むもの
+/// - 後: NULL でない所へ値を書いて TRUE。ファイルと NUL は ERROR_INVALID_PARAMETER、他のハンドルは ERROR_INVALID_HANDLE、書くだけのサーバーの端は ERROR_ACCESS_DENIED、サーバーが切った端は ERROR_PIPE_NOT_CONNECTED で FALSE @test(sake::guests npname::the_default_host_matches_windows) @test(sake::guests npstate::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`start`] に従う
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
+fn get_named_pipe_info(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, flags, out, input, most): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+    look(ctx, "GetNamedPipeInfo", handle, Asked::Info([flags, out, input, most]))
+}
+
+/// `GetNamedPipeHandleStateA(端, 読み方と待ち方, 開いている数, 集める数, 集める時間, 利用者の名前, その大きさ)`。
+///
+/// # 契約
+/// - 拒む: 利用者の名前を求めるものは `Unsupported`。[`end_of`]・[`start`] の拒むもの
+/// - 後: NULL でない所へ値を書いて TRUE。同じ計算機の端に集める数か時間を求めれば ERROR_INVALID_PARAMETER、他は [`get_named_pipe_info`] と同じ断り @test(sake::guests npname::the_default_host_matches_windows) @test(sake::guests npmessage::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`start`] に従う
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
+fn get_named_pipe_handle_state_a(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, mode, instances, collect, timeout, user, _size): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+    const API: &str = "GetNamedPipeHandleStateA";
+    if user != 0 {
+        return Err(unsupported(API, Kernel32Case::PipeUserName));
+    }
+    if collect != 0 || timeout != 0 {
+        return collected(ctx, API, handle, Rights::READ_ATTRIBUTES);
+    }
+    look(ctx, API, handle, Asked::State([mode, instances]))
+}
+
+/// 同じ計算機の端に、集める数か時間を求めた答え。
+///
+/// # 契約
+/// - 拒む: 権利の無い端とつながりの無い端は `Unsupported` (断る順を測っていない)。[`end_of`] の拒むもの
+/// - 後: 端なら ERROR_INVALID_PARAMETER、他は [`end_of`] のエラーで FALSE @test(sake::guests npmessage::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Rights) -> Result<Reply, End>)]
+fn collected(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, rights: Rights) -> Result<Reply, End> {
+    let error = match end_of(ctx, api, handle, WinError::INVALID_PARAMETER)? {
+        Ok(end) if ctx.dll().pipes.rights(end)?.has(rights) && ctx.dll().pipes.joined(end).is_some() => WinError::INVALID_PARAMETER,
+        Ok(_) => return Err(unsupported(api, Kernel32Case::CollectOnLimitedPipe)),
+        Err(error) => error,
+    };
+    ctx.fail(error, FALSE)
+}
+
+/// 端のハンドル `handle` に問い合わせる。
+///
+/// # 契約
+/// - 拒む: [`end_of`]・[`start`] の拒むもの
+/// - 後: `at` に答えを書いて TRUE。READ_ATTRIBUTES の無い端は ERROR_ACCESS_DENIED で FALSE @test(sake::guests npstate::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`start`] に従う
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Asked) -> Result<Reply, End>)]
+fn look(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, at: Asked) -> Result<Reply, End> {
+    let end = match end_of(ctx, api, handle, WinError::INVALID_PARAMETER)? {
+        Ok(end) => end,
+        Err(error) => return ctx.fail(error, FALSE),
+    };
+    if !ctx.dll().pipes.rights(end)?.has(Rights::READ_ATTRIBUTES) {
+        return ctx.fail(WinError::ACCESS_DENIED, FALSE);
+    }
+    start(ctx, end, Work::Look, Outs::Asked { end, at }, None)
+}
+
+/// `SetNamedPipeHandleState(端, 読み方と待ち方, 集める数, 集める時間)`。
+///
+/// # 契約
+/// - 拒む: [`collected`]・[`end_of`]・[`start`] の拒むもの
+/// - 後: 読み方と待ち方を変えて TRUE (NULL ならハンドルも見ずに TRUE)。NUL は ERROR_INVALID_FUNCTION、ファイルは ERROR_INVALID_PARAMETER、他のハンドルは ERROR_INVALID_HANDLE。知らないビットとバイトのパイプのメッセージの読み方は ERROR_INVALID_PARAMETER、WRITE_ATTRIBUTES の無い端は ERROR_ACCESS_DENIED、読み書きの済んでいない端を待たなくすれば ERROR_PIPE_BUSY で FALSE @test(sake::guests npmessage::the_default_host_matches_windows) @test(sake::guests npstate::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`start`] に従う
+/// - 順序: 知らないビット → ハンドル → 権利 → つながり → 読み方
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+fn set_named_pipe_handle_state(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, mode, collect, timeout): (u32, u32, u32, u32)) -> Result<Reply, End> {
+    const API: &str = "SetNamedPipeHandleState";
+    if collect != 0 || timeout != 0 {
+        if mode != 0 {
+            return Err(unsupported(API, Kernel32Case::CollectOnLimitedPipe));
+        }
+        return collected(ctx, API, handle, Rights::WRITE_ATTRIBUTES);
+    }
+    if mode == 0 {
+        return Ok(Reply::Return(TRUE));
+    }
+    let mode = match ctx.read_or_raise::<u32>(Va::new(mode))? {
+        Ok(value) => mode_of(value),
+        Err(reply) => return Ok(reply),
+    };
+    let Some(mode) = mode else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
+    let other = if matches!(ctx.core().handles.get(Handle(handle)), Some(Object::Null)) { WinError::INVALID_FUNCTION } else { WinError::INVALID_PARAMETER };
+    let end = match end_of(ctx, API, handle, other)? {
+        Ok(end) => end,
+        Err(error) => return ctx.fail(error, FALSE),
+    };
+    if !ctx.dll().pipes.rights(end)?.has(Rights::WRITE_ATTRIBUTES) {
+        return ctx.fail(WinError::ACCESS_DENIED, FALSE);
+    }
+    if mode.message && ctx.dll().pipes.joined(end).is_some_and(|(_, _, pipe)| !pipe.family.message) {
+        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
+    }
+    start(ctx, end, Work::Reshape(mode), Outs::Nothing, None)
+}
+
+/// `TransactNamedPipe(端, 送るもの, その長さ, 受け取る所, その長さ, 転送量, OVERLAPPED)`。
+///
+/// # 契約
+/// - 拒む: OVERLAPPED のある呼び出しと、[`end_of`]・[`start`] の拒むもの
+/// - 後: 書いてから返事を一つ読んで TRUE。返事に読み残しがあれば ERROR_MORE_DATA、ファイルと NUL は ERROR_INVALID_FUNCTION、他のハンドルは ERROR_INVALID_HANDLE、読み書きの両方の権利の無い端は ERROR_ACCESS_DENIED、触れないバッファはその誤り、段階か読み方の合わない端は [`super::link`] のエラーで FALSE @test(sake::guests npmessage::the_default_host_matches_windows) @test(sake::guests npstate::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`start`] に従う
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
+fn transact_named_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, send, send_len, buffer, len, count, overlapped): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+    const API: &str = "TransactNamedPipe";
+    if overlapped != 0 {
+        return Err(unsupported(API, Kernel32Case::OverlappedPipe));
+    }
+    let end = match end_of(ctx, API, handle, WinError::INVALID_FUNCTION)? {
+        Ok(end) => end,
+        Err(error) => return ctx.fail(error, FALSE),
+    };
+    if !ctx.dll().pipes.rights(end)?.has(Rights::READ.with(Rights::WRITE)) {
+        return ctx.fail(WinError::ACCESS_DENIED, FALSE);
+    }
+    let buffer = Va::new(buffer);
+    let mut bytes = vec![0; host_len(send_len)];
+    let touched = match abi::probe(ctx.process(), ctx.env(), buffer, host_len(len), Access::Write).or_fault()? {
+        Ok(()) => abi::read_into(ctx.process(), ctx.env(), Va::new(send), &mut bytes).or_fault()?.map_err(|fault| WinError::of_buffer(fault, Touch::In)),
+        Err(fault) => Err(WinError::of_buffer(fault, Touch::Out)),
+    };
+    match touched {
+        Ok(()) => start(ctx, end, Work::Trade(bytes, host_len(len)), Outs::Read { buffer, count: Va::new(count) }, None),
+        Err(error) => ctx.fail(error, FALSE),
+    }
+}
+
+#[cfg(kani)]
+mod proofs;

@@ -64,6 +64,7 @@ const fn errno(refusal: Refusal) -> u8 {
         Refusal::NotPermitted => 1,
         Refusal::NoEntry => 2,
         Refusal::Io => 5,
+        Refusal::Running => 26,
         Refusal::NothingThere => 6,
         Refusal::BadDescriptor => 9,
         Refusal::Denied => 13,
@@ -301,7 +302,7 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
                 let to = self.files.link_target(Path::here(&path))?;
                 // (長さは C の int で、負なら大きな長さとして断られる)
                 let room = usize::try_from(int(c)).map_err(|_| Stop::from(Refusal::Invalid))?;
-                let shown = to.get(..room).unwrap_or(to).to_vec();
+                let shown = to.get(..room).unwrap_or(&to).to_vec();
                 self.give(b, &shown)
             }
             60 => Ok((self.files.umask(mode(a)).into(), 0)),

@@ -2,7 +2,7 @@
 
 use crate::format::Depth;
 use crate::frame::{Bounds, stored_depth};
-use crate::number::{index_word, narrow, real, whole};
+use crate::number::{index_word, narrow, real, whole, word};
 use crate::shape::grid::{Spot, Sub, divided, pixels};
 
 /// 1/256 画素を分ける数の、2 の何乗か。辺は 2 の -22 乗画素の刻みで歩く。
@@ -340,8 +340,7 @@ pub fn fixed(value: f32, bits: Depth) -> u32 {
 #[must_use]
 #[flux_rs::spec(fn(i64) -> u32)]
 pub const fn low(value: i64) -> u32 {
-    let [a, b, c, d, ..] = value.to_le_bytes();
-    u32::from_le_bytes([a, b, c, d])
+    word(value.cast_unsigned() & 0xffff_ffff)
 }
 
 /// 整数の範囲 `first..end` の、`left..right` に入る部分。

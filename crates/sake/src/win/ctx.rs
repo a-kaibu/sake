@@ -234,6 +234,23 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
         Ok(())
     }
 
+    /// ゲストのオブジェクト `object` の、仮想関数の表の `slot` 番目の方法の番地。触れられなければ、呼んだ位置の access violation の答え。
+    ///
+    /// # 契約
+    /// - 拒む: kome の失敗なら `End`
+    /// - 後: 表に書いてある番地
+    /// - 変える: self.env
+    /// - 失敗: 変えうる self.env — 読むために借りる。ゲストの状態は変えない
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (読めなければ access violation の答え)
+    #[flux_rs::spec(fn(&mut Self, u32, u32) -> Result<Result<u32, Reply>, End>)]
+    pub(crate) fn method_at(&mut self, object: u32, slot: u32) -> Result<Result<u32, Reply>, End> {
+        match self.read_or_raise::<u32>(Va::new(object))? {
+            Ok(table) => self.read_or_raise::<u32>(Va::new(table.wrapping_add(slot.wrapping_mul(4)))),
+            Err(reply) => Ok(Err(reply)),
+        }
+    }
+
     /// ゲストの `addr` から `T` を読む。触れられなければ、呼んだ位置の access violation の答え。
     ///
     /// # 契約

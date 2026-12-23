@@ -252,6 +252,19 @@ impl Signals {
         Ok(old)
     }
 
+    /// 実行するファイルが入れ替わる。
+    ///
+    /// # 契約
+    /// - 後: 無視している動作は無視のまま、他は既定の動作になり、旗と止めるシグナルと別のスタックは無い。止めているシグナルは変わらない @test(running_programs_match_linux)
+    /// - 変える: self
+    pub fn execute(&mut self) {
+        for action in &mut self.actions {
+            let handler = if action.handler == IGNORE { IGNORE } else { Action::default().handler };
+            *action = Action { handler, ..Action::default() };
+        }
+        self.stack = AltStack { flags: self.stack.flags & AUTO_DISARM, ..AltStack::default() };
+    }
+
     /// 止めているシグナル。
     ///
     /// # 契約

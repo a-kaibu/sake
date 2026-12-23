@@ -13371,6 +13371,17 @@ verified = ["dwcollect.golden: (集まりの使い回し)"]
 
 [[api]]
 module = "dwrite"
+name = "IDWriteFactory4::TranslateColorGlyphRun"
+contract = "色の表の無い書体なら layered の答え。求める形も答えを変えない @test(sake::guests dwfall::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::AbsentFontFile",
+    "DwriteCase::ColorFont",
+    "DwriteCase::NotObject",
+]
+verified = ["dwfall.golden: (文字と書体の決まりの行列)"]
+
+[[api]]
+module = "dwrite"
 name = "IDWriteFactory6::GetSystemFontCollection"
 contract = "頼まれた分け方 (model_of) の集まりを書いて S_OK @test(sake::guests dwcollect::the_default_host_matches_windows)"
 unsupported = [
@@ -13404,6 +13415,15 @@ unsupported = [
     "DwriteCase::NotObject",
 ]
 verified = ["dwparams.golden: form, gamma, contrast, level, geometry, mode, gray, fit", "dwfirst.golden: custom"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFactory::CreateGdiCompatibleTextLayout"
+contract = "出力先を NULL にする。NaN の画素の数は E_INVALIDARG。他は GDI に合わせた寸法のレイアウト (NULL の変換は変えない行列) @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
 
 [[api]]
 module = "dwrite"
@@ -13445,12 +13465,30 @@ verified = ["dwformat.golden: weight, style, stretch, size, family, locale, null
 
 [[api]]
 module = "dwrite"
+name = "IDWriteFactory::CreateTextLayout"
+contract = "設計の寸法のレイアウト @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
 name = "IDWriteFactory::GetSystemFontCollection"
 contract = "太さ・幅・傾きの分け方の集まりを書いて S_OK @test(sake::guests dwobj::the_default_host_matches_windows)"
 unsupported = [
     "DwriteCase::NotObject",
 ]
 verified = ["dwobj.golden: (オブジェクトの間の参照と照会)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFactory::GetSystemFontFallback"
+contract = "工場の参照を一つ持つ、呼ぶたびに新しいオブジェクトを書いて S_OK。プロセスで初めてなら最後のエラーは 0 @test(sake::guests dwfall::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwfall.golden: (文字と書体の決まりの行列)"]
 
 [[api]]
 module = "dwrite"
@@ -13468,6 +13506,17 @@ unsupported = [
     "DwriteCase::NotObject",
 ]
 verified = ["dwfactory.golden: shared, isolated, release"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFactory::TranslateColorGlyphRun"
+contract = "色の表の無い書体なら layered の答え。原点・説明・測り方・変換・色の組は答えを変えない @test(sake::guests dwfall::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::AbsentFontFile",
+    "DwriteCase::ColorFont",
+    "DwriteCase::NotObject",
+]
+verified = ["dwfall.golden: (文字と書体の決まりの行列)"]
 
 [[api]]
 module = "dwrite"
@@ -13862,6 +13911,47 @@ unsupported = [
     "DwriteCase::NotObject",
 ]
 verified = ["dwobj.golden: (実体の QueryInterface の別のポインタ)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontFallback::AddRef"
+contract = "参照を一つ増やし、増やした後の数 @test(sake::guests dwfactory::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwfactory.golden: (初めての呼び出しの最後のエラー)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontFallback::MapCharacters"
+contract = "まず長さ 0、書体 NULL、倍率 1 を書く。NULL の渡す側、範囲に無い太さ・幅・傾きは E_INVALIDARG。空の範囲は S_OK。集まりが NULL ならもとの家族の名前は効かない。他は渡す側を呼んで advance @test(sake::guests dwfall::the_default_host_matches_windows) @test(sake::guests dwfallrun::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::AbsentFontFile",
+    "DwriteCase::BrokenFontFile",
+    "DwriteCase::EmptyFamily",
+    "DwriteCase::GuestCollection",
+    "DwriteCase::LongString",
+    "DwriteCase::NotObject",
+]
+verified = ["dwfall.golden: (文字と書体の決まりの行列)", "dwfallrun.golden: (並びの分かれる所)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontFallback::QueryInterface"
+contract = "まず出力先を NULL にする (書けなければ参照は増えない。レイアウトだけは初めに書かず、書けなくても参照が増える)。自分のインターフェイスのどの版も同じポインタ、工場と形式の IUnknown は別の一つのポインタを書き、参照を一つ増やして S_OK。他は E_NOINTERFACE。最後のエラーは変えない @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwparams::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwfactory.golden: (初めての呼び出しの最後のエラー)", "dwformat.golden: (初めての呼び出しの最後のエラー)", "dwparams.golden: (初めての呼び出しの最後のエラー)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontFallback::Release"
+contract = "参照を一つ減らし、減らした後の数。0 なら全てのポインタを空け、持っていたものも放す (レイアウトの持つゲストのオブジェクトは Release を呼ぶ) @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwowner::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwfactory.golden: (初めての呼び出しの最後のエラー)", "dwformat.golden: (初めての呼び出しの最後のエラー)", "dwowner.golden: (初めての呼び出しの最後のエラー)"]
 
 [[api]]
 module = "dwrite"
@@ -14693,6 +14783,412 @@ unsupported = [
     "DwriteCase::NotObject",
 ]
 verified = ["dwformat.golden: word"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout1::GetCharacterSpacing"
+contract = "位置の前と後ろの間隔と最小の送りと、書式の同じ範囲 @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout1::SetCharacterSpacing"
+contract = "NaN でない前と後ろの間隔と、負でなく NaN でない最小の送りを範囲に据えて S_OK、他は styled の答え @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout2::GetMetrics"
+contract = "全体の寸法と、後ろの空白も含む高さ (高さと同じ) を書いて S_OK @test(sake::guests dwspacing::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::AbsentFontFile",
+    "DwriteCase::AbsentLayoutFamily",
+    "DwriteCase::BackwardText",
+    "DwriteCase::BrokenFontFile",
+    "DwriteCase::EmptyFamily",
+    "DwriteCase::GdiLayout",
+    "DwriteCase::InlineObject",
+    "DwriteCase::JustifiedTrim",
+    "DwriteCase::NotObject",
+    "DwriteCase::OpticalLayout",
+    "DwriteCase::StrangeSource",
+    "DwriteCase::StrangeStretch",
+    "DwriteCase::UncoveredCharacter",
+    "DwriteCase::UnsettledMark",
+    "DwriteCase::VerticalLayout",
+]
+verified = ["dwspacing.golden: (行の間隔の行列)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout3::GetLineMetrics"
+contract = "行ごとの 8 語の、listed の答え @test(sake::guests dwspacing::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::AbsentFontFile",
+    "DwriteCase::AbsentLayoutFamily",
+    "DwriteCase::BackwardText",
+    "DwriteCase::BrokenFontFile",
+    "DwriteCase::EmptyFamily",
+    "DwriteCase::GdiLayout",
+    "DwriteCase::InlineObject",
+    "DwriteCase::JustifiedTrim",
+    "DwriteCase::NotObject",
+    "DwriteCase::OpticalLayout",
+    "DwriteCase::StrangeSource",
+    "DwriteCase::StrangeStretch",
+    "DwriteCase::UncoveredCharacter",
+    "DwriteCase::UnsettledMark",
+    "DwriteCase::VerticalLayout",
+]
+verified = ["dwspacing.golden: (行の間隔の行列)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::GetClusterMetrics"
+contract = "まとまりごとの幅と長さと印の、listed の答え @test(sake::guests dwlines::the_default_host_matches_windows) @test(sake::guests dwjustcl::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::AbsentFontFile",
+    "DwriteCase::AbsentLayoutFamily",
+    "DwriteCase::BackwardText",
+    "DwriteCase::BrokenFontFile",
+    "DwriteCase::EmptyFamily",
+    "DwriteCase::GdiLayout",
+    "DwriteCase::InlineObject",
+    "DwriteCase::JustifiedTrim",
+    "DwriteCase::NotObject",
+    "DwriteCase::OpticalLayout",
+    "DwriteCase::StrangeSource",
+    "DwriteCase::StrangeStretch",
+    "DwriteCase::UncoveredCharacter",
+    "DwriteCase::UnsettledMark",
+    "DwriteCase::VerticalLayout",
+]
+verified = ["dwlines.golden: (折り返しの行列)", "dwjustcl.golden: (両端揃えと切り詰めの行列)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::GetDrawingEffect"
+contract = "位置の描画の効果の、object_given の答え @test(sake::guests dwlayobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwlayobj.golden: (オブジェクトを持つ範囲と照会)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::GetFontCollection"
+contract = "位置の集まりの参照を一つ増やしたものと、書式の同じ範囲。NULL を据えた位置は、工場のいつもの集まり (初めて答えたとき、レイアウトも参照を一つ持つ) @test(sake::guests dwlayobj::the_default_host_matches_windows) @test(sake::guests dwlayheld::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwlayobj.golden: (オブジェクトを持つ範囲と照会)", "dwlayheld.golden: (参照の数)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::GetFontFamilyName"
+contract = "位置の書体の家族の名前の写し (name_written)。全て写せたときだけ、書式の同じ範囲も書く @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::GetFontFamilyNameLength"
+contract = "位置の書体の家族の名前の長さ (終わりの 0 を含めない) と、書式の同じ範囲 @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::GetFontSize"
+contract = "位置の大きさと、書式の同じ範囲 @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::GetFontStretch"
+contract = "位置の幅と、書式の同じ範囲 @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::GetFontStyle"
+contract = "位置の傾きと、書式の同じ範囲 @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::GetFontWeight"
+contract = "位置の太さと、書式の同じ範囲 @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::GetInlineObject"
+contract = "位置の行の中のオブジェクトの、object_given の答え @test(sake::guests dwlayobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwlayobj.golden: (オブジェクトを持つ範囲と照会)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::GetLineMetrics"
+contract = "行ごとの 6 語の、listed の答え @test(sake::guests dwlines::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::AbsentFontFile",
+    "DwriteCase::AbsentLayoutFamily",
+    "DwriteCase::BackwardText",
+    "DwriteCase::BrokenFontFile",
+    "DwriteCase::EmptyFamily",
+    "DwriteCase::GdiLayout",
+    "DwriteCase::InlineObject",
+    "DwriteCase::JustifiedTrim",
+    "DwriteCase::NotObject",
+    "DwriteCase::OpticalLayout",
+    "DwriteCase::StrangeSource",
+    "DwriteCase::StrangeStretch",
+    "DwriteCase::UncoveredCharacter",
+    "DwriteCase::UnsettledMark",
+    "DwriteCase::VerticalLayout",
+]
+verified = ["dwlines.golden: (折り返しの行列)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::GetLocaleName"
+contract = "位置の地域の名前の写し (name_written)。全て写せたときだけ、書式の同じ範囲も書く @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::GetLocaleNameLength"
+contract = "位置の地域の名前の長さ (終わりの 0 を含めない) と、書式の同じ範囲 @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::GetMaxHeight"
+contract = "据えた高さ (小数の戻り値) @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::GetMaxWidth"
+contract = "据えた幅 (小数の戻り値) @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::GetMetrics"
+contract = "全体の寸法を書いて S_OK @test(sake::guests dwlines::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::AbsentFontFile",
+    "DwriteCase::AbsentLayoutFamily",
+    "DwriteCase::BackwardText",
+    "DwriteCase::BrokenFontFile",
+    "DwriteCase::EmptyFamily",
+    "DwriteCase::GdiLayout",
+    "DwriteCase::InlineObject",
+    "DwriteCase::JustifiedTrim",
+    "DwriteCase::NotObject",
+    "DwriteCase::OpticalLayout",
+    "DwriteCase::StrangeSource",
+    "DwriteCase::StrangeStretch",
+    "DwriteCase::UncoveredCharacter",
+    "DwriteCase::UnsettledMark",
+    "DwriteCase::VerticalLayout",
+]
+verified = ["dwlines.golden: (折り返しの行列)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::GetStrikethrough"
+contract = "位置の取り消し線と、書式の同じ範囲 @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::GetTypography"
+contract = "NULL と、書式の同じ範囲 @test(sake::guests dwlayobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwlayobj.golden: (オブジェクトを持つ範囲と照会)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::GetUnderline"
+contract = "位置の下線と、書式の同じ範囲 @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::SetDrawingEffect"
+contract = "オブジェクトか NULL を範囲に据えて S_OK、他は styled の答え @test(sake::guests dwlayobj::the_default_host_matches_windows) @test(sake::guests dwlayheld::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwlayobj.golden: (オブジェクトを持つ範囲と照会)", "dwlayheld.golden: (参照の数)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::SetFontCollection"
+contract = "集まりか NULL (いつもの集まり) を範囲に据えて S_OK、他は styled の答え @test(sake::guests dwlayobj::the_default_host_matches_windows) @test(sake::guests dwlayheld::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwlayobj.golden: (オブジェクトを持つ範囲と照会)", "dwlayheld.golden: (参照の数)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::SetFontFamilyName"
+contract = "名前をそのまま範囲に据えて S_OK (集まりに無い名前と空の名前も受ける)。NULL は E_INVALIDARG、他は styled の答え @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::LongString",
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::SetFontSize"
+contract = "0 より大きい大きさを範囲に据えて S_OK、他は styled の答え @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::SetFontStretch"
+contract = "1 から 9 の幅を範囲に据えて S_OK、他は styled の答え @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::SetFontStyle"
+contract = "0 から 2 の傾きを範囲に据えて S_OK、他は styled の答え @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::SetFontWeight"
+contract = "1 から 999 の太さを範囲に据えて S_OK、他は styled の答え @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::SetInlineObject"
+contract = "オブジェクトか NULL を範囲に据えて S_OK、他は styled の答え @test(sake::guests dwlayobj::the_default_host_matches_windows) @test(sake::guests dwlayheld::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwlayobj.golden: (オブジェクトを持つ範囲と照会)", "dwlayheld.golden: (参照の数)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::SetLocaleName"
+contract = "名前の英字を小文字にして範囲に据えて S_OK。NULL と、受けない地域の名前 (tagged) は E_INVALIDARG、他は styled の答え @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::LongString",
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::SetMaxHeight"
+contract = "負でなく NaN でない高さなら据えて S_OK、他は E_INVALIDARG @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::SetMaxWidth"
+contract = "負でなく NaN でない幅なら据えて S_OK、他は E_INVALIDARG @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::SetStrikethrough"
+contract = "どの値の取り消し線 (0 でなければ 1)を範囲に据えて S_OK、他は styled の答え @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::SetTypography"
+contract = "NULL (いつもの特徴) は S_OK で何も変えない、他は styled の答え @test(sake::guests dwlayobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::GuestTypography",
+    "DwriteCase::NotObject",
+]
+verified = ["dwlayobj.golden: (オブジェクトを持つ範囲と照会)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::SetUnderline"
+contract = "どの値の下線 (0 でなければ 1)を範囲に据えて S_OK、他は styled の答え @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
 
 [[api]]
 module = "dxgi"
@@ -18914,7 +19410,7 @@ verified = ["localeids.golden: legal"]
 module = "kernel32"
 name = "CloseHandle"
 contract = "ハンドルを閉じて TRUE。閉じたファイルは未完了の要求が終わってからホストでも閉じる。無効なハンドルは FALSE と ERROR_INVALID_HANDLE。現在のプロセスとスレッドの疑似ハンドルは何もせずに TRUE (最後のエラーは変えない)。写像のハンドルを閉じても見え方は残り、最後のハンドルで名前が消える。ファイルを閉じて外れた錠は、待つスレッドに並んだ順に掛ける。パイプの読む端を閉じると中身を捨て、待っている書き込みは空いた分に収まれば済み、収まらなければ ERROR_BROKEN_PIPE になる。完了ポートを閉じると、待つスレッドは ERROR_ABANDONED_WAIT_0 で解ける。FILE_FLAG_OVERLAPPED のファイルを閉じても、済んだ読み書きの知らせは完了ポートに残る。"
-unsupported = ["Kernel32Case::CloseWaitedMutex", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::CloseWaitedLock"]
+unsupported = ["Kernel32Case::CloseWaitedMutex", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::CloseWaitedLock", "Kernel32Case::CloseWaitedPipe"]
 verified = ["headless.golden: close.thread, close.event, close.file, close.again, close.again.error", "mutex.golden: close", "semaphore.golden: close", "dsound.golden: clv-close", "sysmisc.golden: close.current_process, close.current_thread", "filemap2.golden: close.first:, close.again:", "overlap.golden: wait.closing, wait.closed.answer", "pipe.golden: close.woken, noreader.woken", "nuldevice.golden: null.close"]
 
 [[api]]
@@ -18937,6 +19433,13 @@ name = "CompareStringOrdinal"
 contract = "UTF-16 の単位の番号の順 (区別しなければ大文字にしてから) を 1・2・3 で返す。違う所より後ろは読まない。NULL・-1 より小さい長さ・0 と 1 の他の旗は ERROR_INVALID_PARAMETER で 0。"
 unsupported = ["Kernel32Case::TextTooLong"]
 verified = ["localeids.golden: ordinal"]
+
+[[api]]
+module = "kernel32"
+name = "ConnectNamedPipe"
+contract = "サーバーの端で相手がつながるまで待って TRUE。もうつながっていれば ERROR_PIPE_CONNECTED、相手が閉じていれば ERROR_NO_DATA、PIPE_NOWAIT の端は ERROR_PIPE_LISTENING、クライアントの端とファイルは ERROR_INVALID_FUNCTION、他のハンドルは ERROR_INVALID_HANDLE で FALSE。"
+unsupported = ["Kernel32Case::OverlappedPipe", "Kernel32Case::ConsoleHandle", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
+verified = ["npstate.golden: connected.connect:, connected.client, closing.connect:, again.connect:, again.connected:, nowait.connect:", "npmessage.golden: order.disconnect:, wrong.disconnect:"]
 
 [[api]]
 module = "kernel32"
@@ -19036,8 +19539,9 @@ verified = ["fiber.golden: inside.parameter, inside.stack, size.0.0, size.1000.2
 [[api]]
 module = "kernel32"
 name = "CreateFileA"
-contract = "FILE_FLAG_OVERLAPPED のファイルは今の位置を持たず、読み書きに OVERLAPPED が要り、ハンドルを待てる (開いた時は合図が立っている)。属性は READONLY・HIDDEN・SYSTEM・DIRECTORY・ARCHIVE・DEVICE・NORMAL・TEMPORARY・COMPRESSED・OFFLINE・NOT_CONTENT_INDEXED を受け、新しく作ったファイルは渡した READONLY・HIDDEN・SYSTEM・TEMPORARY・OFFLINE と ARCHIVE を持ち、CREATE_ALWAYS で置き換えたファイルは前の属性にそれを足し、TRUNCATE_EXISTING で切り詰めたファイルは ARCHIVE を足す。読み取り専用のファイルを書くか CREATE_ALWAYS・TRUNCATE_EXISTING で開く、隠しかシステムのファイルをその属性を渡さずに CREATE_ALWAYS で開くなら ERROR_ACCESS_DENIED。C:\\ を記憶域の根とする名前。名前は既定の ANSI コードページで読む: 932 は Shift_JIS (2 バイト目の 0x5C は区切りでない、変換できない組は U+30FB、終わりの先頭のバイトだけの文字は捨てる)、1252 は ASCII だけ。大文字と小文字 (全角の英字・ギリシャ文字・キリル文字・ローマ数字も) を区別しない。CREATE_NEW・CREATE_ALWAYS・OPEN_EXISTING・OPEN_ALWAYS・TRUNCATE_EXISTING。無いファイルは ERROR_FILE_NOT_FOUND、無いディレクトリは ERROR_PATH_NOT_FOUND、ディレクトリは ERROR_ACCESS_DENIED、CREATE_NEW で既にあれば ERROR_FILE_EXISTS、共有の条件が衝突すれば ERROR_SHARING_VIOLATION、他の開き方は ERROR_INVALID_PARAMETER。成功したら最後のエラーを 0 (CREATE_ALWAYS・OPEN_ALWAYS で既にあれば ERROR_ALREADY_EXISTS) にする。名前を読めなければアクセス違反の例外。記述子が NULL の SECURITY_ATTRIBUTES は nLength と bInheritHandle に関わらず NULL と同じ (継承の印を見る子のプロセスとハンドルの情報の関数は扱わない)。旗は読み方の手掛かり (FILE_FLAG_SEQUENTIAL_SCAN・FILE_FLAG_RANDOM_ACCESS、答えを変えない)。ファイルを裏にする写像が残るファイルの CREATE_ALWAYS と TRUNCATE_EXISTING は ERROR_USER_MAPPED_FILE で INVALID_HANDLE_VALUE。"
+contract = "`\\\\.\\pipe\\` の下の名前は、相手を待っている最初のパイプにつなぐ (無ければ ERROR_FILE_NOT_FOUND、待っているものが無ければ ERROR_PIPE_BUSY、流れない向きは ERROR_ACCESS_DENIED)。FILE_FLAG_OVERLAPPED のファイルは今の位置を持たず、読み書きに OVERLAPPED が要り、ハンドルを待てる (開いた時は合図が立っている)。属性は READONLY・HIDDEN・SYSTEM・DIRECTORY・ARCHIVE・DEVICE・NORMAL・TEMPORARY・COMPRESSED・OFFLINE・NOT_CONTENT_INDEXED を受け、新しく作ったファイルは渡した READONLY・HIDDEN・SYSTEM・TEMPORARY・OFFLINE と ARCHIVE を持ち、CREATE_ALWAYS で置き換えたファイルは前の属性にそれを足し、TRUNCATE_EXISTING で切り詰めたファイルは ARCHIVE を足す。読み取り専用のファイルを書くか CREATE_ALWAYS・TRUNCATE_EXISTING で開く、隠しかシステムのファイルをその属性を渡さずに CREATE_ALWAYS で開くなら ERROR_ACCESS_DENIED。C:\\ を記憶域の根とする名前。名前は既定の ANSI コードページで読む: 932 は Shift_JIS (2 バイト目の 0x5C は区切りでない、変換できない組は U+30FB、終わりの先頭のバイトだけの文字は捨てる)、1252 は ASCII だけ。大文字と小文字 (全角の英字・ギリシャ文字・キリル文字・ローマ数字も) を区別しない。CREATE_NEW・CREATE_ALWAYS・OPEN_EXISTING・OPEN_ALWAYS・TRUNCATE_EXISTING。無いファイルは ERROR_FILE_NOT_FOUND、無いディレクトリは ERROR_PATH_NOT_FOUND、ディレクトリは ERROR_ACCESS_DENIED、CREATE_NEW で既にあれば ERROR_FILE_EXISTS、共有の条件が衝突すれば ERROR_SHARING_VIOLATION、他の開き方は ERROR_INVALID_PARAMETER。成功したら最後のエラーを 0 (CREATE_ALWAYS・OPEN_ALWAYS で既にあれば ERROR_ALREADY_EXISTS) にする。名前を読めなければアクセス違反の例外。記述子が NULL の SECURITY_ATTRIBUTES は nLength と bInheritHandle に関わらず NULL と同じ (継承の印を見る子のプロセスとハンドルの情報の関数は扱わない)。旗は読み方の手掛かり (FILE_FLAG_SEQUENTIAL_SCAN・FILE_FLAG_RANDOM_ACCESS、答えを変えない)。ファイルを裏にする写像が残るファイルの CREATE_ALWAYS と TRUNCATE_EXISTING は ERROR_USER_MAPPED_FILE で INVALID_HANDLE_VALUE。"
 unsupported = [
+    "Kernel32Case::OverlappedPipe",
     "CoreCase::UnreadableSecurityAttributes",
     "CoreCase::SecurityDescriptorGiven",
     "CoreCase::InheritFlagNotZeroOrOne",
@@ -19099,6 +19603,13 @@ name = "CreateMutexW"
 contract = "CreateMutexA と同じ (名前は UTF-16)。A 版の同じ名前とは同じ mutex。"
 unsupported = ["Kernel32Case::SecurityAttributesGiven", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnreadableName", "Kernel32Case::NameWithBackslash"]
 verified = ["mutexw.golden: first, again, ansi, owned, null_name"]
+
+[[api]]
+module = "kernel32"
+name = "CreateNamedPipeA"
+contract = "`\\\\.\\pipe\\` の下の名前に、相手を待つパイプを作ってサーバーの端のハンドルを返す。名前は `.` と `..` と空の部分を畳み、終わりの点と空白を捨て、大文字と小文字を区別しない (`\\\\?\\` の名前は書いたまま)。最後のエラーは新しい名前なら 0、もうある名前なら ERROR_ALREADY_EXISTS で、区切りと数は最初のパイプのまま。数を使いきれば ERROR_PIPE_BUSY、向きが違うか FILE_FLAG_FIRST_PIPE_INSTANCE なら ERROR_ACCESS_DENIED。引数の誤りは ERROR_INVALID_PARAMETER、パイプでない名前は ERROR_INVALID_NAME・ERROR_PATH_NOT_FOUND・ERROR_FILE_NOT_FOUND で INVALID_HANDLE_VALUE。"
+unsupported = ["Kernel32Case::NameOverMaxPath", "Kernel32Case::OverlappedPipe", "Kernel32Case::MessagePipeAfterBytes", "CoreCase::UnreadableSecurityAttributes", "CoreCase::SecurityDescriptorGiven", "CoreCase::InheritFlagNotZeroOrOne"]
+verified = ["npname.golden: name.plain:, name.host:, name.empty, name.file:, name.other, name.odd:, spelled.slash:, spelled.dots:, two.first:, two.first, two.other, two.fourth:, two.client, order.first:"]
 
 [[api]]
 module = "kernel32"
@@ -19212,6 +19723,13 @@ name = "DisableThreadLibraryCalls"
 contract = "実行ファイルの基底 (TLS の関数が無いとき) と読み込んだ表の DLL は TRUE、読み込んだゲストの DLL は以後 DLL_THREAD_ATTACH・DLL_THREAD_DETACH を知らせずに TRUE、どれでもないハンドル (NULL を含む) は ERROR_MOD_NOT_FOUND で FALSE。成功は最後のエラーを変えない。"
 unsupported = ["Kernel32Case::ExeWithTlsCallbacks"]
 verified = ["sysmisc.golden: disable.exe, disable.kernel32, disable.null, disable.bogus"]
+
+[[api]]
+module = "kernel32"
+name = "DisconnectNamedPipe"
+contract = "サーバーの端で相手を切って TRUE。読まれていないものは捨て、両方の端で待つ呼び出しは ERROR_PIPE_NOT_CONNECTED で済む。もう切れていれば ERROR_PIPE_NOT_CONNECTED、クライアントの端とファイルは ERROR_INVALID_FUNCTION、他のハンドルは ERROR_INVALID_HANDLE で FALSE。"
+unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
+verified = ["npstate.golden: connected.client, closed.disconnect:, disconnected.disconnect:, cut.disconnect:, client, behind.disconnect:"]
 
 [[api]]
 module = "kernel32"
@@ -19765,14 +20283,14 @@ verified = ["fileinfo.golden: info.empty, info.written, info.again, info.other, 
 module = "kernel32"
 name = "GetFileSize"
 contract = "ファイルの長さの下の 32 ビットを返し、上の半分の指し先があれば上の 32 ビットを書く (成功は最後のエラーを変えない)。長さは同じファイルを開いた全てのハンドルで共有し、終わりの先に書けばそこまで伸びる。パイプの読む端は読まれていないバイトの数、書く端と NUL は 0。他のハンドルは INVALID_FILE_SIZE と ERROR_INVALID_HANDLE。"
-unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
+unsupported = ["Kernel32Case::CutPipe", "Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
 verified = ["seek.golden: size.low, size.high, size.error, size.null_high", "pipe.golden: size, size.writer", "nuldevice.golden: null.size, pipe.held"]
 
 [[api]]
 module = "kernel32"
 name = "GetFileSizeEx"
 contract = "ファイルの長さを 64 ビットで書いて TRUE を返す (最後のエラーは変えない)。パイプの読む端は読まれていないバイトの数、書く端と NUL は 0。他のハンドルは FALSE と ERROR_INVALID_HANDLE。"
-unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
+unsupported = ["Kernel32Case::CutPipe", "Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
 verified = ["seek.golden: size_ex.ok, size_ex.low, size_ex.high, size_ex.error, event.size_ex", "pipe.golden: sizeex", "nuldevice.golden: null.sizeex"]
 
 [[api]]
@@ -19921,6 +20439,20 @@ name = "GetModuleHandleW"
 contract = "GetModuleHandleA と同じく、名前を UTF-16 で受ける。NULL は実行ファイルの基底。"
 unsupported = ["Kernel32Case::NameOver260Chars", "Kernel32Case::NonAsciiName", "Kernel32Case::NameWithPath", "Kernel32Case::BuiltinDllName", "Kernel32Case::UnloadedBuiltinDll"]
 verified = ["modules.golden: module.null_wide, module.wide_exe, module.wide_upper, module.wide_missing"]
+
+[[api]]
+module = "kernel32"
+name = "GetNamedPipeHandleStateA"
+contract = "端の読み方と待ち方と、開いているサーバーの端の数を書いて TRUE。集める数か時間を求めれば ERROR_INVALID_PARAMETER、読む権利の無いサーバーの端は ERROR_ACCESS_DENIED、切られた端は ERROR_PIPE_NOT_CONNECTED で FALSE。"
+unsupported = ["Kernel32Case::PipeUserName", "Kernel32Case::CollectOnLimitedPipe", "Kernel32Case::ConsoleHandle", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
+verified = ["npmessage.golden: get.local, get.nothing:, server.timeout:"]
+
+[[api]]
+module = "kernel32"
+name = "GetNamedPipeInfo"
+contract = "端の種類・区切り、作ったときの書く側と読む側の大きさ、作れる数を書いて TRUE。読む権利の無いサーバーの端は ERROR_ACCESS_DENIED、切られた端は ERROR_PIPE_NOT_CONNECTED、ファイルは ERROR_INVALID_PARAMETER、他のハンドルは ERROR_INVALID_HANDLE で FALSE。"
+unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
+verified = ["npstate.golden: listening.state:, closing.state:, cut.client, server, way.server:, way.client:", "npmessage.golden: info.nothing:, made.server:, made.client:"]
 
 [[api]]
 module = "kernel32"
@@ -21383,14 +21915,14 @@ verified = ["asyncio.golden: modes.zero, modes.bad, modes.event_only, modes.back
 module = "kernel32"
 name = "SetFilePointer"
 contract = "ファイルの位置を始め・今の位置・終わりから動かし、新しい位置の下の 32 ビットを返す (成功は最後のエラーを変えない。ただし下の 32 ビットが INVALID_SET_FILE_POINTER と同じ値なら 0 にする)。上の半分の指し先があれば 64 ビットの距離として読み、新しい位置の上の半分を書く。無ければ距離は符号つきの 32 ビットで、新しい位置が 4 GiB 以上なら INVALID_SET_FILE_POINTER と ERROR_INVALID_PARAMETER。負の位置は ERROR_NEGATIVE_SEEK、知らない動かし方は ERROR_INVALID_PARAMETER で、失敗では位置を動かさない。終わりより先へも動かせる。パイプの端と NUL は、読み書きの見ない位置をハンドルごとに動かす (長さは、読む端は読まれていないバイトの数、他は 0)。他のハンドルは ERROR_INVALID_HANDLE。"
-unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
+unsupported = ["Kernel32Case::CutPipe", "Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
 verified = ["seek.golden: begin.2, end.minus_1, current.minus_3, negative, negative.kept, method.3, method.kept, past_end, high.low, high.no_room, high.kept.low, high.one.low, high.negative.low, high.sign.low, event.seek", "pipe.golden: seek.current, seek.begin, seek.end", "nuldevice.golden: null.current, pipe.current"]
 
 [[api]]
 module = "kernel32"
 name = "SetFilePointerEx"
 contract = "ファイルの位置を始め・今の位置・終わりから符号つきの 64 ビットの距離だけ動かし、出力先があれば新しい位置を書いて TRUE (最後のエラーは変えない)。負の位置と 63 ビットに収まらない位置は ERROR_NEGATIVE_SEEK、知らない動かし方は ERROR_INVALID_PARAMETER、パイプの端と NUL は、読み書きの見ない位置をハンドルごとに動かす (長さは、読む端は読まれていないバイトの数、他は 0)。他のハンドルは ERROR_INVALID_HANDLE で、失敗では位置を動かさない。"
-unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryKeyHandle"]
+unsupported = ["Kernel32Case::CutPipe", "Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryKeyHandle"]
 verified = ["seekex.golden: open, write, begin, current, current.back, end, end.over, negative, negative.current, large, large.current, low.ones, most, most.over, least, null, null.negative, method, method.negative, shared, event, closed, close, delete", "pipe.golden: seekex", "nuldevice.golden: null.seekex"]
 
 [[api]]
@@ -21399,6 +21931,13 @@ name = "SetHandleCount"
 contract = "渡した数をそのまま返す (Win32 ではハンドルの数に上限が無い)。最後のエラーは変えない。"
 unsupported = []
 verified = ["process.golden: handles.0, handles.1, handles.20, handles.255, handles.max"]
+
+[[api]]
+module = "kernel32"
+name = "SetNamedPipeHandleState"
+contract = "端の読み方と待ち方を変えて TRUE (NULL ならハンドルも見ずに TRUE)。NUL は ERROR_INVALID_FUNCTION。知らないビットと、バイトのパイプのメッセージの読み方と、集める数か時間は ERROR_INVALID_PARAMETER、書く権利の無い端は ERROR_ACCESS_DENIED、書いたものが読まれていない端を待たなくすれば ERROR_PIPE_BUSY で FALSE。"
+unsupported = ["Kernel32Case::CollectOnLimitedPipe", "Kernel32Case::ConsoleHandle", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
+verified = ["npmessage.golden: set.nothing:, set.local, order.unknown, order.message, order.rights, busy.nowait:, busy.read, server.collect:"]
 
 [[api]]
 module = "kernel32"
@@ -21553,6 +22092,13 @@ name = "TlsFree"
 contract = "番号を空きに戻し、全てのスレッドのその番号の値を 0 にする (取り直した番号の値は 0)。使っていない番号と 1088 以上の番号は FALSE と ERROR_INVALID_PARAMETER。"
 unsupported = []
 verified = ["slots.golden: free.ok, free.again, free.again.error, reuse.same, reuse.value, free.out_of_range, free.out_of_range.error, high.free, high.reuse.same, high.reuse.value"]
+
+[[api]]
+module = "kernel32"
+name = "TransactNamedPipe"
+contract = "メッセージを読む端で、書いてから返事を一つ読んで TRUE。返事に読み残しがあれば ERROR_MORE_DATA、読んでいないものがあれば ERROR_PIPE_BUSY、バイトを読む端とつながっていない端は ERROR_BAD_PIPE、読み書きの片方だけの端は ERROR_ACCESS_DENIED で FALSE。書いたものは置ける量を超えても置き、待たない端でも返事を待つ。"
+unsupported = ["Kernel32Case::OverlappedPipe", "Kernel32Case::ConsoleHandle", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
+verified = ["npmessage.golden: trade:, trade.done:, trade, trade.with, trade.nowait", "npstate.golden: way.transact:"]
 
 [[api]]
 module = "kernel32"
@@ -26553,7 +27099,7 @@ verified = ["caret.golden: caret, move.none, destroy.hidden, move.gone"]
 [[api]]
 module = "user32"
 name = "GetClassInfoA"
-contract = "モジュールと名前 (大文字と小文字を区別しない) かアトムでクラスを引き、在れば WNDCLASSA (様式・手続き・クラスの追加のバイト 0・ウィンドウの追加のバイト・登録したモジュール・アイコン・カーソル・背景・メニューの名前 NULL・名前は問うたポインタ) を書いてアトムを返し、最後のエラーは変えない。無い (別のモジュールも) なら WNDCLASSA を書かずに 0 と ERROR_CLASS_DOES_NOT_EXIST。riched32 の登録した全体のクラスの名前で、同じ名前のゲストのクラスが無ければ止める。 システムのクラス (名前は大文字と小文字を区別しない。Button・Edit・Static・ListBox・ScrollBar・ComboBox と、InitCommonControlsEx で登録した SysTabControl32・msctls_trackbar32・msctls_updown32) は、モジュールが自分でも NULL でも、測った様式・手続き・追加のバイト・カーソル・背景を書く。"
+contract = "モジュールと名前 (大文字と小文字を区別しない) かアトムでクラスを引き、在れば WNDCLASSA (様式・手続き・クラスの追加のバイト数・ウィンドウの追加のバイト・登録したモジュール・アイコン・カーソル・背景・メニューの名前 NULL・名前は問うたポインタ) を書いてアトムを返し、最後のエラーは変えない。無い (別のモジュールも) なら WNDCLASSA を書かずに 0 と ERROR_CLASS_DOES_NOT_EXIST。riched32 の登録した全体のクラスの名前で、同じ名前のゲストのクラスが無ければ止める。 システムのクラス (名前は大文字と小文字を区別しない。Button・Edit・Static・ListBox・ScrollBar・ComboBox と、InitCommonControlsEx で登録した SysTabControl32・msctls_trackbar32・msctls_updown32) は、モジュールが自分でも NULL でも、測った様式・手続き・追加のバイト・カーソル・背景を書く。"
 unsupported = ["User32Case::WideClass", "User32Case::NullModuleSystemClass", "User32Case::ClassIconReplaced", "User32Case::ClassMenuNameInfo", "User32Case::NameOver256Bytes", "User32Case::UnwritableWndClassA", "User32Case::GlobalClassLookup", "User32Case::UnmeasuredSystemClassInfo"]
 verified = ["delphiapp.golden: missing, found, lower, atom, other_instance, gone", "sysclass.golden: registered"]
 
@@ -26582,9 +27128,16 @@ verified = ["classexw.golden: wide_membership, cross_w_membership"]
 [[api]]
 module = "user32"
 name = "GetClassLongA"
-contract = "GCL_HICON はクラスのアイコン、GCL_STYLE はクラスの様式、GCW_ATOM はクラスのアトム。最後のエラーは変えない。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。"
-unsupported = ["User32Case::OtherClassIndex", "User32Case::UnmeasuredClassStyle", "User32Case::WindowWithoutClass"]
-verified = ["wininfo.golden: class.gone, info", "delphiapp.golden: classicon.get, classicon.after", "classstyle.golden: get, other"]
+contract = "0 以上の番号は追加のバイトの位置から 4 バイト (端数の位置でもよい)、GCL_MENUNAME は番号 (無ければ 0)、GCL_HBRBACKGROUND・GCL_HCURSOR・GCL_HICON・GCL_HICONSM・GCL_HMODULE・GCL_CBWNDEXTRA・GCL_CBCLSEXTRA・GCL_WNDPROC・GCL_STYLE・GCW_ATOM はその値、-34 から -1 の名前の無い番号はアトム。最後のエラーは変えない。追加のバイトに収まらない位置と -35 以下は ERROR_INVALID_INDEX、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。デスクトップは様式 8・背景 2・IDC_ARROW・アトム 0x8001 で、位置は ERROR_INVALID_INDEX。"
+unsupported = ["User32Case::OtherClassIndex", "User32Case::ClassMenuNamePointer", "User32Case::MadeSmallIconHandle", "User32Case::OtherEncodingProc", "User32Case::WindowWithoutClass"]
+verified = ["wininfo.golden: class.gone, info", "delphiapp.golden: classicon.get, classicon.after", "classstyle.golden: get, other", "classlong.golden: scan, ansi, read, after, missing, desktop"]
+
+[[api]]
+module = "user32"
+name = "GetClassLongW"
+contract = "GetClassLongA と同じ。手続きは W で登録したクラスのものを返す。"
+unsupported = ["User32Case::OtherClassIndex", "User32Case::ClassMenuNamePointer", "User32Case::MadeSmallIconHandle", "User32Case::OtherEncodingProc", "User32Case::WindowWithoutClass"]
+verified = ["classlong.golden: wide, read, after, missing, desktop"]
 
 [[api]]
 module = "user32"
@@ -26602,6 +27155,13 @@ unsupported = [
     "User32Case::ZeroSizeBuffer",
 ]
 verified = ["widewin.golden: class_name, class_name5"]
+
+[[api]]
+module = "user32"
+name = "GetClassWord"
+contract = "0 以上の番号は追加のバイトの位置から 2 バイトの語、GCW_ATOM はアトム。最後のエラーは変えない。他の負の番号と追加のバイトに収まらない位置は ERROR_INVALID_INDEX、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。"
+unsupported = ["User32Case::OtherClassIndex", "User32Case::WindowWithoutClass"]
+verified = ["classlong.golden: read, after, missing, desktop"]
 
 [[api]]
 module = "user32"
@@ -27784,14 +28344,14 @@ verified = ["flatsb.golden: redraw.485, redraw.hidden.updatenow", "qlieconf.gold
 module = "user32"
 name = "RegisterClassA"
 contract = "WNDCLASSA を読み (読めなければアクセス違反の例外)、0xC000 以上のアトムを返す。名前は大文字と小文字を区別せず、同じモジュールで同じ名前は 0 と ERROR_CLASS_ALREADY_EXISTS。様式は CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC・CS_SAVEBITS・CS_BYTEALIGNCLIENT・CS_BYTEALIGNWINDOW (バイトの境に揃える様式と CS_SAVEBITS はウィンドウの長方形を変えず、CS_SAVEBITS は作る間と壊す間のメッセージも変えない)。lpszMenuName (資源の番号か名前) はクラスのメニューとして覚える。名前が空の文字列なら 0 と ERROR_INVALID_NAME。CS_CLASSDC も受ける。CS_SAVEBITS のクラスは子だけを作れる。"
-unsupported = ["User32Case::OtherClassStyle", "User32Case::ClassExtraBytes", "User32Case::WindowExtraOver1024", "User32Case::ClassNameByAtom", "User32Case::NameOver256Bytes", "User32Case::NameOfRegisteredMessage", "User32Case::OwnAndClassDc"]
+unsupported = ["User32Case::OtherClassStyle", "User32Case::ClassExtraOver65536", "User32Case::WindowExtraOver1024", "User32Case::ClassNameByAtom", "User32Case::NameOver256Bytes", "User32Case::NameOfRegisteredMessage", "User32Case::OwnAndClassDc"]
 verified = ["window.golden: class.atom, class.again, class.again.error", "classexw.golden: cross_a_register", "classnomenu.golden: register.ascii, register.sjis, register.number", "childdlg.golden: class", "savebits.golden: SakeSaveBits registered, SakeRarHtml registered"]
 
 [[api]]
 module = "user32"
 name = "RegisterClassExA"
 contract = "cbSize 48 の WNDCLASSEXA を RegisterClassA と同じく登録してアトムを返す (同じモジュールで同じ名前は 0 と ERROR_CLASS_ALREADY_EXISTS)。hIconSm はクラスに覚える。48 でない cbSize (44・0・52 を測った) は登録せず 0 と ERROR_INVALID_PARAMETER。名前が空の文字列なら 0 と ERROR_INVALID_NAME。"
-unsupported = ["User32Case::OtherClassStyle", "User32Case::ClassExtraBytes", "User32Case::WindowExtraOver1024", "User32Case::ClassNameByAtom", "User32Case::NameOver256Bytes", "User32Case::NameOfRegisteredMessage", "User32Case::OwnAndClassDc"]
+unsupported = ["User32Case::OtherClassStyle", "User32Case::ClassExtraOver65536", "User32Case::WindowExtraOver1024", "User32Case::ClassNameByAtom", "User32Case::NameOver256Bytes", "User32Case::NameOfRegisteredMessage", "User32Case::OwnAndClassDc"]
 verified = ["classexa.golden: reg.48, reg.48_no_small, reg.again, reg.44, reg.0, reg.52", "classmenu.golden: register", "ownedpop.golden: classex.empty result, classex.popup result"]
 
 [[api]]
@@ -27803,7 +28363,7 @@ unsupported = [
     "User32Case::OwnAndClassDc",
     "User32Case::ClassNameByAtom",
     "User32Case::WindowExtraOver1024",
-    "User32Case::ClassExtraBytes",
+    "User32Case::ClassExtraOver65536",
     "User32Case::OtherClassStyle",
     "User32Case::OtherWideClassForm",
     "User32Case::EmptyNameOrSystemClass",
@@ -27981,9 +28541,23 @@ verified = ["caret.golden: move.none, move.hidden, move, move.outside, move.agai
 [[api]]
 module = "user32"
 name = "SetClassLongA"
-contract = "GCL_HICON はクラスのアイコンを替えて前のアイコン (無ければ 0) を返し、最後のエラーを ERROR_INVALID_HANDLE にする (成功しても)。GCL_STYLE はクラスの様式を替えて前の様式を返し、最後のエラーは変えない。替えた様式は同じクラスの全てのウィンドウと GetClassInfoA から見える。"
-unsupported = ["User32Case::OtherClassIndex", "User32Case::UnmeasuredClassStyle", "User32Case::UnmeasuredNullIcon", "User32Case::UnmeasuredMissingWindow", "User32Case::WindowWithoutClass"]
-verified = ["delphiapp.golden: classicon.set, classicon.after", "classstyle.golden: set, info"]
+contract = "GetClassLong の値を替えて前の値を返し、最後のエラーは変えない。替えた様式は同じクラスの全てのウィンドウと GetClassInfoA から見え、替えた手続きと追加のバイト数は後に作るウィンドウに効き、替えたモジュールで GetClassInfoA が見つける。アイコンは、小さいアイコンを渡していないクラスで別の大きいアイコンに替えるか、小さいアイコンを NULL にすると、大きいアイコンから小さいアイコンを作り直し、最後のエラーを IDI_APPLICATION なら ERROR_INVALID_HANDLE、資源のアイコンなら 0 にする。GCL_CBCLSEXTRA と GCW_ATOM は ERROR_INVALID_PARAMETER、名前の無い番号・追加のバイトに収まらない位置・-35 以下は ERROR_INVALID_INDEX、デスクトップは ERROR_ACCESS_DENIED、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。"
+unsupported = ["User32Case::OtherClassIndex", "User32Case::ClassMenuNamePointer", "User32Case::MadeSmallIconHandle", "User32Case::OtherEncodingProc", "User32Case::UnmeasuredClassIcon", "User32Case::UnmeasuredClassStyle", "User32Case::WindowExtraOver1024", "User32Case::WindowWithoutClass"]
+verified = ["delphiapp.golden: classicon.set, classicon.after", "classstyle.golden: set, info", "classlong.golden: scan, write, later, info, icons, moved, missing.write, desktop.write", "classicon.golden: Same, Other, Cleared, Restored, Added, SmallCleared, SmallGiven, SmallTaken, SmallKept, SmallAlone, Later"]
+
+[[api]]
+module = "user32"
+name = "SetClassLongW"
+contract = "SetClassLongA と同じ。手続きは W で登録したクラスのものを替える。"
+unsupported = ["User32Case::OtherClassIndex", "User32Case::ClassMenuNamePointer", "User32Case::MadeSmallIconHandle", "User32Case::OtherEncodingProc", "User32Case::UnmeasuredClassIcon", "User32Case::UnmeasuredClassStyle", "User32Case::WindowExtraOver1024", "User32Case::WindowWithoutClass"]
+verified = ["classlong.golden: wide, write, after, missing.write, desktop.write"]
+
+[[api]]
+module = "user32"
+name = "SetClassWord"
+contract = "追加のバイトの位置の 2 バイトを替えて前の語を返す。最後のエラーは変えない。GCW_ATOM も含む負の番号と追加のバイトに収まらない位置は ERROR_INVALID_INDEX、デスクトップは ERROR_ACCESS_DENIED、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。"
+unsupported = ["User32Case::OtherClassIndex", "User32Case::WindowWithoutClass"]
+verified = ["classlong.golden: write, after, missing.write, desktop.write"]
 
 [[api]]
 module = "user32"
@@ -28200,7 +28774,6 @@ unsupported = [
     "User32Case::AcrossOtherStyle",
     "User32Case::AcrossOtherForeground",
     "User32Case::SendToSendingThread",
-    "User32Case::PosFrameSizedClient",
     "User32Case::PosFrameOtherStyle",
     "User32Case::PosFrameVisible",
     "User32Case::OffscreenOtherStage",

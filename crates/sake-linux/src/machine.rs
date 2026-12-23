@@ -64,7 +64,7 @@ pub trait Machine {
     ///
     /// # 契約
     /// - 拒む: CPU の番地の幅に収まらなければ内部の状態の誤り
-    /// - 後: `entry` から始まり、他のレジスタは 0 @test(the_first_stack_is_the_one_linux_makes)
+    /// - 後: `entry` から始まり、他のレジスタは 0 で、前の実行ファイルの状態は残らない @test(the_first_stack_is_the_one_linux_makes) @test(running_programs_match_linux)
     /// - 変える: self
     /// - 失敗: 何も変えない
     ///

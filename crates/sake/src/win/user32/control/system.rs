@@ -129,7 +129,7 @@ pub(in crate::win::user32) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: S
         SystemClass::Dialog | SystemClass::Button | SystemClass::Edit | SystemClass::Static | SystemClass::ComboBox | SystemClass::Progress | SystemClass::Screen => (0, 0),
     };
     let entry = Class {
-        encoding: Encoding::Ansi, key, name: class.name().to_vec(), atom, instance: 0, proc_addr,
+        encoding: Encoding::Ansi, key: key.into_boxed_slice(), name: class.name().to_vec(), atom, instance: 0, proc_addr,
         style, window_extra: class.window_extra(), icon: 0, icon_small: crate::win::user32::winicon::SmallIcon::Absent, icon_replaced: false, background, cursor: 0, menu_name: None, windows: Usage::default(),
     };
     ctx.dll_mut().local.classes.insert(atom, entry);

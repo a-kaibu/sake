@@ -120,7 +120,8 @@ pub(super) fn scenes_agree(operation: impl Strategy<Value = String>, (longest, c
     let bench = Bench::new().unwrap();
     let scenes = prop::collection::vec(prop::collection::vec(operation, 1..longest), count);
     proptest!(ProptestConfig { max_shrink_iters: 0, ..ProptestConfig::with_cases(cases) }, |(scenes in scenes)| {
-        let lines = scenes.iter().map(|scene| framed(scene)).collect::<Vec<_>>().concat();
+        // (前の場面の終わりの行と、次の場面の始まりがつながらないようにする)
+        let lines = scenes.iter().map(|scene| framed(scene).trim_end_matches('\n').to_owned() + "\n").collect::<Vec<_>>().concat();
         bench.agree(&lines)?;
     });
 }
