@@ -11,10 +11,6 @@
 #define INTERNAL_BUFSIZ 4096
 #define SMALL_BUFSIZ 512
 
-#define MODE_BAD 0
-#define MODE_OK 1
-#define MODE_FLAGS 2
-
 static char stdin_buffer[INTERNAL_BUFSIZ];
 
 FILE _iob[IOB_ENTRIES] = {
@@ -185,6 +181,7 @@ int _flsbuf(int c, FILE *stream) {
     int count = 0;
     int written = 0;
     if ((stream->_flag & (IOWRT | IORW)) == 0 || (stream->_flag & IOSTRG) != 0) {
+        set_errno((stream->_flag & (IOWRT | IORW)) == 0 ? EBADF : ERANGE);
         stream->_flag |= IOERR;
         return EOF;
     }
@@ -255,72 +252,6 @@ void return_buffer(int lent, FILE *stream) {
         stream->_bufsiz = 0;
         stream->_base = stream->_ptr = NULL;
     }
-}
-
-/* 開き方の文字を読み、低水準の開き方と流れの印にする (msvcrt の _openfile)。読めれば MODE_OK、読めなければ
- * MODE_BAD (EINVAL)、CreateFile の印の文字 (S・R・T・D) があれば MODE_FLAGS。 */
-int parse_mode(const char *mode, int *flags, int *stream_flags) {
-    int open_flags;
-    int flag = _commode;
-    int commit_set = 0;
-    int going = 1;
-    switch (*mode) {
-    case 'r':
-        open_flags = O_RDONLY;
-        flag |= IOREAD;
-        break;
-    case 'w':
-        open_flags = O_WRONLY | O_CREAT | O_TRUNC;
-        flag |= IOWRT;
-        break;
-    case 'a':
-        open_flags = O_WRONLY | O_CREAT | O_APPEND;
-        flag |= IOWRT;
-        break;
-    default:
-        set_errno(EINVAL);
-        return MODE_BAD;
-    }
-    while (*++mode != 0 && going) {
-        switch (*mode) {
-        case '+':
-            if ((open_flags & O_RDWR) != 0) {
-                going = 0;
-            } else {
-                open_flags = (open_flags | O_RDWR) & ~(O_RDONLY | O_WRONLY);
-                flag = (flag | IORW) & ~(IOREAD | IOWRT);
-            }
-            break;
-        case 'b':
-        case 't':
-            if ((open_flags & (O_TEXT | O_BINARY)) != 0) {
-                going = 0;
-            } else {
-                open_flags |= *mode == 'b' ? O_BINARY : O_TEXT;
-            }
-            break;
-        case 'c':
-        case 'n':
-            if (commit_set) {
-                going = 0;
-            } else {
-                commit_set = 1;
-                flag = *mode == 'c' ? flag | IOCOMMIT : flag & ~IOCOMMIT;
-            }
-            break;
-        case 'S':
-        case 'R':
-        case 'T':
-        case 'D':
-            return MODE_FLAGS;
-        default:
-            going = 0;
-            break;
-        }
-    }
-    *flags = open_flags;
-    *stream_flags = flag;
-    return MODE_OK;
 }
 
 /* 書きかけの全ての流れを書き出す。失敗が一つでもあれば EOF。 */

@@ -3,7 +3,7 @@
 //! 受ける組と拒む組は実機 (guest/d3d11make.golden) の答え。
 
 use super::Kind as Child;
-use super::resource::{BIND_CONSTANT, BIND_DEPTH, BIND_INDEX, BIND_SHADER, BIND_STREAM, BIND_TARGET, BIND_UNORDERED, BIND_VERTEX, CPU_READ, CPU_WRITE, MISC_CUBE, MISC_INDIRECT, MISC_MIPS, MISC_RAW, MISC_STRUCTURED, Resource, Shape, Usage};
+use super::resource::{BIND_CONSTANT, BIND_DEPTH, BIND_INDEX, BIND_SHADER, BIND_STREAM, BIND_TARGET, BIND_UNORDERED, BIND_VERTEX, CPU_READ, CPU_WRITE, MISC_CLAMP, MISC_CUBE, MISC_INDIRECT, MISC_MIPS, MISC_RAW, MISC_STRUCTURED, NORMAL, Resource, Shape, Usage};
 use super::store::{Memory, layout};
 use super::unit::{Block, Unit, serves, unit};
 use super::formats::{quality, samples as table, support};
@@ -134,7 +134,7 @@ fn buffer(desc: [u32; 6]) -> Result<Resource, Refused> {
     let level = super::store::Level { offset: 0, row: size, slice: size, size: [size, 1, 1] };
     Ok(Resource {
         shape: Shape::Buffer, desc: vec![size, desc[1], bind, cpu, misc, stride], format: 0, unit, mips: 1, array: 1, samples: 1,
-        usage, bind, cpu, misc, levels: vec![level], memory: Memory::Host(Vec::new()),
+        usage, bind, cpu, misc, priority: NORMAL, floor: 0, levels: vec![level], memory: Memory::Host(Vec::new()),
     })
 }
 
@@ -220,14 +220,14 @@ fn texture(shape: Shape, texels: Texels, room: u32) -> Result<Resource, Refused>
     if odd {
         return Err(BAD);
     }
-    if bind & !known != 0 || cpu & !(CPU_WRITE | CPU_READ) != 0 || misc & !(MISC_MIPS | MISC_CUBE) != 0 {
+    if bind & !known != 0 || cpu & !(CPU_WRITE | CPU_READ) != 0 || misc & !(MISC_MIPS | MISC_CUBE | MISC_CLAMP) != 0 {
         return Err(Refused::Unmeasured(D3d11Case::TextureFlags));
     }
     if misc & MISC_MIPS != 0 && (bind & (BIND_TARGET | BIND_SHADER) != BIND_TARGET | BIND_SHADER || support(format) & AUTOGEN == 0) {
         return Err(BAD);
     }
     let (levels, _) = layout(unit, size, count, array).ok_or(Refused::Answer(E_OUTOFMEMORY))?;
-    Ok(Resource { shape, desc: Vec::new(), format, unit, mips: count, array, samples, usage, bind, cpu, misc, levels, memory: Memory::Host(Vec::new()) })
+    Ok(Resource { shape, desc: Vec::new(), format, unit, mips: count, array, samples, usage, bind, cpu, misc, priority: NORMAL, floor: 0, levels, memory: Memory::Host(Vec::new()) })
 }
 
 /// D3D11_TEXTURE2D_DESC から資源を組む。

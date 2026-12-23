@@ -5,7 +5,7 @@
 #ifndef SAKE_GUEST_DWRITE_H
 #define SAKE_GUEST_DWRITE_H
 
-#include "sehseen.h"
+#include "guard.h"
 
 int _fltused = 0;
 
@@ -120,26 +120,9 @@ static inline void query_all(void *object, const Named *names, DWORD count) {
     }
 }
 
-/* 例外の番号。登録はスタックの上に無ければ Windows が使わない。 */
-static DWORD raised;
-
-static inline int __cdecl on_raise(ExceptionRecord *record, Registration *frame, Context *context, void *dispatcher) {
-    (void)context;
-    (void)dispatcher;
-    if ((record->flags & 6u) != 0) {
-        return CONTINUE_SEARCH;
-    }
-    raised = record->code;
-    unwind_to(frame, record, 0);
-    resume_at(frame);
-}
-
 /* `body` を呼ぶ。例外で抜け出したなら番号を書いて 1。 */
 static inline DWORD guarded(const char *name, void (*body)(void)) {
-    Registration frame;
-    DWORD escaped;
-    raised = 0;
-    escaped = attempt(&frame, on_raise, body);
+    DWORD escaped = escapes(body);
     if (escaped != 0) {
         put(name);
         put(" raised=");
