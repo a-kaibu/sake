@@ -174,14 +174,39 @@ pub(crate) fn locate(code: &mut Body, tag: u32, addr: u32, bytes: u32, entry: u3
     }
     code.push(Instruction::I32Const((!IN_PAGE).cast_signed()));
     code.push(Instruction::I32And);
+    finish_location(code, addr, entry, bases, None);
+}
+
+/// 印が一致しなければ遅い経路へ抜ける。一致すれば実際の領域の番地を積む。
+#[flux_rs::spec(fn(&mut Body, u32, u32, Bases, Option<u32>) -> ())]
+fn finish_location(code: &mut Body, addr: u32, entry: u32, bases: Bases, known: Option<u32>) {
     code.push(Instruction::I32Ne);
     code.push(Instruction::BrIf(0));
     base(code, bases, abi::REGION_BASE);
-    code.push(Instruction::LocalGet(addr));
+    if let Some(known) = known {
+        code.push(Instruction::I32Const(known.cast_signed()));
+    } else {
+        code.push(Instruction::LocalGet(addr));
+    }
     code.push(Instruction::I32Add);
     code.push(Instruction::LocalGet(entry));
     code.push(Instruction::I32Load(guest(ADDEND, 2)));
     code.push(Instruction::I32Add);
+}
+
+/// 定数番地の頁の項目・最後のバイトの頁は翻訳時に決める。
+/// 動的な TLB の印と位置の差は毎回読む (頁を跨ぐか、マップが変われば従来通り外れる)。
+#[flux_rs::spec(fn(&mut Body, u32, u32, u32{bytes: 1 <= bytes && bytes <= 4096}, u32, Bases) -> ())]
+fn locate_const(code: &mut Body, tag: u32, addr: u32, bytes: u32, entry: u32, bases: Bases) {
+    let slot = ((addr >> sake_guestmem::PAGE_BITS) & SLOT_MASK).wrapping_mul(sake_guestmem::tlb::TLB_ENTRY_BYTES);
+    let page = addr.wrapping_add(bytes.saturating_sub(1)) & !IN_PAGE;
+    base(code, bases, abi::TLB_BASE);
+    code.push(Instruction::I32Const(slot.cast_signed()));
+    code.push(Instruction::I32Add);
+    code.push(Instruction::LocalTee(entry));
+    code.push(Instruction::I32Load(guest(tag, 2)));
+    code.push(Instruction::I32Const(page.cast_signed()));
+    finish_location(code, 0, entry, bases, Some(addr));
 }
 
 /// 速い経路を書き、遅い経路の前 (`$done` の中、`$slow` の後) で止める。呼び手は遅い経路を書いてから
@@ -195,12 +220,23 @@ pub(crate) fn locate(code: &mut Body, tag: u32, addr: u32, bytes: u32, entry: u3
 /// 篩型で絞らない: 局所変数の番号の確かさは呼ぶ側の責任 (前の契約は caller)
 #[flux_rs::spec(fn(&mut Body, Access, u32, u32, Bases) -> ())]
 pub(crate) fn open(code: &mut Body, access: Access, addr: u32, entry: u32, bases: Bases) {
+    open_known(code, access, addr, entry, bases, None);
+}
+
+/// 番地の局所変数が定数と分かっていれば TLB の項目と印を翻訳時に決める。
+/// 動的な TLB の読み出し、保護、頁の跨ぎ、遅い経路は同じ。
+#[flux_rs::spec(fn(&mut Body, Access, u32, u32, Bases, Option<u32>) -> ())]
+pub(crate) fn open_known(code: &mut Body, access: Access, addr: u32, entry: u32, bases: Bases, known: Option<u32>) {
     code.push(Instruction::Block(match access {
         Access::Load(_) => BlockType::Result(ValType::I32),
         Access::Store(..) | Access::LoadWide(_) | Access::StoreWide(..) | Access::StoreTen { .. } => BlockType::Empty,
     }));
     code.push(Instruction::Block(BlockType::Empty));
-    locate(code, access.tag(), addr, access.bytes(), entry, bases);
+    if let Some(known) = known {
+        locate_const(code, access.tag(), known, access.bytes(), entry, bases);
+    } else {
+        locate(code, access.tag(), addr, access.bytes(), entry, bases);
+    }
     match access {
         Access::Load(Width::W8) => code.push(Instruction::I32Load8U(guest(0, 0))),
         Access::Load(Width::W16) => code.push(Instruction::I32Load16U(guest(0, 0))),

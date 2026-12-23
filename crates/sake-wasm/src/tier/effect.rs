@@ -25,7 +25,7 @@ impl Tier<'_> {
         match effect {
             Effect::Load { addr, width } => {
                 let len = width.bytes();
-                crate::fast::open(&mut self.code, crate::fast::Access::Load(width), local(self.block, addr), self.entry, self.bases);
+                crate::fast::open_known(&mut self.code, crate::fast::Access::Load(width), local(self.block, addr), self.entry, self.bases, self.block.constant(addr));
                 self.op(Instruction::LocalGet(local(self.block, addr)));
                 self.konst(len);
                 self.op(Instruction::Call(Import::Load.index()));
@@ -41,7 +41,7 @@ impl Tier<'_> {
             }
             // 受け渡しの領域へ写す (欄の読み出しがすぐ後に続く: Block::well_formed)。
             Effect::LoadWide { addr, span } => {
-                crate::fast::open(&mut self.code, crate::fast::Access::LoadWide(span), local(self.block, addr), self.entry, self.bases);
+                crate::fast::open_known(&mut self.code, crate::fast::Access::LoadWide(span), local(self.block, addr), self.entry, self.bases, self.block.constant(addr));
                 self.op(Instruction::LocalGet(local(self.block, addr)));
                 self.konst(span.bytes());
                 self.op(Instruction::Call(Import::Load.index()));
@@ -68,7 +68,7 @@ impl Tier<'_> {
                     }
                     crate::fast::Wide::Lanes(lanes)
                 };
-                crate::fast::open(&mut self.code, crate::fast::Access::StoreWide(span, wide), local(self.block, addr), self.entry, self.bases);
+                crate::fast::open_known(&mut self.code, crate::fast::Access::StoreWide(span, wide), local(self.block, addr), self.entry, self.bases, self.block.constant(addr));
                 match halves {
                     Some(halves) => {
                         for (at, half) in (0..span.bytes()).step_by(8).zip(halves) {
@@ -106,7 +106,7 @@ impl Tier<'_> {
             },
             Effect::Store { addr, value, width } => {
                 let len = width.bytes();
-                crate::fast::open(&mut self.code, crate::fast::Access::Store(width, local(self.block, value)), local(self.block, addr), self.entry, self.bases);
+                crate::fast::open_known(&mut self.code, crate::fast::Access::Store(width, local(self.block, value)), local(self.block, addr), self.entry, self.bases, self.block.constant(addr));
                 self.konst(0);
                 self.op(Instruction::LocalGet(local(self.block, value)));
                 self.op(match width {
