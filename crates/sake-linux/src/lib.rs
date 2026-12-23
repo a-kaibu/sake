@@ -19,7 +19,7 @@
 //! 数値を持たないモジュールは、他の OS の Personality と分け合えるように保つ (sake-lint の `personality-layers`)。使われている範囲の表と、
 //! 内容を置いた所 (使われていても、触れるまでは内容を置かない) は、分け合う crate の sake-process が持つ。
 //! 正しさは本物の Linux で決める: 同じ実行ファイルをホストの Linux と sake の両方で動かし、出力と終わり方を比べる
-//! (tests/native.rs)。扱わない使い方は、答えを作らずに [`end::End::Unsupported`] で止める。
+//! (tests/native・tests/files・tests/arm64.rs)。扱わない使い方は、答えを作らずに [`end::End::Unsupported`] で止める。
 
 // Flux の標準ライブラリの篩型 (TryFrom・Range・checked_add など)。全ての製品の crate が読む (読む crate と読まない
 // crate が混じると、Option などの篩型の形が crate ごとに食い違い、Flux が内部の誤りで止まる)。sake-lint の flux-scope。

@@ -859,6 +859,7 @@ levels_are_odd	1	全ての係数・倍率・重み
 linked_menu_targets	1	apply・number: 任意の項目 (名前は無いか空の並び) と全ての u32 のサブメニュー
 linux_highest_gap	4	二つまでの、重ならない任意の範囲 (スタックか否か) と任意の 32 ビットの下限・上限・長さ・隙間。範囲が三つ以上は性質試験 gaps_match_an_exhaustive_search が比べる
 linux_huge_page_boundary	1	48 ビットまでの全ての先頭と、2 MiB の境
+linux_open_flags	3	全ての 32 ビットの旗
 linux_page_protection	1	全ての旗のビットの組
 linux_untagged_addresses	1	全ての 64 ビットの番地
 load_error_with_user32	11	d3dx9_35 と d3dx9_43 の決まり方と、user32 と他の DLL の有る・無い・分からないの全ての組
@@ -1014,12 +1015,21 @@ oleaut_bstr_room	1	全ての u32 の長さ。ヒープとゲストのメモリ�
 oleaut_date_century	1	全ての年
 oleaut_date_days	13	任意の年・月・日
 oleaut_date_seconds	1	全ての時・分・秒と、午前と午後の印
+oleaut_decimal_fits	7	任意の 16 ビットの値の 29 桁目の丸めと、96 ビットの境
+oleaut_decimal_strips	6	任意の 16 ビットの値と 4 桁まで
 oleaut_decimal_words	1	96 ビットの全ての値と桁の数と符号と、任意の四語
 oleaut_digits_split	6	任意の三桁の数字と -4 から 2 までの冪
+oleaut_grades	1	計算と二つの種類の全ての組
+oleaut_made_words	17	任意の四語
 oleaut_nearest	5	任意の 16 ビットの値を 10・100・1000・10000 と 0 で割る
+oleaut_quotient_reach	11	任意の 96 ビットの商と -28 から 28 までの桁の数
 oleaut_real_rounds	1	任意の 16 ビットの整数の半分と、無限と NaN
 oleaut_variant_clearing	1	全ての 16 ビットの種類
 oleaut_variant_number	1	全ての整数の種類と、任意の 64 ビットと 128 ビットの値
+oleaut_whole_quotients	9	任意の 8 ビットの二つの値と、64 ビットの両端
+oleaut_whole_widens	9	全ての整数の種類と任意の 128 ビットの値
+oleaut_wide_steps	25	全ての 128 ビットの値と、任意の 16 ビットの値の一桁
+oleaut_wide_sums	25	任意の二つの 192 ビットの整数
 oleaut_work_failure	1	任意の番地の手順。後始末の要る三つと要らない三つ
 oleaut_work_order	4	任意の番地の三つの手順
 only_calendar_days_are_dates	5	Date::checked: 全ての年月日の欄

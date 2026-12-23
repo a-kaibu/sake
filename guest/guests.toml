@@ -6907,6 +6907,60 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "varadd"
+about = "oleaut32 の二つの値の和の、63 個の値の全ての組のゲスト (`guest/varadd.c`、書き方は guest/varvalue.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varsub"
+about = "oleaut32 の二つの値の差の、63 個の値の全ての組のゲスト (`guest/varsub.c`、書き方は guest/varvalue.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varmul"
+about = "oleaut32 の二つの値の積の、63 個の値の全ての組のゲスト (`guest/varmul.c`、書き方は guest/varvalue.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "vardiv"
+about = "oleaut32 の二つの値の商の、63 個の値の全ての組のゲスト (`guest/vardiv.c`、書き方は guest/varvalue.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varidiv"
+about = "oleaut32 の二つの値の整数の商の、63 個の値の全ての組のゲスト (`guest/varidiv.c`、書き方は guest/varvalue.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varmod"
+about = "oleaut32 の二つの値の整数の商の余りの、63 個の値の全ての組のゲスト (`guest/varmod.c`、書き方は guest/varvalue.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "vardecs"
+about = "oleaut32 のDECIMAL・通貨・8 バイトの整数・浮動小数点の数の計算の境のゲスト (`guest/vardecs.c`、書き方は guest/varvalue.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varkinds"
+about = "oleaut32 のVARIANT の計算の、全ての種類の組と文字列と VarNegのゲスト (`guest/varkinds.c`、書き方は guest/varvalue.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varspot"
+about = "oleaut32 のVARIANT の計算の、答えの置き場所と断る順のゲスト (`guest/varspot.c`、書き方は guest/varvalue.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "varflag"
 about = "oleaut32 の VariantChangeType と VariantChangeTypeEx の、旗・ロケール・参照・配列・オブジェクトと行き先の扱いのゲスト (`guest/varflag.c`、書き方は guest/varchange.h)。"
 golden = true
@@ -7268,5 +7322,11 @@ codepage = 1252
 [[guest]]
 name = "childback"
 about = "別のスレッドの子ウィンドウを SetWindowPos で並べ替えるゲスト (`guest/childback.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "western"
+about = "1252 の WideCharToMultiByte と MultiByteToWideChar の旗・既定の文字・足りない入れ物・制御文字・代用の単位・記号の分け方のゲスト (`guest/western.c`)。"
 golden = true
 codepage = 1252
