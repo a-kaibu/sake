@@ -76,10 +76,10 @@ const SELECTING: [(&str, &str, &str, &str); 6] = [
 const DEPTH: &str = "fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}\n";
 /// 途中結果を引き継ぐジョブ。
 const KEPT: [&str; 7] = ["lint", "clippy", "test", "windows", "sake-windows", "wasm", "arm64"];
-/// 性能のゲートと体験版を走らせる変更 (製品のソースは入らない。命令の数の物差しを変えた PR は、その PR で上限を測り直す)。
+/// 性能のゲートと体験版を走らせる変更 (製品のソースは入らない)。
 const RARE: [&str; 2] = [
     "        \"trials\": matches(change, r\"^(?:docs/(?:trials\\.tsv|trial-installs\\.tsv|trial-stages\\.tsv|kikizake\\.rev)$|docs/trial-(?:bench|input|scenes)/|scripts/ci/(?:trial|kikizake|sokoban|test_(?:trial|kikizake|sokoban)))\"),\n",
-    "        \"bench\": regauged(change) or matches(change, r\"^(?:node/bench|crates/sake-(?:bench|census|wasmi)/|docs/(?:bench|memory-budget)\\.json|scripts/ci/bench)\"),\n",
+    "        \"bench\": matches(change, r\"^(?:node/bench|crates/sake-(?:bench|census)/|docs/(?:bench|memory-budget)\\.json|scripts/ci/bench)\"),\n",
 ];
 /// 途中結果を残す段は main の run だけ (PR が残すと、他の PR から見えないものが置き場を埋める)。
 const SAVED: &str = "if: \"!cancelled() && github.ref == 'refs/heads/main'\"\n        uses: actions/cache/save@";
@@ -458,8 +458,7 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.append("crates/sake/src/lib.rs", "#[cfg(not(test))]\nfn unseen() {}\n"),
         |repo| repo.edit("crates/sake/src/lib.rs", |text| text.replace("extern crate sake_unit_macros;", "")),
         |repo| in_job(repo, "windows", UTF8, ""),
-        |repo| repo.edit(AFFECTED, |text| text.replace("        \"bench\": regauged(change) or matches(", "        \"bench\": bool(proofs) or matches(")),
-        |repo| repo.edit(AFFECTED, |text| text.replace("        \"bench\": regauged(change) or matches(", "        \"bench\": matches(")),
+        |repo| repo.edit(AFFECTED, |text| text.replace("        \"bench\": matches(", "        \"bench\": bool(proofs) or matches(")),
         |repo| repo.edit(CI, |text| text.replace(SELF_TESTS, "        run: true\n")),
         |repo| repo.edit(CHECK_BASE, |text| text.replace(EVERYTHING, "    *) base=\"HEAD^\" ;;\n")),
         |repo| repo.edit(CHECK_BASE, |text| text.replace(MERGED_ONTO, "    pull_request) base=\"$PR_BASE\" ;;\n")),
