@@ -1057,3 +1057,183 @@ module = "kernelbase"
 name = "DebugBreak"
 contract = "ブレークポイントの例外 (0x80000003、旗 0、引数 1 つの 0) を、関数の中の int3 の番地で起こす。ハンドラが Eip を int3 の次へ進めれば、呼び出し元へ戻る。最後のエラーは変えない。"
 verified = ["kernmisc.golden: debugger, break, break.flags, break.count, break.word, break.at"]
+
+[[function]]
+module = "kernelbase"
+name = "CreateThreadpoolWork"
+contract = "function(instance, context, work) を裏のスレッドで呼ぶ仕事を作って返す。最後のエラーは変えない。環境は置き場・組・取り消しの関数・終わりの関数・DLL・長い関数のフラグを使い、優先は版が 2 以上のときだけ見る。優先が 3 以上なら NULL と ERROR_INVALID_PARAMETER。関数の NULL と、1・2 の他のフラグは STATUS_INVALID_PARAMETER の例外。環境のアクティベーション コンテキストは扱わない (CrtUnsupported)。記憶かスレッドを作れなければ NULL と ERROR_NOT_ENOUGH_MEMORY。"
+verified = ["tpwork.golden: work.plain, work.v3, work.v1, work.v0, work.v2, work.v4, work.v4.priority3, work.v2.priority3, work.v0.priority3, work.high, work.low, work.priority3, work.size0, work.long, work.persistent, work.flags3:, work.flags4:, work.flags80000000:, work.no_function:"]
+
+[[function]]
+module = "kernelbase"
+name = "SubmitThreadpoolWork"
+contract = "仕事を一回分頼む。頼んだ回数だけ動き、重なって動く。同じ仕事を続けて頼んでも、道には一回分ずつ並び直すので、他の仕事と交互に動く。優先の高いものから、同じなら並んだ順。最後のエラーは変えない。NULL は STATUS_INVALID_PARAMETER の例外 (最後のエラーは ERROR_INVALID_PARAMETER)。"
+verified = ["tpwork.golden: many, many.count, overlap.first, overlap.second, overlap.count, overlap.again, order, mixed, null.submit:"]
+
+[[function]]
+module = "kernelbase"
+name = "WaitForThreadpoolWorkCallbacks"
+contract = "頼んだ分が全て終わるまで待つ。cancel なら始まっていない分を取り消し、動いているものだけを待つ。最後のエラーは変えない。NULL は STATUS_INVALID_PARAMETER の例外。"
+verified = ["tpwork.golden: many.count, cancel.other.count, cancel.bounded, null.wait:"]
+
+[[function]]
+module = "kernelbase"
+name = "CloseThreadpoolWork"
+contract = "仕事を閉じる。頼んだ分は全て動き、終わってから放す。最後のエラーは変えない。NULL は STATUS_INVALID_PARAMETER の例外。"
+verified = ["tpwork.golden: close.error, close.count.before, close.done, close.count.after, null.close:"]
+
+[[function]]
+module = "kernelbase"
+name = "TrySubmitThreadpoolCallback"
+contract = "function(instance, context) を裏のスレッドで一度呼ぶように頼んで TRUE。環境と断る値は CreateThreadpoolWork と同じで、断れば FALSE。環境の終わりの関数は、関数が終わった後に呼ぶ。"
+verified = ["tpgroup.golden: try, try.context, try.instance, try.finalize, try.finalize.before, try.finalize.after, try.finalize.context, try.finalize.instance, try.v0, try.no_function:"]
+
+[[function]]
+module = "kernelbase"
+name = "CreateThreadpoolTimer"
+contract = "function(instance, context, timer) を期限に裏のスレッドで呼ぶ、まだ置かれていないタイマーを作って返す。環境と断る値は CreateThreadpoolWork と同じ。"
+verified = ["tptimer.golden: timer, timer.fresh, timer.context, timer.self, no_function:"]
+
+[[function]]
+module = "kernelbase"
+name = "SetThreadpoolTimerEx"
+contract = "期限を due にする。負なら 100 ナノ秒単位の今からの長さ、正なら 1601 年からの時刻、0 と過ぎた時刻はすぐ。period ミリ秒ごとに繰り返し、前の関数が終わらなくても次を呼ぶ。due の NULL は期限を外す。まだ来ていない期限があったかを返す。window は見ない (Windows が遅らせてよい長さで、遅らせない)。最後のエラーは変えない。NULL は STATUS_INVALID_PARAMETER の例外。"
+verified = ["tptimer.golden: timer.zero, timer.past, timer.absolute, timer.repeat, timer.zero.repeat, far, far.again, far.cancel.again, sooner, sooner.count, overlap, overlap.most_is_one, busy.again, busy.second, busy.count"]
+
+[[function]]
+module = "kernelbase"
+name = "SetThreadpoolTimer"
+contract = "答えの無い SetThreadpoolTimerEx と同じ。"
+verified = ["tptimer.golden: timer.set, timer.set.error, far.cancel.error, null.timer:"]
+
+[[function]]
+module = "kernelbase"
+name = "IsThreadpoolTimerSet"
+contract = "タイマーが置かれているか。一度きりのタイマーが動いた後も TRUE で、NULL の期限を渡すか、取り消して待つと FALSE。最後のエラーは変えない。NULL は STATUS_INVALID_PARAMETER の例外。"
+verified = ["tptimer.golden: timer.fresh, timer.expired, far.set, far.waited, far.cancelled, busy.set, timer.kept, null.timer.set:"]
+
+[[function]]
+module = "kernelbase"
+name = "WaitForThreadpoolTimerCallbacks"
+contract = "期限の来た分の関数が全て終わるまで待つ。cancel なら始まっていない分を取り消し、期限も外す。NULL は STATUS_INVALID_PARAMETER の例外。"
+verified = ["tptimer.golden: far.waited, busy.count, timer.kept"]
+
+[[function]]
+module = "kernelbase"
+name = "CloseThreadpoolTimer"
+contract = "期限を外してタイマーを閉じる。来ていない期限では動かない。最後のエラーは変えない。NULL は STATUS_INVALID_PARAMETER の例外。"
+verified = ["tptimer.golden: close.error, close.quiet, close.count, null.timer.close:"]
+
+[[function]]
+module = "kernelbase"
+name = "CreateThreadpoolWait"
+contract = "対象が合図されるか時間が切れると function(instance, context, wait, result) を裏のスレッドで呼ぶ待ちを作って返す。result は WAIT_OBJECT_0 か WAIT_TIMEOUT。環境と断る値は CreateThreadpoolWork と同じ。"
+verified = ["tptimer.golden: wait, wait.context, wait.self, no_wait_function:"]
+
+[[function]]
+module = "kernelbase"
+name = "SetThreadpoolWaitEx"
+contract = "対象 object を一度だけ待つ。前の対象は待たなくなり、object の NULL は待つのをやめる。戻った後の合図は前の対象に残る。due は SetThreadpoolTimerEx と同じ期限で、NULL なら無し。過ぎた期限でも、合図された対象は合図として受ける。まだ済んでいない待ちがあったかを返す。済んで動いていない分の答えは、済んだ順に関数へ渡る。最後のエラーは変えない。無いハンドル・mutex・写像は、状態・ハンドル・待ち・0・関数を引数に持つ、続けられない STATUS_THREADPOOL_HANDLE_EXCEPTION の例外。待ちの NULL は読むアクセス違反。NULL でない reserved は扱わない (CrtUnsupported)。"
+verified = ["tptimer.golden: wait.ex.first, wait.ex.second, wait.ex.cancel, wait.ex.again, wait.cancelled, wait.cancelled.object, queued.again, queued.done, queued.count, queued.result1, queued.result2, wait.bad:, wait.section:, wait.mutex:, wait.mutex.self, wait.mutex.function, wait.mutex.context"]
+
+[[function]]
+module = "kernelbase"
+name = "SetThreadpoolWait"
+contract = "答えの無い SetThreadpoolWaitEx と同じ。"
+verified = ["tptimer.golden: wait.set.error, wait.quiet, wait.signal, wait.once, wait.once.object, wait.signalled, wait.signalled.object, wait.timeout, wait.zero, wait.zero.signalled, wait.zero.signalled.object, wait.absolute, wait.moved.old, wait.moved.new, wait.moved.object, again, again.count, null.wait:"]
+
+[[function]]
+module = "kernelbase"
+name = "WaitForThreadpoolWaitCallbacks"
+contract = "済んだ待ちの関数が全て終わるまで待つ。cancel なら始まっていない分を取り消し、対象も待たなくなる。NULL は STATUS_INVALID_PARAMETER の例外。"
+verified = ["tptimer.golden: waited.kept, waited.cancelled, waited.cancelled.object"]
+
+[[function]]
+module = "kernelbase"
+name = "CloseThreadpoolWait"
+contract = "対象を待つのをやめて待ちを閉じる。最後のエラーは変えない。NULL は読むアクセス違反。"
+verified = ["tptimer.golden: wait.close.error, wait.close.quiet, wait.close.object, null.wait.close:"]
+
+[[function]]
+module = "kernelbase"
+name = "CreateThreadpool"
+contract = "自分の置き場を作って返す。最後のエラーは変えない。NULL でない引数は STATUS_INVALID_PARAMETER の例外。記憶が無ければ NULL と ERROR_NOT_ENOUGH_MEMORY。"
+verified = ["tpwork.golden: pool, reserved.pool:"]
+
+[[function]]
+module = "kernelbase"
+name = "CloseThreadpool"
+contract = "置き場を閉じる。動いている関数は続き、始まっていない仕事と後から頼んだ仕事は動かない。最後のエラーは変えない。NULL は STATUS_INVALID_PARAMETER の例外。"
+verified = ["tpwork.golden: closed.error, closed.queued, closed.count, closed.later, closed.fresh, null.pool:"]
+
+[[function]]
+module = "kernelbase"
+name = "SetThreadpoolThreadMaximum"
+contract = "置き場のスレッドの上限。下限の方が大きければ、下限が上限になる。上げれば待っている仕事がすぐに動く。最後のエラーは変えない。NULL は STATUS_INVALID_PARAMETER の例外。0 は扱わない (CrtUnsupported。実機でも残っているスレッドの数で動く数が変わる)。"
+verified = ["tpwork.golden: pool.most.error, cancel.second, most.error, two.first, two.second, two.third, three.third, three.count, bound.most1, bound.most2.after_least3, bound.least0, null.most:"]
+
+[[function]]
+module = "kernelbase"
+name = "SetThreadpoolThreadMinimum"
+contract = "置き場のスレッドの下限にして、足りない分を始め TRUE。最後のエラーは変えない。始められなければ FALSE と ERROR_NOT_ENOUGH_MEMORY。NULL は STATUS_INVALID_PARAMETER の例外。"
+verified = ["tpwork.golden: least.2, least.5, bound.least3, bound.least3.after_most1, bound.least0, null.least:"]
+
+[[function]]
+module = "kernelbase"
+name = "CreateThreadpoolCleanupGroup"
+contract = "空の組を作って返す。最後のエラーは変えない。記憶が無ければ NULL と ERROR_NOT_ENOUGH_MEMORY。"
+verified = ["tpgroup.golden: group"]
+
+[[function]]
+module = "kernelbase"
+name = "CloseThreadpoolCleanupGroupMembers"
+contract = "組の全ての物の期限と待ちを止め、動いている関数の終わりを待って閉じる。cancel なら始まっていない分を取り消し、他は全て動くまで待つ。閉じていなかった仕事・タイマー・待ちには、cancel によらず、作った順に環境の取り消しの関数を (context, cleanup) で呼び、続けて終わりの関数を呼ぶ。どちらも呼んだスレッドで動く。組はもう一度使える。最後のエラーは変えない。NULL は STATUS_INVALID_PARAMETER の例外。"
+verified = ["tpgroup.golden: group.error, group.count, group.cancelled, group.context, cancel.error, cancel.count, cancel.calls, cancel.finalized, cancel.context, cancel.cleanup, cancel.before, cancel.final, cancel.final.instance, cancel.final.here, left.cancelled, again.cancelled, null.members:", "tptimer.golden: group.cancel, group.cleanup, group.calls, group.quiet, group.object"]
+
+[[function]]
+module = "kernelbase"
+name = "CloseThreadpoolCleanupGroup"
+contract = "空の組を閉じる。最後のエラーは変えない。NULL は STATUS_INVALID_PARAMETER の例外。物の残る組は扱わない (CrtUnsupported)。"
+verified = ["tpgroup.golden: group.close.error, null.group:"]
+
+[[function]]
+module = "kernelbase"
+name = "CallbackMayRunLong"
+contract = "動いている関数が長く続くと知らせる。置き場に他のスレッドがあるか足せれば TRUE で、最後のエラーは変えない。無ければ FALSE と ERROR_TOO_MANY_THREADS。環境で長いと言った関数、二度目、NULL は STATUS_INVALID_PARAMETER の例外。"
+verified = ["tpgroup.golden: long.first:, long.second:, null.long:"]
+
+[[function]]
+module = "kernelbase"
+name = "DisassociateCurrentThreadFromCallback"
+contract = "動いている関数を、待つ関数と片付ける関数が待つ数から外す。最後のエラーは変えない。二度目と NULL は STATUS_INVALID_PARAMETER の例外。"
+verified = ["tpgroup.golden: apart.entered, apart.error, apart.waited, apart.second:, apart.done, null.apart:"]
+
+[[function]]
+module = "kernelbase"
+name = "SetEventWhenCallbackReturns"
+contract = "動いている関数が戻った後に、イベントを合図する。二度目と NULL は STATUS_INVALID_PARAMETER の例外。"
+verified = ["tpgroup.golden: returns.error, returns.event.before, returns.event, event.twice:, null.event:"]
+
+[[function]]
+module = "kernelbase"
+name = "ReleaseSemaphoreWhenCallbackReturns"
+contract = "動いている関数が戻った後に、セマフォを count だけ返す。二度目と NULL は例外。"
+verified = ["tpgroup.golden: returns.semaphore.before, returns.semaphore.1, returns.semaphore.2, returns.semaphore.3"]
+
+[[function]]
+module = "kernelbase"
+name = "ReleaseMutexWhenCallbackReturns"
+contract = "動いている関数が戻った後に、そのスレッドが mutex を手放す。二度目と NULL は例外。"
+verified = ["tpgroup.golden: returns.mutex.before, returns.mutex"]
+
+[[function]]
+module = "kernelbase"
+name = "LeaveCriticalSectionWhenCallbackReturns"
+contract = "動いている関数が戻った後に、そのスレッドがクリティカルセクションを出る。二度目と NULL は例外。"
+verified = ["tpgroup.golden: returns.section.before, returns.section"]
+
+[[function]]
+module = "kernelbase"
+name = "FreeLibraryWhenCallbackReturns"
+contract = "動いている関数が戻った後に、DLL を FreeLibrary で返す。二度目と NULL は例外。"
+verified = ["tpgroup.golden: returns.error"]
