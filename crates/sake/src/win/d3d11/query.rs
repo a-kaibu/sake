@@ -82,13 +82,6 @@ impl Query {
 
 impl Dxgi {
     /// 面 `this` の問い合わせの番号と状態。
-    ///
-    /// # 契約
-    /// - 拒む: 問い合わせの面でなければ `End`
-    /// - 後: 問い合わせ
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&Self, &str, u32) -> Result<(Id, &Query), End>)]
     fn query(&self, api: &'static str, this: u32) -> Result<(Id, &Query), End> {
         let id = self.id(api, this)?;
@@ -174,14 +167,6 @@ pub(super) fn query_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)) -
 }
 
 /// 問い合わせの進み方を変える。
-///
-/// # 契約
-/// - 拒む: 文脈と問い合わせでなければ `End`
-/// - 後: 問い合わせが `progress` になる
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, (u32, u32), Progress) -> Result<Reply, End>)]
 fn advance(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (this, query): (u32, u32), progress: Progress) -> Result<Reply, End> {
     ctx.dll().context(api, this)?;

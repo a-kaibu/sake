@@ -40,13 +40,6 @@ pub(super) const VALUES_32: [Row; 11] = [
 const NO_OWNER: [&str; 2] = ["RegisteredOwner", "RegisteredOrganization"];
 
 /// キーに値を足す。
-///
-/// # 契約
-/// - 前: `key` は `registry` にあるキー @caller
-/// - 後: `values` を番号の順に足す
-/// - 変える: registry
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
 #[flux_rs::spec(fn(&mut Registry, KeyId, &[Row]))]
 fn fill(registry: &mut Registry, key: KeyId, values: &[Row]) {
     if let Some(node) = registry.node_mut(key) {

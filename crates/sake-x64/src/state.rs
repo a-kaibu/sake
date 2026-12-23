@@ -576,10 +576,6 @@ impl Cpu {
 }
 
 /// `width` が 32 ビットまでなら sake-cpu の同じ幅。
-///
-/// # 契約
-/// - 拒む: 64 ビットなら `None`
-/// - 後: 同じビット数の幅
 pub(crate) const fn narrow(width: Width) -> Option<sake_cpu::Width> {
     match width {
         Width::W8 => Some(sake_cpu::Width::W8),
@@ -589,21 +585,13 @@ pub(crate) const fn narrow(width: Width) -> Option<sake_cpu::Width> {
     }
 }
 
-/// # 契約
-/// - 後: `value` の上の 32 ビット
-///
-/// 篩型で絞らない: 番地は全てのビットの並び
+/// `value` の上の 32 ビット。
 #[flux_rs::spec(fn(u64) -> u32)]
 pub(crate) const fn high32(value: u64) -> u32 {
     low32(value >> 32)
 }
 
 /// 64 ビットの値の、下と上の 32 ビット。
-///
-/// # 契約
-/// - 後: (下の 32 ビット、上の 32 ビット)
-///
-/// 篩型で絞らない: 値は全てのビットの並び
 #[flux_rs::spec(fn(u64) -> (u32, u32))]
 pub(crate) const fn halves(value: u64) -> (u32, u32) {
     (low32(value), low32(value >> 32))

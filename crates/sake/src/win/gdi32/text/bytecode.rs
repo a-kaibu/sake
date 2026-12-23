@@ -34,12 +34,6 @@ pub(super) struct Ppem {
 
 impl Ppem {
     /// 横と縦が同じ大きさの、画素の数。
-    ///
-    /// # 契約
-    /// - 拒む: 横と縦が違えば `None`
-    /// - 後: 縦の数
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
     #[flux_rs::spec(fn(Self) -> Option<u32>)]
     pub(super) const fn square(self) -> Option<u32> {
         if self.wide == self.tall { Some(self.tall) } else { None }
@@ -66,9 +60,6 @@ struct Pair<T> {
 
 impl<T: Copy> Pair<T> {
     /// 向きの値。
-    ///
-    /// # 契約
-    /// - 後: 横なら wide、縦なら tall
     const fn along(self, axis: Axis) -> T {
         match axis {
             Axis::X => self.wide,
@@ -77,10 +68,6 @@ impl<T: Copy> Pair<T> {
     }
 
     /// 向きの値の場所。
-    ///
-    /// # 契約
-    /// - 後: 横なら wide、縦なら tall の場所
-    /// - 変える: self
     const fn along_mut(&mut self, axis: Axis) -> &mut T {
         match axis {
             Axis::X => &mut self.wide,
@@ -167,13 +154,6 @@ struct Code<'a> {
 
 impl<'a> Code<'a> {
     /// 次のバイト。
-    ///
-    /// # 契約
-    /// - 拒む: 残りが無ければ `None`
-    /// - 後: 残りの頭のバイト
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 列はどの長さでも (読むだけ)
     #[flux_rs::spec(fn(&mut Self) -> Option<u8>)]
     const fn byte(&mut self) -> Option<u8> {
         let Some((first, rest)) = self.rest.split_first() else { return None };
@@ -304,12 +284,6 @@ impl<'a> Machine<'a> {
     }
 
     /// 一つの命令の列の始まりの状態にする。
-    ///
-    /// # 契約
-    /// - 後: 積んだ値は空、向きは横、基準の点は 0、命令の数は上限
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 決まった値を書くだけ
     #[flux_rs::spec(fn(&mut Self))]
     fn start(&mut self) {
         self.stack.clear();
@@ -506,39 +480,18 @@ impl<'a> Machine<'a> {
     }
 
     /// 積んだ値を一つ下ろす。
-    ///
-    /// # 契約
-    /// - 拒む: 積んだ値が無ければ `None`
-    /// - 後: 最後に積んだ値
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 値はどの値でも (下ろすだけ)
     #[flux_rs::spec(fn(&mut Self) -> Option<i64>)]
     fn pop(&mut self) -> Option<i64> {
         self.stack.pop()
     }
 
     /// 積んだ番号を一つ下ろす。
-    ///
-    /// # 契約
-    /// - 拒む: 積んだ値が無いか負なら `None`
-    /// - 後: 番号
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (下ろすだけ)
     #[flux_rs::spec(fn(&mut Self) -> Option<usize>)]
     fn index(&mut self) -> Option<usize> {
         usize::try_from(self.pop()?).ok()
     }
 
     /// 点 `point` の今の向きの座標を `to` にし、触った印を付ける。
-    ///
-    /// # 契約
-    /// - 拒む: 無い点なら `None`
-    /// - 後: 今の向きの座標が `to`
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, usize, i64) -> Option<()>)]
     fn place(&mut self, point: usize, to: i64) -> Option<()> {
         let axis = self.axis;
@@ -549,25 +502,12 @@ impl<'a> Machine<'a> {
     }
 
     /// em の単位の長さ `units` に今の向きの大きさを掛けた長さ。
-    ///
-    /// # 契約
-    /// - 拒む: 溢れれば `None`
-    /// - 後: 最も近い 1/64 画素 (半分は上へ)
-    ///
-    /// 篩型で絞らない: 長さはどの値でも (溢れは断る)
     #[flux_rs::spec(fn(&Self, i64) -> Option<i64>)]
     fn length(&self, units: i64) -> Option<i64> {
         scaled(units, self.ppem.along(self.axis).checked_mul(PIXEL)?, self.upm)
     }
 
     /// SHC[1]: 下ろした番号の輪郭の、基準の点 1 の他の点を、基準の点 1 が動いただけ動かす。
-    ///
-    /// # 契約
-    /// - 拒む: 無い輪郭か点か、溢れなら `None`
-    /// - 後: 輪郭の点の今の向きの座標に、基準の点 1 の今と元の差を足した
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self) -> Option<()>)]
     fn shift_contour(&mut self) -> Option<()> {
         let contour = self.index()?;
@@ -587,13 +527,6 @@ impl<'a> Machine<'a> {
     }
 
     /// MDRP[00000]: 下ろした点を、基準の点 0 の今の位置から、em の単位の距離に大きさを掛けた所へ動かす。
-    ///
-    /// # 契約
-    /// - 拒む: 無い点か、溢れなら `None`
-    /// - 後: 点を動かし、基準の点 1 を基準の点 0 に、基準の点 2 をこの点にした
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self) -> Option<()>)]
     fn move_direct(&mut self) -> Option<()> {
         let point = self.index()?;
@@ -607,13 +540,6 @@ impl<'a> Machine<'a> {
     }
 
     /// IP: 下ろした点を、基準の点 1 と 2 の元の間隔の比を保つ所へ動かす。
-    ///
-    /// # 契約
-    /// - 拒む: 無い点か、溢れなら `None`
-    /// - 後: 基準の点 1 からの元の距離に、二つの基準の点の間隔の今と元の比を掛けた所。元の間隔が 0 なら元の距離だけ離れた所
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self) -> Option<()>)]
     fn interpolate(&mut self) -> Option<()> {
         let point = self.index()?;

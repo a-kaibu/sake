@@ -178,43 +178,24 @@ fn cursor(size: u32, total: u64, looping: bool) -> u32 {
 }
 
 impl Buffer {
-    /// # 契約
-    /// - 後: 再生中の設定にループの指定があるか
+    /// 再生中の設定にループの指定があるか。
     fn is_looping(&self) -> bool {
         self.playing.as_ref().is_some_and(|play| play.looping)
     }
 
     /// 再生の周波数 — freq が 0 なら元の rate (dsound.golden の freq-after)。
-    ///
-    /// # 契約
-    /// - 拒む: 失敗しない
-    /// - 後: 再生の一秒のサンプル数
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&Self) -> u32)]
     pub(crate) const fn frequency(&self) -> u32 {
         if self.freq == 0 { self.wave.rate } else { self.freq }
     }
 
     /// 一秒のバイト数 — 周波数 × ブロックの大きさ。
-    ///
-    /// # 契約
-    /// - 拒む: 失敗しない
-    /// - 後: 再生の一秒のバイト数
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&Self) -> u64)]
     pub(crate) fn bytes_per_second(&self) -> u64 {
         u64::from(self.frequency()).saturating_mul(u64::from(self.wave.align))
     }
 
     /// 錨から時刻 `now` までに進んだバイト数。
-    ///
-    /// # 契約
-    /// - 拒む: 失敗しない
-    /// - 後: 経過した時間に再生の速度を掛けたバイト数
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&Self, Play, Instant) -> u64)]
     fn advanced(&self, play: Play, now: Instant) -> u64 {
         let elapsed = now.nanos().saturating_sub(play.anchor.nanos());
@@ -224,12 +205,6 @@ impl Buffer {
     }
 
     /// 時刻 `now` の再生位置。ループならバイト数で回り、ループでなければ終わりで止まる。
-    ///
-    /// # 契約
-    /// - 拒む: 失敗しない
-    /// - 後: 再生位置 (バイト)
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&Self, Instant) -> u32)]
     pub(crate) fn position(&self, now: Instant) -> u32 {
         match self.playing {
@@ -257,10 +232,6 @@ impl Buffer {
     }
 
     /// 再生しているか — ループでなければ終わりに着くと止まる。
-    ///
-    /// # 契約
-    /// - 拒む: 失敗しない
-    /// - 後: 時刻 `now` に再生のビットが立つか
     pub(crate) fn is_playing(&self, now: Instant) -> bool {
         match self.playing {
             Some(play) => {

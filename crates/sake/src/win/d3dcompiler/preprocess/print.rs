@@ -126,12 +126,6 @@ impl Printer {
     }
 
     /// 1 行 `line` を書く。
-    ///
-    /// # 契約
-    /// - 後: 今いる行は 1 つ進む
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 文はどの値でも
     #[flux_rs::spec(fn(&mut Self, &[&[u8]]))]
     fn line(&mut self, line: &[&[u8]]) {
         for part in line {

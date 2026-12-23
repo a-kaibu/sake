@@ -47,13 +47,7 @@ const fn flush_answer(_process: u32, _base: u32, _size: u32) -> u32 {
     TRUE
 }
 
-/// # 契約
-/// - 拒む: 確保の途中の失敗
-/// - 後: 確保か予約した場所。できなければ最後のエラーを付けて 0
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 確保の途中か、最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 確保か予約した場所。できなければ最後のエラーを付けて 0。
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn virtual_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size, kind, protect): (u32, u32, u32, u32)) -> Result<Reply, End> {
     match needs::virtual_alloc(ctx, addr, size, kind, protect)? {
@@ -62,13 +56,7 @@ pub(super) fn virtual_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size, kind, 
     }
 }
 
-/// # 契約
-/// - 拒む: 解放の途中の失敗
-/// - 後: 解放して TRUE。できなければ最後のエラーを付けて FALSE
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 解放の途中か、最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 解放して TRUE。できなければ最後のエラーを付けて FALSE。
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn virtual_free(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size, kind): (u32, u32, u32)) -> Result<Reply, End> {
     match needs::virtual_free(ctx, addr, size, kind)? {

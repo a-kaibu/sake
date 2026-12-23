@@ -136,9 +136,7 @@ impl Scripted {
         self.missing.as_deref()
     }
 
-    /// # 契約
-    /// - 後: まだ無ければ、記録に無かった最初の要求として覚える。二つ目からは覚えない
-    /// - 変える: self.missing
+    /// まだ無ければ、記録に無かった最初の要求として覚える。二つ目からは覚えない。
     fn miss(&mut self, request: String) {
         if self.missing.is_none() {
             self.missing = Some(request);
@@ -150,12 +148,6 @@ impl Scripted {
     /// 続きは、それまでに運んだバイト数の後の続き ([`Transfer::after`]) でなければならない
     /// (でなければまとめない)。読んだ内容は読み出しの続きだけが運び、書き込みの終端は内容を
     /// 持たない。
-    ///
-    /// # 契約
-    /// - 拒む: 記録に無い転送、終端していない転送、まとめるときに続きの位置が合わないか書き込みの終端が内容を持てば `None`
-    /// - 後: 記録した終端。まとめるなら、要求の最初の転送に続きの終端を足し合わせた答え (読み出しは読んだ内容を繋ぎ、失敗か取消の最初で止める)
-    ///
-    /// 篩型で絞らない: 整数を受け取らず、返すバイト列はどの長さでも (台本を引くだけ)
     #[flux_rs::spec(fn(&Self, Ticket, &Transfer) -> Option<(IoOutcome, Vec<u8>)>)]
     fn answer(&self, ticket: Ticket, transfer: &Transfer) -> Option<(IoOutcome, Vec<u8>)> {
         let key = ticket_key(ticket);

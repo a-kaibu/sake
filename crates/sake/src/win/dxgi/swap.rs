@@ -117,13 +117,6 @@ pub(super) fn check(desc: [u32; 12]) -> Result<(), Flaw> {
 
 impl Dxgi {
     /// 面 `this` の鎖の番号と状態。
-    ///
-    /// # 契約
-    /// - 拒む: 鎖の面でなければ `End`
-    /// - 後: 鎖
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&Self, &str, u32) -> Result<(Id, &Chain), End>)]
     fn chain(&self, api: &'static str, this: u32) -> Result<(Id, &Chain), End> {
         let id = self.id(api, this)?;
@@ -134,14 +127,6 @@ impl Dxgi {
     }
 
     /// [`Dxgi::chain`] の書き換えられる形。
-    ///
-    /// # 契約
-    /// - 拒む: 鎖の面でなければ `End`
-    /// - 後: 鎖 (自らは変えない)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&mut Self, &str, u32) -> Result<&mut Chain, End>)]
     fn chain_mut(&mut self, api: &'static str, this: u32) -> Result<&mut Chain, End> {
         let id = self.id(api, this)?;
@@ -152,13 +137,6 @@ impl Dxgi {
     }
 
     /// 面 `this` が工場であることを確かめる。
-    ///
-    /// # 契約
-    /// - 拒む: 工場の面でなければ `End`
-    /// - 後: 工場の番号
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&Self, &str, u32) -> Result<Id, End>)]
     fn factory(&self, api: &'static str, this: u32) -> Result<Id, End> {
         let id = self.id(api, this)?;

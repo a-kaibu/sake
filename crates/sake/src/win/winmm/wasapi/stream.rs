@@ -43,11 +43,6 @@ pub(super) const fn frames_for(length: u64) -> Option<u32> {
 const _: () = assert!(UNITS == 10_000 * 1_000 && RATE == 48 * 1_000);
 
 /// 時刻 `now` までに過ぎた、装置の格子の境の数。
-///
-/// # 契約
-/// - 後: 時刻を 10 ミリ秒で割った商
-///
-/// 篩型で絞らない: 時刻はどの値でも (割るだけ)
 #[flux_rs::spec(fn(Instant) -> u64)]
 const fn grid(now: Instant) -> u64 {
     now.nanos().wrapping_div(PERIOD_NANOS)

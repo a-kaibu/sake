@@ -638,11 +638,6 @@ pub(in crate::win) fn read_units(process: ProcessId, env: &mut Env<'_>, at: u32,
 }
 
 /// 測った CPINFO の LeadByte の範囲 (下と上の組の並び。0 と 0 の組で終わる) に `byte` が入るか。
-///
-/// # 契約
-/// - 後: 0 と 0 の組より前の、どれかの組の下から上までに `byte` が入れば真
-///
-/// 篩型で絞らない: バイトはどの値でも (範囲の表を引くだけ)
 #[flux_rs::spec(fn(&[u8; 12], u8) -> bool)]
 fn in_lead_ranges(ranges: &[u8; 12], byte: u8) -> bool {
     // 閉包で選ぶ繰り返し (`take_while`・`any`) と組の型紙は Flux が扱えないので、`for` で位置を読む。

@@ -316,9 +316,6 @@ impl Data {
     }
 
     /// `other` と、値の種類と数と大きさが同じか。
-    ///
-    /// # 契約
-    /// - 後: 使う値を除いて同じなら真
     fn same_kind(self, other: Data) -> bool {
         match (self, other) {
             (Data::One(a, _), Data::One(b, _)) => a == b,

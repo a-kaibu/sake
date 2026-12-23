@@ -94,11 +94,6 @@ fn wtf8_name(name: &std::ffi::OsStr) -> Option<Wtf8> {
 }
 
 /// `dir` の中で、大文字と小文字の違いを除いて `name` に一致する名前を探す。
-///
-/// # 契約
-/// - 拒む: ディレクトリを読めなければその失敗
-/// - 後: そのままの名前があればその道筋、無ければ `fold_name` で畳んで一致する最初の項目の道筋、それも無ければ `None`
-/// - 失敗: 何も変えない
 fn find(dir: &Path, name: &Wtf8) -> Result<Option<PathBuf>, StorageError> {
     let exact = dir.join(os_name(name));
     if exact.symlink_metadata().is_ok() {
@@ -186,23 +181,12 @@ impl NativeHost {
     }
 
     /// 道筋をたどる。最後の名前が無ければ、置かれるはずの場所と `false` を返す。
-    ///
-    /// # 契約
-    /// - 拒む: [`NativeHost::walk`] の拒むもの、途中のディレクトリが無ければ `PathNotFound`
-    /// - 後: 最後の名前があればその道筋と `true`、無ければ置かれるはずの道筋と `false`
-    /// - 失敗: 何も変えない
     fn resolve(&self, path: &HostPath) -> Result<(PathBuf, bool), StorageError> {
         let (target, missing) = self.walk(path)?;
         if missing > 1 { Err(StorageError::PathNotFound) } else { Ok((target, missing == 0)) }
     }
 
-    /// # 契約
-    /// - 拒む: 開いていない識別なら `NotFound`。位置を移せないか読み書きできなければその失敗
-    /// - 後: 読み出しなら位置から最大の長さまで読んだ内容とその長さ、書き込みなら位置へ全て書いた長さ、長さを変える要求なら長さを変えて 0
-    /// - 変える: self.open
-    /// - 失敗: 変えうる self.open — 位置を移した後か、書く途中で止まる
-    ///
-    /// 篩型で絞らない: 転送の大きさはどの値でも (ホストへ渡すだけ)
+    /// 読み出しなら位置から最大の長さまで読んだ内容とその長さ、書き込みなら位置へ全て書いた長さ、長さを変える要求なら長さを変えて 0。
     #[flux_rs::spec(fn(&mut Self, &Transfer) -> io::Result<(u64, Vec<u8>)>)]
     fn transfer(&mut self, transfer: &Transfer) -> io::Result<(u64, Vec<u8>)> {
         let missing = || io::Error::from(io::ErrorKind::NotFound);

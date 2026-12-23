@@ -150,12 +150,6 @@ struct Canvas {
 }
 
 /// 描く先 `held` の絵。
-///
-/// # 契約
-/// - 拒む: 描く先が絵でなければ `PaintedDevice`、[`sheet::held_sheet`] の拒むもの
-/// - 後: 絵が無ければその `Status`
-/// - 変える: なし
-/// - 失敗: 何も変えない
 #[flux_rs::spec(fn(&Ctx<Gdiplus>, &str, Graphics) -> Result<Result<Canvas, Status>, End>)]
 fn canvas_of(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str, held: Graphics) -> Result<Result<Canvas, Status>, End> {
     let Target::Image(image) = held.target else { return Err(unsupported(api, GdiplusCase::PaintedDevice)) };

@@ -112,11 +112,6 @@ impl Name {
 
 impl Place {
     /// 1 字分の位置。
-    ///
-    /// # 契約
-    /// - 後: 先頭と終わりが同じ位置
-    ///
-    /// 篩型で絞らない: 行も桁もどの値でも (並べるだけ)
     #[flux_rs::spec(fn(Name, u32, u32) -> Self)]
     pub(super) const fn point(name: Name, line: u32, column: u32) -> Self {
         Self { name, line, first: column, last_line: line, last: column }
@@ -125,23 +120,12 @@ impl Place {
 
 impl Sources {
     /// 空の置き場。
-    ///
-    /// # 契約
-    /// - 後: 文字も名前も無い
-    ///
-    /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn() -> Self)]
     pub(super) const fn new() -> Self {
         Self { texts: Vec::new(), names: Vec::new(), renamed: BTreeMap::new() }
     }
 
     /// 0 で終わる文字の並びを置く。
-    ///
-    /// # 契約
-    /// - 後: 新しい置き場の番号
-    /// - 変える: self.texts
-    ///
-    /// 篩型で絞らない: 中身はどの値でも (置くだけ)
     #[flux_rs::spec(fn(&mut Self, Rc<[u8]>) -> u32)]
     pub(super) fn add(&mut self, text: Rc<[u8]>) -> u32 {
         let number = crate::guest::len32(self.texts.len()).unwrap_or(u32::MAX);
@@ -181,44 +165,24 @@ impl Sources {
     }
 
     /// 番号 `name` の名前。
-    ///
-    /// # 契約
-    /// - 後: [`Sources::name`] に渡した中身
-    ///
-    /// 篩型で絞らない: 番号はこの置き場が渡したもの
     #[flux_rs::spec(fn(&Self, Name) -> &[u8])]
     pub(super) fn named(&self, name: Name) -> &[u8] {
         self.names.get(crate::guest::host_len(name.0)).map_or(&[], Vec::as_slice)
     }
 
     /// 置き場 `source` の、数えない 0 を除いた長さ。
-    ///
-    /// # 契約
-    /// - 後: 終わりの 0 の前までの長さ
-    ///
-    /// 篩型で絞らない: 番号はこの置き場が渡したもの
     #[flux_rs::spec(fn(&Self, u32) -> u32)]
     pub(super) fn size(&self, source: u32) -> u32 {
         self.texts.get(crate::guest::host_len(source)).and_then(|text| crate::guest::len32(text.len())).map_or(0, |size| size.saturating_sub(1))
     }
 
     /// 置き場 `source` の `at` からの残り。
-    ///
-    /// # 契約
-    /// - 後: 終わりの 0 の前までの残り。外なら空
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (外を空にするのが仕事)
     #[flux_rs::spec(fn(&Self, u32, u32) -> &[u8])]
     pub(super) fn rest(&self, source: u32, at: u32) -> &[u8] {
         self.bytes(Text { source, start: at, end: self.size(source) })
     }
 
     /// 範囲 `text` の文字。
-    ///
-    /// # 契約
-    /// - 後: 範囲のバイト列。外なら空
-    ///
-    /// 篩型で絞らない: 範囲はどの値でも (外を空にするのが仕事)
     #[flux_rs::spec(fn(&Self, Text) -> &[u8])]
     pub(super) fn bytes(&self, text: Text) -> &[u8] {
         let range = crate::guest::host_len(text.start)..crate::guest::host_len(text.end);
@@ -238,11 +202,6 @@ impl Sources {
     }
 
     /// 字句 `token` が記号 `mark` か。
-    ///
-    /// # 契約
-    /// - 後: 種類が記号で、文字が同じ
-    ///
-    /// 篩型で絞らない: 字句はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&Self, &Token, &[u8]) -> bool)]
     pub(super) fn is(&self, token: &Token, mark: &[u8]) -> bool {
         token.kind == Kind::Mark && self.bytes(token.text) == mark

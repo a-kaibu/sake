@@ -224,14 +224,6 @@ fn shell_execute_ex_a(ctx: &mut Ctx<'_, '_, Shell32>, (info,): (u32,)) -> Result
 }
 
 /// ゲストの 0 で終わる文字列を読む。
-///
-/// # 契約
-/// - 拒む: 読めないか 32767 バイトを超えれば `ShellExecuteExA` の `Unsupported`
-/// - 後: 終わりの 0 を除いたバイト
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, u32) -> Result<Vec<u8>, End>)]
 fn read_text(ctx: &mut Ctx<'_, '_, Shell32>, at: u32) -> Result<Vec<u8>, End> {
     const API: &str = "ShellExecuteExA";

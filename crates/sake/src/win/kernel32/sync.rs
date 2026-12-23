@@ -146,14 +146,6 @@ const fn contended_spin(spin: u32) -> u32 {
 
 impl Records {
     /// 置き場 `pool` から記録を一つ取る。
-    ///
-    /// # 契約
-    /// - 拒む: 記録の番号があふれれば `End`
-    /// - 後: 返された記録 (後に返されたもの) か、まだ使っていない記録のアドレス。どちらも無ければ `None` で何も変えない
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 置き場のアドレスは互換層が取った領域
     #[flux_rs::spec(fn(&mut Records, Shape, u32) -> Result<Option<u32>, End>)]
     fn take(&mut self, shape: Shape, pool: u32) -> Result<Option<u32>, End> {
         let slot = match self.free.last() {
@@ -170,14 +162,6 @@ impl Records {
     }
 
     /// アドレス `address` の記録を返す。
-    ///
-    /// # 契約
-    /// - 拒む: 置き場が無いか、置き場の記録のアドレスでなければ `End` で何も変えない
-    /// - 後: 記録の番号を返された記録に加える
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: アドレスは取った記録のもの
     #[flux_rs::spec(fn(&mut Records, Shape, u32) -> Result<(), End>)]
     fn give_back(&mut self, shape: Shape, address: u32) -> Result<(), End> {
         let slot = self.pool.and_then(|pool| shape.slot_of(pool, address)).ok_or(state("置き場の外の記録"))?;
@@ -187,11 +171,6 @@ impl Records {
 }
 
 /// LockCount の値の、待つスレッドの数。
-///
-/// # 契約
-/// - 後: 上位 30 ビットの 1 の補数 (待つスレッドの数)
-///
-/// 篩型で絞らない: どの LockCount の値でも呼べ、Flux はビットの反転の値の範囲を知らない。
 #[flux_rs::sig(fn(u32) -> u32)]
 const fn waiters(lock_count: u32) -> u32 {
     (!lock_count) / 4
@@ -199,33 +178,18 @@ const fn waiters(lock_count: u32) -> u32 {
 
 /// 前の合図を手放してよいか: 欄 LockCount の待つスレッドが、待ったまま終わったスレッド `abandoned` の他に無い
 /// (初期化し直しと削除が使う。待つスレッドがあれば、Windows ではそのスレッドは誰にも起こされずに待ち続ける)。
-///
-/// # 契約
-/// - 後: 待つスレッドの数が `abandoned` 以下なら真
-///
-/// 篩型で絞らない: どの LockCount の値と数でも呼べる (比べるだけ)
 #[flux_rs::sig(fn(u32, u32) -> bool)]
 const fn unwaited(lock_count: u32, abandoned: u32) -> bool {
     waiters(lock_count) <= abandoned
 }
 
 /// 呼んだスレッドの Windows のスレッド ID。
-///
-/// # 契約
-/// - 拒む: スレッドの状態が無ければ `End`
-/// - 後: 呼んだスレッドの Windows のスレッド ID
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn<S>(&Ctx<S>, kome::ThreadId) -> Result<u32, End>)]
 pub(in crate::win) fn caller<S: crate::win::ctx::DllState>(ctx: &Ctx<'_, '_, S>, thread: kome::ThreadId) -> Result<u32, End> {
     ctx.core().threads.get(&thread).map(|entry| entry.id).ok_or(state("スレッドの状態が無い"))
 }
 
 /// 初期化していないクリティカルセクションを渡された。
-///
-/// # 契約
-/// - 後: 初期化していないクリティカルセクションを扱わない `End`
 fn unknown(api: &'static str) -> End {
     unsupported(api, Kernel32Case::UninitializedCriticalSection)
 }
@@ -273,13 +237,6 @@ fn initialize_critical_section_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (cs, spin, fl
 }
 
 /// 欄を初期化して状態を作る (二つの初期化の共通)。
-///
-/// # 契約
-/// - 拒む: 初期化済みで (待ったまま終わったスレッドの他に) 待つスレッドがあるか、前の合図を手放せなければ `End`
-/// - 後: ゲストの欄を初期化し (DebugInfo、LockCount -1、SpinCount は `spin`)、合図の無い状態を作って `None`。書けなければ access violation の答え
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 欄を書いた後で前の合図を手放せずに止まる
-/// - 順序: ゲストの欄を書いてから状態を作る
 fn initialize(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, base: Va, Spin(spin): Spin) -> Result<Option<Reply>, End> {
     let process = ctx.process();
     let at = ctx.at();
@@ -346,14 +303,6 @@ fn delete_critical_section(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (u32,)) -> Re
 }
 
 /// 記録 `address` を記録をつなぐ列から外し、0 で埋める (削除が記録を置き場へ返す前)。
-///
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 前後の記録 (か列の頭) のつなぎを互いに向け、記録を 0 にした。触れられなければその `MemFault`
-/// - 変える: env
-/// - 失敗: 変えうる env — つなぎを書き換える途中で触れられない所に当たる
-///
-/// 篩型で絞らない: アドレスは置き場の記録のもの
 #[flux_rs::spec(fn(ProcessId, &mut Env, Shape, u32) -> Result<Result<(), MemFault>, End>)]
 fn unlink_record(process: ProcessId, env: &mut Env<'_>, shape: Shape, address: u32) -> Result<Result<(), MemFault>, End> {
     let links = Va::new(address).wrapping_add(shape.links());
@@ -368,14 +317,6 @@ fn unlink_record(process: ProcessId, env: &mut Env<'_>, shape: Shape, address: u
 
 /// 記録の置き場をシステムの範囲に取り、記録をつなぐ列の頭を空の列 (頭が自分を指す) にする
 /// (利用者の範囲の確保の並びを変えない。Windows も ntdll の中の静的な記録から使う)。
-///
-/// # 契約
-/// - 拒む: 場所が無ければ `End::Limit`、kome の失敗なら `End`
-/// - 後: 置き場を覚えてそのアドレスを返す。列の頭に触れられなければその `MemFault`
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 領域を取った後で列の頭を書けずに止まる
-///
-/// 篩型で絞らない: 番地はシステムの範囲のどこでも (空きの最も低い所)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Shape) -> Result<Result<u32, MemFault>, End>)]
 fn pool(ctx: &mut Ctx<'_, '_, Kernel32>, shape: Shape) -> Result<Result<u32, MemFault>, End> {
     let base = match needs::system_block(ctx, shape.pool_len())? {
@@ -397,15 +338,6 @@ fn pool(ctx: &mut Ctx<'_, '_, Kernel32>, shape: Shape) -> Result<Result<u32, Mem
 /// 記録をつなぐ列の終わりに加え (ContentionCount 1)、DebugInfo をその記録に向ける。記録があれば ContentionCount を
 /// 一つ足す。記録を作らない印があれば記録も DebugInfo もそのまま。SpinCount は [`contended_spin`]
 /// (guest/csreinit.golden の contended・contended2、guest/spinzero.golden)。
-///
-/// # 契約
-/// - 拒む: DebugInfo が互換層の置いた形でない、記録を使い切った、または置き場を取れなければ `End` で何も変えない
-/// - 後: 記録と DebugInfo・SpinCount を書いた (記録を作らない印があれば SpinCount だけ)。触れられなければその `MemFault`
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 記録を取った後で書く途中で触れられない所に当たる
-/// - 順序: 欄を読んで確かめてから記録を取り、記録、列のつなぎ、DebugInfo、SpinCount の順に書く
-///
-/// 篩型で絞らない: アドレスはゲストが決める
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, Option<u32>) -> Result<Result<(), MemFault>, End>)]
 fn note_contention(ctx: &mut Ctx<'_, '_, Kernel32>, cs: u32, record: Option<u32>) -> Result<Result<(), MemFault>, End> {
     const API: &str = "EnterCriticalSection";
@@ -485,14 +417,6 @@ fn wake_of(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, cs: u32) -> Resul
 
 /// `SectionWait(cs)`: ゲストの EnterCriticalSection が待つスレッドに数えた後で、記録と SpinCount を書き、
 /// 起こされるまで待つ。
-///
-/// # 契約
-/// - 拒む: 初期化していない、記録を書けない形 (note_contention)、資源が足りない、または合図の待ちが合図以外で解ければ `End`
-/// - 後: 記録と SpinCount を書き、合図が来ていれば受け取って 0、来ていなければ合図を待つ (起こされたら 0)。欄に触れられなければ access violation
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 待ちを始めた後で資源が足りないか合図以外で解けたと分かる
-///
-/// 篩型で絞らない: セクションの番地はゲストが決める。
 #[flux_rs::sig(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 pub(in crate::win) fn section_wait(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (u32,)) -> Result<Reply, End> {
     let thread = ctx.thread();
@@ -510,14 +434,6 @@ pub(in crate::win) fn section_wait(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (u32,
 }
 
 /// `SectionWake(cs)`: ゲストの LeaveCriticalSection が、待つスレッドがあり起こしたスレッドが無いときに一つを起こす。
-///
-/// # 契約
-/// - 拒む: 初期化していない、または合図を送れなければ `End`
-/// - 後: 起こす合図を一つ送って 0
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 合図を送れないと分かった所で止まる
-///
-/// 篩型で絞らない: セクションの番地はゲストが決める。
 #[flux_rs::sig(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 pub(in crate::win) fn section_wake(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (u32,)) -> Result<Reply, End> {
     let process = ctx.process();
@@ -527,9 +443,6 @@ pub(in crate::win) fn section_wake(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (u32,
 }
 
 /// 起こす合図を待った結果が、合図で解けたか (期限の無い一つの合図の待機は、合図でしか解けない)。
-///
-/// # 契約
-/// - 後: 合図 (Signaled) なら真、他は偽
 #[flux_rs::sig(fn(WaitOutcome) -> bool)]
 const fn handed(outcome: WaitOutcome) -> bool {
     match outcome {
@@ -539,24 +452,12 @@ const fn handed(outcome: WaitOutcome) -> bool {
 }
 
 /// 待っていたスレッドが起こされた。ゲストへ戻り、ゲストが待つ数から抜けて入り直す。
-///
-/// # 契約
-/// - 拒む: 合図以外で解けたら `End`
-/// - 後: 0 を返す答え
 pub(in crate::win) const fn woken(outcome: WaitOutcome) -> Result<Reply, End> {
     if handed(outcome) { Ok(Reply::Return(0)) } else { Err(state("期限の無い一つの合図の待機が合図以外で解けた")) }
 }
 
 /// 待ったまま終わったスレッドを覚える。Windows と同じくゲストの LockCount の待つスレッドの数は減らさない
 /// (guest/tls.golden の process.detach.section.lock_count)。削除はその数を待つスレッドに数えない。
-///
-/// # 契約
-/// - 拒む: 待ったまま終わったスレッドの数があふれれば `End` で何も変えない
-/// - 後: セクションの待ったまま終わったスレッドの数を一つ足す (状態が無ければ何もしない)
-/// - 変える: kernel32
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Kernel32, u32) -> Result<(), End>)]
 pub(in crate::win) fn abandon(kernel32: &mut Kernel32, cs: u32) -> Result<(), End> {
     if let Some(section) = kernel32.sections.get_mut(&cs) {

@@ -102,11 +102,7 @@ impl<'a> Sketch<'a> {
         Sketch::new(block, form, need, full, leaves, false)
     }
 
-    /// # 契約
-    /// - 拒む: 命令が無いか、値の時が決まらなければ `None`
-    /// - 後: 作用と最後の状態と `leaves` に要る値を、時の順に本筋で計算する見通し。x87 のスタックの形が周で変わるなら周を繰り返さない
-    ///
-    /// 篩型で絞らない: ビットの集まりはどの値でも
+    /// 作用と最後の状態と `leaves` に要る値を、時の順に本筋で計算する見通し。x87 のスタックの形が周で変わるなら周を繰り返さない。
     #[flux_rs::spec(fn(&Block, x87::Form, u32, bool, Option<Value>, bool) -> Option<Self>)]
     fn new(block: &'a Block, form: x87::Form, need: u32, full: bool, leaves: Option<Value>, loops: bool) -> Option<Sketch<'a>> {
         let times = block.checked_times()?;
@@ -136,10 +132,6 @@ impl<'a> Sketch<'a> {
     }
 
     /// 広さ `room` の局所変数を置いて、`code` の続きに命令を書き始める。
-    ///
-    /// # 契約
-    /// - 前: `room` は [`Room::of`] の広さ以上 @caller
-    /// - 後: まだ何も書いていない翻訳の状態と、値の時と、宣言する局所変数の数
     pub(super) fn draw(self, head: &Head, room: Room, code: Body, style: Style) -> Drawn<'a> {
         let Sketch { block, times, last, count: _, need: _, full, loops, order, inline, plans } = self;
         let Layout { scratch, floats, fast_mxcsr, xmm, x87, mmx, size } = Layout::new(room, style.region.map_or(0, |_| region::LOCALS), plans);

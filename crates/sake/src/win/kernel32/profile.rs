@@ -158,12 +158,6 @@ impl Windows {
 }
 
 /// 基底 `base` のイメージの export の関数の名前を計測器へ伝える (転送は除く)。
-///
-/// # 契約
-/// - 後: 名前のある export のうち、イメージの中の位置を指すものの名前とアドレス (基底 + 位置) を計測器へ伝える
-/// - 変える: meter
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn<M>(&mut M, u32, &Exports))]
 fn name_exports<M: Meter + ?Sized>(meter: &mut M, base: u32, exports: &Exports) {
     let mut at = 0usize;

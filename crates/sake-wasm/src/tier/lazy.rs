@@ -55,13 +55,6 @@ impl Tier<'_> {
     /// 入口の EFLAGS の要るビット `need` に状態フラグがあれば、記憶の遅延したフラグを `env.flags` で作って
     /// 入口の EFLAGS の局所変数に置く。要る状態フラグが CF だけなら、CF を残す演算 (CF は記憶の EFLAGS の欄に
     /// ある) のときは作らない。記憶は変えない (遅延したまま)。
-    ///
-    /// # 契約
-    /// - 前: 入口の EFLAGS の局所変数は記憶の EFLAGS の欄の値 @caller
-    /// - 後: `need` に状態フラグがあれば、遅延していて (要るのが CF だけなら CF を決める演算で) あれば env.flags で作った EFLAGS を入口の局所変数に置く命令を足す
-    /// - 変える: self.code
-    ///
-    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> ())]
     pub(super) fn materialize_entry(&mut self, need: u32) {
         let status = need & sake_cpu::Flags::STATUS;
@@ -93,10 +86,6 @@ impl Tier<'_> {
     /// 本筋が値そのものを読む遅延した形) は入口の EFLAGS の局所変数と「遅延していない」を、遅延した形は演算
     /// の番号と a・b の局所変数 (と、要るなら前の EFLAGS) を書く。周を繰り返さないブロックと、入口のまま
     /// 残るブロックは何も足さない。
-    ///
-    /// # 契約
-    /// - 後: 繰り返すブロックで loop_flags が Unchanged でなければ、前の周までの命令の数が 0 でないときだけ周の入口の EFLAGS (Value・loop_full なら値と LAZY_OP 0、Lazy なら番号と a・b と writes_prior なら前の EFLAGS) を書く命令を足す
-    /// - 変える: self.code
     pub(super) fn store_loop_flags(&mut self) {
         if !self.loops || self.loop_flags == FlagsWrite::Unchanged {
             return;

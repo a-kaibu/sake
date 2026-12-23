@@ -351,12 +351,6 @@ pub(super) struct Saved {
 }
 
 /// 4 バイトの境へ切り上げた長さ。
-///
-/// # 契約
-/// - 拒む: 32 ビットに収まらなければ `None`
-/// - 後: `len` を 4 の倍数へ切り上げた長さ
-///
-/// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
 #[flux_rs::spec(fn(usize) -> Option<u32>)]
 fn padded(len: usize) -> Option<u32> {
     u32::try_from(len).ok()?.checked_add(3).map(|len| len & !3)
@@ -364,14 +358,6 @@ fn padded(len: usize) -> Option<u32> {
 
 /// ゲストの関数を呼ぶ枠をスタックへ書く: 引数の中身を置き、`entry` に戻り先、その上に値を順に書く。
 /// (閉包の中で `?` を続けて書くと Flux が止まるので、名前のある関数にする。)
-///
-/// # 契約
-/// - 拒む: 書けない番地があれば、その fault
-/// - 後: 引数の中身を置き、`entry` に戻り先 `return_gate`、その上の 4 バイトごとに `values` を順に書いた
-/// - 変える: mem
-/// - 失敗: 変えうる mem — 前の部分を書いた後で止まる (呼ぶ側はアクセス違反を上げる)
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut abi::Batch, &[(Va, Vec<u8>)], Va, u32, &[u32]) -> Result<(), MemFault>)]
 fn push_frame(mem: &mut abi::Batch<'_, '_>, placed: &[(Va, Vec<u8>)], entry: Va, return_gate: u32, values: &[u32]) -> Result<(), MemFault> {
     for (at, bytes) in placed {
@@ -388,13 +374,6 @@ fn push_frame(mem: &mut abi::Batch<'_, '_>, placed: &[(Va, Vec<u8>)], entry: Va,
 
 impl Windows {
     /// 関数の処理の結果を反映する。`frame` は元の関数から戻るときの枠。
-    ///
-    /// # 契約
-    /// - 前: `thread` はゲストの関数から境界へ入ったスレッド @caller
-    /// - 拒む: スレッドの状態が無い、または戻す・例外を上げる・ゲストを呼ぶことができなければ `End`
-    /// - 後: 戻り値なら枠 `frame` で戻す。待つなら待ちを覚える。例外なら上げる。呼び出しならゲストの関数を呼ぶ
-    /// - 変える: env, self
-    /// - 失敗: 変えうる env, self — 戻す途中や呼ぶ途中で止まる
     pub(super) fn reply(&mut self, env: &mut Env<'_>, thread: ThreadId, frame: Frame, reply: Reply) -> Result<(), End> {
         match reply {
             Reply::Return(value) => self.resume(env, thread, frame, value),
@@ -416,13 +395,6 @@ impl Windows {
     }
 
     /// ゲストの関数を呼ぶ。
-    ///
-    /// # 契約
-    /// - 拒む: スレッドの状態が無い、引数が大きすぎる、またはスレッドを続けられなければ `End`
-    /// - 後: 枠の分だけ下げてから、引数の中身と値と戻り先 (CALLBACK_RETURN) をスタックへ積み、[`Then::cleared`] の所を 0 で消し、戻ったときの続きを覚えてゲストの関数へ移る。スタックへ書けなければ access violation を上げる
-    /// - 変える: env, self
-    /// - 失敗: 変えうる env, self — スタックへ書いた後で止まる
-    /// - 順序: スタックへ積んでから、続きを覚えてスレッドを続ける
     fn call_guest(&mut self, env: &mut Env<'_>, thread: ThreadId, frame: Frame, callback: Callback) -> Result<(), End> {
         let cpu = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
         let esp = cpu.reg(Reg::Esp);
@@ -476,12 +448,6 @@ impl Windows {
     }
 
     /// ゲストの手続きが境界の入口 [`CALLBACK_RETURN`] へ戻ってきた。
-    ///
-    /// # 契約
-    /// - 拒む: スレッドの状態が無い、続きを扱えない、または戻せなければ `End`
-    /// - 後: 呼んでいなければ access violation。呼んでいれば戻り値と、渡した中身を読み戻した値で続きを扱って元の関数へ戻る。中身を読めなければ access violation
-    /// - 変える: env, self
-    /// - 失敗: 変えうる env, self — 続きを取り出してスタックを戻した後で止まる
     pub(super) fn callback_returned(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<(), End> {
         let entry = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
         let Some(saved) = entry.callbacks.pop() else {

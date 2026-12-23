@@ -127,11 +127,6 @@ pub(super) struct Area {
 
 impl Area {
     /// 一画素の標本の数。
-    ///
-    /// # 契約
-    /// - 後: 横と縦の数の積
-    ///
-    /// 篩型で絞らない: 数は 1、4、8 だけ
     #[flux_rs::spec(fn(Self) -> u32)]
     pub(super) const fn full(self) -> u32 {
         self.across.per.unsigned_abs().wrapping_mul(self.down.per.unsigned_abs())

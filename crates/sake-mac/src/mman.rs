@@ -217,10 +217,6 @@ impl<R: Region> ProcessMemory<R> {
     }
 
     /// 触れるまで内容を置かないメモリとして見る。
-    ///
-    /// # 契約
-    /// - 後: 空いている番地に触れても、何も広がらない
-    /// - 変える: self.space, self.areas
     #[flux_rs::spec(fn(&mut Self) -> Demand<R, Settled>)]
     const fn demand(&mut self) -> Demand<'_, R, Settled> {
         Demand { space: &mut self.space, areas: &mut self.areas, grow: Settled }
@@ -283,12 +279,6 @@ impl<R: Region> ProcessMemory<R> {
     }
 
     /// page zero の番地を求める使い方は、本物で確かめていない。
-    ///
-    /// # 契約
-    /// - 拒む: `at` が置ける最も低い番地より下なら確かめていない使い方
-    /// - 後: `at` は page zero の外
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&Self, u64) -> Result<(), Failure>)]
     const fn above_page_zero(&self, at: u64) -> Result<(), Failure> {
         if at < self.lowest { Err(Failure::Unmeasured(Case::PageZero)) } else { Ok(()) }
@@ -314,15 +304,6 @@ impl<R: Region> ProcessMemory<R> {
     }
 
     /// `start` から `end` までを空ける。
-    ///
-    /// # 契約
-    /// - 前: 範囲はページの境で、空でない @caller
-    /// - 拒む: kome の失敗と資源の上限なら `Failure::End`
-    /// - 後: 範囲は使われていない
-    /// - 変える: self
-    /// - 失敗: 変えうる self — kome が拒めば何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&mut Self, u64, u64) -> Result<(), Failure>)]
     fn clear(&mut self, start: u64, end: u64) -> Result<(), Failure> {
         let end = end.min(USER_END);
@@ -517,15 +498,6 @@ impl<R: Region> ProcessMemory<R> {
 }
 
 /// `data` を、後ろに 0 を足して `size` バイトまで伸ばす。
-///
-/// # 契約
-/// - 前: `size` は今の長さ以上 @caller
-/// - 拒む: ホストのメモリに置けなければ資源の上限
-/// - 後: 長さは `size` で、今までの内容は同じ
-/// - 変える: data
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 篩型は Vec の長さを持たない
 #[flux_rs::spec(fn(&mut Vec<u8>, usize) -> Result<(), Abort>)]
 pub(crate) fn room(data: &mut Vec<u8>, size: usize) -> Result<(), Abort> {
     data.try_reserve(size.saturating_sub(data.len())).map_err(|_| Abort::Limit(kome::Resource::HostMemory))?;

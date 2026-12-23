@@ -26,13 +26,7 @@ pub(in crate::win::user32) fn set_cursor_pos(ctx: &mut Ctx<'_, '_, User>, (x, y)
     Ok(Reply::Return(TRUE))
 }
 
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: カーソルの位置を POINT に書いて TRUE。書けなければ access violation
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+/// カーソルの位置を POINT に書いて TRUE。書けなければ access violation。
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 pub(in crate::win::user32) fn get_cursor_pos(ctx: &mut Ctx<'_, '_, User>, (point,): (u32,)) -> Result<Reply, End> {
     let cursor = ctx.dll().desktop.cursor;

@@ -30,13 +30,6 @@ const D3DERR_INVALIDSTATEBLOCK: u32 = 0x8876_0834;
 /// 頂点の系のレンダーステート — create/capture の VERTEX (3) に入る。
 /// ambient (139) が VERTEX に入り PIXEL に入らないことは実機で確かめた (sb-capvres/sb-capres)。
 /// 他は DirectX 7 のドキュメントの頂点処理の系 (照明・材料) で、測定はまだ無い。
-///
-/// # 契約
-/// - 拒む: 失敗しない
-/// - 後: 頂点の系なら真
-/// - 変える: なし
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(u32) -> bool)]
 const fn is_vertex_state(state: u32) -> bool {
     matches!(state, 29 | 32 | 137 | 139 | 140 | 141 | 145 | 146 | 147 | 148)
@@ -44,13 +37,6 @@ const fn is_vertex_state(state: u32) -> bool {
 
 /// 種類で選んだステートを装置から撮る — 1 (ALL) は全部、3 (VERTEX) は頂点の系、
 /// 2 (PIXEL) はそれ以外。0 はどれにも合わず空になる (種類 0 の create は実機も DD_OK)。
-///
-/// # 契約
-/// - 拒む: 失敗しない
-/// - 後: (ステート, 値) の列 — 有効なステートだけを種類で選んだもの
-/// - 変える: なし
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[u32; 256], u32) -> Vec<(u32, u32)>)]
 fn capture_states(states: &[u32; 256], kind: u32) -> Vec<(u32, u32)> {
     let mut pairs = Vec::new();
@@ -74,14 +60,6 @@ fn capture_states(states: &[u32; 256], kind: u32) -> Vec<(u32, u32)> {
 }
 
 /// 装置 `this` のトークン `token` のブロックの場所と、装置の今のレンダーステート。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice7 のオブジェクトでないか、トークン 0 や割り当てたことのないトークンなら `End`
-/// - 後: ブロックの場所 (消したブロックなら `None` の場所) と今のステートの表
-/// - 変える: ddraw
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&mut Ddraw, &str, u32, u32) -> Result<(&mut Option<StateBlock>, &[u32; 256]), End>)]
 fn block_slot<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32, token: u32) -> Result<(&'a mut Option<StateBlock>, &'a [u32; 256]), End> {
     let index = block_index(api, token)?;
@@ -91,13 +69,6 @@ fn block_slot<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32, token: u32
 }
 
 /// トークンを配列の番号に引く — 0 は実機でクラッシュするので契約違反とする。
-///
-/// # 契約
-/// - 拒む: トークン 0 なら `End`
-/// - 後: 配列の番号 (範囲の外れは呼び出し側が none として扱う)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&str, u32) -> Result<usize, End>)]
 fn block_index(api: &'static str, token: u32) -> Result<usize, End> {
     if token == 0 {
@@ -107,14 +78,6 @@ fn block_index(api: &'static str, token: u32) -> Result<usize, End> {
 }
 
 /// IDirect3DDevice7::BeginStateBlock。レンダーステートの録画を始める。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice7 のオブジェクトでないなら `End`
-/// - 後: 録画の外なら録画を始めて DD_OK。録画の最中なら 0x88760835
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32,)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn begin_state_block(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::BeginStateBlock";
@@ -127,15 +90,6 @@ pub(in crate::win::ddraw) fn begin_state_block(ctx: &mut Ctx<'_, '_, Ddraw>, (th
 }
 
 /// IDirect3DDevice7::EndStateBlock。録画を終えてトークンを出す。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice7 のオブジェクトでない、書けない出力先なら `End`
-/// - 後: 録画の最中ならトークン (1 からの連番) を書いて DD_OK。録画の外なら 0x88760836 で出力先は触らない
-///   (d3d7sb.golden の sb-end0-t)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 出力先の検査で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn end_state_block(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::EndStateBlock";
@@ -150,15 +104,6 @@ pub(in crate::win::ddraw) fn end_state_block(ctx: &mut Ctx<'_, '_, Ddraw>, (this
 }
 
 /// IDirect3DDevice7::CreateStateBlock。今の状態を種類で選んで撮り、トークンを出す。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice7 のオブジェクトでない、書けない出力先なら `End`
-/// - 後: 種類 0 から 3 なら今の状態を種類で選んで撮りトークンを書いて DD_OK。4 以上は E_INVALIDARG
-///   (d3d7sb.golden の sb-c4)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 出力先の検査で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn create_state_block(ctx: &mut Ctx<'_, '_, Ddraw>, (this, kind, out): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::CreateStateBlock";
@@ -174,16 +119,6 @@ pub(in crate::win::ddraw) fn create_state_block(ctx: &mut Ctx<'_, '_, Ddraw>, (t
 }
 
 /// IDirect3DDevice7::ApplyStateBlock。ブロックの状態を装置に戻す。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice7 のオブジェクトでないなら `End`。トークン 0 や割り当てたことのない
-///   トークンは実機でクラッシュするので `End`
-/// - 後: 生きているブロックなら録られたステートを装置に書いて DD_OK。消されたブロックは何もせず DD_OK
-///   (d3d7sb.golden の sb-delapp2)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn apply_state_block(ctx: &mut Ctx<'_, '_, Ddraw>, (this, token): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::ApplyStateBlock";
@@ -208,15 +143,6 @@ pub(in crate::win::ddraw) fn apply_state_block(ctx: &mut Ctx<'_, '_, Ddraw>, (th
 ///
 /// 種類のあるブロック (create で作った) は種類で選んで撮り直す。begin/end のブロックは
 /// 録られているステートの集合を保って今の値に更新する。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice7 のオブジェクトでないなら `End`。トークン 0 や割り当てたことのない
-///   トークンは `End`
-/// - 後: 生きているブロックなら撮り直して DD_OK。消されたブロックは何もせず DD_OK
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn capture_state_block(ctx: &mut Ctx<'_, '_, Ddraw>, (this, token): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::CaptureStateBlock";
@@ -237,16 +163,6 @@ pub(in crate::win::ddraw) fn capture_state_block(ctx: &mut Ctx<'_, '_, Ddraw>, (
 }
 
 /// IDirect3DDevice7::DeleteStateBlock。ブロックを消す。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice7 のオブジェクトでないなら `End`。トークン 0 や割り当てたことのない
-///   トークンは `End`
-/// - 後: 生きているブロックなら消して DD_OK。消されたブロックをもう一度消すと 0x88760834
-///   (d3d7sb.golden の sb-del2)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn delete_state_block(ctx: &mut Ctx<'_, '_, Ddraw>, (this, token): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::DeleteStateBlock";

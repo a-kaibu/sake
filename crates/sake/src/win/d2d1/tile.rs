@@ -38,9 +38,6 @@ impl Vertex {
     }
 
     /// 端からの距離のうち `side` が選ぶもの。
-    ///
-    /// # 契約
-    /// - 後: 左、右、上、下のどれかの距離
     const fn rest(&self, side: Side) -> Real {
         let [left, right, top, bottom] = self.rests;
         match side {

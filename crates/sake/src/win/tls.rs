@@ -18,11 +18,6 @@ pub enum TlsReason {
 
 impl TlsReason {
     /// 関数に渡す値。
-    ///
-    /// # 契約
-    /// - 後: TLS の関数と DllMain に渡す理由の値 (DLL_PROCESS_DETACH 0 から DLL_THREAD_DETACH 3)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (欄を返すだけ)
     #[flux_rs::spec(fn(Self) -> u32)]
     pub(super) const fn value(self) -> u32 {
         match self {

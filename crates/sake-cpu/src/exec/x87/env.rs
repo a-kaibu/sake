@@ -22,9 +22,6 @@ const SHORT_ENV_BYTES: usize = 14;
 pub(crate) const IMAGE_BYTES: usize = ENV_BYTES + 80;
 
 /// 形の環境のバイト数。
-///
-/// # 契約
-/// - 後: 32 ビットの形は 28、16 ビットの形は 14 @flux
 #[flux_rs::spec(fn(Layout[@l]) -> usize[if l == Layout::Bits32 || l == Layout::Real32 { 28 } else { 14 }])]
 const fn env_bytes(layout: Layout) -> usize {
     match layout {

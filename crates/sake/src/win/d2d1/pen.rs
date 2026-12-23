@@ -74,9 +74,6 @@ impl Way {
     }
 
     /// 同じ点か。
-    ///
-    /// # 契約
-    /// - 後: 横も縦も同じ値なら `true`
     pub(super) const fn meets(self, other: Way) -> bool {
         self.x.equals(other.x) && self.y.equals(other.y)
     }
@@ -125,9 +122,6 @@ pub(super) enum Stretch {
 
 impl Stretch {
     /// 終わりの点。
-    ///
-    /// # 契約
-    /// - 後: 続く線の始めの点
     pub(super) const fn end(&self) -> Way {
         match self {
             Stretch::Line(to) | Stretch::Curve([_, _, to]) => *to,

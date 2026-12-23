@@ -136,13 +136,7 @@ pub(super) fn mono_brush(api: &'static str, color: Rgb) -> Result<[Rgb; 2], End>
 const MONO_CHECKER_DARK: u8 = 0x7F;
 const MONO_CHECKER_LIGHT: u8 = 0x80;
 
-/// # 契約
-/// - 拒む: DC でない、画素を読むときに既定のビットマップか [`readable`] か dibits::copy が拒む形、照会時に画面形式の装置のビットマップ以外・0 以外の始めの行・DIB_PAL_COLORS・不正な BITMAPINFO なら End
-/// - 後: 画素を読むときは指定の形式へ走査線を写し、行数を返す。照会時はビット数が 0 なら見出し (幅、高さ、planes 1、32 ビット、BI_BITFIELDS、画素の長さ、他は 0) を書き、32 ビットの BI_BITFIELDS なら見出しに続く赤・緑・青のマスクを書く。最後のエラーは変えず、求めた行の数をビットマップの高さまでに切って返す
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 見出しを読むために借りる。書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 画素を読むときは指定の形式へ走査線を写し、行数を返す。照会時はビット数が 0 なら見出し (幅、高さ、planes 1、32 ビット、BI_BITFIELDS、画素の長さ、他は 0) を書き、32 ビットの BI_BITFIELDS なら見出しに続く赤・緑・青のマスクを書く。最後のエラーは変えず、求めた行の数をビットマップの高さまでに切って返す。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn get_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, bitmap, start, lines, bits, info, usage): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetDIBits";
@@ -240,14 +234,6 @@ fn readable(device: &Device, bits: u32) -> Result<dibits::Image<'static>, Gdi32C
 
 /// gdi32 の SetDIBits: バッファの画素を DIB セクションに写す。DC は色表の翻訳にしか要らず、
 /// 32 ビット同士なら NULL でも写せる (実機で測った規則)。
-///
-/// # 契約
-/// - 拒む: DC でないハンドル (NULL は除く)、DIB セクションでないビットマップ、`dibits::copy` の拒むものは `End`
-/// - 後: 走査線を写して写した行の数を返す。ビットマップが NULL なら 0
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — `dibits::copy` に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn set_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, bitmap, start, lines, bits, info, usage): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "SetDIBits";
@@ -264,13 +250,7 @@ fn set_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, bitmap, start, lines, bits, info
     dibits::copy(core.process, env, &dib.into(), dibits::Direction::Write, [start, lines, bits, info, usage])
 }
 
-/// # 契約
-/// - 拒む: DC でない、書けない出力先なら `End`
-/// - 後: 赤・緑・青の各 256 段の恒等の表 (段 i は i * 257) を書き、最後のエラーを 0 にして TRUE
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 赤・緑・青の各 256 段の恒等の表 (段 i は i * 257) を書き、最後のエラーを 0 にして TRUE。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
 fn get_device_gamma_ramp(ctx: &mut Ctx<'_, '_, Gdi>, (dc, ramp): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetDeviceGammaRamp";
@@ -505,12 +485,7 @@ pub(super) fn apply_screen_bits(device: &mut Device, bytes: &[u8]) {
     device.write_spare(0, bytes);
 }
 
-/// # 契約
-/// - 前: device は白黒の装置のビットマップ
-/// - 後: 行を 16 ビットにそろえ、上位ビットから 1 を白、0 を黒として展開する。足りないバイトに対応する画素は変えない
-/// - 変える: device
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+/// 行を 16 ビットにそろえ、上位ビットから 1 を白、0 を黒として展開する。足りないバイトに対応する画素は変えない。
 #[flux_rs::spec(fn(&mut Device, &[u8]))]
 pub(super) fn apply_mono_bits(device: &mut Device, bytes: &[u8]) {
     let row_bytes = mono_stride(device.width);

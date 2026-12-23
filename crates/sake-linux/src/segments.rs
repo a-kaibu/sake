@@ -82,9 +82,6 @@ struct Descriptor {
 
 impl Descriptor {
     /// 32 ビットの番地の全てを読み書きできるか。
-    ///
-    /// # 契約
-    /// - 後: 限界が 4 GiB で、上へ伸びる、書けるデータなら `true`
     const fn whole(self) -> bool {
         self.limit == LIMIT && self.flags & PAGES != 0 && self.flags & (CONTENTS | READ_ONLY) == 0
     }
@@ -115,10 +112,6 @@ pub struct Segments {
 }
 
 /// 番号 `entry` の記述子の、表の中の位置。
-///
-/// # 契約
-/// - 拒む: 利用者が書けない番号なら EINVAL
-/// - 後: 番号 12 から 14 の位置 0 から 2
 #[flux_rs::spec(fn(u32) -> Result<usize{v: v < 3}, Errno>)]
 const fn slot(entry: u32) -> Result<usize, Errno> {
     match entry {

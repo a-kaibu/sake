@@ -104,12 +104,6 @@ fn target(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, name: u32, chars: C
 }
 
 /// 版の情報の資源 `bytes` の長さを確かめる。
-///
-/// # 契約
-/// - 拒む: 65535 バイトを超えるか、根の節の wLength と違う長さなら `api` の `Unsupported`
-/// - 後: `bytes` そのもの
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
 #[flux_rs::spec(fn(&str, Vec<u8>) -> Result<Vec<u8>, End>)]
 pub(super) fn checked(api: &'static str, bytes: Vec<u8>) -> Result<Vec<u8>, End> {
     if bytes.len() > usize::from(u16::MAX) {

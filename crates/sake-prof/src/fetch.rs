@@ -25,9 +25,6 @@ use sha2::{Digest, Sha256};
 const DONE: &str = ".sake-done";
 
 /// 置き場の場所。
-///
-/// # 契約
-/// - 後: `chosen`、無ければ環境変数 SAKE_MIRROR_CACHE・XDG_CACHE_HOME/sake-mirror・HOME/.cache/sake-mirror の最初にあるもの、どれも無ければ ./sake-mirror
 pub fn cache_dir(chosen: Option<PathBuf>) -> PathBuf {
     let env = |name: &str| std::env::var_os(name).filter(|value| !value.is_empty()).map(PathBuf::from);
     chosen
@@ -38,11 +35,6 @@ pub fn cache_dir(chosen: Option<PathBuf>) -> PathBuf {
 }
 
 /// 外のコマンドを動かし、成功を確かめる。
-///
-/// # 契約
-/// - 拒む: 起こせないか失敗すれば、コマンドの名前と理由
-/// - 後: コマンドが成功した
-/// - 変える: 外のファイル
 fn run(command: &mut Command) -> Result<(), String> {
     let name = command.get_program().to_string_lossy().into_owned();
     let status = command.status().map_err(|error| format!("{name} を起こせない: {error}"))?;
@@ -50,12 +42,6 @@ fn run(command: &mut Command) -> Result<(), String> {
 }
 
 /// 索引を読む (無いか `refresh` なら目録を取って作る)。
-///
-/// # 契約
-/// - 拒む: 目録を取れない・読めない、索引を読み書きできなければ理由
-/// - 後: 落とせるファイルの行
-/// - 変える: 外のファイル (置き場の index.tsv)
-/// - 失敗: 変えうる 外のファイル — 置き場のディレクトリだけ作ることがある
 pub fn entries(cache: &Path, refresh: bool) -> Result<Vec<Entry>, String> {
     let path = cache.join("index.tsv");
     if !refresh && path.is_file() {
@@ -81,10 +67,6 @@ pub fn entries(cache: &Path, refresh: bool) -> Result<Vec<Entry>, String> {
 }
 
 /// ファイルの SHA-256 (小文字の 16 進) と大きさ。
-///
-/// # 契約
-/// - 拒む: 読めなければ理由
-/// - 後: 中身の SHA-256 と バイト数
 fn digest(path: &Path) -> Result<(String, u64), String> {
     let mut file = File::open(path).map_err(|error| format!("{}: {error}", path.display()))?;
     let mut hasher = Sha256::new();
@@ -101,12 +83,6 @@ fn digest(path: &Path) -> Result<(String, u64), String> {
 }
 
 /// ファイルを落とし、SHA-256 と大きさを確かめる (確かめたものがあればそれを使う)。
-///
-/// # 契約
-/// - 拒む: 取れない、SHA-256 か大きさが目録と違えば理由 (違う中身は消す)
-/// - 後: 確かめたファイルの場所
-/// - 変える: 外のファイル (置き場の files/)
-/// - 失敗: 変えうる 外のファイル — 途中の `.part` が残り、次は続きから取る
 pub fn download(cache: &Path, entry: &Entry) -> Result<PathBuf, String> {
     let files = cache.join("files");
     std::fs::create_dir_all(&files).map_err(|error| format!("{}: {error}", files.display()))?;
@@ -128,21 +104,11 @@ pub fn download(cache: &Path, entry: &Entry) -> Result<PathBuf, String> {
 }
 
 /// 7z の名前 (7z・7zz・7za の最初に動くもの)。
-///
-/// # 契約
-/// - 後: `-h` で起こせた最初の名前。どれも無ければ `None`
 fn seven_zip() -> Option<&'static str> {
     ["7z", "7zz", "7za"].into_iter().find(|name| Command::new(name).arg("-h").stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok())
 }
 
 /// 落としたファイルを置き場の games/ へ展開する (展開を終えていればそれを使う)。
-///
-/// # 契約
-/// - 前: `file` は `entry` の確かめたファイル
-/// - 拒む: 展開の道具が無いか失敗すれば理由
-/// - 後: 展開したディレクトリ (書庫でなければファイルを写したもの)
-/// - 変える: 外のファイル (置き場の games/)
-/// - 失敗: 変えうる 外のファイル — 展開の途中の中身が残り、次は初めから展開し直す
 pub fn extract(cache: &Path, entry: &Entry, file: &Path) -> Result<PathBuf, String> {
     let dir = cache.join("games").join(&entry.sha256);
     if dir.join(DONE).is_file() {
@@ -222,9 +188,6 @@ pub fn utf8_names(dir: &Path) -> Result<(), String> {
 }
 
 /// ディレクトリの下の実行ファイル (拡張子 exe) を大きい順に。
-///
-/// # 契約
-/// - 後: `dir` の下 (深さを問わない) の拡張子が exe (大小を区別しない) のファイルと大きさ、大きい順
 pub fn executables(dir: &Path) -> Vec<(PathBuf, u64)> {
     let mut found = Vec::new();
     let mut pending = vec![dir.to_path_buf()];

@@ -7,12 +7,6 @@ use crate::inst::{Data, FieldFill, Inst, Logic, MoveWide, Operand, SetFlags};
 use crate::state::Size;
 
 /// 即値を使うデータ処理の命令。
-///
-/// # 契約
-/// - 拒む: この CPU に無い組なら `None`
-/// - 後: 語が表す命令
-///
-/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
 #[flux_rs::spec(fn(u32) -> Option<Inst>)]
 pub(super) const fn decode(word: u32) -> Option<Inst> {
     let data = match field(word, 23, 3) {
@@ -31,11 +25,6 @@ pub(super) const fn decode(word: u32) -> Option<Inst> {
 }
 
 /// ADR と ADRP。
-///
-/// # 契約
-/// - 後: PC からの距離 (ADRP は 4096 倍) と書き込み先
-///
-/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
 #[flux_rs::spec(fn(u32) -> Data)]
 const fn address(word: u32) -> Data {
     let page = flag(word, 31);
@@ -44,11 +33,6 @@ const fn address(word: u32) -> Data {
 }
 
 /// 即値の足し算・引き算。
-///
-/// # 契約
-/// - 後: 語が表す命令 (フラグを書く形の 31 番は 0、書かない形の 31 番は SP)
-///
-/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
 #[flux_rs::spec(fn(u32) -> Data)]
 const fn add_sub(word: u32) -> Data {
     let imm = wide(field(word, 10, 12));
@@ -67,21 +51,12 @@ const fn add_sub(word: u32) -> Data {
 }
 
 /// フラグを書くかどうかのビットの意味。
-///
-/// # 契約
-/// - 後: `write` なら書く
 #[flux_rs::spec(fn(bool) -> SetFlags)]
 pub(super) const fn set_flags(write: bool) -> SetFlags {
     if write { SetFlags::Write } else { SetFlags::Keep }
 }
 
 /// 即値のビットごとの演算。
-///
-/// # 契約
-/// - 拒む: 即値の欄が値を表さなければ `None`
-/// - 後: 語が表す命令 (フラグを書く形の 31 番は 0、書かない形の 31 番は SP)
-///
-/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
 #[flux_rs::spec(fn(u32) -> Option<Data>)]
 const fn logic(word: u32) -> Option<Data> {
     let size = size(word);
@@ -97,11 +72,6 @@ const fn logic(word: u32) -> Option<Data> {
 }
 
 /// ビットごとの演算の種類 (ビット 29 と 30)。
-///
-/// # 契約
-/// - 後: 0 から順に AND・ORR・EOR・ANDS
-///
-/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
 #[flux_rs::spec(fn(u32) -> (Logic, SetFlags))]
 pub(super) const fn logic_kind(word: u32) -> (Logic, SetFlags) {
     match field(word, 29, 2) {
@@ -113,12 +83,6 @@ pub(super) const fn logic_kind(word: u32) -> (Logic, SetFlags) {
 }
 
 /// 16 ビットの即値を置く命令。
-///
-/// # 契約
-/// - 拒む: 種類の番号が 1 か、W で位置が 32 以上なら `None`
-/// - 後: 語が表す命令
-///
-/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
 #[flux_rs::spec(fn(u32) -> Option<Data>)]
 const fn move_wide(word: u32) -> Option<Data> {
     let op = match field(word, 29, 2) {
@@ -135,12 +99,6 @@ const fn move_wide(word: u32) -> Option<Data> {
 }
 
 /// ビット欄の移動。
-///
-/// # 契約
-/// - 拒む: 種類の番号が 3、N が sf と違う、位置が幅を越えるなら `None`
-/// - 後: 語が表す命令
-///
-/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
 #[flux_rs::spec(fn(u32) -> Option<Data>)]
 const fn bitfield(word: u32) -> Option<Data> {
     let fill = match field(word, 29, 2) {
@@ -157,12 +115,6 @@ const fn bitfield(word: u32) -> Option<Data> {
 }
 
 /// EXTR。
-///
-/// # 契約
-/// - 拒む: 種類の番号が 0 でない、N が sf と違う、位置が幅を越えるなら `None`
-/// - 後: 語が表す命令
-///
-/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
 #[flux_rs::spec(fn(u32) -> Option<Data>)]
 const fn extract(word: u32) -> Option<Data> {
     let (size, lsb): (Size, u32) = (size(word), field(word, 10, 6));

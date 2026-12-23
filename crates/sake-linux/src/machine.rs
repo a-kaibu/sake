@@ -45,10 +45,6 @@ pub trait Machine {
     type Region: Region;
 
     /// 内容を置く所を作り、実行を始める。
-    ///
-    /// # 契約
-    /// - 後: 何も置いていない所
-    /// - 変える: self
     fn begin(&mut self) -> Self::Region;
 
     /// CPU の機能の語 (AT_HWCAP)。
@@ -73,11 +69,6 @@ pub trait Machine {
     fn start(&mut self, entry: u64, pointer: u64) -> Result<(), End>;
 
     /// 次に実行する命令の番地。
-    ///
-    /// # 契約
-    /// - 後: 命令の失敗で止まった後なら、その命令の番地
-    ///
-    /// 篩型で絞らない: 番地はどの値でも
     #[flux_rs::spec(fn(&Self) -> u64)]
     fn pc(&self) -> u64;
 

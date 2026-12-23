@@ -193,13 +193,6 @@ fn ole_load_picture(ctx: &mut Ctx<'_, '_, Oleaut32>, (stream, size, run_mode, ii
 }
 
 /// 絵の状態。
-///
-/// # 契約
-/// - 拒む: 絵でなければ `End`
-/// - 後: その絵
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&Ctx<Oleaut32>, &str, u32) -> Result<Picture, End>)]
 fn picture(ctx: &Ctx<'_, '_, Oleaut32>, api: &'static str, this: u32) -> Result<Picture, End> {
     ctx.dll().pictures.counted_value(this).ok_or(unsupported(api, Oleaut32Case::NotPicture))
@@ -286,14 +279,6 @@ enum Side {
 }
 
 /// 絵の HIMETRIC の辺 `side` を `out` に書いて S_OK。
-///
-/// # 契約
-/// - 拒む: 絵でない、NULL か書けない出力先なら `End`
-/// - 後: HIMETRIC の幅か高さを書いて S_OK。最後のエラーは変えない
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u32, u32, Side) -> Result<Reply, End>)]
 fn himetric_out(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, this: u32, out: u32, side: Side) -> Result<Reply, End> {
     let (width, height) = picture(ctx, api, this)?.himetric;

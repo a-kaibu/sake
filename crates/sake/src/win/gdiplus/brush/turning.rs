@@ -12,12 +12,6 @@ use crate::win::gdiplus::status::Status;
 /// 行列を持つ筆の種類。
 pub(super) trait Turning: Kind {
     /// 筆の行列 (書き換える)。
-    ///
-    /// # 契約
-    /// - 後: 筆から塗る面への行列
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&mut Self) -> &mut Matrix)]
     fn turned(&mut self) -> &mut Matrix;
 }

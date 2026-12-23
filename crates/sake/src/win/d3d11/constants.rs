@@ -36,13 +36,6 @@ pub(super) const fn fits([first, count]: [u32; 2]) -> bool {
 }
 
 /// ポインタ `this` の、旗 `bind` を持つバッファ (NULL は空)。
-///
-/// # 契約
-/// - 拒む: NULL でもバッファでもないか、旗の無いバッファなら `End`
-/// - 後: バッファの番号
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Dxgi, &str, u32, u32) -> Result<Option<Id>, End>)]
 pub(super) fn buffer(dxgi: &Dxgi, api: &'static str, this: u32, bind: u32) -> Result<Option<Id>, End> {
     if this == 0 {

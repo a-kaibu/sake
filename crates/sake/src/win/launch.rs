@@ -78,12 +78,6 @@ pub enum Executable {
 
 impl Executable {
     /// 32 ビットのスタックの大きさ (予約の 0 は既定)。
-    ///
-    /// # 契約
-    /// - 拒む: 32 ビットに収まらない大きさなら `None`
-    /// - 後: PE なら頭の値、NE なら予約も確定も 0
-    ///
-    /// 篩型で絞らない: 値はファイルのまま
     #[flux_rs::spec(fn(&Self) -> Option<crate::pe::StackSizes>)]
     pub(super) fn stack(&self) -> Option<crate::pe::StackSizes> {
         match self {

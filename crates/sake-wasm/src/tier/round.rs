@@ -9,13 +9,6 @@ use super::{ENTRY, Tier, local};
 impl Tier<'_> {
     /// 次の周へ: 最後の statepoint の EIP がブロックの先頭で、実行量が残っていれば、周の入口を最後の
     /// statepoint にして先頭へ戻る (`state` の値は本筋で計算してある)。
-    ///
-    /// # 契約
-    /// - 前: `state` の値は本筋で計算してある @caller
-    /// - 後: 最後の statepoint の EIP がブロックの先頭で実行量が残っていれば、周の入口を最後の statepoint にして先頭へ戻る命令を足す
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Step, u32) -> ())]
     pub(super) fn again(&mut self, step: Step, count: u32) {
         let state = step.after();

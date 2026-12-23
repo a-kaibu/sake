@@ -71,12 +71,6 @@ pub(in crate::win::kernel32) const fn part(flag: u32) -> Option<(usize, usize)> 
 }
 
 /// `bytes` の `at` バイト目に語を書く。
-///
-/// # 契約
-/// - 後: 範囲の中なら `at` からの 4 バイトが `value`
-/// - 変える: bytes
-///
-/// 篩型で絞らない: 位置はどの値でも (範囲の外は書かない — パニックしない)
 #[flux_rs::spec(fn(&mut [u8], usize, u32))]
 fn put(bytes: &mut [u8], at: usize, value: u32) {
     if let Some(slot) = bytes.get_mut(at..at.saturating_add(4)) {
@@ -85,11 +79,6 @@ fn put(bytes: &mut [u8], at: usize, value: u32) {
 }
 
 /// `bytes` の `at` バイト目の語 (範囲の外は 0)。
-///
-/// # 契約
-/// - 後: `at` からの 4 バイトの値。範囲の外なら 0
-///
-/// 篩型で絞らない: 位置はどの値でも (範囲の外は 0 — パニックしない)
 #[flux_rs::spec(fn(&[u8], usize) -> u32)]
 fn word(bytes: &[u8], at: usize) -> u32 {
     bytes.get(at..at.saturating_add(4)).and_then(|slice| <[u8; 4]>::try_from(slice).ok()).map_or(0, u32::from_le_bytes)

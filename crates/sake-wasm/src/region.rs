@@ -64,11 +64,6 @@ pub fn starts<B: Bus>(bus: &mut B, eip: u32, gate: Option<Gate>, empty: Empty, l
 }
 
 /// 命令のバイトだけで決まる行き先。
-///
-/// # 契約
-/// - 後: 外形の targets のうち、あるもの
-///
-/// 篩型で絞らない: 番地はどの値でも
 #[flux_rs::spec(fn(Outline) -> _)]
 fn known(part: Outline) -> impl Iterator<Item = u32> {
     part.targets.into_iter().flatten()

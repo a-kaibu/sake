@@ -25,24 +25,12 @@ pub(super) struct Notes(Vec<u8>);
 
 impl Notes {
     /// `text` を続けて書く。
-    ///
-    /// # 契約
-    /// - 変える: self
-    /// - 後: 終わりに `text` が付く
-    ///
-    /// 篩型で絞らない: 文字はどの値でも
     #[flux_rs::spec(fn(&mut Self, &[u8]))]
     fn push(&mut self, text: &[u8]) {
         self.0.extend_from_slice(text);
     }
 
     /// 注釈の一行 `text` を書く。
-    ///
-    /// # 契約
-    /// - 変える: self
-    /// - 後: `//` と `text` と改行が付く
-    ///
-    /// 篩型で絞らない: 文はどの値でも
     #[flux_rs::spec(fn(&mut Self, &str))]
     pub(super) fn line(&mut self, text: &str) {
         self.push(b"//");
@@ -51,12 +39,6 @@ impl Notes {
     }
 
     /// 名前 `name` を `width` 字に左寄せし、`rest` を続けた一行を書く。
-    ///
-    /// # 契約
-    /// - 変える: self
-    /// - 後: `// `・`head`・名前・足りない分の空白・`rest`・改行が付く。長い名前は切らない
-    ///
-    /// 篩型で絞らない: 名前はどの値でも
     #[flux_rs::spec(fn(&mut Self, &str, &[u8], usize, &str))]
     pub(super) fn row(&mut self, head: &str, name: &[u8], width: usize, rest: &str) {
         self.push(b"// ");
@@ -69,11 +51,6 @@ impl Notes {
 }
 
 /// `depth` 段の字下げ。
-///
-/// # 契約
-/// - 後: 3 字と、一段ごとに 4 字の空白
-///
-/// 篩型で絞らない: 段はどの値でも
 #[flux_rs::spec(fn(usize) -> String)]
 fn indent(depth: usize) -> String {
     ["   ".to_owned(), "    ".repeat(depth)].concat()

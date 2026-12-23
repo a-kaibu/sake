@@ -62,14 +62,7 @@ pub(super) fn set_texture(ctx: &mut Ctx<'_, '_, Ddraw>, (this, stage, texture): 
     Ok(Reply::Return(DD_OK))
 }
 
-/// # 契約
-/// - 拒む: IDirect3DDevice7 のオブジェクトでない、NULL の出力先、書けない出力先なら `End`
-/// - 後: DD_OK で値は書いたもの、無ければ既定。実機は検査しない — 段 99 もステート 99 も
-///   0 も DD_OK (d3d7tss.golden)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書き出しの途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// DD_OK で値は書いたもの、無ければ既定。実機は検査しない — 段 99 もステート 99 も。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_texture_stage_state(ctx: &mut Ctx<'_, '_, Ddraw>, (this, stage, index, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::GetTextureStageState";
@@ -96,13 +89,7 @@ pub(super) const fn written(index: u32) -> [Option<u32>; 3] {
     if index == 12 { [Some(12), Some(13), Some(14)] } else { [Some(index), None, None] }
 }
 
-/// # 契約
-/// - 拒む: IDirect3DDevice7 のオブジェクトでないなら `End`
-/// - 後: DD_OK で値は覚えた。実機は検査しない — 段 99 もステート 99 も DD_OK (d3d7tss.golden)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// DD_OK で値は覚えた。実機は検査しない — 段 99 もステート 99 も DD_OK (d3d7tss.golden)。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn set_texture_stage_state(ctx: &mut Ctx<'_, '_, Ddraw>, (this, stage, index, value): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::SetTextureStageState";

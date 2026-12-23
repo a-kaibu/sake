@@ -16,22 +16,12 @@ use sake_cpu::{RegBits, RegRef};
 pub struct LiftedMmx(Mmx);
 
 /// MM レジスタ `i` のビット。
-///
-/// # 契約
-/// - 後: 1 << (i の下位 3 ビット)
-///
-/// 篩型で絞らない: 番号は下位 3 ビットだけを使うので全ての値を受け付ける
 #[flux_rs::spec(fn(RegBits) -> u8)]
 const fn bit(i: RegBits) -> u8 {
     1u8 << (i & 7)
 }
 
 /// 相手 `mm` が MM レジスタならそのビット。
-///
-/// # 契約
-/// - 後: MM レジスタならそのビット、メモリなら 0
-///
-/// 篩型で絞らない: ビットの並びはどの値でも
 #[flux_rs::spec(fn(Mm) -> u8)]
 const fn mm(mm: Mm) -> u8 {
     match mm {
@@ -41,11 +31,6 @@ const fn mm(mm: Mm) -> u8 {
 }
 
 /// 二つの相手 `dst` と `src` の値による MM レジスタのビット。`cancels` なら、同じレジスタどうしの結果は値によらない。
-///
-/// # 契約
-/// - 後: 二つの相手のビット (cancels で同じ MM レジスタなら 0)
-///
-/// 篩型で絞らない: ビットの並びはどの値でも
 #[flux_rs::spec(fn(RegBits, Mm, bool) -> u8)]
 const fn operands(dst: RegBits, src: Mm, cancels: bool) -> u8 {
     if cancels && mm(src) == bit(dst) { 0 } else { bit(dst) | mm(src) }

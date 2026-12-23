@@ -59,22 +59,12 @@ struct Lent {
 
 impl Lent {
     /// ゲストのメモリの語の並びから。
-    ///
-    /// # 契約
-    /// - 後: 語の並びの順の欄
-    ///
-    /// 篩型で絞らない: 語はどの値でも
     #[flux_rs::spec(fn([u32; 6]) -> Lent)]
     const fn of([width, height, stride, format, scan0, kept]: [u32; 6]) -> Lent {
         Lent { width, height, stride, format, scan0, kept }
     }
 
     /// ゲストのメモリの語の並び。
-    ///
-    /// # 契約
-    /// - 後: [`Lent::of`] の逆
-    ///
-    /// 篩型で絞らない: 語はどの値でも
     #[flux_rs::spec(fn(Lent) -> [u32; 6])]
     const fn words(self) -> [u32; 6] {
         [self.width, self.height, self.stride, self.format, self.scan0, self.kept]

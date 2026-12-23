@@ -57,12 +57,6 @@ pub(super) struct Program {
 }
 
 /// `bytes` の `at` からの 4 バイトの語。
-///
-/// # 契約
-/// - 拒む: 外なら `None`
-/// - 後: リトルエンディアンの語
-///
-/// 篩型で絞らない: 位置はどの値でも (外は拒む)
 #[flux_rs::spec(fn(&[u8], usize) -> Option<u32>)]
 fn word(bytes: &[u8], at: usize) -> Option<u32> {
     let found = bytes.get(at..at.checked_add(4)?)?;
@@ -70,12 +64,6 @@ fn word(bytes: &[u8], at: usize) -> Option<u32> {
 }
 
 /// [`word`] の、位置として使う値。
-///
-/// # 契約
-/// - 拒む: 外なら `None`
-/// - 後: 語の値
-///
-/// 篩型で絞らない: 位置はどの値でも (外は拒む)
 #[flux_rs::spec(fn(&[u8], usize) -> Option<usize>)]
 fn place(bytes: &[u8], at: usize) -> Option<usize> {
     usize::try_from(word(bytes, at)?).ok()

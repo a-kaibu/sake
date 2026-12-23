@@ -39,11 +39,6 @@ macro_rules! own {
 }
 
 /// 引数の幅だけを変えて kernel32 の `to` を呼ぶ行。
-///
-/// # 契約
-/// - 後: 引数の幅だけを変えて kernel32 の `to` を呼ぶ行
-///
-/// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
 #[flux_rs::spec(fn(&str, &[Param], &str) -> Api16)]
 const fn thunk(name: &'static str, params: &'static [Param], to: &'static str) -> Api16 {
     Api16 { module: "KERNEL", name, params, call: Call::Thunk { dll: Kernel32, name: to, answer: Outcome::Plain } }

@@ -121,12 +121,6 @@ struct Marks {
 
 impl Marks {
     /// 符号を一つ読む。
-    ///
-    /// # 契約
-    /// - 後: 符号も括弧も前に無く、次が符号なら読み進めて真
-    /// - 変える: self, cursor
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&mut Self, &mut Cursor) -> bool)]
     fn sign(&mut self, cursor: &mut Cursor<'_>) -> bool {
         let minus = cursor.ascii() == Some(b'-');
@@ -139,12 +133,6 @@ impl Marks {
     }
 
     /// 開く括弧を一つ読む。
-    ///
-    /// # 契約
-    /// - 後: 符号も括弧も前に無く、次が括弧なら読み進めて真
-    /// - 変える: self, cursor
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&mut Self, &mut Cursor) -> bool)]
     fn parenthesis(&mut self, cursor: &mut Cursor<'_>) -> bool {
         if self.signed || self.open || !cursor.word("(") {

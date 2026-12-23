@@ -103,11 +103,6 @@ impl Shape {
 }
 
 /// 値の下の 32 ビット。
-///
-/// # 契約
-/// - 後: 2 の 32 乗で割った余り
-///
-/// 篩型で絞らない: 値はどれでも (下の半分を取るだけ)
 #[flux_rs::spec(fn(u64) -> [u8; 4])]
 const fn low(value: u64) -> [u8; 4] {
     let [a, b, c, d, ..] = value.to_le_bytes();
@@ -115,11 +110,6 @@ const fn low(value: u64) -> [u8; 4] {
 }
 
 /// 値の下の 16 ビット。
-///
-/// # 契約
-/// - 後: 2 の 16 乗で割った余り
-///
-/// 篩型で絞らない: 値はどれでも (下の半分を取るだけ)
 #[flux_rs::spec(fn(u32) -> [u8; 2])]
 const fn half(value: u32) -> [u8; 2] {
     let [a, b, ..] = value.to_le_bytes();

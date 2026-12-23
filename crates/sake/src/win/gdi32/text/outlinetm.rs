@@ -233,11 +233,6 @@ pub(super) fn wide_whole(face: &Face, ppem: u32, bold: bool, text: &[u8], code_p
 }
 
 /// 初めの DWORD (otmSize) を `size` にする。
-///
-/// # 契約
-/// - 後: 初めの 4 バイトが `size` で、後ろは同じ
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (初めを書き換えるだけ)
 #[flux_rs::spec(fn(Vec<u8>, u32) -> Vec<u8>)]
 fn sized_bytes(mut bytes: Vec<u8>, size: u32) -> Vec<u8> {
     for (slot, byte) in bytes.iter_mut().zip(size.to_le_bytes()) {

@@ -154,12 +154,6 @@ impl List {
 }
 
 /// コンボボックス `hwnd` の一覧。
-///
-/// # 契約
-/// - 拒む: コンボボックスでなければ内部の不変条件の違反
-/// - 後: その一覧
-/// - 変える: user.windows
-/// - 失敗: 何も変えない
 fn list(user: &mut User, hwnd: Hwnd) -> Result<&mut List, End> {
     match user.windows.get_mut(&hwnd).map(|window| &mut window.role) {
         Some(Role::Control(Control { kind: Kind::ComboBox { list, .. }, .. })) => Ok(list),

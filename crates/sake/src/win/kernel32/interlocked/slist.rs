@@ -95,12 +95,6 @@ impl Head {
 }
 
 /// `head` の頭を読む。
-///
-/// # 契約
-/// - 拒む: 読めなければアクセス違反の返事
-/// - 後: 頭の 8 バイトの [`Head`]
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
 fn read(ctx: &mut Ctx<'_, '_, Kernel32>, head: Va) -> Result<Result<Head, Reply>, End> {
     Ok(ctx.read_or_raise::<[u8; super::SLIST_HEADER]>(head)?.map(Head::of))
 }

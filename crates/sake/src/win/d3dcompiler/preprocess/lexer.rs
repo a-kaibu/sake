@@ -87,57 +87,30 @@ impl Lexer {
     }
 
     /// 置き場 `source` を、名前 `name` のソースとして読み始める。
-    ///
-    /// # 契約
-    /// - 後: 1 行 1 桁目から
-    ///
-    /// 篩型で絞らない: 番号は置き場が渡したもの
     #[flux_rs::spec(fn(u32, Name, Blame) -> Self)]
     pub(super) const fn new(source: u32, name: Name, blame: Blame) -> Self {
         Self { source, at: 0, origin: 0, line: 1, name, last: (1, 1), quiet: false, gap: false, blame }
     }
 
     /// 今の位置の桁。
-    ///
-    /// # 契約
-    /// - 後: 行の先頭が 1
-    ///
-    /// 篩型で絞らない: 行の先頭は今の位置より後ろに来ない
     #[flux_rs::spec(fn(&Self) -> u32)]
     const fn column(&self) -> u32 {
         self.at.wrapping_sub(self.origin).wrapping_add(1)
     }
 
     /// 残り。
-    ///
-    /// # 契約
-    /// - 後: 今の位置からの中身
-    ///
-    /// 篩型で絞らない: 位置は中身の中
     #[flux_rs::spec(fn(&Self, &Sources) -> &[u8])]
     fn rest<'a>(&self, sources: &'a Sources) -> &'a [u8] {
         sources.rest(self.source, self.at)
     }
 
     /// `size` バイト進む。
-    ///
-    /// # 契約
-    /// - 後: 位置が進む
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 長さは残りの中
     #[flux_rs::spec(fn(&mut Self, usize))]
     fn skip(&mut self, size: usize) {
         self.at = self.at.saturating_add(len32(size).unwrap_or(u32::MAX));
     }
 
     /// `size` バイト進んで、次の行に入る。
-    ///
-    /// # 契約
-    /// - 後: 行が 1 つ増え、桁が 1 に戻る
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 長さは残りの中
     #[flux_rs::spec(fn(&mut Self, usize))]
     fn wrap(&mut self, size: usize) {
         self.skip(size);
@@ -381,35 +354,18 @@ impl Lexer {
     }
 
     /// 次のバイトが `(` か。
-    ///
-    /// # 契約
-    /// - 後: 空白を挟めば偽
-    ///
-    /// 篩型で絞らない: 中身はどの値でも
     #[flux_rs::spec(fn(&Self, &Sources) -> bool)]
     pub(super) fn touches(&self, sources: &Sources) -> bool {
         self.rest(sources).first() == Some(&b'(')
     }
 
     /// 前の字句との間を読み終えて、次の字句のために戻す。
-    ///
-    /// # 契約
-    /// - 後: 間があれば [`Join::Spaced`]
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&mut Self) -> Join)]
     const fn join(&mut self) -> Join {
         if core::mem::replace(&mut self.gap, false) { Join::Spaced } else { Join::Tight }
     }
 
     /// 今の位置の `size` バイトを、種類 `kind` の字句にする。
-    ///
-    /// # 契約
-    /// - 後: 位置は先頭と終わりの桁。[`Kind::Quote`] だけは先頭の 1 桁
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 長さは残りの中
     #[flux_rs::spec(fn(&mut Self, usize, Kind) -> Token)]
     fn take(&mut self, size: usize, kind: Kind) -> Token {
         let (start, line, first) = (self.at, self.line, self.column());
@@ -418,12 +374,6 @@ impl Lexer {
     }
 
     /// 範囲 `text` の、`from` から今の位置までの字句。
-    ///
-    /// # 契約
-    /// - 後: 今の位置の手前を終わりの桁にする
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 範囲は今までに読んだもの
     #[flux_rs::spec(fn(&mut Self, Kind, (u32, u32), (u32, u32)) -> Token)]
     fn token(&mut self, kind: Kind, text: (u32, u32), from: (u32, u32)) -> Token {
         let (line, first) = from;
@@ -440,11 +390,6 @@ impl Lexer {
     }
 
     /// 文字の無い字句。
-    ///
-    /// # 契約
-    /// - 後: 種類と位置だけの字句
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     #[flux_rs::spec(fn(&Self, Kind, (u32, u32)) -> Token)]
     const fn empty(&self, kind: Kind, at: (u32, u32)) -> Token {
         Token {

@@ -10,12 +10,6 @@ use crate::win::callback::After;
 mod proofs;
 
 /// 読み出しの終端から、ゲストに渡せるバイト列を取り出す。
-///
-/// # 契約
-/// - 拒む: 成功の終端で、届いた内容が報告された転送量より短いなら状態の誤り
-/// - 後: 失敗の終端ならコピー無し。成功なら報告された転送量と同じ長さの、届いた内容の先頭
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[u8], u32, bool) -> Result<Option<&[u8]>, End>)]
 fn completed_read_prefix(data: &[u8], done: u32, failed: bool) -> Result<Option<&[u8]>, End> {
     if failed {
@@ -40,13 +34,6 @@ pub(super) const fn time_stamp_count(now: kome::Instant) -> u64 {
 }
 
 /// x86 の 64 ビット整数を戻す二語 (EAX、EDX の順)。
-///
-/// # 契約
-/// - 拒む: なし
-/// - 後: 下位と上位の 32 ビット。上位を 32 ビット左へずらして下位と合わせると元の値になる
-/// - 変える: なし
-///
-/// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
 #[flux_rs::spec(fn(u64) -> (u32, u32))]
 pub(super) const fn return_words_64(value: u64) -> (u32, u32) {
     let [b0, b1, b2, b3, b4, b5, b6, b7] = value.to_le_bytes();
@@ -55,13 +42,6 @@ pub(super) const fn return_words_64(value: u64) -> (u32, u32) {
 
 impl Windows {
     /// 音のサービスのスレッドを一件進める。
-    ///
-    /// # 契約
-    /// - 前: `thread` は音のサービスのスレッド @caller
-    /// - 拒む: 担当するサービスの拒むものなら `End`
-    /// - 後: DirectSound のスレッドなら通知を、動画のスレッドなら動画を、winmm の他のスレッドなら音の通知を進める
-    /// - 変える: env, self
-    /// - 失敗: 変えうる env, self — サービスの途中で止まる
     fn wave_service(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<Reply, End> {
         if self.dsound.services.contains_key(&thread) {
             dsound::notify::service(self, env, thread)
@@ -157,14 +137,6 @@ impl Windows {
     }
 
     /// 関数から `value` を返して、スレッドを実行待ちへ戻す。
-    ///
-    /// # 契約
-    /// - 拒む: スレッドの状態が無い、またはスレッドを続けられなければ `End`
-    /// - 後: EAX を `value`、ESP と EIP を枠 `frame` にして、スレッドを実行待ちへ戻す
-    /// - 変える: env, self.core
-    /// - 失敗: 変えうる self.core — レジスタを書いた後でスレッドを続けられずに止まる
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, Frame, u32) -> Result<(), End>)]
     pub(super) fn resume(&mut self, env: &mut Env<'_>, thread: ThreadId, frame: Frame, value: u32) -> Result<(), End> {
         let cpu = &mut self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
@@ -176,14 +148,6 @@ impl Windows {
     }
 
     /// x86 の整数の戻り値を EDX:EAX に書き、スレッドを実行待ちへ戻す。
-    ///
-    /// # 契約
-    /// - 拒む: スレッドの状態が無い、またはスレッドを続けられなければ `End`
-    /// - 後: EDX:EAX を上位と下位の 32 ビット、ESP と EIP を枠 `frame` にして、スレッドを実行待ちへ戻す
-    /// - 変える: env, self.core
-    /// - 失敗: 変えうる self.core — レジスタを書いた後でスレッドを続けられずに止まる
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, Frame, u64) -> Result<(), End>)]
     pub(super) fn resume64(&mut self, env: &mut Env<'_>, thread: ThreadId, frame: Frame, value: u64) -> Result<(), End> {
         let (low, high) = return_words_64(value);
@@ -518,12 +482,6 @@ impl Windows {
     }
 
     /// ファイル全体の読み取り `io` を待つ状態を、頼んだ DLL `reader` の側で忘れる。
-    ///
-    /// # 契約
-    /// - 後: ファイルを互換層が開いたのなら真、ゲストのハンドルのファイル (写像の元) なら偽
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどれでも (無ければ何も消さない)
     #[flux_rs::spec(fn(&mut Self, Whole, IoId) -> bool)]
     fn forget_reading(&mut self, reader: Whole, io: IoId) -> bool {
         match reader {

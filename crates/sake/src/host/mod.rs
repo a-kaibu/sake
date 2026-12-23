@@ -453,12 +453,6 @@ pub struct Finished {
 /// [`Immediate`] (名前空間と時計) としてだけ借り、読み書きは kome の I/O 要求を通す ([`Transfers`] は実行統括だけが呼ぶ)。
 pub trait Namespace {
     /// ファイルを開く。
-    ///
-    /// # 契約
-    /// - 拒む: 無い、道筋が無い、許されない、ディレクトリ、既にある、他の失敗を `StorageError` で返す
-    /// - 後: 開いたファイルの識別と長さ。求めれば作るか切り詰める
-    /// - 変える: self, 外のファイル
-    /// - 失敗: 変えうる self, 外のファイル — 記録係や台本は失敗の答えも記録し消費する。実ホストは作るか切り詰めた後で止まりうる
     fn open(&mut self, path: &HostPath, how: OpenHow) -> Result<Opened, StorageError>;
     /// ディレクトリを作るか、ディレクトリかファイルを消す。
     ///
@@ -488,47 +482,20 @@ pub trait Namespace {
     /// - 失敗: 変えうる self — 記録係や台本は失敗の答えも記録し消費する
     fn list(&mut self, path: &HostPath) -> Result<Vec<Listed>, StorageError>;
     /// ファイルを閉じる。未完了の要求が残っていてもよい。
-    ///
-    /// # 契約
-    /// - 後: ファイルを閉じる。未完了の要求が残っていてもよく、その終端は後で [`Transfers::poll`] が返す
-    /// - 変える: self
     fn close(&mut self, file: FileToken);
 }
 
 /// 記憶域の読み書き: kome の I/O 要求の転送を始め、取り消し、終端を受け取る。実行統括 ([`crate::run`]) だけが呼ぶ。
 pub trait Transfers {
     /// 要求を始める。結果は [`Transfers::poll`] で返す。
-    ///
-    /// # 契約
-    /// - 後: 要求を始める。終端は後で [`Transfers::poll`] が一度だけ返す。書き込みはホストのファイルを変えうる
-    /// - 変える: self, 外のファイル
     fn submit(&mut self, ticket: Ticket, transfer: Transfer, now: Instant);
     /// 取消を求める。取消の完了ではない。結果は [`Transfers::poll`] で返す。
-    ///
-    /// # 契約
-    /// - 後: 取消を求める。取消の完了ではなく、終端は後で [`Transfers::poll`] が返す
-    /// - 変える: self
     fn cancel(&mut self, io: IoId, now: Instant);
     /// `now` までに終端した要求を一つ取り出す。
-    ///
-    /// # 契約
-    /// - 拒む: `now` までに終端した要求が無ければ `None`
-    /// - 後: `now` までに終端した要求を一つ取り出す
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 記録係や再生係は無いという答えも記録し消費する
     fn poll(&mut self, now: Instant) -> Option<Finished>;
     /// 待っている要求がいつ終端するか。
-    ///
-    /// # 契約
-    /// - 後: 待っている要求が無ければ [`Ready::Idle`]、終端の時刻の分かる要求があればその最も早い時刻 (終端していれば過ぎた時刻) の [`Ready::At`]、待っている要求の終端の時刻がどれも分からなければ [`Ready::Pending`]
-    /// - 変える: self
     fn next_ready(&mut self) -> Ready;
     /// 待っている要求のどれかが終端するか、`until` (`None` なら限り無し) が来るまで待つ。
-    ///
-    /// # 契約
-    /// - 前: 待っている要求があるか、`until` がある
-    /// - 後: 要求のどれかが終端したか、`until` が来た (既に終端した要求があればすぐ戻る)
-    /// - 変える: self
     fn await_ready(&mut self, until: Option<Instant>);
 }
 
@@ -656,28 +623,12 @@ impl Drawn {
 /// 単調時刻と壁時計。
 pub trait Clock {
     /// 現在の時刻。
-    ///
-    /// # 契約
-    /// - 後: 今の単調時刻 (前に返した時刻より前にならない)
-    /// - 変える: self
     fn now(&mut self) -> Instant;
     /// 現在の壁時計。単調時刻と違い、戻ることも飛ぶこともある。
-    ///
-    /// # 契約
-    /// - 後: 今の壁時計 (戻ることも飛ぶこともある)
-    /// - 変える: self
     fn wall(&mut self) -> WallClock;
     /// `at` まで待つ。
-    ///
-    /// # 契約
-    /// - 後: `at` まで待つ (既に過ぎていればすぐ戻る)
-    /// - 変える: self
     fn sleep_until(&mut self, at: Instant);
     /// ゲストの命令を実行したことと、その前に互換層がゲストの代わりに画素を写したことを知らせる。
-    ///
-    /// # 契約
-    /// - 後: 前に知らせた後の仕事 `work` を受け取る
-    /// - 変える: self
     fn ran(&mut self, work: Work);
 }
 
@@ -693,14 +644,6 @@ pub enum Stream {
 /// コンソール。
 pub trait Console {
     /// `bytes` を全部書く。
-    ///
-    /// # 契約
-    /// - 拒む: 書けなければ `StorageError`
-    /// - 後: `bytes` を全て流れへ書いた
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 途中まで書いたか、記録係や台本が失敗の答えを記録し消費する
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (書くだけ)
     #[flux_rs::spec(fn(&mut Self, Stream, &[u8]) -> Result<(), StorageError>)]
     fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError>;
 }
@@ -710,17 +653,9 @@ pub trait Control {
     /// 新しく始める実行の識別。同じホストが前に返した識別とは違う値を返す。実行統括は、この
     /// 識別で kome の資源と I/O 要求を発行するので、前の実行が出した要求の (取消の後に遅れて
     /// 届いた) 終端を、新しい実行の要求と取り違えない。
-    ///
-    /// # 契約
-    /// - 後: 同じホストが前に返したものとは違う、新しい実行の識別
-    /// - 変える: self
     fn begin(&mut self) -> InstanceId;
     /// ホストがこれ以上の実行を受け付けない (再生が記録と食い違った、など)。実行統括は
     /// 次の判断の前に確かめ、[`crate::end::End::Halted`] で止める。
-    ///
-    /// # 契約
-    /// - 後: ホストがこれ以上の実行を受け付けないか
-    /// - 変える: self
     fn halted(&mut self) -> bool;
 }
 
@@ -887,10 +822,6 @@ pub enum Sound {
 /// (callback は確保せず、積まれたサンプルを取り出すだけ)。
 pub trait Speaker {
     /// 鳴らした音を受け取る。
-    ///
-    /// # 契約
-    /// - 後: 鳴らした音を受け取る
-    /// - 変える: self
     fn sound(&mut self, sound: Sound);
 }
 
@@ -974,10 +905,6 @@ impl Shown {
 /// 画面の出力先。
 pub trait Screen {
     /// 見せた画面を受け取る。
-    ///
-    /// # 契約
-    /// - 後: 見せた画面を受け取る
-    /// - 変える: self
     fn frame(&mut self, frame: Frame);
 }
 

@@ -141,9 +141,6 @@ enum Halt {
 
 impl From<D3dx9Case> for Halt {
     /// 測っていない使い方。
-    ///
-    /// # 契約
-    /// - 後: `Case`
     fn from(case: D3dx9Case) -> Halt {
         Halt::Case(case)
     }

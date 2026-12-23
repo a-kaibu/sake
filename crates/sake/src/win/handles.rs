@@ -91,11 +91,7 @@ pub struct Handles {
 }
 
 impl Handles {
-    /// # 契約
-    /// - 拒む: 0 から 3 (下位 2 ビットを除いて 0) なら `None`
-    /// - 後: 数値の下位 2 ビットを除いた 4 の単位から 1 を引いた添字
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    /// 数値の下位 2 ビットを除いた 4 の単位から 1 を引いた添字。
     #[flux_rs::spec(fn(Handle) -> Option<usize>)]
     fn index(handle: Handle) -> Option<usize> {
         usize::try_from(handle.0 >> 2).ok()?.checked_sub(1)

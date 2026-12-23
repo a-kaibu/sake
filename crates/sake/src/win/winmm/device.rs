@@ -121,11 +121,6 @@ impl Pcm {
     }
 
     /// `nanos` の間に消費するバイト数 (整数のフレーム)。
-    ///
-    /// # 契約
-    /// - 後: `nanos` の間に鳴る整数のフレームのバイト数 (切り捨て、u64 の上限で止まる)
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(Self, u64) -> u64)]
     pub(super) fn bytes_in(self, nanos: u64) -> u64 {
         let frames = u128::from(nanos).saturating_mul(u128::from(self.rate)) / NANOS;
@@ -133,11 +128,6 @@ impl Pcm {
     }
 
     /// `bytes` を消費し終えるまでのナノ秒 (切り上げ)。
-    ///
-    /// # 契約
-    /// - 後: `bytes` を鳴らし終えるまでのナノ秒 (フレームへ切り上げ、時間も切り上げ、u64 の上限で止まる)。`bytes_in` で戻せば `bytes` 以上
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(Self, u64) -> u64)]
     pub(super) fn nanos_for(self, bytes: u64) -> u64 {
         let frames = u128::from(bytes).div_ceil(u128::from(self.block));

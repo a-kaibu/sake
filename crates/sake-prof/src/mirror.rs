@@ -106,20 +106,12 @@ struct Reader<R> {
 
 impl<R: BufRead> Reader<R> {
     /// 次のバイトを見る (進めない)。
-    ///
-    /// # 契約
-    /// - 拒む: 読めなければ理由
-    /// - 後: 次のバイト。終わりなら `None`
     fn peek(&mut self) -> Result<Option<u8>, String> {
         let buffer = self.input.fill_buf().map_err(|error| format!("目録を読めない: {error}"))?;
         Ok(buffer.first().copied())
     }
 
     /// 次のバイトを読む。
-    ///
-    /// # 契約
-    /// - 拒む: 読めないか終わりなら理由
-    /// - 後: 次のバイト (一つ進める)
     fn byte(&mut self) -> Result<u8, String> {
         let byte = self.peek()?.ok_or_else(|| format!("目録が {} バイト目で途切れた", self.offset))?;
         self.input.consume(1);
@@ -128,10 +120,6 @@ impl<R: BufRead> Reader<R> {
     }
 
     /// 空白を飛ばして次のバイトを見る。
-    ///
-    /// # 契約
-    /// - 拒む: 読めないか終わりなら理由
-    /// - 後: 空白でない次のバイト (進めない)
     fn next(&mut self) -> Result<u8, String> {
         loop {
             match self.peek()? {
@@ -145,10 +133,6 @@ impl<R: BufRead> Reader<R> {
     }
 
     /// 空白を飛ばして `expected` を読む。
-    ///
-    /// # 契約
-    /// - 拒む: 違うバイトなら位置と理由
-    /// - 後: 一つ進める
     fn expect(&mut self, expected: u8) -> Result<(), String> {
         let byte = self.next()?;
         if byte != expected {
@@ -158,10 +142,6 @@ impl<R: BufRead> Reader<R> {
     }
 
     /// 4 桁の 16 進 (`\u` の後)。
-    ///
-    /// # 契約
-    /// - 拒む: 16 進でなければ理由
-    /// - 後: その値
     fn hex4(&mut self) -> Result<u32, String> {
         let mut value = 0u32;
         for _ in 0..4 {
@@ -220,10 +200,6 @@ impl<R: BufRead> Reader<R> {
     }
 
     /// 文字の並び (`true`・`false`・`null`・数) を読む。
-    ///
-    /// # 契約
-    /// - 拒む: 並びが空なら理由
-    /// - 後: 区切り (`,`・`]`・`}`・空白) の前までの並び
     fn word(&mut self) -> Result<String, String> {
         let mut word = String::new();
         while let Some(byte) = self.peek()? {
@@ -239,10 +215,6 @@ impl<R: BufRead> Reader<R> {
     }
 
     /// `open` から `close` までの、`,` で区切った要素ごとに `each` を呼ぶ (`what` は誤りに書く入れ物の名前)。
-    ///
-    /// # 契約
-    /// - 拒む: その形でないか `each` が拒めば理由
-    /// - 後: 要素ごとに順に `each` を呼んだ
     fn delimited(&mut self, open: u8, close: u8, what: &str, mut each: impl FnMut(&mut Self) -> Result<(), String>) -> Result<(), String> {
         self.expect(open)?;
         if self.next()? == close {
@@ -261,19 +233,11 @@ impl<R: BufRead> Reader<R> {
     }
 
     /// 配列の要素ごとに `each` を呼ぶ (`[` から `]` まで)。
-    ///
-    /// # 契約
-    /// - 拒む: 配列の形でないか `each` が拒めば理由
-    /// - 後: 要素ごとに順に `each` を呼んだ
     fn list(&mut self, each: impl FnMut(&mut Self) -> Result<(), String>) -> Result<(), String> {
         self.delimited(b'[', b']', "配列", each)
     }
 
     /// 物の欄ごとに `each` を呼ぶ (`{` から `}` まで)。
-    ///
-    /// # 契約
-    /// - 拒む: 物の形でないか `each` が拒めば理由
-    /// - 後: 欄ごとに名前を渡して順に `each` を呼んだ (`each` が値を読む)
     fn object(&mut self, mut each: impl FnMut(&mut Self, String) -> Result<(), String>) -> Result<(), String> {
         self.delimited(b'{', b'}', "物", |reader| {
             let key = reader.string()?;
@@ -283,10 +247,6 @@ impl<R: BufRead> Reader<R> {
     }
 
     /// 値を一つ読む。配列の中身は読み飛ばす (物の欄は持つ)。
-    ///
-    /// # 契約
-    /// - 拒む: JSON の形でなければ理由
-    /// - 後: 読んだ値 (配列は中身を持たない [`Value::List`])
     fn value(&mut self) -> Result<Value, String> {
         match self.next()? {
             b'{' => {

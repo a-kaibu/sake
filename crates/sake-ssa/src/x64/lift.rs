@@ -40,11 +40,6 @@ struct Lifter {
 }
 
 /// 直接の分岐・呼び出しの区切り。
-///
-/// # 契約
-/// - 後: 飛び先 `target` が正準でなければ Before(Unlifted) (分岐の例外は参照実行器が起こす)、正準なら Last
-///
-/// 篩型で絞らない: 番地はどの値でも
 #[flux_rs::spec(fn(u64) -> Reach)]
 const fn toward(target: u64) -> Reach {
     if canonical(target) { Reach::Last } else { Reach::Before(Stop::Unlifted) }

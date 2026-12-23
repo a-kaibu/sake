@@ -5,9 +5,6 @@ use crate::ieee::Size;
 use crate::inst::sse::{Bits, Int, Lane, Lanes, Mix, Shift, Shuffle};
 
 /// 幅 `width` の欄の全てのビット。
-///
-/// # 契約
-/// - 後: 8・16・32・64 ビットの全て 1 @flux
 #[flux_rs::spec(fn(Lane[@w]) -> u64[if w == Lane::B { 255 } else if w == Lane::W { 65535 } else if w == Lane::D { 4294967295 } else { 18446744073709551615 }])]
 pub(crate) const fn mask(width: Lane) -> u64 {
     match width {
@@ -19,9 +16,6 @@ pub(crate) const fn mask(width: Lane) -> u64 {
 }
 
 /// 128 ビットの中の幅 `width` の欄の数。
-///
-/// # 契約
-/// - 後: 16・8・4・2 @flux
 #[must_use]
 #[flux_rs::spec(fn(Lane[@w]) -> u32[if w == Lane::B { 16 } else if w == Lane::W { 8 } else if w == Lane::D { 4 } else { 2 }])]
 pub const fn count(width: Lane) -> u32 {
@@ -68,11 +62,6 @@ const fn half_count(width: Lane, span: Span) -> u32 {
 }
 
 /// 幅 `width` の符号付きの値の範囲。
-///
-/// # 契約
-/// - 後: (最小、最大)
-///
-/// 篩型で絞らない: 両端は幅の冪 (2^(bits-1) など) で、冪は篩型の整数には書けない
 #[flux_rs::spec(fn(Lane) -> (i64, i64))]
 const fn range(width: Lane) -> (i64, i64) {
     match width {
@@ -84,9 +73,6 @@ const fn range(width: Lane) -> (i64, i64) {
 }
 
 /// 半分の幅 (PACKSSWB・PACKSSDW の詰めた先)。
-///
-/// # 契約
-/// - 後: W は B、D は W、Q は D、B は B
 const fn narrower(width: Lane) -> Lane {
     match width {
         Lane::B | Lane::W => Lane::B,
@@ -114,11 +100,6 @@ pub fn signed(width: Lane, x: u64) -> i64 {
 }
 
 /// 符号付きの値 `x` を幅 `width` の欄のビットにする (上は切り捨てる)。
-///
-/// # 契約
-/// - 後: `x` の 2 の補数の下位 `width` ビット
-///
-/// 篩型で絞らない: ビットの切り詰めはビット演算で、値の範囲は篩型に載らない
 #[flux_rs::spec(fn(Lane, i64) -> u64)]
 const fn unsigned(width: Lane, x: i64) -> u64 {
     u64::from_le_bytes(x.to_le_bytes()) & mask(width)
@@ -153,9 +134,6 @@ pub fn with_lane(value: u128, width: Lane, index: u32, lane: u64) -> u128 {
 }
 
 /// 浮動小数点の欄の数と欄の幅 (欄の並び `lanes`)。
-///
-/// # 契約
-/// - 後: (欄の数、欄の幅)
 #[flux_rs::spec(fn(Lanes[@l]) -> (u32[if l == Lanes::Ps { 4 } else if l == Lanes::Pd { 2 } else { 1 }], Lane))]
 pub(crate) const fn shape(lanes: Lanes) -> (u32, Lane) {
     (lanes.count(), width(lanes.size()).1)
@@ -191,11 +169,6 @@ pub fn lanewise<F: Fn(u64, u64) -> u64>(width: Lane, a: u128, b: u128, each: F) 
 }
 
 /// 128 ビットのビットごとの演算。
-///
-/// # 契約
-/// - 後: `a` と `b` の演算 `op` (AND・ANDN は `!a & b`・OR・XOR)
-///
-/// 篩型で絞らない: ビットごとの演算そのもので、値は篩型に載らない
 #[flux_rs::spec(fn(Bits, u128, u128) -> u128)]
 pub(crate) const fn bits(op: Bits, a: u128, b: u128) -> u128 {
     match op {
@@ -294,22 +267,12 @@ pub fn shift(op: Shift, width: Lane, a: u64, count: u64) -> u64 {
 }
 
 /// 16 ビットの欄 `at` どうしの符号付きの積 (PMADDWD)。
-///
-/// # 契約
-/// - 後: `a` と `b` の欄 `at` を符号付きで掛けた値
-///
-/// 篩型で絞らない: 欄の取り出しと掛け算の値はビットの並びで、添字 `at` は外なら 0 の欄を読むので全ての値を受け付ける
 #[flux_rs::spec(fn(u128, u128, u32) -> i64)]
 fn word_product(a: u128, b: u128, at: u32) -> i64 {
     signed(Lane::W, lane(a, Lane::W, at)).wrapping_mul(signed(Lane::W, lane(b, Lane::W, at)))
 }
 
 /// 二つの値の下半分か上半分の欄を交互に並べる (PUNPCKL*/PUNPCKH*)。
-///
-/// # 契約
-/// - 後: 欄幅 `width` で、幅 `span` のレジスタの `a` と `b` の `base` からの半分を交互に並べた値
-///
-/// 篩型で絞らない: 欄の並べ替えはビット演算で、値は篩型に載らない
 #[flux_rs::spec(fn(Lane, Span, u32, u128, u128) -> u128)]
 fn unpack(width: Lane, span: Span, base: u32, a: u128, b: u128) -> u128 {
     let mut value = 0u128;
@@ -321,11 +284,6 @@ fn unpack(width: Lane, span: Span, base: u32, a: u128, b: u128) -> u128 {
 }
 
 /// 二つの値の欄を符号付きで飽和させ、狭い欄に詰める (PACKSS*/PACKUSWB)。
-///
-/// # 契約
-/// - 後: 幅 `span` のレジスタの `a` の欄、続けて `b` の欄を `min..=max` に飽和させ、欄幅 `narrow` で下から並べた値
-///
-/// 篩型で絞らない: 欄の詰め込みはビット演算で、値は篩型に載らない
 #[flux_rs::spec(fn(Lane, Span, Lane, u128, u128, i64, i64) -> u128)]
 fn pack(width: Lane, span: Span, narrow: Lane, a: u128, b: u128, min: i64, max: i64) -> u128 {
     let count = lanes_in(width, span);
@@ -340,11 +298,6 @@ fn pack(width: Lane, span: Span, narrow: Lane, a: u128, b: u128, min: i64, max: 
 }
 
 /// 8 バイトの差の絶対値の和 (PSADBW の半分)。
-///
-/// # 契約
-/// - 後: `a` と `b` のバイト欄 `first..first+8` の差の絶対値の和
-///
-/// 篩型で絞らない: 欄の取り出しはビット演算で、和の値は篩型に載らない
 #[flux_rs::spec(fn(u128, u128, u32) -> u64)]
 fn byte_distance(a: u128, b: u128, first: u32) -> u64 {
     let mut sum = 0u64;
@@ -412,11 +365,6 @@ pub(crate) const fn narrow_to(span: Span, value: u128) -> u128 {
 }
 
 /// 即値で欄を選ぶ並べ替え。
-///
-/// # 契約
-/// - 後: 形 `kind` と即値 `order` で、一つ目 `a` と二つ目 `b` から選んだ 128 ビットの結果
-///
-/// 篩型で絞らない: 欄の選択は即値のビットを読むビット演算で、値は篩型に載らない
 #[flux_rs::spec(fn(Shuffle, u8, u128, u128) -> u128)]
 pub(crate) fn shuffle(kind: Shuffle, order: u8, a: u128, b: u128) -> u128 {
     let pick = |at: u32| u32::from(order >> (at * 2) & 3);

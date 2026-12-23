@@ -59,13 +59,6 @@ fn direct3d_create9(ctx: &mut Ctx<'_, '_, D3d9>, (version,): (u32,)) -> Result<R
 }
 
 /// 表の答えを返す。
-///
-/// # 契約
-/// - 拒む: 測っていなければ `api` の `End`
-/// - 後: 答えの番号
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 整数を受け取らない (表の答えだけ)
 #[flux_rs::spec(fn(&str, Option<Answer>) -> Result<Reply, End>)]
 fn answered(api: &'static str, answer: Option<Answer>) -> Result<Reply, End> {
     answer.map(|answer| Reply::Return(answer.code())).ok_or(unsupported(api, D3d9Case::UnmeasuredCheck))

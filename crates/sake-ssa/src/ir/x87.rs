@@ -35,11 +35,7 @@ pub struct Moves {
     pub pops: u8,
 }
 
-/// # 契約
-/// - 拒む: メモリの相手なら `None`
-/// - 後: 相手 `operand` が ST(i) なら i
-///
-/// 篩型で絞らない: 欄の番号は相手の値をそのまま返すだけ
+/// 相手 `operand` が ST(i) なら i。
 #[flux_rs::spec(fn(Operand) -> Option<u8>)]
 const fn st(operand: Operand) -> Option<u8> {
     match operand {

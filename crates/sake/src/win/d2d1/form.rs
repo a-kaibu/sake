@@ -82,11 +82,6 @@ pub(super) const fn window_format(code: u32, alpha: u32) -> Result<Answer<Format
 }
 
 /// `codes` に `code` があるか。
-///
-/// # 契約
-/// - 後: 並びにあれば `true`
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(&[u32], u32) -> bool)]
 const fn listed(codes: &[u32], code: u32) -> bool {
     let mut rest = codes;
@@ -191,11 +186,6 @@ pub(super) const fn dots(asked: [Real; 2], default: [Real; 2]) -> Option<[Real; 
 }
 
 /// 画素の数の数。
-///
-/// # 契約
-/// - 後: 同じ数を単精度に丸めた数
-///
-/// 篩型で絞らない: 数はどの値でも (変えるだけ)
 #[flux_rs::spec(fn(u32) -> Real)]
 pub(super) fn count(pixels: u32) -> Real {
     Real::from_int(pixels.cast_signed())

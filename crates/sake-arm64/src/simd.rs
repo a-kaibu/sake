@@ -235,11 +235,6 @@ pub const fn long(op: LongOp, signed: bool, lane: Lane, (old, n, m): (u64, u64, 
 }
 
 /// 和か差。
-///
-/// # 契約
-/// - 後: `a + b` か `a - b` (2^128 で回る)
-///
-/// 篩型で絞らない: 値はどの整数もありうる
 #[flux_rs::spec(fn(AddSub, i128, i128) -> i128)]
 const fn add_or_sub(op: AddSub, a: i128, b: i128) -> i128 {
     match op {

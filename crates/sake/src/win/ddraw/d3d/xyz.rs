@@ -40,14 +40,7 @@ pub(super) struct XyzDrawArgs {
     pub(super) indices: Option<(u32, u32)>,
 }
 
-/// # 契約
-/// - 拒む: IDirect3DDevice7 のオブジェクトでない、方向光でも点光でもスポットでもない灯った光、
-///   読めない頂点か索引、画面座標の DrawPrimitive でない描画の 0 でないフラグなら `End`。HAL の装置は [`super::hal::draw`] に従う
-/// - 後: XYZ 系の頂点を world・view・projection の順に写し、clip 空間で z を切り、
-///   w で割ってビューポートに写して描く。ライティング (137) が有効で法線が無ければ黒
-///   (実機: d3d7vert.golden)。DIFFUSE が無ければ白。未知の種類は何もせず DD_OK
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 頂点か索引か帯の読み書きの途中で止まる
+/// XYZ 系の頂点を world・view・projection の順に写し、clip 空間で z を切り、。
 pub(super) fn draw_xyz_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, args: XyzDrawArgs) -> Result<Reply, End> {
     let XyzDrawArgs { api, this, primtype, fvf, vertices, count, flags, indices } = args;
     const D3DPT_LINELIST: u32 = 2;
@@ -114,14 +107,6 @@ pub(super) struct XyzFlatArgs<'a> {
 }
 
 /// 平らなバイト列にした XYZ 系の頂点を描く — DrawPrimitive 系と strided 系で共有。
-///
-/// # 契約
-/// - 前: bytes は頂点のストライド幅の列。fvf の位置は XYZ
-/// - 拒む: 法線のある頂点で対応しないライティング、読めない索引なら `End`
-/// - 後: world・view・projection の順に写し、clip 空間で z を切り、w で割ってビューポートに写して描く。
-///   未知の種類は何もせず DD_OK
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 索引か帯の読み書きの途中で止まる
 pub(super) fn draw_xyz_flat_bytes(ctx: &mut Ctx<'_, '_, Ddraw>, args: XyzFlatArgs<'_>) -> Result<Reply, End> {
     let XyzFlatArgs { api, this, primtype, fvf, bytes, indices } = args;
     const D3DPT_LINELIST: u32 = 2;
@@ -142,13 +127,6 @@ pub(super) fn draw_xyz_flat_bytes(ctx: &mut Ctx<'_, '_, Ddraw>, args: XyzFlatArg
 }
 
 /// world (1)・view (2)・projection (3) の行列を読む。
-///
-/// # 契約
-/// - 拒む: 失敗しない
-/// - 後: 行優先 16 個のビットの行列3つ — 未設定なら零
-/// - 変える: なし
-///
-/// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
 #[flux_rs::spec(fn(&Device7State) -> ([u32; 16], [u32; 16], [u32; 16]))]
 fn read_transforms(dev: &Device7State) -> ([u32; 16], [u32; 16], [u32; 16]) {
     let at = |index: usize| dev.transforms.get(index).copied().unwrap_or([0u32; 16]);
@@ -156,13 +134,6 @@ fn read_transforms(dev: &Device7State) -> ([u32; 16], [u32; 16], [u32; 16]) {
 }
 
 /// world (1) × view (2) × projection (3) の合成行列を読む。
-///
-/// # 契約
-/// - 拒む: 失敗しない
-/// - 後: 行優先 16 個のビットの合成行列
-/// - 変える: なし
-///
-/// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
 #[flux_rs::spec(fn(&Device7State) -> [u32; 16])]
 fn combined_transform(dev: &Device7State) -> [u32; 16] {
     let (world, view, proj) = read_transforms(dev);
@@ -172,14 +143,6 @@ fn combined_transform(dev: &Device7State) -> [u32; 16] {
 
 /// XYZ 系の頂点を読み、world・view・projection の順に clip 空間へ変換する —
 /// DrawPrimitive と DrawIndexedPrimitive で共有。
-///
-/// # 契約
-/// - 前: bytes は頂点のストライド幅の列。this は IDirect3DDevice7 のオブジェクト
-/// - 拒む: 法線のある頂点で対応しないライティングなら `End`
-/// - 後: clip 空間の頂点の列 — 透視割りと z のクリッピングはまだ
-/// - 変える: なし
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&Ctx<Ddraw>, &str, u32, &[u8], u32, bool) -> Result<Vec<ClipVertex>, End>)]
 pub(super) fn xyz_transform(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, bytes: &[u8], fvf: u32, lighting: bool) -> Result<Vec<ClipVertex>, End> {
     let stride = fvf_stride(fvf);
@@ -228,13 +191,6 @@ pub(super) fn xyz_transform(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u
 }
 
 /// 3x3 の逆行列 — 余因子の展開で、各演算は単精度で丸める。行列は行優先の 9 個。
-///
-/// # 契約
-/// - 拒む: 失敗しない (零行列なら零を返す)
-/// - 後: 逆行列の 9 個のビット
-/// - 変える: なし
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn([u32; 9]) -> [u32; 9])]
 fn invert3(m: [u32; 9]) -> [u32; 9] {
     // 標準の並び: m = [[a,b,c],[d,e,f],[g,h,i]] — 行優先
@@ -266,13 +222,6 @@ fn invert3(m: [u32; 9]) -> [u32; 9] {
 }
 
 /// 8 ビットのチャンネルを 0 から 1 の浮動小数点に。
-///
-/// # 契約
-/// - 拒む: 失敗しない
-/// - 後: value / 255
-/// - 変える: なし
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(u32) -> f32)]
 fn channel_f32(value: u32) -> f32 {
     super::clip::small_f32(value & 0xff) / super::clip::small_f32(255)
@@ -280,13 +229,6 @@ fn channel_f32(value: u32) -> f32 {
 
 /// 0 から 1 の浮動小数点を 8 ビットのチャンネルに — ×256 の切り捨てで 255 に被える
 /// (実機: d3d7light.golden — 0.5 は 128、1/√2 は 181)。
-///
-/// # 契約
-/// - 拒む: 失敗しない
-/// - 後: 0 から 255 のチャンネル
-/// - 変える: なし
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(f32) -> u32)]
 fn channel_u8(value: f32) -> u32 {
     if !value.is_finite() || value <= 0.0 {
@@ -302,13 +244,6 @@ fn channel_u8(value: f32) -> u32 {
 }
 
 /// 3 つの float のビット (オフセット at から) を正規化する — 零なら `None`。
-///
-/// # 契約
-/// - 拒む: 失敗しない — 零なら `None`
-/// - 後: 長さ 1 のベクトル
-/// - 変える: なし
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&[u32; 26], usize) -> Option<(f32, f32, f32)>)]
 fn normalized(data: &[u32; 26], at: usize) -> Option<(f32, f32, f32)> {
     let dx = f32::from_bits(data.get(at).copied().unwrap_or(0));
@@ -323,13 +258,6 @@ fn normalized(data: &[u32; 26], at: usize) -> Option<(f32, f32, f32)> {
 
 /// 光ひとつの向き (頂点から光へ) と減衰 — 方向光は direction の正規化、点光とスポットは
 /// 頂点へのベクトルの正規化と距離の減衰。スポットは cone の係数が掛かる。
-///
-/// # 契約
-/// - 拒む: 失敗しない — 届かない・分母 0 なら `None`
-/// - 後: 向き (x,y,z) と減衰。方向光の減衰は 1
-/// - 変える: なし
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&[u32; 26], u32, &XyzVertex) -> Option<(f32, f32, f32, f32)>)]
 fn light_terms(data: &[u32; 26], light_type: u32, rv: &XyzVertex) -> Option<(f32, f32, f32, f32)> {
     if light_type == 3 {
@@ -380,14 +308,6 @@ fn light_terms(data: &[u32; 26], light_type: u32, rv: &XyzVertex) -> Option<(f32
 /// 環境光 (ステート 139 × 材料の ambient) を足す。拡散の源はステート 145 — 1 (COLOR1)
 /// なら頂点の diffuse、0 なら材料の diffuse (実機: d3d7light.golden)。
 /// 法線は正規化せず生の内積を被えずに使い、光の方向は正規化する。
-///
-/// # 契約
-/// - 前: rv は法線のある頂点
-/// - 拒む: 方向光でない灯った光があるなら `End`
-/// - 後: 灯した色 (alpha は頂点のもの)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&Ctx<Ddraw>, &str, u32, &XyzVertex, [u32; 9]) -> Result<u32, End>)]
 fn light_vertex(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, rv: &XyzVertex, normal_matrix: [u32; 9]) -> Result<u32, End> {
     let dev = device7(ctx.dll(), api, this)?;
@@ -475,13 +395,7 @@ fn light_vertex(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, rv: &Xyz
     Ok((rv.color & 0xff00_0000) | r.checked_shl(16).unwrap_or(0) | g.checked_shl(8).unwrap_or(0) | b)
 }
 
-/// # 契約
-/// - 拒む: IDirect3DDevice7 のオブジェクトでない、読めない引数なら `End`
-/// - 後: 材料の 17 個のビットを据えて DD_OK
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 材料の 17 個のビットを据えて DD_OK。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn set_material(ctx: &mut Ctx<'_, '_, Ddraw>, (this, data): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::SetMaterial";
@@ -490,13 +404,7 @@ pub(in crate::win::ddraw) fn set_material(ctx: &mut Ctx<'_, '_, Ddraw>, (this, d
     Ok(Reply::Return(DD_OK))
 }
 
-/// # 契約
-/// - 拒む: IDirect3DDevice7 のオブジェクトでない、書けない出力なら `End`
-/// - 後: 材料の 17 個のビットを写して DD_OK
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 材料の 17 個のビットを写して DD_OK。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn get_material(ctx: &mut Ctx<'_, '_, Ddraw>, (this, data): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::GetMaterial";
@@ -505,14 +413,7 @@ pub(in crate::win::ddraw) fn get_material(ctx: &mut Ctx<'_, '_, Ddraw>, (this, d
     Ok(Reply::Return(DD_OK))
 }
 
-/// # 契約
-/// - 拒む: IDirect3DDevice7 のオブジェクトでない、読めない引数なら `End`
-/// - 後: 光を据える。方向光 (type 3) で方向が零なら E_INVALIDARG (d3d7light.golden の
-///   setlight — 最初のプローブで方向の位置を間違えた時に零になって弾かれた)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 光を据える。方向光 (type 3) で方向が零なら E_INVALIDARG (d3d7light.golden の。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn set_light(ctx: &mut Ctx<'_, '_, Ddraw>, (this, idx, data): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::SetLight";
@@ -540,13 +441,7 @@ pub(in crate::win::ddraw) fn set_light(ctx: &mut Ctx<'_, '_, Ddraw>, (this, idx,
     Ok(Reply::Return(DD_OK))
 }
 
-/// # 契約
-/// - 拒む: IDirect3DDevice7 のオブジェクトでない、書けない出力なら `End`
-/// - 後: 据えた光を写して DD_OK。無ければ零
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 据えた光を写して DD_OK。無ければ零。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn get_light(ctx: &mut Ctx<'_, '_, Ddraw>, (this, idx, data): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::GetLight";
@@ -556,13 +451,7 @@ pub(in crate::win::ddraw) fn get_light(ctx: &mut Ctx<'_, '_, Ddraw>, (this, idx,
     Ok(Reply::Return(DD_OK))
 }
 
-/// # 契約
-/// - 拒む: IDirect3DDevice7 のオブジェクトでないなら `End`
-/// - 後: 光の番号を灯すか消すかにして DD_OK (d3d7light.golden の en)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 光の番号を灯すか消すかにして DD_OK (d3d7light.golden の en)。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn light_enable(ctx: &mut Ctx<'_, '_, Ddraw>, (this, idx, enable): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::LightEnable";
@@ -575,14 +464,7 @@ pub(in crate::win::ddraw) fn light_enable(ctx: &mut Ctx<'_, '_, Ddraw>, (this, i
     Ok(Reply::Return(DD_OK))
 }
 
-/// # 契約
-/// - 拒む: IDirect3DDevice7 のオブジェクトでない、書けない出力なら `End`
-/// - 後: 灯いていれば 0x80、消えていれば 0 を書く — 実機の RGB エミュレーションは
-///   1 でなく 0x80 を返す (d3d7light.golden の geten)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 灯いていれば 0x80、消えていれば 0 を書く — 実機の RGB エミュレーションは。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn get_light_enable(ctx: &mut Ctx<'_, '_, Ddraw>, (this, idx, out): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::GetLightEnable";

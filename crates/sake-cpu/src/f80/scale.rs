@@ -30,8 +30,7 @@ pub struct Extracted {
 }
 
 impl Remainder {
-    /// # 契約
-    /// - 後: 値 `value`、商を書かず、簡約は終わった
+    /// 値 `value`、商を書かず、簡約は終わった。
     const fn special(value: Rounded) -> Remainder {
         Remainder { value, quotient: None, partial: false }
     }
@@ -74,11 +73,6 @@ impl F80 {
     }
 
     /// 0 でない有限の値を 0 へ向けて丸めた整数 (`SCALE_LIMIT` を超える大きさは `SCALE_LIMIT` に、0 か NaN か無限大は 0)。
-    ///
-    /// # 契約
-    /// - 後: 0 へ向けて丸めた整数。大きさが `SCALE_LIMIT` を超えれば同じ符号の `SCALE_LIMIT`、有限でない値と 0 は 0
-    ///
-    /// 篩型で絞らない: 切り捨てはビットのずらしで、値は篩型に載らない
     #[flux_rs::spec(fn(Self) -> i64)]
     fn truncated(self) -> i64 {
         if !matches!(self.class(), Class::Normal | Class::Denormal) {

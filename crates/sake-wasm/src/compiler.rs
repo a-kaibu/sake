@@ -100,9 +100,6 @@ pub struct Compiled {
 
 impl Compiled {
     /// `prepared` から作った module `block` と、その計数。
-    ///
-    /// # 契約
-    /// - 後: `block` と、`prepared` の終わった理由・値の数・作用の数・`deduped`
     const fn of(block: Block, prepared: &Prepared) -> Compiled {
         let ir = &prepared.block;
         Compiled { block, stop: ir.stop, nodes: ir.nodes.len(), effects: ir.effects.len(), deduped: prepared.deduped }
@@ -175,11 +172,7 @@ impl Compiler {
         Ok(Compiled::of(block, &prepared))
     }
 
-    /// # 契約
-    /// - 拒む: 命令がなければ Empty、module を作れなければ Unemitted
-    /// - 後: 最適化の段の module (x87 の値を f64 で持つ頭なら、精度 `native` で計算する) とその範囲・命令の数・XMM/MXCSR を使うか。生成だけを Emit の枠に入れる
-    /// - 変える: meter
-    /// - 失敗: 変えうる meter — 生成を試みたときだけ Emit の枠に入る
+    /// 最適化の段の module (x87 の値を f64 で持つ頭なら、精度 `native` で計算する) とその範囲・命令の数・XMM/MXCSR を使うか。生成だけを Emit の枠に入れる。
     #[flux_rs::spec(fn<R>(&Self, &[sake_ssa::ir::Block], Size, &mut R) -> Result<Block, Error>)]
     pub(crate) fn emit<R: Meter + ?Sized>(&self, blocks: &[sake_ssa::ir::Block], native: Size, meter: &mut R) -> Result<Block, Error> {
         if let Some(stop) = blocks.first().and_then(nothing) {

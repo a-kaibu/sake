@@ -149,14 +149,6 @@ struct Pending {
 
 impl Pending {
     /// 位置 `at` の記録の型に、次の番号を付ける。
-    ///
-    /// # 契約
-    /// - 拒む: 型が [`TYPES`] 個を超えれば `None`
-    /// - 後: 付けた番号
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (読むときに確かめる)
     #[flux_rs::spec(fn(&mut Self, u32, u32) -> Option<usize>)]
     fn number(&mut self, at: u32, offset: u32) -> Option<usize> {
         let number = self.records.len();

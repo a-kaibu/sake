@@ -18,11 +18,6 @@ pub(super) struct Strip {
 
 impl Strip {
     /// 塗る画素。
-    ///
-    /// # 契約
-    /// - 後: 始めの画素から、数の並びと同じ長さ
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (32 ビットで回る)
     #[flux_rs::spec(fn(&Self) -> Range<u32>)]
     pub(super) fn columns(&self) -> Range<u32> {
         self.first..self.first.wrapping_add(low32(len64(self.counts.len())))
@@ -42,11 +37,6 @@ pub(super) enum Cover {
 
 impl Cover {
     /// 一画素の標本の数。
-    ///
-    /// # 契約
-    /// - 後: 横と縦の数の積。線の画素は一つ
-    ///
-    /// 篩型で絞らない: 数は 1、32、64 だけ
     #[flux_rs::spec(fn(&Self) -> u32)]
     pub(super) const fn full(&self) -> u32 {
         match self {

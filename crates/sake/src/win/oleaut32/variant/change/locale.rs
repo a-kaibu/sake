@@ -98,59 +98,30 @@ impl<'a> Cursor<'a> {
     }
 
     /// 次の文字 (揃えた後)。
-    ///
-    /// # 契約
-    /// - 拒む: 終わりなら `None`
-    /// - 後: 読み進めない
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&Self) -> Option<u16>)]
     pub(super) fn peek(&self) -> Option<u16> {
         self.left.first().map(|&unit| self.locale.folded(unit))
     }
 
     /// 次の ASCII の文字。他の文字は 0。
-    ///
-    /// # 契約
-    /// - 拒む: 終わりなら `None`
-    /// - 後: 読み進めない
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&Self) -> Option<u8>)]
     pub(super) fn ascii(&self) -> Option<u8> {
         self.peek().map(|unit| u8::try_from(unit).ok().filter(u8::is_ascii).unwrap_or(0))
     }
 
     /// 次の文字へ進む。
-    ///
-    /// # 契約
-    /// - 後: 終わりなら何もしない
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&mut Self))]
     pub(super) fn step(&mut self) {
         self.left = self.left.split_first().map_or(&[], |(_, rest)| rest);
     }
 
     /// 終わりまで読んだか。
-    ///
-    /// # 契約
-    /// - 後: 残りの文字が無ければ真
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&Self) -> bool)]
     pub(super) const fn done(&self) -> bool {
         self.left.is_empty()
     }
 
     /// 空白を読み飛ばす。
-    ///
-    /// # 契約
-    /// - 後: 一つでも在れば真
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&mut Self) -> bool)]
     pub(super) fn blanks(&mut self) -> bool {
         let before = self.left.len();
@@ -161,12 +132,6 @@ impl<'a> Cursor<'a> {
     }
 
     /// 通貨の印を一つ読む。
-    ///
-    /// # 契約
-    /// - 後: 在れば読み進めて真
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&mut Self) -> bool)]
     pub(super) fn currency(&mut self) -> bool {
         let found = self.left.first().is_some_and(|&unit| self.locale.currency(unit));
@@ -177,11 +142,6 @@ impl<'a> Cursor<'a> {
     }
 
     /// 次に続く `radix` 進の数字の列を読む。
-    ///
-    /// # 契約
-    /// - 前: 進法は 2 から 36 @flux
-    /// - 後: 数字の値を順に並べたもの。無ければ空
-    /// - 変える: self
     #[flux_rs::spec(fn(&mut Self, u32{v: 2 <= v && v <= 36}) -> Vec<u8>)]
     pub(super) fn digits(&mut self, radix: u32) -> Vec<u8> {
         let mut digits = Vec::new();
@@ -193,12 +153,6 @@ impl<'a> Cursor<'a> {
     }
 
     /// 次に続く英字の列を、小文字で読む。
-    ///
-    /// # 契約
-    /// - 後: 小文字にした列。無ければ空
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&mut Self) -> String)]
     pub(super) fn letters(&mut self) -> String {
         let mut letters = String::new();
@@ -210,12 +164,6 @@ impl<'a> Cursor<'a> {
     }
 
     /// 次が `word` なら読む。
-    ///
-    /// # 契約
-    /// - 後: 揃えた文字が全て同じなら読み進めて真。他は進めない
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&mut Self, &str) -> bool)]
     pub(super) fn word(&mut self, word: &str) -> bool {
         let mut ahead = self.clone();
@@ -230,11 +178,6 @@ impl<'a> Cursor<'a> {
     }
 
     /// ロケール。
-    ///
-    /// # 契約
-    /// - 後: [`Cursor::new`] に渡したロケール
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&Self) -> Locale)]
     pub(super) const fn locale(&self) -> Locale {
         self.locale

@@ -1,6 +1,6 @@
 //! 規則と、それぞれが検出しなければならない壊し方。
 
-use crate::{Rule, apis::{self, API_RS}, arch, codepage, com, names, compat, contract, dup, evidence, exceptions, jit, ledger, lints, node, replay, scope, ssa, ssa_ops, typed, weekly, words};
+use crate::{Rule, apis::{self, API_RS}, arch, codepage, com, names, compat, marks, dup, evidence, exceptions, jit, ledger, lints, node, replay, scope, ssa, ssa_ops, typed, weekly, words};
 
 pub(crate) const ROOT_MANIFEST: &str = "Cargo.toml";
 pub(crate) const CPU_MANIFEST: &str = "crates/sake-cpu/Cargo.toml";
@@ -309,10 +309,10 @@ pub const RULES: &[Rule] = &[
         breaks: scope::BREAKS,
     },
     Rule {
-        id: "contracts", kind: crate::Kind::Structure,
-        about: "製品の crate の全ての関数 (非公開も) が `# 契約` を持ち、「変える」「失敗」「拒む」が本体と食い違わず、証拠が実在する",
-        check: contract::contracts,
-        breaks: contract::BREAKS,
+        id: "evidence-marks", kind: crate::Kind::Ledger,
+        about: "文書の `@test(名前)`・`@kani(名前)` が、実在する試験・証明を指す",
+        check: marks::evidence,
+        breaks: marks::BREAKS,
     },
     Rule {
         id: "invariants-ledger", kind: crate::Kind::Ledger,

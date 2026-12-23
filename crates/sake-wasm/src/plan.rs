@@ -12,23 +12,12 @@ use crate::ops::operands;
 pub(crate) const DONE: u32 = 1;
 
 /// 値ごとの印の表。
-///
-/// # 契約
-/// - 後: `len` 個の偽
-///
-/// 篩型で絞らない: 長さはどの値でも (確保の数)
 #[flux_rs::spec(fn(usize) -> Vec<bool>)]
 pub(crate) fn alloc_flags(len: usize) -> Vec<bool> {
     vec![false; len]
 }
 
 /// `roots` から辿れる値。辿れる値の番号の上限 (根の番号の最大、根が無ければ 0) を返す。
-///
-/// # 契約
-/// - 後: `roots` から辿れる値に `into` で印を付け (付けた印は消さない)、根の番号の最大 (根が無ければ 0) を返す
-/// - 変える: into
-///
-/// 篩型で絞らない: 個数はどの値でも (辿るだけ)
 #[flux_rs::spec(fn<M, I>(&Block<M>, I, &mut [bool]) -> usize)]
 pub(crate) fn reach<M: Isa, I: Iterator<Item = Value>>(block: &Block<M>, roots: I, into: &mut [bool]) -> usize {
     let mut top = 0usize;

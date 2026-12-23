@@ -68,12 +68,6 @@ pub(super) struct Held {
 
 impl Reflections {
     /// 番地 `this` の反映。
-    ///
-    /// # 契約
-    /// - 拒む: 反映でない番地なら `None`
-    /// - 後: 覚えている反映
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, u32) -> Option<&Held>)]
     pub(super) fn held(&self, this: u32) -> Option<&Held> {
         self.held.get(&this)

@@ -678,12 +678,6 @@ impl<M: Isa> Block<M> {
     }
 
     /// 作用の範囲・順と statepoint の値を確かめる。
-    ///
-    /// # 契約
-    /// - 前: times はこのブロックの times が返した表 @caller
-    /// - 後: 作用と statepoint が well_formed の約束を守っていれば真
-    ///
-    /// 篩型で絞らない: 表はどの長さも受け付け、外へ出る読みは get が None で拒む (前の約束は呼ぶ側の文書)
     #[flux_rs::spec(fn(&Self, &[u32]) -> bool)]
     fn effects_and_states_ok(&self, times: &[u32]) -> bool {
         let time = |value: Value| times.get(value.index()).copied();

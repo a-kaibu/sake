@@ -58,9 +58,6 @@ const ICM_QUERY: u32 = 3;
 const ICM_OUTSIDE: u32 = 4;
 
 /// DC が作られたときに選ばれている色空間。
-///
-/// # 契約
-/// - 後: 標準のオブジェクトの番号 20 のハンドル
 pub(super) const fn default_color_space() -> Hgdi {
     stock(COLOR_SPACE)
 }
@@ -437,14 +434,6 @@ fn get_dc_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (u32, u32)) -> Result<Re
 }
 
 /// 二つの符号つきの語を書く。
-///
-/// # 契約
-/// - 拒む: 書けない出力先なら `End`
-/// - 後: `out` から二つの語
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリに書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, [i32; 2]) -> Result<(), End>)]
 fn write_pair(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, out: u32, pair: [i32; 2]) -> Result<(), End> {
     let bytes = super::attrs::point_bytes(pair);
@@ -508,12 +497,6 @@ fn told_dimension(kept: Option<&[i32; 2]>) -> [i32; 2] {
 }
 
 /// ビットマップの覚え書きの大きさ (覚えていなければ (0, 0))。
-///
-/// # 契約
-/// - 拒む: ビットマップでなければ `None`
-/// - 後: SetBitmapDimensionEx が最後に覚えた大きさ
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Gdi, u32) -> Option<[i32; 2]>)]
 fn dimension(gdi: &Gdi, bitmap: u32) -> Option<[i32; 2]> {
     match gdi.get(Hgdi(bitmap)) {

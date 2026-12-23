@@ -117,12 +117,6 @@ impl Tier<'_> {
     }
 
     /// 積んである f64 を単精度へ丸めて、ビットを i32 の局所変数 `word` へ置き、最小の正規化数より大きい有限の値かを積む。
-    ///
-    /// # 契約
-    /// - 後: 丸めは最も近い値 (同じ近さなら偶数)。符号を除いたビットが 0x00800001 以上で無限大より小さければ真の i32 を積む命令を足す
-    /// - 変える: self.code
-    ///
-    /// 篩型で絞らない: 局所変数の番号はどの値でも (Wasm の命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> ())]
     pub(super) fn x87_single_above_min(&mut self, word: u32) {
         self.op(Instruction::F32DemoteF64);
@@ -137,12 +131,6 @@ impl Tier<'_> {
     }
 
     /// f64 の局所変数 `local` が 0 (+0 か -0) かを積む。
-    ///
-    /// # 契約
-    /// - 後: local = 0 の i32 を積む命令を足す
-    /// - 変える: self.code
-    ///
-    /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> ())]
     pub(super) fn x87_is_zero(&mut self, local: u32) {
         self.op(Instruction::LocalGet(local));
@@ -314,12 +302,6 @@ impl Tier<'_> {
     }
 
     /// `a` と `b` (`None` なら 0) を比べる (`compare` は f64.eq か f64.lt)。
-    ///
-    /// # 契約
-    /// - 後: a compare b の i32 を積む命令を足す
-    /// - 変える: self.code
-    ///
-    /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, u32, Option<u32>, Instruction) -> ())]
     pub(super) fn x87_compare(&mut self, a: u32, b: Option<u32>, compare: Instruction<'static>) {
         self.op(Instruction::LocalGet(a));

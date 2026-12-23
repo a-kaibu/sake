@@ -59,11 +59,6 @@ pub(super) struct Reflection {
 
 impl Statistics {
     /// 語 `words` の統計。
-    ///
-    /// # 契約
-    /// - 後: 渡されたとおりの統計
-    ///
-    /// 篩型で絞らない: 語はどの値でも
     #[cfg(kani)]
     #[flux_rs::spec(fn([u32; _]) -> Self)]
     pub(super) const fn of(words: [u32; 37]) -> Self {

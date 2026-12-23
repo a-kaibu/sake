@@ -28,11 +28,6 @@ const fn created(args: [u32; 12], rect: Rect, ex_style: u32) -> [u32; 12] {
 }
 
 /// CREATESTRUCTA の 48 バイト。
-///
-/// # 契約
-/// - 後: CreateWindowExA の引数を CREATESTRUCTA の欄の順 (lpCreateParams から dwExStyle へ) に並べた 48 バイト
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[u32; 12]) -> Vec<u8>)]
 pub(super) fn create_struct(args: &[u32; 12]) -> Vec<u8> {
     let [ex_style, class, name, style, x, y, cx, cy, parent, menu, instance, param] = *args;

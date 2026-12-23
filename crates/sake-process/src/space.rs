@@ -46,12 +46,6 @@ pub struct Ran<E> {
 }
 
 /// `start` から `end` (含まない) までの範囲。
-///
-/// # 契約
-/// - 拒む: 空なら内部の状態の誤り
-/// - 後: `start` から `end` の前までの範囲
-///
-/// 篩型で絞らない: 番地はどの値でも (空なら断る)
 #[flux_rs::spec(fn(u64, u64) -> Result<GuestRange, Abort>)]
 fn range(start: u64, end: u64) -> Result<GuestRange, Abort> {
     end.checked_sub(start).and_then(|len| GuestRange::new(GuestAddr::new(start), len)).ok_or(state("空の範囲"))
@@ -83,9 +77,6 @@ impl<R: Region> Space<R> {
     }
 
     /// 全ての内容を放したか。
-    ///
-    /// # 契約
-    /// - 後: 内容の台帳が空なら真
     fn is_released(&self) -> bool {
         self.backings.is_empty()
     }
@@ -182,12 +173,6 @@ impl<R: Region> Space<R> {
     }
 
     /// kome の知らせを全て処理する。プロセスが回収されたかを返す。
-    ///
-    /// # 契約
-    /// - 拒む: 台帳に無い実体の回収か、出していない要求の知らせなら内部の状態の誤り
-    /// - 後: 知らせは残っていない。プロセスが回収されていれば真
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 知らせを受け取った後で止まる
     fn drain(&mut self) -> Result<bool, Abort> {
         let mut gone = false;
         while let Some(effect) = self.kernel.poll_effect() {
@@ -219,12 +204,6 @@ impl<R: Region> Space<R> {
     }
 
     /// `from` を含むか、その上の、内容を置いてある最初の所 (先頭と、含まない終わり)。
-    ///
-    /// # 契約
-    /// - 拒む: kome の失敗なら `Abort`
-    /// - 後: 内容を置いてある最初の所。無ければ `None`
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, u64) -> Result<Option<(u64, u64)>, Abort>)]
     fn placed_from(&self, from: u64) -> Result<Option<(u64, u64)>, Abort> {
         let found = self.kernel.next_mapping(self.process, GuestAddr::new(from))?;
@@ -336,12 +315,6 @@ impl<R: Region> Space<R> {
     }
 
     /// kome が実体を回収した。内容を放す。
-    ///
-    /// # 契約
-    /// - 拒む: 台帳に無い実体なら内部の状態の誤り
-    /// - 後: 実体の内容を放した
-    /// - 変える: self.backings
-    /// - 失敗: 変えうる self.backings — 台帳が拒めば変わらない
     fn reclaimed(&mut self, backing: kome::BackingId) -> Result<(), Abort> {
         match self.backings.remove(backing) {
             Ok(Reclaimed::Freed | Reclaimed::Unplaced) => Ok(()),
@@ -350,28 +323,17 @@ impl<R: Region> Space<R> {
     }
 
     /// プロセスのアドレス空間が無くなった。
-    ///
-    /// # 契約
-    /// - 後: 速い経路の表を捨てた
-    /// - 変える: self.backings
     fn exited(&mut self) {
         self.backings.exited(self.process);
     }
 }
 
 /// メモリの経路に障害が無いことを確かめる。
-///
-/// # 契約
-/// - 拒む: 経路が壊れていれば `Abort`
-/// - 後: 経路は壊れていない
 fn sound(memory: &Memory<'_>) -> Result<(), Abort> {
     memory.broken().map_or(Ok(()), |broken| Err(Abort::Broken(Broken::Memory(broken))))
 }
 
 /// アクセスできたか。失敗の理由は [`Memory::fault`] が持つ。
-///
-/// # 契約
-/// - 後: 成功なら真
 const fn reached(done: Result<(), sake_isa::MemFault<Addr64>>) -> bool {
     done.is_ok()
 }

@@ -162,23 +162,12 @@ pub(super) fn pieces(area: Rect<i32>, exclude: Option<Rect<i32>>) -> Vec<Rect<i3
 }
 
 /// 64 ビットの座標にする。
-///
-/// # 契約
-/// - 後: 同じ四角
-///
-/// 篩型で絞らない: 四角はどの値でも (広げるだけ)
 #[flux_rs::spec(fn(Rect<i32>) -> Rect<i64>)]
 fn wide(rect: Rect<i32>) -> Rect<i64> {
     Rect { left: i64::from(rect.left), top: i64::from(rect.top), right: i64::from(rect.right), bottom: i64::from(rect.bottom) }
 }
 
 /// 32 ビットの座標にする。
-///
-/// # 契約
-/// - 拒む: 32 ビットに収まらない座標なら `None`
-/// - 後: 同じ四角
-///
-/// 篩型で絞らない: 四角はどの値でも (収まらなければ拒む)
 #[flux_rs::spec(fn(Rect<i64>) -> Option<Rect<i32>>)]
 fn narrow(rect: Rect<i64>) -> Option<Rect<i32>> {
     let side = |value: i64| i32::try_from(value).ok();

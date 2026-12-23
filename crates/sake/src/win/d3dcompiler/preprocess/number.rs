@@ -38,11 +38,6 @@ pub(super) fn real(value: &Integer) -> f64 {
 }
 
 /// 64 ビットの数 `value` に最も近い値。
-///
-/// # 契約
-/// - 後: 上と下の 32 ビットは正確なので、丸めは足すときの 1 回だけ
-///
-/// 篩型で絞らない: 値はどれでも
 #[flux_rs::spec(fn(u64) -> f64)]
 fn wide(value: u64) -> f64 {
     let (low, high) = return_words_64(value);

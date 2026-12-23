@@ -282,11 +282,6 @@ impl Direct3dVersion {
     }
 
     /// 仮想関数の表。
-    ///
-    /// # 契約
-    /// - 後: 版のインターフェイス
-    ///
-    /// 篩型で絞らない: 列挙子を見るだけ
     #[flux_rs::spec(fn(Self) -> &Interface)]
     pub(super) const fn interface(self) -> &'static Interface {
         match self {
@@ -327,11 +322,6 @@ impl TextureVersion {
     }
 
     /// 仮想関数の表。
-    ///
-    /// # 契約
-    /// - 後: 版のインターフェイス
-    ///
-    /// 篩型で絞らない: 列挙子を見るだけ
     #[flux_rs::spec(fn(Self) -> &Interface)]
     pub(super) const fn interface(self) -> &'static Interface {
         match self {
@@ -350,11 +340,6 @@ pub(crate) struct Known<V>([Option<(V, u32)>; OTHERS]);
 
 impl<V: Copy + PartialEq> Known<V> {
     /// 一つも作っていない。
-    ///
-    /// # 契約
-    /// - 後: 空
-    ///
-    /// 篩型で絞らない: 値を置くだけ
     #[flux_rs::spec(fn() -> Known<V>)]
     pub(super) const fn new() -> Self {
         Self([None; OTHERS])
@@ -395,11 +380,6 @@ impl<V: Copy + PartialEq> Known<V> {
     }
 
     /// 作った番地の全て。
-    ///
-    /// # 契約
-    /// - 後: 作った順の番地で、残りは `None`
-    ///
-    /// 篩型で絞らない: 値を写すだけ
     #[flux_rs::spec(fn(&Self) -> [Option<u32>; _])]
     pub(super) fn all(&self) -> [Option<u32>; OTHERS] {
         self.0.map(|known| known.map(|(_, at)| at))
@@ -426,9 +406,6 @@ impl<V: Copy + PartialEq> Faces<V> {
     }
 
     /// 作った版。
-    ///
-    /// # 契約
-    /// - 後: 本体の番地の版
     #[flux_rs::spec(fn(&Self) -> V)]
     pub(super) const fn made(&self) -> V {
         self.made
@@ -450,26 +427,12 @@ impl<V: Copy + PartialEq> Faces<V> {
     }
 
     /// 作った版でないインターフェイスの番地を覚える。
-    ///
-    /// # 契約
-    /// - 前: `version` はまだ持っていない版 @caller
-    /// - 拒む: [`Known::add`] に従う
-    /// - 後: [`Faces::find`] が `at` を返す
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (置くだけ)
     #[flux_rs::spec(fn(&mut Self, V, u32) -> Result<(), End>)]
     pub(super) fn add(&mut self, version: V, at: u32) -> Result<(), End> {
         self.others.add(version, at)
     }
 
     /// 作った版でないインターフェイスの番地の並び。
-    ///
-    /// # 契約
-    /// - 後: [`Faces::add`] した番地
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (写すだけ)
     #[flux_rs::spec(fn(&Self) -> [Option<u32>; _])]
     pub(super) fn others(&self) -> [Option<u32>; OTHERS] {
         self.others.all()

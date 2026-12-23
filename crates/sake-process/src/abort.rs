@@ -26,8 +26,7 @@ impl From<kome::Error> for Abort {
     }
 }
 
-/// # 契約
-/// - 後: 内部の状態の誤り `what` で実行を止める `Abort`
+/// 内部の状態の誤り `what` で実行を止める `Abort`。
 pub(crate) const fn state(what: &'static str) -> Abort {
     Abort::Broken(Broken::State(what))
 }
@@ -51,11 +50,6 @@ pub fn remaining<H: Control>(host: &mut H, steps: u64, limit: u64) -> Result<u64
 }
 
 /// kome の結果を、OS がゲストへ返す資源の上限と、実行を止める失敗に分ける。
-///
-/// # 契約
-/// - 拒む: 資源の上限でない kome の失敗なら `Err(Abort)`
-/// - 後: 成功なら `Ok(Ok(値))`、資源の上限なら `Ok(Err(資源))`
-/// - 失敗: 何も変えない
 pub(crate) fn limited<T>(result: Result<T, kome::Error>) -> Result<Result<T, Resource>, Abort> {
     match result.map_err(Abort::from) {
         Ok(value) => Ok(Ok(value)),
