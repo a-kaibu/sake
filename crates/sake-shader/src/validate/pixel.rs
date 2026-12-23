@@ -80,7 +80,7 @@ struct Temp {
 
 /// 検査している ps_2_0 のシェーダー。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(in crate::win::d3d9) struct Pixel20 {
+pub struct Pixel20 {
     /// 一時レジスタ。
     temps: [Temp; 12],
     /// 宣言した座標 t の成分。
@@ -112,7 +112,7 @@ impl Pixel20 {
     ///
     /// 篩型で絞らない: ゲストの語はどの値でも (検査するだけ)
     #[flux_rs::spec(fn(&mut Self, u32, &[u32]) -> Step)]
-    pub(super) fn instruction(&mut self, opcode: u32, operands: &[u32]) -> Step {
+    pub fn instruction(&mut self, opcode: u32, operands: &[u32]) -> Step {
         match (opcode, operands) {
             (DCL | DEF, _) if self.body => {
                 self.doubtful = true;
@@ -410,7 +410,7 @@ impl Pixel20 {
     ///
     /// 篩型で絞らない: 整数を受け取らない (覚えたことを見るだけ)
     #[flux_rs::spec(fn(&Self) -> Step)]
-    pub(super) fn finish(&self) -> Step {
+    pub fn finish(&self) -> Step {
         let (arithmetic, samples) = (self.arithmetic, self.samples);
         let rule = |broken: bool, fault: Fault| if broken { vec![fault] } else { Vec::new() };
         Step::gather(vec![

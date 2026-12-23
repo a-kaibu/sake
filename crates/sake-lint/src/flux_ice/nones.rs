@@ -157,7 +157,7 @@ pub(super) fn guarded_none_reference(repo: &mut crate::Repo) {
 }
 
 pub(super) fn guarded_none_literal(repo: &mut crate::Repo) {
-    repo.append("crates/sake/src/win/d3d9/code/pixel.rs", GUARDED_NONE_LITERAL);
+    repo.append("crates/sake-shader/src/validate/pixel.rs", GUARDED_NONE_LITERAL);
 }
 
 const GUARDED_NONE_HELD: &str = "

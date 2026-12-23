@@ -4,7 +4,7 @@
 //! (guest/asmps10.golden) で確かめる。
 
 mod api;
-mod asm;
+use sake_shader::assemble as asm;
 pub mod cases;
 mod math;
 mod needs;
@@ -36,3 +36,12 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 2] = [
 ];
 
 impl crate::win::ctx::SetsLastError for D3dx9 {}
+
+impl From<sake_shader::assemble::Refusal> for cases::D3dx9Case {
+    fn from(refusal: sake_shader::assemble::Refusal) -> Self {
+        match refusal {
+            sake_shader::assemble::Refusal::UnmeasuredErrors => cases::D3dx9Case::UnmeasuredErrors,
+            sake_shader::assemble::Refusal::UnmeasuredSource => cases::D3dx9Case::UnmeasuredSource,
+        }
+    }
+}

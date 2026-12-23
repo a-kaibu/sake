@@ -7,7 +7,7 @@ use super::registers::{plural, starred};
 use super::{DEF, Fault, Step};
 
 /// テクスチャを標本する tex。
-pub(super) const TEX: u32 = 0x42;
+pub const TEX: u32 = 0x42;
 /// 青・緑・赤の成分。
 const COLORS: u32 = 7;
 /// 四つの成分全て。
@@ -28,7 +28,7 @@ const fn numbered(word: u32, rest: u32, count: u32) -> Option<u32> {
 
 /// 読む元の答え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Read {
+pub enum Read {
     /// 読める。
     Fine,
     /// 標本していないテクスチャ t の番号。
@@ -39,17 +39,17 @@ pub(super) enum Read {
 
 /// 検査している ps_1_1 のシェーダー。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(in crate::win::d3d9) struct Pixel11 {
+pub struct Pixel11 {
     /// r0 と r1 の書いた成分 (r0 が下の 4 ビット)。
-    pub(super) temps: u32,
+    pub temps: u32,
     /// 標本した t0 から t3 の集まり。
-    pub(super) sampled: u32,
+    pub sampled: u32,
     /// 使った算術の命令の数。
-    pub(super) arithmetic: u32,
+    pub arithmetic: u32,
     /// def の決めた定数の集まり。
-    pub(super) constants: u32,
+    pub constants: u32,
     /// 誤った tex を、標本したことにするか測っていないか。
-    pub(super) doubtful: bool,
+    pub doubtful: bool,
 }
 
 impl Pixel11 {
@@ -60,7 +60,7 @@ impl Pixel11 {
     ///
     /// 篩型で絞らない: 語はどの値でも (分けるだけ)
     #[flux_rs::spec(fn(Self, u32, u32) -> Read)]
-    pub(super) fn reads(self, word: u32, mask: u32) -> Read {
+    pub fn reads(self, word: u32, mask: u32) -> Read {
         let (base, mask) = match word & 0x00FF_0000 {
             0x00E4_0000 => (word & !0x00FF_0000, mask),
             0x00FF_0000 => (word & !0x00FF_0000, 8),
@@ -106,7 +106,7 @@ impl Pixel11 {
     ///
     /// 篩型で絞らない: ゲストの語はどの値でも (検査するだけ)
     #[flux_rs::spec(fn(&mut Self, u32, &[u32]) -> Step)]
-    pub(super) fn instruction(&mut self, opcode: u32, operands: &[u32]) -> Step {
+    pub fn instruction(&mut self, opcode: u32, operands: &[u32]) -> Step {
         match (opcode, operands) {
             (DEF, [target, ..]) => {
                 let fresh = self.temps | self.sampled | self.arithmetic == 0 && !self.doubtful;
@@ -183,7 +183,7 @@ impl Pixel11 {
     ///
     /// 篩型で絞らない: 整数を受け取らない (覚えたことを見るだけ)
     #[flux_rs::spec(fn(&Self) -> Step)]
-    pub(super) fn finish(&self) -> Step {
+    pub fn finish(&self) -> Step {
         let missing = WHOLE & !self.temps;
         if missing == 0 {
             return Step::fits(true);

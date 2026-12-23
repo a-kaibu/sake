@@ -1,6 +1,6 @@
 //! ピクセルシェーダー 1.1 の検査: 宣言の順、書いた印、命令の数。
 
-use crate::win::cases::D3dx9Case;
+use crate::assemble::Refusal;
 
 use super::fault::Fault;
 use super::operand::{Bank, Channels, Register};
@@ -10,7 +10,7 @@ const MOST_ARITHMETIC: u32 = 8;
 
 /// 今までの命令で決まった様子。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Written {
+pub struct Written {
     /// def した定数 (番号のビット)。
     constants: u8,
     /// tex したテクスチャ (番号のビット)。
@@ -28,13 +28,13 @@ pub(super) struct Written {
 ///
 /// 篩型で絞らない: 番号はどの値でも (範囲の外は 0)
 #[flux_rs::spec(fn(u8) -> u8)]
-pub(super) fn bit(number: u8) -> u8 {
+pub fn bit(number: u8) -> u8 {
     1_u8.checked_shl(u32::from(number)).unwrap_or(0)
 }
 
 impl Written {
     /// 何も書いていない。
-    pub(super) const NOTHING: Written = Written { constants: 0, textures: 0, temporaries: [Channels::NONE; 2], arithmetic: 0 };
+    pub const NOTHING: Written = Written { constants: 0, textures: 0, temporaries: [Channels::NONE; 2], arithmetic: 0 };
 
     /// `def` の宣言。
     ///
@@ -43,14 +43,14 @@ impl Written {
     /// - 後: 他の命令の後なら `ConstantLate`、同じ定数の二度めなら `ConstantTwice`、他は `None` で宣言した @test(sake::guests asmps10::the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 何も変えない
-    pub(super) fn define(&mut self, register: Register) -> Result<Option<Fault>, D3dx9Case> {
+    pub fn define(&mut self, register: Register) -> Result<Option<Fault>, Refusal> {
         if register.bank != Bank::Constant {
-            return Err(D3dx9Case::UnmeasuredSource);
+            return Err(Refusal::UnmeasuredSource);
         }
         let late = self.arithmetic != 0 || self.textures != 0;
         let twice = self.constants & bit(register.number) != 0;
         let fault = match (late, twice) {
-            (true, true) => return Err(D3dx9Case::UnmeasuredErrors),
+            (true, true) => return Err(Refusal::UnmeasuredErrors),
             (true, false) => Some(Fault::ConstantLate),
             (false, true) => Some(Fault::ConstantTwice(register)),
             (false, false) => None,
@@ -66,9 +66,9 @@ impl Written {
     /// - 後: 計算の命令の後なら `TextureLate`、同じ番号の二度めなら `TextureTwice`、大きい番号の後なら `TextureOrder`、他は `None`。どれでも宣言した @test(sake::guests asmps10::the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 何も変えない
-    pub(super) fn sample(&mut self, register: Register) -> Result<Option<Fault>, D3dx9Case> {
+    pub fn sample(&mut self, register: Register) -> Result<Option<Fault>, Refusal> {
         if register.bank != Bank::Texture {
-            return Err(D3dx9Case::UnmeasuredSource);
+            return Err(Refusal::UnmeasuredSource);
         }
         let own = bit(register.number);
         let late = self.arithmetic != 0;
@@ -79,7 +79,7 @@ impl Written {
             (true, false, false) => Some(Fault::TextureLate),
             (false, true, false) => Some(Fault::TextureTwice(register)),
             (false, false, true) => Some(Fault::TextureOrder),
-            (_, _, _) => return Err(D3dx9Case::UnmeasuredErrors),
+            (_, _, _) => return Err(Refusal::UnmeasuredErrors),
         };
         self.textures |= own;
         Ok(fault)
@@ -91,7 +91,7 @@ impl Written {
     /// - 拒む: 読まない印も書いていないなら `UnmeasuredErrors` (知らせの `*` がどちらを指すかを測っていない)
     /// - 後: v と c と tex したテクスチャはいつでも読める。読む印を書いていなければ `Uninitialized` @test(sake::guests asmps10::the_default_host_matches_windows)
     /// - 失敗: 何も変えない
-    pub(super) fn read(self, register: Register, wanted: Channels) -> Result<Option<Fault>, D3dx9Case> {
+    pub fn read(self, register: Register, wanted: Channels) -> Result<Option<Fault>, Refusal> {
         let missing = Channels::ALL.without(self.holds(register));
         if missing.without(missing.without(wanted)) == Channels::NONE {
             return Ok(None);
@@ -99,7 +99,7 @@ impl Written {
         if missing.without(wanted) == Channels::NONE {
             Ok(Some(Fault::Uninitialized { register, missing }))
         } else {
-            Err(D3dx9Case::UnmeasuredErrors)
+            Err(Refusal::UnmeasuredErrors)
         }
     }
 
@@ -108,7 +108,7 @@ impl Written {
     /// # 契約
     /// - 後: v と c は全て、テクスチャは tex していれば全て、一時登録は書いた印 @kani(d3dx_written_registers)
     #[flux_rs::spec(fn(Self, Register) -> Channels)]
-    pub(super) fn holds(self, register: Register) -> Channels {
+    pub fn holds(self, register: Register) -> Channels {
         match register.bank {
             Bank::Color | Bank::Constant => Channels::ALL,
             Bank::Texture if self.textures & bit(register.number) != 0 => Channels::ALL,
@@ -124,12 +124,12 @@ impl Written {
     /// - 後: 命令の数が一つ増え、一時登録の印は `mask` を足したもの。定数への書き込みは `DestinationBank` @test(sake::guests asmps10::the_default_host_matches_windows) @kani(d3dx_written_registers)
     /// - 変える: self
     /// - 失敗: 何も変えない
-    #[flux_rs::spec(fn(&mut Self, Register, Channels) -> Result<Option<Fault>, D3dx9Case>)]
-    pub(super) fn write(&mut self, register: Register, mask: Channels) -> Result<Option<Fault>, D3dx9Case> {
+    #[flux_rs::spec(fn(&mut Self, Register, Channels) -> Result<Option<Fault>, Refusal>)]
+    pub fn write(&mut self, register: Register, mask: Channels) -> Result<Option<Fault>, Refusal> {
         let fault = match register.bank {
             Bank::Constant => Some(Fault::DestinationBank),
-            Bank::Color => return Err(D3dx9Case::UnmeasuredSource),
-            Bank::Texture if self.textures & bit(register.number) == 0 => return Err(D3dx9Case::UnmeasuredSource),
+            Bank::Color => return Err(Refusal::UnmeasuredSource),
+            Bank::Texture if self.textures & bit(register.number) == 0 => return Err(Refusal::UnmeasuredSource),
             Bank::Texture | Bank::Temporary => None,
         };
         self.arithmetic = self.arithmetic.saturating_add(1);
@@ -145,10 +145,10 @@ impl Written {
     /// - 拒む: 二つの誤りが重なれば `UnmeasuredErrors`
     /// - 後: 出力 r0 に書いていない印があれば `OutputMissing`、計算の命令が 8 を超えれば `TooManyArithmetic`、他は `None` @test(sake::guests asmps10::the_default_host_matches_windows)
     /// - 失敗: 何も変えない
-    pub(super) fn finish(self) -> Result<Option<Fault>, D3dx9Case> {
+    pub fn finish(self) -> Result<Option<Fault>, Refusal> {
         let missing = Channels::ALL.without(self.holds(Register { bank: Bank::Temporary, number: 0 }));
         match (missing != Channels::NONE, self.arithmetic > MOST_ARITHMETIC) {
-            (true, true) => Err(D3dx9Case::UnmeasuredErrors),
+            (true, true) => Err(Refusal::UnmeasuredErrors),
             (true, false) => Ok(Some(Fault::OutputMissing(missing))),
             (false, true) => Ok(Some(Fault::TooManyArithmetic(self.arithmetic))),
             (false, false) => Ok(None),

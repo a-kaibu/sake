@@ -4,6 +4,7 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod assemble;
 pub mod body;
 pub mod container;
 pub mod disassemble;
@@ -14,3 +15,4 @@ pub mod program;
 pub mod reflection;
 pub mod resources;
 pub mod signature;
+pub mod validate;

@@ -5,7 +5,7 @@ use super::{CRS, DCL, DEF, DEFI, Fault, LRP, MacroIds, NRM, POW, Place, Reads, S
 
 /// 頂点シェーダーの版。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win::d3d9) enum Edition {
+pub enum Edition {
     /// vs_1_1。
     One,
     /// vs_2_0。
@@ -70,7 +70,7 @@ impl Edition {
     ///
     /// 篩型で絞らない: 命令の番号はどの値でも (分けるだけ)
     #[flux_rs::spec(fn(u32) -> Option<&str>)]
-    pub(super) const fn scalar_name(opcode: u32) -> Option<&'static str> {
+    pub const fn scalar_name(opcode: u32) -> Option<&'static str> {
         match opcode {
             0x06 => Some("rcp"),
             0x07 => Some("rsq"),
@@ -96,9 +96,9 @@ fn out_of_range(index: u32, most: u32) -> Vec<Fault> {
 
 /// 検査している頂点シェーダー。
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(in crate::win::d3d9) struct Vertex {
+pub struct Vertex {
     /// 版。
-    pub(super) edition: Edition,
+    pub edition: Edition,
     /// 一時レジスタごとの、書いた成分 (vs_1_1 だけが読むときに見る)。
     temps: [u32; 12],
     /// 宣言した入力の集まり。
@@ -114,7 +114,7 @@ pub(in crate::win::d3d9) struct Vertex {
     /// 位置 (oPos) を書いたか。
     output: bool,
     /// 装置の持つ 256 個の外の定数を、相対の番地でなく読んだか。
-    pub(super) beyond: bool,
+    pub beyond: bool,
     /// 繰り返しの中か。
     looping: bool,
     /// 使った命令の枠。
@@ -133,7 +133,7 @@ impl Vertex {
     ///
     /// 篩型で絞らない: 整数を受け取らない (版だけ)
     #[flux_rs::spec(fn(Edition) -> Self)]
-    pub(super) const fn new(edition: Edition) -> Vertex {
+    pub const fn new(edition: Edition) -> Vertex {
         Vertex {
             edition,
             temps: [0; 12],
@@ -159,7 +159,7 @@ impl Vertex {
     ///
     /// 篩型で絞らない: ゲストの語はどの値でも (検査するだけ)
     #[flux_rs::spec(fn(&mut Self, u32, &[u32]) -> Step)]
-    pub(super) fn instruction(&mut self, opcode: u32, operands: &[u32]) -> Step {
+    pub fn instruction(&mut self, opcode: u32, operands: &[u32]) -> Step {
         match (opcode, operands) {
             (DEFI, _) if self.edition == Edition::One => Step::fault(Fault::new(0x13A, "Instruction not supported by version vs_1_1 shader.".to_owned())),
             (DCL | DEF | DEFI, _) if self.body => match self.edition {
@@ -473,7 +473,7 @@ impl Vertex {
     ///
     /// 篩型で絞らない: 整数を受け取らない (覚えたことを見るだけ)
     #[flux_rs::spec(fn(&Self) -> Step)]
-    pub(super) fn finish(&self) -> Step {
+    pub fn finish(&self) -> Step {
         let (id, target, most) = match self.edition {
             Edition::One => (0x264, "vs_1_1", 128),
             Edition::Two => (0x267, "vs_2_0", 256),
