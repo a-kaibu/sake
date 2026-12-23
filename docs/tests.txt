@@ -934,13 +934,9 @@ sake-isa tests::an_address_wraps_at_the_end_of_the_space
 sake-isa tests::an_update_reports_its_reads_as_writes
 sake-jit::begin begin::a_new_run_begins_without_the_blocks_of_the_last_run
 sake-lint artifacts::tests::artifacts_are_found_by_their_contents
-sake-lint child_uses::tests::modules_and_roots_are_read
 sake-lint compat::tests::only_named_executables_are_flagged
-sake-lint declared_once::tests::declarations_and_their_attributes_are_read
-sake-lint declared_once::tests::imported_names_are_the_leaves
 sake-lint doc::tests::an_item_points_at_its_own_lines
 sake-lint doc::tests::syntax_and_shape_errors_say_which_and_where
-sake-lint doc_paths::tests::document_paths_are_read_from_lines
 sake-lint fallbacks::tests::fallbacks_are_counted_after_the_matching_parenthesis
 sake-lint flux_arms::tests::a_borrowed_payload_is_found_only_next_to_a_sibling_field
 sake-lint flux_arms::tests::a_guarded_catch_all_is_found_only_after_a_dropped_and_a_bound_payload
@@ -976,7 +972,6 @@ sake-lint flux_ice::ranges::tests::each_shape_is_found_once
 sake-lint flux_ice::ranges::tests::shapes_flux_accepts_are_left_alone
 sake-lint flux_ice::slices::tests::only_open_patterns_are_found
 sake-lint flux_ice::twice::tests::variants_parted_twice_inside_some_are_found
-sake-lint flux_sigs::tests::functions_are_named_by_their_place_and_tests_are_left_out
 sake-lint flux_views::tests::each_stopping_shape_is_found_and_its_rewrite_is_not
 sake-lint guest_reselect::tests::only_a_second_selection_of_the_same_bitmap_is_found
 sake-lint once_position::tests::the_last_argument_of_play_is_its_flags

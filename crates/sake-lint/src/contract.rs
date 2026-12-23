@@ -15,6 +15,9 @@ pub(crate) const CONTRACTS_MD: &str = "docs/contracts.md";
 /// 不変条件の台帳。
 const LEDGER: &str = "docs/invariants.toml";
 
+/// 契約の範囲の外で Flux が確かめる製品の crate。
+const EXTRA: [&str; 1] = ["crates/sake-meter/src/"];
+
 /// 契約を求める範囲: 製品の crate。試験・検査・計測・lint の crate は外す。
 pub(crate) const SCOPE: &[&str] = &[
     "crates/sake/src/",
@@ -71,7 +74,7 @@ pub(crate) fn contracts(repo: &Repo, report: &mut Report) {
 fn listed(repo: &Repo, report: &mut Report) {
     for (path, text) in repo.under("crates/", "/Cargo.toml") {
         let sources = path.replacen("Cargo.toml", "src/", 1);
-        let known = SCOPE.contains(&sources.as_str()) || crate::flux_sigs::EXTRA.contains(&sources.as_str());
+        let known = SCOPE.contains(&sources.as_str()) || EXTRA.contains(&sources.as_str());
         if text.contains("[package.metadata.flux]") && !known {
             report.add(path, 1, "Flux で検査する crate が契約の範囲 (sake-lint の contract.rs の SCOPE) に無い");
         }

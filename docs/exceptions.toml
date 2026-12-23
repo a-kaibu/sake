@@ -34,39 +34,6 @@ reason = "命令を実 CPU で動かすため、機械語を実行できるメ�
 covered_by = ["checks/x86-oracle/tests/oracle.rs#the_reference_interpreter_matches_the_real_cpu"]
 
 [[exception]]
-rule = "function-size"
-location = "crates/sake-cpu/src/exec/execute.rs#execute"
-reason = "Op の全ての種類に対する網羅的な match。種類ごとの腕は数行で、分けると一つの命令の作用が複数の場所に散る"
-covered_by = [
-    "checks/x86-oracle/tests/oracle.rs#the_reference_interpreter_matches_the_real_cpu",
-    "crates/sake-cpu/tests/exec.rs#a_faulting_store_changes_nothing",
-]
-
-[[exception]]
-rule = "function-size"
-location = "crates/sake-cpu/src/segmented/exec/shaped.rs#execute"
-reason = "SegOp の全ての種類に対する網羅的な match。種類ごとの腕は数行で、分けると一つの命令の作用が複数の場所に散る"
-covered_by = [
-    "checks/sst/tests/sst.rs#real_mode_records_match_the_80386",
-    "crates/sake-cpu/tests/segmented/main.rs#refused_accesses_change_nothing",
-]
-
-[[exception]]
-rule = "function-size"
-location = "crates/sake-cpu/src/decode/one_byte.rs#one_byte"
-reason = "1 バイトの命令の番号 256 通りに対する網羅的な match (命令の表)"
-covered_by = [
-    "crates/sake-cpu/tests/decode.rs#every_three_byte_start_decodes_without_panicking",
-    "checks/x86-oracle/tests/oracle.rs#the_reference_interpreter_matches_the_real_cpu",
-]
-
-[[exception]]
-rule = "function-size"
-location = "checks/x86-oracle/tests/oracle.rs#generate"
-reason = "比べる命令の形の表 (命令の種類ごとに一行の生成規則)"
-covered_by = ["checks/x86-oracle/tests/oracle.rs#the_reference_interpreter_matches_the_real_cpu"]
-
-[[exception]]
 rule = "required-lints"
 location = "crates/sake-prof/Cargo.toml"
 omits = ["unsafe_code"]
@@ -86,108 +53,8 @@ covered_by = [
 ]
 
 [[exception]]
-rule = "file-size"
-location = "crates/sake-cpu/src/f80.rs"
-reason = "80 ビットの浮動小数点の値の型 (ビットの並び・変換・比較) と、例外・精度・丸めの制御の列挙を一か所に集めている。分けると型と制御の利用が跨いで読めない"
-covered_by = [
-    "checks/x86-oracle/tests/oracle.rs#the_reference_interpreter_matches_the_real_cpu",
-    "crates/sake-cpu/src/f80/math.rs#math_matches_the_host_libm_within_an_ulp",
-]
-
-[[exception]]
-rule = "file-size"
-location = "crates/sake/src/win/ddraw/vtables.rs"
-reason = "DirectDraw の全部の版の方法の表だけがある。方法の並びは版の間で続き番号なので、分けると版どうしの対応を1か所で読めない"
-covered_by = [
-    "sake::guests ddslots::the_default_host_matches_windows",
-    "sake::guests ddver::the_default_host_matches_windows",
-]
-
-[[exception]]
-rule = "file-size"
-location = "crates/sake/src/win/ddraw/surface.rs"
-reason = "面の方法 (記述・Lock・色のキー・色表・クリッパ・転送・Flip・GetDC) を面の1か所に集めている。分けると面の状態の利用が跨いで読めない"
-covered_by = [
-    "crates/sake/tests/ddraw.rs#the_ddraw_scenario_matches_windows",
-    "sake::guests ddflip::the_default_host_matches_windows",
-    "sake::guests ddpal::the_default_host_matches_windows",
-    "sake::guests dddc::the_default_host_matches_windows",
-]
-
-[[exception]]
-rule = "file-size"
-location = "crates/sake/src/win/ddraw/raster.rs"
-reason = "画素の走査・色の補間・テクスチャ・ブレンド・深度の規則が画素ごとに強く結び付いている。分けると一つの画素の計算が複数の場所に散る"
-covered_by = ["sake::guests d3d7zbuf::the_default_host_matches_windows"]
-
-[[exception]]
-rule = "function-size"
-location = "crates/sake/src/win/ddraw/raster.rs#rasterize"
-reason = "三角形の中の判定から色・テクスチャ・ブレンド・深度まで同じ画素ごとの重みと座標を使う一段の経路。分けると途中の値の受け渡しが増える"
-covered_by = ["sake::guests d3d7zbuf::the_default_host_matches_windows"]
-
-[[exception]]
-rule = "file-size"
-location = "crates/sake/src/win/kernel32/vm.rs"
-reason = "仮想メモリの確保・解放・問合せ・保護は同じ領域の表とページの並びを使う。分けると不変条件が複数の場所に散る"
-covered_by = [
-    "crates/sake/tests/headless.rs#the_default_host_matches_windows",
-    "sake::guests vquery::the_default_host_matches_windows",
-]
-
-[[exception]]
-rule = "file-size"
-location = "crates/sake/src/win/gdi32/wide.rs"
-reason = "Hobby pen の頂点・キャップ・ジョイン・零長さ線の規則は同じ widened outline の一部として強く結び付いている。分けると頂点の順序と丸めの依存が複数の場所に散る"
-covered_by = [
-    "crates/sake/src/win/gdi32/wide.rs#width5_square_miter_has_the_measured_outer_points",
-    "crates/sake/src/win/gdi32/wide.rs#zero_length_round_pen_is_pulled_in_on_a_pixel",
-]
-
-[[exception]]
 rule = "flux-scope"
 location = "crates/sake-cpu/src/lib.rs"
 reason = "Flux は `From` の整数の広げ方を透過に見られず、機械整数の上限 (u8 は 256 未満) も篩型に入らない。この自明な変換 3 つだけを信頼済みとし、本体は `From` そのもの"
 covered_by = ["crates/sake-cpu/src/lib.rs#widening_helpers_cover_the_whole_input_range"]
 
-[[exception]]
-rule = "file-size"
-location = "crates/sake/src/win/user32/cases.rs"
-reason = "user32 の扱わない使い方の一つの列挙で、処理を持たない一行ずつの表。台帳 docs/apis.toml と照合する名前の並びなので、分けると一つの型にならない"
-covered_by = [
-    "sake::translateaccel translateaccel::unmeasured_cases_stop",
-    "sake::guests dlgspy::the_default_host_matches_windows",
-]
-
-[[exception]]
-rule = "function-size"
-location = "crates/sake-x64/src/exec/execute.rs#execute"
-reason = "Op の全ての種類に対する網羅的な match。種類ごとの腕は数行で、分けると一つの命令の作用が複数の場所に散る"
-covered_by = [
-    "checks/x86-oracle/tests/oracle/x64.rs#random_instructions_match_the_cpu",
-    "crates/sake-x64/tests/exec.rs#a_refused_instruction_changes_nothing",
-]
-
-[[exception]]
-rule = "function-size"
-location = "crates/sake-x64/src/decode/one_byte.rs#one_byte"
-reason = "1 バイトの命令の番号 256 通りに対する網羅的な match (命令の表)"
-covered_by = [
-    "crates/sake-x64/tests/iced.rs#every_two_byte_start_agrees_with_iced",
-    "checks/x86-oracle/tests/oracle/x64.rs#random_instructions_match_the_cpu",
-]
-
-[[exception]]
-rule = "function-size"
-location = "crates/sake-x64/src/decode/two_byte.rs#two_byte"
-reason = "0F の後の命令の番号 256 通りに対する網羅的な match (命令の表)"
-covered_by = [
-    "crates/sake-x64/tests/iced.rs#every_two_byte_opcode_and_modrm_agrees_with_iced",
-    "checks/x86-oracle/tests/oracle/x64.rs#random_instructions_match_the_cpu",
-]
-
-[[exception]]
-rule = "file-size"
-location = "crates/sake-arm64/src/proofs/spec.rs"
-reason = "checks/arm64-oracle/isla.sh が公式の Arm のモデルから書き出す式の一覧で、命令の語ごとの小さな関数が並ぶだけ。手で直さず、製品には入らない"
-covered_by = ["crates/sake-arm64/src/proofs.rs#sums_agree_with_the_model_of_arm"]
