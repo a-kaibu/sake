@@ -31,7 +31,7 @@ struct Case {
 }
 
 /// C のランタイムの扱わない使い方。
-static CASES: [Case; 33] = [
+static CASES: [Case; 36] = [
     Case {
         api: "LeaveCriticalSection",
         case: CrtCase::LeaveByNonOwner,
@@ -49,26 +49,6 @@ static CASES: [Case; 33] = [
         case: CrtCase::UnwaitableRegistration,
     },
     Case {
-        api: "CreateThreadpoolWork",
-        case: CrtCase::PoolActivationContext,
-    },
-    Case {
-        api: "SetThreadpoolWaitEx",
-        case: CrtCase::PoolWaitReserved,
-    },
-    Case {
-        api: "SetThreadpoolWait",
-        case: CrtCase::PoolWaitExhausted,
-    },
-    Case {
-        api: "SetThreadpoolThreadMaximum",
-        case: CrtCase::PoolWithoutThreads,
-    },
-    Case {
-        api: "CloseThreadpoolCleanupGroup",
-        case: CrtCase::PoolGroupNotEmpty,
-    },
-    Case {
         api: "GetOverlappedResult",
         case: CrtCase::UnmeasuredOverlappedStatus,
     },
@@ -82,23 +62,19 @@ static CASES: [Case; 33] = [
     },
     Case {
         api: "_fdopen",
-        case: CrtCase::OpenModeCoding,
-    },
-    Case {
-        api: "_isctype",
-        case: CrtCase::KindOutsideTable,
+        case: CrtCase::OpenModeCreateFlags,
     },
     Case {
         api: "_lock",
         case: CrtCase::LockOutOfRange,
     },
     Case {
-        api: "_memicmp_l",
-        case: CrtCase::LocaleObject,
+        api: "_read",
+        case: CrtCase::NonRegularFile,
     },
     Case {
         api: "_read",
-        case: CrtCase::NonRegularFile,
+        case: CrtCase::NullBufferOrLengthOverIntMax,
     },
     Case {
         api: "_setmbcp",
@@ -113,12 +89,32 @@ static CASES: [Case; 33] = [
         case: CrtCase::ConsoleStdHandleSwap,
     },
     Case {
+        api: "fflush",
+        case: CrtCase::CommitStream,
+    },
+    Case {
+        api: "fopen",
+        case: CrtCase::CtrlZTextFile,
+    },
+    Case {
         api: "fopen",
         case: CrtCase::ConsoleStdHandleSwap,
     },
     Case {
         api: "fopen",
-        case: CrtCase::OpenModeCoding,
+        case: CrtCase::OpenModeCreateFlags,
+    },
+    Case {
+        api: "fprintf",
+        case: CrtCase::PrecisionOver512,
+    },
+    Case {
+        api: "fprintf",
+        case: CrtCase::WideConversion,
+    },
+    Case {
+        api: "freopen",
+        case: CrtCase::CtrlZTextFile,
     },
     Case {
         api: "freopen",
@@ -126,7 +122,7 @@ static CASES: [Case; 33] = [
     },
     Case {
         api: "freopen",
-        case: CrtCase::OpenModeCoding,
+        case: CrtCase::OpenModeCreateFlags,
     },
     Case {
         api: "localtime",
@@ -163,6 +159,22 @@ static CASES: [Case; 33] = [
     Case {
         api: "time",
         case: CrtCase::TimeAfter2038,
+    },
+    Case {
+        api: "vfprintf",
+        case: CrtCase::PrecisionOver512,
+    },
+    Case {
+        api: "vfprintf",
+        case: CrtCase::WideConversion,
+    },
+    Case {
+        api: "vsprintf",
+        case: CrtCase::PrecisionOver512,
+    },
+    Case {
+        api: "vsprintf",
+        case: CrtCase::WideConversion,
     },
 ];
 

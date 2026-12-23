@@ -275,25 +275,13 @@ static double read_float(const char *text, const unsigned char **endpos, int *ra
 }
 
 double atof(const char *text) {
-    if (text == NULL) {
-        invalid_parameter();
-        return 0.0;
-    }
     return read_float(text, NULL, NULL);
 }
 
 double strtod(const char *text, char **end) {
     const unsigned char *endpos = NULL;
     int range_error = 0;
-    double value;
-    if (text == NULL) {
-        if (end != NULL) {
-            *end = NULL;
-        }
-        invalid_parameter();
-        return 0.0;
-    }
-    value = read_float(text, end != NULL ? &endpos : NULL, &range_error);
+    double value = read_float(text, end != NULL ? &endpos : NULL, &range_error);
     if (end != NULL) {
         *end = (char *)endpos;
     }

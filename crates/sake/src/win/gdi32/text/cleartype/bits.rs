@@ -142,121 +142,25 @@ pub(super) const fn level(sum: u32) -> u8 {
     }
 }
 
-/// 標本を 2 つずつの組に分けた、隣り合う五つの組の灯りの数 (0 から 2) の並べ方の数。
-const PAIRED: u32 = 243;
-
-/// 五つの組の灯りの数を並べた三進の番号 `code` の、三色の濃さ。色の窓は三つの組で、組一つずつずれる ([`Six::windows`])。
+/// 三色の濃さの組の写し: 灯りの数え方で生じる 123 組のうち、四つは近い組になり、五つは測った文字 (MS ゴシックの 932 の全ての文字の
+/// 24 と 60 画素、23 から 200 画素の抜き取り) に現れない。
 ///
 /// # 契約
-/// - 後: 番号の五つの桁 a・b・c・d・e の (a + b + c, b + c + d, c + d + e) @kani(gdi_folded_levels)
+/// - 拒む: 現れない五つの組は測っていないので `None`
+/// - 後: (0, 1, 0) は (0, 0, 0)、(6, 5, 6) は (5, 5, 6)、(5, 4, 6) は (4, 4, 6)、(6, 4, 5) は (5, 4, 5)、他はそのまま @kani(gdi_folded_levels)
 ///
-/// 篩型で絞らない: 番号はどの値でも (五桁だけを読む)
-#[flux_rs::spec(fn(u32) -> [u8; 3])]
-const fn shade(code: u32) -> Levels {
-    let (a, b, c) = (code % 3, code.wrapping_div(3) % 3, code.wrapping_div(9) % 3);
-    let (d, e) = (code.wrapping_div(27) % 3, code.wrapping_div(81) % 3);
-    [level_of(a, b, c), level_of(b, c, d), level_of(c, d, e)]
-}
-
-/// 三つの組の灯りの数の和の濃さ。
-///
-/// # 契約
-/// - 後: 和。6 を超えれば 6 @kani(gdi_folded_levels)
-///
-/// 篩型で絞らない: 数はどの値でも (足すだけ)
-#[flux_rs::spec(fn(u32, u32, u32) -> u8)]
-const fn level_of(first: u32, second: u32, third: u32) -> u8 {
-    level(first.saturating_add(second).saturating_add(third).saturating_mul(36))
-}
-
-/// 三色の濃さの組の、[`SHADES`] の中の語とビット。
-///
-/// # 契約
-/// - 後: 赤 × 49 + 緑 × 7 + 青を 128 で割った商と、余りの桁だけが立つ語 @kani(gdi_folded_levels)
-///
-/// 篩型で絞らない: 濃さはどの値でも (商の無い語は無い組)
-#[flux_rs::spec(fn([u8; 3]) -> (u32, u128))]
-const fn place([red, green, blue]: Levels) -> (u32, u128) {
-    // `u32::from` は定数の関数で使えないので、赤と緑を 8 ビットずつの語に置いて読む。
-    let [red, green, blue] = [u32::from_le_bytes([red, 0, 0, 0]), u32::from_le_bytes([green, 0, 0, 0]), u32::from_le_bytes([blue, 0, 0, 0])];
-    let at = red.saturating_mul(49).saturating_add(green.saturating_mul(7)).saturating_add(blue);
-    (at >> 7, 1u128.wrapping_shl(at & 127))
-}
-
-/// Windows の濃さの表にある 115 の組 ([`shade`] の値の全て) の印。
-const SHADES: [u128; 3] = {
-    let [mut first, mut second, mut third] = [0u128; 3];
-    let mut code = 0;
-    while code < PAIRED {
-        match place(shade(code)) {
-            (0, bit) => first |= bit,
-            (1, bit) => second |= bit,
-            (_, bit) => third |= bit,
-        }
-        code = code.wrapping_add(1);
-    }
-    [first, second, third]
-};
-
-/// 三色の濃さの組が Windows の表にあるか。
-///
-/// # 契約
-/// - 後: [`shade`] の値のどれかなら真 @kani(gdi_folded_levels)
-///
-/// 篩型で絞らない: 濃さはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn([u8; 3]) -> bool)]
-const fn listed(levels: Levels) -> bool {
-    let [first, second, third] = SHADES;
-    match place(levels) {
-        (0, bit) => first & bit != 0,
-        (1, bit) => second & bit != 0,
-        (2, bit) => third & bit != 0,
-        (3.., _) => false,
-    }
-}
-
-/// 二つの濃さの組の、三色の差の二乗の和。
-///
-/// # 契約
-/// - 後: 差の二乗の和 @kani(gdi_folded_levels)
-///
-/// 篩型で絞らない: 濃さはどの値でも (引いて掛けるだけ)
-#[flux_rs::spec(fn([u8; 3], [u8; 3]) -> u32)]
-fn apart(one: Levels, other: Levels) -> u32 {
-    one.into_iter().zip(other).map(|(one, other)| u32::from(one.abs_diff(other)).pow(2)).sum()
-}
-
-/// `levels` に近い方の組。同じ遠さなら赤・緑・青の順に濃さの小さい方。
-///
-/// # 契約
-/// - 後: 二つの組の片方で、([`apart`]、組) の順でどちらより後でもない @kani(gdi_folded_levels)
-///
-/// 篩型で絞らない: 濃さはどの値でも (比べるだけ)
-#[flux_rs::spec(fn([u8; 3], [u8; 3], [u8; 3]) -> [u8; 3])]
-fn nearer(levels: Levels, one: Levels, other: Levels) -> Levels {
-    if (apart(levels, other), other) < (apart(levels, one), one) { other } else { one }
-}
-
-/// 三色の濃さの組の写し: Windows は濃さを 115 の組 ([`shade`]) の表の番号で持ち、表に無い組は一番近い組にする。
-///
-/// CI の Windows で測った: 一つの文字の組は MS ゴシックの 932 の全ての文字の 24 と 60 画素と、23 から 200 画素の抜き取り。二つ以上の文字の
-/// 重なりは、描く順に、色ごとの和 (6 まで) をその都度この写しにした組で、和 211 通りと三つの重なりの全ての画素が合う
-/// (docs/measured/gdi32.md の「重なる文字の濃さ」)。
-///
-/// # 契約
-/// - 後: 表にある組はそのまま、他は三色の差の二乗の和の最も小さい組 (並べば赤・緑・青の順に濃さの小さい組) @test(every_level_goes_to_the_nearest_shade)
-///
-/// 篩型で絞らない: 濃さはどの値でも (比べるだけ)
-#[flux_rs::spec(fn([u8; 3]) -> [u8; 3])]
-pub(in crate::win::gdi32::text) fn folded(levels: Levels) -> Levels {
-    if listed(levels) {
-        return levels;
-    }
-    let mut best = [0; 3];
-    for code in 1..PAIRED {
-        best = nearer(levels, best, shade(code));
-    }
-    best
+/// 篩型で絞らない: 濃さは比べるだけ
+#[flux_rs::spec(fn([u8; 3]) -> Option<[u8; 3]>)]
+pub(super) const fn folded(levels: Levels) -> Option<Levels> {
+    let near = match levels {
+        [0, 2, 1] | [1, 2, 0] | [1, 3, 1] | [2, 4, 2] | [5, 3, 5] => return None,
+        [0, 1, 0] => [0, 0, 0],
+        [6, 5, 6] => [5, 5, 6],
+        [5, 4, 6] => [4, 4, 6],
+        [6, 4, 5] => [5, 4, 5],
+        [red, green, blue] => [red, green, blue],
+    };
+    Some(near)
 }
 
 /// 画素の三色の濃さ (赤, 緑, 青)。
@@ -348,11 +252,12 @@ impl Samples {
     /// 画素ごとの三色の濃さ。
     ///
     /// # 契約
+    /// - 拒む: [`folded`] の拒む組があれば `None`
     /// - 後: 灯りのある画素ごとに、三色の窓の 5 行の数を [`WEIGHTS`] で重み付けして [`level`] に丸め、[`folded`] で写した濃さ @test(a_full_pixel_colors_its_neighbours)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(&Samples) -> Image)]
-    pub(super) fn levels(&self) -> Image {
+    #[flux_rs::spec(fn(&Samples) -> Option<Image>)]
+    pub(super) fn levels(&self) -> Option<Image> {
         let width = self.width.max(1);
         let mut levels = Vec::with_capacity(self.cells.len().div_ceil(WEIGHTS.len()));
         for rows in self.cells.chunks(width.saturating_mul(WEIGHTS.len())) {
@@ -365,10 +270,10 @@ impl Samples {
                         *sum = sum.saturating_add(count.saturating_mul(weight));
                     }
                 }
-                levels.push(folded(sums.map(level)));
+                levels.push(folded(sums.map(level))?);
             }
         }
-        Image { left: self.left, start: self.left, end: self.right, top: self.top, width: self.width, levels }
+        Some(Image { left: self.left, right: self.right, top: self.top, width: self.width, levels })
     }
 }
 
@@ -377,10 +282,8 @@ impl Samples {
 pub(in crate::win::gdi32::text) struct Image {
     /// 左端の画素の列。
     left: i64,
-    /// 背景に入る初めの列。
-    start: i64,
-    /// 背景に入る終わりの列の次。
-    end: i64,
+    /// 右端の次の画素の列。
+    right: i64,
     /// 上端の画素の行。
     top: i64,
     /// 一行の画素の数。
@@ -390,28 +293,15 @@ pub(in crate::win::gdi32::text) struct Image {
 }
 
 impl Image {
-    /// 背景に入る列の範囲 (左端と、右端の次の列)。
+    /// 像の左端と、右端の次の画素の列。
     ///
     /// # 契約
-    /// - 後: 色の窓と太字の余白を含む範囲 @test(a_full_pixel_colors_its_neighbours)
+    /// - 後: 色の窓と太字の余白を含む像の範囲
     ///
     /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&Image) -> (i64, i64))]
     pub(in crate::win::gdi32::text) const fn columns(&self) -> (i64, i64) {
-        (self.start, self.end)
-    }
-
-    /// 背景に入る列の範囲を `start` から `end` の前までにした像。
-    ///
-    /// # 契約
-    /// - 後: 列の範囲だけが違う像 @test(sake::guests textpace::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 列はどの値でも (覚えるだけ)
-    #[flux_rs::spec(fn(Image, i64, i64) -> Image)]
-    pub(super) const fn spanning(mut self, start: i64, end: i64) -> Image {
-        self.start = start;
-        self.end = end;
-        self
+        (self.left, self.right)
     }
 
     /// 灯る画素 ((列, 行), 濃さ) の並び。

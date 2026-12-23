@@ -14,9 +14,6 @@
 //!   実行ファイルのハッシュに入る) なので、記録した実行の再生と縮小にも同じ `--fonts` を渡す。
 //!   `--measured-font-list` は、書体の列挙の一覧を Windows 実機で測った全て ([`FontList::Measured`]) にする (既定は添えた
 //!   フォントの面だけ)。実機の出力と比べるときに使い、これも実行するものの一部。
-//! - どのコマンドも `-- [引数…]` で後の全てをゲストのコマンド行の引数にし、`--stdin <ファイル|->` でそのファイル (`-` は
-//!   このコマンドの標準入力) の中身をゲストの標準入力のパイプに入れる (無ければゲストの標準入力は NUL)。どちらも実行するものの一部
-//!   なので、記録した実行の再生と縮小にも同じものを渡す。
 //! - `sake record <実行ファイル> <記録> [--root …] [--steps …] [--speakers …] [--compat …]`: `run` と同じく
 //!   実行し、ホストとのやり取りを `<記録>` へ書く。
 //! - `sake replay <実行ファイル> <記録>`: 記録を再生し、記録と同じ実行になったかを確かめる。
@@ -47,7 +44,7 @@ use std::process::ExitCode;
 use sake::compat::{NotTarget, Profile};
 use sake::end::End;
 use sake_host_native::{NativeHost, read_fonts, read_program};
-use sake::run::{Arguments, CodePage, FontList, Options, Outcome, Program, Reference, Screen, Speakers, Stdin, join_arguments, run_program};
+use sake::run::{CodePage, FontList, Options, Outcome, Program, Reference, Screen, Speakers, run_program};
 use sake::trace::{self, Keep, ReplayError, text};
 
 #[global_allocator]
@@ -65,8 +62,7 @@ const HELP: &str = "使い方:
   sake record <実行ファイル> <記録> [--root <ディレクトリ>] [--steps <上限>] [--speakers <virtual|none>] [--codepage <932|1252>] [--screen <1024x768|1280x720>] [--compat <互換設定>] [--bench]
   sake replay <実行ファイル> <記録>
   sake minimize <実行ファイル> <記録> <出力> [--keep-output <文字列>]
-  (run・record・replay・minimize は [--fonts <ディレクトリ>] で機械のフォントを、[--stdin <ファイル|->] で標準入力を、終わりの
-   [-- <引数>…] でゲストの引数を渡し、[--measured-font-list] で書体の一覧を実機で測った全てにする)
+  (run・record・replay・minimize は [--fonts <ディレクトリ>] で機械のフォントを添え、[--measured-font-list] で書体の一覧を実機で測った全てにする)
   sake linux [--env <名前>=<値>]… [--steps <上限>] <実行ファイル> [引数…]
   sake prof <run|replay|top|folded|flame|report|triage|summary|diff|fetch> …   (docs/profiler.md)
   sake bench [--update] [--table <表>] [--only <シナリオ>] [--no-instructions] [--contracts <出力>]   (docs/perf.md)";
@@ -77,15 +73,12 @@ enum Command {
     Minimize { exe: Exe, trace: PathBuf, out: PathBuf, keep: Keep },
 }
 
-/// 実行ファイルと、添える機械のフォントのディレクトリ (`--fonts`) と、書体の一覧 (`--measured-font-list`)、標準入力の中身の
-/// ファイル (`--stdin`)、`--` の後の引数。
+/// 実行ファイルと、添える機械のフォントのディレクトリ (`--fonts`) と、書体の一覧 (`--measured-font-list`)。
 #[derive(Debug, PartialEq, Eq)]
 struct Exe {
     path: PathBuf,
     fonts: Option<PathBuf>,
     font_list: FontList,
-    stdin: Option<PathBuf>,
-    arguments: Vec<String>,
 }
 
 /// # 契約
@@ -105,8 +98,6 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
     let mut bench = false;
     let mut fonts = None;
     let mut font_list = FontList::Supplied;
-    let mut stdin = None;
-    let mut arguments = Vec::new();
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--root" => root = Some(PathBuf::from(args.next().ok_or("--root の値がありません")?)),
@@ -131,8 +122,6 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
             "--fonts" => fonts = Some(PathBuf::from(args.next().ok_or("--fonts の値がありません")?)),
             "--measured-font-list" => font_list = FontList::Measured,
             "--compat" => compat = Some(PathBuf::from(args.next().ok_or("--compat の値がありません")?)),
-            "--stdin" => stdin = Some(PathBuf::from(args.next().ok_or("--stdin の値がありません")?)),
-            "--" => arguments.extend(args.by_ref()),
             _ => positional.push(PathBuf::from(arg)),
         }
     }
@@ -142,7 +131,7 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
     let options = root.is_some() || steps.is_some() || speakers.is_some() || code_page.is_some() || screen.is_some() || compat.is_some() || bench;
     let mut positional = positional.into_iter();
     let mut next = |what: &str| positional.next().ok_or(format!("{what}がありません"));
-    let exe = |path: PathBuf| Exe { path, fonts: fonts.clone(), font_list, stdin: stdin.clone(), arguments: arguments.clone() };
+    let exe = |path: PathBuf| Exe { path, fonts: fonts.clone(), font_list };
     let parsed = match command.as_str() {
         "run" | "record" | "replay" if keep_output.is_some() => return Err("--keep-output は minimize だけで使う".to_owned()),
         "run" => Command::Run { exe: exe(next("実行ファイル")?), root, steps, speakers, code_page, screen, compat, record: None, bench },
@@ -252,35 +241,11 @@ fn finish(outcome: &Outcome) -> ExitCode {
     }
 }
 
-/// 標準入力の中身を、ファイルか、`-` ならこのコマンドの標準入力の終わりまで読む。
+/// 実行ファイル `exe` と同じディレクトリの DLL (と `--fonts` の機械のフォント) を読み、実行するもの ([`Program`]) として `use_it` へ渡す。
 ///
 /// # 契約
-/// - 拒む: 読めなければ理由を標準エラーへ書き、使い方の誤りの終了コード
-/// - 後: 終わりまでの中身
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 中身のバイトはどの値でも (渡すだけ)
-#[flux_rs::spec(fn(&Path) -> Result<Vec<u8>, ExitCode>)]
-fn read_stdin(path: &Path) -> Result<Vec<u8>, ExitCode> {
-    if path != Path::new("-") {
-        return read(path);
-    }
-    let mut bytes = Vec::new();
-    let read = std::io::Read::read_to_end(&mut std::io::stdin().lock(), &mut bytes);
-    match read {
-        Ok(_) => Ok(bytes),
-        Err(error) => {
-            eprintln!("sake: 標準入力: {error}");
-            Err(ExitCode::from(USAGE))
-        }
-    }
-}
-
-/// 実行ファイル `exe` と同じディレクトリの DLL (と `--fonts` の機械のフォント、`--stdin` の標準入力、`--` の後の引数) を読み、実行するもの ([`Program`]) として `use_it` へ渡す。
-///
-/// # 契約
-/// - 拒む: 読めない、フォントのファイルが無い、または実行ファイルの名前か引数が使えなければ理由を標準エラーへ書き、使い方の誤りの終了コード。`use_it` の失敗はそのまま
-/// - 後: 実行ファイルと同じディレクトリの DLL と、`--fonts` のディレクトリの機械のフォント、標準入力と引数を添え、書体の一覧を選んだ実行するものを `use_it` へ渡した結果
+/// - 拒む: 読めない、フォントのファイルが無い、または実行ファイルの名前が使えなければ理由を標準エラーへ書き、使い方の誤りの終了コード。`use_it` の失敗はそのまま
+/// - 後: 実行ファイルと同じディレクトリの DLL と、`--fonts` のディレクトリの機械のフォントを添え、書体の一覧を選んだ実行するものを `use_it` へ渡した結果
 /// - 失敗: 何も変えない
 fn with_program<R>(exe: &Exe, use_it: impl FnOnce(Program<'_>) -> Result<R, ExitCode>) -> Result<R, ExitCode> {
     let usage = |message: String| {
@@ -291,11 +256,7 @@ fn with_program<R>(exe: &Exe, use_it: impl FnOnce(Program<'_>) -> Result<R, Exit
     if let Some(dir) = &exe.fonts {
         files.fonts = read_fonts(dir).map_err(usage)?;
     }
-    let stdin = exe.stdin.as_deref().map(read_stdin).transpose()?;
-    let line = join_arguments(&exe.arguments);
-    let arguments = Arguments::new(&line).ok_or_else(|| usage("引数に制御文字がある".to_owned()))?;
-    let stdin = stdin.as_deref().map_or(Stdin::Nul, Stdin::Pipe);
-    files.with(|program| use_it(program.listing(exe.font_list).with_arguments(arguments).with_stdin(stdin))).map_err(usage)?
+    files.with(|program| use_it(program.listing(exe.font_list))).map_err(usage)?
 }
 
 /// # 契約

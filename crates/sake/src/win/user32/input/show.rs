@@ -74,7 +74,8 @@ pub(super) fn show_active(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<R
         (true, true) => return Err(unsupported("ShowWindow", User32Case::ShowActiveOtherForm)),
     };
     let restyled = ctx.dll().style_hidden.hidden(handle);
-    let shown = shown_flags(ctx.dll().desktop.lifted.contains(&handle), ctx.dll().desktop.activation.behind(), restyled).map_err(|case| unsupported("ShowWindow", case))?;
+    let desktop = &ctx.dll().desktop;
+    let shown = shown_flags(desktop.zorder.contains(&handle), desktop.activation.behind(), restyled).map_err(|case| unsupported("ShowWindow", case))?;
     let mut steps = vec![
         send(WM_SHOWWINDOW, Param::Value(1), Param::Value(0), Check::Succeed),
         send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd: handle, after: OTHER_APP_WINDOW, rect: [0; 4], flags: SWP_SHOW }), Check::Nothing),
@@ -145,7 +146,7 @@ pub(super) fn reveal(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
 ///
 /// # 契約
 /// - 拒む: ウィンドウが無ければ内部の不変条件の違反
-/// - 後: WS_VISIBLE を立て、見える子孫と共に全体を更新の領域にして消去を求める (重なりの順は呼ぶ側が決める) @test(sake::guests formshow::the_default_host_matches_windows)
+/// - 後: WS_VISIBLE を立て、見える子孫と共に全体を更新の領域にして消去を求め、Z 順の先頭へ置く @test(sake::guests formshow::the_default_host_matches_windows)
 /// - 変える: user
 /// - 失敗: 変えうる user — WS_VISIBLE を立てた後で、更新の領域を作る先祖が無いと分かって止まる
 ///
@@ -156,6 +157,7 @@ pub(super) fn reveal_family(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
     set_visible(window, true);
     user.invalidate_family(hwnd).ok_or(state("見せるウィンドウが無い"))?;
     user.style_hidden.forget(hwnd);
+    user.raise(hwnd);
     user.local.ever_shown = true;
     Ok(())
 }
@@ -164,7 +166,7 @@ pub(super) fn reveal_family(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
 ///
 /// # 契約
 /// - 拒む: ウィンドウが無ければ内部の不変条件の違反
-/// - 後: WS_VISIBLE を下ろし、更新の領域と消去の求めを空にする (重なりの順は変わらない) @test(sake::guests swphide::the_default_host_matches_windows)
+/// - 後: WS_VISIBLE を下ろし、更新の領域と消去の求めを空にし、Z 順から外す @test(sake::guests swphide::the_default_host_matches_windows)
 /// - 変える: user
 /// - 失敗: 何も変えない
 ///
@@ -176,7 +178,7 @@ pub(super) fn conceal(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
     window.update.take();
     window.erase = false;
     user.style_hidden.forget(hwnd);
-    user.desktop.lifted.remove(&hwnd);
+    user.desktop.zorder.retain(|entry| *entry != hwnd);
     Ok(())
 }
 

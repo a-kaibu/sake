@@ -8,14 +8,6 @@
 #include "../../win.h"
 
 typedef unsigned int size_t;
-typedef unsigned short WCHAR;
-typedef unsigned long long u64;
-
-/* 大きさの上限と、「限らない」・「入るだけ」(_TRUNCATE) を表す大きさ。 */
-#define INT_MAX 0x7FFFFFFFu
-#define UNLIMITED ((size_t)-1)
-/* 終わりの 0 まで写す (入りきらなければ誤り)。 */
-#define WHOLE ((size_t)-2)
 
 typedef struct {
     LPVOID debug_info;
@@ -44,18 +36,11 @@ void *memcpy(void *to, const void *from, size_t n);
 void *memset(void *to, int value, size_t n);
 size_t strlen(const char *s);
 int strncmp(const char *a, const char *b, size_t n);
-size_t strnlen(const char *s, size_t most);
-size_t wcsnlen(const WCHAR *s, size_t most);
-char *strchr(const char *s, int c);
 
 /* 文字の種類 (ctype.c)。 */
 int isspace(int c);
-int iswspace(WCHAR unit);
 int tolower(int c);
 int toupper(int c);
-
-/* 数 (number.c)。 */
-unsigned int divide(u64 *value, unsigned int base);
 
 /* sake だけが持つ関数: 扱わない使い方で実行を止める (crates/sake/src/win/crt.rs の CASES の組)。 */
 IMPORT void WINAPI CrtUnsupported(const char *api, const char *what);
@@ -70,6 +55,9 @@ IMPORT void WINAPI CrtUnsupported(const char *api, const char *what);
 #define TOTAL_LOCKS 36
 void lock_number(int number);
 void unlock_number(int number);
+
+/* 文字列 (string.c)。 */
+char *strchr(const char *s, int c);
 
 /* 合図の関数 (signal.c)。 */
 typedef void(__cdecl *Handler)(int);
@@ -114,16 +102,14 @@ typedef struct {
     /* _beginthreadex で作ったスレッドの開始関数と引数。 */
     unsigned int(WINAPI *start)(void *);
     void *argument;
-    /* strerror と _wcserror が書く文の入れ物。どちらも初めて要るときに取る (msvcrt の _errmsg と _werrmsg)。 */
-    char *message;
-    WCHAR *wide_message;
+    /* strerror が書く文 (msvcrt の _errmsg と同じ 134 バイト)。 */
+    char message[134];
     /* SIGFPE・SIGILL・SIGSEGV の関数。 */
     Handler actions[ACTION_COUNT];
     /* gmtime・localtime が書く struct tm (秒・分・時・日・月・年・曜日・年の中の日・夏時間の 9 欄)。 */
     int calendar[9];
-    /* strtok と wcstok の続きの位置。 */
+    /* strtok の続きの位置。 */
     char *token;
-    WCHAR *wide_token;
     /* _XcptFilter が関数を呼ぶ間の EXCEPTION_POINTERS (無ければ NULL)。 */
     void *pointers;
     /* 動いている catch の本体 (内側から) と、`throw;` が投げ直す例外の記録 (cxx.c)。 */
@@ -131,11 +117,7 @@ typedef struct {
     ExceptionRecord *exception;
 } ThreadData;
 ThreadData *thread_data(void);
-/* strerror と _wcserror の入れ物の字の数。 */
-#define MESSAGE_ROOM 134
 void set_errno(int value);
-void refuse(int error);
-void invalid_parameter(void);
 
 /* errno の値 (msvcrt の errno.h)。 */
 #define ENOENT 2
@@ -154,21 +136,15 @@ void invalid_parameter(void);
 #define EPIPE 32
 #define ERANGE 34
 #define ENOTEMPTY 41
-#define EILSEQ 42
-#define STRUNCATE 80
 
 /* ファイルの番号 (lowio.c)。開き方は msvcrt の fcntl.h の値。 */
 #define O_RDONLY 0x0000
 #define O_WRONLY 0x0001
 #define O_RDWR 0x0002
 #define O_APPEND 0x0008
-#define O_RANDOM 0x0010
-#define O_SEQUENTIAL 0x0020
-#define O_TEMPORARY 0x0040
 #define O_CREAT 0x0100
 #define O_TRUNC 0x0200
 #define O_EXCL 0x0400
-#define O_SHORT_LIVED 0x1000
 #define O_TEXT 0x4000
 #define O_BINARY 0x8000
 /* 番号の印 (msvcrt の _osfile)。 */
@@ -190,10 +166,10 @@ long lseek_fd(int fd, long offset, int origin);
 int read_fd(int fd, void *buffer, unsigned int count);
 int write_fd(int fd, const void *buffer, unsigned int count);
 #define OPEN_STD_SWAP (-2)
+#define OPEN_CTRLZ (-3)
 #define CLOSE_STD_SWAP (-2)
 int open_fd(const char *name, int flags);
 int close_fd(int fd);
-int commit_fd(int fd);
 int std_handle_changes(int fd);
 
 /* 流れ (stream.c・stdio.c)。FILE の並びと印は msvcrt の stdio.h と同じ。 */

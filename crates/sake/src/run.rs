@@ -36,11 +36,10 @@ mod options;
 mod sample;
 mod segmented;
 mod slice;
-mod wide;
 
 pub use self::executor::{Executor, Metered, Reference, WideExecutor};
 pub use self::slice::{Pause, Requests, Slice, Wait};
-pub use self::options::{Arguments, DEFAULT_NAME, ExeName, FontList, Library, MachineFont, Options, Outcome, Program, Speakers, Stdin, CodePage, Screen, join_arguments};
+pub use self::options::{Arguments, DEFAULT_NAME, ExeName, FontList, Library, MachineFont, Options, Outcome, Program, Speakers, CodePage, Screen};
 use self::flight::InFlight;
 
 /// 次の出来事を待った結果。
@@ -261,7 +260,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         let image = match pe::parse(program.exe) {
             Ok(image) => Executable::Flat(Box::new(image)),
             Err(_) if let Some(image) = crate::win::win16::Program::read(program.exe) => Executable::Segmented(Box::new(image)),
-            Err(_) if let Ok(image) = pe::parse::<u64>(program.exe) => Executable::Wide(Box::new(image)),
             Err(pe::PeError::Unsupported(feature)) => return Err(early(host, End::Unsupported(Unsupported::Image(feature)))),
             Err(error @ (pe::PeError::Truncated(_) | pe::PeError::Malformed(_))) => return Err(early(host, End::BadImage(error))),
         };
@@ -589,32 +587,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         Ok(())
     }
 
-    /// 命令を `steps` 個実行して `stop` で止まった実行権を返し、期限の来た時刻を進め、進んだ分を実行したスレッドの CPU の時間に付ける。
-    ///
-    /// # 契約
-    /// - 前: `permit` はこのカーネルの実行権 @caller
-    /// - 拒む: kome が拒めば `End`。実行インスタンスは一つだけなので拒否はランタイムの障害で、実行を止めるので実行権は取り戻さない
-    /// - 後: スレッドの次の状態で、進んだ時刻は実行したスレッドの使った時間 @test(sake::guests image::the_default_host_matches_windows) @test(sake::guests procthr::the_default_host_matches_windows)
-    /// - 変える: self, win
-    /// - 失敗: 変えうる self, win — 返した後で時刻を進められずに止まる
-    ///
-    /// 篩型で絞らない: 命令の数はどの値でも (kome が使った量として数える)
-    #[flux_rs::spec(fn(&mut Self, &mut Windows, RunPermit, Stop, u64) -> Result<ThreadFate, End>)]
-    fn hand_in(&mut self, win: &mut Windows, permit: RunPermit, stop: Stop, steps: u64) -> Result<ThreadFate, End> {
-        let thread = permit.thread();
-        let open = self.enter(Frame::Kome(KomeOp::Relinquish));
-        let fate = self.kernel.relinquish(permit, stop, Budget::new(steps));
-        self.leave(open);
-        let fate = fate.map_err(|refused| End::Broken(Broken::Kernel(refused.error())))?;
-        let before = self.kernel.now();
-        self.advance_when_due()?;
-        let now = self.kernel.now();
-        if now != before {
-            win.charge(thread, now.nanos().saturating_sub(before.nanos()))?;
-        }
-        Ok(fate)
-    }
-
     /// 実行権を借りて命令を実行し、止まった理由を処理する。実行した数を返す。
     ///
     /// # 契約
@@ -622,7 +594,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// - 後: 実行権の予算 (命令の上限まで) だけ命令を実行し、CPU の状態を保存し、実行権を返して、サービス中なら入口・例外を互換層で処理する。実行した数を返す
     /// - 変える: self, win
     /// - 失敗: 変えうる self, win — 実行した後で処理の途中で止まる
-    /// - 順序: 期限を過ぎた「列が空」の印を消してから実行し、CPU を保存してから実行権を返し、(CLOCK_STEPS 命令ごとに) 時刻を進め、進んだ分を実行したスレッドの CPU の時間に付けてから互換層で処理する
+    /// - 順序: 期限を過ぎた「列が空」の印を消してから実行し、CPU を保存してから実行権を返し、(CLOCK_STEPS 命令ごとに) 時刻を進めてから互換層で処理する
     ///
     /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Windows, RunPermit) -> Result<u64, End>)]
@@ -631,9 +603,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         win.enter_thread(&self.kernel, thread)?;
         if let Some((cpu, gate)) = win.segmented(thread) {
             return self.slice16(win, permit, cpu, gate);
-        }
-        if let Some(cpu) = win.task64(thread) {
-            return self.slice64(win, permit, cpu);
         }
         let mut cpu = win.cpu(thread).ok_or(End::Broken(Broken::State("実行権を得たスレッドの状態が無い")))?;
         let budget = permit.budget().get().min(self.options.step_limit.saturating_sub(self.steps));
@@ -656,7 +625,14 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             Exit::Fault(_) => Stop::Fault(fault.ok_or(End::Broken(Broken::State("メモリの失敗の理由が無い")))?),
             Exit::Gate(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_) => Stop::Trap,
         };
-        match self.hand_in(win, permit, stop, ran.steps)? {
+        // 実行インスタンスは一つだけなので、拒否はランタイムの障害である。実行を止めるので、
+        // 拒否された実行権は取り戻さない。
+        let open = self.enter(Frame::Kome(KomeOp::Relinquish));
+        let fate = self.kernel.relinquish(permit, stop, Budget::new(ran.steps));
+        self.leave(open);
+        let fate = fate.map_err(|refused| End::Broken(Broken::Kernel(refused.error())))?;
+        self.advance_when_due()?;
+        match fate {
             ThreadFate::Ready | ThreadFate::Exited(_) => return Ok(ran.steps),
             ThreadFate::Servicing => {}
         }
@@ -681,7 +657,10 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             Exit::TimeStamp => win.time_stamp(&mut env, thread),
             Exit::LoadSegment(load) => Err(End::Unsupported(Unsupported::Segment { eip: cpu.eip, selector: load.selector() })),
             Exit::Trap(trap) => exception(cpu.eip, trap, cpu.sse.mxcsr()).and_then(|exception| win.raise(&mut env, thread, exception)),
-            Exit::Unsupported(unsupported) => Err(End::Unsupported(Unsupported::instruction(unsupported.eip, &unsupported.bytes, unsupported.len))),
+            Exit::Unsupported(unsupported) => {
+                let bytes = unsupported.bytes.get(..usize::from(unsupported.len)).unwrap_or(&unsupported.bytes).to_vec();
+                Err(End::Unsupported(Unsupported::Instruction { eip: unsupported.eip, bytes }))
+            }
         };
         if let Some(captured) = captured {
             self.call_end(win, thread, captured);

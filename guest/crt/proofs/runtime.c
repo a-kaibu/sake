@@ -22,14 +22,6 @@ void set_errno(int value) {
     data.error = value;
 }
 
-/* 引数の誤りの知らせの数。 */
-static int told;
-
-void refuse(int error) {
-    data.error = error;
-    told++;
-}
-
 static int held;
 
 void lock_number(int number) {
@@ -109,7 +101,6 @@ static int any_descriptor(int fd, unsigned char flags, HANDLE handle) {
 
 static void check_error(int refused) {
     __CPROVER_assert(data.error == (refused ? EBADF : 0) && data.os_error == (DWORD)!refused, "断るときだけ EBADF");
-    __CPROVER_assert(told == refused, "断るときだけ一度知らせる");
 }
 
 /* cbmc::proof */

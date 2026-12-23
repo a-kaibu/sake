@@ -4,7 +4,6 @@ use crate::win::division::ceil_div;
 use crate::win::cases::Gdi32Case;
 use super::*;
 use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
 use crate::win::gdi32::Gdi;
 
 /// 図形の枠を引くペンの色。PS_NULL なら `None` (枠を引かない)、PS_INSIDEFRAME は太さ 1 まで実線と同じ。
@@ -54,10 +53,10 @@ pub(super) struct PenDraw {
 /// - 拒む: 太いペン、色表が空の 8 ビット以下の DIB なら `End`
 /// - 後: ペンの COLORREF の転送先の画素の値と線の種類
 pub(super) fn pen_draw(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, target: &Target) -> Result<PenDraw, End> {
-    let Some(pen) = ctx.dll().pen_on(&target.dc) else {
+    let Some(pen) = ctx.dll().pen(target.dc.pen) else {
         return Ok(PenDraw { color: 0, style: 0, width: 0, ext: false });
     };
-    let raw = solid_raw(target.color(ctx.dll(), api, pen.color)?, target.pixels.layout().depth(), target.pixels.palette()).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable))?;
+    let raw = to_raw(target.color(api, pen.color)?, target.pixels.layout().depth(), target.pixels.palette()).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable))?;
     Ok(PenDraw { color: raw, style: pen.style, width: pen.width, ext: pen.ext })
 }
 
@@ -413,8 +412,8 @@ pub(super) fn draw_styled_line(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, dc: 
         return Ok(());
     }
     let mode = target.dc.attributes.mode;
-    let back = target.color(ctx.dll(), "LineTo", target.dc.attributes.background)?;
-    let back = solid_raw(back, target.pixels.layout().depth(), target.pixels.palette()).ok_or(unsupported("LineTo", Gdi32Case::DibEmptyColorTable))?;
+    let back = target.color("LineTo", target.dc.attributes.background)?;
+    let back = to_raw(back, target.pixels.layout().depth(), target.pixels.palette()).ok_or(unsupported("LineTo", Gdi32Case::DibEmptyColorTable))?;
     let start = target.dc.attributes.dash;
     // ExtCreatePen で作ったペン (と PS_ALTERNATE) は消灯の画素に背景を塗らない。
     // 塗るのは CreatePen で作った破線の 1..=4 だけ (kikizake lines-32 の style-7/8 群で測定)。
@@ -488,7 +487,13 @@ fn join(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, points, count): (u32
         spots.push(target.dc.device(x, y));
     }
     spots.extend(read_points(ctx, api, &target, points, count)?);
-    connect(ctx, api, (dc, &target), &pen, &spots)
+    if pen.style & 0xF != 5 && draw_wide_open(ctx, api, &target, &spots, &pen)? {
+        return Ok(());
+    }
+    for (from, to) in spots.iter().zip(spots.iter().skip(1)) {
+        draw_styled_line(ctx, &target, dc, *from, *to, &pen)?;
+    }
+    Ok(())
 }
 
 /// gdi32 の Polyline: 点の列をペンで結ぶ。各セグメントは終点を含まず、現在の位置は動かない (実機で測った規則)。
@@ -510,83 +515,6 @@ pub(in crate::win::gdi32) fn polyline(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, c
         return Ok(Reply::Return(FALSE));
     }
     join(ctx, API, (dc, points, count), false)?;
-    Ok(Reply::Return(TRUE))
-}
-
-/// 隣り合う点をペンで結ぶ。各セグメントは終点を含まない。
-///
-/// # 契約
-/// - 前: `spots` は装置の座標の一つ以上の点、`target` は DC `dc` の描く先
-/// - 拒む: 点が無いか、`draw_wide_open` か `draw_styled_line` の拒むものは `End`
-/// - 後: 太いペンなら一つの折れ線の輪郭を塗り、他は隣り合う点の間の線を順に引く @test(sake::guests bmpmake::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の線を書いた後で止まる
-///
-/// 篩型で絞らない: ハンドルはどの値でも (描く先は呼び出し側が確かめた)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (u32, &Target), &PenDraw, &[(i64, i64)]) -> Result<(), End>)]
-fn connect(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, target): (u32, &Target), pen: &PenDraw, spots: &[(i64, i64)]) -> Result<(), End> {
-    if pen.style & 0xF != 5 && draw_wide_open(ctx, api, target, spots, pen)? {
-        return Ok(());
-    }
-    let mut prev = *spots.first().ok_or(state("点の列"))?;
-    for next in spots.iter().skip(1) {
-        draw_styled_line(ctx, target, dc, prev, *next, pen)?;
-        prev = *next;
-    }
-    Ok(())
-}
-
-/// PolyPolyline の、折れ線ごとの点の数。
-///
-/// # 契約
-/// - 拒む: 2 より少ない点の折れ線があれば `None` @kani(gdi_point_counts) @test(sake::guests bmpmake::the_default_host_matches_windows)
-/// - 後: 並びの順の数 @kani(gdi_point_counts)
-///
-/// 篩型で絞らない: 数はどの値でも (2 より少なければ断る)
-#[flux_rs::spec(fn(&[[u8; 4]]) -> Option<Vec<u32>>)]
-pub(super) fn point_counts(words: &[[u8; 4]]) -> Option<Vec<u32>> {
-    let mut lengths = Vec::new();
-    let mut short = false;
-    for word in words {
-        let count = u32::from_le_bytes(*word);
-        short |= count < 2;
-        lengths.push(count);
-    }
-    if short { None } else { Some(lengths) }
-}
-
-/// gdi32 の PolyPolyline: 点の数の並びで区切った折れ線を、それぞれ Polyline と同じに引く。現在の位置は動かない。
-///
-/// # 契約
-/// - 拒む: DC でない、読めない点と数の並び、`connect` の拒むものは `End`
-/// - 後: NULL の DC は ERROR_INVALID_HANDLE、2 より少ない点の折れ線があれば何も描かずに ERROR_INVALID_PARAMETER で FALSE。点か数が NULL か折れ線が無ければ最後のエラーを変えずに FALSE。他は全ての折れ線を引いて TRUE @test(sake::guests bmpmake::the_default_host_matches_windows) @test(sake::guests gdifault::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 並びを読むために借りるか、前の線を書いた後で止まる
-/// - 順序: 全ての数を確かめてから、折れ線を順に引く
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn poly_polyline(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, counts, lines): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "PolyPolyline";
-    if dc == 0 {
-        return ctx.fail(WinError::INVALID_HANDLE, FALSE);
-    }
-    if points == 0 || counts == 0 || lines == 0 {
-        return Ok(Reply::Return(FALSE));
-    }
-    let len = host_len(lines).checked_mul(4).ok_or(unsupported(API, Gdi32Case::UnreadablePoint))?;
-    let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(counts), len).or_unsupported(API, Gdi32Case::UnreadablePoint)?;
-    let Some(lengths) = point_counts(bytes.as_chunks::<4>().0) else {
-        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
-    };
-    let target = draw_target(ctx, API, dc)?;
-    let pen = pen_draw(ctx, API, &target)?;
-    let mut at = points;
-    for count in lengths {
-        let spots = read_points(ctx, API, &target, at, count)?;
-        connect(ctx, API, (dc, &target), &pen, &spots)?;
-        at = count.checked_mul(8).and_then(|len| at.checked_add(len)).ok_or(unsupported(API, Gdi32Case::UnreadablePoint))?;
-    }
     Ok(Reply::Return(TRUE))
 }
 

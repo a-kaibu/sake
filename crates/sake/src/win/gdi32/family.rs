@@ -22,58 +22,6 @@ pub(super) enum Family {
 /// 一つの登録ごとに進む番号。種類の番号の 4 倍がこの中に収まる。
 pub(super) const HANDLE_STEP: u32 = 32;
 
-/// 次に返すハンドルの番号。番号の作り方をこの型の中に閉じ、ハンドルを先に知る呼び手も同じ番号を読む。
-#[derive(Debug)]
-pub(super) struct Handles {
-    /// 次の登録の番号 (種類の番号を足す前)。
-    next: u32,
-}
-
-impl Handles {
-    /// 何も登録していない番号。
-    ///
-    /// # 契約
-    /// - 後: 次の番号は [`FIRST_HANDLE`] @test(the_gdi_scenario_matches_windows)
-    pub(super) const FIRST: Handles = Handles { next: FIRST_HANDLE };
-
-    /// 種類 `family` のオブジェクトを次に登録したときのハンドル。
-    ///
-    /// # 契約
-    /// - 拒む: 番号が尽きていれば `None`
-    /// - 後: 次の番号に種類の番号を足したハンドル @kani(gdi_handle_families)
-    #[flux_rs::spec(fn(&Self, Family) -> Option<Hgdi>)]
-    pub(super) const fn coming(&self, family: Family) -> Option<Hgdi> {
-        match self.next.checked_add(family.bits()) {
-            Some(handle) => Some(Hgdi(handle)),
-            None => None,
-        }
-    }
-
-    /// 次の登録の番号へ進んだもの。
-    ///
-    /// # 契約
-    /// - 拒む: 番号が尽きれば `None`
-    /// - 後: 前のどのハンドルとも重ならない番号 @kani(gdi_handle_families)
-    #[flux_rs::spec(fn(&Self) -> Option<Self>)]
-    pub(super) const fn advanced(&self) -> Option<Handles> {
-        match self.next.checked_add(HANDLE_STEP) {
-            Some(next) => Some(Handles { next }),
-            None => None,
-        }
-    }
-
-    /// 前に返したことのあるハンドルの範囲にあるか。
-    ///
-    /// # 契約
-    /// - 後: 最初の番号から次の番号の前までなら `true` @test(sake::guests gdigone::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (範囲を見るだけ)
-    #[flux_rs::spec(fn(&Self, Hgdi) -> bool)]
-    pub(super) const fn covers(&self, handle: Hgdi) -> bool {
-        handle.0 >= FIRST_HANDLE && handle.0 < self.next
-    }
-}
-
 impl Family {
     /// ハンドルの中の種類の番号。
     ///
@@ -123,7 +71,7 @@ impl Family {
             Object::Brush(_) => Family::Brush,
             Object::Palette(_) => Family::Palette,
             Object::Region(_) => Family::Region,
-            Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) => Family::Other,
+            Object::Pen(..) | Object::Font(..) | Object::ColorSpace => Family::Other,
         }
     }
 }
@@ -138,7 +86,7 @@ impl Gdi {
     /// 篩型で絞らない: 番号はどの値でも (範囲を見るだけ)
     #[flux_rs::spec(fn(&Self, Hgdi) -> Option<Family>)]
     pub(super) fn gone(&self, handle: Hgdi) -> Option<Family> {
-        if self.objects.contains_key(&handle) || !self.handles.covers(handle) {
+        if self.objects.contains_key(&handle) || !(FIRST_HANDLE..self.next).contains(&handle.0) {
             return None;
         }
         Family::from_handle(handle)

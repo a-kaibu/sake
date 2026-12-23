@@ -25,9 +25,6 @@ use crate::end::{Broken, End};
 use super::kernel32::vm::Origin;
 use crate::guest::{PageLen, Va};
 
-/// 処理の関数の答えを受けて、DLL の後始末をする関数。
-pub(crate) type Settle<D> = fn(&mut Ctx<'_, '_, D>, Reply) -> Result<Reply, End>;
-
 /// 処理の関数が自分の状態として借りられる DLL の状態。
 pub(crate) trait DllState: Sized {
     /// プロセスからこの DLL の状態と核を同時に借りる。
@@ -47,9 +44,6 @@ pub(crate) trait DllState: Sized {
     /// - 変える: なし
     /// - 失敗: 何も変えない
     fn of(win: &Windows) -> &Self;
-
-    /// 処理の関数が戻った後の後始末 (無ければ答えをそのまま返す)。
-    const SETTLE: Option<Settle<Self>> = None;
 }
 
 /// 処理の関数の文脈: 自分の DLL の状態、プロセスの核、ゲストのメモリ、呼び出した位置。
@@ -208,18 +202,6 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
         let core = self.win.core_of(process).ok_or(End::Broken(Broken::State("スレッドのプロセスの状態が無い")))?;
         let id = core.threads.get(&thread).map(|entry| entry.id).ok_or(End::Broken(Broken::State("スレッドの状態が無い")))?;
         Ok((core.pid, id))
-    }
-
-    /// 番号が `id` のスレッド (動いているプロセスのものも、休んでいるプロセスのものも)。
-    ///
-    /// # 契約
-    /// - 拒む: 番号のスレッドが無いか、終わっていれば `None`
-    /// - 後: `guest_ids` がその番号を答えるスレッド @test(sake::guests enumthread::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<ThreadId>)]
-    pub(crate) fn thread_numbered(&self, id: u32) -> Option<ThreadId> {
-        self.win.cores().find_map(|core| core.threads.iter().find(|(_, state)| state.id == id).map(|(&thread, _)| thread))
     }
 
     /// kome の資源 `object` の印を一つ立てる (イベントを知らせる・スレッドを起こす)。
@@ -460,17 +442,6 @@ impl FromArg for u32 {
     }
 }
 
-/// WORD の引数 (ATOM など)。上の 16 ビットは、呼び出し元の置いた余りで意味が無い。
-impl FromArg for u16 {
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-    #[flux_rs::spec(fn(u32) -> Self)]
-    fn from_arg(raw: u32) -> Self {
-        let [low, high, _, _] = raw.to_le_bytes();
-        u16::from_le_bytes([low, high])
-    }
-}
-
 impl FromArg for i32 {
     ///
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
@@ -635,12 +606,7 @@ where
 
     fn handle(self, win: &mut Windows, env: &mut Env<'_>, call: &Call<'_>) -> Result<Reply, End> {
         let args = A::from_words(call.args).ok_or(WRONG_COUNT)?;
-        let mut ctx = Ctx::new(win, env, At { thread: call.thread, eip: call.eip });
-        let reply = self(&mut ctx, args)?;
-        match D::SETTLE {
-            Some(settle) => settle(&mut ctx, reply),
-            None => Ok(reply),
-        }
+        self(&mut Ctx::new(win, env, At { thread: call.thread, eip: call.eip }), args)
     }
 }
 

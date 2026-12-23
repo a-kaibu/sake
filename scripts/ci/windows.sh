@@ -18,7 +18,7 @@ sample_native_sleepgrid() {
     for sample in 1 2; do
         stdout="target/windows-sleepgrid-sample-$sample.txt"
         stderr="target/windows-sleepgrid-sample-$sample.err"
-        if code=$(timeout 10 "$native_guest" --run sleepgrid "$(exe_of sleepgrid "$out")" "$stdout" "$stderr"); then
+        if code=$(timeout 10 "$native_guest" --run "$(exe_of sleepgrid "$out")" "$stdout" "$stderr"); then
             echo "Windows sleepgrid sample $sample (exit=$code):" >&2
             if diff -u guest/sleepgrid.golden "$stdout" >&2; then
                 echo "  stdout matches the reference" >&2
@@ -35,7 +35,7 @@ sample_native_sleepgrid() {
 run_native() {
     local name="$1"
     set +e
-    code=$(timeout 120 "$native_guest" --run "$name" "$(exe_of "$name" "$out")" "target/windows-$name.txt" "target/windows-$name.err")
+    code=$(timeout 120 "$native_guest" --run "$(exe_of "$name" "$out")" "target/windows-$name.txt" "target/windows-$name.err")
     set -e
     code="${code:-時間切れか動かせない}"
 }
@@ -89,34 +89,6 @@ compare_native() {
     done
 }
 
-# 初めに入力を送る二つのゲストを、選んだゲストを作る間に別のディレクトリで動かし始める (作るのも動かすのも 10 秒ほどかかる)。選んだゲスト
-# がその二つのどれかなら、出力を比べるので、作り終えてから順に動かす。
-first_inputs=()
-start_first_inputs() {
-    local name dir="target/first-inputs" table="target/first-inputs.tsv"
-    "$native_guest" --first "$dir" > "$table"
-    mapfile -t first_inputs < <(cut -f1 "$table")
-    for name in "${first_inputs[@]}"; do
-        if [[ " $native " == *" $name "* ]]; then
-            first_inputs=()
-            return
-        fi
-    done
-    for name in "${first_inputs[@]}"; do
-        timeout 120 "$native_guest" --run "$name" "$dir/$name.exe" "target/windows-$name.txt" "target/windows-$name.err" || true
-    done > target/first-inputs.codes &
-}
-
-# 動かし始めた二つが終わるのを待ち、これから動かす一覧から除く。
-finish_first_inputs() {
-    local name left=()
-    wait
-    for name in "${listed[@]}"; do
-        if [[ " ${first_inputs[*]} " != *" $name "* ]]; then left+=("$name"); fi
-    done
-    listed=("${left[@]}")
-}
-
 # 選んだゲストは、まず初めに入力を送る二つだけを前に動かして確かめる。記録と違ったゲストのうち、記録を測ったときには他の窓のゲストも
 # 前に動いていたものは、それを全て動かした後で確かめ直す (前のゲストの残した状態が出力に出る)。前に動くゲストが同じなら、
 # 確かめ直さずに失敗にする。
@@ -124,11 +96,7 @@ if [ "$native" = ALL ]; then
     list_guests ALL --list
     compare_native ALL
 else
-    start_first_inputs
-    started=$SECONDS
     list_guests "$native" --near
-    echo "選んだゲストを作った ($((SECONDS - started)) 秒)"
-    finish_first_inputs
     compare_native "$native"
     ordered=()
     for name in "${differed[@]}"; do

@@ -1,7 +1,6 @@
 //! シグナルの設定のシステムコール。
 
 use sake::host::{Clock, Console, Control};
-use sake_files::store::Store;
 use sake_guestmem::region::Region;
 
 use crate::abi::Abi;
@@ -26,7 +25,7 @@ const fn smallest_stack(abi: Abi) -> u64 {
     }
 }
 
-impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
+impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
     /// ゲストの `at` の並びを読む。`at` が 0 なら無い。
     ///
     /// # 契約

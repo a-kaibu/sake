@@ -8,7 +8,6 @@ use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::gdi32::Hgdi;
 use crate::win::gdi32::packed::Pixels;
-use crate::win::kernel32::heap;
 use crate::win::user32::Hwnd;
 
 use super::Comctl32;
@@ -120,37 +119,6 @@ pub(super) fn track_mouse(ctx: &mut Ctx<'_, '_, Comctl32>, event: u32) -> Result
     let at = ctx.at();
     let (win, env) = ctx.whole();
     crate::win::user32::input::track::track_mouse_event(&mut Ctx::new(win, env, at), (event,))
-}
-
-/// プロセスのヒープから `size` バイトのブロックを取る。
-///
-/// # 契約
-/// - 拒む: 確保できなければ `None`。領域を足す途中の失敗は `End`
-/// - 後: 使っているブロックの先頭 @test(sake::guests proppage::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 領域を足す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, u32) -> Result<Option<u32>, End>)]
-pub(super) fn heap_alloc(ctx: &mut Ctx<'_, '_, Comctl32>, size: u32) -> Result<Option<u32>, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    heap::alloc_bytes(&mut Ctx::new(win, env, at), size, false)
-}
-
-/// プロセスのヒープの使っているブロック `start` を返す。
-///
-/// # 契約
-/// - 拒む: 使っているブロックの先頭でなければ `false` で何も変えない
-/// - 後: ブロックを解放して `true` @test(sake::guests proppage::the_default_host_matches_windows)
-/// - 変える: ctx
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, u32) -> bool)]
-pub(super) fn heap_free(ctx: &mut Ctx<'_, '_, Comctl32>, start: u32) -> bool {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    heap::free_bytes(&mut Ctx::new(win, env, at), start)
 }
 
 /// user32 のウィンドウ `hwnd` の手続きを、平らなスクロールバーの手続き (sake.dll の FlatProc) に差し替える。

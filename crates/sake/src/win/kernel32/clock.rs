@@ -7,7 +7,6 @@
 //! 暦の計算はグレゴリオ暦を 1601 年から先へ延ばしたもの (guest/clock.golden)。
 
 use crate::guest::Va;
-use crate::win::Env;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api};
 use crate::win::error::WinError;
@@ -40,11 +39,11 @@ const MINUTE: i64 = 600_000_000;
 /// 1 日の秒の数。
 pub(in crate::win) const DAY_SECONDS: u64 = 86_400;
 /// `FileTimeToSystemTime` が変えられる最大の FILETIME (符号つきの 64 ビットの最大)。
-pub(super) const LARGEST: u64 = 0x7FFF_FFFF_FFFF_FFFF;
+const LARGEST: u64 = 0x7FFF_FFFF_FFFF_FFFF;
 /// `TIME_ZONE_INFORMATION` の大きさ。
-pub(super) const ZONE_INFO_LEN: usize = 172;
+const ZONE_INFO_LEN: usize = 172;
 /// 地方時の規則が無い (夏時間を使わない)。
-pub(super) const TIME_ZONE_ID_UNKNOWN: u32 = 0;
+const TIME_ZONE_ID_UNKNOWN: u32 = 0;
 /// 400 年 (グレゴリオ暦の一巡り) の日の数。
 const DAYS_400: u64 = 146_097;
 /// 100 年 (400 で割り切れない年から始まる) の日の数。
@@ -78,20 +77,9 @@ fn read_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Result<Result<u
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn get_system_time_as_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (u32,)) -> Result<Reply, End> {
+fn get_system_time_as_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (u32,)) -> Result<Reply, End> {
     let now = ctx.env().host.wall().utc;
-    Ok(ctx.write_or_raise(Va::new(out), &file_time(now))?.err().unwrap_or(Reply::Return(0)))
-}
-
-/// 1601 年からの 100 ナノ秒 `ticks` の FILETIME。
-///
-/// # 契約
-/// - 後: dwLowDateTime、dwHighDateTime の順の 8 バイト @kani(file_time_is_low_then_high)
-///
-/// 篩型で絞らない: 時刻は u64 の全ての値をとる
-#[flux_rs::sig(fn(u64) -> [u8; 8])]
-pub(super) const fn file_time(ticks: u64) -> [u8; 8] {
-    ticks.to_le_bytes()
+    Ok(ctx.write_or_raise(Va::new(out), &now.to_le_bytes())?.err().unwrap_or(Reply::Return(0)))
 }
 
 /// 地方時の情報を書く。
@@ -241,34 +229,8 @@ fn get_system_time(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (u32,)) -> Result<Re
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn get_local_time(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (u32,)) -> Result<Reply, End> {
     let at = ctx.at();
-    let now = local_now(ctx);
-    Ok(abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &now).or_raise(at)?.err().unwrap_or(Reply::Return(0)))
-}
-
-/// 壁時計の今の地方時の SYSTEMTIME。
-///
-/// # 契約
-/// - 後: 壁時計の今からホストのずれを引いた時刻の欄 @test(sake::guests datefmt::the_default_host_matches_windows)
-/// - 変える: ctx
-///
-/// 篩型で絞らない: 整数を受け取らず、欄はどの値でも
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>) -> [u8; 16])]
-pub(super) fn local_now(ctx: &mut Ctx<'_, '_, Kernel32>) -> [u8; 16] {
     let wall = ctx.env().host.wall();
-    calendar(to_local(wall.utc, wall.bias))
-}
-
-/// 地方時の今日の (年、月 (1 から)、日 (1 から))。
-///
-/// # 契約
-/// - 後: 壁時計の今からホストのずれを引いた日 @test(sake::guests varday::the_default_host_matches_windows)
-/// - 変える: env
-///
-/// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(&mut Env) -> (u64, u64, u64))]
-pub(in crate::win) fn today(env: &mut Env<'_>) -> (u64, u64, u64) {
-    let wall = env.host.wall();
-    civil(to_local(wall.utc, wall.bias) / SECOND / DAY_SECONDS)
+    Ok(abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &calendar(to_local(wall.utc, wall.bias))).or_raise(at)?.err().unwrap_or(Reply::Return(0)))
 }
 
 /// 1601 年 1 月 1 日からの日の数を (年、月 (1 から)、日 (1 から)) にする。
@@ -367,7 +329,7 @@ fn file_time_to_system_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, out): (u32,
 ///
 /// 篩型で絞らない: 時刻はどの値でも (分解するだけ)
 #[flux_rs::spec(fn(u64) -> [u8; 16])]
-pub(super) fn calendar(ticks: u64) -> [u8; 16] {
+fn calendar(ticks: u64) -> [u8; 16] {
     let (seconds, fraction) = (ticks / SECOND, ticks % SECOND);
     let (days, of_day) = (seconds / DAY_SECONDS, seconds % DAY_SECONDS);
     let (year, month, day) = civil(days);

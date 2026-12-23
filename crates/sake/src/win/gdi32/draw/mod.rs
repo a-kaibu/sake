@@ -4,12 +4,10 @@
 //! 読み、書き換えて書き戻す (ゲストが直に書いた内容も、そのまま次の描画が見る)。ウィンドウの DC の
 //! 画素は、ウィンドウのクライアントの面 (32 ビット、上から下への行) にある。
 
-mod blend;
 mod blit;
 mod clip;
 mod curve;
 mod dib_blit;
-mod inks;
 mod line;
 mod pixel;
 mod polygon;
@@ -22,10 +20,7 @@ mod shape;
 mod proofs;
 
 pub(super) use self::region::{fill_rgn, frame_rgn, invert_rgn, paint_rgn};
-pub(super) use self::blend::{gdi_alpha_blend, gdi_transparent_blt};
-pub(in crate::win) use self::blend::{alpha_blend, transparent_blt};
 pub(super) use self::blit::*;
-pub(in crate::win) use self::blit::fill_gradient;
 pub(in crate::win) use self::dib_blit::stretch_di_bits;
 pub(super) use self::clip::*;
 pub(super) use self::curve::*;
@@ -45,15 +40,10 @@ use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
 use crate::win::abi::{self, Guest};
 use super::api::dc_ref_of;
-use super::arc::{self, Extent};
-use super::dcattr::undrawable;
-use super::regions::{COMPLEXREGION, Mode, NULLREGION, SIMPLEREGION, combine_scanline, complexity, elliptic_rows, rounded_rows};
-use super::entry::{hatch_raw, solid_raw};
+use super::arc;
+use super::regions::{COMPLEXREGION, Mode, NULLREGION, SIMPLEREGION, combine_scanline, complexity};
 use super::surface::{Area, Band, Depth, Layout, Quad, Region, Rgb, SRCCOPY, from_raw, rop3, to_raw, uses_pattern, uses_source};
-use super::tile::{self, Reading};
 use super::wide;
-use self::inks::{Inks, tile_cells};
-use self::pixel::Mix;
 use super::{Bitmap, Brush, DcState, Dib, Format, Hgdi, Surface, device};
 use crate::end::End;
 use crate::guest::host_len;
@@ -119,16 +109,16 @@ impl Target {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, &Gdi, &str, ColorRef) -> Result<Rgb, End>)]
-    pub(super) fn color(&self, gdi: &Gdi, api: &'static str, color: ColorRef) -> Result<Rgb, End> {
-        color.color(gdi.palette(self.dc.palette).unwrap_or(&[]), self.pixels.palette()).map_err(|case| unsupported(api, case))
+    #[flux_rs::spec(fn(&Self, &str, ColorRef) -> Result<Rgb, End>)]
+    pub(super) fn color(&self, api: &'static str, color: ColorRef) -> Result<Rgb, End> {
+        color.color(self.dc.palette == Gdi::default_palette(), self.pixels.palette()).map_err(|case| unsupported(api, case))
     }
 }
 
 /// DC と、その DC が描く画素。
 ///
 /// # 契約
-/// - 拒む: DC でない、[`undrawable`] の設定の DC、既定の 1 ビットのビットマップを選んだ DC、画面の DC なら `End`。DC のウィンドウが無いか面の大きさが無ければ `End` (内部の不変条件の違反)
+/// - 拒む: DC でない、既定の 1 ビットのビットマップを選んだ DC、画面の DC なら `End`。DC のウィンドウが無いか面の大きさが無ければ `End` (内部の不変条件の違反)
 /// - 後: DC の写し、描く画素 (DIB の写しかウィンドウと並び)、面の全体をシステムの clip と DC の clip で切った領域
 /// - 失敗: 何も変えない
 ///
@@ -136,12 +126,9 @@ impl Target {
 #[flux_rs::spec(fn(&Ctx<Gdi>, &str, u32) -> Result<Target, End>)]
 pub(super) fn draw_target(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u32) -> Result<Target, End> {
     let current = dc_ref_of(ctx.dll(), api, handle)?;
-    if let Some(case) = undrawable(current) {
-        return Err(unsupported(api, case));
-    }
     let pixels = match current.surface {
         Surface::Bitmap(bitmap) => match ctx.dll().bitmap(bitmap) {
-            Some(Bitmap::Device(device)) => device_pixels(bitmap, device)?,
+            Some(Bitmap::Device(device)) => device_pixels(api, bitmap, device)?,
             _ => Pixels::Guest(ctx.dll().dib_of(current).ok_or(unsupported(api, Gdi32Case::DrawDefaultMonoBitmap))?.clone()),
         },
         Surface::Screen => return Err(unsupported(api, Gdi32Case::DrawToScreenDc)),
@@ -151,28 +138,15 @@ pub(super) fn draw_target(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u32
     Ok(Target { dc: current.without_clips(), pixels, clip })
 }
 
-/// DC が、作ったばかりの DC の既定の 1x1 のビットマップを選んでいるか。
-///
-/// 0 の幅か高さで作るビットマップもこの標準のビットマップになる。
-///
-/// # 契約
-/// - 後: メモリ DC で、選んでいるビットマップが装置のビットマップでも DIB セクションでもなければ `true`。DC でなければ `false` @test(sake::guests bmpmake::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: ハンドルはどの値でも (DC でなければ `false`)
-#[flux_rs::spec(fn(&Gdi, u32) -> bool)]
-pub(super) fn selects_default_bitmap(gdi: &Gdi, handle: u32) -> bool {
-    let Some(dc) = gdi.dc_ref(Hgdi(handle)) else { return false };
-    let Surface::Bitmap(bitmap) = dc.surface else { return false };
-    !matches!(gdi.bitmap(bitmap), Some(Bitmap::Device(_))) && gdi.dib_of(dc).is_none()
-}
-
 /// 装置のビットマップの画素の置き場所 (32 ビットの上から下への行)。
 ///
 /// # 契約
-/// - 拒む: 並びを作れない大きさなら `End` (内部の不変条件の違反)
+/// - 拒む: 上の 8 ビットを残したビットマップは `Unsupported`、並びを作れない大きさなら `End` (内部の不変条件の違反)
 /// - 後: ビットマップのハンドル、32 ビットの上から下への並び、形式 @test(sake::guests devbitmap::the_default_host_matches_windows)
-fn device_pixels(bitmap: Hgdi, device: &super::Device) -> Result<Pixels, End> {
+fn device_pixels(api: &'static str, bitmap: Hgdi, device: &super::Device) -> Result<Pixels, End> {
+    if matches!(device.spare, super::Spare::Kept(_)) {
+        return Err(unsupported(api, Gdi32Case::KeptSpareBytes));
+    }
     let height = device.height.cast_signed().checked_neg().ok_or(state("装置のビットマップの高さ"))?;
     let layout = Layout::new(device.width.cast_signed(), height, Depth::Rgb32).ok_or(state("装置のビットマップの並び"))?;
     Ok(Pixels::Device { bitmap, layout, format: device.format })
@@ -228,13 +202,13 @@ fn surface_bounds(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, current: &DcState) 
 /// DC が選んでいる装置のビットマップの、論理の点の画素の位置 (上の行からの番号)。
 ///
 /// # 契約
-/// - 拒む: DC が装置のビットマップを選んでいないか、[`undrawable`] の設定なら `None`
+/// - 拒む: DC が装置のビットマップを選んでいなければ `None`
 /// - 後: ビットマップのハンドルと、点が面と clip の中ならその画素の番号 @test(sake::guests devbitmap::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&Ctx<Gdi>, u32, u32, u32) -> Option<(Hgdi, Option<usize>)>)]
 fn device_point(ctx: &Ctx<'_, '_, Gdi>, handle: u32, x: u32, y: u32) -> Option<(Hgdi, Option<usize>)> {
-    let dc = ctx.dll().dc_ref(Hgdi(handle)).filter(|dc| undrawable(dc).is_none())?;
+    let dc = ctx.dll().dc_ref(Hgdi(handle))?;
     let bitmap = dc.bitmap()?;
     let Some(Bitmap::Device(device)) = ctx.dll().bitmap(bitmap) else { return None };
     let bounds = Area::at(0, 0, i64::from(device.width), i64::from(device.height));
@@ -284,52 +258,18 @@ enum Pattern {
     Checker([u32; 2]),
     /// 前景・背景・形 (0..=5)・ブラシの原点。
     Hatch { fore: u32, back: u32, style: u32, origin: [i32; 2] },
-    /// ビットマップの模様 (上の行からの生の値・幅と高さ・ブラシの原点・塗る面の形式)。
-    Tile { cells: Vec<u32>, size: [u32; 2], origin: [i32; 2], depth: Depth },
-}
-
-/// 塗る矩形の左の端と混ぜ方に合わせた模様。ビットマップの模様の並びはその二つで変わるので、画素の値はここからだけ読む。
-struct Laid<'a> {
-    pattern: &'a Pattern,
-    /// 矩形の左の端。
-    left: u32,
-    /// 左の端の画素の、模様の行の中のバイトの位置 (ビットマップの模様だけ)。
-    lead: u32,
+    /// ビットマップの模様 (8x8 の生の値・ブラシの原点)。
+    Dib { cells: Box<[u32; 64]>, origin: [i32; 2] },
 }
 
 impl Pattern {
-    /// 装置の座標の矩形 `area` を `reading` の混ぜ方で塗る模様。
-    ///
     /// # 契約
-    /// - 拒む: 左の端が面の外なら `End` (内部の不変条件の違反)
-    /// - 後: 左の端から [`tile::lead`] の位置で始まる模様 @test(sake::guests patphase::the_default_host_matches_windows) @test(sake::guests patmix::the_default_host_matches_windows) @test(sake::guests patshape::the_default_host_matches_windows)
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 矩形はどの値でも (面の外は断る)
-    #[flux_rs::spec(fn(&Self, Area, Reading) -> Result<Laid, End>)]
-    fn laid(&self, area: Area, reading: Reading) -> Result<Laid<'_>, End> {
-        let left = u32::try_from(area.left).map_err(|_| state("面の外の画素"))?;
-        let lead = match self {
-            Pattern::Tile { size: [width, _], origin: [from, _], depth, .. } => {
-                // 8 ビットより浅い面では、混ぜ方によらず一つの読み方になる (guest/patshape.golden の indexed4)。
-                let reading = if depth.bits() < 8 { Reading::Mixed } else { reading };
-                tile::lead(left, *from, *width, cell_step(*depth), reading)
-            }
-            Pattern::Solid(_) | Pattern::Checker(_) | Pattern::Hatch { .. } => 0,
-        };
-        Ok(Laid { pattern: self, left, lead })
-    }
-}
-
-impl Laid<'_> {
-    /// # 契約
-    /// - 後: 装置の座標 (`x`, `y`) の画素の模様の値 @test(sake::guests patphase::the_default_host_matches_windows)
+    /// - 後: 装置の座標 (`x`, `y`) の画素の模様の値
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&Self, u32, u32) -> u32)]
     fn at(&self, x: u32, y: u32) -> u32 {
-        match self.pattern {
+        match self {
             Pattern::Solid(value) => *value,
             Pattern::Checker([even, odd]) => if x.wrapping_add(y).is_multiple_of(2) { *even } else { *odd },
             Pattern::Hatch { fore, back, style, origin } => {
@@ -346,59 +286,56 @@ impl Laid<'_> {
                 };
                 if line { *fore } else { *back }
             }
-            Pattern::Tile { cells, size: [width, height], origin: [_, top], depth } => {
-                let step = cell_step(*depth);
-                let row = host_len(tile::wrap(y, *top, *height)).wrapping_mul(host_len(*width));
-                let at = self.lead.wrapping_add(x.wrapping_sub(self.left).wrapping_mul(step));
-                tile::pixel(cells.get(row..).unwrap_or(&[]), at, *width, step)
+            Pattern::Dib { cells, origin } => {
+                // 実機 (guest/gdipat.golden): 見た目の 8x8 の並びで、原点の分だけ引く。
+                let x = x.wrapping_sub(origin[0].cast_unsigned()) % 8;
+                let y = y.wrapping_sub(origin[1].cast_unsigned()) % 8;
+                let index = crate::guest::host_len(y).wrapping_mul(8).wrapping_add(crate::guest::host_len(x));
+                cells.get(index).copied().unwrap_or(0)
             }
         }
     }
 }
 
-/// 模様の一画素のバイト数 (8 ビットより浅い面は、一画素を 1 と数える)。
-///
-/// # 契約
-/// - 後: 24 ビットなら 3、16 ビットなら 2 のように、形式の幅のバイト数。8 ビット以下は 1 @test(sake::guests patphase::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 整数を受け取らない (形式は列挙)
-#[flux_rs::spec(fn(Depth) -> u32)]
-fn cell_step(depth: Depth) -> u32 {
-    u32::from(depth.bits() / 8).max(1)
-}
-
 /// ブラシの色の、DIB の形式での模様。中空のブラシなら `None` (何も描かない。Windows 実機 guest/hollowfill.golden)。
 ///
 /// # 契約
-/// - 拒む: 色表が空の 8 ビット以下の DIB、`device::mono_brush` と [`tile_cells`] の拒む色なら `End`
-/// - 後: ブラシの色の、画素の形式の生の値 (色表なら `solid_raw` と `hatch_raw` の番号)。白黒の装置のビットマップの一色は `device::mono_brush` の網かけ、模様は [`tile_cells`] の値
+/// - 拒む: 色表が空の 8 ビット以下の DIB、`device::mono_brush` の拒む色なら `End`
+/// - 後: ブラシの色の、画素の形式の生の値 (色表なら最も近い色の番号) の一色。白黒の装置のビットマップは `device::mono_brush` の網かけ
 /// - 失敗: 何も変えない
-fn pattern(gdi: &Gdi, api: &'static str, brush: Brush, target: &Target) -> Result<Option<Pattern>, End> {
-    let attributes = &target.dc.attributes;
-    let inks = Inks::of(&target.pixels);
+fn pattern(api: &'static str, brush: Brush, target: &Target) -> Result<Option<Pattern>, End> {
+    let (pixels, attributes) = (&target.pixels, &target.dc.attributes);
+    let mono = matches!(pixels, Pixels::Device { format: Format::Mono, .. });
     let raw = |color: Rgb| to_raw(color, Depth::Rgb32, &[]).ok_or(state("32 ビットの色"));
-    let empty = unsupported(api, Gdi32Case::DibEmptyColorTable);
+    let color_of = |color: Rgb| to_raw(color, pixels.layout().depth(), pixels.palette()).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable));
     Ok(Some(match brush {
         Brush::Solid(color) => {
-            let color = target.color(gdi, api, color)?;
-            if inks.mono {
+            let color = target.color(api, color)?;
+            if mono {
                 let [even, odd] = device::mono_brush(api, color)?;
                 Pattern::Checker([raw(even)?, raw(odd)?])
             } else {
-                Pattern::Solid(solid_raw(color, inks.depth, inks.palette).ok_or(empty)?)
+                Pattern::Solid(color_of(color)?)
             }
         }
         Brush::Hollow => return Ok(None),
         Brush::Hatch(color, style) => {
+            if mono {
+                return Err(unsupported(api, Gdi32Case::HatchBrushToMono));
+            }
             // 実機 (guest/gdihatch.golden): TRANSPARENT でも PatBlt では背景を塗る。
-            let back = target.color(gdi, api, attributes.background)?;
-            let [fore, back] = hatch_raw(target.color(gdi, api, color)?, back, inks.depth, inks.palette).ok_or(empty)?;
-            Pattern::Hatch { fore: inks.stored(fore), back: inks.stored(back), style, origin: attributes.brush_origin.used() }
+            let back = target.color(api, attributes.background)?;
+            Pattern::Hatch { fore: color_of(target.color(api, color)?)?, back: color_of(back)?, style, origin: attributes.brush_origin }
         }
-        Brush::Tile(handle) => {
-            let tile = gdi.tile(handle).ok_or(state("ブラシの模様が無い"))?;
-            Pattern::Tile { cells: tile_cells(gdi, api, tile, &inks, target)?, size: [tile.width, tile.height], origin: attributes.brush_origin.used(), depth: inks.depth }
+        Brush::Dib(pattern) => {
+            if mono {
+                return Err(unsupported(api, Gdi32Case::BitmapBrushToMono));
+            }
+            let mut cells = [0u32; 64];
+            for (cell, color) in cells.iter_mut().zip(pattern.iter()) {
+                *cell = color_of(*color)?;
+            }
+            Pattern::Dib { cells: Box::new(cells), origin: attributes.brush_origin }
         }
     }))
 }
@@ -441,9 +378,8 @@ fn read_target_band(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, band: Band) -> 
             let Some(Bitmap::Device(device)) = ctx.dll().bitmap(*bitmap) else { return Err(state("装置のビットマップが無い")) };
             let range = band_range(band)?;
             let mut bytes = Vec::with_capacity(range.len());
-            let first = range.start / 4;
-            for (at, color) in device.pixels.get(first..range.end / 4).ok_or(state("装置のビットマップの外の帯"))?.iter().enumerate() {
-                bytes.extend_from_slice(&[color.blue, color.green, color.red, device.spare_of(first.saturating_add(at))]);
+            for color in device.pixels.get(range.start / 4..range.end / 4).ok_or(state("装置のビットマップの外の帯"))? {
+                bytes.extend_from_slice(&[color.blue, color.green, color.red, 0]);
             }
             Ok(bytes)
         }
@@ -500,7 +436,7 @@ fn write_band(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, band: Band, bytes: &[
                 }
                 *slot = color;
             }
-            device.write_spare(range.start / 4, bytes);
+            device.forget_spare(range.start / 4..range.end / 4);
             Ok(())
         }
     }
@@ -533,7 +469,7 @@ pub(super) fn paint<F: FnMut(u32, u32, u32) -> Result<u32, End>>(ctx: &mut Ctx<'
     write_band(ctx, pixels, band, &bytes)
 }
 
-/// ホストが持つカラー装置ビットマップの矩形を一色にする。`top` は塗った後の上の 8 ビット。
+/// ホストが持つカラー装置ビットマップの矩形を一色にする。`top` は塗った後の上の 8 ビット (`None` は測っていない)。
 ///
 /// # 契約
 /// - 前: `pixels` と `bitmap` は同じ装置ビットマップ。 `area` は clip 後の空でない矩形
@@ -543,8 +479,8 @@ pub(super) fn paint<F: FnMut(u32, u32, u32) -> Result<u32, End>>(ctx: &mut Ctx<'
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 矩形はどの値でも (面の外は断る)
-#[flux_rs::spec(fn(&mut Gdi, &Pixels, Hgdi, Area, Rgb, u8) -> Result<(), End>)]
-fn fill_color_device(gdi: &mut Gdi, pixels: &Pixels, bitmap: Hgdi, area: Area, color: Rgb, top: u8) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Gdi, &Pixels, Hgdi, Area, Rgb, Option<u8>) -> Result<(), End>)]
+fn fill_color_device(gdi: &mut Gdi, pixels: &Pixels, bitmap: Hgdi, area: Area, color: Rgb, top: Option<u8>) -> Result<(), End> {
     // 従来の読み書きと同じ帯を先に検査する。一行だけの帯は既に必要な列に切られている。
     let band = band_range(band_of(pixels, area)?)?;
     let cells = band.start / 4..band.end / 4;
@@ -563,7 +499,10 @@ fn fill_color_device(gdi: &mut Gdi, pixels: &Pixels, bitmap: Hgdi, area: Area, c
         if let Some(slots) = device.pixels.get_mut(run.clone()) {
             slots.fill(color);
         }
-        device.paint_spare(run, top);
+        match top {
+            Some(top) => device.paint_spare(run, top),
+            None => device.forget_spare(run),
+        }
     }
     Ok(())
 }
@@ -588,23 +527,22 @@ pub(super) fn fill(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Targe
         // 転送元も転送先も模様も使わず、画素の 32 ビットの全てが 1 か 0 になる。
         let (color, top) = if code == WHITENESS { (device::WHITE, 0xFF) } else { (device::BLACK, 0) };
         for part in clipped.areas() {
-            fill_color_device(ctx.dll_mut(), &target.pixels, *bitmap, *part, color, top)?;
+            fill_color_device(ctx.dll_mut(), &target.pixels, *bitmap, *part, color, Some(top))?;
         }
         return Ok(());
     }
-    let pat = if uses_pattern(code) { pattern(ctx.dll(), api, brush, target)? } else { Some(Pattern::Solid(0)) };
+    let pat = if uses_pattern(code) { pattern(api, brush, target)? } else { Some(Pattern::Solid(0)) };
     let Some(pat) = pat else { return Ok(()) };
     if let (PATCOPY, Pattern::Solid(raw), Pixels::Device { bitmap, format: Format::Screen, .. }) = (code, &pat, &target.pixels) {
         // PATCOPY は転送先を参照しない。
-        let [blue, green, red, top] = raw.to_le_bytes();
+        let [blue, green, red, _] = raw.to_le_bytes();
         let color = Rgb { red, green, blue };
         for part in clipped.areas() {
-            fill_color_device(ctx.dll_mut(), &target.pixels, *bitmap, *part, color, top)?;
+            fill_color_device(ctx.dll_mut(), &target.pixels, *bitmap, *part, color, None)?;
         }
         return Ok(());
     }
     for part in clipped.areas() {
-        let pat = pat.laid(*part, Reading::of_rop3(code))?;
         paint(ctx, &target.pixels, *part, |x, y, old| Ok(rop3(code, pat.at(x, y), 0, old)))?;
     }
     Ok(())
@@ -623,10 +561,9 @@ fn fill_shape(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, ar
     if clipped.is_empty() {
         return Ok(());
     }
-    let Some(pat) = pattern(ctx.dll(), api, brush, target)? else { return Ok(()) };
+    let Some(pat) = pattern(api, brush, target)? else { return Ok(()) };
     let mode = target.dc.attributes.rop2;
     for part in clipped.areas() {
-        let pat = pat.laid(*part, Reading::of_rop2(mode))?;
         paint(ctx, &target.pixels, *part, |x, y, old| Ok(rop2(mode, pat.at(x, y), old)))?;
     }
     Ok(())
@@ -639,7 +576,7 @@ fn fill_shape(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, ar
 /// - 後: DC の選んでいるブラシ
 /// - 失敗: 何も変えない
 fn selected_brush(ctx: &Ctx<'_, '_, Gdi>, dc: &DcState) -> Result<Brush, End> {
-    ctx.dll().brush_on(dc, dc.brush).ok_or(state("DC のブラシが無い"))
+    ctx.dll().brush(dc.brush).ok_or(state("DC のブラシが無い"))
 }
 
 /// RECT を読んで 4 つの語にする。

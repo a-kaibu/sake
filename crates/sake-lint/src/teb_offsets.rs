@@ -38,7 +38,7 @@ fn c_offsets(text: &str) -> Vec<(String, Option<u32>, usize)> {
 fn rust_offsets(text: &str, into: &mut BTreeMap<String, u32>) {
     for line in text.lines() {
         let line = line.trim_start();
-        let line = line.strip_prefix("pub(crate) ").or_else(|| line.strip_prefix("pub(super) ")).or_else(|| line.strip_prefix("pub ")).unwrap_or(line);
+        let line = line.strip_prefix("pub(crate) ").or_else(|| line.strip_prefix("pub ")).unwrap_or(line);
         let Some(rest) = line.strip_prefix("const TEB_") else { continue };
         let Some((name, value)) = rest.split_once(": u32 = ") else { continue };
         if let Some(value) = hex(value.trim_end_matches(';')) {
@@ -74,7 +74,7 @@ pub(crate) fn shifted_in_c(repo: &mut Repo) {
 
 /// 自己試験: 互換層の最後のエラーの位置を動かす。
 pub(crate) fn moved_in_rust(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/teb.rs", |text| text.replacen("const TEB_LAST_ERROR: u32 = 0x34;", "const TEB_LAST_ERROR: u32 = 0x38;", 1));
+    repo.edit("crates/sake/src/win/mod.rs", |text| text.replacen("const TEB_LAST_ERROR: u32 = 0x34;", "const TEB_LAST_ERROR: u32 = 0x38;", 1));
 }
 
 /// 自己試験: C だけに欄の位置を足す。

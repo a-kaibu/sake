@@ -68,9 +68,7 @@ impl Kind {
             Kind::Context(_) => Shape::Context,
             Kind::Resource(resource) => match resource.shape {
                 resource::Shape::Buffer => Shape::Buffer,
-                resource::Shape::Line if resource.subs() == 1 => Shape::Line,
-                resource::Shape::Line => Shape::Lines,
-                resource::Shape::Plane if resource.subs() == 1 => Shape::Plane,
+                resource::Shape::Plane if resource.mips == 1 && resource.array == 1 => Shape::Plane,
                 resource::Shape::Plane => Shape::Planes,
                 resource::Shape::Volume => Shape::Volume,
             },
@@ -91,7 +89,6 @@ impl Kind {
             Kind::Context(_) => &vtables::ID3D11DEVICECONTEXT2,
             Kind::Resource(resource) => match resource.shape {
                 resource::Shape::Buffer => &vtables::ID3D11BUFFER,
-                resource::Shape::Line => &vtables::ID3D11TEXTURE1D,
                 resource::Shape::Plane => &vtables::ID3D11TEXTURE2D,
                 resource::Shape::Volume => &vtables::ID3D11TEXTURE3D,
             },

@@ -93,8 +93,6 @@ impl Windows {
         {
             return Err(End::Unsupported(Unsupported::SharedUserData(exception)));
         }
-        // x64 のコードの例外も、間にある 32 ビットの関数のハンドラには 32 ビットの形で配る。
-        self.leave_wide(thread);
         let cpu = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
         self.dispatch(env, thread, cpu.reg(Reg::Esp), ExceptionRecord::of(exception), &encode(&cpu, exception.eip))
     }
@@ -192,7 +190,7 @@ impl Windows {
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&Self, &mut Env, ThreadId) -> Result<(u32, u32), End>)]
-    pub(in crate::win::kernel32) fn stack_limits(&self, env: &mut Env<'_>, thread: ThreadId) -> Result<(u32, u32), End> {
+    pub(super) fn stack_limits(&self, env: &mut Env<'_>, thread: ThreadId) -> Result<(u32, u32), End> {
         let teb = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
         let read = abi::read_value::<[u8; 8]>(self.core.process, env, Va::new(teb.wrapping_add(TEB_STACK_BASE).get())).or_fault()?.map_err(|_| state("スレッド環境を読めない"))?;
         let [b0, b1, b2, b3, l0, l1, l2, l3] = read;

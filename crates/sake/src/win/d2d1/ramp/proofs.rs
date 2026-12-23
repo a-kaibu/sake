@@ -70,17 +70,3 @@ fn d2d_ramp_places() {
         }
     }
 }
-
-/// 全てのバイトの二つの色と、端と間の重み: 重み 0 は初めの色の 256 倍で、混ぜた色は二つの色の 256 倍の間にあり、同じ色を混ぜても変わらない。
-#[kani::proof]
-#[kani::unwind(6)]
-fn d2d_weighted_sums() {
-    let (from, to): (u8, u8) = (kani::any(), kani::any());
-    let [first, last] = [from, to].map(u32::from);
-    for weight in [0, 1, 85, 128, 255] {
-        let [mixed, whole, same, back] = weighted_sum([[first, first, first, last], [last, first, first, first]], weight);
-        assert!(mixed >= 256 * first.min(last) && mixed <= 256 * first.max(last));
-        assert!(whole == 256 * first && same == whole && mixed + back == 256 * (first + last));
-        assert!(weight != 0 || mixed == whole);
-    }
-}

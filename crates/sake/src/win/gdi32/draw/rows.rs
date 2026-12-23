@@ -135,7 +135,7 @@ pub(super) fn overlay(line: &mut [[u8; 4]], left: usize, row: &[u32], from: usiz
 /// # 契約
 /// - 前: `pixels` と `bitmap` は同じ装置ビットマップで、`area` は空でない矩形
 /// - 拒む: 矩形が面の外、行が足りない、ビットマップが無いなら `End`
-/// - 後: 矩形の画素だけを `rows` の対応する値の色にし、その画素の上の 8 ビットも値の上の 8 ビットにする @test(replaced_rows_match_pointwise) @test(sake::guests ddbtops::the_default_host_matches_windows)
+/// - 後: 矩形の画素だけを `rows` の対応する値の色にし、その画素の上の 8 ビットは測っていない印を付ける @test(replaced_rows_match_pointwise)
 /// - 変える: gdi
 /// - 失敗: 何も変えない
 ///
@@ -159,19 +159,16 @@ pub(super) fn replace_color_device(gdi: &mut Gdi, pixels: &Pixels, bitmap: Hgdi,
         return Err(state("装置のビットマップか、その中の帯が無い"));
     }
     let Some(device) = gdi.device_mut(bitmap) else { return Ok(()) };
-    let mut line = Vec::with_capacity(columns.len().saturating_mul(4));
     for (at, y) in (top..bottom).enumerate() {
         let start = y.saturating_mul(width);
         let cells = start.saturating_add(left)..start.saturating_add(right);
-        if let (Some(slots), Some(row)) = (device.pixels.get_mut(cells), rows.row(at)) {
+        if let (Some(slots), Some(row)) = (device.pixels.get_mut(cells.clone()), rows.row(at)) {
             for (slot, raw) in slots.iter_mut().zip(row) {
                 let [blue, green, red, _] = raw.to_le_bytes();
                 *slot = Rgb { red, green, blue };
             }
-            line.clear();
-            line.extend(row.iter().flat_map(|raw| raw.to_le_bytes()));
-            device.write_spare(start.saturating_add(left), &line);
         }
+        device.forget_spare(cells);
     }
     Ok(())
 }

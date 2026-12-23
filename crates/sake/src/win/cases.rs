@@ -28,7 +28,6 @@ pub use super::crt::cases::CrtCase;
 pub use super::version::cases::VersionCase;
 pub use super::shell32::cases::Shell32Case;
 pub use super::mpr::cases::MprCase;
-pub use super::comdlg32::cases::Comdlg32Case;
 pub use super::msvfw32::cases::Msvfw32Case;
 pub use super::ws2_32::cases::Ws2_32Case;
 pub use super::imm32::cases::Imm32Case;
@@ -41,12 +40,6 @@ pub use super::shcore::cases::ShcoreCase;
 pub use super::psapi::cases::PsapiCase;
 pub use super::winhttp::cases::WinhttpCase;
 pub use super::comctl32::cases::Comctl32Case;
-pub use super::crypt32::cases::Crypt32Case;
-pub use super::dnsapi::cases::DnsapiCase;
-pub use super::imagehlp::cases::ImagehlpCase;
-pub use super::msdmo::cases::MsdmoCase;
-pub use super::rpcrt4::cases::Rpcrt4Case;
-pub use super::d3d12::cases::D3d12Case;
 pub use super::d3d8::cases::D3d8Case;
 pub use super::d3d9::cases::D3d9Case;
 pub use super::msacm32::cases::Msacm32Case;
@@ -158,8 +151,6 @@ pub enum Case {
     Version(VersionCase),
     /// shell32 の使い方。
     Shell32(Shell32Case),
-    /// comdlg32 の使い方。
-    Comdlg32(Comdlg32Case),
     /// mpr の使い方。
     Mpr(MprCase),
     /// combase の使い方。
@@ -174,16 +165,6 @@ pub enum Case {
     Msvfw32(Msvfw32Case),
     /// comctl32 の使い方。
     Comctl32(Comctl32Case),
-    /// crypt32 の使い方。
-    Crypt32(Crypt32Case),
-    /// dnsapi の使い方。
-    Dnsapi(DnsapiCase),
-    /// imagehlp の使い方。
-    Imagehlp(ImagehlpCase),
-    /// msdmo の使い方。
-    Msdmo(MsdmoCase),
-    /// rpcrt4 の使い方。
-    Rpcrt4(Rpcrt4Case),
     /// ws2_32 の使い方。
     Ws2_32(Ws2_32Case),
     /// imm32 の使い方。
@@ -216,8 +197,6 @@ pub enum Case {
     D3d8(D3d8Case),
     /// d3d9 の使い方。
     D3d9(D3d9Case),
-    /// d3d12 の使い方。
-    D3d12(D3d12Case),
     /// msacm32 の使い方。
     Msacm32(Msacm32Case),
     /// uxtheme の使い方。

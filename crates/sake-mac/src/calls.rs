@@ -5,7 +5,7 @@ use sake::host::{Console, Stream};
 use sake_cpu::Flags;
 use sake_cpu::alu::low32;
 use sake_files::store::Store;
-use sake_files::{Access, Create, Failure, Files, LastLink, Open, Path, Refusal, Replace, Shown, Status, Whence};
+use sake_files::{Access, Create, Failure, Files, LastLink, Open, Path, Refusal, Shown, Status, Whence};
 use sake_guestmem::region::Region;
 use sake_process::abort::Abort;
 use sake_process::space::Space;
@@ -67,7 +67,6 @@ const fn errno(refusal: Refusal) -> u8 {
         Refusal::NothingThere => 6,
         Refusal::BadDescriptor => 9,
         Refusal::Denied => 13,
-        Refusal::Busy => 16,
         Refusal::Exists => 17,
         Refusal::NotDirectory => 20,
         Refusal::IsDirectory => 21,
@@ -75,10 +74,8 @@ const fn errno(refusal: Refusal) -> u8 {
         Refusal::TooManyOpen => 24,
         Refusal::NoSpace => 28,
         Refusal::NotSeekable => 29,
-        Refusal::NoReader => 32,
         Refusal::WouldBlock => 35,
         Refusal::TooManyLinks => 62,
-        Refusal::TooLong => 63,
         Refusal::NotEmpty => 66,
         Refusal::Overflow => 84,
     }
@@ -170,7 +167,13 @@ const fn mode(value: u64) -> u16 {
 /// 篩型で絞らない: 旗はどの値でも (知らないビットは読まない)
 #[flux_rs::spec(fn(u32) -> Status)]
 fn status(flags: u32) -> Status {
-    Status::from_bits(flags, &STATUS)
+    let mut all = Status::NONE;
+    for (bit, one) in STATUS {
+        if flags & bit != 0 {
+            all = all.with(one);
+        }
+    }
+    all
 }
 
 /// `open` の旗と権限から、開き方。
@@ -204,7 +207,7 @@ fn opening(flags: u32, mode: u16) -> Result<Open, Stop> {
     } else {
         LastLink::Follow
     };
-    Ok(Open { access, status: status(flags), create, link, truncate: has(TRUNCATE), directory: has(DIRECTORY), largest: None, close_on_exec: has(CLOSE_ON_EXEC), kept: 0 })
+    Ok(Open { access, status: status(flags), create, link, truncate: has(TRUNCATE), directory: has(DIRECTORY), close_on_exec: has(CLOSE_ON_EXEC) })
 }
 
 /// 符号のある答え。
@@ -307,7 +310,7 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
             60 => Ok((self.files.umask(mode(a)).into(), 0)),
             90 => Ok(self.files.duplicate_to(int(a), int(b)).map(|()| signed(int(b).into()))?),
             92 => self.fcntl(int(a), int(b), c),
-            128 => self.pair(a, b, |files, from, to| files.rename(Path::here(from), Path::here(to), Replace::Over)),
+            128 => self.pair(a, b, |files, from, to| files.rename(Path::here(from), Path::here(to))),
             136 => self.named(a, |files, path| files.make_directory(path, mode(b))),
             137 => self.named(a, Files::remove_directory),
             153 => self.read(int(a), b, c, Some(d.cast_signed())),
@@ -449,7 +452,7 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
         // 今読める長さ (一バイトは残し、空なら空としての答えを層から受け取る) までだけ用意する。
         let ready = match self.files.stat_open(fd)? {
             Shown::Node(stat) => stat.size,
-            Shown::Pipe { waiting, .. } => sake::guest::len64(waiting),
+            Shown::Pipe { waiting } => sake::guest::len64(waiting),
             Shown::Outside(_) => 0,
         };
         let mut out = Vec::new();

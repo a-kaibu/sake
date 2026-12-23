@@ -17,7 +17,7 @@ use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::kernel32::Kernel32;
-use crate::win::kernel32::priority::{Aimed, SUSPEND_RESUME, aimed};
+use crate::win::kernel32::priority::{Aimed, aimed};
 use crate::win::kernel32::seh::context::{CONTEXT_I386, encode, part};
 use crate::win::{Reply, state};
 
@@ -31,8 +31,6 @@ pub static APIS: [Api; 2] = [
 const MOST: u32 = 127;
 /// ContextFlags の CONTEXT_XSTATE の部分 (この大きさの CONTEXT には欄が無い)。
 const XSTATE: u32 = 0x40;
-/// CONTEXT を読む権利 (THREAD_GET_CONTEXT)。
-const GET_CONTEXT: u32 = 0x8;
 /// SuspendThread の失敗の値。
 const FAILED: u32 = u32::MAX;
 
@@ -51,7 +49,7 @@ const fn below_limit(previous: u32) -> bool {
 ///
 /// # 契約
 /// - 拒む: 現在のプロセスの疑似ハンドル、レジストリのキーなどのハンドルは `Unsupported`。kome の失敗なら `End`
-/// - 後: 前の停止の数を返して一つ増やし、最後のエラーを変えない (呼んだスレッド自身なら、再開されてから返る)。数が 127 なら ERROR_SIGNAL_REFUSED、終わったスレッドと THREAD_SUSPEND_RESUME の無いハンドルは ERROR_ACCESS_DENIED、スレッドでないハンドルは ERROR_INVALID_HANDLE で 0xFFFFFFFF @test(sake::guests suspend::the_default_host_matches_windows) @test(sake::guests procthr::the_default_host_matches_windows)
+/// - 後: 前の停止の数を返して一つ増やし、最後のエラーを変えない (呼んだスレッド自身なら、再開されてから返る)。数が 127 なら ERROR_SIGNAL_REFUSED、終わったスレッドは ERROR_ACCESS_DENIED、スレッドでないハンドルは ERROR_INVALID_HANDLE で 0xFFFFFFFF @test(sake::guests suspend::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -59,14 +57,14 @@ const fn below_limit(previous: u32) -> bool {
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn suspend_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
     const API: &str = "SuspendThread";
-    match aimed(ctx, API, handle, SUSPEND_RESUME)? {
+    match aimed(ctx, API, handle)? {
         Aimed::Live(thread) => {
             if !below_limit(ctx.env().kernel.suspend_count(thread)?) {
                 return ctx.fail(WinError::SIGNAL_REFUSED, FAILED);
             }
             Ok(Reply::Return(ctx.env().kernel.suspend_thread(thread)?))
         }
-        Aimed::Exited | Aimed::Forbidden => ctx.fail(WinError::ACCESS_DENIED, FAILED),
+        Aimed::Exited => ctx.fail(WinError::ACCESS_DENIED, FAILED),
         Aimed::NotThread => ctx.fail(WinError::INVALID_HANDLE, FAILED),
     }
 }
@@ -75,7 +73,7 @@ fn suspend_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<
 ///
 /// # 契約
 /// - 拒む: 旗を読めないか書けない CONTEXT、[`part`] の測っていない旗、止まっていない他のスレッド (測っていない)、現在のプロセスの疑似ハンドルとレジストリのキーなどのハンドルは `Unsupported`
-/// - 後: 旗の部分の欄と、CONTEXT_i386 を足した旗を書いて TRUE で、最後のエラーを変えない。CONTEXT_XSTATE の旗は ERROR_INVALID_PARAMETER、終わったスレッドは ERROR_GEN_FAILURE、THREAD_GET_CONTEXT の無いハンドルは ERROR_ACCESS_DENIED、スレッドでないハンドルは ERROR_INVALID_HANDLE で FALSE (何も書かない) @test(sake::guests suspend::the_default_host_matches_windows) @test(sake::guests procthr::the_default_host_matches_windows)
+/// - 後: 旗の部分の欄と、CONTEXT_i386 を足した旗を書いて TRUE で、最後のエラーを変えない。CONTEXT_XSTATE の旗は ERROR_INVALID_PARAMETER、終わったスレッドは ERROR_GEN_FAILURE、スレッドでないハンドルは ERROR_INVALID_HANDLE で FALSE (何も書かない) @test(sake::guests suspend::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -83,10 +81,9 @@ fn suspend_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, Va)) -> Result<Reply, End>)]
 fn get_thread_context(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, context): (u32, Va)) -> Result<Reply, End> {
     const API: &str = "GetThreadContext";
-    let thread = match aimed(ctx, API, handle, GET_CONTEXT)? {
+    let thread = match aimed(ctx, API, handle)? {
         Aimed::Live(thread) => thread,
         Aimed::Exited => return ctx.fail(WinError::GEN_FAILURE, FALSE),
-        Aimed::Forbidden => return ctx.fail(WinError::ACCESS_DENIED, FALSE),
         Aimed::NotThread => return ctx.fail(WinError::INVALID_HANDLE, FALSE),
     };
     if handle != CURRENT_THREAD && thread != ctx.thread() && ctx.env().kernel.suspend_count(thread)? == 0 {

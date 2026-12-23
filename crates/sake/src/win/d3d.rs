@@ -12,18 +12,6 @@ pub(in crate::win) const INVALIDDEVICE: u32 = 0x8876_086B;
 pub(in crate::win) const NOTAVAILABLE: u32 = 0x8876_086A;
 /// D3DERR_NOTFOUND。
 pub(in crate::win) const NOTFOUND: u32 = 0x8876_0866;
-/// D3DERR_MOREDATA。
-pub(in crate::win) const MOREDATA: u32 = 0x8876_0867;
-/// E_NOINTERFACE。
-pub(in crate::win) const NOINTERFACE: u32 = 0x8000_4002;
-/// E_OUTOFMEMORY。
-pub(in crate::win) const OUTOFMEMORY: u32 = 0x8007_000E;
-/// 私有のデータの大きさの限り。ゲストのメモリを読む前に確かめる。
-pub(in crate::win) const PRIVATE_LIMIT: u32 = 0x0100_0000;
-/// GUID の四語。
-pub(in crate::win) type Guid = [u32; 4];
-/// IUnknown の番号。
-pub(in crate::win) const IID_UNKNOWN: Guid = [0x0000_0000, 0x0000_0000, 0x0000_00C0, 0x4600_0000];
 /// D3DOK_NOAUTOGEN。
 const NOAUTOGEN: u32 = 0x0876_086F;
 
@@ -31,41 +19,6 @@ const NOAUTOGEN: u32 = 0x0876_086F;
 const ONE: u32 = 0x3F80_0000;
 /// 単位行列 (D3DMATRIX)。
 pub(in crate::win) const IDENTITY: [u32; 16] = [ONE, 0, 0, 0, 0, ONE, 0, 0, 0, 0, ONE, 0, 0, 0, 0, ONE];
-/// D3DLIGHT8 の語の数。
-pub(in crate::win) const LIGHT: usize = 26;
-/// 点けた印。
-pub(in crate::win) const LIGHT_ON: u32 = 0x80;
-/// 据えずに点けた光: 白い平行光 (D3DLIGHT_DIRECTIONAL) で、向きは +z。
-pub(in crate::win) const DEFAULT_LIGHT: [u32; LIGHT] = [3, ONE, ONE, ONE, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ONE, 0, 0, 0, 0, 0, 0, 0];
-
-/// 変換の番号 (D3DTRANSFORMSTATETYPE) か。
-///
-/// # 契約
-/// - 後: 実機が受けた番号なら真 @test(sake::guests d3d8state::the_default_host_matches_windows) @kani(d3d8_transforms)
-///
-/// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(u32) -> bool)]
-pub(in crate::win) const fn is_transform(state: u32) -> bool {
-    matches!(state, 2 | 3 | 16..=23 | 256..=511)
-}
-
-/// 私有のデータを書く前の答え。`data` は出力先、`room` は渡された大きさ、`len` は要る大きさ。
-///
-/// # 契約
-/// - 拒む: データを書くなら `None`
-/// - 後: 出力先が NULL なら D3D_OK、足りない大きさなら D3DERR_MOREDATA @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d9own::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地と大きさはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32, u32) -> Option<u32>)]
-pub(in crate::win) const fn early_answer(data: u32, room: u32, len: u32) -> Option<u32> {
-    if data == 0 {
-        Some(D3D_OK)
-    } else if room < len {
-        Some(MOREDATA)
-    } else {
-        None
-    }
-}
 
 /// 検査の答え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

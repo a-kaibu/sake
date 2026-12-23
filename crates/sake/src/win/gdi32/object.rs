@@ -9,7 +9,7 @@
 use crate::win::cases::Gdi32Case;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
-use super::{Bitmap, Brush, Format, Hgdi, Life, Object, Surface, device, palette, pen, text::font};
+use super::{Bitmap, Brush, Hgdi, Life, Object, Surface, device, palette, pen, text::font};
 use super::family::Family;
 use super::surface::Depth;
 use crate::win::pixels::Masks;
@@ -113,7 +113,6 @@ fn get_current_object(ctx: &mut Ctx<'_, '_, Gdi>, (dc, kind): (u32, u32)) -> Res
         OBJ_BRUSH => state.brush.0,
         OBJ_PAL => state.palette.0,
         OBJ_FONT => state.font.0,
-        OBJ_COLORSPACE => state.attributes.color_space.0,
         OBJ_BITMAP => match state.bitmap() {
             Some(bitmap) => bitmap.0,
             None => return Err(unsupported(API, Gdi32Case::DcWithoutBitmap)),
@@ -138,7 +137,7 @@ const fn kind_of(object: &Object) -> Option<u32> {
         Object::Palette(_) => Some(OBJ_PAL),
         Object::Font(..) => Some(OBJ_FONT),
         Object::Bitmap(..) => Some(OBJ_BITMAP),
-        Object::ColorSpace(..) => Some(OBJ_COLORSPACE),
+        Object::ColorSpace => Some(OBJ_COLORSPACE),
         Object::Region(_) => Some(OBJ_REGION),
         Object::Dc(dc) => match dc.state.surface {
             Surface::Bitmap(_) => Some(OBJ_MEMDC),
@@ -296,22 +295,21 @@ pub(super) fn dib_section_rest(depth: Depth, width: u32, height: u32, stride: u3
 /// - 後: オブジェクトから写した、GetObjectA が書くものの形。DC と選んだまま消したペンは断る使い方 @test(the_stock_scenario_translated_matches_windows) @test(the_gdi_scenario_matches_windows)
 fn shape_of(object: &Object) -> Shape {
     match object {
-        Object::Dc(_) | Object::ColorSpace(_, Life::Deleted) => Shape::NotObject,
+        Object::Dc(_) => Shape::NotObject,
         Object::Pen(_, Life::Deleted) => Shape::DeletedPen,
         Object::Pen(pen, Life::Live) => Shape::Pen(*pen),
         Object::Font(font, Life::Live) => Shape::Font(*font),
         Object::Font(_, Life::Deleted) => Shape::DeletedFont,
         Object::Palette(entries) => Shape::Palette(entries.clone()),
         Object::Brush(brush) => Shape::Brush(*brush),
-        Object::ColorSpace(_, Life::Live) => Shape::ColorSpace,
+        Object::ColorSpace => Shape::ColorSpace,
         Object::Bitmap(Bitmap::Default, _) => Shape::DefaultBitmap,
         // 高さは向きに関わらず正 (Windows 実機)。DIB の行の幅は 4 バイトの境へ揃えた DIB の行の幅。
         Object::Bitmap(Bitmap::Dib(dib), _) => {
             let layout = dib.layout;
             Shape::Bitmap([0, layout.width(), layout.height(), layout.stride(), u32::from(layout.depth().bits()) << 16 | 1, dib.bits.get()], dib_section_rest(layout.depth(), layout.width(), layout.height(), layout.stride()))
         }
-        Object::Bitmap(Bitmap::Device(bitmap), _) => Shape::Device(device::object((bitmap.width, bitmap.height), bitmap.format)),
-        Object::Bitmap(Bitmap::Artwork(artwork), _) => Shape::Device(device::object((artwork.width, artwork.height), Format::Screen)),
+        Object::Bitmap(Bitmap::Device(bitmap), _) => Shape::Device(device::object(bitmap)),
         Object::Region(_) => Shape::Region,
     }
 }
@@ -395,8 +393,7 @@ fn brush_object(ctx: &mut Ctx<'_, '_, Gdi>, brush: Brush, size: u32, out: u32) -
         Brush::Solid(color) => [0, color.word(), 0],
         Brush::Hollow => [1, 0, 0],
         Brush::Hatch(color, style) => [2, color.word(), style],
-        // lbHatch は、窓の外のカーネルの物の番号 (0 でないことだけを測った)。
-        Brush::Tile(handle) => [ctx.dll().tile(handle).map_or(0, |tile| tile.style), 0, handle.0],
+        Brush::Dib(_) => [5, 0, 0],
     };
     let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).zip(0..size).map(|(byte, _)| byte).collect();
     abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &bytes).or_unsupported("GetObjectA", Gdi32Case::UnwritableOut)?;

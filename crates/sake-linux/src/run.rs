@@ -5,13 +5,11 @@
 
 use kome::{Kernel, Limits, ThreadId};
 use sake::host::{Clock, Console, Control};
-use sake_files::store::Store;
 use sake_process::abort::{Abort, remaining};
 use sake_process::space::Space;
 
 use crate::abi::Abi;
 use crate::calls::{self, Service};
-use crate::disk::Disk;
 use crate::elf::{self, ElfError};
 use crate::end::{End, Signal, Unsupported};
 use crate::input::Input;
@@ -64,17 +62,17 @@ struct Process<M: Machine> {
 ///
 /// # 契約
 /// - 後: 終わるまで実行した結果。同じ実行ファイル・引数・入力なら、出力と終わり方は Linux と同じ @test(sort_orders_like_linux) @test(sake-linux::arm64 arm64::programs_end_like_linux)
-/// - 変える: disk, host, input
+/// - 変える: host, input
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn<H, I, S, M>(&mut H, &mut I, &mut Disk<S>, M, &[u8], Contents, Options) -> Outcome)]
-pub fn run<H: Clock + Console + Control, I: Input, S: Store, M: Machine>(host: &mut H, input: &mut I, disk: &mut Disk<S>, machine: M, exe: &[u8], contents: Contents<'_>, options: Options) -> Outcome {
+#[flux_rs::spec(fn<H, I, M>(&mut H, &mut I, M, &[u8], Contents, Options) -> Outcome)]
+pub fn run<H: Clock + Console + Control, I: Input, M: Machine>(host: &mut H, input: &mut I, machine: M, exe: &[u8], contents: Contents<'_>, options: Options) -> Outcome {
     let mut process = match load(host, input, machine, exe, contents, options) {
         Ok(process) => process,
         Err(end) => return Outcome { end, steps: 0, peak_guest_bytes: 0 },
     };
     let end = loop {
-        match process.advance(host, input, disk, options) {
+        match process.advance(host, input, options) {
             Ok(None) => {}
             Ok(Some(end)) | Err(end) => break end,
         }
@@ -119,7 +117,7 @@ impl<M: Machine> Process<M> {
     /// - 後: プロセスが終わっていればその終わり方、続くなら `None`
     /// - 変える: host, self
     /// - 失敗: 変えうる host, self — 進める途中で止まる
-    fn advance<H: Clock + Console + Control, I: Input, S: Store>(&mut self, host: &mut H, input: &mut I, disk: &mut Disk<S>, options: Options) -> Result<Option<End>, End> {
+    fn advance<H: Clock + Console + Control, I: Input>(&mut self, host: &mut H, input: &mut I, options: Options) -> Result<Option<End>, End> {
         let left = remaining(host, self.steps, options.step_limit)?;
         let (stop, steps) = self.machine.turn(&mut self.memory, host, left)?;
         self.steps = self.steps.saturating_add(steps);
@@ -128,7 +126,7 @@ impl<M: Machine> Process<M> {
             Stop::Resume => return self.resume(),
             Stop::Call(request) => {
                 let outcome = match self.machine.own_call(&mut self.memory, &request) {
-                    Ok(None) => Service { abi: M::ABI, memory: &mut self.memory, host, input, disk, thread: &mut self.own, signals: &mut self.signals }.call(&request)?,
+                    Ok(None) => Service { abi: M::ABI, memory: &mut self.memory, host, input, thread: &mut self.own, signals: &mut self.signals }.call(&request)?,
                     Ok(Some(value)) => calls::Outcome::Answer(value),
                     Err(failure) => calls::settle(request.number, Err(failure))?,
                 };

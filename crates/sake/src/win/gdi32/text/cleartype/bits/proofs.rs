@@ -1,6 +1,6 @@
 //! 標本の数え方と太字の縦の合成の証明: 任意の 6 標本。
 
-use super::{PAIRED, Six, apart, level, listed, nearer, shade};
+use super::{Six, folded, level};
 
 /// 任意の 6 標本。
 fn any_six() -> Six {
@@ -78,19 +78,21 @@ fn gdi_coverage_level() {
     assert_eq!(u64::from(level(sum)), want.min(6));
 }
 
-/// 番号の任意の組は表にあり、任意の三色の二つの組の近い方は、その片方で、どちらより遠くなく、並べば順で先。
-/// [`folded`](super::folded) はこの一歩を全ての番号でくり返す (343 通りの全ての入力は試験 every_level_goes_to_the_nearest_shade)。
+/// 0 から 6 の任意の三色で、四つの組だけが近い組に変わり、五つの組だけを断る。
 #[kani::proof]
-#[kani::unwind(8)]
+#[kani::unwind(5)]
 fn gdi_folded_levels() {
-    let code: u32 = kani::any();
-    kani::assume(code < PAIRED);
-    let other = shade(code);
-    assert!(listed(other));
-    let (levels, one): ([u8; 3], [u8; 3]) = (kani::any(), kani::any());
-    kani::assume(levels.iter().chain(&one).all(|level| *level <= 6));
-    let got = nearer(levels, one, other);
-    assert!(got == one || got == other);
-    assert!((apart(levels, got), got) <= (apart(levels, one), one));
-    assert!((apart(levels, got), got) <= (apart(levels, other), other));
+    let levels: [u8; 3] = kani::any();
+    kani::assume(levels[0] <= 6 && levels[1] <= 6 && levels[2] <= 6);
+    let refused = matches!(levels, [0, 2, 1] | [1, 2, 0] | [1, 3, 1] | [2, 4, 2] | [5, 3, 5]);
+    let Some(got) = folded(levels) else {
+        assert!(refused);
+        return;
+    };
+    assert!(!refused);
+    let moved = matches!(levels, [0, 1, 0] | [6, 5, 6] | [5, 4, 6] | [6, 4, 5]);
+    assert_eq!(got != levels, moved);
+    // 動くのは一つの色の 1 段だけ。
+    let steps: u32 = (0..3).map(|at| u32::from(levels[at] - got[at])).sum();
+    assert_eq!(steps, u32::from(moved));
 }

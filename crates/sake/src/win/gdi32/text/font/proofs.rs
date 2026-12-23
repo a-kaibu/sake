@@ -39,14 +39,3 @@ fn gdi_font_header() {
     assert_eq!(header[5].to_le_bytes()[byte], marks[byte].to_le_bytes()[0]);
     assert_eq!(header[6].to_le_bytes()[byte], shape[byte].to_le_bytes()[0]);
 }
-
-/// 任意の軸の数で、最上位のビットの立つ数だけを断り、16 までだけが作れる。
-#[kani::proof]
-#[kani::unwind(1)]
-fn gdi_font_axes() {
-    let axes: u32 = kani::any();
-    match super::axes_fit(axes) {
-        None => assert!(axes.cast_signed() < 0),
-        Some(fits) => assert!(axes.cast_signed() >= 0 && fits == (axes <= 16)),
-    }
-}

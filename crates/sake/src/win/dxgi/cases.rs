@@ -12,7 +12,6 @@ cases! {
         ChainOutput = "出力を一つに決めた鎖",
         ChainStretch = "裏の面と寸法の違うウィンドウの中へ伸ばして出す",
         ChainWindow = "無いウィンドウ",
-        Direct3d10Interface = "Direct3D 10 のインターフェイスの照会",
         FactoryParent = "工場の GetParent",
         FrameStatistics = "出力のあるアダプタの鎖の、出した画面の統計",
         LaterBuffer = "二枚目からの裏の面",

@@ -128,29 +128,6 @@ impl Cursors {
         self.shown.get(&thread).copied().unwrap_or(FIRST_SHOWN)
     }
 
-    /// 作ったか資源から読んだカーソル `handle` の面。
-    ///
-    /// # 契約
-    /// - 拒む: 作っていないか消したカーソルなら `None`
-    /// - 後: 作ったときの面と熱点 @test(sake::guests iconinfo::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, Hcursor) -> Option<&Cursor>)]
-    pub(super) fn drawn(&self, handle: Hcursor) -> Option<&Cursor> {
-        self.cursors.get(&handle)
-    }
-
-    /// `handle` が、像を読まずに振ったアイコンのハンドルか。
-    ///
-    /// # 契約
-    /// - 後: 資源のアイコンの共有のハンドルか、ウィンドウのために作った小さいアイコンか、ExtractIconA のアイコンなら真 @test(undrawn_pictures_are_refused)
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, Hcursor) -> bool)]
-    pub(super) fn undrawn(&self, handle: Hcursor) -> bool {
-        self.is_shared_icon(handle) || self.is_extracted(handle) || self.derived.values().any(|icon| *icon == handle)
-    }
-
     /// スレッド `thread` の今のカーソルを `next` に替え、前のカーソルを返す。
     ///
     /// # 契約

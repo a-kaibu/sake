@@ -115,7 +115,7 @@ fn enum_system_locales_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (proc, flags, lparam,
 /// # 契約
 /// - 後: 932 (日本語) なら ja-JP、1252 (西欧) なら en-US @kani(default_locale_names)
 #[flux_rs::sig(fn(CodePage) -> &str)]
-pub(super) const fn default_locale_name(code_page: CodePage) -> &'static str {
+const fn default_locale_name(code_page: CodePage) -> &'static str {
     match code_page {
         CodePage::Japanese => "ja-JP",
         CodePage::Western => "en-US",

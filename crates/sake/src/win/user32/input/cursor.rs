@@ -6,7 +6,7 @@ use crate::win::abi::{self, Guest};
 use crate::win::api::{FALSE, TRUE, unsupported};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
-use crate::win::error::{Side, WinError};
+use crate::win::error::WinError;
 use crate::win::user32::User;
 use crate::win::user32::cursor::Hcursor;
 use crate::win::Reply;
@@ -103,7 +103,7 @@ pub(in crate::win::user32) fn get_cursor_info(ctx: &mut Ctx<'_, '_, User>, (info
     let process = ctx.core().process;
     let size = match abi::read_value::<u32>(process, ctx.env(), Va::new(info)).or_fault()? {
         Ok(size) => size,
-        Err(fault) => return ctx.fail(WinError::of_buffer(fault, Side::Out), FALSE),
+        Err(fault) => return ctx.fail(WinError::of_buffer(fault), FALSE),
     };
     if size != CURSORINFO_LEN {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
@@ -119,7 +119,7 @@ pub(in crate::win::user32) fn get_cursor_info(ctx: &mut Ctx<'_, '_, User>, (info
     let words = [0, flags, cursor, at.x.cast_unsigned(), at.y.cast_unsigned()];
     match abi::write_bytes(process, ctx.env(), Va::new(info), &le_bytes(&words)).or_fault()? {
         Ok(()) => Ok(Reply::Return(TRUE)),
-        Err(fault) => ctx.fail(WinError::of_buffer(fault, Side::Out), FALSE),
+        Err(fault) => ctx.fail(WinError::of_buffer(fault), FALSE),
     }
 }
 

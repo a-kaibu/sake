@@ -1,6 +1,6 @@
 //! 16 ビットの形で走るスレッドの実行 (sake-cpu の segmented の参照実行器)。
 
-use kome::{RunPermit, Stop, ThreadFate};
+use kome::{Budget, RunPermit, Stop, ThreadFate};
 use sake_cpu::segmented::SegCpu;
 use sake_cpu::segmented::exec::{self, FarGate, Stop as Stopped};
 
@@ -41,7 +41,9 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             Stopped::Memory(_) => Stop::Fault(fault.ok_or(End::Broken(Broken::State("メモリの失敗の理由が無い")))?),
             Stopped::Gate(_) | Stopped::Exception(_) | Stopped::Interrupt(_) | Stopped::SingleStep | Stopped::Halt | Stopped::Unsupported(_) | Stopped::TimeStamp => Stop::Trap,
         };
-        match self.hand_in(win, permit, stop, ran.steps)? {
+        let fate = self.kernel.relinquish(permit, stop, Budget::new(ran.steps)).map_err(|refused| End::Broken(Broken::Kernel(refused.error())))?;
+        self.advance_when_due()?;
+        match fate {
             ThreadFate::Ready | ThreadFate::Exited(_) => {}
             ThreadFate::Servicing => win.stopped16(&mut self.env(), thread, ran.stop)?,
         }

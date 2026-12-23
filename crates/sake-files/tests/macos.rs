@@ -9,8 +9,8 @@ mod macos {
     use std::fmt::Write as _;
 
     use proptest::prelude::*;
-    use sake_files::store::{InMemory, Side, Store, StoreError};
-    use sake_files::{Access, Answer, Create, Failure, Files, From, Identity, Kind, LastLink, Open, Path, Refusal, Replace, Rules, Shown, Start, Stat, Status, Time, Whence};
+    use sake_files::store::{InMemory, Store, StoreError};
+    use sake_files::{Access, Answer, Create, Failure, Files, From, Identity, Kind, LastLink, Open, Path, Refusal, Rules, Shown, Start, Stat, Status, Whence};
 
     const SUITES: [&str; 5] = [
         include_str!("macos/open.txt"),
@@ -28,7 +28,7 @@ mod macos {
     }
 
     fn system<S: Store>(store: S) -> Files<S> {
-        let start = Start { identity: USER, root: Identity { user: 501, group: 0 }, mode: 0o700, mask: 0o022, descriptors: 64, now: Time::default() };
+        let start = Start { identity: USER, root: Identity { user: 501, group: 0 }, mode: 0o700, mask: 0o022, descriptors: 64 };
         let mut files = Files::new(Rules::MACOS, start, store);
         for fd in 0..3 {
             files.attach(fd, 7, Access::ReadWrite).unwrap();
@@ -45,17 +45,14 @@ mod macos {
             Refusal::BadDescriptor => 9,
             Refusal::Denied => 13,
             Refusal::Exists => 17,
-            Refusal::Busy => 16,
             Refusal::NotDirectory => 20,
             Refusal::IsDirectory => 21,
             Refusal::Invalid => 22,
             Refusal::TooManyOpen => 24,
             Refusal::NoSpace => 28,
             Refusal::NotSeekable => 29,
-            Refusal::NoReader => 32,
             Refusal::WouldBlock => 35,
             Refusal::TooManyLinks => 62,
-            Refusal::TooLong => 63,
             Refusal::NotEmpty => 66,
             Refusal::Overflow => 84,
         }
@@ -103,7 +100,7 @@ mod macos {
             (true, true) => Create::New(mode),
         };
         let link = if flags & 0x100 != 0 { LastLink::Refuse } else if flags & 0x20_0000 != 0 { LastLink::Open } else { LastLink::Follow };
-        files.open(here(path), Open { access, status: status(flags), create, link, truncate: flags & 0x400 != 0, directory: flags & 0x10_0000 != 0, largest: None, close_on_exec: flags & 0x100_0000 != 0, kept: 0 })
+        files.open(here(path), Open { access, status: status(flags), create, link, truncate: flags & 0x400 != 0, directory: flags & 0x10_0000 != 0, close_on_exec: flags & 0x100_0000 != 0 })
     }
 
     fn fcntl<S: Store>(files: &mut Files<S>, fd: i32, command: i64, value: i64) -> Answer<i64> {
@@ -175,7 +172,7 @@ mod macos {
             ["readlink", path, count] => files.link_target(here(path)).map(|to| bytes(&to[..to.len().min(small(count))])),
             ["umask", mask] => Ok(files.umask(small(mask)).to_string()),
             ["fcntl", fd, command, value] => fcntl(files, small(fd), number(command), number(value)).map(|value| value.to_string()),
-            ["rename", from, to] => done(files.rename(here(from), here(to), Replace::Over)),
+            ["rename", from, to] => done(files.rename(here(from), here(to))),
             ["mkdir", path, mode] => done(files.make_directory(here(path), small(mode))),
             ["rmdir", path] => done(files.remove_directory(here(path))),
             ["lseek", fd, at, whence] => {
@@ -192,7 +189,7 @@ mod macos {
             ["lstat", path] => files.stat(here(path), false).map(stat),
             ["fstat", fd] => files.stat_open(small(fd)).map(|shown| match shown {
                 Shown::Node(shown) => stat(shown),
-                Shown::Pipe { waiting, .. } => format!("0 mode 010660 links 0 size {waiting}"),
+                Shown::Pipe { waiting } => format!("0 mode 010660 links 0 size {waiting}"),
                 Shown::Outside(number) => format!("outside {number}"),
             }),
             _ => panic!("知らない操作 {words:?}"),
@@ -250,7 +247,7 @@ mod macos {
 
     #[test]
     fn contents_are_kept_as_written() {
-        let mut store = InMemory::new(8192);
+        let mut store = InMemory::new(10);
         store.create(1).unwrap();
         store.write(1, 2, b"abc").unwrap();
         let mut out = [9; 8];
@@ -261,35 +258,12 @@ mod macos {
         store.resize(1, 4).unwrap();
         assert_eq!((store.read(1, 0, &mut out), &out[..4], store.size(1)), (Ok(4), b"\0\0a\0".as_slice(), Ok(4)));
         store.create(2).unwrap();
-        assert_eq!(store.write(2, 4095, b"12"), Err(StoreError::Full));
-        assert_eq!(store.size(2), Ok(0));
-        store.write(2, 4094, b"12").unwrap();
+        assert_eq!(store.write(2, 0, b"1234567"), Err(StoreError::Full));
+        store.write(2, 0, b"123456").unwrap();
         assert_eq!(store.count(), 2);
         store.remove(1).unwrap();
         assert_eq!((store.count(), store.size(1), store.remove(1)), (1, Err(StoreError::Failed), Err(StoreError::Failed)));
-        store.write(2, 4096, b"7890").unwrap();
-        let mut out = [9; 5];
-        assert_eq!((store.read(2, 4095, &mut out), &out), (Ok(5), b"27890"));
-    }
-
-    /// 書いたことの無い所は場所を取らず、置いてある所と隙間の境目を探せる。
-    #[test]
-    fn gaps_take_no_room() {
-        let mut store = InMemory::new(8192);
-        store.create(1).unwrap();
-        store.write(1, 1 << 40, b"abc").unwrap();
-        store.write(1, 10, b"d").unwrap();
-        assert_eq!((store.held(1), store.size(1)), (Ok(8192), Ok((1 << 40) + 3)));
-        let find = |at, side| store.next(1, at, side).unwrap();
-        assert_eq!([0, 4095, 4096, 1 << 40, (1 << 40) + 3].map(|at| find(at, Side::Data)), [Some(0), Some(4095), Some(1 << 40), Some(1 << 40), None]);
-        assert_eq!([0, 4095, 4096, 5000, 1 << 40].map(|at| find(at, Side::Gap)), [Some(4096), Some(4096), Some(4096), Some(5000), None]);
-        store.resize(1, 11).unwrap();
-        store.resize(1, 10).unwrap();
-        store.resize(1, 20).unwrap();
-        let mut out = [9; 12];
-        assert_eq!((store.read(1, 8, &mut out), out, store.held(1)), (Ok(12), [0; 12], Ok(4096)));
-        store.resize(1, 0).unwrap();
-        assert_eq!(store.held(1), Ok(0));
+        store.write(2, 6, b"7890").unwrap();
     }
 
     /// 名前も使うものも無くなった内容は残らない。
@@ -354,12 +328,6 @@ mod macos {
         }
         fn resize(&mut self, file: u64, size: u64) -> Result<(), StoreError> {
             self.turn()?.resize(file, size)
-        }
-        fn held(&self, file: u64) -> Result<u64, StoreError> {
-            self.inner.held(file)
-        }
-        fn next(&self, file: u64, at: u64, side: Side) -> Result<Option<u64>, StoreError> {
-            self.inner.next(file, at, side)
         }
         fn remove(&mut self, file: u64) -> Result<(), StoreError> {
             self.turn()?.remove(file)

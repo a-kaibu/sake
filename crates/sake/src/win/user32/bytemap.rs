@@ -236,7 +236,7 @@ fn rewrite(api: &'static str, mapping: Mapping, span: Length, ctx: &mut Ctx<'_, 
 fn japanese_letters(bytes: &[u8], letter: Letter) -> Vec<u8> {
     let units: Vec<u16> = cp932::decode(bytes, Invalid::Replace).unwrap_or_default().into_iter().map(|unit| letter.apply(unit)).collect();
     let [default, _] = CP932_INFO.default_char;
-    let mut out = encode_into(&units, CodePage::Japanese, true, default, None).bytes;
+    let mut out = encode_into(&units, true, default, None).bytes;
     out.truncate(bytes.len());
     out
 }

@@ -14,7 +14,7 @@ use crate::win::Reply;
 use crate::win::api::{Api, api};
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
-use crate::win::ole32::com::{S_OK, wanted_iid};
+use crate::win::ole32::com::S_OK;
 
 /// 実装している dwrite の関数。
 pub static APIS: [Api; 1] = [
@@ -179,7 +179,10 @@ pub(super) fn asked(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32,
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Dwrite>, (this, iid, out): (u32, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteFactory::QueryInterface";
-    let wanted = match wanted_iid(ctx, iid, out)? {
+    if let Err(reply) = ctx.write_or_raise(out, &[0; 4])? {
+        return Ok(reply);
+    }
+    let wanted = match ctx.read_or_raise::<[u8; 16]>(iid)? {
         Ok(wanted) => wanted,
         Err(reply) => return Ok(reply),
     };

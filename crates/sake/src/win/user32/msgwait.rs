@@ -129,7 +129,7 @@ fn msg_wait_for_multiple_objects(ctx: &mut Ctx<'_, '_, User>, (count, handles, a
             Waitable::Mutex(_) => return Err(unsupported(API, User32Case::MsgWaitMutex)),
             Waitable::Refused(case) => return Err(unsupported(API, case)),
             Waitable::Failed(Unwaitable::Missing) => return ctx.fail(WinError::INVALID_HANDLE, WAIT_FAILED),
-            Waitable::Failed(Unwaitable::Section | Unwaitable::Forbidden) => return Err(unsupported(API, User32Case::MsgWaitSection)),
+            Waitable::Failed(Unwaitable::Section) => return Err(unsupported(API, User32Case::MsgWaitSection)),
         };
         if objects.contains(&object) {
             return Err(unsupported(API, User32Case::DuplicateWaitObject));

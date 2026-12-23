@@ -19,7 +19,7 @@ use crate::win::abi::{self, Guest};
 use crate::win::api::{FALSE, TRUE, unsupported};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
-use crate::win::error::{Side, WinError};
+use crate::win::error::WinError;
 use crate::win::kernel32::codepage::western_fit;
 use crate::win::kernel32::codepage::cp932::{self, Encoded, Invalid};
 use crate::win::kernel32::codepage::western_unit;
@@ -461,7 +461,7 @@ fn copy(ctx: &mut Ctx<'_, '_, User>, text: Text, [table, entries, count]: [u32; 
     let bytes: Vec<u8> = rows.iter().flat_map(|row| written_row(text, *row)).collect();
     match abi::write_bytes(core.process, env, Va::new(entries), &bytes).or_fault()? {
         Ok(()) => Ok(Reply::Return(total.min(count))),
-        Err(fault) => ctx.fail(WinError::of_buffer(fault, Side::Out), 0),
+        Err(fault) => ctx.fail(WinError::of_buffer(fault), 0),
     }
 }
 

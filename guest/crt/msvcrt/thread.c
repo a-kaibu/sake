@@ -55,18 +55,6 @@ void set_errno(int value) {
     thread_data()->error = value;
 }
 
-IMPORT void WINAPI OutputDebugStringA(const char *text);
-
-/* 引数の誤り (msvcrt の _invalid_parameter): errno を error にし、デバッガへ文を出して戻る。最後のエラーは変えない。 */
-void refuse(int error) {
-    set_errno(error);
-    OutputDebugStringA("Invalid parameter passed to C runtime function.\n");
-}
-
-void invalid_parameter(void) {
-    refuse(EINVAL);
-}
-
 /* 線形合同法 (Windows の msvcrt と同じ係数)。種はスレッドごとで、初めは 1。 */
 int rand(void) {
     ThreadData *data = thread_data();
@@ -85,11 +73,9 @@ static int threads_start(void) {
 
 /* 終わるスレッドのデータを解放する。 */
 static void thread_ends(void) {
-    ThreadData *data = (ThreadData *)TlsGetValue(data_index);
+    void *data = TlsGetValue(data_index);
     if (data != NULL) {
         TlsSetValue(data_index, NULL);
-        free(data->message);
-        free(data->wide_message);
         free(data);
     }
 }
@@ -126,13 +112,8 @@ static DWORD WINAPI thread_start(LPVOID parameter) {
 /* スレッドのデータを先に確保し、CreateThread で作ったスレッドのハンドルを返す。失敗は 0 と errno。 */
 HANDLE _beginthreadex(void *security, unsigned int stack, unsigned int(WINAPI *start)(void *), void *argument,
                       unsigned int flags, unsigned int *id) {
-    ThreadData *data;
+    ThreadData *data = new_data();
     HANDLE thread;
-    if (start == NULL) {
-        invalid_parameter();
-        return (HANDLE)-1;
-    }
-    data = new_data();
     if (data == NULL) {
         set_errno(ENOMEM);
         return NULL;

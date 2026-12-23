@@ -98,10 +98,6 @@ pub(in crate::win) enum Shape {
     Context,
     /// バッファ。
     Buffer,
-    /// 番が一つの 1D のテクスチャ。
-    Line,
-    /// 番が二つ以上の 1D のテクスチャ。
-    Lines,
     /// 番が一つの 2D のテクスチャ。
     Plane,
     /// 番が二つ以上の 2D のテクスチャ。
@@ -149,16 +145,12 @@ impl Shape {
             | (Shape::Query { predicate: true }, Iid::Predicate)
             | (Shape::Shader(Stage::Vertex), Iid::VertexShader)
             | (Shape::Shader(Stage::Pixel), Iid::PixelShader)
-            | (Shape::Shader(Stage::Geometry), Iid::GeometryShader)
-            | (Shape::Shader(Stage::Hull), Iid::HullShader)
-            | (Shape::Shader(Stage::Domain), Iid::DomainShader)
-            | (Shape::Shader(Stage::Compute), Iid::ComputeShader)
             | (Shape::Layout, Iid::InputLayout) => Some(Face::Main),
             (Shape::Device, Iid::DxgiObject | Iid::DxgiDevice | Iid::DxgiDevice1 | Iid::DxgiDevice2 | Iid::DxgiDevice3) => Some(Face::DxgiDevice),
             (Shape::Context, Iid::Annotation) => Some(Face::Annotation),
             (Shape::Factory | Shape::Factory1 | Shape::Adapter | Shape::Output | Shape::SwapChain | Shape::Device | Shape::Context, _) => None,
             (_, Iid::DeviceChild) => Some(Face::Main),
-            (Shape::Buffer | Shape::Line | Shape::Lines | Shape::Plane | Shape::Planes | Shape::Volume, _) => self.resource_answer(iid),
+            (Shape::Buffer | Shape::Plane | Shape::Planes | Shape::Volume, _) => self.resource_answer(iid),
             (Shape::View(role), _) => match (role, iid) {
                 (_, Iid::View)
                 | (Role::Shader, Iid::ShaderResourceView)
@@ -184,16 +176,15 @@ impl Shape {
     /// # 契約
     /// - 前: 自分は資源の形 @caller
     /// - 拒む: 答えないインターフェイスは `None`
-    /// - 後: DXGI の面は資源の面、番が一つの 1D と 2D のテクスチャとバッファは IDXGISurface2 までの面も持つ @test(sake::guests d3d11make::the_default_host_matches_windows) @test(sake::guests d3d11lines::the_default_host_matches_windows)
+    /// - 後: DXGI の面は資源の面、番が一つの 2D のテクスチャとバッファは IDXGISurface2 までの面も持つ @test(sake::guests d3d11make::the_default_host_matches_windows)
     const fn resource_answer(self, iid: Iid) -> Option<Face> {
         match (self, iid) {
             (_, Iid::Resource)
             | (Shape::Buffer, Iid::Buffer)
-            | (Shape::Line | Shape::Lines, Iid::Texture1D)
             | (Shape::Plane | Shape::Planes, Iid::Texture2D)
             | (Shape::Volume, Iid::Texture3D) => Some(Face::Main),
             (_, Iid::DxgiObject | Iid::DxgiDeviceSubObject | Iid::DxgiResource | Iid::DxgiResource1) => Some(Face::DxgiResource),
-            (Shape::Buffer | Shape::Line | Shape::Plane, Iid::DxgiSurface | Iid::DxgiSurface1 | Iid::DxgiSurface2) => Some(Face::DxgiSurface),
+            (Shape::Buffer | Shape::Plane, Iid::DxgiSurface | Iid::DxgiSurface1 | Iid::DxgiSurface2) => Some(Face::DxgiSurface),
             (Shape::Buffer, Iid::D3d10Buffer) => Some(Face::D3d10Buffer),
             _ => None,
         }
@@ -607,26 +598,12 @@ fn destroy(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id) -> Result<(), End> {
     for addr in object.faces.into_values() {
         ctx.free_com_object(addr)?;
     }
-    let guests = object.private.guests();
-    part_with(ctx, object.kind, object.held)?;
-    ctx.dll_mut().farewells.extend(guests);
-    Ok(())
-}
-
-/// 消えた種類 `kind` のオブジェクトの持つ物を手放す。`held` は生きている間持っていた相手。
-///
-/// # 契約
-/// - 拒む: 持ち主の数が合わないか、確保を返せなければ `End`
-/// - 後: 内の参照と、画面へ出す面のゲストの確保を返す @test(sake::guests d3d11use::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 手放す途中で止まる
-fn part_with(ctx: &mut Ctx<'_, '_, Dxgi>, kind: Kind, held: Vec<Id>) -> Result<(), End> {
-    let child = match kind {
+    let child = match object.kind {
         Kind::Child(child) => child,
-        Kind::SwapChain(_) => return dismantle(ctx, held),
-        Kind::Factory { .. } | Kind::Adapter { .. } | Kind::Output | Kind::Device(_) => return held.into_iter().try_for_each(|other| let_go(ctx, other)),
+        Kind::SwapChain(_) => return dismantle(ctx, object.held),
+        Kind::Factory { .. } | Kind::Adapter { .. } | Kind::Output | Kind::Device(_) => return object.held.into_iter().try_for_each(|other| let_go(ctx, other)),
     };
-    for other in held.into_iter().chain(child.holding()) {
+    for other in object.held.into_iter().chain(child.holding()) {
         let_go(ctx, other)?;
     }
     match child {
@@ -670,7 +647,6 @@ pub(in crate::win) fn read_iid(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, i
     let mut bytes = [0u8; 16];
     abi::read_into(ctx.process(), ctx.env(), Va::new(iid), &mut bytes).or_unsupported(api, DxgiCase::BadPointer)?;
     match Iid::of(&bytes) {
-        Some(Iid::Direct3d10) => Err(unsupported(api, DxgiCase::Direct3d10Interface)),
         Some(Iid::Later) => Err(unsupported(api, DxgiCase::LaterInterface)),
         name => Ok(name),
     }

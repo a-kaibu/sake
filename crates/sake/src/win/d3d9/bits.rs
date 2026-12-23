@@ -6,7 +6,7 @@ use crate::win::geom::Rect;
 pub(super) const A8R8G8B8: u32 = 21;
 /// D3DFMT_X8R8G8B8。
 pub(super) const X8R8G8B8: u32 = 22;
-/// 深度の面の形式。
+/// 自動の深度の面の形式。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum DepthFormat {
     /// D3DFMT_D16。
@@ -15,17 +15,13 @@ pub(super) enum DepthFormat {
     D24S8,
     /// D3DFMT_D24X8。
     D24X8,
-    /// D3DFMT_D16_LOCKABLE。
-    D16Lockable,
-    /// D3DFMT_D32F_LOCKABLE。
-    D32fLockable,
 }
 
 impl DepthFormat {
     /// D3DFORMAT の語 `word` の形式。
     ///
     /// # 契約
-    /// - 拒む: 実機が深度の面を作らない形式なら `None` @test(sake::guests d3d9chain::the_default_host_matches_windows)
+    /// - 拒む: 測っていない形式なら `None`
     /// - 後: [`DepthFormat::word`] の逆 @kani(d3d9_depth_formats)
     ///
     /// 篩型で絞らない: 語はどの値でも (分けるだけ)
@@ -35,8 +31,6 @@ impl DepthFormat {
             80 => Some(DepthFormat::D16),
             75 => Some(DepthFormat::D24S8),
             77 => Some(DepthFormat::D24X8),
-            70 => Some(DepthFormat::D16Lockable),
-            82 => Some(DepthFormat::D32fLockable),
             _ => None,
         }
     }
@@ -45,14 +39,12 @@ impl DepthFormat {
     ///
     /// # 契約
     /// - 後: [`DepthFormat::from_word`] の逆 @kani(d3d9_depth_formats)
-    #[flux_rs::spec(fn(Self) -> u32{v: v == 80 || v == 75 || v == 77 || v == 70 || v == 82})]
+    #[flux_rs::spec(fn(Self) -> u32{v: v == 80 || v == 75 || v == 77})]
     pub(super) const fn word(self) -> u32 {
         match self {
             DepthFormat::D16 => 80,
             DepthFormat::D24S8 => 75,
             DepthFormat::D24X8 => 77,
-            DepthFormat::D16Lockable => 70,
-            DepthFormat::D32fLockable => 82,
         }
     }
 
@@ -64,19 +56,7 @@ impl DepthFormat {
     pub(super) const fn has_stencil(self) -> bool {
         match self {
             DepthFormat::D24S8 => true,
-            DepthFormat::D16 | DepthFormat::D24X8 | DepthFormat::D16Lockable | DepthFormat::D32fLockable => false,
-        }
-    }
-
-    /// CPU が Lock できる形式か。
-    ///
-    /// # 契約
-    /// - 後: 名前に LOCKABLE の付く二つだけ真 @kani(d3d9_depth_formats)
-    #[flux_rs::spec(fn(Self) -> bool)]
-    pub(super) const fn lockable(self) -> bool {
-        match self {
-            DepthFormat::D16Lockable | DepthFormat::D32fLockable => true,
-            DepthFormat::D16 | DepthFormat::D24S8 | DepthFormat::D24X8 => false,
+            DepthFormat::D16 | DepthFormat::D24X8 => false,
         }
     }
 }

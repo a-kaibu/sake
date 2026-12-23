@@ -268,8 +268,7 @@ impl<'a> ExeName<'a> {
 /// (lint compat-titles) ので、拡張子を付けない。
 pub const DEFAULT_NAME: ExeName<'static> = ExeName("program");
 
-/// コマンド行の、実行ファイルの名前の後の引数の部分。タブの他の制御文字を含まない。ASCII でない文字は、プロセスが読むとき既定の
-/// ANSI コードページのバイトにする。
+/// コマンド行の、実行ファイルの名前の後の引数の部分。表示できる ASCII と空白・タブだけ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Arguments<'a>(&'a str);
 
@@ -280,11 +279,11 @@ impl<'a> Arguments<'a> {
     /// 引数として使えなければ `None`。
     ///
     /// # 契約
-    /// - 拒む: タブの他の制御文字 (U+0000..U+001F・U+007F) を含めば `None`
+    /// - 拒む: タブと印字できる ASCII の他の文字を含めば `None`
     /// - 後: コマンド行の引数 @test(names_take_only_plain_file_names)
     #[must_use]
     pub fn new(text: &'a str) -> Option<Self> {
-        text.chars().all(|ch| ch == '\t' || !ch.is_ascii_control()).then_some(Arguments(text))
+        text.bytes().all(|byte| byte == b'\t' || (0x20..=0x7E).contains(&byte)).then_some(Arguments(text))
     }
 
     /// 引数の文字。
@@ -295,48 +294,6 @@ impl<'a> Arguments<'a> {
     pub const fn get(self) -> &'a str {
         self.0
     }
-}
-
-/// 引数の列を、Windows のプログラム (msvcrt の main の argv と CommandLineToArgvW) が同じ列に分けるコマンド行の部分にする。
-///
-/// # 契約
-/// - 後: 空か、空白・タブ・`"` を含む引数だけを `"` で囲み、`"` の前と囲みの終わりの前の `\` を二倍にし、中の `"` に `\` を付けて、
-///   空白一つで並べたもの @test(joined_arguments_split_back_into_the_same_list)
-#[flux_rs::spec(fn(&[String]) -> String)]
-#[must_use]
-pub fn join_arguments(arguments: &[String]) -> String {
-    let mut line = String::new();
-    for (at, argument) in arguments.iter().enumerate() {
-        if at != 0 {
-            line.push(' ');
-        }
-        if !argument.is_empty() && !argument.contains([' ', '\t', '"']) {
-            line.push_str(argument);
-            continue;
-        }
-        line.push('"');
-        let mut slashes = 0usize;
-        for ch in argument.chars() {
-            if ch == '"' {
-                line.extend(std::iter::repeat_n('\\', slashes.saturating_add(1)));
-            }
-            slashes = if ch == '\\' { slashes.saturating_add(1) } else { 0 };
-            line.push(ch);
-        }
-        line.extend(std::iter::repeat_n('\\', slashes));
-        line.push('"');
-    }
-    line
-}
-
-/// 実行するものの標準入力。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Stdin<'a> {
-    /// NUL (何も読めない装置)。
-    #[default]
-    Nul,
-    /// この中身を書き終えて、書く側を閉じたパイプ。
-    Pipe(&'a [u8]),
 }
 
 /// 実行するもの: 実行ファイルと、同じ所にある DLL (import の名前で探す)、実行ファイルの名前と引数。
@@ -354,8 +311,6 @@ pub struct Program<'a> {
     pub fonts: &'a [MachineFont<'a>],
     /// 書体の列挙が一覧に出す書体。
     pub font_list: FontList,
-    /// 標準入力。
-    pub stdin: Stdin<'a>,
 }
 
 impl<'a> From<&'a [u8]> for Program<'a> {
@@ -380,13 +335,13 @@ impl<'a> Program<'a> {
     /// DLL を伴わない実行ファイル。
     ///
     /// # 契約
-    /// - 後: DLL を伴わず、既定の名前で引数の無い、標準入力が NUL の実行ファイル @test(the_command_line_quotes_the_path_and_appends_the_arguments)
+    /// - 後: DLL を伴わず、既定の名前で引数の無い実行ファイル @test(the_command_line_quotes_the_path_and_appends_the_arguments)
     #[must_use]
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
     #[flux_rs::spec(fn(&[u8]) -> Program)]
     pub const fn exe(exe: &'a [u8]) -> Program<'a> {
-        Program { exe, libraries: &[], name: DEFAULT_NAME, arguments: Arguments::NONE, fonts: &[], font_list: FontList::Supplied, stdin: Stdin::Nul }
+        Program { exe, libraries: &[], name: DEFAULT_NAME, arguments: Arguments::NONE, fonts: &[], font_list: FontList::Supplied }
     }
 
     /// 同じ所の DLL を伴う。
@@ -441,15 +396,6 @@ impl<'a> Program<'a> {
     #[flux_rs::spec(fn(Self, FontList) -> Program)]
     pub const fn listing(self, font_list: FontList) -> Program<'a> {
         Program { font_list, ..self }
-    }
-
-    /// 標準入力を与える。
-    ///
-    /// # 契約
-    /// - 後: 標準入力を `stdin` にした実行するもの @test(sake::guests stdinpipe::the_default_host_matches_windows)
-    #[must_use]
-    pub const fn with_stdin(self, stdin: Stdin<'a>) -> Program<'a> {
-        Program { stdin, ..self }
     }
 
     /// ゲストが見るコマンド行 (ANSI)。

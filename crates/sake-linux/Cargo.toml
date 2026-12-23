@@ -14,7 +14,6 @@ kome.workspace = true
 sake.workspace = true
 sake-arm64.workspace = true
 sake-cpu.workspace = true
-sake-files.workspace = true
 sake-guestmem.workspace = true
 sake-isa.workspace = true
 sake-process.workspace = true

@@ -1,13 +1,11 @@
-//! BSTR (oleaut32 の `Sys*String*`)。
+//! BSTR (oleaut32 の `SysAllocStringLen`・`SysReAllocStringLen`・`SysFreeString`)。
 //!
-//! Windows 実機 (guest/bstr.golden・guest/bstrmore.golden) で測った決まり:
+//! Windows 実機 (guest/bstr.golden) で測った決まり:
 //! - BSTR は 8 バイトの境の + 4 の番地で、前の 4 バイトに中身のバイトの数、中身の後に終わりの 0 を持つ。
 //! - 元が NULL の SysAllocStringLen は中身を書かない (決まっていない)。SysReAllocStringLen は前の中身の短い方の長さを保つ。
 //! - 元は入れ替える BSTR の中を指していてもよい。
 //! - 成功は最後のエラーを 0 にする (SysFreeString も。NULL なら変えない)。長さが 0x80000000 以上なら最後のエラーを変えずに
 //!   失敗し、ヒープに入らない長さは ERROR_NOT_ENOUGH_MEMORY。失敗した SysReAllocStringLen は前の BSTR を残す。
-//! - SysAllocStringByteLen の長さはバイトの数で、奇数でもよい。[`MOST_BYTES`] を超えれば最後のエラーを変えずに失敗する。
-//! - SysReAllocString の元が NULL なら、前の BSTR を放して NULL にし、TRUE を返す。
 
 #[cfg(kani)]
 mod proofs;
@@ -22,19 +20,13 @@ use crate::win::error::WinError;
 use crate::win::oleaut32::Oleaut32;
 use crate::win::{Reply, abi::{self, Guest}};
 
-use super::answer::{E_OUTOFMEMORY, Stop, failed, settled, word_at};
 use super::needs;
 
 /// BSTR の関数。
-pub static APIS: [Api; 8] = [
-    api!(Oleaut32, "SysAllocString", sys_alloc_string),
-    api!(Oleaut32, "SysAllocStringByteLen", sys_alloc_string_byte_len),
+pub static APIS: [Api; 3] = [
     api!(Oleaut32, "SysAllocStringLen", sys_alloc_string_len),
     api!(Oleaut32, "SysFreeString", sys_free_string),
-    api!(Oleaut32, "SysReAllocString", sys_re_alloc_string),
     api!(Oleaut32, "SysReAllocStringLen", sys_re_alloc_string_len),
-    api!(Oleaut32, "SysStringByteLen", sys_string_byte_len),
-    api!(Oleaut32, "SysStringLen", sys_string_len),
 ];
 
 /// 前の、バイトの数の語の大きさ。
@@ -83,21 +75,6 @@ pub(super) const fn room(length: u32) -> Room {
         }
         _ => Room::Unmeasured,
     }
-}
-
-/// 断られない最も長いバイトの長さ (guest/bstrmore.golden の null.ffffffea)。
-const MOST_BYTES: u32 = 0xFFFF_FFEA;
-
-/// 中身が `bytes` バイトの BSTR の置き場所の大きさ。
-///
-/// # 契約
-/// - 拒む: [`MOST_BYTES`] を超えれば `None`
-/// - 後: 中身に、前の語と終わりの 0 を足した大きさ (32 ビットであふれない) @kani(oleaut_bstr_byte_room) @test(sake::guests bstrmore::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 長さはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> Option<u32>)]
-const fn byte_room(bytes: u32) -> Option<u32> {
-    if bytes <= MOST_BYTES { bytes.checked_add(EXTRA) } else { None }
 }
 
 /// BSTR `string` のヒープのブロックの先頭。
@@ -180,210 +157,6 @@ fn fill(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, block: u32, bytes: u
     Ok(string)
 }
 
-/// 中身が `bytes` バイトの新しい BSTR。
-///
-/// # 契約
-/// - 拒む: 断られる長さなら `None` (最後のエラーは元のまま)、ヒープに入らなければ `None` で ERROR_NOT_ENOUGH_MEMORY。kome の失敗なら `End`
-/// - 後: 中身が `contents` (無ければ書かない) の BSTR で、最後のエラーは 0 @test(sake::guests bstrmore::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ブロックを取った後で書く途中で止まる
-///
-/// 篩型で絞らない: 長さはどの値でも (範囲を確かめる)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u32, Option<Vec<u8>>) -> Result<Option<u32>, End>)]
-fn make(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, bytes: u32, contents: Option<Vec<u8>>) -> Result<Option<u32>, End> {
-    let Some(size) = byte_room(bytes) else { return Ok(None) };
-    let Some(block) = needs::heap_alloc(ctx, size, false)? else {
-        ctx.set_last_error(WinError::NOT_ENOUGH_MEMORY)?;
-        return Ok(None);
-    };
-    let string = fill(ctx, api, block, bytes, contents)?;
-    ctx.set_last_error(WinError::SUCCESS)?;
-    Ok(Some(string))
-}
-
-/// BSTR `string` のバイトの長さ。NULL は 0。
-///
-/// # 契約
-/// - 拒む: 前の語を読めなければ access violation の答え、kome の失敗なら `End`
-/// - 後: 前の語 @test(sake::guests bstrmore::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32) -> Result<u32, Stop>)]
-fn length(ctx: &mut Ctx<'_, '_, Oleaut32>, string: u32) -> Result<u32, Stop> {
-    block_of(string).map_or(Ok(0), |block| word_at(ctx, block))
-}
-
-/// BSTR `string` の写し。NULL は長さ 0 の BSTR になる。
-///
-/// # 契約
-/// - 拒む: 取れなければ E_OUTOFMEMORY、長さを読めなければ access violation の答え。読めない中身と kome の失敗なら `End`
-/// - 後: 同じバイトの長さと中身の新しい BSTR で、最後のエラーは 0 @test(sake::guests varhold::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ブロックを取った後で書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u32) -> Result<u32, Stop>)]
-pub(super) fn duplicate(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, string: u32) -> Result<u32, Stop> {
-    let contents = contents(ctx, api, string)?;
-    made(ctx, api, contents)
-}
-
-/// BSTR `string` の中身のバイト。NULL は空。
-///
-/// # 契約
-/// - 拒む: 長さを読めなければ access violation の答え。読めない中身と kome の失敗なら `End`
-/// - 後: 前の語の数だけのバイト @test(sake::guests varhold::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u32) -> Result<Vec<u8>, Stop>)]
-pub(super) fn contents(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, string: u32) -> Result<Vec<u8>, Stop> {
-    let bytes = length(ctx, string)?;
-    Ok(source(ctx, api, string, bytes)?.unwrap_or_default())
-}
-
-/// 中身が `contents` の新しい BSTR。
-///
-/// # 契約
-/// - 拒む: 取れなければ E_OUTOFMEMORY の答え、kome の失敗なら `End`
-/// - 後: 中身を写した BSTR で、最後のエラーは 0 @test(sake::guests varhold::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ブロックを取った後で書く途中で止まる
-///
-/// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, Vec<u8>) -> Result<u32, Stop>)]
-pub(super) fn made(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, contents: Vec<u8>) -> Result<u32, Stop> {
-    let bytes = u32::try_from(contents.len()).map_err(|_| failed(E_OUTOFMEMORY))?;
-    make(ctx, api, bytes, Some(contents))?.ok_or(failed(E_OUTOFMEMORY))
-}
-
-/// BSTR `string` を放す。
-///
-/// # 契約
-/// - 拒む: NULL でも BSTR でもない番地なら `api` の `End`
-/// - 後: NULL なら何もしない (最後のエラーも変えない)。他はブロックを解放して最後のエラーを 0 にする @test(sake::guests bstr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 解放した後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ヒープが確かめる)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u32) -> Result<(), End>)]
-pub(super) fn release(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, string: u32) -> Result<(), End> {
-    let Some(block) = block_of(string) else { return Ok(()) };
-    if !needs::heap_free(ctx, block) {
-        return Err(unsupported(api, Oleaut32Case::BstrNotAllocated));
-    }
-    ctx.set_last_error(WinError::SUCCESS)
-}
-
-/// NUL で終わる元 `text` の新しい BSTR。NULL は NULL。
-///
-/// # 契約
-/// - 拒む: 取れなければ `None` で ERROR_NOT_ENOUGH_MEMORY、読めない元と kome の失敗なら `End`
-/// - 後: NUL の前までの BSTR @test(sake::guests bstrmore::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ブロックを取った後で書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u32) -> Result<Option<u32>, End>)]
-fn from_text(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, text: u32) -> Result<Option<u32>, End> {
-    let units = abi::read_wide(ctx.process(), ctx.env(), Va::new(text), usize::MAX).or_unsupported(api, Oleaut32Case::BstrUnreadable)?;
-    let contents: Vec<u8> = units.map_or_else(Vec::new, Wide::into_units).iter().flat_map(|unit| unit.to_le_bytes()).collect();
-    let Ok(bytes) = u32::try_from(contents.len()) else { return Ok(None) };
-    make(ctx, api, bytes, Some(contents))
-}
-
-/// `SysAllocString(元)`。
-///
-/// # 契約
-/// - 拒む: 読めない元と kome の失敗なら `End`
-/// - 後: 元が NULL なら最後のエラーを変えずに NULL、他は [`from_text`] @test(sake::guests bstrmore::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ブロックを取った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32,)) -> Result<Reply, End>)]
-fn sys_alloc_string(ctx: &mut Ctx<'_, '_, Oleaut32>, (text,): (u32,)) -> Result<Reply, End> {
-    let made = if text == 0 { None } else { from_text(ctx, "SysAllocString", text)? };
-    Ok(Reply::Return(made.unwrap_or(0)))
-}
-
-/// `SysAllocStringByteLen(元, バイトの長さ)`。
-///
-/// # 契約
-/// - 拒む: 読めない元と kome の失敗なら `End`
-/// - 後: [`make`]。元が NULL なら中身は書かない @test(sake::guests bstrmore::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ブロックを取った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32)) -> Result<Reply, End>)]
-fn sys_alloc_string_byte_len(ctx: &mut Ctx<'_, '_, Oleaut32>, (text, bytes): (u32, u32)) -> Result<Reply, End> {
-    const API: &str = "SysAllocStringByteLen";
-    let contents = if byte_room(bytes).is_some() { source(ctx, API, text, bytes)? } else { None };
-    Ok(Reply::Return(make(ctx, API, bytes, contents)?.unwrap_or(0)))
-}
-
-/// `SysReAllocString(BSTR の置き場所, 元)`。
-///
-/// # 契約
-/// - 拒む: 触れられない置き場所は access violation の答え、読めない元、BSTR でない前の値と kome の失敗なら `End`
-/// - 後: 新しい BSTR を置いてから前の BSTR を放し、TRUE。元が NULL なら NULL を置く。取れなければ前のまま FALSE @test(sake::guests bstrmore::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 新しい BSTR を取った後で止まる
-/// - 順序: 元を写してから放す (元は前の BSTR の中を指せる)
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32)) -> Result<Reply, End>)]
-fn sys_re_alloc_string(ctx: &mut Ctx<'_, '_, Oleaut32>, (place, text): (u32, u32)) -> Result<Reply, End> {
-    const API: &str = "SysReAllocString";
-    let old = match ctx.read_or_raise::<u32>(Va::new(place))? {
-        Ok(old) => old,
-        Err(raised) => return Ok(raised),
-    };
-    let new = if text == 0 {
-        0
-    } else {
-        let Some(made) = from_text(ctx, API, text)? else { return Ok(Reply::Return(FALSE)) };
-        made
-    };
-    if let Err(raised) = ctx.write_or_raise(Va::new(place), &new.to_le_bytes())? {
-        return Ok(raised);
-    }
-    release(ctx, API, old)?;
-    Ok(Reply::Return(TRUE))
-}
-
-/// `SysStringByteLen(BSTR)`。
-///
-/// # 契約
-/// - 拒む: 触れられない番地は access violation の答え、kome の失敗なら `End`
-/// - 後: バイトの長さ。NULL は 0 @test(sake::guests bstrmore::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32,)) -> Result<Reply, End>)]
-fn sys_string_byte_len(ctx: &mut Ctx<'_, '_, Oleaut32>, (string,): (u32,)) -> Result<Reply, End> {
-    settled(length(ctx, string))
-}
-
-/// `SysStringLen(BSTR)`。
-///
-/// # 契約
-/// - 拒む: 触れられない番地は access violation の答え、kome の失敗なら `End`
-/// - 後: UTF-16 の単位の数 (奇数のバイトは切り捨て)。NULL は 0 @test(sake::guests bstrmore::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32,)) -> Result<Reply, End>)]
-fn sys_string_len(ctx: &mut Ctx<'_, '_, Oleaut32>, (string,): (u32,)) -> Result<Reply, End> {
-    settled(length(ctx, string).map(|bytes| bytes >> 1))
-}
-
 /// # 契約
 /// - 拒む: 測っていない長さ ([`Room::Unmeasured`])、読めない元なら `End`
 /// - 後: 新しい BSTR を取って元の中身 (NULL なら書かない) を写し、最後のエラーを 0 にして番地を返す。断られる長さは最後のエラーを変えずに NULL、ヒープに入らなければ ERROR_NOT_ENOUGH_MEMORY で NULL @test(sake::guests bstr::the_default_host_matches_windows)
@@ -401,7 +174,7 @@ fn sys_alloc_string_len(ctx: &mut Ctx<'_, '_, Oleaut32>, (text, length): (u32, u
         Room::Unmeasured => return Err(unsupported(API, Oleaut32Case::BstrLengthUnmeasured)),
     };
     let contents = source(ctx, API, text, bytes)?;
-    let Some(block) = needs::heap_alloc(ctx, size, false)? else { return ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0) };
+    let Some(block) = needs::heap_alloc(ctx, size)? else { return ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0) };
     let string = fill(ctx, API, block, bytes, contents)?;
     ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Reply::Return(string))
@@ -426,7 +199,7 @@ fn sys_re_alloc_string_len(ctx: &mut Ctx<'_, '_, Oleaut32>, (place, text, length
     let old = ctx.read_or_raise::<u32>(Va::new(place))?.or(Err(unsupported(API, Oleaut32Case::BstrUnreadable)))?;
     let contents = source(ctx, API, text, bytes)?;
     let block = match block_of(old) {
-        None => needs::heap_alloc(ctx, size, false)?,
+        None => needs::heap_alloc(ctx, size)?,
         Some(old) if needs::heap_holds(ctx, old) => needs::heap_resize(ctx, old, size)?,
         Some(_) => return Err(unsupported(API, Oleaut32Case::BstrNotAllocated)),
     };
@@ -453,8 +226,26 @@ pub(in crate::win) fn string(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str,
     let contents: Vec<u8> = text.units().iter().flat_map(|unit| unit.to_le_bytes()).collect();
     let length = u32::try_from(text.units().len()).map_err(|_| unsupported(api, Oleaut32Case::BstrLengthUnmeasured))?;
     let Room::Fits { bytes, size } = room(length) else { return Err(unsupported(api, Oleaut32Case::BstrLengthUnmeasured)) };
-    let block = needs::heap_alloc(ctx, size, false)?.ok_or(unsupported(api, Oleaut32Case::BstrLengthUnmeasured))?;
+    let block = needs::heap_alloc(ctx, size)?.ok_or(unsupported(api, Oleaut32Case::BstrLengthUnmeasured))?;
     fill(ctx, api, block, bytes, Some(contents))
+}
+
+/// BSTR `string` を解放する (SysFreeString と、VT_BSTR の VariantClear)。
+///
+/// # 契約
+/// - 拒む: NULL でも BSTR でもない番地なら `api` の `End`
+/// - 後: NULL なら何もしない (最後のエラーも変えない)。他はブロックを解放して最後のエラーを 0 にする @test(sake::guests bstr::the_default_host_matches_windows) @test(sake::guests variant::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 解放した後で最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (ヒープの表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u32) -> Result<(), End>)]
+pub(super) fn discard(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, string: u32) -> Result<(), End> {
+    let Some(block) = block_of(string) else { return Ok(()) };
+    if !needs::heap_free(ctx, block) {
+        return Err(unsupported(api, Oleaut32Case::BstrNotAllocated));
+    }
+    ctx.set_last_error(WinError::SUCCESS)
 }
 
 /// # 契約
@@ -466,6 +257,6 @@ pub(in crate::win) fn string(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str,
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32,)) -> Result<Reply, End>)]
 fn sys_free_string(ctx: &mut Ctx<'_, '_, Oleaut32>, (string,): (u32,)) -> Result<Reply, End> {
-    release(ctx, "SysFreeString", string)?;
+    discard(ctx, "SysFreeString", string)?;
     Ok(Reply::Return(0))
 }

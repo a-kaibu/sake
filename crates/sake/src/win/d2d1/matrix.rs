@@ -9,9 +9,6 @@ use crate::win::real::{RADIANS, Real};
 /// 行列の要素 (m11、m12、m21、m22、dx、dy の順)。
 pub(super) type Matrix = [Real; 6];
 
-/// 何も変えない行列。
-pub(super) const IDENTITY: Matrix = [Real::ONE, Real::ZERO, Real::ZERO, Real::ONE, Real::ZERO, Real::ZERO];
-
 /// 一回り (度)。
 const TURN: Real = Real::of(360.0);
 /// 直角 (度)。

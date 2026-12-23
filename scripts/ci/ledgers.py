@@ -58,8 +58,8 @@ class Blocks:
 class Lines:
     """一行に一つの項目。初めの `skip` 行は見出し。"""
 
-    def __init__(self, key, skip=0, ordered=True):
-        self.key, self.skip, self.ordered = key, skip, ordered
+    def __init__(self, key, skip=0):
+        self.key, self.skip, self.ordered = key, skip, True
 
     def read(self, text):
         lines = text.splitlines(keepends=True)
@@ -109,19 +109,12 @@ class Table:
         return head + "".join(rows)
 
 
-class Rows:
-    """DLL の一覧のように、一行に一つの項目を並べた Rust の源。普段の行ごとの合流に加えて、両方が同じ所に行を足しただけなら、相手 (main) の行の後に
-    手元の行を並べて両方を残す。元の行を書き換えた所の衝突は残す。項目が二度あるか足りなければ、コンパイラが見つける。"""
-
-    ordered = False
-
-
 def rule_key(row):
     found = re.search(r'\bid: "([^"]+)"', row)
     return found[1] if found else row.strip()
 
 
-# 道筋の形 -> 読み方。guests.toml (Windows の実機で動かす順) と libraries.txt (link に渡す順) の並びは意味を持つので、並べ替えず、足した所に入れる。
+# 道筋の形 -> 読み方。guests.toml の並びは意味を持つ (Windows の実機で動かす順) ので、並べ替えず、足した所に入れる。
 LEDGERS = {
     "docs/apis.toml": Blocks("[[api]]", api_key),
     "docs/win16-apis.toml": Blocks("[[api]]", api_key),
@@ -133,18 +126,10 @@ LEDGERS = {
     "crates/**/proofs.rs": Items(),
     "crates/sake-lint/src/rules.rs": Table("pub const RULES: &[Rule] = &[\n", rule_key),
     "guest/guests.toml": Blocks("[[guest]]", value("name"), ordered=False),
-    "crates/sake/src/win/mod.rs": Rows(),
-    "crates/sake/src/win/api.rs": Rows(),
-    "crates/sake/src/win/procs/mod.rs": Rows(),
-    "crates/sake/src/win/companions.rs": Rows(),
-    "crates/sake/src/win/companions/left.rs": Rows(),
-    "crates/sake/src/win/ole32/com.rs": Rows(),
-    "crates/sake-lint/src/lib.rs": Rows(),
-    "guest/libraries.txt": Lines(lambda line: line.strip(), skip=1, ordered=False),
 }
 # Windows の DLL の取り込みライブラリの元。書き出す DLL を作る .def (並びが書き出しの番号になる) は入れない。
-IMPORTS = ("advapi32", "comctl32", "comdlg32", "crypt32", "d3d11", "ddraw", "dnsapi", "dsound", "dxgi", "gdi32", "hid", "imagehlp", "imm32", "kernel32",
-           "mpr", "msdmo", "ole32", "psapi", "rpcrt4", "shell32", "shlwapi", "user32", "version", "winhttp", "winmm", "ws2_32")
+IMPORTS = ("advapi32", "comctl32", "comdlg32", "d3d11", "ddraw", "dsound", "dxgi", "gdi32", "hid", "imm32", "kernel32", "mpr", "ole32", "shell32",
+           "psapi", "shlwapi", "user32", "version", "winhttp", "winmm", "ws2_32")
 LEDGERS.update({f"guest/{dll}.def": Lines(lambda line: re.split(r"[@\s]", line.strip())[0], skip=2) for dll in IMPORTS})
 
 
@@ -172,52 +157,28 @@ def three_way(base, ours, theirs):
         return ours, True
     if ours == base:
         return theirs, True
-    return by_lines(base, ours, theirs)
-
-
-def by_lines(base, ours, theirs, *options):
-    """git の行ごとの合流 (本文, 印が残っていないか)。"""
     with tempfile.TemporaryDirectory() as scratch:
         files = []
         for name, text in (("ours", ours), ("base", base), ("theirs", theirs)):
             files.append(Path(scratch) / name)
             files[-1].write_text(text or "", encoding="utf-8")
-        done = subprocess.run(["git", "merge-file", "-p", *options, "-L", "ours", "-L", "base", "-L", "theirs", *map(str, files)],
+        done = subprocess.run(["git", "merge-file", "-p", "-L", "ours", "-L", "base", "-L", "theirs", *map(str, files)],
                               stdout=subprocess.PIPE, check=False)
     return done.stdout.decode("utf-8"), done.returncode == 0
-
-
-ADDED_BY_BOTH = re.compile(r"^<{7} ours\n(.*?)^\|{7} base\n={7}\n(.*?)^>{7} theirs\n", re.M | re.S)
-
-
-def rows_of_both(base, ours, theirs):
-    """[`Rows`] の三者の合流。"""
-    text, _ = by_lines(base, ours, theirs, "--diff3")
-    text = ADDED_BY_BOTH.sub(lambda match: match[2] + match[1], text)
-    if "\n||||||| base\n" in f"\n{text}":
-        return by_lines(base, ours, theirs)
-    return text, True
 
 
 def merged(path, base, ours, theirs):
     """項目ごとの三者の合流。(本文, 印が残っていないか)。"""
     kind = kind_of(path)
-    if isinstance(kind, Rows):
-        return rows_of_both(base, ours, theirs)
     (base_head, base), (our_head, ours), (their_head, theirs) = (entries(kind, text, path) for text in (base, ours, theirs))
     head, clean = three_way(base_head, our_head, their_head)
-    # 相手 (main) の並びをそのまま使い、手元だけにある項目を、手元での直前の項目と、その後に相手が足した項目の後へ入れる。手元の並びを
-    # 使うと、取り込みを重ねるうちに他の枝の項目が動く。
-    keys = list(theirs)
-    at = 0
-    for key in ours:
-        if key in theirs:
-            at = keys.index(key) + 1
-            continue
-        while at < len(keys) and keys[at] not in ours:
-            at += 1
-        keys.insert(at, key)
-        at += 1
+    # 手元の並びに、相手だけにある項目を、相手での直前の項目の後へ入れる。
+    keys = list(ours)
+    before = None
+    for key in theirs:
+        if key not in ours:
+            keys.insert(keys.index(before) + 1 if before in keys else len(keys), key)
+        before = key
     out = {}
     for key in keys:
         text, fine = three_way(base.get(key), ours.get(key), theirs.get(key))

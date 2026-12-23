@@ -50,25 +50,6 @@ impl Dots {
         let (byte, mask) = bit_place(self.width, x, y);
         self.bits.get(byte).is_some_and(|bits| bits & mask != 0)
     }
-
-    /// 灯った点のある列の範囲: ペンの位置から左端までと、列の数。灯った点が無ければ像の全体。
-    ///
-    /// 全ての字に同じ大きさの升を使う像は、升の縁に空いた列を持つ。
-    ///
-    /// # 契約
-    /// - 後: 両端の列には灯った点があり、外の列には無い @test(the_inked_columns_leave_out_the_empty_edges) @test(sake::guests textwide::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
-    #[must_use]
-    #[flux_rs::spec(fn(&Self) -> (i32, i32))]
-    pub fn inked(&self) -> (i32, i32) {
-        let filled = |x: &u8| (0..self.height).any(|y| self.lit(*x, y));
-        let (left, width) = match ((0..self.width).find(&filled), (0..self.width).rev().find(&filled)) {
-            (Some(first), Some(last)) => (i32::from(first), i32::from(last).saturating_sub(i32::from(first)).saturating_add(1)),
-            _ => (0, i32::from(self.width)),
-        };
-        (i32::from(self.left).saturating_add(left), width)
-    }
 }
 
 /// 幅 `width` の像の (`x`, `y`) の点の、行の間を詰めたビットの列での (バイトの番号、そのバイトの中の印)。
