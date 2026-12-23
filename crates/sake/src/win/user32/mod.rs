@@ -296,6 +296,9 @@ pub struct Local {
     /// プロセスで、作成の中で子を持ったウィンドウを一度でも作り終えたか (最初の一度だけが最後のエラーを 0 にする。Windows 実機
     /// guest/createend.golden)。
     pub parent_created: bool,
+    /// SetWindowPos で活性にして IME のウィンドウを持ち、まだそれを自分のすぐ前へ並べていないウィンドウ。次に Z 順を渡す
+    /// SetWindowPos か ShowWindow が並べ、その一度だけ Z 順が変わる (Windows 実機 guest/drawbar.golden の show・swpfirst.golden)。
+    pub unsorted: Option<Hwnd>,
     /// 登録したクラス (システムのクラスも、手続きの入口がプロセスの境界にあるのでプロセスごと)。アトムから
     /// (guest/childclass.golden)。
     pub classes: BTreeMap<u16, Class>,

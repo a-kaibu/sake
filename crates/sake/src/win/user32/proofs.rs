@@ -368,6 +368,8 @@ fn user_get_menu_field() {
     assert_eq!(super::family::menu_field(owned, menu), menu.unwrap_or(0));
 }
 
+
+
 /// DragAcceptFiles の拡張様式は、WS_EX_ACCEPTFILES だけを求めた値にし、他のビットを変えない。任意の様式と指定。
 #[kani::proof]
 #[kani::unwind(1)]

@@ -71,7 +71,7 @@ pub(in crate::win::user32) const fn hidden_place_case(visible: bool, style: u32,
 ///
 /// # 契約
 /// - 拒む: [`hidden_place_case`] の拒む形、活性でなく、他のアプリが前面でないか活性のウィンドウがあるときなら `End`
-/// - 後: 移す先を覚えて上の列を始め、TRUE @test(sake::guests widewin::the_default_host_matches_windows) @test(sake::guests widewin400::the_default_host_matches_windows) @test(sake::guests restyle::the_default_host_matches_windows)
+/// - 後: 移す先と、活性にするなら IME のウィンドウを並べ直す前 ([`crate::win::user32::Local::unsorted`]) であることを覚えて上の列を始め、TRUE @test(sake::guests widewin::the_default_host_matches_windows) @test(sake::guests widewin400::the_default_host_matches_windows) @test(sake::guests restyle::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 移す先を覚えた後で列を始める途中で止まる
 /// - 順序: 移す先を覚えてから列を始める
@@ -90,6 +90,9 @@ pub(super) fn place_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32
     let flags = framed_flags(moved, sized);
     if !active && !ctx.dll().desktop.activation.other_app_front() {
         return Err(unsupported(API, User32Case::ForegroundOrActiveElsewhere));
+    }
+    if !active {
+        ctx.dll_mut().local.unsorted = Some(handle);
     }
     ctx.dll_mut().placing.insert(handle, to);
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });

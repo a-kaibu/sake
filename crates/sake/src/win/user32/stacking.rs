@@ -181,13 +181,12 @@ impl User {
     /// ウィンドウ `hwnd` を組ごと重なりの先頭へ動かす。
     ///
     /// # 契約
-    /// - 後: [`User::fronted`] の [`Lift::Group`] で、動かしたことを覚える @test(sake::guests enumthread::the_default_host_matches_windows)
+    /// - 後: [`User::fronted`] の [`Lift::Group`] @test(sake::guests enumthread::the_default_host_matches_windows)
     /// - 変える: self.desktop
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut User, Hwnd))]
     pub(in crate::win::user32) fn raise(&mut self, hwnd: Hwnd) {
-        self.desktop.lifted.insert(hwnd);
         self.fronted(hwnd, Lift::Group);
     }
 

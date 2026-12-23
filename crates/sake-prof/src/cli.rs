@@ -11,7 +11,7 @@ use crate::report::Weight;
 
 /// 使い方。
 pub const HELP: &str = "使い方:
-  sake prof run <実行ファイル> [-o <記録>] [計測の選択肢] [--root <ディレクトリ>] [--steps <上限>] [--codepage <932|1252>] [--screen <1024x768|1280x720>] [--bench|--input <入力の台本>|--scenes <場面の台本> --shots <置くディレクトリ>] [--record <sake の記録>] [--virtual-clock]
+  sake prof run <実行ファイル> [-o <記録>] [計測の選択肢] [--root <ディレクトリ>] [--steps <上限>] [--codepage <932|1252>] [--screen <1024x768|800x600|1280x720>] [--bench|--input <入力の台本>|--scenes <場面の台本> --shots <置くディレクトリ>] [--record <sake の記録>] [--virtual-clock]
   sake prof replay <実行ファイル> <sake の記録> [-o <記録>] [計測の選択肢] [--cross]
   sake prof top <記録> [--by <time|steps|bytes|allocs|calls>] [--kind <段|API|kome|ゲスト|入口|参照実行>] [-n <行>]
   sake prof folded <記録> [--by <…>]
@@ -286,7 +286,7 @@ impl Flags {
             }
             "--screen" => {
                 let text = value("--screen")?;
-                self.screen = Some(Screen::from_name(&text).ok_or(format!("--screen の値 {text}: 1024x768 か 1280x720"))?);
+                self.screen = Some(Screen::from_name(&text).ok_or(format!("--screen の値 {text}: 1024x768 か 800x600 か 1280x720"))?);
             }
             "--fonts" => self.fonts = Some(PathBuf::from(value("--fonts")?)),
             "--bench" => self.bench = true,

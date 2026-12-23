@@ -4,7 +4,7 @@ use super::{capture, mouse_move, show};
 use crate::end::End;
 use crate::win::gdi32::surface::Region;
 use crate::win::user32::seq::Effect;
-use crate::win::user32::{Hwnd, Role, User, child, control, exposure, family, grow, msg, moving, paint};
+use crate::win::user32::{Hwnd, Role, User, child, control, exposure, family, grow, msg, moving, paint, place};
 use crate::win::{Env, state};
 
 /// 状態を変える段を処理する。
@@ -108,7 +108,7 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
         }
         Effect::Style { hwnd, value } => {
             if let Some(window) = user.windows.get_mut(&hwnd) {
-                window.style = value;
+                place::style::restyle(window, value);
             }
         }
         Effect::ExStyle { hwnd, value } => {

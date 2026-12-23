@@ -114,6 +114,13 @@ pub enum Done {
     ModalBegin(Hwnd),
     /// モーダルのダイアログのメッセージの輪を続ける。
     Modal(Hwnd),
+    /// 取り出した WM_DWMNCRENDERINGCHANGED (0) の枠を変え終えて、手続きへ送る。
+    RenderingLost {
+        /// 宛先。
+        hwnd: Hwnd,
+        /// 送り手。
+        caller: crate::win::user32::msg::Dispatcher,
+    },
     /// GetMenuItemRect の忘れた行を並べ直し、長方形を書く。
     MenuRect(crate::win::user32::menu::rect::Relaying),
 }

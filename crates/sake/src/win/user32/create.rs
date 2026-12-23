@@ -374,13 +374,24 @@ pub(super) fn created_window(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd
         ctx.set_last_error(WinError::SUCCESS)?;
     }
     if rendered {
-        let time = super::TickCount::at(ctx.now());
-        let pt = ctx.dll().desktop.cursor;
-        let (user, _, env) = ctx.parts();
-        super::msg::post(user, env, thread, super::Message { hwnd: hwnd.0, message: super::defproc::WM_DWMNCRENDERINGCHANGED, wparam: 1, lparam: 0, time, pt })?;
+        post_rendering(ctx, thread, hwnd, true)?;
     }
     if visible {
         return super::seq::run(ctx, thread, super::input::api::empty_popup_steps(hwnd), super::seq::Done::Value(hwnd.0));
     }
     Ok(Reply::Return(hwnd.0))
+}
+
+/// DWM がウィンドウ `hwnd` の枠を描くか (`drawn`) の変わった知らせ WM_DWMNCRENDERINGCHANGED をスレッド `thread` へ投函する。
+///
+/// # 契約
+/// - 拒む: 投函の kome の失敗なら `End`
+/// - 後: wParam が描けば 1、描かなければ 0 のメッセージを一つ投函する @test(sake::guests movewin::the_default_host_matches_windows) @test(sake::guests fullpop::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 投函の途中で止まる
+pub(super) fn post_rendering(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, drawn: bool) -> Result<(), End> {
+    let time = super::TickCount::at(ctx.now());
+    let pt = ctx.dll().desktop.cursor;
+    let (user, _, env) = ctx.parts();
+    super::msg::post(user, env, thread, super::Message { hwnd: hwnd.0, message: super::defproc::WM_DWMNCRENDERINGCHANGED, wparam: u32::from(drawn), lparam: 0, time, pt })
 }

@@ -237,7 +237,8 @@ fn user_client_grows() {
 }
 
 /// SetWindowLongA の GWL_STYLE は、同じ様式か、見えるメニューつきの題名のあるウィンドウの WS_POPUP だけの変化をビットの変化とし、
-/// メニューも子も無い見える題名のあるウィンドウの WS_VISIBLE だけの変化を隠すとする。他は拒む。任意の様式。
+/// メニューも子も無い見える題名のあるウィンドウの WS_VISIBLE だけの変化を隠すとする。隠れたメニューつきのポップアップの
+/// 枠を全て除く変化もビットの変化。他は拒む。題名の欄が無くなれば WS_EX_WINDOWEDGE だけが落ちる。任意の様式。
 #[kani::proof]
 #[kani::unwind(5)]
 fn user_style_rewrite() {
@@ -245,7 +246,8 @@ fn user_style_rewrite() {
     let [visible, menu, children]: [bool; 3] = kani::any();
     use crate::win::user32::place::style::{StyleRewrite, style_rewrite_case};
     let titled = visible && old & 0x00C0_0000 == 0x00C0_0000 && old & 0x4000_0000 == 0;
-    let expected = if old == new || (old ^ new == 0x8000_0000 && titled && menu) {
+    let bared = !visible && menu && old & 0xC0CB_0000 == 0x80CB_0000 && new == old - 0x00CB_0000;
+    let expected = if old == new || (old ^ new == 0x8000_0000 && titled && menu) || bared {
         Ok(StyleRewrite::Bits)
     } else if old ^ new == 0x1000_0000 && titled && !menu && !children {
         Ok(StyleRewrite::Hide)
@@ -253,6 +255,9 @@ fn user_style_rewrite() {
         Err(User32Case::ChangeStyle)
     };
     assert_eq!(style_rewrite_case(old, new, visible, menu, children), expected);
+    let ex_style: u32 = kani::any();
+    let kept = crate::win::user32::place::style::edge_kept(new, ex_style);
+    assert_eq!(ex_style ^ kept, if new & 0x00C0_0000 == 0x00C0_0000 { 0 } else { ex_style & 0x100 });
 }
 
 /// SetWindowLongA の GWL_EXSTYLE は、WS_EX_ACCEPTFILES (0x10) と WS_EX_WINDOWEDGE (0x100、外す向きだけ) だけの変化か、WS_EX_TOPMOST (8) だけを
