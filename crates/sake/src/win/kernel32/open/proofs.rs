@@ -80,7 +80,7 @@ fn create_file_refuses_marked_files() {
     assert!(!super::refused(Some(Marks::Directory(marks)), write, how, flags));
 }
 
-/// 受け取る権利は 0x120089 (読むだけ) と、GENERIC_READ・GENERIC_WRITE の 0 でない組だけ。
+/// 受け取る権利は 0x120089 (読むだけ)・0x120116 (書くだけ)・0x12019F (両方) と、GENERIC_READ・GENERIC_WRITE の 0 でない組だけ。
 #[kani::proof]
 #[kani::unwind(1)]
 fn create_file_rights() {
