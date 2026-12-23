@@ -98,8 +98,8 @@ COMPILED = re.compile(r"(?:test-|doctest-)?(?:lib|bin|integration-test|example|b
 LIBRARY = re.compile(r"lib-|build-script-|run-build-script-")
 
 
-# 同じ crate の、feature の違う写しのうち、最も新しいものよりこれだけ (ナノ秒) 前に作ったものは、もう使わない作り方。main の run は一時間に
-# 何度も作り直すので、今も使う作り方どうしはこれより離れない。
+# 同じ crate の、feature の違う写しと、試験として作った写し (毎朝の run だけが作る sake の一つで 0.8 GB) のうち、最も新しいものよりこれだけ
+# (ナノ秒) 前に作ったものは、もう使わない作り方。main の run は一時間に何度も作り直すので、今も使う作り方どうしはこれより離れない。
 RETIRED = 2 * 60 * 60 * 1_000_000_000
 
 
@@ -142,9 +142,10 @@ def superseded(root):
         named = {fingerprint(record): record for record in records}
         newest, live, latest = set(), [], {}
         for record in records:
-            latest.setdefault((record.parents[2].name, record.stem), changed_at(record))
+            compiled = (record.parents[2].name, record.stem.removeprefix("test-"))
+            latest.setdefault(compiled, changed_at(record))
             key = (record.parents[2].name, record.stem, json.dumps({name: value for name, value in about[record].items() if name not in REMADE}, sort_keys=True))
-            if key[0] not in ours or key not in newest and latest[key[:2]] - changed_at(record) < RETIRED:
+            if key[0] not in ours or key not in newest and latest[compiled] - changed_at(record) < RETIRED:
                 live.append(record)
             newest.add(key)
         # 試験と実行ファイルは誰も使わず、前の依存で作ったままの古いものもあるので、その依存は残す理由にしない。
