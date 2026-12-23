@@ -1,7 +1,7 @@
 //! 時間を待つシステムコール。シグナルの処理関数は無いので、途中で起こされることは無い。
 
 use kome::Instant;
-use sake::host::{Clock, Console, Control};
+use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
 

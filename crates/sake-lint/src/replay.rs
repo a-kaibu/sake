@@ -8,12 +8,14 @@ const ROOT_MANIFEST: &str = "Cargo.toml";
 pub(crate) const TRACE_RS: &str = "crates/sake/src/trace/mod.rs";
 /// ビルドの識別を計る build script。
 pub(crate) const BUILD_RS: &str = "crates/sake/build.rs";
-/// ホストの契約。
+/// ホストの契約 (記憶域)。
 pub(crate) const HOST_RS: &str = "crates/sake/src/host/mod.rs";
+/// ホストの契約 (時計・コンソール・実行の継続)。
+pub(crate) const CORE_HOST_RS: &str = "crates/sake-core/src/host.rs";
 /// 組み込んだ DLL。
 const CRT_RS: &str = "crates/sake-crt/src/lib.rs";
 /// 記録・再生されるホストの契約。
-const TRAITS: [&str; 5] = ["pub trait Namespace", "pub trait Transfers", "pub trait Clock", "pub trait Console", "pub trait Control"];
+const TRAITS: [(&str, &str); 5] = [(HOST_RS, "pub trait Namespace"), (HOST_RS, "pub trait Transfers"), (CORE_HOST_RS, "pub trait Clock"), (CORE_HOST_RS, "pub trait Console"), (CORE_HOST_RS, "pub trait Control")];
 
 /// kome の取り元。
 const KOME_SOURCE: &str = "source = \"git+https://github.com/komodaru/kome?rev=";
@@ -67,10 +69,10 @@ pub fn replay_complete(repo: &Repo, report: &mut Report) {
             report.add(path, 1, format!("{why} (別のビルドで録った記録を再生してしまう)"));
         }
     }
-    let host = repo.text(HOST_RS);
-    for name in TRAITS {
+    for (file, name) in TRAITS {
+        let host = repo.text(file);
         let Some(start) = host.lines().position(|line| line.starts_with(name)) else {
-            report.add(HOST_RS, 1, format!("ホストの契約 `{name}` が無い"));
+            report.add(file, 1, format!("ホストの契約 `{name}` が無い"));
             continue;
         };
         for (at, line) in host.lines().enumerate().skip(start.saturating_add(1)) {
@@ -79,7 +81,7 @@ pub fn replay_complete(repo: &Repo, report: &mut Report) {
             }
             let code = line.trim();
             if code.starts_with("fn ") && !code.ends_with(';') {
-                report.add(HOST_RS, at.saturating_add(1), "ホストの契約に既定の実装を書かない (記録と再生のホストを通らない要求になる)");
+                report.add(file, at.saturating_add(1), "ホストの契約に既定の実装を書かない (記録と再生のホストを通らない要求になる)");
             }
         }
     }

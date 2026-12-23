@@ -1,7 +1,7 @@
 //! 時刻を読むシステムコール。時刻はホストの時計のもの。
 
-use sake::guest::le_bytes;
-use sake::host::{Clock, Console, Control, WallClock};
+use sake_mem::guest::le_bytes;
+use sake_core::host::{Clock, Console, Control, WallClock};
 use sake_cpu::alu::low32;
 use sake_files::store::Store;
 use sake_guestmem::region::Region;

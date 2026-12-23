@@ -11,7 +11,8 @@ description = "Unix の Personality の共通の土台: 使われている範囲
 [dependencies]
 flux-rs.workspace = true
 kome.workspace = true
-sake.workspace = true
+sake-core.workspace = true
+sake-mem.workspace = true
 sake-guestmem.workspace = true
 sake-isa.workspace = true
 

@@ -196,6 +196,7 @@ dependencies = [
  "kome",
  "libm",
  "md-5",
+ "sake-core",
  "sake-cpu",
  "sake-crt",
  "sake-gl",
@@ -211,6 +212,19 @@ dependencies = [
  "sha1",
  "sha2",
  "zerocopy",
+]
+
+[[package]]
+name = "sake-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake-cpu",
+ "sake-guestmem",
+ "sake-isa",
+ "sake-mem",
+ "sake-meter",
 ]
 
 [[package]]

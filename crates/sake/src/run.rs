@@ -27,7 +27,6 @@ use crate::win::{Env, GATE_FIRST, GATE_LAST, Executable, Outgoing, Windows};
 use sake_meter::{Frame, KomeOp, Phase};
 
 mod drain;
-mod executor;
 mod flight;
 mod io;
 mod metered;
@@ -38,7 +37,7 @@ mod segmented;
 mod slice;
 mod wide;
 
-pub use self::executor::{Executor, Metered, Reference, WideExecutor};
+pub use sake_core::exec::{Executor, Metered, Reference, WideExecutor};
 pub use self::slice::{Pause, Requests, Slice, Wait};
 pub use self::options::{Arguments, DEFAULT_NAME, ExeName, FontList, Library, MachineFont, Options, Outcome, Program, Speakers, Stdin, CodePage, Screen, join_arguments};
 use self::flight::InFlight;

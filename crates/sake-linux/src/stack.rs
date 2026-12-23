@@ -5,7 +5,7 @@
 
 use std::ffi::CStr;
 
-use sake::guest::len64;
+use sake_mem::guest::len64;
 
 use crate::abi::Abi;
 use crate::elf::{Image, program_header_len};
@@ -224,7 +224,7 @@ pub fn initial(abi: Abi, image: &Image, contents: Contents<'_>, features: u64, r
     };
     let common = [
         (Aux::Hwcap, features),
-        (Aux::Pagesz, u64::from(sake::guest::PAGE)),
+        (Aux::Pagesz, u64::from(sake_mem::guest::PAGE)),
         (Aux::Clktck, CLOCK_TICKS),
         (Aux::Phdr, image.headers),
         (Aux::Phent, u64::from(program_header_len(abi.width()))),

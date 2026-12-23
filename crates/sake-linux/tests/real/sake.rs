@@ -3,7 +3,7 @@
 use std::ffi::{CStr, CString};
 
 use kome::Duration;
-use sake::host::Clock as _;
+use sake_core::host::Clock as _;
 use sake_files::Reading;
 use sake_files::store::InMemory;
 use sake_host_fake::{Behavior, FakeHost};

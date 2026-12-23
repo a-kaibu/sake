@@ -1,7 +1,7 @@
 //! 実行の終わり方。ゲストの結果、対応範囲の外、資源の上限、ホストの失敗、ランタイム内部の障害を一つの値へ潰さない。
 
-use sake::end::Broken;
-use sake::host::StorageError;
+use sake_core::end::Broken;
+use sake_core::host::StorageError;
 use sake_macho::Refusal;
 use sake_process::abort::Abort;
 

@@ -7,7 +7,7 @@ use sake_isa::Interpreted;
 use sake_meter::{Meter, Off};
 use sake_guestmem::region::{Region, VecRegion};
 
-use crate::mem::Memory;
+use sake_mem::mem::Memory;
 
 /// 命令を実行するもの: 参照実行器 ([`Reference`]) か、翻訳したコードを動かす統括 (sake-jit の `Jit`。
 /// sake は翻訳器を知らず、前段が注入する)。どちらも [`sake_cpu::exec::run`] と同じ契約で止まる。
@@ -235,7 +235,7 @@ impl Executor for Reference {
     }
 }
 
-/// 借りた実行器も実行器である ([`super::run_with`] は呼び出し側の実行器を借りる)。
+/// 借りた実行器も実行器である (`sake::run::run_with` は呼び出し側の実行器を借りる)。
 impl<C: Interpreted> WideExecutor<C> for Reference {
     type Region = VecRegion;
     type Exit = C::Exit;

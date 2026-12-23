@@ -16,12 +16,12 @@ mod arm64 {
     use proptest::prelude::*;
     use proptest::strategy::ValueTree as _;
     use proptest::test_runner::TestRunner;
-    use sake::host::Clock as _;
+    use sake_core::host::Clock as _;
     use sake_host_fake::{Behavior, FakeHost};
     use sake_linux::disk::{Executable, home};
     use sake_linux::end::{End, Unsupported};
     use sake_linux::input::Whole;
-    use sake::run::{Reference, WideExecutor};
+    use sake_core::exec::{Reference, WideExecutor};
     use sake_arm64::Cpu;
     use sake_arm64::exec::Exit;
     use sake_jit::WideJit;

@@ -16,7 +16,7 @@ const ADAPTER_RS: &str = "crates/sake-wasm/src/adapter.rs";
 /// JavaScript のホスト。
 pub(crate) const SAKE_MJS: &str = "node/sake.mjs";
 /// 記憶域の失敗の番号 (`StorageError::code`)。
-const HOST_RS: &str = "crates/sake/src/host/mod.rs";
+const HOST_RS: &str = "crates/sake-core/src/host.rs";
 
 /// `StorageError::code` の腕 (`StorageError::名前 => 番号,`) の、JavaScript の定数の名前 (大文字の蛇の形) と番号。
 fn storage_codes(text: &str) -> Vec<(String, u64)> {

@@ -75,7 +75,7 @@ impl<R: Region, G: Growth> Demand<'_, R, G> {
     pub fn copy_in(&mut self, at: u64, out: &mut [u8]) -> Result<usize, Abort> {
         let mut done = 0usize;
         while done < out.len() {
-            let Some(from) = at.checked_add(sake::guest::len64(done)) else { break };
+            let Some(from) = at.checked_add(sake_mem::guest::len64(done)) else { break };
             let until = done.saturating_add(within_page(from, out.len().saturating_sub(done)));
             let Some(piece) = out.get_mut(done..until) else { break };
             if self.space.read(from, piece)? {
@@ -100,7 +100,7 @@ impl<R: Region, G: Growth> Demand<'_, R, G> {
     pub fn copy_out(&mut self, at: u64, data: &[u8]) -> Result<usize, Abort> {
         let mut done = 0usize;
         while done < data.len() {
-            let Some(to) = at.checked_add(sake::guest::len64(done)) else { break };
+            let Some(to) = at.checked_add(sake_mem::guest::len64(done)) else { break };
             let until = done.saturating_add(within_page(to, data.len().saturating_sub(done)));
             let Some(piece) = data.get(done..until) else { break };
             if self.space.write(to, piece)? {

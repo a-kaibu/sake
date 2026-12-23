@@ -9,7 +9,7 @@ mod common;
 mod macos {
     use kome::{Duration, Limits};
     use proptest::prelude::*;
-    use sake::run::{Reference, WideExecutor};
+    use sake_core::exec::{Reference, WideExecutor};
     use sake_host_fake::{Behavior, FakeHost};
     use sake_jit::WideJit;
     use sake_mac::end::{Case, End, Signal, Unsupported};

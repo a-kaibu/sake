@@ -6,7 +6,7 @@
 //! 0 にして、残りのページを 0 で足す。
 
 use kome::{Access, AddrWidth, Prot};
-use sake::guest::len64;
+use sake_mem::guest::len64;
 use sake_process::space::{page_down, page_up};
 
 use crate::abi::Abi;
