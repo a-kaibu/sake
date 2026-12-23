@@ -90,23 +90,36 @@ impl Contents {
     ///
     /// # 契約
     /// - 後: 前の中身に命令を順に塗ったバイト。中身は変わらない @test(passes_paint_only_what_is_read)
+    ///
+    /// 篩型で絞らない: バイトはどの値でも (写すだけ)
     #[flux_rs::spec(fn(&Self) -> Rc<Vec<u8>>)]
     pub(in crate::win) fn bytes(&self) -> Rc<Vec<u8>> {
         Painter::default().bytes(self)
     }
 
-    /// 書き換えられるバイト。溜めた命令は先に塗る。
+    /// 溜めた命令を塗り、塗ったバイトを持つ。
     ///
     /// # 契約
-    /// - 後: 自らだけの持つバイト。分け持った写しは変わらない @test(passes_paint_only_what_is_read)
+    /// - 後: [`Contents::bytes`] は変わらず、深さは 0 @test(passes_paint_only_what_is_read)
     /// - 変える: self
-    #[flux_rs::spec(fn(&mut Self) -> &mut Vec<u8>)]
-    pub(in crate::win) fn bytes_mut(&mut self) -> &mut Vec<u8> {
+    #[flux_rs::spec(fn(&mut Self))]
+    pub(in crate::win) fn settle(&mut self) {
         if self.pending.is_some() {
-            // 塗る者を手放した後なので、他に持つ者の無いバイトは写さずに済む。
             *self = Contents { pending: None, ready: self.bytes() };
         }
-        Rc::make_mut(&mut self.ready)
+    }
+
+    /// 今のバイトを `act` で書き換える。溜めた命令は先に塗る。
+    ///
+    /// # 契約
+    /// - 後: `act` の書いたバイト。分け持った写しは変わらない @test(passes_paint_only_what_is_read)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: バイトはどの値でも (渡すだけ)
+    #[flux_rs::spec(fn<R, F>(&mut Self, F) -> R)]
+    pub(in crate::win) fn change<R, F: FnOnce(&mut Vec<u8>) -> R>(&mut self, act: F) -> R {
+        self.settle();
+        act(Rc::make_mut(&mut self.ready))
     }
 
     /// 描く先 `targets` への命令 `action` を溜めた、新しい中身。`covers` は、命令が全てのバイトを塗り替える描く先。
@@ -201,6 +214,8 @@ impl Painter {
     /// # 契約
     /// - 後: [`Contents::bytes`] の答え。塗った列は覚える @test(passes_paint_only_what_is_read)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: バイトはどの値でも (写すだけ)
     #[flux_rs::spec(fn(&mut Self, &Contents) -> Rc<Vec<u8>>)]
     pub(super) fn bytes(&mut self, contents: &Contents) -> Rc<Vec<u8>> {
         let Some((pass, at)) = &contents.pending else { return Rc::clone(&contents.ready) };

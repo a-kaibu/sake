@@ -177,9 +177,9 @@ pub(super) fn query_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)) -
 ///
 /// # 契約
 /// - 拒む: 文脈と問い合わせでなければ `End`
-/// - 後: 問い合わせが `progress` になる
+/// - 後: 問い合わせが `progress` になる。描いた物を数える問い合わせは、終わるまで文脈が覚える
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 文脈が覚えた後で、問い合わせが無くて止まる (内部の不変条件の違反)
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, (u32, u32), Progress) -> Result<Reply, End>)]
@@ -202,7 +202,7 @@ fn advance(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (this, query): (u32, 
 /// - 拒む: 文脈と問い合わせでなければ `End`
 /// - 後: End まで答えが無くなる @test(sake::guests d3d11use::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 問い合わせを引く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]
@@ -216,7 +216,7 @@ pub(super) fn begin(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32)) -> Result<Rep
 /// - 拒む: 文脈と問い合わせでなければ `End`
 /// - 後: 答えが出来る。時刻の答えは今の時計 @test(sake::guests d3d11use::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 問い合わせを引く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]

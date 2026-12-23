@@ -20,8 +20,9 @@ use crate::win::dxgi::object::{Id, Kind};
 use crate::win::shading::contents::Contents;
 use crate::win::shading::mesh::{Cull, Viewport};
 use crate::win::shading::output::{Compare, Join, Keep, Merge, Mix, Side, Stencil, Test, Weight};
-use crate::win::shading::paint::{self, Action, Element, Field, Pixels, Stream, Surface};
-use crate::win::shading::program::Code;
+use crate::win::shading::math::short;
+use crate::win::shading::paint::{self, Action, Element, Field, Pixels, Stream, Slab};
+use crate::win::shading::program::Recipe;
 use crate::win::shading::texture::{Reach, Sampler, Texels, Texture};
 use crate::win::single::trunc_i32;
 use crate::win::state;
@@ -50,11 +51,11 @@ type Shaped = (Vec<Element>, Vec<Stream>, Vec<u32>);
 /// - 後: 番の先頭と行の歩幅と大きさ @test(sake::guests d3d11draw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番はどの値でも (外は拒む)
-#[flux_rs::spec(fn(&Resource, u32, u32) -> Option<Surface>)]
-fn surface(resource: &Resource, mip: u32, slice: u32) -> Option<Surface> {
+#[flux_rs::spec(fn(&Resource, u32, u32) -> Option<Slab>)]
+fn surface(resource: &Resource, mip: u32, slice: u32) -> Option<Slab> {
     let part = resource.at(mip, slice)?;
     let [width, height, _] = part.level.size;
-    Some(Surface {
+    Some(Slab {
         offset: usize::try_from(part.offset).ok()?,
         row: usize::try_from(part.level.row).ok()?,
         width: u16::try_from(width).ok()?,
@@ -79,9 +80,11 @@ fn held(dxgi: &Dxgi, api: &'static str, id: Id) -> Result<Contents, End> {
 ///
 /// # 契約
 /// - 拒む: 一枚の 2D の、標本が一つの見え方でなければ `End`
-/// - 後: 結び付いていなければ `None` @test(sake::guests d3d11draw::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&Dxgi, &str, &Pipeline, Slot) -> Result<Option<(Id, Surface, u32)>, End>)]
-fn target(dxgi: &Dxgi, api: &'static str, pipeline: &Pipeline, slot: Slot) -> Result<Option<(Id, Surface, u32)>, End> {
+/// - 後: 結び付いた見え方の資源・面・形の番号。結び付いていなければ `None` @test(sake::guests d3d11draw::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 形の番号はどの値でも (写すだけ)
+#[flux_rs::spec(fn(&Dxgi, &str, &Pipeline, Slot) -> Result<Option<(Id, Slab, u32)>, End>)]
+fn target(dxgi: &Dxgi, api: &'static str, pipeline: &Pipeline, slot: Slot) -> Result<Option<(Id, Slab, u32)>, End> {
     let Some(id) = pipeline.at(slot) else { return Ok(None) };
     let View { resource: id, format, dimension, range, .. } = *dxgi.view_of(id).ok_or(state("描く先の見え方が無い"))?;
     let resource = dxgi.resource_of(id)?;
@@ -95,7 +98,8 @@ fn target(dxgi: &Dxgi, api: &'static str, pipeline: &Pipeline, slot: Slot) -> Re
 /// 口 `slot` に結び付いた、種類 `class` の状態の語。
 ///
 /// # 契約
-/// - 後: 結び付いていなければ `None` @test(sake::guests d3d11draw::the_default_host_matches_windows)
+/// - 拒む: 結び付いていなければ `None`
+/// - 後: 状態の説明の語 @test(sake::guests d3d11draw::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&Dxgi, &Pipeline, Slot, Class) -> Option<&[u32]>)]
 fn words<'a>(dxgi: &'a Dxgi, pipeline: &Pipeline, slot: Slot, class: Class) -> Option<&'a [u32]> {
     dxgi.state_of(pipeline.at(slot)?, class).map(|State { desc, .. }| desc.as_slice())
@@ -106,8 +110,8 @@ fn words<'a>(dxgi: &'a Dxgi, pipeline: &Pipeline, slot: Slot, class: Class) -> O
 /// # 契約
 /// - 拒む: シェーダが無いか、命令が読めなければ `End`
 /// - 後: 読んだ命令 @test(sake::guests d3d11draw::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&Dxgi, &str, &Pipeline, Stage) -> Result<Rc<Code>, End>)]
-fn code(dxgi: &Dxgi, api: &'static str, pipeline: &Pipeline, stage: Stage) -> Result<Rc<Code>, End> {
+#[flux_rs::spec(fn(&Dxgi, &str, &Pipeline, Stage) -> Result<Rc<Recipe>, End>)]
+fn code(dxgi: &Dxgi, api: &'static str, pipeline: &Pipeline, stage: Stage) -> Result<Rc<Recipe>, End> {
     let id = pipeline.at(Slot::Shader(stage)).ok_or(unsupported(api, D3d11Case::DrawStages))?;
     let Kind::Child(Child::Shader(shader)) = &dxgi.object(id)?.kind else { return Err(state("段に結び付いたシェーダ")) };
     shader.code.as_ref().map(Rc::clone).ok_or(unsupported(api, D3d11Case::ShaderCode))
@@ -216,12 +220,12 @@ fn viewport(words: [u32; 6]) -> Option<Viewport> {
 /// - 後: 三つの全てに入る画素だけの範囲 @test(sake::guests d3d11draw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切り抜きの語はどの値でも (重なりが無ければ空の範囲)
-#[flux_rs::spec(fn(&Viewport, Option<[u32; _]>, &Surface) -> [Range<u16>; _])]
-fn bounds(view: &Viewport, scissor: Option<[u32; 4]>, surface: &Surface) -> [Range<u16>; 2] {
+#[flux_rs::spec(fn(&Viewport, Option<[u32; _]>, &Slab) -> [Range<u16>; _])]
+fn bounds(view: &Viewport, scissor: Option<[u32; 4]>, surface: &Slab) -> [Range<u16>; 2] {
     let ([left, top], [width, height]) = (view.corner.map(trunc_i32), view.size.map(trunc_i32));
     let [first_x, first_y, end_x, end_y] = scissor.map_or([0, 0, i32::MAX, i32::MAX], |scissor| scissor.map(u32::cast_signed));
     let span = |start: i32, len: i32, first: i32, end: i32, most: u16| {
-        let kept = |at: i32| u16::try_from(at.clamp(0, i32::from(most))).unwrap_or(most);
+        let kept = |at: i32| short(i64::from(at)).min(most);
         let start = kept(start.max(first))..kept(start.saturating_add(len).min(end));
         start.start..start.end.max(start.start)
     };
@@ -288,8 +292,8 @@ fn part(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id, offset: u32, len: u32) -> Result<Ve
 /// - 後: 口ごとの、命令の宣言した数までの定数。結び付いていない口と、見せる範囲の外は無い @test(sake::guests d3d11draw::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ゲストのメモリを読むために借りる
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, Id, Stage, Rc<Code>) -> Result<paint::Program, End>)]
-fn program(ctx: &mut Ctx<'_, '_, Dxgi>, context: Id, stage: Stage, code: Rc<Code>) -> Result<paint::Program, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, Id, Stage, Rc<Recipe>) -> Result<paint::Program, End>)]
+fn program(ctx: &mut Ctx<'_, '_, Dxgi>, context: Id, stage: Stage, code: Rc<Recipe>) -> Result<paint::Program, End> {
     let mut constants = Vec::new();
     for (slot, count) in code.constants() {
         let pipeline = ctx.dll().pipeline(context)?;
@@ -313,11 +317,13 @@ fn program(ctx: &mut Ctx<'_, '_, Dxgi>, context: Id, stage: Stage, code: Rc<Code
 /// - 後: 口ごとのテクスチャと取り方。結び付いていない資源は `None` @test(sake::guests d3d11draw::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ゲストのメモリを読むために借りる
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Id, &Code) -> Result<(Vec<(u32, Texture)>, Vec<(u32, Sampler)>), End>)]
-fn sheets(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, code: &Code) -> Result<(Vec<(u32, Texture)>, Vec<(u32, Sampler)>), End> {
+///
+/// 篩型で絞らない: 口と番号はどの値でも (引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Id, &Recipe) -> Result<(Vec<(u32, Texture)>, Vec<(u32, Sampler)>), End>)]
+fn sheets(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, code: &Recipe) -> Result<(Vec<(u32, Texture)>, Vec<(u32, Sampler)>), End> {
     let refused = || unsupported(api, D3d11Case::DrawTexture);
     let (mut textures, mut samplers) = (Vec::new(), Vec::new());
-    for slot in code.views() {
+    for &slot in code.views() {
         let dxgi = ctx.dll();
         let Some(id) = dxgi.pipeline(context)?.at(Slot::Resource(Stage::Pixel, slot)) else { continue };
         let view = dxgi.view_of(id).ok_or(state("資源の口の見え方が無い"))?;
@@ -333,7 +339,7 @@ fn sheets(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, code: &Co
     }
     let dxgi = ctx.dll();
     let pipeline = dxgi.pipeline(context)?;
-    for slot in code.samplers() {
+    for &slot in code.samplers() {
         samplers.push((slot, sampler(words(dxgi, pipeline, Slot::Sampler(Stage::Pixel, slot), Class::Sampler)).ok_or(unsupported(api, D3d11Case::DrawSampler))?));
     }
     Ok((textures, samplers))
@@ -410,8 +416,8 @@ fn indices(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, count: u
 /// - 失敗: 変えうる ctx — ゲストのメモリを読むために借りる
 ///
 /// 篩型で絞らない: 番号はどの値でも (バッファの外は読まない)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Id, &Code, (Vec<u32>, u32)) -> Result<Shaped, End>)]
-fn vertices(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, code: &Code, (indices, first): (Vec<u32>, u32)) -> Result<Shaped, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Id, &Recipe, (Vec<u32>, u32)) -> Result<Shaped, End>)]
+fn vertices(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, code: &Recipe, (indices, first): (Vec<u32>, u32)) -> Result<Shaped, End> {
     let refused = || unsupported(api, D3d11Case::DrawVertices);
     if !code.fed() {
         return Ok((Vec::new(), Vec::new(), indices));
@@ -502,7 +508,7 @@ fn draw(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, this: u32, count: u32, o
     let scissor = (at(7) != 0).then(|| pipeline.scissors.first().copied().unwrap_or([0; 4]));
     let bounds = bounds(&view, scissor, &surface);
     let (vertex, pixel) = (code(dxgi, api, pipeline, Stage::Vertex)?, code(dxgi, api, pipeline, Stage::Pixel)?);
-    if vertex.views().next().is_some() {
+    if !vertex.views().is_empty() {
         return Err(unsupported(api, D3d11Case::DrawTexture));
     }
     let alone = dxgi.resource_of(color_id)?.subs() == 1;

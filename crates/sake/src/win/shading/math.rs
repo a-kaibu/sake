@@ -11,6 +11,18 @@ const LOG_DEGREE: u32 = 21;
 /// 2^31。
 const HIGH: f32 = 2_147_483_648.0;
 
+/// 0 から 65535 に収めた整数。
+///
+/// # 契約
+/// - 後: 範囲の外は近い端 @test(whole_numbers_are_exact)
+///
+/// 篩型で絞らない: 値はどの値でも (範囲に収める)
+#[flux_rs::spec(fn(i64) -> u16)]
+pub(in crate::win) fn short(value: i64) -> u16 {
+    let [low, high, ..] = value.clamp(0, i64::from(u16::MAX)).to_le_bytes();
+    u16::from_le_bytes([low, high])
+}
+
 /// 0 から 1 に収めた値。
 ///
 /// # 契約
@@ -191,7 +203,7 @@ pub(super) fn log2(value: f32) -> f32 {
 
 #[cfg(test)]
 mod tests {
-    use super::{exp2, flushed, from_int, from_uint, int, level, log2, real, uint, unit};
+    use super::{exp2, flushed, from_int, from_uint, int, level, log2, real, short, uint, unit};
 
     /// 正規の数より小さい値だけが、符号を保った 0 になる。
     #[test]
@@ -207,6 +219,7 @@ mod tests {
         assert_eq!([f32::NAN, -1.9, 1.9, 3e9, -3e9, -2_147_483_648.0].map(int), [0, -1, 1, i32::MAX, i32::MIN, i32::MIN]);
         assert_eq!([f32::NAN, -1.0, 1.9, 3e9, 5e9, 2_147_483_648.0].map(uint), [0, 0, 1, 3_000_000_000, u32::MAX, 0x8000_0000]);
         assert_eq!([f32::NAN, -1.0, 0.25, 7.0].map(unit), [0.0, 0.0, 0.25, 1.0]);
+        assert_eq!([-1, 7, 70_000].map(short), [0, 7, u16::MAX]);
         assert_eq!((from_int(-7), from_uint(u32::MAX)), (-7.0, 4_294_967_296.0));
     }
 

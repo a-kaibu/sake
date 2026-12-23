@@ -13,7 +13,7 @@ use crate::win::ctx::Ctx;
 use crate::win::dxgi::Dxgi;
 use crate::win::dxgi::object::Id;
 use crate::win::shading::contents::Contents;
-use crate::win::shading::paint::{Action, Fill, Surface};
+use crate::win::shading::paint::{Action, Fill, Slab};
 use crate::win::state;
 
 /// 塗る面を選ぶ旗: 深さとステンシル (D3D11_CLEAR_DEPTH・D3D11_CLEAR_STENCIL)。
@@ -50,8 +50,8 @@ fn planes(dxgi: &Dxgi, view: &View) -> Result<Vec<(u32, u32, u32, u32)>, End> {
 /// # 契約
 /// - 拒む: 面が 16 ビットの幅か高さに収まらないか、中身がゲストのメモリにあれば内部の不変条件の違反
 /// - 後: 読むと、面の全ての画素が塗られている @test(sake::guests d3d11use::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 変える: dxgi
+/// - 失敗: 変えうる dxgi — 資源を借りた後で、中身がゲストのメモリに在ると分かって止まる。中身は変えない
 ///
 /// 篩型で絞らない: 位置はどの値でも (資源の外は塗らない)
 #[flux_rs::spec(fn(&mut Dxgi, Id, &[(u32, u32, u32, u32)], Vec<u8>, Vec<u8>) -> Result<(), End>)]
@@ -59,7 +59,7 @@ fn fill(dxgi: &mut Dxgi, id: Id, view: &[(u32, u32, u32, u32)], pixel: Vec<u8>, 
     let odd = || state("塗りつぶす面");
     let mut surfaces = Vec::new();
     for (start, pitch, height, width) in view {
-        surfaces.push(Surface {
+        surfaces.push(Slab {
             offset: usize::try_from(*start).map_err(|_| odd())?,
             row: usize::try_from(*pitch).map_err(|_| odd())?,
             width: u16::try_from(*width).map_err(|_| odd())?,

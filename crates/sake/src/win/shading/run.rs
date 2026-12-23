@@ -3,7 +3,7 @@
 //! 画素の並びは横に [`ACROSS`] 個、縦に 2 個で、2×2 の組ごとに座標の差が求まる。
 
 use super::math;
-use super::program::{Binary, Code, Lod, Moved, PARTS, Place, Read, Sample, Step, Unary, Value, Write};
+use super::program::{Binary, Recipe, Lod, Moved, PARTS, Place, Read, Sample, Step, Unary, Value, Write};
 
 /// 一度に進める数。
 pub(super) const LANES: usize = 16;
@@ -28,6 +28,8 @@ pub(super) trait Sampling {
     ///
     /// # 契約
     /// - 後: 並べ替える前の、四つの要素
+    ///
+    /// 篩型で絞らない: 座標と口はどの値でも (外の番号は拒むか端へ写す)
     #[flux_rs::spec(fn(&Self, usize, usize, &Register, Level) -> Register)]
     fn sample(&self, view: usize, sampler: usize, at: &Register, level: Level<'_>) -> Register;
 }
@@ -45,6 +47,8 @@ pub(super) enum Level<'a> {
 ///
 /// # 契約
 /// - 後: どの番号も `act` の答え
+///
+/// 篩型で絞らない: 語はどの値でも (計算に渡すだけ)
 #[flux_rs::spec(fn<F>(&Lane, F) -> Lane)]
 fn each<F: Fn(u32) -> u32>(a: &Lane, act: F) -> Lane {
     let mut made = *a;
@@ -58,6 +62,8 @@ fn each<F: Fn(u32) -> u32>(a: &Lane, act: F) -> Lane {
 ///
 /// # 契約
 /// - 後: どの番号も `act` の答え
+///
+/// 篩型で絞らない: 語はどの値でも (計算に渡すだけ)
 #[flux_rs::spec(fn<F>(&Lane, &Lane, F) -> Lane)]
 fn pair<F: Fn(u32, u32) -> u32>(a: &Lane, b: &Lane, act: F) -> Lane {
     let mut made = *a;
@@ -185,7 +191,7 @@ enum Frame {
 #[derive(Debug)]
 pub(super) struct Machine<'a> {
     /// シェーダー。
-    code: &'a Code,
+    code: &'a Recipe,
     /// 定数のバッファの口ごとの、四つの要素の並び。
     constants: &'a [Vec<[u32; PARTS]>],
     /// 一時のレジスタ。
@@ -207,8 +213,8 @@ impl<'a> Machine<'a> {
     ///
     /// # 契約
     /// - 後: レジスタは全て 0 @test(a_shader_runs_every_lane)
-    #[flux_rs::spec(fn(&Code, &[Vec<[u32; _]>]) -> Self)]
-    pub(super) fn new(code: &'a Code, constants: &'a [Vec<[u32; PARTS]>]) -> Self {
+    #[flux_rs::spec(fn(&Recipe, &[Vec<[u32; _]>]) -> Self)]
+    pub(super) fn new(code: &'a Recipe, constants: &'a [Vec<[u32; PARTS]>]) -> Self {
         let zero = [NONE; PARTS];
         Machine {
             code, constants, temps: vec![zero; code.temps], arrays: code.arrays.iter().map(|len| vec![zero; *len]).collect(),
@@ -344,6 +350,8 @@ impl<'a> Machine<'a> {
     /// # 契約
     /// - 後: 覆いの要素の値を全て求めてから書く (書く先を読む命令も、前の値を読む) @test(a_shader_runs_every_lane)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 語はどの値でも (並べ替えるだけ)
     #[flux_rs::spec(fn<F>(&mut Self, &Write, &Lane, F))]
     fn parts<F: Fn(&Self, usize) -> Lane>(&mut self, to: &Write, live: &Lane, act: F) {
         let mut made = [NONE; PARTS];

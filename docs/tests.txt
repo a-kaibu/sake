@@ -192,6 +192,8 @@ sake win::kernel32::mapping::backed::tests::only_the_bytes_inside_the_section_ar
 sake win::kernel32::mapping::tests::section_specs_match_the_golden
 sake win::kernel32::mapping::tests::view_accesses_match_the_golden
 sake win::kernel32::mapping::tests::view_spans_match_the_golden
+sake win::kernel32::message::inserts::tests::numbers_are_written_in_each_form
+sake win::kernel32::message::inserts::tests::texts_split_into_the_measured_parts
 sake win::kernel32::message::tests::the_japanese_texts_match_japanese_windows
 sake win::kernel32::nls::tests::japanese_screen_names_come_first
 sake win::kernel32::nls::tests::the_table_matches_the_golden
@@ -251,6 +253,23 @@ sake win::real::tests::double_arithmetic_matches_the_host
 sake win::real::tests::huge_angles_come_into_range
 sake win::real::tests::real_arithmetic_matches_the_cpu
 sake win::records::tests::the_records_follow_a_model_of_threads_and_handles
+sake win::shading::math::tests::levels_follow_the_length
+sake win::shading::math::tests::powers_and_logarithms_meet
+sake win::shading::math::tests::small_values_are_zero
+sake win::shading::math::tests::whole_numbers_are_exact
+sake win::shading::mesh::tests::cut_faces_cover_the_same_pixels
+sake win::shading::output::tests::blend_words_are_the_measured_ones
+sake win::shading::output::tests::uneven_mixes_keep_the_fraction
+sake win::shading::tests::a_drawn_square_samples_an_unpainted_target
+sake win::shading::tests::a_shader_runs_every_lane
+sake win::shading::tests::fills_keep_the_masked_bits
+sake win::shading::tests::jumps_meet_their_ends
+sake win::shading::tests::levels_stay_in_the_range
+sake win::shading::tests::long_chains_are_painted
+sake win::shading::tests::passes_paint_only_what_is_read
+sake win::shading::tests::texels_are_mixed_in_order
+sake win::shading::tests::the_used_shaders_are_read
+sake win::shading::tests::vertex_fields_fill_the_missing_parts
 sake win::shlwapi::find::tests::marks_follow_the_measured_previous_letters
 sake win::shlwapi::find::tests::the_kinds_are_the_measured_ones
 sake win::shlwapi::find::tests::the_rules_match_the_windows_grids
@@ -350,6 +369,7 @@ sake win::winmm::wasapi::stream::tests::the_device_takes_a_period_at_each_grid_l
 sake win::ws2_32::address::tests::addresses_match_the_windows_grid
 sake win::ws2_32::address::tests::an_ended_thread_gives_its_text_back
 sake win::ws2_32::address::tests::every_octet_reads_back
+sake win::ws2_32::resolve::tests::only_names_of_other_machines_are_elsewhere
 sake-arm64 alu::tests::crc_matches_the_published_check_values
 sake-arm64 alu::tests::division_never_traps
 sake-arm64 alu::tests::every_logical_immediate_is_a_distinct_repeated_run
@@ -1570,6 +1590,8 @@ sake::guests concode::the_default_host_matches_windows
 sake::guests cp932::the_default_host_matches_windows
 sake::guests cpufeature::any_working_host_matches_windows
 sake::guests cpufeature::the_default_host_matches_windows
+sake::guests cpukey::any_working_host_matches_windows
+sake::guests cpukey::the_default_host_matches_windows
 sake::guests createdc::any_working_host_matches_windows
 sake::guests createdc::the_default_host_matches_windows
 sake::guests createend::any_working_host_matches_windows
@@ -1700,6 +1722,8 @@ sake::guests d2dtarget::any_working_host_matches_windows
 sake::guests d2dtarget::the_default_host_matches_windows
 sake::guests d3d11device::any_working_host_matches_windows
 sake::guests d3d11device::the_default_host_matches_windows
+sake::guests d3d11draw::any_working_host_matches_windows
+sake::guests d3d11draw::the_default_host_matches_windows
 sake::guests d3d11formats::any_working_host_matches_windows
 sake::guests d3d11formats::the_default_host_matches_windows
 sake::guests d3d11make::any_working_host_matches_windows
@@ -2184,6 +2208,8 @@ sake::guests dxfont::the_default_host_matches_windows
 sake::guests dxfont_matches_japanese_windows
 sake::guests dxgifirst::any_working_host_matches_windows
 sake::guests dxgifirst::the_default_host_matches_windows
+sake::guests dxgimodes::any_working_host_matches_windows
+sake::guests dxgimodes::the_default_host_matches_windows
 sake::guests dxmath::any_working_host_matches_windows
 sake::guests dxmath::the_default_host_matches_windows
 sake::guests dxmenu::any_working_host_matches_windows
@@ -2242,6 +2268,8 @@ sake::guests fiberproc::any_working_host_matches_windows
 sake::guests fiberproc::the_default_host_matches_windows
 sake::guests fileattr::any_working_host_matches_windows
 sake::guests fileattr::the_default_host_matches_windows
+sake::guests filegeneric::any_working_host_matches_windows
+sake::guests filegeneric::the_default_host_matches_windows
 sake::guests fileinfo::any_working_host_matches_windows
 sake::guests fileinfo::the_default_host_matches_windows
 sake::guests filelock::any_working_host_matches_windows
@@ -2290,6 +2318,8 @@ sake::guests flsorder::any_working_host_matches_windows
 sake::guests flsorder::the_default_host_matches_windows
 sake::guests flushic::any_working_host_matches_windows
 sake::guests flushic::the_default_host_matches_windows
+sake::guests fmtinsert::any_working_host_matches_windows
+sake::guests fmtinsert::the_default_host_matches_windows
 sake::guests fmtnoins::any_working_host_matches_windows
 sake::guests fmtnoins::the_default_host_matches_windows
 sake::guests folders::any_working_host_matches_windows
@@ -2868,6 +2898,8 @@ sake::guests netaddr::any_working_host_matches_windows
 sake::guests netaddr::the_default_host_matches_windows
 sake::guests netmisc::any_working_host_matches_windows
 sake::guests netmisc::the_default_host_matches_windows
+sake::guests netname::any_working_host_matches_windows
+sake::guests netname::the_default_host_matches_windows
 sake::guests nls::any_working_host_matches_windows
 sake::guests nls::the_default_host_matches_windows
 sake::guests nls_matches_japanese_windows
@@ -3431,6 +3463,10 @@ sake::guests uef::the_default_host_matches_windows
 sake::guests uilang::any_working_host_matches_windows
 sake::guests uilang::the_default_host_matches_windows
 sake::guests uilang_matches_japanese_windows
+sake::guests unityswap::any_working_host_matches_windows
+sake::guests unityswap::the_default_host_matches_windows
+sake::guests unitywin::any_working_host_matches_windows
+sake::guests unitywin::the_default_host_matches_windows
 sake::guests urlchars::the_default_host_matches_windows
 sake::guests urlchars_matches_japanese_windows
 sake::guests urlgrid::the_default_host_matches_windows

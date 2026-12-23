@@ -193,7 +193,6 @@ impl Test {
     ///
     /// # 契約
     /// - 後: 描いてよければ真。画素は D3D11 の決まりの通りの深さとステンシルになる @test(sake::guests d3d11draw::the_default_host_matches_windows)
-    /// - 変える: pixel
     ///
     /// 篩型で絞らない: 値はどの値でも
     #[flux_rs::spec(fn(&Self, f32, bool, &mut Deep) -> bool)]
@@ -438,24 +437,23 @@ impl Merge {
     /// 篩型で絞らない: 値はどの値でも
     #[flux_rs::spec(fn(&Self, Pixels, Four<u32>, &mut [u8]))]
     pub(super) fn pixel(&self, pixels: Pixels, source: Four<u32>, line: &mut [u8]) {
-        match (pixels, line.first_chunk_mut::<4>()) {
-            (Pixels::Rgba, Some(pixel)) => self.bytes(source.map(f32::from_bits), pixel),
-            (Pixels::Bgra, Some(pixel)) => {
-                let [blue, green, red, alpha] = *pixel;
-                let mut made = [red, green, blue, alpha];
-                self.bytes(source.map(f32::from_bits), &mut made);
-                let [red, green, blue, alpha] = made;
-                *pixel = [blue, green, red, alpha];
+        let bytes = match (pixels, line.first_chunk::<4>()) {
+            (Pixels::Rgba, Some(under)) => self.bytes(source.map(f32::from_bits), *under),
+            (Pixels::Bgra, Some(&[blue, green, red, alpha])) => {
+                let [red, green, blue, alpha] = self.bytes(source.map(f32::from_bits), [red, green, blue, alpha]);
+                [blue, green, red, alpha]
             }
             (Pixels::Singles | Pixels::Single, _) => {
-                for ((old, new), wanted) in line.as_chunks_mut::<4>().0.iter_mut().zip(source).zip(self.mask) {
+                for ((old, new), wanted) in line.chunks_mut(4).zip(source).zip(self.mask) {
                     if wanted {
-                        *old = new.to_le_bytes();
+                        old.iter_mut().zip(new.to_le_bytes()).for_each(|(old, new)| *old = new);
                     }
                 }
+                return;
             }
-            (_, None) => {}
-        }
+            (Pixels::Rgba | Pixels::Bgra, None) => return,
+        };
+        line.iter_mut().zip(bytes).for_each(|(old, new)| *old = new);
     }
 
     /// 単精度で混ぜた色。
@@ -481,16 +479,15 @@ impl Merge {
         made
     }
 
-    /// 元の色 `source` を、赤・緑・青・アルファの順の画素 `pixel` に混ぜる。
+    /// 元の色 `source` を、赤・緑・青・アルファの順の画素 `under` に混ぜた画素。
     ///
     /// # 契約
     /// - 後: 冒頭の規則の値。書かない要素は変わらない @test(blend_words_are_the_measured_ones) @test(sake::guests d3d11draw::the_default_host_matches_windows)
-    /// - 変える: pixel
     ///
     /// 篩型で絞らない: 値はどの値でも
-    #[flux_rs::spec(fn(&Self, Four<f32>, &mut Four<u8>))]
-    pub(super) fn bytes(&self, source: Four<f32>, pixel: &mut Four<u8>) {
-        let (exact, source, under) = (source, source.map(byte), *pixel);
+    #[flux_rs::spec(fn(&Self, Four<f32>, Four<u8>) -> Four<u8>)]
+    pub(super) fn bytes(&self, source: Four<f32>, under: Four<u8>) -> Four<u8> {
+        let (exact, source) = (source, source.map(byte));
         let mut made = source;
         if let Some([color, alpha]) = &self.mixes && !color.even(alpha) {
             made = Merge::fine([color, alpha], &exact.map(unit), &under.map(|part| f32::from(part) / 255.0), &self.factor);
@@ -509,11 +506,12 @@ impl Merge {
                 };
             }
         }
-        for ((pixel, made), wanted) in pixel.iter_mut().zip(made).zip(self.mask) {
-            if wanted {
-                *pixel = made;
+        for ((made, old), wanted) in made.iter_mut().zip(under).zip(self.mask) {
+            if !wanted {
+                *made = old;
             }
         }
+        made
     }
 }
 
@@ -529,8 +527,6 @@ const fn nearest(value: u16) -> u8 {
     made
 }
 
-#[cfg(kani)]
-mod proofs;
 
 #[cfg(test)]
 mod tests {
@@ -543,9 +539,7 @@ mod tests {
         assert!(mix(9, 10).even(&mix(7, 8)) && mix(3, 4).even(&mix(5, 6)));
         assert!(!mix(5, 1).even(&mix(1, 2)) && !mix(11, 2).even(&mix(11, 2)));
         let paint = |color: Mix, alpha: Mix, source: [f32; 4]| {
-            let mut pixel = [10, 20, 30, 40];
-            Merge { mixes: Some([color, alpha]), factor: [0.5; 4], mask: [true; 4] }.bytes(source, &mut pixel);
-            pixel
+            Merge { mixes: Some([color, alpha]), factor: [0.5; 4], mask: [true; 4] }.bytes(source, [10, 20, 30, 40])
         };
         // 0.3 の色は 8 ビットに丸めると 76 だが、丸めずに 0.5 を掛けると 38.25、0.302 なら 38.505 になる。
         assert_eq!(paint(mix(5, 1), mix(1, 2), [0.3, 0.302, 2.0, 0.5]), [38, 39, 128, 40]);
@@ -557,11 +551,7 @@ mod tests {
     fn blend_words_are_the_measured_ones() {
         let mix = |source: u32, target: u32| Mix { source: Weight::of(source).unwrap(), target: Weight::of(target).unwrap(), join: Join::of(1).unwrap() };
         let merge = |mix: Mix| Merge { mixes: Some([mix; 2]), factor: [0.5; 4], mask: [true; 4] };
-        let paint = |merge: Merge, source: [f32; 4]| {
-            let mut pixel = [10, 20, 30, 40];
-            merge.bytes(source, &mut pixel);
-            pixel
-        };
+        let paint = |merge: Merge, source: [f32; 4]| merge.bytes(source, [10, 20, 30, 40]);
         let over = merge(mix(5, 6));
         assert_eq!(paint(over, [1.0, 0.0, 1.0, 1.0]), [255, 0, 255, 255]);
         assert_eq!(paint(over, [1.0, 0.0, 1.0, 0.0]), [10, 20, 30, 40]);

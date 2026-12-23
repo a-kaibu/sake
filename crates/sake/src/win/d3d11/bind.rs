@@ -136,7 +136,8 @@ impl Pipeline {
     /// 口 `slot` に結び付いた物。
     ///
     /// # 契約
-    /// - 後: 空なら `None` @test(sake::guests d3d11draw::the_default_host_matches_windows)
+    /// - 拒む: 空なら `None`
+    /// - 後: 結び付いた物の番号 @test(sake::guests d3d11draw::the_default_host_matches_windows)
     pub(super) fn at(&self, slot: Slot) -> Option<Id> {
         self.bound.get(&slot).copied()
     }

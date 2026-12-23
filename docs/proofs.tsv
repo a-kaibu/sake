@@ -438,6 +438,7 @@ dxbc_words_keep_the_bytes	17	任意の 7 バイト
 dxgi_chain_descriptions	1	説明の 12 語の全ての値
 dxgi_chain_formats	1	全ての 32 ビットの形の番号
 dxgi_every_object_is_an_unknown	1	オブジェクトの全ての形と、名前のある全ての IID
+dxgi_mode_listing	1	全ての 32 ビットの形と旗
 dxgi_private_data_fits	1	データと置き場の有無と全ての大きさ。写しは除く
 dxgi_released_references	1	二つの参照の数の全ての 32 ビットの値
 dxgi_window_pixels	5	二つの並びと、画素の四つのバイトの全ての値
@@ -813,6 +814,7 @@ menu_item_state_bits	1	state_word・state_answer: 受ける全ての種類と状
 menu_radio_marks	1	radio_marked: 受ける全ての種類と状態、選んだか否か
 menu_template_words	1	Form::of・old_header・extended_header: 全ての u16 の版と u32 の旗・状態・印
 message_cut_rules	6	4 バイトの全ての列と 0..=4 の切る所
+message_given_rules	1	全ての 32 ビットの旗
 message_language_rules	1	全ての u32 の言語の指定と二つのコードページ
 message_placement_rules	1	全ての u32 の長さと大きさ
 message_request_rules	1	全ての u32 の旗
@@ -1058,6 +1060,9 @@ seh_print_records	17	text_record: 任意の番号・番地・単位の数
 selectors_name_their_place	1	全ての位置と、セグメントレジスタの全ての値
 semaphore_counts	1	counts の全ての u32 の始めの数と最大の数。
 set_attributes_by_kind	1	任意の 32 ビットの属性の値とファイル・ディレクトリ
+shading_compares	1	全ての 32 ビットの番号と、任意の単精度の値の組 (NaN と無限も)
+shading_reach_stays_inside	5	全ての 32 ビットの扱いの番号とテクセルの番号、長さ 1・3・1024・16384。他の長さを除く
+shading_stencils	1	全ての 32 ビットの番号と、全ての 8 ビットの値の組
 shared_locks	1	blocks の、共有ブロックの番地とハンドルの行き来
 shared_owners	1	blocks の owner_of: 任意のプロセスの番号
 sheet_page_calls	1	comctl32::sheet の Duties: 任意の欄
@@ -1341,6 +1346,7 @@ user_removed_menu_index	1	placed: 全ての u32 の旗
 user_replies_nest	5	三回までの積む・降ろすの並び、u8 の送り手
 user_reshape_around_case	1	子の有無・アイコンを尋ねたか・重なりの全ての組
 user_reshape_style_case	1	全ての様式と、前面かとメニューの有無の全ての組
+user_reveal_shape	1	全ての 32 ビットの四辺・場所・大きさと、見えるか
 user_saver	1	SystemParametersInfoA の全ての操作・uiParam・fWinIni と出力先が NULL か。書く語と最後のエラーの書き込みを除く
 user_scan_events	257	任意の二つのキーの出来事・任意の境・任意の番号
 user_scan_numbers	1	走査コードの全ての値
@@ -1468,6 +1474,7 @@ ws2_address_joined	6	部品の全ての 32 ビットの値と、数 0 から 5
 ws2_byte_orders	1	全ての 32 ビットの語
 ws2_octet_digits	4	全てのバイト
 ws2_option_answers	5	ソケットの設定の答え (option_of・got)。全 u32 の段・番号・長さ・値
+ws2_resolve_hints	1	八つの語の全ての値
 ws2_socket_choices	1	socket の引数の決め方 (choose)。全 u32 の家族・種類・手順
 ws2_startup_versions	1	u16 の全ての版
 wts_registrations	1	任意の 32 ビットの種類、登録の任意の 32 ビットの数と全ての範囲の組

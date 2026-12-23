@@ -204,7 +204,7 @@ module = "advapi32"
 name = "RegOpenKeyExW"
 contract = "RegOpenKeyExA と同じ (名前は UTF-16)。空の名前は、定まったキーなら NULL の名前と同じくそのキーを開く。頼んだ権利はハンドルが持ち、値を書くのに KEY_SET_VALUE が無ければ ERROR_ACCESS_DENIED になる。"
 unsupported = ["Advapi32Case::NonzeroOptions", "Advapi32Case::Wow64KeyView", "Advapi32Case::PredefinedKeyEmptyName", "Advapi32Case::UnreadableName", "Advapi32Case::NameOver255", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::KeyNameEmptySegment", "Advapi32Case::KeyNameLeadingBackslash", "Advapi32Case::UnmeasuredWindowsSubkey", "Advapi32Case::UnwritableReceiver"]
-verified = ["regw.golden: open.upper, open.read, open.empty, open.null, open.root.null, open.missing, open.gone, open.closed"]
+verified = ["regw.golden: open.upper, open.read, open.empty, open.null, open.root.null, open.missing, open.gone, open.closed", "cpukey.golden: machine"]
 
 [[api]]
 module = "advapi32"
@@ -216,9 +216,9 @@ verified = ["registry.golden: query.sz, query.sz_open, query.dword, query.binary
 [[api]]
 module = "advapi32"
 name = "RegQueryValueExW"
-contract = "RegQueryValueExA と同じ (名前は UTF-16)。REG_SZ は UTF-16 の単位に終わりの 0 を足したバイト (0 で終わる値はそのまま) を、ある大きさに入れば書く。0 で終わらない値がちょうど入る大きさも ERROR_MORE_DATA。"
+contract = "RegQueryValueExA と同じ (名前は UTF-16)。REG_SZ は UTF-16 の単位に終わりの 0 を足したバイト (0 で終わる値はそのまま) を、ある大きさに入れば書く。0 で終わらない値がちょうど入る大きさも ERROR_MORE_DATA。 HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0 の値は CPUID の答えと同じ。"
 unsupported = ["Advapi32Case::Reserved", "Advapi32Case::SizelessOut", "Advapi32Case::UnreadableName", "Advapi32Case::NameOver255", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::WindowsKeyValuesAndOrder", "Advapi32Case::UnwritableReceiver", "Advapi32Case::UnreadableArgs", "Advapi32Case::UnmeasuredKeyRights"]
-verified = ["regw.golden: query.text, query.text.small, query.number, query.number.small, query.number.size, query.binary, query.upper, query.default, query.default.missing, query.default.empty, query.missing, query.unterminated, query.unterminated.exact, ansi.number, ansi.default"]
+verified = ["regw.golden: query.text, query.text.small, query.number, query.number.small, query.number.size, query.binary, query.upper, query.default, query.default.missing, query.default.empty, query.missing, query.unterminated, query.unterminated.exact, ansi.number, ansi.default", "cpukey.golden: vendor"]
 
 [[api]]
 module = "advapi32"
@@ -3157,6 +3157,40 @@ unsupported = [
     "DxgiCase::NotObject",
 ]
 verified = ["d3d11state.golden: stage"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::Draw"
+contract = "結び付いた頂点バッファ・頂点シェーダー・ラスタライザー・画素シェーダー・深さとステンシル・混ぜ方で、`start` 番の頂点から `count` 個 (並びは三角形の列か帯)の三角形を描く先に塗る。塗るのは中身を読むときで、最後のエラーは変えない。CI の Windows の描画装置 (Microsoft Basic Render Driver) と同じ画素。exp と log だけは装置の近似の式を公開の文書から定められず、真の値から 2 ulp 以内。"
+unsupported = [
+    "D3d11Case::DrawSampler",
+    "D3d11Case::DrawStages",
+    "D3d11Case::DrawState",
+    "D3d11Case::DrawTarget",
+    "D3d11Case::DrawTexture",
+    "D3d11Case::DrawVertices",
+    "D3d11Case::NotContext",
+    "D3d11Case::ShaderCode",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11draw.golden: place, values, perspective, unclipped, strip, scissor, levels, bias"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::DrawIndexed"
+contract = "結び付いた頂点バッファ・頂点シェーダー・ラスタライザー・画素シェーダー・深さとステンシル・混ぜ方で、番号のバッファの `start` 番から `count` 個の番号に `base` を足した頂点の三角形を描く先に塗る。塗るのは中身を読むときで、最後のエラーは変えない。CI の Windows の描画装置 (Microsoft Basic Render Driver) と同じ画素。exp と log だけは装置の近似の式を公開の文書から定められず、真の値から 2 ulp 以内。"
+unsupported = [
+    "D3d11Case::DrawSampler",
+    "D3d11Case::DrawStages",
+    "D3d11Case::DrawState",
+    "D3d11Case::DrawTarget",
+    "D3d11Case::DrawTexture",
+    "D3d11Case::DrawVertices",
+    "D3d11Case::NotContext",
+    "D3d11Case::ShaderCode",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11draw.golden: indexed, indexed.base, indexed.offset, indexed.long, indexed.five"]
 
 [[api]]
 module = "d3d11"
@@ -14399,7 +14433,7 @@ unsupported = [
     "DxgiCase::NotObject",
     "DxgiCase::ZeroChain",
 ]
-verified = ["d3d11swap.golden: chain, second, bad.format, bad.samples0, bad.buffers17, bad.effect2, bad.hwnd, bad.desc"]
+verified = ["d3d11swap.golden: chain, second, bad.format, bad.samples0, bad.buffers17, bad.effect2, bad.hwnd, bad.desc", "d3d11swap.golden: switching"]
 
 [[api]]
 module = "dxgi"
@@ -14483,6 +14517,19 @@ name = "IDXGIOutput::GetDesc"
 contract = "画面の装置の名前、画面の長方形、つながっていて回していないこと、主なモニタを書いて S_OK。"
 unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotChain", "DxgiCase::NotObject"]
 verified = ["dxgifirst.golden: output"]
+
+[[api]]
+module = "dxgi"
+name = "IDXGIOutput::GetDisplayModeList"
+contract = "画面へ出せる形なら、EnumDisplaySettingsA の 32 ビットの設定と同じ大きさを同じ順に、刷新 64/1・順次走査・拡大の仕方は決めないで並べて S_OK。出せない形の一覧は空。設定の置き場が NULL なら数だけ。数が足りなければ入るだけ書いて DXGI_ERROR_MORE_DATA。数の置き場が NULL か、旗が STEREO だけなら DXGI_ERROR_INVALID_CALL で何も書かない。最後のエラーは変えない。"
+unsupported = [
+    "DxgiCase::BadPointer",
+    "DxgiCase::ModeFlags",
+    "DxgiCase::ModeFormat",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["dxgimodes.golden: first, count, filled, error, mode, list, scaled, room.one, room.more, room.zero, room.null"]
 
 [[api]]
 module = "dxgi"
@@ -18459,7 +18506,7 @@ verified = ["fiber.golden: inside.parameter, inside.stack, size.0.0, size.1000.2
 [[api]]
 module = "kernel32"
 name = "CreateFileA"
-contract = "FILE_FLAG_OVERLAPPED のファイルは今の位置を持たず、読み書きに OVERLAPPED が要り、ハンドルを待てる (開いた時は合図が立っている)。属性は READONLY・HIDDEN・SYSTEM・DIRECTORY・ARCHIVE・DEVICE・NORMAL・TEMPORARY・COMPRESSED・OFFLINE・NOT_CONTENT_INDEXED を受け、新しく作ったファイルは渡した READONLY・HIDDEN・SYSTEM・TEMPORARY・OFFLINE と ARCHIVE を持ち、CREATE_ALWAYS で置き換えたファイルは前の属性にそれを足し、TRUNCATE_EXISTING で切り詰めたファイルは ARCHIVE を足す。読み取り専用のファイルを書くか CREATE_ALWAYS・TRUNCATE_EXISTING で開く、隠しかシステムのファイルをその属性を渡さずに CREATE_ALWAYS で開くなら ERROR_ACCESS_DENIED。C:\\ を記憶域の根とする名前。名前は既定の ANSI コードページで読む: 932 は Shift_JIS (2 バイト目の 0x5C は区切りでない、変換できない組は U+30FB、終わりの先頭のバイトだけの文字は捨てる)、1252 は ASCII だけ。大文字と小文字 (全角の英字・ギリシャ文字・キリル文字・ローマ数字も) を区別しない。CREATE_NEW・CREATE_ALWAYS・OPEN_EXISTING・OPEN_ALWAYS・TRUNCATE_EXISTING。無いファイルは ERROR_FILE_NOT_FOUND、無いディレクトリは ERROR_PATH_NOT_FOUND、ディレクトリは ERROR_ACCESS_DENIED、CREATE_NEW で既にあれば ERROR_FILE_EXISTS、共有の条件が衝突すれば ERROR_SHARING_VIOLATION、他の開き方は ERROR_INVALID_PARAMETER。成功したら最後のエラーを 0 (CREATE_ALWAYS・OPEN_ALWAYS で既にあれば ERROR_ALREADY_EXISTS) にする。名前を読めなければアクセス違反の例外。記述子が NULL の SECURITY_ATTRIBUTES は nLength と bInheritHandle に関わらず NULL と同じ (継承の印を見る子のプロセスとハンドルの情報の関数は扱わない)。旗は読み方の手掛かり (FILE_FLAG_SEQUENTIAL_SCAN・FILE_FLAG_RANDOM_ACCESS、答えを変えない)。ファイルを裏にする写像が残るファイルの CREATE_ALWAYS と TRUNCATE_EXISTING は ERROR_USER_MAPPED_FILE で INVALID_HANDLE_VALUE。"
+contract = "FILE_FLAG_OVERLAPPED のファイルは今の位置を持たず、読み書きに OVERLAPPED が要り、ハンドルを待てる (開いた時は合図が立っている)。属性は READONLY・HIDDEN・SYSTEM・DIRECTORY・ARCHIVE・DEVICE・NORMAL・TEMPORARY・COMPRESSED・OFFLINE・NOT_CONTENT_INDEXED を受け、新しく作ったファイルは渡した READONLY・HIDDEN・SYSTEM・TEMPORARY・OFFLINE と ARCHIVE を持ち、CREATE_ALWAYS で置き換えたファイルは前の属性にそれを足し、TRUNCATE_EXISTING で切り詰めたファイルは ARCHIVE を足す。読み取り専用のファイルを書くか CREATE_ALWAYS・TRUNCATE_EXISTING で開く、隠しかシステムのファイルをその属性を渡さずに CREATE_ALWAYS で開くなら ERROR_ACCESS_DENIED。C:\\ を記憶域の根とする名前。名前は既定の ANSI コードページで読む: 932 は Shift_JIS (2 バイト目の 0x5C は区切りでない、変換できない組は U+30FB、終わりの先頭のバイトだけの文字は捨てる)、1252 は ASCII だけ。大文字と小文字 (全角の英字・ギリシャ文字・キリル文字・ローマ数字も) を区別しない。CREATE_NEW・CREATE_ALWAYS・OPEN_EXISTING・OPEN_ALWAYS・TRUNCATE_EXISTING。無いファイルは ERROR_FILE_NOT_FOUND、無いディレクトリは ERROR_PATH_NOT_FOUND、ディレクトリは ERROR_ACCESS_DENIED、CREATE_NEW で既にあれば ERROR_FILE_EXISTS、共有の条件が衝突すれば ERROR_SHARING_VIOLATION、他の開き方は ERROR_INVALID_PARAMETER。成功したら最後のエラーを 0 (CREATE_ALWAYS・OPEN_ALWAYS で既にあれば ERROR_ALREADY_EXISTS) にする。名前を読めなければアクセス違反の例外。記述子が NULL の SECURITY_ATTRIBUTES は nLength と bInheritHandle に関わらず NULL と同じ (継承の印を見る子のプロセスとハンドルの情報の関数は扱わない)。旗は読み方の手掛かり (FILE_FLAG_SEQUENTIAL_SCAN・FILE_FLAG_RANDOM_ACCESS、答えを変えない)。ファイルを裏にする写像が残るファイルの CREATE_ALWAYS と TRUNCATE_EXISTING は ERROR_USER_MAPPED_FILE で INVALID_HANDLE_VALUE。 FILE_GENERIC_READ と FILE_GENERIC_WRITE の個別の権利の組は GENERIC_READ と GENERIC_WRITE と同じ。"
 unsupported = [
     "CoreCase::UnreadableSecurityAttributes",
     "CoreCase::SecurityDescriptorGiven",
@@ -18479,7 +18526,7 @@ unsupported = [
     "Kernel32Case::NameEndsWithDotOrSpace",
     "Kernel32Case::DosDeviceName",
 ]
-verified = ["filemapro.golden: always:, truncate:, named.exclusive:", "devshare.golden: SICE.invalid, NTICE.invalid, DBXSTAND.invalid, EXSTAND.invalid, TRW.invalid, FILEVXD.invalid, FILEMON.invalid, REGVXD.invalid, REGMON.invalid", "headless.golden: open.missing.invalid, open.missing.error, open.ok, write.open.ok, write.reopen.ok", "filesec.golden: inherit, plain, length0, length100, missing, create", "sysmisc.golden: hint.0x08000000.opened, hint.0x08000000.read, hint.0x10000000.opened, hint.0x08000080.opened", "tmpattr.golden: temporary.create, temporary.open_attrs, temporary.closed_attrs, temporary.again, temporary_normal.open_attrs, temporary_archive.open_attrs", "writethru.golden: new.opened, new.after.opened, again.opened, truncate.opened", "filelock.golden: truncate, truncate.size"]
+verified = ["filemapro.golden: always:, truncate:, named.exclusive:", "devshare.golden: SICE.invalid, NTICE.invalid, DBXSTAND.invalid, EXSTAND.invalid, TRW.invalid, FILEVXD.invalid, FILEMON.invalid, REGVXD.invalid, REGMON.invalid", "headless.golden: open.missing.invalid, open.missing.error, open.ok, write.open.ok, write.reopen.ok", "filesec.golden: inherit, plain, length0, length100, missing, create", "sysmisc.golden: hint.0x08000000.opened, hint.0x08000000.read, hint.0x10000000.opened, hint.0x08000080.opened", "tmpattr.golden: temporary.create, temporary.open_attrs, temporary.closed_attrs, temporary.again, temporary_normal.open_attrs, temporary_archive.open_attrs", "writethru.golden: new.opened, new.after.opened, again.opened, truncate.opened", "filelock.golden: truncate, truncate.size", "filegeneric.golden: generic, specific, create, again, reader, write, size, seek, read"]
 
 [[api]]
 module = "kernel32"
@@ -18500,7 +18547,7 @@ module = "kernel32"
 name = "CreateFileW"
 contract = "CreateFileA と同じ (名前は UTF-16)。"
 unsupported = ["CoreCase::UnreadableSecurityAttributes", "CoreCase::SecurityDescriptorGiven", "CoreCase::InheritFlagNotZeroOrOne", "Kernel32Case::TemplateFile", "Kernel32Case::OtherFileAttributes", "Kernel32Case::OtherAccess", "Kernel32Case::OtherShareMode", "Kernel32Case::TruncateWithoutWrite", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UncOrDeviceNamespace", "Kernel32Case::DriveOtherThanC", "Kernel32Case::ColonInName", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::DosDeviceName"]
-verified = ["widefiles.golden: open.existing, open.full, open.missing, open.new_existing, open.always_new, open.always_again, open.missing_dir"]
+verified = ["widefiles.golden: open.existing, open.full, open.missing, open.new_existing, open.always_new, open.always_again, open.missing_dir", "filegeneric.golden: generic, specific, create, again"]
 
 [[api]]
 module = "kernel32"
@@ -18849,9 +18896,9 @@ verified = ["formatmsg.ja-golden: a, a.exact, a.plus1, a.minus1, a.small, lang.n
 [[api]]
 module = "kernel32"
 name = "FormatMessageW"
-contract = "FORMAT_MESSAGE_FROM_SYSTEM で (IGNORE_INSERTS の有無に依らず。差し込みの無い文だけを持つ)、Windows 実機で測った番号の文 (終わりは CRLF、幅 0xFF なら空白) を返す。言語の指定 0・0x400 は設定のコードページの言語 (932 は日本語、1252 は英語)、0x409 は英語、932 の設定の 0x411 は日本語。文は UTF-16。長さは終わりの 0 を数えない単位の数。長さ + 1 単位に足りなければ大きさ - 1 単位までと 0 を書いて ERROR_INSUFFICIENT_BUFFER で 0 (大きさ 0 は何も書かない)。ALLOCATE_BUFFER は LocalAlloc のブロックに文を置いて指し先を書く。無い番号は ERROR_MR_MID_NOT_FOUND で 0。成功は最後のエラーを変えない。"
-unsupported = ["Kernel32Case::MessageFlagsUnmeasured", "Kernel32Case::MessageLanguageUnmeasured", "Kernel32Case::MessageIdUnmeasured", "Kernel32Case::MessageBufferUnwritable", "Kernel32Case::CharNotIn932", "Kernel32Case::ConversionOver4GiB"]
-verified = ["formatmsg.ja-golden: w, w.exact, w.plus1, w.minus1, w.small, lang.neutral_default.w, lang.en_us.w, lang.ja_jp.w, plain_flags.w, unknown.w, zero_size.w, max_width.w, alloc.w, alloc.w.free", "msgunassigned.golden: id4c783afb.w", "fmtnoins.golden: w, w.line, w.small"]
+contract = "FORMAT_MESSAGE_FROM_SYSTEM で (IGNORE_INSERTS の有無に依らず。差し込みの無い文だけを持つ)、Windows 実機で測った番号の文 (終わりは CRLF、幅 0xFF なら空白) を返す。言語の指定 0・0x400 は設定のコードページの言語 (932 は日本語、1252 は英語)、0x409 は英語、932 の設定の 0x411 は日本語。文は UTF-16。長さは終わりの 0 を数えない単位の数。長さ + 1 単位に足りなければ大きさ - 1 単位までと 0 を書いて ERROR_INSUFFICIENT_BUFFER で 0 (大きさ 0 は何も書かない)。ALLOCATE_BUFFER は LocalAlloc のブロックに文を置いて指し先を書く。無い番号は ERROR_MR_MID_NOT_FOUND で 0。成功は最後のエラーを変えない。 FORMAT_MESSAGE_FROM_STRING は渡した UTF-16 の文を読み、%番号 と %番号!書式! (書式は s・d・u・x・#x) へ引数を差し込む。引数は va_list か、FORMAT_MESSAGE_ARGUMENT_ARRAY なら語の並び。%% は %、%0 はそこで文を終える。答えが空なら 0 を返して最後のエラーは 0xEB。"
+unsupported = ["Kernel32Case::MessageTextUnreadable", "Kernel32Case::MessageTextUnmeasured", "Kernel32Case::MessageFlagsUnmeasured", "Kernel32Case::MessageLanguageUnmeasured", "Kernel32Case::MessageIdUnmeasured", "Kernel32Case::MessageBufferUnwritable", "Kernel32Case::CharNotIn932", "Kernel32Case::ConversionOver4GiB"]
+verified = ["formatmsg.ja-golden: w, w.exact, w.plus1, w.minus1, w.small, lang.neutral_default.w, lang.en_us.w, lang.ja_jp.w, plain_flags.w, unknown.w, zero_size.w, max_width.w, alloc.w, alloc.w.free", "msgunassigned.golden: id4c783afb.w", "fmtnoins.golden: w, w.line, w.small", "fmtinsert.golden: version, bare, twice, skip, signed, unsigned, hex, error, percent, end, plain, empty, ended"]
 
 [[api]]
 module = "kernel32"
@@ -25167,7 +25214,7 @@ module = "user32"
 name = "SetForegroundWindow"
 contract = "既に活性で前面なら何も送らず TRUE。活性で前面でなければ (SetWindowPos で見せた後) WM_NCACTIVATE (1)、Z 順の WM_WINDOWPOSCHANGING (3)、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x1803) を送って前面にし TRUE。別のスレッドのウィンドウが活性なら、そのスレッドへ非活性化 (WM_NCACTIVATE・WM_ACTIVATE・WM_ACTIVATEAPP・WM_KILLFOCUS・WM_IME_SETCONTEXT) を積み、Z 順の WM_WINDOWPOSCHANGING (3)・WM_WINDOWPOSCHANGED (0x1803)、WM_ACTIVATEAPP、WM_NCACTIVATE、WM_ACTIVATE を送り、手続きがフォーカスを移さなければ移して TRUE。 同じプロセスの別のスレッドのウィンドウは、他のアプリが前面でこのアプリに活性のウィンドウが無ければ、待たずに TRUE を返し、持ち主のスレッドが次にメッセージを取り出すときに WM_WINDOWPOSCHANGING (3)・WM_ACTIVATEAPP・WM_NCACTIVATE (1)・WM_ACTIVATE (1)・WM_SETFOCUS を処理する。"
 unsupported = ["User32Case::HiddenWindow", "User32Case::ForegroundElsewhere", "User32Case::NoActiveWindow", "User32Case::OtherProcessWindow", "User32Case::AcrossOtherForeground", "User32Case::ForegroundComing", "User32Case::MissingWindow"]
-verified = ["input.golden: foreground, peer.foreground, back.foreground, back.focus", "sdlwindow.golden: (foreground: begin から foreground=0x00000001 まで)", "sdlwindow.golden: foreground", "otherwin.golden: foreground, foreground.after"]
+verified = ["input.golden: foreground, peer.foreground, back.foreground, back.focus", "sdlwindow.golden: (foreground: begin から foreground=0x00000001 まで)", "sdlwindow.golden: foreground", "otherwin.golden: foreground, foreground.after", "unitywin.golden: front, front.again", "unityswap.golden: front, front.again"]
 
 [[api]]
 module = "user32"
@@ -25295,8 +25342,10 @@ verified = ["widewin.golden: userdata, style_set, style", "restyle.golden: hide.
 [[api]]
 module = "user32"
 name = "SetWindowPos"
-contract = "隠れた枠つきのウィンドウへの HWND_NOTOPMOST と SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW は、WM_WINDOWPOSCHANGING (渡した値。既定の処理が WM_GETMINMAXINFO を送り、答えの範囲に大きさを収める)、WM_NCCALCSIZE (wParam 1、新しい長方形・今のウィンドウ・今のクライアントと WINDOWPOS (0x1942)。答えの最初の長方形がクライアント)、Z 順の WM_WINDOWPOSCHANGING (SWP_NOSIZE|SWP_NOMOVE)、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE (1)・フォーカス)、WM_NCPAINT、WM_ERASEBKGND (送る間だけの DC)、WM_WINDOWPOSCHANGED (0x10001142) の順に送って TRUE。WINDOWPOS の後ろの窓は他のアプリのウィンドウ。前面は SetForegroundWindow まで他のアプリのまま。隠れたウィンドウの枠を変える HWND_NOTOPMOST か HWND_TOP と 0x233 (SWP_NOOWNERZORDER つき)、HWND_TOP と 0x33 は SetMenu と同じ枠を変える列を、後ろの窓を他のアプリのウィンドウにして送り、WM_WINDOWPOSCHANGED と WM_NCCALCSIZE の WINDOWPOS の旗は渡した旗に SWP_NOREDRAW・SWP_NOCLIENTSIZE・SWP_NOCLIENTMOVE を足し、HWND_NOTOPMOST と、もう重なりの先頭にあるウィンドウの HWND_TOP には SWP_NOZORDER も足したもの (0x33 は既定の IME のウィンドウや持ち主のあるウィンドウと組で動くので、その持ち主のウィンドウは先頭のままにならない)。組のあるウィンドウの 0x33 は初めに最後のエラーを 0 にする。前面で活性の見える題名の欄のある重なるウィンドウ (子もメニューも無い) への 0x233 は、WM_NCCALCSIZE と WM_WINDOWPOSCHANGED の間に WM_NCPAINT (枠と描き直しを待つ領域) と WM_ERASEBKGND (待つ領域だけに描ける DC) を送り、旗に SWP_NOREDRAW を足さない。クライアントの画素と待つ領域は残り、最後のエラーは変えない。題名の欄のあるウィンドウで最初の枠の変化なら最後に WM_GETICON を送る。見えて活性の、題名の欄がありメニューの無いポップアップでクライアントの大きさが 0 のものへの SWP_NOZORDER は、WM_WINDOWPOSCHANGING (渡した値、後ろの窓 NULL)、WM_NCCALCSIZE (wParam 1)、WM_NCPAINT (1)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (同じ値。既定の処理が WM_MOVE と WM_SIZE を送る) の順に送り、クライアントの全体を更新の領域に残して TRUE、最後のエラーは送り終えてから 0。置いた後に今と同じ長方形へもう一度置く SWP_NOZORDER は WM_WINDOWPOSCHANGING (同じ値) だけを送って TRUE、最後のエラーは変えない。@test(sake::guests swpmove::the_default_host_matches_windows) 隠れた重なるウィンドウへの SWP_NOZORDER|SWP_NOACTIVATE は MoveWindow と同じ。大きさ 0 の題名の欄のあるメニューの無いポップアップへの SWP_NOSIZE|SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE|SWP_SHOWWINDOW は、他に見えるウィンドウが無ければ、WM_WINDOWPOSCHANGING (渡した値)、WM_WINDOWPOSCHANGED (0x10001857) を送り、まだなら題名の欄のアイコンを尋ねて、活性にせずに見せる。もう見えていれば WM_WINDOWPOSCHANGING だけを送る。見えないゲストのクラスの子への HWND_TOP・HWND_BOTTOM と SWP_NOSIZE|SWP_NOMOVE|SWP_NOACTIVATE は、WM_WINDOWPOSCHANGING を送り、並びが変わるなら替えて WM_WINDOWPOSCHANGED (0x181B、親のクライアントの左上からの位置) を送って TRUE。最後のエラーは変えない。手続きが WM_WINDOWPOSCHANGING の WINDOWPOS に SWP_NOMOVE か SWP_NOSIZE を足せば、今の左上か大きさを保つ。見える子も動かし、子のある見えるウィンドウの大きさも変える。隠れた題名の欄のある (メニューの無い) 重なるウィンドウを初めて置く SWP_NOZORDER | SWP_FRAMECHANGED は、WM_WINDOWPOSCHANGING (渡した値)、WM_NCCALCSIZE (wParam 1)、最後のエラーを 0 にして Z 順の WM_WINDOWPOSCHANGING と前面にしない活性化、WM_WINDOWPOSCHANGED (SWP_NOREDRAW を足す) を送って TRUE。ウィンドウは隠れたまま活性になる。題名の欄がありメニューの無い大きさのあるポップアップは、画面の外で準備してから見せる四つの形 (体験版 47d8) も扱う: 隠れたものを画面の外へ置いて見せる HWND_NOTOPMOST と 0x559 は WM_WINDOWPOSCHANGED (0x10000D59) とまだなら WM_GETICON だけ、隠す 0x59B は WM_WINDOWPOSCHANGED (0x1D9B) だけ、今と同じ大きさの 0x10A は WM_WINDOWPOSCHANGING と他のアプリを前面に残す活性化 (もう活性なら WM_WINDOWPOSCHANGING だけ。活性で違う大きさなら続けて WM_NCCALCSIZE (0x190E) と WM_WINDOWPOSCHANGED (0x110A) を送り、左上を動かさずに大きさを変える)、HWND_TOP と 0x25 は WM_WINDOWPOSCHANGING、WM_NCCALCSIZE (0x1825)、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x825) を送って動かす。どれも初めに最後のエラーを 0 にする。見えないダイアログの中のコントロールを SWP_NOSIZE | SWP_NOMOVE | SWP_NOOWNERZORDER で同じ親の子の次に置くと TRUE で何も送らない。隠れた枠つきのウィンドウの枠を変える 0x37 (SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_FRAMECHANGED | SWP_NOACTIVATE) は、HWND_TOPMOST・HWND_NOTOPMOST・HWND_BOTTOM・HWND_TOP のどれでも、後ろの窓を渡した値のまま同じ枠を変える列を送って TRUE。@test(sake::guests swpnoz::the_default_host_matches_windows) 子の無いトップレベルの前面でない活性の見えるウィンドウを SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_HIDEWINDOW (0x97) で隠すと、WM_WINDOWPOSCHANGING (旗 0x97)・WM_WINDOWPOSCHANGED (今の位置、旗 0x20001897) を送って TRUE、活性とフォーカスと最後のエラーは変えない。隠れたウィンドウは WM_WINDOWPOSCHANGING だけで TRUE。前面で活性の見えるフォーム (題名の欄があり、子もメニューも無い) への SWP_NOZORDER|SWP_NOACTIVATE と SWP_NOMOVE を足したものは、WM_WINDOWPOSCHANGING を送り、同じ長方形なら終わる。大きさが変われば WM_NCCALCSIZE (wParam 1)・WM_NCPAINT (描いてある所を除いた領域)・WM_ERASEBKGND・WM_WINDOWPOSCHANGED を送り、クライアントの絵を左上をそろえて運び、広がった所と待っていた領域を更新の領域にする。位置だけなら WM_NCCALCSIZE を送らず、待つ領域があるときだけ WM_NCPAINT と WM_ERASEBKGND を送る。変われば最後のエラーは 0。メニューの行と題名の欄のある隠れたポップアップへの HWND_NOTOPMOST と旗 0 は、最後のエラーを 0 にし、WM_WINDOWPOSCHANGING (渡した値) と、大きさが変われば WM_NCCALCSIZE (1) を送り、活性でなければ Z 順の WM_WINDOWPOSCHANGING と前面にしない活性化を送り、長方形が変われば WM_WINDOWPOSCHANGED (変わらないものの旗と SWP_NOREDRAW、活性のままなら SWP_NOZORDER) と WM_UAHINITMENU を送って TRUE。@test(sake::guests swpmenu::the_default_host_matches_windows) 同じプロセスの別のスレッドの、題名の欄のあるメニューの無い隠れた重なるウィンドウを HWND_NOTOPMOST と 0x43 で見せると、WM_WINDOWPOSCHANGING・WM_SYNCPAINT (4。既定の処理が WM_NCPAINT と WM_ERASEBKGND を送る)・WM_WINDOWPOSCHANGED (0x10001843) を持ち主のスレッドへ一つずつ送り、全ての答えの後に TRUE。活性にも前面にもしない。見えて前面なら WM_WINDOWPOSCHANGING だけ。最後のエラーは変えない。 隠れたまま活性のウィンドウを置き直す SWP_NOZORDER|SWP_FRAMECHANGED は、WM_WINDOWPOSCHANGING (0x24)、WM_NCCALCSIZE、WM_WINDOWPOSCHANGED だけを送り、最後のエラーを変えない。替わらない位置と大きさは旗に SWP_NOMOVE|SWP_NOCLIENTMOVE、SWP_NOSIZE|SWP_NOCLIENTSIZE を足す。"
+contract = "隠れた枠つきのウィンドウへの HWND_NOTOPMOST と SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW は、WM_WINDOWPOSCHANGING (渡した値。既定の処理が WM_GETMINMAXINFO を送り、答えの範囲に大きさを収める)、WM_NCCALCSIZE (wParam 1、新しい長方形・今のウィンドウ・今のクライアントと WINDOWPOS (0x1942)。答えの最初の長方形がクライアント)、Z 順の WM_WINDOWPOSCHANGING (SWP_NOSIZE|SWP_NOMOVE)、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE (1)・フォーカス)、WM_NCPAINT、WM_ERASEBKGND (送る間だけの DC)、WM_WINDOWPOSCHANGED (0x10001142) の順に送って TRUE。WINDOWPOS の後ろの窓は他のアプリのウィンドウ。前面は SetForegroundWindow まで他のアプリのまま。隠れたウィンドウの枠を変える HWND_NOTOPMOST か HWND_TOP と 0x233 (SWP_NOOWNERZORDER つき)、HWND_TOP と 0x33 は SetMenu と同じ枠を変える列を、後ろの窓を他のアプリのウィンドウにして送り、WM_WINDOWPOSCHANGED と WM_NCCALCSIZE の WINDOWPOS の旗は渡した旗に SWP_NOREDRAW・SWP_NOCLIENTSIZE・SWP_NOCLIENTMOVE を足し、HWND_NOTOPMOST と、もう重なりの先頭にあるウィンドウの HWND_TOP には SWP_NOZORDER も足したもの (0x33 は既定の IME のウィンドウや持ち主のあるウィンドウと組で動くので、その持ち主のウィンドウは先頭のままにならない)。組のあるウィンドウの 0x33 は初めに最後のエラーを 0 にする。前面で活性の見える題名の欄のある重なるウィンドウ (子もメニューも無い) への 0x233 は、WM_NCCALCSIZE と WM_WINDOWPOSCHANGED の間に WM_NCPAINT (枠と描き直しを待つ領域) と WM_ERASEBKGND (待つ領域だけに描ける DC) を送り、旗に SWP_NOREDRAW を足さない。クライアントの画素と待つ領域は残り、最後のエラーは変えない。題名の欄のあるウィンドウで最初の枠の変化なら最後に WM_GETICON を送る。見えて活性の、題名の欄がありメニューの無いポップアップでクライアントの大きさが 0 のものへの SWP_NOZORDER は、WM_WINDOWPOSCHANGING (渡した値、後ろの窓 NULL)、WM_NCCALCSIZE (wParam 1)、WM_NCPAINT (1)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (同じ値。既定の処理が WM_MOVE と WM_SIZE を送る) の順に送り、クライアントの全体を更新の領域に残して TRUE、最後のエラーは送り終えてから 0。置いた後に今と同じ長方形へもう一度置く SWP_NOZORDER は WM_WINDOWPOSCHANGING (同じ値) だけを送って TRUE、最後のエラーは変えない。@test(sake::guests swpmove::the_default_host_matches_windows) 隠れた重なるウィンドウへの SWP_NOZORDER|SWP_NOACTIVATE は MoveWindow と同じ。大きさ 0 の題名の欄のあるメニューの無いポップアップへの SWP_NOSIZE|SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE|SWP_SHOWWINDOW は、他に見えるウィンドウが無ければ、WM_WINDOWPOSCHANGING (渡した値)、WM_WINDOWPOSCHANGED (0x10001857) を送り、まだなら題名の欄のアイコンを尋ねて、活性にせずに見せる。もう見えていれば WM_WINDOWPOSCHANGING だけを送る。見えないゲストのクラスの子への HWND_TOP・HWND_BOTTOM と SWP_NOSIZE|SWP_NOMOVE|SWP_NOACTIVATE は、WM_WINDOWPOSCHANGING を送り、並びが変わるなら替えて WM_WINDOWPOSCHANGED (0x181B、親のクライアントの左上からの位置) を送って TRUE。最後のエラーは変えない。手続きが WM_WINDOWPOSCHANGING の WINDOWPOS に SWP_NOMOVE か SWP_NOSIZE を足せば、今の左上か大きさを保つ。見える子も動かし、子のある見えるウィンドウの大きさも変える。隠れた題名の欄のある (メニューの無い) 重なるウィンドウを初めて置く SWP_NOZORDER | SWP_FRAMECHANGED は、WM_WINDOWPOSCHANGING (渡した値)、WM_NCCALCSIZE (wParam 1)、最後のエラーを 0 にして Z 順の WM_WINDOWPOSCHANGING と前面にしない活性化、WM_WINDOWPOSCHANGED (SWP_NOREDRAW を足す) を送って TRUE。ウィンドウは隠れたまま活性になる。題名の欄がありメニューの無い大きさのあるポップアップは、画面の外で準備してから見せる四つの形 (体験版 47d8) も扱う: 隠れたものを画面の外へ置いて見せる HWND_NOTOPMOST と 0x559 は WM_WINDOWPOSCHANGED (0x10000D59) とまだなら WM_GETICON だけ、隠す 0x59B は WM_WINDOWPOSCHANGED (0x1D9B) だけ、今と同じ大きさの 0x10A は WM_WINDOWPOSCHANGING と他のアプリを前面に残す活性化 (もう活性なら WM_WINDOWPOSCHANGING だけ。活性で違う大きさなら続けて WM_NCCALCSIZE (0x190E) と WM_WINDOWPOSCHANGED (0x110A) を送り、左上を動かさずに大きさを変える)、HWND_TOP と 0x25 は WM_WINDOWPOSCHANGING、WM_NCCALCSIZE (0x1825)、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x825) を送って動かす。どれも初めに最後のエラーを 0 にする。見えないダイアログの中のコントロールを SWP_NOSIZE | SWP_NOMOVE | SWP_NOOWNERZORDER で同じ親の子の次に置くと TRUE で何も送らない。隠れた枠つきのウィンドウの枠を変える 0x37 (SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_FRAMECHANGED | SWP_NOACTIVATE) は、HWND_TOPMOST・HWND_NOTOPMOST・HWND_BOTTOM・HWND_TOP のどれでも、後ろの窓を渡した値のまま同じ枠を変える列を送って TRUE。@test(sake::guests swpnoz::the_default_host_matches_windows) 子の無いトップレベルの前面でない活性の見えるウィンドウを SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_HIDEWINDOW (0x97) で隠すと、WM_WINDOWPOSCHANGING (旗 0x97)・WM_WINDOWPOSCHANGED (今の位置、旗 0x20001897) を送って TRUE、活性とフォーカスと最後のエラーは変えない。隠れたウィンドウは WM_WINDOWPOSCHANGING だけで TRUE。前面で活性の見えるフォーム (題名の欄があり、子もメニューも無い) への SWP_NOZORDER|SWP_NOACTIVATE と SWP_NOMOVE を足したものは、WM_WINDOWPOSCHANGING を送り、同じ長方形なら終わる。大きさが変われば WM_NCCALCSIZE (wParam 1)・WM_NCPAINT (描いてある所を除いた領域)・WM_ERASEBKGND・WM_WINDOWPOSCHANGED を送り、クライアントの絵を左上をそろえて運び、広がった所と待っていた領域を更新の領域にする。位置だけなら WM_NCCALCSIZE を送らず、待つ領域があるときだけ WM_NCPAINT と WM_ERASEBKGND を送る。変われば最後のエラーは 0。メニューの行と題名の欄のある隠れたポップアップへの HWND_NOTOPMOST と旗 0 は、最後のエラーを 0 にし、WM_WINDOWPOSCHANGING (渡した値) と、大きさが変われば WM_NCCALCSIZE (1) を送り、活性でなければ Z 順の WM_WINDOWPOSCHANGING と前面にしない活性化を送り、長方形が変われば WM_WINDOWPOSCHANGED (変わらないものの旗と SWP_NOREDRAW、活性のままなら SWP_NOZORDER) と WM_UAHINITMENU を送って TRUE。@test(sake::guests swpmenu::the_default_host_matches_windows) 同じプロセスの別のスレッドの、題名の欄のあるメニューの無い隠れた重なるウィンドウを HWND_NOTOPMOST と 0x43 で見せると、WM_WINDOWPOSCHANGING・WM_SYNCPAINT (4。既定の処理が WM_NCPAINT と WM_ERASEBKGND を送る)・WM_WINDOWPOSCHANGED (0x10001843) を持ち主のスレッドへ一つずつ送り、全ての答えの後に TRUE。活性にも前面にもしない。見えて前面なら WM_WINDOWPOSCHANGING だけ。最後のエラーは変えない。 隠れたまま活性のウィンドウを置き直す SWP_NOZORDER|SWP_FRAMECHANGED は、WM_WINDOWPOSCHANGING (0x24)、WM_NCCALCSIZE、WM_WINDOWPOSCHANGED だけを送り、最後のエラーを変えない。替わらない位置と大きさは旗に SWP_NOMOVE|SWP_NOCLIENTMOVE、SWP_NOSIZE|SWP_NOCLIENTSIZE を足す。 隠れた枠つきのウィンドウの場所と大きさを変えながら見せる SWP_SHOWWINDOW は、WM_WINDOWPOSCHANGING・WM_NCCALCSIZE・WM_NCPAINT・WM_ERASEBKGND・WM_WINDOWPOSCHANGED (中で WM_MOVE と WM_SIZE) の一続きを送り、見えるウィンドウを同じ場所と大きさで見せ直すなら WM_WINDOWPOSCHANGING だけを送る。"
 unsupported = [
+    "User32Case::RevealInPlace",
+    "User32Case::RevealMovesVisible",
     "User32Case::MissingWindow",
     "User32Case::VisibleWindow",
     "User32Case::FirstFrameChangeInProcess",
@@ -25345,6 +25394,8 @@ unsupported = [
     "User32Case::ReshapeUncoversChild",
 ]
 verified = [
+    "unityswap.golden: move, show",
+    "unitywin.golden: move.first, move.same, move.away, show, again.same",
     "sdlwindow.golden: (setpos: begin から setpos=0x00000001 まで)",
     "sdlwindow.golden: setpos, shown",
     "sysmenuthick.golden: setwindowpos.notopmost, setwindowpos.top, second.setwindowpos.notopmost, second.setwindowpos.top",
@@ -25434,6 +25485,7 @@ unsupported = [
     "User32Case::ShowOwnedOtherStyle",
 ]
 verified = [
+    "unitywin.golden: raw.first, raw.again, default",
     "input.golden: show, show.again",
     "sdlwindow.golden: hide",
     "showframed.golden: show, update, peek, rects",
@@ -26824,6 +26876,17 @@ name = "closesocket"
 contract = "ソケットを閉じて 0 と最後のエラー 0。CloseHandle で先に閉じた番号も一度だけ成功する。下位の 2 ビットを立てた番号も閉じ、元の番号でもう一度成功する。ソケットでなければ WSAENOTSOCK、始めていなければ WSANOTINITIALISED で SOCKET_ERROR。"
 unsupported = ["Ws2_32Case::SocketHandleClosed"]
 verified = ["sockopen.golden: cold.close, udp4.close, bad.close", "sockend.golden: handle.close, handle.closesocket, event.closesocket, event.set, zero.closesocket, low_bits.closesocket, low_bits.after, open.closesocket_stopped, open.closesocket_again, open.handle"]
+
+[[api]]
+module = "ws2_32"
+name = "getaddrinfo"
+contract = "誰も答えない、よその機械の名前は、出力先へ NULL を書いて WSAHOST_NOT_FOUND を返し、最後のエラーにもする。WSAStartup の前と最後の WSACleanup の後は WSANOTINITIALISED で、出力先は変えない。"
+unsupported = [
+    "Ws2_32Case::ResolveBadPointer",
+    "Ws2_32Case::ResolveHints",
+    "Ws2_32Case::ResolveOwnName",
+]
+verified = ["netname.golden: stream, four, datagram, any, no.hints, no.service"]
 
 [[api]]
 module = "ws2_32"

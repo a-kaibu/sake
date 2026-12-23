@@ -12,6 +12,6 @@ fn ws2_resolve_hints() {
         assert!(flags == 0 && length == 0 && name == 0 && address == 0 && next == 0 && kind <= 2);
         assert!((family == 0 && protocol == 0) || (family == 2 && kind == 1 && protocol == 6));
     } else {
-        assert!(hints != [0; 8]);
+        assert!(flags | family | kind | protocol | length | name | address | next != 0);
     }
 }

@@ -548,6 +548,11 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - WM_IME_NOTIFY の数・WM_SETFOCUS のときの最後のエラー・WM_SYNCPAINT は実行ごとに変わるので、このゲストは書かない。
 - CI の実機 (Windows Server 2025) は showpoparea と同じく前面を取れない: GetForegroundWindow が自分のウィンドウでなく、WM_NCACTIVATE は 0 で、壊すときの非活性化の 4 つのメッセージが来ない。他の行は 808 と同じ (scripts/ci/windows-2025/showmoved.diff)。
 
+## 動かしながら見せる SetWindowPos (unitywin・unityswap)
+
+- 隠れた枠つきのウィンドウの場所と大きさを変えながら見せると、WM_WINDOWPOSCHANGING・WM_NCCALCSIZE・WM_NCPAINT・WM_ERASEBKGND・WM_WINDOWPOSCHANGED の一続きで動かして見せ、WM_MOVE と WM_SIZE は WM_WINDOWPOSCHANGED の中で来る。
+- 見えるウィンドウを同じ場所と大きさで見せ直すと、WM_WINDOWPOSCHANGING だけが来る。最後のエラーは 0。
+
 ## 区切りとメニューの項目の印 (guest/menusep.golden)
 
 - 資源の名前の空の項目は灰色で選べない項目 (MF_GRAYED | MF_DISABLED) になり、サブメニューでなければ区切り (MF_SEPARATOR) に

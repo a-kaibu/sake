@@ -5,8 +5,9 @@ use std::rc::Rc;
 use super::contents::Contents;
 use super::mesh::{Cull, Viewport};
 use super::output::{Compare, Merge, Test};
-use super::paint::{Action, Draw, Element, Field, Fill, Pixels, Program, Stream, Surface};
-use super::program::{Code, Step, parse};
+use super::paint::{Action, Draw, Element, Field, Fill, Pixels, Program, Stream, Slab};
+use super::program::reader::parse;
+use super::program::{Recipe, Step};
 use super::run::{LANES, Level, Machine, NONE, Register, Sampling};
 use super::texture::{Reach, Sampler, Texels, Texture};
 use crate::win::d3d11::dxbc::Stage;
@@ -50,7 +51,7 @@ fn words(stage: u32, ops: &[Vec<u32>]) -> Vec<u32> {
 }
 
 /// 位置の 0 番と値の 1 番の入力を、そのまま渡す頂点シェーダー。
-fn passes() -> Code {
+fn passes() -> Recipe {
     parse(Stage::Vertex, &words(1, &[
         op(95, &[&to(1, 0, ALL)]), op(95, &[&to(1, 1, ALL)]), op(103, &[&to(2, 0, ALL), &[1]]), op(101, &[&to(2, 1, ALL)]),
         op(54, &[&to(2, 0, ALL), &from(1, 0, SAME)]), op(54, &[&to(2, 1, ALL), &from(1, 1, SAME)]), op(62, &[]),
@@ -66,14 +67,17 @@ fn samples() -> Vec<Vec<u32>> {
 }
 
 /// 詰めた面。
-fn surface(width: u16, height: u16) -> Surface {
-    Surface { offset: 0, row: usize::from(width) * 4, width, height }
+fn surface(width: u16, height: u16) -> Slab {
+    Slab { offset: 0, row: usize::from(width) * 4, width, height }
 }
 
 /// `width`×`height` の描く先の全てを覆う、縦に反転しない二つの三角形で `pixel` を描く。
-fn square(pixel: Code, textures: Vec<(u32, Texture)>, constants: Vec<(u32, Vec<[u32; 4]>)>, [width, height]: [u16; 2]) -> Draw {
+fn square(pixel: Recipe, textures: Vec<(u32, Texture)>, constants: Vec<(u32, Vec<[u32; 4]>)>, [width, height]: [u16; 2]) -> Draw {
     let corners = [[-1.0f32, 1.0, 0.0, 0.0], [1.0, 1.0, 1.0, 0.0], [-1.0, -1.0, 0.0, 1.0], [1.0, -1.0, 1.0, 1.0]];
-    let bytes = corners.iter().flatten().flat_map(|value| value.to_le_bytes()).collect();
+    let mut bytes = Vec::new();
+    for value in corners.concat() {
+        bytes.extend(value.to_le_bytes());
+    }
     Draw {
         vertex: Program::new(Rc::new(passes()), Vec::new()),
         pixel: Program::new(Rc::new(pixel), constants),
@@ -106,11 +110,11 @@ fn fill(value: u8) -> Action {
 /// 塗りつぶしは、覆いの無いビットと面の外の行の余りを変えない。
 #[test]
 fn fills_keep_the_masked_bits() {
-    let part = Surface { offset: 4, row: 12, width: 2, height: 2 };
-    let action = Action::Fill(0, Rc::new(Fill { surfaces: vec![part, Surface { offset: 100, ..part }], pixel: vec![0xAA; 4], mask: vec![0xFF, 0x0F, 0, 0xFF] }));
+    let part = Slab { offset: 4, row: 12, width: 2, height: 2 };
+    let action = Action::Fill(0, Rc::new(Fill { surfaces: vec![part, Slab { offset: 100, ..part }], pixel: vec![0xAA; 4], mask: vec![0xFF, 0x0F, 0, 0xFF] }));
     let made = over(Contents::of(vec![0x11; 28]), false, action).bytes();
     let pixel = [0xAA, 0x1A, 0x11, 0xAA];
-    assert_eq!(made[..], [vec![0x11; 4], pixel.repeat(2), vec![0x11; 4], pixel.repeat(2)].concat());
+    assert_eq!(made[..], [vec![0x11; 4], pixel.repeat(2), vec![0x11; 4], pixel.repeat(2), vec![0x11; 4]].concat());
 }
 
 /// 溜めた命令は順に塗られ、写しは後の命令で変わらず、塗り替えた前の中身は手放す。
@@ -127,7 +131,7 @@ fn passes_paint_only_what_is_read() {
     assert_eq!([&first, &kept, &three].map(|contents| contents.bytes()[..].to_vec()), [vec![0; 16], vec![1; 16], vec![3; 16]]);
     let mut covered = over(three, true, fill(4));
     assert_eq!((covered.len(), covered.depth()), (16, 1));
-    covered.bytes_mut()[0] = 9;
+    covered.change(|bytes| bytes[0] = 9);
     assert_eq!((covered.depth(), covered.bytes()[..2].to_vec(), Contents::of(Vec::new()).len()), (0, vec![9, 4], 0));
 }
 
@@ -173,7 +177,7 @@ fn a_drawn_square_samples_an_unpainted_target() {
     assert_eq!((made.depth(), &made.bytes()[..]), (2, &expected[..]));
     // 深さの試しで落ちる画素は塗らず、深さも変えない。
     let mut hidden = Rc::try_unwrap(copy).unwrap_or_else(|_| square(passes(), Vec::new(), Vec::new(), [4, 2]));
-    hidden.deep = Some((Surface { row: 32, ..surface(4, 2) }, Test { depth: Some((Compare::Greater, true)), stencil: None }));
+    hidden.deep = Some((Slab { row: 32, ..surface(4, 2) }, Test { depth: Some((Compare::Greater, true)), stencil: None }));
     assert!(!hidden.covers());
     let targets = Contents::painted(vec![Contents::of(vec![3; 32]), Contents::of(vec![0; 64])], &[false; 2], Action::Draw(Rc::new(hidden)));
     assert!(targets[0].bytes().iter().all(|byte| *byte == 3) && targets[1].bytes().iter().all(|byte| *byte == 0));
@@ -184,7 +188,7 @@ fn a_drawn_square_samples_an_unpainted_target() {
 fn the_used_shaders_are_read() {
     let good = words(0, &samples());
     let code = parse(Stage::Pixel, &good).unwrap();
-    assert_eq!((code.views().collect::<Vec<_>>(), code.samplers().collect::<Vec<_>>(), code.constants().len(), code.steps.len()), (vec![0], vec![0], 0, 2));
+    assert_eq!((code.views(), code.samplers(), code.constants().len(), code.steps.len()), (&[0][..], &[0][..], 0, 2));
     assert_eq!(code.reads, [(1, 0), (1, 1)]);
     let mut version = good.clone();
     version[0] = 0x50;
@@ -261,7 +265,7 @@ fn a_shader_runs_every_lane() {
 /// 2×1 と 1×1 の二段の、赤が 0・200 と 100 のテクスチャ。
 fn ramp() -> (Texture, Vec<u8>) {
     let bytes = vec![0, 0, 0, 255, 200, 0, 0, 255, 100, 0, 0, 255];
-    (Texture { memory: Contents::of(bytes.clone()), texels: Texels::Rgba, levels: vec![surface(2, 1), Surface { offset: 8, ..surface(1, 1) }] }, bytes)
+    (Texture { memory: Contents::of(bytes.clone()), texels: Texels::Rgba, levels: vec![surface(2, 1), Slab { offset: 8, ..surface(1, 1) }] }, bytes)
 }
 
 /// 座標 `u` と段 `lod` の標本の赤。

@@ -9,7 +9,7 @@
 
 use super::contents::Contents;
 use super::math;
-use super::paint::Surface;
+use super::paint::Slab;
 use super::program::PARTS;
 use super::run::{ACROSS, Lane, Level, NONE, Register};
 use crate::guest::host_len;
@@ -45,7 +45,7 @@ pub(in crate::win) struct Texture {
     /// テクセルの並び。
     pub(in crate::win) texels: Texels,
     /// 見える段の面。大きい順。
-    pub(in crate::win) levels: Vec<Surface>,
+    pub(in crate::win) levels: Vec<Slab>,
 }
 
 /// 外の座標の扱い (D3D11_TEXTURE_ADDRESS_MODE)。
@@ -92,7 +92,7 @@ impl Reach {
     ///
     /// 篩型で絞らない: 番号はどの値でも (内へ写す)
     #[flux_rs::spec(fn(Self, i32, u16) -> Option<u32>)]
-    fn index(self, index: i32, len: u16) -> Option<u32> {
+    pub(super) fn index(self, index: i32, len: u16) -> Option<u32> {
         let len = u32::from(len);
         if index >= 0 && index.unsigned_abs() < len {
             return Some(index.unsigned_abs());
@@ -138,6 +138,8 @@ trait Mixed: Copy {
     ///
     /// # 契約
     /// - 後: 冒頭の規則の混ぜ
+    ///
+    /// 篩型で絞らない: 割合と色はどの値でも (丸めは桁あふれしない広い型で行う)
     #[flux_rs::spec(fn(Self, Self, i32) -> Self)]
     fn toward(self, other: Self, share: i32) -> Self;
 }
@@ -213,10 +215,10 @@ impl Sampler {
     /// - 後: 足す値と範囲を適用した段。混ぜないなら一番近い段 @test(levels_stay_in_the_range)
     ///
     /// 篩型で絞らない: 値はどの値でも (範囲に収める)
-    #[flux_rs::spec(fn(&Self, f32, usize) -> Chosen)]
-    fn choose(&self, lod: f32, count: usize) -> Chosen {
+    #[flux_rs::spec(fn(&Self, f32, u16) -> Chosen)]
+    fn choose(&self, lod: f32, count: u16) -> Chosen {
         let [least, most] = self.range;
-        let last = math::from_uint(u32::try_from(count).unwrap_or(1)) - 1.0;
+        let last = f32::from(count.saturating_sub(1));
         let lod = (lod + self.bias).max(least).min(most);
         let step = floor(lod.max(0.0).min(last) * 256.0);
         let [_, _, between] = self.blends;
@@ -256,7 +258,7 @@ struct Sheet<'a> {
     /// 資源のバイト。
     bytes: &'a [u8],
     /// 面。
-    surface: Surface,
+    surface: Slab,
 }
 
 impl Sheet<'_> {
@@ -280,7 +282,7 @@ impl Sheet<'_> {
     /// 篩型で絞らない: 座標はどの値でも
     #[flux_rs::spec(fn<T, F>(&Self, [f32; _], bool, [Reach; _], F) -> Four<T>)]
     fn sample<T: Mixed, F: Fn(&Self, Option<(u32, u32)>) -> Four<T>>(&self, [u, v]: [f32; 2], blends: bool, reach: [Reach; 2], load: F) -> Four<T> {
-        let Surface { width, height, .. } = self.surface;
+        let Slab { width, height, .. } = self.surface;
         let [across, down] = reach;
         let (x, y) = (u * f32::from(width), v * f32::from(height));
         if !blends {
@@ -310,11 +312,12 @@ impl Texture {
             Level::Slopes => slopes(at, [f32::from(first.width), f32::from(first.height)]),
             Level::Given(lods) => lods.map(f32::from_bits),
         };
+        let count = self.levels.iter().fold(0, |count: u16, _| count.saturating_add(1));
         let [u, v, _, _] = at;
         let [red, green, blue, alpha] = &mut made;
         let into = red.iter_mut().zip(green).zip(blue.iter_mut().zip(alpha));
         for (((u, v), lod), ((red, green), (blue, alpha))) in u.iter().zip(v).zip(lods).zip(into) {
-            let chosen = sampler.choose(lod, self.levels.len());
+            let chosen = sampler.choose(lod, count);
             let value = self.lane(bytes, sampler, [*u, *v].map(f32::from_bits), chosen);
             [*red, *green, *blue, *alpha] = value.map(f32::to_bits);
         }
@@ -377,7 +380,7 @@ impl Texture {
         let [smaller, larger, _] = sampler.blends;
         let blends = if chosen.larger { larger } else { smaller };
         let sheet = |level: usize| {
-            let surface = self.levels.get(level).or(self.levels.last()).copied().unwrap_or(Surface { offset: 0, row: 0, width: 1, height: 1 });
+            let surface = self.levels.get(level).or(self.levels.last()).copied().unwrap_or(Slab { offset: 0, row: 0, width: 1, height: 1 });
             Sheet { bytes, surface }
         };
         let near = sheet(chosen.level).sample(at, blends, sampler.reach, &load);
@@ -396,5 +399,5 @@ impl Texture {
 /// 篩型で絞らない: 値は 0 から 32640 (外は端)
 #[flux_rs::spec(fn(i32) -> f32)]
 fn share(value: i32) -> f32 {
-    mixed_share(u16::try_from(value).unwrap_or(0))
+    mixed_share(math::short(i64::from(value)))
 }

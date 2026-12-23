@@ -96,7 +96,10 @@ pub(in crate::win) fn layout(unit: Unit, size: [u32; 3], mips: u32, array: u32) 
 pub(in crate::win) fn read(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id, offset: u32, len: u32) -> Result<Vec<u8>, End> {
     // 塗った中身は資源が持ち続けるので、続けて読んでも塗るのは一度。
     let base = match &mut ctx.dll_mut().resource_mut(id)?.memory {
-        Memory::Host(contents) => return cut(contents.bytes_mut(), offset, len).map(<[u8]>::to_vec).ok_or(outside()),
+        Memory::Host(contents) => {
+            contents.settle();
+            return cut(&contents.bytes(), offset, len).map(<[u8]>::to_vec).ok_or(outside());
+        }
         Memory::Guest(base) => *base,
     };
     needs::read_surface(ctx, base, offset, len)
@@ -115,10 +118,11 @@ pub(in crate::win) fn read(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id, offset: u32, len
 pub(in crate::win) fn write(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id, offset: u32, bytes: &[u8]) -> Result<(), End> {
     let base = match &mut ctx.dll_mut().resource_mut(id)?.memory {
         Memory::Host(contents) => {
-            let all = contents.bytes_mut();
-            let place = usize::try_from(offset).ok().and_then(|start| all.get_mut(start..start.checked_add(bytes.len())?));
-            place.ok_or(outside())?.copy_from_slice(bytes);
-            return Ok(());
+            return contents.change(|all| {
+                let place = usize::try_from(offset).ok().and_then(|start| all.get_mut(start..start.checked_add(bytes.len())?));
+                place.ok_or(outside())?.copy_from_slice(bytes);
+                Ok(())
+            });
         }
         Memory::Guest(base) => *base,
     };

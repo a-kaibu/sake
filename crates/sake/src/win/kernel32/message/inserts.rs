@@ -43,7 +43,7 @@ pub(super) enum Part {
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&[u16]) -> Option<(u32, &[u16])>)]
 fn number(text: &[u16]) -> Option<(u32, &[u16])> {
-    let digit = |unit: &u16| char::from_u32(u32::from(*unit)).and_then(|unit| unit.to_digit(10));
+    let digit = |unit: &u16| u8::try_from(*unit).ok().and_then(|unit| char::from(unit).to_digit(10));
     let (first, rest) = text.split_first()?;
     let first = digit(first).filter(|value| *value != 0)?;
     match rest.split_first().and_then(|(unit, rest)| Some((digit(unit)?, rest))) {

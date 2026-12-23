@@ -18,7 +18,7 @@ use crate::win::dxgi::object::{Kind, make, put};
 use crate::win::dxgi::{Dxgi, S_FALSE};
 use crate::win::ole32::com::S_OK;
 use crate::win::shading;
-use crate::win::shading::program::Code;
+use crate::win::shading::program::Recipe;
 
 /// D3D11_FORMAT_SUPPORT_IA_VERTEX_BUFFER。
 const VERTEX: u32 = 2;
@@ -38,7 +38,7 @@ pub(in crate::win) struct Shader {
     /// 段。
     pub(in crate::win) stage: Stage,
     /// 実行できる命令。答えを確かめていない命令があれば `None` (描くときに止まる)。
-    pub(super) code: Option<Rc<Code>>,
+    pub(super) code: Option<Rc<Recipe>>,
 }
 
 /// 頂点の並びの、入力のレジスタに写す一つの要素。
@@ -99,7 +99,7 @@ fn create(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (this, c
     if out == 0 {
         return Ok(Reply::Return(S_FALSE));
     }
-    let made = make(ctx, Kind::Child(Child::Shader(Shader { stage, code: shading::program::parse(stage, &found.words).map(Rc::new) })), vec![device], Vec::new())?;
+    let made = make(ctx, Kind::Child(Child::Shader(Shader { stage, code: shading::program::reader::parse(stage, &found.words).map(Rc::new) })), vec![device], Vec::new())?;
     put(ctx, api, out, &made.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }

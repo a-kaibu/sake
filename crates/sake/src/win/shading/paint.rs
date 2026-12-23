@@ -6,16 +6,17 @@ use std::ops::Range;
 use std::rc::Rc;
 
 use super::contents::Painter;
+use super::math::short;
 use super::mesh::{Corner, Cull, Face, Viewport, faces};
 use super::output::{Deep, Merge, Test};
-use super::program::{Code, PARTS, System};
+use super::program::{Recipe, PARTS, System};
 use super::run::{ACROSS, LANES, Level, Machine, NONE, Register, Sampling};
 use super::texture::{Sampler, Texture};
 use crate::guest::host_len;
 
 /// 描く先の並びの中の、二次元の面。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) struct Surface {
+pub(in crate::win) struct Slab {
     /// 最初の行の先頭。
     pub(in crate::win) offset: usize,
     /// 行の歩幅。
@@ -26,7 +27,7 @@ pub(in crate::win) struct Surface {
     pub(in crate::win) height: u16,
 }
 
-impl Surface {
+impl Slab {
     /// 一画素 `size` バイトの行 `y` の、列 `columns` のバイト。
     ///
     /// # 契約
@@ -46,7 +47,7 @@ impl Surface {
 #[derive(Clone, Debug)]
 pub(in crate::win) struct Fill {
     /// 塗る面。
-    pub(in crate::win) surfaces: Vec<Surface>,
+    pub(in crate::win) surfaces: Vec<Slab>,
     /// 画素のバイト。
     pub(in crate::win) pixel: Vec<u8>,
     /// 書くビット。
@@ -96,6 +97,8 @@ impl Pixels {
     ///
     /// # 契約
     /// - 後: 並びの一画素の大きさ
+    ///
+    /// 篩型で絞らない: 並びごとに定まった値
     #[flux_rs::spec(fn(Self) -> usize)]
     const fn size(self) -> usize {
         match self {
@@ -140,7 +143,7 @@ pub(in crate::win) struct Stream {
 #[derive(Clone, Debug)]
 pub(in crate::win) struct Program {
     /// 命令。
-    code: Rc<Code>,
+    code: Rc<Recipe>,
     /// 定数のバッファの口ごとの中身。
     constants: Vec<Vec<[u32; PARTS]>>,
 }
@@ -150,8 +153,8 @@ impl Program {
     ///
     /// # 契約
     /// - 後: 組の無い口は 0 を読む @test(a_drawn_square_samples_an_unpainted_target)
-    #[flux_rs::spec(fn(Rc<Code>, Vec<(u32, Vec<[u32; _]>)>) -> Self)]
-    pub(in crate::win) fn new(code: Rc<Code>, constants: Vec<(u32, Vec<[u32; PARTS]>)>) -> Self {
+    #[flux_rs::spec(fn(Rc<Recipe>, Vec<(u32, Vec<[u32; _]>)>) -> Self)]
+    pub(in crate::win) fn new(code: Rc<Recipe>, constants: Vec<(u32, Vec<[u32; PARTS]>)>) -> Self {
         Program { code, constants: placed(constants) }
     }
 }
@@ -160,6 +163,8 @@ impl Program {
 ///
 /// # 契約
 /// - 後: 組の無い番号は既定の値 @test(a_drawn_square_samples_an_unpainted_target)
+///
+/// 篩型で絞らない: 語はどの値でも (欠けた要素を埋めるだけ)
 #[flux_rs::spec(fn<T>(Vec<(u32, T)>) -> Vec<T>)]
 fn placed<T: Default>(pairs: Vec<(u32, T)>) -> Vec<T> {
     let mut made = Vec::new();
@@ -203,11 +208,11 @@ pub(in crate::win) struct Draw {
     /// 手前と奥でも切るか。
     pub(in crate::win) clips: bool,
     /// 描く先の面と並び。
-    pub(in crate::win) color: (Surface, Pixels),
+    pub(in crate::win) color: (Slab, Pixels),
     /// 描く先への書き方。
     pub(in crate::win) merge: Merge,
     /// 深さの面と、試し方。
-    pub(in crate::win) deep: Option<(Surface, Test)>,
+    pub(in crate::win) deep: Option<(Slab, Test)>,
 }
 
 /// 描く先に塗る命令。描く先は色、在れば深さの順。
@@ -224,6 +229,8 @@ impl Action {
     ///
     /// # 契約
     /// - 後: 標本する資源の深さの一番大きいもの @test(a_drawn_square_samples_an_unpainted_target)
+    ///
+    /// 篩型で絞らない: 連なりの深さはどの値でも (大きい方を選ぶだけ)
     #[flux_rs::spec(fn(&Self) -> usize)]
     pub(super) fn depth(&self) -> usize {
         match self {
@@ -292,6 +299,8 @@ impl Sampling for Nothing {
     ///
     /// # 契約
     /// - 後: 0
+    ///
+    /// 篩型で絞らない: 座標と口はどの値でも (外の番号は拒むか端へ写す)
     #[flux_rs::spec(fn(&Self, usize, usize, &Register, Level) -> Register)]
     fn sample(&self, _view: usize, _sampler: usize, _at: &Register, _level: Level<'_>) -> Register {
         [NONE; PARTS]
@@ -312,6 +321,8 @@ impl Sampling for Sheets<'_> {
     ///
     /// # 契約
     /// - 後: 結び付けていない口は 0 @test(a_drawn_square_samples_an_unpainted_target)
+    ///
+    /// 篩型で絞らない: 座標と口はどの値でも (外の番号は拒むか端へ写す)
     #[flux_rs::spec(fn(&Self, usize, usize, &Register, Level) -> Register)]
     fn sample(&self, view: usize, sampler: usize, at: &Register, level: Level<'_>) -> Register {
         let (Some(Some((texture, bytes))), Some(Some(sampler))) = (self.textures.get(view), self.samplers.get(sampler)) else { return [NONE; PARTS] };
@@ -430,17 +441,15 @@ impl Draw {
         let mut machine = Machine::new(&self.pixel.code, &self.pixel.constants);
         let [across, down] = &self.bounds;
         self.each(|face| {
-            let front = face.clockwise != self.counter;
             let rows = face.outline.rows(i64::from(down.end));
-            let first = u16::try_from(rows.start).unwrap_or(0).max(down.start) & !1;
-            for top in (first..u16::try_from(rows.end).unwrap_or(down.end).min(down.end)).step_by(2) {
+            let first = short(rows.start).max(down.start) & !1;
+            for top in (first..short(rows.end).min(down.end)).step_by(2) {
                 let spans = [top, top.saturating_add(1)].map(|y| {
                     if !down.contains(&y) {
                         return 0..0;
                     }
                     let span = face.outline.span(i64::from(y), i64::from(across.end));
-                    let edge = |at: i64| u16::try_from(at).unwrap_or(0);
-                    edge(span.start).max(across.start)..edge(span.end)
+                    short(span.start).max(across.start)..short(span.end)
                 });
                 let mut reach = u16::MAX..0;
                 for span in &spans {
@@ -449,7 +458,7 @@ impl Draw {
                     }
                 }
                 for left in (reach.start & !7..reach.end).step_by(ACROSS) {
-                    self.block((face, front), [left, top], &spans, (&mut machine, &sheets), (color, deep));
+                    self.block(face, ([left, top], &spans), &sheets, &mut machine, color, deep);
                 }
             }
         });
@@ -462,11 +471,12 @@ impl Draw {
     /// - 変える: machine, color, deep
     ///
     /// 篩型で絞らない: 位置はどの値でも (面の外は塗らない)
-    #[flux_rs::spec(fn(&Self, (&Face, bool), [u16; _], &[Range<u16>; _], (&mut Machine, &Sheets), (&mut [u8], &mut [u8])))]
-    fn block(&self, (face, front): (&Face, bool), corner: [u16; 2], spans: &[Range<u16>; 2], (machine, sheets): (&mut Machine<'_>, &Sheets<'_>), (color, deep): (&mut [u8], &mut [u8])) {
-        let places = Block(corner);
+    #[flux_rs::spec(fn(&Self, &Face, ([u16; _], &[Range<u16>; _]), &Sheets, &mut Machine, &mut [u8], &mut [u8]))]
+    fn block(&self, face: &Face, (corner, spans): ([u16; 2], &[Range<u16>; 2]), sheets: &Sheets<'_>, machine: &mut Machine<'_>, color: &mut [u8], deep: &mut [u8]) {
+        let front = face.clockwise != self.counter;
+        let places = Quads(corner);
         let mut wanted = [false; LANES];
-        for ((wanted, [x, y]), row) in wanted.iter_mut().zip(places.each()).zip(Block::ROWS) {
+        for ((wanted, [x, y]), row) in wanted.iter_mut().zip(places.each()).zip(Quads::ROWS) {
             *wanted = spans.get(row).is_some_and(|span| span.contains(&x)) && y >= corner[1];
         }
         let code = &self.pixel.code;
@@ -532,9 +542,9 @@ impl Draw {
 
 /// 一度に進める画素の組の、左上の画素。
 #[derive(Clone, Copy, Debug)]
-struct Block([u16; 2]);
+struct Quads([u16; 2]);
 
-impl Block {
+impl Quads {
     /// 並びの番号ごとの、組の中の行。
     const ROWS: [usize; LANES] = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1];
 
@@ -544,7 +554,7 @@ impl Block {
     /// - 後: 上の行の左から [`ACROSS`] 個、下の行の左から [`ACROSS`] 個 @test(a_drawn_square_samples_an_unpainted_target)
     #[flux_rs::spec(fn(Self) -> [[u16; _]; _])]
     fn each(self) -> [[u16; 2]; LANES] {
-        let Block([left, top]) = self;
+        let Quads([left, top]) = self;
         let mut made = [[left, top]; LANES];
         for (row, y) in made.chunks_mut(ACROSS).zip([top, top.saturating_add(1)]) {
             for (place, more) in row.iter_mut().zip(0..) {

@@ -2040,6 +2040,24 @@ kani = "d3d11_uint8_truncates"
 domain = "全ての 32 ビットの単精度の値"
 
 [[check]]
+apis = ["d3d11!ID3D11DeviceContext2::Draw", "d3d11!ID3D11DeviceContext2::DrawIndexed"]
+clauses = []
+kani = "shading_compares"
+domain = "全ての比べ方の番号と任意の単精度の値の組 (NaN と無限も)。塗った画素は guest/d3d11draw.c の縦断試験。"
+
+[[check]]
+apis = ["d3d11!ID3D11DeviceContext2::Draw", "d3d11!ID3D11DeviceContext2::DrawIndexed"]
+clauses = []
+kani = "shading_reach_stays_inside"
+domain = "全ての外の扱いの番号と 32 ビットのテクセルの番号、長さ 1・3・1024・16384。"
+
+[[check]]
+apis = ["d3d11!ID3D11DeviceContext2::Draw", "d3d11!ID3D11DeviceContext2::DrawIndexed"]
+clauses = []
+kani = "shading_stencils"
+domain = "全てのステンシルの書き方の番号と 8 ビットの値の組。"
+
+[[check]]
 apis = ["d3d11!ID3D11DeviceContext2::Map", "d3d11!ID3D11DeviceContext2::Unmap"]
 clauses = []
 kani = "d3d11_map_kinds"
@@ -2934,6 +2952,12 @@ apis = ["dxgi!IDXGIFactory2::CreateSwapChainForHwnd", "dxgi!IDXGISwapChain3::Res
 clauses = []
 kani = "dxgi_chain_formats"
 domain = "全ての 32 ビットの形の番号"
+
+[[check]]
+apis = ["dxgi!IDXGIOutput::GetDisplayModeList"]
+clauses = []
+kani = "dxgi_mode_listing"
+domain = "全ての 32 ビットの形と旗。一覧の書き込みは guest/dxgimodes.c の縦断試験。"
 
 [[check]]
 apis = ["dxgi!IDXGISwapChain3::Present"]
@@ -4478,6 +4502,12 @@ apis = ["kernel32!FormatMessageA"]
 clauses = []
 kani = "message_cut_rules"
 domain = "A 版で切る所が一バイトの文字の始まりか"
+
+[[check]]
+apis = ["kernel32!FormatMessageW"]
+clauses = []
+kani = "message_given_rules"
+domain = "渡した文の頼みの全ての 32 ビットの旗。差し込みは guest/fmtinsert.c の縦断試験。"
 
 [[check]]
 apis = ["kernel32!FreeLibrary", "kernel32!FreeLibraryAndExitThread"]
@@ -8559,6 +8589,12 @@ domain = "全ての様式と真偽の組"
 [[check]]
 apis = ["user32!SetWindowPos"]
 clauses = []
+kani = "user_reveal_shape"
+domain = "動かしながら見せる長方形の全ての 32 ビットの四辺。送る列は guest/unitywin.c・unityswap.c の縦断試験。"
+
+[[check]]
+apis = ["user32!SetWindowPos"]
+clauses = []
 kani = "user_shown_move_case"
 domain = "SetWindowPos の SWP_NOZORDER の測った形"
 
@@ -9004,6 +9040,12 @@ apis = ["ws2_32!WSAStartup", "ws2_32!WSACleanup", "ws2_32!WSAGetLastError"]
 clauses = []
 kani = "ws2_startup_versions"
 domain = "WSAStartup の版の決め方"
+
+[[check]]
+apis = ["ws2_32!getaddrinfo"]
+clauses = []
+kani = "ws2_resolve_hints"
+domain = "引き方の八つの語の全ての値。名前の読み取りと出力先は guest/netname.c の縦断試験。"
 
 [[check]]
 apis = ["ws2_32!getsockopt", "ws2_32!setsockopt", "ws2_32!ioctlsocket", "ws2_32!getsockname", "ws2_32!getpeername"]
