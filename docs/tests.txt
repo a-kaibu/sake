@@ -1717,7 +1717,6 @@ sake::guest guest::lengths_convert_without_loss
 sake::guest guest::little_endian_lists_join_their_bytes
 sake::guest guest::page_lengths_are_whole_pages
 sake::guest guest::ranges_start_at_the_address
-sake::guests a_guest_too_long_to_repeat_is_refused
 sake::guests abort::any_working_host_matches_windows
 sake::guests abort::the_default_host_matches_windows
 sake::guests accel::any_working_host_matches_windows
@@ -3251,6 +3250,8 @@ sake::guests lcmapsize::any_working_host_matches_windows
 sake::guests lcmapsize::the_default_host_matches_windows
 sake::guests lfile::any_working_host_matches_windows
 sake::guests lfile::the_default_host_matches_windows
+sake::guests listed::a_guest_too_long_to_repeat_is_refused
+sake::guests listed::the_supplied_fonts_are_the_installed_families
 sake::guests loadaudio::any_working_host_matches_windows
 sake::guests loadaudio::the_default_host_matches_windows
 sake::guests loadbitmap::any_working_host_matches_windows
@@ -4082,7 +4083,6 @@ sake::guests texttable::any_working_host_matches_windows
 sake::guests texttable::the_default_host_matches_windows
 sake::guests textwide::any_working_host_matches_windows
 sake::guests textwide::the_default_host_matches_windows
-sake::guests the_supplied_fonts_are_the_installed_families
 sake::guests thickframe::any_working_host_matches_windows
 sake::guests thickframe::the_default_host_matches_windows
 sake::guests threadexit::any_working_host_matches_windows
