@@ -57,6 +57,8 @@ pub(in crate::win) enum Class {
     MMDeviceEnumerator,
     /// CLSID_FilterGraph {E436EBB3-524F-11CE-9F53-0020AF0BA770}。
     FilterGraph,
+    /// CLSID_WICImagingFactory1 {CACAF262-9370-4615-A13B-9F5539DA4C0A} と CLSID_WICImagingFactory2 {317D06E8-5F24-433D-BDF7-79CE68D8ABC2}。
+    ImagingFactory,
 }
 
 /// CLSID_DirectSound の 16 バイト (Data1・Data2・Data3 は小さい桁から)。
@@ -69,6 +71,10 @@ const CLSID_WBEM_LOCATOR: [u8; 16] = guid(0x4590_F811, 0x1D3A, 0x11D0, [0x89, 0x
 const CLSID_MM_DEVICE_ENUMERATOR: [u8; 16] = guid(0xBCDE_0395, 0xE52F, 0x467C, [0x8E, 0x3D, 0xC4, 0x57, 0x92, 0x91, 0x69, 0x2E]);
 /// CLSID_FilterGraph の 16 バイト。
 const CLSID_FILTER_GRAPH: [u8; 16] = [0xB3, 0xEB, 0x36, 0xE4, 0x4F, 0x52, 0xCE, 0x11, 0x9F, 0x53, 0x00, 0x20, 0xAF, 0x0B, 0xA7, 0x70];
+/// CLSID_WICImagingFactory1 の 16 バイト。
+const CLSID_IMAGING_FACTORY1: [u8; 16] = [0x62, 0xF2, 0xCA, 0xCA, 0x70, 0x93, 0x15, 0x46, 0xA1, 0x3B, 0x9F, 0x55, 0x39, 0xDA, 0x4C, 0x0A];
+/// CLSID_WICImagingFactory2 の 16 バイト。
+const CLSID_IMAGING_FACTORY2: [u8; 16] = [0xE8, 0x06, 0x7D, 0x31, 0x24, 0x5F, 0x3D, 0x43, 0xBD, 0xF7, 0x79, 0xCE, 0x68, 0xD8, 0xAB, 0xC2];
 
 impl Class {
     /// CLSID のクラス。
@@ -86,6 +92,7 @@ impl Class {
             CLSID_WBEM_LOCATOR => Some(Class::WbemLocator),
             CLSID_MM_DEVICE_ENUMERATOR => Some(Class::MMDeviceEnumerator),
             CLSID_FILTER_GRAPH => Some(Class::FilterGraph),
+            CLSID_IMAGING_FACTORY1 | CLSID_IMAGING_FACTORY2 => Some(Class::ImagingFactory),
             _ => None,
         }
     }
@@ -93,12 +100,13 @@ impl Class {
     /// サーバの DLL を載せる動作。
     ///
     /// # 契約
-    /// - 後: WbemLocator は [`Deed::WmiLocator`]、MMDeviceEnumerator は [`Deed::SoundEnumerator`]、DirectSound と DirectSound8 は [`Deed::SoundClass`]、フィルタグラフは [`Deed::GraphClass`] @test(sake::guests commods::the_default_host_matches_windows) @test(sake::guests wmimods::the_default_host_matches_windows)
+    /// - 後: WbemLocator は [`Deed::WmiLocator`]、MMDeviceEnumerator は [`Deed::SoundEnumerator`]、DirectSound と DirectSound8 は [`Deed::SoundClass`]、フィルタグラフは [`Deed::GraphClass`]、WIC の工場は [`Deed::ImagingClass`] @test(sake::guests wicmods::the_default_host_matches_windows) @test(sake::guests commods::the_default_host_matches_windows) @test(sake::guests wmimods::the_default_host_matches_windows)
     #[flux_rs::spec(fn(Self) -> Deed)]
     const fn deed(self) -> Deed {
         match self {
             Class::DirectSound | Class::DirectSound8 => Deed::SoundClass,
             Class::FilterGraph => Deed::GraphClass,
+            Class::ImagingFactory => Deed::ImagingClass,
             Class::WbemLocator => Deed::WmiLocator,
             Class::MMDeviceEnumerator => Deed::SoundEnumerator,
         }
@@ -107,24 +115,36 @@ impl Class {
     /// 作り手を呼んだ後の最後のエラー。
     ///
     /// # 契約
-    /// - 後: フィルタグラフは 0。他は、クラスを探す途中の名残の ERROR_SXS_KEY_NOT_FOUND @test(sake::guests comdsound::the_default_host_matches_windows) @test(sake::guests comgraph::the_default_host_matches_windows) @kani(ole32_class_rules)
+    /// - 後: フィルタグラフは 0。他は、クラスを探す途中の名残の ERROR_SXS_KEY_NOT_FOUND @test(sake::guests comdsound::the_default_host_matches_windows) @test(sake::guests comgraph::the_default_host_matches_windows) @test(sake::guests wicfactory::the_default_host_matches_windows) @kani(ole32_class_rules)
     const fn error_after(self) -> WinError {
         match self {
-            Class::DirectSound | Class::DirectSound8 | Class::WbemLocator | Class::MMDeviceEnumerator => WinError::SXS_KEY_NOT_FOUND,
+            Class::DirectSound | Class::DirectSound8 | Class::WbemLocator | Class::MMDeviceEnumerator | Class::ImagingFactory => WinError::SXS_KEY_NOT_FOUND,
             Class::FilterGraph => WinError::SUCCESS,
         }
     }
 
-    /// 進程内のサーバの集約を断るクラスか。
+    /// 外側のオブジェクトを渡したとき (集約) の扱い。
     ///
     /// # 契約
-    /// - 後: DirectSound は真。他は集約の答えを測っていないので偽 @test(sake::guests comdsound::the_default_host_matches_windows) @kani(ole32_class_rules)
-    const fn refuses_aggregation(self) -> bool {
+    /// - 後: DirectSound は断り、WIC の工場は外側を見ずに普通の物を作る。他は測っていない @test(sake::guests comdsound::the_default_host_matches_windows) @test(sake::guests wicfactory::the_default_host_matches_windows) @kani(ole32_class_rules)
+    const fn aggregation(self) -> Aggregation {
         match self {
-            Class::DirectSound | Class::DirectSound8 => true,
-            Class::FilterGraph | Class::WbemLocator | Class::MMDeviceEnumerator => false,
+            Class::DirectSound | Class::DirectSound8 => Aggregation::Refused,
+            Class::FilterGraph | Class::WbemLocator | Class::MMDeviceEnumerator => Aggregation::Unmeasured,
+            Class::ImagingFactory => Aggregation::Ignored,
         }
     }
+}
+
+/// クラスの集約の扱い。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Aggregation {
+    /// CLASS_E_NOAGGREGATION で断る。
+    Refused,
+    /// 外側を見ずに、集約しない物を作る。
+    Ignored,
+    /// 測っていない。
+    Unmeasured,
 }
 
 /// CLSCTX の、測った値。
@@ -244,34 +264,34 @@ fn co_create_instance(ctx: &mut Ctx<'_, '_, Ole32>, (clsid, outer, context, iid,
     let (answer, object, error) = match refused {
         Some(Refusal::NullOut) => return Ok(Reply::Return(Refusal::NullOut.answer())),
         Some(Refusal::NotInitialized) => (Refusal::NotInitialized.answer(), 0, first.then_some(WinError::SUCCESS)),
-        Some(refused @ (Refusal::NotRegistered(_) | Refusal::NoAggregation)) => {
-            let error = if let Refusal::NotRegistered(error) = refused {
-                error
-            } else {
-                let class = Class::of(&read_guid(ctx, API, clsid)?).ok_or(unsupported(API, Ole32Case::UnknownClass))?;
-                if !class.refuses_aggregation() {
-                    return Err(unsupported(API, Ole32Case::UnmeasuredActivation));
-                }
-                WinError::SXS_KEY_NOT_FOUND
-            };
+        Some(Refusal::NotRegistered(error)) => {
             // クラスを探すまでに載せる DLL は測っていない。
             ctx.parts().1.deeds.mark(Deed::Unmeasured);
-            (refused.answer(), 0, Some(error))
+            (REGDB_E_CLASSNOTREG, 0, Some(error))
         }
-        None => {
+        aggregated @ (None | Some(Refusal::NoAggregation)) => {
             let class = Class::of(&read_guid(ctx, API, clsid)?).ok_or(unsupported(API, Ole32Case::UnknownClass))?;
-            let wanted = read_guid(ctx, API, iid)?;
-            let made = match class {
-                Class::DirectSound => super::needs::make_sound_device(ctx, false, wanted)?,
-                Class::DirectSound8 => super::needs::make_sound_device(ctx, true, wanted)?,
-                Class::WbemLocator => super::wmi::activate(ctx, API, wanted)?,
-                Class::MMDeviceEnumerator => super::needs::find_sound_endpoints(ctx, API, wanted)?,
-                Class::FilterGraph => super::needs::make_filter_graph(ctx, API, wanted)?,
-            };
-            ctx.parts().1.deeds.mark(Deed::ClassSearch);
-            ctx.parts().1.deeds.mark(class.deed());
-            ctx.dll_mut().co_init.loaded_server();
-            (made.map_or(E_NOINTERFACE, |_| S_OK), made.unwrap_or(0), Some(class.error_after()))
+            match (aggregated.map(|_| ()), class.aggregation()) {
+                (Some(()), Aggregation::Refused) => {
+                    ctx.parts().1.deeds.mark(Deed::Unmeasured);
+                    (CLASS_E_NOAGGREGATION, 0, Some(WinError::SXS_KEY_NOT_FOUND))
+                }
+                (Some(()), Aggregation::Unmeasured) => return Err(unsupported(API, Ole32Case::UnmeasuredActivation)),
+                (None, _) | (Some(()), Aggregation::Ignored) => {
+                    let wanted = read_guid(ctx, API, iid)?;
+                    let made = match class {
+                        Class::DirectSound => super::needs::make_sound_device(ctx, false, wanted)?,
+                        Class::DirectSound8 => super::needs::make_sound_device(ctx, true, wanted)?,
+                        Class::WbemLocator => super::wmi::activate(ctx, API, wanted)?,
+                        Class::MMDeviceEnumerator => super::needs::find_sound_endpoints(ctx, API, wanted)?,
+                        Class::FilterGraph => super::needs::make_filter_graph(ctx, API, wanted)?,
+                        Class::ImagingFactory => super::needs::make_imaging_factory(ctx, API, wanted)?,
+                    };
+                    ctx.parts().1.deeds.mark(Deed::ClassSearch);
+                    ctx.parts().1.deeds.mark(class.deed());
+                    (made.map_or(E_NOINTERFACE, |_| S_OK), made.unwrap_or(0), Some(class.error_after()))
+                }
+            }
         }
     };
     com_out(ctx.process(), ctx.env(), API, out, &object.to_le_bytes())?;

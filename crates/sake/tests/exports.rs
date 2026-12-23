@@ -23,6 +23,7 @@ const GOLDENS: &[(&str, &[u8])] = &[
     ("guest/exportsnet.golden", kit::EXPORTSNET_GOLDEN),
     ("guest/exportsux.golden", kit::EXPORTSUX_GOLDEN),
     ("guest/exportsvfw.golden", kit::EXPORTSVFW_GOLDEN),
+    ("guest/exportswic.golden", kit::EXPORTSWIC_GOLDEN),
     ("guest/exportsxaudio.golden", kit::EXPORTSXAUDIO_GOLDEN),
     ("guest/exportsxinput.golden", kit::EXPORTSXINPUT_GOLDEN),
 ];

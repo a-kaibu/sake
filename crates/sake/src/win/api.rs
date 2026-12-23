@@ -16,7 +16,6 @@ use crate::end::{End, Unsupported};
 use crate::win::cases::Case;
 use crate::guest::Va;
 
-
 /// 引数の数の上限 (CreateFontA の 14)。[`api!`] は表の行ごとに、引数の数がこれを超えないことをコンパイルで確かめる。
 pub const MAX_ARGS: usize = 14;
 // 表の行の引数の数 (crate::win::ctx の arg_byte) は数の下位のバイトを数とする。
@@ -101,6 +100,8 @@ pub enum Dll {
     Oleaut32,
     /// OpenGL 1.1 のソフトウェアの実装と描画の文脈 (wgl)。
     Opengl32,
+    /// 画像の読み書きと変換 (WIC)。
+    Windowscodecs,
     /// DirectShow のフィルタグラフ。
     Quartz,
     /// sake の C のランタイム (sake-crt) が呼ぶ sake 自身の口。
@@ -204,6 +205,7 @@ impl Dll {
         Dll::Usp10,
         Dll::Uxtheme,
         Dll::Version,
+        Dll::Windowscodecs,
         Dll::Winhttp,
         Dll::Winmm,
         Dll::Ws2_32,
@@ -260,6 +262,7 @@ impl Dll {
             Dll::Shell32 => "shell32",
             Dll::User32 => "user32",
             Dll::Version => "version",
+            Dll::Windowscodecs => "windowscodecs",
             Dll::Winhttp => "winhttp",
             Dll::Winmm => "winmm",
             Dll::Ws2_32 => "ws2_32",
@@ -329,6 +332,7 @@ impl Dll {
             Dll::Shell32 => &super::shell32::TABLES,
             Dll::User32 => &super::user32::TABLES,
             Dll::Version => &super::version::TABLES,
+            Dll::Windowscodecs => &super::windowscodecs::TABLES,
             Dll::Winhttp => &super::winhttp::TABLES,
             Dll::Winmm => &super::winmm::TABLES,
             Dll::Ws2_32 => &super::ws2_32::TABLES,

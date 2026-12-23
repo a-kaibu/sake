@@ -1,6 +1,6 @@
 # 関数の契約
 
-sake の製品の crate (sake、sake-arm64、sake-cli、sake-cpu、sake-crt、sake-gl、sake-guestmem、sake-host-fake、sake-host-native、sake-isa、sake-jit、sake-linux、sake-macho、sake-files、sake-mac、sake-process、sake-mpeg1、sake-node、sake-ssa、sake-wasm、sake-wasmi、sake-win16、sake-win64、sake-x64) の関数は、公開・非公開を問わず、文書に `# 契約` の節を持つ。契約は呼ぶ側と実装の責任を分ける:
+sake の製品の crate (sake、sake-arm64、sake-cli、sake-cpu、sake-crt、sake-gl、sake-guestmem、sake-host-fake、sake-host-native、sake-image、sake-isa、sake-jit、sake-linux、sake-macho、sake-files、sake-mac、sake-process、sake-mpeg1、sake-node、sake-ssa、sake-wasm、sake-wasmi、sake-win16、sake-win64、sake-x64) の関数は、公開・非公開を問わず、文書に `# 契約` の節を持つ。契約は呼ぶ側と実装の責任を分ける:
 呼ぶ側が守ること (前)、受け付けずに返すこと (拒む)、成功したときに成り立つこと (後)、変えてよい状態
 (変える)、失敗したときの保証 (失敗)、操作の順序や後で成り立つこと (順序)、守る不変条件 (不変)。
 

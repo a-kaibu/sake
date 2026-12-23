@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 
 import api_evidence
-from kikizake import comparable, parts, select
+from kikizake import comparable, parts, select, without
 
 
 class Cases(unittest.TestCase):
@@ -32,6 +32,12 @@ class Cases(unittest.TestCase):
         self.assertNotEqual(row(system, 36, 36, 1), row(system, 128, 36, 1))
         self.assertNotEqual(row(system, 36, 36, 1), row(system, 36, 128, 1))
         self.assertNotEqual(row(video, 36, 36, 1), row(video, 36, 36, 1).replace(b"17 3", b"17 4"))
+
+    def test_omitted_by_input(self):
+        data = b"case a\nconvert cmyk 1\ncase b\nconvert bw 1\ncase c\nconvert cmyk2 1\n"
+        self.assertEqual(without(data, rb"\bcmyk\b"), {"a"})
+        self.assertEqual(without(data, None), set())
+        self.assertEqual(select(data, ".+", 2, {"a"})[0], ["b", "c"])
 
 
 class Evidence(unittest.TestCase):

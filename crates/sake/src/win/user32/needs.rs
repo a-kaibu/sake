@@ -509,7 +509,7 @@ pub(super) fn alloc_global(ctx: &mut Ctx<'_, '_, User>, api: &'static str, len: 
 pub(super) fn free_global(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: u32) -> Result<(), End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
-    global::free_moveable(&mut Ctx::new(win, env, at), api, handle)
+    global::free_block(&mut Ctx::new(win, env, at), api, handle)
 }
 
 /// システムの色の番号 `index` のブラシのハンドル。
