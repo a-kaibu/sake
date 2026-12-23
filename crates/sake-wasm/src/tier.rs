@@ -412,7 +412,7 @@ pub(crate) fn optimize<M: Isa, R: Meter + ?Sized>(lifted: Block<M>, passes: Pass
             return block;
         }
         let open = meter.enter(Frame::Phase(Phase::Simplify));
-        let simple = sake_ssa::simplify::simplify(&block);
+        let simple = sake_ssa::simplify::simplify_owned(block);
         meter.leave(open);
         simple
     };
