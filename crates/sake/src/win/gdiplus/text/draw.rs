@@ -357,7 +357,7 @@ impl Text<'_> {
         let space = self.found(SPACE)?;
         let mut cells = Vec::with_capacity(run.spots.len());
         for spot in &run.spots {
-            cells.push(Cell { nominal: spot.width, untracked: spot.untracked, step: i64::from(molds.stamp((spot.glyph, 0))?.step), blank: spot.glyph == space });
+            cells.push(Cell { nominal: spot.width, untracked: spot.untracked, step: molds.stamp((spot.glyph, 0))?.step, blank: spot.glyph == space });
         }
         Ok(cells)
     }
@@ -513,7 +513,7 @@ impl Molds<'_> {
     /// - 拒む: 読めないか測っていない形の字なら `UndrawableLetter`
     /// - 後: [`Style`] の決める形 @test(sake::guests gdipstr::the_default_host_matches_windows)
     /// - 変える: self
-    /// - 失敗: 変えない
+    /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番号はどの値でも
     #[flux_rs::spec(fn(&mut Self, (u16, i64)) -> Result<&Stamp, GdiplusCase>)]

@@ -29,7 +29,7 @@ pub(super) struct Cell {
     /// 字の間を広げない測った幅。単位は同じ。
     pub(super) untracked: i64,
     /// 命令の決めた送り幅の画素の数。
-    pub(super) step: i64,
+    pub(super) step: i32,
     /// 空白のグリフか。
     pub(super) blank: bool,
 }
@@ -104,6 +104,19 @@ pub(super) fn share(total: i64, count: i64, at: i64) -> i64 {
     until(at.saturating_add(1)).saturating_sub(until(at))
 }
 
+/// 場所 `places` の数。
+///
+/// # 契約
+/// - 後: 列の長さ @test(sake::guests gdippace::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&[usize]) -> i64{v: 0 <= v})]
+fn counted(places: &[usize]) -> i64 {
+    let mut count = 0_i64;
+    for _ in places {
+        count = count.saturating_add(1);
+    }
+    count
+}
+
 /// 幅 `widths` の場所 `places` に、合わせて `count` 回 `change` を足す。
 ///
 /// # 契約
@@ -113,7 +126,7 @@ pub(super) fn share(total: i64, count: i64, at: i64) -> i64 {
 /// 篩型で絞らない: 場所と数はどの値でも (外は変えない)
 #[flux_rs::spec(fn(&mut [i64], &[usize], i64, i64))]
 fn nudge_last(widths: &mut [i64], places: &[usize], count: i64, change: i64) {
-    let all = i64::try_from(places.len()).unwrap_or(i64::MAX);
+    let all = counted(places);
     let rounds = floor_div(count, all);
     let rest = count.saturating_sub(rounds.saturating_mul(all));
     for (at, place) in (0..).zip(places.iter().rev()) {
@@ -146,7 +159,7 @@ fn gaps(cells: &[Cell]) -> Gaps {
     let inside = inner(cells);
     let places = blanks(cells, inside.clone());
     let first = places.first().and_then(|at| cells.get(*at)).copied().unwrap_or(Cell { nominal: 0, untracked: 0, step: 0, blank: true });
-    Gaps { inside, count: i64::try_from(places.len()).unwrap_or(i64::MAX), places, first }
+    Gaps { inside, count: counted(&places), places, first }
 }
 
 /// 字を足すだけの行の、画素の幅の決まり。
@@ -172,16 +185,16 @@ impl Limits {
     /// 篩型で絞らない: 幅はどの値でも (溢れは止める)
     #[flux_rs::spec(fn(&Self, i64, &Gaps) -> (i64, Option<i64>))]
     fn change(&self, used: i64, gaps: &Gaps) -> (i64, Option<i64>) {
-        let all = gaps.count.saturating_mul(gaps.first.step);
+        let all = gaps.count.saturating_mul(i64::from(gaps.first.step));
         let over = used.saturating_sub(self.most);
         if over > 0 {
-            let give = gaps.first.step.saturating_sub(self.narrowest);
+            let give = i64::from(gaps.first.step).saturating_sub(self.narrowest);
             let fits = over <= nearest(all, 2) && over <= gaps.count.saturating_mul(give);
             return (over.saturating_neg(), (!fits).then_some(give.saturating_neg()));
         }
         let spare = self.least.saturating_sub(used).max(0);
         let fits = spare <= self.blanks && spare.saturating_add(self.blanks) >= gaps.count.saturating_mul(self.narrowest);
-        (spare, (spare > 0 && !fits).then_some(floor_div(self.blanks.saturating_mul(2), gaps.count).saturating_sub(gaps.first.step)))
+        (spare, (spare > 0 && !fits).then_some(floor_div(self.blanks.saturating_mul(2), gaps.count).saturating_sub(i64::from(gaps.first.step))))
     }
 }
 
@@ -191,7 +204,7 @@ impl Limits {
 /// - 後: 空白で足りれば均して詰めるか広げ、足りなければ残りを後ろの字の間から 1 画素ずつ吸う @test(sake::guests gdippace::the_default_host_matches_windows) @test(sake::guests gdipstr::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&[Cell], &Limits) -> Vec<i64>)]
 pub(super) fn fit_summed(cells: &[Cell], limits: &Limits) -> Vec<i64> {
-    let mut widths: Vec<i64> = cells.iter().map(|cell| cell.step).collect();
+    let mut widths: Vec<i64> = cells.iter().map(|cell| i64::from(cell.step)).collect();
     let gaps = gaps(cells);
     let used = widths.iter().take(gaps.inside.end).skip(gaps.inside.start).fold(0_i64, |sum, step| sum.saturating_add(*step));
     let (change, each) = limits.change(used, &gaps);
@@ -254,12 +267,12 @@ impl Scale {
     /// 字 `cell` の、命令の決めた送り幅 (em の 1/2048)。
     ///
     /// # 契約
-    /// - 後: 32 ビットに入らない幅は 0 @test(sake::guests gdippace::the_default_host_matches_windows)
+    /// - 後: [`Scale::units`] の長さ @test(sake::guests gdippace::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 送り幅は書体の値でどの値でも
     #[flux_rs::spec(fn(Scale, &Cell) -> i64)]
     fn hinted(self, cell: &Cell) -> i64 {
-        i32::try_from(cell.step).map_or(0, |step| self.units(Real::from_int(step)))
+        self.units(Real::from_int(cell.step))
     }
 
     /// 字 `cells` の並びの幅を `change` だけ変える、一字ごとの幅 (em の 1/2048)。
@@ -292,7 +305,7 @@ impl Scale {
             change = change.saturating_sub(set.saturating_sub(width).saturating_mul(gaps.count));
         }
         let joints = joints(cells, gaps.inside);
-        let count = i64::try_from(joints.len()).unwrap_or(i64::MAX);
+        let count = counted(&joints);
         if change < 0 {
             nudge_last(&mut widths, &joints, grains(change, grain), grain.saturating_neg());
         } else {

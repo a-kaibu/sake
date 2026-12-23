@@ -4,6 +4,7 @@ use super::{Pigment, within};
 
 /// 描く位置は、描く幅・切る範囲・絵の三つの範囲の全てに入り、三つに入る位置は必ず描く。
 #[kani::proof]
+#[kani::unwind(1)]
 fn gdiplus_printed_spans() {
     let (from, count, limit): (i64, u64, u32) = (kani::any(), kani::any(), kani::any());
     let clip: Option<(i64, i64)> = kani::any();
@@ -18,6 +19,7 @@ fn gdiplus_printed_spans() {
 
 /// 薄めた色は不透明度を超えず、薄めなければ筆の不透明度のまま。
 #[kani::proof]
+#[kani::unwind(1)]
 fn gdiplus_printed_inks() {
     let pigment = Pigment { color: kani::any(), alpha: kani::any(), inks: &[0; 17], linear: &[0; 256], curved: &[0; 256] };
     let ink: u8 = kani::any();

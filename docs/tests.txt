@@ -124,6 +124,7 @@ sake win::gdi32::text::fontlist::walk::tests::the_supplied_list_shows_only_faces
 sake win::gdi32::text::glyphform::tests::overlapping_spans_light_a_column_once
 sake win::gdi32::text::glyphform::tests::the_letters_are_the_measured_ones
 sake win::gdi32::text::letter::tests::a_box_holds_every_pixel
+sake win::gdi32::text::letter::tests::overlapping_letters_share_a_plate
 sake win::gdi32::text::strike::tests::every_menu_letter_matches_the_other_reader
 sake win::gdi32::text::strike::tests::the_inked_columns_leave_out_the_empty_edges
 sake win::gdi32::text::strike::tests::the_strike_dots_are_read_like_the_font_tables

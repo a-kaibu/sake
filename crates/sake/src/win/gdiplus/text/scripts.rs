@@ -80,7 +80,8 @@ impl Script {
     /// 種類 `open` の字の並びの後ろにこの字を置くとき、区切って始まる種類。
     ///
     /// # 契約
-    /// - 後: 区切らなければ `None`。どの種類とも続く字は区切らない @kani(gdiplus_text_scripts) @test(sake::guests gdiprun::the_default_host_matches_windows)
+    /// - 拒む: 区切らなければ `None`
+    /// - 後: どの種類とも続く字と、同じ種類の字は区切らない @kani(gdiplus_text_scripts) @test(sake::guests gdiprun::the_default_host_matches_windows)
     pub(super) fn starts(self, open: Kind) -> Option<Kind> {
         match self {
             Script::Of(kind) if kind != open => Some(kind),
