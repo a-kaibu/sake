@@ -3,6 +3,7 @@
 use super::{Blend, FIRST_LIST, Kind, LIST_STEP, Opening, Part, Strip, after, cell, chunk, next_list, opening};
 use super::drawing::{Way, bench_grown, blend_kept, inside, share_of, speckled, way_of};
 use super::making::{CLR_NONE, capacities, expanse, frame, room, shape_of, under};
+use crate::win::gdi32::Hgdi;
 use crate::win::gdi32::draw::{Grain, Share};
 use crate::win::gdi32::surface::{Depth, Rgb};
 
@@ -169,14 +170,15 @@ fn imagelist_room() {
 #[kani::unwind(1)]
 fn imagelist_ways() {
     let (style, back): (u32, u32) = (kani::any(), kani::any());
-    assert_eq!(way_of(style, back, false), Way::Whole);
+    assert_eq!(way_of(style, back, None), Way::Whole);
     let clear = back == CLR_NONE || style & 1 != 0;
-    match way_of(style, back, true) {
+    let own = Hgdi(kani::any());
+    match way_of(style, back, Some(own)) {
         Way::Whole => assert!(style & 0x20 != 0 && style & 0x10 == 0),
-        Way::MaskCopy => assert!(style & 0x10 != 0 && !clear),
-        Way::MaskOnly => assert!(style & 0x10 != 0 && clear),
-        Way::Clear => assert!(style & 0x30 == 0 && clear),
-        Way::Back(color) => assert!(style & 0x30 == 0 && !clear && color == under(back)),
+        Way::MaskCopy(mask) => assert!(mask == own && style & 0x10 != 0 && !clear),
+        Way::MaskOnly(mask) => assert!(mask == own && style & 0x10 != 0 && clear),
+        Way::Clear(mask) => assert!(mask == own && style & 0x30 == 0 && clear),
+        Way::Back(mask, color) => assert!(mask == own && style & 0x30 == 0 && !clear && color == under(back)),
     }
     assert_eq!(share_of(style) == Share::Half, style & 4 != 0 && style & 2 == 0);
 }

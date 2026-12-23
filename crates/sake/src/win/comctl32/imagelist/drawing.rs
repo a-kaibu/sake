@@ -50,38 +50,39 @@ const WHITE: Rgb = Rgb { red: 0xFF, green: 0xFF, blue: 0xFF };
 /// 画素の上の 8 ビット。
 const TOP: u32 = 0xFF00_0000;
 
-/// 描き方。
+/// 描き方 (マスクを使うものは、そのビットマップ)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Way {
     /// 帯の画素をそのまま写す。
     Whole,
     /// マスクの白黒を写す。
-    MaskCopy,
+    MaskCopy(Hgdi),
     /// マスクの黒い所を黒くする。
-    MaskOnly,
+    MaskOnly(Hgdi),
     /// 透ける所を残して描く。
-    Clear,
+    Clear(Hgdi),
     /// 透ける所をこの色にして写す。
-    Back(Rgb),
+    Back(Hgdi, Rgb),
 }
 
-/// 印 `style` と背景の色 `back` (CLR_DEFAULT は解いた後) の描き方。
+/// 印 `style` と背景の色 `back` (CLR_DEFAULT は解いた後) での、マスク `mask` の並びの描き方。
 ///
 /// # 契約
 /// - 後: マスクの無い並びと ILD_IMAGE は `Whole`、ILD_MASK は背景の色が無ければ `MaskOnly`、あれば `MaskCopy`、他は背景の色の有無で `Clear` か `Back`。ILD_TRANSPARENT は背景の色を無いものにする @kani(imagelist_ways) @test(sake::guests imageops::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 印はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(u32, u32, bool) -> Way)]
-pub(super) const fn way_of(style: u32, back: u32, masked: bool) -> Way {
+#[flux_rs::spec(fn(u32, u32, Option<Hgdi>) -> Way)]
+pub(super) const fn way_of(style: u32, back: u32, mask: Option<Hgdi>) -> Way {
     let clear = back == CLR_NONE || style & TRANSPARENT != 0;
-    if !masked || style & (MASK | IMAGE) == IMAGE {
+    let Some(mask) = mask else { return Way::Whole };
+    if style & (MASK | IMAGE) == IMAGE {
         return Way::Whole;
     }
     match (style & MASK != 0, clear) {
-        (true, true) => Way::MaskOnly,
-        (true, false) => Way::MaskCopy,
-        (false, true) => Way::Clear,
-        (false, false) => Way::Back(under(back)),
+        (true, true) => Way::MaskOnly(mask),
+        (true, false) => Way::MaskCopy(mask),
+        (false, true) => Way::Clear(mask),
+        (false, false) => Way::Back(mask, under(back)),
     }
 }
 
@@ -354,7 +355,7 @@ fn draw(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, handle: u32, job: Jo
     let through = masked && fore == CLR_NONE && mixes;
     let blends = mixes && (!through || (list.grain == Grain::Section(Depth::Rgb555) && job.style & MASK == 0));
     let back = if through { CLR_NONE } else { back };
-    let way = way_of(job.style, back, masked);
+    let way = way_of(job.style, back, list.mask);
     let fresh = mixes && benched(ctx, size);
     let onto = Side::Dc(job.dc);
     let picture = if blends { blended(ctx, api, (handle, &list, fresh), &job, size, fore)? } else { Picture { bitmap: list.image, at: cell, made: Made::Strip } };
@@ -369,15 +370,18 @@ fn draw(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, handle: u32, job: Jo
         Some(_) | None => cell,
     };
     let veil = Place { to: job.at, size, from: hole };
-    match (way, list.mask) {
-        (Way::Whole, _) | (_, None) if picture.made == Made::Spare => {
-            let canvas = canvas_of(ctx, api, picture, None, size)?;
-            show(ctx, api, onto, canvas, drawn, Stamp::Copy)?;
+    match way {
+        Way::Whole => {
+            if picture.made == Made::Spare {
+                let canvas = canvas_of(ctx, api, picture, None, size)?;
+                show(ctx, api, onto, canvas, drawn, Stamp::Copy)?;
+            } else {
+                needs::stamp_strip(ctx, api, onto, source, drawn, Stamp::Copy)?;
+            }
         }
-        (Way::Whole, _) | (_, None) => needs::stamp_strip(ctx, api, onto, source, drawn, Stamp::Copy)?,
-        (Way::MaskCopy, Some(mask)) => needs::stamp_strip(ctx, api, onto, Side::Bitmap(mask), veil, Stamp::Copy)?,
-        (Way::MaskOnly, Some(mask)) => needs::stamp_strip(ctx, api, onto, Side::Bitmap(mask), veil, Stamp::And)?,
-        (Way::Clear, Some(mask)) => match picture.made {
+        Way::MaskCopy(mask) => needs::stamp_strip(ctx, api, onto, Side::Bitmap(mask), veil, Stamp::Copy)?,
+        Way::MaskOnly(mask) => needs::stamp_strip(ctx, api, onto, Side::Bitmap(mask), veil, Stamp::And)?,
+        Way::Clear(mask) => match picture.made {
             Made::Strip | Made::Speckled => {
                 let tinted = list.background != CLR_NONE && picture.made == Made::Strip;
                 if tinted {
@@ -402,7 +406,7 @@ fn draw(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, handle: u32, job: Jo
                 show(ctx, api, onto, canvas, drawn, Stamp::Or)?;
             }
         },
-        (Way::Back(color), Some(mask)) => {
+        Way::Back(mask, color) => {
             if picture.made != Made::Spare && needs::holds_color(ctx, api, list.image, color)? {
                 needs::tint_strip(ctx, api, picture.bitmap, mask, Place { to: picture.at, size, from: cell }, color)?;
                 needs::stamp_strip(ctx, api, onto, source, drawn, Stamp::Copy)?;
