@@ -22634,14 +22634,14 @@ verified = ["gdirect.golden: intersect, intersect.touch, intersect.apart, xr, xt
 module = "user32"
 name = "InvalidateRect"
 contract = "hWnd が NULL なら何も起こさずに TRUE (呼んだプロセスのウィンドウには何も届かず、更新の領域も変わらない)。他は矩形 (NULL ならクライアントの全体) をクライアントと重ねて更新の領域へ足し、TRUE を返す。bErase なら次の BeginPaint が WM_ERASEBKGND を送る。更新の領域があれば、取り出す他のメッセージが無いときに WM_PAINT を作る。見えない子と、動画を映す別のスレッドの子は何もせず TRUE。"
-unsupported = ["User32Case::MissingWindow", "User32Case::OtherThreadsWindow", "User32Case::HiddenWindow", "User32Case::InvalidateParentOfChildren"]
+unsupported = ["User32Case::MissingWindow", "User32Case::OtherThreadsWindow", "User32Case::HiddenWindow"]
 verified = ["gui.golden: click.invalidate, green.invalidate, update.invalidate, apart.first, apart.second", "invalall.golden: result, window, late", "ownedtool.golden: invalidate result", "qlieform.golden: invalidate, invalidate.again"]
 
 [[api]]
 module = "user32"
 name = "InvalidateRgn"
 contract = "領域 (NULL はクライアントの全体) をクライアントと重ねて更新の領域へ足し、TRUE。領域でなければ何も足さずに TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。覆われた見える子にも足す。"
-unsupported = ["User32Case::OtherThreadsWindow", "User32Case::InvalidateParentOfChildren"]
+unsupported = ["User32Case::OtherThreadsWindow"]
 verified = ["validate.golden: region.add, region.null_add, region.bad_add, gone.region, null.region", "validatemore.golden: tree.add, tree.win, tree.child"]
 
 [[api]]
@@ -23850,7 +23850,6 @@ contract = "矩形 (NULL はクライアントの全体、逆さの辺は入れ�
 unsupported = [
     "User32Case::OtherThreadsWindow",
     "User32Case::ValidateEveryWindow",
-    "User32Case::InvalidateParentOfChildren",
 ]
 verified = [
     "validate.golden: hidden.validate, empty.validate, middle, outside, upside, edge, all, gone.rect",
@@ -23862,7 +23861,7 @@ verified = [
 module = "user32"
 name = "ValidateRgn"
 contract = "領域 (NULL はクライアントの全体) を更新の領域から減らして TRUE。領域でなければ何も減らさず ERROR_INVALID_HANDLE で TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。"
-unsupported = ["User32Case::OtherThreadsWindow", "User32Case::InvalidateParentOfChildren"]
+unsupported = ["User32Case::OtherThreadsWindow"]
 verified = ["validate.golden: region.cut, region.null_cut, region.bad_cut, gone.region, null.region", "validatemore.golden: tree.cut, child.region_cut"]
 
 [[api]]

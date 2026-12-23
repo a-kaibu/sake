@@ -104,10 +104,11 @@ static void added(const char *name, const RECT *rect, BOOL erase) {
 static void deep(const char *name, DWORD clips) {
     silent = 1;
     DestroyWindow(child);
-    child = planted(0, WS_CHILD | WS_VISIBLE | clips, 30, 30, 40, 40, win);
+    child = planted(0, WS_CHILD | clips, 30, 30, 40, 40, win);
     SetWindowLongA(child, -4, (LONG)heard);
     inner = planted(0, WS_CHILD | WS_VISIBLE, 5, 5, 10, 10, child);
     SetWindowLongA(inner, -4, (LONG)heard);
+    ShowWindow(child, 5);
     drained();
     InvalidateRect(win, NULL, 0);
     silent = 0;
