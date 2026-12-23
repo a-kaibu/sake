@@ -129,8 +129,8 @@ finish_first_inputs() {
 if [ "$native" = ALL ]; then
     started=$SECONDS
     list_guests ALL --list
-    printf 'windows comparison: native-guest-prepare took %ss\n' "$((SECONDS - started))" >&2
     compare_native ALL
+    printf 'windows comparison: native-full-prepare-and-compare took %ss\n' "$((SECONDS - started))" >&2
 else
     start_first_inputs
     started=$SECONDS

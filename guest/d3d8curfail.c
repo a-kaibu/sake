@@ -11,6 +11,8 @@ static void failures(void) {
     static const DWORD formats[] = {21, 22, 25, 26, 23, 20};
     void *good = image(32, 32, 0xFF400000u);
     DWORD i;
+    /* 装置の生成や前の窓が残した印に依存せず、失敗の直前の印を決める。 */
+    SetCursor(first);
     line("fail.null", call3(DEVICE8_SET_CURSOR_PROPERTIES, 0, 0, 0));
     now("fail.null.none", call1(DEVICE8_SHOW_CURSOR, 1));
     line("fail.good", call3(DEVICE8_SET_CURSOR_PROPERTIES, 0, 0, (DWORD)good));
