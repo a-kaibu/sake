@@ -142,6 +142,7 @@ mod copies;
 mod guards;
 mod joins;
 mod loops;
+mod mapped;
 mod kept;
 mod lending;
 mod parts;
@@ -383,6 +384,7 @@ fn one_file(path: &str, text: &str, fluxed: bool, report: &mut Report) {
     let lines: Vec<&str> = text.lines().collect();
     calls::check(path, text, report);
     chains::check(path, &lines, report);
+    mapped::check(path, &lines, report);
     arms::check(path, &lines, report);
     kept::check(path, &lines, report);
     loops::check(path, &lines, report);
