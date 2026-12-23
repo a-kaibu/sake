@@ -61,9 +61,9 @@ PRODUCT = re.compile(r"^(?:crates/(?!sake-lint/)[^/]+/(?:src/|build/|build\.rs$|
 SAMPLE = 8
 # 実機の一つのゲストは一秒もかからず、作り直しも要らないので、多めに選ぶ。
 NATIVE_SAMPLE = 32
-# Node のホスト。その試験は Wasm にしたコードを動かすので、表に関数が載らない。
+# Node のホスト。その crate の試験は、どの実行ファイルのものも Wasm にしたコードを動かすので、表に関数が載らない。
 NODE = re.compile(r"^(?:crates/sake-node/|node/)")
-NODE_TESTS = "sake-node::node"
+NODE_TESTS = "sake-node"
 
 
 def git(*args, root=ROOT):
@@ -587,6 +587,11 @@ def tests_of(listed, binary, function):
     return named or inside
 
 
+def node_tests(listed):
+    """Node で動かす試験 (NODE_TESTS の crate の試験の全て)。"""
+    return {row for row in listed if row.startswith((f"{NODE_TESTS} ", f"{NODE_TESTS}::"))}
+
+
 def select_tests(change, table):
     """走らせる試験 (docs/tests.txt の行)。None は全て。"""
     listed = {line for line in change.new(TESTS).splitlines() if line.strip() and not line.startswith(("sake-lint ", "sake-lint::"))}
@@ -599,7 +604,7 @@ def select_tests(change, table):
         groups.append({row for row in listed & set(table) if row.startswith("sake::")})
     own, through = changed_guests(change)
     groups.append(set().union(*guest_tests(change, through, listed).values()) & set(table))
-    beside, rest = unmeasured(change, table, listed - tests_of(listed, NODE_TESTS, None))
+    beside, rest = unmeasured(change, table, listed - node_tests(listed))
     groups.append(rest)
     chosen = beside | (change.added(TESTS) & listed)
     chosen |= set().union(*guest_tests(change, own, listed).values())
@@ -609,7 +614,7 @@ def select_tests(change, table):
         if LINUX_GUESTS.match(path):
             chosen |= set().union(*(tests_of(listed, binary, None) for binary in LINUX_TESTS))
         if NODE.match(path):
-            chosen |= tests_of(listed, NODE_TESTS, None)
+            chosen |= node_tests(listed)
         if re.match(r"crates/[^/]+/tests/", path) and not path.startswith("crates/sake-lint/"):
             for binary in binaries_using(change.root, path):
                 names, outside = change.rust(path) if path.endswith(".rs") else (set(), True)

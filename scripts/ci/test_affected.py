@@ -190,7 +190,10 @@ class Tests(Case):
 
     def test_the_node_host_selects_the_node_tests(self):
         node = "sake-node::node node::alpha_on_node_matches_windows"
-        self.assertIn(node, self.picked({"node/run.mjs": "x"}))
+        # Wasm を動かす試験は、node.rs の他にもある (表の計測から外し、Node のホストの変更で全て走らせる)。
+        others = {"sake-node::linux linux::runs", "sake-node::mac mac::runs"}
+        listed = TESTS + "".join(f"{row}\n" for row in sorted(others))
+        self.assertLessEqual({node, *others}, self.picked({"docs/tests.txt": listed, "node/run.mjs": "x"}))
         self.assertNotIn(node, self.picked({"crates/sake-cpu/src/lib.rs": "pub fn step() {\n    2;\n}\n"}))
 
     def test_without_a_table_or_with_another_toolchain_everything_runs(self):

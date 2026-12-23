@@ -74,7 +74,7 @@ if [[ "$part" != lint ]]; then
         rustup target add i686-unknown-linux-musl
     fi
     # Node のホストの試験 (crates/sake-node/tests/node.rs) が動かす sake_node.wasm。
-    if grep -q '^sake-node::node ' "$listed"; then
+    if grep -q '^sake-node::' "$listed"; then
         cargo build -p sake-node --target wasm32-unknown-unknown --release --locked
     fi
 fi

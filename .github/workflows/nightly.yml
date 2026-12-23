@@ -62,12 +62,18 @@ jobs:
       - name: 試験ごとに通った関数
         env:
           PART: ${{ matrix.part }}
-        run: python3 -B scripts/ci/test_map.py run "$PART" target/reached && tar -czf reached.tar.gz -C target reached
+        run: python3 -B scripts/ci/test_map.py run "$PART" target/reached
+      # 落ちた試験があっても (このジョブは赤になる)、通った試験の記録は表にする。
+      - name: 記録をまとめる
+        if: "!cancelled()"
+        run: tar -czf reached.tar.gz -C target reached
       - id: name
+        if: "!cancelled()"
         env:
           PART: ${{ matrix.part }}
         run: echo "part=${PART%/*}" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: "!cancelled()"
         with:
           name: reached-${{ steps.name.outputs.part }}
           path: reached.tar.gz
@@ -76,6 +82,7 @@ jobs:
   maps:
     name: maps
     needs: map
+    if: "!cancelled()"
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

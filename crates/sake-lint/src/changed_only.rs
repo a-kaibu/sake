@@ -171,10 +171,12 @@ const MORNING: &str = "    - cron: \"43 16 * * 0-5\"\n";
 /// 変異試験は表と全件の検査の後 (どれが落ちても走る)。
 const AFTER_MAPS: &str = "    needs: [plan, checks, maps]\n    if: \"!cancelled() && needs.plan.result == 'success' && needs.plan.outputs.count != '0'\"\n";
 /// 毎朝の run の繋がり: (行, 切れると起きること)。
-const NIGHTLY_LINES: [(&str, &str); 9] = [
+const NIGHTLY_LINES: [(&str, &str); 11] = [
     (MORNING, "1:43 JST (遅れて朝 6 時ごろに始まる時刻) に置いていない"),
     ("    uses: ./.github/workflows/ci.yml\n", "ci.yml の全てのジョブを走らせない"),
     ("        run: python3 -B scripts/ci/test_map.py run \"$PART\" target/reached", "試験ごとに通った関数を記録しない"),
+    ("        if: \"!cancelled()\"\n        run: tar -czf reached.tar.gz -C target reached\n", "落ちた試験が一つあると、通った試験の記録も捨てる"),
+    ("    needs: map\n    if: \"!cancelled()\"\n", "落ちた試験が一つあると表を作り直さず、古い表で選び過ぎる"),
     ("          python3 -B scripts/ci/test_map.py join target/maps/tests.json.gz reached\n", "試験の表を作らない"),
     ("        run: python3 -B scripts/ci/kani.py map target/maps/proofs.json.gz\n", "証明の表を作らない"),
     ("      max-parallel: 2\n      matrix:\n        part: [\"1/4\", \"2/4\", \"3/4\", \"4/4\"]\n", "表の四つの組を同時に出す (遅れて昼に始まると、PR の検査が待つ)"),
@@ -470,6 +472,8 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.edit(NIGHTLY, |text| text.replace("      max-parallel: 2\n", "")),
         |repo| repo.edit(NIGHTLY, |text| text.replace("    needs: [plan, checks, maps]\n", "    needs: plan\n")),
         |repo| repo.edit(NIGHTLY, |text| text.replace("kani.py map ", "kani.py ")),
+        |repo| repo.edit(NIGHTLY, |text| text.replace("        if: \"!cancelled()\"\n        run: tar", "        run: tar")),
+        |repo| repo.edit(NIGHTLY, |text| text.replace("    needs: map\n    if: \"!cancelled()\"\n", "    needs: map\n")),
         |repo| repo.edit(NIGHTLY, |text| text.replace("    needs: [checks, map, maps,", "    needs: [map, maps,")),
         |repo| repo.append("crates/sake/src/lib.rs", "#[cfg(windows)]\nfn only_there() {}"),
     ],
