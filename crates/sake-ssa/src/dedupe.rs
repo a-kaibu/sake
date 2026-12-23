@@ -35,7 +35,7 @@ pub fn dedupe_loads<M: Isa>(block: &Block<M>) -> Block<M> {
 /// - 後: dedupe_loads と同じに読み出しを除いたブロックで、作用の数は元より少ない @test(lifted_blocks_and_their_rewrites_match_the_reference) @test(malformed_blocks_are_refused)
 #[must_use]
 pub fn dedupe_loads_changed<M: Isa>(block: &Block<M>) -> Option<Block<M>> {
-    if block.effects.iter().filter(|effect| effect.read().is_some()).take(2).count() < 2 || !block.well_formed() {
+    if !possibly_repeated_read(&block.effects) || !block.well_formed() {
         return None;
     }
     // 読み出しの作用から、その値を一度だけ索引にする。検査済みなので同じ作用の値は二つない。
@@ -111,6 +111,27 @@ pub fn dedupe_loads_changed<M: Isa>(block: &Block<M>) -> Option<Block<M>> {
     Some(Block { start: block.start, end: block.end, nodes, effects, steps, stop: block.stop })
 }
 
+/// 作用列に重複しうる読み出しがあるか。検査前の軽い判定なので、LOCK は無視し、
+/// 小さい表で追えなくなった場合も真にする。偽なら、元の検査後の走査でも除く読み出しはない。
+fn possibly_repeated_read<E: Action>(effects: &[E]) -> bool {
+    const SMALL: usize = 2;
+    let mut known = [None::<Read>; SMALL];
+    let mut used = 0usize;
+    for effect in effects {
+        if let Some(read) = effect.read() {
+            if known.iter().take(used).any(|slot| *slot == Some(read)) {
+                return true;
+            }
+            let Some(slot) = known.get_mut(used) else { return true };
+            *slot = Some(read);
+            used = used.saturating_add(1);
+        } else if effect.writes_memory() {
+            used = 0;
+        }
+    }
+    false
+}
+
 /// 読み出しを除いた後の作用の新しい番号。新しい番号はここだけが作る。
 struct Renumber {
     /// 元の作用ごとに、その直前までに残す作用の数と、この作用を残すか。
@@ -180,6 +201,22 @@ impl Renumber {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 小さい表の上限、異なる幅・番地、書き込みで忘れる境界。
+    #[test]
+    fn preflight_only_skips_impossible_repeats() {
+        use crate::ir::Effect;
+        use sake_cpu::Width;
+        let load = |addr| Effect::Load { addr: Value(addr), width: Width::W32 };
+        let store = Effect::Store { addr: Value(1), value: Value(0), width: Width::W32 };
+        let narrow = Effect::Load { addr: Value(0), width: Width::W8 };
+        assert!(!possibly_repeated_read(&[load(0), narrow]));
+        assert!(possibly_repeated_read(&[load(0), narrow, load(0)]));
+        assert!(!possibly_repeated_read(&[load(0), store, load(0)]));
+        assert!(possibly_repeated_read(&[load(0), store, load(0), load(0)]));
+        assert!(!possibly_repeated_read(&[load(0), load(1)]));
+        assert!(possibly_repeated_read(&[load(0), load(1), load(2)]));
+    }
 
     /// 小さい除去の全組合せを、従来の先頭から数える方法と照合する。
     #[test]

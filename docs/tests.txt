@@ -1222,6 +1222,7 @@ sake-prof tests_page::the_report_holds_every_section_and_no_raw_markup
 sake-prof tests_page::the_summary_names_every_measure_once
 sake-prof tests_page::the_triage_names_the_stop_and_what_to_do_next
 sake-ssa dedupe::tests::every_small_removal_mask_has_the_same_ranks_as_a_prefix_scan
+sake-ssa dedupe::tests::preflight_only_skips_impossible_repeats
 sake-ssa simplify::tests::cached_reach_matches_recursive_walk
 sake-ssa simplify::tests::collisions_keep_their_values_when_the_table_grows
 sake-ssa simplify::tests::shared_reach_stays_bounded
@@ -1322,6 +1323,7 @@ sake-ssa::ssa x87::x87_moves_match_the_reference
 sake-testkit tests::the_first_inputs_are_compared_window_guests
 sake-wasm body::tests::compaction_reuses_the_same_slots_across_region_parts
 sake-wasm body::tests::unused_i32_locals_are_removed_without_changing_other_operands
+sake-wasm plan::tests::inline_placement_reuses_only_its_own_mark
 sake-wasm plan::tests::load_index_matches_the_first_node_for_each_effect
 sake-wasm plan::tests::pending_order_matches_reach_for_closed_done_sets
 sake-wasm::adapter adapter::answer_refuses_other_arities

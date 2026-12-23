@@ -476,5 +476,5 @@ fn borrowed_opaque(repo: &mut Repo) {
 
 /// 自己試験: 終わりで要る値を、閉包の filter の繰り返しで足す。
 fn extended_filter(repo: &mut Repo) {
-    repo.edit("crates/sake-wasm/src/tier/sketch.rs", |text| text.replacen("        if last.after().regs.contains(&eip) {\n            roots.push(eip);\n        }\n", &["        roots.extend(last.after().regs.into_iter()", ".filter(|value| *value == eip));\n"].concat(), 1));
+    repo.edit("crates/sake-wasm/src/tier/sketch.rs", |text| text.replacen("            .chain(last.after().regs.contains(&eip).then_some(eip))\n", &["            .chain({ let mut roots = Vec::new(); roots.extend(last.after().regs.into_iter()", ".filter(|value| *value == eip)); roots })\n"].concat(), 1));
 }

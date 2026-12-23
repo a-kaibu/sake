@@ -141,19 +141,16 @@ pub(crate) fn inlined_with_uses<M: Isa, I: Iterator<Item = Value>, U: Iterator<I
             *slot = true;
         }
     }
-    block
-        .nodes
-        .iter()
-        .zip(uses.iter().zip(&placed))
-        .map(|(node, (uses, placed))| {
-            !*placed
-                && match node {
-                    Node::Const(_) => true,
-                    Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..) | Node::Packed(_) => *uses == 1,
-                    Node::Input(_) | Node::Load(_) => false,
-                }
-        })
-        .collect()
+    // 各欄の決定が元の placed のその欄だけを読むので、結果の表に使い回す。
+    for (node, (uses, inline)) in block.nodes.iter().zip(uses.iter().zip(&mut placed)) {
+        *inline = !*inline
+            && match node {
+                Node::Const(_) => true,
+                Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..) | Node::Packed(_) => *uses == 1,
+                Node::Input(_) | Node::Load(_) => false,
+            };
+    }
+    placed
 }
 
 /// 本筋で計算する値の番号を、決まる時の順 (同じ時なら番号の順) に並べたもの。
@@ -255,6 +252,26 @@ mod tests {
         let index = loaded_nodes(&block);
         assert_eq!(index, [Some(2), None, Some(1), None]);
         assert_eq!(loaded_nodes(&Block { effects: vec![], ..block }), []);
+    }
+
+    #[test]
+    fn inline_placement_reuses_only_its_own_mark() {
+        use sake_ssa::ir::{Bin, Input};
+        let block: Block = Block {
+            start: 0,
+            end: 0,
+            nodes: vec![Node::Const(1), Node::Input(Input::Reg(sake_cpu::Reg::Eax)),
+                Node::Bin(Bin::Add, Value(0), Value(1)), Node::Bin(Bin::Xor, Value(2), Value(0))],
+            effects: vec![],
+            steps: vec![],
+            stop: Stop::Undecodable,
+        };
+        // The shared constant is inline unless forced; the input never is.
+        // A one-use bin is inline, two terminal uses force it to a local.
+        let main = [true; 4];
+        assert_eq!(inlined_with_uses(&block, &main, core::iter::empty(), [Value(3)].into_iter()), [true, false, true, true]);
+        assert_eq!(inlined_with_uses(&block, &main, [Value(0), Value(2)].into_iter(), [Value(3), Value(3)].into_iter()), [false, false, false, false]);
+        assert_eq!(inlined_with_uses(&block, &main, core::iter::empty(), [Value(2), Value(3)].into_iter()), [true, false, false, true]);
     }
 
     #[test]

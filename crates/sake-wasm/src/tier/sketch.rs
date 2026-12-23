@@ -1,7 +1,7 @@
 //! 命令を書く前に、ブロックごとに決めておくこと: 本筋で計算する値とその順、式のまま書く値、入口の EFLAGS の要るビット、
 //! XMM・x87・MMX の見通し。
 
-use sake_ssa::demand::{ALL, FlagsWrite, STATE_USES, demand, flags_write, state_uses};
+use sake_ssa::demand::{ALL, FlagsWrite, demand, flags_write, state_uses};
 use sake_ssa::ir::{Block, Effect, Input, Node, Step, Value};
 use wasm_encoder::Instruction;
 
@@ -122,18 +122,14 @@ impl<'a> Sketch<'a> {
         let last = *block.steps.last()?;
         let count = u32::try_from(block.steps.len()).ok()?;
         let eip = last.after().eip;
-        let mut roots: Vec<Value> = Vec::with_capacity(STATE_USES + 1);
-        for (value, _) in state_uses(block, &last).into_iter().flatten() {
-            if value != eip {
-                roots.push(value);
-            }
-        }
-        if last.after().regs.contains(&eip) {
-            roots.push(eip);
-        }
-        roots.extend(leaves.into_iter().chain(full.then_some(last.after().flags)));
+        // state_uses は固定長の配列で、追加の根も高々三つ。順番と重複を保ったまま、局所の反復子を再利用する。
+        let state = state_uses(block, &last);
+        let roots = || state.into_iter().flatten().filter_map(|(value, _)| (value != eip).then_some(value))
+            .chain(last.after().regs.contains(&eip).then_some(eip))
+            .chain(leaves)
+            .chain(full.then_some(last.after().flags));
         let mut main = alloc_flags(block.nodes.len());
-        reach(block, block.effects.iter().flat_map(|effect| effect.operands()).chain(roots.iter().copied()), &mut main);
+        reach(block, block.effects.iter().flat_map(|effect| effect.operands()).chain(roots()), &mut main);
         // x87 は、周の終わりのスタックの形が入口と同じときだけ周を繰り返す。
         let mmx = mmx::Plan::new(block);
         let x87 = x87::plan(block, loops, mmx.any, form);
@@ -142,9 +138,9 @@ impl<'a> Sketch<'a> {
         let inline = if !loops && block.effects.is_empty() {
             // 純粋な非循環ブロックには途中の抜け道がなく、終端は value() で値を読む。
             // 終端の根を使う回数にも数え、1 回だけ使う式は状態の書き込みに直接積む。
-            inlined_with_uses(block, &main, core::iter::empty(), roots.iter().copied())
+            inlined_with_uses(block, &main, core::iter::empty(), roots())
         } else {
-            inlined(block, &main, roots.iter().copied().chain(block.effects.iter().flat_map(placed)))
+            inlined(block, &main, roots().chain(block.effects.iter().flat_map(placed)))
         };
         let order = order(&main, &times);
         let loaded = loaded_nodes(block);
