@@ -421,8 +421,10 @@ impl<S: Store> Files<S> {
         };
         let Some(Move { from, to, over, directory }) = planned else { return Ok(()) };
         self.replaceable(directory, over)?;
+        // (Linux は、置き換えた名前の位置を引き継ぐ)
+        let place = self.tree.directory(to.0)?.place(&to.1);
         let freed = if over.is_some() { self.tree.unname(to.0, &to.1)? } else { None };
-        self.tree.rename((from.0, &from.1), to)?;
+        self.tree.rename((from.0, &from.1), to, place)?;
         self.discard(freed)
     }
 

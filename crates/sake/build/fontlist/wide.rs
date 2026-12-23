@@ -6,7 +6,7 @@
 //!
 //! 同じ文字集合の塊が二つあれば、前は呼び戻しが 0 で止めた列挙で、後の列挙の初めの行だけを受けたことを確かめる。
 
-use super::{hex, list, words};
+use super::{field, fits, head, hex, list, listed_families, parse, words};
 
 /// 無い書体の列挙の名前。
 const MISSING: &str = "NoSuchFace";
@@ -130,4 +130,64 @@ pub fn generate(outputs: &[(&str, &str)]) -> Result<String, String> {
         entries.len(),
         entries.join(",\n    ")
     ))
+}
+
+/// 表にする 1252 の家族の列挙: 行の名前、EnumFontsW か、名前 (`None` は NULL)。名前のある EnumFontsW の列挙は、同じ名前の
+/// EnumFontFamiliesW と同じ (出力の same の行)。
+const FAMILIES: [(&str, bool, Option<&str>); 5] = [
+    ("all", false, None),
+    ("fonts.all", true, None),
+    ("empty", false, Some("")),
+    ("arial", false, Some("Arial")),
+    ("missing", false, Some("No Such Font")),
+];
+
+/// 家族の列挙と同じ数の呼び戻しを受けなければならない列挙: 行の名前、同じはずの列挙。
+const FAMILY_SAME_AS: [(&str, &str); 6] =
+    [("fonts.empty", "empty"), ("fonts.arial", "arial"), ("fonts.missing", "missing"), ("upper", "arial"), ("screen.all", "all"), ("answer.five", "arial")];
+
+/// 1252 の家族の列挙の一つの書体の行 (ENUMLOGFONTW と、NEWTEXTMETRICW の 19 語か TEXTMETRICW の 15 語)。
+#[derive(Clone, PartialEq, Eq)]
+struct FamilyRow {
+    kind: u32,
+    names: [String; 3],
+    font: Vec<u32>,
+    metric: Vec<u32>,
+}
+
+fn family_row(text: &str) -> Result<FamilyRow, String> {
+    let (kind, names, rest) = head(text)?;
+    let (font, rest) = field(rest, "lf", 7)?;
+    let (metric, rest) = field(rest, "tm", if kind & super::TRUETYPE == 0 { 15 } else { 19 })?;
+    if !rest.is_empty() {
+        return Err(format!("余りがある: {text}"));
+    }
+    let [face, full, style] = &names;
+    fits(&[(face, 32), (full, 64), (style, 32)])?;
+    if names.iter().any(|name| !name.is_ascii() || name.contains('\\')) {
+        return Err(format!("ASCII でない名前: {text}"));
+    }
+    Ok(FamilyRow { kind, names, font, metric })
+}
+
+/// CI の 1252 の Windows (guest/fontfamw.golden) の EnumFontFamiliesW と EnumFontsW の出力から `WIDE_FAMILY_ROWS` と
+/// `WIDE_FAMILY_LISTS` を作る。答え・最後のエラー・呼び戻しの数の事実も確かめる。
+pub fn generate_families(output: &[u8]) -> Result<String, String> {
+    let parsed = parse(output, "fontfamw", 1252, family_row)?;
+    if output.windows(4).filter(|window| window == b"same").count() != 3 {
+        return Err("名前のある EnumFontsW が EnumFontFamiliesW と違う書体を渡した".to_owned());
+    }
+    let (unique, lists) = listed_families(&parsed, &FAMILY_SAME_AS, &FAMILIES.map(|(label, fonts, face)| (label, format!("{fonts}, {face:?}"))))?;
+    let mut out = format!("/// 測った W の家族の列挙の書体 (同じ行は一度だけ)。\nstatic WIDE_FAMILY_ROWS: [WideFamily; {}] = [\n", unique.len());
+    for row in &unique {
+        let [face, full, style] = &row.names;
+        out.push_str(&format!(
+            "    WideFamily {{ kind: {:#x}, names: [{face:?}, {full:?}, {style:?}], font: [{}], metric: &[{}] }},\n",
+            row.kind,
+            list(&row.font),
+            list(&row.metric)
+        ));
+    }
+    out.push_str(&format!("];\n\n/// 測った W の家族の列挙: EnumFontsW か、名前 (`None` は NULL)、受ける書体の `WIDE_FAMILY_ROWS` の番号の順。\nstatic WIDE_FAMILY_LISTS: [(bool, Option<&str>, &[u16]); {}] = [\n{lists}];\n", FAMILIES.len()));
+    Ok(out)
 }

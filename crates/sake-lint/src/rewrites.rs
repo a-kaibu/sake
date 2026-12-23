@@ -41,14 +41,14 @@ fn simplify_files(repo: &Repo) -> Vec<(&str, &str)> {
 
 /// 値を取り替える関数が、z3 の試験を契約に挙げる。
 pub fn rewrites_proved(repo: &Repo, report: &mut Report) {
-    let Ok(proofs) = syn::parse_file(repo.text(PROOFS)) else {
+    let Ok(proofs) = report.parsed(repo.text(PROOFS)) else {
         report.add(PROOFS, 1, "Rust として読めない");
         return;
     };
     let proved: Vec<String> = proofs.items.iter().filter_map(|item| if let syn::Item::Fn(function) = item { Some(function.sig.ident.to_string()) } else { None }).collect();
     let mut seen = 0usize;
     for (path, text) in simplify_files(repo) {
-        let Ok(file) = syn::parse_file(text) else {
+        let Ok(file) = report.parsed(text) else {
             report.add(path, 1, "Rust として読めない");
             continue;
         };
