@@ -315,6 +315,10 @@ jobs:
     permissions:
       contents: read
       packages: read
+    env:
+      # crate sake の型の検査を並べ、crate の中の LTO をしない (手元の一からのビルドが 146 秒から 124 秒)。照らす数はどちらでも同じ。
+      RUSTC_WRAPPER: ${{ github.workspace }}/scripts/ci/rustc-parallel.sh
+      CARGO_PROFILE_RELEASE_LTO: "off"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: ./.github/actions/rust
