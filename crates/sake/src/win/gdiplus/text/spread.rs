@@ -340,7 +340,14 @@ pub(super) struct Slack {
 /// - 後: 空白だけの並びなら全ての幅 @test(sake::guests gdippace::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&[Cell]) -> i64)]
 pub(super) fn leading(cells: &[Cell]) -> i64 {
-    cells.iter().take_while(|cell| cell.blank).fold(0_i64, |sum, cell| sum.saturating_add(cell.untracked))
+    let mut width = 0_i64;
+    for cell in cells {
+        if !cell.blank {
+            break;
+        }
+        width = width.saturating_add(cell.untracked);
+    }
+    width
 }
 
 /// 足りない幅 `missing` の並びの、幅を変える長さと、右へずらす長さ。`align` は行の向きの位置、`first` と `last` は行の初めと終わりの並びか。

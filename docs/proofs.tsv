@@ -691,7 +691,7 @@ gdiplus_pixel_formats	17	16 個の並びと、番号の全 u32 (PixelFormat)。
 gdiplus_pixel_places	1	16 個の並び・行の幅の全 u32・2^25 より小さい位置 (Plane::place・span・packed_size)。
 gdiplus_pixels_stay_apart	9	16 個の並び・16 バイトの行・位置と値の全てのビット列 (pixel・set_pixel)。
 gdiplus_premultiplied	1	8 ビットの色と不透明度の全ての組 (premultiplied・unmultiplied)。
-gdiplus_printed_inks	1	筆の色と薄める濃さの全ての値 (Pigment)。
+gdiplus_printed_inks	4	筆の色と薄める濃さの全ての値 (Pigment)。
 gdiplus_printed_spans	1	描く位置・切る範囲・絵の幅の全ての値 (within)。
 gdiplus_ramp_lanes	1	四つの成分の全ての 32 ビットの値 (packed)。
 gdiplus_ramp_steps	1	8 ビットの全ての二つの色と全ての重み (stepped)。

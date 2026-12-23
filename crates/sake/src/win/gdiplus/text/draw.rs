@@ -513,7 +513,7 @@ impl Molds<'_> {
     /// - 拒む: 読めないか測っていない形の字なら `UndrawableLetter`
     /// - 後: [`Style`] の決める形 @test(sake::guests gdipstr::the_default_host_matches_windows)
     /// - 変える: self
-    /// - 失敗: 何も変えない
+    /// - 失敗: 変えうる self — 形を覚えるだけで、答えは変わらない
     ///
     /// 篩型で絞らない: 番号はどの値でも
     #[flux_rs::spec(fn(&mut Self, (u16, i64)) -> Result<&Stamp, GdiplusCase>)]

@@ -19,7 +19,7 @@ fn gdiplus_printed_spans() {
 
 /// 薄めた色は不透明度を超えず、薄めなければ筆の不透明度のまま。
 #[kani::proof]
-#[kani::unwind(1)]
+#[kani::unwind(4)]
 fn gdiplus_printed_inks() {
     let pigment = Pigment { color: kani::any(), alpha: kani::any(), inks: &[0; 17], linear: &[0; 256], curved: &[0; 256] };
     let ink: u8 = kani::any();
