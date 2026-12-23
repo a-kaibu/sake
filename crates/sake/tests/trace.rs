@@ -7,7 +7,7 @@ use kome::{Budget, Duration, Limits};
 use proptest::prelude::*;
 use sake::end::End;
 use sake_host_fake::{Behavior, CancelPolicy, FakeHost, Timing};
-use sake::host::{Browser, Page, PagePlace, PageView, StorageError};
+use sake::host::{Browser, Page, PagePlace, PageView, SoundFormat, SoundSample, SoundSpeed, SoundStream, StorageError};
 use sake::run::{Options, Outcome, Reference};
 use sake::trace::{self, Event, Keep, ReplayError, SoundKey, Trace, text};
 use sake_testkit::{AUDIO, CLOCK, CLOCK_GOLDEN, EXIT_DURING_READ, FINDFILE, FINDFILE_EXIT, FOLDERS, FOLDERS_EXIT, GUI, MOVECOPY, MOVECOPY_EXIT, HEADLESS, HEADLESS_DATA, HEADLESS_GOLDEN};
@@ -98,6 +98,28 @@ proptest! {
             if let Ok(event) = text::event(line, 1) {
                 prop_assert_eq!(text::event(&text::line(&event), 1), Ok(event));
             }
+        }
+    }
+}
+
+proptest! {
+    /// 音の形式と速さの行は、どの値でも書いた通りに読め、無い表し方と有限の正の数でない速さは誤りになる。
+    #[test]
+    fn sound_formats_and_speeds_are_read_back(stream in any::<u32>(), rate in any::<u32>(), channels in any::<u16>(), bits in any::<u32>()) {
+        for sample in [SoundSample::Unsigned8, SoundSample::Signed16, SoundSample::Float32] {
+            let opened = Event::Sound(SoundKey::Open { stream: SoundStream(stream), format: SoundFormat { rate, channels, sample } });
+            prop_assert_eq!(text::event(&text::line(&opened), 1), Ok(opened));
+        }
+        let unknown = format!("sound open {stream} {rate} {channels} 24");
+        prop_assert!(text::event(&unknown, 1).is_err());
+        let line = format!("sound speed {stream} {bits}");
+        match SoundSpeed::new(f32::from_bits(bits)) {
+            Some(speed) => {
+                prop_assert_eq!(speed.ratio().to_bits(), bits);
+                prop_assert_eq!(text::event(&line, 1), Ok(Event::Sound(SoundKey::Speed { stream: SoundStream(stream), speed })));
+                prop_assert_eq!(text::line(&Event::Sound(SoundKey::Speed { stream: SoundStream(stream), speed })), line);
+            }
+            None => prop_assert!(text::event(&line, 1).is_err()),
         }
     }
 }
@@ -243,7 +265,7 @@ fn a_changed_frame_or_sound_is_found() {
                 Some(Event::Sound(SoundKey::Play { pcm, .. })) => pcm[0] ^= 1,
                 Some(Event::Sound(SoundKey::Music { file, .. })) => file[0] ^= 1,
                 Some(Event::Sound(SoundKey::Open { format, .. })) => format.rate ^= 1,
-                Some(Event::Sound(SoundKey::Close { stream })) => stream.0 ^= 1,
+                Some(Event::Sound(SoundKey::Close { stream } | SoundKey::Speed { stream, .. })) => stream.0 ^= 1,
                 Some(Event::Sound(SoundKey::Volume { left, .. })) => *left ^= 1,
                 other => panic!("出力でない {other:?}"),
             }
@@ -255,7 +277,7 @@ fn a_changed_frame_or_sound_is_found() {
             match moved.events.get_mut(at) {
                 Some(Event::Frame(frame)) => frame.at = kome::Instant::from_nanos(frame.at.nanos().wrapping_add(1)),
                 Some(Event::Sound(SoundKey::Play { at: played, .. } | SoundKey::Music { at: played, .. })) => *played = kome::Instant::from_nanos(played.nanos().wrapping_add(1)),
-                Some(Event::Sound(SoundKey::Open { .. } | SoundKey::Close { .. } | SoundKey::Volume { .. })) => continue,
+                Some(Event::Sound(SoundKey::Open { .. } | SoundKey::Speed { .. } | SoundKey::Close { .. } | SoundKey::Volume { .. })) => continue,
                 other => panic!("出力でない {other:?}"),
             }
             assert!(matches!(trace::replay(&moved, &mut Reference, exe, Options::default()), Err(ReplayError::Diverged(divergence)) if divergence.index == at));

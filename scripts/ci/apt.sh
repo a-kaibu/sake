@@ -15,12 +15,13 @@ if command -v "$1"; then
 fi
 shift
 
-# runner に最初から足してある他の書庫は要らない。
+# runner に最初から足してある他の書庫も、パッケージの説明の訳も要らない。
 apt=(
     apt-get -q
     -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources
     -o Dir::Etc::sourceparts=-
     -o Acquire::Retries=2
+    -o Acquire::Languages=none
     -o Acquire::http::Timeout=15
     -o Acquire::https::Timeout=15
 )

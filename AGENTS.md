@@ -1,6 +1,6 @@
 # sake のビルド環境メモ (このマシン: Visual Studio なし)
 
-ビルドと検証のやり方だけを書く。Windows 実機で測った API の規則は docs/measured/<DLL>.md に置く (lint agents-env)。
+ビルドと検証のやり方だけを書く。Windows 実機で測った API の規則は docs/measured/<DLL>.md に置く。
 
 ## ツールチェーン (動作検証済み)
 

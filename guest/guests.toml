@@ -8302,3 +8302,49 @@ golden = true
 name = "loadquartz"
 about = "quartz.dll を読み込んで放し、一緒に読み込まれる DLL ごと外れることのゲスト (`guest/loadquartz.c`、体験版 47d8)。"
 golden = true
+
+[[guest]]
+name = "conhandle"
+about = "コンソールでないハンドルへの、コンソールの関数のゲスト (`guest/conhandle.c`)。"
+golden = true
+
+[[guest]]
+name = "conpages"
+about = "コンソールの入力と出力のコードページを変えるゲスト (`guest/conpages.c`)。"
+golden = true
+
+[[guest]]
+name = "conshare"
+about = "親と子が一つのコンソールのコードページを使うゲスト (`guest/conshare.c`)。"
+golden = true
+
+[[guest]]
+name = "noconset"
+about = "コンソールを持たないプログラムがコンソールのコードページを変えるゲスト (`guest/noconset.c`)。"
+golden = true
+gui = true
+
+[[guest]]
+name = "kernmisc"
+about = "CPU の割り当て・ヒープの検査・写像の書き出し・DebugBreak・TerminateProcess のゲスト (`guest/kernmisc.c`)。"
+golden = true
+
+[[guest]]
+name = "flushview"
+about = "FlushViewOfFile の番地と長さのゲスト (`guest/flushview.c`)。"
+golden = true
+
+[[guest]]
+name = "termproc"
+about = "TerminateProcess と、子のプロセスの CPU の割り当てのゲスト (`guest/termproc.c`)。"
+golden = true
+
+[[guest]]
+name = "oemnames"
+about = "ファイルの名前を OEM のコードページで受け取るゲスト (`guest/oemnames.c`)。"
+golden = true
+
+[[guest]]
+name = "oemmore"
+about = "OEM のコードページの名前を受け取る、残りのファイルの関数のゲスト (`guest/oemmore.c`)。"
+golden = true

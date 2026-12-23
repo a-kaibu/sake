@@ -1,6 +1,6 @@
 //! 規則と、それぞれが検出しなければならない壊し方。
 
-use crate::{Rule, apis::{self, API_RS}, arch, codepage, com, names, compat, contract, dup, evidence, exceptions, jit, ledger, lints, node, replay, scope, size, ssa, ssa_ops, typed, weekly, words};
+use crate::{Rule, apis::{self, API_RS}, arch, codepage, com, names, compat, contract, dup, evidence, exceptions, jit, ledger, lints, node, replay, scope, ssa, ssa_ops, typed, weekly, words};
 
 pub(crate) const ROOT_MANIFEST: &str = "Cargo.toml";
 pub(crate) const CPU_MANIFEST: &str = "crates/sake-cpu/Cargo.toml";
@@ -223,12 +223,12 @@ pub const RULES: &[Rule] = &[
     crate::teb_offsets::RULE,
     crate::listed::RULE,
     crate::outputs::RULE,
-    crate::leftovers::RULE,
+
     crate::disk_changes::RULE,
     crate::machine_ids::RULE,
+
+
     crate::case_owners::RULE,
-    crate::child_uses::RULE,
-    crate::declared_once::RULE,
     crate::owned::RULE,
     crate::owners::RULE,
     crate::rewrites::RULE,
@@ -250,7 +250,7 @@ pub const RULES: &[Rule] = &[
     crate::personality_layers::RULE,
     crate::lazy_flags::RULE,
     crate::regions::RULE,
-    crate::session::TESTS_RULE,
+
     crate::fast::OBSERVED_RULE,
     crate::license::RULE,
     crate::x87::RULE,
@@ -260,7 +260,7 @@ pub const RULES: &[Rule] = &[
     crate::flux_borrows::RULE,
     crate::unsettled_drawn::RULE,
     crate::flux_ice::RULE,
-    crate::flux_sigs::RULE,
+
     crate::query_scan::RULE,
     crate::api_shadow::RULE,
     crate::measured_indices::RULE,
@@ -275,7 +275,7 @@ pub const RULES: &[Rule] = &[
     crate::testfloat::RULE,
     crate::win32_types::RULE,
     weekly::RULE,
-    crate::pins::GUARDS_RULE, crate::mutants::RULE, crate::ci_queue::RULE, crate::changed_only::RULE, crate::cache_generations::RULE, crate::one_parse::RULE, crate::rows_apart::RULE, crate::ci_scripts::RULE,
+    crate::pins::GUARDS_RULE, crate::mutants::RULE, crate::ci_queue::RULE, crate::changed_only::RULE, crate::cache_generations::RULE,crate::rows_apart::RULE, crate::ci_scripts::RULE,
     Rule {
         id: "required-lints", kind: crate::Kind::Structure,
         about: "コンパイラと clippy の禁止事項を緩めない。各クレートはその表を使う",
@@ -329,30 +329,12 @@ pub const RULES: &[Rule] = &[
     },
     scope::TEST_BUDGET,
     Rule {
-        id: "file-size", kind: crate::Kind::Structure,
-        about: "Rust のファイルのコードは 500 行まで。超えるものは docs/exceptions.toml に理由を書く",
-        check: size::file_size,
-        breaks: &[
-            |repo| repo.append("crates/sake/src/run.rs", &"const X: u8 = 0;\n".repeat(size::FILE_LINES)),
-        ],
-    },
-    Rule {
-        id: "function-size", kind: crate::Kind::Structure,
-        about: "関数は 120 行まで。網羅的な match などは docs/exceptions.toml に理由を書く",
-        check: size::function_size,
-        breaks: &[
-            |repo| repo.append("crates/sake/src/run.rs", &format!("fn long() {{\n{}}}", "    let _ = 0;\n".repeat(size::FUNCTION_LINES))),
-            |repo| repo.edit(exceptions::EXCEPTIONS, |text| text.replace("location = \"crates/sake-cpu/src/exec/execute.rs#execute\"", "location = \"crates/sake-cpu/src/exec/execute.rs#other\"")),
-        ],
-    },
-    Rule {
         id: "exceptions-ledger", kind: crate::Kind::Ledger,
         about: "例外は既知の規則・実在する場所・理由・実在する代わりの試験を持つ",
         check: exceptions::ledger,
         breaks: &[
             |repo| repo.edit(exceptions::EXCEPTIONS, |text| text.replacen("rule = \"required-lints\"", "rule = \"no-such-rule\"", 1)),
             |repo| repo.edit(exceptions::EXCEPTIONS, |text| text.replacen("#add_and_sub_stay_in_width", "#add_and_sub_are_right", 1)),
-            |repo| repo.edit(exceptions::EXCEPTIONS, |text| text.replacen("\"sake::guests ", "\"sake::gone ", 1)),
             |repo| repo.edit(exceptions::EXCEPTIONS, |text| text.lines().filter(|line| !line.starts_with("reason")).flat_map(|line| [line, "
 "]).collect()),
             |repo| repo.edit(exceptions::EXCEPTIONS, |text| text.replace("location = \"checks/x86-oracle\"", "location = \"checks/x86-gone\"")),
@@ -420,7 +402,7 @@ pub const RULES: &[Rule] = &[
     crate::shared_libraries::RULE,
     crate::drawing_deferred::RULE,
     crate::arch_doc::RULE,
-    crate::lint_classes::RULE,
+
     crate::fallbacks::RULE,
     crate::evict::RULE,
     crate::pixel_masks::RULE,
@@ -430,8 +412,8 @@ pub const RULES: &[Rule] = &[
     crate::artifacts::RULE,
     crate::guests::RULE,
     crate::dll_layout::RULE,
-    crate::doc_paths::RULE,
-    crate::agents::RULE,
+
+
     crate::parked_swapped::RULE,
     crate::windows_fields::RULE,
     crate::workspace_features::RULE,

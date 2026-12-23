@@ -46,7 +46,7 @@ advapi_sub_authority	1	任意の SID の番地と番号
 advapi_token_answer	2	任意の権利・種類・大きさ
 advapi_token_label	1	任意の置き場と水準
 advapi_token_member	1	頭 8 バイトと初めの二つの部分の全ての値
-affinity_placement	2	任意の 32 ビットのマスクと番号を順に与えた後の、任意のマスクと番号。望みの CPU がマスクの中にあること・拒む組・前の値・移る先
+affinity_placement	2	任意の 32 ビットの値のマスクと、任意の二つのマスクの重なり。任意のマスクと番号を与えた後の、任意のマスクと番号。望みの CPU がマスクの中にあること・拒む番号・前の値・移る先
 alloc_kinds_keep_every_bit	1	MEM_* の全ての 32 ビットの値 (alloc_kind)。種類と探す向きから元の値へ戻ること、無効と扱わない値の分け方
 alpha_multiplies_and_divides	1	任意の 8 ビットの値と透明度
 ansi_narrowed_fits	28	任意の二つの単位と、無いか 0 から 3 バイトの入れ物の 1252 の変換。932 の表を除く
@@ -121,7 +121,9 @@ condition_variable_init	4	kernelbase.c の InitializeConditionVariable・Initial
 condition_variable_init64	4	x64 のプログラムに置く kernelbase.dll (kernelbase64.def) で、condition_variable_init と同じ性質を 64 ビットの語と TEB64 の欄で (CBMC、LLP64)。範囲は condition_variable_init と同じ
 conditional_compares_agree_with_the_model_of_arm	5	CCMN・CCMP の W と X の代表の語 (欄が全て 0、全て 1、0011 の繰り返し) の、全てのレジスタの値と全てのフラグ
 conditional_selects_agree_with_the_model_of_arm	5	CSEL・CSINC・CSINV・CSNEG の W と X の代表の語 (欄が全て 0、全て 1、0011 の繰り返し) の、全てのレジスタの値と全てのフラグ
-console_pages	1	サブシステムと地域の設定のすべて
+console_page_validity	40	全ての u32 の番号
+console_pages	1	地域の設定のすべてと、任意の二つの番号
+console_refusals	4	全ての求め方と、任意の番号のスレッド・プロセスと、NUL・コンソール・デスクトップ・ウィンドウステーション・無いハンドル
 context_part_ranges	1	GetThreadContext の旗ごとの欄の範囲 (part)。全 u32 の旗の組
 control_removal_rule	1	remove::quiet_removal: 二つの真偽と任意の拡張の様式
 control_sse_names	14	msvcrt の control.c の対応の表 (CBMC)。MXCSR の制御の欄と、その番号の全ての値
@@ -571,7 +573,7 @@ file_attribute_bits_of_files	1	一時ファイルかの両方
 file_flush_refusal	1	ファイルでないものと、書けるか否か
 file_holds_refuse	1	二つの掛け方と、同じハンドルかの全ての組
 file_lock_words	1	位置と長さの四つの語の全ての u32
-file_names_stay_ansi	1	AreFileApisANSI の引数の無い一つの値
+file_names_stay_ansi	1	地域の設定と、ANSI と OEM の全ての組
 file_read_completion_selects_only_reported_prefix	1	ReadFile の終端処理に渡った 0..32 バイト、任意の転送量と成否。失敗時は書かず、成功時は転送量の長さの同じ先頭を選ぶ。ゲストメモリの書込み、カーネルの要求量、C のバッファ変換を除く。
 file_size_halves	1	split と join の全ての u64。
 file_span_collisions	1	任意の二つの範囲 (位置と長さの全ての u64)
@@ -621,6 +623,7 @@ float_widening_agrees_with_ieee	4	全ての単精度の値から倍精度へ
 floats_from_integers_agree_with_ieee	4	全ての 64 ビットの整数から、符号つきは倍精度へ、符号なしは単精度へ
 fls_index_rules	1	Index::of の全 u32 と next_index の 0..4079 の全ての最大番号。範囲・0 の拒否・次の番号と尽き方。
 flush_instruction_cache_true	1	memory::flush_answer: 任意のプロセスのハンドル・番地・長さ
+flushed_ranges	6	確保の全ての種類と、任意の長さ・位置・大きさ
 folded_name_units	1	folded: 全ての単位の組
 folders_delete_file_errors	1	記憶域の失敗
 folders_wide_errors	1	全てのエラーの値と記憶域の失敗
@@ -961,6 +964,7 @@ kernelbase_condition_wake	4	kernelbase.c の WakeConditionVariable・WakeAllCond
 kernelbase_critsec_enter	4	kernelbase.c の EnterCriticalSection (CBMC)。一貫した任意の RTL_CRITICAL_SECTION (待つ数 2^20 未満) と任意の呼ぶスレッド。他のスレッドが持つときは一度待ち、その間に持ち主が抜けて起こす。並行に動く他のスレッドの割り込みと fs の読み書きを除く
 kernelbase_critsec_leave	4	kernelbase.c の LeaveCriticalSection (CBMC)。一貫した任意の RTL_CRITICAL_SECTION と任意の呼ぶスレッド (持っていないスレッドを含む)。並行に動く他のスレッドと fs の読み書きを除く
 kernelbase_critsec_try_enter	4	kernelbase.c の TryEnterCriticalSection (CBMC)。一貫した任意の RTL_CRITICAL_SECTION と任意の呼ぶスレッド。並行に動く他のスレッドと fs の読み書きを除く
+kernelbase_debug_break	4	kernelbase.c の DebugBreak (CBMC)。任意の最後のエラー。int3 (インラインアセンブリ) の起こす例外は guest/kernmisc.c の縦断試験
 kernelbase_debugger_present	4	kernelbase.c の IsDebuggerPresent (CBMC)。PEB の BeingDebugged の任意の 1 バイトと任意の最後のエラー。fs の読み書きを除く
 kernelbase_last_error	4	kernelbase.c の SetLastError・GetLastError (CBMC)。任意の 32 ビットのエラーコードと TEB の他の欄。TEB は 6 KiB の配列で置き、fs の読み書き (インラインアセンブリ) を除く
 kernelbase_once_begin	4	kernelbase.c の InitOnceBeginInitialize (CBMC)。一貫した任意の語・任意の旗・最後のエラー。待つ間に始めたスレッドが終えるか失敗する。並行に動く他のスレッドの割り込みを除く
@@ -1120,6 +1124,7 @@ narrowing_rounds_to_even	1	0 と、単精度の正規化数の範囲の任意の
 null_names_become_separators	1	settled: 受ける全ての種類と状態、名前か絵の有無
 object_name_directories	11	missing_directory の長さ 0..9 の全ての UTF-16 の単位の列。dropped_prefix の受け取る名前と重ならないこと。
 object_name_namespaces	16	dropped_prefix の長さ 0..9 の全ての UTF-16 の単位の列。Local\\ を外し Global\\ を残す鍵と他のバックスラッシュの拒否。
+oem437_letters	2	任意の二つのバイト
 ole32_activation	1	初期化の有無・出力先の NULL・全ての文脈・集約
 ole32_class_rules	9	表の八つのクラスの全て
 ole32_malloc_answers	1	全ての番地とブロックかどうか
@@ -1269,7 +1274,7 @@ quartz_round_up	1	quartz.c の round_up (CBMC)。0x7FFF0000 までの大きさ�
 quartz_sample_length	1	quartz.c の IMediaSample の SetActualDataLength (CBMC)。任意の塊の大きさと長さ
 quartz_sample_times	1	quartz.c の IMediaSample の SetTime・GetTime (CBMC)。任意の印と時刻と、始まり・終わりの有無
 quartz_wanted	17	IID の全ての 16 バイト
-queried_processes	6	queried の、任意の番号のスレッド・プロセスと、コンソール・デスクトップ・ウィンドウステーション・無いハンドル。全ての u32 の権利。
+queried_processes	6	target の問う権利と変える権利の、任意の番号のスレッド・プロセスと、NUL・コンソール・デスクトップ・ウィンドウステーション・無いハンドル。全ての u32 の権利。
 raw_data_answers	1	GetRawInputData の大きさの答え。全 u32 の大きさ
 raw_data_layout	4	RAWINPUT の並び。全ての見出しと中身の値
 raw_handles	1	WM_INPUT のハンドルの全ての番号
@@ -1385,6 +1390,7 @@ taps_stay_inside_the_picture	9	任意の 32 ビットの辺の長さと 64 ビ�
 teb_last_error_field	9	任意の番地のスレッド環境
 temp_name_shape	8	u16 の全ての番号と区切りの有無
 temp_path_answers	1	GetTempPathW の書くものと返す値 (temp_answer)。32767 単位までの全ての名前の長さと、全 u32 の大きさ
+terminated_processes	6	target の終わらせる権利の、任意の番号のスレッド・プロセスと、NUL・コンソール・デスクトップ・ウィンドウステーション・無いハンドル。全ての u32 の権利。
 the_first_class_that_fits_decides	1	全ての 16 ビットの権限と、全ての持ち主・グループの組
 the_nearest_neighbor_is_chosen	1	全ての左・上・左上のバイト
 thread_calls_decision	1	thread_calls_answer のハンドルの種類の 5 つの印の全 32 通り。

@@ -18,7 +18,8 @@ use crate::host::{HostPath, fold_code_point};
 use crate::text::{CodePoint, Wide, Wtf8};
 use crate::run::CodePage;
 use crate::win::kernel32::codepage::cp932::{Encoded, Invalid, decode_one, encode, is_lead};
-use crate::win::kernel32::codepage::{western, western_unit};
+use crate::win::kernel32::codepage::{oem437_unit, western, western_fit, western_unit};
+use crate::win::kernel32::names::{Letters, NamePage};
 use crate::win::error::WinError;
 
 /// 名前から道筋を作れなかった理由。
@@ -87,18 +88,19 @@ pub(super) fn ascii_eq(units: &[u16], text: &[u8]) -> bool {
     units.len() == text.len() && units.iter().zip(text).all(|(unit, byte)| u8::try_from(*unit).is_ok_and(|unit| unit.eq_ignore_ascii_case(byte)))
 }
 
-/// 名前のバイトを、既定の ANSI コードページ `code_page` の文字にする。
+/// 名前のバイトを、受け取る名前のコードページ `page` の文字にする。
 ///
 /// # 契約
 /// - 拒む: 932 の置き換える変換が失敗するか、表の文字がサロゲートなら `Unsupported` (1252 は拒まない)
-/// - 後: 932 は MultiByteToWideChar(932, 0) と同じ UTF-16 の単位の列 (変換できない組は U+30FB) から、終わりの先頭のバイトだけの文字を除いたもの。1252 は MultiByteToWideChar(1252, 0) と同じ表の文字 @test(shift_jis_names_decode_like_windows) @test(western_names_follow_the_1252_table)
+/// - 後: 932 は MultiByteToWideChar(932, 0) と同じ UTF-16 の単位の列 (変換できない組は U+30FB) から、終わりの先頭のバイトだけの文字を除いたもの。1252 と 437 は MultiByteToWideChar(コードページ, 0) と同じ表の文字 @test(sake::guests oemnames::the_default_host_matches_windows) @test(shift_jis_names_decode_like_windows) @test(western_names_follow_the_1252_table)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8], CodePage) -> Result<Vec<u16>, PathError>)]
-pub(super) fn decode(name: &[u8], code_page: CodePage) -> Result<Vec<u16>, PathError> {
-    match code_page {
-        CodePage::Western => Ok(name.iter().map(|byte| western_unit(*byte)).collect()),
-        CodePage::Japanese => {
+#[flux_rs::spec(fn(&[u8], NamePage) -> Result<Vec<u16>, PathError>)]
+pub(super) fn decode(name: &[u8], page: NamePage) -> Result<Vec<u16>, PathError> {
+    match page.letters() {
+        Letters::Western => Ok(name.iter().map(|byte| western_unit(*byte)).collect()),
+        Letters::Oem437 => Ok(name.iter().map(|byte| oem437_unit(*byte)).collect()),
+        Letters::Japanese => {
             let mut text = Vec::with_capacity(name.len());
             let mut rest = name;
             while let Some((first, tail)) = rest.split_first() {
@@ -190,13 +192,13 @@ pub const fn ending_of(units: &[u16]) -> Ending {
 ///
 /// # 契約
 /// - 拒む: 文字にして空の名前は PATH_NOT_FOUND、使えない文字は INVALID_NAME (ゲストへ返す)。MAX_PATH を超える、`decode` の扱わない、UNC、C: 以外のドライブ、ストリーム、点か空白で終わる、DOS のデバイスの名前は扱わない
-/// - 後: `code_page` で文字にし、区切りか `C:\` で始まれば根から、他 (`C:名前` を含む) は現在のディレクトリ `current` から、`.` と空の部分を除き `..` で一つ戻した (根より上へは戻らない)、C: の根からの部分の並び @test(names_fold_dots_like_the_model)
+/// - 後: `page` で文字にし、区切りか `C:\` で始まれば根から、他 (`C:名前` を含む) は現在のディレクトリ `current` から、`.` と空の部分を除き `..` で一つ戻した (根より上へは戻らない)、C: の根からの部分の並び @test(names_fold_dots_like_the_model)
 /// - 失敗: 何も変えない @test(any_name_is_plain_parts_or_refused)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8], CodePage, &HostPath) -> Result<HostPath, PathError>)]
-pub fn resolve(name: &[u8], code_page: CodePage, current: &HostPath) -> Result<HostPath, PathError> {
-    resolve_ending(name, code_page, current).map(|(path, _)| path)
+#[flux_rs::spec(fn(&[u8], NamePage, &HostPath) -> Result<HostPath, PathError>)]
+pub fn resolve(name: &[u8], page: NamePage, current: &HostPath) -> Result<HostPath, PathError> {
+    resolve_ending(name, page, current).map(|(path, _)| path)
 }
 
 /// Win32 のファイル名を解釈し、文字にした名前の終わり方も答える (区切りの 0x5C を後ろのバイトに持つ 932 の文字を区切りと見ない)。
@@ -207,12 +209,12 @@ pub fn resolve(name: &[u8], code_page: CodePage, current: &HostPath) -> Result<H
 /// - 失敗: 何も変えない @test(any_name_is_plain_parts_or_refused)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8], CodePage, &HostPath) -> Result<(HostPath, Ending), PathError>)]
-pub fn resolve_ending(name: &[u8], code_page: CodePage, current: &HostPath) -> Result<(HostPath, Ending), PathError> {
+#[flux_rs::spec(fn(&[u8], NamePage, &HostPath) -> Result<(HostPath, Ending), PathError>)]
+pub fn resolve_ending(name: &[u8], page: NamePage, current: &HostPath) -> Result<(HostPath, Ending), PathError> {
     if name.len() > MAX_PATH_CHARS {
         return Err(PathError::Unsupported(Kernel32Case::NameOverMaxPath));
     }
-    let decoded = decode(name, code_page)?;
+    let decoded = decode(name, page)?;
     if decoded.is_empty() {
         return Err(PathError::Guest(WinError::PATH_NOT_FOUND));
     }
@@ -356,16 +358,31 @@ pub fn encode_units(text: &[u16], code_page: CodePage) -> Result<Vec<u8>, PathEr
     Ok(out)
 }
 
+/// 返す名前の UTF-16 の単位の並び `text` を、既定の ANSI コードページ `code_page` のバイトにする。
+///
+/// # 契約
+/// - 拒む: 932 は [`encode_units`] と同じ
+/// - 後: 932 は [`encode_units`] と同じ、1252 は表に無い文字も似た文字か `?` にする (WideCharToMultiByte の既定の変換と同じ、guest/oemnames.golden の name) @test(sake::guests oemnames::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 単位はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&[u16], CodePage) -> Result<Vec<u8>, PathError>)]
+pub(super) fn answer_units(text: &[u16], code_page: CodePage) -> Result<Vec<u8>, PathError> {
+    match code_page {
+        CodePage::Western => Ok(text.iter().map(|unit| western_fit(*unit)).collect()),
+        CodePage::Japanese => encode_units(text, code_page),
+    }
+}
+
 /// 名前 `name` (WTF-8) を既定の ANSI コードページ `code_page` のバイトにする。
 ///
 /// # 契約
-/// - 拒む: [`encode_units`] と同じ
-/// - 後: 名前の UTF-16 の単位の並びを [`encode_units`] にしたバイト @test(western_names_follow_the_1252_table)
+/// - 拒む: [`answer_units`] と同じ
+/// - 後: 名前の UTF-16 の単位の並びを [`answer_units`] にしたバイト @test(western_names_follow_the_1252_table)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (コードページの表で引くだけ)
 #[flux_rs::spec(fn(&Wtf8, CodePage) -> Result<Vec<u8>, PathError>)]
 pub fn encode_name(name: &Wtf8, code_page: CodePage) -> Result<Vec<u8>, PathError> {
-    encode_units(&name.to_units(), code_page)
+    answer_units(&name.to_units(), code_page)
 }
 
 /// 単位 `units` と終わりの 0 の、ゲストへ書くバイト。
@@ -400,13 +417,13 @@ pub(super) fn current_units(current: &HostPath) -> Vec<u16> {
 /// 現在のディレクトリ `current` の名前 (`GetCurrentDirectoryA` の答え)。
 ///
 /// # 契約
-/// - 拒む: `code_page` に無い文字は扱わない
+/// - 拒む: [`answer_units`] と同じ
 /// - 後: [`current_units`] のバイト @test(sake::guests curdir::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
 #[flux_rs::spec(fn(&HostPath, CodePage) -> Result<Vec<u8>, PathError>)]
 pub fn current_name(current: &HostPath, code_page: CodePage) -> Result<Vec<u8>, PathError> {
-    encode_units(&current_units(current), code_page)
+    answer_units(&current_units(current), code_page)
 }
 
 /// FindFirstFileA の名前を分けた結果: 探すディレクトリと、最後の部分の型紙。
@@ -422,16 +439,16 @@ pub struct Search {
 ///
 /// # 契約
 /// - 拒む: MAX_PATH を超える名前は扱わない。他は [`search_units`] と同じ
-/// - 後: 既定の ANSI のコードページで文字にして [`search_units`] で分けた結果 @test(search_names_split_like_windows)
+/// - 後: `page` で文字にして [`search_units`] で分けた結果 @test(search_names_split_like_windows)
 /// - 失敗: 何も変えない @test(search_names_split_like_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8], CodePage, &HostPath) -> Result<Search, PathError>)]
-pub fn search(name: &[u8], code_page: CodePage, current: &HostPath) -> Result<Search, PathError> {
+#[flux_rs::spec(fn(&[u8], NamePage, &HostPath) -> Result<Search, PathError>)]
+pub fn search(name: &[u8], page: NamePage, current: &HostPath) -> Result<Search, PathError> {
     if name.len() > MAX_PATH_CHARS {
         return Err(PathError::Unsupported(Kernel32Case::NameOverMaxPath));
     }
-    search_units(&decode(name, code_page)?, current)
+    search_units(&decode(name, page)?, current)
 }
 
 /// FindFirstFileW の名前 (UTF-16 の単位の並び) `text` を、探すディレクトリと型紙に分ける。

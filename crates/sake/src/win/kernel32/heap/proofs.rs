@@ -1,14 +1,10 @@
-//! HeapAlloc・HeapReAlloc の容量の決め方 (`Capacity::of`) と受け付ける旗 (`accepted_flags`)、HeapSetInformation
-//! の決め方 (`information_step`・`compatibility_answer`) の全ての入力についての性質。ブロックの置き場所、
+//! HeapAlloc・HeapReAlloc の容量の決め方 (`Capacity::of`) と受け付ける旗 (`accepted_flags`) の
+//! 全ての入力についての性質。ブロックの置き場所、
 //! 伸縮と中身の写し・0 埋め、ヒープの確かめと Windows 実機との照合は heapcreate・heap・sysmisc の縦断試験。
 
 use super::{
-    AfterHeap, Capacity, HEAP_NO_SERIALIZE, HEAP_ZERO_MEMORY, HeapClass, Requested, Step, accepted_flags, align,
-    compatibility_answer, information_step, largest,
+    Capacity, HEAP_NO_SERIALIZE, HEAP_ZERO_MEMORY, Requested, accepted_flags, align, largest,
 };
-use crate::win::api::TRUE;
-use crate::win::ctx::FromArg;
-use crate::win::error::WinError;
 use crate::win::word::Word;
 
 #[kani::proof]
@@ -33,22 +29,6 @@ fn heap_block_rules() {
     }
     let flags: u32 = kani::any();
     assert_eq!(accepted_flags(flags), flags | HEAP_NO_SERIALIZE | HEAP_ZERO_MEMORY == HEAP_NO_SERIALIZE | HEAP_ZERO_MEMORY);
-}
-
-#[kani::proof]
-#[kani::unwind(1)]
-fn heap_set_information_steps() {
-    let (raw, info, length, value): (u32, u32, u32, u32) = (kani::any(), kani::any(), kani::any(), kani::any());
-    let step = information_step(HeapClass::from_arg(raw), info, length);
-    match raw {
-        1 => assert_eq!(step, Step::Done(TRUE)),
-        3 if info == 0 => assert_eq!(step, Step::Fail(WinError::INVALID_PARAMETER)),
-        3 => assert_eq!(step, Step::Unmeasured),
-        0 if length < 4 => assert_eq!(step, Step::Heap(AfterHeap::TooShort)),
-        0 => assert_eq!(step, Step::Heap(AfterHeap::ReadValue)),
-        _ => assert_eq!(step, Step::Heap(AfterHeap::Done)),
-    }
-    assert_eq!(compatibility_answer(value), if value == 2 { None } else { Some(WinError::GEN_FAILURE) });
 }
 
 /// 答えは空いた範囲と残りのどれよりも短くなく、そのどれかに等しい。

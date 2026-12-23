@@ -34,6 +34,13 @@ static void set_teb(DWORD offset, DWORD value) {
     thread_env[offset / 4u] = value;
 }
 
+/* int3 を実行した回数。 */
+static int break_calls;
+
+static void break_here(void) {
+    break_calls++;
+}
+
 static UINT_PTR teb_word(DWORD offset) {
 #ifdef _WIN64
     return (UINT_PTR)teb(offset + 4u) << 32 | teb(offset);
@@ -192,6 +199,16 @@ void kernelbase_debugger_present(void) {
     thread_env[FIELD(LAST_ERROR) / 4u] = error;
     __CPROVER_assert(IsDebuggerPresent() == (BOOL)being_debugged, "PEB の BeingDebugged の 1 バイトを返す");
     __CPROVER_assert(thread_env[FIELD(LAST_ERROR) / 4u] == error, "最後のエラーを変えない");
+}
+
+/* cbmc::proof */
+void kernelbase_debug_break(void) {
+    DWORD error = nondet_dword();
+    thread_env[TEB_LAST_ERROR / 4u] = error;
+    break_calls = 0;
+    DebugBreak();
+    __CPROVER_assert(break_calls == 1, "int3 を一度だけ実行する");
+    __CPROVER_assert(thread_env[TEB_LAST_ERROR / 4u] == error, "最後のエラーを変えない");
 }
 
 /* 追加の欄があるか無いかを選び、スレッド環境から指す。あるか。 */

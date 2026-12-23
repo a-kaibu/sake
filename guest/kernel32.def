@@ -59,6 +59,7 @@ CreateTimerQueue@0
 CreateTimerQueueTimer@28
 CreateToolhelp32Snapshot@8
 CreateWaitableTimerA@12
+DebugBreak@0
 DecodePointer@4
 DeleteAtom@4
 DeleteCriticalSection@4
@@ -102,6 +103,7 @@ FlsAlloc@4
 FlsFree@4
 FlsGetValue@4
 FlsSetValue@8
+FlushConsoleInputBuffer@4
 FlushFileBuffers@4
 FlushInstructionCache@12
 FlushViewOfFile@8
@@ -122,7 +124,9 @@ GetCommandLineW@0
 GetComputerNameA@8
 GetComputerNameW@8
 GetConsoleCP@0
+GetConsoleMode@8
 GetConsoleOutputCP@0
+GetConsoleScreenBufferInfo@8
 GetCurrentDirectoryA@8
 GetCurrentDirectoryW@8
 GetCurrentProcess@0
@@ -177,6 +181,7 @@ GetModuleHandleW@4
 GetNamedPipeHandleStateA@28
 GetNamedPipeInfo@20
 GetNativeSystemInfo@4
+GetNumberOfConsoleInputEvents@8
 GetOEMCP@0
 GetOverlappedResult@16
 GetOverlappedResultEx@20
@@ -266,6 +271,7 @@ HeapFree@12
 HeapReAlloc@16
 HeapSetInformation@16
 HeapSize@12
+HeapValidate@12
 InitAtomTable@4
 InitOnceBeginInitialize@16
 InitOnceComplete@12
@@ -352,6 +358,8 @@ QueryPerformanceCounter@4
 QueryPerformanceFrequency@4
 QueueUserWorkItem@12
 RaiseException@16
+ReadConsoleA@20
+ReadConsoleW@20
 ReadFile@20
 ReadProcessMemory@20
 RegisterWaitForSingleObject@24
@@ -370,7 +378,12 @@ ResumeThread@4
 RtlUnwind@16
 SearchPathA@24
 SearchPathW@24
+SetConsoleCP@4
 SetConsoleCtrlHandler@8
+SetConsoleCursorPosition@8
+SetConsoleMode@8
+SetConsoleOutputCP@4
+SetConsoleTextAttribute@8
 SetCurrentDirectoryA@4
 SetCurrentDirectoryW@4
 SetEndOfFile@4
@@ -390,6 +403,7 @@ SetHandleInformation@12
 SetLastError@4
 SetNamedPipeHandleState@16
 SetPriorityClass@8
+SetProcessAffinityMask@8
 SetProcessPriorityBoost@8
 SetStdHandle@8
 SetThreadAffinityMask@8
@@ -418,6 +432,7 @@ SwitchToFiber@4
 SwitchToThread@0
 SystemTimeToFileTime@8
 SystemTimeToTzSpecificLocalTime@12
+TerminateProcess@8
 TlsAlloc@0
 TlsFree@4
 TlsGetValue@4
@@ -455,6 +470,8 @@ WaitForThreadpoolWorkCallbacks@8
 WakeAllConditionVariable@4
 WakeConditionVariable@4
 WideCharToMultiByte@32
+WriteConsoleA@20
+WriteConsoleW@20
 WriteFile@20
 WriteProcessMemory@20
 _hread@12
