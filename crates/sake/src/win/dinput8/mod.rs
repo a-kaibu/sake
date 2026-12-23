@@ -8,7 +8,7 @@ pub mod api;
 pub mod cases;
 pub(crate) mod create;
 pub(crate) mod device;
-mod ids;
+pub(crate) mod ids;
 mod keyboard;
 pub(crate) mod layout;
 mod mouse;

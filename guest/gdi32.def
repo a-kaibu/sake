@@ -104,6 +104,7 @@ GetFontUnicodeRanges@8
 GetGlyphIndicesW@20
 GetGlyphOutlineA@28
 GetGlyphOutlineW@28
+GetGraphicsMode@4
 GetKerningPairsA@12
 GetKerningPairsW@12
 GetLayout@4
@@ -189,6 +190,7 @@ SetDCPenColor@8
 SetDIBColorTable@16
 SetDIBits@28
 SetDIBitsToDevice@48
+SetGraphicsMode@8
 SetICMMode@8
 SetLayout@8
 SetMapMode@8

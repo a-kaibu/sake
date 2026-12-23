@@ -747,6 +747,12 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - 題名の欄のあるウィンドウの最小の大きさは 136x39 のままで枠だけが細いので、クライアントは 130x10 になる (6.0 からは 120x0)。
 - その隠れたウィンドウへの SetWindowPos (SWP_NOZORDER | SWP_FRAMECHANGED) は、クライアントの大きさが 0 のとき (widewin) と同じ順のメッセージを送り、隠れたまま活性になる。
 
+## 活性にしてから初めて Z 順を渡す呼び出し (guest/drawbar.golden・swpfirst.golden・swpmenu.golden、CI の Windows、2026-12-22、体験版 4025)
+
+- SetWindowPos が隠れたウィンドウを活性にすると、スレッドの IME のウィンドウ (クラス "IME"、持ち主はそのウィンドウ) と "MSCTFIME UI" ができて、前から "IME"・"MSCTFIME UI"・ウィンドウの順に並ぶ。
+- 次に Z 順を渡す SetWindowPos か ShowWindow は "IME" を持ち主のすぐ前へ移すので、WM_WINDOWPOSCHANGED に SWP_NOZORDER が付かない (0x809・0x100a・0x10001843)。その後は付く (0x80d・0x100e・0x10001847)。
+- 長方形が変わらない SetWindowPos (旗 0 か 0x13) は WM_WINDOWPOSCHANGING だけを送るが、並べ直しは済む。
+
 ## 灰色と無効の最上段の項目 (guest/graybar.golden、CI、2026-12-22)
 
 - 資源の GRAYED は 1、INACTIVE は 2、両方は 3 として GetMenuState に現れる。WM_UAHMEASUREMENUITEM の語と並べた長方形は、印の無い項目と同じ。
@@ -841,6 +847,7 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 
 ### マウスとキー (CI の Windows で SendInput から動かして測った。2026-12-21)
 
+- WM_SETCURSOR の既定の処理は、lParam の上の 16 ビット (メッセージ) が 0 なら HTCLIENT でもクラスのカーソルを使わず IDC_ARROW にして 0。WM_MOUSEMOVE と WM_LBUTTONDOWN ならクラスのカーソル、無ければ今のまま。最後のエラーは変えない (classcur.golden)。
 - STATIC は透けている: WM_NCHITTEST と WM_SETCURSOR と WM_MOUSEMOVE は親へ行く。ボタンの上では WM_SETCURSOR (wParam は子、0x02000001) だけが親へ行き、WM_MOUSEMOVE は子へ行く。
 - 前面の後ろの活性の窓のボタンを押すと、WM_NCACTIVATE (1)、WM_WINDOWPOSCHANGING (旗 3)、WM_PARENTNOTIFY (WM_LBUTTONDOWN、親の座標)、WM_MOUSEACTIVATE (0x02010001)、WM_SETCURSOR (0x02010001) の順に親へ届き、窓が前面になる。
 - WM_LBUTTONDOWN を IsDialogMessageA に渡すと、前のフォーカスが押しボタンで新しい方がそうでなければ DM_GETDEFID を送り、最後のエラーを 0 にして、フォーカスを移して押す。
@@ -912,6 +919,12 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - WS_VISIBLE で作った大きさ 0 の題名つきポップアップ (0x94CA0000) に SW_RESTORE を 1 回呼んだ後の SW_SHOW: 2 回とも何も送らず、取り出すメッセージも無く、最後のエラーを変えず 0x18。
 - 808 の出力 (sha256 424FE81E…、3982 バイト) を CI の形 (WM_IME_NOTIFY の行・WM_SETFOCUS の入りのエラー 0) に直したものが golden。windows-2025 の差分は showrestore と同じ形。
 
+## 見えるメニューつきのポップアップの DrawMenuBar (guest/drawbar.golden、CI の Windows、2026-12-22、体験版 4025)
+
+- WM_WINDOWPOSCHANGING (0x37)・WM_NCCALCSIZE (旗 0x1837)・WM_NCPAINT・WM_ERASEBKGND・WM_WINDOWPOSCHANGED (0x1837)・WM_UAHINITMENU の順で、TRUE。最後のエラーは WM_NCPAINT の初めの WM_UAHDRAWMENUITEM が 0 にする。
+- WM_NCPAINT の wParam は、クライアントの全体がまだ描き直しを待っていれば 1、描き終えていれば枠だけの領域 (クライアントの点は入らない)。
+- クライアントは描き直さない。WM_ERASEBKGND の DC は何も描けず、画素は残り、後の WM_PAINT も来ない。
+
 ## 見える親の中の子を見せる・隠す・壊す順 (808、2026-12-21。sake は断る)
 
 golden には入れていない (他のプロセスに最後のエラーを書き換えられる)。測った順だけを残す。
@@ -975,6 +988,15 @@ golden には入れていない (他のプロセスに最後のエラーを書�
 - DefWindowProcA の WM_SETFONT と WM_GETFONT は 0 (書体を覚えない)。
 - 隠れたウィンドウの SetWindowPos (NOZORDER | NOACTIVATE = 0x14) は WM_WINDOWPOSCHANGING (0x14。太い枠なら既定の処理が WM_GETMINMAXINFO) の後、今の長方形と同じなら終わる。位置だけ変われば WM_NCCALCSIZE は無く WM_WINDOWPOSCHANGED (0x81D) と WM_MOVE、大きさだけなら WM_NCCALCSIZE (0x181E)・WM_WINDOWPOSCHANGED (0x101E)・WM_SIZE、両方なら WM_NCCALCSIZE (0x181C)・WM_WINDOWPOSCHANGED (0x1C)・WM_MOVE・WM_SIZE。どれも TRUE で最後のエラーは変えない。
 - GetScrollInfo は、スクロールバーの情報の無いウィンドウでは FALSE と ERROR_NO_SCROLLBARS (0x5A7)、受け手には何も書かない。平らなスクロールバーとの関わりは [comctl32.md](comctl32.md)。
+
+## 隠れたメニューつきのポップアップを 800x600 の全画面にする (guest/fullpop.golden・fulldraw.golden、CI の Windows、2026-12-22、体験版 4025)
+
+- 様式から題名の欄を除くと、WM_UAHINITMENU の既定の答えは 1 から 0 になり、旗の並べた印は消える (0xa10 から 0x210)。WM_UAHMEASUREMENUITEM は送らない。
+- 隠れたまま SetWindowPos(HWND_TOPMOST、旗 0) で動かすと、WM_WINDOWPOSCHANGED の旗は 8 (SWP_NOZORDER は付かない)、WS_EX_TOPMOST が立ち、終わりの WM_UAHINITMENU は送らない。
+- SetMenu(NULL) の枠の変化は WM_MOVE と WM_SIZE を送り、題名の欄が無いのでアイコンは尋ねず、最後のエラーも変えない。
+- 題名の欄を除いたウィンドウには WM_DWMNCRENDERINGCHANGED (0) が溜まる。DispatchMessageA はそれを手続きへ渡す前に、枠を変える列 (WM_WINDOWPOSCHANGING 0x37・WM_NCCALCSIZE・WM_WINDOWPOSCHANGED) を送る。
+- 見える、枠もメニューも無いウィンドウの DrawMenuBar は WM_WINDOWPOSCHANGED の旗が 0x1837 (SWP_NOREDRAW が付かない) の同じ列だけを送り、TRUE。最後のエラーは変えない。
+- 画面 (800x600) からはみ出す 806x606 のウィンドウの GetDC の描ける所と、BeginPaint の rcPaint は画面の中だけ。外の画素の GetPixel は CLR_INVALID。
 
 ## 隠れた子の MoveWindow と、子を見せる ShowWindow の指定 (guest/clipmove.golden、CI の windows-2025、2026-12-22、16 ビットの SkiFree)
 

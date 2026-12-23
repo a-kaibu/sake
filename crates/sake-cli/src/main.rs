@@ -6,7 +6,7 @@
 //!   ゲストの終了以外の終わり方は標準エラーに書き、終了コード 125 で終わる。
 //!   `--compat <互換設定>` は作品の互換設定 ([`sake::compat`]) を当てる。設定の対象 (SHA-256) と違う
 //!   実行ファイルには当てずに止める。`--speakers` と一緒には使えない。`--codepage <932|1252>` は
-//!   ゲストの既定の ANSI コードページ (既定は 932)。`--screen <1024x768|1280x720>` は
+//!   ゲストの既定の ANSI コードページ (既定は 932)。`--screen <1024x768|800x600|1280x720>` は
 //!   ゲストから見える画面の大きさ (既定は 1024x768)。`--bench` はゲストが標準出力へ書く `BENCH-WAIT` の行に
 //!   答えてクリックする ([`sake::host::bench`]、masu のベンチの台本と同じ手順)。
 //! - どのコマンドも `--fonts <ディレクトリ>` で、そのディレクトリの .ttc・.ttf・.fon を機械のフォント
@@ -61,8 +61,8 @@ const USAGE: u8 = 2;
 const MISMATCH: u8 = 1;
 
 const HELP: &str = "使い方:
-  sake run <実行ファイル> [--root <ディレクトリ>] [--steps <上限>] [--speakers <virtual|none>] [--codepage <932|1252>] [--screen <1024x768|1280x720>] [--compat <互換設定>] [--bench]
-  sake record <実行ファイル> <記録> [--root <ディレクトリ>] [--steps <上限>] [--speakers <virtual|none>] [--codepage <932|1252>] [--screen <1024x768|1280x720>] [--compat <互換設定>] [--bench]
+  sake run <実行ファイル> [--root <ディレクトリ>] [--steps <上限>] [--speakers <virtual|none>] [--codepage <932|1252>] [--screen <1024x768|800x600|1280x720>] [--compat <互換設定>] [--bench]
+  sake record <実行ファイル> <記録> [--root <ディレクトリ>] [--steps <上限>] [--speakers <virtual|none>] [--codepage <932|1252>] [--screen <1024x768|800x600|1280x720>] [--compat <互換設定>] [--bench]
   sake replay <実行ファイル> <記録>
   sake minimize <実行ファイル> <記録> <出力> [--keep-output <文字列>]
   (run・record・replay・minimize は [--fonts <ディレクトリ>] で機械のフォントを、[--stdin <ファイル|->] で標準入力を、終わりの
@@ -121,7 +121,7 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
             }
             "--screen" => {
                 let value = args.next().ok_or("--screen の値がありません")?;
-                screen = Some(Screen::from_name(&value).ok_or(format!("--screen の値 {value}: 1024x768 か 1280x720"))?);
+                screen = Some(Screen::from_name(&value).ok_or(format!("--screen の値 {value}: 1024x768 か 800x600 か 1280x720"))?);
             }
             "--keep-output" => keep_output = Some(args.next().ok_or("--keep-output の値がありません")?.into_bytes()),
             "--bench" => bench = true,

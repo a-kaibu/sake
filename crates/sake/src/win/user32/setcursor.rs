@@ -5,7 +5,7 @@
 //! Windows 実機 (guest/setcurdef.golden) の決まり。どれも最後のエラーを変えない:
 //! - 尋ねるウィンドウ (wParam) が NULL なら何もせず 0。
 //! - 大きさを変える当たり (HTLEFT から HTBOTTOMRIGHT) は、枠の無いウィンドウと大きさを変える枠のあるウィンドウなら、向きの矢印にして 1。
-//! - マウスのメッセージ (lParam の上位) のある HTCLIENT は、クラスのカーソルがあればそれにして 0、無ければ替えずに 0。
+//! - マウスのメッセージ (lParam の上位) のある HTCLIENT は、クラスのカーソルがあればそれにして 0、無ければ替えずに 0。無い (メニューに入ったとき) なら IDC_ARROW (guest/classcur.golden)。
 //! - 他は全て IDC_ARROW にして 0。
 
 #[cfg(kani)]
@@ -64,7 +64,7 @@ const fn sizing_arrow(hit: u32) -> Option<u32> {
 ///
 /// # 契約
 /// - 拒む: 大きさを変える当たりで、題名の欄の半端な枠だけ (WS_BORDER か WS_DLGFRAME の片方) か、題名の欄の無い大きさを変える枠のウィンドウなら `Err` (測っていない) @kani(user_pointed_cursor)
-/// - 後: 大きさを変える当たりは、枠の無いウィンドウと題名の欄と大きさを変える枠のあるウィンドウなら向きの矢印、題名の欄だけのウィンドウなら IDC_ARROW。マウスのメッセージのある HTCLIENT はクラスのカーソル。他は IDC_ARROW @kani(user_pointed_cursor) @test(sake::guests setcurdef::the_default_host_matches_windows)
+/// - 後: 大きさを変える当たりは、枠の無いウィンドウと題名の欄と大きさを変える枠のあるウィンドウなら向きの矢印、題名の欄だけのウィンドウなら IDC_ARROW。マウスのメッセージのある HTCLIENT はクラスのカーソル。他は IDC_ARROW @kani(user_pointed_cursor) @test(sake::guests setcurdef::the_default_host_matches_windows) @test(sake::guests classcur::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 様式も引数もどの値でも (比べるだけ)
 #[flux_rs::spec(fn(u32, u32) -> Result<Choice, User32Case>)]

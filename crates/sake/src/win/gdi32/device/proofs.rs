@@ -105,7 +105,7 @@ fn gdi_caps_follow_the_screen() {
     use crate::run::Screen;
     let index: i32 = kani::any();
     let value: i32 = kani::any();
-    let screen = if kani::any() { Screen::Xga } else { Screen::Hd };
+    let screen: Screen = kani::any();
     let (width, height) = screen.size();
     let got = super::caps_on(screen, index, value);
     let rounds = |length: i32, pixels: i32| (length * 960 - pixels * 254).abs() * 2 <= 960;

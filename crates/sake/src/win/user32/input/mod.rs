@@ -178,9 +178,6 @@ pub struct Desktop {
     pub last_active: Option<Hwnd>,
     /// 最上位のウィンドウの全ての重なりの順。
     pub(in crate::win::user32) stack: super::stacking::Stack,
-    /// 見せたか活性にしたときに、見えるウィンドウの先頭へ動かしたウィンドウ (隠すと外れる)。見せるときに重なりの順がもう
-    /// 変わらないかを決める ([`super::input::show`])。書くのは [`super::stacking`] と [`Desktop::forget`]。
-    pub lifted: std::collections::BTreeSet<Hwnd>,
     /// 最前面でないウィンドウの重なりの先頭のウィンドウ (隠れたものも含む。先頭が既定の IME のウィンドウか、分からなければ無い。
     /// [`super::stacking`])。
     pub front: Option<Hwnd>,
@@ -243,7 +240,6 @@ impl Desktop {
             popups: crate::win::user32::threadinfo::Popups::default(),
             last_active: None,
             stack: super::stacking::Stack::default(),
-            lifted: std::collections::BTreeSet::new(),
             front: None,
             tracking: None,
             capture: None,
@@ -272,10 +268,9 @@ impl Desktop {
     ///
     /// # 契約
     /// - 後: Z 順と重なりの先頭から外し、前面へ来る途中か活性か最後に活性だった印か離れの追跡か届けていない離れかマウスの捕まえがそのウィンドウなら消す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.activation, self.last_active, self.stack, self.lifted, self.front, self.tracking, self.leaving, self.capture
+    /// - 変える: self.activation, self.last_active, self.stack, self.front, self.tracking, self.leaving, self.capture
     pub fn forget(&mut self, hwnd: Hwnd) {
         self.stack.remove(hwnd);
-        self.lifted.remove(&hwnd);
         if self.front == Some(hwnd) {
             self.front = None;
         }

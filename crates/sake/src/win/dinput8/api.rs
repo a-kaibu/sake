@@ -32,7 +32,7 @@ pub static APIS: [Api; 1] = [
 /// E_POINTER。
 pub(crate) const E_POINTER: u32 = 0x8000_4003;
 /// E_NOINTERFACE。
-const E_NOINTERFACE: u32 = 0x8000_4002;
+pub(crate) const E_NOINTERFACE: u32 = 0x8000_4002;
 /// DIERR_DEVICENOTREG。
 const DIERR_DEVICENOTREG: u32 = 0x8004_0154;
 
@@ -104,6 +104,23 @@ fn requested(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, at: Va, outer: u
     ctx.read_or_raise(at)
 }
 
+/// 作る関数の出力先を確かめ、求める IID を読む。
+///
+/// # 契約
+/// - 拒む: 集約なら `End`。IID を読めなければ access violation
+/// - 後: 出力先が NULL なら E_POINTER の答え (最後のエラーは変えない)、他は `iid` の GUID @test(sake::guests dinput7::the_default_host_matches_windows) @test(sake::guests dinput8::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dinput8>, &str, (Va, Va, u32)) -> Result<Result<[u8; 16], Reply>, End>)]
+pub(crate) fn requested_input(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, (iid, out, outer): (Va, Va, u32)) -> Result<Result<[u8; 16], Reply>, End> {
+    if out.get() == 0 {
+        return Ok(Err(Reply::Return(E_POINTER)));
+    }
+    requested(ctx, api, iid, outer)
+}
+
 /// モジュールと版を確かめて、世代 `edition` の IDirectInput を `face` のポインタで作る。
 ///
 /// # 契約
@@ -141,10 +158,7 @@ pub(crate) fn new_input(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, (inst
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, (u32, u32, Va, Va, u32)) -> Result<Reply, End>)]
 fn direct_input8_create(ctx: &mut Ctx<'_, '_, Dinput8>, (instance, version, iid, out, outer): (u32, u32, Va, Va, u32)) -> Result<Reply, End> {
     const API: &str = "DirectInput8Create";
-    if out.get() == 0 {
-        return Ok(Reply::Return(E_POINTER));
-    }
-    let wanted = match requested(ctx, API, iid, outer)? {
+    let wanted = match requested_input(ctx, API, (iid, out, outer))? {
         Ok(wanted) => wanted,
         Err(reply) => return Ok(reply),
     };
@@ -258,20 +272,67 @@ pub(crate) fn create_device(ctx: &mut Ctx<'_, '_, Dinput8>, (this, device, out, 
         Ok(wanted) => wanted,
         Err(reply) => return Ok(reply),
     };
+    let face = same_face(ctx, this);
+    new_device(ctx, API, wanted, (edition, face, out))
+}
+
+/// 装置の GUID `wanted` の新しい装置を、世代 `edition` の `face` のポインタで作る。
+///
+/// # 契約
+/// - 拒む: システムのキーボード (と dinput.dll のマウス) の他の dinput.h の決まった装置なら `End`。出力先に書けなければ access violation
+/// - 後: GUID_SysKeyboard と dinput.dll の GUID_SysMouse は新しい装置を書いて DI_OK。他の GUID は NULL を書いて DIERR_DEVICENOTREG で最後のエラーは 0 @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinput7::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 区画を作るか書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dinput8>, &str, [u8; 16], (Edition, Face, Va)) -> Result<Reply, End>)]
+fn new_device(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, wanted: [u8; 16], (edition, face, out): (Edition, Face, Va)) -> Result<Reply, End> {
     match device_of(wanted) {
-        DeviceGuid::Keyboard => {
-            let face = same_face(ctx, this);
-            made(ctx, out, face, Kind::Device(edition, Gear::Keyboard, Device::NEW))
-        }
+        DeviceGuid::Keyboard => made(ctx, out, face, Kind::Device(edition, Gear::Keyboard, Device::NEW)),
         DeviceGuid::Mouse if edition == Edition::Classic => {
-            let (face, travel) = (same_face(ctx, this), needs::travel(ctx));
+            let travel = needs::travel(ctx);
             made(ctx, out, face, Kind::Device(edition, Gear::Mouse(travel), Device::NEW))
         }
-        DeviceGuid::Mouse | DeviceGuid::OtherSystem => Err(unsupported(API, Dinput8Case::OtherDevice)),
+        DeviceGuid::Mouse | DeviceGuid::OtherSystem => Err(unsupported(api, Dinput8Case::OtherDevice)),
         DeviceGuid::Unknown => {
             ctx.set_last_error(WinError::SUCCESS)?;
             refused(ctx, out, DIERR_DEVICENOTREG)
         }
+    }
+}
+
+/// IDirectInput7::CreateDeviceEx — 装置を、求める IID のポインタで作る。
+///
+/// # 契約
+/// - 拒む: IDirectInput でないポインタ、集約、NULL の IID、[`new_device`] の拒むものなら `End`。GUID か IID を読めないか出力先に書けなければ access violation
+/// - 後: 出力先が NULL なら E_POINTER。装置の持たない IID は NULL を書いて E_NOINTERFACE (装置の GUID より先に確かめる)。装置の GUID が NULL なら NULL を書いて E_POINTER。どれも最後のエラーは変えない。他は IID の面のポインタで [`new_device`] の答え @test(sake::guests dinput7::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 区画を作るか書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dinput8>, (u32, Va, Va, Va, u32)) -> Result<Reply, End>)]
+pub(crate) fn create_device_ex(ctx: &mut Ctx<'_, '_, Dinput8>, (this, device, iid, out, outer): (u32, Va, Va, Va, u32)) -> Result<Reply, End> {
+    const API: &str = "IDirectInput7::CreateDeviceEx";
+    let Some(Kind::Input(edition)) = ctx.dll().objects.kind(this) else {
+        return Err(unsupported(API, Dinput8Case::NotInput));
+    };
+    if out.get() == 0 {
+        return Ok(Reply::Return(E_POINTER));
+    }
+    if iid.get() == 0 {
+        return Err(unsupported(API, Dinput8Case::NullInterfaceOut));
+    }
+    let face = match requested(ctx, API, iid, outer)? {
+        Ok(iid) => wanted_face(Kind::Device(edition, Gear::Keyboard, Device::NEW), iid),
+        Err(reply) => return Ok(reply),
+    };
+    let Some(face) = face else { return refused(ctx, out, E_NOINTERFACE) };
+    if device.get() == 0 {
+        return refused(ctx, out, E_POINTER);
+    }
+    match requested(ctx, API, device, outer)? {
+        Ok(wanted) => new_device(ctx, API, wanted, (edition, face, out)),
+        Err(reply) => Ok(reply),
     }
 }
 

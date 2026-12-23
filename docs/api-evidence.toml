@@ -3421,7 +3421,7 @@ kani = "dinput_mouse_format"
 domain = "頭の六つの語・番号・GUID (無いものも)・オブジェクトの三つの語の全ての値"
 
 [[check]]
-apis = ["dinput8!DirectInput8Create", "dinput!DirectInputCreateA"]
+apis = ["dinput8!DirectInput8Create", "dinput!DirectInputCreateA", "dinput!DirectInputCreateEx"]
 clauses = []
 kani = "dinput_version"
 domain = "二つの世代と任意の 32 ビットの版"
@@ -3433,13 +3433,13 @@ kani = "ole_reference_added"
 domain = "参照の数の全ての u32"
 
 [[check]]
-apis = ["dinput8!IDirectInput8::CreateDevice", "dinput!IDirectInput::CreateDevice"]
+apis = ["dinput8!IDirectInput8::CreateDevice", "dinput!IDirectInput::CreateDevice", "dinput!IDirectInput7::CreateDeviceEx"]
 clauses = []
 kani = "dinput_device_guids"
 domain = "GUID の全ての 16 バイト"
 
 [[check]]
-apis = ["dinput8!IDirectInput8::QueryInterface", "dinput8!IDirectInputDevice8::QueryInterface", "dinput8!DirectInput8Create", "dinput!IDirectInput::QueryInterface", "dinput!IDirectInputDevice::QueryInterface"]
+apis = ["dinput8!IDirectInput8::QueryInterface", "dinput8!IDirectInputDevice8::QueryInterface", "dinput8!DirectInput8Create", "dinput!IDirectInput::QueryInterface", "dinput!IDirectInputDevice::QueryInterface", "dinput!DirectInputCreateEx", "dinput!IDirectInput7::CreateDeviceEx"]
 clauses = []
 kani = "dinput_wanted_faces"
 domain = "GUID の全ての 16 バイトと四つの種類"
@@ -3646,6 +3646,13 @@ clauses = []
 kani = "gdi_raws_round_trip"
 test = "sake::guests ddbtops::the_default_host_matches_windows"
 domain = "装置のビットマップの行の読み書き。3 画素の任意の値と位置"
+
+[[check]]
+apis = ["gdi32!BitBlt"]
+clauses = []
+kani = "gdi_blit_within_source"
+test = "sake::guests bltedge::the_default_host_matches_windows"
+domain = "転送元の範囲に収めた矩形の点。画素の読み書きを除く"
 
 [[check]]
 apis = ["gdi32!ChoosePixelFormat", "opengl32!wglChoosePixelFormat"]
@@ -3970,6 +3977,12 @@ apis = ["gdi32!GetGlyphOutlineW"]
 clauses = []
 kani = "gdi_scan_nearest"
 domain = "任意の 16 ビットの分子と 8 ビットの分母"
+
+[[check]]
+apis = ["gdi32!GetGraphicsMode", "gdi32!SetGraphicsMode"]
+clauses = []
+kani = "gdi_graphics_step"
+domain = "全ての形"
 
 [[check]]
 apis = ["gdi32!GetKerningPairsA", "gdi32!GetKerningPairsW"]

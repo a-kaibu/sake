@@ -20,6 +20,7 @@ mod family;
 pub mod display;
 pub(crate) mod attrs;
 pub mod device;
+mod graphics;
 mod entry;
 mod halftone;
 pub(crate) mod control;
@@ -849,7 +850,7 @@ impl crate::win::ctx::DllState for Gdi {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Gdi32`] の [`crate::win::api::Dll::tables`])。win/gdi32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 26] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 27] = [
     &api::APIS,
     &attrs::APIS,
     &charset::APIS,
@@ -857,6 +858,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 26] = [
     &dcattr::APIS,
     &device::APIS,
     &display::APIS,
+    &graphics::APIS,
     &making::APIS,
     &object::APIS,
     &palette::APIS,

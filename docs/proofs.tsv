@@ -640,6 +640,7 @@ gdi_blend_channels	1	アルファの一つのチャンネル: 全ての 8 ビッ
 gdi_blend_nearest	1	伸縮の番号: 255 までの任意の大きさの組と、その中の全ての番号
 gdi_blend_pixel	5	画素ごとのアルファ: 任意の転送元と転送先の 4 バイト
 gdi_blend_sizes	1	アルファの転送の大きさの読み方: 任意の 32 ビットの四つの大きさ
+gdi_blit_within_source	1	34 ビットまでの転送先と転送元の辺・ずれ・点。点が選んだ矩形に入ることと、転送先と転送元の範囲の両方に入ることが同じ。画素の読み書きを除く
 gdi_brush_origin	9	作ったときからの任意の二つの操作の後で、SetBrushOrgEx・ビットマップの選び替え・RestoreDC の後の GetBrushOrgEx の答えと模様を並べる原点が、測った規則どおりになる
 gdi_bytecode_ops	1	任意の命令のバイト。積む命令の数と語の別が番号の通りで、他の命令は積まないこと。命令の実行を除く
 gdi_bytecode_scaled	3	任意の 16 ビットの値と 255 画素までの大きさと、割る数 256・65536。半分を上へ丸めた最も近い整数で、0 の割る数と溢れは断ること
@@ -695,6 +696,7 @@ gdi_glyph_edges	1	全ての 32 ビットの輪郭の両端
 gdi_glyph_set	3	GLYPHSET の前の 4 語: 2 つまでの任意の範囲。文字対応表の読み方を除く
 gdi_glyphmetrics_bytes	5	任意の 31 ビットの大きさ・32 ビットの原点・16 ビットの進み。字の形とゲストへの書き込みを除く
 gdi_gradient_channel	1	グラデーションの一つの色: 任意の 16 ビットの二つの色と、255 までの長さの全ての位置
+gdi_graphics_step	1	u32 の全ての形
 gdi_halftone_ends	1	網かけの端: 任意の 32 ビットの位置と任意の色、16 ビットの二つの形式と 32 ビット
 gdi_halftone_flags	1	256 の全ての番号
 gdi_halftone_level	4	網かけの明るさ: 三つの表の全ての隣り合う値と、任意の色
@@ -1559,7 +1561,8 @@ user_framed_show	1	三つの真偽の全ての組
 user_from_point_frame	1	全ての様式・大きさ・点
 user_full_menu_item_shape	1	Item::new: 受ける全ての種類と状態、他の欄の全ての u32 の値、名前の有無
 user_get_menu_field	1	任意の子の番号と付けたメニュー。子のウィンドウは子の番号、上のウィンドウは付けたメニュー (無ければ 0)。ウィンドウの表の探索を除く
-user_hidden_move	1	位置と大きさが変わるかの全ての組。ゲストのメモリとメッセージの列を除く
+user_hidden_move	1	様式 u32 全域・長方形二つの全域・活性 3 通り・並べ方 2 通り
+user_hidden_order	1	u32 の全ての後ろの窓
 user_hidden_place_case	1	任意の 32 ビットの様式と、見えるか・メニューかの全ての組
 user_hidden_shape	1	任意の 32 ビットの旗
 user_hide_case	2	任意の (子の無いトップレベルか・見えるか・前面でない活性か)
@@ -1593,6 +1596,7 @@ user_measured_system_menu_style	1	全ての様式
 user_measured_text_plain	5	長さ 3 までの全てのバイト列
 user_measured_text_rect	1	全ての左上の座標と文字の大きさ
 user_menu_default_usable	1	任意の状態と旗
+user_menu_init_answer	1	u32 の全ての様式
 user_menu_joins	1	二文字の全ての u16 の組
 user_menu_mark	6	& の続き 0 から 4・他の全ての u16
 user_menu_mark_size	1	値を持たない (大きさは決まっている)

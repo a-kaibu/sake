@@ -657,7 +657,7 @@ pub struct Placing {
 ///
 /// # 契約
 /// - 拒む: [`widths`] の拒むメニュー、丸の印の他の種類かビットマップの最上段の項目、DC を作れない、列を処理できなければ `End`
-/// - 後: 計る DC を作り、WM_UAHINITMENU (今のメニューの旗。答えが 1 でなければ拒む) と、メニューを並べたことにした後の旗で、題名の欄のあるウィンドウなら、まだ計っていない最上段の項目ごとの WM_UAHMEASUREMENUITEM (手続きが既定の処理と違う中身を返せば拒む) を位置の順に送る列を始め、最上段の項目を全て計ったことにする (題名の欄の無いウィンドウは計らない) @test(sake::guests menu::the_default_host_matches_windows) @test(sake::guests setmenu::the_default_host_matches_windows) @test(sake::guests popmenu::the_default_host_matches_windows)
+/// - 後: 計る DC を作り、WM_UAHINITMENU (今のメニューの旗。答えが [`init::answer`] でなければ拒む) と、メニューを並べたことにした後の旗で、題名の欄のあるウィンドウなら、まだ計っていない最上段の項目ごとの WM_UAHMEASUREMENUITEM (手続きが既定の処理と違う中身を返せば拒む) を位置の順に送る列を始め、最上段の項目を全て計ったことにする (題名の欄の無いウィンドウは計らない) @test(sake::guests menu::the_default_host_matches_windows) @test(sake::guests setmenu::the_default_host_matches_windows) @test(sake::guests popmenu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 /// - 順序: WM_UAHINITMENU → 位置の順の WM_UAHMEASUREMENUITEM → 並べて長方形を書く
@@ -669,7 +669,7 @@ pub(super) fn calc_size(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, handle: u32, lp
     let widths = widths(ctx, handle)?;
     let height_before = MenuFont::of(ctx.core().code_page).height_before();
     // 題名の欄の無いウィンドウには WM_UAHMEASUREMENUITEM を送らない (Windows 実機 guest/popmenu.golden の plain)。
-    let captioned = ctx.dll().window(hwnd.0).is_some_and(|window| window.style & super::frame::WS_CAPTION == super::frame::WS_CAPTION);
+    let captioned = ctx.dll().window(hwnd.0).is_some_and(|window| super::frame::captioned(window.style));
     let dc = super::needs::window_dc(ctx, hwnd, None)?;
     let menu = ctx.dll_mut().menus.bar_mut(handle).ok_or(unsupported(LAYOUT, User32Case::DestroyedMenu))?;
     // 灰色や選べない項目も、他と同じに並べる (Windows 実機 guest/formmenu.golden の draw.enabled・graybar.golden)。

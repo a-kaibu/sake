@@ -317,7 +317,7 @@ fn covers(user: &User, handle: Hwnd, window: &Window) -> bool {
 /// WM_NCCALCSIZE の答え `client` で、見えるウィンドウの大きさを変える (移す先は `rect`)。
 ///
 /// # 契約
-/// - 拒む: ウィンドウの DC を渡したままの大きさの変化、[`children_case`] の拒む形なら `End`。ウィンドウが無ければ内部の不変条件の違反
+/// - 拒む: ウィンドウの DC を渡したままの長方形の変化 (長方形が同じ枠の描き直しは受け、渡した DC はそのまま描ける @test(sake::guests drawbar::the_default_host_matches_windows))、[`children_case`] の拒む形なら `End`。ウィンドウが無ければ内部の不変条件の違反
 /// - 後: ウィンドウとクライアントを替えて子孫をクライアントの左上と共に運び、面の描いてある所を左上をそろえて写し、更新の領域を [`resized`] にして枠の領域を覚え、面をホストへ見せ直す @test(sake::guests formmove::the_default_host_matches_windows) @test(a_resized_form_keeps_its_pixels)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 移した後でウィンドウが無いと分かる
@@ -325,10 +325,10 @@ fn covers(user: &User, handle: Hwnd, window: &Window) -> bool {
 /// 篩型で絞らない: 長方形はどの値でも (領域の演算をするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Rect, Rect) -> Result<(), End>)]
 pub(super) fn resize(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, rect: Rect, client: Rect) -> Result<(), End> {
-    if ctx.dll().dcs.any_of(hwnd) {
+    let window = ctx.dll().window(hwnd.0).ok_or(state("移すウィンドウが無い"))?;
+    if [window.window, window.client] != [rect, client] && ctx.dll().dcs.any_of(hwnd) {
         return Err(unsupported("SetWindowPos", User32Case::ReshapeWithDc));
     }
-    let window = ctx.dll().window(hwnd.0).ok_or(state("移すウィンドウが無い"))?;
     let exposed = resized([window.window, window.client], [rect, client], &window.update);
     children_case(ctx.dll(), window, &exposed.update).map_err(|case| unsupported("SetWindowPos", case))?;
     let before = window.client.size();

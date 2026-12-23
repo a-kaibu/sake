@@ -187,8 +187,9 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
         return move_dialog(ctx, Hwnd(hwnd), given, flags);
     }
     // 題名の欄とメニューの行のあるポップアップ (体験版 4025) と、重なるウィンドウ (DXUT) は、送る列が違う。
-    if (after, flags) == (HWND_NOTOPMOST, 0) && ctx.dll().window(hwnd).is_some_and(|window| window.style & super::frame::WS_POPUP != 0) {
-        return hidden::replace(ctx, Hwnd(hwnd), given);
+    let popup = flags == 0 && ctx.dll().window(hwnd).is_some_and(|window| window.style & super::frame::WS_POPUP != 0);
+    if let Some(order) = hidden::Order::of(after).filter(|_| popup) {
+        return hidden::replace(ctx, Hwnd(hwnd), order, given);
     }
     match flags {
         SWP_NOZORDER => return move_shown(ctx, Hwnd(hwnd), given),

@@ -85,7 +85,7 @@ fn user_screen_metrics_follow_the_screen() {
     let index: i32 = kani::any();
     let value: i32 = kani::any();
     kani::assume((-4096..=4096).contains(&value));
-    let screen = if kani::any() { Screen::Xga } else { Screen::Hd };
+    let screen: Screen = kani::any();
     let (width, height) = screen.size();
     assert!(width >= 640 && height >= 480);
     let moved = super::on_screen(screen, index, value).wrapping_sub(value);

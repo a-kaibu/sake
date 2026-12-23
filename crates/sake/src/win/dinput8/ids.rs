@@ -68,7 +68,7 @@ const fn system_device(data1: u32) -> [u8; 16] {
 ///
 /// 篩型で絞らない: GUID はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(Kind, [u8; 16]) -> Option<Face>)]
-pub(super) fn wanted_face(kind: Kind, iid: [u8; 16]) -> Option<Face> {
+pub(crate) fn wanted_face(kind: Kind, iid: [u8; 16]) -> Option<Face> {
     let (ansi, wide) = match kind {
         Kind::Input(Edition::Classic) => (CLASSIC_INPUT_A, CLASSIC_INPUT_W),
         Kind::Device(Edition::Classic, _, _) => (CLASSIC_DEVICE_A, CLASSIC_DEVICE_W),
