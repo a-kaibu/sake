@@ -163,7 +163,7 @@ static inline void say_logfont(const char *name, GPOBJ font, GPOBJ graphics) {
 }
 
 /* 絵とその描く先。 */
-static GPOBJ new_canvas(GPOBJ *image) {
+static inline GPOBJ new_canvas(GPOBJ *image) {
     GPOBJ made = NULL;
     *image = new_bitmap(16, 16, ARGB);
     GdipGetImageGraphicsContext(*image, &made);

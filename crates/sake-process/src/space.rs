@@ -1,7 +1,7 @@
 //! 一つのプロセスのアドレス空間と実行: kome の対応づけと、内容の実体をまとめて変え、実行権を借りて命令を実行する。
 //! OS ごとの置き方や番号と、CPU の種類は知らない。
 
-use kome::{Access, AddrWidth, BackingOffset, Budget, Effect, ExitCode, GuestAddr, GuestRange, Kernel, MapSource, MemFault, PageSize, ProcessId, Prot, Resource, Start, ThreadFate, ThreadId, WorkerId};
+use kome::{Access, AddrWidth, BackingOffset, Budget, Effect, ExitCode, GuestAddr, GuestRange, Kernel, MapSource, PageSize, ProcessId, Prot, Resource, Start, ThreadFate, ThreadId, WorkerId};
 use sake::end::Broken;
 use sake::guest::{PAGE, Va};
 use sake::mem::{Backings, Memory, Reclaimed};
@@ -9,6 +9,9 @@ use sake_guestmem::region::Region;
 use sake_isa::{Addr64, Bus as _};
 
 use crate::abort::{Abort, limited, state};
+
+#[cfg(kani)]
+mod proofs;
 
 const WORKER: WorkerId = WorkerId::new(0);
 
@@ -137,14 +140,14 @@ impl<R: Region> Space<R> {
     /// # 契約
     /// - 前: 実行待ちのスレッドがある @caller
     /// - 拒む: 実行器かメモリの経路の障害、kome の失敗、メモリで止まったのに理由が無ければ `Abort`
-    /// - 後: `run` の答えと、最後に失敗したアクセスの理由。命令の数を使い切ったスレッドは実行待ち、他は処理を待っている @test(a_thread_waits_until_it_is_resumed) @test(every_file_ends_as_on_macos)
+    /// - 後: `run` の答え。命令の数を使い切ったスレッドは実行待ち、他は処理を待っている @test(a_thread_waits_until_it_is_resumed) @test(every_file_ends_as_on_macos)
     /// - 変える: self
     /// - 失敗: 変えうる self — 実行した後で止まる @test(a_broken_run_stops_the_process)
     /// - 順序: `run` が CPU の状態を書き終えてから実行権を返す @test(a_thread_waits_until_it_is_resumed)
     ///
     /// 篩型で絞らない: 実行量はどの値でも (小さい方を渡すだけ)
-    #[flux_rs::spec(fn<E, B, F>(&mut Self, u64, B, F) -> Result<(Ran<E>, Option<MemFault>), Abort>)]
-    pub fn turn<E, B: FnOnce(&R) -> Option<u32>, F: FnOnce(&mut Memory<'_>, u64) -> Result<Ran<E>, Broken>>(&mut self, left: u64, blocks: B, run: F) -> Result<(Ran<E>, Option<MemFault>), Abort> {
+    #[flux_rs::spec(fn<E, B, F>(&mut Self, u64, B, F) -> Result<Ran<E>, Abort>)]
+    pub fn turn<E, B: FnOnce(&R) -> Option<u32>, F: FnOnce(&mut Memory<'_>, u64) -> Result<Ran<E>, Broken>>(&mut self, left: u64, blocks: B, run: F) -> Result<Ran<E>, Abort> {
         self.drain()?;
         let permit = self.kernel.grant(WORKER)?.ok_or(state("実行待ちのスレッドが無い"))?;
         let whole = permit.budget().get();
@@ -152,17 +155,16 @@ impl<R: Region> Space<R> {
         let mut memory = Memory::new(&self.kernel, self.process, &mut self.backings, &mut self.region).with_blocks(base).in_run(&permit);
         let ran = run(&mut memory, whole.min(left));
         sound(&memory)?;
-        let fault = memory.fault();
         let ran = ran.map_err(Abort::Broken)?;
         let stop = match ran.why {
             Why::Budget if ran.steps >= whole => kome::Stop::BudgetExhausted,
             Why::Budget => kome::Stop::Yielded,
-            Why::Fault => kome::Stop::Fault(fault.ok_or(state("メモリの失敗の理由が無い"))?),
+            Why::Fault => kome::Stop::Fault(memory.fault().ok_or(state("メモリの失敗の理由が無い"))?),
             Why::Trap => kome::Stop::Trap,
         };
         let fate = self.kernel.relinquish(permit, stop, Budget::new(ran.steps)).map_err(|refused| Abort::from(refused.error()))?;
         match (fate, ran.why) {
-            (ThreadFate::Ready, Why::Budget) | (ThreadFate::Servicing, _) => Ok((ran, fault)),
+            (ThreadFate::Ready, Why::Budget) | (ThreadFate::Servicing, _) => Ok(ran),
             (ThreadFate::Ready | ThreadFate::Exited(_), _) => Err(state("実行権を返したスレッドの行き先")),
         }
     }
@@ -214,22 +216,6 @@ impl<R: Region> Space<R> {
         let census = self.kernel.census();
         let counts = [census.processes(), census.threads(), census.objects(), census.backings(), census.timers(), census.ios()];
         if gone && counts == [0; 6] && self.is_released() { Ok(()) } else { Err(Abort::Broken(Broken::Leak)) }
-    }
-
-    /// 空いている `start` から `end` までを、どのアクセスもできない所にする。
-    ///
-    /// # 契約
-    /// - 前: 範囲はページの境で、空いていて、空でない @caller
-    /// - 拒む: kome の失敗なら `Err(Abort)`、資源の上限なら `Ok(Err(資源))`
-    /// - 後: 範囲は塞がっていて、触れれば「許されない」になる @test(every_file_ends_as_on_macos)
-    /// - 変える: self
-    /// - 失敗: 変えうる self — kome が拒めば何も変えない @test(a_space_out_of_resources_still_ends_clean)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (kome が範囲を確かめる)
-    #[flux_rs::spec(fn(&mut Self, u64, u64) -> Result<Result<(), Resource>, Abort>)]
-    pub fn bar(&mut self, start: u64, end: u64) -> Result<Result<(), Resource>, Abort> {
-        let range = range(start, end)?;
-        Ok(limited(self.backings.map(&mut self.kernel, self.process, range, MapSource::Reserved, Prot::NONE))?.map(|_| ()))
     }
 
     /// `from` を含むか、その上の、内容を置いてある最初の所 (先頭と、含まない終わり)。
@@ -399,6 +385,15 @@ const fn reached(done: Result<(), sake_isa::MemFault<Addr64>>) -> bool {
 #[must_use]
 pub fn within_page(at: u64, len: usize) -> usize {
     usize::try_from(PAGE_BYTES.saturating_sub(at % PAGE_BYTES)).map_or(len, |rest| rest.min(len))
+}
+
+/// 許すアクセスの権限。どの CPU のページも、書けるか実行できれば読める。
+///
+/// # 契約
+/// - 後: 書けるのと実行できるのは引数の通りで、読めるのはどれかを許すとき @kani(process_page_protection)
+#[must_use]
+pub const fn granting(read: bool, write: bool, execute: bool) -> Prot {
+    Prot::NONE.with_if(Access::Read, read || write || execute).with_if(Access::Write, write).with_if(Access::Execute, execute)
 }
 
 /// 権限 `prot` のページに触れられるか。
