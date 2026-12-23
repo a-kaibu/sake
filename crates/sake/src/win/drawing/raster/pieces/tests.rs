@@ -48,7 +48,7 @@ proptest! {
         let mut mesh = Mesh::new(&places.map(corner), Rect { left: 0, top: 0, right: u32::from(width), bottom: u32::from(height) }).unwrap();
         if let Some(triangle) = mesh.triangle([0, 1, 2], true) {
             let clip = Rect { left, top, right, bottom };
-            let mut pixels = vec![[0; 4]; usize::from(width) * usize::from(height)];
+            let mut pixels = vec![[0; 4]; 16 * 12];
             Canvas { width, height, alpha: false, pixels: &mut pixels }.paint(&triangle, &Shade::Flat([255; 4]), Blend::Replace, None, clip);
             let painted = pixels.iter().filter(|pixel| **pixel != [0; 4]).count();
             prop_assert_eq!(triangle.pixels(clip), u64::try_from(painted).unwrap());

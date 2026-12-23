@@ -4,6 +4,8 @@
 //! - 答えは閉じたときに出来ている。一度も開閉していないクエリの答えは 0xDD のバイトの並び。
 //! - 隠れた面を数えるクエリは、開いてから閉じるまでに描いた三角形の画素を、重なりも含めて数える。塗る色やアルファの混ぜ方には依らず、
 //!   面の消去と ColorFill は数えない。開き直すと 0 から数え、開かずに閉じると 0。
+//! - 二つの旗を一緒に渡すと、開き直してすぐに閉じたのと同じで、数は 0。
+//! - MEMORYPRESSURE の追い出したバイト数と効率の悪さの段は、機械の様子で変わる。
 //! - 答えの大きさより長く求めると、求めた長さまで書く。実機の後ろの分は実機の作業領域の残りで決まりが無く、ここでは 0。短ければ初めの分だけ。
 
 use super::chain::lend;
@@ -14,6 +16,7 @@ use crate::guest::{Va, host_len};
 use crate::win::Reply;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::clock::{PERFORMANCE_FREQUENCY, performance_count};
+use crate::win::state;
 
 /// D3DERR_NOTAVAILABLE。
 const NOTAVAILABLE: u32 = 0x8876_086A;
@@ -28,8 +31,8 @@ const ISSUE_BEGIN: u32 = 2;
 /// 一度も開閉していないクエリの答えのバイト。
 const UNSET: u8 = 0xDD;
 
-/// MEMORYPRESSURE の答えの、追い出したバイト数の後ろ: 効率の悪い割り当てのバイト数と、その段。
-const LEVEL: [u8; 12] = [0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0];
+/// 答えの後ろの 0 を一度に書くバイト数。
+const PAGE: usize = 0x1000;
 
 /// 作れるクエリの種類 (D3DQUERYTYPE)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -122,27 +125,18 @@ pub(super) struct Query {
 }
 
 impl Query {
-    /// 今の答えの、長さ `length` のバイト。
+    /// 今の答えの、決まっている初めのバイト。
     ///
     /// # 契約
     /// - 拒む: 開いていれば `None`
-    /// - 後: 開閉の前は 0xDD の並び、閉じた後は初めの八バイトと、MEMORYPRESSURE の段と、残りの 0 @test(sake::guests d3d9query::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 長さはどの値でも (並べるだけ)
-    #[flux_rs::spec(fn(&Self, usize) -> Option<Vec<u8>>)]
-    fn answer(&self, length: usize) -> Option<Vec<u8>> {
-        let known = match self.progress {
-            Progress::Open => return None,
-            Progress::Fresh => vec![UNSET; host_len(self.asked.size())],
-            Progress::Ended(value) => {
-                let mut known = value.to_le_bytes().to_vec();
-                if self.asked == Asked::Pressure {
-                    known.extend(LEVEL);
-                }
-                known
-            }
-        };
-        Some(known.into_iter().chain(std::iter::repeat(0)).take(length).collect())
+    /// - 後: 開閉の前は種類の大きさの 0xDD の並び、閉じた後は初めの八バイト。後ろは全て 0 (MEMORYPRESSURE の三つの値は、追い出しも効率の悪い割り当ても無い 0) @test(sake::guests d3d9query::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&Self) -> Option<Vec<u8>>)]
+    fn answer(&self) -> Option<Vec<u8>> {
+        match self.progress {
+            Progress::Open => None,
+            Progress::Fresh => Some(vec![UNSET; host_len(self.asked.size())]),
+            Progress::Ended(value) => Some(value.to_le_bytes().to_vec()),
+        }
     }
 }
 
@@ -216,7 +210,7 @@ pub(super) fn get_query_data_size(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)) 
 ///
 /// # 契約
 /// - 拒む: クエリでなければ `End`
-/// - 後: いつも D3D_OK。旗が D3DISSUE_BEGIN だけなら開き (隠れた面の数は 0 から)、D3DISSUE_END があれば閉じて答えが出来る。0 なら何も変えない @test(sake::guests d3d9query::the_default_host_matches_windows)
+/// - 後: いつも D3D_OK。D3DISSUE_BEGIN があれば開き直し (隠れた面の数は 0 から)、続けて D3DISSUE_END があれば閉じて答えが出来る。どちらも無ければ何も変えない @test(sake::guests d3d9query::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 数え始めた後でクエリが見つからずに止まる
 ///
@@ -227,7 +221,16 @@ pub(super) fn issue(ctx: &mut Ctx<'_, '_, D3d9>, (this, flags): (u32, u32)) -> R
     let now = performance_count(ctx.now());
     let Query { device, asked, .. } = *ctx.dll().query(API, this)?;
     let counting = &mut ctx.dll_mut().device_mut(API, device)?.counting;
-    let progress = if flags & ISSUE_END != 0 {
+    if flags & (ISSUE_BEGIN | ISSUE_END) == 0 {
+        return Ok(Reply::Return(D3D_OK));
+    }
+    // 両方の旗は、開き直してからすぐに閉じるのと同じ。
+    if flags & ISSUE_BEGIN != 0 && asked == Asked::Occlusion {
+        counting.insert(this, 0);
+    }
+    let progress = if flags & ISSUE_END == 0 {
+        Progress::Open
+    } else {
         Progress::Ended(match asked {
             Asked::Event => 1,
             Asked::Occlusion => counting.remove(&this).unwrap_or(0) & u64::from(u32::MAX),
@@ -235,13 +238,6 @@ pub(super) fn issue(ctx: &mut Ctx<'_, '_, D3d9>, (this, flags): (u32, u32)) -> R
             Asked::Frequency => PERFORMANCE_FREQUENCY,
             Asked::Disjoint | Asked::Pressure => 0,
         })
-    } else if flags & ISSUE_BEGIN != 0 {
-        if asked == Asked::Occlusion {
-            counting.insert(this, 0);
-        }
-        Progress::Open
-    } else {
-        return Ok(Reply::Return(D3D_OK));
     };
     ctx.dll_mut().query_mut(API, this)?.progress = progress;
     Ok(Reply::Return(D3D_OK))
@@ -251,7 +247,7 @@ pub(super) fn issue(ctx: &mut Ctx<'_, '_, D3d9>, (this, flags): (u32, u32)) -> R
 ///
 /// # 契約
 /// - 拒む: クエリでなければ `End`
-/// - 後: 開いていれば何も書かず S_FALSE (MEMORYPRESSURE なら E_FAIL)。他は `length` バイトの [`Query::answer`] を書いて D3D_OK。書けない出力先ならアクセス違反の例外。旗は答えを変えない @test(sake::guests d3d9query::the_default_host_matches_windows)
+/// - 後: 開いていれば何も書かず S_FALSE (MEMORYPRESSURE なら E_FAIL)。他は [`Query::answer`] と後ろの 0 を `length` バイトだけ書いて D3D_OK。書けない出力先ならアクセス違反の例外。旗は答えを変えない @test(sake::guests d3d9query::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -259,11 +255,20 @@ pub(super) fn issue(ctx: &mut Ctx<'_, '_, D3d9>, (this, flags): (u32, u32)) -> R
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_query_data(ctx: &mut Ctx<'_, '_, D3d9>, (this, out, length, _flags): (u32, u32, u32, u32)) -> Result<Reply, End> {
     let query = ctx.dll().query("IDirect3DQuery9::GetData", this)?;
-    let Some(bytes) = query.answer(host_len(length)) else {
+    let Some(known) = query.answer() else {
         return Ok(Reply::Return(if query.asked == Asked::Pressure { E_FAIL } else { S_FALSE }));
     };
-    if bytes.is_empty() {
-        return Ok(Reply::Return(D3D_OK));
+    // 長さはゲストの決める値なので、後ろの 0 は一ページずつ書き、書けない所で例外にする。
+    let (mut at, mut left, mut part) = (out, length, known);
+    while left != 0 {
+        part.truncate(host_len(left));
+        if let Err(raised) = ctx.write_or_raise(Va::new(at), &part)? {
+            return Ok(raised);
+        }
+        let wrote = u32::try_from(part.len()).map_err(|_| state("答えの一度に書く長さが 32 ビットを超える"))?;
+        at = at.wrapping_add(wrote);
+        left = left.saturating_sub(wrote);
+        part = vec![0; PAGE];
     }
-    Ok(ctx.write_or_raise(Va::new(out), &bytes)?.err().unwrap_or(Reply::Return(D3D_OK)))
+    Ok(Reply::Return(D3D_OK))
 }
