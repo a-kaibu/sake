@@ -11,6 +11,7 @@ use super::device::dialog_answer;
 use super::draw::Primitive;
 use super::factory::known_version;
 use super::image::Shape;
+use super::query::Asked;
 use super::settle::Present;
 use super::state::{Key, Layout};
 use crate::win::d3d::is_transform;
@@ -274,4 +275,18 @@ fn d3d9_layout_round_trip() {
         _ => Layout::Declared { declaration, form },
     };
     assert!(Layout::from_words(layout.words()) == Some(layout));
+}
+
+/// クエリの種類の語は往復し、作れるのは六つだけで、答えは種類の決まった大きさ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d3d9_query_kinds() {
+    let word: u32 = kani::any();
+    match Asked::from_word(word) {
+        Some(asked) => {
+            assert_eq!(asked.word(), word);
+            assert_eq!(asked.size(), if word == 19 { 20 } else if word == 10 || word == 12 { 8 } else { 4 });
+        }
+        None => assert!(word < 8 || (word > 12 && word != 19)),
+    }
 }

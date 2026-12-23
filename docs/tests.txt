@@ -52,6 +52,7 @@ sake win::dnsapi::names::tests::names_match_the_windows_grid
 sake win::drawing::raster::columns::tests::runs_are_the_columns_that_step_by_one
 sake win::drawing::raster::mesh::tests::bases_are_the_least_kept_places
 sake win::drawing::raster::mesh::tests::cut_corners_keep_their_clip_places
+sake win::drawing::raster::pieces::tests::counted_pixels_are_the_painted_ones
 sake win::drawing::raster::pieces::tests::cut_pieces_stay_inside_and_cover_the_same_pixels
 sake win::drawing::raster::pieces::tests::only_the_passed_sides_cut
 sake win::drawing::raster::pieces::tests::pieces_go_clockwise_from_their_base
@@ -1871,6 +1872,8 @@ sake::guests d3d9perf::the_default_host_matches_windows
 sake::guests d3d9point::the_default_host_matches_windows
 sake::guests d3d9pure::any_working_host_matches_windows
 sake::guests d3d9pure::the_default_host_matches_windows
+sake::guests d3d9query::any_working_host_matches_windows
+sake::guests d3d9query::the_default_host_matches_windows
 sake::guests d3d9rule::any_working_host_matches_windows
 sake::guests d3d9rule::the_default_host_matches_windows
 sake::guests d3d9shade::the_default_host_matches_windows

@@ -267,6 +267,7 @@ d3d9_plain_elements	1	任意の要素の二語
 d3d9_plane_bases	4	least: 有限の単精度の位置の任意の三つ
 d3d9_present_round_trip	58	任意の 14 語
 d3d9_primitive_corners	1	numbers: 任意の種類と、2 の 30 乗より小さい番号
+d3d9_query_kinds	1	任意の 32 ビットの種類
 d3d9_raster_wraps	1	毎秒 64 枚の、一枚の中の任意の二つの時刻
 d3d9_reference_counts	1	段の面と中身の要らない四つの種類の、任意の参照の数。装置の持つ面と、壊すときの連なりを除く
 d3d9_register_words	1	任意の 32 ビットの語

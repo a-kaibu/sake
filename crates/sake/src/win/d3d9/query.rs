@@ -1,0 +1,269 @@
+//! クエリ (IDirect3DQuery9): 作れる種類、開いて閉じる順、答えの中身。
+//!
+//! 実機 (guest/d3d9query.golden):
+//! - 答えは閉じたときに出来ている。一度も開閉していないクエリの答えは 0xDD のバイトの並び。
+//! - 隠れた面を数えるクエリは、開いてから閉じるまでに描いた三角形の画素を、重なりも含めて数える。塗る色やアルファの混ぜ方には依らず、
+//!   面の消去と ColorFill は数えない。開き直すと 0 から数え、開かずに閉じると 0。
+//! - 答えの大きさより長く求めると、求めた長さまで書く。実機の後ろの分は実機の作業領域の残りで決まりが無く、ここでは 0。短ければ初めの分だけ。
+
+use super::chain::lend;
+use super::object::{Kind, give_child};
+use super::{D3D_OK, D3d9};
+use crate::end::End;
+use crate::guest::{Va, host_len};
+use crate::win::Reply;
+use crate::win::ctx::Ctx;
+use crate::win::kernel32::clock::{PERFORMANCE_FREQUENCY, performance_count};
+
+/// D3DERR_NOTAVAILABLE。
+const NOTAVAILABLE: u32 = 0x8876_086A;
+/// S_FALSE (答えはまだ出来ていない)。
+const S_FALSE: u32 = 1;
+/// E_FAIL。
+const E_FAIL: u32 = 0x8000_4005;
+/// D3DISSUE_END。
+const ISSUE_END: u32 = 1;
+/// D3DISSUE_BEGIN。
+const ISSUE_BEGIN: u32 = 2;
+/// 一度も開閉していないクエリの答えのバイト。
+const UNSET: u8 = 0xDD;
+
+/// MEMORYPRESSURE の答えの、追い出したバイト数の後ろ: 効率の悪い割り当てのバイト数と、その段。
+const LEVEL: [u8; 12] = [0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0];
+
+/// 作れるクエリの種類 (D3DQUERYTYPE)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Asked {
+    /// D3DQUERYTYPE_EVENT。
+    Event,
+    /// D3DQUERYTYPE_OCCLUSION。
+    Occlusion,
+    /// D3DQUERYTYPE_TIMESTAMP。
+    Timestamp,
+    /// D3DQUERYTYPE_TIMESTAMPDISJOINT。
+    Disjoint,
+    /// D3DQUERYTYPE_TIMESTAMPFREQ。
+    Frequency,
+    /// D3DQUERYTYPE_MEMORYPRESSURE。
+    Pressure,
+}
+
+impl Asked {
+    /// D3DQUERYTYPE の語 `word` の種類。
+    ///
+    /// # 契約
+    /// - 拒む: 作れない種類なら `None`
+    /// - 後: [`Asked::word`] の逆 @kani(d3d9_query_kinds) @test(sake::guests d3d9query::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 語はどの値でも (分けるだけ)
+    #[flux_rs::spec(fn(u32) -> Option<Self>)]
+    pub(super) const fn from_word(word: u32) -> Option<Asked> {
+        match word {
+            8 => Some(Asked::Event),
+            9 => Some(Asked::Occlusion),
+            10 => Some(Asked::Timestamp),
+            11 => Some(Asked::Disjoint),
+            12 => Some(Asked::Frequency),
+            19 => Some(Asked::Pressure),
+            _ => None,
+        }
+    }
+
+    /// D3DQUERYTYPE の語。
+    ///
+    /// # 契約
+    /// - 後: [`Asked::from_word`] の逆 @kani(d3d9_query_kinds)
+    #[flux_rs::spec(fn(Self) -> u32{v: v >= 8 && v <= 19})]
+    pub(super) const fn word(self) -> u32 {
+        match self {
+            Asked::Event => 8,
+            Asked::Occlusion => 9,
+            Asked::Timestamp => 10,
+            Asked::Disjoint => 11,
+            Asked::Frequency => 12,
+            Asked::Pressure => 19,
+        }
+    }
+
+    /// 答えのバイト数。
+    ///
+    /// # 契約
+    /// - 後: GetDataSize の答え @kani(d3d9_query_kinds) @test(sake::guests d3d9query::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(Self) -> u32{v: v == 4 || v == 8 || v == 20})]
+    pub(super) const fn size(self) -> u32 {
+        match self {
+            Asked::Event | Asked::Occlusion | Asked::Disjoint => 4,
+            Asked::Timestamp | Asked::Frequency => 8,
+            Asked::Pressure => 20,
+        }
+    }
+}
+
+/// クエリの進み方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Progress {
+    /// 一度も開閉していない。
+    Fresh,
+    /// 開いている。
+    Open,
+    /// 閉じた。答えの初めの八バイト。
+    Ended(u64),
+}
+
+/// IDirect3DQuery9 の状態。
+#[derive(Debug)]
+pub(super) struct Query {
+    /// 装置のオブジェクト。
+    pub(super) device: u32,
+    /// 種類。
+    asked: Asked,
+    /// 進み方。
+    progress: Progress,
+}
+
+impl Query {
+    /// 今の答えの、長さ `length` のバイト。
+    ///
+    /// # 契約
+    /// - 拒む: 開いていれば `None`
+    /// - 後: 開閉の前は 0xDD の並び、閉じた後は初めの八バイトと、MEMORYPRESSURE の段と、残りの 0 @test(sake::guests d3d9query::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 長さはどの値でも (並べるだけ)
+    #[flux_rs::spec(fn(&Self, usize) -> Option<Vec<u8>>)]
+    fn answer(&self, length: usize) -> Option<Vec<u8>> {
+        let known = match self.progress {
+            Progress::Open => return None,
+            Progress::Fresh => vec![UNSET; host_len(self.asked.size())],
+            Progress::Ended(value) => {
+                let mut known = value.to_le_bytes().to_vec();
+                if self.asked == Asked::Pressure {
+                    known.extend(LEVEL);
+                }
+                known
+            }
+        };
+        Some(known.into_iter().chain(std::iter::repeat(0)).take(length).collect())
+    }
+}
+
+/// IDirect3DDevice9::CreateQuery。
+///
+/// # 契約
+/// - 拒む: 装置でないか、書けない出力先か、尽きた資源なら `End`
+/// - 後: 参照 1 の新しいクエリで D3D_OK。装置の参照が一つ増える。作れない種類なら何も書かず D3DERR_NOTAVAILABLE、出力先が NULL なら作れるかの答えだけ @test(sake::guests d3d9query::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — オブジェクトを作った後で書けずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn create_query(ctx: &mut Ctx<'_, '_, D3d9>, (this, kind, out): (u32, u32, u32)) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice9::CreateQuery";
+    ctx.dll().device(API, this)?;
+    let Some(asked) = Asked::from_word(kind) else {
+        return Ok(Reply::Return(NOTAVAILABLE));
+    };
+    if out == 0 {
+        return Ok(Reply::Return(D3D_OK));
+    }
+    give_child(ctx, API, this, Kind::Query(Query { device: this, asked, progress: Progress::Fresh }), out)
+}
+
+/// IDirect3DQuery9::GetDevice。
+///
+/// # 契約
+/// - 拒む: クエリでなければ `End`
+/// - 後: 参照を増やした装置を書いて D3D_OK。書けない出力先ならアクセス違反の例外 @test(sake::guests d3d9query::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書いた後で参照の数があふれて止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
+pub(super) fn get_query_device(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (u32, u32)) -> Result<Reply, End> {
+    const API: &str = "IDirect3DQuery9::GetDevice";
+    let device = ctx.dll().query(API, this)?.device;
+    lend(ctx, API, device, out)
+}
+
+/// IDirect3DQuery9::GetType。
+///
+/// # 契約
+/// - 拒む: クエリでなければ `End`
+/// - 後: 種類の語 @test(sake::guests d3d9query::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32,)) -> Result<Reply, End>)]
+pub(super) fn get_query_type(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)) -> Result<Reply, End> {
+    Ok(Reply::Return(ctx.dll().query("IDirect3DQuery9::GetType", this)?.asked.word()))
+}
+
+/// IDirect3DQuery9::GetDataSize。
+///
+/// # 契約
+/// - 拒む: クエリでなければ `End`
+/// - 後: 種類の答えのバイト数 @test(sake::guests d3d9query::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32,)) -> Result<Reply, End>)]
+pub(super) fn get_query_data_size(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)) -> Result<Reply, End> {
+    Ok(Reply::Return(ctx.dll().query("IDirect3DQuery9::GetDataSize", this)?.asked.size()))
+}
+
+/// IDirect3DQuery9::Issue。
+///
+/// # 契約
+/// - 拒む: クエリでなければ `End`
+/// - 後: いつも D3D_OK。旗が D3DISSUE_BEGIN だけなら開き (隠れた面の数は 0 から)、D3DISSUE_END があれば閉じて答えが出来る。0 なら何も変えない @test(sake::guests d3d9query::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 数え始めた後でクエリが見つからずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
+pub(super) fn issue(ctx: &mut Ctx<'_, '_, D3d9>, (this, flags): (u32, u32)) -> Result<Reply, End> {
+    const API: &str = "IDirect3DQuery9::Issue";
+    let now = performance_count(ctx.now());
+    let Query { device, asked, .. } = *ctx.dll().query(API, this)?;
+    let counting = &mut ctx.dll_mut().device_mut(API, device)?.counting;
+    let progress = if flags & ISSUE_END != 0 {
+        Progress::Ended(match asked {
+            Asked::Event => 1,
+            Asked::Occlusion => counting.remove(&this).unwrap_or(0) & u64::from(u32::MAX),
+            Asked::Timestamp => now,
+            Asked::Frequency => PERFORMANCE_FREQUENCY,
+            Asked::Disjoint | Asked::Pressure => 0,
+        })
+    } else if flags & ISSUE_BEGIN != 0 {
+        if asked == Asked::Occlusion {
+            counting.insert(this, 0);
+        }
+        Progress::Open
+    } else {
+        return Ok(Reply::Return(D3D_OK));
+    };
+    ctx.dll_mut().query_mut(API, this)?.progress = progress;
+    Ok(Reply::Return(D3D_OK))
+}
+
+/// IDirect3DQuery9::GetData。
+///
+/// # 契約
+/// - 拒む: クエリでなければ `End`
+/// - 後: 開いていれば何も書かず S_FALSE (MEMORYPRESSURE なら E_FAIL)。他は `length` バイトの [`Query::answer`] を書いて D3D_OK。書けない出力先ならアクセス違反の例外。旗は答えを変えない @test(sake::guests d3d9query::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn get_query_data(ctx: &mut Ctx<'_, '_, D3d9>, (this, out, length, _flags): (u32, u32, u32, u32)) -> Result<Reply, End> {
+    let query = ctx.dll().query("IDirect3DQuery9::GetData", this)?;
+    let Some(bytes) = query.answer(host_len(length)) else {
+        return Ok(Reply::Return(if query.asked == Asked::Pressure { E_FAIL } else { S_FALSE }));
+    };
+    if bytes.is_empty() {
+        return Ok(Reply::Return(D3D_OK));
+    }
+    Ok(ctx.write_or_raise(Va::new(out), &bytes)?.err().unwrap_or(Reply::Return(D3D_OK)))
+}

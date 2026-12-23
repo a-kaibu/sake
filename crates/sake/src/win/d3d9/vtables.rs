@@ -22,6 +22,7 @@ use super::indexed::{draw_indexed_primitive, draw_indexed_primitive_up};
 use super::level::{generate_mip_sub_levels, get_auto_gen_filter_type, get_lod, set_auto_gen_filter_type, set_lod};
 use super::numbered::{get_render_state, get_sampler_state, get_texture_stage_state, set_render_state, set_sampler_state, set_texture_stage_state};
 use super::present::{get_chain_raster_status, get_raster_status, present, present_chain};
+use super::query::{create_query, get_query_data, get_query_data_size, get_query_device, get_query_type, issue};
 use super::rendertarget::{create_render_target, get_available_texture_mem, set_render_target};
 use super::resource::{free_private_data, get_container, get_device, get_priority, get_private_data, pre_load, query_interface, set_priority, set_private_data};
 use super::scene::{begin_scene, end_scene};
@@ -182,7 +183,7 @@ pub static IDIRECT3DDEVICE9: Interface = Interface {
         Slot::Missing("IDirect3DDevice9::DrawRectPatch"),
         Slot::Missing("IDirect3DDevice9::DrawTriPatch"),
         Slot::Missing("IDirect3DDevice9::DeletePatch"),
-        Slot::Missing("IDirect3DDevice9::CreateQuery"),
+        Slot::Api(api!(D3d9, "IDirect3DDevice9::CreateQuery", create_query)),
     ],
 };
 
@@ -367,5 +368,21 @@ pub static IDIRECT3DSHADERVALIDATOR9: Interface = Interface {
         Slot::Api(api!(D3d9, "IDirect3DShaderValidator9::Begin", begin)),
         Slot::Api(api!(D3d9, "IDirect3DShaderValidator9::Instruction", instruction)),
         Slot::Api(api!(D3d9, "IDirect3DShaderValidator9::End", end)),
+    ],
+};
+
+/// IDirect3DQuery9。
+pub static IDIRECT3DQUERY9: Interface = Interface {
+    module: crate::win::api::Dll::D3d9,
+    name: "IDirect3DQuery9",
+    slots: &[
+        Slot::Api(api!(D3d9, "IDirect3DQuery9::QueryInterface", query_interface)),
+        Slot::Api(api!(D3d9, "IDirect3DQuery9::AddRef", add_ref)),
+        Slot::Api(api!(D3d9, "IDirect3DQuery9::Release", release)),
+        Slot::Api(api!(D3d9, "IDirect3DQuery9::GetDevice", get_query_device)),
+        Slot::Api(api!(D3d9, "IDirect3DQuery9::GetType", get_query_type)),
+        Slot::Api(api!(D3d9, "IDirect3DQuery9::GetDataSize", get_query_data_size)),
+        Slot::Api(api!(D3d9, "IDirect3DQuery9::Issue", issue)),
+        Slot::Api(api!(D3d9, "IDirect3DQuery9::GetData", get_query_data)),
     ],
 };

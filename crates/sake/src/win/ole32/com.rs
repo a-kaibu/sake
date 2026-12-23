@@ -159,6 +159,7 @@ pub static INTERFACES: &[&Interface] = &[
     &crate::win::d3d9::vtables::IDIRECT3DVERTEXSHADER9,
     &crate::win::d3d9::vtables::IDIRECT3DSTATEBLOCK9,
     &crate::win::d3d9::vtables::IDIRECT3DSWAPCHAIN9,
+    &crate::win::d3d9::vtables::IDIRECT3DQUERY9,
     &crate::win::d3d9::vtables::IDIRECT3DSHADERVALIDATOR9,
     &crate::win::d2d1::vtables::ID2D1FACTORY2,
     &crate::win::d2d1::vtables::ID2D1MULTITHREAD,

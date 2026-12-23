@@ -742,6 +742,7 @@ apis = [
     "d3d9!IDirect3DPixelShader9::AddRef", "d3d9!IDirect3DPixelShader9::Release", "d3d9!IDirect3DVertexShader9::AddRef", "d3d9!IDirect3DVertexShader9::Release",
     "d3d9!IDirect3DIndexBuffer9::AddRef", "d3d9!IDirect3DIndexBuffer9::Release",
     "d3d9!IDirect3DSwapChain9::AddRef", "d3d9!IDirect3DSwapChain9::Release",
+    "d3d9!IDirect3DQuery9::AddRef", "d3d9!IDirect3DQuery9::Release",
 ]
 clauses = []
 kani = "d3d9_reference_counts"
@@ -797,6 +798,7 @@ apis = [
     "d3d9!IDirect3DDevice9::CreateAdditionalSwapChain", "d3d9!IDirect3DDevice9::CreateDepthStencilSurface", "d3d9!IDirect3DDevice9::GetSwapChain", "d3d9!IDirect3DDevice9::SetDepthStencilSurface",
     "d3d9!IDirect3DSwapChain9::GetBackBuffer", "d3d9!IDirect3DSwapChain9::GetDevice", "d3d9!IDirect3DSwapChain9::GetDisplayMode", "d3d9!IDirect3DSwapChain9::GetPresentParameters",
     "d3d9!IDirect3DSwapChain9::GetRasterStatus", "d3d9!IDirect3DSwapChain9::Present", "d3d9!IDirect3DSwapChain9::QueryInterface",
+    "d3d9!IDirect3DQuery9::GetDevice", "d3d9!IDirect3DQuery9::QueryInterface",
 ]
 clauses = []
 kani = "d3d9_kind_interfaces"
@@ -809,6 +811,15 @@ apis = [
 clauses = []
 kani = "d3d9_depth_formats"
 domain = "深度の形式の語"
+
+[[check]]
+apis = [
+    "d3d9!IDirect3DDevice9::CreateQuery", "d3d9!IDirect3DQuery9::GetType", "d3d9!IDirect3DQuery9::GetDataSize",
+    "d3d9!IDirect3DQuery9::GetData", "d3d9!IDirect3DQuery9::Issue",
+]
+clauses = []
+kani = "d3d9_query_kinds"
+domain = "任意の 32 ビットの種類"
 
 [[check]]
 apis = [

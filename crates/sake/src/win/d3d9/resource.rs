@@ -44,6 +44,7 @@ impl ComKind {
             ComKind::IndexBuffer => Some(&[[0x7C9D_D65E, 0x4529_D3F7, 0x5878_EEAC, 0x35DE_AC30], IID_RESOURCE]),
             ComKind::Declaration => Some(&[[0xDD13_C59C, 0x4098_36FA, 0xEDC7_FBA8, 0x4685_DC39]]),
             ComKind::SwapChain => Some(&[[0x7949_50F2, 0x458A_ADFC, 0xA110_5E90, 0x3B50_0B0B]]),
+            ComKind::Query => Some(&[[0xD977_1460, 0x4F26_A695, 0xB827_D3BB, 0xCC41_B540]]),
             ComKind::VertexShader | ComKind::PixelShader | ComKind::Validator | ComKind::StateBlock => None,
         }
     }
@@ -100,7 +101,7 @@ pub(super) fn get_container(ctx: &mut Ctx<'_, '_, D3d9>, (this, iid, out): (u32,
         Kind::Surface(Surface::Own { device, .. }) => *device,
         Kind::Surface(Surface::Back { chain: Some(chain), .. }) => *chain,
         Kind::Surface(Surface::Back { chain: None, .. }) => return Err(unsupported(API, D3d9Case::ChainContainer)),
-        Kind::Factory | Kind::Device(_) | Kind::Texture(_) | Kind::VertexBuffer(_) | Kind::IndexBuffer(_) | Kind::Declaration(_) | Kind::Shader(_) | Kind::Validator(_) | Kind::StateBlock(_) | Kind::SwapChain(_) => return Err(unsupported(API, D3d9Case::NotSurface)),
+        Kind::Factory | Kind::Device(_) | Kind::Texture(_) | Kind::VertexBuffer(_) | Kind::IndexBuffer(_) | Kind::Declaration(_) | Kind::Shader(_) | Kind::Validator(_) | Kind::StateBlock(_) | Kind::SwapChain(_) | Kind::Query(_) => return Err(unsupported(API, D3d9Case::NotSurface)),
     };
     identify(ctx, API, container, iid, out)
 }
@@ -150,7 +151,7 @@ fn ranked(d3d: &D3d9, api: &'static str, this: u32) -> Result<bool, End> {
         Kind::Texture(texture) => Ok(texture.image(0).ok_or(state("段の無いテクスチャ"))?.shape.pool == POOL_MANAGED),
         Kind::VertexBuffer(buffer) | Kind::IndexBuffer(buffer) => Ok(buffer.pool == POOL_MANAGED),
         Kind::Surface(_) => Ok(false),
-        Kind::Factory | Kind::Device(_) | Kind::Declaration(_) | Kind::Shader(_) | Kind::Validator(_) | Kind::StateBlock(_) | Kind::SwapChain(_) => Err(unsupported(api, D3d9Case::NotDirect3dObject)),
+        Kind::Factory | Kind::Device(_) | Kind::Declaration(_) | Kind::Shader(_) | Kind::Validator(_) | Kind::StateBlock(_) | Kind::SwapChain(_) | Kind::Query(_) => Err(unsupported(api, D3d9Case::NotDirect3dObject)),
     }
 }
 

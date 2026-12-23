@@ -7234,6 +7234,13 @@ verified = ["d3d9shade.golden: shader, shader.error, shader.refs, shader.apart, 
 
 [[api]]
 module = "d3d9"
+name = "IDirect3DDevice9::CreateQuery"
+contract = "イベント・隠れた面・時刻・時刻の乱れ・時刻の刻み・メモリーの混み具合のクエリを作って D3D_OK。他の種類は D3DERR_NOTAVAILABLE で何も書かない。出力先が NULL なら作れるかの答えだけ。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject"]
+verified = ["d3d9query.golden: query.0x00000009, out, probe"]
+
+[[api]]
+module = "d3d9"
 name = "IDirect3DDevice9::CreateRenderTarget"
 contract = "X8R8G8B8 で標本を重ねない描く先の面を、画素の全て 0、参照 1 で作って D3D_OK。装置の参照が一つ増える。一辺が 0 なら NULL を書いて D3DERR_INVALIDCALL。"
 unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::SharedHandle", "D3d9Case::TargetShape", "D3d9Case::UnwritableOut"]
@@ -7278,28 +7285,28 @@ verified = ["d3d9make.golden: vertex, loop_vs20, loop_nested, instructions_vs20.
 module = "d3d9"
 name = "IDirect3DDevice9::DrawIndexedPrimitive"
 contract = "インデックスのバッファが無いか admitted でなければ INVALIDCALL、個数 0 と使われない図形は何も描かず D3D_OK、他は start 番からのインデックスに base を足した番号の頂点で描いた D3D_OK。"
-unsupported = ["D3d9Case::DepthFit", "D3d9Case::DrawPrimitiveKind", "D3d9Case::DrawState", "D3d9Case::DrawTexture", "D3d9Case::DrawVertex", "D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotIndexBuffer", "D3d9Case::NotSurface", "D3d9Case::NotTexture", "D3d9Case::NotVertexBuffer", "D3d9Case::RecordingCall", "D3d9Case::UnreadableArgs"]
+unsupported = ["D3d9Case::DepthFit", "D3d9Case::DrawPrimitiveKind", "D3d9Case::DrawState", "D3d9Case::DrawTexture", "D3d9Case::DrawVertex", "D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotIndexBuffer", "D3d9Case::NotSurface", "D3d9Case::NotTexture", "D3d9Case::NotVertexBuffer", "D3d9Case::QueryAlphaTest", "D3d9Case::RecordingCall", "D3d9Case::UnreadableArgs"]
 verified = ["d3d9copy.golden: draw.none.zero, draw.none.kind, draw.none, draw.pixels"]
 
 [[api]]
 module = "d3d9"
 name = "IDirect3DDevice9::DrawIndexedPrimitiveUP"
 contract = "頂点一つが 0 バイトなら INVALIDCALL、次にインデックスでない形式なら E_FAIL で、どちらも何も変わらない。他は頂点の流れの 0 番とインデックスのバッファが無くなり、admitted でなければ何も描かず INVALIDCALL、描ければインデックスの選ぶ頂点で描いた (個数 0 と使われない図形は何も描かない) D3D_OK。"
-unsupported = ["D3d9Case::DcOutlivesSurface", "D3d9Case::DepthFit", "D3d9Case::DrawPrimitiveKind", "D3d9Case::DrawState", "D3d9Case::DrawTexture", "D3d9Case::DrawVertex", "D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface", "D3d9Case::NotTexture", "D3d9Case::RecordingCall", "D3d9Case::UnreadableArgs"]
+unsupported = ["D3d9Case::DcOutlivesSurface", "D3d9Case::DepthFit", "D3d9Case::DrawPrimitiveKind", "D3d9Case::DrawState", "D3d9Case::DrawTexture", "D3d9Case::DrawVertex", "D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface", "D3d9Case::NotTexture", "D3d9Case::QueryAlphaTest", "D3d9Case::RecordingCall", "D3d9Case::UnreadableArgs"]
 verified = ["d3d9copy.golden: direct, direct.zero, direct.format, direct.stride, direct.kind, outside.direct"]
 
 [[api]]
 module = "d3d9"
 name = "IDirect3DDevice9::DrawPrimitive"
 contract = "流れ 0 の頂点バッファの、画面の座標と色と座標一組の頂点 (FVF 0x144) を、据えた状態の固定機能で描く先に描いて D3D_OK。場面の外でも描く。個数 0 は何も描かない。覆い方・補間・標本・変調・混ぜ・丸めは docs/measured/d3d9.md のとおりで、画素は実機と一致する。"
-unsupported = ["D3d9Case::DepthFit", "D3d9Case::DrawPrimitiveKind", "D3d9Case::DrawState", "D3d9Case::DrawTexture", "D3d9Case::DrawVertex", "D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface", "D3d9Case::NotTexture", "D3d9Case::NotVertexBuffer", "D3d9Case::RecordingCall", "D3d9Case::UnreadableArgs"]
+unsupported = ["D3d9Case::DepthFit", "D3d9Case::DrawPrimitiveKind", "D3d9Case::DrawState", "D3d9Case::DrawTexture", "D3d9Case::DrawVertex", "D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface", "D3d9Case::NotTexture", "D3d9Case::NotVertexBuffer", "D3d9Case::QueryAlphaTest", "D3d9Case::RecordingCall", "D3d9Case::UnreadableArgs"]
 verified = ["d3d9draw.golden: cover.half, cover.whole, cover.near, cover.fine, cover.past, cover.shared, cover.shared.digest, cover.ccw, cover.none, gouraud.row0, gouraud.row300, gouraud.digest, point.wrap, linear.wrap, linear.clamp, point.zoom, point.zoom.digest, linear.zoom.row100, linear.zoom.digest, trial.row0, trial.row0.end, trial.row1, trial.row300, trial.row575, trial.digest, modulate.digest, modulate.row127, modulate.row255, blend.black, blend.black.row128, blend.white, blend.white.row127, blend.gray, blend.gray.row77, blend.one, blend.one.row77, word.none.replace, word.none.sum, word.none.over, word.none.glow, word.alpha.replace, word.alpha.sum, word.alpha.over, word.alpha.glow, word.opaque.replace, word.opaque.over", "d3d9coord.golden: trial.u, trial.v, full.u, full.v, part.u, part.v, same.u, same.v, sprite.u, sprite.v", "d3d9point.golden: odd.u, odd.v, odd.sprite.u, odd.sprite.v, point.trial.u, point.trial.v, point.same.u, point.same.v, point.half.u, point.half.v", "d3d9state.golden: scene.draw, draw.outside, draw.zero, draw.error"]
 
 [[api]]
 module = "d3d9"
 name = "IDirect3DDevice9::DrawPrimitiveUP"
 contract = "ゲストのメモリの頂点を、画面の座標と一つか二つの色と座標一組 (FVF 0x144 と 0x1C4) として DrawPrimitive と同じ規則で描いて D3D_OK。並びは三角形・帯・扇。アルファの試験 (GREATEREQUAL) が効いていれば、8 ビットへ丸める前の元のアルファが、参照の値を 255 で割った値より小さい画素は描かない。鏡面の状態が効いていれば、テクスチャに頂点の色を掛けた後で二つ目の色を足し、255 で止めてから混ぜる。描いた後の頂点の流れの 0 番は無い。個数 0 は何も描かない。"
-unsupported = ["D3d9Case::DcOutlivesSurface", "D3d9Case::DepthFit", "D3d9Case::DrawPrimitiveKind", "D3d9Case::DrawState", "D3d9Case::DrawTexture", "D3d9Case::DrawVertex", "D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface", "D3d9Case::NotTexture", "D3d9Case::RecordingCall", "D3d9Case::UnreadableArgs"]
+unsupported = ["D3d9Case::DcOutlivesSurface", "D3d9Case::DepthFit", "D3d9Case::DrawPrimitiveKind", "D3d9Case::DrawState", "D3d9Case::DrawTexture", "D3d9Case::DrawVertex", "D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface", "D3d9Case::NotTexture", "D3d9Case::QueryAlphaTest", "D3d9Case::RecordingCall", "D3d9Case::UnreadableArgs"]
 verified = ["d3d9frame.golden: draw.trial, draw.gray, draw.specular, draw.specular.off, draw.add, stream, stream.null, stream.offset, stream.stride, up.zero, up.outside", "d3d9pal.golden: draw.whole, draw.part, draw.past, draw.larger, draw.opaque, draw.half, draw.half.faded, draw.least, draw.untested"]
 
 [[api]]
@@ -8029,6 +8036,62 @@ name = "IDirect3DPixelShader9::Release"
 contract = "参照を一つ減らした後の数を返す。0 ならオブジェクトは無くなり、装置の参照を一つ手放す。"
 unsupported = ["D3d9Case::DcOutlivesSurface", "D3d9Case::NotDirect3dObject"]
 verified = ["d3d9shade.golden: shader.release, dev.refs"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DQuery9::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D3d9Case::NotDirect3dObject"]
+verified = ["d3d9query.golden: release"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DQuery9::GetData"
+contract = "開いていれば S_FALSE (メモリーの混み具合は E_FAIL) で何も書かない。閉じていれば求めた長さの答えを書いて D3D_OK。書けない出力先ならアクセス違反の例外。"
+unsupported = ["D3d9Case::NotDirect3dObject", "D3d9Case::NotQuery"]
+verified = ["d3d9query.golden: data, data.open, data.null.size.raised, contents.0x00000008.0x00000004, clock.rate.same"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DQuery9::GetDataSize"
+contract = "種類ごとの答えのバイト数。"
+unsupported = ["D3d9Case::NotDirect3dObject", "D3d9Case::NotQuery"]
+verified = ["d3d9query.golden: size"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DQuery9::GetDevice"
+contract = "参照を増やした装置を書いて D3D_OK。書けない出力先ならアクセス違反の例外。"
+unsupported = ["D3d9Case::NotDirect3dObject", "D3d9Case::NotQuery"]
+verified = ["d3d9query.golden: device, same, query.device.null.raised"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DQuery9::GetType"
+contract = "作ったときの種類。"
+unsupported = ["D3d9Case::NotDirect3dObject", "D3d9Case::NotQuery"]
+verified = ["d3d9query.golden: type"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DQuery9::Issue"
+contract = "始めの旗だけなら開き、終わりの旗があれば閉じて答えが出来る。どの旗でも D3D_OK。隠れた面のクエリは、開いてから閉じるまでに描いた三角形の画素を数える。"
+unsupported = ["D3d9Case::NotDirect3dObject", "D3d9Case::NotQuery"]
+verified = ["d3d9query.golden: issue.none, issue.both, count.overlap, count.again, count.end.twice, count.slope"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DQuery9::QueryInterface"
+contract = "IUnknown と IDirect3DQuery9 なら参照を増やした自分。他は E_NOINTERFACE で出力先に NULL。"
+unsupported = ["D3d9Case::NotDirect3dObject"]
+verified = ["d3d9query.golden: interface, same, out"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DQuery9::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になれば、開いたままでも消え、装置の参照を一つ放す。"
+unsupported = ["D3d9Case::NotDirect3dObject"]
+verified = ["d3d9query.golden: open.release, count.release, dev.refs"]
 
 [[api]]
 module = "d3d9"

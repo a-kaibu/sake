@@ -413,12 +413,11 @@ impl Canvas<'_> {
             (Source::Texture { dye, .. }, Some(floor)) => Some(passing(*dye, floor)),
             (Source::Texture { .. } | Source::Diffuse(_) | Source::Flat(_), _) => None,
         };
-        let within = |range: std::ops::Range<i64>, low: u32, high: u32| host_range(range.start.max(i64::from(low))..range.end.min(i64::from(high)));
-        let rows = within(triangle.rows(i64::from(self.height)), clip.top, clip.bottom);
+        let rows = inside(triangle.rows(i64::from(self.height)), clip.top, clip.bottom);
         let stride = host_len(u32::from(self.width));
         let lines = self.pixels.chunks_mut(stride.max(1)).zip(0..self.height);
         for (line, y) in lines.skip(rows.start).take(rows.len()) {
-            let span = within(triangle.span(i64::from(y), i64::from(self.width)), clip.left, clip.right);
+            let span = inside(triangle.span(i64::from(y), i64::from(self.width)), clip.left, clip.right);
             let texels = source.line(y);
             // 端数の無いテクセルだけの初めの所は、まとめて混ぜる。
             let whole = texels.zip(line.get_mut(span.clone())).map_or(0, |(texels, pixels)| texels.paint(span.start, blend, self.alpha, drawn.as_ref(), pixels));
@@ -444,6 +443,41 @@ impl Canvas<'_> {
             }
         }
     }
+}
+
+impl Triangle {
+    /// 範囲 `clip` の中の、覆う画素の数。
+    ///
+    /// # 契約
+    /// - 前: `clip` は面の中なので、右と下は 16 ビットに収まる @caller
+    /// - 後: [`Canvas::paint`] が下限のアルファ無しで描く画素の数 @test(sake::guests d3d9query::the_default_host_matches_windows) @test(counted_pixels_are_the_painted_ones)
+    ///
+    /// 篩型で絞らない: 範囲はどの値でも (重なりだけを数える)
+    #[flux_rs::spec(fn(&Self, Rect<u32>) -> u64)]
+    pub(in crate::win) fn pixels(&self, clip: Rect<u32>) -> u64 {
+        let Rect { left, top, right, bottom } = clip;
+        let mut count = 0u64;
+        for piece in pieces::pieces(self) {
+            let rows = piece.rows(i64::from(bottom));
+            for y in rows.start.max(i64::from(top))..rows.end {
+                let span = piece.span(y, i64::from(right));
+                count = count.saturating_add(span.end.saturating_sub(span.start.max(i64::from(left))).max(0).unsigned_abs());
+            }
+        }
+        count
+    }
+}
+
+/// 範囲 `range` と、`low` から `high` までの重なりの、並びの番号。
+///
+/// # 契約
+/// - 前: 端は 65535 を超えない @caller
+/// - 後: 両方にある番号の範囲。重ならなければ空 @test(sake::guests d3d9draw::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 端はどの値でも (狭めるだけ)
+#[flux_rs::spec(fn(std::ops::Range<i64>, u32, u32) -> std::ops::Range<usize>)]
+fn inside(range: std::ops::Range<i64>, low: u32, high: u32) -> std::ops::Range<usize> {
+    host_range(range.start.max(i64::from(low))..range.end.min(i64::from(high)))
 }
 
 /// 面の中の範囲 `range` を並びの番号にしたもの。
