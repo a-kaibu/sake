@@ -5,17 +5,23 @@
 //! - 裏の面と自動の深度の面は装置が持ち、見せる参照は 0 から始まる。0 から 1 になると装置の参照を一つ取り、0 に戻ると返す。
 //! - テクスチャの段の面の参照は、テクスチャの参照そのもの。
 //! - 装置に据えたテクスチャと頂点バッファと描く先は、参照が 0 になると装置の参照を返すが、外すまで残る (guest/d3d9state.golden・
-//!   guest/d3d9view.golden)。
+//!   guest/d3d9view.golden)。状態のブロックの覚える資源も同じ (guest/d3d9block.golden)。
 //!
-//! どのオブジェクトも、見せる参照が 0 でない間だけ持ち主の参照を一つ持つ ([`retain`] と [`drop_reference`])。
+//! どのオブジェクトも、見せる参照が 0 でない間だけ持ち主の参照を一つ持つ ([`retain`] と [`drop_reference`])。装置の持つ面・据えた資源・
+//! ブロックの覚える資源は、参照の数に現れない留め ([`pin`]) で残る。参照も留めも無くなると消える。
+
+use std::collections::BTreeMap;
 
 use kome::Resource;
 
 use super::D3d9;
-use super::device::Device;
+use super::block::Block;
 use super::code::Stage;
-use super::image::{Image, POOL_DEFAULT};
+use super::declaration::Declaration;
+use super::device::{Device, USAGE_RENDERTARGET};
+use super::image::{Image, POOL_DEFAULT, Pixels};
 use super::shader::Shader;
+use super::state::release_values;
 use super::texture::Texture;
 use super::validator::Validator;
 use super::vtables;
@@ -25,17 +31,33 @@ use crate::win::Reply;
 use crate::win::api::unsupported;
 use crate::win::cases::D3d9Case;
 use crate::win::ctx::Ctx;
+use crate::win::d3d::Guid;
 use crate::win::ole32::com::Interface;
 use crate::win::state;
 
 #[cfg(kani)]
 mod proofs;
 
+/// SetPrivateData で持たせたもの。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Private {
+    /// バイトの写し。
+    Bytes(Vec<u8>),
+    /// 参照を一つ持つ Direct3D 9 のオブジェクト (D3DSPD_IUNKNOWN)。
+    Object(u32),
+}
+
 /// 一つのオブジェクト。
 #[derive(Debug)]
 pub(super) struct Object {
     /// 見せる参照の数。
     refs: u32,
+    /// 参照の数に現れない留めの数。
+    pins: u32,
+    /// 持たせたデータ。
+    pub(super) private: BTreeMap<Guid, Private>,
+    /// 優先の度合い (SetPriority)。
+    pub(super) priority: u32,
     /// 種類と状態。
     kind: Kind,
 }
@@ -66,17 +88,32 @@ pub(super) enum Surface {
     },
 }
 
-/// IDirect3DVertexBuffer9 の状態。
+/// 面の画素を写す・塗る方法 (StretchRect・ColorFill) の規則が見る、面の種類。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Class {
+    /// 描く先にできる DEFAULT の面。
+    Target,
+    /// CreateOffscreenPlainSurface の DEFAULT の面。
+    Plain,
+    /// 描く先にできない DEFAULT のテクスチャの段。
+    Texture,
+    /// 深度の面。
+    Depth,
+    /// SYSTEMMEM か MANAGED の面。
+    Memory,
+}
+
+/// IDirect3DVertexBuffer9 か IDirect3DIndexBuffer9 の状態。
 #[derive(Debug)]
-pub(super) struct VertexBuffer {
+pub(super) struct Buffer {
     /// 装置のオブジェクト。
     pub(super) device: u32,
     /// バイト数。
     pub(super) length: u32,
     /// 使い道 (D3DUSAGE_*)。
     pub(super) usage: u32,
-    /// 頂点の形。
-    pub(super) fvf: u32,
+    /// 頂点の形 (D3DFVF) かインデックスの形式 (D3DFORMAT)。
+    pub(super) form: u32,
     /// 置き場所 (D3DPOOL)。
     pub(super) pool: u32,
     /// 中身の先頭。
@@ -95,21 +132,17 @@ pub(super) enum Kind {
     /// IDirect3DTexture9。
     Texture(Texture),
     /// IDirect3DVertexBuffer9。
-    VertexBuffer(VertexBuffer),
+    VertexBuffer(Buffer),
+    /// IDirect3DIndexBuffer9。
+    IndexBuffer(Buffer),
     /// IDirect3DVertexDeclaration9。
-    Declaration {
-        /// 装置のオブジェクト。
-        device: u32,
-    },
+    Declaration(Declaration),
     /// IDirect3DVertexShader9 か IDirect3DPixelShader9。
     Shader(Shader),
     /// IDirect3DShaderValidator9。
     Validator(Box<Validator>),
     /// IDirect3DStateBlock9。
-    StateBlock {
-        /// 装置のオブジェクト。
-        device: u32,
-    },
+    StateBlock(Block),
 }
 
 /// COM のインターフェイス。
@@ -125,6 +158,8 @@ pub(super) enum ComKind {
     Texture,
     /// IDirect3DVertexBuffer9。
     VertexBuffer,
+    /// IDirect3DIndexBuffer9。
+    IndexBuffer,
     /// IDirect3DVertexDeclaration9。
     Declaration,
     /// IDirect3DVertexShader9。
@@ -150,6 +185,7 @@ impl ComKind {
             ComKind::Surface => &vtables::IDIRECT3DSURFACE9,
             ComKind::Texture => &vtables::IDIRECT3DTEXTURE9,
             ComKind::VertexBuffer => &vtables::IDIRECT3DVERTEXBUFFER9,
+            ComKind::IndexBuffer => &vtables::IDIRECT3DINDEXBUFFER9,
             ComKind::Declaration => &vtables::IDIRECT3DVERTEXDECLARATION9,
             ComKind::VertexShader => &vtables::IDIRECT3DVERTEXSHADER9,
             ComKind::PixelShader => &vtables::IDIRECT3DPIXELSHADER9,
@@ -172,13 +208,14 @@ impl Kind {
             Kind::Surface(_) => ComKind::Surface,
             Kind::Texture(_) => ComKind::Texture,
             Kind::VertexBuffer(_) => ComKind::VertexBuffer,
-            Kind::Declaration { .. } => ComKind::Declaration,
+            Kind::IndexBuffer(_) => ComKind::IndexBuffer,
+            Kind::Declaration(_) => ComKind::Declaration,
             Kind::Shader(shader) => match shader.stage {
                 Stage::Vertex => ComKind::VertexShader,
                 Stage::Pixel => ComKind::PixelShader,
             },
             Kind::Validator(_) => ComKind::Validator,
-            Kind::StateBlock { .. } => ComKind::StateBlock,
+            Kind::StateBlock(_) => ComKind::StateBlock,
         }
     }
 
@@ -195,9 +232,11 @@ impl Kind {
             Kind::Factory | Kind::Validator(_) | Kind::Surface(Surface::Level { .. }) => None,
             Kind::Device(device) => Some(device.factory),
             Kind::Texture(texture) => Some(texture.device),
-            Kind::VertexBuffer(buffer) => Some(buffer.device),
+            Kind::VertexBuffer(buffer) | Kind::IndexBuffer(buffer) => Some(buffer.device),
+            Kind::Surface(Surface::Implicit { device, .. } | Surface::Own { device, .. }) => Some(*device),
+            Kind::Declaration(declaration) => Some(declaration.device),
+            Kind::StateBlock(block) => Some(block.device),
             Kind::Shader(shader) => Some(shader.device),
-            Kind::Surface(Surface::Implicit { device, .. } | Surface::Own { device, .. }) | Kind::Declaration { device } | Kind::StateBlock { device } => Some(*device),
         }
     }
 }
@@ -229,36 +268,20 @@ impl Object {
             return Lowered::Shared { texture: *texture };
         }
         self.refs = self.refs.saturating_sub(1);
-        match (&self.kind, self.refs) {
-            (Kind::Surface(Surface::Implicit { device, .. }), 0) => Lowered::Hidden { device: *device },
-            (_, 0) => Lowered::Gone,
-            (_, refs) => Lowered::Left(refs),
+        match (self.refs, self.pins) {
+            (0, 0) => Lowered::Gone,
+            (0, _) => Lowered::Hidden,
+            (refs, _) => Lowered::Left(refs),
         }
     }
 }
 
 impl D3d9 {
-    /// 参照の無いオブジェクト `this` を残すか: 装置と共に消える面と、装置に据えた資源と描く先。
-    ///
-    /// # 契約
-    /// - 後: `this` が在り、裏の面か深度の面であるか、持ち主の装置に据えてあるか、その描く先を持てば真 @test(sake::guests d3d9state::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> bool)]
-    fn stays(&self, this: u32) -> bool {
-        let Some(object) = self.objects.get(&this) else { return false };
-        if matches!(object.kind, Kind::Surface(Surface::Implicit { .. })) {
-            return true;
-        }
-        let owner = object.kind.owner().and_then(|owner| self.objects.get(&owner)).map(|owner| &owner.kind);
-        matches!(owner, Some(Kind::Device(device)) if self.keeper(device.target) == this || device.state.bound().contains(&this))
-    }
-
     /// 装置 `device` の DEFAULT の資源のバイト数の和。
     ///
     /// # 契約
     /// - 拒む: 面のバイト数が 32 ビットに収まらなければ `End`
-    /// - 後: 装置の面・テクスチャの段・頂点バッファのうち、置き場所が DEFAULT のもののバイト数の和 @test(sake::guests d3d9view::the_default_host_matches_windows)
+    /// - 後: 装置の面・テクスチャの段・頂点とインデックスのバッファのうち、置き場所が DEFAULT のもののバイト数の和 @test(sake::guests d3d9view::the_default_host_matches_windows)
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
@@ -272,13 +295,13 @@ impl D3d9 {
             let images = match &object.kind {
                 Kind::Surface(Surface::Implicit { image, .. } | Surface::Own { image, .. }) => std::slice::from_ref(image).iter().collect(),
                 Kind::Texture(texture) => texture.images(),
-                Kind::VertexBuffer(buffer) => {
+                Kind::VertexBuffer(buffer) | Kind::IndexBuffer(buffer) => {
                     if buffer.pool == POOL_DEFAULT {
                         total = total.saturating_add(u64::from(buffer.length));
                     }
                     Vec::new()
                 }
-                Kind::Factory | Kind::Device(_) | Kind::Surface(Surface::Level { .. }) | Kind::Declaration { .. } | Kind::Shader(_) | Kind::Validator(_) | Kind::StateBlock { .. } => Vec::new(),
+                Kind::Factory | Kind::Device(_) | Kind::Surface(Surface::Level { .. }) | Kind::Declaration(_) | Kind::Shader(_) | Kind::Validator(_) | Kind::StateBlock(_) => Vec::new(),
             };
             for image in images {
                 if image.shape.pool == POOL_DEFAULT {
@@ -313,7 +336,34 @@ impl D3d9 {
     /// 篩型で絞らない: 番地と数はどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(&mut Self, u32, u32, Kind))]
     pub(super) fn adopt(&mut self, addr: u32, refs: u32, kind: Kind) {
-        self.objects.insert(addr, Object { refs, kind });
+        self.objects.insert(addr, Object { refs, pins: 0, private: BTreeMap::new(), priority: 0, kind });
+    }
+
+    /// 番地 `this` のオブジェクト。
+    ///
+    /// # 契約
+    /// - 拒む: Direct3D 9 のオブジェクトでなければ `End`
+    /// - 後: そのオブジェクト
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<&Object, End>)]
+    pub(super) fn object(&self, api: &'static str, this: u32) -> Result<&Object, End> {
+        self.objects.get(&this).ok_or(unsupported(api, D3d9Case::NotDirect3dObject))
+    }
+
+    /// [`D3d9::object`] の書き換えられる形。
+    ///
+    /// # 契約
+    /// - 拒む: Direct3D 9 のオブジェクトでなければ `End`
+    /// - 後: そのオブジェクト (自らは変えない)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&mut Self, &str, u32) -> Result<&mut Object, End>)]
+    pub(super) fn object_mut(&mut self, api: &'static str, this: u32) -> Result<&mut Object, End> {
+        self.objects.get_mut(&this).ok_or(unsupported(api, D3d9Case::NotDirect3dObject))
     }
 
     /// 番地 `this` のオブジェクトの種類と状態。
@@ -325,8 +375,8 @@ impl D3d9 {
     ///
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, &str, u32) -> Result<&Kind, End>)]
-    fn kind(&self, api: &'static str, this: u32) -> Result<&Kind, End> {
-        self.objects.get(&this).map(|object| &object.kind).ok_or(unsupported(api, D3d9Case::NotDirect3dObject))
+    pub(super) fn kind(&self, api: &'static str, this: u32) -> Result<&Kind, End> {
+        Ok(&self.object(api, this)?.kind)
     }
 
     /// [`D3d9::kind`] の書き換えられる形。
@@ -340,7 +390,7 @@ impl D3d9 {
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, &str, u32) -> Result<&mut Kind, End>)]
     fn kind_mut(&mut self, api: &'static str, this: u32) -> Result<&mut Kind, End> {
-        self.objects.get_mut(&this).map(|object| &mut object.kind).ok_or(unsupported(api, D3d9Case::NotDirect3dObject))
+        Ok(&mut self.object_mut(api, this)?.kind)
     }
 
     /// `this` が IDirect3D9 であることを確かめる。
@@ -430,12 +480,110 @@ impl D3d9 {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<&VertexBuffer, End>)]
-    pub(super) fn vertex_buffer(&self, api: &'static str, this: u32) -> Result<&VertexBuffer, End> {
+    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<&Buffer, End>)]
+    pub(super) fn vertex_buffer(&self, api: &'static str, this: u32) -> Result<&Buffer, End> {
         let Kind::VertexBuffer(buffer) = self.kind(api, this)? else {
             return Err(unsupported(api, D3d9Case::NotVertexBuffer));
         };
         Ok(buffer)
+    }
+
+    /// インデックスのバッファ `this` の状態。
+    ///
+    /// # 契約
+    /// - 拒む: IDirect3DIndexBuffer9 でなければ `End`
+    /// - 後: インデックスのバッファの状態
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<&Buffer, End>)]
+    pub(super) fn index_buffer(&self, api: &'static str, this: u32) -> Result<&Buffer, End> {
+        let Kind::IndexBuffer(buffer) = self.kind(api, this)? else {
+            return Err(unsupported(api, D3d9Case::NotIndexBuffer));
+        };
+        Ok(buffer)
+    }
+
+    /// 頂点かインデックスのバッファ `this` の種類と状態 (Lock は二つで同じ)。
+    ///
+    /// # 契約
+    /// - 拒む: IDirect3DVertexBuffer9 でも IDirect3DIndexBuffer9 でもなければ `End`
+    /// - 後: バッファのインターフェイスと状態
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<(ComKind, &Buffer), End>)]
+    pub(super) fn buffer(&self, api: &'static str, this: u32) -> Result<(ComKind, &Buffer), End> {
+        let kind = self.kind(api, this)?;
+        let (Kind::VertexBuffer(buffer) | Kind::IndexBuffer(buffer)) = kind else {
+            return Err(unsupported(api, D3d9Case::NotBuffer));
+        };
+        Ok((kind.com_kind(), buffer))
+    }
+
+    /// 状態のブロック `this`。
+    ///
+    /// # 契約
+    /// - 拒む: IDirect3DStateBlock9 でなければ `End`
+    /// - 後: ブロックの状態
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<&Block, End>)]
+    pub(super) fn block(&self, api: &'static str, this: u32) -> Result<&Block, End> {
+        let Kind::StateBlock(block) = self.kind(api, this)? else {
+            return Err(unsupported(api, D3d9Case::NotStateBlock));
+        };
+        Ok(block)
+    }
+
+    /// [`D3d9::block`] の書き換えられる形。
+    ///
+    /// # 契約
+    /// - 拒む: IDirect3DStateBlock9 でなければ `End`
+    /// - 後: ブロックの状態 (自らは変えない)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&mut Self, &str, u32) -> Result<&mut Block, End>)]
+    pub(super) fn block_mut(&mut self, api: &'static str, this: u32) -> Result<&mut Block, End> {
+        let Kind::StateBlock(block) = self.kind_mut(api, this)? else {
+            return Err(unsupported(api, D3d9Case::NotStateBlock));
+        };
+        Ok(block)
+    }
+
+    /// 頂点の宣言 `this`。
+    ///
+    /// # 契約
+    /// - 拒む: IDirect3DVertexDeclaration9 でなければ `End`
+    /// - 後: 宣言の状態
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<&Declaration, End>)]
+    pub(super) fn declaration(&self, api: &'static str, this: u32) -> Result<&Declaration, End> {
+        let Kind::Declaration(declaration) = self.kind(api, this)? else {
+            return Err(unsupported(api, D3d9Case::NotDeclaration));
+        };
+        Ok(declaration)
+    }
+
+    /// オブジェクト `this` を作った装置。
+    ///
+    /// # 契約
+    /// - 拒む: 装置の作ったオブジェクトでなければ `End`
+    /// - 後: 装置の番地。段の面ならテクスチャを作った装置 @test(sake::guests d3d9own::the_default_host_matches_windows)
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<u32, End>)]
+    pub(super) fn maker(&self, api: &'static str, this: u32) -> Result<u32, End> {
+        match self.kind(api, self.keeper(this))? {
+            Kind::Device(_) => Err(unsupported(api, D3d9Case::NotDirect3dObject)),
+            kind @ (Kind::Factory | Kind::Surface(_) | Kind::Texture(_) | Kind::VertexBuffer(_) | Kind::IndexBuffer(_) | Kind::Declaration(_) | Kind::Shader(_) | Kind::Validator(_) | Kind::StateBlock(_)) => kind.owner().ok_or(unsupported(api, D3d9Case::NotDirect3dObject)),
+        }
     }
 
     /// 頂点かピクセルのシェーダー `this`。
@@ -484,7 +632,7 @@ impl D3d9 {
         match self.kind(api, this)? {
             Kind::Surface(Surface::Level { texture, level: 0 }) => Ok(Some(*texture)),
             Kind::Surface(Surface::Level { .. } | Surface::Implicit { .. } | Surface::Own { .. }) => Ok(None),
-            Kind::Factory | Kind::Device(_) | Kind::Texture(_) | Kind::VertexBuffer(_) | Kind::Declaration { .. } | Kind::Shader(_) | Kind::Validator(_) | Kind::StateBlock { .. } => Err(unsupported(api, D3d9Case::NotSurface)),
+            Kind::Factory | Kind::Device(_) | Kind::Texture(_) | Kind::VertexBuffer(_) | Kind::IndexBuffer(_) | Kind::Declaration(_) | Kind::Shader(_) | Kind::Validator(_) | Kind::StateBlock(_) => Err(unsupported(api, D3d9Case::NotSurface)),
         }
     }
 
@@ -505,6 +653,30 @@ impl D3d9 {
             Surface::Implicit { image, .. } | Surface::Own { image, .. } => Ok(image),
             Surface::Level { texture, level } => self.texture(api, *texture)?.image(*level).ok_or(state("面の指すテクスチャの段が無い")),
         }
+    }
+
+    /// 面 `this` の、写す・塗る方法の規則が見る種類。
+    ///
+    /// # 契約
+    /// - 拒む: IDirect3DSurface9 でなければ `End`
+    /// - 後: 画素の置き場所・使い道・持ち主から決まる種類 @test(sake::guests d3d9copy::the_default_host_matches_windows)
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<Class, End>)]
+    pub(super) fn class(&self, api: &'static str, this: u32) -> Result<Class, End> {
+        let image = self.image(api, this)?;
+        Ok(if matches!(image.pixels, Pixels::Depth) {
+            Class::Depth
+        } else if image.shape.pool != POOL_DEFAULT {
+            Class::Memory
+        } else if image.shape.usage & USAGE_RENDERTARGET != 0 {
+            Class::Target
+        } else if self.keeper(this) == this {
+            Class::Plain
+        } else {
+            Class::Texture
+        })
     }
 
     /// [`D3d9::image`] の書き換えられる形。
@@ -588,7 +760,7 @@ pub(super) fn give_child(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, device:
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut D3d9, &str, u32) -> Result<u32, End>)]
 pub(super) fn retain(d3d: &mut D3d9, api: &'static str, this: u32) -> Result<u32, End> {
-    let object = d3d.objects.get(&this).ok_or(unsupported(api, D3d9Case::NotDirect3dObject))?;
+    let object = d3d.object(api, this)?;
     if let Kind::Surface(Surface::Level { texture, .. }) = &object.kind {
         let texture = *texture;
         return retain(d3d, api, texture);
@@ -597,6 +769,22 @@ pub(super) fn retain(d3d: &mut D3d9, api: &'static str, this: u32) -> Result<u32
         raise(d3d, api, owner)?;
     }
     raise(d3d, api, this)
+}
+
+/// 在るオブジェクト `object` の参照を増やして `out` に書く。
+///
+/// # 契約
+/// - 拒む: オブジェクトでないか、書けない出力先なら `End`
+/// - 後: `out` は `object` で、参照が一つ増えて D3D_OK
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (書くだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, u32) -> Result<Reply, End>)]
+pub(super) fn give(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, object: u32, out: u32) -> Result<Reply, End> {
+    retain(ctx.dll_mut(), api, object)?;
+    super::image::put_words(ctx, api, out, &[object])?;
+    Ok(Reply::Return(super::D3D_OK))
 }
 
 /// オブジェクト `this` の数だけを一つ増やす。
@@ -610,8 +798,7 @@ pub(super) fn retain(d3d: &mut D3d9, api: &'static str, this: u32) -> Result<u32
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut D3d9, &str, u32) -> Result<u32, End>)]
 fn raise(d3d: &mut D3d9, api: &'static str, this: u32) -> Result<u32, End> {
-    let object = d3d.objects.get_mut(&this).ok_or(unsupported(api, D3d9Case::NotDirect3dObject))?;
-    object.raise().ok_or(End::Limit(Resource::Objects))
+    d3d.object_mut(api, this)?.raise().ok_or(End::Limit(Resource::Objects))
 }
 
 /// 参照を一つ減らした後のオブジェクト。
@@ -624,20 +811,17 @@ enum Lowered {
         /// 面を持つテクスチャ。
         texture: u32,
     },
-    /// 見せる参照が 0 に戻った、装置と共に作った面。装置の参照を返す。
-    Hidden {
-        /// 面を持つ装置。
-        device: u32,
-    },
-    /// 参照が無くなった。
+    /// 参照は無くなったが、留めが残る。
+    Hidden,
+    /// 参照も留めも無くなった。
     Gone,
 }
 
-/// `this` の参照を一つ手放し、手放した後の数を返す。0 になれば持ち主の参照を返し、残す理由が無ければオブジェクトを消す。
+/// `this` の参照を一つ手放し、手放した後の数を返す。0 になれば持ち主の参照を返し、留めが無ければオブジェクトを消す。
 ///
 /// # 契約
 /// - 拒む: Direct3D 9 のオブジェクトでないか、DC を取ったままの面が消えるなら `End`
-/// - 後: 段の面ならテクスチャの、他はそのオブジェクトの参照が一つ減った数。0 になれば持ち主の参照を返し、装置の持つ面と据えた資源は残し、他は中身と区画を返す @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d9state::the_default_host_matches_windows)
+/// - 後: 段の面ならテクスチャの、他はそのオブジェクトの参照が一つ減った数。0 になれば持ち主の参照を返し、留めてあれば残し、他は中身と区画を返す @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d9state::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — オブジェクトを外した後で領域か区画を返す途中で止まる
 /// - 順序: オブジェクトを消してから持ち主の参照を返す
@@ -645,51 +829,64 @@ enum Lowered {
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32) -> Result<u32, End>)]
 pub(super) fn drop_reference(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32) -> Result<u32, End> {
-    let object = ctx.dll_mut().objects.get_mut(&this).ok_or(unsupported(api, D3d9Case::NotDirect3dObject))?;
+    let object = ctx.dll_mut().object_mut(api, this)?;
     let owner = object.kind.owner();
-    match object.lower() {
-        Lowered::Left(refs) => Ok(refs),
-        Lowered::Shared { texture } => drop_reference(ctx, api, texture),
-        Lowered::Hidden { device } => {
-            drop_reference(ctx, api, device)?;
-            Ok(0)
-        }
-        Lowered::Gone => {
-            if !ctx.dll().stays(this) {
-                destroy(ctx, api, this)?;
-            }
-            if let Some(owner) = owner {
-                drop_reference(ctx, api, owner)?;
-            }
-            Ok(0)
-        }
+    let gone = match object.lower() {
+        Lowered::Left(refs) => return Ok(refs),
+        Lowered::Shared { texture } => return drop_reference(ctx, api, texture),
+        Lowered::Hidden => false,
+        Lowered::Gone => true,
+    };
+    if gone {
+        destroy(ctx, api, this)?;
     }
+    if let Some(owner) = owner {
+        drop_reference(ctx, api, owner)?;
+    }
+    Ok(0)
 }
 
-/// 装置から外した資源 `this` を、参照が無く、もう据わっていなければ消す。
+/// オブジェクト `this` を参照の数に現れずに留める。テクスチャの段の面はテクスチャを留める。
 ///
 /// # 契約
-/// - 拒む: Direct3D 9 のオブジェクトでないか、消せなければ `End`
-/// - 後: 参照が在るか、まだ据わっていれば残り、他は中身と区画が無い @test(sake::guests d3d9state::the_default_host_matches_windows)
+/// - 拒む: Direct3D 9 のオブジェクトでなければ `End`。あふれれば `Limit(Objects)`
+/// - 後: 留めが一つ増えた @test(sake::guests d3d9state::the_default_host_matches_windows)
+/// - 変える: d3d
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut D3d9, &str, u32) -> Result<(), End>)]
+pub(super) fn pin(d3d: &mut D3d9, api: &'static str, this: u32) -> Result<(), End> {
+    let kept = d3d.keeper(this);
+    let object = d3d.object_mut(api, kept)?;
+    object.pins = object.pins.checked_add(1).ok_or(End::Limit(Resource::Objects))?;
+    Ok(())
+}
+
+/// オブジェクト `this` の留めを一つ外し、参照も留めも無くなれば消す。
+///
+/// # 契約
+/// - 前: `this` は [`pin`] で留めたオブジェクト @caller
+/// - 拒む: 留めが無いか、消せなければ `End`
+/// - 後: 留めが一つ減り、参照も留めも無ければ中身と区画が無い @test(sake::guests d3d9state::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — オブジェクトを外した後で領域か区画を返す途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32) -> Result<(), End>)]
-pub(super) fn settle(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32) -> Result<(), End> {
-    let object = ctx.dll().objects.get(&this).ok_or(unsupported(api, D3d9Case::NotDirect3dObject))?;
-    if object.refs != 0 || ctx.dll().stays(this) {
-        return Ok(());
-    }
-    destroy(ctx, api, this)
+pub(super) fn unpin(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32) -> Result<(), End> {
+    let kept = ctx.dll().keeper(this);
+    let object = ctx.dll_mut().object_mut(api, kept)?;
+    object.pins = object.pins.checked_sub(1).ok_or(state("留めていない Direct3D 9 のオブジェクト"))?;
+    if (object.refs, object.pins) == (0, 0) { destroy(ctx, api, kept) } else { Ok(()) }
 }
 
 /// オブジェクト `this` を外し、中身の領域と区画を返す。
 ///
 /// # 契約
-/// - 前: `this` は参照の無くなったオブジェクト @caller
+/// - 前: `this` は参照も留めも無くなったオブジェクト @caller
 /// - 拒む: オブジェクトが無いか、DC を取ったままの面か、領域か区画を返せなければ `End`
-/// - 後: オブジェクトと、テクスチャの段の面・装置の面・装置に据えた資源と、それらの中身が無い
+/// - 後: オブジェクトとテクスチャの段の面と、それらの中身が無い。装置と状態のブロックの留めと、持たせたオブジェクトの参照を返した
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — オブジェクトを外した後で領域か区画を返す途中で止まる
 ///
@@ -697,26 +894,52 @@ pub(super) fn settle(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32) 
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32) -> Result<(), End>)]
 fn destroy(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32) -> Result<(), End> {
     let object = ctx.dll_mut().objects.remove(&this).ok_or(state("消す Direct3D 9 のオブジェクトが無い"))?;
-    let (memory, children, held) = match object.kind {
-        Kind::Factory | Kind::Validator(_) | Kind::Surface(Surface::Level { .. }) | Kind::Declaration { .. } | Kind::Shader(_) | Kind::StateBlock { .. } => (None, Vec::new(), false),
-        Kind::Device(device) => (None, device.surfaces().into_iter().chain(device.state.bound()).chain([ctx.dll().keeper(device.target)]).collect(), false),
-        Kind::Surface(Surface::Implicit { image, .. } | Surface::Own { image, .. }) => (image.memory(), Vec::new(), image.drawn_on()),
-        Kind::Texture(texture) => (texture.memory, texture.surfaces(), texture.drawn_on()),
-        Kind::VertexBuffer(buffer) => (Some(buffer.base), Vec::new(), false),
-    };
+    let (mut memory, mut held) = (None, false);
+    match object.kind {
+        Kind::Factory | Kind::Validator(_) | Kind::Surface(Surface::Level { .. }) | Kind::Declaration(_) | Kind::Shader(_) => {}
+        Kind::Device(device) => {
+            for kept in device.pinned() {
+                unpin(ctx, api, kept)?;
+            }
+        }
+        Kind::StateBlock(block) => release_values(ctx, api, block.values)?,
+        Kind::Surface(Surface::Implicit { image, .. } | Surface::Own { image, .. }) => (memory, held) = (image.memory(), image.drawn_on()),
+        Kind::Texture(texture) => {
+            (memory, held) = (texture.memory, texture.drawn_on());
+            for level in texture.surfaces() {
+                destroy(ctx, api, level)?;
+            }
+        }
+        Kind::VertexBuffer(buffer) | Kind::IndexBuffer(buffer) => memory = Some(buffer.base),
+    }
     if held {
         return Err(unsupported(api, D3d9Case::DcOutlivesSurface));
     }
     if let Some(base) = memory {
         ctx.free_surface_memory(base)?;
     }
-    // 据えた資源は幾つもの標本に据わりうるので、まだ在るものだけを消す。
-    for child in children {
-        if ctx.dll().objects.contains_key(&child) {
-            destroy(ctx, api, child)?;
-        }
+    for given in object.private.into_values() {
+        release_private(ctx, api, given)?;
     }
     ctx.free_com_object(this)
+}
+
+/// 持たせたデータ `given` を手放す。
+///
+/// # 契約
+/// - 前: `given` はもうどのオブジェクトも持たない @caller
+/// - 拒む: オブジェクトを消せなければ `End`
+/// - 後: オブジェクトなら、その参照が一つ減った @test(sake::guests d3d9own::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — オブジェクトを消す途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, Private) -> Result<(), End>)]
+pub(super) fn release_private(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, given: Private) -> Result<(), End> {
+    match given {
+        Private::Bytes(_) => Ok(()),
+        Private::Object(object) => drop_reference(ctx, api, object).map(|_| ()),
+    }
 }
 
 /// どのインターフェイスでも同じ AddRef — 増やした後の参照の数を返す。
