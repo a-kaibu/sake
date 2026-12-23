@@ -269,7 +269,7 @@ pub fn module<M: Target>(head: &head::Head, block: &Block<M>) -> Option<Vec<u8>>
     if loops {
         writer.op(Instruction::Loop(BlockType::Empty));
     }
-    short_of(&mut writer, count);
+    short_of(&mut writer, count, loops);
     writer.op(Instruction::BrIf(u32::from(loops)));
     let mut before: Option<Step<M>> = None;
     for (index, step) in (0u32..).zip(&block.steps) {

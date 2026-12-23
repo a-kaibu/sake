@@ -189,11 +189,13 @@ pub(crate) fn repeats<M: Isa>(block: &Block<M>, next: Value) -> bool {
 /// - 変える: stack
 ///
 /// 篩型で絞らない: 個数はどの値でも (命令を書くだけ)
-#[flux_rs::spec(fn<S>(&mut S, u32) -> ())]
-pub(crate) fn short_of<S: Stack>(stack: &mut S, count: u32) {
+#[flux_rs::spec(fn<S>(&mut S, u32, bool) -> ())]
+pub(crate) fn short_of<S: Stack>(stack: &mut S, count: u32, accumulated: bool) {
     stack.op(Instruction::LocalGet(0));
-    stack.op(Instruction::LocalGet(DONE));
-    stack.op(Instruction::I64Sub);
+    if accumulated {
+        stack.op(Instruction::LocalGet(DONE));
+        stack.op(Instruction::I64Sub);
+    }
     stack.op(Instruction::I64Const(i64::from(count)));
     stack.op(Instruction::I64LtU);
 }

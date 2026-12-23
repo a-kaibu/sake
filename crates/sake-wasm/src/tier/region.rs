@@ -236,7 +236,7 @@ impl Tier<'_> {
     #[flux_rs::spec(fn(&mut Self, Shared, u32, &[u32]) -> Option<()>)]
     fn part(&mut self, shared: Shared, count: u32, times: &[u32]) -> Option<()> {
         // ブロックの全ての命令を実行するだけの実行量が無ければ、このブロックの入口の状態で出る。
-        crate::plan::short_of(self, count);
+        crate::plan::short_of(self, count, true);
         self.op(Instruction::If(BlockType::Empty));
         self.region_leave(shared, None, 0, Code::Short);
         self.op(Instruction::End);

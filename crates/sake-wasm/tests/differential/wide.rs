@@ -30,6 +30,8 @@ fn looped_case(seed: u64) -> Case<Cpu> {
 #[test]
 fn x64_modules_run_the_same_as_the_reference() {
     modules_match::<X64>(looped_case);
+    // add rax,rcx; jmp +0 (a standalone block, no repeated rounds).
+    super::wide_module::check_standalone_budget::<X64>(&program(&[0x48, 0x01, 0xC8, 0xEB, 0], 1));
 }
 
 /// 命令の列 `code` と、カウンタ RCX が `rounds` の場合。
