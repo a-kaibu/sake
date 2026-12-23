@@ -132,9 +132,10 @@ impl<'a> Sketch<'a> {
     }
 
     /// 広さ `room` の局所変数を置いて、`code` の続きに命令を書き始める。
-    pub(super) fn draw(self, head: &Head, room: Room, code: Body, style: Style) -> Drawn<'a> {
+    pub(super) fn draw(self, head: &Head, room: Room, mut code: Body, style: Style) -> Drawn<'a> {
         let Sketch { block, times, last, count: _, need: _, full, loops, order, inline, plans } = self;
         let Layout { scratch, floats, fast_mxcsr, xmm, x87, mmx, size } = Layout::new(room, style.region.map_or(0, |_| region::LOCALS), plans);
+        code.compact_locals(size.i32s);
         let at = |n: u32| scratch.saturating_add(n);
         const { assert!(SCRATCH == 6, "作業用の局所変数は 6 つ") };
         let tier = Tier {

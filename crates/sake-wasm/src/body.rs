@@ -9,6 +9,8 @@
 //! 作る」)。それ以外の命令は `wasm_encoder` が符号にする。どちらでも符号は同じ (試験
 //! `body::the_body_encodes_like_wasm_encoder`)。
 
+use std::borrow::Cow;
+
 use wasm_encoder::{Encode, Instruction, MemArg, MemArgTarget};
 
 /// 関数の本体の命令の符号。
@@ -17,6 +19,17 @@ pub struct Body {
     bytes: Vec<u8>,
     /// 開いている構造 (block・loop・if) の数。
     depth: u32,
+    /// 最適化の段だけ、i32 の局所変数を初めて参照する順に割り当て直す。
+    locals: Option<Locals>,
+}
+
+/// 引数 0 と i64 の局所変数 1 は固定する。i32 の局所変数を詰めた後、
+/// それに続く型の局所変数の即値を補正する。
+#[derive(Debug)]
+struct Locals {
+    ranks: Vec<u32>,
+    used: u32,
+    tail: Vec<(usize, u32)>,
 }
 
 /// `value` を符号なしの LEB128 で `out` へ足す。
@@ -117,7 +130,37 @@ impl Body {
     /// 篩型で絞らない: 大きさはどの値でも (確保の量だけ)
     #[flux_rs::spec(fn(usize) -> Body)]
     pub fn with_capacity(bytes: usize) -> Body {
-        Body { bytes: Vec::with_capacity(bytes), depth: 0 }
+        Body { bytes: Vec::with_capacity(bytes), depth: 0, locals: None }
+    }
+
+    /// 最適化の先頭で、この関数の i32 の局所変数の数を決める。
+    /// 領域内のブロックも同じ割り当てを使い続ける。
+    pub(crate) fn compact_locals(&mut self, count: u32) {
+        if self.locals.is_none() && self.bytes.is_empty()
+            && let Ok(count) = usize::try_from(count)
+        {
+            self.locals = Some(Locals { ranks: vec![0; count], used: 0, tail: Vec::new() });
+        }
+    }
+
+    /// i32 の局所変数の宣言数と、続く型の即値を確定した本体を返す。
+    /// 後続の型を参照しない場合は元のバイト列をそのまま使う。
+    pub(crate) fn compact_i32_locals(&self, count: u32) -> Option<(Cow<'_, [u8]>, u32)> {
+        let locals = self.locals.as_ref()?;
+        let used = locals.used.max(1).min(count);
+        let removed = count.checked_sub(used)?;
+        if removed == 0 || locals.tail.is_empty() {
+            return Some((Cow::Borrowed(&self.bytes), used));
+        }
+        let mut out = Vec::with_capacity(self.bytes.len());
+        let mut from = 0usize;
+        for &(at, index) in &locals.tail {
+            out.extend_from_slice(self.bytes.get(from..at)?);
+            unsigned(&mut out, u64::from(index.checked_sub(removed)?));
+            from = at.checked_add(usize::try_from(unsigned_len(u64::from(index))).ok()?)?;
+        }
+        out.extend_from_slice(self.bytes.get(from..)?);
+        Some((Cow::Owned(out), used))
     }
 
     /// 命令を一つ足す。
@@ -140,8 +183,21 @@ impl Body {
     /// - 後: 命令 `instruction` の符号 (wasm_encoder と同じバイト列) を末尾へ足す。局所変数・定数・end・記憶の読み書きの命令は直に符号にする @test(the_body_encodes_like_wasm_encoder)
     /// - 変える: self.bytes
     fn encode_one(&mut self, instruction: &Instruction<'_>) {
-        if let Some((opcode, index)) = local_op(instruction) {
+        if let Some((opcode, mut index)) = local_op(instruction) {
             self.bytes.push(opcode);
+            if index >= 2
+                && let Some(locals) = &mut self.locals
+            {
+                if let Some(rank) = usize::try_from(index.saturating_sub(2)).ok().and_then(|at| locals.ranks.get_mut(at)) {
+                    if *rank == 0 {
+                        locals.used = locals.used.saturating_add(1);
+                        *rank = locals.used.saturating_add(1);
+                    }
+                    index = *rank;
+                } else {
+                    locals.tail.push((self.bytes.len(), index));
+                }
+            }
             unsigned(&mut self.bytes, u64::from(index));
             return;
         }
@@ -199,12 +255,6 @@ impl Body {
         }
     }
 
-    /// 別の本体の命令を、その後に足す。
-    pub(crate) fn append(&mut self, other: &Body) {
-        self.bytes.extend_from_slice(&other.bytes);
-        self.depth = self.depth.saturating_add(other.depth);
-    }
-
     /// 命令の符号。
     ///
     /// # 契約
@@ -215,5 +265,41 @@ impl Body {
     #[flux_rs::spec(fn(&Self) -> &[u8])]
     pub fn bytes(&self) -> &[u8] {
         &self.bytes
+    }
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unused_i32_locals_are_removed_without_changing_other_operands() {
+        let mut body = Body::with_capacity(32);
+        body.compact_locals(300);
+        body.extend([Instruction::LocalGet(0), Instruction::LocalGet(1), Instruction::LocalGet(200),
+            Instruction::I32Const(130), Instruction::LocalSet(129), Instruction::LocalTee(200),
+            Instruction::LocalGet(302), Instruction::Return]);
+        // get 0, get 1, get 2, const 130 (signed LEB), set 3,
+        // tee 2, get 4 (the next type group), return.
+        let expected = [0x20, 0, 0x20, 1, 0x20, 2, 0x41, 0x82, 1, 0x21, 3, 0x22, 2, 0x20, 4, 0x0f];
+        let (bytes, count) = body.compact_i32_locals(300).unwrap();
+        assert_eq!(count, 2);
+        assert_eq!(bytes, expected.as_slice());
+    }
+
+    #[test]
+    fn compaction_reuses_the_same_slots_across_region_parts() {
+        let mut body = Body::with_capacity(32);
+        body.compact_locals(300);
+        body.push(Instruction::LocalGet(200));
+        body.compact_locals(300);
+        body.extend([Instruction::LocalSet(129), Instruction::LocalGet(200)]);
+        let mut expected = Body::default();
+        expected.extend([Instruction::LocalGet(2), Instruction::LocalSet(3), Instruction::LocalGet(2)]);
+        let (bytes, count) = body.compact_i32_locals(300).unwrap();
+        assert_eq!(count, 2);
+        assert!(matches!(bytes, Cow::Borrowed(_)));
+        assert_eq!(bytes, expected.bytes());
     }
 }
