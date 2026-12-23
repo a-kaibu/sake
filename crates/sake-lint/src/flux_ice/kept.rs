@@ -86,12 +86,10 @@ pub(super) fn searched(repo: &mut Repo) {
 #[cfg(test)]
 mod tests {
     use super::{KEPT, SEARCHED, check};
-    use crate::Report;
+    use super::super::found_in;
 
     fn found(text: &str) -> usize {
-        let mut report = Report::new("flux-ice");
-        check("sample.rs", &text.lines().collect::<Vec<_>>(), &mut report);
-        report.findings.len()
+        found_in(check, text)
     }
 
     #[test]

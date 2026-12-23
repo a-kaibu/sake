@@ -522,3 +522,11 @@ pub(crate) const RULE: Rule = Rule {
     check: flux_ice,
     breaks: self::breaks::BREAKS,
 };
+
+/// 行の列を見る検査 `check` が、`text` から見つける数 (下のモジュールの試験が使う)。
+#[cfg(test)]
+fn found_in(check: fn(&str, &[&str], &mut Report), text: &str) -> usize {
+    let mut report = Report::new("flux-ice");
+    check("sample.rs", &text.lines().collect::<Vec<_>>(), &mut report);
+    report.findings.len()
+}
