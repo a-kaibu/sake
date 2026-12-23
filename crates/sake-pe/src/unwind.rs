@@ -6,7 +6,7 @@
 use sake_win64::unwind::Function;
 
 use super::{Defect, PeError};
-use crate::guest::host_len;
+use sake_mem::guest::host_len;
 
 /// 関数の表の場所。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

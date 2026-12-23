@@ -8,7 +8,7 @@
 use std::collections::{BTreeMap, btree_map};
 
 use super::{Defect, PeError, u16_at, u32_at};
-use crate::guest::host_len;
+use sake_mem::guest::host_len;
 
 /// 種類か名前: 16 ビットの番号か、ディレクトリに書かれたままの UTF-16 の文字列。
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]

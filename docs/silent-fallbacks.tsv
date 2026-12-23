@@ -47,8 +47,8 @@ crates/sake-mem/src/guest.rs	2
 crates/sake-mem/src/mem.rs	1
 crates/sake-mem/src/mem/wide.rs	1
 crates/sake-mem/src/mem/table.rs	1
-crates/sake/src/pe.rs	1
-crates/sake/src/pe/seh.rs	2
+crates/sake-pe/src/lib.rs	1
+crates/sake-pe/src/seh.rs	2
 crates/sake/src/run/io.rs	1
 crates/sake/src/run/observe.rs	2
 crates/sake/src/svc/audio.rs	2

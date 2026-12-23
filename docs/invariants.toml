@@ -108,7 +108,7 @@ not_shown = "台帳の contract の全ての文の場合を、実機の出力が
 [[invariant]]
 id = "PE-1"
 statement = "PE の解析が読み切ったファイルは、独立した解析器 (object) と同じに読む: 望む基底・入口・スタックの予約・サブシステム・DLL か・イメージの大きさ、セクションの中身とページの権限、import (モジュール・名前か序数・書く場所)、再配置 (HIGHLOW の場所)、export (序数の基底・アドレスと転送・名前)。"
-owner = "crates/sake/src/pe.rs"
+owner = "crates/sake-pe/src/lib.rs"
 types = "Image は配置前の値だけを持ち (Clone しない)、PeError が壊れたファイル・途中で終わるファイル・扱わない形を分ける。"
 tests = [
     "crates/sake/tests/pe_object.rs::every_guest_image_reads_the_same_as_object",

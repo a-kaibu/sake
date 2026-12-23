@@ -1,8 +1,5 @@
 sake host::virtual_time::tests::drawn_pixels_are_reported_once
 sake host::virtual_time::tests::virtual_time_moves_only_with_work_and_sleeps
-sake pe::exports::tests::malformed_names_and_ordinals_are_refused
-sake pe::exports::tests::names_share_one_buffer_and_find_their_exports
-sake pe::seh::tests::safe_handlers_follow_the_image_marks
 sake run::sample::tests::a_call_before_a_return_address_is_recognised
 sake text::tests::ascii_wide_text_is_only_ascii
 sake text::tests::code_points_follow_the_units
@@ -1169,6 +1166,9 @@ sake-node::node node::the_node_host_matches_windows_with_v8_compiled_blocks
 sake-node::node node::the_setend_scenario_on_node_matches_windows
 sake-node::node node::the_window_scenario_on_node_matches_windows
 sake-node::node node::two_copies_of_the_node_host_never_make_the_same_fresh_bytes
+sake-pe exports::tests::malformed_names_and_ordinals_are_refused
+sake-pe exports::tests::names_share_one_buffer_and_find_their_exports
+sake-pe seh::tests::safe_handlers_follow_the_image_marks
 sake-process areas::tests::gaps_match_an_exhaustive_search
 sake-process areas::tests::only_the_nearest_area_above_keeps_its_gap
 sake-process areas::tests::the_table_follows_a_page_map

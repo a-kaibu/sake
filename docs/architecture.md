@@ -30,8 +30,9 @@ sake は、32 ビットの Windows の実行ファイルを、kome (komodaru/kom
 | `sake-win16` | 16 ビットの Windows の実行ファイル (NE) の読み取り (セグメント・再配置・入口・名前・資源) と、局所ヒープ、16 ビットと 32 ビットのハンドル・構造体・メッセージの対応。OS・ホスト・kome を知らない純粋な計算 | `flux-rs` |
 | `sake-win64` | x64 の Windows の例外が使う、スタックの巻き戻し (.pdata・.xdata) の計算。OS・ホスト・kome を知らない | `flux-rs`、`sake-isa`、`sake-x64` |
 | `sake-ssa` | Guest SSA: 基本ブロックの値・メモリの作用・statepoint、持ち上げ、実行、簡約、翻訳の検証の問い | `flux-rs`、`sake-arm64`、`sake-cpu`、`sake-isa`、`sake-x64` |
+| `sake-pe` | PE (exe・DLL の形式) の解析。バイト列だけを見る | `flux-rs`、`kome`、`sake-mem`、`sake-win64`、`proptest` (feature が選ぶときだけ)、`sake-crt` (feature が選ぶときだけ) |
 | `sake-raster` | 画素と 3D の描画の純粋な計算。ゲストの状態もホストも持たない | `flux-rs`、`libm`、`sake-cpu`、`sake-mem`、`proptest` (feature が選ぶときだけ) |
-| `sake` | Windows Personality、ローダ、実行統括、ホストの境界 | `flux-rs`、`kome`、`libm`、`md-5`、`sake-core`、`sake-cpu`、`sake-crt`、`sake-gl`、`sake-guestmem`、`sake-image`、`sake-isa`、`sake-mem`、`sake-meter`、`sake-mpeg1`、`sake-raster`、`sake-win16`、`sake-win64`、`sake-x64`、`sha1`、`sha2`、`zerocopy`、`linkme` (feature が選ぶときだけ)、`proptest` (feature が選ぶときだけ)、`sake-testkit` (feature が選ぶときだけ)、`sake-unit-macros` (feature が選ぶときだけ) |
+| `sake` | Windows Personality、ローダ、実行統括、ホストの境界 | `flux-rs`、`kome`、`libm`、`md-5`、`sake-core`、`sake-cpu`、`sake-crt`、`sake-gl`、`sake-guestmem`、`sake-image`、`sake-isa`、`sake-mem`、`sake-meter`、`sake-mpeg1`、`sake-pe`、`sake-raster`、`sake-win16`、`sake-win64`、`sake-x64`、`sha1`、`sha2`、`zerocopy`、`linkme` (feature が選ぶときだけ)、`proptest` (feature が選ぶときだけ)、`sake-testkit` (feature が選ぶときだけ)、`sake-unit-macros` (feature が選ぶときだけ) |
 | `sake-unit` | sake の単体試験を、一度だけ作った sake のライブラリから走らせる試験の実行ファイル (変えた所だけの試験) | `sake` |
 | `sake-unit-macros` | sake の単体試験を、試験の実行ファイルでなくライブラリの中に集める `#[test]`。sake の feature `unit` だけが使う | (なし) |
 | `sake-host-fake` | 制御できるホスト: 時刻は仮想で、完了の遅れ・部分結果・失敗・取消の扱い・重複通知を指定できる。試験と数のゲートが渡す | `flux-rs`、`kome`、`sake` |
@@ -105,7 +106,7 @@ lock_ordering のような順序の型は持たない。並べて動かす参照
 | --- | --- | --- | --- |
 | 命令 | x86-32 の命令の意味、フラグ、例外、解読 | `crates/sake-cpu` | メモリの対応づけ、API |
 | Arm64 の命令 | AArch64 (EL0) の整数・浮動小数点・SIMD の命令の意味、解読、排他の印 | `crates/sake-arm64` | メモリの対応づけ、OS の呼び出し |
-| 解析 | PE のバイト列から配置前のイメージ | `crates/sake/src/pe.rs` | アドレス空間 |
+| 解析 | PE のバイト列から配置前のイメージ | `crates/sake-pe/src/lib.rs` | アドレス空間 |
 | 配置 | 基底の選択、再配置、import の解決、ページの権限 | `crates/sake/src/load.rs` | import 先の意味 |
 | Personality | ハンドルの数値、スレッド環境 (TEB/PEB) の ABI、stdcall、最後のエラー、例外の扱い、各 API の契約 | `crates/sake/src/win` | 資源の寿命と待機 (kome)、ファイルの内容 (ホスト) |
 | サービス | 開いたファイル、位置、共有の条件、未完了の要求との寿命 | `crates/sake/src/svc` | 名前の書式 |

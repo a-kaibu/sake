@@ -199,7 +199,7 @@ pub(crate) const WINDOW_RS: &str = "crates/sake/src/win/user32/mod.rs";
 /// GDI の描画。
 pub(crate) const DRAW_RS: &str = "crates/sake/src/win/gdi32/draw/mod.rs";
 /// PE の解析。
-pub(crate) const PE_RS: &str = "crates/sake/src/pe.rs";
+pub(crate) const PE_RS: &str = "crates/sake-pe/src/lib.rs";
 /// イメージの配置。
 pub(crate) const LOAD_RS: &str = "crates/sake/src/load.rs";
 
