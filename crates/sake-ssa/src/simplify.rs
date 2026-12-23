@@ -41,13 +41,7 @@ pub fn simplify_owned<M: Isa>(mut block: Block<M>) -> Block<M> {
     }
     let Some((nodes, map)) = fold(&block) else { return block };
     block.nodes = nodes;
-    for effect in &mut block.effects {
-        *effect = effect.map(|value| mapped(&map, value));
-    }
-    for step in &mut block.steps {
-        step.after = step.after.map(|value| mapped(&map, value));
-        step.lazy = step.lazy.map(|lazy| lazy.map(|value| mapped(&map, value)));
-    }
+    remap_refs(&mut block, &map);
     sweep(block, map)
 }
 
@@ -524,6 +518,17 @@ fn rebuild<M: Isa>(block: &Block<M>, nodes: Vec<NodeOf<M>>, map: impl Fn(Value) 
     Block { start: block.start, end: block.end, nodes, effects, steps, stop: block.stop }
 }
 
+/// 既に確保した作用と statepoint の値を番号表で置き換える。
+fn remap_refs<M: Isa>(block: &mut Block<M>, map: &[Value]) {
+    for effect in &mut block.effects {
+        *effect = effect.map(|value| mapped(map, value));
+    }
+    for step in &mut block.steps {
+        step.after = step.after.map(|value| mapped(map, value));
+        step.lazy = step.lazy.map(|lazy| lazy.map(|value| mapped(map, value)));
+    }
+}
+
 /// 作用と statepoint から辿れない値を除く。
 fn sweep<M: Isa>(mut block: Block<M>, mut map: Vec<Value>) -> Block<M> {
     let mut live = alloc::vec![false; block.nodes.len()];
@@ -572,12 +577,6 @@ fn sweep<M: Isa>(mut block: Block<M>, mut map: Vec<Value>) -> Block<M> {
         }
         keep
     });
-    for effect in &mut block.effects {
-        *effect = effect.map(|value| mapped(&map, value));
-    }
-    for step in &mut block.steps {
-        step.after = step.after.map(|value| mapped(&map, value));
-        step.lazy = step.lazy.map(|lazy| lazy.map(|value| mapped(&map, value)));
-    }
+    remap_refs(&mut block, &map);
     block
 }
