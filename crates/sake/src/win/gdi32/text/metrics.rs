@@ -292,25 +292,3 @@ pub(super) fn measure_memfont(ttf: &crate::win::gdi32::text::ttf::Ttf, logical: 
 pub(crate) fn memfont_extra(w: i64, extra: i64) -> i64 {
     w.checked_add(extra).unwrap_or(w).max(w.min(1))
 }
-
-/// GetTextExtentExPointA の、累積の幅 `widths` のうち最大の幅 `most` に収まる文字のバイトの数。
-///
-/// # 契約
-/// - 拒む: なし
-/// - 後: 初めから続けて `most` 以下の幅の数。符号付きで負の `most` なら 0 @kani(gdi_fitted_count) @test(sake::guests gditext::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 幅はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&[i64], u32) -> u32)]
-pub(in crate::win::gdi32) fn fitted(widths: &[i64], most: u32) -> u32 {
-    if most.cast_signed() < 0 {
-        return 0;
-    }
-    let mut count = 0u32;
-    for width in widths {
-        if *width > i64::from(most) {
-            break;
-        }
-        count = count.saturating_add(1);
-    }
-    count
-}

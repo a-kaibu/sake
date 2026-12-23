@@ -359,6 +359,14 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 - 実機測定の手順: このマシン自体が Windows 実機。sake-testkit でビルド後に  を直接実行するだけ (終了コード 42 が正常)。ssh は要らない
 - プローブ定式: 位置符号 0x40+x・bottom-up DIB の device 行 0 は memory 行 height−1・登録4箇所+def+空golden・実機測定が唯一の権威 (kikizake golden は別マシンでズレることがある)
 
+## 点の文字の標準のフォント (guest/stockfont.golden は CI の windows-2025、stockfont.ja-golden と gditext.ja-golden は日本語版の 808、2026-12-23、16 ビットの SkiFree)
+
+- OEM_FIXED_FONT・SYSTEM_FONT・SYSTEM_FIXED_FONT の寸法・幅・画素は、英語版では vgaoem.fon・vgasys.fon・vgafix.fon、日本語版では vga932.fon・jvgasys.fon・jvgafix.fon の FNT (版 0x300) の値と同じ。
+- 日本語版の 2 バイトの字は MS ゴシックの 16 画素の像で、上がりを揃え、幅は 16。文字の無い対と、続くバイトの無い先のバイトは U+30FB。
+- 英語版の 0x81・0x8D・0x8F・0x90・0x9D は何も描かず幅 0。GetCharWidth32A だけは既定の字の幅を答える。
+- 日本語版の 0 と 0x0D は GetCharWidth32A で 0。OEM_FIXED_FONT と SYSTEM_FONT の 0x80 は、つないだ別のフォントの字で、幅は 5。
+- TEXTMETRICW の最後の字は、英語版では表の字の一番大きい番号、日本語版では 0xFFFF。
+
 ## 白黒と色の間の転送 (guest/monoblt.golden、CI の Windows、2026-12-22)
 
 - 白黒から色へは 0 を文字の色、1 を背景の色にする。色から白黒へは背景の色と等しい画素だけが白。

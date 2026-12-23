@@ -281,6 +281,17 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - モジュールにその資源が無ければ、登録も作成も成功し、GetMenu は NULL。ASCII の名前・Shift_JIS の名前・番号 (7) のどれでも同じ。作る間のメッセージはメニューの無いウィンドウと同じで、スレッドの最初のウィンドウの作成の後の最後のエラーは 0。
 - メニューを持つポップアップの WM_NCCALCSIZE は、題名の欄があれば WM_UAHINITMENU と項目ごとの WM_UAHMEASUREMENUITEM を送り、題名の欄が無ければ WM_UAHINITMENU だけを送る。どちらもクライアントはメニューの行の分だけ縮む。
 
+## クラスの値と追加のバイト (guest/classlong・classicon.golden、CI の windows-2025、2026-12-22)
+
+- 0 以上の番号は cbClsExtra の追加のバイトの位置。GetClassLong・SetClassLong は 4 バイト、GetClassWord・SetClassWord は 2 バイトが収まれば、端数の位置でも読み書きする。外は ERROR_INVALID_INDEX で 0。登録した直後は 0 で、消して登録し直しても 0。
+- -34 から -1 のうち名前の無い番号は、読むとアトム、書くと ERROR_INVALID_INDEX。-35 以下は読むのも ERROR_INVALID_INDEX。-2・-6・-27 は Windows の内部の値で、意味が分からないので断る。
+- GCL_CBCLSEXTRA と GCW_ATOM への SetClassLong は ERROR_INVALID_PARAMETER。16 ビットの関数の負の番号は、GetClassWord の GCW_ATOM だけが読めて、他は ERROR_INVALID_INDEX。
+- 他の値は前の値を返して替わり、最後のエラーは変わらない。替えた手続きと cbWndExtra は、既に在るウィンドウには効かず、後に作るウィンドウに効く。替えたモジュールで GetClassInfoA が見つけ、前のモジュールでは ERROR_CLASS_DOES_NOT_EXIST。
+- cbClsExtra は 65536 まで登録できた。負なら ERROR_INVALID_PARAMETER で登録しない。
+- デスクトップは読めて (様式 8、背景 2、IDC_ARROW、アトム 0x8001、アイコン・メニュー・追加のバイト数は 0)、書くと ERROR_ACCESS_DENIED で 0。
+- クラスに小さいアイコンが無ければ、資源の大きいアイコンから、クラスの最初のウィンドウで作り、最後のエラーが 0 になる。題名の欄の無いポップアップでも、子のウィンドウでも同じ。Windows の共有のアイコン (IDI_APPLICATION・IDI_WARNING) のクラスは、最初のウィンドウが子でも ERROR_INVALID_HANDLE になる。
+- 小さいアイコンを渡していないクラスは、大きいアイコンを別のものに替えたときと、GCL_HICONSM に NULL を書いたときに作り直す。最後のエラーは、資源のアイコンなら 0、Windows の共有のアイコンなら ERROR_INVALID_HANDLE。同じアイコンか NULL を書いたとき、小さいアイコンを渡してあるときは変わらない。GCL_HICONSM を替えると、前に渡した小さいアイコン (作ったものなら 0) を返す。
+
 ## クラスの小さいアイコンと最後のエラー (guest/ownerr.golden、808、2026-12-21、体験版 47d8)
 
 - 題名の欄のあるポップアップの作成で最初のメッセージ (WM_NCCREATE) に入る最後のエラーは、hIconSm を渡さず hIcon が資源のアイコンのクラスの、最初のウィンドウだけが 0。壊してから同じクラスで作る二つ目は呼ぶ前の値のまま。
@@ -326,6 +337,12 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 
 - 止めるときは、もう止まっていても WM_CANCELMODE を送る。WM_CANCELMODE の間はまだ WS_DISABLED が替わっておらず、WM_ENABLE の前に替わる。
 - 動いているウィンドウを動かしても何も送らない。子のウィンドウでも同じ。
+
+## コンボボックスの開くボタンの三角 (guest/comboface.golden、CI の Windows、2026-12-22、体験版 4907)
+
+- 三角の位置はボタン (幅 17、高さはコンボボックスより 4 低い) の左上から数えて、高さ 16 は (5, 4)、17 は (6, 5)、19 は (6, 7) の幅 5 の 3 行、20 は (4, 6) の幅 7 の 4 行。
+- 高さ 21 からは幅 7 の 4 行のまま、左から 5、上から 7 と、21 を超えた分の半分 (切り捨て) の和。21・23・24・25・27・28・29・32・35・37・41 で確かめた。
+- 使えないコンボボックスの三角も同じ位置で、影を右下に 1 ずらして重ねる。
 
 ## システムのクラスの登録の中身と、引き継いだウィンドウ (guest/sysclass・qlieconf.golden、808、2026-12-22、体験版 b502)
 
@@ -606,6 +623,13 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - ウィンドウで最初の枠の変化が SetWindowPos なら、その最後に WM_GETICON (ICON_SMALL2・ICON_SMALL・ICON_BIG) を送る (DrawMenuBar・SetMenu と同じ)。プロセスで最初の枠の変化だけが最後のエラーを 0 にする (2 つめのウィンドウでは 1234 のまま)。
 - ウィンドウを 1936x1119 で作ると、画面 (808 は 2560x1440、CI は 1024x768) によって WM_GETMINMAXINFO の追う大きさで縮むかが変わるので、golden は 640x480 のウィンドウで取る。
 
+## 子のあるウィンドウの更新の領域 (guest/clipchild.golden、CI の windows-2025、2026-12-23、16 ビットの SkiFree)
+
+- WS_CLIPCHILDREN の無いウィンドウへ InvalidateRect で足すと、重なる見える子の更新の領域にも、重なった所だけを足す。bErase が 0 でも、子の WM_PAINT の処理の中で WM_NCPAINT と WM_ERASEBKGND が子へ届く。子の子へも同じように届く。
+- WS_CLIPCHILDREN のウィンドウへ足しても、減らしても、子の更新の領域は変わらない。子が WS_CLIPCHILDREN なら、子の子で止まる。
+- 更新の領域を ValidateRect で空にすると、子の WM_ERASEBKGND は求めなくなるが、次の WM_PAINT の処理の WM_NCPAINT は残る。
+- WS_CLIPCHILDREN のウィンドウの更新の領域が子の下に全て隠れていると、消去を求めてあっても BeginPaint は WM_ERASEBKGND を送らず、rcPaint は 0,0,0,0、fErase は 0 で、求めは消える。
+
 ## 子のウィンドウへの SetMenu (guest/childmenu.golden、CI の Windows、2026-12-20)
 
 - ダイアログの中の見える子と隠れた子 (Edit) への SetMenu は、何も送らずに FALSE。メニューでない値 (0x1234) なら ERROR_INVALID_MENU_HANDLE (0x579)、NULL と正しいメニューなら ERROR_CHILD_WINDOW_MENU (0x59c)。メニューの確かめが子の確かめより先。
@@ -717,6 +741,11 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - GetSystemMenu(FALSE) は WS_SYSMENU の有無だけで決まる: 題名の欄のある重なるウィンドウとポップアップの、WS_THICKFRAME・WS_MINIMIZEBOX・WS_MAXIMIZEBOX の 8 通りのどれでも同じ 7 つの項目と状態。WS_SYSMENU が無ければ NULL。最後のエラーは変えない。
 - GetMonitorInfoW は cbSize 40 と 104 だけを受ける。A 版の 72 は ERROR_INVALID_PARAMETER。104 の装置名は NUL まで書き、後ろは変えない。
 - SetWindowPos で活性になった隠れたウィンドウの ShowWindow(SW_SHOWDEFAULT) は SW_SHOW と同じ列で、活性化のメッセージは来ない。
+
+## 求める版が 4.0 の実行ファイルの、大きさ 0 で作ったウィンドウ (guest/widewin400.golden、CI の Windows、2026-12-22、体験版 9e38)
+
+- 題名の欄のあるウィンドウの最小の大きさは 136x39 のままで枠だけが細いので、クライアントは 130x10 になる (6.0 からは 120x0)。
+- その隠れたウィンドウへの SetWindowPos (SWP_NOZORDER | SWP_FRAMECHANGED) は、クライアントの大きさが 0 のとき (widewin) と同じ順のメッセージを送り、隠れたまま活性になる。
 
 ## 灰色と無効の最上段の項目 (guest/graybar.golden、CI、2026-12-22)
 
@@ -934,6 +963,12 @@ golden には入れていない (他のプロセスに最後のエラーを書�
 - DefWindowProcA の WM_SETFONT と WM_GETFONT は 0 (書体を覚えない)。
 - 隠れたウィンドウの SetWindowPos (NOZORDER | NOACTIVATE = 0x14) は WM_WINDOWPOSCHANGING (0x14。太い枠なら既定の処理が WM_GETMINMAXINFO) の後、今の長方形と同じなら終わる。位置だけ変われば WM_NCCALCSIZE は無く WM_WINDOWPOSCHANGED (0x81D) と WM_MOVE、大きさだけなら WM_NCCALCSIZE (0x181E)・WM_WINDOWPOSCHANGED (0x101E)・WM_SIZE、両方なら WM_NCCALCSIZE (0x181C)・WM_WINDOWPOSCHANGED (0x1C)・WM_MOVE・WM_SIZE。どれも TRUE で最後のエラーは変えない。
 - GetScrollInfo は、スクロールバーの情報の無いウィンドウでは FALSE と ERROR_NO_SCROLLBARS (0x5A7)、受け手には何も書かない。平らなスクロールバーとの関わりは [comctl32.md](comctl32.md)。
+
+## 隠れた子の MoveWindow と、子を見せる ShowWindow の指定 (guest/clipmove.golden、CI の windows-2025、2026-12-22、16 ビットの SkiFree)
+
+- 見える親の隠れた子の MoveWindow: WM_WINDOWPOSCHANGING (旗 0x14、描き直しを求めなければ 0x1C。負の大きさは 0)。同じ長方形ならそれで終わり。大きさが変われば WM_NCCALCSIZE (1)。WM_WINDOWPOSCHANGED の旗は、位置と大きさなら 0x1C、位置だけなら 0x81D、大きさだけなら 0x101E。
+- SW_SHOWNORMAL・SW_SHOWNOACTIVATE・SW_SHOWNA・SW_RESTORE・SW_SHOWDEFAULT は、子では SW_SHOW と同じ列で 0。見えていれば何も送らず 0x18。
+- 親が WS_CLIPCHILDREN なら、子の WM_NCPAINT と WM_ERASEBKGND は ShowWindow の中で届く。無ければ (guest/childshow.golden) 子の最初の WM_PAINT の処理まで待つ。親がそれ自身も子なら (guest/sfxpress.golden の view)、親へは WM_ERASEBKGND も届かない。
 
 ## 隠れた枠つきのウィンドウの枠を変える SetWindowPos (guest/swpnoz.golden、808、2026-12-21、体験版 e155)
 

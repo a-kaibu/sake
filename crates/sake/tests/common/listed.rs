@@ -70,3 +70,33 @@ fn a_guest_too_long_to_repeat_is_refused() {
     assert!(short_enough(Ok(MOST_STEPS + 1)).is_err());
     assert_eq!(short_enough(Err("違う".to_owned())), Err("違う".to_owned()));
 }
+
+/// [`matches_japanese_windows`] を、書体を割り当てて最後のエラーが 0 になった行のエラーを、変わらない値 (0x1234) に直した出力で確かめる。
+pub fn cached_matches_japanese_windows(name: &str) -> Result<(), String> {
+    japanese(name, |program, sake_testkit::JapaneseGolden(measured), guest| {
+        let (loaded, kept) = (" error=0 covered=", " error=4660 covered=");
+        let text = str::from_utf8(measured).map_err(|error| error.to_string())?;
+        if text.matches(loaded).count() != 7 {
+            return Err("最後のエラーが 0 になった行の数".to_owned());
+        }
+        let golden = sake_testkit::JapaneseGolden(text.replace(loaded, kept).into_bytes().leak());
+        super::scenario::matches_windows(program, golden, guest.exit, sake_host_fake::Behavior::default())
+    })
+}
+
+/// 測った一覧の全てを出すと決めない機械では、GDI+ の機械の集まりが並べる族は、受け取ったフォントのファイルに面の有る族だけで、測った行のまま同じ順に並ぶこと。
+#[test]
+fn the_supplied_fonts_are_the_installed_families() {
+    let guest = sake_testkit::GUESTS.iter().find(|guest| guest.name == "gdiplist").unwrap();
+    let golden = include_str!("../../../../guest/gdiplist.ja-golden");
+    let listed = |text: &str| text.lines().filter(|line| line.starts_with("family ")).map(str::to_owned).collect::<Vec<_>>();
+    let families = ["Meiryo", "Meiryo UI", "MS Gothic", "MS PGothic", "MS UI Gothic"].map(|name| name.bytes().fold(String::from("family "), |line, byte| format!("{line}00{byte:02x}")) + " ");
+    let shown = with_machine_fonts(|fonts| {
+        let mut host = sake_host_fake::FakeHost::new(sake_host_fake::Behavior::default());
+        host.run(sake::run::Program::exe(guest.exe).with_fonts(fonts), sake::run::Options { code_page: sake::run::CodePage::Japanese, ..sake::run::Options::default() });
+        Ok(listed(&String::from_utf8_lossy(host.stdout())))
+    });
+    let expected: Vec<String> = listed(golden).into_iter().filter(|line| families.iter().any(|family| line.starts_with(family))).collect();
+    assert_eq!(expected.len(), 5);
+    assert_eq!(shown, Ok(expected));
+}

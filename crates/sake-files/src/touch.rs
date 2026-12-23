@@ -63,6 +63,7 @@ impl<S: Store> Files<S> {
     /// - 失敗: 何も変えない
     fn touch_node(&mut self, id: NodeId, touch: Touch) -> Answer<()> {
         self.touchable()?;
+        self.tree.plain(id)?;
         if self.tree.node(id)?.owner.user != self.identity.user {
             if touch != Touch::NOW {
                 return Err(Refusal::NotPermitted.into());

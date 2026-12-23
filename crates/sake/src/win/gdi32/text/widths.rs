@@ -3,6 +3,7 @@
 //! 規則は CI の Windows で、メモリのフォントと MS ゴシックの三つの面を測った (guest/textwide.golden、docs/measured/gdi32.md)。
 
 use super::font::Font;
+use super::raster::{Raster, raster_of};
 use super::strike::StrikeError;
 use super::system::bilevel::edges;
 use super::system::{self, Sized, SystemError, SHIFTJIS_CHARSET};
@@ -67,7 +68,9 @@ pub(super) enum Fonted<'a> {
     Memory(&'a Ttf, &'a Font),
     /// 機械のフォントと、文字集合が SHIFTJIS_CHARSET か、既定の ANSI コードページ。
     Machine(Sized<'a>, bool),
-    /// DC を作ったときの SYSTEM_FONT。
+    /// 点の文字の標準のフォント。
+    Raster(&'a Raster),
+    /// DC を作ったときの SYSTEM_FONT (ファイルを添えていないので、測った表で答える)。
     Stock,
 }
 
@@ -95,6 +98,9 @@ pub(super) fn fonted<'a>(ctx: &'a Ctx<'_, '_, Gdi>, api: &'static str, dc: u32) 
         return Ok(Fonted::Memory(ttf, logical));
     }
     let Some((face, logical)) = own_face_of(ctx.dll(), api, dc)? else {
+        if let Some(raster) = raster_of(ctx.dll(), dc) {
+            return Ok(Fonted::Raster(raster));
+        }
         default_font(ctx.dll(), api, dc)?;
         return Ok(Fonted::Stock);
     };
@@ -186,6 +192,7 @@ impl Fonted<'_> {
         match self {
             Fonted::Memory(_, logical) => logical.is_shiftjis(),
             Fonted::Machine(_, shiftjis) => *shiftjis,
+            Fonted::Raster(raster) => raster.doubles(),
             Fonted::Stock => true,
         }
     }
@@ -204,6 +211,9 @@ impl Fonted<'_> {
             let width = metrics::charcode_width(code).filter(|_| known).ok_or(unsupported(api, Gdi32Case::UnmeasuredCharacter))?;
             return Ok([0, width.cast_signed(), 0]);
         }
+        if let Fonted::Raster(raster) = self {
+            return raster_values(api, raster, code, reading);
+        }
         let code = match reading {
             Reading::Bytes => byte_char(api, code, self.doubles(), code_page)?,
             Reading::Units => Some(code & 0xFFFF),
@@ -215,7 +225,7 @@ impl Fonted<'_> {
                 let (glyph, step) = found.placed(code).map_err(|error| system_error(api, error))?;
                 machine_values(found, glyph, step, shape).map_err(|error| system_error(api, error))
             }
-            Fonted::Stock => Err(unsupported(api, Gdi32Case::UnmeasuredCharacter)),
+            Fonted::Raster(_) | Fonted::Stock => Err(unsupported(api, Gdi32Case::UnmeasuredCharacter)),
         }
     }
 
@@ -237,7 +247,7 @@ impl Fonted<'_> {
                 let (glyph, step) = found.placed(code).map_err(|error| system_error(api, error))?;
                 machine_values(found, glyph, step, Shape::Whole).map_err(|error| system_error(api, error))?
             }
-            Fonted::Stock => return Err(unsupported(api, Gdi32Case::UnmeasuredSystemFont)),
+            Fonted::Raster(_) | Fonted::Stock => return Err(unsupported(api, Gdi32Case::UnmeasuredSystemFont)),
         };
         Ok(width)
     }
@@ -261,9 +271,26 @@ impl Fonted<'_> {
                 let step = found.stepped(glyph, None).map_err(|error| system_error(api, error))?;
                 machine_values(found, glyph, step, shape).map_err(|error| system_error(api, error))
             }
-            Fonted::Stock => Err(unsupported(api, Gdi32Case::NonDefaultFont)),
+            Fonted::Raster(_) | Fonted::Stock => Err(unsupported(api, Gdi32Case::NonDefaultFont)),
         }
     }
+}
+
+/// 点の文字のフォントの番号 `code` の字の値。
+///
+/// # 契約
+/// - 拒む: UTF-16 の単位は 0x20 から 0x7E の他は測っていないので `UnmeasuredCharacter`
+/// - 後: 字の前後の隙間の無い [0, 送り幅, 0]。0xFF を超える番号は 2 バイトの字 @test(sake::guests stockfont::the_default_host_matches_windows) @test(sake::guests stockfont_matches_japanese_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&str, &Raster, u32, Reading) -> Result<[i32; 3], End>)]
+fn raster_values(api: &'static str, raster: &Raster, code: u32, reading: Reading) -> Result<[i32; 3], End> {
+    let unmeasured = || unsupported(api, Gdi32Case::UnmeasuredCharacter);
+    if matches!(reading, Reading::Units) && !(0x20..=0x7E).contains(&code) {
+        return Err(unmeasured());
+    }
+    let step = raster.code_step(code).ok_or_else(unmeasured)?;
+    Ok([0, i32::from(step), 0])
 }
 
 /// メモリのフォントのグリフ `glyph` の値。

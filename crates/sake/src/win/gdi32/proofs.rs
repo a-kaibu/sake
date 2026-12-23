@@ -325,22 +325,3 @@ fn gdi_look_edges_do_not_overlap() {
     let border = inside && (x == left || x == right - 1 || y == top || y == bottom - 1);
     assert_eq!(holding, u32::from(border));
 }
-
-/// GetTextExtentExPointA の収まる文字の数: 任意の 3 つの累積の幅と最大の幅で、答えの前は全て収まり、答えの所は収まらない。負の最大の幅は 0。
-#[kani::proof]
-#[kani::unwind(5)]
-fn gdi_fitted_count() {
-    let widths: [i64; 3] = kani::any();
-    let most: u32 = kani::any();
-    let count = super::text::metrics::fitted(&widths, most);
-    let fits = |index: usize| most <= 0x7FFF_FFFF && widths[index] <= i64::from(most);
-    assert!(count <= 3);
-    for index in 0..3 {
-        if (index as u32) < count {
-            assert!(fits(index));
-        }
-    }
-    if count < 3 {
-        assert!(!fits(count as usize));
-    }
-}

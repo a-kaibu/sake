@@ -116,61 +116,6 @@ fn user_control_etched_size() {
     assert_eq!(created_size(&Kind::TextStatic, cx, cy), (cx, cy));
 }
 
-/// マウスの引数の点は、下位と上位の 16 ビットを符号つきの x と y として、大きさの中かを決める。任意の引数と大きさ。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_button_point() {
-    let (x, y): (i16, i16) = (kani::any(), kani::any());
-    let size: (u32, u32) = (kani::any(), kani::any());
-    let lparam = u32::from(y.cast_unsigned()) << 16 | u32::from(x.cast_unsigned());
-    let (x, y) = (i64::from(x), i64::from(y));
-    let inside = (0..i64::from(size.0)).contains(&x) && (0..i64::from(size.1)).contains(&y);
-    assert_eq!(super::button::point_inside(lparam, size), inside);
-}
-
-use super::super::dialog::template::ItemClass;
-use super::{Kind, SystemClass, clamp, created_size, plan};
-
-/// 四辺を内へ同じだけ動かした矩形。幅と高さは 2 倍だけ縮む。
-#[kani::proof]
-#[kani::unwind(5)]
-fn user_look_nested() {
-    use crate::win::gdi32::surface::Area;
-    let at: [i32; 4] = kani::any();
-    let by: u16 = kani::any();
-    let [left, top, right, bottom] = at.map(i64::from);
-    let by = i64::from(by);
-    let inner = super::look::nested(Area { left, top, right, bottom }, by);
-    assert_eq!((inner.left - left, inner.top - top), (by, by));
-    assert_eq!((inner.right - inner.left, inner.bottom - inner.top), (right - left - 2 * by, bottom - top - 2 * by));
-}
-
-/// 真ん中に置いた箱の、両側の余りの差は 1 以下。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_control_face() {
-    let (room, size): (i32, i32) = (kani::any(), kani::any());
-    let (room, size) = (i64::from(room), i64::from(size));
-    let before = super::look::middle(room, size);
-    let after = room - size - before;
-    assert!((after - before).abs() <= 1);
-    assert!(room < size || before >= 0);
-}
-
-/// user32 が描くのに使う色の番号は、GetSysColor の表の中にあり、[`rgb`](crate::win::user32::syscolor::rgb) は表のその色。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_colors_are_in_the_table() {
-    use crate::win::user32::syscolor::{Color, SYSTEM_COLORS, rgb};
-    let all = [Color::Window, Color::WindowFrame, Color::WindowText, Color::Face3d, Color::Shadow3d, Color::GrayText, Color::ButtonText, Color::Hilight3d, Color::DarkShadow3d, Color::Light3d, Color::Highlight, Color::HighlightText];
-    let at: usize = kani::any();
-    kani::assume(at < all.len());
-    let index = usize::from(all[at].index());
-    assert!(index < SYSTEM_COLORS.len());
-    let color = rgb(all[at]);
-    assert_eq!(u32::from_le_bytes([color.red, color.green, color.blue, 0]), SYSTEM_COLORS[index] & 0x00FF_FFFF);
-}
-
 /// 項目を作ると済む一度だけの準備: 棒は両方、Edit と RICHEDIT は WS_VSCROLL のときだけ SM_CXSIZE、他は無し。任意の様式。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -237,4 +182,77 @@ fn user_caret_blinks_later() {
 fn user_caret_blink_message() {
     let [message, wparam, lparam]: [u32; 3] = kani::any();
     assert_eq!(super::caret::blinks(message, wparam, lparam), (message, wparam, lparam) == (0x0118, 0xFFFF, 0x8000_0118));
+}
+
+/// マウスの引数の点は、下位と上位の 16 ビットを符号つきの x と y として、大きさの中かを決める。任意の引数と大きさ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_button_point() {
+    let (x, y): (i16, i16) = (kani::any(), kani::any());
+    let size: (u32, u32) = (kani::any(), kani::any());
+    let lparam = u32::from(y.cast_unsigned()) << 16 | u32::from(x.cast_unsigned());
+    let (x, y) = (i64::from(x), i64::from(y));
+    let inside = (0..i64::from(size.0)).contains(&x) && (0..i64::from(size.1)).contains(&y);
+    assert_eq!(super::button::point_inside(lparam, size), inside);
+}
+
+/// どの高さのコンボボックスでも、描く三角はボタン (幅 17、高さは 4 低い) の縁の内に収まり、21 からは上の余りが下と同じか 1 広い。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_combo_arrow() {
+    let height: u32 = kani::any();
+    let Some(arrow) = super::look::arrow_of(height) else {
+        assert!(height < 21);
+        return;
+    };
+    let button = i64::from(height) - 4;
+    let (left, top) = arrow.at;
+    let (right, below) = (17 - left - (arrow.rows * 2 - 1), button - top - arrow.rows);
+    assert!(left >= 2 && top >= 2 && right >= 2 && below >= 2);
+    if height >= 21 {
+        assert!(top - below == 0 || top - below == 1);
+    }
+}
+
+use super::super::dialog::template::ItemClass;
+use super::{Kind, SystemClass, clamp, created_size, plan};
+
+/// 四辺を内へ同じだけ動かした矩形。幅と高さは 2 倍だけ縮む。
+#[kani::proof]
+#[kani::unwind(5)]
+fn user_look_nested() {
+    use crate::win::gdi32::surface::Area;
+    let at: [i32; 4] = kani::any();
+    let by: u16 = kani::any();
+    let [left, top, right, bottom] = at.map(i64::from);
+    let by = i64::from(by);
+    let inner = super::look::nested(Area { left, top, right, bottom }, by);
+    assert_eq!((inner.left - left, inner.top - top), (by, by));
+    assert_eq!((inner.right - inner.left, inner.bottom - inner.top), (right - left - 2 * by, bottom - top - 2 * by));
+}
+
+/// 真ん中に置いた箱の、両側の余りの差は 1 以下。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_control_face() {
+    let (room, size): (i32, i32) = (kani::any(), kani::any());
+    let (room, size) = (i64::from(room), i64::from(size));
+    let before = super::look::middle(room, size);
+    let after = room - size - before;
+    assert!((after - before).abs() <= 1);
+    assert!(room < size || before >= 0);
+}
+
+/// user32 が描くのに使う色の番号は、GetSysColor の表の中にあり、[`rgb`](crate::win::user32::syscolor::rgb) は表のその色。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_colors_are_in_the_table() {
+    use crate::win::user32::syscolor::{Color, SYSTEM_COLORS, rgb};
+    let all = [Color::Window, Color::WindowFrame, Color::WindowText, Color::Face3d, Color::Shadow3d, Color::GrayText, Color::ButtonText, Color::Hilight3d, Color::DarkShadow3d, Color::Light3d, Color::Highlight, Color::HighlightText];
+    let at: usize = kani::any();
+    kani::assume(at < all.len());
+    let index = usize::from(all[at].index());
+    assert!(index < SYSTEM_COLORS.len());
+    let color = rgb(all[at]);
+    assert_eq!(u32::from_le_bytes([color.red, color.green, color.blue, 0]), SYSTEM_COLORS[index] & 0x00FF_FFFF);
 }

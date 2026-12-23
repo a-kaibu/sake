@@ -29,6 +29,8 @@ use crate::win::{Reply, state};
 const SW_HIDE: u32 = 0;
 const SW_SHOWNORMAL: u32 = 1;
 const SW_SHOW: u32 = 5;
+const SW_SHOWNOACTIVATE: u32 = 4;
+const SW_SHOWNA: u32 = 8;
 const SW_SHOWDEFAULT: u32 = 10;
 const SW_RESTORE: u32 = 9;
 /// 見えるウィンドウへの ShowWindow の結果 (Windows 実機)。
@@ -129,9 +131,9 @@ pub(in crate::win::user32) fn show_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, co
     }
     if let (crate::win::user32::Family::Child { parent, .. }, &crate::win::user32::Role::Guest) = (window.family, &window.role) {
         return match (window.visible, command) {
-            (true, SW_SHOW) => Ok(Reply::Return(WAS_VISIBLE)),
+            (true, SW_SHOW | SW_SHOWNORMAL | SW_SHOWNOACTIVATE | SW_SHOWNA | SW_RESTORE | SW_SHOWDEFAULT) => Ok(Reply::Return(WAS_VISIBLE)),
             (true, SW_HIDE) => crate::win::user32::child::hide(ctx, Hwnd(hwnd), parent),
-            (false, SW_SHOW) => crate::win::user32::child::show(ctx, Hwnd(hwnd), parent),
+            (false, SW_SHOW | SW_SHOWNORMAL | SW_SHOWNOACTIVATE | SW_SHOWNA | SW_RESTORE | SW_SHOWDEFAULT) => crate::win::user32::child::show(ctx, Hwnd(hwnd), parent),
             (_, _) => Err(unsupported(API, User32Case::OtherShowForChild)),
         };
     }

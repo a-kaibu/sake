@@ -137,25 +137,31 @@ const MARK: [(i64, i64, i64); 9] = [(9, 10, 3), (8, 10, 4), (3, 4, 5), (7, 10, 5
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Arrow {
     /// ボタンの左上からの位置。
-    at: (i64, i64),
+    pub(super) at: (i64, i64),
     /// 行の数。一番上の行の幅は行の数の 2 倍より 1 狭く、一行ごとに左右が 1 縮む。
-    rows: i64,
+    pub(super) rows: i64,
 }
 
 /// 高さ `height` のコンボボックスの三角。
 ///
-/// # 契約
-/// - 拒む: 20 と 19 の他は測っていないので `None`
-/// - 後: 20 は幅 7 の 4 行 (guest/dxmenu.golden)、19 は幅 5 の 3 行 (guest/dxmenuja.golden) @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests dxmenuja::the_default_host_matches_windows)
+/// 三角はボタンの幅 (17) と高さ (`height` より 4 低い) の小さい方の大きさの字で、ボタンの高さが 17 になる 21 からは同じ形を上下の真ん中に置く。
+/// Windows 実機 (guest/comboface.golden) では 21 から 41 までの 11 個の高さの全てがそうなる。
 ///
-/// 篩型で絞らない: 高さはどの値でも (表を引くだけ)
+/// # 契約
+/// - 拒む: 21 より低く、測った 16・17・19・20 でもなければ `None`
+/// - 後: 16・17・19 は幅 5 の 3 行、20 からは幅 7 の 4 行。21 からは位置が左から 5、上から 7 と、21 を超えた分の半分 (切り捨て) の和 @test(sake::guests comboface::the_default_host_matches_windows) @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests dxmenuja::the_default_host_matches_windows) @kani(user_combo_arrow)
+///
+/// 篩型で絞らない: 高さはどの値でも (表を引いて足すだけ)
 #[flux_rs::spec(fn(u32) -> Option<Arrow>)]
 #[must_use]
-pub const fn arrow_of(height: u32) -> Option<Arrow> {
+pub fn arrow_of(height: u32) -> Option<Arrow> {
     match height {
-        20 => Some(Arrow { at: (4, 6), rows: 4 }),
+        16 => Some(Arrow { at: (5, 4), rows: 3 }),
+        17 => Some(Arrow { at: (6, 5), rows: 3 }),
         19 => Some(Arrow { at: (6, 7), rows: 3 }),
-        _ => None,
+        20 => Some(Arrow { at: (4, 6), rows: 4 }),
+        21.. => Some(Arrow { at: (5, i64::from(height.saturating_sub(21) / 2).saturating_add(7)), rows: 4 }),
+        0..=15 | 18 => None,
     }
 }
 

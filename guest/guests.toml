@@ -3305,6 +3305,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "widewin400"
+about = "W のクラスとウィンドウを作って見せる流れを、求める Windows の版が 4.0 の実行ファイルで確かめるゲスト (`guest/widewin400.c`、体験版 9e38)。"
+golden = true
+codepage = 1252
+windows = "4.0"
+
+[[guest]]
 name = "classdc"
 about = "CS_CLASSDC のクラスのウィンドウの間で共有する DC を確かめるゲスト (`guest/classdc.c`)。"
 golden = true
@@ -3323,6 +3330,16 @@ golden = true
 [[guest]]
 name = "username"
 about = "利用者の名前 (GetUserNameA) の入れ物の大きさごとの答えを確かめるゲスト (`guest/username.c`、体験版 0b71)。"
+golden = true
+
+[[guest]]
+name = "classlong"
+about = "クラスの値と追加のバイト (GetClassLong・SetClassLong の A と W、GetClassWord・SetClassWord) の全ての番号の読み書きを確かめるゲスト (`guest/classlong.c`)。"
+golden = true
+
+[[guest]]
+name = "classicon"
+about = "資源のアイコンのクラスの、アイコンの書き換えと小さいアイコンの作られ方を確かめるゲスト (`guest/classicon.c`)。"
 golden = true
 
 [[guest]]
@@ -3713,6 +3730,18 @@ codepage = 1252
 [[guest]]
 name = "dxmenuja"
 about = "日本語の文字の見えるモーダルのダイアログを MS UI Gothic の埋め込みのビットマップで描くゲスト (`guest/dxmenuja.c`、体験版 4907 の起動メニュー)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dxmenutall"
+about = "コンボボックスの高さが 21 の見えるモーダルのダイアログを出して押すゲスト (`guest/dxmenutall.c`、体験版 4907 の起動メニュー)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "comboface"
+about = "コンボボックスの開くボタンの画素を、書体の大きさを変えた見えるダイアログで読むゲスト (`guest/comboface.c`、体験版 4907)。"
 golden = true
 codepage = 1252
 
@@ -4768,6 +4797,11 @@ about = "Direct3D 11 のバッファの見え方 (型のある並び・構造の
 golden = true
 
 [[guest]]
+name = "d3d11clears"
+about = "Direct3D 11 の全ての形の塗りつぶし (ClearRenderTargetView・ClearUnorderedAccessViewUint・ClearUnorderedAccessViewFloat) のゲスト (`guest/d3d11clears.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11device"
 about = "Direct3D 11 の装置を作って能力を調べる縦断シナリオのゲスト (`guest/d3d11device.c`、体験版 35b2 の Unity)。"
 golden = true
@@ -5511,132 +5545,6 @@ name = "sharemap"
 about = "名前の付いた写像を二つのプロセスで使うゲスト (`guest/sharemap.c`): 読み書き・書くまで共有・SEC_RESERVE の確定が互いに見えることと、持ったまま終わったプロセスの後の写像。"
 golden = true
 safeseh = false
-
-[[guest]]
-name = "childmove"
-about = "隠れた親の中のゲストのクラスの子を MoveWindow で動かし、ShowWindow で隠して見せるゲスト (`guest/childmove.c`、体験版 2061)。"
-golden = true
-
-[[guest]]
-name = "topmove"
-about = "子のある隠れた重なるウィンドウを、位置だけ・大きさだけ・描き直しを求めずに MoveWindow で動かすゲスト (`guest/topmove.c`)。"
-golden = true
-
-[[guest]]
-name = "dlgchild"
-about = "隠れたダイアログの中でゲストのクラスの子を作り、見せ、動かし、隠し、壊し、作成を拒むゲスト (`guest/dlgchild.c`、体験版 2061)。"
-golden = true
-
-[[guest]]
-name = "edgesmall"
-about = "WS_EX_CLIENTEDGE の枠に足りない大きさの WM_NCCALCSIZE の既定の処理のゲスト (`guest/edgesmall.c`)。"
-golden = true
-
-[[guest]]
-name = "childnest"
-about = "隠れた親の子の中に子を重ねて作り、動かし、フォーカスを当て、隠して壊すゲスト (`guest/childnest.c`、体験版 2061)。"
-golden = true
-
-[[guest]]
-name = "webhost"
-about = "WebBrowser の部品 (Shell.Explorer) を子ウィンドウへ埋め込み、部品とサイトの呼び出しの順を書くゲスト (`guest/webhost.c`、体験版 2061)。"
-golden = true
-
-[[guest]]
-name = "webmake"
-about = "WebBrowser の部品を作る答えと、固定のブロックの上の流れの答えを問うゲスト (`guest/webmake.c`、体験版 2061)。"
-golden = true
-
-[[guest]]
-name = "hidfocus"
-about = "活性のウィンドウの無いスレッドで、隠れたポップアップの子へ直に SetFocus するゲスト (`guest/hidfocus.c`、体験版 2061)。"
-golden = true
-
-[[guest]]
-name = "bigicon"
-about = "WM_SETICON で替えたアイコンと、大きいアイコンから作られる小さいアイコンを WM_GETICON で問うゲスト (`guest/bigicon.c`、体験版 2061)。"
-golden = true
-
-[[guest]]
-name = "oncecapframe"
-about = "システムメニューの無い題名の欄のポップアップに、プロセスで最初に SetWindowPos で触るゲスト (`guest/oncecapframe.c`)。"
-golden = true
-
-[[guest]]
-name = "oncecapmove"
-about = "システムメニューの無い題名の欄のポップアップに、プロセスで最初に MoveWindow で触るゲスト (`guest/oncecapmove.c`)。"
-golden = true
-
-[[guest]]
-name = "oncecapstyle"
-about = "システムメニューの無い題名の欄のポップアップに、プロセスで最初に SetWindowLongA で触るゲスト (`guest/oncecapstyle.c`)。"
-golden = true
-
-[[guest]]
-name = "webleft"
-about = "WebBrowser の部品を埋め込んだ隠れた親を動かし、部品を閉じずに終えるゲスト (`guest/webleft.c`、体験版 2061)。"
-golden = true
-
-[[guest]]
-name = "webclose"
-about = "WebBrowser の部品を、読み込みの知らせの前と後で閉じて放すゲスト (`guest/webclose.c`、体験版 2061)。"
-golden = true
-
-[[guest]]
-name = "dlgpitch"
-about = "ダイアログのテンプレートの日本語の書体の名前と論理フォントの幅の種類を日本語版 Windows (932) と比べるゲスト (`guest/dlgpitch.c`、体験版 2061)。"
-exit = 42
-
-[[guest]]
-name = "webaway"
-about = "見える親の中の WebBrowser の部品からフォーカスを移し、部品を閉じて放すゲスト (`guest/webaway.c`、体験版 2061)。"
-golden = true
-
-[[guest]]
-name = "stringsort"
-about = "記号を文字と同じに並べる SORT_STRINGSORT の CompareStringA・LCMapStringA を問うゲスト (`guest/stringsort.c`、体験版 2061)。"
-codepage = 1252
-
-[[guest]]
-name = "stringtail"
-about = "片方が先に終わり、残りが記号だけの組の SORT_STRINGSORT の CompareStringA を問うゲスト (`guest/stringtail.c`、体験版 2061)。"
-codepage = 1252
-
-[[guest]]
-name = "dlgnull"
-about = "モジュールが NULL の DialogBoxParamA のダイアログの GWL_HINSTANCE と答えを問うゲスト (`guest/dlgnull.c`、体験版 2061)。"
-golden = true
-
-[[guest]]
-name = "dlgheld"
-about = "フォーカスを持つ子のある隠れたダイアログを持ち主にするモーダルのダイアログの、メッセージの順を問うゲスト (`guest/dlgheld.c`、体験版 2061)。"
-golden = true
-
-[[guest]]
-name = "dlgcapfirst"
-about = "プロセスで最初のダイアログの後で題名の欄に触ると、最後のエラーがまた 0 になるかを問うゲスト (`guest/dlgcapfirst.c`、体験版 2061)。"
-golden = true
-
-[[guest]]
-name = "capdlgfirst"
-about = "プロセスで最初に題名の欄に触った後のダイアログが、最後のエラーを 0 にするかを問うゲスト (`guest/capdlgfirst.c`、体験版 2061)。"
-golden = true
-
-[[guest]]
-name = "focusdlgfirst"
-about = "題名の欄の無いウィンドウの活性化の後のダイアログが、最後のエラーを 0 にするかを問うゲスト (`guest/focusdlgfirst.c`、体験版 2061)。"
-golden = true
-
-[[guest]]
-name = "dlgfocus"
-about = "作っている途中の隠れたダイアログの中でフォーカスをダイアログ自身とコンボボックスへ移すときのメッセージの順を問うゲスト (`guest/dlgfocus.c`、体験版 2061)。"
-golden = true
-
-[[guest]]
-name = "dlgstart"
-about = "孫のウィンドウがフォーカスを持ったまま見えるモーダルのダイアログの、メッセージの順と絵・進み具合・文字の替えを問うゲスト (`guest/dlgstart.c`、体験版 2061)。"
-golden = true
-behaviors = "paced"
 
 [[guest]]
 name = "d2ddash"
@@ -6612,6 +6520,21 @@ about = "名前の無いパイプ (CreatePipe) の読み書き・覗き見・閉
 golden = true
 
 [[guest]]
+name = "npname"
+about = "名前付きのパイプの作り方のゲスト (`guest/npname.c`): 名前の綴り、引数、同じ名前の二つ目以降。"
+golden = true
+
+[[guest]]
+name = "npstate"
+about = "名前付きのパイプのつながりの段階ごとの答え、待つ読み書き、待たない設定、向きのゲスト (`guest/npstate.c`)。"
+golden = true
+
+[[guest]]
+name = "npmessage"
+about = "名前付きのパイプのメッセージの区切り・読み方・往復のゲスト (`guest/npmessage.c`)。"
+golden = true
+
+[[guest]]
 name = "stdinpipe"
 about = "パイプの標準入力と、空白と引用のある引数のゲスト (`guest/stdinpipe.c`)。"
 golden = true
@@ -7258,3 +7181,272 @@ name = "western"
 about = "1252 の WideCharToMultiByte と MultiByteToWideChar の旗・既定の文字・足りない入れ物・制御文字・代用の単位・記号の分け方のゲスト (`guest/western.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "dwfall"
+about = "DirectWrite の、書体に無い文字の代わりの書体と、色の字の分け方の決まりのゲスト (`guest/dwfall.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwfallrun"
+about = "DirectWrite の、代わりの書体の覆う長さの止まる所と、文字列を渡す側の呼ばれ方のゲスト (`guest/dwfallrun.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwfalljoin"
+about = "DirectWrite の代わりの書体を探す決まりの、結合する文字と前後をつなぐ文字と異体字の選択のつながり方のゲスト (`guest/dwfalljoin.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwjustset"
+about = "DirectWrite の両端揃えの、全ての文字の広がり方の表を実機で測るゲスト (`guest/dwjustset.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+own = true
+measured_only = true
+tests = "dwfallmap"
+safeseh = false
+
+[[guest]]
+name = "dwfallmap"
+about = "DirectWrite の、全ての文字の代わりの書体の表を実機で測るゲスト (`guest/dwfallmap.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+own = true
+measured_only = true
+safeseh = false
+
+[[guest]]
+name = "dwrange"
+about = "DirectWrite の文字のレイアウトの範囲ごとの性質の、設定と読み出しのゲスト (`guest/dwrange.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwlayobj"
+about = "DirectWrite の文字のレイアウトの仮想関数の表と、参照の数と、範囲を持つ性質のオブジェクトのゲスト (`guest/dwlayobj.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwlayheld"
+about = "DirectWrite の文字のレイアウトの、範囲の持つオブジェクトと集まりの参照の数のゲスト (`guest/dwlayheld.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwlines"
+about = "DirectWrite の文字のレイアウトの、行の折り返しと、全体と行とまとまりの寸法のゲスト (`guest/dwlines.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwcluster"
+about = "DirectWrite の文字のレイアウトの、字と結合する記号のまとまりの幅のゲスト (`guest/dwcluster.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwturn"
+about = "DirectWrite の文字のレイアウトを右から読むときの、左から書く文字の並び方のゲスト (`guest/dwturn.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwtrim"
+about = "DirectWrite の文字のレイアウトの、幅を超える行の切り詰めの幅のゲスト (`guest/dwtrim.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwheight"
+about = "DirectWrite の文字のレイアウトの、書体の高さと、高さに入らない行の切り詰めのゲスト (`guest/dwheight.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwspacing"
+about = "DirectWrite の文字のレイアウトの、行の間隔と余りの置き方と、文字の間隔のゲスト (`guest/dwspacing.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwjustcl"
+about = "DirectWrite の文字のレイアウトの、両端揃えと切り詰めと右から読む向きの寸法のゲスト (`guest/dwjustcl.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "stockfont"
+about = "点の文字の標準のフォント (OEM_FIXED_FONT・SYSTEM_FONT・SYSTEM_FIXED_FONT) の寸法・幅・画素のゲスト (`guest/stockfont.c`、16 ビットの SkiFree)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "childmove"
+about = "隠れた親の中のゲストのクラスの子を MoveWindow で動かし、ShowWindow で隠して見せるゲスト (`guest/childmove.c`、体験版 2061)。"
+golden = true
+
+[[guest]]
+name = "clipmove"
+about = "見えるウィンドウの中の隠れた子を MoveWindow で動かし、SW_SHOWNORMAL などで見せるゲスト (`guest/clipmove.c`、16 ビットの SkiFree)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "clipchild"
+about = "見える子のあるウィンドウの更新の領域を、消去を求めて足すゲスト (`guest/clipchild.c`、16 ビットの SkiFree)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "topmove"
+about = "子のある隠れた重なるウィンドウを、位置だけ・大きさだけ・描き直しを求めずに MoveWindow で動かすゲスト (`guest/topmove.c`)。"
+golden = true
+
+[[guest]]
+name = "dlgchild"
+about = "隠れたダイアログの中でゲストのクラスの子を作り、見せ、動かし、隠し、壊し、作成を拒むゲスト (`guest/dlgchild.c`、体験版 2061)。"
+golden = true
+
+[[guest]]
+name = "edgesmall"
+about = "WS_EX_CLIENTEDGE の枠に足りない大きさの WM_NCCALCSIZE の既定の処理のゲスト (`guest/edgesmall.c`)。"
+golden = true
+
+[[guest]]
+name = "childnest"
+about = "隠れた親の子の中に子を重ねて作り、動かし、フォーカスを当て、隠して壊すゲスト (`guest/childnest.c`、体験版 2061)。"
+golden = true
+
+[[guest]]
+name = "webhost"
+about = "WebBrowser の部品 (Shell.Explorer) を子ウィンドウへ埋め込み、部品とサイトの呼び出しの順を書くゲスト (`guest/webhost.c`、体験版 2061)。"
+golden = true
+
+[[guest]]
+name = "webmake"
+about = "WebBrowser の部品を作る答えと、固定のブロックの上の流れの答えを問うゲスト (`guest/webmake.c`、体験版 2061)。"
+golden = true
+
+[[guest]]
+name = "hidfocus"
+about = "活性のウィンドウの無いスレッドで、隠れたポップアップの子へ直に SetFocus するゲスト (`guest/hidfocus.c`、体験版 2061)。"
+golden = true
+
+[[guest]]
+name = "bigicon"
+about = "WM_SETICON で替えたアイコンと、大きいアイコンから作られる小さいアイコンを WM_GETICON で問うゲスト (`guest/bigicon.c`、体験版 2061)。"
+golden = true
+
+[[guest]]
+name = "oncecapframe"
+about = "システムメニューの無い題名の欄のポップアップに、プロセスで最初に SetWindowPos で触るゲスト (`guest/oncecapframe.c`)。"
+golden = true
+
+[[guest]]
+name = "oncecapmove"
+about = "システムメニューの無い題名の欄のポップアップに、プロセスで最初に MoveWindow で触るゲスト (`guest/oncecapmove.c`)。"
+golden = true
+
+[[guest]]
+name = "oncecapstyle"
+about = "システムメニューの無い題名の欄のポップアップに、プロセスで最初に SetWindowLongA で触るゲスト (`guest/oncecapstyle.c`)。"
+golden = true
+
+[[guest]]
+name = "webleft"
+about = "WebBrowser の部品を埋め込んだ隠れた親を動かし、部品を閉じずに終えるゲスト (`guest/webleft.c`、体験版 2061)。"
+golden = true
+
+[[guest]]
+name = "webclose"
+about = "WebBrowser の部品を、読み込みの知らせの前と後で閉じて放すゲスト (`guest/webclose.c`、体験版 2061)。"
+golden = true
+
+[[guest]]
+name = "dlgpitch"
+about = "ダイアログのテンプレートの日本語の書体の名前と論理フォントの幅の種類を日本語版 Windows (932) と比べるゲスト (`guest/dlgpitch.c`、体験版 2061)。"
+exit = 42
+
+[[guest]]
+name = "webaway"
+about = "見える親の中の WebBrowser の部品からフォーカスを移し、部品を閉じて放すゲスト (`guest/webaway.c`、体験版 2061)。"
+golden = true
+
+[[guest]]
+name = "stringsort"
+about = "記号を文字と同じに並べる SORT_STRINGSORT の CompareStringA・LCMapStringA を問うゲスト (`guest/stringsort.c`、体験版 2061)。"
+codepage = 1252
+
+[[guest]]
+name = "stringtail"
+about = "片方が先に終わり、残りが記号だけの組の SORT_STRINGSORT の CompareStringA を問うゲスト (`guest/stringtail.c`、体験版 2061)。"
+codepage = 1252
+
+[[guest]]
+name = "dlgnull"
+about = "モジュールが NULL の DialogBoxParamA のダイアログの GWL_HINSTANCE と答えを問うゲスト (`guest/dlgnull.c`、体験版 2061)。"
+golden = true
+
+[[guest]]
+name = "dlgheld"
+about = "フォーカスを持つ子のある隠れたダイアログを持ち主にするモーダルのダイアログの、メッセージの順を問うゲスト (`guest/dlgheld.c`、体験版 2061)。"
+golden = true
+
+[[guest]]
+name = "dlgcapfirst"
+about = "プロセスで最初のダイアログの後で題名の欄に触ると、最後のエラーがまた 0 になるかを問うゲスト (`guest/dlgcapfirst.c`、体験版 2061)。"
+golden = true
+
+[[guest]]
+name = "capdlgfirst"
+about = "プロセスで最初に題名の欄に触った後のダイアログが、最後のエラーを 0 にするかを問うゲスト (`guest/capdlgfirst.c`、体験版 2061)。"
+golden = true
+
+[[guest]]
+name = "focusdlgfirst"
+about = "題名の欄の無いウィンドウの活性化の後のダイアログが、最後のエラーを 0 にするかを問うゲスト (`guest/focusdlgfirst.c`、体験版 2061)。"
+golden = true
+
+[[guest]]
+name = "dlgfocus"
+about = "作っている途中の隠れたダイアログの中でフォーカスをダイアログ自身とコンボボックスへ移すときのメッセージの順を問うゲスト (`guest/dlgfocus.c`、体験版 2061)。"
+golden = true
+
+[[guest]]
+name = "dlgstart"
+about = "孫のウィンドウがフォーカスを持ったまま見えるモーダルのダイアログの、メッセージの順と絵・進み具合・文字の替えを問うゲスト (`guest/dlgstart.c`、体験版 2061)。"
+golden = true
+behaviors = "paced"

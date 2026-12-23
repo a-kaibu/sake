@@ -648,7 +648,7 @@ pub fn read_program(exe: &Path) -> Result<ProgramFiles, String> {
     Ok(ProgramFiles { image, libraries, file, fonts: Vec::new() })
 }
 
-/// ディレクトリ `dir` の機械のフォントのファイル (拡張子 .ttc・.ttf、大文字と小文字は区別しない) を読む。
+/// ディレクトリ `dir` の機械のフォントのファイル (拡張子 .ttc・.ttf・.fon、大文字と小文字は区別しない) を読む。
 ///
 /// # Errors
 ///
@@ -656,7 +656,7 @@ pub fn read_program(exe: &Path) -> Result<ProgramFiles, String> {
 ///
 /// # 契約
 /// - 拒む: ディレクトリかフォントのファイルを読めないか、フォントのファイルが一つも無ければ、そのパスと理由の文 @test(machine_fonts_are_read_from_their_directory)
-/// - 後: 拡張子が .ttc か .ttf (大文字小文字を区別しない) のファイルの名前と中身を名前の順に @test(machine_fonts_are_read_from_their_directory)
+/// - 後: 拡張子が .ttc か .ttf か .fon (大文字小文字を区別しない) のファイルの名前と中身を名前の順に @test(machine_fonts_are_read_from_their_directory)
 /// - 失敗: 何も変えない @test(machine_fonts_are_read_from_their_directory)
 ///
 /// 篩型で絞らない: ファイルの中身はどの長さでも (読むだけ)
@@ -666,14 +666,14 @@ pub fn read_fonts(dir: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
     let mut fonts = Vec::new();
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
-        let font = entry.path().extension().is_some_and(|extension| extension.eq_ignore_ascii_case("ttc") || extension.eq_ignore_ascii_case("ttf"));
+        let font = entry.path().extension().is_some_and(|extension| ["ttc", "ttf", "fon"].iter().any(|known| extension.eq_ignore_ascii_case(known)));
         if font && entry.path().is_file() {
             let bytes = fs::read(entry.path()).map_err(|error| format!("{}: {error}", entry.path().display()))?;
             fonts.push((name, bytes));
         }
     }
     if fonts.is_empty() {
-        return Err(format!("{}: フォントのファイル (.ttc・.ttf) が無い", dir.display()));
+        return Err(format!("{}: フォントのファイル (.ttc・.ttf・.fon) が無い", dir.display()));
     }
     fonts.sort();
     Ok(fonts)
@@ -728,10 +728,10 @@ mod tests {
         std::fs::write(dir.join("readme.txt"), b"text").unwrap();
         assert!(read_fonts(&dir.join(".")).unwrap_err().contains("フォントのファイル"));
         assert!(read_fonts(&dir.join("none")).unwrap_err().contains("none"));
-        dir.write(&[("b.TTF", b"ttf".as_slice()), ("a.ttc", b"ttc".as_slice())]).unwrap();
+        dir.write(&[("b.TTF", b"ttf".as_slice()), ("a.ttc", b"ttc".as_slice()), ("d.FON", b"fon".as_slice())]).unwrap();
         std::fs::create_dir_all(dir.join("c.ttc")).unwrap();
         let fonts = read_fonts(&dir.join(".")).unwrap();
-        assert_eq!(fonts, vec![("a.ttc".to_owned(), b"ttc".to_vec()), ("b.TTF".to_owned(), b"ttf".to_vec())]);
+        assert_eq!(fonts, vec![("a.ttc".to_owned(), b"ttc".to_vec()), ("b.TTF".to_owned(), b"ttf".to_vec()), ("d.FON".to_owned(), b"fon".to_vec())]);
         assert!(dir.join("readme.txt").exists());
         // 実行するものはフォントを持つ。
         std::fs::write(dir.join("game.com"), b"MZexe").unwrap();
@@ -739,6 +739,6 @@ mod tests {
         assert_eq!(files.with(|program| program.fonts.len()).unwrap(), 0);
         files.fonts = fonts;
         let seen = files.with(|program| program.fonts.iter().map(|font| (font.name.to_owned(), font.bytes.len())).collect::<Vec<_>>()).unwrap();
-        assert_eq!(seen, vec![("a.ttc".to_owned(), 3), ("b.TTF".to_owned(), 3)]);
+        assert_eq!(seen, vec![("a.ttc".to_owned(), 3), ("b.TTF".to_owned(), 3), ("d.FON".to_owned(), 3)]);
     }
 }
