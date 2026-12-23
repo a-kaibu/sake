@@ -1227,6 +1227,7 @@ sake-ssa dedupe::tests::preflight_only_skips_impossible_repeats
 sake-ssa simplify::tests::cached_reach_matches_recursive_walk
 sake-ssa simplify::tests::collisions_keep_their_values_when_the_table_grows
 sake-ssa simplify::tests::shared_reach_stays_bounded
+sake-ssa simplify::tests::small_constants_keep_their_numbers_across_growth
 sake-ssa simplify::tests::the_table_returns_the_first_number_of_each_value
 sake-ssa::ssa alias::a_store_through_an_alias_is_seen_by_the_next_load
 sake-ssa::ssa alias::an_x87_store_is_seen_by_the_next_load
