@@ -65,6 +65,7 @@ PathUnquoteSpacesA@4
 PathUnquoteSpacesW@4
 SHAllocShared@12
 SHAutoComplete@8
+SHCreateMemStream@8
 SHFreeShared@8
 SHLockShared@8
 SHSearchMapInt@16 @198 NONAME
