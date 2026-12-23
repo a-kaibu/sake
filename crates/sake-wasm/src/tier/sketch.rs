@@ -2,7 +2,7 @@
 //! XMM・x87・MMX の見通し。
 
 use sake_ssa::demand::{ALL, FlagsWrite, STATE_USES, demand, flags_write, state_uses};
-use sake_ssa::ir::{Block, Input, Node, Step, Value};
+use sake_ssa::ir::{Block, Effect, Input, Node, Step, Value};
 use wasm_encoder::Instruction;
 
 use super::layout::{Layout, Room, SCRATCH, Size};
@@ -151,6 +151,7 @@ impl<'a> Sketch<'a> {
             block,
             compact_exits: style.compact_exits,
             code,
+            fault_exit: None,
             done: alloc_flags(block.nodes.len()),
             loaded,
             order,
@@ -228,10 +229,29 @@ impl Tier<'_> {
         let block = self.block;
         let mut before: Option<Step> = None;
         for (index, step) in (0u32..).zip(&block.steps) {
-            for k in step.range() {
+            // 整数の読み書きは同じ命令の前の状態へ抜ける。コードへの書き込みは
+            // 命令の後の状態へ別に抜ける。ベクトル・x87・MMX の状態が変わる場合はまとめない。
+            let range = step.range();
+            let shared = self.compact_exits && self.xmm.count == 0 && self.xmm.vector_count == 0
+                && !self.x87.plan.any && !self.mmx.plan.any && range.len() > 1
+                && range.clone().all(|k| usize::try_from(k).ok().and_then(|k| block.effects.get(k))
+                    .is_some_and(|effect| matches!(effect, Effect::Load { .. } | Effect::Store { .. })));
+            if shared {
+                self.op(Instruction::Block(wasm_encoder::BlockType::Empty));
+                self.op(Instruction::Block(wasm_encoder::BlockType::Empty));
+                self.fault_exit = Some(self.code.depth());
+            }
+            for k in range {
                 self.advance(times, k);
                 let effect = block.effects.get(usize::try_from(k).ok()?).copied()?;
                 self.effect(k, effect, before, index, *step);
+            }
+            if shared {
+                self.op(Instruction::Br(1));
+                self.op(Instruction::End);
+                self.fault_exit = None;
+                self.exit(before, index, crate::abi::Code::Fault);
+                self.op(Instruction::End);
             }
             before = Some(*step);
         }

@@ -68,6 +68,8 @@ struct Tier<'a> {
     /// 出口の命令列を詰めるか。翻訳時だけ用い、実行器には渡さない。
     compact_exits: bool,
     code: Body,
+    /// 同じ整数命令内の失敗が共通に抜ける block の深さ。
+    fault_exit: Option<u32>,
     /// 本筋で計算した値。
     done: Vec<bool>,
     /// 作用ごとの読み出しの値。
@@ -340,6 +342,12 @@ impl Tier<'_> {
     /// スタックの上の i32 が 0 でなければ抜ける。
     #[flux_rs::spec(fn(&mut Self, Option<Step>, u32, Code) -> ())]
     fn exit_if(&mut self, step: Option<Step>, steps: u32, code: Code) {
+        if code == Code::Fault
+            && let Some(depth) = self.fault_exit
+        {
+            self.op(Instruction::BrIf(self.code.depth().saturating_sub(depth)));
+            return;
+        }
         self.op(Instruction::If(wasm_encoder::BlockType::Empty));
         self.exit(step, steps, code);
         self.op(Instruction::End);
