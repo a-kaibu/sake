@@ -226,7 +226,7 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
     let class = ctx.dll().local.classes.get(&atom).ok_or(state("引いたクラスが無い"))?;
     let used = class.windows.ever();
     let class_menu = if menu == 0 { class.menu_name.clone().map(|key| (class.instance, key)) } else { None };
-    let entry_error = super::winicon::entry_error(ctx, api, atom, placement.style, used)?;
+    let entry_error = super::winicon::entry_error(ctx, api, atom, used)?;
     // メニューを渡さなければ、クラスのモジュールのクラスのメニューを読んで持つ (重なるウィンドウもポップアップも。
     // Windows 実機 guest/classmenu.golden)。
     // モジュールに無いクラスのメニューはメニューの無いウィンドウにする (Windows 実機 guest/classnomenu.golden)。その後の最後のエラーは、
