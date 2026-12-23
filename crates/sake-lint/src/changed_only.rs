@@ -78,8 +78,8 @@ const DEPTH: &str = "fetch-depth: ${{ github.event_name == 'pull_request' && 2 |
 const KEPT: [&str; 7] = ["lint", "clippy", "test", "windows", "sake-windows", "wasm", "arm64"];
 /// 性能のゲートと体験版を走らせる変更 (製品のソースは入らない)。
 const RARE: [&str; 2] = [
-    "        \"trials\": matches(change, r\"^(?:docs/(?:trials\\.tsv|trial-installs\\.tsv|trial-stages\\.tsv|kikizake\\.rev)$|docs/trial-(?:bench|input|scenes)/|scripts/ci/(?:trial|kikizake|sokoban|test_(?:trial|kikizake|sokoban)))\"),\n",
-    "        \"bench\": matches(change, r\"^(?:node/bench|crates/sake-(?:bench|census)/|docs/(?:bench|memory-budget)\\.json|scripts/ci/bench)\"),\n",
+    "        \"trials\": trials(change) != set(),\n",
+    "        \"bench\": matches(change, r\"^(?:Cargo\\.toml$|\\.cargo/|rust-toolchain\\.toml$|node/bench|crates/sake-(?:bench|census|wasmi)/|docs/(?:bench|memory-budget)\\.json|scripts/ci/bench)\"),\n",
 ];
 /// 途中結果を残す段は main の run だけ (PR が残すと、他の PR から見えないものが置き場を埋める)。
 const SAVED: &str = "if: \"!cancelled() && github.ref == 'refs/heads/main'\"\n        uses: actions/cache/save@";
@@ -166,19 +166,22 @@ const FIRST_DURING_BUILD: [(&str, &str); 3] = [
 ];
 /// 選び方の自己試験の段。
 const SELF_TESTS: &str = "        run: python3 -B scripts/ci/test_affected.py && python3 -B scripts/ci/test_build_cache.py && python3 -B scripts/ci/test_cache_store.py\n";
-/// 毎朝 5:43 JST (日曜は週次)。
-const MORNING: &str = "    - cron: \"43 20 * * 0-5\"\n";
+/// 1:43 JST (日曜は週次)。GitHub が 3 時間から 6 時間遅らせて始めるので、朝 6 時ごろに走る。
+const MORNING: &str = "    - cron: \"43 16 * * 0-5\"\n";
 /// 変異試験は表と全件の検査の後 (どれが落ちても走る)。
 const AFTER_MAPS: &str = "    needs: [plan, checks, maps]\n    if: \"!cancelled() && needs.plan.result == 'success' && needs.plan.outputs.count != '0'\"\n";
 /// 毎朝の run の繋がり: (行, 切れると起きること)。
-const NIGHTLY_LINES: [(&str, &str); 8] = [
-    (MORNING, "毎朝 5:43 JST に走らない"),
+const NIGHTLY_LINES: [(&str, &str); 11] = [
+    (MORNING, "1:43 JST (遅れて朝 6 時ごろに始まる時刻) に置いていない"),
     ("    uses: ./.github/workflows/ci.yml\n", "ci.yml の全てのジョブを走らせない"),
     ("        run: python3 -B scripts/ci/test_map.py run \"$PART\" target/reached", "試験ごとに通った関数を記録しない"),
+    ("        if: \"!cancelled()\"\n        run: tar -czf reached.tar.gz -C target reached\n", "落ちた試験が一つあると、通った試験の記録も捨てる"),
+    ("    needs: map\n    if: \"!cancelled()\"\n", "落ちた試験が一つあると表を作り直さず、古い表で選び過ぎる"),
     ("          python3 -B scripts/ci/test_map.py join target/maps/tests.json.gz reached\n", "試験の表を作らない"),
     ("        run: python3 -B scripts/ci/kani.py map target/maps/proofs.json.gz\n", "証明の表を作らない"),
+    ("      max-parallel: 2\n      matrix:\n        part: [\"1/4\", \"2/4\", \"3/4\", \"4/4\"]\n", "表の四つの組を同時に出す (遅れて昼に始まると、PR の検査が待つ)"),
     (AFTER_MAPS, "変異試験を表と全件の検査より先に出す (枠を塞ぎ、表が待つ)"),
-    ("      fail-fast: false\n      max-parallel: 8\n      matrix:\n        shard: ${{ fromJSON(needs.plan.outputs.shards) }}\n", "変異試験の全ての shard を同時に出す (20 個の枠を塞ぎ、PR の検査が待つ)"),
+    ("      fail-fast: false\n      max-parallel: 4\n      matrix:\n        shard: ${{ fromJSON(needs.plan.outputs.shards) }}\n", "変異試験の全ての shard を同時に出す (20 個の枠を塞ぎ、PR の検査が待つ)"),
     ("    needs: [checks, map, maps, plan, mutants_diff, records, sail, ship]\n    if: \"!cancelled()\"\n", "落ちたジョブを Issue にしない"),
 ];
 /// PR の起点は、試す合流のコミットの main の側の親。
@@ -194,7 +197,14 @@ const WINDOWS_HOME: &str = "crates/sake-host-native/";
 const UTF8: &str = "      PYTHONUTF8: \"1\"\n";
 
 /// 台本に要る行: (台本, 行, 無いと起きること)。
-const LINES: [(&str, &str, &str); 6] = [
+const LINES: [(&str, &str, &str); 13] = [
+    (CI, "          TRIALS_ONLY: ${{ needs.scope.outputs.chosen-stages }}\n", "PR が変えていない体験版の題名の画面も確かめる (一本に 10 分まで)"),
+    (CI, "      RUSTC_WRAPPER: ${{ github.workspace }}/scripts/ci/rustc-parallel.sh\n      CARGO_PROFILE_RELEASE_LTO: \"off\"\n", "体験版の sake を一つのスレッドの型の検査で作る (20 秒長い)"),
+    (AFFECTED, "re.fullmatch(r\"docs/trial-(?:bench|input)/([0-9a-f]+)\\.(?:tsv|txt)\", path)) and change.new(path)}\n", "PR が変えていない体験版の基準も動かす (19 本で 5 分半)"),
+    (CI, "        if: \"!cancelled() && needs.scope.outputs.chosen-trials != ''\"\n", "動かす体験版が無くても継続ベンチの段を走らせる"),
+    (CI, "          TRIALS_ONLY: ${{ needs.scope.outputs.chosen-trials }}\n", "PR が変えていない体験版の基準も動かす (19 本で 5 分半)"),
+    (CI, "        if: needs.scope.outputs.kikizake == 'true'\n        run: python3 scripts/ci/kikizake.py target/kikizake-src\n", "固定した版も照らし方も変えない PR で Windows の記録と照らす (5 分)"),
+    ("scripts/ci/kikizake.py", "    with ThreadPoolExecutor(os.cpu_count()) as pool:\n", "Windows の記録との照合を一つずつ順に動かす (並べると四分の一)"),
     (BUILD_CACHE, SEEN, "変わらないファイルの時刻を、その中身を初めて見た時刻に戻さない (作り直していない試験を新しいと見誤る)"),
     (BUILD_CACHE, NEWEST, "今も使う途中結果を古い写しとして消す (proc-macro2 などを消し、それに依存する全てを run ごとに 10 秒かけて作り直していた)"),
     (BUILD_CACHE, USED, "今も使う途中結果を古い写しとして消す (proc-macro2 などを消し、それに依存する全てを run ごとに 10 秒かけて作り直していた)"),
@@ -394,6 +404,14 @@ pub(crate) const RULE: Rule = Rule {
     breaks: &[
         |repo| repo.edit(CI, |text| text.replace(ANSWER, "          python3 -B scripts/ci/affected.py jobs \"$CHECK_BASE\" | tee jobs.txt\n")),
         |repo| repo.edit(CI, |text| text.replace(" && needs.scope.outputs.windows == 'true'", "")),
+        |repo| repo.edit(AFFECTED, |text| text.replace("trials(change) != set()", "True")),
+        |repo| repo.edit(AFFECTED, |text| text.replace("docs/trial-(?:bench|input)/([0-9a-f]+)", "docs/trial-(?:bench)/([0-9a-f]+)")),
+        |repo| in_job(repo, "trials", "      RUSTC_WRAPPER: ${{ github.workspace }}/scripts/ci/rustc-parallel.sh\n", ""),
+        |repo| in_job(repo, "trials", "${{ needs.scope.outputs.chosen-stages }}", "ALL"),
+        |repo| in_job(repo, "trials", "chosen-trials != ''", "trials != ''"),
+        |repo| in_job(repo, "trials", "${{ needs.scope.outputs.chosen-trials }}", "ALL"),
+        |repo| in_job(repo, "trials", "        if: needs.scope.outputs.kikizake == 'true'\n        run: python3 scripts/ci/kikizake.py", "        run: python3 scripts/ci/kikizake.py"),
+        |repo| repo.edit("scripts/ci/kikizake.py", |text| text.replace("ThreadPoolExecutor(os.cpu_count())", "ThreadPoolExecutor(1)")),
         |repo| in_job(repo, "wasm", " --release --locked", " --locked"),
         |repo| in_job(repo, "wasm", WASM_CHECK, "        run: true\n"),
         |repo| in_job(repo, "wasm", " || needs.scope.outputs.shipped == 'true'", ""),
@@ -465,9 +483,12 @@ pub(crate) const RULE: Rule = Rule {
         |repo| in_job(repo, "test", "          PUSH_BEFORE: ", "          PR_BASE: ${{ github.event.pull_request.base.sha }}\n          PUSH_BEFORE: "),
         |repo| repo.edit(NIGHTLY, |text| text.replace(MORNING, "    - cron: \"0 18 * * 1-6\"\n")),
         |repo| repo.edit(NIGHTLY, |text| text.replace("    uses: ./.github/workflows/ci.yml\n", "    uses: ./.github/workflows/weekly.yml\n")),
-        |repo| repo.edit(NIGHTLY, |text| text.replace("      max-parallel: 8\n", "")),
+        |repo| repo.edit(NIGHTLY, |text| text.replace("      max-parallel: 4\n", "")),
+        |repo| repo.edit(NIGHTLY, |text| text.replace("      max-parallel: 2\n", "")),
         |repo| repo.edit(NIGHTLY, |text| text.replace("    needs: [plan, checks, maps]\n", "    needs: plan\n")),
         |repo| repo.edit(NIGHTLY, |text| text.replace("kani.py map ", "kani.py ")),
+        |repo| repo.edit(NIGHTLY, |text| text.replace("        if: \"!cancelled()\"\n        run: tar", "        run: tar")),
+        |repo| repo.edit(NIGHTLY, |text| text.replace("    needs: map\n    if: \"!cancelled()\"\n", "    needs: map\n")),
         |repo| repo.edit(NIGHTLY, |text| text.replace("    needs: [checks, map, maps,", "    needs: [map, maps,")),
         |repo| repo.append("crates/sake/src/lib.rs", "#[cfg(windows)]\nfn only_there() {}"),
     ],

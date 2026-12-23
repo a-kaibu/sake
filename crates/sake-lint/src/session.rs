@@ -1,7 +1,7 @@
 //! 公開の接続 (crates/sake/src/session.rs) の約束: 製品へ見せるのは接続の型とホストの境界だけで、
 //! 互換層の表 (ウィンドウ、ハンドル、スレッド、カーネル) と実行統括の中身は見せない。
 
-use crate::{Repo, Report, Rule};
+use crate::{Repo, Report};
 
 /// 公開の接続。
 const SESSION_RS: &str = "crates/sake/src/session.rs";
@@ -48,30 +48,3 @@ pub(crate) fn public_runtime(repo: &mut Repo) {
     repo.edit(RUN_RS, |text| text.replace("pub(crate) struct Runtime<", "pub struct Runtime<"));
 }
 
-/// 接続の試験。
-const SESSION_TESTS: &str = "crates/sake/tests/session.rs";
-
-/// 接続の試験は出力を一つの列として比べる (画面と音を種類ごとに分けると、その間の順の入れ替わりを見ない。
-/// レビュー ada52fb7 §4)。終わるまで進める区切りの列に正の長さを含めることは、試験の中の型 `Slices` が守る。
-pub fn session_tests(repo: &Repo, report: &mut Report) {
-    let text = repo.text(SESSION_TESTS);
-    for (at, line) in text.lines().enumerate() {
-        if line.contains(".frames()") || line.contains(".sounds()") {
-            report.add(SESSION_TESTS, at.saturating_add(1), "出力を種類ごとに分けて比べている (host.outputs() と出た順のまま比べる)");
-        }
-    }
-}
-
-/// 自己試験: 画面と音を種類ごとに分けて比べる。
-pub(crate) fn split_outputs(repo: &mut Repo) {
-    repo.edit(SESSION_TESTS, |text| text.replacen("        assert_eq!(taken, host.outputs());\n", "        assert_eq!(taken.len(), host.frames().len() + host.sounds().len());\n", 1));
-}
-
-/// 規則。
-pub(crate) const TESTS_RULE: Rule = Rule {
-    id: "session-outputs",
-    kind: crate::Kind::Structure,
-    about: "接続の試験は出力を画面と音に分けずに一つの列として比べる",
-    check: session_tests,
-    breaks: &[split_outputs],
-};

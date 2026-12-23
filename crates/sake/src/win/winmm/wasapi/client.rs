@@ -8,7 +8,7 @@ use super::stream::{Lent, Returned, Stream, frames_for};
 use super::{E_INVALIDARG, E_NOINTERFACE, E_POINTER, Thing, Wanted, advance, make, put, refuse, thing, wanted};
 use crate::end::End;
 use crate::guest::Va;
-use crate::host::{Output, Sound, SoundFormat, SoundStream};
+use crate::host::{Output, Sound, SoundFormat, SoundSample, SoundStream};
 use crate::win::abi::{self, Guest};
 use crate::win::api::unsupported;
 use crate::win::cases::WinmmCase;
@@ -154,7 +154,7 @@ pub(super) fn initialize(ctx: &mut Ctx<'_, '_, Winmm>, [this, mode, flags, lengt
     let base = needs::allocate_sound(ctx, bytes)?;
     let (winmm, _, env) = ctx.parts();
     winmm.audio.streams.insert(client, Stream::new(sample, frames, base));
-    let format = SoundFormat { rate: super::format::RATE, channels: super::format::CHANNELS, bits: 16 };
+    let format = SoundFormat { rate: super::format::RATE, channels: super::format::CHANNELS, sample: SoundSample::Signed16 };
     env.outputs.push(Output::Sound(Sound::Open { stream: SoundStream(client), format }));
     if !core::mem::replace(&mut winmm.audio.prepared, true) {
         ctx.set_last_error(WinError::SUCCESS)?;

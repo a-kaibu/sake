@@ -17,7 +17,6 @@ mod proofs;
 use crate::end::End;
 use crate::guest::Va;
 use crate::host::HostPath;
-use crate::run::CodePage;
 use crate::text::Wide;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
@@ -30,6 +29,7 @@ use super::Kernel32;
 use super::child::standard_dirs;
 use super::folders::{Chars, is_system_dll, read_text};
 use super::look::kind_of;
+use super::names::{NamePage, name_page};
 use super::path::{BACKSLASH, COLON, DOT, Ending, PathError, SPACE, current_units, decode, encode_units, ending_of, resolve_wide, separator, terminated};
 
 /// 名前を探す関数。
@@ -241,7 +241,7 @@ pub(in crate::win) fn find(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, n
         PathError::Guest(_) => unsupported(api, Kernel32Case::InvalidName),
         PathError::Unsupported(case) => unsupported(api, case),
     };
-    let units = decode(name, code_page).map_err(refused)?;
+    let units = decode(name, NamePage::ansi(code_page)).map_err(refused)?;
     match locate(ctx, api, None, &units, &[])? {
         Some(found) => Ok(Ok(encode_units(&found.text, code_page).map_err(refused)?)),
         None => Ok(Err(WinError::FILE_NOT_FOUND)),
@@ -252,13 +252,13 @@ pub(in crate::win) fn find(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, n
 ///
 /// # 契約
 /// - 拒む: [`MAX_TEXT`] を超える長さか、[`decode`] の扱わない文字なら `api` の `Unsupported`。kome の失敗は `End`
-/// - 後: 単位の並び (A 版は `code_page` から)。NULL は `None`。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::guests searchpath::the_default_host_matches_windows)
+/// - 後: 単位の並び (A 版は `page` で読む)。NULL は `None`。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::guests searchpath::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読む途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, CodePage, u32) -> Result<Result<Option<Vec<u16>>, Reply>, End>)]
-pub(super) fn read_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, code_page: CodePage, text: u32) -> Result<Result<Option<Vec<u16>>, Reply>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, NamePage, u32) -> Result<Result<Option<Vec<u16>>, Reply>, End>)]
+pub(super) fn read_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, page: NamePage, text: u32) -> Result<Result<Option<Vec<u16>>, Reply>, End> {
     if text == 0 {
         return Ok(Ok(None));
     }
@@ -269,7 +269,7 @@ pub(super) fn read_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, cha
             Err(reply) => Ok(Err(reply)),
         },
         Chars::Ansi => match read_name_bytes(ctx, api, text)? {
-            Ok(bytes) => match decode(&bytes, code_page) {
+            Ok(bytes) => match decode(&bytes, page) {
                 Ok(units) => Ok(Ok(Some(units))),
                 Err(PathError::Guest(_)) => Err(unsupported(api, Kernel32Case::InvalidName)),
                 Err(PathError::Unsupported(case)) => Err(unsupported(api, case)),
@@ -325,17 +325,17 @@ fn search_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars,
     if wide && search.part != 0 && let Err(reply) = ctx.write_or_raise(Va::new(search.part), &[0; 4])? {
         return Ok(reply);
     }
-    let code_page = ctx.core().code_page;
-    let name = match read_units(ctx, api, chars, code_page, search.name)? {
+    let page = name_page(ctx);
+    let name = match read_units(ctx, api, chars, page, search.name)? {
         Ok(Some(name)) if !blank(&name) => name,
         Ok(Some(_) | None) => return ctx.fail(WinError::INVALID_PARAMETER, 0),
         Err(reply) => return Ok(reply),
     };
-    let places = match read_units(ctx, api, chars, code_page, search.places)? {
+    let places = match read_units(ctx, api, chars, page, search.places)? {
         Ok(places) => places,
         Err(reply) => return Ok(reply),
     };
-    let extension = match read_units(ctx, api, chars, code_page, search.extension)? {
+    let extension = match read_units(ctx, api, chars, page, search.extension)? {
         Ok(extension) => extension.unwrap_or_default(),
         Err(reply) => return Ok(reply),
     };

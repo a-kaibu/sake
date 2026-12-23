@@ -20,6 +20,7 @@ use std::collections::BTreeMap;
 
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::kernel32::folders::{Chars, read_name as read_file_name};
+use crate::win::kernel32::names::name_page;
 use crate::win::kernel32::path::{PathError, resolve};
 use crate::host::{Create, OpenHow, StorageError};
 use crate::win::error::WinError;
@@ -441,7 +442,7 @@ fn data_file(ctx: &mut Ctx<'_, '_, Kernel32>, name: u32) -> Result<Reply, End> {
         // 区切りの無い名前は DLL を探す所を順に探すので、無いことを一つのパスでは決められない。
         return Err(unsupported(API, Kernel32Case::DatafileWithoutPath));
     }
-    let path = match resolve(&text, ctx.core().code_page, &ctx.dll().current_dir) {
+    let path = match resolve(&text, name_page(ctx), &ctx.dll().current_dir) {
         Ok(path) => path,
         Err(PathError::Guest(error)) => return ctx.fail(error, 0),
         Err(PathError::Unsupported(case)) => return Err(unsupported(API, case)),
@@ -460,7 +461,7 @@ fn data_file(ctx: &mut Ctx<'_, '_, Kernel32>, name: u32) -> Result<Reply, End> {
 /// 読み込んだゲストの DLL か実行ファイルの名前なら、その基底。
 ///
 /// # 契約
-/// - 拒む: [`plug::again`]・[`plug::begin`] の拒むもの
+/// - 拒む: [`plug::again`]・[`plug::named`] の拒むもの
 /// - 後: 読み込んだゲストの DLL は数を増やしてその基底、実行ファイルはその基底、実行ファイルと同じ所の読み込んでいない DLL は読み込みを始めた答え、どれでもなければ `None` @test(sake::guests dynamic::the_default_host_matches_windows) @test(sake::guests loadexw::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読み込みの途中で止まる
@@ -475,7 +476,7 @@ fn guest_module(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, wanted: &str
         return Ok(Some(Reply::Return(ctx.core().image_base)));
     }
     if needs::beside_exe(ctx, wanted) {
-        return plug::begin(ctx, api, wanted.to_owned(), plug::Search::Standard, None).map(Some);
+        return plug::named(ctx, api, wanted).map(Some);
     }
     Ok(None)
 }

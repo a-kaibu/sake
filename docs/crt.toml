@@ -1761,6 +1761,18 @@ contract = "completion が NULL の UnregisterWaitEx と同じ。"
 verified = ["pool.golden: wait.idle.unregister, wait.null, wait.held.unregister"]
 
 [[function]]
+module = "quartz"
+name = "CreateObject"
+contract = "sake の ole32 の CoCreateInstance だけが呼ぶ。フィルタグラフ (CLSID_FilterGraph) かメモリの割り当て役 (CLSID_MemoryAllocator) を作り、頼まれた IID のポインタを書く。答えない IID は E_NOINTERFACE で、出力先は NULL。Windows の quartz.dll には無い関数。"
+verified = ["dsalloc.ja-golden: (全ての行)", "dsmovie.ja-golden: (全ての行)", "dspins.ja-golden: (全ての行)", "dstimes.ja-golden: (全ての行)", "comgraph.golden: (全ての行)"]
+
+[[function]]
+module = "kernelbase"
+name = "DebugBreak"
+contract = "ブレークポイントの例外 (0x80000003、旗 0、引数 1 つの 0) を、関数の中の int3 の番地で起こす。ハンドラが Eip を int3 の次へ進めれば、呼び出し元へ戻る。最後のエラーは変えない。"
+verified = ["kernmisc.golden: debugger, break, break.flags, break.count, break.word, break.at"]
+
+[[function]]
 module = "kernelbase"
 name = "CreateThreadpoolWork"
 contract = "function(instance, context, work) を裏のスレッドで呼ぶ仕事を作って返す。最後のエラーは変えない。環境は置き場・組・取り消しの関数・終わりの関数・DLL・長い関数のフラグを使い、優先は版が 2 以上のときだけ見る。優先が 3 以上なら NULL と ERROR_INVALID_PARAMETER。関数の NULL と、1・2 の他のフラグは STATUS_INVALID_PARAMETER の例外。環境のアクティベーション コンテキストは扱わない (CrtUnsupported)。記憶かスレッドを作れなければ NULL と ERROR_NOT_ENOUGH_MEMORY。"
@@ -1890,7 +1902,7 @@ verified = ["tpgroup.golden: group"]
 module = "kernelbase"
 name = "CloseThreadpoolCleanupGroupMembers"
 contract = "組の全ての物の期限と待ちを止め、動いている関数の終わりを待って閉じる。cancel なら始まっていない分を取り消し、他は全て動くまで待つ。閉じていなかった仕事・タイマー・待ちには、cancel によらず、作った順に環境の取り消しの関数を (context, cleanup) で呼び、続けて終わりの関数を呼ぶ。どちらも呼んだスレッドで動く。組はもう一度使える。最後のエラーは変えない。NULL は STATUS_INVALID_PARAMETER の例外。"
-verified = ["tpgroup.golden: group.error, group.count, group.cancelled, group.context, cancel.error, cancel.count, cancel.calls, cancel.finalized, cancel.context, cancel.cleanup, cancel.before, cancel.final, cancel.final.instance, cancel.final.here, left.cancelled, again.cancelled, null.members:", "tptimer.golden: group.cancel, group.cleanup, group.calls, group.quiet, group.object"]
+verified = ["tpgroup.golden: group.error, group.count, group.cancelled, group.context, cancel.error, cancel.count, cancel.calls, cancel.finalized, cancel.context, cancel.cleanup, cancel.before, cancel.final.calls, cancel.final.instance, left.cancelled, again.cancelled, null.members:", "tptimer.golden: group.cancel, group.cleanup, group.calls, group.quiet, group.object"]
 
 [[function]]
 module = "kernelbase"

@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use proptest::prelude::{ProptestConfig, any, prop};
 use proptest::proptest;
-use sake_mpeg1::{Audio, Broken, Frame, Streams, Video};
+use sake_mpeg1::{Audio, Broken, Frame, Payload, Splitter, Streams, Ticks, Video, last_shown, sound_end};
 use sake_testkit::MPEGDEC_GOLDEN;
 
 const CLIP: &[u8] = include_bytes!("../../../guest/mpegdec/clip.mpg");
@@ -85,6 +85,145 @@ fn frames_decode_to_the_measured_samples() -> Result<(), String> {
         rest = after;
     }
     assert!(rest.is_empty(), "標本が {} バイト余る", rest.len());
+    Ok(())
+}
+
+/// 復号する前に溜めた要素ストリームから開く。ヘッダの終わりまでがまだ無ければ、溜めたまま `None`。
+fn opened<T>(waiting: &mut Vec<Payload>, open: fn(&[Payload]) -> Result<T, Broken>) -> Result<Option<T>, Broken> {
+    match open(waiting) {
+        Err(Broken::Cut) => Ok(None),
+        decoder => {
+            waiting.clear();
+            decoder.map(Some)
+        }
+    }
+}
+
+/// 組の中身をつないだもの。
+fn joined(payloads: &[Payload]) -> Vec<u8> {
+    payloads.iter().flat_map(|payload| payload.data.iter().copied()).collect()
+}
+
+/// `CLIP` を `size` バイトずつ渡して復号した、全ての絵と標本。
+fn in_pieces(size: usize) -> Result<(Vec<Rc<Frame>>, Vec<i16>), Broken> {
+    let mut splitter = Splitter::default();
+    let (mut early_video, mut early_audio) = (Vec::new(), Vec::new());
+    let (mut video, mut audio) = (None, None);
+    let (mut frames, mut samples) = (Vec::new(), Vec::new());
+    for piece in CLIP.chunks(size) {
+        splitter.feed(piece)?;
+        early_video.extend(splitter.take_video());
+        early_audio.extend(splitter.take_audio());
+        if video.is_none() {
+            video = opened(&mut early_video, Video::timed)?;
+        }
+        if audio.is_none() {
+            audio = opened(&mut early_audio, |payloads| Audio::open(joined(payloads)))?;
+        }
+        if let Some(video) = &mut video {
+            for payload in std::mem::take(&mut early_video) {
+                video.feed(&payload);
+            }
+            while let Some(frame) = video.next_frame()? {
+                frames.push(frame);
+            }
+            // 終わりの決まらない絵が残る。
+            assert!(video.unread() > 0);
+        }
+        if let Some(audio) = &mut audio {
+            audio.feed(&joined(&std::mem::take(&mut early_audio)));
+            while let Some(frame) = audio.next_frame()? {
+                samples.extend(frame);
+            }
+            // 音のフレームは続けて並ぶので、読んでいないのは一つのフレームに足りない分だけ。
+            assert!(audio.unread() < 1_728, "{}", audio.unread());
+        }
+    }
+    Ok((frames, samples))
+}
+
+/// 続けて渡して復号した絵は、全体を渡して復号した絵と同じ。
+#[test]
+fn pieces_decode_to_the_same_pictures() {
+    let whole = pictures(CLIP);
+    for size in [977, 0x8000] {
+        assert_eq!(in_pieces(size).map(|(frames, _)| frames), whole, "{size}");
+    }
+}
+
+/// 続けて渡して復号した音は、全体を渡して復号した音と同じ。
+#[test]
+fn pieces_decode_to_the_same_samples() {
+    let whole = || {
+        let mut audio = Audio::open(Streams::of(CLIP)?.audio.ok_or(Broken::Header)?.data)?;
+        let mut samples = Vec::new();
+        while let Some(frame) = audio.next_frame()? {
+            samples.extend(frame);
+        }
+        Ok(samples)
+    };
+    for size in [977, 0x8000] {
+        assert_eq!(in_pieces(size).map(|(_, samples)| samples), whole(), "{size}");
+    }
+}
+
+/// `stream` の映像と音の組。
+fn packets(stream: &[u8]) -> Result<(Vec<Payload>, Vec<Payload>), Broken> {
+    let mut splitter = Splitter::default();
+    splitter.feed(stream)?;
+    splitter.finish()?;
+    Ok((splitter.take_video(), splitter.take_audio()))
+}
+
+/// 絵の時刻は組に書かれた時刻で、全体を渡しても組ごとに渡しても同じ。書かれた時刻は、見せる順の番号 `n` の絵なら 48003 + 3003 n。
+#[test]
+fn pictures_carry_the_times_of_their_packets() -> Result<(), Broken> {
+    let (payloads, _) = packets(CLIP)?;
+    let mut whole = Video::timed(&payloads)?;
+    assert_eq!(whole.group_time(), Some(0x1000));
+    let mut times = Vec::new();
+    while let Some(picture) = whole.next_picture()? {
+        times.push(picture.start.map(Ticks::count));
+    }
+    assert!(whole.leaves_pictures());
+    assert_eq!(times.len(), 43);
+    for (number, time) in (0_u64..).zip(&times) {
+        assert!(time.is_none_or(|time| time == 48_003 + 3_003 * number), "{number}: {time:?}");
+    }
+    // 見せる順の 8 番目と 9 番目の絵は、前の絵と同じ組か、時刻の無い組で始まる。
+    assert_eq!(times.iter().skip(7).take(4).map(Option::is_some).collect::<Vec<_>>(), [true, false, false, true]);
+    // 初めの組だけで開き、残りを一つずつ渡す。
+    let (first, rest) = payloads.split_first().ok_or(Broken::Cut)?;
+    let mut video = Video::timed(std::slice::from_ref(first))?;
+    let mut again = Vec::new();
+    for payload in rest {
+        video.feed(payload);
+        while let Some(picture) = video.next_picture()? {
+            again.push(picture.start.map(Ticks::count));
+        }
+    }
+    assert_eq!(again, times);
+    // 終わりの符号のあるストリームは、絵を残さない。
+    let mut closed = Video::timed(&packets(COLOURS)?.0)?;
+    while closed.next_picture()?.is_some() {}
+    assert!(!closed.leaves_pictures());
+    Ok(())
+}
+
+/// 終わりの時刻: 音は 58 フレーム (136359.18 単位) の後、絵は最後に見せる絵の始まり。
+#[test]
+fn the_sound_ends_after_its_last_frame() -> Result<(), Broken> {
+    let (pictures, sounds) = packets(CLIP)?;
+    let count = |time: Option<Ticks>| time.map(Ticks::count);
+    assert_eq!(count(sound_end(&sounds)), Some(47_021 + 136_359));
+    // 最後の組だけからも同じ。
+    assert_eq!(count(sound_end(sounds.get(sounds.len().saturating_sub(1)..).unwrap_or_default())), Some(47_021 + 136_359));
+    assert_eq!(count(sound_end(&[])), None);
+    let rate = Video::timed(&pictures)?.sequence().rate;
+    assert_eq!(count(last_shown(&pictures, rate)), Some(180_135));
+    let (pictures, sounds) = packets(COLOURS)?;
+    let rate = Video::timed(&pictures)?.sequence().rate;
+    assert_eq!((count(last_shown(&pictures, rate)), sounds), (Some(45_000 + 29 * 3_000), Vec::new()));
     Ok(())
 }
 

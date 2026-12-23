@@ -21,17 +21,6 @@ fn main() -> ExitCode {
         }
         return ExitCode::SUCCESS;
     }
-    // `flux-pending`: 篩型の注釈の無い関数を台帳 (docs/flux-pending.txt) の行の形で出す。
-    if let [_, command] = args.as_slice()
-        && command == "flux-pending"
-    {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let Ok(repo) = sake_lint::Repo::load(&root) else { return ExitCode::FAILURE };
-        for row in sake_lint::flux_pending(&repo) {
-            println!("{row}");
-        }
-        return ExitCode::SUCCESS;
-    }
     // `silent-fallbacks`: 変換の失敗を別の値で読み替える所のファイルごとの数を、台帳 (docs/silent-fallbacks.tsv) の行の形で出す。
     if let [_, command] = args.as_slice()
         && command == "silent-fallbacks"

@@ -7,6 +7,7 @@ mod synthesis;
 
 use crate::Broken;
 use crate::bits::Bits;
+use crate::system::{Payload, Ticks};
 use self::synthesis::{Kernel, Synthesis, decimal};
 
 /// 1 フレームの 1 チャンネルの標本の数。
@@ -245,7 +246,33 @@ impl Audio {
         &self.header
     }
 
-    /// 次のフレームの標本 (二つのチャンネルなら左・右の順に並べる)。終わりか、残りがフレームに足りなければ `None`。
+    /// 要素ストリームの続きを渡す。使い終えた中身は捨てる。
+    ///
+    /// # 契約
+    /// - 後: [`Audio::next_frame`] が続きを読む @test(pieces_decode_to_the_same_samples)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (溜めるだけ)
+    #[flux_rs::spec(fn(&mut Self, &[u8]))]
+    pub fn feed(&mut self, data: &[u8]) {
+        self.stream.drain(..self.at.min(self.stream.len()));
+        self.at = 0;
+        self.stream.extend_from_slice(data);
+    }
+
+    /// 渡されて、まだ読んでいないバイト数。
+    ///
+    /// # 契約
+    /// - 後: 次のフレームの位置の後の長さ @test(pieces_decode_to_the_same_samples)
+    ///
+    /// 篩型で絞らない: 長さはどの値でも (数えるだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(&Self) -> usize)]
+    pub const fn unread(&self) -> usize {
+        self.stream.len().saturating_sub(self.at)
+    }
+
+    /// 次のフレームの標本 (二つのチャンネルなら左・右の順に並べる)。残りがフレームに足りなければ `None` で、続きを渡せば続ける。
     ///
     /// # 契約
     /// - 拒む: フレームが仕様の外か、速さやチャンネルが途中で変われば [`Broken`]
@@ -257,7 +284,8 @@ impl Audio {
     #[flux_rs::spec(fn(&mut Self) -> Result<Option<Vec<i16>>, Broken>)]
     pub fn next_frame(&mut self) -> Result<Option<Vec<i16>>, Broken> {
         let rest = self.stream.get(self.at..).ok_or(Broken::Cut)?;
-        if rest.len() < 4 {
+        // 誤り検査のあるヘッダは 6 バイト。
+        if rest.len() < 6 {
             return Ok(None);
         }
         let header = Header::read(&mut Bits::new(rest))?;
@@ -281,6 +309,52 @@ impl Audio {
             }
         }))
     }
+}
+
+/// 組 `payloads` の音の終わりの時刻: 最後に書かれた時刻に、その組から後で始まる全てのフレームの長さを足したもの。
+///
+/// 組の時刻は、その組で始まる最初のフレームのもの (ISO/IEC 11172-1 の 2.4.4.3 節)。
+///
+/// # 契約
+/// - 拒む: 時刻が一つも無いか、その組からフレームが続けて並んでいなければ `None`
+/// - 後: 終わりの時刻 (90 kHz の端数は切り捨てる)。終わりまで揃わないフレームは数えない @test(the_sound_ends_after_its_last_frame)
+///
+/// 篩型で絞らない: 組はどの長さでも (読むだけ)
+#[must_use]
+#[flux_rs::spec(fn(&[Payload]) -> Option<Ticks>)]
+pub fn sound_end(payloads: &[Payload]) -> Option<Ticks> {
+    let last = payloads.iter().rposition(|payload| payload.start.is_some())?;
+    let from = payloads.get(last..)?;
+    let data: Vec<u8> = from.iter().flat_map(|payload| payload.data.iter().copied()).collect();
+    let first = from.first()?;
+    let (frames, rate) = (0..first.data.len()).find_map(|at| run_of_frames(data.get(at..)?))?;
+    let samples = frames.checked_mul(u64::try_from(FRAME_SAMPLES).ok()?)?;
+    first.start?.after(samples.checked_mul(90_000)?.checked_div(u64::from(rate))?)
+}
+
+/// `data` の初めから終わりまで続けて並ぶフレームの数と、標本の速さ。
+///
+/// # 契約
+/// - 拒む: 初めがフレームの頭でないか、途中でフレームの頭の並びが切れれば `None`
+/// - 後: 終わりまで揃ったフレームの数 (1 以上) @test(the_sound_ends_after_its_last_frame)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
+#[flux_rs::spec(fn(&[u8]) -> Option<(u64, u32)>)]
+fn run_of_frames(data: &[u8]) -> Option<(u64, u32)> {
+    let mut rest = data;
+    let mut frames = 0_u64;
+    let mut rate = None;
+    // 誤り検査のあるヘッダは 6 バイト。
+    while rest.len() >= 6 {
+        let header = Header::read(&mut Bits::new(rest)).ok()?;
+        if *rate.get_or_insert(header.rate) != header.rate {
+            return None;
+        }
+        let Some(after) = rest.get(header.size..) else { break };
+        rest = after;
+        frames = frames.saturating_add(1);
+    }
+    if frames == 0 { None } else { rate.map(|rate| (frames, rate)) }
 }
 
 /// 副帯域ごとの割り当てと倍率を読む。

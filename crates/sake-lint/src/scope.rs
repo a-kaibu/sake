@@ -394,8 +394,8 @@ const HOT_DEV_DEPS: [&str; 4] = ["iced-x86", "sake-lint", "syn", "proc-macro2"];
 const INTERPRETER: [&str; 3] = ["wasmi", "wasmi_core", "wasmi_ir"];
 /// 実行器の作り方: 最適化し、自己検査を外し、単位をまたぐ呼び出しを埋め込めるように一つの単位で作る。
 const INTERPRETER_PROFILE: &str = "opt-level = 2\ndebug-assertions = false\ncodegen-units = 1\n";
-/// 実行器の命令の回し方。末尾の呼び出しの最適化に頼る既定の形は、その最適化が効かないビルドでスタックがあふれる。
-const INTERPRETER_LOOP: &str = "wasmi = { version = \"2.0\", features = [\"simd\", \"portable-dispatch\"] }";
+/// 実行器の release の作り方。
+const INTERPRETER_UNIT: &str = "codegen-units = 1\n";
 /// z3 への問いの終わり (ビット列用の解き方 qfbv)。
 const SMT_CHECK: &str = "const CHECK: &str = \"(check-sat-using qfbv)\\n\";";
 /// z3 を呼ぶ試験の道具。
@@ -416,9 +416,9 @@ fn fast_tests(repo: &Repo, report: &mut Report) {
         if !workspace.contains(&format!("[profile.test.package.{name}]\n{INTERPRETER_PROFILE}")) {
             report.add(WORKSPACE_TOML, 1, format!("{name} を試験で速い形に作っていない ([profile.test.package.{name}] の opt-level = 2・debug-assertions = false・codegen-units = 1)"));
         }
-    }
-    if !workspace.contains(INTERPRETER_LOOP) {
-        report.add(WORKSPACE_TOML, 1, format!("wasmi の命令の回し方が輪に決まっていない (`{INTERPRETER_LOOP}`)"));
+        if !workspace.contains(&format!("[profile.release.package.{name}]\n{INTERPRETER_UNIT}")) {
+            report.add(WORKSPACE_TOML, 1, format!("{name} を release で一つの単位で作っていない (命令を読む関数を輪に埋め込めず、体験版と性能の数が 4 倍重くなる。[profile.release.package.{name}] の codegen-units = 1)"));
+        }
     }
     let smt = repo.text(crate::ssa::SMT_RS);
     if !smt.contains(SMT_CHECK) {
@@ -475,7 +475,7 @@ pub(crate) const TEST_BUDGET: Rule = Rule {
         |repo| repo.edit(WORKSPACE_TOML, |text| text.replace("[profile.test.package.wasmi_ir]\nopt-level = 2\n", "[profile.test.package.wasmi_ir]\n")),
         |repo| repo.edit(WORKSPACE_TOML, |text| text.replace("[profile.test.package.wasmi_core]\nopt-level = 2\ndebug-assertions = false\n", "[profile.test.package.wasmi_core]\nopt-level = 2\n")),
         |repo| repo.edit(WORKSPACE_TOML, |text| text.replace("codegen-units = 1\n[profile.test.package.wasmi_ir]", "[profile.test.package.wasmi_ir]")),
-        |repo| repo.edit(WORKSPACE_TOML, |text| text.replace(", \"portable-dispatch\"", "")),
+        |repo| repo.edit(WORKSPACE_TOML, |text| text.replace("[profile.release.package.wasmi_ir]\ncodegen-units = 1\n", "")),
         |repo| repo.edit(crate::ssa::SMT_RS, |text| text.replace("float::asked(&out, CHECK)", "float::asked(&out, \"(check-sat)\\n\")")),
         |repo| repo.edit(SMT_HARNESS, |text| text.replace("queries.chunks(size)", "queries.chunks(queries.len().max(1))")),
     ],

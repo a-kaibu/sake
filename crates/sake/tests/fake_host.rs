@@ -13,7 +13,7 @@ mod fake_host {
     use proptest::prelude::*;
     use super::storage::creates;
     use sake_host_fake::{Behavior, FakeHost};
-    use sake::host::{Clock, Console, Ready, Control, Create, FileToken, Frame, HostPath, Input, InputEvent, OpenHow, Output, Screen, Sound, SoundFormat, SoundStream, Speaker, Namespace, Transfers, StorageError, Stream, Work};
+    use sake::host::{Clock, Console, Ready, Control, Create, FileToken, Frame, HostPath, Input, InputEvent, OpenHow, Output, Screen, Sound, SoundFormat, SoundSample, SoundStream, Speaker, Namespace, Transfers, StorageError, Stream, Work};
 
     /// 置く名前 (大文字と小文字を変えて使う)。`d/b` があるので `d` はディレクトリ。
     const NAMES: [&str; 4] = ["a", "d/b", "c", "x/y"];
@@ -132,7 +132,7 @@ mod fake_host {
                     if to_err { self.err.extend_from_slice(&bytes) } else { self.out.extend_from_slice(&bytes) }
                 }
                 Op::SoundOpen { stream, rate } => {
-                    let sound = Sound::Open { stream: SoundStream(stream), format: SoundFormat { rate, channels: 1, bits: 16 } };
+                    let sound = Sound::Open { stream: SoundStream(stream), format: SoundFormat { rate, channels: 1, sample: SoundSample::Signed16 } };
                     host.sound(sound.clone());
                     self.outputs.push(Output::Sound(sound));
                     // 2 秒分の 16 ビットのモノラル。

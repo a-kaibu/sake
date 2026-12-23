@@ -644,16 +644,15 @@ impl Speaker for FakeHost {
     fn sound(&mut self, sound: Sound) {
         match &sound {
             Sound::Open { stream, format } => {
-                let bytes = format.rate.saturating_mul(u32::from(format.channels)).saturating_mul(u32::from(format.bits / 8)).saturating_mul(RING_SECONDS);
-                let silence = if format.bits == 8 { 0x80 } else { 0 };
-                self.rings.insert(*stream, Ring::new(host_len(bytes), silence));
+                let bytes = format.rate.saturating_mul(u32::from(format.channels)).saturating_mul(u32::from(format.sample.bytes())).saturating_mul(RING_SECONDS);
+                self.rings.insert(*stream, Ring::new(host_len(bytes), format.sample.silence()));
             }
             Sound::Play { stream, bytes, .. } => {
                 if let Some(ring) = self.rings.get_mut(stream) {
                     ring.push(bytes);
                 }
             }
-            Sound::Music { .. } | Sound::Close { .. } | Sound::Volume { .. } => {}
+            Sound::Music { .. } | Sound::Speed { .. } | Sound::Close { .. } | Sound::Volume { .. } => {}
         }
         self.outputs.push(Output::Sound(sound));
     }

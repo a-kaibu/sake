@@ -104,6 +104,14 @@ class TrialBenchTest(unittest.TestCase):
             self.write_summary(SUMMARY + changed)
             self.assertEqual(self.run_check(), 1, changed)
 
+    def test_counts_that_follow_placement_may_move_a_little(self):
+        for key, by in [(key, 100_000 * per // 1000) for key, per in trial_bench.PLACED.items()] + [(key, trial_bench.STEP_SLACK) for key in trial_bench.STEPS]:
+            self.write_summary(SUMMARY + f"{key} 100000\n")
+            self.run_check(update=True)
+            for moved, expected in [(by, 0), (-by, 0), (by + 1, 1), (-by - 1, 1)]:
+                self.write_summary(SUMMARY + f"{key} {100000 + moved}\n")
+                self.assertEqual(self.run_check(), expected, (key, moved))
+
     def test_wall_times_are_not_compared(self):
         self.run_check(update=True)
         self.write_summary(SUMMARY.replace("time.total_ns 123", "time.total_ns 999").replace("frame_gap_wall.p50 77", "frame_gap_wall.p50 1"))
@@ -131,12 +139,22 @@ class TrialBenchTest(unittest.TestCase):
             trials = [{"sha": sha} for sha in ("new", "a", "b")]
             self.assertEqual([trial["sha"] for trial in trial_bench.longest_first(trials, folder)], ["b", "a", "new"])
 
+    def test_chosen_trials(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for sha, calls in (("a", 9), ("b", 10), ("c", 1)):
+                with open(os.path.join(folder, f"{sha}.tsv"), "w", encoding="utf-8") as file:
+                    file.write(f"# 数\t値\nstat.jit.calls\t{calls}\n")
+            trials = [{"sha": sha} for sha in ("a", "b", "c")]
+            for only, wanted in (("", "abc"), ("ALL", "abc"), ("b", "b"), ("c a", "ac"), ("SAMPLE", "ac"), ("SAMPLE b", "abc")):
+                self.assertEqual("".join(trial["sha"] for trial in trial_bench.chosen(trials, folder, only)), wanted, only)
+            with self.assertRaises(ValueError):
+                trial_bench.chosen(trials, folder, "a gone")
+
     def test_every_row_needs_a_cross_prefix_within_its_steps(self):
         trials = trial_bench.read_trials(self.trials)
-        self.assertEqual(trial_bench.rows(trials, "cross", ""), ["abc\t932\t50\t1280x720\tgame.exe"])
-        self.assertEqual(trial_bench.rows(trials, "steps", "abc"), ["abc\t932\t100\t1280x720\tgame.exe"])
-        self.assertEqual(trial_bench.rows(trials, "cross", "other"), [])
-        self.assertEqual([trial_bench.rows(trials, "cross", "", share)[0].split("\t")[2] for share in (4, 1000)], ["12", "1"])
+        self.assertEqual(trial_bench.rows(trials, "cross"), ["abc\t932\t50\t1280x720\tgame.exe"])
+        self.assertEqual(trial_bench.rows(trials, "steps"), ["abc\t932\t100\t1280x720\tgame.exe"])
+        self.assertEqual([trial_bench.rows(trials, "cross", share)[0].split("\t")[2] for share in (4, 1000)], ["12", "1"])
         for cross in ["no", "yes", "0", "101", ""]:
             with open(self.trials, "w", encoding="utf-8") as file:
                 file.write(TRIALS.replace("\t50\t", f"\t{cross}\t"))

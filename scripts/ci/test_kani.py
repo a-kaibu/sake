@@ -116,7 +116,7 @@ class Driver(Sources):
         self.write("bin/cargo", f"#!{sys.executable}\nimport json, os, sys\nargs = sys.argv[1:]\n"
                    "picked = [name for at, name in enumerate(args) if args[at - 1] == '--harness']\n"
                    f"assert not set({spied.split()!r}) & set(os.environ)\n"
-                   "open(os.environ['SPY'], 'a').write(' '.join(args[:3] + picked) + '\\n')\n"
+                   "open(os.environ['SPY'], 'a').write(' '.join(args[:3] + picked + ['build'] * ('--only-codegen' in args)) + '\\n')\n"
                    f"names = [n for n in picked or {NAMES!r} if n != {dropped!r}]\ncount = len(names)\n"
                    "if '--only-codegen' in args: sys.exit()\n"
                    "json.dump({'verification_results': {'summary': {'total_harnesses': count, 'executed': count, 'successful': count, 'failed': 0,"
@@ -133,17 +133,17 @@ class Driver(Sources):
 
     LEDGER = "first\t1\t全て\nsecond\t1\t全て\nthird\t1\t全て\nin_c\t4\t全て\n"
 
-    def test_one_call_per_crate_runs_every_proof(self):
+    def test_each_crate_is_compiled_once_and_solved_once(self):
         done, calls = self.drive(self.LEDGER)
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual(calls, ["kani -p a"])
+        self.assertEqual(calls, ["kani -p a build", "kani -p a"])
         self.assertIn("4 個の証明が成功した", done.stdout)
 
     def test_the_build_compiles_one_proof_of_each_crate_and_solves_nothing(self):
         self.write("crates/b/src/proofs.rs", "#[kani::proof]\nfn fourth() {}\n")
         done, calls = self.drive(self.LEDGER, "build")
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual(calls, [f"kani -p a {NAMES[0]}", "kani -p b proofs::fourth"])
+        self.assertEqual(calls, [f"kani -p a {NAMES[0]} build", "kani -p b proofs::fourth build"])
         self.assertEqual(done.stdout, "")
 
     def test_the_compiler_does_not_get_the_settings_of_other_builds(self):
@@ -164,15 +164,26 @@ class Driver(Sources):
         affected.write_map(self.root / affected.KANI_MAP, {f"a {NAMES[0]}": {f}, f"a {NAMES[1]}": {f, g}, f"a {NAMES[2]}": {g}}, "x")
         done, calls = self.drive(self.LEDGER, "HEAD^")
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual(calls, [f"kani -p a {NAMES[0]} {NAMES[1]}"])
+        self.assertEqual(calls, [f"kani -p a {NAMES[0]} {NAMES[1]} build", f"kani -p a {NAMES[0]} {NAMES[1]}"])
         self.assertIn("2 個の証明が成功した", done.stdout)
         # 表に無い証明 (表を作った後に足したもの) は、いつも解く。
         affected.write_map(self.root / affected.KANI_MAP, {f"a {NAMES[0]}": {g}, f"a {NAMES[1]}": {g}}, "x")
         _, calls = self.drive(self.LEDGER, "HEAD^")
-        self.assertEqual(calls, [f"kani -p a {NAMES[2]}"])
+        self.assertEqual(calls, [f"kani -p a {NAMES[2]} build", f"kani -p a {NAMES[2]}"])
         (self.root / affected.KANI_MAP).unlink()
         done, calls = self.drive(self.LEDGER, "HEAD^")
-        self.assertEqual(calls, ["kani -p a"])
+        self.assertEqual(calls, ["kani -p a build", "kani -p a"])
+
+    def test_a_c_proof_runs_only_when_a_file_it_includes_changed(self):
+        self.write("guest/crt/proofs/one.c", '#include "../deep/a.c"\n/* cbmc::proof */\nvoid one(void) {\n')
+        self.write("guest/crt/proofs/two.c", "/* cbmc::proof */\nvoid two(void) {\n")
+        self.write("guest/crt/deep/a.c", '#  include "b.h"\n')
+        self.write("guest/crt/deep/b.h", "")
+        c = {"one": self.root / "guest/crt/proofs/one.c", "two": self.root / "guest/crt/proofs/two.c"}
+        for files, names in ((["guest/crt/deep/b.h"], {"one"}), (["guest/crt/proofs/two.c"], {"two"}), (["guest/crt/deep/c.c", "README.md"], set()),
+                             (["guest/crt/deep/a.c", "guest/crt/proofs/two.c"], {"one", "two"}), (["scripts/ci/kani.py"], {"one", "two"})):
+            with self.subTest(files):
+                self.assertEqual(set(kani.concerned(self.root, files, c)), names)
 
     def test_a_dropped_proof_a_failed_c_proof_and_an_unlisted_proof_fail(self):
         for title, given in {"dropped": {"ledger": self.LEDGER, "dropped": NAMES[1]},

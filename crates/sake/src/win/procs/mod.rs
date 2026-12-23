@@ -6,8 +6,8 @@
 //!
 //! システム全体のもの (ウィンドウとメッセージ、GDI、入力文脈、レジストリ、名前つきのカーネルオブジェクトの
 //! 名前空間と mutex) は入れ替えない。kernel32 の欄のうち名前空間 (`objects`)・mutex (`mutexes`)・写像 (`mappings`、名前は
-//! 名前空間にある)・読み込みの途中の写像 (`section_reads`、同じファイルを他のプロセスが書くか移せば効く) はシステム全体なので、入れ替えた後で戻す ([`Windows::exchange`])。休んでいるプロセスの `Kernel32` の
-//! その四つの欄は使わない (空のまま)。
+//! 名前空間にある)・コンソール (`consoles`)・読み込みの途中の写像 (`section_reads`、同じファイルを他のプロセスが書くか移せば効く) はシステム全体なので、入れ替えた後で戻す ([`Windows::exchange`])。休んでいるプロセスの `Kernel32` の
+//! その五つの欄は使わない (空のまま)。
 
 use std::collections::BTreeMap;
 
@@ -67,6 +67,7 @@ use super::{
 };
 use crate::end::End;
 use super::handles::Object;
+use super::kernel32::affinity::Mask;
 use super::kernel32::mapping;
 use super::kernel32::objects::Shared;
 use super::Env;
@@ -81,12 +82,21 @@ pub(super) struct Procs {
     pub(super) parked: BTreeMap<ProcessId, Parked>,
     /// 次に作るプロセスのプロセス ID。
     pub(super) next_pid: u32,
-    /// 回収された子のプロセスの終了コード (親のハンドルが問う)。
-    pub(super) ended: BTreeMap<ProcessId, u32>,
+    /// 回収された子のプロセス (親のハンドルが問う)。
+    pub(super) ended: BTreeMap<ProcessId, Ended>,
     /// ゲストから見える音の出力装置 (新しいプロセスの winmm の始めの状態)。
     pub(super) speakers: crate::run::Speakers,
     /// 始まりから全てのプロセスが使った CPU の時間 (ナノ秒)。
     busy: u64,
+}
+
+/// 回収された子のプロセスの、ハンドルが残る間に答えるもの。
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Ended {
+    /// 終了コード。
+    code: u32,
+    /// 終わったときの CPU の割り当て (guest/termproc.golden の child.ended.kept)。
+    affinity: Mask,
 }
 
 impl Procs {
@@ -196,7 +206,7 @@ impl Windows {
     /// 全てのプロセスで一つなので動いている側に残す。
     ///
     /// # 契約
-    /// - 後: プロセスごとの欄と `parked` の中身が入れ替わる。kernel32 の名前空間と mutex と写像と、変化の通知と周期のタイマの表は元のまま @test(sake::guests chgchild::the_default_host_matches_windows)
+    /// - 後: プロセスごとの欄と `parked` の中身が入れ替わる。kernel32 の名前空間と mutex と写像とコンソールと、変化の通知と周期のタイマの表は元のまま @test(sake::guests chgchild::the_default_host_matches_windows)
     /// - 変える: self, parked
     pub(super) const fn exchange(&mut self, parked: &mut Parked) {
         // 欄を全て並べる (`..` を書かない)。DLL の状態を足すと、プロセスごとか共有かを決めるまでコンパイルが通らない。
@@ -268,6 +278,7 @@ impl Windows {
         core::mem::swap(&mut self.kernel32.mutexes, &mut parked.kernel32.mutexes);
         core::mem::swap(&mut self.kernel32.mappings, &mut parked.kernel32.mappings);
         core::mem::swap(&mut self.kernel32.pipes, &mut parked.kernel32.pipes);
+        core::mem::swap(&mut self.kernel32.consoles, &mut parked.kernel32.consoles);
         core::mem::swap(&mut self.kernel32.section_reads, &mut parked.kernel32.section_reads);
         core::mem::swap(&mut self.winmm, &mut parked.winmm);
         core::mem::swap(&mut self.avrt, &mut parked.avrt);
@@ -445,7 +456,7 @@ impl Windows {
     ///
     /// # 契約
     /// - 拒む: 最初のプロセスなら内部の不変条件の違反 (何も変えない)
-    /// - 後: `process` の状態が無く、終了コードを覚える @test(sake::guests childproc::the_default_host_matches_windows)
+    /// - 後: `process` の状態が無く、終了コードと CPU の割り当てを覚える @test(sake::guests childproc::the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 変えうる self — 最初のプロセスへ入れ替えた後で止まる
     pub(crate) fn forget_process(&mut self, process: ProcessId) -> Result<(), End> {
@@ -458,7 +469,7 @@ impl Windows {
         }
         self.user32.raw_inputs.remove(&process);
         if let Some(parked) = self.procs.parked.remove(&process) {
-            self.procs.ended.insert(process, parked.core.exit.unwrap_or(0));
+            self.procs.ended.insert(process, Ended { code: parked.core.exit.unwrap_or(0), affinity: parked.core.records.fresh().mask() });
         }
         Ok(())
     }
@@ -518,8 +529,37 @@ impl Windows {
     pub(crate) fn process_exit_code(&self, process: ProcessId) -> Result<Option<u32>, End> {
         match self.core_of(process) {
             Some(core) => Ok(core.exit),
-            None => self.procs.ended.get(&process).copied().map(Some).ok_or(state("終了の記録の無いプロセス")),
+            None => self.procs.ended.get(&process).map(|ended| Some(ended.code)).ok_or(state("終了の記録の無いプロセス")),
         }
+    }
+
+    /// `process` を走らせてよい CPU。終わったプロセスは終わったときのもの。
+    ///
+    /// # 契約
+    /// - 拒む: 状態も終了の記録も無いプロセスなら内部の不変条件の違反
+    /// - 後: 最後に [`Windows::confine_process`] で置いたマスク (置いていなければ見せる CPU の全て) @test(sake::guests termproc::the_default_host_matches_windows)
+    pub(in crate::win) fn process_affinity(&self, process: ProcessId) -> Result<Mask, End> {
+        match self.core_of(process) {
+            Some(core) => Ok(core.records.fresh().mask()),
+            None => self.procs.ended.get(&process).map(|ended| ended.affinity).ok_or(state("終了の記録の無いプロセス")),
+        }
+    }
+
+    /// 動いている `process` と、その全てのスレッドを走らせてよい CPU を `mask` にする。
+    ///
+    /// # 契約
+    /// - 拒む: 状態の無いプロセスなら内部の不変条件の違反
+    /// - 後: `process` の新しいスレッドと今のスレッドの割り当てが `mask` @test(sake::guests termproc::the_default_host_matches_windows) @test(sake::guests kernmisc::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    pub(in crate::win) fn confine_process(&mut self, process: ProcessId, mask: Mask) -> Result<(), End> {
+        if self.core.process == process {
+            self.core.records.confine(mask);
+            return Ok(());
+        }
+        let Some(parked) = self.procs.parked.get_mut(&process) else { return Err(state("状態の無いプロセス")) };
+        parked.core.records.confine(mask);
+        Ok(())
     }
 
     /// `process` の最初のスレッド (ID はプロセス ID から決まる) の終了コード。動いていれば `None`。

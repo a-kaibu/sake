@@ -271,8 +271,9 @@ static void sizing(void) {
     CloseThreadpoolWork(work);
 }
 
-/* 自分の置き場 `pool` に四つ頼み、同時に動く数を書く。 */
-static void together(const char *name) {
+/* 自分の置き場 `pool` に四つ頼み、同時に動く数を書く。`expected` 個までは長く待ち (スレッドを作るのが遅れることがある)、それより多く動かないことを
+ * 短く待って確かめる。 */
+static void together(const char *name, DWORD expected) {
     Environ given = in_pool();
     HANDLE work = CreateThreadpoolWork(blocks, NULL, &given);
     DWORD i;
@@ -282,7 +283,7 @@ static void together(const char *name) {
     for (i = 0; i < 4; i++) {
         SubmitThreadpoolWork(work);
     }
-    while (WaitForSingleObject(entered, ran < 1 ? SOON : QUIET) == 0) {
+    while (WaitForSingleObject(entered, ran < expected ? SOON : QUIET) == 0) {
         ran++;
     }
     line(name, ran);
@@ -297,15 +298,15 @@ static void together(const char *name) {
 static void bounding(void) {
     pool = CreateThreadpool(NULL);
     SetThreadpoolThreadMaximum(pool, 1);
-    together("bound.most1");
+    together("bound.most1", 1);
     SetLastError(MARK);
     say("bound.least3", SetThreadpoolThreadMinimum(pool, 3));
-    together("bound.least3.after_most1");
+    together("bound.least3.after_most1", 3);
     SetThreadpoolThreadMaximum(pool, 2);
-    together("bound.most2.after_least3");
+    together("bound.most2.after_least3", 3);
     SetLastError(MARK);
     say("bound.least0", SetThreadpoolThreadMinimum(pool, 0));
-    together("bound.least0");
+    together("bound.least0", 2);
     CloseThreadpool(pool);
 }
 

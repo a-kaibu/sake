@@ -739,8 +739,81 @@ pub struct SoundFormat {
     pub rate: u32,
     /// チャンネル数。
     pub channels: u16,
-    /// 一サンプルのビット数 (8 か 16)。
-    pub bits: u16,
+    /// 一サンプルの表し方。
+    pub sample: SoundSample,
+}
+
+/// 一サンプルの表し方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SoundSample {
+    /// 0x80 を無音とする符号無しの 8 ビット。
+    Unsigned8,
+    /// 符号付きの 16 ビット (小さい端から)。
+    Signed16,
+    /// 1.0 を最大の振幅とする単精度の浮動小数点 (小さい端から)。範囲の外の値は、混ぜた後でホストが丸める。
+    Float32,
+}
+
+impl SoundSample {
+    /// 一サンプルのバイト数。
+    ///
+    /// # 契約
+    /// - 後: 表し方ごとの 1・2・4 @test(sake::gui gui::the_gui_scenario_matches_windows)
+    #[must_use]
+    #[flux_rs::spec(fn(Self) -> u16{v: 1 <= v && v <= 4})]
+    pub const fn bytes(self) -> u16 {
+        match self {
+            SoundSample::Unsigned8 => 1,
+            SoundSample::Signed16 => 2,
+            SoundSample::Float32 => 4,
+        }
+    }
+
+    /// 無音のバイト。
+    ///
+    /// # 契約
+    /// - 後: 符号無しの 8 ビットなら 0x80、他は 0 @test(the_fake_host_follows_the_model)
+    #[must_use]
+    ///
+    /// 篩型で絞らない: 決まった二つの値のどちらか (表を引くだけ)
+    #[flux_rs::spec(fn(Self) -> u8)]
+    pub const fn silence(self) -> u8 {
+        match self {
+            SoundSample::Unsigned8 => 0x80,
+            SoundSample::Signed16 | SoundSample::Float32 => 0,
+        }
+    }
+}
+
+/// 流れを鳴らす速さ: 形式の周波数に掛ける、有限の正の単精度の数。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SoundSpeed(u32);
+
+impl SoundSpeed {
+    /// 形式の周波数のまま。
+    pub const NORMAL: SoundSpeed = SoundSpeed(0x3F80_0000);
+
+    /// 速さ `ratio`。
+    ///
+    /// # 契約
+    /// - 拒む: 有限の正の数でなければ `None`
+    /// - 後: `ratio` をそのまま持つ速さ @test(sake::trace sound_formats_and_speeds_are_read_back)
+    ///
+    /// 篩型で絞らない: 値はどの値でも (有限の正の数でなければ拒む)
+    #[must_use]
+    #[flux_rs::spec(fn(f32) -> Option<SoundSpeed>)]
+    pub fn new(ratio: f32) -> Option<SoundSpeed> {
+        (ratio.is_finite() && ratio > 0.0).then(|| SoundSpeed(ratio.to_bits()))
+    }
+
+    /// 周波数に掛ける数。
+    ///
+    /// # 契約
+    /// - 後: 作ったときの数 @test(sake::trace sound_formats_and_speeds_are_read_back)
+    #[must_use]
+    pub const fn ratio(self) -> f32 {
+        f32::from_bits(self.0)
+    }
 }
 
 /// 互換層が鳴らした音。仮想の時計で消費した順に、消費した時刻とともに渡す。
@@ -773,6 +846,14 @@ pub enum Sound {
         from: Duration,
         /// 標準 MIDI ファイル (SMF、RMID の RIFF を含む) の全体。
         file: Vec<u8>,
+    },
+    /// 流れを鳴らす速さを変えた。ホストは、これから渡すサンプルを、形式の周波数に速さを掛けた周波数で鳴らす (開いたときは
+    /// [`SoundSpeed::NORMAL`])。周波数の変換はホストの仕事。
+    Speed {
+        /// 流れ。
+        stream: SoundStream,
+        /// 速さ。
+        speed: SoundSpeed,
     },
     /// 流れを閉じた。
     Close {
