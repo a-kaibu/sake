@@ -2,11 +2,11 @@
 
 use crate::win::cases::DdrawCase;
 use super::super::api::{DD_OK, read_in, write_out};
-use super::super::life::{make, maker};
+use super::super::refs::{draw_version, new_object, owned};
 use super::super::Kind;
 use super::render::{parse_vertices, remap_by_indices, render};
 use super::xyz::{XyzDrawArgs, draw_xyz_primitive, xyz_transform};
-use super::{d3d7_device, device7, fvf_stride, vertex_buffer};
+use super::{d3d7_owner, device7, fvf_stride, vertex_buffer};
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::ddraw::Ddraw;
@@ -16,18 +16,21 @@ use crate::win::{Reply, state};
 
 /// # 契約
 /// - 拒む: IDirect3D7 のオブジェクトでない、読めない desc、作れないメモリなら `End`
-/// - 後: 頂点バッファを参照の数 1 で作って番地を書く。頂点の数 0 は E_INVALIDARG、FVF 0・大きすぎる desc も
+/// - 後: 頂点バッファを参照の数 1 で作って番地を書く。頂点の数 0 と、IDirectDraw・2 から求めた IDirect3D7 は E_INVALIDARG、FVF 0・大きすぎる desc も
 ///   通る (実機: d3d7vb.golden)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作る途中で止まる。オブジェクトは覚えない
-/// - 順序: メモリを用意してからオブジェクトを覚える
+/// - 順序: メモリを用意し、IDirect3D7 の持ち主の参照を増やしてからオブジェクトを覚える
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn create_vertex_buffer(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, out, unused): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3D7::CreateVertexBuffer";
-    d3d7_device(ctx, API, this)?;
-    let maker = maker(ctx.dll(), API, this)?;
+    let maker = d3d7_owner(ctx, API, this)?;
+    // 実機: IDirectDraw・2 から求めた IDirect3D7 は頂点バッファを作れない (ddshare.golden の vertices)。
+    if !draw_version(ctx.dll(), API, maker)?.held() {
+        return Ok(Reply::Return(E_INVALIDARG_VB));
+    }
     let bytes = read_in(ctx, API, desc, 16)?;
     let numverts = crate::win::api::le_i32_at(&bytes, 3).cast_unsigned();
     let fvf = crate::win::api::le_i32_at(&bytes, 2).cast_unsigned();
@@ -38,8 +41,9 @@ pub(in crate::win::ddraw) fn create_vertex_buffer(ctx: &mut Ctx<'_, '_, Ddraw>, 
     let size = stride.checked_mul(numverts).ok_or(unsupported(API, DdrawCase::VertexBufferTooLarge))?;
     let reserved = PageLen::covering(size).ok_or(unsupported(API, DdrawCase::VertexBufferTooLarge))?;
     let base = super::super::needs::allocate_pixels(ctx, reserved)?;
-    let kind = Kind::VertexBuffer7(super::super::VertexBuffer7 { fvf, numverts, memory: base.get() });
-    let addr = make(ctx, API, maker, &super::super::vtables::IDIRECT3DVERTEXBUFFER7, kind)?;
+    let owner = owned(ctx, API, maker, 1)?;
+    let kind = Kind::VertexBuffer7(super::super::VertexBuffer7 { owner, fvf, numverts, memory: base.get() });
+    let addr = new_object(ctx, &super::super::vtables::IDIRECT3DVERTEXBUFFER7, kind)?;
     write_out(ctx, API, out, &addr.to_le_bytes())?;
     let _ = unused;
     Ok(Reply::Return(DD_OK))
