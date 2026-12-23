@@ -7,6 +7,8 @@ use crate::win::Reply;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::gdi32::Hgdi;
+use crate::win::gdi32::draw::{self, Grain, Place, Share, Side, Stamp};
+use crate::win::gdi32::surface::Rgb;
 use crate::win::gdi32::packed::Pixels;
 use crate::win::kernel32::heap;
 use crate::win::user32::Hwnd;
@@ -182,4 +184,143 @@ pub(super) fn subclass(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: Hwnd) -> Result<Op
 pub(super) fn absent(ctx: &Ctx<'_, '_, Comctl32>, hwnd: Hwnd) -> Result<Option<WinError>, End> {
     let user = &ctx.view().user32;
     if user.window(hwnd.0).is_some() { Ok(None) } else { crate::win::user32::imewnd::absent(user, hwnd.0).map(Some) }
+}
+
+/// [`draw::make_strip`] を頼む。
+///
+/// # 契約
+/// - 拒む: ビットマップを作れなければ `End`
+/// - 後: 画素が全て 0 の帯のビットマップ @test(sake::guests imageops::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる
+///
+/// 篩型で絞らない: 大きさと座標はどの値でも (gdi32 が断るか切る)
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, Grain, (u32, u32)) -> Result<Hgdi, End>)]
+pub(super) fn make_strip(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, grain: Grain, size: (u32, u32)) -> Result<Hgdi, End> {
+    let at_guest = ctx.at();
+    let (win, env) = ctx.whole();
+    draw::make_strip(&mut Ctx::new(win, env, at_guest), api, grain, size)
+}
+
+/// [`draw::stamp_strip`] を頼む。
+///
+/// # 契約
+/// - 拒む: 写せないビットマップと DC は `End`
+/// - 後: ビットマップの一部を写した @test(sake::guests imageops::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる
+///
+/// 篩型で絞らない: 大きさと座標はどの値でも (gdi32 が断るか切る)
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, Side, Side, Place, Stamp) -> Result<(), End>)]
+pub(super) fn stamp_strip(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, onto: Side, source: Side, place: Place, stamp: Stamp) -> Result<(), End> {
+    let at_guest = ctx.at();
+    let (win, env) = ctx.whole();
+    draw::stamp_strip(&mut Ctx::new(win, env, at_guest), api, onto, source, place, stamp)
+}
+
+/// [`draw::tint_strip`] を頼む。
+///
+/// # 契約
+/// - 拒む: 読み書きできないビットマップは `End`
+/// - 後: マスクの白い画素が `color` @test(sake::guests imageops::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる
+///
+/// 篩型で絞らない: 大きさと座標はどの値でも (gdi32 が断るか切る)
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, Hgdi, Hgdi, Place, Rgb) -> Result<(), End>)]
+pub(super) fn tint_strip(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, bitmap: Hgdi, mask: Hgdi, place: Place, color: Rgb) -> Result<(), End> {
+    let at_guest = ctx.at();
+    let (win, env) = ctx.whole();
+    draw::tint_strip(&mut Ctx::new(win, env, at_guest), api, bitmap, mask, place, color)
+}
+
+/// [`draw::mix_strip`] を頼む。
+///
+/// # 契約
+/// - 拒む: 読み書きできないビットマップは `End`
+/// - 後: 写した画素が `other` (`None` なら写す先の画素) と混ぜた色 @test(sake::guests imageops::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる
+///
+/// 篩型で絞らない: 大きさと座標はどの値でも (gdi32 が断るか切る)
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, Hgdi, Place, Option<Rgb>, Share) -> Result<(), End>)]
+pub(super) fn mix_strip(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, bitmap: Hgdi, place: Place, other: Option<Rgb>, share: Share) -> Result<(), End> {
+    let at_guest = ctx.at();
+    let (win, env) = ctx.whole();
+    draw::mix_strip(&mut Ctx::new(win, env, at_guest), api, bitmap, place, other, share)
+}
+
+/// [`draw::strip_pixels`] を頼む。
+///
+/// # 契約
+/// - 拒む: 読めないビットマップは `End`
+/// - 後: 矩形の画素の生の値 (外は `None`) @test(sake::guests imageextra::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる
+///
+/// 篩型で絞らない: 座標はどの値でも (外は `None`)
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, Hgdi, [i32; 4]) -> Result<Vec<Option<u32>>, End>)]
+pub(super) fn strip_pixels(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, bitmap: Hgdi, area: [i32; 4]) -> Result<Vec<Option<u32>>, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    draw::strip_pixels(&mut Ctx::new(win, env, at), api, bitmap, area)
+}
+
+/// [`draw::edit_strip`] を頼む。
+///
+/// # 契約
+/// - 拒む: 読み書きできないビットマップは `End`
+/// - 後: 矩形の画素が `pixel` の値 @test(sake::guests imageops::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる
+///
+/// 篩型で絞らない: 座標はどの値でも (外は変えない)
+#[flux_rs::spec(fn<F>(&mut Ctx<Comctl32>, &str, Hgdi, [i32; 4], F) -> Result<(), End>)]
+pub(super) fn edit_strip<F: FnMut(u32, u32, u32) -> u32>(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, bitmap: Hgdi, area: [i32; 4], pixel: F) -> Result<(), End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    draw::edit_strip(&mut Ctx::new(win, env, at), api, bitmap, area, pixel)
+}
+
+/// [`draw::strip_size`] を頼む。
+///
+/// # 契約
+/// - 拒む: ビットマップでないハンドルは `End`
+/// - 後: 幅と高さ @test(sake::guests imageops::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, Hgdi) -> Result<(u32, u32), End>)]
+pub(super) fn strip_size(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, bitmap: Hgdi) -> Result<(u32, u32), End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    draw::strip_size(&Ctx::new(win, env, at), api, bitmap)
+}
+
+/// [`draw::holds_color`] を頼む。
+///
+/// # 契約
+/// - 拒む: ビットマップでないハンドルは `End`
+/// - 後: 色がそのまま入れば真 @test(sake::guests imageextra::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, Hgdi, Rgb) -> Result<bool, End>)]
+pub(super) fn holds_color(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, bitmap: Hgdi, color: Rgb) -> Result<bool, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    draw::holds_color(&Ctx::new(win, env, at), api, bitmap, color)
+}
+
+/// システムの色 `index` (COLORREF)。
+///
+/// # 契約
+/// - 後: GetSysColor の色 @test(sake::guests imageops::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表の外は 0)
+#[flux_rs::spec(fn(u8) -> u32)]
+pub(super) fn system_color(index: u8) -> u32 {
+    crate::win::user32::syscolor::system_color(index).colorref()
 }
