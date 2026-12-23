@@ -329,6 +329,8 @@ pub(crate) fn then(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, then:
         Then::D3dEnumFormats { target, context, next } => crate::win::ddraw::d3d::returned_formats(thread, target, context, next, result),
         Then::DDrawEnumSurfaces(walk) => crate::win::ddraw::search::enum_surfaces_returned(&mut Ctx::new(win, env, at), walk, result),
         Then::DDrawEnumModes { target, context, next, listing } => crate::win::ddraw::modes::enum_modes_returned(target, context, next, listing, result),
+        Then::Mapping(mapping) => crate::win::dwrite::mapchars::source_answered(&mut Ctx::new(win, env, at), mapping, result, contents),
+        Then::Turning(turns) => crate::win::dwrite::grips::turned(&mut Ctx::new(win, env, at), turns),
         Then::Sink(sink) => crate::win::dwrite::outline::next_stroke(&mut Ctx::new(win, env, at), sink),
         Then::Texts { target, rest } => Ok(crate::win::kernel32::text_calls::returned(target, rest, result)),
         Then::Reports { target, rest, value } => Ok(crate::win::d3d9::validator::reported(target, rest, value)),

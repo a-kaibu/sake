@@ -1,6 +1,6 @@
-//! パイプの大きさと覗き見の数 ([`room`]・[`message_left`]) の性質。Windows 実機との照合は guest/pipe.c の縦断試験。
+//! パイプの大きさと覗き見の数 ([`room`]・[`message_left`])、番号、権利の性質。Windows 実機との照合は guest/pipe.c の縦断試験。
 
-use super::{PipeKey, message_left, room};
+use super::{LinkKey, Rights, message_left, room};
 
 /// どの大きさのパイプにも置ける場所があり、「メッセージの残り」は見たバイト数と足して 0 になる。
 #[kani::proof]
@@ -17,6 +17,18 @@ fn pipe_numbers() {
 #[kani::unwind(1)]
 fn pipe_file_numbers() {
     let (one, other): (u32, u32) = (kani::any(), kani::any());
-    assert_ne!(PipeKey(one).number(), 0);
-    assert_eq!(PipeKey(one).number() == PipeKey(other).number(), one == other);
+    assert_ne!(LinkKey(one).number(), 0);
+    assert_eq!(LinkKey(one).number() == LinkKey(other).number(), one == other);
+}
+
+/// 権利の和はどちらの権利も持ち、どちらにも無い権利は持たない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn pipe_rights() {
+    let (one, other, third) = (Rights(kani::any()), Rights(kani::any()), Rights(kani::any()));
+    let both = one.with(other);
+    assert!(both.has(one) && both.has(other));
+    if third.0.is_power_of_two() && both.has(third) {
+        assert!(one.has(third) || other.has(third));
+    }
 }

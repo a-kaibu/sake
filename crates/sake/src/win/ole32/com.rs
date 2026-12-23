@@ -241,6 +241,10 @@ pub static INTERFACES: &[&Interface] = &[
     &crate::win::dwrite::fontvtables::IDWRITEFONTFAMILY_UNKNOWN,
     &crate::win::dwrite::fontvtables::IDWRITELOCALIZEDSTRINGS_UNKNOWN,
     &crate::win::dwrite::fontvtables::IDWRITELOCALFONTFILELOADER_UNKNOWN,
+    &crate::win::dwrite::layoutvtables::IDWRITETEXTLAYOUT4,
+    &crate::win::dwrite::layoutvtables::IDWRITETEXTLAYOUT_UNKNOWN,
+    &crate::win::dwrite::fontvtables::IDWRITEFONTFALLBACK1,
+    &crate::win::dwrite::fontvtables::IDWRITEFONTFALLBACK_UNKNOWN,
 ];
 
 /// インターフェイスの番号。
