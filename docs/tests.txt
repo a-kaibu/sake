@@ -1848,6 +1848,8 @@ sake::guests d3d9block::any_working_host_matches_windows
 sake::guests d3d9block::the_default_host_matches_windows
 sake::guests d3d9caps::any_working_host_matches_windows
 sake::guests d3d9caps::the_default_host_matches_windows
+sake::guests d3d9chain::any_working_host_matches_windows
+sake::guests d3d9chain::the_default_host_matches_windows
 sake::guests d3d9coord::the_default_host_matches_windows
 sake::guests d3d9copy::any_working_host_matches_windows
 sake::guests d3d9copy::the_default_host_matches_windows

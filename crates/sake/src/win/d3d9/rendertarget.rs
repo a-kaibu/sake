@@ -4,9 +4,10 @@
 //! 増えず、参照が 0 になっても外すまで残る ([`super::object`])。描く先にできない面と NULL は D3DERR_INVALIDCALL で何も変えない。
 
 use super::bits::{A8R8G8B8, X8R8G8B8};
+use super::object::counts::{pin, unpin};
 use super::device::{TARGETS, USAGE_RENDERTARGET};
 use super::image::{Image, POOL_DEFAULT, Shape, put_words};
-use super::object::{Kind, Surface, give_child, pin, unpin};
+use super::object::{Kind, Surface, give_child};
 use super::state::{Key, State};
 use super::texture::LARGEST;
 use super::{D3D_OK, D3d9, INVALIDCALL};
