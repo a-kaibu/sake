@@ -15,7 +15,7 @@ use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
+use crate::win::error::{Side as Touch, WinError};
 use crate::win::handles::{Handle, Object};
 use crate::win::kernel32::Kernel32;
 
@@ -244,12 +244,12 @@ fn transact_named_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, send, send_len,
     let buffer = Va::new(buffer);
     let mut bytes = vec![0; host_len(send_len)];
     let touched = match abi::probe(ctx.process(), ctx.env(), buffer, host_len(len), Access::Write).or_fault()? {
-        Ok(()) => abi::read_into(ctx.process(), ctx.env(), Va::new(send), &mut bytes).or_fault()?,
-        Err(fault) => Err(fault),
+        Ok(()) => abi::read_into(ctx.process(), ctx.env(), Va::new(send), &mut bytes).or_fault()?.map_err(|fault| WinError::of_buffer(fault, Touch::In)),
+        Err(fault) => Err(WinError::of_buffer(fault, Touch::Out)),
     };
     match touched {
         Ok(()) => start(ctx, end, Work::Trade(bytes, host_len(len)), Outs::Read { buffer, count: Va::new(count) }, None),
-        Err(fault) => ctx.fail(WinError::of_buffer(fault), FALSE),
+        Err(error) => ctx.fail(error, FALSE),
     }
 }
 

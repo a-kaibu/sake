@@ -166,7 +166,7 @@ fn d3d11_map_kinds() {
 
 /// 番号の次元は次元の番号の逆。
 #[kani::proof]
-#[kani::unwind(7)]
+#[kani::unwind(11)]
 fn d3d11_view_dimensions() {
     let (role, number, dimension): (Role, u32, Dimension) = kani::any();
     if let Some(found) = role.dimension(number) {

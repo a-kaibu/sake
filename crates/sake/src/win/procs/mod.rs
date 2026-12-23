@@ -13,7 +13,56 @@ use std::collections::BTreeMap;
 
 use kome::{Kernel, ProcessId, ThreadId};
 
-use super::{Core, Windows, appcore, avrt, combase, crt, hid, mpr, msimg32, psapi, shcore, shlwapi, winhttp, comctl32, user32, crypt32, dnsapi, imagehlp, msdmo, ddraw, dsound, dwrite, dxgi, kernel32, ole32, oleaut32, shell32, state, uxtheme, win16, win64, winmm, x3daudio1_7, ws2_32, d3d12, d3d9, d3dcompiler, d3dx9, dinput8, gdiplus, msacm32, msvfw32, quartz, rpcrt4, usp10, xinput1_4, d3d8, d2d1};
+use super::{
+    Core,
+    Windows,
+    appcore,
+    avrt,
+    combase,
+    crt,
+    hid,
+    mpr,
+    msimg32,
+    psapi,
+    shcore,
+    shlwapi,
+    winhttp,
+    comctl32,
+    user32,
+    crypt32,
+    dnsapi,
+    imagehlp,
+    msdmo,
+    ddraw,
+    dsound,
+    dwrite,
+    dxgi,
+    kernel32,
+    ole32,
+    oleaut32,
+    shell32,
+    state,
+    uxtheme,
+    win16,
+    win64,
+    winmm,
+    x3daudio1_7,
+    ws2_32,
+    d3d12,
+    d3d9,
+    d3dcompiler,
+    d3dx9,
+    dinput8,
+    gdiplus,
+    msacm32,
+    msvfw32,
+    quartz,
+    rpcrt4,
+    usp10,
+    xinput1_4,
+    d3d8,
+    d2d1,
+};
 use crate::end::End;
 use super::handles::Object;
 use super::kernel32::mapping;
@@ -34,6 +83,8 @@ pub(super) struct Procs {
     pub(super) ended: BTreeMap<ProcessId, u32>,
     /// ゲストから見える音の出力装置 (新しいプロセスの winmm の始めの状態)。
     pub(super) speakers: crate::run::Speakers,
+    /// 始まりから全てのプロセスが使った CPU の時間 (ナノ秒)。
+    busy: u64,
 }
 
 impl Procs {
@@ -45,7 +96,7 @@ impl Procs {
     /// 篩型で絞らない: 番号はどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(ProcessId, u32, crate::run::Speakers) -> Procs)]
     pub(super) const fn new(root: ProcessId, next_pid: u32, speakers: crate::run::Speakers) -> Procs {
-        Procs { root, parked: BTreeMap::new(), next_pid, ended: BTreeMap::new(), speakers }
+        Procs { root, parked: BTreeMap::new(), next_pid, ended: BTreeMap::new(), speakers, busy: 0 }
     }
 }
 
@@ -145,12 +196,61 @@ impl Windows {
         // 欄を全て並べる (`..` を書かない)。DLL の状態を足すと、プロセスごとか共有かを決めるまでコンパイルが通らない。
         let Windows {
             // 下で入れ替える、プロセスごとのもの (user32 は `local` だけ)。
-            core: _, kernel32: _, winmm: _, ddraw: _, dsound: _, dwrite: _, ole32: _, oleaut32: _, shell32: _, dxgi: _, avrt: _, gdiplus: _, msacm32: _, msvfw32: _, d2d1: _, d3d12: _, d3d8: _, d3d9: _, d3dcompiler: _, d3dx9: _, dinput8: _, quartz: _, ws2_32: _, comctl32: _, usp10: _, uxtheme: _, rpcrt4: _, win16: _, win64: _, xinput1_4: _, shlwapi: _, user32: _,
+            core: _,
+            kernel32: _,
+            winmm: _,
+            ddraw: _,
+            dsound: _,
+            dwrite: _,
+            ole32: _,
+            oleaut32: _,
+            shell32: _,
+            dxgi: _,
+            avrt: _,
+            gdiplus: _,
+            msacm32: _,
+            msvfw32: _,
+            d2d1: _,
+            d3d12: _,
+            d3d8: _,
+            d3d9: _,
+            d3dcompiler: _,
+            d3dx9: _,
+            dinput8: _,
+            quartz: _,
+            ws2_32: _,
+            comctl32: _,
+            usp10: _,
+            uxtheme: _,
+            rpcrt4: _,
+            win16: _,
+            win64: _,
+            xinput1_4: _,
+            shlwapi: _,
+            user32: _,
             comdlg32: _,
             // システム全体のもの。
-            gdi32: _, advapi32: _, imm32: _, wtsapi32: _, version: _, procs: _,
+            gdi32: _,
+            advapi32: _,
+            imm32: _,
+            wtsapi32: _,
+            version: _,
+            procs: _,
             // 状態の無いもの。空の型の値で並べるので、状態 (欄) を足すとコンパイルが通らず、上のどちらかへ移すことになる。
-            appcore: appcore::Appcore, x3daudio1_7: x3daudio1_7::X3daudio, mpr: mpr::Mpr, msimg32: msimg32::Msimg32, crt: crt::Crt, combase: combase::Combase, shcore: shcore::Shcore, hid: hid::Hid, psapi: psapi::Psapi, winhttp: winhttp::Winhttp, crypt32: crypt32::Crypt32, dnsapi: dnsapi::Dnsapi, imagehlp: imagehlp::Imagehlp, msdmo: msdmo::Msdmo,
+            appcore: appcore::Appcore,
+            x3daudio1_7: x3daudio1_7::X3daudio,
+            mpr: mpr::Mpr,
+            msimg32: msimg32::Msimg32,
+            crt: crt::Crt,
+            combase: combase::Combase,
+            shcore: shcore::Shcore,
+            hid: hid::Hid,
+            psapi: psapi::Psapi,
+            winhttp: winhttp::Winhttp,
+            crypt32: crypt32::Crypt32,
+            dnsapi: dnsapi::Dnsapi,
+            imagehlp: imagehlp::Imagehlp,
+            msdmo: msdmo::Msdmo,
         } = &*self;
         core::mem::swap(&mut self.core, &mut parked.core);
         core::mem::swap(&mut self.core.watches, &mut parked.core.watches);
@@ -222,6 +322,46 @@ impl Windows {
     pub(crate) fn enter_thread(&mut self, kernel: &Kernel, thread: ThreadId) -> Result<(), End> {
         let process = kernel.process_of(thread).map_err(End::from)?;
         self.switch_to(process)
+    }
+
+    /// 実行していたスレッド `thread` に CPU の時間 `nanos` (ナノ秒) を付ける。
+    ///
+    /// # 契約
+    /// - 前: 動いているプロセスは `thread` のプロセス @caller
+    /// - 拒む: スレッドの状態か記録が無ければ内部の不変条件の違反 (何も変えない)
+    /// - 後: スレッドとそのプロセスとシステムの使った時間が `nanos` 増える @test(sake::cputime computing_threads_are_charged_the_cpu_time)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 時間はどの値でも (足し算は端で止まる)
+    #[flux_rs::spec(fn(&mut Self, ThreadId, u64) -> Result<(), End>)]
+    pub(crate) fn charge(&mut self, thread: ThreadId, nanos: u64) -> Result<(), End> {
+        let id = self.core.threads.get(&thread).ok_or(state("時間を付けるスレッドの状態が無い"))?.id;
+        self.core.records.charge(id, nanos).ok_or(state("時間を付けるスレッドの記録が無い"))?;
+        self.procs.busy = self.procs.busy.saturating_add(nanos);
+        Ok(())
+    }
+
+    /// 始まりから全てのプロセスが使った CPU の時間 (ナノ秒)。
+    ///
+    /// # 契約
+    /// - 後: [`Windows::charge`] で付けた時間の和 @test(sake::cputime computing_threads_are_charged_the_cpu_time)
+    ///
+    /// 篩型で絞らない: 時間はどの値でも (覚えた値を返すだけ)
+    #[flux_rs::spec(fn(&Self) -> u64)]
+    pub(super) const fn busy_nanos(&self) -> u64 {
+        self.procs.busy
+    }
+
+    /// 番号 `id` のスレッドが、休んでいる終わっていないプロセスにあるか。
+    ///
+    /// # 契約
+    /// - 後: 動いているプロセスの他の、終わっていないプロセスに番号 `id` のスレッドがあれば真 @test(sake::guests procthr::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> bool)]
+    pub(super) fn foreign_thread(&self, id: u32) -> bool {
+        self.procs.parked.values().any(|parked| parked.core.exit.is_none() && parked.core.threads.values().any(|thread| thread.id == id))
     }
 
     /// 進行中の要求 `io` を待つスレッドのプロセスを動いているプロセスにする。どのプロセスも待っていなければ

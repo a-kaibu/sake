@@ -191,6 +191,12 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
 - 前の値を返し、足し算は 32 ビットで回る。比べる値が違えば書き込みは前の値のまま。最後のエラーは変えない。境をまたぐ番地も通る。
 - 読めるが書けない場所と無い場所は、比べる値に依らず書くアクセス違反。
 
+## IsBad 系 (guest/badptr.golden、CI の Windows、2026-12-22)
+
+- どれも最後のエラーを変えない。0 バイトと上限 0 は番地によらず FALSE。
+- IsBadCodePtr は読めるかだけを見て、実行できるかは見ない。PAGE_EXECUTE (0x10) のページも読める。
+- 見張り (PAGE_GUARD) のページは TRUE を返し、見張りは外れるので二度目は FALSE。
+
 ## IsProcessorFeaturePresent (cpufeature.golden)
 
 - 21 (VIRT_FIRMWARE_ENABLED) は実行機で 0 と 1 に分かれ、CPUID の VMX のビットとも揃わない。sake は 808 と同じ 0
@@ -365,6 +371,13 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
 - x64 の最初のスレッドは、RCX が PEB、RDX が入口の番地、RSP が 16 の倍数より 8 小さく、フラグ 0x246、x87 の制御語 0x27F、MXCSR 0x1F80 で入口に着く (guest/x64call.golden の entry.*)。
 - TLS のディレクトリの SizeOfZeroFill の分は 0 にならない (Windows Server 2025 の x64。初めの内容の直後の 0x20 バイトが 0 でなかった)。中身は実行ごとに変わるヒープの残りなので、golden には書かない。
 
+## アトム (guest/atoms.golden・atomsw.golden・rawptr.golden、CI の Windows、2026-12-22)
+
+- 名前は UTF-16 の単位で覚え、ASCII の大文字と小文字だけを同じに見る。é と É、а と А (キリル文字)、全角の ａ と Ａ、あ と ア などは別の名前。A 版は既定のコードページで写してから同じ表を使う。
+- 読めない名前は、足すのも探すのも例外にならず ERROR_NOACCESS で 0。名前を書く入れ物は、GetAtomNameW だけが ERROR_NOACCESS で 0 になり、他の三つは access violation。
+- グローバルの表の API は user32.dll を読み込んでいなければ ERROR_ACCESS_DENIED で 0。プロセスの表の API は要らない。
+- GetAtomName は大きさ 1 を ERROR_INSUFFICIENT_BUFFER で断り、入らない名前は切り詰めて成り立つ。GlobalGetAtomNameA は入らなければ切り詰めた名前を書いて ERROR_MORE_DATA で 0、GlobalGetAtomNameW は終わりの 0 無しで大きさの文字まで書いて成り立つ。
+
 ## アドレスの全体を辿る VirtualQuery (guest/vwalk.golden、808、2026-12-21、3 回同じ、体験版 35b2 の mono.dll)
 
 - 0 から答えの長さだけ進むと、隙間なく 0x7FFF0000 に着き、そこで ERROR_INVALID_PARAMETER。空きの確保の先頭・確保の時の権限・種類は 0、権限は PAGE_NOACCESS。
@@ -497,6 +510,23 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
   (残った中身は測っていないので、sake はここで止める)。
 - FlushFileBuffers は書けるハンドルなら TRUE で最後のエラーを変えない。読むだけのハンドルは ERROR_ACCESS_DENIED、ファイルでないものは 6。
 
+## ファイルを名前で探す・長い名前と短い名前・一時ファイルの W 版 (guest/searchpath.golden・tmpname.golden、CI の Windows、2026-12-22)
+
+- 所を書いていない名前は、中にディレクトリを含んでも並びを順に探す。`C:ab` と DOS のデバイスの名前は見つからない。並びの中の空の所は
+  現在のディレクトリ、空の並びはどこも探さない。拡張子は最後の部分に点が無いときだけ足す。
+- 答えは所と書いた名前の綴りのまま。足りない入れ物に W 版は空の名前を書き、A 版は触らない。
+- GetLongPathName は 8.3 の形をした部分だけを記憶域の綴りに直し、GetShortPathName は書いた名前のまま答える (別名を作らないディスク)。
+- GetTempFileNameW は無いディレクトリでも渡した名前を入れ物に書く。書くのは接頭辞を読むより先。
+
+## プロセスとスレッドの番号・設定・優先度の種類・CPU 時間 (guest/procthr.golden・cputime.golden、CI の Windows、2026-12-22)
+
+- 番号を問うには PROCESS_QUERY_INFORMATION か PROCESS_QUERY_LIMITED_INFORMATION (スレッドも同じ形の二つ) のどちらかが要る。
+  OpenThread の開いたハンドルは求めた権利だけを持つ。終わったスレッドも、ハンドルが残る間は番号から開ける。
+- エラーモードの SEM_NOALIGNMENTFAULTEXCEPT (4) は一度立てると降りない。スレッドのエラーモードは 0x8003 の外のビットで 87。
+- 優先度の種類のビットを二つ以上渡せば最も低い種類になる。種類の確かめはハンドルの確かめより先。背景の処理の旗は単独のときだけ効き、
+  始めれば種類は NORMAL。
+- CPU の時間は時計の割り込みの間隔 (156,250) の倍数。
+
 ## プロセスの一覧の写し (guest/toolhelp.golden、808、2026-12-21、体験版 0b71)
 
 - CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS) は最後のエラーを変えない。プロセスの番号の引数は見ず、TH32CS_INHERIT を足しても答えは同じ。写しは作ったときのままで、後で作った (止めたままの) スレッドは新しい写しにだけ数える。
@@ -517,6 +547,11 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
 - 呼ばれている間に自分や他を外せて、外したものは呼ばれない。後ろに足したものは同じ例外で呼ばれ、先頭に足したものは次の例外から呼ばれる。
 - ハンドラの中の例外は、入れ子の印も前の記録も無い新しい例外として先頭のハンドラから配る。
 
+## ボリュームとディレクトリの名前の W 版 (guest/volinfo.golden、CI の Windows、2026-12-22)
+
+- W 版の大きさと長さは UTF-16 の単位。GetVolumeInformationW はファイルシステムの名前が入らないときもラベルは書く。
+- GetDriveType は区切りで終わる在るディレクトリを 3 とし、最後のエラーを ERROR_NOT_A_REPARSE_POINT にする。終わらなければ 1。
+
 ## メモリの量と CPU の並び (guest/machinfo.golden、808、2026-12-21、3 回同じ、体験版 35b2)
 
 - GlobalMemoryStatusEx: 長さの欄が 64 でなければ FALSE と ERROR_INVALID_PARAMETER で何も書かない。成功は最後のエラーを変えない。
@@ -532,6 +567,16 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
   FreeLibrary は待たない。
 - ゲストの DLL の読み込み (読み込み済みで数を増やすだけでも、無いファイルでも)、新しいスレッドの開始関数、スレッドの終わりは、錠が空くまで待つ。
   終わるスレッドの FLS の後始末の関数は、錠を待たずに先に呼ばれる (held.fls_cleaned が 0)。
+
+## 他のプロセスのメモリと、留めたページ・実行だけのページ (guest/othermem.golden・pagemarks.golden、CI の Windows、2026-12-22)
+
+- 写しは 0xE000 バイトずつ。写し元のどこかが読めないまとまりは何も写さず、写す先に書けない所があればそこまで写す。途中で止まれば 299。
+- 0x200 バイト以上のまとまりは前から直に写すので、写し元の少し後ろに重なる写す先には、写したばかりのバイトがまた写る。読む順と書く順は
+  16 バイトの塊で決まる: 写す先を 16 バイトの境に揃え、残りが 64 バイト以上なら次の 4 塊を読んでから、控えていた 1 塊と読んだ始めの
+  3 塊を書いて 4 塊目を控える。残りが 16 バイト以上なら控えを書いてから次の 1 塊を読む。端数は終わりの 16 バイトをまとめて写し、控えは最後に書く。
+  0x200 バイトより短いまとまりは全て読んでから書く (pagemarks.golden の overlap・smear)。
+- PAGE_EXECUTE のページは PAGE_EXECUTE_READ と同じに読めて走り、VirtualQuery の答えだけが違う。
+- 留めたページは VirtualUnlock の答えにだけ現れる。留められる数を超えれば 1453。
 
 ## 位置を渡す読み書き (guest/asyncio.golden、CI の Windows (windows-2025)、2026-12-22)
 
@@ -653,6 +698,16 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - GetUserDefaultLocaleName: 既定の地域の名前 (ja-JP・en-US) を書いて 6。足りない入れ物は大きさ - 1 単位と 0 を書いて
   0 と ERROR_CANNOT_COPY (266)。大きさ 0 か NULL は何も書かずに 0 と 266。
 
+## 地域の番号と名前 (guest/localeids.golden・localetab.golden・localeform.golden、CI の Windows、2026-12-22)
+
+- 表に無い名前は、形が正しければ 0x1000、正しくなければ 87。形の規則は約 9,000 通りの名前で測り、別名の表も localeform.golden から作る。
+- 表に無い名前の `_` は決まった所にしか置けないが、正しいと一度答えた名前は覚えられ、その後は `-` を `_` にした名前も正しい (guest/localecache.golden)。
+  同じ問いの答えが、前に問うた名前で変わる。
+- 国の無い地域は、LOCALE_ALLOW_NEUTRAL_NAMES が無ければ既定の国の地域。足りない入れ物には入る所までと終わりの 0 を書いて 122。
+  GetSystemDefaultLocaleName だけは 5 単位より小さい入れ物に書かない。
+- CompareStringOrdinal は UTF-16 の単位を番号の順に (区別しなければ大文字にして) 比べ、違う単位より後ろを読まない。
+- 8.3 の名前は大文字の OEM のバイトで数える。空の名前と `.`・`..` も使える。終わりの空白・二つ目の点・OEM に無い文字は使えない。
+
 ## 子のプロセス: CreateProcessA・GetExitCodeProcess・OpenEventA (guest/childproc.golden、808、2026-12-21、3 回同じ、体験版 c02c)
 
 - CreateProcessA(NULL, "\"自分\" child <hwnd>", NULL, NULL, FALSE, 0, NULL, NULL, &si{cb=68}, &pi) は TRUE で最後のエラーを 0 にし、PROCESS_INFORMATION のプロセスとスレッドのハンドルと二つの ID はどれも 0 でなく、子のプロセス ID は親と違う。
@@ -736,8 +791,22 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - IsThreadpoolTimerSet は、一度きりのタイマーが動いた後も TRUE。SetThreadpoolTimerEx の答えは、まだ来ていない期限があったかで、動いた後は FALSE。取り消して待つと期限も外れる (取り消さずに待てば残る)。
 - タイマーの期限 0 と過ぎた時刻はすぐに動く。間隔より関数が長ければ重なって動く。
 - 待ちは一度だけ動く。期限 0 でも、合図された対象は合図 (0) として受け、合図を取る。置き直すと前の対象の合図は取られない。済んだが動いていない分が二つあれば、それぞれの答えが順に渡る。
-- 待ちに置けないハンドルは、続けられない 0xC000070A の例外で、引数は状態・ハンドル・待ち・0・関数。状態は、無いハンドルが 0xC0000008、mutex が 0xC00000F1、写像が 0xC0000022。
+- 待ちに置けないハンドルは、続けられない 0xC000070A の例外で、引数は状態・ハンドル・待ち・0・関数。状態は、無いハンドルが 0xC0000008、mutex が 0xC00000F1、写像と、SYNCHRONIZE の権利の無いスレッドが 0xC0000022。
 - CallbackMayRunLong は、一つのスレッドの置き場では FALSE と 565。二度目と、環境で長いと言った仕事の中からは例外。SetEventWhenCallbackReturns などの二度目も例外で、一度目に渡した物は残る。
+
+## 日付と時刻の書式 (guest/datefmt.golden・eradate.golden、CI の Windows、2026-12-22)
+
+- 断る順は、大きさと地域の 87、A 版の書式の読み、旗の 1004、日付か時刻と 256 単位からの書式の 87。W 版の書式は日付か時刻より先に読む。
+- 日付の関数は日付の欄だけ、時刻の関数は時刻の欄だけを読んで確かめる。曜日は日付から決め直す。秒は 60 まで受け付ける。
+- 足りない入れ物は 122 で、A 版は収まるバイトまで書き、W 版は書かない。A 版は答えが 128 文字から最後のエラーを 0 にする。
+
+## 時差の決まりを渡した時刻の変換 (guest/zones.golden、CI の Windows、2026-12-22)
+
+- 夏時間は二つの切り替えの月が両方 0 でないときだけ。無ければ標準のずれも足さない。年を書いた切り替えは、他の年でもその日付と比べる。
+- 世界時からの変換は Bias だけで変えた地方時の年の切り替えを世界時で比べ、地方時からの変換は渡した年の切り替えを地方時で比べる。
+  無い時刻も二度ある時刻も夏時間になる。変える時刻は決まりより先に読む。
+- SetTimeZoneInformation で時差 -15 だけを置いた後の GetDynamicTimeZoneInformation (診断、golden にはしない) は、鍵の名前が空で
+  DynamicDaylightTimeDisabled が 1、答えは TIME_ZONE_ID_UNKNOWN。sake はホストの時差に合う地域の名前が無いとき、これと同じ答えにする。
 
 ## 暦の情報の列挙 EnumCalendarInfoA (calinfo.golden・calera.golden、英語版 Windows)
 
