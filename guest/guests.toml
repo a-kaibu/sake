@@ -4485,7 +4485,7 @@ codepage = 1252
 name = "filetitlew"
 about = "comdlg32 の GetFileTitleW を、短い道筋の全てと手で選んだ道筋・大きさ・全ての UTF-16 の単位に通す格子のゲスト (`guest/filetitlew.c`、中身は `guest/filetitle.h`)。一度の実行が重いので振る舞いの性質試験は作らず、同じ本体の filetitle が確かめる。"
 golden = true
-behaviors = false
+behaviors = "none"
 
 [[guest]]
 name = "titlefirst"

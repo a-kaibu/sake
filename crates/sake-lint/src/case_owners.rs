@@ -48,7 +48,11 @@ fn indent(line: &str) -> usize {
 /// 止める所の使い方が、名指した関数の項目にある。
 fn case_owners(repo: &Repo, report: &mut Report) {
     let entries = ledger(repo, report);
-    let listed: BTreeMap<&str, &[String]> = entries.iter().map(|(_, api)| (api.name.as_str(), api.unsupported.as_slice())).collect();
+    // 同じ名前の関数が二つの DLL にあれば (IStream::Release など)、どちらかの項目にあればよい。
+    let mut listed: BTreeMap<&str, Vec<&String>> = BTreeMap::new();
+    for (_, api) in &entries {
+        listed.entry(api.name.as_str()).or_default().extend(&api.unsupported);
+    }
     for (path, text) in repo.under(WIN_DIR, ".rs") {
         if path.ends_with("proofs.rs") || path.ends_with("tests.rs") {
             continue;
@@ -67,7 +71,7 @@ fn case_owners(repo: &Repo, report: &mut Report) {
             }
             for (name, case) in raised(line) {
                 let Some(name) = name.or_else(|| names.last().map(|(_, name)| *name)) else { continue };
-                if listed.get(name).is_some_and(|cases| !cases.contains(&case)) {
+                if listed.get(name).is_some_and(|cases| !cases.contains(&&case)) {
                     report.add(path, number, format!("{name} が止まる使い方 {case} が、{APIS_TOML} の {name} の unsupported に無い"));
                 }
             }

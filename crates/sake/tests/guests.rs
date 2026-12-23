@@ -651,17 +651,7 @@ fn hidfocus_matches_japanese_windows() {
 #[test]
 fn earlier_failing_behaviors_match_windows() {
     for regression in &REGRESSIONS {
-        let behavior = sake_host_fake::Behavior {
-            latency: kome::Duration::from_nanos(regression.latency),
-            timing: regression.timing,
-            chunk: None,
-            fail: None,
-            cancel: regression.cancel,
-            duplicate: regression.duplicate,
-            step_cost: kome::Duration::from_nanos(regression.step_cost),
-            halt_after: None,
-            wall: sake::host::WallClock { utc: regression.utc, bias: regression.bias },
-        };
+        let behavior = regression.behavior();
         let mut matched = 0;
         for (index, guest) in sake_testkit::GUESTS.iter().enumerate() {
             if guest.golden.is_some() && guest.name.starts_with(regression.guest) {
