@@ -1,0 +1,218 @@
+ddslots: start
+s1.Blt hr=0x00000000 sum=0xe3ebb7f4 grow=0x00000000 sum=0x8423f823 fill=0x00000000 sum=0x0e88f4a5 alone=0x80070057
+s1.GetColorKey hr=0x887600d7
+s1.SetColorKey hr=0x00000000 get=0x00000000 low=0x00000222 high=0x00000222
+s1.BltFast hr=0x00000000 sum=0x127611d7 part=0x00000000 sum=0xc48f17e5 past=0x88760096 unkey=0x00000000
+s1.BltBatch hr=0x80004001
+s1.GetBltStatus hr=0x80070057 can=0x00000000 done=0x00000000
+s1.GetFlipStatus hr=0x80070057 can=0x00000000 done=0x00000000
+s1.Flip hr=0x88760246
+s1.GetCaps hr=0x00000000 caps=0x00000840 caps=0x5a5a5a5a caps=0x5a5a5a5a caps=0x5a5a5a5a
+s1.GetPixelFormat hr=0x00000000 format=0x00000040 format=0x00000000 format=0x00000010 format=0x0000f800 format=0x000007e0 format=0x0000001f format=0x00000000
+s1.GetSurfaceDesc hr=0x00000000 sized=0x00000000 flags=0x0000100f height=0x00000008 width=0x00000010 caps=0x00000840 sized=0x80070057 flags=0x00000000 height=0x00000000 width=0x00000000 caps=0x00000000
+s1.Lock hr=0x00000000 sized=0x00000000 flags=0x0000100f pixels=0x00000001 twice=0x887601ae unlock=0x00000000 sized=0x00000000 flags=0x0000100f pixels=0x00000001 twice=0x887601ae unlock=0x00000000
+s1.Unlock hr=0x88760248
+s1.ReleaseDC hr=0x8876024a
+s1.GetDC hr=0x00000000 some=0x00000001 twice=0x8876026c lock=0x887601ae release=0x00000000
+s1.IsLost hr=0x00000000
+s1.Restore hr=0x00000000
+s1.Initialize hr=0x88760005
+s1.GetClipper hr=0x88760238 some=0x00000000
+s1.SetClipper hr=0x00000000 refs=0x00000002 get=0x00000000 same=0x00000001 refs=0x00000003 none=0x00000000 refs=0x00000001
+s1.GetPalette hr=0x8876023c some=0x00000000 rgb=0x8876023c
+s1.SetPalette hr=0x00000000 refs=0x00000002 get=0x00000000 same=0x00000001 rgb=0x88760091 none=0x00000000 again=0x8876023c refs=0x00000001
+s1.AddAttachedSurface hr=0x80070057 plain=0x00000000
+s1.GetAttachedSurface hr=0x887600ff some=0x00000000
+s1.EnumAttachedSurfaces hr=0x00000000 listed=0x00000001
+s1.DeleteAttachedSurface hr=0x00000000 other=0x887601cc flag=0x80070057
+s1.AddRef hr=0x00000002
+s1.Release hr=0x00000001
+s1.QueryInterface hr=0x80004002 some=0x00000000
+s1.AddOverlayDirtyRect hr=0x80070057
+s1.EnumOverlayZOrders hr=0x00000000 listed=0x00000000 null=0x80070057
+s1.GetOverlayPosition hr=0x88760244 x=0x00000000 y=0x00000000
+s1.SetOverlayPosition hr=0x88760244
+s1.UpdateOverlay hr=0x80070057
+s1.UpdateOverlayDisplay hr=0x80004001 flag=0x80070057
+s1.UpdateOverlayZOrder hr=0x88760244 end=0x00000000 end=0x00000000 end=0x00000000
+s2.Blt hr=0x00000000 sum=0xe3ebb7f4 grow=0x00000000 sum=0x8423f823 fill=0x00000000 sum=0x0e88f4a5 alone=0x80070057
+s2.GetColorKey hr=0x887600d7
+s2.SetColorKey hr=0x00000000 get=0x00000000 low=0x00000222 high=0x00000222
+s2.BltFast hr=0x00000000 sum=0x127611d7 part=0x00000000 sum=0xc48f17e5 past=0x88760096 unkey=0x00000000
+s2.BltBatch hr=0x80004001
+s2.GetBltStatus hr=0x80070057 can=0x00000000 done=0x00000000
+s2.GetFlipStatus hr=0x80070057 can=0x00000000 done=0x00000000
+s2.Flip hr=0x88760246
+s2.GetCaps hr=0x00000000 caps=0x00000840 caps=0x5a5a5a5a caps=0x5a5a5a5a caps=0x5a5a5a5a
+s2.GetPixelFormat hr=0x00000000 format=0x00000040 format=0x00000000 format=0x00000010 format=0x0000f800 format=0x000007e0 format=0x0000001f format=0x00000000
+s2.GetSurfaceDesc hr=0x00000000 sized=0x00000000 flags=0x0000100f height=0x00000008 width=0x00000010 caps=0x00000840 sized=0x80070057 flags=0x00000000 height=0x00000000 width=0x00000000 caps=0x00000000
+s2.Lock hr=0x00000000 sized=0x00000000 flags=0x0000100f pixels=0x00000001 twice=0x887601ae unlock=0x00000000 sized=0x00000000 flags=0x0000100f pixels=0x00000001 twice=0x887601ae unlock=0x00000000
+s2.Unlock hr=0x88760248
+s2.ReleaseDC hr=0x8876024a
+s2.GetDC hr=0x00000000 some=0x00000001 twice=0x8876026c lock=0x887601ae release=0x00000000
+s2.IsLost hr=0x00000000
+s2.Restore hr=0x00000000
+s2.Initialize hr=0x88760005
+s2.GetClipper hr=0x88760238 some=0x00000000
+s2.SetClipper hr=0x00000000 refs=0x00000002 get=0x00000000 same=0x00000001 refs=0x00000003 none=0x00000000 refs=0x00000001
+s2.GetPalette hr=0x8876023c some=0x00000000 rgb=0x8876023c
+s2.SetPalette hr=0x00000000 refs=0x00000002 get=0x00000000 same=0x00000001 rgb=0x88760091 none=0x00000000 again=0x8876023c refs=0x00000001
+s2.AddAttachedSurface hr=0x80070057 plain=0x00000000
+s2.GetAttachedSurface hr=0x887600ff some=0x00000000
+s2.EnumAttachedSurfaces hr=0x00000000 listed=0x00000001
+s2.DeleteAttachedSurface hr=0x00000000 other=0x887601cc flag=0x80070057
+s2.AddRef hr=0x00000002
+s2.Release hr=0x00000001
+s2.QueryInterface hr=0x80004002 some=0x00000000
+s2.AddOverlayDirtyRect hr=0x80070057
+s2.EnumOverlayZOrders hr=0x00000000 listed=0x00000000 null=0x80070057
+s2.GetOverlayPosition hr=0x88760244 x=0x00000000 y=0x00000000
+s2.SetOverlayPosition hr=0x88760244
+s2.UpdateOverlay hr=0x80070057
+s2.UpdateOverlayDisplay hr=0x80004001 flag=0x80070057
+s2.UpdateOverlayZOrder hr=0x88760244
+s2.GetDDInterface hr=0x00000000 same=0x00000001
+s2.PageLock hr=0x00000000 flag=0x80070057
+s2.PageUnlock hr=0x00000000 flag=0x80070057 end=0x00000000 end=0x00000000 end=0x00000000
+s3.Blt hr=0x00000000 sum=0xe3ebb7f4 grow=0x00000000 sum=0x8423f823 fill=0x00000000 sum=0x0e88f4a5 alone=0x80070057
+s3.GetColorKey hr=0x887600d7
+s3.SetColorKey hr=0x00000000 get=0x00000000 low=0x00000222 high=0x00000222
+s3.BltFast hr=0x00000000 sum=0x127611d7 part=0x00000000 sum=0xc48f17e5 past=0x88760096 unkey=0x00000000
+s3.BltBatch hr=0x80004001
+s3.GetBltStatus hr=0x80070057 can=0x00000000 done=0x00000000
+s3.GetFlipStatus hr=0x80070057 can=0x00000000 done=0x00000000
+s3.Flip hr=0x88760246
+s3.GetCaps hr=0x00000000 caps=0x00000840 caps=0x5a5a5a5a caps=0x5a5a5a5a caps=0x5a5a5a5a
+s3.GetPixelFormat hr=0x00000000 format=0x00000040 format=0x00000000 format=0x00000010 format=0x0000f800 format=0x000007e0 format=0x0000001f format=0x00000000
+s3.GetSurfaceDesc hr=0x00000000 sized=0x00000000 flags=0x0000100f height=0x00000008 width=0x00000010 caps=0x00000840 sized=0x80070057 flags=0x00000000 height=0x00000000 width=0x00000000 caps=0x00000000
+s3.Lock hr=0x00000000 sized=0x00000000 flags=0x0000100f pixels=0x00000001 twice=0x887601ae unlock=0x00000000 sized=0x00000000 flags=0x0000100f pixels=0x00000001 twice=0x887601ae unlock=0x00000000
+s3.Unlock hr=0x88760248
+s3.ReleaseDC hr=0x8876024a
+s3.GetDC hr=0x00000000 some=0x00000001 twice=0x8876026c lock=0x887601ae release=0x00000000
+s3.IsLost hr=0x00000000
+s3.Restore hr=0x00000000
+s3.Initialize hr=0x88760005
+s3.GetClipper hr=0x88760238 some=0x00000000
+s3.SetClipper hr=0x00000000 refs=0x00000002 get=0x00000000 same=0x00000001 refs=0x00000003 none=0x00000000 refs=0x00000001
+s3.GetPalette hr=0x8876023c some=0x00000000 rgb=0x8876023c
+s3.SetPalette hr=0x00000000 refs=0x00000002 get=0x00000000 same=0x00000001 rgb=0x88760091 none=0x00000000 again=0x8876023c refs=0x00000001
+s3.AddAttachedSurface hr=0x80070057 plain=0x00000000
+s3.GetAttachedSurface hr=0x887600ff some=0x00000000
+s3.EnumAttachedSurfaces hr=0x00000000 listed=0x00000001
+s3.DeleteAttachedSurface hr=0x00000000 other=0x887601cc flag=0x80070057
+s3.AddRef hr=0x00000002
+s3.Release hr=0x00000001
+s3.QueryInterface hr=0x80004002 some=0x00000000
+s3.AddOverlayDirtyRect hr=0x80070057
+s3.EnumOverlayZOrders hr=0x00000000 listed=0x00000000 null=0x80070057
+s3.GetOverlayPosition hr=0x88760244 x=0x00000000 y=0x00000000
+s3.SetOverlayPosition hr=0x88760244
+s3.UpdateOverlay hr=0x80070057
+s3.UpdateOverlayDisplay hr=0x80004001 flag=0x80070057
+s3.UpdateOverlayZOrder hr=0x88760244
+s3.GetDDInterface hr=0x00000000 same=0x00000001
+s3.PageLock hr=0x00000000 flag=0x80070057
+s3.PageUnlock hr=0x00000000 flag=0x80070057
+s3.SetSurfaceDesc hr=0x80070057 end=0x00000000 end=0x00000000 end=0x00000000
+s4.Blt hr=0x00000000 sum=0xe3ebb7f4 grow=0x00000000 sum=0x8423f823 fill=0x00000000 sum=0x0e88f4a5 alone=0x80070057
+s4.GetColorKey hr=0x887600d7
+s4.SetColorKey hr=0x00000000 get=0x00000000 low=0x00000222 high=0x00000222
+s4.BltFast hr=0x00000000 sum=0x127611d7 part=0x00000000 sum=0xc48f17e5 past=0x88760096 unkey=0x00000000
+s4.BltBatch hr=0x80004001
+s4.GetBltStatus hr=0x80070057 can=0x00000000 done=0x00000000
+s4.GetFlipStatus hr=0x80070057 can=0x00000000 done=0x00000000
+s4.Flip hr=0x88760246
+s4.GetCaps hr=0x00000000 caps=0x00000840 caps=0x00000000 caps=0x00000000 caps=0x00000000
+s4.GetPixelFormat hr=0x00000000 format=0x00000040 format=0x00000000 format=0x00000010 format=0x0000f800 format=0x000007e0 format=0x0000001f format=0x00000000
+s4.GetSurfaceDesc hr=0x00000000 sized=0x80070057 flags=0x00000000 height=0x00000000 width=0x00000000 caps=0x00000000 sized=0x00000000 flags=0x0000100f height=0x00000008 width=0x00000010 caps=0x00000840
+s4.Lock hr=0x00000000 sized=0x00000000 flags=0x0000100f pixels=0x00000001 twice=0x887601ae unlock=0x00000000 sized=0x00000000 flags=0x0000100f pixels=0x00000001 twice=0x887601ae unlock=0x00000000
+s4.Unlock hr=0x88760248
+s4.ReleaseDC hr=0x8876024a
+s4.GetDC hr=0x00000000 some=0x00000001 twice=0x8876026c lock=0x887601ae release=0x00000000
+s4.IsLost hr=0x00000000
+s4.Restore hr=0x00000000
+s4.Initialize hr=0x88760005
+s4.GetClipper hr=0x88760238 some=0x00000000
+s4.SetClipper hr=0x00000000 refs=0x00000002 get=0x00000000 same=0x00000001 refs=0x00000003 none=0x00000000 refs=0x00000001
+s4.GetPalette hr=0x8876023c some=0x00000000 rgb=0x8876023c
+s4.SetPalette hr=0x00000000 refs=0x00000002 get=0x00000000 same=0x00000001 rgb=0x88760091 none=0x00000000 again=0x8876023c refs=0x00000001
+s4.AddAttachedSurface hr=0x80070057 plain=0x00000000
+s4.GetAttachedSurface hr=0x887600ff some=0x00000000
+s4.EnumAttachedSurfaces hr=0x00000000 listed=0x00000001
+s4.DeleteAttachedSurface hr=0x00000000 other=0x887601cc flag=0x80070057
+s4.AddRef hr=0x00000002
+s4.Release hr=0x00000001
+s4.QueryInterface hr=0x80004002 some=0x00000000
+s4.AddOverlayDirtyRect hr=0x80070057
+s4.EnumOverlayZOrders hr=0x00000000 listed=0x00000000 null=0x80070057
+s4.GetOverlayPosition hr=0x88760244 x=0x00000000 y=0x00000000
+s4.SetOverlayPosition hr=0x88760244
+s4.UpdateOverlay hr=0x80070057
+s4.UpdateOverlayDisplay hr=0x80004001 flag=0x80070057
+s4.UpdateOverlayZOrder hr=0x88760244
+s4.GetDDInterface hr=0x00000000 same=0x00000001
+s4.PageLock hr=0x00000000 flag=0x80070057
+s4.PageUnlock hr=0x00000000 flag=0x80070057
+s4.SetSurfaceDesc hr=0x80070057
+s4.FreePrivateData hr=0x887600ff
+s4.GetPrivateData hr=0x887600ff size=0x00000010
+s4.SetPrivateData hr=0x00000000 get=0x00000000 size=0x00000008 first=0x00000001 last=0x00000008 past=0x0000005a short=0x887602b2 size=0x00000008 first=0x0000005a ask=0x887602b2 size=0x00000008 free=0x00000000 again=0x887600ff
+s4.GetUniquenessValue hr=0x00000000 value=0x00000011
+s4.ChangeUniquenessValue hr=0x00000000 get=0x00000000 value=0x00000012 end=0x00000000 end=0x00000000 end=0x00000000
+s7.Blt hr=0x00000000 sum=0xe3ebb7f4 grow=0x00000000 sum=0x8423f823 fill=0x00000000 sum=0x0e88f4a5 alone=0x80070057
+s7.GetColorKey hr=0x887600d7
+s7.SetColorKey hr=0x00000000 get=0x00000000 low=0x00000222 high=0x00000222
+s7.BltFast hr=0x00000000 sum=0x127611d7 part=0x00000000 sum=0xc48f17e5 past=0x88760096 unkey=0x00000000
+s7.BltBatch hr=0x80004001
+s7.GetBltStatus hr=0x80070057 can=0x00000000 done=0x00000000
+s7.GetFlipStatus hr=0x80070057 can=0x00000000 done=0x00000000
+s7.Flip hr=0x88760246
+s7.GetCaps hr=0x00000000 caps=0x00000840 caps=0x00000000 caps=0x00000000 caps=0x00000000
+s7.GetPixelFormat hr=0x00000000 format=0x00000040 format=0x00000000 format=0x00000010 format=0x0000f800 format=0x000007e0 format=0x0000001f format=0x00000000
+s7.GetSurfaceDesc hr=0x00000000 sized=0x80070057 flags=0x00000000 height=0x00000000 width=0x00000000 caps=0x00000000 sized=0x00000000 flags=0x0000100f height=0x00000008 width=0x00000010 caps=0x00000840
+s7.Lock hr=0x00000000 sized=0x00000000 flags=0x0000100f pixels=0x00000001 twice=0x887601ae unlock=0x00000000 sized=0x00000000 flags=0x0000100f pixels=0x00000001 twice=0x887601ae unlock=0x00000000
+s7.Unlock hr=0x88760248
+s7.ReleaseDC hr=0x8876024a
+s7.GetDC hr=0x00000000 some=0x00000001 twice=0x8876026c lock=0x887601ae release=0x00000000
+s7.IsLost hr=0x00000000
+s7.Restore hr=0x00000000
+s7.Initialize hr=0x88760005
+s7.GetClipper hr=0x88760238 some=0x00000000
+s7.SetClipper hr=0x00000000 refs=0x00000002 get=0x00000000 same=0x00000001 refs=0x00000003 none=0x00000000 refs=0x00000001
+s7.GetPalette hr=0x8876023c some=0x00000000 rgb=0x8876023c
+s7.SetPalette hr=0x00000000 refs=0x00000002 get=0x00000000 same=0x00000001 rgb=0x88760091 none=0x00000000 again=0x8876023c refs=0x00000001
+s7.AddAttachedSurface hr=0x80070057 plain=0x8876000a
+s7.GetAttachedSurface hr=0x887600ff some=0x00000000
+s7.EnumAttachedSurfaces hr=0x00000000 listed=0x00000000
+s7.DeleteAttachedSurface hr=0x00000000 other=0x887601cc flag=0x80070057
+s7.AddRef hr=0x00000002
+s7.Release hr=0x00000001
+s7.QueryInterface hr=0x80004002 some=0x00000000
+s7.AddOverlayDirtyRect hr=0x80070057
+s7.EnumOverlayZOrders hr=0x00000000 listed=0x00000000 null=0x80070057
+s7.GetOverlayPosition hr=0x88760244 x=0x00000000 y=0x00000000
+s7.SetOverlayPosition hr=0x88760244
+s7.UpdateOverlay hr=0x80070057
+s7.UpdateOverlayDisplay hr=0x80004001 flag=0x80070057
+s7.UpdateOverlayZOrder hr=0x88760244
+s7.GetDDInterface hr=0x00000000 same=0x00000001
+s7.PageLock hr=0x00000000 flag=0x80070057
+s7.PageUnlock hr=0x00000000 flag=0x80070057
+s7.SetSurfaceDesc hr=0x80070057
+s7.FreePrivateData hr=0x887600ff
+s7.GetPrivateData hr=0x887600ff size=0x00000010
+s7.SetPrivateData hr=0x00000000 get=0x00000000 size=0x00000008 first=0x00000001 last=0x00000008 past=0x0000005a short=0x887602b2 size=0x00000008 first=0x0000005a ask=0x887602b2 size=0x00000008 free=0x00000000 again=0x887600ff
+s7.GetUniquenessValue hr=0x00000000 value=0x00000011
+s7.ChangeUniquenessValue hr=0x00000000 get=0x00000000 value=0x00000012 end=0x00000000 end=0x00000000 end=0x00000000
+dd7.GetAvailableVidMem hr=0x00000000 some=0x00000001 within=0x00000001
+dd7.GetSurfaceFromDC hr=0x887600ff out=0x00000000
+dd7.RestoreAllSurfaces hr=0x00000000
+dd7.TestCooperativeLevel hr=0x00000000
+dd7.GetDeviceIdentifier hr=0x00000000 named=0x00000001 null=0x80070057
+dd4.GetAvailableVidMem hr=0x00000000 some=0x00000001 within=0x00000001
+dd4.GetSurfaceFromDC hr=0x887600ff out=0x00000000
+dd4.RestoreAllSurfaces hr=0x00000000
+dd4.TestCooperativeLevel hr=0x00000000
+dd4.GetDeviceIdentifier hr=0x00000000 named=0x00000001 null=0x80070057
+dd2.GetAvailableVidMem hr=0x00000000 some=0x00000001 within=0x00000001
+ddslots: exit

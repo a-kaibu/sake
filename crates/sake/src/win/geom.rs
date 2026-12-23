@@ -5,6 +5,7 @@
 
 /// 長方形 (left, top, right, bottom)。左と上の辺を含み、右と下の辺を含まない。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(kani, derive(kani::Arbitrary))]
 pub struct Rect<T> {
     /// 左。
     pub left: T,

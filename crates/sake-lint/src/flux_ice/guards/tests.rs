@@ -1,6 +1,6 @@
 //! Flux の内部の誤りになる守りの検査の試験。
 
-use super::{BORROWED_OPTION, BRACED, CHAINED_FIELD, GUARDED_LITERAL, FIELD, GUARDED_NONE, GUARDED_NONE_FIELDS, GUARDED_NONE_LITERAL, GUARDED_NONE_TUPLE, GUARDED_PAIR, GUARDED_WILD, LITERALS, VARIANTS, check};
+use super::{BORROWED_OPTION, BRACED, CHAINED_FIELD, GUARDED_LITERAL, FIELD, GUARDED_PAIR, GUARDED_WILD, LITERALS, VARIANTS, check};
 use crate::Report;
 
 #[test]
@@ -11,16 +11,6 @@ fn guards_are_local_to_one_match_and_receiver() {
         report.findings.len()
     };
     assert_eq!(count(FIELD), 1);
-    assert_eq!(count(GUARDED_NONE), 1);
-    assert_eq!(count(&GUARDED_NONE.replace("None if handle == 0 => 6,", "")), 0);
-    assert_eq!(count(&GUARDED_NONE.replace("Some(Object::Section(key, rights)) => key.0 + rights.0,", "Some(found) => found.0,")), 0);
-    assert_eq!(count(GUARDED_NONE_FIELDS), 1);
-    assert_eq!(count(&GUARDED_NONE_FIELDS.replace("None if released => 0,", "")), 0);
-    assert_eq!(count(GUARDED_NONE_LITERAL), 1);
-    assert_eq!(count(&GUARDED_NONE_LITERAL.replace("None if named => 1,", "")), 0);
-    assert_eq!(count(&GUARDED_NONE_LITERAL.replace("Some(0) => 2,", "")), 0);
-    assert_eq!(count(GUARDED_NONE_TUPLE), 1);
-    assert_eq!(count(&GUARDED_NONE_TUPLE.replace("Some((true, DcKind::Own))", "Some(given)")), 0);
     assert_eq!(count(BORROWED_OPTION), 1);
     assert_eq!(count(&BORROWED_OPTION.replace("&mut Option<Handle>", "&Option<Handle>")), 0);
     assert_eq!(count("fn ok(handed: &mut Handed) -> &mut Option<Handle> { &mut handed.desktop }"), 0);

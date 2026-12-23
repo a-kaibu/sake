@@ -113,15 +113,8 @@ pub enum Then {
         /// 次に呼ぶ装置の番号。
         next: usize,
     },
-    /// IDirectDraw7::EnumSurfaces の続き。
-    DDrawEnumSurfaces {
-        /// 呼び返しのアドレス。
-        target: u32,
-        /// 呼び返しに渡すデータ。
-        context: u32,
-        /// 残りの面 (並べたときの番地と作った順の番号。呼び返しの後に照らし直す)。
-        rest: Vec<crate::win::ddraw::query::Listed>,
-    },
+    /// EnumSurfaces・EnumAttachedSurfaces の続き (残りの面は、呼び返しの後に照らし直す)。
+    DDrawEnumSurfaces(Box<crate::win::ddraw::search::Walk>),
     /// DirectDrawEnumerateExA の最初の装置の続き ([`crate::win::ddraw::drivers`])。
     DDrawAttached {
         /// 呼び返しのアドレス。

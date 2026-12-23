@@ -83,6 +83,7 @@ mod nls_table;
 mod meter;
 mod codepage;
 mod guest_guarantee;
+mod guest_guids;
 mod guest_reselect;
 mod guest_text;
 mod guest_casts;

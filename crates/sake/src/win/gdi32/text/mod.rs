@@ -25,6 +25,7 @@ pub(crate) mod widths;
 pub(crate) mod extents;
 pub(crate) mod tables;
 pub(crate) mod glyphform;
+pub(in crate::win) mod letter;
 
 use crate::win::cases::Gdi32Case;
 use crate::guest::Va;

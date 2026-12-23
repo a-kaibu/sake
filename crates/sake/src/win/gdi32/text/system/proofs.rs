@@ -3,6 +3,11 @@
 use super::{Choice, across, doubles, ppem};
 use crate::run::CodePage;
 
+/// 二つのコードページのどちらか。
+const fn code_page(japanese: bool) -> CodePage {
+    if japanese { CodePage::Japanese } else { CodePage::Western }
+}
+
 /// 任意の高さと行の形で、負の高さはその大きさ、正の高さは行 = em の面でだけその大きさ、0 は断ること。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -46,7 +51,7 @@ fn gdi_system_scaled() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn gdi_system_pitch_and_family() {
-    let panose = super::Panose { family: kani::any(), serif: kani::any() };
+    let panose = super::Panose { family: kani::any(), serif: kani::any(), proportion: kani::any() };
     let fixed: bool = kani::any();
     let japanese: bool = kani::any();
     let got = super::pitch_and_family(panose, fixed, code_page(japanese));
@@ -231,9 +236,4 @@ fn gdi_chars_of_a_measured_face() {
     let range = crate::win::gdi32::text::sysface::CharRange { first: kani::any(), last: kani::any() };
     assert!(super::Chars::Range(range).ansi(code_page) == super::chars::chars(range, code_page));
     assert!(super::Chars::Range(range).wide(charset, code_page) == super::wide_chars(range, charset, code_page));
-}
-
-/// 二つのコードページのどちらか。
-const fn code_page(japanese: bool) -> CodePage {
-    if japanese { CodePage::Japanese } else { CodePage::Western }
 }

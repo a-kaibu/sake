@@ -1,4 +1,4 @@
-//! GDI+ の描く先 (GpGraphics) を作る・消す関数と、描き方の設定の 19 個の関数。
+//! GDI+ の描く先 (GpGraphics) を作る・消す関数と、描き方の設定の 21 個の関数。
 //!
 //! 作れなかったときの他は、どの関数も最後のエラーを変えない (guest/gdipgfx.golden)。
 
@@ -19,7 +19,7 @@ use crate::win::real::Real;
 use crate::win::gdiplus::status::Status;
 
 /// 描く先の関数。
-pub static APIS: [Api; 19] = [
+pub static APIS: [Api; 21] = [
     api!(Gdiplus, "GdipCreateFromHDC", create_from_dc),
     api!(Gdiplus, "GdipCreateFromHWND", create_from_window),
     api!(Gdiplus, "GdipDeleteGraphics", delete_graphics),
@@ -31,6 +31,7 @@ pub static APIS: [Api; 19] = [
     api!(Gdiplus, "GdipGetPageUnit", get_page_unit),
     api!(Gdiplus, "GdipGetRenderingOrigin", get_rendering_origin),
     api!(Gdiplus, "GdipGetSmoothingMode", get_smoothing_mode),
+    api!(Gdiplus, "GdipGetTextContrast", get_text_contrast),
     api!(Gdiplus, "GdipGetTextRenderingHint", get_text_rendering_hint),
     api!(Gdiplus, "GdipSetCompositingQuality", set_compositing_quality),
     api!(Gdiplus, "GdipSetInterpolationMode", set_interpolation_mode),
@@ -38,6 +39,7 @@ pub static APIS: [Api; 19] = [
     api!(Gdiplus, "GdipSetPageUnit", set_page_unit),
     api!(Gdiplus, "GdipSetRenderingOrigin", set_rendering_origin),
     api!(Gdiplus, "GdipSetSmoothingMode", set_smoothing_mode),
+    api!(Gdiplus, "GdipSetTextContrast", set_text_contrast),
     api!(Gdiplus, "GdipSetTextRenderingHint", set_text_rendering_hint),
 ];
 
@@ -67,6 +69,8 @@ pub(in crate::win) struct Graphics {
     pub(super) smoothing: u32,
     /// 文字の滑らかさ (`TextRenderingHint`)。0 から 5。
     pub(super) hint: u32,
+    /// 文字の濃さの強め方 (`TextContrast`)。0 から 12。
+    pub(super) contrast: u32,
     /// 網かけと誤差の散らしの原点。
     pub(super) origin: [u32; 2],
 }
@@ -75,12 +79,12 @@ impl Graphics {
     /// 始めの設定の描く先。
     ///
     /// # 契約
-    /// - 後: 単位は Display、倍率は 1、補間は Bilinear、縁は滑らかにせず、他は 0 @test(sake::guests gdipgfx::the_default_host_matches_windows)
+    /// - 後: 単位は Display、倍率は 1、補間は Bilinear、縁は滑らかにせず、コントラストは 4、他は 0 @test(sake::guests gdipgfx::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(Target) -> Graphics)]
     pub(super) const fn on(target: Target) -> Graphics {
-        Graphics { target, page: Page::FIRST, quality: 0, interpolation: 3, smoothing: 3, hint: 0, origin: [0, 0] }
+        Graphics { target, page: Page::FIRST, quality: 0, interpolation: 3, smoothing: 3, hint: 0, contrast: 4, origin: [0, 0] }
     }
 
     /// 補間の仕方を替える。
@@ -138,6 +142,24 @@ impl Graphics {
             return Err(Status::InvalidParameter);
         }
         self.hint = value;
+        Ok(())
+    }
+
+    /// 文字の濃さの強め方を替える。
+    ///
+    /// # 契約
+    /// - 拒む: 12 より大きければ InvalidParameter
+    /// - 後: その値を持つ @test(sake::guests gdipstr::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 値はゲストの値でどの値でも
+    #[flux_rs::spec(fn(&mut Self, u32) -> Result<(), Status>)]
+    const fn set_contrast(&mut self, value: u32) -> Result<(), Status> {
+        if value > 12 {
+            return Err(Status::InvalidParameter);
+        }
+        self.contrast = value;
         Ok(())
     }
 
@@ -396,6 +418,20 @@ fn get_smoothing_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (u32, Va)
     objects::tell(ctx, "GdipGetSmoothingMode", graphics, out, |held: &Graphics| Ok(held.smoothing))
 }
 
+/// `GdipGetTextContrast(描く先, 出力先)`。
+///
+/// # 契約
+/// - 拒む: [`objects::tell`] の拒むもの
+/// - 後: 描く先か出力先が NULL なら InvalidParameter、他は文字の濃さの強め方を書いて Ok @test(sake::guests gdipstr::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, Va)) -> Result<Reply, End>)]
+fn get_text_contrast(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (u32, Va)) -> Result<Reply, End> {
+    objects::tell(ctx, "GdipGetTextContrast", graphics, out, |held: &Graphics| Ok(held.contrast))
+}
+
 /// `GdipGetTextRenderingHint(描く先, 出力先)`。
 ///
 /// # 契約
@@ -498,6 +534,20 @@ fn set_rendering_origin(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, x, y): (u32, 
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32)) -> Result<Reply, End>)]
 fn set_smoothing_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, value): (u32, u32)) -> Result<Reply, End> {
     adjust(ctx, "GdipSetSmoothingMode", graphics, |held| held.set_smoothing(value))
+}
+
+/// `GdipSetTextContrast(描く先, 文字の濃さの強め方)`。
+///
+/// # 契約
+/// - 拒む: [`adjust`] の拒むもの
+/// - 後: 描く先が NULL なら InvalidParameter。文字の濃さの強め方は、12 より大きければ InvalidParameter で変えない @test(sake::guests gdipstr::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32, u32)) -> Result<Reply, End>)]
+fn set_text_contrast(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, value): (u32, u32)) -> Result<Reply, End> {
+    adjust(ctx, "GdipSetTextContrast", graphics, |held| held.set_contrast(value))
 }
 
 /// `GdipSetTextRenderingHint(描く先, 文字の滑らかさ)`。

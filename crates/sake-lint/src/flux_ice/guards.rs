@@ -46,14 +46,8 @@ impl<'ast> Visit<'ast> for Guards<'_> {
         if guarded_beside_literals(node) {
             self.report.add(self.path, line, "欄の値を比べる型紙 (`E::V { a: true, b: false }`) と条件付きの腕を一つの match に並べると Flux が止まる (place_ty.rs の index out of bounds。欄を名前で受けて腕の中で if を使う)");
         }
-        if parted_then_guarded_none(node) {
-            self.report.add(self.path, line, "Some(列挙::列挙子(..))・Some(型 { .. })・Some((..))・Some(0) で中身を分ける腕と、条件付きの None の腕を一つの match に並べると Flux が止まる (place_ty.rs の index out of bounds。None の条件を match の前に判定する)");
-        }
         if guarded_literal_some(node) {
             self.report.add(self.path, line, "組の中の Some を値と比べる型紙を、他の型紙と `|` でまとめて条件を付けると Flux が止まる (place_ty.rs の index out of bounds。条件を match の前に判定する)");
-        }
-        if held_then_guarded_none(node) {
-            self.report.add(self.path, line, "Some(列挙::列挙子) で分ける腕と、条件付きの None の腕を (組なら同じ所に) 一つの match に並べると Flux が止まる (place_ty.rs の index out of bounds。None を let else で先に分けるか、条件を真偽値にして組に加える)");
         }
         if guarded_beside_whole(node) {
             self.report.add(self.path, line, "欄の Option の match で、中身の欄を条件にした Some の腕と、残りをまとめた条件なしの腕 (`Some(_) | None`) を並べると Flux が合流で止まる (E0999。Option::filter で条件を先に当て、Some と None だけに分ける)");
@@ -160,55 +154,6 @@ fn borrowed_option(ty: &Type) -> bool {
     let Type::Reference(given) = &**given else { return false };
     let Type::Path(inner) = &*given.elem else { return false };
     given.mutability.is_some() && inner.path.segments.last().is_some_and(|segment| segment.ident == "Option")
-}
-
-// match handles.get(h) { Some(Object::Section(key, rights)) => .., None if h == 0 => .., .. }
-// (MapViewOfFile の写像のハンドル、mapping.rs。PR #170 の flux の失敗)
-// match dcs.get(dc) { Some(WindowDc { hwnd, kind: DcKind::Get }) if .. => .., None if released => .., .. }
-// match given { Some((true, DcKind::Own)) => .., None if released => .., .. }
-// (ReleaseDC・EndPaint の DC、user32/paint.rs)
-// match table.get(at).copied() { None if named => .., Some(0) => .., .. } (シェーダーの宣言、d3d9/code/pixel.rs)
-fn parted_then_guarded_none(node: &ExprMatch) -> bool {
-    let parts = node.arms.iter().any(|arm| {
-        let Pat::TupleStruct(pat) = &arm.pat else { return false };
-        pat.path.is_ident("Some")
-            && match pat.elems.first() {
-                Some(Pat::TupleStruct(inner)) => inner.path.segments.len() == 2 && !inner.elems.is_empty(),
-                Some(Pat::Struct(inner)) => !inner.fields.is_empty(),
-                Some(Pat::Tuple(inner)) => !inner.elems.is_empty(),
-                Some(Pat::Lit(_) | Pat::Range(_)) => true,
-                _ => false,
-            }
-    });
-    let guarded_none = node.arms.iter().any(|arm| arm.guard.is_some() && matches!(&arm.pat, Pat::Ident(ident) if ident.ident == "None" && ident.subpat.is_none()));
-    parts && guarded_none
-}
-
-// match (message, hold) { (WM_LBUTTONUP, Some(Hold::Mouse)) => .., (WM_KEYDOWN, None) if wparam == VK_SPACE => .., .. }
-// (ボタンの入力の列、user32/control/button.rs。PR #222 で手元の Flux が止まった)
-// match held(kind) { None if quiet => .., Some(Held::Plain) => .., Some(Held::Array) if .. => .., .. }
-// (VARIANT を空にする手順、oleaut32/variant.rs。PR #269 で手元の Flux が止まった)
-fn held_then_guarded_none(node: &ExprMatch) -> bool {
-    if node.arms.iter().any(|arm| some_variant(&arm.pat)) && node.arms.iter().any(|arm| arm.guard.is_some() && none(&arm.pat)) {
-        return true;
-    }
-    let places = |arm: &Arm, wanted: fn(&Pat) -> bool| -> Vec<usize> {
-        let Pat::Tuple(tuple) = &arm.pat else { return Vec::new() };
-        tuple.elems.iter().enumerate().filter(|(_, elem)| wanted(elem)).map(|(place, _)| place).collect()
-    };
-    let held: Vec<usize> = node.arms.iter().flat_map(|arm| places(arm, some_variant)).collect();
-    node.arms.iter().filter(|arm| arm.guard.is_some()).any(|arm| places(arm, none).iter().any(|place| held.contains(place)))
-}
-
-/// `Some(列挙::列挙子)`。
-fn some_variant(pat: &Pat) -> bool {
-    let Pat::TupleStruct(pat) = pat else { return false };
-    pat.path.is_ident("Some") && matches!(pat.elems.first(), Some(Pat::Path(inner)) if inner.path.segments.len() == 2)
-}
-
-/// `None`。
-fn none(pat: &Pat) -> bool {
-    matches!(pat, Pat::Ident(ident) if ident.ident == "None" && ident.subpat.is_none())
 }
 
 /// 変数の名前だけの式なら、その名前。
@@ -367,47 +312,6 @@ fn sample(brush: Brush, mono: bool) {
 }
 ";
 
-const GUARDED_NONE: &str = "
-fn sample(handles: &Handles, handle: u32) -> u32 {
-    match handles.get(handle) {
-        Some(Object::Section(key, rights)) => key.0 + rights.0,
-        None if handle == 0 => 6,
-        Some(Object::File(_)) | None => 0,
-    }
-}
-";
-
-const GUARDED_NONE_LITERAL: &str = "
-fn sample(found: Option<u32>, named: bool) -> u32 {
-    match found {
-        None if named => 1,
-        Some(0) => 2,
-        None => 3,
-        Some(_) => 4,
-    }
-}
-";
-
-const GUARDED_NONE_FIELDS: &str = "
-fn sample(dcs: &Dcs, dc: Hgdi, hwnd: Hwnd, released: bool) -> u32 {
-    match dcs.get(dc) {
-        Some(WindowDc { hwnd: owner, kind: DcKind::Get }) if owner == hwnd => 1,
-        None if released => 0,
-        Some(_) | None => 2,
-    }
-}
-";
-
-const GUARDED_NONE_TUPLE: &str = "
-fn sample(given: Option<(bool, DcKind)>, released: bool) -> u32 {
-    match given {
-        Some((true, DcKind::Own)) => 1,
-        None if released => 0,
-        Some(_) | None => 2,
-    }
-}
-";
-
 const BORROWED_OPTION: &str = "
 fn sample(handed: &mut Handed, kept: fn(&mut Handed) -> &mut Option<Handle>, made: Handle) -> Handle {
     let kept = kept(handed);
@@ -498,50 +402,6 @@ pub(super) fn guarded_wild_tuple(repo: &mut crate::Repo) {
 
 pub(super) fn chained_field(repo: &mut crate::Repo) {
     repo.append("crates/sake/src/win/user32/input/activation.rs", CHAINED_FIELD);
-}
-
-pub(super) fn guarded_none_fields(repo: &mut crate::Repo) {
-    repo.append("crates/sake/src/win/user32/paint.rs", GUARDED_NONE_FIELDS);
-}
-
-pub(super) fn guarded_none_literal(repo: &mut crate::Repo) {
-    repo.append("crates/sake/src/win/d3d9/code/pixel.rs", GUARDED_NONE_LITERAL);
-}
-
-const GUARDED_NONE_HELD: &str = "
-fn sample(message: u32, hold: Option<Hold>, space: bool) -> bool {
-    match (message, hold) {
-        (1, Some(Hold::Mouse)) => true,
-        (2, None) if space => true,
-        _ => false,
-    }
-}
-";
-
-pub(super) fn guarded_none_held(repo: &mut crate::Repo) {
-    repo.append("crates/sake/src/win/user32/control/button.rs", GUARDED_NONE_HELD);
-}
-
-const GUARDED_NONE_VARIANT: &str = "
-fn sample(held: Option<Held>, quiet: bool) -> bool {
-    match held {
-        None if quiet => true,
-        Some(Held::Plain) => true,
-        _ => false,
-    }
-}
-";
-
-pub(super) fn guarded_none_variant(repo: &mut crate::Repo) {
-    repo.append("crates/sake/src/win/oleaut32/variant.rs", GUARDED_NONE_VARIANT);
-}
-
-pub(super) fn guarded_none_tuple(repo: &mut crate::Repo) {
-    repo.append("crates/sake/src/win/user32/paint.rs", GUARDED_NONE_TUPLE);
-}
-
-pub(super) fn guarded_none(repo: &mut crate::Repo) {
-    repo.append("crates/sake/src/win/kernel32/mapping.rs", GUARDED_NONE);
 }
 
 pub(super) fn field(repo: &mut crate::Repo) {

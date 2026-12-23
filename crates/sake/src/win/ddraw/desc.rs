@@ -5,7 +5,9 @@
 //! 位置は前の欄の大きさの和になる。大きさ ([`Layout::LEN`]) は const の表明で ddraw.h の sizeof
 //! と照合し、読むときは長さがちょうどであることを確かめる。
 
+use super::query::DescForm;
 use crate::end::End;
+use crate::guest::host_len;
 use crate::win::state;
 
 /// DDSURFACEDESC2 の大きさ (sizeof)。
@@ -58,7 +60,6 @@ impl Reader<'_> {
 }
 
 /// 欄を ddraw.h の順に書く。
-#[derive(Default)]
 pub(super) struct Writer {
     bytes: Vec<u8>,
 }
@@ -132,7 +133,7 @@ pub(super) trait Layout: Sized {
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     #[flux_rs::spec(fn(&Self) -> Vec<u8>)]
     fn bytes(&self) -> Vec<u8> {
-        let mut to = Writer::default();
+        let mut to = Writer { bytes: Vec::with_capacity(host_len(Self::LEN)) };
         self.put(&mut to);
         to.bytes
     }
@@ -167,13 +168,26 @@ impl Layout for ColorKey {
 
 /// DDPIXELFORMAT。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) struct PixelFormat {
+pub(crate) struct PixelFormat {
     pub size: u32,
     pub flags: u32,
     pub four_cc: u32,
     pub bits: u32,
     /// 赤・緑・青・α の位置 (dwRBitMask・dwGBitMask・dwBBitMask・dwRGBAlphaBitMask)。
     pub masks: [u32; 4],
+}
+
+impl PixelFormat {
+    /// 大きさの欄のほかが同じか。
+    ///
+    /// # 契約
+    /// - 後: 旗・FourCC・ビット数・マスクが全て同じなら真
+    ///
+    /// 篩型で絞らない: 語はどの値でも (比べるだけ)
+    #[flux_rs::spec(fn(&Self, &Self) -> bool)]
+    pub(super) fn same(&self, other: &PixelFormat) -> bool {
+        PixelFormat { size: other.size, ..*self } == *other
+    }
 }
 
 impl Layout for PixelFormat {
@@ -200,11 +214,25 @@ impl Layout for PixelFormat {
 
 /// DDSCAPS2。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) struct Caps2 {
+pub(crate) struct Caps2 {
     pub caps: u32,
     pub caps2: u32,
     pub caps3: u32,
     pub caps4: u32,
+}
+
+impl Caps2 {
+    /// 付いている面の性質 `self` が、GetAttachedSurface の求める性質 `asked` に当たるか。
+    ///
+    /// # 契約
+    /// - 後: 求めるどの語のビットも全て持てば真。求めるビットが一つも無ければ偽 @kani(ddraw_attachments_hold_every_asked_bit) @test(sake::guests ddmips::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
+    #[flux_rs::spec(fn(Self, Self) -> bool)]
+    pub(super) const fn answers(self, asked: Caps2) -> bool {
+        let missing = asked.caps & !self.caps | asked.caps2 & !self.caps2 | asked.caps3 & !self.caps3 | asked.caps4 & !self.caps4;
+        missing == 0 && asked.caps | asked.caps2 | asked.caps3 | asked.caps4 != 0
+    }
 }
 
 impl Layout for Caps2 {
@@ -251,6 +279,21 @@ pub(super) struct SurfaceDesc {
     pub texture_stage: u32,
 }
 
+impl SurfaceDesc {
+    /// ゲストへ渡す `form` の大きさのバイト列。
+    ///
+    /// # 契約
+    /// - 後: 欄のバイト列の先頭の `form` の大きさ (DDSURFACEDESC は DDSURFACEDESC2 の先頭と同じ並び) @test(sake::guests ddfaces::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 欄はどの値でも (並べるだけ)
+    #[flux_rs::spec(fn(&Self, DescForm) -> Vec<u8>)]
+    pub(super) fn bytes_of(&self, form: DescForm) -> Vec<u8> {
+        let mut bytes = self.bytes();
+        bytes.truncate(host_len(form.size()));
+        bytes
+    }
+}
+
 impl Layout for SurfaceDesc {
     const LEN: u32 = 10 * 4 + 4 * ColorKey::LEN + PixelFormat::LEN + Caps2::LEN + 4;
 
@@ -280,17 +323,33 @@ impl Layout for SurfaceDesc {
     }
 }
 
-/// DDBLTFX。dwSize から dwAlphaSrcConst までの 20 語 (共用体は語として持つ) と、塗りの色・
+/// DDBLTFX。dwSize・dwDDFX、dwROP から dwAlphaSrcConst までの 18 語 (共用体は語として持つ) と、塗りの色・
 /// 二つの色のキー。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) struct BltFx {
     pub size: u32,
-    /// dwDDFX から dwAlphaSrcConst (共用体 lpDDSAlphaSrc) まで。
-    pub effects: [u32; 19],
+    /// dwDDFX (DDBLTFX_*)。
+    pub effects: u32,
+    /// dwROP から dwAlphaSrcConst (共用体 lpDDSAlphaSrc) まで。
+    pub rest: [u32; 18],
     /// dwFillColor (共用体 dwFillDepth・dwFillPixel・lpDDSPattern)。
     pub fill_color: u32,
     pub dest_key: ColorKey,
     pub src_key: ColorKey,
+}
+
+impl BltFx {
+    /// dwROP。
+    ///
+    /// # 契約
+    /// - 後: ラスター演算の番号 @test(sake::guests ddmix::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 語を返すだけ
+    #[flux_rs::spec(fn(&Self) -> u32)]
+    pub(super) const fn rop(&self) -> u32 {
+        let [rop, ..] = self.rest;
+        rop
+    }
 }
 
 impl Layout for BltFx {
@@ -302,18 +361,18 @@ impl Layout for BltFx {
     /// - 変える: from
     /// - 失敗: 変えうる from — 読めた欄の分だけ位置が進む
     fn take(from: &mut Reader<'_>) -> Result<BltFx, End> {
-        let size = from.word()?;
-        let effects = from.words()?;
+        let [size, effects] = from.words()?;
+        let rest = from.words()?;
         let fill_color = from.word()?;
-        Ok(BltFx { size, effects, fill_color, dest_key: ColorKey::take(from)?, src_key: ColorKey::take(from)? })
+        Ok(BltFx { size, effects, rest, fill_color, dest_key: ColorKey::take(from)?, src_key: ColorKey::take(from)? })
     }
 
     /// # 契約
     /// - 後: DDBLTFX の欄 を順に足す
     /// - 変える: to
     fn put(&self, to: &mut Writer) {
-        to.word(self.size);
-        to.words(&self.effects);
+        to.words(&[self.size, self.effects]);
+        to.words(&self.rest);
         to.word(self.fill_color);
         self.dest_key.put(to);
         self.src_key.put(to);
@@ -426,11 +485,12 @@ mod tests {
     }
 
     /// DDBLTFX の欄の位置 (ddraw.h)。
-    const FX_DOCUMENTED: [(&str, usize); 6] = [("dwSize", 0), ("dwFillColor", 80), ("ddckDestColorkey.low", 84), ("ddckDestColorkey.high", 88), ("ddckSrcColorkey.low", 92), ("ddckSrcColorkey.high", 96)];
+    const FX_DOCUMENTED: [(&str, usize); 7] = [("dwSize", 0), ("dwDDFX", 4), ("dwFillColor", 80), ("ddckDestColorkey.low", 84), ("ddckDestColorkey.high", 88), ("ddckSrcColorkey.low", 92), ("ddckSrcColorkey.high", 96)];
 
     fn fx_field(fx: &BltFx, name: &str) -> u32 {
         match name {
             "dwSize" => fx.size,
+            "dwDDFX" => fx.effects,
             "dwFillColor" => fx.fill_color,
             "ddckDestColorkey.low" => fx.dest_key.low,
             "ddckDestColorkey.high" => fx.dest_key.high,
@@ -450,8 +510,8 @@ mod tests {
                 let expected = if other == name { 0xA1B2_C3D4 } else { 0 };
                 assert_eq!(fx_field(&fx, other), expected, "{offset} に置いた値を {other} が読んだ (置いたのは {name})");
             }
-            // 名前を付けない欄 (効果) は名前の欄の間にだけある。
-            assert_eq!(fx.effects, [0; 19], "{name}");
+            // 名前を付けない欄は名前の欄の間にだけある。
+            assert_eq!(fx.rest, [0; 18], "{name}");
         }
     }
 

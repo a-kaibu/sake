@@ -5,7 +5,8 @@ use crate::win::user32::{Family, Hwnd, Rect};
 
 /// 任意の長方形。
 fn any_rect() -> Rect {
-    Rect { left: kani::any(), top: kani::any(), right: kani::any(), bottom: kani::any() }
+    let [left, top, right, bottom] = kani::any();
+    Rect { left, top, right, bottom }
 }
 
 /// 任意の家族の位置。
