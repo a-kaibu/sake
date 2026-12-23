@@ -470,7 +470,7 @@ fn get_class_name_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -> Resul
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, (u32, u32, u32)) -> Result<Reply, End>)]
 fn get_class_name(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, (hwnd, buffer, size): (u32, u32, u32)) -> Result<Reply, End> {
-    let full = if encoding == Encoding::Wide && super::imewnd::is_own(ctx, hwnd)? {
+    let full = if ctx.dll().ime_windows.owner(hwnd).is_some() {
         super::imewnd::CLASS
     } else {
         let window = match super::api::window_or_fail(ctx, hwnd, 0)? {

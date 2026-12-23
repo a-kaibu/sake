@@ -249,6 +249,7 @@ fn compatible(gdi: &Gdi, api: &'static str, dc: Hgdi) -> Result<Option<Format>, 
     };
     match gdi.bitmap(bitmap) {
         Some(Bitmap::Device(device)) => Ok(Some(device.format)),
+        Some(Bitmap::Artwork(_)) => Ok(Some(Format::Screen)),
         Some(Bitmap::Dib(_)) => Err(unsupported(api, Gdi32Case::CompatibleBitmapOfDibDc)),
         Some(Bitmap::Default) | None => Ok(Some(Format::Mono)),
     }

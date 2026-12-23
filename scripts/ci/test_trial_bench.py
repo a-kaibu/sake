@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""scripts/ci/trial_bench.py の試験: 数が基準と違えば (増えても減っても) 落ち、実時間とまだ無い関数の数は照らさず、--update で書き直す。"""
+"""scripts/ci/trial_bench.py の試験: 数が基準と違えば (増えても減っても) 落ち、実時間とまだ無い関数の数は照らさず、ゲストのメモリの量は決めた差までを同じとみなし、--update で書き直す。"""
 
 import os
 import sys
@@ -74,6 +74,35 @@ class TrialBenchTest(unittest.TestCase):
         self.write_summary(earlier.replace("steps.total 9", "steps.total 20"))
         self.assertEqual(self.run_check(update=True), 0)
         self.assertEqual(trial_bench.read_table(path)["steps.total"], "20")
+
+    def test_guest_memory_may_move_by_the_slack_from_the_baseline_and_no_further(self):
+        slack = trial_bench.MEMORY_SLACK
+        keys = ["peak.guest_bytes", "growth.guest_bytes", "stat.run.peak_guest_bytes"]
+        table = os.path.join(self.baselines, "abc.tsv")
+
+        def measure(moved, by):
+            self.write_summary(SUMMARY + "".join(f"{key} {11231232 + (by if key == moved else 0)}\n" for key in keys))
+
+        measure(None, 0)
+        self.run_check(update=True)
+        for key in keys:
+            for by, expected in [(4096, 0), (-4096, 0), (slack, 0), (-slack, 0), (slack + 1, 1), (-slack - 1, 1)]:
+                measure(key, by)
+                self.assertEqual(self.run_check(), expected, (key, by))
+        # 書き直しても、同じとみなす差では基準が動かない (少しずつの増えが積み重なって見えなくならない)。
+        measure(keys[0], slack)
+        self.assertEqual(self.run_check(update=True), 0)
+        self.assertEqual(trial_bench.read_table(table)[keys[0]], "11231232")
+        measure(keys[0], slack + 1)
+        self.assertEqual(self.run_check(update=True), 0)
+        self.assertEqual(trial_bench.read_table(table)[keys[0]], str(11231232 + slack + 1))
+
+    def test_only_guest_memory_has_slack(self):
+        self.write_summary(SUMMARY + "peak.host_bytes 100\nstat.kome.calls 100\n")
+        self.run_check(update=True)
+        for changed in ["peak.host_bytes 101\nstat.kome.calls 100\n", "peak.host_bytes 100\nstat.kome.calls 99\n"]:
+            self.write_summary(SUMMARY + changed)
+            self.assertEqual(self.run_check(), 1, changed)
 
     def test_wall_times_are_not_compared(self):
         self.run_check(update=True)

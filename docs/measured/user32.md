@@ -59,6 +59,11 @@
 
 - 二度続けて呼んでも、どちらも最後のエラーを変えない (呼ぶ前の 1234 のまま)。3 回とも同じ (sha256 2B219D1D…、78 バイト)。
 
+## GetIconInfo (guest/iconinfo.golden、808、2026-12-22、体験版 9ecf)
+
+- 白黒のカーソルは AND の面の下に XOR の面を続けた高さ二倍の 1 ビットの hbmMask だけで、hbmColor は NULL。色のカーソルは 1 ビットの AND の面と、上の 8 ビットが 0 の 32 ビットの色の面。呼ぶたびに別のビットマップ。
+- 無いか壊したカーソルは何も書かず FALSE と ERROR_INVALID_CURSOR_HANDLE。成功は最後のエラーを変えない。
+
 ## GetQueueStatus と付け足しの値 (guest/rawinput.golden、808、2026-12-22、体験版 35b2)
 
 - GetQueueStatus の上の 16 ビットは今列にある種類、下は前に確かめた後で入った種類で、尋ねた種類の下の印は消える。
@@ -276,6 +281,17 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - モジュールにその資源が無ければ、登録も作成も成功し、GetMenu は NULL。ASCII の名前・Shift_JIS の名前・番号 (7) のどれでも同じ。作る間のメッセージはメニューの無いウィンドウと同じで、スレッドの最初のウィンドウの作成の後の最後のエラーは 0。
 - メニューを持つポップアップの WM_NCCALCSIZE は、題名の欄があれば WM_UAHINITMENU と項目ごとの WM_UAHMEASUREMENUITEM を送り、題名の欄が無ければ WM_UAHINITMENU だけを送る。どちらもクライアントはメニューの行の分だけ縮む。
 
+## クラスの値と追加のバイト (guest/classlong・classicon.golden、CI の windows-2025、2026-12-22)
+
+- 0 以上の番号は cbClsExtra の追加のバイトの位置。GetClassLong・SetClassLong は 4 バイト、GetClassWord・SetClassWord は 2 バイトが収まれば、端数の位置でも読み書きする。外は ERROR_INVALID_INDEX で 0。登録した直後は 0 で、消して登録し直しても 0。
+- -34 から -1 のうち名前の無い番号は、読むとアトム、書くと ERROR_INVALID_INDEX。-35 以下は読むのも ERROR_INVALID_INDEX。-2・-6・-27 は Windows の内部の値で、意味が分からないので断る。
+- GCL_CBCLSEXTRA と GCW_ATOM への SetClassLong は ERROR_INVALID_PARAMETER。16 ビットの関数の負の番号は、GetClassWord の GCW_ATOM だけが読めて、他は ERROR_INVALID_INDEX。
+- 他の値は前の値を返して替わり、最後のエラーは変わらない。替えた手続きと cbWndExtra は、既に在るウィンドウには効かず、後に作るウィンドウに効く。替えたモジュールで GetClassInfoA が見つけ、前のモジュールでは ERROR_CLASS_DOES_NOT_EXIST。
+- cbClsExtra は 65536 まで登録できた。負なら ERROR_INVALID_PARAMETER で登録しない。
+- デスクトップは読めて (様式 8、背景 2、IDC_ARROW、アトム 0x8001、アイコン・メニュー・追加のバイト数は 0)、書くと ERROR_ACCESS_DENIED で 0。
+- クラスに小さいアイコンが無ければ、資源の大きいアイコンから、クラスの最初のウィンドウで作り、最後のエラーが 0 になる。題名の欄の無いポップアップでも、子のウィンドウでも同じ。Windows の共有のアイコン (IDI_APPLICATION・IDI_WARNING) のクラスは、最初のウィンドウが子でも ERROR_INVALID_HANDLE になる。
+- 小さいアイコンを渡していないクラスは、大きいアイコンを別のものに替えたときと、GCL_HICONSM に NULL を書いたときに作り直す。最後のエラーは、資源のアイコンなら 0、Windows の共有のアイコンなら ERROR_INVALID_HANDLE。同じアイコンか NULL を書いたとき、小さいアイコンを渡してあるときは変わらない。GCL_HICONSM を替えると、前に渡した小さいアイコン (作ったものなら 0) を返す。
+
 ## クラスの小さいアイコンと最後のエラー (guest/ownerr.golden、808、2026-12-21、体験版 47d8)
 
 - 題名の欄のあるポップアップの作成で最初のメッセージ (WM_NCCREATE) に入る最後のエラーは、hIconSm を渡さず hIcon が資源のアイコンのクラスの、最初のウィンドウだけが 0。壊してから同じクラスで作る二つ目は呼ぶ前の値のまま。
@@ -321,6 +337,12 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 
 - 止めるときは、もう止まっていても WM_CANCELMODE を送る。WM_CANCELMODE の間はまだ WS_DISABLED が替わっておらず、WM_ENABLE の前に替わる。
 - 動いているウィンドウを動かしても何も送らない。子のウィンドウでも同じ。
+
+## コンボボックスの開くボタンの三角 (guest/comboface.golden、CI の Windows、2026-12-22、体験版 4907)
+
+- 三角の位置はボタン (幅 17、高さはコンボボックスより 4 低い) の左上から数えて、高さ 16 は (5, 4)、17 は (6, 5)、19 は (6, 7) の幅 5 の 3 行、20 は (4, 6) の幅 7 の 4 行。
+- 高さ 21 からは幅 7 の 4 行のまま、左から 5、上から 7 と、21 を超えた分の半分 (切り捨て) の和。21・23・24・25・27・28・29・32・35・37・41 で確かめた。
+- 使えないコンボボックスの三角も同じ位置で、影を右下に 1 ずらして重ねる。
 
 ## システムのクラスの登録の中身と、引き継いだウィンドウ (guest/sysclass・qlieconf.golden、808、2026-12-22、体験版 b502)
 
@@ -533,9 +555,19 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - 入れ物の先頭から大きさの分に書けない番地があれば、手続きを呼ばずに 0 (最後のエラーは変えない)。負の大きさは手続きを呼ばずに 0 で、最後のエラーは 0。
 - GetWindowTextLengthA は手続きの答えをそのまま返す。
 
+## 別のスレッドの子の順を変える SetWindowPos (guest/childback.golden、808、2026-12-22、体験版 9ecf)
+
+- 子を作ったスレッドの手続きが、そのスレッドの上でメッセージを受ける。呼んだ側はそれが終わるのを待ち、順は同じスレッドから呼んだときと同じになる。
+
 ## 別のプロセスのウィンドウへの SendMessageA・PostMessageA と InSendMessage (guest/childproc.golden、808、2026-12-21、3 回同じ)
 
 - 子のプロセスが親のウィンドウへ SendMessageA(WM_APP+1) で送ってから PostMessageA(WM_APP) で投函すると、親の PeekMessageA の繰り返しでは送ったものが先に手続きへ渡り (InSendMessage は TRUE)、手続きの戻り値 (0x55) が子の SendMessageA の答え。投函したものはその後で DispatchMessageA から手続きへ渡り、InSendMessage は FALSE。
+
+## 前面にいないプロセスの重なりの順 (guest/raiseback.golden、CI の Windows、2026-12-22、体験版 9ecf)
+
+- 前面にいるプロセスの SetWindowPos(HWND_TOP、0x33・0x233) と作成は、ウィンドウを本当の先頭へ動かす (0x33 は組ごと)。
+- 前面にいないプロセスでは、見えるウィンドウを越えない。作ったウィンドウと、最も前の見えるウィンドウより後ろにいたウィンドウは、そのすぐ上に入る。もう上にいるものは動かない。
+- 前面にいないプロセスの全てが隠れていれば、0x33 は並びを変えない。持ち主が自分のウィンドウの並びから離れているときだけ、持ち主がその終わりのすぐ下へ来る。
 
 ## 前面のスレッドを問う測定 (guest/threadinfo.golden、CI の Windows、2026-12-22、3 回同じ)
 
@@ -646,6 +678,13 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - GetUpdateRgn の bErase は、更新の領域が空でなく消去の印があるときだけ WM_ERASEBKGND を送る (erase)。更新の領域を全て減らすと消去の印も降りる (erased)。
 - 親の更新の領域を変えると、覆われた見える子の更新の領域も変わる (tree・child.parent_cut)。子を変えても親は変わらない (child.add・child.cut)。
 
+## 最上位のウィンドウの全ての重なりの順と EnumThreadWindows (guest/enumthread.golden、808、2026-12-22、体験版 9ecf)
+
+- EnumThreadWindows は、そのスレッドの最上位のウィンドウ (隠れたもの、持ち主のあるものも) を重なりの順に渡し、既定の IME のウィンドウを終わりに渡す。始めの並びのうち途中で壊したものは飛ばす。0 を返せば止めて 0。
+- ウィンドウの無い呼んだスレッドは TRUE。無い番号、終わったスレッド、ウィンドウもメッセージの列も持たない他のスレッドは ERROR_INVALID_PARAMETER を立てて TRUE。
+- 見せるか活性にすると、自分を持ち主にするものをすぐ上に連れ、その下に同じ持ち主を辿る他のウィンドウと持ち主が続いて先頭へ行く。隠しても順は変わらない。SWP_NOZORDER・SW_SHOWNA のように順を変えない見せ方もある。
+- 既定の IME のウィンドウのクラス名は、どのスレッドのものでも `IME`。
+
 ## 最後に取り出したメッセージの値と、送り手への先の答え (guest/msgstate・inputextra・queuestat.golden、CI の Windows、2026-12-22)
 
 - GetMessageTime・GetMessagePos・GetMessageExtraInfo は、このスレッドが最後に取り出したメッセージの値。取り除かない PeekMessageA でも替わり、何も取り出せなければ前のまま (take.none)。一度も取り出していなければ 0 (early)。
@@ -695,6 +734,11 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - GetSystemMenu(FALSE) は WS_SYSMENU の有無だけで決まる: 題名の欄のある重なるウィンドウとポップアップの、WS_THICKFRAME・WS_MINIMIZEBOX・WS_MAXIMIZEBOX の 8 通りのどれでも同じ 7 つの項目と状態。WS_SYSMENU が無ければ NULL。最後のエラーは変えない。
 - GetMonitorInfoW は cbSize 40 と 104 だけを受ける。A 版の 72 は ERROR_INVALID_PARAMETER。104 の装置名は NUL まで書き、後ろは変えない。
 - SetWindowPos で活性になった隠れたウィンドウの ShowWindow(SW_SHOWDEFAULT) は SW_SHOW と同じ列で、活性化のメッセージは来ない。
+
+## 求める版が 4.0 の実行ファイルの、大きさ 0 で作ったウィンドウ (guest/widewin400.golden、CI の Windows、2026-12-22、体験版 9e38)
+
+- 題名の欄のあるウィンドウの最小の大きさは 136x39 のままで枠だけが細いので、クライアントは 130x10 になる (6.0 からは 120x0)。
+- その隠れたウィンドウへの SetWindowPos (SWP_NOZORDER | SWP_FRAMECHANGED) は、クライアントの大きさが 0 のとき (widewin) と同じ順のメッセージを送り、隠れたまま活性になる。
 
 ## 灰色と無効の最上段の項目 (guest/graybar.golden、CI、2026-12-22)
 

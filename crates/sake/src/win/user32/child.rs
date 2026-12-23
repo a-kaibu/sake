@@ -174,8 +174,8 @@ fn parent_origin(user: &User, thread: ThreadId, parent: u32) -> Result<(i32, i32
 /// CreateWindowExA で、ゲストのクラスの子のウィンドウを作り始める。
 ///
 /// # 契約
-/// - 拒む: [`parent_origin`]・[`insets`]・[`placed`] の拒むもの、システムのクラス、メニューの名前のあるクラス、測っていないクラスのアイコンか IDI_APPLICATION のアイコンのクラスの最初のウィンドウなら `End`。ウィンドウの番号が尽きれば `Limit`。クラスの名前を読めなければ access violation
-/// - 後: クラスが無ければ ERROR_CANNOT_FIND_WND_CLASS で 0。他は WS_VISIBLE をまだ立てない子を、親の子の並びの終わりに作成の途中として登録し、最後のエラーを変えずに WM_NCCREATE を送る @test(sake::guests childwin::the_default_host_matches_windows)
+/// - 拒む: [`parent_origin`]・[`insets`]・[`placed`] の拒むもの、システムのクラス、メニューの名前のあるクラス、測っていないクラスのアイコンなら `End`。ウィンドウの番号が尽きれば `Limit`。クラスの名前を読めなければ access violation
+/// - 後: クラスが無ければ ERROR_CANNOT_FIND_WND_CLASS で 0。他は WS_VISIBLE をまだ立てない子を、親の子の並びの終わりに作成の途中として登録し、クラスのアイコンの最後のエラー ([`super::winicon::icon_entry`]) だけを書いて WM_NCCREATE を送る @test(sake::guests childwin::the_default_host_matches_windows) @test(sake::guests classicon::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — クラスのウィンドウの数を足した後で、ウィンドウの番号が尽きるか、手続きが無いと分かって止まる
 /// - 順序: クラスの数を足してからウィンドウを登録し、その後で最初のメッセージを送る
@@ -198,13 +198,11 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Rep
         Err(reply) => return Ok(reply),
     };
     let class = ctx.dll().local.classes.get(&atom).ok_or(state("引いたクラスが無い"))?;
-    let (icon, used) = (super::cursor::Hcursor(class.icon), class.windows.ever());
+    let used = class.windows.ever();
     if class.menu_name.is_some() {
         return Err(unsupported(API, User32Case::ChildClassMenu));
     }
-    if icon.0 != 0 && !used && !super::rescursor::is_loaded_icon(ctx.dll(), icon) {
-        return Err(unsupported(API, User32Case::UnmeasuredClassIcon));
-    }
+    let entry_error = super::winicon::icon_entry(ctx, API, atom, used)?;
     let (hwnd, proc_addr, extra) = enlist(ctx.dll_mut(), atom)?;
     let window = Window {
         atom,
@@ -245,6 +243,9 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Rep
     user.windows.insert(hwnd, window);
     user.windows.get_mut(&parent).ok_or(state("子の親が無い"))?.children.push(hwnd);
     user.creating.insert(hwnd, args);
+    if let Some(error) = entry_error {
+        ctx.set_last_error(error)?;
+    }
     send(ctx, hwnd, WM_NCCREATE, Arg::Value(0), Arg::Block(create_struct(&args)), Then::Create { hwnd, step: CreateStep::NcCreate })
 }
 
@@ -489,7 +490,7 @@ pub(super) fn hide(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, answer
 /// 篩型で絞らない: 語はどの値でも (比べるだけ)
 #[must_use]
 #[flux_rs::spec(fn(u32, u32) -> Option<Edge>)]
-const fn reorder_edge(after: u32, flags: u32) -> Option<Edge> {
+pub(in crate::win::user32) const fn reorder_edge(after: u32, flags: u32) -> Option<Edge> {
     match (after, flags) {
         (0, REORDER_FLAGS) => Some(Edge::Top),
         (1, REORDER_FLAGS) => Some(Edge::Bottom),

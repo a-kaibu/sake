@@ -14,7 +14,7 @@ fragment	crates/sake-files/tests/macos.rs#open crates/sake-mac/src/calls.rs#open
 fragment	crates/sake-arm64/src/exec.rs#run crates/sake-x64/src/exec.rs#run	一命令ずつ進める骨格だけが同じで、止まる理由 (Exit) と、完了した命令を数える決まりが CPU ごとに違う。意図した写し
 exact	crates/sake-arm64/src/bits.rs#wide crates/sake-x64/src/alu.rs#wide	const fn で u32 を u64 に広げる 2 文 (From は const fn で呼べない)。CPU の crate は互いを知らず、共通の語彙 (sake-isa) は番地とメモリだけを持つ。意図した写し
 fragment	crates/sake/src/win/d3d8/factory.rs#get_adapter_display_mode crates/sake/src/win/d3d9/factory.rs#get_adapter_display_mode	入口の骨格 (工場を確かめ、無いアダプターを拒み、版ごとの表の値を書く) が並行するだけで、オブジェクトの表と DISPLAY_MODE は DLL ごとに別
-fragment	crates/sake/src/win/d3d8/targets.rs#get_depth_stencil_surface crates/sake/src/win/d3d9/device.rs#get_depth_stencil_surface	入口の骨格 (据えた面を渡すか、NULL を書いて NOTFOUND) が並行するだけで、装置の表と参照の数え方は DLL ごとに別
+fragment	crates/sake/src/win/d3d8/targets.rs#get_depth_stencil_surface crates/sake/src/win/d3d9/depth.rs#get_depth_stencil_surface	入口の骨格 (据えた面を渡すか、NULL を書いて NOTFOUND) が並行するだけで、装置の表と参照の数え方は DLL ごとに別
 shaped	crates/sake/build/d3d8.rs#generate crates/sake/build/d3d9.rs#generate	表の名前と行を並べて書き出す骨格だけが並行し、読む golden の書き方と表の中身は版ごとに違う。共通の書き出しは put_subjects と put_tables
 exact	crates/sake-harness/src/flat.rs#Flat::fetch crates/sake-wasm/tests/differential/wide_ram.rs#Paged<R>::fetch checks/x86-oracle/src/x64.rs#Model::fetch	Bus の約束の関数を、そのメモリの read へ渡す一行だけが同じ。領域の持ち方 (一つの続いた領域と、実 CPU の頁ごとの許可) は別。意図した写し
 exact	crates/sake-harness/src/flat.rs#Flat::load checks/x86-oracle/src/x64.rs#Model::load	Bus の約束の関数を、そのメモリの read へ渡す一行だけが同じ。領域の持ち方 (一つの続いた領域と、実 CPU の頁ごとの許可) は別。意図した写し
@@ -26,6 +26,6 @@ shaped	crates/sake-wasm/tests/differential/wide.rs#an_x64_loop_runs_many_rounds_
 shaped	crates/sake-wasm/tests/differential/wide_run.rs#x64_blocks_chain_without_returning_to_the_host crates/sake-wasm/tests/differential/wide_run_arm64.rs#arm64_blocks_chain_without_returning_to_the_host	統括と参照を動かして照合する手順は wide_pair に抽出済み。残りは CPU ごとのプログラムと期待する数。意図した写し
 fragment	crates/sake/src/win/d3d8/fixed.rs#give_value crates/sake/src/win/d3d9/fixed.rs#show	装置の表を引いて語を書くだけの骨格が並行し、装置と状態の番号の型は版ごとに別。意図した写し
 fragment	crates/sake/src/win/d3d8/state.rs#set_value crates/sake/src/win/d3d9/state.rs#set_value	新しい値を留めてから古い値の留めを外す順の骨格だけが並行し、状態の番号とオブジェクトの表の型は版ごとに別。意図した写し
-shaped	crates/sake/src/win/d3d8/object.rs#unpin crates/sake/src/win/d3d9/object.rs#unpin	留めを一つ減らして消すかを決めるだけの骨格が並行し、留めを数えるオブジェクトと消し方は版ごとに別。意図した写し
+shaped	crates/sake/src/win/d3d8/object.rs#unpin crates/sake/src/win/d3d9/object/counts.rs#unpin	留めを一つ減らして消すかを決めるだけの骨格が並行し、留めを数えるオブジェクトと消し方は版ごとに別。意図した写し
 exact	crates/sake-arm64/src/exec.rs#Cpu::interpret crates/sake-x64/src/exec.rs#Cpu::interpret	CPU の型ごとに、自分の crate の参照実行器 run を呼ぶだけの入口。孤児の規則で実装は CPU の crate に一つずつ要る
 exact	crates/sake-wasm/src/wide/arm64.rs#Arm64::lift crates/sake-wasm/src/wide/x64.rs#X64::lift	CPU ごとの持ち上げ (sake_ssa::arm64 と sake_ssa::x64) を呼ぶだけの入口。ブロックの型が違う

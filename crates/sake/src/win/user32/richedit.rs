@@ -104,7 +104,7 @@ pub(super) fn get_class_info_ex_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_
         Ok(Err(_)) => return Err(unsupported(API, User32Case::UnmeasuredGlobalClassQuery)),
         Err(reply) => return Ok(reply),
     };
-    if ctx.dll().local.classes.values().any(|class| class.key == key && class.instance != 0) {
+    if ctx.dll().local.classes.values().any(|class| *class.key == *key && class.instance != 0) {
         return Err(unsupported(API, User32Case::GlobalClassShadowed));
     }
     let Some(class) = class_named(&key) else {
