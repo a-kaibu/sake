@@ -15,7 +15,7 @@ mod arm64 {
     use proptest::test_runner::TestRunner;
     use sake::host::Clock as _;
     use sake_host_fake::{Behavior, FakeHost};
-    use sake_linux::disk::home;
+    use sake_linux::disk::{Executable, home};
     use sake_linux::end::{End, Unsupported};
     use sake_linux::input::Whole;
     use sake::run::{Reference, WideExecutor};
@@ -91,8 +91,8 @@ mod arm64 {
         let environment = environment.each_ref().map(CString::as_c_str);
         let contents = Contents { path: words[0], arguments: &words, environment: &environment, identity };
         let mut host = FakeHost::new(Behavior::default());
-        let mut disk = home(identity, host.wall()).unwrap();
-        let outcome = run(&mut host, &mut Whole(&case.input), &mut disk, Arm64::new(executor), case.exe, contents, Options { step_limit: STEPS, ..Options::default() });
+        let mut disk = home(identity, host.wall(), Executable { name: contents.path, contents: case.exe }).unwrap();
+        let outcome = run(&mut host, &mut Whole(&case.input), &mut disk, Arm64::new(executor), contents, Options { step_limit: STEPS, ..Options::default() });
         (outcome.end, outcome.steps, host.stdout().to_vec(), host.stderr().to_vec())
     }
 

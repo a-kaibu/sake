@@ -1,5 +1,7 @@
 //! 名前への操作。
 
+use std::borrow::Cow;
+
 use crate::open::{place, stored};
 use crate::shown::Stat;
 use crate::store::Store;
@@ -211,6 +213,7 @@ impl<S: Store> Files<S> {
     /// 篩型で絞らない: 権限はどの値でも (下の 12 ビットだけを使う)
     #[flux_rs::spec(fn(&mut Self, NodeId, u16) -> Result<(), Failure>)]
     fn change_mode(&mut self, id: NodeId, mode: u16) -> Answer<()> {
+        self.tree.plain(id)?;
         let owner = self.tree.node(id)?.owner;
         if self.identity.user == 0 {
             return Err(Failure::Unmeasured(Case::Superuser));
@@ -289,14 +292,15 @@ impl<S: Store> Files<S> {
     /// - 失敗: 変えうる self.tree — Linux で、たどったリンクの読んだ時刻だけ @test(a_refused_call_changes_nothing)
     ///
     /// 篩型で絞らない: 名前はどれでも (無ければ断る)
-    #[flux_rs::spec(fn(&mut Self, Path) -> Result<&[u8], Failure>)]
-    pub fn link_target(&mut self, path: Path<'_>) -> Answer<&[u8]> {
+    #[flux_rs::spec(fn(&mut Self, Path) -> Result<Cow<[u8]>, Failure>)]
+    pub fn link_target(&mut self, path: Path<'_>) -> Answer<Cow<'_, [u8]>> {
         let id = self.existing(path, false)?;
         if self.rules.manner == Manner::Linux && matches!(self.tree.node(id)?.body, Body::Link(_)) {
             self.tree.accessed(id, self.rules.reading)?;
         }
         match &self.tree.node(id)?.body {
-            Body::Link(to) => Ok(to),
+            Body::Link(to) => Ok(Cow::Borrowed(to)),
+            Body::Program => self.tree.program_path().map(Cow::Owned),
             Body::File | Body::Directory(_) => Err(Refusal::Invalid.into()),
         }
     }
@@ -400,6 +404,7 @@ impl<S: Store> Files<S> {
             return Err(Refusal::IsDirectory.into());
         }
         self.tree.permit(id, self.identity, WRITE)?;
+        self.idle(id)?;
         // (Linux の tmpfs は、名前で呼ばれて長さが同じなら、捨てる内容を置いていなければ時刻を残さない)
         let kept = self.store.size(id.get()).map_err(stored)? == size && self.store.held(id.get()).map_err(stored)? == 0;
         if self.rules.manner == Manner::Linux && kept { self.disown(id) } else { self.cut(id, size) }

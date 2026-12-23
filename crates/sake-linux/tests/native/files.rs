@@ -208,7 +208,7 @@ impl Bench {
         let (linux, identity) = self.native(lines).map_err(|error| TestCaseError::fail(error.to_string()))?;
         prop_assert_eq!(&linux.end, &Finish::Exited(0));
         let mut sake = self.guest.bounded(jit().unwrap(), identity, &[], lines.as_bytes(), 4_000_000_000).unwrap();
-        sake.out = settle(lines, &sake.out, "/");
+        sake.out = settle(lines, &sake.out, "/home/sake");
         let wrong = Bench::differences(lines, &sake, &linux);
         prop_assert!(wrong.is_empty(), "{} 件:\n{}", wrong.len(), wrong[..wrong.len().min(6)].join("\n\n"));
         Ok(())
@@ -385,7 +385,8 @@ pub(super) fn scenes_agree(operation: impl Strategy<Value = String>, (longest, c
     let bench = Bench::new().unwrap();
     let scenes = prop::collection::vec(prop::collection::vec(operation, 1..longest), count);
     proptest!(ProptestConfig { max_shrink_iters: 0, ..ProptestConfig::with_cases(cases) }, |(scenes in scenes)| {
-        let lines = scenes.iter().map(|scene| framed(scene)).collect::<Vec<_>>().concat();
+        // (前の場面の終わりの行と、次の場面の始まりがつながらないようにする)
+        let lines = scenes.iter().map(|scene| framed(scene).trim_end_matches('\n').to_owned() + "\n").collect::<Vec<_>>().concat();
         bench.agree(&lines)?;
     });
 }

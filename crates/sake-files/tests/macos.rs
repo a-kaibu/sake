@@ -50,6 +50,7 @@ mod macos {
             Refusal::IsDirectory => 21,
             Refusal::Invalid => 22,
             Refusal::TooManyOpen => 24,
+            Refusal::Running => 26,
             Refusal::NoSpace => 28,
             Refusal::NotSeekable => 29,
             Refusal::NoReader => 32,

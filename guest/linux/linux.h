@@ -49,6 +49,7 @@ enum {
     SYS_time = 13, SYS_setuid = 23, SYS_setgid = 46, SYS_getrlimit = 76, SYS_gettimeofday = 78, SYS_prctl = 172,
     SYS_sendfile = 187, SYS_ugetrlimit = 191, SYS_setuid32 = 213, SYS_setgid32 = 214, SYS_sendfile64 = 239,
     SYS_clock_gettime = 265, SYS_prlimit64 = 340, SYS_getrandom = 355, SYS_rseq = 386, SYS_clock_gettime64 = 403,
+    SYS_execve = 11, SYS_fcntl = 55, SYS_readlink = 85, SYS_lseek = 19, SYS_pread64 = 180, SYS_pwrite64 = 181, SYS_openat = 295, SYS_unlinkat = 301, SYS_execveat = 358,
     SYS_close_range = 436, SYS_set_tid_address = 258, SYS_set_robust_list = 311,
 };
 

@@ -15,7 +15,7 @@ use sake_harness::Scratch;
 use sake_host_fake::{Behavior, FakeHost};
 use sake_files::Reading;
 use sake_files::store::InMemory;
-use sake_linux::disk::Disk;
+use sake_linux::disk::{Disk, Executable};
 use sake_linux::end::End;
 use sake_linux::input::Whole;
 use sake_linux::machine::I386;
@@ -26,6 +26,10 @@ use sake_testkit::linux;
 use sake_wasm::{TargetProfile, dispatch::{Limits, Translator}};
 use sake_wasmi::Wasmi;
 
+#[cfg(test)]
+/// プログラムの入れ替えの照合。
+#[cfg(test)]
+mod exec;
 #[cfg(test)]
 mod files;
 /// 列挙の照合。
@@ -132,8 +136,8 @@ impl Placed {
         // この機械の、置ける最も低い番地。
         let lowest = std::fs::read_to_string("/proc/sys/vm/mmap_min_addr")?.trim().parse().map(Some)?;
         let mut host = FakeHost::new(Behavior { step_cost: Duration::from_nanos(10), ..Behavior::default() });
-        let mut disk = Disk::new(identity, 0o700, reading()?, InMemory::new(1 << 28), host.wall()).map_err(|failure| format!("{failure:?}"))?;
-        let outcome = run(&mut host, &mut Whole(input), &mut disk, I386::new(&mut executor), &self.exe, contents, Options { lowest, step_limit, ..Options::default() });
+        let mut disk = Disk::new(identity, 0o700, reading()?, InMemory::new(1 << 28), host.wall(), Executable { name: &path, contents: &self.exe }).map_err(|failure| format!("{failure:?}"))?;
+        let outcome = run(&mut host, &mut Whole(input), &mut disk, I386::new(&mut executor), contents, Options { lowest, step_limit, ..Options::default() });
         let end = match outcome.end {
             End::Exited(code) => Finish::Exited(i32::from(code)),
             End::Signaled(signal) => Finish::Signaled(i32::from(number(signal))),
