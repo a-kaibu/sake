@@ -398,7 +398,7 @@ fn string_to_binary(
 #[flux_rs::spec(fn(&mut Ctx<Crypt32>, &Source, Outputs, usize, Option<WinError>) -> Result<Reply, End>)]
 fn binary(ctx: &mut Ctx<'_, '_, Crypt32>, source: &Source, outputs: Outputs, capacity: usize, error: Option<WinError>) -> Result<Reply, End> {
     let from = match source.raw {
-        Raw::Refused => return refused(ctx, outputs, WinError::INVALID_USER_BUFFER),
+        Raw::Refused => return refused(ctx, outputs, WinError::RAW_WIDE_REFUSED),
         Raw::Guest(from) => Some(from),
         Raw::Converted => None,
     };

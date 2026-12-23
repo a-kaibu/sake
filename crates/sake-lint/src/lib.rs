@@ -78,6 +78,7 @@ mod query_scan;
 mod nls_table;
 mod meter;
 mod codepage;
+mod guest_guarantee;
 mod guest_reselect;
 mod guest_text;
 mod guest_casts;
