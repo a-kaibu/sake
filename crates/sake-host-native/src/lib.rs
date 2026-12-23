@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 
-use sake::host::{fold_name, Change, Clock, WallClock, Work, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use sake::host::{fold_name, await_settled, Change, Clock, WallClock, Work, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 use sake::guest::len64;
 use sake::host::virtual_time::VirtualTime;
 use sake::text::Wtf8;
@@ -22,7 +22,6 @@ mod disk;
 mod device;
 mod errors;
 mod program;
-pub mod scenes;
 
 use self::device::Device;
 use self::errors::storage_error;
@@ -420,11 +419,8 @@ impl Transfers for NativeHost {
     /// - 後: 終端があればすぐ戻る。無ければ `until` まで眠る (要求は受けた時点で終端するので、他に待つ要求は無い) @test(a_native_wait_without_requests_sleeps_until_the_limit)
     /// - 変える: self
     fn await_ready(&mut self, until: Option<Instant>) {
-        if self.finished.is_empty()
-            && let Some(until) = until
-        {
-            self.sleep_until(until);
-        }
+        let ready = self.next_ready();
+        await_settled(self, ready, until);
     }
 }
 

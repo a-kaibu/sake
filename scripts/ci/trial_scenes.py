@@ -188,7 +188,7 @@ def read_record(text):
 
 
 def program(plan_text, record_text):
-    """sake の動かす台本 (形は crates/sake-host-native/src/scenes.rs)。"""
+    """sake の動かす台本 (形は crates/sake/src/host/scenes.rs)。"""
     screens = read_record(record_text)[1]
     out = [f"same {CELL_TOL} {BAD_MAX} {MEAN_TOL * CELLS_X * CELLS_Y * 3}"]
     for step in parse(plan_text):

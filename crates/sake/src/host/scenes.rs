@@ -1,4 +1,5 @@
-//! 体験版の場面の台本の駆動 (`sake prof run --scenes`): 決めた操作を入れ、Windows 実機の記録と同じ画面に着くかを見る。
+//! 体験版の場面の台本の駆動: 決めた操作を入れ、Windows 実機の記録と同じ画面に着くかを見る。ネイティブのホスト
+//! (`sake prof run --scenes`) と Node のホスト (node/stage.mjs) が同じ駆動を持つ。
 //!
 //! 台本は scripts/ci/trial_scenes.py が、体験版の台本と Windows の記録から作るテキスト (一行に一つ)。段の順や名前の重なりは
 //! そこで確かめてある。
@@ -18,10 +19,9 @@ use std::collections::{BTreeMap, VecDeque};
 
 use kome::{Duration, Instant};
 
-use sake::guest::host_len;
-use sake::host::{Frame, InputEvent, Pending, Scan, Vk};
-
-use crate::millis;
+use super::{Frame, InputEvent, Pending, Scan, Vk};
+use crate::end::End;
+use crate::guest::host_len;
 
 /// 升の並び。
 const CELLS_X: u32 = 32;
@@ -115,6 +115,17 @@ pub struct Scenes {
     /// 操作の位置を数えるウィンドウの左上。
     origin: (i32, i32),
     arrivals: Vec<Arrival>,
+}
+
+/// 長さ `count` ミリ秒。
+///
+/// # 契約
+/// - 後: `count` ミリ秒の長さ (u64 のナノ秒の上限で止まる) @test(a_program_plays_to_its_end)
+///
+/// 篩型で絞らない: ミリ秒はどの値でも (上限で止まる)
+#[flux_rs::spec(fn(u64) -> Duration)]
+const fn millis(count: u64) -> Duration {
+    Duration::from_nanos(count.saturating_mul(1_000_000))
 }
 
 /// 語を一つ読む。
@@ -474,5 +485,31 @@ impl Scenes {
             }
         };
         if self.late { Stand::Late(about) } else { Stand::Waiting(about) }
+    }
+
+    /// 終わり方 `end` と命令の数 `steps` を添えた報告。scripts/ci/trial_stages.py が読む:
+    ///
+    /// ```text
+    /// arrive <名前> <着いたミリ秒>
+    /// done | late <待っていた手> | waiting <待っていた手>
+    /// exited | stopped <終わり方>
+    /// ```
+    ///
+    /// # 契約
+    /// - 後: 着いた画面を着いた順に、台本がどこにいるか、ゲームが自分で終わったか @test(the_report_tells_arrivals_the_stand_and_the_end)
+    ///
+    /// 篩型で絞らない: 数はどの値でも (文に写すだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(&Self, &End, u64) -> String)]
+    pub fn report(&self, end: &End, steps: u64) -> String {
+        let mut lines: Vec<String> = self.arrivals.iter().map(|arrival| format!("arrive {} {}", arrival.name, arrival.at.nanos() / 1_000_000)).collect();
+        lines.push(match self.stand() {
+            Stand::Done => "done".to_owned(),
+            Stand::Late(about) => format!("late {about}"),
+            Stand::Waiting(about) => format!("waiting {about}"),
+        });
+        lines.push(if let End::Exited { .. } = end { "exited".to_owned() } else { format!("stopped {end:?} ({steps} 命令)") });
+        lines.push(String::new());
+        lines.join("\n")
     }
 }

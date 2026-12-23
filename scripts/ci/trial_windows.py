@@ -31,7 +31,7 @@ import trial_store  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SCENES = os.path.join(ROOT, "docs", "trial-scenes")
-# ボタンとキーを押している時間 (sake の側の crates/sake-host-native/src/scenes.rs と同じ)、画面を見る間隔。
+# ボタンとキーを押している時間 (sake の側の crates/sake/src/host/scenes.rs と同じ)、画面を見る間隔。
 HOLD, POLL = 0.08, 0.1
 FILM_MOST = 160
 SETTINGS = "http://schemas.microsoft.com/SMI/2019/WindowsSettings"
