@@ -13,33 +13,34 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "target/kikizake"
 REV = (ROOT / "docs/kikizake.rev").read_text().strip()
-# スイート、runner のモジュール、採用するケース名の正規表現、除く入力の行の正規表現、固定件数
+# スイート、runner のモジュール、採用するケース名の正規表現、固定件数、(あれば) 除く入力の行の正規表現
 SUITES = {
     # 16/24/32 ビットと 8 ビットの間の変換は色表の環境差があり、別途照合する。
-    "pixel": (("gdi",), r"pixel-\d+|dibits-(?!(?:8-(?:16|16565|24|32)|(?:16|16565|24|32)-8)$)\d+-\d+", None, 48),
-    "lines": (("gdi", "gdiline"), r".+", None, 673),
-    "region": (("gdi", "gdirgn"), r"(?:combine|draw|query|clip|selclip)-.+", None, 421),
-    "stretch": (("gdi",), r"scale-[xy]", None, 2),
+    "pixel": (("gdi",), r"pixel-\d+|dibits-(?!(?:8-(?:16|16565|24|32)|(?:16|16565|24|32)-8)$)\d+-\d+", 48),
+    # 破線の枠と曲線、6.5 画素以上のペン、破線の太いペンは sake が拒む (Gdi32Case の DashedPenFrame・DashedPen・PenWiderThan6_5・DashedWidePen)。
+    "lines": (("gdi", "gdiline"), r"(?!dash-(?:(?:rect|poly|ellipse|bezier)(?:-after-line)?|line-after-rect|bezierto-cont)$|broad-(?:7|8|12)$|geodash-).+", 676),
+    "region": (("gdi", "gdirgn"), r"(?:combine|draw|query|clip|selclip)-.+", 421),
+    "stretch": (("gdi",), r"scale-[xy]", 2),
     # DirectDraw の面・クリッパ・色表・DC・Lock・Flip・8 ビットの転送の、全てのケース。
-    "ddraw": (("ddraw",), r".+", None, 354),
-    "ddclip": (("ddraw",), r".+", None, 251),
-    "ddpal": (("ddraw",), r".+", None, 98),
-    "dddc": (("ddraw",), r".+", None, 48),
-    "ddlock": (("ddraw",), r".+", None, 95),
-    "ddflip": (("ddraw",), r".+", None, 68),
-    "dd8": (("ddraw",), r".+", None, 67),
-    "d3d8draw": (("gdi", "d3d9", "d3d9draw", "d3d8draw"), r".+", None, 2108),
+    "ddraw": (("ddraw",), r".+", 354),
+    "ddclip": (("ddraw",), r".+", 251),
+    "ddpal": (("ddraw",), r".+", 98),
+    "dddc": (("ddraw",), r".+", 48),
+    "ddlock": (("ddraw",), r".+", 101),
+    "ddflip": (("ddraw",), r".+", 68),
+    "dd8": (("ddraw",), r".+", 67),
+    "d3d8draw": (("gdi", "d3d9", "d3d9draw", "d3d8draw"), r".+", 2257),
     # 除くのは、テクスチャ・リスト・配列・評価器・選択・字形の API を使うものと、書いていない面の値や、決まりの無い
     # GL_NEVER の画素が記録に出るもの (accum-undefined-*・gap-copy-0・edge-blend-alpha-buffer・depth-0)。
     "opengl": (("gdi", "opengl"), r"(?!tex-|array-more|wgl-dib-font|gap-(?:select|list|array|wgl|eval|forms|copy)|selection|feedback|list-more"
-               r"|attrib-more-(?:current|list)|raster-more-offset-(?:line|wide)-cut|accum-undefined|depth-0$|edge-blend-alpha-buffer).+", None, 1146),
-    "wic": (("gdi", "wic"), r".+", None, 864),
+               r"|attrib-more-(?:current|list)|raster-more-offset-(?:line|wide)-cut|accum-undefined|depth-0$|edge-blend-alpha-buffer).+", 1146),
+    "wic": (("gdi", "wic"), r".+", 864),
     # wdecode はファイルを読む物。
-    "wictransform": (("gdi", "wicimage"), r".+", rb"\bwdecode\b", 411),
+    "wictransform": (("gdi", "wicimage"), r".+", 411, rb"\bwdecode\b"),
     # 16 ビットの成分の面積の平均だけは、単精度の形式で答える。全ての画素を一度に書く bigread-whole は、書き出しだけで
     # 180 億命令かかるので、crates/sake-image の large_pictures_match_the_records が同じ画素を確かめる。
-    "wicscale": (("gdi", "wicimage"), r"(?!bigread-whole-).+", rb"\bwbits (?:gray16|rgba64) [^\n]*\nwscale \d+ \d+ fant\b", 2833),
-    "wicpalette": (("gdi", "wicimage"), r".+", None, 38),
+    "wicscale": (("gdi", "wicimage"), r"(?!bigread-whole-).+", 2833, rb"\bwbits (?:gray16|rgba64) [^\n]*\nwscale \d+ \d+ fant\b"),
+    "wicpalette": (("gdi", "wicimage"), r".+", 38),
 }
 
 # ビデオメモリの面の行の幅は表示のドライバーが決める (kikizake の DDRAW.VID: 計測機は 4 か 8 の倍数、RTX 2080 Ti の
@@ -83,7 +84,7 @@ def comparable(output):
     return VIDEO_DESC.sub(lambda row: row[1] + b"driver" + row[2] + (row[3] + b"driver" if row[3] else b""), output)
 
 
-def compare(repo, suite, modules, pattern, omit, count):
+def compare(repo, suite, modules, pattern, count, omit=None):
     # 一つの実行に 250 件まで。ゲストの出力の作り込みが時間の殆どなので、分けて並べるだけ速くなる。
     ways = min(os.cpu_count() or 1, -(-count // 250))
     cases = source(repo, f"cases/{suite}.txt")

@@ -14,16 +14,16 @@ FORMAL = {"exhaustive", "kani", "lean", "tla"}
 
 
 def entries(repo, path):
-    for line in source(repo, "spec/" + path + ".txt").decode().splitlines():
+    for line in source(repo, "spec/" + path + ".txt").decode().split("\n"):
         if line.strip() and not line.startswith("#"):
             yield line.split()
 
 
 def model_evidence(repo):
-    # 固定版の spec::FILES にある全条項を母集団にし、法則の無い条項も残す。
-    registry = source(repo, "src/spec.rs").decode()
-    files = re.findall(r'include_str!\("\.\./spec/(\w+)\.txt"\)', registry)
-    if not files or len(files) != registry.count('include_str!("../spec/'):
+    # 固定版の spec::FILES (src/clause_files.rs) にある全条項を母集団にし、法則の無い条項も残す。
+    registry = source(repo, "src/clause_files.rs").decode()
+    files = re.findall(r'(?m)^    file!\("(\w+)"\),$', registry)
+    if not files or len(files) != registry.count('file!('):
         raise ValueError("kikizake の仕様ファイル一覧を読めない")
     specs = {}
     for file in files:
@@ -32,8 +32,10 @@ def model_evidence(repo):
                 raise ValueError(f"{file}: 重複または不正な条項 {name}")
             specs[name] = (file, status)
     laws = defaultdict(set)
-    for _, kind, *clauses in entries(repo, "laws"):
-        if kind not in FORMAL | {"native", "pbt"}:
+    for _, kind, *rest in entries(repo, "laws"):
+        # `|` の後は、数え上げた範囲の説明。
+        clauses = rest[:rest.index("|")] if "|" in rest else rest
+        if kind not in FORMAL | {"bitexact", "native", "pbt"}:
             raise ValueError(f"未分類の検査: {kind}")
         for clause in clauses:
             if clause not in specs:

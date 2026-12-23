@@ -43,9 +43,9 @@ class Cases(unittest.TestCase):
 class Evidence(unittest.TestCase):
     def setUp(self):
         self.files = {
-            "src/spec.rs": b'include_str!("../spec/gdi.txt")',
-            "spec/gdi.txt": b"A doc | x | a\nB measured | x | b\nC open | x | c\n",
-            "spec/laws.txt": b"probe native A\nrandom pbt A\nlemma lean B\n",
+            "src/clause_files.rs": b'    file!("gdi"),\n',
+            "spec/gdi.txt": b"A doc | x | a\xe2\x80\xa8c d e\nB measured | x | b\nC open | x | c\n",
+            "spec/laws.txt": b"probe native A\nrandom pbt A\nlemma lean B | every size\n",
             "spec/sampled.txt": b"B spec-only\n",
             "spec/unproven.txt": b"A\n",
         }
@@ -62,6 +62,11 @@ class Evidence(unittest.TestCase):
 
     def test_cannot_hide_missing_law(self):
         self.files["spec/unproven.txt"] = b""
+        with self.assertRaises(ValueError):
+            self.model()
+
+    def test_unread_registry_rows_are_refused(self):
+        self.files["src/clause_files.rs"] += b"    file!(OTHER),\n"
         with self.assertRaises(ValueError):
             self.model()
 

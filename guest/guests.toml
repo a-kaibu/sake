@@ -3889,8 +3889,23 @@ about = "Direct3DCreate8 とアダプタ・表示の形・能力・形式の検�
 golden = true
 
 [[guest]]
+name = "d3d8curfail"
+about = "Direct3D 8 のマウスの印を据え損ねる絵のゲスト (`guest/d3d8curfail.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8cursor"
+about = "Direct3D 8 のマウスの印と画面の写しのゲスト (`guest/d3d8cursor.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8draw"
 about = "Direct3D 8 の描く関数の答え・流れと番号のバッファの画素を使うゲスト (`guest/d3d8draw.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8fill"
+about = "Direct3D 8 の点と線で塗る三角形を描いて画素を読むゲスト (`guest/d3d8fill.c`)。"
 golden = true
 
 [[guest]]
@@ -3904,8 +3919,28 @@ about = "Direct3D 8 の Lock の旗と矩形・面の形式・書き換えた所
 golden = true
 
 [[guest]]
+name = "d3d8light"
+about = "Direct3D 8 の光・霧・切り取りの面・座標の巻き・行列の混ぜ・奥行のずらしの画素を読むゲスト (`guest/d3d8light.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8mip"
+about = "Direct3D 8 の小さい段を持つテクスチャを描いて画素を読むゲスト (`guest/d3d8mip.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8placed"
 about = "Direct3D 8 の変換済みの頂点の、座標を作る段の座標を読むゲスト (`guest/d3d8placed.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8planes"
+about = "Direct3D 8 の切り取りの面の順の画素を読むゲスト (`guest/d3d8planes.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8process"
+about = "Direct3D 8 の ProcessVertices が書く頂点を、形・変換・光・霧を変えて読むゲスト (`guest/d3d8process.c`)。"
 golden = true
 
 [[guest]]

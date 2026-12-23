@@ -72,8 +72,11 @@ pub(super) fn part(picture: &Picture, [x, y, width, height]: [u32; 4]) -> String
     let bits = usize::from(picture.format.bits());
     let mut out = Vec::new();
     for y in (y..).take(usize::try_from(height).unwrap()) {
-        let row = rows.row(y).iter().flat_map(|byte| (0..8).rev().map(move |bit| byte >> bit & 1));
-        let line: Vec<u8> = row.skip(usize::try_from(x).unwrap().checked_mul(bits).unwrap()).take(usize::try_from(width).unwrap().checked_mul(bits).unwrap()).collect();
+        let mut row = Vec::new();
+        for byte in rows.row(y) {
+            row.extend([7, 6, 5, 4, 3, 2, 1, 0].map(|bit| byte >> bit & 1));
+        }
+        let line: Vec<u8> = row.into_iter().skip(usize::try_from(x).unwrap().checked_mul(bits).unwrap()).take(usize::try_from(width).unwrap().checked_mul(bits).unwrap()).collect();
         // 半端なバイトの残りのビットは 0。
         out.extend(line.chunks(8).map(|bits| (0..8).fold(0, |byte, at| byte << 1 | bits.get(at).copied().unwrap_or(0))));
     }

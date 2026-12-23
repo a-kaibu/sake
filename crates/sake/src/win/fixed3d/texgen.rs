@@ -3,7 +3,10 @@
 //! 節: D3D9.STAGE.TCI (段ごとに D3DTSS_TEXCOORDINDEX の組)、D3D8.STAGE.STRAY (頂点に無い組の読む値)、D3D9.STAGE.TCIGEN、D3D9.STAGE.TEXXFORM
 //! (変換した頂点には掛けない)。
 
+use super::length::{dot, unit};
 use crate::win::single::narrow;
+
+pub(super) mod flow;
 
 /// 行ごとの 4 × 4 の行列。
 pub(in crate::win) type Matrix = [f32; 16];
@@ -133,6 +136,30 @@ pub(super) struct Seen {
     pub(super) local: bool,
 }
 
+impl Seen {
+    /// 元 `origin` から作る、行のベクトル。
+    ///
+    /// # 契約
+    /// - 後: 法線、位置、反射の向きに 1 を続けた値。頂点の組は値を持たないので 0 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 値はどの値でも
+    #[flux_rs::spec(fn(&Self, Origin) -> [f32; _])]
+    fn toward(&self, origin: Origin) -> [f32; 4] {
+        let [px, py, pz, _] = self.place;
+        let [nx, ny, nz] = self.normal;
+        match origin {
+            Origin::Set => [0.0; 4],
+            Origin::Normal => [nx, ny, nz, 1.0],
+            Origin::Position => [px, py, pz, 1.0],
+            Origin::Reflection => {
+                let eye = if self.local { unit([px, py, pz]).0.map(|value| -value) } else { [0.0, 0.0, -1.0] };
+                let ([ex, ey, ez], along) = (eye, dot(eye, self.normal));
+                [2.0 * along * nx - ex, 2.0 * along * ny - ey, 2.0 * along * nz - ez, 1.0]
+            }
+        }
+    }
+}
+
 impl Coordinates {
     /// 番号 `index` (D3DTSS_TEXCOORDINDEX)、旗 `flags` (D3DTSS_TEXTURETRANSFORMFLAGS)、行列 `matrix` の作り方。
     ///
@@ -185,15 +212,15 @@ impl Coordinates {
         }
     }
 
-    /// 組が `count` 個の頂点に無い組を、行列を通さずに読むか。
+    /// 組が `count` 個の頂点に無い組を読むか (行列があっても通さない)。
     ///
     /// # 契約
-    /// - 後: 行列の無い組の作り方で、番号が `count` 以上なら真 @kani(fixed3d_strays)
+    /// - 後: 組の作り方で、番号が `count` 以上なら真 @kani(fixed3d_strays)
     ///
     /// 篩型で絞らない: 数はどの値でも (番号と比べるだけ)
     #[flux_rs::spec(fn(&Self, u32) -> bool)]
     pub(super) const fn strays(&self, count: u32) -> bool {
-        matches!((self.origin, self.transform), (Origin::Set, None)) && self.set >= count
+        matches!(self.origin, Origin::Set) && self.set >= count
     }
 
     /// 変換する頂点の座標 (横、縦、割る値)。`sets` は頂点の組、`seen` はカメラの空間の値。
@@ -204,19 +231,7 @@ impl Coordinates {
     /// 篩型で絞らない: 組はどれでも (無ければ 0)
     #[flux_rs::spec(fn(&Self, &[&[u32]], &Seen) -> [f32; _])]
     pub(super) fn made(&self, sets: &[&[u32]], seen: &Seen) -> [f32; 3] {
-        let [px, py, pz, _] = seen.place;
-        let [nx, ny, nz] = seen.normal;
-        let made = match self.origin {
-            Origin::Set => row(sets, self.set),
-            Origin::Normal => [nx, ny, nz, 1.0],
-            Origin::Position => [px, py, pz, 1.0],
-            Origin::Reflection => {
-                let far = (px * px + py * py + pz * pz).sqrt();
-                let [ex, ey, ez] = if seen.local { [-px / far, -py / far, -pz / far] } else { [0.0, 0.0, -1.0] };
-                let along = ex * nx + ey * ny + ez * nz;
-                [2.0 * along * nx - ex, 2.0 * along * ny - ey, 2.0 * along * nz - ez, 1.0]
-            }
-        };
+        let made = if self.origin == Origin::Set { row(sets, self.set) } else { seen.toward(self.origin) };
         let Some(Transform { count, projected, matrix }) = &self.transform else {
             let [u, v, _, _] = made;
             return [u, v, 1.0];
@@ -263,24 +278,43 @@ pub(super) const fn volume([[a0, a1, a2, a3], [b0, b1, b2, b3], [c0, c1, c2, c3]
         + (a1 * b2 - a2 * b1) * (c0 * d3 - c3 * d0) - (a1 * b3 - a3 * b1) * (c0 * d2 - c2 * d0) + (a2 * b3 - a3 * b2) * (c0 * d1 - c1 * d0)
 }
 
-/// 法線 `normal` の、行列 `world`・`view` でのカメラの空間の向き。`unit` なら長さを 1 にする。
+/// 法線 `normal` の、逆行列 `back` でのカメラの空間の向き。
 ///
 /// # 契約
-/// - 後: 二つの積の逆行列の転置を (法線、0) に掛けた初めの三つ。行列の最後の列も効く (D3D8.STAGE.NORMAL) @test(sake::guests d3d8rules::the_default_host_matches_windows)
+/// - 後: 逆行列の転置を (法線、0) に掛けた初めの三つを、単精度で x、y、z の順に足した値。行列の最後の列も効く (D3D8.STAGE.NORMAL) @test(sake::guests d3d8rules::the_default_host_matches_windows) @test(sake::guests d3d8process::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどの値でも
-#[flux_rs::spec(fn([f32; _], (&[f32; _], &[f32; _]), bool) -> [f32; _])]
-pub(super) fn turned([nx, ny, nz]: [f32; 3], (world, view): (&Matrix, &Matrix), unit: bool) -> [f32; 3] {
-    let [a0, b0, c0, d0, a1, b1, c1, d1, a2, b2, c2, d2, a3, b3, c3, d3] = product(world, view).map(f64::from);
+#[flux_rs::spec(fn([f32; _], &[f32; _]) -> [f32; _])]
+pub(super) fn turned([nx, ny, nz]: [f32; 3], back: &Matrix) -> [f32; 3] {
+    let [xx, xy, xz, _, yx, yy, yz, _, zx, zy, zz, _, ..] = *back;
+    [[xx, xy, xz], [yx, yy, yz], [zx, zy, zz]].map(|[x, y, z]| x * nx + y * ny + z * nz)
+}
+
+/// 行列 `matrix` の逆行列。
+///
+/// # 契約
+/// - 後: 倍精度のクラメルの式の解を単精度へ丸めた行列 @test(sake::guests d3d8process::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 値はどの値でも
+#[flux_rs::spec(fn(&[f32; _]) -> [f32; _])]
+pub(super) fn undone(matrix: &Matrix) -> Matrix {
+    let [a0, b0, c0, d0, a1, b1, c1, d1, a2, b2, c2, d2, a3, b3, c3, d3] = matrix.map(f64::from);
     let (a, b, c, d) = ([a0, a1, a2, a3], [b0, b1, b2, b3], [c0, c1, c2, c3], [d0, d1, d2, d3]);
-    // 積を掛けると (法線、0) になる列を、クラメルの式で解く。
-    let normal = [f64::from(nx), f64::from(ny), f64::from(nz), 0.0];
     let whole = volume([a, b, c, d]);
-    let made = [[normal, b, c, d], [a, normal, c, d], [a, b, normal, d]].map(|columns| narrow(volume(columns) / whole));
-    if !unit {
-        return made;
-    }
-    let [x, y, z] = made;
-    let length = (x * x + y * y + z * z).sqrt();
-    made.map(|value| value / length)
+    let [x, y, z, w] = [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]]
+        .map(|row| [[row, b, c, d], [a, row, c, d], [a, b, row, d], [a, b, c, row]].map(|columns| narrow(volume(columns) / whole)));
+    let ([xx, yx, zx, wx], [xy, yy, zy, wy], [xz, yz, zz, wz], [xw, yw, zw, ww]) = (x, y, z, w);
+    [xx, xy, xz, xw, yx, yy, yz, yw, zx, zy, zz, zw, wx, wy, wz, ww]
+}
+
+/// 行列 `matrix` を掛けると、与えた列になる列。
+///
+/// # 契約
+/// - 後: 逆行列 ([`undone`]) を単精度で掛けた値 @test(sake::guests d3d8rules::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 値はどの値でも
+#[flux_rs::spec(fn(&[f32; _], [f32; _]) -> [f32; _])]
+pub(super) fn solved(matrix: &Matrix, [a, b, c, d]: [f32; 4]) -> [f32; 4] {
+    let [xx, xy, xz, xw, yx, yy, yz, yw, zx, zy, zz, zw, wx, wy, wz, ww] = undone(matrix);
+    [[xx, xy, xz, xw], [yx, yy, yz, yw], [zx, zy, zz, zw], [wx, wy, wz, ww]].map(|[x, y, z, w]| x * a + y * b + z * c + w * d)
 }
