@@ -270,6 +270,15 @@ class Others(Case):
             self.assertEqual(affected.native_guests(self.change({"scripts/ci/windows.sh": "slow"})), ({"beta"}, set()))
             self.assertEqual(affected.native_guests(self.change({"guest/alpha.c": "slow"})), ({"alpha"}, set()))
 
+    def test_cache_change_verifies_all_windows_guests_even_with_sampling(self):
+        # キャッシュの変更は、ソースを変えずに実行ファイルを変えうる。ビルドが通るだけでは実ホストの検査にならない。
+        for path in ["scripts/ci/build_cache.py", "scripts/ci/affected.py"]:
+            with self.subTest(path=path), mock.patch.object(affected, "NATIVE_SAMPLE", 1):
+                cache = self.change({path: "x"})
+                self.assertEqual(affected.native_guests(cache), (None, None))
+                jobs = affected.jobs(cache, set(), set())
+                self.assertTrue(jobs["windows"] and jobs["sake-windows"])
+
     def test_every_slow_guest_is_still_listed(self):
         listed = tomllib.loads((affected.ROOT / affected.GUESTS).read_text(encoding="utf-8"))["guest"]
         self.assertLessEqual(affected.SLOW, {row["name"] for row in listed})
