@@ -498,7 +498,7 @@ fn get_text_extent_ex_point_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, maxwid
     } else if maxwidth.cast_signed() < 0 {
         0
     } else {
-        u32::try_from(widths.iter().take_while(|v| **v <= i64::from(maxwidth)).count()).unwrap_or(u32::MAX)
+        u32::try_from(extents::fitting(&widths, maxwidth.cast_signed())).map_err(|_| unsupported(API, Gdi32Case::TooWide))?
     };
     if fit != 0 && abi::write_bytes(ctx.core().process, ctx.env(), Va::new(fit), &fitted.to_le_bytes()).or_none()?.is_none() {
         return Err(unsupported(API, Gdi32Case::UnwritableOut));

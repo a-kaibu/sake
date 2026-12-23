@@ -49,11 +49,11 @@ fn stepped(end: i32, width: i32, extra: i32) -> Option<i32> {
 /// - 後: 頭から続けて `most` を超えない字の数 @kani(gdi_text_fit) @test(sake::guests textspan::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 幅はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&[i32], i32) -> usize)]
-fn fitting(ends: &[i32], most: i32) -> usize {
+#[flux_rs::spec(fn<T>(&[T], i32) -> usize)]
+pub(super) fn fitting<T: Copy + Into<i64>>(ends: &[T], most: i32) -> usize {
     let mut count = 0usize;
     for end in ends {
-        if *end > most {
+        if (*end).into() > i64::from(most) {
             break;
         }
         count = count.saturating_add(1);
