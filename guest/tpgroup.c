@@ -20,6 +20,9 @@ static volatile LONG cancelled;
 static LPVOID cancel_context[4];
 static LPVOID cancel_cleanup[4];
 static DWORD cancel_count[4];
+/* 仕事でない一回だけの呼び出し (0xB4) に、取り消しの関数が呼ばれた回数。まだ始まっていないとき、Windows では呼ばれる回と呼ばれない回があった
+   (0 回の記録と、CI の 1 回)。どちらでも片付けの関数は一回呼ばれる。 */
+static volatile LONG cancelled_once;
 /* 0xB1 からの四つの仕事ごとの、終わりの関数が呼ばれた数と、組の札があったか。終わりの関数は、最後に手放したスレッド (片付ける側か、
  * 置き場のスレッドのどちらか早くない方) で動くので、呼ばれる順とスレッドは決まらない。 */
 static volatile LONG final_calls[4];
@@ -60,6 +63,10 @@ static void WINAPI finalizes(HANDLE instance, LPVOID parameter) {
 }
 
 static void WINAPI cancels(LPVOID parameter, LPVOID cleanup) {
+    if (parameter == (LPVOID)0xB4u) {
+        cancelled_once++;
+        return;
+    }
     if (cancelled < 4) {
         cancel_context[cancelled] = parameter;
         cancel_cleanup[cancelled] = cleanup;
@@ -166,6 +173,7 @@ static void cancelling(BOOL with_function) {
     ResetEvent(gate);
     count = 0;
     cancelled = 0;
+    cancelled_once = 0;
     for (i = 0; i < 4; i++) {
         cancel_context[i] = NULL;
         cancel_cleanup[i] = NULL;
@@ -187,6 +195,7 @@ static void cancelling(BOOL with_function) {
     line("cancel.error", GetLastError());
     line("cancel.count", (DWORD)count);
     line("cancel.calls", (DWORD)cancelled);
+    line("cancel.once", cancelled_once <= with_function);
     line("cancel.finalized", (DWORD)finalized);
     for (i = 0; i < 4; i++) {
         line("cancel.context", (DWORD)cancel_context[i]);

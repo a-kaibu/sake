@@ -69,6 +69,7 @@ jobs:
           scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
           scripts/ci/z3.sh
           scripts/ci/nextest.sh
+          rustup target add i686-unknown-linux-musl
           scripts/ci/cargo-mutants.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
@@ -102,6 +103,7 @@ jobs:
           scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
           scripts/ci/z3.sh
           scripts/ci/nextest.sh
+          rustup target add i686-unknown-linux-musl
           scripts/ci/cargo-mutants.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:

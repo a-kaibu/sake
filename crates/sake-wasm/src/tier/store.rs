@@ -5,7 +5,7 @@ use wasm_encoder::Instruction;
 use sake_ssa::ir::{Step, Value};
 
 use super::entry::holds_entry;
-use super::{REG_SLOTS, Tier, at_state, local, reach, state_uses};
+use super::{REG_SLOTS, Tier, at_state, local, state_uses};
 use crate::abi;
 
 impl Tier<'_> {
@@ -38,15 +38,13 @@ impl Tier<'_> {
     /// 命令 `step` の後の状態を書くのに要る値のうち、本筋で計算していないものを計算する。
     pub(in crate::tier) fn settle_state(&mut self, step: Step) {
         let mut need = core::mem::take(&mut self.need);
-        need.clear();
-        need.resize(self.block.nodes.len(), false);
-        let top = reach(self.block, state_uses(self.block, &step).into_iter().flatten().map(|(value, _)| value), &mut need);
-        for at in 0..=top {
-            if crate::plan::pending(&need, &self.done, at) {
-                self.compute(at);
-            }
+        let mut pending = core::mem::take(&mut self.pending);
+        crate::plan::pending_order(self.block, state_uses(self.block, &step).into_iter().flatten().map(|(value, _)| value), &self.done, &mut need, &mut pending);
+        for at in pending.iter().copied() {
+            self.compute(at);
         }
         self.need = need;
+        self.pending = pending;
     }
 
     /// 記憶の `offset` へ値 `value` を書く。

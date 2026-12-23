@@ -263,6 +263,19 @@ class Tests(Case):
         self.assertLess(max(len(line.encode()) for line in filters), 128 * 1024)
         self.assertEqual({f"sake::guests {name}" for line in filters for name in re.findall(r"test\(=([^)]+)\)", line)}, chosen)
 
+    def test_the_shares_cover_every_test_once_and_the_first_runs_the_doctests(self):
+        out = self.root / "chosen"
+        rows, docs = [], []
+        for share in ("0/2", "1/2"):
+            affected.write_tests(affected.Change("HEAD", self.root), None, out, share)
+            rows.append((out / "tests.txt").read_text(encoding="utf-8").splitlines())
+            docs.append((out / "documented").read_text(encoding="utf-8").splitlines())
+            # 一つの組は、その組の試験だけを名前で選ぶ。
+            self.assertTrue(all(f"test(={row.partition(' ')[2]})" in "".join((out / f"{group}.filters").read_text(encoding="utf-8") for group in ("lib", "test")) for row in rows[-1]))
+        self.assertTrue(all(rows))
+        self.assertEqual(sorted(rows[0] + rows[1]), sorted(TESTS.splitlines()))
+        self.assertEqual(docs, [["--exclude=sake-lint", "--workspace"], []])
+
 
 class Others(Case):
     def test_windows_runs_the_changed_guests_and_the_host_only_when_it_changed(self):
