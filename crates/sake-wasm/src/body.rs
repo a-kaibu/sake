@@ -167,7 +167,7 @@ impl Body {
     ///
     /// # 契約
     /// - 後: 命令 `instruction` の符号 (wasm_encoder と同じバイト列) を末尾へ足し、block・loop・if なら開いている構造を一つ増やし、end なら一つ減らす @test(the_body_encodes_like_wasm_encoder)
-    /// - 変える: self.bytes, self.depth
+    /// - 変える: self.bytes, self.depth, self.locals
     pub fn push(&mut self, instruction: Instruction<'_>) {
         if matches!(instruction, Instruction::Block(_) | Instruction::Loop(_) | Instruction::If(_)) {
             self.depth = self.depth.saturating_add(1);
@@ -181,23 +181,11 @@ impl Body {
     ///
     /// # 契約
     /// - 後: 命令 `instruction` の符号 (wasm_encoder と同じバイト列) を末尾へ足す。局所変数・定数・end・記憶の読み書きの命令は直に符号にする @test(the_body_encodes_like_wasm_encoder)
-    /// - 変える: self.bytes
+    /// - 変える: self.bytes, self.locals
     fn encode_one(&mut self, instruction: &Instruction<'_>) {
-        if let Some((opcode, mut index)) = local_op(instruction) {
+        if let Some((opcode, index)) = local_op(instruction) {
             self.bytes.push(opcode);
-            if index >= 2
-                && let Some(locals) = &mut self.locals
-            {
-                if let Some(rank) = usize::try_from(index.saturating_sub(2)).ok().and_then(|at| locals.ranks.get_mut(at)) {
-                    if *rank == 0 {
-                        locals.used = locals.used.saturating_add(1);
-                        *rank = locals.used.saturating_add(1);
-                    }
-                    index = *rank;
-                } else {
-                    locals.tail.push((self.bytes.len(), index));
-                }
-            }
+            let index = self.local_index(index);
             unsigned(&mut self.bytes, u64::from(index));
             return;
         }
@@ -221,6 +209,24 @@ impl Body {
             return;
         }
         instruction.encode(&mut self.bytes);
+    }
+
+    /// 局所変数の番号を最初の使用順に詰め、後続の型の即値位置を記録する。
+    fn local_index(&mut self, index: u32) -> u32 {
+        if index < 2 {
+            return index;
+        }
+        let Some(locals) = self.locals.as_mut() else { return index };
+        if let Some(rank) = usize::try_from(index.saturating_sub(2)).ok().and_then(|at| locals.ranks.get_mut(at)) {
+            if *rank == 0 {
+                locals.used = locals.used.saturating_add(1);
+                *rank = locals.used.saturating_add(1);
+            }
+            *rank
+        } else {
+            locals.tail.push((self.bytes.len(), index));
+            index
+        }
     }
 
     /// メモリの読み書きの命令 `opcode` を、即値 `memarg` (順序の指定の無い、記憶の読み書き) で足す。
