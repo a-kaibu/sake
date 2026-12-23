@@ -51,7 +51,7 @@ fn section_init_and_delete() {
 /// 欄の位置は Windows の構造体の通り。記録は置き場の列の頭の後ろに隙間なく並び、番号とアドレスは互いに決まる。記録の数を超える番号と
 /// 32 ビットを超えるアドレスは無い。
 #[kani::proof]
-#[kani::unwind(1)]
+#[kani::unwind(29)]
 fn section_shape() {
     let word: Word = kani::any();
     let shape = Shape(word);

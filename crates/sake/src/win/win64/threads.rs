@@ -9,9 +9,10 @@ use super::gate::{After, Level};
 use crate::end::End;
 use crate::guest::{PageLen, Va};
 use crate::win::env::abi::{self, Guest};
+use crate::win::error::WinError;
 use crate::win::kernel32::vm::Origin;
 use crate::win::word::Word;
-use crate::win::{Env, GATE_FIRST, GateTarget, TlsReason, Windows, state};
+use crate::win::{Env, GATE_FIRST, GateTarget, TEB_LAST_ERROR, TlsReason, Windows, state};
 
 /// スレッド環境 (TEB64) の欄。
 const TEB64_STACK_BASE: u32 = 0x08;
@@ -154,7 +155,7 @@ impl Windows {
     ///
     /// # 契約
     /// - 拒む: 作りかけを戻せないか、新しい領域へ書けなければ `End`。資源が足りなければ `Ok(Err(資源))` で、作りかけを戻す
-    /// - 後: 長さ `stack` の x64 と 32 ビットのスタックを持つスレッド。`begin` が `Start::Suspended` なら止まって始まる @test(sake::guests x64locks::the_default_host_matches_windows)
+    /// - 後: 長さ `stack` の x64 と 32 ビットのスタックを持つスレッド。最後のエラーは ERROR_SEM_NOT_FOUND。`begin` が `Start::Suspended` なら止まって始まる @test(sake::guests x64locks::the_default_host_matches_windows)
     /// - 変える: self, env
     /// - 失敗: 変えうる self, env — スレッドを作った後で止まる
     ///
@@ -176,6 +177,9 @@ impl Windows {
         let thread = self.core.records.thread(id).ok_or(state("作ったばかりのスレッド"))?;
         let esp = self.flat_stack(thread)?;
         self.furnish(env, (thread, id, esp), room, begins)?;
+        // x64 の入口へ移るときに、最後のエラーは 32 ビットのスレッド環境から写る。
+        let last_error = self.core.threads.get(&thread).ok_or(state("作ったばかりのスレッド"))?.teb.wrapping_add(TEB_LAST_ERROR);
+        abi::write_u32(self.core.process, env, last_error, WinError::SEM_NOT_FOUND.number()).or_fault()?.map_err(|_| state("新しいスレッドの環境へ書けない"))?;
         Ok(Ok(id))
     }
 

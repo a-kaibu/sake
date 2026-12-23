@@ -89,7 +89,7 @@ thread.self=0x00000001
 thread.stack=0x00000001
 thread.id=0x00000001
 thread.process=0x00000001
-thread.error=0x00000000
+thread.error=0x000000bb
 thread.tls=0x12341235
 thread waited=0x00000000 code=0x0000005a
 resumed=0x00000201

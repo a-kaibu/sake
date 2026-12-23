@@ -5,8 +5,6 @@ use crate::win::word::Word;
 /// 記録の置き場 (初めてスレッドが待つときに互換層がシステムの範囲に取る) の記録の数。
 /// 置き場の先頭の二つの語は記録をつなぐ列の頭 (LIST_ENTRY)、続いて記録が並ぶ。
 pub(super) const RECORDS: u32 = 1024;
-/// 二つの構造にある、幅で変わらない 4 バイトの欄二つの長さ。
-const PAIR: u32 = 8;
 
 /// 番地の幅 `Word` の構造の形。
 ///
@@ -32,7 +30,10 @@ impl Shape {
     /// - 後: 構造の最後の語 @kani(section_shape)
     #[flux_rs::spec(fn(Self) -> u32{at: at <= 32})]
     pub(super) const fn spin_count(self) -> u32 {
-        self.0.len().saturating_mul(3).saturating_add(PAIR)
+        match self.0 {
+            Word::Narrow => 20,
+            Word::Wide => 32,
+        }
     }
 
     /// LIST_ENTRY の Blink の位置 (Flink は 0)。
@@ -50,7 +51,10 @@ impl Shape {
     /// - 後: 番地二つの後ろ @kani(section_shape)
     #[flux_rs::spec(fn(Self) -> u32{at: at <= 16})]
     pub(super) const fn links(self) -> u32 {
-        self.0.len().saturating_mul(2)
+        match self.0 {
+            Word::Narrow => 8,
+            Word::Wide => 16,
+        }
     }
 
     /// 記録の ContentionCount の位置。
@@ -59,7 +63,10 @@ impl Shape {
     /// - 後: 番地四つと EntryCount の後ろ @kani(section_shape)
     #[flux_rs::spec(fn(Self) -> u32{at: at <= 36})]
     pub(super) const fn contentions(self) -> u32 {
-        self.0.len().saturating_mul(4).saturating_add(4)
+        match self.0 {
+            Word::Narrow => 20,
+            Word::Wide => 36,
+        }
     }
 
     /// 記録の大きさ。

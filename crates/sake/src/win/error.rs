@@ -65,6 +65,8 @@ impl WinError {
     pub const SUCCESS: WinError = WinError(0);
     /// ERROR_SXS_KEY_NOT_FOUND (user32.dll を完全な名前で初めて読み込む、guest/loadfull.golden)
     pub const SXS_KEY_NOT_FOUND: WinError = WinError(14007);
+    /// ERROR_SEM_NOT_FOUND (x64 の新しいスレッドの初めの最後のエラー、guest/x64locks.golden)
+    pub const SEM_NOT_FOUND: WinError = WinError(187);
     /// ERROR_FILE_NOT_FOUND
     pub const FILE_NOT_FOUND: WinError = WinError(2);
     /// ERROR_PATH_NOT_FOUND

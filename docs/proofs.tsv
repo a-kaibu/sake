@@ -1067,7 +1067,7 @@ safearray_upper_bound	1	任意の範囲
 search_places	1	search の番号を引く規則
 section_images	49	InitializeCriticalSection・DeleteCriticalSection が書く構造 (24 か 40 バイト) と、待ったときの記録 (32 か 48 バイト) の全てのバイト (sync/shape.rs の section・deleted・record・cleared)。32 ビットと x64 の両方の幅、全ての SpinCount、全てのセクションとつなぎ。ゲストのメモリへの書き込みを除く
 section_init_and_delete	1	InitializeCriticalSection・DeleteCriticalSection が前の合図を手放してよいか (sync.rs の unwaited)。2^30 未満の全ての待つ数と下 2 ビット、全ての待ったまま終わった数。kome の合図の作成・手放しとゲストのメモリへの書き込みを除く
-section_shape	1	クリティカルセクションの欄の位置、記録の置き場の大きさ、記録の番号とアドレス (sync/shape.rs の record_at・slot_of)。32 ビットと x64 の両方の幅、全ての u32 の置き場と番号
+section_shape	29	クリティカルセクションの欄の位置、記録の置き場の大きさ、記録の番号とアドレス (sync/shape.rs の record_at・slot_of)。32 ビットと x64 の両方の幅、全ての u32 の置き場と番号
 section_specs_follow_the_measured_table	6	CreateFileMappingA の保護の指定の全ての 32 ビットの値
 section_wait_and_wake	33	SectionWait・SectionWake の数と結果、待つときの SpinCount (sync.rs の waiters・woken が使う handed・contended_spin)。2^30 未満の全ての待つ数と下 2 ビット、全ての待機の結果、全ての SpinCount。kome の合図の操作と待つスレッドの登録を除く
 sectors_scale_without_wrapping	1	全ての区画の番号と幅

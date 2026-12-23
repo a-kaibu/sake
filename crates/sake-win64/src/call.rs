@@ -128,7 +128,7 @@ pub fn answer(value: Option<Value>, eax: u32, edx: u32) -> Option<u64> {
         Value::Word => Some(u64::from(eax)),
         Value::Plain(Kind::Same(8)) => Some(u64::from(edx) << 32 | u64::from(eax)),
         // 大きさの答えの -1 は失敗の印 (HeapSize)。32 ビットの大きさには無い値なので、幅いっぱいの -1 にする。
-        Value::Plain(Kind::Unsigned) if eax == u32::MAX => Some(u64::MAX),
+        Value::Plain(Kind::Unsigned) => Some(if eax == u32::MAX { u64::MAX } else { u64::from(eax) }),
         Value::Plain(kind) => Some(widen_word(kind, eax)),
         Value::Single | Value::Double | Value::Pointed(_) => None,
     }

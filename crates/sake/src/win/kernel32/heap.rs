@@ -61,7 +61,10 @@ const COMPACT_FLAGS: u32 = 0x8004_001F;
 /// - 後: 語の長さの 2 倍 @kani(heap_block_rules) @test(sake::guests x64locks::the_default_host_matches_windows)
 #[flux_rs::spec(fn(Word) -> u32{align: align == 8 || align == 16})]
 const fn align(word: Word) -> u32 {
-    word.len().saturating_mul(2)
+    match word {
+        Word::Narrow => 8,
+        Word::Wide => 16,
+    }
 }
 
 /// 一度に取る領域の大きさ。
