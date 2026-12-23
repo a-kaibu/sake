@@ -47,7 +47,7 @@ $P report v8.sakeprof
 - `run` の選択肢: `--engine reference|baseline|optimizing`、`--every <命令の数>` (標本の間隔、既定 10000)、
   `--no-guest` (標本を取らない)、`--args <型,…>` (`モジュール!名前`、`*` は何にでも合う。大小を区別しない)、
   `--args-limit <回数>` (一つの API ごと、既定 16)、`--root <C:\ にするディレクトリ>`、`--steps <上限>`、
-  `--codepage 932|1252`、`--screen 1024x768|1280x720`、`--bench` (ベンチの台本に答える。台本の終わりは終了コード 0)、`--input <入力の台本>` (sake の記録の
+  `--codepage 932|1252`、`--screen 1024x768|800x600|1280x720`、`--bench` (ベンチの台本に答える。台本の終わりは終了コード 0)、`--input <入力の台本>` (sake の記録の
   `input <ナノ秒> <入力>` の行を並べたテキスト。`#` の行は読まない。書いた時刻に届く)、`--scenes <場面の台本> --shots <ディレクトリ>`
   (記録した画面に着くまで動かして止まり、報告 report.txt と着いた画面を置く。台本は `scripts/ci/trial_scenes.py program docs/trial-scenes/<sha>` が
   作る。台本の終わりは終了コード 0)、`--record <sake の記録>`

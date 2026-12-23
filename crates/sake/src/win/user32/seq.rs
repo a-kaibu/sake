@@ -26,6 +26,7 @@ use self::focus::{drop_focus, focus, focus_if_none, settle, settled, unfocus};
 pub use self::outgoing::position;
 use self::outgoing::send_now;
 use crate::win::cases::User32Case;
+use crate::win::callback::Arg;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use std::collections::VecDeque;
@@ -96,11 +97,11 @@ pub enum Param {
     Dc,
     /// 送る間だけの領域のハンドル (クライアントの一部だけを描き直す WM_NCPAINT。[`super::exposure::frame_region`] が作る)。
     Region(Hgdi),
-    /// 送る間だけの、更新の領域だけに描けるウィンドウの DC (更新の領域が空ならどこにも描けない。Windows 実機 guest/formmove.golden)。
+    /// 送る間だけの、更新の領域だけに描けるウィンドウの DC (更新の領域が空ならどこにも描けない。Windows 実機 guest/formmove.golden・drawbar.golden の bar.again の後の画素)。
     UpdateDc,
     /// 送る間だけの、覚えた枠の描き直しの領域 ([`super::User::exposed`]) の HRGN (見えるまま動かしたウィンドウの WM_NCPAINT)。
     Exposed(Hwnd),
-    /// 送る間だけの、ウィンドウの描き直す領域 (画面の座標。[`super::grow::repaint`]) の領域のハンドル (WM_NCPAINT の wParam)。
+    /// WM_NCPAINT の wParam: ウィンドウの描き直す領域 (画面の座標。[`super::grow::repaint`]) が全体なら 1、他は送る間だけの領域のハンドル。
     Repaint(Hwnd),
     /// WM_GETMINMAXINFO の MINMAXINFO (送るときのウィンドウの枠から)。
     MinMax(Hwnd),
@@ -590,6 +591,7 @@ fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, done: Done) -> Result<R
         Done::ModalBegin(hwnd) => super::dialog::modal::begin(ctx, thread, hwnd),
         Done::Modal(hwnd) => super::dialog::modal::next(ctx, thread, hwnd),
         Done::OpenDialog => super::dialog::owner::open(ctx, thread),
+        Done::RenderingLost { hwnd, caller } => super::api::send(ctx, hwnd, super::defproc::WM_DWMNCRENDERINGCHANGED, Arg::Value(0), Arg::Value(0), caller.then()),
         Done::MenuRect(relaying) => super::menu::rect::relaid(ctx, relaying),
     }
 }

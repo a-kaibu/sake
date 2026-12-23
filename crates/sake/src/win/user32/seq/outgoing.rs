@@ -8,6 +8,7 @@ use crate::win::callback::{Arg, Callback, Then};
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Hgdi;
 use crate::win::gdi32::surface::Region;
+use crate::win::user32::grow::Repaint;
 use crate::win::user32::{Hwnd, Rect, User, moving};
 use crate::win::{Reply, state};
 
@@ -47,10 +48,14 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
             }
             Param::Repaint(hwnd) => {
                 let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
-                let repaint = crate::win::user32::grow::repaint(window, ctx.dll().desktop.screen);
-                let handle = crate::win::user32::needs::region_object(ctx, repaint)?;
-                lent = Some(Lent::Region(handle));
-                Arg::Value(handle.0)
+                match crate::win::user32::grow::repaint(window, ctx.dll().desktop.screen) {
+                    Repaint::Whole => Arg::Value(1),
+                    Repaint::Part(region) => {
+                        let handle = crate::win::user32::needs::region_object(ctx, region)?;
+                        lent = Some(Lent::Region(handle));
+                        Arg::Value(handle.0)
+                    }
+                }
             }
             Param::MinMax(hwnd) => {
                 let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
@@ -112,9 +117,14 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
             }
             Param::Exposed(hwnd) => {
                 let region = ctx.dll_mut().exposed.remove(&hwnd).ok_or(state("枠の描き直しの領域が無い"))?;
-                let handle = crate::win::user32::needs::region_object(ctx, region)?;
-                lent = Some(Lent::Region(handle));
-                Arg::Value(handle.0)
+                // ウィンドウの長方形の全体なら領域を作らず 1 を渡す (Windows 実機 guest/drawbar.golden の bar)。
+                if ctx.dll().window(hwnd.0).is_some_and(|window| region.areas() == [crate::win::user32::grow::area(window.window)]) {
+                    Arg::Value(1)
+                } else {
+                    let handle = crate::win::user32::needs::region_object(ctx, region)?;
+                    lent = Some(Lent::Region(handle));
+                    Arg::Value(handle.0)
+                }
             }
             Param::Dc => {
                 let update = ctx.dll().window(send.hwnd.0).map_or_default(|window| Region::clone(&window.update));

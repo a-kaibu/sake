@@ -106,16 +106,25 @@ pub(in crate::win::user32) fn frame_hidden(window: &Window, screen: Screen) -> b
     frame_outside(window.window, window.client, super::desktop::desktop_rect(screen))
 }
 
-/// ウィンドウ `window` の描き直す領域 (枠と更新の領域の、画面 `screen` に見える所。画面の座標、正規の並び)。
+/// ウィンドウの描き直す領域。
+pub(in crate::win::user32) enum Repaint {
+    /// ウィンドウの全体。
+    Whole,
+    /// 一部 (画面の座標、正規の並び)。
+    Part(Region),
+}
+
+/// ウィンドウ `window` の描き直す領域 (枠と更新の領域の、画面 `screen` に見える所)。
 ///
 /// # 契約
-/// - 後: 枠の見える点と、クライアントの更新の領域の見える点 @test(sake::guests fullwin::the_default_host_matches_windows)
+/// - 後: 枠の見える点と、クライアントの更新の領域の見える点。ウィンドウの長方形の全体になれば `Whole` (guest/drawbar.golden の bar) @test(sake::guests fullwin::the_default_host_matches_windows) @test(sake::guests drawbar::the_default_host_matches_windows)
 #[must_use]
-pub(in crate::win::user32) fn repaint(window: &Window, screen: Screen) -> Region {
+pub(in crate::win::user32) fn repaint(window: &Window, screen: Screen) -> Repaint {
     let screen = super::desktop::desktop_rect(screen);
     let update = window.update.offset(i64::from(window.client.left), i64::from(window.client.top));
     let shown = combine_scanline(update.areas(), &[area(screen)], Mode::And);
-    combine_scanline(shown.areas(), frame_on_screen(window.window, window.client, screen).areas(), Mode::Or)
+    let region = combine_scanline(shown.areas(), frame_on_screen(window.window, window.client, screen).areas(), Mode::Or);
+    if region.areas() == [area(window.window)] { Repaint::Whole } else { Repaint::Part(region) }
 }
 
 #[cfg(kani)]

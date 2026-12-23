@@ -21,7 +21,7 @@ use crate::win::state;
 use crate::win::user32::Hwnd;
 
 use super::Gdi;
-use super::surface::Layout;
+use super::surface::{Area, Layout};
 
 /// DIB の画素を置く `len` バイトの領域をゲストのメモリに確保する (kernel32 の仮想メモリ)。
 ///
@@ -68,6 +68,19 @@ pub(super) fn window_layout(ctx: &Ctx<'_, '_, Gdi>, hwnd: Hwnd) -> Result<Layout
         return if user.dcs.aims_at(hwnd) { Ok(Layout::EMPTY) } else { Err(state("DC のウィンドウが無い")) };
     };
     Ok(if user.style_hidden.drawable(hwnd) || crate::win::user32::family::shown(user, hwnd) { window.layout().unwrap_or(Layout::EMPTY) } else { Layout::EMPTY })
+}
+
+/// DC のウィンドウ `hwnd` の、今描ける範囲 (クライアントの座標): 面 ([`window_layout`]) のうち画面に入る所。ウィンドウの DC は画面から
+/// はみ出さない (Windows 実機 guest/fulldraw.golden の dc)。
+///
+/// # 契約
+/// - 拒む: [`window_layout`] の拒むウィンドウなら `End` (内部の不変条件の違反)
+/// - 後: 面の全体と画面の重なり @test(sake::guests fulldraw::the_default_host_matches_windows) @test(sake::guests classdc::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn window_area(ctx: &Ctx<'_, '_, Gdi>, hwnd: Hwnd) -> Result<Area, End> {
+    let bounds = window_layout(ctx, hwnd)?.bounds();
+    Ok(ctx.view().user32.screen_area(hwnd).map_or(bounds, |screen| bounds.intersect(screen)))
 }
 
 /// DC のウィンドウ `hwnd` のクライアントの左上の画面の座標 (user32 のウィンドウの表)。

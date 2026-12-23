@@ -49,9 +49,22 @@ pub(super) fn blit_input(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, args: [u32; 
     Ok(BlitInput { target, area, source, shift, mix, pat })
 }
 
+/// 転送先の矩形 `area` のうち、`shift` だけずらした画素が転送元の範囲 `bounds` の中にある部分 (Windows 実機
+/// guest/bltedge.golden: 転送元のビットマップの外に当たる転送先の画素は、ROP によらず変わらない)。
+///
+/// # 契約
+/// - 後: `area` の点で、`shift` だけずらした点が `bounds` にある点の矩形。無ければ空 @kani(gdi_blit_within_source) @test(sake::guests bltedge::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 位置はどの値でも (あふれは端の値で止める)
+#[must_use]
+#[flux_rs::spec(fn(Area, Area, (i64, i64)) -> Area)]
+pub(super) fn within_source(area: Area, bounds: Area, (dx, dy): (i64, i64)) -> Area {
+    area.intersect(bounds.shift(dx.saturating_neg(), dy.saturating_neg()))
+}
+
 /// # 契約
 /// - 拒む: DC でない、負の大きさ、転送元を使う ROP で NULL か DC でない転送元、`source_pixels`・`pattern` の拒むもの、帯を読み書きできなければ `End`
-/// - 後: 転送元を使わない ROP なら `fill` と同じ。使うなら、clip と重なる矩形ごとに転送元の画素を転送先の形式にして全て読み、ROP (パターン、転送元、転送先) の値で書いて TRUE。転送元のビットマップの外に写る画素は描かない。転送元の DC が既定の 1x1 のビットマップのままなら何も描かずに TRUE @test(sake::guests bmpmake::the_default_host_matches_windows)
+/// - 後: 転送元を使わない ROP なら `fill` と同じ。使うなら、clip と重なる矩形ごとに転送元の画素を転送先の形式にして全て読み、ROP (パターン、転送元、転送先) の値で書いて TRUE。転送元のビットマップの外に写る画素は描かない ([`within_source`])。転送元の DC が既定の 1x1 のビットマップのままなら何も描かずに TRUE @test(sake::guests bmpmake::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 転送元を読むために借りるか、前の矩形を書いた後で止まる
 /// - 順序: 転送元の全ての部分を読んでから、転送先の各部分を書く (同じ面で重なっても読んだ値を使う)
@@ -105,7 +118,7 @@ pub(super) fn read_blit_parts(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, tar
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Target, Area, (&Pixels, Mix, (i64, i64)), (u8, &Pattern)) -> Result<(), End>)]
 pub(super) fn blit(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, area: Area, (source, mix, (dx, dy)): (&Pixels, Mix, (i64, i64)), (code, pat): (u8, &Pattern)) -> Result<(), End> {
     // 転送元のビットマップの外に写る画素は描かない (guest/bmpmake.golden の copied)。
-    let within = area.intersect(source.layout().bounds().shift(dx.wrapping_neg(), dy.wrapping_neg()));
+    let within = within_source(area, source.layout().bounds(), (dx, dy));
     let parts = read_blit_parts(ctx, api, target, within, (source, mix, (dx, dy)))?;
     for (part, pixels) in parts {
         if code == SRCCOPY {

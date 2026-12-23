@@ -4925,6 +4925,30 @@ behaviors = "none"
 codepage = 1252
 
 [[guest]]
+name = "drawbar"
+about = "見えるメニューつきのポップアップの DrawMenuBar を問うゲスト (`guest/drawbar.c`、体験版 4025)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "swpfirst"
+about = "活性にした隠れたポップアップを動かして見せるゲスト (`guest/swpfirst.c`、体験版 4025)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "fulldraw"
+about = "全画面のポップアップにしたウィンドウを見せて描くゲスト (`guest/fulldraw.c`、体験版 4025)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "fullpop"
+about = "隠れたメニューつきのウィンドウを 800x600 の全画面のポップアップにして見せるゲスト (`guest/fullpop.c`、体験版 4025)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "curfile"
 about = "ファイルのカーソル (LoadCursorFromFileA) の、16 色と白黒の .cur・無いファイル・壊れたファイル・開いているファイルごとの答えを確かめるゲスト (`guest/curfile.c`、体験版 a3fd)。"
 golden = true
@@ -4973,6 +4997,30 @@ golden = true
 name = "oncemenutext"
 about = "メニューを作って変える関数がプロセスで最初の GetSystemMetrics の準備を済ませないことを確かめるゲスト (`guest/oncemenutext.c`、体験版 a3fd)。"
 golden = true
+
+[[guest]]
+name = "bltedge"
+about = "転送元のビットマップの外を含む BitBlt を問うゲスト (`guest/bltedge.c`、体験版 4025)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "classcur"
+about = "クラスのカーソルを使う WM_SETCURSOR の既定の処理を問うゲスト (`guest/classcur.c`、体験版 4025)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gfxmode"
+about = "描画の形 (SetGraphicsMode・GetGraphicsMode) を問うゲスト (`guest/gfxmode.c`、体験版 4025)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "screen800"
+about = "画面の大きさを 800x600 に替え、画面の大きさに付いて動く値を読むゲスト (`guest/screen800.c`、体験版 4025)。"
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "comgraph"
@@ -5089,6 +5137,18 @@ codepage = 1252
 [[guest]]
 name = "dinput5"
 about = "DINPUT.dll の DirectInputCreateA (版の行列・照会・キーボードとマウスの装置・前面でのマウスの動きとボタン) のゲスト (`guest/dinput5.c`、体験版 0b71)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dinput7"
+about = "DINPUT.dll の DirectInputCreateEx と CreateDeviceEx (版と IID の行列・照会・DISCL_NOWINKEY の協調レベル) のゲスト (`guest/dinput7.c`、体験版 4025)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dinputlevel"
+about = "DirectInput 8 の協調レベルの旗の総当たりのゲスト (`guest/dinputlevel.c`、体験版 4025)。"
 golden = true
 codepage = 1252
 

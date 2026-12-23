@@ -46,6 +46,24 @@ fn gdi_scan_lines() {
     }
 }
 
+/// BitBlt が描く矩形は、転送先の矩形の点のうち、ずらした先が転送元の範囲にある点だけを全て含む。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_blit_within_source() {
+    use crate::win::geom::Rect;
+    let value = || {
+        let value: i64 = kani::any();
+        kani::assume(value > -(1 << 34) && value < 1 << 34);
+        value
+    };
+    let area = Rect { left: value(), top: value(), right: value(), bottom: value() };
+    let bounds = Rect { left: value(), top: value(), right: value(), bottom: value() };
+    let (dx, dy, x, y) = (value(), value(), value(), value());
+    let inside = |rect: Rect<i64>, x: i64, y: i64| rect.left <= x && x < rect.right && rect.top <= y && y < rect.bottom;
+    let drawn = super::blit::within_source(area, bounds, (dx, dy));
+    assert_eq!(inside(drawn, x, y), inside(area, x, y) && inside(bounds, x + dx, y + dy));
+}
+
 /// 原点の POINT: 任意の座標が x・y の順の二つの語に戻る。
 #[kani::proof]
 #[kani::unwind(1)]

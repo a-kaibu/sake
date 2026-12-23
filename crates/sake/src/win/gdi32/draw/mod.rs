@@ -137,7 +137,7 @@ pub(super) fn draw_target(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u32
 ///
 /// # 契約
 /// - 拒む: [`undrawable`] の設定の DC、既定の 1 ビットのビットマップを選んだ DC、画面の DC なら `End`。DC のウィンドウが無いか面の大きさが無ければ `End` (内部の不変条件の違反)
-/// - 後: DC の写し、描く画素 (DIB の写しかウィンドウと並び)、面の全体をシステムの clip と DC の clip で切った領域 @test(the_gdi_scenario_matches_windows)
+/// - 後: DC の写し、描く画素 (DIB の写しかウィンドウと並び)、面の全体 (ウィンドウなら画面に入る所) をシステムの clip と DC の clip で切った領域 @test(the_gdi_scenario_matches_windows)
 /// - 失敗: 何も変えない
 #[flux_rs::spec(fn(&Ctx<Gdi>, &str, &DcState) -> Result<Target, End>)]
 fn target_of(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, current: &DcState) -> Result<Target, End> {
@@ -152,7 +152,11 @@ fn target_of(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, current: &DcState) -> Re
         Surface::Screen => return Err(unsupported(api, Gdi32Case::DrawToScreenDc)),
         Surface::Window(hwnd) => Pixels::Window { hwnd, layout: super::needs::window_layout(ctx, hwnd)? },
     };
-    let clip = clipped(current, pixels.layout().bounds());
+    let bounds = match &pixels {
+        Pixels::Window { hwnd, .. } => super::needs::window_area(ctx, *hwnd)?,
+        Pixels::Guest(_) | Pixels::Device { .. } => pixels.layout().bounds(),
+    };
+    let clip = clipped(current, bounds);
     Ok(Target { dc: current.without_clips(), pixels, clip })
 }
 
@@ -214,9 +218,7 @@ fn surface_bounds(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, current: &DcState) 
             _ => Area { left: 0, top: 0, right: 1, bottom: 1 },
         },
         Surface::Screen => return Err(unsupported(api, Gdi32Case::ScreenDc)),
-        Surface::Window(hwnd) => {
-            super::needs::window_layout(ctx, hwnd)?.bounds()
-        }
+        Surface::Window(hwnd) => super::needs::window_area(ctx, hwnd)?,
     };
     Ok(bounds)
 }

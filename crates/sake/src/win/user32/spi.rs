@@ -63,6 +63,8 @@ const WORK_AREA: u32 = 0x30;
 
 /// 1280x720 の画面の作業の領域 (guest/screenhd.golden の work)。
 const HD_WORK_AREA: [u32; 4] = [0, 0, 1280, 672];
+/// 800x600 の画面の作業の領域 (guest/screen800.golden の work)。
+const SVGA_WORK_AREA: [u32; 4] = [0, 0, 800, 552];
 
 /// 画面 `screen` の作業の領域の語 (SPI_GETWORKAREA の測った RECT)。
 ///
@@ -75,6 +77,7 @@ const HD_WORK_AREA: [u32; 4] = [0, 0, 1280, 672];
 fn work_words(screen: Screen) -> Option<&'static [u32]> {
     match screen {
         Screen::Xga => Some(SPI_SIMPLE.iter().find(|simple| simple.action == WORK_AREA)?.words),
+        Screen::Svga => Some(&SVGA_WORK_AREA),
         Screen::Hd => Some(&HD_WORK_AREA),
     }
 }

@@ -30,6 +30,7 @@ const EXCLUSIVE: u32 = 1;
 const NONEXCLUSIVE: u32 = 2;
 const FOREGROUND: u32 = 4;
 const BACKGROUND: u32 = 8;
+const NOWINKEY: u32 = 0x10;
 
 /// 協調レベル。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -159,18 +160,19 @@ pub(crate) enum LevelAnswer {
 /// SetCooperativeLevel(`hwnd`, `flags`) の答え (取得している装置は別に断る)。
 ///
 /// # 契約
-/// - 拒む: DISCL_EXCLUSIVE | DISCL_FOREGROUND、DISCL_NOWINKEY と知らない旗は `Unmeasured`
-/// - 後: 排他の二つの旗のちょうど一つと、前面の二つの旗のちょうど一つでなければ DIERR_INVALIDPARAM。DISCL_EXCLUSIVE | DISCL_BACKGROUND は E_NOTIMPL。DISCL_FOREGROUND の NULL のウィンドウは E_HANDLE。他はその協調レベル @test(sake::guests dinput8::the_default_host_matches_windows) @kani(dinput_cooperative_level)
+/// - 拒む: DISCL_EXCLUSIVE と DISCL_FOREGROUND の組は `Unmeasured`
+/// - 後: 排他の二つの旗のちょうど一つと、前面の二つの旗のちょうど一つと、DISCL_NOWINKEY の有無だけでなければ DIERR_INVALIDPARAM。DISCL_NONEXCLUSIVE | DISCL_BACKGROUND の他の NULL のウィンドウは E_HANDLE。DISCL_BACKGROUND と DISCL_EXCLUSIVE か DISCL_NOWINKEY の組は E_NOTIMPL。他はその協調レベルで、DISCL_NOWINKEY は装置の状態にもウィンドウに届くキーにも出ない (止めるのはシェルのキーで、ゲストから見えない) @test(sake::guests dinputlevel::the_default_host_matches_windows) @kani(dinput_cooperative_level)
 ///
 /// 篩型で絞らない: 旗とハンドルはどの値でも (比べるだけ)
 #[flux_rs::spec(fn(Hwnd, u32) -> LevelAnswer)]
 pub(crate) const fn level(hwnd: Hwnd, flags: u32) -> LevelAnswer {
-    if flags & !(EXCLUSIVE | NONEXCLUSIVE | FOREGROUND | BACKGROUND) != 0 {
-        return LevelAnswer::Unmeasured;
+    if flags & !(EXCLUSIVE | NONEXCLUSIVE | FOREGROUND | BACKGROUND | NOWINKEY) != 0 {
+        return LevelAnswer::Fail(DIERR_INVALIDPARAM);
     }
     match (flags & (EXCLUSIVE | NONEXCLUSIVE), flags & (FOREGROUND | BACKGROUND)) {
-        (NONEXCLUSIVE, BACKGROUND) => LevelAnswer::Set(Level::Background),
-        (NONEXCLUSIVE, FOREGROUND) if hwnd.0 == 0 => LevelAnswer::Fail(E_HANDLE),
+        (NONEXCLUSIVE, BACKGROUND) if flags & NOWINKEY == 0 => LevelAnswer::Set(Level::Background),
+        (NONEXCLUSIVE, BACKGROUND) => LevelAnswer::Fail(DIERR_UNSUPPORTED),
+        (EXCLUSIVE | NONEXCLUSIVE, FOREGROUND | BACKGROUND) if hwnd.0 == 0 => LevelAnswer::Fail(E_HANDLE),
         (NONEXCLUSIVE, FOREGROUND) => LevelAnswer::Set(Level::Foreground(hwnd)),
         (EXCLUSIVE, BACKGROUND) => LevelAnswer::Fail(DIERR_UNSUPPORTED),
         (EXCLUSIVE, FOREGROUND) => LevelAnswer::Unmeasured,

@@ -131,13 +131,14 @@ pub(super) enum StyleAnswer {
 
 /// WM_STYLECHANGED の既定の処理が送るもの。様式 (GWL_STYLE) も拡張様式 (GWL_EXSTYLE) も、値が変わっても変わらなくても同じ:
 /// 題名の欄とメニューがある、アイコンを尋ねた後のウィンドウはメニューの行の WM_UAHINITMENU (guest/fullwin.golden の style・exstyle)。
+/// 様式から題名の欄を除いた、メニューのあるウィンドウも同じ (guest/fullpop.golden の style)。
 /// 題名の欄があってメニューの無いウィンドウは、まだ尋ねていなければアイコンを尋ねる (guest/dxutwin.golden の restyle・
 /// ownedform.golden の exstyle・dragaccept.golden の on。もう尋ねたウィンドウは guest/sdlwindow.golden の setstyle)。題名の欄もメニューも無いウィンドウの拡張様式は、変わっても
 /// 何も送らない (guest/oncecapstyle.golden の bare)。
 ///
 /// # 契約
-/// - 拒む: 様式と拡張様式の他の番号で値が変わるか、題名の欄の無いウィンドウの様式が変わるか、題名の欄が無くてメニューのあるウィンドウの拡張様式が変わるか、題名の欄とメニューのあるウィンドウがまだ尋ねていない (Windows で測っていない) ならその場合
-/// - 後: 上の答え @test(sake::guests dxutwin::the_default_host_matches_windows) @test(sake::guests ownedform::the_default_host_matches_windows) @test(sake::guests oncecapstyle::the_default_host_matches_windows) @test(sake::guests fullwin::the_default_host_matches_windows) @kani(user_style_change_asks)
+/// - 拒む: 様式と拡張様式の他の番号で値が変わるか、除いたのでない題名の欄の無いウィンドウの様式が変わるか、題名の欄が無くてメニューのあるウィンドウの拡張様式が変わるか、題名の欄があるか除いた、メニューのあるウィンドウがまだ尋ねていない (Windows で測っていない) ならその場合
+/// - 後: 上の答え @test(sake::guests dxutwin::the_default_host_matches_windows) @test(sake::guests ownedform::the_default_host_matches_windows) @test(sake::guests oncecapstyle::the_default_host_matches_windows) @test(sake::guests fullwin::the_default_host_matches_windows) @test(sake::guests fullpop::the_default_host_matches_windows) @kani(user_style_change_asks)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 ///
@@ -148,6 +149,8 @@ pub(super) const fn style_change_answer(index: u32, [old, new]: [u32; 2], captio
     if index != GWL_EXSTYLE && index != GWL_STYLE {
         return if same { Ok(StyleAnswer::Nothing) } else { Err(User32Case::StyleChangedOtherIndex) };
     }
+    // 様式から題名の欄を除いた直後も、除く前と同じ。
+    let captioned = captioned || (menu && index == GWL_STYLE && old & super::frame::WS_CAPTION == super::frame::WS_CAPTION);
     match (captioned, menu, asked) {
         (false, _, _) => if same || (!menu && index == GWL_EXSTYLE) { Ok(StyleAnswer::Nothing) } else { Err(User32Case::StyleChangedOtherWindow) },
         (true, true, false) => Err(User32Case::StyleChangedOtherWindow),

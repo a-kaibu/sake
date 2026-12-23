@@ -15,6 +15,7 @@ use crate::win::api::unsupported;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
+use crate::win::user32::family::listed;
 use crate::win::user32::display::{BITS, DM_SIZE, SIZES};
 use crate::win::user32::seq::{self, Check, Done, Param, Send, Step};
 
@@ -78,10 +79,10 @@ fn requested_size(ctx: &mut Ctx<'_, '_, User>, api: &'static str, mode: u32) -> 
 }
 
 /// # 契約
-/// - 拒む: CDS_FULLSCREEN でない旗 (NULL なら 0 でない旗。試しは [`super::change`] が答える)、[`requested_size`] の拒む DEVMODEA、替えた後を測っていない大きさ、ウィンドウのあるときに大きさを変える求め、呼んだスレッドの一つのウィンドウの他のウィンドウがあるときなら `End`
-/// - 後: 今と同じ大きさは、ウィンドウがあれば最後のエラーを 0 にして WM_DISPLAYCHANGE (wParam 32、lParam は幅と高さ) を送り、DISP_CHANGE_SUCCESSFUL。測った別の大きさは画面の大きさを替え、カーソルを新しい画面の中央へ置いて DISP_CHANGE_SUCCESSFUL。一覧に無い大きさは何も変えずに DISP_CHANGE_BADMODE。NULL は始めの大きさへ戻し、もうそうなら何も送らずに DISP_CHANGE_SUCCESSFUL @test(sake::guests screenhd::the_default_host_matches_windows) @test(sake::guests fullwin::the_default_host_matches_windows)
+/// - 拒む: CDS_FULLSCREEN でない旗 (NULL なら 0 でない旗。試しは [`super::change`] が答える)、[`requested_size`] の拒む DEVMODEA、替えた後を測っていない大きさ、ウィンドウのあるときに始めの大きさへ戻す求め、見えるウィンドウのあるときに大きさを変える求め、呼んだスレッドの一つの親の無いウィンドウの他に親の無いウィンドウがあるときなら `End`
+/// - 後: 今と同じ大きさはそのままで、測った別の大きさは画面の大きさを替えてカーソルを新しい画面の中央へ置き、親の無いウィンドウがあれば最後のエラーを 0 にして WM_DISPLAYCHANGE (wParam 32、lParam は新しい幅と高さ。子には送らない) を送り、DISP_CHANGE_SUCCESSFUL。一覧に無い大きさは何も変えずに DISP_CHANGE_BADMODE。NULL は始めの大きさへ戻し、もうそうなら何も送らずに DISP_CHANGE_SUCCESSFUL @test(sake::guests screenhd::the_default_host_matches_windows) @test(sake::guests fullwin::the_default_host_matches_windows) @test(sake::guests fullpop::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を始める途中で止まる
+/// - 失敗: 変えうる ctx — 画面の大きさを替えた後で列を始める途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
@@ -102,22 +103,24 @@ pub(super) fn switch(ctx: &mut Ctx<'_, '_, User>, (mode, flags): (u32, u32)) -> 
         let size = requested_size(ctx, API, mode)?;
         request(now, size).map_err(|case| unsupported(API, case))?
     };
-    match asked {
-        Request::Missing => Ok(Reply::Return(DISP_CHANGE_BADMODE)),
-        Request::Switch(_) if !ctx.dll().windows.is_empty() => Err(unsupported(API, User32Case::DisplaySizeWithWindows)),
-        Request::Switch(screen) => {
-            ctx.dll_mut().desktop.switch(screen);
-            Ok(Reply::Return(DISP_CHANGE_SUCCESSFUL))
-        }
-        Request::Same => {
-            let mut windows = ctx.dll().windows.iter();
-            let Some((hwnd, window)) = windows.next() else { return Ok(Reply::Return(DISP_CHANGE_SUCCESSFUL)) };
-            if windows.next().is_some() || window.thread != at.thread {
-                return Err(unsupported(API, User32Case::DisplayChangeOtherWindows));
-            }
-            let (width, height) = now.size();
-            let told = Step::Send(Send { hwnd: *hwnd, message: WM_DISPLAYCHANGE, wparam: Param::Value(BITS), lparam: Param::Value(height.cast_unsigned() << 16 | width.cast_unsigned()), check: Check::Nothing });
-            seq::run(ctx, at.thread, vec![Step::Succeed, told], Done::Value(DISP_CHANGE_SUCCESSFUL))
-        }
+    let screen = match asked {
+        Request::Missing => return Ok(Reply::Return(DISP_CHANGE_BADMODE)),
+        Request::Same => now,
+        Request::Switch(screen) => screen,
+    };
+    let mut tops = ctx.dll().windows.iter().filter(|(_, window)| listed(window.family));
+    let top = tops.next().map(|(hwnd, window)| (*hwnd, window.thread, window.visible));
+    if tops.next().is_some() || top.is_some_and(|(_, thread, _)| thread != at.thread) {
+        return Err(unsupported(API, User32Case::DisplayChangeOtherWindows));
     }
+    if screen != now {
+        if top.is_some_and(|(_, _, visible)| visible || mode == 0) {
+            return Err(unsupported(API, User32Case::DisplaySizeWithWindows));
+        }
+        ctx.dll_mut().desktop.switch(screen);
+    }
+    let Some((hwnd, ..)) = top else { return Ok(Reply::Return(DISP_CHANGE_SUCCESSFUL)) };
+    let (width, height) = screen.size();
+    let told = Step::Send(Send { hwnd, message: WM_DISPLAYCHANGE, wparam: Param::Value(BITS), lparam: Param::Value(height.cast_unsigned() << 16 | width.cast_unsigned()), check: Check::Nothing });
+    seq::run(ctx, at.thread, vec![Step::Succeed, told], Done::Value(DISP_CHANGE_SUCCESSFUL))
 }
