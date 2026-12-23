@@ -41,6 +41,8 @@ pub(in crate::win) struct Device {
     level: u32,
     /// 作った旗 (D3D11_CREATE_DEVICE_FLAG)。
     flags: u32,
+    /// 描画器の中の誤りを例外にする旗 (D3D11_RAISE_FLAG)。
+    raise: u32,
 }
 
 /// 装置の旗の答え。
@@ -149,7 +151,7 @@ fn create_device(ctx: &mut Ctx<'_, '_, Dxgi>, (adapter, kind, software, flags, l
         }
         adapter => ctx.dll().adapter(API, adapter)?.0,
     };
-    let made = place(ctx.dll_mut(), Kind::Device(Box::new(Device { level: chosen, flags })), vec![owner], Vec::new())?;
+    let made = place(ctx.dll_mut(), Kind::Device(Box::new(Device { level: chosen, flags, raise: 0 })), vec![owner], Vec::new())?;
     let child = place(ctx.dll_mut(), Kind::Child(Child::Context(Box::default())), vec![made], Vec::new())?;
     ctx.dll_mut().keep(made, child)?;
     for id in [made, child] {
@@ -211,15 +213,83 @@ pub(super) fn get_device_removed_reason(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (u
 ///
 /// # 契約
 /// - 拒む: 装置でなければ `End`
-/// - 後: 0 @test(sake::guests d3d11device::the_default_host_matches_windows)
+/// - 後: 最後に受けた旗、初めは 0 @test(sake::guests d3d11device::the_default_host_matches_windows) @test(sake::guests d3d11tags::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn get_exception_mode(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (u32,)) -> Result<Reply, End> {
-    ctx.dll().device("ID3D11Device::GetExceptionMode", this)?;
+    Ok(Reply::Return(ctx.dll().device("ID3D11Device::GetExceptionMode", this)?.1.raise))
+}
+
+/// ID3D11Device::SetExceptionMode。
+///
+/// # 契約
+/// - 拒む: 装置でなければ `End`
+/// - 後: 0 か D3D11_RAISE_FLAG_DRIVER_INTERNAL_ERROR (1) なら持って S_OK、他は何も変えず E_INVALIDARG @test(sake::guests d3d11tags::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]
+pub(super) fn set_exception_mode(ctx: &mut Ctx<'_, '_, Dxgi>, (this, flags): (u32, u32)) -> Result<Reply, End> {
+    const API: &str = "ID3D11Device::SetExceptionMode";
+    let id = ctx.dll().device(API, this)?.0;
+    if flags > 1 {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    if let Kind::Device(device) = &mut ctx.dll_mut().object_mut(id)?.kind {
+        device.raise = flags;
+    }
+    Ok(Reply::Return(S_OK))
+}
+
+/// ID3D11Device::CheckCounterInfo — ソフトウェアの描画器は、装置ごとの数え上げを持たない。
+///
+/// # 契約
+/// - 拒む: 装置でないか、書けない出力先なら `End`
+/// - 後: 最後の番号 0、同時の数 0、見分けられる並びの単位 1 を書く @test(sake::guests d3d11tags::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]
+pub(super) fn check_counter_info(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)) -> Result<Reply, End> {
+    const API: &str = "ID3D11Device::CheckCounterInfo";
+    ctx.dll().device(API, this)?;
+    put(ctx, API, out, &[0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0])?;
     Ok(Reply::Return(0))
+}
+
+/// ID3D11Device::CheckCounter — ソフトウェアの描画器は、装置ごとの数え上げを持たない。
+///
+/// # 契約
+/// - 拒む: 装置でなければ `End`
+/// - 後: どの種類でも出力先に触らず E_INVALIDARG @test(sake::guests d3d11tags::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn check_counter(ctx: &mut Ctx<'_, '_, Dxgi>, (this, _desc, _type, _active, _name, _names, _units, _unit, _text, _texts): (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+    ctx.dll().device("ID3D11Device::CheckCounter", this)?;
+    Ok(Reply::Return(E_INVALIDARG))
+}
+
+/// ID3D11Device::CreateCounter — ソフトウェアの描画器は、装置ごとの数え上げを持たない。
+///
+/// # 契約
+/// - 拒む: 装置でなければ `End`
+/// - 後: どの種類でも出力先に触らず E_INVALIDARG @test(sake::guests d3d11tags::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn create_counter(ctx: &mut Ctx<'_, '_, Dxgi>, (this, _desc, _out): (u32, u32, u32)) -> Result<Reply, End> {
+    ctx.dll().device("ID3D11Device::CreateCounter", this)?;
+    Ok(Reply::Return(E_INVALIDARG))
 }
 
 /// ID3D11Device::GetImmediateContext と、版 1・2 の装置の同じ方法 (文脈の面は一つ)。

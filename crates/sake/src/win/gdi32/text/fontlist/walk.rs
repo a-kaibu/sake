@@ -3,7 +3,7 @@
 //! 列挙は [`FontWalk::begin`] だけが始める。測った一覧の書体は、機械に有るフォント ([`crate::run::FontList`]) に絞ってから渡すので、
 //! 絞らない一覧を呼び戻しへ渡す道は無い。
 
-use super::{FAMILY_ROWS_932, Table, rows_of, wide};
+use super::{FAMILY_ROWS_932, Table, WIDE_FAMILY_ROWS, rows_of, wide};
 use crate::run::CodePage;
 use crate::win::gdi32::Gdi;
 use crate::win::gdi32::text::system::held;
@@ -32,6 +32,10 @@ fn face(page: CodePage, table: Table, index: u16) -> Option<Vec<u16>> {
         Table::Fonts => codepage::wide(rows_of(page).get(usize::from(index))?.face, page),
         Table::Families => codepage::wide(FAMILY_ROWS_932.get(usize::from(index))?.face, page),
         Table::Wide(list) => Some(wide::listed(list, index)?.face.to_vec()),
+        Table::WideFamilies => {
+            let [name, _, _] = WIDE_FAMILY_ROWS.get(usize::from(index))?.names;
+            Some(name.encode_utf16().collect())
+        }
     }
 }
 

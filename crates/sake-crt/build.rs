@@ -9,7 +9,7 @@ use sake_guestbuild::{compile, import_library, link_dll, DllEntry, Language, Lib
 /// kernelbase.dll で、同じ源から作り、x64 の置き場に同じ名前で置く。
 const RUNTIMES: [(&str, &str, &[&str], DllEntry, Machine); 3] = [
     ("msvcrt", "/base:0x77000000", &["msvcrt"], DllEntry::DllMain, Machine::X86),
-    ("kernelbase", "/base:0x76F00000", &["kernelbase", "overlapped", "pool"], DllEntry::Absent, Machine::X86),
+    ("kernelbase", "/base:0x76F00000", &["kernelbase", "overlapped", "lane", "pool", "threadpool"], DllEntry::Absent, Machine::X86),
     ("kernelbase64", "/base:0x76E00000", &["kernelbase"], DllEntry::Absent, Machine::X64),
 ];
 

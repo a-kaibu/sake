@@ -91,7 +91,7 @@ const QUICK: &str = "spread([name for name in shared if name not in SLOW])";
 /// 途中結果の古い写しを消すとき、残すライブラリが使うものと、外の crate のものは残す (消すと、それに依存する全てを run ごとに作り直す)。
 const NEWEST: &str = "            if key[0] not in ours or key not in newest and latest[key[:2]] - changed_at(record) < RETIRED:\n";
 /// 試験の build.rs の依存を、試験の使う同じ crate と別に作る設定と、それより後の cargo。
-const HOST_APART: [&str; 4] = ["\nexport CARGO_PROFILE_TEST_BUILD_OVERRIDE_CODEGEN_UNITS=255\n", "\n    cargo nextest run \"${packages[@]}\" --locked --no-run\n", "\n    cargo nextest run \"${packages[@]}\" --locked --profile ci \"${filters[@]}\" ", "\n    cargo test \"${documented[@]}\" --locked --doc\n"];
+const HOST_APART: [&str; 4] = ["\nexport CARGO_PROFILE_TEST_BUILD_OVERRIDE_CODEGEN_UNITS=255\n", "\n    cargo nextest run \"${packages[@]}\" --locked --no-run \"${profile[@]}\"\n", "\n    cargo nextest run \"${packages[@]}\" --locked --profile ci \"${profile[@]}\" \"${filters[@]}\" ", "\n    cargo test \"${documented[@]}\" --locked --doc \"${profile[@]}\"\n"];
 const USED: &str = "                if (used := named.get(wanted)) and used not in live:\n";
 /// 選んだ試験のある crate だけを作る。
 const PICKED: [(&str, &str); 4] = [
@@ -101,12 +101,13 @@ const PICKED: [(&str, &str); 4] = [
     ("scripts/ci/test.sh", "    mapfile -t filters < \"$chosen/$1.filters\"\n"),
 ];
 /// sake の単体試験は、ライブラリの中に作って (feature `unit`) 走らせ、sake を一度だけコンパイルする。
-const ONCE: [(&str, &str); 5] = [
+const ONCE: [(&str, &str); 6] = [
     (AFFECTED, "\nLINKED = (\"sake\", \"sake-unit::unit\", \"sake-unit/linked\")\n"),
     (AFFECTED, "        binary = runner if listed == whole else listed\n"),
     ("scripts/ci/test.sh", "    export RUSTC_WRAPPER=\"$PWD/scripts/ci/rustc-parallel.sh\"\n"),
+    ("scripts/ci/test.sh", "    profile=(--config 'profile.test.package.sake.opt-level=0')\n"),
     ("crates/sake/src/lib.rs", "#[cfg(feature = \"unit\")]\n#[macro_use]\nextern crate sake_unit_macros;\n"),
-    (PARALLEL_SH, "    *\" --crate-name sake \"*' feature=\"unit\" '*) RUSTC_BOOTSTRAP=sake exec \"$@\" -Zthreads=4 --cfg test --cap-lints allow ;;\n"),
+    (PARALLEL_SH, "    *\" --crate-name sake \"*' feature=\"unit\" '*) RUSTC_BOOTSTRAP=sake exec \"$@\" -Zthreads=4 -Zinline-mir=yes -Zmir-opt-level=2 --cfg test --cap-lints allow ;;\n"),
 ];
 /// 引き継ぐ途中結果のビルドは、crate の中の LTO をしない。
 const NO_LTO: &str = "\"CARGO_PROFILE_TEST_LTO\": \"off\"";
@@ -169,7 +170,7 @@ const NIGHTLY_LINES: [(&str, &str); 8] = [
     ("        run: python3 -B scripts/ci/kani.py map target/maps/proofs.json.gz\n", "証明の表を作らない"),
     (AFTER_MAPS, "変異試験を表と全件の検査より先に出す (枠を塞ぎ、表が待つ)"),
     ("      fail-fast: false\n      max-parallel: 8\n      matrix:\n        shard: ${{ fromJSON(needs.plan.outputs.shards) }}\n", "変異試験の全ての shard を同時に出す (20 個の枠を塞ぎ、PR の検査が待つ)"),
-    ("    needs: [checks, map, maps, plan, mutants_diff, records, sail]\n    if: \"!cancelled()\"\n", "落ちたジョブを Issue にしない"),
+    ("    needs: [checks, map, maps, plan, mutants_diff, records, sail, ship]\n    if: \"!cancelled()\"\n", "落ちたジョブを Issue にしない"),
 ];
 /// PR の起点は、試す合流のコミットの main の側の親。
 const MERGED_ONTO: &str = "    pull_request) base=\"$(git rev-parse --verify \"HEAD^2^{commit}\" > /dev/null && git rev-parse \"HEAD^1\")\" ;;\n";
@@ -418,7 +419,7 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.edit(BUILD_CACHE, |text| text.replace("if key[0] not in ours or ", "if ")),
         |repo| repo.edit(BUILD_CACHE, |text| text.replace(" - changed_at(record) < RETIRED", "")),
         |repo| repo.edit("scripts/ci/test.sh", |text| text.replace("export CARGO_PROFILE_TEST_BUILD_OVERRIDE_CODEGEN_UNITS=255\n", "")),
-        |repo| repo.edit("scripts/ci/test.sh", |text| text.replace("--locked --doc\n", "--locked --doc --config 'profile.test.debug=1'\n")),
+        |repo| repo.edit("scripts/ci/test.sh", |text| text.replace("--doc \"${profile[@]}\"\n", "--doc\n")),
         |repo| repo.edit(AFFECTED, |text| text.replace(" if name not in SLOW", "")),
         |repo| repo.edit(BUILD_CACHE, |text| text.replace(PARALLEL, "{} if shipped else SETTINGS")),
         |repo| repo.edit(PARALLEL_SH, |text| text.replace(" -Zthreads=4", "")),
