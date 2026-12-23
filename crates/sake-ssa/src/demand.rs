@@ -158,9 +158,9 @@ pub fn demand<M: Isa, R: Iterator<Item = (Value, M::Word)>>(block: &Block<M>, ro
             Node::Un(Un::Ctz | Un::Clz, a) => add(&mut need, a, all),
             // 割り算はどの桁も被除数と除数の全てのビットで決まる。
             Node::Wide(_, hi, lo, divisor) => {
-                for operand in [hi, lo, divisor] {
-                    add(&mut need, operand, all);
-                }
+                add(&mut need, hi, all);
+                add(&mut need, lo, all);
+                add(&mut need, divisor, all);
             }
             Node::Select(c, a, b) => {
                 add(&mut need, c, all);
