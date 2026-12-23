@@ -91,6 +91,7 @@ mod geom_types;
 mod oracle_tests;
 mod one_blob;
 mod one_parse;
+mod rows_apart;
 mod path_grid;
 mod ported;
 mod root_messages;
