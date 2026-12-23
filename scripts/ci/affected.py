@@ -44,6 +44,8 @@ IDLE = re.compile(r"^\s*(?://.*|#!?\[.*\]|(?:pub(?:\([^)]*\))?\s+)?mod \w+;|[\s{
 
 # 変えたら全ての検査を走らせるもの。
 TOOLCHAIN = r"^rust-toolchain\.toml$"
+# 取り出したファイルのバイトが Windows でだけ変わりうるもの。Windows のジョブが全てを確かめる。
+CHECKOUT = r"^\.gitattributes$"
 # 全ての試験と証明に効くもの (ビルドの設定、試験を走らせる仕掛け)。標本を走らせる。選び方だけを変えても製品と試験の結果は
 # 変わらないので、このファイルは入れない (選び方は test_affected.py が確かめる)。
 BUILD = r"^Cargo\.(?:toml|lock)$"
@@ -646,7 +648,7 @@ def spread(names, limit=NATIVE_SAMPLE):
 
 def native_guests(change):
     """(実機で確かめるゲスト, sake の実ホストで動かすゲスト) の名前。None は全て。"""
-    if matches(change, TOOLCHAIN):
+    if matches(change, TOOLCHAIN) or matches(change, CHECKOUT):
         return None, None
     own, through = changed_guests(change)
     golden = [row["name"] for row in tomllib.loads(change.new(GUESTS))["guest"] if row.get("golden")]
