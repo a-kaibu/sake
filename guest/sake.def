@@ -12,3 +12,4 @@ ParkWait@12
 ParkWake@12
 RaiseStatus@4
 ReportFailure@8
+WaitRefusal@4

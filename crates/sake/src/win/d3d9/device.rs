@@ -1,4 +1,4 @@
-//! IDirect3DDevice9: 作ること、作ったときの値を返す方法、裏の面・深度の面、変換の行列。
+//! IDirect3DDevice9: 作ること、作ったときの値を返す方法、裏の面・深度の面。
 //!
 //! 実機 (guest/d3d9init.golden): 窓の装置は裏の面の大きさ 0 を描く窓のクライアント領域、形式 0 を今の表示の形式、数 0 を 1 とし、
 //! 決めた値を D3DPRESENT_PARAMETERS に書き戻す。D3DCAPS9 は振る舞いの旗で変わる ([`super::adapter::device_caps`])。
@@ -8,17 +8,16 @@ use std::collections::BTreeMap;
 use super::adapter::{DISPLAY_MODE, device_caps};
 use super::bits::{A8R8G8B8, DepthFormat, X8R8G8B8};
 use super::image::{Image, POOL_DEFAULT, Pixels, Shape, get_words, put_words};
-use super::object::{Kind, Surface, new_object, retain};
+use super::object::{Kind, Surface, give, new_object, pin, retain};
+use super::gamma::first_ramp;
 use super::state::State;
-use super::rendertarget::Viewport;
-use super::{D3D_OK, D3d9, NOTFOUND, INVALIDCALL};
+use super::{D3D_OK, D3d9, INVALIDCALL, NOTFOUND};
 use crate::end::End;
 use crate::guest::host_len;
 use crate::win::Reply;
 use crate::win::api::unsupported;
 use crate::win::cases::D3d9Case;
 use crate::win::ctx::Ctx;
-use crate::win::d3d::IDENTITY;
 use crate::win::error::WinError;
 
 /// D3DUSAGE_RENDERTARGET。
@@ -27,6 +26,8 @@ pub(super) const USAGE_RENDERTARGET: u32 = 1;
 const USAGE_DEPTHSTENCIL: u32 = 2;
 /// D3DCREATE_FPU_PRESERVE。
 const FPU_PRESERVE: u32 = 2;
+/// D3DCREATE_HARDWARE_VERTEXPROCESSING。
+const HARDWARE_VERTICES: u32 = 0x40;
 /// 一度に描ける先の数 (D3DCAPS9 の NumSimultaneousRTs)。
 pub(super) const TARGETS: u32 = 4;
 /// 1.0 のビット。
@@ -81,24 +82,48 @@ pub(super) struct Device {
     pub(super) depth: Option<u32>,
     /// 描く先の面のオブジェクト。
     pub(super) target: u32,
-    /// 描く先の中の、描くことと塗ることを収める範囲。
-    pub(super) viewport: Viewport,
-    /// 据えた変換の行列 (番号から)。
-    transforms: BTreeMap<u32, [u32; 16]>,
+    /// D3DCLIPSTATUS9。
+    pub(super) clip_status: [u32; 2],
+    /// 据えたパレットの色 (番号から)。
+    pub(super) palettes: BTreeMap<u32, Box<[u32; 256]>>,
+    /// D3DGAMMARAMP。
+    pub(super) gamma: Box<[u32]>,
+    /// SetFVF の形ごとの、同じ並びの宣言のオブジェクト。
+    pub(super) implied: BTreeMap<u32, u32>,
     /// 描画の状態と据えた資源と場面。
     pub(super) state: State,
 }
 
 impl Device {
-    /// 装置と共に消える面のオブジェクト。
+    /// 装置の留めている全てのオブジェクト (同じものが二度現れることがある)。
     ///
     /// # 契約
-    /// - 後: 裏の面と自動の深度の面の番地
+    /// - 後: 裏の面・自動の深度の面・描く先・形ごとの宣言・状態の持つオブジェクト
     ///
     /// 篩型で絞らない: 番地はどの値でも (写すだけ)
     #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
-    pub(super) fn surfaces(&self) -> Vec<u32> {
-        std::iter::once(self.backs.first).chain(self.backs.later().iter().copied()).chain(self.depth).collect()
+    pub(super) fn pinned(&self) -> Vec<u32> {
+        let mut found = self.state.held();
+        found.push(self.backs.first);
+        found.extend_from_slice(self.backs.later());
+        found.extend(self.depth);
+        found.push(self.target);
+        found.extend(self.implied.values());
+        found
+    }
+
+    /// 頂点の計算が GPU だけの装置であることを確かめる。
+    ///
+    /// # 契約
+    /// - 拒む: D3DCREATE_HARDWARE_VERTEXPROCESSING の無い振る舞いの旗なら `api` の `End`
+    /// - 後: 頂点の計算を CPU へ替えられない装置 @test(sake::guests d3d9param::the_default_host_matches_windows)
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 旗はどの値でも (一つのビットを見る)
+    #[flux_rs::spec(fn(&Self, &str) -> Result<(), End>)]
+    pub(super) fn hardware_vertices(&self, api: &'static str) -> Result<(), End> {
+        let [_, _, _, behavior] = self.creation;
+        if behavior & HARDWARE_VERTICES != 0 { Ok(()) } else { Err(unsupported(api, D3d9Case::DeviceBehavior)) }
     }
 }
 
@@ -261,8 +286,13 @@ pub(super) fn create_device(ctx: &mut Ctx<'_, '_, D3d9>, (this, adapter, kind, f
         AutoDepth::Made(format) => Some(implicit(ctx, made, Image::new(Shape { format: format.word(), usage: USAGE_DEPTHSTENCIL, ..shape }, Pixels::Depth))?),
         AutoDepth::Absent { .. } => None,
     };
-    let device = Device { factory: this, creation: [adapter, kind, focus, behavior], window, backs: Backs { first, flip }, depth, target: first, viewport: Viewport::whole(shape), transforms: BTreeMap::new(), state: State::new(depth.is_some()) };
+    let state = State::new(depth.is_some(), shape.width, shape.height);
+    let device = Device { factory: this, creation: [adapter, kind, focus, behavior], window, backs: Backs { first, flip }, depth, target: first, clip_status: [0, u32::MAX], palettes: BTreeMap::new(), gamma: first_ramp(), implied: BTreeMap::new(), state };
+    let kept = device.pinned();
     ctx.dll_mut().adopt(made, 1, Kind::Device(Box::new(device)));
+    for object in kept {
+        pin(ctx.dll_mut(), API, object)?;
+    }
     retain(ctx.dll_mut(), API, this)?;
     if behavior & FPU_PRESERVE == 0 {
         super::needs::single_precision(ctx)?;
@@ -287,6 +317,21 @@ pub(super) fn create_device(ctx: &mut Ctx<'_, '_, D3d9>, (this, adapter, kind, f
 pub(super) fn test_cooperative_level(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)) -> Result<Reply, End> {
     ctx.dll().device("IDirect3DDevice9::TestCooperativeLevel", this)?;
     Ok(Reply::Return(D3D_OK))
+}
+
+/// IDirect3DDevice9::ShowCursor — 印の絵を決めていない装置の印は、いつも隠れている。
+///
+/// # 契約
+/// - 拒む: 装置でなければ `End`
+/// - 後: 前に見えていたかの 0 @test(sake::guests d3d9copy::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
+pub(super) fn show_cursor(ctx: &mut Ctx<'_, '_, D3d9>, (this, _show): (u32, u32)) -> Result<Reply, End> {
+    ctx.dll().device("IDirect3DDevice9::ShowCursor", this)?;
+    Ok(Reply::Return(0))
 }
 
 /// IDirect3DDevice9::SetDialogBoxMode — 窓の装置の画面には GDI のダイアログがいつも出るので、答えだけが変わる。
@@ -326,22 +371,6 @@ pub(super) fn get_direct3d(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (u32, u32))
     const API: &str = "IDirect3DDevice9::GetDirect3D";
     let factory = ctx.dll().device(API, this)?.factory;
     give(ctx, API, factory, out)
-}
-
-/// 在るオブジェクト `object` の参照を増やして `out` に書く。
-///
-/// # 契約
-/// - 拒む: オブジェクトでないか、書けない出力先なら `End`
-/// - 後: `out` は `object` で、参照が一つ増えて D3D_OK
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (書くだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, u32) -> Result<Reply, End>)]
-pub(super) fn give(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, object: u32, out: u32) -> Result<Reply, End> {
-    retain(ctx.dll_mut(), api, object)?;
-    put_words(ctx, api, out, &[object])?;
-    Ok(Reply::Return(D3D_OK))
 }
 
 /// IDirect3DDevice9::GetDeviceCaps。
@@ -479,57 +508,4 @@ pub(super) fn get_depth_stencil_surface(ctx: &mut Ctx<'_, '_, D3d9>, (this, out)
     }
     put_words(ctx, API, out, &[0])?;
     Ok(Reply::Return(NOTFOUND))
-}
-
-/// Direct3D 9 に在る変換の番号 (D3DTS_VIEW・PROJECTION・TEXTURE0 から 7・WORLDMATRIX の 0 から 255) か。
-///
-/// # 契約
-/// - 後: 2、3、16 から 23、256 から 511 なら真 @kani(d3d9_transform_states)
-///
-/// 篩型で絞らない: 番号はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(u32) -> bool)]
-pub(super) const fn is_transform(state: u32) -> bool {
-    matches!(state, 2 | 3 | 16..=23 | 256..=511)
-}
-
-/// IDirect3DDevice9::SetTransform。
-///
-/// # 契約
-/// - 拒む: 装置でない、無い番号、読めない行列なら `End`
-/// - 後: 番号の行列はその十六語 @test(sake::guests d3d9init::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。装置は変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_transform(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, matrix): (u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice9::SetTransform";
-    ctx.dll().device(API, this)?;
-    if !is_transform(index) {
-        return Err(unsupported(API, D3d9Case::TransformState));
-    }
-    let words = get_words(ctx, API, matrix)?;
-    ctx.dll_mut().device_mut(API, this)?.transforms.insert(index, words);
-    Ok(Reply::Return(D3D_OK))
-}
-
-/// IDirect3DDevice9::GetTransform。
-///
-/// # 契約
-/// - 拒む: 装置でない、無い番号、書けない出力先なら `End`
-/// - 後: `out` に据えた行列 (据えていなければ単位行列) @test(sake::guests d3d9init::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_transform(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, out): (u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice9::GetTransform";
-    let device = ctx.dll().device(API, this)?;
-    if !is_transform(index) {
-        return Err(unsupported(API, D3d9Case::TransformState));
-    }
-    let matrix = device.transforms.get(&index).copied().unwrap_or(IDENTITY);
-    put_words(ctx, API, out, &matrix)?;
-    Ok(Reply::Return(D3D_OK))
 }

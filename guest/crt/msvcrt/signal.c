@@ -108,7 +108,7 @@ int raise(int number) {
     Handler *slot = action_of(number);
     Handler action;
     if (slot == NULL) {
-        set_errno(EINVAL);
+        invalid_parameter();
         return -1;
     }
     action = *slot;

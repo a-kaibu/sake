@@ -340,6 +340,10 @@ static char *find_environ(const char *name) {
 /* 環境の錠 (ENV_LOCK) を取って探す。 */
 char *getenv(const char *name) {
     char *value;
+    if (name == NULL) {
+        invalid_parameter();
+        return NULL;
+    }
     lock_number(ENV_LOCK);
     value = find_environ(name);
     unlock_number(ENV_LOCK);
