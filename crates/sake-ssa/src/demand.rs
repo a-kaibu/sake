@@ -131,13 +131,13 @@ pub fn demand<M: Isa, R: Iterator<Item = (Value, M::Word)>>(block: &Block<M>, ro
         add(&mut need, value, bits);
     }
     let constant = |value: Value| block.constant(value);
-    for at in (0..block.nodes.len()).rev() {
+    for (at, node) in block.nodes.iter().copied().enumerate().rev() {
         let bits = need.get(at).copied().unwrap_or(zero);
         if bits == zero {
             continue;
         }
-        match block.nodes.get(at).copied() {
-            Some(Node::Bin(op, a, b)) => {
+        match node {
+            Node::Bin(op, a, b) => {
                 let (to_a, to_b) = match op {
                     Bin::And => (bits & constant(b).unwrap_or(all), bits & constant(a).unwrap_or(all)),
                     Bin::Or | Bin::Xor => (bits, bits),
@@ -155,24 +155,24 @@ pub fn demand<M: Isa, R: Iterator<Item = (Value, M::Word)>>(block: &Block<M>, ro
                 add(&mut need, a, to_a);
                 add(&mut need, b, to_b);
             }
-            Some(Node::Un(Un::Ctz | Un::Clz, a)) => add(&mut need, a, all),
+            Node::Un(Un::Ctz | Un::Clz, a) => add(&mut need, a, all),
             // 割り算はどの桁も被除数と除数の全てのビットで決まる。
-            Some(Node::Wide(_, hi, lo, divisor)) => {
-                for operand in [hi, lo, divisor] {
-                    add(&mut need, operand, all);
-                }
+            Node::Wide(_, hi, lo, divisor) => {
+                add(&mut need, hi, all);
+                add(&mut need, lo, all);
+                add(&mut need, divisor, all);
             }
-            Some(Node::Select(c, a, b)) => {
+            Node::Select(c, a, b) => {
                 add(&mut need, c, all);
                 add(&mut need, a, bits);
                 add(&mut need, b, bits);
             }
-            Some(Node::Packed(op)) => {
+            Node::Packed(op) => {
                 for operand in op.operands().into_iter().flatten() {
                     add(&mut need, operand, all);
                 }
             }
-            Some(Node::Const(_) | Node::Input(_) | Node::Load(_)) | None => {}
+            Node::Const(_) | Node::Input(_) | Node::Load(_) => {}
         }
     }
     need
