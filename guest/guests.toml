@@ -6535,3 +6535,447 @@ name = "fontexw"
 about = "ENUMLOGFONTEXDVW から論理フォントを作る CreateFontIndirectExW のゲスト (`guest/fontexw.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "cryptdec"
+about = "crypt32: CryptStringToBinaryA・W に、手で選んだ文字列と書いた文字列を全ての書式で読ませるゲスト (`guest/cryptdec.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "cryptenc"
+about = "crypt32: CryptBinaryToStringA・W の全ての書式と旗と長さのゲスト (`guest/cryptenc.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "cryptgrid"
+about = "crypt32: CryptStringToBinaryA に 7 つの部品を 4 つまで並べた全ての文字列を読ませるゲスト (`guest/cryptgrid.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crypthead"
+about = "crypt32: CryptStringToBinaryA の見出しの書式の格子のゲスト (`guest/crypthead.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "cryptline"
+about = "crypt32: CryptStringToBinaryA の、詰め物と、十六進の行と番地と字の列の格子のゲスト (`guest/cryptline.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "cryptload"
+about = "crypt32: crypt32.dll を名前だけで読み込んだときのエラーのゲスト (`guest/cryptload.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "cryptstep"
+about = "crypt32: CryptBinaryToStringA の、足りない入れ物の全ての大きさのゲスト (`guest/cryptstep.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crypttail"
+about = "crypt32: CryptStringToBinaryA の、行の終わりと見出しの前の近くの格子と、読める字の全てのゲスト (`guest/crypttail.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "samake"
+about = "oleaut32 の SAFEARRAY を作る関数のゲスト (`guest/samake.c`、書き方は guest/safearray.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "sause"
+about = "oleaut32 の SAFEARRAY を使う・作り直す・放す関数のゲスト (`guest/sause.c`、書き方は guest/safearray.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "bstrmore"
+about = "oleaut32 の BSTR の残りの関数のゲスト (`guest/bstrmore.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varhold"
+about = "oleaut32 の VARIANT を空にする・写す関数の、全ての種類のゲスト (`guest/varhold.c`、書き方は guest/variant.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varnumber"
+about = "oleaut32 の VariantChangeTypeEx の、数の全ての種類の組のゲスト (`guest/varnumber.c`、書き方は guest/varchange.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "vartext"
+about = "oleaut32 の VariantChangeTypeEx の、文字列から数と日時へのゲスト (`guest/vartext.c`、書き方は guest/varchange.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "vardec"
+about = "oleaut32 の VariantChangeTypeEx の、数の文字列の桁と丸めの境のゲスト (`guest/vardec.c`、書き方は guest/varchange.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "vardate"
+about = "oleaut32 の VariantChangeTypeEx の、日時の数と文字列のゲスト (`guest/vardate.c`、書き方は guest/varchange.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varday"
+about = "oleaut32 の VariantChangeTypeEx の、日時の文字列の書き方の境のゲスト (`guest/varday.c`、書き方は guest/varchange.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varjapan"
+about = "oleaut32 の VariantChangeTypeEx の、日本語のロケールの数と日時の文字列のゲスト (`guest/varjapan.c`、書き方は guest/varchange.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varflag"
+about = "oleaut32 の VariantChangeType と VariantChangeTypeEx の、旗・ロケール・参照・配列・オブジェクトと行き先の扱いのゲスト (`guest/varflag.c`、書き方は guest/varchange.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "saown"
+about = "oleaut32 の、BSTR・オブジェクト・VARIANT を持つ SAFEARRAY のゲスト (`guest/saown.c`、書き方は guest/variant.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uuid"
+about = "rpcrt4: UUID と文字列の全ての関数のゲスト (`guest/uuid.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uuidfirst"
+about = "rpcrt4: 最初の UuidFromStringA が起こす初期化のゲスト (`guest/uuidfirst.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uuidload"
+about = "rpcrt4: rpcrt4.dll の LoadLibrary・GetProcAddress・FreeLibrary のゲスト (`guest/uuidload.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uuidnew"
+about = "rpcrt4: 最初に UuidCreate を呼ぶゲスト (`guest/uuidnew.c`、書き方は guest/uuidstart.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uuidwide"
+about = "rpcrt4: 最初に UuidToStringW を呼ぶゲスト (`guest/uuidwide.c`、書き方は guest/uuidstart.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uuidnull"
+about = "rpcrt4: 最初に NULL の UuidFromStringA を呼ぶゲスト (`guest/uuidnull.c`、書き方は guest/uuidstart.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uuidbad"
+about = "rpcrt4: 最初に読めない文字列の UuidFromStringA を呼ぶゲスト (`guest/uuidbad.c`、書き方は guest/uuidstart.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uuidunits"
+about = "rpcrt4: 最初に UuidFromStringW を呼ぶゲスト (`guest/uuidunits.c`、書き方は guest/uuidstart.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "exportsetc"
+about = "COM・暗号・名前の解決・画面の設定などの小さい DLL (rpcrt4・ncrypt・dnsapi など 24 個) が export する名前を全て書くゲスト (`guest/exportsetc.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
+
+[[guest]]
+name = "mediatype"
+about = "msdmo: DMO_MEDIA_TYPE の作り方・写し方・放し方のゲスト (`guest/mediatype.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "errinfo"
+about = "oleaut32: スレッドのエラーの情報の持ち方のゲスト (`guest/errinfo.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "errgive"
+about = "oleaut32: エラーの情報を渡すオブジェクトと COM の初期化の終わりのゲスト (`guest/errgive.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "errtouch"
+about = "oleaut32: 初めてエラーの情報に触れる呼び出しと COM の関数の順のゲスト (`guest/errtouch.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "errorder"
+about = "oleaut32: 終わるスレッドの FLS の後始末とエラーの情報の順のゲスト (`guest/errorder.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dnsname"
+about = "dnsapi: 名前の比べ方と確かめ方のゲスト (`guest/dnsname.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dnsmore"
+about = "dnsapi: 長い名前と ASCII でない字の確かめ方のゲスト (`guest/dnsmore.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "checksum"
+about = "imagehlp: 実行ファイルの検査和のゲスト (`guest/checksum.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "smallload"
+about = "dnsapi・msdmo・imagehlp の読み込みと放しの最後のエラーのゲスト (`guest/smallload.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "loadnet"
+about = "crypt32・imagehlp・rpcrt4 を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadnet.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "loaddns"
+about = "他の DLL の後に dnsapi を名前で読み込んだ後の最後のエラーのゲスト (`guest/loaddns.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "comlast"
+about = "ole32: 最後の CoUninitialize の最後のエラーと oleaut32のゲスト (`guest/comlast.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dnslike"
+about = "dnsapi: 名前の比べ方が並べ方の重みで決まる字のゲスト (`guest/dnslike.c`)。sake は写しで同じにならない ASCII でない字を止めるので、止まり方と golden の値を確かめる。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
+
+[[guest]]
+name = "crttext"
+about = "msvcrt.dll のバイトの文字列と文字の種類の関数を確かめるゲスト (`guest/crttext.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wcstext"
+about = "msvcrt.dll の 16 ビットの単位の文字列の関数を確かめるゲスト (`guest/wcstext.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wcsunits"
+about = "msvcrt.dll の 16 ビットの単位の種類 (0x7FFF まで)を確かめるゲスト (`guest/wcsunits.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wcsunith"
+about = "msvcrt.dll の 16 ビットの単位の種類 (0x8000 から)を確かめるゲスト (`guest/wcsunith.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wcskinds"
+about = "msvcrt.dll の iswalpha・iswdigit・iswspaceを確かめるゲスト (`guest/wcskinds.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wcsfold"
+about = "msvcrt.dll の towlower・towupperを確かめるゲスト (`guest/wcsfold.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wcsdigits"
+about = "msvcrt.dll の wcstol が数字と読む単位 (0x7FFF まで)を確かめるゲスト (`guest/wcsdigits.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wcsdigith"
+about = "msvcrt.dll の wcstol が数字と読む単位 (0x8000 から)を確かめるゲスト (`guest/wcsdigith.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wcsblank"
+about = "msvcrt.dll の wcstol が読み飛ばす単位 (0x7FFF まで)を確かめるゲスト (`guest/wcsblank.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wcsblanh"
+about = "msvcrt.dll の wcstol が読み飛ばす単位 (0x8000 から)を確かめるゲスト (`guest/wcsblanh.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtdigits"
+about = "msvcrt.dll の整数と文字列の写し、商と余り、二分探索を確かめるゲスト (`guest/crtdigits.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtnull"
+about = "msvcrt.dll の文字列と数の関数の、NULL と範囲の外の引数を確かめるゲスト (`guest/crtnull.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dbgstra"
+about = "デバッガの付いていないプロセスの OutputDebugStringAを確かめるゲスト (`guest/dbgstra.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dbgstrb"
+about = "ベクタ化されたハンドラが見る OutputDebugStringA の例外と、続けると答えたときを確かめるゲスト (`guest/dbgstrb.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "crtbad"
+about = "msvcrt.dll の流れ・時刻・合図・割り当てなどの関数の、NULL と範囲の外の引数を確かめるゲスト (`guest/crtbad.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtmode"
+about = "msvcrt.dll の fopen が読む開き方の字の並びを確かめるゲスト (`guest/crtmode.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtopened"
+about = "msvcrt.dll の fopen の開き方と、開いた流れの性質を確かめるゲスト (`guest/crtopened.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtsafe"
+about = "msvcrt.dll の、大きさを受け取るバイトの文字列の関数 (strcpy_s など)を確かめるゲスト (`guest/crtsafe.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wcssafe"
+about = "msvcrt.dll の、大きさを受け取る 16 ビットの単位の文字列の関数 (wcscpy_s など)を確かめるゲスト (`guest/wcssafe.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtsafenum"
+about = "msvcrt.dll の、大きさを受け取る整数の書き出し (_itoa_s など)を確かめるゲスト (`guest/crtsafenum.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wcssafenum"
+about = "msvcrt.dll の、大きさを受け取る 16 ビットの単位の整数の書き出し (_itow_s など)を確かめるゲスト (`guest/wcssafenum.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtsafemem"
+about = "msvcrt.dll の memcpy_s・memmove_s・strerror_s・_wcserror・_wcserror_sを確かめるゲスト (`guest/crtsafemem.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtsnprintf"
+about = "msvcrt.dll の、大きさを受け取る書式の関数 (_snprintf・sprintf_s など)を確かめるゲスト (`guest/crtsnprintf.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wcssnprintf"
+about = "msvcrt.dll の、大きさを受け取る 16 ビットの単位の書式の関数 (_snwprintf・swprintf_s など)を確かめるゲスト (`guest/wcssnprintf.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtprintgrid"
+about = "msvcrt.dll の書式の読み取り (字の 3 個までの全ての並び)を確かめるゲスト (`guest/crtprintgrid.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wcsprintgrid"
+about = "msvcrt.dll の 16 ビットの単位の書式の読み取り (字の 3 個までの全ての並び)を確かめるゲスト (`guest/wcsprintgrid.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtprintletter"
+about = "msvcrt.dll の書式の全ての英字と大きさの字を確かめるゲスト (`guest/crtprintletter.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wcsprintletter"
+about = "msvcrt.dll の 16 ビットの単位の書式の全ての英字と大きさの字を確かめるゲスト (`guest/wcsprintletter.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtcounted"
+about = "msvcrt.dll の書式の計数つきの文字列 (%Z)を確かめるゲスト (`guest/crtcounted.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtprintmore"
+about = "msvcrt.dll の書式の 16 進の浮動小数点数・書きかけの入れ物・swprintf の仲間を確かめるゲスト (`guest/crtprintmore.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtprintlong"
+about = "msvcrt.dll の書式の有限でない数・長い精度・桁のあふれる幅と精度を確かめるゲスト (`guest/crtprintlong.c`)。"
+golden = true
+codepage = 1252

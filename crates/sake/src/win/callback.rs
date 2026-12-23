@@ -74,6 +74,10 @@ pub enum Then {
     },
     /// クリップボードの関数の続き ([`crate::win::user32::clipboard`])。
     Clipboard(Box<crate::win::user32::clipboard::ClipStep>),
+    /// SetErrorInfo・GetErrorInfo が情報の関数を呼んだ続き ([`crate::win::oleaut32::errinfo::returned`])。
+    ErrorInfo(crate::win::oleaut32::errinfo::Step),
+    /// VARIANT と SAFEARRAY の関数が、持っているオブジェクトの AddRef・Release を呼んだ続き ([`crate::win::oleaut32::work::run`])。
+    Automation(Box<crate::win::oleaut32::work::Errand>),
     /// EnumWindows の次のウィンドウ ([`crate::win::user32::enumerate`])。
     Enumerate,
     /// acmDriverEnum の続き。

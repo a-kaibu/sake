@@ -77,11 +77,10 @@ fn stop_cases(repo: &Repo, report: &mut Report) {
     let known = repo.text(CASES_RS).replace("\r\n", "\n");
     // 列挙子の説明の文から名前へ (`名前 = "説明",` の行)。
     let names: Vec<(&str, &str)> = repo.text(CRT_CASES_RS).lines().filter_map(|line| line.trim().split_once(" = \"")).map(|(name, text)| (text.trim_end_matches("\",").trim_end_matches('"'), name)).collect();
-    let mut seen = 0usize;
-    for (path, text) in repo.under(CRT_DIR, ".c") {
+    let mut used: Vec<String> = Vec::new();
+    for (path, text) in repo.under(CRT_DIR, ".c").chain(repo.under(CRT_DIR, ".h")) {
         for (at, line) in text.lines().enumerate() {
             let Some(rest) = line.split_once(STOP_CALL).map(|(_, rest)| rest) else { continue };
-            seen = seen.saturating_add(1);
             let quoted: Vec<&str> = rest.split('"').step_by(2).take(2).collect();
             let pair = match quoted.as_slice() {
                 [api, case] => names.iter().find(|(text, _)| text == case).map_or_else(String::new, |(_, name)| format!("        api: \"{api}\",\n        case: CrtCase::{name},\n")),
@@ -90,10 +89,15 @@ fn stop_cases(repo: &Repo, report: &mut Report) {
             if pair.is_empty() || !known.contains(&pair) {
                 report.add(path, at.saturating_add(1), format!("止める組が {CASES_RS} の CASES に無い (api の文字と CrtCase の列挙子の組で書く)"));
             }
+            used.push(pair);
         }
     }
-    if seen == 0 && known.contains("case: CrtCase::") {
-        report.add(CASES_RS, 1, "C のランタイムが一度も CrtUnsupported を呼ばない (使わない組を消す)");
+    // CASES の組は `Case {` の後の二行。
+    for (at, line) in known.lines().enumerate() {
+        let Some(case) = known.lines().nth(at.saturating_add(1)).filter(|next| line.starts_with("        api: \"") && next.starts_with("        case: CrtCase::")) else { continue };
+        if !used.contains(&format!("{line}\n{case}\n")) {
+            report.add(CASES_RS, at.saturating_add(1), "C のランタイムがこの組で止めない (使わない組を消す)");
+        }
     }
 }
 
@@ -166,6 +170,16 @@ pub(crate) fn unknown_stop(repo: &mut Repo) {
     repo.edit("guest/crt/msvcrt/startup.c", |text| text.replacen("を含む引数の展開 (dowildcard)\")", "の展開\")", 1));
 }
 
+/// 二つの単位の型で取り込むひな型 (.h) が、互換層の組に無い組で止める。
+pub(crate) fn unknown_stop_in_template(repo: &mut Repo) {
+    repo.append("guest/crt/msvcrt/text.h", "static void gone(void) {\n    CrtUnsupported(\"wcstok\", \"どこにも無い使い方\");\n}\n");
+}
+
+/// 扱えるようにして呼ばなくなった組が、互換層に残る。
+pub(crate) fn unused_stop(repo: &mut Repo) {
+    repo.edit("guest/crt/msvcrt/startup.c", |text| text.replacen("CrtUnsupported(", "(void)(", 1));
+}
+
 /// DLL をビルドの並びから外す。
 pub(crate) fn not_built(repo: &mut Repo) {
     repo.edit(BUILD_RS, |text| text.replacen("(\"msvcrt\", \"/base:0x77000000\"", "(\"msvcrt_gone\", \"/base:0x77000000\"", 1));
@@ -177,14 +191,14 @@ pub(crate) const RULE: Rule = Rule {
     kind: crate::Kind::Ledger,
     about: "ゲストの C のランタイムの export (guest/crt/*.def) は、どれも台帳 docs/crt.toml に契約と Windows 実機の golden の行と一緒に並び、sake-crt がその DLL をビルドする",
     check: crt_ledger,
-    breaks: &[new_export, dropped_row, stale_line, not_built, unknown_stop],
+    breaks: &[new_export, dropped_row, stale_line, not_built, unknown_stop, unknown_stop_in_template, unused_stop],
 };
 
 /// C のランタイムの C のソースは `long double` を書かない。i686-pc-windows-msvc の clang では `long double` が
 /// double と同じ 64 ビットで、80 ビットの途中の値を持たせたつもりでも引数や戻り値で黙って double へ丸まる
 /// (ldexp と pow の非正規化数の切り捨てが効かなかった)。80 ビットの値は math.c の `extended_bits` に置く。
 fn crt_extended(repo: &Repo, report: &mut Report) {
-    for (path, text) in repo.under(CRT_DIR, ".c") {
+    for (path, text) in repo.under(CRT_DIR, ".c").chain(repo.under(CRT_DIR, ".h")) {
         for (at, line) in text.lines().enumerate() {
             if line.contains("long double") {
                 report.add(path, at.saturating_add(1), "long double はこの対象で 64 ビット (80 ビットの値は extended_bits に置く)");
