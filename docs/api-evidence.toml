@@ -7291,7 +7291,7 @@ kani = "ole32_wmi_faces"
 domain = "全ての種類のオブジェクトと 16 バイトの IID"
 
 [[check]]
-apis = ["ole32!CoCreateInstance", "quartz!IFilterGraph::QueryInterface"]
+apis = ["ole32!CoCreateInstance", "quartz!IFilterGraph::QueryInterface", "sake!MusicGraph"]
 clauses = []
 kani = "quartz_wanted"
 domain = "IID の全ての 16 バイト"
@@ -7829,6 +7829,18 @@ kani = "psapi_module_room"
 domain = "入れ物の大きさとモジュールの数"
 
 [[check]]
+apis = ["quartz!CreateObject"]
+clauses = []
+kani = "quartz_create_graph"
+domain = "quartz.c の CreateObject のフィルタグラフ (CBMC)。IID の全ての 16 バイトと、メモリの足りるか足りないか。測っていない IID は互換層が止める"
+
+[[check]]
+apis = ["quartz!CreateObject"]
+clauses = []
+kani = "quartz_create_pool"
+domain = "quartz.c の CreateObject の標本の入れ物 (CBMC)。IID の全ての 16 バイトと、メモリの足りるか足りないか"
+
+[[check]]
 apis = ["quartz!IBasicAudio::put_Volume", "quartz!IBasicAudio::get_Volume", "quartz!IBasicAudio::put_Balance", "quartz!IBasicAudio::get_Balance"]
 clauses = []
 kani = "quartz_audio_answers"
@@ -7944,6 +7956,42 @@ apis = ["sake!FlatProc"]
 clauses = []
 kani = "comctl_flat_forwards"
 domain = "メッセージの番号と wParam の全ての値からの渡し方"
+
+[[check]]
+apis = ["sake!MpegBitRate"]
+clauses = []
+kani = "quartz_movie_bit_rate"
+domain = "4 MiB までの一枚と、測った七つの一枚の時間。復号した絵の長さは guest/dstimes.c の縦断試験"
+
+[[check]]
+apis = ["sake!MpegDecode", "sake!MpegSound", "sake!MpegEnd"]
+clauses = []
+kani = "quartz_movie_answers"
+domain = "復号の進みの四つの全て (出せたものは任意の 32 ビット)"
+
+[[check]]
+apis = ["sake!MpegDecode", "sake!MpegTail", "sake!MpegFacts", "sake!MpegRewind"]
+clauses = []
+kani = "quartz_movie_moments"
+domain = "33 ビットの全ての時刻の組"
+
+[[check]]
+apis = ["sake!MpegDraw"]
+clauses = []
+kani = "quartz_movie_rows"
+domain = "幅 1 画素・高さ 2 行の全ての画素。他の大きさは guest/dsmovie.c の縦断試験"
+
+[[check]]
+apis = ["sake!MpegFull", "sake!MpegFeed"]
+clauses = []
+kani = "quartz_movie_enough"
+domain = "開いた復号器の全ての組と、溜まりの全ての長さ"
+
+[[check]]
+apis = ["sake!MpegOpen", "sake!MpegClose"]
+clauses = []
+kani = "quartz_movie_numbers"
+domain = "動画の番号の全ての 32 ビット"
 
 [[check]]
 apis = ["sake!ParkEnter", "sake!ParkMatching", "sake!ParkWait", "sake!ParkWake"]
@@ -9164,6 +9212,12 @@ kani = "user_queue_status_flags"
 domain = "全ての旗と二つの印の組での、答えの二つの語と拒み方。列を数えることを除く"
 
 [[check]]
+apis = ["user32!GetQueueStatus"]
+clauses = []
+kani = "user_queue_status_flags"
+domain = "全ての旗の受け方。列の種類と最後のエラーは sendwait の縦断試験"
+
+[[check]]
 apis = ["user32!GetRawInputData"]
 clauses = []
 kani = "raw_data_answers"
@@ -9555,7 +9609,7 @@ kani = "clipboard_opens_for_one_window"
 domain = "任意の二つの窓 (NULL を含む) とスレッドの同じかどうか"
 
 [[check]]
-apis = ["user32!PostMessageA", "user32!PostMessageW", "user32!PostThreadMessageW", "user32!PeekMessageW", "user32!GetMessageW"]
+apis = ["user32!PostMessageA", "user32!PostMessageW", "user32!PostThreadMessageA", "user32!PostThreadMessageW", "user32!PeekMessageW", "user32!GetMessageW"]
 clauses = []
 kani = "user_posting"
 test = "sake::guests msgwide::the_default_host_matches_windows"

@@ -26,6 +26,7 @@ proptest! {
             let wide = usize::try_from(count).map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
             let left = digits.len().saturating_sub(at);
             prop_assert_eq!(usize::try_from(bits.left()).ok(), Some(left));
+            prop_assert_eq!(bits.whole_bytes_left(), left / 8);
             let expected: String = digits.chars().skip(at).chain(std::iter::repeat('0')).take(wide).collect();
             let expected = u32::from_str_radix(&expected, 2).unwrap_or(0);
             prop_assert_eq!(bits.peek(count), expected);

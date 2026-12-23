@@ -1761,6 +1761,12 @@ contract = "completion が NULL の UnregisterWaitEx と同じ。"
 verified = ["pool.golden: wait.idle.unregister, wait.null, wait.held.unregister"]
 
 [[function]]
+module = "quartz"
+name = "CreateObject"
+contract = "sake の ole32 の CoCreateInstance だけが呼ぶ。フィルタグラフ (CLSID_FilterGraph) かメモリの割り当て役 (CLSID_MemoryAllocator) を作り、頼まれた IID のポインタを書く。答えない IID は E_NOINTERFACE で、出力先は NULL。Windows の quartz.dll には無い関数。"
+verified = ["dsalloc.ja-golden: (全ての行)", "dsmovie.ja-golden: (全ての行)", "dspins.ja-golden: (全ての行)", "dstimes.ja-golden: (全ての行)", "comgraph.golden: (全ての行)"]
+
+[[function]]
 module = "kernelbase"
 name = "CreateThreadpoolWork"
 contract = "function(instance, context, work) を裏のスレッドで呼ぶ仕事を作って返す。最後のエラーは変えない。環境は置き場・組・取り消しの関数・終わりの関数・DLL・長い関数のフラグを使い、優先は版が 2 以上のときだけ見る。優先が 3 以上なら NULL と ERROR_INVALID_PARAMETER。関数の NULL と、1・2 の他のフラグは STATUS_INVALID_PARAMETER の例外。環境のアクティベーション コンテキストは扱わない (CrtUnsupported)。記憶かスレッドを作れなければ NULL と ERROR_NOT_ENOUGH_MEMORY。"

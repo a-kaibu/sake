@@ -146,8 +146,8 @@ crt_initenv_place	5	msvcrt の __p___initenv (CBMC)。任意の番地
 crt_isatty_reads_the_mark	5	msvcrt の _isatty (CBMC)。全ての番号と、その番号の任意の印
 crt_osfhandle_reads_the_handle	5	msvcrt の _get_osfhandle (CBMC)。全ての番号と、その番号の任意の印とハンドル
 crt_purecall_raises	5	msvcrt の _purecall (CBMC)。引数は無い
-crt_read_unsupported_matches_the_exact_pair	64	CrtUnsupported の _read の二つの記録済みの理由と、関数名か理由の任意の一バイトだけを変えた照合。ゲストの文字列の読み込みと C の判定を除く。
-crt_setmbcp_unsupported_matches_the_pair	64	CrtUnsupported の _setmbcp の記録済みの理由と、理由の任意の一バイトだけを変えた照合。C の判定とゲストの文字列の読み込みを除く
+crt_read_unsupported_matches_the_exact_pair	73	CrtUnsupported の _read の二つの記録済みの理由と、関数名か理由の任意の一バイトだけを変えた照合。ゲストの文字列の読み込みと C の判定を除く。
+crt_setmbcp_unsupported_matches_the_pair	73	CrtUnsupported の _setmbcp の記録済みの理由と、理由の任意の一バイトだけを変えた照合。C の判定とゲストの文字列の読み込みを除く
 crt_terminate_never_returns	5	msvcrt の terminate (CBMC)。引数は無い
 crt_type_info_frees_its_name	5	msvcrt の type_info のデストラクタ (CBMC)。任意の名前の番地
 crt_xcpt_filter_signals	11	msvcrt の _XcptFilter (CBMC)。全ての例外の番号と、合図ごとの既定・無視・関数
@@ -1119,7 +1119,7 @@ null_names_become_separators	1	settled: 受ける全ての種類と状態、名�
 object_name_directories	11	missing_directory の長さ 0..9 の全ての UTF-16 の単位の列。dropped_prefix の受け取る名前と重ならないこと。
 object_name_namespaces	16	dropped_prefix の長さ 0..9 の全ての UTF-16 の単位の列。Local\\ を外し Global\\ を残す鍵と他のバックスラッシュの拒否。
 ole32_activation	1	初期化の有無・出力先の NULL・全ての文脈・集約
-ole32_class_rules	5	表のクラスの全て
+ole32_class_rules	8	表の七つのクラスの全て
 ole32_malloc_answers	1	全ての番地とブロックかどうか
 ole32_malloc_gate	1	全ての番地と IMalloc の有無、全ての文脈
 ole32_resizing	1	全ての番地と全ての大きさ
@@ -1251,6 +1251,19 @@ prop_variant_owned	1	任意の 16 ビットの型と 32 ビットの値の二語
 protect_values_round_trip	6	PAGE_* の全ての 32 ビットの値。値と kome の権限の往復、見張りの組
 psapi_module_room	1	入れ物の大きさとモジュールの数の全ての組
 quartz_audio_answers	1	音楽の有無と、覚えた音量・頼む音量の全ての 32 ビットの値
+quartz_create_graph	14	quartz.c の CreateObject のフィルタグラフ (CBMC)。IID の全ての 16 バイトと、メモリの足りるか足りないか。測っていない IID は互換層が止める
+quartz_create_pool	4	quartz.c の CreateObject の標本の入れ物 (CBMC)。IID の全ての 16 バイトと、メモリの足りるか足りないか
+quartz_movie_answers	1	復号の進みの四つの全て (出せたものは任意の 32 ビット)
+quartz_movie_bit_rate	1	4 MiB までの一枚と、測った七つの一枚の時間。復号した絵の長さは guest/dstimes.c の縦断試験
+quartz_movie_enough	1	開いた復号器の全ての組と、溜まりの全ての長さ
+quartz_movie_moments	1	33 ビットの全ての時刻の組
+quartz_movie_numbers	1	動画の番号の全ての 32 ビット
+quartz_movie_rows	6	幅 1 画素・高さ 2 行の全ての画素。他の大きさは guest/dsmovie.c の縦断試験
+quartz_notify	2	quartz.c の IMediaEventSink::Notify (CBMC)。任意の知らせと引数・描き手の数・窓の有無、並んだ知らせの無いグラフ。並行に動く他のスレッドを除く
+quartz_pool_set	1	quartz.c の IMemAllocator::SetProperties (CBMC)。0x1000000 までの大きさ・0x10000 までの前置き・1・4・16・4096 と正でない境界、Commit と貸し出しの有無。並行に動く他のスレッドを除く
+quartz_round_up	1	quartz.c の round_up (CBMC)。0x7FFF0000 までの大きさと、32768 までの 2 の累乗の境界
+quartz_sample_length	1	quartz.c の IMediaSample の SetActualDataLength (CBMC)。任意の塊の大きさと長さ
+quartz_sample_times	1	quartz.c の IMediaSample の SetTime・GetTime (CBMC)。任意の印と時刻と、始まり・終わりの有無
 quartz_wanted	17	IID の全ての 16 バイト
 queried_processes	6	queried の、任意の番号のスレッド・プロセスと、コンソール・デスクトップ・ウィンドウステーション・無いハンドル。全ての u32 の権利。
 raw_data_answers	1	GetRawInputData の大きさの答え。全 u32 の大きさ

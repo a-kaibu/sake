@@ -31,7 +31,7 @@ struct Case {
 }
 
 /// C のランタイムの扱わない使い方。
-static CASES: [Case; 33] = [
+static CASES: [Case; 64] = [
     Case {
         api: "LeaveCriticalSection",
         case: CrtCase::LeaveByNonOwner,
@@ -163,6 +163,130 @@ static CASES: [Case; 33] = [
     Case {
         api: "time",
         case: CrtCase::TimeAfter2038,
+    },
+    Case {
+        api: "IBaseFilter",
+        case: CrtCase::FilterPartUse,
+    },
+    Case {
+        api: "IBasicAudio",
+        case: CrtCase::UnmeasuredMovieAudio,
+    },
+    Case {
+        api: "IEnumMediaTypes",
+        case: CrtCase::UnmeasuredMethodOrUse,
+    },
+    Case {
+        api: "IFilterGraph::AddFilter",
+        case: CrtCase::AddWhileRunning,
+    },
+    Case {
+        api: "IFilterGraph::AddFilter",
+        case: CrtCase::AddToMusicGraph,
+    },
+    Case {
+        api: "IFilterGraph::QueryInterface",
+        case: CrtCase::UnmeasuredGraphInterface,
+    },
+    Case {
+        api: "IFilterGraph::QueryInterface",
+        case: CrtCase::NullInterfaceOut,
+    },
+    Case {
+        api: "IGraphBuilder",
+        case: CrtCase::UnmeasuredMethod,
+    },
+    Case {
+        api: "IGraphBuilder::Render",
+        case: CrtCase::TooLongSingle,
+    },
+    Case {
+        api: "IGraphBuilder::Render",
+        case: CrtCase::SourceTooLongOrPartial,
+    },
+    Case {
+        api: "IGraphBuilder::Render",
+        case: CrtCase::SourceNotMpeg1System,
+    },
+    Case {
+        api: "IGraphBuilder::Render",
+        case: CrtCase::OtherPixelFormat,
+    },
+    Case {
+        api: "IGraphBuilder::Render",
+        case: CrtCase::NoAllocatorAgreed,
+    },
+    Case {
+        api: "IGraphBuilder::Render",
+        case: CrtCase::SecondRender,
+    },
+    Case {
+        api: "IGraphBuilder::Render",
+        case: CrtCase::NoPictureRenderer,
+    },
+    Case {
+        api: "IGraphBuilder::Render",
+        case: CrtCase::NoSoundDevice,
+    },
+    Case {
+        api: "IGraphBuilder::RenderFile",
+        case: CrtCase::RenderFileWithFilters,
+    },
+    Case {
+        api: "IMediaControl",
+        case: CrtCase::ReplayAfterStop,
+    },
+    Case {
+        api: "IMediaControl",
+        case: CrtCase::UnmeasuredMethod,
+    },
+    Case {
+        api: "IMediaEventEx",
+        case: CrtCase::UnmeasuredMethodOrUse,
+    },
+    Case {
+        api: "IMediaEventSink::Notify",
+        case: CrtCase::OtherNotice,
+    },
+    Case {
+        api: "IMediaFilter",
+        case: CrtCase::UnmeasuredMethodOrUse,
+    },
+    Case {
+        api: "IMediaSample",
+        case: CrtCase::SetSampleProperties,
+    },
+    Case {
+        api: "IMediaSample",
+        case: CrtCase::OpenEndedMediaTime,
+    },
+    Case {
+        api: "IMediaSeeking",
+        case: CrtCase::OtherRate,
+    },
+    Case {
+        api: "IMediaSeeking",
+        case: CrtCase::SeekPastStart,
+    },
+    Case {
+        api: "IMediaSeeking",
+        case: CrtCase::UnmeasuredMethod,
+    },
+    Case {
+        api: "IPin",
+        case: CrtCase::SplitterPinUse,
+    },
+    Case {
+        api: "IPin",
+        case: CrtCase::UnmeasuredPinInterface,
+    },
+    Case {
+        api: "IPin",
+        case: CrtCase::DecoderPinUse,
+    },
+    Case {
+        api: "IReferenceClock",
+        case: CrtCase::UnmeasuredClockInterface,
     },
 ];
 
