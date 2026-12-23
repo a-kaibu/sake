@@ -2,22 +2,8 @@
 //! guest/seek.c・guest/seekex.c・guest/fileinfo.c の縦断試験。
 
 use super::{FILE_TYPE_CHAR, FILE_TYPE_PIPE, Kernel32Case, Object, file_type, join, moved, split};
+use crate::win::handles::ThreadRef;
 use crate::host::Stream;
-
-
-/// 64 ビットの全ての位置と動く長さで、答えは数の和で、0 以上で符号つきの 64 ビットに収まるときだけある。
-#[kani::proof]
-#[kani::unwind(1)]
-fn seek_moves_within_signed_positions() {
-    let origin: u64 = kani::any();
-    let distance: i64 = kani::any();
-    let sum = i128::from(origin) + i128::from(distance);
-    match moved(origin, distance) {
-        Some(position) => assert_eq!(i128::from(position), sum),
-        None => assert!(sum < 0 || sum > i128::from(i64::MAX)),
-    }
-    assert_eq!(moved(origin, distance).is_some(), (0..=i128::from(i64::MAX)).contains(&sum));
-}
 
 /// 分けた半分は元の値の下と上で、繋げば元に戻る。
 #[kani::proof]
@@ -41,7 +27,21 @@ fn file_types() {
     for other in [Object::Desktop, Object::Station] {
         assert_eq!(file_type(Some(other)), Err(Kernel32Case::RegistryKeyHandle));
     }
-    for own in [None, Some(Object::Thread(value)), Some(Object::Process(value))] {
+    for own in [None, Some(Object::Thread(ThreadRef { id: value, access: value })), Some(Object::Process(value))] {
         assert_eq!(file_type(own), Ok(None));
     }
+}
+
+/// 64 ビットの全ての位置と動く長さで、答えは数の和で、0 以上で符号つきの 64 ビットに収まるときだけある。
+#[kani::proof]
+#[kani::unwind(1)]
+fn seek_moves_within_signed_positions() {
+    let origin: u64 = kani::any();
+    let distance: i64 = kani::any();
+    let sum = i128::from(origin) + i128::from(distance);
+    match moved(origin, distance) {
+        Some(position) => assert_eq!(i128::from(position), sum),
+        None => assert!(sum < 0 || sum > i128::from(i64::MAX)),
+    }
+    assert_eq!(moved(origin, distance).is_some(), (0..=i128::from(i64::MAX)).contains(&sum));
 }

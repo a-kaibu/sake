@@ -14,7 +14,7 @@ mod atoms {
             let mut atoms = sake::win::kernel32::atoms::Atoms::default();
             let mut live = Vec::new();
             for number in 0..count {
-                let atom = atoms.add(format!("Name{number}").as_bytes());
+                let atom = atoms.add(&format!("Name{number}").encode_utf16().collect::<Vec<u16>>());
                 prop_assert!(atom.is_some_and(|atom| atom >= sake::win::kernel32::atoms::FIRST_STRING_ATOM && !live.contains(&atom)));
                 live.extend(atom);
             }
@@ -29,7 +29,7 @@ mod atoms {
                 freed.push(atom);
             }
             for (number, expected) in freed.iter().rev().enumerate() {
-                prop_assert_eq!(atoms.add(format!("Fresh{number}").as_bytes()), Some(*expected));
+                prop_assert_eq!(atoms.add(&format!("Fresh{number}").encode_utf16().collect::<Vec<u16>>()), Some(*expected));
             }
         }
     }
