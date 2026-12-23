@@ -18,11 +18,9 @@ impl Tier<'_> {
         crate::plan::if_repeating(self, count);
         // 値は別の欄の入口の局所変数のこともある (XCHG など) ので、全て積んでから逆の順に写す。記憶の EFLAGS
         // は書かない (周の入口で抜けるときに store_loop_flags が局所変数から書く)。
-        let mut moved = Vec::new();
         for (index, value) in (0u32..).zip(state.regs) {
             if !self.kept(index) {
                 self.op(Instruction::LocalGet(local(self.block, value)));
-                moved.push(index);
             }
         }
         // 入口の EFLAGS の局所変数は、本筋が読むビットが正しい値にする: 値そのものか、遅延した形の前の
@@ -34,27 +32,25 @@ impl Tier<'_> {
             FlagsWrite::Lazy(lazy) => if loop_full { Some(state.flags) } else { writes_prior(block, lazy).then_some(lazy.prior) },
             FlagsWrite::Value(value) => Some(value),
         };
-        let mut loads: Vec<u32> = Vec::new();
-        let mut targets: Vec<u32> = moved.iter().map(|index| ENTRY.saturating_add(*index)).collect();
-        if let Some(value) = next_flags {
-            loads.push(local(block, value));
-            targets.push(ENTRY.saturating_add(8));
-        }
-        let loop_flags = self.loop_flags;
+        let loop_flags = match self.loop_flags {
+            FlagsWrite::Lazy(lazy) if !loop_full => Some(lazy),
+            FlagsWrite::Lazy(_) | FlagsWrite::Unchanged | FlagsWrite::Value(_) => None,
+        };
         let (loop_a, loop_b) = (self.loop_a, self.loop_b);
-        if let FlagsWrite::Lazy(lazy) = loop_flags
-            && !loop_full
-        {
-            for (value, target) in [(lazy.a, loop_a), (lazy.b, loop_b)] {
-                loads.push(local(block, value));
-                targets.push(target);
+        let flags = [next_flags.map(|value| (value, ENTRY.saturating_add(8))),
+            loop_flags.map(|lazy| (lazy.a, loop_a)), loop_flags.map(|lazy| (lazy.b, loop_b))];
+        for (value, _) in flags.into_iter().flatten() {
+            self.op(Instruction::LocalGet(local(block, value)));
+        }
+        // The register set is fixed; reverse the original selection directly
+        // instead of keeping a heap-allocated list of destination indices.
+        for (_, target) in flags.into_iter().rev().flatten() {
+            self.op(Instruction::LocalSet(target));
+        }
+        for index in (0u32..8).rev() {
+            if !self.kept(index) {
+                self.op(Instruction::LocalSet(ENTRY.saturating_add(index)));
             }
-        }
-        for at in loads {
-            self.op(Instruction::LocalGet(at));
-        }
-        for target in targets.iter().rev() {
-            self.op(Instruction::LocalSet(*target));
         }
         self.x87_again();
         crate::plan::next_round(self, count);
