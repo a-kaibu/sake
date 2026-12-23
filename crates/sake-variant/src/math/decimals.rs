@@ -5,7 +5,7 @@
 //! - 商は、割り切れるまで [`reach`] の桁ずつ増やし、増やせなければ余りから丸める。割り切れなかった商だけ、終わりの 0 を除く。
 
 use super::super::decimal::{Decimal, PLACES, nearest, ten, word};
-use super::super::Refused;
+use crate::Refused;
 
 #[cfg(kani)]
 mod proofs;
@@ -142,7 +142,7 @@ fn fit(negative: bool, mut scale: u32, mut value: Wide) -> Result<Decimal, Refus
 ///
 /// 篩型で絞らない: 桁の数の差は飽和の引き算
 #[flux_rs::spec(fn(Decimal, Decimal) -> Result<Decimal, Refused>)]
-pub(super) fn sum(left: Decimal, right: Decimal) -> Result<Decimal, Refused> {
+pub fn sum(left: Decimal, right: Decimal) -> Result<Decimal, Refused> {
     let scale = left.scale.max(right.scale);
     let aligned = |of: Decimal| (of.scale..scale).fold(Wide::of(of.value), |value, _| value.times(10, 0));
     let (first, second) = (aligned(left), aligned(right));
@@ -166,12 +166,12 @@ pub(super) fn sum(left: Decimal, right: Decimal) -> Result<Decimal, Refused> {
 ///
 /// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(Decimal, Decimal) -> Result<Decimal, Refused>)]
-pub(super) fn difference(left: Decimal, right: Decimal) -> Result<Decimal, Refused> {
+pub fn difference(left: Decimal, right: Decimal) -> Result<Decimal, Refused> {
     sum(left, Decimal { negative: !right.negative, ..right })
 }
 
 /// 積と商が使う、符号も桁も無い 0。
-pub(super) const ZERO: Decimal = Decimal { negative: false, scale: 0, value: 0 };
+pub const ZERO: Decimal = Decimal { negative: false, scale: 0, value: 0 };
 
 /// `left * right`。
 ///
@@ -181,7 +181,7 @@ pub(super) const ZERO: Decimal = Decimal { negative: false, scale: 0, value: 0 }
 ///
 /// 篩型で絞らない: 桁の数の和は飽和の足し算
 #[flux_rs::spec(fn(Decimal, Decimal) -> Result<Decimal, Refused>)]
-pub(super) fn product(left: Decimal, right: Decimal) -> Result<Decimal, Refused> {
+pub fn product(left: Decimal, right: Decimal) -> Result<Decimal, Refused> {
     /// 32 ビットの積で、丸めて 0 でないことのある桁の数の和の最大。
     const MOST: u32 = PLACES + 19;
     let scale = left.scale.saturating_add(right.scale);
@@ -217,7 +217,7 @@ fn reach(value: u128, scale: i32) -> u32 {
 ///
 /// 篩型で絞らない: 除算は 0 を確かめるもので、桁の数は飽和の計算
 #[flux_rs::spec(fn(Decimal, Decimal) -> Result<Decimal, Refused>)]
-pub(super) fn quotient(left: Decimal, right: Decimal) -> Result<Decimal, Refused> {
+pub fn quotient(left: Decimal, right: Decimal) -> Result<Decimal, Refused> {
     let by = right.value;
     let divided = |value: u128| (value.checked_div(by).unwrap_or(0), value.checked_rem(by).unwrap_or(0));
     let negative = left.negative != right.negative;

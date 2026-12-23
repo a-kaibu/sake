@@ -2,22 +2,22 @@
 //!
 //! 全て Windows 実機 (guest/varspot.golden) で測った。前に入っていた値は放さず、書かないバイトは元のまま残る。
 
-use super::super::DECIMAL;
+use crate::DECIMAL;
 use super::super::decimal::Decimal;
-use crate::win::oleaut32::answer::S_OK;
+use crate::S_OK;
 
 #[cfg(kani)]
 mod proofs;
 
 /// 計算の答え。
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Made {
+pub struct Made {
     /// VARIANT の始めに書く、種類の語と予約の語。
-    pub(super) head: Vec<u8>,
+    pub head: Vec<u8>,
     /// 中身の始めに書くバイト。
-    pub(super) data: Vec<u8>,
+    pub data: Vec<u8>,
     /// HRESULT。
-    pub(super) answer: u32,
+    pub answer: u32,
 }
 
 impl Made {
@@ -28,7 +28,8 @@ impl Made {
     ///
     /// 篩型で絞らない: 種類はどの値でも (バイトに分けるだけ)
     #[flux_rs::spec(fn(u16, &[u8]) -> Made)]
-    pub(super) fn value(kind: u16, data: &[u8]) -> Made {
+    #[must_use]
+    pub fn value(kind: u16, data: &[u8]) -> Made {
         Made { head: kind.to_le_bytes().to_vec(), data: data.to_vec(), answer: S_OK }
     }
 
@@ -39,7 +40,8 @@ impl Made {
     ///
     /// 篩型で絞らない: 種類はどの値でも (バイトに分けるだけ)
     #[flux_rs::spec(fn(u16) -> Made)]
-    pub(super) fn zero(kind: u16) -> Made {
+    #[must_use]
+    pub fn zero(kind: u16) -> Made {
         Made::value(kind, &[0; 8])
     }
 
@@ -50,7 +52,8 @@ impl Made {
     ///
     /// 篩型で絞らない: 語はどの値でも (バイトに分けるだけ)
     #[flux_rs::spec(fn([u32; 4]) -> Made)]
-    pub(super) fn whole([kind, spare, low, high]: [u32; 4]) -> Made {
+    #[must_use]
+    pub fn whole([kind, spare, low, high]: [u32; 4]) -> Made {
         let pair = |first: u32, second: u32| (u64::from(second) << 32 | u64::from(first)).to_le_bytes().to_vec();
         Made { head: pair(kind, spare), data: pair(low, high), answer: S_OK }
     }
@@ -62,7 +65,8 @@ impl Made {
     ///
     /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(Decimal) -> Made)]
-    pub(super) fn decimal(value: Decimal) -> Made {
+    #[must_use]
+    pub fn decimal(value: Decimal) -> Made {
         Made::whole(value.words(DECIMAL))
     }
 
@@ -73,7 +77,8 @@ impl Made {
     ///
     /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(Self) -> Made)]
-    pub(super) fn wide(mut self) -> Made {
+    #[must_use]
+    pub fn wide(mut self) -> Made {
         self.head.resize(4, 0);
         self
     }
@@ -85,7 +90,8 @@ impl Made {
     ///
     /// 篩型で絞らない: 値はどの値でも (返すだけ)
     #[flux_rs::spec(fn(u32, &[u8]) -> Made)]
-    pub(super) fn failure(answer: u32, data: &[u8]) -> Made {
+    #[must_use]
+    pub fn failure(answer: u32, data: &[u8]) -> Made {
         Made { head: vec![0; 4], data: data.to_vec(), answer }
     }
 }

@@ -26,14 +26,9 @@ use crate::guest::Va;
 use super::kind::{ARRAY, BYREF, DECIMAL, Target, held, target};
 use super::{DATA, Reference, Stored};
 
-mod amount;
-mod date;
-mod decimal;
-mod digits;
-mod locale;
 pub(in crate::win::oleaut32) mod math;
-mod number;
-mod show;
+use sake_variant::{DATE, Refused, amount, date, locale, number, show};
+use sake_variant::{Unmeasured, decimal};
 
 use self::amount::{Amount, Kind, Whole};
 use self::decimal::{Decimal, Precise};
@@ -49,8 +44,6 @@ pub static APIS: [Api; 2] = [
 const EMPTY: u16 = 0;
 /// VT_NULL。
 const NULL: u16 = 1;
-/// VT_DATE。
-const DATE: u16 = 7;
 /// VT_BSTR。
 const TEXT: u16 = 8;
 /// VT_DISPATCH。
@@ -68,23 +61,13 @@ const SPELLED: u16 = 0x12;
 /// 測った旗。
 const MEASURED: u16 = 0x77;
 
-/// 変えられない理由。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Refused {
-    /// 変えられない組か、読めない文字列 (DISP_E_TYPEMISMATCH)。
-    Mismatch,
-    /// 範囲の外 (DISP_E_OVERFLOW)。
-    Overflow,
-    /// 0 で割った (DISP_E_DIVBYZERO)。
-    DivideByZero,
-    /// 正しくない値 (E_INVALIDARG)。
-    Invalid,
-    /// 測っていない使い方。
-    Case(Oleaut32Case),
+/// 変えられない理由を、API の途中の答えにする。
+trait Stops {
+    /// API `api` の途中の答え。
+    fn stop(self, api: &'static str) -> Stop;
 }
 
-impl Refused {
-    /// API `api` の途中の答え。
+impl Stops for Refused {
     #[flux_rs::spec(fn(Self, &str) -> Stop)]
     fn stop(self, api: &'static str) -> Stop {
         match self {
@@ -92,7 +75,8 @@ impl Refused {
             Refused::Overflow => failed(DISP_E_OVERFLOW),
             Refused::DivideByZero => failed(DISP_E_DIVBYZERO),
             Refused::Invalid => failed(E_INVALIDARG),
-            Refused::Case(case) => unsupported(api, case).into(),
+            Refused::Unmeasured(Unmeasured::DateNotNumber) => unsupported(api, Oleaut32Case::DateNotNumber).into(),
+            Refused::Unmeasured(Unmeasured::DateMarkBeforeName) => unsupported(api, Oleaut32Case::DateMarkBeforeName).into(),
         }
     }
 }

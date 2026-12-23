@@ -11,8 +11,7 @@ pub(super) const BYREF: u16 = 0x4000;
 const NEVER: u16 = 0x9000;
 /// 旗を除いた種類のビット。
 const BASE: u16 = 0x0FFF;
-/// VT_DECIMAL。
-pub(super) const DECIMAL: u16 = 0xE;
+pub(super) use sake_variant::DECIMAL;
 /// VT_CLSID。
 const CLASS_ID: u16 = 0x48;
 

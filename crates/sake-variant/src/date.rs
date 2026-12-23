@@ -2,10 +2,10 @@
 //!
 //! 全て Windows 実機 (guest/vardate.golden・guest/varday.golden・guest/varjapan.golden) で測った。
 
-use crate::win::cases::Oleaut32Case;
-use crate::win::kernel32::clock::{DAY_SECONDS, civil, month_length};
+use crate::Unmeasured;
+use crate::calendar::{DAY_SECONDS, civil, month_length};
 
-use super::Refused;
+use crate::Refused;
 use super::amount::DATE_ABOVE;
 use super::locale::Locale;
 
@@ -34,7 +34,7 @@ const DAY: f64 = 86_400.0;
 ///
 /// # 契約
 /// - 拒む: 100 年から 9999 年の暦に無い日なら `None` @kani(oleaut_date_days)
-/// - 後: 1899 年 12 月 30 日からの日の数で、[`calendar`] の逆 @test(sake win::oleaut32::variant::change::date::tests::every_day_goes_and_comes_back)
+/// - 後: 1899 年 12 月 30 日からの日の数で、[`calendar`] の逆 @test(sake-variant date::tests::every_day_goes_and_comes_back)
 ///
 /// 篩型で絞らない: 値はどの値でも (暦の範囲を確かめる)
 #[flux_rs::spec(fn(u64, u64, u64) -> Option<i64>)]
@@ -59,7 +59,7 @@ fn day(year: u64, month: u64, day: u64) -> Option<i64> {
 ///
 /// # 契約
 /// - 拒む: 100 年から 9999 年の外なら `None`
-/// - 後: [`day`] の逆 @test(sake win::oleaut32::variant::change::date::tests::every_day_goes_and_comes_back)
+/// - 後: [`day`] の逆 @test(sake-variant date::tests::every_day_goes_and_comes_back)
 ///
 /// 篩型で絞らない: 日の数はどの値でも (範囲を確かめる)
 #[flux_rs::spec(fn(i64) -> Option<(u64, u64, u64)>)]
@@ -80,7 +80,7 @@ fn calendar(days: i64) -> Option<(u64, u64, u64)> {
 ///
 /// 篩型で絞らない: 年は暦の計算が範囲を確かめる
 #[flux_rs::spec(fn(&[u16], Locale, u32) -> Result<f64, Refused>)]
-pub(super) fn read(units: &[u16], locale: Locale, today: u32) -> Result<f64, Refused> {
+pub fn read(units: &[u16], locale: Locale, today: u32) -> Result<f64, Refused> {
     let moment = shape::moment(&text::items(units, locale)?, locale, today)?;
     let days = i32::try_from(moment.days).map_err(|_| Refused::Mismatch)?;
     Ok(serial(days, moment.seconds))
@@ -106,9 +106,9 @@ fn serial(days: i32, seconds: u32) -> f64 {
 ///
 /// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(f64, Locale) -> Result<String, Refused>)]
-pub(super) fn show(value: f64, locale: Locale) -> Result<String, Refused> {
+pub fn show(value: f64, locale: Locale) -> Result<String, Refused> {
     if value.is_nan() {
-        return Err(Refused::Case(Oleaut32Case::DateNotNumber));
+        return Err(Refused::Unmeasured(Unmeasured::DateNotNumber));
     }
     if value >= DATE_ABOVE || value <= -657_435.0 {
         return Err(Refused::Invalid);

@@ -8,8 +8,8 @@
 
 use super::super::amount::{Amount, Kind, Stored, UNIT, Whole};
 use super::super::decimal::{Decimal, Precise, nearest};
-use super::super::{DATE, DECIMAL, Refused};
-use crate::win::oleaut32::answer::DISP_E_OVERFLOW;
+use crate::{DATE, DECIMAL, Refused};
+use crate::DISP_E_OVERFLOW;
 use sake_cpu::alu::low32;
 use sake_cpu::ieee::{self, Mode, Size};
 use super::decimals;
@@ -39,11 +39,11 @@ const ABOVE: i128 = 1 << 63;
 
 /// 計算する値。
 #[derive(Debug, Clone, PartialEq)]
-pub(super) struct Operand {
+pub struct Operand {
     /// 種類。
-    pub(super) grade: Grade,
+    pub grade: Grade,
     /// 値 (VT_EMPTY は 0)。
-    pub(super) amount: Amount,
+    pub amount: Amount,
 }
 
 /// 二つの値の和・差・積・商。
@@ -54,7 +54,7 @@ pub(super) struct Operand {
 ///
 /// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(Sum, &Operand, &Operand) -> Result<Made, Refused>)]
-pub(super) fn computed(sum: Sum, left: &Operand, right: &Operand) -> Result<Made, Refused> {
+pub fn computed(sum: Sum, left: &Operand, right: &Operand) -> Result<Made, Refused> {
     let grade = left.grade.with(sum, right.grade);
     let nothing = left.grade == Grade::Empty || right.grade == Grade::Empty;
     match grade {
@@ -254,7 +254,7 @@ fn decimal(sum: Sum, left: &Amount, right: &Amount) -> Result<Decimal, Refused> 
 ///
 /// 篩型で絞らない: 値はどの値でも (0 と範囲を確かめる)
 #[flux_rs::spec(fn(Sum, Grade, i64, i64) -> Result<Made, Refused>)]
-pub(super) fn divided(sum: Sum, grade: Grade, left: i64, right: i64) -> Result<Made, Refused> {
+pub fn divided(sum: Sum, grade: Grade, left: i64, right: i64) -> Result<Made, Refused> {
     let (left, right) = (i128::from(left), i128::from(right));
     let value = if sum == Sum::Rest { left.checked_rem(right) } else { left.checked_div(right) };
     whole(grade, value.ok_or(Refused::DivideByZero)?).ok_or(Refused::Overflow)
@@ -268,7 +268,7 @@ pub(super) fn divided(sum: Sum, grade: Grade, left: i64, right: i64) -> Result<M
 ///
 /// 篩型で絞らない: ビットはどの値でも (最上位のビットを返すだけ)
 #[flux_rs::spec(fn(&Operand, u64) -> Result<Made, Refused>)]
-pub(super) fn negated(value: &Operand, bits: u64) -> Result<Made, Refused> {
+pub fn negated(value: &Operand, bits: u64) -> Result<Made, Refused> {
     let opposite = f64::from_bits(bits ^ (1 << 63));
     Ok(match value.grade {
         // VT_EMPTY の答えだけは、値を 32 ビットで書く。

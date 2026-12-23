@@ -1,7 +1,7 @@
 //! 192 ビットの計算と、十進の丸めと桁の数の性質。Windows 実機との照合は guest/vardecs.c の縦断試験。
 
 use super::{LIMIT, Wide, fit, reach, stripped};
-use crate::win::oleaut32::variant::change::Refused;
+use crate::Refused;
 
 /// 192 ビットの整数の下の 128 ビット。
 fn low(value: Wide) -> u128 {
