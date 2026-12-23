@@ -737,6 +737,17 @@ def mentioned(text, modules):
     return any(re.search(rf"\b{name}::", text) for name in modules)
 
 
+def flux_packages(change, files):
+    """`files` のある crate のうち、Flux で検査するもの。
+
+    他の crate の中身は PR では検査しない。選ばなくても、変えた crate の依存は cargo が篩型を読む。選ぶと、変えていない sake の篩型を読む
+    だけで 50 秒かかる (sake に依存しない翻訳器の PR も毎回待っていた)。変えた篩型を使う側は、main の run の flux-main が検査する。
+    """
+    folders = sorted({path.split("/")[1] for path in files})
+    manifests = {name: tomllib.loads(change.new(f"crates/{name}/Cargo.toml") or "[package]") for name in folders}
+    return [name for name, manifest in manifests.items() if manifest["package"].get("metadata", {}).get("flux", {}).get("enabled")]
+
+
 def flux_flags(change, files):
     """`files` の中身だけを Flux で検査する旗。
 
@@ -999,7 +1010,7 @@ def main(argv):
         case ["flux", base]:
             change = Change(base)
             files = flux_files(change)
-            print("ALL" if files is None else " ".join(flux_flags(change, files)))
+            print("ALL" if files is None else "\n".join([" ".join(flux_packages(change, files)), " ".join(flux_flags(change, files))]))
         case ["jobs", base]:
             import kani
             change = Change(base) if base else None

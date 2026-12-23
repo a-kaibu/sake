@@ -6,7 +6,7 @@
 # 3. 検査器が誤りを検出できることを確かめる: 実際に桁あふれする変更を一つ入れた写しで、
 #    cargo flux が失敗しなければならない。
 #
-# CHECK_BASE に変更前のコミットがあれば、変えたソースの関数だけを検査し、残りのソースは篩型だけを使う (scripts/ci/affected.py flux)。検査器が誤りを
+# CHECK_BASE に変更前のコミットがあれば、変えたソースのある crate の、変えたソースの関数だけを検査し、残りのソースは篩型だけを使う (scripts/ci/affected.py flux)。検査器が誤りを
 # 検出できることは、このファイルを変えたときと毎朝の run (CHECK_BASE が空) で確かめる。
 set -euo pipefail
 
@@ -41,21 +41,27 @@ if [ "${#crates[@]}" -eq 0 ]; then
 fi
 # kome は `cfg(flux)` のときだけ Flux の標準ライブラリの篩型 (flux_core) を読む。その置き場を渡す。
 lib="$sysroot/lib"
-# 全ての crate を一度の cargo flux で検査する。crate ごとに `-p` で分けて呼ぶと、選んだ crate ごとに依存の features の
-# 組が変わり、共通の依存 (sake-wasm など) を何度も検査し直す (sake-wasm 一つで約 5 分、CI で 10 分のうち半分)。
-packages=()
-for name in "${crates[@]}"; do
-    packages+=(-p "$name")
-done
+# 変更前のコミットがあれば、変えたソースのある crate だけを選ぶ (一行目が crate、二行目が検査器の旗)。
 chosen=ALL
 if [ -n "${CHECK_BASE:-}" ]; then
     chosen="$(python3 -B scripts/ci/affected.py flux "$CHECK_BASE")"
 fi
 if [ "$chosen" != ALL ]; then
-    export FLUXFLAGS="${FLUXFLAGS:-} $chosen"
+    read -r -a crates <<< "${chosen%%$'\n'*}"
+    export FLUXFLAGS="${FLUXFLAGS:-} ${chosen#*$'\n'}"
+    if [ "${#crates[@]}" -eq 0 ]; then
+        echo "変えたソースのある crate に、Flux で検査するものは無い"
+        exit 0
+    fi
 fi
+# 選んだ crate を一度の cargo flux で検査する。crate ごとに `-p` で分けて呼ぶと、選んだ crate ごとに依存の features の
+# 組が変わり、共通の依存 (sake-wasm など) を何度も検査し直す (sake-wasm 一つで約 5 分、CI で 10 分のうち半分)。
+packages=()
+for name in "${crates[@]}"; do
+    packages+=(-p "$name")
+done
 RUSTFLAGS="-L $lib" cargo flux "${packages[@]}"
-echo "ok        cargo flux ${crates[*]} ($chosen)"
+echo "ok        cargo flux ${crates[*]} (${FLUXFLAGS:-})"
 if [ "$chosen" != ALL ]; then
     exit 0
 fi
