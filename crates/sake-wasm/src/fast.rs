@@ -251,7 +251,17 @@ pub(crate) fn open_known(code: &mut Body, access: Access, addr: u32, entry: u32,
         }
         // 領域の中の番地を作業用の局所変数 (表の項目の番地はもう要らない) に置き、8 バイトずつ (10 バイトの
         // 終わりは 2 バイト) 受け渡しの領域へ写す。
-        Access::LoadWide(span) => {
+        Access::LoadWide(Span::Sixteen) => {
+            // The TLB has already checked the full sixteen-byte span. A
+            // single vector transfer retains all 128 bits, avoids two
+            // separate half copies, and touches the same scratch bytes.
+            code.push(Instruction::LocalSet(entry));
+            code.push(Instruction::I32Const(0));
+            code.push(Instruction::LocalGet(entry));
+            code.push(Instruction::V128Load(guest(0, 0)));
+            code.push(Instruction::V128Store(at(abi::SCRATCH, 4)));
+        }
+        Access::LoadWide(span @ (Span::Eight | Span::Ten)) => {
             code.push(Instruction::LocalSet(entry));
             for at in (0..span.bytes()).step_by(8) {
                 code.push(Instruction::I32Const(0));
@@ -261,15 +271,30 @@ pub(crate) fn open_known(code: &mut Body, access: Access, addr: u32, entry: u32,
             }
         }
         Access::StoreTen { significand, exponent } => {
-            code.push(Instruction::LocalSet(entry));
-            code.push(Instruction::LocalGet(entry));
+            code.push(Instruction::LocalTee(entry));
             code.push(Instruction::LocalGet(significand));
             code.push(Instruction::I64Store(guest(0, 0)));
             code.push(Instruction::LocalGet(entry));
             code.push(Instruction::LocalGet(exponent));
             code.push(Instruction::I32Store16(guest(8, 0)));
         }
-        Access::StoreWide(span, Wide::Lanes(lanes)) => {
+        Access::StoreWide(Span::Sixteen, Wide::Lanes(lanes)) => {
+            // The checked address is already on the stack. Assemble the
+            // four little-endian lanes and store the full width once.
+            for (i, lane) in (0u8..).zip(lanes) {
+                code.push(Instruction::LocalGet(lane));
+                code.push(if i == 0 { Instruction::I32x4Splat } else { Instruction::I32x4ReplaceLane(i) });
+            }
+            code.push(Instruction::V128Store(guest(0, 0)));
+        }
+        Access::StoreWide(Span::Sixteen, Wide::Halves([low, high])) => {
+            code.push(Instruction::LocalGet(low));
+            code.push(Instruction::I64x2Splat);
+            code.push(Instruction::LocalGet(high));
+            code.push(Instruction::I64x2ReplaceLane(1));
+            code.push(Instruction::V128Store(guest(0, 0)));
+        }
+        Access::StoreWide(span @ (Span::Eight | Span::Ten), Wide::Lanes(lanes)) => {
             code.push(Instruction::LocalSet(entry));
             for (at, lane) in (0..u32::from(span.lanes())).zip(lanes) {
                 code.push(Instruction::LocalGet(entry));
@@ -277,7 +302,7 @@ pub(crate) fn open_known(code: &mut Body, access: Access, addr: u32, entry: u32,
                 code.push(Instruction::I32Store(guest(at.saturating_mul(4), 0)));
             }
         }
-        Access::StoreWide(span, Wide::Halves(halves)) => {
+        Access::StoreWide(span @ (Span::Eight | Span::Ten), Wide::Halves(halves)) => {
             code.push(Instruction::LocalSet(entry));
             for (at, half) in (0..span.bytes()).step_by(8).zip(halves) {
                 code.push(Instruction::LocalGet(entry));
