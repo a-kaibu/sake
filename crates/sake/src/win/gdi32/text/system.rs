@@ -69,13 +69,13 @@ pub enum SystemError {
 ///
 /// # 契約
 /// - 拒む: 読めないファイルがあれば `Unsupported::MachineFont` (ファイルの名前)
-/// - 後: 与えた順のファイルの面 @test(the_pgothic_dialog_font_has_measured_base_units)
+/// - 後: 点の文字のファイル ([`super::raster::is_raster`]) を除く、与えた順のファイルの面 @test(the_pgothic_dialog_font_has_measured_base_units)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&[MachineFont]) -> Result<Vec<FontFile>, End>)]
 pub(in crate::win) fn load(fonts: &[MachineFont<'_>]) -> Result<Vec<FontFile>, End> {
     let mut files = Vec::new();
-    for font in fonts {
+    for font in fonts.iter().filter(|font| !super::raster::is_raster(font)) {
         let file = FontFile::parse(font.bytes).ok_or_else(|| End::Unsupported(Unsupported::MachineFont(font.name.to_owned())))?;
         files.push(FontFile { machine: Some(font.name.to_owned()), ..file });
     }
@@ -105,7 +105,7 @@ pub(super) struct Asked {
 ///
 /// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
 #[flux_rs::spec(fn(&[FontFile], &[u16]) -> Option<(usize, usize)>)]
-fn named(files: &[FontFile], want: &[u16]) -> Option<(usize, usize)> {
+pub(super) fn named(files: &[FontFile], want: &[u16]) -> Option<(usize, usize)> {
     for (file, font) in files.iter().enumerate() {
         for (index, candidate) in font.faces.iter().enumerate() {
             if candidate.names.iter().any(|spelled| spelled.len() == want.len() && spelled.iter().zip(want).all(|(have, want)| upper(*have) == *want)) {

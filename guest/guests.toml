@@ -268,6 +268,74 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdiprun"
+about = "GDI+ の行を区切る文字の種類を、描いた字の位置から測るゲスト (`guest/gdiprun.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippace"
+about = "GdipDrawString の、命令の決めた送り幅の字と空白の詰め方と広げ方を測るゲスト (`guest/gdippace.c`)。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "gdipstr"
+about = "GdipDrawString の描く画素を、文字の滑らかさ・大きさ・書体・位置・単位の組で測るゲスト (`guest/gdipstr.c`)。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "gdiplin"
+about = "GdipDrawString の描く行と、長方形の中の置き方を測るゲスト (`guest/gdiplin.c`)。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "gdipink"
+about = "GdipDrawString の描く色を、筆・背景・絵の色の並び・コントラストの組で測るゲスト (`guest/gdipink.c`)。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "gdipkana"
+about = "GdipDrawString の、命令で送り幅の決まる仮名の並べ方を、書体の大きさと文字の滑らかさごとに測るゲスト (`guest/gdipkana.c`)。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "gdiptail"
+about = "GdipDrawString の、行の終わりの字が送り幅からはみ出すときの詰め方を、合成した書体で測るゲスト (`guest/gdiptail.c`)。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "gdiphalf"
+about = "GdipDrawString の、画素の半分の端数の大きさの字の形と送り幅を測るゲスト (`guest/gdiphalf.c`)。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "gdipover"
+about = "GdipDrawString の、重なる字の濃さ・透けた絵で触る範囲・長方形の端の画素を測るゲスト (`guest/gdipover.c`)。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "gdipauto"
+about = "GDI+ の文字の滑らかさの既定が、初めて置く文章で決まることを測るゲスト (`guest/gdipauto.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipsize"
 about = "GdipMeasureString の答えの数を、書体の寸法・大きさ・単位・倍率の組で測るゲスト (`guest/gdipsize.c`)。"
 golden = true
@@ -3302,6 +3370,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "widewin400"
+about = "W のクラスとウィンドウを作って見せる流れを、求める Windows の版が 4.0 の実行ファイルで確かめるゲスト (`guest/widewin400.c`、体験版 9e38)。"
+golden = true
+codepage = 1252
+windows = "4.0"
+
+[[guest]]
 name = "classdc"
 about = "CS_CLASSDC のクラスのウィンドウの間で共有する DC を確かめるゲスト (`guest/classdc.c`)。"
 golden = true
@@ -3320,6 +3395,16 @@ golden = true
 [[guest]]
 name = "username"
 about = "利用者の名前 (GetUserNameA) の入れ物の大きさごとの答えを確かめるゲスト (`guest/username.c`、体験版 0b71)。"
+golden = true
+
+[[guest]]
+name = "classlong"
+about = "クラスの値と追加のバイト (GetClassLong・SetClassLong の A と W、GetClassWord・SetClassWord) の全ての番号の読み書きを確かめるゲスト (`guest/classlong.c`)。"
+golden = true
+
+[[guest]]
+name = "classicon"
+about = "資源のアイコンのクラスの、アイコンの書き換えと小さいアイコンの作られ方を確かめるゲスト (`guest/classicon.c`)。"
 golden = true
 
 [[guest]]
@@ -3710,6 +3795,18 @@ codepage = 1252
 [[guest]]
 name = "dxmenuja"
 about = "日本語の文字の見えるモーダルのダイアログを MS UI Gothic の埋め込みのビットマップで描くゲスト (`guest/dxmenuja.c`、体験版 4907 の起動メニュー)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dxmenutall"
+about = "コンボボックスの高さが 21 の見えるモーダルのダイアログを出して押すゲスト (`guest/dxmenutall.c`、体験版 4907 の起動メニュー)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "comboface"
+about = "コンボボックスの開くボタンの画素を、書体の大きさを変えた見えるダイアログで読むゲスト (`guest/comboface.c`、体験版 4907)。"
 golden = true
 codepage = 1252
 
@@ -4729,6 +4826,11 @@ golden = true
 [[guest]]
 name = "d3d11buffers"
 about = "Direct3D 11 のバッファの見え方 (型のある並び・構造の並び・生のバイト) のゲスト (`guest/d3d11buffers.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11clears"
+about = "Direct3D 11 の全ての形の塗りつぶし (ClearRenderTargetView・ClearUnorderedAccessViewUint・ClearUnorderedAccessViewFloat) のゲスト (`guest/d3d11clears.c`)。"
 golden = true
 
 [[guest]]
@@ -6450,6 +6552,21 @@ about = "名前の無いパイプ (CreatePipe) の読み書き・覗き見・閉
 golden = true
 
 [[guest]]
+name = "npname"
+about = "名前付きのパイプの作り方のゲスト (`guest/npname.c`): 名前の綴り、引数、同じ名前の二つ目以降。"
+golden = true
+
+[[guest]]
+name = "npstate"
+about = "名前付きのパイプのつながりの段階ごとの答え、待つ読み書き、待たない設定、向きのゲスト (`guest/npstate.c`)。"
+golden = true
+
+[[guest]]
+name = "npmessage"
+about = "名前付きのパイプのメッセージの区切り・読み方・往復のゲスト (`guest/npmessage.c`)。"
+golden = true
+
+[[guest]]
 name = "stdinpipe"
 about = "パイプの標準入力と、空白と引用のある引数のゲスト (`guest/stdinpipe.c`)。"
 golden = true
@@ -6490,6 +6607,12 @@ golden = true
 [[guest]]
 name = "x64call"
 about = "x64 (PE32+) から Win32 の関数を呼ぶ縦断シナリオのゲスト (`guest/x64call.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64locks"
+about = "x64 のヒープ・錠・スレッドごとの記憶域・スレッドの縦断シナリオのゲスト (`guest/x64locks.c`)。"
 golden = true
 machine = "x64"
 
@@ -6663,6 +6786,60 @@ codepage = 1252
 [[guest]]
 name = "varjapan"
 about = "oleaut32 の VariantChangeTypeEx の、日本語のロケールの数と日時の文字列のゲスト (`guest/varjapan.c`、書き方は guest/varchange.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varadd"
+about = "oleaut32 の二つの値の和の、63 個の値の全ての組のゲスト (`guest/varadd.c`、書き方は guest/varvalue.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varsub"
+about = "oleaut32 の二つの値の差の、63 個の値の全ての組のゲスト (`guest/varsub.c`、書き方は guest/varvalue.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varmul"
+about = "oleaut32 の二つの値の積の、63 個の値の全ての組のゲスト (`guest/varmul.c`、書き方は guest/varvalue.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "vardiv"
+about = "oleaut32 の二つの値の商の、63 個の値の全ての組のゲスト (`guest/vardiv.c`、書き方は guest/varvalue.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varidiv"
+about = "oleaut32 の二つの値の整数の商の、63 個の値の全ての組のゲスト (`guest/varidiv.c`、書き方は guest/varvalue.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varmod"
+about = "oleaut32 の二つの値の整数の商の余りの、63 個の値の全ての組のゲスト (`guest/varmod.c`、書き方は guest/varvalue.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "vardecs"
+about = "oleaut32 のDECIMAL・通貨・8 バイトの整数・浮動小数点の数の計算の境のゲスト (`guest/vardecs.c`、書き方は guest/varvalue.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varkinds"
+about = "oleaut32 のVARIANT の計算の、全ての種類の組と文字列と VarNegのゲスト (`guest/varkinds.c`、書き方は guest/varvalue.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varspot"
+about = "oleaut32 のVARIANT の計算の、答えの置き場所と断る順のゲスト (`guest/varspot.c`、書き方は guest/varvalue.h)。"
 golden = true
 codepage = 1252
 
@@ -7031,3 +7208,198 @@ about = "別のスレッドの子ウィンドウを SetWindowPos で並べ替え
 golden = true
 codepage = 1252
 
+[[guest]]
+name = "western"
+about = "1252 の WideCharToMultiByte と MultiByteToWideChar の旗・既定の文字・足りない入れ物・制御文字・代用の単位・記号の分け方のゲスト (`guest/western.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dwfall"
+about = "DirectWrite の、書体に無い文字の代わりの書体と、色の字の分け方の決まりのゲスト (`guest/dwfall.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwfallrun"
+about = "DirectWrite の、代わりの書体の覆う長さの止まる所と、文字列を渡す側の呼ばれ方のゲスト (`guest/dwfallrun.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwfalljoin"
+about = "DirectWrite の代わりの書体を探す決まりの、結合する文字と前後をつなぐ文字と異体字の選択のつながり方のゲスト (`guest/dwfalljoin.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwjustset"
+about = "DirectWrite の両端揃えの、全ての文字の広がり方の表を実機で測るゲスト (`guest/dwjustset.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+own = true
+measured_only = true
+tests = "dwfallmap"
+safeseh = false
+
+[[guest]]
+name = "dwfallmap"
+about = "DirectWrite の、全ての文字の代わりの書体の表を実機で測るゲスト (`guest/dwfallmap.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+own = true
+measured_only = true
+safeseh = false
+
+[[guest]]
+name = "dwrange"
+about = "DirectWrite の文字のレイアウトの範囲ごとの性質の、設定と読み出しのゲスト (`guest/dwrange.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwlayobj"
+about = "DirectWrite の文字のレイアウトの仮想関数の表と、参照の数と、範囲を持つ性質のオブジェクトのゲスト (`guest/dwlayobj.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwlayheld"
+about = "DirectWrite の文字のレイアウトの、範囲の持つオブジェクトと集まりの参照の数のゲスト (`guest/dwlayheld.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwlines"
+about = "DirectWrite の文字のレイアウトの、行の折り返しと、全体と行とまとまりの寸法のゲスト (`guest/dwlines.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwcluster"
+about = "DirectWrite の文字のレイアウトの、字と結合する記号のまとまりの幅のゲスト (`guest/dwcluster.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwturn"
+about = "DirectWrite の文字のレイアウトを右から読むときの、左から書く文字の並び方のゲスト (`guest/dwturn.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwtrim"
+about = "DirectWrite の文字のレイアウトの、幅を超える行の切り詰めの幅のゲスト (`guest/dwtrim.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwheight"
+about = "DirectWrite の文字のレイアウトの、書体の高さと、高さに入らない行の切り詰めのゲスト (`guest/dwheight.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwspacing"
+about = "DirectWrite の文字のレイアウトの、行の間隔と余りの置き方と、文字の間隔のゲスト (`guest/dwspacing.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwjustcl"
+about = "DirectWrite の文字のレイアウトの、両端揃えと切り詰めと右から読む向きの寸法のゲスト (`guest/dwjustcl.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "stockfont"
+about = "点の文字の標準のフォント (OEM_FIXED_FONT・SYSTEM_FONT・SYSTEM_FIXED_FONT) の寸法・幅・画素のゲスト (`guest/stockfont.c`、16 ビットの SkiFree)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "childmove"
+about = "見えるウィンドウの中の隠れた子を MoveWindow で動かし、SW_SHOWNORMAL などで見せるゲスト (`guest/childmove.c`、16 ビットの SkiFree)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "clipchild"
+about = "見える子のあるウィンドウの更新の領域を、消去を求めて足すゲスト (`guest/clipchild.c`、16 ビットの SkiFree)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "bufpaint"
+about = "uxtheme の描画のバッファ (BeginBufferedPaint から EndBufferedPaint まで、BufferedPaintInit・BufferedPaintUnInit) をメモリ DC へ写すゲスト (`guest/bufpaint.c`)。"
+golden = true
+
+[[guest]]
+name = "bufwindow"
+about = "uxtheme の描画のバッファを、見えるウィンドウの DC へ写すゲスト (`guest/bufwindow.c`)。"
+golden = true
+
+[[guest]]
+name = "imageops"
+about = "comctl32 の画像の並びを作り、足し、消し、描く関数を問うゲスト (`guest/imageops.c`)。"
+golden = true
+
+[[guest]]
+name = "imageextra"
+about = "画像の並びの描き方のうち、帯の変わり方・混ぜる画素の起点・clip・色の深さを問うゲスト (`guest/imageextra.c`)。"
+golden = true
+
+[[guest]]
+name = "imagemix"
+about = "画像の並びを混ぜて描くときの割合と、枠に残る画素を問うゲスト (`guest/imagemix.c`)。"
+golden = true
+behaviors = false
+
+[[guest]]
+name = "imageveil"
+about = "画像の並びを前の色なしで混ぜて描くときのマスクを問うゲスト (`guest/imageveil.c`)。"
+golden = true
+
+[[guest]]
+name = "imageramp"
+about = "画像の並びを混ぜて描くときの、色の端数・枠の位置・描く順を問うゲスト (`guest/imageramp.c`)。"
+golden = true
+behaviors = false
+
+[[guest]]
+name = "imagestale"
+about = "16 ビットの画像の並びの、混ぜる枠に前の画素がいつ残るかを問うゲスト (`guest/imagestale.c`)。"
+golden = true
+
+[[guest]]
+name = "imagework"
+about = "画像の並びが分け合う作業用のビットマップの大きさを問うゲスト (`guest/imagework.c`)。"
+golden = true

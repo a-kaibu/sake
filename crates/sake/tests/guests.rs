@@ -17,16 +17,16 @@ mod regressions;
 mod scenario;
 
 #[cfg(test)]
-use self::listed::{matches_japanese_windows, matches_windows, restarting_matches_japanese_windows, steps_matching_windows, with_machine_fonts};
+use self::listed::{cached_matches_japanese_windows, matches_japanese_windows, matches_windows, restarting_matches_japanese_windows, steps_matching_windows, with_machine_fonts};
 #[cfg(test)]
 use self::regressions::REGRESSIONS;
 
-/// 日本語版 Windows 実機の出力のあるゲストは、どれも下の試験のどれかで比べる (このファイルに呼び出しがあるかを見る。名前の並びを別に持たない)。
+/// 日本語版 Windows 実機の出力のあるゲストは、どれも下の試験のどれかで比べる (このファイルと表の元のゲストの試験に呼び出しがあるかを見る。名前の並びを別に持たない)。
 #[test]
 fn every_japanese_golden_has_a_test() {
     for (name, _) in sake_testkit::JAPANESE_GOLDENS {
-        let compared = format!("matches_japanese_windows(\"{name}\")");
-        assert!(include_str!("guests.rs").contains(&compared), "{name} の ja-golden を比べる試験が無い");
+        let compared = format!("matches_japanese_windows(\"{name}\"");
+        assert!([include_str!("guests.rs"), include_str!("dwfallmap.rs")].iter().any(|tests| tests.contains(&compared)), "{name} の ja-golden を比べる試験が無い");
     }
 }
 
@@ -197,6 +197,32 @@ fn dwfirstpick_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("dwfirstpick"), Ok(()));
 }
 
+/// `guest/dwfall.c` は、書体のファイルを初めて使って最後のエラーが 0 になる 7 行のその値の他は、日本語版 Windows 実機 (932、808 の PC) と同じ。
+///
+/// CI の Windows ではどの書体の初めてでも最後のエラーは変わらず、808 でも 7 行の他の書体の初めては変わらない (docs/measured/dwrite.md)。
+#[test]
+fn dwfall_matches_japanese_windows() {
+    assert_eq!(cached_matches_japanese_windows("dwfall"), Ok(()));
+}
+
+/// `guest/dwfalljoin.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwfalljoin_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwfalljoin"), Ok(()));
+}
+
+/// `guest/dwheight.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwheight_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwheight"), Ok(()));
+}
+
+/// `guest/dwfallrun.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwfallrun_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwfallrun"), Ok(()));
+}
+
 /// `guest/dwfirsttable.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
 #[test]
 fn dwfirsttable_matches_japanese_windows() {
@@ -315,6 +341,18 @@ fn fontsa_matches_japanese_windows() {
 #[test]
 fn fontfilew_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("fontfilew"), Ok(()));
+}
+
+/// `guest/gditext.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn gditext_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("gditext"), Ok(()));
+}
+
+/// `guest/stockfont.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn stockfont_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("stockfont"), Ok(()));
 }
 
 /// `guest/fontsubst.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。

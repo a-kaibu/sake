@@ -24,8 +24,7 @@ use crate::win::ctx::{Ctx, DllState};
 use crate::win::kernel32::{Kernel32, pipe};
 use crate::win::kernel32::notice::{self, Area, finished};
 use crate::win::kernel32::overlapped::{self, Status};
-use crate::win::kernel32::pipe::PipeEnd;
-use crate::win::kernel32::pipe::duct;
+use crate::win::kernel32::pipe::{EndKey, Rights};
 use crate::win::kernel32::mapping::{Cut, USER_MAPPED_FILE, cut, held, written};
 
 /// 関数の表。
@@ -123,10 +122,8 @@ pub(super) fn resize(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle:
             if ctx.dll().pipes.busy(end) {
                 return Err(unsupported(api, Kernel32Case::ConcurrentSyncReadWrite));
             }
-            return ctx.fail(match end.side {
-                duct::Side::Read => WinError::ACCESS_DENIED,
-                duct::Side::Write => WinError::INVALID_PARAMETER,
-            }, report.failed());
+            let writes = ctx.dll().pipes.rights(end)?.has(Rights::WRITE);
+            return ctx.fail(if writes { WinError::INVALID_PARAMETER } else { WinError::ACCESS_DENIED }, report.failed());
         }
         Object::ConsoleOutput(_) => return Err(unsupported(api, Kernel32Case::ResizeConsole)),
         Object::Key(..) | Object::Desktop | Object::Station => return Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
@@ -258,7 +255,7 @@ enum Channel {
     /// 標準出力か標準エラー。
     Stream(Stream),
     /// パイプの端 (向きは [`pipe::transfer`] が確かめる)。
-    Pipe(PipeEnd),
+    Pipe(EndKey),
     /// NUL の装置。
     Null,
 }

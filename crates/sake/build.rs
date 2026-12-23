@@ -25,6 +25,8 @@
 //! (932 の日本語の Windows の PC で測った出力)、家族の列挙の表は guest/fontfam.ja-golden (932 の 808 の PC)、W の列挙の表は guest/widefont.ja-golden と guest/meiryow.ja-golden (同じ PC) と guest/fontfamw.golden (CI) から作る (build/fontlist.rs)。
 //! GDI+ の機械の書体の族の表 (`OUT_DIR/families_table.rs`) も guest/gdiplist.golden から、日本語版のものは guest/gdiplist.ja-golden から `OUT_DIR/families_932_table.rs` に作る (build/families.rs)。
 //! GDI+ の文章の折り返しの字の種類の表 (`OUT_DIR/breaks_table.rs`) も guest/gdipbrk.golden から作る (build/breaks.rs)。
+//! GDI+ の行を区切る文字の種類の表 (`OUT_DIR/runs_table.rs`) は guest/gdiprun.golden から作る (build/runs.rs)。
+//! GDI+ の文字の濃さの表 (`OUT_DIR/shading_table.rs`) はコントラストから計算する (build/shading.rs)。重なる字の三色の濃さの組の表 (`OUT_DIR/joined_table.rs`) は標本の組から数える (build/joined.rs)。
 //! メニューの文字の幅と項目の大きさの表 (`OUT_DIR/menu_table.rs`) も guest/menu.golden・guest/menu.ja-golden・guest/menuchars.ja-golden と guest/menu.rc から作る (build/menu.rs)。
 //! ミキサーの能力・線・コントロールの表 (`OUT_DIR/mixer_table.rs`) も guest/mixer.golden から作る (build/mixer.rs)。
 //! EnumSystemLocalesEx の地域と GetLocaleInfoEx の値の表 (`OUT_DIR/locale_names_table.rs`) も guest/localesex.golden から
@@ -40,6 +42,7 @@
 //!
 //! DirectWrite のシステムの書体の集まりの表 (`OUT_DIR/dwfonts_table.rs`) は guest/dwfonts・dwfresh・dwtypo・dwtypofresh の
 //! .golden と .ja-golden から作る (build/dwfonts.rs)。
+//! DirectWrite の代わりの書体の表 (`OUT_DIR/dwfall_table.rs`) は guest/dwfallmap.golden と .ja-golden から作る (build/dwfall.rs)。
 //!
 //! ハッシュの形: パスの順 (バイト列の順) に、ワークスペースからの相対パス、0、内容の長さ
 //! (u64 の little endian)、内容。
@@ -66,6 +69,8 @@ mod ctype;
 mod d3d8;
 #[path = "build/d3d9.rs"]
 mod d3d9;
+#[path = "build/dwfall.rs"]
+mod dwfall;
 #[path = "build/dwfonts.rs"]
 mod dwfonts;
 #[path = "build/dxfont.rs"]
@@ -86,6 +91,10 @@ mod indexed;
 mod localeids;
 #[path = "build/localenames.rs"]
 mod localenames;
+#[path = "build/linebreak.rs"]
+mod linebreak;
+#[path = "build/compositions.rs"]
+mod compositions;
 #[path = "build/menu.rs"]
 mod menu;
 #[path = "build/acm.rs"]
@@ -94,10 +103,22 @@ mod acm;
 mod mixer;
 #[path = "build/oem.rs"]
 mod oem;
+#[path = "build/scripts.rs"]
+mod scripts;
 #[path = "build/sortkey.rs"]
 mod sortkey;
+#[path = "build/runs.rs"]
+mod runs;
+#[path = "build/joined.rs"]
+mod joined;
+#[path = "build/shading.rs"]
+mod shading;
 #[path = "build/spi.rs"]
 mod spi;
+#[path = "build/stretch.rs"]
+mod stretch;
+#[path = "build/ucd.rs"]
+mod ucd;
 #[path = "build/keys.rs"]
 mod keys;
 #[path = "build/charpages.rs"]
@@ -120,7 +141,7 @@ fn emit(out: &Path, golden: &Path, name: &str, generate: impl Fn(&str) -> Result
     Ok(())
 }
 
-/// DirectWrite の書体の集まりの表を、機械ごとの、二つの方式の、更新を確かめる前と後の出力から書き、それらの golden のパスを返す。
+/// DirectWrite の書体の集まりの表を、機械ごとの、二つの方式の、更新を確かめる前と後の出力から、レイアウトの表 ([`dwfall_table`]) と一緒に書き、読んだ golden のパスを返す。
 fn dwfonts_table(guest: &Path, out: &Path) -> Result<Vec<PathBuf>, Box<dyn Error>> {
     let mut texts = dwfonts::MACHINES.map(|_| [const { String::new() }; 4]);
     let mut goldens = Vec::new();
@@ -133,6 +154,42 @@ fn dwfonts_table(guest: &Path, out: &Path) -> Result<Vec<PathBuf>, Box<dyn Error
         }
     }
     fs::write(out.join("dwfonts_table.rs"), literal::readable(&dwfonts::generate(&texts)?))?;
+    goldens.extend(dwfall_table(guest, out)?);
+    Ok(goldens)
+}
+
+/// DirectWrite の代わりの書体の表 (機械ごと) と両端揃えの広がり方の表を全ての文字の測った出力から、行分割と合成と用字系の表を Unicode のデータから作り、読んだ出力の並びを返す。
+fn dwfall_table(guest: &Path, out: &Path) -> Result<Vec<PathBuf>, Box<dyn Error>> {
+    let (mut source, mut goldens) = (String::new(), Vec::new());
+    for machine in &dwfonts::MACHINES {
+        let golden = guest.join(format!("dwfallmap.{}", machine.extension));
+        println!("cargo:rerun-if-changed={}", golden.display());
+        let (table, files) = dwfall::generate(machine.name, &fs::read_to_string(&golden)?).map_err(|error| format!("{}: {error}", golden.display()))?;
+        source.push_str(&table);
+        for (name, bytes) in files {
+            fs::write(out.join(name), bytes)?;
+        }
+        goldens.push(golden);
+    }
+    fs::write(out.join("dwfall_table.rs"), literal::readable(&source))?;
+    for machine in &dwfonts::MACHINES {
+        let golden = guest.join(format!("dwjustset.{}", machine.extension));
+        println!("cargo:rerun-if-changed={}", golden.display());
+        let stretches = stretch::generate(&fs::read_to_string(&golden)?).map_err(|error| format!("{}: {error}", golden.display()))?;
+        fs::write(out.join(format!("dwstretch_{}.bin", machine.name)), stretches)?;
+        goldens.push(golden);
+    }
+    let linebreak = guest.join("ucd/LineBreak.txt");
+    emit(out, &linebreak, "linebreak_table.rs", linebreak::generate)?;
+    goldens.push(linebreak);
+    let pairs = guest.join("ucd/Compositions.txt");
+    println!("cargo:rerun-if-changed={}", pairs.display());
+    fs::write(out.join("dwcompositions.bin"), compositions::generate(&fs::read_to_string(&pairs)?)?)?;
+    goldens.push(pairs);
+    let systems = guest.join("ucd/Scripts.txt");
+    println!("cargo:rerun-if-changed={}", systems.display());
+    fs::write(out.join("dwscripts.bin"), scripts::generate(&fs::read_to_string(&systems)?)?)?;
+    goldens.push(systems);
     Ok(goldens)
 }
 
@@ -189,12 +246,16 @@ fn menu_tables(guest: &Path, out: &Path, cp932: &str) -> Result<[PathBuf; 7], Bo
 }
 
 /// GDI+ の表を `OUT_DIR` に書き、読んだファイルを返す。
-fn gdiplus_tables(guest: &Path, out: &Path) -> Result<[PathBuf; 2], Box<dyn Error>> {
+fn gdiplus_tables(guest: &Path, out: &Path) -> Result<[PathBuf; 3], Box<dyn Error>> {
     let gdipbrk = guest.join("gdipbrk.golden");
     emit(out, &gdipbrk, "breaks_table.rs", breaks::generate)?;
+    let gdiprun = guest.join("gdiprun.golden");
+    emit(out, &gdiprun, "runs_table.rs", runs::generate)?;
     let gdiplist_932 = guest.join("gdiplist.ja-golden");
     emit(out, &gdiplist_932, "families_932_table.rs", |golden| families::generate(golden, &families::JAPANESE))?;
-    Ok([gdipbrk, gdiplist_932])
+    fs::write(out.join("shading_table.rs"), literal::readable(&shading::generate()?))?;
+    fs::write(out.join("joined_table.rs"), literal::readable(&joined::generate()?))?;
+    Ok([gdipbrk, gdiprun, gdiplist_932])
 }
 
 /// 書体の列挙の表を guest/fontenum.golden (1252)・guest/fontenum.932.txt (932)・guest/fontfam.ja-golden (932 の家族の列挙)・guest/widefont.ja-golden と guest/meiryow.ja-golden (932 の W の列挙)・guest/fontfamw.golden (1252 の W の家族の列挙) から

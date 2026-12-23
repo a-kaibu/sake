@@ -34,6 +34,7 @@ ChildWindowFromPointEx@16
 ClientToScreen@8
 ClipCursor@4
 CloseClipboard@0
+CloseWindow@4
 CopyAcceleratorTableA@12
 CopyAcceleratorTableW@12
 CopyRect@8
@@ -90,8 +91,10 @@ GetClassInfoA@12
 GetClassInfoExA@12
 GetClassInfoExW@12
 GetClassLongA@8
+GetClassLongW@8
 GetClassNameA@12
 GetClassNameW@12
+GetClassWord@8
 GetClientRect@8
 GetClipboardData@4
 GetClipboardFormatNameA@12
@@ -166,6 +169,7 @@ GetWindow@8
 GetWindowInfo@8
 GetWindowLongA@8
 GetWindowLongW@8
+GetWindowPlacement@8
 GetWindowRect@8
 GetWindowTextA@12
 GetWindowTextLengthA@4
@@ -235,6 +239,7 @@ OemToCharA@8
 OemToCharBuffA@12
 OffsetRect@12
 OpenClipboard@4
+OpenIcon@4
 PeekMessageA@20
 PeekMessageW@20
 PostMessageA@16
@@ -272,6 +277,8 @@ SendNotifyMessageA@16
 SetCapture@4
 SetCaretPos@8
 SetClassLongA@12
+SetClassLongW@12
+SetClassWord@12
 SetClipboardData@8
 SetClipboardViewer@4
 SetCursor@4

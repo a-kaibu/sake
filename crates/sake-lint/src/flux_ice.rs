@@ -79,7 +79,8 @@
 //!   (`match handles.get(h) { Some(Object::Section(key, rights)) => .., None if h == 0 => .., .. }`): flux-refineck の
 //!   place_ty.rs が「index out of bounds: the len is 0」で止まった (MapViewOfFile、kernel32/mapping.rs。ReleaseDC と EndPaint、user32/paint.rs。
 //!   メニューの字詰めの行、build/menu.rs)。
-//!   `None` の腕の `| None` を分けても止まった。条件を match の前に判定する。
+//!   `None` の腕の `| None` を分けても止まった。組の中の `Some(定数)` (`(Some(ERROR), _)` と `(None, None) if cut`、write の行き先、
+//!   sake-mac/src/calls.rs) でも止まった。条件を match の前に判定する。
 //! - `Some` の中の複数の列挙子を、同じ条件の腕と条件なしの腕で二度分ける (`Some(Object::Brush(_)) if in_use => .., Some(Object::Palette(_)) if in_use => ..,
 //!   Some(Object::Brush(_) | Object::Palette(_)) => ..`): flux-refineck の place_ty.rs が「index out of bounds: the len is 1」で止まった
 //!   (DeleteObject の答え、gdi32/deletion.rs)。`let Some` で `None` を先に片付け、列挙子を一度だけ分けて腕の中で if を使う。
@@ -133,6 +134,7 @@
 //! - for の中で `&mut` で貸した変数を、後の `if let` の中で欄へ移す (`for .. { swap(.., &mut carried); } if let Some(flip) = .. { flip.front = carried; }`):
 //!   「error jumping to join point」で止まった (裏の面の画素を回す、win/d3d9/present.rs)。`Option::take` で取り出し、条件なしに戻す。
 
+mod apart;
 mod arms;
 mod breaks;
 mod calls;
@@ -142,12 +144,15 @@ mod copies;
 mod guards;
 mod joins;
 mod loops;
+mod mapped;
 mod kept;
 mod lending;
 mod parts;
 mod picks;
 mod slices;
 mod lines;
+mod nested;
+mod nones;
 mod opaque;
 mod twice;
 
@@ -216,7 +221,8 @@ fn advancing_closure(line: &str) -> bool {
 }
 
 /// 止まる書き方の印と、その理由。
-const PATTERNS: [(&str, &str); 12] = [
+const PATTERNS: [(&str, &str); 13] = [
+    (".map(Cow::Owned)", "Result の中身を列挙子の名前だけで Cow に包むと Flux が ICE で止まる (projections.rs の cannot infer substitution。? で取り出して Ok(Cow::Owned(..)) と書く)"),
     (".flatten().copied()", "Option を並べた繰り返しを flatten して copied で写すと Flux が ICE で止まる (projections.rs。for 文で Vec に積む)"),
     (".rev().copied()", "逆にした繰り返しを copied で写すと Flux が ICE で止まる (projections.rs。添字を減らす while 文で積む)"),
     (", [a, b]) if a == b =>", "列挙の中の列挙と配列を一緒に分ける腕に条件を付けると Flux が ICE で止まる (unexpected types。腕の中の if で分ける)"),
@@ -359,6 +365,9 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
 /// 一つのファイルを部分の規則へ渡す。`fluxed` は、crate を cargo flux が検査するか。
 fn parsed(path: &str, text: &str, fluxed: bool, report: &mut Report) {
     guards::check(path, text, report);
+    apart::check(path, text, report);
+    nested::check(path, text, report);
+    nones::check(path, text, report);
     twice::check(path, text, report);
     // cargo flux が見るのは印のある crate の、試験でない所だけ。
     if fluxed && !path.ends_with("/tests.rs") {
@@ -383,6 +392,7 @@ fn one_file(path: &str, text: &str, fluxed: bool, report: &mut Report) {
     let lines: Vec<&str> = text.lines().collect();
     calls::check(path, text, report);
     chains::check(path, &lines, report);
+    mapped::check(path, &lines, report);
     arms::check(path, &lines, report);
     kept::check(path, &lines, report);
     loops::check(path, &lines, report);

@@ -10,7 +10,7 @@ mod macos {
 
     use proptest::prelude::*;
     use sake_files::store::{InMemory, Side, Store, StoreError};
-    use sake_files::{Access, Answer, Create, Failure, Files, From, Identity, Kind, LastLink, Open, Path, Refusal, Replace, Rules, Shown, Start, Stat, Status, Time, Whence};
+    use sake_files::{Access, Case, Answer, Create, Failure, Files, From, Identity, Kind, LastLink, Open, Path, Refusal, Replace, Rules, Shown, Start, Stat, Status, Time, Whence};
 
     const SUITES: [&str; 5] = [
         include_str!("macos/open.txt"),
@@ -50,6 +50,7 @@ mod macos {
             Refusal::IsDirectory => 21,
             Refusal::Invalid => 22,
             Refusal::TooManyOpen => 24,
+            Refusal::Running => 26,
             Refusal::NoSpace => 28,
             Refusal::NotSeekable => 29,
             Refusal::NoReader => 32,
@@ -292,6 +293,29 @@ mod macos {
         assert_eq!(store.held(1), Ok(0));
     }
 
+    /// 内容は、書くだけの記述子からも、閉じた後も、名前だけで見える。無くなれば空。
+    #[test]
+    fn a_file_shows_its_contents_without_a_descriptor() {
+        let mut files = system(room());
+        let fd = open(&mut files, "a", 0x201, 0o644).unwrap();
+        files.write(fd, b"hello").unwrap();
+        let file = files.file(fd).unwrap().unwrap();
+        files.close(fd).unwrap();
+        let mut out = [9; 4];
+        assert_eq!((files.length(file), files.contents(file, 2, &mut out)), (Ok(5), Ok(3)));
+        assert_eq!(&out, b"llo\x09");
+        assert_eq!(files.contents(file, 5, &mut out), Ok(0));
+        files.unlink(Path::here(b"a")).unwrap();
+        assert_eq!((files.length(file), files.contents(file, 0, &mut out)), (Ok(0), Ok(0)));
+        // 普通のファイルでないもの
+        files.make_directory(Path::here(b"b"), 0o755).unwrap();
+        let directory = open(&mut files, "b", 0, 0).unwrap();
+        let (read, _) = files.pipe().unwrap();
+        assert_eq!((files.file(directory), files.file(read), files.file(40)), (Ok(None), Ok(None), Err(Refusal::BadDescriptor.into())));
+        files.attach(50, 7, Access::Read).unwrap();
+        assert_eq!(files.file(50), Err(Failure::Unmeasured(Case::Outside)));
+    }
+
     /// 名前も使うものも無くなった内容は残らない。
     #[test]
     fn nothing_is_left_behind() {
@@ -414,6 +438,26 @@ mod macos {
                     return Err(TestCaseError::fail(format!("{words:?}: {what}")));
                 }
                 prop_assert_eq!(files.audit(), Ok(()), "{:?}", words);
+            }
+        }
+
+        /// プログラムを置き、引き、読み、入れ替える間に、置き場所がどこで失敗しても、内部の表は合っている。
+        #[test]
+        fn a_failed_program_leaves_the_tables_whole(left in 0..40_usize, turns in prop::collection::vec((operation(), prop::option::of(prop::sample::select(vec!["a", "b", "a/b", "/bin/a", "/proc/self/exe"]))), 0..60)) {
+            let mut files = system(Failing { inner: room(), left });
+            let ready = files.show_process(2, USER).and_then(|()| files.install(b"/bin/a", USER, b"hello")).and_then(|()| files.settle(b"/home/a", USER, USER, 0o755));
+            prop_assert_eq!(files.audit(), Ok(()), "{:?}", ready);
+            for (words, name) in turns.into_iter().filter(|_| ready.is_ok()) {
+                let words: Vec<&str> = words.iter().map(String::as_str).collect();
+                let changed = call(&mut files, &words).map(|_| ());
+                let run = name.map_or(Ok(()), |name| {
+                    let program = files.executable(here(name), LastLink::Follow)?;
+                    files.code(&program)?;
+                    files.run(program.clone())?;
+                    if files.program() == Some(program) { Ok(()) } else { Err(Failure::Broken("動いているプログラムが違う")) }
+                });
+                prop_assert!(!matches!(changed, Err(Failure::Broken(_))) && !matches!(run, Err(Failure::Broken(_))), "{:?} {:?}: {:?} {:?}", words, name, changed, run);
+                prop_assert_eq!(files.audit(), Ok(()), "{:?} {:?}", words, name);
             }
         }
     }

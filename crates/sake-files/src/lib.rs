@@ -6,7 +6,9 @@
 //! | `tree` | ディレクトリの木: 名前をたどる、つなぐ、外す、使われなくなったものを放す |
 //! | `table` | 開いたファイルとパイプと記述子の表 |
 //! | `open` | 開いたものへの操作 (open・read・write・lseek・dup など) |
+//! | `contents` | 記述子に依らずに内容を見る口 (メモリへの対応づけ) |
 //! | `path` | 名前への操作 (stat・mkdir・link・unlink・rename など) |
+//! | `program` | プログラムを実行するためにファイルを引く、動いているプログラム、`/proc` |
 //! | `linux` | 名前への操作のうち、Linux が確かめる順 |
 //! | [`store`] | 内容の置き場所。ホストが持てるように、口だけを決める |
 //!
@@ -20,6 +22,7 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+mod contents;
 mod directory;
 mod linux;
 mod listing;
@@ -29,6 +32,7 @@ mod path;
 #[cfg(kani)]
 mod proofs;
 mod pipe;
+mod program;
 mod shown;
 pub mod store;
 mod table;
@@ -36,11 +40,13 @@ mod times;
 mod touch;
 mod tree;
 
+pub use crate::contents::FileId;
 pub use crate::listing::Listed;
 pub use crate::name::Names;
 pub use crate::open::{Create, LastLink, Open, Whence};
 pub use crate::path::{From, Path, Replace};
 pub use crate::pipe::{Capacity, Room};
+pub use crate::program::Program;
 pub use crate::table::{Access, Opened, Ready, Status};
 pub use crate::times::{Stamp, Time, Times, Touch};
 pub use crate::shown::{Kind, Shown, Stat};
@@ -92,6 +98,8 @@ pub enum Refusal {
     NoSpace,
     /// 置き場所の失敗 (`EIO`)。
     Io,
+    /// 動いているプログラムを書こうとしたか、書けるように開いたファイルを実行しようとした (`ETXTBSY`)。
+    Running,
 }
 
 /// 本物の答えをまだ確かめていない使い方。
@@ -119,6 +127,8 @@ pub enum Case {
     Times,
     /// ディレクトリの列挙。
     Listing,
+    /// `/proc` の、知らない名前か、知っている名前の大きさ・時刻・変更。
+    Processes,
 }
 
 /// 操作が答えを返せない理由。
@@ -328,6 +338,7 @@ impl<S: Store> Files<S> {
     pub fn audit(&self) -> Answer<()> {
         let mut holds = self.table.audit()?;
         holds.push(self.current);
+        holds.extend(self.tree.program().into_iter().flat_map(Program::uses));
         self.tree.audit(&holds)
     }
 }
