@@ -69,6 +69,21 @@
 - VT_BSTR への VariantChangeType: 整数は型の幅だけを読んだ 10 進 (VT_UI4 の 0xFFFFFFFF は 4294967295)、VARIANT_BOOL の真は `-1`、偽は `0`、VT_EMPTY と
   NULL の文字列は空。成功は最後のエラーを 0 にする。VT_NULL は DISP_E_TYPEMISMATCH (0x80020005) で、型も値も最後のエラーも変えない。
 
+## VARIANT の計算 (varadd・varsub・varmul・vardiv・varidiv・varmod・vardecs・varkinds・varspot の golden、windows-2025)
+
+- 答えの置き場所に前に入っていた値は放さない (オブジェクトも Release しない)。書くのは種類の 2 バイトと値の幅だけで、予約の語と残りの中身は元のまま。
+  VT_EMPTY との和と差は 16 バイト全ての写し (予約の語も)、VT_EMPTY との積は 8 バイトの 0、VT_I4 の計算の積と全ての失敗は、始めの 4 バイトを書く
+- 失敗した通貨の積は、途中の値を中身に残す。通貨どうしは 0x8000000000000000、VT_I8 とは積の下の 64 ビット。VT_I8 との積は大きさが 2^63 なら負でも範囲の外
+- 整数は UI1・I2・I4・R8 の順に広げる (I4 から I8 へは広げない)。I8 どうしの積は、ちょうど 2^63 なら最小の負の数になる (2^62 * 2 も)
+- 単精度の計算は、無限と NaN の答えを VT_R8 で返す。VT_R8 と日時の計算と全ての商は DISP_E_OVERFLOW
+- DECIMAL の商は 9 桁ずつ桁を増やす。増やせるかは上の 64 ビットだけを限りの値と比べ、等しければ増やさないので、96 ビットに入る桁を一つ残すことがある。
+  増やした後で 96 ビットを超えれば一桁戻して丸める
+- DECIMAL の打ち消し合う和の 0 は、小数の桁の少ない方 (同じなら右) の符号。0 どうしで桁が 9 を超えて違えば多い方の符号
+- VarIdiv と VarMod は、他の計算の断る種類 (VT_I1・VT_UI2・参照など) も VT_I4 に変えて受け取り、文字列の True・False も読む。左を変え終えてから右を見る
+- VarAdd だけは、VT_ERROR を文字列を読む前に断る (最後のエラーが変わらない)。VarSub・VarMul・VarDiv は左の文字列を先に読む
+- 文字列から VT_EMPTY を引いた答えの、後ろの二つの予約の語は決まっていない
+- VarNeg は、VT_UI1 の 0 だけを VT_UI1 で返し、VT_ERROR と VT_UNKNOWN の失敗だけは答えの置き場所に触れない
+
 ## VariantChangeType (varnumber・vartext・vardec・vardate・varday・varjapan・varflag の golden、windows-2025)
 
 - 行き先の種類は 0-8・B・E・10-17・D・9・A と 2011。C・24・他の配列・参照は DISP_E_TYPEMISMATCH、それ以外は DISP_E_BADVARTYPE で、

@@ -158,7 +158,7 @@ const TEST_PARTS: [(&str, &str); 2] = [("lint", "-p sake-lint"), ("product", "--
 pub(crate) const TESTS_TXT: &str = "docs/tests.txt";
 /// 本物の Arm の Linux だけにある試験の一覧と、その名前の始まり、照合する台本とその行。
 const TESTS_ARM64: &str = "docs/tests-arm64.txt";
-const ARM64_ONLY: &str = "sake-linux::arm64 arm64::native::";
+const ARM64_ONLY: [&str; 2] = ["sake-linux::arm64 arm64::native::", "sake-linux::files record::native::"];
 const ARM64_SH: &str = "scripts/ci/arm64-linux.sh";
 const ARM64_LISTED: &str = "| LC_ALL=C sort | diff docs/tests-arm64.txt -\n";
 
@@ -187,8 +187,8 @@ fn listed_tests(repo: &Repo, report: &mut Report) {
     }
     for (list, here) in [(TESTS_TXT, false), (TESTS_ARM64, true)] {
         for (at, line) in repo.text(list).lines().enumerate() {
-            if line.starts_with(ARM64_ONLY) != here {
-                report.add(list, at.saturating_add(1), format!("Arm の機械だけの試験 (`{ARM64_ONLY}`) は {TESTS_ARM64} に、他の試験は {TESTS_TXT} に置く"));
+            if ARM64_ONLY.iter().any(|only| line.starts_with(only)) != here {
+                report.add(list, at.saturating_add(1), format!("Arm の機械だけの試験 ({ARM64_ONLY:?}) は {TESTS_ARM64} に、他の試験は {TESTS_TXT} に置く"));
             }
         }
     }
@@ -448,6 +448,7 @@ pub(crate) const TEST_BUDGET: Rule = Rule {
         |repo| repo.edit(TESTS_ARM64, |_| String::new()),
         |repo| repo.edit(ARM64_SH, |text| text.replace("diff docs/tests-arm64.txt -", "cat")),
         |repo| repo.append(TESTS_TXT, "sake-linux::arm64 arm64::native::this_machine_answers_like_sake\n"),
+        |repo| repo.append(TESTS_TXT, "sake-linux::files record::native::this_arm_machine_is_recorded\n"),
         |repo| repo.edit("crates/sake/tests/reclaim.rs", |text| text.replace(&["fn a_reused_host", "_does_not_give_an_old_completion_to_a_new_run("].concat(), "fn renamed(")),
         |repo| repo.edit(TESTS_TXT, |text| format!("zzz last\n{text}")),
         |repo| repo.edit(TESTS_TXT, |text| text.replace("sake::translated_api translated_api::the_muldiv_scenario", "sake::translated translated_api::the_muldiv_scenario")),

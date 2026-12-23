@@ -245,6 +245,7 @@ pub const RULES: &[Rule] = &[
     crate::nodeguests::RULE,
     crate::test_build::RULE,
     crate::os_free_files::RULE,
+    crate::checkout_bytes::RULE,
     crate::personality_layers::RULE,
     crate::lazy_flags::RULE,
     crate::regions::RULE,
