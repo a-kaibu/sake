@@ -375,7 +375,7 @@ pub(super) fn open_property_store(ctx: &mut Ctx<'_, '_, Winmm>, (this, access, o
     let store = if let Some(store) = known { store } else { make(ctx, Thing::Store)? };
     if known.is_none() {
         *kept = Some(store);
-        ctx.dll_mut().audio.things.counted_set(main, Thing::Device(held));
+        ctx.dll_mut().audio.things.counted_put(main, Thing::Device(held))?;
     }
     ctx.dll_mut().audio.things.counted_add(store)?;
     put(ctx, API, out, &store.to_le_bytes())?;

@@ -124,6 +124,19 @@ impl<F: Copy + Ord, K> SharedObjects<F, K> {
         self.bodies.get(self.owners.get(&addr)?)?.faces.get(&face).copied()
     }
 
+    /// ポインタ `addr` の種類。
+    ///
+    /// # 契約
+    /// - 拒む: オブジェクトのポインタでなければ `None`
+    /// - 後: `addr` を作ったときの種類 @test(faces_share_one_reference_count)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> Option<F>)]
+    pub(in crate::win) fn face_at(&self, addr: u32) -> Option<F> {
+        let body = self.bodies.get(self.owners.get(&addr)?)?;
+        body.faces.iter().find(|(_, made)| **made == addr).map(|(face, _)| *face)
+    }
+
     /// ポインタ `addr` のオブジェクトに、`face` の新しいポインタ `made` を足す。
     ///
     /// # 契約
@@ -170,20 +183,33 @@ impl<F: Copy + Ord, K> SharedObjects<F, K> {
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Option<Dropped>)]
     pub(in crate::win) fn release(&mut self, addr: u32) -> Option<Dropped> {
+        self.release_kind(addr).map(|(dropped, _)| dropped)
+    }
+
+    /// [`SharedObjects::release`] と同じに減らし、最後だったなら忘れたオブジェクトの種類と状態も渡す。
+    ///
+    /// # 契約
+    /// - 拒む: オブジェクトのポインタでないか参照が 0 なら `None`
+    /// - 後: [`SharedObjects::release`] の答えと、最後だったなら種類と状態 @test(faces_share_one_reference_count)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32) -> Option<(Dropped, Option<K>)>)]
+    pub(in crate::win) fn release_kind(&mut self, addr: u32) -> Option<(Dropped, Option<K>)> {
         let id = *self.owners.get(&addr)?;
         let body = self.bodies.get_mut(&id)?;
         match released(body.refs)? {
             Released::Left(left) => {
                 body.refs = left.get();
-                Some(Dropped::Left(left.get()))
+                Some((Dropped::Left(left.get()), None))
             }
             Released::Last => {
                 let faces: Vec<u32> = body.faces.values().copied().collect();
-                self.bodies.remove(&id);
+                let kind = self.bodies.remove(&id).map(|body| body.kind);
                 for face in &faces {
                     self.owners.remove(face);
                 }
-                Some(Dropped::Last(faces))
+                Some((Dropped::Last(faces), kind))
             }
         }
     }
@@ -217,6 +243,7 @@ mod tests {
         assert_eq!(objects.face(0x100, 1), None);
         assert!(objects.add_face(0x100, 1, 0x110).is_ok());
         assert_eq!((objects.face(0x110, 0), objects.face(0x110, 1)), (Some(0x100), Some(0x110)));
+        assert_eq!((objects.face_at(0x100), objects.face_at(0x110), objects.face_at(0x300)), (Some(0), Some(1), None));
         assert!(matches!(objects.add_ref(0x110, state("無い")), Ok(2)));
         if let Some(kind) = objects.kind_mut(0x110) {
             *kind = 'c';
@@ -227,6 +254,9 @@ mod tests {
         assert_eq!(objects.release(0x110), Some(Dropped::Last(vec![0x100, 0x110])));
         assert_eq!((objects.kind(0x100), objects.kind(0x110), objects.kind(0x200)), (None, None, Some('b')));
         assert_eq!(objects.release(0x100), None);
+        assert!(objects.add_ref(0x200, state("無い")).is_ok());
+        assert_eq!(objects.release_kind(0x200), Some((Dropped::Left(1), None)));
+        assert_eq!(objects.release_kind(0x200), Some((Dropped::Last(vec![0x200]), Some('b'))));
         assert!(objects.add_ref(0x100, state("無い")).is_err());
         assert!(objects.add_face(0x100, 2, 0x120).is_err());
     }
