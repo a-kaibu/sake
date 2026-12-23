@@ -199,9 +199,10 @@ sake win::kernel32::open::tests::every_disposition_has_one_meaning
 sake win::kernel32::park::tests::a_thread_that_gives_up_leaves_the_line
 sake win::kernel32::park::tests::an_ended_thread_leaves_every_line
 sake win::kernel32::park::tests::waking_takes_threads_in_line
-sake win::kernel32::pipe::duct::tests::a_finished_input_ends
-sake win::kernel32::pipe::duct::tests::an_ended_thread_leaves_its_work
-sake win::kernel32::pipe::duct::tests::pipes_follow_the_model
+sake win::kernel32::pipe::link::tests::a_finished_input_ends
+sake win::kernel32::pipe::link::tests::a_model_agrees
+sake win::kernel32::pipe::link::tests::messages_keep_their_edges
+sake win::kernel32::pipe::names::tests::pipe_names_read_like_windows
 sake win::kernel32::ports::tests::a_full_port_waits_for_a_worker_to_block
 sake win::kernel32::ports::tests::a_waiter_that_gives_up_runs_again
 sake win::kernel32::ports::tests::an_ended_worker_makes_room
@@ -2877,6 +2878,12 @@ sake::guests noghost::any_working_host_matches_windows
 sake::guests noghost::the_default_host_matches_windows
 sake::guests notify::any_working_host_matches_windows
 sake::guests notify::the_default_host_matches_windows
+sake::guests npmessage::any_working_host_matches_windows
+sake::guests npmessage::the_default_host_matches_windows
+sake::guests npname::any_working_host_matches_windows
+sake::guests npname::the_default_host_matches_windows
+sake::guests npstate::any_working_host_matches_windows
+sake::guests npstate::the_default_host_matches_windows
 sake::guests nuldevice::any_working_host_matches_windows
 sake::guests nuldevice::the_default_host_matches_windows
 sake::guests oemchar::any_working_host_matches_windows

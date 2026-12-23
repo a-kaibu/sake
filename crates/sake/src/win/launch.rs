@@ -103,7 +103,7 @@ impl Windows {
     pub(super) fn standard_input(&mut self, stdin: crate::run::Stdin<'_>) -> Object {
         match stdin {
             crate::run::Stdin::Nul => Object::Null,
-            crate::run::Stdin::Pipe(bytes) => Object::Pipe(self.kernel32.pipes.input(bytes)),
+            crate::run::Stdin::Pipe(bytes) => Object::Pipe(self.kernel32.pipes.finished_input(bytes)),
         }
     }
 

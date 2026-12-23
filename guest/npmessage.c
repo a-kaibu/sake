@@ -255,7 +255,7 @@ static void others(void) {
     wrong[1] = CreateEventA(NULL, TRUE, FALSE, NULL);
     wrong[2] = CreateFileA("sake_np.tmp", READ_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
     wrong[3] = INVALID_HANDLE_VALUE;
-    wrong[4] = CreateFileA("NUL", READ_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
+    wrong[4] = GetStdHandle((DWORD)-10);
     put("== others\r\n");
     for (i = 0; i < 5u; i++) {
         put_dec(i);

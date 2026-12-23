@@ -8,6 +8,7 @@ use super::{EndKey, Family, LinkKey, Pipes, Rights};
 use crate::end::End;
 use crate::guest::{Va, host_len};
 use crate::host::FoldedPath;
+use crate::run::CodePage;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
 use crate::win::cases::Kernel32Case;
@@ -16,7 +17,7 @@ use crate::win::error::{INVALID_HANDLE_VALUE, WinError};
 use crate::win::handles::Object;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::path::{MAX_PATH_CHARS, PathError, decode};
-use crate::win::Reply;
+use crate::win::{Reply, state};
 
 /// 関数の表。
 pub static APIS: [Api; 1] = [api!(Kernel32, "CreateNamedPipeA", create_named_pipe_a)];
@@ -51,7 +52,8 @@ const LOCAL: u32 = 8;
 /// CreateNamedPipe の開き方・作り・数の引数を確かめる。
 ///
 /// # 契約
-/// - 後: 向きが無いか、知らないビットか、バイトのパイプのメッセージの読み方か、1 から 255 の外の数なら ERROR_INVALID_PARAMETER、ACCESS_SYSTEM_SECURITY なら ERROR_PRIVILEGE_NOT_HELD、他は `None` @kani(named_pipe_arguments) @test(sake::guests npname::the_default_host_matches_windows)
+/// - 拒む: 作れる引数なら `None`
+/// - 後: 向きが無いか、知らないビットか、バイトのパイプのメッセージの読み方か、1 から 255 の外の数なら ERROR_INVALID_PARAMETER、ACCESS_SYSTEM_SECURITY なら ERROR_PRIVILEGE_NOT_HELD @kani(named_pipe_arguments) @test(sake::guests npname::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 引数はどの値でも (ビットを見るだけ)
 #[flux_rs::spec(fn(u32, u32, u32) -> Option<WinError>)]
@@ -125,22 +127,13 @@ const fn opened(how: u32) -> Option<WinError> {
 }
 
 impl Pipes {
-    /// `name` の名前の、サーバーの端の開いているパイプ (作った順)。
-    ///
-    /// # 契約
-    /// - 後: 名前が同じで、サーバーの端の開いているもの @test(sake::guests npname::the_default_host_matches_windows)
-    fn under<'pipes>(&'pipes self, name: &'pipes FoldedPath) -> impl Iterator<Item = (LinkKey, &'pipes super::Pipe)> {
-        self.links.iter().filter(move |(_, pipe)| pipe.served && pipe.name.as_ref() == Some(name)).map(|(key, pipe)| (*key, pipe))
-    }
-
     /// `name` の名前に、向き `(inward, outward)` のパイプを作れるか。もうある名前なら、最初のパイプの作り。
     ///
     /// # 契約
     /// - 拒む: 作れる数を使いきっていれば ERROR_PIPE_BUSY、`first` か、向きが最初のパイプと違えば ERROR_ACCESS_DENIED
     /// - 後: 同じ名前のパイプがあればその作り、無ければ `None` @test(sake::guests npname::the_default_host_matches_windows)
     fn room_for(&self, name: &FoldedPath, first: bool, ways: (bool, bool)) -> Result<Result<Option<Family>, WinError>, End> {
-        let Some((_, pipe)) = self.under(name).next() else { return Ok(Ok(None)) };
-        let family = pipe.family;
+        let Some(family) = self.links.values().find(|pipe| pipe.served && pipe.name.as_ref() == Some(name)).map(|pipe| pipe.family) else { return Ok(Ok(None)) };
         Ok(if self.instances(family)? >= family.most {
             Err(super::PIPE_BUSY)
         } else if first || (family.inward, family.outward) != ways {
@@ -150,21 +143,27 @@ impl Pipes {
         })
     }
 
-    /// `name` の名前の、相手を待っている最初のパイプに、権利 `rights` でつなぐ。
+    /// `name` の名前の、権利 `rights` でつなげる、相手を待っている最初のパイプ。
     ///
     /// # 契約
     /// - 拒む: 名前が無ければ ERROR_FILE_NOT_FOUND、流れない向きの権利を求めれば ERROR_ACCESS_DENIED、待っているパイプが無ければ ERROR_PIPE_BUSY
-    /// - 後: つながった端 @test(sake::guests npstate::the_default_host_matches_windows) @test(sake::guests npname::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    fn enter(&mut self, name: &FoldedPath, rights: Rights) -> Result<(LinkKey, EndKey), WinError> {
-        let Some((_, pipe)) = self.under(name).next() else { return Err(WinError::FILE_NOT_FOUND) };
-        let family = pipe.family;
+    /// - 後: 待っているもののうち最初に作ったもの @test(sake::guests npstate::the_default_host_matches_windows) @test(sake::guests npname::the_default_host_matches_windows)
+    fn free(&self, name: &FoldedPath, rights: Rights) -> Result<LinkKey, WinError> {
+        let mut family = None;
+        let mut free = None;
+        for (key, pipe) in &self.links {
+            if pipe.served && pipe.name.as_ref() == Some(name) {
+                family = family.or(Some(pipe.family));
+                if pipe.link.stage() == Stage::Listening {
+                    free = free.or(Some(*key));
+                }
+            }
+        }
+        let Some(family) = family else { return Err(WinError::FILE_NOT_FOUND) };
         if rights.has(Rights::READ) && !family.outward || rights.has(Rights::WRITE) && !family.inward {
             return Err(WinError::ACCESS_DENIED);
         }
-        let free = self.under(name).find(|(_, pipe)| pipe.link.stage() == Stage::Listening).map(|(key, _)| key);
-        free.and_then(|key| Some((key, self.join(key, rights)?))).ok_or(super::PIPE_BUSY)
+        free.ok_or(super::PIPE_BUSY)
     }
 }
 
@@ -230,7 +229,10 @@ fn create_named_pipe_a(ctx: &mut Ctx<'_, '_, Kernel32>, [name, open, mode, most,
 /// # 契約
 /// - 拒む: 文字にできない名前と [`place`] の拒む名前
 /// - 後: [`place`] の答え @test(sake::guests npname::the_default_host_matches_windows)
-fn placed(bytes: &[u8], code_page: crate::run::CodePage) -> Result<Place, Kernel32Case> {
+///
+/// 篩型で絞らない: 名前はどのバイト列でも (読み取るだけ)
+#[flux_rs::spec(fn(&[u8], CodePage) -> Result<Place, Kernel32Case>)]
+fn placed(bytes: &[u8], code_page: CodePage) -> Result<Place, Kernel32Case> {
     match decode(bytes, code_page).and_then(|units| place(&units)) {
         Ok(place) => Ok(place),
         Err(PathError::Unsupported(case)) => Err(case),
@@ -289,8 +291,9 @@ pub(in crate::win::kernel32) fn open(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'sta
     }
     let rights = asked(access).ok_or(unsupported(api, Kernel32Case::OtherAccess))?;
     let (dll, _, env) = ctx.parts();
-    match dll.pipes.enter(&name, rights) {
-        Ok((key, end)) => {
+    match dll.pipes.free(&name, rights) {
+        Ok(key) => {
+            let end = dll.pipes.join(key, rights).ok_or(state("待っているパイプが無い"))?;
             super::advance(dll, env, key, None)?;
             given(ctx, end, inherit, error).map(Some)
         }

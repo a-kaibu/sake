@@ -246,6 +246,9 @@ impl Pipes {
     /// # 契約
     /// - 後: 権利 `rights` のサーバーの端がある。ハンドルの数は 1 @test(sake::guests npname::the_default_host_matches_windows)
     /// - 変える: self.ends, self.links, self.next
+    ///
+    /// 篩型で絞らない: 値はどの値でも (比べて渡すだけ)
+    #[flux_rs::spec(fn(&mut Pipes, Link, Family, Option<FoldedPath>, [u32; 2], Rights) -> EndKey)]
     fn serve(&mut self, link: Link, family: Family, name: Option<FoldedPath>, sizes: [u32; 2], rights: Rights) -> EndKey {
         let key = LinkKey(self.fresh());
         self.links.insert(key, Pipe { link, name, family, sizes, served: true, client: None });
@@ -271,6 +274,9 @@ impl Pipes {
     /// - 後: つながった端 @test(sake::guests npstate::the_default_host_matches_windows)
     /// - 変える: self
     fn join(&mut self, key: LinkKey, rights: Rights) -> Option<EndKey> {
+        if !self.links.contains_key(&key) {
+            return None;
+        }
         let end = self.open(key, Side::Client, rights);
         let pipe = self.links.get_mut(&key)?;
         pipe.link.join(true);
@@ -283,7 +289,10 @@ impl Pipes {
     /// # 契約
     /// - 後: 読む端は `bytes` を読み終えると ERROR_BROKEN_PIPE @test(sake::guests stdinpipe::the_default_host_matches_windows)
     /// - 変える: self
-    pub(in crate::win) fn input(&mut self, bytes: &[u8]) -> EndKey {
+    ///
+    /// 篩型で絞らない: 読ませるバイトはどの長さでも (写すだけ)
+    #[flux_rs::spec(fn(&mut Pipes, &[u8]) -> EndKey)]
+    pub(in crate::win) fn finished_input(&mut self, bytes: &[u8]) -> EndKey {
         let family = self.nameless();
         self.serve(Link::ended(bytes), family, None, [DEFAULT_ROOM; 2], READ_END)
     }
@@ -403,7 +412,7 @@ impl Pipes {
     /// - 拒む: 開いていなければ内部の不変条件の違反
     /// - 後: 最後のハンドルなら端は無くなり、相手の端で待つ呼び出しが済む @test(sake::guests pipe::the_default_host_matches_windows) @test(sake::guests npstate::the_default_host_matches_windows)
     /// - 変える: self
-    /// - 失敗: 何も変えない
+    /// - 失敗: 変えうる self — 端を外した後で、指すパイプの無いことが分かる
     fn closed(&mut self, end: EndKey) -> Result<Option<LinkKey>, End> {
         let joined = self.joined(end).map(|(key, side, _)| (key, side));
         let open = self.ends.get_mut(&end).ok_or(state("閉じるハンドルの指すパイプの端が無い"))?;
@@ -427,6 +436,9 @@ impl Pipes {
     /// # 契約
     /// - 拒む: つながりから外れていれば内部の不変条件の違反
     /// - 後: 作り・大きさ・数か、読み方と待ち方 `mode` と開いているサーバーの端の数 @test(sake::guests npname::the_default_host_matches_windows) @test(sake::guests npmessage::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 値はどの値でも (比べて渡すだけ)
+    #[flux_rs::spec(fn(&Pipes, EndKey, Mode, Asked) -> Result<[(u32, u32); 4], End>)]
     fn told(&self, end: EndKey, mode: Mode, asked: Asked) -> Result<[(u32, u32); 4], End> {
         let (_, side, pipe) = self.joined(end).ok_or(state("問い合わせた端のつながりが無い"))?;
         Ok(match asked {

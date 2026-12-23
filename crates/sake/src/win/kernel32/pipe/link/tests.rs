@@ -45,7 +45,8 @@ struct Model {
 impl Model {
     /// 一つだけ進める。どちらの端の先頭も進めなければ `None`。
     fn step(&mut self, room: usize) -> Option<(u64, Done)> {
-        if let Some((ticket, len)) = self.stalled {
+        let stalled = self.stalled;
+        if let Some((ticket, len)) = stalled {
             if self.stream.len() <= room || !self.stream.iter().any(|(_, by)| *by == ticket) {
                 self.stalled = None;
                 self.writing.remove(0);
@@ -196,7 +197,7 @@ proptest! {
                 Op::Peek(_) | Op::Flush | Op::Close(_) | Op::Cancel(_) => {}
             }
             for (_, done) in answers(&mut link) {
-                match done {
+                match done.clone() {
                     Done::Read(bytes, more) => {
                         got.last_mut().unwrap().extend(bytes);
                         if !more {
@@ -204,7 +205,9 @@ proptest! {
                         }
                     }
                     Done::Wrote(_) => {}
-                    other => prop_assert!(false, "{other:?}"),
+                    Done::Fine | Done::Peeked { .. } | Done::Looked(_) | Done::Refused(_) | Done::Failed(_) => {
+                        prop_assert!(false, "{done:?}");
+                    }
                 }
             }
             prop_assert!(!nowait || link.held(Side::Server) <= room);

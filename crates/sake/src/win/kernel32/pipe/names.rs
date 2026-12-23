@@ -5,7 +5,7 @@
 use crate::host::{FoldedPath, HostPath};
 use crate::text::Wtf8;
 use crate::win::cases::Kernel32Case;
-use crate::win::kernel32::path::{BACKSLASH, COLON, DOT, PathError, SPACE, is_device, separator};
+use crate::win::kernel32::path::{BACKSLASH, COLON, DOT, PathError, SPACE, ascii_eq, is_device, separator};
 
 /// `?` の UTF-16 の単位。
 const QUESTION: u16 = 0x3F;
@@ -25,22 +25,14 @@ pub(super) enum Place {
     Elsewhere,
 }
 
-/// `\` だけを区切りとする UTF-16 の単位か。
-///
-/// # 契約
-/// - 後: `\` か @test(pipe_names_read_like_windows)
-///
-/// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
-#[flux_rs::spec(fn(u16) -> bool)]
-const fn backslash(unit: u16) -> bool {
-    unit == BACKSLASH
-}
-
 /// 名前 `text` の指す所。
 ///
 /// # 契約
 /// - 拒む: 途中の部分が点か空白で終わる名前と、パイプの他の、コロンを含むか DOS の装置の名前で始まる装置は測っていない
 /// - 後: 装置の名前空間なら、最初の部分が `pipe` かで分ける。`\\localhost\pipe\` の下は [`Place::Host`]、他は [`Place::Elsewhere`] @test(pipe_names_read_like_windows) @test(sake::guests npname::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 名前はどの単位の列でも (分けて比べるだけ)
+#[flux_rs::spec(fn(&[u16]) -> Result<Place, PathError>)]
 pub(super) fn place(text: &[u16]) -> Result<Place, PathError> {
     let doubled = text.first().copied().is_some_and(separator) && text.get(1).copied().is_some_and(separator);
     if !doubled {
@@ -48,13 +40,15 @@ pub(super) fn place(text: &[u16]) -> Result<Place, PathError> {
     }
     let marked = text.get(3).copied().is_some_and(separator);
     let exact = text.get(..4) == Some(&[BACKSLASH, BACKSLASH, QUESTION, BACKSLASH]);
+    if exact {
+        return device(&spread(text.get(4..).unwrap_or_default(), true));
+    }
     match text.get(2) {
-        _ if exact => Ok(device(&spread(text.get(4..).unwrap_or_default(), backslash))?),
-        Some(&(DOT | QUESTION)) if marked => Ok(device(&folded_parts(text.get(4..).unwrap_or_default())?)?),
+        Some(&(DOT | QUESTION)) if marked => device(&folded_parts(text.get(4..).unwrap_or_default())?),
         _ => {
             let parts = folded_parts(text.get(2..).unwrap_or_default())?;
             Ok(match parts.split_first() {
-                Some((host, rest)) if named(host, b"localhost") => match device(rest)? {
+                Some((host, rest)) if ascii_eq(host, b"localhost") => match device(rest)? {
                     Place::Pipe(name) => Place::Host(name),
                     Place::Host(_) | Place::Root | Place::Device(_) | Place::Elsewhere => Place::Elsewhere,
                 },
@@ -64,12 +58,15 @@ pub(super) fn place(text: &[u16]) -> Result<Place, PathError> {
     }
 }
 
-/// `text` を区切り `cut` で分ける。
+/// `text` を区切りで分ける。`exact` なら `/` は区切りでない。
 ///
 /// # 契約
 /// - 後: 部分をつなぐと区切りを除いた `text` になる @test(pipe_names_read_like_windows)
-fn spread(text: &[u16], cut: fn(u16) -> bool) -> Vec<Vec<u16>> {
-    text.split(|unit| cut(*unit)).map(<[u16]>::to_vec).collect()
+///
+/// 篩型で絞らない: 名前はどの単位の列でも (分けて比べるだけ)
+#[flux_rs::spec(fn(&[u16], bool) -> Vec<Vec<u16>>)]
+fn spread(text: &[u16], exact: bool) -> Vec<Vec<u16>> {
+    text.split(|unit| if exact { *unit == BACKSLASH } else { separator(*unit) }).map(<[u16]>::to_vec).collect()
 }
 
 /// `text` の部分。
@@ -77,10 +74,13 @@ fn spread(text: &[u16], cut: fn(u16) -> bool) -> Vec<Vec<u16>> {
 /// # 契約
 /// - 拒む: 途中の部分が点か空白で終わる名前は測っていない
 /// - 後: `.` と空の部分を除き、`..` で一つ戻し、終わりの点と空白を捨てた部分。区切りで終わる名前の後には空の部分がある @test(pipe_names_read_like_windows)
+///
+/// 篩型で絞らない: 名前はどの単位の列でも (分けて比べるだけ)
+#[flux_rs::spec(fn(&[u16]) -> Result<Vec<Vec<u16>>, PathError>)]
 fn folded_parts(text: &[u16]) -> Result<Vec<Vec<u16>>, PathError> {
     let mut parts: Vec<Vec<u16>> = Vec::new();
     let mut open = false;
-    let all = spread(text, separator);
+    let all = spread(text, false);
     let last = all.len().saturating_sub(1);
     for (at, part) in all.into_iter().enumerate() {
         open = false;
@@ -103,22 +103,17 @@ fn folded_parts(text: &[u16]) -> Result<Vec<Vec<u16>>, PathError> {
     Ok(parts)
 }
 
-/// ASCII の名前 `name` か (大文字と小文字を区別しない)。
-///
-/// # 契約
-/// - 後: 大文字と小文字の違いを除いて同じか @test(pipe_names_read_like_windows)
-fn named(part: &[u16], name: &[u8]) -> bool {
-    part.len() == name.len() && part.iter().zip(name).all(|(unit, byte)| u8::try_from(*unit).is_ok_and(|unit| unit.eq_ignore_ascii_case(byte)))
-}
-
 /// 装置の名前空間の部分 `parts` の指す所。
 ///
 /// # 契約
 /// - 拒む: コロンを含むか DOS の装置の名前で始まる、パイプでない装置は測っていない
 /// - 後: 最初の部分が `pipe` なら、続く名前があれば [`Place::Pipe`]、無ければ [`Place::Root`]。他は [`Place::Device`] @test(pipe_names_read_like_windows)
+///
+/// 篩型で絞らない: 名前はどの単位の列でも (分けて比べるだけ)
+#[flux_rs::spec(fn(&[Vec<u16>]) -> Result<Place, PathError>)]
 fn device(parts: &[Vec<u16>]) -> Result<Place, PathError> {
     let Some((first, rest)) = parts.split_first() else { return Ok(Place::Device(false)) };
-    if named(first, b"pipe") {
+    if ascii_eq(first, b"pipe") {
         return Ok(if rest.iter().all(Vec::is_empty) { Place::Root } else { Place::Pipe(HostPath::new(rest.iter().map(|part| Wtf8::from_units(part)).collect()).folded()) });
     }
     if first.contains(&COLON) || is_device(first) {
@@ -144,12 +139,10 @@ mod tests {
         for text in [r"\\.\pipe\sake", r"\\.\PIPE\SAKE", "//./pipe/sake", r"\\?\pipe\sake", r"\\.\pipe\sake. ", r"\\.\pipe\a\..\sake"] {
             assert_eq!(at(text), pipe(&["sake"]), "{text}");
         }
-        assert_eq!(at(r"\\.\pipe\sake/two"), at(r"\\.\pipe\SaKe\TwO"));
-        assert_eq!(at(r"\\.\pipe\a\.\\sake"), pipe(&["a", "sake"]));
-        assert_eq!(at(r"\\.\pipe\sake\"), pipe(&["sake", ""]));
-        assert_eq!(at(r"\\?\pipe\sake/two"), pipe(&["sake/two"]));
-        assert_eq!(at(r"\\?\pipe\sake. "), pipe(&["sake. "]));
-        assert_eq!(at(r"\\?\pipe\a\..\sake"), pipe(&["a", "..", "sake"]));
+        let folded: [(&str, &[&str]); 6] = [(r"\\.\pipe\SaKe/TwO", &["sake", "two"]), (r"\\.\pipe\a\.\\sake", &["a", "sake"]), (r"\\.\pipe\sake\", &["sake", ""]), (r"\\?\pipe\sake/two", &["sake/two"]), (r"\\?\pipe\sake. ", &["sake. "]), (r"\\?\pipe\a\..\sake", &["a", "..", "sake"])];
+        for (text, parts) in folded {
+            assert_eq!(at(text), pipe(parts), "{text}");
+        }
         assert!(matches!(at(r"\\localhost\pipe\sake"), Place::Host(_)));
         for text in [r"\\.\pipe", r"\\.\pipe\"] {
             assert_eq!(at(text), Place::Root, "{text}");
@@ -160,7 +153,8 @@ mod tests {
         for text in ["sake.pipe", r"C:\sake", r"\sake", r"\\other\pipe\sake", r"\\", ""] {
             assert_eq!(at(text), Place::Elsewhere, "{text}");
         }
-        assert!(place(&r"\\.\C:\sake".encode_utf16().collect::<Vec<u16>>()).is_err());
-        assert!(place(&r"\\.\pipe\a.\sake".encode_utf16().collect::<Vec<u16>>()).is_err());
+        for text in [r"\\.\C:\sake", r"\\.\pipe\a.\sake"] {
+            assert!(place(&text.encode_utf16().collect::<Vec<u16>>()).is_err(), "{text}");
+        }
     }
 }

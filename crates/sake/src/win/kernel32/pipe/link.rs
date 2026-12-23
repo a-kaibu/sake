@@ -104,7 +104,7 @@ struct Piece {
 
 /// 一つの向きの流れ。
 #[derive(Debug)]
-struct Flow {
+struct Conduit {
     /// 待たずに置けるバイトの数。
     room: usize,
     /// 読まれていないもの (書かれた順)。
@@ -135,9 +135,9 @@ pub(in crate::win) struct Link {
     message: bool,
     stage: Stage,
     /// クライアントからサーバーへの流れ。
-    inward: Flow,
+    inward: Conduit,
     /// サーバーからクライアントへの流れ。
-    outward: Flow,
+    outward: Conduit,
     server: Post,
     client: Post,
     /// つながるのを待つ呼び出し。
@@ -160,11 +160,13 @@ const fn fits(held: usize, len: usize, room: usize) -> bool {
     }
 }
 
-impl Flow {
+impl Conduit {
     /// 置ける量 `room` の空の流れ。
     ///
     /// # 契約
     /// - 後: 何も置いてなく、待つ呼び出しも無い @test(a_model_agrees)
+    ///
+    /// 篩型で絞らない: 置ける量はどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(usize) -> Self)]
     const fn new(room: usize) -> Self {
         Self { room, pieces: VecDeque::new(), readers: VecDeque::new(), flushes: Vec::new() }
@@ -174,6 +176,9 @@ impl Flow {
     ///
     /// # 契約
     /// - 後: 置いてあるまとまりの長さの和 @test(a_model_agrees)
+    ///
+    /// 篩型で絞らない: 大きさと数はどの値でも (数えるだけ)
+    #[flux_rs::spec(fn(&Conduit) -> usize)]
     fn held(&self) -> usize {
         self.pieces.iter().map(|piece| piece.bytes.len()).sum()
     }
@@ -192,6 +197,9 @@ impl Flow {
     /// - 拒む: 何も置いてなければ `None`
     /// - 後: `whole` ならまとまりを一つまで (読み残せば真を添える)、そうでなければ区切りを越えて読む。置ける所へ収まった書き込みと、流しきった呼び出しの答えを `done` に足す @test(a_model_agrees)
     /// - 変える: self, done
+    ///
+    /// 篩型で絞らない: 大きさと数はどの値でも (数えるだけ)
+    #[flux_rs::spec(fn(&mut Conduit, usize, bool, &mut Vec<(Ticket, Done)>) -> Option<(Vec<u8>, bool)>)]
     fn take(&mut self, most: usize, whole: bool, done: &mut Vec<(Ticket, Done)>) -> Option<(Vec<u8>, bool)> {
         let mut bytes = Vec::new();
         let mut first = true;
@@ -245,6 +253,9 @@ impl Flow {
     /// # 契約
     /// - 後: 待つ読みに順に渡し (`whole` の読みに入りきらない残りは次へ続く)、残りを置く。収まれば書いた数、収まらなければ `nowait` なら置かずに渡した数を答え、そうでなければ置いて待つ。`asker` が無ければ収まらなくても置くだけ @test(a_model_agrees)
     /// - 変える: self, done
+    ///
+    /// 篩型で絞らない: 書くバイトはどの長さでも (写すだけ)
+    #[flux_rs::spec(fn(&mut Conduit, Option<Ticket>, &[u8], (bool, bool, bool), &mut Vec<(Ticket, Done)>))]
     fn put(&mut self, asker: Option<Ticket>, bytes: &[u8], (message, whole, nowait): (bool, bool, bool), done: &mut Vec<(Ticket, Done)>) {
         let mut rest = bytes;
         // 区切りの無いパイプの空の書き込みは、何も起こさない。
@@ -323,14 +334,17 @@ impl Link {
     ///
     /// # 契約
     /// - 後: サーバーの端だけがある @test(a_model_agrees)
+    ///
+    /// 篩型で絞らない: 置ける量はどの値でも (覚えるだけ)
     #[must_use]
+    #[flux_rs::spec(fn(bool, [usize; 2], Mode, bool) -> Link)]
     pub(in crate::win) fn new(message: bool, rooms: [usize; 2], mode: Mode, serial: bool) -> Self {
         let [inward, outward] = rooms;
         Self {
             message,
             stage: Stage::Listening,
-            inward: Flow::new(inward),
-            outward: Flow::new(outward),
+            inward: Conduit::new(inward),
+            outward: Conduit::new(outward),
             server: Post { serial, mode, ..Post::default() },
             client: Post::default(),
             listeners: Vec::new(),
@@ -342,7 +356,10 @@ impl Link {
     ///
     /// # 契約
     /// - 後: サーバーの端は `bytes` を読み終えると ERROR_BROKEN_PIPE @test(a_finished_input_ends)
+    ///
+    /// 篩型で絞らない: 読ませるバイトはどの長さでも (写すだけ)
     #[must_use]
+    #[flux_rs::spec(fn(&[u8]) -> Link)]
     pub(in crate::win) fn ended(bytes: &[u8]) -> Self {
         let mut link = Self::new(false, [bytes.len(), 0], Mode::default(), true);
         link.inward.put(None, bytes, (false, false, false), &mut link.done);
@@ -375,7 +392,7 @@ impl Link {
     ///
     /// # 契約
     /// - 後: サーバーなら `inward`、クライアントなら `outward` @test(a_model_agrees)
-    const fn incoming(&self, side: Side) -> &Flow {
+    const fn incoming(&self, side: Side) -> &Conduit {
         match side {
             Side::Server => &self.inward,
             Side::Client => &self.outward,
@@ -386,7 +403,8 @@ impl Link {
     ///
     /// # 契約
     /// - 後: 読む流れ、書く流れ、`done` @test(a_model_agrees)
-    const fn flows(&mut self, side: Side) -> (&mut Flow, &mut Flow, &mut Vec<(Ticket, Done)>) {
+    /// - 変える: self
+    const fn flows(&mut self, side: Side) -> (&mut Conduit, &mut Conduit, &mut Vec<(Ticket, Done)>) {
         match side {
             Side::Server => (&mut self.inward, &mut self.outward, &mut self.done),
             Side::Client => (&mut self.outward, &mut self.inward, &mut self.done),
@@ -397,6 +415,7 @@ impl Link {
     ///
     /// # 契約
     /// - 後: その端の並び @test(a_model_agrees)
+    /// - 変える: self
     const fn post(&mut self, side: Side) -> &mut Post {
         match side {
             Side::Server => &mut self.server,
@@ -408,7 +427,10 @@ impl Link {
     ///
     /// # 契約
     /// - 後: 読む流れに置いてあるバイトの数 @test(sake::guests npstate::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 大きさと数はどの値でも (数えるだけ)
     #[must_use]
+    #[flux_rs::spec(fn(&Link, Side) -> usize)]
     pub(in crate::win) fn held(&self, side: Side) -> usize {
         self.incoming(side).held()
     }
@@ -579,6 +601,9 @@ impl Link {
     /// - 拒む: 待ち始めたら `None`
     /// - 後: 置いてあるものを読む。何も無ければ、相手が閉じていれば ERROR_BROKEN_PIPE、待たない端は ERROR_NO_DATA @test(a_model_agrees) @test(sake::guests npstate::the_default_host_matches_windows)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 大きさと数はどの値でも (数えるだけ)
+    #[flux_rs::spec(fn(&mut Link, Side, Ticket, usize) -> Option<Done>)]
     fn read(&mut self, side: Side, ticket: Ticket, most: usize) -> Option<Done> {
         if let Some(refused) = self.unready() {
             return Some(refused);
@@ -602,8 +627,11 @@ impl Link {
     ///
     /// # 契約
     /// - 拒む: 待ち始めたか、答えを `done` に足したら `None`
-    /// - 後: 相手が閉じていれば ERROR_NO_DATA、他は [`Flow::put`] @test(a_model_agrees) @test(sake::guests npstate::the_default_host_matches_windows)
+    /// - 後: 相手が閉じていれば ERROR_NO_DATA、他は [`Conduit::put`] @test(a_model_agrees) @test(sake::guests npstate::the_default_host_matches_windows)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 書くバイトはどの長さでも (写すだけ)
+    #[flux_rs::spec(fn(&mut Link, Side, Ticket, &[u8]) -> Option<Done>)]
     fn write(&mut self, side: Side, ticket: Ticket, bytes: &[u8]) -> Option<Done> {
         if let Some(refused) = self.unready() {
             return Some(refused);
@@ -618,8 +646,11 @@ impl Link {
     /// つながった相手へ書く。
     ///
     /// # 契約
-    /// - 後: [`Flow::put`] に従う。待つ読みの読み方は相手の端の今の設定 @test(a_model_agrees)
+    /// - 後: [`Conduit::put`] に従う。待つ読みの読み方は相手の端の今の設定 @test(a_model_agrees)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 書くバイトはどの長さでも (写すだけ)
+    #[flux_rs::spec(fn(&mut Link, Side, Option<Ticket>, &[u8]))]
     fn pour(&mut self, side: Side, asker: Option<Ticket>, bytes: &[u8]) {
         let other = match side {
             Side::Server => Side::Client,
@@ -636,6 +667,9 @@ impl Link {
     /// - 拒む: 返事を待ち始めたら `None`
     /// - 後: メッセージを読む端でつながっていなければ ERROR_BAD_PIPE。読んでいないものか待つ読みがあれば受け付けた後の ERROR_PIPE_BUSY。書いたものは置ける量を超えても置き、待たない端でも返事を待つ @test(sake::guests npmessage::the_default_host_matches_windows) @test(sake::guests npstate::the_default_host_matches_windows)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 書くバイトと読む量はどの長さでも (写すだけ)
+    #[flux_rs::spec(fn(&mut Link, Side, Ticket, &[u8], usize) -> Option<Done>)]
     fn trade(&mut self, side: Side, ticket: Ticket, bytes: &[u8], most: usize) -> Option<Done> {
         if self.stage != Stage::Connected || !self.mode(side).message {
             return Some(Done::Refused(Status::InvalidPipeState));
@@ -653,6 +687,9 @@ impl Link {
     ///
     /// # 契約
     /// - 後: つながっていなければ ERROR_BAD_PIPE、相手が閉じて何も無ければ ERROR_BROKEN_PIPE。メッセージのパイプは初めの一つだけ、バイトのパイプは続けて見る @test(a_model_agrees) @test(sake::guests npmessage::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 大きさと数はどの値でも (数えるだけ)
+    #[flux_rs::spec(fn(&Link, Side, usize) -> Done)]
     fn peek(&self, side: Side, most: usize) -> Done {
         match self.stage {
             Stage::Listening | Stage::Disconnected => return Done::Refused(Status::InvalidPipeState),
@@ -728,5 +765,7 @@ impl Link {
     }
 }
 
+#[cfg(kani)]
+mod proofs;
 #[cfg(test)]
 mod tests;

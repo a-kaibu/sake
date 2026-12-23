@@ -4165,6 +4165,12 @@ kani = "sort_order_follows_primary_weights"
 domain = "主の重みだけの一文字がキーに足すものは主の重みだけで違い、大文字は小文字と同じ主の重み。キーの比べ方は guest/sortkey.c の縦断試験。"
 
 [[check]]
+apis = ["kernel32!ConnectNamedPipe", "kernel32!DisconnectNamedPipe", "kernel32!FlushFileBuffers", "kernel32!ReadFile"]
+clauses = []
+kani = "pipe_rights"
+domain = "二つの権利と調べる権利の全ての u32"
+
+[[check]]
 apis = ["kernel32!ConvertFiberToThread", "kernel32!ConvertThreadToFiber", "kernel32!ConvertThreadToFiberEx", "kernel32!IsThreadAFiber"]
 clauses = []
 kani = "fiber_conversion"
@@ -4231,6 +4237,12 @@ kani = "create_file_rights"
 domain = "全ての u32 のアクセスの権利。"
 
 [[check]]
+apis = ["kernel32!CreateFileA", "kernel32!CreateNamedPipeA"]
+clauses = []
+kani = "named_pipe_rights"
+domain = "向きの全ての組と、求める権利・開き方の全ての u32"
+
+[[check]]
 apis = ["kernel32!CreateFileA"]
 clauses = []
 kani = "absent_device_names"
@@ -4259,6 +4271,12 @@ domain = "CreateFileMappingA の保護の指定の全ての 32 ビットの値�
 apis = ["kernel32!CreateIoCompletionPort", "kernel32!GetQueuedCompletionStatus", "kernel32!GetQueuedCompletionStatusEx", "kernel32!PostQueuedCompletionStatus"]
 clauses = []
 kani = "port_releases"
+
+[[check]]
+apis = ["kernel32!CreateNamedPipeA"]
+clauses = []
+kani = "named_pipe_arguments"
+domain = "開き方・作り・数の全ての u32"
 
 [[check]]
 apis = ["kernel32!CreatePipe", "kernel32!PeekNamedPipe"]
@@ -4705,6 +4723,12 @@ apis = ["kernel32!GetModuleHandleExW"]
 clauses = []
 kani = "plug_counts"
 domain = "実行中に読み込んだゲストの DLL の、全ての 32 ビットの数と印の数え方"
+
+[[check]]
+apis = ["kernel32!GetNamedPipeHandleStateA", "kernel32!GetNamedPipeInfo", "kernel32!SetNamedPipeHandleState"]
+clauses = []
+kani = "named_pipe_modes"
+domain = "読み方の全ての u32 と、端・区切り・計算機の全ての組"
 
 [[check]]
 apis = ["kernel32!GetNativeSystemInfo"]
@@ -5254,6 +5278,12 @@ apis = ["kernel32!SystemTimeToFileTime"]
 clauses = []
 kani = "system_time_fields"
 domain = "SystemTimeToFileTime の欄の確かめ方 (全 u64 の欄) と決まった日時の値。全ての日付の日の数と書き込みは guest/trialmisc.c・guest/dostime.c の縦断試験。"
+
+[[check]]
+apis = ["kernel32!TransactNamedPipe", "kernel32!WriteFile"]
+clauses = []
+kani = "pipe_placement"
+domain = "置いてある量・書く長さ・置ける量の全ての usize"
 
 [[check]]
 apis = ["kernel32!UnhandledExceptionFilter"]

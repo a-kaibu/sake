@@ -1,1 +1,228 @@
-x
+== messages
+made.server: ok=1 error=kept flags=5 out=64 in=64 most=1
+  state: ok=1 error=kept mode=2 instances=1
+made.client: ok=1 error=kept flags=4 out=64 in=64 most=1
+  state: ok=1 error=kept mode=0 instances=1
+two.write: ok=1 error=kept count=5
+two.write: ok=1 error=kept count=8
+two.peek: ok=1 error=kept count=5 available=13 left=0 [hello.......]
+two.peek short: ok=1 error=kept count=2 available=13 left=3 [he]
+two.peek none: ok=1 error=kept count=0 available=13 left=5 []
+two.read short: ok=0 error=234 count=2 [he]
+two.peek rest: ok=1 error=kept count=3 available=11 left=0 [llo.........]
+two.read rest: ok=1 error=kept count=3 [llo.........]
+two.read none: ok=0 error=234 count=0 []
+two.read exact: ok=1 error=kept count=8 [my world]
+two.peek empty: ok=1 error=kept count=0 available=0 left=0 [........]
+empty.write: ok=1 error=kept count=0
+empty.peek: ok=1 error=kept count=0 available=0 left=0 [........]
+empty.write: ok=1 error=kept count=1
+empty.peek: ok=1 error=kept count=0 available=1 left=0 [........]
+empty.read: ok=1 error=kept count=0 [........]
+empty.peek after: ok=1 error=kept count=1 available=1 left=0 [a.......]
+empty.read next: ok=1 error=kept count=1 [a.......]
+left.write: ok=1 error=kept count=6
+left.write: ok=1 error=kept count=2
+left.client reads bytes: ok=1 error=kept count=3 [abc]
+left.client messages: ok=1 error=kept
+left.client peek: ok=1 error=kept count=2 available=5 left=1 [de]
+left.client read: ok=0 error=234 count=2 [de]
+left.client bytes: ok=1 error=kept
+left.client reads across: ok=1 error=kept count=3 [fgh.........]
+across.write: ok=1 error=kept count=2
+across.write: ok=1 error=kept count=0
+across.write: ok=1 error=kept count=2
+across.peek: ok=1 error=kept count=2 available=4 left=0 [ij..........]
+across.peek short: ok=1 error=kept count=1 available=4 left=1 [i]
+across.read: ok=1 error=kept count=4 [ijkl........]
+across.peek after: ok=1 error=kept count=0 available=0 left=0 [............]
+across.messages: ok=1 error=kept
+big.write: waits
+big.peek: ok=1 error=kept count=12 available=72 left=60 [0123456789ab]
+big.read some: ok=0 error=234 count=10 [0123456789]
+big.write still: ok=1 error=kept count=72
+big.read rest: ok=1 error=kept count=62 [abcdefghijkl]
+fill.write: ok=1 error=kept count=36
+fill.write more: waits
+fill.peek: ok=1 error=kept count=0 available=72 left=36 []
+fill.read some: ok=0 error=234 count=9 [012345678]
+fill.still: ok=1 error=kept count=36
+fill.read first: ok=1 error=kept count=27 [9abcdefghijk]
+fill.read second: ok=1 error=kept count=36 [0123456789ab]
+short.read: waits
+short.write: ok=1 error=kept count=6
+short.read done: ok=0 error=234 count=3 [abc]
+short.peek: ok=1 error=kept count=3 available=3 left=0 [def.....]
+short.read rest: ok=1 error=kept count=3 [def.....]
+none.read: waits
+none.write: ok=1 error=kept count=3
+none.read done: ok=0 error=234 count=0 []
+none.rest: ok=1 error=kept count=3 [abc.....]
+close.write: ok=1 error=kept count=3
+close.write: ok=1 error=kept count=0
+close.write: ok=1 error=kept count=3
+close.peek: ok=1 error=kept count=3 available=6 left=0 [one.....]
+close.read: ok=0 error=234 count=1 [o]
+close.read: ok=1 error=kept count=2 [ne......]
+close.read: ok=1 error=kept count=0 [........]
+close.read: ok=1 error=kept count=3 [two.....]
+close.read: ok=0 error=109 count=0 [........]
+== modes
+0 bytes.set: ok=1 error=kept
+ client: ok=1 error=kept flags=0 out=64 in=64 most=1
+  state: ok=1 error=kept mode=0 instances=1
+1 bytes.set: ok=1 error=kept
+ client: ok=1 error=kept flags=0 out=64 in=64 most=1
+  state: ok=1 error=kept mode=1 instances=1
+2 bytes.set: ok=0 error=87
+ client: ok=1 error=kept flags=0 out=64 in=64 most=1
+  state: ok=1 error=kept mode=1 instances=1
+3 bytes.set: ok=0 error=87
+ client: ok=1 error=kept flags=0 out=64 in=64 most=1
+  state: ok=1 error=kept mode=1 instances=1
+4 bytes.set: ok=0 error=87
+ client: ok=1 error=kept flags=0 out=64 in=64 most=1
+  state: ok=1 error=kept mode=1 instances=1
+8 bytes.set: ok=0 error=87
+ client: ok=1 error=kept flags=0 out=64 in=64 most=1
+  state: ok=1 error=kept mode=1 instances=1
+256 bytes.set: ok=0 error=87
+ client: ok=1 error=kept flags=0 out=64 in=64 most=1
+  state: ok=1 error=kept mode=1 instances=1
+0 messages.set: ok=1 error=kept
+ client: ok=1 error=kept flags=4 out=64 in=64 most=1
+  state: ok=1 error=kept mode=0 instances=1
+1 messages.set: ok=1 error=kept
+ client: ok=1 error=kept flags=4 out=64 in=64 most=1
+  state: ok=1 error=kept mode=1 instances=1
+2 messages.set: ok=1 error=kept
+ client: ok=1 error=kept flags=4 out=64 in=64 most=1
+  state: ok=1 error=kept mode=2 instances=1
+3 messages.set: ok=1 error=kept
+ client: ok=1 error=kept flags=4 out=64 in=64 most=1
+  state: ok=1 error=kept mode=3 instances=1
+4 messages.set: ok=0 error=87
+ client: ok=1 error=kept flags=4 out=64 in=64 most=1
+  state: ok=1 error=kept mode=3 instances=1
+8 messages.set: ok=0 error=87
+ client: ok=1 error=kept flags=4 out=64 in=64 most=1
+  state: ok=1 error=kept mode=3 instances=1
+256 messages.set: ok=0 error=87
+ client: ok=1 error=kept flags=4 out=64 in=64 most=1
+  state: ok=1 error=kept mode=3 instances=1
+messages.server: ok=1 error=kept flags=5 out=64 in=64 most=1
+  state: ok=1 error=kept mode=0 instances=1
+set.nothing: ok=1 error=kept
+set.local collect: ok=0 error=87
+set.local timeout: ok=0 error=87
+get.local collect: ok=0 error=87
+get.local timeout: ok=0 error=87
+get.nothing: ok=1 error=kept
+info.nothing: ok=1 error=kept
+order.unknown bit and rights: ok=0 error=87
+order.unknown bit and handle: ok=0 error=87
+order.message and rights: ok=0 error=5
+order.disconnect: ok=1 error=kept
+order.unknown bit and cut: ok=0 error=87
+order.rights and cut: ok=0 error=5
+order.write and cut: ok=0 error=5 count=0
+order.transact and cut: ok=0 error=5 count=kept [....]
+order.transact listening: ok=0 error=230 count=kept [....]
+== trades
+bytes mode.trade: ok=0 error=230 count=kept [........]
+bytes mode.peek: ok=1 error=kept count=0 available=0 left=0 [........]
+trade.messages: ok=1 error=kept
+trade: waits
+trade.server read: ok=1 error=kept count=3 [abc.....]
+trade.server write: ok=1 error=kept count=6
+trade.done: ok=1 error=kept count=6 [answer..]
+trade short: waits
+trade short.server read: ok=1 error=kept count=3 [abc.....]
+trade short.server write: ok=1 error=kept count=6
+trade short.done: ok=0 error=234 count=2 [an]
+trade short.rest: ok=1 error=kept count=4 [swer....]
+trade.unread: ok=1 error=kept count=3
+trade.with unread: ok=0 error=231 count=kept [........]
+trade.with unread peek: ok=1 error=kept count=0 available=0 left=0 [........]
+trade.old: ok=1 error=kept count=3 [old.....]
+trade server: waits
+trade server.client read: ok=1 error=kept count=1 [q.......]
+trade server.client write: ok=1 error=kept count=1
+trade server.done: ok=1 error=kept count=1 [r.......]
+trade none: waits
+trade none.peek: ok=1 error=kept count=0 available=0 left=0 [........]
+trade none.server write: ok=1 error=kept count=1
+trade none.done: ok=1 error=kept count=1 [s.......]
+trade none.server read: ok=1 error=kept count=0 [........]
+trade.nowait: ok=1 error=kept
+trade.nowait trade: waits
+trade.nowait peek: ok=1 error=kept count=3 available=3 left=0 [abc.....]
+trade.nowait server read: ok=1 error=kept count=3 [abc.....]
+trade.nowait server write: ok=1 error=kept count=6
+trade.nowait done: ok=1 error=kept count=6 [answer..]
+trade.nowait fill: ok=1 error=kept count=36
+trade.nowait full: waits
+trade.nowait full peek: ok=1 error=kept count=8 available=72 left=28 [01234567]
+trade.nowait full read: ok=1 error=kept count=36 [0123456789ab]
+trade.nowait full read trade: ok=1 error=kept count=36 [0123456789ab]
+trade.nowait full server write: ok=1 error=kept count=3
+trade.nowait full done: ok=1 error=kept count=3 [yes.....]
+trade.wait: ok=1 error=kept
+trade closed: waits
+trade closed.done: ok=0 error=109 count=kept [........]
+trade closed.again: ok=0 error=230 count=kept [........]
+trade listening: ok=0 error=230 count=kept [........]
+trade bytes: ok=0 error=230 count=kept [........]
+== others
+0 wrong.connect: ok=0 error=6
+wrong.disconnect: ok=0 error=6
+wrong.info: ok=0 error=6 flags=kept out=kept in=kept most=kept
+  state: ok=0 error=6 mode=kept instances=kept
+wrong.mode: ok=0 error=6
+wrong.transact: ok=0 error=6 count=kept [...]
+wrong.collect: ok=0 error=6
+wrong.nothing: ok=1 error=kept
+1 wrong.connect: ok=0 error=6
+wrong.disconnect: ok=0 error=6
+wrong.info: ok=0 error=6 flags=kept out=kept in=kept most=kept
+  state: ok=0 error=6 mode=kept instances=kept
+wrong.mode: ok=0 error=6
+wrong.transact: ok=0 error=6 count=kept [...]
+wrong.collect: ok=0 error=6
+wrong.nothing: ok=1 error=kept
+2 wrong.connect: ok=0 error=1
+wrong.disconnect: ok=0 error=1
+wrong.info: ok=0 error=87 flags=kept out=kept in=kept most=kept
+  state: ok=0 error=87 mode=kept instances=kept
+wrong.mode: ok=0 error=87
+wrong.transact: ok=0 error=1 count=kept [...]
+wrong.collect: ok=0 error=87
+wrong.nothing: ok=1 error=kept
+3 wrong.connect: ok=0 error=6
+wrong.disconnect: ok=0 error=6
+wrong.info: ok=0 error=6 flags=kept out=kept in=kept most=kept
+  state: ok=0 error=6 mode=kept instances=kept
+wrong.mode: ok=0 error=6
+wrong.transact: ok=0 error=6 count=kept [...]
+wrong.collect: ok=0 error=6
+wrong.nothing: ok=1 error=kept
+4 wrong.connect: ok=0 error=1
+wrong.disconnect: ok=0 error=1
+wrong.info: ok=0 error=87 flags=kept out=kept in=kept most=kept
+  state: ok=0 error=87 mode=kept instances=kept
+wrong.mode: ok=0 error=1
+wrong.transact: ok=0 error=1 count=kept [...]
+wrong.collect: ok=0 error=87
+wrong.nothing: ok=1 error=kept
+server.collect: ok=0 error=87
+server.timeout: ok=0 error=87
+== busy
+busy.write: ok=1 error=kept count=3
+busy.nowait: ok=0 error=231
+busy.wait: ok=1 error=kept
+busy.other end nowait: ok=1 error=kept
+busy.read: ok=1 error=kept count=3 [abc.....]
+busy.read nowait: ok=1 error=kept
+busy.write: ok=1 error=kept count=3
+busy.nowait again: ok=1 error=kept
+busy.back: ok=1 error=kept

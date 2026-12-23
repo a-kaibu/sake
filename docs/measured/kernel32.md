@@ -626,6 +626,18 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - RTL_CRITICAL_SECTION_FLAG_NO_DEBUG_INFO (0x01000000) は DebugInfo を -1 のままにする。
 - 動的な回数の旗のあるセクションは、争って待つと回数が 100 を超えていれば 1 減り、100 以下なら変わらない。
 
+## 名前付きのパイプの同期の端 (guest/npname.golden・npstate.golden・npmessage.golden、CI の Windows、2026-12-23)
+
+- 名前は `\\.\pipe\` の下。`.`・`..`・空の部分を畳み、終わりの点と空白を捨て、大文字と小文字を区別しない。`\\?\` の名前は書いたまま。
+  260 文字以上の名前は ERROR_PATH_NOT_FOUND。
+- 二つ目からの CreateNamedPipeA は、数を使いきっていれば ERROR_PIPE_BUSY が先、FILE_FLAG_FIRST_PIPE_INSTANCE と向きの違い
+  (ERROR_ACCESS_DENIED) が後。CreateFileA は、流れない向き (ERROR_ACCESS_DENIED) が先、空きが無い (ERROR_PIPE_BUSY) が後。
+- SetNamedPipeHandleState の知らないビット (3 より大きい値) は、ハンドルを見る前に ERROR_INVALID_PARAMETER。権利の無い端は、切られた端
+  より先に ERROR_ACCESS_DENIED。自分の書いたものが読まれていない端を PIPE_NOWAIT にすると ERROR_PIPE_BUSY。
+- TransactNamedPipe は、置ける量を超えて書き、PIPE_NOWAIT の端でも返事を待つ。返事に読み残しがあれば ERROR_MORE_DATA。
+- DisconnectNamedPipe は読まれていないものを捨て、クライアントの端は ERROR_PIPE_NOT_CONNECTED になる。サーバーの端を閉じただけなら、
+  書いたものは読めて、その後は ERROR_BROKEN_PIPE。
+
 ## 地域の名前の関数 (guest/localesex.golden・lcdump.golden)
 
 - EnumSystemLocalesEx(LOCALE_WINDOWS | LOCALE_SUPPLEMENTAL): 913 の地域を列挙の順に、中立なら 0x11、特定なら 0x21 の

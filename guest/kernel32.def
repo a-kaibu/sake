@@ -5,8 +5,6 @@ AcquireSRWLockShared@4
 AddVectoredContinueHandler@8
 AddVectoredExceptionHandler@8
 AreFileApisANSI@0
-CallNamedPipeA@28
-CallNamedPipeW@28
 CallbackMayRunLong@4
 CancelIo@4
 CancelIoEx@8
@@ -40,7 +38,6 @@ CreateIoCompletionPort@16
 CreateMutexA@12
 CreateMutexW@12
 CreateNamedPipeA@32
-CreateNamedPipeW@32
 CreatePipe@16
 CreateProcessA@40
 CreateSemaphoreA@16
@@ -154,7 +151,6 @@ GetModuleHandleA@4
 GetModuleHandleExW@12
 GetModuleHandleW@4
 GetNamedPipeHandleStateA@28
-GetNamedPipeHandleStateW@28
 GetNamedPipeInfo@20
 GetNativeSystemInfo@4
 GetOEMCP@0
@@ -372,8 +368,6 @@ WaitForSingleObjectEx@12
 WaitForThreadpoolTimerCallbacks@8
 WaitForThreadpoolWaitCallbacks@8
 WaitForThreadpoolWorkCallbacks@8
-WaitNamedPipeA@8
-WaitNamedPipeW@8
 WakeAllConditionVariable@4
 WakeConditionVariable@4
 WideCharToMultiByte@32

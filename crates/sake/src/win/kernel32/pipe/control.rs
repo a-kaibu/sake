@@ -1,5 +1,7 @@
 //! 名前付きのパイプの端への頼みと問い合わせ (kernel32 の ConnectNamedPipe・DisconnectNamedPipe・TransactNamedPipe・
-//! SetNamedPipeHandleState・GetNamedPipeHandleStateA・GetNamedPipeInfo)。段階ごとの答えは [`super::link`] が決める
+//! SetNamedPipeHandleState・GetNamedPipeHandleStateA・GetNamedPipeInfo)。
+//!
+//! 段階ごとの答えは [`super::link`] が決める
 //! (Windows 実機 guest/npstate.golden・guest/npmessage.golden)。
 
 use sake_cpu::exec::Access;
@@ -14,6 +16,7 @@ use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
+use crate::win::handles::{Handle, Object};
 use crate::win::kernel32::Kernel32;
 
 /// 関数の表。
@@ -35,8 +38,9 @@ const READ_MESSAGE: u32 = 2;
 ///
 /// # 契約
 /// - 後: PIPE_SERVER_END (1)・PIPE_TYPE_MESSAGE (4)・PIPE_REJECT_REMOTE_CLIENTS (8) @kani(named_pipe_modes) @test(sake::guests npname::the_default_host_matches_windows)
+#[flux_rs::spec(fn(Side, Family) -> u32{bits: bits <= 13})]
 pub(super) const fn kind(side: Side, family: Family) -> u32 {
-    let server = matches!(side, Side::Server) as u32;
+    let server = if matches!(side, Side::Server) { 1 } else { 0 };
     server | if family.message { 4 } else { 0 } | if family.local { 8 } else { 0 }
 }
 
@@ -44,6 +48,7 @@ pub(super) const fn kind(side: Side, family: Family) -> u32 {
 ///
 /// # 契約
 /// - 後: PIPE_NOWAIT (1)・PIPE_READMODE_MESSAGE (2) @kani(named_pipe_modes) @test(sake::guests npmessage::the_default_host_matches_windows)
+#[flux_rs::spec(fn(Mode) -> u32{bits: bits <= 3})]
 pub(super) const fn way(mode: Mode) -> u32 {
     (if mode.nowait { NOWAIT } else { 0 }) | if mode.message { READ_MESSAGE } else { 0 }
 }
@@ -159,6 +164,9 @@ fn collected(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, ri
 /// - 後: `at` に答えを書いて TRUE。READ_ATTRIBUTES の無い端は ERROR_ACCESS_DENIED で FALSE @test(sake::guests npstate::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`start`] に従う
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Asked) -> Result<Reply, End>)]
 fn look(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, at: Asked) -> Result<Reply, End> {
     let end = match end_of(ctx, api, handle, WinError::INVALID_PARAMETER)? {
         Ok(end) => end,
@@ -174,7 +182,7 @@ fn look(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, at: Ask
 ///
 /// # 契約
 /// - 拒む: [`collected`]・[`end_of`]・[`start`] の拒むもの
-/// - 後: 読み方と待ち方を変えて TRUE (NULL なら何もしない)。知らないビットとバイトのパイプのメッセージの読み方は ERROR_INVALID_PARAMETER、WRITE_ATTRIBUTES の無い端は ERROR_ACCESS_DENIED、読み書きの済んでいない端を待たなくすれば ERROR_PIPE_BUSY で FALSE @test(sake::guests npmessage::the_default_host_matches_windows) @test(sake::guests npstate::the_default_host_matches_windows)
+/// - 後: 読み方と待ち方を変えて TRUE (NULL ならハンドルも見ずに TRUE)。NUL は ERROR_INVALID_FUNCTION、ファイルは ERROR_INVALID_PARAMETER、他のハンドルは ERROR_INVALID_HANDLE。知らないビットとバイトのパイプのメッセージの読み方は ERROR_INVALID_PARAMETER、WRITE_ATTRIBUTES の無い端は ERROR_ACCESS_DENIED、読み書きの済んでいない端を待たなくすれば ERROR_PIPE_BUSY で FALSE @test(sake::guests npmessage::the_default_host_matches_windows) @test(sake::guests npstate::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`start`] に従う
 /// - 順序: 知らないビット → ハンドル → 権利 → つながり → 読み方
@@ -189,21 +197,19 @@ fn set_named_pipe_handle_state(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, mode, c
         }
         return collected(ctx, API, handle, Rights::WRITE_ATTRIBUTES);
     }
-    let mode = match mode {
-        0 => None,
-        at => match ctx.read_or_raise::<u32>(Va::new(at))? {
-            Ok(value) => match mode_of(value) {
-                Some(mode) => Some(mode),
-                None => return ctx.fail(WinError::INVALID_PARAMETER, FALSE),
-            },
-            Err(reply) => return Ok(reply),
-        },
+    if mode == 0 {
+        return Ok(Reply::Return(TRUE));
+    }
+    let mode = match ctx.read_or_raise::<u32>(Va::new(mode))? {
+        Ok(value) => mode_of(value),
+        Err(reply) => return Ok(reply),
     };
-    let end = match end_of(ctx, API, handle, WinError::INVALID_PARAMETER)? {
+    let Some(mode) = mode else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
+    let other = if matches!(ctx.core().handles.get(Handle(handle)), Some(Object::Null)) { WinError::INVALID_FUNCTION } else { WinError::INVALID_PARAMETER };
+    let end = match end_of(ctx, API, handle, other)? {
         Ok(end) => end,
         Err(error) => return ctx.fail(error, FALSE),
     };
-    let Some(mode) = mode else { return Ok(Reply::Return(TRUE)) };
     if !ctx.dll().pipes.rights(end)?.has(Rights::WRITE_ATTRIBUTES) {
         return ctx.fail(WinError::ACCESS_DENIED, FALSE);
     }
