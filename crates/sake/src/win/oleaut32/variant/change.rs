@@ -34,6 +34,7 @@ mod locale;
 pub(in crate::win::oleaut32) mod math;
 mod number;
 mod show;
+pub(in crate::win::oleaut32) mod string;
 
 use self::amount::{Amount, Kind, Whole};
 use self::decimal::{Decimal, Precise};
