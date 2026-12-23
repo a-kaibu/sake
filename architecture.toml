@@ -132,6 +132,16 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-gl]
+about = "Windows の OpenGL 1.1 のソフトウェアの実装 (GDI Generic) と同じ値を出す純粋な計算"
+dependencies = ["flux-rs", "libm"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-win16]
 about = "16 ビットの Windows の実行ファイル (NE) の読み取り (セグメント・再配置・入口・名前・資源) と、局所ヒープ、16 ビットと 32 ビットのハンドル・構造体・メッセージの対応。OS・ホスト・kome を知らない純粋な計算"
 dependencies = ["flux-rs"]
@@ -166,7 +176,7 @@ process_globals = []
 # (構造レビュー 86fb192 P1-6)。sake が翻訳器を引くと Node の Wasm にも翻訳器の型が入る。
 [component.sake]
 about = "Windows Personality、ローダ、実行統括、ホストの境界"
-dependencies = ["flux-rs", "kome", "libm", "md-5", "sake-cpu", "sake-crt", "sake-guestmem", "sake-image", "sake-isa", "sake-meter", "sake-mpeg1", "sake-win16", "sake-win64", "sake-x64", "sha1", "sha2"]
+dependencies = ["flux-rs", "kome", "libm", "md-5", "sake-cpu", "sake-crt", "sake-gl", "sake-guestmem", "sake-image", "sake-isa", "sake-meter", "sake-mpeg1", "sake-win16", "sake-win64", "sake-x64", "sha1", "sha2"]
 optional = ["linkme", "proptest", "sake-testkit", "sake-unit-macros"]
 unsafe = false
 host_io = ["build.rs"]

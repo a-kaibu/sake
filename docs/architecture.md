@@ -24,10 +24,11 @@ sake は、32 ビットの Windows の実行ファイルを、kome (komodaru/kom
 | `sake-image` | 絵の画素: 形式・形式の間の変換・パレット・切り抜きと向きの変換。Windows の WIC と同じ画素を出す純粋な計算 | `flux-rs` |
 | `sake-macho` | Mac の実行ファイル (Mach-O、x86-64) の読み込み: バイト列から、始めるときのメモリ・入口・スタックを決める純粋な計算 | `flux-rs`、`sake-guestmem` |
 | `sake-mpeg1` | MPEG-1 の復号: 多重化、映像、音の層 II。Windows の復号器と同じ画素と標本を出す純粋な計算 | `flux-rs` |
+| `sake-gl` | Windows の OpenGL 1.1 のソフトウェアの実装 (GDI Generic) と同じ値を出す純粋な計算 | `flux-rs`、`libm` |
 | `sake-win16` | 16 ビットの Windows の実行ファイル (NE) の読み取り (セグメント・再配置・入口・名前・資源) と、局所ヒープ、16 ビットと 32 ビットのハンドル・構造体・メッセージの対応。OS・ホスト・kome を知らない純粋な計算 | `flux-rs` |
 | `sake-win64` | x64 の Windows の例外が使う、スタックの巻き戻し (.pdata・.xdata) の計算。OS・ホスト・kome を知らない | `flux-rs`、`sake-isa`、`sake-x64` |
 | `sake-ssa` | Guest SSA: 基本ブロックの値・メモリの作用・statepoint、持ち上げ、実行、簡約、翻訳の検証の問い | `flux-rs`、`sake-arm64`、`sake-cpu`、`sake-isa`、`sake-x64` |
-| `sake` | Windows Personality、ローダ、実行統括、ホストの境界 | `flux-rs`、`kome`、`libm`、`md-5`、`sake-cpu`、`sake-crt`、`sake-guestmem`、`sake-image`、`sake-isa`、`sake-meter`、`sake-mpeg1`、`sake-win16`、`sake-win64`、`sake-x64`、`sha1`、`sha2`、`linkme` (feature が選ぶときだけ)、`proptest` (feature が選ぶときだけ)、`sake-testkit` (feature が選ぶときだけ)、`sake-unit-macros` (feature が選ぶときだけ) |
+| `sake` | Windows Personality、ローダ、実行統括、ホストの境界 | `flux-rs`、`kome`、`libm`、`md-5`、`sake-cpu`、`sake-crt`、`sake-gl`、`sake-guestmem`、`sake-image`、`sake-isa`、`sake-meter`、`sake-mpeg1`、`sake-win16`、`sake-win64`、`sake-x64`、`sha1`、`sha2`、`linkme` (feature が選ぶときだけ)、`proptest` (feature が選ぶときだけ)、`sake-testkit` (feature が選ぶときだけ)、`sake-unit-macros` (feature が選ぶときだけ) |
 | `sake-unit` | sake の単体試験を、一度だけ作った sake のライブラリから走らせる試験の実行ファイル (変えた所だけの試験) | `sake` |
 | `sake-unit-macros` | sake の単体試験を、試験の実行ファイルでなくライブラリの中に集める `#[test]`。sake の feature `unit` だけが使う | (なし) |
 | `sake-host-fake` | 制御できるホスト: 時刻は仮想で、完了の遅れ・部分結果・失敗・取消の扱い・重複通知を指定できる。試験と数のゲートが渡す | `flux-rs`、`kome`、`sake` |

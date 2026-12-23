@@ -9,7 +9,7 @@ use crate::guest::Va;
 use crate::win::abi::{self, Guest};
 use kome::Resource;
 
-use super::{Hgdi, Object, Surface};
+use super::{Bitmap, Hgdi, Object, Quad, Surface};
 use crate::end::End;
 use crate::win::api::{Api, api, unsupported};
 use crate::win::error::WinError;
@@ -26,6 +26,37 @@ pub static APIS: [Api; 6] = [
     api!(Gdi32, "SetPaletteEntries", set_palette_entries),
     api!(Gdi32, "CreateHalftonePalette", create_halftone_palette),
 ];
+
+impl Gdi {
+    /// 論理パレットの項目。パレットでなければ `None`。
+    ///
+    /// # 契約
+    /// - 拒む: 論理パレットでなければ `None`
+    /// - 後: `handle` が論理パレットならその項目 @test(the_palette_scenario_translated_matches_windows)
+    #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, Hgdi) -> Option<&[u32]>)]
+    pub fn palette(&self, handle: Hgdi) -> Option<&[u32]> {
+        match self.objects.get(&handle) {
+            Some(Object::Palette(entries)) => Some(entries),
+            Some(Object::Dc(_) | Object::Bitmap(..) | Object::Brush(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
+        }
+    }
+
+    /// DIB の色表を書き換える。
+    ///
+    /// # 契約
+    /// - 拒む: DIB でなければ `None`
+    /// - 後: 書き換えられる DIB の色表を貸す @test(the_gdi_scenario_matches_windows)
+    /// - 変える: self.objects
+    pub fn palette_mut(&mut self, handle: Hgdi) -> Option<&mut Vec<Quad>> {
+        match self.objects.get_mut(&handle) {
+            Some(Object::Bitmap(Bitmap::Dib(dib), _)) => Some(&mut dib.palette),
+            Some(Object::Bitmap(Bitmap::Default | Bitmap::Device(_) | Bitmap::Artwork(_), _) | Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
+        }
+    }
+}
 
 include!(concat!(env!("OUT_DIR"), "/palette_table.rs"));
 include!(concat!(env!("OUT_DIR"), "/halftone_table.rs"));

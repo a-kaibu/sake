@@ -40,6 +40,7 @@ use super::{
     kernel32,
     ole32,
     oleaut32,
+    opengl32,
     shell32,
     state,
     uxtheme,
@@ -125,6 +126,7 @@ pub(super) struct Parked {
     pub(super) d3dcompiler: d3dcompiler::D3dcompiler,
     pub(super) d3dx9: d3dx9::D3dx9,
     pub(super) dinput8: dinput8::Dinput8,
+    pub(super) opengl32: opengl32::Opengl32,
     pub(super) quartz: quartz::Quartz,
     pub(super) ws2_32: ws2_32::Ws2_32,
     pub(super) comctl32: comctl32::Comctl32,
@@ -171,6 +173,7 @@ impl Parked {
             d3dcompiler: d3dcompiler::D3dcompiler::default(),
             d3dx9: d3dx9::D3dx9::default(),
             dinput8: dinput8::Dinput8::default(),
+            opengl32: opengl32::Opengl32::default(),
             quartz: quartz::Quartz::default(),
             ws2_32: ws2_32::Ws2_32::default(),
             comctl32: comctl32::Comctl32::default(),
@@ -220,6 +223,7 @@ impl Windows {
             d3dcompiler: _,
             d3dx9: _,
             dinput8: _,
+            opengl32: _,
             quartz: _,
             ws2_32: _,
             comctl32: _,
@@ -284,6 +288,7 @@ impl Windows {
         core::mem::swap(&mut self.d3dcompiler, &mut parked.d3dcompiler);
         core::mem::swap(&mut self.d3dx9, &mut parked.d3dx9);
         core::mem::swap(&mut self.dinput8, &mut parked.dinput8);
+        core::mem::swap(&mut self.opengl32, &mut parked.opengl32);
         core::mem::swap(&mut self.quartz, &mut parked.quartz);
         core::mem::swap(&mut self.ws2_32, &mut parked.ws2_32);
         core::mem::swap(&mut self.comctl32, &mut parked.comctl32);

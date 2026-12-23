@@ -98,6 +98,8 @@ pub enum Dll {
     Ole32,
     /// OLE の画像。
     Oleaut32,
+    /// OpenGL 1.1 のソフトウェアの実装と描画の文脈 (wgl)。
+    Opengl32,
     /// 画像の読み書きと変換 (WIC)。
     Windowscodecs,
     /// DirectShow のフィルタグラフ。
@@ -191,6 +193,7 @@ impl Dll {
         Dll::Msvfw32,
         Dll::Ole32,
         Dll::Oleaut32,
+        Dll::Opengl32,
         Dll::Psapi,
         Dll::Quartz,
         Dll::Rpcrt4,
@@ -251,6 +254,7 @@ impl Dll {
             Dll::Msvfw32 => "msvfw32",
             Dll::Ole32 => "ole32",
             Dll::Oleaut32 => "oleaut32",
+            Dll::Opengl32 => "opengl32",
             Dll::Psapi => "psapi",
             Dll::Quartz => "quartz",
             Dll::Sake => "sake",
@@ -320,6 +324,7 @@ impl Dll {
             Dll::Msvfw32 => &super::msvfw32::TABLES,
             Dll::Ole32 => &super::ole32::TABLES,
             Dll::Oleaut32 => &super::oleaut32::TABLES,
+            Dll::Opengl32 => &super::opengl32::TABLES,
             Dll::Psapi => &super::psapi::TABLES,
             Dll::Quartz => &super::quartz::TABLES,
             Dll::Sake => &super::crt::TABLES,

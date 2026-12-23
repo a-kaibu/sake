@@ -90,6 +90,7 @@ mod option_size;
 mod names;
 mod gdi_rows;
 mod gdi_selected;
+mod gl_rows;
 mod gdiplus;
 mod geom_types;
 mod oracle_tests;

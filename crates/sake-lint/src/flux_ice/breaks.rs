@@ -2,7 +2,7 @@
 
 use super::apart;
 use super::fielded;
-use super::{arms, calls, carried, chains, copies, guards, joins, kept, lending, loops, mapped, nested, nones, opaque, parts, picks, slices, twice};
+use super::{arms, calls, carried, chains, closures, copies, guards, joins, kept, lending, loops, mapped, nested, nones, opaque, parts, picked, picks, slices, twice};
 use crate::Repo;
 
 /// 自己試験: module を section に分ける閉包で、残りを進める。
@@ -193,6 +193,10 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     borrowed_closure,
     borrowed_loop,
     calls::function_twice,
+    picked::paired_samples,
+    picked::taken_apart,
+    picked::guarded_field,
+    picked::own_iterator,
     chains::chosen,
     chains::bound,
     chains::coloured,
@@ -224,6 +228,9 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     chains::separated,
     chains::summed,
     chains::twice,
+    closures::nested_variants,
+    closures::masked,
+    closures::open_answer,
     mapped::extracted,
     mapped::parted,
     closure_tuple_filter,
@@ -231,6 +238,7 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     copies::argument,
     copies::cloned,
     copies::folded,
+    copies::nearest,
     copies::nested,
     copies::numbered,
     copies::ranged,

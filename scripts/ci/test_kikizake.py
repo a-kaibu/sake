@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 
 import api_evidence
-from kikizake import comparable, select, without
+from kikizake import comparable, parts, select, without
 
 
 class Cases(unittest.TestCase):
@@ -16,6 +16,12 @@ class Cases(unittest.TestCase):
         for data in [b"case a\n", b"case a\ncase a\n"]:
             with self.subTest(data=data), self.assertRaises(ValueError):
                 select(data, ".+", 2)
+
+    def test_parts_keep_every_case(self):
+        names, body = ["a", "b", "c"], b"case a\n1\ncase b\n2\ncase c\n3\n"
+        self.assertEqual(parts(names, body, 2), [(["a", "c"], b"case a\n1\ncase c\n3\n"), (["b"], b"case b\n2\n")])
+        self.assertEqual(parts(names, body, 1), [(names, body)])
+        self.assertEqual(len(parts(names, body, 9)), 3)
 
     def test_only_the_driver_pitch_is_free(self):
         desc = b"desc 0000100f 17 3 %d %s 00000040 16 0000f800\nlock %d 0\nlock %d 0\n"
@@ -137,6 +143,19 @@ class ApiCoverage(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "first"):
             after["win!A"].checks.pop(0)
             api_evidence.lint(after, self.before)
+
+    def test_same_named_guest_checks_cannot_replace_each_other(self):
+        one = "sake::guests gdipconv::the_default_host_matches_windows"
+        two = "sake::guests gdipdeep::the_default_host_matches_windows"
+        replacement = "sake::guests renamed::the_default_host_matches_windows"
+        api = "gdiplus!GdipBitmapGetPixel"
+        old = {api: api_evidence.Api(("contract",), checks=[{"test": one, "clauses": []}, {"test": two, "clauses": []}])}
+        for kept in ([one], [replacement]):
+            new = {api: api_evidence.Api(("contract",), checks=[{"test": name, "clauses": []} for name in kept])}
+            with self.assertRaisesRegex(ValueError, "test の登録が消えた"):
+                api_evidence.lint(new, old)
+        renamed = {api: api_evidence.Api(("contract",), checks=[{"test": one, "clauses": []}, {"test": replacement, "clauses": []}])}
+        api_evidence.lint(renamed, old)
 
     def test_invalid_evidence_fails_before_comparison(self):
         original = self.docs["api-evidence.toml"]

@@ -214,6 +214,7 @@ pub const RULES: &[Rule] = &[
     crate::gdi_rows::MOVIE_RULE,
     crate::gdi_rows::D3D9_RULE,
     crate::gdi_rows::RULE,
+    crate::gl_rows::RULE,
     crate::gdiplus::MEASURED,
     crate::gdiplus::REAL_ONLY,
     crate::font_substitutes::RULE,

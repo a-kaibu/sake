@@ -1239,6 +1239,71 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "pixfmt"
+about = "gdi32 の画素の形式の関数を確かめるゲスト (`guest/pixfmt.c`)。"
+golden = true
+
+[[guest]]
+name = "pixopen"
+about = "opengl32 を載せたプロセスで gdi32 の画素の形式の関数を確かめるゲスト (`guest/pixopen.c`)。"
+golden = true
+
+[[guest]]
+name = "glcalc"
+about = "描画の文脈の計算と丸めのゲスト (`guest/glcalc.c`)。"
+golden = true
+
+[[guest]]
+name = "glset"
+about = "描画の文脈の状態を変える関数のゲスト (`guest/glset.c`)。"
+golden = true
+
+[[guest]]
+name = "glstate"
+about = "描画の文脈の初めの状態と、状態を読む関数のゲスト (`guest/glstate.c`)。"
+golden = true
+
+[[guest]]
+name = "gldib"
+about = "DIB の面のバイトを、GL の消去・描き込み・読み取りがどう置くかを確かめるゲスト (`guest/gldib.c`)。"
+golden = true
+
+[[guest]]
+name = "gldraw"
+about = "頂点・矩形・ラスタの位置・多角形の模様と、光の計算を確かめるゲスト (`guest/gldraw.c`)。"
+golden = true
+
+[[guest]]
+name = "gldither"
+about = "GL の色の番号の形式の面に、端数のある番号がどう入るかを確かめるゲスト (`guest/gldither.c`)。"
+golden = true
+
+[[guest]]
+name = "glshare"
+about = "GL の面の持ち主と、二枚の面の入れ替えを確かめるゲスト (`guest/glshare.c`)。"
+golden = true
+
+[[guest]]
+name = "glfault"
+about = "触れられない画像と画素の表を渡す GL のゲスト (`guest/glfault.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "wglctx"
+about = "opengl32 の描画の文脈の関数を確かめるゲスト (`guest/wglctx.c`)。"
+golden = true
+
+[[guest]]
+name = "exportsgl"
+about = "opengl32.dll・glu32.dll が export する名前を全て書くゲスト (`guest/exportsgl.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
+tests = "exports"
+
+[[guest]]
 name = "devcaps"
 about = "GetDeviceCaps の全ての番号を読むゲスト (`guest/devcaps.c`)。"
 golden = true
@@ -5760,6 +5825,11 @@ golden = true
 [[guest]]
 name = "loadd12set"
 about = "d3d12.dll を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadd12set.c`)。"
+golden = true
+
+[[guest]]
+name = "loadgl"
+about = "opengl32.dll を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadgl.c`)。"
 golden = true
 
 [[guest]]

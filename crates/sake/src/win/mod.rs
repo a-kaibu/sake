@@ -18,6 +18,7 @@ pub mod d3dx9;
 mod dxbc;
 pub mod dinput;
 pub mod dinput8;
+mod opengl32;
 pub mod quartz;
 pub mod dsound;
 pub mod d3d11;
@@ -243,6 +244,8 @@ pub struct Windows {
     d3d12: d3d12::D3d12,
     /// DirectInput のオブジェクト。
     dinput8: dinput8::Dinput8,
+    /// opengl32 の状態 (描画の文脈と、スレッドごとの今の文脈)。
+    opengl32: opengl32::Opengl32,
     /// DirectShow のフィルタグラフ。
     quartz: quartz::Quartz,
     /// windowscodecs.dll。
@@ -443,6 +446,7 @@ impl Windows {
             d3dx9: d3dx9::D3dx9::default(),
             d3d12: d3d12::D3d12::default(),
             dinput8: dinput8::Dinput8::default(),
+            opengl32: opengl32::Opengl32::default(),
             quartz: quartz::Quartz::default(),
             windowscodecs: windowscodecs::Windowscodecs::default(),
             dsound: dsound::Dsound::default(),

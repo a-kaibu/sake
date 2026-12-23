@@ -144,6 +144,7 @@ mod breaks;
 mod calls;
 mod carried;
 mod chains;
+mod closures;
 mod copies;
 mod guards;
 mod joins;
@@ -156,6 +157,7 @@ mod parts;
 mod picks;
 mod slices;
 mod lines;
+mod picked;
 mod nested;
 mod nones;
 mod opaque;
@@ -384,6 +386,7 @@ fn parsed(path: &str, text: &str, fluxed: bool, report: &mut Report) {
         }
     }
     lending::check(path, text, report);
+    closures::check(path, text, report);
     parts::check(path, text, report);
     slices::check(path, text, report);
     joins::check(path, text, report);
@@ -401,6 +404,7 @@ fn one_file(path: &str, text: &str, fluxed: bool, report: &mut Report) {
     mapped::check(path, &lines, report);
     arms::check(path, &lines, report);
     kept::check(path, &lines, report);
+    picked::check(path, &lines, report);
     loops::check(path, &lines, report);
     for (at, _) in lines.iter().enumerate().filter(|(_, line)| paired_tables(line)) {
         report.add(path, at.saturating_add(1), "flat_map の中で別の表を参照の型紙の閉包で写すと Flux が ICE で止まる (ambiguous substitution。番号の商と余りで二つの表を引く)");

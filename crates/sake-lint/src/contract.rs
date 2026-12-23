@@ -30,6 +30,7 @@ pub(crate) const SCOPE: &[&str] = &[
     "crates/sake-isa/src/",
     "crates/sake-jit/src/",
     "crates/sake-image/src/",
+    "crates/sake-gl/src/",
     "crates/sake-linux/src/",
     "crates/sake-mac/src/",
     "crates/sake-macho/src/",
