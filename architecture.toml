@@ -72,6 +72,16 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-core]
+about = "OS の人格に依らない土台: ホストの口の契約、実行器の契約と参照実行器、障害"
+dependencies = ["flux-rs", "kome", "sake-cpu", "sake-guestmem", "sake-isa", "sake-mem", "sake-meter"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-mem]
 about = "ゲストのメモリの内容と、命令ごとのアクセスの経路、その上の参照実行器の実行。最適化して作る (PR の試験の sake は最適化しない)"
 dependencies = ["flux-rs", "kome", "sake-cpu", "sake-guestmem", "sake-isa", "sake-x64"]
@@ -94,7 +104,7 @@ process_globals = []
 
 [component.sake-process]
 about = "Unix の Personality の共通の土台: 使われている範囲の表と、kome の上の一つのプロセス (アドレス空間と実行の一回分)。システムコールの番号と CPU の種類を知らない"
-dependencies = ["flux-rs", "kome", "sake", "sake-guestmem", "sake-isa"]
+dependencies = ["flux-rs", "kome", "sake-core", "sake-guestmem", "sake-isa", "sake-mem"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -104,7 +114,7 @@ process_globals = []
 
 [component.sake-mac]
 about = "Mac Personality: 静的な x86-64 の Mach-O を kome の上で動かす。システムコールの番号・errno・シグナルの決め方はここだけが持つ"
-dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-files", "sake-guestmem", "sake-macho", "sake-process", "sake-x64"]
+dependencies = ["flux-rs", "kome", "sake-core", "sake-cpu", "sake-files", "sake-guestmem", "sake-macho", "sake-mem", "sake-process", "sake-x64"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -186,7 +196,7 @@ process_globals = []
 # (構造レビュー 86fb192 P1-6)。sake が翻訳器を引くと Node の Wasm にも翻訳器の型が入る。
 [component.sake]
 about = "Windows Personality、ローダ、実行統括、ホストの境界"
-dependencies = ["flux-rs", "kome", "libm", "md-5", "sake-cpu", "sake-crt", "sake-gl", "sake-guestmem", "sake-image", "sake-isa", "sake-mem", "sake-meter", "sake-mpeg1", "sake-win16", "sake-win64", "sake-x64", "sha1", "sha2", "zerocopy"]
+dependencies = ["flux-rs", "kome", "libm", "md-5", "sake-core", "sake-cpu", "sake-crt", "sake-gl", "sake-guestmem", "sake-image", "sake-isa", "sake-mem", "sake-meter", "sake-mpeg1", "sake-win16", "sake-win64", "sake-x64", "sha1", "sha2", "zerocopy"]
 optional = ["linkme", "proptest", "sake-testkit", "sake-unit-macros"]
 unsafe = false
 host_io = ["build.rs"]
@@ -248,7 +258,7 @@ executable = true
 
 [component.sake-linux]
 about = "Linux Personality: 静的リンクの i386 と Arm64 の ELF を kome の上で動かす。システムコールの番号と意味はここだけが持つ"
-dependencies = ["flux-rs", "kome", "sake", "sake-arm64", "sake-cpu", "sake-files", "sake-guestmem", "sake-isa", "sake-process"]
+dependencies = ["flux-rs", "kome", "sake-arm64", "sake-core", "sake-cpu", "sake-files", "sake-guestmem", "sake-isa", "sake-mem", "sake-process"]
 unsafe = false
 host_io = ["tests/files/bench.rs", "tests/native/main.rs"]
 io_paths = []

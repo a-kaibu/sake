@@ -4,7 +4,7 @@
 //! mac/、組 memory) と同じ。
 
 use kome::{Access, Prot};
-use sake::guest::len64;
+use sake_mem::guest::len64;
 use sake_cpu::alu::low32;
 use sake_files::store::Store;
 use sake_files::{FileId, Files, Refusal};

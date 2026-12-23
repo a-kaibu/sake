@@ -1,6 +1,6 @@
 //! ioctl(2) と fcntl(2)。
 
-use sake::host::{Clock, Console, Control};
+use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_files::{Access, Kind, Shown, Status};
 use sake_guestmem::region::Region;

@@ -2,8 +2,8 @@
 
 use std::ffi::CString;
 
-use sake::guest::len64;
-use sake::host::{Clock, Console, Control};
+use sake_mem::guest::len64;
+use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_files::{LastLink, Path};
 use sake_guestmem::region::Region;

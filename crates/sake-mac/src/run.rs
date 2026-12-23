@@ -3,10 +3,10 @@
 //! 一つの実行は、一つの `Kernel` と、スレッドが一つの一つのプロセスを持つ。
 
 use kome::{AddrWidth, Kernel, Limits, ThreadId};
-use sake::end::Broken;
-use sake::host::{Clock, Console, Control, Work};
-use sake::mem::wanted;
-use sake::run::WideExecutor;
+use sake_core::end::Broken;
+use sake_core::host::{Clock, Console, Control, Work};
+use sake_mem::mem::wanted;
+use sake_core::exec::WideExecutor;
 use sake_cpu::Flags;
 use sake_files::store::Store;
 use sake_files::Files;

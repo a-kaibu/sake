@@ -1,9 +1,9 @@
 //! Arm64: SVC の X8 の番号と、X0 から X5 の引数。答えは X0 に戻る。SVC の中の番号は見ない。
 
-use sake::end::Broken;
-use sake::host::{Clock, Work};
-use sake::mem::wanted;
-use sake::run::WideExecutor;
+use sake_core::end::Broken;
+use sake_core::host::{Clock, Work};
+use sake_mem::mem::wanted;
+use sake_core::exec::WideExecutor;
 use sake_arm64::exec::{COUNTER_HZ, Exit, Trap};
 use sake_arm64::{Cpu, Gpr, Index, Size};
 use sake_cpu::alu::low32;

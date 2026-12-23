@@ -19,6 +19,7 @@ sake-gl.workspace = true
 sake-win64.workspace = true
 kome.workspace = true
 sake-crt.workspace = true
+sake-core.workspace = true
 sake-cpu.workspace = true
 sake-win16.workspace = true
 sake-x64.workspace = true

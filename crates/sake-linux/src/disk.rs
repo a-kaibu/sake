@@ -2,7 +2,7 @@
 
 use std::ffi::CStr;
 
-use sake::host::{Stream, WallClock};
+use sake_core::host::{Stream, WallClock};
 use sake_cpu::alu::low32;
 use sake_files::store::{InMemory, Store};
 use sake_files::{Access, Answer, Files, Reading, Rules, Start, Time};

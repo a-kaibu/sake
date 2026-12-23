@@ -6,7 +6,7 @@
 use std::ffi::CStr;
 
 use kome::AddrWidth;
-use sake::guest::le_bytes;
+use sake_mem::guest::le_bytes;
 use sake_cpu::alu::low32;
 
 #[cfg(kani)]

@@ -1,9 +1,9 @@
 //! 借りたホスト (`&mut H`) もホストである。[`crate::run::run`] は呼び出し側のホストを借りて、
 //! [`crate::session::Session`] はホストを持って、同じ実行統括を使う。
 
-use kome::{Instant, InstanceId, IoId};
+use kome::{Instant, IoId};
 
-use super::{Browser, Page, Change, Clock, Console, Control, FileToken, Finished, Frame, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, Screen, Sound, Speaker, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use super::{Browser, Page, Change, FileToken, Finished, Frame, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, Screen, Sound, Speaker, Namespace, Transfers, StorageError, Ticket, Transfer};
 
 impl<T: Namespace + ?Sized> Namespace for &mut T {
     fn open(&mut self, path: &HostPath, how: OpenHow) -> Result<Opened, StorageError> {
@@ -49,43 +49,6 @@ impl<T: Transfers + ?Sized> Transfers for &mut T {
 
     fn await_ready(&mut self, until: Option<Instant>) {
         (**self).await_ready(until);
-    }
-}
-
-impl<T: Clock + ?Sized> Clock for &mut T {
-    fn now(&mut self) -> Instant {
-        (**self).now()
-    }
-
-    fn wall(&mut self) -> super::WallClock {
-        (**self).wall()
-    }
-
-    fn sleep_until(&mut self, at: Instant) {
-        (**self).sleep_until(at);
-    }
-
-    fn ran(&mut self, work: super::Work) {
-        (**self).ran(work);
-    }
-}
-
-impl<T: Console + ?Sized> Console for &mut T {
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
-    #[flux_rs::spec(fn(&mut Self, Stream, &[u8]) -> Result<(), StorageError>)]
-    fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError> {
-        (**self).write(stream, bytes)
-    }
-}
-
-impl<T: Control + ?Sized> Control for &mut T {
-    fn begin(&mut self) -> InstanceId {
-        (**self).begin()
-    }
-
-    fn halted(&mut self) -> bool {
-        (**self).halted()
     }
 }
 

@@ -2,9 +2,9 @@
 //! OS ごとの置き方や番号と、CPU の種類は知らない。
 
 use kome::{Access, AddrWidth, BackingOffset, Budget, Effect, ExitCode, GuestAddr, GuestRange, Kernel, MapSource, PageSize, ProcessId, Prot, Resource, Start, ThreadFate, ThreadId, WorkerId};
-use sake::end::Broken;
-use sake::guest::{PAGE, Va};
-use sake::mem::{Backings, Memory, Reclaimed};
+use sake_core::end::Broken;
+use sake_mem::guest::{PAGE, Va};
+use sake_mem::mem::{Backings, Memory, Reclaimed};
 use sake_guestmem::region::Region;
 use sake_isa::{Addr64, Bus as _};
 
@@ -318,7 +318,7 @@ impl<R: Region> Space<R> {
     fn reclaimed(&mut self, backing: kome::BackingId) -> Result<(), Abort> {
         match self.backings.remove(backing) {
             Ok(Reclaimed::Freed | Reclaimed::Unplaced) => Ok(()),
-            Err(sake::mem::UnknownBacking) => Err(state("台帳に無い実体が回収された")),
+            Err(sake_mem::mem::UnknownBacking) => Err(state("台帳に無い実体が回収された")),
         }
     }
 

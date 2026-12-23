@@ -4,8 +4,8 @@
 mod space {
     use kome::{Access, AddrWidth, InstanceId, Kernel, Limits, Prot, Resource};
     use proptest::prelude::*;
-    use sake::end::Broken;
-    use sake::host::Control;
+    use sake_core::end::Broken;
+    use sake_core::host::Control;
     use sake_guestmem::region::VecRegion;
     use sake_isa::{Addr64, Bus as _};
     use sake_process::abort::{Abort, remaining};
