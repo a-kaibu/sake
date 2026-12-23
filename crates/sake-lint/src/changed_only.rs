@@ -60,7 +60,7 @@ const ORACLE_CRATES: &str = "    \"oracle-cpu\": r\"^(?:crates/sake-(?:cpu|x64|i
 /// Chrome で動かす製品は main の push でも作る。
 const WASM_ON_PUSH: &str = "needs.scope.outputs.checked == 'true'";
 /// Chrome で動かす製品を検査する段と、main の push と作り方を変えた PR で、配る設定で作る段。
-const WASM_CHECK: &str = "        run: CARGO_INCREMENTAL=1 CARGO_PROFILE_DEV_DEBUG=0 cargo check -p sake-node --target wasm32-unknown-unknown --locked\n";
+const WASM_CHECK: &str = "        run: CARGO_INCREMENTAL=1 CARGO_PROFILE_DEV_DEBUG=0 cargo clippy -p sake-node --target wasm32-unknown-unknown --locked -- -D warnings\n";
 const WASM: &str = "        if: github.event_name != 'pull_request' || needs.scope.outputs.shipped == 'true'\n        run: cargo build -p sake-node --target wasm32-unknown-unknown --release --locked\n";
 /// 配る設定のまま作るジョブの、途中結果の時刻を直す段。
 const SHIPPED: &str = " -B scripts/ci/build_cache.py fresh shipped\n";
@@ -86,7 +86,7 @@ const RARE: [&str; 2] = [
 const SAVED: &str = "if: \"!cancelled() && github.ref == 'refs/heads/main'\"\n        uses: actions/cache/save@";
 /// 多くの試験を分けて走らせるジョブは、初めの組だけが残す (どの組も同じものを作る)。
 const SAVED_ONCE: &str = "if: \"!cancelled() && github.ref == 'refs/heads/main' && startsWith(matrix.share, '0/')\"\n        uses: actions/cache/save@";
-/// 試験のジョブは、ほとんどの PR が使わない wasm32 の途中結果を持ち運ばない。
+/// 試験と clippy のジョブは、ほとんどの PR が使わない wasm32 の途中結果を持ち運ばない。
 const TRIMMED_HOST: &str = " -B scripts/ci/build_cache.py trim host\n";
 /// 残す前に、試験の実行ファイルを消す。
 const TRIMMED: &str = " -B scripts/ci/build_cache.py trim";
@@ -256,8 +256,8 @@ fn built_once(repo: &Repo, report: &mut Report) {
     if !repo.text(AFFECTED).contains(ORACLE_CRATES) {
         report.add(AFFECTED, 1, "命令の試験の動かす crate を変えた PR が、命令を実機と比べない");
     }
-    if !job(repo.text(CI), "test").contains(TRIMMED_HOST) {
-        report.add(CI, 1, "試験のジョブが wasm32 の途中結果 (740 MB) を残す (Node の試験を選ばないほとんどの PR が、使わずに戻す)");
+    if ["test", "clippy"].iter().any(|name| !job(repo.text(CI), name).contains(TRIMMED_HOST)) {
+        report.add(CI, 1, "試験か clippy のジョブが wasm32 の途中結果 (740 MB と 490 MB) を残す (ほとんどの PR が使わずに戻す。wasm32 はジョブ wasm が残す)");
     }
     if !in_order(repo.text("scripts/ci/test.sh"), &HOST_APART) {
         report.add("scripts/ci/test.sh", 1, "試験の build.rs の依存を、試験の使う同じ crate と別に作らないか、cargo ごとに違う設定を渡す (選んだ試験と doctest の組み合わせで作り方が変わり、sake の全てをもう一度作って 77 秒かかる)");
@@ -468,6 +468,7 @@ pub(crate) const RULE: Rule = Rule {
         |repo| in_job(repo, "oracle", "needs.scope.outputs.oracle-types == 'true'\n        run: sh", "needs.scope.outputs.oracle-cpu == 'true'\n        run: sh"),
         |repo| repo.edit(AFFECTED, |text| text.replace("sake-(?:cpu|x64|isa|harness)/", "sake-(?:cpu|harness)/")),
         |repo| in_job(repo, "test", TRIMMED_HOST, " -B scripts/ci/build_cache.py trim\n"),
+        |repo| in_job(repo, "clippy", TRIMMED_HOST, " -B scripts/ci/build_cache.py trim\n"),
         |repo| in_job(repo, "test", " && needs.scope.outputs.test == 'true'", ""),
         |repo| in_job(repo, "test", SAVED_ONCE, "if: \"!cancelled()\"\n        uses: actions/cache/save@"),
         |repo| in_job(repo, "test", SAVED_ONCE, SAVED),

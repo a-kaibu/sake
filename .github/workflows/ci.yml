@@ -190,11 +190,11 @@ jobs:
       - run: python3 -B scripts/ci/build_cache.py fresh
       - name: clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - name: clippy (Node のホストの wasm32 と、ワークスペースの外の検査と fuzz。clippy.toml の禁止を全ての Rust に当てる)
+      - name: clippy (ワークスペースの外の検査と fuzz。clippy.toml の禁止を全ての Rust に当てる)
         run: scripts/ci/clippy-outside.sh
       - name: 残さない試験の実行ファイルを消す
         if: "!cancelled() && github.ref == 'refs/heads/main'"
-        run: python3 -B scripts/ci/build_cache.py trim
+        run: python3 -B scripts/ci/build_cache.py trim host
       - name: ビルドの途中結果を残す (main の run だけ。PR はこれを引き継ぐ)
         if: "!cancelled() && github.ref == 'refs/heads/main'"
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
@@ -818,8 +818,8 @@ jobs:
           restore-keys: target-wasm-
       - run: python3 -B scripts/ci/build_cache.py fresh shipped
       - run: rustup target add wasm32-unknown-unknown
-      - name: sake-node の wasm32 の検査
-        run: CARGO_INCREMENTAL=1 CARGO_PROFILE_DEV_DEBUG=0 cargo check -p sake-node --target wasm32-unknown-unknown --locked
+      - name: sake-node の wasm32 の検査と clippy (ワークスペースの clippy はこの機械の部分だけを見る)
+        run: CARGO_INCREMENTAL=1 CARGO_PROFILE_DEV_DEBUG=0 cargo clippy -p sake-node --target wasm32-unknown-unknown --locked -- -D warnings
       - name: sake-node の wasm32 の release
         if: github.event_name != 'pull_request' || needs.scope.outputs.shipped == 'true'
         run: cargo build -p sake-node --target wasm32-unknown-unknown --release --locked
