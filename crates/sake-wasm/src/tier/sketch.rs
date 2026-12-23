@@ -71,6 +71,18 @@ fn fault_boundary(pair: &[Step]) -> Option<Step> {
     }
 }
 
+/// 途中の抜け道に使う値。状態を写す必要のある境界だけを数える。
+#[flux_rs::spec(fn(&Block) -> Vec<Value>)]
+fn fault_roots(block: &Block) -> Vec<Value> {
+    let mut roots = Vec::new();
+    for step in block.steps.windows(2).filter_map(fault_boundary) {
+        for (value, _) in state_uses(block, &step).into_iter().flatten() {
+            roots.push(value);
+        }
+    }
+    roots
+}
+
 /// 入口の EFLAGS の要るビット: 作用と、書く可能性のある statepoint に要るもの (作用の前後と終端)。`full` なら最後の
 /// statepoint の EFLAGS の値の全てのビットにも要るもの。
 ///
@@ -142,7 +154,7 @@ impl<'a> Sketch<'a> {
         } else {
             // 終端は value() で読む。途中の抜け道で使う根も数え、同じ式を何度も書かない。
             // 作用へ局所変数の番号で渡す値は、従来どおり局所変数に置く。
-            let exits = block.steps.windows(2).filter_map(fault_boundary).flat_map(|step| state_uses(block, &step).into_iter().flatten().map(|(value, _)| value));
+            let exits = fault_roots(block);
             inlined_with_uses(block, &main, block.effects.iter().flat_map(placed), roots().chain(exits))
         };
         let order = order(&main, &times);
