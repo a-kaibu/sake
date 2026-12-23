@@ -163,9 +163,9 @@ NAME_CASES = [
     ("crates/sake-wasm/src/tier.rs Tier::exit", "replace == with != in Tier<'_>::exit", True),
     ("crates/sake-wasm/src/tier.rs Tier::exit", "replace == with != in Tier<'_>::exit_if", False),
     ("crates/sake/src/run/metered.rs Runtime::run_once", "replace Runtime<H, X>::run_once -> Executed with Default::default()", True),
-    ("crates/sake/src/mem.rs Memory::protect_code", "replace <impl sake_guestmem::backing::Backing for Memory<'_>>::protect_code -> bool with true", True),
-    ("crates/sake/src/mem.rs Memory::protect_code", "delete ! in <impl sake_guestmem::backing::Backing for Memory<'_>>::protect_code", True),
-    ("crates/sake/src/mem.rs Memory::protect_code", "delete ! in <impl sake_guestmem::backing::Backing for Memory<'_>>::protect_code_twice", False),
+    ("crates/sake-mem/src/mem.rs Memory::protect_code", "replace <impl sake_guestmem::backing::Backing for Memory<'_>>::protect_code -> bool with true", True),
+    ("crates/sake-mem/src/mem.rs Memory::protect_code", "delete ! in <impl sake_guestmem::backing::Backing for Memory<'_>>::protect_code", True),
+    ("crates/sake-mem/src/mem.rs Memory::protect_code", "delete ! in <impl sake_guestmem::backing::Backing for Memory<'_>>::protect_code_twice", False),
 ]
 
 

@@ -189,7 +189,7 @@ fn copying_pull(repo: &mut Repo) {
 
 /// 自己試験: 表の写しで箱に入れる。
 fn boxed_copy(repo: &mut Repo) {
-    repo.edit("crates/sake/src/mem/table.rs", |text| text.replacen("        let entries = self.tlb.entries();", "        let entries = self.tlb.entries();\n        let _held = Box::new(entries.len());", 1));
+    repo.edit("crates/sake-mem/src/mem/table.rs", |text| text.replacen("        let entries = self.tlb.entries();", "        let entries = self.tlb.entries();\n        let _held = Box::new(entries.len());", 1));
 }
 
 /// 自己試験: 台帳が無くなった関数を指す。

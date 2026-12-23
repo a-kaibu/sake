@@ -40,7 +40,7 @@ const OWNERS: &[Owner] = &[
     // kome の公開の関数なので可視性では囲えない。
     Owner {
         scopes: &["crates/sake/"],
-        homes: &["crates/sake/src/mem/privatize.rs"],
+        homes: &["crates/sake-mem/src/mem/privatize.rs"],
         names: &["privatize_observed(", "prepare_privatize(", "kernel.privatize(", "kome::privatize("],
         why: "書き込み時の複製を写す kome の操作を直に呼んでいる (Backings::privatize を通し、速い経路の表と命令の見張りへ知らせる)",
     },
@@ -241,6 +241,6 @@ pub(crate) const RULE: Rule = Rule {
         // VARIANT のオブジェクトを、手順に積まずに放す。
         |repo| repo.append("crates/sake/src/win/oleaut32/variant.rs", "const RELEASE: super::object::Method = super::object::Method::Release;"),
         // 持ち主のファイルを移して表を直さない。
-        |repo| repo.remove("crates/sake/src/mem/privatize.rs"),
+        |repo| repo.remove("crates/sake-mem/src/mem/privatize.rs"),
     ],
 };

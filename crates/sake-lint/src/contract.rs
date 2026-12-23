@@ -28,6 +28,7 @@ pub(crate) const SCOPE: &[&str] = &[
     "crates/sake-files/src/",
     "crates/sake-process/src/",
     "crates/sake-guestmem/src/",
+    "crates/sake-mem/src/",
     "crates/sake-host-fake/src/",
     "crates/sake-host-native/src/",
     "crates/sake-isa/src/",
@@ -216,13 +217,13 @@ pub const BREAKS: &[fn(&mut Repo)] = &[
     // 貸す関数の結果を束ねた変数を通して書いてから、失敗で抜ける。
     |repo| repo.edit("crates/sake/src/win/ddraw/d3d/device.rs", |text| text.replacen("    dev.in_scene = inside;\n    Ok(Reply::Return(answer))", "    dev.in_scene = inside;\n    u32::from(dev.in_scene).checked_sub(1).ok_or(state(\"シーン\"))?;\n    Ok(Reply::Return(answer))", 1)),
     // `Option::get_or_insert` は、貸す関数の外では空きを埋める書き込みである。
-    |repo| repo.edit("crates/sake/src/mem.rs", |text| text.replacen("の「無い」の fault を返す\n    /// - 変える: self.broken\n", "の「無い」の fault を返す\n    /// - 変える: なし\n", 1)),
+    |repo| repo.edit("crates/sake-mem/src/mem.rs", |text| text.replacen("の「無い」の fault を返す\n    /// - 変える: self.broken\n", "の「無い」の fault を返す\n    /// - 変える: なし\n", 1)),
     // 共有の参照の欄 (`kernel: &'a Kernel`) の上のメソッドは書かない (「変える」に挙げると古い)。
-    |repo| repo.edit("crates/sake/src/mem.rs", |text| text.replacen("確かめるか読むか書いた\n    /// - 変える: self.backings, self.broken, self.fault, self.guarded, self.journal, self.region\n", "確かめるか読むか書いた\n    /// - 変える: self.backings, self.broken, self.fault, self.guarded, self.journal, self.kernel, self.region\n", 1)),
+    |repo| repo.edit("crates/sake-mem/src/mem.rs", |text| text.replacen("確かめるか読むか書いた\n    /// - 変える: self.backings, self.broken, self.fault, self.guarded, self.journal, self.region\n", "確かめるか読むか書いた\n    /// - 変える: self.backings, self.broken, self.fault, self.guarded, self.journal, self.kernel, self.region\n", 1)),
     // 借りた trait object の欄 (`region: &'a mut dyn Region`) の `&mut self` のメソッドは、その欄を書く。
-    |repo| repo.edit("crates/sake/src/mem.rs", |text| text.replacen("確かめるか読むか書いた\n    /// - 変える: self.backings, self.broken, self.fault, self.guarded, self.journal, self.region\n", "確かめるか読むか書いた\n    /// - 変える: self.backings, self.broken, self.fault, self.guarded, self.journal\n", 1)),
+    |repo| repo.edit("crates/sake-mem/src/mem.rs", |text| text.replacen("確かめるか読むか書いた\n    /// - 変える: self.backings, self.broken, self.fault, self.guarded, self.journal, self.region\n", "確かめるか読むか書いた\n    /// - 変える: self.backings, self.broken, self.fault, self.guarded, self.journal\n", 1)),
     // `&mut` で受け取った引数を返す値の欄へ入れるのは、呼んだ側へ貸すこと (「変える」に要る)。
-    |repo| repo.edit("crates/sake/src/mem.rs", |text| text.replacen("    /// - 変える: backings, region\n    pub fn new(kernel", "    /// - 変える: region\n    pub fn new(kernel", 1)),
+    |repo| repo.edit("crates/sake-mem/src/mem.rs", |text| text.replacen("    /// - 変える: backings, region\n    pub fn new(kernel", "    /// - 変える: region\n    pub fn new(kernel", 1)),
     // 初めて使うときに `get_or_insert_with` で作る欄も、「変える」に要る。
     |repo| repo.edit("crates/sake-wasm/src/dispatch/split.rs", |text| text.replace("bus, meter, self.heads, self.shelf, self.sync", "bus, meter, self.shelf, self.sync")),
     // 範囲の外の trait で縛った型の引数 (`meter: &mut R`、`R: Meter`) の上のメソッドは、その引数を変えうる。

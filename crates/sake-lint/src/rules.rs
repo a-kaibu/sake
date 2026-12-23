@@ -46,7 +46,7 @@ pub const RULES: &[Rule] = &[
         about: "unsafe = false の component は unsafe を禁じた表を使い、unsafe を書かない",
         check: arch::unsafe_code,
         breaks: &[
-            |repo| repo.append("crates/sake/src/mem.rs", &["fn raw() { uns", "afe {} }"].concat()),
+            |repo| repo.append("crates/sake-mem/src/mem.rs", &["fn raw() { uns", "afe {} }"].concat()),
             |repo| repo.edit(CPU_MANIFEST, |text| text.replace("unsafe_code = \"forbid\"\n", "")),
             |repo| repo.edit(arch::ARCHITECTURE, |text| text.replacen("unsafe = false", "unsafe = \"maybe\"", 1)),
         ],

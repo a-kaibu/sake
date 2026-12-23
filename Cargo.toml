@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/sake-isa", "crates/sake-arm64", "crates/sake-cpu", "crates/sake-x64", "crates/sake-wasm", "crates/sake-wasmi", "crates/sake", "crates/sake-node", "crates/sake-testkit", "crates/sake-lint", "crates/sake-ssa", "crates/sake-harness", "crates/sake-guestbuild", "crates/sake-rawread-ci", "crates/sake-crt", "crates/sake-meter", "crates/sake-guestmem", "crates/sake-macho", "crates/sake-image", "crates/sake-files", "crates/sake-gl", "crates/sake-mac", "crates/sake-process", "crates/sake-mpeg1", "crates/sake-win16", "crates/sake-win64", "crates/sake-jit", "crates/sake-host-native", "crates/sake-host-fake", "crates/sake-cli", "crates/sake-prof", "crates/sake-bench", "crates/sake-census", "crates/sake-runner", "crates/sake-linux", "crates/sake-unit", "crates/sake-unit-macros"]
+members = ["crates/sake-isa", "crates/sake-arm64", "crates/sake-cpu", "crates/sake-x64", "crates/sake-wasm", "crates/sake-wasmi", "crates/sake-mem", "crates/sake", "crates/sake-node", "crates/sake-testkit", "crates/sake-lint", "crates/sake-ssa", "crates/sake-harness", "crates/sake-guestbuild", "crates/sake-rawread-ci", "crates/sake-crt", "crates/sake-meter", "crates/sake-guestmem", "crates/sake-macho", "crates/sake-image", "crates/sake-files", "crates/sake-gl", "crates/sake-mac", "crates/sake-process", "crates/sake-mpeg1", "crates/sake-win16", "crates/sake-win64", "crates/sake-jit", "crates/sake-host-native", "crates/sake-host-fake", "crates/sake-cli", "crates/sake-prof", "crates/sake-bench", "crates/sake-census", "crates/sake-runner", "crates/sake-linux", "crates/sake-unit", "crates/sake-unit-macros"]
 exclude = ["checks", "fuzz"]
 
 [workspace.package]
@@ -39,6 +39,7 @@ sake-files = { path = "crates/sake-files" }
 sake-gl = { path = "crates/sake-gl" }
 sake-process = { path = "crates/sake-process" }
 sake-guestmem = { path = "crates/sake-guestmem" }
+sake-mem = { path = "crates/sake-mem" }
 sake-jit = { path = "crates/sake-jit" }
 sake-host-native = { path = "crates/sake-host-native" }
 sake-host-fake = { path = "crates/sake-host-fake" }
@@ -199,6 +200,10 @@ opt-level = 2
 opt-level = 2
 # 64 ビットの実行ファイルの試験は、1 GiB のセグメントや 8 MiB のスタックを 0 で埋めて置く (最適化しないと一バイトずつ)。
 [profile.test.package.sake-guestmem]
+opt-level = 2
+# ゲストのメモリと、その上の参照実行器 (sake_mem::mem::Memory::interpret)。PR の試験は sake を最適化せずに作るので、命令ごとに通る所を
+# 別の crate に置いて最適化する。
+[profile.test.package.sake-mem]
 opt-level = 2
 # 試験の実行統括と互換層 (sake の型の引数つきの関数) は、この二つの crate で一度だけ作られる。
 [profile.test.package.sake-host-fake]

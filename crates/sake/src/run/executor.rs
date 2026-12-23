@@ -1,7 +1,7 @@
 //! 命令を実行するもの (実行器) の契約。
 
 use sake_cpu::Cpu;
-use sake_cpu::exec::{self, Gate, Ran};
+use sake_cpu::exec::{Gate, Ran};
 
 use sake_isa::Interpreted;
 use sake_meter::{Meter, Off};
@@ -10,7 +10,7 @@ use sake_guestmem::region::{Region, VecRegion};
 use crate::mem::Memory;
 
 /// 命令を実行するもの: 参照実行器 ([`Reference`]) か、翻訳したコードを動かす統括 (sake-jit の `Jit`。
-/// sake は翻訳器を知らず、前段が注入する)。どちらも [`exec::run`] と同じ契約で止まる。
+/// sake は翻訳器を知らず、前段が注入する)。どちらも [`sake_cpu::exec::run`] と同じ契約で止まる。
 pub trait Executor {
     /// 計測器を持つか。持たない実行器の実行では、実行統括の計測点は型の上で消える (計測しない実行は
     /// 枠の出入りも出来事の組み立ても、時計も読まない)。[`Executor::meter`] が `Some` を返すのは、
@@ -193,7 +193,7 @@ pub trait WideExecutor<C> {
     fn advance(&mut self, cpu: &mut C, memory: &mut Memory<'_>, budget: u64) -> Result<(Self::Exit, u64), &'static str>;
 }
 
-/// 参照実行器 ([`exec::run`] と、64 ビットの CPU の [`Interpreted::interpret`])。
+/// 参照実行器 ([`sake_mem::run::narrow`] と、64 ビットの CPU の [`Interpreted::interpret`])。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Reference;
 
@@ -217,7 +217,7 @@ impl Executor for Reference {
     /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
     #[flux_rs::spec(fn<R>(&mut Self, &mut Cpu, &mut Memory, Option<Gate>, u64, &mut R) -> Result<Ran, &str>)]
     fn run_into<R: Meter + ?Sized>(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Option<Gate>, budget: u64, meter: &mut R) -> Result<Ran, &'static str> {
-        let ran = exec::run(cpu, memory, gate, budget);
+        let ran = sake_mem::run::narrow(cpu, memory, gate, budget);
         meter.steps(ran.steps);
         Ok(ran)
     }
