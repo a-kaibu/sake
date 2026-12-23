@@ -3038,8 +3038,146 @@ behaviors = false
 
 [[guest]]
 name = "movecopy"
-about = "ファイルの移動と写し (MoveFileA・MoveFileExA・CopyFileA) の、先の有無・同じ名前・ディレクトリ・開いているファイル・旗ごとの答えのゲスト (`guest/movecopy.c`)。"
+about = "ファイルの移動と写し (MoveFileA・MoveFileExA・CopyFileA) の、先の有無・同じ名前・ディレクトリ・開いているファイル・旗ごとの答えのゲスト (`guest/movecopy.c`、中身は `guest/movecopy.h`)。"
 golden = true
+
+[[guest]]
+name = "movecopyw"
+about = "movecopy と同じ列を W 版 (MoveFileW・MoveFileExW・CopyFileW) で動かすゲスト (`guest/movecopyw.c`、中身は `guest/movecopy.h`)。"
+golden = true
+
+[[guest]]
+name = "lfile"
+about = "16 ビットの Windows から残るファイルの関数 (_lopen・_lcreat・_lclose・_lread・_hread・_lwrite・_hwrite・_llseek) の、権利と共有の全ての組・属性・長さ 0・閉じたハンドル・触れないバッファのゲスト (`guest/lfile.c`)。"
+golden = true
+
+[[guest]]
+name = "sids"
+about = "SID を作り・調べ・写し・文字にする advapi32 の関数の、部分の数・壊れた SID・入れ物の大きさ・文字の形・決まった SID の種類ごとの答えのゲスト (`guest/sids.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "acls"
+about = "アクセス制御の一覧とセキュリティ記述子を作り・調べる advapi32 の関数の、版・大きさ・旗・壊れた中身ごとの答えとバイトのゲスト (`guest/acls.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "volinfo"
+about = "ボリュームとドライブと Windows のディレクトリ (GetVolumeInformationA/W・GetDriveTypeW・GetLogicalDrives・GetDiskFreeSpaceW/ExW・GetWindowsDirectoryW など) の、名前の形と入れ物の大きさごとの答えのゲスト (`guest/volinfo.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "sidtext"
+about = "SID の文字の縁と、決まった SID の当てはめのゲスト (`guest/sidtext.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "atomsw"
+about = "プロセスのアトムとグローバルのアトムの A 版と W 版のゲスト (`guest/atomsw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "badptr"
+about = "番地に触れるかを問う IsBad 系のゲスト (`guest/badptr.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "aclforms"
+about = "アクセス制御の一覧の項目の種類と、誤りの重なりのゲスト (`guest/aclforms.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "rawptr"
+about = "触れない番地を渡した advapi32 の関数の縦断シナリオのゲスト (`guest/rawptr.c`)。"
+golden = true
+safeseh = false
+codepage = 1252
+
+[[guest]]
+name = "procthr"
+about = "プロセスとスレッドの番号・優先度・時間・誤りの扱いの縦断シナリオのゲスト (`guest/procthr.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "searchpath"
+about = "長い名前・短い名前と名前を探す縦断シナリオのゲスト (`guest/searchpath.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "datefmt"
+about = "日付と時刻を文字にする縦断シナリオのゲスト (`guest/datefmt.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "eradate"
+about = "日付と時刻の書式の暦・印・省き方の縦断シナリオのゲスト (`guest/eradate.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "zones"
+about = "時差の決まりを渡した時刻の変換の縦断シナリオのゲスト (`guest/zones.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "localecache"
+about = "表に無い地域の名前の、尋ねる順による答えの違いの縦断シナリオのゲスト (`guest/localecache.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "localeids"
+about = "地域の番号と名前・番号の比べ方・8.3 の名前の縦断シナリオのゲスト (`guest/localeids.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "othermem"
+about = "プロセスのハンドルを渡すメモリの関数の縦断シナリオのゲスト (`guest/othermem.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "pagemarks"
+about = "ページごとの印 (実行だけの権限・留めたページ・書く間だけの権限) の縦断シナリオのゲスト (`guest/pagemarks.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "rawptrk"
+about = "触れない番地を渡した kernel32 の関数の縦断シナリオのゲスト (`guest/rawptrk.c`)。"
+golden = true
+safeseh = false
+codepage = 1252
+
+[[guest]]
+name = "localeform"
+about = "地域の名前の形の縦断シナリオのゲスト (`guest/localeform.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "localetab"
+about = "地域の番号と名前の対応の表の縦断シナリオのゲスト (`guest/localetab.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "cputime"
+about = "計算したスレッドの CPU の時間が増え、割り込みの間隔の倍数で数えられることを確かめるゲスト (`guest/cputime.c`)。命令ごとに時刻の進むホストで動かす (`crates/sake/tests/cputime.rs`)。"
+golden = true
+own = true
 
 [[guest]]
 name = "shutblock"
@@ -4583,6 +4721,11 @@ about = "DXGI の工場・アダプタ・出力の縦断シナリオのゲスト
 golden = true
 
 [[guest]]
+name = "d3d11buffers"
+about = "Direct3D 11 のバッファの見え方 (型のある並び・構造の並び・生のバイト) のゲスト (`guest/d3d11buffers.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11device"
 about = "Direct3D 11 の装置を作って能力を調べる縦断シナリオのゲスト (`guest/d3d11device.c`、体験版 35b2 の Unity)。"
 golden = true
@@ -4590,6 +4733,11 @@ golden = true
 [[guest]]
 name = "d3d11formats"
 about = "Direct3D 11 の形の表の外の番号と標本の数を尋ねるゲスト (`guest/d3d11formats.c`、体験版 35b2 の Unity)。"
+golden = true
+
+[[guest]]
+name = "d3d11lines"
+about = "Direct3D 11 の 1D のテクスチャのゲスト (`guest/d3d11lines.c`)。"
 golden = true
 
 [[guest]]
