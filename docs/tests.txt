@@ -1378,6 +1378,7 @@ sake-wasm::differential fast::a_write_to_code_read_through_the_table_takes_the_s
 sake-wasm::differential fast::an_sse_loop_over_data_takes_the_fast_path
 sake-wasm::differential fast::baseline_blocks_with_the_fast_path_run_the_same
 sake-wasm::differential fast::byte_and_word_accesses_take_the_fast_path_except_across_pages
+sake-wasm::differential fast::constant_page_addresses_keep_fast_path_hit_and_fault_semantics
 sake-wasm::differential fast::fast_path_blocks_that_rewrite_their_code_run_the_same
 sake-wasm::differential fast::optimized_blocks_with_the_fast_path_run_the_same
 sake-wasm::differential fast::repeated_moves_and_stores_are_done_at_once
