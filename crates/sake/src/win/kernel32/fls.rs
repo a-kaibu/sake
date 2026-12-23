@@ -18,6 +18,7 @@ use std::collections::BTreeMap;
 use crate::end::End;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::guest::Va;
+use crate::win::args::{WideHigh, WideLow};
 use crate::win::callback::{Arg, Callback, Ending, FlsCleanup, FlsDone, Then};
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::{Ctx, FromArg};

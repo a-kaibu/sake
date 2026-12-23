@@ -7043,6 +7043,15 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "x64exports"
+about = "x64 の DLL が export する名前を全て書くゲスト (`guest/x64exports.c`)。x64 のプログラムの GetProcAddress の在る名前の表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "x64files"
 about = "x64 からファイルと時刻の関数を呼ぶ縦断シナリオのゲスト (`guest/x64files.c`)。"
 golden = true
