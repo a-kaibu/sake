@@ -28,6 +28,19 @@ impl Extent {
             None => None,
         }
     }
+
+    /// 位置 `first` から `end` の手前までの範囲と重なる所。
+    ///
+    /// # 契約
+    /// - 拒む: 重なる位置が無ければ `None`
+    /// - 後: 両方に入る位置の、初めと終わりの次 @kani(dwrite_layout_spans)
+    ///
+    /// 篩型で絞らない: 位置はどの値でも (比べるだけ)
+    #[flux_rs::spec(fn(Self, u32, u32) -> Option<(u32, u32)>)]
+    pub(super) fn shared(self, first: u32, end: u32) -> Option<(u32, u32)> {
+        let (from, to) = (first.max(self.first), end.min(self.end));
+        (from < to).then_some((from, to))
+    }
 }
 
 /// 一つの値の続く範囲。
@@ -108,12 +121,10 @@ impl<T: Clone + PartialEq> Spans<T> {
         }
         let mut pieces: Vec<(u32, T, bool)> = Vec::new();
         for span in self.all() {
-            let from = span.first.max(extent.first);
-            let to = span.end.min(extent.end);
-            if from >= to {
+            let Some((from, to)) = extent.shared(span.first, span.end) else {
                 pieces.push((span.first, span.value.clone(), false));
                 continue;
-            }
+            };
             if span.first < from {
                 pieces.push((span.first, span.value.clone(), false));
             }

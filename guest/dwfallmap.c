@@ -30,7 +30,9 @@ static unsigned short all_of[LOCALE_COUNT][END], *groups_of;
 static Group all_groups[LOCALE_COUNT][1024], *groups;
 static DWORD group_count, scales, wrong;
 static unsigned char chosen[END];
-static WCHAR units[4];
+/* 一度に確かめる文字の数の上限。 */
+#define RUN_ROOM 1024u
+static WCHAR units[2 * RUN_ROOM + 2];
 /* 結合する文字 (Unicode の一般カテゴリ Mn・Mc・Me と、前の文字に付く他の文字)。 */
 static const DWORD MARKS[][2] = {
     {0x300, 0x36F}, {0x483, 0x489}, {0x591, 0x5BD}, {0x5BF, 0x5BF}, {0x5C1, 0x5C2}, {0x5C4, 0x5C5}, {0x5C7, 0x5C7}, {0x610, 0x61A}, {0x640, 0x640},
@@ -229,6 +231,48 @@ static DWORD group_of(DWORD character) {
         release(font);
     }
     return i;
+}
+/* `before` の組の文字の後に、続く `count` 個の文字が全て一度に覆われるか。覆われれば、どれも `before` の組 (結合しない文字は、同じ組の文字に
+ * だけ続く)。対を作るサロゲートの範囲と、結合する文字を含むなら 0。 */
+static BOOL runs(DWORD before, DWORD count) {
+    DWORD i, length = 0;
+    void *font;
+    BOOL whole;
+    if (before + count >= END || (before + count >= 0xD800 && before <= 0xDFFF)) {
+        return 0;
+    }
+    for (i = 0; i <= count; i++) {
+        if (mark_of[before + i] != 0) {
+            return 0;
+        }
+        length = put_unit(length, before + i);
+    }
+    whole = covered(length, &font) == length && alike(groups[groups_of[before]].font, font);
+    if (font != NULL) {
+        release(font);
+    }
+    return whole;
+}
+/* 結合しない全ての文字の組を決める。同じ組の続く所は、続く間だけ倍に増やしながらまとめて確かめる。 */
+static void grouped(void) {
+    DWORD k = 0, count = 1, i;
+    while (k < END) {
+        if (count > 1 && k > 0 && runs(k - 1, count)) {
+            for (i = 0; i < count; i++) {
+                groups_of[k + i] = groups_of[k - 1];
+            }
+            k += count;
+            count = count < RUN_ROOM ? count * 2 : count;
+        } else if (count > 2) {
+            count /= 2;
+        } else {
+            if (mark_of[k] == 0) {
+                groups_of[k] = (unsigned short)group_of(k);
+            }
+            k++;
+            count = 2;
+        }
+    }
 }
 static BOOL (*inside)(DWORD character);
 /* 今の条件に合う文字の範囲を、一行に 16 ずつ並べる。 */
@@ -490,11 +534,7 @@ void entry(void) {
         groups_of = all_of[i];
         groups = all_groups[i];
         mark_font = mark_fonts[i];
-        for (k = 0; k < END; k++) {
-            if (mark_of[k] == 0) {
-                groups_of[k] = (unsigned short)group_of(k);
-            }
-        }
+        grouped();
         for (k = 1; k <= mark_count; k++) {
             groups_of[marks[k]] = lead_of(marks[k]);
         }

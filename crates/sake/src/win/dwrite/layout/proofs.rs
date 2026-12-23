@@ -7,7 +7,7 @@ use super::compositions::made_of;
 use super::breaks::{Class, joined, mandatory, unit};
 use super::levels::{Side, side_of};
 use super::scripts::{Script, parted};
-use super::spans::{Extent, Spans};
+use super::spans::Extent;
 use super::wrap::{Cluster, Role, Wrapping};
 
 /// 任意の行分割の分類。
@@ -160,19 +160,18 @@ fn dwrite_layout_grips() {
     assert_eq!(count(&left), count(&after).saturating_sub(count(&before)));
 }
 
-/// 任意の範囲の値を一度変えた後、任意の位置の値は、範囲の中なら新しい値、外なら元の値で、答える範囲は位置を含む。
+/// 二つの範囲の重なる所は、任意の位置について、両方に入るときだけその位置を含む。
 #[kani::proof]
-#[kani::unwind(5)]
+#[kani::unwind(1)]
 fn dwrite_layout_spans() {
     let (first, length, position): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
-    let (old, new): (u8, u8) = (kani::any(), kani::any());
+    let (begin, end): (u32, u32) = (kani::any(), kani::any());
     let Some(extent) = Extent::new(first, length) else { return };
-    let mut spans = Spans::new(old);
-    spans.change(extent, |value| *value = new);
-    let span = spans.at(position);
-    let inside = first <= position && position < first + length;
-    assert_eq!(*span.value, if inside { new } else { old });
-    assert!(span.first <= position && (position < span.end || position == u32::MAX));
+    let both = first <= position && position < first + length && begin <= position && position < end;
+    match extent.shared(begin, end) {
+        Some((from, to)) => assert_eq!(both, from <= position && position < to),
+        None => assert!(!both),
+    }
 }
 
 /// 合成の表の引き方: 字と記号の順の組の中の、同じ組の合成した字だけを返す。

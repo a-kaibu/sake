@@ -17,7 +17,7 @@ mod regressions;
 mod scenario;
 
 #[cfg(test)]
-use self::listed::{japanese, matches_japanese_windows, matches_windows, restarting_matches_japanese_windows, steps_matching_windows, with_machine_fonts};
+use self::listed::{cached_matches_japanese_windows, matches_japanese_windows, matches_windows, restarting_matches_japanese_windows, steps_matching_windows, with_machine_fonts};
 #[cfg(test)]
 use self::regressions::REGRESSIONS;
 
@@ -203,18 +203,6 @@ fn dwfirstpick_matches_japanese_windows() {
 #[test]
 fn dwfall_matches_japanese_windows() {
     assert_eq!(cached_matches_japanese_windows("dwfall"), Ok(()));
-}
-
-/// [`matches_japanese_windows`] を、書体を割り当てて最後のエラーが 0 になった行のエラーを、変わらない値 (0x1234) に直した出力で確かめる。
-#[cfg(test)]
-fn cached_matches_japanese_windows(name: &str) -> Result<(), String> {
-    japanese(name, |program, sake_testkit::JapaneseGolden(measured), guest| {
-        let (loaded, kept) = (" error=0 covered=", " error=4660 covered=");
-        let text = str::from_utf8(measured).map_err(|error| error.to_string())?;
-        assert_eq!(text.matches(loaded).count(), 7);
-        let golden = sake_testkit::JapaneseGolden(text.replace(loaded, kept).into_bytes().leak());
-        scenario::matches_windows(program, golden, guest.exit, sake_host_fake::Behavior::default())
-    })
 }
 
 /// `guest/dwfalljoin.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。

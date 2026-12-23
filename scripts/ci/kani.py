@@ -16,6 +16,7 @@ import json
 import os
 from pathlib import Path
 import re
+import resource
 import subprocess
 import sys
 import tempfile
@@ -30,6 +31,8 @@ LIMIT = 300
 # 同時に解く証明の数。CI の runner は 4 CPU・16 GB で、重い証明が重なると合わせて 10 GB ほど使う。一つで 4 GB を超える証明は
 # 同じ表を何度も引かない式に直す (日本語の一バイトの写しは、写し方ごとに表を引いて 6.9 GB 使っていた)。
 JOBS = 4
+# 一つのプロセス (コンパイラか、一つの証明を解く cbmc) のアドレス空間の上限 (バイト)。超えた証明は、runner ごと落とさずに自分の名前で失敗する。
+ROOM = 6 << 30
 PROOF = "#[kani::proof]"
 C_PROOF = "/* cbmc::proof */"
 
@@ -157,6 +160,11 @@ def only(names):
     return ["--exact", *(part for name in names for part in ("--harness", name))]
 
 
+def bounded():
+    """子のプロセスのアドレス空間を ROOM までにする。"""
+    resource.setrlimit(resource.RLIMIT_AS, (ROOM, ROOM))
+
+
 def run_rust(package, names, every):
     # 一部の証明だけなら、その名前を一度の呼び出しに並べる (証明ごとに呼ぶと、そのたびに crate 全体をコンパイルし直す)。
     picked = [] if every else only(names)
@@ -165,7 +173,7 @@ def run_rust(package, names, every):
         done = subprocess.run(
             [*command(package), *picked, "--jobs", str(JOBS),
              "--output-format", "terse", "--harness-timeout", str(LIMIT), "--export-json", str(receipt)],
-            cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False)
+            cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False, preexec_fn=bounded)
         try:
             require(receipt.is_file(), f"cargo kani -p {package} が記録を残さなかった")
             times = verified(json.loads(receipt.read_text(encoding="utf-8")), names)

@@ -31,6 +31,14 @@ class Output(unittest.TestCase):
         self.assertIn(failed, kani.failures(f"{failed}\n{passed}\nVERIFICATION FAILED"))
 
 
+class Room(unittest.TestCase):
+    def test_a_process_over_the_room_fails_by_itself(self):
+        def grown(size):
+            return subprocess.run([sys.executable, "-c", f"import mmap; mmap.mmap(-1, {size})"], stderr=subprocess.DEVNULL, preexec_fn=kani.bounded, check=False).returncode
+        self.assertEqual(grown(1 << 20), 0)
+        self.assertNotEqual(grown(kani.ROOM), 0)
+
+
 class Receipt(unittest.TestCase):
     def test_the_exact_set_passes_in_any_order(self):
         self.assertEqual(kani.verified(report(NAMES), NAMES), dict.fromkeys(NAMES, 1.5))

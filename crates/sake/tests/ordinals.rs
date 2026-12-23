@@ -27,7 +27,7 @@ fn every_measured_ordinal_is_answered() -> Result<(), String> {
         return Err(format!("測った DLL が 9 つでない: {}", dlls.len()));
     }
     for (stem, entries) in dlls {
-        let Some(dll) = Dll::ALL.into_iter().find(|dll| dll.name() == stem) else { continue };
+        let Some(dll) = Dll::ALL.iter().copied().find(|dll| dll.name() == stem) else { continue };
         for number in 0..=u16::MAX {
             let entry = entries.iter().find(|(ordinal, _)| *ordinal == number);
             let nameless = ORDINALS.iter().find(|(owner, ordinal, _)| *owner == dll && *ordinal == number);
