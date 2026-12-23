@@ -55,7 +55,7 @@ void board_present(const DWORD *pixels) {
     }
     if (board->vtbl->unlock(board, NULL) != DD_OK) ExitProcess(117);
     DWORD flags = DDBLT_WAIT | (keep_corner ? DDBLT_KEYSRC : 0);
-    if (back->vtbl->blt(back, NULL, board, NULL, flags, NULL) != DD_OK) ExitProcess(121);
+    if (back->vtbl->blt(back, NULL, board, NULL, flags, NULL) != DD_OK) ExitProcess(105);
     if (primary->vtbl->blt(primary, &dest, back, NULL, DDBLT_WAIT, NULL) != DD_OK) ExitProcess(118);
     previous = pixels[0];
     drawn = 1;
