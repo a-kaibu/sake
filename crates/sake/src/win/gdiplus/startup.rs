@@ -120,7 +120,7 @@ fn gdiplus_startup(ctx: &mut Ctx<'_, '_, Gdiplus>, (token, input, output): (Va, 
 ///
 /// # 契約
 /// - 拒む: 起動していないか、起動で渡していない (もう終えた) 0 でない印なら `End`、[`block::free_all`] の拒むもの
-/// - 後: 起動の数を一つ減らし (印が 0 でも)、0 になれば渡した物とブロックを全て消す。最後のエラーは変えない @test(sake::guests gdipstart::the_default_host_matches_windows)
+/// - 後: 起動の数を一つ減らし (印が 0 でも)、0 になれば渡した物とブロックを全て消し、滑らかさの既定を忘れる。最後のエラーは変えない @test(sake::guests gdipstart::the_default_host_matches_windows) @test(sake::guests gdipauto::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ブロックを返す途中で止まる
 ///
@@ -141,6 +141,7 @@ fn gdiplus_shutdown(ctx: &mut Ctx<'_, '_, Gdiplus>, (token,): (u32,)) -> Result<
     if fewer == 0 {
         state.objects.clear();
         state.sheets.clear();
+        state.system_hint = None;
     }
     Ok(Status::Ok.reply())
 }

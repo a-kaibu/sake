@@ -490,7 +490,7 @@ pub fn parse(bytes: &[u8]) -> Option<Ttf> {
             win_descent: os2.u16(76)?,
             cp932: os2.u32(78).unwrap_or(0) & 0x0002_0000 != 0,
             weight: os2.u16(4)?,
-            panose: super::sysface::Panose { family: *os2.bytes.get(32)?, serif: *os2.bytes.get(33)? },
+            panose: super::sysface::Panose { family: *os2.bytes.get(32)?, serif: *os2.bytes.get(33)?, proportion: *os2.bytes.get(35)? },
             char_range: super::sysface::CharRange { first: os2.u16(64)?, last: os2.u16(66)? },
         }),
         None => None,

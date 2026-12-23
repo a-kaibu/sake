@@ -54,6 +54,8 @@ const LAST_UNIT: u32 = 6;
 const BOLD: u32 = 1;
 /// 斜体の書式 (FontStyleItalic)。
 const ITALIC: u32 = 2;
+/// 下線と打ち消し線の書式 (FontStyleUnderline と FontStyleStrikeout)。
+const LINED: u32 = 4 | 8;
 /// fsSelection の ITALIC。
 const ITALIC_FACE: u16 = 1;
 /// fsSelection の BOLD。
@@ -113,6 +115,15 @@ impl Font {
     #[flux_rs::spec(fn(&Self) -> u32)]
     pub(super) const fn owner(&self) -> u32 {
         self.family
+    }
+
+    /// 面 `face` の字を、書式のために変えて描くか。
+    ///
+    /// # 契約
+    /// - 後: 下線か打ち消し線を引くか、太らせるか、斜体でない面を傾けるなら真 @kani(gdiplus_font_decorations)
+    pub(super) fn is_decorated(&self, face: &Face) -> bool {
+        let slants = self.style & ITALIC != 0 && face.outline.selection & ITALIC_FACE == 0;
+        self.style & LINED != 0 || slants || self.emboldens(face)
     }
 
     /// 面 `face` の字を太らせるか。

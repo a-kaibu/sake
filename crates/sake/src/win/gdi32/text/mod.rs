@@ -20,6 +20,7 @@ mod cleartype;
 pub(crate) mod outline;
 mod bytecode;
 pub(crate) mod glyphform;
+pub(in crate::win) mod letter;
 
 use crate::win::cases::Gdi32Case;
 use crate::guest::Va;

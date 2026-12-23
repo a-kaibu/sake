@@ -4,6 +4,7 @@ mod area;
 mod cover;
 mod ink;
 mod mix;
+pub(super) mod print;
 mod ramp;
 mod shape;
 mod sixteen;

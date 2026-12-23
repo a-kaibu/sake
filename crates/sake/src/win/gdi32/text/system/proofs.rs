@@ -51,7 +51,7 @@ fn gdi_system_scaled() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn gdi_system_pitch_and_family() {
-    let panose = super::Panose { family: kani::any(), serif: kani::any() };
+    let panose = super::Panose { family: kani::any(), serif: kani::any(), proportion: kani::any() };
     let fixed: bool = kani::any();
     let japanese: bool = kani::any();
     let got = super::pitch_and_family(panose, fixed, code_page(japanese));

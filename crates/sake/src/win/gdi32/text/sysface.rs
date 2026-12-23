@@ -10,13 +10,15 @@ use super::strike::Strikes;
 use super::ttf::{OutlinePoint, Reader, Tables, character_map, glyph_offset, instructions, outline, tables_at};
 use std::rc::Rc;
 
-/// OS/2 の PANOSE の初めの二つ。
+/// OS/2 の PANOSE のうち、使う三つ。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Panose {
     /// bFamilyType。
     pub family: u8,
     /// bSerifStyle。
     pub serif: u8,
+    /// bProportion。
+    pub proportion: u8,
 }
 
 /// OS/2 の文字の範囲。
@@ -544,7 +546,7 @@ impl FontFile {
             let win_line = u32::from(os2.u16(74)?).checked_add(u32::from(os2.u16(76)?))?;
             let head = tables.get(*b"head")?;
             let box_width = i32::from(head.i16(40)?).checked_sub(i32::from(head.i16(36)?))?;
-            let panose = Panose { family: *os2.bytes.get(32)?, serif: *os2.bytes.get(33)? };
+            let panose = Panose { family: *os2.bytes.get(32)?, serif: *os2.bytes.get(33)?, proportion: *os2.bytes.get(35)? };
             let fixed_pitch = tables.get(*b"post")?.u32(12)? != 0;
             let advances = advances(tables.get(*b"hhea")?, tables.get(*b"hmtx")?)?;
             let outline = outline_units(os2, tables.get(*b"head")?, tables.get(*b"hhea")?, tables.get(*b"post")?)?;
@@ -666,20 +668,32 @@ impl FontFile {
         self.program(face, glyph).map(|written| written.contours)
     }
 
+    /// 面 `face` に、グリフの命令の前に実行する命令があるか。
+    ///
+    /// # 契約
+    /// - 拒む: 目録を読めなければ `None`
+    /// - 後: fpgm か prep の表があれば真 @test(sake::guests gdipstr::the_default_host_matches_windows)
+    pub(super) fn is_instructed(&self, face: &Face) -> Option<bool> {
+        let tables = tables_at(&self.bytes, face.directory)?;
+        Some(tables.get(*b"fpgm").is_some() || tables.get(*b"prep").is_some())
+    }
+
     /// 面 `face` のグリフ `glyph` の、em が `size` 画素の大きさの命令を実行した輪郭と、細い所の標本の補い方。
     ///
     /// # 契約
-    /// - 拒む: 命令・CVT の表を読めないか、[`FontFile::program`] か [`FontFile::sides`] の拒むグリフか、[`Machine`] の拒む命令なら `None`
+    /// - 拒む: 目録を読めないか、[`FontFile::program`] か [`FontFile::sides`] の拒むグリフか、[`Machine`] の拒む命令なら `None`
     /// - 後: 輪郭ごとの点と、命令の決めた送り幅。長さ 0 のグリフは輪郭なし @test(the_hinted_outline_is_that_of_freetype) @test(sake::guests kanawidth_matches_japanese_windows)
     ///
     /// 篩型で絞らない: グリフの番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, &Face, u16, Ppem) -> Option<Hinted>)]
     pub(super) fn hinted(&self, face: &Face, glyph: u16, size: Ppem) -> Option<Hinted> {
         let tables = tables_at(&self.bytes, face.directory)?;
-        let (fpgm, prep, cvt) = (tables.get(*b"fpgm")?, tables.get(*b"prep")?, tables.get(*b"cvt ")?);
+        // 命令と CVT の表は無くてもよく、無ければ空と同じ (OpenType の仕様の Optional Tables)。
+        let part = |tag| tables.get(tag).map_or(&[][..], |table| table.bytes);
+        let (functions, prepare, controls) = (part(*b"fpgm"), part(*b"prep"), part(*b"cvt "));
         let Written { left, contours, code } = self.program(face, glyph)?;
         let sides = self.sides(face, glyph, left)?;
-        let mut machine = Machine::prepared(Program { functions: fpgm.bytes, prepare: prep.bytes, controls: cvt.bytes }, face.upm, size)?;
+        let mut machine = Machine::prepared(Program { functions, prepare, controls }, face.upm, size)?;
         let contours = machine.fit(&contours, sides, code)?;
         Some(Hinted { contours, dropout: machine.dropout()?, advance: machine.advance()? })
     }
