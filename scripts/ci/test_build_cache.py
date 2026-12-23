@@ -61,7 +61,7 @@ class Times(unittest.TestCase):
         # 配る設定で作るジョブには、作るものを変える設定を渡さない。
         self.assertEqual(build_cache.settings(root, shipped=True, posix=True), {"RUSTC_WRAPPER": wrapper})
         unit = ("--cfg", 'feature="unit"')
-        for crate, given, wanted in (("sake", (), "-Zthreads=4 sake"), ("sake", unit, "--cfg feature=\"unit\" -Zthreads=4 --cfg test --cap-lints allow sake"),
+        for crate, given, wanted in (("sake", (), "-Zthreads=4 sake"), ("sake", unit, "--cfg feature=\"unit\" -Zthreads=4 -Zinline-mir=yes -Zmir-opt-level=2 --cfg test --cap-lints allow sake"),
                                      ("sake_cpu", (), " "), ("serde", unit, "--cfg feature=\"unit\" ")):
             with self.subTest(crate, given=given):
                 # rustc の代わりに、渡された旗と RUSTC_BOOTSTRAP を書く。
