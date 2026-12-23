@@ -13371,6 +13371,17 @@ verified = ["dwcollect.golden: (集まりの使い回し)"]
 
 [[api]]
 module = "dwrite"
+name = "IDWriteFactory4::TranslateColorGlyphRun"
+contract = "色の表の無い書体なら layered の答え。求める形も答えを変えない @test(sake::guests dwfall::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::AbsentFontFile",
+    "DwriteCase::ColorFont",
+    "DwriteCase::NotObject",
+]
+verified = ["dwfall.golden: (文字と書体の決まりの行列)"]
+
+[[api]]
+module = "dwrite"
 name = "IDWriteFactory6::GetSystemFontCollection"
 contract = "頼まれた分け方 (model_of) の集まりを書いて S_OK @test(sake::guests dwcollect::the_default_host_matches_windows)"
 unsupported = [
@@ -13404,6 +13415,15 @@ unsupported = [
     "DwriteCase::NotObject",
 ]
 verified = ["dwparams.golden: form, gamma, contrast, level, geometry, mode, gray, fit", "dwfirst.golden: custom"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFactory::CreateGdiCompatibleTextLayout"
+contract = "出力先を NULL にする。NaN の画素の数は E_INVALIDARG。他は GDI に合わせた寸法のレイアウト (NULL の変換は変えない行列) @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
 
 [[api]]
 module = "dwrite"
@@ -13445,12 +13465,30 @@ verified = ["dwformat.golden: weight, style, stretch, size, family, locale, null
 
 [[api]]
 module = "dwrite"
+name = "IDWriteFactory::CreateTextLayout"
+contract = "設計の寸法のレイアウト @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
 name = "IDWriteFactory::GetSystemFontCollection"
 contract = "太さ・幅・傾きの分け方の集まりを書いて S_OK @test(sake::guests dwobj::the_default_host_matches_windows)"
 unsupported = [
     "DwriteCase::NotObject",
 ]
 verified = ["dwobj.golden: (オブジェクトの間の参照と照会)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFactory::GetSystemFontFallback"
+contract = "工場の参照を一つ持つ、呼ぶたびに新しいオブジェクトを書いて S_OK。プロセスで初めてなら最後のエラーは 0 @test(sake::guests dwfall::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwfall.golden: (文字と書体の決まりの行列)"]
 
 [[api]]
 module = "dwrite"
@@ -13468,6 +13506,17 @@ unsupported = [
     "DwriteCase::NotObject",
 ]
 verified = ["dwfactory.golden: shared, isolated, release"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFactory::TranslateColorGlyphRun"
+contract = "色の表の無い書体なら layered の答え。原点・説明・測り方・変換・色の組は答えを変えない @test(sake::guests dwfall::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::AbsentFontFile",
+    "DwriteCase::ColorFont",
+    "DwriteCase::NotObject",
+]
+verified = ["dwfall.golden: (文字と書体の決まりの行列)"]
 
 [[api]]
 module = "dwrite"
@@ -13862,6 +13911,47 @@ unsupported = [
     "DwriteCase::NotObject",
 ]
 verified = ["dwobj.golden: (実体の QueryInterface の別のポインタ)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontFallback::AddRef"
+contract = "参照を一つ増やし、増やした後の数 @test(sake::guests dwfactory::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwfactory.golden: (初めての呼び出しの最後のエラー)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontFallback::MapCharacters"
+contract = "まず長さ 0、書体 NULL、倍率 1 を書く。NULL の渡す側、範囲に無い太さ・幅・傾きは E_INVALIDARG。空の範囲は S_OK。集まりが NULL ならもとの家族の名前は効かない。他は渡す側を呼んで advance @test(sake::guests dwfall::the_default_host_matches_windows) @test(sake::guests dwfallrun::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::AbsentFontFile",
+    "DwriteCase::BrokenFontFile",
+    "DwriteCase::EmptyFamily",
+    "DwriteCase::GuestCollection",
+    "DwriteCase::LongString",
+    "DwriteCase::NotObject",
+]
+verified = ["dwfall.golden: (文字と書体の決まりの行列)", "dwfallrun.golden: (並びの分かれる所)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontFallback::QueryInterface"
+contract = "まず出力先を NULL にする (書けなければ参照は増えない。レイアウトだけは初めに書かず、書けなくても参照が増える)。自分のインターフェイスのどの版も同じポインタ、工場と形式の IUnknown は別の一つのポインタを書き、参照を一つ増やして S_OK。他は E_NOINTERFACE。最後のエラーは変えない @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwparams::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwfactory.golden: (初めての呼び出しの最後のエラー)", "dwformat.golden: (初めての呼び出しの最後のエラー)", "dwparams.golden: (初めての呼び出しの最後のエラー)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontFallback::Release"
+contract = "参照を一つ減らし、減らした後の数。0 なら全てのポインタを空け、持っていたものも放す (レイアウトの持つゲストのオブジェクトは Release を呼ぶ) @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwowner::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwfactory.golden: (初めての呼び出しの最後のエラー)", "dwformat.golden: (初めての呼び出しの最後のエラー)", "dwowner.golden: (初めての呼び出しの最後のエラー)"]
 
 [[api]]
 module = "dwrite"
@@ -14693,6 +14783,412 @@ unsupported = [
     "DwriteCase::NotObject",
 ]
 verified = ["dwformat.golden: word"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout1::GetCharacterSpacing"
+contract = "位置の前と後ろの間隔と最小の送りと、書式の同じ範囲 @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout1::SetCharacterSpacing"
+contract = "NaN でない前と後ろの間隔と、負でなく NaN でない最小の送りを範囲に据えて S_OK、他は styled の答え @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout2::GetMetrics"
+contract = "全体の寸法と、後ろの空白も含む高さ (高さと同じ) を書いて S_OK @test(sake::guests dwspacing::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::AbsentFontFile",
+    "DwriteCase::AbsentLayoutFamily",
+    "DwriteCase::BackwardText",
+    "DwriteCase::BrokenFontFile",
+    "DwriteCase::EmptyFamily",
+    "DwriteCase::GdiLayout",
+    "DwriteCase::InlineObject",
+    "DwriteCase::JustifiedTrim",
+    "DwriteCase::NotObject",
+    "DwriteCase::OpticalLayout",
+    "DwriteCase::StrangeSource",
+    "DwriteCase::StrangeStretch",
+    "DwriteCase::UncoveredCharacter",
+    "DwriteCase::UnsettledMark",
+    "DwriteCase::VerticalLayout",
+]
+verified = ["dwspacing.golden: (行の間隔の行列)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout3::GetLineMetrics"
+contract = "行ごとの 8 語の、listed の答え @test(sake::guests dwspacing::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::AbsentFontFile",
+    "DwriteCase::AbsentLayoutFamily",
+    "DwriteCase::BackwardText",
+    "DwriteCase::BrokenFontFile",
+    "DwriteCase::EmptyFamily",
+    "DwriteCase::GdiLayout",
+    "DwriteCase::InlineObject",
+    "DwriteCase::JustifiedTrim",
+    "DwriteCase::NotObject",
+    "DwriteCase::OpticalLayout",
+    "DwriteCase::StrangeSource",
+    "DwriteCase::StrangeStretch",
+    "DwriteCase::UncoveredCharacter",
+    "DwriteCase::UnsettledMark",
+    "DwriteCase::VerticalLayout",
+]
+verified = ["dwspacing.golden: (行の間隔の行列)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::GetClusterMetrics"
+contract = "まとまりごとの幅と長さと印の、listed の答え @test(sake::guests dwlines::the_default_host_matches_windows) @test(sake::guests dwjustcl::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::AbsentFontFile",
+    "DwriteCase::AbsentLayoutFamily",
+    "DwriteCase::BackwardText",
+    "DwriteCase::BrokenFontFile",
+    "DwriteCase::EmptyFamily",
+    "DwriteCase::GdiLayout",
+    "DwriteCase::InlineObject",
+    "DwriteCase::JustifiedTrim",
+    "DwriteCase::NotObject",
+    "DwriteCase::OpticalLayout",
+    "DwriteCase::StrangeSource",
+    "DwriteCase::StrangeStretch",
+    "DwriteCase::UncoveredCharacter",
+    "DwriteCase::UnsettledMark",
+    "DwriteCase::VerticalLayout",
+]
+verified = ["dwlines.golden: (折り返しの行列)", "dwjustcl.golden: (両端揃えと切り詰めの行列)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::GetDrawingEffect"
+contract = "位置の描画の効果の、object_given の答え @test(sake::guests dwlayobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwlayobj.golden: (オブジェクトを持つ範囲と照会)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::GetFontCollection"
+contract = "位置の集まりの参照を一つ増やしたものと、書式の同じ範囲。NULL を据えた位置は、工場のいつもの集まり (初めて答えたとき、レイアウトも参照を一つ持つ) @test(sake::guests dwlayobj::the_default_host_matches_windows) @test(sake::guests dwlayheld::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwlayobj.golden: (オブジェクトを持つ範囲と照会)", "dwlayheld.golden: (参照の数)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::GetFontFamilyName"
+contract = "位置の書体の家族の名前の写し (name_written)。全て写せたときだけ、書式の同じ範囲も書く @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::GetFontFamilyNameLength"
+contract = "位置の書体の家族の名前の長さ (終わりの 0 を含めない) と、書式の同じ範囲 @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::GetFontSize"
+contract = "位置の大きさと、書式の同じ範囲 @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::GetFontStretch"
+contract = "位置の幅と、書式の同じ範囲 @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::GetFontStyle"
+contract = "位置の傾きと、書式の同じ範囲 @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::GetFontWeight"
+contract = "位置の太さと、書式の同じ範囲 @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::GetInlineObject"
+contract = "位置の行の中のオブジェクトの、object_given の答え @test(sake::guests dwlayobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwlayobj.golden: (オブジェクトを持つ範囲と照会)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::GetLineMetrics"
+contract = "行ごとの 6 語の、listed の答え @test(sake::guests dwlines::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::AbsentFontFile",
+    "DwriteCase::AbsentLayoutFamily",
+    "DwriteCase::BackwardText",
+    "DwriteCase::BrokenFontFile",
+    "DwriteCase::EmptyFamily",
+    "DwriteCase::GdiLayout",
+    "DwriteCase::InlineObject",
+    "DwriteCase::JustifiedTrim",
+    "DwriteCase::NotObject",
+    "DwriteCase::OpticalLayout",
+    "DwriteCase::StrangeSource",
+    "DwriteCase::StrangeStretch",
+    "DwriteCase::UncoveredCharacter",
+    "DwriteCase::UnsettledMark",
+    "DwriteCase::VerticalLayout",
+]
+verified = ["dwlines.golden: (折り返しの行列)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::GetLocaleName"
+contract = "位置の地域の名前の写し (name_written)。全て写せたときだけ、書式の同じ範囲も書く @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::GetLocaleNameLength"
+contract = "位置の地域の名前の長さ (終わりの 0 を含めない) と、書式の同じ範囲 @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::GetMaxHeight"
+contract = "据えた高さ (小数の戻り値) @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::GetMaxWidth"
+contract = "据えた幅 (小数の戻り値) @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::GetMetrics"
+contract = "全体の寸法を書いて S_OK @test(sake::guests dwlines::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::AbsentFontFile",
+    "DwriteCase::AbsentLayoutFamily",
+    "DwriteCase::BackwardText",
+    "DwriteCase::BrokenFontFile",
+    "DwriteCase::EmptyFamily",
+    "DwriteCase::GdiLayout",
+    "DwriteCase::InlineObject",
+    "DwriteCase::JustifiedTrim",
+    "DwriteCase::NotObject",
+    "DwriteCase::OpticalLayout",
+    "DwriteCase::StrangeSource",
+    "DwriteCase::StrangeStretch",
+    "DwriteCase::UncoveredCharacter",
+    "DwriteCase::UnsettledMark",
+    "DwriteCase::VerticalLayout",
+]
+verified = ["dwlines.golden: (折り返しの行列)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::GetStrikethrough"
+contract = "位置の取り消し線と、書式の同じ範囲 @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::GetTypography"
+contract = "NULL と、書式の同じ範囲 @test(sake::guests dwlayobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwlayobj.golden: (オブジェクトを持つ範囲と照会)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::GetUnderline"
+contract = "位置の下線と、書式の同じ範囲 @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::SetDrawingEffect"
+contract = "オブジェクトか NULL を範囲に据えて S_OK、他は styled の答え @test(sake::guests dwlayobj::the_default_host_matches_windows) @test(sake::guests dwlayheld::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwlayobj.golden: (オブジェクトを持つ範囲と照会)", "dwlayheld.golden: (参照の数)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::SetFontCollection"
+contract = "集まりか NULL (いつもの集まり) を範囲に据えて S_OK、他は styled の答え @test(sake::guests dwlayobj::the_default_host_matches_windows) @test(sake::guests dwlayheld::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwlayobj.golden: (オブジェクトを持つ範囲と照会)", "dwlayheld.golden: (参照の数)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::SetFontFamilyName"
+contract = "名前をそのまま範囲に据えて S_OK (集まりに無い名前と空の名前も受ける)。NULL は E_INVALIDARG、他は styled の答え @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::LongString",
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::SetFontSize"
+contract = "0 より大きい大きさを範囲に据えて S_OK、他は styled の答え @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::SetFontStretch"
+contract = "1 から 9 の幅を範囲に据えて S_OK、他は styled の答え @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::SetFontStyle"
+contract = "0 から 2 の傾きを範囲に据えて S_OK、他は styled の答え @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::SetFontWeight"
+contract = "1 から 999 の太さを範囲に据えて S_OK、他は styled の答え @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::SetInlineObject"
+contract = "オブジェクトか NULL を範囲に据えて S_OK、他は styled の答え @test(sake::guests dwlayobj::the_default_host_matches_windows) @test(sake::guests dwlayheld::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwlayobj.golden: (オブジェクトを持つ範囲と照会)", "dwlayheld.golden: (参照の数)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::SetLocaleName"
+contract = "名前の英字を小文字にして範囲に据えて S_OK。NULL と、受けない地域の名前 (tagged) は E_INVALIDARG、他は styled の答え @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::LongString",
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::SetMaxHeight"
+contract = "負でなく NaN でない高さなら据えて S_OK、他は E_INVALIDARG @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::SetMaxWidth"
+contract = "負でなく NaN でない幅なら据えて S_OK、他は E_INVALIDARG @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::SetStrikethrough"
+contract = "どの値の取り消し線 (0 でなければ 1)を範囲に据えて S_OK、他は styled の答え @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::SetTypography"
+contract = "NULL (いつもの特徴) は S_OK で何も変えない、他は styled の答え @test(sake::guests dwlayobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::GuestTypography",
+    "DwriteCase::NotObject",
+]
+verified = ["dwlayobj.golden: (オブジェクトを持つ範囲と照会)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextLayout::SetUnderline"
+contract = "どの値の下線 (0 でなければ 1)を範囲に据えて S_OK、他は styled の答え @test(sake::guests dwrange::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwrange.golden: (範囲ごとの設定と取得)"]
 
 [[api]]
 module = "dxgi"
