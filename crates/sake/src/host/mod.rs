@@ -6,11 +6,13 @@
 pub mod bench;
 mod borrow;
 pub mod input;
+pub mod page;
 #[cfg(kani)]
 mod proofs;
 pub mod scenes;
 pub mod virtual_time;
 
+pub use self::page::{Browser, Page, PagePlace, PageView};
 pub use self::input::{Button, Ime, Input, InputEvent, Pending, Scan, Vk};
 
 use std::borrow::Cow;
@@ -915,22 +917,25 @@ pub enum Output {
     Sound(Sound),
     /// 画面。
     Frame(Frame),
+    /// HTML の部品。
+    Page(Page),
 }
 
 /// 出力をホストへ渡す。
 ///
 /// # 契約
-/// - 後: 音なら [`Speaker::sound`]、画面なら [`Screen::frame`] へ渡す @test(the_audio_scenario_matches_windows)
+/// - 後: 音なら [`Speaker::sound`]、画面なら [`Screen::frame`]、HTML の部品なら [`Browser::page`] へ渡す @test(the_audio_scenario_matches_windows)
 /// - 変える: host
-pub fn deliver<H: Speaker + Screen + ?Sized>(host: &mut H, output: Output) {
+pub fn deliver<H: Speaker + Screen + Browser + ?Sized>(host: &mut H, output: Output) {
     match output {
         Output::Sound(sound) => host.sound(sound),
         Output::Frame(frame) => host.frame(frame),
+        Output::Page(page) => host.page(page),
     }
 }
 
 /// 実行に要るホストの機能の組。
-pub trait Host: Storage + Clock + Console + Control + Speaker + Screen + Input {}
+pub trait Host: Storage + Clock + Console + Control + Speaker + Screen + Browser + Input {}
 
 /// 互換層が一度の処理の中で使うホストの機能: 記憶域と時計 ([`crate::win::Env`] の `host`)。
 pub trait Services: Storage + Clock {}
@@ -943,4 +948,4 @@ impl<T: Namespace + Clock + ?Sized> Immediate for T {}
 
 impl<T: Storage + Clock> Services for T {}
 
-impl<T: Storage + Clock + Console + Control + Speaker + Screen + Input> Host for T {}
+impl<T: Storage + Clock + Console + Control + Speaker + Screen + Browser + Input> Host for T {}

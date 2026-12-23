@@ -1,7 +1,7 @@
 //! メッセージを取り出す (GetMessageA・PeekMessageA)。
 //!
 //! 順は、他から送られた処理 (活性化の変化)、投函したメッセージ、WM_QUIT、入力のメッセージ、
-//! 描き直しの WM_PAINT、期限を過ぎたタイマ。マウスとホイールの入力は、見るたびにカーソルの下の
+//! 描き直しの WM_PAINT、キャレットの点滅の WM_SYSTIMER、期限を過ぎたタイマ。マウスとホイールの入力は、見るたびにカーソルの下の
 //! ウィンドウへ WM_NCHITTEST を送り、取り除くときは続けて WM_SETCURSOR を送る (ホイールは
 //! 送らない)。二度押しは取り除くときに判定する (CS_DBLCLKS のクラス、前の押下から 500 ミリ秒
 //! 以内、前の位置を中心とする 4×4 の中)。取り除いたキーとボタンのメッセージで同期のキーの状態を
@@ -176,7 +176,11 @@ fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, me
     let queue = super::msg::queue(ctx.dll_mut(), thread)?;
     queue.last = Last::taken(message.time, message.pt, carried.extra);
     if retrieve.removes() {
-        queue.raw = carried.raw;
+        let raws = &mut ctx.dll_mut().raws;
+        match carried.raw {
+            Some(raw) => raws.insert(thread, raw),
+            None => raws.remove(&thread),
+        };
     }
     let msg = match retrieve.out {
         Out::Guest(msg) => msg,
@@ -209,7 +213,7 @@ fn call(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32, lparam: 
 /// - 後: 送られた段、投函、入力、描き直し、タイマーの順に一つ取り出す。無ければ PeekMessage は 0 (番号の範囲が無ければ hwnd と共に「列が空」の印を立てる)、GetMessage は待つ @test(the_input_scenario_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — キューを作った後や待ちを始めた後で止まる @test(an_unmappable_host_failure_stops_the_run)
-/// - 順序: 送られた段、投函、入力、WM_PAINT、WM_TIMER の順 (Windows 実機の順) @test(the_input_scenario_matches_windows)
+/// - 順序: 送られた段、投函、入力、WM_PAINT、WM_SYSTIMER、WM_TIMER の順 (Windows 実機の順) @test(the_input_scenario_matches_windows)
 pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve) -> Result<Reply, End> {
     let fresh = retrieve.at(Stage::Fresh);
     for _ in 0..RETRIES {
@@ -244,6 +248,9 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
         if super::input::late::idle(user, env, thread)? {
             continue;
         }
+        if let Some(message) = super::control::caret::take_blink(ctx.dll_mut(), thread, fresh.filter, fresh.removes(), now) {
+            return deliver(ctx, thread, fresh, message, PLAIN);
+        }
         if let Some(message) = ctx.dll_mut().take_timer(thread, fresh.filter, fresh.removes(), now) {
             return deliver(ctx, thread, fresh, message, PLAIN);
         }
@@ -256,7 +263,8 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
         }
         super::msg::ensure_queue_in(ctx, thread)?;
         let wake = super::msg::queue(ctx.dll_mut(), thread)?.wake;
-        let deadline = ctx.dll().next_due(thread, fresh.filter).map_or(Deadline::Never, Deadline::At);
+        let timer = ctx.dll().next_due(thread, fresh.filter);
+        let deadline = timer.map_or(Deadline::Never, Deadline::At);
         match or_limit(ctx.env().kernel.wait(thread, &[wake], WaitMode::Any, deadline, Interruptible::No))? {
             Ok(WaitStart::Blocked) => {
                 let queue = super::msg::queue(ctx.dll_mut(), thread)?;
@@ -273,9 +281,23 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
 }
 
 /// 描き直しの要る、見えるウィンドウの WM_PAINT (取り除かない。描き直すまで作り続ける)。
+/// 二つ以上あれば、親を子より先に、兄弟を Z 順の上から見て最初のもの (Windows 実機 guest/childseen.golden・sfxpress.golden: 番号の
+/// 順ではなく、後から作って上に置いた RichEdit がコンボボックスより先)。
+///
+/// # 契約
+/// - 拒む: 描き直しの要る見えるウィンドウが無ければ `None`
+/// - 後: そのスレッドの描き直しの要る見えるウィンドウの WM_PAINT (取り除かない) @test(sake::guests childseen::the_default_host_matches_windows) @test(sake::guests sfxpress::the_default_host_matches_windows)
 fn paint(ctx: &Ctx<'_, '_, User>, thread: ThreadId, filter: Filter, now: Instant) -> Option<Message> {
-    let (hwnd, _) = ctx.dll().windows.iter().find(|(hwnd, window)| window.thread == thread && super::family::shown(ctx.dll(), **hwnd) && !window.update.is_empty() && filter.accepts(hwnd.0, WM_PAINT))?;
-    Some(Message { hwnd: hwnd.0, message: WM_PAINT, wparam: 0, lparam: 0, time: TickCount::at(now), pt: ctx.dll().desktop.cursor })
+    let user = ctx.dll();
+    let due = |hwnd: Hwnd| user.windows.get(&hwnd).is_some_and(|window| {
+        window.thread == thread && !window.update.is_empty() && filter.accepts(hwnd.0, WM_PAINT) && super::family::shown(user, hwnd)
+    });
+    let mut waiting = user.windows.keys().copied().filter(|hwnd| due(*hwnd));
+    let first = waiting.next()?;
+    let hwnd = if waiting.next().is_none() { first } else {
+        user.desktop.stack.front_first().iter().find_map(|top| core::iter::once(*top).chain(super::family::visible_descendants(user, *top)).find(|hwnd| due(*hwnd))).unwrap_or(first)
+    };
+    Some(Message { hwnd: hwnd.0, message: WM_PAINT, wparam: 0, lparam: 0, time: TickCount::at(now), pt: user.desktop.cursor })
 }
 
 /// 入力 `entry` の点で、マウスを通すと見なしたコントロールの手続きが、どれも差し替えられていないか。

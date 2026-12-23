@@ -121,7 +121,7 @@ fn embedded_whole(repo: &Repo, report: &mut Report) {
 
 /// 壊し方: x64 の DLL を、記録の見分けに使う一覧に入れ忘れる。
 pub(crate) fn unlisted_dll(repo: &mut Repo) {
-    repo.edit(CRT_RS, |text| text.replace("; 3] = [", "; 2] = [").replace(", (\"x64/kernelbase.dll\", KERNELBASE64)", ""));
+    repo.edit(CRT_RS, |text| text.replace("; 4] = [", "; 3] = [").replace(", (\"x64/kernelbase.dll\", KERNELBASE64)", ""));
 }
 
 /// 壊し方: ランタイムの識別が、組み込んだ C のランタイムの DLL のバイト列を名乗らない。

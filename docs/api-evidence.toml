@@ -3145,6 +3145,12 @@ kani = "ddraw_stage_defaults"
 domain = "段とステートの番号からの既定の値"
 
 [[check]]
+apis = ["ddraw!IDirect3DDevice7::QueryInterface", "ddraw!IDirect3DVertexBuffer7::QueryInterface"]
+clauses = []
+kani = "ddraw_child_answers_its_own_iid"
+domain = "任意の頂点バッファと、版ごとのインターフェイス・テクスチャ・明るさの表の、自らの IID"
+
+[[check]]
 apis = ["ddraw!IDirect3DDevice7::SetTextureStageState"]
 clauses = []
 kani = "ddraw_stage_writes"
@@ -4099,6 +4105,12 @@ apis = ["gdi32!MaskBlt", "gdi32!StretchBlt", "gdi32!StretchDIBits"]
 clauses = []
 kani = "gdi_rop3_bit"
 domain = "画素ごとの混ぜ方 rop3 の全 256 番号と任意の P・S・D。伸縮とマスクを除く"
+
+[[check]]
+apis = ["gdi32!PlgBlt"]
+clauses = []
+kani = "gdi_nothing_to_stretch"
+domain = "何もしないで返す答え。任意の DC と 32 ビットの大きさ。写像と画素の読み書きを除く"
 
 [[check]]
 apis = ["gdi32!RestoreDC"]
@@ -5228,6 +5240,12 @@ apis = ["kernel32!FindFirstFileA", "kernel32!FindFirstFileW", "kernel32!FindNext
 clauses = []
 kani = "find_dot_entries"
 domain = "一覧の . と .. の数"
+
+[[check]]
+apis = ["kernel32!FindFirstFileA", "kernel32!FindFirstFileW", "kernel32!FindNextFileW"]
+clauses = []
+kani = "find_dot_entries"
+domain = "FindFirstFileA の . と .. の数"
 
 [[check]]
 apis = ["kernel32!FindFirstFileExA", "kernel32!FindFirstFileExW"]
@@ -7442,6 +7460,18 @@ domain = "入れ物の大きさの全ての 32 ビットの値。"
 [[check]]
 apis = ["oleaut32!OleLoadPicture"]
 clauses = []
+kani = "ole_picture_coefficients"
+domain = "JPEG の差の符号の戻し方。復号の全体は guest/olepicture.c の縦断試験"
+
+[[check]]
+apis = ["oleaut32!OleLoadPicture"]
+clauses = []
+kani = "ole_picture_samples"
+domain = "逆 DCT の後の標本の切り詰め。復号の全体は guest/olepicture.c の縦断試験"
+
+[[check]]
+apis = ["oleaut32!OleLoadPicture"]
+clauses = []
 kani = "packed_header_rules"
 domain = "BMP の見出しの読み方。画素の並べ直しは単体の試験 only_the_measured_shape_is_read と guest/olebmp.c の縦断試験"
 
@@ -8030,6 +8060,18 @@ kani = "quartz_movie_numbers"
 domain = "動画の番号の全ての 32 ビット"
 
 [[check]]
+apis = ["sake!PageOpen", "sake!PageLoad", "sake!PageClose"]
+clauses = []
+kani = "user_page_lifetime"
+domain = "部品が開いているかの答えと、閉じるのが一度だけなこと。文書のバイト列は試験 sake::webpage"
+
+[[check]]
+apis = ["sake!PageOpen"]
+clauses = []
+kani = "user_page_place"
+domain = "部品の場所の計算。知らせる順と内容は試験 sake::webpage"
+
+[[check]]
 apis = ["sake!ParkEnter", "sake!ParkMatching", "sake!ParkWait", "sake!ParkWake"]
 clauses = []
 kani = "park_wake_counts"
@@ -8068,6 +8110,12 @@ apis = ["sake!WaitRefusal"]
 clauses = []
 kani = "pool_wait_refusals"
 domain = "待てない二つのハンドルの状態と、扱わない使い方の知らせ方。合図と mutex は guest/tptimer.c の縦断試験"
+
+[[check]]
+apis = ["sakeweb!CreateWebBrowser"]
+clauses = []
+kani = "sakeweb_create"
+domain = "作った部品の口と参照の数、最後の Release。サイトとのやり取りは guest/webhost.c・guest/webclose.c の縦断試験"
 
 [[check]]
 apis = ["shcore!GetDpiForMonitor"]
@@ -8775,15 +8823,22 @@ kani = "user_dialog_direct_results"
 apis = ["user32!DefWindowProcA", "user32!DefWindowProcW"]
 clauses = []
 kani = "user_icon_answers"
-test = "sake::guests bgiwin::the_default_host_matches_windows"
+test = "sake::guests bigicon::the_default_host_matches_windows"
 domain = "WM_GETICON の答え。全てのアイコンの組と種類"
 
 [[check]]
 apis = ["user32!DefWindowProcA", "user32!DefWindowProcW"]
 clauses = []
 kani = "user_icon_replaced"
-test = "sake::guests bgiwin::the_default_host_matches_windows"
-domain = "WM_SETICON の替え方。全てのアイコンの組と種類"
+test = "sake::guests bigicon::the_default_host_matches_windows"
+domain = "WM_SETICON で二度替えた後の WM_GETICON の答え。全ての大きさ・アイコン・種類"
+
+[[check]]
+apis = ["user32!DefWindowProcA", "user32!DefWindowProcW"]
+clauses = []
+kani = "user_title_icon_shown"
+test = "sake::guests iconvis::the_default_host_matches_windows"
+domain = "見えるウィンドウの WM_SETICON の通る形。全てのアイコンの組と大きさ"
 
 [[check]]
 apis = ["user32!DefWindowProcA", "user32!GetMenuItemRect"]
@@ -8808,6 +8863,11 @@ apis = ["user32!DefWindowProcA"]
 clauses = []
 kani = "user_class_brush"
 domain = "任意の 32 ビットのクラスのブラシの値"
+
+[[check]]
+apis = ["user32!DefWindowProcA"]
+clauses = []
+kani = "user_client_edge_room"
 
 [[check]]
 apis = ["user32!DefWindowProcA"]
@@ -9614,6 +9674,11 @@ kani = "user_visible_move_case"
 domain = "見えるウィンドウの MoveWindow の測った形。全ての様式と真偽。メッセージの列を除く"
 
 [[check]]
+apis = ["user32!MoveWindow"]
+clauses = []
+kani = "user_wrapped_rect"
+
+[[check]]
 apis = ["user32!MsgWaitForMultipleObjects"]
 clauses = []
 kani = "user_changes_follow_the_peeks"
@@ -9821,6 +9886,12 @@ apis = ["user32!SetCursorPos"]
 clauses = []
 kani = "user_cursor_on_screen"
 domain = "画面の内へ収める点"
+
+[[check]]
+apis = ["user32!SetFocus"]
+clauses = []
+kani = "user_focus_way"
+domain = "フォーカスを移す道の選び。送るメッセージの列は guest/hidfocus.c・guest/dlgheld.c の縦断試験"
 
 [[check]]
 apis = ["user32!SetForegroundWindow"]

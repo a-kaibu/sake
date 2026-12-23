@@ -32,7 +32,7 @@ use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::Reply;
 use crate::win::user32::family::WS_CHILD;
-use crate::win::user32::frame::{WS_POPUP, captioned};
+use crate::win::user32::frame::WS_POPUP;
 
 /// ウィンドウのメニューを替える関数。
 pub static APIS: [Api; 2] = [
@@ -141,7 +141,7 @@ fn frame_changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, reframe: Reframe, valu
     let (rect, client, menu) = (window.window, window.client, super::init::has_row(ctx.dll(), window));
     // WM_NCCALCSIZE の前 (WM_NCCREATE の中) に枠を変えると、題名の欄の枠の用意が初めに最後のエラーを 0 にする
     // (Windows 実機 guest/vclform.golden の nccreate.setmenu)。
-    let titled = captioned(window.style);
+    let titled = super::super::frame::captioned(window.style);
     let visible = window.visible;
     let painted = visible && !super::super::grow::frame_hidden(window, ctx.dll().desktop.screen);
     // 見えるウィンドウの枠は描き直すので、SWP_NOREDRAW が付かない (Windows 実機 guest/formstay.golden・guest/fullwin.golden の widebar)。
@@ -161,7 +161,7 @@ fn frame_changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, reframe: Reframe, valu
     if painted {
         steps.extend(super::super::reshape::repaint(hwnd, menu));
     }
-    steps.push(send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Framed { hwnd, client, after, flags: shown(placed) }, Check::Nothing));
+    steps.push(send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Reshaped { hwnd, after, flags: shown(placed), since: client }, Check::Nothing));
     // 題名の欄の無いウィンドウは、アイコンも最後のエラーも変えない (Windows 実機 guest/ownedpop.golden の pos.top)。
     if titled {
         steps.push(Step::LoadIcons);
@@ -176,8 +176,8 @@ fn frame_changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, reframe: Reframe, valu
 /// 枠を変える SetWindowPos (SWP_FRAMECHANGED) の列を `reframe` の形で始める。
 ///
 /// # 契約
-/// - 拒む: [`framable`] の拒むウィンドウ、見えるウィンドウ、題名の欄のあるウィンドウでプロセスでまだ枠を変えていない (最後のエラーを 0 にする所を、初めに 0 にする形の他は測っていない) なら `End`
-/// - 後: 枠を変える列 ([`frame_changed`]) を `reframe` の形で始めて TRUE @test(sake::guests sysmenuthick::the_default_host_matches_windows) @test(sake::guests movequiet::the_default_host_matches_windows)
+/// - 拒む: [`framable`] の拒むウィンドウ、見えるウィンドウなら `End`
+/// - 後: 枠を変える列 ([`frame_changed`]) を `reframe` の形で始めて TRUE @test(sake::guests oncecapframe::the_default_host_matches_windows) @test(sake::guests sysmenuthick::the_default_host_matches_windows) @test(sake::guests movequiet::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始める途中で止まる
 ///
@@ -188,9 +188,6 @@ pub(in crate::win::user32) fn reframe(ctx: &mut Ctx<'_, '_, User>, api: &'static
     framable(ctx, api, at, hwnd)?;
     if ctx.dll().window(hwnd).is_some_and(|window| window.visible) {
         return Err(unsupported(api, User32Case::VisibleWindow));
-    }
-    if !reframe.cleared && !ctx.dll().local.caption_icons_loaded && ctx.dll().window(hwnd).is_some_and(|window| captioned(window.style)) {
-        return Err(unsupported(api, User32Case::FirstFrameChangeInProcess));
     }
     frame_changed(ctx, Hwnd(hwnd), reframe, TRUE)
 }
@@ -235,7 +232,7 @@ fn set_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, menu): (u32, u32)) -> Result<Rep
         return ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE);
     }
     let handle = Hwnd(hwnd);
-    let placed = (menu != 0).then(|| WindowMenu { handle: menu, items: Vec::new() });
+    let placed = (menu != 0).then(|| WindowMenu { handle: menu, items: Box::default() });
     let before = ctx.dll_mut().windows.get_mut(&handle).and_then(|window| core::mem::replace(&mut window.menu, placed));
     if let Some(before) = before {
         ctx.dll_mut().menus.release(before.handle);

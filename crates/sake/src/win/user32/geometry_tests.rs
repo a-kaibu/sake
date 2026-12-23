@@ -90,7 +90,7 @@ fn exhaustive_rect_displacements() {
 fn exhaustive_client_edges() {
     for rect in rectangles() {
         for (border, upper) in [(0, 0), (8, 31)] {
-            let insets = frame::Insets { border, top: upper };
+            let insets = frame::Insets { border, top: upper, edge: 0 };
             let left = shifted(rect.left, i64::from(border));
             let top = shifted(rect.top, i64::from(upper));
             let right = shifted(rect.right, i64::from(border).saturating_neg()).max(left);

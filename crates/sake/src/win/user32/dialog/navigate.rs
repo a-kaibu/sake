@@ -345,7 +345,7 @@ fn strip_steps(user: &User, dialog: Hwnd, from: Hwnd) -> Vec<Step> {
 /// # 契約
 /// - 後: スレッドのフォーカスが直の子にあれば、既定の押しボタンを既定でなくする段。他は空 @test(sake::guests dlgspy::the_default_host_matches_windows)
 pub(super) fn left_steps(user: &User, thread: ThreadId, dialog: Hwnd) -> Vec<Step> {
-    match user.queues.get(&thread).and_then(|queue| queue.focus) {
+    match user.queues.get(&thread).and_then(|queue| queue.focus.hwnd()) {
         Some(focus) if user.parent_of(focus) == Some(dialog) => strip_steps(user, dialog, focus),
         Some(_) | None => Vec::new(),
     }
@@ -360,7 +360,7 @@ pub(super) fn left_steps(user: &User, thread: ThreadId, dialog: Hwnd) -> Vec<Ste
 /// - 失敗: 変えうる ctx — 列を始めた後で止まる
 pub(super) fn clicked(ctx: &mut Ctx<'_, '_, User>, dialog: Hwnd, message: Message) -> Result<Reply, End> {
     let thread = ctx.at().thread;
-    let from = ctx.dll().queues.get(&thread).and_then(|queue| queue.focus).ok_or(unsupported(API, User32Case::DialogWithoutFocus))?;
+    let from = ctx.dll().queues.get(&thread).and_then(|queue| queue.focus.hwnd()).ok_or(unsupported(API, User32Case::DialogWithoutFocus))?;
     let mut steps = shift_steps(Shift { dialog, from, to: Hwnd(message.hwnd) }).to_vec();
     steps.push(dispatch(message));
     seq::run(ctx, thread, steps, Done::Value(TRUE))

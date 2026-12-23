@@ -12,10 +12,10 @@ fn user_child_insets() {
     let (style, ex_style): (u32, u32) = (kani::any(), kani::any());
     let measured = style & 0xE1FE_0000 == 0x4000_0000 && ex_style & 0xFFFE_FDDB == 0;
     match insets(style, ex_style) {
-        Ok(Insets { border, top }) => {
+        Ok(Insets { border, top, edge }) => {
             assert!(measured);
-            assert_eq!(border, top);
-            assert_eq!(border, if ex_style & 0x200 == 0 { 0 } else { 2 });
+            assert_eq!((border, top), (0, 0));
+            assert_eq!(edge, if ex_style & 0x200 == 0 { 0 } else { 2 });
         }
         Err(case) => {
             assert!(!measured);

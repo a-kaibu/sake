@@ -393,6 +393,10 @@ fn unlisted_tests(report: &mut Report, listed: &[&str], path: &str, text: &str, 
 /// CI の一つの試験の上限 (手元の 30 秒の三倍)。
 const CI_LIMIT: &str = "slow-timeout = { period = \"10s\", terminate-after = 9 }";
 
+/// 全ての規則の壊し方を一つのプロセスで確かめる試験の、CI の上限 (手元の 50 秒の四倍余り。壊し方が増えるほど長くなり、90 秒では遅い
+/// 機械で時間切れになった)。
+const CI_BREAKAGES: &str = "\n[[profile.ci.overrides]]\nfilter = \"package(sake-lint) & test(=tests::every_rule_detects_each_of_its_breakages)\"\nslow-timeout = { period = \"10s\", terminate-after = 24 }\n";
+
 /// 試験の時間の予算: 一つの試験の上限、全体の予算、走る試験の一覧。
 pub fn test_budget(repo: &Repo, report: &mut Report) {
     let nextest = repo.text(NEXTEST);
@@ -409,6 +413,9 @@ pub fn test_budget(repo: &Repo, report: &mut Report) {
         if section.contains("test-threads") {
             report.add(NEXTEST, 1, format!("{profile} が test-threads を変えている (CPU の数のまま並べる)"));
         }
+    }
+    if !nextest.contains(CI_BREAKAGES) {
+        report.add(NEXTEST, 1, "規則の壊し方を全て確かめる試験に、CI の自分の上限 (terminate-after = 24) が無い (全てを確かめ直す PR が遅い機械で時間切れになる)");
     }
     let script = repo.text(TEST_SH);
     if !script.contains("cargo nextest run \"${packages[@]}\" --locked --profile ci") {
@@ -499,6 +506,7 @@ pub(crate) const TEST_BUDGET: Rule = Rule {
     breaks: &[
         |repo| repo.edit(".config/nextest.toml", |text| text.replacen("slow-timeout = { period = \"10s\", terminate-after = 3 }", "slow-timeout = \"10s\"", 1)),
         |repo| repo.edit(".config/nextest.toml", |text| text.replace("terminate-after = 9", "terminate-after = 3")),
+        |repo| repo.edit(".config/nextest.toml", |text| text.replace("terminate-after = 24", "terminate-after = 9")),
         |repo| repo.append("scripts/ci/test.sh", "if [ \"$elapsed\" -gt 60 ]; then\n    exit 1\nfi\n"),
         |repo| repo.append("scripts/ci/test.sh", "(( SECONDS > 90 )) && exit 1\n"),
         |repo| repo.edit(CI, |text| text.replace("run: scripts/ci/bench.sh", "run: echo bench")),

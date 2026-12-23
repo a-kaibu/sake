@@ -126,7 +126,7 @@ fn winnls_enable_ime(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (u32, u32)) ->
         (_, Some(true)) => Named::Own(Hwnd(hwnd)),
         (_, Some(false)) => Named::Foreign,
     };
-    let (focus, started) = user.queues.get(&thread).map_or((None, false), |queue| (queue.focus, queue.ime_started));
+    let (focus, started) = user.queues.get(&thread).map_or((None, false), |queue| (queue.focus.hwnd(), queue.ime_started));
     let windows = user.windows.values().any(|window| window.thread == thread);
     let form = switch(named, focus, windows).map_err(|case| unsupported(API, case))?;
     let last = match form {

@@ -113,6 +113,33 @@ impl Placing {
     }
 }
 
+/// DC の画素の (x, y) へ、ビットマップ `bitmap` の全体をそのまま写す (像の Static。DC の clip の外は描かない)。
+///
+/// # 契約
+/// - 拒む: `draw_target` の拒む DC、ビットマップでないハンドルと既定の 1 ビットのビットマップ、システムのカーソルの絵、白黒と色の間の転送、`blit` の拒むものは `End`
+/// - 後: clip の中の矩形の画素を転送先の形式にして書く @test(sake::guests dlgstart::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — `blit` に従う
+///
+/// 篩型で絞らない: 位置はどの値でも (飽和する)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, (i64, i64), Hgdi) -> Result<(), End>)]
+pub(in crate::win::gdi32) fn copy_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, (x, y): (i64, i64), bitmap: Hgdi) -> Result<(), End> {
+    let target = draw_target(ctx, api, dc)?;
+    let source = match ctx.dll().bitmap(bitmap) {
+        Some(Bitmap::Dib(dib)) => Pixels::Guest(dib.clone()),
+        Some(Bitmap::Device(device)) => device_pixels(bitmap, device)?,
+        Some(Bitmap::Artwork(_)) => return Err(unsupported(api, Gdi32Case::ArtworkPixels)),
+        Some(Bitmap::Default) | None => return Err(unsupported(api, Gdi32Case::DrawDefaultMonoBitmap)),
+    };
+    let mono = |pixels: &Pixels| matches!(pixels, Pixels::Device { format: Format::Mono, .. });
+    if mono(&source) != mono(&target.pixels) {
+        return Err(unsupported(api, Gdi32Case::MixedMonoAndColorBlt));
+    }
+    let Area { right: width, bottom: height, .. } = source.layout().bounds();
+    let area = Area { left: x, top: y, right: x.saturating_add(width), bottom: y.saturating_add(height) };
+    blit(ctx, api, &target, area, (&source, Mix::Same, (x.saturating_neg(), y.saturating_neg())), (SRCCOPY, &Pattern::Solid(0)))
+}
+
 /// 転送元の矩形 `from` の画素を、行の順に転送先の形式の生の値にする。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Pixels, Area, (&Pixels, Mix, Placing)) -> Result<Vec<u32>, End>)]
 pub(super) fn source_pixels(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, source: &Pixels, from: Area, (dest, mix, placing): (&Pixels, Mix, Placing)) -> Result<Vec<u32>, End> {

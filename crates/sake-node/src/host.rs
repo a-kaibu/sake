@@ -5,7 +5,7 @@ use std::collections::VecDeque;
 
 use kome::{HostError, Instant, InstanceId, IoId, IoOutcome};
 use sake::text::Wtf8;
-use sake::host::{await_settled, Change, Clock, WallClock, Work, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use sake::host::{await_settled, Browser, Page, Change, Clock, WallClock, Work, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 
 use sake::host::bench::Driver;
 use sake::host::scenes::Scenes;
@@ -284,6 +284,12 @@ impl Speaker for JsHost {
     // Node の試験のホストは音の装置を持たない。鳴らした音はゲストへ何も返さないので、捨てても
     // ゲストの振る舞いは変わらない (ブラウザの再生は公開 API の接続で作る、段階 D1)。
     fn sound(&mut self, _sound: Sound) {}
+}
+
+impl Browser for JsHost {
+    // Node の実行は HTML を描く所を持たない。部品の変化はゲストへ何も返さないので、捨ててもゲストの振る舞いは
+    // 変わらない (記録つきの実行は sake::trace が文書の SHA-256 を残す)。
+    fn page(&mut self, _page: Page) {}
 }
 
 impl Input for JsHost {

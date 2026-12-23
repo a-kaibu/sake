@@ -98,6 +98,8 @@ pub(crate) mod control;
 pub(crate) mod family;
 mod create;
 mod destroy;
+mod exposure;
+mod moving;
 pub(in crate::win) mod clipboard;
 pub(in crate::win) mod screen;
 pub mod child;
@@ -110,6 +112,8 @@ mod usage;
 mod message;
 mod postable;
 mod richedit;
+pub(in crate::win) mod page;
+mod title_icons;
 mod stacking;
 mod uncover;
 mod validate;
@@ -176,24 +180,10 @@ pub struct Class {
 }
 
 pub use self::family::{Family, Role};
+pub use self::destroy::Life;
 pub use self::input::pointer::Travel;
 
 pub use self::border::Border;
-
-/// ウィンドウの寿命の段階。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Life {
-    /// CreateWindowExA の途中。
-    Creating,
-    /// 作り終えた。
-    Alive,
-    /// DestroyWindow の途中。
-    Destroying,
-    /// 持ち主の DestroyWindow が続けて壊している途中 (壊し終えたら持ち主の破棄に戻る)。
-    DestroyingWithOwner,
-}
-
-
 /// 長方形 (left, top, right, bottom)。
 pub type Rect = crate::win::geom::Rect<i32>;
 
@@ -258,8 +248,8 @@ pub struct Window {
     pub props: Vec<atoms::Prop>,
     /// 作成に渡したメニューと、並べた最上段の項目。
     pub menu: Option<menu::WindowMenu>,
-    /// WM_SETICON で替えたアイコン。
-    pub icons: winicon::WindowIcons,
+    /// 題名の欄のアイコン (WM_SETICON)。
+    pub title_icons: title_icons::TitleIcons,
     /// GetSystemMenu で作ったシステムメニュー。
     pub system_menu: Option<core::num::NonZeroU32>,
     /// 標準のスクロールバーの範囲の入れ物 (一度も置いていないか、両方が空になったら無い。持つウィンドウが少ないので箱に置く)。
@@ -379,6 +369,12 @@ pub struct User {
     pub menus: menu::Menus,
     /// スレッドごとの、途中のウィンドウの列挙 (入れ子の順)。
     pub enumerations: BTreeMap<ThreadId, Vec<enumerate::Enumeration>>,
+    /// スレッドごとの、フォーカスのある Edit のキャレット。
+    blinks: BTreeMap<ThreadId, control::caret::Blink>,
+    /// 最後に取り除いたメッセージが WM_INPUT のスレッドの、そのハンドルと中身 (GetRawInputData)。
+    raws: BTreeMap<ThreadId, (u32, input::raw::Raw)>,
+    /// 開いている WebBrowser の部品。
+    pages: page::Pages,
     /// プロセスごとの、生の入力の機器の登録。
     pub(in crate::win) raw_inputs: BTreeMap<kome::ProcessId, input::raw::Registrations>,
     /// PeekMessageA の「列が空」の印を立てたスレッド ([`peek`])。
@@ -403,22 +399,6 @@ impl User {
             Family::Child { parent, .. } => Some(parent),
             Family::Top | Family::Owned { .. } => None,
         }
-    }
-
-    /// ウィンドウ `hwnd` を、覚えた移す先の長方形 ([`User::placing`]) の左上へ、子孫と一緒に動かす (大きさは変えない)。
-    ///
-    /// # 契約
-    /// - 拒む: 移す先かウィンドウが無ければ内部の不変条件の違反
-    /// - 後: 移す先を忘れ、ウィンドウと子孫の二つの長方形を同じだけ動かした @test(sake::guests dxmenu::the_default_host_matches_windows)
-    /// - 変える: self.windows, self.placing, self.style_hidden
-    /// - 失敗: 変えうる self.placing — 移す先を忘れた後でウィンドウが無い
-    pub(in crate::win) fn place_tree(&mut self, hwnd: Hwnd) -> Result<(), crate::end::End> {
-        let target = self.placing.remove(&hwnd).ok_or(crate::win::state("移す先の長方形が無い"))?;
-        let entry = self.windows.get(&hwnd).ok_or(crate::win::state("動かすウィンドウが無い"))?;
-        let (current, client) = (entry.window, entry.client);
-        let (dx, dy) = (target.left.wrapping_sub(current.left), target.top.wrapping_sub(current.top));
-        let moved = |rect: Rect| Rect { left: rect.left.wrapping_add(dx), top: rect.top.wrapping_add(dy), right: rect.right.wrapping_add(dx), bottom: rect.bottom.wrapping_add(dy) };
-        self.place(hwnd, moved(current), moved(client)).ok_or(crate::win::state("動かす先が 32 ビットを超えた"))
     }
 
     /// 次のアトム。尽きたら `None`。
@@ -516,7 +496,7 @@ impl User {
     /// # 契約
     /// - 拒む: 無いウィンドウなら `None` で何も変えない
     /// - 後: ウィンドウを外して親の子の並びからも外し、そのタイマ、列に残ったそのウィンドウ宛ての投函と入力、フォーカスとクリックの印、(クラスの分け合うものの他の) DC、デスクトップの印、メニュー (とサブメニュー) とシステムメニューを消し、スレッドの最後のウィンドウなら既定の IME のウィンドウも消し ([`ime::Switches::windowless`])、クラスのウィンドウの数を減らして、外したウィンドウを返す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.local, self.carets, self.cursors, self.dcs, self.desktop, self.ime_windows, self.menus, self.queues, self.style_hidden, self.timers, self.touches, self.windows
+    /// - 変える: self.local, self.carets, self.dcs, self.desktop, self.ime_windows, self.menus, self.queues, self.style_hidden, self.timers, self.touches, self.windows
     pub fn forget(&mut self, hwnd: Hwnd) -> Option<Window> {
         let window = self.windows.remove(&hwnd)?;
         self.style_hidden.forget(hwnd);
@@ -537,7 +517,6 @@ impl User {
         });
         self.dcs.forget(hwnd);
         self.touches.remove(&hwnd);
-        self.cursors.forget_derived_icon(hwnd);
         if let Some(menu) = &window.menu {
             self.menus.destroy(menu.handle);
             self.menus.release(menu.handle);
@@ -560,8 +539,8 @@ impl User {
     /// # 契約
     /// - 拒む: そのスレッドの列が無ければ `None` (ウィンドウとタイマは消す)
     /// - 後: そのスレッドのウィンドウと既定の IME のウィンドウを (メッセージを送らずに) 忘れ、タイマと IME の状態を消し、列と忘れたウィンドウのプロパティを外して返す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.local, self.carets, self.creating, self.cursors, self.dialogs, self.dcs, self.desktop, self.ime, self.ime_windows, self.menus, self.msgwaits, self.openings, self.queues, self.quiet, self.style_hidden, self.timers, self.touches, self.windows
-    /// - 失敗: 変えうる self.local, self.carets, self.creating, self.cursors, self.dialogs, self.dcs, self.desktop, self.ime, self.ime_windows, self.menus, self.msgwaits, self.openings, self.quiet, self.timers, self.windows — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
+    /// - 変える: self.local, self.blinks, self.carets, self.creating, self.dialogs, self.dcs, self.desktop, self.ime, self.ime_windows, self.menus, self.msgwaits, self.openings, self.queues, self.quiet, self.raws, self.style_hidden, self.timers, self.touches, self.windows
+    /// - 失敗: 変えうる self.local, self.blinks, self.carets, self.creating, self.dialogs, self.dcs, self.desktop, self.ime, self.ime_windows, self.menus, self.msgwaits, self.openings, self.quiet, self.raws, self.timers, self.windows — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
     pub fn thread_exited(&mut self, thread: ThreadId) -> (Option<Queue>, Vec<atoms::Prop>) {
         // 閉包で選ぶ繰り返し (`filter`) は Flux が扱えないので、`for` で集める。
         let mut owned: Vec<Hwnd> = Vec::new();
@@ -583,6 +562,8 @@ impl User {
         self.timers.retain(|timer| timer.thread != thread);
         self.msgwaits.remove(&thread);
         self.carets.remove(&thread);
+        self.blinks.remove(&thread);
+        self.raws.remove(&thread);
         self.quiet.forget(thread);
         (self.queues.remove(&thread), props)
     }

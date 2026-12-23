@@ -21,12 +21,9 @@ use super::Oleaut32;
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u32) -> Result<Option<Vec<u8>>, End>)]
 pub(super) fn rest_of_stream(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, stream: u32) -> Result<Option<Vec<u8>>, End> {
-    if !flow::is_stream(&ctx.view().ole32, stream) {
-        return Ok(None);
-    }
     let at = ctx.at();
     let (win, env) = ctx.whole();
-    flow::read(&mut Ctx::new(win, env, at), api, stream, u32::MAX).map(Some)
+    flow::rest(&mut Ctx::new(win, env, at), api, stream)
 }
 
 /// 並び `layout` の画素 `pixels` から gdi32 の DIB のビットマップを作る。

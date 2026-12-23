@@ -5,7 +5,7 @@ use crate::win::api::unsupported;
 use crate::win::cases::Gdi32Case;
 use crate::win::ctx::Ctx;
 
-use super::draw::{PATCOPY, Target, draw_target, fill, paint};
+use super::draw::{PATCOPY, Target, copy_bitmap, draw_target, fill, paint};
 use super::surface::{Area, Region, Rgb, from_raw, to_raw};
 pub(in crate::win) use super::text::draw::Smoothing;
 use super::text::draw::{label, label_size};
@@ -21,6 +21,10 @@ pub(in crate::win) enum Op {
     Brush(Area, Hgdi),
     /// フォーカスの点線の矩形 (幅 1 の枠の、x + y が奇数の画素と、色の排他的論理和)。
     Dots(Area, Rgb),
+    /// 矩形の画素の色の反転 (キャレット)。
+    Invert(Area),
+    /// 左上の点から、ビットマップの全体をそのまま写す。
+    Bitmap((i64, i64), Hgdi),
     /// 左上の点と、文字のバイトと、色と、画素の決め方。背景は塗らない。
     Text((i64, i64), Vec<u8>, Rgb, Smoothing),
 }
@@ -80,6 +84,13 @@ pub(in crate::win) fn draw(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, ops: &[Op]) -> R
                 let target = draw_target(ctx, API, dc)?;
                 dots(ctx, &target, *area, *mask)?;
             }
+            Op::Invert(area) => {
+                let target = draw_target(ctx, API, dc)?;
+                for part in target.clip.intersect(*area).areas() {
+                    exclusive_or(ctx, &target, *part, Rgb { red: 0xFF, green: 0xFF, blue: 0xFF }, |_, _| true)?;
+                }
+            }
+            Op::Bitmap(at, bitmap) => copy_bitmap(ctx, API, dc, *at, *bitmap)?,
             Op::Text(at, text, color, smoothing) => label(ctx, API, dc, *at, text, *color, *smoothing)?,
         }
     }
@@ -94,20 +105,34 @@ pub(in crate::win) fn draw(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, ops: &[Op]) -> R
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の辺を書いた後で止まる
 fn dots(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, area: Area, mask: Rgb) -> Result<(), End> {
-    let refuse = || unsupported(API, Gdi32Case::DibEmptyColorTable);
-    let depth = target.pixels.layout().depth();
     for edge in edges(area) {
         for part in target.clip.intersect_region(&Region::rect(edge)).areas() {
-            paint(ctx, &target.pixels, *part, |x, y, old| {
-                if x.wrapping_add(y) & 1 == 0 {
-                    return Ok(old);
-                }
-                let Rgb { red, green, blue } = from_raw(old, depth, target.pixels.palette()).ok_or_else(refuse)?;
-                to_raw(Rgb { red: red ^ mask.red, green: green ^ mask.green, blue: blue ^ mask.blue }, depth, target.pixels.palette()).ok_or_else(refuse)
-            })?;
+            exclusive_or(ctx, target, *part, mask, |x, y| x.wrapping_add(y) & 1 != 0)?;
         }
     }
     Ok(())
+}
+
+/// 切り抜いた矩形 `part` の、`chosen` の選ぶ画素と色 `mask` の排他的論理和をとる。
+///
+/// # 契約
+/// - 拒む: 色にできない画素の面、画素を読み書きできなければ `End`
+/// - 後: `chosen` の選ぶ画素の色だけが `mask` との排他的論理和になり、他は変わらない @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests dlgstart::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 前の画素を書いた後で止まる
+///
+/// 篩型で絞らない: 画素の選び方と色はどの値でも
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, Area, Rgb, C) -> Result<(), End>)]
+fn exclusive_or<C: Fn(u32, u32) -> bool>(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, part: Area, mask: Rgb, chosen: C) -> Result<(), End> {
+    let refuse = || unsupported(API, Gdi32Case::DibEmptyColorTable);
+    let depth = target.pixels.layout().depth();
+    paint(ctx, &target.pixels, part, |x, y, old| {
+        if !chosen(x, y) {
+            return Ok(old);
+        }
+        let Rgb { red, green, blue } = from_raw(old, depth, target.pixels.palette()).ok_or_else(refuse)?;
+        to_raw(Rgb { red: red ^ mask.red, green: green ^ mask.green, blue: blue ^ mask.blue }, depth, target.pixels.palette()).ok_or_else(refuse)
+    })
 }
 
 /// 矩形の幅 1 の枠を、重ならない四つの辺に分ける。

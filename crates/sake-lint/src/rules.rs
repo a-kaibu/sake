@@ -228,6 +228,7 @@ pub const RULES: &[Rule] = &[
     crate::machine_ids::RULE,
 
 
+    crate::case_owners::RULE,
     crate::owned::RULE,
     crate::owners::RULE,
     crate::rewrites::RULE,
@@ -393,6 +394,7 @@ pub const RULES: &[Rule] = &[
     crate::private_oracles::RULE,
     crate::late_loads::RULE,
     crate::top_family::RULE,
+    crate::window_rects::RULE,
     crate::miss_links::RULE,
     crate::kept_links::RULE,
     crate::link_sets::RULE,

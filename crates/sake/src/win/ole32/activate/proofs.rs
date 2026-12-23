@@ -11,11 +11,11 @@ fn ole32_activation() {
     let (initialized, null_out, word, aggregated): (bool, bool, u32, bool) = kani::any();
     let answer = refusal(initialized, null_out, word, aggregated);
     let Some(context) = Context::of(word) else {
-        assert!(!matches!(word, 0 | 1 | 2 | 4 | 0x17));
+        assert!(!matches!(word, 0 | 1 | 2 | 4 | 5 | 0x17));
         assert!(answer.is_err());
         return;
     };
-    assert_eq!(context == Context::InProcess, word == 1 || word == 0x17);
+    assert_eq!(context == Context::InProcess, word == 1 || word == 5 || word == 0x17);
     assert_eq!(context == Context::LocalServer, word == 4);
     if !initialized {
         assert_eq!(answer.is_err(), null_out);
@@ -38,13 +38,14 @@ fn ole32_activation() {
 
 /// クラスの全て: 集約を断るのは DirectSound の二つ、外側を見ないのは WIC の工場だけで、quartz.dll の CreateObject へ渡す番号はクラスごとに違う。
 #[kani::proof]
-#[kani::unwind(8)]
+#[kani::unwind(9)]
 fn ole32_class_rules() {
     for (class, aggregation) in [
         (Class::DirectSound, Aggregation::Refused),
         (Class::DirectSound8, Aggregation::Refused),
         (Class::Quartz(QuartzClass::FilterGraph), Aggregation::Unmeasured),
         (Class::Quartz(QuartzClass::MemoryAllocator), Aggregation::Unmeasured),
+        (Class::WebBrowser, Aggregation::Unmeasured),
         (Class::WbemLocator, Aggregation::Unmeasured),
         (Class::MMDeviceEnumerator, Aggregation::Unmeasured),
         (Class::ImagingFactory, Aggregation::Ignored),

@@ -53,7 +53,7 @@ impl<'ast> Visit<'ast> for Guards<'_> {
             self.report.add(self.path, line, "欄の Option の match で、中身の欄を条件にした Some の腕と、残りをまとめた条件なしの腕 (`Some(_) | None`) を並べると Flux が合流で止まる (E0999。Option::filter で条件を先に当て、Some と None だけに分ける)");
         }
         if guarded_wild(node) {
-            self.report.add(self.path, line, "何にも合う条件付きの腕 (`_ if ..`) と条件付きの Some の腕 (組の中の Some も) を一つの match に並べると Flux が合流で止まる (type_env.rs の内部エラー。条件を match の前の if で判定する)");
+            self.report.add(self.path, line, "何にも合う条件付きの腕 (`_ if ..`・`(a, b) if ..`) と条件付きの Some の腕 (組の中の Some も) を一つの match に並べると Flux が合流で止まる (type_env.rs の内部エラー。条件を match の前の if で判定する)");
         }
         syn::visit::visit_expr_match(self, node);
     }
@@ -70,10 +70,19 @@ impl<'ast> Visit<'ast> for Guards<'_> {
 // (CreateFileA の変更の知らせ、kernel32/open.rs)
 // match (axis, place) { (Some(axis), place) if kind == ANY_AXIS => .., _ if !optional => .., (None, Place::Whole) => .., .. }
 // (軸を一つだけ読む形式、dinput8/mouse.rs。PR #229 の flux の失敗)
+// match (focus, first) { (focus, first) if focus == first => None, (Some(focus), Some(first)) if .. => .., _ => None }
+// (ダイアログを見せた後のフォーカス、user32/dialog/show.rs)
 fn guarded_wild(node: &ExprMatch) -> bool {
     let guarded = |arm: &&Arm| arm.guard.is_some();
-    node.arms.iter().filter(guarded).any(|arm| matches!(arm.pat, Pat::Wild(_)))
-        && node.arms.iter().filter(guarded).any(|arm| parts_some(&arm.pat))
+    node.arms.iter().filter(guarded).any(|arm| catches_all(&arm.pat)) && node.arms.iter().filter(guarded).any(|arm| parts_some(&arm.pat))
+}
+
+/// 型紙が何にも合うか (`_`・名前・それだけの組)。
+fn catches_all(pat: &Pat) -> bool {
+    if let Pat::Tuple(tuple) = pat {
+        return tuple.elems.iter().all(catches_all);
+    }
+    matches!(pat, Pat::Wild(_)) || matches!(pat, Pat::Ident(ident) if ident.ident != "None" && ident.subpat.is_none())
 }
 
 // match (mark, requested) { (Some(b'-' | b'_'), _) | (None, Alphabet::Url) if !strict => .., .. }
@@ -329,6 +338,16 @@ fn sample(length: Option<u64>, existed: bool, always: bool) -> u32 {
 }
 ";
 
+const GUARDED_PAIR: &str = "
+fn sample(focus: Option<Hwnd>, first: Option<Hwnd>) -> Option<Hwnd> {
+    match (focus, first) {
+        (focus, first) if focus == first => None,
+        (Some(focus), Some(first)) if focus.0 != 0 => Some(first),
+        _ => None,
+    }
+}
+";
+
 const CHAINED_FIELD: &str = "
 impl Sample {
     fn withdraw(&mut self, hwnd: Hwnd) {
@@ -360,6 +379,10 @@ pub(super) fn guarded_beside_whole_arm(repo: &mut crate::Repo) {
 
 pub(super) fn guarded_wild_arm(repo: &mut crate::Repo) {
     repo.append("crates/sake/src/win/kernel32/open.rs", GUARDED_WILD);
+}
+
+pub(super) fn guarded_pair(repo: &mut crate::Repo) {
+    repo.append("crates/sake/src/win/user32/dialog/show.rs", GUARDED_PAIR);
 }
 
 const GUARDED_WILD_TUPLE: &str = "
@@ -398,47 +421,4 @@ pub(super) fn braced_variants(repo: &mut crate::Repo) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{BORROWED_OPTION, BRACED, CHAINED_FIELD, FIELD, GUARDED_LITERAL, GUARDED_WILD, LITERALS, VARIANTS, check};
-    use crate::Report;
-
-    #[test]
-    fn guards_are_local_to_one_match_and_receiver() {
-        let count = |text: &str| {
-            let mut report = Report::new("flux-ice");
-            check("sample.rs", text, &mut report);
-            report.findings.len()
-        };
-        assert_eq!(count(FIELD), 1);
-        assert_eq!(count(BORROWED_OPTION), 1);
-        assert_eq!(count(&BORROWED_OPTION.replace("&mut Option<Handle>", "&Option<Handle>")), 0);
-        assert_eq!(count("fn ok(handed: &mut Handed) -> &mut Option<Handle> { &mut handed.desktop }"), 0);
-        assert_eq!(count(VARIANTS), 1);
-        assert_eq!(count(GUARDED_LITERAL), 1);
-        assert_eq!(count(&GUARDED_LITERAL.replace(" if !strict", "")), 0);
-        assert_eq!(count(&GUARDED_LITERAL.replace("b'-' | b'_'", "mark")), 0);
-        assert_eq!(count(&FIELD.replace("b.active", "other.active")), 0);
-        assert_eq!(count(&FIELD.replace("b.advance", "other.advance")), 0);
-        assert_eq!(count(&VARIANTS.replace("Dib(..) if mono", "Dib(..) if flag")), 0);
-        assert_eq!(count(&VARIANTS.replace("Brush::Dib", "Other::Dib")), 0);
-        assert_eq!(count("fn ok() { match b { B::A(..) if mono => (), B::A(x) => a(x) } match b { B::B(..) if mono => (), B::B(x) => b(x) } }"), 0);
-        assert_eq!(count("fn ok() { match b { B::A(x) => if mono { a(x) }, B::B(y) => if mono { b(y) } } }"), 0);
-        assert_eq!(count("fn ok() { /* match b.x { Some(x) if b.y => b.f(x), _ => 0 } */ }"), 0);
-        assert_eq!(count(LITERALS), 1);
-        assert_eq!(count(&LITERALS.replace(" if plain", "")), 0);
-        assert_eq!(count(&LITERALS.replace("in_combo: true, multiline: false", "..")), 0);
-        assert_eq!(count(GUARDED_WILD), 1);
-        assert_eq!(count(&GUARDED_WILD.replace("_ if !existed => 1,", "")), 0);
-        assert_eq!(count(&GUARDED_WILD.replace("Some(length) if always => emptied(length),", "")), 0);
-        assert_eq!(count(CHAINED_FIELD), 1);
-        assert_eq!(count(&CHAINED_FIELD.replace(" && coming.0 == hwnd.0", "")), 0);
-        assert_eq!(count(&CHAINED_FIELD.replace("= self.coming", "= coming")), 0);
-        assert_eq!(count(&CHAINED_FIELD.replace("self.replace(self.focused, None)", "replace(coming)")), 0);
-        assert_eq!(count(BRACED), 1);
-        assert_eq!(count(&BRACED.replace("Effect::XmmLoad { .. } | ", "")), 0);
-        assert_eq!(count("fn bad() { match (k, r) { (K::A { .. } | K::B { .. }, true) if f() => 1, (K::A { .. } | K::B { .. }, true) => 2 } }"), 1);
-        assert_eq!(count("fn ok() { match e { E::A { x } => if x { 1 } else { 2 }, E::B { .. } => 3 } }"), 0);
-        assert_eq!(count("fn ok() { match e { E::A { x } if x => 1, E::A { .. } | E::B => 2 } }"), 0);
-        assert_eq!(count("fn ok() { match e { E::A { x: 0 } => 1, E::A { x } if f(x) => 2, E::A { x } => 3 } }"), 0);
-    }
-}
+mod tests;

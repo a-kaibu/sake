@@ -84,6 +84,9 @@ pub enum Effect {
     Foreground,
     /// 活性のウィンドウを無くす (他のアプリへ移った)。
     Deactivate,
+    /// 活性のウィンドウが終わる: 何も送らずに、活性とその中のフォーカスを無くす (隠れたままのダイアログの EndDialog。Windows
+    /// 実機 guest/dlgheld.golden の ended focus)。
+    Retire(Hwnd),
     /// ウィンドウの並びが変わった: カーソルの下のウィンドウへ WM_MOUSEMOVE を作る。
     Arranged,
     /// クライアントの全体を更新の領域にして消去を求める (大きさが 0 だったクライアントを広げた。Windows 実機 guest/swpmove.golden)。
@@ -146,6 +149,15 @@ pub enum Effect {
         /// 既定か。
         default: bool,
     },
-    /// 移す先の長方形 ([`crate::win::user32::User::placing`]) へ、子孫も一緒に移す。
-    Move(Hwnd),
+    /// 大きさを変えずに、移す先の長方形 ([`crate::win::user32::User::placing`]) へ、子孫も一緒に動かす (位置だけの変わる MoveWindow・SetWindowPos)。
+    Slide(Hwnd),
+    /// 見せたダイアログの中の子を、WM_NCPAINT から描き直しの要るものにする。
+    Expose(Hwnd),
+    /// 見える親の中で、左上を変えずに大きさを `old` から変えた子の、変わった所を描き直しの要るものにする ([`crate::win::user32::exposure::resized`])。
+    Resized {
+        /// 子。
+        hwnd: Hwnd,
+        /// 前の長方形 (画面の座標)。
+        old: crate::win::user32::Rect,
+    },
 }

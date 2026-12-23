@@ -30,7 +30,7 @@ pub(super) fn window_thread(ctx: &Ctx<'_, '_, Imm32>, hwnd: Hwnd) -> Option<Thre
 /// - 後: フォーカスのあるウィンドウ @test(sake::guests imewnd_matches_japanese_windows)
 /// - 失敗: 何も変えない
 pub(super) fn focus(ctx: &Ctx<'_, '_, Imm32>) -> Option<Hwnd> {
-    ctx.view().user32.queues.get(&ctx.thread()).and_then(|queue| queue.focus)
+    ctx.view().user32.queues.get(&ctx.thread()).and_then(|queue| queue.focus.hwnd())
 }
 
 /// 入力文脈の変化 `notices` を、user32 の [`user32::ime::notify`] で `target` へ知らせる。

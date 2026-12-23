@@ -23,6 +23,7 @@ use crate::win::companions::Deed;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::ole32::Ole32;
+use crate::win::ole32::clsid::CLSID_WEB_BROWSER;
 use crate::win::ole32::com::{S_OK, com_out, guid};
 
 #[cfg(kani)]
@@ -52,6 +53,8 @@ pub(in crate::win) enum Class {
     DirectSound,
     /// CLSID_DirectSound8 {3901CC3F-84B5-4FA4-BA35-AA8172B8A09B}。
     DirectSound8,
+    /// CLSID_WebBrowser (ProgID Shell.Explorer) {8856F961-340A-11D0-A96B-00C04FD705A2}。
+    WebBrowser,
     /// CLSID_WbemLocator {4590F811-1D3A-11D0-891F-00AA004B2E24}。
     WbemLocator,
     /// CLSID_MMDeviceEnumerator {BCDE0395-E52F-467C-8E3D-C4579291692E}。
@@ -117,6 +120,7 @@ impl Class {
         match *clsid {
             CLSID_DIRECT_SOUND => Some(Class::DirectSound),
             CLSID_DIRECT_SOUND8 => Some(Class::DirectSound8),
+            CLSID_WEB_BROWSER => Some(Class::WebBrowser),
             CLSID_WBEM_LOCATOR => Some(Class::WbemLocator),
             CLSID_MM_DEVICE_ENUMERATOR => Some(Class::MMDeviceEnumerator),
             CLSID_FILTER_GRAPH => Some(Class::Quartz(QuartzClass::FilterGraph)),
@@ -129,14 +133,14 @@ impl Class {
     /// サーバの DLL を載せる動作。
     ///
     /// # 契約
-    /// - 後: WbemLocator は [`Deed::WmiLocator`]、MMDeviceEnumerator は [`Deed::SoundEnumerator`]、DirectSound と DirectSound8 は [`Deed::SoundClass`]、フィルタグラフは [`Deed::GraphClass`]、標本の入れ物は [`Deed::Unmeasured`]、WIC の工場は [`Deed::ImagingClass`] @test(sake::guests wicmods::the_default_host_matches_windows) @test(sake::guests commods::the_default_host_matches_windows) @test(sake::guests wmimods::the_default_host_matches_windows)
+    /// - 後: WbemLocator は [`Deed::WmiLocator`]、MMDeviceEnumerator は [`Deed::SoundEnumerator`]、DirectSound と DirectSound8 は [`Deed::SoundClass`]、フィルタグラフは [`Deed::GraphClass`]、標本の入れ物は [`Deed::Unmeasured`]、WIC の工場は [`Deed::ImagingClass`]、WebBrowser は (載る DLL を測っていないので) [`Deed::Unmeasured`] @test(sake::guests wicmods::the_default_host_matches_windows) @test(sake::guests commods::the_default_host_matches_windows) @test(sake::guests wmimods::the_default_host_matches_windows)
     #[flux_rs::spec(fn(Self) -> Deed)]
     const fn deed(self) -> Deed {
         match self {
             Class::DirectSound | Class::DirectSound8 => Deed::SoundClass,
             Class::Quartz(QuartzClass::FilterGraph) => Deed::GraphClass,
-            // 標本の入れ物だけを作ったときに読み込まれる DLL は測っていない。
-            Class::Quartz(QuartzClass::MemoryAllocator) => Deed::Unmeasured,
+            // 標本の入れ物だけか、WebBrowser の部品を作ったときに読み込まれる DLL は測っていない。
+            Class::Quartz(QuartzClass::MemoryAllocator) | Class::WebBrowser => Deed::Unmeasured,
             Class::ImagingFactory => Deed::ImagingClass,
             Class::WbemLocator => Deed::WmiLocator,
             Class::MMDeviceEnumerator => Deed::SoundEnumerator,
@@ -150,7 +154,7 @@ impl Class {
     const fn aggregation(self) -> Aggregation {
         match self {
             Class::DirectSound | Class::DirectSound8 => Aggregation::Refused,
-            Class::Quartz(_) | Class::WbemLocator | Class::MMDeviceEnumerator => Aggregation::Unmeasured,
+            Class::Quartz(_) | Class::WbemLocator | Class::MMDeviceEnumerator | Class::WebBrowser => Aggregation::Unmeasured,
             Class::ImagingFactory => Aggregation::Ignored,
         }
     }
@@ -170,7 +174,7 @@ enum Aggregation {
 /// CLSCTX の、測った値。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Context {
-    /// CLSCTX_INPROC_SERVER を含む (1 と CLSCTX_ALL の 0x17)。
+    /// CLSCTX_INPROC_SERVER を含む (1、CLSCTX_LOCAL_SERVER と合わせた 5、CLSCTX_ALL の 0x17)。
     InProcess,
     /// CLSCTX_LOCAL_SERVER だけ (4)。
     LocalServer,
@@ -183,13 +187,13 @@ impl Context {
     ///
     /// # 契約
     /// - 拒む: 測っていない語は `None`
-    /// - 後: 1 と 0x17 は `InProcess`、4 は `LocalServer`、0 と 2 は `NoServer` @kani(ole32_activation)
+    /// - 後: 1・5・0x17 は `InProcess`、4 は `LocalServer`、0 と 2 は `NoServer` @kani(ole32_activation)
     ///
     /// 篩型で絞らない: 文脈はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(u32) -> Option<Context>)]
     const fn of(word: u32) -> Option<Context> {
         match word {
-            1 | 0x17 => Some(Context::InProcess),
+            1 | 5 | 0x17 => Some(Context::InProcess),
             4 => Some(Context::LocalServer),
             0 | 2 => Some(Context::NoServer),
             _ => None,
@@ -267,6 +271,27 @@ pub(super) fn read_guid(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, addr: u
     }
 }
 
+/// WebBrowser の部品を、ゲストの中で動く C (guest/crt/sakeweb.c) に作らせる。
+///
+/// Windows 実機 (guest/webmake.golden) で測った: 部品のサーバは CoUninitialize で降ろされず、その後の最後のエラーは
+/// クラスを載せていないときと同じ。
+///
+/// # 契約
+/// - 拒む: 書けない出力先か、部品の DLL を置けなければ `End`
+/// - 後: 出力先を NULL、最後のエラーを ERROR_SXS_KEY_NOT_FOUND にして、`iid` の口を `out` に置く関数を呼ぶ。その答えが CoCreateInstance の答え @test(sake::guests webmake::the_default_host_matches_windows) @test(sake::guests webhost::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 出力先を書いた後で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, u32, u32) -> Result<Reply, End>)]
+fn web_browser(ctx: &mut Ctx<'_, '_, Ole32>, iid: u32, out: u32) -> Result<Reply, End> {
+    com_out(ctx.process(), ctx.env(), "CoCreateInstance", out, &[0; 4])?;
+    ctx.set_last_error(WinError::SXS_KEY_NOT_FOUND)?;
+    ctx.parts().1.deeds.mark(Class::WebBrowser.deed());
+    let target = super::needs::web_browser_maker(ctx)?;
+    Ok(Reply::Call(Callback { target, args: vec![Arg::Value(iid), Arg::Value(out)], then: Then::Result }))
+}
+
 /// クラス `class` のサーバを使ったことを覚える (一緒に読み込まれた DLL)。
 ///
 /// # 契約
@@ -315,6 +340,7 @@ fn co_create_instance(ctx: &mut Ctx<'_, '_, Ole32>, (clsid, outer, context, iid,
                     let made = match class {
                         Class::DirectSound => super::needs::make_sound_device(ctx, false, wanted)?,
                         Class::DirectSound8 => super::needs::make_sound_device(ctx, true, wanted)?,
+                        Class::WebBrowser => return web_browser(ctx, iid, out),
                         Class::WbemLocator => super::wmi::activate(ctx, API, wanted)?,
                         Class::MMDeviceEnumerator => super::needs::find_sound_endpoints(ctx, API, wanted)?,
                         // 答えも出力先も最後のエラーも、quartz.dll が書く。

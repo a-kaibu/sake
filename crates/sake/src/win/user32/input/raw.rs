@@ -218,7 +218,7 @@ pub(super) fn sent(user: &mut User, env: &mut Env<'_>, usage: u16, raw: Raw) -> 
     let Some((thread, route)) = found else { return Ok(true) };
     let target = if route.target == 0 {
         let queue = user.queues.get(&thread).ok_or(state("前面のスレッドの列が無い"))?;
-        queue.focus.ok_or(unsupported(API, InputCase::RawWithoutFocus))?
+        queue.focus.hwnd().ok_or(unsupported(API, InputCase::RawWithoutFocus))?
     } else {
         Hwnd(route.target)
     };

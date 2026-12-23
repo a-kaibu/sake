@@ -126,15 +126,15 @@ impl User {
         self.timers.len() != before
     }
 
-    /// `thread` のタイマのうち `filter` が選ぶもので最も近い期限。
+    /// `thread` のタイマとキャレットの点滅のうち `filter` が選ぶもので最も近い期限。
     ///
     /// # 契約
-    /// - 拒む: 選び方に合うタイマが無ければ `None`
-    /// - 後: そのスレッドの選び方に合うタイマの最も近い期限 @test(taking_follows_the_windows_order)
+    /// - 拒む: 選び方に合うタイマも点滅も無ければ `None`
+    /// - 後: そのスレッドの選び方に合うタイマと点滅の最も近い期限 @test(taking_follows_the_windows_order)
     #[must_use]
     pub fn next_due(&self, thread: ThreadId, filter: Filter) -> Option<Instant> {
         // 閉包で選ぶ繰り返し (`filter`) は Flux が扱えないので、`for` で比べる。
-        let mut next: Option<Instant> = None;
+        let mut next: Option<Instant> = super::control::caret::due(self, thread, filter);
         for timer in &self.timers {
             if timer.thread == thread && filter.accepts(timer.hwnd, WM_TIMER) && next.is_none_or(|next| timer.due < next) {
                 next = Some(timer.due);

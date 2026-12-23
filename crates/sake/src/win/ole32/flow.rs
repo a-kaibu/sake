@@ -352,6 +352,20 @@ pub(in crate::win) fn read(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stre
     Ok(bytes)
 }
 
+/// `stream` が流れなら、位置から終わりまでを読む (文書や絵を流れから読む他の DLL の物)。
+///
+/// # 契約
+/// - 拒む: [`read`] の拒むものなら `End`
+/// - 後: CreateStreamOnHGlobal の流れなら位置から終わりまでのバイトで、位置は終わりへ進む。他は None @test(sake::guests olepicpos::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`read`] と同じ
+///
+/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32) -> Result<Option<Vec<u8>>, End>)]
+pub(in crate::win) fn rest(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: u32) -> Result<Option<Vec<u8>>, End> {
+    if is_stream(ctx.dll(), stream) { read(ctx, api, stream, u32::MAX).map(Some) } else { Ok(None) }
+}
+
 /// 流れ `from` の位置から `count` バイトまでを、流れ `to` の位置へ写す。
 ///
 /// # 契約

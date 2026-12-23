@@ -83,6 +83,10 @@ pub enum Color {
     WindowFrame,
     /// COLOR_WINDOWTEXT。
     WindowText,
+    /// COLOR_HIGHLIGHT。
+    Highlight,
+    /// COLOR_HIGHLIGHTTEXT。
+    HighlightText,
     /// COLOR_3DFACE。
     Face3d,
     /// COLOR_3DSHADOW。
@@ -113,6 +117,8 @@ impl Color {
             Self::Window => 5,
             Self::WindowFrame => 6,
             Self::WindowText => 8,
+            Self::Highlight => 13,
+            Self::HighlightText => 14,
             Self::Face3d => 15,
             Self::Shadow3d => 16,
             Self::GrayText => 17,

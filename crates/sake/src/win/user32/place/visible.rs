@@ -87,7 +87,7 @@ pub(in crate::win::user32) fn client_grows(old: Rect, new: Rect) -> bool {
 ///
 /// 篩型で絞らない: 番地や長方形はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, [i32; 4], bool) -> Result<Reply, End>)]
-pub(super) fn move_visible(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, rect: [i32; 4], repaint: bool) -> Result<Reply, End> {
+pub(in crate::win::user32) fn move_visible(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, rect: [i32; 4], repaint: bool) -> Result<Reply, End> {
     const API: &str = "MoveWindow";
     let at = ctx.at();
     let handle = Hwnd(hwnd);
