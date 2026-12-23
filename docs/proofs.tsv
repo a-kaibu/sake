@@ -347,32 +347,55 @@ d3dx_separate_layouts	1	任意の番地と 16 ビットの幅、15 個までの�
 d3dx_signs	1	任意の単精度のビットと旗
 d3dx_written_registers	4	任意の登録と印への三つの書き込み
 date_flag_rules	1	date_flags: 全ての旗・書式の有無・版
+ddraw_attached_kinds	1	Shape::takes・role: 任意の種類・大きさの二つの面と全ての版。面の表の書き換えを除く
+ddraw_attachments_hold_every_asked_bit	33	Caps2::answers: 任意の性質 4 語の二つの組
+ddraw_blt_plan	1	Blt の plan: 全ての 32 ビットの旗、任意の DDBLTFX、転送元の有無と面のキー、色の全ての形式と深度の面。矩形・画素の読み書きを除く
 ddraw_callback_depth	1	記述の二つの形
 ddraw_clipper_refusals	1	clipper_refusal: 全ての 32 ビットの旗・出力先・集約。クリッパの作成とゲストへの書き込みを除く
-ddraw_copies_hold_nothing	1	任意の本体の番地
-ddraw_device_holds	1	描く仕組みの三つ
+ddraw_color_key_flags	1	key_flags: 全ての 32 ビットの旗
+ddraw_copies_hold_nothing	1	Owner::borrowed と dropped: 全ての 32 ビットの番地と参照の数
+ddraw_device_holds	1	描く仕組みの四つ
+ddraw_device_keys_match_one_color	9	Key::device と drops: 色の全ての形式の組 (番号の面からを除く) と、全ての 32 ビットのキーと画素
 ddraw_distances_cover_every_coordinate	1	distance: 全ての 32 ビットの座標の組。画素の読み書きを除く
 ddraw_empty_rects_hold_no_pixel	1	Rect::is_empty: 全ての 32 ビットの矩形と点
 ddraw_enumerate_flags	1	旗の u32 全域
-ddraw_faces_join	1	渡した面の版の全ての組
+ddraw_faces_join	1	form・caps_words・attached・surface・form_of: 面と描画の全ての版と、任意の 32 ビットの記述の大きさ
+ddraw_faces_lead_to_their_core	1	Kind::core: 面と DirectDraw の全ての版・テクスチャ・明るさの表と、全ての 32 ビットの番地。方法の処理の中身を除く
 ddraw_fast_key	1	BltFast の WAIT・転送元・宛先の指定 8 通りと任意の転送元のキー (未設定を含む)。キーの選択とエラーだけ。矩形・クリッパ・転送を除く
 ddraw_hal_edges_are_half_a_pixel_early	1	16 ビットの整数の境の全て、戻りは f32 の全てのビット
 ddraw_hal_texels_come_back	1	大きさ 800・600・40・32 の全ての境、戻りは f32 の全てのビット
 ddraw_hardware_transform	1	236 バイトの全ての値
-ddraw_lending_adds_one_reference	1	lent: 全ての 32 ビットの参照の数。オブジェクトの表とゲストへの書き込みを除く
-ddraw_lending_adds_the_references	1	lent: 全ての 32 ビットの参照の数と増やす数。オブジェクトの表とゲストへの書き込みを除く
+ddraw_identity_ramp	1	level: 三つの色と全ての番号と、語の上と下のバイト
+ddraw_keys_fit_the_pixel	1	Format::keyed: 全ての 32 ビットの値と全ての形式
+ddraw_lending_adds_one_reference	1	lent と dropped: 全ての 32 ビットの参照の数に一つ
+ddraw_lending_adds_the_references	1	lent と dropped: 全ての 32 ビットの参照の数と、渡す数。オブジェクトの表とゲストへの書き込みを除く
+ddraw_lock_flags	9	lock_flags: 全ての 32 ビットの旗
+ddraw_lock_rectangles	1	lockable: 全ての 32 ビットの矩形と、全ての正の大きさの面。Lock の重なりとゲストの読み書きを除く
+ddraw_mipmaps_end_at_one_pixel	1	levels_of: 全ての 32 ビットの辺
 ddraw_mode_flags	1	旗 u32 全域
 ddraw_mode_words	13	縦横と周波数の u32 全域・記述の二つの形 (深さは 32)
-ddraw_named_memory	1	面の性質の全ての 32 ビットの値
+ddraw_named_memory	36	CreateSurface の plan: 16×16 の R5G6B5 のオフスクリーンの面と、場所の旗の 16 通りの組
 ddraw_next_mode	28	全ての大きさの絞り込みと全ての開始の番号
-ddraw_older_faces_are_apart	1	版の全ての組と任意の番地
+ddraw_older_faces_are_apart	4	Faces: 四つの版のうち違う三つを足した本体と、聞く全ての版、全ての 32 ビットの番地
+ddraw_overlaps_differ_only_when_they_share_pixels	1	within: 全ての 32 ビットの矩形の組、8 ビットと 16 ビットの形式。画素の読み書きを除く
+ddraw_palette_keeps_black_and_white	1	Palette::writes: 全ての 32 ビットの性質と全ての番号
+ddraw_palette_spans_stay_inside	1	Palette::span: 全ての 32 ビットの色数・始まり・数。色表とゲストの読み書きを除く
+ddraw_palettes_fit_indexed_surfaces	1	Palette::fits: 全ての 32 ビットの性質と全ての形式
 ddraw_primary_description	48	全てのコードページと説明の全ての位置
+ddraw_private_data_needs_room	1	private_room: 全ての 32 ビットの大きさの組。データの読み書きを除く
 ddraw_returnable_dc	1	貸した DC の有無と、任意の 32 ビットのハンドルの組。DC を消すことを除く
+ddraw_scaled_pixels_stay_in_the_source	1	scale_index: 五つの写像と、255 までの全ての大きさの組と番号
 ddraw_scenes_open_and_close	1	シーンの中と外、入ると出るの四つの組
+ddraw_search_flags	1	Search::of_flags: 旗 u32 全域
 ddraw_stage_defaults	1	段とステートの u32 全域
 ddraw_stage_writes	1	ステートの番号の u32 全域
+ddraw_standard_colors_keep_their_channels	1	quad_of_rgb: 全ての 32 ビットの色。DC とビットマップの作成を除く
 ddraw_state_defaults	1	ステートの全ての番号とハードウェアの装置の二つ
-ddraw_surface_kind	1	種類の旗の全ての 32 ビットの値
+ddraw_surface_kind	36	CreateSurface の plan: 16×16 の R5G6B5 の面と、オフスクリーンとテクスチャの旗の 4 通りの組
+ddraw_surface_plans_are_consistent	36	CreateSurface の plan: 全ての版、任意の旗・性質 (caps と caps2)・大きさ・段と裏の面の数、R5G6B5 と 16 ビットの深度の形式。ほかの形式の表と面の作成を除く
+ddraw_tints_keep_each_channel	9	Tint::new と apply: 色の全ての形式の組 (番号の面へを除く) と、全ての 32 ビットの画素
+ddraw_two_guids_name_the_display	17	全ての GUID
+ddraw_ways_keep_the_pixel_size	18	way: 色の全ての形式と、色でない五つの代表の形式の組、置き場所・テクスチャか・矩形の性質の全ての組
 decimal_adjustments_stay_in_sixteen_bits	1	全ての 6 種の補正、全ての AX・底・フラグ。AAM の底 0 だけが拒まれること
 decode_prefixes_never_panic	17	長さ 0 から 15 の全てのバイト列の接頭辞の読み取り (続きは tests/decode.rs)
 default_locale_ids	18	is_default: 全ての番号

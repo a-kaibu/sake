@@ -43,6 +43,19 @@ pub(super) const fn lists_attached(flags: u32) -> Option<bool> {
     Some(flags & ATTACHED != 0)
 }
 
+/// 装置の GUID `guid` が、参照機の一つの装置を指すか。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: 全て 0 (最初の装置) か、列挙がモニターに付いた装置に渡す GUID なら真 @kani(ddraw_two_guids_name_the_display)
+///
+/// 篩型で絞らない: GUID はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(&[u8; 16]) -> bool)]
+pub(super) const fn names_display(guid: &[u8; 16]) -> bool {
+    let guid = u128::from_le_bytes(*guid);
+    guid == 0 || guid == u128::from_le_bytes(ATTACHED_GUID)
+}
+
 /// 作る DirectDraw 本体の装置の GUID の番地 `driver` が、参照機の一つの装置を指すか。
 ///
 /// # 契約
@@ -58,8 +71,8 @@ pub(super) fn is_display(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, driver
         0 => Ok(true),
         1 | 2 => Err(unsupported(api, DdrawCase::OtherDisplayDevice)),
         _ => {
-            let guid = super::api::read_in(ctx, api, driver, 16)?;
-            Ok(guid == ATTACHED_GUID || guid == [0; 16])
+            let bytes = super::api::read_in(ctx, api, driver, 16)?;
+            Ok(names_display(bytes.first_chunk().ok_or(crate::win::state("装置の GUID の長さ"))?))
         }
     }
 }
