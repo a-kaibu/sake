@@ -1901,6 +1901,8 @@ sake::guests deedmods::any_working_host_matches_windows
 sake::guests deedmods::the_default_host_matches_windows
 sake::guests defctl::any_working_host_matches_windows
 sake::guests defctl::the_default_host_matches_windows
+sake::guests delaymods::any_working_host_matches_windows
+sake::guests delaymods::the_default_host_matches_windows
 sake::guests delphiapp400::any_working_host_matches_windows
 sake::guests delphiapp400::the_default_host_matches_windows
 sake::guests delphiapp::any_working_host_matches_windows
@@ -2166,6 +2168,10 @@ sake::guests fileshare::any_working_host_matches_windows
 sake::guests fileshare::the_default_host_matches_windows
 sake::guests filetimes::any_working_host_matches_windows
 sake::guests filetimes::the_default_host_matches_windows
+sake::guests filetitle::any_working_host_matches_windows
+sake::guests filetitle::the_default_host_matches_windows
+sake::guests filetitle_matches_japanese_windows
+sake::guests filetitlew::the_default_host_matches_windows
 sake::guests findex::any_working_host_matches_windows
 sake::guests findex::the_default_host_matches_windows
 sake::guests findfile::any_working_host_matches_windows
@@ -2529,6 +2535,8 @@ sake::guests loadaudio::any_working_host_matches_windows
 sake::guests loadaudio::the_default_host_matches_windows
 sake::guests loadbitmap::any_working_host_matches_windows
 sake::guests loadbitmap::the_default_host_matches_windows
+sake::guests loadcdlg::any_working_host_matches_windows
+sake::guests loadcdlg::the_default_host_matches_windows
 sake::guests loadd12set::any_working_host_matches_windows
 sake::guests loadd12set::the_default_host_matches_windows
 sake::guests loadd2d::any_working_host_matches_windows
@@ -2618,6 +2626,8 @@ sake::guests mcivideo::the_default_host_matches_windows
 sake::guests mciwave::any_working_host_matches_windows
 sake::guests mciwave::the_default_host_matches_windows
 sake::guests meiryow_matches_japanese_windows
+sake::guests memstream::any_working_host_matches_windows
+sake::guests memstream::the_default_host_matches_windows
 sake::guests menu400::any_working_host_matches_windows
 sake::guests menu400::the_default_host_matches_windows
 sake::guests menu::any_working_host_matches_windows
@@ -2963,6 +2973,12 @@ sake::guests profile::any_working_host_matches_windows
 sake::guests profile::the_default_host_matches_windows
 sake::guests propclear::any_working_host_matches_windows
 sake::guests propclear::the_default_host_matches_windows
+sake::guests proppage::any_working_host_matches_windows
+sake::guests proppage::the_default_host_matches_windows
+sake::guests proppagen::any_working_host_matches_windows
+sake::guests proppagen::the_default_host_matches_windows
+sake::guests proppagew::any_working_host_matches_windows
+sake::guests proppagew::the_default_host_matches_windows
 sake::guests purecall::any_working_host_matches_windows
 sake::guests purecall::the_default_host_matches_windows
 sake::guests qliebars::any_working_host_matches_windows
@@ -3274,6 +3290,8 @@ sake::guests timerorder::any_working_host_matches_windows
 sake::guests timerorder::the_default_host_matches_windows
 sake::guests timerzero::any_working_host_matches_windows
 sake::guests timerzero::the_default_host_matches_windows
+sake::guests titlefirst::any_working_host_matches_windows
+sake::guests titlefirst::the_default_host_matches_windows
 sake::guests tls::any_working_host_matches_windows
 sake::guests tls::the_default_host_matches_windows
 sake::guests tmpattr::any_working_host_matches_windows

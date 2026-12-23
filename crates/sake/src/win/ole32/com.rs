@@ -73,7 +73,7 @@ pub struct Interface {
 }
 
 /// 実装しているインターフェイス。[`crate::win::GateTarget::Method`] はここの番号を持つ。
-pub static INTERFACES: [&Interface; 153] = [
+pub static INTERFACES: [&Interface; 154] = [
     &crate::win::dsound::vtables::IDIRECTSOUND,
     &crate::win::dsound::vtables::IDIRECTSOUND_UNKNOWN,
     &crate::win::dsound::vtables::IDIRECTSOUNDBUFFER,
@@ -121,6 +121,7 @@ pub static INTERFACES: [&Interface; 153] = [
     &crate::win::d3d11::vtables::ID3DUSERDEFINEDANNOTATION,
     &crate::win::d3d11::vtables::ID3D10BUFFER,
     &crate::win::ole32::stream::ISTREAM,
+    &crate::win::shlwapi::memstream::MEMORY_STREAM,
     &crate::win::ole32::malloc::IMALLOC,
     &crate::win::ole32::wmi::vtables::IWBEMLOCATOR,
     &crate::win::ole32::wmi::vtables::IWBEMSERVICES,
