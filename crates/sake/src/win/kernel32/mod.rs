@@ -267,7 +267,7 @@ impl crate::win::ctx::DllState for Kernel32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Kernel32`] の [`crate::win::api::Dll::tables`])。win/kernel32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 97] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 98] = [
     &dateform::APIS,
     &longname::APIS,
     &lookup::APIS,
@@ -310,6 +310,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 97] = [
     &fullpath::APIS,
     &global::APIS,
     &heap::APIS,
+    &heap::information::APIS,
     &identity::APIS,
     &interlocked::APIS,
     &library::APIS,

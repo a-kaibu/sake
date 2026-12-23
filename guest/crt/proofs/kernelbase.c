@@ -11,8 +11,17 @@
 DWORD nondet_dword(void);
 int nondet_int(void);
 
-/* スレッド環境の 4 KiB (TLS の追加の欄の指し先 0xF94 まで)。 */
-#define TEB_BYTES 0x1000u
+/* 番地の幅の任意の語。 */
+static UINT_PTR nondet_word(void) {
+#ifdef _WIN64
+    return (UINT_PTR)nondet_dword() << 32 | nondet_dword();
+#else
+    return nondet_dword();
+#endif
+}
+
+/* スレッド環境 (TLS の追加の欄の指し先、32 ビットは 0xF94、x64 は 0x1780 まで)。 */
+#define TEB_BYTES 0x1800u
 static DWORD thread_env[TEB_BYTES / 4u];
 
 static DWORD teb(DWORD offset) {
@@ -32,13 +41,26 @@ static void break_here(void) {
     break_calls++;
 }
 
+static UINT_PTR teb_word(DWORD offset) {
+#ifdef _WIN64
+    return (UINT_PTR)teb(offset + 4u) << 32 | teb(offset);
+#else
+    return teb(offset);
+#endif
+}
+
+static void set_teb_word(DWORD offset, UINT_PTR value) {
+    set_teb(offset, (DWORD)value);
+#ifdef _WIN64
+    set_teb(offset + 4u, (DWORD)(value >> 32));
+#endif
+}
+
 /* 互換層の口を呼んだ回数と引数。 */
 static int unsupported_calls;
 static int wait_calls;
 static int wake_calls;
 static int expand_calls;
-static DWORD expand_index;
-static LPVOID expand_value;
 static BOOL expand_result;
 
 void WINAPI CrtUnsupported(const char *api, const char *what) {
@@ -66,10 +88,14 @@ void WINAPI SectionWake(CRITICAL_SECTION *section) {
     wake_calls++;
 }
 
-BOOL WINAPI TlsExpand(DWORD index, LPVOID value) {
+/* TLS の追加の欄 (1024 個)。 */
+static UINT_PTR expansion_slots[TLS_ALL - TLS_DIRECT];
+
+BOOL WINAPI TlsExpand(void) {
     expand_calls++;
-    expand_index = index;
-    expand_value = value;
+    if (expand_result) {
+        set_teb_word(FIELD(TLS_EXPANSION), (UINT_PTR)expansion_slots);
+    }
     return expand_result;
 }
 
@@ -96,12 +122,12 @@ BOOL WINAPI PeekMessageHost(void *msg, HWND hwnd, UINT first, UINT last, UINT fl
 static CRITICAL_SECTION consistent_section(void) {
     CRITICAL_SECTION section;
     DWORD lock_count = nondet_dword();
-    section.debug_info = nondet_dword();
+    section.debug_info = nondet_word();
     section.lock_count = (LONG)lock_count;
     section.recursion_count = nondet_dword();
-    section.owning_thread = nondet_dword();
-    section.lock_semaphore = nondet_dword();
-    section.spin_count = nondet_dword();
+    section.owning_thread = nondet_word();
+    section.lock_semaphore = nondet_word();
+    section.spin_count = nondet_word();
     __CPROVER_assume(((~lock_count) >> 2) < (1u << 20));
     if (lock_count & UNLOCKED) {
         __CPROVER_assume(section.owning_thread == 0 && section.recursion_count == 0);
@@ -115,7 +141,7 @@ static CRITICAL_SECTION consistent_section(void) {
 static DWORD caller(void) {
     DWORD me = nondet_dword();
     __CPROVER_assume(me != 0);
-    thread_env[TEB_THREAD_ID / 4u] = me;
+    thread_env[FIELD(THREAD_ID) / 4u] = me;
     return me;
 }
 
@@ -124,11 +150,11 @@ void kernelbase_last_error(void) {
     DWORD code = nondet_dword();
     DWORD thread = nondet_dword();
     DWORD process = nondet_dword();
-    thread_env[TEB_THREAD_ID / 4u] = thread;
-    thread_env[TEB_PROCESS_ID / 4u] = process;
+    thread_env[FIELD(THREAD_ID) / 4u] = thread;
+    thread_env[FIELD(PROCESS_ID) / 4u] = process;
     SetLastError(code);
     __CPROVER_assert(GetLastError() == code, "SetLastError で書いた値を GetLastError が返す");
-    __CPROVER_assert(thread_env[TEB_LAST_ERROR / 4u] == code, "最後のエラーは TEB+0x34");
+    __CPROVER_assert(thread_env[FIELD(LAST_ERROR) / 4u] == code, "最後のエラーは TEB+0x34 (TEB64+0x68)");
     __CPROVER_assert(GetCurrentThreadId() == thread && GetCurrentProcessId() == process, "他の欄を変えない");
 }
 
@@ -137,14 +163,15 @@ void kernelbase_thread_ids(void) {
     DWORD thread = nondet_dword();
     DWORD process = nondet_dword();
     DWORD error = nondet_dword();
-    thread_env[TEB_THREAD_ID / 4u] = thread;
-    thread_env[TEB_PROCESS_ID / 4u] = process;
-    thread_env[TEB_LAST_ERROR / 4u] = error;
-    __CPROVER_assert(GetCurrentThreadId() == thread, "スレッドの ID は TEB+0x24");
-    __CPROVER_assert(GetCurrentProcessId() == process, "プロセスの ID は TEB+0x20");
-    __CPROVER_assert(thread_env[TEB_LAST_ERROR / 4u] == error, "最後のエラーを変えない");
+    thread_env[FIELD(THREAD_ID) / 4u] = thread;
+    thread_env[FIELD(PROCESS_ID) / 4u] = process;
+    thread_env[FIELD(LAST_ERROR) / 4u] = error;
+    __CPROVER_assert(GetCurrentThreadId() == thread, "スレッドの ID は TEB+0x24 (TEB64+0x48)");
+    __CPROVER_assert(GetCurrentProcessId() == process, "プロセスの ID は TEB+0x20 (TEB64+0x40)");
+    __CPROVER_assert(thread_env[FIELD(LAST_ERROR) / 4u] == error, "最後のエラーを変えない");
 }
 
+#ifndef _WIN64
 /* cbmc::proof */
 void kernelbase_clock(void) {
     DWORD tick = nondet_dword();
@@ -152,12 +179,13 @@ void kernelbase_clock(void) {
     DWORD error = nondet_dword();
     thread_env[TEB_TICK_COUNT / 4u] = tick;
     thread_env[TEB_TIME_MILLIS / 4u] = millis;
-    thread_env[TEB_LAST_ERROR / 4u] = error;
+    thread_env[FIELD(LAST_ERROR) / 4u] = error;
     __CPROVER_assert(GetTickCount() == tick, "GetTickCount は TEB+0xB4");
     __CPROVER_assert(timeGetTime() == millis, "timeGetTime は TEB+0xB8");
-    __CPROVER_assert(thread_env[TEB_LAST_ERROR / 4u] == error, "最後のエラーを変えない");
+    __CPROVER_assert(thread_env[FIELD(LAST_ERROR) / 4u] == error, "最後のエラーを変えない");
     __CPROVER_assert(thread_env[TEB_TICK_COUNT / 4u] == tick && thread_env[TEB_TIME_MILLIS / 4u] == millis, "時計の値を変えない");
 }
+#endif
 
 /* プロセス環境 (PEB) の初めの 16 バイト。 */
 static unsigned char process_env[16];
@@ -167,10 +195,10 @@ void kernelbase_debugger_present(void) {
     unsigned char being_debugged = (unsigned char)nondet_dword();
     DWORD error = nondet_dword();
     process_env[PEB_BEING_DEBUGGED] = being_debugged;
-    thread_env[TEB_PEB / 4u] = (DWORD)process_env;
-    thread_env[TEB_LAST_ERROR / 4u] = error;
+    set_teb_word(FIELD(PEB), (UINT_PTR)process_env);
+    thread_env[FIELD(LAST_ERROR) / 4u] = error;
     __CPROVER_assert(IsDebuggerPresent() == (BOOL)being_debugged, "PEB の BeingDebugged の 1 バイトを返す");
-    __CPROVER_assert(thread_env[TEB_LAST_ERROR / 4u] == error, "最後のエラーを変えない");
+    __CPROVER_assert(thread_env[FIELD(LAST_ERROR) / 4u] == error, "最後のエラーを変えない");
 }
 
 /* cbmc::proof */
@@ -183,13 +211,10 @@ void kernelbase_debug_break(void) {
     __CPROVER_assert(thread_env[TEB_LAST_ERROR / 4u] == error, "最後のエラーを変えない");
 }
 
-/* TLS の追加の欄 (1024 個)。 */
-static DWORD expansion_slots[TLS_ALL - TLS_DIRECT];
-
 /* 追加の欄があるか無いかを選び、スレッド環境から指す。あるか。 */
 static BOOL choose_expansion(void) {
     BOOL present = nondet_int() ? TRUE : FALSE;
-    thread_env[TEB_TLS_EXPANSION / 4u] = present ? (DWORD)expansion_slots : 0u;
+    set_teb_word(FIELD(TLS_EXPANSION), present ? (UINT_PTR)expansion_slots : 0u);
     return present;
 }
 
@@ -197,45 +222,46 @@ static BOOL choose_expansion(void) {
 void kernelbase_tls_get_value(void) {
     DWORD index = nondet_dword();
     BOOL present = choose_expansion();
-    DWORD stored = nondet_dword();
+    UINT_PTR stored = nondet_word();
     LPVOID got;
     if (index < TLS_DIRECT) {
-        thread_env[TEB_TLS_SLOTS / 4u + index] = stored;
+        set_teb_word(FIELD(TLS_SLOTS) + index * sizeof(UINT_PTR), stored);
     } else if (index < TLS_ALL && present) {
         expansion_slots[index - TLS_DIRECT] = stored;
     }
-    thread_env[TEB_LAST_ERROR / 4u] = nondet_dword();
+    thread_env[FIELD(LAST_ERROR) / 4u] = nondet_dword();
     got = TlsGetValue(index);
     if (index < TLS_DIRECT || (index < TLS_ALL && present)) {
-        __CPROVER_assert((DWORD)got == stored && thread_env[TEB_LAST_ERROR / 4u] == ERROR_SUCCESS, "書いた値を返し、最後のエラーを 0 にする");
+        __CPROVER_assert((UINT_PTR)got == stored && thread_env[FIELD(LAST_ERROR) / 4u] == ERROR_SUCCESS, "書いた値を返し、最後のエラーを 0 にする");
     } else if (index < TLS_ALL) {
-        __CPROVER_assert(got == 0 && thread_env[TEB_LAST_ERROR / 4u] == ERROR_SUCCESS, "まだ書いていない追加の番号は 0 で、最後のエラーを 0 にする");
+        __CPROVER_assert(got == 0 && thread_env[FIELD(LAST_ERROR) / 4u] == ERROR_SUCCESS, "まだ書いていない追加の番号は 0 で、最後のエラーを 0 にする");
     } else {
-        __CPROVER_assert(got == 0 && thread_env[TEB_LAST_ERROR / 4u] == ERROR_INVALID_PARAMETER, "1088 以上の番号は 0 と ERROR_INVALID_PARAMETER");
+        __CPROVER_assert(got == 0 && thread_env[FIELD(LAST_ERROR) / 4u] == ERROR_INVALID_PARAMETER, "1088 以上の番号は 0 と ERROR_INVALID_PARAMETER");
     }
 }
 
 /* cbmc::proof */
 void kernelbase_tls_set_value(void) {
     DWORD index = nondet_dword();
-    LPVOID value = (LPVOID)nondet_dword();
+    LPVOID value = (LPVOID)nondet_word();
     BOOL present = choose_expansion();
     DWORD error = nondet_dword();
     BOOL result;
     expand_result = nondet_int() ? TRUE : FALSE;
-    thread_env[TEB_LAST_ERROR / 4u] = error;
+    thread_env[FIELD(LAST_ERROR) / 4u] = error;
     result = TlsSetValue(index, value);
     if (index < TLS_DIRECT) {
-        __CPROVER_assert(result == TRUE && thread_env[TEB_TLS_SLOTS / 4u + index] == (DWORD)value, "直接の欄へ書いて TRUE");
-        __CPROVER_assert(expand_calls == 0 && thread_env[TEB_LAST_ERROR / 4u] == error, "互換層を呼ばず、最後のエラーを変えない");
+        __CPROVER_assert(result == TRUE && teb_word(FIELD(TLS_SLOTS) + index * sizeof(UINT_PTR)) == (UINT_PTR)value, "直接の欄へ書いて TRUE");
+        __CPROVER_assert(expand_calls == 0 && thread_env[FIELD(LAST_ERROR) / 4u] == error, "互換層を呼ばず、最後のエラーを変えない");
     } else if (index < TLS_ALL && present) {
-        __CPROVER_assert(result == TRUE && expansion_slots[index - TLS_DIRECT] == (DWORD)value, "追加の欄へ書いて TRUE");
-        __CPROVER_assert(expand_calls == 0 && thread_env[TEB_LAST_ERROR / 4u] == error, "互換層を呼ばず、最後のエラーを変えない");
+        __CPROVER_assert(result == TRUE && expansion_slots[index - TLS_DIRECT] == (UINT_PTR)value, "追加の欄へ書いて TRUE");
+        __CPROVER_assert(expand_calls == 0 && thread_env[FIELD(LAST_ERROR) / 4u] == error, "互換層を呼ばず、最後のエラーを変えない");
     } else if (index < TLS_ALL) {
-        __CPROVER_assert(expand_calls == 1 && expand_index == index && expand_value == value, "初めて追加の番号へ書くときだけ、欄を取る互換層を一度呼ぶ");
-        __CPROVER_assert(result == expand_result, "互換層の答えを返す");
+        __CPROVER_assert(expand_calls == 1 && result == expand_result, "初めて追加の番号へ書くときだけ、欄を取る互換層を一度呼び、その答えを返す");
+        __CPROVER_assert(expansion_slots[index - TLS_DIRECT] == (expand_result ? (UINT_PTR)value : 0u), "取れた欄にだけ書く");
+        __CPROVER_assert(thread_env[FIELD(LAST_ERROR) / 4u] == error, "最後のエラーを変えない (取れないときの番号は互換層が置く)");
     } else {
-        __CPROVER_assert(result == FALSE && thread_env[TEB_LAST_ERROR / 4u] == ERROR_INVALID_PARAMETER && expand_calls == 0, "1088 以上の番号は FALSE と ERROR_INVALID_PARAMETER");
+        __CPROVER_assert(result == FALSE && thread_env[FIELD(LAST_ERROR) / 4u] == ERROR_INVALID_PARAMETER && expand_calls == 0, "1088 以上の番号は FALSE と ERROR_INVALID_PARAMETER");
     }
 }
 
@@ -307,6 +333,7 @@ void kernelbase_critsec_leave(void) {
     }
 }
 
+#ifndef _WIN64
 /* cbmc::proof */
 void kernelbase_peek_message(void) {
     DWORD message[7];
@@ -329,7 +356,7 @@ void kernelbase_peek_message(void) {
     peek_result = nondet_int();
     thread_env[TEB_PEEK_EMPTY / 4u] = quiet;
     thread_env[TEB_PEEK_WINDOW / 4u] = window;
-    thread_env[TEB_LAST_ERROR / 4u] = last_error;
+    thread_env[FIELD(LAST_ERROR) / 4u] = last_error;
     result = PeekMessageA(message, (HWND)hwnd, first, last, flags);
     if (hwnd == window && (flags & ~(PM_REMOVE | PM_NOYIELD)) == 0 && quiet != 0) {
         __CPROVER_assert(result == FALSE && peek_calls == 0, "印があり、空と確かめた hwnd で扱う旗だけの呼び出しは互換層へ入らずに FALSE");
@@ -340,8 +367,9 @@ void kernelbase_peek_message(void) {
         __CPROVER_assert(peek_calls == 1 && result == peek_result, "他は互換層を一度呼んでその値を返す");
         __CPROVER_assert(peek_msg == message && peek_hwnd == (HWND)hwnd && peek_first == first && peek_last == last && peek_flags == flags, "同じ引数で呼ぶ");
     }
-    __CPROVER_assert(thread_env[TEB_LAST_ERROR / 4u] == last_error && thread_env[TEB_PEEK_EMPTY / 4u] == quiet && thread_env[TEB_PEEK_WINDOW / 4u] == window, "最後のエラーと印は変えない");
+    __CPROVER_assert(thread_env[FIELD(LAST_ERROR) / 4u] == last_error && thread_env[TEB_PEEK_EMPTY / 4u] == quiet && thread_env[TEB_PEEK_WINDOW / 4u] == window, "最後のエラーと印は変えない");
 }
+#endif
 
 /*
  * 待つスレッドの列 (crates/sake/src/win/kernel32/park.rs) の口。ParkEnter は語を比べて変え、ParkWait は待つ間に起きる
@@ -350,26 +378,26 @@ void kernelbase_peek_message(void) {
 static int enter_calls;
 static BOOL enter_exclusive;
 static DWORD enter_word;
-static volatile DWORD *enter_address;
+static volatile UINT_PTR *enter_address;
 static int park_waits;
-static volatile DWORD *park_word;
-static DWORD park_word_after;
+static volatile UINT_PTR *park_word;
+static UINT_PTR park_word_after;
 static BOOL park_result;
 static DWORD park_milliseconds;
 static DWORD park_mark;
 static int park_wakes;
-static volatile DWORD *woken_address;
+static volatile UINT_PTR *woken_address;
 static DWORD woken_how;
 static DWORD woken_mark;
 static DWORD raised_status;
 static int raise_calls;
 /* 条件変数で眠るときに見る錠 (眠る前に手放してある)。 */
-static volatile DWORD *watched_lock;
-static DWORD watched_lock_asleep;
+static volatile UINT_PTR *watched_lock;
+static UINT_PTR watched_lock_asleep;
 static CRITICAL_SECTION *watched_section;
-static DWORD watched_owner_asleep;
+static UINT_PTR watched_owner_asleep;
 
-BOOL WINAPI ParkEnter(volatile DWORD *address, DWORD expected, DWORD desired, BOOL exclusive) {
+BOOL WINAPI ParkEnter(volatile UINT_PTR *address, DWORD expected, DWORD desired, BOOL exclusive) {
     __CPROVER_assert(*address == expected, "並行に動くスレッドが無ければ、読んだままの語で列に加わる");
     enter_calls++;
     enter_address = address;
@@ -388,11 +416,11 @@ BOOL WINAPI ParkMatching(const volatile void *address, const volatile void *comp
         return FALSE;
     }
     enter_calls++;
-    enter_address = (volatile DWORD *)address;
+    enter_address = (volatile UINT_PTR *)address;
     return TRUE;
 }
 
-BOOL WINAPI ParkWait(volatile DWORD *address, DWORD milliseconds, DWORD mark) {
+BOOL WINAPI ParkWait(volatile UINT_PTR *address, DWORD milliseconds, DWORD mark) {
     __CPROVER_assert(enter_calls == park_waits + 1 && address == enter_address, "列に加わった番地で、一度だけ待つ");
     park_waits++;
     park_milliseconds = milliseconds;
@@ -409,7 +437,7 @@ BOOL WINAPI ParkWait(volatile DWORD *address, DWORD milliseconds, DWORD mark) {
     return milliseconds == INFINITE ? TRUE : park_result;
 }
 
-void WINAPI ParkWake(volatile DWORD *address, DWORD how, DWORD mark) {
+void WINAPI ParkWake(volatile UINT_PTR *address, DWORD how, DWORD mark) {
     park_wakes++;
     woken_address = address;
     woken_how = how;
@@ -432,42 +460,42 @@ void WINAPI ReportFailure(DWORD status, const volatile unsigned char *byte) {
 }
 
 /* 一貫した錠の語: 空き、排他、共有 (2^20 未満のスレッド) と、待つスレッドの印。 */
-static DWORD consistent_lock(void) {
-    DWORD word = nondet_dword();
-    DWORD share = word / RW_SHARE;
+static UINT_PTR consistent_lock(void) {
+    UINT_PTR word = nondet_word();
+    UINT_PTR share = word / RW_SHARE;
     __CPROVER_assume((word % RW_SHARE & ~(RW_LOCKED | RW_WAITED)) == 0 && share < (1u << 20));
     __CPROVER_assume(share == 0 || (word & RW_LOCKED));
     return word;
 }
 
 /* 待たずに入れるか: 空きか、待つスレッドの無い共有に共有で入る。 */
-static BOOL enterable(DWORD word, BOOL exclusive) {
+static BOOL enterable(UINT_PTR word, BOOL exclusive) {
     return !(word & RW_LOCKED) || (!exclusive && word >= RW_SHARE && !(word & RW_WAITED)) ? TRUE : FALSE;
 }
 
-static DWORD held(DWORD word, BOOL exclusive) {
+static UINT_PTR held(UINT_PTR word, BOOL exclusive) {
     return exclusive ? word | RW_LOCKED : (word + RW_SHARE) | RW_LOCKED;
 }
 
 /* cbmc::proof */
 void kernelbase_srw_try(void) {
-    volatile DWORD lock = consistent_lock();
-    DWORD before = lock;
+    volatile UINT_PTR lock = consistent_lock();
+    UINT_PTR before = lock;
     BOOL exclusive = nondet_int() ? TRUE : FALSE;
     DWORD error = nondet_dword();
     BOOL got;
-    set_teb(TEB_LAST_ERROR, error);
+    set_teb(FIELD(LAST_ERROR), error);
     got = exclusive ? TryAcquireSRWLockExclusive(&lock) : TryAcquireSRWLockShared(&lock);
     __CPROVER_assert(got == enterable(before, exclusive), "空きか、待つスレッドの無い共有への共有だけが入れる");
     __CPROVER_assert(lock == (got ? held(before, exclusive) : before), "入れば語を足し、入れなければ変えない");
     __CPROVER_assert(enter_calls == 0 && park_waits == 0 && raise_calls == 0, "待たない");
-    __CPROVER_assert(teb(TEB_LAST_ERROR) == error, "最後のエラーを変えない");
+    __CPROVER_assert(teb(FIELD(LAST_ERROR)) == error, "最後のエラーを変えない");
 }
 
 /* cbmc::proof */
 void kernelbase_srw_acquire(void) {
-    volatile DWORD lock = consistent_lock();
-    DWORD before = lock;
+    volatile UINT_PTR lock = consistent_lock();
+    UINT_PTR before = lock;
     BOOL exclusive = nondet_int() ? TRUE : FALSE;
     /* 待つ間に持ち主が手放す。他に待つスレッドがあれば印は残る。 */
     park_word = &lock;
@@ -489,9 +517,9 @@ void kernelbase_srw_acquire(void) {
 
 /* cbmc::proof */
 void kernelbase_srw_release(void) {
-    volatile DWORD lock = consistent_lock();
-    DWORD before = lock;
-    DWORD share = before / RW_SHARE;
+    volatile UINT_PTR lock = consistent_lock();
+    UINT_PTR before = lock;
+    UINT_PTR share = before / RW_SHARE;
     BOOL exclusive = nondet_int() ? TRUE : FALSE;
     if (exclusive) {
         ReleaseSRWLockExclusive(&lock);
@@ -513,8 +541,8 @@ void kernelbase_srw_release(void) {
 
 /* cbmc::proof */
 void kernelbase_condition_sleep(void) {
-    volatile DWORD variable = nondet_int() ? CONDITION_WAITED : 0u;
-    volatile DWORD lock;
+    volatile UINT_PTR variable = nondet_int() ? CONDITION_WAITED : 0u;
+    volatile UINT_PTR lock;
     CRITICAL_SECTION section = consistent_section();
     DWORD me = caller();
     DWORD milliseconds = nondet_dword();
@@ -522,7 +550,7 @@ void kernelbase_condition_sleep(void) {
     DWORD error = nondet_dword();
     BOOL use_section = nondet_int() ? TRUE : FALSE;
     BOOL got;
-    set_teb(TEB_LAST_ERROR, error);
+    set_teb(FIELD(LAST_ERROR), error);
     park_result = nondet_int() ? TRUE : FALSE;
     if (use_section) {
         /* 一度だけ入り、待つスレッドの無いセクション。 */
@@ -539,22 +567,22 @@ void kernelbase_condition_sleep(void) {
         got = SleepConditionVariableSRW(&variable, &lock, milliseconds, flags);
         __CPROVER_assert(lock == (flags ? RW_SHARE | RW_LOCKED : RW_LOCKED), "終わりには同じ取り方で持っている");
         if (flags > 1u) {
-            __CPROVER_assert(!got && enter_calls == 0 && teb(TEB_LAST_ERROR) == ERROR_INVALID_PARAMETER, "知らない旗は眠らずに断る");
+            __CPROVER_assert(!got && enter_calls == 0 && teb(FIELD(LAST_ERROR)) == ERROR_INVALID_PARAMETER, "知らない旗は眠らずに断る");
             return;
         }
         __CPROVER_assert(watched_lock_asleep == 0, "錠を手放してから眠る");
     }
     __CPROVER_assert(enter_calls == 1 && park_waits == 1 && enter_address == &variable && enter_word == CONDITION_WAITED && park_milliseconds == milliseconds && park_mark == CONDITION_WAITED, "変数の列に加わり、渡した時間まで一度だけ眠る");
     __CPROVER_assert(got == (milliseconds == INFINITE ? TRUE : park_result), "起こされれば TRUE、時間切れなら FALSE");
-    __CPROVER_assert(teb(TEB_LAST_ERROR) == (got ? ERROR_SUCCESS : ERROR_TIMEOUT), "最後のエラーは、起こされれば 0、時間切れなら ERROR_TIMEOUT");
+    __CPROVER_assert(teb(FIELD(LAST_ERROR)) == (got ? ERROR_SUCCESS : ERROR_TIMEOUT), "最後のエラーは、起こされれば 0、時間切れなら ERROR_TIMEOUT");
 }
 
 /* cbmc::proof */
 void condition_variable_init(void) {
     DWORD error = nondet_dword();
-    volatile DWORD words[3] = {0x11111111u, nondet_dword(), 0x22222222u};
+    volatile UINT_PTR words[3] = {0x11111111u, nondet_word(), 0x22222222u};
     BOOL kind = nondet_int() % 3;
-    set_teb(TEB_LAST_ERROR, error);
+    set_teb(FIELD(LAST_ERROR), error);
     if (kind == 0) {
         InitializeConditionVariable(&words[1]);
     } else if (kind == 1) {
@@ -562,15 +590,15 @@ void condition_variable_init(void) {
     } else {
         InitOnceInitialize(&words[1]);
     }
-    __CPROVER_assert(words[0] == 0x11111111u && words[1] == 0 && words[2] == 0x22222222u, "4 バイトを 0 にし、前後は変えない");
-    __CPROVER_assert(teb(TEB_LAST_ERROR) == error, "最後のエラーを変えない");
+    __CPROVER_assert(words[0] == 0x11111111u && words[1] == 0 && words[2] == 0x22222222u, "語を 0 にし、前後は変えない");
+    __CPROVER_assert(teb(FIELD(LAST_ERROR)) == error, "最後のエラーを変えない");
 }
 
 /* cbmc::proof */
 void kernelbase_condition_wake(void) {
-    volatile DWORD variable = nondet_dword();
+    volatile UINT_PTR variable = nondet_word();
     BOOL all = nondet_int() ? TRUE : FALSE;
-    DWORD before = variable;
+    UINT_PTR before = variable;
     if (all) {
         WakeAllConditionVariable(&variable);
     } else {
@@ -585,71 +613,71 @@ void kernelbase_address_wait(void) {
     volatile DWORD seen[2] = {nondet_dword(), nondet_dword()};
     DWORD compare[2] = {nondet_dword(), nondet_dword()};
     DWORD before[2] = {seen[0], seen[1]};
-    DWORD size = nondet_dword();
+    UINT_PTR size = nondet_word();
     DWORD milliseconds = nondet_dword();
     DWORD error = nondet_dword();
     /* 8 バイトは互換層だけが比べる。 */
     DWORD bits = size == 1 ? 0xFFu : size == 2 ? 0xFFFFu : size == 4 ? 0xFFFFFFFFu : 0u;
     BOOL different = (seen[0] ^ compare[0]) & bits ? TRUE : FALSE;
     BOOL got;
-    set_teb(TEB_LAST_ERROR, error);
+    set_teb(FIELD(LAST_ERROR), error);
     park_result = nondet_int() ? TRUE : FALSE;
     matching_result = nondet_int() ? TRUE : FALSE;
     got = WaitOnAddress(seen, compare, size, milliseconds);
     __CPROVER_assert(seen[0] == before[0] && seen[1] == before[1], "待つ値は変えない");
     if (size != 1 && size != 2 && size != 4 && size != 8) {
-        __CPROVER_assert(!got && teb(TEB_LAST_ERROR) == ERROR_INVALID_PARAMETER && enter_calls == 0, "他の大きさは断る");
+        __CPROVER_assert(!got && teb(FIELD(LAST_ERROR)) == ERROR_INVALID_PARAMETER && enter_calls == 0, "他の大きさは断る");
         return;
     }
     if (different || !matching_result) {
-        __CPROVER_assert(got && park_waits == 0 && teb(TEB_LAST_ERROR) == error, "値が違えば待たずに TRUE");
+        __CPROVER_assert(got && park_waits == 0 && teb(FIELD(LAST_ERROR)) == error, "値が違えば待たずに TRUE");
         return;
     }
     __CPROVER_assert(park_waits == 1 && enter_address == seen && park_milliseconds == milliseconds && park_mark == 0, "同じなら渡した時間だけ一度待ち、値に触れない");
     __CPROVER_assert(got == (milliseconds == INFINITE || park_result ? TRUE : FALSE), "起こされれば TRUE");
-    __CPROVER_assert(teb(TEB_LAST_ERROR) == (got ? error : ERROR_TIMEOUT), "時間切れだけが最後のエラーを変える");
+    __CPROVER_assert(teb(FIELD(LAST_ERROR)) == (got ? error : ERROR_TIMEOUT), "時間切れだけが最後のエラーを変える");
 }
 
 /* cbmc::proof */
 void kernelbase_address_wake(void) {
-    DWORD address = nondet_dword();
+    UINT_PTR address = nondet_word();
     DWORD error = nondet_dword();
     BOOL all = nondet_int() ? TRUE : FALSE;
-    set_teb(TEB_LAST_ERROR, error);
+    set_teb(FIELD(LAST_ERROR), error);
     if (all) {
         WakeByAddressAll((void *)address);
     } else {
         WakeByAddressSingle((void *)address);
     }
-    __CPROVER_assert(park_wakes == 1 && woken_address == (volatile DWORD *)address && woken_how == (all ? PARK_ALL : PARK_ONE) && woken_mark == 0, "番地に触れずに一つか全てを起こす");
-    __CPROVER_assert(teb(TEB_LAST_ERROR) == error, "最後のエラーは変えない");
+    __CPROVER_assert(park_wakes == 1 && woken_address == (volatile UINT_PTR *)address && woken_how == (all ? PARK_ALL : PARK_ONE) && woken_mark == 0, "番地に触れずに一つか全てを起こす");
+    __CPROVER_assert(teb(FIELD(LAST_ERROR)) == error, "最後のエラーは変えない");
 }
 
 /* 一貫した INIT_ONCE の語: 始めていないなら 0、初期化の途中なら待つスレッドの印だけ、非同期なら 3、終えたなら任意の文脈。 */
-static DWORD consistent_once(void) {
-    DWORD word = nondet_dword();
-    DWORD phase = word & ONCE_STATE;
+static UINT_PTR consistent_once(void) {
+    UINT_PTR word = nondet_word();
+    UINT_PTR phase = word & ONCE_STATE;
     __CPROVER_assume(phase == ONCE_DONE || word == phase || word == (ONCE_RUNNING | ONCE_WAITED));
     return word;
 }
 
 /* cbmc::proof */
 void kernelbase_once_begin(void) {
-    volatile DWORD once = consistent_once();
-    DWORD before = once;
-    DWORD phase = before & ONCE_STATE;
+    volatile UINT_PTR once = consistent_once();
+    UINT_PTR before = once;
+    UINT_PTR phase = before & ONCE_STATE;
     DWORD flags = nondet_dword();
     DWORD error = nondet_dword();
     BOOL pending = 0x55;
     LPVOID context = (LPVOID)0xAAAAAAAAu;
     BOOL got;
-    set_teb(TEB_LAST_ERROR, error);
+    set_teb(FIELD(LAST_ERROR), error);
     /* 待つ間に、始めたスレッドが終える (失敗なら 0 に戻る)。 */
     park_word = &once;
-    park_word_after = nondet_int() ? (nondet_dword() & ~ONCE_STATE) | ONCE_DONE : 0u;
+    park_word_after = nondet_int() ? (nondet_word() & ~(UINT_PTR)ONCE_STATE) | ONCE_DONE : 0u;
     got = InitOnceBeginInitialize(&once, flags, &pending, nondet_int() ? &context : 0);
     if (flags > 2u) {
-        __CPROVER_assert(!got && teb(TEB_LAST_ERROR) == ERROR_INVALID_PARAMETER && once == before, "知らない旗と、確かめるだけと非同期の組は断る");
+        __CPROVER_assert(!got && teb(FIELD(LAST_ERROR)) == ERROR_INVALID_PARAMETER && once == before, "知らない旗と、確かめるだけと非同期の組は断る");
         return;
     }
     if (phase == ONCE_RUNNING && flags == 0) {
@@ -661,36 +689,36 @@ void kernelbase_once_begin(void) {
     }
     if (phase == ONCE_DONE) {
         __CPROVER_assert(got && pending == FALSE && once == before, "終えていれば TRUE で、始めなくてよい");
-        __CPROVER_assert(context == (LPVOID)0xAAAAAAAAu || (DWORD)context == (before & ~ONCE_STATE), "下の 2 ビットを除いた文脈");
+        __CPROVER_assert(context == (LPVOID)0xAAAAAAAAu || (UINT_PTR)context == (before & ~(UINT_PTR)ONCE_STATE), "下の 2 ビットを除いた文脈");
     } else if (flags == INIT_ONCE_CHECK_ONLY) {
-        __CPROVER_assert(!got && teb(TEB_LAST_ERROR) == ERROR_GEN_FAILURE && once == before, "確かめるだけなら、終えていなければ FALSE");
+        __CPROVER_assert(!got && teb(FIELD(LAST_ERROR)) == ERROR_GEN_FAILURE && once == before, "確かめるだけなら、終えていなければ FALSE");
     } else if (phase == ONCE_FRESH) {
         __CPROVER_assert(got && pending == TRUE && once == (flags ? ONCE_ASYNC : ONCE_RUNNING), "呼んだスレッドが始める");
     } else if (phase == ONCE_ASYNC && flags == INIT_ONCE_ASYNC) {
         __CPROVER_assert(got && pending == TRUE && once == before, "非同期ならどのスレッドも始めてよい");
     } else {
-        __CPROVER_assert(!got && teb(TEB_LAST_ERROR) == ERROR_INVALID_PARAMETER && once == before, "同期と非同期は混ぜられない");
+        __CPROVER_assert(!got && teb(FIELD(LAST_ERROR)) == ERROR_INVALID_PARAMETER && once == before, "同期と非同期は混ぜられない");
     }
-    __CPROVER_assert(!got || teb(TEB_LAST_ERROR) == error, "成功なら最後のエラーを変えない");
+    __CPROVER_assert(!got || teb(FIELD(LAST_ERROR)) == error, "成功なら最後のエラーを変えない");
     __CPROVER_assert(got || pending == 0x55, "失敗なら答えを書かない");
 }
 
 /* cbmc::proof */
 void kernelbase_once_complete(void) {
-    volatile DWORD once = consistent_once();
-    DWORD before = once;
-    DWORD phase = before & ONCE_STATE;
+    volatile UINT_PTR once = consistent_once();
+    UINT_PTR before = once;
+    UINT_PTR phase = before & ONCE_STATE;
     DWORD flags = nondet_dword();
-    DWORD context = nondet_dword();
+    UINT_PTR context = nondet_word();
     BOOL failed = flags & INIT_ONCE_INIT_FAILED ? TRUE : FALSE;
     BOOL async = flags & INIT_ONCE_ASYNC ? TRUE : FALSE;
     BOOL got = InitOnceComplete(&once, flags, (LPVOID)context);
     if ((flags & ~6u) || flags == 6u || (context & ONCE_STATE) || (failed && context != 0)) {
-        __CPROVER_assert(!got && once == before && teb(TEB_LAST_ERROR) == ERROR_INVALID_PARAMETER, "知らない旗、非同期の失敗、下の 2 ビットの立つ文脈、失敗の文脈は断る");
+        __CPROVER_assert(!got && once == before && teb(FIELD(LAST_ERROR)) == ERROR_INVALID_PARAMETER, "知らない旗、非同期の失敗、下の 2 ビットの立つ文脈、失敗の文脈は断る");
     } else if (phase == ONCE_FRESH || phase == ONCE_DONE) {
-        __CPROVER_assert(!got && once == before && teb(TEB_LAST_ERROR) == ERROR_GEN_FAILURE, "途中でなければ終えられない");
+        __CPROVER_assert(!got && once == before && teb(FIELD(LAST_ERROR)) == ERROR_GEN_FAILURE, "途中でなければ終えられない");
     } else if (async != (phase == ONCE_ASYNC ? TRUE : FALSE)) {
-        __CPROVER_assert(!got && once == before && teb(TEB_LAST_ERROR) == ERROR_INVALID_PARAMETER, "始めたときと同じ種類で終える");
+        __CPROVER_assert(!got && once == before && teb(FIELD(LAST_ERROR)) == ERROR_INVALID_PARAMETER, "始めたときと同じ種類で終える");
     } else {
         __CPROVER_assert(got && once == (failed ? 0u : context | ONCE_DONE), "失敗なら始めていない所へ戻り、他は文脈を置く");
         __CPROVER_assert(park_wakes == (before == (ONCE_RUNNING | ONCE_WAITED) ? 1 : 0), "待つスレッドがあれば起こす");
@@ -704,11 +732,11 @@ void kernelbase_once_complete(void) {
 static int once_runs;
 static BOOL once_wanted;
 static BOOL once_answer;
-static DWORD once_context;
+static UINT_PTR once_context;
 static BOOL once_meddles;
-static DWORD once_meddled;
+static UINT_PTR once_meddled;
 
-static BOOL WINAPI initialize_once(volatile DWORD *once, LPVOID parameter, LPVOID *context) {
+static BOOL WINAPI initialize_once(volatile UINT_PTR *once, LPVOID parameter, LPVOID *context) {
     __CPROVER_assert((*once & ONCE_STATE) == ONCE_RUNNING && parameter == (LPVOID)0x77u && (context != 0) == once_wanted, "初期化の途中の語・渡した引数・渡した文脈の置き場で呼ぶ");
     once_runs++;
     if (context) {
@@ -722,9 +750,9 @@ static BOOL WINAPI initialize_once(volatile DWORD *once, LPVOID parameter, LPVOI
 
 /* cbmc::proof */
 void kernelbase_once_execute(void) {
-    volatile DWORD once = consistent_once();
-    DWORD before = once;
-    DWORD word;
+    volatile UINT_PTR once = consistent_once();
+    UINT_PTR before = once;
+    UINT_PTR word;
     LPVOID context = 0;
     BOOL wanted = nondet_int() ? TRUE : FALSE;
     BOOL got;
@@ -732,7 +760,7 @@ void kernelbase_once_execute(void) {
     __CPROVER_assume((before & ONCE_STATE) != ONCE_RUNNING);
     once_wanted = wanted;
     once_answer = nondet_int();
-    once_context = nondet_dword();
+    once_context = nondet_word();
     once_meddles = nondet_int() ? TRUE : FALSE;
     once_meddled = consistent_once();
     got = InitOnceExecuteOnce(&once, initialize_once, (LPVOID)0x77u, wanted ? &context : 0);
@@ -742,7 +770,7 @@ void kernelbase_once_execute(void) {
     if ((before & ONCE_STATE) == ONCE_ASYNC) {
         __CPROVER_assert(failure_calls == 1 && failure_status == STATUS_INVALID_PARAMETER_2 && once == before, "非同期で始まっていればプロセスを終える");
     } else if (before != 0) {
-        __CPROVER_assert(failure_calls == 0 && got && once == before && (!wanted || (DWORD)context == (before & ~ONCE_STATE)), "終えていれば覚えた文脈を渡す");
+        __CPROVER_assert(failure_calls == 0 && got && once == before && (!wanted || (UINT_PTR)context == (before & ~(UINT_PTR)ONCE_STATE)), "終えていれば覚えた文脈を渡す");
     } else if (once_answer && (word & ONCE_STATE)) {
         __CPROVER_assert(failure_calls == 1 && failure_status == STATUS_INVALID_PARAMETER_3, "文脈の下の 2 ビットが立てばプロセスを終える");
     } else if (once_meddles && (once_meddled & ONCE_STATE) == ONCE_ASYNC) {
@@ -750,7 +778,7 @@ void kernelbase_once_execute(void) {
     } else if (once_meddles && (once_meddled & ONCE_STATE) != ONCE_RUNNING) {
         __CPROVER_assert(failure_calls == 1 && failure_status == STATUS_UNSUCCESSFUL, "関数が語を途中でなくせばプロセスを終える");
     } else if (once_answer) {
-        __CPROVER_assert(failure_calls == 0 && got && once == (word | ONCE_DONE) && (!wanted || (DWORD)context == once_context), "成功なら文脈を覚える");
+        __CPROVER_assert(failure_calls == 0 && got && once == (word | ONCE_DONE) && (!wanted || (UINT_PTR)context == once_context), "成功なら文脈を覚える");
     } else {
         __CPROVER_assert(failure_calls == 0 && !got && once == 0, "失敗なら始めていない所へ戻る");
     }
