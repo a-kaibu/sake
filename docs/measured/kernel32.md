@@ -843,6 +843,8 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
   `.` か `..` の名前は現在の所からだけ。中にディレクトリを含む名前は並びの全てで探す。
 - WideCharToMultiByte の既定の変換 (1252) は、表に無い文字の一部を似た文字のバイトにする (U+0100 は `A`)。全ての単位の表は
   guest/bestfit.golden で、他は `?`。組のサロゲートは `?` 二つ。user32 の CopyAcceleratorTableA でも、全ての単位で同じ結果になる。
+- 1252 の変換 (guest/western.golden、CI の Windows): 旗の決まりは 932 と同じ。U+0080〜U+009F のうち 1252 に文字のある所と代用の単位は既定の文字。文字の無いバイト 81・8D・8F・90・9D は同じ値の単位と行き来し、MB_ERR_INVALID_CHARS でも誤りにならない。
+  MB_COMPOSITE は 60 個の文字を基底の文字と記号に分ける (Unicode では分かれない Ø・ø も O・o と U+0338 になる)。
 
 ## 関数の入口の機械語 (guest/apistub.golden、808、2026-12-21、体験版 0b71)
 
