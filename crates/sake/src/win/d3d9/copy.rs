@@ -115,7 +115,7 @@ pub(super) fn copy_part(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, source: 
             }
             Ok(())
         }
-        Pixels::Depth => Err(state("画素を写す先が深度の面")),
+        Pixels::Depth(_) => Err(state("画素を写す先が深度の面")),
     }
 }
 
@@ -186,7 +186,7 @@ pub(super) fn paste(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, to: u32, pla
                 into = at.checked_add(pitch);
             }
         }
-        Pixels::Depth => return Err(state("書く先が深度の面")),
+        Pixels::Depth(_) => return Err(state("書く先が深度の面")),
     }
     Ok(())
 }
@@ -282,7 +282,7 @@ pub(super) fn color_fill(ctx: &mut Ctx<'_, '_, D3d9>, (this, surface, rect, colo
             return Ok(Reply::Return(D3D_OK));
         }
         Pixels::Guest(_) => {}
-        Pixels::Depth => return Err(state("塗る面が深度の面")),
+        Pixels::Depth(_) => return Err(state("塗る面が深度の面")),
     }
     let filled = Shape { width: extent(part)[0], ..shape };
     let rows = color.to_le_bytes().repeat(host_len(filled.bytes()?) / 4);

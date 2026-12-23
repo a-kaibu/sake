@@ -1,0 +1,113 @@
+lfile: start
+lopen.mode=0x00000000 opened=0x00000001 error=0x00000000 read=0x00000001 error=0x000004d2 write=0xffffffff error=0x00000005 share.read=open share.write=open delete=0x00000000 error=0x00000020
+lopen.mode=0x00000001 opened=0x00000001 error=0x00000000 read=0xffffffff error=0x00000005 write=0x00000001 error=0x000004d2 share.read=open share.write=open delete=0x00000000 error=0x00000020
+lopen.mode=0x00000002 opened=0x00000001 error=0x00000000 read=0x00000001 error=0x000004d2 write=0x00000001 error=0x000004d2 share.read=open share.write=open delete=0x00000000 error=0x00000020
+lopen.mode=0x00000003 opened=0x00000001 error=0x00000000 read=0x00000001 error=0x000004d2 write=0x00000001 error=0x000004d2 share.read=open share.write=open delete=0x00000000 error=0x00000020
+lopen.mode=0x00000010 opened=0x00000001 error=0x00000000 read=0x00000001 error=0x000004d2 write=0xffffffff error=0x00000005 share.read=0x00000020 share.write=0x00000020 delete=0x00000000 error=0x00000020
+lopen.mode=0x00000011 opened=0x00000001 error=0x00000000 read=0xffffffff error=0x00000005 write=0x00000001 error=0x000004d2 share.read=0x00000020 share.write=0x00000020 delete=0x00000000 error=0x00000020
+lopen.mode=0x00000012 opened=0x00000001 error=0x00000000 read=0x00000001 error=0x000004d2 write=0x00000001 error=0x000004d2 share.read=0x00000020 share.write=0x00000020 delete=0x00000000 error=0x00000020
+lopen.mode=0x00000013 opened=0x00000001 error=0x00000000 read=0x00000001 error=0x000004d2 write=0x00000001 error=0x000004d2 share.read=0x00000020 share.write=0x00000020 delete=0x00000000 error=0x00000020
+lopen.mode=0x00000020 opened=0x00000001 error=0x00000000 read=0x00000001 error=0x000004d2 write=0xffffffff error=0x00000005 share.read=open share.write=0x00000020 delete=0x00000000 error=0x00000020
+lopen.mode=0x00000021 opened=0x00000001 error=0x00000000 read=0xffffffff error=0x00000005 write=0x00000001 error=0x000004d2 share.read=open share.write=0x00000020 delete=0x00000000 error=0x00000020
+lopen.mode=0x00000022 opened=0x00000001 error=0x00000000 read=0x00000001 error=0x000004d2 write=0x00000001 error=0x000004d2 share.read=open share.write=0x00000020 delete=0x00000000 error=0x00000020
+lopen.mode=0x00000023 opened=0x00000001 error=0x00000000 read=0x00000001 error=0x000004d2 write=0x00000001 error=0x000004d2 share.read=open share.write=0x00000020 delete=0x00000000 error=0x00000020
+lopen.mode=0x00000030 opened=0x00000001 error=0x00000000 read=0x00000001 error=0x000004d2 write=0xffffffff error=0x00000005 share.read=0x00000020 share.write=open delete=0x00000000 error=0x00000020
+lopen.mode=0x00000031 opened=0x00000001 error=0x00000000 read=0xffffffff error=0x00000005 write=0x00000001 error=0x000004d2 share.read=0x00000020 share.write=open delete=0x00000000 error=0x00000020
+lopen.mode=0x00000032 opened=0x00000001 error=0x00000000 read=0x00000001 error=0x000004d2 write=0x00000001 error=0x000004d2 share.read=0x00000020 share.write=open delete=0x00000000 error=0x00000020
+lopen.mode=0x00000033 opened=0x00000001 error=0x00000000 read=0x00000001 error=0x000004d2 write=0x00000001 error=0x000004d2 share.read=0x00000020 share.write=open delete=0x00000000 error=0x00000020
+lopen.mode=0x00000040 opened=0x00000001 error=0x00000000 read=0x00000001 error=0x000004d2 write=0xffffffff error=0x00000005 share.read=open share.write=open delete=0x00000000 error=0x00000020
+lopen.mode=0x00000041 opened=0x00000001 error=0x00000000 read=0xffffffff error=0x00000005 write=0x00000001 error=0x000004d2 share.read=open share.write=open delete=0x00000000 error=0x00000020
+lopen.mode=0x00000042 opened=0x00000001 error=0x00000000 read=0x00000001 error=0x000004d2 write=0x00000001 error=0x000004d2 share.read=open share.write=open delete=0x00000000 error=0x00000020
+lopen.mode=0x00000043 opened=0x00000001 error=0x00000000 read=0x00000001 error=0x000004d2 write=0x00000001 error=0x000004d2 share.read=open share.write=open delete=0x00000000 error=0x00000020
+lopen.mode=0x00000050 opened=0x00000001 error=0x00000000 read=0x00000001 error=0x000004d2 write=0xffffffff error=0x00000005 share.read=open share.write=open delete=0x00000000 error=0x00000020
+lopen.mode=0x00000051 opened=0x00000001 error=0x00000000 read=0xffffffff error=0x00000005 write=0x00000001 error=0x000004d2 share.read=open share.write=open delete=0x00000000 error=0x00000020
+lopen.mode=0x00000052 opened=0x00000001 error=0x00000000 read=0x00000001 error=0x000004d2 write=0x00000001 error=0x000004d2 share.read=open share.write=open delete=0x00000000 error=0x00000020
+lopen.mode=0x00000053 opened=0x00000001 error=0x00000000 read=0x00000001 error=0x000004d2 write=0x00000001 error=0x000004d2 share.read=open share.write=open delete=0x00000000 error=0x00000020
+lopen.mode=0x00000060 opened=0x00000001 error=0x00000000 read=0x00000001 error=0x000004d2 write=0xffffffff error=0x00000005 share.read=open share.write=open delete=0x00000000 error=0x00000020
+lopen.mode=0x00000061 opened=0x00000001 error=0x00000000 read=0xffffffff error=0x00000005 write=0x00000001 error=0x000004d2 share.read=open share.write=open delete=0x00000000 error=0x00000020
+lopen.mode=0x00000062 opened=0x00000001 error=0x00000000 read=0x00000001 error=0x000004d2 write=0x00000001 error=0x000004d2 share.read=open share.write=open delete=0x00000000 error=0x00000020
+lopen.mode=0x00000063 opened=0x00000001 error=0x00000000 read=0x00000001 error=0x000004d2 write=0x00000001 error=0x000004d2 share.read=open share.write=open delete=0x00000000 error=0x00000020
+lopen.mode=0x00000070 opened=0x00000001 error=0x00000000 read=0x00000001 error=0x000004d2 write=0xffffffff error=0x00000005 share.read=open share.write=open delete=0x00000000 error=0x00000020
+lopen.mode=0x00000071 opened=0x00000001 error=0x00000000 read=0xffffffff error=0x00000005 write=0x00000001 error=0x000004d2 share.read=open share.write=open delete=0x00000000 error=0x00000020
+lopen.mode=0x00000072 opened=0x00000001 error=0x00000000 read=0x00000001 error=0x000004d2 write=0x00000001 error=0x000004d2 share.read=open share.write=open delete=0x00000000 error=0x00000020
+lopen.mode=0x00000073 opened=0x00000001 error=0x00000000 read=0x00000001 error=0x000004d2 write=0x00000001 error=0x000004d2 share.read=open share.write=open delete=0x00000000 error=0x00000020
+lopen.mode=0x00000004 opened=0x00000001 error=0x00000000 read=0x00000001 error=0x000004d2 write=0xffffffff error=0x00000005 share.read=open share.write=open delete=0x00000000 error=0x00000020
+lopen.mode=0x00000008 opened=0x00000001 error=0x00000000 read=0x00000001 error=0x000004d2 write=0xffffffff error=0x00000005 share.read=open share.write=open delete=0x00000000 error=0x00000020
+lopen.mode=0x00000080 opened=0x00000001 error=0x00000000 read=0x00000001 error=0x000004d2 write=0xffffffff error=0x00000005 share.read=open share.write=open delete=0x00000000 error=0x00000020
+lopen.mode=0x00000100 opened=0x00000001 error=0x00000000 read=0x00000001 error=0x000004d2 write=0xffffffff error=0x00000005 share.read=open share.write=open delete=0x00000000 error=0x00000020
+lopen.mode=0x00001000 opened=0x00000001 error=0x00000000 read=0x00000001 error=0x000004d2 write=0xffffffff error=0x00000005 share.read=open share.write=open delete=0x00000000 error=0x00000020
+lopen.mode=0x00004000 opened=0x00000001 error=0x00000000 read=0x00000001 error=0x000004d2 write=0xffffffff error=0x00000005 share.read=open share.write=open delete=0x00000000 error=0x00000020
+lopen.mode=0x00008000 opened=0x00000001 error=0x00000000 read=0x00000001 error=0x000004d2 write=0xffffffff error=0x00000005 share.read=open share.write=open delete=0x00000000 error=0x00000020
+lopen.missing result=0xffffffff error=0x00000002
+lopen.missing_dir result=0xffffffff error=0x00000003
+lopen.dir result=0xffffffff error=0x00000005
+lopen.dir_write result=0xffffffff error=0x00000005
+lopen.empty result=0xffffffff error=0x00000003
+lopen.invalid result=0xffffffff error=0x0000007b
+lopen.case result=0x00000001 error=0x00000000
+lopen.readonly_read result=0x00000001 error=0x00000000
+lopen.readonly_write result=0xffffffff error=0x00000005
+lopen.readonly_both result=0xffffffff error=0x00000005
+lcreat.attributes=0x00000000 opened=0x00000001 error=0x00000000 write=0x00000003 error=0x000004d2 read=0x00000003 error=0x000004d2 share.read=open share.write=open delete=0x00000000 error=0x00000020 attributes=0x00000020
+lcreat.attributes=0x00000001 opened=0x00000001 error=0x00000000 write=0x00000003 error=0x000004d2 read=0x00000003 error=0x000004d2 share.read=open share.write=0x00000005 delete=0x00000000 error=0x00000020 attributes=0x00000021
+lcreat.attributes=0x00000002 opened=0x00000001 error=0x00000000 write=0x00000003 error=0x000004d2 read=0x00000003 error=0x000004d2 share.read=open share.write=open delete=0x00000000 error=0x00000020 attributes=0x00000022
+lcreat.attributes=0x00000003 opened=0x00000001 error=0x00000000 write=0x00000003 error=0x000004d2 read=0x00000003 error=0x000004d2 share.read=open share.write=0x00000005 delete=0x00000000 error=0x00000020 attributes=0x00000023
+lcreat.attributes=0x00000004 opened=0x00000001 error=0x00000000 write=0x00000003 error=0x000004d2 read=0x00000003 error=0x000004d2 share.read=open share.write=open delete=0x00000000 error=0x00000020 attributes=0x00000024
+lcreat.attributes=0x00000007 opened=0x00000001 error=0x00000000 write=0x00000003 error=0x000004d2 read=0x00000003 error=0x000004d2 share.read=open share.write=0x00000005 delete=0x00000000 error=0x00000020 attributes=0x00000027
+lcreat.attributes=0x00000008 opened=0x00000001 error=0x00000000 write=0x00000003 error=0x000004d2 read=0x00000003 error=0x000004d2 share.read=open share.write=open delete=0x00000000 error=0x00000020 attributes=0x00000020
+lcreat.attributes=0x00000010 opened=0x00000001 error=0x00000000 write=0x00000003 error=0x000004d2 read=0x00000003 error=0x000004d2 share.read=open share.write=open delete=0x00000000 error=0x00000020 attributes=0x00000020
+lcreat.attributes=0x00000020 opened=0x00000001 error=0x00000000 write=0x00000003 error=0x000004d2 read=0x00000003 error=0x000004d2 share.read=open share.write=open delete=0x00000000 error=0x00000020 attributes=0x00000020
+lcreat.attributes=0x00000080 opened=0x00000001 error=0x00000000 write=0x00000003 error=0x000004d2 read=0x00000003 error=0x000004d2 share.read=open share.write=open delete=0x00000000 error=0x00000020 attributes=0x00000020
+lcreat.attributes=0x00000100 opened=0x00000001 error=0x00000000 write=0x00000003 error=0x000004d2 read=0x00000003 error=0x000004d2 share.read=open share.write=open delete=0x00000000 error=0x00000020 attributes=0x00000120
+lcreat.over opened=0x00000001 error=0x000000b7 write=0x00000003 error=0x000004d2 read=0x00000003 error=0x000004d2 share.read=open share.write=open delete=0x00000000 error=0x00000020 attributes=0x00000020
+lcreat.over.content size=0x00000003 bytes=new
+lcreat.over_readonly opened=0x00000000 error=0x00000005
+lcreat.over_hidden opened=0x00000000 error=0x00000005
+lcreat.over_hidden_as_hidden opened=0x00000001 error=0x000000b7 write=0x00000003 error=0x000004d2 read=0x00000003 error=0x000004d2 share.read=open share.write=open delete=0x00000000 error=0x00000020 attributes=0x00000022
+lcreat.dir opened=0x00000000 error=0x00000005
+lcreat.missing_dir opened=0x00000000 error=0x00000003
+lcreat.empty opened=0x00000000 error=0x00000003
+lread.part result=0x00000004 error=0x000004d2
+hread.rest result=0x00000002 error=0x000004d2
+hread.rest.first=0x00000065
+lread.end result=0x00000000 error=0x000004d2
+lread.zero result=0x00000000 error=0x000004d2
+lread.null_zero result=0x00000000 error=0x000004d2
+lread.untouchable result=0xffffffff error=0x000003e6
+hread.untouchable result=0xffffffff error=0x000003e6
+lread.after_untouchable result=0x00000000 error=0x000004d2
+lwrite.on_reader result=0xffffffff error=0x00000005
+lwrite.zero_on_reader result=0xffffffff error=0x00000005
+hwrite.on_reader result=0xffffffff error=0x00000005
+lclose.open result=0x00000000 error=0x000004d2
+lclose.closed result=0xffffffff error=0x00000006
+lread.closed result=0xffffffff error=0x00000006
+lread.closed_zero result=0xffffffff error=0x00000006
+lwrite.closed result=0xffffffff error=0x00000006
+lwrite.closed_zero result=0xffffffff error=0x00000006
+llseek.closed result=0xffffffff error=0x00000006
+lwrite.five result=0x00000005 error=0x000004d2
+hwrite.five result=0x00000005 error=0x000004d2
+llseek.start result=0x00000004 error=0x000004d2
+lwrite.zero_cuts result=0x00000000 error=0x000004d2
+lwrite.zero_cuts.content size=0x00000004 bytes=ABCD
+llseek.beyond result=0x00000007 error=0x000004d2
+hwrite.zero_grows result=0x00000000 error=0x000004d2
+hwrite.zero_grows.content size=0x00000007 bytes=ABCD...
+llseek.current result=0x00000005 error=0x000004d2
+llseek.negative result=0xffffffff error=0x00000083
+llseek.negative_current result=0xffffffff error=0x00000083
+llseek.origin_three result=0xffffffff error=0x000004d2
+llseek.origin_minus result=0xffffffff error=0x000004d2
+llseek.where result=0x00000005 error=0x000004d2
+lwrite.untouchable result=0xffffffff error=0x000006f8
+hwrite.untouchable result=0xffffffff error=0x000006f8
+writefile result=0x00000000 error=0x000006f8 done=0x00000000
+writefile.across result=0x00000000 error=0x000006f8 done=0x00000000
+writefile.guarded result=0x00000000 error=0x000006f8 done=0x00000000 again=0x00000001 error=0x000004d2 done=0x00000000
+writefile.stdout result=0x00000000 error=0x000006f8 done=0x00000000
+writefile.stdout.across result=0x00000000 error=0x000006f8 done=0x00000000
+untouchable.content size=0x00000007 bytes=ABCD...
+lread.on_writer result=0xffffffff error=0x00000005
+lread.zero_on_writer result=0xffffffff error=0x00000005
+lfile: end
