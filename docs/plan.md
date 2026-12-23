@@ -124,13 +124,13 @@ Mach-O を同じ形で動かし (`sake mac`)、本物の macOS 26 の記録し�
 
 - B5 (済): 性能のゲート。node/bench.mjs が試験のゲストを Node のホストで何度か動かし、数
   (命令・翻訳・捨てたブロック・生成した Wasm・呼び返し・ブロックの呼び出し・ゲストの記憶の最大) は
-  docs/bench.json の基準と完全に比べる。時間は同じ実行の中の二つのシナリオの比 (speedups) と、
+  同じ機械で動かした変更前と比べ、増えれば落ちる。時間は同じ実行の中の二つのシナリオの比 (speedups) と、
   変更前 (main との分かれ目) を同じ機械で交互に動かした 変更後 / 変更前 の中央値 (bench.ab、--against) で
   確かめる (基準の時間との比は CI のランナーごとに 1.5 倍以上揺れるので 2026-12-06 に外した)。記憶は docs/memory-budget.json の内訳
   (process の RSS・v8_heap・runtime・engine・guest・jit。Windows のゲームを一本動かす前提の上限で、根拠は
   masu で測った実ゲームの値) ごとの上限と全体の上限と、繰り返した回の最大で比べる。CI の bench の
-  ジョブ (scripts/ci/bench.sh) が走らせ、基準を一つ悪くした写しで落ちることも確かめる。
-  lint の bench-gate が、ジョブと予算の内訳と基準の在ることを守る。ブロックの import は受け口の
+  ジョブ (scripts/ci/bench.sh) が走らせ、変更前の数を一つ減らした写しで落ちることも確かめる。
+  lint の bench-gate が、ジョブと予算の内訳と、数をリポジトリに置かないことを守る。ブロックの import は受け口の
   module (crates/sake-wasm/src/adapter.rs) が sake_node.wasm の export に直に繋ぎ、演算と短い
   メモリのアクセスは JavaScript を通らない (実行 441 ms → 139 ms、docs/measurements.md)。受け口は
   wasmi の上で helpers と直のメモリに対する差分試験 (crates/sake-wasm/tests/adapter.rs) を持ち、

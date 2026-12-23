@@ -21,87 +21,19 @@
   "scenarios": {
     "headless_v8": {
       "exe": "headless.exe",
-      "translate": true,
-      "baseline": {
-        "steps": 993028,
-        "translated": 18,
-        "invalidated": 0,
-        "blocks": 18,
-        "wasm_bytes": 24750,
-        "engine_bytes": 23734,
-        "peak_guest_bytes": 2228224,
-        "memory_calls": 30,
-        "helper_calls": 0,
-        "block_calls": 190,
-        "modules": 10,
-        "load_ms": 43.144148,
-        "run_ms": 20.012062,
-        "instantiate_ms": 4.04262,
-        "first_call_ms": 0.881752
-      }
+      "translate": true
     },
     "headless_reference": {
       "exe": "headless.exe",
-      "translate": false,
-      "baseline": {
-        "steps": 993028,
-        "translated": 0,
-        "invalidated": 0,
-        "blocks": 0,
-        "wasm_bytes": 0,
-        "engine_bytes": 0,
-        "peak_guest_bytes": 2228224,
-        "memory_calls": 0,
-        "helper_calls": 0,
-        "block_calls": 0,
-        "modules": 0,
-        "load_ms": 42.232682,
-        "run_ms": 110.739705,
-        "instantiate_ms": 0,
-        "first_call_ms": 0
-      }
+      "translate": false
     },
     "compute_v8": {
       "exe": "compute.exe",
-      "translate": true,
-      "baseline": {
-        "steps": 2664066,
-        "translated": 46,
-        "invalidated": 0,
-        "blocks": 46,
-        "wasm_bytes": 56081,
-        "engine_bytes": 53287,
-        "peak_guest_bytes": 1171456,
-        "memory_calls": 14,
-        "helper_calls": 0,
-        "block_calls": 185,
-        "modules": 24,
-        "load_ms": 40.60341,
-        "run_ms": 25.125042,
-        "instantiate_ms": 8.105834,
-        "first_call_ms": 2.059499
-      }
+      "translate": true
     },
     "compute_reference": {
       "exe": "compute.exe",
-      "translate": false,
-      "baseline": {
-        "steps": 2664066,
-        "translated": 0,
-        "invalidated": 0,
-        "blocks": 0,
-        "wasm_bytes": 0,
-        "engine_bytes": 0,
-        "peak_guest_bytes": 1171456,
-        "memory_calls": 0,
-        "helper_calls": 0,
-        "block_calls": 0,
-        "modules": 0,
-        "load_ms": 41.626244,
-        "run_ms": 266.077629,
-        "instantiate_ms": 0,
-        "first_call_ms": 0
-      }
+      "translate": false
     }
   }
 }
