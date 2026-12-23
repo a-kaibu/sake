@@ -3462,6 +3462,37 @@ about = "Direct3D 9 の状態の最初の値と設定の答え、場面の規則
 golden = true
 
 [[guest]]
+name = "d3d9param"
+about = "Direct3D 9 の装置が覚える値 (材質・灯り・切る面・切り抜く矩形・色の表・行列の積・シェーダーの定数) の始めの値と設定の答えのゲスト (`guest/d3d9param.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d9own"
+about = "Direct3D 9 の資源に共通の方法・頂点の宣言・インデックスのバッファのゲスト (`guest/d3d9own.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d9block"
+about = "Direct3D 9 の状態のブロックが覚える値のゲスト (`guest/d3d9block.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d9copy"
+about = "Direct3D 9 の UpdateSurface・ColorFill とインデックスを使う描画のゲスト (`guest/d3d9copy.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d9bind"
+about = "Direct3D 9 のシェーダーを据えることと読み戻しの答えと、参照の数のゲスト (`guest/d3d9bind.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "d3d9stretch"
+about = "Direct3D 9 の StretchRect の大きさと形式を変える写しのゲスト (`guest/d3d9stretch.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d9tex"
 about = "Direct3D 9 の面の DC (GetDC・ReleaseDC) とテクスチャの更新 (AddDirtyRect・UpdateTexture)のゲスト (`guest/d3d9tex.c`、体験版 47d8)。"
 golden = true

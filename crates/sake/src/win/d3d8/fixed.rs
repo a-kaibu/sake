@@ -4,36 +4,20 @@
 //! MultiplyTransform は渡した行列を今の行列の左から掛ける。点けただけの光は既定の平行光で、点いている印は 0x80。
 
 use super::image::{get_words, put_words};
-use super::state::{Key, ONE, set_value};
+use super::state::{Key, set_value};
 use super::{D3D_OK, D3d8, INVALIDCALL};
 use crate::end::End;
 use crate::win::Reply;
 use crate::win::api::unsupported;
 use crate::win::cases::D3d8Case;
 use crate::win::ctx::Ctx;
+use crate::win::d3d::{DEFAULT_LIGHT, LIGHT, LIGHT_ON, is_transform};
 use crate::win::ddraw::d3d::mat_mul;
 
 /// 切り取りの面の数 (実機が受けた番号)。
 const PLANES: u32 = 7;
-/// D3DLIGHT8 の語の数。
-const LIGHT: usize = 26;
-/// 点けた印。
-const LIGHT_ON: u32 = 0x80;
-/// 据えずに点けた光: 白い平行光 (D3DLIGHT_DIRECTIONAL) で、向きは +z。
-const DEFAULT_LIGHT: [u32; LIGHT] = [3, ONE, ONE, ONE, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ONE, 0, 0, 0, 0, 0, 0, 0];
 /// 遠い方の奥行が近い方以下のときに、近い方に足す奥行 (0.001)。
 const DEPTH_STEP: f32 = 0.001;
-
-/// 変換の番号 (D3DTRANSFORMSTATETYPE) か。
-///
-/// # 契約
-/// - 後: 実機が受けた番号なら真 @test(sake::guests d3d8state::the_default_host_matches_windows) @kani(d3d8_transforms)
-///
-/// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(u32) -> bool)]
-pub(super) const fn is_transform(state: u32) -> bool {
-    matches!(state, 2 | 3 | 16..=23 | 256..=511)
-}
 
 /// IDirect3DDevice8::SetTransform。
 ///
