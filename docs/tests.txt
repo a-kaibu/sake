@@ -816,6 +816,7 @@ sake-guestbuild native::tests::the_desktop_is_found_by_the_name_of_its_dll
 sake-guestbuild::compile_fail an_option_longer_than_its_buffer_does_not_compile
 sake-guestbuild::kept a_function_is_never_cast_to_a_type_that_does_not_fit
 sake-guestbuild::kept an_object_is_made_again_only_when_a_file_it_takes_in_changes
+sake-guestbuild::listed an_own_guest_needs_its_test_in_any_crate
 sake-guestmem region::tests::a_length_that_cannot_be_held_changes_nothing
 sake-guestmem region::tests::a_linear_region_stays_in_place_up_to_its_first_room
 sake-guestmem region::tests::growing_by_pages_moves_the_bytes_a_few_times
