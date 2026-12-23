@@ -292,18 +292,21 @@ static void formats(void) {
     }
 }
 
-/* 形 0 から 99 までの、順番の無い見え方の口に結び付く 2D と 3D のテクスチャを作れるかの並び。 */
-static void unordered(void) {
-    DWORD kind, format;
-    for (kind = 0; kind < 2; kind++) {
-        put_value("unordered", kind + 2);
+/* 形 0 から 99 までの、結び先ごとの、2D と 3D のテクスチャを作れるかの並び。 */
+static void solids(void) {
+    static const DWORD BINDS[] = {0, BIND_SRV, BIND_RTV, BIND_DSV, BIND_UAV};
+    DWORD i, format;
+    for (i = 0; i < 10; i++) {
+        put_value("solids", i / 5 + 2);
+        put_value("bind", BINDS[i % 5]);
         put(" ");
         for (format = 0; format < 100; format++) {
-            DWORD flat[11] = {8, 8, 1, 1, 0, 1, 0, 0, BIND_UAV, 0, 0}, deep[9] = {8, 8, 8, 1, 0, 0, BIND_UAV, 0, 0};
+            DWORD flat[11] = {8, 8, 1, 1, 0, 1, 0, 0, 0, 0, 0}, deep[9] = {8, 8, 8, 1, 0, 0, 0, 0, 0};
             void *made = NULL;
             flat[4] = format;
             deep[4] = format;
-            put(SLOT(MAKE_DATA, device, kind == 0 ? DEVICE3_CREATE_TEXTURE_2D : DEVICE3_CREATE_TEXTURE_3D)(device, kind == 0 ? flat : deep, NULL, &made) == 0 ? "1" : "0");
+            flat[8] = deep[6] = BINDS[i % 5];
+            put(SLOT(MAKE_DATA, device, i < 5 ? DEVICE3_CREATE_TEXTURE_2D : DEVICE3_CREATE_TEXTURE_3D)(device, i < 5 ? flat : deep, NULL, &made) == 0 ? "1" : "0");
             drop(made);
         }
         done();
@@ -383,7 +386,7 @@ void entry(void) {
     clears();
     targets();
     formats();
-    unordered();
+    solids();
     recast();
     put("\r\nd3d11lines: end\r\n");
     ExitProcess(42);
