@@ -162,6 +162,7 @@ fn get_nearest_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc, color): (u32, u32)) -> Res
                 depth @ (Depth::Rgb555 | Depth::Rgb565) => Depths::High(depth),
                 Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 => Depths::Table(&dib.palette),
             },
+            Some(Bitmap::Artwork(_)) => Depths::True,
             Some(Bitmap::Device(device)) if device.format == Format::Screen => Depths::True,
             Some(Bitmap::Default | Bitmap::Device(_)) | None => Depths::Table(&super::device::MONO_TABLE),
         },

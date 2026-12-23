@@ -32,3 +32,18 @@ fn d2d_bytes_scale() {
     assert!(over([blue, green, red, 255], below) == [blue, green, red, 255]);
     assert!(over([0; 4], below) == below);
 }
+
+/// 全てのバイト: 縁の掛け方は正確な積から 128 / 255 までしか離れず、割合 255 は変えず、0 は消す。透けない色を重ねればその色になり、完全に
+/// 透ける色は下の画素のまま。
+#[kani::proof]
+#[kani::unwind(5)]
+fn d2d_bytes_soften() {
+    let (value, level): (u8, u8) = (kani::any(), kani::any());
+    let [held, ..] = softened([value; 4], level);
+    assert!((i32::from(held) * 255 - i32::from(value) * i32::from(level)).abs() <= 128);
+    let below: Pixel = kani::any();
+    assert!(softened(below, 255) == below && softened(below, 0) == [0; 4]);
+    let [blue, green, red, _] = kani::any::<Pixel>();
+    assert!(laid([blue, green, red, 255], below) == [blue, green, red, 255]);
+    assert!(laid([0; 4], below) == below);
+}

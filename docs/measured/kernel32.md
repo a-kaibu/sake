@@ -366,6 +366,13 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
 - FreeLibrary は、数が 0 になる回だけ Msdmo が最後のエラーを 0、Ksproxy.ax が 6 にする。Ksuser と olepro32 は変えない。CI の Windows (windows-2025) では Ksproxy.ax も 0 で、違いは scripts/ci/windows-2025/loaddmo.diff に置く。
 - 在る export の GetProcAddress は最後のエラーを変えず、無い名前は NULL と ERROR_PROC_NOT_FOUND。
 
+## x64 のヒープ・錠・スレッド (guest/x64locks.golden)
+
+- ヒープの番地はどの大きさでも 16 の倍数。
+- CRITICAL_SECTION は 40 バイト。DebugInfo は 64 ビットの -1、SpinCount は 32 ビットと同じ 0x020007D0 (渡した回数があればその値) で、上の半分は 0。
+- SRWLOCK・CONDITION_VARIABLE・INIT_ONCE は 8 バイトの一語で、下のビットの使い方は 32 ビットと同じ。INIT_ONCE は渡した 64 ビットの値の上の半分も返す。
+- 新しいスレッドは、RCX に引数を持ち、RSP が 16 の倍数より 8 小さく、x87 の制御語 0x27F、MXCSR 0x1F80 で開始関数に着く。最後のエラーは 0 ではなく 187 (ERROR_SEM_NOT_FOUND)。
+
 ## x64 のプログラムの入口 (guest/x64call.golden、2026-12-22)
 
 - x64 の最初のスレッドは、RCX が PEB、RDX が入口の番地、RSP が 16 の倍数より 8 小さく、フラグ 0x246、x87 の制御語 0x27F、MXCSR 0x1F80 で入口に着く (guest/x64call.golden の entry.*)。
