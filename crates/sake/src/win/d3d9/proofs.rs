@@ -7,10 +7,11 @@ use super::buffer::Width;
 use super::clear::clipped;
 use super::copy::{extent, placed};
 use super::declaration::plain_element;
-use super::device::{Present, dialog_answer};
+use super::device::dialog_answer;
 use super::draw::Primitive;
 use super::factory::known_version;
 use super::image::Shape;
+use super::settle::Present;
 use super::state::{Key, Layout};
 use crate::win::d3d::is_transform;
 use crate::win::geom::Rect;
@@ -39,10 +40,12 @@ fn d3d9_level_sizes() {
 #[kani::unwind(1)]
 fn d3d9_clear_flags() {
     let flags: u32 = kani::any();
-    let depth = match kani::any::<u8>() % 4 {
+    let depth = match kani::any::<u8>() % 6 {
         0 => None,
         1 => Some(DepthFormat::D16),
         2 => Some(DepthFormat::D24S8),
+        3 => Some(DepthFormat::D16Lockable),
+        4 => Some(DepthFormat::D32fLockable),
         _ => Some(DepthFormat::D24X8),
     };
     let missing = (flags & 2 != 0 && depth.is_none()) || (flags & 4 != 0 && depth != Some(DepthFormat::D24S8));
@@ -55,14 +58,17 @@ fn d3d9_clear_flags() {
     }
 }
 
-/// 深度の形式の語は往復し、測っていない語は形式にならない。
+/// 深度の形式の語は往復し、他の語は形式にならない。
 #[kani::proof]
 #[kani::unwind(1)]
 fn d3d9_depth_formats() {
     let word: u32 = kani::any();
     match DepthFormat::from_word(word) {
-        Some(format) => assert_eq!(format.word(), word),
-        None => assert!(word != 80 && word != 75 && word != 77),
+        Some(format) => {
+            assert_eq!(format.word(), word);
+            assert_eq!(format.lockable(), word == 70 || word == 82);
+        }
+        None => assert!(word != 80 && word != 75 && word != 77 && word != 70 && word != 82),
     }
 }
 

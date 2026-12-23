@@ -54,5 +54,15 @@ proptest! {
         let [x, y, z] = [a, b, c].map(|value| Double::of(Real::from_bits(value)));
         prop_assert!(same((x * y + z).real(), host(a) * host(b) + host(c)));
         prop_assert!(same((x / y + -z).real(), host(a) / host(b) - host(c)));
+        prop_assert!(same((x - y).real(), host(a) - host(b)));
+        prop_assert!(same(x.root().real(), host(a).sqrt()));
+        prop_assert!(same(x.floored().real(), host(a).floor()));
+    }
+
+    #[test]
+    fn products_and_sums_are_rounded_once(a in bits(), b in bits(), c in bits()) {
+        let got = Real::from_bits(a).times_plus(Real::from_bits(b), Real::from_bits(c)).bits();
+        let want = f32::from_bits(a).mul_add(f32::from_bits(b), f32::from_bits(c));
+        prop_assert!(got == want.to_bits() || f32::from_bits(got).is_nan() && want.is_nan());
     }
 }

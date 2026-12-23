@@ -73,10 +73,13 @@ domain = "長さと画素の数の全ての値"
 
 [[check]]
 apis = [
-    "d2d1!ID2D1BitmapRenderTarget::BeginDraw", "d2d1!ID2D1BitmapRenderTarget::Clear", "d2d1!ID2D1BitmapRenderTarget::DrawBitmap", "d2d1!ID2D1BitmapRenderTarget::EndDraw",
-    "d2d1!ID2D1BitmapRenderTarget::FillRectangle", "d2d1!ID2D1BitmapRenderTarget::Flush", "d2d1!ID2D1BitmapRenderTarget::PopAxisAlignedClip", "d2d1!ID2D1BitmapRenderTarget::PushAxisAlignedClip",
-    "d2d1!ID2D1HwndRenderTarget::BeginDraw", "d2d1!ID2D1HwndRenderTarget::Clear", "d2d1!ID2D1HwndRenderTarget::DrawBitmap", "d2d1!ID2D1HwndRenderTarget::EndDraw",
-    "d2d1!ID2D1HwndRenderTarget::FillRectangle", "d2d1!ID2D1HwndRenderTarget::Flush", "d2d1!ID2D1HwndRenderTarget::PopAxisAlignedClip", "d2d1!ID2D1HwndRenderTarget::PushAxisAlignedClip",
+    "d2d1!ID2D1BitmapRenderTarget::BeginDraw", "d2d1!ID2D1BitmapRenderTarget::Clear", "d2d1!ID2D1BitmapRenderTarget::DrawBitmap", "d2d1!ID2D1BitmapRenderTarget::DrawEllipse",
+    "d2d1!ID2D1BitmapRenderTarget::DrawGeometry", "d2d1!ID2D1BitmapRenderTarget::DrawRectangle", "d2d1!ID2D1BitmapRenderTarget::EndDraw", "d2d1!ID2D1BitmapRenderTarget::FillEllipse",
+    "d2d1!ID2D1BitmapRenderTarget::FillGeometry", "d2d1!ID2D1BitmapRenderTarget::FillRectangle", "d2d1!ID2D1BitmapRenderTarget::Flush", "d2d1!ID2D1BitmapRenderTarget::PopAxisAlignedClip",
+    "d2d1!ID2D1BitmapRenderTarget::PushAxisAlignedClip", "d2d1!ID2D1HwndRenderTarget::BeginDraw", "d2d1!ID2D1HwndRenderTarget::Clear", "d2d1!ID2D1HwndRenderTarget::DrawBitmap",
+    "d2d1!ID2D1HwndRenderTarget::DrawEllipse", "d2d1!ID2D1HwndRenderTarget::DrawGeometry", "d2d1!ID2D1HwndRenderTarget::DrawRectangle", "d2d1!ID2D1HwndRenderTarget::EndDraw",
+    "d2d1!ID2D1HwndRenderTarget::FillEllipse", "d2d1!ID2D1HwndRenderTarget::FillGeometry", "d2d1!ID2D1HwndRenderTarget::FillRectangle", "d2d1!ID2D1HwndRenderTarget::Flush",
+    "d2d1!ID2D1HwndRenderTarget::PopAxisAlignedClip", "d2d1!ID2D1HwndRenderTarget::PushAxisAlignedClip",
 ]
 clauses = []
 kani = "d2d_first_error_ends_the_frame"
@@ -148,6 +151,148 @@ apis = [
 clauses = []
 kani = "d2d_weighted_bytes"
 domain = "全てのバイトと重み"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::DrawEllipse", "d2d1!ID2D1BitmapRenderTarget::DrawGeometry", "d2d1!ID2D1BitmapRenderTarget::DrawRectangle", "d2d1!ID2D1BitmapRenderTarget::FillEllipse",
+    "d2d1!ID2D1BitmapRenderTarget::FillGeometry", "d2d1!ID2D1HwndRenderTarget::DrawEllipse", "d2d1!ID2D1HwndRenderTarget::DrawGeometry", "d2d1!ID2D1HwndRenderTarget::DrawRectangle",
+    "d2d1!ID2D1HwndRenderTarget::FillEllipse", "d2d1!ID2D1HwndRenderTarget::FillGeometry",
+]
+clauses = []
+kani = "d2d_bytes_soften"
+domain = "全てのバイトと濃さ"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::DrawEllipse", "d2d1!ID2D1BitmapRenderTarget::DrawGeometry", "d2d1!ID2D1BitmapRenderTarget::DrawRectangle", "d2d1!ID2D1BitmapRenderTarget::FillEllipse",
+    "d2d1!ID2D1BitmapRenderTarget::FillGeometry", "d2d1!ID2D1HwndRenderTarget::DrawEllipse", "d2d1!ID2D1HwndRenderTarget::DrawGeometry", "d2d1!ID2D1HwndRenderTarget::DrawRectangle",
+    "d2d1!ID2D1HwndRenderTarget::FillEllipse", "d2d1!ID2D1HwndRenderTarget::FillGeometry",
+]
+clauses = []
+kani = "d2d_edges_cover_rows"
+domain = "四画素の中の全ての縁"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::DrawEllipse", "d2d1!ID2D1BitmapRenderTarget::DrawGeometry", "d2d1!ID2D1BitmapRenderTarget::DrawRectangle", "d2d1!ID2D1BitmapRenderTarget::FillEllipse",
+    "d2d1!ID2D1BitmapRenderTarget::FillGeometry", "d2d1!ID2D1HwndRenderTarget::DrawEllipse", "d2d1!ID2D1HwndRenderTarget::DrawGeometry", "d2d1!ID2D1HwndRenderTarget::DrawRectangle",
+    "d2d1!ID2D1HwndRenderTarget::FillEllipse", "d2d1!ID2D1HwndRenderTarget::FillGeometry",
+]
+clauses = []
+kani = "d2d_grid_points"
+domain = "-128 から 127 の 1/16 画素の点と、その間の点"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::DrawEllipse", "d2d1!ID2D1BitmapRenderTarget::DrawGeometry", "d2d1!ID2D1BitmapRenderTarget::DrawRectangle", "d2d1!ID2D1BitmapRenderTarget::FillEllipse",
+    "d2d1!ID2D1BitmapRenderTarget::FillGeometry", "d2d1!ID2D1HwndRenderTarget::DrawEllipse", "d2d1!ID2D1HwndRenderTarget::DrawGeometry", "d2d1!ID2D1HwndRenderTarget::DrawRectangle",
+    "d2d1!ID2D1HwndRenderTarget::FillEllipse", "d2d1!ID2D1HwndRenderTarget::FillGeometry",
+]
+clauses = []
+kani = "d2d_masks_fill_squares"
+domain = "画素の境目の長方形"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::DrawEllipse", "d2d1!ID2D1BitmapRenderTarget::DrawGeometry", "d2d1!ID2D1BitmapRenderTarget::DrawRectangle", "d2d1!ID2D1BitmapRenderTarget::FillEllipse",
+    "d2d1!ID2D1BitmapRenderTarget::FillGeometry", "d2d1!ID2D1HwndRenderTarget::DrawEllipse", "d2d1!ID2D1HwndRenderTarget::DrawGeometry", "d2d1!ID2D1HwndRenderTarget::DrawRectangle",
+    "d2d1!ID2D1HwndRenderTarget::FillEllipse", "d2d1!ID2D1HwndRenderTarget::FillGeometry",
+]
+clauses = []
+kani = "d2d_rows_count_samples"
+domain = "三画素の行と全ての範囲"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::DrawEllipse", "d2d1!ID2D1BitmapRenderTarget::DrawGeometry", "d2d1!ID2D1BitmapRenderTarget::DrawRectangle", "d2d1!ID2D1BitmapRenderTarget::FillEllipse",
+    "d2d1!ID2D1BitmapRenderTarget::FillGeometry", "d2d1!ID2D1HwndRenderTarget::DrawEllipse", "d2d1!ID2D1HwndRenderTarget::DrawGeometry", "d2d1!ID2D1HwndRenderTarget::DrawRectangle",
+    "d2d1!ID2D1HwndRenderTarget::FillEllipse", "d2d1!ID2D1HwndRenderTarget::FillGeometry",
+]
+clauses = []
+kani = "d2d_sample_levels"
+domain = "全ての数"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::DrawEllipse", "d2d1!ID2D1BitmapRenderTarget::DrawGeometry", "d2d1!ID2D1BitmapRenderTarget::FillEllipse", "d2d1!ID2D1BitmapRenderTarget::FillGeometry",
+    "d2d1!ID2D1HwndRenderTarget::DrawEllipse", "d2d1!ID2D1HwndRenderTarget::DrawGeometry", "d2d1!ID2D1HwndRenderTarget::FillEllipse", "d2d1!ID2D1HwndRenderTarget::FillGeometry",
+]
+clauses = []
+kani = "d2d_fine_narrows"
+domain = "全ての 128 ビットの数"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::DrawEllipse", "d2d1!ID2D1BitmapRenderTarget::FillEllipse", "d2d1!ID2D1BitmapRenderTarget::FillGeometry", "d2d1!ID2D1HwndRenderTarget::DrawEllipse",
+    "d2d1!ID2D1HwndRenderTarget::FillEllipse", "d2d1!ID2D1HwndRenderTarget::FillGeometry",
+]
+clauses = []
+kani = "d2d_radii_fit_sides"
+domain = "整数の縁の長方形と全ての半径"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::DrawGeometry", "d2d1!ID2D1BitmapRenderTarget::DrawRectangle", "d2d1!ID2D1HwndRenderTarget::DrawGeometry", "d2d1!ID2D1HwndRenderTarget::DrawRectangle",
+]
+clauses = []
+kani = "d2d_ordered_rectangles"
+domain = "NaN の無い全ての長方形"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::DrawGeometry", "d2d1!ID2D1BitmapRenderTarget::FillGeometry", "d2d1!ID2D1HwndRenderTarget::DrawGeometry", "d2d1!ID2D1HwndRenderTarget::FillGeometry",
+]
+clauses = []
+kani = "d2d_pieces_change_every_point"
+domain = "全ての点の直線と曲線"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::DrawGeometry", "d2d1!ID2D1BitmapRenderTarget::FillGeometry", "d2d1!ID2D1HwndRenderTarget::DrawGeometry", "d2d1!ID2D1HwndRenderTarget::FillGeometry",
+]
+clauses = []
+kani = "d2d_strips_hold_points"
+domain = "全ての点の一つと二つの並び"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::DrawGeometry", "d2d1!ID2D1HwndRenderTarget::DrawGeometry",
+]
+clauses = []
+kani = "d2d_marks_read_flags"
+domain = "旗の語の全ての値"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::DrawGeometry", "d2d1!ID2D1HwndRenderTarget::DrawGeometry",
+]
+clauses = []
+kani = "d2d_marks_split_runs"
+domain = "四本の線の、引かない旗の全ての組と全ての始めの番号"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::DrawRectangle", "d2d1!ID2D1BitmapRenderTarget::FillRectangle", "d2d1!ID2D1HwndRenderTarget::DrawRectangle", "d2d1!ID2D1HwndRenderTarget::FillRectangle",
+]
+clauses = []
+kani = "d2d_tile_turns"
+domain = "16 ビットの全ての三点"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::DrawRectangle", "d2d1!ID2D1HwndRenderTarget::DrawRectangle",
+]
+clauses = []
+kani = "d2d_frame_tiles"
+domain = "整数の縁の長方形と偶数の太さ"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::FillEllipse", "d2d1!ID2D1BitmapRenderTarget::FillGeometry", "d2d1!ID2D1HwndRenderTarget::FillEllipse", "d2d1!ID2D1HwndRenderTarget::FillGeometry",
+]
+clauses = []
+kani = "d2d_weighted_sums"
+domain = "全てのバイトの二つの色と、選んだ重み"
 
 [[check]]
 apis = [
@@ -741,6 +886,7 @@ apis = [
     "d3d9!IDirect3DVertexBuffer9::AddRef", "d3d9!IDirect3DVertexBuffer9::Release", "d3d9!IDirect3DVertexDeclaration9::AddRef", "d3d9!IDirect3DVertexDeclaration9::Release",
     "d3d9!IDirect3DPixelShader9::AddRef", "d3d9!IDirect3DPixelShader9::Release", "d3d9!IDirect3DVertexShader9::AddRef", "d3d9!IDirect3DVertexShader9::Release",
     "d3d9!IDirect3DIndexBuffer9::AddRef", "d3d9!IDirect3DIndexBuffer9::Release",
+    "d3d9!IDirect3DSwapChain9::AddRef", "d3d9!IDirect3DSwapChain9::Release",
 ]
 clauses = []
 kani = "d3d9_reference_counts"
@@ -793,6 +939,9 @@ apis = [
     "d3d9!IDirect3DVertexBuffer9::GetDevice", "d3d9!IDirect3DVertexBuffer9::GetPriority", "d3d9!IDirect3DVertexBuffer9::GetPrivateData", "d3d9!IDirect3DVertexBuffer9::PreLoad",
     "d3d9!IDirect3DVertexBuffer9::QueryInterface", "d3d9!IDirect3DVertexBuffer9::SetPriority", "d3d9!IDirect3DVertexBuffer9::SetPrivateData", "d3d9!IDirect3DVertexDeclaration9::GetDeclaration",
     "d3d9!IDirect3DVertexDeclaration9::GetDevice", "d3d9!IDirect3DVertexDeclaration9::QueryInterface",
+    "d3d9!IDirect3DDevice9::CreateAdditionalSwapChain", "d3d9!IDirect3DDevice9::CreateDepthStencilSurface", "d3d9!IDirect3DDevice9::GetSwapChain", "d3d9!IDirect3DDevice9::SetDepthStencilSurface",
+    "d3d9!IDirect3DSwapChain9::GetBackBuffer", "d3d9!IDirect3DSwapChain9::GetDevice", "d3d9!IDirect3DSwapChain9::GetDisplayMode", "d3d9!IDirect3DSwapChain9::GetPresentParameters",
+    "d3d9!IDirect3DSwapChain9::GetRasterStatus", "d3d9!IDirect3DSwapChain9::Present", "d3d9!IDirect3DSwapChain9::QueryInterface",
 ]
 clauses = []
 kani = "d3d9_kind_interfaces"
@@ -3062,6 +3211,13 @@ clauses = []
 kani = "dsound_notification_distance"
 test = "sake win::dsound::cursor_tests::exhaustive_notification_ranges"
 domain = "長さ 1..16 の全バッファ内位置・通知位置・移動先 × ループの有無。次の通知までの距離と指定位置までの通過。開始時・停止時の通知、登録の可否、時計、イベント操作は除く"
+
+[[check]]
+apis = ["dsound!IDirectSoundBuffer::SetFormat", "dsound!IDirectSoundBuffer::GetFormat", "dsound!IDirectSound::CreateSoundBuffer"]
+clauses = []
+kani = "dsound_wave_verdicts"
+test = "sake::guests dsformat::the_default_host_matches_windows"
+domain = "形式の扱い。255 までのチャンネルとビット、任意の他の値。答えと覚える形は guest/dsformat.c の 31 通り"
 
 [[check]]
 apis = ["dsound!IDirectSoundBuffer::SetFormat", "dsound!IDirectSoundBuffer::Lock"]
@@ -7959,6 +8115,13 @@ kani = "user_display_settings"
 domain = "全ての番号について、設定の有無と dmFields・ビット数・大きさ。Windows の値は縦断試験 (guest/screen.golden・guest/screendev.golden)。"
 
 [[check]]
+apis = ["user32!EnumThreadWindows", "user32!EnumWindows"]
+clauses = []
+kani = "user_stack_layers"
+test = "sake::guests enumthread::the_default_host_matches_windows"
+domain = "重なりの順の段。最前面か否かと間柄の全ての組"
+
+[[check]]
 apis = ["user32!FindWindowA"]
 clauses = []
 kani = "findwin_title_fold"
@@ -8114,6 +8277,13 @@ domain = "前面と活性の変え方の任意の三つの並びと任意のハ�
 apis = ["user32!GetGUIThreadInfo"]
 clauses = []
 kani = "user_caret_bounds"
+
+[[check]]
+apis = ["user32!GetIconInfo"]
+clauses = []
+kani = "user_icon_plane_bit"
+test = "sake::guests iconinfo::the_default_host_matches_windows"
+domain = "256 までの任意の幅と高さの面の、任意の二つの画素の読む所"
 
 [[check]]
 apis = ["user32!GetInputState"]

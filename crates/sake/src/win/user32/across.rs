@@ -145,7 +145,7 @@ pub(super) fn set_foreground(ctx: &mut Ctx<'_, '_, User>, owner: ThreadId, hwnd:
         return Err(unsupported(API, User32Case::HiddenWindow));
     }
     let desktop = &ctx.dll().desktop;
-    if !desktop.activation.other_app_front() || desktop.zorder.first() != Some(&hwnd) {
+    if !desktop.activation.other_app_front() || ctx.dll().frontmost() != Some(hwnd) {
         return Err(unsupported(API, User32Case::AcrossOtherForeground));
     }
     let steps = input::activation_steps(ctx.dll(), hwnd, OTHER_APP_THREAD, Raise::Kept)?;
