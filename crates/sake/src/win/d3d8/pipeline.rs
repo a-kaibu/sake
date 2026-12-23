@@ -249,7 +249,7 @@ fn space(state: &State, layout: Layout) -> Option<Space> {
         unit: word(143) != 0,
         light: if word(LIGHTING) != 0 { Some(lighting(state, layout)?) } else { None },
         haze: if word(28) != 0 && vertex != 0 { Some(Haze { mode: fog_mode(state, vertex)?, range: word(48) != 0 }) } else { None },
-        planes: (0..6).filter_map(|plane| (word(152) >> plane & 1 != 0).then(|| std::array::from_fn(|at| real(state, Key::Plane(plane), at)))).collect(),
+        planes: (0..6).filter_map(|plane| if word(152) >> plane & 1 == 0 { None } else { Some(std::array::from_fn(|at| real(state, Key::Plane(plane), at))) }).collect(),
     })
 }
 

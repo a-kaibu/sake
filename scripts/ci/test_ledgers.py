@@ -45,6 +45,12 @@ class LedgersTest(unittest.TestCase):
         text, clean = ledgers.merged("guest/guests.toml", *("\n".join(map(guest, names)) for names in ("zb", "zbo", "ztb")))
         self.assertEqual((text, clean), ("\n".join(map(guest, "ztbo")), True))
 
+    def test_guests_of_the_other_side_never_move(self):
+        guest = lambda name: f'[[guest]]\nname = "{name}"\n'
+        # 手元 (前の取り込みで c と d が入れ替わっている) が足した x だけが、相手の並びに入る。
+        text, clean = ledgers.merged("guest/guests.toml", *("\n".join(map(guest, names)) for names in ("abcd", "abdxc", "abcde")))
+        self.assertEqual((text, clean), ("\n".join(map(guest, "abcdex")), True))
+
     def test_proofs_added_at_the_end_by_both_sides_are_kept(self):
         proof = lambda name, body="    a();\n\n    b();": f"/// {name}\n#[kani::proof]\nfn {name}() {{\n{body}\n}}\n"
         base, ours, theirs = ("//! 証明。\n\n" + "\n".join(map(proof, names)) for names in ("a", "ab", "ac"))

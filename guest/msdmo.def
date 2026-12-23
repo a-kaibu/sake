@@ -1,0 +1,8 @@
+LIBRARY msdmo.dll
+EXPORTS
+MoCopyMediaType@8
+MoCreateMediaType@8
+MoDeleteMediaType@4
+MoDuplicateMediaType@8
+MoFreeMediaType@4
+MoInitMediaType@8

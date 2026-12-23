@@ -17,7 +17,7 @@ const FIRST: [&str; 3] = ["ntdll", "kernel32", "kernelbase"];
 
 /// 表の DLL と、それを読み込むと一緒に読み込まれる DLL (どちらも ".dll" を外した小文字。名前の順。どのプロセスにもある ntdll・kernel32・
 /// kernelbase は書かない)。
-static CLOSURES: [(&str, &[&str]); 78] = [
+static CLOSURES: [(&str, &[&str]); 80] = [
     ("advapi32", &["msvcrt", "rpcrt4", "sechost"]),
     ("amstream", &[
         "advapi32", "combase", "crypt32", "dciman32", "ddraw", "dxcore", "dxgi", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt",
@@ -72,6 +72,7 @@ static CLOSURES: [(&str, &[&str]); 78] = [
     ("gdi32", &["gdi32full", "imm32", "msvcp_win", "ucrtbase", "user32", "win32u"]),
     ("gdiplus", &["combase", "gdi32", "gdi32full", "imm32", "msvcp_win", "rpcrt4", "ucrtbase", "user32", "win32u"]),
     ("hid", &["msvcrt"]),
+    ("imagehlp", &["ucrtbase"]),
     ("imm32", &["gdi32", "gdi32full", "msvcp_win", "ucrtbase", "user32", "win32u"]),
     ("iphlpapi", &["ucrtbase"]),
     ("kernel.appcore", &["msvcrt"]),
@@ -119,6 +120,7 @@ static CLOSURES: [(&str, &[&str]); 78] = [
         "advapi32", "gdi32", "gdi32full", "imm32", "msls31", "msvcp_win", "msvcrt", "riched20", "rpcrt4", "sechost", "ucrtbase", "user32",
         "usp10", "win32u",
     ]),
+    ("rpcrt4", &[]),
     ("rsaenh", &[]),
     ("setupapi", &["msvcrt"]),
     ("shcore", &["ucrtbase"]),
@@ -212,26 +214,32 @@ pub(in crate::win) enum Deed {
     GraphClass,
     /// DirectSoundCreate か DirectSoundCreate8 を呼んだ。
     SoundDevice,
+    /// shlwapi の A の関数で文字列の字を歩いた (guest/delaymods.golden)。
+    CharacterWalk,
+    /// SHCreateMemStream を呼んだ (guest/delaymods.golden)。
+    MemoryStream,
+    /// GetFileTitle を空でない道筋で呼んだ (guest/delaymods.golden)。
+    FileTitle,
     /// 何を読み込むかを測っていない、DLL を読み込む関数を呼んだ。
     Unmeasured,
 }
 
 impl Deed {
     /// 全ての動作。
-    const ALL: [Deed; 31] = [
+    const ALL: [Deed; 34] = [
         Deed::Window, Deed::Show, Deed::SingleApartment, Deed::MultiApartment, Deed::Factory, Deed::Device, Deed::Socket,
         Deed::Metrics, Deed::Notice, Deed::FolderPath, Deed::FolderList, Deed::ShellMalloc, Deed::CommandLine,
         Deed::UserName, Deed::Guid, Deed::Proxy, Deed::WaveDevices, Deed::Joystick, Deed::ClassSearch, Deed::WmiLocator, Deed::WmiConnection, Deed::Antimalware,
         Deed::SoundEnumerator, Deed::SoundClient, Deed::SoundMix, Deed::SoundPrepare, Deed::CryptProvider, Deed::SoundClass, Deed::GraphClass,
-        Deed::SoundDevice, Deed::Unmeasured,
+        Deed::SoundDevice, Deed::CharacterWalk, Deed::MemoryStream, Deed::FileTitle, Deed::Unmeasured,
     ];
 
     /// 動作の印のビット。
     ///
     /// # 契約
     /// - 後: 動作ごとに違う一つのビット @kani(companion_deeds)
-    #[flux_rs::sig(fn(Deed) -> u32{v: v >= 1 && v <= 0x40000000})]
-    const fn bit(self) -> u32 {
+    #[flux_rs::sig(fn(Deed) -> u64{v: v >= 1 && v <= 0x200000000})]
+    const fn bit(self) -> u64 {
         match self {
             Deed::Window => 1,
             Deed::Show => 2,
@@ -264,13 +272,16 @@ impl Deed {
             Deed::SoundClass => 0x1000_0000,
             Deed::GraphClass => 0x2000_0000,
             Deed::SoundDevice => 0x4000_0000,
+            Deed::CharacterWalk => 0x8000_0000,
+            Deed::MemoryStream => 0x1_0000_0000,
+            Deed::FileTitle => 0x2_0000_0000,
         }
     }
 
     /// 動作の後に読み込まれている DLL。
     ///
     /// # 契約
-    /// - 後: 808 で測った集まり @test(sake::guests procmods::the_default_host_matches_windows) @test(sake::guests deedmods::the_default_host_matches_windows) @test(sake::guests spimods::the_default_host_matches_windows)
+    /// - 後: 808 で測った集まり @test(sake::guests procmods::the_default_host_matches_windows) @test(sake::guests deedmods::the_default_host_matches_windows) @test(sake::guests spimods::the_default_host_matches_windows) @test(sake::guests delaymods::the_default_host_matches_windows)
     #[flux_rs::spec(fn(Self) -> &[&str])]
     const fn loads(self) -> &'static [&'static str] {
         match self {
@@ -327,6 +338,9 @@ impl Deed {
                 "imm32", "kernel.appcore", "mmdevapi", "msdmo", "msvcp_win", "msvcrt", "oleaut32", "powrprof", "resampledmo",
                 "resourcepolicyclient", "rpcrt4", "sechost", "shcore", "ucrtbase", "umpdc", "user32", "win32u", "winmmbase",
             ],
+            Deed::CharacterWalk => &["gdi32", "gdi32full", "imm32", "msvcp_win", "ucrtbase", "user32", "win32u"],
+            Deed::MemoryStream => &["combase", "rpcrt4", "shcore", "ucrtbase"],
+            Deed::FileTitle => &["ole32", "oleaut32", "propsys", "windows.storage"],
             Deed::Unmeasured => &[],
         }
     }
@@ -334,7 +348,7 @@ impl Deed {
 
 /// プロセスのした動作。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Deeds(u32);
+pub struct Deeds(u64);
 
 impl Deeds {
     /// 何もしていない。

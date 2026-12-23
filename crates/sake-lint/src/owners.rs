@@ -156,6 +156,13 @@ const OWNERS: &[Owner] = &[
         names: &["sqrt()"],
         why: "向きの長さを平方根で求めている (実機は区切りごとの直線の表で逆数を作る。fixed3d/length.rs の unit か rooted を使う)",
     },
+    // AddRef・Release の間に失敗すると、錠と作りかけの配列の後始末が要る。それを覚えているのは手順の積み重ねだけ。
+    Owner {
+        scopes: &["crates/sake/src/win/oleaut32/"],
+        homes: &["crates/sake/src/win/oleaut32/errinfo.rs", "crates/sake/src/win/oleaut32/object.rs", "crates/sake/src/win/oleaut32/work.rs"],
+        names: &["Method::", "Reply::Call("],
+        why: "オブジェクトの関数を直に呼んでいる (oleaut32/work.rs の Op::Keep・Op::Release を積み、失敗したときの後始末を Errand に任せる)",
+    },
 ];
 
 /// 行 `code` に `name` が、識別子の続きでない所から現れるか。
@@ -222,6 +229,8 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.edit("crates/sake-arm64/src/exec/memory.rs", |text| text.replacen("load_data(bus, at, &mut out)", "bus.load(at, &mut out)", 1)),
         // 足跡の画素の組を、ビューポートから数えた番号で揃える。
         |repo| repo.edit("crates/sake/src/win/fixed3d/segment.rs", |text| text.replacen("let first = paired(at, base);", "let first = f32::from(at & !1) + 0.5;", 1)),
+        // VARIANT のオブジェクトを、手順に積まずに放す。
+        |repo| repo.append("crates/sake/src/win/oleaut32/variant.rs", "const RELEASE: super::object::Method = super::object::Method::Release;"),
         // 持ち主のファイルを移して表を直さない。
         |repo| repo.remove("crates/sake/src/mem/privatize.rs"),
     ],
