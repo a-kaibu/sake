@@ -155,3 +155,28 @@ fn only_products_of_two_same_width_integer_conversions_skip_the_scalar_guard() {
         assert_eq!((normal_guard, mul, mxcsr), (normal_checks, products, true), "{code:x?}");
     }
 }
+
+/// 入口のフラグと遅い書き込みの結果は、局所変数に残しながらスタックへ渡す。
+#[test]
+fn entry_flags_and_store_status_use_local_tee() {
+    // mov [eax],ecx; jmp +0
+    let compiled = Compiler::default().compile(START, &[0x89, 0x08, 0xEB, 0], None).unwrap();
+    wasmparser::Validator::new().validate_all(&compiled.block.wasm).unwrap();
+    let mut flags = false;
+    let mut store = false;
+    for payload in wasmparser::Parser::new(0).parse_all(&compiled.block.wasm) {
+        let wasmparser::Payload::CodeSectionEntry(body) = payload.unwrap() else { continue };
+        let mut reader = body.get_operators_reader().unwrap();
+        let mut previous_tee = false;
+        let mut previous_store = false;
+        while !reader.eof() {
+            let op = reader.read().unwrap();
+            let tee = matches!(op, wasmparser::Operator::LocalTee { .. });
+            flags |= previous_tee && matches!(op, wasmparser::Operator::I32Const { value } if value.cast_unsigned() == sake_cpu::Flags::TF);
+            store |= previous_store && tee;
+            previous_tee = tee;
+            previous_store = matches!(op, wasmparser::Operator::Call { function_index } if function_index == sake_wasm::abi::Import::Store.index());
+        }
+    }
+    assert!(flags && store);
+}

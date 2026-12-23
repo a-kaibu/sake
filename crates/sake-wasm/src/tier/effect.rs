@@ -156,8 +156,7 @@ impl Tier<'_> {
         self.op(Instruction::LocalGet(local(self.block, addr)));
         self.konst(len);
         self.op(Instruction::Call(Import::Store.index()));
-        self.op(Instruction::LocalSet(self.status));
-        self.op(Instruction::LocalGet(self.status));
+        self.op(Instruction::LocalTee(self.status));
         self.op(Instruction::I32Const(Stored::Fault.number()));
         self.op(Instruction::I32Eq);
         self.exit_if(before, step, Code::Fault);
