@@ -2,6 +2,8 @@
 //!
 //! どちらの DLL も CI の Windows の同じ描画装置 (Microsoft Basic Render Driver) で測った。答えの表は DLL ごとに持つ。UpdateTexture が写す所の記録も同じ。
 
+pub(in crate::win) mod beam;
+
 /// S_OK。
 pub(in crate::win) const D3D_OK: u32 = 0;
 /// D3DERR_INVALIDCALL。

@@ -13,10 +13,12 @@ mod inks;
 mod line;
 mod pixel;
 mod polygon;
+mod raw;
 mod rect;
 mod region;
 mod rows;
 mod shape;
+mod strip;
 
 #[cfg(kani)]
 mod proofs;
@@ -33,8 +35,12 @@ pub(super) use self::dib_blit::*;
 pub(super) use self::line::*;
 pub(super) use self::pixel::*;
 pub(super) use self::polygon::*;
+pub(in crate::win) use self::raw::{put_raw_rows, raw_rows};
 pub(crate) use self::clip::{ClassBrush, erase_background};
 pub(crate) use self::pixel::draw_bitmap;
+pub(in crate::win) use self::strip::{Grain, Place, Share, Side, Stamp, edit_strip, holds_color, make_strip, mix_strip, stamp_strip, strip_pixels, strip_size, tint_strip};
+#[cfg(kani)]
+pub(super) use self::strip::mixed;
 pub(crate) use self::rect::{fill_rect, frame_rect, invert_rect};
 pub(super) use self::shape::*;
 
@@ -135,7 +141,17 @@ impl Target {
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&Ctx<Gdi>, &str, u32) -> Result<Target, End>)]
 pub(super) fn draw_target(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u32) -> Result<Target, End> {
-    let current = dc_ref_of(ctx.dll(), api, handle)?;
+    target_of(ctx, api, dc_ref_of(ctx.dll(), api, handle)?)
+}
+
+/// 状態 `current` の DC と、その DC が描く画素。
+///
+/// # 契約
+/// - 拒む: [`undrawable`] の設定の DC、既定の 1 ビットのビットマップを選んだ DC、画面の DC なら `End`。DC のウィンドウが無いか面の大きさが無ければ `End` (内部の不変条件の違反)
+/// - 後: DC の写し、描く画素 (DIB の写しかウィンドウと並び)、面の全体をシステムの clip と DC の clip で切った領域 @test(the_gdi_scenario_matches_windows)
+/// - 失敗: 何も変えない
+#[flux_rs::spec(fn(&Ctx<Gdi>, &str, &DcState) -> Result<Target, End>)]
+fn target_of(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, current: &DcState) -> Result<Target, End> {
     if let Some(case) = undrawable(current) {
         return Err(unsupported(api, case));
     }
@@ -441,10 +457,9 @@ fn read_target_band(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, band: Band) -> 
             let Some(Bitmap::Device(device)) = ctx.dll().bitmap(*bitmap) else { return Err(state("装置のビットマップが無い")) };
             let range = band_range(band)?;
             let mut bytes = Vec::with_capacity(range.len());
-            let first = range.start / 4;
-            for (at, color) in device.pixels.get(first..range.end / 4).ok_or(state("装置のビットマップの外の帯"))?.iter().enumerate() {
-                bytes.extend_from_slice(&[color.blue, color.green, color.red, device.spare_of(first.saturating_add(at))]);
-            }
+            let mut raws = Vec::with_capacity(range.len() / 4);
+            device.raws(range.start / 4..range.end / 4, &mut raws).ok_or(state("装置のビットマップの外の帯"))?;
+            bytes.extend(raws.iter().flat_map(|raw| raw.to_le_bytes()));
             Ok(bytes)
         }
     }

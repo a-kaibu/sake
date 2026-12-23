@@ -48,13 +48,13 @@ stat.fallback.cold	139543
 stat.fallback.inside	0
 stat.fallback.short	3896
 stat.fallback.unplaced	0
-stat.jit.calls	874121
+stat.jit.calls	873755
 stat.jit.compiled	599240082
 stat.jit.deduped	706
 stat.jit.flushes	0
 stat.jit.interpreted	759918
 stat.jit.invalidated	5
-stat.jit.links	30397
+stat.jit.links	30391
 stat.jit.optimized	9700
 stat.jit.optimized_steps	595692720
 stat.jit.translated	9831

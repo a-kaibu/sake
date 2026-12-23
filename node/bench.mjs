@@ -207,6 +207,9 @@ const slowdown = Number(process.env.SAKE_BENCH_SLOWDOWN ?? 1);
 const bench = JSON.parse(fs.readFileSync(benchPath, "utf8"));
 const budget = JSON.parse(fs.readFileSync(budgetPath, "utf8"));
 
+// ゲストのメモリの量は、差がこれ以下なら基準と同じとみなす (scripts/ci/trial_bench.py の MEMORY_SLACK と同じ)。sake が作る DLL は全ての
+// プロセスに載り、関数を足す変更のどれでもページの単位で増える。照らす相手はいつも基準の数なので、少しずつ増えても合わせてこれを超えれば落ちる。
+const MEMORY_SLACK = 64 * 1024;
 const COUNTS = ["steps", "translated", "invalidated", "blocks", "wasm_bytes", "engine_bytes", "peak_guest_bytes", "memory_calls", "helper_calls", "block_calls", "modules"];
 // 基準に書き、基準に無ければ落とす値: 数と、測った全ての時間 (名前が `_ms` で終わる値。測る時間を足せば基準にも入る)。
 const recorded = (values) => [...COUNTS, ...Object.keys(values).filter((key) => key.endsWith("_ms"))];
@@ -373,6 +376,7 @@ for (const [name, values] of Object.entries(measured)) {
     if (typeof baseline[key] !== "number") failures.push(`${name}.${key}: 基準が無い。node node/bench.mjs --update で書く`);
   }
   for (const key of COUNTS) {
+    if (key === "peak_guest_bytes" && Math.abs(values[key] - baseline[key]) <= MEMORY_SLACK) continue;
     if (values[key] > baseline[key]) failures.push(`${name}.${key}: ${values[key]} (基準 ${baseline[key]}) に増えた`);
     if (values[key] < baseline[key]) failures.push(`${name}.${key}: ${values[key]} (基準 ${baseline[key]}) に減った。node node/bench.mjs --update で基準を書き直す`);
   }

@@ -490,10 +490,8 @@ fn free(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, handle: u32) -> Result<
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32) -> Result<(u32, u32), End>)]
 pub(in crate::win) fn block_contents(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<(u32, u32), End> {
-    match target(ctx, api, handle)? {
-        Target::Fixed => Ok((handle, heap::size_of(ctx, handle).ok_or(crate::win::state("固定のブロックの大きさ"))?)),
-        Target::Moveable(_) => moveable_contents(ctx, api, handle),
-    }
+    let block = contents(ctx, api, handle)?;
+    if block.at == 0 { Err(unsupported(api, Kernel32Case::DiscardedMoveableBlock)) } else { Ok((block.at, block.size)) }
 }
 
 /// 手が動かせるブロックか。
@@ -524,25 +522,86 @@ pub(in crate::win) fn is_moveable(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str
 pub(in crate::win) fn alloc_moveable(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, bytes: u32) -> Result<Option<(u32, u32)>, End> {
     match alloc(ctx, Family::Global, MOVEABLE, bytes)? {
         Reply::Return(0) => Ok(None),
-        Reply::Return(handle) => moveable_contents(ctx, api, handle).map(|(at, _)| Some((handle, at))),
+        Reply::Return(handle) => block_contents(ctx, api, handle).map(|(at, _)| Some((handle, at))),
         Reply::Return64(_) | Reply::ReturnSingle(_) | Reply::Block(_) | Reply::Ended | Reply::Raise(_) | Reply::Call(_) | Reply::Seh(_) | Reply::Fiber(_) => Err(crate::win::state("GlobalAlloc の答え")),
     }
 }
 
-/// 動かせるブロックの中身の場所と頼まれた大きさ (CreateStreamOnHGlobal の流れが読む)。
+/// 流れ (CreateStreamOnHGlobal) が読み書きするブロックの今の中身。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win) struct Contents {
+    /// 中身の場所。捨てたブロック (大きさ 0) なら 0。
+    pub(in crate::win) at: u32,
+    /// 頼まれた大きさ。
+    pub(in crate::win) size: u32,
+    /// GlobalLock と GlobalUnlock で挟むと最後のエラーが 0 になるか (鍵の無い動かせるブロックだけ)。
+    pub(in crate::win) resets_error: bool,
+}
+
+/// 手 `handle` のブロックの今の中身 (GlobalLock で借りる場所と GlobalSize の大きさ)。
 ///
 /// # 契約
-/// - 拒む: 動かせるブロックでない手 (固定のブロックを含む)、捨てたブロックなら `End` (Windows で測っていない)
-/// - 後: 中身のヒープのブロックの場所と頼まれた大きさ @test(sake::guests olepicture::the_default_host_matches_windows)
+/// - 拒む: [`target`] の拒む手なら `End`
+/// - 後: 中身の場所と頼まれた大きさ (捨てたブロックは 0 と 0)、鍵を掛けて外すと最後のエラーを 0 にするか。鍵の数は変えない @test(sake::guests olestream::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32) -> Result<(u32, u32), End>)]
-pub(in crate::win) fn moveable_contents(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<(u32, u32), End> {
+#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32) -> Result<Contents, End>)]
+pub(in crate::win) fn contents(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Contents, End> {
     match target(ctx, api, handle)? {
-        Target::Moveable(Moveable { data: Some(data), size, .. }) => Ok((data, size)),
-        Target::Moveable(Moveable { data: None, .. }) => Err(unsupported(api, Kernel32Case::DiscardedMoveableBlock)),
-        Target::Fixed => Err(unsupported(api, Kernel32Case::FixedBlock)),
+        Target::Moveable(block) => Ok(Contents { at: block.data.unwrap_or(0), size: block.size, resets_error: block.locks == 0 }),
+        Target::Fixed => {
+            let size = heap::size_of(ctx, handle).ok_or(crate::win::state("固定のブロックの大きさ"))?;
+            Ok(Contents { at: handle, size, resets_error: false })
+        }
+    }
+}
+
+/// 中身の無い動かせるブロック (CreateStreamOnHGlobal が NULL の代わりに作る `GlobalAlloc(GMEM_MOVEABLE | GMEM_DDESHARE, 0)`)。
+///
+/// # 契約
+/// - 拒む: [`alloc`] の拒むものと、取れないときは `End`
+/// - 後: 捨てた印の付いた、DDE の共有の印のブロックの手 @test(sake::guests olestream::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`alloc`] と同じ
+///
+/// 篩型で絞らない: 整数を受け取らず、返す手はどの値でも (載せるだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str) -> Result<u32, End>)]
+pub(in crate::win) fn alloc_empty(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str) -> Result<u32, End> {
+    handle_in(api, alloc(ctx, Family::Global, MOVEABLE | DDESHARE, 0)?)
+}
+
+/// 手 `handle` のブロックを `bytes` バイトにする (`GlobalReAlloc(handle, bytes, GMEM_MOVEABLE | GMEM_ZEROINIT)`)。
+///
+/// # 契約
+/// - 拒む: [`re_alloc`] の拒むものと、取れないとき (Windows で測っていない) は `End`
+/// - 後: 伸縮した後の手。伸びた所は 0 @test(sake::guests olestream::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`re_alloc`] と同じ
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, u32) -> Result<u32, End>)]
+pub(in crate::win) fn resize(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, bytes: u32) -> Result<u32, End> {
+    target(ctx, api, handle)?;
+    handle_in(api, re_alloc(ctx, Family::Global, handle, bytes, MOVEABLE | ZEROINIT)?)
+}
+
+/// 確保と伸縮の答えの手。
+///
+/// # 契約
+/// - 拒む: NULL の答えは `End` (流れのブロックが取れないときの Windows の答えは測っていない)
+/// - 後: 答えの手
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 手はどの値でも (NULL だけを拒む)
+#[flux_rs::spec(fn(&str, Reply) -> Result<u32, End>)]
+fn handle_in(api: &'static str, reply: Reply) -> Result<u32, End> {
+    match reply {
+        Reply::Return(0) => Err(unsupported(api, Kernel32Case::StreamBlockUnavailable)),
+        Reply::Return(handle) => Ok(handle),
+        Reply::Return64(_) | Reply::ReturnSingle(_) | Reply::Block(_) | Reply::Ended | Reply::Raise(_) | Reply::Call(_) | Reply::Seh(_) | Reply::Fiber(_) => {
+            Err(crate::win::state("ブロックの確保が手でない答えを返した"))
+        }
     }
 }
 
@@ -575,7 +634,7 @@ pub(in crate::win) fn unlocked(ctx: &mut Ctx<'_, '_, Kernel32>, handle: u32) -> 
     unlock(ctx, Family::Global, handle).map(|_| ())
 }
 
-/// 動かせるブロックを `GlobalFree` と同じく解放する (流れの Release の fDeleteOnRelease)。
+/// ブロックを `GlobalFree` と同じく解放する (流れの Release の fDeleteOnRelease)。
 ///
 /// # 契約
 /// - 拒む: [`target`] の拒む手なら `End`
@@ -585,7 +644,7 @@ pub(in crate::win) fn unlocked(ctx: &mut Ctx<'_, '_, Kernel32>, handle: u32) -> 
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<(), End>)]
-pub(in crate::win) fn free_moveable(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<(), End> {
+pub(in crate::win) fn free_block(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<(), End> {
     target(ctx, api, handle)?;
     free(ctx, Family::Global, handle).map(|_| ())
 }

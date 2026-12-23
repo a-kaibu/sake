@@ -1,14 +1,16 @@
-//! DirectShow: quartz.dll のフィルタグラフ ([`graph`]) と、それが鳴らす MIDI の音楽 ([`music`])。
+//! DirectShow: MIDI の音楽 ([`music`]) を鳴らすフィルタグラフ ([`graph`]) と、動画の復号 ([`movie`])。
 //!
-//! 作るのは ole32 の `CoCreateInstance` だけで、quartz.dll が直に出す関数は
-//! sake のゲストに現れていない。返す値は Windows 実機の出力 (guest/comgraph.golden・graphmidi.golden) で確かめる。
+//! ゲームの見るフィルタグラフは、ゲストの中で動く quartz.dll (guest/crt/quartz.c) が作り、音楽と復号だけをここへ頼む。quartz.dll が直に
+//! 出す関数は sake のゲストに現れていない。返す値は Windows 実機の出力 (guest/comgraph.golden・graphmidi.golden) で確かめる。
 
 pub mod cases;
 pub mod graph;
+pub(in crate::win) mod movie;
 pub(in crate::win) mod music;
 mod needs;
 mod playback;
 mod score;
+mod stream;
 
 use crate::win::ctx::DllState;
 use crate::win::ole32::shared::SharedObjects;
@@ -21,6 +23,8 @@ pub struct Quartz {
     graphs: SharedObjects<graph::Face, music::Graph>,
     /// 読み込んだ音楽。
     songs: music::Songs,
+    /// 開いた動画。
+    movies: movie::Movies,
 }
 
 impl DllState for Quartz {

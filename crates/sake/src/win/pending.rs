@@ -216,6 +216,8 @@ pub enum Whole {
     Wave,
     /// 実行ファイル自身でないファイルの版の情報 (GetFileVersionInfoSizeA など、version の reads)。
     VersionInfo,
+    /// 絵のファイル (IWICStream::InitializeFromFilename など、windowscodecs の reads)。読み終えても開いておく。
+    Picture,
     /// 子のプロセスの実行ファイル (CreateProcessA、kernel32 の launches)。
     Image,
 }

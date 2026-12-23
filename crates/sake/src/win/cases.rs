@@ -56,7 +56,9 @@ pub use super::d3dx9::cases::D3dx9Case;
 pub use super::x3daudio1_7::cases::X3daudioCase;
 pub use super::d2d1::cases::D2d1Case;
 pub use super::dinput8::cases::Dinput8Case;
+pub use super::opengl32::cases::Opengl32Case;
 pub use super::quartz::cases::QuartzCase;
+pub use super::windowscodecs::cases::WindowscodecsCase;
 pub use super::dwrite::cases::DwriteCase;
 pub use super::win16::cases::Win16Case;
 
@@ -202,10 +204,14 @@ pub enum Case {
     D2d1(D2d1Case),
     /// dinput8 の使い方。
     Dinput8(Dinput8Case),
+    /// opengl32 の使い方。
+    Opengl32(Opengl32Case),
     /// dwrite の使い方。
     Dwrite(DwriteCase),
     /// quartz の使い方。
     Quartz(QuartzCase),
+    /// windowscodecs の使い方。
+    Windowscodecs(WindowscodecsCase),
     /// 16 ビットのプログラムの使い方。
     Win16(Win16Case),
     /// shlwapi の使い方。

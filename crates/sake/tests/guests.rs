@@ -7,6 +7,9 @@
 #[path = "common/behaviors.rs"]
 mod behaviors;
 #[cfg(test)]
+#[path = "common/directshow.rs"]
+mod directshow;
+#[cfg(test)]
 #[path = "common/listed.rs"]
 mod listed;
 #[cfg(test)]
@@ -17,16 +20,16 @@ mod regressions;
 mod scenario;
 
 #[cfg(test)]
-use self::listed::{matches_japanese_windows, matches_windows, restarting_matches_japanese_windows, steps_matching_windows, with_machine_fonts};
+use self::listed::{MOST_STEPS, cached_matches_japanese_windows, matches_japanese_windows, matches_windows, restarting_matches_japanese_windows, short_enough, steps_matching_windows, with_machine_fonts};
 #[cfg(test)]
 use self::regressions::REGRESSIONS;
 
-/// 日本語版 Windows 実機の出力のあるゲストは、どれも下の試験のどれかで比べる (このファイルに呼び出しがあるかを見る。名前の並びを別に持たない)。
+/// 日本語版 Windows 実機の出力のあるゲストは、どれも下の試験のどれかで比べる (このファイルと DirectShow と表の元のゲストの試験に呼び出しがあるかを見る。名前の並びを別に持たない)。
 #[test]
 fn every_japanese_golden_has_a_test() {
     for (name, _) in sake_testkit::JAPANESE_GOLDENS {
-        let compared = format!("matches_japanese_windows(\"{name}\")");
-        assert!(include_str!("guests.rs").contains(&compared), "{name} の ja-golden を比べる試験が無い");
+        let compared = format!("matches_japanese_windows(\"{name}\"");
+        assert!([include_str!("guests.rs"), include_str!("common/directshow.rs"), include_str!("dwfallmap.rs")].iter().any(|tests| tests.contains(&compared)), "{name} の ja-golden を比べる試験が無い");
     }
 }
 
@@ -197,6 +200,32 @@ fn dwfirstpick_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("dwfirstpick"), Ok(()));
 }
 
+/// `guest/dwfall.c` は、書体のファイルを初めて使って最後のエラーが 0 になる 7 行のその値の他は、日本語版 Windows 実機 (932、808 の PC) と同じ。
+///
+/// CI の Windows ではどの書体の初めてでも最後のエラーは変わらず、808 でも 7 行の他の書体の初めては変わらない (docs/measured/dwrite.md)。
+#[test]
+fn dwfall_matches_japanese_windows() {
+    assert_eq!(cached_matches_japanese_windows("dwfall"), Ok(()));
+}
+
+/// `guest/dwfalljoin.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwfalljoin_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwfalljoin"), Ok(()));
+}
+
+/// `guest/dwheight.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwheight_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwheight"), Ok(()));
+}
+
+/// `guest/dwfallrun.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwfallrun_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwfallrun"), Ok(()));
+}
+
 /// `guest/dwfirsttable.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
 #[test]
 fn dwfirsttable_matches_japanese_windows() {
@@ -315,6 +344,18 @@ fn fontsa_matches_japanese_windows() {
 #[test]
 fn fontfilew_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("fontfilew"), Ok(()));
+}
+
+/// `guest/gditext.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn gditext_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("gditext"), Ok(()));
+}
+
+/// `guest/stockfont.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn stockfont_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("stockfont"), Ok(()));
 }
 
 /// `guest/fontsubst.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
@@ -616,20 +657,6 @@ fn earlier_failing_behaviors_match_windows() {
             }
         }
         assert!(matched > 0, "{} という golden のゲストが無い", regression.guest);
-    }
-}
-
-/// 振る舞いの性質試験 (8 回動かす) を作るゲストの、一回の命令の数の上限。参照実行器は一命令に 0.2 マイクロ秒ほどかかり、
-/// CI の混んだランナーではその数倍になる。1700 万命令のゲストは、試験の上限 (.config/nextest.toml の 30 秒) をときどき超えた。
-#[cfg(test)]
-const MOST_STEPS: u64 = 10_000_000;
-
-/// 実機と同じに動いたゲストの命令の数 `ran` が、性質試験で繰り返せる数に収まる。超えるゲストは二つに分ける。
-#[cfg(test)]
-fn short_enough(ran: Result<u64, String>) -> Result<(), String> {
-    match ran? {
-        steps if steps <= MOST_STEPS => Ok(()),
-        steps => Err(format!("{steps} 命令は性質試験で繰り返すには多い (上限 {MOST_STEPS})。確かめる範囲を減らさずにゲストを分ける")),
     }
 }
 

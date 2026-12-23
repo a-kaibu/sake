@@ -4,8 +4,8 @@ name: weekly
 # (scripts/ci/weekly-report.sh)。sake-lint の weekly-checks が対象と段の揃いを確かめる。
 on:
   schedule:
-    # 毎週日曜 5:43 JST (他の日の同じ時刻は nightly.yml)。
-    - cron: "43 20 * * 6"
+    # 毎週日曜 1:43 JST (他の日の同じ時刻は nightly.yml。遅れて朝に始まる)。
+    - cron: "43 16 * * 6"
   workflow_dispatch:
 
 permissions:

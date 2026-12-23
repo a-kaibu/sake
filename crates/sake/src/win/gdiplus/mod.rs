@@ -42,6 +42,8 @@ pub struct Gdiplus {
     pub(in crate::win) font_reads: BTreeMap<kome::IoId, u32>,
     /// ゲストに渡した物。
     objects: objects::Objects,
+    /// 文字の滑らかさの既定 (`TextRenderingHint` の 0) の意味。まだ文章を置いていなければ `None`。
+    system_hint: Option<text::Hint>,
 }
 
 impl crate::win::ctx::DllState for Gdiplus {
@@ -55,7 +57,7 @@ impl crate::win::ctx::DllState for Gdiplus {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Gdiplus`] の [`crate::win::api::Dll::tables`])。win/gdiplus/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 22] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 23] = [
     &block::APIS,
     &brush::APIS,
     &brush::line::APIS,
@@ -78,6 +80,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 22] = [
     &region::APIS,
     &startup::APIS,
     &text::APIS,
+    &text::draw::APIS,
 ];
 
 impl crate::win::ctx::SetsLastError for Gdiplus {}

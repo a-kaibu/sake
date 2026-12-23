@@ -6,7 +6,7 @@ use kome::Resource;
 use crate::end::End;
 use crate::guest::{PageLen, Va};
 use crate::win::ctx::Ctx;
-use crate::win::gdi32::{Dib, Lent};
+use crate::win::gdi32::{Dib, Hgdi, Lent};
 use crate::win::kernel32::vm::Origin;
 use crate::win::user32::{Hwnd, Window};
 
@@ -87,6 +87,26 @@ pub(super) fn draw_on_window<F: FnOnce(&mut Vec<u8>) -> Result<(), End>>(ctx: &m
 pub(super) fn surface_dc(ctx: &mut Ctx<'_, '_, Ddraw>, dib: Dib) -> Result<Lent, End> {
     let (win, _) = ctx.whole();
     win.gdi32.lend(dib).ok_or(End::Limit(Resource::Objects))
+}
+
+/// 画面の DC (gdi32 のオブジェクトの表)。
+///
+/// # 契約
+/// - 拒む: オブジェクトが尽きれば `Limit`
+/// - 後: 新しい画面の DC のハンドル @test(sake::guests ddrefs::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — オブジェクトの表に置けずに止まる
+pub(super) fn screen_dc(ctx: &mut Ctx<'_, '_, Ddraw>) -> Result<Hgdi, End> {
+    ctx.whole().0.gdi32.screen_dc().ok_or(End::Limit(Resource::Objects))
+}
+
+/// [`screen_dc`] で作った DC `hdc` を消す。
+///
+/// # 契約
+/// - 後: DC が無い @test(sake::guests ddrefs::the_default_host_matches_windows)
+/// - 変える: ctx
+pub(super) fn drop_screen_dc(ctx: &mut Ctx<'_, '_, Ddraw>, hdc: Hgdi) {
+    ctx.whole().0.gdi32.retire_dc(hdc);
 }
 
 /// [`surface_dc`] で借りた DC を返す。

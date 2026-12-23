@@ -6,12 +6,19 @@
 互換が進んだら `--update` で基準を書き直し、差分を PR に残す。前に通っていた所より
 手前の別の API で止まるなら後退なので、`--update` でも書き直さずに落ちる)。実時間 (time.*・*_wall*) と、取り込み表のうちまだ無い関数の
 数 (missing.count) は照らさず、表に出すだけ。missing.count は動きによらず API の一覧だけで決まり、関数を一つ足す度に全ての
-体験版の基準が変わって、開いている全ての PR と衝突していた。
+体験版の基準が変わって、開いている全ての PR と衝突していた。ゲストのメモリの量 (*guest_bytes) は、差が MEMORY_SLACK 以下なら
+同じとみなす。どのプロセスにも読み込む sake 自身の DLL (kernelbase.dll) に関数を足すと、体験版の動きが同じでも全ての体験版で
+ページの単位で動くため。照らす相手はいつも基準の数なので、少しずつ増えても合わせて MEMORY_SLACK を超えれば落ちる
+(`--update` も、差がそれ以下の数は前の基準のまま残す)。番地がずれると動く PLACED と STEPS の数も、同じ形で小さい差だけを許す。
 
-  trial_bench.py check <docs/trials.tsv> <基準のディレクトリ> <出力のディレクトリ> [--update]
+<選ぶ体験版> は、sha を空白で区切ったもの。空か ALL なら全て、SAMPLE は一番軽い SAMPLED 本 (scripts/ci/affected.py trials が決める)。
+
+  trial_bench.py chosen <docs/trials.tsv> <基準のディレクトリ> <選ぶ体験版>
+      選んだ体験版の sha を一行ずつ出す。
+  trial_bench.py check <docs/trials.tsv> <基準のディレクトリ> <出力のディレクトリ> <選ぶ体験版> [--update]
       出力のディレクトリの <sha>.summary (summary の出力) と <sha>.seconds (実時間) を読み、基準と照らす。
       GITHUB_STEP_SUMMARY があれば、体験版ごとの表 (エンジン・年・終わり方・命令・画面・秒) をそこへ書く。
-  trial_bench.py steps|cross <docs/trials.tsv> <基準のディレクトリ> <sha か空> <share>
+  trial_bench.py steps|cross <docs/trials.tsv> <基準のディレクトリ> <選ぶ体験版> <share>
       動かす行 (sha・codepage・命令の数・screen・exe) を、長くかかるものからタブ区切りで出す。steps は継続ベンチ、cross は参照実行器
       との比較で、命令の数はその欄を share で割った頭。cross は全ての行に 1 以上 steps 以下の数が要る (読めない行があれば落ちる)。
 """
@@ -19,9 +26,37 @@
 import os
 import sys
 
+# ゲストのメモリの量の、同じとみなす差 (バイト)。一番小さい体験版の最大 (約 6.7 MB) の 1 %。
+MEMORY_SLACK = 64 * 1024
+
+
 def shown_only(key):
     """照らさない数 (実時間は機械で変わり、まだ無い関数の数は API の一覧だけで決まる)。"""
     return key.startswith("time.") or "_wall" in key or key == "missing.count"
+
+
+# sake 自身の DLL と表の番地がずれると、体験版の動きが同じでもわずかに動く数 (番地で引く表の当たり外れと、実行の切れ目で決まる) の、同じとみなす
+# 差 (基準に対する千分率)。
+PLACED = {"stat.jit.calls": 5, "stat.jit.links": 5}
+# 同じ理由で、翻訳したコードと通訳のどちらで動かすかが実行の切れ目で一、二命令ずつ移る数の、同じとみなす差 (命令の数)。
+STEP_SLACK = 16
+STEPS = {f"{scope}.{kind}" for scope in ("growth", "peak", "stat.jit") for kind in ("compiled", "interpreted")} | {"stat.jit.optimized_steps", "stat.fallback.short"}
+
+
+def same(key, expected, got):
+    """基準の数と測った数が同じか。ゲストのメモリの量は MEMORY_SLACK まで、PLACED の数は基準の千分のいくつか、STEPS の数は STEP_SLACK までの差を同じとみなす。"""
+    if key in STEPS and expected.isdigit() and got.isdigit():
+        return abs(int(expected) - int(got)) <= STEP_SLACK
+    if key in PLACED and expected.isdigit() and got.isdigit():
+        return abs(int(expected) - int(got)) * 1000 <= int(expected) * PLACED[key]
+    if key.endswith("guest_bytes") and expected.isdigit() and got.isdigit():
+        return abs(int(expected) - int(got)) <= MEMORY_SLACK
+    return expected == got
+
+
+def settled(before, got):
+    """書き直す基準。前の基準と同じとみなす数は前のまま残す。"""
+    return {key: before[key] if key in before and same(key, before[key], value) else value for key, value in got.items()}
 
 
 def parse_summary(text):
@@ -66,7 +101,7 @@ def compare(expected, got):
             problems.append(f"{key}: 基準 {expected[key]}、測った数に無い")
         elif key not in expected:
             problems.append(f"{key}: 基準に無い (測った数 {got[key]})")
-        elif expected[key] != got[key]:
+        elif not same(key, expected[key], got[key]):
             problems.append(f"{key}: 基準 {expected[key]} → {got[key]}")
     return problems
 
@@ -115,10 +150,26 @@ def longest_first(trials, baselines):
     return sorted(trials, key=lambda trial: -calls(trial))
 
 
-def rows(trials, steps, only, share=1):
-    """動かす行 (sha・codepage・命令の数・screen・exe) をタブ区切りで。命令の数は `steps` の欄 (steps か cross) を share で割った頭。
-    only が空でなければその sha だけ。"""
-    return [f"{t['sha']}\t{t['codepage']}\t{max(t[steps] // share, 1)}\t{t['screen']}\t{t['exe']}" for t in trials if not only or t["sha"] == only]
+# 選び方だけを変えたとき (台本や照らし方の変更) に、仕掛けが動くことを確かめる体験版の数。
+SAMPLED = 2
+SAMPLE = "SAMPLE"
+
+
+def chosen(trials, baselines, only):
+    """`only` (空白で区切った sha。空か ALL なら全て、SAMPLE は一番軽い SAMPLED 本) の選ぶ体験版。"""
+    names = set(only.split())
+    if not names or "ALL" in names:
+        return trials
+    if SAMPLE in names:
+        names |= {trial["sha"] for trial in longest_first(trials, baselines)[-SAMPLED:]}
+    if unknown := names - {SAMPLE} - {trial["sha"] for trial in trials}:
+        raise ValueError(f"docs/trials.tsv に無い体験版: {' '.join(sorted(unknown))}")
+    return [trial for trial in trials if trial["sha"] in names]
+
+
+def rows(trials, steps, share=1):
+    """動かす行 (sha・codepage・命令の数・screen・exe) をタブ区切りで。命令の数は `steps` の欄 (steps か cross) を share で割った頭。"""
+    return [f"{t['sha']}\t{t['codepage']}\t{max(t[steps] // share, 1)}\t{t['screen']}\t{t['exe']}" for t in trials]
 
 
 def check(trials, baselines, outputs, update):
@@ -144,7 +195,7 @@ def check(trials, baselines, outputs, update):
             failed = True
             continue
         if update:
-            write_table(baseline, got)
+            write_table(baseline, settled(before, got))
             print(f"updated   {baseline}")
             continue
         if not os.path.exists(baseline):
@@ -169,13 +220,16 @@ def check(trials, baselines, outputs, update):
 def main(argv):
     update = "--update" in argv
     args = [arg for arg in argv if arg != "--update"]
-    if len(args) == 5 and args[0] in ("steps", "cross"):
-        print("\n".join(rows(longest_first(read_trials(args[1]), args[2]), args[0], args[3], int(args[4]))))
+    if len(args) == 4 and args[0] == "chosen":
+        print("\n".join(trial["sha"] for trial in chosen(read_trials(args[1]), args[2], args[3])))
         return 0
-    if len(args) != 4 or args[0] != "check":
+    if len(args) == 5 and args[0] in ("steps", "cross"):
+        print("\n".join(rows(longest_first(chosen(read_trials(args[1]), args[2], args[3]), args[2]), args[0], int(args[4]))))
+        return 0
+    if len(args) != 5 or args[0] != "check":
         print(__doc__, file=sys.stderr)
         return 2
-    return check(read_trials(args[1]), args[2], args[3], update)
+    return check(chosen(read_trials(args[1]), args[2], args[4]), args[2], args[3], update)
 
 
 if __name__ == "__main__":

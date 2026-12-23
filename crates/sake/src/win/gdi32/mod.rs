@@ -9,6 +9,7 @@ pub mod colorref;
 pub mod api;
 mod arc;
 mod brushorigin;
+pub(in crate::win) mod buffer;
 mod charset;
 mod colorspace;
 mod dc;
@@ -29,6 +30,7 @@ pub mod object;
 pub(in crate::win) mod packed;
 pub mod palette;
 pub mod pen;
+mod pixelformat;
 pub mod regions;
 mod spare;
 pub use self::spare::Spare;
@@ -400,6 +402,8 @@ pub struct Gdi {
     pub(crate) font_reads: BTreeMap<kome::IoId, text::fontfile::FontRead>,
     /// 機械のフォントのファイル (プロセスの初めに [`text::system::load`] で読む。システムのフォントを名前で選ぶ)。
     pub(crate) system: Vec<text::sysface::FontFile>,
+    /// 点の文字の標準のフォント (プロセスの初めに [`text::raster::Rasters::load`] で読む)。
+    pub(in crate::win) rasters: text::raster::Rasters,
     /// スレッドの束ねる数 (GdiSetBatchLimit で替えたスレッドだけ)。
     batches: BTreeMap<ThreadId, u32>,
     /// ビットマップの覚え書きの大きさ (SetBitmapDimensionEx で覚えたものだけ)。
@@ -421,7 +425,7 @@ impl Default for Gdi {
         for (index, object) in stock_objects() {
             objects.insert(stock(index), object);
         }
-        Gdi { objects, handles: Handles::FIRST, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), displays: BTreeMap::new(), memfonts: Vec::new(), next_memfont: 1, font_reads: BTreeMap::new(), system: Vec::new(), batches: BTreeMap::new(), dimensions: BTreeMap::new(), profile_named: false, managed: BTreeSet::new(), tiles: BTreeMap::new(), font_list: crate::run::FontList::default() }
+        Gdi { objects, handles: Handles::FIRST, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), displays: BTreeMap::new(), memfonts: Vec::new(), next_memfont: 1, font_reads: BTreeMap::new(), system: Vec::new(), rasters: text::raster::Rasters::default(), batches: BTreeMap::new(), dimensions: BTreeMap::new(), profile_named: false, managed: BTreeSet::new(), tiles: BTreeMap::new(), font_list: crate::run::FontList::default() }
     }
 }
 
@@ -524,22 +528,6 @@ impl Gdi {
     #[must_use]
     pub const fn default_palette() -> Hgdi {
         stock(DEFAULT_PALETTE)
-    }
-
-    /// 論理パレットの項目。パレットでなければ `None`。
-    ///
-    /// # 契約
-    /// - 拒む: 論理パレットでなければ `None`
-    /// - 後: `handle` が論理パレットならその項目 @test(the_palette_scenario_translated_matches_windows)
-    #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, Hgdi) -> Option<&[u32]>)]
-    pub fn palette(&self, handle: Hgdi) -> Option<&[u32]> {
-        match self.objects.get(&handle) {
-            Some(Object::Palette(entries)) => Some(entries),
-            Some(Object::Dc(_) | Object::Bitmap(..) | Object::Brush(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
-        }
     }
 
     /// パレットを選んでいる DC があるか。
@@ -839,19 +827,6 @@ impl Gdi {
         }
     }
 
-    /// DIB の色表を書き換える。
-    ///
-    /// # 契約
-    /// - 拒む: DIB でなければ `None`
-    /// - 後: 書き換えられる DIB の色表を貸す @test(the_gdi_scenario_matches_windows)
-    /// - 変える: self.objects
-    pub fn palette_mut(&mut self, handle: Hgdi) -> Option<&mut Vec<Quad>> {
-        match self.objects.get_mut(&handle) {
-            Some(Object::Bitmap(Bitmap::Dib(dib), _)) => Some(&mut dib.palette),
-            Some(Object::Bitmap(Bitmap::Default | Bitmap::Device(_) | Bitmap::Artwork(_), _) | Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
-        }
-    }
-
     /// ブラシを選んでいる DC があるか。
     ///
     /// # 契約
@@ -879,7 +854,7 @@ impl crate::win::ctx::DllState for Gdi {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Gdi32`] の [`crate::win::api::Dll::tables`])。win/gdi32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 25] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 26] = [
     &api::APIS,
     &attrs::APIS,
     &charset::APIS,
@@ -891,6 +866,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 25] = [
     &object::APIS,
     &palette::APIS,
     &pen::APIS,
+    &pixelformat::APIS,
     &regions::APIS,
     &syspalette::APIS,
     &tile::APIS,

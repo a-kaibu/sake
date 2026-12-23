@@ -1,0 +1,31 @@
+//! windowscodecs の関数が止める、扱わない使い方。台帳 docs/apis.toml は列挙子の名前で照合する。
+
+cases! {
+    /// windowscodecs の、扱わない使い方。
+    WindowscodecsCase, Windowscodecs {
+        NotWicObject = "このインターフェイスの WIC の物でないポインタ",
+        ForeignSource = "ゲストが自分で作った IWICBitmapSource",
+        UnmeasuredInterface = "答えるか測っていない IID",
+        UnmeasuredFormat = "WIC が知っているが、画素の並びを測っていない形式",
+        FloatScaler = "答えが単精度の小数の形式になる大きさの変換 (16 ビットの灰色と 64 ビットの色の Fant)",
+        HugeScaler = "一辺が 2^24 画素を超える大きさの変換",
+        ForeignStream = "ゲストが自分で作った IStream",
+        AdriftStream = "絵の読み手が読み終えた所からの、今の位置を使う方法 (どこまで読むかを測っていない)",
+        ChangedFile = "デコーダーを作った後で中身か位置の変わった流れ",
+        UnmeasuredFile = "Windows の読み方を測っていない作りの絵のファイルと、読んでいない入れ物 (TIFF・ICO など)",
+        ReadCount = "読み足したか分からない写しの後の、0 でなかった最後のエラー",
+        UnwritableOut = "ファイルを読み終えた後で書けないと分かった出力先",
+        Metadata = "Windows の答えを測っていないメタデータの塊と名前",
+        EmptyFrame = "GIF の途中の絵を飛ばして終わりより後の番目を求める GetFrame (Windows は中身の無い絵を返す)",
+        SkippedPast = "メタデータの名前の並びの終わりを越える Skip (Windows は落ちる)",
+        EmbeddedJpeg = "流れの途中から始まる JPEG の、上の行へ戻る写し",
+        ColorProfile = "色のプロファイルを持つ絵の GetColorContexts",
+        FileThumbnail = "小さい絵を持つ絵の GetThumbnail",
+        FileStreamTimes = "ファイルの上の流れの Stat (ファイルの時刻を持たない)",
+        FileAccess = "読むだけでないアクセスで開くファイル",
+        UnopenableFile = "空のファイルと、無い・共有できないの他の理由で読めないファイル",
+        StreamSetTwice = "ファイルを読んでいる間に、別のスレッドが初期化した IWICStream",
+        UnmeasuredComponent = "画素の形式でない、登録された部品の情報",
+        UnmeasuredName = "印字できる ASCII でない字のある短い名前 (Windows は言葉として比べる)",
+    }
+}

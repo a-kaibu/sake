@@ -47,6 +47,7 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
   olepro32 は 0xCB で、oleaut32 が先なら 0、oleaut32 と ole32 が先なら変えない。その後に読み込む上の DLL の値は、七つと一緒に読み込まれる DLL から上の規則で
   決まる通り (guest/loaddx.golden、808、2026-12-22、3 回同じ)。
 - d2d1 はいつも 0 で、一緒に読み込まれるのは msvcrt だけ。dwrite はいつも 0x7A で、一緒に読み込まれるのは bcryptprimitives・msvcp_win・rpcrt4・ucrtbase (guest/loadd2d.golden、808、2026-12-22、3 回同じ)。
+- opengl32 は combase も shell32 も先に無ければ 2 (combase の初期化)、どちらか有って user32 が無ければ 0x36B7 (user32 の初期化)、他は変えない。shell32 だけが有るときは combase が無くても変えない (combase を一緒に読み込まない comctl32 や user32 だけのときは 2)。一緒に読み込まれるのは advapi32・combase・dxcore・gdi32・gdi32full・glu32・imm32・msvcp_win・msvcrt・rpcrt4・sechost・ucrtbase・user32・win32u (guest/loadgl.golden、CI の Windows、2026-12-22)。
 - comdlg32 は 0x7E で、comctl32 が先なら 2 (combase の初期化の値)、comctl32 と combase が先なら変えない (guest/loadcdlg.golden と guest/delaymods.golden の dialog、808、2026-12-22、2 回同じ)。 CI の Windows Server 2025 は wintypes も一緒に読み込み、msvfw32 が先なら変えない (scripts/ci/windows-2025/loadcdlg.diff)。
 - d3dcompiler_47 は、ucrtbase がまだ読み込まれていなければ 0、読み込まれていれば呼ぶ前の値のまま。一緒に読み込まれるのは cryptsp・msvcp_win・rpcrt4・ucrtbase (guest/loadd3dc.golden、CI の Windows Server 2025、2026-12-22、2 回同じ)。
 - d3d12 は、先に何が読み込まれていても 0 (自分が既に読み込まれているときだけ、呼ぶ前の値のまま)。一緒に読み込まれるのは msvcp_win・ucrtbase (guest/loadd12set.golden、CI の Windows Server 2025、2026-12-22、2 回同じ)。
@@ -678,6 +679,18 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - RTL_CRITICAL_SECTION_FLAG_NO_DEBUG_INFO (0x01000000) は DebugInfo を -1 のままにする。
 - 動的な回数の旗のあるセクションは、争って待つと回数が 100 を超えていれば 1 減り、100 以下なら変わらない。
 
+## 名前付きのパイプの同期の端 (guest/npname.golden・npstate.golden・npmessage.golden、CI の Windows、2026-12-23)
+
+- 名前は `\\.\pipe\` の下。`.`・`..`・空の部分を畳み、終わりの点と空白を捨て、大文字と小文字を区別しない。`\\?\` の名前は書いたまま。
+  260 文字以上の名前は ERROR_PATH_NOT_FOUND。
+- 二つ目からの CreateNamedPipeA は、数を使いきっていれば ERROR_PIPE_BUSY が先、FILE_FLAG_FIRST_PIPE_INSTANCE と向きの違い
+  (ERROR_ACCESS_DENIED) が後。CreateFileA は、流れない向き (ERROR_ACCESS_DENIED) が先、空きが無い (ERROR_PIPE_BUSY) が後。
+- SetNamedPipeHandleState の知らないビット (3 より大きい値) は、ハンドルを見る前に ERROR_INVALID_PARAMETER。権利の無い端は、切られた端
+  より先に ERROR_ACCESS_DENIED。自分の書いたものが読まれていない端を PIPE_NOWAIT にすると ERROR_PIPE_BUSY。
+- TransactNamedPipe は、置ける量を超えて書き、PIPE_NOWAIT の端でも返事を待つ。返事に読み残しがあれば ERROR_MORE_DATA。
+- DisconnectNamedPipe は読まれていないものを捨て、クライアントの端は ERROR_PIPE_NOT_CONNECTED になる。サーバーの端を閉じただけなら、
+  書いたものは読めて、その後は ERROR_BROKEN_PIPE。
+
 ## 地域の名前の関数 (guest/localesex.golden・lcdump.golden)
 
 - EnumSystemLocalesEx(LOCALE_WINDOWS | LOCALE_SUPPLEMENTAL): 913 の地域を列挙の順に、中立なら 0x11、特定なら 0x21 の
@@ -782,7 +795,7 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - スレッドの上限より下限が大きければ、下限の数だけ同時に動く。後から上限を下げても下限が効き、下限を 0 に戻すと上限に戻る。
 - 上限 0 は決まらない: スレッドが二つ残る置き場では二つ動き、一つに減らした後では一つも動かない。sake は扱わない。
 - 閉じた置き場では、動いている関数は続くが、閉じる前に頼んで始まっていない仕事も、後から頼んだ仕事も動かない (待つと戻らない)。
-- 組を片付けると、取り消しの関数は cancel が FALSE でも、もう動き終えた仕事や置いただけのタイマーと待ちにも呼ばれる。TrySubmitThreadpoolCallback の仕事と、先に閉じた物には呼ばれない。一つずつ、取り消しの関数、終わりの関数の順で、作った順に進む。
+- 組を片付けると、取り消しの関数は cancel が FALSE でも、もう動き終えた仕事や置いただけのタイマーと待ちにも呼ばれる。TrySubmitThreadpoolCallback の仕事と、先に閉じた物には呼ばれない。一つずつ、取り消しの関数、終わりの関数の順で、作った順に進む。終わりの関数は最後に手放したスレッドで動くので、動いているか取り出しかけの仕事では、置き場のスレッドが後になって、そちらで並んで呼ばれることもある (2026-12-23 の 02:20Z の run)。
 - IsThreadpoolTimerSet は、一度きりのタイマーが動いた後も TRUE。SetThreadpoolTimerEx の答えは、まだ来ていない期限があったかで、動いた後は FALSE。取り消して待つと期限も外れる (取り消さずに待てば残る)。
 - タイマーの期限 0 と過ぎた時刻はすぐに動く。間隔より関数が長ければ重なって動く。
 - 待ちは一度だけ動く。期限 0 でも、合図された対象は合図 (0) として受け、合図を取る。置き直すと前の対象の合図は取られない。済んだが動いていない分が二つあれば、それぞれの答えが順に渡る。
@@ -831,6 +844,8 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
   `.` か `..` の名前は現在の所からだけ。中にディレクトリを含む名前は並びの全てで探す。
 - WideCharToMultiByte の既定の変換 (1252) は、表に無い文字の一部を似た文字のバイトにする (U+0100 は `A`)。全ての単位の表は
   guest/bestfit.golden で、他は `?`。組のサロゲートは `?` 二つ。user32 の CopyAcceleratorTableA でも、全ての単位で同じ結果になる。
+- 1252 の変換 (guest/western.golden、CI の Windows): 旗の決まりは 932 と同じ。U+0080〜U+009F のうち 1252 に文字のある所と代用の単位は既定の文字。文字の無いバイト 81・8D・8F・90・9D は同じ値の単位と行き来し、MB_ERR_INVALID_CHARS でも誤りにならない。
+  MB_COMPOSITE は 60 個の文字を基底の文字と記号に分ける (Unicode では分かれない Ø・ø も O・o と U+0338 になる)。
 
 ## 関数の入口の機械語 (guest/apistub.golden、808、2026-12-21、体験版 0b71)
 

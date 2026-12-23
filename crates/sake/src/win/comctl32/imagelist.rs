@@ -10,6 +10,8 @@
 //!   ビットマップ。帯は横に 4 枚ずつ並ぶ。
 //! - 最後のエラーは、プロセスで初めて並びを作ったときだけ 0 にする。他は変えない。
 
+pub(super) mod drawing;
+pub(super) mod making;
 #[cfg(kani)]
 mod proofs;
 
@@ -24,6 +26,8 @@ use crate::win::comctl32::{Comctl32, needs};
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::gdi32::Hgdi;
+use crate::win::gdi32::draw::{Grain, Share};
+use crate::win::gdi32::surface::Depth;
 use crate::win::gdi32::packed::{self, Coding, Header};
 use crate::win::pixels::read_le;
 use crate::win::state;
@@ -72,12 +76,31 @@ pub(super) struct List {
     size: [u32; 2],
     /// 画像の数。
     count: u32,
+    /// 帯が持てる画像の数。
+    capacity: u32,
+    /// 帯を伸ばすときに増やす数 (流れから読んだ並びは `None`)。
+    grow: Option<u32>,
+    /// 色の帯の画素の形。
+    grain: Grain,
     /// 背景の色。
     background: u32,
     /// 色の帯。
     image: Hgdi,
     /// マスクの帯。
     mask: Option<Hgdi>,
+    /// まだ画像を足していない DIB セクションの並びか (初めて足すと最後のエラーが変わる)。
+    untouched: bool,
+    /// 色表を混ぜた色 (16 色と 256 色の帯。`None` は一度も混ぜていない、全て黒の色表)。
+    blend: Option<Blend>,
+}
+
+/// 並びが覚える、混ぜた色表の作り方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Blend {
+    /// 混ぜた前の色 (色なしは CLR_NONE)。
+    fore: u32,
+    /// 混ぜた割合。
+    share: Share,
 }
 
 /// 流れの見出し。
@@ -408,8 +431,12 @@ pub(in crate::win) fn read_returned(ctx: &mut Ctx<'_, '_, Comctl32>, mut reading
         return ask(ctx, reading);
     }
     let image = reading.image.ok_or(state("画像の並びの色の帯"))?;
-    let list = List { size: head.size, count: head.count, background: head.background, image, mask: reading.mask };
-    let first = !ctx.dll().listed;
+    let grain = match head.kind {
+        Kind::Device => Grain::Screen,
+        Kind::SectionMasked | Kind::Section => Grain::Section(Depth::Rgb32),
+    };
+    let list = List { size: head.size, count: head.count, capacity: head.capacity, grow: None, grain, background: head.background, image, mask: reading.mask, untouched: false, blend: None };
+    let first = !std::mem::replace(&mut ctx.dll_mut().listed, true);
     let handle = ctx.dll_mut().insert_list(list).ok_or(End::Limit(kome::Resource::Objects))?;
     if first {
         ctx.set_last_error(WinError::SUCCESS)?;
@@ -443,7 +470,6 @@ impl Comctl32 {
     fn insert_list(&mut self, list: List) -> Option<u32> {
         let handle = next_list(self.lists.last_key_value().map(|(last, _)| *last))?;
         self.lists.insert(handle, list);
-        self.listed = true;
         Some(handle)
     }
 }
@@ -493,6 +519,9 @@ fn image_list_read(ctx: &mut Ctx<'_, '_, Comctl32>, (stream,): (u32,)) -> Result
 fn image_list_destroy(ctx: &mut Ctx<'_, '_, Comctl32>, (handle,): (u32,)) -> Result<Reply, End> {
     let Some(list) = list_of(ctx, "ImageList_Destroy", handle)? else { return Ok(Reply::Return(FALSE)) };
     ctx.dll_mut().lists.remove(&handle);
+    if ctx.dll().lists.is_empty() {
+        ctx.dll_mut().bench = (0, 0);
+    }
     for bitmap in [Some(list.image), list.mask].into_iter().flatten() {
         needs::delete_bitmap(ctx, bitmap)?;
     }

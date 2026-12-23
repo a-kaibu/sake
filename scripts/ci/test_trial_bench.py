@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""scripts/ci/trial_bench.py の試験: 数が基準と違えば (増えても減っても) 落ち、実時間とまだ無い関数の数は照らさず、--update で書き直す。"""
+"""scripts/ci/trial_bench.py の試験: 数が基準と違えば (増えても減っても) 落ち、実時間とまだ無い関数の数は照らさず、ゲストのメモリの量は決めた差までを同じとみなし、--update で書き直す。"""
 
 import os
 import sys
@@ -75,6 +75,43 @@ class TrialBenchTest(unittest.TestCase):
         self.assertEqual(self.run_check(update=True), 0)
         self.assertEqual(trial_bench.read_table(path)["steps.total"], "20")
 
+    def test_guest_memory_may_move_by_the_slack_from_the_baseline_and_no_further(self):
+        slack = trial_bench.MEMORY_SLACK
+        keys = ["peak.guest_bytes", "growth.guest_bytes", "stat.run.peak_guest_bytes"]
+        table = os.path.join(self.baselines, "abc.tsv")
+
+        def measure(moved, by):
+            self.write_summary(SUMMARY + "".join(f"{key} {11231232 + (by if key == moved else 0)}\n" for key in keys))
+
+        measure(None, 0)
+        self.run_check(update=True)
+        for key in keys:
+            for by, expected in [(4096, 0), (-4096, 0), (slack, 0), (-slack, 0), (slack + 1, 1), (-slack - 1, 1)]:
+                measure(key, by)
+                self.assertEqual(self.run_check(), expected, (key, by))
+        # 書き直しても、同じとみなす差では基準が動かない (少しずつの増えが積み重なって見えなくならない)。
+        measure(keys[0], slack)
+        self.assertEqual(self.run_check(update=True), 0)
+        self.assertEqual(trial_bench.read_table(table)[keys[0]], "11231232")
+        measure(keys[0], slack + 1)
+        self.assertEqual(self.run_check(update=True), 0)
+        self.assertEqual(trial_bench.read_table(table)[keys[0]], str(11231232 + slack + 1))
+
+    def test_only_guest_memory_has_slack(self):
+        self.write_summary(SUMMARY + "peak.host_bytes 100\nstat.kome.calls 100\n")
+        self.run_check(update=True)
+        for changed in ["peak.host_bytes 101\nstat.kome.calls 100\n", "peak.host_bytes 100\nstat.kome.calls 99\n"]:
+            self.write_summary(SUMMARY + changed)
+            self.assertEqual(self.run_check(), 1, changed)
+
+    def test_counts_that_follow_placement_may_move_a_little(self):
+        for key, by in [(key, 100_000 * per // 1000) for key, per in trial_bench.PLACED.items()] + [(key, trial_bench.STEP_SLACK) for key in trial_bench.STEPS]:
+            self.write_summary(SUMMARY + f"{key} 100000\n")
+            self.run_check(update=True)
+            for moved, expected in [(by, 0), (-by, 0), (by + 1, 1), (-by - 1, 1)]:
+                self.write_summary(SUMMARY + f"{key} {100000 + moved}\n")
+                self.assertEqual(self.run_check(), expected, (key, moved))
+
     def test_wall_times_are_not_compared(self):
         self.run_check(update=True)
         self.write_summary(SUMMARY.replace("time.total_ns 123", "time.total_ns 999").replace("frame_gap_wall.p50 77", "frame_gap_wall.p50 1"))
@@ -102,12 +139,22 @@ class TrialBenchTest(unittest.TestCase):
             trials = [{"sha": sha} for sha in ("new", "a", "b")]
             self.assertEqual([trial["sha"] for trial in trial_bench.longest_first(trials, folder)], ["b", "a", "new"])
 
+    def test_chosen_trials(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for sha, calls in (("a", 9), ("b", 10), ("c", 1)):
+                with open(os.path.join(folder, f"{sha}.tsv"), "w", encoding="utf-8") as file:
+                    file.write(f"# 数\t値\nstat.jit.calls\t{calls}\n")
+            trials = [{"sha": sha} for sha in ("a", "b", "c")]
+            for only, wanted in (("", "abc"), ("ALL", "abc"), ("b", "b"), ("c a", "ac"), ("SAMPLE", "ac"), ("SAMPLE b", "abc")):
+                self.assertEqual("".join(trial["sha"] for trial in trial_bench.chosen(trials, folder, only)), wanted, only)
+            with self.assertRaises(ValueError):
+                trial_bench.chosen(trials, folder, "a gone")
+
     def test_every_row_needs_a_cross_prefix_within_its_steps(self):
         trials = trial_bench.read_trials(self.trials)
-        self.assertEqual(trial_bench.rows(trials, "cross", ""), ["abc\t932\t50\t1280x720\tgame.exe"])
-        self.assertEqual(trial_bench.rows(trials, "steps", "abc"), ["abc\t932\t100\t1280x720\tgame.exe"])
-        self.assertEqual(trial_bench.rows(trials, "cross", "other"), [])
-        self.assertEqual([trial_bench.rows(trials, "cross", "", share)[0].split("\t")[2] for share in (4, 1000)], ["12", "1"])
+        self.assertEqual(trial_bench.rows(trials, "cross"), ["abc\t932\t50\t1280x720\tgame.exe"])
+        self.assertEqual(trial_bench.rows(trials, "steps"), ["abc\t932\t100\t1280x720\tgame.exe"])
+        self.assertEqual([trial_bench.rows(trials, "cross", share)[0].split("\t")[2] for share in (4, 1000)], ["12", "1"])
         for cross in ["no", "yes", "0", "101", ""]:
             with open(self.trials, "w", encoding="utf-8") as file:
                 file.write(TRIALS.replace("\t50\t", f"\t{cross}\t"))

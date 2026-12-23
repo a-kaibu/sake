@@ -158,7 +158,7 @@ const TEST_PARTS: [(&str, &str); 2] = [("lint", "-p sake-lint"), ("product", "--
 pub(crate) const TESTS_TXT: &str = "docs/tests.txt";
 /// 本物の Arm の Linux だけにある試験の一覧と、その名前の始まり、照合する台本とその行。
 const TESTS_ARM64: &str = "docs/tests-arm64.txt";
-const ARM64_ONLY: &str = "sake-linux::arm64 arm64::native::";
+const ARM64_ONLY: [&str; 2] = ["sake-linux::arm64 arm64::native::", "sake-linux::files record::native::"];
 const ARM64_SH: &str = "scripts/ci/arm64-linux.sh";
 const ARM64_LISTED: &str = "| LC_ALL=C sort | diff docs/tests-arm64.txt -\n";
 
@@ -187,8 +187,8 @@ fn listed_tests(repo: &Repo, report: &mut Report) {
     }
     for (list, here) in [(TESTS_TXT, false), (TESTS_ARM64, true)] {
         for (at, line) in repo.text(list).lines().enumerate() {
-            if line.starts_with(ARM64_ONLY) != here {
-                report.add(list, at.saturating_add(1), format!("Arm の機械だけの試験 (`{ARM64_ONLY}`) は {TESTS_ARM64} に、他の試験は {TESTS_TXT} に置く"));
+            if ARM64_ONLY.iter().any(|only| line.starts_with(only)) != here {
+                report.add(list, at.saturating_add(1), format!("Arm の機械だけの試験 ({ARM64_ONLY:?}) は {TESTS_ARM64} に、他の試験は {TESTS_TXT} に置く"));
             }
         }
     }
@@ -244,10 +244,13 @@ fn every_test_listed(repo: &Repo, report: &mut Report, listed: &[&str]) {
     }
 }
 
-/// crates/sake/src のファイルの、そのファイルの試験のモジュール (`<名前>/tests.rs` か、ファイルの中の `mod tests {`) の
+/// crate の src の下のファイル `relative` (src からの相対) の、そのファイルの試験のモジュール (`<名前>/tests.rs` か、ファイルの中の `mod tests {`) の
 /// モジュールのパス (`win::pixels::tests`)。試験のモジュールでなければ `None`。
-fn unit_test_module(path: &str, text: &str) -> Option<String> {
-    let relative = path.strip_prefix("crates/sake/src/")?.strip_suffix(".rs")?;
+fn unit_test_module(relative: &str, text: &str) -> Option<String> {
+    let relative = relative.strip_suffix(".rs")?;
+    if relative == "tests" {
+        return Some(String::from("tests"));
+    }
     if let Some(parent) = relative.strip_suffix("/tests") {
         return Some(format!("{}::tests", parent.replace('/', "::")));
     }
@@ -261,14 +264,23 @@ fn unit_test_module(path: &str, text: &str) -> Option<String> {
     Some(format!("{}::tests", module.replace('/', "::")))
 }
 
-/// crates/sake の単体試験 (`<名前>/tests.rs` と、ファイルの中の `mod tests {` の後の `#[test]` の関数) も、どれも
-/// docs/tests.txt にある (足し忘れを CI の試験の照合より先に見つける)。
+/// src/lib.rs の無い crate の単体試験の名前が、crate の名前の後に付ける実行ファイルの名前 (`::bin/sake`。Cargo.toml の `[[bin]]`)。
+fn binary_name(repo: &Repo, krate: &str) -> String {
+    let text = repo.text(&format!("crates/{krate}/Cargo.toml"));
+    let named = text.split_once("[[bin]]").and_then(|(_, rest)| rest.lines().find_map(|line| line.strip_prefix("name = \"")?.strip_suffix('"')));
+    format!("::bin/{}", named.unwrap_or(krate))
+}
+
+/// どの crate の単体試験も (`<名前>/tests.rs` と、ファイルの中の `mod tests {` の後の `#[test]` の関数)
+/// docs/tests.txt にある (crate を足したときも。足し忘れを CI の試験の照合より先に見つける)。
 fn unit_tests_listed(repo: &Repo, report: &mut Report, listed: &[&str]) {
-    for (path, text) in repo.under("crates/sake/src/", ".rs") {
-        let Some(module) = unit_test_module(path, text) else { continue };
+    for (path, text) in repo.under("crates/", ".rs") {
+        let Some((krate, relative)) = path.strip_prefix("crates/").and_then(|rest| rest.split_once("/src/")) else { continue };
+        let Some(module) = unit_test_module(relative, text) else { continue };
         // ファイルの中の試験のモジュールは `mod tests {` の行より後だけを見る。
         let start = if path.ends_with("/tests.rs") { 0 } else { text.lines().position(|line| line == "mod tests {").unwrap_or(0) };
-        unlisted_tests(report, listed, path, text, start, &format!("sake {module}::"));
+        let binary = if repo.has(&format!("crates/{krate}/src/lib.rs")) { String::new() } else { binary_name(repo, krate) };
+        unlisted_tests(report, listed, path, text, start, &format!("{krate}{binary} {module}::"));
     }
 }
 
@@ -307,11 +319,16 @@ fn unlisted_tests(report: &mut Report, listed: &[&str], path: &str, text: &str, 
     let lines: Vec<&str> = text.lines().collect();
     for (at, line) in lines.iter().enumerate().skip(start) {
         // ファイルの根の試験 (prefix が空白で終わる) は字下げの無いものだけ (字下げのものは macro が作るモジュールの中)。
-        if line.trim() != "#[test]" || (prefix.ends_with(' ') && line.starts_with(' ')) {
+        // `mod tests {` の中の試験は字下げしてある。字下げの無い行は、文字列に書いたソースの例。
+        if line.trim() != "#[test]" || (prefix.ends_with(' ') && line.starts_with(' ')) || (start > 0 && *line == "#[test]") {
             continue;
         }
         let next = lines.get(at.saturating_add(1)).map_or("", |next| next.trim());
         let Some(name) = next.strip_prefix("fn ").and_then(|rest| rest.split('(').next()) else { continue };
+        // 宣言マクロの型紙の名前 (`$name`) は試験の名前でない。
+        if name.starts_with('$') {
+            continue;
+        }
         let wanted = format!("{prefix}{name}");
         if !listed.contains(&wanted.as_str()) {
             report.add(path, at.saturating_add(2), format!("試験 {wanted} が {TESTS_TXT} に無い"));
@@ -377,8 +394,8 @@ const HOT_DEV_DEPS: [&str; 4] = ["iced-x86", "sake-lint", "syn", "proc-macro2"];
 const INTERPRETER: [&str; 3] = ["wasmi", "wasmi_core", "wasmi_ir"];
 /// 実行器の作り方: 最適化し、自己検査を外し、単位をまたぐ呼び出しを埋め込めるように一つの単位で作る。
 const INTERPRETER_PROFILE: &str = "opt-level = 2\ndebug-assertions = false\ncodegen-units = 1\n";
-/// 実行器の命令の回し方。末尾の呼び出しの最適化に頼る既定の形は、その最適化が効かないビルドでスタックがあふれる。
-const INTERPRETER_LOOP: &str = "wasmi = { version = \"2.0\", features = [\"simd\", \"portable-dispatch\"] }";
+/// 実行器の release の作り方。
+const INTERPRETER_UNIT: &str = "codegen-units = 1\n";
 /// z3 への問いの終わり (ビット列用の解き方 qfbv)。
 const SMT_CHECK: &str = "const CHECK: &str = \"(check-sat-using qfbv)\\n\";";
 /// z3 を呼ぶ試験の道具。
@@ -399,9 +416,9 @@ fn fast_tests(repo: &Repo, report: &mut Report) {
         if !workspace.contains(&format!("[profile.test.package.{name}]\n{INTERPRETER_PROFILE}")) {
             report.add(WORKSPACE_TOML, 1, format!("{name} を試験で速い形に作っていない ([profile.test.package.{name}] の opt-level = 2・debug-assertions = false・codegen-units = 1)"));
         }
-    }
-    if !workspace.contains(INTERPRETER_LOOP) {
-        report.add(WORKSPACE_TOML, 1, format!("wasmi の命令の回し方が輪に決まっていない (`{INTERPRETER_LOOP}`)"));
+        if !workspace.contains(&format!("[profile.release.package.{name}]\n{INTERPRETER_UNIT}")) {
+            report.add(WORKSPACE_TOML, 1, format!("{name} を release で一つの単位で作っていない (命令を読む関数を輪に埋め込めず、体験版と性能の数が 4 倍重くなる。[profile.release.package.{name}] の codegen-units = 1)"));
+        }
     }
     let smt = repo.text(crate::ssa::SMT_RS);
     if !smt.contains(SMT_CHECK) {
@@ -440,6 +457,7 @@ pub(crate) const TEST_BUDGET: Rule = Rule {
         |repo| repo.edit(TESTS_ARM64, |_| String::new()),
         |repo| repo.edit(ARM64_SH, |text| text.replace("diff docs/tests-arm64.txt -", "cat")),
         |repo| repo.append(TESTS_TXT, "sake-linux::arm64 arm64::native::this_machine_answers_like_sake\n"),
+        |repo| repo.append(TESTS_TXT, "sake-linux::files record::native::this_arm_machine_is_recorded\n"),
         |repo| repo.edit("crates/sake/tests/reclaim.rs", |text| text.replace(&["fn a_reused_host", "_does_not_give_an_old_completion_to_a_new_run("].concat(), "fn renamed(")),
         |repo| repo.edit(TESTS_TXT, |text| format!("zzz last\n{text}")),
         |repo| repo.edit(TESTS_TXT, |text| text.replace("sake::translated_api translated_api::the_muldiv_scenario", "sake::translated translated_api::the_muldiv_scenario")),
@@ -449,13 +467,15 @@ pub(crate) const TEST_BUDGET: Rule = Rule {
         |repo| repo.append("crates/sake/tests/exportsdm.rs", "#[test]\nfn root_test_not_listed() {}\n"),
         |repo| repo.append("crates/sake/tests/window.rs", "#[test]\nfn not_listed() {}\n"),
         |repo| repo.edit("crates/sake/src/win/pixels.rs", |text| text.replace("    fn masks_from_words_take_contiguous_fields(", "    fn masks_renamed_and_not_listed(")),
+        |repo| repo.append("crates/sake-image/src/convert/tests.rs", "#[test]\nfn not_listed() {}\n"),
+        |repo| repo.edit("crates/sake-cli/src/linux/input.rs", |text| text.replace("fn random_bytes_differ(", "fn random_bytes_not_listed(")),
         |repo| repo.edit("crates/sake/src/win/kernel32/nls/tests.rs", |text| text.replace("fn the_table_matches_the_golden(", "fn the_table_not_listed(")),
         |repo| repo.edit(WORKSPACE_TOML, |text| text.replace("[profile.test.package.iced-x86]\nopt-level = 2", "[profile.test.package.iced-x86]\nopt-level = 0")),
         |repo| repo.edit(WORKSPACE_TOML, |text| text.replace("[profile.test.package.sake-lint]\nopt-level = 2\n", "")),
         |repo| repo.edit(WORKSPACE_TOML, |text| text.replace("[profile.test.package.wasmi_ir]\nopt-level = 2\n", "[profile.test.package.wasmi_ir]\n")),
         |repo| repo.edit(WORKSPACE_TOML, |text| text.replace("[profile.test.package.wasmi_core]\nopt-level = 2\ndebug-assertions = false\n", "[profile.test.package.wasmi_core]\nopt-level = 2\n")),
         |repo| repo.edit(WORKSPACE_TOML, |text| text.replace("codegen-units = 1\n[profile.test.package.wasmi_ir]", "[profile.test.package.wasmi_ir]")),
-        |repo| repo.edit(WORKSPACE_TOML, |text| text.replace(", \"portable-dispatch\"", "")),
+        |repo| repo.edit(WORKSPACE_TOML, |text| text.replace("[profile.release.package.wasmi_ir]\ncodegen-units = 1\n", "")),
         |repo| repo.edit(crate::ssa::SMT_RS, |text| text.replace("float::asked(&out, CHECK)", "float::asked(&out, \"(check-sat)\\n\")")),
         |repo| repo.edit(SMT_HARNESS, |text| text.replace("queries.chunks(size)", "queries.chunks(queries.len().max(1))")),
     ],

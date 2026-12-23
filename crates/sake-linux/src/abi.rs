@@ -148,6 +148,70 @@ impl Abi {
         }
     }
 
+    /// 開くときの旗の、この CPU の値と i386 の値の読み替え。逆向きも同じ読み替えになる。
+    ///
+    /// # 契約
+    /// - 後: Arm64 は `O_DIRECTORY`・`O_NOFOLLOW` (ビット 14・15) と `O_DIRECT`・`O_LARGEFILE` (ビット 16・17) を入れ替えた値。i386 は `flags` @kani(linux_open_flags) @test(sake-linux abi::tests::open_flags_change_places)
+    ///
+    /// 篩型で絞らない: 旗はどの値でも (ゲストが決める)
+    #[must_use]
+    #[flux_rs::spec(fn(Self, u32) -> u32)]
+    pub const fn open_flags(self, flags: u32) -> u32 {
+        match self {
+            Abi::I386 => flags,
+            Abi::Arm64 => flags & !0o740_000 | flags >> 2 & 0o140_000 | (flags & 0o140_000) << 2,
+        }
+    }
+
+    /// 開くときに、いつも付く旗 (i386 の値)。
+    ///
+    /// # 契約
+    /// - 後: 64 ビットのプロセスなら `O_LARGEFILE`、32 ビットなら無い @test(sake-linux::arm64 arm64::programs_end_like_linux)
+    ///
+    /// 篩型で絞らない: 旗の組で、大きさとしては使わない
+    #[must_use]
+    #[flux_rs::spec(fn(Self) -> u32)]
+    pub const fn opens_large(self) -> u32 {
+        match self.width() {
+            AddrWidth::Bits32 => 0,
+            AddrWidth::Bits64 => 0o100_000,
+        }
+    }
+
+    /// 引数で渡された `long` の値。
+    ///
+    /// # 契約
+    /// - 後: 幅の桁の、符号つきの値 @test(sake-linux abi::tests::positions_are_read_at_the_width_of_the_process)
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+    #[must_use]
+    #[flux_rs::spec(fn(Self, u64) -> i64)]
+    pub fn signed(self, argument: u64) -> i64 {
+        match self.width() {
+            AddrWidth::Bits32 => i64::from(low32(argument).cast_signed()),
+            AddrWidth::Bits64 => argument.cast_signed(),
+        }
+    }
+
+    /// 引数で渡された 64 ビットの位置。32 ビットのプロセスは、下の半分と上の半分を二つの引数で渡す。
+    ///
+    /// # 契約
+    /// - 後: i386 は二つの引数を合わせた値、Arm64 は一つ目の引数だけの値 @test(sake-linux abi::tests::positions_are_read_at_the_width_of_the_process)
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+    #[must_use]
+    #[flux_rs::spec(fn(Self, [u64; 2]) -> i64)]
+    pub const fn position(self, [first, second]: [u64; 2]) -> i64 {
+        match self.width() {
+            AddrWidth::Bits32 => {
+                let [a, b, c, d, ..] = first.to_le_bytes();
+                let [e, f, g, h, ..] = second.to_le_bytes();
+                i64::from_le_bytes([a, b, c, d, e, f, g, h])
+            }
+            AddrWidth::Bits64 => first.cast_signed(),
+        }
+    }
+
     /// C の `long` のバイト数。
     ///
     /// # 契約
@@ -214,6 +278,22 @@ mod tests {
         let reached = [(0, 0), (end, 0), (end - 1, 1), (end - 1, 2), (end + 1, 0), (1 << 56, 1), (u64::MAX, 1), (0, u64::MAX)].map(|(at, len)| Abi::Arm64.reaches(at, len));
         assert_eq!(reached, [true, true, true, false, false, false, false, false]);
         assert!(Abi::I386.reaches(u64::from(u32::MAX), u64::from(u32::MAX)));
+    }
+
+    #[test]
+    fn open_flags_change_places() {
+        // (Arm64 の fcntl.h の O_DIRECTORY・O_NOFOLLOW・O_DIRECT・O_LARGEFILE と、i386 のもの)
+        let pairs = [(0o40_000, 0o200_000), (0o100_000, 0o400_000), (0o200_000, 0o40_000), (0o400_000, 0o100_000), (0o2_003_777, 0o2_003_777)];
+        for (own, common) in pairs {
+            assert_eq!((Abi::Arm64.open_flags(own), Abi::Arm64.open_flags(common), Abi::I386.open_flags(own)), (common, own, own));
+        }
+    }
+
+    #[test]
+    fn positions_are_read_at_the_width_of_the_process() {
+        let (low, high) = (0xFFFF_FFFE, 1);
+        assert_eq!([Abi::I386, Abi::Arm64].map(|abi| (abi.signed(low), abi.position([low, high]))), [(-2, 0x1_FFFF_FFFE), (0xFFFF_FFFE, 0xFFFF_FFFE)]);
+        assert_eq!((Abi::Arm64.signed(u64::MAX), Abi::Arm64.position([u64::MAX, 0])), (-1, -1));
     }
 
     #[test]

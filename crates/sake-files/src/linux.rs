@@ -4,7 +4,7 @@ use crate::name::Name;
 use crate::path::{Move, Replace};
 use crate::store::Store;
 use crate::tree::{End, Last, NodeId, WRITE};
-use crate::{Answer, Failure, Files, Path, Refusal};
+use crate::{Answer, Case, Failure, Files, Path, Refusal};
 
 /// 最後の区切りの名前。名前でなければ `other` で断る。長すぎる名前の理由は、その名前を探すときまで取っておく (内側の答え)。
 ///
@@ -16,6 +16,7 @@ fn plain(last: Last, other: Refusal) -> Answer<Answer<Name>> {
         Last::Named(name) => Ok(Ok(name)),
         Last::Long(refusal) => Ok(Err(refusal.into())),
         Last::Here | Last::Up | Last::Root => Err(other.into()),
+        Last::Program => Err(Failure::Unmeasured(Case::Processes)),
     }
 }
 
@@ -67,6 +68,7 @@ impl<S: Store> Files<S> {
             Last::Up => return Err(Refusal::NotEmpty.into()),
             Last::Root => return Err(Refusal::Busy.into()),
             Last::Long(refusal) => return Err(refusal.into()),
+            Last::Program => return Err(Failure::Unmeasured(Case::Processes)),
         };
         let id = found.node.ok_or(Failure::Refused(Refusal::NoEntry))?;
         self.tree.removable(found.parent, id, self.identity)?;

@@ -103,25 +103,20 @@ const fn interface(face: Face) -> &'static Interface {
     }
 }
 
-/// CoCreateInstance の作り手: 新しいフィルタグラフの `iid` のポインタ。
+/// 新しいフィルタグラフの IGraphBuilder (ゲストの quartz.dll が音楽のために作る)。
 ///
 /// # 契約
-/// - 拒む: フィルタグラフが答えない IID なら `None` で、何も作らない。測っていない IID と、作れない COM の区画なら `End`
-/// - 後: 参照 1 の新しいフィルタグラフの、`iid` の面のポインタ @test(sake::guests comgraph::the_default_host_matches_windows)
+/// - 拒む: 作れない COM の区画なら `End`
+/// - 後: 参照 1 の新しいフィルタグラフの IGraphBuilder @test(sake::guests graphmidi::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 区画を作る途中で止まる
 ///
-/// 篩型で絞らない: IID はどのバイト列でも (比べるだけ)
-#[flux_rs::spec(fn(&mut Ctx<Quartz>, &str, [u8; 16]) -> Result<Option<u32>, End>)]
-pub(in crate::win) fn activate(ctx: &mut Ctx<'_, '_, Quartz>, api: &'static str, iid: [u8; 16]) -> Result<Option<u32>, End> {
-    match wanted(iid).map_err(|case| unsupported(api, case))? {
-        Wanted::Refused => Ok(None),
-        Wanted::Face(face) => {
-            let addr = ctx.com_object(interface(face))?;
-            ctx.dll_mut().graphs.insert(face, addr, Graph::default());
-            Ok(Some(addr))
-        }
-    }
+/// 篩型で絞らない: 引数が無い
+#[flux_rs::spec(fn(&mut Ctx<Quartz>) -> Result<u32, End>)]
+pub(super) fn music_builder(ctx: &mut Ctx<'_, '_, Quartz>) -> Result<u32, End> {
+    let addr = ctx.com_object(interface(Face::Builder))?;
+    ctx.dll_mut().graphs.insert(Face::Builder, addr, Graph::default());
+    Ok(addr)
 }
 
 /// IUnknown::QueryInterface。

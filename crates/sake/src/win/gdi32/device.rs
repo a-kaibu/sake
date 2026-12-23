@@ -220,21 +220,17 @@ fn readable(device: &Device, bits: u32) -> Result<dibits::Image<'static>, Gdi32C
     let stride = crate::guest::host_len(layout.stride());
     let width = crate::guest::host_len(device.width);
     let mut rows = Vec::with_capacity(crate::guest::host_len(layout.bytes()));
-    for (y, row) in device.pixels.chunks(width.max(1)).enumerate().rev() {
+    if device.format == Format::Screen {
+        for row in device.every_raw().chunks(width.max(1)).rev() {
+            rows.extend(row.iter().flat_map(|raw| raw.to_le_bytes()));
+        }
+        return Ok(dibits::Image { store: dibits::Store::Host(rows), layout, palette });
+    }
+    for row in device.pixels.chunks(width.max(1)).rev() {
         let mut line = vec![0u8; stride];
         for (x, color) in row.iter().enumerate() {
-            match device.format {
-                Format::Screen => {
-                    let top = device.spare_of(y.saturating_mul(width).saturating_add(x));
-                    if let Some(slot) = line.get_mut(x.saturating_mul(4)..x.saturating_mul(4).saturating_add(4)) {
-                        slot.copy_from_slice(&[color.blue, color.green, color.red, top]);
-                    }
-                }
-                Format::Mono => {
-                    if *color == WHITE && let Some(byte) = line.get_mut(x / 8) {
-                        *byte |= 0x80u8 >> (x % 8);
-                    }
-                }
+            if *color == WHITE && let Some(byte) = line.get_mut(x / 8) {
+                *byte |= 0x80u8 >> (x % 8);
             }
         }
         rows.extend(line);
@@ -383,9 +379,10 @@ fn mono_bits(device: &Device) -> Vec<u8> {
 /// 篩型で絞らない: 整数を受け取らず、画素を並べるだけ
 #[flux_rs::spec(fn(&Device) -> Vec<u8>)]
 fn screen_bits(device: &Device) -> Vec<u8> {
-    let mut bytes = Vec::with_capacity(device.pixels.len().saturating_mul(4));
-    for (index, color) in device.pixels.iter().enumerate() {
-        bytes.extend_from_slice(&[color.blue, color.green, color.red, device.spare_of(index)]);
+    let raws = device.every_raw();
+    let mut bytes = Vec::with_capacity(raws.len().saturating_mul(4));
+    for raw in raws {
+        bytes.extend_from_slice(&raw.to_le_bytes());
     }
     bytes
 }

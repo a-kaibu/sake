@@ -598,6 +598,15 @@ domain = "最初の定数と数の全ての 32 ビットの値"
 
 [[check]]
 apis = [
+    "d3d11!ID3D11DeviceContext2::ClearDepthStencilView", "d3d11!ID3D11DeviceContext2::ClearRenderTargetView",
+    "d3d11!ID3D11DeviceContext2::ClearUnorderedAccessViewFloat",
+]
+clauses = []
+kani = "d3d11_unorm_is_nearest"
+domain = "全ての 32 ビットの単精度の値を 255 倍した整数。他の倍率は実機の出力だけ"
+
+[[check]]
+apis = [
     "d3d11!ID3D11DeviceContext2::CopyResource", "d3d11!ID3D11DeviceContext2::CopySubresourceRegion", "d3d11!ID3D11DeviceContext2::UpdateSubresource",
 ]
 clauses = []
@@ -653,15 +662,15 @@ apis = [
     "d3d8!IDirect3DCubeTexture8::GetPriority", "d3d8!IDirect3DCubeTexture8::GetPrivateData", "d3d8!IDirect3DCubeTexture8::GetType",
     "d3d8!IDirect3DCubeTexture8::PreLoad", "d3d8!IDirect3DCubeTexture8::QueryInterface", "d3d8!IDirect3DCubeTexture8::SetLOD",
     "d3d8!IDirect3DCubeTexture8::SetPriority", "d3d8!IDirect3DCubeTexture8::SetPrivateData", "d3d8!IDirect3DCubeTexture8::UnlockRect",
-    "d3d8!IDirect3DDevice8::BeginScene", "d3d8!IDirect3DDevice8::DeletePatch", "d3d8!IDirect3DDevice8::DeletePixelShader",
+    "d3d8!IDirect3DDevice8::BeginScene", "d3d8!IDirect3DDevice8::DeletePatch", "d3d8!IDirect3DDevice8::DrawRectPatch", "d3d8!IDirect3DDevice8::DrawTriPatch", "d3d8!IDirect3DDevice8::DeletePixelShader",
     "d3d8!IDirect3DDevice8::DeleteVertexShader", "d3d8!IDirect3DDevice8::EndScene", "d3d8!IDirect3DDevice8::GetAvailableTextureMem",
     "d3d8!IDirect3DDevice8::GetBackBuffer", "d3d8!IDirect3DDevice8::GetClipStatus", "d3d8!IDirect3DDevice8::GetCreationParameters",
     "d3d8!IDirect3DDevice8::GetDepthStencilSurface", "d3d8!IDirect3DDevice8::GetDirect3D", "d3d8!IDirect3DDevice8::GetGammaRamp",
     "d3d8!IDirect3DDevice8::GetInfo", "d3d8!IDirect3DDevice8::GetPaletteEntries", "d3d8!IDirect3DDevice8::GetPixelShaderFunction",
     "d3d8!IDirect3DDevice8::GetRenderTarget", "d3d8!IDirect3DDevice8::GetVertexShaderDeclaration", "d3d8!IDirect3DDevice8::GetVertexShaderFunction",
     "d3d8!IDirect3DDevice8::Present", "d3d8!IDirect3DDevice8::QueryInterface", "d3d8!IDirect3DDevice8::ResourceManagerDiscardBytes",
-    "d3d8!IDirect3DDevice8::SetClipStatus", "d3d8!IDirect3DDevice8::SetCursorProperties", "d3d8!IDirect3DDevice8::SetGammaRamp",
-    "d3d8!IDirect3DDevice8::SetPaletteEntries", "d3d8!IDirect3DDevice8::SetRenderTarget", "d3d8!IDirect3DDevice8::ShowCursor",
+    "d3d8!IDirect3DDevice8::SetClipStatus", "d3d8!IDirect3DDevice8::SetGammaRamp",
+    "d3d8!IDirect3DDevice8::SetPaletteEntries", "d3d8!IDirect3DDevice8::SetRenderTarget", "d3d8!IDirect3DDevice8::SetCursorPosition", "d3d8!IDirect3DDevice8::SetCursorProperties", "d3d8!IDirect3DDevice8::GetFrontBuffer", "d3d8!IDirect3DDevice8::ShowCursor",
     "d3d8!IDirect3DDevice8::TestCooperativeLevel", "d3d8!IDirect3DDevice8::ValidateDevice", "d3d8!IDirect3DIndexBuffer8::FreePrivateData",
     "d3d8!IDirect3DIndexBuffer8::GetDevice", "d3d8!IDirect3DIndexBuffer8::GetPriority", "d3d8!IDirect3DIndexBuffer8::GetPrivateData",
     "d3d8!IDirect3DIndexBuffer8::GetType", "d3d8!IDirect3DIndexBuffer8::Lock", "d3d8!IDirect3DIndexBuffer8::PreLoad",
@@ -994,6 +1003,7 @@ apis = [
     "dwrite!IDWriteFactory::CreateRenderingParams",
     "dwrite!IDWriteFactory::CreateTextFormat",
     "dwrite!IDWriteFactory::GetSystemFontCollection",
+    "dwrite!IDWriteFactory::GetSystemFontFallback",
     "dwrite!IDWriteFontFace::GetDesignGlyphMetrics",
     "dwrite!IDWriteFontFace::GetGlyphRunOutline",
     "dwrite!IDWriteFontFace::TryGetFontTable",
@@ -1013,19 +1023,31 @@ domain = "IID と面の対応。ゲストの読み書きは guest/dw*.c の縦�
 
 [[check]]
 apis = [
+    "dwrite!IDWriteFactory1::CreateCustomRenderingParams",
+    "dwrite!IDWriteFactory2::CreateCustomRenderingParams",
+    "dwrite!IDWriteFactory3::CreateCustomRenderingParams",
+    "dwrite!IDWriteFactory::CreateCustomRenderingParams",
+    "dwrite!IDWriteFactory::CreateGdiCompatibleTextLayout",
+    "dwrite!IDWriteFactory::CreateTextLayout",
+    "dwrite!IDWriteTextFormat::SetIncrementalTabStop",
+    "dwrite!IDWriteTextLayout1::SetCharacterSpacing",
+    "dwrite!IDWriteTextLayout::GetMaxHeight",
+    "dwrite!IDWriteTextLayout::GetMaxWidth",
+    "dwrite!IDWriteTextLayout::SetFontSize",
+    "dwrite!IDWriteTextLayout::SetMaxHeight",
+    "dwrite!IDWriteTextLayout::SetMaxWidth",
+]
+clauses = []
+kani = "dwrite_float_ranges"
+domain = "小数の引数の範囲と単精度の比較の一致。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
     "dwrite!IDWriteFactory1::CreateCustomRenderingParams", "dwrite!IDWriteFactory2::CreateCustomRenderingParams", "dwrite!IDWriteFactory3::CreateCustomRenderingParams", "dwrite!IDWriteFactory::CreateCustomRenderingParams", "dwrite!IDWriteRenderingParams::GetRenderingMode",
 ]
 clauses = []
 kani = "dwrite_params_ranges"
 domain = "受ける値の組と、古い並びの描画の方法。ゲストの読み書きは guest/dw*.c の縦断試験"
-
-[[check]]
-apis = [
-    "dwrite!IDWriteFactory1::CreateCustomRenderingParams", "dwrite!IDWriteFactory2::CreateCustomRenderingParams", "dwrite!IDWriteFactory3::CreateCustomRenderingParams", "dwrite!IDWriteFactory::CreateCustomRenderingParams", "dwrite!IDWriteTextFormat::SetIncrementalTabStop",
-]
-clauses = []
-kani = "dwrite_float_ranges"
-domain = "小数の引数の範囲と単精度の比較の一致。ゲストの読み書きは guest/dw*.c の縦断試験"
 
 [[check]]
 apis = [
@@ -1041,6 +1063,15 @@ domain = "家族の分け方の番号。ゲストの読み書きは guest/dw*.c 
 
 [[check]]
 apis = [
+    "dwrite!IDWriteFactory4::TranslateColorGlyphRun",
+    "dwrite!IDWriteFactory::TranslateColorGlyphRun",
+]
+clauses = []
+kani = "dwrite_color_tables"
+domain = "色の表の有無と答え。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
     "dwrite!IDWriteFactory::AddRef",
     "dwrite!IDWriteFont::AddRef",
     "dwrite!IDWriteFont::CreateFontFace",
@@ -1049,6 +1080,7 @@ apis = [
     "dwrite!IDWriteFontFace::AddRef",
     "dwrite!IDWriteFontFace::GetFiles",
     "dwrite!IDWriteFontFaceReference::AddRef",
+    "dwrite!IDWriteFontFallback::AddRef",
     "dwrite!IDWriteFontFamily::AddRef",
     "dwrite!IDWriteFontFamily::GetFontCollection",
     "dwrite!IDWriteFontFile::AddRef",
@@ -1129,6 +1161,7 @@ apis = [
     "dwrite!IDWriteFontCollection::Release",
     "dwrite!IDWriteFontFace::Release",
     "dwrite!IDWriteFontFaceReference::Release",
+    "dwrite!IDWriteFontFallback::Release",
     "dwrite!IDWriteFontFamily::Release",
     "dwrite!IDWriteFontFile::Release",
     "dwrite!IDWriteFontList::Release",
@@ -1252,6 +1285,8 @@ apis = [
     "dwrite!IDWriteLocalizedStrings::GetStringLength",
     "dwrite!IDWriteTextFormat::GetFontFamilyNameLength",
     "dwrite!IDWriteTextFormat::GetLocaleNameLength",
+    "dwrite!IDWriteTextLayout::GetFontFamilyNameLength",
+    "dwrite!IDWriteTextLayout::GetLocaleNameLength",
 ]
 clauses = []
 kani = "dwrite_name_lengths"
@@ -1307,6 +1342,46 @@ apis = [
 clauses = []
 kani = "dwrite_lent_tables"
 domain = "渡した表の探し方。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFallback::MapCharacters",
+]
+clauses = []
+kani = "dwrite_fallback_characters"
+domain = "16 ビットの単位からの文字。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFallback::MapCharacters",
+]
+clauses = []
+kani = "dwrite_fallback_groups"
+domain = "文字の範囲の組の引き方。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFallback::MapCharacters",
+]
+clauses = []
+kani = "dwrite_fallback_lacks"
+domain = "書体の持たない文字の引き方。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFallback::MapCharacters",
+]
+clauses = []
+kani = "dwrite_fallback_links"
+domain = "続く文字のつながり方。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFallback::QueryInterface",
+]
+clauses = []
+kani = "dwrite_fallback_ids"
+domain = "IID と面の対応。ゲストの読み書きは guest/dw*.c の縦断試験"
 
 [[check]]
 apis = [
@@ -1396,6 +1471,8 @@ apis = [
     "dwrite!IDWriteLocalizedStrings::GetString",
     "dwrite!IDWriteTextFormat::GetFontFamilyName",
     "dwrite!IDWriteTextFormat::GetLocaleName",
+    "dwrite!IDWriteTextLayout::GetFontFamilyName",
+    "dwrite!IDWriteTextLayout::GetLocaleName",
 ]
 clauses = []
 kani = "dwrite_name_copy"
@@ -1486,11 +1563,132 @@ domain = "読む値と返すレジスタ。ゲストの読み書きは guest/dw*
 
 [[check]]
 apis = [
+    "dwrite!IDWriteTextFormat::QueryInterface",
+]
+clauses = []
+kani = "dwrite_layout_ids"
+domain = "IID と面の対応。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
     "dwrite!IDWriteTextFormat::SetTrimming",
 ]
 clauses = []
 kani = "dwrite_trimming_ranges"
 domain = "受ける切り方の組。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextLayout1::GetCharacterSpacing",
+    "dwrite!IDWriteTextLayout1::SetCharacterSpacing",
+    "dwrite!IDWriteTextLayout::GetDrawingEffect",
+    "dwrite!IDWriteTextLayout::GetFontCollection",
+    "dwrite!IDWriteTextLayout::GetFontFamilyName",
+    "dwrite!IDWriteTextLayout::GetFontFamilyNameLength",
+    "dwrite!IDWriteTextLayout::GetFontSize",
+    "dwrite!IDWriteTextLayout::GetFontStretch",
+    "dwrite!IDWriteTextLayout::GetFontStyle",
+    "dwrite!IDWriteTextLayout::GetFontWeight",
+    "dwrite!IDWriteTextLayout::GetInlineObject",
+    "dwrite!IDWriteTextLayout::GetLocaleName",
+    "dwrite!IDWriteTextLayout::GetLocaleNameLength",
+    "dwrite!IDWriteTextLayout::GetStrikethrough",
+    "dwrite!IDWriteTextLayout::GetTypography",
+    "dwrite!IDWriteTextLayout::GetUnderline",
+    "dwrite!IDWriteTextLayout::SetDrawingEffect",
+    "dwrite!IDWriteTextLayout::SetFontCollection",
+    "dwrite!IDWriteTextLayout::SetFontFamilyName",
+    "dwrite!IDWriteTextLayout::SetFontSize",
+    "dwrite!IDWriteTextLayout::SetFontStretch",
+    "dwrite!IDWriteTextLayout::SetFontStyle",
+    "dwrite!IDWriteTextLayout::SetFontWeight",
+    "dwrite!IDWriteTextLayout::SetInlineObject",
+    "dwrite!IDWriteTextLayout::SetLocaleName",
+    "dwrite!IDWriteTextLayout::SetStrikethrough",
+    "dwrite!IDWriteTextLayout::SetUnderline",
+]
+clauses = []
+kani = "dwrite_layout_spans"
+domain = "範囲の値の変更と、位置の値と範囲。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextLayout1::SetCharacterSpacing",
+    "dwrite!IDWriteTextLayout::SetDrawingEffect",
+    "dwrite!IDWriteTextLayout::SetFontCollection",
+    "dwrite!IDWriteTextLayout::SetFontFamilyName",
+    "dwrite!IDWriteTextLayout::SetFontSize",
+    "dwrite!IDWriteTextLayout::SetFontStretch",
+    "dwrite!IDWriteTextLayout::SetFontStyle",
+    "dwrite!IDWriteTextLayout::SetFontWeight",
+    "dwrite!IDWriteTextLayout::SetInlineObject",
+    "dwrite!IDWriteTextLayout::SetLocaleName",
+    "dwrite!IDWriteTextLayout::SetStrikethrough",
+    "dwrite!IDWriteTextLayout::SetTypography",
+    "dwrite!IDWriteTextLayout::SetUnderline",
+]
+clauses = []
+kani = "dwrite_layout_extents"
+domain = "受ける範囲。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextLayout2::GetMetrics",
+    "dwrite!IDWriteTextLayout3::GetLineMetrics",
+    "dwrite!IDWriteTextLayout::GetClusterMetrics",
+    "dwrite!IDWriteTextLayout::GetLineMetrics",
+    "dwrite!IDWriteTextLayout::GetMetrics",
+]
+clauses = []
+kani = "dwrite_layout_wrapping"
+domain = "折り返しの方法と切り詰め、右から読む文字。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextLayout3::GetLineMetrics",
+    "dwrite!IDWriteTextLayout::GetClusterMetrics",
+    "dwrite!IDWriteTextLayout::GetLineMetrics",
+]
+clauses = []
+kani = "dwrite_break_mandatory"
+domain = "必ず折り返す分類と、付く文字。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextLayout3::GetLineMetrics",
+    "dwrite!IDWriteTextLayout::GetClusterMetrics",
+    "dwrite!IDWriteTextLayout::GetLineMetrics",
+]
+clauses = []
+kani = "dwrite_line_roles"
+domain = "空白のまとまりの役目。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextLayout::GetClusterMetrics",
+    "dwrite!IDWriteTextLayout::GetMetrics",
+]
+clauses = []
+kani = "dwrite_typeset_characters"
+domain = "字を描かない文字と異体字の選択。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextLayout::GetClusterMetrics",
+]
+clauses = []
+kani = "dwrite_cluster_flags"
+domain = "まとまりの長さと印の語。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextLayout::SetDrawingEffect",
+    "dwrite!IDWriteTextLayout::SetFontCollection",
+    "dwrite!IDWriteTextLayout::SetInlineObject",
+]
+clauses = []
+kani = "dwrite_layout_grips"
+domain = "範囲の持つ参照の差。ゲストの読み書きは guest/dw*.c の縦断試験"
 
 [[check]]
 apis = [
@@ -2095,16 +2293,76 @@ kani = "user_scroll_set_empty"
 domain = "任意の縦横の範囲と大きさ"
 
 [[check]]
+apis = ["comctl32!ImageList_Add", "comctl32!ImageList_Create", "comctl32!ImageList_SetIconSize"]
+clauses = []
+kani = "imagelist_expanse"
+domain = "8 ビットの枠の数と大きさ"
+
+[[check]]
+apis = ["comctl32!ImageList_Add", "comctl32!ImageList_Create"]
+clauses = []
+kani = "imagelist_room"
+domain = "画像の数が持てる数以下の、任意の数"
+
+[[check]]
+apis = ["comctl32!ImageList_Add", "comctl32!ImageList_Remove", "comctl32!ImageList_SetBkColor", "comctl32!ImageList_Draw", "comctl32!ImageList_DrawEx"]
+clauses = []
+kani = "imagelist_places"
+domain = "8 ビットの番号と大きさ"
+
+[[check]]
+apis = ["comctl32!ImageList_Create", "comctl32!ImageList_Read", "comctl32!ImageList_Destroy", "comctl32!ImageList_GetBkColor", "comctl32!ImageList_GetIconSize", "comctl32!ImageList_GetImageCount", "comctl32!ImageList_GetImageInfo"]
+clauses = []
+kani = "imagelist_handles"
+domain = "任意の 32 ビットの最も大きいハンドルと、並びの無い場合"
+
+[[check]]
+apis = ["comctl32!ImageList_Create", "comctl32!ImageList_SetBkColor", "comctl32!ImageList_Draw", "comctl32!ImageList_DrawEx"]
+clauses = []
+kani = "imagelist_flags"
+domain = "任意の 32 ビットの印と背景の色"
+
+[[check]]
+apis = ["comctl32!ImageList_Draw", "comctl32!ImageList_DrawEx"]
+clauses = []
+kani = "gdi_mixed"
+domain = "5 ビットと 8 ビットの成分の任意の二つの画素と、二つの割合"
+
+[[check]]
+apis = ["comctl32!ImageList_Draw", "comctl32!ImageList_DrawEx"]
+clauses = []
+kani = "imagelist_bench_grown"
+domain = "任意の二つの大きさ"
+
+[[check]]
+apis = ["comctl32!ImageList_Draw", "comctl32!ImageList_DrawEx"]
+clauses = []
+kani = "imagelist_blend_kept"
+domain = "任意の覚えた色表・前の色・割合"
+
+[[check]]
+apis = ["comctl32!ImageList_Draw", "comctl32!ImageList_DrawEx"]
+clauses = []
+kani = "imagelist_inside"
+domain = "0 以上の任意の位置と、任意の大きさと帯"
+
+[[check]]
+apis = ["comctl32!ImageList_Draw", "comctl32!ImageList_DrawEx"]
+clauses = []
+kani = "imagelist_speckled"
+domain = "任意の位置・画素・前の色"
+
+[[check]]
+apis = ["comctl32!ImageList_Draw", "comctl32!ImageList_DrawEx"]
+clauses = []
+kani = "imagelist_ways"
+domain = "任意の印と背景の色"
+
+[[check]]
 apis = ["comctl32!ImageList_GetImageInfo"]
 clauses = []
 kani = "imagelist_cell"
 domain = "16 ビットの番号と 8 ビットの大きさ"
-
-[[check]]
-apis = ["comctl32!ImageList_Read", "comctl32!ImageList_Destroy", "comctl32!ImageList_GetBkColor", "comctl32!ImageList_GetIconSize", "comctl32!ImageList_GetImageCount", "comctl32!ImageList_GetImageInfo"]
-clauses = []
-kani = "imagelist_handles"
-domain = "任意の 32 ビットの最も大きいハンドルと、並びの無い場合"
 
 [[check]]
 apis = ["comctl32!ImageList_Read"]
@@ -2251,13 +2509,7 @@ kani = "d3d11_sample_counts"
 domain = "標本の表の三つの値と、全ての 32 ビットの数"
 
 [[check]]
-apis = ["d3d11!ID3D11DeviceContext2::ClearDepthStencilView", "d3d11!ID3D11DeviceContext2::ClearRenderTargetView"]
-clauses = []
-kani = "d3d11_unorm_is_nearest"
-domain = "全ての 32 ビットの単精度の値を 255 倍した整数。他の倍率は実機の出力だけ"
-
-[[check]]
-apis = ["d3d11!ID3D11DeviceContext2::ClearRenderTargetView"]
+apis = ["d3d11!ID3D11DeviceContext2::ClearRenderTargetView", "d3d11!ID3D11DeviceContext2::ClearUnorderedAccessViewFloat"]
 clauses = []
 kani = "d3d11_half_truncates"
 domain = "全ての 32 ビットの単精度の値"
@@ -2265,8 +2517,26 @@ domain = "全ての 32 ビットの単精度の値"
 [[check]]
 apis = ["d3d11!ID3D11DeviceContext2::ClearRenderTargetView"]
 clauses = []
+kani = "d3d11_sint_truncates"
+domain = "全ての 32 ビットの単精度の値を 16 ビットの符号つきの整数に"
+
+[[check]]
+apis = ["d3d11!ID3D11DeviceContext2::ClearRenderTargetView"]
+clauses = []
 kani = "d3d11_uint8_truncates"
-domain = "全ての 32 ビットの単精度の値"
+domain = "全ての 32 ビットの単精度の値を 8 ビットの整数に"
+
+[[check]]
+apis = ["d3d11!ID3D11DeviceContext2::ClearRenderTargetView"]
+clauses = []
+kani = "d3d11_uint_truncates"
+domain = "全ての 32 ビットの単精度の値を 16 ビットの整数に"
+
+[[check]]
+apis = ["d3d11!ID3D11DeviceContext2::ClearUnorderedAccessViewUint"]
+clauses = []
+kani = "d3d11_raw_keeps_low_bits"
+domain = "全ての 32 ビットの値と幅"
 
 [[check]]
 apis = ["d3d11!ID3D11DeviceContext2::Map", "d3d11!ID3D11DeviceContext2::Unmap"]
@@ -2401,6 +2671,24 @@ kani = "d3d12_places_follow_the_version"
 domain = "任意の三つの番地・塊の版・頼む版"
 
 [[check]]
+apis = ["d3d8!IDirect3DDevice8::GetRasterStatus", "d3d9!IDirect3DDevice9::GetRasterStatus"]
+clauses = []
+kani = "d3d9_raster_wraps"
+domain = "毎秒 64 枚の走査線の位置。無い鎖と書き込みは guest/d3d9state.c の縦断試験"
+
+[[check]]
+apis = ["d3d8!IDirect3DDevice8::ProcessVertices"]
+clauses = []
+kani = "fixed3d_layouts"
+domain = "全ての頂点の形の、欄の数とバイト数。変換した値は guest/d3d8process.c の縦断試験"
+
+[[check]]
+apis = ["d3d8!IDirect3DDevice8::SetCursorProperties"]
+clauses = []
+kani = "d3d8_cursor_spots"
+domain = "絵の中の指す所と画素が、写した後も中にあること。絵と答えは guest/d3d8cursor.c の縦断試験"
+
+[[check]]
 apis = ["d3d9!Direct3DCreate9"]
 clauses = []
 kani = "d3d9_versions"
@@ -2525,12 +2813,6 @@ apis = ["d3d9!IDirect3DDevice9::GetFVF", "d3d9!IDirect3DDevice9::GetVertexDeclar
 clauses = []
 kani = "d3d9_layout_round_trip"
 domain = "据えた頂点の並びを覚える三語の往復。据え方ごとの答えは guest/d3d9own.c の縦断試験"
-
-[[check]]
-apis = ["d3d9!IDirect3DDevice9::GetRasterStatus"]
-clauses = []
-kani = "d3d9_raster_wraps"
-domain = "毎秒 64 枚の走査線の位置。無い鎖と書き込みは guest/d3d9state.c の縦断試験"
 
 [[check]]
 apis = ["d3d9!IDirect3DDevice9::SetDialogBoxMode"]
@@ -2773,6 +3055,12 @@ kani = "d3dx_signs"
 domain = "任意の単精度のビットと旗"
 
 [[check]]
+apis = ["ddraw!DirectDrawCreate", "ddraw!DirectDrawCreateEx"]
+clauses = []
+kani = "ddraw_two_guids_name_the_display"
+domain = "全ての GUID"
+
+[[check]]
 apis = ["ddraw!DirectDrawCreateClipper"]
 clauses = []
 kani = "ddraw_clipper_refusals"
@@ -2791,10 +3079,34 @@ kani = "ddraw_enumerate_flags"
 domain = "旗の全ての 32 ビットの値"
 
 [[check]]
+apis = ["ddraw!GetSurfaceFromDC", "ddraw!IDirect3D2::AddRef", "ddraw!IDirect3D2::QueryInterface", "ddraw!IDirect3D3::AddRef", "ddraw!IDirect3D3::QueryInterface", "ddraw!IDirect3D7::AddRef", "ddraw!IDirect3D7::QueryInterface", "ddraw!IDirect3D::AddRef", "ddraw!IDirect3D::QueryInterface", "ddraw!IDirect3DDevice7::GetDirect3D", "ddraw!IDirect3DDevice7::SetRenderTarget", "ddraw!IDirect3DTexture2::AddRef", "ddraw!IDirect3DTexture2::QueryInterface", "ddraw!IDirect3DTexture::AddRef", "ddraw!IDirect3DTexture::QueryInterface", "ddraw!IDirectDraw2::AddRef", "ddraw!IDirectDraw2::EnumSurfaces", "ddraw!IDirectDraw2::QueryInterface", "ddraw!IDirectDraw4::AddRef", "ddraw!IDirectDraw4::EnumSurfaces", "ddraw!IDirectDraw4::GetSurfaceFromDC", "ddraw!IDirectDraw7::AddRef", "ddraw!IDirectDraw7::EnumSurfaces", "ddraw!IDirectDraw7::GetSurfaceFromDC", "ddraw!IDirectDraw::AddRef", "ddraw!IDirectDraw::EnumSurfaces", "ddraw!IDirectDraw::QueryInterface", "ddraw!IDirectDrawGammaControl::AddRef", "ddraw!IDirectDrawGammaControl::QueryInterface", "ddraw!IDirectDrawSurface2::AddAttachedSurface", "ddraw!IDirectDrawSurface2::AddRef", "ddraw!IDirectDrawSurface2::EnumAttachedSurfaces", "ddraw!IDirectDrawSurface2::GetAttachedSurface", "ddraw!IDirectDrawSurface2::GetClipper", "ddraw!IDirectDrawSurface2::GetDDInterface", "ddraw!IDirectDrawSurface2::SetClipper", "ddraw!IDirectDrawSurface2::SetPalette", "ddraw!IDirectDrawSurface3::AddAttachedSurface", "ddraw!IDirectDrawSurface3::AddRef", "ddraw!IDirectDrawSurface3::EnumAttachedSurfaces", "ddraw!IDirectDrawSurface3::GetAttachedSurface", "ddraw!IDirectDrawSurface3::GetClipper", "ddraw!IDirectDrawSurface3::GetDDInterface", "ddraw!IDirectDrawSurface3::SetClipper", "ddraw!IDirectDrawSurface3::SetPalette", "ddraw!IDirectDrawSurface4::AddAttachedSurface", "ddraw!IDirectDrawSurface4::AddRef", "ddraw!IDirectDrawSurface4::EnumAttachedSurfaces", "ddraw!IDirectDrawSurface4::GetAttachedSurface", "ddraw!IDirectDrawSurface4::GetClipper", "ddraw!IDirectDrawSurface4::GetDDInterface", "ddraw!IDirectDrawSurface4::SetClipper", "ddraw!IDirectDrawSurface4::SetPalette", "ddraw!IDirectDrawSurface7::AddAttachedSurface", "ddraw!IDirectDrawSurface7::AddRef", "ddraw!IDirectDrawSurface7::EnumAttachedSurfaces", "ddraw!IDirectDrawSurface7::GetAttachedSurface", "ddraw!IDirectDrawSurface7::GetClipper", "ddraw!IDirectDrawSurface7::GetDDInterface", "ddraw!IDirectDrawSurface7::SetClipper", "ddraw!IDirectDrawSurface7::SetPalette", "ddraw!IDirectDrawSurface::AddAttachedSurface", "ddraw!IDirectDrawSurface::AddRef", "ddraw!IDirectDrawSurface::EnumAttachedSurfaces", "ddraw!IDirectDrawSurface::GetAttachedSurface", "ddraw!IDirectDrawSurface::GetClipper", "ddraw!IDirectDrawSurface::SetClipper", "ddraw!IDirectDrawSurface::SetPalette"]
+clauses = []
+kani = "ddraw_lending_adds_one_reference"
+domain = "渡したインターフェイスの参照の数"
+
+[[check]]
+apis = ["ddraw!IDirect3D2::Release", "ddraw!IDirect3D3::Release", "ddraw!IDirect3D7::Release", "ddraw!IDirect3D::Release", "ddraw!IDirect3DTexture2::Release", "ddraw!IDirect3DTexture::Release", "ddraw!IDirectDraw2::Release", "ddraw!IDirectDraw4::Release", "ddraw!IDirectDraw7::Release", "ddraw!IDirectDraw::Release", "ddraw!IDirectDrawGammaControl::Release", "ddraw!IDirectDrawSurface2::Release", "ddraw!IDirectDrawSurface3::Release", "ddraw!IDirectDrawSurface4::Release", "ddraw!IDirectDrawSurface7::Release", "ddraw!IDirectDrawSurface::Release"]
+clauses = []
+kani = "ddraw_lending_adds_the_references"
+domain = "手放した後の参照の数"
+
+[[check]]
+apis = ["ddraw!IDirect3D7::CreateDevice", "ddraw!IDirectDraw2::Release", "ddraw!IDirectDraw4::Release", "ddraw!IDirectDraw7::Release", "ddraw!IDirectDraw::Release"]
+clauses = []
+kani = "ddraw_device_holds"
+domain = "装置の描く仕組みからの、持っている本体の参照の数"
+
+[[check]]
 apis = ["ddraw!IDirect3DDevice7::BeginScene", "ddraw!IDirect3DDevice7::EndScene"]
 clauses = []
 kani = "ddraw_scenes_open_and_close"
 domain = "シーンの中かからの答えと次の状態"
+
+[[check]]
+apis = ["ddraw!IDirect3DDevice7::DrawIndexedPrimitive", "ddraw!IDirect3DDevice7::DrawIndexedPrimitiveStrided", "ddraw!IDirect3DDevice7::DrawIndexedPrimitiveVB", "ddraw!IDirect3DDevice7::DrawPrimitiveStrided", "ddraw!IDirect3DDevice7::DrawPrimitiveVB", "ddraw!IDirectDrawSurface2::SetColorKey", "ddraw!IDirectDrawSurface3::SetColorKey", "ddraw!IDirectDrawSurface4::SetColorKey", "ddraw!IDirectDrawSurface7::SetColorKey", "ddraw!IDirectDrawSurface::SetColorKey"]
+clauses = []
+kani = "ddraw_keys_fit_the_pixel"
+domain = "全ての値と形式での、画素と比べるキー"
 
 [[check]]
 apis = ["ddraw!IDirect3DDevice7::DrawPrimitive"]
@@ -2815,9 +3127,9 @@ kani = "ddraw_hardware_transform"
 domain = "236 バイトの全ての値"
 
 [[check]]
-apis = ["ddraw!IDirect3DDevice7::GetDirect3D", "ddraw!IDirectDrawSurface7::GetClipper", "ddraw!IDirectDrawSurface7::GetDDInterface", "ddraw!IDirectDrawSurface::GetClipper"]
+apis = ["ddraw!IDirect3DDevice7::GetDirect3D", "ddraw!IDirectDrawSurface2::GetClipper", "ddraw!IDirectDrawSurface2::GetDDInterface", "ddraw!IDirectDrawSurface2::GetPalette", "ddraw!IDirectDrawSurface3::GetClipper", "ddraw!IDirectDrawSurface3::GetDDInterface", "ddraw!IDirectDrawSurface3::GetPalette", "ddraw!IDirectDrawSurface4::GetClipper", "ddraw!IDirectDrawSurface4::GetDDInterface", "ddraw!IDirectDrawSurface4::GetPalette", "ddraw!IDirectDrawSurface7::GetClipper", "ddraw!IDirectDrawSurface7::GetDDInterface", "ddraw!IDirectDrawSurface7::GetPalette", "ddraw!IDirectDrawSurface::GetClipper", "ddraw!IDirectDrawSurface::GetPalette"]
 clauses = []
-kani = "ddraw_lending_adds_one_reference"
+kani = "ddraw_lending_adds_the_references"
 domain = "渡したオブジェクトの参照の数"
 
 [[check]]
@@ -2839,52 +3151,76 @@ kani = "ddraw_stage_writes"
 domain = "ステートの番号からの書くステート"
 
 [[check]]
-apis = ["ddraw!IDirectDraw7::CreateClipper", "ddraw!IDirectDraw7::CreatePalette"]
+apis = ["ddraw!IDirectDraw2::CreateClipper", "ddraw!IDirectDraw2::CreatePalette", "ddraw!IDirectDraw4::CreateClipper", "ddraw!IDirectDraw4::CreatePalette", "ddraw!IDirectDraw7::CreateClipper", "ddraw!IDirectDraw7::CreatePalette", "ddraw!IDirectDraw::CreateClipper", "ddraw!IDirectDraw::CreatePalette"]
 clauses = []
 kani = "ddraw_lending_adds_the_references"
 domain = "作ったものが持つ、作ったインターフェイスの参照の数"
 
 [[check]]
-apis = ["ddraw!IDirectDraw7::CreateSurface"]
+apis = ["ddraw!IDirectDraw2::CreateSurface", "ddraw!IDirectDraw4::CreateSurface", "ddraw!IDirectDraw7::CreateSurface", "ddraw!IDirectDraw::CreateSurface", "ddraw!IDirectDrawSurface2::GetCaps", "ddraw!IDirectDrawSurface2::GetSurfaceDesc", "ddraw!IDirectDrawSurface2::QueryInterface", "ddraw!IDirectDrawSurface3::GetCaps", "ddraw!IDirectDrawSurface3::GetSurfaceDesc", "ddraw!IDirectDrawSurface3::QueryInterface", "ddraw!IDirectDrawSurface4::GetCaps", "ddraw!IDirectDrawSurface4::GetSurfaceDesc", "ddraw!IDirectDrawSurface4::QueryInterface", "ddraw!IDirectDrawSurface7::GetCaps", "ddraw!IDirectDrawSurface7::GetSurfaceDesc", "ddraw!IDirectDrawSurface7::QueryInterface", "ddraw!IDirectDrawSurface::GetCaps", "ddraw!IDirectDrawSurface::GetSurfaceDesc", "ddraw!IDirectDrawSurface::QueryInterface"]
+clauses = []
+kani = "ddraw_faces_join"
+domain = "面と描画の全ての版と、任意の記述の大きさでの、記述の形と GetCaps の書く語の数"
+
+[[check]]
+apis = ["ddraw!IDirectDraw2::CreateSurface", "ddraw!IDirectDraw4::CreateSurface", "ddraw!IDirectDraw7::CreateSurface", "ddraw!IDirectDraw::CreateSurface"]
+clauses = []
+kani = "ddraw_mipmaps_end_at_one_pixel"
+domain = "全ての 32 ビットの辺での、ミップマップの段の数"
+
+[[check]]
+apis = ["ddraw!IDirectDraw2::CreateSurface", "ddraw!IDirectDraw4::CreateSurface", "ddraw!IDirectDraw7::CreateSurface", "ddraw!IDirectDraw::CreateSurface"]
 clauses = []
 kani = "ddraw_named_memory"
-domain = "面の性質の全ての 32 ビットの値からの場所の決め方"
+domain = "場所の旗からの、面の場所と矛盾"
 
 [[check]]
-apis = ["ddraw!IDirectDraw7::CreateSurface"]
+apis = ["ddraw!IDirectDraw2::CreateSurface", "ddraw!IDirectDraw4::CreateSurface", "ddraw!IDirectDraw7::CreateSurface", "ddraw!IDirectDraw::CreateSurface"]
 clauses = []
 kani = "ddraw_surface_kind"
-domain = "種類の旗の全ての 32 ビットの値からの種類の決め方"
+domain = "種類の旗からの、面の種類と矛盾"
 
 [[check]]
-apis = ["ddraw!IDirectDraw7::DuplicateSurface", "ddraw!IDirectDraw::DuplicateSurface"]
+apis = ["ddraw!IDirectDraw2::CreateSurface", "ddraw!IDirectDraw4::CreateSurface", "ddraw!IDirectDraw7::CreateSurface", "ddraw!IDirectDraw::CreateSurface"]
+clauses = []
+kani = "ddraw_surface_plans_are_consistent"
+domain = "全ての版と、任意の旗・性質・大きさ・段と裏の面の数での、作る面の大きさ・場所・組"
+
+[[check]]
+apis = ["ddraw!IDirectDraw2::DuplicateSurface", "ddraw!IDirectDraw4::DuplicateSurface", "ddraw!IDirectDraw7::DuplicateSurface", "ddraw!IDirectDraw::DuplicateSurface"]
 clauses = []
 kani = "ddraw_copies_hold_nothing"
 domain = "写しが本体の参照を持たないこと"
 
 [[check]]
-apis = ["ddraw!IDirectDraw7::EnumDisplayModes", "ddraw!IDirectDraw4::EnumDisplayModes", "ddraw!IDirectDraw2::EnumDisplayModes", "ddraw!IDirectDraw::EnumDisplayModes"]
+apis = ["ddraw!IDirectDraw2::EnumDisplayModes", "ddraw!IDirectDraw4::EnumDisplayModes", "ddraw!IDirectDraw7::EnumDisplayModes", "ddraw!IDirectDraw::EnumDisplayModes"]
 clauses = []
 kani = "ddraw_mode_flags"
 domain = "任意の旗で、レートを渡すかと拒む旗"
 
 [[check]]
-apis = ["ddraw!IDirectDraw7::GetDisplayMode", "ddraw!IDirectDraw4::GetDisplayMode", "ddraw!IDirectDraw2::GetDisplayMode", "ddraw!IDirectDraw::GetDisplayMode"]
+apis = ["ddraw!IDirectDraw2::EnumSurfaces", "ddraw!IDirectDraw4::EnumSurfaces", "ddraw!IDirectDraw7::EnumSurfaces", "ddraw!IDirectDraw::EnumSurfaces"]
+clauses = []
+kani = "ddraw_search_flags"
+domain = "任意の旗の求める列挙"
+
+[[check]]
+apis = ["ddraw!IDirectDraw2::GetAvailableVidMem", "ddraw!IDirect3D2::AddRef", "ddraw!IDirect3D2::QueryInterface", "ddraw!IDirect3D2::Release", "ddraw!IDirect3D3::AddRef", "ddraw!IDirect3D3::QueryInterface", "ddraw!IDirect3D3::Release", "ddraw!IDirect3D7::AddRef", "ddraw!IDirect3D7::QueryInterface", "ddraw!IDirect3D7::Release", "ddraw!IDirect3D::AddRef", "ddraw!IDirect3D::QueryInterface", "ddraw!IDirect3D::Release", "ddraw!IDirect3DTexture2::AddRef", "ddraw!IDirect3DTexture2::QueryInterface", "ddraw!IDirect3DTexture2::Release", "ddraw!IDirect3DTexture::AddRef", "ddraw!IDirect3DTexture::QueryInterface", "ddraw!IDirect3DTexture::Release", "ddraw!IDirectDraw2::AddRef", "ddraw!IDirectDraw2::QueryInterface", "ddraw!IDirectDraw2::Release", "ddraw!IDirectDraw4::AddRef", "ddraw!IDirectDraw4::Compact", "ddraw!IDirectDraw4::CreateClipper", "ddraw!IDirectDraw4::CreatePalette", "ddraw!IDirectDraw4::CreateSurface", "ddraw!IDirectDraw4::DuplicateSurface", "ddraw!IDirectDraw4::EnumDisplayModes", "ddraw!IDirectDraw4::EnumSurfaces", "ddraw!IDirectDraw4::FlipToGDISurface", "ddraw!IDirectDraw4::GetAvailableVidMem", "ddraw!IDirectDraw4::GetCaps", "ddraw!IDirectDraw4::GetDeviceIdentifier", "ddraw!IDirectDraw4::GetDisplayMode", "ddraw!IDirectDraw4::GetFourCCCodes", "ddraw!IDirectDraw4::GetGDISurface", "ddraw!IDirectDraw4::GetMonitorFrequency", "ddraw!IDirectDraw4::GetScanLine", "ddraw!IDirectDraw4::GetSurfaceFromDC", "ddraw!IDirectDraw4::GetVerticalBlankStatus", "ddraw!IDirectDraw4::Initialize", "ddraw!IDirectDraw4::QueryInterface", "ddraw!IDirectDraw4::Release", "ddraw!IDirectDraw4::RestoreAllSurfaces", "ddraw!IDirectDraw4::RestoreDisplayMode", "ddraw!IDirectDraw4::SetCooperativeLevel", "ddraw!IDirectDraw4::SetDisplayMode", "ddraw!IDirectDraw4::TestCooperativeLevel", "ddraw!IDirectDraw4::WaitForVerticalBlank", "ddraw!IDirectDraw7::AddRef", "ddraw!IDirectDraw7::Compact", "ddraw!IDirectDraw7::CreateClipper", "ddraw!IDirectDraw7::CreatePalette", "ddraw!IDirectDraw7::CreateSurface", "ddraw!IDirectDraw7::DuplicateSurface", "ddraw!IDirectDraw7::EnumDisplayModes", "ddraw!IDirectDraw7::EnumSurfaces", "ddraw!IDirectDraw7::EvaluateMode", "ddraw!IDirectDraw7::FlipToGDISurface", "ddraw!IDirectDraw7::GetAvailableVidMem", "ddraw!IDirectDraw7::GetCaps", "ddraw!IDirectDraw7::GetDeviceIdentifier", "ddraw!IDirectDraw7::GetDisplayMode", "ddraw!IDirectDraw7::GetFourCCCodes", "ddraw!IDirectDraw7::GetGDISurface", "ddraw!IDirectDraw7::GetMonitorFrequency", "ddraw!IDirectDraw7::GetScanLine", "ddraw!IDirectDraw7::GetSurfaceFromDC", "ddraw!IDirectDraw7::GetVerticalBlankStatus", "ddraw!IDirectDraw7::Initialize", "ddraw!IDirectDraw7::QueryInterface", "ddraw!IDirectDraw7::Release", "ddraw!IDirectDraw7::RestoreAllSurfaces", "ddraw!IDirectDraw7::RestoreDisplayMode", "ddraw!IDirectDraw7::SetCooperativeLevel", "ddraw!IDirectDraw7::SetDisplayMode", "ddraw!IDirectDraw7::StartModeTest", "ddraw!IDirectDraw7::TestCooperativeLevel", "ddraw!IDirectDraw7::WaitForVerticalBlank", "ddraw!IDirectDraw::AddRef", "ddraw!IDirectDraw::QueryInterface", "ddraw!IDirectDraw::Release", "ddraw!IDirectDrawGammaControl::AddRef", "ddraw!IDirectDrawGammaControl::QueryInterface", "ddraw!IDirectDrawGammaControl::Release"]
+clauses = []
+kani = "ddraw_faces_lead_to_their_core"
+domain = "版の番地から、方法の働く本体を引くこと"
+
+[[check]]
+apis = ["ddraw!IDirectDraw2::GetDisplayMode", "ddraw!IDirectDraw4::GetDisplayMode", "ddraw!IDirectDraw7::GetDisplayMode", "ddraw!IDirectDraw::GetDisplayMode"]
 clauses = []
 kani = "ddraw_mode_words"
 domain = "32 ビットの任意の縦横と周波数の記述の語の位置と、記述の二つの形"
 
 [[check]]
-apis = ["ddraw!IDirectDraw7::QueryInterface", "ddraw!IDirectDraw2::QueryInterface", "ddraw!IDirectDraw4::QueryInterface", "ddraw!IDirectDraw::QueryInterface"]
+apis = ["ddraw!IDirectDraw2::QueryInterface", "ddraw!IDirectDraw4::QueryInterface", "ddraw!IDirectDraw7::QueryInterface", "ddraw!IDirectDraw::QueryInterface"]
 clauses = []
 kani = "ddraw_older_faces_are_apart"
 domain = "版ごとに一つのインターフェイスの番地の置き場"
-
-[[check]]
-apis = ["ddraw!IDirectDraw7::Release"]
-clauses = []
-kani = "ddraw_device_holds"
-domain = "装置の描く仕組みからの、持っている本体の参照の数"
 
 [[check]]
 apis = ["ddraw!IDirectDraw::EnumDisplayModes", "ddraw!IDirectDraw2::EnumDisplayModes", "ddraw!IDirectDraw4::EnumDisplayModes", "ddraw!IDirectDraw7::EnumDisplayModes"]
@@ -2893,16 +3229,130 @@ kani = "ddraw_next_mode"
 domain = "全ての大きさの絞り込みと全ての開始の番号での次のモード。記述の読み書きと呼び返しを除く"
 
 [[check]]
-apis = ["ddraw!IDirectDrawSurface7::Blt"]
+apis = ["ddraw!IDirectDrawGammaControl::GetGammaRamp", "ddraw!IDirectDrawGammaControl::SetGammaRamp"]
+clauses = []
+kani = "ddraw_identity_ramp"
+domain = "明るさを変えない表の中身"
+
+[[check]]
+apis = ["ddraw!IDirectDrawPalette::GetEntries", "ddraw!IDirectDrawPalette::SetEntries"]
+clauses = []
+kani = "ddraw_palette_spans_stay_inside"
+domain = "全ての色数・始まり・数での、受ける範囲"
+
+[[check]]
+apis = ["ddraw!IDirectDrawPalette::SetEntries"]
+clauses = []
+kani = "ddraw_palette_keeps_black_and_white"
+domain = "全ての性質と番号での、書き換えられる項目"
+
+[[check]]
+apis = ["ddraw!IDirectDrawSurface2::AddAttachedSurface", "ddraw!IDirectDrawSurface2::AddOverlayDirtyRect", "ddraw!IDirectDrawSurface2::AddRef", "ddraw!IDirectDrawSurface2::Blt", "ddraw!IDirectDrawSurface2::BltBatch", "ddraw!IDirectDrawSurface2::BltFast", "ddraw!IDirectDrawSurface2::DeleteAttachedSurface", "ddraw!IDirectDrawSurface2::EnumAttachedSurfaces", "ddraw!IDirectDrawSurface2::EnumOverlayZOrders", "ddraw!IDirectDrawSurface2::Flip", "ddraw!IDirectDrawSurface2::GetAttachedSurface", "ddraw!IDirectDrawSurface2::GetBltStatus", "ddraw!IDirectDrawSurface2::GetCaps", "ddraw!IDirectDrawSurface2::GetClipper", "ddraw!IDirectDrawSurface2::GetColorKey", "ddraw!IDirectDrawSurface2::GetDC", "ddraw!IDirectDrawSurface2::GetDDInterface", "ddraw!IDirectDrawSurface2::GetFlipStatus", "ddraw!IDirectDrawSurface2::GetOverlayPosition", "ddraw!IDirectDrawSurface2::GetPalette", "ddraw!IDirectDrawSurface2::GetPixelFormat", "ddraw!IDirectDrawSurface2::GetSurfaceDesc", "ddraw!IDirectDrawSurface2::Initialize", "ddraw!IDirectDrawSurface2::IsLost", "ddraw!IDirectDrawSurface2::Lock", "ddraw!IDirectDrawSurface2::PageLock", "ddraw!IDirectDrawSurface2::PageUnlock", "ddraw!IDirectDrawSurface2::QueryInterface", "ddraw!IDirectDrawSurface2::Release", "ddraw!IDirectDrawSurface2::ReleaseDC", "ddraw!IDirectDrawSurface2::Restore", "ddraw!IDirectDrawSurface2::SetClipper", "ddraw!IDirectDrawSurface2::SetColorKey", "ddraw!IDirectDrawSurface2::SetOverlayPosition", "ddraw!IDirectDrawSurface2::SetPalette", "ddraw!IDirectDrawSurface2::Unlock", "ddraw!IDirectDrawSurface2::UpdateOverlay", "ddraw!IDirectDrawSurface2::UpdateOverlayDisplay", "ddraw!IDirectDrawSurface2::UpdateOverlayZOrder", "ddraw!IDirectDrawSurface3::AddAttachedSurface", "ddraw!IDirectDrawSurface3::AddOverlayDirtyRect", "ddraw!IDirectDrawSurface3::AddRef", "ddraw!IDirectDrawSurface3::Blt", "ddraw!IDirectDrawSurface3::BltBatch", "ddraw!IDirectDrawSurface3::BltFast", "ddraw!IDirectDrawSurface3::DeleteAttachedSurface", "ddraw!IDirectDrawSurface3::EnumAttachedSurfaces", "ddraw!IDirectDrawSurface3::EnumOverlayZOrders", "ddraw!IDirectDrawSurface3::Flip", "ddraw!IDirectDrawSurface3::GetAttachedSurface", "ddraw!IDirectDrawSurface3::GetBltStatus", "ddraw!IDirectDrawSurface3::GetCaps", "ddraw!IDirectDrawSurface3::GetClipper", "ddraw!IDirectDrawSurface3::GetColorKey", "ddraw!IDirectDrawSurface3::GetDC", "ddraw!IDirectDrawSurface3::GetDDInterface", "ddraw!IDirectDrawSurface3::GetFlipStatus", "ddraw!IDirectDrawSurface3::GetOverlayPosition", "ddraw!IDirectDrawSurface3::GetPalette", "ddraw!IDirectDrawSurface3::GetPixelFormat", "ddraw!IDirectDrawSurface3::GetSurfaceDesc", "ddraw!IDirectDrawSurface3::Initialize", "ddraw!IDirectDrawSurface3::IsLost", "ddraw!IDirectDrawSurface3::Lock", "ddraw!IDirectDrawSurface3::PageLock", "ddraw!IDirectDrawSurface3::PageUnlock", "ddraw!IDirectDrawSurface3::QueryInterface", "ddraw!IDirectDrawSurface3::Release", "ddraw!IDirectDrawSurface3::ReleaseDC", "ddraw!IDirectDrawSurface3::Restore", "ddraw!IDirectDrawSurface3::SetClipper", "ddraw!IDirectDrawSurface3::SetColorKey", "ddraw!IDirectDrawSurface3::SetOverlayPosition", "ddraw!IDirectDrawSurface3::SetPalette", "ddraw!IDirectDrawSurface3::SetSurfaceDesc", "ddraw!IDirectDrawSurface3::Unlock", "ddraw!IDirectDrawSurface3::UpdateOverlay", "ddraw!IDirectDrawSurface3::UpdateOverlayDisplay", "ddraw!IDirectDrawSurface3::UpdateOverlayZOrder", "ddraw!IDirectDrawSurface4::AddAttachedSurface", "ddraw!IDirectDrawSurface4::AddOverlayDirtyRect", "ddraw!IDirectDrawSurface4::AddRef", "ddraw!IDirectDrawSurface4::Blt", "ddraw!IDirectDrawSurface4::BltBatch", "ddraw!IDirectDrawSurface4::BltFast", "ddraw!IDirectDrawSurface4::ChangeUniquenessValue", "ddraw!IDirectDrawSurface4::DeleteAttachedSurface", "ddraw!IDirectDrawSurface4::EnumAttachedSurfaces", "ddraw!IDirectDrawSurface4::EnumOverlayZOrders", "ddraw!IDirectDrawSurface4::Flip", "ddraw!IDirectDrawSurface4::FreePrivateData", "ddraw!IDirectDrawSurface4::GetAttachedSurface", "ddraw!IDirectDrawSurface4::GetBltStatus", "ddraw!IDirectDrawSurface4::GetCaps", "ddraw!IDirectDrawSurface4::GetClipper", "ddraw!IDirectDrawSurface4::GetColorKey", "ddraw!IDirectDrawSurface4::GetDC", "ddraw!IDirectDrawSurface4::GetDDInterface", "ddraw!IDirectDrawSurface4::GetFlipStatus", "ddraw!IDirectDrawSurface4::GetOverlayPosition", "ddraw!IDirectDrawSurface4::GetPalette", "ddraw!IDirectDrawSurface4::GetPixelFormat", "ddraw!IDirectDrawSurface4::GetPrivateData", "ddraw!IDirectDrawSurface4::GetSurfaceDesc", "ddraw!IDirectDrawSurface4::GetUniquenessValue", "ddraw!IDirectDrawSurface4::Initialize", "ddraw!IDirectDrawSurface4::IsLost", "ddraw!IDirectDrawSurface4::Lock", "ddraw!IDirectDrawSurface4::PageLock", "ddraw!IDirectDrawSurface4::PageUnlock", "ddraw!IDirectDrawSurface4::QueryInterface", "ddraw!IDirectDrawSurface4::Release", "ddraw!IDirectDrawSurface4::ReleaseDC", "ddraw!IDirectDrawSurface4::Restore", "ddraw!IDirectDrawSurface4::SetClipper", "ddraw!IDirectDrawSurface4::SetColorKey", "ddraw!IDirectDrawSurface4::SetOverlayPosition", "ddraw!IDirectDrawSurface4::SetPalette", "ddraw!IDirectDrawSurface4::SetPrivateData", "ddraw!IDirectDrawSurface4::SetSurfaceDesc", "ddraw!IDirectDrawSurface4::Unlock", "ddraw!IDirectDrawSurface4::UpdateOverlay", "ddraw!IDirectDrawSurface4::UpdateOverlayDisplay", "ddraw!IDirectDrawSurface4::UpdateOverlayZOrder", "ddraw!IDirectDrawSurface7::AddAttachedSurface", "ddraw!IDirectDrawSurface7::AddOverlayDirtyRect", "ddraw!IDirectDrawSurface7::AddRef", "ddraw!IDirectDrawSurface7::Blt", "ddraw!IDirectDrawSurface7::BltBatch", "ddraw!IDirectDrawSurface7::BltFast", "ddraw!IDirectDrawSurface7::ChangeUniquenessValue", "ddraw!IDirectDrawSurface7::DeleteAttachedSurface", "ddraw!IDirectDrawSurface7::EnumAttachedSurfaces", "ddraw!IDirectDrawSurface7::EnumOverlayZOrders", "ddraw!IDirectDrawSurface7::Flip", "ddraw!IDirectDrawSurface7::FreePrivateData", "ddraw!IDirectDrawSurface7::GetAttachedSurface", "ddraw!IDirectDrawSurface7::GetBltStatus", "ddraw!IDirectDrawSurface7::GetCaps", "ddraw!IDirectDrawSurface7::GetClipper", "ddraw!IDirectDrawSurface7::GetColorKey", "ddraw!IDirectDrawSurface7::GetDC", "ddraw!IDirectDrawSurface7::GetDDInterface", "ddraw!IDirectDrawSurface7::GetFlipStatus", "ddraw!IDirectDrawSurface7::GetLOD", "ddraw!IDirectDrawSurface7::GetOverlayPosition", "ddraw!IDirectDrawSurface7::GetPalette", "ddraw!IDirectDrawSurface7::GetPixelFormat", "ddraw!IDirectDrawSurface7::GetPriority", "ddraw!IDirectDrawSurface7::GetPrivateData", "ddraw!IDirectDrawSurface7::GetSurfaceDesc", "ddraw!IDirectDrawSurface7::GetUniquenessValue", "ddraw!IDirectDrawSurface7::Initialize", "ddraw!IDirectDrawSurface7::IsLost", "ddraw!IDirectDrawSurface7::Lock", "ddraw!IDirectDrawSurface7::PageLock", "ddraw!IDirectDrawSurface7::PageUnlock", "ddraw!IDirectDrawSurface7::QueryInterface", "ddraw!IDirectDrawSurface7::Release", "ddraw!IDirectDrawSurface7::ReleaseDC", "ddraw!IDirectDrawSurface7::Restore", "ddraw!IDirectDrawSurface7::SetClipper", "ddraw!IDirectDrawSurface7::SetColorKey", "ddraw!IDirectDrawSurface7::SetLOD", "ddraw!IDirectDrawSurface7::SetOverlayPosition", "ddraw!IDirectDrawSurface7::SetPalette", "ddraw!IDirectDrawSurface7::SetPriority", "ddraw!IDirectDrawSurface7::SetPrivateData", "ddraw!IDirectDrawSurface7::SetSurfaceDesc", "ddraw!IDirectDrawSurface7::Unlock", "ddraw!IDirectDrawSurface7::UpdateOverlay", "ddraw!IDirectDrawSurface7::UpdateOverlayDisplay", "ddraw!IDirectDrawSurface7::UpdateOverlayZOrder", "ddraw!IDirectDrawSurface::AddAttachedSurface", "ddraw!IDirectDrawSurface::AddOverlayDirtyRect", "ddraw!IDirectDrawSurface::AddRef", "ddraw!IDirectDrawSurface::Blt", "ddraw!IDirectDrawSurface::BltBatch", "ddraw!IDirectDrawSurface::BltFast", "ddraw!IDirectDrawSurface::DeleteAttachedSurface", "ddraw!IDirectDrawSurface::EnumAttachedSurfaces", "ddraw!IDirectDrawSurface::EnumOverlayZOrders", "ddraw!IDirectDrawSurface::Flip", "ddraw!IDirectDrawSurface::GetAttachedSurface", "ddraw!IDirectDrawSurface::GetBltStatus", "ddraw!IDirectDrawSurface::GetCaps", "ddraw!IDirectDrawSurface::GetClipper", "ddraw!IDirectDrawSurface::GetColorKey", "ddraw!IDirectDrawSurface::GetDC", "ddraw!IDirectDrawSurface::GetFlipStatus", "ddraw!IDirectDrawSurface::GetOverlayPosition", "ddraw!IDirectDrawSurface::GetPalette", "ddraw!IDirectDrawSurface::GetPixelFormat", "ddraw!IDirectDrawSurface::GetSurfaceDesc", "ddraw!IDirectDrawSurface::Initialize", "ddraw!IDirectDrawSurface::IsLost", "ddraw!IDirectDrawSurface::Lock", "ddraw!IDirectDrawSurface::QueryInterface", "ddraw!IDirectDrawSurface::Release", "ddraw!IDirectDrawSurface::ReleaseDC", "ddraw!IDirectDrawSurface::Restore", "ddraw!IDirectDrawSurface::SetClipper", "ddraw!IDirectDrawSurface::SetColorKey", "ddraw!IDirectDrawSurface::SetOverlayPosition", "ddraw!IDirectDrawSurface::SetPalette", "ddraw!IDirectDrawSurface::Unlock", "ddraw!IDirectDrawSurface::UpdateOverlay", "ddraw!IDirectDrawSurface::UpdateOverlayDisplay", "ddraw!IDirectDrawSurface::UpdateOverlayZOrder"]
+clauses = []
+kani = "ddraw_faces_lead_to_their_core"
+domain = "版の番地から、方法の働く面の本体を引くこと"
+
+[[check]]
+apis = ["ddraw!IDirectDrawSurface2::Blt", "ddraw!IDirectDrawSurface3::Blt", "ddraw!IDirectDrawSurface4::Blt", "ddraw!IDirectDrawSurface7::Blt", "ddraw!IDirectDrawSurface::Blt"]
+clauses = []
+kani = "ddraw_blt_plan"
+domain = "任意の旗と DDBLTFX、転送元の有無と面のキーでの、写すか塗るかとキーの選び方"
+
+[[check]]
+apis = ["ddraw!IDirectDrawSurface2::Blt", "ddraw!IDirectDrawSurface3::Blt", "ddraw!IDirectDrawSurface4::Blt", "ddraw!IDirectDrawSurface7::Blt", "ddraw!IDirectDrawSurface::Blt"]
+clauses = []
+kani = "ddraw_device_keys_match_one_color"
+domain = "色の全ての形式の組と全てのキーと画素での、表示装置の透ける画素"
+
+[[check]]
+apis = ["ddraw!IDirectDrawSurface2::Blt", "ddraw!IDirectDrawSurface3::Blt", "ddraw!IDirectDrawSurface4::Blt", "ddraw!IDirectDrawSurface7::Blt", "ddraw!IDirectDrawSurface::Blt"]
 clauses = []
 kani = "ddraw_distances_cover_every_coordinate"
 domain = "転送先の矩形の中の画素の位置"
 
 [[check]]
-apis = ["ddraw!IDirectDrawSurface7::Blt"]
+apis = ["ddraw!IDirectDrawSurface2::Blt", "ddraw!IDirectDrawSurface3::Blt", "ddraw!IDirectDrawSurface4::Blt", "ddraw!IDirectDrawSurface7::Blt", "ddraw!IDirectDrawSurface::Blt"]
 clauses = []
 kani = "ddraw_empty_rects_hold_no_pixel"
 domain = "一次面へ転送できる矩形"
+
+[[check]]
+apis = ["ddraw!IDirectDrawSurface2::Blt", "ddraw!IDirectDrawSurface3::Blt", "ddraw!IDirectDrawSurface4::Blt", "ddraw!IDirectDrawSurface7::Blt", "ddraw!IDirectDrawSurface::Blt"]
+clauses = []
+kani = "ddraw_overlaps_differ_only_when_they_share_pixels"
+domain = "全ての 32 ビットの矩形の組での、同じ面の中の転送の違い"
+
+[[check]]
+apis = ["ddraw!IDirectDrawSurface2::Blt", "ddraw!IDirectDrawSurface3::Blt", "ddraw!IDirectDrawSurface4::Blt", "ddraw!IDirectDrawSurface7::Blt", "ddraw!IDirectDrawSurface::Blt"]
+clauses = []
+kani = "ddraw_scaled_pixels_stay_in_the_source"
+domain = "255 までの全ての大きさの組と番号での、拡大と縮小の転送元の番号"
+
+[[check]]
+apis = ["ddraw!IDirectDrawSurface2::Blt", "ddraw!IDirectDrawSurface3::Blt", "ddraw!IDirectDrawSurface4::Blt", "ddraw!IDirectDrawSurface7::Blt", "ddraw!IDirectDrawSurface::Blt"]
+clauses = []
+kani = "ddraw_tints_keep_each_channel"
+domain = "色の全ての形式の組と全ての 32 ビットの画素での、表示装置の色の変換"
+
+[[check]]
+apis = ["ddraw!IDirectDrawSurface2::Blt", "ddraw!IDirectDrawSurface3::Blt", "ddraw!IDirectDrawSurface4::Blt", "ddraw!IDirectDrawSurface7::Blt", "ddraw!IDirectDrawSurface::Blt"]
+clauses = []
+kani = "ddraw_ways_keep_the_pixel_size"
+domain = "形式・置き場所・矩形の性質の全ての組での、写し方の選び方"
+
+[[check]]
+apis = ["ddraw!IDirectDrawSurface2::BltFast", "ddraw!IDirectDrawSurface3::BltFast", "ddraw!IDirectDrawSurface4::BltFast", "ddraw!IDirectDrawSurface7::BltFast", "ddraw!IDirectDrawSurface::BltFast"]
+# DDRAW.FAST.BOTHKEYS は参照ケースがキーに一致する画素を含まず、CI の実機で異なる挙動を計測したため結び付けない。
+clauses = ["DDRAW.KEY.UNSET"]
+kani = "ddraw_fast_key"
+
+[[check]]
+apis = ["ddraw!IDirectDrawSurface2::GetAttachedSurface", "ddraw!IDirectDrawSurface3::GetAttachedSurface", "ddraw!IDirectDrawSurface4::GetAttachedSurface", "ddraw!IDirectDrawSurface7::GetAttachedSurface", "ddraw!IDirectDrawSurface::GetAttachedSurface"]
+clauses = []
+kani = "ddraw_attachments_hold_every_asked_bit"
+domain = "任意の性質の二つの組での照合"
+
+[[check]]
+apis = ["ddraw!IDirectDrawSurface2::GetDC", "ddraw!IDirectDrawSurface3::GetDC", "ddraw!IDirectDrawSurface4::GetDC", "ddraw!IDirectDrawSurface7::GetDC", "ddraw!IDirectDrawSurface::GetDC"]
+clauses = []
+kani = "ddraw_standard_colors_keep_their_channels"
+domain = "色表の無い 8 ビットの面の DC に渡す色"
+
+[[check]]
+apis = ["ddraw!IDirectDrawSurface2::Lock", "ddraw!IDirectDrawSurface3::Lock", "ddraw!IDirectDrawSurface4::Lock", "ddraw!IDirectDrawSurface7::Lock", "ddraw!IDirectDrawSurface::Lock"]
+clauses = []
+kani = "ddraw_lock_flags"
+domain = "全ての 32 ビットの旗での、受ける旗"
+
+[[check]]
+apis = ["ddraw!IDirectDrawSurface2::Lock", "ddraw!IDirectDrawSurface3::Lock", "ddraw!IDirectDrawSurface4::Lock", "ddraw!IDirectDrawSurface7::Lock", "ddraw!IDirectDrawSurface::Lock"]
+clauses = []
+kani = "ddraw_lock_rectangles"
+domain = "全ての 32 ビットの矩形と面の大きさでの、Lock の受ける矩形"
+
+[[check]]
+apis = ["ddraw!IDirectDrawSurface2::ReleaseDC", "ddraw!IDirectDrawSurface3::ReleaseDC", "ddraw!IDirectDrawSurface4::ReleaseDC", "ddraw!IDirectDrawSurface7::ReleaseDC", "ddraw!IDirectDrawSurface::ReleaseDC"]
+clauses = []
+kani = "ddraw_returnable_dc"
+domain = "貸した DC の有無とハンドルの組の答え。DC を消すことは guest/dddc.c の縦断試験"
+
+[[check]]
+apis = ["ddraw!IDirectDrawSurface2::SetColorKey", "ddraw!IDirectDrawSurface3::SetColorKey", "ddraw!IDirectDrawSurface4::SetColorKey", "ddraw!IDirectDrawSurface7::SetColorKey", "ddraw!IDirectDrawSurface::SetColorKey"]
+clauses = []
+kani = "ddraw_color_key_flags"
+domain = "全ての 32 ビットの旗での答え"
+
+[[check]]
+apis = ["ddraw!IDirectDrawSurface2::SetPalette", "ddraw!IDirectDrawSurface3::SetPalette", "ddraw!IDirectDrawSurface4::SetPalette", "ddraw!IDirectDrawSurface7::SetPalette", "ddraw!IDirectDrawSurface::SetPalette"]
+clauses = []
+kani = "ddraw_palettes_fit_indexed_surfaces"
+domain = "全ての性質と形式での、付けられる色表"
+
+[[check]]
+apis = ["ddraw!IDirectDrawSurface4::GetPrivateData", "ddraw!IDirectDrawSurface7::GetPrivateData"]
+clauses = []
+kani = "ddraw_private_data_needs_room"
+domain = "データと場所の任意の大きさからの戻り値"
 
 [[check]]
 apis = ["ddraw!IDirectDrawSurface7::BltFast"]
@@ -2911,28 +3361,10 @@ test = "sake::translated translated::the_ddclip_scenario_translated_matches_wind
 domain = "32 ビットのシステムメモリ面。無効な矩形、未設定のキー、両方のキーの旗と、無し・空・有効リスト付きクリッパの選択した組合せ。HRESULT・内外の代表画素、参照実行器と二つの Wasm 翻訳段を照合"
 
 [[check]]
-apis = ["ddraw!IDirectDrawSurface7::GetCaps", "ddraw!IDirectDrawSurface::GetCaps", "ddraw!IDirectDrawSurface7::QueryInterface", "ddraw!IDirectDraw2::CreateSurface", "ddraw!IDirectDraw::CreateSurface"]
-clauses = []
-kani = "ddraw_faces_join"
-domain = "渡した面の版の全ての組と GetCaps の書く語の数"
-
-[[check]]
 apis = ["ddraw!IDirectDrawSurface::Blt"]
 clauses = []
 kani = "ddraw_empty_rects_hold_no_pixel"
 domain = "主面へ転送できる矩形"
-
-[[check]]
-apis = ["ddraw!IDirectDrawSurface::BltFast", "ddraw!IDirectDrawSurface7::BltFast"]
-# DDRAW.FAST.BOTHKEYS は参照ケースがキーに一致する画素を含まず、CI の実機で異なる挙動を計測したため結び付けない。
-clauses = ["DDRAW.KEY.UNSET"]
-kani = "ddraw_fast_key"
-
-[[check]]
-apis = ["ddraw!IDirectDrawSurface::ReleaseDC", "ddraw!IDirectDrawSurface7::ReleaseDC"]
-clauses = []
-kani = "ddraw_returnable_dc"
-domain = "貸した DC の有無とハンドルの組の答え。DC を消すことは guest/dddc.c の縦断試験"
 
 [[check]]
 apis = ["dinput!IDirectInput::EnumDevices", "dinput8!IDirectInput8::EnumDevices"]
@@ -3203,6 +3635,18 @@ test = "sake::gdi gdi::exhaustive_rop3_truth_table"
 domain = "ROP3 全 256 番号 × P,S,D 各 1 bit の全 8 入力。出力ビットと S,P への依存性。転送・クリップを除く"
 
 [[check]]
+apis = ["gdi32!BitBlt", "gdi32!StretchDIBits"]
+clauses = []
+kani = "gdi_raws_round_trip"
+test = "sake::guests ddbtops::the_default_host_matches_windows"
+domain = "装置のビットマップの行の読み書き。3 画素の任意の値と位置"
+
+[[check]]
+apis = ["gdi32!ChoosePixelFormat", "opengl32!wglChoosePixelFormat"]
+clauses = []
+kani = "gl_format_chosen"
+
+[[check]]
 apis = ["gdi32!CombineRgn"]
 clauses = ["GDI.RGN.COMBINE", "GDI.RGN.COPY"]
 test = "sake win::gdi32::regions::scanline::tests::exhaustive_region_boolean_algebra"
@@ -3285,6 +3729,11 @@ apis = ["gdi32!CreateICA"]
 clauses = []
 kani = "gdi_display_transitions"
 domain = "ReleaseDC と DeleteDC の、DC の三つの段階の全ての遷移"
+
+[[check]]
+apis = ["gdi32!DescribePixelFormat", "opengl32!wglDescribePixelFormat"]
+clauses = []
+kani = "gl_format_answers"
 
 [[check]]
 apis = ["gdi32!EnumFontFamiliesA", "gdi32!EnumFontFamiliesExA", "gdi32!EnumFontFamiliesW", "gdi32!EnumFontsA", "gdi32!EnumFontsW"]
@@ -3571,22 +4020,27 @@ kani = "gdi_device_pixels_spare"
 domain = "装置のビットマップへ描く前の判定: 上の 8 ビットを残したビットマップ (LoadBitmapA の 32 ビット BI_RGB) は KeptSpareBytes で断る"
 
 [[check]]
+apis = ["gdi32!GetPixelFormat", "opengl32!wglGetPixelFormat"]
+clauses = []
+kani = "gl_format_numbers"
+
+[[check]]
 apis = ["gdi32!GetTextCharset", "gdi32!GetTextCharsetInfo"]
 clauses = []
 kani = "gdi_font_signature"
 domain = "任意の 90 バイトまでの OS/2 の表から読む印の六つの語。文字集合の選び方を除く"
 
 [[check]]
+apis = ["gdi32!GetTextExtentExPointA", "gdi32!GetTextExtentExPointW"]
+clauses = []
+kani = "gdi_text_fit"
+domain = "3 字までの終わりの幅と最大の幅から決まる収まる数"
+
+[[check]]
 apis = ["gdi32!GetTextExtentExPointW", "gdi32!GetTextExtentPoint32W", "gdi32!GetTextExtentPointW"]
 clauses = []
 kani = "gdi_text_steps"
 domain = "字ごとの終わりの幅の足し方"
-
-[[check]]
-apis = ["gdi32!GetTextExtentExPointW"]
-clauses = []
-kani = "gdi_text_fit"
-domain = "3 字までの終わりの幅と最大の幅から決まる収まる数"
 
 [[check]]
 apis = ["gdi32!GetTextExtentPoint32W"]
@@ -3674,6 +4128,16 @@ apis = ["gdi32!SetMapMode", "gdi32!GetMapMode"]
 clauses = []
 kani = "gdi_map_mode_step"
 domain = "全ての形"
+
+[[check]]
+apis = ["gdi32!SetPixelFormat", "opengl32!wglSetPixelFormat"]
+clauses = []
+kani = "gl_format_kept"
+
+[[check]]
+apis = ["gdi32!SwapBuffers", "opengl32!wglSwapBuffers", "opengl32!wglSwapLayerBuffers", "opengl32!wglSwapMultipleBuffers"]
+clauses = []
+kani = "gl_format_swaps"
 
 [[check]]
 apis = ["gdi32!TextOutA"]
@@ -4002,6 +4466,55 @@ test = "sake::guests gdipdraw::the_default_host_matches_windows"
 domain = "16 ビットの全ての位置と終わり、32 ビットの全ての誤差 (Walk::step)"
 
 [[check]]
+apis = ["gdiplus!GdipDrawString"]
+clauses = []
+kani = "gdiplus_font_decorations"
+test = "sake::guests gdipstr::the_default_host_matches_windows"
+domain = "書式と面の旗と太さの全ての値 (is_restyled・is_emboldened)"
+
+[[check]]
+apis = ["gdiplus!GdipDrawString"]
+clauses = []
+kani = "gdiplus_printed_inks"
+test = "sake::guests gdipink::the_default_host_matches_windows"
+domain = "筆の色と薄める濃さの全ての値 (Pigment)"
+
+[[check]]
+apis = ["gdiplus!GdipDrawString"]
+clauses = []
+kani = "gdiplus_printed_spans"
+test = "sake::guests gdipover::the_default_host_matches_windows"
+domain = "描く位置・切る範囲・絵の幅の全ての値 (within)"
+
+[[check]]
+apis = ["gdiplus!GdipDrawString"]
+clauses = []
+kani = "gdiplus_text_even_shares"
+test = "sake::guests gdippace::the_default_host_matches_windows"
+domain = "8 ビットの全ての長さと、三つまでの数 (nearest・share)"
+
+[[check]]
+apis = ["gdiplus!GdipDrawString"]
+clauses = []
+kani = "gdiplus_text_hints"
+test = "sake::guests gdipauto::the_default_host_matches_windows"
+domain = "滑らかさの全 u32 (Hint::given・Hint::system)"
+
+[[check]]
+apis = ["gdiplus!GdipDrawString"]
+clauses = []
+kani = "gdiplus_text_inner_cells"
+test = "sake::guests gdippace::the_default_host_matches_windows"
+domain = "四つの字の、空白かの全ての組 (inner)"
+
+[[check]]
+apis = ["gdiplus!GdipDrawString"]
+clauses = []
+kani = "gdiplus_text_scripts"
+test = "sake::guests gdiprun::the_default_host_matches_windows"
+domain = "全ての種類の組と、区切らない字 (Script::starts)"
+
+[[check]]
 apis = ["gdiplus!GdipFillRectangle", "gdiplus!GdipFillRectangleI"]
 clauses = []
 kani = "gdiplus_covered_samples"
@@ -4112,6 +4625,13 @@ clauses = []
 kani = "gdiplus_page_units"
 test = "sake::guests gdipgfx::the_default_host_matches_windows"
 domain = "単位の番号の全 u32"
+
+[[check]]
+apis = ["gdiplus!GdipGetTextContrast", "gdiplus!GdipSetTextContrast"]
+clauses = []
+kani = "gdiplus_matrix_handles_differ"
+test = "sake::guests gdipink::the_default_host_matches_windows"
+domain = "渡した数の全 u32 の組"
 
 [[check]]
 apis = ["gdiplus!GdipIsEmptyRegion"]
@@ -4425,6 +4945,12 @@ kani = "ordinal_order"
 domain = "3 単位までの全ての組の順"
 
 [[check]]
+apis = ["kernel32!ConnectNamedPipe", "kernel32!DisconnectNamedPipe", "kernel32!FlushFileBuffers", "kernel32!ReadFile"]
+clauses = []
+kani = "pipe_rights"
+domain = "二つの権利と調べる権利の全ての u32"
+
+[[check]]
 apis = ["kernel32!ConvertDefaultLocale", "kernel32!GetSystemDefaultLocaleName", "kernel32!LCIDToLocaleName"]
 clauses = []
 kani = "default_locale_ids"
@@ -4497,6 +5023,12 @@ kani = "create_file_rights"
 domain = "全ての u32 のアクセスの権利。"
 
 [[check]]
+apis = ["kernel32!CreateFileA", "kernel32!CreateNamedPipeA"]
+clauses = []
+kani = "named_pipe_rights"
+domain = "向きの全ての組と、求める権利・開き方の全ての u32"
+
+[[check]]
 apis = ["kernel32!CreateFileA"]
 clauses = []
 kani = "absent_device_names"
@@ -4525,6 +5057,12 @@ domain = "CreateFileMappingA の保護の指定の全ての 32 ビットの値�
 apis = ["kernel32!CreateIoCompletionPort", "kernel32!GetQueuedCompletionStatus", "kernel32!GetQueuedCompletionStatusEx", "kernel32!PostQueuedCompletionStatus"]
 clauses = []
 kani = "port_releases"
+
+[[check]]
+apis = ["kernel32!CreateNamedPipeA"]
+clauses = []
+kani = "named_pipe_arguments"
+domain = "開き方・作り・数の全ての u32"
 
 [[check]]
 apis = ["kernel32!CreatePipe", "kernel32!PeekNamedPipe"]
@@ -5007,6 +5545,12 @@ apis = ["kernel32!GetModuleHandleExW"]
 clauses = []
 kani = "plug_counts"
 domain = "実行中に読み込んだゲストの DLL の、全ての 32 ビットの数と印の数え方"
+
+[[check]]
+apis = ["kernel32!GetNamedPipeHandleStateA", "kernel32!GetNamedPipeInfo", "kernel32!SetNamedPipeHandleState"]
+clauses = []
+kani = "named_pipe_modes"
+domain = "読み方の全ての u32 と、端・区切り・計算機の全ての組"
 
 [[check]]
 apis = ["kernel32!GetNativeSystemInfo"]
@@ -5712,6 +6256,12 @@ apis = ["kernel32!SystemTimeToTzSpecificLocalTime", "kernel32!TzSpecificLocalTim
 clauses = []
 kani = "summer_lies_between_the_cuts"
 domain = "全ての切り替えと時刻"
+
+[[check]]
+apis = ["kernel32!TransactNamedPipe", "kernel32!WriteFile"]
+clauses = []
+kani = "pipe_placement"
+domain = "置いてある量・書く長さ・置ける量の全ての usize"
 
 [[check]]
 apis = ["kernel32!UnhandledExceptionFilter"]
@@ -6741,7 +7291,7 @@ kani = "ole32_wmi_faces"
 domain = "全ての種類のオブジェクトと 16 バイトの IID"
 
 [[check]]
-apis = ["ole32!CoCreateInstance", "quartz!IFilterGraph::QueryInterface"]
+apis = ["ole32!CoCreateInstance", "quartz!IFilterGraph::QueryInterface", "sake!MusicGraph"]
 clauses = []
 kani = "quartz_wanted"
 domain = "IID の全ての 16 バイト"
@@ -6756,7 +7306,7 @@ domain = "CoCreateInstance の初期化の有無・出力先の NULL・全ての
 apis = ["ole32!CoCreateInstance"]
 clauses = []
 kani = "ole32_class_rules"
-domain = "表の三つのクラスの全て"
+domain = "表の四つのクラスの全て"
 
 [[check]]
 apis = ["ole32!CoGetMalloc", "ole32!IMalloc::AddRef", "ole32!IMalloc::Release", "ole32!IMalloc::Alloc", "ole32!IMalloc::Realloc", "ole32!IMalloc::Free", "ole32!IMalloc::GetSize", "ole32!IMalloc::HeapMinimize", "shell32!SHGetMalloc"]
@@ -6783,15 +7333,39 @@ kani = "ole32_resizing"
 domain = "全ての番地と大きさでの、新しいブロック・解放・伸縮の分かれ方。"
 
 [[check]]
+apis = ["ole32!CreateStreamOnHGlobal", "ole32!GetHGlobalFromStream", "ole32!IStream::SetSize", "ole32!IStream::Commit", "ole32!IStream::Revert", "ole32!IStream::LockRegion", "ole32!IStream::UnlockRegion"]
+clauses = []
+kani = "ole_stream_answers"
+domain = "任意の番地の NULL の断り方、任意の大きさのブロックのバイト数、状態に触れない四つの方法の答え。流れの表とブロックの伸縮は guest/olestream.c の縦断試験"
+
+[[check]]
 apis = ["ole32!IMalloc::DidAlloc"]
 clauses = []
 kani = "ole32_malloc_answers"
 domain = "DidAlloc の全ての番地"
 
 [[check]]
+apis = ["ole32!IStream::AddRef", "ole32!IStream::Clone", "ole32!IStream::QueryInterface"]
+clauses = []
+kani = "ole_reference_added"
+domain = "参照の数の全ての u32"
+
+[[check]]
+apis = ["ole32!IStream::Read", "ole32!IStream::Write", "ole32!IStream::Seek", "ole32!IStream::CopyTo", "oleaut32!OleLoadPicture"]
+clauses = []
+kani = "ole_stream_places"
+domain = "任意の位置・大きさ・頼まれた数・起点・移動量での、読めるバイト数と動いた後の位置。ブロックの伸縮と写しは guest/olestream.c と guest/olepicpos.c の縦断試験"
+
+[[check]]
 apis = ["ole32!IStream::Release", "oleaut32!IPicture::Release"]
 clauses = []
 kani = "ole_release_count"
+
+[[check]]
+apis = ["ole32!IStream::Stat"]
+clauses = []
+kani = "ole_stream_status"
+domain = "任意の大きさの STATSTG の 72 バイト全て"
 
 [[check]]
 apis = ["ole32!IsEqualGUID"]
@@ -6926,6 +7500,60 @@ kani = "oleaut_bstr_block"
 domain = "8 の倍数の全ての番地"
 
 [[check]]
+apis = ["oleaut32!VarAdd", "oleaut32!VarDiv", "oleaut32!VarIdiv", "oleaut32!VarMod", "oleaut32!VarMul", "oleaut32!VarNeg", "oleaut32!VarSub"]
+clauses = []
+kani = "oleaut_whole_widens"
+domain = "全ての整数の種類と任意の 128 ビットの値"
+
+[[check]]
+apis = ["oleaut32!VarAdd", "oleaut32!VarDiv", "oleaut32!VarIdiv", "oleaut32!VarMod", "oleaut32!VarMul", "oleaut32!VarSub"]
+clauses = []
+kani = "oleaut_grades"
+domain = "計算と二つの種類の全ての組"
+
+[[check]]
+apis = ["oleaut32!VarAdd", "oleaut32!VarDiv", "oleaut32!VarMul", "oleaut32!VarSub"]
+clauses = []
+kani = "oleaut_decimal_fits"
+domain = "任意の 16 ビットの値の 29 桁目の丸めと、96 ビットの境"
+
+[[check]]
+apis = ["oleaut32!VarAdd", "oleaut32!VarDiv", "oleaut32!VarMul", "oleaut32!VarSub"]
+clauses = []
+kani = "oleaut_made_words"
+domain = "任意の四語"
+
+[[check]]
+apis = ["oleaut32!VarAdd", "oleaut32!VarDiv", "oleaut32!VarMul", "oleaut32!VarSub"]
+clauses = []
+kani = "oleaut_wide_steps"
+domain = "全ての 128 ビットの値と、任意の 16 ビットの値の一桁"
+
+[[check]]
+apis = ["oleaut32!VarAdd", "oleaut32!VarDiv", "oleaut32!VarMul", "oleaut32!VarSub"]
+clauses = []
+kani = "oleaut_wide_sums"
+domain = "任意の二つの 192 ビットの整数"
+
+[[check]]
+apis = ["oleaut32!VarDiv"]
+clauses = []
+kani = "oleaut_decimal_strips"
+domain = "任意の 16 ビットの値と 4 桁まで"
+
+[[check]]
+apis = ["oleaut32!VarDiv"]
+clauses = []
+kani = "oleaut_quotient_reach"
+domain = "任意の 96 ビットの商と -28 から 28 までの桁の数"
+
+[[check]]
+apis = ["oleaut32!VarIdiv", "oleaut32!VarMod"]
+clauses = []
+kani = "oleaut_whole_quotients"
+domain = "任意の 8 ビットの二つの値と、64 ビットの両端"
+
+[[check]]
 apis = ["oleaut32!VariantChangeType", "oleaut32!VariantChangeTypeEx"]
 clauses = []
 kani = "oleaut_date_century"
@@ -7010,10 +7638,207 @@ kani = "oleaut_variant_clearing"
 domain = "VariantInit の書く種類 0 を含む、全ての 16 ビットの種類の持つもの。書く 16 バイトは guest/varhold.c の縦断試験。"
 
 [[check]]
+apis = ["opengl32!glAccum"]
+clauses = []
+kani = "gl_accum_values"
+
+[[check]]
+apis = ["opengl32!glAlphaFunc", "opengl32!glLineStipple", "opengl32!glLineWidth", "opengl32!glPointSize", "opengl32!glScissor", "opengl32!glViewport"]
+clauses = []
+kani = "gl_command_ranges"
+
+[[check]]
+apis = ["opengl32!glBegin", "opengl32!glCullFace", "opengl32!glDepthFunc", "opengl32!glFrontFace", "opengl32!glLogicOp", "opengl32!glMatrixMode", "opengl32!glShadeModel"]
+clauses = []
+kani = "gl_command_words"
+
+[[check]]
+apis = ["opengl32!glBitmap"]
+clauses = []
+kani = "gl_image_rows"
+
+[[check]]
+apis = ["opengl32!glBlendFunc", "opengl32!glPolygonMode"]
+clauses = []
+kani = "gl_command_pairs"
+
+[[check]]
+apis = ["opengl32!glClear"]
+clauses = []
+kani = "gl_clear_buffers"
+
+[[check]]
+apis = ["opengl32!glClearAccum", "opengl32!glClearColor", "opengl32!glClearDepth", "opengl32!glClearIndex", "opengl32!glClearStencil", "opengl32!glColorMask", "opengl32!glDepthMask", "opengl32!glDepthRange", "opengl32!glIndexMask", "opengl32!glStencilMask"]
+clauses = []
+kani = "gl_command_buffers"
+
+[[check]]
+apis = ["opengl32!glClipPlane"]
+clauses = []
+kani = "gl_command_planes"
+
+[[check]]
+apis = ["opengl32!glColor3b", "opengl32!glColor3bv", "opengl32!glColor3s", "opengl32!glColor3sv", "opengl32!glColor3ub", "opengl32!glColor3ubv", "opengl32!glColor3us", "opengl32!glColor3usv", "opengl32!glColor4b", "opengl32!glColor4bv", "opengl32!glColor4s", "opengl32!glColor4sv", "opengl32!glColor4ub", "opengl32!glColor4ubv", "opengl32!glColor4us", "opengl32!glColor4usv", "opengl32!glIndexs", "opengl32!glIndexsv", "opengl32!glIndexub", "opengl32!glIndexubv", "opengl32!glNormal3b", "opengl32!glNormal3bv", "opengl32!glNormal3s", "opengl32!glNormal3sv"]
+clauses = []
+kani = "gl_component_integers"
+
+[[check]]
+apis = ["opengl32!glColor3d", "opengl32!glColor3dv", "opengl32!glColor3f", "opengl32!glColor3fv", "opengl32!glColor3i", "opengl32!glColor3iv", "opengl32!glColor3ui", "opengl32!glColor3uiv", "opengl32!glColor4d", "opengl32!glColor4dv", "opengl32!glColor4f", "opengl32!glColor4fv", "opengl32!glColor4i", "opengl32!glColor4iv", "opengl32!glColor4ui", "opengl32!glColor4uiv", "opengl32!glIndexd", "opengl32!glIndexdv", "opengl32!glIndexf", "opengl32!glIndexfv", "opengl32!glIndexi", "opengl32!glIndexiv", "opengl32!glNormal3d", "opengl32!glNormal3dv", "opengl32!glNormal3f", "opengl32!glNormal3fv", "opengl32!glNormal3i", "opengl32!glNormal3iv"]
+clauses = []
+kani = "gl_component_words"
+
+[[check]]
+apis = ["opengl32!glColorMaterial", "opengl32!glStencilFunc", "opengl32!glStencilOp"]
+clauses = []
+kani = "gl_command_triples"
+
+[[check]]
+apis = ["opengl32!glCopyPixels"]
+clauses = []
+kani = "gl_copy_args"
+
+[[check]]
+apis = ["opengl32!glDisable", "opengl32!glEnable", "opengl32!glIsEnabled"]
+clauses = []
+kani = "gl_command_enable"
+
+[[check]]
+apis = ["opengl32!glDrawBuffer", "opengl32!glReadBuffer"]
+clauses = []
+kani = "gl_command_sides"
+
+[[check]]
+apis = ["opengl32!glEdgeFlag", "opengl32!glEdgeFlagv", "opengl32!glPixelZoom", "opengl32!glPolygonOffset"]
+clauses = []
+kani = "gl_command_current"
+
+[[check]]
+apis = ["opengl32!glEnd", "opengl32!glFinish", "opengl32!glFlush"]
+clauses = []
+kani = "gl_command_between"
+
+[[check]]
+apis = ["opengl32!glFogf", "opengl32!glFogfv", "opengl32!glFogi", "opengl32!glFogiv", "opengl32!glLightModelf", "opengl32!glLightModelfv", "opengl32!glLightModeli", "opengl32!glLightModeliv", "opengl32!glLightf", "opengl32!glLightfv", "opengl32!glLighti", "opengl32!glLightiv", "opengl32!glMaterialf", "opengl32!glMaterialfv", "opengl32!glMateriali", "opengl32!glMaterialiv"]
+clauses = []
+kani = "gl_command_lighting"
+
+[[check]]
+apis = ["opengl32!glFrustum", "opengl32!glOrtho"]
+clauses = []
+kani = "gl_matrix_projections"
+
+[[check]]
+apis = ["opengl32!glGetBooleanv", "opengl32!glGetDoublev", "opengl32!glGetFloatv", "opengl32!glGetIntegerv"]
+clauses = []
+kani = "gl_value_forms"
+
+[[check]]
+apis = ["opengl32!glGetClipPlane", "opengl32!glGetLightfv", "opengl32!glGetLightiv", "opengl32!glGetMaterialfv", "opengl32!glGetMaterialiv", "opengl32!glGetString"]
+clauses = []
+kani = "gl_query_lengths"
+
+[[check]]
+apis = ["opengl32!glGetError"]
+clauses = []
+kani = "gl_first_error"
+
+[[check]]
+apis = ["opengl32!glGetPixelMapfv", "opengl32!glGetPixelMapuiv", "opengl32!glGetPixelMapusv"]
+clauses = []
+kani = "gl_map_entries"
+
+[[check]]
+apis = ["opengl32!glGetPolygonStipple", "opengl32!glPolygonStipple"]
+clauses = []
+kani = "gl_image_rows"
+
+[[check]]
+apis = ["opengl32!glHint"]
+clauses = []
+kani = "gl_command_hint"
+
+[[check]]
+apis = ["opengl32!glLoadIdentity", "opengl32!glLoadMatrixd", "opengl32!glLoadMatrixf", "opengl32!glPopMatrix", "opengl32!glPushMatrix"]
+clauses = []
+kani = "gl_matrix_stacks"
+
+[[check]]
+apis = ["opengl32!glMultMatrixd", "opengl32!glMultMatrixf", "opengl32!glScaled", "opengl32!glScalef", "opengl32!glTranslated", "opengl32!glTranslatef"]
+clauses = []
+kani = "gl_matrix_products"
+
+[[check]]
+apis = ["opengl32!glPixelMapfv", "opengl32!glPixelMapuiv", "opengl32!glPixelMapusv"]
+clauses = []
+kani = "gl_map_sizes"
+
+[[check]]
+apis = ["opengl32!glPixelStoref", "opengl32!glPixelStorei", "opengl32!glPixelTransferf", "opengl32!glPixelTransferi"]
+clauses = []
+kani = "gl_command_pixels"
+
+[[check]]
+apis = ["opengl32!glPopAttrib", "opengl32!glPushAttrib"]
+clauses = []
+kani = "gl_attributes"
+
+[[check]]
+apis = ["opengl32!glRasterPos2d", "opengl32!glRasterPos2dv", "opengl32!glRasterPos2f", "opengl32!glRasterPos2fv", "opengl32!glRasterPos2i", "opengl32!glRasterPos2iv", "opengl32!glRasterPos3d", "opengl32!glRasterPos3dv", "opengl32!glRasterPos3f", "opengl32!glRasterPos3fv", "opengl32!glRasterPos3i", "opengl32!glRasterPos3iv", "opengl32!glRasterPos4d", "opengl32!glRasterPos4dv", "opengl32!glRasterPos4f", "opengl32!glRasterPos4fv", "opengl32!glRasterPos4i", "opengl32!glRasterPos4iv", "opengl32!glRectd", "opengl32!glRectdv", "opengl32!glRectf", "opengl32!glRectfv", "opengl32!glRecti", "opengl32!glRectiv", "opengl32!glVertex2d", "opengl32!glVertex2dv", "opengl32!glVertex2f", "opengl32!glVertex2fv", "opengl32!glVertex2i", "opengl32!glVertex2iv", "opengl32!glVertex3d", "opengl32!glVertex3dv", "opengl32!glVertex3f", "opengl32!glVertex3fv", "opengl32!glVertex3i", "opengl32!glVertex3iv", "opengl32!glVertex4d", "opengl32!glVertex4dv", "opengl32!glVertex4f", "opengl32!glVertex4fv", "opengl32!glVertex4i", "opengl32!glVertex4iv"]
+clauses = []
+kani = "gl_component_words"
+
+[[check]]
+apis = ["opengl32!glRasterPos2s", "opengl32!glRasterPos2sv", "opengl32!glRasterPos3s", "opengl32!glRasterPos3sv", "opengl32!glRasterPos4s", "opengl32!glRasterPos4sv", "opengl32!glRects", "opengl32!glRectsv", "opengl32!glVertex2s", "opengl32!glVertex2sv", "opengl32!glVertex3s", "opengl32!glVertex3sv", "opengl32!glVertex4s", "opengl32!glVertex4sv"]
+clauses = []
+kani = "gl_component_integers"
+
+[[check]]
+apis = ["opengl32!glReadPixels", "opengl32!glDrawPixels"]
+clauses = []
+kani = "gl_image_args"
+
+[[check]]
+apis = ["opengl32!glRotated", "opengl32!glRotatef"]
+clauses = []
+kani = "gl_matrix_rotation"
+
+[[check]]
+apis = ["opengl32!wglCopyContext", "opengl32!wglDeleteContext", "opengl32!wglShareLists"]
+clauses = []
+kani = "gl_context_ends"
+
+[[check]]
+apis = ["opengl32!wglCreateContext"]
+clauses = []
+kani = "gl_context_starts"
+
+[[check]]
+apis = ["opengl32!wglCreateLayerContext", "opengl32!wglDescribeLayerPlane", "opengl32!wglGetLayerPaletteEntries", "opengl32!wglRealizeLayerPalette", "opengl32!wglSetLayerPaletteEntries"]
+clauses = []
+kani = "gl_layer_planes"
+
+[[check]]
+apis = ["opengl32!wglGetCurrentContext", "opengl32!wglGetCurrentDC", "opengl32!wglMakeCurrent"]
+clauses = []
+kani = "gl_context_links"
+
+[[check]]
 apis = ["psapi!EnumProcessModules"]
 clauses = []
 kani = "psapi_module_room"
 domain = "入れ物の大きさとモジュールの数"
+
+[[check]]
+apis = ["quartz!CreateObject"]
+clauses = []
+kani = "quartz_create_graph"
+domain = "quartz.c の CreateObject のフィルタグラフ (CBMC)。IID の全ての 16 バイトと、メモリの足りるか足りないか。測っていない IID は互換層が止める"
+
+[[check]]
+apis = ["quartz!CreateObject"]
+clauses = []
+kani = "quartz_create_pool"
+domain = "quartz.c の CreateObject の標本の入れ物 (CBMC)。IID の全ての 16 バイトと、メモリの足りるか足りないか"
 
 [[check]]
 apis = ["quartz!IBasicAudio::put_Volume", "quartz!IBasicAudio::get_Volume", "quartz!IBasicAudio::put_Balance", "quartz!IBasicAudio::get_Balance"]
@@ -7131,6 +7956,42 @@ apis = ["sake!FlatProc"]
 clauses = []
 kani = "comctl_flat_forwards"
 domain = "メッセージの番号と wParam の全ての値からの渡し方"
+
+[[check]]
+apis = ["sake!MpegBitRate"]
+clauses = []
+kani = "quartz_movie_bit_rate"
+domain = "4 MiB までの一枚と、測った七つの一枚の時間。復号した絵の長さは guest/dstimes.c の縦断試験"
+
+[[check]]
+apis = ["sake!MpegDecode", "sake!MpegSound", "sake!MpegEnd"]
+clauses = []
+kani = "quartz_movie_answers"
+domain = "復号の進みの四つの全て (出せたものは任意の 32 ビット)"
+
+[[check]]
+apis = ["sake!MpegDecode", "sake!MpegTail", "sake!MpegFacts", "sake!MpegRewind"]
+clauses = []
+kani = "quartz_movie_moments"
+domain = "33 ビットの全ての時刻の組"
+
+[[check]]
+apis = ["sake!MpegDraw"]
+clauses = []
+kani = "quartz_movie_rows"
+domain = "幅 1 画素・高さ 2 行の全ての画素。他の大きさは guest/dsmovie.c の縦断試験"
+
+[[check]]
+apis = ["sake!MpegFull", "sake!MpegFeed"]
+clauses = []
+kani = "quartz_movie_enough"
+domain = "開いた復号器の全ての組と、溜まりの全ての長さ"
+
+[[check]]
+apis = ["sake!MpegOpen", "sake!MpegClose"]
+clauses = []
+kani = "quartz_movie_numbers"
+domain = "動画の番号の全ての 32 ビット"
 
 [[check]]
 apis = ["sake!ParkEnter", "sake!ParkMatching", "sake!ParkWait", "sake!ParkWake"]
@@ -8132,10 +8993,10 @@ test = "sake::classexw wide_query_checks_descriptor_bounds_and_class_scope"
 domain = "Sake 内部テストのみ。アトム・NULL の所有者・A クラス・該当クラス無し・cbSize 44 の拒否と、対応する成功時の全欄と前後のカナリアを確認。Windows の拒否を意味しない。"
 
 [[check]]
-apis = ["user32!GetClassLongA", "user32!SetClassLongA"]
+apis = ["user32!GetClassLongA", "user32!GetClassLongW", "user32!SetClassLongA", "user32!SetClassLongW"]
 clauses = []
 kani = "user_class_fields"
-domain = "クラスの欄の番号と、扱う様式の印"
+domain = "番号の全ての 32 ビットの値が指すクラスの値"
 
 [[check]]
 apis = ["user32!GetClassNameA"]
@@ -8152,6 +9013,12 @@ apis = ["user32!GetClassNameW"]
 clauses = []
 kani = "user_class_name_clipped"
 domain = "入れ物の大きさで切ったクラスの名前"
+
+[[check]]
+apis = ["user32!GetClassWord", "user32!SetClassWord"]
+clauses = []
+kani = "user_extra_word_exchange"
+domain = "6 バイトの追加のバイトの、任意の位置の語の読み書き"
 
 [[check]]
 apis = ["user32!GetClipboardData", "user32!SetClipboardData"]
@@ -8343,6 +9210,12 @@ apis = ["user32!GetQueueStatus"]
 clauses = []
 kani = "user_queue_status_flags"
 domain = "全ての旗と二つの印の組での、答えの二つの語と拒み方。列を数えることを除く"
+
+[[check]]
+apis = ["user32!GetQueueStatus"]
+clauses = []
+kani = "user_queue_status_flags"
+domain = "全ての旗の受け方。列の種類と最後のエラーは sendwait の縦断試験"
 
 [[check]]
 apis = ["user32!GetRawInputData"]
@@ -8736,7 +9609,7 @@ kani = "clipboard_opens_for_one_window"
 domain = "任意の二つの窓 (NULL を含む) とスレッドの同じかどうか"
 
 [[check]]
-apis = ["user32!PostMessageA", "user32!PostMessageW", "user32!PostThreadMessageW", "user32!PeekMessageW", "user32!GetMessageW"]
+apis = ["user32!PostMessageA", "user32!PostMessageW", "user32!PostThreadMessageA", "user32!PostThreadMessageW", "user32!PeekMessageW", "user32!GetMessageW"]
 clauses = []
 kani = "user_posting"
 test = "sake::guests msgwide::the_default_host_matches_windows"
@@ -8876,6 +9749,12 @@ clauses = []
 kani = "user_text_messages"
 test = "sake::guests msgwide::the_default_host_matches_windows"
 domain = "別の文字種のウィンドウへ渡せない、文字を運ぶメッセージの全ての番号"
+
+[[check]]
+apis = ["user32!SetClassLongA", "user32!SetClassLongW"]
+clauses = []
+kani = "user_class_icon_replaced"
+domain = "大きいアイコンか小さいアイコンを替えた後の、小さいアイコンの状態と最後のエラー"
 
 [[check]]
 apis = ["user32!SetClipboardData", "user32!CountClipboardFormats", "user32!EnumClipboardFormats", "user32!IsClipboardFormatAvailable", "user32!GetPriorityClipboardFormat", "user32!GetClipboardSequenceNumber"]
@@ -9248,6 +10127,36 @@ kani = "usp10_digit_substitution"
 domain = "既定のロケールの桁の置き換えの二語"
 
 [[check]]
+apis = ["uxtheme!BeginBufferedPaint", "uxtheme!EndBufferedPaint", "uxtheme!GetBufferedPaintBits", "uxtheme!GetBufferedPaintDC", "uxtheme!GetBufferedPaintTargetDC", "uxtheme!GetBufferedPaintTargetRect"]
+clauses = []
+kani = "buffered_paint_handles"
+domain = "任意の数"
+
+[[check]]
+apis = ["uxtheme!BeginBufferedPaint", "uxtheme!GetBufferedPaintBits"]
+clauses = []
+kani = "buffered_paint_form_and_size"
+domain = "任意の番号と四角"
+
+[[check]]
+apis = ["uxtheme!BufferedPaintClear", "uxtheme!BufferedPaintSetAlpha"]
+clauses = []
+kani = "buffered_paint_change_keeps_the_colour"
+domain = "任意の画素と上の 8 ビット"
+
+[[check]]
+apis = ["uxtheme!BufferedPaintClear", "uxtheme!BufferedPaintSetAlpha"]
+clauses = []
+kani = "buffered_paint_turned_is_not_flat"
+domain = "任意の四角"
+
+[[check]]
+apis = ["uxtheme!BufferedPaintInit", "uxtheme!BufferedPaintUnInit"]
+clauses = []
+kani = "buffered_paint_counts"
+domain = "任意の数"
+
+[[check]]
 apis = ["uxtheme!IsAppThemed", "uxtheme!IsThemeActive", "uxtheme!GetThemeAppProperties"]
 clauses = []
 kani = "uxtheme_app_themed_answer"
@@ -9264,6 +10173,252 @@ apis = ["version!GetFileVersionInfoSizeA", "version!GetFileVersionInfoSizeW", "v
 clauses = []
 kani = "version_full_size"
 domain = "GetFileVersionInfoSizeA の大きさ"
+
+[[check]]
+apis = ["windowscodecs!IEnumString::Clone", "windowscodecs!IEnumString::Next", "windowscodecs!IEnumString::Reset", "windowscodecs!IEnumString::Skip", "windowscodecs!IWICBitmapDecoder::CopyPalette", "windowscodecs!IWICBitmapDecoder::GetColorContexts", "windowscodecs!IWICBitmapDecoder::GetFrame", "windowscodecs!IWICBitmapDecoder::GetFrameCount", "windowscodecs!IWICBitmapDecoder::GetMetadataQueryReader", "windowscodecs!IWICBitmapDecoder::GetPreview", "windowscodecs!IWICBitmapDecoder::GetThumbnail", "windowscodecs!IWICBitmapFrameDecode::GetColorContexts", "windowscodecs!IWICBitmapFrameDecode::GetMetadataQueryReader", "windowscodecs!IWICBitmapFrameDecode::GetThumbnail", "windowscodecs!IWICComponentInfo::GetAuthor", "windowscodecs!IWICComponentInfo::GetCLSID", "windowscodecs!IWICComponentInfo::GetComponentType", "windowscodecs!IWICComponentInfo::GetFriendlyName", "windowscodecs!IWICComponentInfo::GetSigningStatus", "windowscodecs!IWICComponentInfo::GetSpecVersion", "windowscodecs!IWICComponentInfo::GetVendorGUID", "windowscodecs!IWICComponentInfo::GetVersion", "windowscodecs!IWICImagingFactory::CreateComponentInfo", "windowscodecs!IWICImagingFactory::CreateDecoderFromFilename", "windowscodecs!IWICImagingFactory::CreateDecoderFromStream", "windowscodecs!IWICMetadataQueryReader::GetEnumerator", "windowscodecs!IWICMetadataQueryReader::GetLocation", "windowscodecs!IWICMetadataQueryReader::GetMetadataByName", "windowscodecs!IWICPixelFormatInfo2::GetNumericRepresentation", "windowscodecs!IWICPixelFormatInfo2::SupportsTransparency", "windowscodecs!IWICPixelFormatInfo::GetBitsPerPixel", "windowscodecs!IWICPixelFormatInfo::GetChannelCount", "windowscodecs!IWICPixelFormatInfo::GetChannelMask", "windowscodecs!IWICPixelFormatInfo::GetColorContext", "windowscodecs!IWICPixelFormatInfo::GetFormatGUID", "windowscodecs!WICConvertBitmapSource", "windowscodecs!WICCreateBitmapFromSection", "windowscodecs!WICCreateBitmapFromSectionEx", "windowscodecs!WICCreateImagingFactory_Proxy", "windowscodecs!WICMapGuidToShortName", "windowscodecs!WICMapSchemaToName", "windowscodecs!WICMapShortNameToGuid"]
+clauses = []
+kani = "wic_refusals_are_failures"
+domain = "失敗の答えの全ての組。どの拒みでどの答えになるかは guest/wic*.c の縦断試験"
+
+[[check]]
+apis = ["windowscodecs!IPropertyBag2_Write_Proxy", "windowscodecs!IWICBitmapClipper_Initialize_Proxy", "windowscodecs!IWICBitmapCodecInfo_DoesSupportAnimation_Proxy", "windowscodecs!IWICBitmapCodecInfo_DoesSupportLossless_Proxy", "windowscodecs!IWICBitmapCodecInfo_DoesSupportMultiframe_Proxy", "windowscodecs!IWICBitmapCodecInfo_GetContainerFormat_Proxy", "windowscodecs!IWICBitmapCodecInfo_GetDeviceManufacturer_Proxy", "windowscodecs!IWICBitmapCodecInfo_GetDeviceModels_Proxy", "windowscodecs!IWICBitmapCodecInfo_GetFileExtensions_Proxy", "windowscodecs!IWICBitmapCodecInfo_GetMimeTypes_Proxy", "windowscodecs!IWICBitmapDecoder_CopyPalette_Proxy", "windowscodecs!IWICBitmapDecoder_GetColorContexts_Proxy", "windowscodecs!IWICBitmapDecoder_GetDecoderInfo_Proxy", "windowscodecs!IWICBitmapDecoder_GetFrameCount_Proxy", "windowscodecs!IWICBitmapDecoder_GetFrame_Proxy", "windowscodecs!IWICBitmapDecoder_GetMetadataQueryReader_Proxy", "windowscodecs!IWICBitmapDecoder_GetPreview_Proxy", "windowscodecs!IWICBitmapDecoder_GetThumbnail_Proxy", "windowscodecs!IWICBitmapEncoder_Commit_Proxy", "windowscodecs!IWICBitmapEncoder_CreateNewFrame_Proxy", "windowscodecs!IWICBitmapEncoder_GetEncoderInfo_Proxy", "windowscodecs!IWICBitmapEncoder_GetMetadataQueryWriter_Proxy", "windowscodecs!IWICBitmapEncoder_Initialize_Proxy", "windowscodecs!IWICBitmapEncoder_SetPalette_Proxy", "windowscodecs!IWICBitmapEncoder_SetThumbnail_Proxy", "windowscodecs!IWICBitmapFlipRotator_Initialize_Proxy", "windowscodecs!IWICBitmapFrameDecode_GetColorContexts_Proxy", "windowscodecs!IWICBitmapFrameDecode_GetMetadataQueryReader_Proxy", "windowscodecs!IWICBitmapFrameDecode_GetThumbnail_Proxy", "windowscodecs!IWICBitmapFrameEncode_Commit_Proxy", "windowscodecs!IWICBitmapFrameEncode_GetMetadataQueryWriter_Proxy", "windowscodecs!IWICBitmapFrameEncode_Initialize_Proxy", "windowscodecs!IWICBitmapFrameEncode_SetColorContexts_Proxy", "windowscodecs!IWICBitmapFrameEncode_SetResolution_Proxy", "windowscodecs!IWICBitmapFrameEncode_SetSize_Proxy", "windowscodecs!IWICBitmapFrameEncode_SetThumbnail_Proxy", "windowscodecs!IWICBitmapFrameEncode_WriteSource_Proxy", "windowscodecs!IWICBitmapLock_GetDataPointer_STA_Proxy", "windowscodecs!IWICBitmapLock_GetStride_Proxy", "windowscodecs!IWICBitmapScaler_Initialize_Proxy", "windowscodecs!IWICBitmapSource_CopyPalette_Proxy", "windowscodecs!IWICBitmapSource_CopyPixels_Proxy", "windowscodecs!IWICBitmapSource_GetPixelFormat_Proxy", "windowscodecs!IWICBitmapSource_GetResolution_Proxy", "windowscodecs!IWICBitmapSource_GetSize_Proxy", "windowscodecs!IWICBitmap_Lock_Proxy", "windowscodecs!IWICBitmap_SetPalette_Proxy", "windowscodecs!IWICBitmap_SetResolution_Proxy", "windowscodecs!IWICColorContext_InitializeFromMemory_Proxy", "windowscodecs!IWICComponentFactory_CreateMetadataWriterFromReader_Proxy", "windowscodecs!IWICComponentFactory_CreateQueryWriterFromBlockWriter_Proxy", "windowscodecs!IWICComponentInfo_GetAuthor_Proxy", "windowscodecs!IWICComponentInfo_GetCLSID_Proxy", "windowscodecs!IWICComponentInfo_GetFriendlyName_Proxy", "windowscodecs!IWICComponentInfo_GetSpecVersion_Proxy", "windowscodecs!IWICComponentInfo_GetVersion_Proxy", "windowscodecs!IWICFastMetadataEncoder_Commit_Proxy", "windowscodecs!IWICFastMetadataEncoder_GetMetadataQueryWriter_Proxy", "windowscodecs!IWICFormatConverter_Initialize_Proxy", "windowscodecs!IWICImagingFactory_CreateBitmapClipper_Proxy", "windowscodecs!IWICImagingFactory_CreateBitmapFlipRotator_Proxy", "windowscodecs!IWICImagingFactory_CreateBitmapFromHBITMAP_Proxy", "windowscodecs!IWICImagingFactory_CreateBitmapFromHICON_Proxy", "windowscodecs!IWICImagingFactory_CreateBitmapFromMemory_Proxy", "windowscodecs!IWICImagingFactory_CreateBitmapFromSource_Proxy", "windowscodecs!IWICImagingFactory_CreateBitmapScaler_Proxy", "windowscodecs!IWICImagingFactory_CreateBitmap_Proxy", "windowscodecs!IWICImagingFactory_CreateComponentInfo_Proxy", "windowscodecs!IWICImagingFactory_CreateDecoderFromFileHandle_Proxy", "windowscodecs!IWICImagingFactory_CreateDecoderFromFilename_Proxy", "windowscodecs!IWICImagingFactory_CreateDecoderFromStream_Proxy", "windowscodecs!IWICImagingFactory_CreateEncoder_Proxy", "windowscodecs!IWICImagingFactory_CreateFastMetadataEncoderFromDecoder_Proxy", "windowscodecs!IWICImagingFactory_CreateFastMetadataEncoderFromFrameDecode_Proxy", "windowscodecs!IWICImagingFactory_CreateFormatConverter_Proxy", "windowscodecs!IWICImagingFactory_CreatePalette_Proxy", "windowscodecs!IWICImagingFactory_CreateQueryWriterFromReader_Proxy", "windowscodecs!IWICImagingFactory_CreateQueryWriter_Proxy", "windowscodecs!IWICImagingFactory_CreateStream_Proxy", "windowscodecs!IWICMetadataBlockReader_GetCount_Proxy", "windowscodecs!IWICMetadataBlockReader_GetReaderByIndex_Proxy", "windowscodecs!IWICMetadataQueryReader_GetContainerFormat_Proxy", "windowscodecs!IWICMetadataQueryReader_GetEnumerator_Proxy", "windowscodecs!IWICMetadataQueryReader_GetLocation_Proxy", "windowscodecs!IWICMetadataQueryReader_GetMetadataByName_Proxy", "windowscodecs!IWICMetadataQueryWriter_RemoveMetadataByName_Proxy", "windowscodecs!IWICMetadataQueryWriter_SetMetadataByName_Proxy", "windowscodecs!IWICPalette_GetColors_Proxy", "windowscodecs!IWICPalette_GetType_Proxy", "windowscodecs!IWICPalette_HasAlpha_Proxy", "windowscodecs!IWICPalette_InitializeCustom_Proxy", "windowscodecs!IWICPalette_InitializeFromBitmap_Proxy", "windowscodecs!IWICPalette_InitializeFromPalette_Proxy", "windowscodecs!IWICPalette_InitializePredefined_Proxy", "windowscodecs!IWICPixelFormatInfo_GetBitsPerPixel_Proxy", "windowscodecs!IWICPixelFormatInfo_GetChannelCount_Proxy", "windowscodecs!IWICPixelFormatInfo_GetChannelMask_Proxy", "windowscodecs!IWICStream_InitializeFromIStream_Proxy", "windowscodecs!IWICStream_InitializeFromMemory_Proxy", "windowscodecs!IWICPalette_GetColorCount_Proxy"]
+clauses = []
+kani = "wic_proxies_need_their_arguments"
+domain = "任意の引数と要る引数の位の組。メソッドの番号と渡す引数は guest/wicproxy.c の縦断試験"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmap::Lock", "windowscodecs!IWICUnknown::Release"]
+clauses = []
+kani = "wic_locks_exclude_writers"
+domain = "据え付けの全ての状態と任意の 32 ビットの旗"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapClipper::Initialize", "windowscodecs!IWICBitmapSource::CopyPixels"]
+clauses = []
+kani = "inner_rectangles_stay_inside"
+domain = "任意の外と中の矩形"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapDecoder::GetContainerFormat", "windowscodecs!IWICMetadataQueryReader::GetContainerFormat"]
+clauses = []
+kani = "wic_containers_have_their_guids"
+domain = "四つの入れ物の全て"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapFlipRotator::Initialize", "windowscodecs!IWICBitmapSource::GetSize", "windowscodecs!IWICBitmapSource::CopyPixels"]
+clauses = []
+kani = "turned_rectangles_show_the_same_pixels"
+domain = "任意の向き・絵の大きさ・矩形・画素"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapFrameEncode_SetResolution_Proxy"]
+clauses = []
+kani = "wic_resolutions_are_positive"
+domain = "任意の 64 ビットの倍精度の数"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapFrameEncode_WriteSource_Proxy"]
+clauses = []
+kani = "wic_rectangles_start_inside"
+domain = "任意の 32 ビットの矩形"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapScaler::Initialize", "windowscodecs!IWICFormatConverter::Initialize", "windowscodecs!IWICBitmapFlipRotator::Initialize"]
+clauses = []
+kani = "wic_references_are_counted"
+domain = "源の種類と変換の有無の全ての組。数そのものは guest/wicscaler.c の縦断試験"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapScaler::Initialize"]
+clauses = []
+kani = "wic_interpolation_modes"
+domain = "任意の 32 ビットの補間"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapScaler::Initialize"]
+clauses = []
+kani = "wic_scaled_sizes"
+domain = "任意の 32 ビットの幅・16 行までと一番大きい高さと、23 の形式の全てのビット数"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapScaler::Initialize"]
+clauses = []
+kani = "wic_scaler_refusals_stop"
+domain = "単精度の答え・大きすぎる辺・パレットの拒みの全て"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapSource::CopyPixels", "windowscodecs!IWICBitmap::Lock", "windowscodecs!IWICBitmapClipper::Initialize"]
+clauses = []
+kani = "wic_rectangles_are_checked"
+domain = "任意の 32 ビットの矩形と絵の大きさ"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapSource::CopyPixels", "windowscodecs!IWICBitmap::Lock"]
+clauses = []
+kani = "rows_hold_every_pixel"
+domain = "任意の幅と形式"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapSource::CopyPixels", "windowscodecs!IWICBitmap::Lock"]
+clauses = []
+kani = "shifted_bytes_join_their_neighbors"
+domain = "任意の二つのバイトと 8 までのずれの全てのビット"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapSource::CopyPixels", "windowscodecs!IWICBitmapLock::GetDataPointer", "windowscodecs!IWICBitmapLock::GetStride", "windowscodecs!IWICImagingFactory::CreateBitmapFromMemory", "windowscodecs!IWICImagingFactory::CreateBitmap"]
+clauses = []
+kani = "wic_buffers_hold_the_rows"
+domain = "任意の行の幅・一行のバイト数・大きさと 16 行までの高さ"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapSource::CopyPixels"]
+clauses = []
+kani = "alpha_multiplies_and_divides"
+domain = "任意の 8 ビットの値と透明度"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapSource::CopyPixels"]
+clauses = []
+kani = "counts_become_indices"
+domain = "任意の 32 ビットの数"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapSource::CopyPixels"]
+clauses = []
+kani = "distances_are_squares"
+domain = "任意の 8 ビットの値の組"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapSource::CopyPixels"]
+clauses = []
+kani = "fields_widen_by_repeating_bits"
+domain = "任意の 16 ビットの画素と、5・6 ビットの全ての位置"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapSource::CopyPixels"]
+clauses = []
+kani = "gray_steps_fit_their_depth"
+domain = "任意の 8 ビットの灰色と 1・2・4 ビットの深さ"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapSource::CopyPixels"]
+clauses = []
+kani = "halves_multiply_and_divide"
+domain = "任意の 16 ビットの値と透明度"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapSource::CopyPixels"]
+clauses = []
+kani = "narrowing_rounds_to_even"
+domain = "0 と、単精度の正規化数の範囲の任意の倍精度"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapSource::CopyPixels"]
+clauses = []
+kani = "sums_are_held_to_bytes"
+domain = "任意の 32 ビットの和"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapSource::CopyPixels"]
+clauses = []
+kani = "taps_stay_inside_the_picture"
+domain = "任意の 32 ビットの辺の長さと 64 ビットの位置。高品質の三次と面積の平均の重さは kikizake の Windows の記録との試験"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapSource::CopyPixels"]
+clauses = []
+kani = "whole_parts_are_floors"
+domain = "0 以上 2^32 未満の任意の倍精度"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapSource::CopyPixels"]
+clauses = []
+kani = "wic_turned_words"
+domain = "任意の絵の大きさと向きと、絵に収まる任意の矩形"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapSource::GetPixelFormat", "windowscodecs!IWICBitmapLock::GetPixelFormat", "windowscodecs!IWICFormatConverter::Initialize", "windowscodecs!IWICFormatConverter::CanConvert", "windowscodecs!IWICImagingFactory::CreateBitmap", "windowscodecs!IWICImagingFactory::CreateBitmapFromMemory"]
+clauses = []
+kani = "wic_formats_round_trip"
+domain = "23 の形式の全て"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapSource::GetSize", "windowscodecs!IWICBitmapSource::GetPixelFormat", "windowscodecs!IWICBitmapSource::GetResolution", "windowscodecs!IWICBitmapSource::CopyPalette", "windowscodecs!IWICBitmapSource::CopyPixels", "windowscodecs!IWICBitmap::Lock", "windowscodecs!IWICBitmap::SetPalette", "windowscodecs!IWICBitmap::SetResolution", "windowscodecs!IWICBitmapLock::GetSize", "windowscodecs!IWICBitmapLock::GetStride", "windowscodecs!IWICBitmapLock::GetDataPointer", "windowscodecs!IWICBitmapLock::GetPixelFormat", "windowscodecs!IWICPalette::InitializePredefined", "windowscodecs!IWICPalette::InitializeCustom", "windowscodecs!IWICPalette::InitializeFromBitmap", "windowscodecs!IWICPalette::InitializeFromPalette", "windowscodecs!IWICPalette::GetType", "windowscodecs!IWICPalette::GetColorCount", "windowscodecs!IWICPalette::GetColors", "windowscodecs!IWICPalette::IsBlackWhite", "windowscodecs!IWICPalette::IsGrayscale", "windowscodecs!IWICPalette::HasAlpha", "windowscodecs!IWICFormatConverter::Initialize", "windowscodecs!IWICFormatConverter::CanConvert", "windowscodecs!IWICBitmapClipper::Initialize", "windowscodecs!IWICBitmapFlipRotator::Initialize", "windowscodecs!IWICImagingFactory::CreatePalette", "windowscodecs!IWICImagingFactory::CreateFormatConverter", "windowscodecs!IWICImagingFactory::CreateBitmapScaler", "windowscodecs!IWICImagingFactory::CreateBitmapClipper", "windowscodecs!IWICImagingFactory::CreateBitmapFlipRotator", "windowscodecs!IWICImagingFactory::CreateBitmap", "windowscodecs!IWICImagingFactory::CreateBitmapFromSource", "windowscodecs!IWICImagingFactory::CreateBitmapFromSourceRect", "windowscodecs!IWICImagingFactory::CreateBitmapFromMemory"]
+clauses = []
+kani = "wic_refusals_are_failures"
+domain = "失敗の答えの全ての組。どの拒みでどの答えになるかは guest/wic*.c の縦断試験"
+
+[[check]]
+apis = ["windowscodecs!IWICImagingFactory::CreateBitmap"]
+clauses = []
+kani = "wic_cache_options"
+domain = "任意の 32 ビットの option"
+
+[[check]]
+apis = ["windowscodecs!IWICImagingFactory::CreateBitmapFromSourceRect"]
+clauses = []
+kani = "wic_ranges_are_cut"
+domain = "任意の 32 ビットの始まり・長さ・源の長さ"
+
+[[check]]
+apis = ["windowscodecs!IWICImagingFactory::CreateDecoderFromStream", "windowscodecs!IWICImagingFactory::CreateDecoderFromFilename", "windowscodecs!IWICBitmapDecoder::GetFrame"]
+clauses = []
+kani = "wic_faults_are_failures"
+domain = "読めないファイルの答えの全て"
+
+[[check]]
+apis = ["windowscodecs!IWICImagingFactory::CreateStream", "windowscodecs!IWICStream::SetSize", "windowscodecs!IWICStream::CopyTo", "windowscodecs!IWICStream::Commit", "windowscodecs!IWICStream::Revert", "windowscodecs!IWICStream::LockRegion", "windowscodecs!IWICStream::UnlockRegion", "windowscodecs!IWICStream::Clone", "windowscodecs!IWICStream::InitializeFromIStream", "windowscodecs!IWICStream::InitializeFromFilename"]
+clauses = []
+kani = "wic_refusals_are_failures"
+domain = "全ての断り方と、ファイルを開くエラーの全ての u32"
+
+[[check]]
+apis = ["windowscodecs!IWICMetadataQueryReader::GetMetadataByName", "windowscodecs!IEnumString::Next"]
+clauses = []
+kani = "wic_variants_keep_their_words"
+domain = "任意の種類と値の語"
+
+[[check]]
+apis = ["windowscodecs!IWICMetadataQueryReader::GetMetadataByName"]
+clauses = []
+kani = "wic_misses_are_failures"
+domain = "見付からない訳の全て"
+
+[[check]]
+apis = ["windowscodecs!IWICPalette::InitializePredefined", "windowscodecs!IWICPalette::GetType", "windowscodecs!IWICFormatConverter::Initialize"]
+clauses = []
+kani = "wic_palette_types_round_trip"
+domain = "任意の 32 ビットの種類"
+
+[[check]]
+apis = ["windowscodecs!IWICStream::Read", "windowscodecs!IWICStream::Write", "windowscodecs!IWICStream::Seek", "windowscodecs!IWICStream::InitializeFromIStreamRegion"]
+clauses = []
+kani = "wic_stream_moves"
+domain = "位置・大きさ・起点・移動量の全ての 64 ビットの値"
+
+[[check]]
+apis = ["windowscodecs!IWICStream::Seek", "windowscodecs!IWICStream::InitializeFromMemory"]
+clauses = []
+kani = "wic_memory_stream_moves"
+domain = "位置と大きさの全ての u32 と移動量の全ての i64"
+
+[[check]]
+apis = ["windowscodecs!IWICStream::Stat"]
+clauses = []
+kani = "ole_stream_status"
+domain = "大きさの全ての u32"
+
+[[check]]
+apis = ["windowscodecs!IWICUnknown::QueryInterface", "windowscodecs!IWICUnknown::AddRef", "windowscodecs!IWICUnknown::Release", "windowscodecs!IWICImagingFactory::CreatePalette", "windowscodecs!IWICImagingFactory::CreateFormatConverter", "windowscodecs!IWICImagingFactory::CreateBitmapScaler", "windowscodecs!IWICImagingFactory::CreateBitmapClipper", "windowscodecs!IWICImagingFactory::CreateBitmapFlipRotator", "ole32!CoCreateInstance"]
+clauses = []
+kani = "wic_faces_answer_themselves"
+domain = "作れる物の種類と WIC の IID の全ての組。参照の数は guest/wicfactory.c と guest/wicwrap.c の縦断試験"
+
+[[check]]
+apis = ["windowscodecs!WICCreateBitmapFromSection", "windowscodecs!WICCreateBitmapFromSectionEx"]
+clauses = []
+kani = "wic_section_windows_hold_the_rows"
+domain = "任意の 32 ビットの間隔と位置と高さ"
 
 [[check]]
 apis = ["winhttp!WinHttpGetIEProxyConfigForCurrentUser"]
