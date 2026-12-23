@@ -4,7 +4,7 @@ calls.captured	0
 end	StepLimit
 frame_gap.count	3
 frame_gap.max	1108649510
-frame_gap.p50	27779990
+frame_gap.p50	28259990
 frame_gap.p95	1108649510
 frames	4
 growth.backings	54
@@ -48,7 +48,7 @@ stat.fallback.cold	31829
 stat.fallback.inside	703
 stat.fallback.short	4555
 stat.fallback.unplaced	0
-stat.jit.calls	79887
+stat.jit.calls	80443
 stat.jit.compiled	599741105
 stat.jit.deduped	48
 stat.jit.flushes	0

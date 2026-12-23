@@ -182,6 +182,8 @@ pub(super) fn replace(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, area: Area, r
     let band = band_of(pixels, area)?;
     let coord = |value: i64| u32::try_from(value).map_err(|_| state("面の外の画素"));
     let (left, right, top, bottom) = (coord(area.left)?, coord(area.right)?, coord(area.top)?, coord(area.bottom)?);
+    let cells = u64::from(right.saturating_sub(left)).saturating_mul(u64::from(bottom.saturating_sub(top)));
+    ctx.env().drew(cells);
     let row = |at: usize| rows.row(at).filter(|row| row.len() == host_len(right.saturating_sub(left))).ok_or(state("転送元の画素の数"));
     if let Pixels::Window { hwnd, layout } = pixels && layout.depth() == Depth::Rgb32 && layout.top_down() {
         if right > layout.width() {
@@ -201,7 +203,6 @@ pub(super) fn replace(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, area: Area, r
         return replace_color_device(ctx.dll_mut(), pixels, *bitmap, area, rows);
     }
     // 帯の全てのバイトを書くなら、前の内容は読まない。
-    let cells = u64::from(right.saturating_sub(left)).saturating_mul(u64::from(bottom.saturating_sub(top)));
     let whole = pixels.layout().depth() == Depth::Rgb32 && u64::from(band.len) == cells.saturating_mul(4);
     let mut bytes = if whole { vec![0; band_range(band)?.len()] } else { read_target_band(ctx, pixels, band)? };
     for (at, y) in (top..bottom).enumerate() {

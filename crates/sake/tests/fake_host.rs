@@ -13,7 +13,7 @@ mod fake_host {
     use proptest::prelude::*;
     use super::storage::creates;
     use sake_host_fake::{Behavior, FakeHost};
-    use sake::host::{Clock, Console, Ready, Control, Create, FileToken, Frame, HostPath, Input, InputEvent, OpenHow, Output, Screen, Sound, SoundFormat, SoundSample, SoundStream, Speaker, Namespace, Transfers, StorageError, Stream};
+    use sake::host::{Clock, Console, Ready, Control, Create, FileToken, Frame, HostPath, Input, InputEvent, OpenHow, Output, Screen, Sound, SoundFormat, SoundSample, SoundStream, Speaker, Namespace, Transfers, StorageError, Stream, Work};
 
     /// 置く名前 (大文字と小文字を変えて使う)。`d/b` があるので `d` はディレクトリ。
     const NAMES: [&str; 4] = ["a", "d/b", "c", "x/y"];
@@ -182,7 +182,7 @@ mod fake_host {
                     self.now = self.now.max(by);
                 }
                 Op::Ran(steps) => {
-                    host.ran(steps);
+                    host.ran(Work::steps(steps));
                     self.ran = self.ran.wrapping_add(steps);
                     self.now = self.now.wrapping_add(self.cost.wrapping_mul(steps));
                 }
