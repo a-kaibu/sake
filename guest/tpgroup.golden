@@ -1,0 +1,214 @@
+try returned=0x00000001 error=0x00001234
+try waited=0x00000000
+try.context=0x00002222
+try.instance=0x00000001
+try.finalize returned=0x00000001 error=0x00001234
+try.finalize waited=0x00000000
+try.finalize.before=0x00000000
+try.finalize.after waited=0x00000000
+try.finalize.context=0x00003333
+try.finalize.instance=0x00000001
+try.v0 returned=0x00000001 error=0x00001234
+try.v0 waited=0x00000000
+members.wait
+group returned=0x00000001 error=0x00001234
+group.running waited=0x00000000
+group.try returned=0x00000001 error=0x00001234
+group.beside waited=0x00000000
+group.error=0x00001234
+group.count=0x00000004
+group.cancelled=0x00000003
+group.context=0x000000a1
+group.context=0x000000a2
+group.context=0x000000a3
+group.context=0x00000000
+group.close.error=0x00001234
+members.cancel
+group returned=0x00000001 error=0x00001234
+group.running waited=0x00000000
+group.try returned=0x00000001 error=0x00001234
+group.beside waited=0x00000000
+group.error=0x00001234
+group.cancelled=0x00000001
+group.close.error=0x00001234
+cancel.function
+cancel.running waited=0x00000000
+cancel.error=0x00001234
+cancel.count=0x00000001
+cancel.calls=0x00000003
+cancel.finalized=0x00000004
+cancel.context=0x000000b1
+cancel.cleanup=0x000000cc
+cancel.before=0x00000001
+cancel.final=0x000000b1
+cancel.final.instance=0x00000001
+cancel.final.here=0x00000001
+cancel.context=0x000000b2
+cancel.cleanup=0x000000cc
+cancel.before=0x00000101
+cancel.final=0x000000b2
+cancel.final.instance=0x00000001
+cancel.final.here=0x00000001
+cancel.context=0x000000b3
+cancel.cleanup=0x000000cc
+cancel.before=0x00000201
+cancel.final=0x000000b3
+cancel.final.instance=0x00000001
+cancel.final.here=0x00000001
+cancel.context=0x00000000
+cancel.cleanup=0x00000000
+cancel.before=0x00000000
+cancel.final=0x000000b4
+cancel.final.instance=0x00000001
+cancel.final.here=0x00000001
+cancel.quiet
+cancel.running waited=0x00000000
+cancel.error=0x00001234
+cancel.count=0x00000001
+cancel.calls=0x00000000
+cancel.finalized=0x00000004
+cancel.context=0x00000000
+cancel.cleanup=0x00000000
+cancel.before=0x00000001
+cancel.final=0x000000b1
+cancel.final.instance=0x00000001
+cancel.final.here=0x00000001
+cancel.context=0x00000000
+cancel.cleanup=0x00000000
+cancel.before=0x00000101
+cancel.final=0x000000b2
+cancel.final.instance=0x00000001
+cancel.final.here=0x00000001
+cancel.context=0x00000000
+cancel.cleanup=0x00000000
+cancel.before=0x00000201
+cancel.final=0x000000b3
+cancel.final.instance=0x00000001
+cancel.final.here=0x00000001
+cancel.context=0x00000000
+cancel.cleanup=0x00000000
+cancel.before=0x00000000
+cancel.final=0x000000b4
+cancel.final.instance=0x00000001
+cancel.final.here=0x00000001
+final.idle=0x00000001
+final.idle.instance=0x00000001
+final.idle.here=0x00000001
+final.busy waited=0x00000000
+final.busy.before=0x00000001
+final.busy waited=0x00000000
+final.busy.after=0x00000002
+final.busy.instance=0x00000001
+final.busy.here=0x00000000
+left.cancelled=0x00000000
+again.cancelled=0x00000001
+long.first:
+  long returned=0x00000001 error=0x00001234
+  escaped=0x00000000
+  error=0x00001234
+long.second:
+  raised=0xc000000d
+  flags=0x00000000
+  params=0x00000000
+  escaped=0x00000001
+  error=0x00000057
+event.twice:
+  raised=0xc000000d
+  flags=0x00000000
+  params=0x00000000
+  escaped=0x00000001
+  error=0x00000057
+lengthy
+long.first:
+  raised=0xc000000d
+  flags=0x00000000
+  params=0x00000000
+  escaped=0x00000001
+  error=0x00000057
+long.second:
+  raised=0xc000000d
+  flags=0x00000000
+  params=0x00000000
+  escaped=0x00000001
+  error=0x00000057
+event.twice:
+  raised=0xc000000d
+  flags=0x00000000
+  params=0x00000000
+  escaped=0x00000001
+  error=0x00000057
+narrow
+long.first:
+  long returned=0x00000000 error=0x00000235
+  escaped=0x00000000
+  error=0x00000235
+long.second:
+  raised=0xc000000d
+  flags=0x00000000
+  params=0x00000000
+  escaped=0x00000001
+  error=0x00000057
+event.twice:
+  raised=0xc000000d
+  flags=0x00000000
+  params=0x00000000
+  escaped=0x00000001
+  error=0x00000057
+returns.entered waited=0x00000000
+returns.error=0x00001234
+returns.event.before waited=0x00000102
+returns.semaphore.before waited=0x00000102
+returns.mutex.before waited=0x00000102
+returns.section.before=0x00000000
+returns.event waited=0x00000000
+returns.semaphore.1 waited=0x00000000
+returns.semaphore.2 waited=0x00000000
+returns.semaphore.3 waited=0x00000102
+returns.mutex waited=0x00000000
+returns.section
+apart.entered waited=0x00000000
+apart.error=0x00001234
+apart.waited waited=0x00000102
+apart.second:
+  raised=0xc000000d
+  flags=0x00000000
+  params=0x00000000
+  escaped=0x00000001
+  error=0x00000057
+apart.done waited=0x00000000
+try.no_function:
+  raised=0xc000000d
+  flags=0x00000000
+  params=0x00000000
+  escaped=0x00000001
+  error=0x00000057
+null.group:
+  raised=0xc000000d
+  flags=0x00000000
+  params=0x00000000
+  escaped=0x00000001
+  error=0x00000057
+null.members:
+  raised=0xc000000d
+  flags=0x00000000
+  params=0x00000000
+  escaped=0x00000001
+  error=0x00000057
+null.long:
+  raised=0xc000000d
+  flags=0x00000000
+  params=0x00000000
+  escaped=0x00000001
+  error=0x00000057
+null.event:
+  raised=0xc000000d
+  flags=0x00000000
+  params=0x00000000
+  escaped=0x00000001
+  error=0x00000057
+null.apart:
+  raised=0xc000000d
+  flags=0x00000000
+  params=0x00000000
+  escaped=0x00000001
+  error=0x00000057

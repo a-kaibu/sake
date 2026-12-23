@@ -141,6 +141,10 @@ pub(crate) fn com_vtables(repo: &Repo, report: &mut Report) {
 /// (PR #280 で main を取り込んだときに、Direct3D 12 の 12 個の表が一覧から落ちた)。
 fn listed_everywhere(repo: &Repo, report: &mut Report) {
     let listed = repo.text(COM_RS);
+    // 一覧の長さを型に書くと、表を足す PR どうしがいつも同じ行でぶつかる。
+    if !listed.contains("INTERFACES: &[&Interface] = &[") {
+        report.add(COM_RS, 1, "INTERFACES は長さを書かないスライスにする");
+    }
     for (path, text) in repo.under(WIN_DIR, ".rs") {
         for (at, line) in text.lines().enumerate() {
             if let Some((left, kind)) = line.split_once(": ")
@@ -263,6 +267,7 @@ pub(crate) const VTABLES_RULE: crate::Rule = crate::Rule {
     breaks: &[
         swapped,
         |repo| repo.edit(VTABLES_RS, |text| text.replacen("\"IDirectDrawSurface7::Flip\"", "\"IDirectDraw7::Flip\"", 1)),
+        |repo| repo.edit(COM_RS, |text| text.replacen("INTERFACES: &[&Interface] = &[", "INTERFACES: [&Interface; 1] = [", 1)),
         |repo| repo.edit(COM_RS, |text| text.replacen("    &crate::win::ddraw::vtables::IDIRECTDRAWCLIPPER,\n", "", 1)),
         |repo| repo.edit(DDRAW_H, |text| text.replacen("METHOD(get_caps, DD *self", "METHOD(get_kaps, DD *self", 1)),
         |repo| repo.edit(VTABLES_RS, |text| text.replacen("        Slot::Api(api!(Ddraw, \"IDirectDrawClipper::SetClipList\", set_clip_list)),\n", "", 1)),

@@ -1,239 +1,372 @@
-//! VARIANT (oleaut32 の `VariantInit`・`VariantClear`・`VariantChangeType`) と、終わりの 0 までの文字列の BSTR (`SysAllocString`)。
+//! VARIANT を空にする・写す関数 (oleaut32 の `VariantInit`・`VariantClear`・`VariantCopy`・`VariantCopyInd`)。
 //!
-//! Windows 実機 (guest/variant.golden) で測った決まり:
-//! - VariantInit は 16 バイトを全て 0 にする。VariantClear は型だけを VT_EMPTY にし、他の欄は残す。どちらも最後のエラーを変えない。
-//!   VT_BSTR の文字列を解放したときだけ、SysFreeString と同じく最後のエラーが 0 になる。
-//! - VariantClear は VARIANT に入らない型 (15・24・77) を DISP_E_BADVARTYPE で断り、何も変えない。
-//! - VT_BSTR への VariantChangeType は、整数を 10 進の数字に、VARIANT_BOOL を符号の付いた整数 (真は -1) に、VT_EMPTY と NULL の
-//!   文字列を空の文字列にする。成功は最後のエラーを 0 にする。VT_NULL は DISP_E_TYPEMISMATCH で、何も変えない。
-//! - SysAllocString(NULL) は NULL で最後のエラーを変えない。
+//! 全て Windows 実機 (guest/varhold.golden) で測った。
+//! - VariantClear は、持っているもの (BSTR・オブジェクト・SAFEARRAY) を放して種類の語だけを 0 にする。参照の先には触れない。
+//! - VariantCopy は、元の種類を確かめてから行き先を空にし、写す。数・参照・オブジェクトは 16 バイト全て、BSTR と配列は種類と番地だけを書く。
+//!   NULL の BSTR は長さ 0 の BSTR になる。
+//! - VariantCopyInd は、参照なら行き先を空にしてから参照の先を写す。書くのは種類と、値の幅だけ。
+//! - 種類でなければ DISP_E_BADVARTYPE、参照の先になれない種類は E_INVALIDARG。
 
-#[cfg(kani)]
-mod proofs;
-
-use super::bstr;
 use crate::end::End;
 use crate::guest::Va;
-use crate::text::Wide;
 use crate::win::Reply;
-use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
 use crate::win::cases::Oleaut32Case;
 use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
 use crate::win::oleaut32::Oleaut32;
 
-/// VARIANT と SysAllocString の関数。
+use super::answer::{DISP_E_ARRAYISLOCKED, DISP_E_BADVARTYPE, E_INVALIDARG, S_OK, Stop, after, bytes_at, failed, put, settled, word_at};
+use super::bstr;
+use super::safearray::{copy, release};
+use super::work::{Op, Errand, start};
+
+pub(super) mod change;
+mod kind;
+
+use self::kind::{BYREF, Held, Target, class_id, held, target};
+
+/// VARIANT の関数。
 pub static APIS: [Api; 4] = [
-    api!(Oleaut32, "SysAllocString", sys_alloc_string),
-    api!(Oleaut32, "VariantChangeType", variant_change_type),
     api!(Oleaut32, "VariantClear", variant_clear),
+    api!(Oleaut32, "VariantCopy", variant_copy),
+    api!(Oleaut32, "VariantCopyInd", variant_copy_ind),
     api!(Oleaut32, "VariantInit", variant_init),
 ];
 
-/// S_OK。
-const S_OK: u32 = 0;
-/// DISP_E_BADVARTYPE。
-const BAD_TYPE: u32 = 0x8002_0008;
-/// DISP_E_TYPEMISMATCH。
-const MISMATCH: u32 = 0x8002_0005;
-/// VT_EMPTY。
-const EMPTY: u16 = 0;
-/// VT_NULL。
-const NULL: u16 = 1;
-/// VT_I2。
-const I2: u16 = 2;
-/// VT_I4。
-const I4: u16 = 3;
-/// VT_BSTR。
-const BSTR: u16 = 8;
-/// VT_DISPATCH。
-const DISPATCH: u16 = 9;
-/// VT_BOOL。
-const BOOL: u16 = 11;
-/// VT_UNKNOWN。
-const UNKNOWN: u16 = 13;
-/// VT_UI1。
-const UI1: u16 = 17;
-/// VT_UI4。
-const UI4: u16 = 19;
-/// VT_I8。
-const I8: u16 = 20;
-/// 読む文字列の上限 (UTF-16 の単位)。
-const TEXT_LIMIT: usize = 0x1_0000;
+/// VARIANT の大きさ。
+const SIZE: u32 = 16;
+/// 中身の位置。
+const DATA: u32 = 8;
+/// VT_RECORD の参照。
+const RECORD_REFERENCE: u16 = BYREF | 0x24;
 
-/// VARIANT の中身を手放すときにすること。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Clearing {
-    /// 何も持たない (型を VT_EMPTY にするだけ)。
-    Nothing,
-    /// BSTR を解放する。
-    Text,
-    /// VARIANT に入らない型。
-    Refused,
+/// 参照の種類と、指す番地。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Reference {
+    kind: u16,
+    at: u32,
+    /// レコードの IRecordInfo。
+    info: u32,
 }
 
-/// 型 `kind` と値の語 `value` の VARIANT の手放し方。
-///
-/// # 契約
-/// - 拒む: 測っていない型 (NULL でないオブジェクト、配列など) は `None`
-/// - 後: VT_BSTR は `Text`、15・24・77 は `Refused`、数と指すだけの型 (VT_BYREF) と NULL のオブジェクトは `Nothing` @test(sake::guests variant::the_default_host_matches_windows) @kani(oleaut_variant_clearing)
-///
-/// 篩型で絞らない: 型と値はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u16, u32) -> Option<Clearing>)]
-const fn clearing(kind: u16, value: u32) -> Option<Clearing> {
-    match kind {
-        BSTR => Some(Clearing::Text),
-        DISPATCH | UNKNOWN if value == 0 => Some(Clearing::Nothing),
-        EMPTY..=7 | 10 | BOOL | 14 | 16..=23 | 0x4003 | 0x4008 => Some(Clearing::Nothing),
-        15 | 24 | 77 => Some(Clearing::Refused),
-        _ => None,
+/// ゲストの VARIANT。
+#[derive(Debug, Clone, Copy)]
+struct Stored {
+    kind: u16,
+    /// 中身の二語。
+    data: [u32; 2],
+    /// 全体の 16 バイト。
+    words: [u32; 4],
+}
+
+impl Stored {
+    /// 番地 `at` の VARIANT。
+    ///
+    /// # 契約
+    /// - 拒む: 触れられなければ access violation の答え、kome の失敗なら `End`
+    /// - 後: 種類と中身 @test(sake::guests varhold::the_default_host_matches_windows)
+    /// - 変える: ctx
+    /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
+    #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32) -> Result<Stored, Stop>)]
+    fn read(ctx: &mut Ctx<'_, '_, Oleaut32>, at: u32) -> Result<Stored, Stop> {
+        let words = ctx.read_or_raise::<[u32; 4]>(Va::new(at))?.map_err(Stop::Answer)?;
+        let [first, _, low, high] = words;
+        let [a, b, ..] = first.to_le_bytes();
+        Ok(Stored { kind: u16::from_le_bytes([a, b]), data: [low, high], words })
+    }
+
+    /// 中身を指す参照。
+    ///
+    /// # 契約
+    /// - 後: 種類と、中身の二語
+    ///
+    /// 篩型で絞らない: 整数を受け取らない
+    #[flux_rs::spec(fn(Self) -> Reference)]
+    const fn reference(self) -> Reference {
+        let [at, info] = self.data;
+        Reference { kind: self.kind, at, info }
     }
 }
 
-/// 整数の型 `kind` の、値の二つの語が表す数。
+/// 番地 `at` の VARIANT を空にする手順を積む。`quiet` なら、空にできない VARIANT を断らずに残す。
 ///
 /// # 契約
-/// - 拒む: 測った整数の型 (VT_I2・VT_I4・VT_BOOL・VT_UI1・VT_UI4・VT_I8) でなければ `None`
-/// - 後: 型の幅だけを読んだ、符号のある型なら符号の付いた数 @test(sake::guests variant::the_default_host_matches_windows) @kani(oleaut_variant_number)
+/// - 拒む: 種類でなければ DISP_E_BADVARTYPE、錠のかかった配列なら DISP_E_ARRAYISLOCKED の答え。IRecordInfo のあるレコードと VT_CLSID は `Unsupported`、kome の失敗なら `End`
+/// - 後: 持っているものを放してから種類を 0 にする @test(sake::guests varhold::the_default_host_matches_windows) @test(sake::guests saown::the_default_host_matches_windows)
+/// - 変える: ctx, work
+/// - 失敗: 変えうる ctx, work — 手順を積む途中で止まる
 ///
-/// 篩型で絞らない: 型と値はどの値でも (ビットを読むだけ)
-#[flux_rs::spec(fn(u16, u32, u32) -> Option<i64>)]
-fn number(kind: u16, low: u32, high: u32) -> Option<i64> {
-    let [b0, b1, b2, b3] = low.to_le_bytes();
-    let [b4, b5, b6, b7] = high.to_le_bytes();
-    match kind {
-        I2 | BOOL => Some(i64::from(i16::from_le_bytes([b0, b1]))),
-        I4 => Some(i64::from(i32::from_le_bytes([b0, b1, b2, b3]))),
-        UI1 => Some(i64::from(b0)),
-        UI4 => Some(i64::from(low)),
-        I8 => Some(i64::from_le_bytes([b0, b1, b2, b3, b4, b5, b6, b7])),
-        _ => None,
+/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, u32, bool) -> Result<(), Stop>)]
+pub(super) fn clear(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, at: u32, quiet: bool) -> Result<(), Stop> {
+    let value = Stored::read(ctx, at)?;
+    if class_id(value.kind) {
+        return Err(unsupported(work.api(), Oleaut32Case::VariantClassId).into());
     }
+    let [low, info] = value.data;
+    let emptied = Op::Kind { at, kind: 0 };
+    let Some(held) = held(value.kind) else { return refused(quiet, DISP_E_BADVARTYPE) };
+    match held {
+        Held::Plain => work.next(&[emptied]),
+        Held::Text => work.next(&[Op::FreeText(low), emptied]),
+        Held::Object => work.next(&[Op::Release(low), emptied]),
+        Held::Array => {
+            if release::locked(ctx, low)? {
+                return refused(quiet, DISP_E_ARRAYISLOCKED);
+            }
+            work.next(&[emptied]);
+            release::destroy(ctx, work, low, true)?;
+        }
+        Held::Record => {
+            if info != 0 {
+                return Err(unsupported(work.api(), Oleaut32Case::RecordVariant).into());
+            }
+            work.next(&[emptied]);
+        }
+    }
+    Ok(())
 }
 
-/// `text` の BSTR の文字列。
+/// どこにも書かなかった VARIANT の四語の持つものを放す手順を積む。
 ///
 /// # 契約
-/// - 拒む: 読めないか、上限の中に終わりの 0 の無い文字列なら `api` の `End`
-/// - 後: 終わりの 0 の前までの文字列 @test(sake::guests variant::the_default_host_matches_windows)
+/// - 拒む: 触れられなければ access violation の答え、kome の失敗なら `End`
+/// - 後: 文字列とオブジェクトとバイトの配列を放す @test(sake::guests varflag::the_default_host_matches_windows)
+/// - 変える: ctx, work
+/// - 失敗: 変えうる ctx, work — 手順を積む途中で止まる
+///
+/// 篩型で絞らない: 語はどの値でも (種類で分けるだけ)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, [u32; 4]) -> Result<(), Stop>)]
+pub(super) fn release(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, [kind, _, low, _]: [u32; 4]) -> Result<(), Stop> {
+    let [a, b, ..] = kind.to_le_bytes();
+    match held(u16::from_le_bytes([a, b])) {
+        Some(Held::Text) => work.next(&[Op::FreeText(low)]),
+        Some(Held::Object) => work.next(&[Op::Release(low)]),
+        Some(Held::Array) => release::destroy(ctx, work, low, true)?,
+        Some(Held::Plain | Held::Record) | None => {}
+    }
+    Ok(())
+}
+
+/// 空にできない VARIANT の扱い。`quiet` なら断らない。
+///
+/// # 契約
+/// - 拒む: `quiet` でなければ `code` の答え
+/// - 後: `quiet` なら何もせずに進む @test(sake::guests saown::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 値はどの値でも (返すだけ)
+#[flux_rs::spec(fn(bool, u32) -> Result<(), Stop>)]
+const fn refused(quiet: bool, code: u32) -> Result<(), Stop> {
+    if quiet { Ok(()) } else { Err(failed(code)) }
+}
+
+/// 番地 `from` の VARIANT を、番地 `to` の VARIANT へ写す手順を積む。
+///
+/// # 契約
+/// - 拒む: 元が種類でなければ DISP_E_BADVARTYPE の答え (行き先に触れない)、[`clear`] と [`place`] の拒むもの、kome の失敗なら `End`
+/// - 後: 同じ番地なら何もしない。他は行き先を空にしてから写す @test(sake::guests varhold::the_default_host_matches_windows)
+/// - 変える: ctx, work
+/// - 失敗: 変えうる ctx, work — 読むために借りるだけで何も変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, u32, u32) -> Result<(), Stop>)]
+pub(super) fn assign(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, to: u32, from: u32) -> Result<(), Stop> {
+    if held(Stored::read(ctx, from)?.kind).is_none() {
+        return Err(failed(DISP_E_BADVARTYPE));
+    }
+    if to != from {
+        work.next(&[Op::Clear { at: to, quiet: false }, Op::Place { to, from }]);
+    }
+    Ok(())
+}
+
+/// 番地 `to` の空の VARIANT へ、種類 `kind` と中身の始めの `bytes` を書く。
+///
+/// # 契約
+/// - 拒む: 触れられなければ access violation の答え、kome の失敗なら `End`
+/// - 後: 予約の語と、`bytes` の後ろの中身は元のまま @test(sake::guests varhold::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
+/// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u32) -> Result<Wide, End>)]
-fn read(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, text: u32) -> Result<Wide, End> {
-    match abi::read_wide(ctx.process(), ctx.env(), Va::new(text), TEXT_LIMIT).or_fault()? {
-        Ok(Some(text)) => Ok(text),
-        Ok(None) | Err(_) => Err(unsupported(api, Oleaut32Case::BstrUnreadable)),
+/// 篩型で絞らない: 番地と種類はどの値でも (書くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32, u16, &[u8]) -> Result<(), Stop>)]
+fn store(ctx: &mut Ctx<'_, '_, Oleaut32>, to: u32, kind: u16, bytes: &[u8]) -> Result<(), Stop> {
+    put(ctx, after(to, DATA), bytes)?;
+    put(ctx, Va::new(to), &kind.to_le_bytes())
+}
+
+/// 番地 `to` の空の VARIANT へ、番地 `from` の VARIANT を写す手順を積む。
+///
+/// # 契約
+/// - 拒む: 種類でなければ DISP_E_BADVARTYPE、レコードを指すのに IRecordInfo の無い参照は E_INVALIDARG、BSTR か配列を取れなければ E_OUTOFMEMORY の答え。IRecordInfo のあるレコードは `Unsupported`、kome の失敗なら `End`
+/// - 後: 規則はこのファイルの先頭 @test(sake::guests varhold::the_default_host_matches_windows) @test(sake::guests saown::the_default_host_matches_windows)
+/// - 変える: ctx, work
+/// - 失敗: 変えうる ctx, work — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, u32, u32) -> Result<(), Stop>)]
+pub(super) fn place(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, to: u32, from: u32) -> Result<(), Stop> {
+    let value = Stored::read(ctx, from)?;
+    let [low, info] = value.data;
+    let held = held(value.kind).ok_or(failed(DISP_E_BADVARTYPE))?;
+    if (held == Held::Record || value.kind == RECORD_REFERENCE) && info != 0 {
+        return Err(unsupported(work.api(), Oleaut32Case::RecordVariant).into());
+    }
+    if value.kind == RECORD_REFERENCE {
+        return if low == 0 { store(ctx, to, value.kind, &[0; 8]) } else { Err(failed(E_INVALIDARG)) };
+    }
+    match held {
+        Held::Plain | Held::Object => {
+            let bytes: Vec<u8> = value.words.iter().flat_map(|word| word.to_le_bytes()).collect();
+            put(ctx, Va::new(to), &bytes)?;
+            if held == Held::Object {
+                work.next(&[Op::Keep(low)]);
+            }
+        }
+        Held::Text => {
+            let copy = bstr::duplicate(ctx, work.api(), low)?;
+            store(ctx, to, value.kind, &copy.to_le_bytes())?;
+        }
+        Held::Array => {
+            work.next(&[Op::Kind { at: to, kind: value.kind }]);
+            copy::duplicate(ctx, work, low, after(to, DATA).get())?;
+        }
+        Held::Record => store(ctx, to, value.kind, &[0; 8])?,
+    }
+    Ok(())
+}
+
+/// 番地 `to` の空の VARIANT へ、参照 `from` の先を写す手順を積む。`nested` は VARIANT の参照の先か。
+///
+/// # 契約
+/// - 拒む: 参照の先になれない種類と、二重の VARIANT の参照は E_INVALIDARG、[`place`] の拒むもの。IRecordInfo のあるレコードは `Unsupported`、kome の失敗なら `End`
+/// - 後: 規則はこのファイルの先頭 @test(sake::guests varhold::the_default_host_matches_windows)
+/// - 変える: ctx, work
+/// - 失敗: 変えうる ctx, work — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, u32, Reference, bool) -> Result<(), Stop>)]
+pub(super) fn follow(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, to: u32, from: Reference, nested: bool) -> Result<(), Stop> {
+    let kind = from.kind & !BYREF;
+    match target(from.kind).ok_or(failed(E_INVALIDARG))? {
+        Target::Bytes(count) => {
+            let bytes = bytes_at(ctx, Va::new(from.at), count)?;
+            store(ctx, to, kind, &bytes)
+        }
+        Target::Decimal => {
+            let bytes = bytes_at(ctx, Va::new(from.at), SIZE)?;
+            put(ctx, Va::new(to), &bytes)?;
+            put(ctx, Va::new(to), &kind.to_le_bytes())
+        }
+        Target::Text => {
+            let string = word_at(ctx, from.at)?;
+            let copy = bstr::duplicate(ctx, work.api(), string)?;
+            store(ctx, to, kind, &copy.to_le_bytes())
+        }
+        Target::Object => {
+            let object = word_at(ctx, from.at)?;
+            work.next(&[Op::Keep(object)]);
+            store(ctx, to, kind, &object.to_le_bytes())
+        }
+        Target::Array => {
+            let array = word_at(ctx, from.at)?;
+            work.next(&[Op::Kind { at: to, kind }]);
+            copy::duplicate(ctx, work, array, after(to, DATA).get())
+        }
+        Target::Variant if nested => Err(failed(E_INVALIDARG)),
+        Target::Variant => {
+            let inner = Stored::read(ctx, from.at)?;
+            work.next(&[if inner.kind & BYREF == 0 {
+                Op::Place { to, from: from.at }
+            } else {
+                Op::Follow { to, from: inner.reference(), nested: true }
+            }]);
+            Ok(())
+        }
+        Target::Record if from.info == 0 => store(ctx, to, kind, &[0; 8]),
+        Target::Record => Err(unsupported(work.api(), Oleaut32Case::RecordVariant).into()),
     }
 }
 
-/// # 契約
-/// - 拒む: 読めないか長すぎる文字列、ヒープから取れなければ `End`
-/// - 後: NULL なら NULL で最後のエラーを変えない。他は終わりの 0 の前までを写した新しい BSTR で、最後のエラーは 0 @test(sake::guests variant::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ブロックを取った後で書く途中で止まる
+/// 番地 `from` の VARIANT を、参照なら先を辿って、番地 `to` の VARIANT へ写す手順を積む。
 ///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32,)) -> Result<Reply, End>)]
-fn sys_alloc_string(ctx: &mut Ctx<'_, '_, Oleaut32>, (text,): (u32,)) -> Result<Reply, End> {
-    const API: &str = "SysAllocString";
-    if text == 0 {
-        return Ok(Reply::Return(0));
+/// # 契約
+/// - 拒む: 参照でなければ [`assign`]、参照なら [`clear`] と [`follow`] の拒むもの、kome の失敗なら `End`
+/// - 後: 参照でなければ [`assign`]、参照なら行き先を空にしてから [`follow`] @test(sake::guests varhold::the_default_host_matches_windows)
+/// - 変える: ctx, work
+/// - 失敗: 変えうる ctx, work — 読むために借りるだけで何も変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, u32, u32) -> Result<(), Stop>)]
+fn assign_target(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, to: u32, from: u32) -> Result<(), Stop> {
+    let value = Stored::read(ctx, from)?;
+    if value.kind & BYREF == 0 {
+        return assign(ctx, work, to, from);
     }
-    let text = read(ctx, API, text)?;
-    let string = bstr::string(ctx, API, &text)?;
-    ctx.set_last_error(WinError::SUCCESS)?;
-    Ok(Reply::Return(string))
+    work.next(&[Op::Clear { at: to, quiet: false }, Op::Follow { to, from: value.reference(), nested: false }]);
+    Ok(())
 }
 
+/// `VariantInit(VARIANT)`。
+///
 /// # 契約
-/// - 拒む: 書けなければ access violation
-/// - 後: 16 バイトを全て 0 にする。最後のエラーは変えない @test(sake::guests variant::the_default_host_matches_windows)
+/// - 拒む: 触れられなければ access violation の答え、kome の失敗なら `End`
+/// - 後: 16 バイト全てを 0 にする @test(sake::guests varhold::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va,)) -> Result<Reply, End>)]
-fn variant_init(ctx: &mut Ctx<'_, '_, Oleaut32>, (variant,): (Va,)) -> Result<Reply, End> {
-    Ok(ctx.write_or_raise(variant, &[0; 16])?.err().unwrap_or(Reply::Return(0)))
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32,)) -> Result<Reply, End>)]
+fn variant_init(ctx: &mut Ctx<'_, '_, Oleaut32>, (value,): (u32,)) -> Result<Reply, End> {
+    settled(put(ctx, Va::new(value), &[0; 16]).map(|()| S_OK))
 }
 
-/// VARIANT `variant` の型と、値の二つの語。読めなければ access violation の答え。
+/// `VariantClear(VARIANT)`。
 ///
 /// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 先頭の 16 ビットの型と、8 バイト目からの二つの語 @test(sake::guests variant::the_default_host_matches_windows)
+/// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
+/// - 後: [`clear`] @test(sake::guests varhold::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, Va) -> Result<Result<(u16, u32, u32), Reply>, End>)]
-fn fields(ctx: &mut Ctx<'_, '_, Oleaut32>, variant: Va) -> Result<Result<(u16, u32, u32), Reply>, End> {
-    Ok(ctx.read_or_raise::<[u8; 16]>(variant)?.map(|[k0, k1, _, _, _, _, _, _, v0, v1, v2, v3, v4, v5, v6, v7]| {
-        (u16::from_le_bytes([k0, k1]), u32::from_le_bytes([v0, v1, v2, v3]), u32::from_le_bytes([v4, v5, v6, v7]))
-    }))
-}
-
-/// # 契約
-/// - 拒む: 測っていない型 ([`clearing`])、BSTR でない VT_BSTR の値なら `End`。読み書きできなければ access violation
-/// - 後: VT_BSTR なら文字列を解放して最後のエラーを 0 にし (NULL なら変えない)、型を VT_EMPTY にして S_OK。他の欄は残す。VARIANT に入らない型は何も変えずに DISP_E_BADVARTYPE @test(sake::guests variant::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 文字列を解放した後で書く途中で止まる
+/// - 失敗: 変えうる ctx — 手順の途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va,)) -> Result<Reply, End>)]
-fn variant_clear(ctx: &mut Ctx<'_, '_, Oleaut32>, (variant,): (Va,)) -> Result<Reply, End> {
-    const API: &str = "VariantClear";
-    let (kind, value, _) = match fields(ctx, variant)? {
-        Ok(fields) => fields,
-        Err(reply) => return Ok(reply),
-    };
-    match clearing(kind, value).ok_or(unsupported(API, Oleaut32Case::VariantType))? {
-        Clearing::Refused => return Ok(Reply::Return(BAD_TYPE)),
-        Clearing::Text => bstr::discard(ctx, API, value)?,
-        Clearing::Nothing => {}
-    }
-    Ok(ctx.write_or_raise(variant, &EMPTY.to_le_bytes())?.err().unwrap_or(Reply::Return(S_OK)))
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32,)) -> Result<Reply, End>)]
+fn variant_clear(ctx: &mut Ctx<'_, '_, Oleaut32>, (value,): (u32,)) -> Result<Reply, End> {
+    let mut work = Errand::new("VariantClear");
+    let first = clear(ctx, &mut work, value, false);
+    start(ctx, work, first)
 }
 
+/// `VariantCopy(行き先, 元)`。
+///
 /// # 契約
-/// - 拒む: 違う VARIANT への直し、0 でない旗、VT_BSTR でない行き先の型、測っていない元の型 ([`number`])、読めない文字列なら `End`。読み書きできなければ access violation
-/// - 後: 中身を文字列に直した新しい BSTR を VT_BSTR で置き (元の文字列は解放する)、最後のエラーを 0 にして S_OK。VT_NULL は何も変えずに DISP_E_TYPEMISMATCH @test(sake::guests variant::the_default_host_matches_windows)
+/// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
+/// - 後: [`assign`] @test(sake::guests varhold::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 文字列を作った後で書く途中で止まる
+/// - 失敗: 変えうる ctx — 手順の途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va, u32, u32)) -> Result<Reply, End>)]
-fn variant_change_type(ctx: &mut Ctx<'_, '_, Oleaut32>, (to, from, flags, wanted): (Va, Va, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "VariantChangeType";
-    // 旗と型は 16 ビットの引数で、語の上の半分は決まっていない。
-    if to != from || flags & 0xFFFF != 0 || wanted & 0xFFFF != u32::from(BSTR) {
-        return Err(unsupported(API, Oleaut32Case::VariantChange));
-    }
-    let (kind, low, high) = match fields(ctx, from)? {
-        Ok(fields) => fields,
-        Err(reply) => return Ok(reply),
-    };
-    let text = match kind {
-        NULL => return Ok(Reply::Return(MISMATCH)),
-        BSTR if low != 0 => read(ctx, API, low)?,
-        EMPTY | BSTR => Wide::default(),
-        _ => {
-            let number = number(kind, low, high).ok_or(unsupported(API, Oleaut32Case::VariantType))?;
-            Wide::new(number.to_string().encode_utf16().collect())
-        }
-    };
-    let string = bstr::string(ctx, API, &text)?;
-    if kind == BSTR {
-        bstr::discard(ctx, API, low)?;
-    }
-    for (at, bytes) in [(from.get(), BSTR.to_le_bytes().to_vec()), (from.get().wrapping_add(8), string.to_le_bytes().to_vec())] {
-        if let Err(reply) = ctx.write_or_raise(Va::new(at), &bytes)? {
-            return Ok(reply);
-        }
-    }
-    ctx.set_last_error(WinError::SUCCESS)?;
-    Ok(Reply::Return(S_OK))
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32)) -> Result<Reply, End>)]
+fn variant_copy(ctx: &mut Ctx<'_, '_, Oleaut32>, (to, from): (u32, u32)) -> Result<Reply, End> {
+    let mut work = Errand::new("VariantCopy");
+    let first = assign(ctx, &mut work, to, from);
+    start(ctx, work, first)
+}
+
+/// `VariantCopyInd(行き先, 元)`。
+///
+/// # 契約
+/// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
+/// - 後: [`assign_target`] @test(sake::guests varhold::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 手順の途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32)) -> Result<Reply, End>)]
+fn variant_copy_ind(ctx: &mut Ctx<'_, '_, Oleaut32>, (to, from): (u32, u32)) -> Result<Reply, End> {
+    let mut work = Errand::new("VariantCopyInd");
+    let first = assign_target(ctx, &mut work, to, from);
+    start(ctx, work, first)
 }

@@ -189,7 +189,7 @@ pub fn seh(repo: &Repo, report: &mut Report) {
 }
 
 /// SEH の登録はスタックに置く: Windows はスタックの範囲の外の登録を壊れた連なりとして、ハンドラを呼ばずにプロセスを終わらせる
-/// (guest/dwrite.h の最初の版は静的な登録で、例外を捕まえられなかった)。
+/// (guest/guard.h の元の dwrite.h の最初の版は静的な登録で、例外を捕まえられなかった)。
 fn stack_registrations(repo: &Repo, report: &mut Report) {
     for suffix in [".c", ".h"] {
         for (path, text) in repo.under(GUEST_DIR, suffix) {
@@ -205,11 +205,12 @@ fn stack_registrations(repo: &Repo, report: &mut Report) {
 
 /// 自己試験: 例外を捕まえる登録を静的な変数にする。
 pub(crate) fn static_registration(repo: &mut Repo) {
-    repo.edit("guest/dwrite.h", |text| text.replacen("    Registration ", "    static Registration ", 1));
+    repo.edit("guest/guard.h", |text| text.replacen("    Registration ", "    static Registration ", 1));
 }
 
-/// SEH のハンドラを積む書き方: guest/seh.h の呼び出し、clang の `__try`、C++ の例外 (guest/cxxlink.h)。
-const REGISTERS: [&str; 3] = ["attempt(&", "__try {", "#include \"cxxlink.h\""];
+/// SEH のハンドラを積む書き方: guest/seh.h の呼び出し、clang の `__try`、C++ の例外 (guest/cxxlink.h)、例外を起こしても続ける
+/// 呼び出し (guest/guard.h と、それを使う guest/d3d9guard.h・guest/dwrite.h)。
+const REGISTERS: [&str; 6] = ["attempt(&", "__try {", "#include \"cxxlink.h\"", "#include \"guard.h\"", "#include \"d3d9guard.h\"", "#include \"dwrite.h\""];
 /// 自分で SafeSEH の表を作る印と、NO_SEH の像を確かめる印。
 const OWN_TABLE: &str = ".safeseh ";
 const NO_SEH_IMAGE: &str = "IMAGE_DLLCHARACTERISTICS_NO_SEH";
@@ -248,6 +249,11 @@ pub(crate) fn default_cxx(repo: &mut Repo) {
 /// 自己試験: `__try` を使うゲストを、既定の /SAFESEH で作る。
 pub(crate) fn default_try(repo: &mut Repo) {
     repo.edit(GUESTS_TOML, |text| text.replace("(`guest/purecall.c`)。\"\ngolden = true\nsafeseh = false\n", "(`guest/purecall.c`)。\"\ngolden = true\n"));
+}
+
+/// 自己試験: 例外を起こしても続けるゲストを、既定の /SAFESEH で作る。
+pub(crate) fn default_guard(repo: &mut Repo) {
+    repo.edit(GUESTS_TOML, |text| text.replace("(`guest/d3d9bind.c`)。\"\ngolden = true\nsafeseh = false\n", "(`guest/d3d9bind.c`)。\"\ngolden = true\n"));
 }
 
 /// RtlUnwind の宣言 (guest/seh.h)。

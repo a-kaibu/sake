@@ -34,7 +34,7 @@ const TEB_TICK_COUNT: u32 = 0xB4;
 const TEB_TIME_MILLIS: u32 = 0xB8;
 
 /// kernelbase.dll の同じ名前の export に結びつける関数 (DLL と名前)。
-pub(super) const IN_GUEST: [(Dll, &str); 41] = [
+pub(super) const IN_GUEST: [(Dll, &str); 71] = [
     (Dll::Kernel32, "EnterCriticalSection"),
     (Dll::Kernel32, "TryEnterCriticalSection"),
     (Dll::Kernel32, "LeaveCriticalSection"),
@@ -76,6 +76,36 @@ pub(super) const IN_GUEST: [(Dll, &str); 41] = [
     (Dll::Kernel32, "GetOverlappedResultEx"),
     (Dll::Winmm, "timeGetTime"),
     (Dll::User32, "PeekMessageA"),
+    (Dll::Kernel32, "SubmitThreadpoolWork"),
+    (Dll::Kernel32, "WaitForThreadpoolWorkCallbacks"),
+    (Dll::Kernel32, "CloseThreadpoolWork"),
+    (Dll::Kernel32, "TrySubmitThreadpoolCallback"),
+    (Dll::Kernel32, "SetThreadpoolTimerEx"),
+    (Dll::Kernel32, "SetThreadpoolTimer"),
+    (Dll::Kernel32, "IsThreadpoolTimerSet"),
+    (Dll::Kernel32, "WaitForThreadpoolTimerCallbacks"),
+    (Dll::Kernel32, "CloseThreadpoolTimer"),
+    (Dll::Kernel32, "SetThreadpoolWaitEx"),
+    (Dll::Kernel32, "SetThreadpoolWait"),
+    (Dll::Kernel32, "WaitForThreadpoolWaitCallbacks"),
+    (Dll::Kernel32, "CloseThreadpoolWait"),
+    (Dll::Kernel32, "CloseThreadpool"),
+    (Dll::Kernel32, "SetThreadpoolThreadMaximum"),
+    (Dll::Kernel32, "SetThreadpoolThreadMinimum"),
+    (Dll::Kernel32, "CloseThreadpoolCleanupGroupMembers"),
+    (Dll::Kernel32, "CloseThreadpoolCleanupGroup"),
+    (Dll::Kernel32, "CallbackMayRunLong"),
+    (Dll::Kernel32, "DisassociateCurrentThreadFromCallback"),
+    (Dll::Kernel32, "SetEventWhenCallbackReturns"),
+    (Dll::Kernel32, "ReleaseMutexWhenCallbackReturns"),
+    (Dll::Kernel32, "ReleaseSemaphoreWhenCallbackReturns"),
+    (Dll::Kernel32, "LeaveCriticalSectionWhenCallbackReturns"),
+    (Dll::Kernel32, "FreeLibraryWhenCallbackReturns"),
+    (Dll::Kernel32, "CreateThreadpoolWork"),
+    (Dll::Kernel32, "CreateThreadpoolTimer"),
+    (Dll::Kernel32, "CreateThreadpoolWait"),
+    (Dll::Kernel32, "CreateThreadpool"),
+    (Dll::Kernel32, "CreateThreadpoolCleanupGroup"),
 ];
 
 /// モジュール `module` の `symbol` が kernelbase.dll の関数か。
