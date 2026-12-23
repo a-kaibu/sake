@@ -43,7 +43,7 @@ pub fn restarting_matches_japanese_windows(name: &str) -> Result<(), String> {
 }
 
 /// 一覧の `name` のゲストのプログラムと日本語版 Windows 実機の出力を `compare` に渡す。
-fn japanese(name: &str, compare: impl Fn(sake::run::Program<'_>, sake_testkit::JapaneseGolden, &sake_testkit::Guest) -> Result<(), String>) -> Result<(), String> {
+pub fn japanese(name: &str, compare: impl Fn(sake::run::Program<'_>, sake_testkit::JapaneseGolden, &sake_testkit::Guest) -> Result<(), String>) -> Result<(), String> {
     let guest = sake_testkit::GUESTS.iter().find(|guest| guest.name == name).ok_or("一覧に無いゲスト")?;
     let (_, golden) = sake_testkit::JAPANESE_GOLDENS.iter().find(|(guest, _)| *guest == name).ok_or("ja-golden が無い")?;
     let file = sake::run::ExeName::new(guest.file).ok_or("実行ファイルの名前")?;
