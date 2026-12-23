@@ -86,8 +86,10 @@ def fresh(root, now=None):
     return sorted(changed) if known else None
 
 
-# cargo の指紋のうち、同じものの作り直しどうしで変わる欄。残りの欄 (feature・設定・ソースの場所など) が同じなら、新しい方だけを使う。
-REMADE = ("rustc", "deps", "local")
+# cargo の指紋のうち、同じものの作り直しどうしで変わる欄。残りの欄 (feature・機械・ソースの場所など) が同じなら、新しい方だけを使う。
+# 設定 (profile) の値は、最適化の段だけでなく Cargo.toml の lint の表からも決まるので、表を一行直すだけで全ての crate の値が変わる (PR 423 の後、
+# 誰も使わない写しが残り続けて、五つの途中結果がどれも 0.45 GB ずつ増えた)。build.rs のための設定で作る写しは、使う側の依存として残る。
+REMADE = ("rustc", "deps", "local", "profile", "declared_features", "target")
 # 指紋の名前 -> コンパイルした crate の名前。build.rs を走らせた結果 (run-build-script-…) はコンパイルではない。
 COMPILED = re.compile(r"(?:test-|doctest-)?(?:lib|bin|integration-test|example|bench|build-script)-(.+)")
 
@@ -96,7 +98,7 @@ COMPILED = re.compile(r"(?:test-|doctest-)?(?:lib|bin|integration-test|example|b
 LIBRARY = re.compile(r"lib-|build-script-|run-build-script-")
 
 
-# 同じ crate の、feature か設定の違う写しのうち、最も新しいものよりこれだけ (ナノ秒) 前に作ったものは、もう使わない作り方。main の run は一時間に
+# 同じ crate の、feature の違う写しのうち、最も新しいものよりこれだけ (ナノ秒) 前に作ったものは、もう使わない作り方。main の run は一時間に
 # 何度も作り直すので、今も使う作り方どうしはこれより離れない。
 RETIRED = 2 * 60 * 60 * 1_000_000_000
 
@@ -125,7 +127,7 @@ def superseded(root):
 
     依存か build.rs が変わると、cargo は別の hash の置き場に作り、前のものは二度と使わない。同じ crate でも、使う側によって依存の feature が
     違えば、どちらも今のものなので、残すライブラリの指紋が挙げるものは残す。外の crate の写しは小さく、毎朝の run が一から作るので消さない
-    (消すと、それに依存する全てを run ごとに作り直していた)。feature か設定の違う写しは、どれも今のものとして残すが、最も新しいものより RETIRED
+    (消すと、それに依存する全てを run ごとに作り直していた)。feature の違う写しは、どれも今のものとして残すが、最も新しいものより RETIRED
     前に作ったものは、CI の設定を変える前の作り方なので消す (残し続けて、sake の増分の途中結果が五つで 2.5 GB になっていた)。rustc の増分の途中結果の置き場の名前からは、どのコンパイルのものか分からないが、
     rustc が置き場を閉じてから cargo が指紋を書くので、指紋の直前に閉じたものがそのコンパイルのもの。
     """
