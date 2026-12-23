@@ -29,7 +29,7 @@ impl crate::win::ctx::DllState for Oleaut32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Oleaut32`] の [`crate::win::api::Dll::tables`])。win/oleaut32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 10] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 11] = [
     &bstr::APIS,
     &errinfo::APIS,
     &picture::APIS,
@@ -40,6 +40,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 10] = [
     &safearray::release::APIS,
     &variant::APIS,
     &variant::change::APIS,
+    &variant::change::math::APIS,
 ];
 
 impl crate::win::ctx::SetsLastError for Oleaut32 {}

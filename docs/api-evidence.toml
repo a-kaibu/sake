@@ -994,6 +994,7 @@ apis = [
     "dwrite!IDWriteFactory::CreateRenderingParams",
     "dwrite!IDWriteFactory::CreateTextFormat",
     "dwrite!IDWriteFactory::GetSystemFontCollection",
+    "dwrite!IDWriteFactory::GetSystemFontFallback",
     "dwrite!IDWriteFontFace::GetDesignGlyphMetrics",
     "dwrite!IDWriteFontFace::GetGlyphRunOutline",
     "dwrite!IDWriteFontFace::TryGetFontTable",
@@ -1013,19 +1014,31 @@ domain = "IID と面の対応。ゲストの読み書きは guest/dw*.c の縦�
 
 [[check]]
 apis = [
+    "dwrite!IDWriteFactory1::CreateCustomRenderingParams",
+    "dwrite!IDWriteFactory2::CreateCustomRenderingParams",
+    "dwrite!IDWriteFactory3::CreateCustomRenderingParams",
+    "dwrite!IDWriteFactory::CreateCustomRenderingParams",
+    "dwrite!IDWriteFactory::CreateGdiCompatibleTextLayout",
+    "dwrite!IDWriteFactory::CreateTextLayout",
+    "dwrite!IDWriteTextFormat::SetIncrementalTabStop",
+    "dwrite!IDWriteTextLayout1::SetCharacterSpacing",
+    "dwrite!IDWriteTextLayout::GetMaxHeight",
+    "dwrite!IDWriteTextLayout::GetMaxWidth",
+    "dwrite!IDWriteTextLayout::SetFontSize",
+    "dwrite!IDWriteTextLayout::SetMaxHeight",
+    "dwrite!IDWriteTextLayout::SetMaxWidth",
+]
+clauses = []
+kani = "dwrite_float_ranges"
+domain = "小数の引数の範囲と単精度の比較の一致。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
     "dwrite!IDWriteFactory1::CreateCustomRenderingParams", "dwrite!IDWriteFactory2::CreateCustomRenderingParams", "dwrite!IDWriteFactory3::CreateCustomRenderingParams", "dwrite!IDWriteFactory::CreateCustomRenderingParams", "dwrite!IDWriteRenderingParams::GetRenderingMode",
 ]
 clauses = []
 kani = "dwrite_params_ranges"
 domain = "受ける値の組と、古い並びの描画の方法。ゲストの読み書きは guest/dw*.c の縦断試験"
-
-[[check]]
-apis = [
-    "dwrite!IDWriteFactory1::CreateCustomRenderingParams", "dwrite!IDWriteFactory2::CreateCustomRenderingParams", "dwrite!IDWriteFactory3::CreateCustomRenderingParams", "dwrite!IDWriteFactory::CreateCustomRenderingParams", "dwrite!IDWriteTextFormat::SetIncrementalTabStop",
-]
-clauses = []
-kani = "dwrite_float_ranges"
-domain = "小数の引数の範囲と単精度の比較の一致。ゲストの読み書きは guest/dw*.c の縦断試験"
 
 [[check]]
 apis = [
@@ -1041,6 +1054,15 @@ domain = "家族の分け方の番号。ゲストの読み書きは guest/dw*.c 
 
 [[check]]
 apis = [
+    "dwrite!IDWriteFactory4::TranslateColorGlyphRun",
+    "dwrite!IDWriteFactory::TranslateColorGlyphRun",
+]
+clauses = []
+kani = "dwrite_color_tables"
+domain = "色の表の有無と答え。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
     "dwrite!IDWriteFactory::AddRef",
     "dwrite!IDWriteFont::AddRef",
     "dwrite!IDWriteFont::CreateFontFace",
@@ -1049,6 +1071,7 @@ apis = [
     "dwrite!IDWriteFontFace::AddRef",
     "dwrite!IDWriteFontFace::GetFiles",
     "dwrite!IDWriteFontFaceReference::AddRef",
+    "dwrite!IDWriteFontFallback::AddRef",
     "dwrite!IDWriteFontFamily::AddRef",
     "dwrite!IDWriteFontFamily::GetFontCollection",
     "dwrite!IDWriteFontFile::AddRef",
@@ -1129,6 +1152,7 @@ apis = [
     "dwrite!IDWriteFontCollection::Release",
     "dwrite!IDWriteFontFace::Release",
     "dwrite!IDWriteFontFaceReference::Release",
+    "dwrite!IDWriteFontFallback::Release",
     "dwrite!IDWriteFontFamily::Release",
     "dwrite!IDWriteFontFile::Release",
     "dwrite!IDWriteFontList::Release",
@@ -1252,6 +1276,8 @@ apis = [
     "dwrite!IDWriteLocalizedStrings::GetStringLength",
     "dwrite!IDWriteTextFormat::GetFontFamilyNameLength",
     "dwrite!IDWriteTextFormat::GetLocaleNameLength",
+    "dwrite!IDWriteTextLayout::GetFontFamilyNameLength",
+    "dwrite!IDWriteTextLayout::GetLocaleNameLength",
 ]
 clauses = []
 kani = "dwrite_name_lengths"
@@ -1307,6 +1333,46 @@ apis = [
 clauses = []
 kani = "dwrite_lent_tables"
 domain = "渡した表の探し方。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFallback::MapCharacters",
+]
+clauses = []
+kani = "dwrite_fallback_characters"
+domain = "16 ビットの単位からの文字。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFallback::MapCharacters",
+]
+clauses = []
+kani = "dwrite_fallback_groups"
+domain = "文字の範囲の組の引き方。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFallback::MapCharacters",
+]
+clauses = []
+kani = "dwrite_fallback_lacks"
+domain = "書体の持たない文字の引き方。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFallback::MapCharacters",
+]
+clauses = []
+kani = "dwrite_fallback_links"
+domain = "続く文字のつながり方。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFallback::QueryInterface",
+]
+clauses = []
+kani = "dwrite_fallback_ids"
+domain = "IID と面の対応。ゲストの読み書きは guest/dw*.c の縦断試験"
 
 [[check]]
 apis = [
@@ -1396,6 +1462,8 @@ apis = [
     "dwrite!IDWriteLocalizedStrings::GetString",
     "dwrite!IDWriteTextFormat::GetFontFamilyName",
     "dwrite!IDWriteTextFormat::GetLocaleName",
+    "dwrite!IDWriteTextLayout::GetFontFamilyName",
+    "dwrite!IDWriteTextLayout::GetLocaleName",
 ]
 clauses = []
 kani = "dwrite_name_copy"
@@ -1486,11 +1554,132 @@ domain = "読む値と返すレジスタ。ゲストの読み書きは guest/dw*
 
 [[check]]
 apis = [
+    "dwrite!IDWriteTextFormat::QueryInterface",
+]
+clauses = []
+kani = "dwrite_layout_ids"
+domain = "IID と面の対応。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
     "dwrite!IDWriteTextFormat::SetTrimming",
 ]
 clauses = []
 kani = "dwrite_trimming_ranges"
 domain = "受ける切り方の組。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextLayout1::GetCharacterSpacing",
+    "dwrite!IDWriteTextLayout1::SetCharacterSpacing",
+    "dwrite!IDWriteTextLayout::GetDrawingEffect",
+    "dwrite!IDWriteTextLayout::GetFontCollection",
+    "dwrite!IDWriteTextLayout::GetFontFamilyName",
+    "dwrite!IDWriteTextLayout::GetFontFamilyNameLength",
+    "dwrite!IDWriteTextLayout::GetFontSize",
+    "dwrite!IDWriteTextLayout::GetFontStretch",
+    "dwrite!IDWriteTextLayout::GetFontStyle",
+    "dwrite!IDWriteTextLayout::GetFontWeight",
+    "dwrite!IDWriteTextLayout::GetInlineObject",
+    "dwrite!IDWriteTextLayout::GetLocaleName",
+    "dwrite!IDWriteTextLayout::GetLocaleNameLength",
+    "dwrite!IDWriteTextLayout::GetStrikethrough",
+    "dwrite!IDWriteTextLayout::GetTypography",
+    "dwrite!IDWriteTextLayout::GetUnderline",
+    "dwrite!IDWriteTextLayout::SetDrawingEffect",
+    "dwrite!IDWriteTextLayout::SetFontCollection",
+    "dwrite!IDWriteTextLayout::SetFontFamilyName",
+    "dwrite!IDWriteTextLayout::SetFontSize",
+    "dwrite!IDWriteTextLayout::SetFontStretch",
+    "dwrite!IDWriteTextLayout::SetFontStyle",
+    "dwrite!IDWriteTextLayout::SetFontWeight",
+    "dwrite!IDWriteTextLayout::SetInlineObject",
+    "dwrite!IDWriteTextLayout::SetLocaleName",
+    "dwrite!IDWriteTextLayout::SetStrikethrough",
+    "dwrite!IDWriteTextLayout::SetUnderline",
+]
+clauses = []
+kani = "dwrite_layout_spans"
+domain = "範囲の値の変更と、位置の値と範囲。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextLayout1::SetCharacterSpacing",
+    "dwrite!IDWriteTextLayout::SetDrawingEffect",
+    "dwrite!IDWriteTextLayout::SetFontCollection",
+    "dwrite!IDWriteTextLayout::SetFontFamilyName",
+    "dwrite!IDWriteTextLayout::SetFontSize",
+    "dwrite!IDWriteTextLayout::SetFontStretch",
+    "dwrite!IDWriteTextLayout::SetFontStyle",
+    "dwrite!IDWriteTextLayout::SetFontWeight",
+    "dwrite!IDWriteTextLayout::SetInlineObject",
+    "dwrite!IDWriteTextLayout::SetLocaleName",
+    "dwrite!IDWriteTextLayout::SetStrikethrough",
+    "dwrite!IDWriteTextLayout::SetTypography",
+    "dwrite!IDWriteTextLayout::SetUnderline",
+]
+clauses = []
+kani = "dwrite_layout_extents"
+domain = "受ける範囲。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextLayout2::GetMetrics",
+    "dwrite!IDWriteTextLayout3::GetLineMetrics",
+    "dwrite!IDWriteTextLayout::GetClusterMetrics",
+    "dwrite!IDWriteTextLayout::GetLineMetrics",
+    "dwrite!IDWriteTextLayout::GetMetrics",
+]
+clauses = []
+kani = "dwrite_layout_wrapping"
+domain = "折り返しの方法と切り詰め、右から読む文字。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextLayout3::GetLineMetrics",
+    "dwrite!IDWriteTextLayout::GetClusterMetrics",
+    "dwrite!IDWriteTextLayout::GetLineMetrics",
+]
+clauses = []
+kani = "dwrite_break_mandatory"
+domain = "必ず折り返す分類と、付く文字。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextLayout3::GetLineMetrics",
+    "dwrite!IDWriteTextLayout::GetClusterMetrics",
+    "dwrite!IDWriteTextLayout::GetLineMetrics",
+]
+clauses = []
+kani = "dwrite_line_roles"
+domain = "空白のまとまりの役目。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextLayout::GetClusterMetrics",
+    "dwrite!IDWriteTextLayout::GetMetrics",
+]
+clauses = []
+kani = "dwrite_typeset_characters"
+domain = "字を描かない文字と異体字の選択。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextLayout::GetClusterMetrics",
+]
+clauses = []
+kani = "dwrite_cluster_flags"
+domain = "まとまりの長さと印の語。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextLayout::SetDrawingEffect",
+    "dwrite!IDWriteTextLayout::SetFontCollection",
+    "dwrite!IDWriteTextLayout::SetInlineObject",
+]
+clauses = []
+kani = "dwrite_layout_grips"
+domain = "範囲の持つ参照の差。ゲストの読み書きは guest/dw*.c の縦断試験"
 
 [[check]]
 apis = [
@@ -4438,6 +4627,12 @@ kani = "ordinal_order"
 domain = "3 単位までの全ての組の順"
 
 [[check]]
+apis = ["kernel32!ConnectNamedPipe", "kernel32!DisconnectNamedPipe", "kernel32!FlushFileBuffers", "kernel32!ReadFile"]
+clauses = []
+kani = "pipe_rights"
+domain = "二つの権利と調べる権利の全ての u32"
+
+[[check]]
 apis = ["kernel32!ConvertDefaultLocale", "kernel32!GetSystemDefaultLocaleName", "kernel32!LCIDToLocaleName"]
 clauses = []
 kani = "default_locale_ids"
@@ -4510,6 +4705,12 @@ kani = "create_file_rights"
 domain = "全ての u32 のアクセスの権利。"
 
 [[check]]
+apis = ["kernel32!CreateFileA", "kernel32!CreateNamedPipeA"]
+clauses = []
+kani = "named_pipe_rights"
+domain = "向きの全ての組と、求める権利・開き方の全ての u32"
+
+[[check]]
 apis = ["kernel32!CreateFileA"]
 clauses = []
 kani = "absent_device_names"
@@ -4538,6 +4739,12 @@ domain = "CreateFileMappingA の保護の指定の全ての 32 ビットの値�
 apis = ["kernel32!CreateIoCompletionPort", "kernel32!GetQueuedCompletionStatus", "kernel32!GetQueuedCompletionStatusEx", "kernel32!PostQueuedCompletionStatus"]
 clauses = []
 kani = "port_releases"
+
+[[check]]
+apis = ["kernel32!CreateNamedPipeA"]
+clauses = []
+kani = "named_pipe_arguments"
+domain = "開き方・作り・数の全ての u32"
 
 [[check]]
 apis = ["kernel32!CreatePipe", "kernel32!PeekNamedPipe"]
@@ -5020,6 +5227,12 @@ apis = ["kernel32!GetModuleHandleExW"]
 clauses = []
 kani = "plug_counts"
 domain = "実行中に読み込んだゲストの DLL の、全ての 32 ビットの数と印の数え方"
+
+[[check]]
+apis = ["kernel32!GetNamedPipeHandleStateA", "kernel32!GetNamedPipeInfo", "kernel32!SetNamedPipeHandleState"]
+clauses = []
+kani = "named_pipe_modes"
+domain = "読み方の全ての u32 と、端・区切り・計算機の全ての組"
 
 [[check]]
 apis = ["kernel32!GetNativeSystemInfo"]
@@ -5725,6 +5938,12 @@ apis = ["kernel32!SystemTimeToTzSpecificLocalTime", "kernel32!TzSpecificLocalTim
 clauses = []
 kani = "summer_lies_between_the_cuts"
 domain = "全ての切り替えと時刻"
+
+[[check]]
+apis = ["kernel32!TransactNamedPipe", "kernel32!WriteFile"]
+clauses = []
+kani = "pipe_placement"
+domain = "置いてある量・書く長さ・置ける量の全ての usize"
 
 [[check]]
 apis = ["kernel32!UnhandledExceptionFilter"]
@@ -6937,6 +7156,60 @@ apis = ["oleaut32!SysAllocStringLen", "oleaut32!SysReAllocStringLen", "oleaut32!
 clauses = []
 kani = "oleaut_bstr_block"
 domain = "8 の倍数の全ての番地"
+
+[[check]]
+apis = ["oleaut32!VarAdd", "oleaut32!VarDiv", "oleaut32!VarIdiv", "oleaut32!VarMod", "oleaut32!VarMul", "oleaut32!VarNeg", "oleaut32!VarSub"]
+clauses = []
+kani = "oleaut_whole_widens"
+domain = "全ての整数の種類と任意の 128 ビットの値"
+
+[[check]]
+apis = ["oleaut32!VarAdd", "oleaut32!VarDiv", "oleaut32!VarIdiv", "oleaut32!VarMod", "oleaut32!VarMul", "oleaut32!VarSub"]
+clauses = []
+kani = "oleaut_grades"
+domain = "計算と二つの種類の全ての組"
+
+[[check]]
+apis = ["oleaut32!VarAdd", "oleaut32!VarDiv", "oleaut32!VarMul", "oleaut32!VarSub"]
+clauses = []
+kani = "oleaut_decimal_fits"
+domain = "任意の 16 ビットの値の 29 桁目の丸めと、96 ビットの境"
+
+[[check]]
+apis = ["oleaut32!VarAdd", "oleaut32!VarDiv", "oleaut32!VarMul", "oleaut32!VarSub"]
+clauses = []
+kani = "oleaut_made_words"
+domain = "任意の四語"
+
+[[check]]
+apis = ["oleaut32!VarAdd", "oleaut32!VarDiv", "oleaut32!VarMul", "oleaut32!VarSub"]
+clauses = []
+kani = "oleaut_wide_steps"
+domain = "全ての 128 ビットの値と、任意の 16 ビットの値の一桁"
+
+[[check]]
+apis = ["oleaut32!VarAdd", "oleaut32!VarDiv", "oleaut32!VarMul", "oleaut32!VarSub"]
+clauses = []
+kani = "oleaut_wide_sums"
+domain = "任意の二つの 192 ビットの整数"
+
+[[check]]
+apis = ["oleaut32!VarDiv"]
+clauses = []
+kani = "oleaut_decimal_strips"
+domain = "任意の 16 ビットの値と 4 桁まで"
+
+[[check]]
+apis = ["oleaut32!VarDiv"]
+clauses = []
+kani = "oleaut_quotient_reach"
+domain = "任意の 96 ビットの商と -28 から 28 までの桁の数"
+
+[[check]]
+apis = ["oleaut32!VarIdiv", "oleaut32!VarMod"]
+clauses = []
+kani = "oleaut_whole_quotients"
+domain = "任意の 8 ビットの二つの値と、64 ビットの両端"
 
 [[check]]
 apis = ["oleaut32!VariantChangeType", "oleaut32!VariantChangeTypeEx"]

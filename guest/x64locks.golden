@@ -1,0 +1,106 @@
+heap=0x00000001
+heap.align=0x00000000
+heap.sizes=0x00000001
+heap.grown.align=0x00000000
+heap.grown.kept=0x00000001
+heap.big.align=0x00000000
+heap.big.zero=0x00000001
+heap.big.size=0x00000000 0x00100000
+heap.big.free=0x00000001
+heap.free=0x00000001
+heap.compact=0x00000001
+heap.destroy=0x00000001
+process.align=0x00000000
+process.size=0x00000000 0x00000018
+process.free=0x00000001
+section.init lock_count=0xffffffff recursion_count=0x00000000 owner_is_me=0x00000000 owner_is_zero=0x00000001
+section.debug_info=0xffffffff 0xffffffff
+section.spin_count=0x00000000 0x020007d0
+section.twice lock_count=0xfffffffe recursion_count=0x00000002 owner_is_me=0x00000001 owner_is_zero=0x00000000
+section.try=0x00000001
+section.started=0x00000000
+section.blocked=0x00000102
+section.contended lock_count=0xfffffffa recursion_count=0x00000001 owner_is_me=0x00000001 owner_is_zero=0x00000000
+section.waiter waited=0x00000000 code=0x00000011
+section.after lock_count=0xffffffff recursion_count=0x00000000 owner_is_me=0x00000000 owner_is_zero=0x00000001
+section.total=0x000003e8
+section.deleted=0x00000001
+section.spin=0x00000001
+section.spin.count=0x00000000 0x00000fa0
+section.ex=0x00000001
+section.ex.spin=0x00000000 0x020007d0
+srw.init=0x00000000 0x00000000
+srw.exclusive=0x00000000 0x00000001
+srw.blocked=0x00000102
+srw.waiter waited=0x00000000 code=0x00000000
+srw.shared.try=0x00000001
+srw.shared=0x00000000 0x00000021
+srw.free=0x00000000 0x00000000
+srw.total=0x000003e8
+condition.init=0x00000000 0x00000000
+condition.timeout=0x00000000
+condition.error=0x000005b4
+condition.lock=0x00000000 0x00000001
+condition.asleep=0x00000102
+condition.woken waited=0x00000000 code=0x00000001
+condition.all.first waited=0x00000000 code=0x00000001
+condition.all.second waited=0x00000000 code=0x00000001
+condition.after=0x00000000 0x00000000
+once.init=0x00000000 0x00000000
+once.first=0x00000001
+once.context=0x12345678 0x9abcdf00
+once.second=0x00000001
+once.context2=0x12345678 0x9abcdf00
+once.ran=0x00000001
+once.word=0x12345678 0x9abcdf02
+once.begin=0x00000001
+once.pending=0x00000001
+once.complete=0x00000001
+once.again=0x00000001
+once.done=0x00000000
+once.context3=0x12345678 0x9abcdef0
+slot.direct=0x00000001
+slot.fresh=0x00000000 0x00000000
+slot.error=0x00000000
+slot.set=0x00000001
+slot.thread waited=0x00000000 code=0x00000001
+slot.thread.fresh=0x00000000 0x00000000
+slot.mine=0x12345678 0x9abcdef0
+high.found=0x00000001
+high.fresh=0x00000000 0x00000000
+high.error=0x00000000
+high.set=0x00000001
+high.thread waited=0x00000000 code=0x00000001
+high.thread.fresh=0x00000000 0x00000000
+high.mine=0x12345678 0x9abcdef0
+slot.free=0x00000001
+slot.free.again=0x00000000
+slot.free.error=0x00000057
+slot.reuse=0x00000001
+slot.reuse.value=0x00000000 0x00000000
+suspended=0x00000102
+suspended.code=0x00010103
+suspend=0x00000001
+thread.parameter=0x00000001
+thread.rsp=0x00000008
+thread.control=0x0000027f
+thread.mxcsr=0x00001f80
+thread.self=0x00000001
+thread.stack=0x00000001
+thread.id=0x00000001
+thread.process=0x00000001
+thread.error=0x000000bb
+thread.tls=0x12341235
+thread waited=0x00000000 code=0x0000005a
+resumed=0x00000201
+own=0x00000077
+many=0x0000af32
+current.thread=0xffffffff 0xfffffffe
+current.process=0xffffffff 0xffffffff
+duplicate=0x00000001
+duplicate.real=0x00000001
+duplicate.close=0x00000001
+event.set=0x00000000
+event.reset=0x00000001
+event.unset=0x00000102
+x64locks: done

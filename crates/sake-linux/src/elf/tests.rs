@@ -112,9 +112,16 @@ fn other_files_are_refused_with_their_reason() {
         assert_eq!(parse(b"MZ", abi), Err(Malformed::Magic.into()));
         assert_eq!(parse(&exe[..40], abi), Err(Malformed::Magic.into()));
         assert_eq!(changed(0, 0), Malformed::Magic.into());
-        for at in [4, 5, 16, 18] {
+        for at in [16, 18] {
             assert_eq!(changed(at, 9), Malformed::Machine.into());
         }
+        // カーネルは、クラスと並びの欄を見ない。
+        for at in [4, 5] {
+            let mut other = exe.clone();
+            other[at] = 9;
+            assert!(parse(&other, abi).is_ok(), "{abi:?} {at}");
+        }
+        assert_eq!(parse(&{ let mut wide = exe.clone(); wide[18] = 62; wide }, Abi::I386), Err(ElfError::Unsupported(Feature::X64)));
         for wrong in ABIS.into_iter().filter(|wrong| *wrong != abi) {
             assert_eq!(parse(&exe, wrong), Err(Malformed::Machine.into()));
         }

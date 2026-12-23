@@ -2,11 +2,11 @@
 blocks.count	2766
 calls.captured	0
 end	StepLimit
-frame_gap.count	1
+frame_gap.count	3
 frame_gap.max	4031053170
-frame_gap.p50	4031053170
+frame_gap.p50	271853820
 frame_gap.p95	4031053170
-frames	2
+frames	4
 growth.backings	41
 growth.compiled	599717315
 growth.guest_bytes	162693120
@@ -29,7 +29,7 @@ meta.unbalanced	0
 missing.called	0
 peak.backings	47
 peak.compiled	599717315
-peak.guest_bytes	165666816
+peak.guest_bytes	165662720
 peak.handles	27
 peak.interpreted	282685
 peak.invalidated	0
@@ -58,6 +58,6 @@ stat.jit.links	3479
 stat.jit.optimized	3035
 stat.jit.optimized_steps	598039123
 stat.jit.translated	3081
-stat.run.peak_guest_bytes	165666816
+stat.run.peak_guest_bytes	165662720
 stat.run.steps	600000000
 steps.total	600000000

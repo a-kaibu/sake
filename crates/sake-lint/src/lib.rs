@@ -14,6 +14,7 @@
 mod apis;
 mod cache_generations;
 mod changed_only;
+mod checkout_bytes;
 mod ci_scripts;
 mod ci_queue;
 mod flux_sigs;

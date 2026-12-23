@@ -31,6 +31,14 @@ class Output(unittest.TestCase):
         self.assertIn(failed, kani.failures(f"{failed}\n{passed}\nVERIFICATION FAILED"))
 
 
+class Room(unittest.TestCase):
+    def test_a_process_over_the_room_fails_by_itself(self):
+        def grown(size):
+            return subprocess.run([sys.executable, "-c", f"import mmap; mmap.mmap(-1, {size})"], stderr=subprocess.DEVNULL, preexec_fn=kani.bounded, check=False).returncode
+        self.assertEqual(grown(1 << 20), 0)
+        self.assertNotEqual(grown(kani.ROOM), 0)
+
+
 class Receipt(unittest.TestCase):
     def test_the_exact_set_passes_in_any_order(self):
         self.assertEqual(kani.verified(report(NAMES), NAMES), dict.fromkeys(NAMES, 1.5))
@@ -83,6 +91,12 @@ class Sources(unittest.TestCase):
             with self.subTest(text), self.assertRaises(ValueError):
                 self.write("guest/crt/proofs/k.c", text)
                 kani.c_proofs(self.root)
+
+    def test_the_wide_library_is_solved_with_wide_pointers(self):
+        proofs = kani.ROOT / "guest/crt/proofs"
+        self.assertEqual(kani.c_width(proofs / "kernelbase.c"), ("--i386-linux",))
+        self.assertIn("--LLP64", kani.c_width(proofs / "kernelbase64.c"))
+        self.assertIn("#define _WIN64 1\n", (proofs / "kernelbase64.c").read_text(encoding="utf-8"))
 
     def test_a_broken_ledger_fails(self):
         self.assertEqual(kani.read_ledger("# 説明\nfirst\t2\t全て\n"), {"first": ("2", "全て")})
