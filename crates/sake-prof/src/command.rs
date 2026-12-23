@@ -13,7 +13,7 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use sake::end::End;
-use sake_host_native::scenes::Scenes;
+use sake::host::scenes::Scenes;
 use sake_host_native::{MeterClock, NativeHost, read_fonts, read_program};
 use sake::run::{Executor, Metered, Options, Outcome, Program, Reference, run_program};
 use sake::trace::{self, ReplayError, Trace, text};

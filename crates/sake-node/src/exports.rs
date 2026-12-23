@@ -10,7 +10,8 @@ use std::ffi::CString;
 
 use sake::end::End;
 use sake::host::Clock as _;
-use sake::run::{CodePage, Executor, Metered, Options, Outcome, Reference, Speakers, run_with};
+use sake::host::scenes::Scenes;
+use sake::run::{CodePage, ExeName, Executor, Library, MachineFont, Metered, Options, Outcome, Program, Reference, Screen, Speakers, run_program, run_with};
 use sake_isa::Addr64;
 use sake_jit::WideJit;
 use sake_linux::abi::Abi;
@@ -60,6 +61,8 @@ thread_local! {
     static HIGH: Cell<i64> = const { Cell::new(-1) };
     /// 直前の sake_run_profiled の記録 (sake_profile が出力の領域へ移す)。
     static PROFILE: RefCell<String> = const { RefCell::new(String::new()) };
+    /// 次の sake_run_scenes の実行ファイルに添えるファイル (sake_beside が置く)。
+    static BESIDE: RefCell<Vec<Beside>> = const { RefCell::new(Vec::new()) };
     /// 次の sake_run_profiled で引数を記録する API の型と、一つの API ごとの回数 (sake_capture が置く)。
     static CAPTURE: RefCell<(Vec<u8>, u32)> = const { RefCell::new((Vec::new(), 0)) };
 }
@@ -491,10 +494,103 @@ fn execute(translate: u32, step_limit: u64, speakers: u32, bench: u32, code_page
     }
 }
 
-/// 次の [`sake_run_mac`] か [`sake_run_linux`] の引数の領域を `len` バイトにし、その先頭を返す (JavaScript が、実行ファイルの道と引数を 0 で区切って書く)。
+/// 実行ファイルに添えるファイル。
+#[derive(Debug)]
+struct Beside {
+    /// 機械のフォントか (偽なら実行ファイルと同じディレクトリの DLL)。
+    font: bool,
+    /// 名前の UTF-8 のバイト数。
+    name: usize,
+    /// 名前に中身を続けたもの。
+    bytes: Vec<u8>,
+}
+
+impl Beside {
+    /// 名前と中身。
+    ///
+    /// # 契約
+    /// - 拒む: 名前が UTF-8 でなければ `None`
+    /// - 後: 名前と、その後ろの中身 @test(a_scene_program_on_node_reports_the_same_as_the_native_host)
+    fn parts(&self) -> Option<(&str, &[u8])> {
+        let (name, bytes) = self.bytes.split_at_checked(self.name)?;
+        Some((core::str::from_utf8(name).ok()?, bytes))
+    }
+}
+
+/// 次の [`sake_run_scenes`] の実行ファイルに添えるファイルを一つ足し、名前 `name` バイトと中身 `len` バイトを続けて書く領域の先頭を
+/// 返す (JavaScript が書く)。`font` が 0 なら実行ファイルと同じディレクトリの DLL、他なら機械のフォント。
 ///
 /// # 契約
-/// - 後: 引数の領域を 0 の `len` バイトにし、その先頭を返す (次の sake_run_mac か sake_run_linux が使って空にする) @test(every_mac_program_on_node_ends_as_on_macos)
+/// - 後: 0 で埋めた領域を持つファイルを一つ足し、その先頭を返す (次の sake_run_scenes が使って空にする) @test(a_scene_program_on_node_reports_the_same_as_the_native_host)
+#[unsafe(no_mangle)]
+///
+/// 篩型で絞らない: 番号はどの値でも (JavaScript との境界を渡るだけ)
+#[flux_rs::spec(fn(u32, usize, usize) -> *mut u8)]
+pub extern "C" fn sake_beside(font: u32, name: usize, len: usize) -> *mut u8 {
+    BESIDE.with(|beside| {
+        let mut beside = beside.borrow_mut();
+        beside.push(Beside { font: font != 0, name, bytes: vec![0; name.saturating_add(len)] });
+        beside.last_mut().map_or(core::ptr::null_mut(), |added| added.bytes.as_mut_ptr())
+    })
+}
+
+/// 入力の領域の実行ファイルを、体験版の場面の台本 ([`Scenes`]) に従って、仮想の時計と V8 の翻訳で動かし、台本の報告
+/// ([`Scenes::report`]) を出力の領域へ書く。引数の領域 ([`sake_arguments`]) は、実行ファイルの名前・ANSI コードページの番号・画面の大きさ
+/// (`1024x768` など)・台本を 0 で区切ったもの。DLL と機械のフォントは [`sake_beside`] で添える。
+///
+/// # 契約
+/// - 後: 台本が終わるか、実行が終わるか、`step_limit` 個の命令に達するまで動かし、報告を出力の領域へ書いて 0 を返す。引数が使えなければ理由を書いて u32::MAX を返す。入力・引数・添えるファイルの領域は空になる @test(a_scene_program_on_node_reports_the_same_as_the_native_host) @test(a_scene_program_that_is_not_one_is_refused_on_node)
+#[unsafe(no_mangle)]
+///
+/// 篩型で絞らない: 整数はどの値でも (JavaScript との境界の符号を写すだけ)
+#[flux_rs::spec(fn(u64) -> u32)]
+pub extern "C" fn sake_run_scenes(step_limit: u64) -> u32 {
+    let exe = INPUT.with(taken);
+    let words = ARGUMENTS.with(taken);
+    let beside = BESIDE.with(|beside| core::mem::take(&mut *beside.borrow_mut()));
+    let (text, code) = match played(&exe, &words, &beside, step_limit) {
+        Ok(report) => (report, 0),
+        Err(why) => (why, u32::MAX),
+    };
+    set_output(&text);
+    code
+}
+
+/// [`sake_run_scenes`] の中身。
+///
+/// # 契約
+/// - 拒む: 引数が UTF-8 の四つの語でないか、名前・コードページ・画面の大きさ・台本・添えるファイルの名前のどれかが使えなければ理由 @test(a_scene_program_that_is_not_one_is_refused_on_node)
+/// - 後: 動かした台本の報告 @test(a_scene_program_on_node_reports_the_same_as_the_native_host)
+///
+/// 篩型で絞らない: 切れ端と数はどの値でも (使えないものは断る)
+#[flux_rs::spec(fn(&[u8], &[u8], &[Beside], u64) -> Result<String, String>)]
+fn played(exe: &[u8], words: &[u8], beside: &[Beside], step_limit: u64) -> Result<String, String> {
+    let words = core::str::from_utf8(words).map_err(|error| format!("引数が UTF-8 でない: {error}"))?;
+    let [name, code_page, screen, program] = words.split('\0').collect::<Vec<_>>().try_into().map_err(|words: Vec<&str>| format!("引数の数が 4 でない: {}", words.len()))?;
+    let name = ExeName::new(name).ok_or_else(|| format!("実行ファイルの名前 {name}"))?;
+    let code_page = CodePage::from_name(code_page).ok_or_else(|| format!("コードページ {code_page}"))?;
+    let screen = Screen::from_name(screen).ok_or_else(|| format!("画面の大きさ {screen}"))?;
+    let scenes = Scenes::read(program)?;
+    let (mut libraries, mut fonts) = (Vec::new(), Vec::new());
+    for file in beside {
+        let (name, bytes) = file.parts().ok_or("添えるファイルの名前が UTF-8 でない")?;
+        if file.font {
+            fonts.push(MachineFont { name, bytes });
+        } else {
+            libraries.push(Library { name, bytes: bytes.into() });
+        }
+    }
+    let program = Program::exe(exe).with_libraries(&libraries).with_fonts(&fonts).named(name);
+    let mut host = JsHost::with_scenes(scenes);
+    let mut translator = sake_jit::Jit(Translator::new(JsEngine::new(), TargetProfile::OPTIMIZING, Limits::DEFAULT));
+    let outcome = run_program(&mut host, &mut translator, program, Options { step_limit, code_page, screen, ..Options::default() });
+    host.scenes().map(|scenes| scenes.report(&outcome.end, outcome.steps)).ok_or_else(|| "場面の台本が無い".to_owned())
+}
+
+/// 次の [`sake_run_mac`] か [`sake_run_linux`] か [`sake_run_scenes`] の引数の領域を `len` バイトにし、その先頭を返す (JavaScript が、実行ファイルの道と引数を 0 で区切って書く)。
+///
+/// # 契約
+/// - 後: 引数の領域を 0 の `len` バイトにし、その先頭を返す (次の sake_run_mac か sake_run_linux か sake_run_scenes が使って空にする) @test(every_mac_program_on_node_ends_as_on_macos)
 #[unsafe(no_mangle)]
 ///
 /// 篩型で絞らない: 番号はどの値でも (JavaScript との境界を渡るだけ)
