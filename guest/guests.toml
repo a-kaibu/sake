@@ -7091,3 +7091,8 @@ about = "別のスレッドの子ウィンドウを SetWindowPos で並べ替え
 golden = true
 codepage = 1252
 
+[[guest]]
+name = "western"
+about = "1252 の WideCharToMultiByte と MultiByteToWideChar の旗・既定の文字・足りない入れ物・制御文字・代用の単位・記号の分け方のゲスト (`guest/western.c`)。"
+golden = true
+codepage = 1252

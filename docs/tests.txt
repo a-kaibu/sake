@@ -3683,6 +3683,8 @@ sake::guests wcsunith::any_working_host_matches_windows
 sake::guests wcsunith::the_default_host_matches_windows
 sake::guests wcsunits::any_working_host_matches_windows
 sake::guests wcsunits::the_default_host_matches_windows
+sake::guests western::any_working_host_matches_windows
+sake::guests western::the_default_host_matches_windows
 sake::guests widedbcs::any_working_host_matches_windows
 sake::guests widedbcs::the_default_host_matches_windows
 sake::guests wideenv::any_working_host_matches_windows
