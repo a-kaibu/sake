@@ -9,7 +9,7 @@ use sake::host::Clock as _;
 use sake::run::Reference;
 use sake_host_native::NativeHost;
 use sake_linux::abi::Abi;
-use sake_linux::disk::home;
+use sake_linux::disk::{Executable, home};
 use sake_linux::elf::machine;
 use sake_linux::end::End;
 use sake_linux::machine::{Arm64, I386};
@@ -109,7 +109,7 @@ pub(crate) fn main(args: impl Iterator<Item = String>) -> ExitCode {
     if let Some(steps) = invocation.steps {
         options.step_limit = steps;
     }
-    let mut disk = match home(identity, host.wall()) {
+    let mut disk = match home(identity, host.wall(), Executable { name, contents: &exe }) {
         Ok(disk) => disk,
         Err(failure) => {
             eprintln!("sake: ファイルの木を作れない: {failure:?}");
@@ -118,7 +118,7 @@ pub(crate) fn main(args: impl Iterator<Item = String>) -> ExitCode {
     };
     let mut input = StandardInput::new(io::stdin());
     finish(&match machine(&exe) {
-        Some(Abi::Arm64) => run(&mut host, &mut input, &mut disk, Arm64::new(&mut Reference), &exe, contents, options),
-        Some(Abi::I386) | None => run(&mut host, &mut input, &mut disk, I386::new(&mut Reference), &exe, contents, options),
+        Some(Abi::Arm64) => run(&mut host, &mut input, &mut disk, Arm64::new(&mut Reference), contents, options),
+        Some(Abi::I386) | None => run(&mut host, &mut input, &mut disk, I386::new(&mut Reference), contents, options),
     })
 }

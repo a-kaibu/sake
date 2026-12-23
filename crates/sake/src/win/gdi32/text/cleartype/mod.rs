@@ -12,11 +12,11 @@ mod bits;
 mod blend;
 mod scan;
 
-pub(super) use self::bits::{FULL, Image, Levels};
+pub(super) use self::bits::{folded, FULL, Image, Levels};
 pub(super) use self::blend::mix;
 
 use super::ttf::OutlinePoint;
-use crate::win::division::floor_div;
+use crate::win::division::{ceil_div, floor_div};
 use self::bits::{ACROSS, DOWN, Samples};
 pub(super) use self::scan::{Dropout, Point, Scan, nearest};
 
@@ -50,8 +50,8 @@ pub(super) fn placed(units: i16, ppem: u32, upm: u16) -> i64 {
 /// 細い所の補い方を答える。
 ///
 /// # 契約
-/// - 拒む: 走査変換できない輪郭 ([`Scan::contour`]・[`Scan::spans`]) か濃さ ([`bits::Samples::levels`]) か、走査する大きさの補い方を `dropout` が答えなければ `None`
-/// - 後: 上の規則の濃さの像。灯りの無い輪郭は空の像 @test(the_letters_match_the_measured_pixels)
+/// - 拒む: 走査変換できない輪郭 ([`Scan::contour`]・[`Scan::spans`]) か、走査する大きさの補い方を `dropout` が答えなければ `None`
+/// - 後: 上の規則の濃さの像。灯りの無い輪郭は空の像。背景に入る列は、輪郭の点の 1/64 画素の範囲を含む画素の、左右の 1 画素外 (太字は右へ重ねる分も) まで @test(the_letters_match_the_measured_pixels)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (溢れは止める)
 #[flux_rs::spec(fn<D>(&[Vec<OutlinePoint>], u16, D, u32, bool) -> Option<Image>)]
@@ -59,6 +59,8 @@ pub(super) fn image<D: Fn(u32) -> Option<Dropout>>(contours: &[Vec<OutlinePoint>
     let (right, up) = if bold { emboldening(ppem) } else { (0, 0) };
     let size = ppem.checked_sub(up)?;
     let mut scan = Scan::default();
+    let across = contours.iter().flatten().map(|point| placed(point.x, size, upm));
+    let edges = across.clone().min().zip(across.max()).map(|(least, most)| (floor_div(least, 64).saturating_sub(1), ceil_div(most, 64).saturating_add(i64::from(right)).saturating_add(1)));
     for contour in contours {
         let place = |point: &OutlinePoint| Point {
             x: placed(point.x, size, upm).saturating_mul(ACROSS),
@@ -69,7 +71,11 @@ pub(super) fn image<D: Fn(u32) -> Option<Dropout>>(contours: &[Vec<OutlinePoint>
     }
     let Some(samples) = Samples::of(&scan.spans(dropout(size)?)?, i64::from(right)) else { return Some(Image::default()) };
     let samples = if bold { samples.bold(usize::try_from(right).ok()?, usize::try_from(up).ok()?) } else { samples };
-    samples.levels()
+    let image = samples.levels();
+    Some(match edges {
+        Some((start, end)) => image.spanning(start, end),
+        None => image,
+    })
 }
 
 /// 1/64 画素の点の輪郭 `contours` を、平滑化せずに描く画素の (列, 行)。行は基線のすぐ下を 0 として下向き。

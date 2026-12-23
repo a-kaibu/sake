@@ -22,14 +22,12 @@ use crate::win::Reply;
 use crate::win::api::unsupported;
 use crate::win::cases::D3d8Case;
 use crate::win::ctx::Ctx;
+use crate::win::d3d::Guid;
 use crate::win::ole32::com::Interface;
 use crate::win::state;
 
 #[cfg(kani)]
 mod proofs;
-
-/// 私有のデータの番号 (GUID の四語)。
-pub(super) type Guid = [u32; 4];
 
 /// 一つのオブジェクト。
 #[derive(Debug)]

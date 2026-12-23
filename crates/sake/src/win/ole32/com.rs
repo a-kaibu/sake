@@ -73,7 +73,8 @@ pub struct Interface {
 }
 
 /// 実装しているインターフェイス。[`crate::win::GateTarget::Method`] はここの番号を持つ。
-pub static INTERFACES: [&Interface; 153] = [
+/// 数を書かない: 表を足す PR どうしが、いつも同じ行でぶつかる。
+pub static INTERFACES: &[&Interface] = &[
     &crate::win::dsound::vtables::IDIRECTSOUND,
     &crate::win::dsound::vtables::IDIRECTSOUND_UNKNOWN,
     &crate::win::dsound::vtables::IDIRECTSOUNDBUFFER,
@@ -104,6 +105,7 @@ pub static INTERFACES: [&Interface; 153] = [
     &crate::win::d3d11::vtables::IUNKNOWN,
     &crate::win::d3d11::vtables::ID3D11DEVICE3,
     &crate::win::d3d11::vtables::ID3D11BUFFER,
+    &crate::win::d3d11::vtables::ID3D11TEXTURE1D,
     &crate::win::d3d11::vtables::ID3D11TEXTURE2D,
     &crate::win::d3d11::vtables::ID3D11TEXTURE3D,
     &crate::win::d3d11::vtables::ID3D11SHADERRESOURCEVIEW,
@@ -121,6 +123,7 @@ pub static INTERFACES: [&Interface; 153] = [
     &crate::win::d3d11::vtables::ID3DUSERDEFINEDANNOTATION,
     &crate::win::d3d11::vtables::ID3D10BUFFER,
     &crate::win::ole32::stream::ISTREAM,
+    &crate::win::shlwapi::memstream::MEMORY_STREAM,
     &crate::win::ole32::malloc::IMALLOC,
     &crate::win::ole32::wmi::vtables::IWBEMLOCATOR,
     &crate::win::ole32::wmi::vtables::IWBEMSERVICES,
@@ -150,10 +153,12 @@ pub static INTERFACES: [&Interface; 153] = [
     &crate::win::d3d9::vtables::IDIRECT3DTEXTURE9,
     &crate::win::d3d9::vtables::IDIRECT3DSURFACE9,
     &crate::win::d3d9::vtables::IDIRECT3DVERTEXBUFFER9,
+    &crate::win::d3d9::vtables::IDIRECT3DINDEXBUFFER9,
     &crate::win::d3d9::vtables::IDIRECT3DVERTEXDECLARATION9,
     &crate::win::d3d9::vtables::IDIRECT3DPIXELSHADER9,
     &crate::win::d3d9::vtables::IDIRECT3DVERTEXSHADER9,
     &crate::win::d3d9::vtables::IDIRECT3DSTATEBLOCK9,
+    &crate::win::d3d9::vtables::IDIRECT3DSWAPCHAIN9,
     &crate::win::d3d9::vtables::IDIRECT3DSHADERVALIDATOR9,
     &crate::win::d2d1::vtables::ID2D1FACTORY2,
     &crate::win::d2d1::vtables::ID2D1MULTITHREAD,
@@ -227,6 +232,10 @@ pub static INTERFACES: [&Interface; 153] = [
     &crate::win::dwrite::fontvtables::IDWRITEFONTFAMILY_UNKNOWN,
     &crate::win::dwrite::fontvtables::IDWRITELOCALIZEDSTRINGS_UNKNOWN,
     &crate::win::dwrite::fontvtables::IDWRITELOCALFONTFILELOADER_UNKNOWN,
+    &crate::win::dwrite::layoutvtables::IDWRITETEXTLAYOUT4,
+    &crate::win::dwrite::layoutvtables::IDWRITETEXTLAYOUT_UNKNOWN,
+    &crate::win::dwrite::fontvtables::IDWRITEFONTFALLBACK1,
+    &crate::win::dwrite::fontvtables::IDWRITEFONTFALLBACK_UNKNOWN,
 ];
 
 /// インターフェイスの番号。

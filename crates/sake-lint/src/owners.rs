@@ -51,6 +51,13 @@ const OWNERS: &[Owner] = &[
         names: &["window.visible = ", "child.visible = ", "entry.visible = ", "style |= WS_VISIBLE", "style &= !WS_VISIBLE"],
         why: "ウィンドウが見えるかを直に書いている (WS_VISIBLE や様式で隠した印とずれる。input/show.rs の関数で見せるか隠す)",
     },
+    // クラスを消すときに追加のバイトを残すと、同じアトムで登録し直したクラスに前の中身が出る。
+    Owner {
+        scopes: &["crates/sake/src/win/user32/"],
+        homes: &["crates/sake/src/win/user32/class.rs"],
+        names: &["classes.remove(", "class_bytes.remove(", "class_bytes.insert("],
+        why: "クラスか追加のバイトの片方だけを足すか消している (登録は class.rs の register、消すのは Local::drop_class で、共に変える)",
+    },
     // SetWindowPos の活性化は、前面を他のアプリに残す (guest/sdlwindow・widewin・bgiwin・bgigrow の golden)。
     Owner {
         scopes: &["crates/sake/src/win/user32/place.rs", "crates/sake/src/win/user32/place/"],
@@ -148,6 +155,13 @@ const OWNERS: &[Owner] = &[
         names: &["& !1", "| 1)"],
         why: "足跡の画素の組を番号の下の桁から作っている (描く先に揃う組の初めは fixed3d/plane.rs の paired だけが作る)",
     },
+    // AddRef・Release の間に失敗すると、錠と作りかけの配列の後始末が要る。それを覚えているのは手順の積み重ねだけ。
+    Owner {
+        scopes: &["crates/sake/src/win/oleaut32/"],
+        homes: &["crates/sake/src/win/oleaut32/errinfo.rs", "crates/sake/src/win/oleaut32/object.rs", "crates/sake/src/win/oleaut32/work.rs"],
+        names: &["Method::", "Reply::Call("],
+        why: "オブジェクトの関数を直に呼んでいる (oleaut32/work.rs の Op::Keep・Op::Release を積み、失敗したときの後始末を Errand に任せる)",
+    },
 ];
 
 /// 行 `code` に `name` が、識別子の続きでない所から現れるか。
@@ -202,6 +216,8 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.append("crates/sake/src/win/user32/place/style.rs", "const fn hide(window: &mut Window) { window.visible = false; }"),
         // WS_VISIBLE だけを下ろす。
         |repo| repo.edit("crates/sake/src/win/user32/input/apply.rs", |text| text.replacen("show::set_visible(window, false);", "window.style &= !WS_VISIBLE;", 1)),
+        // クラスだけを消し、追加のバイトを残す。
+        |repo| repo.edit("crates/sake/src/win/user32/api.rs", |text| text.replacen("local.drop_class(atom)", "local.classes.remove(&atom)", 1)),
         // SetWindowPos の列で前面を取る。
         |repo| repo.edit("crates/sake/src/win/user32/place/offscreen.rs", |text| text.replacen("input::Place::Behind", "input::Place::Front", 1)),
         |repo| repo.append("crates/sake/src/win/user32/place.rs", "const fn front(handle: Hwnd) -> Step { Step::Effect(Effect::Activate(handle)) }"),
@@ -212,6 +228,8 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.edit("crates/sake-arm64/src/exec/memory.rs", |text| text.replacen("load_data(bus, at, &mut out)", "bus.load(at, &mut out)", 1)),
         // 足跡の画素の組を、ビューポートから数えた番号で揃える。
         |repo| repo.edit("crates/sake/src/win/fixed3d/segment.rs", |text| text.replacen("let first = paired(at, base);", "let first = f32::from(at & !1) + 0.5;", 1)),
+        // VARIANT のオブジェクトを、手順に積まずに放す。
+        |repo| repo.append("crates/sake/src/win/oleaut32/variant.rs", "const RELEASE: super::object::Method = super::object::Method::Release;"),
         // 持ち主のファイルを移して表を直さない。
         |repo| repo.remove("crates/sake/src/mem/privatize.rs"),
     ],

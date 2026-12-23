@@ -1,13 +1,12 @@
 //! 規則と、それぞれが検出しなければならない壊し方。
 
-use crate::{Rule, apis, arch, codepage, com, names, compat, contract, dup, evidence, exceptions, jit, ledger, lints, node, replay, scope, size, ssa, ssa_ops, typed, weekly, words};
+use crate::{Rule, apis::{self, API_RS}, arch, codepage, com, names, compat, contract, dup, evidence, exceptions, jit, ledger, lints, node, replay, scope, size, ssa, ssa_ops, typed, weekly, words};
 
 pub(crate) const ROOT_MANIFEST: &str = "Cargo.toml";
 pub(crate) const CPU_MANIFEST: &str = "crates/sake-cpu/Cargo.toml";
 pub(crate) const SAKE_MANIFEST: &str = "crates/sake/Cargo.toml";
 pub(crate) const TESTKIT_MANIFEST: &str = "crates/sake-testkit/Cargo.toml";
 pub(crate) const VM_RS: &str = "crates/sake/src/win/kernel32/vm.rs";
-use apis::API_RS;
 pub(crate) const CI: &str = ".github/workflows/ci.yml";
 
 /// すべての規則。
@@ -67,7 +66,7 @@ pub const RULES: &[Rule] = &[
         breaks: &[
             |repo| repo.edit(replay::TRACE_RS, |text| text.replace("pub const KOME_REVISION: &str = \"", "pub const KOME_REVISION: &str = \"0")),
             |repo| repo.edit(replay::TRACE_RS, |text| text.replace(&[" build {BU", "ILD}"].concat(), "")),
-            replay::stale_lock, replay::no_crt_bytes, replay::no_build_dir, replay::no_build_rs, replay::no_crt_sources,
+            replay::stale_lock, replay::no_crt_bytes, replay::unlisted_dll, replay::no_build_dir, replay::no_build_rs, replay::no_crt_sources,
             |repo| repo.edit(replay::BUILD_RS, |text| text.replace(&["for dir in [&cra", "tes, "].concat(), "for dir in [")),
             |repo| repo.edit(replay::HOST_RS, |text| text.replace("    fn ran(&mut self, steps: u64);", "    fn ran(&mut self, steps: u64) {\n        let _ = steps;\n    }")),
         ],
@@ -109,7 +108,7 @@ pub const RULES: &[Rule] = &[
         id: "guest-stdout", kind: crate::Kind::Structure,
         about: "縦断シナリオのゲストの入口は戻れない型で、書く前に標準出力のハンドルを取る",
         check: crate::guest::entries,
-        breaks: &[crate::guest::missing_stdout, crate::guest::missing_stdout_naked, crate::guest::returning_entry],
+        breaks: &[crate::guest::missing_stdout, crate::guest::missing_stdout_naked, crate::guest::missing_stdout_jump, crate::guest::returning_entry],
     },
     Rule {
         id: "guest-width-error", kind: crate::Kind::Structure,
@@ -133,7 +132,7 @@ pub const RULES: &[Rule] = &[
         id: "guest-seh", kind: crate::Kind::Structure,
         about: "SEH のハンドラを積むゲストは /SAFESEH:NO で作るか SafeSEH の表か NO_SEH の像を確かめるゲストで、RtlUnwind は EBX・ESI・EDI を保つ unwind_to で、登録のハンドラは ESP を戻す call_handler で呼び、登録はスタックに置く",
         check: crate::guest::seh,
-        breaks: &[crate::guest::default_safeseh, crate::guest::default_try, crate::guest::default_cxx, crate::guest::direct_unwind, crate::guest::direct_handler, crate::guest::static_registration],
+        breaks: &[crate::guest::default_safeseh, crate::guest::default_try, crate::guest::default_guard, crate::guest::default_cxx, crate::guest::direct_unwind, crate::guest::direct_handler, crate::guest::static_registration],
     },
     Rule {
         id: "user-queue-writes", kind: crate::Kind::Structure,
@@ -170,7 +169,7 @@ pub const RULES: &[Rule] = &[
             |repo| repo.append("crates/sake/src/win/user32/api.rs", &["fn f(win: &Windows) { let _ = win.user32.window(1)", ".cloned(); }"].concat()),
             |repo| repo.edit(crate::user::DRAW_RS, |text| text.replace(&["layout", ".span("].concat(), "layout.band_span(")),
             |repo| repo.edit(crate::user::PE_RS, |text| text.replace("#[derive(Debug, PartialEq, Eq)]\npub struct Image<", "#[derive(Clone, Debug, PartialEq, Eq)]\npub struct Image<")),
-            |repo| repo.edit(crate::user::LOAD_RS, |text| text.replace("    image: Image,\n", "    image: &Image,\n")),
+            |repo| repo.edit(crate::user::LOAD_RS, |text| text.replace("    image: Image<A>,\n", "    image: &Image<A>,\n")),
         ],
     },
     Rule {
@@ -208,6 +207,7 @@ pub const RULES: &[Rule] = &[
         breaks: &jit::TIER_BREAKS,
     },
     crate::link::RULE,
+    crate::ship::RULE,
     crate::deadlines::RULE,
     crate::quiet::RULE,
     crate::gdi_rows::COPY_RULE,
@@ -244,6 +244,7 @@ pub const RULES: &[Rule] = &[
     crate::nodeguests::RULE,
     crate::test_build::RULE,
     crate::os_free_files::RULE,
+    crate::checkout_bytes::RULE,
     crate::personality_layers::RULE,
     crate::lazy_flags::RULE,
     crate::regions::RULE,
@@ -254,6 +255,7 @@ pub const RULES: &[Rule] = &[
     crate::proof_vtables::RULE,
     crate::flux_arms::RULE,
     crate::flux_views::RULE,
+    crate::flux_borrows::RULE,
     crate::unsettled_drawn::RULE,
     crate::flux_ice::RULE,
     crate::flux_sigs::RULE,
@@ -262,8 +264,8 @@ pub const RULES: &[Rule] = &[
     crate::measured_indices::RULE,
     crate::nls_table::RULE,
     crate::crt::RULE,
-    crate::crt::EXTENDED_RULE,
     crate::crt_handlers::RULE,
+    crate::crt::EXTENDED_RULE, crate::crt_quiet::RULE,
     crate::meter::RULE,
     crate::cost::RULE,
     crate::hot::RULE,
@@ -271,7 +273,7 @@ pub const RULES: &[Rule] = &[
     crate::testfloat::RULE,
     crate::win32_types::RULE,
     weekly::RULE,
-    crate::pins::GUARDS_RULE, crate::mutants::RULE, crate::ci_queue::RULE, crate::changed_only::RULE, crate::cache_generations::RULE, crate::one_parse::RULE, crate::ci_scripts::RULE,
+    crate::pins::GUARDS_RULE, crate::mutants::RULE, crate::ci_queue::RULE, crate::changed_only::RULE, crate::cache_generations::RULE, crate::one_parse::RULE, crate::rows_apart::RULE, crate::ci_scripts::RULE,
     Rule {
         id: "required-lints", kind: crate::Kind::Structure,
         about: "コンパイラと clippy の禁止事項を緩めない。各クレートはその表を使う",
@@ -380,6 +382,7 @@ pub const RULES: &[Rule] = &[
     codepage::RULE,
     crate::win16::RULE,
     crate::cpu_approximation::RULE,
+    crate::guest_guarantee::RULE,
     crate::guest_reselect::RULE,
     crate::guest_text::RULE,
     crate::option_size::RULE,
@@ -402,6 +405,7 @@ pub const RULES: &[Rule] = &[
     crate::printf_letters::RULE,
     crate::masked_oracles::RULE,
     crate::private_oracles::RULE,
+    crate::late_loads::RULE,
     crate::top_family::RULE,
     crate::miss_links::RULE,
     crate::kept_links::RULE,

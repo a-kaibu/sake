@@ -1,0 +1,2 @@
+// guest/classicon.c の資源: guest/iconerr.rc と同じアイコンの組 (MAINICON と番号 7)。
+#include "iconerr.rc"

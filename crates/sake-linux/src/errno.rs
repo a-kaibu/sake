@@ -3,6 +3,12 @@
 /// システムコールの失敗。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Errno {
+    /// 引数と環境が長すぎる (E2BIG)。
+    ArgumentsTooLong,
+    /// 実行ファイルの形でない (ENOEXEC)。
+    NotExecutable,
+    /// 動いているプログラムか、書けるように開いたファイル (ETXTBSY)。
+    Running,
     /// EPERM: 許されていない。
     NotPermitted,
     /// ESRCH: 空きが無い (set_thread_area の番号)。
@@ -72,6 +78,9 @@ impl Errno {
     #[flux_rs::spec(fn(Self) -> u32{v: 1 <= v && v <= 95})]
     pub const fn number(self) -> u32 {
         match self {
+            Errno::ArgumentsTooLong => 7,
+            Errno::NotExecutable => 8,
+            Errno::Running => 26,
             Errno::NotPermitted => 1,
             Errno::NoProcess => 3,
             Errno::BadDescriptor => 9,

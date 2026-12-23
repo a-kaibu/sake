@@ -15,7 +15,7 @@ use crate::guest::Va;
 use crate::svc::files::FileKey;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
-use crate::win::kernel32::pipe::PipeEnd;
+use crate::win::kernel32::pipe::EndKey;
 
 /// ファイルの位置と長さの関数。
 pub static APIS: [Api; 5] = [
@@ -44,7 +44,7 @@ pub(super) enum Target {
     /// ファイル。
     File(FileKey),
     /// パイプの端 (位置は覚えるだけで、読み書きは見ない)。
-    Pipe(PipeEnd),
+    Pipe(EndKey),
     /// NUL の装置 (同じく覚えるだけで、長さは 0)。
     Null,
     Fail(WinError),
@@ -70,6 +70,9 @@ pub(super) fn target(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32
         Some(Object::Pipe(end)) => {
             if ctx.dll().pipes.busy(end) {
                 return Err(unsupported(api, Kernel32Case::ConcurrentSyncReadWrite));
+            }
+            if ctx.dll().pipes.extent(end).is_none() {
+                return Err(unsupported(api, Kernel32Case::CutPipe));
             }
             Ok(Target::Pipe(end))
         }
@@ -105,20 +108,33 @@ pub(super) fn split(value: u64) -> (u32, u32) {
     (low, high)
 }
 
-/// 位置を動かし、新しい位置の下の半分を返す。
+/// 位置を動かし、新しい位置の下の半分を返す (`SetFilePointer`)。
+///
+/// # 契約
+/// - 拒む: [`move_pointer`] の拒むもの
+/// - 後: [`move_pointer`] の答え @test(sake::guests seek::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`move_pointer`] の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+fn set_file_pointer(ctx: &mut Ctx<'_, '_, Kernel32>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+    move_pointer(ctx, "SetFilePointer", args)
+}
+
+/// 位置を動かし、新しい位置の下の半分を返す (`SetFilePointer` と、上の半分の指し先の無い `_llseek`)。
 ///
 /// # 契約
 /// - 拒む: [`target`] の拒むものと、ゲストのメモリを扱えないこと
-/// - 後: 新しい位置が 0 以上で (上の半分の指し先が無ければ 4 GiB 未満で) あれば位置を動かし、下の半分を返す (最後のエラーは、下の半分が INVALID_SET_FILE_POINTER と同じ値のときだけ 0 にし、他は変えない)。そうでなければ位置を動かさず INVALID_SET_FILE_POINTER と最後のエラー @test(sake::guests seek::the_default_host_matches_windows)
+/// - 後: 新しい位置が 0 以上で (上の半分の指し先が無ければ 4 GiB 未満で) あれば位置を動かし、下の半分を返す (最後のエラーは、下の半分が INVALID_SET_FILE_POINTER と同じ値のときだけ 0 にし、他は変えない)。そうでなければ位置を動かさず INVALID_SET_FILE_POINTER と最後のエラー @test(sake::guests seek::the_default_host_matches_windows) @test(sake::guests lfile::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 位置を動かした後で、上の半分か最後のエラーをゲストのメモリへ書けずに例外か止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn set_file_pointer(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, low, high_at, method): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn move_pointer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (handle, low, high_at, method): (u32, u32, u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
-    const API: &str = "SetFilePointer";
-    let target = target(ctx, API, handle)?;
+    let target = target(ctx, api, handle)?;
     if let Target::Fail(error) = target {
         return ctx.fail(error, INVALID);
     }

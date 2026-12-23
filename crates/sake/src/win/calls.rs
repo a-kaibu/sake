@@ -1,5 +1,7 @@
 //! ゲートでの API の呼び出しと、kome からの出来事 (待機の完了、I/O、終了) の反映。
 
+use crate::win::error::Side;
+use crate::win::report::{Progress, Report};
 use crate::win::abi::{self, Guest};
 use super::*;
 use crate::win::callback::After;
@@ -84,12 +86,7 @@ impl Windows {
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32) -> Result<(), End>)]
     pub fn gate(&mut self, env: &mut Env<'_>, thread: ThreadId, addr: u32) -> Result<(), End> {
         self.quiet_ended(env)?;
-        let offset = addr.wrapping_sub(GATE_FIRST);
-        let target = if offset.is_multiple_of(GATE_SLOT) {
-            usize::try_from(offset / GATE_SLOT).ok().and_then(|index| self.core.gates.get(index)).cloned()
-        } else {
-            None
-        };
+        let target = self.target_at(addr).cloned();
         let cpu = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
         let Some(target) = target else {
             // どの入口でもないアドレスへ飛んだ。そこに命令は無い。
@@ -133,6 +130,8 @@ impl Windows {
             }
             GateTarget::Segmented => return self.resume16(env, thread, cpu.reg(Reg::Eax)),
             GateTarget::Procedure(procedure) => return self.procedure16(env, thread, procedure),
+            GateTarget::WideReturn => return self.resume_wide(env, thread),
+            GateTarget::Wide(_) => return self.raise(env, thread, violation(addr, addr, Touch::Execute)),
             GateTarget::Missing { module, symbol } => {
                 return Err(End::Unsupported(Unsupported::Import { module, symbol }));
             }
@@ -303,7 +302,7 @@ impl Windows {
                 let reply = user32::msg::retrieve(&mut ctx::Ctx::new(self, env, entered), thread, out, filter)?;
                 self.reply(env, thread, frame, reply)
             }
-            Pending::Transfer { io, error, fault, settled, file: _, direction: _, count: _ } => {
+            Pending::Transfer { io, progress: Progress { done, report }, error, fault, settled, file: _, direction: _ } => {
                 if !settled || !matches!(outcome, WaitOutcome::Signaled { .. }) {
                     return Err(state("終端していない読み書きの待機が解けた"));
                 }
@@ -315,9 +314,9 @@ impl Windows {
                 match error {
                     Some(error) => {
                         self.set_last_error(env, thread, error)?;
-                        self.resume(env, thread, frame, 0)
+                        self.resume(env, thread, frame, report.failed())
                     }
-                    None => self.resume(env, thread, frame, 1),
+                    None => self.resume(env, thread, frame, report.finished(done)),
                 }
             }
             Pending::Whole { io, file: _, reader, answer } => {
@@ -346,7 +345,7 @@ impl Windows {
     ///
     /// # 契約
     /// - 拒む: 待つスレッドの無い要求、読み書きを待っていないスレッド、ホストの記憶域の失敗、32 ビットに収まらない転送量、または内容が短ければ `End`
-    /// - 後: 読みなら内容をバッファへ書き (書けなければ NOACCESS で 0)、転送量 (長さを変える要求は書かない) と最後のエラーと例外を待ちに書いて、終端したと覚える。長さを変える要求が済めば道筋の長さをその長さにする @test(short_transfers_are_continued_until_the_request_is_whole)
+    /// - 後: 読みなら内容をバッファへ書き (書けなければ NOACCESS で 0)、転送量 (番地へ書く形 [`Report::Counted`] だけゲストへも書く) と最後のエラーと例外を待ちに書いて、終端したと覚える。長さを変える要求が済めば道筋の長さをその長さにする @test(short_transfers_are_continued_until_the_request_is_whole)
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — バッファへ書いた後で止まる @test(an_unmappable_host_failure_stops_the_run)
     /// - 順序: ゲストから見える出力を全て書いてから終端を覚える (公開はその後で実行統括が行う) @test(a_denied_read_fails_inside_the_guest)
@@ -382,7 +381,7 @@ impl Windows {
         if let Some((Pending::Overlapped { io }, _)) = pending {
             return super::kernel32::overlapped::settled(&mut ctx::Ctx::new(self, env, api::At { thread, eip }), io, outcome, data);
         }
-        let Some((Pending::Transfer { io: waited, direction, file, count, error: _, fault: kept, settled: _ }, frame)) = pending else {
+        let Some((Pending::Transfer { io: waited, direction, file, progress: Progress { done: _, report }, error: _, fault: kept, settled: _ }, frame)) = pending else {
             return Err(state("読み書きを待っていないスレッドの要求が終端した"));
         };
         let (mut done, status) = super::kernel32::overlapped::ended(outcome)?;
@@ -396,20 +395,20 @@ impl Windows {
             && let Some(bytes) = completed_read_prefix(data, done, failure.is_some())?
             && let Err(fault) = abi::write_bytes(process, env, buffer, bytes).or_fault()?
         {
-            error = Some(WinError::of_buffer(fault));
+            error = Some(WinError::of_buffer(fault, Side::Out));
         }
         if error.is_some() {
             done = 0;
         }
-        let count_written = match direction {
-            Direction::Resize { .. } => Ok(()),
-            Direction::Read { .. } | Direction::Write if count.get() == 0 => Ok(()),
-            Direction::Read { .. } | Direction::Write => abi::write_u32(process, env, count, done).or_fault()?,
+        let count_written = match report {
+            Report::Flag | Report::Returned => Ok(()),
+            Report::Counted(count) if count.get() == 0 => Ok(()),
+            Report::Counted(count) => abi::write_u32(process, env, count, done).or_fault()?,
         };
         let fault = count_written.err().map(|memory_fault| access_violation(eip, memory_fault));
         // 待ちは写せる値なので、書き換えた全体を置き直す。
         let entry = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
-        entry.pending = Some((Pending::Transfer { io: waited, direction, file, count, error, fault: fault.or(kept), settled: true }, frame));
+        entry.pending = Some((Pending::Transfer { io: waited, direction, file, progress: Progress { done, report }, error, fault: fault.or(kept), settled: true }, frame));
         if let Some(key) = file {
             if let Direction::Resize { len } = direction
                 && error.is_none()
@@ -504,7 +503,8 @@ impl Windows {
         super::kernel32::waitmany::forget(&mut self.kernel32, thread)?;
         let parked = self.kernel32.parking.forget(thread);
         let alive = env.kernel.process_phase(self.core.process) == Ok(ProcessPhase::Alive);
-        super::kernel32::pipe::thread_exited(&mut self.kernel32, &self.core, env, thread, alive)?;
+        self.wide_exited(env, thread, alive)?;
+        super::kernel32::pipe::thread_exited(&mut self.kernel32, env, thread)?;
         super::kernel32::lockex::thread_exited(&mut self.kernel32, &mut self.core, env, (thread, entry.pending.map(|(pending, _)| pending)), alive)?;
         if let Some((Pending::Overlapped { io }, _)) = entry.pending {
             super::kernel32::overlapped::abandon(self, env, io, alive)?;
@@ -545,7 +545,7 @@ impl Windows {
             }
         }
         let code = u32::try_from(code.get() & 0xFFFF_FFFF).map_err(|_| state("終了コード"))?;
-        let last = self.core.records.finish(entry.id, code).or(Err(state("スレッドの記録が無い")))?;
+        let last = self.core.records.finish(entry.id, code, env.host.wall().utc).or(Err(state("スレッドの記録が無い")))?;
         self.release_exit(env, last)
     }
 

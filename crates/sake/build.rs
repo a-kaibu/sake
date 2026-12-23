@@ -22,13 +22,16 @@
 //! コードページごとの先頭のバイトの表 (`OUT_DIR/charpages_table.rs`) も guest/charpages.golden から作る (build/charpages.rs)。
 //! GetSysColor の表 (`OUT_DIR/syscolor_table.rs`) も guest/dcstate.golden から作る (build/indexed.rs)。
 //! 書体の列挙の表 (`OUT_DIR/fontlist_table.rs`) も guest/fontenum.golden (CI の 1252 の Windows) と guest/fontenum.932.txt
-//! (932 の日本語の Windows の PC で測った出力)、家族の列挙の表は guest/fontfam.ja-golden (932 の 808 の PC)、W の列挙の表は guest/widefont.ja-golden と guest/meiryow.ja-golden (同じ PC) から作る (build/fontlist.rs)。
+//! (932 の日本語の Windows の PC で測った出力)、家族の列挙の表は guest/fontfam.ja-golden (932 の 808 の PC)、W の列挙の表は guest/widefont.ja-golden と guest/meiryow.ja-golden (同じ PC) と guest/fontfamw.golden (CI) から作る (build/fontlist.rs)。
 //! GDI+ の機械の書体の族の表 (`OUT_DIR/families_table.rs`) も guest/gdiplist.golden から、日本語版のものは guest/gdiplist.ja-golden から `OUT_DIR/families_932_table.rs` に作る (build/families.rs)。
 //! GDI+ の文章の折り返しの字の種類の表 (`OUT_DIR/breaks_table.rs`) も guest/gdipbrk.golden から作る (build/breaks.rs)。
 //! メニューの文字の幅と項目の大きさの表 (`OUT_DIR/menu_table.rs`) も guest/menu.golden・guest/menu.ja-golden・guest/menuchars.ja-golden と guest/menu.rc から作る (build/menu.rs)。
 //! ミキサーの能力・線・コントロールの表 (`OUT_DIR/mixer_table.rs`) も guest/mixer.golden から作る (build/mixer.rs)。
 //! EnumSystemLocalesEx の地域と GetLocaleInfoEx の値の表 (`OUT_DIR/locale_names_table.rs`) も guest/localesex.golden から
 //! 作る (build/localenames.rs)。
+//! 地域の番号と名前の表 (`OUT_DIR/locale_ids_table.rs`) は guest/localetab.golden から、8.3 の名前の OEM の大文字の表
+//! (`OUT_DIR/oem_upper_table.rs`) は guest/localeids.golden から、番号の表に無い書き方の表
+//! (`OUT_DIR/locale_alias_table.rs`) は guest/localeform.golden から作る (build/localeids.rs)。
 //!
 //! 音の圧縮の駆動部の表 (`OUT_DIR/acm_table.rs`) は guest/dxsound.golden から作る (build/acm.rs)。
 //! usp10 の文字の種類の表 (`OUT_DIR/scripts_table.rs`) と、寸法を全て測ったフォントの表 (`OUT_DIR/measured_fonts_table.rs`) も
@@ -37,6 +40,7 @@
 //!
 //! DirectWrite のシステムの書体の集まりの表 (`OUT_DIR/dwfonts_table.rs`) は guest/dwfonts・dwfresh・dwtypo・dwtypofresh の
 //! .golden と .ja-golden から作る (build/dwfonts.rs)。
+//! DirectWrite の代わりの書体の表 (`OUT_DIR/dwfall_table.rs`) は guest/dwfallmap.golden と .ja-golden から作る (build/dwfall.rs)。
 //!
 //! ハッシュの形: パスの順 (バイト列の順) に、ワークスペースからの相対パス、0、内容の長さ
 //! (u64 の little endian)、内容。
@@ -63,6 +67,8 @@ mod ctype;
 mod d3d8;
 #[path = "build/d3d9.rs"]
 mod d3d9;
+#[path = "build/dwfall.rs"]
+mod dwfall;
 #[path = "build/dwfonts.rs"]
 mod dwfonts;
 #[path = "build/dxfont.rs"]
@@ -79,8 +85,14 @@ mod halftone;
 mod firstcalls;
 #[path = "build/indexed.rs"]
 mod indexed;
+#[path = "build/localeids.rs"]
+mod localeids;
 #[path = "build/localenames.rs"]
 mod localenames;
+#[path = "build/linebreak.rs"]
+mod linebreak;
+#[path = "build/compositions.rs"]
+mod compositions;
 #[path = "build/menu.rs"]
 mod menu;
 #[path = "build/acm.rs"]
@@ -89,10 +101,16 @@ mod acm;
 mod mixer;
 #[path = "build/oem.rs"]
 mod oem;
+#[path = "build/scripts.rs"]
+mod scripts;
 #[path = "build/sortkey.rs"]
 mod sortkey;
 #[path = "build/spi.rs"]
 mod spi;
+#[path = "build/stretch.rs"]
+mod stretch;
+#[path = "build/ucd.rs"]
+mod ucd;
 #[path = "build/keys.rs"]
 mod keys;
 #[path = "build/charpages.rs"]
@@ -108,14 +126,14 @@ use std::{
 };
 
 /// golden `golden` を `generate` で表にして `OUT_DIR/<name>` に書き、golden が変われば作り直すよう cargo に伝える。
-fn emit(out: &Path, golden: &Path, name: &str, generate: fn(&str) -> Result<String, String>) -> Result<(), Box<dyn Error>> {
+fn emit(out: &Path, golden: &Path, name: &str, generate: impl Fn(&str) -> Result<String, String>) -> Result<(), Box<dyn Error>> {
     println!("cargo:rerun-if-changed={}", golden.display());
     let table = generate(&fs::read_to_string(golden)?).map_err(|error| format!("{}: {error}", golden.display()))?;
     fs::write(out.join(name), literal::readable(&table))?;
     Ok(())
 }
 
-/// DirectWrite の書体の集まりの表を、機械ごとの、二つの方式の、更新を確かめる前と後の出力から書き、それらの golden のパスを返す。
+/// DirectWrite の書体の集まりの表を、機械ごとの、二つの方式の、更新を確かめる前と後の出力から、レイアウトの表 ([`dwfall_table`]) と一緒に書き、読んだ golden のパスを返す。
 fn dwfonts_table(guest: &Path, out: &Path) -> Result<Vec<PathBuf>, Box<dyn Error>> {
     let mut texts = dwfonts::MACHINES.map(|_| [const { String::new() }; 4]);
     let mut goldens = Vec::new();
@@ -128,6 +146,42 @@ fn dwfonts_table(guest: &Path, out: &Path) -> Result<Vec<PathBuf>, Box<dyn Error
         }
     }
     fs::write(out.join("dwfonts_table.rs"), literal::readable(&dwfonts::generate(&texts)?))?;
+    goldens.extend(dwfall_table(guest, out)?);
+    Ok(goldens)
+}
+
+/// DirectWrite の代わりの書体の表 (機械ごと) と両端揃えの広がり方の表を全ての文字の測った出力から、行分割と合成と用字系の表を Unicode のデータから作り、読んだ出力の並びを返す。
+fn dwfall_table(guest: &Path, out: &Path) -> Result<Vec<PathBuf>, Box<dyn Error>> {
+    let (mut source, mut goldens) = (String::new(), Vec::new());
+    for machine in &dwfonts::MACHINES {
+        let golden = guest.join(format!("dwfallmap.{}", machine.extension));
+        println!("cargo:rerun-if-changed={}", golden.display());
+        let (table, files) = dwfall::generate(machine.name, &fs::read_to_string(&golden)?).map_err(|error| format!("{}: {error}", golden.display()))?;
+        source.push_str(&table);
+        for (name, bytes) in files {
+            fs::write(out.join(name), bytes)?;
+        }
+        goldens.push(golden);
+    }
+    fs::write(out.join("dwfall_table.rs"), literal::readable(&source))?;
+    for machine in &dwfonts::MACHINES {
+        let golden = guest.join(format!("dwjustset.{}", machine.extension));
+        println!("cargo:rerun-if-changed={}", golden.display());
+        let stretches = stretch::generate(&fs::read_to_string(&golden)?).map_err(|error| format!("{}: {error}", golden.display()))?;
+        fs::write(out.join(format!("dwstretch_{}.bin", machine.name)), stretches)?;
+        goldens.push(golden);
+    }
+    let linebreak = guest.join("ucd/LineBreak.txt");
+    emit(out, &linebreak, "linebreak_table.rs", linebreak::generate)?;
+    goldens.push(linebreak);
+    let pairs = guest.join("ucd/Compositions.txt");
+    println!("cargo:rerun-if-changed={}", pairs.display());
+    fs::write(out.join("dwcompositions.bin"), compositions::generate(&fs::read_to_string(&pairs)?)?)?;
+    goldens.push(pairs);
+    let systems = guest.join("ucd/Scripts.txt");
+    println!("cargo:rerun-if-changed={}", systems.display());
+    fs::write(out.join("dwscripts.bin"), scripts::generate(&fs::read_to_string(&systems)?)?)?;
+    goldens.push(systems);
     Ok(goldens)
 }
 
@@ -192,9 +246,9 @@ fn gdiplus_tables(guest: &Path, out: &Path) -> Result<[PathBuf; 2], Box<dyn Erro
     Ok([gdipbrk, gdiplist_932])
 }
 
-/// 書体の列挙の表を guest/fontenum.golden (1252)・guest/fontenum.932.txt (932)・guest/fontfam.ja-golden (932 の家族の列挙)・guest/widefont.ja-golden と guest/meiryow.ja-golden (932 の W の列挙) から
-/// `OUT_DIR/fontlist_table.rs` に書き、読んだ五つのファイルを返す。
-fn fontlist_tables(guest: &Path, out: &Path) -> Result<[PathBuf; 5], Box<dyn Error>> {
+/// 書体の列挙の表を guest/fontenum.golden (1252)・guest/fontenum.932.txt (932)・guest/fontfam.ja-golden (932 の家族の列挙)・guest/widefont.ja-golden と guest/meiryow.ja-golden (932 の W の列挙)・guest/fontfamw.golden (1252 の W の家族の列挙) から
+/// `OUT_DIR/fontlist_table.rs` に書き、読んだ六つのファイルを返す。
+fn fontlist_tables(guest: &Path, out: &Path) -> Result<[PathBuf; 6], Box<dyn Error>> {
     let fontenum = guest.join("fontenum.golden");
     let mut table = fontlist::generate(&fs::read(&fontenum)?, 1252, "").map_err(|error| format!("{}: {error}", fontenum.display()))?;
     let fontenum_932 = guest.join("fontenum.932.txt");
@@ -205,9 +259,11 @@ fn fontlist_tables(guest: &Path, out: &Path) -> Result<[PathBuf; 5], Box<dyn Err
     let [(gothic, widefont), (meiryo, meiryow)] = &wide;
     let (gothic_walks, meiryo_walks) = (fs::read_to_string(widefont)?, fs::read_to_string(meiryow)?);
     table.push_str(&fontlist::wide::generate(&[(gothic, &gothic_walks), (meiryo, &meiryo_walks)]).map_err(|error| format!("W の書体の列挙: {error}"))?);
+    let fontfamw = guest.join("fontfamw.golden");
+    table.push_str(&fontlist::wide::generate_families(&fs::read(&fontfamw)?).map_err(|error| format!("{}: {error}", fontfamw.display()))?);
     fs::write(out.join("fontlist_table.rs"), literal::readable(&table))?;
     let [(_, widefont), (_, meiryow)] = wide;
-    Ok([fontenum, fontenum_932, fontfam, widefont, meiryow])
+    Ok([fontenum, fontenum_932, fontfam, widefont, meiryow, fontfamw])
 }
 
 /// Direct3D `version` のアダプターと装置の答えの表を、guest の `caps` と `init` の golden から `generate` で作って `OUT_DIR/<name>` に書き、二つの golden のパスを返す。
@@ -254,6 +310,33 @@ fn spi_table(guest: &Path, out: &Path, parameters: &Path) -> Result<(), Box<dyn 
     let table = spi::system_parameters(&fs::read_to_string(parameters)?, &first_goldens).map_err(|error| format!("{}: {error}", parameters.display()))?;
     fs::write(out.join("spi_table.rs"), literal::readable(&table))?;
     Ok(())
+}
+
+/// 地域の名前・並べ方の違う地域・既定の地域・番号・別の書き方・OEM の大文字の表を作り、読んだ goldens を返す。
+fn locale_tables(guest: &Path, out: &Path) -> Result<[PathBuf; 6], Box<dyn Error>> {
+    let localesex = guest.join("localesex.golden");
+    emit(out, &localesex, "locale_names_table.rs", localenames::generate)?;
+    let localealt = guest.join("localealt.golden");
+    emit(out, &localealt, "locale_alternates_table.rs", localenames::alternates)?;
+    let localedef = guest.join("localedef.golden");
+    emit(out, &localedef, "locale_defaults_table.rs", localenames::defaults)?;
+    let numbered = guest.join("localetab.golden");
+    emit(out, &numbered, "locale_ids_table.rs", localeids::generate)?;
+    let ids = guest.join("localeids.golden");
+    emit(out, &ids, "oem_upper_table.rs", localeids::oem_upper)?;
+    let numbers = fs::read_to_string(&numbered)?;
+    let forms = guest.join("localeform.golden");
+    emit(out, &forms, "locale_alias_table.rs", |golden| localeids::aliases(golden, &numbers))?;
+    Ok([localesex, localealt, localedef, numbered, ids, forms])
+}
+
+/// Direct3D 9 の能力の表と、状態のブロックの覚える番号の表。読んだ golden を返す
+fn d3d9_tables(guest: &Path, out: &Path) -> Result<Vec<PathBuf>, Box<dyn Error>> {
+    let blocks = guest.join("d3d9block.golden");
+    emit(out, &blocks, "d3d9_blocks.rs", d3d9::state_blocks)?;
+    let mut files = vec![blocks];
+    files.extend(direct3d_tables(guest, out, "d3d9", "d3d9_table.rs", d3d9::generate)?);
+    Ok(files)
 }
 
 /// 文字の置き換え・中間調のパレット・文字セットの組・書体の名前の表を書く。
@@ -311,7 +394,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let dcstate = guest.join("dcstate.golden");
     let table = indexed::system_colors(&fs::read_to_string(&dcstate)?).map_err(|error| format!("{}: {error}", dcstate.display()))?;
     fs::write(out.join("syscolor_table.rs"), literal::readable(&table))?;
-    let [fontenum, fontenum_932, fontfam, widefont, meiryow] = fontlist_tables(&guest, &out)?;
+    let [fontenum, fontenum_932, fontfam, widefont, meiryow, fontfamw] = fontlist_tables(&guest, &out)?;
     let gdiplist = guest.join("gdiplist.golden");
     emit(&out, &gdiplist, "families_table.rs", |golden| families::generate(golden, &families::WESTERN))?;
     let menu_files = menu_tables(&guest, &out, &measured)?;
@@ -326,7 +409,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     emit(&out, &d3d8state, "d3d8_state.rs", d3d8::generate_state)?;
     let d3d9state = guest.join("d3d9state.golden");
     emit(&out, &d3d9state, "d3d9_state.rs", d3d9::states)?;
-    let mut files = vec![d3d8state, d3d9state, dxsound, root.join("Cargo.toml"), root.join("Cargo.lock"), golden, metrics, first, devcaps, dibcaps, palette, stock, icons, ctype, casemap, oemchar, sortkey_golden, sortkey_932, mixer_golden, dcstate, fontenum, fontenum_932, fontfam, widefont, meiryow, gdiplist, parameters, guest.join("kernel32.def"), guest.join("sake.def"), sortkey_japanese, guest.join("bestfit.golden")];
+    let mut files = vec![d3d8state, d3d9state, dxsound, root.join("Cargo.toml"), root.join("Cargo.lock"), golden, metrics, first, devcaps, dibcaps, palette, stock, icons, ctype, casemap, oemchar, sortkey_golden, sortkey_932, mixer_golden, dcstate, fontenum, fontenum_932, fontfam, widefont, meiryow, fontfamw, gdiplist, parameters, guest.join("kernel32.def"), guest.join("sake.def"), sortkey_japanese, guest.join("bestfit.golden")];
     files.extend(menu_files);
     files.extend(keyboard_tables(&guest, &out)?);
     files.extend(locale_tables(&guest, &out)?);
@@ -336,7 +419,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     files.extend(shell_font);
     files.extend(fold_tables(&guest, &out)?);
     files.extend(direct3d_tables(&guest, &out, "d3d8", "d3d8_table.rs", d3d8::generate)?);
-    files.extend(direct3d_tables(&guest, &out, "d3d9", "d3d9_table.rs", d3d9::generate)?);
+    files.extend(d3d9_tables(&guest, &out)?);
     files.extend(spi::FIRST_ACTIONS.map(|(_, name)| guest.join(format!("{name}.golden"))));
     files.extend(gdiplus_tables(&guest, &out)?);
     walk(&guest.join("crt"), &mut files)?;
@@ -392,21 +475,6 @@ fn keyboard_tables(guest: &Path, out: &Path) -> Result<[PathBuf; 3], Box<dyn Err
     emit(out, dxutwin, "access_keys_table.rs", spi::access_keys)?;
     emit(out, keynames, "keys_table.rs", keys::generate)?;
     emit(out, charpages, "charpages_table.rs", charpages::generate)?;
-    Ok(files)
-}
-
-/// 地域の名前・別の名前・既定の地域の表。
-///
-/// # 契約
-/// - 拒む: ファイルを読み書きできないか、出力の形が違えば `Err`
-/// - 後: 三つの表を書き、読んだファイル
-/// - 失敗: 外の世界 (前の表を書いている)
-fn locale_tables(guest: &Path, out: &Path) -> Result<[PathBuf; 3], Box<dyn Error>> {
-    let files = ["localesex.golden", "localealt.golden", "localedef.golden"].map(|name| guest.join(name));
-    let [names, alternates, defaults] = &files;
-    emit(out, names, "locale_names_table.rs", localenames::generate)?;
-    emit(out, alternates, "locale_alternates_table.rs", localenames::alternates)?;
-    emit(out, defaults, "locale_defaults_table.rs", localenames::defaults)?;
     Ok(files)
 }
 

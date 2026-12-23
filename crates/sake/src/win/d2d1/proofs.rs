@@ -3,14 +3,14 @@
 use super::brush::{Linear, Look, Stops};
 use super::color::{Level, Route, clamped};
 use super::factory::{DPI, PLAIN_STATE, error_after_creation, known_factory, known_fill, raw, reals};
-use super::ids::{CONTEXT, Class, Face, INTEROP, MEASURED, MULTITHREAD, Wanted, answered, wanted};
+use super::figure::Outline;
+use super::ids::{CONTEXT, Class, Face, INTEROP, MEASURED, MULTITHREAD, UNKNOWN, Wanted, answered, wanted};
 use super::matrix::{invertible, leaning, sine_cosine};
 use super::object::{Body, Group, Object, Thing};
 use super::path::{Counts, Fault, Path, Step};
 use super::sink::drawable;
 use super::stroke::{acceptable, pattern};
 use crate::win::error::WinError;
-use crate::win::ole32::com::IID_IUNKNOWN;
 use crate::win::real::Real;
 
 fn any() -> Real {
@@ -99,7 +99,7 @@ fn d2d_interfaces() {
     let iid = MEASURED[at];
     for class in [Class::Factory, Class::Rectangle, Class::Rounded, Class::Ellipse, Class::Group, Class::Transformed, Class::Path, Class::Sink, Class::Stroke, Class::Block, Class::Device, Class::WindowTarget, Class::BitmapTarget, Class::Bitmap, Class::Solid, Class::Linear, Class::Stops] {
         let target = matches!(class, Class::WindowTarget | Class::BitmapTarget);
-        let own = iid == IID_IUNKNOWN || answered(class).contains(&iid);
+        let own = iid == UNKNOWN || answered(class).contains(&iid);
         let expected = if own {
             Wanted::Face(Face::Main)
         } else if iid == MULTITHREAD && class == Class::Factory {
@@ -111,7 +111,7 @@ fn d2d_interfaces() {
         } else {
             Wanted::Refused
         };
-        assert!(wanted(class, iid) == Ok(expected));
+        assert!(wanted(class, iid.to_le_bytes()) == Ok(expected));
     }
 }
 
@@ -237,7 +237,7 @@ fn d2d_objects_hold_their_parts() {
     assert!(!Body::Block(PLAIN_STATE).is_geometry());
     assert!(held(Object::Factory).is_empty());
     assert!(held(Object::Sink(path)) == [path]);
-    assert!(held(Object::Made(factory, Body::Path(Path::New))) == [factory]);
+    assert!(held(Object::Made(factory, Body::Path(Path::New, Outline::empty()))) == [factory]);
     assert!(held(Object::Made(factory, Body::Transformed(source, matrix))) == [factory, source]);
     assert!(held(Object::Made(factory, group)) == [factory, source, source]);
     assert!(held(Object::Device(factory)) == [factory]);
