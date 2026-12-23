@@ -306,7 +306,7 @@ pub const fn dib_usage(usage: u32) -> DibUsage {
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(Layout) -> Result<PageLen, End>)]
-fn dib_mapped(layout: Layout) -> Result<PageLen, End> {
+pub(super) fn dib_mapped(layout: Layout) -> Result<PageLen, End> {
     PageLen::covering(layout.bytes()).ok_or(End::Limit(Resource::BackingBytes))
 }
 
@@ -317,7 +317,7 @@ fn dib_mapped(layout: Layout) -> Result<PageLen, End> {
 /// - 後: ページの境へ揃えた読み書きできるゲストのメモリの場所
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 確保の途中で止まる
-fn dib_bits(ctx: &mut Ctx<'_, '_, Gdi>, layout: Layout) -> Result<Va, End> {
+pub(super) fn dib_bits(ctx: &mut Ctx<'_, '_, Gdi>, layout: Layout) -> Result<Va, End> {
     super::needs::allocate_dib_bits(ctx, dib_mapped(layout)?)
 }
 

@@ -25,6 +25,8 @@
 //! (932 の日本語の Windows の PC で測った出力)、家族の列挙の表は guest/fontfam.ja-golden (932 の 808 の PC)、W の列挙の表は guest/widefont.ja-golden と guest/meiryow.ja-golden (同じ PC) と guest/fontfamw.golden (CI) から作る (build/fontlist.rs)。
 //! GDI+ の機械の書体の族の表 (`OUT_DIR/families_table.rs`) も guest/gdiplist.golden から、日本語版のものは guest/gdiplist.ja-golden から `OUT_DIR/families_932_table.rs` に作る (build/families.rs)。
 //! GDI+ の文章の折り返しの字の種類の表 (`OUT_DIR/breaks_table.rs`) も guest/gdipbrk.golden から作る (build/breaks.rs)。
+//! GDI+ の行を区切る文字の種類の表 (`OUT_DIR/runs_table.rs`) は guest/gdiprun.golden から作る (build/runs.rs)。
+//! GDI+ の文字の濃さの表 (`OUT_DIR/shading_table.rs`) はコントラストから計算する (build/shading.rs)。重なる字の三色の濃さの組の表 (`OUT_DIR/joined_table.rs`) は標本の組から数える (build/joined.rs)。
 //! メニューの文字の幅と項目の大きさの表 (`OUT_DIR/menu_table.rs`) も guest/menu.golden・guest/menu.ja-golden・guest/menuchars.ja-golden と guest/menu.rc から作る (build/menu.rs)。
 //! ミキサーの能力・線・コントロールの表 (`OUT_DIR/mixer_table.rs`) も guest/mixer.golden から作る (build/mixer.rs)。
 //! EnumSystemLocalesEx の地域と GetLocaleInfoEx の値の表 (`OUT_DIR/locale_names_table.rs`) も guest/localesex.golden から
@@ -105,6 +107,12 @@ mod oem;
 mod scripts;
 #[path = "build/sortkey.rs"]
 mod sortkey;
+#[path = "build/runs.rs"]
+mod runs;
+#[path = "build/joined.rs"]
+mod joined;
+#[path = "build/shading.rs"]
+mod shading;
 #[path = "build/spi.rs"]
 mod spi;
 #[path = "build/stretch.rs"]
@@ -238,12 +246,16 @@ fn menu_tables(guest: &Path, out: &Path, cp932: &str) -> Result<[PathBuf; 7], Bo
 }
 
 /// GDI+ の表を `OUT_DIR` に書き、読んだファイルを返す。
-fn gdiplus_tables(guest: &Path, out: &Path) -> Result<[PathBuf; 2], Box<dyn Error>> {
+fn gdiplus_tables(guest: &Path, out: &Path) -> Result<[PathBuf; 3], Box<dyn Error>> {
     let gdipbrk = guest.join("gdipbrk.golden");
     emit(out, &gdipbrk, "breaks_table.rs", breaks::generate)?;
+    let gdiprun = guest.join("gdiprun.golden");
+    emit(out, &gdiprun, "runs_table.rs", runs::generate)?;
     let gdiplist_932 = guest.join("gdiplist.ja-golden");
     emit(out, &gdiplist_932, "families_932_table.rs", |golden| families::generate(golden, &families::JAPANESE))?;
-    Ok([gdipbrk, gdiplist_932])
+    fs::write(out.join("shading_table.rs"), literal::readable(&shading::generate()?))?;
+    fs::write(out.join("joined_table.rs"), literal::readable(&joined::generate()?))?;
+    Ok([gdipbrk, gdiprun, gdiplist_932])
 }
 
 /// 書体の列挙の表を guest/fontenum.golden (1252)・guest/fontenum.932.txt (932)・guest/fontfam.ja-golden (932 の家族の列挙)・guest/widefont.ja-golden と guest/meiryow.ja-golden (932 の W の列挙)・guest/fontfamw.golden (1252 の W の家族の列挙) から

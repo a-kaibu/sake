@@ -2,6 +2,7 @@
 
 use sake::end::Broken;
 use sake::host::Clock;
+use sake::mem::wanted;
 use sake::run::Executor;
 use sake_cpu::alu::low32;
 use sake_cpu::exec::{Exit, cpuid};
@@ -46,18 +47,6 @@ impl<X: Executor> I386<'_, X> {
     /// - 変える: executor
     pub fn new(executor: &mut X) -> I386<'_, X> {
         I386 { executor, cpu: Cpu::new(0), segments: Segments::default() }
-    }
-}
-
-/// CPU のアクセスの種類の、kome での種類。
-///
-/// # 契約
-/// - 後: 同じ種類
-const fn access(access: sake_cpu::exec::Access) -> kome::Access {
-    match access {
-        sake_cpu::exec::Access::Read => kome::Access::Read,
-        sake_cpu::exec::Access::Write => kome::Access::Write,
-        sake_cpu::exec::Access::Execute => kome::Access::Execute,
     }
 }
 
@@ -126,7 +115,7 @@ impl<X: Executor> Machine for I386<'_, X> {
     #[flux_rs::spec(fn<H>(&mut Self, &mut ProcessMemory<X::Region>, &mut H, u64) -> Result<(Stop, u64), End>)]
     fn turn<H: Clock>(&mut self, memory: &mut ProcessMemory<X::Region>, host: &mut H, left: u64) -> Result<(Stop, u64), End> {
         let I386 { executor, cpu, segments } = self;
-        let (ran, _) = memory.space.turn(left, X::blocks, |memory, budget| {
+        let ran = memory.space.turn(left, X::blocks, |memory, budget| {
             let ran = executor.run(cpu, memory, None, budget).map_err(Broken::Executor)?;
             let why = match ran.exit {
                 Exit::Budget => Why::Budget,
@@ -143,7 +132,7 @@ impl<X: Executor> Machine for I386<'_, X> {
                 arguments: [Reg::Ebx, Reg::Ecx, Reg::Edx, Reg::Esi, Reg::Edi, Reg::Ebp].map(|reg| cpu.reg(reg).into()),
                 pointer: cpu.reg(Reg::Esp).into(),
             }),
-            Exit::Fault(at) => Stop::Fault { at: at.addr.into(), access: access(at.access) },
+            Exit::Fault(at) => Stop::Fault { at: at.addr.into(), access: wanted(at.access) },
             Exit::TimeStamp => {
                 let [b0, b1, b2, b3, b4, b5, b6, b7] = host.now().nanos().to_le_bytes();
                 cpu.set_reg(Reg::Eax, u32::from_le_bytes([b0, b1, b2, b3]));

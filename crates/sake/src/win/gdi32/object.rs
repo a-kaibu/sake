@@ -261,33 +261,35 @@ enum Shape {
     Region,
     /// 既定のビットマップ。
     DefaultBitmap,
-    /// DIB の BITMAP の 6 語と、色表の無い DIB なら DIBSECTION の残りの 15 語 ([`dib_section_rest`])。
+    /// DIB の BITMAP の 6 語と、4・8 ビットでない DIB なら DIBSECTION の残りの 15 語 ([`dib_section_rest`])。
     Bitmap([u32; 6], Option<[u32; 15]>),
     /// 装置のビットマップの BITMAP の 6 語。
     Device([u32; 6]),
 }
 
-/// 色表の無い DIB の DIBSECTION の BITMAP より後の 15 語: BITMAPINFOHEADER (大きさ 40、幅、正の高さ、planes 1 とビット数、
-/// 圧縮、行の幅と高さの積、解像度 0、色の数 0、重要な色の数 0)、dsBitfields、dshSection (NULL)、dsOffset (0)。16 ビットは
+/// 4・8 ビットでない DIB の DIBSECTION の BITMAP より後の 15 語: BITMAPINFOHEADER (大きさ 40、幅、正の高さ、planes 1 とビット数、
+/// 圧縮、行の幅と高さの積、解像度 0、色の数と重要な色の数 (どちらも 1 ビットは 2、色表の無いものは 0。1 ビットは Windows 実機
+/// guest/bufwindow.golden の mono、作るときの色の数を写さない))、dsBitfields、dshSection (NULL)、dsOffset (0)。16 ビットは
 /// BI_RGB で作っても BI_BITFIELDS とそのマスクで答える (Windows 実機 guest/dibpal.golden: 作るときの解像度と重要な色の数は
 /// 写さない)。
 ///
 /// # 契約
-/// - 拒む: 色表のあるビット数 (1・4・8。色の数の答えを測っていない) なら `None` @kani(gdi_dib_section_rest)
+/// - 拒む: 4 ビットと 8 ビット (色の数の答えを測っていない) なら `None` @kani(gdi_dib_section_rest)
 /// - 後: 上の 15 語 @test(sake::guests dibpal::the_default_host_matches_windows) @kani(gdi_dib_section_rest)
 ///
 /// 篩型で絞らない: 幅・高さ・行の幅はどの値でも (行の幅と高さの積は 32 ビットで回る)
 #[flux_rs::spec(fn(Depth, u32, u32, u32) -> Option<[u32; 15]>)]
 #[must_use]
 pub(super) fn dib_section_rest(depth: Depth, width: u32, height: u32, stride: u32) -> Option<[u32; 15]> {
-    let (compression, fields) = match depth {
-        Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 => return None,
-        Depth::Rgb555 => (BI_BITFIELDS, Masks::RGB555.words()),
-        Depth::Rgb565 => (BI_BITFIELDS, Masks::RGB565.words()),
-        Depth::Rgb24 | Depth::Rgb32 => (BI_RGB, [0, 0, 0]),
+    let (compression, fields, used) = match depth {
+        Depth::Indexed4 | Depth::Indexed8 => return None,
+        Depth::Indexed1 => (BI_RGB, [0, 0, 0], 2),
+        Depth::Rgb555 => (BI_BITFIELDS, Masks::RGB555.words(), 0),
+        Depth::Rgb565 => (BI_BITFIELDS, Masks::RGB565.words(), 0),
+        Depth::Rgb24 | Depth::Rgb32 => (BI_RGB, [0, 0, 0], 0),
     };
     let [red, green, blue] = fields;
-    Some([40, width, height, u32::from(depth.bits()) << 16 | 1, compression, stride.wrapping_mul(height), 0, 0, 0, 0, red, green, blue, 0, 0])
+    Some([40, width, height, u32::from(depth.bits()) << 16 | 1, compression, stride.wrapping_mul(height), 0, 0, used, used, red, green, blue, 0, 0])
 }
 
 /// オブジェクトの GetObjectA の形。
