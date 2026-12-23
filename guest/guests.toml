@@ -473,6 +473,74 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdiprun"
+about = "GDI+ の行を区切る文字の種類を、描いた字の位置から測るゲスト (`guest/gdiprun.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippace"
+about = "GdipDrawString の、命令の決めた送り幅の字と空白の詰め方と広げ方を測るゲスト (`guest/gdippace.c`)。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "gdipstr"
+about = "GdipDrawString の描く画素を、文字の滑らかさ・大きさ・書体・位置・単位の組で測るゲスト (`guest/gdipstr.c`)。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "gdiplin"
+about = "GdipDrawString の描く行と、長方形の中の置き方を測るゲスト (`guest/gdiplin.c`)。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "gdipink"
+about = "GdipDrawString の描く色を、筆・背景・絵の色の並び・コントラストの組で測るゲスト (`guest/gdipink.c`)。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "gdipkana"
+about = "GdipDrawString の、命令で送り幅の決まる仮名の並べ方を、書体の大きさと文字の滑らかさごとに測るゲスト (`guest/gdipkana.c`)。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "gdiptail"
+about = "GdipDrawString の、行の終わりの字が送り幅からはみ出すときの詰め方を、合成した書体で測るゲスト (`guest/gdiptail.c`)。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "gdiphalf"
+about = "GdipDrawString の、画素の半分の端数の大きさの字の形と送り幅を測るゲスト (`guest/gdiphalf.c`)。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "gdipover"
+about = "GdipDrawString の、重なる字の濃さ・透けた絵で触る範囲・長方形の端の画素を測るゲスト (`guest/gdipover.c`)。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "gdipauto"
+about = "GDI+ の文字の滑らかさの既定が、初めて置く文章で決まることを測るゲスト (`guest/gdipauto.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipsize"
 about = "GdipMeasureString の答えの数を、書体の寸法・大きさ・単位・倍率の組で測るゲスト (`guest/gdipsize.c`)。"
 golden = true

@@ -20,6 +20,8 @@ pub enum Kind {
     Stack,
     /// 一度に置いたもの (実行ファイルの区画、共有のマッピング)。番号の同じ所だけが続きになる。
     Object(u32),
+    /// 使われているが、触れても内容の無い所 (終わりより先に対応づけたファイルのページ)。番号の同じ所だけが続きになる。
+    Absent(u32),
 }
 
 /// 使われている範囲 (終わりは含まない)。
@@ -55,7 +57,7 @@ impl Area {
     pub const fn guarded_start(&self, gap: u64) -> u64 {
         match self.kind {
             Kind::Stack => self.start.saturating_sub(gap),
-            Kind::Private | Kind::Unreserved | Kind::Object(_) => self.start,
+            Kind::Private | Kind::Unreserved | Kind::Object(_) | Kind::Absent(_) => self.start,
         }
     }
 }
