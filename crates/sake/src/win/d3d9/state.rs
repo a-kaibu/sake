@@ -5,13 +5,13 @@
 //! 初めの値と読める番号は Windows 実機 (guest/d3d9state.golden) から、種類ごとにブロックの覚える番号は guest/d3d9block.golden から
 //! build/d3d9.rs が作った表。
 //!
-//! 据えた資源の見せる参照は増えない。参照が 0 になっても据えている間は中身が残り、外したときに消える ([`super::object::pin`])。
+//! 据えた資源の見せる参照は増えない。参照が 0 になっても据えている間は中身が残り、外したときに消える ([`super::object::counts::pin`])。
 
 use std::collections::BTreeMap;
 
 use super::D3d9;
+use super::object::counts::{pin, unpin};
 use super::device::ONE;
-use super::object::{pin, unpin};
 use crate::end::End;
 use crate::guest::host_len;
 use crate::win::ctx::Ctx;

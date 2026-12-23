@@ -25,6 +25,7 @@ sake win::crypt32::decode::tests::the_first_mark_chooses_the_alphabet
 sake win::crypt32::decode::tests::two_dashes_before_a_header_belong_to_it
 sake win::crypt32::encode::tests::every_layout_reads_back
 sake win::crypt32::hex::tests::the_plain_reading_takes_any_separators
+sake win::d2d1::scan::tests::masks_match_a_count_of_every_sample
 sake win::d3d11::dxbc::tests::a_truncated_container_is_refused
 sake win::d3d9::code::tests::every_broken_rule_is_not_valid
 sake win::d3d9::code::tests::one_instruction_reports_one_rule
@@ -67,6 +68,8 @@ sake win::dsound::cursor_tests::exhaustive_playback_cursors
 sake win::dsound::gain::tests::attenuation_matches_decibels
 sake win::dsound::gain::tests::mono_preserves_silence_and_ignores_pan
 sake win::dsound::gain::tests::stereo_applies_volume_and_pan
+sake win::dsound::wave::tests::waves_are_judged_by_their_guid
+sake win::dsound::wave::tests::waves_are_kept_as_windows_reports_them
 sake win::dwrite::fallback::tests::a_source_is_asked_as_windows_asks
 sake win::dwrite::fallback::tests::every_character_has_a_group
 sake win::dwrite::fallback::tests::locale_names_choose_the_measured_tables
@@ -283,6 +286,7 @@ sake win::quartz::score::tests::lengths_follow_the_measured_rules
 sake win::quartz::score::tests::tempo_changes_add_up
 sake win::real::tests::double_arithmetic_matches_the_host
 sake win::real::tests::huge_angles_come_into_range
+sake win::real::tests::products_and_sums_are_rounded_once
 sake win::real::tests::real_arithmetic_matches_the_cpu
 sake win::records::tests::the_records_follow_a_model_of_threads_and_handles
 sake win::shlwapi::find::tests::marks_follow_the_measured_previous_letters
@@ -324,6 +328,9 @@ sake win::user32::geometry_tests::exhaustive_rect_byte_positions
 sake win::user32::geometry_tests::exhaustive_rect_displacements
 sake win::user32::geometry_tests::exhaustive_rect_geometry
 sake win::user32::geometry_tests::exhaustive_rect_sets
+sake win::user32::iconinfo::tests::a_mono_cursor_stacks_its_planes
+sake win::user32::iconinfo::tests::planes_expand_from_the_top_bit
+sake win::user32::iconinfo::tests::undrawn_pictures_are_refused
 sake win::user32::imewnd::tests::a_default_window_is_not_missing_while_its_thread_has_windows
 sake win::user32::input::under::tests::the_pointer_reaches_the_deepest_shown_child
 sake win::user32::layout::tests::every_typed_char_comes_back
@@ -347,9 +354,11 @@ sake win::user32::resource::tests::checked_entries_distinguish_empty_from_trunca
 sake win::user32::resource::tests::wide_store_checks_the_written_range_before_mutating
 sake win::user32::richedit::tests::only_the_measured_creation_is_taken
 sake win::user32::richedit::tests::rich_classes_are_named_like_windows
+sake win::user32::shared::tests::a_background_lift_stops_at_the_shown_window
 sake win::user32::shared::tests::a_child_draws_on_the_surface_the_host_sees
 sake win::user32::shared::tests::a_child_row_maps_pixel_by_pixel
 sake win::user32::shared::tests::a_hung_drawing_is_painted_when_read
+sake win::user32::shared::tests::a_lifted_window_brings_its_owner_and_siblings
 sake win::user32::shared::tests::a_moved_form_is_shown_again
 sake win::user32::shared::tests::a_point_over_a_shown_child_finds_its_window
 sake win::user32::shared::tests::placing_a_window_carries_its_children
@@ -677,6 +686,7 @@ sake-lint fallbacks::tests::fallbacks_are_counted_after_the_matching_parenthesis
 sake-lint flux_arms::tests::a_borrowed_payload_is_found_only_next_to_a_sibling_field
 sake-lint flux_arms::tests::loops_in_two_arms_are_found_only_for_a_variant_with_a_payload
 sake-lint flux_arms::tests::loops_over_windows_in_one_of_two_arms_are_found
+sake-lint flux_borrows::tests::each_stopping_borrow_is_found_and_its_rewrite_is_not
 sake-lint flux_ice::arms::tests::each_shape_is_found_once
 sake-lint flux_ice::arms::tests::shapes_flux_accepts_are_left_alone
 sake-lint flux_ice::calls::tests::only_free_functions_passed_twice_are_found
@@ -1537,6 +1547,8 @@ sake::guests chgkinds::any_working_host_matches_windows
 sake::guests chgkinds::the_default_host_matches_windows
 sake::guests chgnotif::any_working_host_matches_windows
 sake::guests chgnotif::the_default_host_matches_windows
+sake::guests childback::any_working_host_matches_windows
+sake::guests childback::the_default_host_matches_windows
 sake::guests childclass::any_working_host_matches_windows
 sake::guests childclass::the_default_host_matches_windows
 sake::guests childdlg::any_working_host_matches_windows
@@ -1729,14 +1741,22 @@ sake::guests d2dbitmap::any_working_host_matches_windows
 sake::guests d2dbitmap::the_default_host_matches_windows
 sake::guests d2dbrush::any_working_host_matches_windows
 sake::guests d2dbrush::the_default_host_matches_windows
+sake::guests d2ddash::any_working_host_matches_windows
+sake::guests d2ddash::the_default_host_matches_windows
+sake::guests d2dedge::any_working_host_matches_windows
+sake::guests d2dedge::the_default_host_matches_windows
 sake::guests d2derriid::any_working_host_matches_windows
 sake::guests d2derriid::the_default_host_matches_windows
 sake::guests d2derrlevel::any_working_host_matches_windows
 sake::guests d2derrlevel::the_default_host_matches_windows
 sake::guests d2dfact::any_working_host_matches_windows
 sake::guests d2dfact::the_default_host_matches_windows
+sake::guests d2dgeom::any_working_host_matches_windows
+sake::guests d2dgeom::the_default_host_matches_windows
 sake::guests d2dload::any_working_host_matches_windows
 sake::guests d2dload::the_default_host_matches_windows
+sake::guests d2dmark::any_working_host_matches_windows
+sake::guests d2dmark::the_default_host_matches_windows
 sake::guests d2dmath::the_default_host_matches_windows
 sake::guests d2dnull::any_working_host_matches_windows
 sake::guests d2dnull::the_default_host_matches_windows
@@ -1744,6 +1764,10 @@ sake::guests d2dorder::any_working_host_matches_windows
 sake::guests d2dorder::the_default_host_matches_windows
 sake::guests d2dpaint::any_working_host_matches_windows
 sake::guests d2dpaint::the_default_host_matches_windows
+sake::guests d2dshape::any_working_host_matches_windows
+sake::guests d2dshape::the_default_host_matches_windows
+sake::guests d2dstroke::any_working_host_matches_windows
+sake::guests d2dstroke::the_default_host_matches_windows
 sake::guests d2dtarget::any_working_host_matches_windows
 sake::guests d2dtarget::the_default_host_matches_windows
 sake::guests d3d11buffers::any_working_host_matches_windows
@@ -1869,6 +1893,8 @@ sake::guests d3d9block::any_working_host_matches_windows
 sake::guests d3d9block::the_default_host_matches_windows
 sake::guests d3d9caps::any_working_host_matches_windows
 sake::guests d3d9caps::the_default_host_matches_windows
+sake::guests d3d9chain::any_working_host_matches_windows
+sake::guests d3d9chain::the_default_host_matches_windows
 sake::guests d3d9coord::the_default_host_matches_windows
 sake::guests d3d9copy::any_working_host_matches_windows
 sake::guests d3d9copy::the_default_host_matches_windows
@@ -2119,6 +2145,8 @@ sake::guests dsdesc::any_working_host_matches_windows
 sake::guests dsdesc::the_default_host_matches_windows
 sake::guests dsdup8::any_working_host_matches_windows
 sake::guests dsdup8::the_default_host_matches_windows
+sake::guests dsformat::any_working_host_matches_windows
+sake::guests dsformat::the_default_host_matches_windows
 sake::guests dsguid::any_working_host_matches_windows
 sake::guests dsguid::the_default_host_matches_windows
 sake::guests dslock::any_working_host_matches_windows
@@ -2296,6 +2324,8 @@ sake::guests entryret::the_default_host_matches_windows
 sake::guests enumdev::any_working_host_matches_windows
 sake::guests enumdev::the_default_host_matches_windows
 sake::guests enumfonts_matches_japanese_windows
+sake::guests enumthread::any_working_host_matches_windows
+sake::guests enumthread::the_default_host_matches_windows
 sake::guests environ::any_working_host_matches_windows
 sake::guests environ::the_default_host_matches_windows
 sake::guests envw::any_working_host_matches_windows
@@ -2632,6 +2662,8 @@ sake::guests iconerr::any_working_host_matches_windows
 sake::guests iconerr::the_default_host_matches_windows
 sake::guests iconfirst::any_working_host_matches_windows
 sake::guests iconfirst::the_default_host_matches_windows
+sake::guests iconinfo::any_working_host_matches_windows
+sake::guests iconinfo::the_default_host_matches_windows
 sake::guests icons::any_working_host_matches_windows
 sake::guests icons::the_default_host_matches_windows
 sake::guests iconvis::any_working_host_matches_windows
@@ -3193,6 +3225,8 @@ sake::guests queuestat::any_working_host_matches_windows
 sake::guests queuestat::the_default_host_matches_windows
 sake::guests quitqueue::any_working_host_matches_windows
 sake::guests quitqueue::the_default_host_matches_windows
+sake::guests raiseback::any_working_host_matches_windows
+sake::guests raiseback::the_default_host_matches_windows
 sake::guests rawinput::any_working_host_matches_windows
 sake::guests rawinput::the_default_host_matches_windows
 sake::guests rawmsg::any_working_host_matches_windows

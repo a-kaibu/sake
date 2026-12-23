@@ -151,6 +151,7 @@ d2d_arcs	1	弧の記述の 7 語の全ての値
 d2d_areas_meet	9	範囲の全ての値
 d2d_bitmap_formats	6	番号と大きさの全ての値
 d2d_bytes_scale	5	全てのバイトと濃さ、全ての下の画素
+d2d_bytes_soften	5	全てのバイトと濃さ
 d2d_channel_is_clamped	1	全ての値
 d2d_child_extents	3	長さと画素の数の全ての値
 d2d_child_formats	16	番号の全ての値
@@ -158,32 +159,47 @@ d2d_color_routes	1	全ての番号の組
 d2d_cover_edges	17	-128 から 127 の画素の境目
 d2d_cover_levels	10	-4 から 20 の点の縁と 0 から 2 の画素
 d2d_dots	3	数の全ての組
+d2d_edges_cover_rows	3	四画素の中の全ての縁
 d2d_factory_arguments	1	種類と度合いの全ての値
+d2d_fine_narrows	4	全ての 128 ビットの数
 d2d_first_error_ends_the_frame	17	全ての四つの呼び出しの並びと全ての印
 d2d_first_fault_stays	5	口への全ての三つの呼び出しの並び
+d2d_frame_tiles	10	整数の縁の長方形と偶数の太さ
+d2d_grid_points	9	-128 から 127 の 1/16 画素の点と、その間の点
 d2d_group_sources	4	塗り方と番号の全ての値、二つの図形の並び
 d2d_half_up	1	端が 4096 までで 2^31 より小さい全ての数と NaN
 d2d_images_are_taken	9	一画素の全ての色の組
 d2d_interfaces	31	測った IID と 17 種類の物の全ての組
 d2d_invertible_diagonals	1	一方の対角が 1 の対角行列の、有限の全ての値
 d2d_leaning_fixes_its_center	7	原点の周りの全ての係数と、係数 0 の有限の全ての点
+d2d_marks_read_flags	1	旗の語の全ての値
+d2d_marks_split_runs	6	四本の線の、引かない旗の全ての組と全ての始めの番号
+d2d_masks_fill_squares	9	画素の境目の長方形
 d2d_near_positions	1	有限の全ての数と 0・1
 d2d_objects_hold_their_parts	13	工場・図形・道・装置・色の並びのポインタの全ての値
+d2d_ordered_rectangles	3	NaN の無い全ての長方形
 d2d_paths_open_once	3	線の数の全ての値と、開け閉めの前後の全ての呼び出し
+d2d_pieces_change_every_point	4	全ての点の直線と曲線
+d2d_radii_fit_sides	3	整数の縁の長方形と全ての半径
 d2d_ramp_lengths	1	全ての長さと塗り方
 d2d_ramp_places	1	全ての番号と、作られる全ての表の長さ
 d2d_right_angles	6	0・90・180・270 度と一回り
 d2d_rounds_up	1	大きさが 2^23 より小さい全ての数
+d2d_rows_count_samples	6	三画素の行と全ての範囲
+d2d_sample_levels	1	全ての数
 d2d_shares	1	全ての数
 d2d_states_keep_known_modes	25	記述の 12 語の全ての組
 d2d_states_round_trip	49	記述の 12 語の全ての値
 d2d_stop_collections	1	個数と番号の全ての値
+d2d_strips_hold_points	3	全ての点の一つと二つの並び
 d2d_stroke_styles	8	記述の 7 語と並びの有無と個数の全ての値
 d2d_supported_targets	1	番号の全ての値
+d2d_tile_turns	7	座標が -8 から 7 までの全ての三点の回り方
 d2d_upright_matrices	1	要素の全ての値
 d2d_values_are_kept	49	図形の数と行列の語の全ての値
 d2d_walks	1	全ての歩きの、初めから 16 画素
 d2d_weighted_bytes	1	全てのバイトと重み
+d2d_weighted_sums	6	全てのバイトの二つの色と、選んだ重み
 d2d_window_targets	12	番号の全ての値
 d3d11_boxes	13	箱の六つの辺の全ての値。画素の写しは除く
 d3d11_constant_ranges	1	最初の定数と数の全ての 32 ビットの値
@@ -250,7 +266,7 @@ d3d9_address_component	1	任意の 32 ビットの語
 d3d9_address_stays_inside	6	任意の 32 ビットの番号と、2 の冪の長さ 1・2・1024・2048・16384
 d3d9_address_stays_inside_uneven	4	任意の 16 ビットの番号と、2 の冪でない長さ 240・720・1280
 d3d9_block_sources	9	任意の 32 ビットの番号と、浮動小数点の定数の二つの種類と他の八つの種類
-d3d9_clear_flags	1	任意の旗と、深度の面の四つの場合
+d3d9_clear_flags	1	任意の旗と、深度の面の六つの場合
 d3d9_clear_rects	1	任意の 32 ビットの座標と大きさと点
 d3d9_copies_stay_inside	3	任意の 32 ビットの矩形の座標と左上と面の大きさ
 d3d9_depth_formats	1	任意の 32 ビットの形式
@@ -379,6 +395,7 @@ domain_sids_append_one_part	25	24 バイトの全ての領域の SID と全て�
 dos_name_shapes	15	dos_shaped: 13 バイトまでの全ての名前
 double_floor	1	任意の 64 ビットのビット列
 double_narrows	1	任意の 64 ビットのビット列
+double_orders	1	倍精度の全てのビット列の組
 dpi_of_monitors	1	of_monitor の全ての u32 のハンドル。
 drive_masks	4	任意の英大文字のドライブ
 drive_names	9	7 単位までの全ての UTF-16 の名前
@@ -402,6 +419,7 @@ dsound_playback_cursor	1	再生中のバイト位置。非ループは任意の 
 dsound_primary_access	1	primary_access: 全ての 32 ビットの協調レベル
 dsound_primary_flags	33	旗 u32 全域・記述の形 2 通り
 dsound_stage	1	装置の段 2 通り
+dsound_wave_verdicts	1	値の三つの意味・任意の続きと有効なビット・255 までのチャンネルとビット・任意の周波数と平均とフレーム
 duplicate_options	1	options_of の全ての u32 の旗。
 duplicate_sizes	1	blocks の duplicate_size: 任意の長さ。終わりの 0 まで入る大きさで、32 ビットに収まらなければ拒む
 dwrite_break_mandatory	2	二つの任意の行分けの分類と、間の空白の前後
@@ -1328,6 +1346,7 @@ user_hide_case	2	任意の (子の無いトップレベルか・見えるか・�
 user_hit_results	1	全 u32 の WM_NCHITTEST の答え
 user_hung_after_five_seconds	1	任意の時刻の三つの順 (境界を出ない読みの幅は 4×10^15 ナノ秒まで)
 user_icon_answers	1	任意の 32 ビットの二つのアイコンと種類
+user_icon_plane_bit	1	任意の 256 までの幅と高さの面の、任意の二つの画素
 user_icon_replaced	1	任意の 32 ビットの二つのアイコン・種類・新しいアイコンと、見えるか
 user_iconic_style	1	全ての 32 ビットの様式
 user_ime_switch	1	引数の形 (NULL・無い・自分・他のスレッド) とフォーカスの全ての組、ハンドル u32 全域、ウィンドウの有無
@@ -1424,6 +1443,8 @@ user_shifted_area	1	任意の範囲とずれ
 user_show_owned_case	1	全ての様式と、送り残しと他のウィンドウの有無の全ての組
 user_shown_flags	1	Z 順の先頭にいるか・前面でないか・様式で隠したかの全ての組
 user_shown_move_case	1	様式 u32 全域・真偽 4 つ
+user_stack_held	1	前にいたかと間柄の全ての組
+user_stack_layers	1	最前面か否かと間柄の全ての組
 user_style_change_asks	1	u32 の全ての番号と様式、全てのウィンドウの形
 user_style_rewrite	5	style_rewrite_case: u32 の全ての様式の組と真偽
 user_swap_mouse_button	1	FALSE だけを受ける全ての引数
