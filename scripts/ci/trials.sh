@@ -15,7 +15,8 @@
 #
 # TRIALS_STAGES=true なら上の 1 と 2 の代わりに、題名の画面が出るか (docs/trial-scenes の台本と Windows の記録) を決めて、台帳
 # docs/trial-stages.tsv と照らす (scripts/ci/trial_stages.py。朝の全件検査。TRIAL_STAGES_UPDATE=1 なら台帳を書き直す)。
-# 台本の期限は仮想の時刻なので、実時間でも 1 本を TRIAL_STAGES_SECONDS 秒 (既定 600) で止め、着かなかったとする。
+# 台本の期限は仮想の時刻なので、実時間でも 1 本を TRIAL_STAGES_SECONDS 秒 (既定 1200) で止め、着かなかったとする。題名まで最も長い
+# 47d84c6ec2da は 190 億命令で、一本だけでも 540 秒ほど、CPU の数だけ並べる CI では 600 秒を超える。
 #
 # TRIAL_BENCH_UPDATE=1 なら基準を書き直す。TRIALS_ONLY=<sha> なら一つだけ。
 set -euo pipefail
@@ -83,7 +84,7 @@ input_of() {
 export -f input_of
 
 root="$(pwd)"
-stage_seconds="${TRIAL_STAGES_SECONDS:-600}"
+stage_seconds="${TRIAL_STAGES_SECONDS:-1200}"
 export sake games out root runs stage_seconds
 
 # 体験版 $1 が題名の画面に着くか (報告は $out/stages/<sha>/report.txt)。着いた画面の絵は成人向けのことがあるので置いたままにせず消す。
