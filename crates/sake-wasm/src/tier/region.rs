@@ -310,31 +310,29 @@ impl Tier<'_> {
         let block = self.block;
         let state = step.after();
         // 値は別の欄の入口の局所変数のこともある (XCHG など) ので、全て積んでから逆の順に写す。
-        let mut targets: Vec<u32> = Vec::new();
         for ((index, _), value) in REG_SLOTS.into_iter().zip(state.regs) {
             if !holds_entry(block, index, value) {
                 self.value(value);
-                targets.push(ENTRY.saturating_add(index));
             }
         }
-        let mut op = None;
-        match flags_write(block, &step) {
-            FlagsWrite::Unchanged => {}
-            FlagsWrite::Lazy(lazy) if !full => {
-                for (value, target) in [(lazy.a, shared.lazy_a), (lazy.b, shared.lazy_b)].into_iter().chain(writes_prior(block, lazy).then_some((lazy.prior, ENTRY_FLAGS))) {
-                    self.value(value);
-                    targets.push(target);
-                }
-                op = Some(lazy.op.code());
-            }
-            FlagsWrite::Lazy(_) | FlagsWrite::Value(_) => {
-                self.value(state.flags);
-                targets.push(ENTRY_FLAGS);
-                op = Some(0);
-            }
+        let (flags, op) = match flags_write(block, &step) {
+            FlagsWrite::Unchanged => ([None; 3], None),
+            FlagsWrite::Lazy(lazy) if !full => (
+                [Some((lazy.a, shared.lazy_a)), Some((lazy.b, shared.lazy_b)), writes_prior(block, lazy).then_some((lazy.prior, ENTRY_FLAGS))],
+                Some(lazy.op.code()),
+            ),
+            FlagsWrite::Lazy(_) | FlagsWrite::Value(_) => ([Some((state.flags, ENTRY_FLAGS)), None, None], Some(0)),
+        };
+        for (value, _) in flags.into_iter().flatten() {
+            self.value(value);
         }
-        for target in targets.iter().rev() {
-            self.op(Instruction::LocalSet(*target));
+        for (_, target) in flags.into_iter().rev().flatten() {
+            self.op(Instruction::LocalSet(target));
+        }
+        for ((index, _), value) in REG_SLOTS.into_iter().zip(state.regs).rev() {
+            if !holds_entry(block, index, value) {
+                self.op(Instruction::LocalSet(ENTRY.saturating_add(index)));
+            }
         }
         if let Some(op) = op {
             self.konst(op);

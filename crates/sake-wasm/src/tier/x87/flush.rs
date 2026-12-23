@@ -530,21 +530,24 @@ impl Tier<'_> {
                 self.op(Instruction::LocalSet(l.c1_b));
             }
         }
-        let mut targets = Vec::new();
+        let extended = self.x87.plan.form.extended();
         for (value, home) in track.value.into_iter().zip(l.home) {
             if let Some(value) = value
                 && value != home
             {
                 self.op(Instruction::LocalGet(value));
-                targets.push(home);
-                if self.x87.plan.form.extended() {
+                if extended {
                     self.op(Instruction::LocalGet(l.exponent(value)));
-                    targets.push(l.exponent(home));
                 }
             }
         }
-        for home in targets.into_iter().rev() {
-            self.op(Instruction::LocalSet(home));
+        for (value, home) in track.value.into_iter().zip(l.home).rev() {
+            if value.is_some_and(|value| value != home) {
+                if extended {
+                    self.op(Instruction::LocalSet(l.exponent(home)));
+                }
+                self.op(Instruction::LocalSet(home));
+            }
         }
         if let Some(ip) = track.ip {
             self.konst(ip);
