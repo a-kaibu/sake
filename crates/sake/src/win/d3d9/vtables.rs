@@ -6,11 +6,14 @@
 use super::bind::{get_indices, get_pixel_shader, get_stream_source, get_stream_source_freq, get_texture, get_vertex_shader, set_indices, set_pixel_shader, set_stream_source, set_stream_source_freq, set_texture, set_vertex_shader};
 use super::block::{apply, begin_state_block, capture, create_state_block, end_state_block};
 use super::buffer::{buffer_desc, buffer_type, create_index_buffer, create_vertex_buffer, index_buffer_desc, lock_buffer, unlock_buffer};
+use super::chain::{create_additional_swap_chain, get_back_buffer, get_chain_back_buffer, get_chain_device, get_chain_display_mode, get_present_parameters, get_swap_chain};
 use super::clear::clear;
 use super::constants::{get_pixel_shader_constant_b, get_pixel_shader_constant_f, get_pixel_shader_constant_i, get_vertex_shader_constant_b, get_vertex_shader_constant_f, get_vertex_shader_constant_i, set_pixel_shader_constant_b, set_pixel_shader_constant_f, set_pixel_shader_constant_i, set_vertex_shader_constant_b, set_vertex_shader_constant_f, set_vertex_shader_constant_i};
 use super::copy::{color_fill, update_surface};
+use super::object::counts::{add_ref, release};
 use super::declaration::{create_vertex_declaration, get_declaration, get_fvf, get_vertex_declaration, set_fvf, set_vertex_declaration};
-use super::device::{create_device, get_back_buffer, get_creation_parameters, get_depth_stencil_surface, get_device_caps, get_direct3d, get_display_mode, get_number_of_swap_chains, get_render_target, set_dialog_box_mode, show_cursor, test_cooperative_level};
+use super::depth::{create_depth_stencil_surface, get_depth_stencil_surface, set_depth_stencil_surface};
+use super::device::{create_device, get_creation_parameters, get_device_caps, get_direct3d, get_display_mode, get_number_of_swap_chains, get_render_target, set_dialog_box_mode, show_cursor, test_cooperative_level};
 use super::draw::{draw_primitive, draw_primitive_up};
 use super::factory::{check_depth_stencil_match, check_device_format, check_device_format_conversion, check_device_multi_sample_type, check_device_type, enum_adapter_modes, get_adapter_caps, get_adapter_count, get_adapter_display_mode, get_adapter_identifier, get_adapter_mode_count, get_adapter_monitor};
 use super::fixed::{get_clip_plane, get_clip_status, get_current_texture_palette, get_light, get_light_enable, get_material, get_n_patch_mode, get_palette_entries, get_scissor_rect, get_software_vertex_processing, get_transform, get_viewport, light_enable, multiply_transform, set_clip_plane, set_clip_status, set_current_texture_palette, set_light, set_material, set_n_patch_mode, set_palette_entries, set_scissor_rect, set_software_vertex_processing, set_transform, set_viewport};
@@ -18,8 +21,7 @@ use super::gamma::{get_gamma_ramp, set_gamma_ramp};
 use super::indexed::{draw_indexed_primitive, draw_indexed_primitive_up};
 use super::level::{generate_mip_sub_levels, get_auto_gen_filter_type, get_lod, set_auto_gen_filter_type, set_lod};
 use super::numbered::{get_render_state, get_sampler_state, get_texture_stage_state, set_render_state, set_sampler_state, set_texture_stage_state};
-use super::object::{add_ref, release};
-use super::present::{get_raster_status, present};
+use super::present::{get_chain_raster_status, get_raster_status, present, present_chain};
 use super::rendertarget::{create_render_target, get_available_texture_mem, set_render_target};
 use super::resource::{free_private_data, get_container, get_device, get_priority, get_private_data, pre_load, query_interface, set_priority, set_private_data};
 use super::scene::{begin_scene, end_scene};
@@ -75,8 +77,8 @@ pub static IDIRECT3DDEVICE9: Interface = Interface {
         Slot::Missing("IDirect3DDevice9::SetCursorProperties"),
         Slot::Missing("IDirect3DDevice9::SetCursorPosition"),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::ShowCursor", show_cursor)),
-        Slot::Missing("IDirect3DDevice9::CreateAdditionalSwapChain"),
-        Slot::Missing("IDirect3DDevice9::GetSwapChain"),
+        Slot::Api(api!(D3d9, "IDirect3DDevice9::CreateAdditionalSwapChain", create_additional_swap_chain)),
+        Slot::Api(api!(D3d9, "IDirect3DDevice9::GetSwapChain", get_swap_chain)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::GetNumberOfSwapChains", get_number_of_swap_chains)),
         Slot::Missing("IDirect3DDevice9::Reset"),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::Present", present)),
@@ -91,7 +93,7 @@ pub static IDIRECT3DDEVICE9: Interface = Interface {
         Slot::Api(api!(D3d9, "IDirect3DDevice9::CreateVertexBuffer", create_vertex_buffer)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::CreateIndexBuffer", create_index_buffer)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::CreateRenderTarget", create_render_target)),
-        Slot::Missing("IDirect3DDevice9::CreateDepthStencilSurface"),
+        Slot::Api(api!(D3d9, "IDirect3DDevice9::CreateDepthStencilSurface", create_depth_stencil_surface)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::UpdateSurface", update_surface)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::UpdateTexture", update_texture)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::GetRenderTargetData", get_render_target_data)),
@@ -101,7 +103,7 @@ pub static IDIRECT3DDEVICE9: Interface = Interface {
         Slot::Api(api!(D3d9, "IDirect3DDevice9::CreateOffscreenPlainSurface", create_offscreen_plain_surface)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::SetRenderTarget", set_render_target)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::GetRenderTarget", get_render_target)),
-        Slot::Missing("IDirect3DDevice9::SetDepthStencilSurface"),
+        Slot::Api(api!(D3d9, "IDirect3DDevice9::SetDepthStencilSurface", set_depth_stencil_surface)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::GetDepthStencilSurface", get_depth_stencil_surface)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::BeginScene", begin_scene)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::EndScene", end_scene)),
@@ -322,6 +324,24 @@ pub static IDIRECT3DPIXELSHADER9: Interface = Interface {
     ],
 };
 
+/// IDirect3DSwapChain9。
+pub static IDIRECT3DSWAPCHAIN9: Interface = Interface {
+    module: crate::win::api::Dll::D3d9,
+    name: "IDirect3DSwapChain9",
+    slots: &[
+        Slot::Api(api!(D3d9, "IDirect3DSwapChain9::QueryInterface", query_interface)),
+        Slot::Api(api!(D3d9, "IDirect3DSwapChain9::AddRef", add_ref)),
+        Slot::Api(api!(D3d9, "IDirect3DSwapChain9::Release", release)),
+        Slot::Api(api!(D3d9, "IDirect3DSwapChain9::Present", present_chain)),
+        Slot::Missing("IDirect3DSwapChain9::GetFrontBufferData"),
+        Slot::Api(api!(D3d9, "IDirect3DSwapChain9::GetBackBuffer", get_chain_back_buffer)),
+        Slot::Api(api!(D3d9, "IDirect3DSwapChain9::GetRasterStatus", get_chain_raster_status)),
+        Slot::Api(api!(D3d9, "IDirect3DSwapChain9::GetDisplayMode", get_chain_display_mode)),
+        Slot::Api(api!(D3d9, "IDirect3DSwapChain9::GetDevice", get_chain_device)),
+        Slot::Api(api!(D3d9, "IDirect3DSwapChain9::GetPresentParameters", get_present_parameters)),
+    ],
+};
+
 /// IDirect3DStateBlock9。
 pub static IDIRECT3DSTATEBLOCK9: Interface = Interface {
     module: crate::win::api::Dll::D3d9,
@@ -347,5 +367,100 @@ pub static IDIRECT3DSHADERVALIDATOR9: Interface = Interface {
         Slot::Api(api!(D3d9, "IDirect3DShaderValidator9::Begin", begin)),
         Slot::Api(api!(D3d9, "IDirect3DShaderValidator9::Instruction", instruction)),
         Slot::Api(api!(D3d9, "IDirect3DShaderValidator9::End", end)),
+    ],
+};
+
+/// IDirect3DCubeTexture9。
+pub static IDIRECT3DCUBETEXTURE9: Interface = Interface {
+    module: crate::win::api::Dll::D3d9,
+    name: "IDirect3DCubeTexture9",
+    slots: &[
+        Slot::Missing("IDirect3DCubeTexture9::QueryInterface"),
+        Slot::Missing("IDirect3DCubeTexture9::AddRef"),
+        Slot::Missing("IDirect3DCubeTexture9::Release"),
+        Slot::Missing("IDirect3DCubeTexture9::GetDevice"),
+        Slot::Missing("IDirect3DCubeTexture9::SetPrivateData"),
+        Slot::Missing("IDirect3DCubeTexture9::GetPrivateData"),
+        Slot::Missing("IDirect3DCubeTexture9::FreePrivateData"),
+        Slot::Missing("IDirect3DCubeTexture9::SetPriority"),
+        Slot::Missing("IDirect3DCubeTexture9::GetPriority"),
+        Slot::Missing("IDirect3DCubeTexture9::PreLoad"),
+        Slot::Missing("IDirect3DCubeTexture9::GetType"),
+        Slot::Missing("IDirect3DCubeTexture9::SetLOD"),
+        Slot::Missing("IDirect3DCubeTexture9::GetLOD"),
+        Slot::Missing("IDirect3DCubeTexture9::GetLevelCount"),
+        Slot::Missing("IDirect3DCubeTexture9::SetAutoGenFilterType"),
+        Slot::Missing("IDirect3DCubeTexture9::GetAutoGenFilterType"),
+        Slot::Missing("IDirect3DCubeTexture9::GenerateMipSubLevels"),
+        Slot::Missing("IDirect3DCubeTexture9::GetLevelDesc"),
+        Slot::Missing("IDirect3DCubeTexture9::GetCubeMapSurface"),
+        Slot::Missing("IDirect3DCubeTexture9::LockRect"),
+        Slot::Missing("IDirect3DCubeTexture9::UnlockRect"),
+        Slot::Missing("IDirect3DCubeTexture9::AddDirtyRect"),
+    ],
+};
+
+/// IDirect3DVolumeTexture9。
+pub static IDIRECT3DVOLUMETEXTURE9: Interface = Interface {
+    module: crate::win::api::Dll::D3d9,
+    name: "IDirect3DVolumeTexture9",
+    slots: &[
+        Slot::Missing("IDirect3DVolumeTexture9::QueryInterface"),
+        Slot::Missing("IDirect3DVolumeTexture9::AddRef"),
+        Slot::Missing("IDirect3DVolumeTexture9::Release"),
+        Slot::Missing("IDirect3DVolumeTexture9::GetDevice"),
+        Slot::Missing("IDirect3DVolumeTexture9::SetPrivateData"),
+        Slot::Missing("IDirect3DVolumeTexture9::GetPrivateData"),
+        Slot::Missing("IDirect3DVolumeTexture9::FreePrivateData"),
+        Slot::Missing("IDirect3DVolumeTexture9::SetPriority"),
+        Slot::Missing("IDirect3DVolumeTexture9::GetPriority"),
+        Slot::Missing("IDirect3DVolumeTexture9::PreLoad"),
+        Slot::Missing("IDirect3DVolumeTexture9::GetType"),
+        Slot::Missing("IDirect3DVolumeTexture9::SetLOD"),
+        Slot::Missing("IDirect3DVolumeTexture9::GetLOD"),
+        Slot::Missing("IDirect3DVolumeTexture9::GetLevelCount"),
+        Slot::Missing("IDirect3DVolumeTexture9::SetAutoGenFilterType"),
+        Slot::Missing("IDirect3DVolumeTexture9::GetAutoGenFilterType"),
+        Slot::Missing("IDirect3DVolumeTexture9::GenerateMipSubLevels"),
+        Slot::Missing("IDirect3DVolumeTexture9::GetLevelDesc"),
+        Slot::Missing("IDirect3DVolumeTexture9::GetVolumeLevel"),
+        Slot::Missing("IDirect3DVolumeTexture9::LockBox"),
+        Slot::Missing("IDirect3DVolumeTexture9::UnlockBox"),
+        Slot::Missing("IDirect3DVolumeTexture9::AddDirtyBox"),
+    ],
+};
+
+/// IDirect3DVolume9。
+pub static IDIRECT3DVOLUME9: Interface = Interface {
+    module: crate::win::api::Dll::D3d9,
+    name: "IDirect3DVolume9",
+    slots: &[
+        Slot::Missing("IDirect3DVolume9::QueryInterface"),
+        Slot::Missing("IDirect3DVolume9::AddRef"),
+        Slot::Missing("IDirect3DVolume9::Release"),
+        Slot::Missing("IDirect3DVolume9::GetDevice"),
+        Slot::Missing("IDirect3DVolume9::SetPrivateData"),
+        Slot::Missing("IDirect3DVolume9::GetPrivateData"),
+        Slot::Missing("IDirect3DVolume9::FreePrivateData"),
+        Slot::Missing("IDirect3DVolume9::GetContainer"),
+        Slot::Missing("IDirect3DVolume9::GetDesc"),
+        Slot::Missing("IDirect3DVolume9::LockBox"),
+        Slot::Missing("IDirect3DVolume9::UnlockBox"),
+    ],
+};
+
+/// IDirect3DQuery9。
+pub static IDIRECT3DQUERY9: Interface = Interface {
+    module: crate::win::api::Dll::D3d9,
+    name: "IDirect3DQuery9",
+    slots: &[
+        Slot::Missing("IDirect3DQuery9::QueryInterface"),
+        Slot::Missing("IDirect3DQuery9::AddRef"),
+        Slot::Missing("IDirect3DQuery9::Release"),
+        Slot::Missing("IDirect3DQuery9::GetDevice"),
+        Slot::Missing("IDirect3DQuery9::GetType"),
+        Slot::Missing("IDirect3DQuery9::GetDataSize"),
+        Slot::Missing("IDirect3DQuery9::Issue"),
+        Slot::Missing("IDirect3DQuery9::GetData"),
     ],
 };

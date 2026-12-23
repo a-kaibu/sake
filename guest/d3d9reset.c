@@ -1,0 +1,444 @@
+/*
+ * Direct3D 9 の装置の Reset の規則 (d3d9): 通る設定と通らない設定、書き戻す語、持ったままで通るもの、戻る状態、失われた装置の方法の答え。
+ */
+#include "d3d9guard.h"
+
+static HWND other;
+
+static DWORD what(void *made) {
+    return made == NULL ? 0u : (made == (void *)0xCCCCCCCCu ? 2u : 1u);
+}
+
+static void parameters(DWORD *words) {
+    d3d_fill(words, 14, 0);
+    words[3] = 1;
+    words[6] = 3;
+    words[7] = (DWORD)window;
+    words[8] = 1;
+    words[10] = 80;
+}
+
+/* Reset の答えと、書き戻した語と、装置の様子。 */
+static DWORD reset(const char *name, DWORD *words) {
+    void *back = NULL;
+    void *chain = NULL;
+    DWORD desc[14];
+    DWORD hr, made;
+    SetLastError(1234);
+    hr = SLOT(CALL1, dev, DEVICE9_RESET)(dev, (DWORD)words);
+    made = hr;
+    put("reset.");
+    line(name, hr);
+    line(" error", GetLastError());
+    words[7] = words[7] == 0 ? 0u : (words[7] == (DWORD)window ? 1u : 2u);
+    d3d_words(" words", 0, words, 14);
+    line(" level", SLOT(CALL0, dev, DEVICE9_TEST_COOPERATIVE_LEVEL)(dev));
+    line(" dev.refs", count_of(dev));
+    if (hr != 0) {
+        return made;
+    }
+    if (SLOT(CALL4, dev, DEVICE9_GET_BACK_BUFFER)(dev, 0, 0, 0, (DWORD)&back) == 0) {
+        hr = SLOT(CALL1, back, SURFACE9_GET_DESC)(back, (DWORD)desc);
+        d3d_words(" back", hr, desc, 8);
+        d3d_release(" back.release", back);
+    }
+    if (SLOT(CALL2, dev, DEVICE9_GET_SWAP_CHAIN)(dev, 0, (DWORD)&chain) == 0) {
+        d3d_fill(desc, 14, 0xCCCCCCCCu);
+        hr = SLOT(CALL1, chain, SWAPCHAIN9_GET_PRESENT_PARAMETERS)(chain, (DWORD)desc);
+        desc[7] = desc[7] == 0 ? 0u : (desc[7] == (DWORD)window ? 1u : 2u);
+        d3d_words(" chain", hr, desc, 14);
+        d3d_release(" chain.release", chain);
+    }
+    return made;
+}
+
+static void again(const char *name) {
+    DWORD words[14];
+    parameters(words);
+    reset(name, words);
+}
+
+/* 設定の語 `at` を `value` に変えた Reset。通らなければ、次に通る設定で戻す。 */
+static void changed(DWORD at, DWORD value) {
+    DWORD words[14];
+    parameters(words);
+    words[at] = value;
+    put("change.");
+    put_hex(at);
+    put(".");
+    put_hex(at == 7 ? (value == 0 ? 0u : 2u) : value);
+    put("\r\n");
+    if (reset("changed", words) != 0) {
+        again("restore");
+    }
+}
+
+/* 裏の面と間隔と標本の数の組。 */
+static void combined(DWORD count, DWORD sample, DWORD swap, DWORD interval) {
+    DWORD words[14];
+    parameters(words);
+    words[3] = count;
+    words[4] = sample;
+    words[6] = swap;
+    words[13] = interval;
+    d3d_words("combine", 0, words, 14 - 7);
+    if (reset("combined", words) != 0) {
+        again("restore");
+    }
+}
+
+/* 方法 `slot` の読む語。 */
+static void got(const char *name, DWORD slot, DWORD count, DWORD a, DWORD b, DWORD size) {
+    DWORD words[16];
+    DWORD hr;
+    d3d_fill(words, 16, 0xCCCCCCCCu);
+    if (count == 1) {
+        hr = SLOT(CALL1, dev, slot)(dev, (DWORD)words);
+    } else if (count == 2) {
+        hr = SLOT(CALL2, dev, slot)(dev, a, (DWORD)words);
+    } else {
+        hr = SLOT(CALL3, dev, slot)(dev, a, b, (DWORD)words);
+    }
+    d3d_words(name, hr, words, size);
+}
+
+/* 据えた物の有る無し。 */
+static void bound(const char *name, DWORD slot, DWORD count, DWORD a) {
+    void *made = (void *)0xCCCCCCCCu;
+    DWORD more[2] = {0xCCCCCCCCu, 0xCCCCCCCCu};
+    DWORD words[3];
+    DWORD hr;
+    if (count == 1) {
+        hr = SLOT(CALL1, dev, slot)(dev, (DWORD)&made);
+    } else if (count == 2) {
+        hr = SLOT(CALL2, dev, slot)(dev, a, (DWORD)&made);
+    } else {
+        hr = SLOT(CALL4, dev, slot)(dev, a, (DWORD)&made, (DWORD)&more[0], (DWORD)&more[1]);
+    }
+    words[0] = what(made);
+    words[1] = more[0];
+    words[2] = more[1];
+    d3d_words(name, hr, words, 3);
+    if (what(made) == 1) {
+        SLOT(CALL0, made, D3D9_RELEASE)(made);
+    }
+}
+
+/* 装置の状態の全部の種類を一つずつ。 */
+static void state(const char *name) {
+    static const DWORD STATES[] = {7, 9, 14, 15, 19, 20, 22, 23, 27, 28, 34, 60, 137, 139, 168, 174, 194};
+    DWORD i;
+    put("state.");
+    put(name);
+    put("\r\n");
+    for (i = 0; i < sizeof(STATES) / sizeof(STATES[0]); i++) {
+        got(" render", DEVICE9_GET_RENDER_STATE, 2, STATES[i], 0, 1);
+    }
+    got(" viewport", DEVICE9_GET_VIEWPORT, 1, 0, 0, 6);
+    got(" scissor", DEVICE9_GET_SCISSOR_RECT, 1, 0, 0, 4);
+    got(" world", DEVICE9_GET_TRANSFORM, 2, 256, 0, 16);
+    got(" projection", DEVICE9_GET_TRANSFORM, 2, 3, 0, 16);
+    got(" material", DEVICE9_GET_MATERIAL, 1, 0, 0, 8);
+    got(" light", DEVICE9_GET_LIGHT, 2, 1, 0, 8);
+    got(" light.on", DEVICE9_GET_LIGHT_ENABLE, 2, 1, 0, 1);
+    got(" plane", DEVICE9_GET_CLIP_PLANE, 2, 0, 0, 4);
+    got(" clip", DEVICE9_GET_CLIP_STATUS, 1, 0, 0, 2);
+    got(" stage", DEVICE9_GET_TEXTURE_STAGE_STATE, 3, 0, 1, 1);
+    got(" sampler", DEVICE9_GET_SAMPLER_STATE, 3, 0, 6, 1);
+    got(" palette", DEVICE9_GET_PALETTE_ENTRIES, 2, 3, 0, 4);
+    got(" palette.current", DEVICE9_GET_CURRENT_TEXTURE_PALETTE, 1, 0, 0, 1);
+    got(" fvf", DEVICE9_GET_FVF, 1, 0, 0, 1);
+    got(" frequency", DEVICE9_GET_STREAM_SOURCE_FREQ, 2, 0, 0, 1);
+    line(" software", SLOT(CALL0, dev, DEVICE9_GET_SOFTWARE_VERTEX_PROCESSING)(dev));
+    bound(" texture", DEVICE9_GET_TEXTURE, 2, 0);
+    bound(" stream", DEVICE9_GET_STREAM_SOURCE, 4, 0);
+    bound(" indices", DEVICE9_GET_INDICES, 1, 0);
+    bound(" declaration", DEVICE9_GET_VERTEX_DECLARATION, 1, 0);
+    bound(" target", DEVICE9_GET_RENDER_TARGET, 2, 0);
+    bound(" depth", DEVICE9_GET_DEPTH_STENCIL_SURFACE, 1, 0);
+    {
+        float four[4] = {9, 9, 9, 9};
+        DWORD hr = SLOT(CALL3, dev, DEVICE9_GET_VERTEX_SHADER_CONSTANT_F)(dev, 2, (DWORD)four, 1);
+        d3d_words(" vertex.constant", hr, (const DWORD *)four, 4);
+        hr = SLOT(CALL3, dev, DEVICE9_GET_PIXEL_SHADER_CONSTANT_F)(dev, 2, (DWORD)four, 1);
+        d3d_words(" pixel.constant", hr, (const DWORD *)four, 4);
+    }
+}
+
+static void *vertices;
+static void *indices;
+static void *texture;
+
+/* 全部の種類の状態を、初めの値と違う値にする。資源は MANAGED。 */
+static void disturb(void) {
+    static const DWORD VIEW[6] = {4, 5, 20, 21, 0x3E800000u, 0x3F000000u};
+    static const DWORD SCISSOR[4] = {1, 2, 30, 31};
+    DWORD words[26];
+    DWORD entries[256];
+    DWORD i;
+    for (i = 0; i < 16; i++) {
+        words[i] = 0x3F800000u + i;
+    }
+    render_state(7, 0);
+    render_state(15, 1);
+    render_state(27, 1);
+    render_state(60, 0x11223344u);
+    render_state(137, 0);
+    render_state(174, 1);
+    SLOT(CALL1, dev, DEVICE9_SET_VIEWPORT)(dev, (DWORD)VIEW);
+    SLOT(CALL1, dev, DEVICE9_SET_SCISSOR_RECT)(dev, (DWORD)SCISSOR);
+    SLOT(CALL2, dev, DEVICE9_SET_TRANSFORM)(dev, 256, (DWORD)words);
+    SLOT(CALL2, dev, DEVICE9_SET_TRANSFORM)(dev, 3, (DWORD)words);
+    SLOT(CALL2, dev, DEVICE9_SET_CLIP_PLANE)(dev, 0, (DWORD)words);
+    for (i = 16; i < 26; i++) {
+        words[i] = 0x3F800000u;
+    }
+    SLOT(CALL1, dev, DEVICE9_SET_MATERIAL)(dev, (DWORD)words);
+    words[0] = 3;
+    SLOT(CALL2, dev, DEVICE9_SET_LIGHT)(dev, 1, (DWORD)words);
+    SLOT(CALL2, dev, DEVICE9_LIGHT_ENABLE)(dev, 1, 1);
+    words[0] = 5;
+    words[1] = 6;
+    SLOT(CALL1, dev, DEVICE9_SET_CLIP_STATUS)(dev, (DWORD)words);
+    stage_state(0, 1, 2);
+    sampler_state(6, 2);
+    for (i = 0; i < 256; i++) {
+        entries[i] = i * 0x01010101u;
+    }
+    SLOT(CALL2, dev, DEVICE9_SET_PALETTE_ENTRIES)(dev, 3, (DWORD)entries);
+    SLOT(CALL1, dev, DEVICE9_SET_CURRENT_TEXTURE_PALETTE)(dev, 3);
+    SLOT(CALL2, dev, DEVICE9_SET_TEXTURE)(dev, 0, (DWORD)texture);
+    SLOT(CALL1, dev, DEVICE9_SET_FVF)(dev, CORNER_FVF);
+    SLOT(CALL4, dev, DEVICE9_SET_STREAM_SOURCE)(dev, 0, (DWORD)vertices, 28, 28);
+    SLOT(CALL2, dev, DEVICE9_SET_STREAM_SOURCE_FREQ)(dev, 0, 0x40000002u);
+    SLOT(CALL1, dev, DEVICE9_SET_INDICES)(dev, (DWORD)indices);
+    SLOT(CALL3, dev, DEVICE9_SET_VERTEX_SHADER_CONSTANT_F)(dev, 2, (DWORD)words, 1);
+    SLOT(CALL3, dev, DEVICE9_SET_PIXEL_SHADER_CONSTANT_F)(dev, 2, (DWORD)words, 1);
+}
+
+/* 失われた装置の方法の答え。 */
+static void lost(void) {
+    DWORD words[16];
+    void *made = (void *)0xCCCCCCCCu;
+    float place[4] = {0, 0, 4, 4};
+    CORNER list[3];
+    DWORD i;
+    for (i = 0; i < 3; i++) {
+        corner(&list[i], (float)(i * 4), (float)(i == 1 ? 8 : 0), 0xFFFFFFFFu, place[0], place[1]);
+    }
+#define MAKE(name, call)                                                                                                                                                                                                                       \
+    made = (void *)0xCCCCCCCCu;                                                                                                                                                                                                                \
+    line(name, call);                                                                                                                                                                                                                          \
+    line(" out", what(made));                                                                                                                                                                                                                  \
+    if (what(made) == 1) {                                                                                                                                                                                                                     \
+        SLOT(CALL0, made, D3D9_RELEASE)(made);                                                                                                                                                                                                 \
+    }
+    MAKE("lost.back", SLOT(CALL4, dev, DEVICE9_GET_BACK_BUFFER)(dev, 0, 0, 0, (DWORD)&made))
+    MAKE("lost.chain", SLOT(CALL2, dev, DEVICE9_GET_SWAP_CHAIN)(dev, 0, (DWORD)&made))
+    MAKE("lost.target", SLOT(CALL2, dev, DEVICE9_GET_RENDER_TARGET)(dev, 0, (DWORD)&made))
+    MAKE("lost.depth", SLOT(CALL1, dev, DEVICE9_GET_DEPTH_STENCIL_SURFACE)(dev, (DWORD)&made))
+    MAKE("lost.texture.managed", SLOT(CALL8, dev, DEVICE9_CREATE_TEXTURE)(dev, 16, 16, 1, 0, D3DFMT_A8R8G8B8, MANAGED, (DWORD)&made, 0))
+    MAKE("lost.texture.system", SLOT(CALL8, dev, DEVICE9_CREATE_TEXTURE)(dev, 16, 16, 1, 0, D3DFMT_A8R8G8B8, SYSTEMMEM, (DWORD)&made, 0))
+    MAKE("lost.texture.default", SLOT(CALL8, dev, DEVICE9_CREATE_TEXTURE)(dev, 16, 16, 1, 0, D3DFMT_A8R8G8B8, DEFAULT, (DWORD)&made, 0))
+    MAKE("lost.vertices", SLOT(CALL6, dev, DEVICE9_CREATE_VERTEX_BUFFER)(dev, 64, 0, 0, MANAGED, (DWORD)&made, 0))
+    MAKE("lost.indices", SLOT(CALL6, dev, DEVICE9_CREATE_INDEX_BUFFER)(dev, 64, 0, 101, MANAGED, (DWORD)&made, 0))
+    MAKE("lost.plain", SLOT(CALL6, dev, DEVICE9_CREATE_OFFSCREEN_PLAIN_SURFACE)(dev, 8, 8, D3DFMT_X8R8G8B8, SYSTEMMEM, (DWORD)&made, 0))
+    MAKE("lost.render", SLOT(CALL8, dev, DEVICE9_CREATE_RENDER_TARGET)(dev, 8, 8, D3DFMT_X8R8G8B8, 0, 0, 0, (DWORD)&made, 0))
+    MAKE("lost.block", SLOT(CALL2, dev, DEVICE9_CREATE_STATE_BLOCK)(dev, 1, (DWORD)&made))
+    MAKE("lost.query", SLOT(CALL2, dev, DEVICE9_CREATE_QUERY)(dev, 8, (DWORD)&made))
+    line("lost.begin", SLOT(CALL0, dev, DEVICE9_BEGIN_SCENE)(dev));
+    line("lost.clear", SLOT(CALL6, dev, DEVICE9_CLEAR)(dev, 0, 0, 1, 0xFF112233u, 0x3F800000u, 0));
+    line("lost.state", SLOT(CALL2, dev, DEVICE9_SET_RENDER_STATE)(dev, 137, 0));
+    line("lost.state.get", SLOT(CALL2, dev, DEVICE9_GET_RENDER_STATE)(dev, 137, (DWORD)words));
+    line(" value", words[0]);
+    line("lost.fvf", SLOT(CALL1, dev, DEVICE9_SET_FVF)(dev, CORNER_FVF));
+    line("lost.viewport", SLOT(CALL1, dev, DEVICE9_GET_VIEWPORT)(dev, (DWORD)words));
+    line("lost.draw", SLOT(CALL4, dev, DEVICE9_DRAW_PRIMITIVE_UP)(dev, 4, 1, (DWORD)list, sizeof(CORNER)));
+    line("lost.end", SLOT(CALL0, dev, DEVICE9_END_SCENE)(dev));
+    line("lost.present", SLOT(CALL4, dev, DEVICE9_PRESENT)(dev, 0, 0, 0, 0));
+    line("lost.fill", SLOT(CALL3, dev, DEVICE9_COLOR_FILL)(dev, (DWORD)memory, 0, 0));
+    line("lost.memory", SLOT(CALL3, memory, SURFACE9_LOCK_RECT)(memory, (DWORD)words, 0, 0));
+    line("lost.memory.end", SLOT(CALL0, memory, SURFACE9_UNLOCK_RECT)(memory));
+    line("lost.mode", SLOT(CALL2, dev, DEVICE9_GET_DISPLAY_MODE)(dev, 0, (DWORD)words));
+    line("lost.raster", SLOT(CALL2, dev, DEVICE9_GET_RASTER_STATUS)(dev, 0, (DWORD)words));
+    line("lost.chains", SLOT(CALL0, dev, DEVICE9_GET_NUMBER_OF_SWAP_CHAINS)(dev));
+    d3d_fill(words, 14, 0);
+    words[0] = words[1] = 8;
+    words[2] = D3DFMT_X8R8G8B8;
+    words[3] = words[6] = words[8] = 1;
+    words[7] = (DWORD)window;
+    MAKE("lost.additional", SLOT(CALL2, dev, DEVICE9_CREATE_ADDITIONAL_SWAP_CHAIN)(dev, (DWORD)words, (DWORD)&made))
+}
+
+static void *additional(DWORD count) {
+    DWORD words[14];
+    void *made = NULL;
+    d3d_fill(words, 14, 0);
+    words[0] = 32;
+    words[1] = 24;
+    words[2] = D3DFMT_X8R8G8B8;
+    words[3] = count;
+    words[6] = 1;
+    words[7] = (DWORD)window;
+    words[8] = 1;
+    line("additional", SLOT(CALL2, dev, DEVICE9_CREATE_ADDITIONAL_SWAP_CHAIN)(dev, (DWORD)words, (DWORD)&made));
+    return made;
+}
+
+/* 物 `made` を持ったままの Reset。`letting` なら、据えてから見せる参照を放す。 */
+static void holding(const char *name, void *made) {
+    put("hold.");
+    put(name);
+    line("", what(made));
+    if (made == NULL) {
+        return;
+    }
+    again("holding");
+    d3d_release(" release", made);
+    line(" level", SLOT(CALL0, dev, DEVICE9_TEST_COOPERATIVE_LEVEL)(dev));
+    again("released");
+}
+
+static void *make_surface(DWORD slot, DWORD format) {
+    void *made = NULL;
+    SLOT(CALL8, dev, slot)(dev, 64, 48, format, 0, 0, 0, (DWORD)&made, 0);
+    return made;
+}
+
+static void held(void) {
+    void *made = NULL;
+    void *seen = NULL;
+    DWORD words[14];
+    SLOT(CALL2, dev, DEVICE9_GET_SWAP_CHAIN)(dev, 0, (DWORD)&made);
+    again("chain");
+    SLOT(CALL2, dev, DEVICE9_GET_SWAP_CHAIN)(dev, 0, (DWORD)&seen);
+    line("chain.same", seen == made);
+    line("chain.refs", count_of(made));
+    if (what(seen) == 1) {
+        d3d_release("seen.release", seen);
+    }
+    d3d_release("chain.release", made);
+    holding("additional", additional(1));
+    made = NULL;
+    SLOT(CALL2, dev, DEVICE9_CREATE_STATE_BLOCK)(dev, 1, (DWORD)&made);
+    holding("block", made);
+    made = NULL;
+    SLOT(CALL2, dev, DEVICE9_CREATE_QUERY)(dev, 8, (DWORD)&made);
+    holding("query", made);
+    holding("depth", make_surface(DEVICE9_CREATE_DEPTH_STENCIL_SURFACE, 80));
+    holding("render", make_surface(DEVICE9_CREATE_RENDER_TARGET, D3DFMT_X8R8G8B8));
+    made = NULL;
+    SLOT(CALL6, dev, DEVICE9_CREATE_VERTEX_BUFFER)(dev, 64, 0, 0, DEFAULT, (DWORD)&made, 0);
+    holding("vertices", made);
+    made = NULL;
+    SLOT(CALL6, dev, DEVICE9_CREATE_INDEX_BUFFER)(dev, 64, 0, 101, DEFAULT, (DWORD)&made, 0);
+    holding("indices", made);
+    made = NULL;
+    SLOT(CALL6, dev, DEVICE9_CREATE_OFFSCREEN_PLAIN_SURFACE)(dev, 8, 8, D3DFMT_X8R8G8B8, DEFAULT, (DWORD)&made, 0);
+    holding("plain", made);
+    holding("texture.system", texture_of(16, 16, 0, D3DFMT_A8R8G8B8, SYSTEMMEM));
+
+    /* 据えてから放した DEFAULT の資源 */
+    made = texture_of(16, 16, 0, D3DFMT_A8R8G8B8, DEFAULT);
+    SLOT(CALL2, dev, DEVICE9_SET_TEXTURE)(dev, 0, (DWORD)made);
+    d3d_release("bound.release", made);
+    again("bound.texture");
+    bound("bound.texture", DEVICE9_GET_TEXTURE, 2, 0);
+    made = make_surface(DEVICE9_CREATE_RENDER_TARGET, D3DFMT_X8R8G8B8);
+    SLOT(CALL2, dev, DEVICE9_SET_RENDER_TARGET)(dev, 0, (DWORD)made);
+    d3d_release("bound.release", made);
+    again("bound.render");
+    made = make_surface(DEVICE9_CREATE_DEPTH_STENCIL_SURFACE, 80);
+    SLOT(CALL1, dev, DEVICE9_SET_DEPTH_STENCIL_SURFACE)(dev, (DWORD)made);
+    d3d_release("bound.release", made);
+    again("bound.depth");
+    bound("bound.depth", DEVICE9_GET_DEPTH_STENCIL_SURFACE, 1, 0);
+
+    /* 足したスワップチェーンを放し、その裏の面を据えたまま */
+    made = additional(1);
+    SLOT(CALL3, made, SWAPCHAIN9_GET_BACK_BUFFER)(made, 0, 0, (DWORD)&seen);
+    SLOT(CALL2, dev, DEVICE9_SET_RENDER_TARGET)(dev, 0, (DWORD)seen);
+    SLOT(CALL0, seen, SURFACE9_RELEASE)(seen);
+    d3d_release("orphan.release", made);
+    again("orphan");
+
+    /* 自動の深度の面 */
+    parameters(words);
+    words[9] = 1;
+    reset("automatic", words);
+    bound("automatic.depth", DEVICE9_GET_DEPTH_STENCIL_SURFACE, 1, 0);
+    line("automatic.write", (SLOT(CALL2, dev, DEVICE9_GET_RENDER_STATE)(dev, 7, (DWORD)words), words[0]));
+    seen = NULL;
+    SLOT(CALL1, dev, DEVICE9_GET_DEPTH_STENCIL_SURFACE)(dev, (DWORD)&seen);
+    again("automatic.held");
+    d3d_release("automatic.release", seen);
+    again("automatic.free");
+    bound("automatic.none", DEVICE9_GET_DEPTH_STENCIL_SURFACE, 1, 0);
+
+    /* 状態のブロックを記録している途中 */
+    line("record", SLOT(CALL0, dev, DEVICE9_BEGIN_STATE_BLOCK)(dev));
+    again("record");
+    seen = (void *)0xCCCCCCCCu;
+    line("record.end", SLOT(CALL1, dev, DEVICE9_END_STATE_BLOCK)(dev, (DWORD)&seen));
+    if (what(seen) == 1) {
+        d3d_release("record.release", seen);
+    }
+    again("record.after");
+}
+
+/* Reset の後の描く先の画素。 */
+static void pixel(const char *name) {
+    DWORD pitch;
+    BYTE *bits;
+    SLOT(CALL2, dev, DEVICE9_GET_RENDER_TARGET)(dev, 0, (DWORD)&target);
+    bits = read_target(&pitch);
+    line(name, word_at(bits, pitch, 3, 3));
+    close_target();
+    d3d_release(" release", target);
+}
+
+void entry(void) {
+    static const DWORD CHANGES[][2] = {{2, D3DFMT_A8R8G8B8}, {2, 23}, {2, 24}, {2, 25}, {2, 26}, {2, 35}, {3, 0}, {3, 2}, {3, 4}, {4, 1}, {4, 2}, {5, 1}, {6, 0}, {6, 1}, {6, 2}, {6, 4}, {6, 5}, {7, 0}, {7, 1}, {10, 22}, {11, 1}, {11, 2}, {11, 4}, {11, 8}, {11, 16}, {12, 60}, {13, 1}, {13, 2}, {13, 4}, {13, 8}, {13, 3}, {13, 0x80000000u}};
+    static const DWORD COMBINED[][4] = {{1, 0, 1, 0}, {2, 0, 1, 0}, {3, 0, 1, 0}, {4, 0, 1, 0}, {2, 0, 2, 0}, {3, 0, 2, 0}, {4, 0, 2, 0}, {1, 2, 1, 0}, {1, 4, 1, 0}, {2, 2, 1, 0}, {1, 2, 2, 0}, {1, 0, 1, 0x80000000u}, {1, 0, 1, 1}};
+    DWORD words[14];
+    DWORD i;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    put("d3d9reset: start\r\n");
+    open_device(64, 48);
+    d3d_release("target.release", target);
+    other = CreateWindowExA(0, "SakeD3d9target", "other", 0x80000000u, 0, 0, 40, 30, NULL, NULL, GetModuleHandleA(NULL), NULL);
+    texture = texture_of(16, 16, 0, D3DFMT_A8R8G8B8, MANAGED);
+    line("vertices", SLOT(CALL6, dev, DEVICE9_CREATE_VERTEX_BUFFER)(dev, 256, 0, CORNER_FVF, MANAGED, (DWORD)&vertices, 0));
+    line("indices", SLOT(CALL6, dev, DEVICE9_CREATE_INDEX_BUFFER)(dev, 64, 0, 101, MANAGED, (DWORD)&indices, 0));
+    state("fresh");
+    disturb();
+    state("disturbed");
+    clear_target(0xFF102030u);
+    pixel("pixel.before");
+    again("success");
+    state("success");
+    pixel("pixel.after");
+    disturb();
+    parameters(words);
+    words[2] = 0x7FFFFFFFu;
+    reset("failure", words);
+    state("failure");
+    lost();
+    again("recover");
+    state("recover");
+    for (i = 0; i < sizeof(CHANGES) / sizeof(CHANGES[0]); i++) {
+        changed(CHANGES[i][0], CHANGES[i][0] == 7 && CHANGES[i][1] == 1 ? (DWORD)other : CHANGES[i][1]);
+    }
+    for (i = 0; i < sizeof(COMBINED) / sizeof(COMBINED[0]); i++) {
+        combined(COMBINED[i][0], COMBINED[i][1], COMBINED[i][2], COMBINED[i][3]);
+    }
+    held();
+    d3d_release("texture.release", texture);
+    d3d_release("vertices.release", vertices);
+    d3d_release("indices.release", indices);
+    d3d_release("memory.release", memory);
+    d3d_release("dev.release", dev);
+    d3d_release("d3d.release", d3d);
+    put("d3d9reset: end\r\n");
+    ExitProcess(42);
+}
