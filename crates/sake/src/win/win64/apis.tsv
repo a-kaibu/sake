@@ -18,6 +18,8 @@ kernel32	FindClose	-	-	-
 kernel32	FindFirstFileExW	-	-	-
 kernel32	FindFirstFileW	-	-	-
 kernel32	FindNextFileW	-	-	-
+kernel32	FlsAlloc	-	-	0
+kernel32	FlsFree	-	-	-
 kernel32	FlushFileBuffers	-	-	-
 kernel32	GetACP	-	-	-
 kernel32	GetCommandLineA	-	-	-
@@ -84,6 +86,8 @@ kernel32	WideCharToMultiByte	-	-	-
 kernel32	WriteFile	-	4	-
 kernel32	lstrlenA	-	-	-
 sake	CrtUnsupported	-	-	-
+sake	FlsLoad	-	-	-
+sake	FlsStore	-	-	-
 sake	ParkEnter	-	-	-
 sake	ParkMatching	-	-	-
 sake	ParkWait	-	-	-

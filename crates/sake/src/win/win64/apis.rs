@@ -9,6 +9,9 @@ use sake_win64::types::{self, Function, Kind, Value};
 /// 引数 (x64 のコードの番地か、x64 の形で読み書きする構造体の番地)。
 const TABLE: &str = include_str!("apis.tsv");
 
+/// 番地の幅の値を受け取るか返すので、x64 からは 64 ビットの値を扱う別の関数 (sake の口) を呼ぶ関数。DLL と名前、口の名前。
+const WIDER: [(&str, &str, &str); 2] = [("kernel32", "FlsGetValue", "FlsLoad"), ("kernel32", "FlsSetValue", "FlsStore")];
+
 /// 出力の構造体を書いたと分かる答え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::win) enum Written {
@@ -78,12 +81,13 @@ impl Wide {
     ///
     /// # 契約
     /// - 拒む: 表に無ければ `None` @test(sake::win64 what_is_not_listed_is_named)
-    /// - 後: 表の行の関数 @test(sake::win64 every_listed_function_is_called)
+    /// - 後: 表の行の関数。64 ビットの値を扱う口があればその口 @test(sake::win64 every_listed_function_is_called) @test(sake::guests x64fls::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 名前はどれでも (表と比べるだけ)
     pub(super) fn find(module: &str, name: &str) -> Option<Wide> {
         let module = module.to_ascii_lowercase();
         let module = module.strip_suffix(".dll").unwrap_or(&module);
+        let (module, name) = WIDER.iter().find(|(owner, known, _)| *owner == module && *known == name).map_or((module, name), |(_, _, wider)| ("sake", *wider));
         let wanted = format!("{module}\t{name}\t");
         TABLE.lines().find(|line| line.starts_with(&wanted)).and_then(row)
     }

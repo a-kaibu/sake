@@ -20,6 +20,8 @@ pub const CALLBACK_RETURN: usize = 1;
 pub enum Arg {
     /// 値。
     Value(u32),
+    /// 番地と同じ幅の値。32 ビットの手続きには下の 32 ビットを渡す。
+    Pointer(u64),
     /// スタックに置く中身。引数はそのアドレス。
     Block(Vec<u8>),
     /// スタックに置く中身で、`pointer` バイト目の語に中身の `target` バイト目のアドレスを入れる
@@ -240,7 +242,7 @@ pub struct FlsCleanup {
     /// 後始末の関数 (`FlsAlloc` に渡したもの)。
     pub function: u32,
     /// 渡す値 (スレッドがその番号に置いた 0 でない値)。
-    pub value: u32,
+    pub value: u64,
 }
 
 /// FLS の後始末を呼び終えた後。
@@ -399,12 +401,22 @@ impl Windows {
     fn call_guest(&mut self, env: &mut Env<'_>, thread: ThreadId, frame: Frame, callback: Callback) -> Result<(), End> {
         let cpu = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
         let esp = cpu.reg(Reg::Esp);
+        if self.wide_code(callback.target) {
+            if let Err(fault) = self.enter_wide(env, thread, callback.target, &callback.args)? {
+                return self.raise(env, thread, access_violation(cpu.eip, fault));
+            }
+            let entry = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
+            entry.callbacks.push(Saved { then: callback.then, frame, esp, blocks: Vec::new() });
+            env.kernel.continue_thread(thread)?;
+            return Ok(());
+        }
         let mut top = Va::new(esp);
         let mut blocks = Vec::new();
         let mut values = Vec::new();
         for arg in &callback.args {
             match arg {
                 Arg::Value(value) => values.push(*value),
+                Arg::Pointer(value) => values.push(crate::win::calls::return_words_64(*value).0),
                 Arg::Frame(bytes) => top = top.wrapping_add(bytes.wrapping_neg()),
                 Arg::Block(bytes) | Arg::Linked { bytes, .. } => {
                     top = top.wrapping_add(padded(bytes.len()).ok_or(state("引数の中身が大きすぎる"))?.wrapping_neg());
@@ -417,7 +429,7 @@ impl Windows {
         let mut block_at = blocks.iter();
         for arg in &callback.args {
             let (bytes, link) = match arg {
-                Arg::Value(_) | Arg::Frame(_) => continue,
+                Arg::Value(_) | Arg::Pointer(_) | Arg::Frame(_) => continue,
                 Arg::Block(bytes) => (bytes.clone(), None),
                 Arg::Linked { bytes, pointer, target } => (bytes.clone(), Some((*pointer, *target))),
             };

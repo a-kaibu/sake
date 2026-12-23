@@ -10,6 +10,8 @@
 //! - `FlsSetValue` は番号を使っているかを確かめずに置く。範囲の外は ERROR_INVALID_PARAMETER。
 //! - `FlsFree` は使っていない番号なら ERROR_INVALID_PARAMETER で FALSE。使っていれば全てのスレッドのその番号の
 //!   値を消し、後始末の関数があれば 0 でない値ごとに呼んだスレッドの上で呼んでから TRUE。
+//!
+//! 値は番地の幅で持つ: x64 の C の実行時は、作りかけの印に幅いっぱいの -1 を置く (guest/x64fls.golden)。
 
 use std::collections::BTreeMap;
 
@@ -75,7 +77,7 @@ struct Slots {
     /// 欄を作った順 (FlsFree の後始末の順)。
     born: u64,
     /// 0 でない値。
-    values: BTreeMap<Index, u32>,
+    values: BTreeMap<Index, u64>,
 }
 
 /// 番号と、スレッドごとの値。
@@ -137,9 +139,9 @@ impl Fls {
     /// - 後: 番号を読めば `value`。新しく作った欄は前のどの欄より後の順を持つ @test(sake::guests fiber::the_default_host_matches_windows)
     /// - 変える: self
     ///
-    /// 篩型で絞らない: 値はゲストの値で、u32 の全ての値をとる
-    #[flux_rs::spec(fn(&mut Fls, ThreadId, Index, u32))]
-    fn set(&mut self, thread: ThreadId, index: Index, value: u32) {
+    /// 篩型で絞らない: 値はゲストの値で、u64 の全ての値をとる
+    #[flux_rs::spec(fn(&mut Fls, ThreadId, Index, u64))]
+    fn set(&mut self, thread: ThreadId, index: Index, value: u64) {
         let slots = self.values.entry(thread).or_insert_with(|| {
             let born = self.next;
             self.next = born.saturating_add(1);
@@ -154,10 +156,10 @@ impl Fls {
     /// - 後: どの欄にも番号の値は無く、外した 0 でない値を欄を作った順に返す @test(sake::guests fiber::the_default_host_matches_windows)
     /// - 変える: self
     ///
-    /// 篩型で絞らない: 値はゲストの値で、u32 の全ての値をとる
-    #[flux_rs::spec(fn(&mut Fls, Index) -> Vec<u32>)]
-    fn take_all(&mut self, index: Index) -> Vec<u32> {
-        let mut taken: Vec<(u64, u32)> = self.values.values_mut().chain(self.asleep.values_mut()).filter_map(|slots| slots.values.remove(&index).map(|value| (slots.born, value))).collect();
+    /// 篩型で絞らない: 値はゲストの値で、u64 の全ての値をとる
+    #[flux_rs::spec(fn(&mut Fls, Index) -> Vec<u64>)]
+    fn take_all(&mut self, index: Index) -> Vec<u64> {
+        let mut taken: Vec<(u64, u64)> = self.values.values_mut().chain(self.asleep.values_mut()).filter_map(|slots| slots.values.remove(&index).map(|value| (slots.born, value))).collect();
         taken.sort_unstable();
         taken.into_iter().map(|(_, value)| value).collect()
     }
@@ -167,8 +169,8 @@ impl Fls {
     /// # 契約
     /// - 後: 使っている番号のうち後始末の関数があり 0 でない値の、関数と値を番号の順に @test(sake::guests flsexit::the_default_host_matches_windows)
     ///
-    /// 篩型で絞らない: 値はゲストの値で、u32 の全ての値をとる
-    fn cleanups_of(&self, values: BTreeMap<Index, u32>) -> Vec<FlsCleanup> {
+    /// 篩型で絞らない: 値はゲストの値で、u64 の全ての値をとる
+    fn cleanups_of(&self, values: BTreeMap<Index, u64>) -> Vec<FlsCleanup> {
         values.into_iter().filter_map(|(index, value)| self.used.get(&index).filter(|function| **function != 0).map(|function| FlsCleanup { function: *function, value })).collect()
     }
 }
@@ -179,7 +181,7 @@ pub(in crate::win) fn cleanups(mut pending: Vec<FlsCleanup>, done: FlsDone) -> O
         return None;
     }
     let FlsCleanup { function, value } = pending.remove(0);
-    Some(Reply::Call(Callback { target: function, args: vec![Arg::Value(value)], then: Then::Fls { pending, done } }))
+    Some(Reply::Call(Callback { target: function, args: vec![Arg::Pointer(value)], then: Then::Fls { pending, done } }))
 }
 
 /// # 契約
@@ -219,9 +221,9 @@ const fn next_index(top: u32) -> Option<Index> {
 /// - 後: `index` を読めば `value`。他の番号は変えない @test(sake::guests fls::the_default_host_matches_windows)
 /// - 変える: values
 ///
-/// 篩型で絞らない: 値はゲストの値で、u32 の全ての値をとる
-#[flux_rs::sig(fn(&mut BTreeMap<Index, u32>, Index, u32))]
-fn store(values: &mut BTreeMap<Index, u32>, index: Index, value: u32) {
+/// 篩型で絞らない: 値はゲストの値で、u64 の全ての値をとる
+#[flux_rs::sig(fn(&mut BTreeMap<Index, u64>, Index, u64))]
+fn store(values: &mut BTreeMap<Index, u64>, index: Index, value: u64) {
     if value == 0 {
         values.remove(&index);
     } else {
@@ -234,37 +236,84 @@ fn store(values: &mut BTreeMap<Index, u32>, index: Index, value: u32) {
 /// # 契約
 /// - 後: 置いた値か 0 @test(sake::guests fls::the_default_host_matches_windows)
 ///
-/// 篩型で絞らない: 値はゲストの値で、u32 の全ての値をとる
-fn slot(values: &BTreeMap<Index, u32>, index: Index) -> u32 {
+/// 篩型で絞らない: 値はゲストの値で、u64 の全ての値をとる
+fn slot(values: &BTreeMap<Index, u64>, index: Index) -> u64 {
     values.get(&index).copied().unwrap_or(0)
 }
 
+/// 呼んだスレッドの番号 `raw` の値を読む。
+///
 /// # 契約
 /// - 拒む: 番号 0 (Windows で測っていない) と最後のエラーを書けなければ `End`
-/// - 後: 範囲の外か、呼んだスレッドに欄が無ければ INVALID_PARAMETER で 0。そうでなければ値を返し最後のエラーを 0 にする @test(sake::guests fls::the_default_host_matches_windows)
+/// - 後: 範囲の外か、呼んだスレッドに欄が無ければ最後のエラーを INVALID_PARAMETER にして 0。そうでなければ最後のエラーを 0 にして値 @test(sake::guests fls::the_default_host_matches_windows) @test(sake::guests x64fls::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-fn fls_get_value(ctx: &mut Ctx<'_, '_, Kernel32>, (Raw(raw),): (Raw,)) -> Result<Reply, End> {
-    let Some(index) = Index::of("FlsGetValue", raw)? else { return ctx.fail(WinError::INVALID_PARAMETER, 0) };
+///
+/// 篩型で絞らない: 値はゲストの値で、u64 の全ての値をとる
+fn load(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, raw: u32) -> Result<u64, End> {
     let thread = ctx.thread();
-    let Some(value) = ctx.dll().fls.values.get(&thread).map(|slots| slot(&slots.values, index)) else {
-        return ctx.fail(WinError::INVALID_PARAMETER, 0);
-    };
-    ctx.set_last_error(WinError::SUCCESS)?;
-    Ok(Reply::Return(value))
+    let found = Index::of(api, raw)?.and_then(|index| ctx.dll().fls.values.get(&thread).map(|slots| slot(&slots.values, index)));
+    ctx.set_last_error(if found.is_some() { WinError::SUCCESS } else { WinError::INVALID_PARAMETER })?;
+    Ok(found.unwrap_or(0))
 }
 
+/// 呼んだスレッドの番号 `raw` に値を置く。
+///
 /// # 契約
 /// - 拒む: 番号 0 (Windows で測っていない) と最後のエラーを書けなければ `End`
-/// - 後: 範囲の外なら INVALID_PARAMETER で FALSE。そうでなければ (番号を使っているかに関わらず) 呼んだスレッドの欄を作って値を置き TRUE。最後のエラーは成功なら変えない @test(sake::guests fls::the_default_host_matches_windows)
+/// - 後: 範囲の外なら INVALID_PARAMETER で FALSE。そうでなければ (番号を使っているかに関わらず) 呼んだスレッドの欄を作って値を置き TRUE。最後のエラーは成功なら変えない @test(sake::guests fls::the_default_host_matches_windows) @test(sake::guests x64fls::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-fn fls_set_value(ctx: &mut Ctx<'_, '_, Kernel32>, (Raw(raw), value): (Raw, Va)) -> Result<Reply, End> {
-    let value = value.get();
-    let Some(index) = Index::of("FlsSetValue", raw)? else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
+///
+/// 篩型で絞らない: 値はゲストの値で、u64 の全ての値をとる
+fn put(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, raw: u32, value: u64) -> Result<Reply, End> {
+    let Some(index) = Index::of(api, raw)? else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
     let thread = ctx.thread();
     ctx.dll_mut().fls.set(thread, index, value);
     Ok(Reply::Return(TRUE))
+}
+
+/// # 契約
+/// - 拒む: [`load`] の拒むもの
+/// - 後: 値の下の 32 ビット (32 ビットのプログラムの値はそれで全て) @test(sake::guests fls::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+fn fls_get_value(ctx: &mut Ctx<'_, '_, Kernel32>, (Raw(raw),): (Raw,)) -> Result<Reply, End> {
+    let (low, _) = crate::win::calls::return_words_64(load(ctx, "FlsGetValue", raw)?);
+    Ok(Reply::Return(low))
+}
+
+/// # 契約
+/// - 拒む: [`put`] の拒むもの
+/// - 後: [`put`] の結果 @test(sake::guests fls::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+fn fls_set_value(ctx: &mut Ctx<'_, '_, Kernel32>, (Raw(raw), value): (Raw, Va)) -> Result<Reply, End> {
+    put(ctx, "FlsSetValue", raw, u64::from(value.get()))
+}
+
+/// `FlsLoad(index)`: x64 のプログラムの FlsGetValue。
+///
+/// # 契約
+/// - 拒む: [`load`] の拒むもの
+/// - 後: 64 ビットの値 @test(sake::guests x64fls::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+pub(in crate::win) fn fls_load(ctx: &mut Ctx<'_, '_, Kernel32>, (Raw(raw),): (Raw,)) -> Result<Reply, End> {
+    Ok(Reply::Return64(load(ctx, "FlsGetValue", raw)?))
+}
+
+/// `FlsStore(index, value)`: x64 のプログラムの FlsSetValue。値は 64 ビット。
+///
+/// # 契約
+/// - 拒む: [`put`] の拒むもの
+/// - 後: [`put`] の結果 @test(sake::guests x64fls::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: 番号と値はゲストの値で、u32 の全ての値をとる
+pub(in crate::win) fn fls_store(ctx: &mut Ctx<'_, '_, Kernel32>, (Raw(raw), WideLow(low), WideHigh(high)): (Raw, WideLow, WideHigh)) -> Result<Reply, End> {
+    put(ctx, "FlsSetValue", raw, super::seek::join(low, high))
 }
 
 /// # 契約

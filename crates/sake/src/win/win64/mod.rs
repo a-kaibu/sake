@@ -9,6 +9,7 @@
 //! | [`apis`] | 幅を変えて呼べることを確かめた関数の表 |
 //! | [`load`] | PE32+ のイメージをプロセスに置き、スレッドを x64 の形で始める |
 //! | [`gate`] | x64 の入口・例外で止まった後の処理 |
+//! | [`reenter`] | 32 ビットの関数の途中で x64 の手続きを呼び、戻ったら続ける |
 //! | [`threads`] | スレッドのスタック・スレッド環境・TLS を置き、終わったら外す |
 
 use std::collections::BTreeMap;
@@ -19,6 +20,7 @@ use sake_x64::Cpu;
 mod apis;
 mod gate;
 mod load;
+mod reenter;
 mod threads;
 
 pub(in crate::win) use self::apis::Wide;
@@ -88,9 +90,12 @@ impl WideTask {
     /// 一番内側が x64 のコードか。
     ///
     /// # 契約
-    /// - 後: 32 ビットの関数の中でも、終わる途中でもなければ真 @test(sake::win64 every_listed_function_is_called)
+    /// - 後: 32 ビットの関数の中でも、終わる途中でもないか、そこから呼ばれた手続きの中なら真 @test(sake::win64 every_listed_function_is_called) @test(sake::guests x64fls::the_default_host_matches_windows)
     const fn inside(&self) -> bool {
-        self.levels.is_empty()
+        match self.levels.as_slice().last() {
+            None | Some(gate::Level::Called { .. }) => true,
+            Some(gate::Level::Flat { .. } | gate::Level::Leaving) => false,
+        }
     }
 }
 

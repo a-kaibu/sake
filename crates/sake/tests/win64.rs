@@ -31,7 +31,7 @@ fn unknown(what: &str) -> Option<Vec<u8>> {
 #[test]
 fn every_listed_function_is_called() {
     assert_eq!(scenario::matches_windows(X64CALL, X64CALL_GOLDEN, X64CALL_EXIT, Behavior::default()), Ok(()));
-    let sources = [include_str!("../../../guest/x64call.c"), include_str!("../../../guest/x64files.c"), include_str!("../../../guest/x64locks.c"), include_str!("../../../guest/out.h")];
+    let sources = [include_str!("../../../guest/x64call.c"), include_str!("../../../guest/x64files.c"), include_str!("../../../guest/x64fls.c"), include_str!("../../../guest/x64locks.c"), include_str!("../../../guest/out.h")];
     for line in include_str!("../src/win/win64/apis.tsv").lines() {
         let mut columns = line.split('\t');
         let (module, name) = (columns.next().unwrap(), columns.next().unwrap());
