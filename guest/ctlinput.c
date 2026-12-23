@@ -11,6 +11,12 @@
 #include "out.h"
 #include "input.h"
 
+/* 列が空か確かめる間隔 (ミリ秒)。 */
+#define QUIET 40u
+#define QS_PAINT 0x0020u
+
+IMPORT DWORD WINAPI GetQueueStatus(UINT flags);
+
 typedef struct {
     LONG height;
     LONG width;
@@ -177,6 +183,16 @@ static void state(const char *name) {
     put("\r\n");
 }
 
+/*
+ * WM_PAINT が待っていれば、続くマウスの動きが列に入るまで待つ。止めたコントロールの下のマウスの動きは、Windows が少し
+ * 後から作って列に入れる。WM_PAINT は他のメッセージより後に取り出されるので、待てば順は動きの届く速さで変わらない。
+ */
+static void settle_before_paint(void) {
+    if (GetQueueStatus(QS_PAINT) >> 16 != 0) {
+        Sleep(3 * QUIET);
+    }
+}
+
 /* 列が空になるまで、間を空けて三度確かめながら回す。 */
 static void pump(const char *name) {
     static MSG last;
@@ -188,10 +204,11 @@ static void pump(const char *name) {
     last.message = 0;
     while (idle < 3) {
         BOOL done;
+        settle_before_paint();
         SetLastError(MARK);
         if (!PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) {
             idle++;
-            Sleep(40);
+            Sleep(QUIET);
             continue;
         }
         if (msg.message >= 0xC000u || (msg.hwnd != NULL && msg.hwnd != window && msg.hwnd != text && msg.hwnd != check && msg.hwnd != ok)) {

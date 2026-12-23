@@ -24,6 +24,8 @@ IMPORT UINT WINAPI RegisterClipboardFormatW(const WCHAR *name);
 IMPORT DWORD WINAPI GetClipboardSequenceNumber(void);
 IMPORT HWND WINAPI GetClipboardOwner(void);
 IMPORT HWND WINAPI GetOpenClipboardWindow(void);
+IMPORT DWORD WINAPI GetWindowThreadProcessId(HWND hwnd, DWORD *process);
+IMPORT DWORD WINAPI GetCurrentProcessId(void);
 IMPORT HWND WINAPI SetClipboardViewer(HWND hwnd);
 IMPORT HWND WINAPI GetClipboardViewer(void);
 IMPORT BOOL WINAPI ChangeClipboardChain(HWND hwnd, HWND next);
@@ -88,6 +90,23 @@ static BOOL open_clipboard(HWND owner) {
     return OpenClipboard(owner);
 }
 #pragma GCC poison OpenClipboard
+
+/*
+ * クリップボードを開いているこのプロセスのウィンドウ。中身が変わった直後は、Windows の他のプロセスのウィンドウが少しの間だけ
+ * 開くので、それは NULL にする。ゲストは GetOpenClipboardWindow を直に呼べない (下の poison)。
+ */
+static HWND open_clipboard_window(void) {
+    HWND hwnd = GetOpenClipboardWindow();
+    DWORD before = GetLastError();
+    DWORD process = 0;
+    if (hwnd == NULL) {
+        return NULL;
+    }
+    GetWindowThreadProcessId(hwnd, &process);
+    SetLastError(before);
+    return process == GetCurrentProcessId() ? hwnd : NULL;
+}
+#pragma GCC poison GetOpenClipboardWindow
 
 static HANDLE memory(DWORD flags, const void *bytes, DWORD size) {
     HANDLE handle = GlobalAlloc(flags, size);
