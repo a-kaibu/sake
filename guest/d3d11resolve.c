@@ -83,9 +83,9 @@ static void formats(void) {
             continue;
         }
         put_value("format", format);
-        put_value("resolve", support >> 19 & 1);
+        put_value("resolve", support >> 18 & 1);
         done();
-        if ((support >> 19 & 1) == 0) {
+        if ((support >> 18 & 1) == 0) {
             continue;
         }
         for (i = 0; i < sizeof COLORS / sizeof COLORS[0]; i++) {
