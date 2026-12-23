@@ -7,9 +7,8 @@ use crate::end::{Broken, End, Unsupported};
 #[kani::proof]
 #[kani::unwind(73)]
 fn crt_read_unsupported_matches_the_exact_pair() {
-    let chosen = if kani::any() { CrtCase::NonRegularFile } else { CrtCase::NullBufferOrLengthOverIntMax };
+    let (api, chosen) = if kani::any() { ("_read", CrtCase::NonRegularFile) } else { ("fopen", CrtCase::OpenModeCoding) };
     let reason = chosen.text();
-    let api = "_read";
     match unsupported_pair(api.as_bytes(), reason.as_bytes()) {
         End::Unsupported(Unsupported::Api { api: found_api, case }) => {
             assert_eq!(found_api, api);
@@ -23,7 +22,8 @@ fn crt_read_unsupported_matches_the_exact_pair() {
     let wrong_api = kani::any();
     let wrong = if wrong_api {
         kani::assume(byte < api.len());
-        let mut changed = *b"_read";
+        let mut changed = [0; 5];
+        changed.copy_from_slice(api.as_bytes());
         changed[byte] ^= mask;
         unsupported_pair(&changed, reason.as_bytes())
     } else {
