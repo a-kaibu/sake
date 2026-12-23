@@ -1,7 +1,7 @@
 //! 互換層の関数の台帳: 実装の表 (`api!`) と docs/apis.toml の関数、扱わない使い方の列挙子 (`<DLL>Case::<名前>`) が一致する。引数の数は処理の関数の
 //! 引数の型から決まる (`api::arity`) ので台帳に書かない。
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Deserialize;
 
@@ -99,6 +99,7 @@ pub(crate) fn api_ledger(repo: &Repo, report: &mut Report) {
         .chain(win16.iter().map(|(at, api)| Listed { file: crate::win16::WIN16_TOML, at: *at, name: &api.name, cases: &api.unsupported }))
         .collect();
     cases_listed(&sources, &cases, report);
+    foreign_cases(&sources, &entries, report);
 }
 
 /// 列挙 (`cases!`) の宣言のファイルか。
@@ -178,6 +179,62 @@ fn cases_listed(sources: &[(&str, &str)], entries: &[Listed<'_>], report: &mut R
     }
 }
 
+/// 台帳の扱わない使い方は、その関数の DLL のものか、その DLL の実装が呼ぶ DLL のものである (他の関数の項目を写し間違えない)。
+/// 実装のフォルダーの無い DLL (sake 自身の関数) は調べない。
+fn foreign_cases(sources: &[(&str, &str)], entries: &[(usize, Api)], report: &mut Report) {
+    let mut called: BTreeMap<(&str, String), bool> = BTreeMap::new();
+    for (at, api) in entries {
+        for case in &api.unsupported {
+            let Some((owner, _)) = case.split_once("Case::") else { continue };
+            let known = *called.entry((api.module.as_str(), owner.to_owned())).or_insert_with(|| calls(sources, &api.module, owner));
+            if !known {
+                report.add(APIS_TOML, *at, format!("{}!{}: 扱わない使い方 {case} は、{} の実装が呼ばない DLL のもの", api.module, api.name, api.module));
+            }
+        }
+    }
+}
+
+/// DLL `module` の実装が、列挙 `<owner>Case` を持つ DLL (か共通の核) そのものか、その名前を使うか、その扱わない使い方を呼び手の関数の
+/// 名前で返す共通の関数 ([`reporting`]) を使うか。実装が無ければ真。
+fn calls(sources: &[(&str, &str)], module: &str, owner: &str) -> bool {
+    let lower = owner.to_ascii_lowercase();
+    let home = declaring(sources, owner).unwrap_or(&lower);
+    let folder = format!("{WIN_DIR}{module}/");
+    let shared = reporting(sources, &format!("{lower}case"));
+    let mut files = sources.iter().filter(|(path, _)| path.starts_with(&folder)).peekable();
+    if home == module || files.peek().is_none() {
+        return true;
+    }
+    let named: BTreeSet<&str> = files.clone().flat_map(|(_, text)| words(text)).collect();
+    if named.contains(lower.as_str()) || named.contains(home) || named.iter().any(|word| shared.contains(word)) {
+        return true;
+    }
+    // 自分の関数を持たず、他の DLL の処理を表に並べるだけの DLL (xaudio2_8) は、その DLL と同じ。
+    !named.contains("fn") && files.flat_map(|(_, text)| text.lines()).filter_map(|line| line.strip_prefix("use crate::win::")?.split_once("::")).any(|(next, _)| next != "api" && calls(sources, next, owner))
+}
+
+/// 列挙 `<owner>Case` を宣言する cases.rs のフォルダーの名前 (DLL の名前。x3daudio1_7 の列挙は `X3daudioCase`)。
+fn declaring<'a>(sources: &[(&'a str, &'a str)], owner: &str) -> Option<&'a str> {
+    let head = format!("{owner}Case, ");
+    let (path, _) = sources.iter().find(|(path, text)| declares_cases(path) && text.lines().any(|line| line.trim().starts_with(&head)))?;
+    Some(path.strip_prefix(WIN_DIR)?.split_once('/')?.0)
+}
+
+/// 列挙 `cases` (小文字) を使う共通の部品 (win/ の直下のファイル) の、呼び手の関数の名前 `api` を受け取る関数の名前。
+fn reporting<'a>(sources: &[(&'a str, &'a str)], cases: &str) -> BTreeSet<&'a str> {
+    let common = sources.iter().filter(|(path, text)| path.strip_prefix(WIN_DIR).is_some_and(|name| !name.contains('/')) && words(text).any(|word| word.eq_ignore_ascii_case(cases)));
+    common
+        .flat_map(|(_, text)| text.lines().map(crate::code))
+        .filter(|line| line.contains("api: &'static str"))
+        .filter_map(|line| line.split_once("fn ")?.1.split(['(', '<']).next())
+        .collect()
+}
+
+/// 注釈を除いた `text` の名前の並び。
+fn words(text: &str) -> impl Iterator<Item = &str> {
+    text.lines().map(crate::code).flat_map(|line| line.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_')))
+}
+
 /// 規則 api-ledger と、それが検出しなければならない壊し方。
 pub(crate) const RULE: Rule = Rule {
     id: "api-ledger",
@@ -198,6 +255,8 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.edit(APIS_TOML, |text| text.replace("User32Case::SystemMessageToOtherProcess", "User32Case::Broadcast")),
         |repo| repo.edit(APIS_TOML, |text| text.replacen("unsupported = [", "unsupported = [\"Kernel32Case::NoLongerStopped\", ", 1)),
         |repo| repo.edit(APIS_TOML, |text| text.replacen("contract = \"", "contract = \" \"\n# ", 1)),
+        // 他の DLL の関数の扱わない使い方を、呼ばない DLL の関数へ写し間違える。
+        |repo| repo.edit(APIS_TOML, |text| text.replacen("unsupported = [\"Kernel32Case::DriveNameUnmeasured\"", "unsupported = [\"Wtsapi32Case::OtherThreadsWindow\"", 1)),
         // 16 ビットの関数の使い方を、その台帳から消す。
         |repo| repo.edit(crate::win16::WIN16_TOML, |text| text.replace(", \"Win16Case::ObjectKind\"", "")),
         // 名前に `_` のある DLL (ws2_32) の表の行も読む。

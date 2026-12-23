@@ -6,9 +6,10 @@
 use std::rc::Rc;
 
 use super::bits::{A8R8G8B8, X8R8G8B8, full_chain, level_size};
+use super::object::counts::retain;
 use super::device::USAGE_RENDERTARGET;
 use super::image::{Image, POOL_DEFAULT, POOL_MANAGED, POOL_SYSTEMMEM, Pixels, Shape, Spot, lock_image, put_words, unlock_image};
-use super::object::{Kind, Surface, give_child, new_object, retain};
+use super::object::{Kind, Surface, give_child, new_object};
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use crate::end::End;
 use crate::guest::Va;
@@ -271,7 +272,7 @@ pub(super) fn get_level_count(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)) -> R
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_level_desc(ctx: &mut Ctx<'_, '_, D3d9>, (this, level, out): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DTexture9::GetLevelDesc";
-    let Some(desc) = ctx.dll().texture(API, this)?.image(crate::guest::host_len(level)).map(|image| image.shape.desc()) else {
+    let Some(desc) = ctx.dll().texture(API, this)?.image(crate::guest::host_len(level)).map(Image::desc) else {
         return Ok(Reply::Return(INVALIDCALL));
     };
     put_words(ctx, API, out, &desc)?;

@@ -40,7 +40,7 @@ pub(super) fn surface_type(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)) -> Resu
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_desc(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DSurface9::GetDesc";
-    let desc = ctx.dll().image(API, this)?.shape.desc();
+    let desc = ctx.dll().image(API, this)?.desc();
     put_words(ctx, API, out, &desc)?;
     Ok(Reply::Return(D3D_OK))
 }
