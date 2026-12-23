@@ -119,7 +119,7 @@ fn scaled_rows_match_pointwise() {
     }
 }
 
-/// 装置のビットマップの行ごとの書き込みは、画素ごとに置き換えたのと同じで、他の画素と、その上の 8 ビットの記録を変えない。断るときは何も変えない。
+/// 装置のビットマップの行ごとの書き込みは、画素ごとに置き換えたのと同じで、上の 8 ビットも値の通りにし、他の画素を変えない。断るときは何も変えない。
 #[test]
 fn replaced_rows_match_pointwise() {
     use super::rows::{Rows, replace_color_device};
@@ -130,8 +130,8 @@ fn replaced_rows_match_pointwise() {
         let layout = Layout::new(width, height, Depth::Rgb32).unwrap();
         let count = layout.width().saturating_mul(layout.height());
         let cells: Vec<Rgb> = (0..count).map(|at| from_raw(at.wrapping_mul(0x0123_4567), Depth::Rgb32, &[]).unwrap()).collect();
-        let tops: Vec<_> = (0..count).map(|at| Some(at.to_le_bytes()[0])).collect();
-        let device = Device { width: layout.width(), height: layout.height(), format: Format::Screen, pixels: cells.clone(), spare: crate::win::gdi32::Spare::Painted(tops.clone()) };
+        let tops: Vec<u8> = (0..count).map(|at| at.to_le_bytes()[0]).collect();
+        let device = Device { width: layout.width(), height: layout.height(), format: Format::Screen, pixels: cells.clone(), spare: crate::win::gdi32::Spare::Kept(tops.clone()) };
         let (w, h) = (i64::from(width), i64::from(height));
         for (left, right) in (0..w).flat_map(|left| (left + 1..=w).map(move |right| (left, right))) {
             for (top, bottom) in (0..h).flat_map(|top| (top + 1..=h).map(move |bottom| (top, bottom))) {
@@ -152,7 +152,7 @@ fn replaced_rows_match_pointwise() {
                     let (x, y) = (i64::try_from(at).unwrap() % w, i64::try_from(at).unwrap() / w);
                     if area.contains(x, y) {
                         let from = usize::try_from((y - top) * (right - left) + x - left).unwrap();
-                        assert_eq!((now.pixels[at], now.spare_of(at)), (from_raw(source[from], Depth::Rgb32, &[]).unwrap(), None));
+                        assert_eq!((now.pixels[at], now.spare_of(at)), (from_raw(source[from], Depth::Rgb32, &[]).unwrap(), source[from].to_be_bytes()[0]));
                     } else {
                         assert_eq!((now.pixels[at], now.spare_of(at)), (cells[at], tops[at]));
                     }
@@ -197,9 +197,8 @@ fn color_device_fill_agrees_with_pointwise_patcopy_and_checks_the_whole_band() {
         let untouched = gdi32.insert(Object::Bitmap(Bitmap::Device(device.clone()), None)).unwrap();
         let pixels = Pixels::Device { bitmap, layout, format: Format::Screen };
         let coord = |x| i64::from(x % 31).saturating_sub(8);
-        // 塗った後の上の 8 ビット。値の分かる塗りで 0 でない値を書くまでは全て 0 のまま。
-        let mut tops = vec![Some(0u8); expected.len()];
-        let mut painted = false;
+        // 塗った後の上の 8 ビット。
+        let mut tops = vec![0u8; expected.len()];
 
         for round in 0..160 {
             let rect = if round % 8 == 0 {
@@ -214,11 +213,10 @@ fn color_device_fill_agrees_with_pointwise_patcopy_and_checks_the_whole_band() {
             ];
             let raw = next();
             let color = from_raw(raw, Depth::Rgb32, &[]).unwrap();
-            let top = (round % 3 != 0).then(|| raw.to_be_bytes()[0]);
+            let top = if round % 3 == 0 { 0 } else { raw.to_be_bytes()[0] };
             for part in clip.map(|area| area.intersect(layout.bounds()).intersect(rect)) {
                 if !part.is_empty() {
                     fill_color_device(&mut gdi32, &pixels, bitmap, part, color, top).unwrap();
-                    painted |= top.is_some_and(|top| top != 0);
                 }
             }
 
@@ -226,9 +224,7 @@ fn color_device_fill_agrees_with_pointwise_patcopy_and_checks_the_whole_band() {
                 let stride = usize::try_from(layout.width()).unwrap();
                 let (x, y) = (i64::try_from(at % stride).unwrap(), i64::try_from(at / stride).unwrap());
                 if rect.contains(x, y) && clip.iter().any(|r| r.contains(x, y)) {
-                    if painted {
-                        *old_top = top;
-                    }
+                    *old_top = top;
                     let prior = to_raw(*old, Depth::Rgb32, &[]).unwrap();
                     *old = from_raw(rop3(PATCOPY, raw, 0, prior), Depth::Rgb32, &[]).unwrap();
                 }
@@ -242,11 +238,11 @@ fn color_device_fill_agrees_with_pointwise_patcopy_and_checks_the_whole_band() {
         // 不正な行と、正しい範囲でも末尾の画素が無い帯は、前の画素も書き換えない。
         let color = Rgb { red: 0xF1, green: 0x92, blue: 0x63 };
         let outside = Area { left: 0, top: 0, right: 1, bottom: i64::MAX };
-        assert!(fill_color_device(&mut gdi32, &pixels, bitmap, outside, color, Some(1)).is_err());
+        assert!(fill_color_device(&mut gdi32, &pixels, bitmap, outside, color, 1).is_err());
         assert_eq!(gdi32.device_mut(bitmap).unwrap().pixels, expected);
         let _ = expected.pop();
         let _ = gdi32.device_mut(bitmap).unwrap().pixels.pop();
-        assert!(fill_color_device(&mut gdi32, &pixels, bitmap, layout.bounds(), color, Some(1)).is_err());
+        assert!(fill_color_device(&mut gdi32, &pixels, bitmap, layout.bounds(), color, 1).is_err());
         assert_eq!(gdi32.device_mut(bitmap).unwrap().pixels, expected);
     }
 }

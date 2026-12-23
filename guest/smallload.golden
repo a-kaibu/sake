@@ -1,0 +1,5 @@
+smallload: start
+dnsapi.dll.load=1!0 again=1 same free=1 free=1
+msdmo.dll.load=1!2 again=1 same free=1 free=1!0
+imagehlp.dll.load=1!0 again=1 same free=1 free=1!0
+smallload: end

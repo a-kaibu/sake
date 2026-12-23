@@ -2,7 +2,7 @@
 
 use kome::Interruptible;
 
-use super::{Unwaitable, alerts, refused, unwaitable};
+use super::{STATUS_ACCESS_DENIED, STATUS_INVALID_HANDLE, Unwaitable, Waitable, alerts, refusal, refused, unwaitable};
 use crate::win::cases::Kernel32Case;
 use crate::win::error::WinError;
 use crate::win::handles::Object;
@@ -22,7 +22,7 @@ fn wait_refused_handles() {
     let access: u32 = kani::any();
     assert!(matches!(refused(&Object::Token(access)), Some(Kernel32Case::WaitToken)));
     assert!(matches!(refused(&Object::Process(access)), Some(Kernel32Case::WaitProcess)));
-    assert!(matches!(refused(&Object::ConsoleInput), Some(Kernel32Case::WaitFileOrConsole)));
+    assert!(matches!(refused(&Object::Null), Some(Kernel32Case::WaitFileOrConsole)));
     let id: u32 = kani::any();
     assert!(refused(&Object::Thread(id)).is_none());
 }
@@ -35,4 +35,15 @@ fn unwaitable_handles_fail_apart() {
     let error = unwaitable(handle);
     assert_eq!(error == WinError::ACCESS_DENIED, handle == Unwaitable::Section);
     assert_eq!(error == WinError::INVALID_HANDLE, handle == Unwaitable::Missing);
+}
+
+/// スレッドの置き場の待ちは、待てない二つのハンドルを別の状態で断り、扱わない使い方をそのまま知らせる。
+#[kani::proof]
+#[kani::unwind(1)]
+fn pool_wait_refusals() {
+    let handle = if kani::any() { Unwaitable::Missing } else { Unwaitable::Section };
+    let status = refusal(&Waitable::Failed(handle));
+    assert_eq!(status == Ok(STATUS_INVALID_HANDLE), handle == Unwaitable::Missing);
+    assert_eq!(status == Ok(STATUS_ACCESS_DENIED), handle == Unwaitable::Section);
+    assert_eq!(refusal(&Waitable::Refused(Kernel32Case::WaitToken)), Err(Kernel32Case::WaitToken));
 }

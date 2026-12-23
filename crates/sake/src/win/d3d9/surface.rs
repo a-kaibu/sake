@@ -1,7 +1,7 @@
 //! IDirect3DSurface9 と、面を作る・写す装置の方法。
 
 use super::bits::{A8R8G8B8, X8R8G8B8};
-use super::image::{Image, POOL_SYSTEMMEM, Pixels, Shape, Spot, copy_to_memory, lend_dc, lock_image, put_words, return_dc, unlock_image};
+use super::image::{Image, POOL_DEFAULT, POOL_SYSTEMMEM, Pixels, Shape, Spot, copy_to_memory, lend_dc, lock_image, put_words, return_dc, unlock_image};
 use super::object::{Kind, Surface, give_child};
 use super::{D3D_OK, D3d9};
 use crate::end::End;
@@ -104,8 +104,8 @@ pub(super) fn release_surface_dc(ctx: &mut Ctx<'_, '_, D3d9>, (this, hdc): (u32,
 /// IDirect3DDevice9::CreateOffscreenPlainSurface。
 ///
 /// # 契約
-/// - 拒む: 装置でない、共有のハンドル、空の大きさか SYSTEMMEM の X8R8G8B8 か A8R8G8B8 でない面、書けない出力先、尽きた資源なら `End`
-/// - 後: 参照 1 の、画素の全て 0 の新しい面 @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d9shade::the_default_host_matches_windows)
+/// - 拒む: 装置でない、共有のハンドル、空の大きさか SYSTEMMEM か DEFAULT の X8R8G8B8 か A8R8G8B8 でない面、書けない出力先、尽きた資源なら `End`
+/// - 後: 参照 1 の、画素の全て 0 の新しい面 @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d9shade::the_default_host_matches_windows) @test(sake::guests d3d9copy::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 領域かオブジェクトを作った後で止まる
 ///
@@ -117,7 +117,7 @@ pub(super) fn create_offscreen_plain_surface(ctx: &mut Ctx<'_, '_, D3d9>, (this,
     if shared != 0 {
         return Err(unsupported(API, D3d9Case::SharedHandle));
     }
-    if !matches!(format, X8R8G8B8 | A8R8G8B8) || pool != POOL_SYSTEMMEM || width == 0 || height == 0 {
+    if !matches!(format, X8R8G8B8 | A8R8G8B8) || !matches!(pool, POOL_DEFAULT | POOL_SYSTEMMEM) || width == 0 || height == 0 {
         return Err(unsupported(API, D3d9Case::PlainSurface));
     }
     let shape = Shape { format, usage: 0, pool, width, height };

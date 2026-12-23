@@ -73,7 +73,8 @@ pub struct Interface {
 }
 
 /// 実装しているインターフェイス。[`crate::win::GateTarget::Method`] はここの番号を持つ。
-pub static INTERFACES: [&Interface; 141] = [
+/// 数を書かない: 表を足す PR どうしが、いつも同じ行でぶつかる。
+pub static INTERFACES: &[&Interface] = &[
     &crate::win::dsound::vtables::IDIRECTSOUND,
     &crate::win::dsound::vtables::IDIRECTSOUND_UNKNOWN,
     &crate::win::dsound::vtables::IDIRECTSOUNDBUFFER,
@@ -104,6 +105,7 @@ pub static INTERFACES: [&Interface; 141] = [
     &crate::win::d3d11::vtables::IUNKNOWN,
     &crate::win::d3d11::vtables::ID3D11DEVICE3,
     &crate::win::d3d11::vtables::ID3D11BUFFER,
+    &crate::win::d3d11::vtables::ID3D11TEXTURE1D,
     &crate::win::d3d11::vtables::ID3D11TEXTURE2D,
     &crate::win::d3d11::vtables::ID3D11TEXTURE3D,
     &crate::win::d3d11::vtables::ID3D11SHADERRESOURCEVIEW,
@@ -121,6 +123,7 @@ pub static INTERFACES: [&Interface; 141] = [
     &crate::win::d3d11::vtables::ID3DUSERDEFINEDANNOTATION,
     &crate::win::d3d11::vtables::ID3D10BUFFER,
     &crate::win::ole32::stream::ISTREAM,
+    &crate::win::shlwapi::memstream::MEMORY_STREAM,
     &crate::win::ole32::malloc::IMALLOC,
     &crate::win::ole32::wmi::vtables::IWBEMLOCATOR,
     &crate::win::ole32::wmi::vtables::IWBEMSERVICES,
@@ -150,6 +153,7 @@ pub static INTERFACES: [&Interface; 141] = [
     &crate::win::d3d9::vtables::IDIRECT3DTEXTURE9,
     &crate::win::d3d9::vtables::IDIRECT3DSURFACE9,
     &crate::win::d3d9::vtables::IDIRECT3DVERTEXBUFFER9,
+    &crate::win::d3d9::vtables::IDIRECT3DINDEXBUFFER9,
     &crate::win::d3d9::vtables::IDIRECT3DVERTEXDECLARATION9,
     &crate::win::d3d9::vtables::IDIRECT3DPIXELSHADER9,
     &crate::win::d3d9::vtables::IDIRECT3DVERTEXSHADER9,
@@ -192,6 +196,18 @@ pub static INTERFACES: [&Interface; 141] = [
     &crate::win::quartz::graph::IMEDIAEVENT,
     &crate::win::quartz::graph::IBASICAUDIO,
     &crate::win::quartz::graph::FILTERGRAPH_UNKNOWN,
+    &crate::win::d3d12::vtables::ID3D12DEBUG,
+    &crate::win::d3d12::vtables::ID3D12DEBUG1,
+    &crate::win::d3d12::vtables::ID3D12DEBUG2,
+    &crate::win::d3d12::vtables::ID3D12TOOLS,
+    &crate::win::d3d12::vtables::ID3D12DEVICEREMOVEDEXTENDEDDATASETTINGS,
+    &crate::win::d3d12::vtables::ID3D12SDKCONFIGURATION,
+    &crate::win::d3d12::vtables::ID3D12DEVICEFACTORY,
+    &crate::win::d3d12::vtables::ID3D12DEVICECONFIGURATION,
+    &crate::win::d3d12::vtables::ID3D12DEVICE_UNKNOWN,
+    &crate::win::d3d12::vtables::ID3D12DEVICE,
+    &crate::win::d3d12::vtables::ID3D12ROOTSIGNATUREDESERIALIZER,
+    &crate::win::d3d12::vtables::ID3D12VERSIONEDROOTSIGNATUREDESERIALIZER,
     &crate::win::d3dcompiler::vtables::ID3DBLOB,
     &crate::win::d3dcompiler::vtables::ID3D11SHADERREFLECTION,
     &crate::win::d3dcompiler::vtables::ID3D11SHADERREFLECTIONCONSTANTBUFFER,

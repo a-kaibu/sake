@@ -7,6 +7,7 @@
 //! 暦の計算はグレゴリオ暦を 1601 年から先へ延ばしたもの (guest/clock.golden)。
 
 use crate::guest::Va;
+use crate::win::Env;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api};
 use crate::win::error::WinError;
@@ -231,6 +232,19 @@ fn get_local_time(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (u32,)) -> Result<Rep
     let at = ctx.at();
     let wall = ctx.env().host.wall();
     Ok(abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &calendar(to_local(wall.utc, wall.bias))).or_raise(at)?.err().unwrap_or(Reply::Return(0)))
+}
+
+/// 地方時の今日の (年、月 (1 から)、日 (1 から))。
+///
+/// # 契約
+/// - 後: 壁時計の今からホストのずれを引いた日 @test(sake::guests varday::the_default_host_matches_windows)
+/// - 変える: env
+///
+/// 篩型で絞らない: 整数を受け取らない
+#[flux_rs::spec(fn(&mut Env) -> (u64, u64, u64))]
+pub(in crate::win) fn today(env: &mut Env<'_>) -> (u64, u64, u64) {
+    let wall = env.host.wall();
+    civil(to_local(wall.utc, wall.bias) / SECOND / DAY_SECONDS)
 }
 
 /// 1601 年 1 月 1 日からの日の数を (年、月 (1 から)、日 (1 から)) にする。

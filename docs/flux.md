@@ -85,6 +85,7 @@ trait のメソッドの篩型を絞ったら、全ての実装にも同じか�
 | 同じ列挙型の複数の種類を同じ条件の有無で二度ずつ分ける (`Brush::Solid(c) if mono` と `Brush::Solid(c)` など) | 種類を一度ずつ分け、各腕の中で `if mono` を判定する。ブラシの配列をバイト列に変えても型の合流で止まった (lint flux-ice) |
 | 欄の名前で分ける列挙子を条件付きの腕で分け、後の条件なしの腕で欄の型の違う他の列挙子と `\|` でまとめる (`Effect::XmmLoad { xmm, lane } if lane == want => ..` の後の `Effect::XmmLoad { .. } \| Effect::LoadLane { .. } => ..`、`(Kind::Key { .. } \| Kind::Mouse { .. }, true) if .. =>` の後の同じ組; incompatible base types) | 列挙子を一度だけ分け、腕の中で `if` を判定する (lint flux-ice) |
 | `Some` の中身を型紙で分ける腕と、条件付きの `None` の腕を一つの `match` に並べる (`Some(WindowDc { kind: DcKind::Own, .. }) => ..`・`Some((true, kind)) => ..` と `None if released => ..`; place_ty.rs の index out of bounds) | `let Some(window) = .. else { .. };` で `None` を先に片付け、条件はその中の `if` で判定する (lint flux-ice) |
+| `Some` の中の複数の列挙子を、同じ条件の腕と条件なしの腕で二度分ける (`Some(Object::Brush(_)) if in_use`・`Some(Object::Palette(_)) if in_use` と後の `Some(Object::Brush(_) \| Object::Palette(_))`; place_ty.rs の index out of bounds) | `let Some(object) = object else { .. };` で `None` を先に片付け、列挙子を一度だけ分けて腕の中で `if` を判定する (lint flux-ice) |
 | 自分を可変で借りる方法の引数で自分の欄を読み、同じ並びの後で自分の欄へ直に書く (`self.moved(self.at.x); self.at = to;`; place_ty.rs の cannot unfold in `NoUnfold` mode か invalid field projection。書き込みが無いか、欄の中の欄へ書くなら止まらない) | 欄を先に変数へ読む (`let from = self.at; self.at = to; self.moved(from.x);`) |
 | `Some` の中身を型紙で選んだ真偽値を直に欄へ書く (`cur.stack_based = matches!(base, Some(Reg::Esp \| Reg::Ebp));`)。前の分かれ道の全ての組を場合分けし、一つの関数に 10 GB と 7 分を使う | 名前のある関数の戻り値を書く (`on_the_stack(base)`) |
 | 自分を可変で借りる方法の引数の中で、自分の欄の先の欄を読む (`self.push(width, self.old.cpu.flags.pushed())`)。腕の多い `match` の合流で type_env.rs の unexpected types: `Run` - `Run { .. }` | 引数の値を先に変数へ読む (`let flags = self.old.cpu.flags.pushed(); self.push(width, flags)`) |
@@ -110,6 +111,7 @@ trait のメソッドの篩型を絞ったら、全ての実装にも同じか�
 | flat_map の中で別の表を参照の型紙の閉包で写す (`a.iter().flat_map(\|&x\| b.iter().map(move \|&y\| (x, y))).nth(n)` — ambiguous substitution) | 番号を割った商と余りで二つの表を引く (lint flux-ice) |
 | `Some(列挙::列挙子(..))`・`Some(型 { .. })`・`Some((..))`・`Some(0)` で中身を分ける腕と、条件付きの `None if ..` の腕を一つの `match` に並べる (place_ty.rs の index out of bounds) | `None` の条件を `match` の前の `if` で判定する (lint flux-ice) |
 | 組の同じ所を `Some(列挙::列挙子)` で分ける腕と、条件付きの `None` の腕を一つの `match` に並べる (`(WM_LBUTTONUP, Some(Hold::Mouse)) => ..` と `(WM_KEYDOWN, None) if .. => ..`; place_ty.rs の index out of bounds) | 条件を真偽値にして組に加える (lint flux-ice) |
+| `Some(列挙::列挙子)` で分ける腕と、条件付きの `None if ..` の腕を一つの `match` に並べる (place_ty.rs の index out of bounds) | `None` を `let .. else` で先に分ける (lint flux-ice) |
 | 関数の引数に閉包の trait object (`v: &dyn Fn(Value) -> String`) を取って呼ぶ (assertion `left == right`) | 閉包は呼ばれる関数の中で作る (lint flux-ice) |
 | build script の閉包の中で組の形の閉包の `.iter().filter(\|(..)\| ..)` (impossible case reached) | 名前のある関数の `for` 文で集める (lint flux-ice) |
 | 注釈の中に `impl Trait` (`#[flux_rs::spec(fn(.., impl Fn(..) -> ..) -> ..)]` — flux-desugar の desugar.rs が unwrap で止まる) | 総称の引数にする (`fn f<F: Fn(..) -> ..>(..)`、注釈には `F` と書く) (lint flux-ice) |

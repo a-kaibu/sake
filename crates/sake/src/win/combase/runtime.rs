@@ -61,8 +61,7 @@ fn ro_initialize(ctx: &mut Ctx<'_, '_, Combase>, (kind,): (u32,)) -> Result<Repl
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 回数を減らした後で最後のエラーを書く途中で止まる
 fn ro_uninitialize(ctx: &mut Ctx<'_, '_, Combase>, (): ()) -> Result<Reply, End> {
-    needs::uninitialize(ctx)?;
-    Ok(Reply::Return(0))
+    needs::uninitialize(ctx)
 }
 
 #[cfg(kani)]
