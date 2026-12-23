@@ -9,6 +9,7 @@ pub mod colorref;
 pub mod api;
 mod arc;
 mod brushorigin;
+pub(in crate::win) mod buffer;
 mod charset;
 mod colorspace;
 mod dc;

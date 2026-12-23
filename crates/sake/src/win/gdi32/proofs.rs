@@ -183,13 +183,14 @@ fn gdi_dib_section_rest() {
     let height: u32 = kani::any();
     let stride: u32 = kani::any();
     match super::object::dib_section_rest(depth, width, height, stride) {
-        None => assert!(matches!(depth, Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8)),
+        None => assert!(matches!(depth, Depth::Indexed4 | Depth::Indexed8)),
         Some(rest) => {
-            assert!(!matches!(depth, Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8));
+            assert!(!matches!(depth, Depth::Indexed4 | Depth::Indexed8));
             assert!(rest[0] == 40 && rest[1] == width && rest[2] == height);
             assert_eq!(rest[3], u32::from(depth.bits()) << 16 | 1);
             assert_eq!(rest[5], stride.wrapping_mul(height));
-            assert!(rest[6] == 0 && rest[7] == 0 && rest[8] == 0 && rest[9] == 0 && rest[13] == 0 && rest[14] == 0);
+            assert!(rest[6] == 0 && rest[7] == 0 && rest[9] == rest[8] && rest[13] == 0 && rest[14] == 0);
+            assert_eq!(rest[8], if depth == Depth::Indexed1 { 2 } else { 0 });
             assert_eq!(rest[4] == 3, matches!(depth, Depth::Rgb555 | Depth::Rgb565));
         }
     }
@@ -324,4 +325,21 @@ fn gdi_look_edges_do_not_overlap() {
     let inside = x >= left && x < right && y >= top && y < bottom;
     let border = inside && (x == left || x == right - 1 || y == top || y == bottom - 1);
     assert_eq!(holding, u32::from(border));
+}
+
+/// 任意の画素の値 (5 ビットと 8 ビットの成分) で、混ぜた各成分が割合の和の切り捨て (5 ビットの半分ずつは、それぞれの半分の切り捨ての和) で、成分の外のビットが 0 であること。
+#[kani::proof]
+#[kani::unwind(4)]
+fn gdi_mixed() {
+    use super::draw::{Share, mixed};
+    let (one, other): (u32, u32) = kani::any();
+    let bits = if kani::any() { 5 } else { 8 };
+    let place = kani::any_where(|&place: &u32| place < 3);
+    let part = |value: u32| value >> (bits * place) & ((1 << bits) - 1);
+    let (image, partner) = (part(one), part(other));
+    for (share, expected) in [(Share::Half, if bits == 5 { image / 2 + partner / 2 } else { (image + partner) / 2 }), (Share::Quarter, (image * 3 + partner) / 4)] {
+        let whole = mixed(one, other, bits, share);
+        assert_eq!(part(whole), expected);
+        assert_eq!(whole >> (bits * 3), 0);
+    }
 }

@@ -1,6 +1,10 @@
 //! 画像の並びの純な関数の証明。対象関数と入力範囲は docs/proofs.tsv。
 
-use super::{FIRST_LIST, Kind, LIST_STEP, Opening, Part, Strip, after, cell, chunk, next_list, opening};
+use super::{Blend, FIRST_LIST, Kind, LIST_STEP, Opening, Part, Strip, after, cell, chunk, next_list, opening};
+use super::drawing::{Way, bench_grown, blend_kept, inside, share_of, speckled, way_of};
+use super::making::{CLR_NONE, capacities, expanse, frame, room, shape_of, under};
+use crate::win::gdi32::draw::{Grain, Share};
+use crate::win::gdi32::surface::{Depth, Rgb};
 
 /// 任意の 28 バイトの見出しで、目印と版の違うものだけを断り、測った三つの印と 0 でない大きさのものだけを欄の値で受けること。
 #[kani::proof]
@@ -107,4 +111,141 @@ fn imagelist_handles() {
         None => assert!(last > u32::MAX - LIST_STEP),
     }
     assert!(FIRST_LIST != 0 && LIST_STEP != 0);
+}
+
+/// 任意の印で、下の 8 ビットの外の印を断り、ILC_MASK だけがマスクの有無を決めること。任意の背景の色で、透ける画素の色が下の 24 ビットで、
+/// CLR_NONE だけが別に黒になること。
+#[kani::proof]
+#[kani::unwind(1)]
+fn imagelist_flags() {
+    let flags: u32 = kani::any();
+    match shape_of(flags) {
+        Err(_) => assert!(flags > 0xFF),
+        Ok(None) => assert!(flags <= 0xFF && !matches!(flags & 0xFE, 0 | 4 | 8 | 0x10 | 0x18 | 0x20 | 0xFE)),
+        Ok(Some((grain, masked))) => {
+            assert!(flags <= 0xFF && masked == (flags & 1 != 0));
+            assert_eq!(grain == Grain::Screen, flags & 0xFE == 0xFE);
+            assert_eq!(grain == Grain::Section(Depth::Indexed4), matches!(flags & 0xFE, 0 | 4));
+            assert_eq!(grain == Grain::Section(Depth::Rgb32), flags & 0xFE == 0x20);
+        }
+    }
+    let color: u32 = kani::any();
+    let Rgb { red, green, blue } = under(color);
+    let packed = u32::from_le_bytes([red, green, blue, 0]);
+    assert_eq!(packed, if color == CLR_NONE { 0 } else { color & 0x00FF_FFFF });
+}
+
+/// 16 ビットまでの番号と 8 ビットの大きさで、写す位置が枠の左上で、大きさが画像の大きさであること。任意の番号と大きさで負にならないこと。
+#[kani::proof]
+#[kani::unwind(1)]
+fn imagelist_places() {
+    let (index, width, height): (u8, u8, u8) = (kani::any(), kani::any(), kani::any());
+    let size = [u32::from(width), u32::from(height)];
+    let ((left, top), (wide, high)) = frame(u32::from(index), size);
+    let [x, y, _, _] = cell(u32::from(index), size);
+    assert!(i64::from(left) == i64::from(x) && i64::from(top) == i64::from(y));
+    assert!(wide == i32::from(width) && high == i32::from(height));
+}
+
+/// 任意の数で、持てる数が減らず、あふれなければ足した後の数が入ること。増やす数が 4 以上の 4 の倍数で、頼まれた数より小さくならないこと。
+#[kani::proof]
+#[kani::unwind(1)]
+fn imagelist_room() {
+    let (capacity, count, more, asked): (u32, u32, u32, u32) = (kani::any(), kani::any(), kani::any(), kani::any());
+    kani::assume(count <= capacity);
+    let (initial, grow) = capacities(kani::any(), asked);
+    assert!(initial <= i32::MAX as u32);
+    assert!(grow >= 4 && grow % 4 == 0);
+    assert!(asked > i32::MAX as u32 || (grow >= asked && (grow == 4 || grow - asked < 4)));
+    let next = room(capacity, count, more, grow);
+    assert!(next >= capacity);
+    assert!(next == u32::MAX || next >= count.saturating_add(more));
+    assert_eq!(next == capacity, count.saturating_add(more) <= capacity || capacity == u32::MAX);
+}
+
+/// 任意の印と背景の色で、マスクの無い並びはいつもそのまま写し、背景の色を使うのは、色があって ILD_TRANSPARENT も ILD_MASK も ILD_IMAGE も
+/// 無いときだけであること。混ぜる割合が半分なのは ILD_BLEND50 だけのときであること。
+#[kani::proof]
+#[kani::unwind(1)]
+fn imagelist_ways() {
+    let (style, back): (u32, u32) = (kani::any(), kani::any());
+    assert_eq!(way_of(style, back, false), Way::Whole);
+    let clear = back == CLR_NONE || style & 1 != 0;
+    match way_of(style, back, true) {
+        Way::Whole => assert!(style & 0x20 != 0 && style & 0x10 == 0),
+        Way::MaskCopy => assert!(style & 0x10 != 0 && !clear),
+        Way::MaskOnly => assert!(style & 0x10 != 0 && clear),
+        Way::Clear => assert!(style & 0x30 == 0 && clear),
+        Way::Back(color) => assert!(style & 0x30 == 0 && !clear && color == under(back)),
+    }
+    assert_eq!(share_of(style) == Share::Half, style & 4 != 0 && style & 2 == 0);
+}
+
+/// 任意の位置と画素で、前の色になるのがマスクの黒い市松の画素と帯の外だけで、上の 8 ビットは画像のまま (帯の外は 0) であること。
+#[kani::proof]
+#[kani::unwind(1)]
+fn imagelist_speckled() {
+    let (x, y, image): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
+    let fore = Rgb { red: kani::any(), green: kani::any(), blue: kani::any() };
+    let color = u32::from(fore.red) << 16 | u32::from(fore.green) << 8 | u32::from(fore.blue);
+    assert_eq!(speckled((x, y), None, kani::any(), fore), color);
+    let veiled: bool = kani::any();
+    let drawn = speckled((x, y), Some(image), veiled, fore);
+    assert_eq!(drawn >> 24, image >> 24);
+    let speck = !veiled && x % 2 == y % 2;
+    assert_eq!(drawn & 0x00FF_FFFF, if speck { color } else { image & 0x00FF_FFFF });
+}
+
+/// 任意の覚えた色表と前の色と割合で、使う色表の前の色がいつも頼まれた色で (始めの黒は CLR_NONE)、色が同じなら割合を替えないこと。
+#[kani::proof]
+#[kani::unwind(1)]
+fn imagelist_blend_kept() {
+    let share = |half: bool| if half { Share::Half } else { Share::Quarter };
+    let known = if kani::any() { Some(Blend { fore: kani::any(), share: share(kani::any()) }) } else { None };
+    let (fore, asked) = (kani::any::<u32>(), share(kani::any()));
+    let used = blend_kept(known, fore, asked);
+    assert_eq!(used.map_or(CLR_NONE, |blend| blend.fore), fore);
+    if known.map_or(CLR_NONE, |blend| blend.fore) == fore {
+        assert_eq!(used, known);
+    } else {
+        assert_eq!(used, Some(Blend { fore, share: asked }));
+    }
+}
+
+/// 帯の中の任意の位置と、任意の大きさと帯で、切り詰めた矩形が負でなく、頼まれた大きさと帯を超えず、収まる矩形は変わらないこと。
+#[kani::proof]
+#[kani::unwind(1)]
+fn imagelist_inside() {
+    let (at, length): (i32, i32) = (kani::any_where(|&at: &i32| at >= 0), kani::any());
+    let limit: u32 = kani::any();
+    let (width, height) = inside((at, at), (length, length), (limit, limit));
+    assert_eq!(width, height);
+    assert!(width >= 0 && width <= length.max(0));
+    assert!(width == 0 || i64::from(at) + i64::from(width) <= i64::from(limit));
+    if length >= 0 && i64::from(at) + i64::from(length) <= i64::from(limit) {
+        assert_eq!(width, length);
+    }
+}
+
+/// 任意の大きさの組で、作り直すのは入らないときだけで、新しい大きさが頼んだ大きさそのもので、続けて同じ大きさを入れても作り直さないこと。
+#[kani::proof]
+#[kani::unwind(1)]
+fn imagelist_bench_grown() {
+    let (bench, size): ((i32, i32), (i32, i32)) = (kani::any(), kani::any());
+    let grown = bench_grown(bench, size);
+    assert_eq!(grown.is_none(), size.0 <= bench.0 && size.1 <= bench.1);
+    assert!(grown.is_none_or(|kept| kept == size && bench_grown(kept, size).is_none()));
+}
+
+/// 8 ビットの枠の数と大きさで、どの枠も帯に入り、終わりの枠が帯の最も下の段にあること。
+#[kani::proof]
+#[kani::unwind(5)]
+fn imagelist_expanse() {
+    let [cells, index, width, height] = kani::any::<[u8; 4]>().map(u32::from);
+    let (wide, high) = expanse([width, height], cells);
+    if index < cells {
+        let [_, _, right, bottom] = cell(index, [width, height]);
+        assert!(right <= wide && bottom <= high);
+        assert!(index + 1 < cells || bottom == high);
+    }
 }

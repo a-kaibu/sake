@@ -334,10 +334,38 @@ verified = ["flatsb.golden: (before index と after index の全ての行)", "fl
 
 [[api]]
 module = "comctl32"
+name = "ImageList_Add"
+contract = "ビットマップを幅で切って画像を足し、始めの番号を返す。並びか色が NULL か、色の幅が画像より狭ければ -1。マスクの白い画素は 0 (背景の色があればその色) になり、マスクの NULL は全て黒と同じ。足りなければ帯を伸ばす。DIB セクションの並びへ初めて足すと最後のエラーは ERROR_INVALID_HANDLE、他は変えない。"
+unsupported = ["Comctl32Case::UnknownList", "Comctl32Case::FlatList", "Comctl32Case::ReadListGrowth"]
+verified = ["imageops.golden: null.add, add.one, add.three, add.part, add.narrow, add.null, add.nomask, add.onlymask, add.short, add.tall", "imageextra.golden: depth, later"]
+
+[[api]]
+module = "comctl32"
+name = "ImageList_Create"
+contract = "色の形 (4・8・16・24・32 ビットの DIB セクションか画面と同じビットマップ) とマスクの印から、横に 4 枚ずつの帯を持つ並びを作る。幅か高さが 0 以下か、色の形でない印なら NULL。始めの数の負は 0、増やす数は 4 の倍数へ切り上げる。最後のエラーは変えない。"
+unsupported = ["Comctl32Case::ListFlags"]
+verified = ["imageops.golden: create.plain, create.mask, create.first, create.flag2, create.flag28, create.grow3, create.grow300, create.initial0, create.initial1, create.initial5, create.width0, create.height0, create.both0"]
+
+[[api]]
+module = "comctl32"
 name = "ImageList_Destroy"
 contract = "NULL は FALSE。並びは二つの帯のビットマップごと消して TRUE。最後のエラーは変えない。"
 unsupported = ["Comctl32Case::UnknownList"]
 verified = ["imagelist.golden: destroy"]
+
+[[api]]
+module = "comctl32"
+name = "ImageList_Draw"
+contract = "画像の大きさ、並びの背景の色、選んだ項目の色の ImageList_DrawEx と同じ。"
+unsupported = ["Comctl32Case::UnknownList", "Comctl32Case::FlatList"]
+verified = ["imageops.golden: null.draw, draws.opaque, draws.alpha, draws.nomask, draws.section, draws.rgb24, draws.device"]
+
+[[api]]
+module = "comctl32"
+name = "ImageList_DrawEx"
+contract = "画像を印 (ILD_*)・背景の色・前の色で DC に描いて TRUE。並びが NULL か番号が数の外なら FALSE。DC が NULL なら TRUE で最後のエラーが ERROR_INVALID_HANDLE。混ぜ方は帯の色の深さごとに違い (docs/measured/comctl32.md)、16 ビットの帯は終わりの画像の次の枠に混ぜた画素を残す。"
+unsupported = ["Comctl32Case::UnknownList", "Comctl32Case::FlatList"]
+verified = ["imageops.golden: null.drawex, draws.opaque, draws.alpha, draws.alphanomask, back", "imageextra.golden: phase, target", "imagemix.golden: mix, spare", "imageveil.golden: veil", "imageramp.golden: ramp, origin, order, alpha, back", "imagestale.golden: plan", "imagework.golden: none, half, quarter, color, over, part, mask, image, clear, plain, back"]
 
 [[api]]
 module = "comctl32"
@@ -373,6 +401,27 @@ name = "ImageList_Read"
 contract = "IStream の Read だけを呼んで流れを順に読む: 28 バイトの見出し (目印 IL、版 0x0101、数・持てる数・大きさ・背景・印)、色の帯 (BITMAPFILEHEADER・BITMAPINFOHEADER・色表・画素)、印が 0x20 でなければ 1 ビットのマスクの帯、印が 0x10FF なら終わりの 22 バイト。画素は 4096 バイトに入る行の数ごと (印 0x21・0x20 は DIB セクションのメモリへ一度に) 読む。目印か版か見出しの大きさが違うか、足りない読みは作った帯を消して NULL (最後のエラーは変えない)。プロセスで最初に作った並びは最後のエラーを 0 にし、次からは変えない。印 0x10FF の帯は画面と互換のビットマップ、マスクは白黒のビットマップになり、GetDIBits で読める。"
 unsupported = ["Comctl32Case::NullStream", "Comctl32Case::OtherListHead", "Comctl32Case::StripShape", "Gdi32Case::DibBadSize"]
 verified = ["imagelist.golden: read, list, lines"]
+
+[[api]]
+module = "comctl32"
+name = "ImageList_Remove"
+contract = "番号の画像を消して後ろを詰め、空いた枠を 0 にして TRUE。-1 は全て (画像が無くても TRUE)。並びが NULL か他の数の外の番号は FALSE。持てる数は減らさず、最後のエラーは変えない。"
+unsupported = ["Comctl32Case::UnknownList"]
+verified = ["imageops.golden: null.remove, remove", "imagework.golden: remove"]
+
+[[api]]
+module = "comctl32"
+name = "ImageList_SetBkColor"
+contract = "前の背景の色を返し (NULL の並びは 0)、透ける画素を新しい色 (CLR_NONE なら 0) にする。実の色なら帯の左上の画素の上の 8 ビットを 0 にする。最後のエラーは変えない。"
+unsupported = ["Comctl32Case::UnknownList"]
+verified = ["imageops.golden: null.back, back", "imagework.golden: back"]
+
+[[api]]
+module = "comctl32"
+name = "ImageList_SetIconSize"
+contract = "大きさが今と違えば、画像の数を 0 にして新しい大きさの帯に替え TRUE。並びが NULL か同じ大きさなら FALSE。幅か高さが負なら最後のエラーは ERROR_INVALID_PARAMETER、他は変えない。"
+unsupported = ["Comctl32Case::UnknownList"]
+verified = ["imageops.golden: null.size, size"]
 
 [[api]]
 module = "comctl32"
@@ -24607,6 +24656,76 @@ name = "ScriptRecordDigitSubstitution"
 contract = "出力先が NULL なら E_INVALIDARG。他は SCRIPT_DIGITSUBSTITUTE に、国の数字の言語 (英語) と伝統の数字の言語 (ロケールの主の言語)、置き換えない印 (SCRIPT_DIGITSUBSTITUTE_NONE) を書いて最後のエラーを 0 にし、S_OK。LOCALE_USER_DEFAULT は機械のロケールと同じ。"
 unsupported = ["Usp10Case::OtherLocale", "Usp10Case::UnwritableOut"]
 verified = ["dxfont.golden: digits, digits.null"]
+
+[[api]]
+module = "uxtheme"
+name = "BeginBufferedPaint"
+contract = "四角の大きさの画素 0 のバッファ (32 ビットか、BPBF_TOPDOWNMONODIB なら幅が 32 の倍数の白黒) を作り、その DC を書いてハンドルを返す。DC は原点が四角の左上、文字の背景は透ける。`dc` が NULL なら最後のエラーを変えずに 0。形・NULL の写す先か四角・空か逆の四角・空の除く四角・大きさの違う BP_PAINTPARAMS は NULL の DC を書いて 0。"
+unsupported = ["UxthemeCase::UnreadablePaintParams", "UxthemeCase::UnwritablePaintAnswer", "UxthemeCase::UnknownPaintTarget", "UxthemeCase::PaintAreaTooLarge"]
+verified = ["bufpaint.golden: compatible, dib, topdown, topdownmono, params, nodc, notarget, noarea, turned, flat, format4, format-1"]
+
+[[api]]
+module = "uxtheme"
+name = "BufferedPaintClear"
+contract = "四角 (NULL なら全体) と重なる画素を 0 にして S_OK。NULL のハンドルは E_FAIL、左右か上下の逆の四角は E_INVALIDARG。最後のエラーは 0。"
+unsupported = ["UxthemeCase::UnknownPaintBuffer", "UxthemeCase::UnreadablePaintParams", "UxthemeCase::UnwritablePaintAnswer"]
+verified = ["bufpaint.golden: null.clear, clear.all, clear.part, clear.across, clear.away, clear.turned", "bufwindow.golden: clear.compatible, clear.dib"]
+
+[[api]]
+module = "uxtheme"
+name = "BufferedPaintInit"
+contract = "呼んだ数を一つ増やして S_OK。最後のエラーは 0。"
+unsupported = []
+verified = ["bufpaint.golden: init"]
+
+[[api]]
+module = "uxtheme"
+name = "BufferedPaintSetAlpha"
+contract = "四角 (NULL なら全体) と重なる画素の上の 8 ビットだけを替えて S_OK。NULL のハンドルと、BPBF_COMPATIBLEBITMAP と白黒のバッファは E_FAIL、左右か上下の逆の四角は E_INVALIDARG。最後のエラーは 0。"
+unsupported = ["UxthemeCase::UnknownPaintBuffer", "UxthemeCase::UnreadablePaintParams", "UxthemeCase::UnwritablePaintAnswer"]
+verified = ["bufpaint.golden: null.alpha, setalpha.all, setalpha.part, setalpha.across, setalpha.away, setalpha.turned", "bufwindow.golden: alpha.compatible, alpha.dib"]
+
+[[api]]
+module = "uxtheme"
+name = "BufferedPaintUnInit"
+contract = "BufferedPaintInit の数が残っていれば一つ減らして S_OK、無ければ E_FAIL。最後のエラーは 0。"
+unsupported = []
+verified = ["bufpaint.golden: uninit"]
+
+[[api]]
+module = "uxtheme"
+name = "EndBufferedPaint"
+contract = "`update` が FALSE でなければ、除く四角の外の画素を写す先の同じ論理座標へ写す (BLENDFUNCTION があれば混ぜる)。バッファを消して S_OK、最後のエラーは 0。NULL は最後のエラーを変えずに E_INVALIDARG。"
+unsupported = ["UxthemeCase::UnknownPaintBuffer"]
+verified = ["bufpaint.golden: null.end, compatible, dib, topdown, topdownmono", "bufwindow.golden: window.compatible, window.dib, window.topdown, window.topdownmono, exclude.compatible, exclude.dib, exclude.topdown, exclude.topdownmono"]
+
+[[api]]
+module = "uxtheme"
+name = "GetBufferedPaintBits"
+contract = "画素の番地と一行の画素の数を書いて S_OK。BPBF_COMPATIBLEBITMAP は NULL と 0 を書いて E_FAIL、NULL のハンドルは書かずに E_FAIL。最後のエラーは 0。NULL のポインタは最後のエラーを変えずに E_POINTER。"
+unsupported = ["UxthemeCase::UnknownPaintBuffer", "UxthemeCase::UnwritablePaintAnswer"]
+verified = ["bufpaint.golden: null.bits, pointers, bits"]
+
+[[api]]
+module = "uxtheme"
+name = "GetBufferedPaintDC"
+contract = "バッファの DC、NULL のハンドルは 0。最後のエラーは 0。"
+unsupported = ["UxthemeCase::UnknownPaintBuffer"]
+verified = ["bufpaint.golden: null.dc, dc"]
+
+[[api]]
+module = "uxtheme"
+name = "GetBufferedPaintTargetDC"
+contract = "写す先の DC、NULL のハンドルは 0。最後のエラーは 0。"
+unsupported = ["UxthemeCase::UnknownPaintBuffer"]
+verified = ["bufpaint.golden: null.target, target"]
+
+[[api]]
+module = "uxtheme"
+name = "GetBufferedPaintTargetRect"
+contract = "始めたときの四角を書いて S_OK。NULL のハンドルは書かずに E_FAIL。最後のエラーは 0。NULL のポインタは最後のエラーを変えずに E_POINTER。"
+unsupported = ["UxthemeCase::UnknownPaintBuffer", "UxthemeCase::UnwritablePaintAnswer"]
+verified = ["bufpaint.golden: null.area, area"]
 
 [[api]]
 module = "uxtheme"

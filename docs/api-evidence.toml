@@ -1834,16 +1834,76 @@ kani = "user_scroll_set_empty"
 domain = "任意の縦横の範囲と大きさ"
 
 [[check]]
+apis = ["comctl32!ImageList_Add", "comctl32!ImageList_Create", "comctl32!ImageList_SetIconSize"]
+clauses = []
+kani = "imagelist_expanse"
+domain = "8 ビットの枠の数と大きさ"
+
+[[check]]
+apis = ["comctl32!ImageList_Add", "comctl32!ImageList_Create"]
+clauses = []
+kani = "imagelist_room"
+domain = "画像の数が持てる数以下の、任意の数"
+
+[[check]]
+apis = ["comctl32!ImageList_Add", "comctl32!ImageList_Remove", "comctl32!ImageList_SetBkColor", "comctl32!ImageList_Draw", "comctl32!ImageList_DrawEx"]
+clauses = []
+kani = "imagelist_places"
+domain = "8 ビットの番号と大きさ"
+
+[[check]]
+apis = ["comctl32!ImageList_Create", "comctl32!ImageList_Read", "comctl32!ImageList_Destroy", "comctl32!ImageList_GetBkColor", "comctl32!ImageList_GetIconSize", "comctl32!ImageList_GetImageCount", "comctl32!ImageList_GetImageInfo"]
+clauses = []
+kani = "imagelist_handles"
+domain = "任意の 32 ビットの最も大きいハンドルと、並びの無い場合"
+
+[[check]]
+apis = ["comctl32!ImageList_Create", "comctl32!ImageList_SetBkColor", "comctl32!ImageList_Draw", "comctl32!ImageList_DrawEx"]
+clauses = []
+kani = "imagelist_flags"
+domain = "任意の 32 ビットの印と背景の色"
+
+[[check]]
+apis = ["comctl32!ImageList_Draw", "comctl32!ImageList_DrawEx"]
+clauses = []
+kani = "gdi_mixed"
+domain = "5 ビットと 8 ビットの成分の任意の二つの画素と、二つの割合"
+
+[[check]]
+apis = ["comctl32!ImageList_Draw", "comctl32!ImageList_DrawEx"]
+clauses = []
+kani = "imagelist_bench_grown"
+domain = "任意の二つの大きさ"
+
+[[check]]
+apis = ["comctl32!ImageList_Draw", "comctl32!ImageList_DrawEx"]
+clauses = []
+kani = "imagelist_blend_kept"
+domain = "任意の覚えた色表・前の色・割合"
+
+[[check]]
+apis = ["comctl32!ImageList_Draw", "comctl32!ImageList_DrawEx"]
+clauses = []
+kani = "imagelist_inside"
+domain = "0 以上の任意の位置と、任意の大きさと帯"
+
+[[check]]
+apis = ["comctl32!ImageList_Draw", "comctl32!ImageList_DrawEx"]
+clauses = []
+kani = "imagelist_speckled"
+domain = "任意の位置・画素・前の色"
+
+[[check]]
+apis = ["comctl32!ImageList_Draw", "comctl32!ImageList_DrawEx"]
+clauses = []
+kani = "imagelist_ways"
+domain = "任意の印と背景の色"
+
+[[check]]
 apis = ["comctl32!ImageList_GetImageInfo"]
 clauses = []
 kani = "imagelist_cell"
 domain = "16 ビットの番号と 8 ビットの大きさ"
-
-[[check]]
-apis = ["comctl32!ImageList_Read", "comctl32!ImageList_Destroy", "comctl32!ImageList_GetBkColor", "comctl32!ImageList_GetIconSize", "comctl32!ImageList_GetImageCount", "comctl32!ImageList_GetImageInfo"]
-clauses = []
-kani = "imagelist_handles"
-domain = "任意の 32 ビットの最も大きいハンドルと、並びの無い場合"
 
 [[check]]
 apis = ["comctl32!ImageList_Read"]
@@ -8046,6 +8106,36 @@ apis = ["usp10!ScriptRecordDigitSubstitution"]
 clauses = []
 kani = "usp10_digit_substitution"
 domain = "既定のロケールの桁の置き換えの二語"
+
+[[check]]
+apis = ["uxtheme!BeginBufferedPaint", "uxtheme!EndBufferedPaint", "uxtheme!GetBufferedPaintBits", "uxtheme!GetBufferedPaintDC", "uxtheme!GetBufferedPaintTargetDC", "uxtheme!GetBufferedPaintTargetRect"]
+clauses = []
+kani = "buffered_paint_handles"
+domain = "任意の数"
+
+[[check]]
+apis = ["uxtheme!BeginBufferedPaint", "uxtheme!GetBufferedPaintBits"]
+clauses = []
+kani = "buffered_paint_form_and_size"
+domain = "任意の番号と四角"
+
+[[check]]
+apis = ["uxtheme!BufferedPaintClear", "uxtheme!BufferedPaintSetAlpha"]
+clauses = []
+kani = "buffered_paint_change_keeps_the_colour"
+domain = "任意の画素と上の 8 ビット"
+
+[[check]]
+apis = ["uxtheme!BufferedPaintClear", "uxtheme!BufferedPaintSetAlpha"]
+clauses = []
+kani = "buffered_paint_turned_is_not_flat"
+domain = "任意の四角"
+
+[[check]]
+apis = ["uxtheme!BufferedPaintInit", "uxtheme!BufferedPaintUnInit"]
+clauses = []
+kani = "buffered_paint_counts"
+domain = "任意の数"
 
 [[check]]
 apis = ["uxtheme!IsAppThemed", "uxtheme!IsThemeActive", "uxtheme!GetThemeAppProperties"]
