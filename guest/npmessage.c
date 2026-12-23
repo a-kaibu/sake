@@ -244,10 +244,76 @@ static void trades(void) {
     shut(two);
 }
 
+/* パイプの端でないハンドルと、集める数と時間 (他の計算機の端だけのもの)。 */
+static void others(void) {
+    HANDLE wrong[5];
+    HANDLE one;
+    DWORD number = 10;
+    DWORD i;
+    BOOL ok;
+    wrong[0] = NULL;
+    wrong[1] = CreateEventA(NULL, TRUE, FALSE, NULL);
+    wrong[2] = CreateFileA("sake_np.tmp", READ_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
+    wrong[3] = INVALID_HANDLE_VALUE;
+    wrong[4] = CreateFileA("NUL", READ_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
+    put("== others\r\n");
+    for (i = 0; i < 5u; i++) {
+        put_dec(i);
+        put(" ");
+        act("wrong.connect", CONNECT, wrong[i]);
+        act("wrong.disconnect", DISCONNECT, wrong[i]);
+        state("wrong.info", wrong[i]);
+        mode("wrong.mode", wrong[i], 0);
+        trade("wrong.transact", wrong[i], "abc", 3);
+        SetLastError(MARK);
+        ok = SetNamedPipeHandleState(wrong[i], NULL, &number, NULL);
+        say("wrong.collect", ok, GetLastError());
+        end();
+        SetLastError(MARK);
+        ok = SetNamedPipeHandleState(wrong[i], NULL, NULL, NULL);
+        say("wrong.nothing", ok, GetLastError());
+        end();
+    }
+    CloseHandle(wrong[1]);
+    CloseHandle(wrong[2]);
+    CloseHandle(wrong[4]);
+    DeleteFileA("sake_np.tmp");
+    one = server(N, DUPLEX, 0, 1, 64);
+    SetLastError(MARK);
+    ok = SetNamedPipeHandleState(one, NULL, &number, NULL);
+    say("server.collect", ok, GetLastError());
+    end();
+    SetLastError(MARK);
+    ok = GetNamedPipeHandleStateA(one, NULL, NULL, NULL, &number, NULL, 0);
+    say("server.timeout", ok, GetLastError());
+    end();
+    shut(one);
+}
+
+/* 待つ端を、読まれていないものを書いたまま、待たなくする。 */
+static void busy(void) {
+    HANDLE one = server(N, DUPLEX, 0, 1, 64);
+    HANDLE two = client(N, READ_WRITE, 0);
+    put("== busy\r\n");
+    wr("busy.write", two, "abc");
+    mode("busy.nowait", two, NOWAIT);
+    mode("busy.wait", two, 0);
+    mode("busy.other end nowait", one, NOWAIT);
+    rd("busy.read", one, 8);
+    mode("busy.read nowait", two, NOWAIT);
+    wr("busy.write", two, "abc");
+    mode("busy.nowait again", two, NOWAIT);
+    mode("busy.back", two, 0);
+    shut(two);
+    shut(one);
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     messages();
     modes();
     trades();
+    others();
+    busy();
     ExitProcess(42);
 }

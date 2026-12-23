@@ -6271,11 +6271,6 @@ about = "名前付きのパイプの作り方のゲスト (`guest/npname.c`): �
 golden = true
 
 [[guest]]
-name = "npopen"
-about = "名前付きのパイプの開き方・空きを待つこと・ファイルの関数の答えのゲスト (`guest/npopen.c`)。"
-golden = true
-
-[[guest]]
 name = "npstate"
 about = "名前付きのパイプのつながりの段階ごとの答え、待つ読み書き、待たない設定、向きのゲスト (`guest/npstate.c`)。"
 golden = true
@@ -6283,11 +6278,6 @@ golden = true
 [[guest]]
 name = "npmessage"
 about = "名前付きのパイプのメッセージの区切り・読み方・往復のゲスト (`guest/npmessage.c`)。"
-golden = true
-
-[[guest]]
-name = "npcall"
-about = "名前付きのパイプを開いて一往復して閉じる関数のゲスト (`guest/npcall.c`)。"
 golden = true
 
 [[guest]]

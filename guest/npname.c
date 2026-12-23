@@ -188,6 +188,17 @@ static void instances(void) {
     refused("two.client left more", DUPLEX, 0, 5);
     shut(two);
     client(P "sake.b", READ_WRITE, 0);
+    /* 同じ名前の中の順。 */
+    one = server(P "sake.b", DUPLEX, 0, 2, 64);
+    two = server(P "sake.b", DUPLEX, 0, 2, 64);
+    three = client(P "sake.b", READ_WRITE, 0);
+    act("order.first", CONNECT, one);
+    wr("order.write", three, "abc");
+    pk("order.peek", one, 8);
+    pk("order.peek second", two, 8);
+    shut(three);
+    shut(one);
+    shut(two);
 }
 
 void entry(void) {

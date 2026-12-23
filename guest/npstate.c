@@ -246,6 +246,30 @@ static void blocked(void) {
     shut(two);
 }
 
+/* 置いたものの後ろで待つ書き込みは、相手が閉じるか切るときにどう済むか。 */
+static void behind(void) {
+    DWORD i;
+    put("== behind\r\n");
+    for (i = 0; i < 4u; i++) {
+        HANDLE one = server(N, DUPLEX, 0, 1, 16);
+        HANDLE two = client(N, READ_WRITE, 0);
+        BOOL big = i >= 2u;
+        Job *job;
+        wrn("behind.write", two, "0123456789", 10);
+        job = wrn("behind.full", two, "abcdefghijklmnopqrstuvwxyz", big ? 26 : 8);
+        if (i % 2u == 0) {
+            shut(one);
+        } else {
+            act("behind.disconnect", DISCONNECT, one);
+        }
+        later(job, "behind.done");
+        if (i % 2u != 0) {
+            shut(one);
+        }
+        shut(two);
+    }
+}
+
 /* 待たない設定 (PIPE_NOWAIT)。 */
 static void nowait(DWORD way) {
     HANDLE one = server(N, DUPLEX, way | NOWAIT, 1, 16);
@@ -315,6 +339,7 @@ void entry(void) {
     server_states(0);
     server_states(MESSAGE | READ_MESSAGE);
     blocked();
+    behind();
     nowait(0);
     nowait(MESSAGE | READ_MESSAGE);
     one_way(1);

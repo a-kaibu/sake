@@ -109,7 +109,7 @@ pub struct Kernel32 {
     pub(in crate::win) section_records: sync::Records,
     /// 錠・条件変数・一度だけの初期化で待つスレッドの列。
     pub(in crate::win) parking: park::Parking,
-    /// 名前の無いパイプ。
+    /// パイプ (システム全体)。
     pub(in crate::win) pipes: pipe::Pipes,
     /// NUL の装置を指す標準入力の位置 (SetFilePointer が動かすだけで、読み書きは見ない)。
     pub(in crate::win) null_position: u64,
@@ -229,7 +229,7 @@ impl crate::win::ctx::DllState for Kernel32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Kernel32`] の [`crate::win::api::Dll::tables`])。win/kernel32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 77] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 79] = [
     &tempname::APIS,
     &affinity::APIS,
     &child::APIS,
@@ -269,6 +269,8 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 77] = [
     &lock::APIS,
     &lockex::APIS,
     &pipe::APIS,
+    &pipe::control::APIS,
+    &pipe::named::APIS,
     &lstr::APIS,
     &mapping::APIS,
     &memory::APIS,

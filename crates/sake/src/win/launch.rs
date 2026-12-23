@@ -1,7 +1,6 @@
 //! プロセスの起動: 核を作り、実行ファイルのイメージを置いて、最初のスレッドを実行待ちにする。最初のプロセス
 //! ([`Windows::start`]) も、ゲストが作る子のプロセス (`CreateProcessA`) も同じ手順で起動する。
 
-use super::kernel32::pipe::{PipeEnd, duct::{Duct, Side}};
 use kome::{AddrWidth, PageSize, ProcessId};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -104,7 +103,7 @@ impl Windows {
     pub(super) fn standard_input(&mut self, stdin: crate::run::Stdin<'_>) -> Object {
         match stdin {
             crate::run::Stdin::Nul => Object::Null,
-            crate::run::Stdin::Pipe(bytes) => Object::Pipe(PipeEnd { key: self.kernel32.pipes.insert(Duct::ended(bytes)), side: Side::Read }),
+            crate::run::Stdin::Pipe(bytes) => Object::Pipe(self.kernel32.pipes.input(bytes)),
         }
     }
 

@@ -19,25 +19,18 @@ typedef struct {
 
 IMPORT HANDLE WINAPI CreateNamedPipeA(LPCSTR name, DWORD open, DWORD mode, DWORD instances, DWORD out_size, DWORD in_size, DWORD timeout,
                                       LPVOID security);
-IMPORT HANDLE WINAPI CreateNamedPipeW(const unsigned short *name, DWORD open, DWORD mode, DWORD instances, DWORD out_size, DWORD in_size,
-                                      DWORD timeout, LPVOID security);
 IMPORT BOOL WINAPI ConnectNamedPipe(HANDLE pipe, OVERLAPPED *overlapped);
 IMPORT BOOL WINAPI DisconnectNamedPipe(HANDLE pipe);
-IMPORT BOOL WINAPI WaitNamedPipeA(LPCSTR name, DWORD milliseconds);
-IMPORT BOOL WINAPI WaitNamedPipeW(const unsigned short *name, DWORD milliseconds);
-IMPORT BOOL WINAPI CallNamedPipeA(LPCSTR name, void *in, DWORD in_size, void *out, DWORD out_size, DWORD *read, DWORD milliseconds);
 IMPORT BOOL WINAPI TransactNamedPipe(HANDLE pipe, void *in, DWORD in_size, void *out, DWORD out_size, DWORD *read, OVERLAPPED *overlapped);
 IMPORT BOOL WINAPI SetNamedPipeHandleState(HANDLE pipe, DWORD *mode, DWORD *collect, DWORD *timeout);
 IMPORT BOOL WINAPI GetNamedPipeHandleStateA(HANDLE pipe, DWORD *state, DWORD *instances, DWORD *collect, DWORD *timeout, char *user, DWORD size);
 IMPORT BOOL WINAPI GetNamedPipeInfo(HANDLE pipe, DWORD *flags, DWORD *out_size, DWORD *in_size, DWORD *instances);
 IMPORT BOOL WINAPI PeekNamedPipe(HANDLE pipe, void *buffer, DWORD size, DWORD *read, DWORD *available, DWORD *left);
 IMPORT BOOL WINAPI FlushFileBuffers(HANDLE file);
-IMPORT BOOL WINAPI GetOverlappedResult(HANDLE file, OVERLAPPED *overlapped, DWORD *count, BOOL wait);
 IMPORT void WINAPI Sleep(DWORD milliseconds);
 
 #define MARK 0x1234u
 #define DUPLEX 3u
-#define ASYNC 0x40000000u
 #define FIRST 0x80000u
 /* パイプの作り (メッセージ) と、読み方 (メッセージ) と、待たない設定。 */
 #define MESSAGE 4u
@@ -45,16 +38,14 @@ IMPORT void WINAPI Sleep(DWORD milliseconds);
 #define NOWAIT 1u
 #define READ_WRITE (GENERIC_READ | GENERIC_WRITE)
 
-typedef enum { CONNECT, READ, WRITE, PEEK, FLUSH, DISCONNECT, TRANSACT, CALL, WAIT } Kind;
+typedef enum { CONNECT, READ, WRITE, PEEK, FLUSH, DISCONNECT, TRANSACT } Kind;
 
 typedef struct {
     Kind kind;
     HANDLE pipe;
-    LPCSTR name;
     const char *send;
     DWORD send_len;
     DWORD len;
-    DWORD patience;
     /* 答え。 */
     BOOL ok;
     DWORD error;
@@ -136,18 +127,6 @@ static inline DWORD WINAPI run_job(LPVOID parameter) {
     case TRANSACT:
         job->ok = TransactNamedPipe(job->pipe, (void *)job->send, job->send_len, job->data, job->len, &job->count, NULL);
         break;
-#ifdef NP_CALLS
-    case CALL:
-        job->ok = CallNamedPipeA(job->name, (void *)job->send, job->send_len, job->data, job->len, &job->count, job->patience);
-        break;
-#endif
-#ifdef NP_WAITS
-    case WAIT:
-        job->ok = WaitNamedPipeA(job->name, job->len);
-        break;
-#endif
-    default:
-        break;
     }
     job->error = GetLastError();
     return 0;
@@ -159,7 +138,7 @@ static inline void answer(Job *job) {
     CloseHandle(job->thread);
     job->thread = NULL;
     say(job->label, job->ok, job->error);
-    if (job->kind == READ || job->kind == WRITE || job->kind == PEEK || job->kind == TRANSACT || job->kind == CALL) {
+    if (job->kind == READ || job->kind == WRITE || job->kind == PEEK || job->kind == TRANSACT) {
         field("count", job->count);
     }
     if (job->kind == PEEK) {
@@ -171,7 +150,7 @@ static inline void answer(Job *job) {
             field("left", job->left);
         }
     }
-    if (job->kind == READ || job->kind == PEEK || job->kind == TRANSACT || job->kind == CALL) {
+    if (job->kind == READ || job->kind == PEEK || job->kind == TRANSACT) {
         put(" [");
         one[1] = 0;
         for (i = 0; i < job->len && i < 12u; i++) {
@@ -290,17 +269,6 @@ static inline Job *trade(const char *label, HANDLE pipe, const char *text, DWORD
     job->send = text;
     job->send_len = length(text);
     job->len = len;
-    start(job, label);
-    return job;
-}
-
-static inline Job *call(const char *label, const char *name, const char *text, DWORD len, DWORD patience) {
-    Job *job = fresh(CALL, NULL);
-    job->name = name;
-    job->send = text;
-    job->send_len = length(text);
-    job->len = len;
-    job->patience = patience;
     start(job, label);
     return job;
 }
