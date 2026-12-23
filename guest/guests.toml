@@ -3632,6 +3632,12 @@ golden = true
 safeseh = false
 
 [[guest]]
+name = "d3d9reset"
+about = "Direct3D 9 の装置の Reset の答えと、戻る状態のゲスト (`guest/d3d9reset.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
 name = "d3d9query"
 about = "Direct3D 9 のクエリの種類ごとの答えと、隠れた面を数える値のゲスト (`guest/d3d9query.c`)。"
 golden = true
