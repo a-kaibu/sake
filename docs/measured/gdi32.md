@@ -115,6 +115,13 @@ guest/gdiround.golden の 3 ケースは三者一致。さらに角 1..40 x 1..4
 - CreateDIBSection は、幅が 0 以下か高さが 0 なら NULL を返し、ppvBits へ NULL を書き、最後のエラーは変えない。
 - SelectObject(DC, NULL) は NULL を返し、何も選ばず、最後のエラーを変えない。
 
+## W の家族の列挙と CreateFontIndirectExW (guest/fontfamw.golden・fontexw.golden、CI の Windows の 1252 の設定、2026-12-22)
+
+- EnumFontFamiliesW と EnumFontsW は、名前 (空でも) があれば同じ書体を同じ順に渡す。NULL なら、EnumFontsW だけが可変の書体 (Cascadia Code・Cascadia Mono) の形ごとの 4 行も渡す。
+- 1 つ目の引数は 284 バイト (ENUMLOGFONTW)。2 つ目は TrueType なら NEWTEXTMETRICW、他は TEXTMETRICW。
+- DC でないハンドルは ERROR_INVALID_HANDLE で 0。他は最後のエラーを変えない。
+- CreateFontIndirectExW は LOGFONTW の部分だけがフォントを決める。軸の数が 16 を超えれば最後のエラーを変えずに NULL。
+
 ## W 版の書体と文字の関数 (guest/widefont.ja-golden、808、2026-12-21、体験版 47d8)
 
 高さ 64・幅 32・太さ 100・文字集合 DEFAULT_CHARSET・出力の精度 4・品質 PROOF の「ＭＳ ゴシック」を、色の表が白から黒へ並ぶ 8 ビットの DIB に選んで測った。
@@ -225,6 +232,35 @@ guest/gdiround.golden の 3 ケースは三者一致。さらに角 1..40 x 1..4
 - 等幅の面の全角の字の送り幅は、半角の幅を丸めてから 2 倍したもの (17 画素で 18、太字は 19)。どの字を全角とみなすかは既定の ANSI コードページで違う: 932 (808) は CP932 の 2 バイトの字の全て、1252 (CI の Windows、guest/glyphadvance.golden) はそのうち U+0451 まで・U+2160 から U+2312・U+2500 から U+254B・U+3000 を除いたもので、除いた字は em の単位の幅をそのまま丸めた 17 画素。字の形と黒い箱は同じ。
 - U+FF65 (半角の中点) だけは、面のファイルのグリフ (四角) でなく丸い点が返る。808 (932) では MS Gothic・MS PGothic・MS UI Gothic のどれでも、CI の Windows (1252) では MS PGothic は自分の四角 (guest/glyphhash.golden)。Windows が別のフォントの字を使うので、sake は形を答えずに止める。
 - 太さ 700 と 900 は同じ形で、GetTextMetricsA の太さはどちらも 700。
+
+## 文字の幅と文字列の寸法と、フォントの表 (guest/textwide.golden・textspan.golden・texttable.golden、CI の Windows、2026-12-22)
+
+メモリのフォントと、MS Gothic・MS PGothic・MS UI Gothic (太字も) を 32 ビットの DIB に選んで測った。
+
+- 番号の範囲: A の関数は両端の上のバイトが同じ範囲だけ (SHIFTJIS_CHARSET でなければ 0xFF まで)、W の送り幅は 0xFFFF まで、W の ABC は 0xFFFF を超える番号の下の 16 ビット。受け取れない範囲は ERROR_INVALID_PARAMETER。
+- A の番号の上のバイトが 932 の先のバイトなら 2 バイトの字、他は下のバイトだけの字。字の無い番号 (0xA0・0xFD-0xFF・無い組) は U+30FB。
+- GetCharWidthFloatA/W は画素の数の 16 分の 1 の値。GetCharABCWidthsFloatA/W は画素の数のまま。
+- 面に無い字は、メモリのフォントなら 0 番のグリフ。機械のフォントなら、機械につないだ別のフォントの字。
+- GetCharWidthI と GetCharABCWidthsI は、0 個なら DC を見ずに TRUE と FALSE。
+- GetTextExtent の W の関数: 間隔が負でも、幅のある字は 1 画素は進む。空の文字列は DC を見ない。DC でないハンドルの最後のエラーは、ASCII だけの文字列なら ERROR_INVALID_PARAMETER。
+- GetTextExtentExPointW: 最大の幅が負で収まる数の出力先があれば FALSE で最後のエラーは 0。収まる数の出力先が NULL なら最大の幅を見ない。
+- GetFontData の表 0 は面の目録からファイルの終わりまで、表 ttcf は TTC のファイルの全体。表の終わりを過ぎる位置は GDI_ERROR。
+- GetTextFaceW の答えは NUL も数えた長さ。GetTextFaceA は数えない。
+
+## 文字列の描画の選択肢と進み (guest/textoutw.golden・textoutg.golden・textoutp.golden・textpace.golden・textpaceb.golden、CI の Windows、2026-12-22)
+
+- 矩形が NULL の ETO_OPAQUE と ETO_CLIPPED は無いのと同じ。矩形の角の順は問わない。
+- 進みの列は文字の幅を取り替え、SetTextCharacterExtra は列の進みにも足す。描画の進みは、足した値が正なら和、0 以下なら元の幅 (寸法の関数の「1 画素は進む」とは違う)。
+- ETO_PDY は横と上への組。不透明の背景は一番上の行から一番下の行までで、右へ 1 画素広い。列が NULL の ETO_PDY は何もせず FALSE。
+- TA_CENTER は幅の半分だけ左へ動かし、奇数の幅は大きい方の半分。
+- TA_UPDATECP は ETO_PDY の縦の和も現在の位置に足す。
+- 空でない文字列を描くと最後のエラーは 0。ETO_GLYPH_INDEX・ETO_IGNORELANGUAGE・ETO_PDY では変えない。
+
+### 重なる文字の濃さ
+
+- Windows の ClearType は、画素の三色の濃さを、横に並ぶ五つの標本の組の灯りの数 a・b・c・d・e (0 から 2) から決まる (a + b + c, b + c + d, c + d + e) の 115 通りの表で持つ。
+- 負の進みで重なる文字は、描く順に、色ごとに濃さを足して 6 で止め、表に無い組は、三色の差の二乗の和の最も小さい組 (同じなら赤・緑・青の順に濃さの小さい組) に寄せる。
+- 測った 211 通りの和の全てと、三つ以上の文字の重なりの全ての画素がこの規則と合う。115 の組のうち (2, 4, 2) と (2, 4, 3) も、12 の大きさで測った画素に現れた。
 
 ## 斜体のドロップアウト
 

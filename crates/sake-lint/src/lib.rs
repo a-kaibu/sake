@@ -142,6 +142,7 @@ mod shared_libraries;
 mod surface_caps;
 mod session;
 mod size;
+mod ship;
 mod ssa;
 mod ssa_ops;
 #[cfg(test)]

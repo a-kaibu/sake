@@ -163,6 +163,19 @@ pub struct StackSizes<A = u32> {
     pub commit: A,
 }
 
+impl StackSizes<u64> {
+    /// 32 ビットの大きさ。
+    ///
+    /// # 契約
+    /// - 拒む: 32 ビットに収まらない大きさなら `None` (取れる所が無い)
+    /// - 後: 同じ大きさ @test(sake::guests x64call::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(StackSizes<u64>) -> Option<StackSizes>)]
+    #[must_use]
+    pub fn narrowed(self) -> Option<StackSizes> {
+        Some(StackSizes { reserve: u32::try_from(self.reserve).ok()?, commit: u32::try_from(self.commit).ok()? })
+    }
+}
+
 /// 実行ファイルの求める Windows の版 (MajorSubsystemVersion・MinorSubsystemVersion)。Windows はこの版で、古い
 /// アプリケーションに見せる値を替える。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -187,7 +200,8 @@ pub struct Image<A: Width = u32> {
     pub subsystem: u16,
     /// 求める Windows の版。
     pub subsystem_version: SubsystemVersion,
-    /// 望む基底以外へ配置できるか (再配置の情報が取り除かれていない)。
+    /// 望む基底以外へ配置できるか (再配置の情報を取り除いた印 IMAGE_FILE_RELOCS_STRIPPED が無い。印も再配置の表も無いイメージは、直す
+    /// 番地が無いだけで、Windows はどこへでも置く)。
     pub relocatable: bool,
     /// IMAGE_DLLCHARACTERISTICS_DYNAMIC_BASE の印があるか (Windows は印のあるイメージの再配置を、写しのもとの側で済ませる)。
     pub dynamic_base: bool,
@@ -557,7 +571,7 @@ fn parse_image<A: Width>(file: &[u8], dll: bool) -> Result<Image<A>, PeError> {
         stack: opt.stack,
         subsystem: opt.subsystem,
         subsystem_version: opt.subsystem_version,
-        relocatable: characteristics & 1 == 0 && directory(DIR_RELOC).is_some(),
+        relocatable: characteristics & 1 == 0,
         dynamic_base: opt.dll_characteristics & DYNAMIC_BASE != 0,
         handlers,
         functions,

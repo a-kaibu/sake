@@ -13,6 +13,7 @@
 # - codepage: sake (実ホスト) を動かす ANSI コードページ (既定は CI の Windows の 1252。cargo test が golden と比べる実行と同じ)。
 # - file: 実機と sake で動かすときの実行ファイルの名前 (既定 <name>.exe)。
 # - safeseh: false なら /SAFESEH:NO で link する (SEH のハンドラを積むゲスト。sake-lint の guest-seh)。
+# - machine: 実行ファイルの CPU。"x86" (既定) か "x64" (PE32+)。
 # - language: 源の言語。"c" (既定)、"c++" (例外は throw だけが起こすと見る。cl.exe の /EHsc)、"c++-asynchronous" (CPU の例外なども
 #   catch (...) で受ける。/EHa)。
 # - gui: true なら GUI のサブシステムで link する (コンソールの窓を作らない。起こし直した子のコンソールの窓が前面を取ると、
@@ -6255,3 +6256,74 @@ golden = true
 name = "pipedup"
 about = "パイプの端と NUL を写したときの数え方と、それらの情報・時刻・CancelIo のゲスト (`guest/pipedup.c`)。"
 golden = true
+
+[[guest]]
+name = "x64call"
+about = "x64 (PE32+) から Win32 の関数を呼ぶ縦断シナリオのゲスト (`guest/x64call.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64stop"
+about = "x64 から、32 ビットの関数へ写せない使い方と例外を一つだけ行うゲスト (`guest/x64stop.c`)。"
+machine = "x64"
+
+[[guest]]
+name = "textwide"
+about = "文字の幅と ABC の幅を、A と W の文字の範囲とグリフの番号で、メモリのフォントと MS ゴシックの三つの面から読むゲスト (`guest/textwide.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "textspan"
+about = "UTF-16 の文字列の幅と高さと、最大の幅に収まる字の数を、メモリのフォントと MS ゴシックの三つの面から読むゲスト (`guest/textspan.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "texttable"
+about = "フォントのファイルの表・字の範囲・グリフの番号・文字集合・名前を、メモリのフォントと MS ゴシックの三つの面から読むゲスト (`guest/texttable.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "textoutw"
+about = "UTF-16 の文字列の描画 ExtTextOutW と TextOutW の答えと画素と現在の位置を、メモリのフォントと DC でないハンドルで読むゲスト (`guest/textoutw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "textoutg"
+about = "UTF-16 の文字列の描画 ExtTextOutW と TextOutW の答えと画素と現在の位置を、MS ゴシックの面で読むゲスト (`guest/textoutg.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "textoutp"
+about = "UTF-16 の文字列の描画 ExtTextOutW と TextOutW の答えと画素と現在の位置を、文字ごとに幅の違う MS P ゴシックと太字の MS UI Gothic の面で読むゲスト (`guest/textoutp.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "textpace"
+about = "文字ごとの進みの列と縦の進みと文字の間隔の組で描く画素と現在の位置を、メモリのフォントと MS ゴシックの面に ExtTextOutW と ExtTextOutA で描いて読むゲスト (`guest/textpace.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "textpaceb"
+about = "文字ごとの進みの列と縦の進みと文字の間隔の組で描く画素と現在の位置を、太字の MS UI Gothic の面に ExtTextOutW と ExtTextOutA で描いて読むゲスト (`guest/textpaceb.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "fontfamw"
+about = "書体の家族の列挙の W の二つの関数 EnumFontFamiliesW と EnumFontsW のゲスト (`guest/fontfamw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "fontexw"
+about = "ENUMLOGFONTEXDVW から論理フォントを作る CreateFontIndirectExW のゲスト (`guest/fontexw.c`)。"
+golden = true
+codepage = 1252
