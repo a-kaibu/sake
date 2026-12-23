@@ -85,7 +85,8 @@ struct Tier<'a> {
     chain: u32,
     /// 速い経路の表の項目の番地の局所変数 ([`crate::fast`])。
     entry: u32,
-    /// レジスタ 8 つ (番号の順) のうち、最後の statepoint が入口の値のまま残すもの。どの周の入口でも
+    /// レジスタ 8 つ (番号の順) のうち、最後の statepoint が入口の値のまま残すもの (領域では、どの命令の後も残すもの:
+    /// [`entry::Untouched`])。どの周の入口でも
     /// 記憶の値と同じなので、その値で抜けるときは記憶へ書き戻さない (EFLAGS は書き方 [`flags_write`] が決める)。
     kept: [bool; 8],
     /// `env.flags` の関数の番号 ([`Head::flags`])。
