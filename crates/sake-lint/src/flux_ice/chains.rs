@@ -143,17 +143,7 @@ fn after_arguments(rest: &str) -> Option<&str> {
 fn filtered_twice(line: &str) -> bool {
     let Some((_, chain)) = line.split_once(".iter()") else { return false };
     chain.match_indices(".filter(").any(|(at, mark)| {
-        let mut open = 1_usize;
-        let rest = chain.get(at.saturating_add(mark.len())..).unwrap_or("");
-        let closing = rest.char_indices().find_map(|(at, letter)| {
-            match letter {
-                '(' => open = open.saturating_add(1),
-                ')' => open = open.saturating_sub(1),
-                _ => {}
-            }
-            (open == 0).then_some(at)
-        });
-        closing.and_then(|at| rest.get(at..)).is_some_and(|after| after.starts_with(").filter("))
+        chain.get(at.saturating_add(mark.len())..).and_then(after_arguments).is_some_and(|after| after.starts_with(".filter("))
     })
 }
 
