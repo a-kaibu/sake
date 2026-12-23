@@ -14,7 +14,8 @@ use crate::win::dxbc::assemble;
 use crate::win::error::WinError;
 use crate::win::ole32::com::S_OK;
 
-use super::container::{Chunk, Container, open};
+use sake_shader::container::{Chunk, Container};
+use super::container::{content, open};
 use super::part::{Part, Tag, part, settable, stripped};
 use super::{D3dcompiler, blob};
 
@@ -69,7 +70,7 @@ pub(super) fn give(ctx: &mut Ctx<'_, '_, D3dcompiler>, out: Va, bytes: &[u8]) ->
 fn give_container(ctx: &mut Ctx<'_, '_, D3dcompiler>, api: &'static str, from: &Container, chunks: &[Chunk], added: Option<(Tag, Vec<u8>)>, out: Va) -> Result<Reply, End> {
     let mut contents = Vec::new();
     for chunk in chunks {
-        match from.content(ctx, api, *chunk)? {
+        match content(from, ctx, api, *chunk)? {
             Ok(content) => contents.push((chunk.tag, content)),
             Err(reply) => return Ok(reply),
         }
@@ -102,7 +103,7 @@ fn take_part(ctx: &mut Ctx<'_, '_, D3dcompiler>, api: &'static str, (data, size,
         None => Ok(Reply::Return(INVALID_CALL)),
         Some(Part::Raw(tag)) => {
             let Some(chunk) = container.find(&[tag]) else { return Ok(Reply::Return(E_FAIL)) };
-            match container.content(ctx, api, chunk)? {
+            match content(&container, ctx, api, chunk)? {
                 Ok(content) => give(ctx, out, &content),
                 Err(reply) => Ok(reply),
             }

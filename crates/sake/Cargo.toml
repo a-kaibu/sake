@@ -22,6 +22,7 @@ sake-crt.workspace = true
 sake-core.workspace = true
 sake-pe.workspace = true
 sake-raster.workspace = true
+sake-shader.workspace = true
 sake-cpu.workspace = true
 sake-win16.workspace = true
 sake-x64.workspace = true

@@ -16,7 +16,7 @@ pub mod ddraw;
 pub mod d3dcompiler;
 pub mod d2d1;
 pub mod d3dx9;
-mod dxbc;
+use sake_shader::dxbc;
 pub mod dinput;
 pub mod dinput8;
 mod opengl32;

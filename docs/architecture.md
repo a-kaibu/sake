@@ -30,9 +30,10 @@ sake は、32 ビットの Windows の実行ファイルを、kome (komodaru/kom
 | `sake-win16` | 16 ビットの Windows の実行ファイル (NE) の読み取り (セグメント・再配置・入口・名前・資源) と、局所ヒープ、16 ビットと 32 ビットのハンドル・構造体・メッセージの対応。OS・ホスト・kome を知らない純粋な計算 | `flux-rs` |
 | `sake-win64` | x64 の Windows の例外が使う、スタックの巻き戻し (.pdata・.xdata) の計算。OS・ホスト・kome を知らない | `flux-rs`、`sake-isa`、`sake-x64` |
 | `sake-ssa` | Guest SSA: 基本ブロックの値・メモリの作用・statepoint、持ち上げ、実行、簡約、翻訳の検証の問い | `flux-rs`、`sake-arm64`、`sake-cpu`、`sake-isa`、`sake-x64` |
+| `sake-shader` | シェーダーのバイトコードの解析と HLSL の前処理。バイト列だけを見る | `flux-rs`、`sake-cpu`、`sake-mem`、`proptest` (feature が選ぶときだけ) |
 | `sake-pe` | PE (exe・DLL の形式) の解析。バイト列だけを見る | `flux-rs`、`kome`、`sake-mem`、`sake-win64`、`proptest` (feature が選ぶときだけ)、`sake-crt` (feature が選ぶときだけ) |
 | `sake-raster` | 画素と 3D の描画の純粋な計算。ゲストの状態もホストも持たない | `flux-rs`、`libm`、`sake-cpu`、`sake-mem`、`proptest` (feature が選ぶときだけ) |
-| `sake` | Windows Personality、ローダ、実行統括、ホストの境界 | `flux-rs`、`kome`、`libm`、`md-5`、`sake-core`、`sake-cpu`、`sake-crt`、`sake-gl`、`sake-guestmem`、`sake-image`、`sake-isa`、`sake-mem`、`sake-meter`、`sake-mpeg1`、`sake-pe`、`sake-raster`、`sake-win16`、`sake-win64`、`sake-x64`、`sha1`、`sha2`、`zerocopy`、`linkme` (feature が選ぶときだけ)、`proptest` (feature が選ぶときだけ)、`sake-testkit` (feature が選ぶときだけ)、`sake-unit-macros` (feature が選ぶときだけ) |
+| `sake` | Windows Personality、ローダ、実行統括、ホストの境界 | `flux-rs`、`kome`、`libm`、`md-5`、`sake-core`、`sake-cpu`、`sake-crt`、`sake-gl`、`sake-guestmem`、`sake-image`、`sake-isa`、`sake-mem`、`sake-meter`、`sake-mpeg1`、`sake-pe`、`sake-raster`、`sake-shader`、`sake-win16`、`sake-win64`、`sake-x64`、`sha1`、`sha2`、`zerocopy`、`linkme` (feature が選ぶときだけ)、`proptest` (feature が選ぶときだけ)、`sake-testkit` (feature が選ぶときだけ)、`sake-unit-macros` (feature が選ぶときだけ) |
 | `sake-unit` | sake の単体試験を、一度だけ作った sake のライブラリから走らせる試験の実行ファイル (変えた所だけの試験) | `sake` |
 | `sake-unit-macros` | sake の単体試験を、試験の実行ファイルでなくライブラリの中に集める `#[test]`。sake の feature `unit` だけが使う | (なし) |
 | `sake-host-fake` | 制御できるホスト: 時刻は仮想で、完了の遅れ・部分結果・失敗・取消の扱い・重複通知を指定できる。試験と数のゲートが渡す | `flux-rs`、`kome`、`sake` |
