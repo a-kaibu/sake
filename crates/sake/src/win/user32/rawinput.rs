@@ -14,7 +14,7 @@ use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::cases::{InputCase, User32Case};
 use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
+use crate::win::error::{Side, WinError};
 use crate::win::user32::input::raw::{HEADER_LEN, KEYBOARD_DEVICE, MOUSE_DEVICE, Raw, Registering, TYPE_KEYBOARD, TYPE_MOUSE, registering};
 use crate::win::user32::{Hwnd, User};
 
@@ -71,7 +71,7 @@ fn get_raw_input_device_list(ctx: &mut Ctx<'_, '_, User>, (list, count, size): (
     }
     let room = match abi::read_value::<u32>(ctx.process(), ctx.env(), Va::new(count)).or_fault()? {
         Ok(room) => room,
-        Err(fault) => return ctx.fail(WinError::of_buffer(fault), FAILED),
+        Err(fault) => return ctx.fail(WinError::of_buffer(fault, Side::Caught), FAILED),
     };
     if list == 0 || room < HELD {
         abi::write_u32(ctx.process(), ctx.env(), Va::new(count), HELD).or_unsupported(API, User32Case::UnwritableOut)?;

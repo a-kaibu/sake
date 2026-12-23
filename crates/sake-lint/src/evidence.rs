@@ -35,6 +35,7 @@ pub(crate) const GOLDEN_RULE: Rule = Rule {
         |repo| repo.edit(SAKE_WINDOWS_SH, |text| text.replace("run_on_sake 0 1 \"${alone[@]}\" || failed=1\n", "")),
         |repo| repo.edit(GUESTS_SH, |text| text.replace("export PYTHONUTF8=1\n", "")),
         |repo| repo.edit(WINDOWS_SH, |text| text.replace("windows-guests.sh\"\n", "windows-guests.sh\"\ncargo build -q --release -p sake-cli &\n")),
+        |repo| repo.edit(WINDOWS_SH, |text| text.replace("left=()\n    wait\n", "left=()\n")),
         |repo| repo.edit(SAKE_WINDOWS_SH, |text| text.replace("local root=\"target/sake-guest-$worker\"", "local root=\"$out\"")),
         |repo| repo.edit(SAKE_WINDOWS_SH, |text| text.replace(" --measured-font-list", "")),
         |repo| repo.edit(GUEST_BIN, |text| text.replace("put(BUILT, &format!(\"{}.exe\", guest.name), dir)?;", "")),
@@ -181,7 +182,7 @@ pub(crate) fn golden_on_windows(repo: &Repo, report: &mut Report) {
     if !TIMER_CALLS.iter().all(|call| repo.text(WINDOWS_SH).contains(call)) {
         report.add(WINDOWS_SH, 1, "timeBeginPeriod を呼ぶゲストの測りの前と、記録と違った測りの直後に、時計の割り込みが既定の間隔であることを確かめていない (他のプロセスが細かくしている間は既定の分解能を測れない)");
     }
-    if repo.text(WINDOWS_SH).lines().any(|line| line.ends_with(" &")) || !SEPARATE.iter().all(|step| repo.text(SAKE_WINDOWS_SH).contains(step)) {
+    if repo.text(WINDOWS_SH).lines().any(|line| line.ends_with(" &") && line != FIRST_INPUTS) || !repo.text(WINDOWS_SH).contains(FIRST_WAITED) || !SEPARATE.iter().all(|step| repo.text(SAKE_WINDOWS_SH).contains(step)) {
         report.add(SAKE_WINDOWS_SH, 1, format!("並べて動かす sake の組が自分の写し (C:\\) を持たないか、実機の比較の後ろで他のものを走らせる: {SEPARATE:?}"));
     }
     if !repo.text(SAKE_WINDOWS_SH).contains(MEASURED_LIST) {
@@ -274,6 +275,9 @@ const IME_CALLS: [&str; 3] = [
 const LAST_SHOWN: &str = "spi400";
 /// 記録の、IME の状態の窓を出す設定 (SPI_GETSHOWIMEUI) が 1 の行。
 const IME_SHOWN: &str = "get.0x0000006e=0x00000001 error=0x000004d2 words: 0x00000001";
+/// 実機のジョブが裏で動かすものは、出力を比べない初めの二つのゲストだけで、比べ始める前に待つ。
+const FIRST_INPUTS: &str = "    done > target/first-inputs.codes &";
+const FIRST_WAITED: &str = "finish_first_inputs() {\n    local name left=()\n    wait\n";
 /// 並べて動かすものが互いに乱さないための手順: 実機の時刻を測る間は他のものを走らせず、sake の組は自分の写しで動かし、時刻を測るゲストは
 /// 他の組が終わってから動かす。
 const SEPARATE: [&str; 4] = ["local root=\"target/sake-guest-$worker\"\n", "\"$(exe_of \"$name\" \"$root\")\" --fonts", "if [[ \"$name\" =~ $timed ]]; then alone+=(\"$name\"); else together+=(\"$name\"); fi\n", "\ndone\nrun_on_sake 0 1 \"${alone[@]}\" || failed=1\n"];

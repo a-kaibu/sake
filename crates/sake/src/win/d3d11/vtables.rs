@@ -7,7 +7,7 @@ mod context;
 
 pub use self::context::ID3D11DEVICECONTEXT2;
 use super::context::{annotation_begin, annotation_end, annotation_mark, annotation_status, get_device};
-use super::create::{create_buffer, create_texture2d, create_texture3d};
+use super::create::{create_buffer, create_texture1d, create_texture2d, create_texture3d};
 use super::device::{check_counter, check_counter_info, create_counter, get_creation_flags, get_device_removed_reason, get_exception_mode, get_feature_level, get_immediate_context, set_exception_mode};
 use super::features::check_feature_support;
 use super::formats::{check_format_support, check_multisample_quality_levels};
@@ -41,7 +41,7 @@ pub static ID3D11DEVICE3: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11Device3::AddRef", add_ref)),
         Slot::Api(api!(D3d11, "ID3D11Device3::Release", drop_reference)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateBuffer", create_buffer)),
-        Slot::Missing("ID3D11Device3::CreateTexture1D"),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateTexture1D", create_texture1d)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateTexture2D", create_texture2d)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateTexture3D", create_texture3d)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateShaderResourceView", create_shader_resource_view)),
@@ -121,6 +121,25 @@ pub static ID3D11BUFFER: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11Buffer::SetEvictionPriority", set_eviction_priority)),
         Slot::Api(api!(D3d11, "ID3D11Buffer::GetEvictionPriority", get_eviction_priority)),
         Slot::Api(api!(D3d11, "ID3D11Buffer::GetDesc", resource_desc)),
+    ],
+};
+
+/// ID3D11Texture1D。
+pub static ID3D11TEXTURE1D: Interface = Interface {
+    module: crate::win::api::Dll::D3d11,
+    name: "ID3D11Texture1D",
+    slots: &[
+        Slot::Api(api!(D3d11, "ID3D11Texture1D::QueryInterface", query_interface)),
+        Slot::Api(api!(D3d11, "ID3D11Texture1D::AddRef", add_ref)),
+        Slot::Api(api!(D3d11, "ID3D11Texture1D::Release", drop_reference)),
+        Slot::Api(api!(D3d11, "ID3D11Texture1D::GetDevice", get_device)),
+        Slot::Api(api!(D3d11, "ID3D11Texture1D::GetPrivateData", get_private_data)),
+        Slot::Api(api!(D3d11, "ID3D11Texture1D::SetPrivateData", set_private_data)),
+        Slot::Api(api!(D3d11, "ID3D11Texture1D::SetPrivateDataInterface", set_private_data_interface)),
+        Slot::Api(api!(D3d11, "ID3D11Texture1D::GetType", resource_type)),
+        Slot::Api(api!(D3d11, "ID3D11Texture1D::SetEvictionPriority", set_eviction_priority)),
+        Slot::Api(api!(D3d11, "ID3D11Texture1D::GetEvictionPriority", get_eviction_priority)),
+        Slot::Api(api!(D3d11, "ID3D11Texture1D::GetDesc", resource_desc)),
     ],
 };
 

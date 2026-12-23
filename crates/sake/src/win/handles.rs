@@ -14,6 +14,20 @@ use crate::svc::files::FileKey;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Handle(pub u32);
 
+/// スレッドのハンドルが指すスレッドと、ハンドルの権利。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ThreadRef {
+    /// スレッド ID。
+    pub id: u32,
+    /// 開いたときに得た権利 (THREAD_*)。
+    pub access: u32,
+}
+
+impl ThreadRef {
+    /// 全ての権利 (THREAD_ALL_ACCESS)。作った者のハンドルが持つ。
+    pub const ALL_ACCESS: u32 = 0x001F_FFFF;
+}
+
 /// ハンドルが指すもの。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Object {
@@ -27,8 +41,8 @@ pub enum Object {
     File(FileKey),
     /// イベント。
     Event(ObjectId),
-    /// スレッド (スレッド ID で引く)。
-    Thread(u32),
+    /// スレッド (スレッド ID で引く) と、ハンドルの権利。
+    Thread(ThreadRef),
     /// mutex。
     Mutex(super::kernel32::mutex::MutexKey),
     /// セマフォ (数が残りの数の kome の合図)。

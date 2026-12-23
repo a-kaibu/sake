@@ -43,7 +43,7 @@ const LCMAP_SORTKEY: u32 = 0x400;
 ///
 /// 篩型で絞らない: 順の三つの値は列挙で決まる
 #[flux_rs::sig(fn(Ordering) -> u32{v: 1 <= v && v <= 3})]
-const fn cstr(order: Ordering) -> u32 {
+pub(super) const fn cstr(order: Ordering) -> u32 {
     match order {
         Ordering::Less => 1,
         Ordering::Equal => 2,

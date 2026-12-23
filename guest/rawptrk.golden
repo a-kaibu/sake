@@ -1,0 +1,178 @@
+rawptrk: start
+GetDateFormatA.moment raised=0xc0000005 write=0x00000000 at=0x00001000 kept
+GetDateFormatA.format raised=0xc0000005 write=0x00000000 at=0xffff0000 kept
+GetDateFormatA.out raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+GetDateFormatA.out.small raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+GetDateFormatA.out.zero result=0x00000004 error=0x000004d2 kept
+GetDateFormatA.moment_and_format raised=0xc0000005 write=0x00000000 at=0x00002000 kept
+GetDateFormatA.format_and_out raised=0xc0000005 write=0x00000000 at=0x00002000 kept
+GetDateFormatA.moment.bad_flags result=0x00000000 error=0x000003ec kept
+GetDateFormatA.moment.bad_locale result=0x00000000 error=0x00000057 kept
+GetDateFormatA.format.bad_locale result=0x00000000 error=0x00000057 kept
+GetDateFormatA.moment.negative result=0x00000000 error=0x00000057 kept
+GetDateFormatA.format.guard raised=0x80000001 write=0x00000000 at=guarded kept
+GetDateFormatA.out.guard raised=0x80000001 write=0x00000001 at=guarded kept
+GetTimeFormatA.moment raised=0xc0000005 write=0x00000000 at=0x00001008 kept
+GetTimeFormatA.format raised=0xc0000005 write=0x00000000 at=0xffff0000 kept
+GetTimeFormatA.out raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+GetTimeFormatA.out.small raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+GetTimeFormatA.out.zero result=0x00000004 error=0x000004d2 kept
+GetTimeFormatA.moment_and_format raised=0xc0000005 write=0x00000000 at=0x00002000 kept
+GetTimeFormatA.format_and_out raised=0xc0000005 write=0x00000000 at=0x00002000 kept
+GetTimeFormatA.moment.bad_flags result=0x00000000 error=0x000003ec kept
+GetTimeFormatA.moment.bad_locale result=0x00000000 error=0x00000057 kept
+GetTimeFormatA.format.bad_locale result=0x00000000 error=0x00000057 kept
+GetTimeFormatA.moment.negative result=0x00000000 error=0x00000057 kept
+GetTimeFormatA.format.guard raised=0x80000001 write=0x00000000 at=guarded kept
+GetTimeFormatA.out.guard raised=0x80000001 write=0x00000001 at=guarded kept
+GetLongPathNameA.name raised=0xc0000005 write=0x00000000 at=0x00001000 kept
+GetLongPathNameA.out raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+GetLongPathNameA.out.small result=0x00000002 error=0x000004d2 kept
+GetLongPathNameA.both raised=0xc0000005 write=0x00000000 at=0x00001000 kept
+GetLongPathNameA.name.guard raised=0x80000001 write=0x00000000 at=guarded kept
+GetLongPathNameA.out.guard raised=0x80000001 write=0x00000001 at=guarded kept
+GetShortPathNameA.name raised=0xc0000005 write=0x00000000 at=0x00001000 kept
+GetShortPathNameA.out raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+GetShortPathNameA.out.small result=0x00000002 error=0x000004d2 kept
+GetShortPathNameA.both raised=0xc0000005 write=0x00000000 at=0x00001000 kept
+GetShortPathNameA.name.guard raised=0x80000001 write=0x00000000 at=guarded kept
+GetShortPathNameA.out.guard raised=0x80000001 write=0x00000001 at=guarded kept
+SearchPathA.places raised=0xc0000005 write=0x00000000 at=0x00001000 kept
+SearchPathA.name raised=0xc0000005 write=0x00000000 at=0x00001000 kept
+SearchPathA.extension raised=0xc0000005 write=0x00000000 at=0x00001000 kept
+SearchPathA.out raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+SearchPathA.part raised=0xc0000005 write=0x00000001 at=0x00001000 written
+SearchPathA.part.missing nonzero=0x00000000 error=0x00000002 kept
+SearchPathA.places_and_name raised=0xc0000005 write=0x00000000 at=0x00002000 kept
+SearchPathA.extension.missing raised=0xc0000005 write=0x00000000 at=0x00001000 kept
+NeedCurrentDirectoryForExePathA.name raised=0xc0000005 write=0x00000000 at=0x00001000 kept
+GetDateFormatW.moment raised=0xc0000005 write=0x00000000 at=0x00001000 kept
+GetDateFormatW.format raised=0xc0000005 write=0x00000000 at=0xffff0000 kept
+GetDateFormatW.out raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+GetDateFormatW.out.small result=0x00000000 error=0x0000007a kept
+GetDateFormatW.out.zero result=0x00000004 error=0x000004d2 kept
+GetDateFormatW.moment_and_format raised=0xc0000005 write=0x00000000 at=0x00002000 kept
+GetDateFormatW.format_and_out raised=0xc0000005 write=0x00000000 at=0x00002000 kept
+GetDateFormatW.moment.bad_flags result=0x00000000 error=0x000003ec kept
+GetDateFormatW.moment.bad_locale result=0x00000000 error=0x00000057 kept
+GetDateFormatW.format.bad_locale result=0x00000000 error=0x00000057 kept
+GetDateFormatW.moment.negative result=0x00000000 error=0x00000057 kept
+GetDateFormatW.format.guard raised=0x80000001 write=0x00000000 at=guarded kept
+GetDateFormatW.out.guard raised=0x80000001 write=0x00000001 at=guarded kept
+GetTimeFormatW.moment raised=0xc0000005 write=0x00000000 at=0x00001008 kept
+GetTimeFormatW.format raised=0xc0000005 write=0x00000000 at=0xffff0000 kept
+GetTimeFormatW.out raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+GetTimeFormatW.out.small result=0x00000000 error=0x0000007a kept
+GetTimeFormatW.out.zero result=0x00000004 error=0x000004d2 kept
+GetTimeFormatW.moment_and_format raised=0xc0000005 write=0x00000000 at=0x00002000 kept
+GetTimeFormatW.format_and_out raised=0xc0000005 write=0x00000000 at=0x00002000 kept
+GetTimeFormatW.moment.bad_flags result=0x00000000 error=0x000003ec kept
+GetTimeFormatW.moment.bad_locale result=0x00000000 error=0x00000057 kept
+GetTimeFormatW.format.bad_locale result=0x00000000 error=0x00000057 kept
+GetTimeFormatW.moment.negative result=0x00000000 error=0x00000057 kept
+GetTimeFormatW.format.guard raised=0x80000001 write=0x00000000 at=guarded kept
+GetTimeFormatW.out.guard raised=0x80000001 write=0x00000001 at=guarded kept
+GetLongPathNameW.name raised=0xc0000005 write=0x00000000 at=0x00001000 kept
+GetLongPathNameW.out raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+GetLongPathNameW.out.small result=0x00000002 error=0x000004d2 kept
+GetLongPathNameW.both raised=0xc0000005 write=0x00000000 at=0x00001000 kept
+GetLongPathNameW.name.guard raised=0x80000001 write=0x00000000 at=guarded kept
+GetLongPathNameW.out.guard raised=0x80000001 write=0x00000001 at=guarded kept
+GetShortPathNameW.name raised=0xc0000005 write=0x00000000 at=0x00001000 kept
+GetShortPathNameW.out raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+GetShortPathNameW.out.small result=0x00000002 error=0x000004d2 kept
+GetShortPathNameW.both raised=0xc0000005 write=0x00000000 at=0x00001000 kept
+GetShortPathNameW.name.guard raised=0x80000001 write=0x00000000 at=guarded kept
+GetShortPathNameW.out.guard raised=0x80000001 write=0x00000001 at=guarded kept
+SearchPathW.places raised=0xc0000005 write=0x00000000 at=0x00001000 kept
+SearchPathW.name raised=0xc0000005 write=0x00000000 at=0x00001000 kept
+SearchPathW.extension raised=0xc0000005 write=0x00000000 at=0x00001000 kept
+SearchPathW.out raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+SearchPathW.part raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+SearchPathW.part.missing raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+SearchPathW.places_and_name raised=0xc0000005 write=0x00000000 at=0x00002000 kept
+SearchPathW.extension.missing raised=0xc0000005 write=0x00000000 at=0x00001000 kept
+NeedCurrentDirectoryForExePathW.name raised=0xc0000005 write=0x00000000 at=0x00001000 kept
+GetTempFileNameW.directory raised=0xc0000005 write=0x00000000 at=0x00001000 kept
+GetTempFileNameW.prefix raised=0xc0000005 write=0x00000000 at=0x00001000 written
+GetTempFileNameW.out raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+GetTempFileNameW.directory_and_prefix raised=0xc0000005 write=0x00000000 at=0x00001000 kept
+GetTempFileNameW.out.guard raised=0x80000001 write=0x00000001 at=guarded kept
+GetProcessPriorityBoost.out raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+GetProcessPriorityBoost.out.bad_handle result=0x00000000 error=0x00000006 kept
+GetProcessPriorityBoost.out.guard raised=0x80000001 write=0x00000001 at=guarded kept
+GetProcessTimes.created raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+GetProcessTimes.exited raised=0xc0000005 write=0x00000001 at=0x00001000 written
+GetProcessTimes.kernel raised=0xc0000005 write=0x00000001 at=0x00001000 written
+GetProcessTimes.user raised=0xc0000005 write=0x00000001 at=0x00001000 written
+GetProcessTimes.all raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+GetProcessTimes.all.bad_handle result=0x00000000 error=0x00000006 kept
+GetThreadPriorityBoost.out raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+GetThreadPriorityBoost.out.bad_handle result=0x00000000 error=0x00000006 kept
+GetThreadPriorityBoost.out.guard raised=0x80000001 write=0x00000001 at=guarded kept
+GetThreadTimes.created raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+GetThreadTimes.exited raised=0xc0000005 write=0x00000001 at=0x00001000 written
+GetThreadTimes.kernel raised=0xc0000005 write=0x00000001 at=0x00001000 written
+GetThreadTimes.user raised=0xc0000005 write=0x00000001 at=0x00001000 written
+GetThreadTimes.all raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+GetThreadTimes.all.bad_handle result=0x00000000 error=0x00000006 kept
+GetSystemTimes.idle raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+GetSystemTimes.kernel raised=0xc0000005 write=0x00000001 at=0x00001000 written
+GetSystemTimes.user raised=0xc0000005 write=0x00000001 at=0x00001000 written
+GetSystemTimes.all raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+SetThreadErrorMode.old raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+SetThreadErrorMode.old.bad_mode result=0x00000000 error=0x00000057 kept
+SetThreadErrorMode.old.guard raised=0x80000001 write=0x00000001 at=guarded kept
+SetThreadStackGuarantee.bytes raised=0xc0000005 write=0x00000000 at=0x00001000 kept
+GetCurrentThreadStackLimits.low raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+GetCurrentThreadStackLimits.high raised=0xc0000005 write=0x00000001 at=0x00001000 written
+GetCurrentThreadStackLimits.both raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+LCIDToLocaleName.out raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+LCIDToLocaleName.out.small raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+LocaleNameToLCID.name raised=0xc0000005 write=0x00000000 at=0x00001000 kept
+GetSystemDefaultLocaleName.out raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+CompareStringOrdinal.one raised=0xc0000005 write=0x00000000 at=0x00001000 kept
+CompareStringOrdinal.two raised=0xc0000005 write=0x00000000 at=0x00001000 kept
+CompareStringOrdinal.one.to_end raised=0xc0000005 write=0x00000000 at=0x00001000 kept
+CompareStringOrdinal.one.empty result=0x00000001 error=0x000004d2 kept
+CompareStringOrdinal.both raised=0xc0000005 write=0x00000000 at=0x00001000 kept
+CheckNameLegalDOS8Dot3A.name raised=0xc0000005 write=0x00000000 at=0x00001000 kept
+CheckNameLegalDOS8Dot3A.legal raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+CheckNameLegalDOS8Dot3A.spaces raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+CheckNameLegalDOS8Dot3A.oem raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+CheckNameLegalDOS8Dot3A.oem_and_spaces raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+CheckNameLegalDOS8Dot3W.name raised=0xc0000005 write=0x00000000 at=0x00001000 kept
+CheckNameLegalDOS8Dot3W.legal raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+CheckNameLegalDOS8Dot3W.spaces raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+CheckNameLegalDOS8Dot3W.oem raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+GetTimeZoneInformationForYear.zone raised=0xc0000005 write=0x00000000 at=0x00001000 kept
+GetTimeZoneInformationForYear.out raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+SystemTimeToTzSpecificLocalTime.zone raised=0xc0000005 write=0x00000000 at=0x00001000 kept
+SystemTimeToTzSpecificLocalTime.from raised=0xc0000005 write=0x00000000 at=0x00001000 kept
+SystemTimeToTzSpecificLocalTime.to raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+SystemTimeToTzSpecificLocalTime.zone_and_from raised=0xc0000005 write=0x00000000 at=0x00002000 kept
+TzSpecificLocalTimeToSystemTime.zone raised=0xc0000005 write=0x00000000 at=0x00001000 kept
+TzSpecificLocalTimeToSystemTime.from raised=0xc0000005 write=0x00000000 at=0x00001000 kept
+TzSpecificLocalTimeToSystemTime.to raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+TzSpecificLocalTimeToSystemTime.zone_and_from raised=0xc0000005 write=0x00000000 at=0x00002000 kept
+GetDynamicTimeZoneInformation.out raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+GetSystemTimePreciseAsFileTime.out raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+ReadProcessMemory.from result=0x00000000 error=0x0000012b kept
+ReadProcessMemory.to result=0x00000000 error=0x0000012b kept
+ReadProcessMemory.count raised=0xc0000005 write=0x00000001 at=0x00001000 written
+ReadProcessMemory.both result=0x00000000 error=0x0000012b kept
+ReadProcessMemory.from.guard result=0x00000000 error=0x0000012b kept
+ReadProcessMemory.kernel result=0x00000000 error=0x0000012b kept
+WriteProcessMemory.to result=0x00000000 error=0x000003e6 kept
+WriteProcessMemory.from result=0x00000000 error=0x0000012b kept
+WriteProcessMemory.count raised=0xc0000005 write=0x00000001 at=0x00001000 written
+WriteProcessMemory.to.guard result=0x00000000 error=0x0000012b kept
+WriteProcessMemory.kernel result=0x00000000 error=0x00000057 kept
+GetSystemDefaultLocaleName.null.four result=0x00000000 error=0x0000007a kept
+GetSystemDefaultLocaleName.null.five raised=0xc0000005 write=0x00000001 at=0x00000000 kept
+GetSystemDefaultLocaleName.null.six raised=0xc0000005 write=0x00000001 at=0x00000000 kept
+GetSystemDefaultLocaleName.null.negative result=0x00000000 error=0x00000057 kept
+GetSystemDefaultLocaleName.out.five raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+VirtualQueryEx.out result=0x00000000 error=0x000003e6 kept
+VirtualProtectEx.old result=0x00000000 error=0x000003e6 kept
+rawptrk: end

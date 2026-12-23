@@ -35,7 +35,7 @@ const fn current_pseudo(handle: u32) -> bool {
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn close_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
+pub(super) fn close_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
     if current_pseudo(handle) {
         return Ok(Reply::Return(TRUE));
     }
@@ -101,8 +101,8 @@ pub(super) fn close(ctx: &mut Ctx<'_, '_, Kernel32>, handle: Handle, object: Obj
         // 子のプロセスとスレッドの終了の知らせは、ハンドルごとに保持した。
         Object::ChildProcess(child) => ctx.env().kernel.release_object(process, child.exit)?,
         Object::ChildThread(child) => ctx.env().kernel.release_object(process, child.exit)?,
-        Object::Thread(id) => {
-            let last = ctx.parts().1.records.close(id).or(Err(state("スレッドのハンドルの数")))?;
+        Object::Thread(thread) => {
+            let last = ctx.parts().1.records.close(thread.id).or(Err(state("スレッドのハンドルの数")))?;
             needs::release_exit(ctx, last)?;
         }
     }
