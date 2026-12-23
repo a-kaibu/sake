@@ -106,3 +106,7 @@
 - 他は ProgID。大文字と小文字を区別しない。Shell.Explorer は Shell.Explorer.2 (8856F961-…) と同じ。無い ProgID・終わりに空白のある
   ProgID・波括弧の無い GUID は 0 の GUID を書いて CO_E_CLASSSTRING (golden には入れていない。sake は測っていない ProgID を止める)
 - 最後のエラーは、プロセスで最初に ProgID を引いたときだけ ERROR_NO_TOKEN (0x3F0)。OLE を初期化しているかによらず、二度目からは変えない
+
+## 最後の CoUninitialize の最後のエラー (comlast.golden、windows-2025)
+
+- oleaut32.dll を読み込んでいなければ ERROR_MOD_NOT_FOUND (0x7E)、読み込んでいれば 0。読み込んでいる間に一度でも終わらせれば、oleaut32.dll を放した後も 0。

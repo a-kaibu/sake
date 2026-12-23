@@ -128,19 +128,17 @@ pub(super) fn inked(ctx: &mut Ctx<'_, '_, Windowscodecs>) -> Result<(), End> {
 ///
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
-/// - 後: プロセスで初めてで user32 が無ければ、最後のエラーはその初期化の残す ERROR_SXS_KEY_NOT_FOUND。他は変えない @test(sake::guests wicdeeds::the_default_host_matches_windows) @test(sake::guests wicmods::the_default_host_matches_windows)
+/// - 後: user32 が先に読み込まれていなければ、最後のエラーはその初期化の残す値。他は変えない @test(sake::guests wicdeeds::the_default_host_matches_windows) @test(sake::guests wicmods::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: 引数は無い
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>) -> Result<(), End>)]
 pub(super) fn bitmap(ctx: &mut Ctx<'_, '_, Windowscodecs>) -> Result<(), End> {
-    if ctx.core().deeds.done(Deed::ImagingBitmap) {
-        return Ok(());
+    match needs::bitmap_pixels(ctx)? {
+        Some(left) => ctx.set_last_error(left),
+        None => Ok(()),
     }
-    let present = needs::present(ctx, "user32");
-    ctx.parts().1.deeds.mark(Deed::ImagingBitmap);
-    if present { Ok(()) } else { ctx.set_last_error(WinError::SXS_KEY_NOT_FOUND) }
 }
 
 /// プロセスの最後の CoUninitialize の後の windowscodecs。

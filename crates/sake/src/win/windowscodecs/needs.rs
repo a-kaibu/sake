@@ -33,6 +33,20 @@ pub(super) fn present(ctx: &Ctx<'_, '_, Windowscodecs>, stem: &str) -> bool {
     ctx.view().table_present(stem)
 }
 
+/// IWICBitmap の画素を読むか据え付けるために、user32 を遅れて読み込む。
+///
+/// # 契約
+/// - 拒む: [`crate::win::Windows::load_late`] の拒むもの
+/// - 後: user32 が先に読み込まれていれば `None`、他は user32 の初期化が最後のエラーに書く値 @test(sake::guests wicdeeds::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`crate::win::Windows::load_late`] の失敗
+///
+/// 篩型で絞らない: 整数を受け取らず返さない
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>) -> Result<Option<WinError>, End>)]
+pub(super) fn bitmap_pixels(ctx: &mut Ctx<'_, '_, Windowscodecs>) -> Result<Option<WinError>, End> {
+    ctx.whole().0.load_late("IWICBitmap::CopyPixels", "user32", Deed::ImagingBitmap)
+}
+
 /// プロセスのヒープから、0 で埋めた `size` バイトのブロックを取る (画素の置き場)。
 ///
 /// # 契約

@@ -2,9 +2,9 @@
 //!
 //! 一緒に読み込まれる DLL の初期化が残す値なので、先に読み込まれている DLL で変わる。808 で、35 個の DLL の全ての二つの組を、新しい
 //! プロセスで順に読み込んで測った (guest/loadpairs.golden)。後から足した七つも、その 35 個との組を同じに測った
-//! (guest/loaddx.golden)。d2d1 と dwrite も同じ (guest/loadd2d.golden)。d3dcompiler_47 は CI の Windows で
-//! 同じに測った (guest/loadd3dc.golden)。d3d12 も同じ (guest/loadd12set.golden)。x3daudio1_7 と xaudio2_8 と xaudio2_9 と msimg32 と windowscodecs も同じ (guest/loadwic.golden・guest/loadaudio.golden・guest/loadimg.golden)。
-//! comdlg32 も同じ (guest/loadcdlg.golden)。
+//! (guest/loaddx.golden)。d2d1 と dwrite も同じ (guest/loadd2d.golden)。d3dcompiler_47 (guest/loadd3dc.golden)、d3d12 (guest/loadd12set.golden)、x3daudio1_7・xaudio2_8・
+//! xaudio2_9 (guest/loadaudio.golden)、msimg32 (guest/loadimg.golden)、windowscodecs (guest/loadwic.golden)、crypt32・imagehlp・rpcrt4 (guest/loadnet.golden)、dnsapi
+//! (guest/loaddns.golden)、comdlg32 (guest/loadcdlg.golden) は CI の Windows で同じに測った。
 //!
 //! 遅れて読み込む関数の「初めての呼び出しだけが変える最後のエラー」も、この値で決まる (guest/delaymods.golden): 要る DLL が先に
 //! 読み込まれていれば変わらない ([`Windows::load_late`])。
@@ -90,24 +90,24 @@ impl Witness {
 /// `dll` を読み込んだ後の最後のエラーの決まり方。
 ///
 /// # 契約
-/// - 後: 808 で測った決まり方。kernel32 はどのプロセスにもあるので変えない @test(sake::guests loadpairs::the_default_host_matches_windows) @test(sake::guests loadd2d::the_default_host_matches_windows) @test(sake::guests loadcdlg::the_default_host_matches_windows) @test(sake::guests loadwic::the_default_host_matches_windows) @test(sake::guests loadd3dc::the_default_host_matches_windows) @test(sake::guests loadd12set::the_default_host_matches_windows) @test(sake::guests loadimg::the_default_host_matches_windows) @test(sake::guests loadaudio::the_default_host_matches_windows) @test(sake::guests xinput::the_default_host_matches_windows) @test(sake::guests xinputoff::the_default_host_matches_windows)
+/// - 後: 808 で測った決まり方。kernel32 はどのプロセスにもあるので変えない @test(sake::guests loadpairs::the_default_host_matches_windows) @test(sake::guests loadd2d::the_default_host_matches_windows) @test(sake::guests loadcdlg::the_default_host_matches_windows) @test(sake::guests loadwic::the_default_host_matches_windows) @test(sake::guests loadd3dc::the_default_host_matches_windows) @test(sake::guests loadd12set::the_default_host_matches_windows) @test(sake::guests loadimg::the_default_host_matches_windows) @test(sake::guests loadaudio::the_default_host_matches_windows) @test(sake::guests loadnet::the_default_host_matches_windows) @test(sake::guests loaddns::the_default_host_matches_windows) @test(sake::guests smallload::the_default_host_matches_windows) @test(sake::guests xinput::the_default_host_matches_windows) @test(sake::guests xinputoff::the_default_host_matches_windows)
 const fn rule(dll: Dll) -> Left {
     match dll {
-        Dll::Advapi32 | Dll::Appcore | Dll::Avrt | Dll::Hid | Dll::Kernel32 | Dll::Psapi | Dll::Usp10 | Dll::Version | Dll::Xaudio2_8 | Dll::Xinput9_1_0 => Left::Kept,
+        Dll::Advapi32 | Dll::Appcore | Dll::Avrt | Dll::Hid | Dll::Kernel32 | Dll::Psapi | Dll::Rpcrt4 | Dll::Usp10 | Dll::Version | Dll::Xaudio2_8 | Dll::Xinput9_1_0 => Left::Kept,
         Dll::Combase | Dll::Dinput => Left::Always(WinError::FILE_NOT_FOUND),
         Dll::Dwrite => Left::Always(WinError::INSUFFICIENT_BUFFER),
         Dll::Comctl32 => Left::Always(WinError::MOD_NOT_FOUND),
-        Dll::D2d1 | Dll::D3d11 | Dll::D3d12 | Dll::D3d8 | Dll::D3d9 | Dll::Dinput8 | Dll::Dsound | Dll::Dxgi | Dll::Mpr | Dll::Msacm32 | Dll::Quartz | Dll::Uxtheme | Dll::Windowscodecs | Dll::Winmm | Dll::Xaudio2_9 | Dll::Xinput1_3 => Left::Always(WinError::SUCCESS),
+        Dll::D2d1 | Dll::D3d11 | Dll::D3d12 | Dll::D3d8 | Dll::D3d9 | Dll::Dinput8 | Dll::Dnsapi | Dll::Dsound | Dll::Dxgi | Dll::Mpr | Dll::Msacm32 | Dll::Quartz | Dll::Uxtheme | Dll::Windowscodecs | Dll::Winmm | Dll::Xaudio2_9 | Dll::Xinput1_3 => Left::Always(WinError::SUCCESS),
         Dll::D3dx9 | Dll::Msimg32 | Dll::X3daudio1_7 => Left::Without(Witness::User32, WinError::SXS_KEY_NOT_FOUND, None),
         Dll::Ddraw => Left::Without(Witness::Dxgi, WinError::SUCCESS, None),
         Dll::Gdi32 | Dll::Imm32 | Dll::User32 | Dll::Xinput1_4 => Left::Always(WinError::SXS_KEY_NOT_FOUND),
         Dll::Msvfw32 => Left::Without(Witness::Winmm, WinError::SUCCESS, Some(WinError::MOD_NOT_FOUND)),
         Dll::Ole32 => Left::Without(Witness::Oleaut32, WinError::MOD_NOT_FOUND, Some(WinError::SUCCESS)),
         Dll::Oleaut32 => Left::Always(WinError::ENVVAR_NOT_FOUND),
-        Dll::D3dcompiler | Dll::Shcore | Dll::Shlwapi | Dll::Winhttp | Dll::Ws2_32 => Left::Without(Witness::Ucrtbase, WinError::SUCCESS, None),
+        Dll::Crypt32 | Dll::D3dcompiler | Dll::Imagehlp | Dll::Shcore | Dll::Shlwapi | Dll::Winhttp | Dll::Ws2_32 => Left::Without(Witness::Ucrtbase, WinError::SUCCESS, None),
         Dll::Shell32 => Left::Shell,
         Dll::Gdiplus => Left::Gdiplus,
-        Dll::Wtsapi32 => Left::Without(Witness::Combase, WinError::FILE_NOT_FOUND, None),
+        Dll::Msdmo | Dll::Wtsapi32 => Left::Without(Witness::Combase, WinError::FILE_NOT_FOUND, None),
         Dll::Comdlg32 => Left::Dialog,
         // sake の表は互換層だけの関数。
         Dll::Sake => Left::Unmeasured,
@@ -122,7 +122,7 @@ const fn rule(dll: Dll) -> Left {
 fn named_rule(stem: &str) -> Option<Left> {
     match stem {
         "ksproxy.ax" => Some(Left::Always(WinError::SUCCESS)),
-        "ksuser" | "msdmo" => Some(Left::Without(Witness::Combase, WinError::FILE_NOT_FOUND, None)),
+        "ksuser" => Some(Left::Without(Witness::Combase, WinError::FILE_NOT_FOUND, None)),
         "d3dx9_43" => Some(Left::Without(Witness::User32, WinError::SXS_KEY_NOT_FOUND, None)),
         "olepro32" => Some(Left::Olepro),
         _ => None,
