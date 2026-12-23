@@ -1,11 +1,11 @@
 """Kani の証明 (crates/*/src/**/proofs.rs) とゲストの C の証明 (guest/crt/proofs/*.c、Kani に同梱の CBMC) を全て確かめる。
 
-- crate ごとに cargo kani を一度だけ動かし、証明を JOBS 個並べて解く。証明ごとに呼ぶと、そのたびに crate 全体を
+- crate ごとに、全ての証明を一度にコンパイルし、続けて JOBS 個並べて解く。証明ごとに呼ぶと、そのたびに crate 全体を
   コンパイルし直す (sake では一つ約 10 秒。証明が 200 を超えると、解く時間よりコンパイルの時間が長くなっていた)。
 - どの証明を走らせたかは cargo kani の記録 (--export-json) から読み、ソースにある証明と過不足なく同じで、全て成功した
   ことを確かめる。画面の文は読まない。
 - `kani.py BASE` は、BASE からの変更を通る証明だけを解く (affected.py)。どの証明がどの関数を通るかの表 (KANI_MAP) は、毎朝の
-  run が `kani.py map OUT` で、証明ごとに作った検査の対象から作る。C の証明は guest/crt を変えたときだけ解く。
+  run が `kani.py map OUT` で、証明ごとに作った検査の対象から作る。C の証明は、取り込む C のファイルのどれかを変えたときだけ解く。
 - `kani.py build` は、証明を解かずに crate ごとに一つの証明をコンパイルする。main の run がその途中結果を残し、PR は依存と変えていない
   crate を作り直さない (手元で 35 秒が 12 秒になる)。
 - 証明の検証条件と範囲は docs/proofs.tsv。範囲の書かれていない証明があれば、走らせる前に落とす。
@@ -31,8 +31,10 @@ LIMIT = 300
 # 同時に解く証明の数。CI の runner は 4 CPU・16 GB で、重い証明が重なると合わせて 10 GB ほど使う。一つで 4 GB を超える証明は
 # 同じ表を何度も引かない式に直す (日本語の一バイトの写しは、写し方ごとに表を引いて 6.9 GB 使っていた)。
 JOBS = 4
-# 一つのプロセス (コンパイラか、一つの証明を解く cbmc) のアドレス空間の上限 (バイト)。超えた証明は、runner ごと落とさずに自分の名前で失敗する。
+# 一つの証明を解く cbmc のアドレス空間の上限 (バイト)。超えた証明は、runner ごと落とさずに自分の名前で失敗する。
 ROOM = 6 << 30
+# コンパイラのアドレス空間の上限。解く前に一つだけで動く。sake の 1,500 個の証明を一度に作ると 9 GB (一つだけでも 4.5 GB) 使う。
+COMPILER_ROOM = 12 << 30
 PROOF = "#[kani::proof]"
 C_PROOF = "/* cbmc::proof */"
 
@@ -77,6 +79,26 @@ def c_proofs(root):
             found[match[1]] = path
     require(found, "C の証明が一つも見つからない")
     return found
+
+
+def included(path):
+    """C のファイル `path` と、そこから辿って取り込む全てのファイル。"""
+    found, left = set(), [path.resolve()]
+    while left:
+        path = left.pop()
+        if path not in found:
+            found.add(path)
+            left += [(path.parent / name).resolve() for name in re.findall(r'^\s*#\s*include\s+"([^"]+)"', path.read_text(encoding="utf-8"), re.M)]
+    return found
+
+
+def concerned(root, files, c):
+    """C の証明 `c` のうち、変えたファイル `files` (リポジトリからの道) を取り込むもの。確かめ方を変えたら全て。"""
+    if "scripts/ci/kani.py" in files:
+        return c
+    changed = {(root / name).resolve() for name in files}
+    touched = {path for path in set(c.values()) if included(path) & changed}
+    return {name: path for name, path in c.items() if path in touched}
 
 
 def read_ledger(text):
@@ -160,14 +182,17 @@ def only(names):
     return ["--exact", *(part for name in names for part in ("--harness", name))]
 
 
-def bounded():
-    """子のプロセスのアドレス空間を ROOM までにする。"""
-    resource.setrlimit(resource.RLIMIT_AS, (ROOM, ROOM))
+def bounded(room=ROOM):
+    """子のプロセスのアドレス空間を `room` までにする。"""
+    resource.setrlimit(resource.RLIMIT_AS, (room, room))
 
 
 def run_rust(package, names, every):
     # 一部の証明だけなら、その名前を一度の呼び出しに並べる (証明ごとに呼ぶと、そのたびに crate 全体をコンパイルし直す)。
     picked = [] if every else only(names)
+    made = subprocess.run([*command(package), *picked, "--only-codegen"], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False,
+                          preexec_fn=lambda: bounded(COMPILER_ROOM))
+    require(made.returncode == 0, f"{package} の証明をコンパイルできない\n{made.stdout[-20000:]}")
     with tempfile.TemporaryDirectory() as scratch:
         receipt = Path(scratch) / "receipt.json"
         done = subprocess.run(
@@ -218,8 +243,8 @@ def main(base):
     same([name.rsplit("::", 1)[1] for names in rust.values() for name in names] + list(c), ledger, f"ソースの証明と {LEDGER}")
     change = affected.Change(base) if base else None
     wanted = affected.select_proofs(change, affected.read_map(ROOT / affected.KANI_MAP), harnesses(ROOT)) if change else None
-    if change and not affected.matches(change, r"^(?:guest/crt/|scripts/ci/kani\.py$)"):
-        c = {}
+    if change:
+        c = concerned(ROOT, change.files, c)
     times = {}
     for package, every in sorted(rust.items()):
         names = [name for name in every if wanted is None or f"{package} {name}" in wanted]
@@ -251,5 +276,5 @@ if __name__ == "__main__":
                 main("".join(sys.argv[1:]))
             case _:
                 sys.exit("使い方: kani.py [BASE] | build | map OUT")
-    except (OSError, ValueError, KeyError) as error:
+    except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
         sys.exit(f"FAILED    {error}")
