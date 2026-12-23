@@ -1,7 +1,7 @@
 """全 API について kikizake の条項と sake の実装の検査を別々に表示する。"""
 
 import argparse
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 import re
@@ -184,9 +184,14 @@ def lint(current, previous):
         if old is None:
             continue
         for kind, names in old.coverage().items():
-            kept = {identity(kind, name) for name in now[kind]}
-            for name in sorted(names):
-                if identity(kind, name) not in kept:
+            # 一致する検査を先に対応させる。改名も一対一で対応させ、同じ関数名の別の検査を
+            # 何度も使って消えた検査を埋め合わせない。
+            renamed = Counter(identity(kind, name) for name in now[kind] - names)
+            for name in sorted(names - now[kind]):
+                key = identity(kind, name)
+                if renamed[key]:
+                    renamed[key] -= 1
+                else:
                     errors.append(f"{api}: {kind} の登録が消えた ({name})")
     if errors:
         raise ValueError("docs/api-evidence.toml の検査不足\n" + "\n".join(errors))

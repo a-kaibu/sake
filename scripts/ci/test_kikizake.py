@@ -138,6 +138,19 @@ class ApiCoverage(unittest.TestCase):
             after["win!A"].checks.pop(0)
             api_evidence.lint(after, self.before)
 
+    def test_same_named_guest_checks_cannot_replace_each_other(self):
+        one = "sake::guests gdipconv::the_default_host_matches_windows"
+        two = "sake::guests gdipdeep::the_default_host_matches_windows"
+        replacement = "sake::guests renamed::the_default_host_matches_windows"
+        api = "gdiplus!GdipBitmapGetPixel"
+        old = {api: api_evidence.Api(("contract",), checks=[{"test": one, "clauses": []}, {"test": two, "clauses": []}])}
+        for kept in ([one], [replacement]):
+            new = {api: api_evidence.Api(("contract",), checks=[{"test": name, "clauses": []} for name in kept])}
+            with self.assertRaisesRegex(ValueError, "test の登録が消えた"):
+                api_evidence.lint(new, old)
+        renamed = {api: api_evidence.Api(("contract",), checks=[{"test": one, "clauses": []}, {"test": replacement, "clauses": []}])}
+        api_evidence.lint(renamed, old)
+
     def test_invalid_evidence_fails_before_comparison(self):
         original = self.docs["api-evidence.toml"]
         for old, new in [("win!A", "win!unknown"), ("first", "absent"), ("test_a", "absent"),
