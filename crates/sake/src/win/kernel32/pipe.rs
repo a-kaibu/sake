@@ -25,7 +25,8 @@ use crate::win::kernel32::park::signal_of;
 use crate::win::{Core, Pending, Reply, state};
 
 pub mod duct;
-use self::duct::{Done, Duct, Side, Work};
+pub(super) use self::duct::Side;
+use self::duct::{Done, Duct, Work};
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [

@@ -96,11 +96,11 @@ event name [Local\] open=0x00000000 error=0x0000007b create=0x00000000 error=0x0
 event name [Global\] open=0x00000000 error=0x0000007b create=0x00000000 error=0x0000007b
 event name [a\] open=0x00000000 error=0x00000003 create=0x00000000 error=0x00000003
 event name [e9] open=0x00000000 error=0x00000002 create=0x00000001 error=0x00000000
-event name [Local\Local\X] open=0x00000000 error=0x00000003 create=0x00000000 error=0x00000003
-event name [Local\Global\X] open=0x00000000 error=0x00000003 create=0x00000000 error=0x00000003
-event name [Global\Local\X] open=0x00000000 error=0x00000003 create=0x00000000 error=0x00000003
+event name [Local\Local\X] open=0x00000000 error=0x00000002 create=0x00000001 error=0x00000000
+event name [Local\Global\X] open=0x00000000 error=0x00000002 create=0x00000001 error=0x00000000
+event name [Global\Local\X] open=0x00000000 error=0x00000002 create=0x00000001 error=0x00000000
 event name [Global\a\X] open=0x00000000 error=0x00000003 create=0x00000000 error=0x00000003
-event name [Local\\X] open=0x00000000 error=0x00000003 create=0x00000000 error=0x00000003
+event name [Local\\X] open=0x00000000 error=0x0000007b create=0x00000000 error=0x0000007b
 event name [(null)] open=0x00000000 error=0x00000057 create=0x00000001 error=0x00000000
 event long=0x00000100 create=0x00000001 error=0x00000000 open=0x00000000 error=0x00000002
 event long=0x00000101 create=0x00000001 error=0x00000000 open=0x00000000 error=0x00000002
@@ -207,11 +207,11 @@ semaphore name [Local\] open=0x00000000 error=0x0000007b create=0x00000000 error
 semaphore name [Global\] open=0x00000000 error=0x0000007b create=0x00000000 error=0x0000007b
 semaphore name [a\] open=0x00000000 error=0x00000003 create=0x00000000 error=0x00000003
 semaphore name [e9] open=0x00000000 error=0x00000002 create=0x00000001 error=0x00000000
-semaphore name [Local\Local\X] open=0x00000000 error=0x00000003 create=0x00000000 error=0x00000003
-semaphore name [Local\Global\X] open=0x00000000 error=0x00000003 create=0x00000000 error=0x00000003
-semaphore name [Global\Local\X] open=0x00000000 error=0x00000003 create=0x00000000 error=0x00000003
+semaphore name [Local\Local\X] open=0x00000000 error=0x00000002 create=0x00000001 error=0x00000000
+semaphore name [Local\Global\X] open=0x00000000 error=0x00000002 create=0x00000001 error=0x00000000
+semaphore name [Global\Local\X] open=0x00000000 error=0x00000002 create=0x00000001 error=0x00000000
 semaphore name [Global\a\X] open=0x00000000 error=0x00000003 create=0x00000000 error=0x00000003
-semaphore name [Local\\X] open=0x00000000 error=0x00000003 create=0x00000000 error=0x00000003
+semaphore name [Local\\X] open=0x00000000 error=0x0000007b create=0x00000000 error=0x0000007b
 semaphore name [(null)] open=0x00000000 error=0x00000057 create=0x00000001 error=0x00000000
 semaphore long=0x00000100 create=0x00000001 error=0x00000000 open=0x00000000 error=0x00000002
 semaphore long=0x00000101 create=0x00000001 error=0x00000000 open=0x00000000 error=0x00000002
@@ -318,11 +318,11 @@ mutex name [Local\] open=0x00000000 error=0x0000007b create=0x00000000 error=0x0
 mutex name [Global\] open=0x00000000 error=0x0000007b create=0x00000000 error=0x0000007b
 mutex name [a\] open=0x00000000 error=0x00000003 create=0x00000000 error=0x00000003
 mutex name [e9] open=0x00000000 error=0x00000002 create=0x00000001 error=0x00000000
-mutex name [Local\Local\X] open=0x00000000 error=0x00000003 create=0x00000000 error=0x00000003
-mutex name [Local\Global\X] open=0x00000000 error=0x00000003 create=0x00000000 error=0x00000003
-mutex name [Global\Local\X] open=0x00000000 error=0x00000003 create=0x00000000 error=0x00000003
+mutex name [Local\Local\X] open=0x00000000 error=0x00000002 create=0x00000001 error=0x00000000
+mutex name [Local\Global\X] open=0x00000000 error=0x00000002 create=0x00000001 error=0x00000000
+mutex name [Global\Local\X] open=0x00000000 error=0x00000002 create=0x00000001 error=0x00000000
 mutex name [Global\a\X] open=0x00000000 error=0x00000003 create=0x00000000 error=0x00000003
-mutex name [Local\\X] open=0x00000000 error=0x00000003 create=0x00000000 error=0x00000003
+mutex name [Local\\X] open=0x00000000 error=0x0000007b create=0x00000000 error=0x0000007b
 mutex name [(null)] open=0x00000000 error=0x00000057 create=0x00000001 error=0x00000000
 mutex long=0x00000100 create=0x00000001 error=0x00000000 open=0x00000000 error=0x00000002
 mutex long=0x00000101 create=0x00000001 error=0x00000000 open=0x00000000 error=0x00000002
@@ -429,11 +429,11 @@ timer name [Local\] open=0x00000000 error=0x0000007b create=0x00000000 error=0x0
 timer name [Global\] open=0x00000000 error=0x0000007b create=0x00000000 error=0x0000007b
 timer name [a\] open=0x00000000 error=0x00000003 create=0x00000000 error=0x00000003
 timer name [e9] open=0x00000000 error=0x00000002 create=0x00000001 error=0x00000000
-timer name [Local\Local\X] open=0x00000000 error=0x00000003 create=0x00000000 error=0x00000003
-timer name [Local\Global\X] open=0x00000000 error=0x00000003 create=0x00000000 error=0x00000003
-timer name [Global\Local\X] open=0x00000000 error=0x00000003 create=0x00000000 error=0x00000003
+timer name [Local\Local\X] open=0x00000000 error=0x00000002 create=0x00000001 error=0x00000000
+timer name [Local\Global\X] open=0x00000000 error=0x00000002 create=0x00000001 error=0x00000000
+timer name [Global\Local\X] open=0x00000000 error=0x00000002 create=0x00000001 error=0x00000000
 timer name [Global\a\X] open=0x00000000 error=0x00000003 create=0x00000000 error=0x00000003
-timer name [Local\\X] open=0x00000000 error=0x00000003 create=0x00000000 error=0x00000003
+timer name [Local\\X] open=0x00000000 error=0x0000007b create=0x00000000 error=0x0000007b
 timer name [(null)] open=0x00000000 error=0x00000057 create=0x00000001 error=0x00000000
 timer long=0x00000100 create=0x00000001 error=0x00000000 open=0x00000000 error=0x00000002
 timer long=0x00000101 create=0x00000001 error=0x00000000 open=0x00000000 error=0x00000002
@@ -468,21 +468,44 @@ ansi long=0x00000101 1:0 0:2 1:0
 ansi long=0x00000102 1:0 0:2 1:0
 ansi long=0x00000103 1:0 0:2 1:0
 ansi long=0x00000104 1:0 0:2 1:0
-ansi long=0x00000105 0:206 0:206 0:206
-ansi long=0x00000106 0:206 0:206 0:206
-ansi long=0x00000107 0:206 0:206 0:206
-order semaphore= 0:3 0:87
+ansi long=0x00000105 1:0 0:2 1:0
+ansi long=0x00000106 1:0 0:2 1:0
+ansi long=0x00000107 1:0 0:2 1:0
+ansi long=0x00000108 1:0 0:2 1:0
+ansi long=0x00000114 1:0 0:2 1:0
+ansi long=0x00000120 1:0 0:2 1:0
+order semaphore= 0:87 0:87
 order flags= 0:87 0:87 0:87
-order existing= 0:87 0:87 0:6 0:6
+order existing= 0:87 0:87 0:1314 0:6
+order audit= 0:1314 0:2 0:3 0:123 0:87
+nested [Local\Local\SakeSyncNest] 1:0 1:-
+nested [Local\Global\SakeSyncNest] 1:0 1:-
+nested [Global\Local\SakeSyncNest] 1:0 1:-
+nested [Global\Global\SakeSyncNest] 1:0 1:-
+nested [SakeSyncNest] 1:0 1:-
+nested [Local\Local\] 0:123
+nested [Local\Global\] 0:123
+nested [Local\Local\\X] 0:123
+nested [Local\Local\a\X] 0:3
+nested [Local\a\\X] 0:3
+nested [a\\X] 0:3
+nested [Local\local\X] 0:3
 other null 0:6 0:6
 other unknown 0:6 0:6
-other thread synchronize 0:6 0:6
+other thread synchronize 0:5 0:5
 other thread suspend 0:6 0:6
-other process synchronize 0:6 0:6
+other process synchronize 0:5 0:5
 other process create thread 0:6 0:6
 other file write 0:6 0:6
-other file read 0:6 0:6
+other file read 0:5 0:5
 other mapping 0:6 0:6
+other pipe read 0:5 0:5
+other pipe write 0:6 0:6
+other change 0:5 0:5
+other port 0:6 0:6
+other snapshot 0:6 0:6
+other token query 0:5 0:5
+other token duplicate 0:6 0:6
 inherit none made=1 error=0 flags=0
 inherit event made=1 error=0 flags=1
 inherit semaphore made=1 error=0 flags=1

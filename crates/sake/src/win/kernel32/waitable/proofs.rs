@@ -5,8 +5,9 @@ use core::num::NonZeroU64;
 
 use kome::SignalMode;
 
-use super::{Grid, Negative, Recipe, cancel_reply, cycle_period, due_nanos, flagged};
+use super::{Grid, Negative, Recipe, cancel_reply, cycle_period, due_nanos, flagged, other_kind};
 use crate::win::api::TRUE;
+use crate::win::error::WinError;
 use crate::win::winmm::timer::{TICK_PHASE_NANOS, expiry_nanos};
 
 /// 負の期限は今からの 100 ナノ秒の数、0 以上の期限は壁時計からの残り (過ぎていれば 0) で、溢れれば飽和する。
@@ -77,4 +78,12 @@ fn waitable_periods() {
             assert_eq!(nanos.get(), u64::from(period) * 1_000_000);
         }
     }
+}
+
+/// タイマでないハンドルは、2 のビットの権利が無いときだけ ERROR_ACCESS_DENIED。
+#[kani::proof]
+#[kani::unwind(1)]
+fn waitable_other_kinds() {
+    let changes: bool = kani::any();
+    assert_eq!(other_kind(changes), if changes { WinError::INVALID_HANDLE } else { WinError::ACCESS_DENIED });
 }

@@ -932,7 +932,8 @@ narrow_arguments_survive_both_ways	1	全ての 16 ビットの番号と wParam �
 narrow_products_agree_with_the_model_of_arm	5	W の MADD・MSUB の、全てのレジスタの値と全てのフラグ
 null_names_become_separators	1	settled: 受ける全ての種類と状態、名前か絵の有無
 object_name_directories	16	place の長さ 0..9 の全ての UTF-16 の単位の列。拒む名前の三つの最後のエラーの分かれ方。
-object_name_namespaces	16	place の長さ 0..9 の全ての UTF-16 の単位の列。Local\\ を外し Global\\ を残す鍵。
+object_name_marks_nest	16	二つの印の全ての組と、その後の 2 単位までの全ての UTF-16 の列
+object_name_namespaces	16	place の長さ 0..9 の全ての UTF-16 の単位の列。先頭の印を外した名前と、全体の名前空間か。
 ole32_activation	1	初期化の有無・出力先の NULL・全ての文脈・集約
 ole32_class_rules	4	表の三つのクラスの全て
 ole32_malloc_answers	1	全ての番地とブロックかどうか
@@ -1475,6 +1476,7 @@ waitable_cancel_reply	1	動いていたかの両方
 waitable_due_nanos	1	全ての壁時計と期限
 waitable_expiry_on_the_grid	1	1 ミリ秒と 15.625 ミリ秒の間隔と 2^32 ナノ秒未満の期限
 waitable_flags	1	全ての 32 ビットの旗
+waitable_other_kinds	1	2 のビットの権利の有無
 waitable_periods	1	全ての 32 ビットの周期
 waitable_signal_mode	1	全ての BOOL
 wasapi_asked	1	全ての 32 ビットの向きと状態

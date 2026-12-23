@@ -42,8 +42,13 @@ pub(in crate::win) enum Shared {
 /// 名前空間の名前 (UTF-16 の単位、終わりの 0 を含めない、空でない)。A 版の名前は既定の ANSI コードページで
 /// UTF-16 にしてから鍵にするので、A 版と W 版の同じ名前は同じオブジェクトを指す (guest/mutexw.golden の ansi)。
 /// 単位はこのモジュールの外から読めない。
-#[derive(Debug)]
-pub(in crate::win) struct ObjectName(Vec<u16>);
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(in crate::win) struct ObjectName {
+    /// 全体の名前空間 (`Global\\`) の名前か。偽ならセッションの名前空間。
+    global: bool,
+    /// 印を外した名前。
+    text: Vec<u16>,
+}
 
 /// 名前の引数。
 #[derive(Debug)]
@@ -107,8 +112,8 @@ pub(super) fn read(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (name, ch
 /// `api` の ANSI の名前の引数 `name` を読み、既定の ANSI コードページで UTF-16 にする。
 ///
 /// # 契約
-/// - 拒む: 読めない名前、既定の ANSI コードページで UTF-16 にできない名前は `api` の `Unsupported`。kome の失敗は `End`
-/// - 後: NULL・空・名前 ([`named`])。UTF-16 で [`ANSI_MOST`] 単位を超える名前は ERROR_FILENAME_EXCED_RANGE の `Refused` @test(sake::guests namedmutex::the_default_host_matches_windows) @test(sake::guests trialmisc::the_default_host_matches_windows) @test(sake::guests mutexw::the_default_host_matches_windows)
+/// - 拒む: 読めない名前、[`WIDE_MOST`] 単位を超える名前、既定の ANSI コードページで UTF-16 にできない名前は `api` の `Unsupported`。kome の失敗は `End`
+/// - 後: NULL・空・名前 ([`named`]) @test(sake::guests namedmutex::the_default_host_matches_windows) @test(sake::guests trialmisc::the_default_host_matches_windows) @test(sake::guests mutexw::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 ///
@@ -121,7 +126,7 @@ pub(in crate::win) fn read_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static s
     let code_page = ctx.core().code_page;
     let text = abi::read_name(ctx.process(), ctx.env(), Va::new(name), WIDE_MOST, unsupported(api, Kernel32Case::ObjectNameTooLong)).or_unsupported(api, Kernel32Case::UnreadableName)?;
     let units = wide(&text, code_page).ok_or(unsupported(api, Kernel32Case::UndecodableObjectName))?;
-    if units.len() > ANSI_MOST { Ok(Name::Refused(WinError::FILENAME_EXCED_RANGE)) } else { Ok(named(units)) }
+    Ok(named(units))
 }
 
 /// `api` の UTF-16 の名前の引数 `name` を読む。
@@ -142,15 +147,13 @@ pub(in crate::win) fn read_name_wide(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'sta
     Ok(named(units.ok_or(unsupported(api, Kernel32Case::ObjectNameTooLong))?.into_units()))
 }
 
-/// A 版の名前の UTF-16 の単位の数の上限 (スレッドの変換の置き場の大きさ、guest/syncex.golden の ansi long)。
-const ANSI_MOST: usize = 260;
-/// W 版の名前の単位の数の上限 (UNICODE_STRING の大きさ)。
+/// 名前の単位の数の上限 (UNICODE_STRING の大きさ)。
 const WIDE_MOST: usize = 32766;
 
 /// UTF-16 の名前 `units` の引数の種類。
 ///
 /// # 契約
-/// - 後: 空なら `Empty`、[`place`] の拒む名前は `Refused`、他は `Local\` を外した鍵の `Text` (`Local\` の名前は印の無い名前と同じオブジェクトを指し、`Global\` の名前は印を付けたまま別の鍵になる) @test(sake::guests namedmutex::the_default_host_matches_windows) @test(sake::guests syncex::the_default_host_matches_windows) @test(sake::guests trialmisc::the_default_host_matches_windows)
+/// - 後: 空なら `Empty`、[`place`] の拒む名前は `Refused`、他は印を外した名前と、全体の名前空間かどうかの `Text` (`Local\` の名前は印の無い名前と同じオブジェクトを指し、`Global\` の名前は別のものを指す) @test(sake::guests namedmutex::the_default_host_matches_windows) @test(sake::guests syncex::the_default_host_matches_windows) @test(sake::guests trialmisc::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
 #[flux_rs::sig(fn(Vec<u16>) -> Name)]
@@ -159,52 +162,93 @@ fn named(mut units: Vec<u16>) -> Name {
         return Name::Empty;
     }
     match place(&units) {
-        Ok(dropped) => {
+        Ok(Place { global, dropped }) => {
             units.drain(..dropped);
-            Name::Text(ObjectName(units))
+            Name::Text(ObjectName { global, text: units })
         }
         Err(error) => Name::Refused(error),
     }
 }
 
 /// セッションの名前空間の印 (名前の無い印と同じ所、UTF-16 の単位)。
-const LOCAL: &[u16] = &[0x4C, 0x6F, 0x63, 0x61, 0x6C, 0x5C];
+const LOCAL: [u16; 6] = [0x4C, 0x6F, 0x63, 0x61, 0x6C, 0x5C];
 /// 全体の名前空間の印 (UTF-16 の単位)。
-const GLOBAL: &[u16] = &[0x47, 0x6C, 0x6F, 0x62, 0x61, 0x6C, 0x5C];
+const GLOBAL: [u16; 7] = [0x47, 0x6C, 0x6F, 0x62, 0x61, 0x6C, 0x5C];
 /// バックスラッシュの UTF-16 の単位。
 const BACKSLASH: u16 = 0x5C;
 
-/// 名前 `text` を名前空間の鍵にするとき先頭から外す単位の数。印 (大文字と小文字を区別する) の他のバックスラッシュは、無いディレクトリを
-/// 指す (guest/syncex.golden の name)。
+/// 印で始まる名前 `text` の、印の後。
 ///
 /// # 契約
-/// - 拒む: バックスラッシュで始まる名前は ERROR_BAD_PATHNAME、`Local\` か `Global\` だけの名前は ERROR_INVALID_NAME、印の後か印の無い名前の他のバックスラッシュは ERROR_PATH_NOT_FOUND
-/// - 後: `Local\` で始まれば 6、他 (`Global\` で始まるか、バックスラッシュの無い名前) は 0 @kani(object_name_namespaces) @kani(object_name_directories) @test(sake::guests syncex::the_default_host_matches_windows)
+/// - 拒む: 印で始まらなければ None
+/// - 後: `Local\` か `Global\` で始まれば、それを外した残り @kani(object_name_namespaces) @kani(object_name_marks_nest)
 ///
 /// 篩型で絞らない: 名前はゲストの単位で、u16 の全ての値をとる
-#[flux_rs::sig(fn(&[u16]) -> Result<usize, WinError>)]
-fn place(text: &[u16]) -> Result<usize, WinError> {
+#[flux_rs::sig(fn(&[u16]) -> Option<&[u16]>)]
+fn below(text: &[u16]) -> Option<&[u16]> {
+    // 並びの長さの決まった比べ方にして、証明が比べる繰り返しを広げずに済むようにする。
+    if text.first_chunk() == Some(&LOCAL) {
+        text.get(LOCAL.len()..)
+    } else if text.first_chunk() == Some(&GLOBAL) {
+        text.get(GLOBAL.len()..)
+    } else {
+        None
+    }
+}
+
+/// 名前 `text` の先頭に並ぶ印を全て辿った、全体の名前空間へ移ったかと、印の後。
+///
+/// # 契約
+/// - 後: 残りは印で始まらず、外した印に `Global\` があれば真 @kani(object_name_marks_nest) @kani(object_name_namespaces)
+///
+/// 篩型で絞らない: 名前はゲストの単位で、u16 の全ての値をとる
+#[flux_rs::sig(fn(&[u16]) -> (bool, &[u16]))]
+fn follow(text: &[u16]) -> (bool, &[u16]) {
+    let mut global = false;
+    let mut rest = text;
+    while let Some(inner) = below(rest) {
+        global |= rest.first_chunk() == Some(&GLOBAL);
+        rest = inner;
+    }
+    (global, rest)
+}
+
+/// 名前の指す所。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Place {
+    /// 全体の名前空間か。
+    global: bool,
+    /// 先頭の印の単位の数。
+    dropped: usize,
+}
+
+/// 名前 `text` の指す所。印 (大文字と小文字を区別する) は、名前空間のディレクトリの中の同じ名前の繋がりなので、いくつ重ねてもよく、
+/// 全体の名前空間へ一度移ればその中の `Local\` も全体を指す。印の他のバックスラッシュは、無いディレクトリを指す (guest/syncex.golden の
+/// name・nested)。
+///
+/// # 契約
+/// - 拒む: バックスラッシュで始まる名前は ERROR_BAD_PATHNAME、印の後が空かバックスラッシュで始まれば ERROR_INVALID_NAME、他のバックスラッシュは ERROR_PATH_NOT_FOUND
+/// - 後: 先頭に並ぶ印を外した名前の始まりと、印に `Global\` があるか @kani(object_name_namespaces) @kani(object_name_directories) @kani(object_name_marks_nest) @test(sake::guests syncex::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 名前はゲストの単位で、u16 の全ての値をとる
+#[flux_rs::sig(fn(&[u16]) -> Result<Place, WinError>)]
+fn place(text: &[u16]) -> Result<Place, WinError> {
     if text.first() == Some(&BACKSLASH) {
         return Err(WinError::BAD_PATHNAME);
     }
-    let (dropped, marked, rest) = if let Some(rest) = text.strip_prefix(LOCAL) {
-        (LOCAL.len(), true, rest)
-    } else if let Some(rest) = text.strip_prefix(GLOBAL) {
-        (0, true, rest)
-    } else {
-        (0, false, text)
-    };
-    if marked && rest.is_empty() {
+    let (global, rest) = follow(text);
+    let dropped = text.len().saturating_sub(rest.len());
+    if dropped != 0 && (rest.is_empty() || rest.first() == Some(&BACKSLASH)) {
         return Err(WinError::INVALID_NAME);
     }
-    if rest.contains(&BACKSLASH) { Err(WinError::PATH_NOT_FOUND) } else { Ok(dropped) }
+    if rest.contains(&BACKSLASH) { Err(WinError::PATH_NOT_FOUND) } else { Ok(Place { global, dropped }) }
 }
 
 /// 一つのオブジェクトの名前とハンドルの数。
 #[derive(Debug)]
 struct Entry {
     /// 名前 (名前の無いオブジェクトは None)。
-    name: Option<Vec<u16>>,
+    name: Option<ObjectName>,
     /// 開いているハンドルの数。
     handles: u32,
 }
@@ -225,7 +269,7 @@ pub(in crate::win) struct Objects {
     /// オブジェクトから名前とハンドルの数へ。
     entries: BTreeMap<Shared, Entry>,
     /// 名前からオブジェクトへ。
-    names: BTreeMap<Vec<u16>, Shared>,
+    names: BTreeMap<ObjectName, Shared>,
 }
 
 impl Objects {
@@ -237,7 +281,7 @@ impl Objects {
     /// - 変える: なし
     /// - 失敗: 何も変えない
     pub(in crate::win) fn find(&self, name: &ObjectName) -> Option<Shared> {
-        self.names.get(&name.0).copied()
+        self.names.get(name).copied()
     }
 
     /// 新しいオブジェクトを最初のハンドルとともに登録する。
@@ -252,7 +296,6 @@ impl Objects {
         if self.entries.contains_key(&object) {
             return Err(state("登録するオブジェクトが既にある"));
         }
-        let name = name.map(|ObjectName(name)| name);
         if let Some(name) = &name {
             if self.names.contains_key(name) {
                 return Err(state("登録する名前が既にある"));

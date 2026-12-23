@@ -17,11 +17,13 @@ use crate::win::api::{Api, FALSE, TRUE, api, pseudo, unsupported};
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
-use crate::win::handles::{Handle, Object};
+use crate::win::handles::{Handle, Object, ThreadRef};
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::cycles::{Cycle, Cycles, Grid, Pace};
 use crate::win::kernel32::folders::Chars;
+use crate::win::kernel32::mapping::SectionRights;
 use crate::win::kernel32::named::{self, Recipe, mode};
+use crate::win::kernel32::pipe::Side;
 use crate::win::kernel32::rights::Kind;
 use crate::win::winmm::timer::expiry_nanos;
 use crate::win::{Reply, state};
@@ -302,10 +304,24 @@ fn open_waitable_timer_w(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name
     named::open(ctx, "OpenWaitableTimerW", Kind::Timer, (access, inherit, name), Chars::Wide)
 }
 
+/// タイマの状態を変える権利のビット (TIMER_MODIFY_STATE。他の種類のハンドルでも、同じビットの権利を見る)。
+const MODIFY_STATE: u32 = 0x2;
+
+/// タイマでないハンドルの最後のエラー。`changes` は 2 のビットの権利があるか。
+///
+/// # 契約
+/// - 後: 権利が無ければ (種類より先に) ERROR_ACCESS_DENIED、あれば ERROR_INVALID_HANDLE @kani(waitable_other_kinds) @test(sake::guests syncex::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 真偽はどちらでも
+#[flux_rs::sig(fn(bool) -> WinError)]
+const fn other_kind(changes: bool) -> WinError {
+    if changes { WinError::INVALID_HANDLE } else { WinError::ACCESS_DENIED }
+}
+
 /// ハンドル `handle` の待機可能タイマの合図。
 ///
 /// # 契約
-/// - 拒む: 疑似ハンドルかレジストリのキーなら `Unsupported`。待ち合わせのハンドルで状態を変える権利が無ければ (種類より先に) ERROR_ACCESS_DENIED、待機可能タイマでないか無いハンドルは ERROR_INVALID_HANDLE
+/// - 拒む: 疑似ハンドルかレジストリのキーなら `Unsupported`。ハンドルに 2 のビットの権利 (タイマなら状態を変える権利) が無ければ (種類より先に) ERROR_ACCESS_DENIED、待機可能タイマでないか無いハンドルは ERROR_INVALID_HANDLE
 /// - 後: タイマの合図 @test(sake::guests waittimer::the_default_host_matches_windows) @test(sake::guests syncex::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
@@ -317,7 +333,15 @@ fn timer_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Resu
         Some(Object::Event(signal) | Object::Semaphore(signal)) => signal.rights.changes().and(Err(WinError::INVALID_HANDLE)),
         Some(Object::Mutex(mutex)) => mutex.rights.changes().and(Err(WinError::INVALID_HANDLE)),
         Some(Object::Key(..) | Object::Desktop | Object::Station) => return Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
-        Some(Object::Null | Object::Pipe(_) | Object::ConsoleOutput(_) | Object::File(_) | Object::Thread(_) | Object::Process(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Socket(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_)) | None => Err(WinError::INVALID_HANDLE),
+        Some(Object::Thread(ThreadRef { access, .. }) | Object::Process(access) | Object::Token(access)) => Err(other_kind(access & MODIFY_STATE != 0)),
+        Some(Object::File(key)) => Err(other_kind(ctx.core().files.get(key).ok_or(state("ハンドルの指すファイルが無い"))?.writable())),
+        Some(Object::Pipe(end)) => Err(other_kind(end.side == Side::Write)),
+        Some(Object::Section(_, rights)) => Err(other_kind(rights != SectionRights::Read)),
+        // FILE_LIST_DIRECTORY と SYNCHRONIZE で開いたディレクトリ。
+        Some(Object::Change(_)) => Err(other_kind(false)),
+        // 全ての権利で作ったもの。
+        Some(Object::Null | Object::ConsoleOutput(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Socket(_) | Object::Snapshot(_) | Object::Port(_)) => Err(other_kind(true)),
+        None => Err(WinError::INVALID_HANDLE),
     })
 }
 

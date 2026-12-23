@@ -1,7 +1,7 @@
 //! 待ち合わせのオブジェクト (イベント・セマフォ・mutex・待機可能タイマ) を、名前と権利で作る・開く・閉じる。
 //!
 //! 種類ごとの関数 (A 版・W 版・Ex 版) は引数を [`Recipe`] と権利にするだけで、名前空間・権利・ハンドルの数の規則はここに一度だけ書く
-//! (guest/syncex.golden)。確かめる順は、名前の誤り、無い名前、種類の違い、権利である。
+//! (guest/syncex.golden)。確かめる順は、セマフォの数、名前の誤り、無い名前、監査の権利、種類の違い、他の権利である。
 
 use kome::{ObjectId, Resource, SignalMode, SignalSpec};
 
@@ -59,6 +59,20 @@ impl Recipe {
             Recipe::Semaphore { .. } => Kind::Semaphore,
             Recipe::Mutex { .. } => Kind::Mutex,
             Recipe::Timer { .. } => Kind::Timer,
+        }
+    }
+
+    /// 初めの状態が作れるものか。
+    ///
+    /// # 契約
+    /// - 拒む: 作れない数のセマフォは ERROR_INVALID_PARAMETER
+    /// - 後: 作れれば `()` @kani(semaphore_counts) @test(sake::guests syncex::the_default_host_matches_windows)
+    const fn makeable(self) -> Result<(), WinError> {
+        match self {
+            Recipe::Semaphore { first, most } => {
+                if semaphore::countable(first, most) { Ok(()) } else { Err(WinError::INVALID_PARAMETER) }
+            }
+            Recipe::Event { .. } | Recipe::Mutex { .. } | Recipe::Timer { .. } => Ok(()),
         }
     }
 }
@@ -175,7 +189,7 @@ fn made(ctx: &mut Ctx<'_, '_, Kernel32>, recipe: Recipe) -> Result<Option<Shared
 ///
 /// # 契約
 /// - 拒む: 読めない名前と属性、NULL でない記述子は `api` の `Unsupported`。ハンドルが尽きれば `Limit`
-/// - 後: 作れない名前はその最後のエラー、作れない数のセマフォは ERROR_INVALID_PARAMETER で NULL。同じ名前の同じ種類のものがあれば、権利 ([`Rights::opened`]) を確かめた新しいハンドルで最後のエラーは ERROR_ALREADY_EXISTS (初めの状態は見ない)。別の種類なら ERROR_INVALID_HANDLE で NULL。無ければ、名前のあるものへの監査の権利 ([`Rights::created`]) を断り、`recipe` のものを作って最後のエラーは 0。NULL と空の名前は名前の無いもの。属性の継承の印をハンドルに付ける @test(sake::guests syncex::the_default_host_matches_windows) @test(sake::guests namedmutex::the_default_host_matches_windows) @test(sake::guests semname::the_default_host_matches_windows)
+/// - 後: 作れない数のセマフォは ERROR_INVALID_PARAMETER、作れない名前はその最後のエラーで NULL。同じ名前のものがあれば、種類と権利 ([`Rights::opened`]) を確かめた新しいハンドルで最後のエラーは ERROR_ALREADY_EXISTS (初めの状態は見ない)、確かめて断ればその最後のエラーで NULL。無ければ、名前のあるものへの監査の権利 ([`Rights::created`]) を断り、`recipe` のものを作って最後のエラーは 0。NULL と空の名前は名前の無いもの。属性の継承の印をハンドルに付ける @test(sake::guests syncex::the_default_host_matches_windows) @test(sake::guests namedmutex::the_default_host_matches_windows) @test(sake::guests semname::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — kome の資源が尽きれば ERROR_NO_SYSTEM_RESOURCES と NULL
 ///
@@ -184,21 +198,14 @@ fn made(ctx: &mut Ctx<'_, '_, Kernel32>, recipe: Recipe) -> Result<Option<Shared
 pub(super) fn create(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (security, name): (u32, (u32, Chars)), recipe: Recipe, asked: u32) -> Result<Reply, End> {
     let process = ctx.process();
     let inherited = security != 0 && crate::win::security::attributes(process, ctx.env(), api, security)?;
-    let name = match objects::read(ctx, api, name)?.into_creation() {
+    let name = objects::read(ctx, api, name)?;
+    let name = match recipe.makeable().and_then(|()| name.into_creation()) {
         Ok(name) => name,
         Err(error) => return ctx.fail(error, 0),
     };
-    if let Recipe::Semaphore { first, most } = recipe
-        && !semaphore::countable(first, most)
-    {
-        return ctx.fail(WinError::INVALID_PARAMETER, 0);
-    }
     let existing = name.as_ref().and_then(|name| ctx.dll().objects.find(name));
     let (handle, error) = if let Some(shared) = existing {
-        if kind_of(shared) != Some(recipe.kind()) {
-            return ctx.fail(WinError::INVALID_HANDLE, 0);
-        }
-        let rights = match Rights::opened(recipe.kind(), asked) {
+        let rights = match Rights::opened(recipe.kind(), kind_of(shared), asked) {
             Ok(rights) => rights,
             Err(error) => return ctx.fail(error, 0),
         };
@@ -242,7 +249,7 @@ pub(super) fn create_whole(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, p
 ///
 /// # 契約
 /// - 拒む: 読めない名前は `api` の `Unsupported`。ハンドルが尽きれば `Limit`
-/// - 後: 開けない名前 ([`objects::Name::into_opening`]) はその最後のエラー、無い名前は ERROR_FILE_NOT_FOUND、別の種類は ERROR_INVALID_HANDLE、権利の誤りは [`Rights::opened`] の最後のエラーで NULL。他は新しいハンドル (`inherit` が 0 でなければ継承の印を付ける) で、最後のエラーは変えない @test(sake::guests syncex::the_default_host_matches_windows) @test(sake::guests childproc::the_default_host_matches_windows)
+/// - 後: 開けない名前 ([`objects::Name::into_opening`]) はその最後のエラー、無い名前は ERROR_FILE_NOT_FOUND、種類と権利の誤りは [`Rights::opened`] の最後のエラーで NULL。他は新しいハンドル (`inherit` が 0 でなければ継承の印を付ける) で、最後のエラーは変えない @test(sake::guests syncex::the_default_host_matches_windows) @test(sake::guests childproc::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — kome の資源が尽きれば ERROR_NO_SYSTEM_RESOURCES と NULL
 ///
@@ -254,10 +261,7 @@ pub(super) fn open(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, kind: Kin
         Err(error) => return ctx.fail(error, 0),
     };
     let Some(shared) = ctx.dll().objects.find(&name) else { return ctx.fail(WinError::FILE_NOT_FOUND, 0) };
-    if kind_of(shared) != Some(kind) {
-        return ctx.fail(WinError::INVALID_HANDLE, 0);
-    }
-    let rights = match Rights::opened(kind, asked) {
+    let rights = match Rights::opened(kind, kind_of(shared), asked) {
         Ok(rights) => rights,
         Err(error) => return ctx.fail(error, 0),
     };

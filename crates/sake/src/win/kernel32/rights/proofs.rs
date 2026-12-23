@@ -36,8 +36,10 @@ fn sync_rights_created() {
 #[kani::unwind(1)]
 fn sync_rights_opened() {
     let (kind, asked): (Kind, u32) = (kani::any(), kani::any());
-    match Rights::opened(kind, asked) {
+    let found: Option<Kind> = kani::any();
+    match Rights::opened(kind, found, asked) {
         Ok(rights) => {
+            assert_eq!(found, Some(kind));
             assert!(Ok(rights) == Rights::created(kind, asked, true) && rights.0 != 0);
             assert_eq!(asked & 0x0100_0000, 0);
             assert_eq!(rights.waits().is_ok(), rights.0 & 0x10_0000 != 0);
@@ -46,8 +48,9 @@ fn sync_rights_opened() {
         Err(error) => {
             let audit = asked & 0x0100_0000 != 0;
             assert_eq!(error == WinError::PRIVILEGE_NOT_HELD, audit);
-            assert_eq!(error == WinError::ACCESS_DENIED, !audit);
-            assert!(asked != kind.all());
+            assert_eq!(error == WinError::INVALID_HANDLE, !audit && found != Some(kind));
+            assert_eq!(error == WinError::ACCESS_DENIED, !audit && found == Some(kind));
+            assert!(asked != kind.all() || found != Some(kind));
         }
     }
 }

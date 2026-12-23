@@ -4319,6 +4319,12 @@ domain = "長さ 0..9 の全ての UTF-16 の単位の名前の、拒む名前�
 [[check]]
 apis = ["kernel32!CreateEventA", "kernel32!CreateEventW", "kernel32!CreateSemaphoreA", "kernel32!CreateSemaphoreW", "kernel32!CreateMutexA", "kernel32!CreateMutexW", "kernel32!CreateWaitableTimerA", "kernel32!CreateWaitableTimerW", "kernel32!CreateEventExA", "kernel32!CreateEventExW", "kernel32!CreateSemaphoreExA", "kernel32!CreateSemaphoreExW", "kernel32!CreateMutexExA", "kernel32!CreateMutexExW", "kernel32!CreateWaitableTimerExA", "kernel32!CreateWaitableTimerExW", "kernel32!OpenEventA", "kernel32!OpenEventW", "kernel32!OpenSemaphoreA", "kernel32!OpenSemaphoreW", "kernel32!OpenMutexA", "kernel32!OpenMutexW", "kernel32!OpenWaitableTimerA", "kernel32!OpenWaitableTimerW", "kernel32!CreateFileMappingA", "kernel32!CreateFileMappingW", "kernel32!OpenFileMappingA"]
 clauses = []
+kani = "object_name_marks_nest"
+domain = "二つの印の全ての組と、その後の 2 単位までの全ての名前。印が指す所は guest/syncex.c の縦断試験。"
+
+[[check]]
+apis = ["kernel32!CreateEventA", "kernel32!CreateEventW", "kernel32!CreateSemaphoreA", "kernel32!CreateSemaphoreW", "kernel32!CreateMutexA", "kernel32!CreateMutexW", "kernel32!CreateWaitableTimerA", "kernel32!CreateWaitableTimerW", "kernel32!CreateEventExA", "kernel32!CreateEventExW", "kernel32!CreateSemaphoreExA", "kernel32!CreateSemaphoreExW", "kernel32!CreateMutexExA", "kernel32!CreateMutexExW", "kernel32!CreateWaitableTimerExA", "kernel32!CreateWaitableTimerExW", "kernel32!OpenEventA", "kernel32!OpenEventW", "kernel32!OpenSemaphoreA", "kernel32!OpenSemaphoreW", "kernel32!OpenMutexA", "kernel32!OpenMutexW", "kernel32!OpenWaitableTimerA", "kernel32!OpenWaitableTimerW", "kernel32!CreateFileMappingA", "kernel32!CreateFileMappingW", "kernel32!OpenFileMappingA"]
+clauses = []
 kani = "object_name_namespaces"
 domain = "長さ 0..9 の全ての UTF-16 の単位の名前の、Local と Global の印の扱い。名前の表、ハンドル、既にある名前の答え、名前の読み込みは guest/syncex.c・guest/namedmutex.c・guest/syncw.c の縦断試験。"
 
@@ -5520,6 +5526,12 @@ apis = ["kernel32!SetThreadStackGuarantee", "kernel32!GetCurrentThreadStackLimit
 clauses = []
 kani = "stack_guarantees"
 domain = "スタックの保証の増え方"
+
+[[check]]
+apis = ["kernel32!SetWaitableTimer", "kernel32!CancelWaitableTimer"]
+clauses = []
+kani = "waitable_other_kinds"
+domain = "タイマでないハンドルの、2 のビットの権利の有無。種類ごとの権利は guest/syncex.c の縦断試験。"
 
 [[check]]
 apis = ["kernel32!SetWaitableTimer", "winmm!timeBeginPeriod", "winmm!timeEndPeriod"]

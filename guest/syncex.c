@@ -53,6 +53,13 @@ IMPORT HANDLE WINAPI OpenProcess(DWORD access, BOOL inherit, DWORD id);
 IMPORT BOOL WINAPI DuplicateHandle(HANDLE from, HANDLE source, HANDLE to, HANDLE *target, DWORD access, BOOL inherit, DWORD options);
 IMPORT HANDLE WINAPI OpenEventA(DWORD access, BOOL inherit, LPCSTR name);
 IMPORT DWORD WINAPI GetCurrentProcessId(void);
+IMPORT HANDLE WINAPI GetCurrentProcess(void);
+IMPORT BOOL WINAPI CreatePipe(HANDLE *read, HANDLE *write, LPVOID security, DWORD size);
+IMPORT HANDLE WINAPI FindFirstChangeNotificationA(LPCSTR path, BOOL subtree, DWORD filter);
+IMPORT BOOL WINAPI FindCloseChangeNotification(HANDLE change);
+IMPORT HANDLE WINAPI CreateIoCompletionPort(HANDLE file, HANDLE port, DWORD key, DWORD threads);
+IMPORT HANDLE WINAPI CreateToolhelp32Snapshot(DWORD flags, DWORD process);
+IMPORT BOOL WINAPI OpenProcessToken(HANDLE process, DWORD access, HANDLE *token);
 IMPORT BOOL WINAPI QueryPerformanceCounter(LONGLONG *count);
 IMPORT BOOL WINAPI QueryPerformanceFrequency(LONGLONG *count);
 IMPORT void WINAPI Sleep(DWORD milliseconds);
@@ -346,7 +353,7 @@ static void ansi(void) {
     static char longer[400];
     DWORD i;
     DWORD k;
-    for (i = 257; i < 264; i++) {
+    for (i = 257; i < 300; i += i < 264 ? 1 : 12) {
         HANDLE made;
         for (k = 0; k < i; k++) {
             longer[k] = 'n';
@@ -391,9 +398,54 @@ static void orders(void) {
         did(CreateEventExW(NULL, widened("SakeSyncOrder"), 0, 0x1000000) != NULL);
         SetLastError(MARK);
         did(OpenEventW(0, FALSE, widened("SakeSyncOrder")) != NULL);
+        put("\r\norder audit=");
+        SetLastError(MARK);
+        did(OpenEventW(0x1000000, FALSE, widened("SakeSyncOrder")) != NULL);
+        SetLastError(MARK);
+        did(OpenEventW(0x1000000, FALSE, widened("SakeSyncMissing")) != NULL);
+        SetLastError(MARK);
+        did(CreateEventExW(NULL, widened("a\\b"), 0, 0x1000000) != NULL);
+        SetLastError(MARK);
+        did(CreateEventExW(NULL, widened("Local\\"), 0, 0x1000000) != NULL);
+        SetLastError(MARK);
+        did(CreateSemaphoreExW(NULL, 3, 2, widened("SakeSyncOrder"), 0, 0x1000000) != NULL);
         CloseHandle(first);
     }
     put("\r\n");
+}
+
+/* 重ねた印の名前が指すもの: 作った名前と、同じものを開く名前。 */
+static void nested(void) {
+    static const char *const PAIRS[][2] = {
+        {"Local\\Local\\SakeSyncNest", "SakeSyncNest"}, {"Local\\Global\\SakeSyncNest", "Global\\SakeSyncNest"},
+        {"Global\\Local\\SakeSyncNest", "Global\\SakeSyncNest"}, {"Global\\Global\\SakeSyncNest", "Global\\SakeSyncNest"},
+        {"SakeSyncNest", "Local\\Local\\Local\\SakeSyncNest"}};
+    static const char *const ENDS[] = {"Local\\Local\\", "Local\\Global\\", "Local\\Local\\\\X", "Local\\Local\\a\\X", "Local\\a\\\\X", "a\\\\X", "Local\\local\\X"};
+    DWORD i;
+    for (i = 0; i < sizeof PAIRS / sizeof PAIRS[0]; i++) {
+        HANDLE made;
+        HANDLE opened;
+        put("nested [");
+        put(PAIRS[i][0]);
+        put("]");
+        SetLastError(MARK);
+        made = CreateEventA(NULL, TRUE, TRUE, PAIRS[i][0]);
+        did(made != NULL);
+        SetLastError(MARK);
+        opened = OpenEventA(0x1F0003, FALSE, PAIRS[i][1]);
+        did(opened != NULL);
+        CloseHandle(opened);
+        CloseHandle(made);
+        put("\r\n");
+    }
+    for (i = 0; i < sizeof ENDS / sizeof ENDS[0]; i++) {
+        put("nested [");
+        put(ENDS[i]);
+        put("]");
+        SetLastError(MARK);
+        did(CreateEventA(NULL, TRUE, TRUE, ENDS[i]) != NULL);
+        put("\r\n");
+    }
 }
 
 static void timed(const char *name, HANDLE handle) {
@@ -433,6 +485,30 @@ static void others(void) {
     DeleteFileA("syncex.tmp");
     handle = CreateFileMappingA((HANDLE)0xFFFFFFFFu, NULL, 4, 0, 4096, NULL);
     timed("mapping", handle);
+    CloseHandle(handle);
+    {
+        HANDLE reader = NULL;
+        HANDLE writer = NULL;
+        CreatePipe(&reader, &writer, NULL, 0);
+        timed("pipe read", reader);
+        timed("pipe write", writer);
+        CloseHandle(reader);
+        CloseHandle(writer);
+    }
+    handle = FindFirstChangeNotificationA(".", FALSE, 1);
+    timed("change", handle);
+    FindCloseChangeNotification(handle);
+    handle = CreateIoCompletionPort(INVALID_HANDLE_VALUE, NULL, 0, 0);
+    timed("port", handle);
+    CloseHandle(handle);
+    handle = CreateToolhelp32Snapshot(2, 0);
+    timed("snapshot", handle);
+    CloseHandle(handle);
+    OpenProcessToken(GetCurrentProcess(), 8, &handle);
+    timed("token query", handle);
+    CloseHandle(handle);
+    OpenProcessToken(GetCurrentProcess(), 0xA, &handle);
+    timed("token duplicate", handle);
     CloseHandle(handle);
 }
 
@@ -626,6 +702,7 @@ void entry(void) {
     states();
     ansi();
     orders();
+    nested();
     others();
     inherits();
     mappings();

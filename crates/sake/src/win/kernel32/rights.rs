@@ -99,17 +99,20 @@ impl Rights {
         if named && asked & SYSTEM_SECURITY != 0 { Err(WinError::PRIVILEGE_NOT_HELD) } else { Ok(Rights(kind.mapped(asked) & kind.all())) }
     }
 
-    /// 権利 `asked` を求めて在る種類 `kind` のものを開いたハンドルの権利。
+    /// 権利 `asked` を求めて、種類 `kind` のものとして在る種類 `found` (写像なら None) のものを開いたハンドルの権利。
     ///
     /// # 契約
-    /// - 拒む: 監査の権利は ERROR_PRIVILEGE_NOT_HELD、写した権利が空か種類の外のビットがあれば ERROR_ACCESS_DENIED
+    /// - 拒む: 監査の権利は (種類の違いより先に) ERROR_PRIVILEGE_NOT_HELD、別の種類は ERROR_INVALID_HANDLE、写した権利が空か種類の外のビットがあれば ERROR_ACCESS_DENIED
     /// - 後: 写した権利 (空でなく、種類の全ての権利の中) @kani(sync_rights_opened) @test(sake::guests syncex::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 権利はゲストの値で、u32 の全ての値をとる
-    #[flux_rs::sig(fn(Kind, u32) -> Result<Rights, WinError>)]
-    pub(super) const fn opened(kind: Kind, asked: u32) -> Result<Rights, WinError> {
+    #[flux_rs::sig(fn(Kind, Option<Kind>, u32) -> Result<Rights, WinError>)]
+    pub(super) fn opened(kind: Kind, found: Option<Kind>, asked: u32) -> Result<Rights, WinError> {
         if asked & SYSTEM_SECURITY != 0 {
             return Err(WinError::PRIVILEGE_NOT_HELD);
+        }
+        if found != Some(kind) {
+            return Err(WinError::INVALID_HANDLE);
         }
         let rights = kind.mapped(asked);
         if rights == 0 || rights & !kind.all() != 0 { Err(WinError::ACCESS_DENIED) } else { Ok(Rights(rights)) }
