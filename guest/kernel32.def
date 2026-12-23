@@ -24,6 +24,7 @@ CloseThreadpoolWork@4
 CompareFileTime@8
 CompareStringA@24
 CompareStringOrdinal@20
+ConnectNamedPipe@8
 ConvertDefaultLocale@4
 ConvertFiberToThread@0
 ConvertThreadToFiber@4
@@ -43,6 +44,7 @@ CreateFileW@28
 CreateIoCompletionPort@16
 CreateMutexA@12
 CreateMutexW@12
+CreateNamedPipeA@32
 CreatePipe@16
 CreateProcessA@40
 CreateSemaphoreA@16
@@ -69,6 +71,7 @@ DeleteTimerQueueEx@8
 DeleteTimerQueueTimer@12
 DisableThreadLibraryCalls@4
 DisassociateCurrentThreadFromCallback@4
+DisconnectNamedPipe@4
 DosDateTimeToFileTime@12
 DuplicateHandle@28
 EncodePointer@4
@@ -175,6 +178,8 @@ GetModuleFileNameW@12
 GetModuleHandleA@4
 GetModuleHandleExW@12
 GetModuleHandleW@4
+GetNamedPipeHandleStateA@28
+GetNamedPipeInfo@20
 GetNativeSystemInfo@4
 GetNumberOfConsoleInputEvents@8
 GetOEMCP@0
@@ -396,6 +401,7 @@ SetFilePointerEx@20
 SetHandleCount@4
 SetHandleInformation@12
 SetLastError@4
+SetNamedPipeHandleState@16
 SetPriorityClass@8
 SetProcessAffinityMask@8
 SetProcessPriorityBoost@8
@@ -431,6 +437,7 @@ TlsAlloc@0
 TlsFree@4
 TlsGetValue@4
 TlsSetValue@8
+TransactNamedPipe@28
 TryAcquireSRWLockExclusive@4
 TryAcquireSRWLockShared@4
 TryEnterCriticalSection@4

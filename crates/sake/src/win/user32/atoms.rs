@@ -361,7 +361,7 @@ pub(super) fn message_number(api: &'static str, ctx: &mut Ctx<'_, '_, User>, tex
     if let Some(registered) = ctx.dll().messages.get(&key) {
         return Ok(u32::from(registered.atom));
     }
-    if ctx.dll().local.classes.values().any(|class| class.key == key) {
+    if ctx.dll().local.classes.values().any(|class| *class.key == *key) {
         return Err(unsupported(api, User32Case::ClassNameSameAsWindow));
     }
     let atom = ctx.dll_mut().take_atom().ok_or(End::Limit(kome::Resource::HostMemory))?;

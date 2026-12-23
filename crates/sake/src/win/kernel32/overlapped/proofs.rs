@@ -15,7 +15,16 @@ fn any_status() -> Status {
         7 => Status::LockNotGranted,
         8 => Status::RangeNotLocked,
         9 => Status::PipeBroken,
-        _ => Status::InvalidLockRange,
+        10 => Status::InvalidLockRange,
+        11 => Status::InvalidRequest,
+        12 => Status::PipeDisconnected,
+        13 => Status::PipeConnected,
+        14 => Status::PipeClosing,
+        15 => Status::PipeListening,
+        16 => Status::PipeEmpty,
+        17 => Status::PipeBusy,
+        18 => Status::InvalidPipeState,
+        _ => Status::MoreData,
     }
 }
 
@@ -36,6 +45,15 @@ fn overlapped_statuses() {
         0xC000_007E => Some(158),
         0xC000_014B => Some(109),
         0xC000_01A1 => Some(307),
+        0xC000_0010 => Some(1),
+        0xC000_00B0 => Some(233),
+        0xC000_00B2 => Some(535),
+        0xC000_00B1 => Some(232),
+        0xC000_00B3 => Some(536),
+        0xC000_00D9 => Some(232),
+        0xC000_00AE => Some(231),
+        0xC000_00AD => Some(230),
+        0x8000_0005 => Some(234),
         _ => unreachable!(),
     };
     assert_eq!(status.error().map(WinError::number), error);

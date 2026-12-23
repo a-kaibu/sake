@@ -43,7 +43,7 @@ impl Usage {
         self.0 > 1
     }
 
-    /// 一度でも作ったか (IDI_APPLICATION のアイコンのクラスの最初の CreateWindowExA だけが最後のエラーを ERROR_INVALID_HANDLE に
+    /// 一度でも作ったか (Windows の共有のアイコンのクラスの最初の CreateWindowExA だけが最後のエラーを ERROR_INVALID_HANDLE に
     /// する。guest/ownedpop.golden)。
     ///
     /// # 契約
