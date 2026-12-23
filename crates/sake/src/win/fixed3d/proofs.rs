@@ -6,11 +6,13 @@ use super::clip::fan;
 use super::color::{bounded, byte, bytes, color, quantized, share};
 use super::draw::Shape;
 use super::pixel::Grain;
+use super::mip::{Mips, PARTS};
 use super::plane::paired;
 use super::texgen::{Coordinates, Stray, volume};
-use super::texture::Address;
+use super::texture::{Address, Filter};
 use super::triangle::turned;
-use super::vertex::{Layout, Values};
+use super::layout::Layout;
+use super::vertex::Values;
 
 /// 8 ビットの値は割合にして戻しても、少ない桁へ丸めても、一番近い整数。色の語は段に分かれる。
 #[kani::proof]
@@ -115,10 +117,10 @@ fn fixed3d_addresses() {
 
 /// 一揃いは渡した値を渡した所に持つ。
 #[kani::proof]
-#[kani::unwind(35)]
+#[kani::unwind(36)]
 fn fixed3d_values() {
     let word = || f32::from(kani::any::<i16>());
-    let (z, rhw) = (word(), word());
+    let (z, rhw, fog) = (word(), word(), word());
     let (diffuse, specular) = ([word(), word(), word(), word()], [word(), word(), word(), word()]);
     let mut sets = [[0.0; 3]; 8];
     let stage = usize::from(kani::any::<u8>());
@@ -126,8 +128,8 @@ fn fixed3d_values() {
     if let Some(set) = sets.get_mut(stage) {
         *set = own;
     }
-    let made = Values::new(z, rhw, diffuse, specular, sets);
-    assert_eq!((made.depth(), made.rhw()), (z, rhw));
+    let made = Values::new((z, rhw), fog, (diffuse, specular), sets);
+    assert_eq!((made.depth(), made.rhw(), made.fog()), (z, rhw, fog));
     assert_eq!((made.diffuse(), made.specular()), (diffuse, specular));
     assert_eq!(made.coordinates_of(stage), if stage < 8 { own } else { [0.0; 3] });
 }
@@ -140,7 +142,9 @@ fn fixed3d_layouts() {
     if let Some(layout) = Layout::of(fvf) {
         let sets = fvf >> 8 & 15;
         assert!(sets <= 8 && layout.is_placed() == (fvf & 0xF00F == 4));
-        let mut words = if layout.is_placed() { 4 } else { 3 };
+        let weights = (fvf & 0xE).saturating_sub(4) / 2;
+        assert_eq!(layout.weights(), weights);
+        let mut words = if layout.is_placed() { 4 } else { 3 + weights };
         words += (fvf >> 4 & 1) * 3 + (fvf >> 5 & 1) + (fvf >> 6 & 1) + (fvf >> 7 & 1);
         for set in 0..sets {
             words += (fvf >> (16 + 2 * set) & 3) + 2 - 4 * u32::from(fvf >> (16 + 2 * set) & 3 == 3);
@@ -235,7 +239,7 @@ fn fixed3d_pieces() {
     assert!(Shape::Fan.points(&order).is_empty() && Shape::Fan.edges(&order).is_empty() && Shape::LineStrip.faces(&order).is_empty());
 }
 
-/// 二つの段の作り方の全ての組で、無い組は、座標を作るか行列を通す初めの段で決まる値を読む。
+/// 二つの段の作り方の全ての組で、無い組は、行列があっても通さず、座標を作るか行列を通す初めの段で決まる値を読む。
 #[kani::proof]
 #[kani::unwind(4)]
 fn fixed3d_strays() {
@@ -246,7 +250,7 @@ fn fixed3d_strays() {
     let made = of(a).zip(of(b));
     assert!(made.is_some());
     let Some((ahead, last)) = made else { return };
-    assert_eq!(ahead.strays(count), a.0 == 0 && !a.2 && a.1 >= count);
+    assert_eq!(ahead.strays(count), a.0 == 0 && a.1 >= count);
     let works = |(origin, set, moved): (u32, u32, bool)| origin != 0 || moved && set < count;
     match Stray::of([ahead, last].into_iter(), count) {
         Stray::Zero => assert!(!works(a) && !works(b)),
@@ -263,4 +267,19 @@ fn fixed3d_pairs() {
     let (first, place) = (paired(at, base), f32::from(at) + 0.5);
     let whole = u32::from(at) + u32::from(base);
     assert!(first == if whole % 2 == 0 { place } else { place - 1.0 });
+}
+
+/// 段の間のどの位置でも、読む段は在る段で、混ぜるなら次の段も在る。混ぜる割合は一つの段だけを読む端の値を取らない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn fixed3d_seats() {
+    let (place, least): (f32, u8) = (kani::any(), kani::any());
+    let last = kani::any::<u8>() % 16;
+    let mips = Mips { filter: Filter::Linear, blends: kani::any(), bias: 0.0, least: f32::from(least), last };
+    let seat = mips.settled(place);
+    let last = usize::from(last);
+    assert!(seat.level <= last && (seat.part == 0 || seat.level < last && mips.blends));
+    assert!(seat.part < PARTS && !matches!(seat.part, 1..4 | 29..));
+    assert!(seat.level >= usize::from(least).min(last));
+    assert!(seat.shrunk || seat.level == 0 && seat.part == 0);
 }

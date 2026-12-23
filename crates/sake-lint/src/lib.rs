@@ -98,6 +98,8 @@ mod one_blob;
 mod one_parse;
 mod rows_apart;
 mod path_grid;
+mod image_formats;
+mod guest_call_casts;
 mod ported;
 mod root_messages;
 mod rounding;

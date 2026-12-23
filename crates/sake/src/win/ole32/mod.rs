@@ -8,6 +8,7 @@ pub mod com;
 pub(in crate::win) mod malloc;
 mod propvariant;
 pub(in crate::win) mod shared;
+pub(in crate::win) mod flow;
 pub(super) mod stream;
 pub(super) mod guidtext;
 mod needs;
@@ -22,7 +23,7 @@ pub struct Ole32 {
     /// スレッドごとの COM の初期化の回数。
     pub(in crate::win) co_init: coinit::Com,
     /// HGLOBAL の上の流れ。
-    pub(in crate::win) streams: stream::Streams,
+    pub(in crate::win) streams: flow::Streams,
     /// COM のオブジェクトの領域。
     pub(in crate::win) com: com::Com,
     /// プロセスにただ一つの IMalloc (CoGetMalloc・SHGetMalloc が最初に作る)。

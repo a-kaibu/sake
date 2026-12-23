@@ -5,7 +5,7 @@ use syn::{Arm, ExprMatch, Ident, Pat};
 
 use crate::Report;
 
-const PARTED: &str = "Some(列挙::列挙子(..))・Some(型 { .. })・Some((..))・Some(0) で中身を分ける腕と、条件付きの None の腕を一つの match に並べると Flux が止まる (place_ty.rs の index out of bounds。None の条件を match の前に判定する)";
+const PARTED: &str = "Some(列挙::列挙子(..))・Some(型 { .. })・Some((..))・Some(&x)・Some(0) で中身を分ける腕と、条件付きの None の腕を一つの match に並べると Flux が止まる (place_ty.rs の index out of bounds。None の条件を match の前に判定する)";
 const HELD: &str = "Some(列挙::列挙子)・Some(定数) で分ける腕と、条件付きの None の腕を (組なら同じ所に) 一つの match に並べると Flux が止まる (place_ty.rs の index out of bounds。None を let else で先に分けるか、条件を真偽値にして組に加える)";
 
 pub(super) fn check(path: &str, text: &str, report: &mut Report) {
@@ -39,6 +39,7 @@ impl<'ast> Visit<'ast> for Nones<'_> {
 // match dcs.get(dc) { Some(WindowDc { hwnd, kind: DcKind::Get }) if .. => .., None if released => .., .. }
 // match given { Some((true, DcKind::Own)) => .., None if released => .., .. }
 // (ReleaseDC・EndPaint の DC、user32/paint.rs)
+// match data.get(at) { Some(&byte) => .., None if first => .., None => .. } (GIF の塊の印、sake-image/src/file/gif.rs)
 // match table.get(at).copied() { None if named => .., Some(0) => .., .. } (シェーダーの宣言、d3d9/code/pixel.rs)
 fn parted_then_guarded_none(node: &ExprMatch) -> bool {
     let parts = node.arms.iter().any(|arm| {
@@ -48,7 +49,7 @@ fn parted_then_guarded_none(node: &ExprMatch) -> bool {
                 Some(Pat::TupleStruct(inner)) => inner.path.segments.len() == 2 && !inner.elems.is_empty(),
                 Some(Pat::Struct(inner)) => !inner.fields.is_empty(),
                 Some(Pat::Tuple(inner)) => !inner.elems.is_empty(),
-                Some(Pat::Lit(_) | Pat::Range(_)) => true,
+                Some(Pat::Reference(_) | Pat::Lit(_) | Pat::Range(_)) => true,
                 Some(Pat::Ident(inner)) => constant(&inner.ident),
                 _ => false,
             }
@@ -127,6 +128,16 @@ fn sample(dcs: &Dcs, dc: Hgdi, hwnd: Hwnd, released: bool) -> u32 {
 }
 ";
 
+const GUARDED_NONE_REFERENCE: &str = "
+fn sample(given: Option<&u8>, first: bool) -> u8 {
+    match given {
+        Some(&byte) => byte,
+        None if first => 1,
+        None => 2,
+    }
+}
+";
+
 const GUARDED_NONE_TUPLE: &str = "
 fn sample(given: Option<(bool, DcKind)>, released: bool) -> u32 {
     match given {
@@ -139,6 +150,10 @@ fn sample(given: Option<(bool, DcKind)>, released: bool) -> u32 {
 
 pub(super) fn guarded_none_fields(repo: &mut crate::Repo) {
     repo.append("crates/sake/src/win/user32/paint.rs", GUARDED_NONE_FIELDS);
+}
+
+pub(super) fn guarded_none_reference(repo: &mut crate::Repo) {
+    repo.append("crates/sake-image/src/file/gif.rs", GUARDED_NONE_REFERENCE);
 }
 
 pub(super) fn guarded_none_literal(repo: &mut crate::Repo) {
@@ -197,7 +212,7 @@ pub(super) fn guarded_none(repo: &mut crate::Repo) {
 
 #[cfg(test)]
 mod tests {
-    use super::{GUARDED_NONE, GUARDED_NONE_CONSTANT, GUARDED_NONE_FIELDS, GUARDED_NONE_LITERAL, GUARDED_NONE_TUPLE, check};
+    use super::{GUARDED_NONE, GUARDED_NONE_CONSTANT, GUARDED_NONE_FIELDS, GUARDED_NONE_LITERAL, GUARDED_NONE_REFERENCE, GUARDED_NONE_TUPLE, check};
     use crate::Report;
 
     #[test]
@@ -215,6 +230,11 @@ mod tests {
         assert_eq!(count(GUARDED_NONE_LITERAL), 1);
         assert_eq!(count(&GUARDED_NONE_LITERAL.replace("None if named => 1,", "")), 0);
         assert_eq!(count(&GUARDED_NONE_LITERAL.replace("Some(0) => 2,", "")), 0);
+        for parted in ["Some(&byte) => byte", "Some(0x21) => 3", "Some(1..=9) => 3"] {
+            assert_eq!(count(&GUARDED_NONE_REFERENCE.replace("Some(&byte) => byte", parted)), 1);
+        }
+        assert_eq!(count(&GUARDED_NONE_REFERENCE.replace("&byte", "byte")), 0);
+        assert_eq!(count(&GUARDED_NONE_REFERENCE.replace("None if first => 1,", "")), 0);
         assert_eq!(count(GUARDED_NONE_TUPLE), 1);
         assert_eq!(count(&GUARDED_NONE_TUPLE.replace("Some((true, DcKind::Own))", "Some(given)")), 0);
         assert_eq!(count(GUARDED_NONE_CONSTANT), 1);

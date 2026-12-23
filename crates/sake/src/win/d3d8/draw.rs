@@ -22,13 +22,13 @@ const INDEX32: u32 = 102;
 
 /// 頂点の並び: ゲストのメモリの先頭と、頂点の間のバイト数と、読める頂点の数 (分からなければ `None`)。
 #[derive(Clone, Copy, Debug)]
-struct Stream {
+pub(super) struct Stream {
     /// 0 番の頂点の番地。
-    base: u32,
+    pub(super) base: u32,
     /// 頂点の間のバイト数。
-    stride: u32,
+    pub(super) stride: u32,
     /// 並びのバイト数。
-    length: Option<u32>,
+    pub(super) length: Option<u32>,
 }
 
 /// `len` バイトを `from` から読む。
@@ -41,7 +41,7 @@ struct Stream {
 ///
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, u32) -> Result<Vec<u8>, End>)]
-fn read(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, from: u32, len: u32) -> Result<Vec<u8>, End> {
+pub(super) fn read(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, from: u32, len: u32) -> Result<Vec<u8>, End> {
     abi::read_vec(ctx.process(), ctx.env(), Va::new(from), host_len(len)).or_unsupported(api, D3d8Case::UnreadableArgs)
 }
 
@@ -68,7 +68,7 @@ fn read_indices(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, from: u32, count
 ///
 /// # 契約
 /// - 拒む: 装置でない、テクスチャでない、読めない画素なら `api` の `End`
-/// - 後: 使う段のテクスチャの初めの段は写しを持つ @test(sake::guests d3d8scene::the_default_host_matches_windows)
+/// - 後: 使う段のテクスチャのどの大きさも写しを持つ @test(sake::guests d3d8scene::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 初めの方の段だけ写して止まる
 ///
@@ -78,12 +78,17 @@ fn see_textures(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32) -> Re
     let state = &ctx.dll().device(api, this)?.state;
     let bound: Vec<u32> = (0..stages_on(state)).map(|stage| state.word(Key::Texture(stage), 0)).filter(|texture| *texture != 0).collect();
     for texture in bound {
-        let first = ctx.dll().texture(api, texture)?.images.first();
-        let Some(Image { shape, place: Place::Guest(base), seen: None, .. }) = first else { continue };
-        let (from, len) = (base.get(), shape.bytes()?);
-        let pixels = read(ctx, api, from, len)?;
-        if let Some(image) = ctx.dll_mut().texture_mut(api, texture)?.images.first_mut() {
-            image.seen = Some(pixels);
+        let mut unseen = Vec::new();
+        for (index, image) in ctx.dll().texture(api, texture)?.images.iter().enumerate() {
+            if let Image { shape, place: Place::Guest(base), seen: None, .. } = image {
+                unseen.push((index, base.get(), shape.bytes()?));
+            }
+        }
+        for (index, from, len) in unseen {
+            let pixels = read(ctx, api, from, len)?;
+            if let Some(image) = ctx.dll_mut().texture_mut(api, texture)?.images.get_mut(index) {
+                image.seen = Some(pixels);
+            }
         }
     }
     Ok(())
@@ -177,7 +182,7 @@ fn paint(d3d: &D3d8, api: &'static str, this: u32, target: &mut Target<'_>, dept
     // 頂点の間が頂点より狭ければ、隣の頂点と重なるバイトを読む。
     let starts = (0..mesh.vertices.len()).step_by(host_len(mesh.stride.max(1)));
     let vertices: Vec<&[u8]> = starts.map_while(|start| mesh.vertices.get(start..)?.get(..host_len(layout.bytes()))).collect();
-    made.draw(target, layout, kind, (&vertices, mesh.order)).map(|()| D3D_OK).ok_or_else(|| unsupported(api, D3d8Case::DrawVertex))
+    made.draw(target, layout, kind, (&vertices, mesh.order)).map(|drawn| if drawn { D3D_OK } else { INVALIDCALL }).ok_or_else(|| unsupported(api, D3d8Case::DrawVertex))
 }
 
 /// 装置 `this` の描く先に `mesh` を描く。
@@ -292,7 +297,7 @@ fn planned(d3d: &D3d8, api: &'static str, this: u32, (kind, count): (u32, u32)) 
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&D3d8, &str, u32) -> Result<Stream, End>)]
-fn stream(d3d: &D3d8, api: &'static str, this: u32) -> Result<Stream, End> {
+pub(super) fn stream(d3d: &D3d8, api: &'static str, this: u32) -> Result<Stream, End> {
     let state = &d3d.device(api, this)?.state;
     match state.word(Key::Stream(0), 0) {
         0 => Err(unsupported(api, D3d8Case::DrawVertex)),

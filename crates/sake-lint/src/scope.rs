@@ -244,10 +244,13 @@ fn every_test_listed(repo: &Repo, report: &mut Report, listed: &[&str]) {
     }
 }
 
-/// crates/sake/src のファイルの、そのファイルの試験のモジュール (`<名前>/tests.rs` か、ファイルの中の `mod tests {`) の
+/// crate の src の下のファイル `relative` (src からの相対) の、そのファイルの試験のモジュール (`<名前>/tests.rs` か、ファイルの中の `mod tests {`) の
 /// モジュールのパス (`win::pixels::tests`)。試験のモジュールでなければ `None`。
-fn unit_test_module(path: &str, text: &str) -> Option<String> {
-    let relative = path.strip_prefix("crates/sake/src/")?.strip_suffix(".rs")?;
+fn unit_test_module(relative: &str, text: &str) -> Option<String> {
+    let relative = relative.strip_suffix(".rs")?;
+    if relative == "tests" {
+        return Some(String::from("tests"));
+    }
     if let Some(parent) = relative.strip_suffix("/tests") {
         return Some(format!("{}::tests", parent.replace('/', "::")));
     }
@@ -261,14 +264,23 @@ fn unit_test_module(path: &str, text: &str) -> Option<String> {
     Some(format!("{}::tests", module.replace('/', "::")))
 }
 
-/// crates/sake の単体試験 (`<名前>/tests.rs` と、ファイルの中の `mod tests {` の後の `#[test]` の関数) も、どれも
-/// docs/tests.txt にある (足し忘れを CI の試験の照合より先に見つける)。
+/// src/lib.rs の無い crate の単体試験の名前が、crate の名前の後に付ける実行ファイルの名前 (`::bin/sake`。Cargo.toml の `[[bin]]`)。
+fn binary_name(repo: &Repo, krate: &str) -> String {
+    let text = repo.text(&format!("crates/{krate}/Cargo.toml"));
+    let named = text.split_once("[[bin]]").and_then(|(_, rest)| rest.lines().find_map(|line| line.strip_prefix("name = \"")?.strip_suffix('"')));
+    format!("::bin/{}", named.unwrap_or(krate))
+}
+
+/// どの crate の単体試験も (`<名前>/tests.rs` と、ファイルの中の `mod tests {` の後の `#[test]` の関数)
+/// docs/tests.txt にある (crate を足したときも。足し忘れを CI の試験の照合より先に見つける)。
 fn unit_tests_listed(repo: &Repo, report: &mut Report, listed: &[&str]) {
-    for (path, text) in repo.under("crates/sake/src/", ".rs") {
-        let Some(module) = unit_test_module(path, text) else { continue };
+    for (path, text) in repo.under("crates/", ".rs") {
+        let Some((krate, relative)) = path.strip_prefix("crates/").and_then(|rest| rest.split_once("/src/")) else { continue };
+        let Some(module) = unit_test_module(relative, text) else { continue };
         // ファイルの中の試験のモジュールは `mod tests {` の行より後だけを見る。
         let start = if path.ends_with("/tests.rs") { 0 } else { text.lines().position(|line| line == "mod tests {").unwrap_or(0) };
-        unlisted_tests(report, listed, path, text, start, &format!("sake {module}::"));
+        let binary = if repo.has(&format!("crates/{krate}/src/lib.rs")) { String::new() } else { binary_name(repo, krate) };
+        unlisted_tests(report, listed, path, text, start, &format!("{krate}{binary} {module}::"));
     }
 }
 
@@ -307,11 +319,16 @@ fn unlisted_tests(report: &mut Report, listed: &[&str], path: &str, text: &str, 
     let lines: Vec<&str> = text.lines().collect();
     for (at, line) in lines.iter().enumerate().skip(start) {
         // ファイルの根の試験 (prefix が空白で終わる) は字下げの無いものだけ (字下げのものは macro が作るモジュールの中)。
-        if line.trim() != "#[test]" || (prefix.ends_with(' ') && line.starts_with(' ')) {
+        // `mod tests {` の中の試験は字下げしてある。字下げの無い行は、文字列に書いたソースの例。
+        if line.trim() != "#[test]" || (prefix.ends_with(' ') && line.starts_with(' ')) || (start > 0 && *line == "#[test]") {
             continue;
         }
         let next = lines.get(at.saturating_add(1)).map_or("", |next| next.trim());
         let Some(name) = next.strip_prefix("fn ").and_then(|rest| rest.split('(').next()) else { continue };
+        // 宣言マクロの型紙の名前 (`$name`) は試験の名前でない。
+        if name.starts_with('$') {
+            continue;
+        }
         let wanted = format!("{prefix}{name}");
         if !listed.contains(&wanted.as_str()) {
             report.add(path, at.saturating_add(2), format!("試験 {wanted} が {TESTS_TXT} に無い"));
@@ -450,6 +467,8 @@ pub(crate) const TEST_BUDGET: Rule = Rule {
         |repo| repo.append("crates/sake/tests/exportsdm.rs", "#[test]\nfn root_test_not_listed() {}\n"),
         |repo| repo.append("crates/sake/tests/window.rs", "#[test]\nfn not_listed() {}\n"),
         |repo| repo.edit("crates/sake/src/win/pixels.rs", |text| text.replace("    fn masks_from_words_take_contiguous_fields(", "    fn masks_renamed_and_not_listed(")),
+        |repo| repo.append("crates/sake-image/src/convert/tests.rs", "#[test]\nfn not_listed() {}\n"),
+        |repo| repo.edit("crates/sake-cli/src/linux/input.rs", |text| text.replace("fn random_bytes_differ(", "fn random_bytes_not_listed(")),
         |repo| repo.edit("crates/sake/src/win/kernel32/nls/tests.rs", |text| text.replace("fn the_table_matches_the_golden(", "fn the_table_not_listed(")),
         |repo| repo.edit(WORKSPACE_TOML, |text| text.replace("[profile.test.package.iced-x86]\nopt-level = 2", "[profile.test.package.iced-x86]\nopt-level = 0")),
         |repo| repo.edit(WORKSPACE_TOML, |text| text.replace("[profile.test.package.sake-lint]\nopt-level = 2\n", "")),
