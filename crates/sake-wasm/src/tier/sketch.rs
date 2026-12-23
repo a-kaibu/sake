@@ -57,6 +57,20 @@ pub(super) struct Drawn<'a> {
     pub(super) size: Size,
 }
 
+/// 周の実行量は入口で確かめる。途中の出口は作用からだけ開く:
+/// 失敗なら作用のある命令の前、コードへの書き込みならその命令の後。
+/// 終端は含めない (呼び出し側が別に扱う)。
+#[flux_rs::spec(fn(&[Step]) -> Option<Step>)]
+fn fault_boundary(pair: &[Step]) -> Option<Step> {
+    let step = *pair.first()?;
+    let next = pair.get(1)?;
+    if step.range().is_empty() && next.range().is_empty() {
+        None
+    } else {
+        Some(step)
+    }
+}
+
 /// 入口の EFLAGS の要るビット: 作用と、書く可能性のある statepoint に要るもの (作用の前後と終端)。`full` なら最後の
 /// statepoint の EFLAGS の値の全てのビットにも要るもの。
 ///
@@ -67,19 +81,7 @@ pub(super) struct Drawn<'a> {
 #[flux_rs::spec(fn(&Block, bool) -> u32)]
 pub(super) fn entry_need(block: &Block, full: bool) -> u32 {
     let effects = block.effects.iter().flat_map(|effect| effect.operands()).map(|value| (value, ALL));
-    // 周の実行量は入口で確かめる。途中の出口は作用からだけ開く:
-    // 失敗なら作用のある命令の前、コードへの書き込みならその命令の後。
-    // それ以外の途中の状態は、上書きされれば入口で必要な値ではない。
-    let boundaries = block.steps.windows(2).filter_map(|pair| {
-        let step = pair.first()?;
-        let next = pair.get(1)?;
-        if step.range().is_empty() && next.range().is_empty() {
-            None
-        } else {
-            Some(step)
-        }
-    });
-    let exits = boundaries.chain(block.steps.last()).flat_map(|step| state_uses(block, step).into_iter().flatten());
+    let exits = block.steps.windows(2).filter_map(fault_boundary).chain(block.steps.last().copied()).flat_map(|step| state_uses(block, &step).into_iter().flatten());
     let value = block.steps.last().filter(|_| full).map(|last| (last.after().flags, ALL));
     let need = demand(block, effects.chain(exits).chain(value));
     block.nodes.iter().position(|node| *node == Node::Input(Input::Flags)).and_then(|at| need.get(at).copied()).unwrap_or(0)
@@ -135,12 +137,13 @@ impl<'a> Sketch<'a> {
         let x87 = x87::plan(block, loops, mmx.any, form);
         let loops = x87.loopable;
         // XMM の欄の書き込みの値は使う所で積む (局所変数を受け取らない)。
-        let inline = if !loops && block.effects.is_empty() {
-            // 純粋な非循環ブロックには途中の抜け道がなく、終端は value() で値を読む。
-            // 終端の根を使う回数にも数え、1 回だけ使う式は状態の書き込みに直接積む。
-            inlined_with_uses(block, &main, core::iter::empty(), roots())
-        } else {
+        let inline = if loops {
             inlined(block, &main, roots().chain(block.effects.iter().flat_map(placed)))
+        } else {
+            // 終端は value() で読む。途中の抜け道で使う根も数え、同じ式を何度も書かない。
+            // 作用へ局所変数の番号で渡す値は、従来どおり局所変数に置く。
+            let exits = block.steps.windows(2).filter_map(fault_boundary).flat_map(|step| state_uses(block, &step).into_iter().flatten().map(|(value, _)| value));
+            inlined_with_uses(block, &main, block.effects.iter().flat_map(placed), roots().chain(exits))
         };
         let order = order(&main, &times);
         let loaded = loaded_nodes(block);

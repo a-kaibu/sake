@@ -459,6 +459,27 @@ fn shared_memory_fault_exit_preserves_the_state_before_the_instruction() {
     }
 }
 
+/// An effectful acyclic block computes a terminal expression after the load;
+/// a load fault must still return the preceding statepoint, and a short
+/// budget must not perform the load or commit a later register value.
+#[test]
+fn terminal_inline_survives_memory_fault_and_budget() {
+    use super::harness::{CODE, Ram};
+    // lea esi,[ecx+8]; mov edx,[ebx]; lea eax,[ecx+4]; jmp +0
+    let code = [0x8D, 0x71, 8, 0x8B, 0x13, 0x8D, 0x41, 4, 0xEB, 0];
+    let mut ram = Ram::new(false);
+    ram.bytes[..code.len()].copy_from_slice(&code);
+    for address in [0, DATA] {
+        let mut cpu = sake_cpu::Cpu::new(CODE);
+        cpu.set_reg(Reg::Eax, 99);
+        cpu.set_reg(Reg::Ecx, u32::MAX - 3);
+        cpu.set_reg(Reg::Ebx, address);
+        for budget in 1..=4 {
+            ram_matches(&ram, cpu, budget);
+        }
+    }
+}
+
 /// 周を繰り返さないブロック (`cmp eax, ecx; jb`、`mov eax, ebx; jmp`) は、値を使うレジスタだけを入口で
 /// 読み、他のレジスタは読まず、変えないレジスタは書かない。周を繰り返すブロック (`nop; inc eax; dec ecx; jnz 先頭`) は、変える
 /// レジスタ (EAX・ECX) を読み、入口の値のまま残るレジスタは読まない。

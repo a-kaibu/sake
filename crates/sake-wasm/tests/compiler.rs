@@ -83,9 +83,12 @@ fn compact_exits_are_enabled_by_default_and_change_only_the_emission() {
 fn terminal_pure_values_are_inlined_and_acyclic_blocks_have_no_loop() {
     // lea eax, [ecx+4]; jmp +0
     let acyclic = Compiler::default().compile(START, &[0x8D, 0x41, 4, 0xEB, 0], None).unwrap();
+    // mov edx,[ebx]; lea eax,[ecx+4]; jmp +0: the terminal arithmetic is
+    // not needed by the earlier load's fault statepoint.
+    let effectful = Compiler::default().compile(START, &[0x8B, 0x13, 0x8D, 0x41, 4, 0xEB, 0], None).unwrap();
     // inc eax; jmp start
     let cyclic = Compiler::default().compile(START, &[0x40, 0xEB, 0xFD], None).unwrap();
-    for (compiled, looping) in [(&acyclic, false), (&cyclic, true)] {
+    for (compiled, looping) in [(&acyclic, false), (&effectful, false), (&cyclic, true)] {
         wasmparser::Validator::new().validate_all(&compiled.block.wasm).unwrap();
         let mut has_loop = false;
         let mut direct = false;
