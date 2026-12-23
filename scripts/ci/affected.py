@@ -800,6 +800,19 @@ ORACLES = {
 }
 
 
+def gauge(toml, lock):
+    """命令の数を数える物差し: 翻訳を動かす wasmi の版と設定、配る形の最適化。変わると、同じ sake でも一回の API の命令の数が変わる。"""
+    root, locked = tomllib.loads(toml), tomllib.loads(lock)
+    versions = sorted((package["name"], package["version"]) for package in locked.get("package", []) if package["name"].startswith("wasmi"))
+    return root.get("workspace", {}).get("dependencies", {}).get("wasmi"), root.get("profile", {}).get("release"), versions
+
+
+def regauged(change):
+    """物差し (gauge) を変えたか。上限 (sake-bench の contracts.rs) を、変えたその PR で測り直させる。"""
+    files = ("Cargo.toml", "Cargo.lock")
+    return any(path in change.files for path in files) and gauge(*map(change.old, files)) != gauge(*map(change.new, files))
+
+
 def jobs(change, tests, proofs):
     """ジョブの名前 -> この変更で要るか。`change` が None なら全て。
 
@@ -818,7 +831,7 @@ def jobs(change, tests, proofs):
         "cross": matches(change, r"^(?:docs/(?:trials\.tsv$|trial-input/)|scripts/ci/trials\.sh$)"),
         "stages": matches(change, r"^(?:docs/(?:trials\.tsv|trial-installs\.tsv|trial-stages\.tsv|trial-scenes/.*)$|scripts/ci/(?:trials\.sh|trial_(?:scenes|stages)\.py)$)"),
         "oracle": any(matches(change, wanted) for wanted in ORACLES.values()),
-        "bench": matches(change, r"^(?:node/bench|crates/sake-(?:bench|census)/|docs/(?:bench|memory-budget)\.json|scripts/ci/bench)"),
+        "bench": regauged(change) or matches(change, r"^(?:node/bench|crates/sake-(?:bench|census|wasmi)/|docs/(?:bench|memory-budget)\.json|scripts/ci/bench)"),
         "kani": proofs is None or bool(proofs) or matches(change, r"^guest/crt/"),
         "flux": flux is None or bool(flux),
         "wasm": matches(change, WASM),

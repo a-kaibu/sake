@@ -423,6 +423,22 @@ fn main() {
                 self.assertTrue(found["wasm"])
                 self.assertTrue(found["arm64"])
 
+    def test_a_change_of_what_counts_the_instructions_runs_the_bench(self):
+        root = '[workspace.dependencies]\nwasmi = { version = "2.0", features = ["simd"] }\nserde = "1"\n\n[profile.release]\ndebug = 0\n'
+        lock = '[[package]]\nname = "wasmi"\nversion = "2.0.3"\n\n[[package]]\nname = "serde"\nversion = "1.0.0"\n'
+        whole = {"Cargo.toml": root, "Cargo.lock": lock, "crates/sake-wasmi/src/lib.rs": "a"}
+        self.commit(whole)
+        for files, wanted in (
+            ({"Cargo.toml": root.replace('"simd"', '"simd", "portable-dispatch"')}, True),
+            ({"Cargo.toml": root.replace("debug = 0", "lto = true")}, True),
+            ({"Cargo.lock": lock.replace("2.0.3", "2.0.4")}, True),
+            ({"crates/sake-wasmi/src/lib.rs": "b"}, True),
+            ({"Cargo.toml": root.replace('serde = "1"', 'serde = "2"')}, False),
+            ({"Cargo.lock": lock.replace("1.0.0", "1.0.1")}, False),
+        ):
+            with self.subTest(files):
+                self.assertEqual(affected.jobs(self.change(whole | files), set(), set())["bench"], wanted)
+
     def test_a_job_whose_steps_or_scripts_changed_runs(self):
         steps = "jobs:\n  bench:\n    steps:\n      - run: scripts/ci/apt.sh valgrind\n\n  oracle:\n    steps:\n      - run: scripts/ci/oracle.sh\n\n  flux:\n    steps:\n      - run: scripts/ci/flux.sh\n"
         ci = "on: push\n\n" + steps
