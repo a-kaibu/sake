@@ -91,7 +91,7 @@ fn budget_per_step(repo: &mut Repo) {
 
 /// 自己試験: ブロックごとに module の頭を組み立てる。
 fn head_per_block(repo: &mut Repo) {
-    repo.edit(WRAP, |text| text.replacen("    let code = body.bytes();\n", "    let code = body.bytes();\n    let _types = TypeSection::new();\n", 1));
+    repo.edit(WRAP, |text| text.replacen("    let code_len = u64::try_from(code.len()).unwrap_or(u64::MAX);\n", "    let _types = TypeSection::new();\n    let code_len = u64::try_from(code.len()).unwrap_or(u64::MAX);\n", 1));
 }
 
 

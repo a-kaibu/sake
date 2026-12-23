@@ -1314,6 +1314,8 @@ sake-ssa::ssa x87::outcome_finds_a_wrong_x87_transformation
 sake-ssa::ssa x87::simplify_and_dedupe_are_equivalent_on_x87_blocks
 sake-ssa::ssa x87::x87_moves_match_the_reference
 sake-testkit tests::the_first_inputs_are_compared_window_guests
+sake-wasm body::tests::compaction_reuses_the_same_slots_across_region_parts
+sake-wasm body::tests::unused_i32_locals_are_removed_without_changing_other_operands
 sake-wasm::adapter adapter::answer_refuses_other_arities
 sake-wasm::adapter adapter::arith_lists_every_operation_in_order
 sake-wasm::adapter adapter::arith_matches_helpers
