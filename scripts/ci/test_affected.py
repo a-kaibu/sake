@@ -331,6 +331,15 @@ class Others(Case):
         for script in ("scripts/ci/flux.sh", "scripts/ci/flux-tool.sh"):
             self.assertIsNone(affected.flux_files(self.change({script: "x"})))
 
+    def test_flux_runs_only_for_the_crates_with_changed_sources(self):
+        enabled = "[package]\nname = \"x\"\n[package.metadata.flux]\nenabled = true\n"
+        self.commit({"crates/sake/Cargo.toml": enabled, "crates/sake-ssa/Cargo.toml": enabled, "crates/sake-bench/Cargo.toml": "[package]\nname = \"x\"\n"})
+        for files, wanted in ((["crates/sake-ssa/src/pass.rs"], ["sake-ssa"]), ([MENU, "crates/sake/build.rs", "crates/sake-ssa/src/pass.rs"], ["sake", "sake-ssa"]),
+                              (["crates/sake-bench/src/new.rs"], []), (["README.md"], [])):
+            with self.subTest(files):
+                change = self.change(dict.fromkeys(files, f"// {files}"))
+                self.assertEqual(affected.flux_packages(change, affected.flux_files(change)), wanted)
+
     def test_flux_trusts_exactly_the_sources_it_does_not_check(self):
         change = self.change({MENU: "x"})
         flags = affected.flux_flags(change, affected.flux_files(change))
