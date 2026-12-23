@@ -68,7 +68,7 @@ pub const RULES: &[Rule] = &[
             |repo| repo.edit(replay::TRACE_RS, |text| text.replace(&[" build {BU", "ILD}"].concat(), "")),
             replay::stale_lock, replay::no_crt_bytes, replay::unlisted_dll, replay::no_build_dir, replay::no_build_rs, replay::no_crt_sources,
             |repo| repo.edit(replay::BUILD_RS, |text| text.replace(&["for dir in [&cra", "tes, "].concat(), "for dir in [")),
-            |repo| repo.edit(replay::HOST_RS, |text| text.replace("    fn ran(&mut self, work: Work);", "    fn ran(&mut self, work: Work) {\n        let _ = work;\n    }")),
+            |repo| repo.edit(replay::CORE_HOST_RS, |text| text.replace("    fn ran(&mut self, work: Work);", "    fn ran(&mut self, work: Work) {\n        let _ = work;\n    }")),
         ],
     },
     Rule {

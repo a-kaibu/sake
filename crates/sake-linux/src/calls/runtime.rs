@@ -1,7 +1,7 @@
 //! C のランタイム (glibc) が始めに使うシステムコール: 乱数、資源の上限、名前、やり直せる区間。
 
-use sake::guest::len64;
-use sake::host::{Clock, Console, Control};
+use sake_mem::guest::len64;
+use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
 

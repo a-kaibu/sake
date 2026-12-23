@@ -6,7 +6,7 @@
 use std::ffi::CString;
 
 use kome::{Kernel, Limits, ThreadId};
-use sake::host::{Clock, Console, Control};
+use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_process::abort::{Abort, remaining};
 use sake_process::space::Space;

@@ -1,7 +1,7 @@
 //! x86-64 の macOS のシステムコール: RAX の上の 8 ビットが種類 (2 が BSD)、下の 24 ビットが番号、引数は RDI・RSI・RDX・R10・R8・R9。
 //! 成功なら CF が 0 で答えは RAX と RDX、失敗なら CF が 1 で RAX が errno になる。
 
-use sake::host::{Console, Stream};
+use sake_core::host::{Console, Stream};
 use sake_cpu::Flags;
 use sake_cpu::alu::low32;
 use sake_files::store::Store;
@@ -372,7 +372,7 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
         if self.memory.copy_out(at, data)? < data.len() {
             return Err(Stop::Unmeasured(Case::Address));
         }
-        Ok((sake::guest::len64(data.len()), 0))
+        Ok((sake_mem::guest::len64(data.len()), 0))
     }
 
     /// ゲストの `at` から `size` バイト。触れられない番地に当たれば、その前まで。
@@ -384,7 +384,7 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
             room(&mut data, size.min(done.saturating_add(PIECE)))?;
             let piece = data.get_mut(done..).unwrap_or_default();
             let asked = piece.len();
-            let copied = self.memory.copy_in(at.wrapping_add(sake::guest::len64(done)), piece)?;
+            let copied = self.memory.copy_in(at.wrapping_add(sake_mem::guest::len64(done)), piece)?;
             if copied < asked {
                 data.truncate(done.saturating_add(copied));
                 break;
@@ -412,7 +412,7 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
         // 今読める長さ (一バイトは残し、空なら空としての答えを層から受け取る) までだけ用意する。
         let ready = match self.files.stat_open(fd)? {
             Shown::Node(stat) => stat.size,
-            Shown::Pipe { waiting, .. } => sake::guest::len64(waiting),
+            Shown::Pipe { waiting, .. } => sake_mem::guest::len64(waiting),
             Shown::Outside(_) => 0,
         };
         let mut out = Vec::new();
@@ -425,7 +425,7 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
         if offset.is_none() {
             return self.give(at, &out);
         }
-        if self.memory.copy_out(at, &out)? < got { Err(Stop::Errno(BAD_ADDRESS)) } else { Ok((sake::guest::len64(got), 0)) }
+        if self.memory.copy_out(at, &out)? < got { Err(Stop::Errno(BAD_ADDRESS)) } else { Ok((sake_mem::guest::len64(got), 0)) }
     }
 
     /// 書く (`write`・`pwrite`)。

@@ -1,7 +1,7 @@
 //! 名前と記述子への操作。意味は [`sake_files`] が持ち、ここは番号・引数の並び・旗のビットを読む。
 
-use sake::guest::{host_len, len64, low_half};
-use sake::host::{Clock, Console, Control};
+use sake_mem::guest::{host_len, len64, low_half};
+use sake_core::host::{Clock, Console, Control};
 use sake_cpu::alu::low32;
 use sake_files::store::Store;
 use sake_files::{Access, Create, From, Kind, LastLink, Open, Path, Refusal, Replace, Status, Whence};

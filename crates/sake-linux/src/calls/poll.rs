@@ -1,7 +1,7 @@
 //! poll(2) と ppoll(2)。記述子のどれかが使えるまで待つ。
 
-use sake::guest::{host_len, le_bytes};
-use sake::host::{Clock, Console, Control};
+use sake_mem::guest::{host_len, le_bytes};
+use sake_core::host::{Clock, Console, Control};
 use sake_files::Ready;
 use sake_files::store::Store;
 use sake_guestmem::region::Region;

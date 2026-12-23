@@ -1,8 +1,8 @@
 //! 実行を止める、ゲストの結果でない理由。OS ごとの終わり方は、これを `From` で受け取る。
 
 use kome::Resource;
-use sake::end::Broken;
-use sake::host::Control;
+use sake_core::end::Broken;
+use sake_core::host::Control;
 
 /// 実行を止める理由。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

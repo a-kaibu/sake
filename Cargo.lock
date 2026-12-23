@@ -440,6 +440,7 @@ dependencies = [
  "md-5",
  "object",
  "proptest",
+ "sake-core",
  "sake-cpu",
  "sake-crt",
  "sake-gl",
@@ -521,6 +522,19 @@ dependencies = [
  "sake-prof",
  "sake-testkit",
  "sha2",
+]
+
+[[package]]
+name = "sake-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake-cpu",
+ "sake-guestmem",
+ "sake-isa",
+ "sake-mem",
+ "sake-meter",
 ]
 
 [[package]]
@@ -661,8 +675,8 @@ dependencies = [
  "flux-rs",
  "kome",
  "proptest",
- "sake",
  "sake-arm64",
+ "sake-core",
  "sake-cpu",
  "sake-files",
  "sake-guestmem",
@@ -670,6 +684,7 @@ dependencies = [
  "sake-host-fake",
  "sake-isa",
  "sake-jit",
+ "sake-mem",
  "sake-process",
  "sake-runner",
  "sake-ssa",
@@ -685,13 +700,14 @@ dependencies = [
  "flux-rs",
  "kome",
  "proptest",
- "sake",
+ "sake-core",
  "sake-cpu",
  "sake-files",
  "sake-guestmem",
  "sake-host-fake",
  "sake-jit",
  "sake-macho",
+ "sake-mem",
  "sake-process",
  "sake-ssa",
  "sake-testkit",
@@ -767,9 +783,10 @@ dependencies = [
  "flux-rs",
  "kome",
  "proptest",
- "sake",
+ "sake-core",
  "sake-guestmem",
  "sake-isa",
+ "sake-mem",
 ]
 
 [[package]]

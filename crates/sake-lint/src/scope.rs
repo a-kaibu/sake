@@ -10,6 +10,7 @@ pub(crate) const PRODUCT: &[&str] = &[
     "crates/sake/src/",
     "crates/sake-arm64/src/",
     "crates/sake-cli/src/",
+    "crates/sake-core/src/",
     "crates/sake-cpu/src/",
     "crates/sake-crt/src/",
     "crates/sake-files/src/",

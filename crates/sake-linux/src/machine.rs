@@ -3,7 +3,7 @@
 //! システムコールの番号と引数をどのレジスタで受けるか、CPU の例外がどのシグナルになるかは CPU ごとに違う。[`crate::run`] は
 //! [`Machine`] だけを見る。
 
-use sake::host::Clock;
+use sake_core::host::Clock;
 use sake_guestmem::region::Region;
 
 use crate::abi::Abi;

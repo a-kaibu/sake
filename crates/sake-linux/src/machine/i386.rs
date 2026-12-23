@@ -1,9 +1,9 @@
 //! i386: `int 0x80` の EAX の番号と、EBX・ECX・EDX・ESI・EDI・EBP の引数。答えは EAX に戻る。
 
-use sake::end::Broken;
-use sake::host::{Clock, Work};
-use sake::mem::wanted;
-use sake::run::Executor;
+use sake_core::end::Broken;
+use sake_core::host::{Clock, Work};
+use sake_mem::mem::wanted;
+use sake_core::exec::Executor;
 use sake_cpu::alu::low32;
 use sake_cpu::exec::{Exit, cpuid};
 use sake_cpu::inst::Trap;
