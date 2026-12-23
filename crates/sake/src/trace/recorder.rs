@@ -31,9 +31,6 @@ impl<H> Recorder<H> {
 }
 
 /// 転送の識別の記録の形。
-///
-/// # 契約
-/// - 後: 転送の識別の記録の形 (要求の鍵と部分の番号)
 pub(super) const fn ticket_key(ticket: Ticket) -> TicketKey {
     TicketKey { io: IoKey::of(ticket.io), part: ticket.part }
 }

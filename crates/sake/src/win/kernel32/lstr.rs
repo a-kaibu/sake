@@ -27,14 +27,6 @@ pub static APIS: [Api; 6] = [
 ];
 
 /// 一バイト読む。
-///
-/// # 契約
-/// - 拒む: 読めなければ fault
-/// - 後: `at` のバイト
-/// - 変える: mem
-/// - 失敗: 変えうる mem — 理由を覚える
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut abi::Batch, u32) -> Result<u8, MemFault>)]
 fn byte_at(mem: &mut abi::Batch<'_, '_>, at: u32) -> Result<u8, MemFault> {
     let mut byte = [0];
@@ -58,15 +50,6 @@ impl Encoded for Wide {
 }
 
 /// 0 で終わる型の文字種の列を、終わりの 0 まで一単位ずつ読んでは書く。
-///
-/// # 契約
-/// - 拒む: 読めない・書けないアドレスに着いたら、そこまでを書いて fault
-/// - 後: `from` の 0 で終わる列を `to` へ写した
-/// - 変える: mem
-/// - 失敗: 変えうる mem — 着いた所までは書いてある
-/// - 順序: 一単位読んでは書く
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut abi::Batch, TextOut<E>, TextIn<E>) -> Result<(), MemFault>)]
 fn copy_all<E: Encoded>(mem: &mut abi::Batch<'_, '_>, to: TextOut<E>, from: TextIn<E>) -> Result<(), MemFault> {
     let encoding = E::ENCODING;
@@ -88,15 +71,6 @@ fn copy_all<E: Encoded>(mem: &mut abi::Batch<'_, '_>, to: TextOut<E>, from: Text
 /// 長さを限って、一バイトずつ読んでは書く (`count` は終わりの 0 を含めた上限、符号なしで数える)。
 /// 長さ 0 なら何も読み書きしない (guest/lstr.golden の cpyn.null_from_zero)。他は残りを確かめる前に
 /// 読み元のバイトを読む (長さ 1 でも読み元の先頭を読む、cpyn.null_from_one)。
-///
-/// # 契約
-/// - 拒む: 読めない・書けないアドレスに着いたら、そこまでを書いて fault
-/// - 後: `count` が 0 なら何もしない。他は読んだバイトが 0 でなく残りが 2 以上の間それを写し、0 を書いた
-/// - 変える: mem
-/// - 失敗: 変えうる mem — 着いた所までは書いてある
-/// - 順序: 一バイト読んでから、0 か残りが 1 以下かを確かめ、そうでなければ書く
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut abi::Batch, TextOut<Ansi>, TextIn<Ansi>, Capacity) -> Result<(), MemFault>)]
 fn copy_counted(mem: &mut abi::Batch<'_, '_>, to: TextOut<Ansi>, from: TextIn<Ansi>, Capacity(count): Capacity) -> Result<(), MemFault> {
     if count == 0 {
@@ -132,14 +106,6 @@ const fn next_unit(encoding: Encoding, at: Va) -> Va {
 }
 
 /// 0 で終わる `encoding` の列の長さを数える。
-///
-/// # 契約
-/// - 拒む: 終わりの 0 までに読めないアドレスがあれば fault
-/// - 後: 終わりの 0 を含めない単位の数
-/// - 変える: mem
-/// - 失敗: 変えうる mem — 理由を覚える
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut abi::Batch, Encoding, u32) -> Result<u32, MemFault>)]
 pub(super) fn length_of(mem: &mut abi::Batch<'_, '_>, encoding: Encoding, text: u32) -> Result<u32, MemFault> {
     let mut at = Va::new(text);
@@ -241,13 +207,6 @@ fn lstrlen_w(ctx: &mut Ctx<'_, '_, Kernel32>, (text,): (TextIn<Wide>,)) -> Resul
 /// 書き先の終わりの 0 を探し、読み元を終わりの 0 まで読み切ってから、後ろのバイトから順に書く。
 /// Windows は読み元が途中で読めなければ何も書かず (guest/lstr.golden の cat.edge_from)、書き先の後ろが
 /// 書けなければ前のバイトも書かない (cat.edge)。lstrcpyA が前から書いて着いた所まで残すのと違う。
-///
-/// # 契約
-/// - 拒む: 書き先か読み元の 0 までに読めないアドレスがあれば何も書かずに fault。書けないアドレスに着いたら、それより後ろだけを書いて fault
-/// - 後: `to` の 0 で終わるバイト列の後に `from` の 0 で終わるバイト列を写した
-/// - 変える: mem
-/// - 失敗: 変えうる mem — 書けない所より後ろのバイトは書いてある
-/// - 順序: 書き先の終わりを数え、読み元を読み切ってから、後ろから一バイトずつ書く
 fn append(mem: &mut abi::Batch<'_, '_>, to: TextOut<Ansi>, from: TextIn<Ansi>) -> Result<(), MemFault> {
     let (to, from) = (to.va(), from.va());
     let end = to.get().wrapping_add(length_of(mem, Encoding::Ansi, to.get())?);
@@ -277,14 +236,6 @@ fn backward_write(end: u32, tail: &[u8], order: usize) -> Option<(Va, u8)> {
 }
 
 /// 0 で終わるバイト列を、終わりの 0 を含めて読む。
-///
-/// # 契約
-/// - 拒む: 終わりの 0 までに読めないアドレスがあれば fault
-/// - 後: 終わりの 0 を含めたバイト列
-/// - 変える: mem
-/// - 失敗: 変えうる mem — 理由を覚える
-///
-/// 篩型で絞らない: 読んだバイトはゲストのメモリの値で、u8 の全ての値をとる
 #[flux_rs::sig(fn(&mut abi::Batch, Va) -> Result<Vec<u8>, MemFault>)]
 fn terminated(mem: &mut abi::Batch<'_, '_>, text: Va) -> Result<Vec<u8>, MemFault> {
     let mut bytes = Vec::new();

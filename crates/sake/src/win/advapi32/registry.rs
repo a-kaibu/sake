@@ -111,14 +111,6 @@ fn read_name(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, a
 }
 
 /// ゲストへ 32 ビットの値を書く (NULL なら書かない)。
-///
-/// # 契約
-/// - 拒む: 書けない受け取り先なら `End`
-/// - 後: `addr` が 0 でなければそこに `value` を書く
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ページの境をまたぐ受け取り先は書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, u32, u32) -> Result<(), End>)]
 fn put(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, addr: u32, value: u32) -> Result<(), End> {
     if addr == 0 {
@@ -128,28 +120,12 @@ fn put(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, addr: u32, value: u32
 }
 
 /// ゲストへバイトを書く。
-///
-/// # 契約
-/// - 拒む: 書けない受け取り先なら `End`
-/// - 後: `addr` から `bytes` を書く
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, u32, &[u8]) -> Result<(), End>)]
 fn put_bytes(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, addr: u32, bytes: &[u8]) -> Result<(), End> {
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(addr), bytes).or_fault()?.map_err(|_| unsupported(api, Advapi32Case::UnwritableReceiver))
 }
 
 /// ゲストから 32 ビットの値を読む。
-///
-/// # 契約
-/// - 拒む: 読めなければ `End`
-/// - 後: `addr` の値
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために書き換えられる形で借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, u32) -> Result<u32, End>)]
 fn read_arg(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, addr: u32) -> Result<u32, End> {
     abi::read_value::<u32>(ctx.process(), ctx.env(), Va::new(addr)).or_fault()?.map_err(|_| unsupported(api, Advapi32Case::UnreadableArgs))
@@ -163,14 +139,6 @@ struct Opened {
 }
 
 /// ハンドルのキー。
-///
-/// # 契約
-/// - 拒む: HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー、消したキーのハンドルなら `End`
-/// - 後: キーの番号と権利 (予め決まったキーは全ての権利)。開いていないハンドルとキーでないハンドルは `None`
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 初めて引いた予め決まったキーの木を作った後で止まる (ゲストから見える状態は変えない)
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, u32) -> Result<Option<Opened>, End>)]
 fn resolve(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, handle: u32) -> Result<Option<Opened>, End> {
     match handle {
@@ -187,14 +155,6 @@ fn resolve(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, handle: u32) -> R
 }
 
 /// 値を扱えるキー (中身を全て知っているキー)。
-///
-/// # 契約
-/// - 拒む: [`resolve`] の拒むハンドル、中身を全て知らない (Windows の持つ) キーなら `End`
-/// - 後: キーの番号と権利。キーでないハンドルは `None`
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 初めて引いた予め決まったキーの木を作った後で止まる (ゲストから見える状態は変えない)
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, u32) -> Result<Option<Opened>, End>)]
 fn known_key(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, key: u32) -> Result<Option<Opened>, End> {
     let Some(opened) = resolve(ctx, api, key)? else { return Ok(None) };
@@ -205,14 +165,6 @@ fn known_key(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, key: u32) -> Re
 }
 
 /// 値を読めるキー (値の全てを知っているキー)。
-///
-/// # 契約
-/// - 拒む: [`resolve`] の拒むハンドル、値を知らない (Windows の持つ) キーなら `End`
-/// - 後: キーの番号と権利。キーでないハンドルは `None`
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 初めて引いた予め決まったキーの木を作った後で止まる (ゲストから見える状態は変えない)
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, u32) -> Result<Option<Opened>, End>)]
 fn readable_key(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, key: u32) -> Result<Option<Opened>, End> {
     let Some(opened) = resolve(ctx, api, key)? else { return Ok(None) };
@@ -223,14 +175,6 @@ fn readable_key(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, key: u32) ->
 }
 
 /// キーを開いたハンドルを作り、`*result` に書く。
-///
-/// # 契約
-/// - 拒む: ハンドルの表が尽きた、書けない受け取り先なら `End`
-/// - 後: キーを `access` の権利で指す新しいハンドルを `*result` に書く (NULL なら書かない)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ハンドルを作った後で書けずに止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, KeyId, u32, u32) -> Result<(), End>)]
 fn hand_out(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, id: KeyId, access: u32, result: u32) -> Result<(), End> {
     let handle = ctx.parts().1.handles.insert(Object::Key(id, KeyRights::of(access))).ok_or(End::Limit(kome::Resource::Objects))?;
@@ -368,14 +312,6 @@ fn reg_open_key_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name, result): (u32, u3
 }
 
 /// 名前の並びの先のキーを、無ければ途中も作ってたどる。
-///
-/// # 契約
-/// - 拒む: [`parts`]・[`child`] の拒む名前なら `End`
-/// - 後: 名前の並びの先のキーと、作ったか
-/// - 変える: registry
-/// - 失敗: 変えうる registry — 途中までのキーを作った後で止まる
-///
-/// 篩型で絞らない: 名前はどの長さでも (区切って写すだけ)
 #[flux_rs::spec(fn(&mut Registry, &str, KeyId, &[u16]) -> Result<(KeyId, bool), End>)]
 fn create_path(registry: &mut Registry, api: &'static str, from: KeyId, name: &[u16]) -> Result<(KeyId, bool), End> {
     let list = parts(api, name, Spelling::Strict)?;
@@ -505,12 +441,6 @@ fn reg_close_key(ctx: &mut Ctx<'_, '_, Advapi32>, (key,): (u32,)) -> Result<Repl
 }
 
 /// 長さをゲストの 32 ビットにする。
-///
-/// # 契約
-/// - 拒む: 32 ビットに収まらなければ `End` (値は 32 ビットの長さで書いたので内部の不変条件の違反)
-/// - 後: 長さ
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(usize) -> Result<u32, End>)]
 fn len32(len: usize) -> Result<u32, End> {
     u32::try_from(len).map_err(|_| state("値の長さ"))
@@ -532,12 +462,6 @@ fn reg_flush_key(ctx: &mut Ctx<'_, '_, Advapi32>, (key,): (u32,)) -> Result<Repl
 }
 
 /// A 版で答えるキーの名前のバイト (終わりの 0 を含めない)。
-///
-/// # 契約
-/// - 拒む: ASCII でない名前なら `End`
-/// - 後: 各単位のバイト
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
 #[flux_rs::spec(fn(&str, &[u16]) -> Result<Vec<u8>, End>)]
 fn ansi_name(api: &'static str, name: &[u16]) -> Result<Vec<u8>, End> {
     name.iter().map(|unit| u8::try_from(*unit).ok().filter(u8::is_ascii).ok_or(unsupported(api, Advapi32Case::NonAsciiName))).collect()

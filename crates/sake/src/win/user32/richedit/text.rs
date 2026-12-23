@@ -180,13 +180,6 @@ fn characters(text: &[u8], code_page: CodePage, at: usize) -> (u32, usize) {
 }
 
 /// RICHEDIT `hwnd` の文字と、空の文字の全体を選んでいるか。
-///
-/// # 契約
-/// - 拒む: RICHEDIT でなければ内部の不変条件の違反、既定の ANSI コードページにできない文字なら `UnmeasuredRichEditMessage`
-/// - 後: 既定の ANSI コードページの文字のバイトと、EM_SETSEL (0, -1) の後か
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ウィンドウの番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<User>, Hwnd) -> Result<(Vec<u8>, bool), End>)]
 fn content(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(Vec<u8>, bool), End> {
     let window = ctx.dll().window(hwnd.0).ok_or(state("RICHEDIT が無い"))?;
@@ -199,13 +192,6 @@ fn content(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(Vec<u8>, bool), End> 
 }
 
 /// 選択が文字の終わりにある RICHEDIT `hwnd` の文字。
-///
-/// # 契約
-/// - 拒む: 空の文字の全体を選んでいれば `UnmeasuredRichEditMessage`
-/// - 後: 文字のバイトの写し
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ウィンドウの番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<User>, Hwnd) -> Result<Vec<u8>, End>)]
 fn tail(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<u8>, End> {
     let (text, whole) = content(ctx, hwnd)?;
@@ -426,12 +412,6 @@ fn page(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi) -> Result<Page, End> {
 }
 
 /// RICHEDIT `hwnd` の行を並べ、並べた DC と一緒に `work` へ渡す。
-///
-/// # 契約
-/// - 拒む: DC を作れないか [`page`] か `work` の拒むものなら `End`
-/// - 後: `work` の答え。DC は消した
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — DC を作った後で止まる
 fn with_page<T>(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, work: impl FnOnce(&mut Ctx<'_, '_, User>, Hgdi, Page) -> Result<T, End>) -> Result<T, End> {
     let dc = paint::control_dc(ctx, hwnd, false)?;
     let page = page(ctx, hwnd, dc)?;

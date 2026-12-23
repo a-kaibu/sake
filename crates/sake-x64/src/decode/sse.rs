@@ -11,14 +11,12 @@ use crate::state::{Reg, Width, XmmReg};
 use super::{DecodeError, ModRm, Prefixes, Rm, modrm};
 
 impl ModRm {
-    /// # 契約
-    /// - 後: reg の欄の XMM レジスタ
+    /// reg の欄の XMM レジスタ。
     const fn xmm(&self) -> XmmReg {
         XmmReg::from_bits(self.reg)
     }
 
-    /// # 契約
-    /// - 後: rm の欄の XMM レジスタかメモリ
+    /// rm の欄の XMM レジスタかメモリ。
     const fn xmm_operand(&self) -> Xmm {
         match self.rm {
             Rm::Reg(bits) => Xmm::Reg(XmmReg::from_bits(bits)),
@@ -26,9 +24,7 @@ impl ModRm {
         }
     }
 
-    /// # 契約
-    /// - 拒む: メモリの形なら `Invalid`
-    /// - 後: rm の欄の XMM レジスタ
+    /// rm の欄の XMM レジスタ。
     const fn xmm_register(&self) -> Result<XmmReg, DecodeError> {
         match self.rm {
             Rm::Reg(bits) => Ok(XmmReg::from_bits(bits)),

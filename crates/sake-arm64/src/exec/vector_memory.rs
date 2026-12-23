@@ -13,12 +13,6 @@ use sake_isa::{Addr64, Bus};
 const MOST: usize = 64;
 
 /// 命令を実行する (PC は変えない)。
-///
-/// # 契約
-/// - 拒む: 読み書きできなければ `Fault`、番地のレジスタが SP で整列していなければ `Trap`
-/// - 後: 命令の状態の変化
-/// - 変える: cpu, bus
-/// - 失敗: 変えうる bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリと CPU の状態は変えない)
 #[flux_rs::spec(fn(&mut Cpu, &mut B, VectorMemory) -> Result<(), Exit>)]
 pub(super) fn execute<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B, inst: VectorMemory) -> Result<(), Exit> {
     match inst {
@@ -68,10 +62,6 @@ pub(super) fn execute<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B, inst: VectorMe
 }
 
 /// 読んだバイトを、構造体の対応に従ってレジスタへ置く。
-///
-/// # 契約
-/// - 後: 全体の形と写す形は、使わない上のビットが 0。一つの要素の形は、他の要素が元のまま
-/// - 変える: cpu
 #[flux_rs::spec(fn(&mut Cpu, Layout, Vreg, &Bytes))]
 fn read(cpu: &mut Cpu, layout: Layout, rt: Vreg, bytes: &Bytes) {
     if let Layout::Whole { groups, members, .. } = layout {
@@ -106,9 +96,6 @@ struct Place {
 }
 
 /// メモリの順に並べた、要素の対応 (写す形では、メモリの要素ごとに一つ目の位置)。
-///
-/// # 契約
-/// - 後: 触れる要素の全て
 #[flux_rs::spec(fn(Layout) -> _)]
 fn places(layout: Layout) -> impl Iterator<Item = Place> {
     let (lane, first, count, members, total) = match layout {
@@ -124,12 +111,6 @@ fn places(layout: Layout) -> impl Iterator<Item = Place> {
 }
 
 /// 小さい数を、配列の位置として読む。
-///
-/// # 契約
-/// - 前: 256 より小さい @caller
-/// - 後: 同じ値
-///
-/// 篩型で絞らない: 使う側は配列を `get` と反復子で引き、範囲に頼らない
 #[flux_rs::spec(fn(u32) -> usize)]
 fn small(value: u32) -> usize {
     let [low, ..] = value.to_le_bytes();
@@ -141,24 +122,12 @@ struct Bytes([u8; MOST]);
 
 impl Bytes {
     /// 全て 0。
-    ///
-    /// # 契約
-    /// - 後: 全てのバイトが 0
     #[flux_rs::spec(fn() -> Self)]
     const fn new() -> Bytes {
         Bytes([0; MOST])
     }
 
     /// 始めの `len` バイトを読む。
-    ///
-    /// # 契約
-    /// - 前: `len` は 64 以下 @caller
-    /// - 拒む: 読めなければ `Fault`
-    /// - 後: 始めの `len` バイトがメモリの値で、残りは 0
-    /// - 変える: bus
-    /// - 失敗: 変えうる bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリは変えない)
-    ///
-    /// 篩型で絞らない: 長さは `get_mut` が確かめ、番地は全ての値
     #[flux_rs::spec(fn(&mut B, Addr64, u32) -> Result<Self, Exit>)]
     fn load<B: Bus<Addr64>>(bus: &mut B, at: Addr64, len: u32) -> Result<Bytes, Exit> {
         let mut bytes = [0; MOST];
@@ -168,15 +137,6 @@ impl Bytes {
     }
 
     /// 始めの `len` バイトを書く。
-    ///
-    /// # 契約
-    /// - 前: `len` は 64 以下 @caller
-    /// - 拒む: 書けなければ `Fault`
-    /// - 後: メモリが始めの `len` バイトの値
-    /// - 変える: bus
-    /// - 失敗: 変えうる bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリは変えない)
-    ///
-    /// 篩型で絞らない: 長さは `get` が確かめ、番地は全ての値
     #[flux_rs::spec(fn(&Self, &mut B, Addr64, u32) -> Result<(), Exit>)]
     fn store<B: Bus<Addr64>>(&self, bus: &mut B, at: Addr64, len: u32) -> Result<(), Exit> {
         let used = self.0.get(..small(len)).unwrap_or_default();
@@ -184,11 +144,6 @@ impl Bytes {
     }
 
     /// 始めから数えて `at` 番目の、幅 `lane` の要素の始めのバイトと、バイト数。
-    ///
-    /// # 契約
-    /// - 後: 始めの位置と、幅のバイト数
-    ///
-    /// 篩型で絞らない: 位置は反復子が範囲を確かめる
     #[flux_rs::spec(fn(u32, Lane) -> (usize, usize))]
     fn place(at: u32, lane: Lane) -> (usize, usize) {
         let size = lane.bits().wrapping_shr(3);
@@ -196,11 +151,6 @@ impl Bytes {
     }
 
     /// `at` 番目の、幅 `lane` の要素。
-    ///
-    /// # 契約
-    /// - 後: 小さい順に読んだ値
-    ///
-    /// 篩型で絞らない: 値はビットの並びで、位置は反復子が範囲を確かめる
     #[flux_rs::spec(fn(&Self, u32, Lane) -> u64)]
     fn element(&self, at: u32, lane: Lane) -> u64 {
         let (first, size) = Self::place(at, lane);
@@ -212,12 +162,6 @@ impl Bytes {
     }
 
     /// `at` 番目の、幅 `lane` の要素を `value` にする。
-    ///
-    /// # 契約
-    /// - 後: その要素が `value` の下位
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 値はビットの並びで、位置は反復子が範囲を確かめる
     #[flux_rs::spec(fn(&mut Self, u32, Lane, u64))]
     fn set_element(&mut self, at: u32, lane: Lane, value: u64) {
         let (first, size) = Self::place(at, lane);
@@ -227,11 +171,6 @@ impl Bytes {
     }
 
     /// `at` 番目の、大きさ `size` の値。
-    ///
-    /// # 契約
-    /// - 後: 小さい順に読んだ値
-    ///
-    /// 篩型で絞らない: 値はビットの並びで、位置は反復子が範囲を確かめる
     #[flux_rs::spec(fn(&Self, u32, Span) -> u128)]
     fn span(&self, at: u32, size: Span) -> u128 {
         let lane = match size {
@@ -249,12 +188,6 @@ impl Bytes {
     }
 
     /// `at` 番目の、大きさ `size` の値を `value` にする。
-    ///
-    /// # 契約
-    /// - 後: その値が `value` の下位
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 値はビットの並びで、位置は反復子が範囲を確かめる
     #[flux_rs::spec(fn(&mut Self, u32, Span, u128))]
     fn set_span(&mut self, at: u32, size: Span, value: u128) {
         let lane = match size {

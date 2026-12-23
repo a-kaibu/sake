@@ -43,11 +43,6 @@ pub enum Linear {
 type Range = (i128, i128);
 
 /// 値 `k` を符号なしの整数にしたもの。
-///
-/// # 契約
-/// - 後: `k` と同じ値 (一語は 64 ビットまでなので i128 に収まる)
-///
-/// 篩型で絞らない: ビットの並びはどの値でも
 #[flux_rs::spec(fn<W>(W) -> i128)]
 fn unsigned<W: Word>(k: W) -> i128 {
     let k: u128 = k.into();
@@ -55,19 +50,12 @@ fn unsigned<W: Word>(k: W) -> i128 {
 }
 
 /// 一語の値の範囲。
-///
-/// # 契約
-/// - 後: 0 から一語の最大まで
 const fn word<W: Word>() -> Range {
     (0, modulus::<W>().saturating_sub(1))
 }
 
 /// 範囲 `range` の整数の式 `x` を 2 の一語のビット数乗で割った余り。一度だけ回り込む範囲なら `ite` で書く (`mod` は問いの
 /// 変数を増やし、ソルバが遅くなる)。
-///
-/// # 契約
-/// - 前: `x` の値は `range` の中 @caller
-/// - 後: `x` を一語に切った値の式と、その範囲 (回り込まなければ `range` のまま)
 fn wrap<W: Word>(x: &str, range: Range) -> (String, Range) {
     let modulus = modulus::<W>();
     match range {
@@ -156,12 +144,6 @@ fn expr<M: Isa>(prefix: char, block: &Block<M>, ranges: &[Range], node: NodeOf<M
 
 /// 被除数 `n` (二語の整数の式) を定数 `d` で割る演算 `op` の整数の式 (Wide::apply と同じ: #DE になる入力の商と余りは
 /// 0、溢れは 1)。
-///
-/// # 契約
-/// - 前: `n` は `op` の符号の二語の被除数の式 @caller
-/// - 後: `op` の 一語の範囲 の整数の式。符号つきは 0 の方向へ丸める商と、被除数と同じ符号の余り
-///
-/// 篩型で絞らない: 除数はどの値でも (0 なら Wide::apply と同じく商と余りは 0 の式)
 #[flux_rs::spec(fn<W>(Wide, &str, W) -> String)]
 fn wide<W: Word>(op: Wide, n: &str, d: W) -> String {
     let signed = matches!(op, Wide::DivS | Wide::RemS | Wide::OverS);

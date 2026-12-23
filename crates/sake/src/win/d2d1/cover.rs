@@ -72,11 +72,6 @@ pub(super) fn bounds(matrix: Matrix, [left, top, right, bottom]: Edges) -> Edges
 }
 
 /// `value` 以上の最小の整数。
-///
-/// # 契約
-/// - 後: 切り上げた整数。32 ビットに入らなければ端に近い整数
-///
-/// 篩型で絞らない: 数はどの値でも
 #[flux_rs::spec(fn(Real) -> i32)]
 pub(super) fn raised(value: Real) -> i32 {
     (-value).floored().saturating_neg()

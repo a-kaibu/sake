@@ -40,13 +40,7 @@ const STD_INPUT_HANDLE: u32 = 0xFFFF_FFF6;
 const STD_OUTPUT_HANDLE: u32 = 0xFFFF_FFF5;
 const STD_ERROR_HANDLE: u32 = 0xFFFF_FFF4;
 
-/// # 契約
-/// - 拒む: 最後のエラーを書けなければ `End`
-/// - 後: 標準の入力・出力・エラーのハンドル。他の番号なら ERROR_INVALID_HANDLE で INVALID_HANDLE_VALUE
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 標準の入力・出力・エラーのハンドル。他の番号なら ERROR_INVALID_HANDLE で INVALID_HANDLE_VALUE。
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn get_std_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (which,): (u32,)) -> Result<Reply, End> {
     match std_slot(which).and_then(|slot| ctx.dll().std_handles.get(slot)) {
@@ -223,25 +217,13 @@ enum Request {
     Write { data: Vec<u8> },
 }
 
-/// # 契約
-/// - 拒む: `transfer` の拒むもの
-/// - 後: 読み出しの要求を出してスレッドを待たせる答え (他は `transfer` の答え)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — `transfer` に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 読み出しの要求を出してスレッドを待たせる答え (他は `transfer` の答え)。
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn read_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, buffer, len, count, overlapped): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     overlapped_transfer(ctx, "ReadFile", [handle, buffer, len, count, overlapped], Access::Write)
 }
 
-/// # 契約
-/// - 拒む: `transfer` の拒むもの
-/// - 後: 書き込みの要求を出してスレッドを待たせる答え (他は `transfer` の答え)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — `transfer` に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 書き込みの要求を出してスレッドを待たせる答え (他は `transfer` の答え)。
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn write_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, buffer, len, count, overlapped): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     overlapped_transfer(ctx, "WriteFile", [handle, buffer, len, count, overlapped], Access::Read)

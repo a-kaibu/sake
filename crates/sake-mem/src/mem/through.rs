@@ -14,10 +14,6 @@ use sake_guestmem::backing::Filled;
 const TABLE_PAGES: usize = 2;
 
 /// プロセス `process` の速い経路の表 (まだ作っていなければ `None`)。
-///
-/// # 契約
-/// - 拒む: 表がまだ無ければ `None`
-/// - 後: そのプロセスの表
 #[flux_rs::sig(fn(&Backings, process: ProcessId) -> Option<&Table<W>>)]
 fn table_for_access<W: Word>(backings: &Backings, process: ProcessId) -> Option<&Table<W>> {
     W::table(&backings.tlbs, process)
@@ -41,10 +37,6 @@ impl Memory<'_> {
     /// 表を (無ければ作って) 引き、アドレス `addr` の頁を `access` の側に載せられれば載せる。
     ///
     /// 篩型で絞らない: どのアドレスでも呼べる (載せられない頁は遅い経路のまま)。
-    ///
-    /// # 契約
-    /// - 後: 表を (無ければ作って) 引き、そのアドレスの頁を載せられれば載せる (載せられなければ遅い経路のまま)。答えは Table::fill と同じで、表が無ければ Any
-    /// - 変える: self.backings
     #[flux_rs::sig(fn(&mut Self, addr: u64, access: Access) -> Filled)]
     pub(super) fn fill_table<W: Word>(&mut self, addr: u64, access: Access) -> Filled {
         let Backings { tlbs, layout, code, .. } = &mut *self.backings;

@@ -139,13 +139,6 @@ fn checked(head: [u32; 17], length: u32) -> Option<ColorSpace> {
 }
 
 /// `bytes` の 4 バイトごとの語。
-///
-/// # 契約
-/// - 拒む: 長さが 17 語でなければ `None`
-/// - 後: 小さい方から並べたバイトの 17 語
-/// - 変える: なし
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (17 語でなければ `None`)
 #[flux_rs::spec(fn(&[u8]) -> Option<[u32; 17]>)]
 fn head_words(bytes: &[u8]) -> Option<[u32; 17]> {
     let (words, []) = bytes.as_chunks::<4>() else { return None };

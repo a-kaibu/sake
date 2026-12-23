@@ -19,12 +19,6 @@ use crate::win::gdiplus::status::Status;
 /// 専用の関数を持つ筆の種類。
 pub(super) trait Kind: Clone + Into<Brush> {
     /// 筆 `brush` の、この種類の中身。
-    ///
-    /// # 契約
-    /// - 拒む: 他の種類の筆なら `None`
-    /// - 後: この種類の筆の中身
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&Brush) -> Option<&Self>)]
     fn part(brush: &Brush) -> Option<&Self>;
 }

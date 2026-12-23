@@ -212,22 +212,12 @@ impl Lanes for NoVector {
 }
 
 /// 128 ビットの値の下位と上位。
-///
-/// # 契約
-/// - 後: (下位, 上位) の 64 ビット
-///
-/// 篩型で絞らない: ビットの並びはどの値でも
 #[flux_rs::spec(fn(u128) -> [u64; 2])]
 fn halves(value: u128) -> [u64; 2] {
     [lane(value, Lane::Q, 0), lane(value, Lane::Q, 1)]
 }
 
 /// 下位と上位の 64 ビットを並べた値。
-///
-/// # 契約
-/// - 後: [`halves`] の逆
-///
-/// 篩型で絞らない: ビットの並びはどの値でも
 #[flux_rs::spec(fn([u64; 2]) -> u128)]
 fn joined([low, high]: [u64; 2]) -> u128 {
     u128::from(high).wrapping_shl(64) | u128::from(low)
@@ -273,11 +263,6 @@ impl VectorBin {
 }
 
 /// 二つの値を並べた 32 バイトから `order` のバイトを選んだ値。
-///
-/// # 契約
-/// - 後: バイト i は、`order[i]` を 32 で割った余りの番号のバイト (15 までは `a`、16 からは `b`)
-///
-/// 篩型で絞らない: ビットの並びはどの値でも
 #[flux_rs::spec(fn(u128, u128, [u8; 16]) -> u128)]
 fn shuffled(a: u128, b: u128, order: [u8; 16]) -> u128 {
     let bytes = order.map(|at| {

@@ -45,11 +45,6 @@ pub enum Part {
 }
 
 /// コントロール `hwnd` と、その状態。
-///
-/// # 契約
-/// - 拒む: コントロールでなければ内部の不変条件の違反
-/// - 後: ウィンドウとコントロールの状態
-/// - 失敗: 何も変えない
 pub(in crate::win::user32) fn control(user: &User, hwnd: Hwnd) -> Result<(&Window, &Control), End> {
     let window = user.window(hwnd.0).ok_or(state("描くコントロールが無い"))?;
     match &window.role {

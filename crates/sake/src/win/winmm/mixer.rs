@@ -303,14 +303,6 @@ fn opened(winmm: &Winmm, api: &'static str, mixer: u32) -> Result<(), End> {
 }
 
 /// ゲストへ部分ごとに書く。書けなければ `false`。
-///
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 全て書ければ `true`、どこかが書けなければ `false`
-/// - 変える: env
-/// - 失敗: 変えうる env — 書けた部分は残る
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(ProcessId, &mut Env, u32, &[(u32, Vec<u8>)]) -> Result<bool, End>)]
 fn write_parts(process: ProcessId, env: &mut Env<'_>, addr: u32, parts: &[(u32, Vec<u8>)]) -> Result<bool, End> {
     for (offset, data) in parts {
@@ -529,14 +521,6 @@ fn mixer_get_line_controls_a(ctx: &mut Ctx<'_, '_, Winmm>, (mixer, addr, flags):
 }
 
 /// MIXERCONTROLDETAILS (値を一つ、1 チャンネル) を読み、コントロールの番号と値の在りかを返す。
-///
-/// # 契約
-/// - 拒む: 音の装置の無い機械、装置の番号 0 でも開いている HMIXER でもない番号、MIXER_GETCONTROLDETAILSF_VALUE と MIXER_OBJECTF_HMIXER 以外の指定、読めないか測っていない形の MIXERCONTROLDETAILS は `Unsupported`
-/// - 後: (dwControlID, paDetails)
-/// - 変える: env
-/// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&Winmm, ProcessId, &mut Env, &str, u32, u32, u32) -> Result<(u32, u32), End>)]
 fn details(winmm: &Winmm, process: ProcessId, env: &mut Env<'_>, api: &'static str, mixer: u32, addr: u32, flags: u32) -> Result<(u32, u32), End> {
     speakers(winmm, api)?;

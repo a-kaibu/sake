@@ -90,15 +90,6 @@ const CAPS_HEL: &[(usize, u32)] = &[
 ];
 
 /// ひとつの構造に能力を書く。大きさに収まる欄だけ書く。
-///
-/// # 契約
-/// - 前: `out` は `size` バイトの領域
-/// - 拒む: なし
-/// - 後: 表の収まる欄が `out` に入る
-/// - 変える: out
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&mut [u8], u32, &[(usize, u32)]))]
 fn fill_caps(out: &mut [u8], size: u32, table: &[(usize, u32)]) {
     let size = crate::guest::host_len(size);

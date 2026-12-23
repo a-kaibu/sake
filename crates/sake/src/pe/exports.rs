@@ -117,13 +117,6 @@ impl Exports {
 }
 
 /// export のディレクトリ (`rva` から `len` バイト) を読む。
-///
-/// # 契約
-/// - 拒む: 欄や表がイメージの外、数があふれる、名前の数が関数の数より多い、指し先がイメージの外、または名前の序数が表の外なら `Malformed(Export)`
-/// - 後: 基底、関数の表 (0 は空、ディレクトリの中は転送、その他はコード)、名前と表の位置の組
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[u8], u32, u32) -> Result<Exports, PeError>)]
 pub(super) fn exports(contents: &[u8], rva: u32, len: u32) -> Result<Exports, PeError> {
     let bad = PeError::Malformed(Defect::Export);
@@ -160,13 +153,6 @@ pub(super) fn exports(contents: &[u8], rva: u32, len: u32) -> Result<Exports, Pe
 }
 
 /// 転送先の名前 (`MODULE.Name`)。点が一つ以上あり、両側が空でない。
-///
-/// # 契約
-/// - 拒む: 名前に点が無い、または点の両側のどちらかが空なら `Malformed(Export)`
-/// - 後: 転送先の名前 `MODULE.Name`
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[u8], u32) -> Result<String, PeError>)]
 fn forward(contents: &[u8], rva: u32) -> Result<String, PeError> {
     let text = name_at(contents, rva)?;

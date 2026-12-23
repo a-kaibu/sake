@@ -86,14 +86,6 @@ impl Win16 {
     }
 
     /// 動いている 16 ビットのシステムを借りる。
-    ///
-    /// # 契約
-    /// - 拒む: 32 ビットのプロセスなら `End`
-    /// - 後: 動いているシステム
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
     #[flux_rs::spec(fn(&mut Self) -> Result<&mut System, End>)]
     fn running_mut(&mut self) -> Result<&mut System, End> {
         self.system.as_mut().ok_or(super::state("16 ビットの状態が無い"))

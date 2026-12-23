@@ -8,6 +8,8 @@
   run が `kani.py map OUT` で、証明ごとに作った検査の対象から作る。C の証明は、取り込む C のファイルのどれかを変えたときだけ解く。
 - `kani.py build` は、証明を解かずに crate ごとに一つの証明をコンパイルする。main の run がその途中結果を残し、PR は依存と変えていない
   crate を作り直さない (手元で 35 秒が 12 秒になる)。
+- 証明が PER_JOB 個を超えれば、いくつかの runner に分けて解く: affected.py jobs が組の一覧を出し、それぞれの組は KANI_SHARE (`番目/数`) の
+  証明だけを解く。
 - 証明の検証条件と範囲は docs/proofs.tsv。範囲の書かれていない証明があれば、走らせる前に落とす。
 """
 
@@ -35,6 +37,9 @@ JOBS = 4
 ROOM = 6 << 30
 # コンパイラのアドレス空間の上限。解く前に一つだけで動く。sake の 1,500 個の証明を一度に作ると 9 GB (一つだけでも 4.5 GB) 使う。
 COMPILER_ROOM = 12 << 30
+# 一つの runner で解く証明の数の目安。sake の証明は一つで平均 2 秒 (4 つを並べて 1,500 個で 12 分)、コンパイルが約 5 分なので、全てを
+# 一つで解くとジョブの上限 (30 分) に収まらない。
+PER_JOB = 600
 PROOF = "#[kani::proof]"
 C_PROOF = "/* cbmc::proof */"
 
@@ -187,6 +192,19 @@ def bounded(room=ROOM):
     resource.setrlimit(resource.RLIMIT_AS, (room, room))
 
 
+def shares(count):
+    """`count` 個の証明を解く組の一覧 (`番目/数`)。"""
+    total = max(1, -(-count // PER_JOB))
+    return [f"{at}/{total}" for at in range(total)]
+
+
+def shared(names, share):
+    """証明 `names` のうち組 `share` のもの。重い証明は同じ部品に固まっているので、並びの順に一つずつ配る。"""
+    at, total = map(int, share.split("/"))
+    require(0 <= at < total, f"KANI_SHARE は 番目/数: {share}")
+    return sorted(names)[at::total]
+
+
 def run_rust(package, names, every):
     # 一部の証明だけなら、その名前を一度の呼び出しに並べる (証明ごとに呼ぶと、そのたびに crate 全体をコンパイルし直す)。
     picked = [] if every else only(names)
@@ -237,7 +255,7 @@ def run_c(cbmc, name, path, bound):
     return time.monotonic() - started
 
 
-def main(base):
+def main(base, share):
     rust, c = rust_proofs(ROOT), c_proofs(ROOT)
     ledger = read_ledger((ROOT / LEDGER).read_text(encoding="utf-8"))
     same([name.rsplit("::", 1)[1] for names in rust.values() for name in names] + list(c), ledger, f"ソースの証明と {LEDGER}")
@@ -245,9 +263,11 @@ def main(base):
     wanted = affected.select_proofs(change, affected.read_map(ROOT / affected.KANI_MAP), harnesses(ROOT)) if change else None
     if change:
         c = concerned(ROOT, change.files, c)
+    mine = set(shared(set(harnesses(ROOT)) if wanted is None else wanted, share))
+    c = {name: c[name] for name in shared(c, share)}
     times = {}
     for package, every in sorted(rust.items()):
-        names = [name for name in every if wanted is None or f"{package} {name}" in wanted]
+        names = [name for name in every if f"{package} {name}" in mine]
         if not names:
             continue
         started = time.monotonic()
@@ -273,7 +293,7 @@ if __name__ == "__main__":
             case ["build"]:
                 build(rust_proofs(ROOT))
             case [] | [_]:
-                main("".join(sys.argv[1:]))
+                main("".join(sys.argv[1:]), os.environ.get("KANI_SHARE", "0/1"))
             case _:
                 sys.exit("使い方: kani.py [BASE] | build | map OUT")
     except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:

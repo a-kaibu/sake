@@ -45,11 +45,6 @@ pub(super) struct Side {
 
 impl Side {
     /// 面 `surface` の、転送から見たところ。
-    ///
-    /// # 契約
-    /// - 後: 面の記述の形式・画素の形式と、ビデオメモリにあるか・テクスチャか
-    ///
-    /// 篩型で絞らない: 状態を写すだけ
     #[flux_rs::spec(fn(&Surface) -> Side)]
     pub(super) const fn of(surface: &Surface) -> Side {
         Side { described: surface.described, format: surface.format(), video: surface.is(DDSCAPS_VIDEOMEMORY), texture: surface.is(DDSCAPS_TEXTURE) }
@@ -344,9 +339,6 @@ pub(super) const fn painted(side: &Side, raw: u32) -> Result<u32, Refusal> {
 #[cfg(kani)]
 impl Side {
     /// 任意の置き場所の、色の形式と、深度・明るさ・YUV・DXT の面。
-    ///
-    /// # 契約
-    /// - 後: [`Format::COLORS`] の全てと、色でない種類ごとの一つの、どれもありうる
     pub(super) fn any() -> Side {
         let which: usize = kani::any();
         let plain = PixelFormat { size: 32, flags: DDPF_RGB, four_cc: 0, bits: 0, masks: [0; 4] };

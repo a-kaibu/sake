@@ -137,14 +137,6 @@ fn is_mark(unit: u16) -> bool {
 }
 
 /// ゲストの一バイト。
-///
-/// # 契約
-/// - 拒む: 読めない番地は `Unsupported`
-/// - 後: `at` のバイト
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<u8, End>)]
 fn byte_at(ctx: &mut Ctx<'_, '_, User>, api: &'static str, at: u32) -> Result<u8, End> {
     let found = abi::read_value::<[u8; 1]>(ctx.process(), ctx.env(), Va::new(at)).or_none()?;
@@ -152,14 +144,6 @@ fn byte_at(ctx: &mut Ctx<'_, '_, User>, api: &'static str, at: u32) -> Result<u8
 }
 
 /// ゲストの一単位。
-///
-/// # 契約
-/// - 拒む: 読めない番地は `Unsupported`
-/// - 後: `at` の UTF-16 の単位
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<u16, End>)]
 fn unit_at(ctx: &mut Ctx<'_, '_, User>, api: &'static str, at: u32) -> Result<u16, End> {
     let found = abi::read_value::<[u8; 2]>(ctx.process(), ctx.env(), Va::new(at)).or_none()?;

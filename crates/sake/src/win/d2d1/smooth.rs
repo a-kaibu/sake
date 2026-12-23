@@ -8,39 +8,21 @@ use crate::win::real::{Double, Real};
 /// 曲線を分ける計算の数。
 pub(super) trait Number: Copy {
     /// 和。
-    ///
-    /// # 契約
-    /// - 後: 丸めた和
     fn plus(self, other: Self) -> Self;
 
     /// 差。
-    ///
-    /// # 契約
-    /// - 後: 丸めた差
     fn minus(self, other: Self) -> Self;
 
     /// 積。
-    ///
-    /// # 契約
-    /// - 後: 丸めた積
     fn times(self, other: Self) -> Self;
 
     /// 単精度の数 `value` と同じ値の数。
-    ///
-    /// # 契約
-    /// - 後: 同じ値
     fn wide(value: Real) -> Self;
 
     /// 大きさが `most` より大きいか。
-    ///
-    /// # 契約
-    /// - 後: 符号を除いた数が `most` より大きければ `true`。NaN なら `false`
     fn past(self, most: Self) -> bool;
 
     /// 二つの大きさの大きい方。
-    ///
-    /// # 契約
-    /// - 後: 符号を除いた自身が大きければ自身、他は (NaN でも) 符号を除いた `other`
     fn greater(self, other: Self) -> Self;
 }
 
@@ -120,11 +102,6 @@ struct Strider<T> {
 }
 
 /// 向きごとの計算。
-///
-/// # 契約
-/// - 後: 横どうし、縦どうしの `change` の答え
-///
-/// 篩型で絞らない: 数はどの値でも (計算するだけ)
 #[flux_rs::spec(fn<T, F>([T; 2], [T; 2], F) -> [T; 2])]
 fn each<T: Copy, F: Fn(T, T) -> T>([a, b]: Pair<T>, [c, d]: Pair<T>, change: F) -> Pair<T> {
     [change(a, c), change(b, d)]

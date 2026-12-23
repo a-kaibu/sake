@@ -23,13 +23,6 @@ use crate::win::user32::Hwnd;
 use crate::win::{Reply, state};
 
 /// 画面の並び (実機: 1024×768 なら行の幅 4096)。
-///
-/// # 契約
-/// - 拒む: 画面の大きさが面にできなければ `End` (内部の不変条件の違反)
-/// - 後: 画面の大きさの 32 ビットの面の並び (行の幅は幅の 4 倍)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 大きさはどの値でも (負の値は断る)
 #[flux_rs::spec(fn((i32, i32)) -> Result<Plane, End>)]
 pub(super) fn screen(size: (i32, i32)) -> Result<Plane, End> {
     let width = u32::try_from(size.0).map_err(|_| state("画面の幅"))?;
@@ -120,13 +113,7 @@ pub(super) fn get_surface_desc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc): (u32,
     Ok(Reply::Return(DD_OK))
 }
 
-/// # 契約
-/// - 拒む: 面でなければ `End`
-/// - 後: 面は失われないので DD_OK
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+/// 面は失われないので DD_OK。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn is_lost(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<Reply, End> {
     surface(ctx.dll(), "IDirectDrawSurface7::IsLost", this)?;
@@ -134,13 +121,7 @@ pub(super) fn is_lost(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<R
     Ok(Reply::Return(DD_OK))
 }
 
-/// # 契約
-/// - 拒む: 面でなければ `End`
-/// - 後: 何もせず DD_OK
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+/// 何もせず DD_OK。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn restore(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<Reply, End> {
     surface(ctx.dll(), "IDirectDrawSurface7::Restore", this)?;
@@ -148,13 +129,6 @@ pub(super) fn restore(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<R
 }
 
 /// オフスクリーン面の画素の番地。
-///
-/// # 契約
-/// - 拒む: 主面なら `End` (直のアクセスは扱わない)
-/// - 後: オフスクリーン面の画素の番地
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&Surface, &str) -> Result<u32, End>)]
 pub(super) fn pixels_of(surface: &Surface, api: &'static str) -> Result<u32, End> {
     match surface.backing {
@@ -164,20 +138,11 @@ pub(super) fn pixels_of(surface: &Surface, api: &'static str) -> Result<u32, End
 }
 
 /// 矩形が重なるか (左上を含み右下を含まない)。
-///
-/// # 契約
-/// - 後: 共有する画素があれば真
-/// - 失敗: 何も変えない
 const fn overlaps(a: Rect, b: Rect) -> bool {
     a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
 }
 
 /// 面いっぱいの矩形。
-///
-/// # 契約
-/// - 拒む: 幅か高さが i32 に入らなければ `End`
-/// - 後: 左上が原点で面いっぱいの矩形
-/// - 失敗: 何も変えない
 fn full_rect(plane: &super::plane::Plane) -> Result<Rect, End> {
     Ok(Rect { left: 0, top: 0, right: i32::try_from(plane.width()).map_err(|_| state("面の幅"))?, bottom: i32::try_from(plane.height()).map_err(|_| state("面の高さ"))? })
 }
@@ -419,14 +384,7 @@ pub(super) fn set_palette(ctx: &mut Ctx<'_, '_, Ddraw>, (this, palette): (u32, u
     Ok(Reply::Return(DD_OK))
 }
 
-/// # 契約
-/// - 拒む: 面でないか、書けない出力先なら `End`。色表が無ければ DDERR_NOPALETTEATTACHED
-/// - 後: 色表の参照を一つ増やしてそのハンドルを書き、DD_OK
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-/// - 順序: 参照を増やしてからハンドルを書く
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 色表の参照を一つ増やしてそのハンドルを書き、DD_OK。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_palette(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::GetPalette";
@@ -436,13 +394,7 @@ pub(super) fn get_palette(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32))
     Ok(Reply::Return(DD_OK))
 }
 
-/// # 契約
-/// - 拒む: 面でないか、クリッパでないハンドルなら `End`
-/// - 後: クリッパを付け (参照を一つ増やし) て DD_OK。NULL なら外す。外れた前のクリッパの参照は一つ減る
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 参照を増やした後に前の参照を減らすところで失敗しうる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// クリッパを付け (参照を一つ増やし) て DD_OK。NULL なら外す。外れた前のクリッパの参照は一つ減る。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn set_clipper(ctx: &mut Ctx<'_, '_, Ddraw>, (this, clipper): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::SetClipper";
@@ -480,13 +432,7 @@ fn entry_range(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, flags
     Ok(Palette::span(colors, first, count).map(|span| host_len(span.start)..host_len(span.end)).ok_or(DDERR_INVALIDPARAMS))
 }
 
-/// # 契約
-/// - 拒む: 色表でないか、書けない出力先なら `End`
-/// - 後: 作ったときの DDPCAPS_* を書いて DD_OK
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 作ったときの DDPCAPS_* を書いて DD_OK。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_caps(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawPalette::GetCaps";
@@ -495,13 +441,7 @@ pub(super) fn get_caps(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) ->
     Ok(Reply::Return(DD_OK))
 }
 
-/// # 契約
-/// - 拒む: 色表でないか、`entry_range` の拒む範囲か、書けない出力先なら `End`
-/// - 後: 範囲の PALETTEENTRY (DDPCAPS_8BITENTRIES なら項目ごとの 1 バイト) を書いて DD_OK。色数を超える範囲なら DDERR_INVALIDPARAMS
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 範囲の PALETTEENTRY (DDPCAPS_8BITENTRIES なら項目ごとの 1 バイト) を書いて DD_OK。色数を超える範囲なら DDERR_INVALIDPARAMS。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_entries(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, base, count, entries): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawPalette::GetEntries";
@@ -517,13 +457,7 @@ pub(super) fn get_entries(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, base, coun
     Ok(Reply::Return(DD_OK))
 }
 
-/// # 契約
-/// - 拒む: 色表でないか、`entry_range` の拒む範囲か、読めない入力なら `End`
-/// - 後: 範囲の PALETTEENTRY (DDPCAPS_8BITENTRIES なら項目ごとの 1 バイト) のうち [`Palette::writes`] の項目を入力の値にして DD_OK
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 入力を読むために借りる。色表は変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 範囲の PALETTEENTRY (DDPCAPS_8BITENTRIES なら項目ごとの 1 バイト) のうち [`Palette::writes`] の項目を入力の値にして DD_OK。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn set_entries(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, start, count, entries): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawPalette::SetEntries";
@@ -551,13 +485,7 @@ pub(super) fn set_entries(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, start, cou
     Ok(Reply::Return(DD_OK))
 }
 
-/// # 契約
-/// - 拒む: クリッパでないか、書けない出力先なら `End`
-/// - 後: クリッパのウィンドウ (決めていなければ NULL) を書いて DD_OK
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// クリッパのウィンドウ (決めていなければ NULL) を書いて DD_OK。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_hwnd(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawClipper::GetHWnd";
@@ -567,13 +495,7 @@ pub(super) fn get_hwnd(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) ->
     Ok(Reply::Return(DD_OK))
 }
 
-/// # 契約
-/// - 拒む: 0 以外のフラグ、ウィンドウでない hWnd、クリッパでないハンドルなら `End`
-/// - 後: クリッパのウィンドウをそれにして DD_OK
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// クリッパのウィンドウをそれにして DD_OK。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn set_hwnd(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, hwnd): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawClipper::SetHWnd";
@@ -584,13 +506,7 @@ pub(super) fn set_hwnd(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, hwnd): (u32, 
     Ok(Reply::Return(DD_OK))
 }
 
-/// # 契約
-/// - 拒む: 0 以外のフラグ、RGNDATAHEADER でない大きさ・RECTANGLES でない種類、読めないリストなら `End`
-/// - 後: クリッパの矩形をリストのものにして DD_OK
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// クリッパの矩形をリストのものにして DD_OK。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn set_clip_list(ctx: &mut Ctx<'_, '_, Ddraw>, (this, list, flags): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawClipper::SetClipList";
@@ -710,13 +626,7 @@ pub(super) fn initialize_palette(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _dd, _flag
     Ok(Reply::Return(0x8876_0005))
 }
 
-/// # 契約
-/// - 拒む: 書けない出力先なら `End`。リストを決めていなければ DDERR_NOCLIPLIST
-/// - 後: 出力が NULL なら大きさを、そうでなければ RGNDATA を書いて DD_OK。全体を囲む矩形も矩形も決めたとおり (実機: ddclip.golden の list)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 出力が NULL なら大きさを、そうでなければ RGNDATA を書いて DD_OK。全体を囲む矩形も矩形も決めたとおり (実機: ddclip.golden の list)。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_clip_list(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _rect, out, size): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawClipper::GetClipList";
@@ -756,14 +666,6 @@ pub(super) fn get_clipper(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32))
 }
 
 /// 連鎖の次の面 (連鎖でなければ `None`)。
-///
-/// # 契約
-/// - 前: `this` は面
-/// - 拒む: 面でなければ `End`
-/// - 後: 連鎖の次の面の番地 (連鎖でなければ `None`)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&Ctx<Ddraw>, &str, u32) -> Result<Option<u32>, End>)]
 fn chain_next(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<Option<u32>, End> {
     match surface(ctx.dll(), api, this)?.chain {
@@ -773,14 +675,6 @@ fn chain_next(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<
 }
 
 /// 連鎖の面を先頭から輪の順に集める。
-///
-/// # 契約
-/// - 前: `front` は連鎖の先頭
-/// - 拒む: 連鎖の面でないものがあれば `End`
-/// - 後: 先頭と裏の面を輪の順に並べた列 (先頭が最初)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&Ctx<Ddraw>, &str, u32) -> Result<Vec<u32>, End>)]
 pub(super) fn chain_ring(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, front: u32) -> Result<Vec<u32>, End> {
     let mut ring = vec![front];
@@ -795,16 +689,7 @@ pub(super) fn chain_ring(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, front: u32
     Ok(ring)
 }
 
-/// # 契約
-/// - 拒む: 面でない、DDFLIP_* 以外のフラグなら `End`
-/// - 後: 連鎖の先頭でなければ (連鎖でない面・裏の面) DDERR_NOTFLIPPABLE。目標は連鎖の裏の面でなければ
-///   (先頭自身・連鎖の外でも) DDERR_NOTFLIPPABLE。主面の連鎖は排他レベルでなければ DDERR_NOEXCLUSIVEMODE。
-///   さもなければ連鎖の面の画素の記憶を輪に沿って回し (目標があればその面まで)、DD_OK
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-/// - 順序: 連鎖とレベルを確かめてから画素の記憶を回す
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 連鎖の先頭でなければ (連鎖でない面・裏の面) DDERR_NOTFLIPPABLE。目標は連鎖の裏の面でなければ。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn flip(ctx: &mut Ctx<'_, '_, Ddraw>, (this, target, flags): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::Flip";
@@ -857,13 +742,7 @@ pub(super) fn flip(ctx: &mut Ctx<'_, '_, Ddraw>, (this, target, flags): (u32, u3
     Ok(Reply::Return(DD_OK))
 }
 
-/// # 契約
-/// - 拒む: `flags` が 0 なら DDERR_INVALIDPARAMS (実機の応答)
-/// - 後: DD_OK (Flip は即座に終わる。垂直同期を待つ実装ではない)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// DD_OK (Flip は即座に終わる。垂直同期を待つ実装ではない)。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_flip_status(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::GetFlipStatus";
@@ -877,12 +756,6 @@ pub(super) fn get_flip_status(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags): (u32,
 }
 
 /// PALETTEENTRY (赤・緑・青・フラグ) から GDI の Quad (青・緑・赤・予約) へ。
-///
-/// # 契約
-/// - 拒む: 失敗しない
-/// - 後: 同じ色の Quad
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(u32) -> Quad)]
 const fn quad_of(entry: u32) -> Quad {
     let [red, green, blue, flags] = entry.to_le_bytes();
@@ -989,13 +862,7 @@ pub(super) fn release_dc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, hdc): (u32, u32)) 
     Ok(Reply::Return(DD_OK))
 }
 
-/// # 契約
-/// - 拒む: `flags` が 1 (DDWAITVB_BLOCKBEGIN) でも 2 (DDWAITVB_BLOCKEND) でもなければ DDERR_INVALIDPARAMS、2 なら E_NOTIMPL (実機の応答)
-/// - 後: `flags` が 1 なら DD_OK (画面は進まないので待つことがない)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// `flags` が 1 なら DD_OK (画面は進まないので待つことがない)。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn wait_for_vertical_blank(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, _event): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::WaitForVerticalBlank";
@@ -1175,13 +1042,7 @@ pub(super) fn get_priority(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _out): (u32, u32
     lod_or_priority(ctx, "IDirectDrawSurface7::GetPriority", this)
 }
 
-/// # 契約
-/// - 拒む: 面でなければ `End`
-/// - 後: 実機のエラーどおり (オフスクリーンへの set は実機でクラッシュ — 測れないので同じエラーに寄せる)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 実機のエラーどおり (オフスクリーンへの set は実機でクラッシュ — 測れないので同じエラーに寄せる)。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn set_priority(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _priority): (u32, u32)) -> Result<Reply, End> {
     lod_or_priority(ctx, "IDirectDrawSurface7::SetPriority", this)
@@ -1203,14 +1064,6 @@ pub(super) fn get_dd_interface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, 
 }
 
 /// GUID を読む。
-///
-/// # 契約
-/// - 拒む: 読めなければ `End`
-/// - 後: 16 バイトの GUID を返す
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32) -> Result<[u8; 16], End>)]
 fn read_guid(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, key: u32) -> Result<[u8; 16], End> {
     read_in(ctx, api, key, 16)?.try_into().map_err(|_| crate::win::state("GUID の長さ"))

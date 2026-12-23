@@ -23,19 +23,11 @@ pub struct Program {
 
 impl Program {
     /// `parent` の中の `name` で引いたものか。
-    ///
-    /// # 契約
-    /// - 後: その名前がまだあり、それで引いたものなら真
     pub(crate) fn is(&self, parent: NodeId, name: &Name) -> bool {
         !self.gone && self.parent == parent && self.name == *name
     }
 
     /// 動いている間、木の中の使っているもの。
-    ///
-    /// # 契約
-    /// - 後: ファイルと、名前のあるディレクトリ
-    ///
-    /// 篩型で絞らない: 数を受け取らない
     #[flux_rs::spec(fn(&Self) -> [NodeId; 2])]
     pub(crate) const fn uses(&self) -> [NodeId; 2] {
         [self.node, self.parent]

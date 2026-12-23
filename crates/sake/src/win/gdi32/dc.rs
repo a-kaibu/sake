@@ -3,9 +3,7 @@
 use super::{Dc, DcState, Gdi, Hgdi, Object, Surface};
 
 impl Dc {
-    /// # 契約
-    /// - 後: 現在の状態と、SaveDC で保存した全状態を一度ずつ返す
-    /// - 変える: なし
+    /// 現在の状態と、SaveDC で保存した全状態を一度ずつ返す。
     pub(super) fn states(&self) -> impl Iterator<Item = &DcState> {
         std::iter::once(&self.state).chain(&self.saved)
     }
@@ -27,9 +25,7 @@ pub(super) fn restore_index(depth: usize, level: i32) -> Option<usize> {
 }
 
 impl Gdi {
-    /// # 契約
-    /// - 後: いずれかの DC の現在または保存中の指定欄に handle があれば真
-    /// - 変える: なし
+    /// いずれかの DC の現在または保存中の指定欄に handle があれば真。
     pub(super) fn selected(&self, handle: Hgdi, field: fn(&DcState) -> Hgdi) -> bool {
         self.objects.values().any(|object| matches!(object, Object::Dc(dc) if dc.states().any(|s| field(s) == handle)))
     }
@@ -87,17 +83,12 @@ impl Gdi {
         Some(true)
     }
 
-    /// # 契約
-    /// - 後: ビットマップが存在し、別の DC に予約されていなければ真
-    /// - 変える: なし
+    /// ビットマップが存在し、別の DC に予約されていなければ真。
     pub(super) fn available_bitmap(&self, bitmap: Hgdi, dc: Hgdi) -> bool {
         matches!(self.get(bitmap), Some(Object::Bitmap(_, owner)) if owner.is_none_or(|h| h == dc))
     }
 
-    /// # 契約
-    /// - 前: dc は生きている
-    /// - 後: 現在も保存中も使っていないビットマップを放す
-    /// - 変える: self.objects
+    /// 現在も保存中も使っていないビットマップを放す。
     fn release_unused(&mut self, dc: Hgdi, bitmap: Hgdi) {
         if let Some(Object::Dc(obj)) = self.get(dc)
             && !obj.states().any(|s| s.bitmap() == Some(bitmap))

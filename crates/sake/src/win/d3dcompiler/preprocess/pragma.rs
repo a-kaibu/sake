@@ -80,11 +80,6 @@ enum End {
 }
 
 /// 字句 `token` で終わる終わり方。
-///
-/// # 契約
-/// - 後: 行の終わりなら [`End::Line`]、他は [`End::Broken`]
-///
-/// 篩型で絞らない: 字句はどの値でも
 #[flux_rs::spec(fn(Token) -> End)]
 const fn end(token: Token) -> End {
     if token.ends() { End::Line(token) } else { End::Broken(token) }
@@ -127,14 +122,6 @@ pub(super) fn read(state: &mut State) -> Result<(), Stop> {
 }
 
 /// 次の字句が記号 `mark` であること。
-///
-/// # 契約
-/// - 拒む: 違えばその字句
-/// - 後: 記号を読んだ
-/// - 変える: state
-/// - 失敗: 変えうる state — 違う字句も読む
-///
-/// 篩型で絞らない: 記号はどれでも
 #[flux_rs::spec(fn(&mut State, &[u8]) -> Result<(), Token>)]
 fn mark(state: &mut State, mark: &[u8]) -> Result<(), Token> {
     let token = state.plain();
@@ -342,14 +329,6 @@ fn constant(state: &mut State) -> Result<End, Token> {
 }
 
 /// 次の字句の名前。
-///
-/// # 契約
-/// - 拒む: 名前でなければその字句
-/// - 後: 名前の文字
-/// - 変える: state
-/// - 失敗: 変えうる state — 違う字句も読む
-///
-/// 篩型で絞らない: 引数が無い
 #[flux_rs::spec(fn(&mut State) -> Result<Vec<u8>, Token>)]
 fn word(state: &mut State) -> Result<Vec<u8>, Token> {
     let token = state.plain();

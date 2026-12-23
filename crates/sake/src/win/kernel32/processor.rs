@@ -92,11 +92,6 @@ const RULES: [Rule; 64] = {
 };
 
 /// CPUID の表の一つの語。
-///
-/// # 契約
-/// - 後: その語 (番号 7 と拡張の番号は、最大の番号が足りなければ 0)
-///
-/// 篩型で絞らない: CPUID の語はビットの集まりで、u32 の全ての値をとる
 #[flux_rs::sig(fn(Register) -> u32)]
 const fn register(which: Register) -> u32 {
     let [max, _, _, _] = leaf(0);
@@ -111,11 +106,6 @@ const fn register(which: Register) -> u32 {
 }
 
 /// 一つのビット。
-///
-/// # 契約
-/// - 後: `value` の `at` ビット目が 1 か (32 以上の位置は偽)
-///
-/// 篩型で絞らない: 語はビットの集まりで全ての値をとり、位置は表の値 (32 以上は偽として読む)
 #[flux_rs::sig(fn(u32, u32) -> bool)]
 const fn bit(value: u32, at: u32) -> bool {
     match value.checked_shr(at) {

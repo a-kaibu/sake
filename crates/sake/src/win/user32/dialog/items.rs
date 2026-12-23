@@ -37,14 +37,6 @@ fn get_dlg_item(ctx: &mut Ctx<'_, '_, User>, (hwnd, id): (u32, u32)) -> Result<R
 }
 
 /// 親 `hwnd` の番号 `id` の子。無ければ最後のエラーを書いて `value` を返す答え。
-///
-/// # 契約
-/// - 拒む: 最後のエラーを書く kome の失敗なら `End`
-/// - 後: 子。無い親は ERROR_INVALID_WINDOW_HANDLE、無い番号は ERROR_CONTROL_ID_NOT_FOUND で `value` を返す答え
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, u32, u32) -> Result<Result<Hwnd, Reply>, End>)]
 fn item(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, id: u32, value: u32) -> Result<Result<Hwnd, Reply>, End> {
     if let Err(reply) = super::super::api::window_or_fail(ctx, hwnd, value)? {

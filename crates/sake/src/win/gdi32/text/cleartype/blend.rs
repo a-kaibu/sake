@@ -10,11 +10,6 @@ use crate::win::gdi32::surface::Rgb;
 const SHARES: [i32; 7] = [0, 171, 341, 512, 682, 853, 1024];
 
 /// `value` のべき `power`。
-///
-/// # 契約
-/// - 後: `value` を `power` 回掛けた値 (128 ビットを超えれば折り返す。表の引数では超えない)
-///
-/// 篩型で絞らない: 掛けるだけ
 #[flux_rs::spec(fn(u128, u32) -> u128)]
 const fn power(value: u128, times: u32) -> u128 {
     value.wrapping_pow(times)

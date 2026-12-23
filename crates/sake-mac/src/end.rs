@@ -110,8 +110,7 @@ impl From<Abort> for End {
     }
 }
 
-/// # 契約
-/// - 後: 内部の状態の誤り `what` で実行を止める `End`
+/// 内部の状態の誤り `what` で実行を止める `End`。
 pub(crate) const fn state(what: &'static str) -> End {
     End::Aborted(Abort::Broken(Broken::State(what)))
 }

@@ -314,13 +314,7 @@ const fn plane_len(width: u32, height: u32) -> u32 {
     (width.saturating_add(15) / 16).saturating_mul(2).saturating_mul(height)
 }
 
-/// # 契約
-/// - 拒む: 正でない大きさ、ハンドルが尽きたなら `End`
-/// - 後: AND と XOR の面を読んでカーソルを作り、ハンドルを返す (最後のエラーは変えない)。読めなければ access violation
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 面を読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// AND と XOR の面を読んでカーソルを作り、ハンドルを返す (最後のエラーは変えない)。読めなければ access violation。
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn create_cursor(ctx: &mut Ctx<'_, '_, User>, (_instance, x, y, width, height, and, xor): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
@@ -339,13 +333,7 @@ fn create_cursor(ctx: &mut Ctx<'_, '_, User>, (_instance, x, y, width, height, a
     Ok(Reply::Return(handle.0))
 }
 
-/// # 契約
-/// - 拒む: 始めの今のカーソル ([`ARROW`])、kome の失敗なら `End`
-/// - 後: LoadCursorA の共有のカーソル (システムのものと資源のもの) は今のカーソルでも消さずに TRUE (guest/icons.golden・guest/rescursor.golden)。どのスレッドも選んでいない作ったカーソルなら消して TRUE。今のカーソルなら消さずに、選ばれなくなったときに消える印をつけて FALSE (最後のエラーは変えない)。無いカーソルか NULL は ERROR_INVALID_CURSOR_HANDLE で FALSE
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+/// LoadCursorA の共有のカーソル (システムのものと資源のもの) は今のカーソルでも消さずに TRUE (guest/icons.golden・guest/rescursor.golden)。どのスレッドも選んでいない作ったカーソルなら消して TRUE。今のカーソルなら消さずに、選ばれなくなったときに消える印をつけて FALSE (最後のエラーは変えない)。無いカーソルか NULL は ERROR_INVALID_CURSOR_HANDLE で FALSE。
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn destroy_cursor(ctx: &mut Ctx<'_, '_, User>, (cursor,): (u32,)) -> Result<Reply, End> {
     let handle = Hcursor(cursor);
@@ -377,23 +365,13 @@ fn show_cursor(ctx: &mut Ctx<'_, '_, User>, (show,): (u32,)) -> Result<Reply, En
     Ok(Reply::Return(count.cast_unsigned()))
 }
 
-/// # 契約
-/// - 拒む: なし
-/// - 後: 呼んだスレッドの今のカーソル (無ければ NULL)
-/// - 変える: なし
-/// - 失敗: 何も変えない
+/// 呼んだスレッドの今のカーソル (無ければ NULL)。
 fn get_cursor(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
     let at = ctx.at();
     Ok(Reply::Return(ctx.dll().cursors.of(at.thread).map_or(0, |cursor| cursor.0)))
 }
 
-/// # 契約
-/// - 拒む: [`select`] の拒むカーソルなら `End`
-/// - 後: 呼んだスレッドの今のカーソルを替え (NULL なら無くし)、[`select`] の答えを返す
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+/// 呼んだスレッドの今のカーソルを替え (NULL なら無くし)、[`select`] の答えを返す。
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn set_cursor(ctx: &mut Ctx<'_, '_, User>, (cursor,): (u32,)) -> Result<Reply, End> {
     select(ctx, "SetCursor", cursor).map(Reply::Return)
@@ -423,13 +401,7 @@ pub(super) fn select(ctx: &mut Ctx<'_, '_, User>, api: &'static str, cursor: u32
     Ok(previous.map_or(0, |cursor| cursor.0))
 }
 
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 点が長方形の中 (左と上の辺を含み、右と下の辺を含まない) なら TRUE、外か空の長方形か NULL なら FALSE。読めなければ access violation
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 長方形を読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 点が長方形の中 (左と上の辺を含み、右と下の辺を含まない) なら TRUE、外か空の長方形か NULL なら FALSE。読めなければ access violation。
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn pt_in_rect(ctx: &mut Ctx<'_, '_, User>, (rect, x, y): (u32, u32, u32)) -> Result<Reply, End> {
     if rect == 0 {

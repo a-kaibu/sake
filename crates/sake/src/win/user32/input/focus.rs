@@ -116,10 +116,7 @@ fn activate_hidden(ctx: &mut Ctx<'_, '_, User>, top: Hwnd, focus: Hwnd) -> Resul
     seq::run(ctx, thread, steps, Done::Refocus(focus))
 }
 
-/// # 契約
-/// - 拒む: なし
-/// - 後: 呼んだスレッドのフォーカスのウィンドウ。無ければ 0
-/// - 変える: なし
+/// 呼んだスレッドのフォーカスのウィンドウ。無ければ 0。
 pub(in crate::win::user32) fn get_focus(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
     let at = ctx.at();
     let focus = ctx.dll().queues.get(&at.thread).and_then(|queue| queue.focus.hwnd());

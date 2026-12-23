@@ -113,14 +113,6 @@ pub(super) const SYSTEM_CLASSES: [&[u8]; 9] =
     [b"BUTTON", b"EDIT", b"STATIC", b"LISTBOX", b"COMBOBOX", b"SCROLLBAR", b"MDICLIENT", b"COMBOLBOX", b"#32770"];
 
 /// ゲストの名前 (C の文字列)。HIWORD が 0 ならアトムとして `Err(atom)`。
-///
-/// # 契約
-/// - 拒む: 256 バイトを超える名前か、kome の失敗なら `End`
-/// - 後: HIWORD が 0 ならアトム、他は NUL の前までの名前。読めなければ access violation の答え
-/// - 変える: env
-/// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(ProcessId, &mut Env, At, &str, u32) -> Result<Result<Result<Vec<u8>, u16>, Reply>, End>)]
 pub(crate) fn guest_name(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static str, addr: u32) -> Result<Result<Result<Vec<u8>, u16>, Reply>, End> {
     if addr >> 16 == 0 {
@@ -130,14 +122,6 @@ pub(crate) fn guest_name(process: ProcessId, env: &mut Env<'_>, at: At, api: &'s
 }
 
 /// 文脈のスレッドから読む [`guest_name`]。
-///
-/// # 契約
-/// - 拒む: [`guest_name`] の拒むもの
-/// - 後: [`guest_name`] と同じ
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<Result<Result<Vec<u8>, u16>, Reply>, End>)]
 pub(super) fn name(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr: u32) -> Result<Result<Result<Vec<u8>, u16>, Reply>, End> {
     let at = ctx.at();
@@ -145,14 +129,6 @@ pub(super) fn name(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr: u32) ->
 }
 
 /// `hwnd` のウィンドウ。無ければ ERROR_INVALID_WINDOW_HANDLE で `value` を返す。
-///
-/// # 契約
-/// - 拒む: 既定の IME のウィンドウなら `Unsupported`、最後のエラーを書けなければ `End`
-/// - 後: そのウィンドウ。無ければ最後のエラーを ERROR_INVALID_WINDOW_HANDLE にして `value` を返す答え
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, u32) -> Result<Result<&Window, Reply>, End>)]
 pub(super) fn window_or_fail<'w>(ctx: &'w mut Ctx<'_, '_, User>, hwnd: u32, value: u32) -> Result<Result<&'w Window, Reply>, End> {
     if ctx.dll().window(hwnd).is_none() {
@@ -162,14 +138,6 @@ pub(super) fn window_or_fail<'w>(ctx: &'w mut Ctx<'_, '_, User>, hwnd: u32, valu
 }
 
 /// 呼んだスレッドのウィンドウ `hwnd` か確かめる。無ければ ERROR_INVALID_WINDOW_HANDLE で 0 を返す答え。
-///
-/// # 契約
-/// - 拒む: 別のスレッドのウィンドウなら `Unsupported`、最後のエラーを書けなければ `End`
-/// - 後: 呼んだスレッドのウィンドウなら `Ok(())`。無ければ最後のエラーを ERROR_INVALID_WINDOW_HANDLE にして 0 を返す答え
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<Result<(), Reply>, End>)]
 pub(super) fn own_window_or_fail(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<Result<(), Reply>, End> {
     let thread = ctx.thread();
@@ -181,26 +149,13 @@ pub(super) fn own_window_or_fail(ctx: &mut Ctx<'_, '_, User>, api: &'static str,
 }
 
 /// ウィンドウの手続きを呼ぶ。手続きは呼ぶ時点のもの (作成の途中で取り替えられていてもよい)。
-///
-/// # 契約
-/// - 拒む: 送り先のウィンドウが無ければ内部の不変条件の違反
-/// - 後: 呼ぶ時点のウィンドウの手続きを (hwnd, message, wparam, lparam) で呼び、戻れば `then` へ続ける答え
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&Ctx<User>, Hwnd, u32, Arg, Arg, Then) -> Result<Reply, End>)]
 pub(super) fn send(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: Arg, lparam: Arg, then: Then) -> Result<Reply, End> {
     let window = ctx.dll().window(hwnd.0).ok_or(state("送り先のウィンドウが無い"))?;
     Ok(Reply::Call(Callback { target: window.proc_addr, args: vec![Arg::Value(hwnd.0), Arg::Value(message), wparam, lparam], then }))
 }
 
-/// # 契約
-/// - 拒む: W で登録したクラス、256 バイトを超える名前か、kome の失敗なら `End`。読めなければ access violation
-/// - 後: 無ければ ERROR_CLASS_DOES_NOT_EXIST、ウィンドウが残っていれば ERROR_CLASS_HAS_WINDOWS で FALSE。他はクラスを消して TRUE
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる。クラスは変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 無ければ ERROR_CLASS_DOES_NOT_EXIST、ウィンドウが残っていれば ERROR_CLASS_HAS_WINDOWS で FALSE。他はクラスを消して TRUE。
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn unregister_class_a(ctx: &mut Ctx<'_, '_, User>, (class_name, instance): (u32, u32)) -> Result<Reply, End> {
     let found = match name(ctx, "UnregisterClassA", class_name)? {
@@ -296,14 +251,6 @@ fn write_class_info(ctx: &mut Ctx<'_, '_, User>, wc: u32, atom: u16, fields: [u3
 }
 
 /// 手続きが戻った後の続き ([`crate::win::callback`] から)。
-///
-/// # 契約
-/// - 拒む: 続きの各々の拒むもの
-/// - 後: 手続きの戻りを、`then` が名指す続き (値を返す、音・時計の続き、作成・破棄の段、列、取り出し、知らせ) へ渡した答え。user32 の続きの文脈の位置はスレッドの今の EIP
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 続きの各々の失敗
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Windows, &mut Env, ThreadId, Then, u32, &[Vec<u8>]) -> Result<Reply, End>)]
 pub(crate) fn then(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, then: Then, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     let at = At { thread, eip: win.cpu(thread).map_or(0, |cpu| cpu.eip) };
@@ -352,13 +299,7 @@ pub(crate) fn then(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, then:
     }
 }
 
-/// # 契約
-/// - 拒む: [`super::destroy::begin_destroy`] の拒むもの
-/// - 後: 壊し始め、壊し終えたら TRUE を返す
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`super::destroy::begin_destroy`] の失敗
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+/// 壊し始め、壊し終えたら TRUE を返す。
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn destroy_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
     super::destroy::begin_destroy(ctx, hwnd, TRUE)

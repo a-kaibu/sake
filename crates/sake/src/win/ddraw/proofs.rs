@@ -326,9 +326,6 @@ fn ddraw_standard_colors_keep_their_channels() {
 }
 
 /// 色として読む任意の形式。
-///
-/// # 契約
-/// - 後: [`Format::COLORS`] のどれもありうる
 fn any_color() -> Format {
     let which: usize = kani::any();
     kani::assume(which < Format::COLORS.len());
@@ -336,9 +333,6 @@ fn any_color() -> Format {
 }
 
 /// 任意の矩形。
-///
-/// # 契約
-/// - 後: 四辺のどの 32 ビットの値の組もありうる
 fn any_rect() -> Rect {
     Rect { left: kani::any(), top: kani::any(), right: kani::any(), bottom: kani::any() }
 }
@@ -395,9 +389,6 @@ fn ddraw_palettes_fit_indexed_surfaces() {
 }
 
 /// 色の変換に使う形式の、赤・緑・青・α のビットの数と位置。
-///
-/// # 契約
-/// - 後: 表示装置の変換する形式ならその場所、R8G8B8 と色でない形式なら `None`
 const fn places(format: Format) -> Option<[(u32, u32); 4]> {
     match format {
         Format::Rgb32 => Some([(8, 16), (8, 8), (8, 0), (0, 0)]),

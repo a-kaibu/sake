@@ -73,11 +73,6 @@ enum Kind {
 
 impl Kind {
     /// 種類の表 (始め, 終わり, 値)。
-    ///
-    /// # 契約
-    /// - 後: 0000 から FFFF まで隙間の無い値の続き
-    ///
-    /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
     #[flux_rs::spec(fn(Self) -> &[(u16, u16, u16)])]
     fn table(self) -> &'static [(u16, u16, u16)] {
         match self {

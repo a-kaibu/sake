@@ -51,13 +51,6 @@ const WM_SYSKEYDOWN: u32 = 0x0104;
 const WM_SYSKEYUP: u32 = 0x0105;
 
 /// 呼んだスレッドの、見えるか隠れたウィンドウ。
-///
-/// # 契約
-/// - 拒む: 無いウィンドウか、別のスレッドのウィンドウなら `End`
-/// - 後: 呼んだスレッドの、見えるか隠れたそのウィンドウ
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&Ctx<User>, &str, u32) -> Result<&crate::win::user32::Window, End>)]
 pub(super) fn own_window<'w>(ctx: &'w Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<&'w crate::win::user32::Window, End> {
     let at = ctx.at();
@@ -70,15 +63,6 @@ pub(super) fn own_window<'w>(ctx: &'w Ctx<'_, '_, User>, api: &'static str, hwnd
 
 /// 活性のウィンドウが別のスレッドのものなら、それを非活性にする (そのスレッドへ積む)。前に活性
 /// だったスレッドの番号 (無ければ他のアプリ)。
-///
-/// # 契約
-/// - 拒む: 隠れたまま活性のウィンドウを見せるか、同じスレッドの別のウィンドウからの活性化なら `End`。スレッドかウィンドウの状態が無ければ内部の不変条件の違反
-/// - 後: 活性のウィンドウが無ければ他のアプリの番号。あれば活性を外し、そのウィンドウへ非活性化の列を積んで、前に活性だったスレッドの番号を返す
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 活性を外した後で列を積む途中で止まる
-/// - 順序: 活性を外してから非活性化の列を積む
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd) -> Result<u32, End>)]
 pub(in crate::win::user32) fn take_activation(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd) -> Result<u32, End> {
     let at = ctx.at();
@@ -374,13 +358,7 @@ pub(in crate::win::user32) fn empty_popup_steps(handle: Hwnd) -> Vec<Step> {
 /// Z 順でその前にあるウィンドウ。sake のウィンドウの番号は偶数なので、奇数のこの値と重ならない)。
 pub(in crate::win::user32) const OTHER_APP_WINDOW: u32 = 0x0001_0001;
 
-/// # 契約
-/// - 拒む: 256 以上の仮想キーなら `End`
-/// - 後: 呼んだスレッドの待ち行列が見たキーの状態 (押した印と切り替えの印)。待ち行列が無ければ 0
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+/// 呼んだスレッドの待ち行列が見たキーの状態 (押した印と切り替えの印)。待ち行列が無ければ 0。
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 pub(in crate::win::user32) fn get_key_state(ctx: &mut Ctx<'_, '_, User>, (vk,): (u32,)) -> Result<Reply, End> {
     let at = ctx.at();
@@ -389,13 +367,7 @@ pub(in crate::win::user32) fn get_key_state(ctx: &mut Ctx<'_, '_, User>, (vk,): 
     Ok(Reply::Return(value))
 }
 
-/// # 契約
-/// - 拒む: 256 以上の仮想キーなら `End`
-/// - 後: 今のキーの状態と、前に尋ねてから押されたかの印。その印は消す
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+/// 今のキーの状態と、前に尋ねてから押されたかの印。その印は消す。
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 pub(in crate::win::user32) fn get_async_key_state(ctx: &mut Ctx<'_, '_, User>, (vk,): (u32,)) -> Result<Reply, End> {
     let vk = u8::try_from(vk).map_err(|_| unsupported("GetAsyncKeyState", InputCase::VirtualKeyAbove255))?;

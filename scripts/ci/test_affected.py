@@ -444,7 +444,7 @@ fn main() {
         ledger = "# 段\naa11\tnone\nbb22\tnone\n"
         self.commit({"docs/trial-stages.tsv": ledger})
         for files, wanted in (({"docs/trial-scenes/aa11/plan.txt": "x"}, {"aa11"}), ({"docs/trial-stages.tsv": ledger.replace("bb22\tnone", "bb22\ttitle")}, {"bb22"}),
-                              ({"scripts/ci/trial_stages.py": "y"}, {"SAMPLE"}), ({"docs/trial-bench/aa11.tsv": "y"}, set()), ({"scripts/ci/trial_bench.py": "y"}, set())):
+                              ({"scripts/ci/trial_stages.py": "y"}, {"SAMPLE"}), ({"node/stage.mjs": "y"}, {"SAMPLE"}), ({"docs/trial-bench/aa11.tsv": "y"}, set()), ({"scripts/ci/trial_bench.py": "y"}, set())):
             with self.subTest(files):
                 self.assertEqual(affected.stages(self.change(files)), wanted)
 

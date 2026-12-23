@@ -12,13 +12,6 @@ use crate::state::RegBits;
 use super::{Cursor, DecodeError, Prefixes, Rm, modrm};
 
 /// D8 から DF の命令を読む (`opcode` は読み終えている)。
-///
-/// # 契約
-/// - 前: `cur` は接頭辞と番号 `opcode` を読み終えた位置 @caller、`opcode` は D8 から DF @flux
-/// - 拒む: ModRM を読めなければ `u8` と同じ誤り、予約の番号は `Invalid`
-/// - 後: x87 の命令の意味 (メモリの形か、レジスタの形)
-/// - 変える: cur.at, cur.stack_based
-/// - 失敗: 変えうる cur.at, cur.stack_based — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
 #[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefixes: &Prefixes, opcode: u8{v: 216 <= v && v <= 223}) -> Result<Op, DecodeError>[#ok]
     ensures cur: Cursor[len, #out], at <= out, ok => at < out)]
 #[inline(never)]
@@ -31,9 +24,6 @@ pub(super) fn x87(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8) -> Resu
 }
 
 /// 演算か比べる命令 (reg の欄 0 から 7) の、メモリの相手の形。
-///
-/// # 契約
-/// - 後: reg の欄 `reg` が演算なら `src` を相手とする演算、比べる命令 (2・3) なら `src` と比べ、3 なら一つ下ろす命令
 const fn arith_or_compare(reg: RegBits, src: Operand) -> X87 {
     match Arith::from_bits(reg) {
         Some(op) => X87::Arith { op, src },
@@ -147,11 +137,6 @@ pub fn register(opcode: u8, reg: RegBits, i: RegBits) -> Result<X87, DecodeError
 }
 
 /// D9 の、レジスタの形のうち reg の欄が 2 と 4 から 7 のもの (ModRM の下位 3 ビットが命令を決める)。
-///
-/// # 契約
-/// - 前: `reg` は 2 か 4 から 7、`i` は 0 から 7 @flux
-/// - 拒む: 予約の番号は `Invalid`
-/// - 後: D9 のレジスタの形のうち reg の欄が 2 と 4 から 7 の命令 (ModRM の下位 3 ビット `i` が決める)
 #[flux_rs::spec(fn(reg: u8{v: v < 8 && v != 0 && v != 1 && v != 3}, i: RegBits) -> Result<X87, DecodeError>)]
 const fn d9(reg: RegBits, i: RegBits) -> Result<X87, DecodeError> {
     Ok(match (reg, i) {

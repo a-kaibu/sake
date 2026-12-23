@@ -20,22 +20,12 @@ use crate::win::{Env, GateTarget, Windows, state};
 use Param::{Far, Handle, In, Instance, Int, Long, Out, Resource, Word};
 
 /// 引数の幅だけを変えて user32 の `to` を呼ぶ行。
-///
-/// # 契約
-/// - 後: 引数の幅だけを変えて user32 の `to` を呼ぶ行
-///
-/// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
 #[flux_rs::spec(fn(&str, &[Param], &str, Outcome) -> Api16)]
 const fn thunk(name: &'static str, params: &'static [Param], to: &'static str, answer: Outcome) -> Api16 {
     from(User32, name, params, to, answer)
 }
 
 /// 引数の幅だけを変えて `dll` の `to` を呼ぶ行。
-///
-/// # 契約
-/// - 後: 引数の幅だけを変えて `dll` の `to` を呼ぶ行
-///
-/// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
 #[flux_rs::spec(fn(Dll, &str, &[Param], &str, Outcome) -> Api16)]
 const fn from(dll: Dll, name: &'static str, params: &'static [Param], to: &'static str, answer: Outcome) -> Api16 {
     Api16 { module: "USER", name, params, call: Call::Thunk { dll, name: to, answer } }

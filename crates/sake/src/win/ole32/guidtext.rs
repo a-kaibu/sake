@@ -155,14 +155,6 @@ const fn holds_text(capacity: i32) -> bool {
 }
 
 /// ゲストの `at` の GUID を読む。
-///
-/// # 契約
-/// - 拒む: 読めなければ `api` の `Unsupported` (測っていない)
-/// - 後: 16 バイトの GUID
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32) -> Result<Clsid, End>)]
 fn read_guid(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, at: u32) -> Result<Clsid, End> {
     abi::read_value::<Clsid>(ctx.process(), ctx.env(), Va::new(at)).or_unsupported(api, Ole32Case::UnreadableGuid)

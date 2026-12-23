@@ -76,13 +76,6 @@ impl Memory<'_> {
 
     /// 覚えた頁から読めれば読んで真。範囲が覚えた頁の外にかかる、プロセスか世代が違う、または領域が読めなければ
     /// 何もせずに偽 (呼ぶ側が基準の経路でたどる)。
-    ///
-    /// # 契約
-    /// - 拒む: 長さ 0、覚えた頁が無い、範囲がその頁に収まらない、プロセスかアドレス空間の世代が違う、または領域が読めなければ偽 (`out` は書かない)
-    /// - 後: 覚えた頁の位置から `out` の長さだけ読んで真
-    /// - 変える: out
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (覚えた頁と比べるだけ)
     #[flux_rs::spec(fn(&Self, Addr64, &mut [u8]) -> bool)]
     fn fetch_remembered(&self, addr: Addr64, out: &mut [u8]) -> bool {
         let Some(fetched) = self.backings.fetched else { return false };
@@ -99,22 +92,12 @@ impl Memory<'_> {
 
     /// `addr` の頁の全体が実行できる一つの実体の区間なら、その頁と線形領域の中の位置を覚える。そうでなければ
     /// 覚えた頁を忘れる。
-    ///
-    /// # 契約
-    /// - 後: 頁の全体が実行できる一つの実体の区間で、その内容が領域に置いてあれば、プロセス・アドレス空間の世代・頁・位置を覚える。そうでなければ覚えた頁を忘れる
-    /// - 変える: self.backings
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (無い番地は kome が答える)
     #[flux_rs::spec(fn(&mut Self, Addr64))]
     fn remember_fetch(&mut self, addr: Addr64) {
         self.backings.fetched = self.fetchable_page(addr);
     }
 
-    /// # 契約
-    /// - 拒む: 頁の全体が実行できる一つの実体の区間でないか、内容が領域に置いてないか、kome がこのプロセスを知らなければ `None`
-    /// - 後: その頁の覚え
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (無い番地は kome が答える)
+    /// その頁の覚え。
     #[flux_rs::spec(fn(&Self, Addr64) -> Option<Fetched>)]
     fn fetchable_page(&self, addr: Addr64) -> Option<Fetched> {
         let first = addr.get() & !PAGE_LAST;

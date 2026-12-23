@@ -63,9 +63,5 @@ pub enum Page {
 /// (`sandbox` 属性の空の iframe と、`default-src 'none'` に style と data: の像だけを足した Content-Security-Policy) に出す。
 pub trait Browser {
     /// 部品の変化を受け取る。
-    ///
-    /// # 契約
-    /// - 後: 部品の変化を受け取る
-    /// - 変える: self
     fn page(&mut self, page: Page);
 }

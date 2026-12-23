@@ -152,14 +152,6 @@ pub(in crate::win) enum Entry {
 
 impl Windows {
     /// タスクの状態。
-    ///
-    /// # 契約
-    /// - 拒む: 16 ビットのタスクが無ければ `End`
-    /// - 後: そのスレッドのタスク
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
     #[flux_rs::spec(fn(&mut Self, ThreadId) -> Result<&mut Task, End>)]
     pub(super) fn task(&mut self, thread: ThreadId) -> Result<&mut Task, End> {
         self.win16.system.as_mut().and_then(|system| system.tasks.get_mut(&thread)).ok_or(state("16 ビットのタスクの状態が無い"))

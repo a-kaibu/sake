@@ -405,13 +405,6 @@ pub(super) fn typed(ctx: &mut Ctx<'_, '_, User>, message: Message, msg: u32) -> 
 }
 
 /// ダイアログ `dialog` の直の子と、その中の `focus` の位置。
-///
-/// # 契約
-/// - 拒む: ダイアログの子に `focus` が無ければ内部の不変条件の違反
-/// - 後: 子の並び (作った順)、同じ順の行き先の情報、`focus` の位置
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&User, Hwnd, Hwnd) -> Result<(Vec<Hwnd>, Vec<Stop>, usize), End>)]
 fn stops(user: &User, dialog: Hwnd, focus: Hwnd) -> Result<(Vec<Hwnd>, Vec<Stop>, usize), End> {
     let children = user.window(dialog.0).ok_or(state("ダイアログが無い"))?.children.clone();
@@ -527,13 +520,6 @@ pub(in crate::win::user32) fn act(ctx: &mut Ctx<'_, '_, User>, act: Act, answer:
 }
 
 /// フォーカスを移す先の符号 `code` が、中の文字を選ばないものか。
-///
-/// # 契約
-/// - 拒む: DLGC_HASSETSEL (EM_SETSEL を送るもの) なら `End`
-/// - 後: 他は何もしない
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 符号はどの値でも (ビットを見るだけ)
 #[flux_rs::spec(fn(u32) -> Result<(), End>)]
 fn selectable(code: u32) -> Result<(), End> {
     if code & DLGC_HASSETSEL != 0 { Err(unsupported(API, User32Case::DialogFocusSelectsText)) } else { Ok(()) }

@@ -271,14 +271,6 @@ fn read_text(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, 
 }
 
 /// バッファの変わった単位 (`was` と違う初めから終わりまで) を、ゲストの `at` から書く。
-///
-/// # 契約
-/// - 拒む: 書けなければ `Unsupported`。kome の失敗は `End`
-/// - 後: `now` が `was` と違う初めの位置から最後の位置までを書いた (同じなら書かない)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, Family, u32, &[u16], &[u16]) -> Result<(), End>)]
 fn write_changes(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, at: u32, was: &[u16], now: &[u16]) -> Result<(), End> {
     let differs = |i: usize| was.get(i) != now.get(i);

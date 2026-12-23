@@ -477,11 +477,6 @@ fn main() -> Result<(), Box<dyn Error>> {
 }
 
 /// 鍵盤と一文字ずつの表 (アクセスキーの設定・キーの名前・コードページごとの文字)。
-///
-/// # 契約
-/// - 拒む: ファイルを読み書きできないか、出力の形が違えば `Err`
-/// - 後: 三つの表を書き、読んだファイル
-/// - 失敗: 外の世界 (前の表を書いている)
 fn keyboard_tables(guest: &Path, out: &Path) -> Result<[PathBuf; 3], Box<dyn Error>> {
     let files = ["dxutwin.golden", "keynames.golden", "charpages.golden"].map(|name| guest.join(name));
     let [dxutwin, keynames, charpages] = &files;

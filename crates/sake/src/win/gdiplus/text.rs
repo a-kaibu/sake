@@ -187,11 +187,6 @@ struct Text<'a> {
 
 impl Text<'_> {
     /// 並べ方の旗 `flag` があるか。
-    ///
-    /// # 契約
-    /// - 後: ビットが立っていれば真
-    ///
-    /// 篩型で絞らない: 旗はどの値でも
     #[flux_rs::spec(fn(&Self, u32) -> bool)]
     const fn has(&self, flag: u32) -> bool {
         self.format.flags & flag != 0

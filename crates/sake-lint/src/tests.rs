@@ -110,16 +110,16 @@ fn only_the_breakages_a_change_concerns_are_checked_again() {
     assert!(!concerns("ci-queue", 1, &["crates/sake-lint/src/lib.rs"]));
     // 規則の部品と、規則の一覧の中の一つの規則と、その規則が名指しする道具。
     assert!(concerns("flux-ice", 1, &["crates/sake-lint/src/flux_ice/guards.rs"]));
-    assert!(concerns("contracts", 1, &["crates/sake-lint/src/contract.rs"]));
-    assert!(!concerns("dup", 1, &["crates/sake-lint/src/contract.rs"]));
+    assert!(concerns("evidence-marks", 1, &["crates/sake-lint/src/marks.rs"]));
+    assert!(!concerns("dup", 1, &["crates/sake-lint/src/marks.rs"]));
     assert!(concerns("dup", 1, &["rule:dup"]));
-    assert!(!concerns("contracts", 0, &["rule:dup"]));
+    assert!(!concerns("evidence-marks", 0, &["rule:dup"]));
     // 製品のソースを変えただけでは、それを壊す壊し方も確かめ直さない。
     let mut product = clean.clone();
     product.append("crates/sake-cpu/src/alu.rs", "x");
-    let source = |paths: &[&str]| Changed(Some(paths.iter().map(|&path| path.to_owned()).collect())).concerns(find("contracts"), 1, &clean, &product);
+    let source = |paths: &[&str]| Changed(Some(paths.iter().map(|&path| path.to_owned()).collect())).concerns(find("evidence-marks"), 1, &clean, &product);
     assert!(!source(&["crates/sake-cpu/src/alu.rs"]));
-    assert!(source(&["crates/sake-cpu/src/alu.rs", "rule:contracts"]));
+    assert!(source(&["crates/sake-cpu/src/alu.rs", "rule:evidence-marks"]));
 }
 
 /// `rule` が壊し方 `at` を検出しなければ、その理由。

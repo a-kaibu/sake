@@ -139,11 +139,6 @@ const fn wide_field(mask: u32) -> bool {
 }
 
 /// 8 ビットのチャンネルの上の (マスクの幅) ビットを、マスクの位置へ置く。
-///
-/// # 契約
-/// - 後: `(channel >> (8 - 幅)) << 下の 0 の数`
-///
-/// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
 #[flux_rs::spec(fn(u32, u32) -> u32)]
 const fn place_channel(mask: u32, channel: u32) -> u32 {
     let drop = 8u32.saturating_sub(mask.count_ones());

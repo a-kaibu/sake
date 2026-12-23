@@ -56,9 +56,6 @@ impl Area {
     }
 
     /// 全ての画素の位置 (上の行から、左から)。
-    ///
-    /// # 契約
-    /// - 後: 範囲の画素の (横、縦) が一度ずつ
     pub(super) fn places(&self) -> impl Iterator<Item = Spot> {
         let Area { left, top, right, bottom } = *self;
         (top..bottom).flat_map(move |y| (left..right).map(move |x| (x, y)))
@@ -109,12 +106,6 @@ impl Image {
     }
 
     /// 位置 (`x`, `y`) から `count` 個の画素のバイトの、並びの中の範囲。
-    ///
-    /// # 契約
-    /// - 拒む: 一つでも画素の外なら `None`
-    /// - 後: 行の中の続いた範囲
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (外は `None`)
     #[flux_rs::spec(fn(&Self, u32, u32, u32) -> Option<core::ops::Range<usize>>)]
     fn span(&self, x: u32, y: u32, count: u32) -> Option<core::ops::Range<usize>> {
         let [width, height] = self.pixels;

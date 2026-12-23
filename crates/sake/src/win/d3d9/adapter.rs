@@ -26,24 +26,12 @@ pub(super) const IDENTIFIER: usize = 1100;
 include!(concat!(env!("OUT_DIR"), "/d3d9_table.rs"));
 
 /// 列 `keys` の中の `key` の番号。
-///
-/// # 契約
-/// - 拒む: 無ければ `None`
-/// - 後: 初めに等しい番号
-///
-/// 篩型で絞らない: 列はどの長さでも (比べるだけ)
 #[flux_rs::spec(fn(&[K], &K) -> Option<usize>)]
 fn place<K: PartialEq>(keys: &[K], key: &K) -> Option<usize> {
     keys.iter().position(|known| known == key)
 }
 
 /// 形式 `format` の表示モードの列。
-///
-/// # 契約
-/// - 拒む: 測っていない形式なら `None`
-/// - 後: 番号の順の表示モード
-///
-/// 篩型で絞らない: 形式はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(u32) -> Option<&[[u32; 4]]>)]
 fn modes_of(format: u32) -> Option<&'static [[u32; 4]]> {
     MODES.iter().find(|(known, _)| *known == format).map(|(_, modes)| *modes)

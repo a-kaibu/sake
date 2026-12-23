@@ -386,7 +386,6 @@ pub(super) fn sort_key(text: &[u8], rules: Rules) -> Option<Vec<u8>> {
 }
 
 /// 一バイトのキーは途中のバッファを作らず、一度だけ確保する。
-///
 /// # 契約
 /// - 拒む: 重みが未測定なら None
 /// - 後: 主・大文字小文字・特別の重みを所定の順で組み立てて 00 で終える。932 の設定の 0x80 以上は測ったキー (どの決まりでも同じ) @test(sake::guests lonebyte_matches_japanese_windows)
@@ -409,10 +408,6 @@ fn single_byte_key(byte: u8, rules: Rules) -> Option<Vec<u8>> {
 }
 
 /// 任意の長さのバイト列から従来の手順でキーを作る。
-///
-/// # 契約
-/// - 拒む: 未測定のバイトを含めば None
-/// - 後: 測定済みの各重みを 01 で区切り、00 で終えたキー
 #[flux_rs::sig(fn(&[u8], Rules) -> Option<Vec<u8>>)]
 fn sort_key_general(text: &[u8], rules: Rules) -> Option<Vec<u8>> {
     let mut primary = Vec::new();

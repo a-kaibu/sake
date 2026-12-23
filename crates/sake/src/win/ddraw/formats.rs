@@ -51,11 +51,6 @@ const MOST: Offers = Offers { video_plain: Some(VIDEO_ALIGN), video_texture: tru
 const ALL: Offers = Offers { target: true, ..MOST };
 
 /// 赤・緑・青・α のマスク。
-///
-/// # 契約
-/// - 後: `masks` の三つの語と `alpha`
-///
-/// 篩型で絞らない: 語はどの値でも (並べるだけ)
 #[flux_rs::spec(fn(Masks, u32) -> [u32; 4])]
 pub(super) const fn colors(masks: Masks, alpha: u32) -> [u32; 4] {
     let [red, green, blue] = masks.words();
@@ -63,22 +58,12 @@ pub(super) const fn colors(masks: Masks, alpha: u32) -> [u32; 4] {
 }
 
 /// RGB (色表・明るさ・傾きを含む) の形式の行。
-///
-/// # 契約
-/// - 後: FourCC の無い、渡した値の行
-///
-/// 篩型で絞らない: 語はどの値でも (置くだけ)
 #[flux_rs::spec(fn(u32, u32, [u32; 4], Format, Offers) -> Known)]
 const fn plain(flags: u32, bits: u32, masks: [u32; 4], format: Format, offers: Offers) -> Known {
     Known { flags, four_cc: 0, bits, masks, format, offers }
 }
 
 /// FourCC の形式の行。
-///
-/// # 契約
-/// - 後: ビット数とマスクが 0 の、渡した FourCC の行
-///
-/// 篩型で絞らない: 語はどの値でも (置くだけ)
 #[flux_rs::spec(fn([u8; 4], Cell, Offers) -> Known)]
 const fn four(name: [u8; 4], cell: Cell, offers: Offers) -> Known {
     Known { flags: DDPF_FOURCC, four_cc: u32::from_le_bytes(name), bits: 0, masks: [0; 4], format: Format::Raw(cell), offers }

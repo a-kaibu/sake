@@ -186,11 +186,6 @@ pub(super) const fn level_floor(bits: u32) -> Option<u32> {
 
 impl Dxgi {
     /// 番号 `id` の資源。
-    ///
-    /// # 契約
-    /// - 拒む: 資源でなければ内部の不変条件の違反
-    /// - 後: 資源の状態
-    /// - 失敗: 何も変えない
     pub(in crate::win) fn resource_of(&self, id: Id) -> Result<&Resource, End> {
         let Kind::Child(Child::Resource(resource)) = &self.object(id)?.kind else {
             return Err(state("資源でないオブジェクト"));
@@ -199,12 +194,6 @@ impl Dxgi {
     }
 
     /// [`Dxgi::resource_of`] の書き換えられる形。
-    ///
-    /// # 契約
-    /// - 拒む: 資源でなければ内部の不変条件の違反
-    /// - 後: 資源の状態 (自らは変えない)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     pub(in crate::win) fn resource_mut(&mut self, id: Id) -> Result<&mut Resource, End> {
         let Kind::Child(Child::Resource(resource)) = &mut self.object_mut(id)?.kind else {
             return Err(state("資源でないオブジェクト"));
@@ -213,13 +202,6 @@ impl Dxgi {
     }
 
     /// 面 `this` の資源の番号と状態。
-    ///
-    /// # 契約
-    /// - 拒む: 資源の面でなければ `End`
-    /// - 後: 資源
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&Self, &str, u32) -> Result<(Id, &Resource), End>)]
     pub(in crate::win) fn resource(&self, api: &'static str, this: u32) -> Result<(Id, &Resource), End> {
         let id = self.id(api, this)?;

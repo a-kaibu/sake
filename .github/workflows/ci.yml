@@ -60,6 +60,7 @@ jobs:
       oracle-types: ${{ steps.jobs.outputs.oracle-types }}
       bench: ${{ steps.jobs.outputs.bench }}
       kani: ${{ steps.jobs.outputs.kani }}
+      kani-shares: ${{ steps.jobs.outputs.kani-shares }}
       flux: ${{ steps.jobs.outputs.flux }}
       wasm: ${{ steps.jobs.outputs.wasm }}
       shipped: ${{ steps.jobs.outputs.shipped }}
@@ -379,6 +380,9 @@ jobs:
           # PR と main の push は頭の 4 分の 1、毎朝と手で起動した run は全て。
           TRIALS_CROSS_SHARE: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && 4 || 1 }}
         run: scripts/ci/trials.sh
+      - name: 題名の画面を動かす Node の道具
+        if: "!cancelled() && needs.scope.outputs.chosen-stages != ''"
+        run: node --version && rustup target add wasm32-unknown-unknown
       - name: 題名の画面
         # 体験版ごとに Windows の記録と同じ題名の画面が出るかを、台帳 docs/trial-stages.tsv と照らす (毎朝と、台本か台帳を変えたとき)。
         if: "!cancelled() && needs.scope.outputs.chosen-stages != ''"
@@ -579,11 +583,15 @@ jobs:
           key: target-kani-${{ github.run_id }}
 
   kani:
-    # 全ての証明 (docs/proofs.tsv) を crate ごとに一度のコンパイルで、並べて解く (scripts/ci/kani.py)。
-    name: kani
+    # 選んだ証明 (docs/proofs.tsv) を crate ごとに一度のコンパイルで、並べて解く (scripts/ci/kani.py)。毎朝の全ての証明は、いくつかの
+    # runner に分ける。組の付いた名前 (`kani (0/3)`) は GitHub が付ける。
     needs: scope
     if: github.event.action != 'closed' && needs.scope.outputs.ready == 'true' && needs.scope.outputs.kani == 'true'
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        share: ${{ fromJSON(needs.scope.outputs.kani-shares) }}
     timeout-minutes: 30
     permissions:
       contents: read
@@ -635,6 +643,8 @@ jobs:
           key: maps-${{ github.run_id }}
           restore-keys: maps-
       - name: kani
+        env:
+          KANI_SHARE: ${{ matrix.share }}
         run: python3 -B scripts/ci/kani.py "$CHECK_BASE"
 
   flux-main:

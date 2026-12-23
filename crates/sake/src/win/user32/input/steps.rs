@@ -9,11 +9,6 @@ use crate::win::user32::seq::{Check, Effect, Param, Send, Step, WindowPos};
 use crate::win::user32::{Hwnd, User};
 
 /// 活性化の変化 (Z 順の WINDOWPOS)。
-///
-/// # 契約
-/// - 後: Z 順の変化の WINDOWPOS の段の引数
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(Hwnd, [i32; 4], u32) -> Param)]
 const fn zorder_pos(hwnd: Hwnd, rect: [i32; 4], flags: u32) -> Param {
     Param::Pos(WindowPos { hwnd, after: 0, rect, flags })

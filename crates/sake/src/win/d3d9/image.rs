@@ -94,11 +94,6 @@ impl Shape {
     }
 
     /// 面の全体の矩形。
-    ///
-    /// # 契約
-    /// - 後: 左上 0 の、幅と高さの矩形
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (写すだけ)
     #[flux_rs::spec(fn(Self) -> Rect<u32>)]
     pub(super) const fn bounds(self) -> Rect<u32> {
         Rect { left: 0, top: 0, right: self.width, bottom: self.height }
@@ -118,13 +113,6 @@ impl Shape {
     }
 
     /// 画素の全てのバイト数。
-    ///
-    /// # 契約
-    /// - 拒む: 32 ビットに収まらなければ `End`
-    /// - 後: 行の幅と高さの積
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (収まらなければ拒む)
     #[flux_rs::spec(fn(Self) -> Result<u32, End>)]
     pub(super) fn bytes(self) -> Result<u32, End> {
         self.pitch()?.checked_mul(self.height).ok_or(state("面のバイト数"))
@@ -160,11 +148,6 @@ enum Hold {
 
 impl Image {
     /// 画素 `pixels` を持つ、貸していない面。
-    ///
-    /// # 契約
-    /// - 後: 形 `shape` と画素 `pixels` の、Lock も GetDC もしていない面
-    ///
-    /// 篩型で絞らない: 形はどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(Shape, Pixels) -> Self)]
     pub(super) const fn new(shape: Shape, pixels: Pixels) -> Self {
         Image { shape, pixels, hold: Hold::Free, sent: None, lockable: false }
@@ -204,13 +187,6 @@ impl Image {
     }
 
     /// CPU が Lock できない色の面 (画素は 0)。
-    ///
-    /// # 契約
-    /// - 拒む: 幅か高さが 16 ビットに収まらなければ `End`
-    /// - 後: 画素の全て 0 の面
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 形はどの値でも (収まらなければ拒む)
     #[flux_rs::spec(fn(Shape) -> Result<Self, End>)]
     pub(super) fn hosted(shape: Shape) -> Result<Self, End> {
         let (Ok(width), Ok(height)) = (u16::try_from(shape.width), u16::try_from(shape.height)) else {
@@ -220,10 +196,6 @@ impl Image {
     }
 
     /// 単独の面が持つゲストのメモリの領域の先頭。
-    ///
-    /// # 契約
-    /// - 拒む: ゲストのメモリに置いていなければ `None`
-    /// - 後: 画素の先頭の番地
     pub(super) const fn memory(&self) -> Option<Va> {
         match self.pixels {
             Pixels::Guest(base) => Some(base),
@@ -249,13 +221,6 @@ impl Image {
 }
 
 /// Lock の旗を、測った組か確かめる。
-///
-/// # 契約
-/// - 拒む: 測っていない旗があれば `api` の `End`
-/// - 後: 無いか、READONLY・NOSYSLOCK・NO_DIRTY_UPDATE か、それだけの DISCARD
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 旗はどの値でも (測っていない組は拒む)
 #[flux_rs::spec(fn(&str, u32) -> Result<(), End>)]
 fn known_lock(api: &'static str, flags: u32) -> Result<(), End> {
     let plain = flags & !(LOCK_READONLY | LOCK_NOSYSLOCK | LOCK_NO_DIRTY_UPDATE) == 0;
@@ -399,11 +364,6 @@ pub(super) enum Spot {
 
 impl Spot {
     /// 相手の中身。
-    ///
-    /// # 契約
-    /// - 拒む: 面かテクスチャでないか、段が無ければ `End`
-    /// - 後: 面かテクスチャの段の中身
-    /// - 失敗: 何も変えない
     pub(super) fn image<'a>(self, d3d: &'a D3d9, api: &'static str) -> Result<&'a Image, End> {
         match self {
             Spot::Surface(this) => d3d.image(api, this),
@@ -412,12 +372,6 @@ impl Spot {
     }
 
     /// [`Spot::image`] の書き換えられる形。
-    ///
-    /// # 契約
-    /// - 拒む: 面かテクスチャでないか、段が無ければ `End`
-    /// - 後: 面かテクスチャの段の中身 (自らは変えない)
-    /// - 変える: d3d
-    /// - 失敗: 何も変えない
     pub(super) fn image_mut<'a>(self, d3d: &'a mut D3d9, api: &'static str) -> Result<&'a mut Image, End> {
         match self {
             Spot::Surface(this) => d3d.image_mut(api, this),
@@ -451,14 +405,6 @@ impl Spot {
 }
 
 /// 語 `words` を番地 `out` に小さい端で書く。
-///
-/// # 契約
-/// - 拒む: 書けない場所なら `api` の `End`
-/// - 後: `out` からの全ての語
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリに書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, &[u32]) -> Result<(), End>)]
 pub(super) fn put_words(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, out: u32, words: &[u32]) -> Result<(), End> {
     let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
@@ -497,14 +443,6 @@ pub(super) fn get_or_raise<const N: usize>(ctx: &mut Ctx<'_, '_, D3d9>, from: u3
 }
 
 /// 番地 `from` の `N` 語。
-///
-/// # 契約
-/// - 拒む: 読めない場所なら `api` の `End`
-/// - 後: `from` からの `N` 語
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32) -> Result<[u32; N], End>)]
 pub(super) fn get_words<const N: usize>(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, from: u32) -> Result<[u32; N], End> {
     abi::read_value(ctx.process(), ctx.env(), Va::new(from)).or_unsupported(api, D3d9Case::UnreadableArgs)

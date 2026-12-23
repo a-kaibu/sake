@@ -32,10 +32,6 @@ impl Tlbs {
     }
 
     /// `process` の表を捨てる。
-    ///
-    /// # 契約
-    /// - 後: `process` の表は無い
-    /// - 変える: self
     pub(super) fn remove(&mut self, process: ProcessId) {
         self.narrow.remove(&process);
         self.wide.remove(&process);
@@ -57,10 +53,6 @@ impl Tlbs {
 
     /// `process` の表を、無ければ作って足す。作れなければ (ホストのメモリが足りない) 偽で、そのプロセスの
     /// ブロックのアクセスは全て遅い経路を通り、翻訳したコードは置かない ([`super::Memory::protect_code`])。
-    ///
-    /// # 契約
-    /// - 後: 表があるか作って足せば真。無くて、ホストのメモリが足りずに作れなければ何も足さずに偽
-    /// - 変える: self
     pub(super) fn make<W: Word>(&mut self, process: ProcessId) -> bool {
         if W::table(self, process).is_some() {
             return true;

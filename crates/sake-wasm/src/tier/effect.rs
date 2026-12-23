@@ -18,13 +18,6 @@ use crate::emit::at;
 impl Tier<'_> {
     /// 作用 `effect` (作用 `k`、命令 `step` の中、命令の後の状態は `after`)。失敗したら命令の前の
     /// 状態で抜ける。
-    ///
-    /// # 契約
-    /// - 前: 作用 `k` の値は計算してある @caller
-    /// - 後: 作用 `effect` を速い経路で、外れたら import で行う命令を足す。失敗したら命令の前の状態 `before` で Fault で抜け、書き込みが実行中のブロックの命令を変えたら命令の後の状態 `after` で Next で抜ける
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, u32, Effect, Option<Step>, u32, Step) -> ())]
     pub(super) fn effect(&mut self, k: u32, effect: Effect, before: Option<Step>, step: u32, after: Step) {
         // 半分の局所変数を使う作用の前に、写しの方が新しい XMM を半分へ戻す (パックの計算の結果)。
@@ -136,13 +129,6 @@ impl Tier<'_> {
     }
 
     /// スタックの上の i32 を作用 `k` の値の局所変数へ置く (値を使わなければ捨てる)。
-    ///
-    /// # 契約
-    /// - 前: スタックの上に作用 `k` の値の i32 がある @caller
-    /// - 後: 値 `Node::Load(k)` があればその局所変数へ置いて計算済みにし、無ければ捨てる命令を足す
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> ())]
     pub(in crate::tier) fn yielded(&mut self, k: u32) {
         if let Some(at_node) = self.block.nodes.iter().position(|node| *node == Node::Load(EffectId(k))) {
@@ -158,12 +144,6 @@ impl Tier<'_> {
     /// 受け渡しの領域の `len` バイトを `addr` へ書く。失敗したら命令の前の状態 `before` で抜け、
     /// 実行中のブロックの命令を書き換えたら ([`Stored::Code`]) この命令の後の状態 `after` で抜ける
     /// (続きは書き換えた後のバイトから翻訳し直す)。
-    ///
-    /// # 契約
-    /// - 後: 受け渡しの領域の `len` バイトを `addr` へ書く命令を足す。失敗したら `before` で、実行中のブロックの命令を書き換えたら `after` で抜ける
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Value, u32, Option<Step>, u32, Step) -> ())]
     fn block_transfer(&mut self, addr: Value, len: u32, before: Option<Step>, step: u32, after: Step) {
         self.transfer_with(addr, len, before, step, after, |_| {});
@@ -171,12 +151,6 @@ impl Tier<'_> {
 
     /// block_transfer と同じ。失敗の抜け道と書き換えの抜け道の間で `between` を呼ぶ (x87 の命令は、書き換えの抜け道が
     /// 命令の後の x87 の状態を書くように、ここで翻訳の途中の状態を命令の後にする)。
-    ///
-    /// # 契約
-    /// - 後: block_transfer と同じ命令を足し、失敗の抜け道の後・書き換えの抜け道の前に between を呼ぶ
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
     #[flux_rs::spec(fn<F>(&mut Self, Value, u32, Option<Step>, u32, Step, F) -> ())]
     pub(in crate::tier) fn transfer_with<F: FnOnce(&mut Self)>(&mut self, addr: Value, len: u32, before: Option<Step>, step: u32, after: Step, between: F) {
         self.op(Instruction::LocalGet(local(self.block, addr)));

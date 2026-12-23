@@ -11,12 +11,6 @@ use crate::ir::vector::Datum;
 use super::{Effect, Input, State, X64};
 
 /// 番地 `addr` から `len` バイトの両端が正準なら、その番地。
-///
-/// # 契約
-/// - 拒む: 最初か最後のバイトの番地が正準でなければ `None`
-/// - 後: `addr` の番地
-///
-/// 篩型で絞らない: 番地はどの値でも (正準でなければ拒む)
 #[flux_rs::spec(fn(u64, u8) -> Option<Addr64>)]
 fn reach(addr: u64, len: u8) -> Option<Addr64> {
     let last = addr.wrapping_add(u64::from(len).wrapping_sub(1));

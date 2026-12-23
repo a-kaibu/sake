@@ -27,11 +27,6 @@ struct Edge {
 
 impl Edge {
     /// `from` から `to` への辺。
-    ///
-    /// # 契約
-    /// - 後: 上の端が下の端より下に無い
-    ///
-    /// 篩型で絞らない: 位置はゲストの値でどの値でも
     #[flux_rs::spec(fn(Spot, Spot) -> Edge)]
     const fn between(from: Spot, to: Spot) -> Edge {
         if to.1 < from.1 { Edge { top: to, bottom: from, turn: -1 } } else { Edge { top: from, bottom: to, turn: 1 } }
@@ -106,11 +101,6 @@ impl Shape {
     }
 
     /// 一画素の標本の数。
-    ///
-    /// # 契約
-    /// - 後: 横と縦の数の積
-    ///
-    /// 篩型で絞らない: 数は 1、32、64 だけ
     #[flux_rs::spec(fn(&Self) -> u32)]
     pub(super) const fn full(&self) -> u32 {
         self.per.0.unsigned_abs().wrapping_mul(self.per.1.unsigned_abs())

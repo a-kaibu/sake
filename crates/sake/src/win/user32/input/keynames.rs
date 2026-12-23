@@ -160,13 +160,6 @@ pub(in crate::win::user32) fn fitting(name: &[u8], room: u32) -> &[u8] {
 }
 
 /// 書いた文字の数の答え。
-///
-/// # 契約
-/// - 拒む: 32 ビットを超える長さは内部の不変条件の違反
-/// - 後: 文字の数
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 長さはどの値でも (写すだけ)
 #[flux_rs::spec(fn(usize) -> Result<Reply, End>)]
 fn written(count: usize) -> Result<Reply, End> {
     Ok(Reply::Return(u32::try_from(count).map_err(|_| crate::win::state("キーの名前の長さ"))?))

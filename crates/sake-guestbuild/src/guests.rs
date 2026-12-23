@@ -99,7 +99,7 @@ pub struct Guest {
     /// 実行ファイルの export (lld-link の引数)。
     #[serde(default)]
     pub exports: Vec<String>,
-    /// golden を crates/sake/tests/<name>.rs が自分で比べる (DLL・データ・引数が要る)。
+    /// golden を crates/*/tests/<name>.rs が自分で比べる (DLL・データ・引数が要る)。
     #[serde(default)]
     pub own: bool,
     /// own の golden を比べる試験のファイルの名前 (既定は `name`)。いくつかのゲストの出力を合わせて一つの表にするときに使う。
@@ -172,6 +172,12 @@ const fn codepage_default() -> u16 {
 /// Windows 実機の既定の終了コード (ゲストの `return 42`)。
 const EXIT: u32 = 42;
 
+/// どれかの crate に、試験のファイル `tests` があるか。
+fn tested(guest: &Path, tests: &str) -> bool {
+    let crates = guest.parent().and_then(|root| std::fs::read_dir(root.join("crates")).ok());
+    crates.into_iter().flatten().flatten().any(|part| part.path().join(format!("tests/{tests}.rs")).is_file())
+}
+
 /// 一覧を読み、欄どうしと、記録・試験のファイルの有無が合うことを確かめる。
 ///
 /// # Errors
@@ -198,8 +204,8 @@ pub fn read(guest: &Path) -> Result<Vec<Guest>, String> {
             return Err(format!("{}: {} は tests があるのに own でない", path.display(), entry.name));
         }
         let tests = entry.tests.as_ref().unwrap_or(&entry.name);
-        if entry.own && !guest.parent().is_some_and(|root| root.join(format!("crates/sake/tests/{tests}.rs")).is_file()) {
-            return Err(format!("{}: {} は own なのに crates/sake/tests/{tests}.rs が無い", path.display(), entry.name));
+        if entry.own && !tested(guest, tests) {
+            return Err(format!("{}: {} は own なのに、どの crate にも tests/{tests}.rs が無い", path.display(), entry.name));
         }
         if !entry.safeseh && entry.machine == Cpu::X64 {
             return Err(format!("{}: {} は x64 なのに safeseh の欄がある (/SAFESEH は i686 だけ)", path.display(), entry.name));

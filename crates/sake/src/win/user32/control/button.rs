@@ -74,11 +74,6 @@ pub(in crate::win::user32) fn set_default(user: &mut User, hwnd: Hwnd, default: 
 }
 
 /// ボタン `hwnd` の種類と、押した形と、捕まえ方。
-///
-/// # 契約
-/// - 拒む: コントロールでなければ内部の不変条件の違反
-/// - 後: 種類の写しと、押した形か、捕まえ方
-/// - 失敗: 何も変えない
 fn button(user: &User, hwnd: Hwnd) -> Result<(Kind, bool, Option<Hold>), End> {
     match user.window(hwnd.0).map(|window| &window.role) {
         Some(Role::Control(Control { kind, pressed, hold, .. })) => Ok((kind.clone(), *pressed, *hold)),

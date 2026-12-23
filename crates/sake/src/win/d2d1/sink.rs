@@ -98,11 +98,6 @@ fn stretch<const N: usize>(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, (this
 }
 
 /// 二つの数ずつの点。
-///
-/// # 契約
-/// - 後: 並びの順の二つの点
-///
-/// 篩型で絞らない: 数はどの値でも (写すだけ)
 #[flux_rs::spec(fn([Real; 4]) -> [[Real; 2]; 2])]
 const fn pair([a, b, c, d]: [Real; 4]) -> [Point; 2] {
     [[a, b], [c, d]]

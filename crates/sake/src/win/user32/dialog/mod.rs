@@ -148,21 +148,12 @@ pub enum DialogStep {
 }
 
 /// 追加のバイトの `offset` の語。
-///
-/// # 契約
-/// - 後: 4 バイトが追加のバイトの中ならその小さい端の語、外なら 0
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&[u8], usize) -> u32)]
 fn extra_word(extra: &[u8], offset: usize) -> u32 {
     extra.get(offset..offset.saturating_add(4)).and_then(|bytes| bytes.try_into().ok()).map_or(0, u32::from_le_bytes)
 }
 
 /// 追加のバイトの `offset` に語 `value` を書く (外なら何もしない)。
-///
-/// # 契約
-/// - 後: 4 バイトが追加のバイトの中なら `value` の小さい端
-/// - 変える: extra
 #[flux_rs::spec(fn(&mut [u8], usize, u32))]
 fn put_word(extra: &mut [u8], offset: usize, value: u32) {
     if let Some(slot) = extra.get_mut(offset..offset.saturating_add(4)) {
@@ -171,12 +162,6 @@ fn put_word(extra: &mut [u8], offset: usize, value: u32) {
 }
 
 /// ダイアログ `hwnd` の状態。
-///
-/// # 契約
-/// - 拒む: ダイアログでなければ `None`
-/// - 後: ダイアログならその状態
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&User, Hwnd) -> Option<&Modal>)]
 fn modal(user: &User, hwnd: Hwnd) -> Option<&Modal> {
     match user.windows.get(&hwnd).map(|window| &window.role) {
@@ -186,12 +171,6 @@ fn modal(user: &User, hwnd: Hwnd) -> Option<&Modal> {
 }
 
 /// ダイアログ `hwnd` の変えられる状態。
-///
-/// # 契約
-/// - 拒む: ダイアログでなければ内部の不変条件の違反
-/// - 後: その状態
-/// - 変える: user.windows
-/// - 失敗: 何も変えない
 fn modal_mut(user: &mut User, hwnd: Hwnd) -> Result<&mut Modal, End> {
     match user.windows.get_mut(&hwnd).map(|window| &mut window.role) {
         Some(Role::Dialog(modal)) => Ok(modal),
@@ -335,11 +314,6 @@ pub(super) const fn child_edge(style: u32, ex_style: u32) -> i32 {
 }
 
 /// 長方形 `rect` を各辺から `edge` だけ縮めたもの (潰れれば幅か高さが 0)。
-///
-/// # 契約
-/// - 後: 内側の長方形 (右と下は左と上より小さくならない)
-///
-/// 篩型で絞らない: 幅はどの値でも (飽和で計算する)
 #[must_use]
 #[flux_rs::spec(fn(Rect, i32) -> Rect)]
 pub(super) fn inset(rect: Rect, edge: i32) -> Rect {

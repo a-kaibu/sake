@@ -11,6 +11,8 @@
  */
 #include "tp.h"
 
+IMPORT BOOL WINAPI ReleaseSemaphore(HANDLE semaphore, LONG count, LONG *previous);
+
 static HANDLE pool;
 static LPVOID seen_context;
 static HANDLE seen_work;
@@ -26,13 +28,20 @@ static void WINAPI notes(HANDLE instance, LPVOID parameter, HANDLE work) {
     }
 }
 
+/* 始まった数だけ entered を増やす (イベントだと、続けて始まった二つが一つに数えられる)。 */
 static void WINAPI blocks(HANDLE instance, LPVOID parameter, HANDLE work) {
     (void)instance;
     (void)parameter;
     (void)work;
-    SetEvent(entered);
+    ReleaseSemaphore(entered, 1, NULL);
     WaitForSingleObject(gate, 4 * SOON);
     __sync_add_and_fetch(&count, 1);
+}
+
+/* 数えていない分の entered を捨てる。 */
+static void forgets(void) {
+    while (WaitForSingleObject(entered, 0) == 0) {
+    }
 }
 
 static HANDLE made(const char *name, Worker function, Environ *environ_at) {
@@ -176,7 +185,7 @@ static void cancelling(void) {
     SetEvent(gate);
     WaitForThreadpoolWorkCallbacks(work, TRUE);
     put(count <= 3 ? "cancel.bounded\r\n" : "cancel.unbounded\r\n");
-    WaitForSingleObject(entered, 0);
+    forgets();
     /* 動いている間に閉じる: 頼んだ分は全て動く。 */
     ResetEvent(gate);
     count = 0;
@@ -195,7 +204,7 @@ static void cancelling(void) {
     SetEvent(gate);
     waited("close.done", done, SOON);
     line("close.count.after", (DWORD)count);
-    WaitForSingleObject(entered, 0);
+    forgets();
 }
 
 static char order[16];
@@ -289,8 +298,7 @@ static void together(const char *name, DWORD expected) {
     line(name, ran);
     SetEvent(gate);
     WaitForThreadpoolWorkCallbacks(work, FALSE);
-    while (WaitForSingleObject(entered, 0) == 0) {
-    }
+    forgets();
     CloseThreadpoolWork(work);
 }
 
@@ -411,6 +419,7 @@ static void null_least(void) {
 __declspec(noreturn) void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     start();
+    entered = CreateSemaphoreA(NULL, 0, 1000, NULL);
     creating();
     repeating();
     SetLastError(MARK);

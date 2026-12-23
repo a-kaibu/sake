@@ -22,7 +22,7 @@
 # - windows: 実行ファイルの求める Windows の版 (サブシステムの版。既定 "6.0")。Windows は 6.0 より古い版の実行ファイルに
 #   細い枠と古い寸法を見せる。同じ中身を古い版でも確かめるゲストは、元の .c を取り込むだけの <元の名前>400.c にする。
 # - exports: link に渡す /export (実行ファイル自身の export の転送を確かめる)。
-# - own: golden を crates/sake/tests/<name>.rs (tests があればその名前) が自分で比べる (DLL・データ・引数が要る)。他の golden のゲストは
+# - own: golden を どれかの crate の tests/<name>.rs (tests があればその名前) が自分で比べる (DLL・データ・引数が要る)。他の golden のゲストは
 #   crates/sake/tests/guests.rs がこの一覧から試験を作る。
 # - measured_only: golden は Windows 実機で測った表で、sake は同じ出力を作らない (CI の Windows は実機だけで動かす)。
 #   own のゲストだけが持てる。

@@ -72,14 +72,7 @@ pub(super) fn begin_destroy(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, done: u32) -
     start_destroy(ctx, Hwnd(hwnd), done)
 }
 
-/// # 契約
-/// - 拒む: 破棄の途中のウィンドウが無ければ内部の不変条件の違反。隠す段の拒むもの
-/// - 後: WM_UAHDESTROYWINDOW の後、持ち主にしたウィンドウがあれば先に壊し ([`destroy_owned`])、子は親へ知らせて隠し ([`super::child::leave`])、他は見えるか活性なら隠す列を始め、どちらでもなければ WM_DESTROY を送る。WM_DESTROY の後は WM_NCDESTROY を送り、その後でウィンドウを忘れ、持ち主の破棄の途中なら持ち主の破棄に戻り、他は `done` を返す
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 隠す列を始める途中で止まる
-/// - 順序: 隠す → WM_DESTROY → WM_NCDESTROY → 忘れる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+/// WM_UAHDESTROYWINDOW の後、持ち主にしたウィンドウがあれば先に壊し ([`destroy_owned`])、子は親へ知らせて隠し ([`super::child::leave`])、他は見えるか活性なら隠す列を始め、どちらでもなければ WM_DESTROY を送る。WM_DESTROY の後は WM_NCDESTROY を送り、その後でウィンドウを忘れ、持ち主の破棄の途中なら持ち主の破棄に戻り、他は `done` を返す。
 #[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, Hwnd, DestroyStep, u32) -> Result<Reply, End>)]
 pub(super) fn destroy_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, step: DestroyStep, done: u32) -> Result<Reply, End> {
     match step {
@@ -212,12 +205,6 @@ pub(super) fn destroy_child(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, index: u32,
 }
 
 /// 親が先の順の `index` 番目の子孫。
-///
-/// # 契約
-/// - 拒む: 範囲の外なら `None`
-/// - 後: [`super::family::descendants`] の `index` 番目
-///
-/// 篩型で絞らない: 位置はどの値でも (範囲外の位置は子孫の終わり)
 #[flux_rs::spec(fn(&Ctx<User>, Hwnd, u32) -> Option<Hwnd>)]
 fn descendant(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, index: u32) -> Option<Hwnd> {
     let doomed = super::family::descendants(ctx.dll(), hwnd);

@@ -174,8 +174,7 @@ pub(crate) struct Stopped<H> {
     pub(crate) host: H,
 }
 
-/// # 契約
-/// - 後: 互換層を作る前に `end` で終えた結果 (命令 0、ホストの今の時刻)
+/// 互換層を作る前に `end` で終えた結果 (命令 0、ホストの今の時刻)。
 fn early<H: Host>(mut host: H, end: End) -> Stopped<H> {
     let outcome = Outcome { end, steps: 0, time: host.now(), peak_guest_bytes: 0 };
     Stopped { outcome, outputs: Vec::new(), host }
@@ -254,11 +253,6 @@ pub(crate) fn exception(eip: u32, trap: Trap, mxcsr: u32) -> Result<Exception, E
 
 impl<H: Host, X: Executor> Runtime<H, X> {
     /// 実行ファイルを解析し、プロセスを作り、入口のスレッドを用意する。
-    ///
-    /// # 契約
-    /// - 拒む: 読めないか扱わないイメージ、kome を作れない、互換層を作れなければ、その終わりの結果 (ホストを返す)
-    /// - 後: 実行器とホストの実行を始め、kome と互換層を作って、入口のスレッドを実行待ちにした実行統括と Windows
-    /// - 失敗: 何も変えない
     pub(crate) fn launch(host: H, executor: X, program: Program<'_>, options: Options, delivery: Delivery) -> Result<(Runtime<H, X>, Windows), Stopped<H>> {
         let image = match pe::parse(program.exe) {
             Ok(image) => Executable::Flat(Box::new(image)),
@@ -316,11 +310,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// 実行を終える。終わり方に依らず、ホストの資源 (開いたファイル・音の流れ) を返し
     /// ([`Windows::release_host`])、ホストへ出している要求は取り消しを求め、渡していない出力は、
     /// 渡し方が [`Delivery::Host`] ならホストへ渡し、そうでなければ返す。
-    ///
-    /// # 契約
-    /// - 後: ホストの資源 (開いたファイル・音の流れ) を返し、出している要求の取消を求め、出力を渡してから結果を返す
-    /// - 変える: win, win.core, win.user32, win.winmm, win.dsound
-    /// - 順序: ホストの資源を返してから取消を求め、出力を渡す
     pub(crate) fn stop(mut self, win: &mut Windows, end: End) -> Stopped<H> {
         let open = self.enter(Frame::Phase(Phase::Finish));
         win.release_host(&mut self.env());
@@ -333,9 +322,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     }
 
     /// 互換層を作る前に終える (ホストの資源はまだ渡していない)。
-    ///
-    /// # 契約
-    /// - 後: まだ取消を求めていない要求の取消を一度ずつ求め、出力を渡し先へ移して結果を返す
     fn abandon(mut self, end: End) -> Stopped<H> {
         let now = self.host.now();
         for (io, entry) in &mut self.in_flight {
@@ -351,10 +337,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     }
 
     /// 互換層が出した出力を渡し先へ移す。
-    ///
-    /// # 契約
-    /// - 後: 互換層が出した出力を、渡し方に従ってホストへ渡すか、取り出されるまで持つ
-    /// - 変える: self.held, self.host, self.outputs
     fn flush(&mut self) {
         match self.delivery {
             Delivery::Host => {
@@ -367,74 +349,44 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     }
 
     /// 取り出されるのを待つ出力の先頭。
-    ///
-    /// # 契約
-    /// - 拒む: 持っている出力が無ければ `None`
-    /// - 後: 持っている出力の先頭を取り出す
-    /// - 変える: self.held
-    /// - 失敗: 何も変えない
     pub(crate) fn take_output(&mut self) -> Option<Output> {
         self.held.pop_front()
     }
 
     /// 取り出されるのを待つ出力の数。
-    ///
-    /// # 契約
-    /// - 後: 取り出されるのを待つ出力の数
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&Self) -> usize)]
     pub(crate) fn held(&self) -> usize {
         self.held.len()
     }
 
     /// 入力を届く時刻の順に積む。
-    ///
-    /// # 契約
-    /// - 後: 入力を列の終わりへ積む (届く時刻の順は呼ぶ側が守る)
-    /// - 変える: self.inputs
     pub(crate) fn queue_input(&mut self, at: Instant, event: InputEvent) {
         self.inputs.push_back((at, event));
     }
 
     /// 積んだ入力の数と、最後の入力の時刻。
-    ///
-    /// # 契約
-    /// - 後: 積んだ入力の数と、最後の入力の時刻
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&Self) -> (usize, Option<Instant>))]
     pub(crate) fn queued_inputs(&self) -> (usize, Option<Instant>) {
         (self.inputs.len(), self.inputs.back().map(|(at, _)| *at))
     }
 
     /// 実行した命令の数、仮想時刻、ホストへ出している要求の数。
-    ///
-    /// # 契約
-    /// - 後: 実行した命令の数、仮想時刻、ホストへ出している要求の数
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&Self) -> (u64, Instant, usize))]
     pub(crate) fn progress(&self) -> (u64, Instant, usize) {
         (self.steps, self.kernel.now(), self.in_flight.len())
     }
 
-    /// # 契約
-    /// - 後: 包んだホスト
+    /// 包んだホスト。
     pub(crate) const fn host(&self) -> &H {
         &self.host
     }
 
-    /// # 契約
-    /// - 後: 包んだホストを書き換えられる形で貸す
-    /// - 変える: self.host
+    /// 包んだホストを書き換えられる形で貸す。
     pub(crate) const fn host_mut(&mut self) -> &mut H {
         &mut self.host
     }
 
-    /// # 契約
-    /// - 後: kome・実体・ホスト・出す要求・出力を互換層へ貸す環境
-    /// - 変える: self.backings, self.drawn, self.host, self.kernel, self.outgoing, self.outputs, self.region
+    /// kome・実体・ホスト・出す要求・出力を互換層へ貸す環境。
     fn env(&mut self) -> Env<'_> {
         Env::new(&mut self.kernel, &mut self.backings, &mut self.region, &mut self.host, &mut self.outgoing, &mut self.drawn, &mut self.outputs)
     }
@@ -486,11 +438,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         self.advance()
     }
 
-    /// # 契約
-    /// - 拒む: 互換層を作れなければ `End`
-    /// - 後: 時刻を進めてから互換層を作る
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 時刻を進めた後か、互換層を作る途中で止まる
+    /// 時刻を進めてから互換層を作る。
     fn start(&mut self, image: Executable, program: Program<'_>) -> Result<Windows, End> {
         self.advance()?;
         let options = self.options;
@@ -570,13 +518,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
 
     /// ホストから届いた入力を届いた順に、次に接続から渡された入力のうち届く時刻の来たものを、
     /// 互換層へ渡す。
-    ///
-    /// # 契約
-    /// - 拒む: 入力を扱えなければ `End`
-    /// - 後: ホストから kome の時刻までに届いた入力を届いた順に、次に積んだ入力のうち届く時刻が kome の時刻を過ぎていないものを、互換層へ渡す
-    /// - 変える: self, win
-    /// - 失敗: 変えうる self, win — 渡す途中で止まる
-    /// - 順序: ホストの入力を先に、積んだ入力を後に渡す
     fn inputs(&mut self, win: &mut Windows) -> Result<(), End> {
         // 互換層の時刻 (kome が期限を処理し終えた時刻) まで。ホストの時計がその後に進んでいても、その先の
         // 入力は次に時刻を進めてから渡す (渡す時刻と kome の時刻を揃える)。
@@ -619,15 +560,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     }
 
     /// 実行権を借りて命令を実行し、止まった理由を処理する。実行した数を返す。
-    ///
-    /// # 契約
-    /// - 拒む: 実行権を得たスレッドの状態が無い、実行器かメモリの障害、拒否された実行権なら `End`。扱わない命令と割り込みは `Unsupported`
-    /// - 後: 実行権の予算 (命令の上限まで) だけ命令を実行し、CPU の状態を保存し、実行権を返して、サービス中なら入口・例外を互換層で処理する。実行した数を返す
-    /// - 変える: self, win
-    /// - 失敗: 変えうる self, win — 実行した後で処理の途中で止まる
-    /// - 順序: 期限を過ぎた「列が空」の印を消してから実行し、CPU を保存してから実行権を返し、(CLOCK_STEPS 命令ごとに) 時刻を進め、進んだ分を実行したスレッドの CPU の時間に付けてから互換層で処理する
-    ///
-    /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Windows, RunPermit) -> Result<u64, End>)]
     fn slice(&mut self, win: &mut Windows, permit: RunPermit) -> Result<u64, End> {
         let thread = permit.thread();
@@ -736,13 +668,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     }
 
     /// プロセスが回収された。資源が残っていないことを確かめて、終わり方を返す。
-    ///
-    /// # 契約
-    /// - 拒む: 回収の後の知らせ、資源の漏れ、終了コードの無い回収なら内部の不変条件の違反
-    /// - 後: 残りの解放の知らせを受け取ってから、kome と実体と要求とハンドルが全て空であることを確かめ、終わり方を返す
-    /// - 変える: self.backings, self.executor, self.kernel
-    /// - 失敗: 変えうる self.backings, self.executor, self.kernel — 知らせを受け取った後で漏れが分かる (計測器は知らせの枠を閉じる)
-    /// - 順序: 解放の知らせを全て受け取ってから数える
     fn finish(&mut self, win: &Windows) -> Result<End, End> {
         // 解放の知らせを全て受け取ってから数える。
         while let Some(effect) = self.poll_effect() {

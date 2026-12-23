@@ -19,12 +19,6 @@ use super::cleartype;
 use crate::win::gdi32::text::ttf::{self, Ttf};
 
 /// n / d を半分上に丸める (d > 0)。
-///
-/// # 契約
-/// - 前: d は正
-/// - 後: n / d の半分上の丸め
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(i64, i64) -> i64)]
 fn rnd(n: i64, d: i64) -> i64 {
     floor_div(n.checked_mul(2).unwrap_or(i64::MAX).checked_add(d).unwrap_or(i64::MAX), d.checked_mul(2).unwrap_or(1))
@@ -53,33 +47,18 @@ pub struct Sized {
 
 impl Sized {
     /// フォントの単位の値をピクセルに (半分上に丸める)。
-    ///
-    /// # 契約
-    /// - 後: ピクセルの値
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&Self, i64) -> i64)]
     fn px(&self, v: i64) -> i64 {
         rnd(v.checked_mul(self.num).unwrap_or(i64::MAX), self.den)
     }
 
     /// フォントの単位の値を丸めた ppem の 1/64 ピクセルに。
-    ///
-    /// # 契約
-    /// - 後: 1/64 ピクセルの値
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&Self, i64) -> i64)]
     fn q(&self, v: i64) -> i64 {
         rnd(v.checked_mul(self.ppem).unwrap_or(i64::MAX).checked_mul(64).unwrap_or(i64::MAX), self.upm)
     }
 
     /// グリフの点を 1/64 ピクセルに (斜体ならずらす)。
-    ///
-    /// # 契約
-    /// - 後: 1/64 ピクセルの点
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&Self, i64, i64) -> (i64, i64))]
     fn point(&self, x: i64, y: i64) -> (i64, i64) {
         let (qx, qy) = (self.q(x), self.q(y));
@@ -92,11 +71,6 @@ impl Sized {
 }
 
 /// 斜体の合成のずらし: 1/64 ピクセルの y (上向き) に 0x5700 / 2^16 を掛けて、半分を遠くに丸める。
-///
-/// # 契約
-/// - 後: ずらしの量 (1/64 ピクセル)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(i64) -> i64)]
 fn shear(y: i64) -> i64 {
     let p = y.checked_mul(0x5700).unwrap_or(i64::MAX);

@@ -7,20 +7,12 @@ use sake_ssa::ir::{Block, Input, Node, Step, Value};
 use super::operands;
 
 /// 値 `value` がレジスタの欄 `index` の入口の値そのものか。
-///
-/// # 契約
-/// - 後: 値 `value` がレジスタの欄 `index` の入口の値そのものか
-///
-/// 篩型で絞らない: 番号はどの値でも (調べるだけ)
 #[flux_rs::spec(fn(&Block, u32, Value) -> bool)]
 pub(super) fn holds_entry(block: &Block, index: u32, value: Value) -> bool {
     Reg::ALL.into_iter().find(|reg| reg.number() == index).is_some_and(|reg| block.nodes.get(value.index()) == Some(&Node::Input(Input::Reg(reg))))
 }
 
 /// 命令 `step` の後の値が入口の値そのものであるレジスタの欄 (番号の順)。
-///
-/// # 契約
-/// - 後: 欄ごとに、命令 `step` の後の値が入口の値そのものか
 #[flux_rs::spec(fn(&Block, &Step) -> [bool; 8])]
 fn unchanged(block: &Block, step: &Step) -> [bool; 8] {
     let mut same = [true; 8];
@@ -55,8 +47,7 @@ impl Untouched {
         blocks.iter().fold(Untouched { regs: [true; 8], flags: true }, Untouched::and)
     }
 
-    /// # 契約
-    /// - 後: self の真の欄のうち、`block` のどの命令の後も入口の値そのものである欄だけを真にした表
+    /// self の真の欄のうち、`block` のどの命令の後も入口の値そのものである欄だけを真にした表。
     #[flux_rs::spec(fn(Self, &Block) -> Untouched)]
     fn and(self, block: &Block) -> Untouched {
         let Untouched { mut regs, mut flags } = self;
@@ -69,15 +60,13 @@ impl Untouched {
         Untouched { regs, flags }
     }
 
-    /// # 契約
-    /// - 後: レジスタの欄ごとの真偽 (番号の順)
+    /// レジスタの欄ごとの真偽 (番号の順)。
     #[flux_rs::spec(fn(Self) -> [bool; 8])]
     pub(super) const fn regs(self) -> [bool; 8] {
         self.regs
     }
 
-    /// # 契約
-    /// - 後: EFLAGS がどの命令の後も入口の値のまま残るか
+    /// EFLAGS がどの命令の後も入口の値のまま残るか。
     pub(super) const fn flags(self) -> bool {
         self.flags
     }

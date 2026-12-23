@@ -43,13 +43,7 @@ fn create(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (driver, out, outer):
     Ok(Reply::Return(DD_OK))
 }
 
-/// # 契約
-/// - 拒む: 読めない IID か、[`create`] の拒むものなら `End`。IDirectDraw7 でない IID は E_INVALIDARG
-/// - 後: 新しい IDirectDraw7 の番地を書いて DD_OK
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`create`] に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 新しい IDirectDraw7 の番地を書いて DD_OK。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn direct_draw_create_ex(ctx: &mut Ctx<'_, '_, Ddraw>, (driver, out, iid, outer): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "DirectDrawCreateEx";
@@ -72,14 +66,6 @@ pub(super) fn direct_draw_create(ctx: &mut Ctx<'_, '_, Ddraw>, args: (u32, u32, 
 }
 
 /// 問い合わせの IID。
-///
-/// # 契約
-/// - 拒む: 読めなければ `End`
-/// - 後: `iid` の 16 バイト
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32) -> Result<[u8; 16], End>)]
 fn read_iid(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, iid: u32) -> Result<[u8; 16], End> {
     let bytes = read_in(ctx, api, iid, 16)?;

@@ -32,12 +32,6 @@ pub(super) struct Bitmap {
 }
 
 /// 方法 `api` を呼んだビットマップ `this`。
-///
-/// # 契約
-/// - 拒む: ビットマップのポインタでなければ `NotObject`
-/// - 後: ビットマップ
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&D2d1, &str, u32) -> Result<&Bitmap, End>)]
 pub(super) fn bitmap<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<&'c Bitmap, End> {
     match thing(dll, api, this)?.1 {
@@ -47,14 +41,6 @@ pub(super) fn bitmap<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<
 }
 
 /// ビットマップ `this` を変えるために借りる。
-///
-/// # 契約
-/// - 拒む: ビットマップのポインタでなければ `NotObject`
-/// - 後: ビットマップ
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32) -> Result<&mut Bitmap, End>)]
 pub(super) fn change<'c>(ctx: &'c mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) -> Result<&'c mut Bitmap, End> {
     match ctx.dll_mut().objects.kind_mut(this) {

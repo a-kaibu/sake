@@ -132,24 +132,12 @@ const PF_W: u32 = 2;
 const PF_R: u32 = 4;
 
 /// `bytes` の `at` から 16 ビット。
-///
-/// # 契約
-/// - 拒む: `bytes` の外へ出れば `None`
-/// - 後: `at` からの 16 ビット (リトルエンディアン)
-///
-/// 篩型で絞らない: 位置はどの値でも (外なら None)
 #[flux_rs::spec(fn(&[u8], usize) -> Option<u16>)]
 fn half(bytes: &[u8], at: usize) -> Option<u16> {
     bytes.get(at..at.checked_add(2)?)?.try_into().ok().map(u16::from_le_bytes)
 }
 
 /// `bytes` の `at` から 32 ビット。
-///
-/// # 契約
-/// - 拒む: `bytes` の外へ出れば `None`
-/// - 後: `at` からの 32 ビット (リトルエンディアン)
-///
-/// 篩型で絞らない: 位置はどの値でも (外なら None)
 #[flux_rs::spec(fn(&[u8], usize) -> Option<u32>)]
 fn word(bytes: &[u8], at: usize) -> Option<u32> {
     bytes.get(at..at.checked_add(4)?)?.try_into().ok().map(u32::from_le_bytes)
@@ -223,12 +211,6 @@ struct ProgramHeader {
 }
 
 /// `bytes` の `at` にあるプログラムヘッダ。
-///
-/// # 契約
-/// - 拒む: `bytes` の外へ出れば `None`
-/// - 後: `at` にあるプログラムヘッダの、種類・位置・仮想の番地・ファイルの長さ・メモリの長さ・旗
-///
-/// 篩型で絞らない: 位置はどの値でも (外なら None)
 #[flux_rs::spec(fn(&[u8], usize, AddrWidth) -> Option<ProgramHeader>)]
 fn program_header(bytes: &[u8], at: usize, width: AddrWidth) -> Option<ProgramHeader> {
     let (offset, address, file_len, memory_len, flags) = match width {

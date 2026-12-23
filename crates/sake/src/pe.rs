@@ -243,11 +243,7 @@ impl<A: Width> Image<A> {
     }
 }
 
-/// # 契約
-/// - 拒む: `at` から 2 バイトが外なら `None`
-/// - 後: `at` の 16 ビット (リトルエンディアン)
-///
-/// 篩型で絞らない: 位置はどの値でも (届かなければ Err・None で返す全関数 — パニックしない)
+/// `at` の 16 ビット (リトルエンディアン)。
 #[flux_rs::spec(fn(&[u8], usize) -> Option<u16>)]
 fn u16_at(bytes: &[u8], at: usize) -> Option<u16> {
     let end = at.checked_add(2)?;
@@ -255,12 +251,6 @@ fn u16_at(bytes: &[u8], at: usize) -> Option<u16> {
 }
 
 /// 中身の `at` からの 32 ビット。
-///
-/// # 契約
-/// - 拒む: `at` から 4 バイトが外なら `None`
-/// - 後: `at` の 32 ビット (リトルエンディアン)
-///
-/// 篩型で絞らない: 位置はどの値でも (届かなければ Err・None で返す全関数 — パニックしない)
 #[flux_rs::spec(fn(&[u8], usize) -> Option<u32>)]
 pub(crate) fn u32_at(bytes: &[u8], at: usize) -> Option<u32> {
     let end = at.checked_add(4)?;
@@ -268,38 +258,18 @@ pub(crate) fn u32_at(bytes: &[u8], at: usize) -> Option<u32> {
 }
 
 /// イメージの中の位置 (RVA) から 32 ビットを読む。
-///
-/// # 契約
-/// - 拒む: RVA から 4 バイトがイメージの外なら `None`
-/// - 後: イメージの RVA `rva` の 32 ビット
-///
-/// 篩型で絞らない: 位置はどの値でも (届かなければ Err・None で返す全関数 — パニックしない)
 #[flux_rs::spec(fn(&[u8], u32) -> Option<u32>)]
 fn rva_u32(contents: &[u8], rva: u32) -> Option<u32> {
     u32_at(contents, host_len(rva))
 }
 
 /// イメージの中の、0 で終わる表示可能な ASCII の名前。
-///
-/// # 契約
-/// - 拒む: イメージの外、上限の長さまでに 0 が無い、空、または表示できない ASCII を含めば `Malformed(Name)`
-/// - 後: RVA `rva` の 0 で終わる名前
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 位置はどの値でも (届かなければ Err・None で返す全関数 — パニックしない)
 #[flux_rs::spec(fn(&[u8], u32) -> Result<String, PeError>)]
 fn name_at(contents: &[u8], rva: u32) -> Result<String, PeError> {
     name_str_at(contents, rva).map(str::to_owned)
 }
 
 /// 名前を所有せずに PE の中から読む。
-///
-/// # 契約
-/// - 拒む: イメージの外、上限の長さまでに 0 が無い、空、または表示できない ASCII を含めば `Malformed(Name)`
-/// - 後: RVA `rva` の 0 で終わる名前
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 位置はどの値でも (届かなければ Err・None で返す全関数 — パニックしない)
 #[flux_rs::spec(fn(&[u8], u32) -> Result<&str, PeError>)]
 fn name_str_at(contents: &[u8], rva: u32) -> Result<&str, PeError> {
     let bad = PeError::Malformed(Defect::Name);
@@ -328,13 +298,6 @@ struct Optional<A> {
 
 impl<A: Width> Optional<A> {
     /// ページに揃えたイメージの大きさ。
-    ///
-    /// # 契約
-    /// - 拒む: アラインメント・大きさ・基底が置けないものなら `Malformed`、アラインメントがページより小さければ `Unsupported`
-    /// - 後: ページの倍数に上げた大きさ
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 欄はどの値でも (置けなければ Err で返す)
     #[flux_rs::spec(fn(&Self) -> Result<u32, PeError>)]
     fn image_size(&self) -> Result<u32, PeError> {
         if !self.section_align.is_power_of_two() {
@@ -366,12 +329,7 @@ const DIR_TLS: usize = 9;
 const DIR_LOAD_CONFIG: usize = 10;
 const DIR_COM: usize = 14;
 
-/// # 契約
-/// - 拒む: 短ければ `Truncated(OptionalHeader)`、形が `A` でなければ `Unsupported`、欄が足りないかディレクトリが 16 を超えれば `Malformed(OptionalHeaderSize)`
-/// - 後: 入口、基底、セクションの粒度、大きさ、ヘッダの大きさ、サブシステムとその版、DllCharacteristics、スタックの予約と確定、データディレクトリ
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 位置はどの値でも (届かなければ Err・None で返す全関数 — パニックしない)
+/// 入口、基底、セクションの粒度、大きさ、ヘッダの大きさ、サブシステムとその版、DllCharacteristics、スタックの予約と確定、データディレクトリ。
 #[flux_rs::spec(fn<A>(&[u8], usize, usize) -> Result<Optional<A>, PeError>)]
 fn optional<A: Width>(bytes: &[u8], at: usize, len: usize) -> Result<Optional<A>, PeError> {
     let short = PeError::Truncated(Part::OptionalHeader);
@@ -411,11 +369,6 @@ fn optional<A: Width>(bytes: &[u8], at: usize, len: usize) -> Result<Optional<A>
 }
 
 /// セクションの特性から権限を決める。
-///
-/// # 契約
-/// - 後: セクションの特性の読み・書き・実行のビットの権限
-///
-/// 篩型で絞らない: 特性はどの値でも (ビットを読むだけ)
 #[flux_rs::spec(fn(u32) -> Prot)]
 const fn section_prot(characteristics: u32) -> Prot {
     Prot::NONE
@@ -425,13 +378,6 @@ const fn section_prot(characteristics: u32) -> Prot {
 }
 
 /// `pages` のうち、`rva` から `len` バイトにかかるページへ権限を付ける。
-///
-/// # 契約
-/// - 拒む: 範囲があふれるかページの表の外なら `None` (途中まで付けることは無い)
-/// - 後: `rva` から `len` バイトにかかるページに権限 `prot` を付ける
-/// - 変える: pages
-///
-/// 篩型で絞らない: 位置と長さはどの値でも (届かなければ None で返す全関数)
 #[flux_rs::spec(fn(&mut [Option<Prot>], u32, u32, Prot) -> Option<()>)]
 fn mark(pages: &mut [Option<Prot>], rva: u32, len: u32, prot: Prot) -> Option<()> {
     let first = host_len(rva / PAGE);
@@ -469,13 +415,6 @@ pub fn parse_dll<A: Width>(file: &[u8]) -> Result<Image<A>, PeError> {
 }
 
 /// PE のファイルを解析する。`dll` は DLL を求めるか。
-///
-/// # 契約
-/// - 拒む: 読めない、壊れた、扱わない形、または `dll` と DLL の印が合わなければ、その理由
-/// - 後: ヘッダとセクションを写した内容、ページの権限、ディレクトリの読み取り
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み分けるだけ — 届かなければ Err で返す)
 #[flux_rs::spec(fn<A>(&[u8], bool) -> Result<Image<A>, PeError>)]
 fn parse_image<A: Width>(file: &[u8], dll: bool) -> Result<Image<A>, PeError> {
     if file.get(..2) != Some(b"MZ") {
@@ -592,13 +531,6 @@ fn parse_image<A: Width>(file: &[u8], dll: bool) -> Result<Image<A>, PeError> {
 /// TLS のディレクトリ (`rva` から `len` バイト)。指すアドレス (望む基底 `base` での仮想アドレス) は
 /// イメージの中になければならない。内容はスレッドごとにページの境から置くので、ページまでの
 /// アラインメント (Characteristics の値 13 まで) を満たす。
-///
-/// # 契約
-/// - 拒む: 短い、欄がイメージの外、または指すアドレスがイメージの外なら `Malformed(Tls)`、ページより大きいアラインメントは `Unsupported`
-/// - 後: TLS のディレクトリ (内容の始まりと終わり、番号の場所、関数の表、0 の埋め草)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 位置はどの値でも (届かなければ Err・None で返す全関数 — パニックしない)
 #[flux_rs::spec(fn<A>(&[u8], A, u32, u32) -> Result<Tls<A>, PeError>)]
 fn tls<A: Width>(contents: &[u8], base: A, rva: u32, len: u32) -> Result<Tls<A>, PeError> {
     let bad = PeError::Malformed(Defect::Tls);
@@ -634,12 +566,7 @@ struct Relocations {
     low: Vec<u32>,
 }
 
-/// # 契約
-/// - 拒む: 表がイメージの外、区画の長さが違う、または場所がイメージの外なら `Malformed`、詰め物の他で形に無い種類は `Unsupported`
-/// - 後: 再配置の場所 (RVA) の並び
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 位置はどの値でも (届かなければ Err・None で返す全関数 — パニックしない)
+/// 再配置の場所 (RVA) の並び。
 #[flux_rs::spec(fn<A>(&[u8], u32, u32) -> Result<Relocations, PeError>)]
 fn relocations<A: Width>(contents: &[u8], rva: u32, len: u32) -> Result<Relocations, PeError> {
     let bad = PeError::Malformed(Defect::Relocation);
@@ -683,12 +610,7 @@ fn relocations<A: Width>(contents: &[u8], rva: u32, len: u32) -> Result<Relocati
     Ok(places)
 }
 
-/// # 契約
-/// - 拒む: 記述子・名前・表がイメージの外、片方だけ 0 の記述子、または上限を超える数なら `Malformed(Import)`
-/// - 後: 記述子の順、表の順の import (モジュール、名前か序数、アドレスの表の場所)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 位置はどの値でも (届かなければ Err・None で返す全関数 — パニックしない)
+/// 記述子の順、表の順の import (モジュール、名前か序数、アドレスの表の場所)。
 #[flux_rs::spec(fn<A>(&[u8], u32) -> Result<Vec<Import>, PeError>)]
 fn imports<A: Width>(contents: &[u8], rva: u32) -> Result<Vec<Import>, PeError> {
     let bad = PeError::Malformed(Defect::Import);

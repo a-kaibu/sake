@@ -430,11 +430,6 @@ impl Default for Gdi {
 }
 
 /// 標準のオブジェクトの番号のハンドル。
-///
-/// # 契約
-/// - 後: 標準のオブジェクトの番号 `index` のハンドル
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(u32) -> Hgdi)]
 const fn stock(index: u32) -> Hgdi {
     Hgdi(STOCK_BASE.wrapping_add(index.wrapping_add(1).wrapping_mul(4)))

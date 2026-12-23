@@ -118,24 +118,12 @@ pub(super) struct Answer {
 const REFUSED: Answer = Answer { offset: 0, words: Cow::Borrowed(&[]), ok: false, error: None };
 
 /// cbSize で始まる構造を書く答え (cbSize の後ろから)。
-///
-/// # 契約
-/// - 拒む: なし
-/// - 後: `words` の 2 語目からを 4 バイト目から書いて TRUE
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&[u32]) -> Answer)]
 fn sized(words: &'static [u32]) -> Answer {
     Answer { offset: 4, words: Cow::Borrowed(words.get(1..).unwrap_or(&[])), ok: true, error: None }
 }
 
-/// # 契約
-/// - 拒む: 読めない出力先なら `End`
-/// - 後: 出力先の最初の 4 バイト (cbSize)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+/// 出力先の最初の 4 バイト (cbSize)。
 #[flux_rs::spec(fn(&mut Ctx<User>, u32) -> Result<u32, End>)]
 fn read_size(ctx: &mut Ctx<'_, '_, User>, out: u32) -> Result<u32, End> {
     match ctx.read_or_raise::<[u8; 4]>(Va::new(out))? {

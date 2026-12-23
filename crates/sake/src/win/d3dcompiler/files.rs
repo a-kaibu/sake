@@ -119,11 +119,6 @@ impl Reading {
     }
 
     /// ファイル `file` を閉じる。読んだ答えは `outcome`。
-    ///
-    /// # 契約
-    /// - 後: 閉じる呼び出し
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも
     #[flux_rs::spec(fn(u32, Result<Vec<u8>, u32>) -> Step)]
     fn close(file: u32, outcome: Result<Vec<u8>, u32>) -> Step {
         Step::Call(Target::Kernel("CloseHandle"), vec![Arg::Value(file)], Self::Close(outcome))

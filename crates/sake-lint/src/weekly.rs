@@ -71,7 +71,7 @@ pub fn weekly_checks(repo: &Repo, report: &mut Report) {
     let mutants = repo.text(MUTANTS);
     // 製品の crate (契約を求める範囲と同じ) は全て変異させる。wasm32 でだけ作る crate は除く: ネイティブの
     // ビルドに中身が入らず、試験は前もって作った wasm を動かすので、cargo-mutants の変異が試験に届かない。
-    for prefix in crate::contract::SCOPE {
+    for prefix in crate::scope::PRODUCT {
         let product = format!("{prefix}**/*.rs");
         let examined = mutants.lines().any(|line| line.starts_with("examine_globs = ") && line.contains(&format!("\"{product}\"")));
         let wasm_only = WASM_ONLY.contains(prefix);

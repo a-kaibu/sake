@@ -170,7 +170,7 @@ if (process.argv[2] === "--test-ab") {
   const garbage = await loaded(class {
     async load() { this.bytes = new WeakRef(new Uint8Array(1 << 20)); }
   }, undefined, empty);
-  assert.equal(garbage.bytes.deref(), undefined);
+  assert.ok(garbage.bytes.deref() === undefined, "読み込みのごみが残っている");
   const calls = { after: 0, before: 0 };
   const fake = (name) => async () => ({ cpuMicros: ++calls[name] <= 2 ? 1000 : { after: 150, before: 100 }[name] });
   let sides = { after: await Side.open(undefined, empty, fake("after")), before: await Side.open(undefined, empty, fake("before")) };

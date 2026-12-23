@@ -82,12 +82,6 @@ pub(super) struct Reader<'a> {
 
 impl Reader<'_> {
     /// ビッグエンディアンの u16 を読む。
-    ///
-    /// # 契約
-    /// - 拒む: なし
-    /// - 後: 読めれば値
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&Self, usize) -> Option<u16>)]
     pub(super) fn u16(&self, at: usize) -> Option<u16> {
         let pair: [u8; 2] = self.bytes.get(at..at.checked_add(2)?)?.try_into().ok()?;
@@ -95,24 +89,12 @@ impl Reader<'_> {
     }
 
     /// ビッグエンディアンの i16 を読む。
-    ///
-    /// # 契約
-    /// - 拒む: なし
-    /// - 後: 読めれば値
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&Self, usize) -> Option<i16>)]
     pub(super) fn i16(&self, at: usize) -> Option<i16> {
         Some(i16::from_be_bytes(self.u16(at)?.to_be_bytes()))
     }
 
     /// ビッグエンディアンの u32 を読む。
-    ///
-    /// # 契約
-    /// - 拒む: なし
-    /// - 後: 読めれば値
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&Self, usize) -> Option<u32>)]
     pub(super) fn u32(&self, at: usize) -> Option<u32> {
         let quad: [u8; 4] = self.bytes.get(at..at.checked_add(4)?)?.try_into().ok()?;
@@ -155,12 +137,6 @@ impl<'a> Tables<'a> {
 }
 
 /// 表の一覧: (タグ、表のバイト列) の並び。
-///
-/// # 契約
-/// - 拒む: ヘッダか一覧を読めなければ `None`
-/// - 後: 表のタグとバイト列の並び
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[u8]) -> Option<Tables>)]
 fn tables(bytes: &[u8]) -> Option<Tables<'_>> {
     tables_at(bytes, 0)
@@ -192,13 +168,6 @@ pub(super) fn tables_at(bytes: &[u8], dir: usize) -> Option<Tables<'_>> {
 }
 
 /// cmap の形式 4 の読み出し: 符号位置からグリフの番号への対応。
-///
-/// # 契約
-/// - 前: `bytes` は形式 4 の部分表
-/// - 拒む: 読めなければ `None`
-/// - 後: 対応の並び (符号位置順)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[u8]) -> Option<Vec<(u32, u16)>>)]
 fn cmap4(bytes: &[u8]) -> Option<Vec<(u32, u16)>> {
     let r = Reader { bytes };
@@ -261,13 +230,6 @@ pub(in crate::win) struct OutlinePoint {
 type Outline = ((i16, i16, i16, i16), Vec<Vec<OutlinePoint>>);
 
 /// 単純なグリフの読み出し: 境界の矩形と、輪郭の曲線の上の点。
-///
-/// # 契約
-/// - 前: `bytes` はグリフのバイト列 (複合でない)
-/// - 拒む: [`outline`] の拒むもの
-/// - 後: 境界の矩形と、輪郭ごとの曲線の上の点の並び
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[u8]) -> Option<Glyph>)]
 fn simple_glyph(bytes: &[u8]) -> Option<Glyph> {
     let (bbox, contours) = outline(bytes)?;
@@ -395,13 +357,6 @@ pub(super) fn instructions(bytes: &[u8]) -> Option<&[u8]> {
 }
 
 /// hmtx は numberOfHMetrics までは幅と左余白の組、以降は左余白だけを持つ。
-///
-/// # 契約
-/// - 前: hhea と hmtx は同じフォントの表
-/// - 拒む: 幅の数又は使う幅を読めなければ `None`
-/// - 後: グリフごとの送り幅。幅の末尾を繰り返す。幅が一つもなければ 0
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&Reader, Reader, u16) -> Option<Vec<u16>>)]
 fn horizontal_advances(hhea: &Reader<'_>, hmtx: Reader<'_>, count: u16) -> Option<Vec<u16>> {
     let metrics = hhea.u16(34)?.min(count);
@@ -414,12 +369,7 @@ fn horizontal_advances(hhea: &Reader<'_>, hmtx: Reader<'_>, count: u16) -> Optio
     Some(widths)
 }
 
-/// # 契約
-/// - 前: loca はグリフの位置の表
-/// - 拒む: 表から位置を読めなければ `None`
-/// - 後: 長形式はバイト単位、短形式は 2 バイト単位で格納された位置をバイト単位にそろえる
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+/// 長形式はバイト単位、短形式は 2 バイト単位で格納された位置をバイト単位にそろえる。
 #[flux_rs::spec(fn(&Reader, usize, bool) -> Option<usize>)]
 pub(super) fn glyph_offset(loca: &Reader<'_>, index: usize, long: bool) -> Option<usize> {
     if long {
@@ -429,12 +379,7 @@ pub(super) fn glyph_offset(loca: &Reader<'_>, index: usize, long: bool) -> Optio
     }
 }
 
-/// # 契約
-/// - 前: long は head の indexToLocFormat が 1 か
-/// - 拒む: 位置、範囲又は輪郭が読めなければ `None`
-/// - 後: 番号順のグリフ。表がない場合と長さ 0 のグリフは輪郭なし
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+/// 番号順のグリフ。表がない場合と長さ 0 のグリフは輪郭なし。
 #[flux_rs::spec(fn(&Tables, u16, bool) -> Option<Vec<Option<Glyph>>>)]
 fn outlines(list: &Tables<'_>, count: u16, long: bool) -> Option<Vec<Option<Glyph>>> {
     let count = usize::from(count);
@@ -512,12 +457,6 @@ pub fn parse(bytes: &[u8]) -> Option<Ttf> {
 }
 
 /// 文字対応表 `cmap` の中の、字の対応を引く形式 4 の副表と、その対応。
-///
-/// # 契約
-/// - 拒む: 見出しまたは副表の位置を読み取れなければ `None`
-/// - 後: (3, 10)・(3, 1)・(3, 0) の優先順で読めた最初の形式 4 の副表。無ければ空の副表
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(Reader) -> Option<(&[u8], Vec<(u32, u16)>)>)]
 fn unicode_map(cmap: Reader<'_>) -> Option<(&[u8], Vec<(u32, u16)>)> {
     let subs = usize::from(cmap.u16(2)?);
@@ -549,12 +488,7 @@ fn unicode_map(cmap: Reader<'_>) -> Option<(&[u8], Vec<(u32, u16)>)> {
     Some((&[], Vec::new()))
 }
 
-/// # 契約
-/// - 前: cmap は文字対応表
-/// - 拒む: 見出しまたは副表の位置を読み取れなければ `None`
-/// - 後: [`unicode_map`] の対応。無ければ空
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+/// [`unicode_map`] の対応。無ければ空。
 #[flux_rs::spec(fn(Reader) -> Option<Vec<(u32, u16)>>)]
 pub(super) fn character_map(cmap: Reader<'_>) -> Option<Vec<(u32, u16)>> {
     Some(unicode_map(cmap)?.1)

@@ -182,13 +182,6 @@ pub(super) const EIGHT_TICKS_MILLIS: u64 = 125;
 pub(in crate::win) const TICK_PHASE_NANOS: u64 = 1_000_000;
 
 /// GetTickCount と GetTickCount64 が共有する、割り込みの格子上のミリ秒。
-///
-/// # 契約
-/// - 拒む: なし
-/// - 後: 位相を足した単調時刻が通過した割り込み数に 15.625 ミリ秒を掛け、端数を切り捨てる
-/// - 変える: なし
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(Instant) -> u64)]
 pub(in crate::win) const fn tick_count_millis(now: Instant) -> u64 {
     let ticks = now.nanos().saturating_add(TICK_PHASE_NANOS) / TICK_NANOS;

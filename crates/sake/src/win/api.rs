@@ -548,8 +548,7 @@ pub fn module(module: Dll) -> Vec<&'static Api> {
     found
 }
 
-/// # 契約
-/// - 後: その API の、扱わない使い方 `case` での終わり
+/// その API の、扱わない使い方 `case` での終わり。
 pub(crate) fn unsupported(api: &'static str, case: impl Into<Case>) -> End {
     End::Unsupported(Unsupported::Api { api, case: case.into() })
 }
@@ -594,13 +593,6 @@ pub(super) const CURRENT_PROCESS: u32 = 0xFFFF_FFFF;
 pub(super) const CURRENT_THREAD: u32 = 0xFFFF_FFFE;
 
 /// 疑似ハンドルを通常のハンドルの代わりに渡された。
-///
-/// # 契約
-/// - 拒む: 現在のプロセスかスレッドの疑似ハンドルなら `End`
-/// - 後: 疑似ハンドルでない
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
 #[flux_rs::spec(fn(&str, u32) -> Result<(), End>)]
 pub(super) fn pseudo(api: &'static str, value: u32) -> Result<(), End> {
     if value == CURRENT_PROCESS || value == CURRENT_THREAD {

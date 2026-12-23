@@ -200,11 +200,6 @@ impl F80 {
 
 
 /// IEEE の形式 `format` の値を 80 ビットへ (常に正確)。
-///
-/// # 契約
-/// - 後: 形 `format` の IEEE の値 `bits` と等しい 80 ビットの値 (常に正確)。SNaN は静かにして無効な演算、非正規化数は DE
-///
-/// 篩型で絞らない: ビットの並びからの変換はビット演算で、値は篩型に載らない
 #[flux_rs::spec(fn(u64, &Format) -> Rounded)]
 fn from_ieee(bits: u64, format: &Format) -> Rounded {
     let negative = (bits >> format.sign) & 1 != 0;
@@ -234,11 +229,6 @@ fn from_ieee(bits: u64, format: &Format) -> Rounded {
 
 /// 80 ビットの値を IEEE の形式 `format` へ丸める (SoftFloat の roundPackToF32・F64 と同じ規則、小ささは
 /// 丸めた後で判定)。(ビット、例外、切り上げたか)。
-///
-/// # 契約
-/// - 後: `value` を形 `format` へ方向 `rounding` で正しく丸めたビット、起きた例外、切り上げたか (小ささは丸めた後で判定)。NaN の内容は上位のビットを残す
-///
-/// 篩型で絞らない: ビットの並びへの変換はビット演算で、値は篩型に載らない
 #[flux_rs::spec(fn(F80, &Format, Rounding) -> (u64, Exceptions, bool))]
 fn to_ieee(value: F80, format: &Format, rounding: Rounding) -> (u64, Exceptions, bool) {
     let negative = value.negative();

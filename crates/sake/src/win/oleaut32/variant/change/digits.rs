@@ -43,11 +43,6 @@ pub(super) struct Radix {
 }
 
 /// 桁の数。
-///
-/// # 契約
-/// - 後: i32 に入らなければ i32 の最大
-///
-/// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(&[u8]) -> i32)]
 pub(super) fn length(digits: &[u8]) -> i32 {
     let mut count = 0i32;
@@ -90,22 +85,12 @@ impl Digits {
     }
 
     /// 負か。
-    ///
-    /// # 契約
-    /// - 後: [`Digits::new`] に渡した印
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&Self) -> bool)]
     pub(super) const fn negative(&self) -> bool {
         self.negative
     }
 
     /// 整数の部分の桁の数 (負なら、小数点と始めの数字の間の 0 の数)。
-    ///
-    /// # 契約
-    /// - 後: 桁の数と冪の和
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&Self) -> i32)]
     pub(super) fn point(&self) -> i32 {
         length(&self.digits).saturating_add(self.exponent)
@@ -172,11 +157,6 @@ impl Digits {
     }
 
     /// 始めの `count` 桁の値の綴り (`整数e冪`)。
-    ///
-    /// # 契約
-    /// - 後: 符号と、桁を並べた整数と、冪
-    ///
-    /// 篩型で絞らない: 桁の数は飽和の引き算をするだけ
     #[flux_rs::spec(fn(&Self, usize) -> String)]
     fn spelled(&self, count: usize) -> String {
         let mut text = String::from(if self.negative { "-" } else { "" });

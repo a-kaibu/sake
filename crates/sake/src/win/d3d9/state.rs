@@ -453,11 +453,6 @@ impl State {
     }
 
     /// 装置の状態と記録の持つ全てのオブジェクト (同じものが二度現れることがある)。
-    ///
-    /// # 契約
-    /// - 後: 据えたものと記録したものの番地
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (写すだけ)
     #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
     pub(super) fn held(&self) -> Vec<u32> {
         let mut found = objects_in(&self.values);

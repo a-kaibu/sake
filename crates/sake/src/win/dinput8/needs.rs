@@ -26,12 +26,6 @@ pub(super) fn front(ctx: &Ctx<'_, '_, Dinput8>, window: Option<Hwnd>) -> Front {
 }
 
 /// 今までに届いた、装置 `gear` のキーの出来事の数 (user32 の走査コードの表)。マウスの状態は取得の前の出来事も含むので 0。
-///
-/// # 契約
-/// - 後: キーボードなら届いたキーの出来事の数、マウスなら 0
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 数はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&Ctx<Dinput8>, Gear) -> u64)]
 pub(super) const fn events(ctx: &Ctx<'_, '_, Dinput8>, gear: Gear) -> u64 {
     let desktop = &ctx.view().user32.desktop;
@@ -42,10 +36,6 @@ pub(super) const fn events(ctx: &Ctx<'_, '_, Dinput8>, gear: Gear) -> u64 {
 }
 
 /// 今までのマウスの動きの合計。
-///
-/// # 契約
-/// - 後: 動きの合計
-/// - 失敗: 何も変えない
 pub(super) const fn travel(ctx: &Ctx<'_, '_, Dinput8>) -> Travel {
     ctx.view().user32.desktop.pointer.travel()
 }

@@ -61,12 +61,6 @@ pub(super) const fn segment(spelling: Spelling, empty: bool) -> Option<bool> {
 }
 
 /// 子を探す。知らない子を通るかも確かめる。
-///
-/// # 契約
-/// - 拒む: 無いキー、中身を測っていない (Windows の持つ [`Known::Partial`]・[`Known::Values`] の) キーの並べていない子なら `End`
-/// - 後: 大文字と小文字を区別せずに一致する子。無ければ `None`
-///
-/// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
 #[flux_rs::spec(fn(&Registry, &str, KeyId, &[u16]) -> Result<Option<KeyId>, End>)]
 pub(super) fn child(registry: &Registry, api: &'static str, parent: KeyId, name: &[u16]) -> Result<Option<KeyId>, End> {
     let node = registry.node(parent).ok_or(state("レジストリのキー"))?;
@@ -78,12 +72,6 @@ pub(super) fn child(registry: &Registry, api: &'static str, parent: KeyId, name:
 }
 
 /// 名前の並び (`\` で区切る) をたどる。
-///
-/// # 契約
-/// - 拒む: [`parts`]・[`child`] の拒む名前なら `End`
-/// - 後: 名前の並びを `spelling` で読んだ先のキー (空の名前は `from`)。無ければ `None`
-///
-/// 篩型で絞らない: 名前はどの長さでも (区切って比べるだけ)
 #[flux_rs::spec(fn(&Registry, &str, KeyId, &[u16], Spelling) -> Result<Option<KeyId>, End>)]
 pub(super) fn walk(registry: &Registry, api: &'static str, from: KeyId, name: &[u16], spelling: Spelling) -> Result<Option<KeyId>, End> {
     if name.is_empty() {

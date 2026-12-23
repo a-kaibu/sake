@@ -21,9 +21,7 @@ pub(super) struct Inks<'a> {
 }
 
 impl<'a> Inks<'a> {
-    /// # 契約
-    /// - 後: 面 `pixels` の形式と色表。白黒の装置のビットマップは 1 ビットと黒・白の色表
-    /// - 変える: なし
+    /// 面 `pixels` の形式と色表。白黒の装置のビットマップは 1 ビットと黒・白の色表。
     pub(super) fn of(pixels: &'a Pixels) -> Inks<'a> {
         if matches!(pixels, Pixels::Device { format: Format::Mono, .. }) {
             return Inks { depth: Depth::Indexed1, palette: &device::MONO_TABLE, mono: true };

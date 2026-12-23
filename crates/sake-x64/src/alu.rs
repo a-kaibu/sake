@@ -9,46 +9,31 @@ pub use sake_cpu::alu::{Cond, DivideError, Shift, Update, bit_test};
 
 use crate::state::{Width, narrow};
 
-/// # 契約
-/// - 後: `condition` なら `bit`、でなければ 0
-///
-/// 篩型で絞らない: フラグのビットの印で、数としての範囲に意味は無い
+/// `condition` なら `bit`、でなければ 0。
 #[flux_rs::spec(fn(bool, u32) -> u32)]
 const fn when(condition: bool, bit: u32) -> u32 {
     if condition { bit } else { 0 }
 }
 
-/// # 契約
-/// - 後: 64 ビットの `value` の最上位のビット
-///
-/// 篩型で絞らない: 値は全てのビットの並び
+/// 64 ビットの `value` の最上位のビット。
 #[flux_rs::spec(fn(u64) -> bool)]
 const fn msb(value: u64) -> bool {
     value >> 63 != 0
 }
 
-/// # 契約
-/// - 後: 64 ビットの `result` から決まる SF・ZF・PF
-///
-/// 篩型で絞らない: 値は全てのビットの並び
+/// 64 ビットの `result` から決まる SF・ZF・PF。
 #[flux_rs::spec(fn(u64) -> u32)]
 const fn szp(result: u64) -> u32 {
     when(msb(result), Flags::SF) | when(result == 0, Flags::ZF) | when((result & 0xFF).count_ones() & 1 == 0, Flags::PF)
 }
 
-/// # 契約
-/// - 後: 32 ビットまでの式の答えを 64 ビットに広げたもの
-///
-/// 篩型で絞らない: 値は全てのビットの並び
+/// 32 ビットまでの式の答えを 64 ビットに広げたもの。
 #[flux_rs::spec(fn((u32, Update)) -> (u64, Update))]
 const fn widened(answer: (u32, Update)) -> (u64, Update) {
     (wide(answer.0), answer.1)
 }
 
-/// # 契約
-/// - 後: `value` と同じ値
-///
-/// 篩型で絞らない: 値は全てのビットの並び
+/// `value` と同じ値。
 #[flux_rs::spec(fn(u32) -> u64)]
 const fn wide(value: u32) -> u64 {
     let [b0, b1, b2, b3] = value.to_le_bytes();
@@ -56,11 +41,6 @@ const fn wide(value: u32) -> u64 {
 }
 
 /// 下と上の 64 ビットをつないだ値。
-///
-/// # 契約
-/// - 後: 下の 64 ビットが `low`、上が `high`
-///
-/// 篩型で絞らない: 値は全てのビットの並び
 #[flux_rs::spec(fn(u64, u64) -> u128)]
 const fn join(low: u64, high: u64) -> u128 {
     let [a, b, c, d, e, f, g, h] = low.to_le_bytes();
@@ -68,10 +48,7 @@ const fn join(low: u64, high: u64) -> u128 {
     u128::from_le_bytes([a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p])
 }
 
-/// # 契約
-/// - 後: 下と上の 64 ビット
-///
-/// 篩型で絞らない: 値は全てのビットの並び
+/// 下と上の 64 ビット。
 #[flux_rs::spec(fn(u128) -> Pair)]
 pub(crate) const fn split(value: u128) -> Pair {
     let [a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p] = value.to_le_bytes();
@@ -254,16 +231,12 @@ pub struct Pair {
     pub high: u64,
 }
 
-/// # 契約
-/// - 後: 32 ビットまでの組を 64 ビットに広げたもの
+/// 32 ビットまでの組を 64 ビットに広げたもの。
 const fn widened_pair(pair: legacy::Pair) -> Pair {
     Pair { low: wide(pair.low), high: wide(pair.high) }
 }
 
 /// 掛け算が書くフラグ: CF と OF が `overflow`、他は未定義。
-///
-/// # 契約
-/// - 後: CF と OF が `overflow`、SF・ZF・AF・PF が未定義の更新
 const fn multiplied(overflow: bool) -> Update {
     Update::new(Flags::STATUS, when(overflow, Flags::CF | Flags::OF), Flags::SF | Flags::ZF | Flags::AF | Flags::PF)
 }
@@ -303,11 +276,6 @@ pub const fn imul(width: Width, a: u64, b: u64) -> (Pair, Update) {
 }
 
 /// 64 ビットの値を符号拡張したときの上の 64 ビット。
-///
-/// # 契約
-/// - 後: 最上位のビットが 1 なら全て 1、でなければ 0
-///
-/// 篩型で絞らない: 値は全てのビットの並び
 #[flux_rs::spec(fn(u64) -> u64)]
 const fn sign_fill(value: u64) -> u64 {
     if msb(value) { u64::MAX } else { 0 }

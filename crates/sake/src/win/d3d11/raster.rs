@@ -178,13 +178,6 @@ pub(super) fn rs_get_scissor_rects(ctx: &mut Ctx<'_, '_, Dxgi>, (this, many, out
 }
 
 /// 面 `this` の、種類 `class` の状態 (NULL は空)。
-///
-/// # 契約
-/// - 拒む: NULL でも種類の合う状態でもなければ `End`
-/// - 後: 状態の番号
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Dxgi, &str, u32, Class) -> Result<Option<Id>, End>)]
 pub(super) fn chosen(dxgi: &Dxgi, api: &'static str, this: u32, class: Class) -> Result<Option<Id>, End> {
     if this == 0 {

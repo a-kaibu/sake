@@ -42,11 +42,6 @@ const STRIDE: u32 = 8;
 const MOST_POINTS: usize = 0x0200_0000;
 
 /// ゲストの INT を最も近い REAL に直す。
-///
-/// # 契約
-/// - 後: `value` を符号つきの整数とみなした [`Real::from_int`] の答え
-///
-/// 篩型で絞らない: 整数はどの値でも (変換するだけ)
 #[flux_rs::spec(fn(u32) -> Real)]
 pub(super) fn whole(value: u32) -> Real {
     Real::from_int(value.cast_signed())
@@ -91,21 +86,11 @@ pub(super) struct Objects {
 
 impl Objects {
     /// 渡した物を全て消す (GDI+ が終わると、残ったポインタは使えない)。
-    ///
-    /// # 契約
-    /// - 後: 表は全て空で、これまでに渡した数はそのまま
-    /// - 変える: self
     pub(super) fn clear(&mut self) {
         *self = Objects { made: self.made, ..Objects::default() };
     }
 
     /// ポインタ `handle` の族。
-    ///
-    /// # 契約
-    /// - 拒む: 族として渡していないか、もう消したポインタなら `None`
-    /// - 後: その族
-    ///
-    /// 篩型で絞らない: ポインタはゲストの値でどの値でも
     #[flux_rs::spec(fn(&Self, u32) -> Option<&Family>)]
     pub(super) fn family(&self, handle: u32) -> Option<&Family> {
         self.families.get(&handle)
@@ -115,20 +100,9 @@ impl Objects {
 /// ゲストにポインタで渡す物の種類。
 pub(super) trait Object: Clone {
     /// この種類の表。
-    ///
-    /// # 契約
-    /// - 後: この種類だけの表
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&Objects) -> &BTreeMap<u32, Self>)]
     fn table(objects: &Objects) -> &BTreeMap<u32, Self>;
     /// この種類の表 (書き換える)。
-    ///
-    /// # 契約
-    /// - 後: [`Object::table`] と同じ表
-    /// - 変える: objects
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&mut Objects) -> &mut BTreeMap<u32, Self>)]
     fn table_mut(objects: &mut Objects) -> &mut BTreeMap<u32, Self>;
 }

@@ -15,12 +15,6 @@ use self::one_byte::one_byte;
 use self::two_byte::two_byte;
 
 /// 64 ビットの即値を読む。
-///
-/// # 契約
-/// - 拒む: 8 バイトを読めなければ `TooLong` か `Short`
-/// - 後: 次の 8 バイトの小さい順の値を返し、8 つ読み進める
-/// - 変える: cur
-/// - 失敗: 変えうる cur — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
 #[flux_rs::spec(fn(cur: &mut Cursor[@len, @at]) -> Result<u64, DecodeError> ensures cur: Cursor[len, #out], at <= out)]
 fn imm64(cur: &mut Cursor<'_>) -> Result<u64, DecodeError> {
     let (low, high) = (cur.u32()?, cur.u32()?);
@@ -28,36 +22,18 @@ fn imm64(cur: &mut Cursor<'_>) -> Result<u64, DecodeError> {
 }
 
 /// 8 ビットの即値を 64 ビットへ符号拡張して読む。
-///
-/// # 契約
-/// - 拒む: 次のバイトを読めなければ `TooLong` か `Short`
-/// - 後: 次のバイトを符号拡張した値を返し、一つ読み進める
-/// - 変える: cur
-/// - 失敗: 何も変えない
 #[flux_rs::spec(fn(cur: &mut Cursor[@len, @at]) -> Result<u64, DecodeError> ensures cur: Cursor[len, #out], at <= out)]
 fn imm8(cur: &mut Cursor<'_>) -> Result<u64, DecodeError> {
     Ok(Width::W8.sign_extend(u64::from(cur.u8()?)))
 }
 
 /// 32 ビットの即値を 64 ビットへ符号拡張して読む。
-///
-/// # 契約
-/// - 拒む: 4 バイトを読めなければ `TooLong` か `Short`
-/// - 後: 次の 4 バイトを符号拡張した値を返し、4 つ読み進める
-/// - 変える: cur
-/// - 失敗: 変えうる cur — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
 #[flux_rs::spec(fn(cur: &mut Cursor[@len, @at]) -> Result<u64, DecodeError> ensures cur: Cursor[len, #out], at <= out)]
 fn imm32(cur: &mut Cursor<'_>) -> Result<u64, DecodeError> {
     Ok(Width::W32.sign_extend(u64::from(cur.u32()?)))
 }
 
 /// 幅 `width` の命令の即値を読む (64 ビットの命令の即値は 32 ビット)。
-///
-/// # 契約
-/// - 拒む: 読めなければ `TooLong` か `Short`
-/// - 後: 64 ビットへ符号拡張した即値を返し、読んだ分だけ進める
-/// - 変える: cur
-/// - 失敗: 変えうる cur — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
 #[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], width: Width) -> Result<u64, DecodeError> ensures cur: Cursor[len, #out], at <= out)]
 fn imm(cur: &mut Cursor<'_>, width: Width) -> Result<u64, DecodeError> {
     match width {
@@ -85,10 +61,7 @@ struct Rex {
 impl Rex {
     const NONE: Rex = Rex { present: false, w: false, r: 0, x: 0, b: 0 };
 
-    /// # 契約
-    /// - 後: 0x40 から 0x4F のバイトの下の 4 ビットの W・R・X・B
-    ///
-    /// 篩型で絞らない: ビットごとに独立な印
+    /// 0x40 から 0x4F のバイトの下の 4 ビットの W・R・X・B。
     #[flux_rs::spec(fn(u8) -> Rex)]
     const fn new(byte: u8) -> Rex {
         Rex { present: true, w: byte & 8 != 0, r: (byte & 4) << 1, x: (byte & 2) << 2, b: (byte & 1) << 3 }
@@ -107,8 +80,7 @@ struct Prefixes {
 }
 
 impl Prefixes {
-    /// # 契約
-    /// - 後: 8 ビットでない命令の幅: REX.W なら 64 ビット、0x66 なら 16 ビット、でなければ 32 ビット
+    /// 8 ビットでない命令の幅: REX.W なら 64 ビット、0x66 なら 16 ビット、でなければ 32 ビット。
     const fn wide(&self) -> Width {
         match (self.rex.w, self.narrow) {
             (true, _) => Width::W64,
@@ -118,39 +90,23 @@ impl Prefixes {
     }
 
     /// 番号の最下位のビットが 0 なら 8 ビットの命令。
-    ///
-    /// # 契約
-    /// - 後: 番号 `opcode` が偶数なら 8 ビット、奇数なら `wide`
-    ///
-    /// 篩型で絞らない: 番号はどの値も受け付ける
     #[flux_rs::spec(fn(&Self, u8) -> Width)]
     const fn width(&self, opcode: u8) -> Width {
         if opcode & 1 == 0 { Width::W8 } else { self.wide() }
     }
 
     /// スタックを使う命令の幅 (既定が 64 ビットで、32 ビットの形は無い)。
-    ///
-    /// # 契約
-    /// - 後: REX.W が無く 0x66 があれば 16 ビット、でなければ 64 ビット
     const fn stack(&self) -> Width {
         if self.narrow && !self.rex.w { Width::W16 } else { Width::W64 }
     }
 
-    /// # 契約
-    /// - 後: 番号 `bits` (REX の拡張を含む) が指す幅 `width` のレジスタ
-    ///
-    /// 篩型で絞らない: 番号はどの値も受け付ける
+    /// 番号 `bits` (REX の拡張を含む) が指す幅 `width` のレジスタ。
     #[flux_rs::spec(fn(&Self, Width, u8) -> RegRef)]
     const fn reg(&self, width: Width, bits: u8) -> RegRef {
         RegRef::from_bits(width, bits, self.rex.present)
     }
 
     /// 命令の番号の下の 3 ビットが指すレジスタ。
-    ///
-    /// # 契約
-    /// - 後: `opcode` の下の 3 ビットに REX.B を足した番号
-    ///
-    /// 篩型で絞らない: 番号はどの値も受け付ける
     #[flux_rs::spec(fn(&Self, u8) -> u8)]
     const fn low(&self, opcode: u8) -> u8 {
         (opcode & 7) | self.rex.b
@@ -178,8 +134,7 @@ struct ModRm {
 }
 
 impl ModRm {
-    /// # 契約
-    /// - 後: rm の欄が指す、幅 `width` の場所
+    /// rm の欄が指す、幅 `width` の場所。
     const fn place(&self, prefixes: &Prefixes, width: Width) -> Place {
         match self.rm {
             Rm::Reg(bits) => Place::Reg(prefixes.reg(width, bits)),
@@ -187,9 +142,7 @@ impl ModRm {
         }
     }
 
-    /// # 契約
-    /// - 拒む: レジスタの形なら `Invalid`
-    /// - 後: メモリのオペランド
+    /// メモリのオペランド。
     const fn memory(&self) -> Result<MemRef, DecodeError> {
         match self.rm {
             Rm::Reg(_) => Err(DecodeError::Invalid),
@@ -197,20 +150,13 @@ impl ModRm {
         }
     }
 
-    /// # 契約
-    /// - 後: reg の欄の 64 ビットのレジスタ
+    /// reg の欄の 64 ビットのレジスタ。
     const fn full(&self) -> Reg {
         Reg::from_bits(self.reg)
     }
 }
 
 /// ModRM と、続く SIB・変位を読む。
-///
-/// # 契約
-/// - 拒む: 読めなければ `TooLong` か `Short`
-/// - 後: reg の欄と rm の欄を返し、ModRM・SIB・変位の分だけ読み進める
-/// - 変える: cur
-/// - 失敗: 変えうる cur — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
 #[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefixes: &Prefixes) -> Result<ModRm, DecodeError> ensures cur: Cursor[len, #out], at <= out)]
 fn modrm(cur: &mut Cursor<'_>, prefixes: &Prefixes) -> Result<ModRm, DecodeError> {
     let byte = cur.u8()?;
@@ -260,12 +206,6 @@ pub fn decode(bytes: &[u8], rip: u64) -> Result<Inst, DecodeError> {
 }
 
 /// 接頭辞と、命令の番号の最初のバイトを読む。REX は番号の直前にあるものだけが働く。
-///
-/// # 契約
-/// - 拒む: 番号まで読めなければ `TooLong` か `Short`
-/// - 後: 接頭辞と番号の最初のバイトを返し、その分だけ読み進める
-/// - 変える: cur
-/// - 失敗: 変えうる cur — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
 #[flux_rs::spec(fn(cur: &mut Cursor[@len, @at]) -> Result<(Prefixes, u8), DecodeError>[#ok] ensures cur: Cursor[len, #out], at <= out, ok => at < out)]
 fn read_prefixes(cur: &mut Cursor<'_>) -> Result<(Prefixes, u8), DecodeError> {
     let mut prefixes = Prefixes { narrow: false, lock: false, rep: Rep::None, seg: Seg::Flat, addr: AddrSize::A64, rex: Rex::NONE };
@@ -291,12 +231,6 @@ fn read_prefixes(cur: &mut Cursor<'_>) -> Result<(Prefixes, u8), DecodeError> {
 }
 
 /// 次の命令の番地から `offset` だけ離れた分岐先。分岐の変位を読み終えた後に呼ぶ。
-///
-/// # 契約
-/// - 前: 分岐の命令を最後まで読み終えている @caller
-/// - 後: `rip` + 読んだ長さ + `offset` (2^64 で回る)
-///
-/// 篩型で絞らない: 番地は全てのビットの並び
 #[flux_rs::spec(fn(&Cursor, u64, u64) -> u64)]
 fn relative(cur: &Cursor<'_>, rip: u64, offset: u64) -> u64 {
     rip.wrapping_add(u64::from(cur.at())).wrapping_add(offset)

@@ -57,12 +57,6 @@ pub(in crate::win) enum Name {
 
 impl Name {
     /// NULL と空の名前を名前の無いものとして、名前を返す。
-    ///
-    /// # 契約
-    /// - 拒む: 無いディレクトリの下の名前は `api` の `Unsupported` (CreateEvent の他は測っていない)
-    /// - 後: `Text` ならその名前、NULL と空の名前は None
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
     pub(in crate::win) fn given(self, api: &'static str) -> Result<Option<ObjectName>, End> {
         match self {
             Name::Null | Name::Empty => Ok(None),

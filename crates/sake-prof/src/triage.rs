@@ -127,17 +127,11 @@ fn dense(fields: Vec<(&str, Json)>) -> Json {
 }
 
 /// ナノ秒をマイクロ秒に。
-///
-/// # 契約
-/// - 後: 切り捨てたマイクロ秒の数
 const fn micros(nanos: u64) -> Json {
     Json::Number(nanos / 1_000)
 }
 
 /// 分布 (マイクロ秒の p50・p95・max と数)。
-///
-/// # 契約
-/// - 後: 数が 0 なら空の物、他は n・p50_us・p95_us・max_us (0 の欄は書かない)
 fn spread(value: Spread) -> Json {
     if value.count == 0 {
         return Json::Object(Vec::new());
@@ -146,9 +140,6 @@ fn spread(value: Spread) -> Json {
 }
 
 /// 止まった所: 最後の停止の EIP と呼び出しの連なり (外側から)。理由は鍵 end に書く。
-///
-/// # 契約
-/// - 後: 停止が無ければ空の物、あれば eip・stack
 fn stop(profile: &Profile) -> Json {
     for timed in profile.timeline.iter().rev() {
         if let Mark::Stop { eip, stack, .. } = &timed.mark {
@@ -159,9 +150,6 @@ fn stop(profile: &Profile) -> Json {
 }
 
 /// 互換層に無い import: 止めたもの (`called`) と、モジュールごとの名前の一覧 (`by_module`)。
-///
-/// # 契約
-/// - 後: called は呼ばれた import の `モジュール!名前`、by_module はモジュールの名前の順に名前の一覧 (空なら書かない)
 fn missing(profile: &Profile) -> Json {
     let mut called = Vec::new();
     let mut by_module: BTreeMap<String, Vec<Json>> = BTreeMap::new();
@@ -176,9 +164,6 @@ fn missing(profile: &Profile) -> Json {
 }
 
 /// 枠の名前の頭 `prefix` の枠を、含む時間の多い順に `rows` 個 (名前・含む時間・自分の時間・千分率・回数)。
-///
-/// # 契約
-/// - 後: 頭を除いた名前、含む時間と自分の時間 (マイクロ秒)、含む時間の全体に対する千分率、入った回数の物の配列 (含む時間の多い順)。含む時間が 0 の枠は除く
 fn frames(profile: &Profile, prefix: &str, rows: usize) -> Json {
     let whole = total(profile, Weight::Time).max(1);
     let calls: BTreeMap<String, u64> = flat(profile, Weight::Calls).into_iter().map(|row| (row.name, row.own)).collect();
@@ -199,9 +184,6 @@ fn frames(profile: &Profile, prefix: &str, rows: usize) -> Json {
 }
 
 /// 熱いブロック `rows` 個 (位置・段・回数・命令・返った理由)。
-///
-/// # 契約
-/// - 後: 命令の多い順のブロックの物 (返った理由は 0 でないものだけ) の配列
 fn blocks(profile: &Profile, rows: usize) -> Json {
     let mut out = Vec::new();
     for block in profile.blocks.iter().take(rows) {
@@ -236,9 +218,6 @@ const fn exit_key(exit: BlockExit) -> &'static str {
 }
 
 /// 体感の指標と資源の増え。
-///
-/// # 契約
-/// - 後: 画面の数、フレームの間隔・入力から表示まで・音が止まってから鳴るまでの分布 (仮想の時刻)、応えなかった入力、音の止まり、資源の最大と増え (0 でないもの)
 fn experience(profile: &Profile) -> Json {
     let experience = Experience::of(profile);
     let mut peak = Vec::new();

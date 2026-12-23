@@ -225,13 +225,6 @@ fn get_nearest_palette_index(ctx: &mut Ctx<'_, '_, Gdi>, (palette, color): (u32,
 }
 
 /// 作った論理パレットの項目 (標準のパレットは変えられない)。
-///
-/// # 契約
-/// - 拒む: 論理パレットでないか標準のパレットなら `None`
-/// - 後: 書き換えられる項目
-/// - 変える: gdi
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Gdi, u32) -> Option<&mut Vec<u32>>)]
 fn made_palette(gdi: &mut Gdi, palette: u32) -> Option<&mut Vec<u32>> {
     if gdi.is_stock(Hgdi(palette)) {

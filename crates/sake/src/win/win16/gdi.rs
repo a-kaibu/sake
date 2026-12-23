@@ -11,11 +11,6 @@ use crate::win::env::abi::{self, Guest};
 use crate::win::{Env, Windows, state};
 
 /// 引数の幅だけを変えて gdi32 の `to` を呼ぶ行。
-///
-/// # 契約
-/// - 後: 引数の幅だけを変えて gdi32 の `to` を呼ぶ行
-///
-/// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
 #[flux_rs::spec(fn(&str, &[Param], &str, Outcome) -> Api16)]
 const fn thunk(name: &'static str, params: &'static [Param], to: &'static str, answer: Outcome) -> Api16 {
     Api16 { module: "GDI", name, params, call: Call::Thunk { dll: Gdi32, name: to, answer } }

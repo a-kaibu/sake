@@ -47,10 +47,6 @@ pub(crate) enum Kind {
 
 impl Kind {
     /// 装置の種類。
-    ///
-    /// # 契約
-    /// - 拒む: 装置でなければ `None`
-    /// - 後: 装置の種類
     pub(crate) const fn gear(self) -> Option<Gear> {
         match self {
             Kind::Device(_, gear, _) => Some(gear),
@@ -59,9 +55,6 @@ impl Kind {
     }
 
     /// 世代。
-    ///
-    /// # 契約
-    /// - 後: 作った DLL の世代
     pub(crate) const fn edition(self) -> Edition {
         match self {
             Kind::Device(edition, _, _) | Kind::Input(edition) => edition,
@@ -71,13 +64,6 @@ impl Kind {
 
 impl SharedObjects<Face, Kind> {
     /// ポインタ `addr` の装置の状態。
-    ///
-    /// # 契約
-    /// - 拒む: 装置のポインタでなければ `None`
-    /// - 後: 装置の状態を書き換えられる形で貸す
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Option<&mut Device>)]
     pub(crate) fn device(&mut self, addr: u32) -> Option<&mut Device> {
         match self.kind_mut(addr)? {

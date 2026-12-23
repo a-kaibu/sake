@@ -31,55 +31,30 @@ pub(super) const KEY: [u8; 16] = guid(0x5572_8220, 0xD33C, 0x11CF, [0xBF, 0xC7, 
 pub(super) const AXES: [[u8; 16]; 3] = [axis(0xA36D_02E0), axis(0xA36D_02E1), axis(0xA36D_02E2)];
 
 /// 最初の語が `data1` の、IDirectInput・IDirectInput2 の IID。
-///
-/// # 契約
-/// - 後: `data1` の他は共通の IID
-///
-/// 篩型で絞らない: 語はどの値でも (並べるだけ)
 #[flux_rs::spec(fn(u32) -> [u8; 16])]
 const fn old_input(data1: u32) -> [u8; 16] {
     guid(data1, 0xAA8A, 0x11CF, [0xBF, 0xC7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00])
 }
 
 /// 最初の語が `data1` の、IDirectInput7 の IID。
-///
-/// # 契約
-/// - 後: `data1` の他は共通の IID
-///
-/// 篩型で絞らない: 語はどの値でも (並べるだけ)
 #[flux_rs::spec(fn(u32) -> [u8; 16])]
 const fn newer_input(data1: u32) -> [u8; 16] {
     guid(data1, 0x236D, 0x11D3, [0x8E, 0x9D, 0x00, 0xC0, 0x4F, 0x68, 0x44, 0xAE])
 }
 
 /// 最初の語が `data1` の、IDirectInputDevice・IDirectInputDevice2 の IID。
-///
-/// # 契約
-/// - 後: `data1` の他は共通の IID
-///
-/// 篩型で絞らない: 語はどの値でも (並べるだけ)
 #[flux_rs::spec(fn(u32) -> [u8; 16])]
 const fn old_device(data1: u32) -> [u8; 16] {
     guid(data1, 0xC92E, 0x11CF, [0xBF, 0xC7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00])
 }
 
 /// 最初の語が `data1` の、軸の GUID。
-///
-/// # 契約
-/// - 後: `data1` の他は軸に共通の GUID
-///
-/// 篩型で絞らない: 語はどの値でも (並べるだけ)
 #[flux_rs::spec(fn(u32) -> [u8; 16])]
 const fn axis(data1: u32) -> [u8; 16] {
     guid(data1, 0xC9F3, 0x11CF, [0xBF, 0xC7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00])
 }
 
 /// 最初の語が `data1` の、dinput.h の決まった装置の GUID。
-///
-/// # 契約
-/// - 後: `data1` の他は決まった装置に共通の GUID
-///
-/// 篩型で絞らない: 語はどの値でも (並べるだけ)
 #[flux_rs::spec(fn(u32) -> [u8; 16])]
 const fn system_device(data1: u32) -> [u8; 16] {
     guid(data1, 0xD5A0, 0x11CF, [0xBF, 0xC7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00])

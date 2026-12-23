@@ -36,15 +36,12 @@ enum History {
 }
 
 impl History {
-    /// # 契約
-    /// - 後: 未処理の実測の準備か
+    /// 未処理の実測の準備か。
     const fn awaiting(self) -> bool {
         matches!(self, Self::Pending | Self::SharedPending | Self::WidePending)
     }
 
-    /// # 契約
-    /// - 前: LoadStringW 後の観測
-    /// - 後: 空の前置きなら W 限定の未処理、共有の前置きと混じれば不明。済みと不明は変えない
+    /// 空の前置きなら W 限定の未処理、共有の前置きと混じれば不明。済みと不明は変えない。
     const fn after_wide(self) -> Self {
         match self {
             Self::Pending => Self::WidePending,
@@ -53,9 +50,7 @@ impl History {
         }
     }
 
-    /// # 契約
-    /// - 前: 共有する準備に対して測った別の呼出し
-    /// - 後: 未処理なら共有の前置き、W と混じれば不明。済みと不明は変えない
+    /// 未処理なら共有の前置き、W と混じれば不明。済みと不明は変えない。
     const fn after_shared_prefix(self) -> Self {
         match self {
             Self::Pending => Self::SharedPending,
@@ -64,15 +59,12 @@ impl History {
         }
     }
 
-    /// # 契約
-    /// - 前: 未測定の前置き
-    /// - 後: 未処理なら不明。済みと不明は変えない
+    /// 未処理なら不明。済みと不明は変えない。
     const fn unmeasured(self) -> Self {
         if self.awaiting() { Self::Unknown } else { self }
     }
 
-    /// # 契約
-    /// - 後: 測った前置きなら [`History::after_shared_prefix`]、測っていなければ [`History::unmeasured`]
+    /// 測った前置きなら [`History::after_shared_prefix`]、測っていなければ [`History::unmeasured`]。
     const fn after_prefix(self, measured: Measured) -> Self {
         match measured {
             Measured::Yes => self.after_shared_prefix(),
@@ -80,8 +72,7 @@ impl History {
         }
     }
 
-    /// # 契約
-    /// - 後: 共有 API から見た準備。W 限定の観測は不明
+    /// 共有 API から見た準備。W 限定の観測は不明。
     const fn for_shared_api(self) -> Once {
         match self {
             Self::Pending | Self::SharedPending => Once::Pending,
@@ -215,12 +206,6 @@ impl MetricsOnce {
     }
 
     /// 最初の SM_CXSCREEN は一般の準備だけを済ませる。W の後の SM_CYCAPTION は幅の観測を残す。
-    /// # 契約
-    /// - 前: 通る GetSystemMetrics の番号と、一般と幅の準備を消費するか
-    /// - 後: 準備を残す最初の呼び出し ([`FirstCall::Leaves`]) なら何も変えない。他は一般と消費する幅の準備を済ませる。後続の W の観測範囲を広げない
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&mut Self, i32, bool, bool))]
     fn finish_metric(&mut self, index: i32, called: bool, sized: bool) {
         if !called && !sized && self.called.awaiting() {

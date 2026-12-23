@@ -24,46 +24,29 @@ const COMMON: [(&str, &str); 5] = [
 const AUTHOR: &str = "    text=004d006900630072006f0073006f00660074";
 
 /// GUID のバイト列 `text` (16 進) の、Rust の配列。
-///
-/// # 契約
-/// - 拒む: 16 バイトの 16 進でなければ `Err`
-/// - 後: バイトの順の配列の字句
 fn guid(text: &str) -> Result<String, String> {
     let bytes = raw(text)?;
     if bytes.len() == 16 { Ok(array(&bytes)) } else { Err(format!("GUID でない: {text}")) }
 }
 
 /// 16 進の並び `text` のバイト列。
-///
-/// # 契約
-/// - 拒む: 桁が偶数でないか、16 進でなければ `Err`
-/// - 後: 二桁ずつのバイト
 fn raw(text: &str) -> Result<Vec<u8>, String> {
     let digits: Vec<char> = text.chars().collect();
     digits.chunks(2).map(|pair| u8::from_str_radix(&pair.iter().collect::<String>(), 16).map_err(|error| format!("{text}: {error}"))).collect()
 }
 
-/// # 契約
-/// - 後: バイト列の Rust の配列の字句
+/// バイト列の Rust の配列の字句。
 fn array(bytes: &[u8]) -> String {
     format!("[{}]", bytes.iter().map(|byte| format!("{byte:#04x}")).collect::<Vec<String>>().join(", "))
 }
 
 /// 一つの形式の行から、値の行 `name` に続く行の `=` の右。
-///
-/// # 契約
-/// - 拒む: 値の行か続く行が無ければ `Err`
-/// - 後: 初めて出る値
 fn after<'g>(lines: &[&'g str], name: &str) -> Result<&'g str, String> {
     let at = lines.iter().position(|line| *line == name).ok_or_else(|| format!("{name} の行が無い"))?;
     lines.get(at.saturating_add(1)).and_then(|line| line.split_once('=')).map(|(_, value)| value).ok_or_else(|| format!("{name} の値が無い"))
 }
 
 /// 一つの形式の `Info` の Rust。
-///
-/// # 契約
-/// - 拒む: どの形式でも同じはずの答えが違うか、行が欠けていれば `Err`
-/// - 後: 名前・ビット数・色の数だけの覆い・透過・数の種類・色の文脈の有無
 fn info(id: &str, lines: &[&str]) -> Result<String, String> {
     for (head, value) in COMMON {
         let at = lines.iter().position(|line| *line == head).ok_or_else(|| format!("{id}: {head} が無い"))?;
@@ -105,9 +88,6 @@ fn info(id: &str, lines: &[&str]) -> Result<String, String> {
 }
 
 /// guest/wicinfo.golden の、GUID (16 進) ごとの行。二度出る GUID は初めの行。
-///
-/// # 契約
-/// - 後: `guid=` の行から次の字下げの無い行まで
 fn sections(golden: &str) -> BTreeMap<&str, Vec<&str>> {
     let mut found: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     let mut current = None;
@@ -125,10 +105,6 @@ fn sections(golden: &str) -> BTreeMap<&str, Vec<&str>> {
 }
 
 /// 二つの golden から表を作る。
-///
-/// # 契約
-/// - 拒む: 書き方の違う行と、登録された画素の形式と情報のある形式の食い違いなら `Err`
-/// - 後: `INFOS`・`OTHERS`・`NAMES`・`SCHEMAS` の Rust のソース
 pub fn components(infos: &str, listed: &str) -> Result<String, String> {
     let sections = sections(infos);
     let mut formats = Vec::new();

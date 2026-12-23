@@ -16,9 +16,6 @@ fn report_values() {
 }
 
 /// 真偽を返す形 `report` の値。
-///
-/// # 契約
-/// - 後: 済めば 1、失敗は 0
 fn for_flag(report: Report, done: u32) {
     assert_eq!(report.finished(done), 1);
     assert_eq!(report.failed(), 0);

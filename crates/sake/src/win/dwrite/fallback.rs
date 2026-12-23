@@ -297,9 +297,6 @@ pub(super) enum Halt {
 
 impl From<End> for Halt {
     /// 続けられない理由を包む。
-    ///
-    /// # 契約
-    /// - 後: 理由を包んだもの
     #[flux_rs::spec(fn(End) -> Self)]
     fn from(end: End) -> Self {
         Self::End(end)

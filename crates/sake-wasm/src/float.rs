@@ -208,28 +208,19 @@ impl Answer {
     /// 断る答え。
     const REFUSED: Answer = Answer { value: 0, meta: REFUSED };
 
-    /// # 契約
-    /// - 後: 状態語のビット `status` だけの答え
-    ///
-    /// 篩型で絞らない: ビットはどの値でも (詰めるだけ)
+    /// 状態語のビット `status` だけの答え。
     #[flux_rs::spec(fn(u16) -> Answer)]
     fn status(status: u16) -> Answer {
         Answer { value: 0, meta: u32::from(status) << STATUS_SHIFT }
     }
 
-    /// # 契約
-    /// - 後: 断る答えならそのまま、でなければ状態語のビット `status` を足した答え
-    ///
-    /// 篩型で絞らない: ビットはどの値でも (詰めるだけ)
+    /// 断る答えならそのまま、でなければ状態語のビット `status` を足した答え。
     #[flux_rs::spec(fn(Answer, u16) -> Answer)]
     fn with(self, status: u16) -> Answer {
         if self.meta & REFUSED != 0 { self } else { Answer { meta: self.meta | u32::from(status) << STATUS_SHIFT, ..self } }
     }
 
-    /// # 契約
-    /// - 後: 値 `value` と符号・指数 `sign_exponent`、例外 `raised` が不正確だけなら PE と切り上げたか `up`、他の例外もあれば REFUSED だけの答え
-    ///
-    /// 篩型で絞らない: 値と指数はどの値でも (詰めるだけ)
+    /// 値 `value` と符号・指数 `sign_exponent`、例外 `raised` が不正確だけなら PE と切り上げたか `up`、他の例外もあれば REFUSED だけの答え。
     #[flux_rs::spec(fn(u64, u16, Exceptions, bool) -> Answer)]
     fn new(value: u64, sign_exponent: u16, raised: Exceptions, up: bool) -> Answer {
         if !Exceptions::PRECISION.contains(raised) {

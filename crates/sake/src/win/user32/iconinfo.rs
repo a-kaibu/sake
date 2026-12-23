@@ -178,14 +178,7 @@ fn copied(user: &User, handle: Hcursor) -> Result<Option<Planes>, User32Case> {
     Ok(None)
 }
 
-/// # 契約
-/// - 拒む: [`copied`] の拒むハンドル、書けない ICONINFO、尽きたオブジェクトなら `End`
-/// - 後: ICONINFO にカーソルの印 (0)、熱点、新しい hbmMask と hbmColor (白黒のカーソルは NULL) を書いて TRUE。最後のエラーは変えない。無いハンドルは何も書かずに ERROR_INVALID_CURSOR_HANDLE で FALSE
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ビットマップを作った後で ICONINFO に書けずに止まる
-/// - 順序: ビットマップを作ってから ICONINFO を書く
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// ICONINFO にカーソルの印 (0)、熱点、新しい hbmMask と hbmColor (白黒のカーソルは NULL) を書いて TRUE。最後のエラーは変えない。無いハンドルは何も書かずに ERROR_INVALID_CURSOR_HANDLE で FALSE。
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn get_icon_info(ctx: &mut Ctx<'_, '_, User>, (icon, info): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetIconInfo";

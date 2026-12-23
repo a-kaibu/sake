@@ -86,11 +86,6 @@ const SIDE: u32 = 8;
 const FAR: Real = Real::from_bits(0x4b80_0000);
 
 /// 不透明度を掛けない色 (ARGB) に不透明度を掛けた色。
-///
-/// # 契約
-/// - 後: 不透明度はそのまま、他は [`premultiplied`] の値
-///
-/// 篩型で絞らない: 色はゲストの値でどの値でも
 #[flux_rs::spec(fn(u32) -> u32)]
 fn covering(color: u32) -> u32 {
     let [blue, green, red, alpha] = color.to_le_bytes();

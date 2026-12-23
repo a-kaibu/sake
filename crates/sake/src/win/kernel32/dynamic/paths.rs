@@ -136,9 +136,6 @@ pub(in crate::win) const CLASS_DLLS: [ClassDll; 1] = [ClassDll {
 
 impl Kernel32 {
     /// import に書かれたものとして持つ表の DLL の名前。
-    ///
-    /// # 契約
-    /// - 後: 放さない表の DLL の名前 (名前の順)
     #[flux_rs::spec(fn(&Self) -> Vec<String>)]
     pub(in crate::win) fn imported_tables(&self) -> Vec<String> {
         let mut out = Vec::new();
@@ -171,11 +168,6 @@ impl Kernel32 {
     }
 
     /// [`Kernel32::release_imports`] で数に変えた表の DLL を一つずつ放す。
-    ///
-    /// # 契約
-    /// - 後: `stems` の表の DLL の読み込んだ数が一つ減る
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     #[flux_rs::spec(fn(&mut Self, &[String]))]
     pub(in crate::win) fn drop_tables(&mut self, stems: &[String]) {
         for stem in stems {

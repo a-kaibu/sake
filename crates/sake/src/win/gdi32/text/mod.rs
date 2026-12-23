@@ -182,15 +182,6 @@ fn system_codes(api: &'static str, face: system::SystemFace, logical: &font::Fon
 }
 
 /// 既定のフォントが選ばれているか。
-///
-/// # 契約
-/// - 前: `dc` は DC のハンドル
-/// - 拒む: 既定のフォントでなければ `Unsupported`
-/// - 後: なし
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&Gdi, &str, u32) -> Result<(), End>)]
 fn default_font(gdi: &Gdi, api: &'static str, dc: u32) -> Result<(), End> {
     let state = dc_ref_of(gdi, api, dc)?;
@@ -202,11 +193,6 @@ fn default_font(gdi: &Gdi, api: &'static str, dc: u32) -> Result<(), End> {
 }
 
 /// メモリフォントの計測を止めた理由を API の拒否にする。
-///
-/// # 契約
-/// - 後: 計測を止めた理由に対応する `End`
-/// - 変える: なし
-/// - 失敗: 何も変えない
 fn memfont_error(api: &'static str, error: metrics::MemfontError) -> End {
     match error {
         metrics::MemfontError::NonAscii => unsupported(api, Gdi32Case::NonAsciiCharacter),

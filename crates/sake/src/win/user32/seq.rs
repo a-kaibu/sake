@@ -455,13 +455,6 @@ fn calc_client(contents: Option<&[u8]>) -> Result<[u8; 16], End> {
 }
 
 /// 次の段を処理する。送る段で止まり、尽きたら続きへ進む。
-///
-/// # 契約
-/// - 拒む: 送っている列が無い、または段を処理できなければ `End`
-/// - 後: 送る段で手続きを呼ぶ答えを返す。尽きたら列を降ろして続きへ進む。焦点・効果・最後のエラーの段はその場で処理し、生まれた段を先頭へ戻す
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 段を取り出した後で止まる
-/// - 順序: 生まれた段は残りの段の前に、生まれた順に置く
 fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
     loop {
         let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
@@ -569,11 +562,6 @@ fn send_across(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, receiver: ThreadId
 }
 
 /// ウィンドウのクライアントの全体 (クライアントの座標)。
-///
-/// # 契約
-/// - 拒む: ウィンドウが無ければ `End`
-/// - 後: クライアントの全体 (クライアントの座標)
-/// - 失敗: 何も変えない
 pub(super) fn window_bounds(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Area, End> {
     let (width, height) = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?.client.size();
     Ok(Area::at(0, 0, i64::from(width), i64::from(height)))
@@ -590,12 +578,6 @@ pub(super) fn needs_paint(user: &User, hwnd: Hwnd) -> bool {
 }
 
 /// 列を送り終えた。
-///
-/// # 契約
-/// - 拒む: 続きを処理できなければ `End`
-/// - 後: 列の続き (値を返す、メッセージを取る、壊す、PAINTSTRUCT を書く、メニューの行を並べる、ダイアログを作る、フォーカスを移す) の答え
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 続きの途中で止まる
 fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, done: Done) -> Result<Reply, End> {
     match done {
         Done::Value(value) => Ok(Reply::Return(value)),

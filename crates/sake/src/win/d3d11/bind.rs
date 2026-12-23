@@ -132,9 +132,6 @@ impl Default for Pipeline {
 
 impl Pipeline {
     /// 結び付けた全ての物。
-    ///
-    /// # 契約
-    /// - 後: 口ごとに一つずつの番号 (同じ物を二つの口に結び付ければ二度)
     pub(in crate::win) fn all(&self) -> Vec<Id> {
         self.bound.values().copied().collect()
     }
@@ -170,11 +167,6 @@ impl Pipeline {
 
 impl Dxgi {
     /// 番号 `id` の文脈の状態。
-    ///
-    /// # 契約
-    /// - 拒む: 文脈でなければ内部の不変条件の違反
-    /// - 後: 文脈の状態
-    /// - 失敗: 何も変えない
     pub(super) fn pipeline(&self, id: Id) -> Result<&Pipeline, End> {
         let Kind::Child(Child::Context(pipeline)) = &self.object(id)?.kind else {
             return Err(state("文脈でないオブジェクト"));
@@ -183,12 +175,6 @@ impl Dxgi {
     }
 
     /// [`Dxgi::pipeline`] の書き換えられる形。
-    ///
-    /// # 契約
-    /// - 拒む: 文脈でなければ内部の不変条件の違反
-    /// - 後: 文脈の状態 (自らは変えない)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     pub(super) fn pipeline_mut(&mut self, id: Id) -> Result<&mut Pipeline, End> {
         let Kind::Child(Child::Context(pipeline)) = &mut self.object_mut(id)?.kind else {
             return Err(state("文脈でないオブジェクト"));
@@ -299,13 +285,6 @@ pub(super) fn pointers(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, list: u32
 }
 
 /// ポインタ `this` の、種類 `role` の見え方 (NULL は空)。
-///
-/// # 契約
-/// - 拒む: NULL でも見え方でもなければ `End`
-/// - 後: 見え方の番号
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Dxgi, &str, u32, Role) -> Result<Option<Id>, End>)]
 fn chosen(dxgi: &Dxgi, api: &'static str, this: u32, role: Role) -> Result<Option<Id>, End> {
     if this == 0 { Ok(None) } else { dxgi.view(api, this, role).map(|(id, _)| Some(id)) }
@@ -667,13 +646,6 @@ pub(super) fn spread<F: Fn(u32) -> Slot>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'sta
 }
 
 /// 口の範囲を確かめる。
-///
-/// # 契約
-/// - 拒む: `limit` 個の口の外へ出れば `End`
-/// - 後: `start` から `count` 個の口がある
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号と数はどの値でも (外は拒む)
 #[flux_rs::spec(fn(&str, u32, (u32, u32)) -> Result<(), End>)]
 pub(super) fn within(api: &'static str, limit: u32, (start, count): (u32, u32)) -> Result<(), End> {
     if start.checked_add(count).is_some_and(|end| end <= limit) { Ok(()) } else { Err(unsupported(api, D3d11Case::OutsideSlots)) }

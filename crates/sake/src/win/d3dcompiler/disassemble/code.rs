@@ -13,11 +13,6 @@ pub(super) struct Code<'a> {
 
 impl<'a> Code<'a> {
     /// `rest` を先頭から読む。
-    ///
-    /// # 契約
-    /// - 後: 読んだ語の数が 0 の並び
-    ///
-    /// 篩型で絞らない: 語はどの値でも
     #[flux_rs::spec(fn(&[u32]) -> Self)]
     pub(super) const fn new(rest: &'a [u32]) -> Self {
         Self { rest, read: 0 }
@@ -41,11 +36,6 @@ impl<'a> Code<'a> {
     }
 
     /// 読んだ語の数。
-    ///
-    /// # 契約
-    /// - 後: 先頭から読んだ語の数
-    ///
-    /// 篩型で絞らない: 引数はどの値でも
     #[flux_rs::spec(fn(&Self) -> u32)]
     pub(super) const fn read(&self) -> u32 {
         self.read
@@ -65,14 +55,6 @@ impl<'a> Code<'a> {
     }
 
     /// ここから `count` 語。
-    ///
-    /// # 契約
-    /// - 拒む: 並びの終わりを越えれば [`Stop::Strange`]
-    /// - 後: 読んだ語
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 数はどの値でも (終わりを越えるのを拒む)
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<Vec<u32>, Stop>)]
     pub(super) fn take(&mut self, count: u32) -> Result<Vec<u32>, Stop> {
         let taken = usize::try_from(count).ok().and_then(|count| self.rest.get(..count)).ok_or(Stop::Strange)?.to_vec();

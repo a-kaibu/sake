@@ -35,11 +35,6 @@ struct Invocation {
 }
 
 /// 選択肢は実行ファイルの前だけで読み、実行ファイルの後ろは全てゲストの引数。
-///
-/// # 契約
-/// - 拒む: 実行ファイルが無い、値の無い選択肢、読めない値、知らない選択肢、途中に 0 のある文字列なら、その理由
-/// - 後: 実行ファイル、ゲストの引数 (先頭は実行ファイルの名前)、`--env` の順の環境、命令の数の上限
-/// - 失敗: 何も変えない
 fn parse(mut args: impl Iterator<Item = String>) -> Result<Invocation, String> {
     let owned = |text: String| CString::new(text).map_err(|error| format!("途中に 0 のある文字列は渡せない: {error}"));
     let mut environment = Vec::new();
@@ -64,9 +59,6 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Invocation, String> {
 }
 
 /// 終わり方を、シェルと同じ終了コードにする。
-///
-/// # 契約
-/// - 後: 終了したなら終了コード、シグナルなら 128 と番号の和、そうでなければ終わり方を標準エラーへ書いて NOT_EXITED
 fn finish(outcome: &Outcome) -> ExitCode {
     match &outcome.end {
         End::Exited(code) => ExitCode::from(*code),
@@ -82,9 +74,6 @@ fn finish(outcome: &Outcome) -> ExitCode {
 }
 
 /// 残りの引数 `args` の実行ファイルを、終わるまで動かす。
-///
-/// # 契約
-/// - 後: 引数を読めなければ使い方を標準エラーへ書いて使い方の誤り。読めれば実行した終わり方の終了コード。標準出力と標準エラーへ書くのはゲスト
 pub(crate) fn main(args: impl Iterator<Item = String>) -> ExitCode {
     let invocation = match parse(args) {
         Ok(invocation) => invocation,

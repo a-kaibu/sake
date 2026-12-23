@@ -42,11 +42,6 @@ pub(super) const fn word(ctx: &Ctx<'_, '_, Kernel32>) -> Word {
 }
 
 /// 実行ファイルのファイルの名前 (パスの最後の部分)。
-///
-/// # 契約
-/// - 後: 実行ファイルのパスの最後の部分
-/// - 変える: なし
-/// - 失敗: 何も変えない
 pub(super) fn exe_file_name<'a>(ctx: &'a Ctx<'_, '_, Kernel32>) -> &'a str {
     ctx.view().exe_file_name()
 }
@@ -87,10 +82,7 @@ pub(super) fn running_processes<'a>(ctx: &'a Ctx<'_, '_, Kernel32>) -> Vec<super
     ctx.view().running_processes()
 }
 
-/// # 契約
-/// - 後: ゲストの DLL (C のランタイムか、KnownDLLs でない名前) で、中身があるか既に読み込んだか
-/// - 変える: なし
-/// - 失敗: 何も変えない
+/// ゲストの DLL (C のランタイムか、KnownDLLs でない名前) で、中身があるか既に読み込んだか。
 pub(super) fn beside_exe(ctx: &Ctx<'_, '_, Kernel32>, module: &str) -> bool {
     ctx.view().beside_exe(module)
 }
@@ -211,14 +203,6 @@ pub(super) fn guest_entry(ctx: &mut Ctx<'_, '_, Kernel32>, module: &str, symbol:
 }
 
 /// 境界の入口 `target` のアドレス (無ければ新しい入口を作る)。入口が尽きたら `None`。
-///
-/// # 契約
-/// - 拒む: 入口が境界の範囲を超えれば `None`
-/// - 後: `target` の入口 (無ければ足す) のアドレス
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 新しい入口を足した後で範囲を超えると分かる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, GateTarget) -> Option<u32>)]
 pub(super) fn gate_address(ctx: &mut Ctx<'_, '_, Kernel32>, target: GateTarget) -> Option<u32> {
     ctx.whole().0.gate_address(target)
@@ -288,24 +272,12 @@ pub(super) fn commit_reserved(ctx: &mut Ctx<'_, '_, Kernel32>, first: u32, len: 
 }
 
 /// [`crate::win::Windows::allocate`] で取った確保を外し、記録を消す。
-///
-/// # 契約
-/// - 拒む: 記録の無い先頭、または外せなければ `End`
-/// - 後: 記録を消し、プロセスが生きていればマッピングを外す
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 記録を消した後で外せずに止まる
 pub(super) fn release(ctx: &mut Ctx<'_, '_, Kernel32>, base: Va) -> Result<(), End> {
     let (win, env) = ctx.whole();
     win.release(env, base)
 }
 
 /// 呼んだスレッドがローダの錠に入る ([`crate::win::Windows::loader_enter`])。待つなら、空いてから同じ関数を初めからやり直す。
-///
-/// # 契約
-/// - 拒む: [`crate::win::Windows::loader_enter`] の拒むもの
-/// - 後: 入れば `None`、待つならスレッドを止める答え
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 合図を作った後で止まる
 pub(super) fn loader_enter(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<Option<Reply>, End> {
     let thread = ctx.thread();
     let (win, env) = ctx.whole();
@@ -313,12 +285,6 @@ pub(super) fn loader_enter(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<Option<Rep
 }
 
 /// 呼んだスレッドがローダの錠から出る ([`crate::win::Windows::loader_leave`])。
-///
-/// # 契約
-/// - 拒む: [`crate::win::Windows::loader_leave`] の拒むもの
-/// - 後: 深さを一つ減らし、空けば待つスレッドの一つを起こす
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 空けた後で止まる
 pub(super) fn loader_leave(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<(), End> {
     let thread = ctx.thread();
     let (win, env) = ctx.whole();
@@ -326,24 +292,12 @@ pub(super) fn loader_leave(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<(), End> {
 }
 
 /// 読んだゲストの DLL を置く ([`crate::win::Windows::place_plugs`])。
-///
-/// # 契約
-/// - 拒む: [`crate::win::Windows::place_plugs`] の拒むもの
-/// - 後: 新しく置いた DLL の名前 (初期化の順)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 置く途中で止まる
 pub(super) fn place_plugs(ctx: &mut Ctx<'_, '_, Kernel32>, root: &str, found: std::collections::BTreeMap<String, crate::win::modules::Plug>, altered: bool) -> Result<Vec<String>, End> {
     let (win, env) = ctx.whole();
     win.place_plugs(env, root, found, altered)
 }
 
 /// 置いたゲストの DLL を外す ([`crate::win::Windows::remove_plug`])。
-///
-/// # 契約
-/// - 拒む: [`crate::win::Windows::remove_plug`] の拒むもの
-/// - 後: `name` の DLL は読み込んでいない
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 外す途中で止まる
 pub(super) fn remove_plug(ctx: &mut Ctx<'_, '_, Kernel32>, name: &str) -> Result<(), End> {
     let (win, env) = ctx.whole();
     win.remove_plug(env, name)
@@ -500,28 +454,12 @@ pub(super) fn allocated_bytes(ctx: &Ctx<'_, '_, Kernel32>) -> u32 {
 }
 
 /// 基底が `module` のモジュール (0 は実行ファイル) のパス。
-///
-/// # 契約
-/// - 拒む: 基底が `module` の読み込んだモジュールが無ければ `None`
-/// - 後: 0 か実行ファイルの基底なら実行ファイルのパスの ANSI のバイト、そうでなければそのモジュールのパス (ASCII) のバイト
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&Ctx<Kernel32>, u32) -> Option<&[u8]>)]
 pub(super) fn module_path<'a>(ctx: &'a Ctx<'_, '_, Kernel32>, module: u32) -> Option<&'a [u8]> {
     ctx.view().module_path(module)
 }
 
 /// ハンドル `module` の読み込んだ表の DLL の、Windows が覚えているパス ([`Windows::table_path`])。
-///
-/// # 契約
-/// - 拒む: なし
-/// - 後: [`Windows::table_path`] と同じ
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&Ctx<Kernel32>, u32) -> TablePath)]
 pub(super) fn table_path<'a>(ctx: &'a Ctx<'_, '_, Kernel32>, module: u32) -> TablePath<'a> {
     ctx.view().table_path(module)
@@ -529,15 +467,6 @@ pub(super) fn table_path<'a>(ctx: &'a Ctx<'_, '_, Kernel32>, module: u32) -> Tab
 
 /// ExitProcess: Windows と同じく、他のスレッドを終わらせてから、DLL の初期化の関数と TLS の関数を
 /// DLL_PROCESS_DETACH で呼び、`code` で終わる。
-///
-/// # 契約
-/// - 拒む: 知らせる関数を読めない、またはスレッドかプロセスを終えられなければ `End`
-/// - 後: 知らせる関数が無ければ `code` で終える。あれば他のスレッドを終わらせてから、DLL_PROCESS_DETACH で知らせ始める
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 他のスレッドを終わらせた後で止まる
-/// - 順序: 他のスレッドを終わらせてから知らせる
-///
-/// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, ThreadId, u32) -> Result<Reply, End>)]
 pub(super) fn exit_process(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, code: u32) -> Result<Reply, End> {
     let (win, env) = ctx.whole();
@@ -545,27 +474,12 @@ pub(super) fn exit_process(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, co
 }
 
 /// スレッド `thread` の TLS の追加の欄を取り、スレッド環境から指す。取れなければ `Err(資源)`。
-///
-/// # 契約
-/// - 前: まだ追加の欄が無い @caller
-/// - 拒む: スレッドの状態が無いか、スレッド環境へ書けなければ `End`。追加の欄を取れなければ `Ok(Err(資源))` で何も変えない
-/// - 後: スレッド環境の TlsExpansionSlots が新しい欄を指す
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 追加の欄を取った後で止まる
 pub(super) fn expand_slots(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId) -> Result<Result<(), Resource>, End> {
     let (win, env) = ctx.whole();
     win.expand_slots(env, thread)
 }
 
 /// スレッド `thread` の TLS の番号 `index` の値を 0 にする。
-///
-/// # 契約
-/// - 拒む: スレッドの状態が無い、番号が範囲の外、または欄へ書けなければ `End`
-/// - 後: そのスレッドの番号の値は 0
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (範囲の外は断る)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, ThreadId, u32) -> Result<(), End>)]
 pub(super) fn clear_slot(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, index: u32) -> Result<(), End> {
     let (win, env) = ctx.whole();
@@ -593,15 +507,6 @@ pub(super) fn stack_span(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<(u32, u32), 
 /// スレッドを作り、`start(parameter)` から実行できる状態にする。スレッド ID を返す。実行ファイルに
 /// TLS があれば、スレッドの TLS の内容を置く。知らせる関数 ([`crate::win::Windows::notices`]) があれば、
 /// スレッドは知らせの入口から始まり、関数を `reason` で呼んでから `start` へ移る。
-///
-/// # 契約
-/// - 拒む: 資源の上限でない kome の失敗、作りかけを戻せない、またはスタックやスレッド環境を書けなければ `End`。資源が足りなければ `Ok(Err(資源))` で、作りかけを戻す
-/// - 後: スタック、スレッド環境 (と TLS) を置き、`start(parameter)` から (知らせる関数があれば知らせの入口から) 実行できるスレッドを作って、その ID を返す。`begin` が `Start::Suspended` なら停止要求を一つ持って始まる
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 作りかけを戻す途中か、スタックを書いた後で止まる
-/// - 順序: 領域、通知の資源、スレッドの順に作り、足りなければ逆の順に戻す
-///
-/// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Va, u32, PageLen, TlsReason, Start) -> Result<Result<u32, Resource>, End>)]
 pub(super) fn spawn(ctx: &mut Ctx<'_, '_, Kernel32>, start: Va, parameter: u32, stack: PageLen, reason: TlsReason, begin: Start) -> Result<Result<u32, Resource>, End> {
     let (win, env) = ctx.whole();

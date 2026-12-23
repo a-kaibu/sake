@@ -61,14 +61,6 @@ pub(super) fn ordinal(code: u16) -> Option<u16> {
 }
 
 /// 一文字の主の重みを `out` に足す。
-///
-/// # 契約
-/// - 前: `code` は [`ordinal`] が番号を返す値
-/// - 拒む: 表に無い番号なら `None` (前を破ったときだけ)
-/// - 後: 表の並びの最初の重みに番号の差 × 差を足した値を、最初の重みと同じ長さで足す
-/// - 変える: out
-///
-/// 篩型で絞らない: 文字の値は u16 の全ての値をとる
 #[flux_rs::sig(fn(u16, &mut Vec<u8>) -> Option<()>)]
 fn push_primary(code: u16, out: &mut Vec<u8>) -> Option<()> {
     let at = ordinal(code)?;

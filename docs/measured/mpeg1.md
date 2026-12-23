@@ -2,7 +2,7 @@
 
 808 実機の quartz.dll の MPEG Video Decoder・MPEG Audio Decoder に DirectShow のグラフで流した出力 (`guest/mpegdec.golden`、三回とも同じ) と一致する計算。
 仕様 (ISO/IEC 11172) は逆変換の丸めと合成の精度を決めないので、画素と標本の値はここの規則で決まる。`crates/sake-mpeg1` が実装し、
-`crates/sake/tests/mpegdec.rs` が映像 103 枚と音 133,632 標本の全てを golden の数と照らす。
+`crates/sake-mpeg1/tests/mpegdec.rs` が映像 103 枚と音 133,632 標本の全てを golden の数と照らす。
 
 ## 映像: 係数と逆変換
 

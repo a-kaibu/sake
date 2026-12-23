@@ -96,11 +96,6 @@ impl Depth {
     }
 
     /// 生の画素の値のうち、メモリに書くビット。
-    ///
-    /// # 契約
-    /// - 後: 一画素のバイト数の幅の、全てのビットが立った値
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(Self) -> u32)]
     const fn mask(self) -> u32 {
         match self {
@@ -167,8 +162,7 @@ impl Quad {
         [self.blue, self.green, self.red, self.reserved]
     }
 
-    /// # 契約
-    /// - 後: 予約のバイトを除いた赤・緑・青
+    /// 予約のバイトを除いた赤・緑・青。
     pub(super) const fn rgb(self) -> Rgb {
         Rgb { red: self.red, green: self.green, blue: self.blue }
     }
@@ -434,22 +428,12 @@ impl Region {
 
     /// RectInRegion・RectVisible の照会は、幅や高さが 0 でも辺が内部に入れば真。
     /// 空の矩形を捨てる描画用の intersect とは区別する (kikizake query-12・clip-26)。
-    ///
-    /// # 契約
-    /// - 前: 照会の対角は左上と右下にそろえてある
-    /// - 後: どれかの矩形と縦横の両方で端が互いの反対側の端を越えていれば真
     #[must_use]
     pub(super) fn overlaps_rect(&self, rect: Area) -> bool {
         self.0.iter().any(|a| a.left < rect.right && rect.left < a.right && a.top < rect.bottom && rect.top < a.bottom)
     }
 
     /// 正規に並んだ矩形からそのまま作る (領域の演算の結果用)。
-    ///
-    /// # 契約
-    /// - 前: `areas` は互いに重ならない
-    /// - 後: その矩形の組の領域
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
     #[must_use]
     pub(crate) fn of_sorted(areas: Vec<Area>) -> Region {
         Region(areas.into_iter().filter(|area| !area.is_empty()).collect())
@@ -663,12 +647,6 @@ pub struct Band {
 
 impl Band {
     /// 帯の中の画素 (x, y) の位置 (y は画面の行)。帯の外なら `None`。
-    ///
-    /// # 契約
-    /// - 拒む: 帯の外の画素なら `None`
-    /// - 後: 帯の先頭からの画素の位置 (行の並びの順に従う)
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(Self, u32, u32) -> Option<usize>)]
     fn at(self, x: u32, y: u32) -> Option<usize> {
         if !self.rect.contains(x, y) {
@@ -689,12 +667,6 @@ impl Band {
     }
 
     /// 帯の先頭からの画素のビットの位置 (バイトの境に揃わない形式用。画素はバイトをまたがない)。
-    ///
-    /// # 契約
-    /// - 拒む: 帯の外の画素なら `None`
-    /// - 後: 帯の先頭のバイトの最上位ビットを 0 とする、画素の最上位ビットの位置
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(Self, u32, u32) -> Option<u32>)]
     fn bit_at(self, x: u32, y: u32) -> Option<u32> {
         if !self.rect.contains(x, y) {
@@ -755,13 +727,6 @@ impl Band {
     }
 
     /// 帯の行 `y` の列 `columns` のバイトの範囲。
-    ///
-    /// # 契約
-    /// - 前: バイトの境に揃った形式 (packed でない) @caller
-    /// - 拒む: 空の範囲か、帯の外の列か行なら `None`
-    /// - 後: 列の全ての画素のバイトだけの、帯の先頭からの範囲
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (届かなければ None)
     #[flux_rs::spec(fn(Self, u32, Range<u32>) -> Option<Range<usize>>)]
     fn row_bytes(self, y: u32, columns: Range<u32>) -> Option<Range<usize>> {
         let last = self.at(columns.end.checked_sub(1)?, y)?;

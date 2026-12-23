@@ -95,37 +95,17 @@ impl Paint {
 }
 
 /// uxtheme の IsAppThemed でない関数を呼んだことにする。
-///
-/// # 契約
-/// - 後: その後の、プロセスで最初の IsAppThemed は扱わない
-/// - 変える: ctx
 fn called(ctx: &mut Ctx<'_, '_, Uxtheme>) {
     ctx.dll_mut().other_asked = true;
 }
 
 /// NULL でないポインタの RECT を読む。
-///
-/// # 契約
-/// - 拒む: 読めなければ `api` の `Unsupported`
-/// - 後: NULL なら `None`、他ならその RECT
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Uxtheme>, &str, u32) -> Result<Option<Rect<i32>>, End>)]
 fn rect_at(ctx: &mut Ctx<'_, '_, Uxtheme>, api: &'static str, at: u32) -> Result<Option<Rect<i32>>, End> {
     read_at::<Rect<i32>>(ctx, api, at)
 }
 
 /// NULL でないポインタの値を読む。
-///
-/// # 契約
-/// - 拒む: 読めなければ `api` の `Unsupported`
-/// - 後: NULL なら `None`、他ならその値
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn<T>(&mut Ctx<Uxtheme>, &str, u32) -> Result<Option<T>, End>)]
 fn read_at<T: abi::Layout>(ctx: &mut Ctx<'_, '_, Uxtheme>, api: &'static str, at: u32) -> Result<Option<T>, End> {
     if at == 0 {
@@ -136,14 +116,6 @@ fn read_at<T: abi::Layout>(ctx: &mut Ctx<'_, '_, Uxtheme>, api: &'static str, at
 }
 
 /// 答え `words` をポインタ `at` へ書く。
-///
-/// # 契約
-/// - 拒む: 書けなければ `api` の `Unsupported`
-/// - 後: `bytes` を書く
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書ける所まで書いて止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Uxtheme>, &str, u32, &[u8]) -> Result<(), End>)]
 fn answer_at(ctx: &mut Ctx<'_, '_, Uxtheme>, api: &'static str, at: u32, bytes: &[u8]) -> Result<(), End> {
     let process = ctx.core().process;

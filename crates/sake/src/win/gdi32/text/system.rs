@@ -311,12 +311,6 @@ pub(in crate::win::gdi32) const fn pitch_and_family(panose: Panose, fixed: bool,
 }
 
 /// 面 `face`。
-///
-/// # 契約
-/// - 拒む: 面が無ければ `NoFace`
-/// - 後: 添字の面
-///
-/// 篩型で絞らない: 添字はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&[FontFile], SystemFace) -> Result<&Face, SystemError>)]
 pub(super) fn face_of(files: &[FontFile], face: SystemFace) -> Result<&Face, SystemError> {
     files.get(face.file).and_then(|file| file.faces.get(face.face)).ok_or(SystemError::NoFace)

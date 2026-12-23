@@ -7,11 +7,6 @@ use sake_isa::Addr64;
 use super::{Memory, Transfer};
 
 /// 32 ビットの番地を、kome へ渡す 64 ビットの番地にする。
-///
-/// # 契約
-/// - 後: 同じ値の番地
-///
-/// 篩型で絞らない: 番地はどの値でも (幅を広げるだけ)
 #[flux_rs::spec(fn(u32) -> Addr64)]
 pub(super) fn wide(addr: u32) -> Addr64 {
     Addr64::new(u64::from(addr))

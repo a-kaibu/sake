@@ -24,11 +24,6 @@ pub(super) struct Size {
 
 impl Size {
     /// 命令の列 `code` を、この数の局所変数を宣言する関数一つの module にする。
-    ///
-    /// # 契約
-    /// - 後: 頭 `head` の後に、この数の局所変数と本体 `code` を持つ関数を置いた module
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (宣言に書くだけ)
     #[flux_rs::spec(fn(Self, &Head, &Body) -> Vec<u8>)]
     pub(super) fn wrap(self, head: &Head, code: &Body) -> Vec<u8> {
         crate::emit::wrap_with(head.bytes(), code, self.i32s, self.floats, (self.halves, self.vectors), (self.wides, self.reals))
@@ -48,10 +43,6 @@ pub(super) struct Room {
 
 impl Room {
     /// ブロック `sketch` 一つに要る広さ。
-    ///
-    /// # 契約
-    /// - 拒む: 値の数が 32 ビットに収まらなければ `None`
-    /// - 後: 見通しの割り当てた局所変数の種類ごとの数 (x87 と MMX は一つのブロックでは片方だけ)
     pub(super) fn of(sketch: &Sketch<'_>) -> Option<Room> {
         let Sketch { block, plans: Plans { xmm, x87, mmx }, .. } = sketch;
         let x87_values = x87::Locals::reals(x87.values, homes(x87));
@@ -81,11 +72,6 @@ impl Room {
     }
 
     /// 領域だけが使う i32 の局所変数の初め。
-    ///
-    /// # 契約
-    /// - 後: 入口・値・作業用の局所変数の次の番号
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (飽和の足し算で並べるだけ)
     #[flux_rs::spec(fn(Self) -> u32)]
     pub(super) const fn extra(self) -> u32 {
         FIRST_VALUE.saturating_add(self.values).saturating_add(SCRATCH)
@@ -93,11 +79,6 @@ impl Room {
 }
 
 /// home を持つ x87 の欄。
-///
-/// # 契約
-/// - 後: 入口で読む欄と、周を繰り返すなら周の中で書く欄のビット
-///
-/// 篩型で絞らない: 欄のビットの集まりはどの値でも
 #[flux_rs::spec(fn(&x87::Plan) -> u8)]
 const fn homes(x87: &x87::Plan) -> u8 {
     // home を持つのは、入口で読む欄と、周を繰り返すなら周の中で書く欄 (周の終わりに home へ写す) だけ。

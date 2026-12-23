@@ -112,11 +112,6 @@ impl Shared {
     }
 
     /// 子のクライアントの大きさ。
-    ///
-    /// # 契約
-    /// - 後: 作ったときの子の大きさ
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも
     #[flux_rs::spec(fn(&Self) -> (u32, u32))]
     pub(super) const fn size(&self) -> (u32, u32) {
         self.size

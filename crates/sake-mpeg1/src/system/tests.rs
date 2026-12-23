@@ -88,6 +88,12 @@ fn the_heads_tell_the_speed_and_the_streams() {
         assert_eq!(splitter.feed(&head(ids)), Ok(()));
         assert_eq!((splitter.speed(), splitter.declared()), (Some(981), declared));
     }
+    // 速さは印に挟まれた 22 ビットで、印の値は混ざらない。
+    for (bytes, speed) in [([0x80, 0, 1], 0), ([0xff, 0xff, 0xff], 0x3f_ffff), ([0xc0, 0, 1], 0x20_0000), ([0x01, 0x02, 0x06], 0x8103)] {
+        let mut splitter = Splitter::default();
+        assert_eq!(splitter.feed(&[&pack[..9], &bytes].concat()), Ok(()));
+        assert_eq!(splitter.speed(), Some(speed), "{bytes:02x?}");
+    }
     // 途中で終わるパックの頭は、続きを待つ。
     let mut splitter = Splitter::default();
     assert_eq!(splitter.feed(&pack[..11]), Ok(()));
@@ -110,4 +116,8 @@ fn a_tail_splits_from_its_first_packet() {
     assert_eq!(tail.feed(stream.get(cut..).unwrap_or_default()), Ok(()));
     assert_eq!(tail.take_video(), [Payload { start: None, data: b"c".to_vec() }]);
     assert_eq!(tail.take_audio().len(), 2);
+    // 選んだ番号は引き継ぐので、続きで先に来る別の音は選ばない。
+    let mut tail = whole.resumed();
+    assert_eq!(tail.feed(&[packet(0xc4, &[0x0f, b'n']), packet(0xc3, &[0x0f, b'y'])].concat()), Ok(()));
+    assert_eq!(tail.take_audio(), [Payload { start: None, data: b"y".to_vec() }]);
 }

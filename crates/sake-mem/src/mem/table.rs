@@ -27,33 +27,14 @@ pub(super) trait Word: TlbWord + 'static {
     #[flux_rs::spec(fn(&TlbEntry<Self>, &mut [u8]) -> bool)]
     fn write(entry: &TlbEntry<Self>, out: &mut [u8]) -> bool;
     /// `process` の、この幅の表。
-    ///
-    /// # 契約
-    /// - 拒む: 作っていなければ `None`
-    /// - 後: `process` の、この幅の表
     fn table(tlbs: &Tlbs, process: ProcessId) -> Option<&Table<Self>>;
     /// [`Word::table`] を書き換えられる形で貸す。
-    ///
-    /// # 契約
-    /// - 拒む: 作っていなければ `None`
-    /// - 後: `process` の、この幅の表 (自らは変えない)
-    /// - 変える: tlbs
     fn table_mut(tlbs: &mut Tlbs, process: ProcessId) -> Option<&mut Table<Self>>;
     /// `process` の、この幅の表を足す。
-    ///
-    /// # 契約
-    /// - 後: `process` の表は `table`
-    /// - 変える: tlbs
     fn insert(tlbs: &mut Tlbs, process: ProcessId, table: Table<Self>);
 }
 
 /// 項目の語 `words` を小さい端で並べる。
-///
-/// # 契約
-/// - 後: `out` がちょうどその長さなら並べて真、違えば何も書かずに偽
-/// - 変える: out
-///
-/// 篩型で絞らない: 語はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&[[u8; N]; 3], &mut [u8]) -> bool)]
 fn write_words<const N: usize>(words: &[[u8; N]; 3], out: &mut [u8]) -> bool {
     let bytes = words.as_flattened();
@@ -217,28 +198,20 @@ impl<W: Word> SpaceObserver for Table<W> {
 }
 
 impl<W: Word> sake_guestmem::backing::FastTable for Table<W> {
-    /// # 契約
-    /// - 後: 表の項目の数 ([`sake_guestmem::tlb::TLB_SLOTS`] を超えるなら 0。速い経路はその数より多い項目を読まない)
+    /// 表の項目の数 ([`sake_guestmem::tlb::TLB_SLOTS`] を超えるなら 0。速い経路はその数より多い項目を読まない)。
     #[flux_rs::sig(fn(&Self) -> u32{v: v <= 4096})]
     fn slots(&self) -> u32 {
         let count = u32::try_from(self.tlb.entries().len()).unwrap_or(0);
         if count <= sake_guestmem::tlb::TLB_SLOTS { count } else { 0 }
     }
 
-    /// # 契約
-    /// - 後: 表の項目の並びの、ホストのアドレス
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    /// 表の項目の並びの、ホストのアドレス。
     #[flux_rs::spec(fn(&Self) -> usize)]
     fn host_addr(&self) -> usize {
         self.tlb.entries().as_ptr().addr()
     }
 
-    /// # 契約
-    /// - 後: 各項目の読み・書き・足す値の 3 語を小さい端で `out` へ並べ、`out` がちょうどその長さなら真。違えば何も書かずに偽
-    /// - 変える: out
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    /// 各項目の読み・書き・足す値の 3 語を小さい端で `out` へ並べ、`out` がちょうどその長さなら真。違えば何も書かずに偽。
     #[flux_rs::spec(fn(&Self, &mut [u8]) -> bool)]
     fn copy_to(&self, out: &mut [u8]) -> bool {
         let entries = self.tlb.entries();
@@ -246,21 +219,14 @@ impl<W: Word> sake_guestmem::backing::FastTable for Table<W> {
         out.len() == entries.len().saturating_mul(size) && out.chunks_exact_mut(size).zip(entries).all(|(out, entry)| W::write(entry, out))
     }
 
-    /// # 契約
-    /// - 後: 番号 `slot` の項目があれば、copy_to がその項目に書くバイトを `out` へ書いて真。項目が無いか `out` の長さが違えば偽
-    /// - 変える: out
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    /// 番号 `slot` の項目があれば、copy_to がその項目に書くバイトを `out` へ書いて真。項目が無いか `out` の長さが違えば偽。
     #[flux_rs::spec(fn(&Self, u32, &mut [u8]) -> bool)]
     fn copy_entry(&self, slot: u32, out: &mut [u8]) -> bool {
         let Some(entry) = usize::try_from(slot).ok().and_then(|slot| self.tlb.entries().get(slot)) else { return false };
         W::write(entry, out)
     }
 
-    /// # 契約
-    /// - 後: 変更の番号: 表の項目を変えた回数 (SoftTlb::edits)
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    /// 変更の番号: 表の項目を変えた回数 (SoftTlb::edits)。
     #[flux_rs::spec(fn(&Self) -> u64)]
     fn epoch(&self) -> u64 {
         self.tlb.edits()

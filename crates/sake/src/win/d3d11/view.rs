@@ -386,11 +386,6 @@ impl View {
 
 impl Dxgi {
     /// 番号 `id` の見え方。
-    ///
-    /// # 契約
-    /// - 拒む: 見え方でなければ `None`
-    /// - 後: 見え方
-    /// - 失敗: 何も変えない
     pub(super) fn view_of(&self, id: Id) -> Option<&View> {
         let Kind::Child(Child::View(view)) = &self.object(id).ok()?.kind else {
             return None;
@@ -399,13 +394,6 @@ impl Dxgi {
     }
 
     /// 面 `this` の、種類 `role` の見え方の番号。
-    ///
-    /// # 契約
-    /// - 拒む: 種類の合う見え方の面でなければ `End`
-    /// - 後: 見え方の番号と状態
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&Self, &str, u32, Role) -> Result<(Id, &View), End>)]
     pub(super) fn view(&self, api: &'static str, this: u32, role: Role) -> Result<(Id, &View), End> {
         let id = self.id(api, this)?;

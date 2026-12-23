@@ -80,12 +80,6 @@ pub fn host_name(import: Import) -> String {
 }
 
 /// 演算 `import` の口の、受け口の中の関数の番号。演算でなければ `None`。
-///
-/// # 契約
-/// - 拒む: 演算でない (メモリのアクセスの) import なら `None`
-/// - 後: 演算 `import` の口の、受け口の中の関数の番号 (演算でない口の後に ARITH の順)
-///
-/// 篩型で絞らない: 番号は並びの位置 (探索を辿るので絞らない)
 #[flux_rs::spec(fn(Import) -> Option<u32>)]
 fn arith_function(import: Import) -> Option<u32> {
     let at = ARITH.iter().position(|arith| *arith == import)?;
@@ -103,10 +97,7 @@ pub struct Field {
     pub bits: u32,
 }
 
-/// # 契約
-/// - 後: 語 `word` の `shift` ビット目からの `bits` ビットの置き場
-///
-/// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
+/// 語 `word` の `shift` ビット目からの `bits` ビットの置き場。
 #[flux_rs::spec(fn(u32, u32, u32) -> Field)]
 const fn f(word: u32, shift: u32, bits: u32) -> Field {
     Field { word, shift, bits }
@@ -151,11 +142,6 @@ pub const fn fields(import: Import) -> &'static [Field] {
 }
 
 /// 語の数。
-///
-/// # 契約
-/// - 後: 演算 `import` の結果が使う語の数 (メモリのアクセスは 0)
-///
-/// 篩型で絞らない: 欄の数は並びで決まる (数えを辿るので絞らない)
 #[flux_rs::spec(fn(Import) -> u32)]
 fn words(import: Import) -> u32 {
     fields(import).iter().map(|field| field.word.saturating_add(1)).max().unwrap_or(0)
@@ -221,22 +207,13 @@ pub fn answer(import: Import, args: &[i32]) -> [i64; MAX_WORDS] {
     packed
 }
 
-/// # 契約
-/// - 後: 受け渡しの領域の先頭への、揃え `align` の記憶の番地
-///
-/// 篩型で絞らない: 位置はどの値でも (即値へ写すだけ)
+/// 受け渡しの領域の先頭への、揃え `align` の記憶の番地。
 #[flux_rs::spec(fn(u32) -> MemArg)]
 fn scratch(align: u32) -> MemArg {
     crate::emit::at(SCRATCH, align)
 }
 
 /// スタックの上の値が負なら trap する (値は残す)。`local` は同じ型の局所変数。
-///
-/// # 契約
-/// - 後: スタックの上の値 (`wide` なら i64) を局所変数 `local` に置き、負なら trap し、値を積み直す命令を書く
-/// - 変える: body
-///
-/// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
 #[flux_rs::spec(fn(&mut Function, u32, bool) -> ())]
 fn trap_if_negative(body: &mut Function, local: u32, wide: bool) {
     body.instruction(&Instruction::LocalTee(local));
@@ -254,12 +231,6 @@ fn trap_if_negative(body: &mut Function, local: u32, wide: bool) {
 }
 
 /// 引数 1 (`len`) が `len` と等しいか。
-///
-/// # 契約
-/// - 後: 引数 1 (`len`) が `len` と等しいか (i32 の 0 か 1) を積む命令を書く
-/// - 変える: body
-///
-/// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
 #[flux_rs::spec(fn(&mut Function, i32) -> ())]
 fn len_is(body: &mut Function, len: i32) {
     body.instruction(&Instruction::LocalGet(1));
@@ -268,10 +239,6 @@ fn len_is(body: &mut Function, len: i32) {
 }
 
 /// `len` が 1・2・4 か。
-///
-/// # 契約
-/// - 後: `len` が 1・2・4 か (i32 の 0 か 1) を積む命令を書く
-/// - 変える: body
 fn word_sized(body: &mut Function) {
     len_is(body, 1);
     len_is(body, 2);
@@ -281,10 +248,6 @@ fn word_sized(body: &mut Function) {
 }
 
 /// `len` が 1・2・4 なら入る `if` を開き、`addr`・`len` を積む ([`otherwise_block`] が閉じる)。
-///
-/// # 契約
-/// - 後: `len` が 1・2・4 なら入る i32 の `if` を開き、`addr`・`len` を積む命令を書く (otherwise_block が閉じる)
-/// - 変える: body
 fn word_path(body: &mut Function) {
     word_sized(body);
     body.instruction(&Instruction::If(BlockType::Result(ValType::I32)));
@@ -294,13 +257,6 @@ fn word_path(body: &mut Function) {
 
 /// 1・2・4 バイトでない長さの道: `call(addr, len)` の答えを局所変数 `local` に置き、負なら止める。
 /// 1・2・4 バイトの道の `if` を閉じる。
-///
-/// # 契約
-/// - 前: word_path が開いた `if` の中 @caller
-/// - 後: 1・2・4 バイトでない道で `call(addr, len)` を呼んで `if` を閉じ、答えを局所変数 `local` に置いて負なら trap する命令を書く
-/// - 変える: body
-///
-/// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
 #[flux_rs::spec(fn(&mut Function, u32, u32) -> ())]
 fn otherwise_block(body: &mut Function, call: u32, local: u32) {
     body.instruction(&Instruction::Else);

@@ -249,11 +249,7 @@ impl Plane {
         Plane::with_pitch(width, height, format.row(width)?, format)
     }
 
-    /// # 契約
-    /// - 拒む: 大きさが 0 か、行の幅と高さの積が 32 ビットに収まらなければ `None`
-    /// - 後: その大きさ・行の幅・形式の面
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    /// その大きさ・行の幅・形式の面。
     #[flux_rs::spec(fn(u32, u32, u32, Format) -> Option<Plane>)]
     fn with_pitch(width: u32, height: u32, pitch: u32, format: Format) -> Option<Plane> {
         if width == 0 || height == 0 {

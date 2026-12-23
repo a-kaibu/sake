@@ -70,9 +70,6 @@ pub enum Whence {
 }
 
 /// 置き場所の失敗の、断る理由。
-///
-/// # 契約
-/// - 後: 足りなければ `Refusal::NoSpace`、他は `Refusal::Io`
 pub(crate) const fn stored(error: StoreError) -> Failure {
     match error {
         StoreError::Full => Failure::Refused(Refusal::NoSpace),
@@ -81,24 +78,12 @@ pub(crate) const fn stored(error: StoreError) -> Failure {
 }
 
 /// 位置を置き場所の番地にする。
-///
-/// # 契約
-/// - 拒む: 負なら `Refusal::Invalid`
-/// - 後: 同じ値
-///
-/// 篩型で絞らない: 位置はどの値でも (負なら断る)
 #[flux_rs::spec(fn(i64) -> Result<u64, Failure>)]
 pub(crate) fn place(offset: i64) -> Answer<u64> {
     u64::try_from(offset).map_err(|_| Refusal::Invalid.into())
 }
 
 /// `from` から `len` バイト進んだ位置。
-///
-/// # 契約
-/// - 拒む: 64 ビットの位置を超えれば、確かめていない使い方として止める
-/// - 後: 進んだ位置
-///
-/// 篩型で絞らない: 位置と長さはどの値でも (超えれば断る)
 #[flux_rs::spec(fn(i64, usize) -> Result<i64, Failure>)]
 fn after(from: i64, len: usize) -> Answer<i64> {
     i64::try_from(len).ok().and_then(|len| from.checked_add(len)).ok_or(Failure::Unmeasured(Case::FarWrite))
@@ -214,10 +199,6 @@ impl<S: Store> Files<S> {
     }
 
     /// 在るものを、頼まれた向きに開いてよいか。
-    ///
-    /// # 契約
-    /// - 拒む: 種類が合わないか、権限が無ければ `Refusal`
-    /// - 後: 開いてよい
     fn openable(&self, id: NodeId, how: Open) -> Answer<()> {
         let write = how.access.writes() || how.truncate;
         match self.tree.node(id)?.body {
@@ -247,15 +228,6 @@ impl<S: Store> Files<S> {
     }
 
     /// ファイルの長さを変える。
-    ///
-    /// # 契約
-    /// - 前: `id` は普通のファイル @caller
-    /// - 拒む: 置き場所が断れば `Refusal`
-    /// - 後: 長さは `size` で、伸びた所は 0
-    /// - 変える: self.store, self.tree
-    /// - 失敗: 変えうる self.store, self.tree — 置き場所の失敗のときだけ
-    ///
-    /// 篩型で絞らない: 長さはどの値でも (置けなければ断る)
     #[flux_rs::spec(fn(&mut Self, NodeId, u64) -> Result<(), Failure>)]
     pub(crate) fn cut(&mut self, id: NodeId, size: u64) -> Answer<()> {
         self.disown(id)?;
@@ -264,12 +236,6 @@ impl<S: Store> Files<S> {
     }
 
     /// 使われなくなったファイルの内容を捨てる。
-    ///
-    /// # 契約
-    /// - 拒む: 捨てられなければ `Refusal::Io`
-    /// - 後: `freed` の内容は無い
-    /// - 変える: self.store
-    /// - 失敗: 変えうる self.store — 残った内容は読まれない
     pub(crate) fn discard(&mut self, freed: Option<NodeId>) -> Answer<()> {
         freed.map_or(Ok(()), |id| self.store.remove(id.get()).map_err(stored))
     }
@@ -305,12 +271,6 @@ impl<S: Store> Files<S> {
     }
 
     /// 開いたファイルの、内容の番号。
-    ///
-    /// # 契約
-    /// - 拒む: ディレクトリなら `Refusal::IsDirectory`、シンボリックリンクなら `Refusal::NotPermitted`
-    /// - 後: 置き場所での番号
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (無ければ食い違い)
     #[flux_rs::spec(fn(&Self, NodeId) -> Result<u64, Failure>)]
     fn content(&self, id: NodeId) -> Answer<u64> {
         match self.tree.node(id)?.body {
@@ -522,12 +482,6 @@ impl<S: Store> Files<S> {
     }
 
     /// 読んだことを、残さない印が無ければ残す。
-    ///
-    /// # 契約
-    /// - 拒む: 無ければ内部の食い違い
-    /// - 後: 印が無ければ、読んだ時刻は [`crate::Times`] の決まりの通り
-    /// - 変える: self.tree
-    /// - 失敗: 何も変えない
     fn noticed(&mut self, id: NodeId, status: Status) -> Answer<()> {
         if status.has(Status::QUIET) { Ok(()) } else { self.tree.accessed(id, self.rules.reading) }
     }
@@ -564,10 +518,6 @@ impl<S: Store> Files<S> {
     }
 
     /// 木の中のものの `stat`。
-    ///
-    /// # 契約
-    /// - 拒む: 内容の長さを調べられなければ `Refusal::Io`
-    /// - 後: 種類・権限・リンク数・持ち主・大きさ
     pub(crate) fn show(&self, id: NodeId) -> Answer<Stat> {
         let (size, held) = match self.tree.node(id)?.body {
             Body::File => (self.store.size(id.get()).map_err(stored)?, self.store.held(id.get()).map_err(stored)?),
@@ -577,12 +527,6 @@ impl<S: Store> Files<S> {
     }
 
     /// 木の中のものの終わりの位置。
-    ///
-    /// # 契約
-    /// - 拒む: 位置で表せなければ `Refusal::Overflow`
-    /// - 後: 大きさと同じ位置
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (無ければ食い違い)
     #[flux_rs::spec(fn(&Self, NodeId) -> Result<i64, Failure>)]
     fn end(&self, id: NodeId) -> Answer<i64> {
         i64::try_from(self.show(id)?.size).map_err(|_| Refusal::Overflow.into())
@@ -619,12 +563,6 @@ impl<S: Store> Files<S> {
     }
 
     /// `offset` から後の、最初の `side` の位置 (Linux)。終わりは隙間とみなす。
-    ///
-    /// # 契約
-    /// - 拒む: 置き場所が調べられなければ `Refusal::Io`
-    /// - 後: 見つけた位置。`offset` が内容の外か、終わりまでに無ければ `None`
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (外なら `None`)
     #[flux_rs::spec(fn(&Self, NodeId, i64, i64, Side) -> Result<Option<i64>, Failure>)]
     fn searched(&self, id: NodeId, offset: i64, size: i64, side: Side) -> Answer<Option<i64>> {
         if !(0..size).contains(&offset) {
@@ -661,9 +599,6 @@ impl<S: Store> Files<S> {
     }
 
     /// 外の口への、ファイルにだけできる操作の断り方。
-    ///
-    /// # 契約
-    /// - 後: Linux なら、パイプと同じ `piped`。他は確かめていない使い方
     const fn outside(&self, piped: Refusal) -> Failure {
         match self.rules.manner {
             Manner::Xnu => Failure::Unmeasured(Case::Outside),
@@ -672,12 +607,6 @@ impl<S: Store> Files<S> {
     }
 
     /// 位置を決めた読み書きの、向きより先に確かめること (Linux)。
-    ///
-    /// # 契約
-    /// - 拒む: Linux なら、負の位置は `Refusal::Invalid`、開いていなければ `Refusal::BadDescriptor`、位置の無いものは `Refusal::NotSeekable`
-    /// - 後: Linux でないか、位置の在るもの
-    ///
-    /// 篩型で絞らない: 番号と位置はどの値でも (合わなければ断る)
     #[flux_rs::spec(fn(&Self, i32, i64) -> Result<(), Failure>)]
     fn located(&self, fd: i32, offset: i64) -> Answer<()> {
         if self.rules.manner == Manner::Linux {
@@ -688,12 +617,6 @@ impl<S: Store> Files<S> {
     }
 
     /// 書ける、位置を持つもの。
-    ///
-    /// # 契約
-    /// - 拒む: 開いていないか、書けない記述子なら `Refusal::BadDescriptor`、位置の無いものなら `Refusal::NotSeekable`
-    /// - 後: 木の中の番号
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
     #[flux_rs::spec(fn(&Self, i32) -> Result<NodeId, Failure>)]
     fn writable(&self, fd: i32) -> Answer<NodeId> {
         let description = self.table.description(fd)?;
@@ -715,10 +638,6 @@ impl<S: Store> Files<S> {
     }
 
     /// 位置を持つ、木の中のもの。
-    ///
-    /// # 契約
-    /// - 拒む: パイプなら `Refusal::NotSeekable`、外の口なら、パイプと同じか、確かめていない使い方として止める
-    /// - 後: 木の中の番号
     const fn seekable(&self, target: Target) -> Answer<NodeId> {
         match target {
             Target::Node(id) => Ok(id),
