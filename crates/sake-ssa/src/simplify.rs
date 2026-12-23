@@ -26,8 +26,29 @@ pub fn simplify<M: Isa>(block: &Block<M>) -> Block<M> {
     if !block.well_formed() {
         return block.clone();
     }
-    let Some(folded) = fold(block) else { return block.clone() };
-    sweep(folded)
+    let Some((nodes, map)) = fold(block) else { return block.clone() };
+    let folded = rebuild(block, nodes, |value| mapped(&map, value));
+    sweep(folded, map)
+}
+
+/// 所有するブロックを簡約する。作用と statepoint の領域を使い回す。
+/// # 契約
+/// - 後: simplify と同じブロック (約束の成り立たないブロックもそのまま) @test(simplify_is_equivalent_on_random_blocks) @test(lifted_blocks_and_their_rewrites_match_the_reference)
+#[must_use]
+pub fn simplify_owned<M: Isa>(mut block: Block<M>) -> Block<M> {
+    if !block.well_formed() {
+        return block;
+    }
+    let Some((nodes, map)) = fold(&block) else { return block };
+    block.nodes = nodes;
+    for effect in &mut block.effects {
+        *effect = effect.map(|value| mapped(&map, value));
+    }
+    for step in &mut block.steps {
+        step.after = step.after.map(|value| mapped(&map, value));
+        step.lazy = step.lazy.map(|lazy| lazy.map(|value| mapped(&map, value)));
+    }
+    sweep(block, map)
 }
 
 /// 新しい値の表を作る途中。
@@ -474,7 +495,7 @@ fn mapped(map: &[Value], value: Value) -> Value {
 }
 
 /// 前から一度だけ見て、畳み込み・恒等式・共有を行う。
-fn fold<M: Isa>(block: &Block<M>) -> Option<Block<M>> {
+fn fold<M: Isa>(block: &Block<M>) -> Option<(Vec<NodeOf<M>>, Vec<Value>)> {
     let mut table = Table { nodes: Vec::with_capacity(block.nodes.len()), seen: Seen::with_room(block.nodes.len()), full: false };
     let mut map: Vec<Value> = Vec::with_capacity(block.nodes.len());
     for node in &block.nodes {
@@ -493,7 +514,7 @@ fn fold<M: Isa>(block: &Block<M>) -> Option<Block<M>> {
     }
     // 共有の索引はもう引かない。作用と statepoint の新しい列を確保する前にその分を返す。
     drop(table.seen);
-    Some(rebuild(block, table.nodes, |value| mapped(&map, value)))
+    Some((table.nodes, map))
 }
 
 /// 作用と statepoint の値を `map` で置き換えたブロック。
@@ -504,7 +525,7 @@ fn rebuild<M: Isa>(block: &Block<M>, nodes: Vec<NodeOf<M>>, map: impl Fn(Value) 
 }
 
 /// 作用と statepoint から辿れない値を除く。
-fn sweep<M: Isa>(mut block: Block<M>) -> Block<M> {
+fn sweep<M: Isa>(mut block: Block<M>, mut map: Vec<Value>) -> Block<M> {
     let mut live = alloc::vec![false; block.nodes.len()];
     for root in block.roots() {
         if let Some(slot) = live.get_mut(root.index()) {
@@ -528,7 +549,9 @@ fn sweep<M: Isa>(mut block: Block<M>) -> Block<M> {
             }
         }
     }
-    let mut map: Vec<Value> = Vec::with_capacity(block.nodes.len());
+    // fold の番号表は役目を終えたので、同じ領域を新しい番号に使う。
+    map.clear();
+    map.reserve(block.nodes.len());
     let (mut at, mut next) = (0usize, 0u32);
     // fold が作った領域をそのまま詰める。残す値の番号を先に記録してから、その値の参照を直す。
     // 番号は前から順なので、参照先の新しい番号は必ず既に表にある。
