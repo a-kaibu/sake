@@ -16,7 +16,9 @@ fn the_stock_raster_files_are_read() {
     assert_eq!(StockRaster::ALL.map(|stock| face(CodePage::Japanese, stock)), [("Terminal".to_owned(), 18), ("System".to_owned(), 18), ("FixedSys".to_owned(), 18)]);
     // 西欧の OEM_FIXED_FONT の「|」は、8 × 12 の升の中の縦の線。
     let oem = read(CodePage::Western, StockRaster::Oem);
-    let [(Cell::Own(bar), 1)] = oem.cells(b"|").unwrap()[..] else { panic!("1 バイトの字でない") };
+    let mut drawn = oem.cells(b"|").unwrap();
+    let Some((Cell::Own(bar), 1)) = drawn.pop() else { panic!("1 バイトの字でない") };
+    assert!(drawn.is_empty());
     let columns: std::collections::BTreeSet<i64> = bar.lit.iter().map(|(column, _)| *column).collect();
     assert_eq!(columns.len(), 2, "{:?}", bar.lit);
     assert!(bar.lit.iter().all(|(column, row)| (0..8).contains(column) && (0..12).contains(row)));
