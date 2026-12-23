@@ -149,6 +149,7 @@ mod parts;
 mod picks;
 mod slices;
 mod lines;
+mod nested;
 mod opaque;
 mod twice;
 
@@ -361,6 +362,7 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
 fn parsed(path: &str, text: &str, fluxed: bool, report: &mut Report) {
     guards::check(path, text, report);
     apart::check(path, text, report);
+    nested::check(path, text, report);
     twice::check(path, text, report);
     // cargo flux が見るのは印のある crate の、試験でない所だけ。
     if fluxed && !path.ends_with("/tests.rs") {
