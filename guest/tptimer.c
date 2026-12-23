@@ -409,6 +409,12 @@ static void section_wait(void) {
     SetThreadpoolWait(wait, CreateFileMappingA(INVALID_HANDLE_VALUE, NULL, 4u, 0, 4096u, NULL), NULL);
 }
 
+/* SYNCHRONIZE の権利の無いスレッドのハンドル (THREAD_QUERY_INFORMATION だけ)。 */
+static void forbidden_wait(void) {
+    wait = CreateThreadpoolWait(woke, NULL, NULL);
+    SetThreadpoolWait(wait, OpenThread(0x40u, FALSE, GetCurrentThreadId()), NULL);
+}
+
 static void bad_wait(void) {
     wait = CreateThreadpoolWait(woke, NULL, NULL);
     SetThreadpoolWait(wait, (HANDLE)0x7FF0u, NULL);
@@ -435,6 +441,7 @@ __declspec(noreturn) void entry(void) {
     raising("null.wait.close", null_await_close);
     raising("wait.bad", bad_wait);
     raising("wait.section", section_wait);
+    raising("wait.forbidden", forbidden_wait);
     raising("wait.mutex", mutex_wait);
     line("wait.mutex.self", raised_info[2] == (DWORD)wait);
     line("wait.mutex.function", raised_info[4] == (DWORD)woke);

@@ -1,13 +1,12 @@
 //! 規則と、それぞれが検出しなければならない壊し方。
 
-use crate::{Rule, apis, arch, codepage, com, names, compat, contract, dup, evidence, exceptions, jit, ledger, lints, node, replay, scope, size, ssa, ssa_ops, typed, weekly, words};
+use crate::{Rule, apis::{self, API_RS}, arch, codepage, com, names, compat, contract, dup, evidence, exceptions, jit, ledger, lints, node, replay, scope, size, ssa, ssa_ops, typed, weekly, words};
 
 pub(crate) const ROOT_MANIFEST: &str = "Cargo.toml";
 pub(crate) const CPU_MANIFEST: &str = "crates/sake-cpu/Cargo.toml";
 pub(crate) const SAKE_MANIFEST: &str = "crates/sake/Cargo.toml";
 pub(crate) const TESTKIT_MANIFEST: &str = "crates/sake-testkit/Cargo.toml";
 pub(crate) const VM_RS: &str = "crates/sake/src/win/kernel32/vm.rs";
-use apis::API_RS;
 pub(crate) const CI: &str = ".github/workflows/ci.yml";
 
 /// すべての規則。
@@ -255,6 +254,7 @@ pub const RULES: &[Rule] = &[
     crate::proof_vtables::RULE,
     crate::flux_arms::RULE,
     crate::flux_views::RULE,
+    crate::flux_borrows::RULE,
     crate::unsettled_drawn::RULE,
     crate::flux_ice::RULE,
     crate::flux_sigs::RULE,
@@ -381,6 +381,7 @@ pub const RULES: &[Rule] = &[
     codepage::RULE,
     crate::win16::RULE,
     crate::cpu_approximation::RULE,
+    crate::guest_guarantee::RULE,
     crate::guest_reselect::RULE,
     crate::guest_text::RULE,
     crate::option_size::RULE,

@@ -1,6 +1,6 @@
 //! 規則 flux-views: 篩型の検査器 (Flux) が止まる、配列の型紙と動的な閉包の形。列挙子の中の借りた配列を型紙で分ける、配列の要素ごとに
 //! 中身を持つ列挙子を型紙で選ぶ、引数を持つ閉包を `dyn Fn` にする、for 文の中で
-//! 欄の組を条件つきの腕で二度分ける、閉包の take_while の後に閉包の map を続ける。
+//! 欄の組を条件つきの腕で二度分ける、閉包の take_while の後に閉包の map か find を続ける。
 
 use quote::ToTokens;
 use syn::visit::Visit;
@@ -9,10 +9,10 @@ use syn::{Expr, ExprForLoop, ExprMatch, ExprMethodCall, Pat, PatReference, PatSl
 use crate::{Report, Repo, Rule};
 
 const BORROWED: &str = "列挙子の中の借りた配列を型紙 (Some(&[a, ..])) で分けると Flux が ICE で止まる (place_ty.rs の index out of bounds。名前で受けて let で分ける)";
-const CHOSEN: &str = "配列の要素の列挙子を配列の型紙 ([T { x: Some(a), .. }, ..]) で選ぶと Flux が ICE で止まる (map で取り出して zip で合わせる)";
+const CHOSEN: &str = "配列の要素の列挙子を配列の型紙 ([T { x: Some(a), .. }, ..] か [(T { x: Some(a), .. }, b)]) で選ぶと Flux が ICE で止まる (map で取り出して zip で合わせる)";
 const DYNAMIC: &str = "引数を持つ閉包を dyn Fn にすると Flux が ICE で止まる (infer.rs の assertion left == right。列挙子とメソッドか、型引数で渡す)";
 const OPENED: &str = "for 文の中で、値の欄の組 ((x.a, x.b)) を、同じ型紙の二つの腕 (初めの腕は if の条件つき) で二度分ける (初めは中身を持つ列挙子) と Flux が ICE で止まる (type_env.rs の unexpected types。is_some などの条件で分ける)";
-const LED: &str = "閉包の take_while の後に閉包の map を続けると Flux が ICE で止まる (projections.rs の impossible case reached。map_while の一つの閉包にする)";
+const LED: &str = "閉包の take_while の後に閉包の map か find を続けると Flux が ICE で止まる (projections.rs の impossible case reached。map は map_while の一つの閉包にし、find は partition_point で範囲を先に決める)";
 
 /// 製品のクレートに、Flux が止まる型紙と動的な閉包が無い。
 fn flux_views(repo: &Repo, report: &mut Report) {
@@ -39,7 +39,7 @@ impl<'ast> Visit<'ast> for Variants {
 }
 
 /// `node` が閉包を渡す `name` の呼び出しか。
-fn closes(node: &ExprMethodCall, name: &str) -> bool {
+pub(crate) fn closes(node: &ExprMethodCall, name: &str) -> bool {
     node.method == name && matches!(node.args.first(), Some(Expr::Closure(_)))
 }
 
@@ -89,7 +89,7 @@ impl<'ast> Visit<'ast> for Views {
     }
 
     fn visit_expr_method_call(&mut self, node: &'ast ExprMethodCall) {
-        if closes(node, "map") && matches!(&*node.receiver, Expr::MethodCall(before) if closes(before, "take_while")) {
+        if (closes(node, "map") || closes(node, "find")) && matches!(&*node.receiver, Expr::MethodCall(before) if closes(before, "take_while")) {
             self.0.push((node.method.span().start().line, LED));
         }
         syn::visit::visit_expr_method_call(self, node);
@@ -108,7 +108,7 @@ impl<'ast> Visit<'ast> for Views {
 
     fn visit_pat_slice(&mut self, node: &'ast PatSlice) {
         let mut found = Variants::default();
-        for inner in node.elems.iter().filter(|inner| matches!(inner, Pat::Struct(_))) {
+        for inner in node.elems.iter().filter(|inner| matches!(inner, Pat::Struct(_) | Pat::Tuple(_))) {
             found.visit_pat(inner);
         }
         if found.0 {
@@ -146,6 +146,12 @@ fn spatial(corners: &[Vertex; 2]) -> bool {
 }
 ";
 
+const PAIRED: &str = "
+fn shape(figure: &Figure) -> Option<Rect> {
+    if let [(Outline { kind: Kind::Rectangle(rect), .. }, stages)] = figure.parts.as_slice() && stages.is_empty() { Some(*rect) } else { None }
+}
+";
+
 const CLOSURE: &str = "
 fn any(places: &[[f32; 2]; 3]) -> bool {
     let any = |test: &dyn Fn(f32, f32) -> bool| places.iter().any(|[x, y]| test(*x, *y));
@@ -174,6 +180,12 @@ fn sum(stages: &[(bool, u32)]) -> u32 {
 }
 ";
 
+const SEEKING: &str = "
+fn corner(edges: &[(u32, bool)], end: u32) -> Option<&(u32, bool)> {
+    edges.iter().take_while(|edge| edge.0 < end).find(|edge| edge.1)
+}
+";
+
 /// 自己試験: 塊のアルファのバイトを、列挙子の中の配列の型紙で分ける。
 fn borrowing(repo: &mut Repo) {
     repo.append("crates/sake/src/win/fixed3d/block.rs", BORROWS);
@@ -199,18 +211,28 @@ fn leading(repo: &mut Repo) {
     repo.append("crates/sake/src/win/fixed3d/vertex.rs", LEADING);
 }
 
+/// 自己試験: 位置の近くの角を、take_while と find で探す。
+fn seeking(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/d2d1/dash.rs", SEEKING);
+}
+
+/// 自己試験: 変換の無い長方形だけの図形を、組の配列の型紙で選ぶ。
+fn pairing(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/d2d1/paint.rs", PAIRED);
+}
+
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "flux-views",
     kind: crate::Kind::Structure,
-    about: "製品のクレートに、篩型の検査器 (Flux) が止まる配列の型紙と動的な閉包 (列挙子の中の借りた配列の型紙、要素の列挙子を選ぶ配列の型紙、引数を持つ dyn Fn、for 文の中で欄の組を条件つきの腕で二度分ける match、take_while の後の map) を書かない",
+    about: "製品のクレートに、篩型の検査器 (Flux) が止まる配列の型紙と動的な閉包 (列挙子の中の借りた配列の型紙、要素の列挙子を選ぶ配列の型紙、引数を持つ dyn Fn、for 文の中で欄の組を条件つきの腕で二度分ける match、take_while の後の map と find) を書かない",
     check: flux_views,
-    breaks: &[borrowing, choosing, dynamic, opening, leading],
+    breaks: &[borrowing, choosing, dynamic, opening, leading, seeking, pairing],
 };
 
 #[cfg(test)]
 mod tests {
-    use super::{BORROWS, CHOICE, CLOSURE, LEADING, OPENING, check};
+    use super::{BORROWS, CHOICE, CLOSURE, LEADING, OPENING, PAIRED, SEEKING, check};
     use crate::Report;
 
     fn count(text: &str) -> usize {
@@ -219,16 +241,18 @@ mod tests {
         report.findings.len()
     }
 
-    /// 五つの形 (Flux で一つずつ確かめた形) を見つけ、書き換えた形は見つけない。
+    /// 七つの形 (Flux で一つずつ確かめた形) を見つけ、書き換えた形は見つけない。
     #[test]
     fn each_stopping_shape_is_found_and_its_rewrite_is_not() {
         for (text, from, to) in [
             (BORROWS, "Some(&[a, b]) => a.max(b)", "Some(bytes) => { let [a, b] = *bytes; a.max(b) }"),
             (CHOICE, "if let [Vertex { clip: Some(a), .. }, Vertex { clip: Some(b), .. }] = *corners { a == b } else { false }", "let [a, b] = corners.map(|vertex| vertex.clip); a.zip(b).is_some_and(|(a, b)| a == b)"),
+            (PAIRED, "[(Outline { kind: Kind::Rectangle(rect), .. }, stages)] = figure.parts.as_slice()", "[part] = figure.parts.as_slice() && let Kind::Rectangle(rect) = part.0.kind"),
             (CLOSURE, "test: &dyn Fn(f32, f32) -> bool", "test: fn(f32, f32) -> bool"),
             (OPENING, " if coordinates.set >= count", ""),
             (OPENING, " if index == 0", ""),
             (LEADING, "take_while(|stage| stage.0).map(|stage| stage.1)", "map_while(|stage| stage.0.then_some(stage.1))"),
+            (SEEKING, "take_while(|edge| edge.0 < end).find(", "take(edges.partition_point(|edge| edge.0 < end)).find("),
         ] {
             assert_eq!(count(text), 1, "{text}");
             assert_eq!(count(&text.replace(from, to)), 0, "{to}");

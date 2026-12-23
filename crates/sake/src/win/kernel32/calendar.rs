@@ -56,6 +56,18 @@ pub(in crate::win) struct CalendarTexts {
     pub(in crate::win) texts: [&'static [&'static str]; KINDS],
 }
 
+/// 地域 `region` の暦 `calendar` の、種類 `kind` の文字列の並び。
+///
+/// # 契約
+/// - 後: 表の並び。無い暦か種類なら空 @test(sake::guests datefmt::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(Region, u32, usize) -> &[&str])]
+pub(super) fn texts(region: Region, calendar: u32, kind: usize) -> &'static [&'static str] {
+    let row = table::TEXTS.iter().find(|row| row.region == region && row.calendar == calendar);
+    row.and_then(|row| row.texts.get(kind.wrapping_sub(1)).copied()).unwrap_or_default()
+}
+
 /// 種類の数 (1 から CAL_SABBREVDAYNAME7 0x37)。
 const KINDS: usize = 0x37;
 /// 全ての暦 (ENUM_ALL_CALENDARS)。

@@ -37,6 +37,7 @@ pub(super) mod desktop;
 pub(crate) mod cursor;
 pub(crate) mod curfile;
 mod setcursor;
+mod iconinfo;
 pub(crate) mod icons;
 pub(crate) mod ime;
 pub(crate) mod imewnd;
@@ -625,6 +626,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 68] = [
     &family::APIS,
     &frompoint::APIS,
     &cursor::APIS,
+    &iconinfo::APIS,
     &curfile::APIS,
     &desktop::APIS,
     &display::APIS,

@@ -6,6 +6,7 @@
 use super::D2d1;
 use super::bitmap::Bitmap;
 use super::brush::{Linear, Solid, Stops};
+use super::figure::Outline;
 use super::ids::{Class, Face, Wanted, wanted};
 use super::path::Path;
 use super::stroke::Stroke;
@@ -46,8 +47,8 @@ pub(super) enum Body {
     Group(Group),
     /// 変換した図形: 元の図形のポインタと行列。
     Transformed(u32, [Real; 6]),
-    /// 道。
-    Path(Path),
+    /// 道と、口が受けた輪郭。
+    Path(Path, Outline),
     /// 線の書式。
     Stroke(Stroke),
     /// 描画の状態 (D2D1_DRAWING_STATE_DESCRIPTION の 12 語)。
@@ -147,7 +148,7 @@ impl Body {
             Body::Ellipse(_) => Class::Ellipse,
             Body::Group(_) => Class::Group,
             Body::Transformed(..) => Class::Transformed,
-            Body::Path(_) => Class::Path,
+            Body::Path(..) => Class::Path,
             Body::Stroke(_) => Class::Stroke,
             Body::Block(_) => Class::Block,
         }
@@ -159,7 +160,7 @@ impl Body {
     /// - 後: 線の書式と描画の状態の他は `true` @kani(d2d_objects_hold_their_parts)
     pub(super) const fn is_geometry(&self) -> bool {
         match self {
-            Body::Rectangle(_) | Body::Rounded(_) | Body::Ellipse(_) | Body::Group(_) | Body::Transformed(..) | Body::Path(_) => true,
+            Body::Rectangle(_) | Body::Rounded(_) | Body::Ellipse(_) | Body::Group(_) | Body::Transformed(..) | Body::Path(..) => true,
             Body::Stroke(_) | Body::Block(_) => false,
         }
     }
@@ -194,7 +195,7 @@ impl Object {
             Object::Owned(device, thing) => core::iter::once(*device).chain(thing.holds()).collect(),
             Object::Made(factory, Body::Group(group)) => core::iter::once(*factory).chain(group.sources.iter().copied()).collect(),
             Object::Made(factory, Body::Transformed(source, _)) => vec![*factory, *source],
-            Object::Made(factory, Body::Rectangle(_) | Body::Rounded(_) | Body::Ellipse(_) | Body::Path(_) | Body::Stroke(_) | Body::Block(_)) => vec![*factory],
+            Object::Made(factory, Body::Rectangle(_) | Body::Rounded(_) | Body::Ellipse(_) | Body::Path(..) | Body::Stroke(_) | Body::Block(_)) => vec![*factory],
         }
     }
 }
