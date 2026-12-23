@@ -2,7 +2,7 @@
 
 cases! {
     /// クリップボードの、扱わない使い方。
-    ClipboardCase, Clipboard {
+    ClipboardCase {
         DelayedWithoutOwner = "持ち主のいないクリップボードの遅い描画",
         Locale = "1252 と 932 の他の地域か、読めない CF_LOCALE の文字の変換",
         OtherProcess = "別のプロセスの置いたクリップボードの中身",

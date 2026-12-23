@@ -2,7 +2,7 @@
 
 cases! {
     /// winhttp の、扱わない使い方。
-    WinhttpCase, Winhttp {
+    WinhttpCase {
         UnwritableConfig = "書けない WINHTTP_CURRENT_USER_IE_PROXY_CONFIG",
     }
 }

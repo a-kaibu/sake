@@ -2,7 +2,7 @@
 
 cases! {
     /// dxgi の、扱わない使い方。
-    DxgiCase, Dxgi {
+    DxgiCase {
         BadPointer = "読み書きできない番地",
         BufferParent = "鎖の裏の面の GetParent",
         ChainBufferBound = "裏の面を見る見え方の残る鎖の最後の Release",

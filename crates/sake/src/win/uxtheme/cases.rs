@@ -2,7 +2,7 @@
 
 cases! {
     /// uxtheme の、扱わない使い方。
-    UxthemeCase, Uxtheme {
+    UxthemeCase {
         FirstAppThemedAfterOthers = "uxtheme の他の関数の後の、プロセスで最初の IsAppThemed",
         UnknownPaintBuffer = "BeginBufferedPaint が返したのでない (か、もう終えた) 描画のバッファのハンドル",
         UnknownPaintTarget = "DC でないハンドルへの描画のバッファ",

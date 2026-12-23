@@ -2,7 +2,7 @@
 
 cases! {
     /// d3dx9 の、扱わない使い方。
-    D3dx9Case, D3dx9 {
+    D3dx9Case {
         DefinesOrInclude = "NULL でない定義の列か取り込みの口",
         OtherFlags = "0 と D3DXSHADER_SKIPVALIDATION の他の旗 (デバッグの情報など)",
         OverlappedOut = "答えの場所と重なる入力 (実機は書いた答えの一部を入力として読み直す)",

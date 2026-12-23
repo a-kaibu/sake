@@ -2,7 +2,7 @@
 
 cases! {
     /// imm32 の、扱わない使い方。
-    Imm32Case, Imm32 {
+    Imm32Case {
         MissingWindow = "無いウィンドウ",
         NullStatusOut = "方式を書く番地が NULL の ImmGetConversionStatus",
         OtherThreadsWindow = "他のスレッドのウィンドウ",

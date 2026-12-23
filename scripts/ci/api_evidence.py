@@ -85,7 +85,7 @@ def wording(contract):
 
 
 CASE_ROW = re.compile(r'^\s*(\w+) = "((?:[^"\\]|\\.)*)",$')
-CASE_HEAD = re.compile(r'^\s*(\w+Case), \w+ \{$')
+CASE_HEAD = re.compile(r'^\s*(\w+Case)(?:, \w+)? \{$')
 
 
 def case_texts(sources):

@@ -2,7 +2,7 @@
 
 cases! {
     /// shlwapi の、扱わない使い方。
-    ShlwapiCase, Shlwapi {
+    ShlwapiCase {
         AutoCompleteWithCom = "COM を初期化したスレッドの SHAutoComplete (自動補完のオブジェクトを作る)",
         BrokenText = "932 の先頭のバイトの後ろに 0x40 より小さいバイトのある文字列を探す関数",
         LastOutsideText = "文字列の外か単位の途中を指す終わりの StrRStrI",

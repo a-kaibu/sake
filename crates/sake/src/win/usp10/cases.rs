@@ -2,7 +2,7 @@
 
 cases! {
     /// usp10 の、扱わない使い方。
-    Usp10Case, Usp10 {
+    Usp10Case {
         CachesRunOut = "SCRIPT_CACHE の置き場所が尽きた",
         MissingDcWithoutCache = "空の SCRIPT_CACHE と NULL の DC",
         OtherLocale = "数字の置き換えを測っていないロケール",

@@ -16,3 +16,25 @@ pub enum Broken {
     /// 実行器そのものの障害 (生成したコードや Wasm の実行器の誤り)。
     Executor(&'static str),
 }
+
+/// 実装している関数の、扱わない使い方の一つ。列挙は各 DLL が持ち、ここには DLL の一覧を置かない。
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct Case {
+    list: &'static str,
+    name: &'static str,
+    text: &'static str,
+}
+
+impl Case {
+    /// 列挙 `list` の列挙子 `name`。`text` はその使い方の説明。
+    #[must_use]
+    pub const fn new(list: &'static str, name: &'static str, text: &'static str) -> Self {
+        Self { list, name, text }
+    }
+}
+
+impl core::fmt::Debug for Case {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "{}::{}「{}」", self.list, self.name, self.text)
+    }
+}
