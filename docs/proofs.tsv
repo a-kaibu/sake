@@ -148,8 +148,8 @@ crt_initenv_place	5	msvcrt の __p___initenv (CBMC)。任意の番地
 crt_isatty_reads_the_mark	5	msvcrt の _isatty (CBMC)。全ての番号と、その番号の任意の印
 crt_osfhandle_reads_the_handle	5	msvcrt の _get_osfhandle (CBMC)。全ての番号と、その番号の任意の印とハンドル
 crt_purecall_raises	5	msvcrt の _purecall (CBMC)。引数は無い
-crt_read_unsupported_matches_the_exact_pair	73	CrtUnsupported の _read の二つの記録済みの理由と、関数名か理由の任意の一バイトだけを変えた照合。ゲストの文字列の読み込みと C の判定を除く。
-crt_setmbcp_unsupported_matches_the_pair	73	CrtUnsupported の _setmbcp の記録済みの理由と、理由の任意の一バイトだけを変えた照合。C の判定とゲストの文字列の読み込みを除く
+crt_read_unsupported_matches_the_exact_pair	96	CrtUnsupported の _read の二つの記録済みの理由と、関数名か理由の任意の一バイトだけを変えた照合。ゲストの文字列の読み込みと C の判定を除く。
+crt_setmbcp_unsupported_matches_the_pair	96	CrtUnsupported の _setmbcp の記録済みの理由と、理由の任意の一バイトだけを変えた照合。C の判定とゲストの文字列の読み込みを除く
 crt_terminate_never_returns	5	msvcrt の terminate (CBMC)。引数は無い
 crt_type_info_frees_its_name	5	msvcrt の type_info のデストラクタ (CBMC)。任意の名前の番地
 crt_xcpt_filter_signals	11	msvcrt の _XcptFilter (CBMC)。全ての例外の番号と、合図ごとの既定・無視・関数

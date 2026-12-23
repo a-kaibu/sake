@@ -139,12 +139,11 @@ impl Class {
         match self {
             Class::DirectSound | Class::DirectSound8 => Deed::SoundClass,
             Class::Quartz(QuartzClass::FilterGraph) => Deed::GraphClass,
-            // 標本の入れ物だけを作ったときに読み込まれる DLL は測っていない。
-            Class::Quartz(QuartzClass::MemoryAllocator) => Deed::Unmeasured,
+            // 標本の入れ物だけか、WebBrowser の部品を作ったときに読み込まれる DLL は測っていない。
+            Class::Quartz(QuartzClass::MemoryAllocator) | Class::WebBrowser => Deed::Unmeasured,
             Class::ImagingFactory => Deed::ImagingClass,
             Class::WbemLocator => Deed::WmiLocator,
             Class::MMDeviceEnumerator => Deed::SoundEnumerator,
-            Class::WebBrowser => Deed::Unmeasured,
         }
     }
 

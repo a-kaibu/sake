@@ -254,6 +254,15 @@ class Tests(Case):
                          {"lib.packages": [], "lib.filters": [], "test.packages": ["--exclude=sake-lint", "--workspace"], "test.filters": []})
         self.assertEqual((out / "tests.txt").read_text(encoding="utf-8"), "".join(sorted(TESTS.splitlines(True))))
 
+    def test_a_long_choice_is_split_into_arguments_linux_accepts(self):
+        self.assertEqual(affected.joined(["aa", "bb", "cc", "dddddddddd"], 8), ["aa or bb", "cc", "dddddddddd"])
+        chosen = {f"sake::guests {'g' * 60}{at:04}::x" for at in range(4000)}
+        affected.write_tests(affected.Change("HEAD", self.root), chosen, self.root / "chosen")
+        filters = (self.root / "chosen/test.filters").read_text(encoding="utf-8").splitlines()
+        self.assertGreater(len(filters), 1)
+        self.assertLess(max(len(line.encode()) for line in filters), 128 * 1024)
+        self.assertEqual({f"sake::guests {name}" for line in filters for name in re.findall(r"test\(=([^)]+)\)", line)}, chosen)
+
 
 class Others(Case):
     def test_windows_runs_the_changed_guests_and_the_host_only_when_it_changed(self):

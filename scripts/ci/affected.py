@@ -889,6 +889,25 @@ UNIFIER = "sake-mpeg1"
 LINKED = ("sake", "sake-unit::unit", "sake-unit/linked")
 
 
+# 一つの引数の長さの目安 (バイト)。Linux は 128 KiB 以上の引数を受けない (MAX_ARG_STRLEN)。
+ARGUMENT = 100_000
+
+
+def joined(terms, limit=ARGUMENT):
+    """`terms` を順に " or " でつないだ列。どれも `limit` バイトまでに分ける (一つで超える語はそれだけの列)。nextest は、並べた --filterset の
+    どれかに合う試験を走らせる。"""
+    parts, size = [], 0
+    for term in terms:
+        length = len(term.encode())
+        if parts and size + len(" or ") + length <= limit:
+            parts[-1].append(term)
+            size += len(" or ") + length
+        else:
+            parts.append([term])
+            size = length
+    return [" or ".join(part) for part in parts]
+
+
 def write_tests(change, tests, folder):
     """scripts/ci/test.sh へ、走らせる試験の行 (tests.txt) と、cargo の引数 (一行に一つ) を渡す。
 
@@ -912,7 +931,7 @@ def write_tests(change, tests, folder):
         group = "test" if name else "lib"
         packages[group] |= {*shared, f"--package={krate}", target}
         names = sorted(row.partition(" ")[2] for row in tests if row.partition(" ")[0] == listed)
-        filters[group].append(f"--filterset=binary_id(={binary}) and ({' or '.join(f'test(={name})' for name in names)})")
+        filters[group] += [f"--filterset=binary_id(={binary}) and ({part})" for part in joined([f"test(={name})" for name in names])]
     docs = [f"--package={name}" for name in documented(change)]
     if everything:
         packages, filters = {"lib": set(), "test": {"--workspace", "--exclude=sake-lint"}}, {"lib": [], "test": []}
