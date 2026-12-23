@@ -23,35 +23,50 @@ static void letter(char c) {
     out[used++] = c;
 }
 
-static void decimal(int value) {
-    char digits[10];
-    u32 n = 0, left = value < 0 ? 0u - (u32)value : (u32)value;
+static void decimal(sword value) {
+    char digits[20];
+    u32 n = 0;
+    word left = value < 0 ? 0u - (word)value : (word)value;
     if (value < 0) letter('-');
     do digits[n++] = (char)('0' + left % 10); while (left /= 10);
     while (n) letter(digits[--n]);
 }
 
-static void check(int result, int code) {
+static void check(sword result, int code) {
     if (result < 0) leave(code);
 }
 
 static u32 digit(char c) { return (u32)(c <= '9' ? c - '0' : c - 'a' + 10); }
 
-static u32 amount(const char **at) {
+static word amount(const char **at) {
     int negative = **at == '-';
-    u32 value = 0;
+    word value = 0;
     if (negative) ++*at;
-    while (**at >= '0' && **at <= '9') value = value * 10 + (u32)(*(*at)++ - '0');
+    while (**at >= '0' && **at <= '9') value = value * 10 + (word)(*(*at)++ - '0');
     return negative ? 0u - value : value;
 }
 
 // `with` の番号と六つの引数で呼ぶ。
-static int call6(const u32 *with) {
-    int result;
+#ifdef __aarch64__
+static sword invoke(const word *with) { return call6(with[0], with[1], with[2], with[3], with[4], with[5], with[6]); }
+
+// i386 の古いシステムコールの、Arm64 での形。
+enum { HERE = -100, SYS_clock_gettime64 = SYS_clock_gettime };
+static sword make(const char *name) { return call3(SYS_mkdirat, (word)HERE, (word)name, 0700); }
+static sword opened(const char *name) { return call4(SYS_openat, (word)HERE, (word)name, 0, 0); }
+static sword copy(word from, word to) { return call3(SYS_dup3, from, to, 0); }
+#else
+static sword make(const char *name) { return call3(SYS_mkdir, (word)name, 0700, 0); }
+static sword opened(const char *name) { return call3(SYS_open, (word)name, 0, 0); }
+static sword copy(word from, word to) { return call3(SYS_dup2, from, to, 0); }
+
+static sword invoke(const word *with) {
+    sword result;
     __asm__ volatile("push %%ebp\n mov 24(%%edi), %%ebp\n mov (%%edi), %%eax\n mov 20(%%edi), %%edi\n int $0x80\n pop %%ebp"
                      : "=a"(result), "+D"(with) : "b"(with[1]), "c"(with[2]), "d"(with[3]), "S"(with[4]) : "memory", "cc");
     return result;
 }
+#endif
 
 // 新しい場面。
 static void fresh(void) {
@@ -60,28 +75,28 @@ static void fresh(void) {
     check(call3(SYS_close_range, 3, BASE - 1, 0), 100);
     call3(SYS_umask, 022, 0, 0);
     check(call3(SYS_fchdir, BASE, 0, 0), 101);
-    check(call3(SYS_mkdir, (u32)name, 0700, 0), 102);
-    check(call3(SYS_chdir, (u32)name, 0, 0), 103);
+    check(make(name), 102);
+    check(call3(SYS_chdir, (word)name, 0, 0), 103);
 }
 
 int start(word *stack) {
     (void)stack;
     // 読み手の無いパイプへの書き込みは、止まらずに EPIPE を答える (SIG_IGN = 1)。
-    static const u32 ignore[5] = {1};
-    check(call4(SYS_rt_sigaction, 13, (u32)ignore, 0, 8), 110);
-    char *input = (char *)call5(SYS_mmap2, 0, ROOM, 3, 0x22, (u32)-1);
-    out = (char *)call5(SYS_mmap2, 0, ANSWER, 3, 0x22, (u32)-1);
+    static const word ignore[5] = {1};
+    check(call4(SYS_rt_sigaction, 13, (word)ignore, 0, 8), 110);
+    char *input = (char *)map(0, ROOM, 3, 0x22, (word)-1);
+    out = (char *)map(0, ANSWER, 3, 0x22, (word)-1);
     u32 len = 0;
-    for (int got; (got = call3(SYS_read, 0, (u32)input + len, ROOM - 1 - len)); len += (u32)got) check(got, 104);
+    for (sword got; (got = call3(SYS_read, 0, (word)input + len, ROOM - 1 - len)); len += (u32)got) check(got, 104);
     // 触れられないページの手前まで続く場所。
-    char *wall = (char *)call5(SYS_mmap2, 0, WALL + 4096, 3, 0x22, (u32)-1);
+    char *wall = (char *)map(0, WALL + 4096, 3, 0x22, (word)-1);
     for (u32 i = 0; i < WALL; i++) wall[i] = (char)(i * 7 + (i >> 8));
     wall += WALL;
-    check(call3(SYS_munmap, (u32)wall, 4096, 0), 111);
-    int base = call3(SYS_open, (u32)".", 0, 0);
+    check(call3(SYS_munmap, (word)wall, 4096, 0), 111);
+    sword base = opened(".");
     check(base, 105);
-    check(call3(SYS_dup2, (u32)base, BASE, 0), 106);
-    check(call3(SYS_close, (u32)base, 0, 0), 107);
+    check(copy((word)base, BASE), 106);
+    check(call3(SYS_close, (word)base, 0, 0), 107);
     char *at = input;
     while (at < input + len) {
         char *line = at;
@@ -95,57 +110,58 @@ int start(word *stack) {
         }
         if (*line == '~') {
             // (ファイルに残る時刻は、粗い時計より進んでいることがある。細かい時計の今を、粗い時計が超えるまで待つ)
-            int start[4], now[4];
-            check(call3(SYS_clock_gettime64, 0, (u32)start, 0), 112);
-            static const int pause[2] = {0, 100000};
+            long long start[2], now[2];
+            check(call3(SYS_clock_gettime64, 0, (word)start, 0), 112);
+            static const sword pause[2] = {0, 100000};
             do {
-                check(call3(SYS_nanosleep, (u32)pause, 0, 0), 113);
-                check(call3(SYS_clock_gettime64, 5, (u32)now, 0), 112);
-            } while (now[0] < start[0] || (now[0] == start[0] && now[2] <= start[2]));
-            decimal(now[0]);
+                check(call3(SYS_nanosleep, (word)pause, 0, 0), 113);
+                check(call3(SYS_clock_gettime64, 5, (word)now, 0), 112);
+            } while (now[0] < start[0] || (now[0] == start[0] && now[1] <= start[1]));
+            decimal((sword)now[0]);
             letter(' ');
-            decimal(now[2]);
+            decimal((sword)now[1]);
             letter('\n');
             continue;
         }
-        u32 with[7] = {0}, count = 0, room = 0;
-        const char *word = line;
-        while (*word && count < 7) {
-            if (*word == '\'') {
-                with[count++] = (u32)++word;
-                while (*word && *word != ' ') word++;
-                if (*word) *(char *)word++ = 0;
+        word with[7] = {0};
+        u32 count = 0, room = 0;
+        const char *part = line;
+        while (*part && count < 7) {
+            if (*part == '\'') {
+                with[count++] = (word)++part;
+                while (*part && *part != ' ') part++;
+                if (*part) *(char *)part++ = 0;
                 continue;
             }
-            if (*word == '>') {
-                ++word;
-                u32 size = amount(&word);
+            if (*part == '>') {
+                ++part;
+                u32 size = (u32)amount(&part);
                 if (size > WRITTEN - room) leave(108);
                 for (u32 i = 0; i < size; i++) written[room + i] = 0xAA;
-                with[count++] = (u32)(written + room);
+                with[count++] = (word)(written + room);
                 room += size;
-            } else if (*word == '<') {
-                with[count++] = (u32)(written + room);
-                for (word++; *word && *word != ' '; word += 2) {
+            } else if (*part == '<') {
+                with[count++] = (word)(written + room);
+                for (part++; *part && *part != ' '; part += 2) {
                     if (room == WRITTEN) leave(109);
-                    written[room++] = (u8)(digit(word[0]) << 4 | digit(word[1]));
+                    written[room++] = (u8)(digit(part[0]) << 4 | digit(part[1]));
                 }
-            } else if (*word == '^') {
-                ++word;
-                with[count++] = (u32)wall - amount(&word);
-            } else if (*word == '[') {
-                static u32 ranges[4];
+            } else if (*part == '^') {
+                ++part;
+                with[count++] = (word)wall - amount(&part);
+            } else if (*part == '[') {
+                static word ranges[4];
                 for (int i = 0; i < 4; i++) {
-                    ++word;
-                    ranges[i] = i % 2 ? amount(&word) : (u32)wall - amount(&word);
+                    ++part;
+                    ranges[i] = i % 2 ? amount(&part) : (word)wall - amount(&part);
                 }
-                with[count++] = (u32)ranges;
+                with[count++] = (word)ranges;
             } else {
-                with[count++] = amount(&word);
+                with[count++] = amount(&part);
             }
-            if (*word == ' ') word++;
+            if (*part == ' ') part++;
         }
-        decimal(call6(with));
+        decimal(invoke(with));
         if (room) letter(' ');
         for (u32 i = 0; i < room; i++) {
             letter("0123456789abcdef"[written[i] >> 4]);

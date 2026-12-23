@@ -836,6 +836,7 @@ levels_are_odd	1	全ての係数・倍率・重み
 linked_menu_targets	1	apply・number: 任意の項目 (名前は無いか空の並び) と全ての u32 のサブメニュー
 linux_highest_gap	4	二つまでの、重ならない任意の範囲 (スタックか否か) と任意の 32 ビットの下限・上限・長さ・隙間。範囲が三つ以上は性質試験 gaps_match_an_exhaustive_search が比べる
 linux_huge_page_boundary	1	48 ビットまでの全ての先頭と、2 MiB の境
+linux_open_flags	3	全ての 32 ビットの旗
 linux_page_protection	1	全ての旗のビットの組
 linux_untagged_addresses	1	全ての 64 ビットの番地
 load_error_with_user32	11	d3dx9_35 と d3dx9_43 の決まり方と、user32 と他の DLL の有る・無い・分からないの全ての組

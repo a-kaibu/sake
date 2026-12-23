@@ -54,7 +54,7 @@ RUNNER = r"^(?:\.config/nextest\.toml|scripts/ci/test\.sh)$"
 GUEST_TOOLS = re.compile(r"^crates/sake-(?:guestbuild/|testkit/build\.rs$)")
 # 変えたら、Linux のゲストを動かす試験の全て (LINUX_TESTS の binary) に関わるもの。
 LINUX_GUESTS = re.compile(r"^guest/linux/")
-LINUX_TESTS = ("sake-linux::native", "sake-linux::arm64", "sake-linux::run", "sake-cli::linux")
+LINUX_TESTS = ("sake-linux::native", "sake-linux::files", "sake-linux::arm64", "sake-linux::run", "sake-cli::linux")
 # 製品かゲストの、試験と証明の結果を変えうるもの。
 PRODUCT = re.compile(r"^(?:crates/(?!sake-lint/)[^/]+/(?:src/|build/|build\.rs$|Cargo\.toml$)|guest/)")
 # 一つの変更を通る試験・証明のうち、走らせる数の上限。
@@ -829,7 +829,7 @@ def jobs(change, tests, proofs):
         "flux": flux is None or bool(flux),
         "wasm": matches(change, WASM),
         "shipped": matches(change, SHIPPED) or "wasm" in edited_jobs(change),
-        "arm64": matches(change, r"^(?:docs/tests-arm64\.txt$|crates/sake-(?:linux|arm64|process)/|crates/sake-testkit/(?:build|src/linux)\.rs$|crates/sake-guestbuild/|guest/linux/)"),
+        "arm64": matches(change, r"^(?:docs/tests-arm64\.txt$|crates/sake-(?:linux|arm64|process|files)/|crates/sake-testkit/(?:build|src/linux)\.rs$|crates/sake-guestbuild/|guest/linux/)"),
     }
     edited = edited_jobs(change)
     wanted |= {name: "oracle" in edited or matches(change, paths) for name, paths in ORACLES.items()}
