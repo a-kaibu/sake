@@ -139,10 +139,12 @@ impl Operand {
     #[flux_rs::spec(fn(&mut Tokens) -> Option<Moved>)]
     fn moved(words: &mut Tokens<'_>) -> Option<Moved> {
         let inner = Operand::read(words)?;
-        match (inner.place()?, inner.indexes.as_slice(), inner.token & 0xF, inner.change) {
-            (Place::Temp(temp), [(_, None)], 0xA, 0) => Some(Moved { temp, part: bits(inner.token, 4, 2) }),
-            _ => None,
+        let Place::Temp(temp) = inner.place()? else { return None };
+        let mut plain = inner.indexes.len() == 1 && inner.token & 0xF == 0xA && inner.change == 0;
+        for (_, moved) in &inner.indexes {
+            plain &= moved.is_none();
         }
+        plain.then(|| Moved { temp, part: bits(inner.token, 4, 2) })
     }
 
     /// 番号の指す置き場所。

@@ -479,7 +479,7 @@ struct Laid {
 /// - 後: 要素のバイト・長さ・[`wide_placed`] か [`narrow_placed`] の置く分 (Cut は置くバイトだけに縮める)
 ///
 /// 篩型で絞らない: 大きさはゲストが渡すどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&str, Width, &str, CodePage, u32) -> Result<Laid, End>)]
+#[flux_rs::spec(fn(&str, Width, &[u16], CodePage, u32) -> Result<Laid, End>)]
 fn laid(api: &'static str, width: Width, units: &[u16], code_page: CodePage, size: u32) -> Result<Laid, End> {
     let wide = u32::try_from(units.len()).map_err(|_| unsupported(api, Kernel32Case::ConversionOver4GiB))?;
     let (mut bytes, len, placed) = match width {
