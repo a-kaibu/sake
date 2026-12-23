@@ -3302,6 +3302,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "widewin400"
+about = "W のクラスとウィンドウを作って見せる流れを、求める Windows の版が 4.0 の実行ファイルで確かめるゲスト (`guest/widewin400.c`、体験版 9e38)。"
+golden = true
+codepage = 1252
+windows = "4.0"
+
+[[guest]]
 name = "classdc"
 about = "CS_CLASSDC のクラスのウィンドウの間で共有する DC を確かめるゲスト (`guest/classdc.c`)。"
 golden = true
@@ -3320,6 +3327,16 @@ golden = true
 [[guest]]
 name = "username"
 about = "利用者の名前 (GetUserNameA) の入れ物の大きさごとの答えを確かめるゲスト (`guest/username.c`、体験版 0b71)。"
+golden = true
+
+[[guest]]
+name = "classlong"
+about = "クラスの値と追加のバイト (GetClassLong・SetClassLong の A と W、GetClassWord・SetClassWord) の全ての番号の読み書きを確かめるゲスト (`guest/classlong.c`)。"
+golden = true
+
+[[guest]]
+name = "classicon"
+about = "資源のアイコンのクラスの、アイコンの書き換えと小さいアイコンの作られ方を確かめるゲスト (`guest/classicon.c`)。"
 golden = true
 
 [[guest]]
@@ -3710,6 +3727,18 @@ codepage = 1252
 [[guest]]
 name = "dxmenuja"
 about = "日本語の文字の見えるモーダルのダイアログを MS UI Gothic の埋め込みのビットマップで描くゲスト (`guest/dxmenuja.c`、体験版 4907 の起動メニュー)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dxmenutall"
+about = "コンボボックスの高さが 21 の見えるモーダルのダイアログを出して押すゲスト (`guest/dxmenutall.c`、体験版 4907 の起動メニュー)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "comboface"
+about = "コンボボックスの開くボタンの画素を、書体の大きさを変えた見えるダイアログで読むゲスト (`guest/comboface.c`、体験版 4907)。"
 golden = true
 codepage = 1252
 

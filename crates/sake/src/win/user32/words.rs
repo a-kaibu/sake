@@ -38,18 +38,37 @@ fn low_exchanged(word: u32, value: Option<u16>) -> (u32, u32) {
     (old, word & 0xFFFF_0000 | value.map_or(old, u32::from))
 }
 
-/// 追加のバイト `extra` の `offset` からの 2 バイト。
+/// 追加のバイト `extra` の `offset` からの `N` バイト。
 ///
 /// # 契約
-/// - 拒む: 2 バイトが追加のバイトの外なら `None`
-/// - 後: その 2 バイトを借りる @kani(user_extra_word_fits)
+/// - 拒む: `N` バイトが追加のバイトの外なら `None`
+/// - 後: その `N` バイトを借りる @kani(user_extra_word_fits)
 /// - 変える: extra
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 位置はどの値でも (範囲の外は `None`)
-#[flux_rs::spec(fn(&mut [u8], u32) -> Option<&mut [u8; 2]>)]
-fn word_at(extra: &mut [u8], offset: u32) -> Option<&mut [u8; 2]> {
+#[flux_rs::spec(fn(&mut [u8], u32) -> Option<&mut [u8; N]>)]
+pub(super) fn piece_at<const N: usize>(extra: &mut [u8], offset: u32) -> Option<&mut [u8; N]> {
     extra.get_mut(usize::try_from(offset).ok()?..)?.first_chunk_mut()
+}
+
+/// 追加のバイト `extra` の `offset` からの語を読み、`value` があれば書き換える。
+///
+/// # 契約
+/// - 拒む: 2 バイトが追加のバイトの外なら `None`
+/// - 後: 前の語。`value` があればその 2 バイトだけが替わる @kani(user_extra_word_exchange)
+/// - 変える: extra
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 位置と値はどの値でも (範囲の外は `None`)
+#[flux_rs::spec(fn(&mut [u8], u32, Option<u16>) -> Option<u32>)]
+pub(super) fn exchanged(extra: &mut [u8], offset: u32, value: Option<u16>) -> Option<u32> {
+    let word = piece_at(extra, offset)?;
+    let old = u16::from_le_bytes(*word);
+    if let Some(value) = value {
+        *word = value.to_le_bytes();
+    }
+    Some(u32::from(old))
 }
 
 /// `hwnd` の追加のバイトの `index` からの語を読み、`value` があれば書き換える。
@@ -91,14 +110,10 @@ fn exchange(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, index): (u32,
     if control {
         return Err(unsupported(api, User32Case::ControlExtraBytes));
     }
-    let Some(word) = word_at(&mut window.extra, index) else {
-        return ctx.fail(WinError::INVALID_INDEX, 0);
-    };
-    let old = u16::from_le_bytes(*word);
-    if let Some(value) = value {
-        *word = value.to_le_bytes();
+    match exchanged(&mut window.extra, index, value) {
+        Some(old) => Ok(Reply::Return(old)),
+        None => ctx.fail(WinError::INVALID_INDEX, 0),
     }
-    Ok(Reply::Return(u32::from(old)))
 }
 
 /// # 契約
