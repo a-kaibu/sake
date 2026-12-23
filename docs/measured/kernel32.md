@@ -366,6 +366,13 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
 - FreeLibrary は、数が 0 になる回だけ Msdmo が最後のエラーを 0、Ksproxy.ax が 6 にする。Ksuser と olepro32 は変えない。CI の Windows (windows-2025) では Ksproxy.ax も 0 で、違いは scripts/ci/windows-2025/loaddmo.diff に置く。
 - 在る export の GetProcAddress は最後のエラーを変えず、無い名前は NULL と ERROR_PROC_NOT_FOUND。
 
+## x64 のヒープ・錠・スレッド (guest/x64locks.golden)
+
+- ヒープの番地はどの大きさでも 16 の倍数。
+- CRITICAL_SECTION は 40 バイト。DebugInfo は 64 ビットの -1、SpinCount は 32 ビットと同じ 0x020007D0 (渡した回数があればその値) で、上の半分は 0。
+- SRWLOCK・CONDITION_VARIABLE・INIT_ONCE は 8 バイトの一語で、下のビットの使い方は 32 ビットと同じ。INIT_ONCE は渡した 64 ビットの値の上の半分も返す。
+- 新しいスレッドは、RCX に引数を持ち、RSP が 16 の倍数より 8 小さく、x87 の制御語 0x27F、MXCSR 0x1F80 で開始関数に着く。最後のエラーは 0 ではなく 187 (ERROR_SEM_NOT_FOUND)。
+
 ## x64 のプログラムの入口 (guest/x64call.golden、2026-12-22)
 
 - x64 の最初のスレッドは、RCX が PEB、RDX が入口の番地、RSP が 16 の倍数より 8 小さく、フラグ 0x246、x87 の制御語 0x27F、MXCSR 0x1F80 で入口に着く (guest/x64call.golden の entry.*)。
@@ -824,6 +831,8 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
   `.` か `..` の名前は現在の所からだけ。中にディレクトリを含む名前は並びの全てで探す。
 - WideCharToMultiByte の既定の変換 (1252) は、表に無い文字の一部を似た文字のバイトにする (U+0100 は `A`)。全ての単位の表は
   guest/bestfit.golden で、他は `?`。組のサロゲートは `?` 二つ。user32 の CopyAcceleratorTableA でも、全ての単位で同じ結果になる。
+- 1252 の変換 (guest/western.golden、CI の Windows): 旗の決まりは 932 と同じ。U+0080〜U+009F のうち 1252 に文字のある所と代用の単位は既定の文字。文字の無いバイト 81・8D・8F・90・9D は同じ値の単位と行き来し、MB_ERR_INVALID_CHARS でも誤りにならない。
+  MB_COMPOSITE は 60 個の文字を基底の文字と記号に分ける (Unicode では分かれない Ø・ø も O・o と U+0338 になる)。
 
 ## 関数の入口の機械語 (guest/apistub.golden、808、2026-12-21、体験版 0b71)
 

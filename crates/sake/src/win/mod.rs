@@ -107,6 +107,7 @@ pub mod windowscodecs;
 pub mod winmm;
 pub(crate) mod win16;
 mod win64;
+mod word;
 
 use std::collections::{BTreeMap, BTreeSet};
 

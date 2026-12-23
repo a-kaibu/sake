@@ -165,10 +165,22 @@ pub(super) fn preferred((a, near): (Drawn, Judged), (b, far): (Drawn, Judged)) -
 /// 篩型で絞らない: 頼まれる値はどの値でも (折り返して計算する)
 #[flux_rs::spec(fn(&FamilyRow, Shape) -> Option<Look>)]
 pub(super) fn first_match(family: &'static FamilyRow, wanted: Shape) -> Option<Look> {
+    first_of(family, family.real, wanted)
+}
+
+/// 家族 `family` の模倣していない書体の一部 `fonts` (もとの並びの順) から、[`first_match`] の順に選ぶ。
+///
+/// # 契約
+/// - 拒む: `fonts` が空なら `None`
+/// - 後: [`first_match`] の規則で残ったもの @test(sake::guests dwfall::the_default_host_matches_windows) @test(sake::guests dwmatch::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 頼まれる値はどの値でも (折り返して計算する)
+#[flux_rs::spec(fn(&FamilyRow, &[&FontRow], Shape) -> Option<Look>)]
+pub(super) fn first_of(family: &FamilyRow, fonts: &[&'static FontRow], wanted: Shape) -> Option<Look> {
     let arrow = wanted.arrow();
     let slanted = family.fonts.iter().any(|font| font.simulations & OBLIQUE != 0);
     let (mut order, mut last) = (Vec::new(), Vec::new());
-    for row in family.real {
+    for row in fonts {
         let drawn = row.shape.drawn(wanted);
         if slanted && drawn.simulations & OBLIQUE != 0 {
             last.push((*row, drawn));
