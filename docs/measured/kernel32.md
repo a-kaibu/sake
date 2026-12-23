@@ -249,6 +249,11 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
   開いていれば (書き手でも) 上書きできる。FILE_ATTRIBUTE_TEMPORARY は元から先へ移り、在った先のものも残る。
 - 808 の Remote Control から guest を動かすのは auto mode が止めた (2026-12-21)。第二回・第三回は PR の windows ジョブ (windows-2025) の出力。
 
+## OutputDebugStringA (guest/dbgstra.golden・dbgstrb.golden、CI の windows-2025、2026-12-22、masu の移植)
+
+- OutputDebugStringW と同じく、普通の文字列・空の文字列・NULL・4 KiB より長い文字列で戻り、最後のエラーは変わらない。終わりの 0 まで読めない文字列は呼び出し元の連なりのハンドラが 0xC0000005 を見る。
+- ベクタ化されたハンドラが見る例外は 0x40010006 の一つだけで、番地は渡した文字列そのもの (写しではない)。NULL は長さ 1 の空の文字列で、番地は NULL でない。続けると答えると続ける時のハンドラが呼ばれて関数が戻る。
+
 ## OutputDebugStringW (guest/dbgstrw.golden・dbgstrv.golden、808、2026-12-21、体験版 9e38)
 
 - デバッガの付いていないプロセスでは、普通の文字列・空の文字列・NULL・4 KiB より長い文字列のどれでも最後のエラーを変えずに戻り、FS:[0] の連なりのハンドラは例外を見ない。

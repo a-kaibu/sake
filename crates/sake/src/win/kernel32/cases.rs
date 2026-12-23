@@ -50,7 +50,7 @@ cases! {
         DeleteWaitedCriticalSection = "スレッドが待っているクリティカルセクションの削除",
         DirectoryAsDatafile = "ディレクトリをデータファイルとして読み込む",
         DiscardedMoveableBlock = "捨てた動かせるブロック",
-        DebugStringMemory = "ヒープが尽きたときの OutputDebugStringW の文字列",
+        DebugStringMemory = "ヒープが尽きたときの OutputDebugStringA・OutputDebugStringW の文字列",
         DosDeviceName = "DOS のデバイスの名前",
         DriveOtherThanC = "C: 以外のドライブ",
         DriveNameUnmeasured = "ドライブを指す名前の、Windows で測っていない形 (区切り二つで始まる `\\\\?\\C:\\`・`\\\\.\\C:\\` の他)",

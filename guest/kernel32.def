@@ -336,6 +336,7 @@ OpenMutexW@12
 OpenProcess@12
 OpenSemaphoreA@12
 OpenThread@12
+OutputDebugStringA@4
 OutputDebugStringW@4
 PeekNamedPipe@24
 PostQueuedCompletionStatus@16

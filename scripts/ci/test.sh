@@ -28,11 +28,12 @@ case "$part" in
     product) packages=(--workspace --exclude sake-lint) ;;
     *) echo 'usage: scripts/ci/test.sh [lint|product]' >&2; exit 2 ;;
 esac
-# 走らせる試験の行、絞り込みの引数、走らせる doctest の crate。作る crate と試験の binary は packages に入れる。変えた所だけのときは、
+# 走らせる試験の行、絞り込みの引数、作り方の引数 (どの cargo にも同じものを渡す。違うと sake をもう一度作る)、走らせる doctest の crate。作る crate と試験の binary は packages に入れる。変えた所だけのときは、
 # 単体試験 (lib) と名前のある binary (test) の二組を順に作って走らせる。
 listed="docs/tests.txt"
 groups=(whole)
 filters=()
+profile=()
 documented=("${packages[@]}")
 if [[ -n "${CHECK_BASE:-}" && "$part" == product ]]; then
     chosen="target/chosen"
@@ -40,6 +41,10 @@ if [[ -n "${CHECK_BASE:-}" && "$part" == product ]]; then
     listed="$chosen/tests.txt"
     # sake の単体試験は、sake のライブラリの中に作って一度にコンパイルする (crates/sake-unit)。
     export RUSTC_WRAPPER="$PWD/scripts/ci/rustc-parallel.sh"
+    # 変えた所の作り直しでは、LLVM が sake を最適化するのが一番長い (PR 370 で全体 42 秒のうち 24 秒)。LLVM の最適化を外し、小さい関数の展開だけを
+    # rustc がする (rustc-parallel.sh)。作り直しは 42 秒から 22 秒になり、試験は 200 本で 35 秒から 55 秒になる。選ぶ試験は多くの PR で 150 本より
+    # 少ない。全ての試験を走らせる毎朝の run は最適化する。
+    profile=(--config 'profile.test.package.sake.opt-level=0')
     groups=()
     for group in lib test; do
         if [[ -s "$chosen/$group.packages" ]]; then groups+=("$group"); fi
@@ -81,7 +86,7 @@ take() {
 }
 for group in "${groups[@]}"; do
     take "$group"
-    cargo nextest run "${packages[@]}" --locked --no-run
+    cargo nextest run "${packages[@]}" --locked --no-run "${profile[@]}"
 done
 junit="target/nextest/ci/junit.xml"
 results=()
@@ -91,7 +96,7 @@ for group in "${groups[@]}"; do
     take "$group"
     # 今回の nextest が新しく作った結果だけを読む。
     rm -f -- "$junit" "$junit.$group"
-    cargo nextest run "${packages[@]}" --locked --profile ci "${filters[@]}" || failed=$?
+    cargo nextest run "${packages[@]}" --locked --profile ci "${profile[@]}" "${filters[@]}" || failed=$?
     if [[ -f "$junit" ]]; then
         mv -- "$junit" "$junit.$group"
         results+=("$junit.$group")
@@ -100,7 +105,7 @@ done
 elapsed=$((SECONDS - started))
 if [[ "$failed" -ne 0 ]]; then exit "$failed"; fi
 if [[ "${#documented[@]}" -gt 0 ]]; then
-    cargo test "${documented[@]}" --locked --doc
+    cargo test "${documented[@]}" --locked --doc "${profile[@]}"
 fi
 
 read -r tests skipped < <(python3 -I - "${results[@]}" <<'PY'

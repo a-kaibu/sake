@@ -218,6 +218,9 @@ impl WinError {
 
     /// ERROR_INVALID_USER_BUFFER (カーネルが中身を読めなかったバッファ)
     const INVALID_USER_BUFFER: WinError = WinError(1784);
+    /// CryptStringToBinaryW が CRYPT_STRING_ANY の文字列をバイトのまま写すのを断る値 (メモリに触れて失敗したのではない。
+    /// guest/cryptdec.golden)。番地に触れられなかった関数は [`WinError::of_buffer`] を使う
+    pub const RAW_WIDE_REFUSED: WinError = WinError::INVALID_USER_BUFFER;
 
     /// ゲストのバッファに触れられなかった関数の最後のエラー。向き `side` で値が違う (guest/lfile.golden の lread.untouchable と
     /// writefile) ので、呼び手は必ず向きを言う。
