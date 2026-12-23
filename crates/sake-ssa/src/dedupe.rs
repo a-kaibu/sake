@@ -112,25 +112,25 @@ pub fn dedupe_loads_changed<M: Isa>(block: &Block<M>) -> Option<Block<M>> {
 }
 
 /// 作用列に重複しうる読み出しがあるか。検査前の軽い判定なので、LOCK は無視し、
-/// 小さい表で追えなくなった場合も真にする。偽なら、元の検査後の走査でも除く読み出しはない。
+/// 読み出しの番地と幅を 64 ビットの表に混ぜる。衝突は真になるが、同じ読み出しを逃さない。
+/// 偽なら、元の検査後の走査でも除く読み出しはない。
 fn possibly_repeated_read<E: Action>(effects: &[E]) -> bool {
-    const SMALL: usize = 2;
-    let mut known = [None::<Read>; SMALL];
-    let mut used = 0usize;
+    let mut seen = 0u64;
     for effect in effects {
         if let Some(read) = effect.read() {
-            if known.iter().take(used).any(|slot| *slot == Some(read)) {
+            let mix = read.addr.0.wrapping_mul(0x9E37_79B9).wrapping_add(read.bytes.wrapping_mul(0x85EB_CA6B));
+            let bit = 1u64 << (mix >> 26);
+            if seen & bit != 0 {
                 return true;
             }
-            let Some(slot) = known.get_mut(used) else { return true };
-            *slot = Some(read);
-            used = used.saturating_add(1);
+            seen |= bit;
         } else if effect.writes_memory() {
-            used = 0;
+            seen = 0;
         }
     }
     false
 }
+
 
 /// 読み出しを除いた後の作用の新しい番号。新しい番号はここだけが作る。
 struct Renumber {
@@ -202,7 +202,7 @@ impl Renumber {
 mod tests {
     use super::*;
 
-    /// 小さい表の上限、異なる幅・番地、書き込みで忘れる境界。
+    /// 64 個の欄の衝突、異なる幅・番地、書き込みで忘れる境界。
     #[test]
     fn preflight_only_skips_impossible_repeats() {
         use crate::ir::Effect;
@@ -215,7 +215,16 @@ mod tests {
         assert!(!possibly_repeated_read(&[load(0), store, load(0)]));
         assert!(possibly_repeated_read(&[load(0), store, load(0), load(0)]));
         assert!(!possibly_repeated_read(&[load(0), load(1)]));
-        assert!(possibly_repeated_read(&[load(0), load(1), load(2)]));
+        assert!(!possibly_repeated_read(&[load(0), load(1), load(2)]));
+        // 65 個の異なる番地は必ず衝突する。衝突は詳しい検査を呼ぶだけで、読み出しの除去を決めない。
+        let many: Vec<_> = (0..65).map(load).collect();
+        assert!(possibly_repeated_read(&many));
+        for n in 0..64 {
+            let mut effects: Vec<_> = (0..n).map(load).collect();
+            assert!(!possibly_repeated_read(&[load(n), store, load(n)]));
+            effects.extend([load(n), load(n)]);
+            assert!(possibly_repeated_read(&effects));
+        }
     }
 
     /// 小さい除去の全組合せを、従来の先頭から数える方法と照合する。
