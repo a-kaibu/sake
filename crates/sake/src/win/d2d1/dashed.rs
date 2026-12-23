@@ -203,7 +203,7 @@ impl Tracer<'_> {
     fn begin(edge: &Edge, span: &Span, dot: Option<[Double; 2]>) -> (Way, Way) {
         let [cut, _] = span.cuts;
         let zero = Double::ZERO;
-        if let (Some([from, _]), Some(curve)) = (dot, edge.curve) {
+        if let Some(curve) = edge.curve && let Some([from, _]) = dot {
             return (edge.point_after(from), edge.heading_after(curve, from));
         }
         let heading = if !edge.advances() {
