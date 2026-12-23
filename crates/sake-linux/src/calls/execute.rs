@@ -72,13 +72,6 @@ fn reader(code: &[u8]) -> Option<Reader> {
 }
 
 /// ゲストの文字列を、終わりの 0 のある形にする。
-///
-/// # 契約
-/// - 前: 途中に 0 は無い @caller
-/// - 拒む: 途中に 0 があれば内部の状態の誤り
-/// - 後: 同じ文字列
-///
-/// 篩型で絞らない: どの文字列でも
 #[flux_rs::spec(fn(Vec<u8>) -> Result<CString, Failure>)]
 fn owned(text: Vec<u8>) -> Result<CString, Failure> {
     CString::new(text).map_err(|_| state("0 までを読んだ文字列の途中に 0 がある").into())

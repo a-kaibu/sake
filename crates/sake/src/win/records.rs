@@ -47,9 +47,6 @@ struct Record<T, O> {
 
 impl<T, O: Copy> Record<T, O> {
     /// 終わっていてハンドルも無い。
-    ///
-    /// # 契約
-    /// - 後: スレッドが終わっていてハンドルも無ければ真
     const fn finished(&self) -> bool {
         self.thread.is_none() && self.handles == 0
     }
@@ -73,11 +70,6 @@ pub(super) struct Records<T, O> {
 
 impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// 記録が無く、`first` から ID を渡す。
-    ///
-    /// # 契約
-    /// - 後: 記録も取りやめたスレッドも無く、次に渡す ID は `first`、割り当ては [`Placement::START`]
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(u32) -> Records<T, O>)]
     pub(super) const fn new(first: u32) -> Records<T, O> {
         Records { by_id: BTreeMap::new(), next_id: first, discarded: BTreeSet::new(), fresh: Placement::START, life: Lifespan { created: 0, exited: 0, spent: 0 } }
@@ -132,12 +124,6 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     }
 
     /// `id` の記録の、動いている kome のスレッド。
-    ///
-    /// # 契約
-    /// - 拒む: 記録が無ければ `None`
-    /// - 後: 記録があってスレッドが動いていればそのスレッド、そうでなければ `None`
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, u32) -> Option<T>)]
     pub(super) fn thread(&self, id: u32) -> Option<T> {
         self.by_id.get(&id).and_then(|record| record.thread)
@@ -376,13 +362,6 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     }
 
     /// 終わっていてハンドルも無い `id` の記録を消し、その終了の資源を返す。
-    ///
-    /// # 契約
-    /// - 拒む: まだ動いているかハンドルが残っていれば `None` (記録を残す)
-    /// - 後: 終わっていてハンドルも無ければ記録を消して終了の資源を返す
-    /// - 変える: self.by_id
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Option<O>)]
     fn sweep(&mut self, id: u32) -> Option<O> {
         if self.by_id.get(&id).is_some_and(Record::finished) { self.by_id.remove(&id).map(|record| record.exit) } else { None }

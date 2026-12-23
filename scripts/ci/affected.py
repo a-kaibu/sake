@@ -973,13 +973,15 @@ def main(argv):
         case ["jobs", base]:
             import kani
             change = Change(base) if base else None
+            every = kani.harnesses(ROOT)
             tests = select_tests(change, read_map(ROOT / TEST_MAP)) if change else None
-            proofs = select_proofs(change, read_map(ROOT / KANI_MAP), kani.harnesses(ROOT)) if change else None
+            proofs = select_proofs(change, read_map(ROOT / KANI_MAP), every) if change else None
             for name, wanted in jobs(change, tests, proofs).items():
                 print(f"{name}={'true' if wanted else 'false'}")
             # 継続ベンチで動かす体験版 (scripts/ci/trial_bench.py chosen の <選ぶ体験版>)。
             print(f"chosen-trials={'ALL' if change is None else ' '.join(sorted(trials(change)))}")
             print(f"chosen-stages={'ALL' if change is None else ' '.join(sorted(stages(change)))}")
+            print(f"kani-shares={json.dumps(kani.shares(len(every if proofs is None else proofs)))}")
             shown = {"試験": tests, "証明": proofs}
             print("、".join(f"{what} {'全て' if some is None else f'{len(some)} 件'}" for what, some in shown.items()), file=sys.stderr)
         case _:

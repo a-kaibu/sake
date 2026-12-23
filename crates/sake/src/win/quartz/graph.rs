@@ -90,9 +90,6 @@ const fn wanted(iid: [u8; 16]) -> Result<Wanted, QuartzCase> {
 }
 
 /// `face` の仮想関数の表。
-///
-/// # 契約
-/// - 後: 面ごとの表
 const fn interface(face: Face) -> &'static Interface {
     match face {
         Face::Builder => &IGRAPHBUILDER,

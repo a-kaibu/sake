@@ -264,10 +264,6 @@ pub fn recorded_run(scenario: Scenario) -> Result<Profile, String> {
 }
 
 /// 表の一行を足す。
-///
-/// # 契約
-/// - 後: (scenario, name) の値を value にする
-/// - 変える: table
 fn put(table: &mut Table, scenario: &str, name: &str, value: u64) {
     table.insert((scenario.to_owned(), name.to_owned()), value);
 }

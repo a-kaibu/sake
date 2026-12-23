@@ -37,29 +37,14 @@ pub(in crate::win) enum Blend {
 /// 混ぜ方を持つ筆の種類。
 pub(super) trait Blended: Kind {
     /// 混ぜ方。
-    ///
-    /// # 契約
-    /// - 後: 読む関数が答える混ぜ方
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&Self) -> &Blend)]
     fn blend(&self) -> &Blend;
     /// 混ぜ方を `blend` に替える。
-    ///
-    /// # 契約
-    /// - 後: 混ぜ方だけが替わる
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&mut Self, Blend))]
     fn set_blend(&mut self, blend: Blend);
 }
 
 /// ゲストの渡した並びの数 `count` (INT)。
-///
-/// # 契約
-/// - 拒む: 0 以下なら `None`
-/// - 後: 1 以上の数
 #[flux_rs::spec(fn(i32) -> Option<usize{v: v > 0}>)]
 fn some_pairs(count: i32) -> Option<usize> {
     match usize::try_from(count) {
@@ -95,12 +80,6 @@ impl Blend {
     }
 
     /// 係数のビット列と位置の並び `pairs` の混ぜ方。
-    ///
-    /// # 契約
-    /// - 拒む: [`Blend::of_factors`] の拒むもの
-    /// - 後: [`Blend::of_factors`] の答え
-    ///
-    /// 篩型で絞らない: 係数はゲストの値でどの値でも
     #[flux_rs::spec(fn(Vec<(u32, Real)>) -> Result<Blend, Status>)]
     pub(super) fn of_factor_words(pairs: Vec<(u32, Real)>) -> Result<Blend, Status> {
         Blend::of_factors(pairs.into_iter().map(|(factor, place)| (Real::from_bits(factor), place)).collect())
@@ -168,12 +147,6 @@ impl Blend {
     }
 
     /// 色の並び。
-    ///
-    /// # 契約
-    /// - 拒む: 色の並びを持たなければ `None`
-    /// - 後: 色と位置の並び
-    ///
-    /// 篩型で絞らない: 色はゲストの値でどの値でも
     #[flux_rs::spec(fn(&Self) -> Option<&[(u32, Real)]>)]
     pub(super) fn colors(&self) -> Option<&[(u32, Real)]> {
         match self {
@@ -359,9 +332,6 @@ pub(super) struct Pairs {
 
 impl Pairs {
     /// 何も書かずに `status` を返す答え。
-    ///
-    /// # 契約
-    /// - 後: 二つの並びは空
     const fn none(status: Status) -> Pairs {
         Pairs { status, values: Vec::new(), places: Vec::new() }
     }

@@ -154,12 +154,6 @@ impl Expander {
     }
 
     /// 字句 `tokens` を、次に読み直す。
-    ///
-    /// # 契約
-    /// - 後: 読み終えた並びは取り除いてから足す
-    /// - 変える: self.lists
-    ///
-    /// 篩型で絞らない: 字句はどの値でも
     #[flux_rs::spec(fn(&mut Self, Rc<[Token]>, bool))]
     fn feed(&mut self, tokens: Rc<[Token]>, made: bool) {
         while self.lists.pop_if(|list| list.at >= list.tokens.len()).is_some() {}
@@ -167,13 +161,6 @@ impl Expander {
     }
 
     /// 読み直す字句の次のもの。
-    ///
-    /// # 契約
-    /// - 拒む: 残っていなければ `None`
-    /// - 後: 後ろの並びから順に読む
-    /// - 変える: self.lists, self.made, self.edge
-    ///
-    /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&mut Self) -> Option<Token>)]
     fn again(&mut self) -> Option<Token> {
         while let Some(list) = self.lists.last_mut() {
@@ -260,12 +247,6 @@ impl Expander {
     }
 
     /// 次に読み直す字句。
-    ///
-    /// # 契約
-    /// - 拒む: 残っていなければ `None`
-    /// - 後: 読んだことにしない
-    ///
-    /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&Self) -> Option<Token>)]
     fn peek(&self) -> Option<Token> {
         self.lists.iter().rev().find_map(|list| list.tokens.get(list.at)).copied()

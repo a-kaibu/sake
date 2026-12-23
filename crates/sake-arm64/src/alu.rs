@@ -132,11 +132,6 @@ pub const fn logical_immediate(size: Size, n: bool, immr: u32, imms: u32) -> Opt
 }
 
 /// `value` を `amount` だけ左へずらす (64 以上なら 0)。
-///
-/// # 契約
-/// - 後: ずらした値 (64 以上なら 0)
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値もありうる
 #[flux_rs::spec(fn(u64, u32) -> u64)]
 const fn shift_out(value: u64, amount: u32) -> u64 {
     match value.checked_shl(amount) {
@@ -280,11 +275,6 @@ pub const fn crc32(poly: CrcPoly, width: MemSize, crc: u32, value: u64) -> u32 {
 }
 
 /// 反転した CRC の割り算を `count` ビット進める。
-///
-/// # 契約
-/// - 後: `state` を多項式 `poly` で `count` ビットだけ割り進めた余り
-///
-/// 篩型で絞らない: 余りはビットの並びで、どの値もありうる
 #[flux_rs::spec(fn(u32, u32, u32) -> u32)]
 const fn crc_bits(poly: u32, mut state: u32, count: u32) -> u32 {
     let mut left = count;

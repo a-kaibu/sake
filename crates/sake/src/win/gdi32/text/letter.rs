@@ -75,11 +75,6 @@ pub(in crate::win) struct Row {
 
 impl Row {
     /// 右に `right`、下に `down` 画素だけ動かした行。
-    ///
-    /// # 契約
-    /// - 後: 濃さは同じ
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (溢れは止める)
     #[flux_rs::spec(fn(&Self, i64, i64) -> Row)]
     pub(in crate::win) fn moved(&self, right: i64, down: i64) -> Row {
         Row { row: self.row.saturating_add(down), left: self.left.saturating_add(right), depths: self.depths.clone() }
@@ -216,9 +211,6 @@ pub(in crate::win) fn plate(rows: &[Row]) -> Option<Vec<Row>> {
 
 impl Sized<'_> {
     /// 縦と横の em の画素の数。
-    ///
-    /// # 契約
-    /// - 後: どちらも同じ
     const fn square(&self) -> Ppem {
         Ppem { wide: self.ppem, tall: self.ppem }
     }
@@ -405,34 +397,18 @@ impl Sized<'_> {
 }
 
 /// 上向きの標本の行 `row` の、下向きの番号。
-///
-/// # 契約
-/// - 後: 基線のすぐ上が -1、すぐ下が 0
-///
-/// 篩型で絞らない: 番号はどの値でも (溢れは止める)
 #[flux_rs::spec(fn(i64) -> i64)]
 const fn under(row: i64) -> i64 {
     row.saturating_neg().saturating_sub(1)
 }
 
 /// 上向きの行の範囲 [始まり, 終わり) の、下向きの範囲。
-///
-/// # 契約
-/// - 後: 同じ行を逆の順に
-///
-/// 篩型で絞らない: 番号はどの値でも (溢れは止める)
 #[flux_rs::spec(fn((i64, i64)) -> (i64, i64))]
 const fn downward((from, to): (i64, i64)) -> (i64, i64) {
     (to.saturating_neg(), from.saturating_neg())
 }
 
 /// 命令を実行した輪郭 `hinted` の、一画素に (横, 縦) `samples` の標本。
-///
-/// # 契約
-/// - 拒む: [`raster`] の拒む輪郭なら [`Unreadable`]
-/// - 後: 輪郭が無ければ `None`
-///
-/// 篩型で絞らない: 標本の数はどの値でも (走査するだけ)
 #[flux_rs::spec(fn(&Hinted, (i64, i64)) -> Result<Option<Raster>, Unreadable>)]
 fn drawn(hinted: &Hinted, samples: (i64, i64)) -> Result<Option<Raster>, Unreadable> {
     if hinted.contours.is_empty() { Ok(None) } else { raster(&hinted.contours, samples, hinted.dropout).map(Some).ok_or(Unreadable) }

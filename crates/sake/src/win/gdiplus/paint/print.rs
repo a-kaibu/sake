@@ -91,12 +91,6 @@ fn returned(format: PixelFormat, value: u64) -> u64 {
 
 impl Pigment {
     /// 色 `color` の、コントラスト `contrast` の描き方。
-    ///
-    /// # 契約
-    /// - 拒む: コントラストが 12 より大きければ `None`
-    /// - 後: その表
-    ///
-    /// 篩型で絞らない: 色はゲストの値でどの値でも
     #[flux_rs::spec(fn(u32, u32) -> Option<Pigment>)]
     fn of(color: u32, contrast: u32) -> Option<Pigment> {
         let at = host_len(contrast);

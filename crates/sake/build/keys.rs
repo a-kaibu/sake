@@ -74,10 +74,6 @@ fn names(golden: &str) -> Result<String, String> {
 }
 
 /// guest/keynames.golden から `SCAN_KEYS`・`KEY_SCANS`・`CHAR_KEYS`・`KEY_NAMES` を作る。
-///
-/// # 契約
-/// - 拒む: 欠けた行、順でない符号、種類の間で食い違う答え、長さの違う名前なら `Err`
-/// - 後: 四つの表の Rust のソース
 pub fn generate(golden: &str) -> Result<String, String> {
     let [plain, generics, sided, prefixed] = ["map.0=", "map.1=", "map.3=", "map.4="].map(|prefix| pairs(golden, prefix));
     let (plain, generics, sided, prefixed) = (plain?, generics?, sided?, prefixed?);

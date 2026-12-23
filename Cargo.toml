@@ -16,8 +16,6 @@ libm = "0.2.16"
 # kome は revision を固定して使う。更新するときは scripts/ci/test.sh (縦断シナリオを含む) を通す。
 # sake-lint の kome-pinned が、ここ以外で kome を指定していないことを確かめる。
 kome = { git = "https://github.com/komodaru/kome", rev = "0be5d06535e6d81711f72904e4c38da6f59ffe55" }
-# 契約の解析 (sake-lint だけが使う開発用の crate)。kome と同じ revision。
-kome-contract = { git = "https://github.com/komodaru/kome", rev = "0be5d06535e6d81711f72904e4c38da6f59ffe55" }
 sake-isa = { path = "crates/sake-isa" }
 sake-unit-macros = { path = "crates/sake-unit-macros" }
 linkme = "0.3.40"
@@ -113,9 +111,9 @@ let_underscore_must_use = "deny"
 # 浮動小数の式を融合積和 (mul_add) や近似の関数に書き換えると丸めが変わり、Windows 実機と同じビットにならない。
 suboptimal_flops = "allow"
 imprecise_flops = "allow"
-# 文書は日本語の契約 (kome-contract が読む `@test(..)` など)。英字の語を `` で囲むと契約の書式が壊れる。
+# 文書は日本語 (`@test(..)` などの印を含む)。英字の語を `` で囲まない。
 doc_markdown = "allow"
-# 失敗の文書は契約の「拒む」「失敗」の行に書き、sake-lint の contracts がそれを確かめる。
+# 失敗の文書は、要る所だけ書く (docs/contracts.md)。
 missing_errors_doc = "allow"
 # 文字列への書き足しは write! だと Result を返し、let_underscore_must_use で捨てられない。push_str(&format!(..)) が失敗の無い書き方。
 format_push_string = "allow"
@@ -129,7 +127,7 @@ or_fun_call = "allow"
 assert_is_empty = "allow"
 # pub(crate) は「crate の中だけ」という意図を書く。非公開のモジュールの中でも pub に縮めない。
 redundant_pub_crate = "allow"
-# 列挙の腕や一覧は型の名前で書く (`Phase::Run`)。sake-lint と kome-contract は型の名前で腕・一覧・欄を照らし合わせる。
+# 列挙の腕や一覧は型の名前で書く (`Phase::Run`)。sake-lint は型の名前で腕・一覧・欄を照らし合わせる。
 use_self = "allow"
 # API のハンドラは api! の表の型 (引数は組、答えは Result<Reply, End>) に揃える。組を配列にして共通の関数へ渡すのも、失敗しないハンドラが Result を返すのもこの形のため。
 tuple_array_conversions = "allow"
@@ -260,7 +258,4 @@ opt-level = 2
 [profile.test.package.serde]
 opt-level = 2
 [profile.test.package.serde_core]
-opt-level = 2
-# 契約の解析 (kome の kome-contract に移した) も壊し方ごとに全ての関数を読み直す。
-[profile.test.package.kome-contract]
 opt-level = 2

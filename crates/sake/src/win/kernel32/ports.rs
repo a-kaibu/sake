@@ -342,12 +342,6 @@ pub(in crate::win) fn thread_exited(kernel32: &mut Kernel32, process: ProcessId,
 }
 
 /// ポート `port` の空いた所に来たスレッド `woken` を起こす。
-///
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: `woken` の合図を立て、ポートの合図を残った知らせに合わせる
-/// - 変える: env
-/// - 失敗: 変えうる env — 起こす途中で止まる
 #[flux_rs::spec(fn(&Kernel32, ProcessId, &mut Env, PortKey, &[ThreadId]) -> Result<(), End>)]
 fn announce(kernel32: &Kernel32, process: ProcessId, env: &mut Env<'_>, port: PortKey, woken: &[ThreadId]) -> Result<(), End> {
     wake(kernel32, process, env, woken)?;

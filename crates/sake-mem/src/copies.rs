@@ -48,11 +48,6 @@ struct Image {
 
 impl Image {
     /// `index` 番目のページがまだ書いていない写しか。
-    ///
-    /// # 契約
-    /// - 後: そのページのビットが立っているか (表の外は偽)
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&Self, usize) -> bool)]
     fn has(&self, index: usize) -> bool {
         self.unwritten.get(index / 64).is_some_and(|word| word >> (index % 64) & 1 != 0)
@@ -136,11 +131,6 @@ impl Copies {
 }
 
 /// イメージの表が覚えられるページの数 (ビットの数)。
-///
-/// # 契約
-/// - 後: ビットの並びの長さの 64 倍 (上限で止まる)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&Image) -> u32)]
 fn pages(image: &Image) -> u32 {
     u32::try_from(image.unwritten.len().saturating_mul(64)).unwrap_or(u32::MAX)

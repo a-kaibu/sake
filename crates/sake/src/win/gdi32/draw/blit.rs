@@ -9,13 +9,7 @@ use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::gdi32::Gdi;
 
-/// # 契約
-/// - 拒む: 転送元を使う ROP、DC でない、負の大きさ、`fill` の拒むものは `End`
-/// - 後: 論理の矩形を選んだブラシと ROP で塗って TRUE
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — `fill` に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 論理の矩形を選んだブラシと ROP で塗って TRUE。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn pat_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, rop): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "PatBlt";
@@ -41,15 +35,6 @@ pub(super) struct BlitInput {
 }
 
 /// ブリット系の転送の入り口の処理: 面と矩形とパターンを作り、白黒と色の組を決める。
-///
-/// # 契約
-/// - 前: `args` は [転送先の DC, x, y, 幅, 高さ, 転送元の DC, 転送元の x, 転送元の y]
-/// - 拒む: DC でない、負の大きさ、DC でない転送元、`pattern` と [`mix_of`] の拒むものなら `End`
-/// - 後: 転送先と転送元の面と、矩形と、転送元の位置のずらしと、パターン
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&Ctx<Gdi>, &str, [u32; 8], bool) -> Result<BlitInput, End>)]
 pub(super) fn blit_input(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, args: [u32; 8], use_pattern: bool) -> Result<BlitInput, End> {
     let [dc, x, y, width, height, source_dc, source_x, source_y] = args;
@@ -90,14 +75,6 @@ pub(in crate::win::gdi32) fn bit_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, widt
 }
 
 /// BitBlt 系の入り口: ROP の番号を読み、入力を用意し、転送元を使わない番号なら塗りつぶす。
-///
-/// # 契約
-/// - 拒む: `blit_input`・`fill` の拒むもの
-/// - 後: 転送元を使う番号なら番号と入力。使わない番号なら塗りつぶして `None` (呼び出し側は TRUE で返る)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, [u32; 8]) -> Result<Option<(u8, BlitInput)>, End>)]
 pub(super) fn blit_entry(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, rop: u32, args: [u32; 8]) -> Result<Option<(u8, BlitInput)>, End> {
     let code = rop_code(rop);
@@ -111,14 +88,6 @@ pub(super) fn blit_entry(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, rop: u32
 }
 
 /// 転送の矩形の並びごとに、転送元の画素を全て読んだ並び (書くのは呼び出し側)。
-///
-/// # 契約
-/// - 拒む: 転送元のビットマップの外を含む転送、`source_pixels` の拒むものなら `End`
-/// - 後: clip と重なる矩形ごとに、その矩形と、`shift` だけずらした転送元の画素を転送先の形式にして全て読んだ並び
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Target, Area, (&Pixels, Mix, (i64, i64))) -> Result<Vec<(Area, Vec<u32>)>, End>)]
 pub(super) fn read_blit_parts(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, area: Area, (source, mix, (dx, dy)): (&Pixels, Mix, (i64, i64))) -> Result<Vec<(Area, Vec<u32>)>, End> {
     let mut parts = Vec::new();
@@ -133,15 +102,6 @@ pub(super) fn read_blit_parts(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, tar
 }
 
 /// 転送元の画素を ROP で転送先の clip と重なる矩形へ写す。
-///
-/// # 契約
-/// - 拒む: `source_pixels` の拒むもの、帯を読み書きできなければ `End`
-/// - 後: 転送元のビットマップの中に写る画素だけを、clip と重なる矩形ごとに、`shift` だけずらした転送元の画素を転送先の形式にして全て読み、ROP (パターン、転送元、転送先) の値で書く
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 転送元を読むために借りるか、前の矩形を書いた後で止まる
-/// - 順序: 転送元の全ての部分を読んでから、転送先の各部分を書く (同じ面で重なっても読んだ値を使う)
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Target, Area, (&Pixels, Mix, (i64, i64)), (u8, &Pattern)) -> Result<(), End>)]
 pub(super) fn blit(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, area: Area, (source, mix, (dx, dy)): (&Pixels, Mix, (i64, i64)), (code, pat): (u8, &Pattern)) -> Result<(), End> {
     // 転送元のビットマップの外に写る画素は描かない (guest/bmpmake.golden の copied)。
@@ -167,15 +127,6 @@ pub(super) fn blit(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Targe
 /// - マスクの白 (ビット 1) の画素は前景、他は背景の ROP で写す。位置は (mx+x, my+y) にずらす。マスクが NULL なら全ての画素が
 ///   前景 (guest/patshape.golden の others)。
 /// - 幅か高さが 0 か負でも TRUE、DC が NULL なら FALSE、色のマスクなら FALSE。マスクが NULL でも TRUE。
-///
-/// # 契約
-/// - 拒む: DC でない、転送元を使う ROP で DC でない転送元、白黒でないマスクの DIB、転送元のビットマップの外を含む転送、`source_pixels`・`pattern` の拒むもの、帯を読み書きできなければ `End`
-/// - 後: 測った規則で写して TRUE。幅か高さが 0 か負なら何もせず TRUE。DC が NULL、色のマスクなら FALSE
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 転送元を読むために借りるか、前の矩形を書いた後で止まる
-/// - 順序: 転送元の全ての部分を読んでから、転送先の各部分を書く (同じ面で重なっても読んだ値を使う)
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn mask_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, source_dc, source_x, source_y, mask, mx, my, rop): (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "MaskBlt";
@@ -240,13 +191,6 @@ pub(in crate::win::gdi32) fn mask_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, wid
 ///
 /// 伸縮する転送 (StretchBlt・PlgBlt) が何もしないで返す答え。DC が NULL なら FALSE、幅か高さが 0 か負なら
 /// 何もせず TRUE (実機で測った — guest/gdistr.golden の zero.width・neg.width)。
-///
-/// # 契約
-/// - 拒む: 失敗しない
-/// - 後: 何もしないならその答え、転送するなら `None`
-/// - 変える: なし
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (確かめるだけ)
 #[flux_rs::spec(fn(u32, u32, u32) -> Option<Reply>)]
 fn nothing_to_stretch(dc: u32, width: u32, height: u32) -> Option<Reply> {
     if dc == 0 {
@@ -255,14 +199,7 @@ fn nothing_to_stretch(dc: u32, width: u32, height: u32) -> Option<Reply> {
     (width.cast_signed() <= 0 || height.cast_signed() <= 0).then_some(Reply::Return(TRUE))
 }
 
-/// # 契約
-/// - 前: `points` に POINT の 3 つの並びがゲストのメモリにある
-/// - 拒む: DC でないハンドル、読めない points、マスクを使う転送、32 ビットでない面なら `End`
-/// - 後: 測った規則で写して TRUE。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 測った規則で写して TRUE。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn plg_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, source_dc, sx, sy, swidth, sheight, mask, _mx, _my): (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "PlgBlt";
@@ -482,15 +419,6 @@ const COLORONCOLOR: u32 = 3;
 /// - 縮小はモードで変わる: BLACKONWHITE (作ったとき) は画素の積 (AND)、WHITEONBLACK は和 (OR)、COLORONCOLOR は真ん中にいちばん近い画素を選ぶ。
 /// - COLORONCOLOR で一軸だけ 1 画素伸縮するときは末尾の画素を繰り返すか落とす (kikizake scale-x・scale-y)。
 /// - DC が NULL なら FALSE。幅か高さが 0 か負でも TRUE。
-///
-/// # 契約
-/// - 拒む: DC でない、転送元を使う ROP で DC でない転送元、転送元のビットマップの外を含む転送、4 より大きい伸縮の形、白黒と色の間の COLORONCOLOR でない伸縮、`source_pixels`・`pattern` の拒むもの、帯を読み書きできなければ `End`
-/// - 後: 測った規則で写して TRUE。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 転送元を読むために借りるか、前の矩形を書いた後で止まる
-/// - 順序: 転送元の矩形を全部読んでから転送先を書く
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn stretch_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, source_dc, source_x, source_y, swidth, sheight, rop): (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "StretchBlt";
@@ -548,13 +476,6 @@ pub(super) struct ScaledBlit<'a> {
 }
 
 /// 転送先の 1 画素に対応する転送元の区間を、一軸ずつ求める。
-///
-/// # 契約
-/// - 前: 0 ≦ at < dst
-/// - 拒む: 写像の計算が溢れれば `End`
-/// - 後: BLACKONWHITE・WHITEONBLACK の縮小では畳む区間、他では 1 画素の区間
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(i64, i64, i64, u32, bool) -> Result<std::ops::Range<i64>, End>)]
 pub(super) fn scaled_span(at: i64, src: i64, dst: i64, mode: u32, other_unscaled: bool) -> Result<std::ops::Range<i64>, End> {
     if matches!(mode, 1 | 2) && src > dst {
@@ -574,13 +495,6 @@ pub(super) fn scaled_span(at: i64, src: i64, dst: i64, mode: u32, other_unscaled
 }
 
 /// 転送先の一点に対応する色を求める。縮む方向ではモードに従って畳む。
-///
-/// # 契約
-/// - 前: 転送先の矩形内の点、転送元は上の行から幅 sw で並ぶ
-/// - 拒む: 座標または添字の計算が溢れたら `End`
-/// - 後: BLACKONWHITE は AND、WHITEONBLACK は OR、他は対応する一画素
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&ScaledBlit, u32, u32) -> Result<u32, End>)]
 pub(super) fn scaled_pixel(job: &ScaledBlit<'_>, px: u32, py: u32) -> Result<u32, End> {
     let col = i64::from(px).checked_sub(job.area.left).ok_or(state("画素の位置"))?;
@@ -614,13 +528,6 @@ pub(super) fn scaled_pixel(job: &ScaledBlit<'_>, px: u32, py: u32) -> Result<u32
 
 /// 伸縮の転送の核: 転送先の画素ごとに転送元を選び、ROP を適用する。
 /// `pixels` は転送元の矩形を上の行から並べたもの (幅 sw)。
-///
-/// # 契約
-/// - 前: `pixels` は sw × sh の並び、`target` は用意済み
-/// - 拒む: 帯を読み書きできなければ `End`
-/// - 後: 転送先の矩形を ROP で書く
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 帯を借りる
 pub(super) fn paint_scaled(ctx: &mut Ctx<'_, '_, Gdi>, job: &ScaledBlit<'_>) -> Result<(), End> {
     let ScaledBlit { target, area, pat, code, .. } = *job;
     for part in target.clip.intersect(area).areas() {

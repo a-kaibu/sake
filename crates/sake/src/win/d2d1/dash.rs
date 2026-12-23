@@ -172,9 +172,6 @@ struct Mark {
 
 impl Ruler<'_> {
     /// 輪郭の長さ。
-    ///
-    /// # 契約
-    /// - 後: 最後の線の終わりの位置。線が無ければ 0
     fn length(&self) -> Double {
         self.edges.last().map_or(Double::ZERO, |edge| edge.to)
     }

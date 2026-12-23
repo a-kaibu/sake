@@ -10,10 +10,6 @@ use crate::simd::{get, mask};
 use crate::state::{Cpu, Nzcv, Size};
 
 /// 命令を実行する (PC は変えない)。
-///
-/// # 契約
-/// - 後: 書き込み先・フラグ・FPSR が命令の結果
-/// - 変える: cpu
 #[flux_rs::spec(fn(&mut Cpu, Float))]
 pub(super) fn execute(cpu: &mut Cpu, inst: Float) {
     let mut env = Env { control: cpu.control, status: cpu.status };
@@ -88,9 +84,6 @@ pub(super) fn execute(cpu: &mut Cpu, inst: Float) {
 }
 
 /// 比べた答えのフラグ。
-///
-/// # 契約
-/// - 後: 小さければ N、等しければ Z と C、大きければ C、比べられなければ C と V
 #[flux_rs::spec(fn(Option<Ordering>) -> Nzcv)]
 const fn flags(order: Option<Ordering>) -> Nzcv {
     Nzcv::from_bits(match order {
@@ -102,12 +95,6 @@ const fn flags(order: Option<Ordering>) -> Nzcv {
 }
 
 /// 要素ごとの演算。`d` は書き込み先の元の要素。
-///
-/// # 契約
-/// - 後: 演算の値。起きた例外が積もる
-/// - 変える: env
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値もありうる
 #[flux_rs::spec(fn(FloatOp, Precision, (u64, u64, u64), &mut Env) -> u64)]
 fn binary(op: FloatOp, precision: Precision, (d, n, m): (u64, u64, u64), env: &mut Env) -> u64 {
     let sign = precision.sign();
@@ -134,12 +121,6 @@ fn binary(op: FloatOp, precision: Precision, (d, n, m): (u64, u64, u64), env: &m
 }
 
 /// 一つの要素だけで決まる演算。
-///
-/// # 契約
-/// - 後: 演算の値。起きた例外が積もる
-/// - 変える: env
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値もありうる
 #[flux_rs::spec(fn(FloatUnary, Precision, u64, &mut Env) -> u64)]
 fn unary(op: FloatUnary, precision: Precision, n: u64, env: &mut Env) -> u64 {
     let sign = precision.sign();

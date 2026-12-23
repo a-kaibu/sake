@@ -73,11 +73,6 @@ enum Disposition {
 
 impl Disposition {
     /// EAX の値の答え。
-    ///
-    /// # 契約
-    /// - 後: 0 から 3 はその答え、他は Invalid
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
     #[flux_rs::spec(fn(u32) -> Disposition)]
     const fn of(value: u32) -> Disposition {
         match value {
@@ -104,11 +99,6 @@ struct ExceptionRecord {
 
 impl ExceptionRecord {
     /// 引数の無い記録。
-    ///
-    /// # 契約
-    /// - 後: 番号 `code`、フラグ `flags`、前の記録 `record`、アドレス `address` で、引数の無い記録
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
     #[flux_rs::spec(fn(u32, u32, u32, u32) -> ExceptionRecord)]
     const fn plain(code: u32, flags: u32, record: u32, address: u32) -> ExceptionRecord {
         ExceptionRecord { code, flags, record, address, params: 0, info: [0; 15] }
@@ -145,9 +135,6 @@ impl ExceptionRecord {
     }
 
     /// 実行の終わり方に残す例外 (アクセス違反なら、引数の触れ方とアドレス)。
-    ///
-    /// # 契約
-    /// - 後: 番号とアドレス。アクセス違反で引数が二つ以上なら、その触れ方 (1 は書き、8 は実行、他は読み) とアドレス。SSE の例外で引数が二つ以上なら、二つ目の MXCSR
     const fn exception(&self) -> Exception {
         let [first, second, ..] = self.info;
         let detail = if self.params < 2 {
@@ -267,11 +254,6 @@ const BLOCK_POINTERS: u32 = 76;
 
 impl Block {
     /// 種類 `kind` の、記録 `record` と CONTEXT `context` の配送の始め。
-    ///
-    /// # 契約
-    /// - 後: ハンドラを呼ぶ段で、呼んでいる登録も入れ子も無く、巻き戻しの行き先が `target` の状態
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
     #[flux_rs::spec(fn(Kind, u32, u32, u32) -> Block)]
     const fn new(kind: Kind, record: u32, context: u32, target: u32) -> Block {
         Block { kind, stage: Stage::Handler, record, context, current: NO_HANDLER, nested: 0, dispatcher: 0, target, pointers: [record, context], frame: [0; 3], origin: 0, call: [0; 7] }
@@ -359,12 +341,6 @@ impl Block {
 }
 
 /// 32 ビットの語を順に並べたバイト列。
-///
-/// # 契約
-/// - 前: 語の数は `N / 4` @caller
-/// - 後: 語を小さい方から 4 バイトずつ並べた `N` バイト (語が足りなければ残りは 0)
-///
-/// 篩型で絞らない: 整数を受け取らず返さない (バイトへ並べるだけ)
 #[flux_rs::spec(fn<I>(I) -> [u8; _])]
 fn words_bytes<'a, const N: usize, I: Iterator<Item = &'a u32>>(words: I) -> [u8; N] {
     let mut out = [0u8; N];
@@ -375,11 +351,6 @@ fn words_bytes<'a, const N: usize, I: Iterator<Item = &'a u32>>(words: I) -> [u8
 }
 
 /// バイト列を 32 ビットの語に読む。
-///
-/// # 契約
-/// - 後: 4 バイトずつ小さい方から読んだ `M` 個の語 (バイトが足りなければ残りは 0)
-///
-/// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
 #[flux_rs::spec(fn(&[u8; N]) -> [u32; M])]
 fn bytes_words<const N: usize, const M: usize>(bytes: &[u8; N]) -> [u32; M] {
     let mut out = [0u32; M];

@@ -11,9 +11,7 @@ use sake_wasm::{TargetProfile, dispatch::Limits};
 #[path = "common/translate.rs"]
 mod translate;
 
-/// # 契約
-/// - 前: arguments は classexw の一文字の手順か、引数なし
-/// - 後: 参照実行器と強制した二つの Wasm 段で終了・入出力・ホストから見える結果を照合する
+/// 参照実行器と強制した二つの Wasm 段で終了・入出力・ホストから見える結果を照合する。
 #[cfg(test)]
 fn check(arguments: &str, expected: End, stdout: &[u8]) {
     let program = Program::exe(CLASSEXW).with_arguments(Arguments::new(arguments).unwrap());

@@ -38,13 +38,6 @@ pub(crate) struct Start {
 }
 
 /// 一つのコマンドを読む。`body` は番号と大きさの後のバイト列。
-///
-/// # 契約
-/// - 拒む: 欄が足りない、32 ビットのセグメント、始められないプラットフォーム、暗号化された内容、`/usr/lib/dyld` 以外の動的リンカ、`LC_MAIN` なら `Fault`
-/// - 後: コマンドの種類
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号はどの値でも (知らない番号は Other)
 #[flux_rs::spec(fn(u32, &[u8]) -> Result<Command, Fault>)]
 fn command(id: u32, body: &[u8]) -> Result<Command<'_>, Fault> {
     let has = |count: usize| if body.len() < count { Err(Fault::Commands) } else { Ok(()) };
@@ -76,9 +69,6 @@ fn command(id: u32, body: &[u8]) -> Result<Command<'_>, Fault> {
 }
 
 /// `LC_LOAD_DYLINKER` の名前が、ただ一つある動的リンカか。名前の位置はコマンドの先頭から数える。
-///
-/// # 契約
-/// - 後: 名前が 0 で終わる `/usr/lib/dyld` なら真
 #[flux_rs::spec(fn(&[u8]) -> bool)]
 fn linker(body: &[u8]) -> bool {
     let name = word(body, 0).and_then(|at| usize::try_from(at).ok()).and_then(|at| body.get(at.checked_sub(8)?..));
@@ -128,10 +118,6 @@ pub(crate) fn start(body: &[u8]) -> Result<Start, Fault> {
 }
 
 /// `x86_THREAD_STATE64` 一つの入口とレジスタ。欄は rax rbx rcx rdx rdi rsi rbp rsp r8 … r15 rip rflags cs fs gs の順。
-///
-/// # 契約
-/// - 拒む: `state` が短ければ `None`
-/// - 後: 欄の値
 #[flux_rs::spec(fn(&[u8]) -> Option<Start>)]
 fn registers(state: &[u8]) -> Option<Start> {
     let at = |index: usize| long(state, index.saturating_mul(8).saturating_add(8));

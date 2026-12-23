@@ -231,30 +231,17 @@ const fn interface(class: Class, face: Face) -> &'static Interface {
 }
 
 /// 方法 `api` を、その方法を持つオブジェクトでないポインタで呼んだ終わり。
-///
-/// # 契約
-/// - 後: `NotObject` の終わり
 pub(super) fn stranger(api: &'static str) -> End {
     unsupported(api, D2d1Case::NotObject)
 }
 
 /// 方法 `api` のポインタの引数 `pointers` に NULL が無いことを確かめる。
-///
-/// # 契約
-/// - 拒む: 一つでも NULL なら `NullPointer` (実機では測っていない)
-/// - 後: どれも NULL でない
 #[flux_rs::spec(fn(&str, &[Va]) -> Result<(), End>)]
 pub(super) fn given(api: &'static str, pointers: &[Va]) -> Result<(), End> {
     if pointers.iter().any(|pointer| pointer.get() == 0) { Err(unsupported(api, D2d1Case::NullPointer)) } else { Ok(()) }
 }
 
 /// 方法 `api` を呼んだ `this` の、工場の作った物の状態。
-///
-/// # 契約
-/// - 拒む: 工場の作った物のポインタでなければ `NotObject`
-/// - 後: 作った工場のポインタと状態
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&D2d1, &str, u32) -> Result<(u32, &Body), End>)]
 pub(super) fn made<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<(u32, &'c Body), End> {
     match dll.objects.kind_ref(this) {
@@ -264,12 +251,6 @@ pub(super) fn made<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<(u
 }
 
 /// 方法 `api` を呼んだ `this` の、属する装置と、装置の物の状態。
-///
-/// # 契約
-/// - 拒む: 装置の物のポインタでなければ `NotObject`
-/// - 後: 装置のポインタと状態
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&D2d1, &str, u32) -> Result<(u32, &Thing), End>)]
 pub(super) fn thing<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<(u32, &'c Thing), End> {
     match dll.objects.kind_ref(this) {

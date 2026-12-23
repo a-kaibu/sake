@@ -6,11 +6,6 @@ use crate::simd::{binary, get, high_half, long, narrow, put, shift, splat, unary
 use crate::state::{Cpu, Vreg};
 
 /// 要素を下から順に `element` で作った値。余りは 0。
-///
-/// # 契約
-/// - 後: `shape` の要素が `element` の答えの下位で、上の余りが 0
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値もありうる
 #[flux_rs::spec(fn(Shape, F) -> u128)]
 pub(super) fn build<F: FnMut(u32) -> u64>(shape: Shape, mut element: F) -> u128 {
     let mut value = 0;
@@ -21,11 +16,6 @@ pub(super) fn build<F: FnMut(u32) -> u64>(shape: Shape, mut element: F) -> u128 
 }
 
 /// 二つ目のオペランドの、レジスタ全体の値。
-///
-/// # 契約
-/// - 後: レジスタの値か、一つの要素で全てを埋めた値
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値もありうる
 #[flux_rs::spec(fn(&Cpu, Lane, Second) -> u128)]
 pub(super) fn second(cpu: &Cpu, lane: Lane, rm: Second) -> u128 {
     match rm {
@@ -35,11 +25,6 @@ pub(super) fn second(cpu: &Cpu, lane: Lane, rm: Second) -> u128 {
 }
 
 /// 二つをつないだ並びの、`index` 番目の要素。
-///
-/// # 契約
-/// - 後: 下の `count` 個は `low`、その上は `high` の要素
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値もありうる
 #[flux_rs::spec(fn(Shape, u128, u128, u32) -> u64)]
 pub(super) const fn joined(shape: Shape, low: u128, high: u128, index: u32) -> u64 {
     match index.checked_sub(shape.count) {
@@ -49,12 +34,6 @@ pub(super) const fn joined(shape: Shape, low: u128, high: u128, index: u32) -> u
 }
 
 /// 狭い結果を書く。`high` なら上半分に書いて下半分を残し、でなければ上を 0 にする。
-///
-/// # 契約
-/// - 後: `rd` の値
-/// - 変える: cpu
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値もありうる
 #[flux_rs::spec(fn(&mut Cpu, Vreg, bool, u128))]
 pub(super) fn set_narrow(cpu: &mut Cpu, rd: Vreg, high: bool, value: u128) {
     let value = if high { wide128(low64(cpu.vector(rd))) | value.wrapping_shl(64) } else { value };
@@ -62,23 +41,12 @@ pub(super) fn set_narrow(cpu: &mut Cpu, rd: Vreg, high: bool, value: u128) {
 }
 
 /// 上半分を使うなら、上半分を下へ下ろした値。
-///
-/// # 契約
-/// - 後: `high` なら上の 64 ビット、でなければ元の値
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値もありうる
 #[flux_rs::spec(fn(bool, u128) -> u128)]
 pub(super) const fn half(high: bool, value: u128) -> u128 {
     if high { value.wrapping_shr(64) } else { value }
 }
 
 /// 書き込み先と二つのオペランドの、同じ位置の要素から作った値を `rd` に書く。
-///
-/// # 契約
-/// - 後: `rd` の要素が、元の `rd`・`rn`・`rm` の要素での `op` の答え。上の余りは 0
-/// - 変える: cpu
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値もありうる
 #[flux_rs::spec(fn(&mut Cpu, Shape, (Vreg, Vreg, Second), F))]
 pub(super) fn lanewise<F: FnMut((u64, u64, u64)) -> u64>(cpu: &mut Cpu, shape: Shape, (rd, rn, rm): (Vreg, Vreg, Second), mut op: F) {
     let (d, n, m) = (cpu.vector(rd), cpu.vector(rn), second(cpu, shape.lane, rm));
@@ -87,12 +55,6 @@ pub(super) fn lanewise<F: FnMut((u64, u64, u64)) -> u64>(cpu: &mut Cpu, shape: S
 }
 
 /// 二つのオペランドをつないだ並びの、隣どうしの要素から作った値を `rd` に書く。
-///
-/// # 契約
-/// - 後: `rd` の要素が、`rn` と `rm` をつないだ並びの隣どうしでの `op` の答え。上の余りは 0
-/// - 変える: cpu
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値もありうる
 #[flux_rs::spec(fn(&mut Cpu, Shape, (Vreg, Vreg, Vreg), F))]
 pub(super) fn pairwise<F: FnMut((u64, u64, u64)) -> u64>(cpu: &mut Cpu, shape: Shape, (rd, rn, rm): (Vreg, Vreg, Vreg), mut op: F) {
     let (n, m) = (cpu.vector(rn), cpu.vector(rm));
@@ -104,10 +66,6 @@ pub(super) fn pairwise<F: FnMut((u64, u64, u64)) -> u64>(cpu: &mut Cpu, shape: S
 }
 
 /// 命令を実行する (PC は変えない)。
-///
-/// # 契約
-/// - 後: 書き込み先と FPSR の QC が命令の結果
-/// - 変える: cpu
 #[flux_rs::spec(fn(&mut Cpu, Vector))]
 pub(super) fn execute(cpu: &mut Cpu, inst: Vector) {
     let mut status = cpu.status;
@@ -197,20 +155,12 @@ pub(super) fn execute(cpu: &mut Cpu, inst: Vector) {
 }
 
 /// 要素の幅を二倍にした形。
-///
-/// # 契約
-/// - 後: 要素の数は同じで、幅が二倍
 #[flux_rs::spec(fn(Shape) -> Shape)]
 const fn doubled(shape: Shape) -> Shape {
     Shape { lane: shape.lane.doubled(), count: shape.count }
 }
 
 /// ビットごとの演算。`d` は書き込み先の元の値。
-///
-/// # 契約
-/// - 後: 演算の値
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値もありうる
 #[flux_rs::spec(fn(VectorLogic, u128, u128, u128) -> u128)]
 const fn logic(op: VectorLogic, d: u128, n: u128, m: u128) -> u128 {
     match op {

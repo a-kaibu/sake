@@ -7,10 +7,6 @@ use crate::win::gdi32::Gdi;
 
 /// X11 型の整数の走査変換で進める多角形の辺。GDI は有理数の交点を毎行求めるのではなく、
 /// 辺の x をこの増分規則で進める (kikizake lines-32 の polygon 60 件と random-34 で実測)。
-///
-/// # 契約
-/// - 前: `ymax` は辺の最後の走査線。`m`・`m1` は整数の傾きの床とその隣
-/// - 後: 現在の走査線の x と、次へ進めるための誤差
 pub(super) struct ScanEdge {
     ymax: i64,
     x: i64,
@@ -24,13 +20,6 @@ pub(super) struct ScanEdge {
 
 impl ScanEdge {
     /// 上端から下端までの辺を作る。
-    ///
-    /// # 契約
-    /// - 前: `top.1 < bottom.1`。`down` は多角形の頂点の順でこの辺が下へ進むなら真
-    /// - 後: 上端の走査線の x を持つ辺
-    /// - 変える: なし
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn((i64, i64), (i64, i64), bool) -> ScanEdge)]
     fn new(top: (i64, i64), bottom: (i64, i64), down: bool) -> ScanEdge {
         let dy = bottom.1.saturating_sub(top.1);
@@ -48,10 +37,6 @@ impl ScanEdge {
     }
 
     /// 次の走査線へ進める。
-    ///
-    /// # 契約
-    /// - 後: x と誤差を次の走査線の値にする
-    /// - 変える: self
     const fn step(&mut self) {
         let up = if self.m1 > 0 { self.d > 0 } else { self.d >= 0 };
         if up {
@@ -65,23 +50,12 @@ impl ScanEdge {
 }
 
 /// x 順の active edge table へ入れる。同じ x では後から来た辺を先にする。
-///
-/// # 契約
-/// - 前: `active` は x 順
-/// - 後: `edge` を入れても x 順
-/// - 変える: active
 pub(super) fn insert_scan_edge(active: &mut Vec<ScanEdge>, edge: ScanEdge) {
     let at = active.iter().position(|other| other.x >= edge.x).unwrap_or(active.len());
     active.insert(at, edge);
 }
 
 /// 走査線の区間を整える: 空を落とし、重なるか接する区間を畳む。
-///
-/// # 契約
-/// - 後: x 順の重ならない区間
-/// - 変える: spans
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&mut Vec<(i64, i64)>))]
 pub(super) fn normalize_spans(spans: &mut Vec<(i64, i64)>) {
     spans.retain(|&(l, r)| l < r);
@@ -213,15 +187,6 @@ pub(super) fn draw_loop(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, verts: &[(i
 /// - 走査線は整数の y で、辺との交点を集めて対にし、ceil(lo)≦x<ceil(hi) を塗る。
 /// - 辺は線の規則 (終点を含まない) で引く。閉じる辺も引く。
 /// - 頂点が 2 つより少なければ FALSE。DC が NULL なら FALSE。
-///
-/// # 契約
-/// - 前: `points` に POINT の並びが count だけゲストのメモリにある
-/// - 拒む: DC でない、読めない点、実線でないか太いペン、色表が空の DIB、帯を読み書きできなければ `End`
-/// - 後: 測った規則で塗り辺を引いて TRUE。DC が NULL、頂点が 2 つより少ないなら FALSE
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "Polygon";

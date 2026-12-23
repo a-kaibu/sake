@@ -43,34 +43,18 @@ pub(super) struct Links(Vec<Link>);
 
 impl Links {
     /// 何も付いていない。
-    ///
-    /// # 契約
-    /// - 後: 空の列
-    ///
-    /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn() -> Self)]
     pub(super) const fn new() -> Self {
         Self(Vec::new())
     }
 
     /// 全てのつなぎ。
-    ///
-    /// # 契約
-    /// - 後: 新しく付けた順の列
-    ///
-    /// 篩型で絞らない: 列を貸すだけ
     #[flux_rs::spec(fn(&Self) -> &[Link])]
     pub(super) fn all(&self) -> &[Link] {
         &self.0
     }
 
     /// 間柄が `role` の、一番新しいつなぎ。
-    ///
-    /// # 契約
-    /// - 拒む: 無ければ `None`
-    /// - 後: 間柄が `role` の初めのつなぎ
-    ///
-    /// 篩型で絞らない: 列を見るだけ
     #[flux_rs::spec(fn(&Self, Role) -> Option<Link>)]
     pub(super) fn latest(&self, role: Role) -> Option<Link> {
         for link in &self.0 {
@@ -82,11 +66,6 @@ impl Links {
     }
 
     /// 参照を持つつなぎの面。
-    ///
-    /// # 契約
-    /// - 後: 参照を持つつなぎの番地を、新しく付けた順に
-    ///
-    /// 篩型で絞らない: 列を見るだけ
     #[flux_rs::spec(fn(Self) -> Vec<u32>)]
     pub(super) fn into_counted(self) -> Vec<u32> {
         let mut held = Vec::new();
@@ -99,24 +78,12 @@ impl Links {
     }
 
     /// 新しいつなぎを足す。
-    ///
-    /// # 契約
-    /// - 後: `link` が初めのつなぎになる
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (置くだけ)
     #[flux_rs::spec(fn(&mut Self, Link))]
     fn join(&mut self, link: Link) {
         self.0.insert(0, link);
     }
 
     /// `to` へのつなぎを外す。
-    ///
-    /// # 契約
-    /// - 後: `to` へのつなぎが無い。ほかの並びは変わらない
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&mut Self, u32))]
     fn part(&mut self, to: u32) {
         self.0.retain(|link| link.to != to);
@@ -136,11 +103,6 @@ pub(super) struct Shape {
 
 impl Shape {
     /// 面 `surface` の種類と大きさ。
-    ///
-    /// # 契約
-    /// - 後: 性質の旗と画素の並びの大きさ
-    ///
-    /// 篩型で絞らない: 状態を見るだけ
     #[flux_rs::spec(fn(&Surface) -> Self)]
     const fn of(surface: &Surface) -> Self {
         Self { texture: surface.is(DDSCAPS_TEXTURE), depth: surface.is(DDSCAPS_ZBUFFER), size: (surface.plane.width(), surface.plane.height()) }

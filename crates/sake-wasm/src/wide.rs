@@ -297,9 +297,6 @@ pub fn module<M: Target>(head: &head::Head, block: &Block<M>) -> Option<Vec<u8>>
 }
 
 /// 欄ごとに、最後の statepoint が入口の値のまま残すか。周を繰り返さなければ、どの抜け道でも記憶の欄は入口の値なので、全て真。
-///
-/// # 契約
-/// - 後: 欄の数の長さで、`loops` が偽か、`last` の後の値がその欄の入口の値なら真
 fn kept<M: Target>(block: &Block<M>, last: &Step<M>, loops: bool) -> Vec<bool> {
     let mut kept: Vec<bool> = (0..M::SLOTS).map(|_| true).collect();
     if loops {
@@ -313,11 +310,6 @@ fn kept<M: Target>(block: &Block<M>, last: &Step<M>, loops: bool) -> Vec<bool> {
 }
 
 /// 命令 `step` の後の状態を記憶へ書くのに要る値。
-///
-/// # 契約
-/// - 後: 入口の値のまま残る欄 (`kept`) の他の状態の値と、次の番地と、フラグの書き方 (flags_write) が使う値
-///
-/// 篩型で絞らない: 印の長さはどの値でも (調べるだけ)
 #[flux_rs::spec(fn<M>(&Block<M>, &[bool], &Step<M>) -> Vec<Value>)]
 pub(crate) fn uses<M: Target>(block: &Block<M>, kept: &[bool], step: &Step<M>) -> Vec<Value> {
     let mut used = Vec::new();
@@ -341,33 +333,18 @@ pub(crate) fn uses<M: Target>(block: &Block<M>, kept: &[bool], step: &Step<M>) -
 }
 
 /// 値 `value` が、記憶の欄 `input` にもうある値か。
-///
-/// # 契約
-/// - 後: 値が入口の値そのもので、周を繰り返しても欄が変わらない (`kept`) なら真
-///
-/// 篩型で絞らない: 印の長さはどの値でも (調べるだけ)
 #[flux_rs::spec(fn<M>(&Block<M>, &[bool], M::Input, Value) -> bool)]
 pub(crate) fn stays<M: Target>(block: &Block<M>, kept: &[bool], input: M::Input, value: Value) -> bool {
     block.node(value) == Some(Node::Input(input)) && keeps::<M>(kept, input)
 }
 
 /// 周が入口の状態 `input` の欄を変えないか。
-///
-/// # 契約
-/// - 後: 周を繰り返しても入口の値のまま (`kept`) なら真
-///
-/// 篩型で絞らない: 印の長さはどの値でも (調べるだけ)
 #[flux_rs::spec(fn<M>(&[bool], M::Input) -> bool)]
 pub(crate) fn keeps<M: Target>(kept: &[bool], input: M::Input) -> bool {
     usize::try_from(M::slot(input)).ok().and_then(|at| kept.get(at)).copied().unwrap_or(false)
 }
 
 /// 作用か、どれかの命令の後の状態を書くのに要る値。
-///
-/// # 契約
-/// - 後: 値ごとに、作用と、全ての命令の後の状態を書くのに要る値から辿れれば真
-///
-/// 篩型で絞らない: 印の長さはどの値でも (調べるだけ)
 #[flux_rs::spec(fn<M>(&Block<M>, &[bool]) -> Vec<bool>)]
 fn exits_reach<M: Target>(block: &Block<M>, kept: &[bool]) -> Vec<bool> {
     let mut reached = alloc_flags(block.nodes.len());
@@ -377,20 +354,12 @@ fn exits_reach<M: Target>(block: &Block<M>, kept: &[bool]) -> Vec<bool> {
 }
 
 /// 印のある値の中に、入口の状態 `input` の値があるか。
-///
-/// # 契約
-/// - 後: 印 `reached` の真の値のどれかが `input` の入口の値なら真
-///
-/// 篩型で絞らない: 印の長さはどの値でも (調べるだけ)
 #[flux_rs::spec(fn<M>(&Block<M>, &[bool], M::Input) -> bool)]
 fn reads<M: Target>(block: &Block<M>, reached: &[bool], input: M::Input) -> bool {
     block.nodes.iter().zip(reached).any(|(node, reached)| *reached && *node == Node::Input(input))
 }
 
 /// 周を繰り返すとき、次の周の入口のフラグをどう置くか。
-///
-/// # 契約
-/// - 後: 最後の命令がフラグを変えなければ Kept、誰も入口のフラグを読まず演算が全てを決めれば Lazy、他は Value
 fn closing<M: Target>(block: &Block<M>, last: &Step<M>, reads_flags: bool) -> Closing<M::LazyOp> {
     match flags_write(block, last) {
         FlagsWrite::Unchanged => Closing::Kept,

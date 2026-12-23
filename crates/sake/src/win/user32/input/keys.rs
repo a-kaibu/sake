@@ -56,10 +56,6 @@ pub fn sides(vk: Vk, scan: Scan) -> (Vk, Option<Vk>) {
 }
 
 /// 左右の仮想キーの組。左右の無い仮想キーなら `None`。
-///
-/// # 契約
-/// - 拒む: 左右の無い仮想キーなら `None`
-/// - 後: 左右の仮想キーの組
 fn pair(generic: Vk) -> Option<(Vk, Vk)> {
     [VK_SHIFT, VK_CONTROL, VK_MENU].into_iter().zip(SIDES).find(|(candidate, _)| *candidate == generic).map(|(_, pair)| pair)
 }
@@ -123,21 +119,13 @@ impl Keys {
         self.0
     }
 
-    /// # 契約
-    /// - 後: 仮想キーの状態のバイト (範囲の外は 0)
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    /// 仮想キーの状態のバイト (範囲の外は 0)。
     #[flux_rs::spec(fn(&Self, Vk) -> u8)]
     fn get(&self, vk: Vk) -> u8 {
         self.0.get(usize::from(vk.0)).copied().unwrap_or(0)
     }
 
-    /// # 契約
-    /// - 拒む: 範囲の外の仮想キーなら `None`
-    /// - 後: 書き換えられる仮想キーの状態のバイトを貸す
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    /// 書き換えられる仮想キーの状態のバイトを貸す。
     #[flux_rs::spec(fn(&mut Self, Vk) -> Option<&mut u8>)]
     fn slot(&mut self, vk: Vk) -> Option<&mut u8> {
         self.0.get_mut(usize::from(vk.0))
@@ -168,9 +156,7 @@ impl Keys {
         }
     }
 
-    /// # 契約
-    /// - 後: 仮想キーの同期の状態を押したか離したかにし、離していたキーを押したら切り替えを反転する
-    /// - 変える: self
+    /// 仮想キーの同期の状態を押したか離したかにし、離していたキーを押したら切り替えを反転する。
     fn set_sync(&mut self, vk: Vk, down: bool) {
         if let Some(slot) = self.slot(vk) {
             if down && *slot & DOWN == 0 {
@@ -234,9 +220,6 @@ impl Keys {
     }
 
     /// 切り替えが立っているか (Caps Lock)。
-    ///
-    /// # 契約
-    /// - 後: 切り替えが立っているか
     fn toggled(&self, vk: Vk) -> bool {
         self.get(vk) & LOW != 0
     }

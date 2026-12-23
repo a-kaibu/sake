@@ -22,11 +22,6 @@ pub enum Bcd {
 }
 
 /// 下の桁を直すか (桁が 9 を超えるか AF)。
-///
-/// # 契約
-/// - 後: `al` の下の桁が 9 を超えるか AF が立っていれば `true`
-///
-/// 篩型で絞らない: 桁はビットの切り出しで、戻り値は真偽
 #[flux_rs::spec(fn(u32, Flags) -> bool)]
 const fn low_digit(al: u32, flags: Flags) -> bool {
     al & 0xF > 9 || flags.any(Flags::AF)

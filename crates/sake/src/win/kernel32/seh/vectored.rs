@@ -72,12 +72,6 @@ impl Numbers {
 
 impl Vectored {
     /// 空の一覧。
-    ///
-    /// # 契約
-    /// - 拒む: なし
-    /// - 後: 二つの一覧が空
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
     pub(in crate::win) const fn new() -> Vectored {
         Vectored { exceptions: BTreeMap::new(), continues: BTreeMap::new(), numbers: Numbers { lowest: MIDDLE, next: MIDDLE } }
     }
@@ -129,12 +123,6 @@ impl Vectored {
     }
 
     /// 一覧 `list` の表。
-    ///
-    /// # 契約
-    /// - 後: 一覧 `list` の番号からハンドラへの表
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない (表を選ぶだけ)
     #[flux_rs::spec(fn(&mut Self, List) -> &mut BTreeMap<u32, u32>)]
     const fn list_mut(&mut self, list: List) -> &mut BTreeMap<u32, u32> {
         match list {

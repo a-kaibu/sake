@@ -43,13 +43,6 @@ pub(crate) const SIMPLEREGION: u32 = 2;
 pub(crate) const COMPLEXREGION: u32 = 3;
 
 /// 領域の複雑さ。
-///
-/// # 契約
-/// - 後: 空なら NULLREGION、1 つの矩形なら SIMPLEREGION、他は COMPLEXREGION
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&Region) -> u32)]
 pub(crate) fn complexity(region: &Region) -> u32 {
     match region.areas().len() {
@@ -60,27 +53,12 @@ pub(crate) fn complexity(region: &Region) -> u32 {
 }
 
 /// i64 を i32 に潰す (領域の座標は i32 から来るが、ずらしで溢れうるので両端に潰す)。
-///
-/// # 契約
-/// - 後: i32 の範囲に潰した値
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(i64) -> i32)]
 fn clamp32(v: i64) -> i32 {
     i32::try_from(v.clamp(i64::from(i32::MIN), i64::from(i32::MAX))).unwrap_or(0)
 }
 
 /// 領域のオブジェクトを登録する。
-///
-/// # 契約
-/// - 拒む: ハンドルの番号が尽きたら `End`
-/// - 後: 領域を登録してハンドルを返す
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Region) -> Result<u32, End>)]
 fn insert_region(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, region: Region) -> Result<u32, End> {
     Ok(ctx.dll_mut().insert(Object::Region(region)).ok_or(unsupported(api, Gdi32Case::HandlesExhausted))?.0)
@@ -142,25 +120,13 @@ fn create_round_rect_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (l, t, r, b, width, height)
 }
 
 /// 領域の対角の二点はどの順でもよい (kikizake region の combine 系列)。
-///
-/// # 契約
-/// - 後: 各軸の小さい方が左上、大きい方が右下
-/// - 変える: なし
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn([i32; 4]) -> Area)]
 pub(super) fn ordered_box(points: [i32; 4]) -> Area {
     let [x, y, u, v] = points.map(i64::from);
     Area { left: x.min(u), top: y.min(v), right: x.max(u), bottom: y.max(v) }
 }
 
-/// # 契約
-/// - 拒む: ハンドルの番号が尽きたら `End`
-/// - 後: 矩形の領域を作ってハンドルを返す。対角の二点の順は任意。幅か高さが 0 なら空の領域 (ハンドルはできる)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 矩形の領域を作ってハンドルを返す。対角の二点の順は任意。幅か高さが 0 なら空の領域 (ハンドルはできる)。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn create_rect_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (l, t, r, b): (u32, u32, u32, u32)) -> Result<Reply, End> {
     let area = ordered_box([l, t, r, b].map(u32::cast_signed));
@@ -168,13 +134,7 @@ fn create_rect_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (l, t, r, b): (u32, u32, u32, u32
     Ok(Reply::Return(handle))
 }
 
-/// # 契約
-/// - 拒む: 読めない RECT、ハンドルの番号が尽きたら `End`
-/// - 後: 矩形の領域を作ってハンドルを返す。NULL なら 0
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+/// 矩形の領域を作ってハンドルを返す。NULL なら 0。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
 fn create_rect_rgn_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (rect,): (u32,)) -> Result<Reply, End> {
     let at = ctx.at();
@@ -188,13 +148,7 @@ fn create_rect_rgn_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (rect,): (u32,)) -> Resu
     Ok(Reply::Return(handle))
 }
 
-/// # 契約
-/// - 拒む: 領域でないハンドルなら `End`
-/// - 後: 2 つの領域をモードで組み合わせて dst に入れ、結果の複雑さを返す。COPY は第二の入力を見ない。必要なハンドルが NULL か知らないモードなら 0
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 2 つの領域をモードで組み合わせて dst に入れ、結果の複雑さを返す。COPY は第二の入力を見ない。必要なハンドルが NULL か知らないモードなら 0。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn combine_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dst, a, b, mode): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "CombineRgn";
@@ -217,13 +171,7 @@ fn combine_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dst, a, b, mode): (u32, u32, u32, u3
     Ok(Reply::Return(complexity))
 }
 
-/// # 契約
-/// - 拒む: 領域でないハンドルなら `End`
-/// - 後: 点が領域に入るか (左と上は含み右と下は含まない)。NULL なら 0
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 点が領域に入るか (左と上は含み右と下は含まない)。NULL なら 0。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn pt_in_region(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, x, y): (u32, u32, u32)) -> Result<Reply, End> {
     if rgn == 0 {
@@ -234,13 +182,7 @@ fn pt_in_region(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, x, y): (u32, u32, u32)) -> Res
     Ok(Reply::Return(u32::from(inside)))
 }
 
-/// # 契約
-/// - 拒む: 領域でないハンドル、読めない RECT なら `End`
-/// - 後: 矩形が領域と少しでも重なれば 1。NULL なら 0
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 矩形が領域と少しでも重なれば 1。NULL なら 0。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
 fn rect_in_region(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, rect): (u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
@@ -257,13 +199,7 @@ fn rect_in_region(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, rect): (u32, u32)) -> Result
     Ok(Reply::Return(u32::from(region.overlaps_rect(area))))
 }
 
-/// # 契約
-/// - 拒む: 領域でないハンドルなら `End`
-/// - 後: 領域をずらして複雑さを返す。NULL なら 0
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 領域をずらして複雑さを返す。NULL なら 0。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn offset_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, dx, dy): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "OffsetRgn";
@@ -280,13 +216,7 @@ fn offset_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, dx, dy): (u32, u32, u32)) -> Res
     }
 }
 
-/// # 契約
-/// - 拒む: 領域でないハンドルなら `End`
-/// - 後: 2 つの領域が同じ点を持てば 1。NULL なら 0
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 2 つの領域が同じ点を持てば 1。NULL なら 0。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
 fn equal_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (a, b): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "EqualRgn";
@@ -302,13 +232,7 @@ fn equal_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (a, b): (u32, u32)) -> Result<Reply, En
 /// RGNDATAHEADER の大きさ。
 const RGNDATA_HEADER: u32 = 32;
 
-/// # 契約
-/// - 拒む: 領域でないハンドル、足りない大きさ、書けない出力先なら `End`
-/// - 後: 0 か NULL なら必要な大きさ。他は RGNDATAHEADER と矩形の並びを書いて書いた大きさ。NULL の領域なら 0
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 0 か NULL なら必要な大きさ。他は RGNDATAHEADER と矩形の並びを書いて書いた大きさ。NULL の領域なら 0。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn get_region_data(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, count, data): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetRegionData";
@@ -344,13 +268,7 @@ fn get_region_data(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, count, data): (u32, u32, u3
     Ok(Reply::Return(size))
 }
 
-/// # 契約
-/// - 拒む: 領域でないハンドル、書けない RECT なら `End`
-/// - 後: 囲む矩形を書いて複雑さを返す。空なら 0 を書いて NULLREGION。NULL なら 0
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 囲む矩形を書いて複雑さを返す。空なら 0 を書いて NULLREGION。NULL なら 0。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
 fn get_rgn_box(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, rect): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetRgnBox";
@@ -369,13 +287,7 @@ fn get_rgn_box(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, rect): (u32, u32)) -> Result<Re
     Ok(Reply::Return(complexity(&region)))
 }
 
-/// # 契約
-/// - 拒む: 読めない点、ハンドルの番号が尽きたら `End`
-/// - 後: 多角形の領域を作ってハンドルを返す。整数の x で両端を含まない走査。NULL や頂数が 2 より小さいか知らない形なら 0
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 多角形の領域を作ってハンドルを返す。整数の x で両端を含まない走査。NULL や頂数が 2 より小さいか知らない形なら 0。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn create_polygon_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (points, count, mode): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "CreatePolygonRgn";
@@ -402,14 +314,6 @@ fn create_polygon_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (points, count, mode): (u32, u
 ///
 /// 実機で測った規則 (guest/gdiclip.golden): ヘッダ (32 バイト) と矩形の並びを読む。数が足りなければ失敗、
 /// 0 や NULL なら NULL。xform は単位行列なら通る。
-///
-/// # 契約
-/// - 拒む: 読めないデータ、単位行列でない xform、ハンドルの番号が尽きたら `End`
-/// - 後: データの矩形の領域を作ってハンドルを返す。0 や NULL、数の足りないデータなら 0
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn ext_create_region(ctx: &mut Ctx<'_, '_, Gdi>, (xform, count, data): (u32, u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();

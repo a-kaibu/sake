@@ -15,22 +15,12 @@ pub(super) struct Place(pub(super) u32);
 
 impl<'a> Body<'a> {
     /// 入れ物の `start` バイト目から始まる中身 `bytes`。
-    ///
-    /// # 契約
-    /// - 後: 渡されたとおりの中身
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (読むときに確かめる)
     #[flux_rs::spec(fn(&[u8], u32) -> Self)]
     pub(super) const fn new(bytes: &'a [u8], start: u32) -> Self {
         Self { bytes, start }
     }
 
     /// 中身のバイト数。
-    ///
-    /// # 契約
-    /// - 後: 中身のバイト数
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (長さを返すだけ)
     #[flux_rs::spec(fn(&Self) -> usize)]
     pub(super) const fn size(&self) -> usize {
         self.bytes.len()

@@ -98,16 +98,9 @@ pub fn kome_pinned(repo: &Repo, report: &mut Report) {
             }
         }
     }
-    // 契約の解析 (kome-contract) は kome と同じ revision。
-    let rev_of = |prefix: &str| repo.text(ROOT_MANIFEST).lines().enumerate().find(|(_, line)| line.starts_with(prefix)).map(|(at, line)| (at, line.split("rev = \"").nth(1).and_then(|rest| rest.split('"').next()).unwrap_or("").to_owned()));
-    if let Some((at, contract)) = rev_of("kome-contract = ")
-        && rev_of("kome = ").is_none_or(|(_, kome)| kome != contract)
-    {
-        report.add(ROOT_MANIFEST, at.saturating_add(1), "kome-contract は kome と同じ revision で固定する");
-    }
     for (path, text) in repo.under("crates/", "Cargo.toml") {
         for (at, line) in text.lines().enumerate() {
-            if line.trim_start().starts_with("kome") && !line.contains("kome.workspace = true") && !line.contains("kome-contract.workspace = true") {
+            if line.trim_start().starts_with("kome") && !line.contains("kome.workspace = true") {
                 report.add(path, at.saturating_add(1), "kome はワークスペースの指定 (`kome.workspace = true`) だけを使う");
             }
         }
@@ -173,9 +166,8 @@ pub(crate) fn stale_lock(repo: &mut Repo) {
 }
 
 /// kome-pinned の壊し方。
-pub(crate) const PINNED_BREAKS: [fn(&mut Repo); 4] = [
+pub(crate) const PINNED_BREAKS: [fn(&mut Repo); 3] = [
     |repo| repo.edit(crate::rules::ROOT_MANIFEST, |text| replace_rev(text, "branch = \"main\"")),
     |repo| repo.edit(crate::rules::ROOT_MANIFEST, |text| replace_rev(text, "rev = \"d74ea60\"")),
     |repo| repo.edit(crate::rules::SAKE_MANIFEST, |text| text.replace("kome.workspace = true", "kome = { path = \"../../../kome/crates/kome\" }")),
-    |repo| repo.edit(crate::rules::ROOT_MANIFEST, |text| text.replacen("kome-contract = { git = \"https://github.com/komodaru/kome\", rev = \"", "kome-contract = { git = \"https://github.com/komodaru/kome\", rev = \"0", 1)),
 ];

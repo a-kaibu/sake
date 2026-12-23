@@ -86,8 +86,7 @@ enum Aux {
 }
 
 impl Aux {
-    /// # 契約
-    /// - 後: Linux の AT_* の数値
+    /// Linux の AT_* の数値。
     #[flux_rs::spec(fn(Self) -> u32{v: v <= 51})]
     const fn number(self) -> u32 {
         match self {
@@ -175,26 +174,12 @@ struct Down {
 
 impl Down {
     /// 次に積む所の番地。
-    ///
-    /// # 契約
-    /// - 拒む: 番地 0 より下なら `None`
-    /// - 後: 積んだものの最も低い番地
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (スタックの終わりから引くだけ)
     #[flux_rs::spec(fn(&Self) -> Option<u64>)]
     fn at(&self) -> Option<u64> {
         self.top.checked_sub(len64(self.reversed.len()))
     }
 
     /// `bytes` を積み、その番地を返す。
-    ///
-    /// # 契約
-    /// - 拒む: 番地 0 より下へ出れば `None`
-    /// - 後: `bytes` を積んだ番地
-    /// - 変える: self.reversed
-    /// - 失敗: 変えうる self.reversed — 積んだ後で番地が足りない
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
     #[flux_rs::spec(fn(&mut Self, &[u8]) -> Option<u64>)]
     fn push(&mut self, bytes: &[u8]) -> Option<u64> {
         self.reversed.extend(bytes.iter().rev());
@@ -202,13 +187,6 @@ impl Down {
     }
 
     /// `at` まで 0 を積む。
-    ///
-    /// # 契約
-    /// - 前: `at` は今の番地以下 @caller
-    /// - 後: 次に積む所は `at`
-    /// - 変える: self.reversed
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (差だけ積む)
     #[flux_rs::spec(fn(&mut Self, u64))]
     fn fill_to(&mut self, at: u64) {
         while self.at().is_some_and(|now| now > at) {

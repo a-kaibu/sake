@@ -117,11 +117,7 @@ fn get_window_long(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Enc
     Ok(Reply::Return(value))
 }
 
-/// # 契約
-/// - 拒む: `offset` から 4 バイトが追加のバイトの外なら `None`
-/// - 後: その位置の小さい端の語
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+/// その位置の小さい端の語。
 #[flux_rs::spec(fn(&[u8], u32) -> Option<u32>)]
 fn extra_word(extra: &[u8], offset: u32) -> Option<u32> {
     let start = usize::try_from(offset).ok()?;
@@ -153,13 +149,7 @@ fn set_window_long_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -> Resu
     set_window_long(ctx, "SetWindowLongW", Encoding::Wide, args)
 }
 
-/// # 契約
-/// - 拒む: ウィンドウと文字種の違う関数の GWL_WNDPROC (手続きの変換を測っていない)、測っていない様式 ([`super::place::style::style_rewrite_case`]) と拡張の様式 ([`super::place::style::ex_style_rewrite`]) の変化、モジュール・親・ゲストのクラスの子でないウィンドウの番号・コントロールの追加のバイトの書き換えなら `End`
-/// - 後: 手続き・利用者の値・ゲストのクラスの子の番号 (guest/ownedtool.golden の id)・追加のバイトの語を `value` に替え、前の値を返す。様式と拡張の様式は WM_STYLECHANGING と WM_STYLECHANGED を送って前の値を返す。無いウィンドウか範囲の外なら最後のエラーを付けて 0
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書くか様式の列を始める途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 手続き・利用者の値・ゲストのクラスの子の番号 (guest/ownedtool.golden の id)・追加のバイトの語を `value` に替え、前の値を返す。様式と拡張の様式は WM_STYLECHANGING と WM_STYLECHANGED を送って前の値を返す。無いウィンドウか範囲の外なら最後のエラーを付けて 0。
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, (u32, u32, u32)) -> Result<Reply, End>)]
 fn set_window_long(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, (hwnd, index, value): (u32, u32, u32)) -> Result<Reply, End> {
     if let Err(reply) = window_or_fail(ctx, hwnd, 0)? {

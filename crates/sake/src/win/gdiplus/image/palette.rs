@@ -140,9 +140,6 @@ pub(in crate::win::gdiplus) struct Chooser<'a> {
 
 impl Chooser<'_> {
     /// 並び `format` の画素に書く、`palette` の色を選ぶ表。
-    ///
-    /// # 契約
-    /// - 後: まだ何も選んでいない
     pub(in crate::win::gdiplus) fn new(palette: &Palette, format: PixelFormat) -> Chooser<'_> {
         Chooser { palette, format, chosen: vec![None; STEPS.pow(3)] }
     }

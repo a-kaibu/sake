@@ -98,10 +98,6 @@ pub trait RegionSource {
 }
 
 /// `at` から `len` バイトの範囲 (`usize` に収まり、`limit` を越えないとき)。
-///
-/// # 契約
-/// - 拒む: usize に収まらないか `limit` を越えるなら `None`
-/// - 後: `at` から `len` バイトの範囲 (終わりは `limit` 以下) @flux
 #[flux_rs::sig(fn(at: u64, len: usize, limit: usize) -> Option<core::ops::Range<usize>{r: r.start == at && r.end == at + len && r.end <= limit}>)]
 fn span(at: u64, len: usize, limit: usize) -> Option<core::ops::Range<usize>> {
     let start = usize::try_from(at).ok()?;

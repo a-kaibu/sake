@@ -14,21 +14,13 @@ mod proofs;
 use crate::pe::{Image, Import, Width};
 use crate::win::{Env, USER_FIRST, USER_LAST};
 
-/// # 契約
-/// - 後: 内部の状態の誤り `what` で実行を止める `End`
+/// 内部の状態の誤り `what` で実行を止める `End`。
 const fn state(what: &'static str) -> End {
     End::Broken(Broken::State(what))
 }
 
 /// イメージを置く基底を選ぶ。望む基底が空いていればそこへ、空いていなければ再配置できる
 /// ときに限り、利用者の領域で最も低い空きへ置く。
-///
-/// # 契約
-/// - 拒む: 望む基底が使えず再配置もできなければ `Unsupported::FixedBase`、空きが無ければ `Limit(Mappings)`、kome の失敗はそのまま
-/// - 後: 望む基底が利用者の領域の粒度の境で空いていればそれ、そうでなければ利用者の領域で最も低い空き
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&Env, ProcessId, &Image<A>) -> Result<u32, End>)]
 fn choose_base<A: Width>(env: &Env<'_>, process: ProcessId, image: &Image<A>) -> Result<u32, End> {
     let size = image.size();
@@ -55,14 +47,6 @@ fn choose_base<A: Width>(env: &Env<'_>, process: ProcessId, image: &Image<A>) ->
 }
 
 /// 内容の `at` にある幅 `bytes` の番地へ `f` を施す。
-///
-/// # 契約
-/// - 拒む: `at` から `bytes` バイトが内容の外か、`bytes` が 8 を超えれば内部の状態の誤り
-/// - 後: 内容の `at` の番地 (リトルエンディアン) を `f` の値の下の幅の分にする
-/// - 変える: contents
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn<F>(&mut [u8], (u32, u32), F) -> Result<(), End>)]
 fn patch<F: FnOnce(u64) -> u64>(contents: &mut [u8], (at, bytes): (u32, u32), f: F) -> Result<(), End> {
     let (start, len) = (host_len(at), host_len(bytes));
@@ -196,12 +180,6 @@ fn touch(copies: &mut [u64], patched: &mut Vec<u32>, (base, pages): (u32, &[Opti
 }
 
 /// 基底 `base` のイメージの `index` 番目のページの先頭。
-///
-/// # 契約
-/// - 拒む: 32 ビットに収まらなければ内部の状態の誤り
-/// - 後: `base + index * PAGE`
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(u32, usize) -> Result<u32, End>)]
 fn page_at(base: u32, index: usize) -> Result<u32, End> {
     u32::try_from(index).ok().and_then(|index| index.checked_mul(PAGE)).and_then(|offset| base.checked_add(offset)).ok_or(state("ページの位置"))

@@ -197,11 +197,6 @@ pub enum VectorUn {
 }
 
 /// 欄ごとに `each(欄の番号)` を置いた値。
-///
-/// # 契約
-/// - 後: どの欄も `each` の値を欄の幅に切ったもの
-///
-/// 篩型で絞らない: ビットの並びはどの値でも
 #[flux_rs::spec(fn<F>(Lane, F) -> u128)]
 pub(super) fn build<F: Fn(u32) -> u64>(width: Lane, each: F) -> u128 {
     let mut value = 0u128;
@@ -212,11 +207,6 @@ pub(super) fn build<F: Fn(u32) -> u64>(width: Lane, each: F) -> u128 {
 }
 
 /// 欄 `index` を 64 ビットへ広げた値。
-///
-/// # 契約
-/// - 後: 符号つきなら符号を広げ、符号なしなら 0 で広げた欄の値
-///
-/// 篩型で絞らない: ビットの並びはどの値でも (外の欄は 0)
 #[flux_rs::spec(fn(Sign, u128, Lane, u32) -> u64)]
 fn widened(sign: Sign, value: u128, width: Lane, index: u32) -> u64 {
     let bits = lane(value, width, index);
@@ -227,11 +217,6 @@ fn widened(sign: Sign, value: u128, width: Lane, index: u32) -> u64 {
 }
 
 /// 半分 `half` の、倍の幅の欄 `index` に当たる欄の番号。
-///
-/// # 契約
-/// - 後: 下位なら `index`、上位なら `index` に倍の幅の欄の数を足した番号
-///
-/// 篩型で絞らない: 番号はどの値でも
 #[flux_rs::spec(fn(Half, Lane, u32) -> u32)]
 const fn within(half: Half, doubled: Lane, index: u32) -> u32 {
     match half {

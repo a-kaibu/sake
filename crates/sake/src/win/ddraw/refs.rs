@@ -18,15 +18,6 @@ use crate::win::{Reply, state};
 use kome::Resource;
 
 /// 新しい COM の区画を作る。
-///
-/// # 契約
-/// - 拒む: COM の区画を作れなければ `End` (尽きれば `Limit`)
-/// - 後: `interface` の区画を作り、参照 1 の `kind` のオブジェクトとして、作った順の番号を付けて覚え、その番地を返す
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を作る途中で止まる。オブジェクトは覚えない
-/// - 順序: 区画を作ってからオブジェクトを覚える
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &Interface, Kind) -> Result<u32, End>)]
 pub(super) fn new_object(ctx: &mut Ctx<'_, '_, Ddraw>, interface: &'static Interface, kind: Kind) -> Result<u32, End> {
     let addr = ctx.com_object(interface)?;
@@ -179,9 +170,6 @@ pub(super) fn gamma_face(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: 
 }
 
 /// 方法の名前 (扱わない使い方の報告に使う)。
-///
-/// # 契約
-/// - 後: オブジェクトの種類のインターフェイスの AddRef (`add`) か Release の名前
 const fn method_name(kind: &Kind, add: bool) -> &'static str {
     match (kind, add) {
         (Kind::Device(_) | Kind::DrawFace { .. }, true) => "IDirectDraw7::AddRef",
@@ -209,13 +197,7 @@ const fn method_name(kind: &Kind, add: bool) -> &'static str {
 const ANY_ADD_REF: &str = "IDirectDraw7::AddRef";
 const ANY_RELEASE: &str = "IDirectDraw7::Release";
 
-/// # 契約
-/// - 拒む: DirectDraw のオブジェクトでなければ `End`。参照の数があふれれば `Limit(Objects)`
-/// - 後: 参照を一つ増やし、増やした後の数を返す
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+/// 参照を一つ増やし、増やした後の数を返す。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<Reply, End> {
     let api = ctx.dll().objects.get(&this).map_or(ANY_ADD_REF, |object| method_name(&object.kind, true));
@@ -223,14 +205,6 @@ pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<R
 }
 
 /// 参照を一つ増やす。増やした後の数を返す。
-///
-/// # 契約
-/// - 拒む: DirectDraw のオブジェクトでなければ `End`。参照の数があふれれば `Limit(Objects)`
-/// - 後: 参照を一つ増やし、増やした後の数を返す
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32) -> Result<u32, End>)]
 pub(super) fn retain(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<u32, End> {
     retain_many(ctx, api, this, 1)
@@ -269,12 +243,6 @@ pub(super) fn lend(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, out: u32, ob
 }
 
 /// 参照を `count` 増やした後の数 (まだ書かない)。
-///
-/// # 契約
-/// - 拒む: DirectDraw のオブジェクトでなければ `End`。参照の数があふれれば `Limit(Objects)`
-/// - 後: 今の参照の数に `count` を足した数
-///
-/// 篩型で絞らない: 参照の数はゲストの AddRef の回数で決まり、u32 の全ての値をとる (あふれは `Limit` で拒む)
 #[flux_rs::sig(fn(&Ddraw, &str, u32, u32) -> Result<u32, End>)]
 fn retained(ddraw: &Ddraw, api: &'static str, this: u32, count: u32) -> Result<u32, End> {
     let object = ddraw.objects.get(&this).ok_or(unsupported(api, DdrawCase::NotDirectDrawObject))?;
@@ -294,12 +262,6 @@ pub(super) const fn lent(refs: u32, count: u32) -> Option<u32> {
 }
 
 /// 確かめた参照の数を書く (確かめた後なので失敗しない)。
-///
-/// # 契約
-/// - 後: オブジェクト `this` があれば参照の数が `refs`
-/// - 変える: ddraw
-///
-/// 篩型で絞らない: 参照の数はゲストの AddRef の回数で決まり、u32 の全ての値をとる
 #[flux_rs::sig(fn(&mut Ddraw, u32, u32))]
 fn set_refs(ddraw: &mut Ddraw, this: u32, refs: u32) {
     if let Some(object) = ddraw.objects.get_mut(&this) {
@@ -307,13 +269,7 @@ fn set_refs(ddraw: &mut Ddraw, this: u32, refs: u32) {
     }
 }
 
-/// # 契約
-/// - 拒む: DirectDraw のオブジェクトでなければ `End`。ほかは [`drop_refs`] に従う
-/// - 後: 参照を一つ減らし、残りの数を返す。どの版の参照も尽きれば壊す
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`drop_refs`] に従う
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+/// 参照を一つ減らし、残りの数を返す。どの版の参照も尽きれば壊す。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn release(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<Reply, End> {
     if !ctx.dll().objects.contains_key(&this) {
@@ -323,14 +279,6 @@ pub(super) fn release(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<R
 }
 
 /// 参照を一つ減らす。残りの数を返す。
-///
-/// # 契約
-/// - 拒む: [`drop_refs`] に従う
-/// - 後: [`drop_refs`] で一つ減らした数
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`drop_refs`] に従う
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, u32) -> Result<u32, End>)]
 pub(super) fn drop_ref(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32) -> Result<u32, End> {
     drop_refs(ctx, this, 1)
@@ -423,14 +371,6 @@ pub(super) fn owned_by(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u3
 }
 
 /// [`owned`] の参照を手放す。
-///
-/// # 契約
-/// - 拒む: [`drop_refs`] に従う
-/// - 後: `owner` の参照を手放した
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`drop_refs`] に従う
-///
-/// 篩型で絞らない: 番地と数はどの値でも (足りなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, Owner) -> Result<(), End>)]
 pub(super) fn disown(ctx: &mut Ctx<'_, '_, Ddraw>, owner: Owner) -> Result<(), End> {
     if owner.refs > 0 {
@@ -464,12 +404,6 @@ pub(super) fn d3d_face(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u3
 }
 
 /// 作った物の持ち主の DirectDraw のインターフェイス。
-///
-/// # 契約
-/// - 拒む: なし
-/// - 後: 面・色表・クリッパ・装置・頂点バッファの、作ったインターフェイス。どの DirectDraw の子でもなければ `None`
-///
-/// 篩型で絞らない: 種類を見るだけ
 #[flux_rs::spec(fn(&Kind) -> Option<u32>)]
 fn maker_of(kind: &Kind) -> Option<u32> {
     match kind {
@@ -499,12 +433,6 @@ pub(super) fn children(ddraw: &Ddraw, core: u32) -> Vec<u32> {
 }
 
 /// 面 `this` に付けた面へのつなぎのうち、参照を持つ、一番新しいもの。
-///
-/// # 契約
-/// - 拒む: 面でないか、無ければ `None`
-/// - 後: 参照を持つ初めのつなぎ
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ddraw, u32) -> Option<Link>)]
 fn counted_link(ddraw: &Ddraw, this: u32) -> Option<Link> {
     let Some(Object { kind: Kind::Surface(surface), .. }) = ddraw.objects.get(&this) else { return None };
@@ -517,14 +445,6 @@ fn counted_link(ddraw: &Ddraw, this: u32) -> Option<Link> {
 }
 
 /// 面 `this` に付けた色表・クリッパ・面を外して、参照を手放す。
-///
-/// # 契約
-/// - 拒む: [`drop_refs`] に従う
-/// - 後: 面なら付けた物が無く、付けた物の参照が一つずつ減る。面でなければ何もしない
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`drop_refs`] に従う
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, u32) -> Result<(), End>)]
 fn detach_all(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32) -> Result<(), End> {
     let Some(Object { kind: Kind::Surface(surface), .. }) = ctx.dll_mut().objects.get_mut(&this) else { return Ok(()) };
@@ -623,14 +543,6 @@ fn destroy(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, core: u32) -> Result
 }
 
 /// 本体と共に消えるインターフェイスを、表と区画から外す。
-///
-/// # 契約
-/// - 拒む: 区画を空けられなければ `End`
-/// - 後: `at` のオブジェクトと区画が無い
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 空ける途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, u32) -> Result<(), End>)]
 fn forget(ctx: &mut Ctx<'_, '_, Ddraw>, at: u32) -> Result<(), End> {
     ctx.dll_mut().objects.remove(&at);
@@ -638,14 +550,6 @@ fn forget(ctx: &mut Ctx<'_, '_, Ddraw>, at: u32) -> Result<(), End> {
 }
 
 /// 表から外した面 `surface` (番地は `core`) の後始末。
-///
-/// # 契約
-/// - 拒む: 連鎖の輪が壊れていれば `End` (内部の不変条件の違反)。[`destroy`] の拒むもの
-/// - 後: ほかの版のインターフェイスと、裏の面や付いている段と面が消え、主面の印が外れ、画素のメモリは写しに譲るか返し、作った DirectDraw の参照を手放した
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 後始末の途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, Surface) -> Result<(), End>)]
 fn destroy_surface(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, core: u32, surface: Surface) -> Result<(), End> {
     for face in surface.faces.others().into_iter().chain(surface.textures.all()).chain([surface.gamma]).flatten() {

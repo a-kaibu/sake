@@ -276,14 +276,6 @@ fn create_validator(ctx: &mut Ctx<'_, '_, D3d9>, (): ()) -> Result<Reply, End> {
 }
 
 /// 検査の一段 `step` を行って答える。
-///
-/// # 契約
-/// - 拒む: IDirect3DShaderValidator9 でないか、`step` が測っていないと答えれば `End`
-/// - 後: `step` の報告と答え
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — `step` の途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, F) -> Result<Reply, End>)]
 fn step<F: FnOnce(&mut Validator) -> Option<Answer>>(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, step: F) -> Result<Reply, End> {
     let validator = ctx.dll_mut().validator_mut(api, this)?;

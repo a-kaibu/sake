@@ -175,11 +175,6 @@ fn device(name: &[u16]) -> Option<&[u16]> {
 }
 
 /// 名前 `name` に区切りが無いか。
-///
-/// # 契約
-/// - 後: 区切りの単位を含まない
-///
-/// 篩型で絞らない: 名前はゲストの単位で、どの長さでも
 #[flux_rs::spec(fn(&[u16]) -> bool)]
 fn is_whole(name: &[u16]) -> bool {
     !name.iter().copied().any(separator)
@@ -276,9 +271,6 @@ pub fn full_name(name: &[u8], page: NamePage, current: &HostPath) -> Result<Opti
 }
 
 /// 名前を文字かバイトにできなかった `error` で `api` を止める理由。
-///
-/// # 契約
-/// - 後: 対応範囲の外の形は `api` の `Unsupported`、ゲストへ返すエラーは名前を畳むだけの関数では起きないので `state` の失敗
 pub(super) fn name_error(api: &'static str, error: PathError) -> End {
     match error {
         PathError::Unsupported(case) => unsupported(api, case),
@@ -287,12 +279,6 @@ pub(super) fn name_error(api: &'static str, error: PathError) -> End {
 }
 
 /// 最後の部分の位置 `part` (単位の大きさ `width` の数) の、入れ物 `buffer` の中の番地。
-///
-/// # 契約
-/// - 拒む: 番地が 32 ビットを超えれば `state` の失敗
-/// - 後: `None` は 0、他は `buffer + part * width`
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(u32, Option<usize>, u32) -> Result<u32, End>)]
 fn part_address(buffer: u32, part: Option<usize>, width: u32) -> Result<u32, End> {
     let Some(part) = part else { return Ok(0) };

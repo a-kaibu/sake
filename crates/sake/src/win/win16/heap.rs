@@ -70,14 +70,6 @@ fn rounded(size: u32) -> Option<NonZeroU32> {
 
 impl Windows {
     /// 領域を取って、塊の範囲を作る。
-    ///
-    /// # 契約
-    /// - 拒む: kome の失敗なら `End`。場所か資源が無ければ `Ok(None)`
-    /// - 後: 取った領域の頭と、その範囲
-    /// - 変える: self, env
-    /// - 失敗: 変えうる self, env — 領域を取った後で止まる
-    ///
-    /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, NonZeroU32) -> Result<Option<(Va, Block)>, End>)]
     fn block16(&mut self, env: &mut Env<'_>, size: NonZeroU32) -> Result<Option<(Va, Block)>, End> {
         let Some(len) = PageLen::granules(size.get()) else { return Ok(None) };

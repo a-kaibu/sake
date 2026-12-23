@@ -109,12 +109,6 @@ impl Wide {
     }
 
     /// 積の上位 128 ビット `top` と下位 `bottom` から、正規化して 128 ビットの仮数にする。
-    ///
-    /// # 契約
-    /// - 前: `top` は 2^126 以上 @caller
-    /// - 後: `(top:bottom) × 2^(exponent - 255)` を 128 ビットの仮数へ切り捨てた値
-    ///
-    /// 篩型で絞らない: 正規化はビットのずらしで、値は篩型に載らない
     #[flux_rs::spec(fn(u128, u128, i32, bool) -> Wide)]
     const fn normalized_product(top: u128, bottom: u128, exponent: i32, negative: bool) -> Self {
         if top >> 127 != 0 {

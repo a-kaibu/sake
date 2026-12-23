@@ -15,12 +15,6 @@ use crate::win::api::unsupported;
 use crate::win::{Reply, state};
 
 /// 描くときに読み書きできる深度の面か。
-///
-/// # 契約
-/// - 拒む: 16 ビットのほかの深度は、描いた値を Windows と比べていないので `End`
-/// - 後: 16 ビットの深度の面
-///
-/// 篩型で絞らない: 状態を見るだけ
 #[flux_rs::spec(fn(&Surface, &str) -> Result<(), End>)]
 pub(super) fn drawn_depth(surface: &Surface, api: &'static str) -> Result<(), End> {
     if surface.described.bits == 16 && surface.described.flags == 0x400 { Ok(()) } else { Err(unsupported(api, DdrawCase::DrawnDepthFormat)) }
@@ -28,14 +22,6 @@ pub(super) fn drawn_depth(surface: &Surface, api: &'static str) -> Result<(), En
 
 /// 索引で頂点を並べ替える — 実機は範囲外の索引で落ちるので、超える索引は扱えない使い方とする。
 /// `indices` はゲストの番地と 16 ビットの索引の数。無ければ頂点をそのまま返す。
-///
-/// # 契約
-/// - 拒む: 読めない索引、頂点の数を超える索引なら `End`
-/// - 後: 索引の示す頂点の列 — i 番目は verts[indices[i]]
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地や数はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn<T>(&mut Ctx<Ddraw>, &str, Option<(u32, u32)>, Vec<T>) -> Result<Vec<T>, End>)]
 pub(super) fn remap_by_indices<T: Copy>(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, indices: Option<(u32, u32)>, verts: Vec<T>) -> Result<Vec<T>, End> {
     let Some((indices, index_count)) = indices else {
@@ -51,13 +37,6 @@ pub(super) fn remap_by_indices<T: Copy>(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'sta
 }
 
 /// 頂点のバイト列を count 個の TLVERTEX として読む。
-///
-/// # 契約
-/// - 拒む: バイトが足りなければ内部の不変条件の違反 (`End`)
-/// - 後: 読んだ頂点の列
-/// - 変える: なし
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[u8], u32) -> Result<Vec<Vertex>, End>)]
 pub(super) fn parse_vertices(bytes: &[u8], count: u32) -> Result<Vec<Vertex>, End> {
     let mut verts = Vec::new();
@@ -70,14 +49,6 @@ pub(super) fn parse_vertices(bytes: &[u8], count: u32) -> Result<Vec<Vertex>, En
 }
 
 /// 頂点の列を線分へ分ける。
-///
-/// # 契約
-/// - 前: primtype は LINELIST か LINESTRIP
-/// - 拒む: 失敗しない
-/// - 後: 描く線分 — LIST は二つごと、STRIP は隣り合う対
-/// - 変える: なし
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn<T>(u32, &[T]) -> Vec<[T; 2]>)]
 pub(super) fn segments_of<T: Copy>(primtype: u32, verts: &[T]) -> Vec<[T; 2]> {
     const D3DPT_LINELIST: u32 = 2;
@@ -98,14 +69,6 @@ pub(super) fn segments_of<T: Copy>(primtype: u32, verts: &[T]) -> Vec<[T; 2]> {
 }
 
 /// 頂点の列を三角形へ分ける。
-///
-/// # 契約
-/// - 前: primtype は TRIANGLELIST か TRIANGLESTRIP
-/// - 拒む: 失敗しない
-/// - 後: 描く三角形 — STRIP は奇数の三角形の後ろ二つを入れ替えて巻きを保つ
-/// - 変える: なし
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn<T>(u32, &[T]) -> Vec<[T; 3]>)]
 pub(super) fn triangles_of<T: Copy>(primtype: u32, verts: &[T]) -> Vec<[T; 3]> {
     const D3DPT_TRIANGLELIST: u32 = 4;
@@ -132,15 +95,6 @@ pub(super) fn triangles_of<T: Copy>(primtype: u32, verts: &[T]) -> Vec<[T; 3]> {
 
 /// 変換済み頂点を直接使うときだけ、装置が最後のバッファを保持する。
 /// XYZ は変換後の頂点を使うので、元のバッファを保持しない。
-///
-/// # 契約
-/// - 前: this は装置、next は描画に使った頂点バッファまたは None
-/// - 拒む: 参照の増減や装置の取得に失敗すると End
-/// - 後: 同じバッファなら何もせず、切り替えたときは前の参照を返す
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 古いバッファを解放する途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, Option<u32>) -> Result<(), End>)]
 fn bind_vertices(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, next: Option<u32>) -> Result<(), End> {
     let previous = device7(ctx.dll(), api, this)?.vertex_buffer;
@@ -161,14 +115,6 @@ fn bind_vertices(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, nex
 const D3DERR_TEXTURE_SIZE: u32 = 0x8876_02d1;
 
 /// 頂点の列を種類にしたがって帯へ描く。DrawPrimitive と DrawIndexedPrimitive の共有の尾部。
-///
-/// # 契約
-/// - 拒む: 主面の描画先なら `End`
-/// - 後: 描画先へプリミティブを塗り、直接使った頂点バッファを装置が保持する。縦か横が 2 のべきでないテクスチャなら何も描かず 0x887602d1
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 帯の読み書きや前の頂点バッファの解放の途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, u32, &[Vertex], Option<u32>) -> Result<Reply, End>)]
 pub(super) fn render(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, primtype: u32, verts: &[Vertex], buffer: Option<u32>) -> Result<Reply, End> {
     let (ddraw, core, env) = ctx.parts();

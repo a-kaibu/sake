@@ -11,10 +11,6 @@ use crate::emit::Lines;
 use std::path::{Path, PathBuf};
 
 /// `guest` の下の、export の名前の golden (`exports*.golden`) のパス (名前の順)。
-///
-/// # 契約
-/// - 拒む: ディレクトリを読めないか、一つも無ければ `Err`
-/// - 後: 名前が `exports` で始まり `.golden` で終わるファイルのパス
 pub fn goldens(guest: &Path) -> Result<Vec<PathBuf>, String> {
     let mut found = Vec::new();
     for entry in std::fs::read_dir(guest).map_err(|error| format!("{}: {error}", guest.display()))? {

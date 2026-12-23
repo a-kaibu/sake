@@ -14,8 +14,7 @@ use super::sse::{Lanewise, Mandatory, shift_group};
 use super::{Cursor, DecodeError, Prefixes, Rm, modrm};
 
 impl Rm {
-    /// # 契約
-    /// - 後: レジスタなら MM の番号、メモリならそのメモリ
+    /// レジスタなら MM の番号、メモリならそのメモリ。
     const fn mm(self) -> Mm {
         match self {
             Rm::Reg(reg) => Mm::Reg(reg),

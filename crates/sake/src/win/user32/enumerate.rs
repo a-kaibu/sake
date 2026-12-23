@@ -403,12 +403,6 @@ enum ClassWanted {
 
 impl ClassWanted {
     /// ウィンドウ `window` のクラスが探すクラスか。
-    ///
-    /// # 契約
-    /// - 後: NULL なら真、アトムならウィンドウのアトムが等しいか、名前なら登録したクラスの名前が等しいか
-    /// - 変える: なし
-    ///
-    /// 篩型で絞らない: アトムと名前はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&Self, &User, &super::Window) -> bool)]
     fn matches(&self, user: &User, window: &super::Window) -> bool {
         match self {

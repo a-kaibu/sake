@@ -164,9 +164,6 @@ fn atan_unit(z: Wide) -> Wide {
 }
 
 /// 値の種類が非正規化数なら DE。
-///
-/// # 契約
-/// - 後: `x` が非正規化数なら DE、他は例外なし
 fn denormal(x: F80) -> Exceptions {
     if x.class() == Class::Denormal { Exceptions::DENORMAL } else { Exceptions::NONE }
 }

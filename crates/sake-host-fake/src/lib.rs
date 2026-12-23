@@ -368,11 +368,7 @@ impl FakeHost {
         self.files.keys().any(inside) || self.directories.iter().any(inside)
     }
 
-    /// # 契約
-    /// - 後: 失敗を指定していればその失敗。開いていないファイルなら Failed。読み出しは位置からの内容 (一度に `chunk` まで、終わりで短い)、書き込みは位置へ書き (一度に `chunk` まで、足りなければ 0 で伸ばす) その量、長さを変える要求は切り詰めるか 0 で伸ばして 0
-    /// - 変える: self.files
-    ///
-    /// 篩型で絞らない: 整数を受け取らず、返すバイト列はどの長さでも (記録を辿るだけ)
+    /// 失敗を指定していればその失敗。開いていないファイルなら Failed。読み出しは位置からの内容 (一度に `chunk` まで、終わりで短い)、書き込みは位置へ書き (一度に `chunk` まで、足りなければ 0 で伸ばす) その量、長さを変える要求は切り詰めるか 0 で伸ばして 0。
     #[flux_rs::spec(fn(&mut Self, &Transfer) -> (IoOutcome, Vec<u8>))]
     fn transfer(&mut self, transfer: &Transfer) -> (IoOutcome, Vec<u8>) {
         if let Some(error) = self.behavior.fail {

@@ -60,11 +60,6 @@ pub(super) struct Device {
 
 impl Device {
     /// 装置の留めている全てのオブジェクト (同じものが二度現れることがある)。
-    ///
-    /// # 契約
-    /// - 後: スワップチェーン・深度の面・描く先・形ごとの宣言・状態の持つオブジェクト
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (写すだけ)
     #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
     pub(super) fn pinned(&self) -> Vec<u32> {
         let mut found = self.state.held();

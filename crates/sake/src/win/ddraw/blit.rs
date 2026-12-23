@@ -403,13 +403,6 @@ impl Work<'_> {
     }
 
     /// 転送先の座標 `at` から右へ `count` 個の画素のバイト列。
-    ///
-    /// # 契約
-    /// - 拒む: 面の外か、バイト列が足りなければ `None`
-    /// - 後: 面 `plane` の画素 `at` から `count` 個のバイト列を書き換えられる形で返す (自らは変えない)
-    /// - 変える: dst
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     #[flux_rs::spec(fn(&Self, &mut [u8], Plane, Point<i32>, usize) -> Option<&mut [u8]>)]
     fn span<'d>(&self, dst: &'d mut [u8], plane: Plane, at: Point<i32>, count: usize) -> Option<&'d mut [u8]> {
         let first = plane.offset(distance(self.corner.x, at.x)?, distance(self.corner.y, at.y)?)?;

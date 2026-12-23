@@ -124,12 +124,6 @@ fn state_of(user: &mut User, holder: Holder) -> Result<&mut Tab, End> {
 }
 
 /// 見出しの数。
-///
-/// # 契約
-/// - 拒む: 32 ビットを超えれば内部の不変条件の違反
-/// - 後: 見出しの数
-///
-/// 篩型で絞らない: 項目の並びはどの長さでも (数を取るだけ)
 #[flux_rs::spec(fn(&Tab) -> Result<u32, End>)]
 fn count(tab: &Tab) -> Result<u32, End> {
     u32::try_from(tab.items.len()).map_err(|_| crate::win::state("タブの見出しの数が 32 ビットを超えた"))

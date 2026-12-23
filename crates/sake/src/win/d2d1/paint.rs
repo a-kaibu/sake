@@ -163,9 +163,6 @@ impl Canvas {
     }
 
     /// 図形の点の取り方。
-    ///
-    /// # 契約
-    /// - 後: 滑らかに塗るなら [`Sampling::Smooth`]
     const fn sampling(&self) -> Sampling {
         if self.smooth { Sampling::Smooth } else { Sampling::Whole }
     }
@@ -285,17 +282,11 @@ impl Clip {
     }
 
     /// 描ける範囲。
-    ///
-    /// # 契約
-    /// - 後: 外側の切り抜きとも重なる範囲
     pub(super) const fn area(&self) -> Area {
         self.area
     }
 
     /// 縁が滑らかか。
-    ///
-    /// # 契約
-    /// - 後: 積んだときの滑らかさ
     pub(super) const fn smooth(&self) -> bool {
         self.smooth
     }

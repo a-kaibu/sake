@@ -248,9 +248,6 @@ impl Mask {
     }
 
     /// 表の範囲。
-    ///
-    /// # 契約
-    /// - 後: 作ったときの範囲
     pub(super) const fn area(&self) -> Area {
         self.area
     }

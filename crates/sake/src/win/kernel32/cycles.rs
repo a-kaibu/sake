@@ -110,10 +110,6 @@ impl Cycles {
     }
 
     /// 終わるプロセス `process` のタイマを全て外す。
-    ///
-    /// # 契約
-    /// - 後: `process` のタイマは無く、他は元のまま
-    /// - 変える: self.running
     pub(in crate::win) fn forget(&mut self, process: ProcessId) {
         self.running.retain(|_, cycle| cycle.process != process);
     }

@@ -44,27 +44,12 @@ pub struct MessageFilter {
 
 impl MessageFilter {
     /// `message` の状態。
-    ///
-    /// # 契約
-    /// - 拒む: なし
-    /// - 後: 表に載っていればその状態、無ければ `None`
-    /// - 変える: なし
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&MessageFilter, u16) -> Option<Entry>)]
     fn entry(&self, message: u16) -> Option<Entry> {
         self.entries.binary_search_by_key(&message, |&(key, _)| key).ok().and_then(|at| self.entries.get(at)).map(|&(_, entry)| entry)
     }
 
     /// `message` の状態を `entry` にする。
-    ///
-    /// # 契約
-    /// - 拒む: なし
-    /// - 後: `message` の状態が `entry` (表は番号の順のまま)
-    /// - 変える: self.entries
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号と状態はどの値でも (表に書くだけ)
     #[flux_rs::spec(fn(&mut MessageFilter, u16, Entry))]
     fn set(&mut self, message: u16, entry: Entry) {
         match self.entries.binary_search_by_key(&message, |&(key, _)| key) {

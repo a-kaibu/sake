@@ -65,13 +65,6 @@ pub(super) const BAD: Refused = Refused::Answer(E_INVALIDARG);
 
 impl Refused {
     /// 方法 `api` の答え。
-    ///
-    /// # 契約
-    /// - 拒む: 測っていない組は `End`
-    /// - 後: 拒む答え
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(Self, &str) -> Result<u32, End>)]
     pub(in crate::win) fn code(self, api: &'static str) -> Result<u32, End> {
         match self {
@@ -320,12 +313,6 @@ fn volume(desc: [u32; 9]) -> Result<Resource, Refused> {
 }
 
 /// 資源の中身のバイト数。
-///
-/// # 契約
-/// - 拒む: 32 ビットに収まらなければ `None`
-/// - 後: 全ての段と枚を並べたバイト数
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&Resource) -> Option<u32>)]
 fn total(resource: &Resource) -> Option<u32> {
     if resource.shape == Shape::Buffer {
@@ -441,14 +428,6 @@ pub(super) fn failed(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, out: u32, r
 }
 
 /// ゲストの説明の語を読む。
-///
-/// # 契約
-/// - 拒む: 読めない番地なら `End`
-/// - 後: NULL は `Ok(None)`、他は `N` 語
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, u32) -> Result<Option<[u32; N]>, End>)]
 pub(super) fn words<const N: usize>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, desc: u32) -> Result<Option<[u32; N]>, End> {
     if desc == 0 {

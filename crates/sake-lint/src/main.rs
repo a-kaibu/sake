@@ -10,17 +10,6 @@ fn main() -> ExitCode {
         eprintln!("sake-lint: 引数が UTF-8 でない");
         return ExitCode::FAILURE;
     };
-    // `facts <ファイル>`: 契約を書くための下調べ (本体が書き込みうる場所、失敗で抜ける位置)。
-    if let [_, command, path] = args.as_slice()
-        && command == "facts"
-    {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let Ok(repo) = sake_lint::Repo::load(&root) else { return ExitCode::FAILURE };
-        for line in sake_lint::facts(&repo, path) {
-            println!("{line}");
-        }
-        return ExitCode::SUCCESS;
-    }
     // `silent-fallbacks`: 変換の失敗を別の値で読み替える所のファイルごとの数を、台帳 (docs/silent-fallbacks.tsv) の行の形で出す。
     if let [_, command] = args.as_slice()
         && command == "silent-fallbacks"

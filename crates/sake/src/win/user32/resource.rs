@@ -50,9 +50,6 @@ pub(in crate::win) struct ModuleResources(Option<crate::pe::Resources>);
 
 impl ModuleResources {
     /// イメージから取り出した資源のディレクトリを持つ。
-    ///
-    /// # 契約
-    /// - 後: `resources` を持ち、`Core::resources_of` だけが読む
     pub(in crate::win) const fn hold_resources(resources: Option<crate::pe::Resources>) -> Self {
         Self(resources)
     }
@@ -139,8 +136,7 @@ enum StringApi {
 }
 
 impl StringApi {
-    /// # 契約
-    /// - 後: 止まった理由に載せる入り口の名前
+    /// 止まった理由に載せる入り口の名前。
     const fn name(self) -> &'static str {
         match self {
             Self::Ansi => "LoadStringA",

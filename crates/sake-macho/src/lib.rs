@@ -73,11 +73,6 @@ pub(crate) struct Cpu {
 
 impl Cpu {
     /// この CPU (Haswell 以降の x86-64) がプログラムをどれほどよく動かすか。
-    ///
-    /// # 契約
-    /// - 後: 0 は動かせない。x86-64 なら 1、Haswell 用なら 2
-    ///
-    /// 篩型で絞らない: 種類はどの値でも (知らない種類は 0)
     #[flux_rs::spec(fn(Self) -> u32)]
     const fn grade(self) -> u32 {
         match (self.kind, self.subtype & 0x00FF_FFFF) {
@@ -237,11 +232,6 @@ const ANYWHERE: u32 = 0x20_0000;
 
 impl Head {
     /// 頭を読む。ファイルの終わりより後の欄は 0。
-    ///
-    /// # 契約
-    /// - 拒む: Mach-O の実行ファイルでなければ `NotExecutable`、バイトの順が逆か、動かせない CPU か、表の CPU と違えば `OtherProcessor`
-    /// - 後: 頭の欄
-    /// - 失敗: 何も変えない
     #[flux_rs::spec(fn(&[u8], &Slice) -> Result<Self, Refusal>)]
     fn read(file: &[u8], slice: &Slice) -> Result<Self, Refusal> {
         let program = usize::try_from(slice.at).ok().and_then(|at| file.get(at..)).unwrap_or_default();
@@ -266,13 +256,6 @@ impl Head {
 }
 
 /// 頭の後を読む。ここからの誤りは、前のプログラムを消した後に見つかる。
-///
-/// # 契約
-/// - 拒む: コマンド・セグメント・入口・スタックのどれかが誤っていれば `Fault`
-/// - 後: 始めるときの範囲・入口・スタック
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ずらす量はどの値でも (番地が収まらなければ Fault)
 #[flux_rs::spec(fn(&[u8], Slice, &Head, u64) -> Result<Image, Fault>)]
 fn program<'a>(file: &'a [u8], slice: Slice, head: &Head, slide: u64) -> Result<Image<'a>, Fault> {
     let bytes = space::commands(file, &slice, head.size, head.bytes).ok_or(Fault::Commands)?;
@@ -309,11 +292,6 @@ fn program<'a>(file: &'a [u8], slice: Slice, head: &Head, slide: u64) -> Result<
 }
 
 /// 動的リンカを使うか。版と動的リンカの指定は一つずつまで。
-///
-/// # 契約
-/// - 拒む: 版の指定が二つあれば `Fault::Version`。動的リンカの指定が二つあるか、`needed` なのに無ければ `Fault::Linker`
-/// - 後: 動的リンカの指定があれば真
-/// - 失敗: 何も変えない
 #[flux_rs::spec(fn(&[Command], bool) -> Result<bool, Fault>)]
 fn links(commands: &[Command<'_>], needed: bool) -> Result<bool, Fault> {
     let (mut version, mut linker) = (false, false);
@@ -330,11 +308,6 @@ fn links(commands: &[Command<'_>], needed: bool) -> Result<bool, Fault> {
 }
 
 /// ただ一つの `LC_UNIXTHREAD` の始まり。
-///
-/// # 契約
-/// - 拒む: `LC_UNIXTHREAD` が無い、二つある、または壊れていれば `Fault::Start`
-/// - 後: 入口とレジスタ
-/// - 失敗: 何も変えない
 #[flux_rs::spec(fn(&[Command]) -> Result<Start, Fault>)]
 fn start(commands: &[Command<'_>]) -> Result<Start, Fault> {
     let mut found = None;

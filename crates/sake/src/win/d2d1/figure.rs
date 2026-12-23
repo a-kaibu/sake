@@ -157,9 +157,6 @@ pub(super) const fn ordered([left, top, right, bottom]: Edges) -> Edges {
 /// 口が描く輪郭。
 impl Outline {
     /// 何も無い輪郭。
-    ///
-    /// # 契約
-    /// - 後: 奇数の所を塗る、線の無い輪郭
     pub(super) const fn empty() -> Outline {
         Outline { winding: false, kind: Kind::Path, mark: Flags::PLAIN, contours: Vec::new() }
     }
@@ -443,9 +440,6 @@ pub(super) struct Figure {
 
 impl Figure {
     /// 一つの輪郭の図形。
-    ///
-    /// # 契約
-    /// - 後: 変換の無い `outline` を、その塗り方で塗る図形
     pub(super) fn of(outline: Outline) -> Figure {
         let winding = outline.winding;
         Figure { parts: vec![(outline, Vec::new())], winding }

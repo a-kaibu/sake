@@ -106,11 +106,6 @@ pub(super) const WM_DWMNCRENDERINGCHANGED: u32 = 0x031F;
 const WINDOWPOS_WORDS: usize = 7;
 
 /// lParam の点 (符号つき 16 ビットの組)。
-///
-/// # 契約
-/// - 後: lParam の下の 16 ビットを x、上の 16 ビットを y にした符号つきの点
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(u32) -> Point)]
 fn point(lparam: u32) -> Point {
     let [x0, x1, y0, y1] = lparam.to_le_bytes();
@@ -166,14 +161,6 @@ pub(super) const fn changing_sizes(flags: u32, style: u32) -> Result<bool, User3
 }
 
 /// WINDOWPOS (`lparam`) の旗を読む。
-///
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 読めれば旗、読めなければ access violation を上げる答え
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むためにゲストのメモリを借りた後で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32) -> Result<Result<u32, Reply>, End>)]
 fn window_pos_flags(ctx: &mut Ctx<'_, '_, User>, lparam: u32) -> Result<Result<u32, Reply>, End> {
     let at = ctx.at();
@@ -310,14 +297,7 @@ pub(super) fn def_window_proc_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u3
     def_window_proc(ctx, Encoding::Wide, args)
 }
 
-/// # 契約
-/// - 前: `at` は呼んだスレッドと呼び出し元の番地 @caller
-/// - 拒む: ウィンドウと文字種の違う文字のメッセージ、扱わない形のメッセージ (位置の変わる WM_WINDOWPOSCHANGED、クラスのブラシ、資源の番号の題名、WM_USER より下の挙げていないメッセージなど) なら `Err(End)`
-/// - 後: 無いウィンドウには 0。あればメッセージごとに 文字種 `encoding` の既定の処理 (題名を覚える、壊し始める、焦点を移す、消去と検証、当たり判定、WM_CONTEXTMENU を送る) をし、その答え。ゲストのメモリを読めなければ access violation を上げる
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 題名を読むためにゲストのメモリを借りた後や、手順を積む途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 無いウィンドウには 0。あればメッセージごとに 文字種 `encoding` の既定の処理 (題名を覚える、壊し始める、焦点を移す、消去と検証、当たり判定、WM_CONTEXTMENU を送る) をし、その答え。ゲストのメモリを読めなければ access violation を上げる。
 #[flux_rs::spec(fn(&mut Ctx<User>, Encoding, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, message, wparam, lparam): (u32, u32, u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();

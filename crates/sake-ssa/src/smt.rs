@@ -41,11 +41,6 @@ pub enum Shape {
 }
 
 /// 種類 `kind` の値のビットの数。
-///
-/// # 契約
-/// - 後: 一語なら一語のビットの数、128 ビットの値なら 128
-///
-/// 篩型で絞らない: 一語のビットの数は CPU の種類ごとの定数
 #[flux_rs::spec(fn(Kind) -> u32)]
 const fn bits<W: Word>(kind: Kind) -> u32 {
     match kind {
@@ -63,8 +58,7 @@ fn constant<W: Word>(k: W) -> String {
     alloc::format!("#x{k:0digits$x}")
 }
 
-/// # 契約
-/// - 後: 演算 `op` の SMT-LIB2 の関数の名前
+/// 演算 `op` の SMT-LIB2 の関数の名前。
 const fn bin_name(op: Bin) -> &'static str {
     match op {
         Bin::Add => "bvadd",
@@ -156,9 +150,6 @@ fn wide_expr<W: Word>(op: Wide, hi: &str, lo: &str, divisor: &str) -> String {
 }
 
 /// ブロック `block` の `k` 番目の読み込みの値を、一語に広げた式。
-///
-/// # 契約
-/// - 後: ブロック `block` の `k` 番目の作用の読み出しの値 `lk` を一語に 0 で広げた式 (作用が無ければ一語として)
 fn load_name<M: Isa>(block: &Block<M>, effect: EffectId) -> String {
     let k = effect.0;
     let bits = block.effects.get(effect.index()).map_or(M::Word::BITS, |effect| effect.loaded_bits());
@@ -169,12 +160,6 @@ fn load_name<M: Isa>(block: &Block<M>, effect: EffectId) -> String {
 }
 
 /// ブロック `block` の値を、名前 `prefix` + 番号の定義として書く。
-///
-/// # 契約
-/// - 拒む: `out` へ書けなければ `Err` (String への書き込みは失敗しない)
-/// - 後: ブロック `block` の各値を、名前 `prefix` + 番号の定義として `out` の末尾へ書く
-/// - 変える: out
-/// - 失敗: 変えうる out — 途中まで書いた問い。equivalence と outcome は失敗のとき問いを捨てる
 fn define<M: Isa>(out: &mut String, prefix: char, block: &Block<M>) -> core::fmt::Result {
     for (at, (node, kind)) in block.nodes.iter().zip(block.kinds()).enumerate() {
         writeln!(out, "(define-fun {prefix}{at} () (_ BitVec {}) {})", bits::<M::Word>(kind), expr(prefix, *node, |k| load_name(block, k)))?;
@@ -183,10 +168,6 @@ fn define<M: Isa>(out: &mut String, prefix: char, block: &Block<M>) -> core::fmt
 }
 
 /// 二つのブロックを比べられるか: どちらも値の番号の約束を守り、同じ入口・止まる所と同じ数の命令。
-///
-/// # 契約
-/// - 拒む: どちらかの約束が成り立たなければ `Malformed`、入口か止まる理由が違えば `Entry`、命令の数が違えば `Steps`
-/// - 後: 二つのブロックを問いにできる
 fn comparable<M: Isa>(a: &Block<M>, b: &Block<M>) -> Result<(), Shape> {
     if !a.well_formed() || !b.well_formed() {
         return Err(Shape::Malformed);
@@ -223,12 +204,7 @@ pub fn equivalence<M: Isa>(a: &Block<M>, b: &Block<M>) -> Result<String, Shape> 
     Ok(float::asked(&out, CHECK))
 }
 
-/// # 契約
-/// - 前: `a` と `b` は comparable で、作用の種類と幅が一つずつ同じ @caller
-/// - 拒む: `out` へ書けなければ `Err` (String への書き込みは失敗しない)
-/// - 後: 変数の宣言、二つのブロックの値の定義、違う場合の主張を `out` の末尾へ書く
-/// - 変える: out
-/// - 失敗: 変えうる out — 途中まで書いた問い。equivalence は失敗のとき問いを捨てる
+/// 変数の宣言、二つのブロックの値の定義、違う場合の主張を `out` の末尾へ書く。
 fn query<M: Isa>(out: &mut String, a: &Block<M>, b: &Block<M>) -> core::fmt::Result {
     for input in M::Input::all() {
         writeln!(out, "(declare-const {} (_ BitVec {}))", input.name(), bits::<M::Word>(input.kind()))?;

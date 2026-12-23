@@ -100,14 +100,7 @@ pub(in crate::win::ddraw) fn create_device(ctx: &mut Ctx<'_, '_, Ddraw>, (this, 
     Ok(Reply::Return(DD_OK))
 }
 
-/// # 契約
-/// - 拒む: IDirect3DDevice7 のオブジェクトでないなら `End`
-/// - 後: 有効なステートなら書いて DD_OK。無効なステートは E_INVALIDARG、256 以上は何もせず DD_OK
-///   (d3d7dev.golden の set999)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 有効なステートなら書いて DD_OK。無効なステートは E_INVALIDARG、256 以上は何もせず DD_OK。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn set_render_state(ctx: &mut Ctx<'_, '_, Ddraw>, (this, st, value): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::SetRenderState";
@@ -251,24 +244,12 @@ pub(in crate::win::ddraw) fn get_device_caps(ctx: &mut Ctx<'_, '_, Ddraw>, (this
 
 
 /// 装置を作ったときのビューポート — 描画先いっぱいで z は 0 から 1 (d3d7vp.golden の vp)。
-///
-/// # 契約
-/// - 拒む: 失敗しない
-/// - 後: 画素の幅と高さのビューポート
-///
-/// 篩型で絞らない: 平面は寸法を読むだけ
 #[flux_rs::spec(fn(&Plane) -> [u32; 6])]
 const fn initial_viewport(plane: &Plane) -> [u32; 6] {
     [0, 0, plane.width(), plane.height(), 0, 0x3F80_0000]
 }
 
 /// 単位行列の並び (種類 1 から 6。0 は使わないが単位で埋める)。
-///
-/// # 契約
-/// - 拒む: 失敗しない
-/// - 後: 7 個の単位行列
-///
-/// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
 #[flux_rs::spec(fn() -> [[u32; 16]; 7])]
 fn identity_transforms() -> [[u32; 16]; 7] {
     let mut transforms = [[0u32; 16]; 7];
@@ -369,16 +350,7 @@ pub(in crate::win::ddraw) fn get_transform(ctx: &mut Ctx<'_, '_, Ddraw>, (this, 
     Ok(Reply::Return(DD_OK))
 }
 
-/// # 契約
-/// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`、読めない入力なら `End`、
-///   NULL の行列なら `End` (実機はクラッシュする)
-/// - 後: 種類 1 から 6 なら行列を 引数×現在 の積で更新して DD_OK (積は逐次に単精度で丸める —
-///   実機: d3d7xform.golden で全 16 要素がビット一致)。それ以外の種類は E_INVALIDARG。
-///   単位行列との積は元のビットのまま
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 種類 1 から 6 なら行列を 引数×現在 の積で更新して DD_OK (積は逐次に単精度で丸める —。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn multiply_transform(ctx: &mut Ctx<'_, '_, Ddraw>, (this, st, matrix): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::MultiplyTransform";
@@ -432,13 +404,7 @@ pub(in crate::win::ddraw) fn set_render_target(ctx: &mut Ctx<'_, '_, Ddraw>, (th
     drop_ref(ctx, old)?;
     Ok(Reply::Return(DD_OK))
 }
-/// # 契約
-/// - 拒む: IDirect3DDevice7 のオブジェクトでない、書けない出力先なら `End`
-/// - 後: パスの数 1 を書いて DD_OK (実機: d3d7misc.golden の vd — 既定の状態では 1 パス)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// パスの数 1 を書いて DD_OK (実機: d3d7misc.golden の vd — 既定の状態では 1 パス)。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn validate_device(ctx: &mut Ctx<'_, '_, Ddraw>, (this, passes): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::ValidateDevice";
@@ -447,13 +413,7 @@ pub(in crate::win::ddraw) fn validate_device(ctx: &mut Ctx<'_, '_, Ddraw>, (this
     Ok(Reply::Return(DD_OK))
 }
 
-/// # 契約
-/// - 拒む: IDirect3DDevice7 のオブジェクトでない、書けない出力先なら `End`
-/// - 後: この装置を作った IDirect3D7 のオブジェクトを書いて DD_OK (実機: d3d7misc.golden の gd3d-same)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// この装置を作った IDirect3D7 のオブジェクトを書いて DD_OK (実機: d3d7misc.golden の gd3d-same)。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn get_direct3d(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::GetDirect3D";
@@ -462,12 +422,7 @@ pub(in crate::win::ddraw) fn get_direct3d(ctx: &mut Ctx<'_, '_, Ddraw>, (this, o
     Ok(Reply::Return(DD_OK))
 }
 
-/// # 契約
-/// - 拒む: IDirect3DDevice7 のオブジェクトでないなら `End`
-/// - 後: DD_OK (実機: d3d7misc.golden の preload — NULL でも頂点バッファでも DD_OK)
-/// - 変える: なし
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// DD_OK (実機: d3d7misc.golden の preload — NULL でも頂点バッファでも DD_OK)。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn pre_load(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _object): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::PreLoad";
@@ -530,14 +485,7 @@ pub(in crate::win::ddraw) fn load(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dst, poin
     Ok(Reply::Return(DD_OK))
 }
 
-/// # 契約
-/// - 拒む: IDirect3DDevice7 のオブジェクトでない、書けない出力先なら `End`
-/// - 後: flags 2・記憶した status・x/y の extents の 6 つの DWORD を書いて DD_OK。z の 2 つの DWORD は
-///   書かない (EXTENTS2 だけ。実機: d3d7clip.golden の cs0)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// flags 2・記憶した status・x/y の extents の 6 つの DWORD を書いて DD_OK。z の 2 つの DWORD は。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn get_clip_status(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::GetClipStatus";
@@ -643,14 +591,7 @@ pub(in crate::win::ddraw) fn set_clip_plane(ctx: &mut Ctx<'_, '_, Ddraw>, (this,
     Ok(Reply::Return(DD_OK))
 }
 
-/// # 契約
-/// - 拒む: IDirect3DDevice7 のオブジェクトでない、書けない出力先なら `End`
-/// - 後: 記憶した index の面を書いて DD_OK。0 から 31 の未設定の面は 0 (実機: d3d7clip.golden の cpd*)。
-///   32 以上の未設定の面は実機では初期化されていないメモリなので、ここでは 0 に倒す
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 記憶した index の面を書いて DD_OK。0 から 31 の未設定の面は 0 (実機: d3d7clip.golden の cpd*)。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn get_clip_plane(ctx: &mut Ctx<'_, '_, Ddraw>, (this, index, out): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::GetClipPlane";

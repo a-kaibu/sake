@@ -158,22 +158,12 @@ pub struct Errand {
 
 impl Errand {
     /// `api` の空の処理。
-    ///
-    /// # 契約
-    /// - 後: 手順は無く、答えは S_OK
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&str) -> Errand)]
     pub(super) const fn new(api: &'static str) -> Errand {
         Errand { api, ops: Vec::new(), answer: S_OK, asked: None }
     }
 
     /// 呼ばれた API の名前。
-    ///
-    /// # 契約
-    /// - 後: [`Errand::new`] に渡した名前
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&Errand) -> &str)]
     pub(super) const fn api(&self) -> &'static str {
         self.api
@@ -250,14 +240,6 @@ fn step(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, op: Op) -> Result<Op
 }
 
 /// 処理 `work` の手順の失敗 `stop` を受ける。
-///
-/// # 契約
-/// - 拒む: 実行の終わりなら `End`
-/// - 後: 失敗の HRESULT なら残りを後始末だけにして `None`、他の答え (access violation) ならそれ
-/// - 変える: work
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(&mut Errand, Stop) -> Result<Option<Reply>, End>)]
 fn stopped(work: &mut Errand, stop: Stop) -> Result<Option<Reply>, End> {
     match stop {

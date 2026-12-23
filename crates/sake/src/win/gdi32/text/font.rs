@@ -189,8 +189,7 @@ impl Font {
         self.header[1].cast_signed()
     }
 
-    /// # 契約
-    /// - 後: lfEscapement か lfOrientation が 0 以外なら真
+    /// lfEscapement か lfOrientation が 0 以外なら真。
     #[must_use]
     pub(in crate::win::gdi32) const fn is_turned(&self) -> bool {
         self.header[2] != 0 || self.header[3] != 0
@@ -345,12 +344,6 @@ const AXES_AT: u32 = 352;
 const MOST_AXES: u32 = 16;
 
 /// LOGFONTW の名前の欄の UTF-16 の単位 `units` (最初の NUL まで) を既定の ANSI コードページ `code_page` の名前の欄にする。
-///
-/// # 契約
-/// - 拒む: ANSI にできない文字があれば `WideNameNotInAnsi`、ANSI で 32 バイトを超えれば `WideNameOver32AnsiBytes`
-/// - 後: ANSI のバイトを前に置き、後ろを 0 で埋めた 32 バイト (32 バイトちょうどなら NUL は無い)
-///
-/// 篩型で絞らない: 単位はどの値でも (変換するだけ)
 #[flux_rs::spec(fn(&[u16], CodePage) -> Result<[u8; _], Gdi32Case>)]
 fn wide_face(units: &[u16], code_page: CodePage) -> Result<[u8; FACE_LEN], Gdi32Case> {
     let name = units.split(|&unit| unit == 0).next().unwrap_or_default();
@@ -439,11 +432,6 @@ fn create_font_indirect_ex_w(ctx: &mut Ctx<'_, '_, Gdi>, (font,): (u32,)) -> Res
 }
 
 /// LOGFONT の名前の前の 28 バイト `head` を 7 つの語にする (足りない語は 0)。
-///
-/// # 契約
-/// - 後: 4 バイトずつ little endian で読んだ多くても 7 つの語、残りは 0
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&[u8]) -> [u32; _])]
 fn header_words(head: &[u8]) -> [u32; 7] {
     let mut header = [0u32; 7];

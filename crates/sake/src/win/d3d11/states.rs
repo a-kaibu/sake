@@ -198,11 +198,6 @@ impl Dxgi {
     }
 
     /// 番号 `id` の、種類 `class` の状態。
-    ///
-    /// # 契約
-    /// - 拒む: 種類の合う状態でなければ `None`
-    /// - 後: 状態
-    /// - 失敗: 何も変えない
     pub(super) fn state_of(&self, id: Id, class: Class) -> Option<&State> {
         let Kind::Child(Child::State(state)) = &self.object(id).ok()?.kind else {
             return None;
@@ -255,11 +250,6 @@ const fn widened(desc: [u32; 8]) -> Target {
 }
 
 /// `words` の `at` 番目の描く先の `N` 語。
-///
-/// # 契約
-/// - 後: 並びの外は 0
-///
-/// 篩型で絞らない: 番号はどの値でも (外は 0)
 #[flux_rs::spec(fn(&[u32], usize) -> [u32; N])]
 fn slot<const N: usize>(words: &[u32], at: usize) -> [u32; N] {
     let start = at.saturating_mul(N).saturating_add(2);
@@ -267,11 +257,6 @@ fn slot<const N: usize>(words: &[u32], at: usize) -> [u32; N] {
 }
 
 /// 混ぜ方の書く色の語の、使う下のバイト (後ろの 3 バイトは詰め物)。
-///
-/// # 契約
-/// - 後: 語の最後だけが下の 8 ビット
-///
-/// 篩型で絞らない: 語はどの値でも (写すだけ)
 #[flux_rs::spec(fn([u32; N]) -> [u32; N])]
 fn padded<const N: usize>(mut desc: [u32; N]) -> [u32; N] {
     if let Some(mask) = desc.last_mut() {

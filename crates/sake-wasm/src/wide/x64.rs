@@ -165,9 +165,6 @@ impl Arch for X64 {
 }
 
 /// 幅の大きさ。
-///
-/// # 契約
-/// - 後: 幅のバイト数の [`Size`]
 const fn size(width: Width) -> Size {
     match width {
         Width::W8 => Size::B1,

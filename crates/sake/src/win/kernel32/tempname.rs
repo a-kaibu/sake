@@ -69,11 +69,6 @@ fn temp_name(dir: &[u16], prefix: &[u16], number: u16) -> Vec<u16> {
 }
 
 /// 番号 0 のときの最初の番号 (GetTickCount の下位 16 ビット)。
-///
-/// # 契約
-/// - 後: ミリ秒 `millis` の下位 16 ビット
-///
-/// 篩型で絞らない: 時刻はどの値でも (下位を取るだけ)
 #[flux_rs::sig(fn(u64) -> u16)]
 const fn first_number(millis: u64) -> u16 {
     let [low, high, ..] = millis.to_le_bytes();
@@ -93,14 +88,6 @@ const fn usable_number(number: u16) -> u16 {
 }
 
 /// 関数 `api` のディレクトリか作る名前 `name` をホストの道にする。
-///
-/// # 契約
-/// - 拒む: 実機で測っていない名前の形と、`resolve_wide` の扱わない名前は `Unsupported`
-/// - 後: ホストの道
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 名前はどの並びでも (道にするだけ)
 #[flux_rs::spec(fn(&str, &[u16], &crate::host::HostPath) -> Result<crate::host::HostPath, End>)]
 fn temp_path(api: &'static str, name: &[u16], current: &crate::host::HostPath) -> Result<crate::host::HostPath, End> {
     match resolve_wide(&Wide::new(name.to_vec()), current) {

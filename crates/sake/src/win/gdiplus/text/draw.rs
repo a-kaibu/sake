@@ -461,9 +461,6 @@ impl Text<'_> {
 
 impl Lines {
     /// 全ての行。
-    ///
-    /// # 契約
-    /// - 後: 上から順
     #[flux_rs::spec(fn(&Self) -> &[Line])]
     const fn each(&self) -> &[Line] {
         match self {

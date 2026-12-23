@@ -34,11 +34,6 @@ const fn channels(format: Format) -> Option<[Channel; 4]> {
 }
 
 /// 色の場所。
-///
-/// # 契約
-/// - 後: 渡したビットの数と位置
-///
-/// 篩型で絞らない: 数はどの値でも (置くだけ)
 #[flux_rs::spec(fn((u32, u32)) -> Channel)]
 const fn at((bits, shift): (u32, u32)) -> Channel {
     Channel { bits, shift }

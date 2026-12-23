@@ -58,12 +58,6 @@ impl Replayer {
     }
 
     /// 次のやり取りが `same` なら取り出す。違えば食い違いを覚える。
-    ///
-    /// # 契約
-    /// - 拒む: もう食い違っているか、次の記録が `same` でなければ `None` (後者は食い違いを覚える)
-    /// - 後: 次の記録を取り出し、位置を一つ進める
-    /// - 変える: self.at, self.divergence
-    /// - 失敗: 変えうる self.divergence — 最初の食い違いを、期待した記録と来たやり取りと共に覚える
     fn take(&mut self, got: impl FnOnce() -> String, same: impl FnOnce(&Event) -> bool) -> Option<Event> {
         if self.divergence.is_some() {
             return None;
@@ -80,9 +74,7 @@ impl Replayer {
         }
     }
 
-    /// # 契約
-    /// - 後: まだ無ければ、直前の記録の位置での食い違いとして覚える
-    /// - 変える: self.divergence
+    /// まだ無ければ、直前の記録の位置での食い違いとして覚える。
     fn diverge(&mut self, got: String) {
         if self.divergence.is_none() {
             let index = self.at.saturating_sub(1);
@@ -91,12 +83,6 @@ impl Replayer {
     }
 
     /// 記録の終端を、受けた要求の ID で表す。
-    ///
-    /// # 契約
-    /// - 拒む: 受けていない要求の終端なら `None` (食い違いを覚える)
-    /// - 後: 記録の要求の識別を、再生で受けた要求の ID に替えた終端
-    /// - 変える: self.divergence
-    /// - 失敗: 変えうる self.divergence — 食い違いを覚える
     fn finished(&mut self, polled: Polled) -> Option<Finished> {
         let io = self.ios.iter().find(|(key, _)| *key == polled.ticket.io).map(|(_, io)| *io);
         let Some(io) = io else {

@@ -114,14 +114,6 @@ impl Placing {
 }
 
 /// 転送元の矩形 `from` の画素を、行の順に転送先の形式の生の値にする。
-///
-/// # 契約
-/// - 拒む: 帯を読めないか、`Conversion::row` が拒めば `End`
-/// - 後: 矩形の画素を行の順に、転送先の形式の生の値にした列。白黒と色の間は [`Mix::apply`] の値
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Pixels, Area, (&Pixels, Mix, Placing)) -> Result<Vec<u32>, End>)]
 pub(super) fn source_pixels(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, source: &Pixels, from: Area, (dest, mix, placing): (&Pixels, Mix, Placing)) -> Result<Vec<u32>, End> {
     let band = band_of(source, from)?;
@@ -199,9 +191,6 @@ fn convert(api: &'static str, raw: u32, from: (Depth, &[Quad]), to: (Depth, &[Qu
 
 impl<'a> Conversion<'a> {
     /// 画素 `from` から `to` への、置き方 `placing` の変換。
-    ///
-    /// # 契約
-    /// - 後: 同じ形式 (色表の番号の形式は同じ色表) なら生の値のままの、違えば色を通す変換
     fn new(api: &'static str, from: &'a Pixels, to: &'a Pixels, placing: Placing) -> Conversion<'a> {
         let (from, to) = ((from.layout().depth(), from.palette()), (to.layout().depth(), to.palette()));
         let same = from.0 == to.0 && (from.0.masks().is_some() || from.1 == to.1);
@@ -219,25 +208,12 @@ impl<'a> Conversion<'a> {
     }
 
     /// 混ぜ方 `mix` で、生の値をそのまま写す変換か。
-    ///
-    /// # 契約
-    /// - 後: 真なら [`Conversion::mixed`] はどの値も変えない
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&Self, Mix) -> bool)]
     pub(super) fn keeps(&self, mix: Mix) -> bool {
         mix == Mix::Same && self.seen.is_empty()
     }
 
     /// 生の値の並び `raws` を変えて `out` の後ろに足す。
-    ///
-    /// # 契約
-    /// - 拒む: 色表の外の番号の画素 (`outside` の色があれば拒まずその色) か、色表が空の転送先なら `End`
-    /// - 後: 値ごとに、同じ形式なら生の値のまま、違えば色を通して転送先の形式の値 (8 ビットは最も近い色の番号) を順に足す
-    /// - 変える: self.seen, out
-    /// - 失敗: 変えうる self.seen, out — 変えられた画素まで足す
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&mut Self, &[u32], &mut Vec<u32>) -> Result<(), End>)]
     pub(super) fn row(&mut self, raws: &[u32], out: &mut Vec<u32>) -> Result<(), End> {
         if self.seen.is_empty() {
@@ -275,13 +251,6 @@ impl<'a> Conversion<'a> {
 }
 
 /// 転送元の DC と DIB。
-///
-/// # 契約
-/// - 拒む: NULL か、`target` の拒むものは `End`
-/// - 後: 転送元の DC と画素と clip
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&Ctx<Gdi>, &str, u32) -> Result<Target, End>)]
 pub(super) fn target_of_source(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u32) -> Result<Target, End> {
     if handle == 0 {
@@ -291,39 +260,19 @@ pub(super) fn target_of_source(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle
 }
 
 /// 論理の点の装置の座標。clip の外なら `None`。
-///
-/// # 契約
-/// - 拒む: 装置の座標が clip の外なら `None`
-/// - 後: 論理の点の装置の座標の 1×1 の矩形
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&Target, u32, u32) -> Option<Area>)]
 pub(super) fn point(target: &Target, x: u32, y: u32) -> Option<Area> {
     let (x, y) = target.dc.device(x.cast_signed(), y.cast_signed());
     target.clip.contains(x, y).then_some(Area::at(x, y, 1, 1))
 }
 
-/// # 契約
-/// - 拒む: [`put_pixel`] の拒むものは `End`
-/// - 後: 画素を色にし、書いた画素の色の COLORREF を返す。面か clip の外なら CLR_INVALID
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — `put_pixel` に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 画素を色にし、書いた画素の色の COLORREF を返す。面か clip の外なら CLR_INVALID。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn set_pixel(ctx: &mut Ctx<'_, '_, Gdi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
     Ok(Reply::Return(put_pixel(ctx, "SetPixel", args)?))
 }
 
 /// 論理の点の画素を色 `value` にする (SetPixel と SetPixelV)。
-///
-/// # 契約
-/// - 拒む: DC でない、[`ColorRef::color`] の拒む色、色表が空の DIB、帯を読み書きできなければ `End`。clip の外なら CLR_INVALID
-/// - 後: 画素を色の形式の値にし、書いた値の色 (形式で表せる色へ丸めた色) の COLORREF を返す
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — `paint` に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (u32, u32, u32, u32)) -> Result<u32, End>)]
 fn put_pixel(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, x, y, value): (u32, u32, u32, u32)) -> Result<u32, End> {
     if let Some((bitmap, index)) = device_point(ctx, dc, x, y) {
@@ -366,13 +315,7 @@ pub(in crate::win::gdi32) fn set_pixel_v(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, 
     }))
 }
 
-/// # 契約
-/// - 拒む: DC でない、色表の外の番号の画素、帯を読めなければ `End`。clip の外なら CLR_INVALID
-/// - 後: 画素の色の COLORREF
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 画素の色の COLORREF。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn get_pixel(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetPixel";

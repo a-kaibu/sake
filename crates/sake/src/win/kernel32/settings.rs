@@ -103,12 +103,6 @@ impl Habits {
     pub(in crate::win) const START: Habits = Habits { boost_disabled: false, error_mode: 0, execution: CONTINUOUS, guarantee: 0 };
 
     /// 優先度を上げないかどうかを `disabled` にする。
-    ///
-    /// # 契約
-    /// - 後: 優先度の上げ方は `disabled`、他は変えない
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&mut Self, bool))]
     pub(in crate::win) const fn set_boost_disabled(&mut self, disabled: bool) {
         self.boost_disabled = disabled;

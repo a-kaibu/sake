@@ -20,46 +20,24 @@ pub(super) struct Text {
 
 impl Text {
     /// 空の文。
-    ///
-    /// # 契約
-    /// - 後: `colored` なら [`Text::mark`] が色の印を付ける文
-    ///
-    /// 篩型で絞らない: 色の有無はどちらでも
     #[flux_rs::spec(fn(bool) -> Self)]
     pub(super) const fn new(colored: bool) -> Self {
         Self { out: Vec::new(), colored }
     }
 
     /// 色の印を付けるか。
-    ///
-    /// # 契約
-    /// - 後: 作ったときの値
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (返すだけ)
     #[flux_rs::spec(fn(&Self) -> bool)]
     pub(super) const fn colored(&self) -> bool {
         self.colored
     }
 
     /// `text` をそのまま書く。
-    ///
-    /// # 契約
-    /// - 変える: self
-    /// - 後: 終わりに `text` が付く
-    ///
-    /// 篩型で絞らない: 文はどの値でも
     #[flux_rs::spec(fn(&mut Self, &str))]
     pub(super) fn push(&mut self, text: &str) {
         self.out.extend_from_slice(text.as_bytes());
     }
 
     /// 入れ物の中の文字 `bytes` をそのまま書く。
-    ///
-    /// # 契約
-    /// - 変える: self
-    /// - 後: 終わりに `bytes` が付く
-    ///
-    /// 篩型で絞らない: 文字はどの値でも
     #[flux_rs::spec(fn(&mut Self, &[u8]))]
     pub(super) fn bytes(&mut self, bytes: &[u8]) {
         self.out.extend_from_slice(bytes);
@@ -110,11 +88,6 @@ impl Text {
     }
 
     /// 書いた文。
-    ///
-    /// # 契約
-    /// - 後: 書いた順の文 (終わりの NUL は無い)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも
     #[flux_rs::spec(fn(Self) -> Vec<u8>)]
     pub(super) fn finish(self) -> Vec<u8> {
         self.out

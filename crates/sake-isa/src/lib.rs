@@ -117,36 +117,12 @@ impl<A> MemFault<A> {
 /// ```
 pub trait Bus<A = u32> {
     /// `addr` から `out` の長さだけ読む。
-    ///
-    /// # 契約
-    /// - 拒む: 範囲の一部でも読めないか、アドレス空間の終わりをまたげば、最初に失敗したアドレスと理由の `MemFault`
-    /// - 後: `out` が `addr` からの内容
-    /// - 変える: self, out
-    /// - 失敗: 変えうる self, out — 実装は失敗の理由を控えてよく、`out` の中身は決めない。ゲストのメモリは変えない
-    ///
-    /// 篩型で絞らない: 切れ端の長さは呼ぶ側が決め、どの長さも受け付ける。番地は全ての値
     #[flux_rs::spec(fn(&mut Self, A, &mut [u8]) -> Result<(), MemFault<A>>)]
     fn load(&mut self, addr: A, out: &mut [u8]) -> Result<(), MemFault<A>>;
     /// `addr` から `out` の長さだけ、命令として読む。
-    ///
-    /// # 契約
-    /// - 拒む: 範囲の一部でも命令として読めないか、アドレス空間の終わりをまたげば、最初に失敗したアドレスと理由の `MemFault`
-    /// - 後: `out` が `addr` からの内容
-    /// - 変える: self, out
-    /// - 失敗: 変えうる self, out — 実装は失敗の理由を控えてよく、`out` の中身は決めない。ゲストのメモリは変えない
-    ///
-    /// 篩型で絞らない: 切れ端の長さは呼ぶ側が決め、どの長さも受け付ける。番地は全ての値
     #[flux_rs::spec(fn(&mut Self, A, &mut [u8]) -> Result<(), MemFault<A>>)]
     fn fetch(&mut self, addr: A, out: &mut [u8]) -> Result<(), MemFault<A>>;
     /// `addr` から `data` を書く。
-    ///
-    /// # 契約
-    /// - 拒む: 範囲の一部でも書けないか、アドレス空間の終わりをまたげば、最初に失敗したアドレスと理由の `MemFault`
-    /// - 後: `addr` からの内容が `data`
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 実装は失敗の理由を控えてよい。ゲストのメモリは一バイトも変えない
-    ///
-    /// 篩型で絞らない: 切れ端の長さは呼ぶ側が決め、どの長さも受け付ける。番地は全ての値
     #[flux_rs::spec(fn(&mut Self, A, &[u8]) -> Result<(), MemFault<A>>)]
     fn store(&mut self, addr: A, data: &[u8]) -> Result<(), MemFault<A>>;
 }

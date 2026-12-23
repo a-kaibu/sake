@@ -137,22 +137,12 @@ pub const fn blocks_table_type() -> TableType {
 }
 
 /// `call` が欄の無いときに返す: [`MISSING`]。
-///
-/// # 契約
-/// - 後: MISSING を返す命令を書く
-/// - 変える: body
 fn missing(body: &mut Function) {
     body.instruction(&Instruction::I32Const(MISSING));
     body.instruction(&Instruction::Return);
 }
 
 /// 表 `env.blocks` の欄 (局所変数 `module`) が表の外か空なら [`MISSING`] を返す命令。
-///
-/// # 契約
-/// - 後: 欄が表の外か空なら MISSING を返し、そうでなければ何もしない命令を書く
-/// - 変える: body
-///
-/// 篩型で絞らない: 局所変数の番号はどの値でも (命令に書くだけ)
 #[flux_rs::spec(fn(&mut Function, u32) -> ())]
 fn refuse_missing(body: &mut Function, module: u32) {
     // 表の外なら呼ばない。
@@ -172,12 +162,6 @@ fn refuse_missing(body: &mut Function, module: u32) {
 }
 
 /// 状態の記憶の 0 からの欄 `offset` に `value` を書く命令。
-///
-/// # 契約
-/// - 後: 状態の記憶の `offset` の語を `value` にする命令を書く
-/// - 変える: body
-///
-/// 篩型で絞らない: 欄と語はどの値でも (命令に書くだけ)
 #[flux_rs::spec(fn(&mut Function, u32, u32) -> ())]
 fn store_state_word(body: &mut Function, offset: u32, value: u32) {
     body.instruction(&Instruction::I32Const(0));
@@ -211,12 +195,6 @@ fn warm_body(key: Key) -> Function {
 }
 
 /// 状態の記憶の `bytes` バイトを写す命令 (`to_block` ならホストの記憶から状態の記憶へ、でなければ逆)。
-///
-/// # 契約
-/// - 後: ホストの記憶の `state` と状態の記憶の 0 の間で `bytes` バイトを写す命令を書く
-/// - 変える: body
-///
-/// 篩型で絞らない: 長さはどの値でも (命令に書くだけ)
 #[flux_rs::spec(fn(&mut Function, u32, bool) -> ())]
 fn copy_state(body: &mut Function, bytes: u32, to_block: bool) {
     if to_block {
@@ -306,10 +284,6 @@ fn tag_differs(body: &mut Function, key: Key) {
 }
 
 /// つながらないときに返す: Next。
-///
-/// # 契約
-/// - 後: Next の番号を返す命令を書く
-/// - 変える: body
 fn give_up(body: &mut Function) {
     body.instruction(&Instruction::I32Const(Code::Next.number()));
     body.instruction(&Instruction::Return);
@@ -382,11 +356,6 @@ pub fn module() -> Vec<u8> {
 }
 
 /// `call` が状態の記憶の `state_bytes` バイトを写す、つなぎの module。
-///
-/// # 契約
-/// - 後: 番地の幅が `key` の、`chain`・`call`・`warm` (32 ビットなら `flags` も) を export する module
-///
-/// 篩型で絞らない: 長さはどの値でも (命令に書くだけ)
 #[flux_rs::spec(fn(Key, u32) -> Vec<u8>)]
 fn assemble(key: Key, state_bytes: u32) -> Vec<u8> {
     let mut types = TypeSection::new();

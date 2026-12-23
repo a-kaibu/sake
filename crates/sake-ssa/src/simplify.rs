@@ -120,11 +120,6 @@ impl Hasher for Mix {
 
 impl Seen {
     /// `count` 個の値を、欄を増やさずに覚えられる空の索引 (欄の数は 2 の冪で、`count` の倍以上)。
-    ///
-    /// # 契約
-    /// - 後: `count` 個の値を欄を増やさずに覚えられる空の索引 (欄の数は 2 の冪で、`count` の倍より多く、64 以上)
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (saturating の算術で大きさを決める)
     #[flux_rs::spec(fn(usize) -> Seen)]
     fn with_room(count: usize) -> Seen {
         let size = count.saturating_mul(2).saturating_add(1).checked_next_power_of_two().unwrap_or(64).max(64);
@@ -132,11 +127,6 @@ impl Seen {
     }
 
     /// `node` の欄の番号の始まり (欄の数 `mask + 1` は 2 の冪)。
-    ///
-    /// # 契約
-    /// - 後: `node` のハッシュの上位 32 ビットを `mask` で切った欄の番号 (`mask` 以下)
-    ///
-    /// 篩型で絞らない: `x & mask <= mask` はビットごとの演算の性質で、Flux はビット演算の範囲を追えない (docs/flux.md)
     #[flux_rs::spec(fn(Node<W, I, V>, usize) -> usize)]
     fn start<W: Hash, I: Hash, V: Hash>(node: Node<W, I, V>, mask: usize) -> usize {
         let mut mix = Mix::default();
@@ -147,13 +137,6 @@ impl Seen {
     }
 
     /// `nodes` の中で `node` と同じ値か、新しい値を置く空き欄。
-    ///
-    /// # 契約
-    /// - 前: 欄の数は 2 の冪で、空きの欄がある (insert が半分を越える前に増やす) @caller
-    /// - 拒む: 未確保の表なら `None`
-    /// - 後: `node` と同じ値があれば `Slot::Occupied` でその番号、無ければ `Slot::Vacant` で探索が止まった空き欄
-    ///
-    /// 篩型で絞らない: 欄の約束 (2 の冪・空きあり) は呼ぶ側の文書。値の番号は表の成長で変わる関係で、一つの値の篩型には書けない
     #[flux_rs::spec(fn(&Self, &[Node<W, I, V>], Node<W, I, V>) -> Option<Slot>)]
     fn entry<W: Word, I: Entry, V: Lanes>(&self, nodes: &[Node<W, I, V>], node: Node<W, I, V>) -> Option<Slot> {
         let mask = self.slots.len().checked_sub(1)?;
@@ -171,13 +154,6 @@ impl Seen {
 
     /// 値 `value` (`nodes` の中の `node`) を覚える。`entry` で無いと分かった後に呼ぶ。成長すると
     /// 欄の位置が変わるので、その場合だけ `vacant` を捨てて探し直す。
-    ///
-    /// # 契約
-    /// - 前: `node` は entry で無いと分かった値で、`value` は `nodes` の中の `node` の番号、`vacant` はその entry が返した空き欄 @caller
-    /// - 後: 値 `value` を覚える。欄が半分以上埋まっていたら先に倍にして探し直す
-    /// - 変える: self.len, self.slots
-    ///
-    /// 篩型で絞らない: 空き欄の位置は entry が返したものという約束は呼ぶ側の文書
     #[flux_rs::spec(fn(&mut Self, &[Node<W, I, V>], Node<W, I, V>, Value, Option<usize>))]
     fn insert<W: Word, I: Entry, V: Lanes>(&mut self, nodes: &[Node<W, I, V>], node: Node<W, I, V>, value: Value, vacant: Option<usize>) {
         let vacant = if self.len.saturating_mul(2) >= self.slots.len() {
@@ -194,10 +170,7 @@ impl Seen {
         self.len = self.len.saturating_add(1);
     }
 
-    /// # 契約
-    /// - 前: 空きの欄がある @caller
-    /// - 後: `node` の始まりの欄から順に見た最初の空きの欄に `value` の番号 + 1 を入れる。欄が無ければ何もしない
-    /// - 変える: self.slots
+    /// `node` の始まりの欄から順に見た最初の空きの欄に `value` の番号 + 1 を入れる。欄が無ければ何もしない。
     fn place<W: Hash, I: Hash, V: Hash>(&mut self, node: Node<W, I, V>, value: Value) {
         let Some(mask) = self.slots.len().checked_sub(1) else { return };
         let mut at = Seen::start(node, mask);
@@ -211,12 +184,6 @@ impl Seen {
     }
 
     /// 欄を倍にして入れ直す (64 欄から)。
-    ///
-    /// # 契約
-    /// - 後: 欄の数を倍 (64 以上) にし、覚えた値を全て入れ直す
-    /// - 変える: self.slots
-    ///
-    /// 篩型で絞らない: 欄の並びはどの長さでも (値の番号の範囲は insert が確かめる)
     #[flux_rs::spec(fn(&mut Self, &[Node<W, I, V>]))]
     fn grow<W: Word, I: Entry, V: Lanes>(&mut self, nodes: &[Node<W, I, V>]) {
         let size = self.slots.len().saturating_mul(2).max(64);
@@ -232,38 +199,24 @@ impl Seen {
 }
 
 impl<W: Word, I: Entry, V: Lanes> Table<W, I, V> {
-    /// # 契約
-    /// - 拒む: 値の番号が表の外なら `None`
-    /// - 後: 新しい表の値 `value` の定義
+    /// 新しい表の値 `value` の定義。
     fn node(&self, value: Value) -> Option<Node<W, I, V>> {
         self.nodes.get(value.index()).copied()
     }
 
-    /// # 契約
-    /// - 拒む: 値が定数でないか表の外なら `None`
-    /// - 後: 定数の値
-    ///
-    /// 篩型で絞らない: 定数はどの値でも
+    /// 定数の値。
     #[flux_rs::spec(fn(&Self, Value) -> Option<W>)]
     fn constant(&self, value: Value) -> Option<W> {
         self.node(value)?.constant()
     }
 
-    /// # 契約
-    /// - 後: 32 ビットの定数 `k` を一語へ 0 で広げた値の番号
-    /// - 変える: self.full, self.nodes, self.seen
-    ///
-    /// 篩型で絞らない: 定数はどの値でも
+    /// 32 ビットの定数 `k` を一語へ 0 で広げた値の番号。
     #[flux_rs::spec(fn(&mut Self, u32) -> Value)]
     fn constant_value(&mut self, k: u32) -> Value {
         self.add(Node::Const(W::from(k)))
     }
 
     /// 値を足す (同じ値が既にあればそれを使う)。読み出しの値は作用ごとに一つなので共有しない。
-    ///
-    /// # 契約
-    /// - 後: `node` の値の番号。読み出しでない同じ値が既にあればそれを使い、無ければ末尾に足して覚える。新しい番号が 32 ビットに収まらなければ `full` を立て、最後の番号を返す (畳み込みをやめる)
-    /// - 変える: self.full, self.nodes, self.seen
     fn add(&mut self, node: Node<W, I, V>) -> Value {
         let Some(value) = Value::at(self.nodes.len()) else {
             self.full = true;
@@ -284,10 +237,6 @@ impl<W: Word, I: Entry, V: Lanes> Table<W, I, V> {
     }
 
     /// 二項演算を簡約して足す。
-    ///
-    /// # 契約
-    /// - 後: `a op b` と同じ値の番号。両方が定数なら畳み、恒等式と同じ相手の式で簡約し、可換なら定数を右へ寄せる
-    /// - 変える: self.full, self.nodes, self.seen
     fn bin(&mut self, op: Bin, a: Value, b: Value) -> Value {
         // 定数を右へ寄せる (共有と恒等式のため)。
         let (a, b) = if op.commutes() && self.constant(a).is_some() && self.constant(b).is_none() { (b, a) } else { (a, b) };
@@ -448,12 +397,6 @@ impl<W: Word, I: Entry, V: Lanes> Table<W, I, V> {
     }
 
     /// 値が立てうるビット (分からなければ `None`)。
-    ///
-    /// # 契約
-    /// - 拒む: 分からなければ `None`
-    /// - 後: 値 `a` が立てうるビット (定数はその値、定数との積はその定数、比較と商の溢れは 1、0 のビットの数は一語のビットの数の倍 - 1、`|`・`^` と選びは両方の和、定数での論理シフトはシフトしたビット (シフトする値が分からなければ全てのビットをシフトしたもの))
-    ///
-    /// 篩型で絞らない: 立てうるビットは形ごとの見積もりで、どの並びもありうる
     #[flux_rs::spec(fn(&Self, Value) -> Option<W>)]
     fn reach(&self, a: Value) -> Option<W> {
         match self.node(a)? {
@@ -473,9 +416,7 @@ impl<W: Word, I: Entry, V: Lanes> Table<W, I, V> {
         }
     }
 
-    /// # 契約
-    /// - 後: `op a` と同じ値の番号。`a` が定数なら畳む
-    /// - 変える: self.full, self.nodes, self.seen
+    /// `op a` と同じ値の番号。`a` が定数なら畳む。
     fn un(&mut self, op: Un, a: Value) -> Value {
         match self.constant(a) {
             Some(k) => self.add(Node::Const(op.apply(k))),
@@ -496,9 +437,7 @@ impl<W: Word, I: Entry, V: Lanes> Table<W, I, V> {
         }
     }
 
-    /// # 契約
-    /// - 後: 128 ビットの値の演算 `op` と同じ値の番号
-    /// - 変える: self.full, self.nodes, self.seen
+    /// 128 ビットの値の演算 `op` と同じ値の番号。
     fn packed(&mut self, op: V) -> Value {
         let defined = |value: Value| match self.node(value) {
             Some(Node::Packed(op)) => Some(op),
@@ -511,9 +450,7 @@ impl<W: Word, I: Entry, V: Lanes> Table<W, I, V> {
         }
     }
 
-    /// # 契約
-    /// - 後: `c` で選ぶ値と同じ値の番号。`c` が定数か両方が同じならその値
-    /// - 変える: self.full, self.nodes, self.seen
+    /// `c` で選ぶ値と同じ値の番号。`c` が定数か両方が同じならその値。
     fn select(&mut self, c: Value, a: Value, b: Value) -> Value {
         if let Some(k) = self.constant(c) {
             return if k == W::from(0) { b } else { a };
@@ -526,30 +463,17 @@ impl<W: Word, I: Entry, V: Lanes> Table<W, I, V> {
 }
 
 /// 定数 `k` だけ右へずらすと最上位のビットだけが残るか。
-///
-/// # 契約
-/// - 後: ずらす量が一語のビットの数 - 1 なら真
 fn top<W: Word>(k: W) -> bool {
     amount(k) == W::BITS.wrapping_sub(1)
 }
 
 /// 既に処理した値の新しい番号。
-///
-/// # 契約
-/// - 後: `map` にあれば `value` の新しい番号、無ければ `value` のまま
-///
-/// 篩型で絞らない: 写像はどの長さでも (届かなければ元の値のまま)
 #[flux_rs::spec(fn(&[Value], Value) -> Value)]
 fn mapped(map: &[Value], value: Value) -> Value {
     map.get(value.index()).copied().unwrap_or(value)
 }
 
 /// 前から一度だけ見て、畳み込み・恒等式・共有を行う。
-///
-/// # 契約
-/// - 前: `block` の約束が成り立つ @caller
-/// - 拒む: 値の番号が 32 ビットに収まらなくなれば `None` (ブロックを変えない)
-/// - 後: 前から一度だけ見て、畳み込み・恒等式・共有をしたブロック (値の順は保つ)
 fn fold<M: Isa>(block: &Block<M>) -> Option<Block<M>> {
     let mut table = Table { nodes: Vec::with_capacity(block.nodes.len()), seen: Seen::with_room(block.nodes.len()), full: false };
     let mut map: Vec<Value> = Vec::with_capacity(block.nodes.len());
@@ -573,9 +497,6 @@ fn fold<M: Isa>(block: &Block<M>) -> Option<Block<M>> {
 }
 
 /// 作用と statepoint の値を `map` で置き換えたブロック。
-///
-/// # 契約
-/// - 後: 値を `nodes` にし、作用と statepoint の値を `map` で置き換えたブロック
 fn rebuild<M: Isa>(block: &Block<M>, nodes: Vec<NodeOf<M>>, map: impl Fn(Value) -> Value) -> Block<M> {
     let effects = block.effects.iter().map(|effect| effect.map(&map)).collect();
     let steps = block.steps.iter().map(|step| Step { after: step.after.map(&map), lazy: step.lazy.map(|lazy| lazy.map(&map)), ..*step }).collect();
@@ -583,9 +504,6 @@ fn rebuild<M: Isa>(block: &Block<M>, nodes: Vec<NodeOf<M>>, map: impl Fn(Value) 
 }
 
 /// 作用と statepoint から辿れない値を除く。
-///
-/// # 契約
-/// - 後: 作用と statepoint から辿れない値を除き、番号を詰めたブロック
 fn sweep<M: Isa>(mut block: Block<M>) -> Block<M> {
     let mut live = alloc::vec![false; block.nodes.len()];
     for root in block.roots() {

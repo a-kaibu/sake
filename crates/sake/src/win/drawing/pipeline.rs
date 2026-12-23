@@ -171,9 +171,6 @@ impl Pipeline {
 }
 
 /// 位置がどれも 1/256 画素の格子の上に在るか。
-///
-/// # 契約
-/// - 後: 丸めて動いた頂点が無ければ真
 #[flux_rs::spec(fn(&[Corner; _]) -> bool)]
 fn exact(corners: &[Corner; 3]) -> bool {
     corners.iter().flat_map(|corner| corner.place).all(|at| (at * 256.0).fract() == 0.0)

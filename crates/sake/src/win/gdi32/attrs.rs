@@ -72,12 +72,7 @@ enum Point {
     Position,
 }
 
-/// # 契約
-/// - 後: 属性の中の `which` の欄
-/// - 変える: attributes
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+/// 属性の中の `which` の欄。
 #[flux_rs::spec(fn(&mut Attributes, Value) -> &mut u32)]
 const fn value_of(attributes: &mut Attributes, which: Value) -> &mut u32 {
     match which {
@@ -138,14 +133,6 @@ fn set_bk_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (u32, u32)) -> Result<R
 }
 
 /// 値の属性を読んで返す。
-///
-/// # 契約
-/// - 拒む: NULL でも DC でもないハンドルなら `Unsupported`
-/// - 後: NULL の DC は ERROR_INVALID_HANDLE で `fail`。他は属性の値。最後のエラーは変えない
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, [u32; 1], Value, u32) -> Result<Reply, End>)]
 fn get_value(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc]: [u32; 1], which: Value, fail: u32) -> Result<Reply, End> {
     if dc == 0 {
@@ -155,10 +142,7 @@ fn get_value(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc]: [u32; 1], whic
     Ok(Reply::Return(*value_of_readonly(&current.attributes, which)))
 }
 
-/// # 契約
-/// - 後: 属性の `which` の値 (読むだけ)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+/// 属性の `which` の値 (読むだけ)。
 #[flux_rs::spec(fn(&Attributes, Value) -> &u32)]
 const fn value_of_readonly(attributes: &Attributes, which: Value) -> &u32 {
     match which {
@@ -172,73 +156,37 @@ const fn value_of_readonly(attributes: &Attributes, which: Value) -> &u32 {
     }
 }
 
-/// # 契約
-/// - 拒む: `get_value` の拒むもの
-/// - 後: 背景の色。NULL の DC は ERROR_INVALID_HANDLE で CLR_INVALID
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — `get_value` に従う
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+/// 背景の色。NULL の DC は ERROR_INVALID_HANDLE で CLR_INVALID。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
 fn get_bk_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
     get_value(ctx, "GetBkColor", [dc], Value::Background, CLR_INVALID)
 }
 
-/// # 契約
-/// - 拒む: `get_value` の拒むもの
-/// - 後: 文字の色。NULL の DC は ERROR_INVALID_HANDLE で CLR_INVALID
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — `get_value` に従う
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+/// 文字の色。NULL の DC は ERROR_INVALID_HANDLE で CLR_INVALID。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
 fn get_text_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
     get_value(ctx, "GetTextColor", [dc], Value::Text, CLR_INVALID)
 }
 
-/// # 契約
-/// - 拒む: `get_value` の拒むもの
-/// - 後: 背景の形。NULL の DC は ERROR_INVALID_HANDLE で 0
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — `get_value` に従う
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+/// 背景の形。NULL の DC は ERROR_INVALID_HANDLE で 0。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
 fn get_bk_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
     get_value(ctx, "GetBkMode", [dc], Value::Mode, 0)
 }
 
-/// # 契約
-/// - 拒む: `get_value` の拒むもの
-/// - 後: ペンの混ぜ方。NULL の DC は ERROR_INVALID_HANDLE で 0
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — `get_value` に従う
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+/// ペンの混ぜ方。NULL の DC は ERROR_INVALID_HANDLE で 0。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
 fn get_rop2(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
     get_value(ctx, "GetROP2", [dc], Value::Rop2, 0)
 }
 
-/// # 契約
-/// - 拒む: `get_value` の拒むもの
-/// - 後: 伸縮のモード。NULL の DC は ERROR_INVALID_HANDLE で 0
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — `get_value` に従う
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+/// 伸縮のモード。NULL の DC は ERROR_INVALID_HANDLE で 0。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
 fn get_stretch_blt_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
     get_value(ctx, "GetStretchBltMode", [dc], Value::Stretch, 0)
 }
 
-/// # 契約
-/// - 拒む: `get_value` の拒むもの
-/// - 後: 多角形の塗りの形。NULL の DC は ERROR_INVALID_HANDLE で 0
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — `get_value` に従う
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+/// 多角形の塗りの形。NULL の DC は ERROR_INVALID_HANDLE で 0。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
 fn get_poly_fill_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
     get_value(ctx, "GetPolyFillMode", [dc], Value::Polyfill, 0)
@@ -357,10 +305,7 @@ fn get_point(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, out]: [u32; 2],
     Ok(ctx.write_or_raise(Va::new(out), &point_bytes(point))?.err().unwrap_or(Reply::Return(TRUE)))
 }
 
-/// # 契約
-/// - 後: POINT の 8 バイト
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+/// POINT の 8 バイト。
 #[flux_rs::spec(fn([i32; 2]) -> [u8; 8])]
 pub(super) const fn point_bytes([x, y]: [i32; 2]) -> [u8; 8] {
     let [x0, x1, x2, x3] = x.to_le_bytes();

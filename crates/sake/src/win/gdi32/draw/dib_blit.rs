@@ -256,14 +256,6 @@ const INFO_HEADER: usize = 40;
 const FULL_TABLE: u32 = 256;
 
 /// DIB の見出しを読んで検査する (32 ビットの BI_RGB の BITMAPINFOHEADER)。
-///
-/// # 契約
-/// - 拒む: 読めない、BITMAPINFOHEADER 以外、32 ビットの BI_RGB 以外、DIB_PAL_COLORS なら `End`
-/// - 後: (幅, 高さ) を返す
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 見出しを読むために借りる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, u32) -> Result<(u32, i32), End>)]
 pub(super) fn read_dib_header(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, info: u32, usage: u32) -> Result<(u32, i32), End> {
     let header = abi::read_vec(ctx.core().process, ctx.env(), Va::new(info), 40).or_unsupported(api, Gdi32Case::UnreadableBitmapInfo)?;

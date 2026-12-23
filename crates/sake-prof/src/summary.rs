@@ -31,10 +31,6 @@ pub fn end(profile: &Profile) -> String {
 }
 
 /// 分布を名前の頭 `name` で並びへ足す。
-///
-/// # 契約
-/// - 後: `name.count`・`name.p50`・`name.p95`・`name.max` を足す
-/// - 変える: out
 fn spread(out: &mut Vec<(String, u64)>, name: &str, value: Spread) {
     out.push((format!("{name}.count"), value.count));
     out.push((format!("{name}.p50"), value.p50));

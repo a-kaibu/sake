@@ -38,15 +38,6 @@ pub(super) fn shown(ctx: &Ctx<'_, '_, D3d8>, hwnd: u32) -> Option<bool> {
 }
 
 /// ウィンドウ `hwnd` のクライアント領域の画素を `pixels` にして、ホストへ見せる (user32 の描画)。
-///
-/// # 契約
-/// - 前: `pixels` はクライアント領域の大きさの、青・緑・赤・0 の並び @caller
-/// - 拒む: ウィンドウが無ければ `End`
-/// - 後: 面は `pixels` で、ホストへの出力に足した sake::guests ddclip::the_default_host_matches_windows
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 窓へ画素を写す途中で止まる
-///
-/// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, u32, Vec<u8>) -> Result<(), End>)]
 pub(super) fn show(ctx: &mut Ctx<'_, '_, D3d8>, hwnd: u32, pixels: Vec<u8>) -> Result<(), End> {
     let (win, env) = ctx.whole();

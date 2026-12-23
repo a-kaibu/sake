@@ -218,13 +218,6 @@ pub(crate) fn answered(user: &mut User, env: &mut Env<'_>, sender: ThreadId) -> 
 
 /// 受け手のスレッドが終わった: 手続きへ渡す前と渡している間の送られたメッセージの送り手へ 0 を答える。送り手が終われば
 /// 待ちを忘れる。
-///
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 終わったスレッドの列の、答えを返す送る段と答えている途中の送り手へ 0 を答え、終わったスレッドの待ちを忘れる (待つ資源は
-///   プロセスが生きていれば (`alive`) 放し、終わっていれば kome がプロセスとともに放す)
-/// - 変える: env, user
-/// - 失敗: 変えうる env, user — 途中まで答えて止まる
 pub(crate) fn thread_exited(user: &mut User, env: &mut Env<'_>, thread: ThreadId, queue: Option<&Queue>, alive: bool) -> Result<(), End> {
     if let Some(sending) = user.sending.remove(&thread)
         && alive

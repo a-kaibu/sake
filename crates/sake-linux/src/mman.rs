@@ -213,13 +213,6 @@ impl<R: Region> ProcessMemory<R> {
     }
 
     /// 実行ファイルの区画を置く。
-    ///
-    /// # 契約
-    /// - 前: 区画の範囲は空いている @caller
-    /// - 拒む: kome の失敗と資源の上限なら `End`
-    /// - 後: 区画の内容と、続く 0 のページ
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 内容を置いた後で止まる
     fn place_segment(&mut self, segment: &Segment) -> Result<(), End> {
         let start = segment.start;
         let middle = start.saturating_add(len64(segment.contents.len()));
@@ -237,10 +230,6 @@ impl<R: Region> ProcessMemory<R> {
     }
 
     /// 新しく置くものの番号。
-    ///
-    /// # 契約
-    /// - 後: 前に出した番号と違う番号
-    /// - 変える: self.objects
     const fn object(&mut self) -> Kind {
         let object = self.objects;
         self.objects = object.wrapping_add(1);
@@ -268,21 +257,12 @@ impl<R: Region> ProcessMemory<R> {
     }
 
     /// 引数の権限の旗を、このプロセスの権限にする。
-    ///
-    /// # 契約
-    /// - 後: `bits` の権限。読めるページを実行できるプロセスなら、読む旗は実行も含む
-    ///
-    /// 篩型で絞らない: 旗はどのビットの組でも
     #[flux_rs::spec(fn(&Self, u32) -> Prot)]
     const fn asked(&self, bits: u32) -> Prot {
         if self.read_executes && bits & PROT_READ != 0 { protection(bits | PROT_EXEC) } else { protection(bits) }
     }
 
     /// 触れるまで内容を置かないメモリとして見る。スタックは伸びる。
-    ///
-    /// # 契約
-    /// - 後: 空いている番地に触れると [`Stretch`] が決める
-    /// - 変える: self.space, self.areas
     #[flux_rs::spec(fn(&mut Self) -> Demand<R, Stretch>)]
     const fn demand(&mut self) -> Demand<'_, R, Stretch> {
         Demand { space: &mut self.space, areas: &mut self.areas, grow: Stretch { raised: self.raised } }
@@ -345,15 +325,6 @@ impl<R: Region> ProcessMemory<R> {
     }
 
     /// `start` から `end` までを空ける。
-    ///
-    /// # 契約
-    /// - 前: 範囲はページの境で、空でない @caller
-    /// - 拒む: kome の失敗なら `Failure::End`、範囲の数か資源の上限を超えるなら ENOMEM
-    /// - 後: 範囲は使われていない
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 上限を超えるなら何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&mut Self, u64, u64) -> Result<(), Failure>)]
     fn remove(&mut self, start: u64, end: u64) -> Result<(), Failure> {
         // 途中を抜く (両端が同じ範囲の中) ときだけ、範囲の数が増える。
@@ -515,12 +486,6 @@ impl<R: Region> ProcessMemory<R> {
     }
 
     /// 決まった番地 `start` を確かめる。
-    ///
-    /// # 契約
-    /// - 拒む: 利用者の番地を超えれば ENOMEM、ページの境でなければ EINVAL、置ける最も低い番地より低ければ EPERM
-    /// - 後: `start`
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&Self, u64, u64) -> Result<u64, Failure>)]
     const fn fixed(&self, start: u64, bytes: u64) -> Result<u64, Failure> {
         if start.saturating_add(bytes) > self.abi.task_end() {
@@ -643,9 +608,6 @@ pub(crate) const fn read_executes(abi: Abi, mark: StackMark) -> bool {
 }
 
 /// 資源の上限を ENOMEM にする。
-///
-/// # 契約
-/// - 後: ENOMEM
 const fn no_memory(_: Resource) -> Failure {
     Failure::Errno(Errno::NoMemory)
 }

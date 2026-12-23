@@ -21,9 +21,7 @@ pub(crate) struct Status<B> {
 }
 
 impl<B: Breadth> Status<B> {
-    /// # 契約
-    /// - 前: `prior` があれば `flags` と等価な遅延した形 @caller
-    /// - 後: 命令の前の値が `flags` で、まだ変えていない状態
+    /// 命令の前の値が `flags` で、まだ変えていない状態。
     pub(crate) const fn new(flags: Value, prior: Option<Lazy<LazyOp<B>>>) -> Status<B> {
         Status { old: flags, next: flags, prior, lazy: None }
     }
@@ -38,19 +36,12 @@ impl<B: Breadth> Status<B> {
         (self.next, lazy)
     }
 
-    /// # 契約
-    /// - 後: 命令の前の値
+    /// 命令の前の値。
     pub(crate) const fn old(&self) -> Value {
         self.old
     }
 
     /// `mask` のフラグを `value` にする。
-    ///
-    /// # 契約
-    /// - 後: 命令の後の値の `mask` のビットを `value` のビットにする
-    /// - 変える: self.next, b.full, b.nodes
-    ///
-    /// 篩型で絞らない: 覆うビットはどの並びでも (立たないビットはそのまま残る)
     #[flux_rs::spec(fn<M>(&mut Self, &mut Builder<M>, u32, Value))]
     pub(crate) fn set<M: Isa>(&mut self, b: &mut Builder<M>, mask: u32, value: Value) {
         let next = self.next;
@@ -73,12 +64,6 @@ impl<B: Breadth> Status<B> {
     }
 
     /// シフトと回転のフラグ: 回数 `count` が 0 なら変わらない。
-    ///
-    /// # 契約
-    /// - 後: `count` が 0 でなければ `mask` のビットを `value` のビットにする
-    /// - 変える: self.next, b.full, b.nodes
-    ///
-    /// 篩型で絞らない: 覆うビットはどの並びでも
     #[flux_rs::spec(fn<M>(&mut Self, &mut Builder<M>, u32, Value, Value))]
     pub(crate) fn set_if_counted<M: Isa>(&mut self, b: &mut Builder<M>, mask: u32, value: Value, count: Value) {
         let before = self.next;
@@ -88,9 +73,7 @@ impl<B: Breadth> Status<B> {
         self.next = b.select(none, before, changed);
     }
 
-    /// # 契約
-    /// - 後: 条件 `cond` が命令の前のフラグで成り立つか (0 か 1)
-    /// - 変える: b.full, b.nodes
+    /// 条件 `cond` が命令の前のフラグで成り立つか (0 か 1)。
     pub(crate) fn cond<M: Isa>(&self, b: &mut Builder<M>, cond: Cond) -> Value {
         if let Some(lazy) = self.prior
             && let Some(predicate) = b.sub_predicate(cond, lazy)
@@ -122,10 +105,7 @@ impl<B: Breadth> Status<B> {
         }
     }
 
-    /// # 契約
-    /// - 前: `x`・`y` は幅に収まる @caller
-    /// - 後: `x + y` (幅に切る)。フラグは ADD と同じ
-    /// - 変える: self.next, self.lazy, b.full, b.nodes
+    /// `x + y` (幅に切る)。フラグは ADD と同じ。
     pub(crate) fn add<M: Isa>(&mut self, b: &mut Builder<M>, width: B, x: Value, y: Value) -> Value {
         let zero = b.c(M::Word::from(0));
         let (result, flags) = b.add(width, x, y, zero);
@@ -133,10 +113,7 @@ impl<B: Breadth> Status<B> {
         result
     }
 
-    /// # 契約
-    /// - 前: `x`・`y` は幅に収まる @caller
-    /// - 後: `x - y` (幅に切る)。フラグは CMP と同じ
-    /// - 変える: self.next, self.lazy, b.full, b.nodes
+    /// `x - y` (幅に切る)。フラグは CMP と同じ。
     pub(crate) fn compare<M: Isa>(&mut self, b: &mut Builder<M>, width: B, x: Value, y: Value) -> Value {
         let zero = b.c(M::Word::from(0));
         let (result, flags) = b.sub(width, x, y, zero);
@@ -144,10 +121,7 @@ impl<B: Breadth> Status<B> {
         result
     }
 
-    /// # 契約
-    /// - 前: `op` は AND・OR・XOR、`x`・`y` は幅に収まる @caller
-    /// - 後: ビットごとの演算 `op` の結果。フラグは参照実行器の logic と同じ
-    /// - 変える: self.next, self.lazy, b.full, b.nodes
+    /// ビットごとの演算 `op` の結果。フラグは参照実行器の logic と同じ。
     pub(crate) fn logic<M: Isa>(&mut self, b: &mut Builder<M>, op: Bin, width: B, x: Value, y: Value) -> Value {
         let raw = b.bin(op, x, y);
         let (result, flags) = b.logic(width, raw);
@@ -176,10 +150,6 @@ impl<B: Breadth> Status<B> {
     }
 
     /// LAHF が AH に入れる値。
-    ///
-    /// # 契約
-    /// - 後: 命令の前のフラグの下の 8 ビット (SF・ZF・AF・PF・CF と、常に 1 のビット 1)
-    /// - 変える: b.full, b.nodes
     pub(crate) fn low_byte<M: Isa>(&self, b: &mut Builder<M>) -> Value {
         let low = b.bin_n(Bin::And, self.old, Flags::LAHF);
         b.bin_n(Bin::Or, low, 2)
@@ -203,11 +173,6 @@ impl<B: Breadth> Status<B> {
     }
 
     /// LOOP・LOOPE・LOOPNE が、減らした回数 `left` で分岐するか。
-    ///
-    /// # 契約
-    /// - 前: `kind` は JECXZ でない @caller
-    /// - 後: `left` が 0 でなく、LOOPE なら ZF が立ち、LOOPNE なら ZF が落ちているか (0 か 1)
-    /// - 変える: b.full, b.nodes
     pub(crate) fn loops<M: Isa>(&self, b: &mut Builder<M>, kind: LoopKind, left: Value) -> Value {
         let ended = b.bin_n(Bin::Eq, left, 0);
         let more = b.not1(ended);

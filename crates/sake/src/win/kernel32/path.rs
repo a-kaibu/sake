@@ -32,11 +32,6 @@ pub enum PathError {
 }
 
 /// 名前として使えない文字。
-///
-/// # 契約
-/// - 後: UTF-16 の単位 `unit` が名前に使えない文字 (NUL を含む制御文字、`<>"|?*`) か。NUL はゲストの文字列の終わりなので名前の中には来ないが、切れ端で渡された名前の中の NUL も拒む
-///
-/// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
 #[flux_rs::sig(fn(u16) -> bool)]
 const fn forbidden(unit: u16) -> bool {
     matches!(unit, 0..=0x1F | LESS | GREATER | QUOTE | BAR | QUESTION | STAR)

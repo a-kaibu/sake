@@ -46,11 +46,7 @@ pub(super) struct Band {
     pub(super) bytes: Vec<u8>,
 }
 
-/// # 契約
-/// - 拒む: 主面、面の外の行、読めない画素なら `End`
-/// - 後: 矩形の行の帯の番地・並び・帯の中へ動かした矩形と、その画素のバイト列
-/// - 変える: env
-/// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
+/// 矩形の行の帯の番地・並び・帯の中へ動かした矩形と、その画素のバイト列。
 pub(super) fn read_band(process: ProcessId, env: &mut Env<'_>, api: &'static str, surface: &Surface, rect: Rect) -> Result<Band, End> {
     let pixels = pixels_of(surface, api)?;
     let top = u32::try_from(rect.top).map_err(|_| state("帯の上"))?;
@@ -66,25 +62,13 @@ pub(super) fn read_band(process: ProcessId, env: &mut Env<'_>, api: &'static str
 }
 
 /// 面 `id` の矩形の行の帯を読む ([`read_band`] を自分の状態とゲストのメモリを同時に借りて呼ぶ)。
-///
-/// # 契約
-/// - 拒む: 面でない、主面、面の外の行、読めない画素なら `End`
-/// - 後: [`read_band`] と同じ帯
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, Rect) -> Result<Band, End>)]
 pub(super) fn read_surface_band(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, id: u32, rect: Rect) -> Result<Band, End> {
     let (ddraw, core, env) = ctx.parts();
     read_band(core.process, env, api, surface(ddraw, api, id)?, rect)
 }
 
-/// # 契約
-/// - 拒む: 書けない画素なら `End`
-/// - 後: 帯のバイト列をその番地へ書いた
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
+/// 帯のバイト列をその番地へ書いた。
 pub(super) fn write_band(ctx: &mut Ctx<'_, '_, Ddraw>, band: &Band) -> Result<(), End> {
     if abi::write_bytes(ctx.core().process, ctx.env(), Va::new(band.addr), &band.bytes).or_fault()?.is_err() {
         return Err(state("面の画素へ書けない"));
@@ -100,24 +84,12 @@ struct Origin {
 
 impl Origin {
     /// 転送に渡す形。
-    ///
-    /// # 契約
-    /// - 後: 帯のバイト列と並びと、その前の 3 バイト
     fn source(&self) -> Source<'_> {
         Source { bytes: &self.band.bytes, plane: self.band.plane, lead: self.lead }
     }
 }
 
 /// 転送元の面 `id` の、転送の読む画素を読む。
-///
-/// # 契約
-/// - 拒む: 面でない、主面、面の外の行、読めない画素なら `End`
-/// - 後: 転送元の矩形の行の帯。転送先の左に余分に書く転送で前に行があれば、その終わりの 3 バイトも読み、無ければ 0
-///   (実機: 面の前のバイトは実行ごとに違う — kikizake dd8 の overlap8front)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, Transfer) -> Result<Origin, End>)]
 fn read_origin(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, id: u32, transfer: Transfer) -> Result<Origin, End> {
     let band = read_surface_band(ctx, api, id, transfer.from)?;
@@ -154,10 +126,6 @@ enum Clip {
 
 impl Clip {
     /// 転送先の矩形の指定 `wanted` (無ければ `bounds` の全体)。
-    ///
-    /// # 契約
-    /// - 拒む: 空の矩形か、主面でもリストのある面でもないのに面の外へ出る矩形なら `None`
-    /// - 後: 転送先の矩形。リストがあるか主面なら面の外へ出てもよい (実機: kikizake ddclip の outside)
     fn target(&self, plane: Plane, wanted: Option<Rect>) -> Option<Rect> {
         let to = wanted.unwrap_or(plane.bounds());
         let fits = match self {
@@ -168,12 +136,6 @@ impl Clip {
     }
 
     /// 写してよい矩形の列。
-    ///
-    /// # 契約
-    /// - 拒む: リストが無ければ `None` (面の全体に写してよい)
-    /// - 後: リストの矩形
-    ///
-    /// 篩型で絞らない: 矩形はどの値でも (借りて返すだけ)
     #[flux_rs::spec(fn(&Self) -> Option<&[Rect]>)]
     fn rects(&self) -> Option<&[Rect]> {
         match self {
@@ -184,13 +146,6 @@ impl Clip {
 }
 
 /// 面 `this` に付けたクリッパの矩形。
-///
-/// # 契約
-/// - 拒む: 面でなければ `End`
-/// - 後: 主面なら [`Clip::Window`]、ほかはクリッパの有無と決めたリスト
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ddraw, &str, u32) -> Result<Clip, End>)]
 fn clip_of(ddraw: &Ddraw, api: &'static str, this: u32) -> Result<Clip, End> {
     let surface = surface(ddraw, api, this)?;
@@ -578,16 +533,6 @@ const fn lent(surface: &Surface) -> bool {
 }
 
 /// オフスクリーン面からオフスクリーン面への転送。
-///
-/// # 契約
-/// - 前: 転送元の矩形は面の中にあり、転送先の矩形は空でない。変換が無ければ、二つの面の一画素のバイト数は同じ
-/// - 拒む: 面でない、主面、読み書きできない画素なら `End`
-/// - 後: 転送先の帯を読み、転送元の帯を [`blit::stretch`] の規則で写して書き戻した。CPU の、同じ画素のメモリの間なら [`blit::within`] の違いを付ける
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 帯を読むために借りるか、書く途中で止まる
-/// - 順序: 両方の帯を読んでから写し、最後に書き戻す
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, u32, Transfer, &Clip) -> Result<(), End>)]
 fn copy(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, source: u32, transfer: Transfer, clip: &Clip) -> Result<(), End> {
     let target = surface(ctx.dll(), api, this)?;
@@ -608,30 +553,12 @@ fn copy(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, source: u32,
 }
 
 /// 同じ大きさの面の間の、クリップも拡大も無い転送 (IDirect3DDevice7::Load)。
-///
-/// # 契約
-/// - 前: 二つの矩形は同じ大きさで、それぞれの面の中にある。二つの面の形式は同じ
-/// - 拒む: 面でない、主面、読み書きできない画素なら `End`
-/// - 後: 矩形の画素を写した。クリッパを見ない
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — `copy` に従う
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, u32, Rect, Rect) -> Result<(), End>)]
 pub(super) fn load(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, source: u32, from: Rect, to: Rect) -> Result<(), End> {
     copy(ctx, api, this, source, Transfer::plain(from, to), &Clip::Free)
 }
 
 /// 主面への転送: 転送元の矩形を、付けたクリッパのウィンドウへ写す。
-///
-/// # 契約
-/// - 拒む: [`shown`] の拒むクリッパか、読めない転送元なら `End`
-/// - 後: ウィンドウの見えるクライアントに重なる部分へ、転送先の大きさに写した。キーの画素は元の色を保つ
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 転送元を読むために借りるか、ウィンドウを書き換えられる形で借りた後で止まる
-/// - 順序: 見える部分があるときだけ転送元を読み、それからウィンドウへ書く
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, u32, u32, Transfer) -> Result<(), End>)]
 fn to_primary(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, source: u32, transfer: Transfer) -> Result<(), End> {
     let Some(shown) = shown(ctx, this, transfer.to)? else { return Ok(()) };
@@ -654,12 +581,6 @@ struct Shown {
 }
 
 /// 主面 `this` に付けたクリッパのウィンドウのうち、画面の矩形 `to` に重なる見える部分。
-///
-/// # 契約
-/// - 拒む: クリッパの無い主面、ウィンドウを決めていないか壊したウィンドウのクリッパなら `End`。ウィンドウが見えないか重ならなければ `None`
-/// - 後: 重なるクライアントの部分
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ウィンドウの位置を調べるだけ)
 #[flux_rs::spec(fn(&Ctx<Ddraw>, u32, Rect) -> Result<Option<Shown>, End>)]
 fn shown(ctx: &Ctx<'_, '_, Ddraw>, this: u32, to: Rect) -> Result<Option<Shown>, End> {
     const API: &str = "IDirectDrawSurface7::Blt";
@@ -679,15 +600,6 @@ fn shown(ctx: &Ctx<'_, '_, Ddraw>, this: u32, to: Rect) -> Result<Option<Shown>,
 }
 
 /// ウィンドウの部分 `shown` を `write` で書き換え、ホストへ見せる。`write` は、面の画素を受け取る。
-///
-/// # 契約
-/// - 拒む: `write` が `None` なら `End` (内部の不変条件の違反)
-/// - 後: クライアントを書き換えて部分の 4 バイト目を 0 にし、描いた印を付けホストへ見せた
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ウィンドウを書き換えられる形で借りた後で止まる
-/// - 順序: ウィンドウの面へ書き、描いた印を付けてからホストへ見せる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ウィンドウの面を書き換えるだけ)
 #[flux_rs::spec(fn<F>(&mut Ctx<Ddraw>, Shown, F) -> Result<(), End>)]
 fn to_window<F: FnOnce(&mut [u8]) -> Option<()>>(ctx: &mut Ctx<'_, '_, Ddraw>, shown: Shown, write: F) -> Result<(), End> {
     let Shown { hwnd, face, corner: _, part } = shown;
@@ -729,14 +641,6 @@ fn paint(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, to: Rect, value: Paint, clip: 
 
 /// Windows 実機 (CI 49718657378 の ddkey): 両方の旗が立つと DD_OK で、キーに一致する画素も写す。
 /// kikizake の edge-fast-bothkeys はキー 0 と一致する元の画素を含まず、この違いを判別できない。
-///
-/// # 契約
-/// - 前: 対応する旗だけ
-/// - 拒む: 転送元だけを指定したがキーが無い、または宛先だけを指定したら DDERR_INVALIDPARAMS
-/// - 後: 転送元だけを指定すればそのキー、無指定か両指定なら `None`
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(u32, Option<u32>) -> Result<Option<u32>, u32>)]
 pub(super) fn fast_key(flags: u32, source: Option<u32>) -> Result<Option<u32>, u32> {
     match flags & (DDBLTFAST_SRCCOLORKEY | DDBLTFAST_DESTCOLORKEY) {

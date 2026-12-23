@@ -17,19 +17,9 @@ pub(super) trait Located<A>: PageOf<A> {
     /// 速い経路の表の項目の語。
     type Word: Word;
     /// 頁の先頭の番地。
-    ///
-    /// # 契約
-    /// - 後: 同じ値の番地
-    ///
-    /// 篩型で絞らない: 番地はどの値でも
     #[flux_rs::spec(fn(Self) -> u64)]
     fn first(self) -> u64;
     /// 番地 `addr`。
-    ///
-    /// # 契約
-    /// - 後: 同じ値の番地
-    ///
-    /// 篩型で絞らない: 番地はどの値でも
     #[flux_rs::spec(fn(A) -> u64)]
     fn long(addr: A) -> u64;
 }
@@ -159,20 +149,14 @@ where
         self.backings.watch_epoch
     }
 
-    /// # 契約
-    /// - 拒む: ブロックに速い経路を開いていないか、このプロセスの速い経路の表が無ければ `None`
-    /// - 後: 速い経路の表と、領域の先頭
+    /// 速い経路の表と、領域の先頭。
     fn fast(&self) -> Option<Fast<'_>> {
         let region = self.blocks?;
         let table = P::Word::table(&self.backings.tlbs, self.process)?;
         Some(Fast { table, region })
     }
 
-    /// # 契約
-    /// - 後: 表を (無ければ作って) 引き、そのアドレスの頁を載せられれば載せる (載せられなければ遅い経路のまま)。答えは Table::fill と同じ
-    /// - 変える: self.backings
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (載せられなければ遅い経路のまま)
+    /// 表を (無ければ作って) 引き、そのアドレスの頁を載せられれば載せる (載せられなければ遅い経路のまま)。答えは Table::fill と同じ。
     #[flux_rs::spec(fn(&mut Self, A, bool) -> Filled)]
     fn missed(&mut self, addr: A, write: bool) -> Filled {
         self.fill_table::<P::Word>(P::long(addr), if write { Access::Write } else { Access::Read })
@@ -211,9 +195,6 @@ where
     }
 
     /// 実行の識別 (ホストが実行ごとに出す) とプロセス。
-    ///
-    /// # 契約
-    /// - 後: 実行の識別と、プロセスの番号と世代を一つにした値
     fn space(&self) -> Space {
         let process = (u64::from(self.process.slot()) << 32) | u64::from(self.process.generation());
         Space(self.process.issuer().get(), process)

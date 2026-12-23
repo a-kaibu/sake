@@ -142,45 +142,24 @@ struct Asked<'a> {
 
 impl Asked<'_> {
     /// 性質の最初の語に `bits` のどれかがあるか。
-    ///
-    /// # 契約
-    /// - 後: 一つでもあれば真
-    ///
-    /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
     #[flux_rs::spec(fn(&Self, u32) -> bool)]
     const fn caps(&self, bits: u32) -> bool {
         self.caps & bits != 0
     }
 
     /// 性質の二つ目の語に `bits` のどれかがあるか。
-    ///
-    /// # 契約
-    /// - 後: 一つでもあれば真
-    ///
-    /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
     #[flux_rs::spec(fn(&Self, u32) -> bool)]
     const fn caps2(&self, bits: u32) -> bool {
         self.caps2 & bits != 0
     }
 
     /// 記述の旗に `bits` のどれかがあるか。
-    ///
-    /// # 契約
-    /// - 後: 一つでもあれば真
-    ///
-    /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
     #[flux_rs::spec(fn(&Self, u32) -> bool)]
     const fn has(&self, bits: u32) -> bool {
         self.flags & bits != 0
     }
 
     /// 指定した画素の形式。
-    ///
-    /// # 契約
-    /// - 拒む: なし
-    /// - 後: DDSD_PIXELFORMAT があれば形式の欄
-    ///
-    /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
     #[flux_rs::spec(fn(&Self) -> Option<&PixelFormat>)]
     const fn format(&self) -> Option<&PixelFormat> {
         if self.has(DDSD_PIXELFORMAT) { Some(&self.desc.format) } else { None }
@@ -333,11 +312,6 @@ impl Asked<'_> {
     }
 
     /// DDSURFACEDESC2 を渡す版か。
-    ///
-    /// # 契約
-    /// - 後: IDirectDraw4 か IDirectDraw7 なら真
-    ///
-    /// 篩型で絞らない: 列挙子を見るだけ
     #[flux_rs::spec(fn(&Self) -> bool)]
     const fn second(&self) -> bool {
         matches!(self.version.surface().form(), DescForm::Second)
@@ -626,11 +600,6 @@ pub(super) const fn first_face(faces: u32) -> u32 {
 }
 
 /// キューブマップの面の旗 `faces` を、一番上の旗から順に一つずつ。
-///
-/// # 契約
-/// - 後: [`DDSCAPS2_FACES`] のうち `faces` にある旗を、大きい順に
-///
-/// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
 #[flux_rs::spec(fn(u32) -> Vec<u32>)]
 pub(super) fn faces_below(faces: u32) -> Vec<u32> {
     let mut found = Vec::new();

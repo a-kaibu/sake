@@ -156,33 +156,21 @@ impl Edge {
     }
 
     /// 始めの点の向き。
-    ///
-    /// # 契約
-    /// - 後: 曲線なら曲線の向き
     pub(super) fn entry(&self) -> Way {
         self.curve.map_or(self.tangent, |curve| curve.entry)
     }
 
     /// 終わりの点の向き。
-    ///
-    /// # 契約
-    /// - 後: 曲線なら曲線の向き
     pub(super) fn exit(&self) -> Way {
         self.curve.map_or(self.tangent, |curve| curve.exit)
     }
 
     /// 直線か、曲線の終わりの線か。
-    ///
-    /// # 契約
-    /// - 後: 終わりの点が輪郭の角なら `true`
     pub(super) fn turns(&self) -> bool {
         self.curve.is_none_or(|curve| curve.last)
     }
 
     /// 長さのある線か。
-    ///
-    /// # 契約
-    /// - 後: 長さが 0 でなければ `true`
     pub(super) const fn advances(&self) -> bool {
         Double::ZERO.below(self.length)
     }

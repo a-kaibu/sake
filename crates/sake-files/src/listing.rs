@@ -22,13 +22,6 @@ pub struct Listed {
 
 impl<S: Store> Files<S> {
     /// 列挙する、開いたディレクトリ。
-    ///
-    /// # 契約
-    /// - 拒む: 開いていなければ `Refusal::BadDescriptor`、ディレクトリでなければ `Refusal::NotDirectory`、消されていれば `Refusal::NoEntry`、macOS なら `Failure::Unmeasured`
-    /// - 後: 木の中の番号と、今の位置
-    /// - 順序: 種類を、消されたかより先に確かめる
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
     #[flux_rs::spec(fn(&Self, i32) -> Result<(NodeId, i64), Failure>)]
     fn listing(&self, fd: i32) -> Answer<(NodeId, i64)> {
         match self.rules.manner {

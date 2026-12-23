@@ -212,9 +212,6 @@ impl Step {
     }
 
     /// 一つの誤りを報告して続ける。
-    ///
-    /// # 契約
-    /// - 後: `fault` だけの `Go`
     fn fault(fault: Fault) -> Step {
         Step::Go(vec![fault])
     }

@@ -14,15 +14,7 @@ use crate::guest::PageLen;
 use crate::win::api::unsupported;
 use crate::win::{Reply, state};
 
-/// # 契約
-/// - 拒む: IDirect3D7 のオブジェクトでない、読めない desc、作れないメモリなら `End`
-/// - 後: 頂点バッファを参照の数 1 で作って番地を書く。頂点の数 0 と、IDirectDraw・2 から求めた IDirect3D7 は E_INVALIDARG、FVF 0・大きすぎる desc も
-///   通る (実機: d3d7vb.golden)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 作る途中で止まる。オブジェクトは覚えない
-/// - 順序: メモリを用意し、IDirect3D7 の持ち主の参照を増やしてからオブジェクトを覚える
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 頂点バッファを参照の数 1 で作って番地を書く。頂点の数 0 と、IDirectDraw・2 から求めた IDirect3D7 は E_INVALIDARG、FVF 0・大きすぎる desc も。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn create_vertex_buffer(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, out, unused): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3D7::CreateVertexBuffer";
@@ -51,14 +43,7 @@ pub(in crate::win::ddraw) fn create_vertex_buffer(ctx: &mut Ctx<'_, '_, Ddraw>, 
 
 const E_INVALIDARG_VB: u32 = 0x8007_0057;
 
-/// # 契約
-/// - 拒む: 頂点バッファでない、書けない出力なら `End`
-/// - 後: バッファのメモリの番地と大きさ (頂点の数×大きさ) を書く。実機は重ねてロックしても
-///   DD_OK (d3d7vb.golden の lock-twice) — 状態は持たない
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// バッファのメモリの番地と大きさ (頂点の数×大きさ) を書く。実機は重ねてロックしても。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn vb_lock(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, data, size): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DVertexBuffer7::Lock";
@@ -71,13 +56,7 @@ pub(in crate::win::ddraw) fn vb_lock(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags,
     Ok(Reply::Return(DD_OK))
 }
 
-/// # 契約
-/// - 拒む: 頂点バッファでなければ `End`
-/// - 後: なし — 実機はロックしていなくても DD_OK (d3d7vb.golden の unlock-bare)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+/// なし — 実機はロックしていなくても DD_OK (d3d7vb.golden の unlock-bare)。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32,)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn vb_unlock(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<Reply, End> {
     const API: &str = "IDirect3DVertexBuffer7::Unlock";
@@ -85,14 +64,7 @@ pub(in crate::win::ddraw) fn vb_unlock(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u
     Ok(Reply::Return(DD_OK))
 }
 
-/// # 契約
-/// - 拒む: 頂点バッファでない、書けない desc なら `End`
-/// - 後: caps・fvf・頂点の数を書く — size は書かない (実機: d3d7vb.golden の getdesc、
-///   0 のまま残る)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// caps・fvf・頂点の数を書く — size は書かない (実機: d3d7vb.golden の getdesc、。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn vb_get_desc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DVertexBuffer7::GetVertexBufferDesc";
@@ -108,12 +80,6 @@ pub(in crate::win::ddraw) fn vb_get_desc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, de
 }
 
 /// 頂点バッファの中で、色とテクスチャ座標の始まる DWORD の位置。
-///
-/// # 契約
-/// - 拒む: 失敗しない
-/// - 後: (diffuse, specular, uv) の位置。無いものは `None`
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(u32) -> (Option<usize>, Option<usize>, usize))]
 pub(super) fn vertex_slots(fvf: u32) -> (Option<usize>, Option<usize>, usize) {
     let position = match fvf & 0x0e {
@@ -144,14 +110,6 @@ struct ProcessedVertex {
 /// 実機 (RGB エミュレーション) は `op` の TRANSFORM・CLIP・EXTENTS の有無や、範囲の外れ・
 /// 行き先の FVF の不一致でエラーにせず DD_OK を返す (guest/d3d7pv.golden)。測った形では
 /// 画面の座標に 2^-20 の subpixel の重りが乗る。
-///
-/// # 契約
-/// - 拒む: 頂点バッファでない、装置でない、読めない頂点、書けない行き先、対応しない位置の形なら `End`
-/// - 後: 読めた範囲の頂点を変換して書き DD_OK。頂点の数 0 も DD_OK
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読み書きの途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn process_vertices(ctx: &mut Ctx<'_, '_, Ddraw>, (this, op, dst_idx, count, src, src_idx, device, flags): (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DVertexBuffer7::ProcessVertices";
@@ -199,13 +157,6 @@ struct ProcessVerticesArgs<'a> {
 }
 
 /// ProcessVertices の変換と書き戻し — 平らな源のバイト列から行き先へ。Strided と共有。
-///
-/// # 契約
-/// - 前: bytes は src_fvf の並びの頂点の列
-/// - 拒む: 対応しない位置の形・書けない行き先なら `End`
-/// - 後: 読めた範囲の頂点を変換して書き DD_OK
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読み書きの途中で止まる
 fn process_vertices_core(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, args: &ProcessVerticesArgs<'_>) -> Result<Reply, End> {
     const D3DVOP_LIGHT: u32 = 1u32 << 10;
     let ProcessVerticesArgs { dst, op, dst_idx, device, flags, bytes, src_fvf } = *args;
@@ -306,14 +257,6 @@ fn process_vertices_core(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, args: 
 /// {指し先, ストライド} の対の並び (96 バイト)。第5引数の FVF がどの配列を読むかを決める。
 /// 実機 (RGB エミュレーション): 位置は FVF に無関係に必ず読む、色の無い源の行き先の色は
 /// 0xffffffff、構造や位置の指し先の NULL はクラッシュする (guest/d3d7pvs.golden)。
-///
-/// # 契約
-/// - 拒む: 頂点バッファでない、装置でない、読めない構造や頂点、書けない行き先なら `End`
-/// - 後: 頂点を変換して書き DD_OK。頂点の数 0 も DD_OK
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読み書きの途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn process_vertices_strided(ctx: &mut Ctx<'_, '_, Ddraw>, (this, op, dst_idx, count, data, fvf, device, flags): (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DVertexBuffer7::ProcessVerticesStrided";
@@ -337,15 +280,6 @@ enum VbTake {
 }
 
 /// 頂点バッファで描く。DrawPrimitiveVB と DrawIndexedPrimitiveVB に共通。
-///
-/// # 契約
-/// - 拒む: 装置か頂点バッファの種類が違う、NULL のバッファ、D3DFVF_TLVERTEX でも
-///   位置だけの FVF でもない、読めない頂点や索引、頂点の数を超える索引なら `End`
-/// - 後: 未知の種類は E_FAIL、数 0 は DD_OK。範囲を外れた頂点は描かない。それ以外は描いて DD_OK
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 頂点か索引の読み書きの途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, u32, u32, u32, VbTake) -> Result<Reply, End>)]
 fn draw_vb(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, vb: u32, primtype: u32, flags: u32, take: VbTake) -> Result<Reply, End> {
     const D3DPT_LINELIST: u32 = 2;
@@ -390,46 +324,20 @@ fn draw_vb(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, vb: u32, 
     render(ctx, api, this, primtype, &verts, Some(vb))
 }
 
-/// # 契約
-/// - 拒む: IDirect3DDevice7 のオブジェクトでない、頂点バッファでないポインタ、
-///   D3DFVF_TLVERTEX でないバッファ (描くとき)、読めない頂点なら `End`。NULL のバッファは
-///   実機でクラッシュするので `End`
-/// - 後: バッファの開始から数えた頂点で描く — DrawPrimitive と同じ規則。未知の種類は
-///   E_FAIL (DrawPrimitive の DD_OK とは違う — d3d7vb.golden の drawvb-badtype)。
-///   頂点の数 0 や範囲の外れも DD_OK で、はみ出す分は描かない
-///   (d3d7vb.golden の drawvb-zero・drawvb-overrun)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 頂点の読み書きの途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// バッファの開始から数えた頂点で描く — DrawPrimitive と同じ規則。未知の種類は。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn draw_primitive_vb(ctx: &mut Ctx<'_, '_, Ddraw>, (this, primtype, vb, start, count, flags): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     draw_vb(ctx, "IDirect3DDevice7::DrawPrimitiveVB", this, vb, primtype, flags, VbTake::Run { start, count })
 }
 
-/// # 契約
-/// - 拒む: IDirect3DDevice7 のオブジェクトでない、頂点バッファでないポインタ、
-///   D3DFVF_TLVERTEX でないバッファ (描くとき)、頂点の数を超える索引なら `End`。
-///   NULL のバッファは実機でクラッシュするので `End`
-/// - 後: 索引の示すバッファの頂点で描く — 索引はバッファの先頭からの絶対の位置。
-///   未知の種類は E_FAIL。索引の数 0 は DD_OK (d3d7vb.golden)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 頂点か索引の読み書きの途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// 索引の示すバッファの頂点で描く — 索引はバッファの先頭からの絶対の位置。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn draw_indexed_primitive_vb(ctx: &mut Ctx<'_, '_, Ddraw>, (this, primtype, vb, start, count, indices, index_count, flags): (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     // 実機は索引をバッファの先頭から数える: start と count は描く頂点を決めない (d3d7vb.golden)。
     let _ = (start, count);
     draw_vb(ctx, "IDirect3DDevice7::DrawIndexedPrimitiveVB", this, vb, primtype, flags, VbTake::Indexed { indices, count: index_count })
 }
-/// # 契約
-/// - 拒む: 頂点バッファか装置のオブジェクトでないなら `End`
-/// - 後: フラグ 0 なら DD_OK。装置が NULL なら DDERR_INVALIDOBJECT、フラグが 0 でなければ
-///   E_INVALIDARG (実機: d3d7misc.golden の opt・opt-null・opt-flags)
-/// - 変える: なし
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// フラグ 0 なら DD_OK。装置が NULL なら DDERR_INVALIDOBJECT、フラグが 0 でなければ。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn optimize(ctx: &mut Ctx<'_, '_, Ddraw>, (this, device, flags): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DVertexBuffer7::Optimize";

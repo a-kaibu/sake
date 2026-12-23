@@ -47,11 +47,7 @@ const fn sample_word(sample: SoundSample) -> &'static str {
 }
 
 impl Words<'_> {
-    /// # 契約
-    /// - 拒む: 語が足りないか、8・16・float32 のどれでもなければ誤り
-    /// - 後: 次の語を一サンプルの表し方として読んで返す
-    /// - 変える: self.words
-    /// - 失敗: 変えうる self.words — 知らない語も読み進めたまま
+    /// 次の語を一サンプルの表し方として読んで返す。
     fn sample(&mut self) -> Result<SoundSample, ReplayError> {
         match self.word()? {
             "8" => Ok(SoundSample::Unsigned8),
@@ -61,26 +57,14 @@ impl Words<'_> {
         }
     }
 
-    /// # 契約
-    /// - 拒む: 語が足りないか、32 バイトの 16 進でなければ誤り
-    /// - 後: 次の語を SHA-256 として読んで返す
-    /// - 変える: self.words
-    /// - 失敗: 変えうる self.words — 読めない語も読み進めたまま
-    ///
-    /// 篩型で絞らない: 整数を受け取らず、返すバイトはどの値でも (読み出すだけ)
+    /// 次の語を SHA-256 として読んで返す。
     #[flux_rs::spec(fn(&mut Self) -> Result<[u8; 32], ReplayError>)]
     fn digest(&mut self) -> Result<[u8; 32], ReplayError> {
         let bytes = self.hex()?;
         <[u8; 32]>::try_from(bytes).map_err(|_| self.bad("SHA-256 の形でない"))
     }
 
-    /// # 契約
-    /// - 拒む: 語が足りないか、16 ビットの符号無しの数でなければ誤り
-    /// - 後: 次の語を数として読んで返す
-    /// - 変える: self.words
-    /// - 失敗: 変えうる self.words — 数でない語も読み進めたまま
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    /// 次の語を数として読んで返す。
     #[flux_rs::spec(fn(&mut Self) -> Result<u16, ReplayError>)]
     fn u16(&mut self) -> Result<u16, ReplayError> {
         let word = self.word()?;

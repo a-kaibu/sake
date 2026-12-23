@@ -41,31 +41,14 @@ pub trait Width: Copy + Debug + Eq + 'static {
     const BASE: usize;
 
     /// `at` の番地。
-    ///
-    /// # 契約
-    /// - 拒む: `at` から [`Width::BYTES`] バイトが外なら `None`
-    /// - 後: `at` の番地 (リトルエンディアン)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (届かなければ None で返す全関数)
     #[flux_rs::spec(fn(&[u8], usize) -> Option<Self>)]
     fn read(bytes: &[u8], at: usize) -> Option<Self>;
 
     /// 64 ビットの番地。
-    ///
-    /// # 契約
-    /// - 後: 同じ値
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (広げるだけ)
     #[flux_rs::spec(fn(Self) -> u64)]
     fn wide(self) -> u64;
 
     /// `by` バイト先の番地。
-    ///
-    /// # 契約
-    /// - 拒む: 番地の幅を越えるなら `None`
-    /// - 後: `by` バイト先の番地
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (越えれば None で返す全関数)
     #[flux_rs::spec(fn(Self, u32) -> Option<Self>)]
     fn after(self, by: u32) -> Option<Self>;
 

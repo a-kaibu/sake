@@ -135,11 +135,6 @@ fn get_version_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (u32,)) -> Result<
 
 /// GetVersion の値: 下位の語の下位のバイトに major、上位のバイトに minor、上位の語にビルド番号
 /// (VER_PLATFORM_WIN32_NT なので最上位のビットは 0)。
-///
-/// # 契約
-/// - 後: [`VERSION`] の major・minor・build を詰めた値
-///
-/// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
 #[flux_rs::spec(fn() -> u32)]
 const fn packed_version() -> u32 {
     let [major, minor, build, _] = VERSION;

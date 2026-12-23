@@ -46,12 +46,6 @@ pub(crate) fn rounded_rows(api: &'static str, area: [i64; 4], corner: (i32, i32)
 }
 
 /// 閉じた折れ線 `line` の、`top` の一つ上から `bottom` までの行。
-///
-/// # 契約
-/// - 後: 行ごとの区間 ([`fixed_polygon_rows`] の値)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 行の範囲はどの値でも (無い行は書かない)
 #[flux_rs::spec(fn(&[(i64, i64)], i64, i64) -> Vec<(i64, Vec<(i64, i64)>)>)]
 fn scanned(line: &[(i64, i64)], top: i64, bottom: i64) -> Rows {
     fixed_polygon_rows(std::slice::from_ref(&line), false, top.saturating_sub(1)..bottom)

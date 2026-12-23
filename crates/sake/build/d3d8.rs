@@ -44,10 +44,6 @@ fn modes(golden: &str) -> Result<Vec<String>, String> {
 }
 
 /// guest/d3d8caps.golden (`golden`) と guest/d3d8init.golden (`init`) から表を作る。
-///
-/// # 契約
-/// - 拒む: 書き方の違う行、欠けた行、番号の分からない答えなら `Err`
-/// - 後: `DISPLAY_MODE`・`IDENTIFIERS`・`DISPLAY_FORMATS`・`DEPTH_FORMATS`・`USES`・`MODES`・`ADAPTER_CAPS`・`TYPES`・`FORMATS`・`DEPTHS`・`SAMPLES`・`DEVICE_CAPS` の Rust のソース
 pub fn generate(golden: &str, init: &str) -> Result<String, String> {
     let mut out = String::new();
     put_subjects(&mut out, golden, (&DISPLAY, &DEPTHS, &USES))?;
@@ -86,10 +82,6 @@ fn stage_row(golden: &str, stage: usize) -> Result<Vec<u32>, String> {
 }
 
 /// guest/d3d8state.golden (`golden`) から状態の表を作る。
-///
-/// # 契約
-/// - 拒む: 書き方の違う行、欠けた行、段 1 と 7 の違う値なら `Err`
-/// - 後: `RENDER`・`STAGES`・`RENDER_KEPT`・`STAGE_KEPT` の Rust のソース
 pub fn generate_state(golden: &str) -> Result<String, String> {
     let (_, plain) = golden.split_once("behavior=0x00000080").ok_or("旗 0x80 の装置の行が無い")?;
     let mut render = Vec::new();

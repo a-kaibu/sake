@@ -22,13 +22,6 @@ use crate::win::{Env, Reply, state};
 const API: &str = "IDirectSoundBuffer";
 
 /// バッファの状態。バッファでなければ扱わない使い方。
-///
-/// # 契約
-/// - 拒む: DirectSound のオブジェクトでないか、バッファでなければ `End`
-/// - 後: そのバッファの状態
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&Ctx<Dsound>, &str, u32) -> Result<&super::Buffer, End>)]
 fn buffer<'a>(ctx: &'a Ctx<'_, '_, Dsound>, api: &'static str, this: u32) -> Result<&'a super::Buffer, End> {
     let target = super::api::resolve_buffer(ctx, api, this)?;
@@ -36,13 +29,7 @@ fn buffer<'a>(ctx: &'a Ctx<'_, '_, Dsound>, api: &'static str, this: u32) -> Res
     Ok(buffer)
 }
 
-/// # 契約
-/// - 拒む: DirectSound のオブジェクトでないか、バッファでなければ `End`
-/// - 後: そのバッファの状態を書き換えられる形で返す (自らは変えない)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+/// そのバッファの状態を書き換えられる形で返す (自らは変えない)。
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, &str, u32) -> Result<&mut super::Buffer, End>)]
 fn buffer_mut<'a>(ctx: &'a mut Ctx<'_, '_, Dsound>, api: &'static str, this: u32) -> Result<&'a mut super::Buffer, End> {
     let target = super::api::resolve_buffer(ctx, api, this)?;
@@ -51,14 +38,6 @@ fn buffer_mut<'a>(ctx: &'a mut Ctx<'_, '_, Dsound>, api: &'static str, this: u32
 }
 
 /// バッファの状態と、ゲストのメモリの入口を同時に借りる (ホストへ出力を知らせるため)。
-///
-/// # 契約
-/// - 拒む: バッファでない DirectSound のオブジェクトなら `End`
-/// - 後: 本体のバッファと入口 (自らは変えない)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, &str, u32) -> Result<(&mut super::Buffer, &mut Env), End>)]
 fn buffer_env<'a, 'e>(ctx: &'a mut Ctx<'_, 'e, Dsound>, api: &'static str, this: u32) -> Result<(&'a mut super::Buffer, &'a mut Env<'e>), End> {
     let target = super::api::resolve_buffer(ctx, api, this)?;
@@ -301,14 +280,6 @@ enum Level {
 }
 
 /// 水準を変える。実機は範囲の外を E_INVALIDARG で断る (dsound.golden)。
-///
-/// # 契約
-/// - 拒む: バッファでない DirectSound のオブジェクトなら `End`
-/// - 後: 範囲の外は E_INVALIDARG、制御の旗が無ければ DSERR_CONTROLUNAVAIL で変えない。他は、それまでに鳴った音を渡してから覚えて DS_OK
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 既に鳴った音を渡す途中で止まる
-///
-/// 篩型で絞らない: ゲストの値はどの値でも (範囲を確かめて覚えるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, u32, Level, u32) -> Result<Reply, End>)]
 fn set_level(ctx: &mut Ctx<'_, '_, Dsound>, this: u32, level: Level, value: u32) -> Result<Reply, End> {
     let value = i32::from_le_bytes(value.to_le_bytes());
@@ -545,15 +516,6 @@ pub(super) fn unlock(ctx: &mut Ctx<'_, '_, Dsound>, (this, _p1, _b1, _p2, _b2): 
 }
 
 /// 再生の起点を変える直前に出力と通知を同じ時刻まで進める。
-///
-/// # 契約
-/// - 前: target はバッファの本体の番地
-/// - 拒む: バッファの読み出しやイベントの合図に失敗すれば End
-/// - 後: 現在までの音と越えた通知を処理した
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 出力や合図の途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, u32) -> Result<(), End>)]
 fn sync_playback(ctx: &mut Ctx<'_, '_, Dsound>, target: u32) -> Result<(), End> {
     playback::advance(ctx, target)?;

@@ -36,23 +36,12 @@ const AT_CUT: u32 = 3;
 const HEADER_ROOM: usize = 140;
 
 /// 番号 `id` の動画。
-///
-/// # 契約
-/// - 拒む: 開いていない番号は互換層の状態の誤り
-/// - 後: 開いている動画
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, u32) -> Result<&mut Stream, End>)]
 fn stream<'a>(ctx: &'a mut Ctx<'_, '_, Quartz>, id: u32) -> Result<&'a mut Stream, End> {
     ctx.dll_mut().movies.streams.get_mut(&id).ok_or(state("開いていない動画の番号"))
 }
 
 /// 流せない動画で止まる。
-///
-/// # 契約
-/// - 後: 理由ごとの `Unsupported`。使い方の順の誤りは互換層の状態の誤り
 fn refused(why: Unplayable) -> End {
     let case = match why {
         Unplayable::Broken => QuartzCase::BrokenMovie,

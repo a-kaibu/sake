@@ -140,11 +140,6 @@ pub(super) struct State {
 
 impl State {
     /// 中身 `main` を名前 `name` のソースとして読み始める状態。
-    ///
-    /// # 契約
-    /// - 後: 何も読んでいない
-    ///
-    /// 篩型で絞らない: 中身も名前もどの値でも
     #[flux_rs::spec(fn(Rc<[u8]>, &[u8], Vec<Option<Rc<[u8]>>>, bool) -> Self)]
     pub(super) fn new(main: Rc<[u8]>, name: &[u8], given: Vec<Option<Rc<[u8]>>>, handler: bool) -> Self {
         let mut sources = Sources::new();
@@ -173,37 +168,18 @@ impl State {
     }
 
     /// 今読んでいるソース。
-    ///
-    /// # 契約
-    /// - 後: 最後に取り込んだものか、最初のソース
-    ///
-    /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&Self) -> &File)]
     pub(super) fn file(&self) -> &File {
         self.included.last().unwrap_or(&self.main)
     }
 
     /// 今読んでいるソースの字句の切り出し。
-    ///
-    /// # 契約
-    /// - 後: [`State::file`] のもの
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&mut Self) -> &mut Lexer)]
     pub(super) fn lexer(&mut self) -> &mut Lexer {
         &mut self.included.last_mut().unwrap_or(&mut self.main).lexer
     }
 
     /// 字句を 1 つ読む分だけ、残りの回数を減らす。
-    ///
-    /// # 契約
-    /// - 拒む: 上限に達したら [`Stop::Refused`]
-    /// - 後: 残りが 1 減る
-    /// - 変える: self.budget
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&mut Self) -> Result<(), Stop>)]
     pub(super) fn spend(&mut self) -> Result<(), Stop> {
         self.budget = self.budget.checked_sub(1).ok_or(Stop::Refused(D3dcompilerCase::EndlessMacro))?;
@@ -417,12 +393,6 @@ impl State {
     }
 
     /// 文字 `bytes` を、種類 `kind` の 1 つの字句にする。
-    ///
-    /// # 契約
-    /// - 後: 位置 `place` にある、展開でできた字句
-    /// - 変える: self.sources
-    ///
-    /// 篩型で絞らない: 中身はどの値でも
     #[flux_rs::spec(fn(&mut Self, &[u8], Kind, Place) -> Token)]
     pub(super) fn made(&mut self, bytes: &[u8], kind: Kind, place: Place) -> Token {
         let source = self.sources.add(super::token::sealed(bytes));
