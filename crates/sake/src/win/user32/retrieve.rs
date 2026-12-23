@@ -299,7 +299,7 @@ fn paint(ctx: &Ctx<'_, '_, User>, thread: ThreadId, filter: Filter, now: Instant
     let mut waiting = user.windows.keys().copied().filter(|hwnd| due(*hwnd));
     let first = waiting.next()?;
     let hwnd = if waiting.next().is_none() { first } else {
-        user.desktop.zorder.iter().find_map(|top| core::iter::once(*top).chain(super::family::visible_descendants(user, *top)).find(|hwnd| due(*hwnd))).unwrap_or(first)
+        user.desktop.stack.front_first().iter().find_map(|top| core::iter::once(*top).chain(super::family::visible_descendants(user, *top)).find(|hwnd| due(*hwnd))).unwrap_or(first)
     };
     Some(Message { hwnd: hwnd.0, message: WM_PAINT, wparam: 0, lparam: 0, time: TickCount::at(now), pt: user.desktop.cursor })
 }

@@ -123,6 +123,17 @@ fn made_error(user: &User, icon: u32) -> Option<WinError> {
     (super::icons::shared_icon(icon).is_some() || user.cursors.is_extracted(icon)).then_some(WinError::INVALID_HANDLE)
 }
 
+/// `handle` が、どれかのウィンドウの大きいアイコンから作った小さいアイコンか。
+///
+/// # 契約
+/// - 後: あるウィンドウが今持つ、作ったアイコンなら真 @test(a_made_icon_is_known_while_its_window_lives)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&User, Hcursor) -> bool)]
+pub(super) fn made(user: &User, handle: Hcursor) -> bool {
+    handle.0 != 0 && user.windows.values().any(|window| window.title_icons.made == handle.0)
+}
+
 /// 見えるウィンドウで替えると測ったアイコンか: 小さいアイコンの無いウィンドウの大きいアイコンを、NULL でないものへ
 /// (Windows 実機 guest/iconvis.golden・menuicon.golden)。
 ///

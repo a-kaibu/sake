@@ -116,7 +116,7 @@ impl Placing {
 /// DC の画素の (x, y) へ、ビットマップ `bitmap` の全体をそのまま写す (像の Static。DC の clip の外は描かない)。
 ///
 /// # 契約
-/// - 拒む: `draw_target` の拒む DC、ビットマップでないハンドルと既定の 1 ビットのビットマップ、白黒と色の間の転送、`blit` の拒むものは `End`
+/// - 拒む: `draw_target` の拒む DC、ビットマップでないハンドルと既定の 1 ビットのビットマップ、システムのカーソルの絵、白黒と色の間の転送、`blit` の拒むものは `End`
 /// - 後: clip の中の矩形の画素を転送先の形式にして書く @test(sake::guests dlgstart::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `blit` に従う
@@ -128,6 +128,7 @@ pub(in crate::win::gdi32) fn copy_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, api: &'stat
     let source = match ctx.dll().bitmap(bitmap) {
         Some(Bitmap::Dib(dib)) => Pixels::Guest(dib.clone()),
         Some(Bitmap::Device(device)) => device_pixels(bitmap, device)?,
+        Some(Bitmap::Artwork(_)) => return Err(unsupported(api, Gdi32Case::ArtworkPixels)),
         Some(Bitmap::Default) | None => return Err(unsupported(api, Gdi32Case::DrawDefaultMonoBitmap)),
     };
     let mono = |pixels: &Pixels| matches!(pixels, Pixels::Device { format: Format::Mono, .. });

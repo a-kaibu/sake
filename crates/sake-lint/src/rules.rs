@@ -66,7 +66,7 @@ pub const RULES: &[Rule] = &[
         breaks: &[
             |repo| repo.edit(replay::TRACE_RS, |text| text.replace("pub const KOME_REVISION: &str = \"", "pub const KOME_REVISION: &str = \"0")),
             |repo| repo.edit(replay::TRACE_RS, |text| text.replace(&[" build {BU", "ILD}"].concat(), "")),
-            replay::stale_lock, replay::no_crt_bytes, replay::no_build_dir, replay::no_build_rs, replay::no_crt_sources,
+            replay::stale_lock, replay::no_crt_bytes, replay::unlisted_dll, replay::no_build_dir, replay::no_build_rs, replay::no_crt_sources,
             |repo| repo.edit(replay::BUILD_RS, |text| text.replace(&["for dir in [&cra", "tes, "].concat(), "for dir in [")),
             |repo| repo.edit(replay::HOST_RS, |text| text.replace("    fn ran(&mut self, steps: u64);", "    fn ran(&mut self, steps: u64) {\n        let _ = steps;\n    }")),
         ],
@@ -255,6 +255,7 @@ pub const RULES: &[Rule] = &[
     crate::proof_vtables::RULE,
     crate::flux_arms::RULE,
     crate::flux_views::RULE,
+    crate::flux_borrows::RULE,
     crate::unsettled_drawn::RULE,
     crate::flux_ice::RULE,
     crate::flux_sigs::RULE,

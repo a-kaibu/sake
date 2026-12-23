@@ -72,6 +72,7 @@ mod x87;
 mod proof_vtables;
 mod flux_arms;
 mod flux_views;
+mod flux_borrows;
 mod flux_ice;
 mod api_shadow;
 mod machine_ids;

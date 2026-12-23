@@ -53,6 +53,7 @@ file-size	体裁	ファイルの長さ
 flags-slot-owners	番人	EFLAGS の欄を書く関数を決めた。規則はその外で欄を書くことを止める
 float-units-cold	意味	
 flux-arms	意味	
+flux-borrows	意味	
 flux-ice	意味	
 flux-scope	方針	Flux を全ての crate で
 flux-signed	方針	全ての関数に篩型 (こた 2026-12-19)

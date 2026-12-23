@@ -561,7 +561,7 @@ pub(super) fn focused(user: &User, hwnd: Hwnd) -> bool {
 /// 篩型で絞らない: 語はどの値でも (比べるだけ)
 #[must_use]
 #[flux_rs::spec(fn(u32, u32) -> Option<Edge>)]
-const fn reorder_edge(after: u32, flags: u32) -> Option<Edge> {
+pub(in crate::win::user32) const fn reorder_edge(after: u32, flags: u32) -> Option<Edge> {
     match (after, flags) {
         (0, REORDER_FLAGS) => Some(Edge::Top),
         (1, REORDER_FLAGS) => Some(Edge::Bottom),

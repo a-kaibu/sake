@@ -272,7 +272,7 @@ pub const BUILD_FILES: &str = include_str!(concat!(env!("OUT_DIR"), "/build-file
 /// - 後: このランタイムの revision (版、ビルドの識別、組み込んだ C のランタイムの DLL のバイト列の識別 ([`embedded`])、kome の revision) @test(another_image_or_setting_or_runtime_is_refused) @test(the_runtime_identity_changes_with_any_byte_of_the_embedded_crt) @test(a_trace_of_another_embedded_crt_is_refused)
 #[must_use]
 pub fn runtime() -> String {
-    format!("sake {} build {BUILD} crt {} kome {KOME_REVISION}", env!("CARGO_PKG_VERSION"), embedded(sake_crt::EMBEDDED))
+    format!("sake {} build {BUILD} crt {} kome {KOME_REVISION}", env!("CARGO_PKG_VERSION"), embedded(&sake_crt::EMBEDDED))
 }
 
 /// 組み込む DLL (名前と中身) の識別: 名前の順に、名前、0、長さ (u64 の little endian)、中身の SHA-256。
