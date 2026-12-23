@@ -3626,6 +3626,12 @@ golden = true
 safeseh = false
 
 [[guest]]
+name = "d3d9chain"
+about = "Direct3D 9 のスワップチェーンと深度の面の答えと、参照の数のゲスト (`guest/d3d9chain.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
 name = "d3d9stretch"
 about = "Direct3D 9 の StretchRect の大きさと形式を変える写しのゲスト (`guest/d3d9stretch.c`)。"
 golden = true
