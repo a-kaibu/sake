@@ -239,7 +239,23 @@ pub(super) fn ellipse_signed_inset(value: i64, up: bool) -> i64 {
     floor.saturating_add(i64::from(up && value != 0))
 }
 
-/// Ellipse の 1 軸の、`extent` の取り方の 28.4 の両端。GDI と同じく 32 ビットで折り返す。
+/// i64 の下位 32 ビットを i32 のビット列として読む。
+///
+/// # 契約
+/// - 後: 32 ビットに折り返した値
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(i64) -> i32)]
+pub(super) fn wrap_i32(value: i64) -> i32 {
+    let masked = value & 0xffff_ffff;
+    let bits = u32::try_from(masked).unwrap_or(0);
+    bits.cast_signed()
+}
+
+/// Ellipse の 1 軸の 28.4 の両端。GDI と同じく 32 ビットで折り返す。
+/// 右と下は排他なので、正の幅では終端を 1 画素内へ入れる。
 ///
 /// # 契約
 /// - 前: `lo <= hi`
@@ -249,16 +265,16 @@ pub(super) fn ellipse_signed_inset(value: i64, up: bool) -> i64 {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(Extent, i64, i64) -> Option<(i32, i32)>)]
-const fn ellipse_axis_fixed(extent: Extent, lo: i64, hi: i64) -> Option<(i32, i32)> {
-    let (lo, hi) = (arc::wrap_i32(lo), arc::wrap_i32(hi));
-    let (a, b) = (lo.wrapping_mul(16), hi.wrapping_mul(16));
+#[flux_rs::spec(fn(i64, i64) -> Option<(i32, i32)>)]
+pub(super) fn ellipse_axis_fixed(lo: i64, hi: i64) -> Option<(i32, i32)> {
+    let a = wrap_i32(lo).wrapping_mul(16);
+    let b = wrap_i32(hi).wrapping_mul(16);
     let width = b.wrapping_sub(a);
     if width == 0 || width == i32::MIN {
         return None;
     }
     if width > 0 {
-        return Some(extent.ends(lo, hi));
+        return Some((a, b.wrapping_sub(16)));
     }
     Some((a.wrapping_sub(16), b))
 }
@@ -266,17 +282,17 @@ const fn ellipse_axis_fixed(extent: Extent, lo: i64, hi: i64) -> Option<(i32, i3
 /// Ellipse の 4 つの 3 次ベジェをつないだ 13 の点 (28.4)。右端の中ほどから反時計回り。
 ///
 /// # 契約
-/// - 前: `area` は装置の画素の左・上・右・下で、左は右以下、上は下以下
+/// - 前: `l <= r`, `t <= b` の装置の画素の座標
 /// - 拒む: 失敗しない
 /// - 後: 13 の点。幅か高さが 0 か 32 ビットの半周なら `None`
 /// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(Extent, [i64; 4]) -> Option<[(i64, i64); 13]>)]
-pub(in crate::win::gdi32) fn ellipse_points_fixed(extent: Extent, [l, t, r, b]: [i64; 4]) -> Option<[(i64, i64); 13]> {
-    let (fl, fr) = ellipse_axis_fixed(extent, l, r)?;
-    let (ft, fb) = ellipse_axis_fixed(extent, t, b)?;
+#[flux_rs::spec(fn(i64, i64, i64, i64) -> Option<[(i64, i64); 13]>)]
+pub(super) fn ellipse_points_fixed(l: i64, t: i64, r: i64, b: i64) -> Option<[(i64, i64); 13]> {
+    let (fl, fr) = ellipse_axis_fixed(l, r)?;
+    let (ft, fb) = ellipse_axis_fixed(t, b)?;
     let vx = fr.wrapping_sub(fl);
     let vy = fb.wrapping_sub(ft);
     let cx = fl.wrapping_add(vx.checked_div(2).unwrap_or(0));
@@ -352,7 +368,7 @@ pub(super) const fn scan_fill_value(target: &Target, x: u32, pattern: u32, old: 
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn<P>(&[P], bool, std::ops::Range<i64>) -> Vec<(i64, Vec<(i64, i64)>)>)]
-pub(in crate::win::gdi32) fn fixed_polygon_rows<P: AsRef<[(i64, i64)]>>(polys: &[P], winding: bool, rows_to_draw: std::ops::Range<i64>) -> Vec<(i64, Vec<(i64, i64)>)> {
+pub(super) fn fixed_polygon_rows<P: AsRef<[(i64, i64)]>>(polys: &[P], winding: bool, rows_to_draw: std::ops::Range<i64>) -> Vec<(i64, Vec<(i64, i64)>)> {
     let edges = fixed_edges(polys);
     let Some(lo) = edges.iter().map(|e| e.0.1.min(e.1.1)).min() else { return Vec::new() };
     let hi = edges.iter().map(|e| e.0.1.max(e.1.1)).max().unwrap_or(lo);
@@ -421,7 +437,7 @@ pub(in crate::win::gdi32) fn fixed_polygon_rows<P: AsRef<[(i64, i64)]>>(polys: &
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Target, &[(i64, Vec<(i64, i64)>)], Brush) -> Result<(), End>)]
 pub(super) fn fill_fixed_rows(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, rows: &[(i64, Vec<(i64, i64)>)], brush: Brush) -> Result<(), End> {
-    let Some(pat) = pattern(ctx.dll(), api, brush, target)? else { return Ok(()) };
+    let Some(pat) = pattern(api, brush, target)? else { return Ok(()) };
     fill_fixed_rows_pattern(ctx, target, rows, &pat)
 }
 
@@ -442,7 +458,6 @@ pub(super) fn fill_fixed_rows_pattern(ctx: &mut Ctx<'_, '_, Gdi>, target: &Targe
             let area = Area { left: *left, top: *y, right: *right, bottom: y.checked_add(1).ok_or(state("図形の行"))? };
             for part in target.clip.intersect(area).areas() {
                 let part = *part;
-                let pat = pat.laid(part, Reading::of_rop2(target.dc.attributes.rop2))?;
                 paint(ctx, &target.pixels, part, |px, py, old| Ok(scan_fill_value(target, px, pat.at(px, py), old)))?;
             }
         }
@@ -530,17 +545,18 @@ pub(in crate::win::gdi32) fn ellipse(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top,
         if matches!(brush, Brush::Hollow) {
             return Ok(Reply::Return(TRUE));
         }
-        let mut rows = elliptic_rows(API, width, height)?;
-        for (row, spans) in &mut rows {
-            *row = t.saturating_add(*row);
-            for (from, to) in spans {
-                (*from, *to) = (l.saturating_add(*from), l.saturating_add(*to));
-            }
+        for (row, x0, x1) in crate::win::gdi32::regions::elliptic_rows(width, height) {
+            let area = Area {
+                left: l.saturating_add(x0),
+                top: t.saturating_add(row),
+                right: l.saturating_add(x1),
+                bottom: t.saturating_add(row).saturating_add(1),
+            };
+            fill(ctx, API, &target, area, brush, PATCOPY)?;
         }
-        fill_fixed_rows(ctx, API, &target, &rows, brush)?;
         return Ok(Reply::Return(TRUE));
     }
-    let Some(points) = ellipse_points_fixed(Extent::Framed, [l, t, r, b]) else {
+    let Some(points) = ellipse_points_fixed(l, t, r, b) else {
         return Ok(Reply::Return(TRUE));
     };
     let line = flatten_polybezier(API, &points)?;
@@ -550,8 +566,7 @@ pub(in crate::win::gdi32) fn ellipse(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top,
 
 /// GDI の RoundRect: 丸い角の矩形の中をブラシで塗り、枠をペンで引く。
 ///
-/// 角は中点楕円の外側の弧、まっすぐな辺はその間を結ぶ (guest/gdiround.golden)。枠のペンが無ければ、中は
-/// CreateRoundRectRgn の領域と同じ (guest/roundrgn.golden)。矩形の対角の二点はどの順でもよい。
+/// 角は中点楕円の外側の弧、まっすぐな辺はその間を結ぶ (guest/gdiround.golden)。
 ///
 /// # 契約
 /// - 拒む: DC でない、実線でないか太いペン、色表が空の DIB、帯を読み書きできなければ `End`
@@ -570,21 +585,13 @@ pub(in crate::win::gdi32) fn round_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, t
         return rectangle(ctx, (dc, left, top, right, bottom));
     }
     let target = draw_target(ctx, API, dc)?;
-    let [(l0, t0), (r0, b0)] = target.dc.devices([(left, top), (right, bottom)]);
-    let area = [l0.min(r0), t0.min(b0), l0.max(r0), t0.max(b0)];
-    if l0 == r0 || t0 == b0 {
+    let [(l, t), (r, b)] = target.dc.devices([(left, top), (right, bottom)]);
+    if r <= l || b <= t {
         return Ok(Reply::Return(TRUE));
     }
     let frame = pen_frame(ctx, API, &target)?;
     let brush = selected_brush(ctx, &target.dc)?;
-    let corner = (corner_w.cast_signed(), corner_h.cast_signed());
-    if frame.is_none() {
-        if !matches!(brush, Brush::Hollow) {
-            fill_fixed_rows(ctx, API, &target, &rounded_rows(API, area, corner)?, brush)?;
-        }
-        return Ok(Reply::Return(TRUE));
-    }
-    let line = arc::roundrect_geometry(API, Extent::Framed, area, corner)?;
+    let line = arc::roundrect_geometry(API, l, t, r, b, (corner_w.cast_signed(), corner_h.cast_signed()))?;
     let mut outline = line;
     if let Some(first) = outline.first().copied() {
         outline.push(first);

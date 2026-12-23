@@ -546,35 +546,6 @@ pub(in crate::win) fn moveable_contents(ctx: &Ctx<'_, '_, Kernel32>, api: &'stat
     }
 }
 
-/// `GlobalLock` と同じに固定して中身の場所を答える (gdi32 の CreateDIBPatternBrush)。
-///
-/// # 契約
-/// - 拒む: [`lock`] と同じ
-/// - 後: [`lock`] (Global の組) の返す場所 @test(sake::guests bmpmake::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`lock`] と同じ
-///
-/// 篩型で絞らない: ハンドルはどの値でも ([`target`] が確かめる)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> Result<u32, End>)]
-pub(in crate::win) fn locked(ctx: &mut Ctx<'_, '_, Kernel32>, handle: u32) -> Result<u32, End> {
-    let Reply::Return(at) = lock(ctx, Family::Global, handle)? else { return Err(crate::win::state("GlobalLock の答え")) };
-    Ok(at)
-}
-
-/// `GlobalUnlock` と同じに放す (gdi32 の CreateDIBPatternBrush)。
-///
-/// # 契約
-/// - 拒む: [`unlock`] と同じ
-/// - 後: [`unlock`] (Global の組) @test(sake::guests bmpmake::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`unlock`] と同じ
-///
-/// 篩型で絞らない: ハンドルはどの値でも ([`target`] が確かめる)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> Result<(), End>)]
-pub(in crate::win) fn unlocked(ctx: &mut Ctx<'_, '_, Kernel32>, handle: u32) -> Result<(), End> {
-    unlock(ctx, Family::Global, handle).map(|_| ())
-}
-
 /// 動かせるブロックを `GlobalFree` と同じく解放する (流れの Release の fDeleteOnRelease)。
 ///
 /// # 契約

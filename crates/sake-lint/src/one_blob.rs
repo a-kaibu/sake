@@ -32,7 +32,7 @@ impl<'ast> Visit<'ast> for Finds {
 fn one_blob(repo: &Repo, report: &mut Report) {
     let mut homes = 0usize;
     for (path, text) in repo.under(WIN, ".rs") {
-        let Ok(file) = report.parsed(text) else { continue };
+        let Ok(file) = syn::parse_file(text) else { continue };
         let mut finds = Finds { found: Vec::new() };
         finds.visit_file(&file);
         for line in finds.found {

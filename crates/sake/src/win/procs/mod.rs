@@ -13,13 +13,12 @@ use std::collections::BTreeMap;
 
 use kome::{Kernel, ProcessId, ThreadId};
 
-use super::{Core, Windows, appcore, avrt, combase, crt, hid, mpr, msimg32, psapi, shcore, shlwapi, winhttp, comctl32, user32, crypt32, dnsapi, imagehlp, msdmo, ddraw, dsound, dwrite, dxgi, kernel32, ole32, oleaut32, shell32, state, uxtheme, win16, win64, winmm, x3daudio1_7, ws2_32, d3d12, d3d9, d3dcompiler, d3dx9, dinput8, gdiplus, msacm32, msvfw32, quartz, rpcrt4, usp10, xinput1_4, d3d8, d2d1};
+use super::{Core, Windows, appcore, avrt, combase, crt, hid, mpr, psapi, shcore, shlwapi, winhttp, comctl32, user32, ddraw, dsound, dwrite, dxgi, kernel32, ole32, oleaut32, shell32, state, uxtheme, win16, winmm, x3daudio1_7, ws2_32, d3d9, d3dcompiler, d3dx9, dinput8, gdiplus, msacm32, msvfw32, quartz, usp10, xinput1_4, d3d8, d2d1};
 use crate::end::End;
 use super::handles::Object;
 use super::kernel32::mapping;
 use super::kernel32::objects::Shared;
 use super::Env;
-use super::comdlg32;
 
 /// 複数のプロセスの、システム全体の覚え。
 #[derive(Debug)]
@@ -66,7 +65,6 @@ pub(super) struct Parked {
     pub(super) gdiplus: gdiplus::Gdiplus,
     pub(super) msacm32: msacm32::Msacm32,
     pub(super) msvfw32: msvfw32::Msvfw32,
-    pub(super) d3d12: d3d12::D3d12,
     pub(super) d2d1: d2d1::D2d1,
     pub(super) d3d8: d3d8::D3d8,
     pub(super) d3d9: d3d9::D3d9,
@@ -76,16 +74,11 @@ pub(super) struct Parked {
     pub(super) quartz: quartz::Quartz,
     pub(super) ws2_32: ws2_32::Ws2_32,
     pub(super) comctl32: comctl32::Comctl32,
-    /// comdlg32 の状態。
-    pub(super) comdlg32: comdlg32::Comdlg32,
     pub(super) usp10: usp10::Usp10,
     pub(super) uxtheme: uxtheme::Uxtheme,
-    pub(super) rpcrt4: rpcrt4::Rpcrt4,
     pub(super) xinput1_4: xinput1_4::Xinput,
     pub(super) shlwapi: shlwapi::Shlwapi,
     pub(super) win16: win16::Win16,
-    /// x64 のプログラムの状態。
-    pub(super) win64: win64::Win64,
     /// user32 のうちプロセスごとのもの (user32 のウィンドウとメッセージの列はプロセスをまたいで一つ)。
     pub(super) user32: user32::Local,
 }
@@ -111,7 +104,6 @@ impl Parked {
             gdiplus: gdiplus::Gdiplus::default(),
             msacm32: msacm32::Msacm32::default(),
             msvfw32: msvfw32::Msvfw32::default(),
-            d3d12: d3d12::D3d12::default(),
             d2d1: d2d1::D2d1::default(),
             d3d8: d3d8::D3d8::default(),
             d3d9: d3d9::D3d9::default(),
@@ -121,14 +113,11 @@ impl Parked {
             quartz: quartz::Quartz::default(),
             ws2_32: ws2_32::Ws2_32::default(),
             comctl32: comctl32::Comctl32::default(),
-            comdlg32: comdlg32::Comdlg32::default(),
             usp10: usp10::Usp10::default(),
             uxtheme: uxtheme::Uxtheme::default(),
-            rpcrt4: rpcrt4::Rpcrt4::default(),
             xinput1_4: xinput1_4::Xinput::default(),
             shlwapi: shlwapi::Shlwapi::default(),
             win16: win16::Win16::default(),
-            win64: win64::Win64::default(),
             user32: user32::Local::default(),
         }
     }
@@ -145,12 +134,11 @@ impl Windows {
         // 欄を全て並べる (`..` を書かない)。DLL の状態を足すと、プロセスごとか共有かを決めるまでコンパイルが通らない。
         let Windows {
             // 下で入れ替える、プロセスごとのもの (user32 は `local` だけ)。
-            core: _, kernel32: _, winmm: _, ddraw: _, dsound: _, dwrite: _, ole32: _, oleaut32: _, shell32: _, dxgi: _, avrt: _, gdiplus: _, msacm32: _, msvfw32: _, d2d1: _, d3d12: _, d3d8: _, d3d9: _, d3dcompiler: _, d3dx9: _, dinput8: _, quartz: _, ws2_32: _, comctl32: _, usp10: _, uxtheme: _, rpcrt4: _, win16: _, win64: _, xinput1_4: _, shlwapi: _, user32: _,
-            comdlg32: _,
+            core: _, kernel32: _, winmm: _, ddraw: _, dsound: _, dwrite: _, ole32: _, oleaut32: _, shell32: _, dxgi: _, avrt: _, gdiplus: _, msacm32: _, msvfw32: _, d2d1: _, d3d8: _, d3d9: _, d3dcompiler: _, d3dx9: _, dinput8: _, quartz: _, ws2_32: _, comctl32: _, usp10: _, uxtheme: _, win16: _, xinput1_4: _, shlwapi: _, user32: _,
             // システム全体のもの。
             gdi32: _, advapi32: _, imm32: _, wtsapi32: _, version: _, procs: _,
             // 状態の無いもの。空の型の値で並べるので、状態 (欄) を足すとコンパイルが通らず、上のどちらかへ移すことになる。
-            appcore: appcore::Appcore, x3daudio1_7: x3daudio1_7::X3daudio, mpr: mpr::Mpr, msimg32: msimg32::Msimg32, crt: crt::Crt, combase: combase::Combase, shcore: shcore::Shcore, hid: hid::Hid, psapi: psapi::Psapi, winhttp: winhttp::Winhttp, crypt32: crypt32::Crypt32, dnsapi: dnsapi::Dnsapi, imagehlp: imagehlp::Imagehlp, msdmo: msdmo::Msdmo,
+            appcore: appcore::Appcore, x3daudio1_7: x3daudio1_7::X3daudio, mpr: mpr::Mpr, crt: crt::Crt, combase: combase::Combase, shcore: shcore::Shcore, hid: hid::Hid, psapi: psapi::Psapi, winhttp: winhttp::Winhttp,
         } = &*self;
         core::mem::swap(&mut self.core, &mut parked.core);
         core::mem::swap(&mut self.core.watches, &mut parked.core.watches);
@@ -172,7 +160,6 @@ impl Windows {
         core::mem::swap(&mut self.gdiplus, &mut parked.gdiplus);
         core::mem::swap(&mut self.msacm32, &mut parked.msacm32);
         core::mem::swap(&mut self.msvfw32, &mut parked.msvfw32);
-        core::mem::swap(&mut self.d3d12, &mut parked.d3d12);
         core::mem::swap(&mut self.d2d1, &mut parked.d2d1);
         core::mem::swap(&mut self.d3d8, &mut parked.d3d8);
         core::mem::swap(&mut self.d3d9, &mut parked.d3d9);
@@ -182,14 +169,11 @@ impl Windows {
         core::mem::swap(&mut self.quartz, &mut parked.quartz);
         core::mem::swap(&mut self.ws2_32, &mut parked.ws2_32);
         core::mem::swap(&mut self.comctl32, &mut parked.comctl32);
-        core::mem::swap(&mut self.comdlg32, &mut parked.comdlg32);
         core::mem::swap(&mut self.usp10, &mut parked.usp10);
         core::mem::swap(&mut self.uxtheme, &mut parked.uxtheme);
-        core::mem::swap(&mut self.rpcrt4, &mut parked.rpcrt4);
         core::mem::swap(&mut self.xinput1_4, &mut parked.xinput1_4);
         core::mem::swap(&mut self.shlwapi, &mut parked.shlwapi);
         core::mem::swap(&mut self.win16, &mut parked.win16);
-        core::mem::swap(&mut self.win64, &mut parked.win64);
         core::mem::swap(&mut self.user32.local, &mut parked.user32);
     }
 
@@ -392,8 +376,7 @@ pub(super) const fn exit_count(object: &Object) -> Option<Shared> {
         Object::Semaphore(signal) => Some(Shared::Semaphore(signal)),
         Object::Mutex(key) => Some(Shared::Mutex(key)),
         Object::Section(key, _) => Some(Shared::Section(key)),
-        Object::Null
-        | Object::Pipe(_)
+        Object::ConsoleInput
         | Object::ConsoleOutput(_)
         | Object::File(_)
         | Object::Thread(_)

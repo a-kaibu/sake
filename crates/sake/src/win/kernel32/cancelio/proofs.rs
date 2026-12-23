@@ -5,13 +5,12 @@ use crate::host::Stream;
 use crate::win::cases::Kernel32Case;
 use crate::win::handles::Object;
 
-/// ファイル・パイプの端・NUL を受け、コンソールと他の DLL のものは断り、無いハンドルとスレッド・プロセスはファイルでない。
+/// ファイルだけを受け、コンソールと他の DLL のものは断り、無いハンドルとスレッド・プロセスはファイルでない。
 #[kani::proof]
 #[kani::unwind(5)]
 fn cancel_targets() {
     let value: u32 = kani::any();
-    assert_eq!(cancellable(Some(Object::Null)), Ok(true));
-    for console in [Object::ConsoleOutput(Stream::Out), Object::ConsoleOutput(Stream::Err)] {
+    for console in [Object::ConsoleInput, Object::ConsoleOutput(Stream::Out), Object::ConsoleOutput(Stream::Err)] {
         assert_eq!(cancellable(Some(console)), Err(Kernel32Case::CancelConsole));
     }
     for other in [Object::Desktop, Object::Station] {

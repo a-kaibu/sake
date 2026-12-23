@@ -221,7 +221,6 @@ pub(super) fn color(format: u32, color: [u32; 4]) -> Option<Vec<u8>> {
     let singles = |fields: &[u32]| fields.iter().flat_map(|field| single(*field).to_le_bytes()).collect();
     Some(match format {
         0x02 => singles(&color),
-        0x06 => singles(&[r, g, b]),
         0x10 => singles(&[r, g]),
         0x29 => singles(&[r]),
         0x0A => color.iter().flat_map(|field| half(*field).to_le_bytes().into_iter().take(2)).collect(),

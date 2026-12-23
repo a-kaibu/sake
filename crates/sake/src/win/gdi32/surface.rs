@@ -198,18 +198,6 @@ impl Rgb {
         u32::from_le_bytes([self.red, self.green, self.blue, 0])
     }
 
-    /// 色 `other` との距離 (赤・緑・青の差の二乗の和)。
-    ///
-    /// # 契約
-    /// - 後: 差の二乗の和 (同じ色なら 0) @test(the_nearest_color_is_nearest)
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self, Self) -> u32)]
-    pub(super) fn distance(self, other: Rgb) -> u32 {
-        let square = |a: u8, b: u8| u32::from(a.abs_diff(b)).saturating_mul(u32::from(a.abs_diff(b)));
-        square(self.red, other.red).saturating_add(square(self.green, other.green)).saturating_add(square(self.blue, other.blue))
-    }
-
     /// 色表 `palette` の中で最も近い色の番号。距離は赤・緑・青の差の二乗の和、同じ距離なら
     /// 小さい番号。
     ///
@@ -221,17 +209,20 @@ impl Rgb {
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(Self, &[Quad]) -> Option<u32>)]
     pub fn nearest(self, palette: &[Quad]) -> Option<u32> {
-        let (index, _) = palette.iter().enumerate().min_by_key(|(index, quad)| (self.distance(quad.rgb()), *index))?;
+        let distance = |quad: &Quad| {
+            let square = |a: u8, b: u8| u32::from(a.abs_diff(b)).saturating_mul(u32::from(a.abs_diff(b)));
+            square(self.red, quad.red).saturating_add(square(self.green, quad.green)).saturating_add(square(self.blue, quad.blue))
+        };
+        let (index, _) = palette.iter().enumerate().min_by_key(|(index, quad)| (distance(quad), *index))?;
         u32::try_from(index).ok()
     }
 }
 
-/// 画素の色を `depth` の生の画素にする。色表の形式は `palette` の最も近い色の番号。
-/// ブラシ・ペン・文字の一色は [`solid_raw`] を使う (2 色の面では別の番号になる)。
+/// 色を `depth` の生の画素にする。8 ビットは `palette` の最も近い色の番号。
 ///
 /// # 契約
-/// - 拒む: 色表の形式で色表が空なら `None` @test(colors_round_trip)
-/// - 後: 色表の形式は最も近い色の番号 @test(sake::guests dibnear::the_default_host_matches_windows)、16 ビットは各色の上の 5 ビットの x555、24・32 ビットは 0x00RRGGBB @test(colors_round_trip)
+/// - 拒む: 8 ビットで色表が空なら `None` @test(colors_round_trip)
+/// - 後: 8 ビットは最も近い色の番号、16 ビットは各色の上の 5 ビットの x555、24・32 ビットは 0x00RRGGBB @test(colors_round_trip)
 #[must_use]
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
@@ -239,7 +230,10 @@ impl Rgb {
 pub fn to_raw(color: Rgb, depth: Depth, palette: &[Quad]) -> Option<u32> {
     let (red, green, blue) = (u32::from(color.red), u32::from(color.green), u32::from(color.blue));
     match depth {
-        Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 => color.nearest(palette),
+        // 白黒だけの色表では、GDI は近い色へ寄せない。ちょうどある色だけをその番号にし、
+        // 外れは 0 へ落とす (kikizake lines の random-105 と mono probe で実測)。
+        Depth::Indexed1 => Some(u32::try_from(palette.iter().rposition(|quad| quad.rgb() == color).unwrap_or(0)).unwrap_or(0)),
+        Depth::Indexed4 | Depth::Indexed8 => color.nearest(palette),
         Depth::Rgb555 | Depth::Rgb565 | Depth::Rgb24 | Depth::Rgb32 => Some(depth.masks()?.pack(red, green, blue)),
     }
 }

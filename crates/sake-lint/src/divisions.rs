@@ -77,7 +77,7 @@ fn guard_body(file: &syn::File) -> Option<Vec<String>> {
 /// Wasm の割り算は tier.rs の `divide` でだけ、除数を select で替えた直後に積む。
 pub fn wasm_divisions_guarded(repo: &Repo, report: &mut Report) {
     for (path, text) in repo.under("crates/sake-wasm/src/", ".rs") {
-        let Ok(file) = report.parsed(text) else {
+        let Ok(file) = syn::parse_file(text) else {
             report.add(path, 1, "Rust として読めない");
             continue;
         };

@@ -1,7 +1,7 @@
 //! 待っている入出力の取り消し (kernel32 の `CancelIo`・`CancelIoEx`)。
 //!
 //! Windows 実機 (808、guest/netmisc.golden の cancel.*) で測った: ファイルなら待っている要求が無くても TRUE で、最後のエラーを
-//! 変えない。パイプの端と NUL も同じ (guest/pipedup.golden の *.cancel)。NULL・INVALID_HANDLE_VALUE・ファイルでないハンドルは FALSE と ERROR_INVALID_HANDLE。
+//! 変えない。NULL・INVALID_HANDLE_VALUE・ファイルでないハンドルは FALSE と ERROR_INVALID_HANDLE。
 //!
 //! CancelIoEx は、ファイルでも待っている要求が無ければ FALSE と ERROR_NOT_FOUND (CI の Windows、guest/asyncio.golden の cancel.*)。
 //!
@@ -26,12 +26,12 @@ pub static APIS: [Api; 2] = [
 ///
 /// # 契約
 /// - 拒む: コンソール・他の DLL のもの (レジストリのキー・デスクトップ・ウィンドウステーション・ソケット) は Windows で測っていない
-/// - 後: ファイル・パイプの端・NUL なら真、他のものと無いハンドルは偽 @kani(cancel_targets) @test(sake::guests pipedup::the_default_host_matches_windows) @test(sake::guests netmisc::the_default_host_matches_windows)
+/// - 後: ファイルなら真、他のものと無いハンドルは偽 @kani(cancel_targets) @test(sake::guests netmisc::the_default_host_matches_windows)
 #[flux_rs::sig(fn(Option<Object>) -> Result<bool, Kernel32Case>)]
 const fn cancellable(object: Option<Object>) -> Result<bool, Kernel32Case> {
     match object {
-        Some(Object::File(_) | Object::Pipe(_) | Object::Null) => Ok(true),
-        Some(Object::ConsoleOutput(_)) => Err(Kernel32Case::CancelConsole),
+        Some(Object::File(_)) => Ok(true),
+        Some(Object::ConsoleInput | Object::ConsoleOutput(_)) => Err(Kernel32Case::CancelConsole),
         Some(Object::Key(..) | Object::Desktop | Object::Station) => Err(Kernel32Case::RegistryKeyHandle),
         Some(Object::Socket(_)) => Err(Kernel32Case::SocketHandle),
         Some(Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_)) | None => Ok(false),

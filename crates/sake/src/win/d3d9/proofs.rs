@@ -1,18 +1,12 @@
 //! Direct3D 9 の規則の証明: 段の大きさ、Clear と Lock の範囲、深度の形式、装置の設定の語、変換と版の番号。Windows 実機との照合は
 //! guest/d3d9init.c・d3d9caps.c・d3d9pure.c の縦断試験。
 
-use super::bind::takes_frequency;
 use super::bits::{DepthFormat, clear_flags, full_chain, level_size, lockable, single_control};
-use super::buffer::Width;
 use super::clear::clipped;
-use super::copy::{extent, placed};
 use super::declaration::plain_element;
-use super::device::{Present, dialog_answer};
-use super::draw::Primitive;
+use super::device::{Present, dialog_answer, is_transform};
+use super::draw::numbers;
 use super::factory::known_version;
-use super::image::Shape;
-use super::state::{Key, Layout};
-use crate::win::d3d::is_transform;
 use crate::win::geom::Rect;
 
 /// 任意の座標の矩形。
@@ -165,14 +159,18 @@ fn d3d9_versions() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn d3d9_primitive_corners() {
+    let kind: u32 = kani::any();
     let index: usize = kani::any();
     kani::assume(index < 1 << 30);
-    let [a, b, c] = Primitive::List.numbers(index);
-    assert!(a == index * 3 && b == a + 1 && c == a + 2);
-    let [a, b, c] = Primitive::Strip.numbers(index);
-    assert!(c == index + 2 && a + b == 2 * index + 1 && (a < b) == (index % 2 == 0) && a < c && b < c);
-    let [a, b, c] = Primitive::Fan.numbers(index);
-    assert!(a == 0 && b == index + 1 && c == index + 2);
+    match numbers(kind, index) {
+        Some([a, b, c]) => match kind {
+            4 => assert!(a == index * 3 && b == a + 1 && c == a + 2),
+            5 => assert!(c == index + 2 && a + b == 2 * index + 1 && (a < b) == (index % 2 == 0) && a < c && b < c),
+            6 => assert!(a == 0 && b == index + 1 && c == index + 2),
+            _ => unreachable!(),
+        },
+        None => assert!(kind != 4 && kind != 5 && kind != 6),
+    }
 }
 
 /// 場面の中だけ断る。
@@ -181,91 +179,4 @@ fn d3d9_primitive_corners() {
 fn d3d9_dialog_answers() {
     let scene: bool = kani::any();
     assert_eq!(dialog_answer(scene), if scene { 0x8876_086C } else { 0 });
-}
-
-/// UpdateSurface の写した先の矩形は、面の中に収まるときだけ同じ左上で受ける。写す矩形の幅と高さは右と左、下と上の差。
-#[kani::proof]
-#[kani::unwind(3)]
-fn d3d9_copies_stay_inside() {
-    let part = Rect { left: kani::any(), top: kani::any(), right: kani::any(), bottom: kani::any() };
-    let [width, height] = extent(part);
-    assert_eq!(i64::from(width), (i64::from(part.right) - i64::from(part.left)).max(0));
-    assert_eq!(i64::from(height), (i64::from(part.bottom) - i64::from(part.top)).max(0));
-    let shape = Shape { format: kani::any(), usage: kani::any(), pool: kani::any(), width: kani::any(), height: kani::any() };
-    let corner: [i32; 2] = [kani::any(), kani::any()];
-    let [left, top] = corner.map(i64::from);
-    let inside = left >= 0 && top >= 0 && left + i64::from(width) <= i64::from(shape.width) && top + i64::from(height) <= i64::from(shape.height);
-    match placed(corner, [width, height], shape) {
-        Some([x, y]) => assert!(inside && i64::from(x) == left && i64::from(y) == top),
-        None => assert!(!inside),
-    }
-}
-
-/// インデックスの形式は INDEX16 と INDEX32 だけで、幅は 2 と 4 バイト。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d3d9_index_widths() {
-    let format: u32 = kani::any();
-    match Width::from_format(format) {
-        Some(width) => assert!(matches!((format, width.bytes()), (101, 2) | (102, 4))),
-        None => assert!(format != 101 && format != 102),
-    }
-}
-
-/// 図形の頂点の数は、並びなら個数の三倍、帯と扇なら個数に二を足した数で、32 ビットに収まらないときだけ拒む。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d3d9_vertex_counts() {
-    let count: u32 = kani::any();
-    let (kind, wanted) = match kani::any::<u8>() % 3 {
-        0 => (Primitive::List, u64::from(count) * 3),
-        1 => (Primitive::Strip, u64::from(count) + 2),
-        _ => (Primitive::Fan, u64::from(count) + 2),
-    };
-    match kind.vertices(count) {
-        Some(vertices) => assert_eq!(u64::from(vertices), wanted),
-        None => assert!(wanted > u64::from(u32::MAX)),
-    }
-}
-
-/// 受ける割合は、0 でなく、インデックスと実体の印の両方は無く、実体の印は 0 番の流れに付かないもの。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d3d9_stream_frequencies() {
-    let (stream, setting): (u32, u32) = (kani::any(), kani::any());
-    let (indexed, instanced) = (setting >> 30 & 1 == 1, setting >> 31 == 1);
-    assert_eq!(takes_frequency(stream, setting), setting != 0 && !(indexed && instanced) && !(instanced && stream == 0));
-}
-
-/// 種類を渡して作るブロックが値を写す元は、128 番からの浮動小数点の定数だけが 128 番前で、他の番号と他の種類は自身。
-#[kani::proof]
-#[kani::unwind(9)]
-fn d3d9_block_sources() {
-    let register: u32 = kani::any();
-    let wanted = if register < 128 { register } else { register - 128 };
-    assert_eq!(Key::VertexFloat(register).first_source(), Key::VertexFloat(wanted));
-    assert_eq!(Key::PixelFloat(register).first_source(), Key::PixelFloat(wanted));
-    for key in [Key::VertexInt(register), Key::VertexBool(register), Key::PixelInt(register), Key::PixelBool(register), Key::Render(register), Key::Texture(register), Key::Stream(register), Key::Layout] {
-        assert_eq!(key.first_source(), key);
-    }
-}
-
-/// 頂点の並びの三語は、並びと互いに行き来し、他の語は受けない。
-#[kani::proof]
-#[kani::unwind(4)]
-fn d3d9_layout_round_trip() {
-    let words: [u32; 3] = kani::any();
-    let [declaration, form, _] = words;
-    if let Some(layout) = Layout::from_words(words) {
-        let [first, second, third] = layout.words();
-        let [a, b, c] = words;
-        assert!(first == a && second == b && third == c);
-        assert!(layout.form() == form);
-    }
-    let layout = match kani::any::<u8>() % 3 {
-        0 => Layout::Unset,
-        1 => Layout::Form(form),
-        _ => Layout::Declared { declaration, form },
-    };
-    assert!(Layout::from_words(layout.words()) == Some(layout));
 }

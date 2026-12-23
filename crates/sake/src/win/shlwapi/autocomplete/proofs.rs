@@ -19,15 +19,10 @@ fn autocomplete_refusals() {
         Err(ShlwapiCase::AutoCompleteWithCom) => assert!(flags == SHACF_FILESYS_ONLY && edit && com),
         Err(
             ShlwapiCase::BrokenText
-            | ShlwapiCase::CopyBeyondStream
             | ShlwapiCase::FdsaForeignItems
             | ShlwapiCase::FdsaShape
             | ShlwapiCase::LastOutsideText
             | ShlwapiCase::LongPath
-            | ShlwapiCase::MarshaledStream
-            | ShlwapiCase::NotMemoryStream
-            | ShlwapiCase::NullStreamOut
-            | ShlwapiCase::OtherCopyTarget
             | ShlwapiCase::OutOfHeap
             | ShlwapiCase::SharedWithOtherProcess
             | ShlwapiCase::UnknownShared
@@ -36,7 +31,6 @@ fn autocomplete_refusals() {
             | ShlwapiCase::UnmeasuredWeights
             | ShlwapiCase::UnreadablePath
             | ShlwapiCase::UnreadableText
-            | ShlwapiCase::UnreadableStreamData
             | ShlwapiCase::UnwritablePath,
         ) => {
             panic!("SHAutoComplete はほかの関数の使い方で拒まない")

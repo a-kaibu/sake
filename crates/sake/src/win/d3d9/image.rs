@@ -6,7 +6,6 @@ use super::bits::{A8R8G8B8, X8R8G8B8, lockable};
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use crate::end::End;
 use crate::guest::Va;
-use crate::win::Reply;
 use crate::win::api::unsupported;
 use crate::win::cases::D3d9Case;
 use crate::win::ctx::Ctx;
@@ -354,7 +353,7 @@ pub(super) fn return_dc(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u3
     Ok(D3D_OK)
 }
 
-/// Lock する・写す相手。
+/// Lock する相手。
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Spot {
     /// 面のオブジェクト。
@@ -370,7 +369,7 @@ impl Spot {
     /// - 拒む: 面かテクスチャでないか、段が無ければ `End`
     /// - 後: 面かテクスチャの段の中身
     /// - 失敗: 何も変えない
-    pub(super) fn image<'a>(self, d3d: &'a D3d9, api: &'static str) -> Result<&'a Image, End> {
+    fn image<'a>(self, d3d: &'a D3d9, api: &'static str) -> Result<&'a Image, End> {
         match self {
             Spot::Surface(this) => d3d.image(api, this),
             Spot::Level(this, level) => d3d.texture(api, this)?.image(level).ok_or(state("Lock するテクスチャの段が無い")),
@@ -384,7 +383,7 @@ impl Spot {
     /// - 後: 面かテクスチャの段の中身 (自らは変えない)
     /// - 変える: d3d
     /// - 失敗: 何も変えない
-    pub(super) fn image_mut<'a>(self, d3d: &'a mut D3d9, api: &'static str) -> Result<&'a mut Image, End> {
+    fn image_mut<'a>(self, d3d: &'a mut D3d9, api: &'static str) -> Result<&'a mut Image, End> {
         match self {
             Spot::Surface(this) => d3d.image_mut(api, this),
             Spot::Level(this, level) => d3d.texture_mut(api, this)?.image_mut(level).ok_or(state("Lock するテクスチャの段が無い")),
@@ -429,22 +428,6 @@ impl Spot {
 pub(super) fn put_words(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, out: u32, words: &[u32]) -> Result<(), End> {
     let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &bytes).or_unsupported(api, D3d9Case::UnwritableOut)
-}
-
-/// 語 `words` を番地 `out` に小さい端で書く。書けなければ、実機と同じアクセス違反の例外にする。
-///
-/// # 契約
-/// - 拒む: ホストが止めれば `End`
-/// - 後: `out` からの全ての語。書けない番地なら呼び出したスレッドの例外の答え @test(sake::guests d3d9bind::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリに書くだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, u32, &[u32]) -> Result<Result<(), Reply>, End>)]
-pub(super) fn put_or_raise(ctx: &mut Ctx<'_, '_, D3d9>, out: u32, words: &[u32]) -> Result<Result<(), Reply>, End> {
-    let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
-    let at = ctx.at();
-    abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &bytes).or_raise(at)
 }
 
 /// 番地 `from` の `N` 語。

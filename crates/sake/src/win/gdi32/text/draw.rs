@@ -1,30 +1,29 @@
-//! GDI のテキスト描画: TextOutA・TextOutW と、[`ext`] の ExtTextOutA・ExtTextOutW。選んだフォントがメモリのフォント
+//! GDI のテキスト描画: TextOutA と ExtTextOutA。選んだフォントがメモリのフォント
 //! (AddFontMemResourceEx) のときの画素の規則は Windows 実機 (guest/gdidraw.golden) で測った:
 //!
 //! - 画素はグリフのアウトラインの走査変換 (textfont.rs)。文字の色で、クリップと面の範囲で切る。
-//! - 揃え: TA_RIGHT なら x から幅を引き、TA_CENTER なら半分 (奇数の幅は大きい方、guest/textpace.golden) を引く。TA_BOTTOM なら
+//! - 揃え: TA_RIGHT なら x から幅を引き、TA_CENTER なら半分 (切り捨て) を引く。TA_BOTTOM なら
 //!   y から高さを、TA_BASELINE なら上がりを引く。
 //! - 不透明 (OPAQUE) なら文字の範囲 (x, y, 幅, 高さ) を先に背景の色で塗る。
-//! - ETO_OPAQUE は、文字の範囲を塗る前に渡した矩形も背景で塗り (角はどちらの順でも)、ETO_CLIPPED は
-//!   文字と文字の範囲の背景を矩形で切る (guest/textoutw.golden)。dx の列は文字ごとのペンの進みを取り替える ([`laid`])。
+//! - ExtTextOutA の ETO_OPAQUE は渡した矩形を背景で塗り (角はどちらの順でも)、ETO_CLIPPED は
+//!   文字を矩形で切る。dx の列は文字ごとのペンの進みを取り替える。
 //!
-//! 機械のフォント (MS ゴシック) は ClearType で描く ([`super::cleartype`]、guest/textsys.golden): 画素の
-//! 三色の濃さで文字の色と下の色を混ぜる。不透明の背景は、文字の範囲の左右を 1 画素ずつ広げた矩形と文字の像の列を
+//! 機械のフォント (MS ゴシック) の TextOutA は ClearType で描く ([`super::cleartype`]、guest/textsys.golden): 画素の
+//! 三色の濃さ (重なる文字は和) で文字の色と下の色を混ぜる。不透明の背景は、文字の範囲の左右を 1 画素ずつ広げた矩形と文字の像の列を
 //! 合わせた幅で塗る。
 
 use crate::win::cases::Gdi32Case;
+use crate::guest::Va;
+use crate::win::abi::{self, Guest};
 use crate::win::gdi32::api::dc_ref_of;
 use crate::win::gdi32::draw::{Pixels, fill, paint, draw_target};
-use crate::win::gdi32::entry::solid_raw;
 use crate::win::gdi32::surface::{Area, Depth, Region, Rgb, from_raw, to_raw};
 use super::cleartype::{self, Levels};
 use super::font::Font;
-use super::extents::read_units;
-use super::ttf::{self, Ttf};
-use super::widths::is_no_dc;
-use super::{memfont_of, sysfont_of, system, system_codes, system_error};
-use self::ext::{ext_text_out_a, ext_text_out_w};
-use self::laid::{Laid, Marks, Pace, arranged, memory_line};
+use super::strike::Dots;
+use super::ttf::Ttf;
+use super::{memfont_extra, memfont_of, sysfont_of, system, system_codes, system_error, truetype};
+use std::collections::{BTreeMap, BTreeSet};
 use crate::win::gdi32::{Brush, Hgdi, SYSTEM_FONT};
 use crate::end::End;
 use crate::win::api::{Api, api, unsupported};
@@ -33,15 +32,11 @@ use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
 
 /// GDI のテキスト描画の API。
-pub static APIS: [Api; 4] = [
+pub static APIS: [Api; 3] = [
     api!(Gdi32, "TextOutA", text_out_a),
     api!(Gdi32, "TextOutW", text_out_w),
     api!(Gdi32, "ExtTextOutA", ext_text_out_a),
-    api!(Gdi32, "ExtTextOutW", ext_text_out_w),
 ];
-
-mod ext;
-mod laid;
 
 /// 文字列のバイトを符号位置に (測ったのは ASCII)。
 ///
@@ -62,10 +57,32 @@ fn cps_of(bytes: &[u8]) -> Option<Vec<u32>> {
     Some(out)
 }
 
+/// 文字ごとのペンの進み: dx の列があればその値、無ければ幅に文字の間隔を足したもの。
+///
+/// # 契約
+/// - 前: `cps` は符号位置の列
+/// - 拒む: 大きさが決まらなければ `None`
+/// - 後: 文字ごとの進みの列
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&Ttf, &Font, &[u32], i64, Option<&[i32]>) -> Option<Vec<i64>>)]
+fn advances(font: &Ttf, logical: &Font, cps: &[u32], extra: i64, dx: Option<&[i32]>) -> Option<Vec<i64>> {
+    let mut out = Vec::new();
+    for (at, &c) in cps.iter().enumerate() {
+        if let Some(dx) = dx {
+            out.push(i64::from(dx.get(at).copied().unwrap_or(0)));
+        } else {
+            let w = truetype::width(font, logical, c)?;
+            out.push(memfont_extra(w, extra));
+        }
+    }
+    Some(out)
+}
+
 /// 揃えを適用した描画の起点: (左上天揃えの x, y)。
 ///
 /// # 契約
-/// - 後: 右揃えは幅、中央は幅の半分 (奇数の幅は大きい方)、下は高さ、基線は上がりだけ戻った起点 @kani(gdi_text_aligned)
+/// - 後: 右揃えは幅、中央は幅の半分、下は高さ、基線は上がりだけ戻った起点 @kani(gdi_text_aligned)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(u32, i64, i64, i64, i64, i64) -> (i64, i64))]
@@ -73,7 +90,7 @@ const fn aligned(align: u32, x: i64, y: i64, width: i64, height: i64, ascent: i6
     // TA_LEFT 0・TA_RIGHT 2・TA_CENTER 6、TA_TOP 0・TA_BOTTOM 8・TA_BASELINE 24。
     let x = match align & 6 {
         2 => x.wrapping_sub(width),
-        6 => x.wrapping_add(width.wrapping_neg() >> 1),
+        6 => x.wrapping_sub(width.wrapping_div(2)),
         _ => x,
     };
     let y = match align & 0x18 {
@@ -93,19 +110,26 @@ pub(in crate::win) enum Smoothing {
     Never,
 }
 
-/// テキスト描画の選択肢 (ExtTextOut の拡張分)。
+/// テキスト描画の選択肢 (ExtTextOutA の拡張分)。
 struct Opts {
+    /// TextOutA か (選択肢が無い)。
+    plain: bool,
     /// 背景で塗る矩形 (ETO_OPAQUE)。
     opaque: Option<Area>,
     /// 文字を切る矩形 (ETO_CLIPPED)。
     clip: Option<Area>,
     /// 文字ごとのペンの進み (dx の列)。
-    pace: Pace,
+    dx: Option<Vec<i32>>,
+    /// 文字の画素の決め方。
+    smoothing: Smoothing,
 }
 
-impl Opts {
-    /// TextOut の選択肢 (何も無い)。
-    const PLAIN: Opts = Opts { opaque: None, clip: None, pace: Pace::Natural };
+/// 文字の画素の印。位置は起点 (左端・上端) から数える。
+enum Marks {
+    /// 文字の色で書く画素。
+    Solid(BTreeSet<(i64, i64)>),
+    /// 三色の濃さで混ぜる画素 (重なる文字は色ごとの濃さの和)。
+    Blended(BTreeMap<(i64, i64), Levels>),
 }
 
 /// 描く文字列。
@@ -114,77 +138,237 @@ enum Text {
     Ansi(Vec<u8>),
     /// W の関数の UTF-16 の単位。
     Wide(Vec<u16>),
-    /// 面のグリフの番号 (ETO_GLYPH_INDEX)。
-    Glyphs(Vec<u16>),
 }
 
-/// メモリのフォントで描く文字列のグリフの番号。
-///
-/// # 契約
-/// - 拒む: A の関数の ASCII (0x20 から 0x7E) でないバイトは `NonAsciiChar`、W の関数の面に無い文字は Windows がつないだ別のフォントから描くので `LinkedFontGlyph`
-/// - 後: 文字ごとの番号。面に無い ASCII の文字と、番号で渡した面に無い番号は 0 @test(sake::guests gdidraw::the_default_host_matches_windows) @test(sake::guests textoutw::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (表を引くだけ)
-#[flux_rs::spec(fn(&str, &Ttf, &Text) -> Result<Vec<u16>, End>)]
-fn memory_glyphs(api: &'static str, font: &Ttf, text: &Text) -> Result<Vec<u16>, End> {
-    match text {
-        Text::Ansi(bytes) => {
-            let codes = cps_of(bytes).ok_or(unsupported(api, Gdi32Case::NonAsciiChar))?;
-            Ok(codes.into_iter().map(|code| ttf::glyph_of(font, code)).collect())
-        }
-        Text::Wide(units) => {
-            let found = |unit: &u16| font.cmap.iter().find(|(code, _)| *code == u32::from(*unit)).map(|(_, glyph)| *glyph);
-            units.iter().map(found).collect::<Option<Vec<u16>>>().ok_or(unsupported(api, Gdi32Case::LinkedFontGlyph))
-        }
-        Text::Glyphs(glyphs) => Ok(glyphs.iter().map(|&glyph| if glyph < font.num_glyphs { glyph } else { 0 }).collect()),
-    }
+/// 並べた文字列。
+struct Laid {
+    /// 文字の進みの和。
+    width: i64,
+    /// 行の高さ。
+    height: i64,
+    /// 行の上の高さ。
+    ascent: i64,
+    /// 不透明の背景の左端と右端 (起点から)。
+    back: (i64, i64),
+    /// 文字の画素。
+    marks: Marks,
 }
 
-/// 機械のフォントで描く文字列の文字。
+/// メモリのフォントの文字列を並べる。
 ///
 /// # 契約
-/// - 拒む: A の関数の [`system_codes`] の拒むバイト、W の関数の制御文字 (0x00-0x1F・0x7F) は `ControlCharacter`、サロゲートは `UnmeasuredCharacter`
-/// - 後: 文字ごとの符号位置か番号 @test(sake::guests textsys::the_default_host_matches_windows) @test(sake::guests textoutg::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
-#[flux_rs::spec(fn(&str, system::SystemFace, &Font, &Text) -> Result<Vec<system::Letter>, End>)]
-fn system_letters(api: &'static str, face: system::SystemFace, logical: &Font, text: &Text) -> Result<Vec<system::Letter>, End> {
-    match text {
-        Text::Ansi(bytes) => Ok(system_codes(api, face, logical, bytes)?.into_iter().map(system::Letter::Code).collect()),
-        Text::Wide(units) => {
-            let mut letters = Vec::with_capacity(units.len());
-            for &unit in units {
-                match unit {
-                    0..=0x1F | 0x7F => return Err(unsupported(api, Gdi32Case::ControlCharacter)),
-                    0xD800..=0xDFFF => return Err(unsupported(api, Gdi32Case::UnmeasuredCharacter)),
-                    _ => letters.push(system::Letter::Code(u32::from(unit))),
-                }
-            }
-            Ok(letters)
-        }
-        Text::Glyphs(glyphs) => Ok(glyphs.iter().copied().map(system::Letter::Glyph).collect()),
-    }
-}
-
-/// 文字列 `text` を、`depth` の画素の面へ、選んだフォントで並べる。
-///
-/// # 契約
-/// - 拒む: メモリのフォントでも機械のフォントでもないフォントは `DrawNonMemoryFont`、[`memory_glyphs`]・[`system_letters`]・[`memory_line`]・[`system::line`] の拒むもの、和の溢れなら `End`
-/// - 後: 選んだフォントの並び @test(sake::guests gdidraw::the_default_host_matches_windows) @test(sake::guests textsys::the_default_host_matches_windows) @test(sake::guests widefont_matches_japanese_windows) @test(sake::guests textoutg::the_default_host_matches_windows)
+/// - 前: `cps` は符号位置の列。`opts` の `dx` は文字の数の列か `None`
+/// - 拒む: 大きさの決まらないフォント、和の溢れ、走査変換できないグリフなら `End`
+/// - 後: 文字ごとの進みで並べたグリフの画素 (行の範囲の外は除く) と、文字の範囲の背景。ClearType の品質で [`Smoothing::Font`] なら [`blended_line`] の並び @test(sake::guests gdidraw::the_default_host_matches_windows) @test(sake::guests dxmenu::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
-#[flux_rs::spec(fn(&Gdi, &str, u32, &Text, (i32, &Pace), Depth, Smoothing) -> Result<Laid, End>)]
-fn laid(gdi: &Gdi, api: &'static str, dc: u32, text: &Text, (extra, pace): (i32, &Pace), depth: Depth, smoothing: Smoothing) -> Result<Laid, End> {
-    if let Some((ttf, logical)) = memfont_of(gdi, dc) {
-        return memory_line(api, ttf, logical, &memory_glyphs(api, ttf, text)?, i64::from(extra), pace, smoothing);
+#[flux_rs::spec(fn(&str, &Ttf, &Font, &[u32], i64, &Opts) -> Result<Laid, End>)]
+fn memory_line(api: &'static str, ttf: &Ttf, logical: &Font, cps: &[u32], extra: i64, opts: &Opts) -> Result<Laid, End> {
+    let unsized_font = || unsupported(api, Gdi32Case::FontSizeUndetermined);
+    let adv = advances(ttf, logical, cps, extra, opts.dx.as_deref()).ok_or_else(unsized_font)?;
+    let width = adv.iter().try_fold(0i64, |a, &b| a.checked_add(b)).ok_or(unsupported(api, Gdi32Case::TooWide))?;
+    let m = truetype::metrics(ttf, logical).ok_or_else(unsized_font)?;
+    let height = m.first().copied().unwrap_or(0);
+    let ascent = m.get(1).copied().unwrap_or(0);
+    if opts.smoothing == Smoothing::Font && system::CLEARTYPE_QUALITIES.contains(&logical.quality()) {
+        let z = truetype::sized(ttf, logical).ok_or_else(unsized_font)?;
+        let mut glyphs = Vec::with_capacity(cps.len());
+        for (&c, step) in cps.iter().zip(adv) {
+            glyphs.push((step, truetype::glyph_image(ttf, &z, c).ok_or(unsupported(api, Gdi32Case::GlyphNotScanConvertible))?));
+        }
+        return blended_line(&glyphs, ascent, height).ok_or(unsupported(api, Gdi32Case::TooWide));
     }
-    let (face, logical) = sysfont_of(gdi, dc).ok_or(unsupported(api, Gdi32Case::DrawNonMemoryFont))?;
-    let letters = system_letters(api, face, logical, text)?;
-    let line = system::line(&gdi.system, face, logical, &letters, depth == Depth::Indexed8).map_err(|error| system_error(api, error))?;
-    arranged(&line, i64::from(extra), pace).ok_or(unsupported(api, Gdi32Case::TooWide))
+    let mut set = BTreeSet::new();
+    if !cps.is_empty() {
+        let z = truetype::sized(ttf, logical).ok_or_else(unsized_font)?;
+        let (lo, hi) = truetype::clip_rows(&z);
+        let mut pen = 0i64;
+        for (&c, step) in cps.iter().zip(adv) {
+            let px = truetype::glyph_pixels(ttf, logical, &z, c).ok_or(unsupported(api, Gdi32Case::GlyphNotScanConvertible))?;
+            for (i, j) in px {
+                if (lo..hi).contains(&j) {
+                    set.insert((pen.wrapping_add(i), ascent.wrapping_sub(j).wrapping_sub(1)));
+                }
+            }
+            pen = pen.wrapping_add(step);
+        }
+    }
+    Ok(Laid { width, height, ascent, back: (0, width), marks: Marks::Solid(set) })
+}
+
+/// 機械のフォントの文字列を並べる。
+///
+/// # 契約
+/// - 拒む: 文字の間隔が 0 でないか、[`system::line`] の拒むもの、和の溢れなら `End`
+/// - 後: 送り幅で並べた [`dotted_line`] か [`blended_line`] の並び @test(sake::guests textsys::the_default_host_matches_windows) @test(sake::guests textstrike::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
+#[flux_rs::spec(fn(&Gdi, &str, system::SystemFace, &Font, &[u32], i32) -> Result<Laid, End>)]
+fn system_text(gdi: &Gdi, api: &'static str, face: system::SystemFace, logical: &Font, cps: &[u32], extra: i32) -> Result<Laid, End> {
+    if extra != 0 {
+        return Err(unsupported(api, Gdi32Case::UnmeasuredSystemFont));
+    }
+    let line = system::line(&gdi.system, face, logical, cps).map_err(|error| system_error(api, error))?;
+    arranged(line).ok_or(unsupported(api, Gdi32Case::TooWide))
+}
+
+/// 機械のフォントの文字の並び `line` を、画素の決め方ごとに並べる。
+///
+/// # 契約
+/// - 拒む: 進みの和が溢れれば `None`
+/// - 後: [`dotted_line`]・[`blended_line`]・[`lit_line`] の並び @test(sake::guests textsys::the_default_host_matches_windows) @test(sake::guests textstrike::the_default_host_matches_windows) @test(sake::guests widefont_matches_japanese_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
+#[flux_rs::spec(fn(system::Line) -> Option<Laid>)]
+fn arranged(line: system::Line) -> Option<Laid> {
+    let (ascent, height) = (i64::from(line.ascent), i64::from(line.height));
+    match line.letters {
+        system::Letters::Dots(glyphs) => dotted_line(&glyphs, ascent, height),
+        system::Letters::Images(glyphs) => {
+            let glyphs: Vec<(i64, cleartype::Image)> = glyphs.into_iter().map(|(step, image)| (i64::from(step), image)).collect();
+            blended_line(&glyphs, ascent, height)
+        }
+        system::Letters::Lit(glyphs) => lit_line(&glyphs, ascent, height),
+    }
+}
+
+/// 文字ごとの (進み, 埋め込みのビットマップ) を並べる。
+///
+/// # 契約
+/// - 拒む: 進みの和が溢れれば `None`
+/// - 後: 進みで並べたビットマップの点 (行の高さの外は除く) と、文字の範囲とビットマップの列を合わせた背景 @test(sake::guests textstrike::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
+#[flux_rs::spec(fn(&[(i32, Dots)], i64, i64) -> Option<Laid>)]
+fn dotted_line(glyphs: &[(i32, Dots)], ascent: i64, height: i64) -> Option<Laid> {
+    let mut set = BTreeSet::new();
+    let (mut pen, mut left, mut right) = (0i64, 0i64, 0i64);
+    for (step, bitmap) in glyphs {
+        let from = pen.saturating_add(i64::from(bitmap.left));
+        let top = ascent.saturating_sub(i64::from(bitmap.top));
+        for (y, row) in (top..).zip(0..bitmap.height) {
+            if (0..height).contains(&y) {
+                for (x, column) in (from..).zip(0..bitmap.width) {
+                    if bitmap.lit(column, row) {
+                        set.insert((x, y));
+                    }
+                }
+            }
+        }
+        left = left.min(from);
+        right = right.max(from.saturating_add(i64::from(bitmap.width)));
+        pen = pen.checked_add(i64::from(*step))?;
+    }
+    Some(Laid { width: pen, height, ascent, back: (0, pen), marks: Marks::Solid(set) })
+}
+
+/// 文字ごとの (進み, 濃さの像) を並べる。
+///
+/// # 契約
+/// - 拒む: 進みの和が溢れれば `None`
+/// - 後: 進みで並べたグリフの濃さ (行の高さの外は除く、重なる画素は色ごとの濃さの和で、最大を超えない) と、文字の範囲の左右 1 画素とグリフの像の列を合わせた背景 (空の文字列は背景も無い) @test(sake::guests textsys::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
+#[flux_rs::spec(fn(&[(i64, cleartype::Image)], i64, i64) -> Option<Laid>)]
+fn blended_line(glyphs: &[(i64, cleartype::Image)], ascent: i64, height: i64) -> Option<Laid> {
+    let mut blended: BTreeMap<(i64, i64), Levels> = BTreeMap::new();
+    let (mut pen, mut left, mut right) = (0i64, -1i64, 0i64);
+    for (step, image) in glyphs {
+        for ((column, row), levels) in image.lit() {
+            let y = row.saturating_add(ascent);
+            if (0..height).contains(&y) {
+                let laid = blended.entry((pen.saturating_add(column), y)).or_default();
+                for (laid, level) in laid.iter_mut().zip(levels) {
+                    *laid = laid.saturating_add(level).min(cleartype::FULL);
+                }
+            }
+        }
+        let (from, to) = image.columns();
+        left = left.min(pen.saturating_add(from));
+        right = right.max(pen.saturating_add(to));
+        pen = pen.checked_add(*step)?;
+    }
+    let back = if glyphs.is_empty() { (0, 0) } else { (left, right.max(pen.saturating_add(1))) };
+    Some(Laid { width: pen, height, ascent, back, marks: Marks::Blended(blended) })
+}
+
+/// 機械のフォントの文字列を、平滑化しない 8 ビットの DIB へ並べる。
+///
+/// # 契約
+/// - 拒む: 文字の間隔が 0 でなければ `UnmeasuredWideFont`、[`system::bilevel::line`] の拒むもの、和の溢れなら `End`
+/// - 後: 送り幅で並べたグリフの画素 (行の高さの外は除く) と、文字の範囲の背景 @test(sake::guests widefont_matches_japanese_windows)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
+#[flux_rs::spec(fn(&Gdi, &str, system::SystemFace, &Font, &[u32], i32) -> Result<Laid, End>)]
+fn bilevel_text(gdi: &Gdi, api: &'static str, face: system::SystemFace, logical: &Font, cps: &[u32], extra: i32) -> Result<Laid, End> {
+    if extra != 0 {
+        return Err(unsupported(api, Gdi32Case::UnmeasuredWideFont));
+    }
+    let line = system::bilevel::line(&gdi.system, face, logical, cps).map_err(|error| system_error(api, error))?;
+    arranged(line).ok_or(unsupported(api, Gdi32Case::TooWide))
+}
+
+/// 文字ごとの (進み, 灯す画素) を並べる。
+///
+/// # 契約
+/// - 拒む: 進みの和が溢れれば `None`
+/// - 後: 進みで並べた画素 (行の高さの外は除く) と、文字の範囲の背景 @test(sake::guests widefont_matches_japanese_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
+#[flux_rs::spec(fn(&[(i32, Vec<(i64, i64)>)], i64, i64) -> Option<Laid>)]
+fn lit_line(glyphs: &[(i32, Vec<(i64, i64)>)], ascent: i64, height: i64) -> Option<Laid> {
+    let mut set = BTreeSet::new();
+    let mut pen = 0i64;
+    for (step, lit) in glyphs {
+        for &(column, row) in lit {
+            let y = row.saturating_add(ascent);
+            if (0..height).contains(&y) {
+                set.insert((pen.saturating_add(column), y));
+            }
+        }
+        pen = pen.checked_add(i64::from(*step))?;
+    }
+    Some(Laid { width: pen, height, ascent, back: (0, pen), marks: Marks::Solid(set) })
+}
+
+/// W の関数の文字列の単位 `units` を、`depth` の画素の面へ、選んだフォントで並べる。
+///
+/// # 契約
+/// - 拒む: 機械のフォントでないか、8 ビットの画素でないなら `UnmeasuredWideFont`、[`bilevel_text`] の拒むものなら `End`
+/// - 後: 単位ごとの文字の並び @test(sake::guests widefont_matches_japanese_windows)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
+#[flux_rs::spec(fn(&Gdi, &str, u32, &[u16], i32, Depth) -> Result<Laid, End>)]
+fn laid_wide(gdi: &Gdi, api: &'static str, dc: u32, units: &[u16], extra: i32, depth: Depth) -> Result<Laid, End> {
+    match (sysfont_of(gdi, dc), depth) {
+        (Some((face, logical)), Depth::Indexed8) => {
+            let cps: Vec<u32> = units.iter().copied().map(u32::from).collect();
+            bilevel_text(gdi, api, face, logical, &cps, extra)
+        }
+        (None, _) | (Some(_), Depth::Indexed1 | Depth::Indexed4 | Depth::Rgb555 | Depth::Rgb565 | Depth::Rgb24 | Depth::Rgb32) => Err(unsupported(api, Gdi32Case::UnmeasuredWideFont)),
+    }
+}
+
+/// 文字列のバイト `text` を、選んだフォントで並べる。
+///
+/// # 契約
+/// - 拒む: メモリのフォントでも機械のフォントでもないフォント、機械のフォントの ExtTextOutA (`dx` か矩形の選択肢の組は測っていない) は `DrawNonMemoryFont`、
+///   メモリのフォントの ASCII でない文字、機械のフォントの [`super::system_codes`] の拒む文字、[`memory_line`] と [`system_text`] の拒むものなら `End`
+/// - 後: 選んだフォントの並び。機械のフォントは SHIFTJIS_CHARSET なら 932 のバイト、他は ASCII @test(sake::guests gdidraw::the_default_host_matches_windows) @test(sake::guests textsys::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
+#[flux_rs::spec(fn(&Gdi, &str, u32, &[u8], i32, &Opts) -> Result<Laid, End>)]
+fn laid(gdi: &Gdi, api: &'static str, dc: u32, text: &[u8], extra: i32, opts: &Opts) -> Result<Laid, End> {
+    if let Some((ttf, logical)) = memfont_of(gdi, dc) {
+        return memory_line(api, ttf, logical, &cps_of(text).ok_or(unsupported(api, Gdi32Case::NonAsciiChar))?, i64::from(extra), opts);
+    }
+    let Some((face, logical)) = sysfont_of(gdi, dc).filter(|_| opts.plain) else { return Err(unsupported(api, Gdi32Case::DrawNonMemoryFont)) };
+    system_text(gdi, api, face, logical, &system_codes(api, face, logical, text)?, extra)
 }
 
 /// 三色の濃さで混ぜた画素の値。
@@ -218,7 +402,7 @@ fn blended(api: &'static str, pixels: &Pixels, ink: Rgb, old: u32, levels: Level
 /// 篩型で絞らない: 座標はどの値でも (clip で切る)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Pixels, &Region, &Marks, (i64, i64), Rgb) -> Result<(), End>)]
 fn ink(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, pixels: &Pixels, clip: &Region, marks: &Marks, (ox, oy): (i64, i64), color: Rgb) -> Result<(), End> {
-    let raw = solid_raw(color, pixels.layout().depth(), pixels.palette()).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable))?;
+    let raw = to_raw(color, pixels.layout().depth(), pixels.palette()).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable))?;
     // クリップの矩形ごとに、灯す画素だけ書く。
     let on = |bounds: &Area, (px, py): (i64, i64)| {
         let (px, py) = (px.wrapping_add(ox), py.wrapping_add(oy));
@@ -243,11 +427,12 @@ fn ink(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, pixels: &Pixels, clip: &Re
     Ok(())
 }
 
-/// テキスト描画の本体: TextOut と ExtTextOut の共通。
+/// テキスト描画の本体: TextOutA と ExtTextOutA の共通。
 ///
 /// # 契約
-/// - 拒む: 画素を読み書きできない、色が表せない、拡大のある装置、[`laid`]・[`blended`] の拒むものなら `End`
-/// - 後: 渡した矩形があれば背景の色で塗り、不透明なら文字の範囲も切る矩形の中で塗り、文字の画素を文字の色で書くか混ぜる。TA_UPDATECP なら左揃えは終わりのペンへ・右揃えは始まりのペンへ位置を移す @test(sake::guests textoutw::the_default_host_matches_windows) @test(sake::guests textpace::the_default_host_matches_windows)
+/// - 前: `opts.dx` は文字の数の列か `None`
+/// - 拒む: 画素を読み書きできない、色が表せない、[`laid`]・[`laid_wide`]・[`blended`] の拒むものなら `End`
+/// - 後: 不透明なら矩形 (ExtTextOutA なら渡した矩形、TextOutA なら文字の範囲) を背景で塗り、文字の画素を文字の色で書くか混ぜる。TA_UPDATECP なら左揃えは右端・右揃えは左端へペンの位置を移す
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 塗った後で止まる
 ///
@@ -260,9 +445,11 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
         let (dx1, dy1) = state.device(1, 1);
         (state.attributes, dx0, dy0, dx1, dy1)
     };
-    let mut target = draw_target(ctx, api, dc_handle)?;
-    let depth = target.pixels.layout().depth();
-    let Laid { end, height, ascent, back, marks } = laid(ctx.dll(), api, dc_handle, text, (attributes.extra, &opts.pace), depth, Smoothing::Font)?;
+    let target = draw_target(ctx, api, dc_handle)?;
+    let Laid { width, height, ascent, back, marks } = match text {
+        Text::Ansi(bytes) => laid(ctx.dll(), api, dc_handle, bytes, attributes.extra, opts)?,
+        Text::Wide(units) => laid_wide(ctx.dll(), api, dc_handle, units, attributes.extra, target.pixels.layout().depth())?,
+    };
     let align = attributes.align;
 
     // TA_UPDATECP: 現在の位置から描いて進める (guest/textsys.golden)。
@@ -272,46 +459,42 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
         at
     };
     let line = y;
-    let (x, y) = aligned(align, x, y, end.0, height, ascent);
+    let (x, y) = aligned(align, x, y, width, height, ascent);
     // 装置の座標に (原点のずれだけ。拡大は測っていない)。
     if dx1.wrapping_sub(dx0) != 1 || dy1.wrapping_sub(dy0) != 1 {
         return Err(unsupported(api, Gdi32Case::TextToScaledDevice));
     }
-    let moved = |area: Area, right: i64, down: i64| Area {
-        left: area.left.wrapping_add(right),
-        top: area.top.wrapping_add(down),
-        right: area.right.wrapping_add(right),
-        bottom: area.bottom.wrapping_add(down),
-    };
+    let moved = |area: Area| Area { left: area.left.wrapping_add(dx0), top: area.top.wrapping_add(dy0), right: area.right.wrapping_add(dx0), bottom: area.bottom.wrapping_add(dy0) };
     let (ox, oy) = (x.wrapping_add(dx0), y.wrapping_add(dy0));
 
     let clip = match opts.clip {
-        Some(area) => target.clip.intersect_region(&Region::rect(moved(area, dx0, dy0))),
+        Some(area) => target.clip.intersect_region(&Region::rect(moved(area))),
         None => target.clip.clone(),
     };
-    let color = target.color(ctx.dll(), api, attributes.text)?;
-    let ground = Brush::Solid(attributes.background);
+    let color = target.color(api, attributes.text)?;
 
-    if let Some(area) = opts.opaque {
-        fill(ctx, api, &target, moved(area, dx0, dy0), ground, crate::win::gdi32::draw::PATCOPY)?;
-    }
-    target.clip = clip;
-    if attributes.mode == 2 {
-        fill(ctx, api, &target, moved(back, ox, oy), ground, crate::win::gdi32::draw::PATCOPY)?;
+    // 不透明: 背景の色で塗る。ExtTextOutA なら渡した矩形、TextOutA なら文字の範囲。
+    let fill_area = match opts.opaque {
+        Some(area) => Some(area),
+        None if attributes.mode == 2 => Some(Area { left: x.wrapping_add(back.0), top: y, right: x.wrapping_add(back.1), bottom: y.wrapping_add(height) }),
+        None => None,
+    };
+    if let Some(area) = fill_area {
+        fill(ctx, api, &target, moved(area), Brush::Solid(attributes.background), crate::win::gdi32::draw::PATCOPY)?;
     }
 
-    ink(ctx, api, &target.pixels, &target.clip, &marks, (ox, oy), color)?;
+    ink(ctx, api, &target.pixels, &clip, &marks, (ox, oy), color)?;
 
     // TA_UPDATECP なら位置を進める (論理の座標)。
     if align & 1 != 0 {
-        // 左揃えは右端へ、右揃えは左端へ、中央は動かない。
+        // 左揃えは右端へ、右揃えは左端へ、中央は動かない。縦は揃えに依らず動かない。
         let nx = match align & 6 {
-            0 => x.wrapping_add(end.0),
+            0 => x.wrapping_add(width),
             2 => x,
             _ => i64::from(attributes.position[0]),
         };
         if let Some(state) = ctx.dll_mut().dc_state_mut(Hgdi(dc_handle)) {
-            state.attributes.position = [i32::try_from(nx).unwrap_or(0), i32::try_from(line.wrapping_add(end.1)).unwrap_or(0)];
+            state.attributes.position = [i32::try_from(nx).unwrap_or(0), i32::try_from(line).unwrap_or(0)];
         }
     }
     Ok(())
@@ -327,8 +510,8 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
 /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
 #[flux_rs::spec(fn(&Gdi, &str, u32, &[u8]) -> Result<(i64, i64, i64), End>)]
 pub(in crate::win::gdi32) fn label_size(gdi: &Gdi, api: &'static str, dc: u32, text: &[u8]) -> Result<(i64, i64, i64), End> {
-    let line = laid(gdi, api, dc, &Text::Ansi(text.to_vec()), (0, &Pace::Natural), Depth::Rgb32, Smoothing::Font)?;
-    Ok((line.end.0, line.height, line.ascent))
+    let line = laid(gdi, api, dc, text, 0, &Opts { plain: true, opaque: None, clip: None, dx: None, smoothing: Smoothing::Font })?;
+    Ok((line.width, line.height, line.ascent))
 }
 
 /// 文字列を、左上 `(x, y)` に、背景を塗らずに色 `color` で描く (user32 のコントロールの文字)。
@@ -342,8 +525,8 @@ pub(in crate::win::gdi32) fn label_size(gdi: &Gdi, api: &'static str, dc: u32, t
 /// 篩型で絞らない: 座標はどの値でも (clip で切る)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, (i64, i64), &[u8], Rgb, Smoothing) -> Result<(), End>)]
 pub(in crate::win::gdi32) fn label(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, at: (i64, i64), text: &[u8], color: Rgb, smoothing: Smoothing) -> Result<(), End> {
+    let line = laid(ctx.dll(), api, dc, text, 0, &Opts { plain: true, opaque: None, clip: None, dx: None, smoothing })?;
     let target = draw_target(ctx, api, dc)?;
-    let line = laid(ctx.dll(), api, dc, &Text::Ansi(text.to_vec()), (0, &Pace::Natural), target.pixels.layout().depth(), smoothing)?;
     ink(ctx, api, &target.pixels, &target.clip, &line.marks, at, color)
 }
 
@@ -402,7 +585,7 @@ pub(crate) const fn text_length(len: u32, stock_memory_dc: bool) -> TextLength {
 /// # 契約
 /// - 前: 長さが正なら `text` に長さの分だけゲストのメモリがある
 /// - 拒む: 埋め込みビットマップの大きさの機械のフォントは [`super::strike_draw::text_out`] の拒むもの。他は上記の長さ 0 のほかは、メモリのフォントでも機械のフォントでもないフォント、[`laid`] の拒む文字と形、負の長さ、読めない文字列、拡大のある装置、走査変換できないグリフなら `End`
-/// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。上記の長さ 0 は何も変えず TRUE。それ以外の対応範囲は文字列を描いて TRUE (埋め込みビットマップの大きさの機械のフォントは像の点を置く)。成功で最後のエラーは、空でない文字列なら 0、他は変えない @test(sake::guests gdidraw::the_default_host_matches_windows) @test(sake::guests gditextzero::the_default_host_matches_windows) @test(sake::guests strikes::the_default_host_matches_windows) @test(sake::guests textsys::the_default_host_matches_windows)
+/// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。上記の長さ 0 は何も変えず TRUE。それ以外の対応範囲は文字列を描いて TRUE (埋め込みビットマップの大きさの機械のフォントは像の点を置く)。成功で最後のエラーは、機械のフォントの空でない文字列なら 0、他は変えない @test(sake::guests gdidraw::the_default_host_matches_windows) @test(sake::guests gditextzero::the_default_host_matches_windows) @test(sake::guests strikes::the_default_host_matches_windows) @test(sake::guests textsys::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。描きかけで止まることがある
 ///
@@ -425,20 +608,21 @@ fn text_out_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, text, len): (u32, u32, u32,
         TextLength::Draw => {}
     }
     let bytes = drawn_bytes(ctx, API, dc, text, len)?;
+    let system = sysfont_of(ctx.dll(), dc).is_some();
     let empty = bytes.is_empty();
-    draw_text(ctx, API, dc, (i64::from(x.cast_signed()), i64::from(y.cast_signed())), &Text::Ansi(bytes), &Opts::PLAIN)?;
-    // 文字を描くと最後のエラーが 0 になる (guest/textsys.golden・guest/textpace.golden。空の文字列では変わらない)。
-    if !empty {
+    draw_text(ctx, API, dc, (i64::from(x.cast_signed()), i64::from(y.cast_signed())), &Text::Ansi(bytes), &Opts { plain: true, opaque: None, clip: None, dx: None, smoothing: Smoothing::Font })?;
+    // 機械のフォントで文字を描くと最後のエラーが 0 になる (guest/textsys.golden。空の文字列では変わらない)。
+    if system && !empty {
         ctx.set_last_error(WinError::SUCCESS)?;
     }
     Ok(Reply::Return(1))
 }
 
-/// GDI の TextOutW: UTF-16 の文字列を描く。
+/// GDI の TextOutW: UTF-16 の文字列を描く (体験版 47d8 は 1 文字ずつ、64 画素の「ＭＳ ゴシック」を 8 ビットの DIB に描いて字の形を取る)。
 ///
 /// # 契約
-/// - 拒む: 負の長さ、読めない文字列、[`draw_text`] の拒むものなら `End`
-/// - 後: 長さ 0 は DC を見ずに TRUE で、最後のエラーは変えない。DC でないハンドルは ERROR_INVALID_HANDLE で FALSE。他は文字列を描いて TRUE で、最後のエラーは 0 @test(sake::guests textoutw::the_default_host_matches_windows) @test(sake::guests textoutg::the_default_host_matches_windows) @test(sake::guests widefont_matches_japanese_windows)
+/// - 拒む: DC でないハンドル、負の長さ、空の文字列 (`UnmeasuredWideFont`)、読めない文字列、[`draw_text`] の拒むものなら `End`
+/// - 後: 文字を平滑化せずに描いて TRUE。不透明なら文字の範囲を先に背景の色で塗る。最後のエラーは 0 @test(sake::guests widefont_matches_japanese_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。描きかけで止まることがある
 ///
@@ -446,15 +630,57 @@ fn text_out_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, text, len): (u32, u32, u32,
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn text_out_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, text, len): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "TextOutW";
-    if len == 0 {
-        return Ok(Reply::Return(1));
-    }
-    if is_no_dc(ctx.dll(), dc) {
+    dc_ref_of(ctx.dll(), API, dc)?;
+    let units = super::outline::wide_text(ctx, API, text, len)?;
+    draw_text(ctx, API, dc, (i64::from(x.cast_signed()), i64::from(y.cast_signed())), &Text::Wide(units), &Opts { plain: true, opaque: None, clip: None, dx: None, smoothing: Smoothing::Font })?;
+    ctx.set_last_error(WinError::SUCCESS)?;
+    Ok(Reply::Return(1))
+}
+
+/// GDI の ExtTextOutA: 選択肢つきで文字列を描く。
+///
+/// 実機で測った規則 (guest/gdidraw.golden): ETO_OPAQUE (2) は渡した矩形を背景の色で塗り
+/// (角はどちらの順でも入れ替えて塗る)、ETO_CLIPPED (4) は文字を矩形で切る。
+/// dx の列は文字ごとのペンの進み。
+///
+/// # 契約
+/// - 前: `text` に長さの分だけゲストのメモリがある。`dx` が NULL でなければ文字の数の INT がある
+/// - 拒む: メモリのフォントでないフォント、ASCII でない文字、読めない文字列か矩形か dx、測っていない選択肢、拡大のある装置、走査変換できないグリフなら `End`
+/// - 後: 選択肢に従って文字列を描いて TRUE。最後のエラーは変えない @test(sake::guests gdidraw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる。描きかけで止まることがある
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
+fn ext_text_out_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, options, rect, text, len, dx): (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+    const API: &str = "ExtTextOutA";
+    if dc == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
-    let units = read_units(ctx, API, text, len)?;
-    draw_text(ctx, API, dc, (i64::from(x.cast_signed()), i64::from(y.cast_signed())), &Text::Wide(units), &Opts::PLAIN)?;
-    ctx.set_last_error(WinError::SUCCESS)?;
+    if options & !6 != 0 {
+        return Err(unsupported(API, Gdi32Case::OtherTextOutOptions));
+    }
+    let bytes = drawn_bytes(ctx, API, dc, text, len)?;
+    // 矩形: 角はどちらの順でも入れ替える (実機で測った)。
+    let area = if rect == 0 {
+        None
+    } else {
+        let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(rect), 16).or_unsupported(API, Gdi32Case::UnreadableRectangle)?;
+        let v: Vec<i64> = bytes.as_chunks::<4>().0.iter().map(|w| i64::from(i32::from_le_bytes(*w))).collect();
+        let (l, r) = (v.first().copied().unwrap_or(0).min(v.get(2).copied().unwrap_or(0)), v.first().copied().unwrap_or(0).max(v.get(2).copied().unwrap_or(0)));
+        let (t, b) = (v.get(1).copied().unwrap_or(0).min(v.get(3).copied().unwrap_or(0)), v.get(1).copied().unwrap_or(0).max(v.get(3).copied().unwrap_or(0)));
+        Some(Area { left: l, top: t, right: r, bottom: b })
+    };
+    let opaque = if options & 2 != 0 { area } else { None };
+    let clipped = if options & 4 != 0 { area } else { None };
+    // dx の列。
+    let dxs = if dx == 0 {
+        None
+    } else {
+        let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(dx), usize::try_from(len).unwrap_or_default().saturating_mul(4)).or_unsupported(API, Gdi32Case::UnreadableDx)?;
+        Some(bytes.as_chunks::<4>().0.iter().map(|w| i32::from_le_bytes(*w)).collect::<Vec<i32>>())
+    };
+    draw_text(ctx, API, dc, (i64::from(x.cast_signed()), i64::from(y.cast_signed())), &Text::Ansi(bytes), &Opts { plain: false, opaque, clip: clipped, dx: dxs, smoothing: Smoothing::Font })?;
     Ok(Reply::Return(1))
 }
 

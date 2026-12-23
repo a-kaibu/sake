@@ -229,7 +229,10 @@ impl Windows {
                 };
                 self.fault16(env, thread, exception)
             }
-            Stop::Unsupported(unsupported) => Err(End::Unsupported(Unsupported::instruction(eip, &unsupported.bytes, unsupported.len))),
+            Stop::Unsupported(unsupported) => {
+                let bytes = unsupported.bytes.get(..usize::from(unsupported.len)).unwrap_or(&unsupported.bytes).to_vec();
+                Err(End::Unsupported(Unsupported::Instruction { eip, bytes }))
+            }
             Stop::Budget | Stop::SingleStep | Stop::Halt | Stop::TimeStamp => Err(state("16 ビットの形で起きない止まり方")),
         }
     }
@@ -349,28 +352,42 @@ impl Windows {
             },
         };
         let ret = self.gate_address(GateTarget::Segmented).ok_or(state("16 ビットへ戻る入口"))?;
-        let esp = self.flat_stack(thread)?;
+        let process = self.core.process;
+        let esp = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu.reg(Reg::Esp);
         let mut top = esp;
+        let mut place = |env: &mut Env<'_>, bytes: &[u8]| -> Result<u32, End> {
+            let len = u32::try_from(bytes.len()).map_err(|_| state("写しの長さ"))?;
+            top = top.wrapping_sub(len) & !7;
+            abi::write_bytes(process, env, Va::new(top), bytes).or_fault()?.map_err(|_| state("32 ビットのスタックへ書けない"))?;
+            Ok(top)
+        };
         let mut scratch = Vec::new();
         let mut words = vec![ret];
         for arg in args {
-            top = match arg {
+            let at = match arg {
                 Arg::Value(value) => {
                     words.push(value);
                     continue;
                 }
-                Arg::Bytes(bytes) => self.place_flat(env, top, &bytes)?,
+                Arg::Bytes(bytes) => place(env, &bytes)?,
                 Arg::Linked { mut bytes, then } => {
-                    let linked = self.place_flat(env, top, &then)?;
-                    bytes.extend_from_slice(&linked.to_le_bytes());
-                    self.place_flat(env, linked, &bytes)?
+                    bytes.extend_from_slice(&place(env, &then)?.to_le_bytes());
+                    place(env, &bytes)?
                 }
             };
-            scratch.push(Va::new(top));
-            words.push(top);
+            scratch.push(Va::new(at));
+            words.push(at);
         }
+        let len = u32::try_from(words.len()).map_err(|_| state("引数の数"))?;
+        top = top.wrapping_sub(len.wrapping_mul(4));
+        let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
+        abi::write_bytes(process, env, Va::new(top), &bytes).or_fault()?.map_err(|_| state("32 ビットのスタックへ書けない"))?;
         self.task(thread)?.levels.push(Level::Flat { back, keep, scratch, esp });
-        self.enter_flat(env, thread, entry, (top, &words))
+        let cpu = &mut self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
+        cpu.set_reg(Reg::Esp, top);
+        cpu.eip = entry;
+        env.kernel.continue_thread(thread)?;
+        Ok(())
     }
 
     /// 32 ビットの関数が `value` を返して、16 ビットへ戻る入口に来た。

@@ -7,11 +7,13 @@
 //!
 //! 実機 (guest/d3d9pal.golden): MANAGED のテクスチャは、描くときに書き換えた所だけを装置の写しへ移す。
 
+use std::ops::Range;
 use std::rc::Rc;
 
+use kome::ProcessId;
+
 use super::bits::lockable;
-use super::copy::{Source, Strip, copy_part};
-use super::image::{POOL_DEFAULT, POOL_SYSTEMMEM, Shape, Spot};
+use super::image::{POOL_DEFAULT, POOL_SYSTEMMEM, Pixels, Shape, corner_offset};
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use crate::end::End;
 use crate::guest::{Va, host_len};
@@ -20,6 +22,7 @@ use crate::win::abi::{self, Guest};
 use crate::win::api::unsupported;
 use crate::win::cases::D3d9Case;
 use crate::win::ctx::Ctx;
+use crate::win::Env;
 use crate::win::geom::Rect;
 use crate::win::state;
 
@@ -76,14 +79,105 @@ pub(super) fn update_texture(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, to): (u32
         return Err(unsupported(API, D3d9Case::UpdateShape));
     }
     if !source.idle() || !target.idle() {
-        return Err(unsupported(API, D3d9Case::CopyHeld));
+        return Err(unsupported(API, D3d9Case::UpdateHeld));
     }
     let base = source.memory().ok_or(state("SYSTEMMEM のテクスチャの画素がゲストのメモリに無い"))?;
     let dirty = ctx.dll_mut().texture_mut(API, from)?.dirty.take();
     for part in dirty {
-        copy_part(ctx, API, Source { shape, base, part }, Spot::Level(to, 0), [part.left, part.top])?;
+        copy_part(ctx, API, shape, base, to, part)?;
     }
     Ok(Reply::Return(D3D_OK))
+}
+
+/// 形 `shape` の画素の矩形 `part` を、ゲストのメモリの `base` からテクスチャ `to` の一番大きい段へ写す。
+///
+/// # 契約
+/// - 前: `to` の一番大きい段の大きさは `shape`、`part` はその中 @caller
+/// - 拒む: 読めないか書けない画素なら `End`
+/// - 後: `to` の `part` の画素は `base` の画素 @test(sake::guests d3d9tex::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 行を写す途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, Shape, Va, u32, Rect<u32>) -> Result<(), End>)]
+fn copy_part(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, shape: Shape, base: Va, to: u32, part: Rect<u32>) -> Result<(), End> {
+    let (rows, line) = lines(shape, part)?;
+    let process = ctx.process();
+    let (d3d, _, env) = ctx.parts();
+    match &mut d3d.texture_mut(api, to)?.image_mut(0).ok_or(state("段の無いテクスチャ"))?.pixels {
+        Pixels::Host(drawing) => drawing.write(|pixels| read_part(process, env, api, shape, base, part, pixels)),
+        Pixels::Guest(into) => {
+            for row in rows {
+                let offset = row_offset(shape, part, row)?;
+                let bytes = abi::read_vec(process, env, moved(base, offset)?, host_len(line)).or_unsupported(api, D3d9Case::UnreadableArgs)?;
+                abi::write_bytes(process, env, moved(*into, offset)?, &bytes).or_unsupported(api, D3d9Case::UnwritableOut)?;
+            }
+            Ok(())
+        }
+        Pixels::Depth => Err(state("テクスチャの深度の画素")),
+    }
+}
+
+/// 形 `shape` の矩形 `part` を続きの帯に分けた、帯の上の行と、帯一つのバイト数。
+///
+/// # 契約
+/// - 拒む: 32 ビットに収まらなければ `End`
+/// - 後: 幅いっぱいの矩形なら一つの帯、他は行ごと
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 矩形はどの値でも (収まらなければ拒む)
+#[flux_rs::spec(fn(Shape, Rect<u32>) -> Result<(Range<u32>, u32), End>)]
+fn lines(shape: Shape, part: Rect<u32>) -> Result<(Range<u32>, u32), End> {
+    let line = Shape { width: part.right.saturating_sub(part.left), height: 1, ..shape }.bytes()?;
+    Ok(if line == shape.pitch()? { (part.top..part.top.saturating_add(1), Shape { height: part.bottom.saturating_sub(part.top), ..shape }.bytes()?) } else { (part.top..part.bottom, line) })
+}
+
+/// 矩形 `part` の行 `row` の、面の先頭からのバイト数。
+///
+/// # 契約
+/// - 拒む: 32 ビットに収まらなければ `End`
+/// - 後: 行の左の画素の位置
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 行はどの値でも (収まらなければ拒む)
+#[flux_rs::spec(fn(Shape, Rect<u32>, u32) -> Result<u32, End>)]
+fn row_offset(shape: Shape, part: Rect<u32>, row: u32) -> Result<u32, End> {
+    corner_offset(Rect { top: row, ..part }, shape.pitch()?).ok_or(state("写す行の位置"))
+}
+
+/// 番地 `base` から `offset` バイト先。
+///
+/// # 契約
+/// - 拒む: 32 ビットに収まらなければ `End`
+/// - 後: 二つの和
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (収まらなければ拒む)
+#[flux_rs::spec(fn(Va, u32) -> Result<Va, End>)]
+fn moved(base: Va, offset: u32) -> Result<Va, End> {
+    Ok(Va::new(base.get().checked_add(offset).ok_or(state("写す行の番地"))?))
+}
+
+/// 形 `shape` の画素の矩形 `part` を、ゲストのメモリの `base` からホストの画素 `pixels` へ写す。
+///
+/// # 契約
+/// - 前: `pixels` は形 `shape` の全ての画素、`part` はその中 @caller
+/// - 拒む: 読めない画素なら `End`
+/// - 後: `pixels` の `part` の画素は `base` の画素 @test(sake::guests d3d9tex::the_default_host_matches_windows) @test(sake::guests d3d9pal::the_default_host_matches_windows)
+/// - 変える: env, pixels
+/// - 失敗: 変えうる env, pixels — 行を写す途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
+#[flux_rs::spec(fn(ProcessId, &mut Env, &str, Shape, Va, Rect<u32>, &mut [u8]) -> Result<(), End>)]
+fn read_part(process: ProcessId, env: &mut Env<'_>, api: &'static str, shape: Shape, base: Va, part: Rect<u32>, pixels: &mut [u8]) -> Result<(), End> {
+    let (rows, line) = lines(shape, part)?;
+    for row in rows {
+        let offset = row_offset(shape, part, row)?;
+        let start = host_len(offset);
+        let line = pixels.get_mut(start..start.saturating_add(host_len(line))).ok_or(state("写す先の行"))?;
+        abi::read_into(process, env, moved(base, offset)?, line).or_unsupported(api, D3d9Case::UnreadableArgs)?;
+    }
+    Ok(())
 }
 
 /// MANAGED のテクスチャ `this` の装置の写しを、書き換えた所だけゲストのメモリの画素に合わせる。
@@ -110,8 +204,7 @@ pub(super) fn refresh(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32)
     let shown = Rc::make_mut(&mut texture.shown);
     shown.resize(host_len(shape.bytes()?), 0);
     for part in parts {
-        let strip = Strip::of(Source { shape, base, part }, shape, [part.left, part.top])?;
-        strip.read(process, env, api, shown)?;
+        read_part(process, env, api, shape, base, part, shown)?;
     }
     Ok(())
 }

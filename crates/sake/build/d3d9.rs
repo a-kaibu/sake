@@ -318,60 +318,6 @@ fn first_values(golden: &str, prefix: &str) -> Result<Vec<String>, String> {
     if found.is_empty() { Err(format!("{prefix} の行が無い")) } else { Ok(found) }
 }
 
-/// guest/d3d9block.golden (`golden`) の、種類 1・2・3 のブロックが戻した `name` の番号の範囲。一つの組の番号は `width` 個で、どの組も同じ。
-///
-/// # 契約
-/// - 拒む: 種類ごとの行が三つ無いか、書き方が違うか、組ごとに違えば `Err`
-/// - 後: 種類の順の、0 番の組の範囲の並びの字句
-fn blocks(golden: &str, name: &str, count: u32, width: u32) -> Result<Vec<String>, String> {
-    let mut found = Vec::new();
-    // 初めは何も覆わない種類 0、四つ目からは記録したブロックの答え。
-    for line in after(golden, &format!("applied.{name}=")).skip(1).take(3) {
-        let mut taken = vec![false; usize::try_from(count).map_err(|error| error.to_string())?];
-        for range in line.split_whitespace() {
-            let (from, to) = range.split_once('-').ok_or_else(|| format!("範囲でない: {range}"))?;
-            let ends = [from, to].map(|end| hex(end).and_then(|end| usize::try_from(end).map_err(|error| error.to_string())));
-            let [from, to] = ends;
-            taken.get_mut(from?..to?).ok_or_else(|| format!("番号の外の範囲: {range}"))?.fill(true);
-        }
-        let mut groups = taken.chunks(usize::try_from(width).map_err(|error| error.to_string())?);
-        let first = groups.next().ok_or("番号の無い状態")?;
-        if groups.any(|group| group != first) {
-            return Err(format!("組ごとに違う {name} の範囲"));
-        }
-        let mut ranges = Vec::new();
-        let mut start = None;
-        for (index, taken) in first.iter().copied().chain([false]).enumerate() {
-            match (start, taken) {
-                (None, true) => start = Some(index),
-                (Some(from), false) => {
-                    ranges.push(format!("({from}, {index})"));
-                    start = None;
-                }
-                (None, false) | (Some(_), true) => {}
-            }
-        }
-        found.push(format!("&[{}]", ranges.join(", ")));
-    }
-    if found.len() == 3 { Ok(found) } else { Err(format!("三つの種類の無い {name} の行")) }
-}
-
-/// guest/d3d9block.golden (`golden`) から、状態のブロックの種類ごとに戻す番号の表 (`OUT_DIR/d3d9_blocks.rs`) を作る。
-///
-/// # 契約
-/// - 拒む: 書き方の違う行か、欠けた行があれば `Err`
-/// - 後: `RENDER_BLOCKS`・`STAGE_BLOCKS`・`SAMPLER_BLOCKS` の Rust のソース
-pub fn state_blocks(golden: &str) -> Result<String, String> {
-    let mut out = String::new();
-    let ty = "&[(u32, u32)]".to_owned();
-    put_tables(&mut out, [
-        ("ブロックの種類 (1 から) ごとの、戻す描画の状態の番号の範囲。", "static RENDER_BLOCKS", ty.clone(), blocks(golden, "render", 210, 210)?),
-        ("ブロックの種類 (1 から) ごとの、戻す段の状態の番号の範囲。", "static STAGE_BLOCKS", ty.clone(), blocks(golden, "stage", 264, 33)?),
-        ("ブロックの種類 (1 から) ごとの、戻す標本の取り方の番号の範囲。", "static SAMPLER_BLOCKS", ty, blocks(golden, "sampler", 224, 14)?),
-    ])?;
-    Ok(out)
-}
-
 /// guest/d3d9state.golden (`golden`) から、作ったばかりの装置の状態の表 (`OUT_DIR/d3d9_state.rs`) を作る。
 ///
 /// # 契約

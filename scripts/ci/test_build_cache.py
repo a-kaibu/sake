@@ -61,7 +61,7 @@ class Times(unittest.TestCase):
         # 配る設定で作るジョブには、作るものを変える設定を渡さない。
         self.assertEqual(build_cache.settings(root, shipped=True, posix=True), {"RUSTC_WRAPPER": wrapper})
         unit = ("--cfg", 'feature="unit"')
-        for crate, given, wanted in (("sake", (), "-Zthreads=4 sake"), ("sake", unit, "--cfg feature=\"unit\" -Zthreads=4 -Zinline-mir=yes -Zmir-opt-level=2 --cfg test --cap-lints allow sake"),
+        for crate, given, wanted in (("sake", (), "-Zthreads=4 sake"), ("sake", unit, "--cfg feature=\"unit\" -Zthreads=4 --cfg test --cap-lints allow sake"),
                                      ("sake_cpu", (), " "), ("serde", unit, "--cfg feature=\"unit\" ")):
             with self.subTest(crate, given=given):
                 # rustc の代わりに、渡された旗と RUSTC_BOOTSTRAP を書く。
@@ -88,17 +88,6 @@ class Trimmed(unittest.TestCase):
             self.assertEqual(build_cache.trim(root), 10)
             left = {path.relative_to(build).as_posix() for path in build.rglob("*") if path.is_file()}
             self.assertEqual(files - left, {"1/out/abort-1", "2/out/sake-2.exe"})
-
-    def test_other_targets_are_kept_only_where_they_are_shipped(self):
-        for host, wanted in ((False, {"wasm32-unknown-unknown", "release", "debug"}), (True, {"debug"})):
-            with self.subTest(host=host), tempfile.TemporaryDirectory() as scratch:
-                root = Path(scratch)
-                (root / "crates").mkdir()
-                for name in ("wasm32-unknown-unknown/release", "release", "debug"):
-                    (root / "target" / name / "build/sake").mkdir(parents=True)
-                    (root / "target" / name / "build/sake/made").write_text("12345", encoding="utf-8")
-                self.assertEqual(build_cache.trim(root, host=host), 10 if host else 0)
-                self.assertEqual({path.name for path in (root / "target").iterdir()}, wanted)
 
     def test_only_the_newest_copy_of_each_compilation_is_kept(self):
         with tempfile.TemporaryDirectory() as scratch:

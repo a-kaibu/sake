@@ -1,8 +1,0 @@
---- guest/loadcdlg.golden
-+++ windows-2025/loadcdlg
-@@ -1 +1 @@
--after comdlg32.dll= 7e 400004d2 7e 7e 7e 7e 7e 7e 7e 7e 7e 7e 7e 7e 2 7e 7e 7e 7e 7e 7e 7e 7e 7e 7e 7e 7e 7e 7e 7e 2 7e 7e 7e 7e 7e 7e 7e 7e 7e 7e 7e 7e 7e 7e 7e
-+after comdlg32.dll= 7e 400004d2 7e 7e 7e 7e 7e 7e 7e 7e 7e 7e 7e 7e 2 7e 7e 7e 7e 7e 7e 7e 7e 7e 7e 7e 7e 7e 7e 7e 4d2 7e 7e 7e 7e 7e 7e 7e 7e 7e 7e 7e 7e 7e 7e 7e
-@@ -4 +4 @@
--modules comdlg32.dll= advapi32.dll combase.dll comctl32.dll comdlg32.dll gdi32.dll gdi32full.dll imm32.dll msvcp_win.dll msvcrt.dll psapi.dll rpcrt4.dll sechost.dll shcore.dll shell32.dll shlwapi.dll ucrtbase.dll user32.dll win32u.dll count 16
-+modules comdlg32.dll= advapi32.dll combase.dll comctl32.dll comdlg32.dll gdi32.dll gdi32full.dll imm32.dll msvcp_win.dll msvcrt.dll psapi.dll rpcrt4.dll sechost.dll shcore.dll shell32.dll shlwapi.dll ucrtbase.dll user32.dll win32u.dll count 17

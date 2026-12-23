@@ -14,8 +14,7 @@ void *memcpy(void *to, const void *from, size_t n) {
 void *memmove(void *to, const void *from, size_t n) {
     unsigned char *d = (unsigned char *)to;
     const unsigned char *s = (const unsigned char *)from;
-    /* 書き先が元の中から始まるときだけ、後ろから写す。 */
-    if ((size_t)d - (size_t)s >= n) {
+    if (d <= s || d >= s + n) {
         while (n-- != 0) {
             *d++ = *s++;
         }
@@ -27,39 +26,6 @@ void *memmove(void *to, const void *from, size_t n) {
         }
     }
     return to;
-}
-
-/* 入らなければ to の size バイトを 0 で埋めて断る。数が 0 なら他の引数を見ない。 */
-int memcpy_s(void *to, size_t size, const void *from, size_t count) {
-    if (count == 0) {
-        return 0;
-    }
-    if (to == NULL) {
-        invalid_parameter();
-        return EINVAL;
-    }
-    if (from == NULL || size < count) {
-        int error = from == NULL ? EINVAL : ERANGE;
-        memset(to, 0, size);
-        refuse(error);
-        return error;
-    }
-    memcpy(to, from, count);
-    return 0;
-}
-
-/* 入らなければ何も書かずに断る。 */
-int memmove_s(void *to, size_t size, const void *from, size_t count) {
-    if (count == 0) {
-        return 0;
-    }
-    if (to == NULL || from == NULL || size < count) {
-        int error = to == NULL || from == NULL ? EINVAL : ERANGE;
-        refuse(error);
-        return error;
-    }
-    memmove(to, from, count);
-    return 0;
 }
 
 void *memset(void *to, int value, size_t n) {
@@ -91,85 +57,140 @@ void *memchr(const void *p, int value, size_t n) {
     return NULL;
 }
 
-/* ---- 0 で終わる文字列 ---------------------------------------------------------------------- */
-
-/* 大文字と小文字を区別しない比較を、引数の誤りで行わなかった答え (msvcrt の _NLSCMPERROR)。 */
-#define NOT_COMPARED 0x7FFFFFFF
-
-/* バイトの比較は大小だけ、16 ビットの単位の比較は差を答える。 */
-#define SIGN_OF(x, y) ((x) == (y) ? 0 : ((x) < (y) ? -1 : 1))
-#define DIFFERENCE(x, y) ((x) - (y))
-
-#include "bytes.h"
-#include "text.h"
-#include "unnamed.h"
-
-#include "units.h"
-#include "text.h"
-#include "unnamed.h"
-
-int _strcmpi(const char *a, const char *b) {
-    return _stricmp(a, b);
+size_t strlen(const char *s) {
+    size_t n = 0;
+    while (s[n] != 0) {
+        n++;
+    }
+    return n;
 }
 
-/* 引数は数が 0 でも確かめ、0x7FFFFFFF を越える数も誤りとする。 */
-int _strnicmp(const char *a, const char *b, size_t n) {
-    if (a == NULL || b == NULL || n > 0x7FFFFFFFu) {
-        invalid_parameter();
-        return NOT_COMPARED;
-    }
-    return compare_bytes(a, b, n);
-}
-
-/* 数が 0 なら引数を見ない。数の上限は無い。 */
-int _wcsnicmp(const WCHAR *a, const WCHAR *b, size_t n) {
-    if (n == 0) {
-        return 0;
-    }
-    if (a == NULL || b == NULL) {
-        invalid_parameter();
-        return NOT_COMPARED;
-    }
-    return compare_units(a, b, n);
-}
-
-/* 終わりの 0 で止まらず n バイトを、ASCII の大文字と小文字を区別せずに比べる。数が 0 なら引数を見ない。 */
-int _memicmp(const void *a, const void *b, size_t n) {
+int strcmp(const char *a, const char *b) {
     const unsigned char *x = (const unsigned char *)a;
     const unsigned char *y = (const unsigned char *)b;
-    if (n == 0) {
-        return 0;
+    while (*x != 0 && *x == *y) {
+        x++;
+        y++;
     }
-    if (a == NULL || b == NULL) {
-        invalid_parameter();
-        return NOT_COMPARED;
-    }
+    return *x == *y ? 0 : (*x < *y ? -1 : 1);
+}
+
+int strncmp(const char *a, const char *b, size_t n) {
+    const unsigned char *x = (const unsigned char *)a;
+    const unsigned char *y = (const unsigned char *)b;
     for (; n != 0; n--, x++, y++) {
-        if (tolower(*x) != tolower(*y)) {
-            return SIGN_OF(tolower(*x), tolower(*y));
+        if (*x != *y) {
+            return (int)*x - (int)*y;
+        }
+        if (*x == 0) {
+            return 0;
         }
     }
     return 0;
 }
 
-int _memicmp_l(const void *a, const void *b, size_t n, const void *locale) {
-    if (locale != NULL) {
-        CrtUnsupported("_memicmp_l", "NULL でないロケール");
+char *strcpy(char *to, const char *from) {
+    char *d = to;
+    while ((*d++ = *from++) != 0) {
     }
-    return _memicmp(a, b, n);
+    return to;
 }
 
-char *_strrev(char *text) {
-    char *left = text;
-    char *right = text + strlen(text);
-    while (left < right) {
-        char last = *--right;
-        *right = *left;
-        *left++ = last;
+char *strncpy(char *to, const char *from, size_t n) {
+    char *d = to;
+    for (; n != 0 && *from != 0; n--) {
+        *d++ = *from++;
     }
-    return text;
+    for (; n != 0; n--) {
+        *d++ = 0;
+    }
+    return to;
 }
 
-size_t __strncnt(const char *text, size_t most) {
-    return strnlen(text, most);
+char *strcat(char *to, const char *from) {
+    strcpy(to + strlen(to), from);
+    return to;
+}
+
+char *strchr(const char *s, int c) {
+    for (;; s++) {
+        if (*s == (char)c) {
+            return (char *)s;
+        }
+        if (*s == 0) {
+            return NULL;
+        }
+    }
+}
+
+char *strrchr(const char *s, int c) {
+    const char *last = NULL;
+    for (;; s++) {
+        if (*s == (char)c) {
+            last = s;
+        }
+        if (*s == 0) {
+            return (char *)last;
+        }
+    }
+}
+
+char *strstr(const char *haystack, const char *needle) {
+    size_t n = strlen(needle);
+    if (n == 0) {
+        return (char *)haystack;
+    }
+    for (; *haystack != 0; haystack++) {
+        if (*haystack == *needle && strncmp(haystack, needle, n) == 0) {
+            return (char *)haystack;
+        }
+    }
+    return NULL;
+}
+
+char *_strdup(const char *s) {
+    size_t n = strlen(s) + 1;
+    char *copy = (char *)allocate(n);
+    if (copy != NULL) {
+        memcpy(copy, s, n);
+    }
+    return copy;
+}
+
+/* 区切りの集合に入るか。 */
+static int in_delims(char c, const char *delims) {
+    for (; *delims != 0; delims++) {
+        if (*delims == c) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* Windows の msvcrt の strtok: 続きの位置はスレッドごとのデータに覚える。先頭の区切りを飛ばし、
+ * 区切りか終端までを返す。区切りには終端を書いて続きをその次に覚える。列が無ければ NULL。 */
+char *strtok(char *text, const char *delims) {
+    ThreadData *data = thread_data();
+    char *start = text != NULL ? text : data->token;
+    char *end;
+    if (start == NULL) {
+        return NULL;
+    }
+    while (*start != 0 && in_delims(*start, delims)) {
+        start++;
+    }
+    if (*start == 0) {
+        data->token = start;
+        return NULL;
+    }
+    end = start;
+    while (*end != 0 && !in_delims(*end, delims)) {
+        end++;
+    }
+    if (*end != 0) {
+        *end = 0;
+        end++;
+    }
+    data->token = end;
+    return start;
 }

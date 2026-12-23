@@ -3,13 +3,10 @@
 //! 位置・向き・状態の旗は、開いたもの (open file description) が持ち、`dup` した記述子が分け合う。`exec` で閉じるかだけを
 //! 記述子が持つ。
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 
-use crate::pipe::{Pipe, Room};
-use crate::times::{Time, Touch};
-use crate::shown::Shown;
 use crate::tree::NodeId;
-use crate::{Answer, Case, Failure, Manner, Refusal, Rules};
+use crate::{Answer, Failure, Refusal};
 
 /// 開いた向き。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -60,27 +57,6 @@ impl Status {
     /// 内容だけを記憶まで届ける (`O_DSYNC`)。
     pub const DATA_SYNC: Status = Status(16);
 
-    /// 読んだ時刻を残さない (`O_NOATIME`)。
-    pub const QUIET: Status = Status(32);
-
-    /// OS の旗 `flags` のうち、対応 `table` にあるものの集まり。
-    ///
-    /// # 契約
-    /// - 後: `flags` に立っている旗の全て @test(files_match_linux)
-    ///
-    /// 篩型で絞らない: 旗はどの値でも (対応に無いビットは読まない)
-    #[must_use]
-    #[flux_rs::spec(fn(u32, &[(u32, Status)]) -> Self)]
-    pub fn from_bits(flags: u32, table: &[(u32, Status)]) -> Status {
-        let mut all = Status::NONE;
-        for (bit, one) in table {
-            if flags & bit != 0 {
-                all = all.with(*one);
-            }
-        }
-        all
-    }
-
     /// 両方の旗の集まり。
     ///
     /// # 契約
@@ -88,15 +64,6 @@ impl Status {
     #[must_use]
     pub const fn with(self, other: Status) -> Status {
         Status(self.0 | other.0)
-    }
-
-    /// `other` の旗を除いた集まり。
-    ///
-    /// # 契約
-    /// - 後: `other` に無い旗の全て @test(files_match_linux)
-    #[must_use]
-    pub const fn without(self, other: Status) -> Status {
-        Status(self.0 & !other.0)
     }
 
     /// `other` の旗の全てを持つか。
@@ -118,21 +85,6 @@ pub struct Opened {
     pub status: Status,
     /// 書いたか、開くときに切り詰めたか (macOS は `F_GETFL` で見せる)。
     pub written: bool,
-    /// OS の層が示すために覚えた旗。
-    pub kept: u32,
-}
-
-/// 待たずにできること。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Ready {
-    /// 読める。
-    pub read: bool,
-    /// 書ける。
-    pub write: bool,
-    /// 書く側が全て閉じたパイプを読む側。
-    pub ended: bool,
-    /// 読む側が全て閉じたパイプへ書く側。
-    pub unread: bool,
 }
 
 /// 開いたものの指す先。
@@ -164,6 +116,16 @@ pub(crate) struct Description {
 struct Descriptor {
     description: u64,
     close_on_exec: bool,
+}
+
+/// パイプ。
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Pipe {
+    waiting: VecDeque<u8>,
+    /// 読む側の、開いたものがあるか。
+    read: bool,
+    /// 書く側の、開いたものがあるか。
+    write: bool,
 }
 
 /// 開いたものの全ての表。
@@ -358,17 +320,6 @@ impl Table {
         self.descriptors.contains_key(&fd)
     }
 
-    /// `first` から `last` までの開いている記述子。
-    ///
-    /// # 契約
-    /// - 後: 小さい順の番号。`first` が大きければ空
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
-    #[flux_rs::spec(fn(&Self, i32, i32) -> Vec<i32>)]
-    pub(crate) fn between(&self, first: i32, last: i32) -> Vec<i32> {
-        if first > last { Vec::new() } else { self.descriptors.range(first..=last).map(|(fd, _)| *fd).collect() }
-    }
-
     /// `exec` で閉じるか。
     ///
     /// # 契約
@@ -405,87 +356,28 @@ impl Table {
     /// - 失敗: 変えうる self — 内部の食い違いのときだけ
     ///
     /// 篩型で絞らない: 数を受け取らない
-    #[flux_rs::spec(fn(&mut Self, Time) -> Result<(i32, i32), Failure>)]
-    pub(crate) fn pipe(&mut self, now: Time) -> Answer<(i32, i32)> {
+    #[flux_rs::spec(fn(&mut Self) -> Result<(i32, i32), Failure>)]
+    pub(crate) fn pipe(&mut self) -> Answer<(i32, i32)> {
         let read = self.lowest(0)?;
         let write = self.lowest(read.saturating_add(1))?;
         let id = self.fresh()?;
-        self.pipes.insert(id, Pipe::new(now));
-        let opened = |access| Opened { access, status: Status::NONE, written: false, kept: 0 };
+        self.pipes.insert(id, Pipe { waiting: VecDeque::new(), read: true, write: true });
+        let opened = |access| Opened { access, status: Status::NONE, written: false };
         self.open(read, Target::PipeRead(id), opened(Access::Read), false)?;
         self.open(write, Target::PipeWrite(id), opened(Access::Write), false)?;
         Ok((read, write))
     }
 
-    /// パイプの様子。
+    /// パイプに入っているバイト数。
     ///
     /// # 契約
     /// - 拒む: パイプが無ければ内部の食い違い
-    /// - 後: パイプの番号と権限と、入っているバイト数
+    /// - 後: バイト数
     ///
     /// 篩型で絞らない: 番号はどの値でも
-    #[flux_rs::spec(fn(&Self, u64) -> Result<Shown, Failure>)]
-    pub(crate) fn pipe_state(&self, id: u64) -> Answer<Shown> {
-        let pipe = self.pipes.get(&id).ok_or(Failure::Broken("パイプが無い"))?;
-        Ok(Shown::Pipe { number: id, mode: pipe.mode, waiting: pipe.waiting(), times: pipe.times })
-    }
-
-    /// パイプの権限を変える。
-    ///
-    /// # 契約
-    /// - 拒む: パイプが無ければ内部の食い違い
-    /// - 後: 権限は `mode`
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号と権限はどの値でも (呼び出し側が権限を絞る)
-    #[flux_rs::spec(fn(&mut Self, u64, u16, Time) -> Result<(), Failure>)]
-    pub(crate) fn set_pipe_mode(&mut self, id: u64, mode: u16, now: Time) -> Answer<()> {
-        let pipe = self.pipes.get_mut(&id).ok_or(Failure::Broken("パイプが無い"))?;
-        pipe.mode = mode;
-        pipe.times.changed = now;
-        Ok(())
-    }
-
-    /// パイプの時刻を変える。
-    ///
-    /// # 契約
-    /// - 拒む: パイプが無ければ内部の食い違い
-    /// - 後: 時刻は `touch` の通りで、状態を変えた時刻は `now`
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
-    #[flux_rs::spec(fn(&mut Self, u64, Touch, Time) -> Result<(), Failure>)]
-    pub(crate) fn touch_pipe(&mut self, id: u64, touch: Touch, now: Time) -> Answer<()> {
-        self.pipes.get_mut(&id).ok_or(Failure::Broken("パイプが無い"))?.times.touch(touch, now);
-        Ok(())
-    }
-
-    /// パイプの読む側の様子。
-    ///
-    /// # 契約
-    /// - 拒む: パイプが無ければ内部の食い違い
-    /// - 後: 入っていれば読め、書く側が無ければ終わっている
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
-    #[flux_rs::spec(fn(&Self, u64) -> Result<Ready, Failure>)]
-    pub(crate) fn readable(&self, id: u64) -> Answer<Ready> {
-        let pipe = self.pipes.get(&id).ok_or(Failure::Broken("パイプが無い"))?;
-        Ok(Ready { read: pipe.waiting() > 0, write: false, ended: !pipe.write, unread: false })
-    }
-
-    /// パイプの書く側の様子。
-    ///
-    /// # 契約
-    /// - 拒む: パイプが無ければ内部の食い違い、空きの分からない量が入っていれば、確かめていない使い方として止める
-    /// - 後: 空いているページがあれば書け、読む側が無ければそのことも示す @test(pipes_match_linux)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
-    #[flux_rs::spec(fn(&Self, u64, &Rules) -> Result<Ready, Failure>)]
-    pub(crate) fn writable(&self, id: u64, rules: &Rules) -> Answer<Ready> {
-        let pipe = self.pipes.get(&id).ok_or(Failure::Broken("パイプが無い"))?;
-        Ok(Ready { read: false, write: pipe.free(rules.pipe)? > 0, ended: false, unread: !pipe.read })
+    #[flux_rs::spec(fn(&Self, u64) -> Result<usize, Failure>)]
+    pub(crate) fn waiting(&self, id: u64) -> Answer<usize> {
+        Ok(self.pipes.get(&id).ok_or(Failure::Broken("パイプが無い"))?.waiting.len())
     }
 
     /// パイプから読む。
@@ -500,95 +392,35 @@ impl Table {
     #[flux_rs::spec(fn(&mut Self, u64, &mut [u8]) -> Result<usize, Failure>)]
     pub(crate) fn take(&mut self, id: u64, out: &mut [u8]) -> Answer<usize> {
         let pipe = self.pipes.get_mut(&id).ok_or(Failure::Broken("パイプが無い"))?;
-        if pipe.waiting() == 0 && pipe.write && !out.is_empty() {
+        if pipe.waiting.is_empty() && pipe.write && !out.is_empty() {
             return Err(Refusal::WouldBlock.into());
         }
-        Ok(pipe.take(out))
-    }
-
-    /// パイプの先頭のページに残っている内容を写す。読んだことにはしない。
-    ///
-    /// # 契約
-    /// - 拒む: 空で、書く側が開いていて、長さが 0 でなければ `Refusal::WouldBlock`
-    /// - 後: 写した長さ。空で書く側が無ければ 0
-    /// - 変える: out
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
-    #[flux_rs::spec(fn(&Self, u64, &mut [u8]) -> Result<usize, Failure>)]
-    pub(crate) fn look(&self, id: u64, out: &mut [u8]) -> Answer<usize> {
-        let pipe = self.pipes.get(&id).ok_or(Failure::Broken("パイプが無い"))?;
-        if pipe.waiting() == 0 && pipe.write && !out.is_empty() {
-            return Err(Refusal::WouldBlock.into());
+        let count = pipe.waiting.len().min(out.len());
+        for (to, from) in out.iter_mut().zip(pipe.waiting.drain(..count)) {
+            *to = from;
         }
-        Ok(pipe.look(out))
+        Ok(count)
     }
 
-    /// 書けるパイプか。
+    /// パイプへ書く。
     ///
     /// # 契約
-    /// - 拒む: 読む側が無ければ `Refusal::NoReader` (macOS は確かめていない使い方)
-    /// - 後: 読む側のあるパイプ
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
-    #[flux_rs::spec(fn(&Self, u64, &Rules) -> Result<&Pipe, Failure>)]
-    fn read_pipe(&self, id: u64, rules: &Rules) -> Answer<&Pipe> {
-        let pipe = self.pipes.get(&id).ok_or(Failure::Broken("パイプが無い"))?;
-        match rules.manner {
-            Manner::Xnu if !pipe.read => Err(Failure::Unmeasured(Case::NoReader)),
-            Manner::Linux if !pipe.read => Err(Refusal::NoReader.into()),
-            Manner::Xnu | Manner::Linux => Ok(pipe),
-        }
-    }
-
-    /// パイプへ `len` バイトを書くときに、待たずに入る分。
-    ///
-    /// # 契約
-    /// - 拒む: 読む側が無ければ `Refusal::NoReader`、入る量を確かめていなければ、確かめていない使い方として止める
-    /// - 後: 待たずに入る長さ。0 なら一杯
-    ///
-    /// 篩型で絞らない: 番号と長さはどの値でも
-    #[flux_rs::spec(fn(&Self, u64, usize, &Rules) -> Result<Room, Failure>)]
-    pub(crate) fn vacancy(&self, id: u64, len: usize, rules: &Rules) -> Answer<Room> {
-        self.read_pipe(id, rules)?.vacancy(len, rules.pipe)
-    }
-
-    /// パイプへ、ファイルの `at` からのページを並べる。
-    ///
-    /// # 契約
-    /// - 拒む: 読む側が無ければ `Refusal::NoReader`
-    /// - 後: 入った長さ。一杯なら 0
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 内部の食い違いのときだけ
-    ///
-    /// 篩型で絞らない: 番号と位置はどの値でも
-    #[flux_rs::spec(fn(&mut Self, u64, &[u8], u64, &Rules) -> Result<usize, Failure>)]
-    pub(crate) fn lay(&mut self, id: u64, data: &[u8], at: u64, rules: &Rules) -> Answer<usize> {
-        let free = self.read_pipe(id, rules)?.free(rules.pipe)?;
-        let pipe = self.pipes.get_mut(&id).ok_or(Failure::Broken("パイプが無い"))?;
-        Ok(pipe.lay(data, at, free))
-    }
-
-    /// パイプへ書く。`asked` は、頼まれた全体の長さ (ページへの分かれ方はそれで決まる)。
-    ///
-    /// # 契約
-    /// - 拒む: 読む側が無ければ `Refusal::NoReader` (macOS は確かめていない使い方)、待たずに入り切らなければ `Refusal::WouldBlock` (macOS は確かめていない使い方)
+    /// - 拒む: 読む側が無いか、入れ物が `max` を超えれば、確かめていない使い方として止める
     /// - 後: `data` の全てが後ろに入る
     /// - 変える: self.pipes
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番号と大きさはどの値でも
-    #[flux_rs::spec(fn(&mut Self, u64, &[u8], usize, &Rules) -> Result<(), Failure>)]
-    pub(crate) fn give(&mut self, id: u64, data: &[u8], asked: usize, rules: &Rules) -> Answer<()> {
-        if data.is_empty() && rules.manner == Manner::Linux {
-            return Ok(());
-        }
-        let room = self.read_pipe(id, rules)?.vacancy(asked, rules.pipe)?;
-        if room.total < data.len() {
-            return Err(Refusal::WouldBlock.into());
-        }
+    #[flux_rs::spec(fn(&mut Self, u64, &[u8], usize) -> Result<(), Failure>)]
+    pub(crate) fn give(&mut self, id: u64, data: &[u8], max: usize) -> Answer<()> {
         let pipe = self.pipes.get_mut(&id).ok_or(Failure::Broken("パイプが無い"))?;
-        pipe.push(data, room);
+        if !pipe.read {
+            return Err(Failure::Unmeasured(crate::Case::NoReader));
+        }
+        if pipe.waiting.len().saturating_add(data.len()) > max {
+            return Err(Failure::Unmeasured(crate::Case::FullPipe));
+        }
+        pipe.waiting.extend(data);
         Ok(())
     }
 
@@ -610,8 +442,8 @@ impl Table {
         }
         for (id, pipe) in &self.pipes {
             let open = |target| self.descriptions.values().any(|description| description.target == target);
-            if (pipe.read, pipe.write) != (open(Target::PipeRead(*id)), open(Target::PipeWrite(*id))) || !(pipe.read || pipe.write) || !pipe.is_whole() {
-                return Err(Failure::Broken("パイプの両側の開き方か、ページの分かれ方"));
+            if (pipe.read, pipe.write) != (open(Target::PipeRead(*id)), open(Target::PipeWrite(*id))) || !(pipe.read || pipe.write) {
+                return Err(Failure::Broken("パイプの両側の開き方"));
             }
         }
         let known = self.descriptors.iter().all(|(fd, descriptor)| self.is_number(*fd) && self.descriptions.contains_key(&descriptor.description));

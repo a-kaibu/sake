@@ -8,7 +8,7 @@ use super::features::answer;
 use super::formats::{NoLevels, Samples, quality};
 use super::map::allowed;
 use super::raster::{scissor, viewport};
-use super::resource::{Usage, level_floor};
+use super::resource::Usage;
 use super::states::{comparison, factor, filter};
 use super::unit::{Unit, family, typeless, unit};
 use super::view::{Dimension, Role, part};
@@ -166,7 +166,7 @@ fn d3d11_map_kinds() {
 
 /// 番号の次元は次元の番号の逆。
 #[kani::proof]
-#[kani::unwind(11)]
+#[kani::unwind(7)]
 fn d3d11_view_dimensions() {
     let (role, number, dimension): (Role, u32, Dimension) = kani::any();
     if let Some(found) = role.dimension(number) {
@@ -308,17 +308,4 @@ fn d3d11_constant_ranges() {
     let [first, count]: [u32; 2] = kani::any();
     let aligned = first & 0xF == 0 && count & 0xF == 0;
     assert_eq!(fits([first, count]), aligned && u64::from(count) * 16 <= 0x1_0000);
-}
-
-/// 段の下限は、受ければいつも正の無限大より小さい数で、指数の無い数は残らない。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d3d11_level_floor() {
-    let bits: u32 = kani::any();
-    let (exponent, fraction) = (bits >> 23 & 0xFF, bits & 0x7F_FFFF);
-    match level_floor(bits) {
-        None => assert!(exponent == 0xFF && (fraction != 0 || bits >> 31 == 0)),
-        Some(kept) if exponent == 0 => assert_eq!(kept, bits & 0x8000_0000),
-        Some(kept) => assert!(kept == bits && (exponent != 0xFF || bits == 0xFF80_0000)),
-    }
 }

@@ -405,8 +405,7 @@ fn get_exit_code_process(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, code_out): (u
         Some(Object::Process(_)) => return Err(unsupported(API, Kernel32Case::OwnProcessExitCode)),
         Some(Object::Key(..) | Object::Desktop | Object::Station) => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),
         Some(
-            Object::Null
-            | Object::Pipe(_)
+            Object::ConsoleInput
             | Object::ConsoleOutput(_)
             | Object::File(_)
             | Object::Event(_)

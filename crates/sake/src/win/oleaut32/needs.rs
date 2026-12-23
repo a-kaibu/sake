@@ -85,20 +85,20 @@ pub(super) fn draw_bitmap(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, dc
     crate::win::gdi32::draw_bitmap(&mut Ctx::new(win, env, at), api, dc, origin, bitmap)
 }
 
-/// プロセスのヒープから `size` バイトのブロックを取る。`zeroed` なら 0 で埋める (SAFEARRAY)。BSTR の置き場所は埋めない。
+/// プロセスのヒープから `size` バイトのブロックを取る (BSTR の置き場所)。
 ///
 /// # 契約
 /// - 拒む: 取れなければ `None` (ヒープは前のまま)
-/// - 後: 8 バイトの境の、頼まれた大きさのブロックの先頭 @test(sake::guests samake::the_default_host_matches_windows) @test(sake::guests bstr::the_default_host_matches_windows)
+/// - 後: 8 バイトの境の、頼まれた大きさのブロックの先頭 @test(sake::guests bstr::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 領域を足す途中で止まる
 ///
 /// 篩型で絞らない: 大きさはどの値でも (ヒープに頼むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32, bool) -> Result<Option<u32>, End>)]
-pub(super) fn heap_alloc(ctx: &mut Ctx<'_, '_, Oleaut32>, size: u32, zeroed: bool) -> Result<Option<u32>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32) -> Result<Option<u32>, End>)]
+pub(super) fn heap_alloc(ctx: &mut Ctx<'_, '_, Oleaut32>, size: u32) -> Result<Option<u32>, End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
-    heap::alloc_bytes(&mut Ctx::new(win, env, at), size, zeroed)
+    heap::alloc_bytes(&mut Ctx::new(win, env, at), size, false)
 }
 
 /// プロセスのヒープの使っているブロックの先頭か。
@@ -137,7 +137,7 @@ pub(super) fn heap_resize(ctx: &mut Ctx<'_, '_, Oleaut32>, start: u32, size: u32
 ///
 /// # 契約
 /// - 拒む: 使っているブロックの先頭でなければ `false` で何も変えない
-/// - 後: ブロックを解放して `true` @test(sake::guests sause::the_default_host_matches_windows) @test(sake::guests bstr::the_default_host_matches_windows)
+/// - 後: ブロックを解放して `true` @test(sake::guests bstr::the_default_host_matches_windows)
 /// - 変える: ctx
 ///
 /// 篩型で絞らない: 番地はどの値でも (ヒープに頼むだけ)

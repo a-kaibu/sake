@@ -317,8 +317,7 @@ fn is_wow64_process(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, wow64_out): (u32, 
             Some(Object::Process(_)) => return Err(unsupported(API, Kernel32Case::WithoutQueryLimitedInformation)),
             Some(Object::ChildProcess(_)) => return Err(unsupported(API, Kernel32Case::ChildProcessWow64)),
             Some(
-                Object::Null
-                | Object::Pipe(_)
+                Object::ConsoleInput
                 | Object::ConsoleOutput(_)
                 | Object::File(_)
                 | Object::Event(_)

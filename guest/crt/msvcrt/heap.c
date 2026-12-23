@@ -107,16 +107,8 @@ static Block *block_of(void *p) {
     return (Block *)((char *)p - HEADER);
 }
 
-/* 取れなければ errno を ENOMEM にする。allocate は、errno の置き場 (スレッドのデータ) を取るのにも使うので、errno に触れない。 */
-static void *or_no_memory(void *p) {
-    if (p == NULL) {
-        set_errno(ENOMEM);
-    }
-    return p;
-}
-
 void *malloc(size_t n) {
-    return or_no_memory(allocate(n));
+    return allocate(n);
 }
 
 void free(void *p) {
@@ -131,10 +123,9 @@ void free(void *p) {
 void *calloc(size_t count, size_t size) {
     void *p;
     if (size != 0 && count > LARGEST / size) {
-        refuse(ENOMEM);
         return NULL;
     }
-    p = malloc(count * size);
+    p = allocate(count * size);
     if (p != NULL) {
         memset(p, 0, count * size);
     }
@@ -145,7 +136,7 @@ void *realloc(void *p, size_t n) {
     void *moved;
     size_t have;
     if (p == NULL) {
-        return malloc(n);
+        return allocate(n);
     }
     if (n == 0) {
         free(p);
@@ -155,7 +146,7 @@ void *realloc(void *p, size_t n) {
     if (n <= have) {
         return p;
     }
-    moved = malloc(n);
+    moved = allocate(n);
     if (moved == NULL) {
         return NULL;
     }

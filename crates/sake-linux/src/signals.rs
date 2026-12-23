@@ -186,7 +186,6 @@ pub const fn number(signal: Signal) -> u8 {
         Signal::Bus => 7,
         Signal::FloatingPoint => 8,
         Signal::Segmentation => 11,
-        Signal::Pipe => 13,
     }
 }
 
@@ -195,17 +194,6 @@ pub const fn number(signal: Signal) -> u8 {
 pub enum Fate {
     /// 終わらせる。
     Ends,
-    /// ゲストの関数が処理する。
-    Handled,
-}
-
-/// 自分に送ったシグナルが、プロセスに何をするか。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Sent {
-    /// 終わらせる。
-    Ends,
-    /// 無視しているか、止めているので、続ける。
-    Passed,
     /// ゲストの関数が処理する。
     Handled,
 }
@@ -330,23 +318,6 @@ impl Signals {
         }
         self.stack = new;
         Ok(())
-    }
-
-    /// システムコールの送ったシグナル `signal` が何をするか。
-    ///
-    /// # 契約
-    /// - 後: 止めているか無視していれば続け、既定の動作なら終わらせ、他はゲストの関数が処理する @test(writing_without_a_reader_matches_linux)
-    #[must_use]
-    pub fn sent(&self, signal: Signal) -> Sent {
-        let index = number(signal).wrapping_sub(1);
-        let handler = self.actions.get(usize::from(index)).map_or(DEFAULT, |action| action.handler);
-        if handler == IGNORE || self.blocked >> index & 1 != 0 {
-            Sent::Passed
-        } else if handler == DEFAULT {
-            Sent::Ends
-        } else {
-            Sent::Handled
-        }
     }
 
     /// 命令の失敗のシグナル `signal` が何をするか。

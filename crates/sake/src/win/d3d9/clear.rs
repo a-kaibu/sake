@@ -5,7 +5,6 @@
 
 use super::bits::{DepthFormat, clear_flags};
 use super::image::get_words;
-use super::rendertarget::Viewport;
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use crate::end::End;
 use crate::win::Reply;
@@ -57,7 +56,7 @@ pub(super) fn clipped(rect: Rect<i32>, within: Rect<u32>) -> Option<Rect<u32>> {
 pub(super) fn clear(ctx: &mut Ctx<'_, '_, D3d9>, (this, count, rects, flags, color, _depth, _stencil): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::Clear";
     let device = ctx.dll().device(API, this)?;
-    let (target, viewport, depth) = (device.target, Viewport::of(&device.state)?, device.depth);
+    let (target, viewport, depth) = (device.target, device.viewport, device.depth);
     let depth = match depth {
         Some(depth) => Some(DepthFormat::from_word(ctx.dll().image(API, depth)?.shape.format).ok_or(state("自動の深度の面の形式でない深度の面"))?),
         None => None,

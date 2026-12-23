@@ -59,7 +59,7 @@ impl Gdi {
     ///
     /// # 契約
     /// - 拒む: DC でなければ `None`、戻す先が無ければ `Some(false)` で何も変えない
-    /// - 後: 戻せれば状態を戻して `Some(true)`。模様を並べる原点は、保存する前に失っていても、戻したブラシの原点になる @test(sake::guests brushorg::the_default_host_matches_windows) @test(sake::guests gditext::the_default_host_matches_windows) @test(saved_states_restore_bitmap_owner)
+    /// - 後: 戻せれば状態を戻して `Some(true)` @test(sake::guests gditext::the_default_host_matches_windows) @test(saved_states_restore_bitmap_owner)
     /// - 変える: self.objects
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
@@ -69,7 +69,7 @@ impl Gdi {
         let Some(index) = restore_index(dc.saved.len(), level) else { return Some(false) };
         let snapshot = dc.saved.get(index)?;
         if snapshot.bitmap().is_some_and(|b| !self.is_stock(b) && self.owner(b) != Some(handle))
-            || !matches!(self.get(snapshot.brush), Some(Object::Brush(_))) || !matches!(self.get(snapshot.pen), Some(Object::Pen(..)))
+            || self.brush(snapshot.brush).is_none() || self.pen(snapshot.pen).is_none()
             || self.palette(snapshot.palette).is_none()
             || !matches!(self.get(snapshot.font), Some(Object::Font(..)))
         {
@@ -79,7 +79,6 @@ impl Gdi {
         let old = dc.state.bitmap();
         let restored = dc.saved.get_mut(index)?;
         std::mem::swap(&mut dc.state, restored);
-        dc.state.attributes.brush_origin = dc.state.attributes.brush_origin.restored();
         let dropped = dc.saved.drain(index..).skip(1).filter_map(|state| state.bitmap()).collect::<Vec<_>>();
         for bitmap in old.into_iter().chain(dropped) {
             self.release_unused(handle, bitmap);
@@ -108,7 +107,7 @@ impl Gdi {
 
     /// # 契約
     /// - 拒む: メモリ DC でないか、選べないビットマップなら何も変えず None
-    /// - 後: ビットマップを替え、前のものを返す @test(saved_states_restore_bitmap_owner)。違うビットマップなら模様を並べる原点を (0, 0) に戻す @test(sake::guests brushorg::the_default_host_matches_windows)
+    /// - 後: ビットマップを替え、前のものを返す @test(saved_states_restore_bitmap_owner)
     /// - 変える: self.objects
     pub(super) fn select_bitmap(&mut self, dc: Hgdi, bitmap: Hgdi) -> Option<Hgdi> {
         if !self.available_bitmap(bitmap, dc) {
@@ -117,9 +116,6 @@ impl Gdi {
         let state = self.dc_state_mut(dc)?;
         let old = state.bitmap()?;
         state.surface = Surface::Bitmap(bitmap);
-        if old != bitmap {
-            state.attributes.brush_origin = state.attributes.brush_origin.reselected();
-        }
         self.set_owner(bitmap, Some(dc));
         self.release_unused(dc, old);
         Some(old)
@@ -145,7 +141,7 @@ impl Gdi {
     pub fn owner(&self, handle: Hgdi) -> Option<Hgdi> {
         match self.objects.get(&handle) {
             Some(Object::Bitmap(_, owner)) => *owner,
-            Some(Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
+            Some(Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace | Object::Region(_)) | None => None,
         }
     }
 }

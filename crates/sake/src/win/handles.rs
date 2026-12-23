@@ -17,12 +17,10 @@ pub struct Handle(pub u32);
 /// ハンドルが指すもの。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Object {
-    /// NUL の装置 (中身を渡されない標準入力)。
-    Null,
+    /// コンソールの入力。
+    ConsoleInput,
     /// コンソールの出力。
     ConsoleOutput(Stream),
-    /// 名前の無いパイプの端 (CreatePipe と、中身を渡された標準入力)。
-    Pipe(super::kernel32::pipe::PipeEnd),
     /// ファイル。
     File(FileKey),
     /// イベント。

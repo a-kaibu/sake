@@ -44,7 +44,7 @@ pub(super) fn heap_alloc(ctx: &mut Ctx<'_, '_, D3dcompiler>, size: u32) -> Resul
 pub(super) fn heap_free(ctx: &mut Ctx<'_, '_, D3dcompiler>, start: u32) -> Result<(), End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
-    heap::return_bytes(&mut Ctx::new(win, env, at), start, "ID3DBlob の中身のブロック")
+    if heap::free_bytes(&mut Ctx::new(win, env, at), start) { Ok(()) } else { Err(state("ID3DBlob の中身のブロック")) }
 }
 
 /// kernel32 の関数 `name` の、ゲストから呼べる入口の番地。

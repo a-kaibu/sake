@@ -18,7 +18,7 @@ sample_native_sleepgrid() {
     for sample in 1 2; do
         stdout="target/windows-sleepgrid-sample-$sample.txt"
         stderr="target/windows-sleepgrid-sample-$sample.err"
-        if code=$(timeout 10 "$native_guest" --run sleepgrid "$(exe_of sleepgrid "$out")" "$stdout" "$stderr"); then
+        if code=$(timeout 10 "$native_guest" --run "$(exe_of sleepgrid "$out")" "$stdout" "$stderr"); then
             echo "Windows sleepgrid sample $sample (exit=$code):" >&2
             if diff -u guest/sleepgrid.golden "$stdout" >&2; then
                 echo "  stdout matches the reference" >&2
@@ -35,7 +35,7 @@ sample_native_sleepgrid() {
 run_native() {
     local name="$1"
     set +e
-    code=$(timeout 120 "$native_guest" --run "$name" "$(exe_of "$name" "$out")" "target/windows-$name.txt" "target/windows-$name.err")
+    code=$(timeout 120 "$native_guest" --run "$(exe_of "$name" "$out")" "target/windows-$name.txt" "target/windows-$name.err")
     set -e
     code="${code:-時間切れか動かせない}"
 }

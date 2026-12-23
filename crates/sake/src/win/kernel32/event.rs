@@ -1,4 +1,4 @@
-//! イベント (kernel32 の CreateEventA・CreateEventW・OpenEventA・OpenEventW・SetEvent・ResetEvent)。名前は [`crate::win::objects`] の名前空間にある。
+//! イベント (kernel32 の CreateEventA・CreateEventW・OpenEventA・SetEvent・ResetEvent)。名前は [`crate::win::objects`] の名前空間にある。
 
 use crate::win::cases::Kernel32Case;
 use kome::{
@@ -15,11 +15,10 @@ use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 
 /// 関数の表。
-pub static APIS: [Api; 6] = [
+pub static APIS: [Api; 5] = [
     api!(Kernel32, "CreateEventA", create_event_a),
     api!(Kernel32, "CreateEventW", create_event_w),
     api!(Kernel32, "OpenEventA", open_event_a),
-    api!(Kernel32, "OpenEventW", open_event_w),
     api!(Kernel32, "SetEvent", set_event),
     api!(Kernel32, "ResetEvent", reset_event),
 ];
@@ -225,7 +224,7 @@ fn mark(api: &'static str, ctx: &mut Ctx<'_, '_, Kernel32>, handle: u32, how: Ma
             Ok(Reply::Return(TRUE))
         }
         Some(Object::Key(..) | Object::Desktop | Object::Station) => Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
-        Some(Object::Null | Object::ConsoleOutput(_) | Object::Pipe(_) | Object::File(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Socket(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_)) | None => {
+        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Socket(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_)) | None => {
             ctx.fail(WinError::INVALID_HANDLE, FALSE)
         }
     }
@@ -246,30 +245,27 @@ pub(super) enum Signal {
     Semaphore,
 }
 
-/// 名前つきのイベントかセマフォ (`kind`) を開く (`OpenEventA`・`OpenEventW`・`OpenSemaphoreA`)。
+/// 名前つきのイベントかセマフォ (`kind`) を開く (`OpenEventA`・`OpenSemaphoreA`)。
 ///
 /// # 契約
-/// - 拒む: ALL_ACCESS の他の権利と継ぐ印 (Windows で測っていない) は `Unsupported`
+/// - 拒む: ALL_ACCESS の他の権利、継ぐ印、NULL か空の名前、別の種類の名前 (Windows で測っていない)、`read_name` の拒む名前は `Unsupported`
 /// - 後: 名前の合図 (別のプロセスが作ったものも) をもう一つ保持した新しいハンドル (最後のエラーは変えない)、無い名前は
-///   ERROR_FILE_NOT_FOUND で NULL (guest/semname.golden、guest/childproc.golden の子の `OpenEventA`)、NULL の名前は ERROR_INVALID_PARAMETER、空の名前と別の種類の名前は ERROR_INVALID_HANDLE で NULL (guest/openw.golden)。kome の資源が尽きれば
-///   ERROR_NO_SYSTEM_RESOURCES で NULL @test(sake::guests semname::the_default_host_matches_windows) @test(sake::guests childproc::the_default_host_matches_windows) @test(sake::guests openw::the_default_host_matches_windows)
+///   ERROR_FILE_NOT_FOUND で NULL (guest/semname.golden、guest/childproc.golden の子の `OpenEventA`)。kome の資源が尽きれば
+///   ERROR_NO_SYSTEM_RESOURCES で NULL @test(sake::guests semname::the_default_host_matches_windows) @test(sake::guests childproc::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (u32, u32), Name, Signal) -> Result<Reply, End>)]
-pub(super) fn open_signal(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (access, inherit): (u32, u32), name: Name, kind: Signal) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (u32, u32, u32), Signal) -> Result<Reply, End>)]
+pub(super) fn open_signal(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (access, inherit, name): (u32, u32, u32), kind: Signal) -> Result<Reply, End> {
     if access != ALL_ACCESS {
         return Err(unsupported(api, Kernel32Case::UnmeasuredRights));
     }
     if inherit != 0 {
         return Err(unsupported(api, Kernel32Case::UnmeasuredInherit));
     }
-    let text = match name {
-        Name::Null => return ctx.fail(WinError::INVALID_PARAMETER, 0),
-        Name::Empty => return ctx.fail(WinError::INVALID_HANDLE, 0),
-        Name::MissingDirectory => return Err(unsupported(api, Kernel32Case::NameWithBackslash)),
-        Name::Text(text) => text,
+    let Name::Text(text) = objects::read_name(ctx, api, name)? else {
+        return Err(unsupported(api, Kernel32Case::UnmeasuredOpenName));
     };
     let found = ctx.dll().objects.find(&text);
     let opened = match (found, kind) {
@@ -277,7 +273,7 @@ pub(super) fn open_signal(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (a
         (Some(Shared::Event(object)), Signal::Event) => another_signal_handle(ctx, object, Object::Event, Shared::Event)?,
         (Some(Shared::Semaphore(object)), Signal::Semaphore) => another_signal_handle(ctx, object, Object::Semaphore, Shared::Semaphore)?,
         (Some(Shared::Event(_) | Shared::Semaphore(_) | Shared::Mutex(_) | Shared::Section(_)), Signal::Event | Signal::Semaphore) => {
-            return ctx.fail(WinError::INVALID_HANDLE, 0);
+            return Err(unsupported(api, Kernel32Case::UnmeasuredOpenName));
         }
     };
     match opened {
@@ -289,31 +285,13 @@ pub(super) fn open_signal(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (a
 /// `OpenEventA(権利, 継承, 名前)`。
 ///
 /// # 契約
-/// - 拒む: `read_name` の拒む名前と [`open_signal`] の拒むもの
-/// - 後: 既定の ANSI コードページの名前のイベントの [`open_signal`] の答え @test(sake::guests childproc::the_default_host_matches_windows)
+/// - 拒む: [`open_signal`] の拒むもの
+/// - 後: イベントの [`open_signal`] の答え @test(sake::guests childproc::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`open_signal`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn open_event_a(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "OpenEventA";
-    let name = objects::read_name(ctx, API, name)?;
-    open_signal(ctx, API, (access, inherit), name, Signal::Event)
-}
-
-/// `OpenEventW(権利, 継承, 名前)`。
-///
-/// # 契約
-/// - 拒む: `read_name_wide` の拒む名前と [`open_signal`] の拒むもの
-/// - 後: UTF-16 の名前のイベントの [`open_signal`] の答え (A 版の同じ名前と同じイベント) @test(sake::guests openw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`open_signal`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn open_event_w(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "OpenEventW";
-    let name = objects::read_name_wide(ctx, API, name)?;
-    open_signal(ctx, API, (access, inherit), name, Signal::Event)
+fn open_event_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (u32, u32, u32)) -> Result<Reply, End> {
+    open_signal(ctx, "OpenEventA", args, Signal::Event)
 }

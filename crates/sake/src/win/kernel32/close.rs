@@ -27,8 +27,8 @@ const fn current_pseudo(handle: u32) -> bool {
 }
 
 /// # 契約
-/// - 拒む: 錠を待つスレッドがいるファイル (閉じた後の待ちを Windows で測っていない) と、放す途中の失敗なら `End`。スレッドのハンドルの数が合わなければ内部の不変条件の違反
-/// - 後: 現在のプロセスとスレッドの疑似ハンドルは何もせずに TRUE で、最後のエラーは変えない (guest/sysmisc.golden の close.current_process・close.current_thread)。他はハンドルを消し、ファイルは閉じて外れた錠を待つスレッドに掛け、イベントとセマフォは放し、待機可能タイマはタイマと合図を放し、写像は名前空間の数を減らして使われなくなれば実体を放し、ミューテックスは閉じ、スレッドはハンドルの数を減らして記録を片付けて TRUE。無いハンドルなら ERROR_INVALID_HANDLE で FALSE
+/// - 拒む: 放す途中の失敗なら `End`。スレッドのハンドルの数が合わなければ内部の不変条件の違反
+/// - 後: 現在のプロセスとスレッドの疑似ハンドルは何もせずに TRUE で、最後のエラーは変えない (guest/sysmisc.golden の close.current_process・close.current_thread)。他はハンドルを消し、ファイルは閉じ、イベントとセマフォは放し、待機可能タイマはタイマと合図を放し、写像は名前空間の数を減らして使われなくなれば実体を放し、ミューテックスは閉じ、スレッドはハンドルの数を減らして記録を片付けて TRUE。無いハンドルなら ERROR_INVALID_HANDLE で FALSE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ハンドルを消した後で放す途中で止まる
 /// - 順序: ハンドルを消してから指すものを放す
@@ -48,7 +48,7 @@ fn close_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Re
 ///
 /// # 契約
 /// - 前: `object` は `handle` の指すもの @caller
-/// - 拒む: レジストリのキー・デスクトップ・ウィンドウステーションのハンドルと、錠を待つスレッドがいるファイル (閉じた後の待ちを Windows で測っていない) は `Unsupported`。放す途中の失敗なら `End`
+/// - 拒む: レジストリのキー・デスクトップ・ウィンドウステーションのハンドルは `Unsupported`。放す途中の失敗なら `End`
 /// - 後: ハンドルは無くなり、指すもののハンドルの数が一つ減る (最後なら放す) @test(sake::guests dupself::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ハンドルを消した後で放す途中で止まる
@@ -58,26 +58,15 @@ pub(super) fn close(ctx: &mut Ctx<'_, '_, Kernel32>, handle: Handle, object: Obj
     if let Object::Key(..) | Object::Desktop | Object::Station = object {
         return Err(unsupported("CloseHandle", Kernel32Case::RegistryKeyHandle));
     }
-    if let Object::File(key) = object
-        && ctx.dll().lock_waits.waits_on(key)
-    {
-        return Err(unsupported("CloseHandle", Kernel32Case::CloseWaitedLock));
-    }
     ctx.parts().1.handles.remove(handle);
     match object {
-        Object::Null | Object::ConsoleOutput(_) | Object::Process(_) | Object::Token(_) | Object::Socket(_) => {}
+        Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Token(_) | Object::Socket(_) => {}
         Object::Key(..) | Object::Desktop | Object::Station => return Err(state("確かめた後で消したハンドルがキーかデスクトップになった")),
-        Object::Pipe(end) => {
-            let (dll, core, env) = ctx.parts();
-            crate::win::kernel32::pipe::close(dll, core, env, end)?;
-        }
         Object::Port(port) => crate::win::kernel32::ports::close(ctx, port)?,
         Object::File(key) => {
-            let (dll, core, env) = ctx.parts();
+            let (_, core, env) = ctx.parts();
             let written = core.files.close(key, env.host);
             crate::win::kernel32::notify::written(core, env, written)?;
-            // 閉じたハンドルの錠は外れる。
-            crate::win::kernel32::lockex::freed(dll, core, env)?;
             crate::win::kernel32::overlapped::closed(ctx, key)?;
         }
         Object::Event(object) => {

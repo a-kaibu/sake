@@ -103,17 +103,15 @@ fn create_semaphore(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, security
 /// `OpenSemaphoreA(権利, 継承, 名前)`。
 ///
 /// # 契約
-/// - 拒む: `read_name` の拒む名前と [`super::event::open_signal`] の拒むもの
+/// - 拒む: [`super::event::open_signal`] の拒むもの
 /// - 後: セマフォの [`super::event::open_signal`] の答え @test(sake::guests semname::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`super::event::open_signal`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn open_semaphore_a(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "OpenSemaphoreA";
-    let name = objects::read_name(ctx, API, name)?;
-    super::event::open_signal(ctx, API, (access, inherit), name, super::event::Signal::Semaphore)
+fn open_semaphore_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (u32, u32, u32)) -> Result<Reply, End> {
+    super::event::open_signal(ctx, "OpenSemaphoreA", args, super::event::Signal::Semaphore)
 }
 
 /// # 契約

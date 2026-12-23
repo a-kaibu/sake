@@ -38,8 +38,6 @@ const E_INVALIDARG: u32 = 0x8007_0057;
 const CO_E_IIDSTRING: u32 = 0x8004_01F4;
 /// 終わりの 0 を含む文字列の長さ (単位の数)。
 const TEXT_UNITS: usize = BRACED_LEN + 1;
-/// 波括弧の無い文字列の長さ (終わりの 0 を含まない)。
-pub(in crate::win) const PLAIN_LEN: usize = BRACED_LEN - 2;
 /// 終わりの 0 を含む文字列の長さ (StringFromGUID2 の答え)。
 const TEXT_COUNT: u32 = 39;
 /// 終わりの 0 を含む文字列のバイトの数。
@@ -101,46 +99,6 @@ fn text_of(id: &Clsid) -> [u16; TEXT_UNITS] {
 #[flux_rs::spec(fn(&Clsid) -> Vec<u8>)]
 fn text_bytes(id: &Clsid) -> Vec<u8> {
     text_of(id).iter().flat_map(|unit| unit.to_le_bytes()).collect()
-}
-
-/// GUID `id` の波括弧の無い小文字の文字列と終わりの 0 (rpcrt4 の UuidToString)。
-///
-/// # 契約
-/// - 後: [`text_of`] の波括弧の中の 36 字の小文字と 0。[`plain_id`] が元の `id` に読み戻す @kani(ole_plain_text_reads_back) @test(sake::guests uuid::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: バイトはどの値でも (桁に分けるだけ)
-#[flux_rs::spec(fn(&Clsid) -> [u8; _])]
-pub(in crate::win) fn plain_text(id: &Clsid) -> [u8; PLAIN_LEN + 1] {
-    let braced = text_of(id);
-    let mut text = [0u8; PLAIN_LEN + 1];
-    for at in 0..PLAIN_LEN {
-        if let (Some(slot), Some(unit)) = (text.get_mut(at), braced.get(at.saturating_add(1))) {
-            let [low, _] = unit.to_le_bytes();
-            *slot = low.to_ascii_lowercase();
-        }
-    }
-    text
-}
-
-/// 波括弧の無い文字列 `text` (終わりの 0 を含まない) の GUID (rpcrt4 の UuidFromString)。
-///
-/// # 契約
-/// - 拒む: `8-4-4-4-12` の 36 字の十六進でなければ `None`
-/// - 後: 大文字と小文字を区別せずに読んだ GUID @kani(ole_plain_text_reads_back) @test(sake::guests uuid::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (長さを確かめる)
-#[flux_rs::spec(fn(&[u16]) -> Option<Clsid>)]
-pub(in crate::win) fn plain_id(text: &[u16]) -> Option<Clsid> {
-    if text.len() != PLAIN_LEN {
-        return None;
-    }
-    let mut units = [CLOSE; BRACED_LEN];
-    *units.first_mut()? = OPEN;
-    for (slot, unit) in units.iter_mut().skip(1).zip(text) {
-        *slot = *unit;
-    }
-    let read = braced(&units);
-    read.whole.then_some(read.id)
 }
 
 /// 入れ物の大きさ `capacity` (単位の数) に文字列が収まるか。
@@ -286,6 +244,6 @@ fn is_equal_guid(ctx: &mut Ctx<'_, '_, Ole32>, (left, right): (u32, u32)) -> Res
 ///
 /// 篩型で絞らない: バイトはどの値でも (比べるだけ)
 #[flux_rs::spec(fn(&Clsid, &Clsid) -> u32)]
-pub(in crate::win) fn equality(left: &Clsid, right: &Clsid) -> u32 {
+fn equality(left: &Clsid, right: &Clsid) -> u32 {
     u32::from(left == right)
 }

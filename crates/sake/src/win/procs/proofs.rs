@@ -13,7 +13,7 @@ fn procs_exit_count() {
     assert!(matches!(exit_count(&Object::Process(word)), None));
     assert!(matches!(exit_count(&Object::Token(word)), None));
     assert!(matches!(exit_count(&Object::Thread(word)), None));
-    assert!(matches!(exit_count(&Object::Null), None));
+    assert!(matches!(exit_count(&Object::ConsoleInput), None));
     let key = SectionKey::proof(word);
     assert!(exit_count(&Object::Section(key, SectionRights::All)) == Some(Shared::Section(key)));
 }

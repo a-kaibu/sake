@@ -2,7 +2,7 @@
 
 use std::num::NonZeroU32;
 
-use super::{Filled, Refusal, Source, Wish, compare, gsm_fields, law_fields, search};
+use super::{Filled, Refusal, Wish, compare, gsm_fields, law_fields};
 use crate::win::msacm32::format::Fields;
 use crate::win::msacm32::pcm::{Bits, Channels, Pcm};
 
@@ -13,17 +13,12 @@ fn any_pcm() -> Option<Pcm> {
     NonZeroU32::new(kani::any()).map(|rate| Pcm { channels, rate, bits })
 }
 
-/// どれかの求め。
-fn any_wish() -> Wish {
-    Wish { tag: kani::any(), channels: kani::any(), rate: kani::any(), bits: kani::any(), other: kani::any(), room: kani::any() }
-}
-
 /// 求めは、決めた欄が全て同じ形式にだけ合い、決めていない欄は見ない。比べて断るときは、違う欄より前の決めていない欄だけを、形式の値で書く。
 #[kani::proof]
 #[kani::unwind(1)]
 fn acm_wish_fits() {
     let shape = Fields::new([kani::any(), kani::any(), kani::any(), kani::any()]);
-    let wish = any_wish();
+    let wish = Wish { tag: kani::any(), channels: kani::any(), rate: kani::any(), bits: kani::any(), other: kani::any(), room: kani::any() };
     let same = |own: u32, asked: Option<u32>| asked.is_none() || asked == Some(own);
     let expected = same(u32::from(shape.tag), wish.tag.map(u32::from))
         && same(u32::from(shape.channels), wish.channels.map(u32::from))
@@ -72,14 +67,4 @@ fn acm_filled_over() {
     assert_eq!(both.channels, if after.channels.is_some() { after.channels } else { before.channels });
     assert_eq!(both.rate, if after.rate.is_some() { after.rate } else { before.rate });
     assert_eq!(both.bits, if after.bits.is_some() { after.bits } else { before.bits });
-}
-
-/// どの駆動部も扱わない元には、求めが何でも、何も書かずに断る。答えは、扱う駆動部の無い種類の求めと、足りない写す先の他は MMSYSERR_NODRIVER。
-#[kani::proof]
-#[kani::unwind(8)]
-fn acm_foreign_source() {
-    let wish = any_wish();
-    let Err(Refusal { answer, filled }) = search(&Source::Foreign, &wish) else { panic!("勧めた") };
-    assert!(filled == Filled::default());
-    assert!(answer == 6 || (answer == 11 && wish.tag.is_some() && wish.room < 50) || (answer == 512 && wish.tag.is_some()));
 }

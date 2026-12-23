@@ -39,17 +39,16 @@ static inline sword call5(word n, word a, word b, word c, word d, word e) { retu
 #else
 
 enum {
-    SYS_exit = 1, SYS_read = 3, SYS_write = 4, SYS_open = 5, SYS_close = 6, SYS_chdir = 12, SYS_getpid = 20, SYS_getuid = 24, SYS_brk = 45, SYS_getgid = 47,
+    SYS_exit = 1, SYS_read = 3, SYS_write = 4, SYS_getpid = 20, SYS_getuid = 24, SYS_brk = 45, SYS_getgid = 47,
     SYS_geteuid = 49, SYS_getegid = 50, SYS_getppid = 64, SYS_munmap = 91, SYS_uname = 122, SYS_mprotect = 125,
     SYS_readv = 145, SYS_writev = 146, SYS_mmap2 = 192, SYS_getuid32 = 199, SYS_getgid32 = 200, SYS_geteuid32 = 201,
     SYS_getegid32 = 202, SYS_gettid = 224,
     SYS_set_thread_area = 243, SYS_get_thread_area = 244, SYS_exit_group = 252, SYS_ioctl = 54,
     SYS_poll = 168, SYS_rt_sigaction = 174, SYS_rt_sigprocmask = 175, SYS_sigaltstack = 186,
-    SYS_mkdir = 39, SYS_umask = 60, SYS_dup2 = 63, SYS_fchdir = 133, SYS_nanosleep = 162,
     SYS_time = 13, SYS_setuid = 23, SYS_setgid = 46, SYS_getrlimit = 76, SYS_gettimeofday = 78, SYS_prctl = 172,
     SYS_sendfile = 187, SYS_ugetrlimit = 191, SYS_setuid32 = 213, SYS_setgid32 = 214, SYS_sendfile64 = 239,
     SYS_clock_gettime = 265, SYS_prlimit64 = 340, SYS_getrandom = 355, SYS_rseq = 386, SYS_clock_gettime64 = 403,
-    SYS_close_range = 436, SYS_set_tid_address = 258, SYS_set_robust_list = 311,
+    SYS_set_tid_address = 258, SYS_set_robust_list = 311,
 };
 
 static inline sword call3(word n, word a, word b, word c) {

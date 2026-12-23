@@ -13,15 +13,6 @@
 
 - user32 の TrackMouseEvent と同じ筋書き (guest/track.c) の出力が一字も違わない。返り値・最後のエラー・WM_MOUSELEAVE の届き方のどれも同じで、sake は user32 の同じ関数へ渡す。
 
-## プロパティシートのページ (guest/proppage.h、808 の comctl32 5.82、2026-12-22)
-
-- CreatePropertySheetPage は dwSize 40 から 4096 の構造体を受け取り、下の 19 ビット以外の旗があれば 0。どちらの失敗も最後のエラーは変えない。
-- ハンドルは、呼び返しに渡す写しの 8 バイト前。写しは dwSize の終わりまで (先の欄の外の利用者のデータも) 同じ中身で、旗で使う文字列だけが写しに替わる。0xFFFF 以下の値と NULL はそのまま。PSP_DLGINDIRECT が無ければ pszTemplate も文字列として写す。
-- 終わりに A も W も付かない CreatePropertySheetPage は A とも W とも番地が違い、働きは A と同じ (guest/proppagen.c)。
-- PSPCB_ADDREF は dwSize が 40 (初めの版) のページには来ない。PSPCB_RELEASE は来る。呼び返しの答えは使わない。親の数は ADDREF の前に増え、RELEASE の後に減る。
-- A と W の違い: W の写しの旗は 0x3FFF で切れる。W は壊すときに写しの今の旗・呼び返し・親の数の番地を読み、RELEASE の中の書き換えにも従う。A は写しを書き換えても作ったときの値で動く。
-- 見出しの旗 (PSP_USEHEADERTITLE・PSP_USEHEADERSUBTITLE) を、その欄の入らない大きさで立てると、実機は範囲の外を読み、答えは前の呼び出し次第で、落ちることもある (comctl32.dll の 0x5C38 か 0x8750)。DestroyPropertySheetPage(NULL) は落ちる (0x884C)。sake はどれも止める。
-
 ## 作る間の平らなスクロールバー (guest/qliebars・qlieform.golden、808、2026-12-22、体験版 b502)
 
 - WM_NCCREATE の間に FlatSB_SetScrollInfo を呼ぶフォームでも、答えと GetScrollInfo の値は作った後と同じ。題名の欄のアイコンの尋ね (WM_GETICON) もその中で済み、後の列ではもう尋ねない。

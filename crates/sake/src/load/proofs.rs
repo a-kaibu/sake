@@ -5,7 +5,7 @@ use super::touch;
 use crate::guest::PAGE;
 use kome::Prot;
 
-/// 2 ページのイメージの任意の位置の 4 バイトか 8 バイトについて、かかるページは写しから外れ、写しだった書き込める節のページ
+/// 2 ページのイメージの任意の位置の 4 バイトについて、かかるページは写しから外れ、写しだった書き込める節のページ
 /// だけが `patched` に一度だけ入る (書き込めない節・置かないページは入らない)。
 #[kani::proof]
 #[kani::unwind(3)]
@@ -18,11 +18,10 @@ fn load_touch_marks_writable_pages() {
     let base: u32 = kani::any();
     kani::assume(base % PAGE == 0 && base <= u32::MAX - 2 * PAGE);
     let at: u32 = kani::any();
-    let bytes: u32 = if kani::any() { 4 } else { 8 };
-    kani::assume(at <= 2 * PAGE - bytes);
+    kani::assume(at <= 2 * PAGE - 4);
     let mut patched = Vec::new();
-    touch(&mut copies, &mut patched, (base, &pages), (at, bytes));
-    let hit = |index: u32| index == at / PAGE || index == (at + bytes - 1) / PAGE;
+    touch(&mut copies, &mut patched, (base, &pages), at);
+    let hit = |index: u32| index == at / PAGE || index == (at + 3) / PAGE;
     for (i, index) in [(0usize, 0u32), (1, 1)] {
         let bit = 1u64 << index;
         let was = before & bit != 0;
