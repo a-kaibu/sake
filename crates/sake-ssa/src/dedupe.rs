@@ -38,8 +38,14 @@ pub fn dedupe_loads_changed<M: Isa>(block: &Block<M>) -> Option<Block<M>> {
     if block.effects.iter().filter(|effect| effect.read().is_some()).take(2).count() < 2 || !block.well_formed() {
         return None;
     }
-    // 読み出しの作用 k の値の位置。
-    let load_node = |k: usize| EffectId::at(k).and_then(|k| block.nodes.iter().position(|node| *node == Node::Load(k)));
+    // 読み出しの作用から、その値を一度だけ索引にする。検査済みなので同じ作用の値は二つない。
+    let mut loaded = alloc::vec![None; block.effects.len()];
+    for (at, node) in block.nodes.iter().enumerate() {
+        if let Node::Load(k) = *node {
+            *loaded.get_mut(k.index())? = Some(Value::at(at)?);
+        }
+    }
+    let load_node = |k: usize| loaded.get(k).copied().flatten();
     // 作用ごとに、同じ値を返す前の読み出し (除く作用) か、残す作用か。
     let mut same: Vec<Option<usize>> = alloc::vec![None; block.effects.len()];
     let mut known: Vec<(usize, Read)> = Vec::new();
@@ -91,7 +97,7 @@ pub fn dedupe_loads_changed<M: Isa>(block: &Block<M>) -> Option<Block<M>> {
             Node::Load(k) => match same.get(k.index()).copied().flatten() {
                 // 前の読み出しの値と同じ: 自分との和 (OR) にする (値の番号を変えずに置き換える)。
                 Some(j) => {
-                    let earlier = Value::at(load_node(j)?)?;
+                    let earlier = load_node(j)?;
                     match block.effects.get(k.index())?.kind() {
                         Kind::Word => Node::Bin(Bin::Or, earlier, earlier),
                         Kind::Vector => Node::Packed(M::Lanes::same(earlier)?),
@@ -107,10 +113,15 @@ pub fn dedupe_loads_changed<M: Isa>(block: &Block<M>) -> Option<Block<M>> {
 
 /// 読み出しを除いた後の作用の新しい番号。新しい番号はここだけが作る。
 struct Renumber {
-    /// 元の作用ごとの新しい番号 (除いた作用は `None`)。
-    slots: Vec<Option<EffectId>>,
+    /// 元の作用ごとに、その直前までに残す作用の数と、この作用を残すか。
+    slots: Vec<Rank>,
     /// 残す作用の数。
     kept: usize,
+}
+
+struct Rank {
+    before: EffectId,
+    kept: bool,
 }
 
 impl Renumber {
@@ -126,10 +137,9 @@ impl Renumber {
         let mut slots = Vec::with_capacity(same.len());
         let mut kept = 0usize;
         for removed in same {
-            if removed.is_some() {
-                slots.push(None);
-            } else {
-                slots.push(Some(EffectId::at(kept)?));
+            let keep = removed.is_none();
+            slots.push(Rank { before: EffectId::at(kept)?, kept: keep });
+            if keep {
                 kept = kept.checked_add(1)?;
             }
         }
@@ -145,19 +155,51 @@ impl Renumber {
     /// 篩型で絞らない: 番号はどの値でも (列の外は拒む)
     #[flux_rs::spec(fn(&Renumber, EffectId) -> Option<EffectId>)]
     fn renumbered(&self, old: EffectId) -> Option<EffectId> {
-        self.slots.get(old.index()).copied().flatten()
+        let rank = self.slots.get(old.index())?;
+        rank.kept.then_some(rank.before)
     }
 
     /// 元の位置 `end` より前に残す作用の数 (命令の作用の範囲の付け直し)。列の長さを越える位置や 32 ビットに収まらない数は `None`。
     ///
     /// # 契約
     /// - 拒む: 列の長さを越える位置なら `None`
-    /// - 後: 元の位置 `end` より前に残す作用の数 @test(deduplicated_loads_match_the_reference)
+    /// - 後: 元の位置 `end` より前に残す作用の数 @test(deduplicated_loads_match_the_reference) @test(every_small_removal_mask_has_the_same_ranks_as_a_prefix_scan)
     ///
     /// 篩型で絞らない: 位置はどの値でも (列の外は拒む)
     #[flux_rs::spec(fn(&Renumber, u32) -> Option<u32>)]
     fn kept_before(&self, end: u32) -> Option<u32> {
-        let before = self.slots.get(..EffectId(end).index())?;
-        u32::try_from(before.iter().filter(|slot| slot.is_some()).count()).ok()
+        let at = EffectId(end).index();
+        if at == self.slots.len() {
+            u32::try_from(self.kept).ok()
+        } else {
+            self.slots.get(at).map(|rank| rank.before.0)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 小さい除去の全組合せを、従来の先頭から数える方法と照合する。
+    #[test]
+    fn every_small_removal_mask_has_the_same_ranks_as_a_prefix_scan() {
+        for len in 0..=8u32 {
+            for mask in 0u16..1u16.checked_shl(len).unwrap() {
+                let same: Vec<_> = (0..len).map(|at| ((mask.checked_shr(at).unwrap()) & 1 != 0).then_some(0)).collect();
+                let ranks = Renumber::keeping(&same).unwrap();
+                let mut kept = 0;
+                for (at, removed) in same.iter().enumerate() {
+                    let old = EffectId::at(at).unwrap();
+                    assert_eq!(ranks.kept_before(old.0), Some(kept));
+                    assert_eq!(ranks.renumbered(old), removed.is_none().then_some(EffectId(kept)));
+                    kept = kept.checked_add(u32::from(removed.is_none())).unwrap();
+                }
+                assert_eq!(ranks.kept_before(len), Some(kept));
+                assert_eq!(ranks.kept, usize::try_from(kept).unwrap());
+                assert_eq!(ranks.kept_before(u32::MAX), None);
+                assert_eq!(ranks.renumbered(EffectId(u32::MAX)), None);
+            }
+        }
     }
 }
