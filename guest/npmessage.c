@@ -197,9 +197,17 @@ static void trades(void) {
     }
     rd("trade none.server read", one, 8);
     mode("trade.nowait", two, READ_MESSAGE | NOWAIT);
-    trade("trade.nowait trade", two, "abc", 8);
+    job = trade("trade.nowait trade", two, "abc", 8);
     pk("trade.nowait peek", one, 8);
     rd("trade.nowait server read", one, 8);
+    wr("trade.nowait server write", one, "answer");
+    if (job->thread != NULL) {
+        later(job, "trade.nowait done");
+    }
+    wrn("trade.nowait fill", two, DIGITS, 36);
+    trade("trade.nowait full", two, DIGITS, 8);
+    pk("trade.nowait full peek", one, 8);
+    rd("trade.nowait full read", one, 100);
     mode("trade.wait", two, READ_MESSAGE);
     job = trade("trade closed", two, "abc", 8);
     shut(one);

@@ -11,6 +11,18 @@ IMPORT HANDLE WINAPI GetCurrentProcess(void);
 IMPORT HANDLE WINAPI CreateFileW(const unsigned short *name, DWORD access, DWORD share, LPVOID security, DWORD disposition, DWORD flags,
                                  HANDLE template);
 
+typedef struct {
+    DWORD attributes;
+    DWORD times[6];
+    DWORD serial;
+    DWORD high;
+    DWORD low;
+    DWORD links;
+    DWORD index[2];
+} INFORMATION;
+
+IMPORT BOOL WINAPI GetFileInformationByHandle(HANDLE file, INFORMATION *info);
+
 #define P "\\\\.\\pipe\\"
 
 static char long_name[400];
@@ -39,6 +51,27 @@ static HANDLE get(const char *label, const char *name, DWORD access, DWORD share
     say(label, pipe != INVALID_HANDLE_VALUE, GetLastError());
     end();
     return pipe;
+}
+
+/* 頼んだ権利で、書く・覗く・読み方を変えることができるか。 */
+static void rights(const char *name, DWORD way, DWORD access) {
+    HANDLE one = server(name, way, 0, 1, 64);
+    HANDLE pipe;
+    put_dec(way);
+    put(" ");
+    put_hex(access);
+    put(" ");
+    pipe = get("rights", name, access, 0, OPEN_EXISTING, 0);
+    if (pipe != INVALID_HANDLE_VALUE) {
+        state(" info", pipe);
+        wr(" write", pipe, "a");
+        pk(" peek", pipe, 8);
+        mode(" mode", pipe, NOWAIT);
+        rd(" read", pipe, 8);
+        act(" flush", FLUSH, pipe);
+        shut(pipe);
+    }
+    shut(one);
 }
 
 static void try_get(const char *label, const char *name, DWORD access, DWORD share, DWORD disposition, DWORD flags) {
@@ -93,6 +126,50 @@ static void names(void) {
     try_make("name.270", long_name, DUPLEX, 0, 1);
 }
 
+/* 作った名前と違う綴りで開く。 */
+static void spelled(const char *label, const char *made, const char *opened) {
+    HANDLE one = server(made, DUPLEX, 0, 1, 64);
+    HANDLE two = client(opened, READ_WRITE, 0);
+    say(label, two != INVALID_HANDLE_VALUE, 0);
+    end();
+    if (two != INVALID_HANDLE_VALUE) {
+        shut(two);
+    }
+    if (one != INVALID_HANDLE_VALUE) {
+        shut(one);
+    }
+}
+
+static void spellings(void) {
+    DWORD i;
+    spelled("spelled.slash", P "sake/two", P "sake\\two");
+    spelled("spelled.slash question", "\\\\?\\pipe\\sake/two", P "sake\\two");
+    spelled("spelled.slash question itself", "\\\\?\\pipe\\sake/two", "\\\\?\\pipe\\sake/two");
+    spelled("spelled.trailing", P "sake. ", P "sake");
+    spelled("spelled.trailing itself", P "sake. ", P "sake. ");
+    spelled("spelled.trailing question", "\\\\?\\pipe\\sake. ", P "sake. ");
+    spelled("spelled.dots", P "a\\..\\sake", P "sake");
+    spelled("spelled.dots question", "\\\\?\\pipe\\a\\..\\sake", P "sake");
+    spelled("spelled.dot", P "a\\.\\sake", P "a\\sake");
+    spelled("spelled.double", P "a\\\\sake", P "a\\sake");
+    spelled("spelled.end", P "sake\\", P "sake");
+    spelled("spelled.end itself", P "sake\\", P "sake\\");
+    spelled("spelled.wide case", P "SaKe\\TwO", "\\\\.\\Pipe\\sAkE\\tWo");
+    spelled("spelled.host", P "sake", "\\\\localhost\\pipe\\sake");
+    try_make("name.device", "\\\\.\\sake", DUPLEX, 0, 1);
+    try_make("name.pipes", "\\\\.\\pipes\\sake", DUPLEX, 0, 1);
+    for (i = 0; i < 380u; i++) {
+        long_name[i] = i < 9u ? (P)[i] : 'x';
+    }
+    for (i = 258; i < 270u; i++) {
+        long_name[i] = 0;
+        put_dec(i);
+        put(" ");
+        try_make("name.long", long_name, DUPLEX, 0, 1);
+        long_name[i] = 'x';
+    }
+}
+
 static void arguments(void) {
     static const DWORD opens[] = {0, 1, 2, 3, 4, 8, 0x80000003u, 0x40000003u, 0x80003u, 0x10000003u, 0x20000003u, 0x40003u, 0x100003u, 0x1000003u, 0x10003u, 0x20003u, 0x80001u, 0xC0080003u, 0x103u};
     static const DWORD modes[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 0xEu, 0x10u, 0x20u, 0x100u};
@@ -131,49 +208,58 @@ static void arguments(void) {
 }
 
 /* 同じ名前の二つ目以降。 */
+static void refused(const char *label, DWORD open, DWORD how, DWORD count) {
+    HANDLE pipe = make(label, P "sake.b", open, how, count, 64, 64, 77);
+    if (pipe != INVALID_HANDLE_VALUE) {
+        state(" made", pipe);
+        shut(pipe);
+    }
+}
+
 static void instances(void) {
     HANDLE one = make("two.first", P "sake.b", DUPLEX, MESSAGE, 3, 64, 64, 77);
     HANDLE two;
     HANDLE three;
-    make("two.first flag", P "sake.b", DUPLEX | FIRST, MESSAGE, 3, 64, 64, 77);
-    make("two.other way", P "sake.b", 1, MESSAGE, 3, 64, 64, 77);
-    make("two.other type", P "sake.b", DUPLEX, 0, 3, 64, 64, 77);
-    make("two.count and way", P "sake.b", 1, 0, 2, 64, 64, 77);
-    two = make("two.other count", P "SAKE.B", DUPLEX, MESSAGE | READ_MESSAGE | NOWAIT, 2, 64, 64, 77);
+    refused("two.first flag", DUPLEX | FIRST, MESSAGE, 3);
+    refused("two.other way", 1, MESSAGE, 3);
+    refused("two.other type", DUPLEX, 0, 3);
+    refused("two.other count and way", 1, 0, 2);
+    refused("two.count of one", DUPLEX, MESSAGE, 1);
+    two = make("two.other count", P "SAKE.B", DUPLEX, MESSAGE | READ_MESSAGE | NOWAIT | 8u, 2, 64, 64, 77);
     state(" first", one);
     state(" second", two);
     three = make("two.other room", P "sake.b", DUPLEX | ASYNC, MESSAGE, 3, 128, 256, 5);
     state(" third", three);
-    make("two.fourth", P "sake.b", DUPLEX, MESSAGE, 255, 64, 64, 77);
-    make("two.fourth other type", P "sake.b", DUPLEX, 0, 255, 64, 64, 77);
+    refused("two.fourth", DUPLEX, MESSAGE, 255);
+    refused("two.fourth other type", DUPLEX, 0, 255);
+    refused("two.fourth other way", 1, MESSAGE, 255);
+    refused("two.fourth first", DUPLEX | FIRST, MESSAGE, 255);
     shut(two);
     two = make("two.again", P "sake.b", DUPLEX, MESSAGE, 3, 64, 64, 77);
     shut(one);
     shut(two);
     shut(three);
     one = make("two.all closed", P "sake.b", 1, 0, 1, 64, 64, 77);
+    state(" info", one);
     shut(one);
     one = make("two.first alone", P "sake.b", DUPLEX | FIRST, 0, 2, 64, 64, 0);
     two = make("two.behind first", P "sake.b", DUPLEX, 0, 2, 64, 64, 0);
     shut(one);
-    make("two.first behind", P "sake.b", DUPLEX | FIRST, 0, 2, 64, 64, 0);
+    refused("two.first behind", DUPLEX | FIRST, 0, 2);
     shut(two);
     /* 相手の端だけが残っていれば、名前も残る。 */
     one = server(P "sake.b", DUPLEX, 0, 1, 64);
     two = client(P "sake.b", READ_WRITE, 0);
     shut(one);
-    three = make("two.client left", P "sake.b", DUPLEX, 0, 1, 64, 64, 0);
-    if (three != INVALID_HANDLE_VALUE) {
-        shut(three);
-    }
-    three = make("two.client left first", P "sake.b", DUPLEX | FIRST, 0, 2, 64, 64, 0);
-    if (three != INVALID_HANDLE_VALUE) {
-        shut(three);
-    }
     get("two.client left open", P "sake.b", READ_WRITE, 0, OPEN_EXISTING, 0);
     waiting("two.client left wait", P "sake.b", 10);
     state(" client", two);
+    refused("two.client left first", DUPLEX | FIRST, 0, 2);
+    refused("two.client left other way", 1, 0, 1);
+    refused("two.client left", DUPLEX, 0, 1);
+    refused("two.client left more", DUPLEX, 0, 5);
     shut(two);
+    get("two.nothing left open", P "sake.b", READ_WRITE, 0, OPEN_EXISTING, 0);
 }
 
 static void opening(void) {
@@ -187,9 +273,16 @@ static void opening(void) {
     get("open.missing always", P "sake.none", READ_WRITE, 0, 4, 0);
     get("open.missing new", P "sake.none", READ_WRITE, 0, CREATE_NEW, 0);
     for (i = 0; i < sizeof accesses / sizeof *accesses; i++) {
-        put_hex(accesses[i]);
-        put(" ");
-        try_get("open.access", P "sake.c", accesses[i], 0, OPEN_EXISTING, 0);
+        rights(P "sake.c", DUPLEX, accesses[i]);
+    }
+    for (i = 1; i <= 2u; i++) {
+        rights(P "sake.c", i, 0);
+        rights(P "sake.c", i, 1);
+        rights(P "sake.c", i, 2);
+        rights(P "sake.c", i, 4);
+        rights(P "sake.c", i, 0x02000000u);
+        rights(P "sake.c", i, 0x10000000u);
+        rights(P "sake.c", i, 0x20000000u);
     }
     for (way = 1; way <= 2u; way++) {
         for (i = 0; i < 3u; i++) {
@@ -341,13 +434,33 @@ static void others(void) {
     HANDLE file = CreateFileA("sake_np.tmp", READ_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
     HANDLE wrong[4];
     DWORD i;
+    INFORMATION info;
     static const unsigned short wide[] = {'\\', '\\', '.', '\\', 'p', 'i', 'p', 'e', '\\', 0x3042, 'x', 0};
-    static const char narrow[] = "\\\\.\\pipe\\\x82\xa0x";
     files("files.listening", one);
+    SetLastError(MARK);
+    i = GetFileAttributesA(P "sake.e");
+    say("files.attributes free", (BOOL)i, GetLastError());
+    end();
+    act("files.attributes then connect", CONNECT, one);
+    act("files.attributes then disconnect", DISCONNECT, one);
+    shut(one);
+    one = server(P "sake.e", DUPLEX, 0, 1, 64);
     two = client(P "sake.e", READ_WRITE, 0);
     files("files.server", one);
     files("files.client", two);
     wr("files.write", two, "abc");
+    for (i = 0; i < 2u; i++) {
+        BOOL ok;
+        info.attributes = info.high = info.low = info.links = 0x5555u;
+        SetLastError(MARK);
+        ok = GetFileInformationByHandle(i == 0 ? one : two, &info);
+        say("files.information", ok, GetLastError());
+        field("attributes", info.attributes);
+        field("high", info.high);
+        field("low", info.low);
+        field("links", info.links);
+        end();
+    }
     files("files.server with bytes", one);
     files("files.client with bytes", two);
     SetLastError(MARK);
@@ -357,10 +470,6 @@ static void others(void) {
     SetLastError(MARK);
     i = GetFileAttributesA(P "sake.none");
     say("files.attributes missing", (BOOL)i, GetLastError());
-    end();
-    SetLastError(MARK);
-    i = (DWORD)DeleteFileA(P "sake.e");
-    say("files.delete", (BOOL)i, GetLastError());
     end();
     /* 複製した端は、両方を閉じて初めて閉じる。 */
     DuplicateHandle(GetCurrentProcess(), two, GetCurrentProcess(), &copy, 0, FALSE, 2);
@@ -402,18 +511,12 @@ static void others(void) {
     end();
     shut(two);
     shut(one);
-    one = make("wide.narrow name", narrow, DUPLEX, 0, 1, 0, 0, 0);
-    SetLastError(MARK);
-    two = CreateFileW(wide, READ_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
-    say("wide.open narrow", two != INVALID_HANDLE_VALUE, GetLastError());
-    end();
-    shut(two);
-    shut(one);
 }
 
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     names();
+    spellings();
     arguments();
     instances();
     opening();

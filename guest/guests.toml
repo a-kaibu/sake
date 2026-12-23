@@ -6208,6 +6208,11 @@ about = "名前付きのパイプの非同期の端、取り消し、完了ポ�
 golden = true
 
 [[guest]]
+name = "npchild"
+about = "別のプロセスとつなぐ名前付きのパイプのゲスト (`guest/npchild.c`): 相手のプロセスの書き・終わりで待ちが解けること、完了ポートへの通知。"
+golden = true
+
+[[guest]]
 name = "stdinpipe"
 about = "パイプの標準入力と、空白と引用のある引数のゲスト (`guest/stdinpipe.c`)。"
 golden = true

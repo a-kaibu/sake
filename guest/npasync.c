@@ -501,6 +501,186 @@ static void ports(void) {
     CloseHandle(port);
 }
 
+static HANDLE watched;
+
+/* 端そのものの合図。 */
+static void lit(const char *label) {
+    put(label);
+    field("handle", WaitForSingleObject(watched, 0) == WAIT_OBJECT_0);
+    end();
+}
+
+static void signals(DWORD flags) {
+    HANDLE one = server(N, DUPLEX | flags, 0, 1, 16);
+    HANDLE two;
+    DWORD count;
+    DWORD number = 0;
+    BOOL ok;
+    put(flags == 0 ? "== signals sync\r\n" : "== signals async\r\n");
+    watched = one;
+    lit("made");
+    rd("lit.read listening", one, 4);
+    lit(" after");
+    act("lit.flush", FLUSH, one);
+    lit(" after");
+    state("lit.state", one);
+    lit(" after");
+    mode("lit.mode", one, 0);
+    lit(" after");
+    two = client(N, READ_WRITE, flags);
+    lit("lit.client opened");
+    act("lit.connect", CONNECT, one);
+    lit(" after");
+    wr("lit.write", one, "abc");
+    lit(" after");
+    wr("lit.other end writes", two, "defghi");
+    lit(" after");
+    rd("lit.read", one, 2);
+    lit(" after");
+    pk("lit.peek", one, 4);
+    lit(" after");
+    SetLastError(MARK);
+    number = GetFileSize(one, NULL);
+    say("lit.size", (BOOL)number, GetLastError());
+    end();
+    lit(" after");
+    SetLastError(MARK);
+    ok = ReadFile(one, (void *)0x10u, 4, &count, NULL);
+    say("lit.bad buffer", ok, GetLastError());
+    end();
+    lit(" after");
+    reading("lit.read with event", &asks[0], one, 1);
+    lit(" after");
+    ready(&asks[1], one, 4);
+    {
+        HANDLE event = asks[1].over.event;
+        asks[1].over.event = NULL;
+        ok = WriteFile(one, "xy", 2, &count, &asks[1].over);
+        say("lit.write without event", ok, GetLastError());
+        end();
+        lit(" after");
+        asks[1].over.event = event;
+    }
+    rd("lit.rest", one, 8);
+    lit(" after");
+    shut(two);
+    lit("lit.closed");
+    rd("lit.read closed", one, 8);
+    lit(" after");
+    act("lit.disconnect", DISCONNECT, one);
+    lit(" after");
+    shut(one);
+    if (flags != 0) {
+        /* イベントの無い待ちと、その間の他の呼び出し。 */
+        one = server(N, DUPLEX | flags, 0, 1, 16);
+        watched = one;
+        SetLastError(MARK);
+        ready(&asks[1], one, 0);
+        CloseHandle(asks[1].over.event);
+        asks[1].over.event = NULL;
+        ok = ConnectNamedPipe(one, &asks[1].over);
+        say("lit.connect waits", ok, GetLastError());
+        end();
+        lit(" after");
+        two = client(N, READ_WRITE, flags);
+        lit("lit.connected");
+        reading("lit.read waits", &asks[0], one, 4);
+        lit(" after");
+        wr("lit.other end writes", two, "abcdefgh");
+        lit(" after");
+        ready(&asks[1], one, 4);
+        CloseHandle(asks[1].over.event);
+        asks[1].over.event = NULL;
+        ok = ReadFile(one, asks[1].data, 4, &count, &asks[1].over);
+        say("lit.read ready", ok, GetLastError());
+        end();
+        lit(" after");
+        ok = ReadFile(one, asks[1].data, 4, &count, &asks[1].over);
+        say("lit.read waits", ok, GetLastError());
+        end();
+        lit(" after");
+        CancelIo(one);
+        lit("lit.cancelled");
+        shut(two);
+        shut(one);
+    }
+}
+
+/* 完了ポートに結んだ端の合図と、イベントの無い OVERLAPPED。 */
+static void bound(void) {
+    HANDLE one = serving(0, 16);
+    HANDLE two = client(N, READ_WRITE, 0);
+    HANDLE wrong;
+    DWORD count;
+    BOOL ok;
+    put("== bound\r\n");
+    watched = one;
+    port = CreateIoCompletionPort(one, NULL, 7, 1);
+    SetLastError(MARK);
+    wrong = CreateIoCompletionPort(two, port, 8, 0);
+    say("bound.sync", wrong != NULL, GetLastError());
+    end();
+    SetLastError(MARK);
+    wrong = CreateIoCompletionPort(one, port, 8, 0);
+    say("bound.twice", wrong != NULL, GetLastError());
+    end();
+    wr("bound.write", one, "abc");
+    take("bound.write packet");
+    lit(" handle");
+    wr("bound.other end writes", two, "abcdef");
+    rd("bound.read", one, 2);
+    take("bound.read packet");
+    lit(" handle");
+    ready(&asks[1], one, 4);
+    CloseHandle(asks[1].over.event);
+    asks[1].over.event = NULL;
+    ok = ReadFile(one, asks[1].data, 2, &count, &asks[1].over);
+    say("bound.read without event", ok, GetLastError());
+    end();
+    lit(" handle");
+    take("bound.read without event packet");
+    ok = SetFileCompletionNotificationModes(one, 2);
+    say("bound.skip handle", ok, 0);
+    end();
+    ok = ReadFile(one, asks[1].data, 1, &count, &asks[1].over);
+    say("bound.read quiet", ok, GetLastError());
+    end();
+    lit(" handle");
+    take("bound.read quiet packet");
+    act("bound.connect", CONNECT, one);
+    act("bound.disconnect", DISCONNECT, one);
+    act("bound.connect waits", CONNECT, one);
+    take("bound.nothing");
+    shut(two);
+    two = client(N, READ_WRITE, 0);
+    take("bound.plain connect");
+    /* 結んだ端のメッセージの読み残し。 */
+    shut(two);
+    shut(one);
+    CloseHandle(port);
+    one = serving(MESSAGE | READ_MESSAGE, 16);
+    two = client(N, READ_WRITE, 0);
+    port = CreateIoCompletionPort(one, NULL, 7, 1);
+    wr("bound.message", two, "abcdef");
+    reading("bound.short", &asks[2], one, 4);
+    take("bound.short packet");
+    SetFileCompletionNotificationModes(one, 1);
+    reading("bound.shorter", &asks[2], one, 1);
+    take("bound.shorter packet");
+    reading("bound.rest", &asks[2], one, 1);
+    take("bound.rest packet");
+    trading("bound.trade", &asks[3], one, "q", 4);
+    rd("bound.trade read", two, 4);
+    wr("bound.trade write", two, "r");
+    take("bound.trade packet");
+    wr("bound.trade unread", two, "s");
+    trading("bound.trade busy", &asks[3], one, "q", 4);
+    take("bound.trade busy packet");
+    shut(two);
+    shut(one);
+    CloseHandle(port);
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     connecting();
@@ -509,5 +689,8 @@ void entry(void) {
     errors();
     trades();
     ports();
+    signals(0);
+    signals(ASYNC);
+    bound();
     ExitProcess(42);
 }
