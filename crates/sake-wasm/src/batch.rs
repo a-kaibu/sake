@@ -61,26 +61,36 @@ impl Batch {
             return None;
         }
         // 関数・export・コードの節は、どれも要素の数で始まる。
-        let [mut functions, mut exports, mut code] = [(); 3].map(|()| Vec::new());
+        let [mut functions, mut exports] = [(); 2].map(|()| Vec::new());
         let elements = u64::try_from(count).ok()?;
-        for section in [&mut functions, &mut exports, &mut code] {
+        for section in [&mut functions, &mut exports] {
             unsigned(section, elements);
         }
-        for (index, part) in parts.iter().enumerate() {
+        let count_len = functions.len();
+        for index in 0..count {
             unsigned(&mut functions, first.ty);
             let name = export_name(index);
             unsigned(&mut exports, u64::try_from(name.len()).ok()?);
             exports.extend_from_slice(name.as_bytes());
             exports.push(FUNC_EXPORT);
             unsigned(&mut exports, first.run.checked_add(u64::try_from(index).ok()?)?);
-            code.extend_from_slice(part.body);
         }
         let mut bytes = Vec::with_capacity(modules.iter().map(|module| module.len()).sum());
         bytes.extend_from_slice(&MAGIC);
-        for (id, body) in [(TYPES, first.types), (IMPORTS, first.imports), (FUNCTIONS, &functions), (EXPORTS, &exports), (CODE, &code)] {
+        for (id, body) in [(TYPES, first.types), (IMPORTS, first.imports), (FUNCTIONS, &functions), (EXPORTS, &exports)] {
             bytes.push(id);
             unsigned(&mut bytes, u64::try_from(body.len()).ok()?);
             bytes.extend_from_slice(body);
+        }
+        // The code section has the same element-count prefix as the
+        // function section. Its size is that prefix plus all validated
+        // function bodies, which can be copied directly into the module.
+        let code_len = parts.iter().try_fold(count_len, |size, part| size.checked_add(part.body.len()))?;
+        bytes.push(CODE);
+        unsigned(&mut bytes, u64::try_from(code_len).ok()?);
+        unsigned(&mut bytes, elements);
+        for part in &parts {
+            bytes.extend_from_slice(part.body);
         }
         Some(Batch { bytes, count })
     }
