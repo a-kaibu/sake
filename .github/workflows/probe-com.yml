@@ -15,36 +15,37 @@ jobs:
         shell: bash
         run: |
           base64 -d <<'B64' | gunzip > varspot.exe
-          H4sIALAVK2sC/+1ae3ATxxnfk4QtG1mSGxkM4xBBlYRJqUdP61GMDyobOjW2iTHQPAwKlmtTY7uyFNPUKSKyMxxCLaFu6zYMbQaapE1IoTyd8LB5hNIJrzBA
-          SGeYwLQTY0ohU2AwNb5+K+mks7w6HcF/dFJ2Zu/2fvd9336v/XZPo7nPrEAUQkiGhjcapW4roCsfe1+JdmQcn7yHKj0+eX5dfYu22dP0fY9ruXapq7Gxyat9
-          wa31+Bq19Y1aZ3mldnlTjTtfh1BFMUKllAzRz+Rt4+R9hiTUWEqJkAIeJkZBdbRzWuGxBKG0KMLd0ZK4EVJEd4QJ1VEB6rgorilMCE0XMq4CIS845oYRoTwk
-          vq0FuU6B9/le9wov3I9kRhVSjHS+FqzJ99S4vC6EzJoIgMYlGBDxBp0fIUMaWTRo4Bv0xAi6nnyPu6FpacQmbFuYbuoIulnoYfu/alWVCxcE/lm67Bab02mi
-          0SYFTSPD7dBzuumMaUHlMnXdcSONKticDfAy1KabFpLdwmyhtX6kpRFTqssLtfs1eOjU5R516sKpzHh1WuZCcL4ur28TLFBmAIa5fV0wBAp5FsrOhrtiyhST
-          Ce5qBFPCXdPaCu/HyOFJCjK6sSQDO5u5caavo8ernB3olQVYue/6ATm8COaogS6k2DfIspiGOX6mL/CZiun19y5cfcR/XB+4k6nadUS164Jq1ier7rIg0Te2
-          rz6D41z9Gw1cZzHhh3LmSqB3MMBSrbtipDNipKFZ1CZ8//AVzJIf0et2SbBNJ2Pununv+NirLMG6DYFu+7FuIcVOrFUJcxe06mdOY5XOYpXugkpnwyp9Whie
-          JrPvPDC8EVaoC0unwzOVRfQZolr31n0M07E5Xdj74LoAm+ZTVsBIDyHZC+DVr0We4OKsYDX7miFazBE2Z50pHBFdMAsLXDUQtaoOpotAoZlRq1bheQtj3u6P
-          WDTc2zE/9zMnzvQHLquEjZKQjCpnvog6uTtYqpMFvqAyrqg6nTqp4RrH99f0KN+HfsynjTAyDbqpqt0NDZmc5zkdk3i9nzkpQsfqdKLjB6KO764NtOmmy1Wd
-          vVNKdVL8MA2pOg+2nwbdp/oUgQFJqJ5SvTILZuQkKjiJoQoqkldRM1S723TymPJ3IumcRPk74hL5d2nERI4nTjyRfWnkRNZio+TyYINO7Xsp+PJgTEEROZ3S
-          u3hbHu6LiJtjCjKnWndceQ8Er7qHl7/PvL1l/yDPmQfGkAWs2YjrUQlzynf2qmdUE2LumGQqD8RVjnn1sTFJvBrWCWqDZrRcuVMmWCG6YS7dKhaXCVV7J4jn
-          +F6WkdNx8uhm4jhZoiMiGRmP9MHW7duz9g/xgntZSjBpzcZrOLK+T/sOwWu8AVUGLYehjLHn8L6zkD0XhN2FhqImC9xJD8IOo+roGgBNA0MvqjrcMOq+CAL6
-          sBHLnmJz1gJrxVGZDu9Hhp45/jaKQiGa8t1mLi9DT1fMYy14q4tsbIsOLVzAnGdOzGNz/gKPql3ptUxasFzdccz7KPDCSpkpCTPfAr6czbi2lsjXpF+dNF3p
-          U6p2l1O1TJkkWC5jymTBcgVTJg+Wy5kyxXSlN+toicTprKqqPVqSVltbvfgQ3m9BeU1CYT4pIRdm7ZpqGee2dyRRt0HIc0NzKCYr7sOYoFeTCCoKFhmuFYdj
-          z6VlMQ78PQj8vkjgt+DAF0NaiqnxkySEGM6N1Ph7OC2duryj4RPGHgmN/NWLn33+oAJx1rMl8gQHnKBSO+CPFJfSSYxnkgj5RvAn8lG1XkultF4TpOVhq2Vx
-          q8sSrf4EpbZ6B0ph9c+TCPnmaFv9FLofqxdU8PZyxFuJe3IwgJfTTcNt5tKCeRV1mIS/IBkLZg0cllUfYh9/GxeBx3vC1z3h67vh69bwdQdcP3rYvmyT8r4F
-          0qN3SQqMXZkcyybw8jGOZyyflx0pj0LctzyfLjILCdMQ5tUQ5tXw+KCzybDhn+RaeiTWU5SIAfvKZNiYGCKL/bQSx+4UJWIsez2mCwlL483R5Uj4LQT/VPDk
-          SIyjkxD8QsJSzcFhJNtIdKR4cLFCbf+gkYAuHB29vmRm+KeiJJiSivNOiN6VlD+GqWLYSDrSvPKE7+XVcMYQi5HkPUjj8r6qKm47CRPbsnm8rQLMGt6aFJpD
-          xpPHrQ9SI+ULqZFyiNTSRcrj58EEAUxsE5sHYhupJlICecC3nZTPYnklRF8R1hGJLlI3Yy0ZlkaosSQsk6CfVCSmEkmnJmCJcVtnpIm8JLpMkXQqkTqTeEnY
-          I8OhcCKTsFS8nO+lhP03h5BLYvUj8ZL2MrHyxO6NpHiQ6MT6PoOQ9xki6kEyO6gUNRYJrF+STzWE9a1JkfdSgTokGbanpCfFhGoYpmPZ9Afee0Z7D5CIrBHZ
-          D1CHSHVcmuJ8KiRP6HzFr52k84ZU4FxHqsVczUj0gVSAV5Pi7KgtS372TqFLjJeknxAdX56YmtNFWKubCdh7Iukwlp1iLSerG5g31XcFRdq7/YTvMjZ5vVIR
-          MEpkrcsQyUuJrJOUwDmRHzf0AHOIOa+tu4/zmtizSpbIc1iuSDqd4Jn6xkpSraMEMB4vS/g2XUmYoyjxzB9NwJUErIjw7ZyUjqRfAh07vN7fv73pBNvGpajP
-          XBzG87ABQv3j6B4RSUfaA3J457Khkbx+NPK3DJYVoJOk2I+EeKWE8ySJN03gTMOX98ZEGr0FfQv07dC7oR+AbkT5yALvXegFtBTutTBqQC3IDeP5yIN84dHX
-          Yfw0qkLFMEKoeTyNGnNpVDOBRi2u5W70osvT0tzkdWhbvC6PNyszDrgba7Jiy5X7z0nC3ynQHFN8PNEc+S/HEh72JGCbTeRacArwi9D/BX0IutIcy11/CPrP
-          oP8a+uvQN0DfAv230KGO+uVR/4yGDISKV9R7KzxNS90tLfA02+0tdbV4iz2eJg+KPFd6a+a4GmsasENRZcL7hZ56r7ukHl7+wO1pdDeYjPk1DQ2oqcHt8nmj
-          Dw/bV6fthf3OleJ88rB9hRsUQQUEf6xerZ+sn6p36Iv1Af1r+m79v/UDemSYZHjCMM3QblhjWGd40/CB4aThvOGS4aZh0CAxfs+42Og2vmb8lXGj8Z5Rasow
-          lZsWmapNe00HTcdMn5uum26ZnjXXmJeZXzFvMP/e/I55m1lpGW951FJoKbZ81/Km5V3Lny0XLZ9brllKCsoK5hf8qGBlQUdBsGBjwUcFFwr+U0BZ1VaT9SVr
-          yPoL6+vWrdZ91kPWc9aL1r9bC23ftn3H9mPbT22/tG2wbbO9b+uxnbH9zXbJ9i37TPts+w/t7fa19vX2t+xb7bvsx+yn7eftBofVUeh43rHU4XW86ljrWO/o
-          cmxy/MHxJ8dOxweOXgf+nx0+/elNTrCj1LLEkmulrXXWzdY91ptWp22RrdP2tk1rf87ebJcX5hXqC52Fiwo7C9tn9M0YnKEuQvrIfwWbjV7jCmOb0W9sN+41
-          9hgPG1FYMP6rH6b5X2r/BeeKlVAAKgAA
+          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
+          PdrjWsQKxn/9wzTfZPsfSK5niwAqAAA=
           B64
           set +e
           timeout 60 ./varspot.exe < /dev/null > varspot.txt
@@ -53,53 +54,53 @@ jobs:
           echo BEGIN-varspot
           gzip -9c varspot.txt | base64 -w 4000
           echo END-varspot
-      - name: varkinds
+      - name: vardecs
         if: always()
         shell: bash
         run: |
-          base64 -d <<'B64' | gunzip > varkinds.exe
-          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
+          base64 -d <<'B64' | gunzip > vardecs.exe
+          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
           B64
           set +e
-          timeout 60 ./varkinds.exe < /dev/null > varkinds.txt
+          timeout 60 ./vardecs.exe < /dev/null > vardecs.txt
           echo "exit=$?"
-          sha256sum varkinds.txt
-          echo BEGIN-varkinds
-          gzip -9c varkinds.txt | base64 -w 4000
-          echo END-varkinds
+          sha256sum vardecs.txt
+          echo BEGIN-vardecs
+          gzip -9c vardecs.txt | base64 -w 4000
+          echo END-vardecs
