@@ -9,6 +9,7 @@ pub mod input;
 pub mod page;
 #[cfg(kani)]
 mod proofs;
+pub mod scenes;
 pub mod virtual_time;
 
 pub use self::page::{Browser, Page, PagePlace, PageView};
@@ -531,6 +532,19 @@ pub trait Transfers {
     /// - 後: 要求のどれかが終端したか、`until` が来た (既に終端した要求があればすぐ戻る)
     /// - 変える: self
     fn await_ready(&mut self, until: Option<Instant>);
+}
+
+/// 受けた時点で要求が終端するホストの [`Transfers::await_ready`]: 待っている終端 `ready` があればすぐ戻り、無ければ `until` まで眠る。
+///
+/// # 契約
+/// - 後: `ready` が `Idle` で `until` があれば `clock` は `until` まで眠った。他は何もしない @test(a_native_wait_without_requests_sleeps_until_the_limit)
+/// - 変える: clock
+pub fn await_settled(clock: &mut impl Clock, ready: Ready, until: Option<Instant>) {
+    if ready == Ready::Idle
+        && let Some(until) = until
+    {
+        clock.sleep_until(until);
+    }
 }
 
 /// 記憶域の全体 (名前空間と読み書き)。

@@ -759,6 +759,7 @@ dependencies = [
  "sake",
  "sake-cpu",
  "sake-guestmem",
+ "sake-host-native",
  "sake-isa",
  "sake-jit",
  "sake-linux",

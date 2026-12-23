@@ -5,8 +5,11 @@ use std::collections::VecDeque;
 
 use kome::{HostError, Instant, InstanceId, IoId, IoOutcome};
 use sake::text::Wtf8;
-use sake::host::{Browser, Page, Change, Clock, WallClock, Work, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use sake::host::{await_settled, Browser, Page, Change, Clock, WallClock, Work, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 
+use sake::host::bench::Driver;
+use sake::host::scenes::Scenes;
+use sake::host::virtual_time::VirtualTime;
 use sake_linux::input;
 
 use crate::imports;
@@ -16,8 +19,19 @@ use crate::imports;
 pub struct JsHost {
     finished: VecDeque<Finished>,
     runs: Runs,
-    /// ベンチの台本の駆動 (node/run.mjs の --bench)。無ければ入力の機器が無い。
-    bench: Option<sake::host::bench::Driver>,
+    device: Device,
+}
+
+/// 入力の機器。
+#[derive(Debug, Default)]
+enum Device {
+    /// 無い。
+    #[default]
+    Absent,
+    /// ベンチの台本の駆動 (node/run.mjs の --bench)。
+    Bench(Driver),
+    /// 体験版の場面の台本の駆動 (node/stage.mjs)。台本の期限は仮想の時刻なので、時計も仮想にする (実時間では待たない)。
+    Scenes(Box<Scenes>, VirtualTime),
 }
 
 /// 初めに全て届いている標準入力 (まだ読んでいない残りは `at` から後ろ) と、JavaScript の乱数。
@@ -111,7 +125,40 @@ impl JsHost {
     /// - 後: ゲストの書く `BENCH-WAIT` の行に答えてクリックを入力として返すホスト @test(the_node_bench_driver_clicks_through_a_wait)
     #[must_use]
     pub fn with_bench() -> JsHost {
-        JsHost { bench: Some(sake::host::bench::Driver::default()), ..JsHost::default() }
+        JsHost { device: Device::Bench(Driver::default()), ..JsHost::default() }
+    }
+
+    /// 体験版の場面の台本の駆動 `scenes` を入力の機器にし、時計を仮想の時刻 ([`VirtualTime`]) にしたホスト。
+    ///
+    /// # 契約
+    /// - 後: 見せた画面を `scenes` に渡し、その操作を入力として返し、台本が終われば止まるホスト。時刻は 0 から、した仕事と眠りでだけ進む @test(a_scene_program_on_node_reports_the_same_as_the_native_host)
+    #[must_use]
+    pub fn with_scenes(scenes: Scenes) -> JsHost {
+        JsHost { device: Device::Scenes(Box::new(scenes), VirtualTime::ZERO), ..JsHost::default() }
+    }
+
+    /// 場面の台本の駆動。
+    ///
+    /// # 契約
+    /// - 拒む: 入力の機器が場面の台本でなければ `None`
+    /// - 後: 場面の台本の駆動 @test(a_scene_program_on_node_reports_the_same_as_the_native_host)
+    #[must_use]
+    pub const fn scenes(&self) -> Option<&Scenes> {
+        match &self.device {
+            Device::Scenes(scenes, _) => Some(scenes),
+            Device::Absent | Device::Bench(_) => None,
+        }
+    }
+
+    /// 今の時刻。
+    ///
+    /// # 契約
+    /// - 後: 場面の台本なら仮想の時刻、他は JavaScript の単調な時計 @test(a_scene_program_on_node_reports_the_same_as_the_native_host)
+    fn time(&self) -> Instant {
+        match &self.device {
+            Device::Scenes(_, time) => time.now(),
+            Device::Absent | Device::Bench(_) => Instant::from_nanos(imports::now()),
+        }
     }
 
     /// # 契約
@@ -203,37 +250,46 @@ impl Transfers for JsHost {
     }
 
     fn await_ready(&mut self, until: Option<Instant>) {
-        if self.finished.is_empty()
-            && let Some(until) = until
-        {
-            imports::sleep_until(until.nanos());
-        }
+        let ready = self.next_ready();
+        await_settled(self, ready, until);
     }
 }
 
 impl Clock for JsHost {
     fn now(&mut self) -> Instant {
-        Instant::from_nanos(imports::now())
+        self.time()
     }
 
     fn wall(&mut self) -> WallClock {
+        if let Device::Scenes(_, time) = &self.device {
+            return time.wall();
+        }
         let (utc, bias) = imports::wall();
         WallClock { utc, bias }
     }
 
     fn sleep_until(&mut self, at: Instant) {
-        imports::sleep_until(at.nanos());
+        match &mut self.device {
+            Device::Scenes(_, time) => *time = time.slept(at),
+            Device::Absent | Device::Bench(_) => imports::sleep_until(at.nanos()),
+        }
     }
 
-    fn ran(&mut self, _work: Work) {}
+    fn ran(&mut self, work: Work) {
+        if let Device::Scenes(_, time) = &mut self.device {
+            *time = time.worked(work);
+        }
+    }
 }
 
 impl Screen for JsHost {
     // Node の実行は画面を持たない。画面はゲストへ何も返さないので、捨ててもゲストの振る舞いは
-    // 変わらない。ベンチの駆動にはクライアントの左上を伝える。
+    // 変わらない。ベンチの駆動にはクライアントの左上を、場面の台本の駆動には画面を伝える。
     fn frame(&mut self, frame: Frame) {
-        if let Some(bench) = &mut self.bench {
-            bench.frame(&frame);
+        match &mut self.device {
+            Device::Bench(bench) => bench.frame(&frame),
+            Device::Scenes(scenes, _) => scenes.frame(frame),
+            Device::Absent => {}
         }
     }
 }
@@ -251,13 +307,21 @@ impl Browser for JsHost {
 }
 
 impl Input for JsHost {
-    // Node の試験のホストの入力の機器はベンチの駆動だけ (ブラウザの入力は公開 API の接続で作る、段階 D1)。
+    // Node の試験のホストの入力の機器は台本の駆動だけ (ブラウザの入力は公開 API の接続で作る、段階 D1)。
     fn input(&mut self, now: Instant) -> Option<InputEvent> {
-        self.bench.as_mut().and_then(|bench| bench.input(now))
+        match &mut self.device {
+            Device::Bench(bench) => bench.input(now),
+            Device::Scenes(scenes, _) => scenes.input(now),
+            Device::Absent => None,
+        }
     }
 
     fn next_input(&mut self) -> Option<Instant> {
-        self.bench.as_ref().and_then(sake::host::bench::Driver::next_input)
+        match &self.device {
+            Device::Bench(bench) => bench.next_input(),
+            Device::Scenes(scenes, _) => scenes.next_input(),
+            Device::Absent => None,
+        }
     }
 }
 
@@ -267,7 +331,7 @@ impl Console for JsHost {
     #[flux_rs::spec(fn(&mut Self, Stream, &[u8]) -> Result<(), StorageError>)]
     fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError> {
         if matches!(stream, Stream::Out)
-            && let Some(bench) = self.bench.as_mut()
+            && let Device::Bench(bench) = &mut self.device
         {
             bench.write(Instant::from_nanos(imports::now()), bytes);
         }
@@ -285,7 +349,11 @@ impl Control for JsHost {
     }
 
     fn halted(&mut self) -> bool {
-        self.bench.as_ref().is_some_and(sake::host::bench::Driver::ended)
+        match &self.device {
+            Device::Bench(bench) => bench.ended(),
+            Device::Scenes(scenes, _) => scenes.ended(),
+            Device::Absent => false,
+        }
     }
 }
 

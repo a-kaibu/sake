@@ -1,4 +1,4 @@
-//! 場面の台本の駆動 (`sake_host_native::scenes`): 記録と同じ画面が動かずに見えたら着いたとし、着いた画面のウィンドウの
+//! 場面の台本の駆動 (`sake::host::scenes`): 記録と同じ画面が動かずに見えたら着いたとし、着いた画面のウィンドウの
 //! 位置へ操作を入れ、期限を過ぎれば止まる。升の色と台本の形は記録する側 (scripts/ci/trial_scenes.py) と同じ
 //! (tests/scenes/program.txt を両方が読む・書く)。
 
@@ -8,7 +8,7 @@ mod scenes {
     use proptest::prelude::*;
     use sake::host::{Button, Control, Frame, Input, InputEvent, Scan, Screen, Shown, Vk};
     use sake_host_native::NativeHost;
-    use sake_host_native::scenes::{Scenes, Stand};
+    use sake::host::scenes::{Scenes, Stand};
 
     fn at(ms: u64) -> Instant {
         Instant::from_nanos(ms.saturating_mul(1_000_000))

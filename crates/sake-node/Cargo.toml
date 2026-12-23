@@ -106,6 +106,8 @@ needless_pass_by_value = "allow"
 large_types_passed_by_value = "allow"
 
 [dev-dependencies]
+sake.workspace = true
+sake-host-native.workspace = true
 sake-meter.workspace = true
 sake-testkit.workspace = true
 
