@@ -77,10 +77,7 @@ impl Tile {
         let (depth, cells) = match device.format {
             Format::Mono => (Depth::Indexed1, Cells::Mono(device.pixels.iter().map(|pixel| *pixel == device::WHITE).collect())),
             Format::Screen => {
-                let mut words = Vec::with_capacity(device.pixels.len());
-                for (index, color) in device.pixels.iter().enumerate() {
-                    words.push(u32::from_le_bytes([color.blue, color.green, color.red, device.spare_of(index)]));
-                }
+                let words = device.every_raw();
                 let white = white_of(Depth::Rgb32, &[]);
                 let whites = words.iter().map(|word| Some(*word) == white).collect();
                 (Depth::Rgb32, Cells::Color(Painting { words, whites }))
