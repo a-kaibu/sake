@@ -7,6 +7,9 @@
 #[path = "common/behaviors.rs"]
 mod behaviors;
 #[cfg(test)]
+#[path = "common/directshow.rs"]
+mod directshow;
+#[cfg(test)]
 #[path = "common/listed.rs"]
 mod listed;
 #[cfg(test)]
@@ -21,12 +24,12 @@ use self::listed::{cached_matches_japanese_windows, matches_japanese_windows, ma
 #[cfg(test)]
 use self::regressions::REGRESSIONS;
 
-/// 日本語版 Windows 実機の出力のあるゲストは、どれも下の試験のどれかで比べる (このファイルと表の元のゲストの試験に呼び出しがあるかを見る。名前の並びを別に持たない)。
+/// 日本語版 Windows 実機の出力のあるゲストは、どれも下の試験のどれかで比べる (このファイルと DirectShow と表の元のゲストの試験に呼び出しがあるかを見る。名前の並びを別に持たない)。
 #[test]
 fn every_japanese_golden_has_a_test() {
     for (name, _) in sake_testkit::JAPANESE_GOLDENS {
         let compared = format!("matches_japanese_windows(\"{name}\"");
-        assert!([include_str!("guests.rs"), include_str!("dwfallmap.rs")].iter().any(|tests| tests.contains(&compared)), "{name} の ja-golden を比べる試験が無い");
+        assert!([include_str!("guests.rs"), include_str!("common/directshow.rs"), include_str!("dwfallmap.rs")].iter().any(|tests| tests.contains(&compared)), "{name} の ja-golden を比べる試験が無い");
     }
 }
 
@@ -684,15 +687,6 @@ fn earlier_failing_behaviors_match_windows() {
     }
 }
 
-/// 一覧の `index` 番目のゲストが、無作為な 8 通りの振る舞いを `fit` で合わせたホストで実機と同じに動く (性質試験の仕掛けはゲストの数だけ作らず、ここで一度だけ作る)。
-#[cfg(test)]
-fn any_working_host_matches_windows(index: usize, fit: fn(sake_host_fake::Behavior) -> sake_host_fake::Behavior) {
-    use proptest::prelude::*;
-    proptest!(ProptestConfig { cases: 8, ..ProptestConfig::default() }, |(behavior in behaviors::behaviors())| {
-        prop_assert_eq!(matches_windows(index, fit(behavior)), Ok(()));
-    });
-}
-
 /// ゲストごとの試験のモジュール。振る舞いの性質試験は、guest/guests.toml の behaviors の通りに作る。
 #[cfg(test)]
 macro_rules! scenarios {
@@ -713,7 +707,7 @@ macro_rules! scenarios {
             /// どの振る舞いのホストでも、標準出力と終了コードは同じ。
             #[test]
             fn any_working_host_matches_windows() {
-                super::any_working_host_matches_windows($index, |$given| $used);
+                super::listed::any_working_host_matches_windows($index, |$given| $used);
             }
         }
     };

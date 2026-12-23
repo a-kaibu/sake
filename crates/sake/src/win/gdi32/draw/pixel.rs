@@ -165,9 +165,13 @@ pub(super) fn source_pixels(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, sourc
         for y in coord(from.top)?..coord(from.bottom)? {
             let start = crate::guest::host_len(y).saturating_mul(width);
             let cells = start.saturating_add(crate::guest::host_len(left))..start.saturating_add(crate::guest::host_len(right));
+            let outside = || state("装置のビットマップの外の帯");
+            if conversion.keeps(mix) {
+                device.raws(cells, &mut pixels).ok_or(outside())?;
+                continue;
+            }
             row.clear();
-            let colors = device.pixels.get(cells).ok_or(state("装置のビットマップの外の帯"))?;
-            row.extend((start.saturating_add(crate::guest::host_len(left))..).zip(colors).map(|(at, color)| u32::from_le_bytes([color.blue, color.green, color.red, device.spare_of(at)])));
+            device.raws(cells, &mut row).ok_or(outside())?;
             conversion.mixed(mix, &row, &mut pixels)?;
         }
         return Ok(pixels);
@@ -239,6 +243,17 @@ impl<'a> Conversion<'a> {
     pub(super) fn of_memory(api: &'static str, from: (Depth, &'a [Quad]), to: (Depth, &'a [Quad]), placing: Placing) -> Conversion<'a> {
         let same = from.0 == to.0 && from.0.masks().is_some();
         Conversion { api, from, to, outside: Some(device::BLACK), placing, seen: if same { Vec::new() } else { vec![None; SEEN] } }
+    }
+
+    /// 混ぜ方 `mix` で、生の値をそのまま写す変換か。
+    ///
+    /// # 契約
+    /// - 後: 真なら [`Conversion::mixed`] はどの値も変えない
+    ///
+    /// 篩型で絞らない: 整数を受け取らない
+    #[flux_rs::spec(fn(&Self, Mix) -> bool)]
+    pub(super) fn keeps(&self, mix: Mix) -> bool {
+        mix == Mix::Same && self.seen.is_empty()
     }
 
     /// 生の値の並び `raws` を変えて `out` の後ろに足す。

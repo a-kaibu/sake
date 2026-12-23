@@ -3,7 +3,7 @@
 //! 一緒に読み込まれる DLL の初期化が残す値なので、先に読み込まれている DLL で変わる。808 で、35 個の DLL の全ての二つの組を、新しい
 //! プロセスで順に読み込んで測った (guest/loadpairs.golden)。後から足した七つも、その 35 個との組を同じに測った
 //! (guest/loaddx.golden)。d2d1 と dwrite も同じ (guest/loadd2d.golden)。d3dcompiler_47 (guest/loadd3dc.golden)、d3d12 (guest/loadd12set.golden)、x3daudio1_7・xaudio2_8・
-//! xaudio2_9 (guest/loadaudio.golden)、msimg32 (guest/loadimg.golden)、crypt32・imagehlp・rpcrt4 (guest/loadnet.golden)、dnsapi
+//! xaudio2_9 (guest/loadaudio.golden)、msimg32 (guest/loadimg.golden)、windowscodecs (guest/loadwic.golden)、crypt32・imagehlp・rpcrt4 (guest/loadnet.golden)、dnsapi
 //! (guest/loaddns.golden)、comdlg32 (guest/loadcdlg.golden)、opengl32 (guest/loadgl.golden) は CI の Windows で同じに測った。
 //!
 //! 遅れて読み込む関数の「初めての呼び出しだけが変える最後のエラー」も、この値で決まる (guest/delaymods.golden): 要る DLL が先に
@@ -95,7 +95,7 @@ impl Witness {
 /// `dll` を読み込んだ後の最後のエラーの決まり方。
 ///
 /// # 契約
-/// - 後: 808 で測った決まり方。kernel32 はどのプロセスにもあるので変えない @test(sake::guests loadpairs::the_default_host_matches_windows) @test(sake::guests loadd2d::the_default_host_matches_windows) @test(sake::guests loadcdlg::the_default_host_matches_windows) @test(sake::guests loadd3dc::the_default_host_matches_windows) @test(sake::guests loadd12set::the_default_host_matches_windows) @test(sake::guests loadimg::the_default_host_matches_windows) @test(sake::guests loadaudio::the_default_host_matches_windows) @test(sake::guests loadnet::the_default_host_matches_windows) @test(sake::guests loaddns::the_default_host_matches_windows) @test(sake::guests smallload::the_default_host_matches_windows) @test(sake::guests xinput::the_default_host_matches_windows) @test(sake::guests xinputoff::the_default_host_matches_windows) @test(sake::guests loadgl::the_default_host_matches_windows)
+/// - 後: 808 で測った決まり方。kernel32 はどのプロセスにもあるので変えない @test(sake::guests loadpairs::the_default_host_matches_windows) @test(sake::guests loadd2d::the_default_host_matches_windows) @test(sake::guests loadcdlg::the_default_host_matches_windows) @test(sake::guests loadwic::the_default_host_matches_windows) @test(sake::guests loadd3dc::the_default_host_matches_windows) @test(sake::guests loadd12set::the_default_host_matches_windows) @test(sake::guests loadimg::the_default_host_matches_windows) @test(sake::guests loadaudio::the_default_host_matches_windows) @test(sake::guests loadnet::the_default_host_matches_windows) @test(sake::guests loaddns::the_default_host_matches_windows) @test(sake::guests smallload::the_default_host_matches_windows) @test(sake::guests xinput::the_default_host_matches_windows) @test(sake::guests xinputoff::the_default_host_matches_windows) @test(sake::guests loadgl::the_default_host_matches_windows)
 const fn rule(dll: Dll) -> Left {
     match dll {
         Dll::Advapi32
@@ -126,6 +126,7 @@ const fn rule(dll: Dll) -> Left {
         | Dll::Msacm32
         | Dll::Quartz
         | Dll::Uxtheme
+        | Dll::Windowscodecs
         | Dll::Winmm
         | Dll::Xaudio2_9
         | Dll::Xinput1_3 => Left::Always(WinError::SUCCESS),

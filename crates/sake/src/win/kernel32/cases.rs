@@ -265,6 +265,7 @@ cases! {
         SnapshotFlags = "CreateToolhelp32Snapshot の TH32CS_SNAPPROCESS・TH32CS_INHERIT の他の旗",
         SnapshotSizeAndHandle = "小さい dwSize と、写しでないハンドルが重なった Process32First・Process32Next",
         SortKeyTargetTooSmall = "キーが収まらないか 0 以下の LCMapStringA の先の大きさ",
+        StreamBlockUnavailable = "流れのブロックを伸ばすメモリが無い",
         SurrogateIn932Table = "932 の表のサロゲート",
         ThreadEndedInDllMain = "DllMain の途中で終わったスレッド (ローダの錠が空かない)",
         TempPathEmptyValue = "GetTempPathA が読む空の環境変数",

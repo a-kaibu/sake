@@ -100,3 +100,11 @@ fn the_supplied_fonts_are_the_installed_families() {
     assert_eq!(expected.len(), 5);
     assert_eq!(shown, Ok(expected));
 }
+
+/// 一覧の `index` 番目のゲストが、無作為な 8 通りの振る舞いを `fit` で合わせたホストで実機と同じに動く (性質試験の仕掛けはゲストの数だけ作らず、ここで一度だけ作る)。
+pub fn any_working_host_matches_windows(index: usize, fit: fn(sake_host_fake::Behavior) -> sake_host_fake::Behavior) {
+    use proptest::prelude::*;
+    proptest!(ProptestConfig { cases: 8, ..ProptestConfig::default() }, |(behavior in super::behaviors::behaviors())| {
+        prop_assert_eq!(matches_windows(index, fit(behavior)), Ok(()));
+    });
+}

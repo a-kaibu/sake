@@ -148,17 +148,23 @@ struct Carried {
 /// 入力でないメッセージ: 付け足しの値は 0 (guest/rawmsg.golden の extra.noremove・extra.remove・extra.timer)。
 const PLAIN: Carried = Carried { extra: 0, raw: None };
 
-/// メッセージ `message` を渡した後で、最後のエラーを 0 にするか。Windows 実機 (guest/charmsg.golden): 四つの関数のどれも、WM_CHAR を
-/// 取り除いたときだけ 0 にし、残して見たときと他のメッセージでは変えない (ウィンドウの文字種は関わらない)。
+/// RegisterWindowMessage の返す番号の最も小さいもの。
+const FIRST_REGISTERED: u32 = 0xC000;
+/// RegisterWindowMessage の返す番号の最も大きいもの。
+const LAST_REGISTERED: u32 = 0xFFFF;
+
+/// メッセージ `message` を渡した後で、最後のエラーを 0 にするか。Windows 実機 (guest/charmsg.golden・guest/takeerr.golden): 四つの関数の
+/// どれも、WM_CHAR か、RegisterWindowMessage の番号のメッセージを取り除いたときだけ 0 にし、残して見たときと他のメッセージでは変えない
+/// (ウィンドウの文字種も、ウィンドウ宛てかスレッド宛てかも関わらない)。
 ///
 /// # 契約
-/// - 後: 取り除いた WM_CHAR なら真 @kani(user_removed_char) @test(sake::guests charmsg::the_default_host_matches_windows)
+/// - 後: 取り除いた WM_CHAR か登録したメッセージなら真 @kani(user_removed_char) @test(sake::guests charmsg::the_default_host_matches_windows) @test(sake::guests takeerr::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 #[must_use]
 #[flux_rs::spec(fn(u32, bool) -> bool)]
 pub(super) const fn clears_error(message: u32, removed: bool) -> bool {
-    message == super::input::api::WM_CHAR && removed
+    removed && matches!(message, super::input::api::WM_CHAR | FIRST_REGISTERED..=LAST_REGISTERED)
 }
 
 /// 取り出したメッセージを書いて返す。書けなければ例外。

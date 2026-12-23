@@ -814,6 +814,11 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - ENUM_REGISTRY_SETTINGS は ENUM_CURRENT_SETTINGS と同じ値。装置名は `\\.\DISPLAY1` (大文字と小文字は同じ) が NULL と同じ
 - 無い装置名・空の名前・`DISPLAY1`・終わりを越えた番号は FALSE で、最後のエラーを変えず、dmSize (124) と dmDriverExtra (0) だけを書く
 
+## 登録したメッセージの取り出しと最後のエラー (guest/takeerr.golden、808、2026-12-22、3 回同じ、体験版 47d8)
+
+- 番号が 0xC000 から 0xFFFF の投函を取り除く (PM_REMOVE か GetMessage。A も W も、ウィンドウ宛てもスレッド宛ても) と、最後のエラーは 0 になる。
+  覗くだけ、配るだけ、他の番号では変わらない。
+
 ## 米国の配列のキーの名前・字を打つキー・VK_PACKET (guest/keynames・keypacket.golden、CI の Windows、2026-12-22)
 
 - MapVirtualKey の A・W・Ex は同じ答え。種類 2 で文字の無いキーと、5 以上の種類は、最後のエラーを ERROR_INVALID_PARAMETER にする。種類 0・1・3・4 は対応が無くても最後のエラーを変えない。
@@ -926,6 +931,13 @@ golden には入れていない (他のプロセスに最後のエラーを書�
 - CI の実機 (Windows Server 2025) も同じ。前面を取れないので、親を壊すときの非活性の列 (WM_NCACTIVATE から WM_KILLFOCUS) だけが来ない
   (scripts/ci/windows-2025/childshow.diff・childlate.diff。ownedform・ownedtool も同じ理由の差)。
 - WS_VISIBLE の作成は WM_PARENTNOTIFY の後に見せる順、見える子の破棄は WM_PARENTNOTIFY の後に隠す順、その後に WM_DESTROY・WM_NCDESTROY。
+
+## 送られたメッセージだけの待ちと GetQueueStatus (guest/sendwait.golden、808、2026-12-22、3 回同じ、体験版 47d8)
+
+- MsgWaitForMultipleObjects の待つ種類 QS_SENDMESSAGE (0x40) と、QS_POSTMESSAGE を足した 0x48 は、別のスレッドから送られたメッセージで解ける。投函では
+  QS_POSTMESSAGE を含むときだけ解け、待つ種類に無い描き直しとタイマでは解けない。
+- GetQueueStatus の上の語は、尋ねた種類のうち今あるもの、下の語は最後に尋ねた後に入ったもの。
+- 無いスレッドへの PostThreadMessageA は FALSE で、最後のエラーは 0x5A4。
 
 ## 道具のポップアップと有効にせずに見せる SetWindowPos (guest/toolpopup.golden、808、2026-12-21、体験版 b502)
 

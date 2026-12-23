@@ -102,6 +102,16 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-image]
+about = "絵の画素: 形式・形式の間の変換・パレット・切り抜きと向きの変換。Windows の WIC と同じ画素を出す純粋な計算"
+dependencies = ["flux-rs"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-macho]
 about = "Mac の実行ファイル (Mach-O、x86-64) の読み込み: バイト列から、始めるときのメモリ・入口・スタックを決める純粋な計算"
 dependencies = ["flux-rs", "sake-guestmem"]
@@ -166,7 +176,7 @@ process_globals = []
 # (構造レビュー 86fb192 P1-6)。sake が翻訳器を引くと Node の Wasm にも翻訳器の型が入る。
 [component.sake]
 about = "Windows Personality、ローダ、実行統括、ホストの境界"
-dependencies = ["flux-rs", "kome", "libm", "md-5", "sake-cpu", "sake-crt", "sake-gl", "sake-guestmem", "sake-isa", "sake-meter", "sake-mpeg1", "sake-win16", "sake-win64", "sake-x64", "sha1", "sha2"]
+dependencies = ["flux-rs", "kome", "libm", "md-5", "sake-cpu", "sake-crt", "sake-gl", "sake-guestmem", "sake-image", "sake-isa", "sake-meter", "sake-mpeg1", "sake-win16", "sake-win64", "sake-x64", "sha1", "sha2"]
 optional = ["linkme", "proptest", "sake-testkit", "sake-unit-macros"]
 unsafe = false
 host_io = ["build.rs"]

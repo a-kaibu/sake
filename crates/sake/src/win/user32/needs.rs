@@ -14,6 +14,7 @@ use crate::win::gdi32::regions::{Mode, combine_scanline};
 use crate::win::gdi32::surface::{Area, Region};
 use crate::win::abi::{self, Guest};
 use crate::win::kernel32::global;
+use crate::win::ole32::flow;
 
 use super::{Hwnd, User};
 
@@ -454,21 +455,20 @@ pub(super) fn ime_detached(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> bool {
     ctx.view().imm32.detached(hwnd)
 }
 
-/// 流れ `stream` (CreateStreamOnHGlobal) の中身の場所と大きさ。sake の流れは読み書きも位置の移動も持たないので、位置はいつも先頭。
+/// 流れ `stream` の、位置から終わりまでのバイト (ole32 の流れの表)。
 ///
 /// # 契約
-/// - 拒む: CreateStreamOnHGlobal の流れでなければ `None`。中身の無いブロックは `End`
-/// - 後: 流れのブロックの中身の場所と頼まれた大きさ @test(sake::webpage the_page_follows_its_window)
+/// - 拒む: ole32 の [`flow::rest`] の拒むものは `End`
+/// - 後: CreateStreamOnHGlobal の流れなら位置から終わりまでのバイトで、位置は終わりへ進む。他は None @test(sake::webpage the_page_follows_its_window)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 表を引くために書き換えられる形で借りる。ゲストの状態は変えない
+/// - 失敗: 変えうる ctx — [`flow::rest`] に従う
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<Option<(u32, u32)>, End>)]
-pub(super) fn stream_contents(ctx: &mut Ctx<'_, '_, User>, api: &'static str, stream: u32) -> Result<Option<(u32, u32)>, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<Option<Vec<u8>>, End>)]
+pub(super) fn rest_of_stream(ctx: &mut Ctx<'_, '_, User>, api: &'static str, stream: u32) -> Result<Option<Vec<u8>>, End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
-    let Some(memory) = crate::win::ole32::stream::hglobal(&win.ole32, stream) else { return Ok(None) };
-    crate::win::kernel32::global::block_contents(&Ctx::new(win, env, at), api, memory).map(Some)
+    flow::rest(&mut Ctx::new(win, env, at), api, stream)
 }
 
 /// Global のブロック `handle` の中身の場所とバイト (kernel32 のブロックの表)。

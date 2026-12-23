@@ -1862,6 +1862,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "olestream"
+about = "HGLOBAL の上の流れ (CreateStreamOnHGlobal) の全ての方法と GetHGlobalFromStreamを確かめるゲスト (`guest/olestream.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "olepicpos"
+about = "流れの途中の位置からの OleLoadPictureを確かめるゲスト (`guest/olepicpos.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "olepicture"
 about = "JPEG を OleLoadPicture で読む (CreateStreamOnHGlobal・IPicture)を確かめるゲスト (`guest/olepicture.c`)。"
 golden = true
@@ -7874,4 +7886,419 @@ golden = true
 [[guest]]
 name = "imagework"
 about = "画像の並びが分け合う作業用のビットマップの大きさを問うゲスト (`guest/imagework.c`)。"
+golden = true
+
+[[guest]]
+name = "wicfactory"
+about = "WIC の工場の作り方 (CLSID・文脈・集約・最後のエラー)、作った物の IID と参照の数、初期化の前の答えのゲスト (`guest/wicfactory.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicbitmap"
+about = "IWICBitmap の作り方・CopyPixels・Lock の引数と答え、行の幅と置き場の大きさのゲスト (`guest/wicbitmap.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicpalette"
+about = "IWICPalette の全ての方法と、ビットマップと変換器のパレットのゲスト (`guest/wicpalette.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicconvert"
+about = "IWICFormatConverter の全ての形式の組と、切り抜きと向きの変換のゲスト (`guest/wicconvert.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicedge"
+about = "CopyPixels の引数の拒み方の表と、源から作るビットマップの縁のゲスト (`guest/wicedge.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicscaler"
+about = "大きさの変換の、初期化と CopyPixels の拒み方・答える形式・上に作った物が源に足す参照の数のゲスト (`guest/wicscaler.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicwrap"
+about = "CreateBitmapFromSource の三つの作り方が源を読む時と、参照・据え付け・パレットの持ち方のゲスト (`guest/wicwrap.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstream"
+about = "IWICStream の三つの初期化と全ての方法・流れ同士の重なり・ファイルの共有のゲスト (`guest/wicstream.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "exportswic"
+about = "windowscodecs.dll が export する名前を全て書くゲスト (`guest/exportswic.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
+
+[[guest]]
+name = "wicclear"
+about = "透明な色 (tRNS) を持つ PNG の、流れの位置と、読んだ形式・パレット・画素の測定のゲスト (`guest/wicclear.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wiccmyk"
+about = "windowscodecs.dll の CMYK の変換の測定: 変換器の初期化と写しの後の最後のエラー、CMYK の源の大きさの変換とパレット、三色と CMYK の間の値のゲスト (`guest/wiccmyk.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wiccomponents"
+about = "WIC に登録された部品の表 (IWICImagingFactory::CreateComponentEnumerator) の、部品の種類・CLSID と、入れ物かメタデータの形式の GUID とその短い名前の測定のゲスト (`guest/wiccomponents.c`)。"
+golden = true
+own = true
+tests = "wictables"
+measured_only = true
+codepage = 1252
+
+[[guest]]
+name = "wiccuts"
+about = "絵の後の区画を一バイトずつ短く切った GIF の測定: 無い番目の絵の答えを、数える前と後と、間の絵を通って探すときで書くゲスト (`guest/wiccuts.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicdecoder"
+about = "IWICBitmapDecoder と IWICBitmapFrameDecode の測定: 入れ物ごとの全ての方法の答え、照会、参照の数、流れの位置、範囲の外の番目、CopyPixels の拒み方の順、作り方の引数、ファイルの名前からの作り方を書くゲスト (`guest/wicdecoder.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicdither"
+about = "色の数を減らす変換の測定: 並べるディザ (1〜7) のしきい値の並び、誤差を配るディザ (8) の画素、透明度のしきい値のゲスト (`guest/wicdither.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicflat"
+about = "windowscodecs.dll の COM でない関数の測定: WICConvertBitmapSource、WICCreateImagingFactory_Proxy、メタデータの GUID と短い名前の対応 (WICMapGuidToShortName・WICMapShortNameToGuid・WICMapSchemaToName)のゲスト (`guest/wicflat.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicflaterr"
+about = "WICConvertBitmapSource が最後のエラーを 0 にする時の測定: 他の windowscodecs の関数を呼ぶ前と後で、変換の後の最後のエラーを書くゲスト (`guest/wicflaterr.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicframe"
+about = "デコーダーの絵を源にする測定: 流れの種類ごとの最後のエラーと位置、上に作った物が足す参照、二つ目からの絵、置き場の大きさの桁あふれ、GIF のデコーダーのパレットのゲスト (`guest/wicframe.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicgrays"
+about = "windowscodecs.dll の灰色の変換の測定: 8 ビット以下の灰色どうしの段の分け方と、同じ段の灰色のパレットの索引へのそのままの写しのゲスト (`guest/wicgrays.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicgrid"
+about = "並べるディザ (1〜7) の全ての段の測定: 明るさ 0〜255 の 16 x 16 の升を並べた絵と、雑音の絵を、ハーフトーンのパレットと 16 ビットの形式へ変え、答えの画素から求めた一語を書くゲスト (`guest/wicgrid.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wichalf"
+about = "絵の後が読み進められない区画で終わる GIF のデコーダーの測定: 絵の数と、無い番目の絵の答えと、前後の流れの位置を、区画ごとに書くゲスト (`guest/wichalf.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicheld"
+about = "デコーダーが持つ流れの測定: IWICStream と ole32 の流れの見える参照の数、流れを先に離したときのデコーダー、同じ流れの上の二つのデコーダーを書くゲスト (`guest/wicheld.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicholds"
+about = "IWICMetadataQueryReader が、絵とデコーダーの参照の数をどう変えるかの測定: 読み手を取る・値を読む・入れ子の読み手を持つ・放すごとに、絵・デコーダー・読み手の参照の数を書くゲスト (`guest/wicholds.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicinfo"
+about = "IWICImagingFactory::CreateComponentInfo の、画素の形式の情報 (IWICPixelFormatInfo2) の測定: 形式ごとの全てのメソッドの答えと、文字列と透過の型の部屋の大きさごとの答え、照会と参照の数、NULL の引数と知らない GUID の答えを書くゲスト (`guest/wicinfo.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicjpeg"
+about = "JPEG の読み方の測定: guest/wicjpeg.h のファイルごとに、デコーダーを作る答え、絵の数・大きさ・形式・解像度・パレットと、全ての画素の CopyPixels の答えと中身の FNV-1a を書くゲスト (`guest/wicjpeg.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wickinds"
+about = "絵のファイルの中身の書き方ごとの、IWICMetadataQueryReader が並べる名前と値の測定: 長さの違う塊・重なる塊・壊れた塊・知らない塊と、並びの順のゲスト (`guest/wickinds.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicloops"
+about = "回数の塊の無い繰り返しの拡張を持つ GIF の測定: 拡張が絵の前・間・後にあるときの、絵の数と幅と、全体と絵ごとのメタデータを書くゲスト (`guest/wicloops.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicmeta"
+about = "IWICMetadataQueryReader の測定: 入れ物ごとの全体と絵の読み手が並べる名前と値 (入れ子も全て)、名前の書き方ごとの答え、読み手と名前の並び (IEnumString) の方法の答えを書くゲスト (`guest/wicmeta.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicmetaone"
+about = "プロセスで初めての IWICMetadataQueryReader の使い方の順ごとの、最後のエラーの測定: 値を受け取らずに塊を聞くとき、入れ子の読み手に名乗りの無い名前を聞くとき、壊れた塊のあるときの並びのゲスト (`guest/wicmetaone.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicnameone"
+about = "プロセスで初めて呼ぶ WICMapGuidToShortName が、最後のエラーを変えるかの測定のゲスト (`guest/wicnameone.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicnames"
+about = "IWICMetadataQueryReader の名前の書き方の測定: 名前ごとの答え・最後のエラー・種類と、返した読み手の居場所 (GetLocation)、返した読み手に同じように尋ねた答えを書くゲスト (`guest/wicnames.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicnumbers"
+about = "IWICMetadataQueryReader の、数の名前 ({ushort=…} など) の書き方と、番目の置き場所の測定のゲスト (`guest/wicnumbers.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicoptimal"
+about = "絵の色から選ぶパレットの測定: IWICPalette::InitializeFromBitmap の色の数・透明の色・絵の作りごとの答えと、種類が 1 (WICBitmapPaletteTypeMedianCut) でパレットを渡さない IWICFormatConverter::Initialize の答えのゲスト (`guest/wicoptimal.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicorder"
+about = "大きさの変換が、源をどの順にどの矩形で読むかの測定のゲスト (`guest/wicorder.c`)。"
+golden = true
+own = true
+tests = "wictables"
+measured_only = true
+codepage = 1252
+
+[[guest]]
+name = "wicparts"
+about = "GIF の作りの一つずつを 4096 バイトの塊の境の前後に置いて、見出しを読んだ後の流れの位置を書く測定のゲスト (`guest/wicparts.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicphantom"
+about = "絵の数を数える前後に、無い番目の絵を探した GIF のデコーダーの測定: 答えと、前後の流れの位置を、絵の後の作りごとに書くゲスト (`guest/wicphantom.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicpng"
+about = "WIC の PNG の読み方の測定: 圧縮した絵の途中が切れた・壊れたときに残る行、zlib の見出しの違い、パレット・透明色・解像度の塊の長さと順、IHDR の違い、大きさの上限を書くゲスト (`guest/wicpng.c`)。60 枚の絵の全ての画素を四通りの順で写して比べるので一度の実行が 2 億命令を超え、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "wicproxy"
+about = "windowscodecs.dll の、COM のメソッドを関数にしたもの (名前の終わりが _Proxy) の測定: 呼ばれたメソッドの番号と引数を書くだけの物をゲストの中で作って渡し、どのメソッドをどの引数で呼ぶか、答えをそのまま返すか、NULL の物と引数をどう扱うかを書くゲスト (`guest/wicproxy.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicreach"
+about = "GIF と JPEG のデコーダーが、見出しを読むために流れのどこまでを読むかの測定のゲスト (`guest/wicreach.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicrecount"
+about = "GIF のデコーダーを作った後に初めてする一つのことごとの流れの位置と、無い絵を探した後に絵の数を数え直すときの流れの位置の測定のゲスト (`guest/wicrecount.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicrooms"
+about = "PNG の初めての写しが最後のエラーを 0 にする時の測定: 画素を広げる置き場を取る PNG が、それまでに同時に生きていた数を超えるときだけのゲスト (`guest/wicrooms.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicsection"
+about = "WICCreateBitmapFromSection(Ex) の測定: 拒む引数、共有メモリのどこを画素として読むか、書いた画素が共有メモリに見えるか、共有メモリの権利と求める権利の組、手放した後のハンドルのゲスト (`guest/wicsection.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicshrink"
+about = "JPEG の絵を源にした、大きさの変換と向きの変換の測定のゲスト (`guest/wicshrink.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicskip"
+about = "JPEG の絵を、行を飛ばして写す測定のゲスト (`guest/wicskip.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicspread"
+about = "ディザの途中からの写しの測定: 誤差を配るディザ (8) を、上の行から続けずに、または矩形で写したときの画素と、16 ビットの形式の並べるディザ (1) の、半端な幅の矩形の画素のゲスト (`guest/wicspread.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstepgif"
+about = "PNG・JPEG・GIF のうち gif から始める、メタデータの読み手の一歩ごとの測定のゲスト (`guest/wicstepgif.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstepjpeg"
+about = "PNG・JPEG・GIF のうち jpeg から始める、メタデータの読み手の一歩ごとの測定のゲスト (`guest/wicstepjpeg.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicsteppng"
+about = "PNG・JPEG・GIF のうち png から始める、メタデータの読み手の一歩ごとの測定のゲスト (`guest/wicsteppng.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicweave"
+about = "大きさの変換が源の行を読む順の、外から見えるところの測定のゲスト (`guest/wicweave.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicwide"
+about = "IWICMetadataQueryReader の、ASCII でない文字の名前と、番目の代わりの `[*]` の測定のゲスト (`guest/wicwide.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "loadwic"
+about = "windowscodecs.dll を名前で読み込んだ直後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadwic.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicmods"
+about = "CoCreateInstance で WIC の工場を作って絵を扱った後と、放して CoUninitialize した後に読み込まれている DLL のゲスト (`guest/wicmods.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicdeeds"
+about = "COM を使わずに WIC の工場を作って絵を扱った後に読み込まれている DLL のゲスト (`guest/wicdeeds.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicloaded"
+about = "最後の CoUninitialize が windowscodecs と oleaut32 を降ろすか、降ろした後で「プロセスで初めて」の最後のエラーがもう一度残るかの測定のゲスト (`guest/wicloaded.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicinked"
+about = "CMYK への変換を初めにしたときの、後の「プロセスで初めて」の最後のエラーと、CoUninitialize の後に残る DLL の測定のゲスト (`guest/wicinked.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wiccan"
+about = "CanConvert が残す最後のエラーと、その後の「プロセスで初めて」の最後のエラーの測定のゲスト (`guest/wiccan.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicturns"
+about = "oleaut32 を読み込む二つの道 (GIF のデコーダーと、覚え書きの塊を渡すとき) の順を変えたときの、最後のエラーと、CoUninitialize の後に残る DLL の測定のゲスト (`guest/wicturns.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicthread"
+about = "幾つかのスレッドが COM を初期化しているときに、windowscodecs がいつ降りるかの測定のゲスト (`guest/wicthread.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wiclisted"
+about = "部品の表を初めて読んだときの最後のエラーが、最後の CoUninitialize の後でまた残るかの測定のゲスト (`guest/wiclisted.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicinklist"
+about = "CMYK への変換が部品の表をどこまで読むかの測定のゲスト (`guest/wicinklist.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicbare"
+about = "塊の無い PNG の覚え書きに塊を尋ねるときの、「プロセスで初めて」の最後のエラーの測定のゲスト (`guest/wicbare.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dsalloc"
+about = "DirectShow のメモリの割り当て役 (CLSID_MemoryAllocator) の決まり・標本の時刻と印・待ちと、RenderFile のいろいろな名前の答えのゲスト (`guest/dsalloc.c`、体験版 47d8)。日本語版 Windows 実機 (932) と比べる。"
+exit = 42
+
+[[guest]]
+name = "dsgone"
+about = "映像の描き手がグラフから外れるときの EC_WINDOW_DESTROYED と、フィルタグラフを解放するときに外す順のゲスト (`guest/dsgone.c`、体験版 47d8)。日本語版 Windows 実機 (932) と比べる。"
+exit = 42
+
+[[guest]]
+name = "dsmovie"
+about = "自作の読み手と描き手をフィルタグラフへ足して MPEG-1 の動画を流すゲスト (`guest/dsmovie.c`、体験版 47d8)。つなぐ順・型・標本・知らせ・止めた後を日本語版 Windows 実機 (932) と比べる。"
+exit = 42
+
+[[guest]]
+name = "dspins"
+about = "動画の分け手と復号器のつなぎ口の、つなぐ前と後の答えのゲスト (`guest/dspins.c`、体験版 47d8)。日本語版 Windows 実機 (932) と比べる。"
+exit = 42
+
+[[guest]]
+name = "dstimes"
+about = "形の違う MPEG-1 の動画の長さ・絵の時刻・読む順のゲスト (`guest/dstimes.c`、体験版 47d8)。日本語版 Windows 実機 (932) と比べる。"
+exit = 42
+
+[[guest]]
+name = "sendwait"
+about = "MsgWaitForMultipleObjects の QS_SENDMESSAGE の待ち・GetQueueStatus・PostThreadMessageA のゲスト (`guest/sendwait.c`)。DirectShow の部品 (体験版 47d8) が別のスレッドを待つ間に、送られたメッセージだけを渡す手順。"
+golden = true
+
+[[guest]]
+name = "takeerr"
+about = "投函したメッセージを取り出したときの最後のエラーのゲスト (`guest/takeerr.c`、体験版 47d8)。登録したメッセージを取り除いたときだけ 0 になる。"
+golden = true
+
+[[guest]]
+name = "loadquartz"
+about = "quartz.dll を読み込んで放し、一緒に読み込まれる DLL ごと外れることのゲスト (`guest/loadquartz.c`、体験版 47d8)。"
 golden = true

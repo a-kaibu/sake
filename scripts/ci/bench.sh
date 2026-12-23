@@ -35,7 +35,11 @@ node node/bench.mjs "$wasm" "$guests" --against "$before"
 # なので、増えた数も報告だけにする。
 before_counts="$PWD/target/bench/before-counts"
 rm -rf "$before_counts"
-(cd "$before" && target/release/sake bench --update --table "$before_counts")
+# 変更前が性能の契約を破っていれば (終了コード 1)、照らせる数が無い。それを直す変更は、変更後が契約を全て守ることだけを求める (契約は
+# いつも確かめるので、直していない変更はここでも落ちる)。
+kept=0
+(cd "$before" && target/release/sake bench --update --table "$before_counts") || kept=$?
+if [ "$kept" -gt 1 ]; then exit "$kept"; fi
 # 表を docs/perf-counts に置いていた頃の変更前は、生成物の一覧を作業木の docs/codegen に書く。
 if [ ! -d "$before_counts/codegen" ] && [ -d "$before/docs/codegen" ]; then
     cp -r "$before/docs/codegen" "$before_counts/codegen"
@@ -49,6 +53,10 @@ if [ "${GITHUB_EVENT_NAME:-}" = "push" ]; then
 elif [ -n "${PR_NUMBER:-}" ] && gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/labels" --jq '.[].name' | grep -qx perf-increase; then
     echo "PR にラベル perf-increase がある: 増えた数も報告だけにする"
     gate+=(--allow-increase)
+fi
+if [ "$kept" = 1 ]; then
+    echo "変更前が性能の契約を破っているので、変更後は契約だけを確かめる"
+    gate=()
 fi
 target/release/sake bench "${gate[@]}"
 
@@ -71,6 +79,7 @@ refused() {
 for change in \
     'bench.scenarios.headless_v8.baseline.helper_calls -= 1|headless_v8.helper_calls' \
     'bench.scenarios.compute_v8.baseline.modules -= 1|compute_v8.modules' \
+    'bench.scenarios.headless_v8.baseline.peak_guest_bytes -= 68 * 1024|headless_v8.peak_guest_bytes' \
     'bench.speedups[0].min = 1000|下限 1000' \
     'bench.scenarios.headless_v8.baseline.engine_bytes += 1|headless_v8.engine_bytes'; do
     node -e '

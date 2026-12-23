@@ -279,6 +279,7 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     guards::guarded_literal,
     nones::guarded_none,
     nones::guarded_none_fields,
+    nones::guarded_none_reference,
     nones::guarded_none_literal,
     nones::guarded_none_held,
     nones::guarded_none_constant,

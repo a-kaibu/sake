@@ -10,10 +10,8 @@ mod proofs;
 use kome::ProcessId;
 
 use crate::end::End;
-use crate::guest::Va;
 use crate::host::Output;
 use crate::host::page::{Page, PagePlace, PageView};
-use crate::win::abi::{self, Guest};
 use crate::win::api::{FALSE, TRUE};
 use crate::win::ctx::Ctx;
 use crate::win::env::Env;
@@ -110,14 +108,14 @@ pub(in crate::win) fn page_open(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) ->
     Ok(Reply::Return(TRUE))
 }
 
-/// `PageLoad(hwnd, stream)`: 部品の文書を、流れ `stream` の終わりまでのバイト列に替える。
+/// `PageLoad(hwnd, stream)`: 部品の文書を、流れ `stream` の位置から終わりまでのバイト列に替える。
 ///
 /// # 契約
 /// - 前: `hwnd` は開いている部品のウィンドウ @caller
 /// - 拒む: 開いていない部品は内部の不変条件の違反。中身を読めない流れは `End`
-/// - 後: CreateStreamOnHGlobal の流れなら、中身の全てを替えた文書として知らせて TRUE。他の流れは何も知らせずに FALSE @test(sake::webpage the_page_follows_its_window)
+/// - 後: CreateStreamOnHGlobal の流れなら、位置から終わりまでを替えた文書として知らせて TRUE。他の流れは何も知らせずに FALSE @test(sake::webpage the_page_follows_its_window)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
+/// - 失敗: 変えうる ctx — 流れを読む途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
@@ -125,11 +123,9 @@ pub(in crate::win) fn page_load(ctx: &mut Ctx<'_, '_, User>, (hwnd, stream): (u3
     if !ctx.dll().pages.is_open(Hwnd(hwnd)) {
         return Err(state("開いていない部品の文書"));
     }
-    let Some((at, len)) = super::needs::stream_contents(ctx, "Shell.Explorer", stream)? else {
+    let Some(html) = super::needs::rest_of_stream(ctx, "Shell.Explorer", stream)? else {
         return Ok(Reply::Return(FALSE));
     };
-    let mut html = vec![0; crate::guest::host_len(len)];
-    abi::read_into(ctx.process(), ctx.env(), Va::new(at), &mut html).or_fault()?.map_err(|_| state("流れの中身を読めない"))?;
     let at = ctx.now();
     ctx.env().outputs.push(Output::Page(Page::Load { view: PageView(hwnd), at, html }));
     Ok(Reply::Return(TRUE))

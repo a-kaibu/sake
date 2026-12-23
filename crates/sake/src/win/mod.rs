@@ -104,6 +104,7 @@ mod tls;
 pub use self::tls::{MAX_TLS_CALLBACKS, TlsReason};
 pub mod user32;
 mod userland;
+pub mod windowscodecs;
 pub mod winmm;
 pub(crate) mod win16;
 mod win64;
@@ -247,6 +248,8 @@ pub struct Windows {
     opengl32: opengl32::Opengl32,
     /// DirectShow のフィルタグラフ。
     quartz: quartz::Quartz,
+    /// windowscodecs.dll。
+    windowscodecs: windowscodecs::Windowscodecs,
     dsound: dsound::Dsound,
     /// dxgi と d3d11 の状態 (オブジェクトの表)。
     dxgi: dxgi::Dxgi,
@@ -445,6 +448,7 @@ impl Windows {
             dinput8: dinput8::Dinput8::default(),
             opengl32: opengl32::Opengl32::default(),
             quartz: quartz::Quartz::default(),
+            windowscodecs: windowscodecs::Windowscodecs::default(),
             dsound: dsound::Dsound::default(),
             dxgi: dxgi::Dxgi::default(),
             dwrite: dwrite::Dwrite::default(),

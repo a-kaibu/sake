@@ -17,11 +17,14 @@ pub const KERNELBASE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/kernelba
 /// Shell.Explorer を作るときに読み込む。
 pub const WEB_BROWSER: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/sakeweb.dll"));
 
+/// quartz.dll (`guest/crt/quartz.c`): DirectShow のフィルタグラフと標本の入れ物。
+pub const QUARTZ: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/quartz.dll"));
+
 /// x64 のプログラムに置く kernelbase.dll (`guest/crt/kernelbase64.def`)。[`KERNELBASE`] と同じ源から作る。
 pub const KERNELBASE64: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/x64/kernelbase.dll"));
 
 /// 読み込める DLL (ファイルの名前は小文字、拡張子つき)。
-pub const RUNTIMES: [(&str, &[u8]); 2] = [("msvcrt.dll", MSVCRT), ("kernelbase.dll", KERNELBASE)];
+pub const RUNTIMES: [(&str, &[u8]); 3] = [("msvcrt.dll", MSVCRT), ("kernelbase.dll", KERNELBASE), ("quartz.dll", QUARTZ)];
 
 /// 組み込んだ DLL の全て (x64 のものを含む)。記録の再生が、同じランタイムかをこの中身で見分ける。
-pub const EMBEDDED: [(&str, &[u8]); 4] = [("msvcrt.dll", MSVCRT), ("kernelbase.dll", KERNELBASE), ("x64/kernelbase.dll", KERNELBASE64), ("sakeweb.dll", WEB_BROWSER)];
+pub const EMBEDDED: [(&str, &[u8]); 5] = [("msvcrt.dll", MSVCRT), ("kernelbase.dll", KERNELBASE), ("quartz.dll", QUARTZ), ("x64/kernelbase.dll", KERNELBASE64), ("sakeweb.dll", WEB_BROWSER)];

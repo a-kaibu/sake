@@ -68,6 +68,7 @@ geom-types	番人	win/geom.rs の長方形の型。規則は他の長方形の�
 gl-rows	意味	
 golden-on-windows	意味	
 guards-tested	方針	Pin を試験へ移した約束
+guest-call-casts	意味	
 guest-casts	番人	ゲストの C の関数の型。clang の旗 -Wcast-function-type-strict が合わない型への変換を断り、規則は旗を外す変更を止める
 guest-guarantee	番人	実機のスタックの使われ方は Windows が決め、sake の型は及ばない。規則は、スタックの保証を増やすゲストが、そのスレッドから ExitProcess を呼ぶことを止める
 guest-guids	意味	
@@ -82,6 +83,7 @@ guest-width-error	意味
 guest-window-values	番人	当てずっぽうの数をウィンドウのハンドルにすると、測る機械の他のプログラムのウィンドウに当たる。ゲストは C で書くので Rust の型では止められず、規則が C の整数の値を見る
 guests-listed	意味	
 hot-path	意味	
+image-formats	意味	
 invariants-ledger	意味	
 ja-goldens	意味	
 jit-shadow	意味	

@@ -18,7 +18,7 @@ use crate::{Repo, Report, Rule, contract};
 
 mod shape;
 
-use self::shape::{lengths, same_lengths, unqualified};
+use self::shape::{lengths, opaque, same_lengths, unqualified, written_arity};
 
 /// 注釈の無い関数の台帳。
 pub(crate) const PENDING: &str = "docs/flux-pending.txt";
@@ -135,6 +135,9 @@ pub(crate) enum Signed {
     /// 注釈が定数の総称引数 (`fn<const N: usize>`) を書いた。Flux の注釈の文法は型の総称引数しか読めず、構文の誤りで止まる
     /// (長さの決まらない列は `&[T]` か `&mut [T]` で受ける)。
     ConstGeneric,
+    /// 注釈のある関数の `impl Fn(..)` のような名前の無い総称の引数を、注釈が `_` でない型で書いた (Flux は E0999 「incompatible refinement
+    /// annotation」で止まる) か、字面の同じ `impl` の引数が二つある (E0999 「defined multiple times」で止まる)。
+    Opaque,
     /// 注釈がある。
     Yes,
     /// 注釈の引数の数 (前) が関数の引数の数 (後) と違う (組の引数は組の型一つで書く)。Flux は E0999 で止まる。
@@ -154,6 +157,9 @@ fn signed(sig: &syn::Signature, attrs: &[syn::Attribute], aliases: &BTreeSet<Str
         }
         if compact.contains("super::super::") {
             return Signed::Ancestor;
+        }
+        if opaque(sig, &compact) {
+            return Signed::Opaque;
         }
         if unqualified(sig, &written) {
             return Signed::Unqualified;
@@ -181,46 +187,6 @@ fn signed(sig: &syn::Signature, attrs: &[syn::Attribute], aliases: &BTreeSet<Str
     }
     let refines = aliased || written.contains('{') || written.contains('[') || written.contains("requires") || written.contains("ensures");
     if integer && !refines && !explains_bare(attrs) { Signed::Bare } else { Signed::Yes }
-}
-
-
-/// 注釈の中身 (`fn(a, (b, c)) -> d` か `fn[n: int](..)` の字句の列) の、最初の深さ 0 の括弧の中の引数の数。
-/// 括弧・角括弧・波括弧・山括弧 (`->` の `>` は除く) の中の `,` は数えない。括弧が無ければ `None`。
-fn written_arity(written: &str) -> Option<usize> {
-    let (_, after) = written.split_once("fn")?;
-    let mut depth = 0usize;
-    let mut started = false;
-    let mut count = 0usize;
-    let mut filled = false;
-    let mut previous = ' ';
-    for c in after.chars() {
-        let arrow = c == '>' && previous == '-';
-        previous = c;
-        match c {
-            '(' | '[' | '{' | '<' => {
-                if started && depth == 1 {
-                    filled = true;
-                }
-                if c == '(' && depth == 0 {
-                    started = true;
-                }
-                depth = depth.saturating_add(1);
-            }
-            ')' | ']' | '}' | '>' if !arrow => {
-                depth = depth.saturating_sub(1);
-                if started && depth == 0 {
-                    return Some(count.saturating_add(usize::from(filled)));
-                }
-            }
-            ',' if started && depth == 1 => {
-                count = count.saturating_add(usize::from(filled));
-                filled = false;
-            }
-            _ if started && depth == 1 && !c.is_whitespace() => filled = true,
-            _ => {}
-        }
-    }
-    None
 }
 
 /// 範囲のファイルで定義される篩型の別名の名前 (`#[flux_rs::alias(type RegBits = ..)]` の `RegBits`)。
@@ -456,6 +422,10 @@ pub fn flux_signed(repo: &Repo, report: &mut Report) {
                 report.add(path, *line, format!("`{name}` の篩型の注釈の配列の長さが関数の書いた長さと字面で違う (Flux は E0999 で止まる。関数が定数の名前で書いたなら `_`、数で書いたなら同じ値で書く)"));
                 continue;
             }
+            Signed::Opaque => {
+                report.add(path, *line, format!("`{name}` の `impl Trait` の引数を篩型の注釈が `_` でない型で書いたか、同じ `impl Trait` の引数が二つある (Flux は E0999 で止まる。`<F: Fn(..) -> ..>` と名前を付け、注釈にも F と書く)"));
+                continue;
+            }
             Signed::Ancestor => {
                 report.add(path, *line, format!("`{name}` の篩型の注釈が型を `super::super::` から辿って書いた (Flux は解けず「not found in this scope」で止まる。`use` で入れた名前で書く)"));
                 continue;
@@ -552,8 +522,13 @@ fn const_generic(repo: &mut Repo) {
     repo.append("crates/sake-guestmem/src/lib.rs", "\n/// 足した関数。\n///\n/// 篩型で絞らない: 足した関数\n#[flux_rs::spec(fn<const N: usize>([u32; N]) -> [u32; N])]\npub const fn added_with_const_generic<const N: usize>(a: [u32; N]) -> [u32; N] {\n    a\n}\n");
 }
 
+/// 自己試験: 注釈のある関数が閉包を `impl Fn` で受ける (sake-image の cmyk.rs の `curved` で Flux が止まった形)。
+fn opaque_argument(repo: &mut Repo) {
+    repo.append("crates/sake-guestmem/src/lib.rs", "\n/// 足した関数。\n///\n/// 篩型で絞らない: 足した関数\n#[flux_rs::spec(fn(fn(u64) -> u64, u16) -> u64)]\npub fn added_with_opaque_argument(curve: impl Fn(u64) -> u64, value: u16) -> u64 {\n    curve(u64::from(value))\n}\n");
+}
+
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 12] = [unsigned_function, stale_row, dropped_row, bare_signature, misplaced_row, missing_priority_path, lifetime_in_signature, tuple_spread, unqualified_type, ancestor_path, literal_length, const_generic];
+pub(crate) const BREAKS: [fn(&mut Repo); 13] = [unsigned_function, stale_row, dropped_row, bare_signature, misplaced_row, missing_priority_path, lifetime_in_signature, tuple_spread, unqualified_type, ancestor_path, literal_length, const_generic, opaque_argument];
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
@@ -609,11 +584,23 @@ fn generic<T, const N: usize>(rows: [T; N]) -> [T; N] { rows }
 /// 篩型で絞らない: 指すだけ。
 #[flux_rs::spec(fn(*const u8) -> usize)]
 fn pointer(at: *const u8) -> usize { 0 }
+/// 篩型で絞らない: 渡すだけ。
+#[flux_rs::spec(fn(fn(u64) -> u64) -> u64)]
+fn opaque(curve: impl Fn(u64) -> u64) -> u64 { curve(0) }
+/// 篩型で絞らない: 渡すだけ。
+#[flux_rs::spec(fn(_, [u8; _]) -> u64)]
+fn hidden(curve: impl Fn(u64) -> u64, row: [u8; 2]) -> u64 { curve(0) }
+/// 篩型で絞らない: 渡すだけ。
+#[flux_rs::spec(fn(_, _) -> u64)]
+fn twice(enter: impl Fn(u64) -> u64, leave: impl Fn(u64) -> u64) -> u64 { leave(enter(0)) }
+/// 篩型で絞らない: 渡すだけ。
+#[flux_rs::spec(fn(F) -> u64)]
+fn named<F: Fn(u64) -> u64>(curve: F) -> u64 { curve(0) }
 ").unwrap();
         let mut functions = Functions::default();
         functions.aliases.insert("RegBits".to_owned());
         functions.visit_file(&file);
         let names: Vec<(&str, Signed)> = functions.found.iter().map(|(name, _, signed)| (name.as_str(), *signed)).collect();
-        assert_eq!(names, [("free", Signed::Yes), ("free::inner", Signed::Exempt), ("A::new", Signed::Exempt), ("<A as Display>::fmt", Signed::Exempt), ("<A<u8> as From<u8>>::from", Signed::No), ("T::need", Signed::Exempt), ("slots", Signed::No), ("bare", Signed::Bare), ("explained", Signed::Yes), ("aliased", Signed::Yes), ("short", Signed::Unqualified), ("spelled", Signed::Yes), ("climbed", Signed::Ancestor), ("literal", Signed::Length), ("wildcard", Signed::Yes), ("generic", Signed::ConstGeneric), ("pointer", Signed::Yes)]);
+        assert_eq!(names, [("free", Signed::Yes), ("free::inner", Signed::Exempt), ("A::new", Signed::Exempt), ("<A as Display>::fmt", Signed::Exempt), ("<A<u8> as From<u8>>::from", Signed::No), ("T::need", Signed::Exempt), ("slots", Signed::No), ("bare", Signed::Bare), ("explained", Signed::Yes), ("aliased", Signed::Yes), ("short", Signed::Unqualified), ("spelled", Signed::Yes), ("climbed", Signed::Ancestor), ("literal", Signed::Length), ("wildcard", Signed::Yes), ("generic", Signed::ConstGeneric), ("pointer", Signed::Yes), ("opaque", Signed::Opaque), ("hidden", Signed::Yes), ("twice", Signed::Opaque), ("named", Signed::Yes)]);
     }
 }

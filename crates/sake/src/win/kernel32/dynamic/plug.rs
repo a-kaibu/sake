@@ -32,7 +32,7 @@ use crate::win::kernel32::folders::{Chars, Named, read_path_in};
 use crate::win::kernel32::library::{Counting, module_stem, served, with_extension};
 use crate::win::kernel32::needs;
 use crate::win::kernel32::path::{PathError, resolve};
-use crate::win::modules::{Plug, runtime};
+use crate::win::modules::{Plug, runtime, table_runtime};
 use super::leave::{Leaving, leaving};
 use crate::win::{Answered, Pending, Reply, TlsReason, Whole, Windows, state};
 
@@ -294,6 +294,23 @@ pub(super) fn again(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, wanted: 
     Ok(Reply::Return(base))
 }
 
+/// 名前だけの `wanted` (小文字、拡張子つき) の、実行ファイルと同じ所の DLL かランタイムの読み込みを始める。
+///
+/// # 契約
+/// - 拒む: [`needs::left_by_load`]・[`begin`] の拒むもの
+/// - 後: [`begin`] の答え。[`table_runtime`] の DLL は、Windows で一緒に読み込まれる DLL の初期化が残す値を最後のエラーに書く (DllMain を持たないので、すぐに読み終わる) @test(sake::guests loadpairs::the_default_host_matches_windows) @test(sake::guests loadquartz::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読み込みの途中で止まる
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, &str) -> Result<Reply, End>)]
+pub(super) fn named(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, wanted: &str) -> Result<Reply, End> {
+    let left = if table_runtime(wanted) { needs::left_by_load(ctx, api, module_stem(wanted))? } else { None };
+    let reply = begin(ctx, api, wanted.to_owned(), Search::Standard, None)?;
+    if let (Some(error), Reply::Return(_)) = (left, &reply) {
+        ctx.set_last_error(error)?;
+    }
+    Ok(reply)
+}
+
 /// 名前 `wanted` (小文字、拡張子つき) のゲストの DLL の読み込みを始める。`path` は決まった道筋 (無ければ探す)。
 ///
 /// # 契約
@@ -302,7 +319,7 @@ pub(super) fn again(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, wanted: 
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読み込みの途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, String, Search, Option<HostPath>) -> Result<Reply, End>)]
-pub(super) fn begin(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, wanted: String, search: Search, path: Option<HostPath>) -> Result<Reply, End> {
+fn begin(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, wanted: String, search: Search, path: Option<HostPath>) -> Result<Reply, End> {
     let thread = ctx.thread();
     if let Some(reply) = needs::loader_enter(ctx)? {
         return Ok(reply);
@@ -643,7 +660,7 @@ fn dropped(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, base: u32) -> Res
 ///
 /// # 契約
 /// - 拒む: [`dropped`]・[`detach`] の拒むもの
-/// - 後: 起動のときに読み込んだ DLL は何もせず TRUE。他は数を一つ減らし、着かなくなった DLL を [`leaving`] の順に外して TRUE @test(sake::guests loadplug::the_default_host_matches_windows)
+/// - 後: 起動のときに読み込んだ DLL は何もせず TRUE。他は数を一つ減らし、着かなくなった DLL を [`leaving`] の順に外して TRUE。[`table_runtime`] の DLL (quartz.dll) が外れれば最後のエラーは ERROR_CLASS_DOES_NOT_EXIST @test(sake::guests loadplug::the_default_host_matches_windows) @test(sake::guests loadquartz::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 数を減らした後で止まる
 ///
@@ -659,7 +676,9 @@ pub(super) fn free(ctx: &mut Ctx<'_, '_, Kernel32>, base: u32) -> Result<Reply, 
         needs::loader_leave(ctx)?;
         return Ok(Reply::Return(TRUE));
     };
-    let phase = Phase::Detach { dying, next: 0, done: Done { value: TRUE, error: None } };
+    // Windows の quartz.dll は外れるときに登録していないクラスを消そうとする (guest/loadquartz.golden の free)。
+    let error = dying.names().iter().any(|name| table_runtime(name)).then_some(WinError::CLASS_DOES_NOT_EXIST);
+    let phase = Phase::Detach { dying, next: 0, done: Done { value: TRUE, error } };
     ctx.dll_mut().loader.works.entry(thread).or_default().push(Work { api: API, phase });
     detach(ctx)
 }

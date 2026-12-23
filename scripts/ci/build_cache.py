@@ -1,7 +1,7 @@
 """CI のビルドの途中結果 (target/) を、次の run が変えた所だけ作り直す形で引き継ぐ。
 
 cargo はソースの更新の時刻が、前に作ったときより新しいかで作り直しを決めるので、取り出したばかりの (全ての時刻が今の) ソースでは、
-target/ を戻してもワークスペースの全てを作り直す。ビルドの前にソースの一覧 (git の中身のハッシュと、CI がその中身を初めて
+target/ を戻してもワークスペースの全てを作り直す。ビルドの前にソースの一覧 (実際に取り出したファイルの中身のハッシュと、CI がその中身を初めて
 見た時刻) を target/ に置き、次の run は、中身の同じファイルと、下に変わりの無いディレクトリの時刻をその時刻へ戻す。変わったものは
 今の時刻にする。main の push のように、変えた所に関わる試験だけを作る run が残した途中結果でも、作らなかった試験はソースより
 古いままなので、次に使う run が作り直す。
@@ -14,6 +14,7 @@ target/ を戻してもワークスペースの全てを作り直す。ビルド
 """
 
 from collections import Counter
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -41,10 +42,22 @@ def settings(root, shipped=False, posix=os.name == "posix"):
 
 
 def tracked(root):
-    """リポジトリのファイル -> 中身のハッシュ。"""
+    """リポジトリのファイル -> 実際のビルド入力のハッシュ (index の blob とは限らない)。"""
     listed = subprocess.run(["git", "ls-files", "-s", "-z"], cwd=root, check=True, capture_output=True, text=True, encoding="utf-8").stdout
     rows = (row.split("\t", 1) for row in listed.split("\0") if row)
-    return {path: about.split()[1] for about, path in rows}
+    files = {}
+    for about, path in rows:
+        mode = about.split()[0]
+        source = root / path
+        # .gitattributes や checkout の改行設定が変わると、index の blob が同じでも
+        # include_str! などが読むバイトが変わる。古い時刻を戻すと cargo がこれを見落とす。
+        if source.is_symlink():
+            digest = hashlib.sha256(os.fsencode(os.readlink(source))).hexdigest()
+        else:
+            with source.open("rb") as contents:
+                digest = hashlib.file_digest(contents, "sha256").hexdigest()
+        files[path] = f"{mode}:{digest}"
+    return files
 
 
 def parents(path):
