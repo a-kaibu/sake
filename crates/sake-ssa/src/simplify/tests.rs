@@ -7,7 +7,7 @@ use crate::ir::{Input, NoVector};
 use super::{Node, Seen, Table, Value};
 
 fn empty_table(room: usize) -> Table<u32, Input, NoVector> {
-    Table { nodes: Vec::new(), reached: Vec::new(), seen: Seen::with_room(room), small: [None; 2], full: false }
+    Table { nodes: Vec::new(), reached: Vec::new(), seen: Seen::with_room(room), zero: None, one: None, full: false }
 }
 
 fn table_with_input() -> (Table<u32, Input, NoVector>, Value) {
