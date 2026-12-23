@@ -1,6 +1,8 @@
 //! 機械のフォント (日本語版 Windows の C:\Windows\Fonts のファイル) を target/fonts から読む。
 
-/// 機械のフォントのファイル: 名前と、Microsoft の配布元のファイルの SHA-256。msgothic.ttc は Windows 実機 (808、日本語) の
+/// 機械のフォントのファイル: 名前と、Microsoft の配布元のファイルの SHA-256。
+///
+/// msgothic.ttc は Windows 実機 (808、日本語) の
 /// C:\Windows\Fonts のものと同じ、meiryo.ttc は寸法・輪郭・命令・送り幅の表が実機のものと同じ。
 /// .fon は標準のフォントの点の文字 (j の付くものと vga932 が日本語版、他が西欧の版)。
 /// リポジトリには入れず、scripts/ci/fonts.sh が target/fonts に置く。
