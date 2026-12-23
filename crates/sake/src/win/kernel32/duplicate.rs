@@ -12,7 +12,7 @@ use crate::win::api::{Api, CURRENT_PROCESS, CURRENT_THREAD, FALSE, TRUE, api, un
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
-use crate::win::handles::{Handle, Object};
+use crate::win::handles::{Handle, Object, ThreadRef};
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::affinity::ALL_ACCESS;
 use crate::win::kernel32::close::close;
@@ -31,8 +31,8 @@ pub static APIS: [Api; 2] = [
 const CLOSE_SOURCE: u32 = 1;
 /// DUPLICATE_SAME_ACCESS。
 const SAME_ACCESS: u32 = 2;
-/// THREAD_ALL_ACCESS (mono.dll は、旗 0 でこの権利を求めて自分のスレッドの疑似ハンドルを写す)。
-const THREAD_ALL_ACCESS: u32 = 0x001F_03FF;
+/// Windows XP までの SDK の THREAD_ALL_ACCESS (mono.dll は、旗 0 でこの権利を求めて自分のスレッドの疑似ハンドルを写す)。
+const OLD_THREAD_ALL_ACCESS: u32 = 0x001F_03FF;
 /// HANDLE_FLAG_INHERIT。
 const FLAG_INHERIT: u32 = 1;
 
@@ -60,15 +60,15 @@ const fn options_of(options: u32) -> Option<Asked> {
     Some(Asked { close: options & CLOSE_SOURCE != 0, same: options & SAME_ACCESS != 0 })
 }
 
-/// `object` を写すとき、求めた権利 `access` (`same` なら元と同じ) が元の権利の全てになるか。
+/// `object` を写すとき、求めた権利 `access` (`same` なら元と同じ) が測ってある組か。
 ///
 /// # 契約
-/// - 後: `same` か、スレッドで THREAD_ALL_ACCESS なら真 (他の権利の写しは、権利の足りない関数の答えが元と違う) @test(sake::guests dupself::the_default_host_matches_windows)
+/// - 後: `same` か、全ての権利を持つスレッドで [`OLD_THREAD_ALL_ACCESS`] なら真 (他の権利の写しは、権利の足りない関数の答えが元と違う) @test(sake::guests dupself::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 権利はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(Object, u32, bool) -> bool)]
 const fn full_access(object: Object, access: u32, same: bool) -> bool {
-    same || (matches!(object, Object::Thread(_)) && access == THREAD_ALL_ACCESS)
+    same || (matches!(object, Object::Thread(ThreadRef { access: ThreadRef::ALL_ACCESS, .. })) && access == OLD_THREAD_ALL_ACCESS)
 }
 
 /// 写す元 `source` の指すもの。疑似ハンドルは自分のプロセスと呼んだスレッド。
@@ -84,7 +84,7 @@ fn source_object(ctx: &Ctx<'_, '_, Kernel32>, source: u32) -> Result<Option<Obje
         CURRENT_PROCESS => Ok(Some(Object::Process(ALL_ACCESS))),
         CURRENT_THREAD => {
             let thread = ctx.core().threads.get(&ctx.thread()).ok_or(state("呼んだスレッドの状態が無い"))?;
-            Ok(Some(Object::Thread(thread.id)))
+            Ok(Some(Object::Thread(ThreadRef { id: thread.id, access: ThreadRef::ALL_ACCESS })))
         }
         _ => Ok(ctx.core().handles.get(Handle(source))),
     }
@@ -94,7 +94,7 @@ fn source_object(ctx: &Ctx<'_, '_, Kernel32>, source: u32) -> Result<Option<Obje
 ///
 /// # 契約
 /// - 拒む: レジストリのキー・待機可能タイマ・写像・プロセスの一覧の写しは `api` の `Unsupported`、ハンドルが尽きれば `Limit`
-/// - 後: 同じものを指す新しいハンドルで、指すもののハンドルの数を一つ増やす。kome の資源が尽きれば `None` @test(sake::guests dupself::the_default_host_matches_windows) @test(sake::guests dupstd::the_default_host_matches_windows)
+/// - 後: 同じものを指す新しいハンドルで、指すもののハンドルの数を一つ増やす。kome の資源が尽きれば `None` @test(sake::guests dupself::the_default_host_matches_windows) @test(sake::guests dupstd::the_default_host_matches_windows) @test(sake::guests pipedup::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ハンドルを入れた後で数えられなければ止まる
 fn another(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, object: Object) -> Result<Option<Handle>, End> {
@@ -103,9 +103,9 @@ fn another(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, object: Object) -
         Object::Event(signal) => another_signal_handle(ctx, signal, Object::Event, Shared::Event),
         Object::Semaphore(signal) => another_signal_handle(ctx, signal, Object::Semaphore, Shared::Semaphore),
         Object::Mutex(key) => another_handle(ctx, key).map(Some),
-        Object::Thread(id) => {
+        Object::Thread(thread) => {
             let handle = plain(ctx)?;
-            ctx.parts().1.records.open_handle(id).ok_or(state("写すスレッドの記録が無い"))?;
+            ctx.parts().1.records.open_handle(thread.id).ok_or(state("写すスレッドの記録が無い"))?;
             Ok(Some(handle))
         }
         Object::File(key) => {
@@ -113,7 +113,12 @@ fn another(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, object: Object) -
             ctx.parts().1.files.duplicated(key);
             Ok(Some(handle))
         }
-        Object::Process(_) | Object::ConsoleInput | Object::ConsoleOutput(_) => plain(ctx).map(Some),
+        Object::Pipe(end) => {
+            let handle = plain(ctx)?;
+            ctx.dll_mut().pipes.duplicated(end).ok_or(state("写すハンドルの指すパイプが無い"))?;
+            Ok(Some(handle))
+        }
+        Object::Process(_) | Object::Null | Object::ConsoleOutput(_) => plain(ctx).map(Some),
         Object::Key(..) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Socket(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_) | Object::Desktop | Object::Station => Err(unsupported(api, Kernel32Case::DuplicateUnmeasuredKind)),
     }
 }

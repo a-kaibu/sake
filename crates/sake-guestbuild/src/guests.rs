@@ -1,4 +1,4 @@
-//! ゲストの一覧 (guest/guests.toml) と、その一つ一つを i686 の Windows の実行ファイルにする手順。sake-testkit の build.rs が全てを作り、
+//! ゲストの一覧 (guest/guests.toml) と、その一つ一つを i686 か x86-64 の Windows の実行ファイルにする手順。sake-testkit の build.rs が全てを作り、
 //! CI の Windows のジョブ (`native-guest`) は確かめるものだけを作る。
 
 use std::path::{Path, PathBuf};
@@ -28,6 +28,27 @@ pub enum Source {
     /// [`Language::CxxAsynchronous`]。
     #[serde(rename = "c++-asynchronous")]
     CxxAsynchronous,
+}
+
+/// ゲストの実行ファイルの CPU (guests.toml の machine)。
+#[derive(Clone, Copy, Default, PartialEq, Eq, serde::Deserialize)]
+pub enum Cpu {
+    /// i686。
+    #[default]
+    #[serde(rename = "x86")]
+    X86,
+    /// x86-64。
+    #[serde(rename = "x64")]
+    X64,
+}
+
+impl From<Cpu> for Machine {
+    fn from(cpu: Cpu) -> Self {
+        match cpu {
+            Cpu::X86 => Self::X86,
+            Cpu::X64 => Self::X64,
+        }
+    }
 }
 
 impl From<Source> for Language {
@@ -64,6 +85,9 @@ pub struct Guest {
     /// /SAFESEH で作る。
     #[serde(default = "safeseh_default")]
     pub safeseh: bool,
+    /// 実行ファイルの CPU (既定 x86)。
+    #[serde(default)]
+    pub machine: Cpu,
     /// 源の言語。
     #[serde(default)]
     pub language: Source,
@@ -87,6 +111,11 @@ pub struct Guest {
     /// 偽のホストの様々な振る舞いでも比べる (既定)。false は一度の実行が重いゲスト。
     #[serde(default = "behaviors_default")]
     pub behaviors: bool,
+    /// ゲストのコマンド行の引数 (実行ファイルの名前の後)。
+    #[serde(default)]
+    pub arguments: Vec<String>,
+    /// ゲストの標準入力のパイプの中身 (無ければ標準入力は NUL)。
+    pub stdin: Option<String>,
 }
 
 /// lld-link の既定の /SAFESEH で作る。SEH のハンドラを置くゲストは表を持たない像として作る: lld-link は
@@ -152,6 +181,13 @@ pub fn read(guest: &Path) -> Result<Vec<Guest>, String> {
         if entry.own && !guest.parent().is_some_and(|root| root.join(format!("crates/sake/tests/{tests}.rs")).is_file()) {
             return Err(format!("{}: {} は own なのに crates/sake/tests/{tests}.rs が無い", path.display(), entry.name));
         }
+        if !entry.safeseh && entry.machine == Cpu::X64 {
+            return Err(format!("{}: {} は x64 なのに safeseh の欄がある (/SAFESEH は i686 だけ)", path.display(), entry.name));
+        }
+        // CI の Windows のジョブは引数を 0x1F で区切った一行で受け取る。
+        if entry.arguments.iter().any(|argument| argument.is_empty() || argument.contains(|ch: char| ch.is_ascii_control())) {
+            return Err(format!("{}: {} の arguments に空か制御文字を含む引数がある", path.display(), entry.name));
+        }
         if entry.stderr && !entry.golden {
             return Err(format!("{}: {} は stderr があるのに golden が無い", path.display(), entry.name));
         }
@@ -171,22 +207,73 @@ const FORWARDS: [(&str, &str); 2] = [
 const DLL_BASE: &str = "/base:0x10000000";
 /// import ライブラリを作る C のランタイムの DLL (guest/crt/<名前>.def)。
 const RUNTIMES: [&str; 1] = ["msvcrt"];
-/// import ライブラリを作る DLL。
-const DLLS: [&str; 34] = ["kernel32", "user32", "gdi32", "winmm", "ddraw", "advapi32", "ole32", "oleaut32", "comctl32", "comdlg32", "version", "shell32", "mpr", "dsound", "dinput8", "d3dx9_35", "ws2_32", "imm32", "shlwapi", "dxgi", "d3d11", "hid", "winhttp", "msvfw32", "psapi", "gdiplus", "d3d8", "d3d9", "msacm32", "dinput", "d2d1", "dwrite", "msimg32", "d3dcompiler_47"];
+/// import ライブラリを作る DLL の一覧の置き場 (guest/ からの名前)。一覧を源に書くと、DLL を足すたびに、源のハッシュで残した native-guest
+/// (scripts/ci/native-guest.sh) を作り直すことになる。
+const DLLS: &str = "libraries.txt";
+
+/// import ライブラリを作る DLL の一覧。
+fn dlls(guest: &Path) -> Result<Vec<String>, String> {
+    let path = guest.join(DLLS);
+    let text = std::fs::read_to_string(&path).map_err(|error| format!("{}: {error}", path.display()))?;
+    let names: Vec<String> = text.lines().filter(|line| !line.starts_with('#')).map(str::to_owned).collect();
+    let mut seen = std::collections::BTreeSet::new();
+    match names.iter().find(|name| !seen.insert(name.as_str())) {
+        Some(twice) => Err(format!("{}: {twice} が二度ある", path.display())),
+        None => Ok(names),
+    }
+}
+
+/// 実行ファイルに結合するライブラリ。
+pub struct Libraries {
+    /// i686 のもの。
+    x86: Vec<PathBuf>,
+    /// x86-64 のもの。
+    x64: Vec<PathBuf>,
+}
+
+/// i686 の .def の行から、stdcall の飾り (@ と引数のバイト数) を取る。x64 の名前には飾りが無い。C++ の名前 (? で始まる) はそのまま。
+fn plain(line: &str) -> String {
+    let name = line.split_whitespace().next().unwrap_or_default();
+    match name.rsplit_once('@') {
+        Some((front, bytes)) if !name.starts_with(['?', '@']) && !front.is_empty() && !bytes.is_empty() && bytes.bytes().all(|byte| byte.is_ascii_digit()) => line.replacen(name, front, 1),
+        _ => line.to_owned(),
+    }
+}
+
+/// i686 の `def` から、x64 の import ライブラリ `lib` を作る。
+///
+/// # Errors
+///
+/// `def` を読めないか、道具が失敗した。
+pub fn wide_library(def: &Path, lib: &Path) -> Result<(), String> {
+    let text = std::fs::read_to_string(def).map_err(|error| format!("{}: {error}", def.display()))?;
+    let wide: String = text.lines().flat_map(|line| [plain(line), "\n".to_owned()]).collect();
+    let made = lib.with_extension("def");
+    // 変わらなければ書かず、ライブラリも作り直さない。
+    if std::fs::read_to_string(&made).ok().as_deref() != Some(wide.as_str()) {
+        std::fs::write(&made, wide).map_err(|error| format!("{}: {error}", made.display()))?;
+    }
+    import_library(Machine::X64, &made, lib)
+}
 
 /// import ライブラリと、DLL のゲストを `out` に作り、実行ファイルに結合するライブラリを返す。
 ///
 /// # Errors
 ///
 /// 道具が失敗した。
-pub fn libraries(guest: &Path, out: &Path) -> Result<Vec<PathBuf>, String> {
+pub fn libraries(guest: &Path, out: &Path) -> Result<Libraries, String> {
     // C のランタイム (sake では sake-crt の DLL、Windows 実機では OS の DLL) の .def は guest/crt/ にある。
-    let imported: Vec<(PathBuf, PathBuf)> = DLLS
+    let imported: Vec<(PathBuf, PathBuf)> = dlls(guest)?
         .iter()
         .map(|dll| (guest.join(format!("{dll}.def")), out.join(format!("{dll}.lib"))))
         .chain(RUNTIMES.iter().map(|dll| (guest.join("crt").join(format!("{dll}.def")), out.join(format!("{dll}.lib")))))
         .collect();
     each(&imported, |(def, lib)| import_library(Machine::X86, def, lib))?;
+    let wide = out.join("x64");
+    std::fs::create_dir_all(&wide).map_err(|error| format!("{}: {error}", wide.display()))?;
+    let x64: Vec<(&Path, PathBuf)> = imported.iter().filter_map(|(def, lib)| Some((def.as_path(), wide.join(lib.file_name()?)))).collect();
+    each(&x64, |(def, lib)| wide_library(def, lib))?;
+    let x64 = x64.into_iter().map(|(_, lib)| lib).collect();
     let mut libs: Vec<PathBuf> = imported.into_iter().map(|(_, lib)| lib).collect();
     for name in GUEST_DLLS {
         let obj = compile(Machine::X86, guest, out, name, Language::C, &[])?;
@@ -201,7 +288,7 @@ pub fn libraries(guest: &Path, out: &Path) -> Result<Vec<PathBuf>, String> {
         link_dll(Library { machine: Machine::X86, def: &def, dll: &dll, implib: &lib, entry: DllEntry::DllMain }, &[obj], &libs, &extra)?;
         libs.push(lib);
     }
-    Ok(libs)
+    Ok(Libraries { x86: libs, x64 })
 }
 
 /// `entry` の実行ファイル `out/<名前>.exe` を作る。`libs` は [`libraries`] の返したもの。
@@ -209,15 +296,20 @@ pub fn libraries(guest: &Path, out: &Path) -> Result<Vec<PathBuf>, String> {
 /// # Errors
 ///
 /// 道具が失敗した。
-pub fn executable(guest: &Path, out: &Path, libs: &[PathBuf], entry: &Guest) -> Result<PathBuf, String> {
+pub fn executable(guest: &Path, out: &Path, libs: &Libraries, entry: &Guest) -> Result<PathBuf, String> {
     let name = entry.name.as_str();
-    let mut objects = vec![compile(Machine::X86, guest, out, name, entry.language.into(), &[])?];
+    let machine = entry.machine.into();
+    let libs = match entry.machine {
+        Cpu::X86 => &libs.x86,
+        Cpu::X64 => &libs.x64,
+    };
+    let mut objects = vec![compile(machine, guest, out, name, entry.language.into(), &[])?];
     objects.extend(resources(guest, out, name)?);
     let exe = out.join(format!("{name}.exe"));
     let mut extra: Vec<&str> = if entry.safeseh { Vec::new() } else { vec!["/SAFESEH:NO"] };
     let subsystem = [if entry.gui { "/subsystem:windows" } else { "/subsystem:console" }, entry.windows.as_deref().unwrap_or("6.0")].join(",");
     extra.push(&subsystem);
     extra.extend(entry.exports.iter().map(String::as_str));
-    link_exe(Machine::X86, &objects, libs, &exe, &extra)?;
+    link_exe(machine, &objects, libs, &exe, &extra)?;
     Ok(exe)
 }

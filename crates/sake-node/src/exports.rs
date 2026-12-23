@@ -9,10 +9,12 @@ use core::num::NonZeroU64;
 use std::ffi::CString;
 
 use sake::end::End;
+use sake::host::Clock as _;
 use sake::run::{CodePage, Executor, Metered, Options, Outcome, Reference, Speakers, run_with};
 use sake_isa::Addr64;
 use sake_jit::WideJit;
 use sake_linux::abi::Abi;
+use sake_linux::disk::{Executable, home as linux_home};
 use sake_linux::end::End as LinuxEnd;
 use sake_linux::machine::{Arm64, I386};
 use sake_linux::run::{Options as LinuxOptions, Outcome as LinuxOutcome};
@@ -673,7 +675,7 @@ const LINUX_IDENTITY: linux::Identity = linux::Identity { user: 1000, group: 100
 ///
 /// # 契約
 /// - 拒む: `translate` が 0・1・2 でないか、V8 が受け口とつなぎの module を読み込めなければ誤りの報告
-/// - 後: 実行の結果と、翻訳したならその数
+/// - 後: 空のディレクトリで動かした結果と、翻訳したならその数
 /// - 変える: input
 /// - 失敗: 何も変えない
 ///
@@ -683,18 +685,19 @@ fn run_linux(translate: u32, abi: Abi, exe: &[u8], input: &mut JsInput, contents
     let mut host = JsHost::default();
     let host = &mut host;
     let profile = wide_profile(translate)?;
+    let disk = &mut linux_home(contents.identity, host.wall(), Executable { name: contents.path, contents: exe }).map_err(|error| format!("error files {error:?}\n"))?;
     Ok(match (abi, profile) {
-        (Abi::I386, None) => (sake_linux::run::run(host, input, I386::new(&mut Reference), exe, contents, options), None),
+        (Abi::I386, None) => (sake_linux::run::run(host, input, disk, I386::new(&mut Reference), contents, options), None),
         (Abi::I386, Some(wide)) => {
             let profile = if wide.translate_after == 0 { TargetProfile::OPTIMIZED_AT_ONCE } else { TargetProfile::OPTIMIZING };
             let mut translator = sake_jit::Jit(Translator::new(JsEngine::new(), profile, Limits::DEFAULT));
-            let outcome = sake_linux::run::run(host, input, I386::new(&mut translator), exe, contents, options);
+            let outcome = sake_linux::run::run(host, input, disk, I386::new(&mut translator), contents, options);
             (outcome, Some((translator.stats(), translator.blocks(), translator.bytes())))
         }
-        (Abi::Arm64, None) => (sake_linux::run::run(host, input, Arm64::new(&mut Reference), exe, contents, options), None),
+        (Abi::Arm64, None) => (sake_linux::run::run(host, input, disk, Arm64::new(&mut Reference), contents, options), None),
         (Abi::Arm64, Some(profile)) => {
             let mut translator = wide_translator::<sake_ssa::arm64::Arm64>(profile)?;
-            let outcome = sake_linux::run::run(host, input, Arm64::new(&mut translator), exe, contents, options);
+            let outcome = sake_linux::run::run(host, input, disk, Arm64::new(&mut translator), contents, options);
             (outcome, Some(wide_counts(&translator)))
         }
     })

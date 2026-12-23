@@ -28,7 +28,7 @@
 //! - 文字列を split で分けた繰り返しに閉包の filter を続ける
 //!   (`path.split('/').filter(|part| !part.is_empty()).map(str::to_owned).collect()`): 同じく projections.rs が
 //!   「impossible case reached」で止まった (偽の記憶域の道筋、sake-host-fake)。for 文で集める。
-//! - スライスの `get` に `..=` の範囲を渡す (`parts.get(..=depth)`): Flux が「associated refinement `in_bounds` is
+//! - スライスの `get`・`get_mut` に `..=` の範囲を渡す (`parts.get(..=depth)`): Flux が「associated refinement `in_bounds` is
 //!   missing from implementation」で止まった (偽の記憶域の一覧、sake-host-fake)。`..depth.saturating_add(1)` で渡す。
 //! - 他の crate から FXSAVE の像を読み込む (`cpu.fx_restore(&image)`) 結果を `?`・`.ok()`・`.is_err()` で読む:
 //!   flux-middle の rty/expr.rs が「index out of bounds: the len is 0」で止まった (NtContinue の CONTEXT の
@@ -121,6 +121,8 @@
 //!   (`self.moved(Travel { x: to.x.wrapping_sub(self.at.x), .. }); self.at = to;`): flux-refineck の place_ty.rs が
 //!   「cannot unfold in `NoUnfold` mode」か「invalid field projection」で止まった (ホストのポインタの動き、
 //!   user32/input/pointer.rs)。欄を先に変数へ読む。
+//! - 組にまとめた `if let` の中で、切れ端の要素を名前で受ける (`if let (Some(slot), Some([_, unit])) = (..)`): flux-refineck の
+//!   type_env.rs が「unexpected type with free vars」で止まった (UUID の文字列、ole32/guidtext.rs)。`get(i)` で一つ取り出す。
 //! - if の合流で止まる形は `joins` に書いた。
 //! - 借りた値の欄へ、`Some` の中身を型紙で選んだ真偽値を直に書く (`cur.stack_based = matches!(base, Some(Reg::Esp | Reg::Ebp));`):
 //!   止まらないが、前の分かれ道の全ての組を場合分けして解き、メモリを 10 GB 使う (ModRM の読み取り、sake-cpu の decode.rs。
@@ -131,6 +133,7 @@
 //! - for の中で `&mut` で貸した変数を、後の `if let` の中で欄へ移す (`for .. { swap(.., &mut carried); } if let Some(flip) = .. { flip.front = carried; }`):
 //!   「error jumping to join point」で止まった (裏の面の画素を回す、win/d3d9/present.rs)。`Option::take` で取り出し、条件なしに戻す。
 
+mod arms;
 mod breaks;
 mod calls;
 mod carried;
@@ -139,10 +142,14 @@ mod copies;
 mod guards;
 mod joins;
 mod loops;
+mod mapped;
+mod kept;
 mod lending;
+mod parts;
 mod picks;
 mod slices;
 mod lines;
+mod nested;
 mod opaque;
 mod twice;
 
@@ -211,7 +218,8 @@ fn advancing_closure(line: &str) -> bool {
 }
 
 /// 止まる書き方の印と、その理由。
-const PATTERNS: [(&str, &str); 12] = [
+const PATTERNS: [(&str, &str); 13] = [
+    (".map(Cow::Owned)", "Result の中身を列挙子の名前だけで Cow に包むと Flux が ICE で止まる (projections.rs の cannot infer substitution。? で取り出して Ok(Cow::Owned(..)) と書く)"),
     (".flatten().copied()", "Option を並べた繰り返しを flatten して copied で写すと Flux が ICE で止まる (projections.rs。for 文で Vec に積む)"),
     (".rev().copied()", "逆にした繰り返しを copied で写すと Flux が ICE で止まる (projections.rs。添字を減らす while 文で積む)"),
     (", [a, b]) if a == b =>", "列挙の中の列挙と配列を一緒に分ける腕に条件を付けると Flux が ICE で止まる (unexpected types。腕の中の if で分ける)"),
@@ -354,6 +362,7 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
 /// 一つのファイルを部分の規則へ渡す。`fluxed` は、crate を cargo flux が検査するか。
 fn parsed(path: &str, text: &str, fluxed: bool, report: &mut Report) {
     guards::check(path, text, report);
+    nested::check(path, text, report);
     twice::check(path, text, report);
     // cargo flux が見るのは印のある crate の、試験でない所だけ。
     if fluxed && !path.ends_with("/tests.rs") {
@@ -364,11 +373,12 @@ fn parsed(path: &str, text: &str, fluxed: bool, report: &mut Report) {
         }
     }
     lending::check(path, text, report);
+    parts::check(path, text, report);
+    slices::check(path, text, report);
     joins::check(path, text, report);
     opaque::check(path, text, report);
     carried::check(path, text, report);
     picks::check(path, text, report);
-    slices::check(path, text, report);
 }
 
 /// 一つのファイルの、Flux が止まる書き方。`fluxed` は、crate を cargo flux が検査するか。
@@ -377,6 +387,9 @@ fn one_file(path: &str, text: &str, fluxed: bool, report: &mut Report) {
     let lines: Vec<&str> = text.lines().collect();
     calls::check(path, text, report);
     chains::check(path, &lines, report);
+    mapped::check(path, &lines, report);
+    arms::check(path, &lines, report);
+    kept::check(path, &lines, report);
     loops::check(path, &lines, report);
     for (at, _) in lines.iter().enumerate().filter(|(_, line)| paired_tables(line)) {
         report.add(path, at.saturating_add(1), "flat_map の中で別の表を参照の型紙の閉包で写すと Flux が ICE で止まる (ambiguous substitution。番号の商と余りで二つの表を引く)");
@@ -420,6 +433,9 @@ fn one_file(path: &str, text: &str, fluxed: bool, report: &mut Report) {
         if line.contains(".split(|") && line.contains(".peekable()") {
             report.add(path, at.saturating_add(1), "閉包で分けたスライスの繰り返しを peekable にすると Flux が ICE で止まる (projections.rs の impossible case reached。collect した Vec を添字つきで回す)");
         }
+        if line.contains(".split(|") && line.contains(").skip(") {
+            report.add(path, at.saturating_add(1), "閉包で分けたスライスの繰り返しに skip を続けると Flux が ICE で止まる (projections.rs の impossible case reached。for 文で部分を数える)");
+        }
         if self_field_argument(line) {
             report.add(path, at.saturating_add(1), "self のメソッドに self の欄の欄をそのまま渡して ? で抜けると Flux が ICE で止まる (place_ty.rs。先に let で写してから渡す)");
         }
@@ -435,7 +451,7 @@ fn one_file(path: &str, text: &str, fluxed: bool, report: &mut Report) {
             report.add(path, at.saturating_add(1), "スライスの型紙の途中か while let・if let・let-else で残りを名前に束ねる (`[head @ .., last]`・`while let [first, tail @ ..]`) と Flux が止まる (unsupported statement。first・last・get(i..j) で読む)");
         }
         if inclusive_range_get(line) {
-            report.add(path, at.saturating_add(1), "スライスの get に ..= の範囲を渡すと Flux が止まる (associated refinement `in_bounds` が無い。..n.saturating_add(1) か ..n.checked_add(1)? で渡す)");
+            report.add(path, at.saturating_add(1), "スライスの get・get_mut に ..= の範囲を渡すと Flux が止まる (associated refinement `in_bounds` が無い。..n.saturating_add(1) か ..n.checked_add(1)? で渡す)");
         }
         if line.contains(".split(") && line.contains(").filter(|") {
             report.add(path, at.saturating_add(1), "文字列を split で分けた繰り返しに閉包の filter を続けると Flux が ICE で止まる (for 文で集める。道筋は sake-host-fake の slashed)");
@@ -479,9 +495,9 @@ fn one_file(path: &str, text: &str, fluxed: bool, report: &mut Report) {
     }
 }
 
-/// 行に、スライスの `get` の引数の中に `..=` の範囲を持つ呼び出しがあるか (`get(..=n)` も `get(a..=b)` も)。
+/// 行に、スライスの `get`・`get_mut` の引数の中に `..=` の範囲を持つ呼び出しがあるか (`get(..=n)` も `get(a..=b)` も)。
 fn inclusive_range_get(line: &str) -> bool {
-    line.match_indices(".get(").any(|(at, call)| {
+    line.match_indices(".get(").chain(line.match_indices(".get_mut(")).any(|(at, call)| {
         let mut depth = 0usize;
         let mut argument = String::new();
         for c in line.get(at.saturating_add(call.len())..).unwrap_or("").chars() {

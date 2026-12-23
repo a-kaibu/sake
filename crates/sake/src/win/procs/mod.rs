@@ -13,12 +13,62 @@ use std::collections::BTreeMap;
 
 use kome::{Kernel, ProcessId, ThreadId};
 
-use super::{Core, Windows, appcore, avrt, combase, crt, hid, mpr, msimg32, psapi, shcore, shlwapi, winhttp, comctl32, user32, ddraw, dsound, dwrite, dxgi, kernel32, ole32, oleaut32, shell32, state, uxtheme, win16, winmm, x3daudio1_7, ws2_32, d3d9, d3dcompiler, d3dx9, dinput8, gdiplus, msacm32, msvfw32, quartz, usp10, xinput1_4, d3d8, d2d1};
+use super::{
+    Core,
+    Windows,
+    appcore,
+    avrt,
+    combase,
+    crt,
+    hid,
+    mpr,
+    msimg32,
+    psapi,
+    shcore,
+    shlwapi,
+    winhttp,
+    comctl32,
+    user32,
+    crypt32,
+    dnsapi,
+    imagehlp,
+    msdmo,
+    ddraw,
+    dsound,
+    dwrite,
+    dxgi,
+    kernel32,
+    ole32,
+    oleaut32,
+    shell32,
+    state,
+    uxtheme,
+    win16,
+    win64,
+    winmm,
+    x3daudio1_7,
+    ws2_32,
+    d3d12,
+    d3d9,
+    d3dcompiler,
+    d3dx9,
+    dinput8,
+    gdiplus,
+    msacm32,
+    msvfw32,
+    quartz,
+    rpcrt4,
+    usp10,
+    xinput1_4,
+    d3d8,
+    d2d1,
+};
 use crate::end::End;
 use super::handles::Object;
 use super::kernel32::mapping;
 use super::kernel32::objects::Shared;
 use super::Env;
+use super::comdlg32;
 
 /// 複数のプロセスの、システム全体の覚え。
 #[derive(Debug)]
@@ -33,6 +83,8 @@ pub(super) struct Procs {
     pub(super) ended: BTreeMap<ProcessId, u32>,
     /// ゲストから見える音の出力装置 (新しいプロセスの winmm の始めの状態)。
     pub(super) speakers: crate::run::Speakers,
+    /// 始まりから全てのプロセスが使った CPU の時間 (ナノ秒)。
+    busy: u64,
 }
 
 impl Procs {
@@ -44,7 +96,7 @@ impl Procs {
     /// 篩型で絞らない: 番号はどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(ProcessId, u32, crate::run::Speakers) -> Procs)]
     pub(super) const fn new(root: ProcessId, next_pid: u32, speakers: crate::run::Speakers) -> Procs {
-        Procs { root, parked: BTreeMap::new(), next_pid, ended: BTreeMap::new(), speakers }
+        Procs { root, parked: BTreeMap::new(), next_pid, ended: BTreeMap::new(), speakers, busy: 0 }
     }
 }
 
@@ -65,6 +117,7 @@ pub(super) struct Parked {
     pub(super) gdiplus: gdiplus::Gdiplus,
     pub(super) msacm32: msacm32::Msacm32,
     pub(super) msvfw32: msvfw32::Msvfw32,
+    pub(super) d3d12: d3d12::D3d12,
     pub(super) d2d1: d2d1::D2d1,
     pub(super) d3d8: d3d8::D3d8,
     pub(super) d3d9: d3d9::D3d9,
@@ -74,11 +127,16 @@ pub(super) struct Parked {
     pub(super) quartz: quartz::Quartz,
     pub(super) ws2_32: ws2_32::Ws2_32,
     pub(super) comctl32: comctl32::Comctl32,
+    /// comdlg32 の状態。
+    pub(super) comdlg32: comdlg32::Comdlg32,
     pub(super) usp10: usp10::Usp10,
     pub(super) uxtheme: uxtheme::Uxtheme,
+    pub(super) rpcrt4: rpcrt4::Rpcrt4,
     pub(super) xinput1_4: xinput1_4::Xinput,
     pub(super) shlwapi: shlwapi::Shlwapi,
     pub(super) win16: win16::Win16,
+    /// x64 のプログラムの状態。
+    pub(super) win64: win64::Win64,
     /// user32 のうちプロセスごとのもの (user32 のウィンドウとメッセージの列はプロセスをまたいで一つ)。
     pub(super) user32: user32::Local,
 }
@@ -104,6 +162,7 @@ impl Parked {
             gdiplus: gdiplus::Gdiplus::default(),
             msacm32: msacm32::Msacm32::default(),
             msvfw32: msvfw32::Msvfw32::default(),
+            d3d12: d3d12::D3d12::default(),
             d2d1: d2d1::D2d1::default(),
             d3d8: d3d8::D3d8::default(),
             d3d9: d3d9::D3d9::default(),
@@ -113,11 +172,14 @@ impl Parked {
             quartz: quartz::Quartz::default(),
             ws2_32: ws2_32::Ws2_32::default(),
             comctl32: comctl32::Comctl32::default(),
+            comdlg32: comdlg32::Comdlg32::default(),
             usp10: usp10::Usp10::default(),
             uxtheme: uxtheme::Uxtheme::default(),
+            rpcrt4: rpcrt4::Rpcrt4::default(),
             xinput1_4: xinput1_4::Xinput::default(),
             shlwapi: shlwapi::Shlwapi::default(),
             win16: win16::Win16::default(),
+            win64: win64::Win64::default(),
             user32: user32::Local::default(),
         }
     }
@@ -134,11 +196,61 @@ impl Windows {
         // 欄を全て並べる (`..` を書かない)。DLL の状態を足すと、プロセスごとか共有かを決めるまでコンパイルが通らない。
         let Windows {
             // 下で入れ替える、プロセスごとのもの (user32 は `local` だけ)。
-            core: _, kernel32: _, winmm: _, ddraw: _, dsound: _, dwrite: _, ole32: _, oleaut32: _, shell32: _, dxgi: _, avrt: _, gdiplus: _, msacm32: _, msvfw32: _, d2d1: _, d3d8: _, d3d9: _, d3dcompiler: _, d3dx9: _, dinput8: _, quartz: _, ws2_32: _, comctl32: _, usp10: _, uxtheme: _, win16: _, xinput1_4: _, shlwapi: _, user32: _,
+            core: _,
+            kernel32: _,
+            winmm: _,
+            ddraw: _,
+            dsound: _,
+            dwrite: _,
+            ole32: _,
+            oleaut32: _,
+            shell32: _,
+            dxgi: _,
+            avrt: _,
+            gdiplus: _,
+            msacm32: _,
+            msvfw32: _,
+            d2d1: _,
+            d3d12: _,
+            d3d8: _,
+            d3d9: _,
+            d3dcompiler: _,
+            d3dx9: _,
+            dinput8: _,
+            quartz: _,
+            ws2_32: _,
+            comctl32: _,
+            usp10: _,
+            uxtheme: _,
+            rpcrt4: _,
+            win16: _,
+            win64: _,
+            xinput1_4: _,
+            shlwapi: _,
+            user32: _,
+            comdlg32: _,
             // システム全体のもの。
-            gdi32: _, advapi32: _, imm32: _, wtsapi32: _, version: _, procs: _,
+            gdi32: _,
+            advapi32: _,
+            imm32: _,
+            wtsapi32: _,
+            version: _,
+            procs: _,
             // 状態の無いもの。空の型の値で並べるので、状態 (欄) を足すとコンパイルが通らず、上のどちらかへ移すことになる。
-            appcore: appcore::Appcore, x3daudio1_7: x3daudio1_7::X3daudio, mpr: mpr::Mpr, msimg32: msimg32::Msimg32, crt: crt::Crt, combase: combase::Combase, shcore: shcore::Shcore, hid: hid::Hid, psapi: psapi::Psapi, winhttp: winhttp::Winhttp,
+            appcore: appcore::Appcore,
+            x3daudio1_7: x3daudio1_7::X3daudio,
+            mpr: mpr::Mpr,
+            msimg32: msimg32::Msimg32,
+            crt: crt::Crt,
+            combase: combase::Combase,
+            shcore: shcore::Shcore,
+            hid: hid::Hid,
+            psapi: psapi::Psapi,
+            winhttp: winhttp::Winhttp,
+            crypt32: crypt32::Crypt32,
+            dnsapi: dnsapi::Dnsapi,
+            imagehlp: imagehlp::Imagehlp,
+            msdmo: msdmo::Msdmo,
         } = &*self;
         core::mem::swap(&mut self.core, &mut parked.core);
         core::mem::swap(&mut self.core.watches, &mut parked.core.watches);
@@ -147,6 +259,7 @@ impl Windows {
         core::mem::swap(&mut self.kernel32.objects, &mut parked.kernel32.objects);
         core::mem::swap(&mut self.kernel32.mutexes, &mut parked.kernel32.mutexes);
         core::mem::swap(&mut self.kernel32.mappings, &mut parked.kernel32.mappings);
+        core::mem::swap(&mut self.kernel32.pipes, &mut parked.kernel32.pipes);
         core::mem::swap(&mut self.kernel32.section_reads, &mut parked.kernel32.section_reads);
         core::mem::swap(&mut self.winmm, &mut parked.winmm);
         core::mem::swap(&mut self.avrt, &mut parked.avrt);
@@ -160,6 +273,7 @@ impl Windows {
         core::mem::swap(&mut self.gdiplus, &mut parked.gdiplus);
         core::mem::swap(&mut self.msacm32, &mut parked.msacm32);
         core::mem::swap(&mut self.msvfw32, &mut parked.msvfw32);
+        core::mem::swap(&mut self.d3d12, &mut parked.d3d12);
         core::mem::swap(&mut self.d2d1, &mut parked.d2d1);
         core::mem::swap(&mut self.d3d8, &mut parked.d3d8);
         core::mem::swap(&mut self.d3d9, &mut parked.d3d9);
@@ -169,11 +283,14 @@ impl Windows {
         core::mem::swap(&mut self.quartz, &mut parked.quartz);
         core::mem::swap(&mut self.ws2_32, &mut parked.ws2_32);
         core::mem::swap(&mut self.comctl32, &mut parked.comctl32);
+        core::mem::swap(&mut self.comdlg32, &mut parked.comdlg32);
         core::mem::swap(&mut self.usp10, &mut parked.usp10);
         core::mem::swap(&mut self.uxtheme, &mut parked.uxtheme);
+        core::mem::swap(&mut self.rpcrt4, &mut parked.rpcrt4);
         core::mem::swap(&mut self.xinput1_4, &mut parked.xinput1_4);
         core::mem::swap(&mut self.shlwapi, &mut parked.shlwapi);
         core::mem::swap(&mut self.win16, &mut parked.win16);
+        core::mem::swap(&mut self.win64, &mut parked.win64);
         core::mem::swap(&mut self.user32.local, &mut parked.user32);
     }
 
@@ -205,6 +322,46 @@ impl Windows {
     pub(crate) fn enter_thread(&mut self, kernel: &Kernel, thread: ThreadId) -> Result<(), End> {
         let process = kernel.process_of(thread).map_err(End::from)?;
         self.switch_to(process)
+    }
+
+    /// 実行していたスレッド `thread` に CPU の時間 `nanos` (ナノ秒) を付ける。
+    ///
+    /// # 契約
+    /// - 前: 動いているプロセスは `thread` のプロセス @caller
+    /// - 拒む: スレッドの状態か記録が無ければ内部の不変条件の違反 (何も変えない)
+    /// - 後: スレッドとそのプロセスとシステムの使った時間が `nanos` 増える @test(sake::cputime computing_threads_are_charged_the_cpu_time)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 時間はどの値でも (足し算は端で止まる)
+    #[flux_rs::spec(fn(&mut Self, ThreadId, u64) -> Result<(), End>)]
+    pub(crate) fn charge(&mut self, thread: ThreadId, nanos: u64) -> Result<(), End> {
+        let id = self.core.threads.get(&thread).ok_or(state("時間を付けるスレッドの状態が無い"))?.id;
+        self.core.records.charge(id, nanos).ok_or(state("時間を付けるスレッドの記録が無い"))?;
+        self.procs.busy = self.procs.busy.saturating_add(nanos);
+        Ok(())
+    }
+
+    /// 始まりから全てのプロセスが使った CPU の時間 (ナノ秒)。
+    ///
+    /// # 契約
+    /// - 後: [`Windows::charge`] で付けた時間の和 @test(sake::cputime computing_threads_are_charged_the_cpu_time)
+    ///
+    /// 篩型で絞らない: 時間はどの値でも (覚えた値を返すだけ)
+    #[flux_rs::spec(fn(&Self) -> u64)]
+    pub(super) const fn busy_nanos(&self) -> u64 {
+        self.procs.busy
+    }
+
+    /// 番号 `id` のスレッドが、休んでいる終わっていないプロセスにあるか。
+    ///
+    /// # 契約
+    /// - 後: 動いているプロセスの他の、終わっていないプロセスに番号 `id` のスレッドがあれば真 @test(sake::guests procthr::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> bool)]
+    pub(super) fn foreign_thread(&self, id: u32) -> bool {
+        self.procs.parked.values().any(|parked| parked.core.exit.is_none() && parked.core.threads.values().any(|thread| thread.id == id))
     }
 
     /// 進行中の要求 `io` を待つスレッドのプロセスを動いているプロセスにする。どのプロセスも待っていなければ
@@ -253,6 +410,14 @@ impl Windows {
         }
     }
 
+    /// 全てのプロセスの核 (動いているもの、休んでいるもの)。
+    ///
+    /// # 契約
+    /// - 後: 動いているプロセスの核、続いて休んでいるプロセスの核 @test(sake::guests enumthread::the_default_host_matches_windows)
+    pub(crate) fn cores(&self) -> impl Iterator<Item = &Core> {
+        core::iter::once(&self.core).chain(self.procs.parked.values().map(|parked| &parked.core))
+    }
+
     /// `process` の核 (動いていても休んでいても)。
     ///
     /// # 契約
@@ -290,7 +455,7 @@ impl Windows {
 }
 
 impl Windows {
-    /// 終わるプロセスのハンドルのうち、システム全体の名前空間に数えたもの (イベント・セマフォ・mutex・写像) を閉じたと数え、写像の見え方を外したと数え、
+    /// 終わるプロセスのハンドルのうち、システム全体の名前空間に数えたもの (イベント・セマフォ・mutex・写像) を閉じたと数え、パイプの端を閉じ、写像の見え方を外したと数え、
     /// 見張っていたディレクトリの変化の通知と、動いている周期のタイマを表から消す。保持は kome がプロセスの終わりに放す。
     ///
     /// # 契約
@@ -304,6 +469,9 @@ impl Windows {
         self.core.cycles.forget(self.core.process);
         for index in 0..self.core.handles.slot_count() {
             let Some(object) = self.core.handles.slot(index) else { continue };
+            if let Object::Pipe(end) = object {
+                super::kernel32::pipe::close(&mut self.kernel32, env, end)?;
+            }
             match exit_count(&object) {
                 Some(Shared::Mutex(key)) => match self.kernel32.objects.closed(Shared::Mutex(key))? {
                     Closed::Open => {}
@@ -376,7 +544,8 @@ pub(super) const fn exit_count(object: &Object) -> Option<Shared> {
         Object::Semaphore(signal) => Some(Shared::Semaphore(signal)),
         Object::Mutex(key) => Some(Shared::Mutex(key)),
         Object::Section(key, _) => Some(Shared::Section(key)),
-        Object::ConsoleInput
+        Object::Null
+        | Object::Pipe(_)
         | Object::ConsoleOutput(_)
         | Object::File(_)
         | Object::Thread(_)

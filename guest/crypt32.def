@@ -1,0 +1,6 @@
+LIBRARY crypt32.dll
+EXPORTS
+CryptBinaryToStringA@20
+CryptBinaryToStringW@20
+CryptStringToBinaryA@28
+CryptStringToBinaryW@28

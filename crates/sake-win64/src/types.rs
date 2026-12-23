@@ -8,6 +8,8 @@ use core::str::Split;
 
 /// 表。関数の行は「DLL、名前」の順、その後ろに構造体の行が名前の順に並ぶ。
 const TABLE: &str = include_str!("types/win32.tsv");
+/// sake の x64 の kernelbase.dll だけが呼ぶ、互換層の口 (guest/crt/kernelbase.c) の同じ形の表。
+const SAKE: &str = include_str!("types/sake.tsv");
 
 /// 番地の先を、関数がどう使うか。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -130,26 +132,28 @@ pub enum Lost {
     Interface,
     /// 重なった欄のどれが入っているか分からない。
     Union,
-    /// バイト列の長さが構造体と違う。
+    /// 並びの長さが構造体の大きさで割り切れないか、長すぎる。
     Length,
+    /// 関数が戻った後も書く構造体。
+    Kept,
 }
 
-/// 表の、頭が `kind` の行を、続く欄 `key` で探す。
+/// 名前の順に並ぶ表 `table` の、頭が `kind` の行を、続く欄 `key` で探す。
 ///
 /// # 契約
 /// - 拒む: その行が無ければ `None` @test(sake-win64::types tests::a_missing_name_is_not_found)
 /// - 後: `key` の後ろの欄 @test(sake-win64::types tests::known_functions_are_read)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (表と比べるだけ)
-#[flux_rs::spec(fn(&str, &str) -> Option<Split<char>>)]
-fn row(kind: &str, key: &str) -> Option<Split<'static, char>> {
+#[flux_rs::spec(fn(&str, &str, &str) -> Option<Split<char>>)]
+fn row(table: &'static str, kind: &str, key: &str) -> Option<Split<'static, char>> {
     let wanted = format!("{kind}\t{key}\t");
     // 行は種類と名前の順に並ぶので、行の始まりを二分して探す。
-    let (mut low, mut high) = (0, TABLE.len());
+    let (mut low, mut high) = (0, table.len());
     while low < high {
-        let middle = TABLE.floor_char_boundary(low.midpoint(high));
-        let start = TABLE.get(..middle)?.rfind('\n').map_or(0, |at| at.saturating_add(1));
-        let line = TABLE.get(start..)?.split('\n').next()?;
+        let middle = table.floor_char_boundary(low.midpoint(high));
+        let start = table.get(..middle)?.rfind('\n').map_or(0, |at| at.saturating_add(1));
+        let line = table.get(start..)?.split('\n').next()?;
         if let Some(rest) = line.strip_prefix(wanted.as_str()) {
             return Some(rest.split('\t'));
         }
@@ -226,6 +230,44 @@ impl Kind {
             Self::Handle | Self::Pointer | Self::Opaque | Self::Function | Self::Interface | Self::Signed | Self::Unsigned | Self::Union | Self::To(_) => (4, 8),
         })
     }
+
+    /// 64 ビットの形の値 `wide` を、32 ビットの形にする。
+    ///
+    /// # 契約
+    /// - 拒む: 長さが違うか、写せない値なら [`Lost`] @test(sake-win64::call tests::what_cannot_be_lowered_is_named)
+    /// - 後: [`Structure::to_narrow`] か [`narrow_word`] の値 @test(sake-win64::call tests::copies_come_back)
+    ///
+    /// 篩型で絞らない: 値はどれでも (合わなければ断る)
+    #[flux_rs::spec(fn(Kind, &[u8]) -> Result<Vec<u8>, Lost>)]
+    pub fn narrowed(self, wide: &[u8]) -> Result<Vec<u8>, Lost> {
+        match self {
+            Self::Struct(name) => structure(name).ok_or(Lost::Length)?.to_narrow(wide),
+            Self::Same(_) | Self::OwnSize => Ok(wide.to_vec()),
+            Self::Handle | Self::Pointer | Self::Opaque | Self::Function | Self::Interface | Self::Signed | Self::Unsigned | Self::Union | Self::To(_) => Ok(narrow_word(self, long(wide, 0)?)?.to_le_bytes().to_vec()),
+        }
+    }
+
+    /// 32 ビットの形の値 `narrow` を、64 ビットの形の場所 `wide` へ写す。
+    ///
+    /// # 契約
+    /// - 拒む: 長さが違うか、写せない値なら [`Lost`] @test(sake-win64::call tests::what_cannot_be_lowered_is_named)
+    /// - 後: [`Structure::to_wide`] か [`widen_word`] の値 @test(sake-win64::call tests::copies_come_back)
+    /// - 変える: wide
+    /// - 失敗: 変えうる wide — 写せない欄の前の欄は写してある @test(sake-win64::call tests::what_cannot_be_lowered_is_named)
+    ///
+    /// 篩型で絞らない: 値はどれでも (合わなければ断る)
+    #[flux_rs::spec(fn(Kind, &[u8], &mut [u8]) -> Result<(), Lost>)]
+    pub fn widened(self, narrow: &[u8], wide: &mut [u8]) -> Result<(), Lost> {
+        match self {
+            Self::Struct(name) => structure(name).ok_or(Lost::Length)?.to_wide(narrow, wide),
+            Self::Same(_) | Self::OwnSize => put(wide, 0, narrow),
+            Self::Handle | Self::Pointer | Self::Opaque | Self::Function | Self::Interface | Self::Signed | Self::Unsigned | Self::Union | Self::To(_) => {
+                let value = widen_word(self, word(narrow, 0)?);
+                narrow_word(self, value)?;
+                put(wide, 0, &value.to_le_bytes())
+            }
+        }
+    }
 }
 
 impl Value {
@@ -272,7 +314,8 @@ impl Value {
 #[flux_rs::spec(fn(&str, &str) -> Option<Function>)]
 #[must_use]
 pub fn function(module: &str, name: &str) -> Option<Function> {
-    let mut columns = row("fn", &format!("{module}\t{name}"))?;
+    let table = if module == "sake" { SAKE } else { TABLE };
+    let mut columns = row(table, "fn", &format!("{module}\t{name}"))?;
     let answer = columns.next()?;
     let params = columns.next()?;
     let answer = if answer == "-" { None } else { Some(Value::parse(answer)?) };
@@ -295,7 +338,7 @@ pub fn function(module: &str, name: &str) -> Option<Function> {
 #[flux_rs::spec(fn(&str) -> Option<Structure>)]
 #[must_use]
 pub fn structure(name: &str) -> Option<Structure> {
-    let mut columns = row("struct", name)?;
+    let mut columns = row(TABLE, "struct", name)?;
     let narrow = columns.next()?.parse().ok()?;
     let wide = columns.next()?.parse().ok()?;
     let mut fields = Vec::new();

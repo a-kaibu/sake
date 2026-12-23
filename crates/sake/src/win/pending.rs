@@ -3,6 +3,7 @@
 use kome::IoId;
 
 use super::error::WinError;
+use super::kernel32::notice::Notice;
 use super::{kernel32, user32};
 use crate::end::Exception;
 use crate::guest::Va;
@@ -52,6 +53,18 @@ pub enum Pending {
     Section {
         /// 待っているクリティカルセクション。
         cs: u32,
+    },
+    /// パイプの相手の端を待つスレッド ([`kernel32::pipe`])。
+    Pipe {
+        /// 答えを書く所。
+        outs: kernel32::pipe::Outs,
+        /// 読み書きの OVERLAPPED の結果を書く所 (イベントは待つ間保持する)。
+        notice: Option<Notice>,
+    },
+    /// ファイルの範囲の錠が外れるのを待つスレッド ([`kernel32::lockex`])。
+    FileLock {
+        /// OVERLAPPED の結果を書く所 (イベントは待つ間保持する)。
+        notice: Notice,
     },
     /// 番地ごとの列で待つスレッド ([`kernel32::park`])。起こされるか時間切れで解ける。
     Park {
@@ -116,8 +129,8 @@ pub enum Pending {
         direction: Direction,
         /// 対象がファイルなら、そのファイル。
         file: Option<FileKey>,
-        /// 転送したバイト数を書く場所。
-        count: Va,
+        /// 転送したバイト数と、結果の伝え方。
+        progress: super::report::Progress,
         /// 終端したときに決まった、ゲストへ返すエラー。
         error: Option<WinError>,
         /// 終端したときに決まった、ゲストの中で起こす例外。
@@ -139,6 +152,38 @@ pub enum Pending {
 }
 
 impl Pending {
+    /// 待つ間保持しているイベント (済めばシグナルにしてから放す OVERLAPPED のもの)。
+    ///
+    /// # 契約
+    /// - 拒む: 保持していなければ `None`
+    /// - 後: 済んでいない錠かパイプの OVERLAPPED のイベント @test(sake::guests overlapedge::the_default_host_matches_windows)
+    pub(in crate::win) fn held_event(self) -> Option<kome::ObjectId> {
+        match self {
+            Pending::FileLock { notice } => notice.event,
+            Pending::Pipe { notice, .. } => notice?.event,
+            Pending::Wait
+            | Pending::Sleep
+            | Pending::Mutex { .. }
+            | Pending::Many
+            | Pending::Section { .. }
+            | Pending::Park { .. }
+            | Pending::Port { .. }
+            | Pending::Overlapped { .. }
+            | Pending::Loader { .. }
+            | Pending::Wave
+            | Pending::Played
+            | Pending::Timer
+            | Pending::Reply
+            | Pending::StepReply
+            | Pending::Text(_)
+            | Pending::MsgWait
+            | Pending::Completion { .. }
+            | Pending::Message { .. }
+            | Pending::Transfer { .. }
+            | Pending::Whole { .. } => None,
+        }
+    }
+
     /// 完了ポートの知らせを受けて動いているスレッドが、この待ちの間は動いている数から外れるか。
     ///
     /// # 契約

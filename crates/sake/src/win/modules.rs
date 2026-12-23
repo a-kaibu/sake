@@ -215,7 +215,15 @@ impl Windows {
     /// - 後: 拡張子が無いか [`LISTED_EXTENSIONS`] で、どちらの行にも無い名前だけ証を返す @test(system_dlls_are_the_measured_sorted_names) @test(system_modules_cover_the_measured_extensions)
     pub(in crate::win) fn absent_dll(name: &str) -> Option<AbsentDll> {
         let listed = name.rsplit_once('.').is_none_or(|(_, extension)| LISTED_EXTENSIONS.contains(&extension));
-        (listed && !SYSTEM_DLLS.lines().chain(SYSTEM_MODULES.lines()).any(|line| line == name)).then_some(AbsentDll(()))
+        (listed && !Self::present_dll(name)).then_some(AbsentDll(()))
+    }
+
+    /// 名前 (小文字、拡張子つき) の DLL が Windows 実機のシステムのディレクトリに在ると測ったか。
+    ///
+    /// # 契約
+    /// - 後: [`SYSTEM_DLLS`] か [`SYSTEM_MODULES`] の行にある名前だけ真 (一覧を測っていない拡張子の名前は偽) @test(system_dlls_are_the_measured_sorted_names) @test(system_modules_cover_the_measured_extensions)
+    pub(in crate::win) fn present_dll(name: &str) -> bool {
+        SYSTEM_DLLS.lines().chain(SYSTEM_MODULES.lines()).any(|line| line == name)
     }
 
     /// # 契約
@@ -264,7 +272,7 @@ impl Windows {
         if matches!(library.bytes, Contents::Runtime(_)) && self.kernel32.handed_out(kernel32::library::module_stem(&name)) {
             return Err(api::unsupported("LoadLibraryA", crate::win::cases::Kernel32Case::RuntimeAfterHandle));
         }
-        let mut image = match crate::pe::parse_dll(library.bytes.bytes()) {
+        let mut image = match crate::pe::parse_dll::<u32>(library.bytes.bytes()) {
             Ok(image) => image,
             Err(crate::pe::PeError::Unsupported(feature)) => return Err(End::Unsupported(Unsupported::Image(feature))),
             Err(error @ (crate::pe::PeError::Truncated(_) | crate::pe::PeError::Malformed(_))) => return Err(End::BadImage(error)),
@@ -283,7 +291,7 @@ impl Windows {
         let handlers = core::mem::take(&mut image.handlers);
         let resources = crate::win::user32::resource::ModuleResources::hold_resources(core::mem::take(&mut image.resources));
         let (entry, size) = (image.entry, image.size());
-        let placed = self.place_image(env, image)?;
+        let placed = self.place_image(env, image, Self::bind)?;
         let base = placed.base;
         let entry = entry.map(|rva| base.wrapping_add(rva).get());
         self.core.modules.push(Module { name, path, base: base.get(), size, entry, exports, resources, handlers, thread_calls: true, placed: 0, pinned: true, loads: 0, needs: needed, tables: Vec::new() });
@@ -638,6 +646,7 @@ mod tests {
         assert!(names.iter().all(|name| name.as_bytes().ends_with(b".dll") && !name.bytes().any(|byte| byte.is_ascii_uppercase())));
         for (name, absent) in [("riched32.dll", false), ("riched20.dll", false), ("msftedit.dll", false), ("kernel32.dll", false), ("sake_no_such_library.dll", true), ("riched32", true)] {
             assert_eq!(crate::win::Windows::absent_dll(name).is_some(), absent, "{name}");
+            assert_eq!(crate::win::Windows::present_dll(name), !absent, "{name}");
         }
     }
 
@@ -657,6 +666,7 @@ mod tests {
         }
         for extension in ["exe", "xyz"] {
             assert!(crate::win::Windows::absent_dll(&format!("sake_no_such_library.{extension}")).is_none(), "{extension}");
+            assert!(!crate::win::Windows::present_dll(&format!("sake_no_such_library.{extension}")), "{extension}");
         }
     }
 

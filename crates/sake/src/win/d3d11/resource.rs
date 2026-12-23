@@ -1,4 +1,4 @@
-//! 資源 (ID3D11Buffer・ID3D11Texture2D・ID3D11Texture3D) の状態と、説明を尋ねる方法。
+//! 資源 (ID3D11Buffer・ID3D11Texture1D・ID3D11Texture2D・ID3D11Texture3D) の状態と、説明を尋ねる方法。
 
 use super::Kind as Child;
 use super::store::{Level, Memory};
@@ -53,6 +53,8 @@ pub(in crate::win) const CPU_READ: u32 = 0x2_0000;
 pub(in crate::win) const MISC_MIPS: u32 = 1;
 /// D3D11_RESOURCE_MISC_TEXTURECUBE。
 pub(in crate::win) const MISC_CUBE: u32 = 4;
+/// D3D11_RESOURCE_MISC_RESOURCE_CLAMP。
+pub(in crate::win) const MISC_CLAMP: u32 = 0x80;
 /// D3D11_RESOURCE_MISC_DRAWINDIRECT_ARGS。
 pub(in crate::win) const MISC_INDIRECT: u32 = 0x10;
 /// D3D11_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS。
@@ -60,11 +62,16 @@ pub(in crate::win) const MISC_RAW: u32 = 0x20;
 /// D3D11_RESOURCE_MISC_BUFFER_STRUCTURED。
 pub(in crate::win) const MISC_STRUCTURED: u32 = 0x40;
 
+/// 作ったときの追い出しの優先度 (DXGI_RESOURCE_PRIORITY_NORMAL)。
+pub(in crate::win) const NORMAL: u32 = 0x7800_0000;
+
 /// 次元 (値は D3D11_RESOURCE_DIMENSION)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::win) enum Shape {
     /// ID3D11Buffer。
     Buffer,
+    /// ID3D11Texture1D。
+    Line,
     /// ID3D11Texture2D。
     Plane,
     /// ID3D11Texture3D。
@@ -96,6 +103,10 @@ pub(in crate::win) struct Resource {
     pub(in crate::win) cpu: u32,
     /// その他の旗。
     pub(in crate::win) misc: u32,
+    /// 追い出しの優先度 (DXGI_RESOURCE_PRIORITY)。
+    pub(in crate::win) priority: u32,
+    /// 使う段の下限 (単精度のビットの並び)。
+    pub(in crate::win) floor: u32,
     /// 段の並び。
     pub(in crate::win) levels: Vec<Level>,
     /// 中身。
@@ -154,6 +165,25 @@ impl Resource {
     }
 }
 
+/// 渡された `bits` (単精度) から作る、使う段の下限。
+///
+/// # 契約
+/// - 拒む: 正の無限大か非数なら `None` (前の下限のまま)
+/// - 後: 0 に近すぎて指数の無い数は同じ符号の 0、他は `bits` @test(sake::guests d3d11tags::the_default_host_matches_windows) @kani(d3d11_level_floor)
+///
+/// 篩型で絞らない: どのビットの並びでも (数でない物は捨てる)
+#[flux_rs::spec(fn(u32) -> Option<u32>)]
+pub(super) const fn level_floor(bits: u32) -> Option<u32> {
+    let number = f32::from_bits(bits);
+    if number.is_nan() || bits == f32::INFINITY.to_bits() {
+        None
+    } else if number.is_subnormal() {
+        Some(bits & 0x8000_0000)
+    } else {
+        Some(bits)
+    }
+}
+
 impl Dxgi {
     /// 番号 `id` の資源。
     ///
@@ -204,7 +234,7 @@ impl Dxgi {
 ///
 /// # 契約
 /// - 拒む: 資源でないか、書けない出力先なら `End`
-/// - 後: バッファは 1、2D は 3、3D は 4 を書く @test(sake::guests d3d11make::the_default_host_matches_windows)
+/// - 後: バッファは 1、1D は 2、2D は 3、3D は 4 を書く @test(sake::guests d3d11make::the_default_host_matches_windows) @test(sake::guests d3d11lines::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -214,6 +244,7 @@ pub(super) fn resource_type(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)
     const API: &str = "ID3D11Resource::GetType";
     let kind = match ctx.dll().resource(API, this)?.1.shape {
         Shape::Buffer => 1u32,
+        Shape::Line => 2,
         Shape::Plane => 3,
         Shape::Volume => 4,
     };
@@ -221,7 +252,7 @@ pub(super) fn resource_type(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)
     Ok(Reply::Return(S_OK))
 }
 
-/// 資源の GetDesc (ID3D11Buffer・ID3D11Texture2D・ID3D11Texture3D)。
+/// 資源の GetDesc (ID3D11Buffer・ID3D11Texture1D・ID3D11Texture2D・ID3D11Texture3D)。
 ///
 /// # 契約
 /// - 拒む: 資源でないか、書けない出力先なら `End`
@@ -242,13 +273,67 @@ pub(super) fn resource_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)
 ///
 /// # 契約
 /// - 拒む: 資源でなければ `End`
-/// - 後: DXGI_RESOURCE_PRIORITY_NORMAL (0x78000000) @test(sake::guests d3d11make::the_default_host_matches_windows)
+/// - 後: 最後に決めた優先度、決めていなければ DXGI_RESOURCE_PRIORITY_NORMAL (0x78000000) @test(sake::guests d3d11make::the_default_host_matches_windows) @test(sake::guests d3d11tags::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn get_eviction_priority(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (u32,)) -> Result<Reply, End> {
-    ctx.dll().resource("ID3D11Resource::GetEvictionPriority", this)?;
-    Ok(Reply::Return(0x7800_0000))
+    Ok(Reply::Return(ctx.dll().resource("ID3D11Resource::GetEvictionPriority", this)?.1.priority))
+}
+
+/// ID3D11Resource::SetEvictionPriority。
+///
+/// # 契約
+/// - 拒む: 資源でなければ `End`
+/// - 後: 優先度は、名前の無い値でもそのまま渡した値 @test(sake::guests d3d11tags::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]
+pub(super) fn set_eviction_priority(ctx: &mut Ctx<'_, '_, Dxgi>, (this, priority): (u32, u32)) -> Result<Reply, End> {
+    let id = ctx.dll().resource("ID3D11Resource::SetEvictionPriority", this)?.0;
+    ctx.dll_mut().resource_mut(id)?.priority = priority;
+    Ok(Reply::Return(0))
+}
+
+/// ID3D11DeviceContext::SetResourceMinLOD。
+///
+/// # 契約
+/// - 拒む: 文脈と資源でなければ `End`
+/// - 後: 下限を持てる旗 (D3D11_RESOURCE_MISC_RESOURCE_CLAMP) のある資源の下限は渡した値。旗が無いか、正の無限大か非数なら前のまま @test(sake::guests d3d11tags::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn set_resource_min_lod(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource, floor): (u32, u32, u32)) -> Result<Reply, End> {
+    const API: &str = "ID3D11DeviceContext::SetResourceMinLOD";
+    ctx.dll().context(API, this)?;
+    let id = ctx.dll().resource(API, resource)?.0;
+    let resource = ctx.dll_mut().resource_mut(id)?;
+    if resource.misc & MISC_CLAMP != 0
+        && let Some(floor) = level_floor(floor)
+    {
+        resource.floor = floor;
+    }
+    Ok(Reply::Return(0))
+}
+
+/// ID3D11DeviceContext::GetResourceMinLOD。
+///
+/// # 契約
+/// - 拒む: 文脈と資源でなければ `End`
+/// - 後: 最後に受けた下限 (初めは 0) を単精度で返す @test(sake::guests d3d11tags::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]
+pub(super) fn get_resource_min_lod(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource): (u32, u32)) -> Result<Reply, End> {
+    const API: &str = "ID3D11DeviceContext::GetResourceMinLOD";
+    ctx.dll().context(API, this)?;
+    Ok(Reply::ReturnSingle(ctx.dll().resource(API, resource)?.1.floor))
 }

@@ -54,6 +54,10 @@ pub enum Then {
     },
     /// IDWriteFontFace::GetGlyphRunOutline の受け手の方法の続き ([`crate::win::dwrite::outline`])。
     Sink(Box<crate::win::dwrite::outline::Sink>),
+    /// IDWriteTextLayout の持つゲストのオブジェクトの参照の数を変える続き ([`crate::win::dwrite::grips`])。
+    Turning(crate::win::dwrite::grips::Turns),
+    /// IDWriteFontFallback::MapCharacters が文字列を渡す側を呼んだ続き ([`crate::win::dwrite::mapchars::source_answered`])。
+    Mapping(Box<crate::win::dwrite::mapchars::Mapping>),
     /// 音の出力装置の通知のスレッドの続き (次の通知か待ち)。
     Wave,
     /// マルチメディアの時計のスレッドの続き (次の手続きか待ち)。
@@ -74,6 +78,10 @@ pub enum Then {
     },
     /// クリップボードの関数の続き ([`crate::win::user32::clipboard`])。
     Clipboard(Box<crate::win::user32::clipboard::ClipStep>),
+    /// SetErrorInfo・GetErrorInfo が情報の関数を呼んだ続き ([`crate::win::oleaut32::errinfo::returned`])。
+    ErrorInfo(crate::win::oleaut32::errinfo::Step),
+    /// VARIANT と SAFEARRAY の関数が、持っているオブジェクトの AddRef・Release を呼んだ続き ([`crate::win::oleaut32::work::run`])。
+    Automation(Box<crate::win::oleaut32::work::Errand>),
     /// EnumWindows の次のウィンドウ ([`crate::win::user32::enumerate`])。
     Enumerate,
     /// acmDriverEnum の続き。
@@ -157,10 +165,14 @@ pub enum Then {
         /// 報告し終えたときの関数の結果。
         value: u32,
     },
+    /// Direct3D 11 のオブジェクトに付けたゲストのオブジェクトの、次の AddRef か Release ([`crate::win::dxgi::private`])。
+    Visits(crate::win::dxgi::private::Visits),
     /// EnumFontFamiliesExA の次の書体 ([`crate::win::gdi32::text::fontlist`])。
     Fonts,
     /// ImageList_Read が IStream::Read を呼んだ続き ([`crate::win::comctl32::imagelist::read_returned`])。
     ImageListRead(Box<crate::win::comctl32::imagelist::Reading>),
+    /// DestroyPropertySheetPage が PSPCB_RELEASE を知らせた続き ([`crate::win::comctl32::sheet::released`])。値はページ。
+    SheetPage(u32),
     /// mmio の関数が、呼び手の手続きか kernel32 の関数を呼んだ続き ([`crate::win::winmm::mmio::run::returned`])。
     Mmio(Box<crate::win::winmm::mmio::run::Job>),
     /// d3dcompiler_47 の関数が、呼び手の手続きか kernel32 の関数を呼んだ続き ([`crate::win::d3dcompiler::task::returned`])。

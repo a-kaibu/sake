@@ -80,6 +80,13 @@
 
 - 序数 1 は DirectSoundCreate、2 は DirectSoundEnumerateA、11 は DirectSoundCreate8。
 
+## 据えられる音の形式 (guest/dsformat.golden、CI の Windows、2026-12-22、体験版 9ecf)
+
+- 値の合わない PCM・浮動小数・WAVEFORMATEXTENSIBLE (フレーム、平均、8 の倍数でないビット、50 Hz と 300000 Hz、cbSize が 22 より小さい、有効なビットが器より多い) は、協調レベルを見る前に E_INVALIDARG。CreateSoundBuffer は出力先に触れない。
+- 一次バッファは ADPCM・MP3・番号 0 も DS_OK で覚える。3 チャンネル以上の PCM は WAVEFORMATEXTENSIBLE でなければ DSERR_ALLOCATED。16 ビットの器の 8 ビットの PCM は、8 ビットの PCM に直して覚える。
+- 二次バッファは、知らない形式に NULL を書いて E_NOTIMPL、3 チャンネル以上の PCM と 16 ビットの器の 8 ビットの PCM に NULL を書いて E_INVALIDARG。24・32 ビット、浮動小数、6 チャンネルの WAVEFORMATEXTENSIBLE は作れる。
+- GetFormat は PCM なら 18 バイト (cbSize は 0)、他は 18 + cbSize バイト。入れ物が足りなければ何も書かずに E_INVALIDARG。書く先が NULL なら数だけを答える。有効なビットの 0 は器のビットの数になる。
+
 ## 装置の GUID (guest/dsguid.golden、808 実機、2026-12-22、体験版 4025)
 
 - DirectSoundCreate・DirectSoundCreate8・IDirectSound::Initialize は同じ GUID を受ける: NULL、16 バイトとも 0、DSDEVID_DefaultPlayback、

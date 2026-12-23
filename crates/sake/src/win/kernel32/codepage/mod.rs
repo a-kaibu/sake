@@ -1,8 +1,8 @@
 //! コードページの変換 (kernel32 の `MultiByteToWideChar`・`WideCharToMultiByte`・`IsDBCSLeadByteEx`・
 //! `GetCPInfo`)。
 //!
-//! 変換するのはコードページ 932 だけで、表と関数の約束は Windows 実機の出力 (guest/cp932.golden)
-//! から決めた。他のコードページは、実機で有無と `CPINFO` を測ったものだけを `GetCPInfo` が答え、
+//! 変換するのはコードページ 932・1252・65001 で、表と関数の約束は Windows 実機の出力 (guest/cp932.golden・
+//! guest/western.golden・guest/utf8conv.golden) から決めた。他のコードページは、実機で有無と `CPINFO` を測ったものだけを `GetCPInfo` が答え、
 //! 無いと測ったものは ERROR_INVALID_PARAMETER にする。CP_ACP と CP_THREAD_ACP は実行の設定の既定の
 //! ANSI コードページ ([`crate::run::CodePage`]、`GetACP` の値) を指す。CP_OEMCP と CP_MACCP は扱わない。
 //!
@@ -118,8 +118,8 @@ fn page(api: &'static str, code_page: u32, acp: u32) -> Result<Page, End> {
 /// 変換の関数の扱うコードページ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Conversion {
-    /// 932。
-    Cp932,
+    /// 932 か 1252。
+    Table(CodePage),
     /// 65001 (UTF-8)。
     Utf8,
     /// 実機に無いと測った番号 (ERROR_INVALID_PARAMETER)。
@@ -145,14 +145,16 @@ fn usable(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, code_page: u32, [sourc
 /// 変換の関数の扱うコードページを引く。
 ///
 /// # 契約
-/// - 拒む: `page` の拒むものと、測った 932・65001 以外のコードページは `Unsupported`
-/// - 後: 932、65001、実機に無いと測った番号のどれか @test(sake::guests cp932::the_default_host_matches_windows) @test(sake::guests utf8conv::the_default_host_matches_windows)
+/// - 拒む: `page` の拒むものと、測った 932・1252・65001 以外のコードページは `Unsupported`
+/// - 後: 932、1252、65001、実機に無いと測った番号のどれか @test(sake::guests cp932::the_default_host_matches_windows) @test(sake::guests western::the_default_host_matches_windows) @test(sake::guests utf8conv::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
 #[flux_rs::spec(fn(&str, u32, u32) -> Result<Conversion, End>)]
 fn conversion(api: &'static str, code_page: u32, acp: u32) -> Result<Conversion, End> {
+    let number = if ANSI_PAGES.contains(&code_page) { acp } else { code_page };
     match page(api, code_page, acp)? {
-        Page::Cp932 => Ok(Conversion::Cp932),
+        Page::Cp932 => Ok(Conversion::Table(CodePage::Japanese)),
+        Page::Measured(_) if number == CodePage::Western.number() => Ok(Conversion::Table(CodePage::Western)),
         Page::Missing => Ok(Conversion::Missing),
         Page::Measured(_) if code_page == CP_UTF8 => Ok(Conversion::Utf8),
         Page::Measured(_) => Err(unsupported(api, Kernel32Case::ConversionOtherThan932)),
@@ -217,19 +219,19 @@ pub(crate) struct Decoding {
     pub(crate) composite: bool,
 }
 
-/// 932 の列を、`capacity` 個 (`None` なら大きさを問う) の入れ物へ一文字ずつ変換する。
+/// コードページ `page` の列を、`capacity` 個 (`None` なら大きさを問う) の入れ物へ一文字ずつ変換する。
 ///
 /// 実機の順: 入れ物が埋まっていて列が残っていれば、次の文字を読む前に足りない (その文字が変換
 /// できなくても)。MB_COMPOSITE で二つに分けた文字が入れ物の境目にかかると、入る方だけを書き、
-/// それが列の最後の文字なら成功する。最後でないときは実機の結果を測っていないので `None`。
+/// それが列の最後の文字なら成功する。最後でないときは、1252 は足りず、932 は実機の結果を測っていないので `None`。
 ///
 /// # 契約
-/// - 拒む: MB_COMPOSITE で分けた文字が、列の途中で入れ物の境目にかかるなら `None`
-/// - 後: 実機と同じ順 (入れ物が埋まって列が残れば次の文字を読む前に足りない、変換できない列で止まる) で書いた文字と止まった理由 @test(sake::guests cp932::the_default_host_matches_windows)
+/// - 拒む: MB_COMPOSITE で分けた 932 の文字が、列の途中で入れ物の境目にかかるなら `None`
+/// - 後: 実機と同じ順 (入れ物が埋まって列が残れば次の文字を読む前に足りない、変換できない列で止まる) で書いた文字と止まった理由 @test(sake::guests cp932::the_default_host_matches_windows) @test(sake::guests western::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8], Decoding, Option<usize>) -> Option<Written>)]
-pub(crate) fn decode_into(bytes: &[u8], how: Decoding, capacity: Option<usize>) -> Option<Written> {
+#[flux_rs::spec(fn(&[u8], CodePage, Decoding, Option<usize>) -> Option<Written>)]
+pub(crate) fn decode_into(bytes: &[u8], page: CodePage, how: Decoding, capacity: Option<usize>) -> Option<Written> {
     let mut out = Vec::new();
     let mut rest = bytes;
     // 残りの切れ端の型紙 (`[first, tail @ ..]`) は Flux が扱えないので、`split_first` で分ける。
@@ -238,17 +240,26 @@ pub(crate) fn decode_into(bytes: &[u8], how: Decoding, capacity: Option<usize>) 
         if room == Some(0) {
             return Some(Written::Short(out));
         }
-        let Ok((unit, next)) = cp932::decode_one(*first, tail, how.invalid) else { return Some(Written::Untranslatable(out)) };
-        let parts = match cp932::decompose(unit) {
+        let (unit, next, split) = match page {
+            CodePage::Western => {
+                let unit = western_unit(*first);
+                (unit, tail, western::decompose(unit))
+            }
+            CodePage::Japanese => {
+                let Ok((unit, next)) = cp932::decode_one(*first, tail, how.invalid) else { return Some(Written::Untranslatable(out)) };
+                (unit, next, cp932::decompose(unit))
+            }
+        };
+        let parts = match split {
             Some(parts) if how.composite => parts.to_vec(),
             Some(_) | None => vec![unit],
         };
         match room {
             Some(room) if room < parts.len() => {
-                if !next.is_empty() {
-                    return None;
-                }
                 out.extend(parts.iter().take(room));
+                if !next.is_empty() {
+                    return (page == CodePage::Western).then_some(Written::Short(out));
+                }
             }
             Some(_) | None => out.extend(parts),
         }
@@ -257,17 +268,17 @@ pub(crate) fn decode_into(bytes: &[u8], how: Decoding, capacity: Option<usize>) 
     Some(Written::Done(out))
 }
 
-/// 既定の文字 (`lpDefaultChar` が NULL なら 932 の既定の文字)。実機は最初のバイトだけを使う。
+/// 既定の文字 (`lpDefaultChar` が NULL なら `?`。932 でも 1252 でも同じ)。実機は最初のバイトだけを使う。
 ///
 /// # 契約
-/// - 拒む: 読めない番地と、先頭のバイトで始まる既定の文字は `Unsupported`
+/// - 拒む: 読めない番地と、932 の先頭のバイトで始まる既定の文字は `Unsupported`
 /// - 後: `at` が 0 なら CPINFO の既定の文字、それ以外なら `at` の最初のバイト @test(sake::guests cp932::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&str, &mut Ctx<Kernel32>, u32) -> Result<u8, End>)]
-fn default_byte(api: &'static str, ctx: &mut Ctx<'_, '_, Kernel32>, at: u32) -> Result<u8, End> {
+#[flux_rs::spec(fn(&str, &mut Ctx<Kernel32>, CodePage, u32) -> Result<u8, End>)]
+fn default_byte(api: &'static str, ctx: &mut Ctx<'_, '_, Kernel32>, page: CodePage, at: u32) -> Result<u8, End> {
     let [byte, _] = CP932_INFO.default_char;
     if at == 0 {
         return Ok(byte);
@@ -277,25 +288,28 @@ fn default_byte(api: &'static str, ctx: &mut Ctx<'_, '_, Kernel32>, at: u32) -> 
         return Err(unsupported(api, Kernel32Case::UnreadableWritableMemory));
     }
     let [byte] = byte;
-    if cp932::is_lead(byte) {
+    if page == CodePage::Japanese && cp932::is_lead(byte) {
         return Err(unsupported(api, Kernel32Case::DefaultCharLeadByte));
     }
     Ok(byte)
 }
 
-/// UTF-16 の列を、`capacity` バイト (`None` なら大きさを問う) の入れ物へ一文字ずつ変換する。
+/// UTF-16 の列を、コードページ `page` で、`capacity` バイト (`None` なら大きさを問う) の入れ物へ一文字ずつ変換する。
 /// 返す真偽は、入れ物へ書いた (大きさを問うなら数えた) 文字に既定の文字があったか (実機は、足りずに
 /// 書かなかった文字を数えない)。サロゲートは組でも一つずつ変換する。
 ///
 /// # 契約
-/// - 後: 書いた (大きさを問うなら数えた) バイト、足りずに止まったか、書いた文字に既定の文字があったか @test(sake::guests cp932::the_default_host_matches_windows)
+/// - 後: 書いた (大きさを問うなら数えた) バイト、足りずに止まったか、書いた文字に既定の文字があったか @test(sake::guests cp932::the_default_host_matches_windows) @test(sake::guests western::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u16], bool, u8, Option<usize>) -> Filled)]
-pub(crate) fn encode_into(units: &[u16], best_fit: bool, default: u8, capacity: Option<usize>) -> Filled {
+#[flux_rs::spec(fn(&[u16], CodePage, bool, u8, Option<usize>) -> Filled)]
+pub(crate) fn encode_into(units: &[u16], page: CodePage, best_fit: bool, default: u8, capacity: Option<usize>) -> Filled {
     let mut filled = Filled { bytes: Vec::new(), short: false, used: false };
     for unit in units {
-        let encoded = cp932::encode(*unit, best_fit);
+        let encoded = match page {
+            CodePage::Western => western::encode(*unit, best_fit),
+            CodePage::Japanese => cp932::encode(*unit, best_fit),
+        };
         let (first, second) = match encoded {
             Encoded::One(byte) => (byte, None),
             Encoded::Two(lead, trail) => (lead, Some(trail)),
@@ -340,7 +354,7 @@ fn count(api: &'static str, written: usize) -> Result<u32, End> {
 
 /// # 契約
 /// - 拒む: 扱わない使い方は `Unsupported`
-/// - 後: 実機の MultiByteToWideChar(932) と同じ値・最後のエラーコード・出力先の内容 @test(sake::guests cp932::the_default_host_matches_windows)
+/// - 後: 実機の MultiByteToWideChar (932・1252・65001) と同じ値・最後のエラーコード・出力先の内容 @test(sake::guests cp932::the_default_host_matches_windows) @test(sake::guests western::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 出力先へ書いた後に書けないメモリに出会えば、書いた分を残して止める
 ///
@@ -354,10 +368,10 @@ fn multi_byte_to_wide_char(
     let Some(conversion) = usable(ctx, API, code_page, [text, text_len, wide, wide_len])? else {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     };
-    if conversion == Conversion::Utf8 {
+    let Conversion::Table(page) = conversion else {
         return utf8_to_wide(ctx, [flags, text, text_len, wide, wide_len]);
-    }
-    // MB_PRECOMPOSED (0x1) と MB_USEGLYPHCHARS (0x4) は、実機で 932 のどの 1・2 バイトの列も変えなかった。
+    };
+    // MB_PRECOMPOSED (0x1) と MB_USEGLYPHCHARS (0x4) は、実機で 932 と 1252 のどの列も変えなかった。
     let how = match flags {
         0 | MB_PRECOMPOSED | MB_USEGLYPHCHARS => Decoding { invalid: Invalid::Replace, composite: false },
         MB_COMPOSITE => Decoding { invalid: Invalid::Replace, composite: true },
@@ -367,7 +381,7 @@ fn multi_byte_to_wide_char(
         _ => return Err(unsupported(API, Kernel32Case::UnmeasuredFlagOnWindows)),
     };
     let (bytes, capacity) = multi_byte_input(ctx, API, [text, text_len, wide, wide_len])?;
-    let Some(written) = decode_into(&bytes, how, capacity) else {
+    let Some(written) = decode_into(&bytes, page, how, capacity) else {
         return Err(unsupported(API, Kernel32Case::CompositeAcrossBuffer));
     };
     let (units, error) = match written {
@@ -386,7 +400,7 @@ fn multi_byte_to_wide_char(
 
 /// # 契約
 /// - 拒む: 扱わない使い方は `Unsupported`
-/// - 後: 実機の WideCharToMultiByte(932) と同じ値・最後のエラーコード・出力先と used の内容 @test(sake::guests cp932::the_default_host_matches_windows)
+/// - 後: 実機の WideCharToMultiByte (932・1252・65001) と同じ値・最後のエラーコード・出力先と used の内容 @test(sake::guests cp932::the_default_host_matches_windows) @test(sake::guests western::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 出力先へ書いた後に used を書けなければ、書いた分を残して止める
 ///
@@ -400,16 +414,16 @@ fn wide_char_to_multi_byte(
     let Some(conversion) = usable(ctx, API, code_page, [wide, wide_len, text, text_len])? else {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     };
-    if conversion == Conversion::Utf8 {
+    let Conversion::Table(page) = conversion else {
         return wide_to_utf8(ctx, [flags, wide, wide_len, text, text_len, used_default]);
-    }
+    };
     let Some(flags) = flags::read(API, flags)? else {
         return ctx.fail(WinError::INVALID_FLAGS, 0);
     };
     let (units, capacity) = wide_input(ctx, API, [wide, wide_len, text, text_len])?;
     let best_fit = flags.best_fit(API, &units)?;
-    let default = default_byte(API, ctx, default_char)?;
-    let Filled { bytes, short, used } = encode_into(&units, best_fit, default, capacity);
+    let default = default_byte(API, ctx, page, default_char)?;
+    let Filled { bytes, short, used } = encode_into(&units, page, best_fit, default, capacity);
     let error = short.then_some(WinError::INSUFFICIENT_BUFFER);
     if capacity.is_some() {
         write_out(ctx, API, text, &bytes)?;
@@ -749,11 +763,20 @@ pub(crate) fn drawn_japanese(bytes: &[u8]) -> Option<Vec<u16>> {
 pub(crate) fn ansi(units: &[u16], code_page: CodePage) -> Option<Vec<u8>> {
     match code_page {
         CodePage::Western => units.iter().map(|unit| western(*unit).or(matches!(unit, 0x3040..=0x30FF | 0x4E00..=0x9FFF).then_some(b'?'))).collect(),
-        CodePage::Japanese => {
-            let [default, _] = CP932_INFO.default_char;
-            Some(encode_into(units, true, default, None).bytes)
-        }
+        CodePage::Japanese => Some(cp932_bytes(units)),
     }
+}
+
+/// UTF-16 の文字列を 932 のバイトにする。
+///
+/// # 契約
+/// - 後: WideCharToMultiByte(932, 0) と同じバイト (最も近い文字にもできなければ既定の文字 `?`) @test(sake::guests loadstr_matches_japanese_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u16]) -> Vec<u8>)]
+pub(in crate::win::kernel32) fn cp932_bytes(units: &[u16]) -> Vec<u8> {
+    let [default, _] = CP932_INFO.default_char;
+    encode_into(units, CodePage::Japanese, true, default, None).bytes
 }
 
 /// 932 の ANSI の性質: どの文字も一バイトか二バイトになり (変換できなければ既定の文字 `?`)、ASCII はそのまま。

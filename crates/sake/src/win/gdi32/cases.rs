@@ -3,6 +3,7 @@
 cases! {
     /// gdi32 の、扱わない使い方。
     Gdi32Case, Gdi32 {
+        ArtworkPixels = "システムのカーソルの絵の画素 (絵は Windows のもので、sake は持たない)",
         BitmapIntoWindowDc = "ウィンドウの DC へのビットマップ",
         BitmapSelectedInDc = "DC に選んであるビットマップ",
         BltOutsideSourceBitmap = "転送元のビットマップの外を含む転送",
@@ -130,7 +131,6 @@ cases! {
         RangeBeyondColorTable = "色表を超える範囲",
         ReadPixelsNotDibSection = "既定のビットマップの画素の読み取り",
         RegionGetObject = "領域の GetObjectA",
-        ReversedRange = "逆の範囲",
         RopWithHollowBrush = "中空のブラシで塗る ROP",
         RopWithSource = "転送元を使う ROP",
         RopWithSourceNullDc = "転送元を使う ROP で転送元の DC が NULL",
@@ -155,6 +155,7 @@ cases! {
         UnmeasuredCap = "測っていないキャップの値",
         UnmeasuredCharacter = "測っていない文字の番号",
         UnmeasuredCharsetAndName = "測っていない文字集合と名前の組",
+        UnmeasuredFontFacts = "文字集合の印の無い OS/2、詰め幅の表 (kern)、区間の中に字の抜けた文字対応表のあるフォントの問い合わせ (測っていない)",
         UnmeasuredFontFileFlags = "0 と FR_PRIVATE 以外のファイルのフォントの旗か NULL でない予約",
         UnmeasuredFontFileName = "ゲストへ誤りを返すファイルのフォントの名前",
         UnmeasuredGrayBrushToMono = "白黒のビットマップへの測っていない灰色のブラシ",
