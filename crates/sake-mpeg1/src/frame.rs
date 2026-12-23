@@ -389,6 +389,8 @@ impl Frame {
 
 /// 一度に計算する画素の数。コンパイラが周をほどかずに、128 ビットの語で八画素ずつの周にする長さ。
 const SPAN: usize = 128;
+/// その画素の、一つの成分の色差の数。
+const CHROMAS: usize = SPAN / 2;
 
 /// 輝度の並び `y` と、2 画素ごとの色差の並び `blue`・`red` から、画素の並び `out` (B・G・R・0) を作る。
 ///
@@ -402,11 +404,11 @@ const SPAN: usize = 128;
 /// 篩型で絞らない: 画素はどの値でも (短い並びの所で止まる)
 #[flux_rs::spec(fn(&[u8], &[u8], &[u8], &mut [[u8; _]]))]
 fn colored(y: &[u8], blue: &[u8], red: &[u8], out: &mut [[u8; 4]]) {
-    let chromas = blue.chunks(SPAN / 2).zip(red.chunks(SPAN / 2));
+    let chromas = blue.chunks(CHROMAS).zip(red.chunks(CHROMAS));
     for ((out, y), (blue, red)) in out.chunks_mut(SPAN).zip(y.chunks(SPAN)).zip(chromas) {
-        let mut reds = [[0; 2]; SPAN / 2];
-        let mut greens = [[0; 2]; SPAN / 2];
-        let mut blues = [[0; 2]; SPAN / 2];
+        let mut reds = [[0; 2]; CHROMAS];
+        let mut greens = [[0; 2]; CHROMAS];
+        let mut blues = [[0; 2]; CHROMAS];
         for (to, red) in reds.iter_mut().zip(red) {
             *to = [field(scaled(*red, 128, 1, 153)); 2];
         }
