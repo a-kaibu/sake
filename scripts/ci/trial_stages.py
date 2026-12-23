@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""体験版が題名の画面まで動くかを、`sake prof run --scenes` の報告から決めて台帳と照らす。
+"""体験版が題名の画面まで動くかを、node/stage.mjs の報告から決めて台帳と照らす。
 
 docs/trial-scenes/<sha>/plan.txt の最後の画面 (Windows 実機の記録と同じ題名の画面) に着けば title、着かなければ none。
 台帳 docs/trial-stages.tsv は体験版ごとの今の段を持ち、title だったものが着かなくなれば失敗する。
@@ -74,7 +74,7 @@ def check(trials_path, scenes, outputs, ledger_path, baselines, only, update):
             incomplete.append(sha)
             continue
         lines = reports[sha].splitlines()
-        # shots.rs は台本の状態と実行の終わり方を最後に必ず書く。
+        # Scenes::report は台本の状態と実行の終わり方を最後に必ず書く。
         # trials.sh は timeout の終了状態 124 の場合だけ実時間の上限を書く。
         # どちらでもない報告は測定の欠落で、none として受理しない。
         timed_out = (len(lines) == 1
