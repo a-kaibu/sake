@@ -6,8 +6,10 @@
 use super::D2d1;
 use super::bitmap::Bitmap;
 use super::brush::{Linear, Solid, Stops};
+use super::device::Device;
 use super::figure::Outline;
 use super::ids::{Class, Face, Wanted, wanted};
+use super::needs;
 use super::path::Path;
 use super::stroke::Stroke;
 use super::target::{Place, Target};
@@ -19,6 +21,7 @@ use crate::win::api::unsupported;
 use crate::win::args::ComObject;
 use crate::win::cases::D2d1Case;
 use crate::win::ctx::Ctx;
+use crate::win::dxgi::object::Id;
 use crate::win::ole32::com::{Interface, S_OK};
 use crate::win::ole32::shared::Dropped;
 use crate::win::real::Real;
@@ -65,8 +68,8 @@ pub(super) enum Object {
     Made(u32, Body),
     /// 道 (ポインタ) の口。
     Sink(u32),
-    /// 工場 (ポインタ) の装置。描画先の作る物が同じ装置の物かを決める。
-    Device(u32),
+    /// 装置。描画先の作る物が同じ装置の物かを決める。
+    Device(Device),
     /// 装置 (ポインタ) に属する物。
     Owned(u32, Thing),
 }
@@ -180,6 +183,17 @@ impl Object {
         }
     }
 
+    /// 参照を持つ、元にした Direct3D 11 の装置。
+    ///
+    /// # 契約
+    /// - 後: 装置の元にした装置。他の物は `None` @kani(d2d_objects_hold_their_parts) @test(sake::guests d2ddevice::the_default_host_matches_windows)
+    pub(super) const fn source(&self) -> Option<Id> {
+        match self {
+            Object::Device(device) => device.source,
+            Object::Factory | Object::Made(..) | Object::Sink(_) | Object::Owned(..) => None,
+        }
+    }
+
     /// 参照を一つずつ持つオブジェクトのポインタ (持つ参照の数だけ並ぶ)。
     ///
     /// # 契約
@@ -189,7 +203,7 @@ impl Object {
     pub(super) fn holds(&self) -> Vec<u32> {
         match self {
             Object::Factory => Vec::new(),
-            Object::Sink(held) | Object::Device(held) => vec![*held],
+            Object::Sink(held) | Object::Device(Device { factory: held, .. }) => vec![*held],
             Object::Owned(device, thing) => core::iter::once(*device).chain(thing.holds()).collect(),
             Object::Made(factory, Body::Group(group)) => core::iter::once(*factory).chain(group.sources.iter().copied()).collect(),
             Object::Made(factory, Body::Transformed(source, _)) => vec![*factory, *source],
@@ -266,7 +280,7 @@ pub(super) fn maker(dll: &D2d1, api: &'static str, this: u32) -> Result<u32, End
         held => held,
     };
     match owner {
-        Some(Object::Made(factory, _) | Object::Device(factory)) => Ok(*factory),
+        Some(Object::Made(factory, _) | Object::Device(Device { factory, .. })) => Ok(*factory),
         Some(Object::Factory | Object::Sink(_) | Object::Owned(..)) | None => Err(stranger(api)),
     }
 }
@@ -402,12 +416,17 @@ pub(super) fn release(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Res
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32) -> Result<Result<u32, Vec<u32>>, End>)]
 fn drop_one(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) -> Result<Result<u32, Vec<u32>>, End> {
-    let held = ctx.dll().objects.kind_ref(this).ok_or(stranger(api))?.holds();
+    let object = ctx.dll().objects.kind_ref(this).ok_or(stranger(api))?;
+    let held = object.holds();
+    let source = object.source();
     match ctx.dll_mut().objects.release(this).ok_or(stranger(api))? {
         Dropped::Left(left) => Ok(Ok(left)),
         Dropped::Last(faces) => {
             for face in faces {
                 ctx.free_com_object(face)?;
+            }
+            if let Some(source) = source {
+                needs::return_device(ctx, source)?;
             }
             Ok(Err(held))
         }

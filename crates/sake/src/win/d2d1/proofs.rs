@@ -1,10 +1,11 @@
 //! Direct2D の行列・色の規則の証明。曲線と三角関数の値は範囲外 (guest/d2dmath.golden の全てのビットの照合)。
 
 use super::brush::{Linear, Look, Stops};
+use super::device::{Device, known_device};
 use super::color::{Level, Route, clamped};
 use super::factory::{DPI, PLAIN_STATE, error_after_creation, known_factory, known_fill, raw, reals};
 use super::figure::Outline;
-use super::ids::{CONTEXT, Class, Face, INTEROP, MEASURED, MULTITHREAD, UNKNOWN, Wanted, answered, wanted};
+use super::ids::{CONTEXT, Class, Face, INTEROP, MEASURED, MULTITHREAD, ONLY_DEVICE_MEASURED, UNKNOWN, Wanted, answered, wanted};
 use super::matrix::{invertible, leaning, sine_cosine};
 use super::object::{Body, Group, Object, Thing};
 use super::path::{Counts, Fault, Path, Step};
@@ -240,7 +241,8 @@ fn d2d_objects_hold_their_parts() {
     assert!(held(Object::Made(factory, Body::Path(Path::New, Outline::empty()))) == [factory]);
     assert!(held(Object::Made(factory, Body::Transformed(source, matrix))) == [factory, source]);
     assert!(held(Object::Made(factory, group)) == [factory, source, source]);
-    assert!(held(Object::Device(factory)) == [factory]);
+    assert!(held(Object::Device(Device::new(factory, None))) == [factory]);
+    assert!(Object::Factory.source().is_none());
     let look = Look { opacity: Real::ONE, matrix };
     let point = [Real::ZERO; 2];
     assert!(held(Object::Owned(source, Thing::Linear(Linear { look, start: point, end: point, stops: path }))) == [source, path]);
@@ -264,4 +266,40 @@ fn d2d_arcs() {
     assert!(drawable([0, 0, width, height, 0, sweep, size]) == answer);
     let negative = |radius: u32| radius > 0x8000_0000 && radius <= 0xFF80_0000;
     assert!(answer == (!negative(width) && !negative(height) && matches!(sweep, 0 | 1) && matches!(size, 0 | 1)));
+}
+
+/// 全ての記述: 装置を作れるかは、スレッドの使い方と調べる度合いだけで決まる。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d2d_device_properties() {
+    let [threading, level, options, other]: [u32; 4] = kani::any();
+    let answer = known_device([threading, level, options]);
+    assert!(answer == (matches!(threading, 0 | 1) && matches!(level, 0..=3)));
+    assert!(known_device([threading, level, other]) == answer);
+}
+
+/// 全ての二つの語: 置いた上限の下と上の語がそのまま返る。初めは 128 MiB。工場と元の装置は変わらない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d2d_device_texture_memory() {
+    let [factory, low, high]: [u32; 3] = kani::any();
+    let mut device = Device::new(factory, None);
+    assert!(device.limited() == 128 << 20);
+    device.limit(low, high);
+    assert!(u32::try_from(device.limited() >> 32) == Ok(high));
+    assert!(u32::try_from(device.limited() & u64::from(u32::MAX)) == Ok(low));
+    assert!(device.factory == factory && device.source.is_none());
+}
+
+/// 装置だけで測った IID: 装置は ID2D1Device と ID2D1Device1 に作ったときのポインタで答え、他は拒む。装置でない物では測っていない。
+#[kani::proof]
+#[kani::unwind(27)]
+fn d2d_device_interfaces() {
+    let at: usize = kani::any();
+    kani::assume(at < ONLY_DEVICE_MEASURED.len());
+    let iid = ONLY_DEVICE_MEASURED[at].to_le_bytes();
+    let expected = if at < 2 { Wanted::Face(Face::Main) } else { Wanted::Refused };
+    assert!(wanted(Class::Device, iid) == Ok(expected));
+    assert!(wanted(Class::Factory, iid).is_err());
+    assert!(wanted(Class::WindowTarget, iid).is_err());
 }
