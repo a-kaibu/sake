@@ -7,25 +7,26 @@ use sake_gl::format::Number;
 use sake_gl::frame::Frame;
 
 use crate::end::End;
+use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::{GlBits, TypedArg};
 use crate::win::cases::Opengl32Case;
-use crate::win::ctx::Ctx;
+use crate::win::ctx::{Ctx, FromArg};
 use crate::win::error::WinError;
 use crate::win::gdi32::Hgdi;
-use crate::win::Reply;
 
 use super::formats::{Aim, Answer, Target};
 use super::{INVALID_PIXEL_FORMAT, Opengl32, needs};
 
 /// 文脈の関数。
 pub static APIS: [Api; 7] = [
-    api!(Opengl32, "wglCopyContext", wgl_copy_context),
-    api!(Opengl32, "wglCreateContext", wgl_create_context),
-    api!(Opengl32, "wglDeleteContext", wgl_delete_context),
-    api!(Opengl32, "wglGetCurrentContext", wgl_get_current_context),
-    api!(Opengl32, "wglGetCurrentDC", wgl_get_current_dc),
-    api!(Opengl32, "wglMakeCurrent", wgl_make_current),
-    api!(Opengl32, "wglShareLists", wgl_share_lists),
+    api!(Opengl32, "wglCopyContext", typed wgl_copy_context),
+    api!(Opengl32, "wglCreateContext", typed wgl_create_context),
+    api!(Opengl32, "wglDeleteContext", typed wgl_delete_context),
+    api!(Opengl32, "wglGetCurrentContext", typed wgl_get_current_context),
+    api!(Opengl32, "wglGetCurrentDC", typed wgl_get_current_dc),
+    api!(Opengl32, "wglMakeCurrent", typed wgl_make_current),
+    api!(Opengl32, "wglShareLists", typed wgl_share_lists),
 ];
 
 /// 別のスレッドが使っている (ERROR_BUSY)。
@@ -38,6 +39,16 @@ pub(super) const FIRST_CONTEXT: u32 = 0x0001_0000;
 /// 描画の文脈のハンドル (HGLRC)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(in crate::win) struct Hglrc(pub(in crate::win) u32);
+
+impl TypedArg for Hglrc {}
+
+impl FromArg for Hglrc {
+    ///
+    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+    fn from_arg(raw: u32) -> Self {
+        Hglrc(raw)
+    }
+}
 
 /// 覚えている文脈。
 #[derive(Clone, Debug)]
@@ -383,10 +394,10 @@ impl Opengl32 {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn wgl_copy_context(ctx: &mut Ctx<'_, '_, Opengl32>, (from, to, mask): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hglrc, Hglrc, GlBits)) -> Result<Reply, End>)]
+fn wgl_copy_context(ctx: &mut Ctx<'_, '_, Opengl32>, (from, to, mask): (Hglrc, Hglrc, GlBits)) -> Result<Reply, End> {
     let thread = ctx.thread();
-    ctx.dll_mut().copy(thread, Hglrc(from), Hglrc(to), Mask(mask))?.reply(ctx)
+    ctx.dll_mut().copy(thread, from, to, Mask(mask.0))?.reply(ctx)
 }
 
 /// # 契約
@@ -396,8 +407,8 @@ fn wgl_copy_context(ctx: &mut Ctx<'_, '_, Opengl32>, (from, to, mask): (u32, u32
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32,)) -> Result<Reply, End>)]
-fn wgl_create_context(ctx: &mut Ctx<'_, '_, Opengl32>, (dc,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hgdi,)) -> Result<Reply, End>)]
+fn wgl_create_context(ctx: &mut Ctx<'_, '_, Opengl32>, (dc,): (Hgdi,)) -> Result<Reply, End> {
     let aim = needs::aim(ctx, dc);
     ctx.dll_mut().create(aim)?.reply(ctx)
 }
@@ -409,10 +420,10 @@ fn wgl_create_context(ctx: &mut Ctx<'_, '_, Opengl32>, (dc,): (u32,)) -> Result<
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32,)) -> Result<Reply, End>)]
-fn wgl_delete_context(ctx: &mut Ctx<'_, '_, Opengl32>, (context,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hglrc,)) -> Result<Reply, End>)]
+fn wgl_delete_context(ctx: &mut Ctx<'_, '_, Opengl32>, (context,): (Hglrc,)) -> Result<Reply, End> {
     let thread = ctx.thread();
-    ctx.dll_mut().delete(thread, Hglrc(context)).reply(ctx)
+    ctx.dll_mut().delete(thread, context).reply(ctx)
 }
 
 /// # 契約
@@ -444,10 +455,10 @@ fn wgl_get_current_dc(ctx: &mut Ctx<'_, '_, Opengl32>, (): ()) -> Result<Reply, 
 /// - 失敗: 変えうる ctx — 今の文脈を外した後か、最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, u32)) -> Result<Reply, End>)]
-fn wgl_make_current(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, context): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hgdi, Hglrc)) -> Result<Reply, End>)]
+fn wgl_make_current(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, context): (Hgdi, Hglrc)) -> Result<Reply, End> {
     let (aim, thread) = (needs::aim(ctx, dc), ctx.thread());
-    ctx.dll_mut().make_current(thread, Hgdi(dc), aim, Hglrc(context))?.reply(ctx)
+    ctx.dll_mut().make_current(thread, dc, aim, context)?.reply(ctx)
 }
 
 /// # 契約
@@ -457,7 +468,7 @@ fn wgl_make_current(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, context): (u32, u32)) 
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, u32)) -> Result<Reply, End>)]
-fn wgl_share_lists(ctx: &mut Ctx<'_, '_, Opengl32>, (from, to): (u32, u32)) -> Result<Reply, End> {
-    ctx.dll_mut().share(Hglrc(from), Hglrc(to))?.reply(ctx)
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hglrc, Hglrc)) -> Result<Reply, End>)]
+fn wgl_share_lists(ctx: &mut Ctx<'_, '_, Opengl32>, (from, to): (Hglrc, Hglrc)) -> Result<Reply, End> {
+    ctx.dll_mut().share(from, to)?.reply(ctx)
 }

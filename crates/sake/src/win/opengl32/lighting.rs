@@ -7,6 +7,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, api};
+use crate::win::args::{GlEnum, GlInt};
 use crate::win::ctx::Ctx;
 
 use super::Opengl32;
@@ -14,23 +15,23 @@ use super::commands::{Do, current, run};
 
 /// 光と材質と霧の関数。
 pub static APIS: [Api; 17] = [
-    api!(Opengl32, "glColorMaterial", Do(|(face, color): (u32, u32)| Command::ColorMaterial(face, color))),
-    api!(Opengl32, "glFogf", Do(|(name, value): (u32, f32)| Command::Fog(name, Given::One(value)))),
-    api!(Opengl32, "glFogfv", fog_single),
-    api!(Opengl32, "glFogi", Do(|(name, value): (u32, i32)| Command::Fog(name, Given::One(value.number())))),
-    api!(Opengl32, "glFogiv", fog_integer),
-    api!(Opengl32, "glLightModelf", Do(|(name, value): (u32, f32)| Command::LightModel(name, Given::One(value)))),
-    api!(Opengl32, "glLightModelfv", scene_single),
-    api!(Opengl32, "glLightModeli", Do(|(name, value): (u32, i32)| Command::LightModel(name, Given::One(value.number())))),
-    api!(Opengl32, "glLightModeliv", scene_integer),
-    api!(Opengl32, "glLightf", Do(|(light, name, value): (u32, u32, f32)| Command::Light(light, name, Given::One(value)))),
-    api!(Opengl32, "glLightfv", light_single),
-    api!(Opengl32, "glLighti", Do(|(light, name, value): (u32, u32, i32)| Command::Light(light, name, Given::One(value.number())))),
-    api!(Opengl32, "glLightiv", light_integer),
-    api!(Opengl32, "glMaterialf", Do(|(face, name, value): (u32, u32, f32)| Command::Material(face, name, Given::One(value)))),
-    api!(Opengl32, "glMaterialfv", material_single),
-    api!(Opengl32, "glMateriali", Do(|(face, name, value): (u32, u32, i32)| Command::Material(face, name, Given::One(value.number())))),
-    api!(Opengl32, "glMaterialiv", material_integer),
+    api!(Opengl32, "glColorMaterial", typed Do(|(face, color): (GlEnum, GlEnum)| Command::ColorMaterial(face.0, color.0))),
+    api!(Opengl32, "glFogf", typed Do(|(name, value): (GlEnum, f32)| Command::Fog(name.0, Given::One(value)))),
+    api!(Opengl32, "glFogfv", typed fog_single),
+    api!(Opengl32, "glFogi", typed Do(|(name, value): (GlEnum, GlInt)| Command::Fog(name.0, Given::One(value.0.cast_signed().number())))),
+    api!(Opengl32, "glFogiv", typed fog_integer),
+    api!(Opengl32, "glLightModelf", typed Do(|(name, value): (GlEnum, f32)| Command::LightModel(name.0, Given::One(value)))),
+    api!(Opengl32, "glLightModelfv", typed scene_single),
+    api!(Opengl32, "glLightModeli", typed Do(|(name, value): (GlEnum, GlInt)| Command::LightModel(name.0, Given::One(value.0.cast_signed().number())))),
+    api!(Opengl32, "glLightModeliv", typed scene_integer),
+    api!(Opengl32, "glLightf", typed Do(|(light, name, value): (GlEnum, GlEnum, f32)| Command::Light(light.0, name.0, Given::One(value)))),
+    api!(Opengl32, "glLightfv", typed light_single),
+    api!(Opengl32, "glLighti", typed Do(|(light, name, value): (GlEnum, GlEnum, GlInt)| Command::Light(light.0, name.0, Given::One(value.0.cast_signed().number())))),
+    api!(Opengl32, "glLightiv", typed light_integer),
+    api!(Opengl32, "glMaterialf", typed Do(|(face, name, value): (GlEnum, GlEnum, f32)| Command::Material(face.0, name.0, Given::One(value)))),
+    api!(Opengl32, "glMaterialfv", typed material_single),
+    api!(Opengl32, "glMateriali", typed Do(|(face, name, value): (GlEnum, GlEnum, GlInt)| Command::Material(face.0, name.0, Given::One(value.0.cast_signed().number())))),
+    api!(Opengl32, "glMaterialiv", typed material_integer),
 ];
 
 /// 並びの数の型。
@@ -78,9 +79,9 @@ fn vector(ctx: &mut Ctx<'_, '_, Opengl32>, shape: Shape, number: Number, at: Va,
 /// - 失敗: 変えうる ctx — 読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, Va)) -> Result<Reply, End>)]
-fn fog_single(ctx: &mut Ctx<'_, '_, Opengl32>, (name, at): (u32, Va)) -> Result<Reply, End> {
-    vector(ctx, Shape::of_fog(name), Number::Single, at, |given| Command::Fog(name, given))
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, Va)) -> Result<Reply, End>)]
+fn fog_single(ctx: &mut Ctx<'_, '_, Opengl32>, (name, at): (GlEnum, Va)) -> Result<Reply, End> {
+    vector(ctx, Shape::of_fog(name.0), Number::Single, at, |given| Command::Fog(name.0, given))
 }
 
 /// # 契約
@@ -90,9 +91,9 @@ fn fog_single(ctx: &mut Ctx<'_, '_, Opengl32>, (name, at): (u32, Va)) -> Result<
 /// - 失敗: 変えうる ctx — 読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, Va)) -> Result<Reply, End>)]
-fn fog_integer(ctx: &mut Ctx<'_, '_, Opengl32>, (name, at): (u32, Va)) -> Result<Reply, End> {
-    vector(ctx, Shape::of_fog(name), Number::Integer, at, |given| Command::Fog(name, given))
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, Va)) -> Result<Reply, End>)]
+fn fog_integer(ctx: &mut Ctx<'_, '_, Opengl32>, (name, at): (GlEnum, Va)) -> Result<Reply, End> {
+    vector(ctx, Shape::of_fog(name.0), Number::Integer, at, |given| Command::Fog(name.0, given))
 }
 
 /// # 契約
@@ -102,9 +103,9 @@ fn fog_integer(ctx: &mut Ctx<'_, '_, Opengl32>, (name, at): (u32, Va)) -> Result
 /// - 失敗: 変えうる ctx — 読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, Va)) -> Result<Reply, End>)]
-fn scene_single(ctx: &mut Ctx<'_, '_, Opengl32>, (name, at): (u32, Va)) -> Result<Reply, End> {
-    vector(ctx, Shape::of_scene(name), Number::Single, at, |given| Command::LightModel(name, given))
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, Va)) -> Result<Reply, End>)]
+fn scene_single(ctx: &mut Ctx<'_, '_, Opengl32>, (name, at): (GlEnum, Va)) -> Result<Reply, End> {
+    vector(ctx, Shape::of_scene(name.0), Number::Single, at, |given| Command::LightModel(name.0, given))
 }
 
 /// # 契約
@@ -114,9 +115,9 @@ fn scene_single(ctx: &mut Ctx<'_, '_, Opengl32>, (name, at): (u32, Va)) -> Resul
 /// - 失敗: 変えうる ctx — 読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, Va)) -> Result<Reply, End>)]
-fn scene_integer(ctx: &mut Ctx<'_, '_, Opengl32>, (name, at): (u32, Va)) -> Result<Reply, End> {
-    vector(ctx, Shape::of_scene(name), Number::Integer, at, |given| Command::LightModel(name, given))
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, Va)) -> Result<Reply, End>)]
+fn scene_integer(ctx: &mut Ctx<'_, '_, Opengl32>, (name, at): (GlEnum, Va)) -> Result<Reply, End> {
+    vector(ctx, Shape::of_scene(name.0), Number::Integer, at, |given| Command::LightModel(name.0, given))
 }
 
 /// # 契約
@@ -126,9 +127,9 @@ fn scene_integer(ctx: &mut Ctx<'_, '_, Opengl32>, (name, at): (u32, Va)) -> Resu
 /// - 失敗: 変えうる ctx — 読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, u32, Va)) -> Result<Reply, End>)]
-fn light_single(ctx: &mut Ctx<'_, '_, Opengl32>, (light, name, at): (u32, u32, Va)) -> Result<Reply, End> {
-    vector(ctx, Shape::of_light(name), Number::Single, at, |given| Command::Light(light, name, given))
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
+fn light_single(ctx: &mut Ctx<'_, '_, Opengl32>, (light, name, at): (GlEnum, GlEnum, Va)) -> Result<Reply, End> {
+    vector(ctx, Shape::of_light(name.0), Number::Single, at, |given| Command::Light(light.0, name.0, given))
 }
 
 /// # 契約
@@ -138,9 +139,9 @@ fn light_single(ctx: &mut Ctx<'_, '_, Opengl32>, (light, name, at): (u32, u32, V
 /// - 失敗: 変えうる ctx — 読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, u32, Va)) -> Result<Reply, End>)]
-fn light_integer(ctx: &mut Ctx<'_, '_, Opengl32>, (light, name, at): (u32, u32, Va)) -> Result<Reply, End> {
-    vector(ctx, Shape::of_light(name), Number::Integer, at, |given| Command::Light(light, name, given))
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
+fn light_integer(ctx: &mut Ctx<'_, '_, Opengl32>, (light, name, at): (GlEnum, GlEnum, Va)) -> Result<Reply, End> {
+    vector(ctx, Shape::of_light(name.0), Number::Integer, at, |given| Command::Light(light.0, name.0, given))
 }
 
 /// # 契約
@@ -150,9 +151,9 @@ fn light_integer(ctx: &mut Ctx<'_, '_, Opengl32>, (light, name, at): (u32, u32, 
 /// - 失敗: 変えうる ctx — 読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, u32, Va)) -> Result<Reply, End>)]
-fn material_single(ctx: &mut Ctx<'_, '_, Opengl32>, (face, name, at): (u32, u32, Va)) -> Result<Reply, End> {
-    vector(ctx, Shape::of_material(name), Number::Single, at, |given| Command::Material(face, name, given))
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
+fn material_single(ctx: &mut Ctx<'_, '_, Opengl32>, (face, name, at): (GlEnum, GlEnum, Va)) -> Result<Reply, End> {
+    vector(ctx, Shape::of_material(name.0), Number::Single, at, |given| Command::Material(face.0, name.0, given))
 }
 
 /// # 契約
@@ -162,7 +163,7 @@ fn material_single(ctx: &mut Ctx<'_, '_, Opengl32>, (face, name, at): (u32, u32,
 /// - 失敗: 変えうる ctx — 読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, u32, Va)) -> Result<Reply, End>)]
-fn material_integer(ctx: &mut Ctx<'_, '_, Opengl32>, (face, name, at): (u32, u32, Va)) -> Result<Reply, End> {
-    vector(ctx, Shape::of_material(name), Number::Integer, at, |given| Command::Material(face, name, given))
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
+fn material_integer(ctx: &mut Ctx<'_, '_, Opengl32>, (face, name, at): (GlEnum, GlEnum, Va)) -> Result<Reply, End> {
+    vector(ctx, Shape::of_material(name.0), Number::Integer, at, |given| Command::Material(face.0, name.0, given))
 }

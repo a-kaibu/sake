@@ -11,7 +11,7 @@
 //! 引数の組の長さ ([`Args::COUNT`]) から決まる。表に置けるのはこの形の関数だけ ([`Handle`])。
 //! `Windows` 全体を取る処理の関数は書けない。
 
-use crate::win::args::TypedArg;
+use crate::win::args::{Scalar, TypedArg};
 use core::marker::PhantomData;
 
 use kome::ThreadId;
@@ -425,14 +425,15 @@ impl Args for () {
     }
 }
 
-/// 語をそのまま並べた配列。引数をまとめて別の関数へ渡す処理の関数が使う。
-impl<const N: usize> Args for [u32; N] {
+/// 同じ種類の引数を並べた配列。
+impl<T: FromArg, const N: usize> Args for [T; N] {
     const COUNT: usize = N;
 
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     fn from_words(words: &[u32]) -> Option<Self> {
-        words.try_into().ok()
+        let words: [u32; N] = words.try_into().ok()?;
+        Some(words.map(T::from_arg))
     }
 }
 
@@ -542,7 +543,14 @@ macro_rules! typed_tuples {
 
 impl TypedArgs for () {}
 
+impl<T: Scalar, const N: usize> TypedArgs for [T; N] where [T; N]: Args {}
+
 typed_tuples!(A; A, B; A, B, C; A, B, C, D; A, B, C, D, E; A, B, C, D, E, F; A, B, C, D, E, F, G; A, B, C, D, E, F, G, H; A, B, C, D, E, F, G, H, I; A, B, C, D, E, F, G, H, I, J; A, B, C, D, E, F, G, H, I, J, K; A, B, C, D, E, F, G, H, I, J, K, L; A, B, C, D, E, F, G, H, I, J, K, L, M; A, B, C, D, E, F, G, H, I, J, K, L, M, N);
 
+/// 引数が全て型つきの処理の関数の印。
+pub(crate) trait TypedShape {}
+
+impl<D: DllState, A: TypedArgs> TypedShape for Typed<D, A> {}
+
 /// `api!(.., typed f)` の行で、`f` の引数が全て型つきだとコンパイルで確かめる。
-pub(crate) const fn typed_args<D: DllState, A: TypedArgs, F: Fn(&mut Ctx<'_, '_, D>, A) -> Result<Reply, End>>(_: &F) {}
+pub(crate) const fn typed_args<M: TypedShape, H: Handle<M>>(_: &H) {}

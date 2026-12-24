@@ -235,7 +235,7 @@ pub(super) fn swap_buffers(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32) -> Result<Answer
     if !win.table_loaded("opengl32") {
         return with_pixel_formats(ctx, super::Hgdi(dc), |formats, aim| formats.seen(aim).swap()).ok_or(unsupported("SwapBuffers", Opengl32Case::EndedDc));
     }
-    flip(&mut Ctx::new(win, env, at), "SwapBuffers", (dc, MAIN_PLANE), |seen, _| seen.swap())
+    flip(&mut Ctx::new(win, env, at), "SwapBuffers", (super::Hgdi(dc), MAIN_PLANE), |seen, _| seen.swap())
 }
 
 /// SetPixelFormat を呼んだことを覚える。

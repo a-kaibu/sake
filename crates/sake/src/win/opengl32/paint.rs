@@ -12,6 +12,7 @@ use sake_gl::frame::{Frame, Plane, planes, read_plane};
 use crate::end::End;
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::{Coord, Extent, GlBits, GlEnum};
 use crate::win::cases::Opengl32Case;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Hgdi;
@@ -23,9 +24,9 @@ use super::{Opengl32, needs};
 
 /// 面を消す関数と、面の中で写す関数。
 pub static APIS: [Api; 3] = [
-    api!(Opengl32, "glAccum", gl_accum),
-    api!(Opengl32, "glClear", gl_clear),
-    api!(Opengl32, "glCopyPixels", gl_copy_pixels),
+    api!(Opengl32, "glAccum", typed gl_accum),
+    api!(Opengl32, "glClear", typed gl_clear),
+    api!(Opengl32, "glCopyPixels", typed gl_copy_pixels),
 ];
 
 /// 面への触れ方。前の面の画素を描く先から読むか、描く先へ書くかが決まる。
@@ -75,7 +76,7 @@ fn rows(context: &Context, frame: &Frame, touch: Touch) -> (Range<u32>, Range<u3
 pub(super) fn fitted(ctx: &mut Ctx<'_, '_, Opengl32>) -> Option<(Hgdi, Target)> {
     let thread = ctx.thread();
     let (dc, target, number) = ctx.dll().aimed(thread)?;
-    if let Aim::Live { size, .. } = needs::aim(ctx, dc.0) {
+    if let Aim::Live { size, .. } = needs::aim(ctx, dc) {
         ctx.dll_mut().fit(target, number, size);
     }
     let cells = needs::cells(ctx, dc, number.format());
@@ -136,14 +137,14 @@ fn show(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, (dc, target, plane):
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, &str, (u32, u32), fn(Seen, u32) -> Option<Answer>) -> Result<Answer, End>)]
-pub(in crate::win) fn flip(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, (dc, planes): (u32, u32), answer: fn(Seen, u32) -> Option<Answer>) -> Result<Answer, End> {
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, &str, (Hgdi, u32), fn(Seen, u32) -> Option<Answer>) -> Result<Answer, End>)]
+pub(in crate::win) fn flip(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, (dc, planes): (Hgdi, u32), answer: fn(Seen, u32) -> Option<Answer>) -> Result<Answer, End> {
     let aim = needs::aim(ctx, dc);
     let seen = ctx.dll().seen(aim);
     let answer = answer(seen, planes).ok_or(unsupported(api, Opengl32Case::EndedDc))?;
     if let (Some(target), Seen::Live { chosen: Some(number), .. }, Aim::Live { size, .. }) = (seen.turned(planes), seen, aim) {
         ctx.dll_mut().fit(target, number, size);
-        show(ctx, api, (Hgdi(dc), target, Plane::Back), &(0..size.1))?;
+        show(ctx, api, (dc, target, Plane::Back), &(0..size.1))?;
     }
     Ok(answer)
 }
@@ -155,9 +156,9 @@ pub(in crate::win) fn flip(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, (
 /// - 失敗: 変えうる ctx — 描く先を読み書きする途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32,)) -> Result<Reply, End>)]
-fn gl_clear(ctx: &mut Ctx<'_, '_, Opengl32>, (bits,): (u32,)) -> Result<Reply, End> {
-    if let Some(buffers) = checked(ctx, |_| Buffers::new(bits)) {
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlBits,)) -> Result<Reply, End>)]
+fn gl_clear(ctx: &mut Ctx<'_, '_, Opengl32>, (bits,): (GlBits,)) -> Result<Reply, End> {
+    if let Some(buffers) = checked(ctx, |_| Buffers::new(bits.0)) {
         on_surface(ctx, "glClear", Touch::Draw, |context, frame| frame.clear(&context.groups, buffers))?;
     }
     Ok(Reply::Return(0))
@@ -170,11 +171,11 @@ fn gl_clear(ctx: &mut Ctx<'_, '_, Opengl32>, (bits,): (u32,)) -> Result<Reply, E
 /// - 失敗: 変えうる ctx — 描く先を読み書きする途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, f32)) -> Result<Reply, End>)]
-fn gl_accum(ctx: &mut Ctx<'_, '_, Opengl32>, (operation, value): (u32, f32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, f32)) -> Result<Reply, End>)]
+fn gl_accum(ctx: &mut Ctx<'_, '_, Opengl32>, (operation, value): (GlEnum, f32)) -> Result<Reply, End> {
     if checked(ctx, |_| Ok(())).is_some() {
         on_surface(ctx, "glAccum", Touch::Both, |context, frame| {
-            if let Err(error) = frame.accumulate(&context.groups, operation, value) {
+            if let Err(error) = frame.accumulate(&context.groups, operation.0, value) {
                 context.record(error);
             }
         })?;
@@ -189,9 +190,9 @@ fn gl_accum(ctx: &mut Ctx<'_, '_, Opengl32>, (operation, value): (u32, f32)) -> 
 /// - 失敗: 変えうる ctx — 描く先を読み書きする途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (i32, i32, i32, i32, u32)) -> Result<Reply, End>)]
-fn gl_copy_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, (x, y, width, height, source): (i32, i32, i32, i32, u32)) -> Result<Reply, End> {
-    if let Some(copy) = checked(ctx, |_| Copy::new([x, y, width, height], source)) {
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Coord, Coord, Extent, Extent, GlEnum)) -> Result<Reply, End>)]
+fn gl_copy_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, (x, y, width, height, source): (Coord, Coord, Extent, Extent, GlEnum)) -> Result<Reply, End> {
+    if let Some(copy) = checked(ctx, |_| Copy::new([x.0.cast_signed(), y.0.cast_signed(), width.0.cast_signed(), height.0.cast_signed()], source.0)) {
         on_surface(ctx, "glCopyPixels", Touch::Both, |context, frame| copy.run(frame, &context.groups, &context.maps))?;
     }
     Ok(Reply::Return(0))

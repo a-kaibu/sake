@@ -21,10 +21,10 @@ const TYPES: [(&str, &[&str]); 8] = [
     ("b", &["i8"]),
     ("d", &["f64"]),
     ("f", &["f32", "single", "floats"]),
-    ("i", &["i32", "integer", "integers"]),
+    ("i", &["i32", "GlInt", "integer", "integers"]),
     ("s", &["i16"]),
     ("ub", &["u8"]),
-    ("ui", &["u32"]),
+    ("ui", &["u32", "Shade"]),
     ("us", &["u16"]),
 ];
 
@@ -89,22 +89,22 @@ fn gl_rows(repo: &Repo, report: &mut Report) {
 
 /// 自己試験: 写した行の型を直し忘れる。
 fn copied_type(repo: &mut Repo) {
-    repo.edit(VERTEX, |text| text.replacen("\"glColor3ubv\", Behind(color3::<u8>)", "\"glColor3ubv\", Behind(color3::<i8>)", 1));
+    repo.edit(VERTEX, |text| text.replacen("\"glColor3ubv\", typed Behind(color3::<u8>)", "\"glColor3ubv\", typed Behind(color3::<i8>)", 1));
 }
 
 /// 自己試験: 番地で受ける関数を値で受ける。
 fn copied_way(repo: &mut Repo) {
-    repo.edit(VERTEX, |text| text.replacen("\"glNormal3dv\", Behind(normal::<f64>)", "\"glNormal3dv\", Do(normal::<f64>)", 1));
+    repo.edit(VERTEX, |text| text.replacen("\"glNormal3dv\", typed Behind(normal::<f64>)", "\"glNormal3dv\", typed Do(normal::<f64>)", 1));
 }
 
 /// 自己試験: 四つの色の関数が三つの色を作る。
 fn copied_count(repo: &mut Repo) {
-    repo.edit(VERTEX, |text| text.replacen("\"glColor4sv\", Behind(color4::<i16>)", "\"glColor4sv\", Behind(color3::<i16>)", 1));
+    repo.edit(VERTEX, |text| text.replacen("\"glColor4sv\", typed Behind(color4::<i16>)", "\"glColor4sv\", typed Behind(color3::<i16>)", 1));
 }
 
 /// 自己試験: 単精度の並びを整数の処理へ渡す。
 fn copied_handler(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/opengl32/lighting.rs", |text| text.replacen("\"glFogfv\", fog_single", "\"glFogfv\", fog_integer", 1));
+    repo.edit("crates/sake/src/win/opengl32/lighting.rs", |text| text.replacen("\"glFogfv\", typed fog_single", "\"glFogfv\", typed fog_integer", 1));
 }
 
 /// 規則。

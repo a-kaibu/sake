@@ -329,8 +329,29 @@ word_args! {
     Hmonitor,
     /// DrawDib のハンドル (HDRAWDIB)。
     DrawDib,
+    /// OpenGL の名前の番号 (GLenum)。
+    GlEnum,
+    /// OpenGL のビットの組 (GLbitfield とマスク)。
+    GlBits,
+    /// OpenGL の名前に渡す整数の値 (GLint)。
+    GlInt,
+    /// OpenGL の色の成分 (GLuint)。
+    Shade,
 }
 
+/// 番地にも番号にもハンドルにもならない数。同じ種類の数を並べた配列は、そのまま表の行の引数にできる。
+pub trait Scalar {}
+
+impl Scalar for i8 {}
+impl Scalar for u8 {}
+impl Scalar for i16 {}
+impl Scalar for u16 {}
+impl Scalar for i32 {}
+impl Scalar for f32 {}
+impl Scalar for f64 {}
+impl Scalar for Shade {}
+
+impl TypedArg for f32 {}
 impl TypedArg for Va {}
 impl TypedArg for crate::win::user32::Hwnd {}
 impl TypedArg for crate::win::gdi32::Hgdi {}

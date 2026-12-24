@@ -3,12 +3,12 @@
 use sake_gl::command::Command;
 use sake_gl::component::Component;
 use sake_gl::matrix::{Matrix, Planes};
-use sake_gl::number::narrow;
 
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, api};
+use crate::win::args::{GlBits, GlEnum};
 use crate::win::ctx::Ctx;
 
 use super::Opengl32;
@@ -16,30 +16,30 @@ use super::commands::{Behind, Do, current, run};
 
 /// 行列と窓の関数。
 pub static APIS: [Api; 24] = [
-    api!(Opengl32, "glBegin", Do(|(mode,): (u32,)| Command::Begin(mode))),
-    api!(Opengl32, "glClipPlane", clip_plane),
-    api!(Opengl32, "glDepthRange", Do(Command::DepthRange)),
-    api!(Opengl32, "glFinish", Do(|(): ()| Command::Flush)),
-    api!(Opengl32, "glFlush", Do(|(): ()| Command::Flush)),
-    api!(Opengl32, "glFrustum", Do(|planes: [f64; 6]| Command::Frustum(sides(planes)))),
-    api!(Opengl32, "glLoadIdentity", Do(|(): ()| Command::LoadIdentity)),
-    api!(Opengl32, "glLoadMatrixd", Behind(|parts: [f64; 16]| Command::LoadMatrix(matrix(parts)))),
-    api!(Opengl32, "glLoadMatrixf", Behind(|parts: [f32; 16]| Command::LoadMatrix(matrix(parts)))),
-    api!(Opengl32, "glMatrixMode", Do(|(mode,): (u32,)| Command::MatrixMode(mode))),
-    api!(Opengl32, "glMultMatrixd", Behind(|parts: [f64; 16]| Command::MultMatrix(matrix(parts)))),
-    api!(Opengl32, "glMultMatrixf", Behind(|parts: [f32; 16]| Command::MultMatrix(matrix(parts)))),
-    api!(Opengl32, "glOrtho", Do(|planes: [f64; 6]| Command::Ortho(sides(planes)))),
-    api!(Opengl32, "glPopAttrib", Do(|(): ()| Command::PopAttrib)),
-    api!(Opengl32, "glPopMatrix", Do(|(): ()| Command::PopMatrix)),
-    api!(Opengl32, "glPushAttrib", Do(|(mask,): (u32,)| Command::PushAttrib(mask))),
-    api!(Opengl32, "glPushMatrix", Do(|(): ()| Command::PushMatrix)),
-    api!(Opengl32, "glRotated", Do(|turn: [f64; 4]| rotation(turn.map(narrow)))),
-    api!(Opengl32, "glRotatef", Do(|(degrees, x, y, z): (f32, f32, f32, f32)| rotation([degrees, x, y, z]))),
-    api!(Opengl32, "glScaled", Do(|scale: [f64; 3]| Command::Scale(scale.map(narrow)))),
-    api!(Opengl32, "glScalef", Do(|(x, y, z): (f32, f32, f32)| Command::Scale([x, y, z]))),
-    api!(Opengl32, "glTranslated", Do(|shift: [f64; 3]| translation(shift.map(narrow)))),
-    api!(Opengl32, "glTranslatef", Do(|(x, y, z): (f32, f32, f32)| translation([x, y, z]))),
-    api!(Opengl32, "glViewport", Do(|(x, y, width, height): (i32, i32, i32, i32)| Command::Viewport([x, y, width, height]))),
+    api!(Opengl32, "glBegin", typed Do(|(mode,): (GlEnum,)| Command::Begin(mode.0))),
+    api!(Opengl32, "glClipPlane", typed clip_plane),
+    api!(Opengl32, "glDepthRange", typed Do(Command::DepthRange)),
+    api!(Opengl32, "glFinish", typed Do(|(): ()| Command::Flush)),
+    api!(Opengl32, "glFlush", typed Do(|(): ()| Command::Flush)),
+    api!(Opengl32, "glFrustum", typed Do(|planes: [f64; 6]| Command::Frustum(sides(planes)))),
+    api!(Opengl32, "glLoadIdentity", typed Do(|(): ()| Command::LoadIdentity)),
+    api!(Opengl32, "glLoadMatrixd", typed Behind(|parts: [f64; 16]| Command::LoadMatrix(matrix(parts)))),
+    api!(Opengl32, "glLoadMatrixf", typed Behind(|parts: [f32; 16]| Command::LoadMatrix(matrix(parts)))),
+    api!(Opengl32, "glMatrixMode", typed Do(|(mode,): (GlEnum,)| Command::MatrixMode(mode.0))),
+    api!(Opengl32, "glMultMatrixd", typed Behind(|parts: [f64; 16]| Command::MultMatrix(matrix(parts)))),
+    api!(Opengl32, "glMultMatrixf", typed Behind(|parts: [f32; 16]| Command::MultMatrix(matrix(parts)))),
+    api!(Opengl32, "glOrtho", typed Do(|planes: [f64; 6]| Command::Ortho(sides(planes)))),
+    api!(Opengl32, "glPopAttrib", typed Do(|(): ()| Command::PopAttrib)),
+    api!(Opengl32, "glPopMatrix", typed Do(|(): ()| Command::PopMatrix)),
+    api!(Opengl32, "glPushAttrib", typed Do(|(mask,): (GlBits,)| Command::PushAttrib(mask.0))),
+    api!(Opengl32, "glPushMatrix", typed Do(|(): ()| Command::PushMatrix)),
+    api!(Opengl32, "glRotated", typed Do(rotation::<f64>)),
+    api!(Opengl32, "glRotatef", typed Do(rotation::<f32>)),
+    api!(Opengl32, "glScaled", typed Do(scale::<f64>)),
+    api!(Opengl32, "glScalef", typed Do(scale::<f32>)),
+    api!(Opengl32, "glTranslated", typed Do(translation::<f64>)),
+    api!(Opengl32, "glTranslatef", typed Do(translation::<f32>)),
+    api!(Opengl32, "glViewport", typed Do(Command::Viewport)),
 ];
 
 /// 列の順の十六の数の行列。
@@ -69,8 +69,19 @@ const fn sides([left, right, bottom, top, near, far]: [f64; 6]) -> Planes {
 /// - 後: 度と軸の回転を掛ける @test(sake::guests glset::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: どの値でも (受け取って写すだけ)
-fn rotation([degrees, x, y, z]: [f32; 4]) -> Command {
+fn rotation<T: Component>(turn: [T; 4]) -> Command {
+    let [degrees, x, y, z] = turn.map(Component::number);
     Command::MultMatrix(Matrix::rotation(degrees, x, y, z))
+}
+
+/// 伸ばす呼び出し。
+///
+/// # 契約
+/// - 後: 軸ごとの倍率を掛ける @test(sake::guests glset::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: どの値でも (受け取って写すだけ)
+fn scale<T: Component>(factors: [T; 3]) -> Command {
+    Command::Scale(factors.map(Component::number))
 }
 
 /// 動かす呼び出し。
@@ -79,7 +90,8 @@ fn rotation([degrees, x, y, z]: [f32; 4]) -> Command {
 /// - 後: 平行移動を掛ける @test(sake::guests glset::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: どの値でも (受け取って写すだけ)
-const fn translation([x, y, z]: [f32; 3]) -> Command {
+fn translation<T: Component>(shift: [T; 3]) -> Command {
+    let [x, y, z] = shift.map(Component::number);
     Command::MultMatrix(Matrix::translation(x, y, z))
 }
 
@@ -90,13 +102,13 @@ const fn translation([x, y, z]: [f32; 3]) -> Command {
 /// - 失敗: 変えうる ctx — 読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, Va)) -> Result<Reply, End>)]
-fn clip_plane(ctx: &mut Ctx<'_, '_, Opengl32>, (plane, at): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, Va)) -> Result<Reply, End>)]
+fn clip_plane(ctx: &mut Ctx<'_, '_, Opengl32>, (plane, at): (GlEnum, Va)) -> Result<Reply, End> {
     if !current(ctx) {
         return Ok(Reply::Return(0));
     }
     Ok(match ctx.read_or_raise::<[f64; 4]>(at)? {
-        Ok(equation) => run(ctx, &Command::ClipPlane(plane, equation)),
+        Ok(equation) => run(ctx, &Command::ClipPlane(plane.0, equation)),
         Err(reply) => reply,
     })
 }
