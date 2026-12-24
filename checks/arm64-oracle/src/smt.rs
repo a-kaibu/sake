@@ -134,10 +134,27 @@ pub fn bare(text: &str) -> &str {
     text
 }
 
+/// ビットの並びの定数 (`#x..`、`#b..`、`(_ bvN 幅)`) の値と幅。
+fn constant(node: &Node) -> Option<(u128, u32)> {
+    match node {
+        Node::Atom(atom) => {
+            let (radix, digit, digits) = atom.strip_prefix("#x").map(|digits| (16, 4, digits)).or_else(|| atom.strip_prefix("#b").map(|digits| (2, 1, digits)))?;
+            Some((u128::from_str_radix(digits, radix).ok()?, digits.bytes().fold(0, |width, _| width + digit)))
+        }
+        Node::List(items) => {
+            let [head, value, width] = items.as_slice() else { return None };
+            let value = value.atom()?.strip_prefix("bv")?.parse::<u128>().ok().filter(|_| head.atom() == Some("_"))?;
+            let width = width.atom()?.parse().ok()?;
+            Some((if width < 128 { value & ((1_u128 << width) - 1) } else { value }, width))
+        }
+    }
+}
+
 /// 名前の付いた値。
 #[derive(Default)]
 pub struct Scope {
-    widths: BTreeMap<String, u32>,
+    /// ビットの並びなら幅、真偽値なら `None`。
+    widths: BTreeMap<String, Option<u32>>,
     /// 0 で広げた式の名前。
     widened: BTreeSet<String>,
 }
@@ -145,12 +162,12 @@ pub struct Scope {
 impl Scope {
     /// 幅 `width` の、どんな値も取る名前を足す。
     pub fn declare(&mut self, name: &str, width: u32) {
-        self.widths.insert(name.to_owned(), width);
+        self.widths.insert(name.to_owned(), Some(width));
     }
 
     /// 式 `node` に名前を付けて、Rust の式を返す。
     pub fn define(&mut self, name: &str, node: &Node) -> Result<String, String> {
-        let (text, width) = self.word(node)?;
+        let Term { text, width } = self.term(node)?;
         self.widths.insert(name.to_owned(), width);
         if self.natural(node) {
             self.widened.insert(name.to_owned());
@@ -185,18 +202,15 @@ impl Scope {
     /// 式 `node` の Rust の式。
     pub fn term(&self, node: &Node) -> Result<Term, String> {
         let unknown = || format!("知らない式 {node:?}");
+        if let Some((value, width)) = constant(node) {
+            return Ok(bits(literal(value, width), width));
+        }
         match node {
             Node::Atom(atom) => self.leaf(atom),
             Node::List(items) => {
                 let [head, items @ ..] = items.as_slice() else { return Err(unknown()) };
                 match (head.indexed(), head.atom(), items) {
                     (Some((name, numbers)), _, [item]) => self.cut(head, name, &numbers, item)?.ok_or_else(unknown),
-                    (None, Some("_"), [value, width]) => {
-                        let value = value.atom().and_then(|value| value.strip_prefix("bv")?.parse::<u128>().ok());
-                        let (value, width) = value.zip(width.atom().and_then(|width| width.parse::<u32>().ok())).ok_or_else(unknown)?;
-                        let kept = if width < 128 { value & ((1 << width) - 1) } else { value };
-                        Ok(bits(literal(kept, width), width))
-                    }
                     (None, Some(name), items) => self.apply(name, items)?.ok_or_else(unknown),
                     _ => Err(unknown()),
                 }
@@ -204,18 +218,13 @@ impl Scope {
         }
     }
 
-    /// 定数か名前。
+    /// 真偽の定数か名前。
     fn leaf(&self, atom: &str) -> Result<Term, String> {
-        if let Some((radix, digit, digits)) = atom.strip_prefix("#x").map(|digits| (16, 4, digits)).or_else(|| atom.strip_prefix("#b").map(|digits| (2, 1, digits))) {
-            let value = u128::from_str_radix(digits, radix).map_err(|error| format!("{atom}: {error}"))?;
-            let width = digits.bytes().fold(0, |width, _| width + digit);
-            return Ok(bits(literal(value, width), width));
-        }
         if ["true", "false"].contains(&atom) {
             return Ok(truth(atom.to_owned()));
         }
         let width = self.widths.get(atom).ok_or_else(|| format!("知らない名前 {atom}"))?;
-        Ok(bits(atom.to_owned(), *width))
+        Ok(Term { text: atom.to_owned(), width: *width })
     }
 
     /// `((_ name numbers...) item)`: 桁を取り出すか、広げる。
@@ -306,8 +315,7 @@ impl Scope {
     fn compute(&self, name: &str, first: &Node, second: &Node) -> Result<Option<Term>, String> {
         let (a, b, width) = self.pair(first, second)?;
         let Some(width) = width else { return Ok(None) };
-        // 定数。
-        let constant = b.strip_prefix("0x").and_then(|text| u128::from_str_radix(text.split_once("_u")?.0, 16).ok());
+        let constant = constant(second).map(|(value, _)| value);
         let word = |text: &str| Some(bits(masked(text, width), width));
         let shifted = |by: &str| match constant {
             Some(count) if count >= u128::from(width) => Some(bits(literal(0, width), width)),
@@ -367,6 +375,11 @@ mod tests {
             ("((_ zero_extend 63) c)", "(c as u64)"),
             ("(concat c (concat c c))", "((((signed((c as u128), 1) as u8) & 0x3_u8) << 1) | c)"),
             ("(bvshl a #x0000000000000040)", "0x0_u64"),
+            // 定数で始まる式は、定数ではない (RORV の左へのシフト)。
+            (
+                "(bvshl a (bvsub #x0000000000000040 b))",
+                "(if 0x40_u64.wrapping_sub(b) < 64 { a << 0x40_u64.wrapping_sub(b) } else { 0 })",
+            ),
             ("(not (= a (_ bv5 64)))", "(!(a == 0x5_u64))"),
             ("(bvsrem ((_ zero_extend 63) c) #x0000000000000010)", "((c as u64) & 0xf_u64)"),
         ] {

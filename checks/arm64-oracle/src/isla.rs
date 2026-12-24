@@ -340,6 +340,10 @@ mod tests {
         let word = Word { group: 0, name: "ADD".to_owned(), word: 0x1234 };
         let wanted = "/// ADD\nfn w00001234(cpu: &Cpu) -> Option<Cpu> {\n    'path: {\n        let v1 = x(cpu, 1);\n        let v2 = v1.wrapping_add(0x1_u64);\n        let v3 = ((v2 >> 63) as u8) & 0x1_u8;\n        if !(v2 == v1) { break 'path; }\n        let mut end = *cpu;\n        set(&mut end, 0, v2);\n        end.nzcv.n = v3 == 1;\n        return Some(end);\n    }\n    None\n}";
         assert_eq!(function(&word, trace).unwrap().as_deref(), Some(wanted));
+        // 真偽値にも名前が付く (ADDS の Z)。
+        let named = "(trace (cycle) (declare-const v1 (_ BitVec 64)) (read-reg |R1| nil v1) (define-const v2 (= v1 #x0000000000000000)) (define-const v3 (ite v2 #b1 #b0)) (write-reg |PSTATE| ((_ field |Z|)) (_ struct (|Z| v3))))";
+        let named = function(&word, named).unwrap().unwrap();
+        assert!(named.contains("let v2 = v1 == 0x0_u64;") && named.contains("let v3 = if v2 { 0x1_u8 } else { 0x0_u8 };"), "{named}");
         assert_eq!(function(&word, "(trace (cycle) (write-reg |SEE| nil #x00))"), Ok(None));
         assert!(function(&word, "(trace (cycle) (read-mem v1) (write-reg |R0| nil #x0000000000000000))").is_err());
         assert!(function(&word, "(error)").is_err());
