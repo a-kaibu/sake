@@ -83,6 +83,7 @@ pub(super) fn handlers(contents: &[u8], base: u32, characteristics: u16, config:
 mod tests {
     use super::*;
     use proptest::prelude::*;
+    use sake_num::Clamped;
 
     /// 望む基底。
     const BASE: u32 = 0x40_0000;
@@ -94,14 +95,14 @@ mod tests {
     fn image(size: u32, rvas: &[u32]) -> Vec<u8> {
         let mut contents = vec![0u8; 0x400];
         let mut put = |at: u32, value: u32| {
-            let at = usize::try_from(at).unwrap_or(usize::MAX);
+            let at = usize::clamped(at);
             if let Some(slot) = contents.get_mut(at..at.saturating_add(4)) {
                 slot.copy_from_slice(&value.to_le_bytes());
             }
         };
         put(CONFIG, size);
         put(CONFIG + TABLE, BASE + TABLE_AT);
-        put(CONFIG + COUNT, u32::try_from(rvas.len()).unwrap_or(0));
+        put(CONFIG + COUNT, u32::clamped(rvas.len()));
         for (at, rva) in (0u32..).zip(rvas) {
             put(TABLE_AT.wrapping_add(at.wrapping_mul(4)), *rva);
         }

@@ -51,7 +51,7 @@ fn get_outline_text_metrics_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, size, out): (Hdc,
         return Err(unmeasured());
     }
     let chars = m.chars.wide(m.charset, code_page).ok_or_else(unmeasured)?;
-    let text = wire::textmetricw_bytes(system_longs(&m), chars, [0, 0, 0, m.pitch_and_family, m.charset]);
+    let text = wire::textmetricw_bytes(wire::longs(system_longs(&m)).ok_or_else(unmeasured)?, chars, [0, 0, 0, m.pitch_and_family, m.charset]);
     let bytes = wide_whole(found.face, found.size.square().ok_or_else(unmeasured)?, found.bold, &text, code_page).map_err(refuse)?;
     let whole = u32::try_from(bytes.len()).map_err(|_| unmeasured())?;
     match (out.get(), size.0) {

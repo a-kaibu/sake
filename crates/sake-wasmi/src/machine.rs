@@ -4,6 +4,7 @@
 
 use core::cell::{Cell, RefCell};
 use core::fmt;
+use sake_num::Clamped;
 use std::rc::Rc;
 
 use sake_guestmem::PageOf;
@@ -478,7 +479,7 @@ impl Machine {
     /// `block` を実行量 `budget` で呼び始める。
     fn begin<A: Copy + fmt::Debug + Send + Sync + 'static>(&self, block: Block, budget: u64) -> Result<Turn<A>, Failure> {
         let mut shared = self.shared.cell.try_borrow_mut().map_err(|_| Failure::State)?;
-        turn(block.0.call_resumable(&mut shared.store, i64::try_from(budget).unwrap_or(i64::MAX))?)
+        turn(block.0.call_resumable(&mut shared.store, i64::clamped(budget))?)
     }
 
     /// 中断した呼び出しに `status` を答えて続ける。

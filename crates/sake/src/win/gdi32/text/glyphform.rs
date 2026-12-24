@@ -430,7 +430,7 @@ pub(super) fn answered(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, code: u32,
         return Err(unsupported(api, Gdi32Case::BlankGlyphBuffer));
     }
     let (width, height, left, top) = form.as_ref().map_or((1, 1, 0, 0), |form| (form.width, form.height, form.left, form.top));
-    let bytes = wire::glyphmetrics_bytes(width, height, left, top, i64::from(advance));
+    let bytes = wire::glyphmetrics_bytes((width, height), (left, top), i64::from(advance)).ok_or(unsupported(api, Gdi32Case::TooWide))?;
     abi::write_bytes(ctx.core().process, ctx.env(), Va::new(metrics), &bytes).or_unsupported(api, Gdi32Case::UnwritableGlyphMetrics)?;
     if filled {
         let mut bytes: Vec<u8> = form.iter().flat_map(|form| &form.rows).flat_map(|line| packed(line, shade, stride)).collect();

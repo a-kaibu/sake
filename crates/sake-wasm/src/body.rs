@@ -9,6 +9,7 @@
 //! 作る」)。それ以外の命令は `wasm_encoder` が符号にする。どちらでも符号は同じ (試験
 //! `body::the_body_encodes_like_wasm_encoder`)。
 
+use sake_num::Clamped;
 use std::borrow::Cow;
 
 use wasm_encoder::{Encode, Instruction, MemArg, MemArgTarget};
@@ -43,7 +44,7 @@ struct Locals {
 pub(crate) fn unsigned(out: &mut Vec<u8>, value: u64) {
     let mut rest = value;
     loop {
-        let low = u8::try_from(rest & 0x7F).unwrap_or(0);
+        let low = u8::clamped(rest & 0x7F);
         rest = rest.wrapping_shr(7);
         if rest == 0 {
             out.push(low);
@@ -58,7 +59,7 @@ pub(crate) fn unsigned(out: &mut Vec<u8>, value: u64) {
 fn signed(out: &mut Vec<u8>, value: i64) {
     let mut rest = value;
     loop {
-        let low = u8::try_from(rest & 0x7F).unwrap_or(0);
+        let low = u8::clamped(rest & 0x7F);
         rest = rest.wrapping_shr(7);
         let sign = low & 0x40 != 0;
         if (rest == 0 && !sign) || (rest == -1 && sign) {

@@ -22,6 +22,7 @@ mod replayer;
 pub mod scripted;
 pub mod text;
 
+use sake_num::Clamped;
 pub use self::outputs::{FrameKey, PageKey, SoundKey};
 pub use self::recorder::Recorder;
 pub use self::replayer::Replayer;
@@ -302,7 +303,7 @@ pub fn embedded(runtimes: &[(&str, &[u8])]) -> String {
 fn named_bytes(hasher: &mut Sha256, name: &str, bytes: &[u8]) {
     hasher.update(name.as_bytes());
     hasher.update([0u8]);
-    hasher.update(u64::try_from(bytes.len()).unwrap_or(u64::MAX).to_le_bytes());
+    hasher.update(u64::clamped(bytes.len()).to_le_bytes());
     hasher.update(bytes);
 }
 

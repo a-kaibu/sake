@@ -4,6 +4,8 @@ use kome::{GuestAddr, GuestRange};
 
 /// ページの大きさ (マッピングの粒度)。
 pub use sake_guestmem::PAGE;
+/// 長さと添字の幅の変換。
+pub use sake_num::{host_len, len32, len64};
 /// 領域を確保するときの粒度。
 pub const GRANULE: u32 = 0x1_0000;
 
@@ -199,17 +201,6 @@ pub const fn low_half(value: u32) -> u16 {
     u16::from_le_bytes([low, high])
 }
 
-/// `usize` の長さを 64 ビットにする。
-///
-/// # 契約
-/// - 後: 64 ビットの長さ (収まらなければ u64::MAX) @test(lengths_convert_without_loss)
-#[must_use]
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-pub fn len64(len: usize) -> u64 {
-    u64::try_from(len).unwrap_or(u64::MAX)
-}
-
 /// 二つの範囲 `[a, a + a_len)` と `[b, b + b_len)` (バイト) が重なるか。
 ///
 /// # 契約
@@ -221,33 +212,6 @@ pub fn overlaps(a: u32, a_len: usize, b: u32, b_len: usize) -> bool {
     let (a, b) = (u64::from(a), u64::from(b));
     let (a_end, b_end) = (a.saturating_add(len64(a_len)), b.saturating_add(len64(b_len)));
     a_len != 0 && b_len != 0 && a < b_end && b < a_end
-}
-
-/// `usize` の長さを 32 ビットにする。収まらなければ `None`。
-///
-/// # 契約
-/// - 拒む: 32 ビットに収まらなければ `None`
-/// - 後: 32 ビットの長さ @test(lengths_convert_without_loss)
-#[must_use]
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-pub fn len32(len: usize) -> Option<u32> {
-    u32::try_from(len).ok()
-}
-
-/// ホストの `usize` は 32 ビット以上 (wasm32 と 64 ビットのホスト)。[`host_len`] は値を変えない。
-const _: () = assert!(usize::BITS >= u32::BITS, "ホストの usize が 32 ビットより狭い (ゲストの長さと番地が収まらない)");
-
-/// 32 ビットの長さ・添字をホストの `usize` にする。ホストの `usize` は 32 ビット以上なので値は変わらない
-/// (上のコンパイル時の確かめ)。`usize::try_from(..).unwrap_or(0)` のように失敗の値を選ばずに、これを使う。
-///
-/// # 契約
-/// - 後: 同じ値のホストの `usize` @test(lengths_convert_without_loss)
-#[must_use]
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-pub fn host_len(len: u32) -> usize {
-    usize::try_from(len).unwrap_or(usize::MAX)
 }
 
 /// 32 ビットの数を 64 ビットにする (const の関数で使えるように、バイトで写す)。

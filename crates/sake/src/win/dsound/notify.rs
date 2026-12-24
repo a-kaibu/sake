@@ -1,5 +1,6 @@
 //! IDirectSoundNotify — 位置と停止の通知。
 
+use sake_num::Clamped;
 use crate::guest::Va;
 use crate::win::args::{ComObject, DataLength};
 use crate::win::cases::DsoundCase;
@@ -282,7 +283,7 @@ pub(super) fn wake_service(ctx: &mut Ctx<'_, '_, Dsound>, target: u32) -> Result
 /// バイト数を鳴らすナノ秒 (切り上げ)。
 fn nanos_for(bytes: u64, bytes_per_second: u64) -> u64 {
     let nanos = u128::from(bytes).saturating_mul(1_000_000_000).div_ceil(u128::from(bytes_per_second));
-    u64::try_from(nanos).unwrap_or(u64::MAX)
+    u64::clamped(nanos)
 }
 
 /// 次に通知を確かめる期限。

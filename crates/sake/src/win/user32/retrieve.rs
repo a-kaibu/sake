@@ -7,6 +7,7 @@
 //! 以内、前の位置を中心とする 4×4 の中)。取り除いたキーとボタンのメッセージで同期のキーの状態を
 //! 変える (Windows 実機: guest/input.golden)。
 
+use sake_num::Clamped;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
@@ -499,7 +500,7 @@ fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, ser
     let message = double.unwrap_or(entry.message);
     match entry.kind {
         Kind::Key { side, down, packet } => {
-            queue.keys.press_sync(Vk(u8::try_from(entry.message.wparam).unwrap_or(0)), side, down);
+            queue.keys.press_sync(Vk(u8::clamped(entry.message.wparam)), side, down);
             if let Some(unit) = packet {
                 queue.packet = unit;
             }

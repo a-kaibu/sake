@@ -522,6 +522,7 @@ dependencies = [
  "sake-mem",
  "sake-meter",
  "sake-mpeg1",
+ "sake-num",
  "sake-pe",
  "sake-raster",
  "sake-runner",
@@ -563,6 +564,7 @@ dependencies = [
  "sake-host-fake",
  "sake-jit",
  "sake-meter",
+ "sake-num",
  "sake-prof",
  "sake-ssa",
  "sake-testkit",
@@ -574,6 +576,7 @@ dependencies = [
 name = "sake-census"
 version = "0.1.0"
 dependencies = [
+ "sake-num",
  "sake-ssa",
  "sake-wasm",
  "wasmparser 0.263.0",
@@ -622,6 +625,7 @@ dependencies = [
  "proptest",
  "sake-harness",
  "sake-isa",
+ "sake-num",
 ]
 
 [[package]]
@@ -674,6 +678,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "sake-isa",
+ "sake-num",
 ]
 
 [[package]]
@@ -684,6 +689,7 @@ dependencies = [
  "sake-cpu",
  "sake-guestmem",
  "sake-isa",
+ "sake-num",
  "sake-x64",
 ]
 
@@ -694,6 +700,7 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-num",
 ]
 
 [[package]]
@@ -708,6 +715,7 @@ dependencies = [
  "sake-harness",
  "sake-host-fake",
  "sake-meter",
+ "sake-num",
 ]
 
 [[package]]
@@ -825,6 +833,7 @@ dependencies = [
  "sake-cpu",
  "sake-guestmem",
  "sake-isa",
+ "sake-num",
  "sake-x64",
 ]
 
@@ -834,6 +843,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-num",
 ]
 
 [[package]]
@@ -860,9 +870,17 @@ dependencies = [
  "sake-linux",
  "sake-mac",
  "sake-meter",
+ "sake-num",
  "sake-ssa",
  "sake-testkit",
  "sake-wasm",
+]
+
+[[package]]
+name = "sake-num"
+version = "0.1.0"
+dependencies = [
+ "proptest",
 ]
 
 [[package]]
@@ -874,6 +892,7 @@ dependencies = [
  "proptest",
  "sake-crt",
  "sake-mem",
+ "sake-num",
  "sake-win64",
 ]
 
@@ -900,6 +919,7 @@ dependencies = [
  "sake-host-native",
  "sake-jit",
  "sake-meter",
+ "sake-num",
  "sake-testkit",
  "sake-wasm",
  "sake-wasmi",
@@ -915,6 +935,7 @@ dependencies = [
  "proptest",
  "sake-cpu",
  "sake-mem",
+ "sake-num",
 ]
 
 [[package]]
@@ -964,6 +985,7 @@ dependencies = [
  "sake-cpu",
  "sake-harness",
  "sake-isa",
+ "sake-num",
  "sake-testkit",
  "sake-x64",
 ]
@@ -973,6 +995,7 @@ name = "sake-testkit"
 version = "0.1.0"
 dependencies = [
  "sake-guestbuild",
+ "sake-num",
  "sha2",
 ]
 
@@ -1021,6 +1044,7 @@ dependencies = [
  "sake-harness",
  "sake-isa",
  "sake-meter",
+ "sake-num",
  "sake-ssa",
  "sake-wasmi",
  "sake-x64",
@@ -1037,6 +1061,7 @@ dependencies = [
  "sake-cpu",
  "sake-guestmem",
  "sake-isa",
+ "sake-num",
  "sake-ssa",
  "sake-wasm",
  "wasmi",

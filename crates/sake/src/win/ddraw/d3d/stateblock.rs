@@ -8,6 +8,7 @@
 //! - 消したトークンの apply は何もせず DD_OK、もう一度消すと 0x88760834
 //! - 割り当てたことのないトークンの apply は実機でクラッシュする — ここでは契約違反として終わる
 
+use sake_num::Clamped;
 use crate::guest::Va;
 use crate::win::args::{ComObject, StateBlockNumber, ValueType};
 use crate::win::cases::DdrawCase;
@@ -44,7 +45,7 @@ fn capture_states(states: &[u32; 256], kind: u32) -> Vec<(u32, u32)> {
         if state_default(Rasterizer::Rgb, index).is_none() {
             continue;
         }
-        let st = u32::try_from(index).unwrap_or(0);
+        let st = u32::clamped(index);
         let vertex = is_vertex_state(st);
         let wanted = match kind {
             1 => true,
@@ -73,7 +74,7 @@ fn block_index(api: &'static str, token: u32) -> Result<usize, End> {
     if token == 0 {
         return Err(unsupported(api, DdrawCase::StateBlockTokenZero));
     }
-    Ok(usize::try_from(token.saturating_sub(1)).unwrap_or(usize::MAX))
+    Ok(usize::clamped(token.saturating_sub(1)))
 }
 
 /// IDirect3DDevice7::BeginStateBlock。レンダーステートの録画を始める。
@@ -93,7 +94,7 @@ pub(in crate::win::ddraw) fn begin_state_block(ctx: &mut Ctx<'_, '_, Ddraw>, (th
 fn keep(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: ComObject, block: StateBlock, out: Va) -> Result<Reply, End> {
     let blocks = &mut device7_mut(ctx.dll_mut(), api, this.0)?.state_blocks;
     blocks.push(Some(block));
-    let token = u32::try_from(blocks.len()).unwrap_or(0);
+    let token = crate::guest::len32(blocks.len()).ok_or(crate::win::state("状態の塊の数"))?;
     write_out(ctx, api, out.get(), &token.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }
@@ -134,7 +135,7 @@ pub(in crate::win::ddraw) fn apply_state_block(ctx: &mut Ctx<'_, '_, Ddraw>, (th
     };
     let dev = device7_mut(ctx.dll_mut(), API, this.0)?;
     for (st, value) in pairs.iter().copied() {
-        let at = usize::try_from(st).unwrap_or(usize::MAX);
+        let at = usize::clamped(st);
         if let Some(slot) = dev.states.get_mut(at) {
             *slot = value;
         }
@@ -156,7 +157,7 @@ pub(in crate::win::ddraw) fn capture_state_block(ctx: &mut Ctx<'_, '_, Ddraw>, (
     if block.0 == 0 {
         // begin/end のブロック — ステートの集合を保って今の値に
         for (st, value) in &mut block.1 {
-            let at = usize::try_from(*st).unwrap_or(usize::MAX);
+            let at = usize::clamped(*st);
             *value = states.get(at).copied().unwrap_or(0);
         }
     } else {

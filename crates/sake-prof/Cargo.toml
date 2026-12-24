@@ -13,6 +13,7 @@ sake.workspace = true
 sake-host-native.workspace = true
 sake-meter.workspace = true
 sake-jit.workspace = true
+sake-num.workspace = true
 sake-wasm.workspace = true
 sake-wasmi.workspace = true
 sha2.workspace = true

@@ -24,6 +24,7 @@ pub mod vtables;
 mod version;
 mod wave;
 
+use sake_num::Clamped;
 use std::collections::BTreeMap;
 
 use kome::{Instant, ObjectId, ThreadId};
@@ -173,7 +174,7 @@ pub(crate) struct Buffer {
 fn cursor(size: u32, total: u64, looping: bool) -> u32 {
     let end = u64::from(size);
     let position = if looping { total.checked_rem(end).unwrap_or(0) } else { total.min(end) };
-    u32::try_from(position).unwrap_or(size)
+    u32::clamped(position)
 }
 
 impl Buffer {
@@ -197,7 +198,7 @@ impl Buffer {
         let elapsed = now.nanos().saturating_sub(play.anchor.nanos());
         let scaled = u128::from(elapsed).saturating_mul(u128::from(self.bytes_per_second()));
         let advanced = scaled.checked_div(1_000_000_000u128).unwrap_or(0);
-        u64::try_from(advanced).unwrap_or(u64::MAX)
+        u64::clamped(advanced)
     }
 
     /// 時刻 `now` の再生位置。ループならバイト数で回り、ループでなければ終わりで止まる。

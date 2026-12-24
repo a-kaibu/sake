@@ -1,5 +1,6 @@
 //! XYZ 系の頂点の clip 空間での z のクリッピングと、ビューポートへの投影。
 
+use sake_num::Clamped;
 use super::super::raster::{self, Vertex};
 use super::render::{segments_of, triangles_of};
 
@@ -35,11 +36,11 @@ fn distance(v: &ClipVertex, plane: Plane) -> f32 {
 fn mix_color(a: u32, b: u32, t: f32) -> u32 {
     let mut out = 0u32;
     for shift in [24u32, 16, 8, 0] {
-        let ca = f32::from(u8::try_from(a.checked_shr(shift).unwrap_or(0) & 0xff).unwrap_or(0));
-        let cb = f32::from(u8::try_from(b.checked_shr(shift).unwrap_or(0) & 0xff).unwrap_or(0));
+        let ca = f32::from(u8::clamped(a.checked_shr(shift).unwrap_or(0) & 0xff));
+        let cb = f32::from(u8::clamped(b.checked_shr(shift).unwrap_or(0) & 0xff));
         let mixed = (ca + (cb - ca) * t).round().clamp(0.0, 255.0);
         let fixed = raster::fixed(mixed.to_bits()).unwrap_or(0);
-        let channel = u32::try_from(fixed.checked_shr(32).unwrap_or(0)).unwrap_or(0);
+        let channel = u32::clamped(fixed.checked_shr(32).unwrap_or(0));
         out |= channel.checked_shl(shift).unwrap_or(0);
     }
     out
@@ -50,7 +51,7 @@ fn mix_vertex(a: &ClipVertex, b: &ClipVertex, t: f32) -> ClipVertex {
     let mix = |x: f32, y: f32| x + (y - x) * t;
     let tu = f32::from_bits(a.tu) + (f32::from_bits(b.tu) - f32::from_bits(a.tu)) * t;
     let tv = f32::from_bits(a.tv) + (f32::from_bits(b.tv) - f32::from_bits(a.tv)) * t;
-    let fog = raster::trunc_u32((f32::from(u16::try_from(a.fog).unwrap_or(0)) + (f32::from(u16::try_from(b.fog).unwrap_or(0)) - f32::from(u16::try_from(a.fog).unwrap_or(0))) * t).round().clamp(0.0, 255.0));
+    let fog = raster::trunc_u32((f32::from(u16::clamped(a.fog)) + (f32::from(u16::clamped(b.fog)) - f32::from(u16::clamped(a.fog))) * t).round().clamp(0.0, 255.0));
     ClipVertex {
         x: mix(a.x, b.x),
         y: mix(a.y, b.y),

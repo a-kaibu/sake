@@ -94,6 +94,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "sake-isa",
+ "sake-num",
 ]
 
 [[package]]
@@ -102,6 +103,10 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
 ]
+
+[[package]]
+name = "sake-num"
+version = "0.1.0"
 
 [[package]]
 name = "simd-adler32"

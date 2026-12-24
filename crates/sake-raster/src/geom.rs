@@ -3,6 +3,8 @@
 //!
 //! 長方形と点の型はここだけで定義する。
 
+use sake_num::Clamped;
+
 /// 長方形 (left, top, right, bottom)。左と上の辺を含み、右と下の辺を含まない。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
@@ -199,7 +201,7 @@ impl Rect<i32> {
     ///
     /// 篩型で絞らない: 座標や寸法はどの値でも (届かなければ None で返す全関数)
     pub fn size(self) -> (u32, u32) {
-        let span = |from: i32, to: i32| u32::try_from(i64::from(to).saturating_sub(i64::from(from))).unwrap_or(0);
+        let span = |from: i32, to: i32| u32::clamped(i64::from(to).saturating_sub(i64::from(from)));
         (span(self.left, self.right), span(self.top, self.bottom))
     }
 

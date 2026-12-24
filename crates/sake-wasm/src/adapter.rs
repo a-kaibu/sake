@@ -30,6 +30,7 @@
 //!
 //! [`Stored`]: crate::abi::Stored
 
+use sake_num::Clamped;
 use wasm_encoder::{
     BlockType, CodeSection, EntityType, ExportKind, ExportSection, Function, FunctionSection, ImportSection, Instruction,
     MemArg, Module, TypeSection, ValType,
@@ -190,7 +191,7 @@ pub fn answer(import: Import, args: &[i32]) -> [i64; MAX_WORDS] {
     }
     let mut out = [0i32; helpers::MAX_RESULTS];
     let Some(out) = out.get_mut(..usize::from(results)) else { return failed };
-    let count = usize::try_from(words(import)).unwrap_or(usize::MAX);
+    let count = usize::clamped(words(import));
     if count > MAX_WORDS || helpers::call(import, args, out).is_err() {
         return failed;
     }
@@ -388,7 +389,7 @@ pub fn module() -> Vec<u8> {
     let mut functions = FunctionSection::new();
     let mut exports = ExportSection::new();
     let mut code = CodeSection::new();
-    let imported = u32::try_from(HOST_IMPORTS.len().saturating_add(ARITH.len())).unwrap_or(0);
+    let imported = u32::clamped(HOST_IMPORTS.len().saturating_add(ARITH.len()));
     let mut last = 0u32;
     for (index, import) in (0u32..).zip(Import::ALL) {
         last = index.saturating_add(1);

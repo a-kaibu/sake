@@ -6,6 +6,7 @@
 //! 夏時間の規則は持たない (`GetTimeZoneInformation` は TIME_ZONE_ID_UNKNOWN と、ずれだけの情報を返す)。
 //! 暦の計算はグレゴリオ暦を 1601 年から先へ延ばしたもの (guest/clock.golden)。
 
+use sake_num::Clamped;
 use crate::guest::Va;
 use crate::win::Env;
 use crate::win::abi::{self, Guest};
@@ -265,7 +266,7 @@ pub(in crate::win) fn today(env: &mut Env<'_>) -> (u64, u64, u64) {
 ///
 /// 篩型で絞らない: 値はどの値でも (バイトへ並べるだけ)
 fn field(value: u64) -> [u8; 2] {
-    u16::try_from(value).unwrap_or(u16::MAX).to_le_bytes()
+    u16::clamped(value).to_le_bytes()
 }
 
 /// FILETIME を暦の時刻 (SYSTEMTIME) にする。

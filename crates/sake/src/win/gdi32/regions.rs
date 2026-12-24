@@ -4,6 +4,7 @@
 //! 重なりも接しも無いように併合し、同じ区間の並びが続く帯は縦に繋げる。矩形は上から下へ、同じ上なら
 //! 左から右へ並ぶ。GetRegionData の並びがこの正規の形。
 
+use sake_num::Clamped;
 use crate::win::args::{Coord, DataLength, Extent, Hrgn, Number};
 use crate::win::cases::Gdi32Case;
 use crate::guest::Va;
@@ -54,7 +55,7 @@ pub(crate) fn complexity(region: &Region) -> u32 {
 
 /// i64 を i32 に潰す (領域の座標は i32 から来るが、ずらしで溢れうるので両端に潰す)。
 fn clamp32(v: i64) -> i32 {
-    i32::try_from(v.clamp(i64::from(i32::MIN), i64::from(i32::MAX))).unwrap_or(0)
+    i32::clamped(v)
 }
 
 /// 領域のオブジェクトを登録する。
@@ -237,7 +238,7 @@ fn get_region_data(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, count, data): (Hrgn, DataLe
         return Ok(Reply::Return(0));
     }
     let region = ctx.dll().region(Hgdi(rgn.0)).ok_or(unsupported(API, Gdi32Case::NotRegion))?.clone();
-    let rects = u32::try_from(region.areas().len()).unwrap_or(u32::MAX);
+    let rects = u32::clamped(region.areas().len());
     let size = RGNDATA_HEADER.saturating_add(rects.saturating_mul(16));
     if count.0 == 0 || data.get() == 0 {
         return Ok(Reply::Return(size));

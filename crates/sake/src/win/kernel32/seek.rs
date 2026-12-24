@@ -4,6 +4,7 @@
 //! ([`crate::svc::files::Files`])。終わりより先へ動かしてもよく、書けばそこまで長さが伸びる
 //! (guest/seek.golden)。
 
+use sake_num::Clamped;
 use crate::win::args::{Offset, SeekOrigin};
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
@@ -101,8 +102,8 @@ fn join(low: u32, high: u32) -> u64 {
 ///
 /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
 pub(super) fn split(value: u64) -> (u32, u32) {
-    let low = u32::try_from(value & 0xFFFF_FFFF).unwrap_or(u32::MAX);
-    let high = u32::try_from(value >> 32).unwrap_or(u32::MAX);
+    let low = u32::clamped(value & 0xFFFF_FFFF);
+    let high = u32::clamped(value >> 32);
     (low, high)
 }
 

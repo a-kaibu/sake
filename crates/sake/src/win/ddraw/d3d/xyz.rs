@@ -1,5 +1,6 @@
 //! XYZ 系の頂点の変換と、material/light の状態とライティング。
 
+use sake_num::Clamped;
 use crate::guest::Va;
 use crate::win::args::{Bool32, ComObject, DataLength, Flags, Index};
 use crate::win::cases::DdrawCase;
@@ -67,7 +68,7 @@ pub(super) fn draw_xyz_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, args: XyzDrawArgs
         let bytes = read_in(ctx, api, vertices, bytes_len)?;
         let tex_pairs = fvf.checked_shr(8).unwrap_or(0) & 0x0f;
         let mut verts = Vec::new();
-        for chunk in bytes.as_chunks::<4>().0.chunks(usize::try_from(stride).unwrap_or(1) / 4) {
+        for chunk in bytes.as_chunks::<4>().0.chunks(usize::clamped(stride) / 4) {
             let bits = |index: usize| chunk.get(index).copied().map_or(0, u32::from_le_bytes);
             let diffuse_at = 4usize;
             let specular_at = diffuse_at.saturating_add(usize::from(fvf & 0x40 != 0));
@@ -149,7 +150,7 @@ pub(super) fn xyz_transform(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u
     let mut raw_verts = Vec::new();
     let has_diffuse = fvf & 0x40 != 0;
     let tex_pairs = fvf.checked_shr(8).unwrap_or(0) & 0x0f;
-    for chunk in bytes.as_chunks::<4>().0.chunks(usize::try_from(stride).unwrap_or(1) / 4) {
+    for chunk in bytes.as_chunks::<4>().0.chunks(usize::clamped(stride) / 4) {
         let bits = |index: usize| chunk.get(index).copied().map_or(0, u32::from_le_bytes);
         let normal_skip = if fvf & 0x10 != 0 { 3usize } else { 0 };
         let diffuse_at = 3usize.saturating_add(normal_skip);
@@ -236,7 +237,7 @@ fn channel_u8(value: f32) -> u32 {
     }
     // fixed は値 × 2^32 の切り捨て — さらに 32 落とすと整数部だけ残る
     let fixed = raster::fixed(scaled.to_bits()).unwrap_or(0);
-    u32::try_from(fixed.checked_shr(32).unwrap_or(0)).unwrap_or(255)
+    u32::clamped(fixed.checked_shr(32).unwrap_or(0))
 }
 
 /// 3 つの float のビット (オフセット at から) を正規化する — 零なら `None`。
@@ -515,11 +516,10 @@ pub(in crate::win::ddraw) fn compute_sphere_visibility(ctx: &mut Ctx<'_, '_, Ddr
         let rb = rbytes.get(rstart..rstart.saturating_add(4)).unwrap_or(&[0; 4]);
         let radius = f32::from_bits(u32::from_le_bytes(rb.try_into().unwrap_or([0; 4])));
         let mut dword = 0u32;
-        for (idx, plane) in planes.iter().enumerate() {
+        for (shift, plane) in (0u32..).zip(&planes) {
             let norm = (plane[0] * plane[0] + plane[1] * plane[1] + plane[2] * plane[2]).sqrt();
             let distance = (plane[0] * cx + plane[1] * cy + plane[2] * cz + plane[3]) / norm;
             // 交わりは二乗の比較 — 負の半径でも実機の並びを再現する (d3d7csv.golden の negr)
-            let shift = u32::try_from(idx).unwrap_or(0);
             let bit = 1u32.checked_shl(shift).unwrap_or(0);
             if distance * distance < radius * radius {
                 dword |= bit;
@@ -529,8 +529,9 @@ pub(in crate::win::ddraw) fn compute_sphere_visibility(ctx: &mut Ctx<'_, '_, Ddr
         }
         results.push(dword);
     }
-    for (at, dword) in results.iter().enumerate() {
-        write_out(ctx, API, out.get().checked_add(u32::try_from(at).unwrap_or(0).checked_mul(4).unwrap_or(0)).unwrap_or(0), &dword.to_le_bytes())?;
+    for (at, dword) in (0u32..).zip(&results) {
+        let place = at.checked_mul(4).and_then(|offset| out.get().checked_add(offset)).ok_or(state("答えの番地"))?;
+        write_out(ctx, API, place, &dword.to_le_bytes())?;
     }
     Ok(Reply::Return(DD_OK))
 }

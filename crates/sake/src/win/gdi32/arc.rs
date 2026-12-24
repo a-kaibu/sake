@@ -1,6 +1,7 @@
 //! 楕円の弧の幾何。win32k の角度表・3 次ベジェ・28.4 固定小数点の規則。
 //!
 //! ここでは画素を書かず、弧の制御点と平坦化した点を返す。描画は `draw` が行う。
+use sake_num::Clamped;
 use crate::win::division::floor_div;
 use crate::win::single::trunc_i32;
 
@@ -360,7 +361,7 @@ impl ArcBox {
 
     /// 単位円の座標を箱の 28.4 固定小数点へ写す。乗算と加算は単精度で行い、それから整数へ丸める。
     fn xform(&self, point: (f32, f32)) -> (i64, i64) {
-        let small = |v: i64| f32_from_i32_exact(i32::try_from(v).unwrap_or(i32::MAX));
+        let small = |v: i64| f32_from_i32_exact(i32::clamped(v));
         let (xn, yn) = point;
         let x = small(self.w.0) * xn + small(self.h.0) * yn;
         let y = small(self.w.1) * xn + small(self.h.1) * yn;
@@ -370,7 +371,7 @@ impl ArcBox {
 
 /// 整数の半分のベクトルへ掛ける 1-κ の近似。win32k は 64 ビットの積の上位 32 ビットを算術シフトで取る。
 fn inset_magic(value: i64) -> i64 {
-    i64::try_from(i128::from(value).saturating_mul(i128::from(ARC_INSET_MAGIC)) >> 32).unwrap_or(0)
+    i64::clamped(i128::from(value).saturating_mul(i128::from(ARC_INSET_MAGIC)) >> 32)
 }
 
 /// partial 象限の 3 次ベジェ 4 点を単位円上に作る。
@@ -450,13 +451,13 @@ pub(super) fn roundrect_geometry(api: &'static str, extent: Reach, [l, t, r, b]:
             0.0
         } else {
             let magnitude = value.checked_neg().unwrap_or(i32::MAX).unsigned_abs();
-            let ratio = f32_from_i32_exact(i32::try_from(magnitude).unwrap_or(i32::MAX)) / half;
+            let ratio = f32_from_i32_exact(i32::clamped(magnitude)) / half;
             if ratio > 2.0 { 1.0 } else { ratio * 0.5 }
         }
     };
     let sx = scale(corner.0, half_w);
     let sy = scale(corner.1, half_h);
-    let small = |v: i64| f32_from_i32_exact(i32::try_from(v).unwrap_or(i32::MAX));
+    let small = |v: i64| f32_from_i32_exact(i32::clamped(v));
     let rounded = |v: f32| round_fixed(v);
     let w = (rounded(small(arcbox.w.0) * sx), rounded(small(arcbox.w.1) * sx));
     let h = (rounded(small(arcbox.h.0) * sy), rounded(small(arcbox.h.1) * sy));

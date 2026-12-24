@@ -4,6 +4,7 @@
 //! ブロックの演算を、本筋・フラグだけの仕事・途中の出口だけの仕事に分けて数える。生成命令数のゲート
 //! (sake-bench の codegen) とプロファイラー (熱いブロックの生成命令数) が使う。
 
+use sake_num::Clamped;
 use sake_ssa::demand::state_uses;
 use sake_ssa::ir::{Block, Effect, Input, Node, Value};
 use wasmparser::{Operator, Parser, Payload, TypeRef};
@@ -186,7 +187,7 @@ pub fn path(ops: &[Operator<'_>]) -> Vec<bool> {
                 break;
             }
         } else if let Operator::Br { relative_depth } = op {
-            let depth = usize::try_from(*relative_depth).unwrap_or(usize::MAX);
+            let depth = usize::clamped(*relative_depth);
             let Some(keep) = open.len().checked_sub(depth.saturating_add(1)) else { break };
             let Some(target) = open.get(keep).copied() else { break };
             if matches!(ops.get(target), Some(Operator::Loop { .. })) {
@@ -341,7 +342,7 @@ pub fn ssa_census(block: &Block) -> SsaCensus {
     let main = reach(block, effects().chain(last.into_iter().flat_map(|step| state_uses(block, step).into_iter().flatten().map(|(value, _)| value))));
     let others = reach(block, effects().chain(last.into_iter().flat_map(|step| step.after.regs.into_iter().chain([step.after.eip]))));
     let exits = reach(block, block.steps.iter().flat_map(|step| state_uses(block, step).into_iter().flatten().map(|(value, _)| value)));
-    let mut census = SsaCensus { effects: u64::try_from(block.effects.len()).unwrap_or(u64::MAX), ..SsaCensus::default() };
+    let mut census = SsaCensus { effects: u64::clamped(block.effects.len()), ..SsaCensus::default() };
     for (at, node) in block.nodes.iter().enumerate() {
         let main = main.get(at).copied().unwrap_or(false);
         let flags_only = main && !others.get(at).copied().unwrap_or(false);

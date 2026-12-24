@@ -20,6 +20,7 @@ mod oem437;
 mod western;
 pub mod valid;
 
+use sake_num::Clamped;
 use crate::win::args::{CharByte, CodePageNumber, DataLength, Flags};
 use crate::win::cases::Kernel32Case;
 use kome::ProcessId;
@@ -581,7 +582,7 @@ fn write_out(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, at: u32, data: 
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 fn overlap(api: &'static str, input: u32, input_len: usize, output: u32, output_len: usize) -> Result<(), End> {
-    let span = |start: u32, len: usize| (u64::from(start), u64::from(start).saturating_add(u64::try_from(len).unwrap_or(u64::MAX)));
+    let span = |start: u32, len: usize| (u64::from(start), u64::from(start).saturating_add(u64::clamped(len)));
     let ((a, b), (c, d)) = (span(input, input_len), span(output, output_len));
     if a < d && c < b {
         return Err(unsupported(api, Kernel32Case::OverlappingInOut));

@@ -1,6 +1,7 @@
 //! SSE・SSE2 の欄ごとの計算 (状態に触れない関数)。欄の幅は [`Lane`] で表し、幅ごとの定数は表から引く
 //! (幅の数から引き算で作らない。篩型の検査で桁あふれの無いことを確かめられる形)。
 
+use sake_num::Clamped;
 use crate::ieee::Size;
 use crate::inst::sse::{Bits, Int, Lane, Lanes, Mix, Shift, Shuffle};
 
@@ -111,7 +112,7 @@ const fn unsigned(width: Lane, x: i64) -> u64 {
 #[must_use]
 pub fn lane(value: u128, width: Lane, index: u32) -> u64 {
     let shifted = value.checked_shr(width.bits().saturating_mul(index)).unwrap_or(0);
-    u64::try_from(shifted & u128::from(mask(width))).unwrap_or(0)
+    u64::clamped(shifted & u128::from(mask(width)))
 }
 
 /// 128 ビットの値の、幅 `width` の欄 `index` を `lane` にした値。
@@ -227,7 +228,7 @@ pub fn int(op: Int, width: Lane, a: u64, b: u64) -> u64 {
         Int::MulLow => unsigned(width, x.wrapping_mul(y)),
         Int::MulHigh => unsigned(width, x.wrapping_mul(y).wrapping_shr(width.bits())),
         Int::MulHighUnsigned => a.wrapping_mul(b).wrapping_shr(width.bits()),
-        Int::Average => u64::try_from((u128::from(a).wrapping_add(u128::from(b)).wrapping_add(1)) >> 1).unwrap_or(0),
+        Int::Average => u64::clamped((u128::from(a).wrapping_add(u128::from(b)).wrapping_add(1)) >> 1),
         Int::MinUnsigned => a.min(b),
         Int::MaxUnsigned => a.max(b),
         Int::MinSigned => unsigned(width, x.min(y)),
@@ -251,7 +252,7 @@ pub fn shift(op: Shift, width: Lane, a: u64, count: u64) -> u64 {
         (Shift::Right, Some(by)) => (a & m).checked_shr(by).unwrap_or(0),
         (Shift::Left | Shift::Right, None) => 0,
         // 符号で広げた 64 ビットの値は、63 までずらせば欄の幅以上ずらしたのと同じ。
-        (Shift::Arithmetic, _) => unsigned(width, signed(width, a).checked_shr(u32::try_from(count.min(63)).unwrap_or(63)).unwrap_or(0)),
+        (Shift::Arithmetic, _) => unsigned(width, signed(width, a).checked_shr(u32::clamped(count.min(63))).unwrap_or(0)),
     }
 }
 

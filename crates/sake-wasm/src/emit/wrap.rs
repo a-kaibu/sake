@@ -1,5 +1,6 @@
 //! 関数 `run` の本体を頭の後に足して module にする (局所変数の宣言と code section)。
 
+use sake_num::Clamped;
 use crate::body::{Body, unsigned, unsigned_len};
 use crate::head::Head;
 
@@ -25,7 +26,7 @@ pub(crate) fn wrap(head: &Head, body: &Body, i32_locals: u32) -> Vec<u8> {
 pub(crate) fn wrap_with(head: &[u8], body: &Body, i32_locals: u32, floats: bool, (halves, vectors): (u32, u32), (wides, reals): (u32, u32)) -> Vec<u8> {
     let compact = body.compact_i32_locals(i32_locals);
     let (code, i32_locals) = compact.as_ref().map_or((body.bytes(), i32_locals), |(bytes, count)| (bytes.as_ref(), *count));
-    let code_len = u64::try_from(code.len()).unwrap_or(u64::MAX);
+    let code_len = u64::clamped(code.len());
     // 局所変数の宣言: 二組 (i64 を一つ、i32 を i32_locals 個)、floats なら二組 (f64 と f32 を FLOAT_LOCALS 個ずつ)、
     // halves があれば一組 (i64 を halves 個)、vectors があれば一組 (v128 を vectors 個)。
     let groups: u64 = 2u64.saturating_add(if floats { 2 } else { 0 }).saturating_add(u64::from(halves > 0)).saturating_add(u64::from(vectors > 0)).saturating_add(u64::from(wides > 0)).saturating_add(u64::from(reals > 0));
@@ -34,8 +35,8 @@ pub(crate) fn wrap_with(head: &[u8], body: &Body, i32_locals: u32, floats: bool,
     let locals_len = 4u64.saturating_add(unsigned_len(u64::from(i32_locals))).saturating_add(float_len).saturating_add(group_len(halves)).saturating_add(group_len(vectors)).saturating_add(group_len(wides)).saturating_add(group_len(reals));
     let function_len = locals_len.saturating_add(code_len);
     let section_len = 1u64.saturating_add(unsigned_len(function_len)).saturating_add(function_len);
-    let total = u64::try_from(head.len()).unwrap_or(u64::MAX).saturating_add(6).saturating_add(section_len);
-    let mut module = Vec::with_capacity(usize::try_from(total).unwrap_or(0));
+    let total = u64::clamped(head.len()).saturating_add(6).saturating_add(section_len);
+    let mut module = Vec::with_capacity(usize::clamped(total));
     module.extend_from_slice(head);
     module.push(CODE_SECTION);
     unsigned(&mut module, section_len);

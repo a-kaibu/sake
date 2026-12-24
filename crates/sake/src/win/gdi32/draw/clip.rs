@@ -1,5 +1,6 @@
 //! 原点と clip: SetViewportOrgEx・SetWindowOrgEx・IntersectClipRect・PtVisible・RectVisible・OffsetClipRgn・ExcludeClipRect・GetClipBox・SelectClipRgn・ExtSelectClipRgn・GetClipRgn・GdiFlush と背景の消去。
 
+use sake_num::Clamped;
 use crate::guest::Va;
 use crate::win::args::{Coord, Hdc, Hrgn, Number};
 use crate::win::cases::Gdi32Case;
@@ -204,7 +205,7 @@ pub(in crate::win::gdi32) fn get_clip_box(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect)
     let area = region.bounds().map_or(Area { left: 0, top: 0, right: 0, bottom: 0 }, |area| area.shift(dx.saturating_neg(), dy.saturating_neg()));
     let mut bytes = Vec::new();
     for v in [area.left, area.top, area.right, area.bottom] {
-        bytes.extend_from_slice(&i32::try_from(v).unwrap_or(0).to_le_bytes());
+        bytes.extend_from_slice(&i32::clamped(v).to_le_bytes());
     }
     abi::write_bytes(ctx.core().process, ctx.env(), rect, &bytes).or_unsupported(API, Gdi32Case::UnwritableRect)?;
     Ok(Reply::Return(code))

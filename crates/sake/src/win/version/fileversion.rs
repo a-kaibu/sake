@@ -15,6 +15,7 @@
 mod proofs;
 
 use kome::IoId;
+use sake_num::Clamped;
 
 use crate::win::ctx::Capacity;
 use crate::win::args::{Reserved};
@@ -183,9 +184,9 @@ pub(super) fn answer(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, info: Re
         Err(error) => return Ok(Answered { value: 0, error }),
     };
     let Query::Info { chars, size, data } = query else {
-        return Ok(Answered { value: full_size(u32::try_from(bytes.len()).unwrap_or(u32::MAX)), error: WinError::SUCCESS });
+        return Ok(Answered { value: full_size(u32::clamped(bytes.len())), error: WinError::SUCCESS });
     };
-    let len = u32::try_from(bytes.len()).unwrap_or(u32::MAX);
+    let len = u32::clamped(bytes.len());
     if size < len {
         // 64 バイトの入れ物への GetFileVersionInfoA は何も書かずに失敗する (guest/krkrpaths.golden の small) が、
         // 資源の長さ - 1 の入れ物への GetFileVersionInfoW は成功して木を縮める (Windows 実機 808、docs/measured/version.md)。

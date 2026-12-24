@@ -5,6 +5,7 @@
 //! 資源のディレクトリのあるモジュールからは、共有の (LR_SHARED) 16x16 のアイコンだけを読む (guest/bgiwin.golden)。その他の像、
 //! 系の像 (hinst が NULL)、ファイルからの読み込みは止める。
 
+use sake_num::Clamped;
 use crate::win::args::{DataLength, Extent, Flags, Hinstance, Number, ValueType};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -169,7 +170,7 @@ fn load_string_a(ctx: &mut Ctx<'_, '_, User>, (hinst, id, buffer, size): (Hinsta
     }
     let units = text.as_deref().unwrap_or_default();
     let bytes = ansi(units, ctx.core().code_page).ok_or(unsupported(API, User32Case::CharNotAnsi))?;
-    let keep = usize::try_from(room.saturating_sub(1)).unwrap_or(usize::MAX).min(bytes.len());
+    let keep = usize::clamped(room.saturating_sub(1)).min(bytes.len());
     if keep < bytes.len() && ctx.core().code_page == CodePage::Japanese && !units.iter().all(|unit| *unit < 0x80) {
         return Err(unsupported(API, User32Case::TruncateNonAscii932));
     }
@@ -216,7 +217,7 @@ fn load_string_w(ctx: &mut Ctx<'_, '_, User>, (hinst, id, buffer, size): (Hinsta
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 fn wide_count(len: usize, room: NonZeroU32) -> u32 {
-    u32::try_from(len).unwrap_or(u32::MAX).min(room.get().saturating_sub(1))
+    u32::clamped(len).min(room.get().saturating_sub(1))
 }
 
 /// UTF-16LE の出力と終端のバイトと、終端を除く個数。一つの範囲として書くので、書けない所があれば何も書かない

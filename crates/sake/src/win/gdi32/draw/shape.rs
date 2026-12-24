@@ -1,4 +1,5 @@
 //! 図形: Rectangle・Arc・ArcTo・Chord・Pie・Ellipse・RoundRect (28.4 の固定小数点の走査)。
+use sake_num::Clamped;
 use crate::win::args::{Coord, Extent, Hdc};
 use crate::win::division::{ceil_div, floor_div};
 use super::*;
@@ -136,10 +137,11 @@ pub(in crate::win::gdi32) fn arc_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, 
     }
     let end_fixed = if target0.dc.attributes.arc_direction == 2 { geometry.controls.first() } else { geometry.controls.last() };
     if let Some(&(xfix, yfix)) = end_fixed {
-        let logical = [
-            i32::try_from(floor_div(xfix, 16).saturating_add(i64::from(target0.dc.window.0)).saturating_sub(i64::from(target0.dc.viewport.0))).unwrap_or(0),
-            i32::try_from(floor_div(yfix, 16).saturating_add(i64::from(target0.dc.window.1)).saturating_sub(i64::from(target0.dc.viewport.1))).unwrap_or(0),
-        ];
+        let logical = |fixed: i64, window: i32, viewport: i32| {
+            let place = floor_div(fixed, 16).saturating_add(i64::from(window)).saturating_sub(i64::from(viewport));
+            i32::try_from(place).map_err(|_| unsupported(API, Gdi32Case::PositionOutOfRange))
+        };
+        let logical = [logical(xfix, target0.dc.window.0, target0.dc.viewport.0)?, logical(yfix, target0.dc.window.1, target0.dc.viewport.1)?];
         if let Some(current) = ctx.dll_mut().dc_state_mut(Hgdi(dc.0)) {
             current.attributes.position = logical;
         }
@@ -167,7 +169,7 @@ pub(super) fn ellipse_inset_floor(value: i64, divisor: i64) -> i64 {
     let v = i128::from(value);
     let square = v.saturating_mul(v).saturating_mul(32).isqrt();
     let n = v.saturating_mul(7).saturating_sub(square);
-    i64::try_from(floor_div(n.saturating_sub(1), i128::from(divisor))).unwrap_or(i64::MAX)
+    i64::clamped(floor_div(n.saturating_sub(1), i128::from(divisor)))
 }
 
 /// 符号つきの幅の制御点の距離。`up` なら正の側で天井にする。
@@ -198,8 +200,8 @@ pub(in crate::win::gdi32) fn ellipse_points_fixed(extent: Reach, [l, t, r, b]: [
     let vy = fb.wrapping_sub(ft);
     let cx = fl.wrapping_add(vx.checked_div(2).unwrap_or(0));
     let cy = ft.wrapping_add(vy.checked_div(2).unwrap_or(0));
-    let dx = i32::try_from(ellipse_signed_inset(i64::from(vx), false)).unwrap_or(i32::MAX);
-    let dy = i32::try_from(ellipse_signed_inset(i64::from(vy), true)).unwrap_or(i32::MAX);
+    let dx = i32::clamped(ellipse_signed_inset(i64::from(vx), false));
+    let dy = i32::clamped(ellipse_signed_inset(i64::from(vy), true));
     let xp = fr.wrapping_sub(dx);
     let xm = fl.wrapping_add(dx);
     let ym = ft.wrapping_add(dy);
@@ -265,7 +267,7 @@ pub(in crate::win::gdi32) fn fixed_polygon_rows<P: AsRef<[(i64, i64)]>>(polys: &
             let spans_ref = &mut spans;
             let mut push = |a: i128, b: i128| {
                 if b > a {
-                    let (a, b) = (i64::try_from(a).unwrap_or(i64::MIN), i64::try_from(b).unwrap_or(i64::MAX));
+                    let (a, b) = (i64::clamped(a), i64::clamped(b));
                     match spans_ref.last_mut() {
                         Some(last) if last.1 >= a => last.1 = last.1.max(b),
                         _ => spans_ref.push((a, b)),
@@ -292,7 +294,7 @@ pub(in crate::win::gdi32) fn fixed_polygon_rows<P: AsRef<[(i64, i64)]>>(polys: &
             }
         }
         if !spans.is_empty() {
-            rows.push((i64::try_from(y128).unwrap_or(i64::MAX), spans));
+            rows.push((i64::clamped(y128), spans));
         }
     }
     rows

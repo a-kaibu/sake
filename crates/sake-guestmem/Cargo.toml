@@ -11,6 +11,7 @@ description = "ゲストのメモリの約束: 頁の大きさ、内容を置く
 [dependencies]
 flux-rs.workspace = true
 sake-isa.workspace = true
+sake-num.workspace = true
 
 [lints]
 workspace = true

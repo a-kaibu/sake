@@ -12,6 +12,7 @@ flux-rs.workspace = true
 libm.workspace = true
 sake-cpu.workspace = true
 sake-mem.workspace = true
+sake-num.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

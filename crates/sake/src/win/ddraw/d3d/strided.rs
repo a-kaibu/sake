@@ -1,5 +1,6 @@
 //! D3DDRAWPRIMITIVESTRIDEDDATA から、FVF の並びにした平らな頂点のバイト列を組み立てる。
 
+use sake_num::Clamped;
 use crate::win::cases::DdrawCase;
 use super::super::api::read_in;
 use super::vb::vertex_slots;
@@ -35,7 +36,7 @@ pub(super) fn read_strided_vertices(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static 
     let has_normal = build_fvf & 0x10 != 0;
     let mut bytes = Vec::new();
     for index in 0..count {
-        let mut words = vec![0u32; usize::try_from(stride.checked_div(4).unwrap_or(1)).unwrap_or(1)];
+        let mut words = vec![0u32; usize::clamped(stride.checked_div(4).unwrap_or(1))];
         let read_element = |ctx: &mut Ctx<'_, '_, Ddraw>, array: usize, length: u32| -> Result<Vec<u8>, End> {
             let (ptr, elem_stride) = pair(array);
             let at = ptr.checked_add(index.checked_mul(elem_stride).ok_or(state("頂点の番号"))?).ok_or(state("頂点の番地"))?;
@@ -45,7 +46,7 @@ pub(super) fn read_strided_vertices(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static 
         let parts = [Some((0, 12, 0)), (has_normal && read_normal).then_some((1, 12, 3)), diffuse_slot.map(|slot| (2, 4, slot)), specular_slot.map(|slot| (3, 4, slot))]
             .into_iter()
             .flatten()
-            .chain((0..tex_pairs).map(|tex| (usize::try_from(tex.saturating_add(4)).unwrap_or(4), 8, uv_slot.saturating_add(crate::guest::host_len(tex).saturating_mul(2)))));
+            .chain((0..tex_pairs).map(|tex| (usize::clamped(tex.saturating_add(4)), 8, uv_slot.saturating_add(crate::guest::host_len(tex).saturating_mul(2)))));
         for (array, length, base) in parts {
             let element = read_element(ctx, array, length)?;
             for (at, chunk) in element.as_chunks::<4>().0.iter().enumerate() {

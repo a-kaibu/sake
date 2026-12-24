@@ -4,6 +4,7 @@
 //! フレーム、列が空になれば (underrun) 送ったバイト数で止まり、一時停止の間は止まる。
 //! バッファは、その終わりまで消費された時刻に返る (送った順)。ゲストのメモリには触れない。
 
+use sake_num::Clamped;
 use crate::win::cases::WinmmCase;
 use std::collections::VecDeque;
 
@@ -118,14 +119,14 @@ impl Pcm {
     /// `nanos` の間に消費するバイト数 (整数のフレーム)。
     pub(super) fn bytes_in(self, nanos: u64) -> u64 {
         let frames = u128::from(nanos).saturating_mul(u128::from(self.rate)) / NANOS;
-        u64::try_from(frames.saturating_mul(u128::from(self.block))).unwrap_or(u64::MAX)
+        u64::clamped(frames.saturating_mul(u128::from(self.block)))
     }
 
     /// `bytes` を消費し終えるまでのナノ秒 (切り上げ)。
     pub(super) fn nanos_for(self, bytes: u64) -> u64 {
         let frames = u128::from(bytes).div_ceil(u128::from(self.block));
         let nanos = frames.saturating_mul(NANOS).div_ceil(u128::from(self.rate));
-        u64::try_from(nanos).unwrap_or(u64::MAX)
+        u64::clamped(nanos)
     }
 }
 
@@ -283,8 +284,8 @@ impl Device {
             let from = entry.start.max(self.reported);
             let to = entry.end.min(position);
             if from < to {
-                let offset = u32::try_from(from.saturating_sub(entry.start)).unwrap_or(u32::MAX);
-                let len = u32::try_from(to.saturating_sub(from)).unwrap_or(u32::MAX);
+                let offset = u32::clamped(from.saturating_sub(entry.start));
+                let len = u32::clamped(to.saturating_sub(from));
                 progress.played.push((entry.data.wrapping_add(offset), len));
             }
         }

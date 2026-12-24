@@ -9,6 +9,7 @@ mod arith;
 mod mmx;
 mod moves;
 
+use sake_num::Clamped;
 use crate::ieee::Ieee;
 use crate::inst::sse::{Binary, Count, Lane, Sse as Op, Xmm};
 use crate::inst::{MemRef, Place, Trap};
@@ -119,7 +120,7 @@ impl<B: Bus> Ctx<'_, B> {
                 Ok(self.write_xmm(xmm, u128::from(value)))
             }
             Op::MoveFromXmm { dst, xmm } => {
-                let value = u32::try_from(lane(self.old.sse.reg(xmm), Lane::D, 0)).unwrap_or(0);
+                let value = u32::clamped(lane(self.old.sse.reg(xmm), Lane::D, 0));
                 Ok(Done::store(self.write(Width::W32, dst, value)))
             }
             Op::MoveQuad { way, xmm, other } => {
@@ -153,7 +154,7 @@ impl<B: Bus> Ctx<'_, B> {
             }
             Op::ExtractWord { dst, src, index } => {
                 let value = lane(self.old.sse.reg(src), Lane::W, u32::from(index & 7));
-                self.next.set_part(dst, u32::try_from(value).unwrap_or(0));
+                self.next.set_part(dst, u32::clamped(value));
                 Ok(Done::NOTHING)
             }
             Op::InsertWord { dst, src, index } => {

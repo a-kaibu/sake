@@ -1,5 +1,6 @@
 //! 多角形: 辺の表による走査の塗り、Polygon・PolyPolygon。
 
+use sake_num::Clamped;
 use crate::guest::Va;
 use crate::win::args::{DataLength, Hdc, Number};
 use crate::win::cases::Gdi32Case;
@@ -250,7 +251,7 @@ pub(in crate::win::gdi32) fn poly_polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, point
     let mut loops: Vec<Vec<(i64, i64)>> = Vec::new();
     let mut at = 0usize;
     for n in &ns {
-        let len = usize::try_from(*n).unwrap_or_default();
+        let len = usize::clamped(*n);
         loops.push(all.iter().skip(at).take(len).copied().collect());
         at = at.saturating_add(len);
     }

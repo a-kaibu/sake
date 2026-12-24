@@ -38,7 +38,7 @@ pub const RULES: &[Rule] = &[
     Rule { id: "no-skipped-tests", about: "試験を外す属性を書かない", check: words::no_skipped_tests },
     Rule { id: "evidence-marks", about: "文書の @test(名前)・@kani(名前) が、実在する試験・証明を指す", check: marks::evidence },
     Rule { id: "proofs-listed", about: "Kani と CBMC の証明が docs/proofs.tsv と一致し、展開の上限を持つ", check: kani::listed },
-    Rule { id: "silent-fallbacks", about: "整数の変換の失敗を別の値で読み替える所を増やさない", check: fallbacks::silent_fallbacks },
+    Rule { id: "silent-fallbacks", about: "整数の変換の失敗を、その場で選んだ値で読み替えない", check: fallbacks::silent_fallbacks },
     Rule { id: "no-titles", about: "製品のコードは作品で分岐しない (実行ファイルの名前を書かない)", check: titles::no_titles },
     Rule { id: "public-repository", about: "公開のリポジトリに、利用者のフォルダ・測った機械の番号・ログの伏せ字・実行ファイルと書庫を置かない", check: public::public_repository },
     Rule { id: "license", about: "LICENSE と全ての Cargo.toml が PolyForm Noncommercial 1.0.0 である", check: license::polyform_noncommercial },
@@ -164,11 +164,6 @@ impl Repo {
 /// 一行ずつの、行番号 (1 から) と行。
 pub(crate) fn numbered(text: &str) -> impl Iterator<Item = (usize, &str)> {
     (1..).zip(text.lines())
-}
-
-/// 行 `line` の註釈 (`//` から後) を除いた部分。
-pub(crate) fn code(line: &str) -> &str {
-    line.split("//").next().unwrap_or("")
 }
 
 /// 見つけた違反。

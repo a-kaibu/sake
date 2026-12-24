@@ -21,6 +21,8 @@
 //! sake-wasm の `abi::REGION_BASE` から先頭の番地を読むので、呼び出しの間で動いても構わない。呼び出しの
 //! 間 (ブロックの実行中) には伸ばさない。
 
+use sake_num::Clamped;
+
 /// 領域を伸ばせなかった (ホストのメモリが足りない、または上限を越える)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RegionFull;
@@ -232,7 +234,7 @@ impl BlockRegion for LinearRegion {
     ///
     /// 篩型で絞らない: ブロックの記憶の中の番地で、どの値もありうる
     fn base(&self) -> u32 {
-        u32::try_from(self.0.bytes.as_ptr().addr()).unwrap_or(0)
+        u32::clamped(self.0.bytes.as_ptr().addr())
     }
 }
 

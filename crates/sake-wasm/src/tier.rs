@@ -19,6 +19,7 @@
 
 use sake_cpu::exec::{BlockLimit, Bus, Gate};
 use sake_meter::{Frame, Meter, Phase};
+use sake_num::Clamped;
 use sake_ssa::demand::{FlagsWrite, state_uses};
 use sake_ssa::ir::{Block, Effect, Input, Node, Step, Un, Unit, Value, X87Step};
 use sake_ssa::isa::{Isa, X86};
@@ -216,7 +217,7 @@ impl Tier<'_> {
                     self.op(Instruction::I32Load(at_state(input_offset(input))));
                 }
             },
-            Node::Load(_) => self.op(Instruction::LocalGet(FIRST_VALUE.saturating_add(u32::try_from(at).unwrap_or(u32::MAX)))),
+            Node::Load(_) => self.op(Instruction::LocalGet(FIRST_VALUE.saturating_add(u32::clamped(at)))),
             Node::Bin(op, a, b) => {
                 for value in [a, b] {
                     self.value(value);
@@ -254,7 +255,7 @@ impl Tier<'_> {
             return;
         }
         self.expression(at);
-        self.op(Instruction::LocalSet(FIRST_VALUE.saturating_add(u32::try_from(at).unwrap_or(u32::MAX))));
+        self.op(Instruction::LocalSet(FIRST_VALUE.saturating_add(u32::clamped(at))));
     }
 
     /// 本筋の値のうち、時 `time` までに決まるものを計算する。

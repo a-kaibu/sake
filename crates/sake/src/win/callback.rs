@@ -7,6 +7,7 @@
 //! 持ち越さない)、EAX を手続きの結果として続きへ渡す。続きはまた手続きを呼んでもよく、
 //! 最後に元の関数の結果を返す。呼び出しはスレッドごとに入れ子にでき、内側から順に戻る。
 
+use sake_num::Clamped;
 use crate::win::abi::{self, Guest};
 use super::*;
 use crate::win::user32::Hwnd;
@@ -428,7 +429,7 @@ impl Windows {
             }
             placed.push((at, bytes));
         }
-        let return_gate = GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(u32::try_from(CALLBACK_RETURN).unwrap_or(0)));
+        let return_gate = GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(u32::clamped(CALLBACK_RETURN)));
         let count = u32::try_from(values.len()).map_err(|_| state("引数の数"))?;
         let entry = top.wrapping_add(count.wrapping_add(1).wrapping_mul(4).wrapping_neg());
         if let Some((far, near)) = callback.then.cleared() {

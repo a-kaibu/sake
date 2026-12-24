@@ -4,6 +4,7 @@
 //! 再生はそれを実行が出した出力と比べ、最初に食い違った出力の位置を [`super::Divergence`] として返す。
 
 use kome::{Duration, Instant};
+use sake_num::Clamped;
 use sha2::{Digest, Sha256};
 
 use crate::host::{Frame, Page, PagePlace, PageView, Sound, SoundFormat, SoundSpeed, SoundStream};
@@ -167,7 +168,7 @@ impl PageKey {
 
 /// バイト数 (u64 に収まらなければ u64::MAX)。
 fn len(bytes: &[u8]) -> u64 {
-    u64::try_from(bytes.len()).unwrap_or(u64::MAX)
+    u64::clamped(bytes.len())
 }
 
 /// `bytes` の SHA-256。

@@ -148,6 +148,7 @@ cases! {
         TooManyPixels = "画素が多すぎる大きさ",
         TooManyVertices = "多すぎる頂点",
         TooWide = "大きすぎる幅",
+        PositionOutOfRange = "32 ビットに収まらない現在の位置",
         TopDownScanLines = "高さが負の画像の一部の走査線の転送",
         WindowAlpha = "ウィンドウの画素ごとのアルファ",
         GradientIndexBeyond = "二つ以上の要素の中の、頂点の数を超える番号",

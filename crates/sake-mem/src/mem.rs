@@ -6,6 +6,7 @@
 //! [`Memory`] は、アクセスのたびに [`kome::Kernel::translate`] で実体の中の位置を引く。
 //! 一度のアクセスは、範囲の全部が成功するか、何も変えずに失敗するかのどちらかである。
 
+use sake_num::Clamped;
 use std::collections::BTreeMap;
 
 use kome::{Access, BackingId, CodePages, GuestRange, Kernel, LinearLayout, MapGen, MapSource, MemFaultKind, PageSize, ProcessId, Prot, SpaceObserver};
@@ -567,7 +568,7 @@ impl<'a> Memory<'a> {
                 }
                 Err(error) => return Err(self.fail(MemoryBroken::Kernel(error), fault_addr, access)),
             };
-            let piece = usize::try_from(span.bytes()).unwrap_or(usize::MAX).min(rest);
+            let piece = usize::clamped(span.bytes()).min(rest);
             let missing = MemoryBroken::MissingContents(span.backing());
             let (backing, offset) = (span.backing(), span.offset().get());
             let until = done.saturating_add(piece);

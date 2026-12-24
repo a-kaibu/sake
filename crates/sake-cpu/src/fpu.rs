@@ -6,6 +6,7 @@
 //! レジスタの値から決める (FNSTENV が書くとき、実機もレジスタの値から決め直す)。
 
 use core::cmp::Ordering;
+use sake_num::Clamped;
 
 use crate::f80::{Class, Exceptions, F80};
 use crate::state::RegBits;
@@ -31,7 +32,7 @@ impl FloatPending {
     /// 篩型で絞らない: 状態語へ入れるビット列で、数値としての範囲に意味は無い
     #[must_use]
     pub fn bits(self) -> u8 {
-        u8::try_from(self.unmasked.bits()).unwrap_or(0) | if self.stack_fault { 0x40 } else { 0 }
+        u8::clamped(self.unmasked.bits()) | if self.stack_fault { 0x40 } else { 0 }
     }
 
     /// [`FloatPending::bits`] の逆。

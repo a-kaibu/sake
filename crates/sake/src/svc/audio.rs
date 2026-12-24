@@ -6,6 +6,8 @@
 //! 決め、積む側の [`Ring::push`] は溢れた分を捨てて数える (ホストが取り出さない間に古い音を
 //! 溜め込まない)。
 
+use sake_num::Clamped;
+
 /// 固定の容量の環状の列。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Ring {
@@ -106,7 +108,7 @@ impl Ring {
             }
         }
         self.len = self.len.saturating_add(taken);
-        self.dropped = self.dropped.saturating_add(u64::try_from(data.len().saturating_sub(taken)).unwrap_or(u64::MAX));
+        self.dropped = self.dropped.saturating_add(u64::clamped(data.len().saturating_sub(taken)));
         taken
     }
 
@@ -131,6 +133,6 @@ impl Ring {
             self.read = self.read.wrapping_add(1).checked_rem(capacity).unwrap_or(0);
             self.len = self.len.saturating_sub(1);
         }
-        self.underrun = self.underrun.saturating_add(u64::try_from(missing).unwrap_or(u64::MAX));
+        self.underrun = self.underrun.saturating_add(u64::clamped(missing));
     }
 }

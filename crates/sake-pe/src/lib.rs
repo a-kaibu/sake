@@ -9,6 +9,7 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+use sake_num::Clamped;
 use std::rc::Rc;
 
 use kome::{Access, Prot};
@@ -241,7 +242,7 @@ impl<A: Width> Image<A> {
     ///
     /// 篩型で絞らない: 大きさはどの値でも (欄を返すだけ)
     pub fn size(&self) -> u32 {
-        u32::try_from(self.contents.len()).unwrap_or(u32::MAX)
+        u32::clamped(self.contents.len())
     }
 }
 

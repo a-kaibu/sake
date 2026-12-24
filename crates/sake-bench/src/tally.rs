@@ -6,6 +6,7 @@
 use kome::{Instant, InstanceId, IoId};
 use sake::host::input::{Input, InputEvent};
 use sake::host::{Browser, Page, Change, Clock, Console, Control, FileToken, Finished, Frame, HostPath, Listed, OpenHow, Opened, Ready, Relocation, Sound, Speaker, Screen, Namespace, Transfers, StorageError, Stream, Ticket, Transfer, WallClock, Work};
+use sake_num::Clamped;
 
 /// ホストの境界の数。欄を足したら [`Crossings::rows`] にも並べる (分けて読むので、並べ忘れるとビルドが通らない)。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -127,7 +128,7 @@ const fn bump(count: &mut u64) {
 /// - 後: `count` を `bytes` だけ増やす (上限で止まる) @test(a_tallied_host_runs_the_same_as_the_bare_host)
 /// - 変える: count
 fn add(count: &mut u64, bytes: usize) {
-    *count = count.saturating_add(u64::try_from(bytes).unwrap_or(u64::MAX));
+    *count = count.saturating_add(u64::clamped(bytes));
 }
 
 /// 境界を数えるホスト。
@@ -180,7 +181,7 @@ impl<H: Transfers> Transfers for Tally<H> {
     fn submit(&mut self, ticket: Ticket, transfer: Transfer, now: Instant) {
         bump(&mut self.crossings.submit);
         match &transfer {
-            Transfer::Read { len, .. } => add(&mut self.crossings.read_bytes, usize::try_from(*len).unwrap_or(usize::MAX)),
+            Transfer::Read { len, .. } => add(&mut self.crossings.read_bytes, usize::clamped(*len)),
             Transfer::Write { data, .. } => add(&mut self.crossings.write_bytes, data.bytes().len()),
             Transfer::Resize { .. } => {}
         }

@@ -9,6 +9,7 @@ mod dibits;
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::Clamped;
 use crate::win::args::{DataLength, Hbitmap, Hdc, Index, Number};
 use crate::win::cases::Gdi32Case;
 use crate::guest::Va;
@@ -253,7 +254,7 @@ fn get_device_gamma_ramp(ctx: &mut Ctx<'_, '_, Gdi>, (dc, ramp): (Hdc, Va)) -> R
     if ctx.dll().dc_ref(Hgdi(dc.0)).is_none() {
         return Err(unsupported(API, Gdi32Case::NotDc));
     }
-    let bytes: Vec<u8> = (0..RAMP_STEPS).flat_map(|step| u16::try_from((step % 256).saturating_mul(257)).unwrap_or(u16::MAX).to_le_bytes()).collect();
+    let bytes: Vec<u8> = (0..RAMP_STEPS).flat_map(|step| u16::clamped((step % 256).saturating_mul(257)).to_le_bytes()).collect();
     abi::write_bytes(ctx.core().process, ctx.env(), ramp, &bytes).or_unsupported(API, Gdi32Case::UnwritableOut)?;
     ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Reply::Return(TRUE))
@@ -418,11 +419,11 @@ fn get_bitmap_bits(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap, count, bits): (Hbitmap, 
         Format::Screen => screen_bits(device),
     };
     let total = bytes.len();
-    let want = if count.0.cast_signed() < 0 { total } else { usize::try_from(count.0).unwrap_or(usize::MAX).min(total) };
+    let want = if count.0.cast_signed() < 0 { total } else { usize::clamped(count.0).min(total) };
     if bits.get() != 0 && want > 0 && abi::write_bytes(ctx.core().process, ctx.env(), bits, bytes.get(..want).unwrap_or(&[])).or_none()?.is_none() {
         return Err(unsupported(API, Gdi32Case::UnwritableOut));
     }
-    Ok(Reply::Return(u32::try_from(want).unwrap_or(0)))
+    Ok(Reply::Return(u32::clamped(want)))
 }
 
 /// SetBitmapBits: ビットマップのビット列を書く。
@@ -444,7 +445,7 @@ fn set_bitmap_bits(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap, count, bits): (Hbitmap, 
         Format::Mono => crate::guest::host_len(mono_stride(device.width).saturating_mul(device.height)),
         Format::Screen => device.pixels.len().saturating_mul(4),
     };
-    let want = usize::try_from(count.0).unwrap_or(usize::MAX).min(total);
+    let want = usize::clamped(count.0).min(total);
     let bytes = abi::read_vec(ctx.core().process, ctx.env(), bits, want).or_unsupported(API, Gdi32Case::UnreadableBits)?;
     let Some(device) = ctx.dll_mut().device_mut(Hgdi(bitmap.0)) else {
         return Err(state("ビットマップの参照"));
@@ -459,7 +460,7 @@ fn set_bitmap_bits(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap, count, bits): (Hbitmap, 
             apply_screen_bits(device, &whole);
         }
     }
-    Ok(Reply::Return(u32::try_from(want).unwrap_or(0)))
+    Ok(Reply::Return(u32::clamped(want)))
 }
 
 /// 32 ビットの装置のビットマップの先頭の画素を、画素 4 バイトの並び `bytes` にする。

@@ -1,5 +1,6 @@
 //! DC の保存、復元とビットマップの予約。
 
+use sake_num::Clamped;
 use super::{Dc, DcState, Gdi, Hgdi, Object, Surface};
 
 impl Dc {
@@ -44,7 +45,7 @@ impl Gdi {
     pub fn save_dc(&mut self, handle: Hgdi) -> Option<u32> {
         let dc = self.dc_object_mut(handle)?;
         dc.saved.push(dc.state.clone());
-        Some(u32::try_from(dc.saved.len()).unwrap_or(u32::MAX))
+        Some(u32::clamped(dc.saved.len()))
     }
 
     /// DC を保存していた状態に戻し、ビットマップの持ち主も DC の描く先と一致させる。

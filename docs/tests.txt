@@ -1095,6 +1095,9 @@ sake-node::node node::the_node_host_matches_windows_with_v8_compiled_blocks
 sake-node::node node::the_setend_scenario_on_node_matches_windows
 sake-node::node node::the_window_scenario_on_node_matches_windows
 sake-node::node node::two_copies_of_the_node_host_never_make_the_same_fresh_bytes
+sake-num tests::clamping_is_the_same_as_a_wider_clamp
+sake-num tests::lengths_convert_without_loss
+sake-num tests::values_outside_the_range_stop_at_the_near_end
 sake-pe exports::tests::malformed_names_and_ordinals_are_refused
 sake-pe exports::tests::names_share_one_buffer_and_find_their_exports
 sake-pe seh::tests::safe_handlers_follow_the_image_marks
@@ -1695,7 +1698,6 @@ sake::gdi gdi::the_nearest_color_is_nearest
 sake::gdi gdi::zero_text_requires_memory_dc_and_measured_stock_font
 sake::guest guest::addresses_follow_wide_arithmetic
 sake::guest guest::alignment_picks_the_nearest_multiple
-sake::guest guest::lengths_convert_without_loss
 sake::guest guest::little_endian_lists_join_their_bytes
 sake::guest guest::page_lengths_are_whole_pages
 sake::guest guest::ranges_start_at_the_address
