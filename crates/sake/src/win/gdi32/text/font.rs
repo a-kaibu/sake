@@ -294,11 +294,10 @@ impl Font {
 ///
 /// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
 fn bind(gdi: &Gdi, font: &Font, code_page: CodePage) -> Bound {
-    let want: Vec<u8> = font.face.split(|&b| b == 0).next().unwrap_or_default().iter().map(u8::to_ascii_lowercase).collect();
+    let want: Vec<u16> = font.face.split(|&byte| byte == 0).next().unwrap_or_default().iter().map(|byte| u16::from(byte.to_ascii_lowercase())).collect();
     for registered in &gdi.memfonts {
-        // 1 バイトに収まらない文字を持つ名前は、ここの名前 (バイト) と同じになりえない。
-        let have: Option<Vec<u8>> = registered.ttf.family.iter().take_while(|&&unit| unit != 0).map(|&unit| Some(u8::try_from(unit).ok()?.to_ascii_lowercase())).collect();
-        if !want.is_empty() && have.as_ref() == Some(&want) {
+        let have: Vec<u16> = registered.ttf.family.split(|&unit| unit == 0).next().unwrap_or_default().iter().map(|&unit| if (0x41..=0x5A).contains(&unit) { unit | 0x20 } else { unit }).collect();
+        if !have.is_empty() && have == want {
             return Bound::Memory(registered.id);
         }
     }
