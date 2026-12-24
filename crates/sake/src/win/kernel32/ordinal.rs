@@ -134,13 +134,12 @@ fn compare_string_ordinal(ctx: &mut Ctx<'_, '_, Kernel32>, (one, one_length, two
 /// 篩型で絞らない: ゲストの番地と長さはどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Va, Va, u32) -> Result<Result<(Vec<u16>, Vec<u16>), Reply>, End>)]
 fn read_pair(ctx: &mut Ctx<'_, '_, Kernel32>, one: Va, two: Va, count: u32) -> Result<Result<(Vec<u16>, Vec<u16>), Reply>, End> {
-    let caller = ctx.at();
     let bytes = crate::guest::host_len(count.saturating_mul(2));
-    let one = match abi::read_vec(ctx.process(), ctx.env(), one, bytes).or_raise(caller)? {
+    let one = match ctx.read_vec_or_raise(one, bytes)? {
         Ok(one) => one,
         Err(reply) => return Ok(Err(reply)),
     };
-    let two = match abi::read_vec(ctx.process(), ctx.env(), two, bytes).or_raise(caller)? {
+    let two = match ctx.read_vec_or_raise(two, bytes)? {
         Ok(two) => two,
         Err(reply) => return Ok(Err(reply)),
     };

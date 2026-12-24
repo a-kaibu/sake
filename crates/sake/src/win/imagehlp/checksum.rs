@@ -9,8 +9,8 @@ use crate::end::End;
 use crate::guest::{Va, host_len};
 use crate::pe::u32_at;
 use crate::win::Reply;
-use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::DataLength;
 use crate::win::cases::ImagehlpCase;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -21,7 +21,7 @@ mod proofs;
 
 /// 検査和の関数。
 pub static APIS: [Api; 1] = [
-    api!(Imagehlp, "CheckSumMappedFile", check_sum_mapped_file),
+    api!(Imagehlp, "CheckSumMappedFile", typed check_sum_mapped_file),
 ];
 
 /// DOS の見出しのバイト数。
@@ -120,31 +120,30 @@ fn image_sum(image: &[u8], at: usize) -> Result<u32, ImagehlpCase> {
 /// - 失敗: 変えうる ctx — 一つ目の検査和を書いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Imagehlp>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn check_sum_mapped_file(ctx: &mut Ctx<'_, '_, Imagehlp>, (base, length, field, sum): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Imagehlp>, (Va, DataLength, Va, Va)) -> Result<Reply, End>)]
+fn check_sum_mapped_file(ctx: &mut Ctx<'_, '_, Imagehlp>, (base, length, field, sum): (Va, DataLength, Va, Va)) -> Result<Reply, End> {
     const API: &str = "CheckSumMappedFile";
-    if base == 0 || length == 0 {
+    if base.get() == 0 || length.0 == 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
-    let at = ctx.at();
-    let image = match abi::read_vec(ctx.process(), ctx.env(), Va::new(base), host_len(length)).or_raise(at)? {
+    let image = match ctx.read_vec_or_raise(base, host_len(length.0))? {
         Ok(image) => image,
         Err(raised) => return Ok(raised),
     };
     let (stored, computed, answer) = match header(&image) {
-        Header::Missing => (0, summed(0, &image).wrapping_add(length), 0),
+        Header::Missing => (0, summed(0, &image).wrapping_add(length.0), 0),
         Header::Unknown => (0, 0, 0),
         Header::Found(place) => {
             let computed = image_sum(&image, place).map_err(|case| unsupported(API, case))?;
             let stored = u32_at(&image, place.saturating_add(FIELD)).ok_or(unsupported(API, ImagehlpCase::HeaderCutShort))?;
             let offset = u32_at(&image, NEW_HEADER).ok_or(unsupported(API, ImagehlpCase::HeaderCutShort))?;
-            (stored, computed.wrapping_add(length), base.wrapping_add(offset))
+            (stored, computed.wrapping_add(length.0), base.wrapping_add(offset).get())
         }
     };
-    if let Err(raised) = ctx.write_or_raise(Va::new(field), &stored.to_le_bytes())? {
+    if let Err(raised) = ctx.write_or_raise(field, &stored.to_le_bytes())? {
         return Ok(raised);
     }
-    if let Err(raised) = ctx.write_or_raise(Va::new(sum), &computed.to_le_bytes())? {
+    if let Err(raised) = ctx.write_or_raise(sum, &computed.to_le_bytes())? {
         return Ok(raised);
     }
     Ok(Reply::Return(answer))

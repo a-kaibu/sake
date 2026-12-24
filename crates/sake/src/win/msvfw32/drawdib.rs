@@ -5,6 +5,7 @@
 
 use crate::end::End;
 use crate::guest::Va;
+use crate::win::args::{Coord, DrawDib, Extent, Flags, Hdc};
 use crate::win::{Reply, state};
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
@@ -16,9 +17,9 @@ use super::Msvfw32;
 
 /// DrawDib の関数。
 pub static APIS: [Api; 3] = [
-    api!(Msvfw32, "DrawDibOpen", draw_dib_open, loads Unmeasured),
-    api!(Msvfw32, "DrawDibDraw", draw_dib_draw),
-    api!(Msvfw32, "DrawDibClose", draw_dib_close),
+    api!(Msvfw32, "DrawDibOpen", typed draw_dib_open, loads Unmeasured),
+    api!(Msvfw32, "DrawDibDraw", typed draw_dib_draw),
+    api!(Msvfw32, "DrawDibClose", typed draw_dib_close),
 ];
 
 #[cfg(kani)]
@@ -166,10 +167,10 @@ fn draw_dib_open(ctx: &mut Ctx<'_, '_, Msvfw32>, (): ()) -> Result<Reply, End> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msvfw32>, (u32,)) -> Result<Reply, End>)]
-fn draw_dib_close(ctx: &mut Ctx<'_, '_, Msvfw32>, (handle,): (u32,)) -> Result<Reply, End> {
-    let answer = closing(handle, ctx.dll().open.contains(&handle)).ok_or(unsupported("DrawDibClose", Msvfw32Case::UnknownDrawDib))?;
-    ctx.dll_mut().open.remove(&handle);
+#[flux_rs::spec(fn(&mut Ctx<Msvfw32>, (DrawDib,)) -> Result<Reply, End>)]
+fn draw_dib_close(ctx: &mut Ctx<'_, '_, Msvfw32>, (handle,): (DrawDib,)) -> Result<Reply, End> {
+    let answer = closing(handle.0, ctx.dll().open.contains(&handle.0)).ok_or(unsupported("DrawDibClose", Msvfw32Case::UnknownDrawDib))?;
+    ctx.dll_mut().open.remove(&handle.0);
     Ok(Reply::Return(answer))
 }
 
@@ -181,29 +182,29 @@ fn draw_dib_close(ctx: &mut Ctx<'_, '_, Msvfw32>, (handle,): (u32,)) -> Result<R
 /// - 順序: 伸縮のモードを変えてから写す
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msvfw32>, (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn draw_dib_draw(ctx: &mut Ctx<'_, '_, Msvfw32>, (handle, dc, x, y, width, height, header, bits, xs, ys, swidth, sheight, flags): (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Msvfw32>, (DrawDib, Hdc, Coord, Coord, Extent, Extent, Va, Va, Coord, Coord, Extent, Extent, Flags)) -> Result<Reply, End>)]
+fn draw_dib_draw(ctx: &mut Ctx<'_, '_, Msvfw32>, (handle, dc, x, y, width, height, header, bits, xs, ys, swidth, sheight, flags): (DrawDib, Hdc, Coord, Coord, Extent, Extent, Va, Va, Coord, Coord, Extent, Extent, Flags)) -> Result<Reply, End> {
     const API: &str = "DrawDibDraw";
-    if handle == 0 || dc == 0 || header == 0 {
+    if handle.0 == 0 || dc.0 == 0 || header.get() == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    if !ctx.dll().open.contains(&handle) {
+    if !ctx.dll().open.contains(&handle.0) {
         return Err(unsupported(API, Msvfw32Case::UnknownDrawDib));
     }
     let mut head = [0u8; 12];
-    abi::read_into(ctx.core().process, ctx.env(), Va::new(header), &mut head).or_unsupported(API, Msvfw32Case::UnreadableHeader)?;
+    abi::read_into(ctx.core().process, ctx.env(), header, &mut head).or_unsupported(API, Msvfw32Case::UnreadableHeader)?;
     let word = |at: usize| head.get(at..at.saturating_add(4)).and_then(|word| word.try_into().ok()).map_or(0, i32::from_le_bytes);
     let image = (word(4), word(8));
     let whole = (image.0, image.1.saturating_abs());
     if word(0) != HEADER.cast_signed() || image.0 < 0 {
         return Err(unsupported(API, Msvfw32Case::OtherDrawForm));
     }
-    let draws = draws(flags).ok_or(unsupported(API, Msvfw32Case::OtherDrawFlags))?;
+    let draws = draws(flags.0).ok_or(unsupported(API, Msvfw32Case::OtherDrawFlags))?;
     let signed = |a: u32, b: u32| (a.cast_signed(), b.cast_signed());
-    let asked = Place { to: signed(x, y), size: signed(width, height), from: signed(xs, ys), source: signed(swidth, sheight) };
+    let asked = Place { to: signed(x.0, y.0), size: signed(width.0, height.0), from: signed(xs.0, ys.0), source: signed(swidth.0, sheight.0) };
     let place = placed(asked, whole).ok_or(unsupported(API, Msvfw32Case::OtherDrawForm))?;
-    if flags & DDF_SAME_HDC == 0 {
-        super::needs::set_stretch_mode(ctx, dc, COLORONCOLOR)?;
+    if flags.0 & DDF_SAME_HDC == 0 {
+        super::needs::set_stretch_mode(ctx, dc.0, COLORONCOLOR)?;
     }
     if image.1 < 0 {
         return Ok(Reply::Return(FALSE));
@@ -211,11 +212,11 @@ fn draw_dib_draw(ctx: &mut Ctx<'_, '_, Msvfw32>, (handle, dc, x, y, width, heigh
     if !draws || place.size.0 == 0 || place.size.1 == 0 || place.source.0 == 0 || place.source.1 == 0 {
         return Ok(Reply::Return(TRUE));
     }
-    let bits = if bits == 0 { header.wrapping_add(HEADER) } else { bits };
+    let bits = if bits.get() == 0 { header.wrapping_add(HEADER) } else { bits };
     // StretchDIBits の元の y は画像の下から数える。
     let below = image.1.saturating_sub(place.from.1).saturating_sub(place.source.1);
     let word = i32::cast_unsigned;
-    let args = (dc, word(place.to.0), word(place.to.1), word(place.size.0), word(place.size.1), word(place.from.0), word(below), word(place.source.0), word(place.source.1), bits, header, DIB_RGB_COLORS, SRCCOPY);
+    let args = (dc.0, word(place.to.0), word(place.to.1), word(place.size.0), word(place.size.1), word(place.from.0), word(below), word(place.source.0), word(place.source.1), bits.get(), header.get(), DIB_RGB_COLORS, SRCCOPY);
     super::needs::stretch(ctx, args)?;
     Ok(Reply::Return(TRUE))
 }

@@ -3,7 +3,6 @@
 use crate::end::End;
 use crate::guest::{Va, host_len};
 use crate::win::Reply;
-use crate::win::abi::{self, Guest};
 use crate::win::ctx::Ctx;
 use crate::win::oleaut32::Oleaut32;
 
@@ -88,8 +87,7 @@ pub(super) fn put(ctx: &mut Ctx<'_, '_, Oleaut32>, at: Va, bytes: &[u8]) -> Resu
 /// 篩型で絞らない: 番地と長さはどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, Va, u32) -> Result<Vec<u8>, Stop>)]
 pub(super) fn bytes_at(ctx: &mut Ctx<'_, '_, Oleaut32>, at: Va, len: u32) -> Result<Vec<u8>, Stop> {
-    let call = ctx.at();
-    abi::read_vec(ctx.process(), ctx.env(), at, host_len(len)).or_raise(call)?.map_err(Stop::Answer)
+    ctx.read_vec_or_raise(at, host_len(len))?.map_err(Stop::Answer)
 }
 
 /// 番地 `at` の語。

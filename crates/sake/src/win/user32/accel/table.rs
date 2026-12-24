@@ -329,7 +329,6 @@ fn create(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, bytes: &[u
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn create_accelerator_table_a(ctx: &mut Ctx<'_, '_, User>, (rows, count): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "CreateAcceleratorTableA";
-    let at = ctx.at();
     if count.cast_signed() < 0 {
         return Err(unsupported(API, User32Case::NegativeAcceleratorCount));
     }
@@ -337,7 +336,7 @@ pub(super) fn create_accelerator_table_a(ctx: &mut Ctx<'_, '_, User>, (rows, cou
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     };
     let text = Text::narrow(ctx);
-    match abi::read_vec(ctx.process(), ctx.env(), Va::new(rows), count.saturating_mul(ACCEL_ROW)).or_raise(at)? {
+    match ctx.read_vec_or_raise(Va::new(rows), count.saturating_mul(ACCEL_ROW))? {
         Ok(bytes) => create(ctx, API, text, &bytes),
         Err(reply) => Ok(reply),
     }

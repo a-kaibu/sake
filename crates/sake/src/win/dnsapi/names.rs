@@ -11,6 +11,7 @@ use crate::text::Wtf8;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::ValueType;
 use crate::win::cases::DnsapiCase;
 use crate::win::ctx::Ctx;
 use crate::win::dnsapi::{Dnsapi, needs};
@@ -23,9 +24,9 @@ mod tests;
 
 /// 名前の関数。
 pub static APIS: [Api; 3] = [
-    api!(Dnsapi, "DnsNameCompare_A", dns_name_compare_a),
-    api!(Dnsapi, "DnsNameCompare_W", dns_name_compare_w),
-    api!(Dnsapi, "DnsValidateName_W", dns_validate_name_w),
+    api!(Dnsapi, "DnsNameCompare_A", typed dns_name_compare_a),
+    api!(Dnsapi, "DnsNameCompare_W", typed dns_name_compare_w),
+    api!(Dnsapi, "DnsValidateName_W", typed dns_validate_name_w),
 ];
 
 /// 読む名前の長さの上限 (終わりの 0 を含む)。
@@ -296,9 +297,9 @@ fn compare(ctx: &mut Ctx<'_, '_, Dnsapi>, api: &'static str, left: u32, right: u
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dnsapi>, (u32, u32)) -> Result<Reply, End>)]
-fn dns_name_compare_a(ctx: &mut Ctx<'_, '_, Dnsapi>, (left, right): (u32, u32)) -> Result<Reply, End> {
-    compare(ctx, "DnsNameCompare_A", left, right, Encoding::Ansi)
+#[flux_rs::spec(fn(&mut Ctx<Dnsapi>, (Va, Va)) -> Result<Reply, End>)]
+fn dns_name_compare_a(ctx: &mut Ctx<'_, '_, Dnsapi>, (left, right): (Va, Va)) -> Result<Reply, End> {
+    compare(ctx, "DnsNameCompare_A", left.get(), right.get(), Encoding::Ansi)
 }
 
 /// `DnsNameCompare_W(名前, 名前)`。
@@ -310,9 +311,9 @@ fn dns_name_compare_a(ctx: &mut Ctx<'_, '_, Dnsapi>, (left, right): (u32, u32)) 
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dnsapi>, (u32, u32)) -> Result<Reply, End>)]
-fn dns_name_compare_w(ctx: &mut Ctx<'_, '_, Dnsapi>, (left, right): (u32, u32)) -> Result<Reply, End> {
-    compare(ctx, "DnsNameCompare_W", left, right, Encoding::Wide)
+#[flux_rs::spec(fn(&mut Ctx<Dnsapi>, (Va, Va)) -> Result<Reply, End>)]
+fn dns_name_compare_w(ctx: &mut Ctx<'_, '_, Dnsapi>, (left, right): (Va, Va)) -> Result<Reply, End> {
+    compare(ctx, "DnsNameCompare_W", left.get(), right.get(), Encoding::Wide)
 }
 
 /// `DnsValidateName_W(名前, 書式)`。
@@ -324,12 +325,12 @@ fn dns_name_compare_w(ctx: &mut Ctx<'_, '_, Dnsapi>, (left, right): (u32, u32)) 
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dnsapi>, (u32, u32)) -> Result<Reply, End>)]
-fn dns_validate_name_w(ctx: &mut Ctx<'_, '_, Dnsapi>, (name, format): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dnsapi>, (Va, ValueType)) -> Result<Reply, End>)]
+fn dns_validate_name_w(ctx: &mut Ctx<'_, '_, Dnsapi>, (name, format): (Va, ValueType)) -> Result<Reply, End> {
     const API: &str = "DnsValidateName_W";
-    let name = match name_at(ctx, API, name, Encoding::Wide)? {
+    let name = match name_at(ctx, API, name.get(), Encoding::Wide)? {
         Ok(name) => name,
         Err(raised) => return Ok(raised),
     };
-    validated(&name, format).map(|status| Reply::Return(status.code())).map_err(|case| unsupported(API, case))
+    validated(&name, format.0).map(|status| Reply::Return(status.code())).map_err(|case| unsupported(API, case))
 }

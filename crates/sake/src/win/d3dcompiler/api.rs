@@ -7,7 +7,6 @@ use kome::Resource;
 use crate::end::End;
 use crate::guest::{Va, host_len};
 use crate::win::Reply;
-use crate::win::abi::{self, Guest as _};
 use crate::win::api::{Api, api};
 use crate::win::ctx::Ctx;
 use crate::win::dxbc::assemble;
@@ -245,7 +244,7 @@ fn set_blob_part(ctx: &mut Ctx<'_, '_, D3dcompiler>, (data, size, number, flags,
         Ok(container) => container,
         Err(reply) => return Ok(reply),
     };
-    let added = match abi::read_vec(ctx.process(), ctx.env(), content, host_len(length)).or_raise(ctx.at())? {
+    let added = match ctx.read_vec_or_raise(content, host_len(length))? {
         Ok(added) => added,
         Err(reply) => return Ok(reply),
     };

@@ -363,8 +363,7 @@ fn touch_acl(ctx: &mut Ctx<'_, '_, Advapi32>, acl: Va) -> Result<Result<Vec<u8>,
         Ok([_, _, low, high, _, _, _, _]) => usize::from(u16::from_le_bytes([low, high])),
         Err(reply) => return Ok(Err(reply)),
     };
-    let at = ctx.at();
-    abi::read_vec(ctx.process(), ctx.env(), acl, size.max(HEAD)).or_raise(at)
+    ctx.read_vec_or_raise(acl, size.max(HEAD))
 }
 
 /// 番地 `acl` の正しい一覧のバイト。
@@ -584,8 +583,7 @@ fn add_ace(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, index, list, size): 
     };
     // 一覧より長い並びは入らないので、読まない。
     let Some(size) = usize::try_from(size.0).ok().filter(|size| *size <= bytes.len()) else { return ctx.fail(WinError::INSUFFICIENT_BUFFER, FALSE) };
-    let at = ctx.at();
-    let list = match abi::read_vec(ctx.process(), ctx.env(), list, size).or_raise(at)? {
+    let list = match ctx.read_vec_or_raise(list, size)? {
         Ok(list) => list,
         Err(reply) => return Ok(reply),
     };

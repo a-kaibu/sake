@@ -29,7 +29,7 @@ use crate::win::shell32::Shell32;
 
 /// ITEMIDLIST の関数。
 pub static APIS: [Api; 2] = [
-    api!(Shell32, "SHGetSpecialFolderLocation", sh_get_special_folder_location, loads FolderList),
+    api!(Shell32, "SHGetSpecialFolderLocation", typed sh_get_special_folder_location, loads FolderList),
     api!(Shell32, "SHGetPathFromIDListA", typed sh_get_path_from_id_list_a),
 ];
 

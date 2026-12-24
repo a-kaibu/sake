@@ -16,6 +16,7 @@ use crate::guest::{Va, host_len};
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api};
+use crate::win::args::{DataLength, Flags};
 use crate::win::crypt32::base64::{self, Alphabet};
 use crate::win::crypt32::hex::{self, Columns};
 use crate::win::crypt32::{Crypt32, PERCENT_ESCAPE, STRICT, needs};
@@ -30,8 +31,8 @@ mod tests;
 
 /// 文字列をバイトの列にする関数。
 pub static APIS: [Api; 2] = [
-    api!(Crypt32, "CryptStringToBinaryA", string_to_binary_a),
-    api!(Crypt32, "CryptStringToBinaryW", string_to_binary_w),
+    api!(Crypt32, "CryptStringToBinaryA", typed string_to_binary_a),
+    api!(Crypt32, "CryptStringToBinaryW", typed string_to_binary_w),
 ];
 
 /// CRYPT_STRING_BASE64。
@@ -274,8 +275,8 @@ enum Raw {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Crypt32>, (Va, u32, u32, u32, Va, u32, u32)) -> Result<Reply, End>)]
-fn string_to_binary_a(ctx: &mut Ctx<'_, '_, Crypt32>, args: (Va, u32, u32, u32, Va, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Crypt32>, (Va, DataLength, Flags, Va, Va, Va, Va)) -> Result<Reply, End>)]
+fn string_to_binary_a(ctx: &mut Ctx<'_, '_, Crypt32>, args: (Va, DataLength, Flags, Va, Va, Va, Va)) -> Result<Reply, End> {
     string_to_binary(ctx, "CryptStringToBinaryA", Encoding::Ansi, args)
 }
 
@@ -288,8 +289,8 @@ fn string_to_binary_a(ctx: &mut Ctx<'_, '_, Crypt32>, args: (Va, u32, u32, u32, 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Crypt32>, (Va, u32, u32, u32, Va, u32, u32)) -> Result<Reply, End>)]
-fn string_to_binary_w(ctx: &mut Ctx<'_, '_, Crypt32>, args: (Va, u32, u32, u32, Va, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Crypt32>, (Va, DataLength, Flags, Va, Va, Va, Va)) -> Result<Reply, End>)]
+fn string_to_binary_w(ctx: &mut Ctx<'_, '_, Crypt32>, args: (Va, DataLength, Flags, Va, Va, Va, Va)) -> Result<Reply, End> {
     string_to_binary(ctx, "CryptStringToBinaryW", Encoding::Wide, args)
 }
 
@@ -336,14 +337,14 @@ fn source(ctx: &mut Ctx<'_, '_, Crypt32>, api: &'static str, encoding: Encoding,
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Crypt32>, &str, Encoding, (Va, u32, u32, u32, Va, u32, u32)) -> Result<Reply, End>)]
+#[flux_rs::spec(fn(&mut Ctx<Crypt32>, &str, Encoding, (Va, DataLength, Flags, Va, Va, Va, Va)) -> Result<Reply, End>)]
 fn string_to_binary(
-    ctx: &mut Ctx<'_, '_, Crypt32>, api: &'static str, encoding: Encoding, (text, count, flags, bytes, size, skipped, used): (Va, u32, u32, u32, Va, u32, u32),
+    ctx: &mut Ctx<'_, '_, Crypt32>, api: &'static str, encoding: Encoding, (text, count, flags, bytes, size, skipped, used): (Va, DataLength, Flags, Va, Va, Va, Va),
 ) -> Result<Reply, End> {
     if text.get() == 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    let source = match source(ctx, api, encoding, text, count, flags)? {
+    let source = match source(ctx, api, encoding, text, count.0, flags.0)? {
         Ok(Some(source)) => source,
         Ok(None) => return ctx.fail(WinError::INVALID_PARAMETER, FALSE),
         Err(reply) => return Ok(reply),
@@ -352,13 +353,13 @@ fn string_to_binary(
         Ok(capacity) => host_len(capacity),
         Err(reply) => return Ok(reply),
     };
-    let outputs = Outputs { bytes: (bytes != 0).then_some(Va::new(bytes)), size, skipped, used };
+    let outputs = Outputs { bytes: (bytes.get() != 0).then_some(bytes), size, skipped: skipped.get(), used: used.get() };
     let mut error = None;
-    for &(number, attempt) in attempts(flags, marked(&source.text)) {
+    for &(number, attempt) in attempts(flags.0, marked(&source.text)) {
         if attempt == Attempt::Binary {
             return binary(ctx, &source, outputs, capacity, error);
         }
-        let reading = read(number, attempt, &source.text, flags & STRICT != 0);
+        let reading = read(number, attempt, &source.text, flags.0 & STRICT != 0);
         let fits = outputs.bytes.is_none() || reading.bytes.len() <= capacity;
         let partial = matches!(attempt, Attempt::Hex | Attempt::Columns(_));
         if let Some(place) = outputs.bytes
@@ -397,9 +398,8 @@ fn binary(ctx: &mut Ctx<'_, '_, Crypt32>, source: &Source, outputs: Outputs, cap
     let Some(place) = outputs.bytes else {
         return finished(ctx, outputs, [source.text.len(), 0, host_len(BINARY)], error);
     };
-    let at = ctx.at();
     let copied = if let Some(from) = from {
-        match abi::read_vec(ctx.process(), ctx.env(), from, capacity).or_raise(at)? {
+        match ctx.read_vec_or_raise(from, capacity)? {
             Ok(copied) => copied,
             Err(reply) => return Ok(reply),
         }
